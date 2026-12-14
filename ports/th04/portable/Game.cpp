@@ -20,6 +20,9 @@
 #include <fstream>
 #include <filesystem>
 #include <iterator>
+#ifdef __EMSCRIPTEN__
+#include <unistd.h>
+#endif
 #ifndef __EMSCRIPTEN__
 #include <iostream>
 #endif
@@ -140,6 +143,18 @@ EMSCRIPTEN_KEEPALIVE int th04_present_view(int seat) {
 	web::graphics::Present();
 	return 1;
 }
+#ifdef __EMSCRIPTEN__
+// Called only between ticks, when there is no live game stack.
+EMSCRIPTEN_KEEPALIVE unsigned th04_heap_end(){
+ return reinterpret_cast<unsigned>(sbrk(0));
+}
+EMSCRIPTEN_KEEPALIVE int th04_can_predict(){
+ return game->m_curSchemeID==4 && !static_cast<th5w::CStage*>(game->m_pCurScheme)->SwitchingScheme();
+}
+EMSCRIPTEN_KEEPALIVE void th04_track_remote(int seat,float x,float y,int image) {
+	static_cast<th5w::CStage*>(game->m_pCurScheme)->Player(seat)->TrackRemote(x,y,image);
+}
+#endif
 EMSCRIPTEN_KEEPALIVE void th04_input_age(int first,int second,int third) {
 	if (game->m_curSchemeID!=4) return;
 	auto* stage=static_cast<th5w::CStage*>(game->m_pCurScheme);
@@ -177,6 +192,9 @@ EMSCRIPTEN_KEEPALIVE int th04_local_state(int seat, int field) {
 	case 12: return stage->GetCurFrameCount();
 	case 13: return stage->BrowserDialogue();
 	case 18: return player->Style();
+	case 19: return player->sprite.active ? int(player->sprite.x) : -1;
+	case 20: return player->sprite.active ? int(player->sprite.y) : -1;
+	case 21: return player->sprite.image;
 	case 14: case 15: case 16: case 17: return stage->ActiveBulletAngle(field-14);
 	default: return -1;
 	}

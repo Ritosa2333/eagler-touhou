@@ -169,7 +169,7 @@ export const PRODUCT_GAMES = Object.freeze({
         multiplayerRuntime:'./runtime/th04/multiplayer/th04.html',
         multiplayer:Object.freeze({titleKey:'game.title.th04mp',gameplay:'cooperative',playerCounts:STANDARD_MULTIPLAYER_PLAYER_COUNTS,difficulties:STANDARD_MULTIPLAYER_DIFFICULTIES,
             loadouts:TH06_MULTIPLAYER_LOADOUTS,peerTransportGlobal:'__th04PeerTransport',relaySourceEnvelope:true,spectator:true,titleRoomEntry:false,preflightWithoutRoom:true,challengeMode:true,
-            inputTiming:Object.freeze({rollbackLimit:12,sendPredictionLimit:6,rollbackDefault:true,runtimeTiming:true})}),
+            inputTiming:Object.freeze({rollbackLimit:12,sendPredictionLimit:12,rollbackDefault:true,runtimeTiming:true})}),
         features:Object.freeze({thprac:false,languages:false,focusHitbox:false}),
     }),
     // support.highRefreshRate describes currently implemented presentation for

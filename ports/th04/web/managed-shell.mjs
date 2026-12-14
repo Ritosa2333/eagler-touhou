@@ -95,7 +95,7 @@ async function command(msg){
             await prepare();
             active=true;
             const params={m,options,input,canvas,emit,fail,exit};
-            api=!mp?solo():options.netplaySpectator?watchRoom(params):joinRoom(params);
+            api=!mp?solo():options.netplaySpectator?watchRoom(params):await joinRoom(params);
             canvas.focus();raf=requestAnimationFrame(frame);return;
         }
         case 'spectator-playback':api.playback(msg);return;

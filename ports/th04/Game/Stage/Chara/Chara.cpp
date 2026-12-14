@@ -428,6 +428,23 @@ void CChara::Step()
 	}
 }
 
+void CChara::TrackRemote(float x,float y,int image)
+{
+	// Use the last presented pose, never a pose from a rewound simulation.
+	sprite.active=m_pStage->Alive(m_seat) && !m_nextLifeComeTimeLeft && m_bDraw;
+	if (!sprite.active) return;
+	const float dx=m_curX-x,dy=m_curY-y;
+	const float distance=std::sqrt(dx*dx+dy*dy);
+	if (x<0 || distance>64*16 || distance<8) {
+		sprite={m_curX,m_curY,0,true};
+		return;
+	}
+	const float step=std::min(0.4f,m_moveSpeed/distance);
+	sprite.x=x+dx*step;
+	sprite.y=y+dy*step;
+	sprite.image=std::abs(dx)>=3*16 ? (dx<0?1:2) : std::abs(dx)<16 ? 0 : image;
+}
+
 void CChara::Draw()
 {
 	if (m_pStage->PlayerCount()>1 && !m_pStage->Alive(m_seat)) {
@@ -450,17 +467,19 @@ void CChara::Draw()
 			imgIdx=1;
 
 		// ReC98 th04/main/player/render.asm:18-25,55-70: SAR before sprite placement.
-		web::graphics::Motion player(this,m_curX,m_curY);
-		const float drawX=float((int(m_curX)>>4)*16), drawY=float((int(m_curY)>>4)*16);
-		auto* body=res.SeatImage(m_seat,imgIdx);
+		web::graphics::Motion player(this,DrawX(),DrawY());
+		const float drawX=float((int(DrawX())>>4)*16), drawY=float((int(DrawY())>>4)*16);
+		auto* body=res.SeatImage(m_seat,sprite.active?sprite.image:imgIdx);
 		if (alpha<1.f || m_invulnerableTimeLeft==0 || m_pStage->m_curFrame%4!=0)
 			res.DrawStageObjectImageColorScaled(body,drawX,drawY,1,1,1,alpha);
 		else
 			res.DrawStageObjectImageWhiteMask(body,drawX,drawY);
 		if (m_powerLevel>=2)
 		{
-			web::graphics::Motion options(&m_powerLevel,GetOptionX(),GetOptionY());
-			const float optionX=float((int(GetOptionX())>>4)*16), optionY=float((int(GetOptionY())>>4)*16);
+			const float ox=sprite.active ? DrawX() : GetOptionX();
+			const float oy=sprite.active ? DrawY() : GetOptionY();
+			web::graphics::Motion options(&m_powerLevel,ox,oy);
+			const float optionX=float((int(ox)>>4)*16), optionY=float((int(oy)>>4)*16);
 			auto* option=res.SeatImage(m_seat,m_style/2?39:38);
 			res.DrawStageObjectImageColorScaled(option,optionX-24*16,optionY,1,1,1,alpha);
 			res.DrawStageObjectImageColorScaled(option,optionX+24*16,optionY,1,1,1,alpha);

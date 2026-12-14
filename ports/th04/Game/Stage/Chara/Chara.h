@@ -28,6 +28,15 @@ public:
 	float GetOptionX() const {return m_optionValid?m_optionX:m_curX;}
 	float GetOptionY() const {return m_optionValid?m_optionY:m_curY;}
 	bool BombScrollFrozen() const {return m_bombScrollFrozen;}
+	struct RemoteSprite {
+		float x,y;
+		int image;
+		bool active;
+	};
+	RemoteSprite sprite{};
+	float DrawX() const {return sprite.active?sprite.x:m_curX;}
+	float DrawY() const {return sprite.active?sprite.y:m_curY;}
+	void TrackRemote(float x,float y,int image);
 
 //params that must be initialized by child class constructor
 protected:

@@ -8,9 +8,10 @@ def measure(frames):
     for f in frames:
         f.evaluate("""()=>{
             const status=window.__th04PeerTransport;
-            window.steps=[];
+            window.steps=[];window.bombAt=null;
             function record(){
                 const s=status.timing();
+                if(steps.length&&s.bombs[1]<steps[0].bombs[1])window.bombAt??=performance.timeOrigin+performance.now();
                 if(s.confirmed!==steps.at(-1)?.confirmed)
                     steps.push({...s,t:performance.timeOrigin+performance.now(),delay:window.__eaglerNetplayInputDelayFrames});
                 requestAnimationFrame(record);
@@ -51,11 +52,12 @@ def measure(frames):
             return {paths,fps:(b.confirmed-a.confirmed)*1000/(b.t-a.t),confirmed:b.confirmed,checked:b.checkedFrame,
                 waits:b.waits-a.waits,delay:b.delay,maxGap:gaps.at(-1),p99:gaps[Math.floor(gaps.length*.99)],
                 stalls:steps.slice(1).filter((x,i)=>x.t-steps[i].t>=100&&x.waits>steps[i].waits).length,
-                bomb:steps.find(x=>x.bombs[1]<a.bombs[1])?.t};
+                corrections:b.corrections-a.corrections,bomb:window.bombAt};
         }""")
         s['bombMs']=round(s['bomb']-(frames[1].page.evaluate("window.pressed") or pressed))
         del s['bomb']
         print('TH04',i,json.dumps(s),flush=True)
+        assert s['delay']==0 and (i!=1 or s['bombMs']<100),s
         assert len(s['paths'])==2 and all(a[0]==route for a in s['paths'])
         if route in ('udp','tcp','tls'):
             assert all(a[1]=='relay' and a[3]>0 for a in s['paths'])
@@ -135,6 +137,10 @@ with sync_playwright() as pw:
         frame=runtime(guest)
         frame.wait_for_function("window.__th04PeerTransport.timing().stageFrame>180")
         if route:
+            for p in pages:
+                options=runtime(p).evaluate("""()=>{const o=window.__eaglerPC98Options();
+                    return [o.netplayAdonisMode,o.netplayPredictionLimit]}""")
+                assert options==[0,12],options
             measure([runtime(p) for p in pages])
             raise SystemExit(0)
         bombs=frame.evaluate("window.__th04PeerTransport.timing().bombs")

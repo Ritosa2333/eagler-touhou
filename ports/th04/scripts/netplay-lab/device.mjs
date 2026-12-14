@@ -59,9 +59,10 @@ async function start(config){
     network.configure(config);
     if(!seat)audio=await createAudio();
     const options={netplayPlayerCount:3,netplayPlayer:seat,netplaySeed:17904,netplayDifficulty:1,
+        netplayAdonisMode:0,netplayPredictionLimit:12,
         netplayLoadouts:[{character:0,shot:0},{character:1,shot:0},{character:0,shot:1}],
         netplayUrl:'ws://'+location.host+'/?room=th04mp-lab&run='+run+'&member=p'+seat+'&runtimeGeneration=1'};
-    room=joinRoom({m,options,input,fail,exit(){stopped=true;send('end');}});
+    room=await joinRoom({m,options,input,fail,exit(){stopped=true;send('end');}});
     requestAnimationFrame(frame);
 }
 addEventListener('message',event=>{

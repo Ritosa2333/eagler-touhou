@@ -19,6 +19,8 @@ for(const name of ['th04.mjs','th04.wasm','th04-opna.wasm','NOTICE.txt'])await p
 for(const name of ['managed-shell.mjs','managed-room.mjs','data.mjs','font-cells.mjs','runtime-fonts.mjs','audio.mjs','opna-worklet.mjs','storage.mjs'])
     await put(name,resolve(root,'web',name));
 await put('th04.html',resolve(root,'web/managed.html'));
+for(const name of ['rollback-client.mjs','rollback-core.wasm'])
+    await put(name,resolve(root,'../../common/pc98',name));
 for(const name of ['directory-keyboard.mjs','keyboard-input-bridge.mjs','keyboard-owners.mjs','direct-input-bridge.mjs',
     'pc98-spectator-publisher.mjs','pc98-spectator-channel.mjs','pc98-local-spectator.mjs','pc98-match-index.mjs',
     'managed-transport.mjs','input-transport.mjs'])await put(name,resolve(root,'../../common/browser',name));
