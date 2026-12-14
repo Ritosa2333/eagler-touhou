@@ -101,10 +101,7 @@ def check(browser, count):
         }''')
         print('Kurumi', count, result)
         angles = result['trace'][-1]['angles']
-        if count==1:
-            assert not angles and result['boss'] and result['frame']>6957, result
-            page.close()
-            return
+        assert result['frame']==6957 and not result['dialog'] and not result['boss'], result
         assert len(angles)==count and len(set(angles))==count, result
         ticks(30)
         capture('kurumi')
@@ -128,6 +125,7 @@ def check(browser, count):
                 ['far',28,8,0], ['top',-16,-42,0], ['diagonal',6,-16,0],
                 ['dodge',0,0,8]
             ]){
+                if(count===1 && label!=='spawn' && label!=='dodge') continue;
                 if(!m._th04_launch_practice(1,0,0,2,0)) throw Error('Practice launch');
                 const hits=Array(count).fill(null);
                 let positions, lives, shots;

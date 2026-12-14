@@ -1292,6 +1292,13 @@ int CStage::StepFrame(unsigned short liveInput)
 
 	m_collisionOverlay.Begin(CGame::GVar().m_options.hitboxes == ExtraOptions::HitboxesAll);
 	m_pEnemy->StepEnemyTable();
+	if (m_playerCount==1 && m_kurumiIntro && m_curFrame==6830) {
+		// Full practice always includes the pre-dialogue dodge, even below Lunatic.
+		auto& kurumi=m_pEnemy->m_enemy[0];
+		kurumi.bAutoShoot=true;
+		kurumi.autoShootTimer=0;
+		kurumi.autoShootInterval=128;
+	}
 
 	m_pBackground->SnapshotPreActor();
 	// ReC98 th04_main.asm:6654-6697: Bomb replaces stage_render with nullfunc
