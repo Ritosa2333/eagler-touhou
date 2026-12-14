@@ -696,4 +696,49 @@ void main() {
       store: store,
     );
   });
+
+  test('a desktop runtime without touch input hides the touch switches', () {
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    Game room(Set<String> flags) => Game(
+      id: 'th11',
+      number: '11',
+      title: 'th11',
+      subtitle: '',
+      category: BookCategory.windows,
+      nameOrder: 0,
+      multiplayer: true,
+      settings: GameSettingsCatalog(
+        nativeLaunch: {
+          'multiplayer': NativeLaunchProfile(
+            product: 'th11mp',
+            target: 'th11-mp',
+            flags: flags,
+          ),
+        },
+      ),
+    );
+    const touch = GameToggle.touchEnabled;
+    const magnifier = GameToggle.magnifierEnabled;
+    for (final platform in [TargetPlatform.windows, TargetPlatform.linux]) {
+      debugDefaultTargetPlatformOverride = platform;
+      for (final toggle in [touch, magnifier]) {
+        expect(toggle.available(room({'limit60'}), multiplayer: true), isFalse,
+            reason: '$platform ${toggle.name}');
+        expect(toggle.available(room({'desktopTouch'}), multiplayer: true),
+            isTrue, reason: '$platform ${toggle.name}');
+      }
+      final resolved = GamePreferences.resolve(
+        room({'limit60'}),
+        multiplayer: true,
+        stored: {'touchEnabled': true},
+      );
+      expect(resolved.values, isNot(contains(touch.name)));
+      expect(resolved.values, isNot(contains(magnifier.name)));
+    }
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    for (final toggle in [touch, magnifier]) {
+      expect(toggle.available(room({'limit60'}), multiplayer: true), isTrue,
+          reason: 'android ${toggle.name}');
+    }
+  });
 }
