@@ -6,16 +6,17 @@ import {createPc98SpectatorChannel} from './pc98-spectator-channel.mjs';
 
 const roles=['host','guest','guest2'],tickMs=1000/56;
 const keys=[38,40,37,39,88,90,160,27,13];
-export function tick(m,masks){
+export function tick(m,masks,render=true){
     keys.forEach((code,i)=>m._th05_key(code,(masks[0]>>i)&1));
     m._th04_local_input(masks[1],masks[2]);
     m._th05_motion(1,0);
-    if(!m._th05_tick(1))throw Error('TH04 stopped');
-    m._th05_post_present();
+    if(!m._th05_tick(+render))throw Error('TH04 stopped');
+    // Headless native ticks already run PostPresent.
+    if(render)m._th05_post_present();
 }
-function roomTick(m,row){
+function roomTick(m,row,render=true){
     const host=row[0];
-    tick(m,[(host&127)|((host&1024)>>3)|((host&128)<<1),row[1]&127,row[2]&127]);
+    tick(m,[(host&127)|((host&1024)>>3)|((host&128)<<1),row[1]&127,row[2]&127],render);
 }
 function rulesFor(o){
     return [o.netplayPlayerCount,o.netplayDifficulty,o.netplayInitialSpares??2,o.netplayInitialBombs??3,
@@ -45,7 +46,7 @@ export function joinRoom({m,options,input,emit,fail,exit}){
     const header={game:'04',players:count,version:1,spectatorInputOnly:true,tickMs,rules};
     validateHeader(header);
     start(m,rules,seat);
-    const clock=new ConfirmedRoomClock(tickMs),rows=[];
+    const delay=3,clock=new ConfirmedRoomClock(tickMs,{adaptive:true}),rows=[];
     const transport=createManagedTransport(options,roles,fail,'TH04');
     const status=globalThis.__th04PeerTransport=transport.status;
     const url=new URL(options.netplayUrl);
@@ -53,11 +54,11 @@ export function joinRoom({m,options,input,emit,fail,exit}){
     let checkedFrame=0,ended=false;
     const tape={get length(){return rows.length;},slice:(a,b)=>rows.slice(a,b),get end(){return ended;}};
     const publisher=seat===0?createPc98SpectatorPublisher(header,tape,()=>status.relay,fail):null;
-    const peer=createConfirmedPeerRun({count,seat,delay:3,identity,transport,fail,
+    const peer=createConfirmedPeerRun({count,seat,delay,identity,transport,fail,
         sample(){const mask=input.sample();return (mask&127)|((mask&128)<<3)|((mask&256)>>1);},
         world:{
-            step(frame,row){
-                roomTick(m,row);
+            step(frame,row,speculative,render){
+                roomTick(m,row,render);
                 return !m._th05_alive()||m._th05_scene()===2;
             },
             hash:()=>m._th04_coop_hash()>>>0
@@ -65,7 +66,9 @@ export function joinRoom({m,options,input,emit,fail,exit}){
         checkpoint(frame){checkedFrame=frame;},
         confirmed(frame,row){if(publisher){rows.push(row);publisher.kick();}}
     });
+    const inputDelay=()=>delay+peer.captured-peer.frame;
     status.timing=()=>({frame:peer.frame,confirmed:peer.confirmedFrame,checkedFrame,waits:clock.waits,catchups:clock.catchups,
+        playoutLead:clock.playoutLead,inputDelay:inputDelay(),
         stageFrame:m._th04_local_state(0,12),bombs:roles.slice(0,count).map((_,i)=>m._th04_local_state(i,3))});
     peer.start();
     return {
@@ -76,7 +79,7 @@ export function joinRoom({m,options,input,emit,fail,exit}){
             if(peer.frame!==old)m._th05_present();
             if(peer.finished){ended=true;publisher?.kick();exit();}
             Object.assign(globalThis,{__eaglerNetplayLanActive:true,__eaglerNetplayLanFrame:peer.frame,
-                __eaglerNetplayLanConfirmed:peer.confirmedFrame,__eaglerNetplayInputDelayFrames:3});
+                __eaglerNetplayLanConfirmed:peer.confirmedFrame,__eaglerNetplayInputDelayFrames:inputDelay()});
             return peer.frame;
         },
         stop(){publisher?.stop();peer.close();delete globalThis.__th04PeerTransport;}

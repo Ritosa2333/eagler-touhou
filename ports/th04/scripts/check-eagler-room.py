@@ -1,5 +1,54 @@
 from playwright.sync_api import sync_playwright
 import os
+import json
+route=os.getenv('TH04_ROUTE')
+seconds=int(os.getenv('TH04_SECONDS','15'))
+
+def measure(frames):
+    for f in frames:
+        f.evaluate("""()=>{
+            const status=window.__th04PeerTransport;
+            window.steps=[];
+            function record(){
+                const s=status.timing();
+                if(s.confirmed!==steps.at(-1)?.confirmed)
+                    steps.push({...s,t:performance.timeOrigin+performance.now(),delay:window.__eaglerNetplayInputDelayFrames});
+                requestAnimationFrame(record);
+            }
+            record();
+        }""")
+    frames[1].focus('canvas')
+    frames[1].page.evaluate("window.addEventListener('keydown',()=>window.pressed=performance.timeOrigin+performance.now(),{capture:true,once:true})")
+    pressed=frames[1].page.evaluate('performance.timeOrigin+performance.now()')
+    frames[1].page.keyboard.press('x',delay=110)
+    for k in range(seconds):
+        frames[0].page.keyboard.press('ArrowLeft' if k%2 else 'ArrowRight',delay=150)
+        frames[0].page.wait_for_timeout(850)
+    results=[]
+    for i,f in enumerate(frames):
+        s=f.evaluate("""async()=>{
+            const paths=[];
+            for(const {pc,channel} of window.__th04PeerTransport.peers.values()){
+                if(window.__eaglerNetplayTransport==='relay'){paths.push(['relay']);continue;}
+                const stats=await pc.getStats();
+                const pair=stats.get([...stats.values()].find(x=>x.selectedCandidatePairId).selectedCandidatePairId);
+                const local=stats.get(pair.localCandidateId),remote=stats.get(pair.remoteCandidateId);
+                paths.push([local.relayProtocol||'direct',remote.candidateType,Math.round(pair.currentRoundTripTime*1000),channel.transportStats.fastReceived]);
+            }
+            const a=steps[0],b=steps.at(-1),gaps=steps.slice(1).map((x,i)=>x.t-steps[i].t).sort((a,b)=>a-b);
+            return {paths,fps:(b.confirmed-a.confirmed)*1000/(b.t-a.t),confirmed:b.confirmed,checked:b.checkedFrame,
+                waits:b.waits-a.waits,delay:b.delay,maxGap:gaps.at(-1),p99:gaps[Math.floor(gaps.length*.99)],
+                stalls:steps.slice(1).filter((x,i)=>x.t-steps[i].t>=100&&x.waits>steps[i].waits).length,
+                bomb:steps.find(x=>x.bombs[1]<a.bombs[1])?.t};
+        }""")
+        s['bombMs']=round(s['bomb']-(frames[1].page.evaluate("window.pressed") or pressed))
+        del s['bomb']
+        print('TH04',i,json.dumps(s),flush=True)
+        assert len(s['paths'])==2 and all(a[0]==route for a in s['paths'])
+        if route in ('udp','tcp','tls'):
+            assert all(a[1]=='relay' and a[3]>0 for a in s['paths'])
+        results.append(s)
+    assert all(s['confirmed']-s['checked']<240 and s['fps']>=55 and s['maxGap']<100 for s in results)
 base=os.environ.get("PC98_LAUNCHER_URL","http://127.0.0.1:18414/")
 with sync_playwright() as pw:
     b=pw.chromium.launch(channel="chrome",args=["--enable-unsafe-swiftshader","--autoplay-policy=no-user-gesture-required","--disable-background-timer-throttling","--disable-renderer-backgrounding","--disable-backgrounding-occluded-windows"])
@@ -7,7 +56,22 @@ with sync_playwright() as pw:
     def openpage(url):
         p=b.new_page(viewport={"width":1400,"height":900})
         pages.append(p)
-        p.set_default_timeout(9500)
+        p.set_default_timeout(30000 if route else 9500)
+        if route=='relay':
+            p.add_init_script("if(window!==parent)window.RTCPeerConnection=undefined")
+        delay=float(os.getenv('TH04_SEND_DELAY',0))
+        if delay:
+            jitter=float(os.getenv('TH04_SEND_JITTER',0))
+            # Delay data-channel writes, keeping reliable messages in order.
+            p.add_init_script("""(()=>{
+                const send=RTCDataChannel.prototype.send, due=new WeakMap();
+                RTCDataChannel.prototype.send=function(data){
+                    if(!this.label.startsWith('th04-inputs'))return send.call(this,data);
+                    const now=performance.now(), at=Math.max(due.get(this)||0,now+%f+%f*(Math.random()*2-1));
+                    if(this.ordered)due.set(this,at);
+                    setTimeout(()=>{if(this.readyState==='open')send.call(this,data)},at-now);
+                };
+            })()"""%(delay,jitter))
         p.on("pageerror",lambda e: print("error",e,flush=True))
         p.on("console",lambda m: print(m.text[:250],flush=True) if m.type=="error" or m.text.startswith("event:") else None)
         p.on("response",lambda r: print(r.status,r.url[:150],flush=True) if r.status>=400 else None)
@@ -42,6 +106,11 @@ with sync_playwright() as pw:
             if btn.is_visible() and btn.is_enabled():btn.click()
             print("seat",i,flush=True)
         for p in pages:
+            if route in ('udp','tcp','tls'):
+                turn=p.locator('.room-startup-routes button',has_text='TURN').first
+                turn.evaluate("b=>{if(b.getAttribute('aria-pressed')!=='true')b.click()}")
+                p.wait_for_function("""()=>[...document.querySelectorAll('.room-startup-routes button')]
+                    .some(b=>b.textContent==='TURN'&&b.getAttribute('aria-pressed')==='true')""")
             p.evaluate("""setInterval(()=>document.querySelector('#decisionDialog[open] #decisionConfirm')?.click(),100)""")
             p.click("#mpReady")
         h.click("#mpStartGame")
@@ -53,6 +122,9 @@ with sync_playwright() as pw:
         guest=pages[1]
         frame=runtime(guest)
         frame.wait_for_function("window.__th04PeerTransport.timing().stageFrame>180")
+        if route:
+            measure([runtime(p) for p in pages])
+            raise SystemExit(0)
         bombs=frame.evaluate("window.__th04PeerTransport.timing().bombs")
         frame.click("canvas")
         guest.keyboard.press("x",delay=120)
