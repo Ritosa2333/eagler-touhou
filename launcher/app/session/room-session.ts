@@ -1,7 +1,7 @@
 import {createRoomMusic} from '../services/room-music';
 import {createMetingProvider} from '../services/music-provider';
 import { createRoomNetwork } from '../../src/launcher/room-network.mts';
-import { createMultiplayerQuickChatModel } from '../../src/launcher/multiplayer-quick-chat-model.mts';
+import { createMultiplayerQuickChatModel } from '../../../common/browser/multiplayer-quick-chat-model.mts';
 import { playQuickChatVoice } from '../../src/launcher/quick-chat-voice.mts';
 import { createMultiplayerPreferenceStore } from '../../src/launcher/multiplayer-preferences.mts';
 import type { MultiplayerIdentityStore } from '../../src/launcher/multiplayer-identity.mts';
@@ -122,10 +122,13 @@ export function createRoomSession(options: RoomSessionOptions) {
         (!runtime?.launched || options.titleOverlayOpen()),
     });
     music?.update(state);
+    const visible = !!room && !options.replayViewer();
+    const inRoom = !!room && (runtime?.launched !== true || options.titleOverlayOpen());
+    const key = room ? `${state.product}-${room.code}` : '';
+    const runtimeHud = visible && !inRoom && state.connected && state.seat != null &&
+      options.runtime()?.getRoomHud()?.active === true;
     quickChat.update({
-      visible: !!room && !options.replayViewer(),
-      inRoom: !!room && (runtime?.launched !== true || options.titleOverlayOpen()),
-      room: room ? `${state.product}-${room.code}` : '',
+      visible, inRoom, runtimeHud, room: key,
       serial: state.startSerial,
       localSeat: state.seat,
       seats: room?.seats ?? [],

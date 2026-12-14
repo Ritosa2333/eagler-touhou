@@ -1,5 +1,5 @@
 type AudioChannel = 'music' | 'effects';
-type AudioLevels = Record<AudioChannel, number>;
+type AudioLevels = Record<AudioChannel, number> & { muted: boolean };
 type AudioFactory = 'createScriptProcessor' | 'createChannelMerger' | 'createBufferSource';
 type AudioOutputs = Record<AudioChannel, GainNode> & { separated: boolean };
 
@@ -10,6 +10,8 @@ export interface RuntimeAudioWindow {
     SDL3?: { audioContext?: AudioContext; audio_playback?: { scriptProcessorNode?: AudioNode } };
     eaglerSfxOutput?: { context: AudioContext; voices: Map<unknown, { merge: AudioNode }> };
     eaglerAudio?: { action(command: number, value: number): void };
+    eaglerSetGameVolumes?: (music: number, effects: number) => void;
+    onGameVolume?: (music: number, effects: number) => void;
     eaglerSetAudioLevels?: (music: number, effects: number) => void;
   };
 }
@@ -19,12 +21,17 @@ const clampGain = (value: number) => Number.isFinite(value) ? Math.min(1, Math.m
 /** A local output mix for the authenticated game document. Runtime track
  * timing, in-game fades and effect playback remain owned by the game. */
 export function createRuntimeAudioMix() {
-  let levels: AudioLevels = { music: 1, effects: 1 };
+  let levels: AudioLevels = { music: 1, effects: 1, muted: false };
   let binding: ReturnType<typeof bind> | null = null;
 
   function bind(runtime: RuntimeAudioWindow, game: string) {
     const th05 = game === 'th05';
-    const combinedGain = () => game === 'th14' && !runtime.Module?.eaglerSetAudioLevels && levels.music === 0 && levels.effects === 0 ? 0 : 1;
+    // A title with an Options mixer receives percentages. Room music only
+    // silences its output and must never persist as a zero in the game cfg.
+    const musicGain = () => levels.muted ? 0 : runtime.Module?.eaglerSetGameVolumes ? 1 : levels.music;
+    const effectsGain = () => runtime.Module?.eaglerSetGameVolumes ? 1 : levels.effects;
+    const combinedGain = () => runtime.Module?.eaglerSetGameVolumes ? musicGain() :
+      game === 'th14' && !runtime.Module?.eaglerSetAudioLevels && musicGain() === 0 && levels.effects === 0 ? 0 : 1;
     const outputs = new Map<AudioContext, AudioOutputs>();
     const routed = new WeakSet<AudioNode>();
     const cleanup: (() => void)[] = [];
@@ -62,7 +69,7 @@ export function createRuntimeAudioMix() {
       if (existing) return existing;
       const gains = { music: context.createGain(), effects: context.createGain(), separated: false };
       gains.music.gain.value = combinedGain();
-      gains.effects.gain.value = levels.effects;
+      gains.effects.gain.value = effectsGain();
       for (const channel of ['music', 'effects'] as const) {
         gains[channel].connect(context.destination);
       }
@@ -118,17 +125,22 @@ export function createRuntimeAudioMix() {
         const wrapped = function (command: number, value: number) {
           if (command !== 5) return action.call(audio, command, value);
           gameVolume = clampGain(value);
-          action.call(audio, 5, gameVolume * levels.music);
+          action.call(audio, 5, gameVolume * musicGain());
         };
         audio.action = wrapped;
         setTh05Music = (volume) => action.call(audio, 5, gameVolume * volume);
         cleanup.push(() => { if (audio.action === wrapped) audio.action = action; });
-        if (levels.music !== 1) setTh05Music(levels.music);
+        if (musicGain() !== 1) setTh05Music(musicGain());
         return;
       }
       const module = runtime.Module;
-      if (module?.eaglerSetAudioLevels && appliedNativeLevels !== levels) {
-        module.eaglerSetAudioLevels(levels.music, levels.effects);
+      if (module?.eaglerSetGameVolumes && appliedNativeLevels !== levels) {
+        const previous = appliedNativeLevels;
+        appliedNativeLevels = levels;
+        if (previous?.music !== levels.music || previous.effects !== levels.effects)
+          module.eaglerSetGameVolumes(Math.round(levels.music * 100), Math.round(levels.effects * 100));
+      } else if (module?.eaglerSetAudioLevels && appliedNativeLevels !== levels) {
+        module.eaglerSetAudioLevels(musicGain(), levels.effects);
         appliedNativeLevels = levels;
         for (const gains of outputs.values()) gains.music.gain.value = 1;
       }
@@ -143,7 +155,7 @@ export function createRuntimeAudioMix() {
       // Keep channel-specific changes behind confirmed separation.
       if (!gains.separated && pool?.context === context && pool.voices.size > 0) {
         gains.separated = true;
-        gains.music.gain.value = levels.music;
+        gains.music.gain.value = musicGain();
       }
       if (sfxPool !== pool) {
         sfxPool = pool;
@@ -154,13 +166,13 @@ export function createRuntimeAudioMix() {
       refresh,
       apply(previous: AudioLevels) {
         for (const gains of outputs.values()) {
-          if (previous.music !== levels.music || previous.effects !== levels.effects) {
-            gains.music.gain.value = gains.separated ? levels.music : combinedGain();
+          if (previous.music !== levels.music || previous.effects !== levels.effects || previous.muted !== levels.muted) {
+            gains.music.gain.value = gains.separated ? musicGain() : combinedGain();
           }
-          if (previous.effects !== levels.effects) gains.effects.gain.value = levels.effects;
+          if (previous.effects !== levels.effects) gains.effects.gain.value = effectsGain();
         }
-        if (previous.music !== levels.music) setTh05Music?.(levels.music);
-        if (runtime.Module?.eaglerSetAudioLevels) refresh();
+        if (previous.music !== levels.music || previous.muted !== levels.muted) setTh05Music?.(musicGain());
+        if (runtime.Module?.eaglerSetAudioLevels || runtime.Module?.eaglerSetGameVolumes) refresh();
       },
       dispose() {
         active = false;
@@ -178,9 +190,9 @@ export function createRuntimeAudioMix() {
       binding.refresh();
     },
     refresh() { binding?.refresh(); },
-    set(music: number, effects: number) {
-      const next = { music: clampGain(music), effects: clampGain(effects) };
-      if (next.music === levels.music && next.effects === levels.effects) return;
+    set(music: number, effects: number, muted = false) {
+      const next = { music: clampGain(music), effects: clampGain(effects), muted };
+      if (next.music === levels.music && next.effects === levels.effects && muted === levels.muted) return;
       const previous = levels;
       levels = next;
       binding?.apply(previous);

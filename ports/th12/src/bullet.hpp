@@ -261,8 +261,9 @@ inline void tick(State& s,World& w,bool deferAnimation=false){
   hitPlayer(s,w);
   tail();
 }
-inline Collision collide(const State& s,float x,float y,float playerHit){
-  if(s.phase==Phase::Inactive||s.phase==Phase::Cancelling||(s.phase==Phase::Spawning&&s.collisionAge<8))return Collision::None;
+inline Collision collideGeometry(const State& s,float x,float y,float playerHit){
+  // 4099e0 selects the phase branch on entry. A motion command can start
+  // cancellation before the Alive branch reaches the geometry query at 409e47.
   const auto& a=appearances[s.type];
   if(a.effect==2){
     // 43798e..4379ad retains x87 coordinate differences until the sum store.
@@ -276,5 +277,9 @@ inline Collision collide(const State& s,float x,float y,float playerHit){
   auto overlaps=[&](double half){const float left=float(double(s.x)-half),right=float(double(s.x)+half),top=float(double(s.y)-half),bottom=float(double(s.y)+half);return !(right<playerLeft||bottom<playerTop||left>playerRight||top>playerBottom);};
   if(overlaps(double(a.hitbox)*.5))return Collision::Hit;
   return overlaps(24)?Collision::Graze:Collision::None;
+}
+inline Collision collide(const State& s,float x,float y,float playerHit){
+  if(s.phase==Phase::Inactive||s.phase==Phase::Cancelling||(s.phase==Phase::Spawning&&s.collisionAge<8))return Collision::None;
+  return collideGeometry(s,x,y,playerHit);
 }
 }

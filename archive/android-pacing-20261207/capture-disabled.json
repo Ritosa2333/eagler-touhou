@@ -1,0 +1,17 @@
+{
+  "model": "TYH212U",
+  "android": "11",
+  "capture_enabled": false,
+  "entry": "normal launcher Play; stored preferences",
+  "exit_code": 0,
+  "apk_sha256": "c6026acdd752410f31276b1861aeb792786f359929fc40cefed369fb352e19e2",
+  "temporary_limit60_selected_via_launcher_ui": true,
+  "original_high_refresh_setting_restored": true,
+  "surface_total_frames": 2495,
+  "surface_dropped_frames": 1,
+  "present_interval_histogram_ms": {
+    "16": 2492,
+    "17": 2,
+    "33": 1
+  }
+}

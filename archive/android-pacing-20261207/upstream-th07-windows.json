@@ -1,0 +1,100 @@
+{
+  "repository": "https://github.com/some100/th07",
+  "branch": "reallyportable",
+  "upstreamCommit": "ae2b19cb7d082d111b7562cbf0c803db78da4d12",
+  "platform": "windows-x64",
+  "buildType": "Release",
+  "compiler": "g++.exe (Rev13, Built by MSYS2 project) 15.2.0",
+  "prediction": "current-frame extrapolation bounded to one logic frame",
+  "options": {
+    "TH_INTERP_FRAMERATE": true,
+    "TH_EXTERNAL_ASSETS": true
+  },
+  "presentation": "upstream adaptive VSync request -1, fallback 1",
+  "windowsFixes": [
+    "UTF-8 conversion at three replay filesystem path boundaries",
+    "SDL GLES driver matches linked ANGLE"
+  ],
+  "angleRuntimeSource": "local native-th10-device-audio-20261203/windows-normal/bin",
+  "sourcePatchSha256": "d7492b36719f3703ae58ce2eb6fb4022baa4816a3debdc1e15520af884124908",
+  "files": [
+    {
+      "path": "libEGL.dll",
+      "bytes": 495104,
+      "sha256": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710",
+      "machine": "x64"
+    },
+    {
+      "path": "libgcc_s_seh-1.dll",
+      "bytes": 151364,
+      "sha256": "c658c94c8d59c50e77a4b3b790d595daedc5422e87170dd2609bed3e733a4000",
+      "machine": "x64"
+    },
+    {
+      "path": "libGLESv2.dll",
+      "bytes": 7885312,
+      "sha256": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+      "machine": "x64"
+    },
+    {
+      "path": "libstdc++-6.dll",
+      "bytes": 2463202,
+      "sha256": "5d882e4aa81b640c169ac08c81eaaff7474d03667ab4fa0db7d618fa64f43200",
+      "machine": "x64"
+    },
+    {
+      "path": "libwinpthread-1.dll",
+      "bytes": 63678,
+      "sha256": "3429b91560b1d528a03ee7952af24c77bcbe90b957c35b523b4a8e4ffd68e7ff",
+      "machine": "x64"
+    },
+    {
+      "path": "msgothic.ttc",
+      "bytes": 8990160,
+      "sha256": "4bde3e6392b96910fb59094c6c1a4dbfae18fee78d0bf13dc30616837c4f95db"
+    },
+    {
+      "path": "SDL3.dll",
+      "bytes": 5733956,
+      "sha256": "6b1b05037a6cc68aa6a0e13f499f200124530462444cec184e777bf1c78af14f",
+      "machine": "x64"
+    },
+    {
+      "path": "SDL3_image.dll",
+      "bytes": 290875,
+      "sha256": "d80bfbf94b9824e78817ed3b9b88df4b474efee2ddea3e2a948190dbc4cc1d91",
+      "machine": "x64"
+    },
+    {
+      "path": "SDL3_ttf.dll",
+      "bytes": 1577930,
+      "sha256": "083bd141b96e449cfe2be6bd03c185cb83734bdc1f19218914069de92559b78b",
+      "machine": "x64"
+    },
+    {
+      "path": "th07.dat",
+      "bytes": 23829135,
+      "sha256": "5fe8d772191505bf208f966da8070ee0a9e0d0ee8567a8827ef3a362bcb0c287"
+    },
+    {
+      "path": "th07.exe",
+      "bytes": 1891689,
+      "sha256": "29070aa443a1d78e2174370f5bf8cc7fa0b5a1c88b14c15e7e04cad5785ae6f3",
+      "machine": "x64"
+    },
+    {
+      "path": "thbgm.dat",
+      "bytes": 444516656,
+      "sha256": "e4ac97b24ffa46d0bf769e6d202b697625d7318bd8e2590ad7a8bf569d8759c5"
+    }
+  ],
+  "validation": {
+    "input": "normal executable startup with bundled data and automatic demonstration replay",
+    "durationSeconds": 30.01,
+    "exitCode": 0,
+    "screenshotSha256": "c43ec9ac30a316c28e77d9a30a1dcf8bfb49550a17a6698eb7f30f3b1e8bf6e1",
+    "userDesktopUnaffected": true,
+    "audio": "dummy for background validation only",
+    "limits": "No high-refresh timing, complete replay or long-session acceptance claim"
+  }
+}

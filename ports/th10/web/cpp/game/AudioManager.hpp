@@ -22,7 +22,9 @@ struct AudioManager {
     void stop_effect(i32 effect) noexcept;
     void queue_music(i32 kind,i32 argument,const char* filename);
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(offsetof(AudioManager,pending_effects)==0x620&&offsetof(AudioManager,pan_values)==0x680);
 static_assert(offsetof(AudioManager,formats)==0x1f84&&offsetof(AudioManager,commands)==0x1f88);
 static_assert(offsetof(AudioManager,music)==0x5208&&sizeof(AudioManager)==0x52d0);
+#endif
 }

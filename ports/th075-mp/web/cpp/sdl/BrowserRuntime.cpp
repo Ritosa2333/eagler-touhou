@@ -1,4 +1,7 @@
 #include "Application.hpp"
+#ifdef EAGLER_WEB_ROOM_HUD
+#include <eagler/overlay/RoomChat.hpp>
+#endif
 #include <eagler/input/BrowserGamepad.hpp>
 #if TH075_MULTIPLAYER
 #include "Multiplayer.hpp"
@@ -29,6 +32,9 @@ BattleSystemInput sample(){
     BattleSystemInput input;
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
+#ifdef EAGLER_WEB_ROOM_HUD
+        if(eagler::overlay::HandleRoomChatEvent(event))continue;
+#endif
         if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) clear_inputs();
         if (event.type == SDL_EVENT_GAMEPAD_ADDED && !joystick)
             joystick = SDL_OpenGamepad(event.gdevice.which);
@@ -139,7 +145,15 @@ EMSCRIPTEN_KEEPALIVE int th075_tick(double timestamp){using namespace th075::sdl
  }else
 #endif
  {const auto ticks=cadence.advance(elapsed);for(unsigned n=0;n<ticks&&ok;++n){auto input=sample();if(app->room_preview)app->preview_title_tick(input);ok=app->tick(input,unsigned(timestamp));}}
- app->graphics.renderer.commit();app->graphics.renderer.defer=false;app->audio.pump();return ok?1:0;}
+ [[maybe_unused]] const bool presented=app->graphics.renderer.commit();
+#ifdef EAGLER_WEB_ROOM_HUD
+ // SDL's Asyncify swap is disabled. The browser presents after this tick returns.
+ if(presented){
+  auto* window=SDL_GL_GetCurrentWindow();int w=0,h=0;
+  if(window&&SDL_GetWindowSizeInPixels(window,&w,&h))eagler::overlay::DrawRoomHud(window,0,0,w,h);
+ }
+#endif
+ app->graphics.renderer.defer=false;app->audio.pump();return ok?1:0;}
 EMSCRIPTEN_KEEPALIVE void th075_key(unsigned scan,unsigned down){
 #if TH075_MULTIPLAYER
 if(th075::sdl::multiplayer::active()&&(scan<256||scan>=260))th075::sdl::mpInputLatch.Key(scan,down!=0);
@@ -205,4 +219,4 @@ EMSCRIPTEN_KEEPALIVE int th075_probe_battle(unsigned mode,unsigned first,unsigne
 #endif
 }
 
-#include <eagler/replay/Th075Playback.hpp>
+#include "../../../../th075/web/cpp/sdl/ReplayPlayback.hpp"

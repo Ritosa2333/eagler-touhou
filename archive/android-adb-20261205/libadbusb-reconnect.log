@@ -1,0 +1,45 @@
+12-05 21:50:50.994 11956 46076 I adb     : transport.cpp:410 BlockingConnectionAdapter(<device-serial>): stopping
+12-05 21:50:51.016 11956 60092 I adb     : transport.cpp:342 <device-serial>: read failed: Input/output error
+12-05 21:50:51.016 11956 60092 I adb     : transport.cpp:1150 <device-serial>: connection terminated: read failed
+12-05 21:50:51.016 11956 46076 I adb     : transport.cpp:428 BlockingConnectionAdapter(<device-serial>): stopped
+--- adb starting (pid 35356) ---
+12-05 21:50:53.250 35356 28952 I adb     : main.cpp:65 Android Debug Bridge version 1.0.41
+12-05 21:50:53.250 35356 28952 I adb     : main.cpp:65 Version 37.0.3-16887417
+12-05 21:50:53.250 35356 28952 I adb     : main.cpp:65 Installed as D:\workspace\eagler\toolchains\android-sdk\platform-tools\adb.exe
+12-05 21:50:53.250 35356 28952 I adb     : main.cpp:65 Running on Windows 10.0.26300
+12-05 21:50:53.250 35356 28952 I adb     : main.cpp:65
+12-05 21:50:53.268 35356 28952 D adb     : windows.cpp:831 Initializing libadbusbconnection
+12-05 21:50:53.268 35356 28952 D adb     : windows.cpp:511 Processing USB device: \\?\USB#VID_18D1&PID_4EE8&MI_00#6&12cf1705&0&0000#{f72fe0d4-cbcb-407d-8814-9ed673d0dd6b}
+12-05 21:50:53.307 35356 28952 D adb     : windows.cpp:412 Failed to enum hub interfaces: Error [259]: 没有可用的数据了。 (259)
+12-05 21:50:53.310 35356 28952 D adb     : windows.cpp:636 Found ADB interface (bInterfaceNumber=0, bAlternateSetting=0, bNumEndpoints=2, bInterfaceClass=255, bInterfaceSubClass=66, bInterfaceProtocol=1, name="ADB Interface")
+12-05 21:50:53.310 35356 28952 D adb     : windows.cpp:682 Creating WindowsAdbUsbConnection with the following attributes:
+12-05 21:50:53.310 35356 28952 D adb     : windows.cpp:683   device_path: \\?\USB#VID_18D1&PID_4EE8&MI_00#6&12cf1705&0&0000#{f72fe0d4-cbcb-407d-8814-9ed673d0dd6b}
+12-05 21:50:53.310 35356 28952 D adb     : windows.cpp:684   bulk_in_pipe: 129
+12-05 21:50:53.310 35356 28952 D adb     : windows.cpp:685   bulk_out_pipe: 1
+12-05 21:50:53.310 35356 28952 D adb     : windows.cpp:686   max_speed: 10000
+12-05 21:50:53.310 35356 28952 D adb     : windows.cpp:687   negotiated_speed: 0
+12-05 21:50:53.310 35356 28952 D adb     : transport_emulator.cpp:250 Starting emulator scanner on 'tcp:5555'
+12-05 21:50:53.311 35356 28952 D adb     : auth.cpp:418 adb_auth_init...
+12-05 21:50:53.430 35356 28952 D adb     : auth.cpp:150 loaded new key from 'C:\Users\Ritosa\.android\adbkey' with fingerprint 23296F9B5FD9AAC11576DE35E937407802BF4D0848C2A48DDC57CA5758DB5E76
+12-05 21:50:53.430 35356 28952 D adb     : transport.cpp:810 registering: <device-serial> state=offline type=0
+12-05 21:50:53.430 35356 28952 D adb     : transport.cpp:823 transport:<device-serial>(offline)
+12-05 21:50:53.430 35356 28952 D adb     : transport.cpp:825 Starting transport:<device-serial>
+12-05 21:50:53.434 35356 28952 D adb     : auth.cpp:470 Calling send_auth_response
+12-05 21:50:53.440 35356 28952 D adb     : auth.cpp:279 adb_auth_sign len=256
+12-05 21:50:53.442 35356 28952 D adb     : transport.cpp:1101 connection established with 1
+12-05 21:51:49.924 35356 28952 I adb     : transport.cpp:1120 resetting transport 0x14e7a48 <device-serial>
+12-05 21:51:49.924 35356 28952 D adb     : windows.cpp:283 Resetting USB device \\?\USB#VID_18D1&PID_4EE8&MI_00#6&12cf1705&0&0000#{f72fe0d4-cbcb-407d-8814-9ed673d0dd6b}
+12-05 21:51:49.924 35356 28952 D adb     : windows.cpp:288 Kicking USB device
+12-05 21:51:49.924 35356 28952 D adb     : windows.cpp:290 Freeing adb handle
+12-05 21:51:49.924 35356 28952 D adb     : windows.cpp:297 Freeing parent handle
+12-05 21:51:49.924 35356 28952 D adb     : windows.cpp:302 Closing device handle
+12-05 21:51:49.924 35356 28952 D adb     : windows.cpp:288 Kicking USB device
+12-05 21:51:49.924 35356 28952 D adb     : windows.cpp:288 Kicking USB device
+12-05 21:51:49.924 35356 67372 D adb     : windows.cpp:275 usb_read failed: Error [6]: 句柄无效。 (6)
+12-05 21:51:49.924 35356 67372 D adb     : adb_usb_connection.cpp:40 AdbUsbConnection: read terminated (message)
+12-05 21:51:49.924 35356 67372 I adb     : transport.cpp:1226 <device-serial>: connection terminated: read failed
+12-05 21:51:49.925 35356 28952 D adb     : transport.cpp:901 destroying transport <device-serial>
+12-05 21:51:49.925 35356 28952 D adb     : transport.cpp:916 transport: <device-serial> destroy (kicking and closing)
+12-05 21:51:49.925 35356 28952 D adb     : transport.cpp:794 unregistering transport: <device-serial>
+12-05 21:51:49.925 35356 28952 D adb     : windows.cpp:97 ~WindowsAdbUsbConnection()
+12-05 21:51:49.925 35356 28952 D adb     : windows.cpp:288 Kicking USB device

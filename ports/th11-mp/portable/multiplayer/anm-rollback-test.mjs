@@ -76,7 +76,7 @@ if(process.argv.includes('--run-wasm')){
     for(const path of [...sources,...headers,resolve(import.meta.filename)])observe(path);
     if(lane!=='ordinary'){
       for(const path of walk(resolve(common,'include')).filter(path=>/\.(h|hpp|inc)$/.test(path)))observe(path);
-      observe(resolve(common,'src/netplay/RollbackJournal.cpp'));
+      observe(resolve(common,'core/netplay/RollbackJournal.cpp'));
     }
     receipt.sourceFiles=Object.fromEntries([...observed].sort(([a],[b])=>a.localeCompare(b))
       .map(([path,digest])=>[relative(root,path).replaceAll('\\','/'),digest]));
@@ -97,7 +97,7 @@ if(process.argv.includes('--run-wasm')){
       checkSources();
       const wasm=resolve(out,'anm-rollback-'+variant+'.wasm');
       const extra=variant==='multiplayer'?['-DTH11_MULTIPLAYER=1','-I'+resolve(common,'include')]:[];
-      const compileSources=variant==='multiplayer'?sources.concat(resolve(common,'src/netplay/RollbackJournal.cpp')):sources;
+      const compileSources=variant==='multiplayer'?sources.concat(resolve(common,'core/netplay/RollbackJournal.cpp')):sources;
       const args=[...flags,...extra,...compileSources,'-Wl,-z,stack-size=2097152','-Wl,--max-memory=268435456','-o',wasm];
       await run(variant+'-compile',compiler,args);
       checkSources();

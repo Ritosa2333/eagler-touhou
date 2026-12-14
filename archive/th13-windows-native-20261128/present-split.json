@@ -1,0 +1,538 @@
+[
+  {
+    "candidateSha256": "a877eefdcb5f7c3069b376711288d0e34b7f0578b8ee8e190fe02e1f7fc8edd9",
+    "session": 1,
+    "seed": 3301,
+    "layout": "overlap",
+    "positions": [
+      {
+        "x": 0,
+        "y": 0,
+        "width": 431,
+        "height": 343
+      },
+      {
+        "x": 0,
+        "y": 0,
+        "width": 431,
+        "height": 343
+      },
+      {
+        "x": 0,
+        "y": 0,
+        "width": 431,
+        "height": 343
+      }
+    ],
+    "measurementStart": [
+      1447,
+      1444
+    ],
+    "measurementEnd": [
+      6247,
+      6244
+    ],
+    "route": "rtc",
+    "playerReturnAfterPeerExit": true,
+    "exitCodes": [
+      0,
+      0,
+      0
+    ],
+    "sampleMode": "default",
+    "workBudgetNs": 16670000,
+    "allActiveIncludingFirstFrame": [
+      {
+        "seat": 0,
+        "renderer": "ANGLE (Intel(R) UHD Graphics Direct3D11 vs_5_0 ps_5_0)",
+        "swapInterval": 0,
+        "classified": 6620,
+        "totalActive": 6620,
+        "metrics": {
+          "fresh-stage-1": {
+            "samples": 6611,
+            "missed": 7,
+            "work_ns": {
+              "p99": 9617600,
+              "max": 3691755700
+            },
+            "present_ns": {
+              "p99": 1443500,
+              "max": 117253800
+            },
+            "blit_ns": {
+              "p99": 128100,
+              "max": 277600
+            },
+            "swap_ns": {
+              "p99": 1400200,
+              "max": 117165100
+            },
+            "missMostlyBlit": 0,
+            "missMostlySwap": 5
+          },
+          "repeated-stage-1": {
+            "samples": 9,
+            "missed": 0,
+            "work_ns": {
+              "p99": 1685000,
+              "max": 1685000
+            },
+            "present_ns": {
+              "p99": 1022200,
+              "max": 1022200
+            },
+            "blit_ns": {
+              "p99": 115700,
+              "max": 115700
+            },
+            "swap_ns": {
+              "p99": 917700,
+              "max": 917700
+            },
+            "missMostlyBlit": 0,
+            "missMostlySwap": 0
+          }
+        }
+      },
+      {
+        "seat": 1,
+        "renderer": "ANGLE (Intel(R) UHD Graphics Direct3D11 vs_5_0 ps_5_0)",
+        "swapInterval": 0,
+        "classified": 6625,
+        "totalActive": 6625,
+        "metrics": {
+          "fresh-stage-1": {
+            "samples": 6608,
+            "missed": 7,
+            "work_ns": {
+              "p99": 8298100,
+              "max": 3641104000
+            },
+            "present_ns": {
+              "p99": 1395000,
+              "max": 97881500
+            },
+            "blit_ns": {
+              "p99": 96200,
+              "max": 215900
+            },
+            "swap_ns": {
+              "p99": 1356300,
+              "max": 97861100
+            },
+            "missMostlyBlit": 0,
+            "missMostlySwap": 6
+          },
+          "repeated-stage-1": {
+            "samples": 17,
+            "missed": 0,
+            "work_ns": {
+              "p99": 4525700,
+              "max": 4525700
+            },
+            "present_ns": {
+              "p99": 4483900,
+              "max": 4483900
+            },
+            "blit_ns": {
+              "p99": 271000,
+              "max": 271000
+            },
+            "swap_ns": {
+              "p99": 4212500,
+              "max": 4212500
+            },
+            "missMostlyBlit": 0,
+            "missMostlySwap": 0
+          }
+        }
+      },
+      {
+        "seat": 2,
+        "renderer": "ANGLE (Intel(R) UHD Graphics Direct3D11 vs_5_0 ps_5_0)",
+        "swapInterval": 0,
+        "classified": 5646,
+        "totalActive": 5646,
+        "metrics": {
+          "fresh-stage-1": {
+            "samples": 5644,
+            "missed": 2,
+            "work_ns": {
+              "p99": 2545400,
+              "max": 61928000
+            },
+            "present_ns": {
+              "p99": 809700,
+              "max": 55668400
+            },
+            "blit_ns": {
+              "p99": 44100,
+              "max": 214600
+            },
+            "swap_ns": {
+              "p99": 786500,
+              "max": 55642800
+            },
+            "missMostlyBlit": 0,
+            "missMostlySwap": 2
+          },
+          "repeated-stage-1": {
+            "samples": 2,
+            "missed": 0,
+            "work_ns": {
+              "p99": 751700,
+              "max": 751700
+            },
+            "present_ns": {
+              "p99": 746000,
+              "max": 746000
+            },
+            "blit_ns": {
+              "p99": 69700,
+              "max": 69700
+            },
+            "swap_ns": {
+              "p99": 675800,
+              "max": 675800
+            },
+            "missMostlyBlit": 0,
+            "missMostlySwap": 0
+          }
+        }
+      }
+    ],
+    "uninterruptedPlayerWindows": [
+      {
+        "seat": 0,
+        "work": {
+          "samples": 4444,
+          "p99Ns": 9093100,
+          "maxNs": 13092300,
+          "atOrAboveBudget": 0
+        },
+        "blit": {
+          "samples": 4444,
+          "p99Ns": 101500,
+          "maxNs": 277600,
+          "atOrAboveBudget": 0
+        },
+        "swap": {
+          "samples": 4444,
+          "p99Ns": 1137100,
+          "maxNs": 4562400,
+          "atOrAboveBudget": 0
+        },
+        "firstLogicFrame": {
+          "frame": 1,
+          "work_ns": 3691755700,
+          "present_ns": 261400,
+          "network_ns": 126200,
+          "events_ns": 5100,
+          "audio_ns": 13100
+        }
+      },
+      {
+        "seat": 1,
+        "work": {
+          "samples": 4444,
+          "p99Ns": 7899600,
+          "maxNs": 11745900,
+          "atOrAboveBudget": 0
+        },
+        "blit": {
+          "samples": 4444,
+          "p99Ns": 88900,
+          "maxNs": 215900,
+          "atOrAboveBudget": 0
+        },
+        "swap": {
+          "samples": 4444,
+          "p99Ns": 1198900,
+          "maxNs": 4040800,
+          "atOrAboveBudget": 0
+        },
+        "firstLogicFrame": {
+          "frame": 1,
+          "work_ns": 3641104000,
+          "present_ns": 385300,
+          "network_ns": 577200,
+          "events_ns": 7400,
+          "audio_ns": 11100
+        }
+      }
+    ],
+    "matchedRoomFrameRange": [
+      1800,
+      6244
+    ]
+  },
+  {
+    "candidateSha256": "85ad8865ef25600a928e691630aaa6bb335408032357c986192c472d8d4ca8b9",
+    "session": 1,
+    "seed": 3301,
+    "layout": "overlap",
+    "positions": [
+      {
+        "x": 0,
+        "y": 0,
+        "width": 431,
+        "height": 343
+      },
+      {
+        "x": 0,
+        "y": 0,
+        "width": 431,
+        "height": 343
+      },
+      {
+        "x": 0,
+        "y": 0,
+        "width": 431,
+        "height": 343
+      }
+    ],
+    "measurementStart": [
+      1800,
+      1800
+    ],
+    "measurementEnd": [
+      6604,
+      6610
+    ],
+    "route": "rtc",
+    "playerReturnAfterPeerExit": true,
+    "exitCodes": [
+      0,
+      0,
+      0
+    ],
+    "sampleMode": "requested ANGLE fast present path",
+    "workBudgetNs": 16670000,
+    "allActiveIncludingFirstFrame": [
+      {
+        "seat": 0,
+        "renderer": "ANGLE (Intel(R) UHD Graphics Direct3D11 vs_5_0 ps_5_0)",
+        "swapInterval": 0,
+        "classified": 7008,
+        "totalActive": 7008,
+        "metrics": {
+          "fresh-stage-1": {
+            "samples": 6966,
+            "missed": 102,
+            "work_ns": {
+              "p99": 32612200,
+              "max": 193489100
+            },
+            "present_ns": {
+              "p99": 27540500,
+              "max": 187708200
+            },
+            "blit_ns": {
+              "p99": 130600,
+              "max": 674800
+            },
+            "swap_ns": {
+              "p99": 27503400,
+              "max": 187683200
+            },
+            "missMostlyBlit": 0,
+            "missMostlySwap": 100
+          },
+          "repeated-stage-1": {
+            "samples": 42,
+            "missed": 19,
+            "work_ns": {
+              "p99": 115253400,
+              "max": 115253400
+            },
+            "present_ns": {
+              "p99": 115114600,
+              "max": 115114600
+            },
+            "blit_ns": {
+              "p99": 137700,
+              "max": 137700
+            },
+            "swap_ns": {
+              "p99": 115093400,
+              "max": 115093400
+            },
+            "missMostlyBlit": 0,
+            "missMostlySwap": 19
+          }
+        }
+      },
+      {
+        "seat": 1,
+        "renderer": "ANGLE (Intel(R) UHD Graphics Direct3D11 vs_5_0 ps_5_0)",
+        "swapInterval": 0,
+        "classified": 7006,
+        "totalActive": 7006,
+        "metrics": {
+          "fresh-stage-1": {
+            "samples": 6972,
+            "missed": 110,
+            "work_ns": {
+              "p99": 32077000,
+              "max": 225386100
+            },
+            "present_ns": {
+              "p99": 28448600,
+              "max": 217151800
+            },
+            "blit_ns": {
+              "p99": 107300,
+              "max": 494400
+            },
+            "swap_ns": {
+              "p99": 28400500,
+              "max": 217127300
+            },
+            "missMostlyBlit": 0,
+            "missMostlySwap": 108
+          },
+          "repeated-stage-1": {
+            "samples": 34,
+            "missed": 17,
+            "work_ns": {
+              "p99": 82869500,
+              "max": 82869500
+            },
+            "present_ns": {
+              "p99": 82687100,
+              "max": 82687100
+            },
+            "blit_ns": {
+              "p99": 114100,
+              "max": 114100
+            },
+            "swap_ns": {
+              "p99": 82638000,
+              "max": 82638000
+            },
+            "missMostlyBlit": 0,
+            "missMostlySwap": 17
+          }
+        }
+      },
+      {
+        "seat": 2,
+        "renderer": "ANGLE (Intel(R) UHD Graphics Direct3D11 vs_5_0 ps_5_0)",
+        "swapInterval": 0,
+        "classified": 5372,
+        "totalActive": 5372,
+        "metrics": {
+          "fresh-stage-1": {
+            "samples": 5197,
+            "missed": 84,
+            "work_ns": {
+              "p99": 56583200,
+              "max": 363744600
+            },
+            "present_ns": {
+              "p99": 46156700,
+              "max": 358991000
+            },
+            "blit_ns": {
+              "p99": 120500,
+              "max": 402500
+            },
+            "swap_ns": {
+              "p99": 46133200,
+              "max": 358954300
+            },
+            "missMostlyBlit": 0,
+            "missMostlySwap": 82
+          },
+          "repeated-stage-1": {
+            "samples": 175,
+            "missed": 2,
+            "work_ns": {
+              "p99": 38507000,
+              "max": 69265800
+            },
+            "present_ns": {
+              "p99": 38235100,
+              "max": 68877300
+            },
+            "blit_ns": {
+              "p99": 146200,
+              "max": 162100
+            },
+            "swap_ns": {
+              "p99": 38184200,
+              "max": 68788200
+            },
+            "missMostlyBlit": 0,
+            "missMostlySwap": 2
+          }
+        }
+      }
+    ],
+    "uninterruptedPlayerWindows": [
+      {
+        "seat": 0,
+        "work": {
+          "samples": 4228,
+          "p99Ns": 47882300,
+          "maxNs": 193489100,
+          "atOrAboveBudget": 112
+        },
+        "blit": {
+          "samples": 4228,
+          "p99Ns": 130200,
+          "maxNs": 674800,
+          "atOrAboveBudget": 0
+        },
+        "swap": {
+          "samples": 4228,
+          "p99Ns": 45122500,
+          "maxNs": 187683200,
+          "atOrAboveBudget": 106
+        },
+        "firstLogicFrame": {
+          "frame": 1,
+          "work_ns": 13729200,
+          "present_ns": 713400,
+          "network_ns": 293400,
+          "events_ns": 7300,
+          "audio_ns": 32000
+        }
+      },
+      {
+        "seat": 1,
+        "work": {
+          "samples": 4230,
+          "p99Ns": 46556700,
+          "maxNs": 225386100,
+          "atOrAboveBudget": 116
+        },
+        "blit": {
+          "samples": 4230,
+          "p99Ns": 107500,
+          "maxNs": 255900,
+          "atOrAboveBudget": 0
+        },
+        "swap": {
+          "samples": 4230,
+          "p99Ns": 44260300,
+          "maxNs": 217127300,
+          "atOrAboveBudget": 113
+        },
+        "firstLogicFrame": {
+          "frame": 1,
+          "work_ns": 17965900,
+          "present_ns": 258900,
+          "network_ns": 408600,
+          "events_ns": 4900,
+          "audio_ns": 5300
+        }
+      }
+    ],
+    "matchedRoomFrameRange": [
+      1800,
+      6244
+    ]
+  }
+]

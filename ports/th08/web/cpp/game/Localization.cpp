@@ -8,8 +8,9 @@
 #include "RuntimeOverride.hpp"
 #include "JapaneseFonts.hpp"
 #ifdef TH_NATIVE_PLATFORM
-#include <SDL3/SDL.h>
-#define TH08_LOCALIZATION_LOG(...) SDL_Log(__VA_ARGS__)
+#include "RuntimeHost.hpp"
+#include <eagler/text/Cp932Table.hpp>
+#define TH08_LOCALIZATION_LOG(...) RuntimeHost::Log(__VA_ARGS__)
 #else
 #define TH08_LOCALIZATION_LOG(...) ((void)0)
 #endif
@@ -701,12 +702,11 @@ const char* Localization::Utf8(const char* text)
     if(!ready)
     {
         ready=true;
-        std::size_t size=0;
-        if(void* bytes=SDL_LoadFile("/fonts/cp932.bin",&size))
-        {
-            table.load(static_cast<const u8*>(bytes),u32(size));
-            SDL_free(bytes);
-        }
+        std::vector<u8> bytes;
+        if(eagler::text::ReadCp932Table([&](const char* path,std::size_t size){
+            return RuntimeHost::ReadFile(path,bytes)&&bytes.size()==size;
+        }))
+            table.load(bytes.data(),eagler::text::cp932Bytes);
     }
     if(!table.loaded())
         return text;

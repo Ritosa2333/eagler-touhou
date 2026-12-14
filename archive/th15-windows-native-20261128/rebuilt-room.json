@@ -1,0 +1,42 @@
+{
+  "candidateSha256": "279c3acd734c9e0e7c915f8acfff187cf4e65a181c509c49df1b43aac481fd21",
+  "session": 1,
+  "route": "Local room RTC",
+  "seed": 15416,
+  "mode": "Rollback",
+  "settings": {
+    "challenge": false,
+    "keepBullets": false,
+    "automaticDelay": false,
+    "difficulty": 1
+  },
+  "players": [
+    1680,
+    1680
+  ],
+  "viewerPausedAt": 286,
+  "viewerSeek": 0,
+  "viewerLiveAt": 1316,
+  "playerArchiveBytes": 44268,
+  "playerArchiveFrames": 1837,
+  "renderScale": 1,
+  "defaultScale": false,
+  "chapterThreshold": 500000,
+  "viewerReturned": true,
+  "playersAdvancedAfterViewerExit": [
+    120,
+    120
+  ],
+  "playerReturnAfterPeerExit": true,
+  "exitTime": 1,
+  "offline": {
+    "frames": 1837,
+    "exitCode": 0
+  },
+  "rejoined": null,
+  "exitCodes": [
+    0,
+    0,
+    0
+  ]
+}

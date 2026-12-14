@@ -63,8 +63,13 @@ public:
     void draw(Topology topology, VertexLayout layout, u32 primitive_count, const void* vertices, u32 stride) override;
     void draw_alpha_mask(const ScreenRect& rect) override;
 
-    // 0x45a8a0 EndScene / Present：把后备缓冲表面送上窗口
-    void present() { backend.present(screen); }
+    // 0x45a8a0 EndScene / Present：把后备缓冲表面送上窗口；原生窗口交换失败记入 error，宿主据此退出
+    void present() {
+        backend.present(screen);
+#ifndef __EMSCRIPTEN__
+        if (backend.error()[0] != '\0' && error.empty()) error = backend.error();
+#endif
+    }
     void flush() { backend.flush(); }
 
     // 0x459240：写入 A4R4G4B4 文字矩形并抬 revision。

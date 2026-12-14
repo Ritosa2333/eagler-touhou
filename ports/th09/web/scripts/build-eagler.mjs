@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const compiled = resolve(root, process.env.TH09_OUTPUT || 'artifacts/sdl-release');
@@ -11,16 +11,16 @@ const output = process.env.EAGLER_RUNTIME_OUTPUT ? resolve(process.env.EAGLER_RU
 const native = process.env.TH09_RUNTIME_ASSETS ? resolve(process.env.TH09_RUNTIME_ASSETS) : resolve(root, 'assets/sdl-native');
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const common = resolve(process.env.EAGLER_COMMON_ROOT || resolve(root, '../../../common'));
+const {roomHudFiles, roomHudModule} = await import(pathToFileURL(resolve(common, 'tools/web-room-hud.mjs')).href);
+const hud = roomHudFiles(common);
 const inputs = [
   ['th09.html', resolve(root, 'sdl-runtime/managed.html')],
   ['shell.mjs', resolve(root, 'sdl-runtime/managed.mjs')],
   ['managed.css', resolve(root, 'sdl-runtime/managed.css')],
-  ...['keyboard.mjs', 'directory-keyboard.mjs', 'shared-netplay.mjs', 'spectator-timeline.mjs', 'spectator-timeline-view.mjs', 'spectator-tape.mjs', 'motion-replay.mjs', 'auto-replay.mjs', 'startup-branding.mjs'].map(name => [name, resolve(root, 'sdl-runtime', name)]),
-  ['replay-player.mjs', resolve(common, 'browser/versus-replay-th09.mjs')],
+  ...['keyboard.mjs', 'directory-keyboard.mjs', 'shared-netplay.mjs', 'spectator-timeline.mjs', 'spectator-timeline-view.mjs', 'spectator-tape.mjs', 'motion-replay.mjs', 'auto-replay.mjs', 'replay-player.mjs', 'th09-replay-upload.mjs', 'startup-branding.mjs'].map(name => [name, resolve(root, 'sdl-runtime', name)]),
+  ...hud,
   ['playback-clock.mjs', resolve(common, 'browser/playback-clock.mjs')],
-  ['th09-replay-upload.mjs', resolve(common, 'browser/th09-replay-upload.mjs')],
   ['competition-replay-upload.mjs',resolve(common,'browser/competition-replay-upload.mjs')],
-  ['competition.mjs',resolve(common,'contracts/competition.mjs')],
   ['th09-match-archive.mjs', resolve(common, 'contracts/th09-match-archive.mjs')],
   ['match-archive-player.mjs', resolve(root, 'sdl-runtime/match-archive-player.mjs')],
   ['th09.mjs', resolve(compiled, 'th09.mjs')],
@@ -37,6 +37,7 @@ if (build.kind !== 'th09-native-web-release-candidate' || build.sha256 !== sha25
 }
 const exports = new Set(WebAssembly.Module.exports(new WebAssembly.Module(wasm)).map(entry => entry.name));
 const required = [
+  'eagler_room_hud_open','eagler_room_hud_buffer','eagler_room_hud_peer','eagler_room_hud_name',
   'th09_peer_url_buffer', 'th09_peer_spectator_id_buffer', 'th09_peer_packet_buffer',
   'th09_peer_error', 'th09_peer_connect', 'th09_peer_connect_spectator',
   'th09_peer_state', 'th09_peer_send', 'th09_peer_has_spectators',
@@ -58,7 +59,8 @@ if (missing.length) throw Error(`TH09 multiplayer WASM is missing exports: ${mis
 mkdirSync(output, { recursive: true });
 for (const [name, source] of inputs) {
   mkdirSync(resolve(output, name, '..'), { recursive: true });
-  if(name==='competition-replay-upload.mjs')writeFileSync(resolve(output,name),readFileSync(source,'utf8').replace('../contracts/competition.mjs','./competition.mjs'));
+  if (hud.has(name)) writeFileSync(resolve(output,name),roomHudModule(source));
+  else if(name==='competition-replay-upload.mjs')writeFileSync(resolve(output,name),readFileSync(source,'utf8').replace('../contracts/competition.mjs','./competition.mjs'));
   else copyFileSync(source, resolve(output, name));
 }
 writeFileSync(resolve(output, 'manifest.json'), JSON.stringify({

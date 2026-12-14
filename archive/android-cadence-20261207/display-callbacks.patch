@@ -1,0 +1,164 @@
+--- a/common/include/eagler/presentation/SdlPresentationPacer.hpp
++++ b/common/include/eagler/presentation/SdlPresentationPacer.hpp
+@@ -2,7 +2,6 @@
+ 
+ #include <SDL3/SDL_timer.h>
+ #include <SDL3/SDL_video.h>
+-
+ #include <algorithm>
+ #include <cmath>
+ 
+@@ -11,24 +10,36 @@
+ class SdlPresentationPacer
+ {
+ public:
+-    SdlPresentationPacer(SDL_Window* window, bool limitTo60)
+-    {
+-        const auto* display = limitTo60 ? nullptr : SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window));
+-        const float rate = display && display->refresh_rate > 60.0f
+-            ? std::min(display->refresh_rate, 240.0f) : 60.0f;
+-        interval_ = static_cast<Uint64>(std::ceil(double(SDL_NS_PER_SECOND) / rate));
++    SdlPresentationPacer(SDL_Window* window,bool limitTo60):window_(window),limit_(limitTo60) {
++        refresh(SDL_GetTicksNS());
+     }
+ 
+-    void Wait()
+-    {
+-        const auto now = SDL_GetTicksNS();
+-        if (now < next_) SDL_DelayPrecise(next_ - now);
+-        next_ = SDL_GetTicksNS() + interval_;
++    // Return the scheduled callback time. Work between waking and calling the
++    // game must not move its logical deadline across the next 60 Hz boundary.
++    Uint64 Wait() {
++        auto now=SDL_GetTicksNS();
++        if(now>=refresh_at_)refresh(now);
++        while(now<next_) {
++            SDL_DelayPrecise(next_-now);
++            now=SDL_GetTicksNS();
++        }
++        // Long stalls expire old opportunities instead of starting a burst.
++        next_+=((now-next_)/interval_)*interval_;
++        const auto scheduled=next_;
++        next_+=interval_;
++        return scheduled;
+     }
+-
+ private:
+-    Uint64 interval_;
+-    Uint64 next_ = 0;
++    void refresh(Uint64 now) {
++        const auto* display=limit_?nullptr:SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window_));
++        const float rate=display&&display->refresh_rate>60.f?std::min(display->refresh_rate,240.f):60.f;
++        const auto interval=static_cast<Uint64>(std::ceil(double(SDL_NS_PER_SECOND)/rate));
++        if(interval!=interval_) {interval_=interval;next_=now;}
++        refresh_at_=now+SDL_NS_PER_SECOND;
++    }
++    SDL_Window* window_;
++    bool limit_;
++    Uint64 interval_=0,next_=0,refresh_at_=0;
+ };
+ 
+ } // namespace eagler::presentation
+--- a/ports/th10/desktop/Main.cpp
++++ b/ports/th10/desktop/Main.cpp
+@@ -34,6 +34,7 @@
+ void sdl_game_close();
+ void sdl_loop_start(Application*);
+ bool sdl_desktop_frame();
++bool sdl_desktop_frame_at(double);
+ const char* sdl_error();
+ int sdl_loop_tick(Application*,double,u32);
+ void sdl_music_enabled(u32);
+@@ -387,21 +388,27 @@
+     if(!options.replay.empty())exit_code=run_replay(*app);
+     else{
+         sdl_loop_start(app);
+-        eagler::presentation::SdlPresentationPacer pacer(SDL_GL_GetCurrentWindow(),options.limit);
++        eagler::presentation::SdlPresentationPacer pacer(SDL_GL_GetCurrentWindow(),false);
+         std::vector<FrameSample> times;
+         if(!options.frame_times.empty())times.reserve(160000);
+         Uint64 previous=0;
+         while(!stopping){
++#ifdef __ANDROID__
++            if(!pump_android_lifecycle()){exit_code=1;break;}
++            const auto scheduled_frame=pacer.Wait();
++#else
+             pacer.Wait();
+-#ifdef __ANDROID__
+-            if(!pump_android_lifecycle()){exit_code=1;break;}
+ #endif
+             const bool recording=!options.frame_times.empty()&&times.size()<1000000;
+             touhou::sdl::Statistics graphics{};
+             if(recording)graphics=*sdl_stats();
+             const auto before=recording?SDL_GetTicksNS():0;const auto stage=app->state.game.stage;
+             const bool was_playing=recording&&active_gameplay(*app);
++#ifdef __ANDROID__
++            const bool alive=sdl_desktop_frame_at(double(scheduled_frame)/1e6);
++#else
+             const bool alive=sdl_desktop_frame();
++#endif
+ #ifdef __ANDROID__
+             touhou::sdl::current()->trace_context(app->state.game.stage,app->state.game.stage_frames,
+                                                 was_playing&&active_gameplay(*app)&&stage==app->state.game.stage);
+--- a/ports/th10/web/cpp/sdl/ApplicationHost.cpp
++++ b/ports/th10/web/cpp/sdl/ApplicationHost.cpp
+@@ -148,6 +148,7 @@
+ }
+ #ifndef __EMSCRIPTEN__
+ bool sdl_desktop_frame(){return frame(host_clock_ms(),reinterpret_cast<void*>(uintptr_t(loop_epoch)));}
++bool sdl_desktop_frame_at(double timestamp){return frame(timestamp,reinterpret_cast<void*>(uintptr_t(loop_epoch)));}
+ #endif
+ EAGLER_WASM_EXPORT("sdl_loop_stop") void sdl_loop_stop(){
+     reset_practice_cadence();if(!running&&!application)return;running=false;++loop_epoch;sdl_audio_pause(1);browser_loop_stopped();application=nullptr;
+--- a/native/android/app/src/main/java/com/touhouonline/touhouonline/GameActivity.java
++++ b/native/android/app/src/main/java/com/touhouonline/touhouonline/GameActivity.java
+@@ -29,6 +29,7 @@
+     private File preferenceFile;
+     private JSONObject launch;
+     private float presentationRate;
++    private static final String CADENCE_EXPERIMENT="display-callbacks";
+     private void requestPresentationRate(SurfaceHolder holder) {
+         if (Build.VERSION.SDK_INT >= 30 && holder.getSurface().isValid()) {
+             holder.getSurface().setFrameRate(presentationRate, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
+@@ -36,13 +37,11 @@
+     }
+     private void configurePresentationRate() throws Exception {
+         presentationRate=60;
+-        if (!launch.getJSONObject("preferences").optBoolean("frameLimit60Enabled",true)) {
+-            Display display=getWindowManager().getDefaultDisplay();
+-            Display.Mode current=display.getMode();
+-            for (Display.Mode mode:display.getSupportedModes()) {
+-                if (mode.getPhysicalWidth()==current.getPhysicalWidth() && mode.getPhysicalHeight()==current.getPhysicalHeight()) {
+-                    presentationRate=Math.max(presentationRate,Math.min(mode.getRefreshRate(),240));
+-                }
++        Display display=getWindowManager().getDefaultDisplay();
++        Display.Mode current=display.getMode();
++        for (Display.Mode mode:display.getSupportedModes()) {
++            if (mode.getPhysicalWidth()==current.getPhysicalWidth() && mode.getPhysicalHeight()==current.getPhysicalHeight()) {
++                presentationRate=Math.max(presentationRate,Math.min(mode.getRefreshRate(),240));
+             }
+         }
+         WindowManager.LayoutParams attributes=getWindow().getAttributes();
+@@ -69,6 +68,7 @@
+         setResult(RESULT_CANCELED, new Intent().putExtra("gamePid", Process.myPid()));
+         try {
+             launch=new JSONObject(getIntent().getStringExtra("launch"));
++            launch.getJSONObject("preferences").put("frameLimit60Enabled",true);
+             if(!"th10".equals(launch.getString("game")))throw new IllegalArgumentException("Unsupported game");
+             preferenceFile=new File(launch.getString("uiState"));
+             configurePresentationRate();
+@@ -110,9 +110,11 @@
+                 }
+                 if (!unpaced) args.add("--paced");
+             }
+-            if (diagnostics != null && diagnostics.optBoolean("frameTimes")) {
+-                Collections.addAll(args, "--frame-times", new File(getFilesDir(), launch.getString("game")+"-frame-times.csv").getPath());
+-            }
++            File traceRoot=getExternalFilesDir("diagnostics");
++            if(traceRoot==null)traceRoot=getFilesDir();
++            File trace=new File(traceRoot,"th10-"+CADENCE_EXPERIMENT+"-"+System.currentTimeMillis()+".csv");
++            Collections.addAll(args,"--frame-times",trace.getPath());
++            android.util.Log.i("NativeGame","Cadence experiment "+CADENCE_EXPERIMENT+"; trace "+trace.getPath());
+             return args.toArray(new String[0]);
+         } catch (Exception error) {
+             throw new IllegalArgumentException("Invalid game launch snapshot", error);

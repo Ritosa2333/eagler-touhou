@@ -86,7 +86,7 @@ i32 draw_title_replays(const TitleMenu& t,ResultsDrawEnvironment& env,const char
         *env.text_mode=1;draw_replay_description(*info,t.replay_index+1,position,env,difficulties);
         if(t.elapsed.current>=10){
             position={220,128,0};for(i32 stage=1;stage<8;++stage){
-                *env.color=t.menu.selected==stage-1?0xffffff00:0xff808080;const auto* preview=t.previews[t.replay_index];const u32 name=reinterpret_cast<uintptr_t>(env.stage_names[stage]);
+                *env.color=t.menu.selected==stage-1?0xffffff00:0xff808080;const auto* preview=t.previews[t.replay_index];const TextArgument name=reinterpret_cast<uintptr_t>(env.stage_names[stage]);
                 if(!preview->readers[stage].stage)env.print(position,"%s  ---------",{name});
                 else{
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY

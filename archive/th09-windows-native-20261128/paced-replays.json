@@ -1,0 +1,142 @@
+{
+  "platform": "Windows SDL3/GLES, Mesa x64, SDL dummy audio",
+  "candidateSha256": "eff40c66ea35a8c7c44939224d3b82c41468d30ce5d4a6d9bd36b7eada0d5c4a",
+  "retailDataSha256": "73a344a2cb7b1113831058010758f03d6d20e7710d889a95f249046fb8fa5ea0",
+  "workBudgetNs": 16670000,
+  "targetRateHz": 60,
+  "measuredWork": "Windows event dispatch plus one native replay step, draw and presentation",
+  "replays": {
+    "demorpy0": {
+      "replaySha256": "1d946b2d55776a5c910b6fd9cdb96a456c02d41c5d2cbcb4bf12aff50740c2ce",
+      "allTickStageCursorAndGameplayFlagsMatch": true,
+      "uncapped": {
+        "ticks": 7996,
+        "recordedTicks": 7996,
+        "lastActiveCursor": 7995,
+        "exitCode": 0,
+        "elapsedSeconds": 14.206,
+        "traceSha256": "20cd37a1195fe2546e6b51e545999c0ca7ba8d95fd9799a6e4c3d24bbe99448d",
+        "activeGameplay": {
+          "samples": 7995,
+          "atOrAboveBudget": 7,
+          "longestSlowRun": 1,
+          "p95Ms": 3.3805,
+          "p99Ms": 4.7791,
+          "maxMs": 118.9427
+        },
+        "activeCadence": {
+          "fps": 562.798,
+          "p99IntervalMs": 4.7798
+        }
+      },
+      "paced": {
+        "ticks": 7996,
+        "recordedTicks": 7996,
+        "lastActiveCursor": 7995,
+        "exitCode": 0,
+        "elapsedSeconds": 133.253,
+        "traceSha256": "47c47b8c704b7cad83d79594169d24c08fc50c29bd6334b20b730140375cf887",
+        "activeGameplay": {
+          "samples": 7995,
+          "atOrAboveBudget": 4,
+          "longestSlowRun": 1,
+          "p95Ms": 3.5523,
+          "p99Ms": 4.2866,
+          "maxMs": 29.8299
+        },
+        "activeCadence": {
+          "fps": 60.0,
+          "p99IntervalMs": 18.1479
+        }
+      }
+    },
+    "demorpy1": {
+      "replaySha256": "3972a6c98752245cd941f8f13a0fc24220dac9120104fe87df71fb4aba260002",
+      "allTickStageCursorAndGameplayFlagsMatch": true,
+      "uncapped": {
+        "ticks": 8006,
+        "recordedTicks": 8006,
+        "lastActiveCursor": 8005,
+        "exitCode": 0,
+        "elapsedSeconds": 20.796,
+        "traceSha256": "f3df561c7abfbb59cc4dd16a718d0032db9de2f4780d4d43e9c7a343ed22e7ba",
+        "activeGameplay": {
+          "samples": 8005,
+          "atOrAboveBudget": 8,
+          "longestSlowRun": 1,
+          "p95Ms": 6.1821,
+          "p99Ms": 8.5461,
+          "maxMs": 114.933
+        },
+        "activeCadence": {
+          "fps": 384.981,
+          "p99IntervalMs": 8.5472
+        }
+      },
+      "paced": {
+        "ticks": 8006,
+        "recordedTicks": 8006,
+        "lastActiveCursor": 8005,
+        "exitCode": 0,
+        "elapsedSeconds": 133.528,
+        "traceSha256": "0be73c7091e4082329122190f62c1d8bdcf58c021e2a8f8d2b7ef895199a43cf",
+        "activeGameplay": {
+          "samples": 8005,
+          "atOrAboveBudget": 6,
+          "longestSlowRun": 1,
+          "p95Ms": 3.7517,
+          "p99Ms": 4.565,
+          "maxMs": 65.2451
+        },
+        "activeCadence": {
+          "fps": 59.95,
+          "p99IntervalMs": 17.1587
+        }
+      }
+    },
+    "demorpy2": {
+      "replaySha256": "fbb3ad709ad038d652c381d71fb1d7b2ff03642a272dd6c4db88719623810c67",
+      "allTickStageCursorAndGameplayFlagsMatch": true,
+      "uncapped": {
+        "ticks": 7991,
+        "recordedTicks": 7991,
+        "lastActiveCursor": 7990,
+        "exitCode": 0,
+        "elapsedSeconds": 21.75,
+        "traceSha256": "46fe8785a317b87533949aa6e1cefb34e71f09bd001b4710aea66bf8efbae787",
+        "activeGameplay": {
+          "samples": 7990,
+          "atOrAboveBudget": 13,
+          "longestSlowRun": 2,
+          "p95Ms": 6.3795,
+          "p99Ms": 10.3321,
+          "maxMs": 79.6885
+        },
+        "activeCadence": {
+          "fps": 367.36,
+          "p99IntervalMs": 10.3339
+        }
+      },
+      "paced": {
+        "ticks": 7991,
+        "recordedTicks": 7991,
+        "lastActiveCursor": 7990,
+        "exitCode": 0,
+        "elapsedSeconds": 133.195,
+        "traceSha256": "bbce78dcfeaf2671811268e095c15ba4b106ffb458c1cc9f10da8755cceaeba1",
+        "activeGameplay": {
+          "samples": 7990,
+          "atOrAboveBudget": 2,
+          "longestSlowRun": 1,
+          "p95Ms": 3.3102,
+          "p99Ms": 4.1828,
+          "maxMs": 41.5538
+        },
+        "activeCadence": {
+          "fps": 59.989,
+          "p99IntervalMs": 17.0783
+        }
+      }
+    }
+  }
+}

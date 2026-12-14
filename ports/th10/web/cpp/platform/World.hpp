@@ -21,7 +21,15 @@ struct World final:HudActions,CallbackReceiver {
     Preview* previews=nullptr;
     i32 new_game=0,loader_stop=0,loader_running=0,resource_drawing=-1,resource_updating=-1,pending_upload=0;
     float measured_fps=60;bool loading=false;bool always_hitbox=false;i32 error=0;
-    struct PlayerPresentation {Vec3 position{};i32 state=0;bool valid=false;} player_presentation;
+    struct PlayerPresentation {
+        Vec3 position{};
+        i32 state=0;
+        bool valid=false;
+#ifdef __ANDROID__
+        Vec2 touch_target{};
+        bool has_touch_target=false;
+#endif
+    } player_presentation;
     struct BulletPresentation {Vec3 position{};float angle=0;i32 id=0;u16 state=0;bool active=false;} bullet_presentation[2000]{};
     struct ItemPresentation {Vec3 position{};i32 age=0,state=0,kind=0;bool active=false;} item_regular_presentation[150]{},item_faith_presentation[2048]{};
     struct LaserPresentation {Vec3 position{};float angle=0,length=0,width=0;u32 id=0;i32 state=0;u32 kind=0;};
@@ -44,8 +52,8 @@ struct World final:HudActions,CallbackReceiver {
     void select_screen(i32);void sound(i32);void sound(i32,float);
     AudioGame music();u32 animation(AnmFile&,i32,u32 tag=15);
     void effect(AnmFile&,i32,const Vec3&);void rectangle(const ScreenRect&,u32);
-    void text(AnmVm&,u32,const char*,TextAlignment,const u32* words=nullptr,u32 count=0);
-    void queue_text(const Vec3&,const char*,const u32*,u32);
+    void text(AnmVm&,u32,const char*,TextAlignment,const TextArgument* words=nullptr,u32 count=0);
+    void queue_text(const Vec3&,const char*,const TextArgument*,u32);
     void* read_file(const char*);void fail();
     bool create_player();void destroy_player(Player*);void activate_player();void configure_player();
     i32 update_player();i32 draw_player();void hit_player();

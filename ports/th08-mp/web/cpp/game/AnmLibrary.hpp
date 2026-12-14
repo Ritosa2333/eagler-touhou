@@ -8,7 +8,7 @@ namespace Netplay {class RollbackJournal;}
 #endif
 namespace th08 {
 struct AnmTextureEntry { u32 texture=0; const u8* external_data=nullptr; u32 external_size=0; };
-static_assert(sizeof(AnmTextureEntry)==12);
+static_assert(sizeof(void*)!=4||sizeof(AnmTextureEntry)==12);
 class AnmLibrary {
 public:
     explicit AnmLibrary(TextureStore& textures):textures(textures){}

@@ -1,10 +1,11 @@
+#include <eagler/wasm/Export.hpp>
 #include "../platform/Application.hpp"
 #include <algorithm>
 
 using namespace th10;
 // Byte-level owner descriptors for diagnosing strict same-layout scene-hash
 // mismatches. Read-only, bounded, and called outside measured hot loops.
-extern "C" __attribute__((export_name("multiplayer_scene_owners")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_scene_owners")
 const u32* multiplayer_scene_owners(browser::Application* app){
     static u32 words[41]{};std::fill(words,words+41,0u);
     if(!app||!app->world)return words;
@@ -23,7 +24,7 @@ const u32* multiplayer_scene_owners(browser::Application* app){
     }
     words[0]=count;return words;
 }
-extern "C" __attribute__((export_name("multiplayer_rollback_storage")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_rollback_storage")
 const double* multiplayer_rollback_storage(browser::Application* app){
     static double values[10]{};std::fill(values,values+10,0.0);
     if(!app||!app->world)return values;
@@ -36,7 +37,7 @@ const double* multiplayer_rollback_storage(browser::Application* app){
     values[9]=1; // Undo owner allocated (diagnostic-only appended field).
     return values;
 }
-extern "C" __attribute__((export_name("multiplayer_memory_status")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_memory_status")
 const u32* multiplayer_memory_status(browser::Application* app){
     static u32 words[12]{};std::fill(words,words+12,0);if(!app||!app->world)return words;
     const auto& world=*app->world;const auto& rollback=world.rollback;

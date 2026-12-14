@@ -1,5 +1,6 @@
+import {webRoomHudBuild} from '../../../common/tools/web-room-hud.mjs';
 import {sourceObjectPath} from '../../../tools/build/source-object.mjs';
-import {printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../tools/build/runtime-inputs.mjs';
+import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../tools/build/runtime-inputs.mjs';
 import {compilerArguments} from '../../../tools/build/compiler-arguments.mjs';
 import {spawn, spawnSync} from 'node:child_process';
 import {readFileSync,writeFileSync,readdirSync,mkdirSync,existsSync,unlinkSync,statSync} from 'node:fs';
@@ -44,21 +45,26 @@ const common = ['-O3', '-flto=thin', '-g0', '-Wall', '-Wextra', '-fno-strict-ali
   '-I' + resolve(root, 'cpp/multiplayer')];
 const flags = [...common, '-std=c++17', '-fno-exceptions', '-fno-rtti'];
 flags.push('-ffile-prefix-map=' + workspace + '=' + resolve(workspace, '../th13'));
-flags.push('-DTH13_MULTIPLAYER=1');
+const hud = webRoomHudBuild(resolve(workspace, '../../common'), out);
+flags.push('-DTH13_MULTIPLAYER=1', ...hud.flags, '-I' + hud.imgui);
 if (captureBuild) flags.push('-DTH13_DRAW_CAPTURE=1');
 
 const sources = [
+  ...hud.sources, ...hud.imguiSources,
   ...readdirSync(resolve(root, 'cpp/game')).filter(n => n.endsWith('.cpp')).map(n => 'cpp/game/' + n),
   ...readdirSync(resolve(root, 'cpp/platform')).filter(n => n.endsWith('.cpp')).map(n => 'cpp/platform/' + n),
   ...readdirSync(resolve(root, 'cpp/multiplayer')).filter(n => n.endsWith('.cpp')).map(n => 'cpp/multiplayer/' + n),
-  ...readdirSync(resolve(workspace, '../../common/src/netplay'))
-    .filter(n => n.endsWith('.cpp') && !n.startsWith('Native'))
-    .map(n => '../../../common/src/netplay/' + n),
+  '../../../common/platform/web/netplay/BrowserPeerTransport.cpp',
+  ...[
+    'InputReplay', 'NetplayCore', 'NetplayInput',
+    'NetplayProtocol', 'NetplaySession', 'RollbackJournal', 'SessionChannel',
+  ].map(name => '../../../common/core/netplay/' + name + '.cpp'),
   ...readdirSync(resolve(root, 'cpp/sdl')).filter(n => n.endsWith('.cpp')).map(n => 'cpp/sdl/' + n),
   '../portable/sdl/Renderer.cpp',
 ];
 
 const allHeaders = [
+  ...hud.inputs, ...headerInputs(hud.imgui, hud.overlay, resolve(workspace, '../../common/include/eagler/overlay')),
   ...headerInputs(resolve(root, 'cpp'), resolve(workspace, 'portable/sdl'),
                   resolve(workspace, 'portable/input'),
                   resolve(workspace, '../../common/include/eagler/input')),
@@ -66,8 +72,10 @@ const allHeaders = [
       ? headerInputs(resolve(workspace, '../../common/include/eagler/netplay')) : []),
   resolve(workspace, '../../common/include/eagler/text/RuntimeFontRaster.hpp'),
   resolve(workspace, '../../common/include/eagler/audio/WebSfx.hpp'),
+  resolve(workspace, '../../common/include/eagler/wasm/Export.hpp'),
 ];
 await printRuntimeInputs({workspace, root, sources: sources.map(p => resolve(root, p)), headers: allHeaders, flags});
+hud.generate();
 const version = spawnSync(python, [emcc, '--version'], {cwd: root, env, encoding: 'utf8'});
 checkProcess(version);
 const compilerIdentity = {emcc, emccSha256: createHash('sha256').update(readFileSync(emcc)).digest('hex'),
@@ -75,7 +83,8 @@ const compilerIdentity = {emcc, emccSha256: createHash('sha256').update(readFile
 const clangCandidates = [resolve(sdk, 'upstream/bin/clang++'), resolve(sdk, 'install/bin/clang++')];
 compilerIdentity.backends = Object.fromEntries(clangCandidates.filter(existsSync).map(p => [p, createHash('sha256').update(readFileSync(p)).digest('hex')]));
 const sha = x => createHash('sha256').update(x).digest('hex');
-const sourceFiles = [...new Set([...sources.map(p => resolve(root, p)), ...allHeaders,
+const embedded = embeddedInputs(sources, root);
+const sourceFiles = [...new Set([...sources.map(p => resolve(root, p)), ...allHeaders, ...embedded.files,
   fileURLToPath(import.meta.url), fileURLToPath(new URL('./build-harness.mjs', import.meta.url)),
   ...['source-object.mjs', 'runtime-inputs.mjs', 'compiler-arguments.mjs'].map(p =>
     fileURLToPath(new URL('../../../tools/build/' + p, import.meta.url)))])].sort();
@@ -88,7 +97,7 @@ const objects = resolve(out, 'objects');
 if (!printingRuntimeInputs) mkdirSync(objects, {recursive: true});
 async function compile(source) {
   const object = sourceObjectPath(objects, workspace, source);
-  const key = createHash('sha256').update(prefix).update(readFileSync(source)).digest('hex');
+  const key = createHash('sha256').update(prefix).update(embedded.key(source)).update(readFileSync(source)).digest('hex');
   if (existsSync(object) && statSync(object).size > 0 && existsSync(object + '.key') && readFileSync(object + '.key', 'utf8') === key) return object;
   invalidate([object, object + '.key']);
   await run([...flags, '-c', source, '-o', object]);

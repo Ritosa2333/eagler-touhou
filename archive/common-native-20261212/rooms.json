@@ -1,0 +1,515 @@
+{
+  "windowsWebrtcOff": {
+    "product": "th09mp",
+    "generation": "1f40c875c49f0a78f70d5d4e7ea69f899ebbf1abfa08c3b290d36993611a5bf0",
+    "realNativeProcesses": 3,
+    "spectatorFrameCount": "TH09_TEST_SPECTATOR_FRAME 168",
+    "gameplayReady": true,
+    "serial": 1,
+    "handoffMs": 235,
+    "oldSocketClose": 4008,
+    "seatContinuous": true,
+    "handbackMs": 58,
+    "frontendChatForwarded": true,
+    "returnedFromMatch": true,
+    "normalExitCodes": [
+      0,
+      0,
+      0
+    ],
+    "roomAdapter": "desktop launcher stdin and stdout protocol",
+    "relayUdpOffsetFixture": false,
+    "sha256": "98c85917fd6196b2a73555607b7465f376ba61706ae4e88a33333e719042e12e",
+    "playerFrameHashes": [
+      {
+        "frame": 180,
+        "host": 2856385722,
+        "guest": 2856385722
+      },
+      {
+        "frame": 240,
+        "host": 1973605470,
+        "guest": 1973605470
+      },
+      {
+        "frame": 300,
+        "host": 1973605470,
+        "guest": 1973605470
+      },
+      {
+        "frame": 360,
+        "host": 1973605470,
+        "guest": 1973605470
+      },
+      {
+        "frame": 420,
+        "host": 1973605470,
+        "guest": 1973605470
+      },
+      {
+        "frame": 480,
+        "host": 1973605470,
+        "guest": 1973605470
+      }
+    ],
+    "importedLibraries": [
+      "CRYPT32.dll",
+      "libgcc_s_seh-1.dll",
+      "GDI32.dll",
+      "KERNEL32.dll",
+      "api-ms-win-crt-convert-l1-1-0.dll",
+      "api-ms-win-crt-environment-l1-1-0.dll",
+      "api-ms-win-crt-filesystem-l1-1-0.dll",
+      "api-ms-win-crt-heap-l1-1-0.dll",
+      "api-ms-win-crt-locale-l1-1-0.dll",
+      "api-ms-win-crt-math-l1-1-0.dll",
+      "api-ms-win-crt-private-l1-1-0.dll",
+      "api-ms-win-crt-runtime-l1-1-0.dll",
+      "api-ms-win-crt-stdio-l1-1-0.dll",
+      "api-ms-win-crt-string-l1-1-0.dll",
+      "api-ms-win-crt-time-l1-1-0.dll",
+      "api-ms-win-crt-utility-l1-1-0.dll",
+      "libwinpthread-1.dll",
+      "libstdc++-6.dll",
+      "USER32.dll",
+      "WINHTTP.dll",
+      "WINMM.dll",
+      "WS2_32.dll",
+      "libcrypto-3-x64.dll",
+      "libssl-3-x64.dll",
+      "libcurl.dll",
+      "SDL3.dll",
+      "SDL3_ttf.dll",
+      "libGLESv2.dll"
+    ],
+    "symbolMatches": {
+      "enet_host_service": 1,
+      "rtc::WebSocket": 46,
+      "rtc::impl::TlsTransport": 66,
+      "rtc::PeerConnection": 0,
+      "rtc::DataChannel": 0,
+      "rtc::impl::SctpTransport": 0,
+      "rtc::impl::IceTransport": 0,
+      "rtc::impl::DtlsTransport": 0,
+      "juice_create": 0,
+      "NativePeerTransport": 0,
+      "NativeAdaptiveRoute": 0
+    }
+  },
+  "android": {
+    "arm64-v8a": {
+      "th09": {
+        "machine": 183,
+        "sha256": "9f999db0992c1301fc8889e6455af5b1d9f96c82a307fb6bae7db443150fb3d3",
+        "needed": [
+          "libGLESv3.so",
+          "libeagler_android_touch.so",
+          "libeagler_android_room_chat.so",
+          "libeagler_android_room_host.so",
+          "libSDL3_ttf.so",
+          "libSDL3.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "identitySha256": "da4495d36dac495016b44e71d0e2e96a50a6c52cdcda9f41d4559095a06731e7",
+        "sameAsInput": true,
+        "generation": "19811d1117968cef7fefc43d7e3d82989a68bd8fb1a24c44af10d77adfef5ddb",
+        "generationInBinary": true,
+        "readsRuntimeFile": false
+      },
+      "th10mp": {
+        "machine": 183,
+        "sha256": "41b8f7b1287b2abf1c2af44d86b7a0c80bb6f9166c5a25173259fe39f3542a54",
+        "needed": [
+          "libGLESv3.so",
+          "libeagler_android_touch.so",
+          "libeagler_android_room_chat.so",
+          "libeagler_android_imgui.so",
+          "libSDL3_ttf.so",
+          "libeagler_android_room_host.so",
+          "libSDL3.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "identitySha256": "f31f6e16366ce9394d31ebe70aa49fe7809d8b69f88c22f2a0d8acaae8dcabfe",
+        "sameAsInput": true,
+        "generation": "ecc67b0afaaa5dedb922b25237045708e8cd3c8377ba2af8c06d4edeeb38fc18",
+        "generationInBinary": false,
+        "readsRuntimeFile": true
+      }
+    },
+    "x86_64": {
+      "th09": {
+        "machine": 62,
+        "sha256": "863c810a109e252ac52a00aeae7b40d7d1f213a753f31f29111df26c0f171478",
+        "needed": [
+          "libGLESv3.so",
+          "libeagler_android_touch.so",
+          "libeagler_android_room_chat.so",
+          "libeagler_android_room_host.so",
+          "libSDL3_ttf.so",
+          "libSDL3.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "identitySha256": "da4495d36dac495016b44e71d0e2e96a50a6c52cdcda9f41d4559095a06731e7",
+        "sameAsInput": true,
+        "generation": "19811d1117968cef7fefc43d7e3d82989a68bd8fb1a24c44af10d77adfef5ddb",
+        "generationInBinary": true,
+        "readsRuntimeFile": false
+      },
+      "th10mp": {
+        "machine": 62,
+        "sha256": "de8be878b43227d6957c2d99e37ad10e8b525f052c7818eaf648754d012f016c",
+        "needed": [
+          "libGLESv3.so",
+          "libeagler_android_touch.so",
+          "libeagler_android_room_chat.so",
+          "libeagler_android_imgui.so",
+          "libSDL3_ttf.so",
+          "libeagler_android_room_host.so",
+          "libSDL3.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "identitySha256": "f31f6e16366ce9394d31ebe70aa49fe7809d8b69f88c22f2a0d8acaae8dcabfe",
+        "sameAsInput": true,
+        "generation": "ecc67b0afaaa5dedb922b25237045708e8cd3c8377ba2af8c06d4edeeb38fc18",
+        "generationInBinary": false,
+        "readsRuntimeFile": true
+      }
+    }
+  },
+  "repeatWithCommittedFixture": {
+    "product": "th09mp",
+    "playerFrameHashes": [
+      {
+        "frame": 180,
+        "host": 3050455798,
+        "guest": 3050455798
+      },
+      {
+        "frame": 240,
+        "host": 2927040086,
+        "guest": 2927040086
+      },
+      {
+        "frame": 300,
+        "host": 2927040086,
+        "guest": 2927040086
+      },
+      {
+        "frame": 360,
+        "host": 2927040086,
+        "guest": 2927040086
+      },
+      {
+        "frame": 420,
+        "host": 2927040086,
+        "guest": 2927040086
+      },
+      {
+        "frame": 480,
+        "host": 2927040086,
+        "guest": 2927040086
+      },
+      {
+        "frame": 540,
+        "host": 2927040086,
+        "guest": 2927040086
+      }
+    ],
+    "generation": "1f40c875c49f0a78f70d5d4e7ea69f899ebbf1abfa08c3b290d36993611a5bf0",
+    "realNativeProcesses": 3,
+    "spectatorFrameCount": "TH09_TEST_SPECTATOR_FRAME 151",
+    "gameplayReady": true,
+    "serial": 1,
+    "handoffMs": 281,
+    "oldSocketClose": 4008,
+    "seatContinuous": true,
+    "handbackMs": 58,
+    "frontendChatForwarded": true,
+    "returnedFromMatch": true,
+    "normalExitCodes": [
+      0,
+      0,
+      0
+    ],
+    "roomAdapter": "desktop launcher stdin and stdout protocol",
+    "relayUdpOffsetFixture": false
+  },
+  "dualHandoffHostFirst": {
+    "product": "th09mp",
+    "hostLeavesFirst": true,
+    "playerFrameHashes": [
+      {
+        "frame": 180,
+        "host": 2542501362,
+        "guest": 2542501362
+      },
+      {
+        "frame": 240,
+        "host": 145318366,
+        "guest": 145318366
+      },
+      {
+        "frame": 300,
+        "host": 145318366,
+        "guest": 145318366
+      },
+      {
+        "frame": 360,
+        "host": 145318366,
+        "guest": 145318366
+      },
+      {
+        "frame": 420,
+        "host": 145318366,
+        "guest": 145318366
+      },
+      {
+        "frame": 480,
+        "host": 145318366,
+        "guest": 145318366
+      }
+    ],
+    "generation": "dbf30529b466ae5ea330c63e6d9f59815f4a028fa8ad59204dd0475e57818de6",
+    "realNativeProcesses": 3,
+    "spectatorFrameCount": "TH09_TEST_SPECTATOR_FRAME 179",
+    "gameplayReady": true,
+    "serial": 1,
+    "handoffMs": 231,
+    "oldSocketClose": 4008,
+    "seatContinuous": true,
+    "handbackMs": 47,
+    "guestHandoffMs": 185,
+    "guestHandbackMs": 48,
+    "frontendChatForwarded": true,
+    "returnedFromMatch": true,
+    "normalExitCodes": [
+      0,
+      0,
+      0
+    ],
+    "roomAdapter": "desktop launcher stdin and stdout protocol",
+    "relayUdpOffsetFixture": false,
+    "sha256": "835cecc75fe057e5245bcd80ab75f0029848bb26ddbaf9d997ab23fd37b9cfd3",
+    "importedLibraries": [
+      "CRYPT32.dll",
+      "libgcc_s_seh-1.dll",
+      "GDI32.dll",
+      "KERNEL32.dll",
+      "api-ms-win-crt-convert-l1-1-0.dll",
+      "api-ms-win-crt-environment-l1-1-0.dll",
+      "api-ms-win-crt-filesystem-l1-1-0.dll",
+      "api-ms-win-crt-heap-l1-1-0.dll",
+      "api-ms-win-crt-locale-l1-1-0.dll",
+      "api-ms-win-crt-math-l1-1-0.dll",
+      "api-ms-win-crt-private-l1-1-0.dll",
+      "api-ms-win-crt-runtime-l1-1-0.dll",
+      "api-ms-win-crt-stdio-l1-1-0.dll",
+      "api-ms-win-crt-string-l1-1-0.dll",
+      "api-ms-win-crt-time-l1-1-0.dll",
+      "api-ms-win-crt-utility-l1-1-0.dll",
+      "libwinpthread-1.dll",
+      "libstdc++-6.dll",
+      "USER32.dll",
+      "WINHTTP.dll",
+      "WINMM.dll",
+      "WS2_32.dll",
+      "libcrypto-3-x64.dll",
+      "libssl-3-x64.dll",
+      "libcurl.dll",
+      "SDL3.dll",
+      "SDL3_ttf.dll",
+      "libGLESv2.dll"
+    ],
+    "symbolMatches": {
+      "enet_host_service": 1,
+      "rtc::WebSocket": 46,
+      "rtc::impl::TlsTransport": 66,
+      "rtc::PeerConnection": 0,
+      "rtc::DataChannel": 0,
+      "rtc::impl::SctpTransport": 0,
+      "rtc::impl::IceTransport": 0,
+      "rtc::impl::DtlsTransport": 0,
+      "juice_create": 0,
+      "NativePeerTransport": 0,
+      "NativeAdaptiveRoute": 0
+    }
+  },
+  "dualHandoffConcurrent": {
+    "product": "th09mp",
+    "hostLeavesFirst": false,
+    "playerFrameHashes": [
+      {
+        "frame": 240,
+        "host": 749979868,
+        "guest": 749979868
+      },
+      {
+        "frame": 300,
+        "host": 3986123308,
+        "guest": 3986123308
+      },
+      {
+        "frame": 360,
+        "host": 3986123308,
+        "guest": 3986123308
+      },
+      {
+        "frame": 420,
+        "host": 3986123308,
+        "guest": 3986123308
+      },
+      {
+        "frame": 480,
+        "host": 3986123308,
+        "guest": 3986123308
+      },
+      {
+        "frame": 540,
+        "host": 3986123308,
+        "guest": 3986123308
+      },
+      {
+        "frame": 600,
+        "host": 3986123308,
+        "guest": 3986123308
+      }
+    ],
+    "generation": "dbf30529b466ae5ea330c63e6d9f59815f4a028fa8ad59204dd0475e57818de6",
+    "realNativeProcesses": 3,
+    "spectatorFrameCount": "TH09_TEST_SPECTATOR_FRAME 188",
+    "gameplayReady": true,
+    "serial": 1,
+    "handoffMs": 185,
+    "oldSocketClose": 4008,
+    "seatContinuous": true,
+    "handbackMs": 49,
+    "guestHandoffMs": 234,
+    "guestHandbackMs": 49,
+    "frontendChatForwarded": true,
+    "returnedFromMatch": true,
+    "normalExitCodes": [
+      0,
+      0,
+      0
+    ],
+    "roomAdapter": "desktop launcher stdin and stdout protocol",
+    "relayUdpOffsetFixture": false
+  },
+  "afterUdpRetryFix": {
+    "product": "th09mp",
+    "hostLeavesFirst": true,
+    "playerFrameHashes": [
+      {
+        "frame": 1320,
+        "host": 3149588222,
+        "guest": 3149588222
+      },
+      {
+        "frame": 1380,
+        "host": 176058526,
+        "guest": 176058526
+      },
+      {
+        "frame": 1440,
+        "host": 176058526,
+        "guest": 176058526
+      },
+      {
+        "frame": 1500,
+        "host": 176058526,
+        "guest": 176058526
+      },
+      {
+        "frame": 1560,
+        "host": 176058526,
+        "guest": 176058526
+      },
+      {
+        "frame": 1620,
+        "host": 176058526,
+        "guest": 176058526
+      },
+      {
+        "frame": 1680,
+        "host": 176058526,
+        "guest": 176058526
+      }
+    ],
+    "generation": "1a57a8a366a8c9b2c739bc550a8f865e7ccb25cd596bdca04f2a7d0a668b4e94",
+    "realNativeProcesses": 3,
+    "spectatorFrameCount": "TH09_TEST_SPECTATOR_FRAME 1337",
+    "gameplayReady": true,
+    "serial": 1,
+    "handoffMs": 334,
+    "oldSocketClose": 4008,
+    "seatContinuous": true,
+    "handbackMs": 50,
+    "guestHandoffMs": 327,
+    "guestHandbackMs": 57,
+    "frontendChatForwarded": true,
+    "returnedFromMatch": true,
+    "normalExitCodes": [
+      0,
+      0,
+      0
+    ],
+    "roomAdapter": "desktop launcher stdin and stdout protocol",
+    "relayUdpOffsetFixture": false,
+    "sha256": "15fc8ff5c029ad9811a4cc160a33c81ecbe15c2ba2127474c21045234b5b7a03",
+    "importedLibraries": [
+      "CRYPT32.dll",
+      "libgcc_s_seh-1.dll",
+      "GDI32.dll",
+      "KERNEL32.dll",
+      "api-ms-win-crt-convert-l1-1-0.dll",
+      "api-ms-win-crt-environment-l1-1-0.dll",
+      "api-ms-win-crt-filesystem-l1-1-0.dll",
+      "api-ms-win-crt-heap-l1-1-0.dll",
+      "api-ms-win-crt-locale-l1-1-0.dll",
+      "api-ms-win-crt-math-l1-1-0.dll",
+      "api-ms-win-crt-private-l1-1-0.dll",
+      "api-ms-win-crt-runtime-l1-1-0.dll",
+      "api-ms-win-crt-stdio-l1-1-0.dll",
+      "api-ms-win-crt-string-l1-1-0.dll",
+      "api-ms-win-crt-time-l1-1-0.dll",
+      "api-ms-win-crt-utility-l1-1-0.dll",
+      "libwinpthread-1.dll",
+      "libstdc++-6.dll",
+      "USER32.dll",
+      "WINHTTP.dll",
+      "WINMM.dll",
+      "WS2_32.dll",
+      "libcrypto-3-x64.dll",
+      "libssl-3-x64.dll",
+      "libcurl.dll",
+      "SDL3.dll",
+      "SDL3_ttf.dll",
+      "libGLESv2.dll"
+    ],
+    "symbolMatches": {
+      "enet_host_service": 1,
+      "rtc::WebSocket": 46,
+      "rtc::impl::TlsTransport": 66,
+      "rtc::PeerConnection": 0,
+      "rtc::DataChannel": 0,
+      "rtc::impl::SctpTransport": 0,
+      "rtc::impl::IceTransport": 0,
+      "rtc::impl::DtlsTransport": 0,
+      "juice_create": 0,
+      "NativePeerTransport": 0,
+      "NativeAdaptiveRoute": 0
+    }
+  }
+}

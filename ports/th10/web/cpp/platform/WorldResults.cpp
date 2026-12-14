@@ -37,7 +37,7 @@ struct ResultsServices final:ResultsEnvironment {
 struct Draw final:ResultsDrawEnvironment {
     World& w;explicit Draw(World& world):w(world){game=&w.state.game;scores=&w.scores.data;replay=&w.state.replay;const auto& data=menu_data(w.state.chinese);alphabet=data.alphabet;characters=data.characters;difficulties=data.difficulties;stage_names=data.stage_names;replay_stage_names=data.replay_stage_names;color=&w.common.value->color;text_mode=reinterpret_cast<u32*>(&w.common.value->shadow);}
     ReplayDate local_date(i32 timestamp) override{return w.calendar.local_date(timestamp);}
-    void text(const Vec3& p,const char* format,const u32* args,u32 count) override{w.queue_text(p,format,args,count);}
+    void text(const Vec3& p,const char* format,const TextArgument* args,u32 count) override{w.queue_text(p,format,args,count);}
 };
 struct Resources final:ResultsResourceEnvironment {
     World& w;explicit Resources(World& world):w(world){current=&w.actors.results;chain=&w.chain;callbacks=&w.engine.callback_environment;update_callback=callback_id::ResultsUpdate;draw_callback=callback_id::ResultsDraw;rate=&w.engine.speed;registry=&w.engine.manager.registry;}

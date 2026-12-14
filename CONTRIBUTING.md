@@ -2,12 +2,14 @@
 
 ## 1. 检出仓库
 
-准备 Git 和 Node.js 24，修改启动器还需要 Bun 1.4.4。在 GitHub 上 fork 仓库，把 `YOUR-NAME` 换成你的账号后运行：
+当前优先开发 Windows、Linux 和 Android 原生版本。先读[三端交付范围](docs/architecture/native-platforms.md#三端交付范围)，按[工作区](WORKSPACE.md)选择游戏、宿主或共享模块。Web 与原生共用游戏核心，跨端改动用同一份输入回归。
+
+准备 Git 和 Node.js 24。原生启动器使用 [Flutter](native/README.md#本地运行)，Web 启动器使用 Bun 1.4.4。在 GitHub 上 fork 仓库，把 `YOUR-NAME` 换成你的账号后运行：
 
 ```sh
 git clone --filter=blob:none --sparse https://github.com/YOUR-NAME/eagler-touhou.git
 cd eagler-touhou
-git sparse-checkout set launcher common tools docs
+git sparse-checkout set native launcher common tools docs
 git remote add upstream https://github.com/Ritosa2333/eagler-touhou.git
 git switch -c your-change
 ```
@@ -16,9 +18,10 @@ git switch -c your-change
 
 | 要改什么 | 从仓库根目录开始 |
 | --- | --- |
-| 启动器界面 | 运行 `bun install --cwd launcher --frozen-lockfile --ignore-scripts`，再运行 `bun run dev`。打开终端显示的地址，看到书库即可以开始改。 |
+| 原生启动器 | 按[本地运行](native/README.md#本地运行)启动 Flutter。要进入游戏，另按[平台说明](native/docs/platforms.md)准备对应的游戏运行库和原作资源。 |
+| Web 启动器 | 运行 `bun install --cwd launcher --frozen-lockfile --ignore-scripts`，再运行 `bun run dev`。打开终端显示的地址，看到书库即可以开始改。 |
 | 游戏普通版或多人版 | 在[作品目录](ports/README.md)选作品和版本。用 `node tools/workspace.mjs select th10 --variant=both` 检出源码，把 `th10` 换成你的作品。按本作指南构建并启动一次。 |
-| 启动器与游戏的交互 | 用[本地联调指南](launcher/docs/DEVELOPMENT.md)启动一作，复现要改的操作。 |
+| 启动器与游戏的交互 | 按[启动流程](docs/adaptation/README.md#先跑一个完整的启动流程)从作品详情页进入游戏，核对设置生效和退出恢复。 |
 | 共享运行库 | 按[公共库开发指南](common/README.md)运行对应检查。 |
 | Relay | 运行 `git sparse-checkout add services/relay`，再按[服务开发指南](services/relay/README.md)启动。 |
 
@@ -42,7 +45,8 @@ git switch -c your-change
 | 改动 | 检查 |
 | --- | --- |
 | 文档 | 在仓库根目录运行 `npm run docs:check`。新增或移动文档时，先运行 `npm run docs:index`。 |
-| 启动器 | 在仓库根目录依次运行 `bun run lint`、`bun run i18n:check`、`bun run typecheck`、`bun run build` 和 `bun run test`。 |
+| 原生启动器 | 在 `native/` 运行 `flutter analyze` 和 `flutter test --concurrency=1`，再从受影响平台的实际入口复验。 |
+| Web 启动器 | 在仓库根目录依次运行 `bun run lint`、`bun run i18n:check`、`bun run typecheck`、`bun run build` 和 `bun run test`。 |
 | 游戏 | 按[各作开发指南](ports/README.md)编译，然后验证 `ADAPTATION.md` 里受影响的操作。使用[验收模板](docs/adaptation/record-template.md)记录作品、模式、构建和结果。 |
 | 共享库或服务 | 从[工作区指南](WORKSPACE.md#验证改动)进入组件检查。 |
 

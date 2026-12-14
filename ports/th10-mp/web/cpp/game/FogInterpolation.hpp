@@ -8,7 +8,9 @@ struct FogInterpolator {
     i32 duration;
     InterpolationMode mode;
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(FogInterpolator)==0x8c);
+#endif
 AnmFog fog_add(const AnmFog& first,const AnmFog& second) noexcept;
 AnmFog fog_subtract(const AnmFog& first,const AnmFog& second) noexcept;
 AnmFog fog_scale(const AnmFog& value,float scale) noexcept;

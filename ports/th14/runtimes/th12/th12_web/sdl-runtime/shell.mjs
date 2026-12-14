@@ -25,7 +25,18 @@ const keyboard=createBrowserKeyboard({
  },
 });
 function clearKeyboard(){keyboard.clear();core?.th14_practice_state?.(9,0);core?.th11_keys_clear();}
-let frames=0,lastHealth=0,lastFrame=0,maxGap=0,lastPresented=0,saveTimer=null,storageSync=Promise.resolve();
+let frames=0,lastHealth=0,lastFrame=null,maxGap=0,storageSync=Promise.resolve();
+function reportFrame(ms,count){
+ if(!first||document.hidden)return;
+ const now=performance.now();
+ if(lastFrame===null){lastHealth=lastFrame=now;frames=maxGap=0;return;}
+ maxGap=Math.max(maxGap,now-lastFrame);lastFrame=now;frames+=count;
+ if(now-lastHealth<1000)return;
+ emit('frame-health',{fps:frames*1000/(now-lastHealth),maxGapMs:maxGap,frameMs:ms});
+ const a=u32(core.th11_audio_statistics(),9);
+ emit('audio-health',{queuedMs:a[4]*1000/44100,backend:'script'});
+ lastHealth=now;frames=maxGap=0;
+}
 const cancelTouches=bindOutsideTouches(document,canvas,()=>core,()=>launched&&options.touchEnabled);
 const error=reason=>{const message=reason?.stack||String(reason);const node=$('#error');if(node)node.textContent=message;emit('error',{message,error:message});console.error(reason);};
 const u32=(ptr,count)=>new Int32Array(Module.HEAPU8.buffer,ptr,count);
@@ -109,7 +120,7 @@ async function launch(){
  const runtime=Module.th14AsyncRuntime??Module.th14WebGpuRuntime;
  if(runtime){core=runtime.bindCore(core);window.core=core;}
  if(core.th11_phase()===4&&!await callCore('th11_return_title'))throw Error(coreError());
- launched=true;apply();first=false;lastPresented=0;lastHealth=performance.now();lastFrame=0;frames=0;maxGap=0;
+ launched=true;apply();first=false;lastFrame=null;
  const loading=$('#loading');if(loading)loading.textContent='';
  canvas.focus({preventScroll:true});core.sdl_loop_pause(1);if(!document.hidden)void resumeForegroundAudio();core.th11_loop_start();
  emit('runtime-info',{renderer:Module.th14WebGpuRuntime?'SDL3 / WebGPU / C++':'SDL3 / WebGL2 / C++',architecture:protocol,version:runtimeBuild.version});
@@ -155,9 +166,9 @@ async function command(m){switch(m.command){
  case 'resources':await installResources(m.resources);return {};
  case 'keyboard':if(inputActive())keyboard.event(m,!!m.down,'hosted');return {};
  case 'keyboard-clear':clearKeyboard();return {};
- case 'touch-cancel':cancelTouches();return {};
- case 'direct-touch':directTouch(core,canvas,m,{width:innerWidth,height:innerHeight});return {};
- case 'touch-controls':practiceTouchControls(m);touchControls(core,options,m);return {};
+ case 'touch-cancel':if(core)cancelTouches();return {};
+ case 'direct-touch':if(inputActive())directTouch(core,canvas,m,{width:innerWidth,height:innerHeight});return {};
+ case 'touch-controls':if(inputActive()){practiceTouchControls(m);touchControls(core,options,m);}return {};
  case 'launch':await launch();return {};
  case 'playback':if(game!=='th14')throw Error('不支持的录像操作');return replayPlayback().command(m);
  case 'sync':await save();return {};
@@ -184,10 +195,11 @@ async function dispatchCommand(m){
 }
 window.addEventListener('message',event=>{
  const m=event.data;if(event.source!==parent||event.origin!==location.origin||m?.protocol!==protocol||m.game!==game||!navigation.accepts(m)||typeof m.command!=='string')return;
- if(m.command==='keyboard'||m.command==='keyboard-clear'){void dispatchCommand(m);return;}
+ if(m.command==='keyboard'||m.command==='keyboard-clear'||m.command==='touch-cancel'||
+    m.command==='touch-controls'||m.command==='direct-touch'){void dispatchCommand(m);return;}
  queue=queue.then(async()=>{if(await initialized===false)return;await dispatchCommand(m);}).catch(error);
 });
-document.addEventListener('visibilitychange',()=>{if(!core||!launched)return;clearKeyboard();cancelTouches();if(document.hidden){suspendRuntimeAudio(Module,core);queue=queue.then(save).catch(error);}else void resumeForegroundAudio(true);});
+document.addEventListener('visibilitychange',()=>{lastFrame=null;if(!core||!launched)return;clearKeyboard();cancelTouches();if(document.hidden){suspendRuntimeAudio(Module,core);queue=queue.then(save).catch(error);}else void resumeForegroundAudio(true);});
 canvas.addEventListener('wheel',event=>{
  if(core?.th14_practice_wheel?.(-Math.sign(event.deltaY)))event.preventDefault();
 },{passive:false});
@@ -210,13 +222,14 @@ const startupAbort=new AbortController();
 window.addEventListener('pagehide',event=>{if(!event.persisted)startupAbort.abort();},{once:true});
 const initialized=(async()=>{
  let audioContext;try{audioContext=parent.__touhouAudioContext;}catch{}
- const entry='./th14-sdl-single.';
- const details={...runtimeBuild,...runtimeBuild.singleThreaded,threading:'single'};
+ const entry='./th14-sdl.';
+ const details={...runtimeBuild,threading:'single'};
  crashReporter?.identify?.(details);
  const {default:createModule}=await import(entry+'mjs');
  Module=await createModule({canvas,noInitialRun:true,resetBrowserKeyboard:()=>keyboard.clear(),...(audioContext?{SDL3:{audioContext}}:{}),print:console.log,printErr:console.error,
   onAbort:reason=>crashReporter?.fatal(new Error(String(reason)),{source:'wasm-abort'}),
   instantiateWasm(imports,ready){return WebAssembly.instantiateStreaming(fetch(entry+'wasm'),imports).then(({instance,module})=>{core=instance.exports;ready(instance,module);return core;});}});
+ if(!(Module.HEAPU8.buffer instanceof ArrayBuffer))throw Error('th14 Web runtime requires non-shared memory');
  window.Module=Module;window.FS=Module.FS;window.core=core;
  crashReporter?.bindCore(Module,{build:details,hookAbort:false});
  Module.onWebGpuError=error;
@@ -229,10 +242,9 @@ const initialized=(async()=>{
  Module.FS.mkdirTree('/savesth11');Module.FS.mount(Module.IDBFS,{},'/savesth11');await sync(true);
  Module.FS.mkdirTree('/savesth11/replay');Module.FS.symlink('/savesth11','/save');
  await mountData();
- let last=performance.now(),ticks=0;
  // TH14 normal menu retirement stops tick_once with phase=finished.
  // Complete host persistence/cleanup before classifying other false frames.
- Module.onGameFrame=(ok,ms,count)=>{if(!ok){if(game==='th14'&&core.th11_phase()===4){void stop().catch(error);return;}error(Error(coreError()));return;}ticks+=count;if(!first){first=true;last=performance.now();ticks=0;emit('first-frame');}const now=performance.now();if(now-last>=1000){emit('frame-health',{fps:ticks*1000/(now-last),maxGapMs:ms});const a=u32(core.th11_audio_statistics(),9);emit('audio-health',{queuedMs:a[4]*1000/44100,minQueuedMs:0,backend:'script',underruns:a[3]});last=now;ticks=0;}if(core.th11_phase()===4)void stop().catch(error);};
+ Module.onGameFrame=(ok,ms,count)=>{if(!ok){if(game==='th14'&&core.th11_phase()===4){void stop().catch(error);return;}error(Error(coreError()));return;}if(!first){first=true;emit('first-frame');}reportFrame(ms,count);if(core.th11_phase()===4)void stop().catch(error);};
  emit('ready');
 })().catch(e=>{if((game==='th14'&&th14PageLeaving)||isSupersededRuntimeError(e)){console.debug('Runtime navigation superseded');return false;}error(e);throw e;});
 async function mountData(){

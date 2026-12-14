@@ -1,0 +1,157 @@
+{
+  "dates": [
+    "2026-12-06",
+    "2026-12-07"
+  ],
+  "device": "RMX5080 / Android 17 / arm64-v8a",
+  "source_base": "103d85b70d9",
+  "validated_java_sha256": "0517c9c1ffa983e49089eaca0ff0ece140acd833d0edcfae3cee3208919e6ae6",
+  "baseline_limited": {
+    "all": {
+      "samples": 3067,
+      "seconds": 51.340200619,
+      "callbacks_per_s": 59.738761497261535,
+      "presentations_per_s": 59.69980566974457,
+      "work_p50_ms": 4.10223,
+      "work_p95_ms": 8.436231,
+      "work_p99_ms": 10.446769,
+      "work_max_ms": 81.647154,
+      "draw_batches_mean": 12.266384088686012
+    },
+    "gameplay": {
+      "samples": 1018,
+      "seconds": 16.992578155,
+      "callbacks_per_s": 59.90850774462717,
+      "presentations_per_s": 59.90850774462717,
+      "work_p50_ms": 7.119231,
+      "work_p95_ms": 9.692923,
+      "work_p99_ms": 11.825769,
+      "work_max_ms": 14.023,
+      "draw_batches_mean": 24.62082514734774,
+      "approx_logic_per_s": 59.8496585228741
+    }
+  },
+  "baseline_unlimited": {
+    "all": {
+      "samples": 19448,
+      "seconds": 163.474540702,
+      "callbacks_per_s": 118.9665370306929,
+      "presentations_per_s": 118.88701394444244,
+      "work_p50_ms": 3.3650765,
+      "work_p95_ms": 7.095461,
+      "work_p99_ms": 8.169231,
+      "work_max_ms": 114.521923,
+      "draw_batches_mean": 28.96945701357466
+    },
+    "gameplay": {
+      "samples": 9222,
+      "seconds": 77.427140235,
+      "callbacks_per_s": 119.1055225856231,
+      "presentations_per_s": 119.00219964258635,
+      "work_p50_ms": 4.2529615,
+      "work_p95_ms": 7.590231,
+      "work_p99_ms": 8.407308,
+      "work_max_ms": 14.448077,
+      "draw_batches_mean": 44.355345911949684,
+      "approx_logic_per_s": 59.96605306495859
+    }
+  },
+  "baseline_display_hz": {
+    "limited": 60,
+    "unlimited": 60
+  },
+  "validated_candidate": {
+    "baseline_sha256": "49c46a034276e9280b2418f1e9bbc3a7696f8d492307e501b605cb0617ff080f",
+    "candidate_sha256": "bfedd33f5e6154cebbce2ee432783e3906de925072e47a6cf191373606358870",
+    "libraries": [
+      {
+        "library": "libSDL3.so",
+        "identical": true
+      },
+      {
+        "library": "libapp.so",
+        "identical": true
+      },
+      {
+        "library": "libcnativeapi.so",
+        "identical": true
+      },
+      {
+        "library": "libdartjni.so",
+        "identical": true
+      },
+      {
+        "library": "libdatastore_shared_counter.so",
+        "identical": true
+      },
+      {
+        "library": "libflutter.so",
+        "identical": true
+      },
+      {
+        "library": "libjingle_peerconnection_so.so",
+        "identical": true
+      },
+      {
+        "library": "libth10.so",
+        "identical": true
+      }
+    ]
+  },
+  "fixed_high_refresh_display": {
+    "scene": "Difficulty selection menu",
+    "mode_hz": 120,
+    "display_on_ms": 12241,
+    "surface_intervals": 1461,
+    "nonzero_histogram_ms": {
+      "8": 1456,
+      "16": 5
+    },
+    "user_feedback": "120 fps is substantially smoother; 60 fps still stutters."
+  },
+  "baseline_limited_surface": {
+    "display_on_ms": 12234,
+    "surface_intervals": 725,
+    "nonzero_histogram_ms": {
+      "16": 718,
+      "33": 7
+    }
+  },
+  "game_60_display_120_experiment": {
+    "apk_sha256": "b80afe3b8dfa3777c32b4f2e5b581fd7581ea8d29978debb30ad640f325fea63",
+    "scene": "Stage 1 normal gameplay, confirmed in screenshot",
+    "mode_hz": 120,
+    "display_on_ms": 10229,
+    "surface_intervals": 610,
+    "nonzero_histogram_ms": {
+      "8": 34,
+      "16": 538,
+      "17": 1,
+      "24": 22,
+      "25": 15
+    },
+    "frame_csv_accepted": false,
+    "reason": "Game did not exit normally during collection; exported CSV was stale and matched the baseline hash."
+  },
+  "display_callback_experiment": {
+    "apk_sha256": "901281c248d22cc62ded75fd7ad6dcabfb356e1385d0c3a9798052913851e54b",
+    "intent": "Display-rate host callbacks with existing game-side 60 fps limit",
+    "patch_base": "103d85b70d9",
+    "installed": true,
+    "measured": false,
+    "stop_reason": "Foreground guard stopped input after game was switched out. USB device subsequently disappeared.",
+    "production_source": "Archived experiment; the committed runtime scheduler is unchanged."
+  },
+  "boundaries": {
+    "swap_interval": 0,
+    "shader_or_gameplay_edits": false,
+    "wall_work": "Includes main-thread updates, draw submission, touch, audio entry and swap; excludes outer software pacing. Not GPU completion time.",
+    "baseline_input": "Normal launcher entry with menu input; runs use distinct random seeds and durations.",
+    "still_pending": [
+      "60 fps frame pacing",
+      "High-refresh foreground/background recovery",
+      "Other devices",
+      "Objective and subjective acceptance of callback experiment"
+    ]
+  }
+}

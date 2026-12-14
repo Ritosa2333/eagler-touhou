@@ -1,3 +1,4 @@
+import {commonInclude} from './common-root.mjs';
 import {isSourceDependency,sourceDependencyTool} from '../../../tools/build/source-dependencies.mjs';
 import {parseMakeDependencies} from './make-dependencies.mjs';
 import {execFileSync} from 'node:child_process';
@@ -26,7 +27,7 @@ if(backendSanitized&&!sanitized)throw Error('TH10_TEST_SOFTFLOAT_UBSAN requires 
 const out=resolve(root,'artifacts/anm-billboard'+(backendSanitized?'-backend-ubsan':sanitized?'-ubsan':''));mkdirSync(out,{recursive:true});
 const metadataPath=resolve(out,'build.json');rmSync(metadataPath,{force:true});
 const flags=['--target=wasm32-wasip1','-O2','-std=c++17','-Wall','-Wextra','-Werror',
-    '-DTH_NATIVE_PLATFORM=1','-fno-exceptions','-fno-rtti','-ffp-contract=off','-fno-strict-aliasing'];
+    '-DTH_NATIVE_PLATFORM=1','-fno-exceptions','-fno-rtti','-ffp-contract=off','-fno-strict-aliasing','-I'+commonInclude];
 if(sanitized)flags.push('-fsanitize=undefined','-fsanitize-trap=undefined');
 const softfloatFlags=['--target=wasm32-wasip1','-O2','-x','c','-std=c11','-DSOFTFLOAT_FAST_INT64','-DINLINE_LEVEL=5'];
 const linkFlags=['--target=wasm32-wasip1','-Wl,-z,stack-size=1048576'];

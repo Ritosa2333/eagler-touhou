@@ -6,6 +6,7 @@
 #include "../game/ReplayEntityState.hpp"
 #include "ApplicationState.hpp"
 #include <eagler/input/BrowserGamepad.hpp>
+#include <eagler/input/SdlJoystick.hpp>
 
 #include <GLES3/gl3.h>
 #include <SDL3/SDL.h>
@@ -181,40 +182,7 @@ void initialize_controller() {
 
 u32 sample_controller(u32& raw_buttons) {
     raw_buttons = 0;
-    if (!controller || !app) return 0;
-    const int num_buttons = std::min(32, SDL_GetNumJoystickButtons(controller));
-    for (int i = 0; i < num_buttons; ++i) {
-        if (SDL_GetJoystickButton(controller, i)) raw_buttons |= 1u << i;
-    }
-    u32 keys = 0;
-    constexpr u32 actions[5] = {0x1, 0x2, 0x800, 0x8, 0x100};
-    const auto& bindings = app->pad_bindings();
-    for (size_t i = 0; i < 5; ++i) {
-        const i16 btn = bindings[i];
-        if (btn >= 0 && btn < 32 && (raw_buttons & (1u << btn))) keys |= actions[i];
-    }
-    if (SDL_GetNumJoystickAxes(controller) > 0) {
-        const float x = float(SDL_GetJoystickAxis(controller, 0)) / 32768.f;
-        if (x < -0.5f)
-            keys |= 0x40;
-        else if (x > 0.5f)
-            keys |= 0x80;
-    }
-    if (SDL_GetNumJoystickAxes(controller) > 1) {
-        const float y = float(SDL_GetJoystickAxis(controller, 1)) / 32768.f;
-        if (y < -0.5f)
-            keys |= 0x10;
-        else if (y > 0.5f)
-            keys |= 0x20;
-    }
-    if (SDL_GetNumJoystickHats(controller) > 0) {
-        const auto hat = SDL_GetJoystickHat(controller, 0);
-        if (hat & SDL_HAT_UP) keys |= 0x10;
-        if (hat & SDL_HAT_DOWN) keys |= 0x20;
-        if (hat & SDL_HAT_LEFT) keys |= 0x40;
-        if (hat & SDL_HAT_RIGHT) keys |= 0x80;
-    }
-    return keys;
+    return app ? eagler::input::SampleJoystick(controller, app->pad_bindings(), app->pad_layout, raw_buttons) : 0;
 }
 
 void clear_inputs() {

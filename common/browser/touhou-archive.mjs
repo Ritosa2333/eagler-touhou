@@ -1,5 +1,6 @@
-// PBG and THA archive conventions match launcher/scripts/touhou_formats.py
-// and the thtk reference in ports/th15/web/reference/tools/thtk.
+import {PRODUCT_GAMES} from '../contracts/product-catalog.mjs';
+
+const archiveFormat = game => PRODUCT_GAMES[game]?.archiveFormat ?? 'THA1';
 const decoder = new TextDecoder('shift_jis');
 const tableLimit = 8 * 1024 * 1024;
 const u32 = (bytes, at) => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(at, true);
@@ -48,7 +49,7 @@ function lzss(bytes, size, maxSize = tableLimit) {
   return output;
 }
 
-const fairyWarsKeys = [
+const mediumKeys = [
   [0x1b, 0x73, 0x40, 0x3800], [0x51, 0x9e, 0x40, 0x4000], [0xc1, 0x15, 0x400, 0x2c00], [0x03, 0x91, 0x80, 0x6400],
   [0xab, 0xdc, 0x80, 0x6e00], [0x12, 0x43, 0x200, 0x3c00], [0x35, 0x79, 0x400, 0x3c00], [0x99, 0x7d, 0x80, 0x2800],
 ];
@@ -60,11 +61,14 @@ const lateKeys = [
   [0x1b, 0x73, 0x100, 0x3800], [0x12, 0x43, 0x200, 0x3e00], [0x35, 0x79, 0x400, 0x3c00], [0x03, 0x91, 0x80, 0x6400],
   [0xab, 0xdc, 0x80, 0x7000], [0x51, 0x9e, 0x100, 0x4000], [0xc1, 0x15, 0x400, 0x2c00], [0x99, 0x7d, 0x80, 0x4400],
 ];
-// thtk thdat95.c th12_crypt_params, shared with th12's native Archive reader.
-const th12Keys = [
+const shortKeys = [
   [0x1b, 0x73, 0x40, 0x3800], [0x51, 0x9e, 0x40, 0x4000], [0xc1, 0x15, 0x400, 0x2c00], [0x03, 0x91, 0x80, 0x6400],
   [0xab, 0xdc, 0x80, 0x6e00], [0x12, 0x43, 0x200, 0x3c00], [0x35, 0x79, 0x400, 0x3c00], [0x99, 0x7d, 0x80, 0x2800],
 ];
+const longKeys = lateKeys.slice();
+longKeys[4] = [...lateKeys[4].slice(0, 3), 0x6e00];
+const thaKeys = {THA1:lateKeys, 'THA1-early':earlyKeys, 'THA1-short':shortKeys,
+  'THA1-medium':mediumKeys, 'THA1-long':longKeys};
 const pbgzKeys = {
   M: [0x1b, 0x37, 0x40, 0x2000], T: [0x51, 0xe9, 0x40, 0x3000], A: [0xc1, 0x51, 0x1400, 0x2000], J: [0x03, 0x19, 0x1400, 0x7800],
   E: [0xab, 0xcd, 0x200, 0x1000], W: [0x12, 0x34, 0x400, 0x2800], '-': [0x35, 0x97, 0x80, 0x2800], '*': [0x99, 0x37, 0x400, 0x1000],
@@ -83,14 +87,15 @@ export async function hasRetailDatHeader(blob) {
 export async function readRetailArchive(blob, game) {
   const header = await bytes(blob, 0, 16);
   if (header.length !== 16) throw Error('Truncated game DAT');
-  if (game === 'th06') {
-    if (!magic(header, 'PBG3')) throw Error('Expected a TH06 PBG3 archive');
+  const format = archiveFormat(game);
+  if (format === 'PBG3') {
+    if (!magic(header, 'PBG3')) throw Error('Expected a PBG3 archive');
     return [];
   }
-  const pbg4 = game === 'th07', pbgz = game === 'th08' || game === 'th09';
+  const pbg4 = format === 'PBG4', pbgz = format.startsWith('PBGZ');
   let count, offset, size, table;
   if (pbg4) {
-    if (!magic(header, 'PBG4')) throw Error('Expected a TH07 PBG4 archive');
+    if (!magic(header, 'PBG4')) throw Error('Expected a PBG4 archive');
     count = u32(header, 4); offset = u32(header, 8); size = u32(header, 12);
   } else if (pbgz) {
     if (!magic(header, 'PBGZ')) throw Error('Expected a PBGZ game archive');
@@ -129,25 +134,28 @@ export async function readRetailThaEntry(blob, game, entry, maxSize) {
   if (entry.length <= 0 || entry.length > maxSize || entry.end < entry.start)
     throw Error('Invalid THA member size: ' + entry.name);
   const packed = await bytes(blob, entry.start, entry.end);
-  const keys = game === 'th128' ? fairyWarsKeys : game === 'th12' ? th12Keys : game === 'th10' || game === 'th11' ? earlyKeys : lateKeys;
+  const format = archiveFormat(game);
+  const keys = thaKeys[format];
+  if (!keys) throw Error('Expected a THA1 archive format');
   const [key, step, block, limit] = keys[entry.keyIndex];
-  const decoded = decrypt(packed, key, step, block, game === 'th13' && entry.keyIndex === 4 ? 0x6e00 : limit);
+  const decoded = decrypt(packed, key, step, block, limit);
   return decoded.length === entry.length ? decoded : lzss(decoded, entry.length, maxSize);
 }
 
 export async function readRetailBgmIndex(blob, game, entries) {
   const entry = entries.find(item => item.name.split('/').at(-1) === 'thbgm.fmt');
   if (!entry || entry.end - entry.start > tableLimit || entry.length > tableLimit) throw Error('Game DAT has no usable thbgm.fmt');
-  if (!['th07', 'th08', 'th09'].includes(game)) return readRetailThaEntry(blob, game, entry, tableLimit);
+  const format = archiveFormat(game);
+  if (format !== 'PBG4' && !format.startsWith('PBGZ')) return readRetailThaEntry(blob, game, entry, tableLimit);
   const packed = await bytes(blob, entry.start, entry.end);
-  if (game === 'th07') return lzss(packed, entry.length);
+  if (format === 'PBG4') return lzss(packed, entry.length);
   const content = lzss(packed, entry.length);
   if (!magic(content, 'edz')) return content;
   const type = String.fromCharCode(content[3]);
   let key = pbgzKeys[type];
   if (!key) throw Error('Unknown PBGZ resource key');
-  if (game === 'th09' && 'AJW'.includes(type)) key = [...key.slice(0, 2), 0x400, 0x400];
-  if (game === 'th09' && type === 'M') key = [...key.slice(0, 3), 0x2800];
+  if (format === 'PBGZ-extended' && 'AJW'.includes(type)) key = [...key.slice(0, 2), 0x400, 0x400];
+  if (format === 'PBGZ-extended' && type === 'M') key = [...key.slice(0, 3), 0x2800];
   return decrypt(content.subarray(4), ...key);
 }
 

@@ -2,13 +2,13 @@
 namespace th10 {
 // 0x403850. Keep an unmodified source copy; every load relocates a fresh STD
 // image and allocates one animation slot for each primitive in its header.
+// Its object directory contains fixed-width file offsets on every host.
 i32 StageResources::load(const char* name){
     if(!stage.source){environment.filename[0]=0;std::memcpy(environment.filename,name,std::strlen(name)+1);stage.source=environment.read_file(environment.filename,&stage.source_size);if(!stage.source)return -1;}
     stage.file=static_cast<StageHeader*>(environment.allocate_bytes(stage.source_size));std::memcpy(stage.file,stage.source,stage.source_size);
     stage.animation_file=environment.load_animations((static_cast<u32>(stage.stage_number)&1)+4,stage.file->animation_name);
     if(!stage.animation_file){environment.report(StageResourceError::Animation);return -1;}
-    auto* base=reinterpret_cast<u8*>(stage.file);stage.objects=reinterpret_cast<StageObject**>(stage.file+1);stage.instances=reinterpret_cast<StageInstance*>(base+stage.file->instances_offset);stage.script_begin=reinterpret_cast<StageInstruction*>(base+stage.file->script_offset);
-    for(i32 index=0;index<stage.file->object_count;++index){const auto offset=reinterpret_cast<uintptr_t>(stage.objects[index]);stage.objects[index]=reinterpret_cast<StageObject*>(base+offset);}
+    auto* base=reinterpret_cast<u8*>(stage.file);stage.object_offsets=reinterpret_cast<const u32*>(stage.file+1);stage.instances=reinterpret_cast<StageInstance*>(base+stage.file->instances_offset);stage.script_begin=reinterpret_cast<StageInstruction*>(base+stage.file->script_offset);
     stage.object_animations=static_cast<AnmVm*>(environment.allocate_bytes(static_cast<u32>(static_cast<i32>(stage.file->primitive_count))*static_cast<u32>(sizeof(AnmVm))));return 0;
 }
 // 0x402230. Priority offset selects the second background instance and shifts

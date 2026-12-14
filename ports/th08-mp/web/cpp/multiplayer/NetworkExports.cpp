@@ -1,27 +1,28 @@
+#include <eagler/wasm/Export.hpp>
 #include "RollbackDriver.hpp"
 #include "../platform/BrowserRuntime.hpp"
 #include <cstring>
 namespace th08 {
-extern "C" __attribute__((export_name("multiplayer_spectator_result")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_spectator_result")
 u32 multiplayer_spectator_result(BrowserRuntime* r,const u8* bytes,u32 size){
     multiplayer::ReplayArchive candidate;
     if(!r||!r->network_driver()||!candidate.Load(bytes,size)||!r->network_driver()->Network().EnterSpectatorResults())return 0;
     r->replay_archive=std::move(candidate);return r->app.enter_spectator_results();
 }
-extern "C" __attribute__((export_name("multiplayer_calibration_status")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_calibration_status")
 const u32* multiplayer_calibration_status(BrowserRuntime* r){static u32 empty[32]{};
     return r&&r->network_driver()?r->network_driver()->CalibrationStatus():empty;}
-extern "C" __attribute__((export_name("multiplayer_local_player_visibility")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_local_player_visibility")
 u32 multiplayer_local_player_visibility(BrowserRuntime* r,u32 enabled){
     if(!r||enabled>1)return 0;
     r->app.game.enhance_local_player_visibility=enabled&&!r->app.session.netplay.ReadOnly();
     return !enabled||!r->app.session.netplay.ReadOnly();
 }
-extern "C" __attribute__((export_name("multiplayer_connect")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_connect")
 u32 multiplayer_connect(BrowserRuntime* r,const char* relay){return r&&r->connect_network(relay);}
-extern "C" __attribute__((export_name("multiplayer_spectator_connect")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_spectator_connect")
 u32 multiplayer_spectator_connect(BrowserRuntime* r,const char* relay,const char* id){return r&&r->connect_spectator(relay,id);}
-extern "C" __attribute__((export_name("multiplayer_spectator_status")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_spectator_status")
 const u32* multiplayer_spectator_status(BrowserRuntime* r){
     static u32 words[8]{};std::fill(words,words+8,0);words[0]=1;if(!r)return words;
     words[1]=r->app.session.netplay.Spectator();if(!r->network_driver())return words;
@@ -30,21 +31,21 @@ const u32* multiplayer_spectator_status(BrowserRuntime* r){
     words[4]=n.SpectatorReceived();words[5]=n.SpectatorPublished();
     words[6]=n.SpectatorPublishFailed();words[7]=n.Enabled();return words;
 }
-extern "C" __attribute__((export_name("multiplayer_spectator_playback_state")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_spectator_playback_state")
 const char* multiplayer_spectator_playback_state(BrowserRuntime* r){
     if(!r||!r->app.session.netplay.Spectator()||!r->network_driver())return nullptr;
     return r->network_driver()->Network().SpectatorState();
 }
-extern "C" __attribute__((export_name("multiplayer_spectator_playback_control")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_spectator_playback_control")
 u32 multiplayer_spectator_playback_control(BrowserRuntime* r,const char* run,const char* action,u32 frame){
     if(!r||!run||!action||!r->app.session.netplay.Spectator()||!r->network_driver())return 0;
     return r->network_driver()->Network().SpectatorControl(run,action,frame);
 }
-extern "C" __attribute__((export_name("multiplayer_network_poll")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_network_poll")
 u32 multiplayer_network_poll(BrowserRuntime* r){return r&&r->pump_network();}
-extern "C" __attribute__((export_name("multiplayer_network_error")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_network_error")
 const char* multiplayer_network_error(BrowserRuntime* r){return r&&r->network_driver()?r->network_driver()->Error():"";}
-extern "C" __attribute__((export_name("multiplayer_progress")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_progress")
 const u32* multiplayer_progress(BrowserRuntime* r){
     // Keep the published forward frontier distinct from the transient replay
     // cursor. Hosts must not count historical recovery as new game progress.
@@ -54,9 +55,9 @@ const u32* multiplayer_progress(BrowserRuntime* r){
     if(const auto* driver=r->network_driver()){words[3]=driver->CallbackYielded();words[4]=driver->CorrectionYields();}
     return words;
 }
-extern "C" __attribute__((export_name("multiplayer_reconcile")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_reconcile")
 u32 multiplayer_reconcile(BrowserRuntime* r){return r&&r->network_driver()&&r->network_driver()->Reconcile();}
-extern "C" __attribute__((export_name("multiplayer_driver_status")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_driver_status")
 const u32* multiplayer_driver_status(BrowserRuntime* r){
     static u32 words[17]{};std::fill(words,words+17,0);words[0]=1;if(!r||!r->network_driver())return words;
     const auto& d=*r->network_driver();const auto& n=d.Network();

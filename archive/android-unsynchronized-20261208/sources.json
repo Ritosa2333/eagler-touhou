@@ -1,0 +1,42 @@
+{
+  "neopatch": {
+    "url": "https://github.com/astral4/neopatch",
+    "commit": "8298a80ea41b9cc5d1d73e3321e0bb77c6d3cd49",
+    "files": [
+      "neopatch_core/src/pacer.rs",
+      "neopatch_core/src/d3d9.rs",
+      "neopatch_th07/src/patches.rs"
+    ]
+  },
+  "vpatch": {
+    "url": "https://maribelhearn.com/mirror/VsyncPatch.zip",
+    "sha256": "10796a7ce36e0b91c47282535bcd2c9507a3dc54a1a43b5471ba2ebcb2059b13",
+    "authorReadme": "vpatch/vpatch_th15/vpatch_readme_th15.txt",
+    "scope": "Preparation-time tradeoff confirmed in bundled author documentation. th09 implementation details refer to earlier local binary analysis."
+  },
+  "presentmon": {
+    "url": "https://github.com/GameTechDev/PresentMon",
+    "tag": "v2.5.1",
+    "files": [
+      "IntelPresentMon/CommonUtilities/mc/MetricsCalculatorInput.cpp",
+      "PresentData/PresentMonTraceConsumer.cpp",
+      "Tools/generate/readme/metrics.awk"
+    ]
+  },
+  "sdl": {
+    "documentation": "https://wiki.libsdl.org/SDL3/SDL_DelayPrecise",
+    "versionQuery": "3.4.12",
+    "context7": "No version-specific index, current documentation served."
+  },
+  "upstreamTh07": {
+    "repository": "https://github.com/some100/th07",
+    "branch": "reallyportable",
+    "commit": "ae2b19cb7d082d111b7562cbf0c803db78da4d12",
+    "files": [
+      "CMakeLists.txt",
+      "src/GameWindow.cpp",
+      "src/Player.cpp"
+    ],
+    "scope": "Upstream default interpolation and render-state age, not a physical input-latency measurement or a claim about every experimental APK."
+  }
+}

@@ -3,6 +3,19 @@
 #include "../game/EnemyManager.hpp"
 
 namespace th17 {
+namespace {
+// MSVC has no __builtin_popcount, and POPCNT is not a baseline x64 instruction.
+u32 population_count(u32 word) noexcept {
+#ifdef _MSC_VER
+    word-=(word>>1)&0x55555555u;
+    word=(word&0x33333333u)+((word>>2)&0x33333333u);
+    word=(word+(word>>4))&0x0f0f0f0fu;
+    return (word*0x01010101u)>>24;
+#else
+    return u32(__builtin_popcount(word));
+#endif
+}
+}
 struct BulletManager::FreeImage {
     struct Entry {u16 index;std::shared_ptr<const BulletState> state;};
     std::vector<Entry> recycled;
@@ -38,7 +51,7 @@ void BulletManager::save_rollback(multiplayer::FrameImage& image){
     auto& active=snapshot.active;
     snapshot.draw_groups=draw_groups;
     size_t active_count=0;
-    for(u32 word:occupied)active_count+=__builtin_popcount(word);
+    for(u32 word:occupied)active_count+=population_count(word);
     active.reserve((active_count+31)/32*32);
     for(u32 index=active_head;index!=none;index=slots[index].active_next)
         active.emplace_back(u16(index),slots[index].state);

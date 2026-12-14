@@ -56,6 +56,7 @@ struct AnmManager {
     u32 create(AnmFile& file,i32 script,u32 tag,AnimationPlacement placement,AnmEnvironment& animations,AnmAllocationEnvironment& allocation);
     u32 create_at(AnmFile& file,i32 script,const Vec3& position,bool playfield_coordinates,AnimationPlacement placement,AnmEnvironment& animations,AnmAllocationEnvironment& allocation);
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(offsetof(AnmManager,pool)==0x68);
 static_assert(offsetof(AnmManager,cursor)==0x3ad068);
 static_assert(offsetof(AnmManager,files)==0x3ad06c);
@@ -67,4 +68,5 @@ static_assert(offsetof(AnmManager,batch_quads)==0x3adac8);
 static_assert(offsetof(AnmManager,vertex_write)==0x72dacc);
 static_assert(offsetof(AnmManager,tint)==0x732458);
 static_assert(sizeof(AnmManager)==0x732460);
+#endif
 }

@@ -1,0 +1,526 @@
+{
+  "platform": "Windows x86, SDL 3.4, ANGLE GLES",
+  "audio": "SDL dummy playback, retail PCM-derived Ogg",
+  "workBudgetNs": 16670000,
+  "counting": "Simulation update, draw, swap and audio pump on active frames. Loading, transitions, dialogue, pauses and results are excluded.",
+  "retailArchive": {
+    "name": "th17.dat",
+    "bytes": 79861613,
+    "sha256": "109c193c492f0ba322752b70b217f765fc9b2bc9a10615bd0cf3c28d9401381b"
+  },
+  "retailMusic": {
+    "name": "thbgm.dat",
+    "bytes": 444963052,
+    "sha256": "9a6ebe9b24cacf6fef5444074611c36822f035d59b2ce92be01dfa0608002056"
+  },
+  "oggTracksMatchingProductionBaseline": 18,
+  "runs": [
+    {
+      "replay": "th17_ud03fe",
+      "renderingVerified": false,
+      "candidateSha256": "fd74460ca97c27bad8010c240289673458557bef875f8edce08c20ba296e99a0",
+      "replaySha256": "b3f07c9e3eb57374c2200adc6bd22e5ceac277b96b96f98dc2a6396b60defa16",
+      "renderScale": 1,
+      "clockHz": null,
+      "reference": {
+        "score": 215894950,
+        "url": "https://maribelhearn.com/replays/royalflare/th17/th17_ud03fe.rpy"
+      },
+      "retailReplayStages": [
+        {
+          "stage": 7,
+          "frames": 33900,
+          "entryScore": 0
+        }
+      ],
+      "finalScoreMatches": true,
+      "exitCode": 0,
+      "events": [
+        {
+          "kind": "stage",
+          "stage": 7,
+          "cursor": 33900,
+          "score": null
+        },
+        {
+          "kind": "end",
+          "stage": 7,
+          "cursor": 33520,
+          "score": 215894950
+        }
+      ],
+      "activeWindowSeconds": 124.743,
+      "measuredInputFramesPerSecond": 265.851,
+      "gameplay": {
+        "activeSamples": 32428,
+        "excludedSamples": 1139,
+        "atOrAboveBudget": 37,
+        "longestSlowStreak": 1,
+        "p95Ms": 9.997,
+        "p99Ms": 11.4409,
+        "maxMs": 113.3073,
+        "peakSample": {
+          "stage": 7,
+          "cursor": 1943,
+          "score": 1577750,
+          "elapsed_ns": 5157645100,
+          "work_ns": 113307300,
+          "active_gameplay": 1,
+          "update_draw_ns": 851400,
+          "present_ns": 111713300,
+          "audio_ns": 740100
+        }
+      },
+      "gameplayByStage": {
+        "7": {
+          "activeSamples": 32428,
+          "excludedSamples": 1138,
+          "atOrAboveBudget": 37,
+          "longestSlowStreak": 1,
+          "p95Ms": 9.997,
+          "p99Ms": 11.4409,
+          "maxMs": 113.3073,
+          "peakSample": {
+            "stage": 7,
+            "cursor": 1943,
+            "score": 1577750,
+            "elapsed_ns": 5157645100,
+            "work_ns": 113307300,
+            "active_gameplay": 1,
+            "update_draw_ns": 851400,
+            "present_ns": 111713300,
+            "audio_ns": 740100
+          }
+        }
+      }
+    },
+    {
+      "replay": "th17_ud03fe",
+      "renderingVerified": true,
+      "candidateSha256": "eecd51af2c07d34b31ea0a56298239efcce9c166af388a48c3ca6e05165a071e",
+      "replaySha256": "b3f07c9e3eb57374c2200adc6bd22e5ceac277b96b96f98dc2a6396b60defa16",
+      "renderScale": 1,
+      "clockHz": null,
+      "reference": {
+        "score": 215894950,
+        "url": "https://maribelhearn.com/replays/royalflare/th17/th17_ud03fe.rpy"
+      },
+      "retailReplayStages": [
+        {
+          "stage": 7,
+          "frames": 33900,
+          "entryScore": 0
+        }
+      ],
+      "finalScoreMatches": true,
+      "exitCode": 0,
+      "events": [
+        {
+          "kind": "stage",
+          "stage": 7,
+          "cursor": 33900,
+          "score": null
+        },
+        {
+          "kind": "end",
+          "stage": 7,
+          "cursor": 33520,
+          "score": 215894950
+        }
+      ],
+      "activeWindowSeconds": 143.672,
+      "measuredInputFramesPerSecond": 230.824,
+      "gameplay": {
+        "activeSamples": 32428,
+        "excludedSamples": 1139,
+        "atOrAboveBudget": 148,
+        "longestSlowStreak": 4,
+        "p95Ms": 10.307,
+        "p99Ms": 12.2331,
+        "maxMs": 92.3844,
+        "peakSample": {
+          "stage": 7,
+          "cursor": 10538,
+          "score": 35871900,
+          "elapsed_ns": 44709097100,
+          "work_ns": 92384400,
+          "active_gameplay": 1,
+          "update_draw_ns": 2149300,
+          "present_ns": 88662800,
+          "audio_ns": 1567000
+        }
+      },
+      "gameplayByStage": {
+        "7": {
+          "activeSamples": 32428,
+          "excludedSamples": 1138,
+          "atOrAboveBudget": 148,
+          "longestSlowStreak": 4,
+          "p95Ms": 10.307,
+          "p99Ms": 12.2331,
+          "maxMs": 92.3844,
+          "peakSample": {
+            "stage": 7,
+            "cursor": 10538,
+            "score": 35871900,
+            "elapsed_ns": 44709097100,
+            "work_ns": 92384400,
+            "active_gameplay": 1,
+            "update_draw_ns": 2149300,
+            "present_ns": 88662800,
+            "audio_ns": 1567000
+          }
+        }
+      }
+    },
+    {
+      "replay": "th17_ud03f4",
+      "renderingVerified": true,
+      "candidateSha256": "eecd51af2c07d34b31ea0a56298239efcce9c166af388a48c3ca6e05165a071e",
+      "replaySha256": "57a960d41987e277ce227f78fadfe1a3336afad5c2d48015ba75a5066ea14aae",
+      "renderScale": 1,
+      "clockHz": null,
+      "reference": {
+        "score": 869228270,
+        "url": "https://maribelhearn.com/replays/royalflare/th17/th17_ud03f4.rpy"
+      },
+      "retailReplayStages": [
+        {
+          "stage": 1,
+          "frames": 10220,
+          "entryScore": 0
+        },
+        {
+          "stage": 2,
+          "frames": 11915,
+          "entryScore": 9653830
+        },
+        {
+          "stage": 3,
+          "frames": 16213,
+          "entryScore": 46803960
+        },
+        {
+          "stage": 4,
+          "frames": 16660,
+          "entryScore": 126975510
+        },
+        {
+          "stage": 5,
+          "frames": 16869,
+          "entryScore": 268042780
+        },
+        {
+          "stage": 6,
+          "frames": 22582,
+          "entryScore": 442802200
+        }
+      ],
+      "finalScoreMatches": true,
+      "exitCode": 0,
+      "events": [
+        {
+          "kind": "stage",
+          "stage": 1,
+          "cursor": 10220,
+          "score": null
+        },
+        {
+          "kind": "leave",
+          "stage": 1,
+          "cursor": 10069,
+          "score": 8653830
+        },
+        {
+          "kind": "stage",
+          "stage": 2,
+          "cursor": 11915,
+          "score": null
+        },
+        {
+          "kind": "leave",
+          "stage": 2,
+          "cursor": 11764,
+          "score": 44803960
+        },
+        {
+          "kind": "stage",
+          "stage": 3,
+          "cursor": 16213,
+          "score": null
+        },
+        {
+          "kind": "leave",
+          "stage": 3,
+          "cursor": 16062,
+          "score": 123975510
+        },
+        {
+          "kind": "stage",
+          "stage": 4,
+          "cursor": 16660,
+          "score": null
+        },
+        {
+          "kind": "leave",
+          "stage": 4,
+          "cursor": 16509,
+          "score": 264042780
+        },
+        {
+          "kind": "stage",
+          "stage": 5,
+          "cursor": 16869,
+          "score": null
+        },
+        {
+          "kind": "leave",
+          "stage": 5,
+          "cursor": 16718,
+          "score": 437802200
+        },
+        {
+          "kind": "stage",
+          "stage": 6,
+          "cursor": 22582,
+          "score": null
+        },
+        {
+          "kind": "end",
+          "stage": 6,
+          "cursor": 22202,
+          "score": 869228270
+        }
+      ],
+      "activeWindowSeconds": 374.25,
+      "measuredInputFramesPerSecond": 247.268,
+      "gameplay": {
+        "activeSamples": 87656,
+        "excludedSamples": 6470,
+        "atOrAboveBudget": 290,
+        "longestSlowStreak": 3,
+        "p95Ms": 10.163,
+        "p99Ms": 11.8394,
+        "maxMs": 239.7129,
+        "peakSample": {
+          "stage": 5,
+          "cursor": 14697,
+          "score": 379210570,
+          "elapsed_ns": 304805535100,
+          "work_ns": 239712900,
+          "active_gameplay": 1,
+          "update_draw_ns": 239255100,
+          "present_ns": 453700,
+          "audio_ns": 1600
+        }
+      },
+      "gameplayByStage": {
+        "1": {
+          "activeSamples": 9473,
+          "excludedSamples": 644,
+          "atOrAboveBudget": 33,
+          "longestSlowStreak": 1,
+          "p95Ms": 10.6767,
+          "p99Ms": 11.6521,
+          "maxMs": 32.7892,
+          "peakSample": {
+            "stage": 1,
+            "cursor": 882,
+            "score": 83810,
+            "elapsed_ns": 4439205900,
+            "work_ns": 32789200,
+            "active_gameplay": 1,
+            "update_draw_ns": 572200,
+            "present_ns": 31907900,
+            "audio_ns": 307000
+          }
+        },
+        "2": {
+          "activeSamples": 11391,
+          "excludedSamples": 524,
+          "atOrAboveBudget": 48,
+          "longestSlowStreak": 1,
+          "p95Ms": 10.9045,
+          "p99Ms": 12.2837,
+          "maxMs": 25.4011,
+          "peakSample": {
+            "stage": 2,
+            "cursor": 9309,
+            "score": 28586650,
+            "elapsed_ns": 89432068100,
+            "work_ns": 25401100,
+            "active_gameplay": 1,
+            "update_draw_ns": 991400,
+            "present_ns": 24084600,
+            "audio_ns": 323500
+          }
+        },
+        "3": {
+          "activeSamples": 14640,
+          "excludedSamples": 1573,
+          "atOrAboveBudget": 40,
+          "longestSlowStreak": 1,
+          "p95Ms": 10.4786,
+          "p99Ms": 11.6139,
+          "maxMs": 25.7757,
+          "peakSample": {
+            "stage": 3,
+            "cursor": 1824,
+            "score": 47489560,
+            "elapsed_ns": 108447129600,
+            "work_ns": 25775700,
+            "active_gameplay": 1,
+            "update_draw_ns": 709200,
+            "present_ns": 25060700,
+            "audio_ns": 3000
+          }
+        },
+        "4": {
+          "activeSamples": 15670,
+          "excludedSamples": 990,
+          "atOrAboveBudget": 29,
+          "longestSlowStreak": 1,
+          "p95Ms": 9.9178,
+          "p99Ms": 11.1467,
+          "maxMs": 23.1363,
+          "peakSample": {
+            "stage": 4,
+            "cursor": 14613,
+            "score": 218048270,
+            "elapsed_ns": 230356122600,
+            "work_ns": 23136300,
+            "active_gameplay": 1,
+            "update_draw_ns": 1616900,
+            "present_ns": 19968100,
+            "audio_ns": 1546200
+          }
+        },
+        "5": {
+          "activeSamples": 15729,
+          "excludedSamples": 1140,
+          "atOrAboveBudget": 125,
+          "longestSlowStreak": 3,
+          "p95Ms": 10.0148,
+          "p99Ms": 14.4094,
+          "maxMs": 239.7129,
+          "peakSample": {
+            "stage": 5,
+            "cursor": 14697,
+            "score": 379210570,
+            "elapsed_ns": 304805535100,
+            "work_ns": 239712900,
+            "active_gameplay": 1,
+            "update_draw_ns": 239255100,
+            "present_ns": 453700,
+            "audio_ns": 1600
+          }
+        },
+        "6": {
+          "activeSamples": 20753,
+          "excludedSamples": 1599,
+          "atOrAboveBudget": 15,
+          "longestSlowStreak": 3,
+          "p95Ms": 6.9914,
+          "p99Ms": 10.1951,
+          "maxMs": 25.6817,
+          "peakSample": {
+            "stage": 6,
+            "cursor": 7401,
+            "score": 497340790,
+            "elapsed_ns": 338528523600,
+            "work_ns": 25681700,
+            "active_gameplay": 1,
+            "update_draw_ns": 22186500,
+            "present_ns": 3485600,
+            "audio_ns": 4300
+          }
+        }
+      }
+    },
+    {
+      "replay": "demo2",
+      "renderingVerified": true,
+      "candidateSha256": "eecd51af2c07d34b31ea0a56298239efcce9c166af388a48c3ca6e05165a071e",
+      "replaySha256": "efc1880b729f5c81e26d8eddab6d5eecdb824ac9f816f57d4c3dfb6264a22296",
+      "renderScale": 1,
+      "clockHz": 60,
+      "reference": {
+        "score": 3311520,
+        "origin": "Retail v1.00b archive entry demo2.rpy"
+      },
+      "retailReplayStages": [
+        {
+          "stage": 4,
+          "frames": 8409,
+          "entryScore": 0
+        }
+      ],
+      "finalScoreMatches": false,
+      "exitCode": 0,
+      "events": [
+        {
+          "kind": "stage",
+          "stage": 4,
+          "cursor": 8409,
+          "score": null
+        },
+        {
+          "kind": "end",
+          "stage": 4,
+          "cursor": 8408,
+          "score": 2397440
+        }
+      ],
+      "activeWindowSeconds": 140.099,
+      "measuredInputFramesPerSecond": 60.0,
+      "gameplay": {
+        "activeSamples": 7912,
+        "excludedSamples": 544,
+        "atOrAboveBudget": 0,
+        "longestSlowStreak": 0,
+        "p95Ms": 5.0442,
+        "p99Ms": 6.9098,
+        "maxMs": 16.5695,
+        "peakSample": {
+          "stage": 4,
+          "cursor": 5426,
+          "score": 1699020,
+          "elapsed_ns": 91341523200,
+          "work_ns": 16569500,
+          "active_gameplay": 1,
+          "update_draw_ns": 2877100,
+          "present_ns": 13681100,
+          "audio_ns": 5700
+        }
+      },
+      "gameplayByStage": {
+        "4": {
+          "activeSamples": 7912,
+          "excludedSamples": 543,
+          "atOrAboveBudget": 0,
+          "longestSlowStreak": 0,
+          "p95Ms": 5.0442,
+          "p99Ms": 6.9098,
+          "maxMs": 16.5695,
+          "peakSample": {
+            "stage": 4,
+            "cursor": 5426,
+            "score": 1699020,
+            "elapsed_ns": 91341523200,
+            "work_ns": 16569500,
+            "active_gameplay": 1,
+            "update_draw_ns": 2877100,
+            "present_ns": 13681100,
+            "audio_ns": 5700
+          }
+        }
+      }
+    }
+  ],
+  "initialFocusInterruption": {
+    "terminatedByTestWithWindowClose": true,
+    "lastCursor": 526,
+    "framesAfterLastCursorAdvance": 67660,
+    "lastSampleWasActive": false
+  }
+}

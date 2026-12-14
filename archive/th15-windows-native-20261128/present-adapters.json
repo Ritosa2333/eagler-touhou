@@ -1,0 +1,75 @@
+{
+  "replay": "demo2",
+  "scoreAtFinish": 7760130,
+  "finalCursor": 6268,
+  "workBudgetNs": 16670000,
+  "identicalStageCursorScoreAndGameplayFlag": true,
+  "cases": {
+    "rtx4060First": {
+      "exeSha256": "bd878769d4f1d63eaa63a0ef54d691c96f3fbfce61c800bb645029a2dd1eea45",
+      "deviceAndMode": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0) Direct3D11 vs_5_0 ps_5_0, D3D11-32.0.15.8129) interval=0 refresh=165.000",
+      "exitCode": 0,
+      "activeSamples": 6268,
+      "workOverBudget": 7,
+      "longestSlowRun": 2,
+      "workOverBudgetMostlyPresent": 1,
+      "workP99Ms": 7.9425,
+      "presentP99Ms": 3.5506,
+      "swapOverBudget": 1,
+      "swapP99Ms": 3.5126,
+      "maxSwapMs": 19.6287,
+      "maxBlitMs": 0.3228,
+      "peakSwapFrame": {
+        "cursor": 410,
+        "work_ns": 40457500,
+        "present_ns": 19653300,
+        "blit_ns": 18200,
+        "swap_ns": 19628700
+      }
+    },
+    "rtx4060Second": {
+      "exeSha256": "bd878769d4f1d63eaa63a0ef54d691c96f3fbfce61c800bb645029a2dd1eea45",
+      "deviceAndMode": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0) Direct3D11 vs_5_0 ps_5_0, D3D11-32.0.15.8129) interval=0 refresh=165.000",
+      "exitCode": 0,
+      "activeSamples": 6268,
+      "workOverBudget": 1,
+      "longestSlowRun": 1,
+      "workOverBudgetMostlyPresent": 0,
+      "workP99Ms": 7.3749,
+      "presentP99Ms": 3.3026,
+      "swapOverBudget": 0,
+      "swapP99Ms": 3.2594,
+      "maxSwapMs": 6.1918,
+      "maxBlitMs": 0.3394,
+      "peakSwapFrame": {
+        "cursor": 1858,
+        "work_ns": 7192300,
+        "present_ns": 6205100,
+        "blit_ns": 10600,
+        "swap_ns": 6191800
+      }
+    },
+    "intel": {
+      "exeSha256": "ad9b6296333fab2670dc9ab32b244d2f1a4be27ab4297114e76ee1bd388f0d08",
+      "deviceAndMode": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445) interval=0 refresh=165.000",
+      "exitCode": 0,
+      "activeSamples": 6268,
+      "workOverBudget": 18,
+      "longestSlowRun": 6,
+      "workOverBudgetMostlyPresent": 16,
+      "workP99Ms": 7.4354,
+      "presentP99Ms": 2.4703,
+      "swapOverBudget": 16,
+      "swapP99Ms": 2.3924,
+      "maxSwapMs": 143.9686,
+      "maxBlitMs": 1.2159,
+      "peakSwapFrame": {
+        "cursor": 3308,
+        "work_ns": 148978400,
+        "present_ns": 144052200,
+        "blit_ns": 75100,
+        "swap_ns": 143968600
+      }
+    }
+  }
+}

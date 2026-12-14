@@ -21,5 +21,7 @@ struct Bomb {
     i32 update(BombEnvironment& environment);
     i32 cancel_projectiles(BombEnvironment& environment);
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(offsetof(Bomb,position)==0x30);
+#endif
 }

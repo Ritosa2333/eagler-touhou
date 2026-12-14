@@ -1,3 +1,4 @@
+#include <eagler/wasm/Export.hpp>
 #include "Fonts.hpp"
 #include <new>
 #include <cstdlib>
@@ -29,7 +30,7 @@ struct Host final:browser::FontHost {
     void text(u32 context,i32 x,i32 y,const char* text,u32 length) override{fonts_text(context,x,y,text,length);}
 } host;
 }
-#define FONT_EXPORT(name) extern "C" __attribute__((export_name(name)))
+#define FONT_EXPORT(name) extern "C" EAGLER_WASM_EXPORT(name)
 FONT_EXPORT("fonts_create") browser::Fonts* fonts_create(browser::GraphicsDevice* device,Rng* random,u32 chinese){auto* bytes=std::malloc(sizeof(browser::Fonts));if(!bytes)return nullptr;auto* result=new(bytes)browser::Fonts(host,*device,*random,chinese!=0);result->initialize();return result;}
 FONT_EXPORT("fonts_destroy") void fonts_destroy(browser::Fonts* fonts){if(fonts){fonts->release();fonts->~Fonts();std::free(fonts);}}
 FONT_EXPORT("fonts_draw") void fonts_draw(browser::Fonts* fonts,const TextureRect* rectangle,i32 offset,i32 size,u32 color,const char* text,void* texture,u32 flat){fonts->rasterize(*rectangle,offset,size,color,text,texture,flat!=0);}

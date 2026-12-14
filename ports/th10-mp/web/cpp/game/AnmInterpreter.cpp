@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "AnmEnvironment.hpp"
 #include "GameMath.hpp"
 #if defined(TH_ENABLE_MULTIPLAYER_GAMEPLAY) && defined(__wasm__)
@@ -27,7 +28,7 @@ i32 calculate_integer(i32 left,i32 right,u32 operation){
     if(operation==1)return wrapping_add(left,right);
     if(operation==2)return wrap_subtract(left,right);
     if(operation==3){const u32 bits=static_cast<u32>(left)*static_cast<u32>(right);i32 result;std::memcpy(&result,&bits,4);return result;}
-    if(!right||(left==INT32_MIN&&right==-1))__builtin_trap();
+    if(!right||(left==INT32_MIN&&right==-1))eagler::compiler::Trap();
     return operation==4?left/right:left%right;
 }
 Extended calculate_float(Extended left,Extended right,u32 operation){
@@ -219,7 +220,7 @@ i32 AnmVm::update(AnmEnvironment& env){
         case 89:field(0x80000000,31,current->argument<u32>(0));break;
         case 88:case 90:case 91:case 92:{
             auto* child=env.spawn_child(*this,integer(0),op);
-            if(!child)__builtin_trap();
+            if(!child)eagler::compiler::Trap();
             child->child_node.insert_after(child_node);
             child->child_position=script_position;child->position=position;break;
         }

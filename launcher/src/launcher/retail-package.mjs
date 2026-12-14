@@ -34,11 +34,11 @@ export function retailArchiveLimits(game) {
   const limits = Object.fromEntries(retailRequiredFiles(game).map(name => [name.toLowerCase(), datLimit]));
   limits['msgothic.ttc'] = limits['unifont.otf'] = 64 * MiB;
   for (const target of retailSupplementalTargets(game)) limits[target.slice(1)] = 2 * MiB;
+  for (const [alias, name] of Object.entries(PRODUCT_CONTENT[game]?.original.aliases ?? {}))
+    limits[alias] = limits[name.toLowerCase()];
   if (game === 'th075') {
     limits['th075.dat'] = 800 * MiB; limits['th075b.dat'] = 192 * MiB; limits['th075bgm.dat'] = 512 * MiB;
-  } else if (game === 'th06') {
-    for (const suffix of ['cm', 'ed', 'in', 'md', 'st', 'tl']) limits['th06_' + suffix + '.dat'] = datLimit;
-  } else {
+  } else if (game !== 'th06') {
     limits['thbgm.dat'] = 1024 * MiB;
   }
   if (game === 'th13') {
@@ -58,9 +58,9 @@ function indexSources(files, game) {
     const path = (file.archivePath || file.webkitRelativePath || file.name).toLowerCase();
     const slash = path.lastIndexOf('/');
     const name = path.slice(slash + 1);
-    if (!/\.(?:dat|wav|ogg|ttc|otf)$/.test(name) && !retailSupplementalTargets(game).includes('/' + name) &&
-        !(game === 'th13' && TH13_MUSIC_FILES.includes(name))) continue;
     const alias = PRODUCT_CONTENT[game]?.original.aliases?.[name];
+    if (!alias && !/\.(?:dat|wav|ogg|ttc|otf)$/.test(name) && !retailSupplementalTargets(game).includes('/' + name) &&
+        !(game === 'th13' && TH13_MUSIC_FILES.includes(name))) continue;
     const key = alias ? path.slice(0, slash + 1) + alias.toLowerCase() : path;
     if (sources.has(key)) throw Error(`Duplicate input file: ${path}`);
     sources.set(key, file);

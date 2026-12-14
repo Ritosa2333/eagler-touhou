@@ -51,6 +51,7 @@ const verification = Object.freeze({
   th12: {kind:'runtime', source:'portable/sdl/Application.cpp', scripts:['tests/sdl-clock.test.mjs']},
   th128: {kind:'runtime', scripts:['tests/performance/timing.test.mjs','tests/performance/frame-presentation.test.mjs']},
   th13: {kind:'native-clock', source:'web/cpp/sdl/BrowserRuntime.cpp'},
+  th143: {kind:'replay-timing', source:'web/main.js'},
   th15: {kind:'native-clock', source:'web/cpp/sdl/BrowserRuntime.cpp'},
   th16: {kind:'runtime', scripts:['portable/check-frame-cadence.mjs']},
   th17: {kind:'runtime', scripts:['portable/check-frame-cadence.mjs']},
@@ -67,6 +68,27 @@ const scheduledWorkspaceTests = new Set(WORKSPACE_NODE_TESTS);
 const selectedGames = selectedPortGames(Object.keys(verification));
 for (const [game, lane] of Object.entries(verification).filter(([game]) => selectedGames.includes(game))) {
   const product = PRODUCT_GAMES[game];
+  if (lane.kind === 'replay-timing') {
+    const host = await readFile(workspacePath(game, lane.source), 'utf8');
+    assert.match(host, /1000\s*\/\s*60\s*\/\s*speed\(\)/);
+    assert.match(host, /replayTiming\.suspend\(/);
+    assert.match(host, /if\(!first\)replayTiming\.present\(/);
+    const {ReplayTiming, replaySpeed} = await import('../../ports/th143/web/replay-timing.mjs');
+    const timing = new ReplayTiming();
+    for (let frame = 0; frame < 60; frame++) timing.present(frame * 1000 / 60, true);
+    timing.present(1000, true);
+    assert.equal(timing.slowRate(), 0);
+    timing.suspend(9000);
+    for (let frame = 0; frame < 30; frame++) timing.present(9000 + frame * 1000 / 30, true);
+    timing.present(10000, true);
+    assert.equal(timing.slowRate(), 25);
+    timing.observeFrame(100);
+    timing.observeFrame(0);
+    assert.equal(timing.slowRate(), 0);
+    assert.equal(replaySpeed(2, 11, 0, 2048), 8);
+    assert.equal(replaySpeed(2, 11, 0, 2048, true), 1);
+    continue;
+  }
   if (lane.kind === 'native-clock') {
     const host = await readFile(workspacePath(game, lane.source), 'utf8');
     assert.match(host, /cadence\.advance\(/, `${game}: browser loop must consume its cadence owner`);
@@ -91,7 +113,7 @@ int main(){for(unsigned hz:{60u,75u,90u,120u,144u,165u,240u}){
       await runNativeCpp(await readFile(workspacePath(game,'portable/check-frame-cadence.cpp'),'utf8'),
         {includes:[workspacePath(game,'portable')]});
     } else {
-      await runNativeCpp(`#include "PracticeCadence.hpp"
+      await runNativeCpp(`#include "PracticeConfig.hpp"
 #include <cassert>
 #include <initializer_list>
 int main(){for(unsigned hz:{60u,75u,90u,120u,144u,165u,240u}){
@@ -103,8 +125,14 @@ int main(){for(unsigned hz:{60u,75u,90u,120u,144u,165u,240u}){
  assert(clock.advance(.1)==4);assert(clock.advance(0)==2);
  clock.reset();assert(clock.advance(0)==0);assert(clock.advance(-1)==0);
  clock.period=1./120.;assert(clock.advance(1./60.)==2);
+ for(unsigned rate:{1u,5u,10u,15u}){
+  clock.reset();clock.period=1./rate;
+  unsigned ticks=0;
+  for(unsigned i=0;i<600;++i)ticks+=clock.advance(1./60.);
+  assert(ticks==10*rate);
+ }
  clock.reset();assert(clock.advance(0)==0);
-}`, {includes:[workspacePath(game,`web/cpp/game`)]});
+}`, {includes:[workspacePath(game,'web/cpp/game'), workspacePath('launcher','../common/include')]});
     }
     continue;
   }

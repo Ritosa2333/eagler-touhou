@@ -17,6 +17,12 @@ export class SpectatorReplayTransfer {
   this.bytes.set(part.data,part.offset);this.received+=part.data.length;
   this.complete=this.received===this.bytes.length;return true;
  }
+ static fromBytes(session,bytes,extended){
+  if(!bytes.length||bytes.length>SPECTATOR_REPLAY_LIMITS.bytes)throw new RangeError('Invalid spectator replay length');
+  const file=new SpectatorReplayTransfer(session);
+  file.bytes=bytes;file.received=bytes.length;file.complete=true;file.extended=!!extended;
+  return file;
+ }
  *chunks(){
   if(!this.complete)return;
   for(let offset=0;offset<this.bytes.length;offset+=SPECTATOR_REPLAY_LIMITS.chunk){

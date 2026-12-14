@@ -11,7 +11,8 @@ const game = 'th13', protocol = 'eagler-touhou/1', query = new URLSearchParams(l
 const epoch = Number(query.get('runtimeEpoch'));
 const validEpoch = Number.isSafeInteger(epoch) && epoch > 0;
 let core, launched = false, first = false, stopping = false, options = {}, music = true, queue = Promise.resolve();
-let multiplayerBridge = null;
+const createRoomHud = /*TH13_ROOM_HUD*/null;
+let roomHud, multiplayerBridge = null;
 let spectatorPlayback = null;
 let roomPreview = false, roomOwned = false, launchSerial = 0;
 const emit = (event, fields = {}) => parent.postMessage({protocol, game, epoch, event,
@@ -471,6 +472,7 @@ async function stop() {
   }
   stopping = true;
   try {
+    roomHud?.close();
     core._th13_loop_stop();
     try { await save(); } finally { multiplayerBridge?.close(); }
     closeAudio();
@@ -578,7 +580,7 @@ async function command(m) {
       for (const r of m.resources || []) await resource(r);
       return {};
     case 'keyboard':
-      if (launched && !document.hidden && !stopping) keyboard.event(m, !!m.down, 'hosted');
+      if (launched && !document.hidden && !stopping && !roomHud?.ownsKey(m)) keyboard.event(m, !!m.down, 'hosted');
       return {};
     case 'keyboard-clear':
       clearKeyboard();
@@ -610,6 +612,7 @@ async function command(m) {
     case 'return-room':
       if (!runtimeBuild.multiplayer) throw Error('此 Runtime 不支持返回房间');
       roomOwned = true;
+      roomHud?.close();
       spectatorPlayback?.stop();
       clearKeyboard();
       core._th13_loop_stop();
@@ -795,7 +798,7 @@ for (const [event, type] of [['pointerdown', 0], ['pointermove', 1], ['pointerup
 }
 
 for (const event of ['keydown', 'keyup']) window.addEventListener(event, e => {
-  if (!launched || e.altKey || e.metaKey) return;
+  if (!launched || e.altKey || e.metaKey || roomHud?.ownsKey(e)) return;
   if (keyboard.mapNative(e, event === 'keydown')) {
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -835,6 +838,7 @@ const initialized = (async () => {
       ticks += count;
       presents++;
       maxFrameMs = Math.max(maxFrameMs, ms);
+      roomHud?.frame();
       multiplayerBridge?.frame();
       if (!first) {
         first = true;
@@ -873,6 +877,8 @@ const initialized = (async () => {
   if (query.get('glDebug') === '1') core._th13_debug_gl_checks?.(1);
   if (parent !== window && parent.__touhouAudioContext) core.SDL3.audioContext = parent.__touhouAudioContext;
   window.Module = core;
+  roomHud = createRoomHud?.({module: core, clearKeys: clearKeyboard, onReturn: () => void stop().catch(fatal)});
+  if (roomHud) window.__eaglerRoomHud = roomHud;
   window.FS = core.FS;
   core.resetBrowserKeyboard = () => keyboard.clear();
   await initializeMultiplayerReplays();

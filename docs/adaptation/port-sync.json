@@ -1,12 +1,6 @@
 {
   "schema": "eagler-touhou/port-sync/1",
   "pairs": {
-    "th128": {
-      "normal": "ports/th128",
-      "multiplayer": "ports/th128-mp",
-      "base": "5fd2c9187e33ec758aa3870e938d7e450e3a16f3",
-      "history": []
-    },
     "th05": {
       "normal": "ports/th05",
       "multiplayer": "ports/th05-mp",
@@ -575,7 +569,7 @@
     "th08": {
       "normal": "ports/th08",
       "multiplayer": "ports/th08-mp",
-      "base": "80005e42a71a78b3eb1dafc1de7703798434b2af",
+      "base": "ea4bd5984f3352dad767dc2351aad94dc83d9311",
       "history": [
         {
           "kind": "manual",
@@ -687,6 +681,196 @@
             "ports/th08-mp/web/cpp/sdl/GameHost.cpp"
           ],
           "note": "接收高刷当前帧外推，保持 60 Hz 游戏逻辑。多人版保留各作品当前的联机输入、回滚与观战路径。"
+        },
+        {
+          "kind": "git-merge",
+          "base": "80005e42a71a78b3eb1dafc1de7703798434b2af",
+          "source": "331a31b0a8b4cb9209827003724718e8b1a34ad4",
+          "targetHead": "331a31b0a8b4cb9209827003724718e8b1a34ad4",
+          "paths": [
+            "ports/th08-mp/CMakeLists.txt",
+            "ports/th08-mp/desktop/Host.hpp",
+            "ports/th08-mp/desktop/Main.cpp",
+            "ports/th08-mp/desktop/Midi.cpp",
+            "ports/th08-mp/docs/DEVELOPMENT.md",
+            "ports/th08-mp/portable/build.mjs",
+            "ports/th08-mp/portable/presentation-lab/serve.mjs",
+            "ports/th08-mp/portable/sdl/GraphicsState.hpp",
+            "ports/th08-mp/portable/sdl/Renderer.cpp",
+            "ports/th08-mp/portable/sdl/Renderer.hpp",
+            "ports/th08-mp/portable/sdl/ResampleShader.hpp",
+            "ports/th08-mp/web/cpp/game/AnmLayout.hpp",
+            "ports/th08-mp/web/cpp/game/AnmLibrary.hpp",
+            "ports/th08-mp/web/cpp/game/Arithmetic.cpp",
+            "ports/th08-mp/web/cpp/game/AsciiManager.hpp",
+            "ports/th08-mp/web/cpp/game/BackgroundScript.cpp",
+            "ports/th08-mp/web/cpp/game/BackgroundScript.hpp",
+            "ports/th08-mp/web/cpp/game/BackgroundState.hpp",
+            "ports/th08-mp/web/cpp/game/BulletEmission.hpp",
+            "ports/th08-mp/web/cpp/game/BulletState.hpp",
+            "ports/th08-mp/web/cpp/game/BulletTemplates.hpp",
+            "ports/th08-mp/web/cpp/game/Dialogue.cpp",
+            "ports/th08-mp/web/cpp/game/EclVm.hpp",
+            "ports/th08-mp/web/cpp/game/EffectState.hpp",
+            "ports/th08-mp/web/cpp/game/EffectSystem.cpp",
+            "ports/th08-mp/web/cpp/game/EffectSystem.hpp",
+            "ports/th08-mp/web/cpp/game/EnemyDrawing.cpp",
+            "ports/th08-mp/web/cpp/game/GameApplication.cpp",
+            "ports/th08-mp/web/cpp/game/GameplayScene.hpp",
+            "ports/th08-mp/web/cpp/game/GuiState.hpp",
+            "ports/th08-mp/web/cpp/game/ItemPool.hpp",
+            "ports/th08-mp/web/cpp/game/Localization.cpp",
+            "ports/th08-mp/web/cpp/game/MidiPlayer.hpp",
+            "ports/th08-mp/web/cpp/game/MusicRoom.hpp",
+            "ports/th08-mp/web/cpp/game/PlayerBombObjects.hpp",
+            "ports/th08-mp/web/cpp/game/PlayerOptions.hpp",
+            "ports/th08-mp/web/cpp/game/PlayerShotDraw.cpp",
+            "ports/th08-mp/web/cpp/game/PlayerShots.hpp",
+            "ports/th08-mp/web/cpp/game/PracticeConfig.cpp",
+            "ports/th08-mp/web/cpp/game/PresentationVisual.hpp",
+            "ports/th08-mp/web/cpp/game/RuntimeHost.hpp",
+            "ports/th08-mp/web/cpp/game/RuntimeOverride.cpp",
+            "ports/th08-mp/web/cpp/game/ScreenEffects.hpp",
+            "ports/th08-mp/web/cpp/game/SpellState.hpp",
+            "ports/th08-mp/web/cpp/game/StageRuntime.cpp",
+            "ports/th08-mp/web/cpp/game/StageRuntime.hpp",
+            "ports/th08-mp/web/cpp/game/UiMenus.cpp",
+            "ports/th08-mp/web/cpp/platform/BrowserRuntime.cpp",
+            "ports/th08-mp/web/cpp/platform/BrowserRuntime.hpp",
+            "ports/th08-mp/web/cpp/sdl/AudioHost.cpp",
+            "ports/th08-mp/web/cpp/sdl/FileHost.cpp",
+            "ports/th08-mp/web/cpp/sdl/FontHost.cpp",
+            "ports/th08-mp/web/cpp/sdl/GameHost.cpp",
+            "ports/th08-mp/web/cpp/sdl/PlatformHost.hpp",
+            "ports/th08-mp/web/cpp/sdl/PracticeHitbox.inc",
+            "ports/th08-mp/web/cpp/sdl/ThpracUi.cpp",
+            "ports/th08-mp/web/cpp/third_party/softfloat.c"
+          ],
+          "note": "接收核心与宿主边界及原生修复，保留多人玩法、GPU 回滚和节拍。阶段计时后续接入。",
+          "normalHistory": "131a3dbb054801fb1214dce23fbaf32aacb84217",
+          "multiplayerHistory": "c26b8914b12fa61c7d8a5b55c2557f71e2a67f25"
+        },
+        {
+          "kind": "git-merge",
+          "base": "331a31b0a8b4cb9209827003724718e8b1a34ad4",
+          "source": "024b598c24ecc734b65a49d29f8d919868a8db05",
+          "targetHead": "bcc008324d01be51cfbf512ea749861e80bbc62e",
+          "paths": [
+            "ports/th08-mp/portable/build.mjs",
+            "ports/th08-mp/portable/sdl/Renderer.cpp",
+            "ports/th08-mp/portable/sdl/Renderer.hpp",
+            "ports/th08-mp/web/cpp/game/PresentationAudit.cpp",
+            "ports/th08-mp/web/cpp/platform/BrowserExports.cpp",
+            "ports/th08-mp/web/cpp/sdl/AudioHost.cpp",
+            "ports/th08-mp/web/cpp/sdl/FileHost.cpp",
+            "ports/th08-mp/web/cpp/sdl/GameHost.cpp",
+            "ports/th08-mp/web/cpp/sdl/GraphicsHost.cpp"
+          ],
+          "note": "接收共用 Wasm 导出边界和构建指纹，保留多人存档与构建选择，运行源码不变。",
+          "normalHistory": "81175edaea4a328ab45a6e12b2aa0e7c67291c19",
+          "multiplayerHistory": "975f81b8574ec21a09c40e6422a409a62e074c2a"
+        },
+        {
+          "kind": "git-merge",
+          "base": "024b598c24ecc734b65a49d29f8d919868a8db05",
+          "source": "c4f77dc339bc936aaa7432a9d6281d7b1e9909a2",
+          "targetHead": "1a69edcabd899dc304f082770d271586bc69f3d2",
+          "paths": [
+            "ports/th08-mp/portable/build.mjs",
+            "ports/th08-mp/portable/check-gles-interface.mjs",
+            "ports/th08-mp/portable/check-numeric.mjs",
+            "ports/th08-mp/portable/check-preload-ownership.mjs",
+            "ports/th08-mp/portable/check-subpixel.mjs",
+            "ports/th08-mp/portable/numeric/ExactFloat.hpp",
+            "ports/th08-mp/portable/numeric/verify.mjs",
+            "ports/th08-mp/web/cpp/third_party/softfloat.c"
+          ],
+          "note": "接收编译器边界、SoftFloat 配置及构建输入，保留多人存档和模式选择。",
+          "normalHistory": "45bd8236a78760fd39a8bf2a400127ee60a098f4",
+          "multiplayerHistory": "434696d776776a7d8af48982528c93253464dd39"
+        },
+        {
+          "kind": "git-merge",
+          "base": "c4f77dc339bc936aaa7432a9d6281d7b1e9909a2",
+          "source": "9d5a88eab4daacf62990474f045d2881f03c72ab",
+          "targetHead": "ac549db516357fd11d254e9a71bc1bc933beb4f7",
+          "paths": [
+            "ports/th08-mp/CMakePresets.json"
+          ],
+          "note": "普通版与多人版引用同一套 CMake 构建预设。",
+          "normalHistory": "d5c036feca6244f9056e136750d754c994a4e9c8",
+          "multiplayerHistory": "50ef008b82e34dcd37a5317e304c389207dcfef6"
+        },
+        {
+          "kind": "git-merge",
+          "base": "9d5a88eab4daacf62990474f045d2881f03c72ab",
+          "source": "47f76681ff4e5bcb61a02b35056d82a00755b380",
+          "targetHead": "f2a2cd0b77a78e88566567fd6ce3d66e72f82874",
+          "paths": [
+            "ports/th08-mp/web/cpp/third_party/softfloat.c"
+          ],
+          "note": "普通版与多人版采用相同的原生数值辅助函数链接方式。",
+          "normalHistory": "24428645ae9f80a67724a6058cc32a0f682e43dc",
+          "multiplayerHistory": "48c5bb8d965e43e22063ed1720d592161c1ee5f2"
+        },
+        {
+          "kind": "manual",
+          "base": "47f76681ff4e5bcb61a02b35056d82a00755b380",
+          "source": "95beac9bbd2eb953abeec3be90f925773693cd37",
+          "targetHead": "4655a3f7c31b37d5b7a2a913770691d16195780e",
+          "paths": [
+            "ports/th08-mp/desktop/Main.cpp"
+          ],
+          "note": "共用桌面入口由普通版目录提供，MP 目标直接编译同一文件；接入本机准备与房间身份校验，MP 内沿用桌面目录删除。Windows/Linux 入口与 Linux 双人观战回归通过。"
+        },
+        {
+          "kind": "git-merge",
+          "source": "95beac9bbd2eb953abeec3be90f925773693cd37",
+          "targetHead": "4655a3f7c31b37d5b7a2a913770691d16195780e",
+          "integration": "committed",
+          "normalHistory": "82cb4843a80aab01a409a3ba49b6974cf6c84b48",
+          "multiplayerHistory": "20672e557fdc1dacc0cc62ff4ece566e08f567b2",
+          "note": "共用桌面入口由普通版目录提供，MP 目标直接编译同一文件；接入本机准备与房间身份校验，MP 内沿用桌面目录删除。Windows/Linux 入口与 Linux 双人观战回归通过。"
+        },
+        {
+          "kind": "manual",
+          "base": "95beac9bbd2eb953abeec3be90f925773693cd37",
+          "source": "8f38b8be8372ea07c4608393b05452ec97b202a8",
+          "targetHead": "d199cb7c74239a247afc181aa51f33e480922975",
+          "paths": [
+            "ports/th08-mp/desktop/Main.cpp"
+          ],
+          "note": "两版共用桌面录像入口，多人模式按实际游标输出诊断；MP 内沿用桌面文件删除。普通版完整录像、Web 与 Linux x64 逐帧状态对照通过。"
+        },
+        {
+          "kind": "git-merge",
+          "source": "8f38b8be8372ea07c4608393b05452ec97b202a8",
+          "targetHead": "d199cb7c74239a247afc181aa51f33e480922975",
+          "integration": "committed",
+          "normalHistory": "b0e4ba9b1807022a413cb075472bfb1f03dd7bb8",
+          "multiplayerHistory": "284c732ff08ac0412dd5a1bed162c07ba843a71d",
+          "note": "两版共用桌面录像入口，多人模式按实际游标输出诊断；MP 内沿用桌面文件删除。普通版完整录像、Web 与 Linux x64 逐帧状态对照通过。"
+        },
+        {
+          "kind": "manual",
+          "base": "8f38b8be8372ea07c4608393b05452ec97b202a8",
+          "source": "ea4bd5984f3352dad767dc2351aad94dc83d9311",
+          "targetHead": "c96a0e8681433ffa567e94796f0312bd532eadf1",
+          "paths": [
+            "ports/th08-mp/desktop/Host.hpp",
+            "ports/th08-mp/desktop/Main.cpp",
+            "ports/th08-mp/web/cpp/sdl/GameHost.cpp"
+          ],
+          "note": "两版复用原生计时器，多人宿主沿原有步进测量阶段耗时。回放状态、正常节拍与两种模式的观战及退出通过，Web 运行产物字节相同。"
+        },
+        {
+          "kind": "git-merge",
+          "source": "ea4bd5984f3352dad767dc2351aad94dc83d9311",
+          "targetHead": "c96a0e8681433ffa567e94796f0312bd532eadf1",
+          "integration": "committed",
+          "normalHistory": "e6436a4bdd40bf0dbb337d575fa8e57804eeb451",
+          "multiplayerHistory": "ef4692d38009716a3661c214dfac6176eb339c16",
+          "note": "两版复用原生计时器，多人宿主沿原有步进测量阶段耗时。回放状态、正常节拍与两种模式的观战及退出通过，Web 运行产物字节相同。"
         }
       ],
       "origin": {
@@ -700,7 +884,7 @@
     "th10": {
       "normal": "ports/th10",
       "multiplayer": "ports/th10-mp",
-      "base": "501b15429cee8c89bfc98bd8fb754cac8eb81716",
+      "base": "47f76681ff4e5bcb61a02b35056d82a00755b380",
       "history": [
         {
           "kind": "manual",
@@ -750,6 +934,334 @@
             "ports/th10-mp/web/sdl-runtime/startup-branding.mjs"
           ],
           "note": "同步练习页面左右直接调整与公共启动署名；保留多人产品THPrac关闭和各作独立验收说明。真实ImGui导航与正式Web构建通过，隔离投影合并的完整多人内容树与已审阅源码一致。"
+        },
+        {
+          "kind": "git-merge",
+          "base": "501b15429cee8c89bfc98bd8fb754cac8eb81716",
+          "source": "798663eb83e3ab2abb4a60e611c3557311ec02c6",
+          "targetHead": "a97b2b949658b1c441f735158e4199937da21cfb",
+          "paths": [
+            "ports/th10-mp/ADAPTATION.md",
+            "ports/th10-mp/CMakeLists.txt",
+            "ports/th10-mp/desktop/Host.hpp",
+            "ports/th10-mp/desktop/Main.cpp",
+            "ports/th10-mp/docs/DEVELOPMENT.md",
+            "ports/th10-mp/portable/build.mjs",
+            "ports/th10-mp/portable/check-high-refresh-contract.mjs",
+            "ports/th10-mp/portable/check-presentation-purity.mjs",
+            "ports/th10-mp/portable/check-th10-music-continuity.mjs",
+            "ports/th10-mp/portable/package-eagler.mjs",
+            "ports/th10-mp/portable/presentation-lab/adapter.mjs",
+            "ports/th10-mp/portable/presentation-lab/serve.mjs",
+            "ports/th10-mp/portable/sdl/Renderer.cpp",
+            "ports/th10-mp/portable/sdl/ResampleShader.hpp",
+            "ports/th10-mp/tests/ScriptReferences.cmake",
+            "ports/th10-mp/tests/animation-reference-test.cpp",
+            "ports/th10-mp/tests/audio-reference-test.cpp",
+            "ports/th10-mp/tests/menu-reference-test.cpp",
+            "ports/th10-mp/tests/runtime-reference-test.cpp",
+            "ports/th10-mp/tests/script-reference-test.cpp",
+            "ports/th10-mp/tests/stage-reference-test.cpp",
+            "ports/th10-mp/web/cpp/game/AnmCapture.hpp",
+            "ports/th10-mp/web/cpp/game/AnmFile.hpp",
+            "ports/th10-mp/web/cpp/game/AnmManager.hpp",
+            "ports/th10-mp/web/cpp/game/AnmRegistry.cpp",
+            "ports/th10-mp/web/cpp/game/AnmRegistry.hpp",
+            "ports/th10-mp/web/cpp/game/AnmResources.cpp",
+            "ports/th10-mp/web/cpp/game/AnmVm.cpp",
+            "ports/th10-mp/web/cpp/game/AnmVm.hpp",
+            "ports/th10-mp/web/cpp/game/ApplicationDriver.hpp",
+            "ports/th10-mp/web/cpp/game/ApplicationState.hpp",
+            "ports/th10-mp/web/cpp/game/ArchiveLifecycle.cpp",
+            "ports/th10-mp/web/cpp/game/ArchiveStreams.cpp",
+            "ports/th10-mp/web/cpp/game/ArchiveStreams.hpp",
+            "ports/th10-mp/web/cpp/game/AudioGame.cpp",
+            "ports/th10-mp/web/cpp/game/AudioManager.hpp",
+            "ports/th10-mp/web/cpp/game/BackgroundThread.hpp",
+            "ports/th10-mp/web/cpp/game/Bomb.hpp",
+            "ports/th10-mp/web/cpp/game/BulletCancellation.hpp",
+            "ports/th10-mp/web/cpp/game/BulletFrame.hpp",
+            "ports/th10-mp/web/cpp/game/CommonResources.hpp",
+            "ports/th10-mp/web/cpp/game/Dialogue.hpp",
+            "ports/th10-mp/web/cpp/game/EclContext.hpp",
+            "ports/th10-mp/web/cpp/game/EclInterpreter.cpp",
+            "ports/th10-mp/web/cpp/game/EclProgram.cpp",
+            "ports/th10-mp/web/cpp/game/EclProgram.hpp",
+            "ports/th10-mp/web/cpp/game/EclResources.cpp",
+            "ports/th10-mp/web/cpp/game/EclResources.hpp",
+            "ports/th10-mp/web/cpp/game/Ending.hpp",
+            "ports/th10-mp/web/cpp/game/Enemy.hpp",
+            "ports/th10-mp/web/cpp/game/EnemyManager.hpp",
+            "ports/th10-mp/web/cpp/game/FogInterpolation.hpp",
+            "ports/th10-mp/web/cpp/game/FrameStatistics.hpp",
+            "ports/th10-mp/web/cpp/game/GameEconomy.hpp",
+            "ports/th10-mp/web/cpp/game/GameLog.cpp",
+            "ports/th10-mp/web/cpp/game/GameLog.hpp",
+            "ports/th10-mp/web/cpp/game/GameObjectResources.hpp",
+            "ports/th10-mp/web/cpp/game/GameProgression.cpp",
+            "ports/th10-mp/web/cpp/game/GameProgression.hpp",
+            "ports/th10-mp/web/cpp/game/GameSession.cpp",
+            "ports/th10-mp/web/cpp/game/GameSession.hpp",
+            "ports/th10-mp/web/cpp/game/GameSessionResources.cpp",
+            "ports/th10-mp/web/cpp/game/Gui.hpp",
+            "ports/th10-mp/web/cpp/game/HighRefresh.hpp",
+            "ports/th10-mp/web/cpp/game/Interpolation.hpp",
+            "ports/th10-mp/web/cpp/game/Item.hpp",
+            "ports/th10-mp/web/cpp/game/LaserManager.hpp",
+            "ports/th10-mp/web/cpp/game/Midi.hpp",
+            "ports/th10-mp/web/cpp/game/Player.hpp",
+            "ports/th10-mp/web/cpp/game/PlayerShooting.cpp",
+            "ports/th10-mp/web/cpp/game/PlayerShotCallbacks.cpp",
+            "ports/th10-mp/web/cpp/game/Projectile.hpp",
+            "ports/th10-mp/web/cpp/game/Replay.hpp",
+            "ports/th10-mp/web/cpp/game/ReplayFile.hpp",
+            "ports/th10-mp/web/cpp/game/ReplaySave.cpp",
+            "ports/th10-mp/web/cpp/game/ResourceArchive.hpp",
+            "ports/th10-mp/web/cpp/game/Results.cpp",
+            "ports/th10-mp/web/cpp/game/Results.hpp",
+            "ports/th10-mp/web/cpp/game/ResultsDraw.cpp",
+            "ports/th10-mp/web/cpp/game/ResultsDraw.hpp",
+            "ports/th10-mp/web/cpp/game/ScoreData.hpp",
+            "ports/th10-mp/web/cpp/game/ScorePopups.hpp",
+            "ports/th10-mp/web/cpp/game/ScreenEffect.hpp",
+            "ports/th10-mp/web/cpp/game/Screenshot.hpp",
+            "ports/th10-mp/web/cpp/game/SoundBuffer.hpp",
+            "ports/th10-mp/web/cpp/game/SoundResources.cpp",
+            "ports/th10-mp/web/cpp/game/SoundStream.hpp",
+            "ports/th10-mp/web/cpp/game/SpellCard.hpp",
+            "ports/th10-mp/web/cpp/game/Stage.hpp",
+            "ports/th10-mp/web/cpp/game/StageHints.hpp",
+            "ports/th10-mp/web/cpp/game/StageRenderer.cpp",
+            "ports/th10-mp/web/cpp/game/StageResources.cpp",
+            "ports/th10-mp/web/cpp/game/StageScript.cpp",
+            "ports/th10-mp/web/cpp/game/StartupIdentity.hpp",
+            "ports/th10-mp/web/cpp/game/StartupScreen.hpp",
+            "ports/th10-mp/web/cpp/game/TextFormat.cpp",
+            "ports/th10-mp/web/cpp/game/TextFormat.hpp",
+            "ports/th10-mp/web/cpp/game/Timer.hpp",
+            "ports/th10-mp/web/cpp/game/TitleDraw.cpp",
+            "ports/th10-mp/web/cpp/game/TitleMenu.hpp",
+            "ports/th10-mp/web/cpp/game/TitleReplays.cpp",
+            "ports/th10-mp/web/cpp/game/TitleScores.cpp",
+            "ports/th10-mp/web/cpp/game/TitleScores.hpp",
+            "ports/th10-mp/web/cpp/game/WaveReader.cpp",
+            "ports/th10-mp/web/cpp/game/WaveReader.hpp",
+            "ports/th10-mp/web/cpp/game/WindowCreation.hpp",
+            "ports/th10-mp/web/cpp/platform/ApplicationFrames.cpp",
+            "ports/th10-mp/web/cpp/platform/Audio.cpp",
+            "ports/th10-mp/web/cpp/platform/Audio.hpp",
+            "ports/th10-mp/web/cpp/platform/AudioExports.cpp",
+            "ports/th10-mp/web/cpp/platform/Backgrounds.cpp",
+            "ports/th10-mp/web/cpp/platform/Hud.cpp",
+            "ports/th10-mp/web/cpp/platform/MenuData.cpp",
+            "ports/th10-mp/web/cpp/platform/ReplayFiles.cpp",
+            "ports/th10-mp/web/cpp/platform/ReplayFiles.hpp",
+            "ports/th10-mp/web/cpp/platform/TextFormatExports.cpp",
+            "ports/th10-mp/web/cpp/platform/Title.cpp",
+            "ports/th10-mp/web/cpp/platform/Title.hpp",
+            "ports/th10-mp/web/cpp/platform/World.cpp",
+            "ports/th10-mp/web/cpp/platform/World.hpp",
+            "ports/th10-mp/web/cpp/platform/WorldEnemies.cpp",
+            "ports/th10-mp/web/cpp/platform/WorldReplay.cpp",
+            "ports/th10-mp/web/cpp/platform/WorldResults.cpp",
+            "ports/th10-mp/web/cpp/platform/WorldSession.cpp",
+            "ports/th10-mp/web/cpp/rebuild/third_party/softfloat.c",
+            "ports/th10-mp/web/cpp/sdl/ApplicationHost.cpp",
+            "ports/th10-mp/web/cpp/sdl/AudioHost.cpp",
+            "ports/th10-mp/web/cpp/sdl/FileHost.cpp",
+            "ports/th10-mp/web/cpp/sdl/FontHost.cpp",
+            "ports/th10-mp/web/cpp/sdl/GameHost.cpp",
+            "ports/th10-mp/web/cpp/sdl/HostPaths.hpp",
+            "ports/th10-mp/web/cpp/sdl/LocalReplay.inc",
+            "ports/th10-mp/web/cpp/sdl/ThpracUi.cpp",
+            "ports/th10-mp/web/sdl-runtime/shell.mjs",
+            "ports/th10-mp/web/sdl-runtime/startup-branding.mjs"
+          ],
+          "note": "原生音频回调、可写PCM交接和空音轨修复对应接入多人版，完整目录以双父合并写回。多人规则、录像字段与关闭练习的模式边界沿原实现，practice与passive-touch继续按原基线监控。",
+          "normalHistory": "d1ae057623b425cc237b6b5b7ecfbf3481d73ce9",
+          "multiplayerHistory": "ce080dbdf249ec9b66be2b04b8bcf2f943afec4e"
+        },
+        {
+          "kind": "git-merge",
+          "base": "798663eb83e3ab2abb4a60e611c3557311ec02c6",
+          "source": "d91440f49057663feec67ac2ce9a633583441ab7",
+          "targetHead": "1e4c3c094dae3fcf1307a5327499a6f0a4fd992c",
+          "paths": [
+            "ports/th10-mp/tests/audio-reference-test.cpp"
+          ],
+          "note": "共用定位回归沿普通版唯一测试源供MP引用，原生音效按缓冲语义抑制并停止实际混音节点，Web目标文件相同。全目录完成双父合并，专项监控基线继续沿原记录。",
+          "normalHistory": "a1b232c1dfad438c501d3edf4ea7500142a1ab07",
+          "multiplayerHistory": "6f661b91b0b2388d4e71c700d9a36cf2fb436a9a"
+        },
+        {
+          "kind": "git-merge",
+          "base": "d91440f49057663feec67ac2ce9a633583441ab7",
+          "source": "386ef00fb186cc7dcbe873d8c29930964225d9b8",
+          "targetHead": "8a7d91830ff637c7553ba4380c25fed5eb0b1be4",
+          "paths": [
+            "ports/th10-mp/portable/sdl/Renderer.cpp",
+            "ports/th10-mp/web/cpp/platform/GraphicsExports.cpp",
+            "ports/th10-mp/web/cpp/sdl/GraphicsHost.cpp"
+          ],
+          "note": "原生图形创建失败回传并清理部分初始化资源，Web目标文件相同。完整目录双父合并接收，专项监控沿原基线。",
+          "normalHistory": "a109a80513d5fb145b4c08ddf2cd188f2c9fde28",
+          "multiplayerHistory": "19ce8d4babb5ec480c72e6b95ba95232003168a7"
+        },
+        {
+          "kind": "git-merge",
+          "base": "386ef00fb186cc7dcbe873d8c29930964225d9b8",
+          "source": "543d0d5b63cb3272e19ec8d423055f150e2cf551",
+          "targetHead": "fd94e718421f710f296e47834b1f822dd17c0c38",
+          "paths": [
+            "ports/th10-mp/CMakeLists.txt",
+            "ports/th10-mp/docs/DEVELOPMENT.md",
+            "ports/th10-mp/tests/localization-host-test.cpp",
+            "ports/th10-mp/web/cpp/game/Localization.cpp",
+            "ports/th10-mp/web/cpp/game/PracticeConfig.cpp",
+            "ports/th10-mp/web/cpp/game/RuntimeHost.hpp",
+            "ports/th10-mp/web/cpp/game/RuntimeOverride.cpp",
+            "ports/th10-mp/web/cpp/game/StageHints.cpp",
+            "ports/th10-mp/web/cpp/rebuild/third_party/fast_float.LICENSE",
+            "ports/th10-mp/web/cpp/rebuild/third_party/fast_float.h",
+            "ports/th10-mp/web/cpp/rebuild/third_party/fast_float.json",
+            "ports/th10-mp/web/cpp/sdl/FileHost.cpp"
+          ],
+          "note": "接收核心与宿主拆分及跨工具链修复，保留多人模式；本地化检查引用普通版唯一测试源。",
+          "normalHistory": "bb26acdf8ef37e470ac89989d8502b93a71dd25a",
+          "multiplayerHistory": "2bb060258665bbe3a49d19f696fb1a7443ea7d61"
+        },
+        {
+          "kind": "git-merge",
+          "base": "543d0d5b63cb3272e19ec8d423055f150e2cf551",
+          "source": "024b598c24ecc734b65a49d29f8d919868a8db05",
+          "targetHead": "024b598c24ecc734b65a49d29f8d919868a8db05",
+          "paths": [
+            "ports/th10-mp/portable/build.mjs",
+            "ports/th10-mp/portable/sdl/Renderer.cpp",
+            "ports/th10-mp/portable/sdl/Renderer.hpp",
+            "ports/th10-mp/web/cpp/game/PresentationAudit.cpp",
+            "ports/th10-mp/web/cpp/platform/AnimationEngineExports.cpp",
+            "ports/th10-mp/web/cpp/platform/ApplicationExports.cpp",
+            "ports/th10-mp/web/cpp/platform/AudioExports.cpp",
+            "ports/th10-mp/web/cpp/platform/BackgroundsExports.cpp",
+            "ports/th10-mp/web/cpp/platform/CaptureExports.cpp",
+            "ports/th10-mp/web/cpp/platform/CommonExports.cpp",
+            "ports/th10-mp/web/cpp/platform/CreditsExports.cpp",
+            "ports/th10-mp/web/cpp/platform/FileExports.cpp",
+            "ports/th10-mp/web/cpp/platform/FontExports.cpp",
+            "ports/th10-mp/web/cpp/platform/GameStateExports.cpp",
+            "ports/th10-mp/web/cpp/platform/GraphicsExports.cpp",
+            "ports/th10-mp/web/cpp/platform/InputExports.cpp",
+            "ports/th10-mp/web/cpp/platform/ReplayFilesExports.cpp",
+            "ports/th10-mp/web/cpp/platform/ScoresExports.cpp",
+            "ports/th10-mp/web/cpp/platform/ScreenEffectsExports.cpp",
+            "ports/th10-mp/web/cpp/platform/StartupExports.cpp",
+            "ports/th10-mp/web/cpp/platform/TextFormatExports.cpp",
+            "ports/th10-mp/web/cpp/platform/TextureExports.cpp",
+            "ports/th10-mp/web/cpp/platform/TitleExports.cpp",
+            "ports/th10-mp/web/cpp/platform/WorldExports.cpp",
+            "ports/th10-mp/web/cpp/sdl/ApplicationHost.cpp",
+            "ports/th10-mp/web/cpp/sdl/AudioHost.cpp",
+            "ports/th10-mp/web/cpp/sdl/FileHost.cpp",
+            "ports/th10-mp/web/cpp/sdl/FontHost.cpp",
+            "ports/th10-mp/web/cpp/sdl/GameHost.cpp",
+            "ports/th10-mp/web/cpp/sdl/GraphicsHost.cpp"
+          ],
+          "note": "接收共用 Wasm 导出边界和构建指纹，保留多人节拍、音频观测、存档与纹理生命周期，运行源码不变。",
+          "normalHistory": "2d258cf0e89514018a0a96a47f01d608f4bf3c0c",
+          "multiplayerHistory": "4648becf14bbf0d7dd324b3bd49e882e58f00937"
+        },
+        {
+          "kind": "git-merge",
+          "base": "024b598c24ecc734b65a49d29f8d919868a8db05",
+          "source": "c4f77dc339bc936aaa7432a9d6281d7b1e9909a2",
+          "targetHead": "c4f77dc339bc936aaa7432a9d6281d7b1e9909a2",
+          "paths": [
+            "ports/th10-mp/portable/build.mjs",
+            "ports/th10-mp/portable/check-gles-interface.mjs",
+            "ports/th10-mp/portable/check-numeric.mjs",
+            "ports/th10-mp/portable/check-preload-ownership.mjs",
+            "ports/th10-mp/portable/check-subpixel.mjs",
+            "ports/th10-mp/portable/check-th10-purple.mjs",
+            "ports/th10-mp/portable/numeric/ExactFloat.hpp",
+            "ports/th10-mp/portable/numeric/verify.mjs",
+            "ports/th10-mp/tests/ScriptReferences.cmake",
+            "ports/th10-mp/web/cpp/game/AnmFrame.cpp",
+            "ports/th10-mp/web/cpp/game/AnmInterpreter.cpp",
+            "ports/th10-mp/web/cpp/game/AnmProjection.cpp",
+            "ports/th10-mp/web/cpp/game/AnmRenderer.cpp",
+            "ports/th10-mp/web/cpp/game/AnmResources.cpp",
+            "ports/th10-mp/web/cpp/game/AnmTexture.cpp",
+            "ports/th10-mp/web/cpp/game/AudioControl.cpp",
+            "ports/th10-mp/web/cpp/game/AudioResources.cpp",
+            "ports/th10-mp/web/cpp/game/BulletCommands.cpp",
+            "ports/th10-mp/web/cpp/game/BulletEmitter.cpp",
+            "ports/th10-mp/web/cpp/game/EclInterpreter.cpp",
+            "ports/th10-mp/web/cpp/game/EclProgram.cpp",
+            "ports/th10-mp/web/cpp/game/EclResources.cpp",
+            "ports/th10-mp/web/cpp/game/EnemyLifecycle.cpp",
+            "ports/th10-mp/web/cpp/game/EnemyManager.cpp",
+            "ports/th10-mp/web/cpp/game/EnemyProjectileCommands.cpp",
+            "ports/th10-mp/web/cpp/game/EnemySceneCommands.cpp",
+            "ports/th10-mp/web/cpp/game/EnemySpawnCommands.cpp",
+            "ports/th10-mp/web/cpp/game/LaserCancellation.cpp",
+            "ports/th10-mp/web/cpp/game/ProjectileSystems.cpp",
+            "ports/th10-mp/web/cpp/game/RasterImage.cpp",
+            "ports/th10-mp/web/cpp/game/SoundBuffer.cpp",
+            "ports/th10-mp/web/cpp/game/SoundStream.cpp",
+            "ports/th10-mp/web/cpp/game/TexturePlatform.cpp",
+            "ports/th10-mp/web/cpp/game/TitleDraw.cpp",
+            "ports/th10-mp/web/cpp/game/TitleKeys.cpp",
+            "ports/th10-mp/web/cpp/game/TitleSelection.cpp",
+            "ports/th10-mp/web/cpp/platform/AnimationEngine.cpp",
+            "ports/th10-mp/web/cpp/platform/Application.cpp",
+            "ports/th10-mp/web/cpp/platform/Backgrounds.cpp",
+            "ports/th10-mp/web/cpp/platform/Callbacks.cpp",
+            "ports/th10-mp/web/cpp/platform/Callbacks.hpp",
+            "ports/th10-mp/web/cpp/platform/Credits.cpp",
+            "ports/th10-mp/web/cpp/platform/Hud.cpp",
+            "ports/th10-mp/web/cpp/platform/MemoryPool.hpp",
+            "ports/th10-mp/web/cpp/platform/ReplayFiles.cpp",
+            "ports/th10-mp/web/cpp/platform/Runtime.cpp",
+            "ports/th10-mp/web/cpp/platform/Startup.cpp",
+            "ports/th10-mp/web/cpp/platform/Title.cpp",
+            "ports/th10-mp/web/cpp/platform/World.cpp",
+            "ports/th10-mp/web/cpp/platform/WorldEnemies.cpp",
+            "ports/th10-mp/web/cpp/platform/WorldLasers.cpp",
+            "ports/th10-mp/web/cpp/platform/WorldPlayer.cpp",
+            "ports/th10-mp/web/cpp/platform/WorldReplay.cpp",
+            "ports/th10-mp/web/cpp/platform/WorldSession.cpp",
+            "ports/th10-mp/web/cpp/platform/WorldSpell.cpp",
+            "ports/th10-mp/web/cpp/rebuild/third_party/softfloat.c",
+            "ports/th10-mp/web/cpp/sdl/GameHost.cpp"
+          ],
+          "note": "接收标准内存操作、编译器边界和参考模块依赖，保留多人玩法、回滚、录像及设备生命周期。",
+          "normalHistory": "82d35fb484691e19be61d4b4b6ed701e2f407b75",
+          "multiplayerHistory": "e2e96ae0fc6102f8ffb9d6a8b735781e571275cf"
+        },
+        {
+          "kind": "git-merge",
+          "base": "c4f77dc339bc936aaa7432a9d6281d7b1e9909a2",
+          "source": "9d5a88eab4daacf62990474f045d2881f03c72ab",
+          "targetHead": "9d5a88eab4daacf62990474f045d2881f03c72ab",
+          "paths": [
+            "ports/th10-mp/CMakePresets.json"
+          ],
+          "note": "普通版与多人版引用同一套 CMake 构建预设，CI 复用现有参考用例。",
+          "normalHistory": "7b904792b8af51b165d85a3c57a618938284f099",
+          "multiplayerHistory": "ec48700e64b5d36ebe417732fc244eee206031f1"
+        },
+        {
+          "kind": "git-merge",
+          "base": "9d5a88eab4daacf62990474f045d2881f03c72ab",
+          "source": "47f76681ff4e5bcb61a02b35056d82a00755b380",
+          "targetHead": "47f76681ff4e5bcb61a02b35056d82a00755b380",
+          "paths": [
+            "ports/th10-mp/web/cpp/rebuild/third_party/softfloat.c"
+          ],
+          "note": "普通版与多人版采用相同的原生数值辅助函数链接方式，Web 分支沿用已有定义。",
+          "normalHistory": "38b961d32092cd24493bdb8dcae8ea1a2ef92486",
+          "multiplayerHistory": "0e8180f2524139f94b1240c2e2d595b4bc3c2b82"
         }
       ],
       "origin": {
@@ -808,7 +1320,7 @@
     "th11": {
       "normal": "ports/th11",
       "multiplayer": "ports/th11-mp",
-      "base": "501b15429cee8c89bfc98bd8fb754cac8eb81716",
+      "base": "1828c3789bf8fe36d8a11ca2aceba793c96d1d67",
       "history": [
         {
           "kind": "manual",
@@ -928,6 +1440,135 @@
             "ports/th11-mp/web/sdl-runtime/startup-branding.mjs"
           ],
           "note": "同步练习页面左右直接调整与公共启动署名；保留多人产品THPrac关闭和各作独立验收说明。真实ImGui导航与正式Web构建通过，隔离投影合并的完整多人内容树与已审阅源码一致。"
+        },
+        {
+          "kind": "manual",
+          "base": "501b15429cee8c89bfc98bd8fb754cac8eb81716",
+          "source": "7eed9a0e65f5b17719cd137789a6e7db5afbe8e6",
+          "targetHead": "9405dbb42beb79ea31cd554c1ea8a3f8d6fd010c",
+          "paths": [
+            "ports/th11-mp/ADAPTATION.md",
+            "ports/th11-mp/CMakeLists.txt",
+            "ports/th11-mp/desktop/Host.hpp",
+            "ports/th11-mp/desktop/Main.cpp",
+            "ports/th11-mp/docs/DEVELOPMENT.md",
+            "ports/th11-mp/portable/build.mjs",
+            "ports/th11-mp/portable/check-high-refresh-contract.mjs",
+            "ports/th11-mp/portable/input/TouchController.hpp",
+            "ports/th11-mp/portable/presentation-check.cpp",
+            "ports/th11-mp/portable/presentation-lab/adapter.mjs",
+            "ports/th11-mp/portable/presentation-lab/serve.mjs",
+            "ports/th11-mp/portable/sdl/Renderer.cpp",
+            "ports/th11-mp/portable/sdl/Renderer.hpp",
+            "ports/th11-mp/portable/sdl/ResampleShader.hpp",
+            "ports/th11-mp/tools/replay-verifier/capture-candidate.mjs",
+            "ports/th11-mp/tools/replay-verifier/observation.mjs",
+            "ports/th11-mp/web/cpp/game/AnmPresentation.cpp",
+            "ports/th11-mp/web/cpp/game/AnmVm.hpp",
+            "ports/th11-mp/web/cpp/game/BombController.cpp",
+            "ports/th11-mp/web/cpp/game/EclContext.hpp",
+            "ports/th11-mp/web/cpp/game/EclInterpreter.cpp",
+            "ports/th11-mp/web/cpp/game/EclOwner.cpp",
+            "ports/th11-mp/web/cpp/game/EclOwner.hpp",
+            "ports/th11-mp/web/cpp/game/EclResource.cpp",
+            "ports/th11-mp/web/cpp/game/EclResource.hpp",
+            "ports/th11-mp/web/cpp/game/EnemyState.hpp",
+            "ports/th11-mp/web/cpp/game/GameResources.cpp",
+            "ports/th11-mp/web/cpp/game/GameSession.cpp",
+            "ports/th11-mp/web/cpp/game/HighRefresh.hpp",
+            "ports/th11-mp/web/cpp/game/ItemManager.hpp",
+            "ports/th11-mp/web/cpp/game/Localization.cpp",
+            "ports/th11-mp/web/cpp/game/PlayerMotion.cpp",
+            "ports/th11-mp/web/cpp/game/PlayerMotion.hpp",
+            "ports/th11-mp/web/cpp/game/Replay.cpp",
+            "ports/th11-mp/web/cpp/game/Replay.hpp",
+            "ports/th11-mp/web/cpp/game/ReplayRecorder.cpp",
+            "ports/th11-mp/web/cpp/game/ScorePopups.hpp",
+            "ports/th11-mp/web/cpp/game/ScreenDeformation.cpp",
+            "ports/th11-mp/web/cpp/sdl/Application.cpp",
+            "ports/th11-mp/web/cpp/sdl/AudioDevice.cpp",
+            "ports/th11-mp/web/cpp/sdl/AudioDevice.hpp",
+            "ports/th11-mp/web/cpp/sdl/FontDevice.cpp",
+            "ports/th11-mp/web/cpp/sdl/GraphicsDevice.cpp",
+            "ports/th11-mp/web/cpp/sdl/HostPaths.hpp",
+            "ports/th11-mp/web/cpp/sdl/ThpracUi.cpp",
+            "ports/th11-mp/web/scripts/cpp/build.mjs",
+            "ports/th11-mp/web/sdl-runtime/startup-branding.mjs",
+            "ports/th11-mp/web/tests/cpp/ecl-control.test.mjs"
+          ],
+          "note": "全目录来源经逐项审阅和双父写回，高刷检查接入拆分后的显示循环。原生接线与设备音频已有对应，保留多人渲染、席位输入、回滚、观战、录像及音频诊断。普通版原生练习适配沿其宿主维护，原生多人继续关闭练习，网页普通练习构建沿用现有入口。"
+        },
+        {
+          "kind": "manual",
+          "base": "7eed9a0e65f5b17719cd137789a6e7db5afbe8e6",
+          "source": "d52d56ed4a5adbd6c0cc117e320331ab1da67653",
+          "targetHead": "57f50b5d0a1b97fbc587d05ab2f6170afa7e9cbd",
+          "paths": [
+            "ports/th11-mp/CMakeLists.txt",
+            "ports/th11-mp/CMakePresets.json",
+            "ports/th11-mp/desktop/Host.hpp",
+            "ports/th11-mp/desktop/Main.cpp",
+            "ports/th11-mp/docs/DEVELOPMENT.md",
+            "ports/th11-mp/portable/build.mjs",
+            "ports/th11-mp/portable/sdl/Renderer.cpp",
+            "ports/th11-mp/portable/sdl/Renderer.hpp",
+            "ports/th11-mp/web/cpp/game/AnmGeometry.cpp",
+            "ports/th11-mp/web/cpp/game/AnmInterpreter.cpp",
+            "ports/th11-mp/web/cpp/game/EclInterpreter.cpp",
+            "ports/th11-mp/web/cpp/game/EclOwner.cpp",
+            "ports/th11-mp/web/cpp/game/EnemyCommands.cpp",
+            "ports/th11-mp/web/cpp/game/EnemyEmitterCommands.cpp",
+            "ports/th11-mp/web/cpp/game/EnemyStateCommands.cpp",
+            "ports/th11-mp/web/cpp/game/GameResources.cpp",
+            "ports/th11-mp/web/cpp/game/LaserState.hpp",
+            "ports/th11-mp/web/cpp/game/Localization.cpp",
+            "ports/th11-mp/web/cpp/game/RuntimeHost.hpp",
+            "ports/th11-mp/web/cpp/sdl/Application.cpp",
+            "ports/th11-mp/web/cpp/sdl/GraphicsDevice.cpp",
+            "ports/th11-mp/web/cpp/sdl/GraphicsDevice.hpp",
+            "ports/th11-mp/web/scripts/cpp/build.mjs"
+          ],
+          "note": "两版同步移除核心的 SDL 依赖并接入共享编译原语、语言资源、呈现和 Linux 多架构构建。练习、Android 与 Switch 宿主归普通版，多人版保留房间、观战及录像规则并接入自适应网络路径。"
+        },
+        {
+          "kind": "manual",
+          "base": "d52d56ed4a5adbd6c0cc117e320331ab1da67653",
+          "source": "1828c3789bf8fe36d8a11ca2aceba793c96d1d67",
+          "targetHead": "9bbd52cf69c34eb243e6b99ee3c20cd89b5eebcb",
+          "paths": [
+            "ports/th11-mp/desktop/Host.hpp",
+            "ports/th11-mp/desktop/Main.cpp",
+            "ports/th11-mp/portable/input/TouchController.hpp",
+            "ports/th11-mp/portable/sdl/Renderer.cpp",
+            "ports/th11-mp/web/cpp/game/BulletLaunch.cpp",
+            "ports/th11-mp/web/cpp/game/BulletManager.cpp",
+            "ports/th11-mp/web/cpp/game/EnemyState.cpp",
+            "ports/th11-mp/web/cpp/game/GameBattle.cpp",
+            "ports/th11-mp/web/cpp/game/GameBattle.hpp",
+            "ports/th11-mp/web/cpp/game/GameSession.cpp",
+            "ports/th11-mp/web/cpp/game/GameSession.hpp",
+            "ports/th11-mp/web/cpp/game/Interpolation.cpp",
+            "ports/th11-mp/web/cpp/game/PlayerCollision.cpp",
+            "ports/th11-mp/web/cpp/game/PlayerCollision.hpp",
+            "ports/th11-mp/web/cpp/game/PracticeCadence.hpp",
+            "ports/th11-mp/web/cpp/game/ShotManager.cpp",
+            "ports/th11-mp/web/cpp/game/Stage.hpp",
+            "ports/th11-mp/web/cpp/game/StageDraw.cpp",
+            "ports/th11-mp/web/cpp/sdl/Application.cpp",
+            "ports/th11-mp/web/tests/cpp/bullet-cancellation.test.mjs",
+            "ports/th11-mp/web/tests/cpp/bullet-conversion.test.mjs",
+            "ports/th11-mp/web/tests/cpp/core-exports.cpp",
+            "ports/th11-mp/web/tests/cpp/enemy-emitter-commands.test.mjs",
+            "ports/th11-mp/web/tests/cpp/enemy-globals.test.mjs",
+            "ports/th11-mp/web/tests/cpp/helpers.mjs",
+            "ports/th11-mp/web/tests/cpp/player-frame.test.mjs",
+            "ports/th11-mp/web/tests/cpp/player-laser-collision.test.mjs",
+            "ports/th11-mp/web/tests/cpp/shot-damage.test.mjs",
+            "ports/th11-mp/web/tests/cpp/shot-manager.test.mjs",
+            "ports/th11-mp/web/tests/cpp/shot-oracle.mjs",
+            "ports/th11-mp/web/tests/cpp/stage-transition.test.mjs"
+          ],
+          "note": "同步多人射击取整和译包入口。原版录像碰撞、淡出与跳绘修正用于单人模式，联机沿用逐席判定和确认输入。"
         }
       ],
       "origin": {
@@ -987,150 +1628,26 @@
               "note": "同步灵梦 C 不限速触控位移与单人触控录像兼容处理。多人席位输入沿用既有协议。"
             }
           ]
-        }
-      }
-    },
-    "th15": {
-      "normal": "ports/th15",
-      "multiplayer": "ports/th15-mp",
-      "base": "501b15429cee8c89bfc98bd8fb754cac8eb81716",
-      "history": [
-        {
-          "kind": "manual",
-          "source": "cc764309213b95e58f16da8008571ccaf3ca9e64",
-          "targetHead": "9b9417f7bd88f13e11eacd4ea69fae4dd4b27884",
-          "integration": "working-tree",
-          "note": "PR #124 数值键盘已接入普通版和 MP；th15 两侧使用相同可选依赖边界。"
         },
-        {
-          "kind": "git-merge",
-          "source": "d69656c0f3dadf4d1932c645bcaf98c2db6e6500",
-          "targetHead": "c974e87c93c0fadba24aa4caf58a421914c4a0c0",
-          "integration": "committed",
-          "normalHistory": "838da509cc579e59092ee73f7e87e225932b1d19",
-          "multiplayerHistory": "f99749bb17540df82f5e6ac6a4d2a9fe617c9025",
-          "note": "完整合入普通版目录历史并验证，保留 MP 状态所有者。"
-        },
-        {
-          "kind": "git-merge",
-          "base": "d69656c0f3dadf4d1932c645bcaf98c2db6e6500",
-          "source": "38612dd9cc19e5bff3aea85ecf1e35165af92788",
-          "targetHead": "83acf723f8bb2713b941a1ebdba1fec7859a67cb",
-          "integration": "committed",
-          "normalHistory": "346eb6ab8824d398a58d14ae984ff236ec9586e7",
-          "multiplayerHistory": "046095739e5bc1ae295d2642daba9414a1fc5c93",
+        "native-device-audio": {
           "paths": [
-            "ports/th15-mp/ADAPTATION.md",
-            "ports/th15-mp/web/cpp/game/AnmCheckpoint.cpp",
-            "ports/th15-mp/web/cpp/game/StageGameplay.cpp",
-            "ports/th15-mp/web/cpp/sdl/Application.cpp",
-            "ports/th15-mp/web/cpp/sdl/BrowserRuntime.cpp",
-            "ports/th15-mp/web/tests/cpp/anm-checkpoint-wide-tree.test.mjs",
-            "ports/th15-mp/web/tests/sdl/checkpoint-persistence-browser.test.mjs"
+            "web/cpp/sdl/AudioDevice.cpp",
+            "web/cpp/sdl/AudioDevice.hpp",
+            "portable/build.mjs"
           ],
-          "note": "PR #126 两侧已实现关卡交接，保留 MP 旧录像时序、房间预览与联机输入所有权。目录合并接收普通版历史，并补入检查点宽树与持久化测试。"
-        },
-        {
-          "kind": "git-merge",
-          "base": "38612dd9cc19e5bff3aea85ecf1e35165af92788",
-          "source": "8179eb1e870dd62333c6d8352146b10bf10bbca8",
-          "targetHead": "e5285cbe868f82c99bb0f3cf3a441aebd7dff6fc",
-          "integration": "committed",
-          "normalHistory": "8d01b6e1886e53c240a56777574f74a617294c5d",
-          "multiplayerHistory": "fc6a8c2f9b75949c450e4c460cdac1893bb79c2a",
-          "paths": [
-            "ports/th15-mp/ADAPTATION.md",
-            "ports/th15-mp/web/tests/sdl/render-loading-lifecycle-browser.test.mjs"
-          ],
-          "note": "双侧换关夹具和文档同时更新。合并后 MP 文件树不变，保留普通版来源与 MP 接收父链。"
-        },
-        {
-          "kind": "manual",
-          "base": "8179eb1e870dd62333c6d8352146b10bf10bbca8",
-          "source": "9481ff5e802c2b16c2ca29f44054260e9061e888",
-          "targetHead": "d1023c99c529dab2b5742b88436880c3dcf4220a",
-          "paths": [
-            "ports/th15-mp/ADAPTATION.md",
-            "ports/th15-mp/portable/input/TouchController.hpp",
-            "ports/th15-mp/portable/input/touch-bomb-check.cpp",
-            "ports/th15-mp/portable/input/touch-shield-check.cpp",
-            "ports/th15-mp/portable/input/touch-shield-check.mjs",
-            "ports/th15-mp/web/cpp/sdl/BrowserRuntime.cpp",
-            "ports/th15-mp/web/cpp/sdl/ThpracUi.cpp",
-            "ports/th15-mp/web/cpp/sdl/ThpracUi.hpp"
-          ],
-          "note": "两版暂时禁移保留触点替代护盾专属例外，决死 Bomb 仍逐帧消费脉冲。投影合并已写回，MP 本地席位选择与审核快照一致。此前 THPrac 交接由 practice-ui、passive-touch 原基线监控继续登记。"
-        },
-        {
-          "kind": "manual",
-          "base": "9481ff5e802c2b16c2ca29f44054260e9061e888",
-          "source": "501b15429cee8c89bfc98bd8fb754cac8eb81716",
-          "targetHead": "0dcd0b207179fdf38300388c2bb48acf818f5b0c",
-          "paths": [
-            "ports/th15-mp/ADAPTATION.md",
-            "ports/th15-mp/web/cpp/sdl/ThpracUi.cpp",
-            "ports/th15-mp/web/sdl-runtime/startup-branding.mjs"
-          ],
-          "note": "同步练习页面左右直接调整与公共启动署名；保留多人产品THPrac关闭和各作独立验收说明。真实ImGui导航与正式Web构建通过，隔离投影合并的完整多人内容树与已审阅源码一致。"
-        }
-      ],
-      "origin": {
-        "normalCommit": "a9e4432818548356731c6983ec72ff009c26f300",
-        "multiplayerCommit": "9288b48eef5aa1dfd51c3dffaba118b8f15f7cc7",
-        "mergeBases": [
-          "e96fcf8d7734a76f56eeb9b4a54334fc3b4e1baf"
-        ]
-      },
-      "watches": {
-        "practice-ui": {
-          "paths": [
-            "web/cpp/sdl/ThpracUi.cpp"
-          ],
-          "base": "d69656c0f3dadf4d1932c645bcaf98c2db6e6500",
+          "base": "7eed9a0e65f5b17719cd137789a6e7db5afbe8e6",
           "history": [
             {
               "kind": "manual",
-              "source": "cc764309213b95e58f16da8008571ccaf3ca9e64",
-              "targetHead": "9b9417f7bd88f13e11eacd4ea69fae4dd4b27884",
-              "integration": "working-tree",
-              "note": "PR #124 数值键盘已接入普通版和 MP；th15 两侧使用相同可选依赖边界。"
-            },
-            {
-              "kind": "git-merge",
-              "source": "d69656c0f3dadf4d1932c645bcaf98c2db6e6500",
-              "targetHead": "c974e87c93c0fadba24aa4caf58a421914c4a0c0",
-              "integration": "committed",
-              "normalHistory": "838da509cc579e59092ee73f7e87e225932b1d19",
-              "multiplayerHistory": "f99749bb17540df82f5e6ac6a4d2a9fe617c9025",
-              "note": "完整合入普通版目录历史并验证，保留 MP 状态所有者。"
-            }
-          ]
-        },
-        "passive-touch": {
-          "paths": [
-            "web/cpp/sdl/BrowserRuntime.cpp",
-            "web/cpp/sdl/ThpracUi.hpp"
-          ],
-          "base": "8179eb1e870dd62333c6d8352146b10bf10bbca8",
-          "history": []
-        },
-        "tablet-output": {
-          "paths": [
-            "web/cpp/sdl/BrowserRuntime.cpp",
-            "web/sdl-runtime/shell.mjs"
-          ],
-          "base": "0173889788ff35464fc105beb0728c98f444cede",
-          "history": [
-            {
-              "kind": "manual",
-              "base": "8ee5ac9570f97cce0edfeeab657da1c9ca41eca7",
-              "source": "0173889788ff35464fc105beb0728c98f444cede",
-              "targetHead": "2464f4317532fdad05d5bf2ce5e2d8ddd936d4ea",
+              "base": "5dcb739567669dbc3644aa229938180b641f0d47",
+              "source": "7eed9a0e65f5b17719cd137789a6e7db5afbe8e6",
+              "targetHead": "7eed9a0e65f5b17719cd137789a6e7db5afbe8e6",
               "paths": [
-                "ports/th15-mp/web/cpp/sdl/BrowserRuntime.cpp",
-                "ports/th15-mp/web/sdl-runtime/shell.mjs"
+                "ports/th11-mp/portable/build.mjs",
+                "ports/th11-mp/web/cpp/sdl/AudioDevice.cpp",
+                "ports/th11-mp/web/cpp/sdl/AudioDevice.hpp"
               ],
-              "note": "普通版与多人版对应接入平板默认渲染倍率和绘制前音频补充；保留两侧联机调度与呈现边界。"
+              "note": "成对接入 SDL 设备回调与共用流锁，音乐文件在锁外准备，补齐时恢复最新游标、暂停和淡出。多人无变调混音、观战静音及诊断保持各自职责，设备错误由主线程交回更新失败路径。Windows 两版 216/219 组 PCM 与旧版相同，独立供给、补齐交接及错误重开通过，五种正式 Web 配置的音频目标文件逐字节相同。"
             }
           ]
         },
@@ -1173,7 +1690,7 @@
     "th12": {
       "normal": "ports/th12",
       "multiplayer": "ports/th12-mp",
-      "base": "4245da6eeaeb9ab06b67e9f9938c1c39cca8bb92",
+      "base": "a8f02323e7b90db6788ea3c7e471d464d46302e0",
       "origin": {
         "normalCommit": "5e5081a1d2a434b2f8d785ebbd6b965f1058d828",
         "multiplayerCommit": "02e3a62a7ff38ca5ec1f3ad2007c117534e9ba26",
@@ -1828,6 +2345,71 @@
             "ports/th12-mp/ADAPTATION.md"
           ],
           "note": "普通版生成的ADAPTATION记录为9/10，失败来自上游hsob工作区配置；多人版9/9，保留其独立适配表。共同代码已完成来源历史合并，本次验证元数据按模式分别维护。"
+        },
+        {
+          "kind": "manual",
+          "base": "4245da6eeaeb9ab06b67e9f9938c1c39cca8bb92",
+          "source": "a8f02323e7b90db6788ea3c7e471d464d46302e0",
+          "targetHead": "9bbd52cf69c34eb243e6b99ee3c20cd89b5eebcb",
+          "paths": [
+            "ports/th12-mp/ADAPTATION.md",
+            "ports/th12-mp/CMakeLists.txt",
+            "ports/th12-mp/CMakePresets.json",
+            "ports/th12-mp/docs/CONTENT_PREPARATION.md",
+            "ports/th12-mp/docs/DEVELOPMENT.md",
+            "ports/th12-mp/portable/sdl/Application.cpp",
+            "ports/th12-mp/portable/sdl/Audio.cpp",
+            "ports/th12-mp/portable/sdl/DesktopReplay.cpp",
+            "ports/th12-mp/portable/sdl/DesktopReplay.hpp",
+            "ports/th12-mp/portable/sdl/FrameClock.hpp",
+            "ports/th12-mp/portable/sdl/Game.cpp",
+            "ports/th12-mp/portable/sdl/Game.hpp",
+            "ports/th12-mp/portable/sdl/GameHost.cpp",
+            "ports/th12-mp/portable/sdl/Host.cmake",
+            "ports/th12-mp/portable/sdl/Localization.cpp",
+            "ports/th12-mp/portable/sdl/Platform.cpp",
+            "ports/th12-mp/portable/sdl/Platform.hpp",
+            "ports/th12-mp/portable/sdl/PracticeOverlay.cpp",
+            "ports/th12-mp/portable/sdl/PracticeOverlay.hpp",
+            "ports/th12-mp/portable/sdl/README.md",
+            "ports/th12-mp/portable/sdl/Renderer.cpp",
+            "ports/th12-mp/portable/sdl/ResourceImages.cpp",
+            "ports/th12-mp/portable/sdl/RuntimeOptions.hpp",
+            "ports/th12-mp/portable/sdl/Scene.cpp",
+            "ports/th12-mp/portable/sdl/Scene.hpp",
+            "ports/th12-mp/portable/sdl/TitlePresentation.cpp",
+            "ports/th12-mp/portable/sdl/TitleScenes.cpp",
+            "ports/th12-mp/portable/sdl/TitleScenes.hpp",
+            "ports/th12-mp/portable/sdl/WebLanguagePack.cpp",
+            "ports/th12-mp/portable/sdl/WebLanguagePack.hpp",
+            "ports/th12-mp/scripts/build-eagler.mjs",
+            "ports/th12-mp/scripts/package-sdl.mjs",
+            "ports/th12-mp/scripts/prepare-native-language.mjs",
+            "ports/th12-mp/scripts/prepare-platform-tables.py",
+            "ports/th12-mp/site/startup-branding.mjs",
+            "ports/th12-mp/src/bullet.hpp",
+            "ports/th12-mp/src/game/BulletCancellation.hpp",
+            "ports/th12-mp/src/game/BulletManager.cpp",
+            "ports/th12-mp/src/game/EclInterpreter.cpp",
+            "ports/th12-mp/src/game/GameTypes.hpp",
+            "ports/th12-mp/src/game/Items.cpp",
+            "ports/th12-mp/src/game/Items.hpp",
+            "ports/th12-mp/src/game/PlayerSystem.cpp",
+            "ports/th12-mp/src/game/Presentation.cpp",
+            "ports/th12-mp/src/game/Ufo.cpp",
+            "ports/th12-mp/src/managed-data.mjs",
+            "ports/th12-mp/src/native-tables.bin",
+            "ports/th12-mp/src/sdl-content.mjs",
+            "ports/th12-mp/src/wasm/PracticeUi.cpp",
+            "ports/th12-mp/tests/bullet-collision-order.test.mjs",
+            "ports/th12-mp/tests/fixtures/bullet-collision-order.cpp",
+            "ports/th12-mp/tests/native/runtime-smoke.cpp",
+            "ports/th12-mp/tests/native/sdl-host-state.cpp",
+            "ports/th12-mp/tests/native/sdl-language-pack.cpp",
+            "ports/th12-mp/tests/sdl-clock.test.mjs",
+            "ports/th12-mp/tests/sdl-localization.test.mjs"
+          ],
+          "note": "同步拾取顺序、计分显示、语言包和宿主测试。多人使用席位状态，关闭单人练习工具，保留独立的联机帧时钟和录像流程。"
         }
       ],
       "watches": {
@@ -1911,8 +2493,44 @@
               "note": "单人和多人同步窗口缓冲尺寸固定与退出全屏恢复。单人浏览器回归覆盖窗口尺寸调整。"
             }
           ]
+        },
+        "native-multiarch": {
+          "paths": [
+            "CMakeLists.txt",
+            "CMakePresets.json"
+          ],
+          "base": "5f9521af405e9967b68a03c66921a1a848b9b881",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "e36b135d0b0df9b3d547f5162a90a9104e42ad78",
+              "source": "ed0376613d31346ef02dfc259690e34024957ee1",
+              "targetHead": "ed0376613d31346ef02dfc259690e34024957ee1",
+              "paths": [
+                "ports/th12-mp/CMakeLists.txt",
+                "ports/th12-mp/CMakePresets.json"
+              ],
+              "note": "普通版和 MP 共用多架构 CMake 预设，分别构建各自的 SDL 入口。"
+            },
+            {
+              "kind": "manual",
+              "base": "ed0376613d31346ef02dfc259690e34024957ee1",
+              "source": "5f9521af405e9967b68a03c66921a1a848b9b881",
+              "targetHead": "5f9521af405e9967b68a03c66921a1a848b9b881",
+              "paths": [
+                "ports/th12-mp/CMakeLists.txt"
+              ],
+              "note": "两版通过共享预设启用各自已有的 SDL 宿主及原生安装规则。MP 构建沿用原生房间传输和 libdatachannel 依赖。"
+            }
+          ]
         }
       }
+    },
+    "th128": {
+      "normal": "ports/th128",
+      "multiplayer": "ports/th128-mp",
+      "base": "5fd2c9187e33ec758aa3870e938d7e450e3a16f3",
+      "history": []
     },
     "th13": {
       "normal": "ports/th13",
@@ -3612,9 +4230,275 @@
             "ports/th13-mp/web/sdl-runtime/shell.mjs"
           ],
           "note": "多人版沿用同一 OGG 分片布局与启动前组装，兼容旧版整份音乐资源。"
+        },
+        {
+          "kind": "baseline-repair",
+          "base": "31509984da4dee92d5bc0b2e4e95cfaddec8b0a1",
+          "source": "6e28c016b6d6e920808fc19287f8002445d7057e",
+          "targetHead": "e9919e493370acf486f2e36e292cfccf7c2617f2",
+          "paths": [],
+          "note": "旧全目录基线不属于当前父链，且普通版目录树没有相同的当前祖先快照。回退到双方共同祖先以重新显示待核对范围，保留原接收记录。本次只修正监控元数据，原生音频的独立监控不变，未声明全目录来源已合并。"
+        },
+        {
+          "kind": "manual",
+          "base": "6e28c016b6d6e920808fc19287f8002445d7057e",
+          "source": "8d6d5bbd3ac872fb3221aba708a5c968fe1ba66e",
+          "targetHead": "c722f0728b7cd5cd37b9bd2004889a2a717abca5",
+          "paths": [
+            "ports/th13-mp/ADAPTATION.md",
+            "ports/th13-mp/CMakeLists.txt",
+            "ports/th13-mp/desktop/Main.cpp",
+            "ports/th13-mp/docs/DEVELOPMENT.md",
+            "ports/th13-mp/docs/plans/results-flow.md",
+            "ports/th13-mp/docs/plans/scoredat.md",
+            "ports/th13-mp/portable/build.mjs",
+            "ports/th13-mp/portable/build.test.mjs",
+            "ports/th13-mp/portable/generate-thprac.mjs",
+            "ports/th13-mp/portable/package-eagler.mjs",
+            "ports/th13-mp/portable/sdl/FrameRateMeter.hpp",
+            "ports/th13-mp/portable/sdl/Renderer.cpp",
+            "ports/th13-mp/portable/sdl/Renderer.hpp",
+            "ports/th13-mp/portable/sdl/ResampleShader.hpp",
+            "ports/th13-mp/portable/sdl/Shaders.hpp",
+            "ports/th13-mp/tests/combat/player_shot_birth_order_test.cpp",
+            "ports/th13-mp/tests/combat/player_shot_culling_test.cpp",
+            "ports/th13-mp/tests/e2e/native/native_stub.cpp",
+            "ports/th13-mp/tests/e2e/replay_export_e2e_test.cpp",
+            "ports/th13-mp/tests/e2e/run.sh",
+            "ports/th13-mp/tests/harness/harness.cpp",
+            "ports/th13-mp/tests/low-latency-canvas.test.mjs",
+            "ports/th13-mp/tests/managed-shell.test.mjs",
+            "ports/th13-mp/tests/practice-language.test.mjs",
+            "ports/th13-mp/tests/practice_session_test.cpp",
+            "ports/th13-mp/tests/score/filestore_score_mapping_test.cpp",
+            "ports/th13-mp/tests/score/filestore_score_test.cpp",
+            "ports/th13-mp/tests/score/score_dat_test.cpp",
+            "ports/th13-mp/tests/ui/bgameover_retry_test.cpp",
+            "ports/th13-mp/tests/ui/curve_laser_presentation_test.cpp",
+            "ports/th13-mp/tests/ui/dialogue_text_test.cpp",
+            "ports/th13-mp/tests/ui/frame_rate_meter_test.cpp",
+            "ports/th13-mp/tests/ui/pause_name_entry_overlay_test.cpp",
+            "ports/th13-mp/tests/ui/result_record_test.cpp",
+            "ports/th13-mp/tests/ui/save_records_migration_test.cpp",
+            "ports/th13-mp/tests/ui/save_records_summary_test.cpp",
+            "ports/th13-mp/tests/ui/spell_records_presentation_test.cpp",
+            "ports/th13-mp/tests/ui/stage_presentation_repeat_draw_test.cpp",
+            "ports/th13-mp/tests/ui/stage_transition_lifecycle_test.cpp",
+            "ports/th13-mp/tests/ui/title_result_flow_test.cpp",
+            "ports/th13-mp/tests/ui/title_spell_practice_esc_flow_test.cpp",
+            "ports/th13-mp/tests/ui/title_state_test.cpp",
+            "ports/th13-mp/tools/canvas-latency-check.mjs",
+            "ports/th13-mp/tools/e2e_verify.py",
+            "ports/th13-mp/web/cpp/game/AnmGeometry.cpp",
+            "ports/th13-mp/web/cpp/game/AnmGeometry.hpp",
+            "ports/th13-mp/web/cpp/game/AnmRegistry.cpp",
+            "ports/th13-mp/web/cpp/game/AnmRenderer.hpp",
+            "ports/th13-mp/web/cpp/game/AnmResource.cpp",
+            "ports/th13-mp/web/cpp/game/AnmResource.hpp",
+            "ports/th13-mp/web/cpp/game/AnmVm.hpp",
+            "ports/th13-mp/web/cpp/game/BossPresentation.hpp",
+            "ports/th13-mp/web/cpp/game/DialogueText.cpp",
+            "ports/th13-mp/web/cpp/game/DialogueText.hpp",
+            "ports/th13-mp/web/cpp/game/EclContext.hpp",
+            "ports/th13-mp/web/cpp/game/EndingScene.hpp",
+            "ports/th13-mp/web/cpp/game/GameHud.hpp",
+            "ports/th13-mp/web/cpp/game/GameHudDraw.cpp",
+            "ports/th13-mp/web/cpp/game/LaserPresentation.cpp",
+            "ports/th13-mp/web/cpp/game/LaserPresentation.hpp",
+            "ports/th13-mp/web/cpp/game/MsgPlayer.cpp",
+            "ports/th13-mp/web/cpp/game/MsgPresentation.hpp",
+            "ports/th13-mp/web/cpp/game/PauseFrame.hpp",
+            "ports/th13-mp/web/cpp/game/PauseMenu.cpp",
+            "ports/th13-mp/web/cpp/game/PauseMenu.hpp",
+            "ports/th13-mp/web/cpp/game/PauseState.hpp",
+            "ports/th13-mp/web/cpp/game/PostGameFlow.cpp",
+            "ports/th13-mp/web/cpp/game/PostGameFlow.hpp",
+            "ports/th13-mp/web/cpp/game/PracticeSections.gen.hpp",
+            "ports/th13-mp/web/cpp/game/PracticeSession.hpp",
+            "ports/th13-mp/web/cpp/game/ReplayFile.cpp",
+            "ports/th13-mp/web/cpp/game/ReplayFile.hpp",
+            "ports/th13-mp/web/cpp/game/ResultRecord.hpp",
+            "ports/th13-mp/web/cpp/game/RunPause.cpp",
+            "ports/th13-mp/web/cpp/game/RunPause.hpp",
+            "ports/th13-mp/web/cpp/game/RunScene.cpp",
+            "ports/th13-mp/web/cpp/game/RunScene.hpp",
+            "ports/th13-mp/web/cpp/game/ScoreDat.cpp",
+            "ports/th13-mp/web/cpp/game/ScoreDat.hpp",
+            "ports/th13-mp/web/cpp/game/ScorePopups.hpp",
+            "ports/th13-mp/web/cpp/game/SessionState.hpp",
+            "ports/th13-mp/web/cpp/game/SpellPresentation.cpp",
+            "ports/th13-mp/web/cpp/game/SpellPresentation.hpp",
+            "ports/th13-mp/web/cpp/game/StageBattle.cpp",
+            "ports/th13-mp/web/cpp/game/StageLaser.cpp",
+            "ports/th13-mp/web/cpp/game/StagePresentation.cpp",
+            "ports/th13-mp/web/cpp/game/StagePresentation.hpp",
+            "ports/th13-mp/web/cpp/game/StageSim.cpp",
+            "ports/th13-mp/web/cpp/game/StageSim.hpp",
+            "ports/th13-mp/web/cpp/game/THPRAC-LICENSE.txt",
+            "ports/th13-mp/web/cpp/game/TitleMainMenu.cpp",
+            "ports/th13-mp/web/cpp/game/TitleOptionsMenu.hpp",
+            "ports/th13-mp/web/cpp/game/TitlePlayerDataMenu.hpp",
+            "ports/th13-mp/web/cpp/game/TitleResultEntry.cpp",
+            "ports/th13-mp/web/cpp/game/TitleResultView.hpp",
+            "ports/th13-mp/web/cpp/game/TitleScene.cpp",
+            "ports/th13-mp/web/cpp/game/TitleScene.hpp",
+            "ports/th13-mp/web/cpp/game/TitleSelectionMenu.cpp",
+            "ports/th13-mp/web/cpp/game/YoumuBomb.hpp",
+            "ports/th13-mp/web/cpp/game/ZunGraphics.hpp",
+            "ports/th13-mp/web/cpp/sdl/Application.cpp",
+            "ports/th13-mp/web/cpp/sdl/Application.hpp",
+            "ports/th13-mp/web/cpp/sdl/ApplicationGame.cpp",
+            "ports/th13-mp/web/cpp/sdl/ApplicationState.hpp",
+            "ports/th13-mp/web/cpp/sdl/ApplicationTitle.cpp",
+            "ports/th13-mp/web/cpp/sdl/AudioDevice.cpp",
+            "ports/th13-mp/web/cpp/sdl/AudioDevice.hpp",
+            "ports/th13-mp/web/cpp/sdl/BrowserRuntime.cpp",
+            "ports/th13-mp/web/cpp/sdl/FileStore.cpp",
+            "ports/th13-mp/web/cpp/sdl/FileStore.hpp",
+            "ports/th13-mp/web/cpp/sdl/FontDevice.cpp",
+            "ports/th13-mp/web/cpp/sdl/GraphicsDevice.cpp",
+            "ports/th13-mp/web/cpp/sdl/GraphicsDevice.hpp",
+            "ports/th13-mp/web/cpp/sdl/LanguagePack.cpp",
+            "ports/th13-mp/web/cpp/sdl/LanguagePack.hpp",
+            "ports/th13-mp/web/cpp/sdl/RuntimePaths.hpp",
+            "ports/th13-mp/web/cpp/sdl/SceneDisplay.cpp",
+            "ports/th13-mp/web/cpp/sdl/SceneDisplay.hpp",
+            "ports/th13-mp/web/cpp/sdl/StageAssetStager.hpp",
+            "ports/th13-mp/web/sdl-runtime/language-pack.mjs",
+            "ports/th13-mp/web/sdl-runtime/low-latency-canvas.mjs",
+            "ports/th13-mp/web/sdl-runtime/practice-catalog.mjs",
+            "ports/th13-mp/web/sdl-runtime/prepare-assets.mjs",
+            "ports/th13-mp/web/sdl-runtime/runtime-assets.mjs",
+            "ports/th13-mp/web/sdl-runtime/shell.mjs",
+            "ports/th13-mp/web/sdl-runtime/startup-branding.mjs",
+            "ports/th13-mp/web/sdl-runtime/th13-debug.html",
+            "ports/th13-mp/web/sdl-runtime/th13.html",
+            "ports/th13-mp/web/tests/sdl/e2e-fullclear.driver.mjs"
+          ],
+          "note": "经完整目录双父合并接收普通版来源。接入通用渲染与断言修复，多人游戏和练习功能按现有模式边界核对。"
+        },
+        {
+          "kind": "manual",
+          "base": "8d6d5bbd3ac872fb3221aba708a5c968fe1ba66e",
+          "source": "55040e8542bd5da64fe0b0823dcc7646b6f53147",
+          "targetHead": "0669d2626cc4a9ac86100c9d54accac81e401e50",
+          "paths": [
+            "ports/th13-mp/portable/build.test.mjs"
+          ],
+          "note": "构建测试补齐共用导出头，验证网页目标排除桌面源码。测试来源经真实双父合并接收，完整目录树不变。"
         }
       ],
       "watches": {
+        "native-device-audio": {
+          "paths": [
+            "web/cpp/sdl/AudioDevice.cpp",
+            "web/cpp/sdl/AudioDevice.hpp"
+          ],
+          "base": "3bbc59aad31520b6f1691a3d9c06c3e59e25a10c",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "6f8a740e544053b223bd10d7de09ebd6447a7f42",
+              "source": "d646c6a5fc6ff6a1691c9f3993c979b0ed46018f",
+              "targetHead": "d646c6a5fc6ff6a1691c9f3993c979b0ed46018f",
+              "paths": [
+                "ports/th13-mp/web/cpp/sdl/AudioDevice.cpp",
+                "ports/th13-mp/web/cpp/sdl/AudioDevice.hpp"
+              ],
+              "note": "接入同一原生设备回调与曲目配对缓存，锁放在多人确认后应用入口，Web 目标文件逐字节相同；既有整作同步基线继续独立维护"
+            },
+            {
+              "kind": "manual",
+              "base": "d646c6a5fc6ff6a1691c9f3993c979b0ed46018f",
+              "source": "3bbc59aad31520b6f1691a3d9c06c3e59e25a10c",
+              "targetHead": "3bbc59aad31520b6f1691a3d9c06c3e59e25a10c",
+              "paths": [
+                "ports/th13-mp/web/cpp/sdl/AudioDevice.cpp"
+              ],
+              "note": "按 Emscripten 区分网页 OGG 与原生 PCM，修复此前原生适配引入的网页资源判断；两版 Wasm 初始化与原生适配前的网页参照逐字节相同"
+            }
+          ]
+        },
+        "native-build": {
+          "paths": [
+            "CMakeLists.txt",
+            "CMakePresets.json"
+          ],
+          "base": "e22c6c84fc6cb31af3d2d4bf60783ec31355d636",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "b01be80fb24c9b57dfa861dd2848993bdda94636",
+              "source": "e22c6c84fc6cb31af3d2d4bf60783ec31355d636",
+              "targetHead": "1dbf81ef506363afbe715f92ef7a4710bf28aebe",
+              "paths": [
+                "ports/th13-mp/CMakeLists.txt",
+                "ports/th13-mp/CMakePresets.json"
+              ],
+              "note": "原生构建拆分（519d31345、e22c6c84f）已由 th13-mp 的 9026fb6d5、fe22bbb33 接收：th13mp_runtime 只收非传输多人规则，NetplayRuntime.cpp 与 Session.cpp 归宿主可执行文件；多人版专属为原生运行时身份校验和会话契约 CTest"
+            }
+          ]
+        },
+        "retail-scene-presentation": {
+          "paths": [
+            "web/cpp/game/AnmManager.cpp",
+            "web/cpp/game/GameHud.cpp",
+            "web/cpp/game/RunPause.cpp",
+            "web/cpp/game/StagePresentation.cpp",
+            "web/cpp/sdl/Application.cpp",
+            "web/cpp/sdl/ApplicationState.hpp",
+            "tests/anm/anm_manager_test.cpp"
+          ],
+          "base": "7aeaf6007d6bf953517dac335de1201bdd6abbbb",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "80bb04a5fc7413bc3aa0a60c4bd5bce0bb3c7cd2",
+              "source": "d53bbc023c3e8ffee2a220b5d008d1d856934db2",
+              "targetHead": "4c0ff76528c4504011b6a97d00d42366b4ff9dc6",
+              "paths": [
+                "ports/th13-mp/tests/anm/anm_manager_test.cpp",
+                "ports/th13-mp/web/cpp/game/AnmManager.cpp",
+                "ports/th13-mp/web/cpp/game/RunPause.cpp",
+                "ports/th13-mp/web/cpp/game/StagePresentation.cpp",
+                "ports/th13-mp/web/cpp/sdl/Application.cpp",
+                "ports/th13-mp/web/cpp/sdl/ApplicationState.hpp"
+              ],
+              "note": "普通版与多人版共用附属动画层号、暂停快照清理和换面淡幕时序。多人回滚保存小数淡幕进度。"
+            },
+            {
+              "kind": "manual",
+              "base": "d53bbc023c3e8ffee2a220b5d008d1d856934db2",
+              "source": "7aeaf6007d6bf953517dac335de1201bdd6abbbb",
+              "targetHead": "7aeaf6007d6bf953517dac335de1201bdd6abbbb",
+              "paths": [
+                "ports/th13-mp/web/cpp/game/GameHud.cpp",
+                "ports/th13-mp/web/cpp/sdl/Application.cpp"
+              ],
+              "note": "普通版与多人版均在换关时退役开局特效，并只向通关横幅发一次退场指令。"
+            }
+          ]
+        },
+        "retail-spirit-homing": {
+          "paths": [
+            "web/cpp/game/ItemManager.cpp",
+            "tests/items/items_core_test.cpp"
+          ],
+          "base": "bb2f2874136436550d67b246dfdd3004ae01e86a",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "24aca1a112b8378415c49eae7efa7546e45b3c71",
+              "source": "bb2f2874136436550d67b246dfdd3004ae01e86a",
+              "targetHead": "bb2f2874136436550d67b246dfdd3004ae01e86a",
+              "paths": [
+                "ports/th13-mp/tests/items/items_core_test.cpp",
+                "ports/th13-mp/web/cpp/game/ItemManager.cpp"
+              ],
+              "note": "两版均按原版在比较普通神灵追踪半径前对距离平方舍入一次，并共享边界用例。"
+            }
+          ]
+        },
         "stage-shake": {
           "paths": [
             "web/cpp/game/RunScene.cpp",
@@ -3877,64 +4761,460 @@
               "note": "共享妖梦灵击重新开始后的斩击寿命。每席的原有战斗和动画状态继续参加同步与回滚。"
             }
           ]
-        },
-        "retail-scene-presentation": {
+        }
+      }
+    },
+    "th14": {
+      "normal": "ports/th14",
+      "multiplayer": "ports/th14-mp",
+      "base": "68ed8c16660d0c0a183e3954eb327581561df02e",
+      "history": [
+        {
+          "kind": "manual",
+          "base": "c4faf858a047bfe2b26d6274ab946a5166ec576e",
+          "source": "cf59db2d40b83d14787e224225b1c1035cb9bdaf",
+          "targetHead": "2dd67a47a7e0e9b255f03facae43574fb6152e47",
           "paths": [
-            "web/cpp/game/AnmManager.cpp",
-            "web/cpp/game/GameHud.cpp",
-            "web/cpp/game/RunPause.cpp",
-            "web/cpp/game/StagePresentation.cpp",
-            "web/cpp/sdl/Application.cpp",
-            "web/cpp/sdl/ApplicationState.hpp",
-            "tests/anm/anm_manager_test.cpp"
+            "ports/th14-mp/CMakeLists.txt",
+            "ports/th14-mp/desktop/Host.hpp",
+            "ports/th14-mp/desktop/Main.cpp",
+            "ports/th14-mp/runtimes/th12/portable/sdl/Renderer.cpp",
+            "ports/th14-mp/runtimes/th12/portable/sdl/Renderer.hpp",
+            "ports/th14-mp/runtimes/th12/portable/sdl/ResampleShader.hpp",
+            "ports/th14-mp/runtimes/th12/portable/sdl/Th14ArchiveDecodeClient.mjs",
+            "ports/th14-mp/runtimes/th12/portable/sdl/Th14ArchiveDecodeEndpoint.mjs",
+            "ports/th14-mp/runtimes/th12/portable/sdl/Th14ArchiveDecodeWorker.mjs",
+            "ports/th14-mp/runtimes/th12/portable/sdl/Th14ArchiveReadAhead.mjs",
+            "ports/th14-mp/runtimes/th12/portable/sdl/Th14AsyncRuntime.mjs",
+            "ports/th14-mp/runtimes/th12/portable/sdl/Th14SharedSceneCopy.mjs",
+            "ports/th14-mp/runtimes/th12/portable/sdl/Th14SharedSceneWorker.mjs",
+            "ports/th14-mp/runtimes/th12/portable/sdl/Th14StageMemoryClient.mjs",
+            "ports/th14-mp/runtimes/th12/portable/sdl/Th14StageMemoryWorker.mjs",
+            "ports/th14-mp/runtimes/th12/portable/sdl/Th14StageRestoreDelivery.mjs",
+            "ports/th14-mp/runtimes/th12/portable/sdl/Th14StageRestoreProtocol.mjs",
+            "ports/th14-mp/runtimes/th12/portable/sdl/Th14StageRestoreWorker.mjs",
+            "ports/th14-mp/runtimes/th12/portable/sdl/Th14WebGpuLibrary.js",
+            "ports/th14-mp/runtimes/th12/portable/sdl/Th14WebGpuRuntime.mjs",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/AnmRenderer.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/AnmRenderer.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/AnmVm.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/BombController.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/BulletManager.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/BulletState.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/BulletTh14.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/EclContext.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/EclInterpreter.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/EclOwner.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/EclOwner.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/EclResource.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/EclResource.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/EnemyState.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/EnemyTh14Emitter.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/GameBattle.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/GameBattle.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/GameConfig.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/GameSession.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/GameSession.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/ItemManager.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/Localization.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/NativeStackTh14.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/PlayerFrame.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/PlayerFrame.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/Replay.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/Replay.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/ReplayRecorder.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/ScorePopups.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/ScreenDeformation.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/ShotCallbacksTh14.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/TextRaster.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/TextRaster.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/ZunGraphics.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/sdl/Application.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/sdl/AudioDevice.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/sdl/FontDevice.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/sdl/FontDevice.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/sdl/GraphicsDevice.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/sdl/GraphicsDevice.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/sdl/PracticeAdvancedPurpleTh14.inc",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/sdl/PracticeUiTh14.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/sdl/PracticeUiTh14.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/sdl/RuntimePaths.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/sdl/Th14MusicStream.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/sdl-runtime/directory-keyboard.mjs",
+            "ports/th14-mp/runtimes/th12/th12_web/sdl-runtime/eagler-host.mjs",
+            "ports/th14-mp/runtimes/th12/th12_web/sdl-runtime/shell.mjs",
+            "ports/th14-mp/tests/native/music-prepare-test.cpp",
+            "ports/th14-mp/tests/native/script-reference-test.cpp",
+            "ports/th14-mp/tools/th14-bootstrap-worker-check-oct29.mjs",
+            "ports/th14-mp/tools/th14-build-gles.py",
+            "ports/th14-mp/tools/th14-gles-profile.json"
           ],
-          "base": "7aeaf6007d6bf953517dac335de1201bdd6abbbb",
+          "note": "逐项核对普通版15个来源提交，接收共用修复并保留多人房间、音频增益和共享测试接线。多人描述版本1沿用旧激光规则，版本2使用有界回退，原生与Web回归见架构归档。"
+        },
+        {
+          "kind": "manual",
+          "base": "cf59db2d40b83d14787e224225b1c1035cb9bdaf",
+          "source": "b62b3e970cb4bf286bff1af8c459c4741379eede",
+          "targetHead": "1dc8e90e8f5418fc20ce91649d665e7af5f8c470",
+          "paths": [
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/sdl/Application.cpp"
+          ],
+          "note": "两版原生事件入口复用既有短按缓冲，Web目标文件逐字节相同，保留模式专属事件处理。"
+        },
+        {
+          "kind": "manual",
+          "base": "b62b3e970cb4bf286bff1af8c459c4741379eede",
+          "source": "c3121ba6b51a86795d6f6eb4272b93baca87ed7d",
+          "targetHead": "1dbf81ef506363afbe715f92ef7a4710bf28aebe",
+          "paths": [
+            "ports/th14-mp/CMakeLists.txt",
+            "ports/th14-mp/CMakePresets.json",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/GameResources.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/Localization.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/MsvcCompat.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/RuntimeHost.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/StageCppWorkerTh14.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/sdl/RuntimeHost.cpp"
+          ],
+          "note": "核心 SDL 剥离与静态库拆分已由 th14-mp 的 11eabf711 接收：RuntimeHost 接缝、MsvcCompat 与 th14mp_runtime（含 BattleImageTh14、RoomSetupTh14）；多人版专属为 RoomTh14 归宿主可执行文件与原生运行时身份校验"
+        },
+        {
+          "kind": "manual",
+          "base": "c4faf858a047bfe2b26d6274ab946a5166ec576e",
+          "source": "c50b4dc553d161dea55a6b6bcf41aa1c6daa3dd1",
+          "targetHead": "7227be792cd9fb992a4fbfd2e98f3bef8b2139e5",
+          "paths": [
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/AnmInterpreter.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/AnmVm.hpp"
+          ],
+          "note": "多人版同步子动画初始化前退出指令解释器，以减少浏览器 Wasm 栈占用。单机测试夹具同时用于验证两种构建。"
+        },
+        {
+          "kind": "manual",
+          "base": "c3121ba6b51a86795d6f6eb4272b93baca87ed7d",
+          "source": "f636d347e58e97c1621638629fc4ad3bcfe16554",
+          "targetHead": "f636d347e58e97c1621638629fc4ad3bcfe16554",
+          "paths": [
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/AnmInterpreter.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/AnmVm.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/tests/cpp/th14-anm-spawn-fixture.cpp"
+          ],
+          "note": "普通版 c50b4dc55（减少辉针城初始化子动画时的 Wasm 栈占用）随 #304 头部合并主线进入本分支，多人版已由同一主线的 7227be792 接收：AnmInterpreter.cpp 与 AnmVm.hpp 两版逐字节相同；th14-anm-spawn-fixture.cpp 是普通版 Web 测试的夹具，留在普通版目录。"
+        },
+        {
+          "kind": "manual",
+          "base": "f636d347e58e97c1621638629fc4ad3bcfe16554",
+          "source": "8e549b0ac6e1443a73bf10ce09dbef4125255a5b",
+          "targetHead": "bb93b11b0e33ad08e3d071f96e9c7aac69090ca5",
+          "paths": [
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/AnmGeometry.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/MsvcCompat.hpp"
+          ],
+          "note": "普通版 8e549b0ac（修正 MSVC 下的 assume_aligned 重载与 lambda 常量引用）与多人版 d17fccd46 同步修改，两处文件逐字节相同。目录历史从多人版投影合并普通版投影（c20369aed）并写回（bb93b11b0），多人版目录树不变；此前的 470f456ae、27003cb94 与 184b0be79 一并成为多人版历史的祖先。"
+        },
+        {
+          "base": "8e549b0ac6e1443a73bf10ce09dbef4125255a5b",
+          "source": "68ed8c16660d0c0a183e3954eb327581561df02e",
+          "targetHead": "68ed8c16660d0c0a183e3954eb327581561df02e",
+          "paths": [
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/MsvcCompat.hpp"
+          ],
+          "note": "同步 assume_aligned 修正：删除垫片里的自定义声明，沿用 MSVC <intrin.h> 的声明。多人版文件与普通版逐字节相同，g++ 与 emcc 的目标文件不变。"
+        },
+        {
+          "kind": "manual",
+          "base": "4af6158c58432c5a73b7aa2dfdc9aca308c4cd20",
+          "source": "4353e8556476d5f463117877518cf21d95279da8",
+          "targetHead": "0c58045270e7c8af829b9de4fddd0c6690f573fc",
+          "paths": [
+            "ports/th14-mp/runtimes/th12/portable/sdl/Renderer.cpp",
+            "ports/th14-mp/runtimes/th12/portable/sdl/Renderer.hpp"
+          ],
+          "note": "多人版同步普通版的近裁剪面背景绘制优化，保留可见图元的绘制顺序。"
+        }
+      ]
+    },
+    "th15": {
+      "normal": "ports/th15",
+      "multiplayer": "ports/th15-mp",
+      "base": "8e58385718d3b21206b88184f8e25487123e60a8",
+      "history": [
+        {
+          "kind": "manual",
+          "source": "cc764309213b95e58f16da8008571ccaf3ca9e64",
+          "targetHead": "9b9417f7bd88f13e11eacd4ea69fae4dd4b27884",
+          "integration": "working-tree",
+          "note": "PR #124 数值键盘已接入普通版和 MP；th15 两侧使用相同可选依赖边界。"
+        },
+        {
+          "kind": "git-merge",
+          "source": "d69656c0f3dadf4d1932c645bcaf98c2db6e6500",
+          "targetHead": "c974e87c93c0fadba24aa4caf58a421914c4a0c0",
+          "integration": "committed",
+          "normalHistory": "838da509cc579e59092ee73f7e87e225932b1d19",
+          "multiplayerHistory": "f99749bb17540df82f5e6ac6a4d2a9fe617c9025",
+          "note": "完整合入普通版目录历史并验证，保留 MP 状态所有者。"
+        },
+        {
+          "kind": "git-merge",
+          "base": "d69656c0f3dadf4d1932c645bcaf98c2db6e6500",
+          "source": "38612dd9cc19e5bff3aea85ecf1e35165af92788",
+          "targetHead": "83acf723f8bb2713b941a1ebdba1fec7859a67cb",
+          "integration": "committed",
+          "normalHistory": "346eb6ab8824d398a58d14ae984ff236ec9586e7",
+          "multiplayerHistory": "046095739e5bc1ae295d2642daba9414a1fc5c93",
+          "paths": [
+            "ports/th15-mp/ADAPTATION.md",
+            "ports/th15-mp/web/cpp/game/AnmCheckpoint.cpp",
+            "ports/th15-mp/web/cpp/game/StageGameplay.cpp",
+            "ports/th15-mp/web/cpp/sdl/Application.cpp",
+            "ports/th15-mp/web/cpp/sdl/BrowserRuntime.cpp",
+            "ports/th15-mp/web/tests/cpp/anm-checkpoint-wide-tree.test.mjs",
+            "ports/th15-mp/web/tests/sdl/checkpoint-persistence-browser.test.mjs"
+          ],
+          "note": "PR #126 两侧已实现关卡交接，保留 MP 旧录像时序、房间预览与联机输入所有权。目录合并接收普通版历史，并补入检查点宽树与持久化测试。"
+        },
+        {
+          "kind": "git-merge",
+          "base": "38612dd9cc19e5bff3aea85ecf1e35165af92788",
+          "source": "8179eb1e870dd62333c6d8352146b10bf10bbca8",
+          "targetHead": "e5285cbe868f82c99bb0f3cf3a441aebd7dff6fc",
+          "integration": "committed",
+          "normalHistory": "8d01b6e1886e53c240a56777574f74a617294c5d",
+          "multiplayerHistory": "fc6a8c2f9b75949c450e4c460cdac1893bb79c2a",
+          "paths": [
+            "ports/th15-mp/ADAPTATION.md",
+            "ports/th15-mp/web/tests/sdl/render-loading-lifecycle-browser.test.mjs"
+          ],
+          "note": "双侧换关夹具和文档同时更新。合并后 MP 文件树不变，保留普通版来源与 MP 接收父链。"
+        },
+        {
+          "kind": "manual",
+          "base": "8179eb1e870dd62333c6d8352146b10bf10bbca8",
+          "source": "9481ff5e802c2b16c2ca29f44054260e9061e888",
+          "targetHead": "d1023c99c529dab2b5742b88436880c3dcf4220a",
+          "paths": [
+            "ports/th15-mp/ADAPTATION.md",
+            "ports/th15-mp/portable/input/TouchController.hpp",
+            "ports/th15-mp/portable/input/touch-bomb-check.cpp",
+            "ports/th15-mp/portable/input/touch-shield-check.cpp",
+            "ports/th15-mp/portable/input/touch-shield-check.mjs",
+            "ports/th15-mp/web/cpp/sdl/BrowserRuntime.cpp",
+            "ports/th15-mp/web/cpp/sdl/ThpracUi.cpp",
+            "ports/th15-mp/web/cpp/sdl/ThpracUi.hpp"
+          ],
+          "note": "两版暂时禁移保留触点替代护盾专属例外，决死 Bomb 仍逐帧消费脉冲。投影合并已写回，MP 本地席位选择与审核快照一致。此前 THPrac 交接由 practice-ui、passive-touch 原基线监控继续登记。"
+        },
+        {
+          "kind": "manual",
+          "base": "9481ff5e802c2b16c2ca29f44054260e9061e888",
+          "source": "501b15429cee8c89bfc98bd8fb754cac8eb81716",
+          "targetHead": "0dcd0b207179fdf38300388c2bb48acf818f5b0c",
+          "paths": [
+            "ports/th15-mp/ADAPTATION.md",
+            "ports/th15-mp/web/cpp/sdl/ThpracUi.cpp",
+            "ports/th15-mp/web/sdl-runtime/startup-branding.mjs"
+          ],
+          "note": "同步练习页面左右直接调整与公共启动署名；保留多人产品THPrac关闭和各作独立验收说明。真实ImGui导航与正式Web构建通过，隔离投影合并的完整多人内容树与已审阅源码一致。"
+        },
+        {
+          "kind": "manual",
+          "base": "501b15429cee8c89bfc98bd8fb754cac8eb81716",
+          "source": "d3a1c855db8fc14371091500e26763f3a3fbbcea",
+          "targetHead": "6939d0f15d3338a5c9469378323b4ffbc06aeb2e",
+          "paths": [
+            "ports/th15-mp/ADAPTATION.md",
+            "ports/th15-mp/CMakeLists.txt",
+            "ports/th15-mp/README.md",
+            "ports/th15-mp/desktop/Host.hpp",
+            "ports/th15-mp/desktop/Main.cpp",
+            "ports/th15-mp/docs/DEVELOPMENT.md",
+            "ports/th15-mp/portable/mobile-gpu/index.html",
+            "ports/th15-mp/portable/mobile-gpu/probe.mjs",
+            "ports/th15-mp/portable/mobile-gpu/serve.mjs",
+            "ports/th15-mp/portable/package-eagler.mjs",
+            "ports/th15-mp/portable/presentation-lab/adapter.mjs",
+            "ports/th15-mp/portable/presentation-lab/runtime.mjs",
+            "ports/th15-mp/portable/presentation-lab/serve.mjs",
+            "ports/th15-mp/portable/sdl/Renderer.cpp",
+            "ports/th15-mp/portable/sdl/Renderer.hpp",
+            "ports/th15-mp/portable/sdl/ResampleShader.hpp",
+            "ports/th15-mp/web/cpp/game/AnmCheckpoint.cpp",
+            "ports/th15-mp/web/cpp/game/AnmCheckpoint.hpp",
+            "ports/th15-mp/web/cpp/sdl/Application.cpp",
+            "ports/th15-mp/web/cpp/sdl/ApplicationState.hpp",
+            "ports/th15-mp/web/cpp/sdl/ApplicationTitle.cpp",
+            "ports/th15-mp/web/cpp/sdl/AudioDevice.cpp",
+            "ports/th15-mp/web/cpp/sdl/BrowserRuntime.cpp",
+            "ports/th15-mp/web/cpp/sdl/FileStore.cpp",
+            "ports/th15-mp/web/cpp/sdl/FontDevice.cpp",
+            "ports/th15-mp/web/cpp/sdl/FontLocalization.inc",
+            "ports/th15-mp/web/cpp/sdl/LocalReplay.inc",
+            "ports/th15-mp/web/cpp/sdl/PresentationFrame.cpp",
+            "ports/th15-mp/web/cpp/sdl/RuntimePaths.hpp",
+            "ports/th15-mp/web/docs/mobile-gpu-diagnostics.md",
+            "ports/th15-mp/web/scripts/build-sdl-application.mjs",
+            "ports/th15-mp/web/sdl-runtime/gpu-diagnostics.mjs",
+            "ports/th15-mp/web/sdl-runtime/shell.mjs",
+            "ports/th15-mp/web/sdl-runtime/startup-branding.mjs",
+            "ports/th15-mp/web/tests/sdl/application-exports.cpp",
+            "ports/th15-mp/web/tests/sdl/application-mobile-capture-browser.test.mjs",
+            "ports/th15-mp/web/tests/sdl/gpu-diagnostics.test.mjs",
+            "ports/th15-mp/web/tests/sdl/production-title-alpha-browser.test.mjs"
+          ],
+          "note": "完整目录经双父合并接收，渲染与普通录像入口沿来源更新。多人宿主、房间、观战及音频沿自身实现，补齐普通模式的功能宏边界。三种单线程 Web 构建、Windows/Linux 回放与实际房间已验证。"
+        },
+        {
+          "kind": "manual",
+          "base": "d3a1c855db8fc14371091500e26763f3a3fbbcea",
+          "source": "8e58385718d3b21206b88184f8e25487123e60a8",
+          "targetHead": "9bbd52cf69c34eb243e6b99ee3c20cd89b5eebcb",
+          "paths": [
+            "ports/th15-mp/CMakeLists.txt",
+            "ports/th15-mp/CMakePresets.json",
+            "ports/th15-mp/desktop/Host.hpp",
+            "ports/th15-mp/desktop/Main.cpp",
+            "ports/th15-mp/docs/DEVELOPMENT.md",
+            "ports/th15-mp/portable/sdl/Renderer.cpp",
+            "ports/th15-mp/portable/sdl/Renderer.hpp",
+            "ports/th15-mp/tests/native/localization.cpp",
+            "ports/th15-mp/web/cpp/game/AnmManager.cpp",
+            "ports/th15-mp/web/cpp/game/AnmManager.hpp",
+            "ports/th15-mp/web/cpp/game/AnmResource.cpp",
+            "ports/th15-mp/web/cpp/game/AnmResource.hpp",
+            "ports/th15-mp/web/cpp/game/Localization.cpp",
+            "ports/th15-mp/web/cpp/game/Localization.hpp",
+            "ports/th15-mp/web/cpp/game/PracticeCadence.hpp",
+            "ports/th15-mp/web/cpp/game/StageDrawFrame.cpp",
+            "ports/th15-mp/web/cpp/sdl/Application.cpp",
+            "ports/th15-mp/web/cpp/sdl/AudioDevice.cpp",
+            "ports/th15-mp/web/cpp/sdl/BrowserRuntime.cpp",
+            "ports/th15-mp/web/cpp/sdl/FontDevice.cpp",
+            "ports/th15-mp/web/cpp/sdl/FontLocalization.inc",
+            "ports/th15-mp/web/cpp/sdl/GraphicsDevice.cpp",
+            "ports/th15-mp/web/cpp/sdl/GraphicsDevice.hpp",
+            "ports/th15-mp/web/cpp/sdl/GraphicsLocalization.inc",
+            "ports/th15-mp/web/cpp/sdl/PracticeAbResult.inc",
+            "ports/th15-mp/web/cpp/sdl/RuntimePaths.hpp",
+            "ports/th15-mp/web/cpp/sdl/SceneDisplay.cpp",
+            "ports/th15-mp/web/cpp/sdl/ThpracUi.cpp",
+            "ports/th15-mp/web/scripts/build-sdl-application.mjs",
+            "ports/th15-mp/web/tests/sdl/application-exports.cpp",
+            "ports/th15-mp/web/tests/sdl/render-loading-lifecycle-browser.test.mjs"
+          ],
+          "note": "同步高清数字、缺曲处理和译包读取。多人独立处理观战换关与线路切换，关闭单人练习工具。"
+        }
+      ],
+      "origin": {
+        "normalCommit": "a9e4432818548356731c6983ec72ff009c26f300",
+        "multiplayerCommit": "9288b48eef5aa1dfd51c3dffaba118b8f15f7cc7",
+        "mergeBases": [
+          "e96fcf8d7734a76f56eeb9b4a54334fc3b4e1baf"
+        ]
+      },
+      "watches": {
+        "practice-ui": {
+          "paths": [
+            "web/cpp/sdl/ThpracUi.cpp"
+          ],
+          "base": "d69656c0f3dadf4d1932c645bcaf98c2db6e6500",
           "history": [
             {
               "kind": "manual",
-              "base": "80bb04a5fc7413bc3aa0a60c4bd5bce0bb3c7cd2",
-              "source": "d53bbc023c3e8ffee2a220b5d008d1d856934db2",
-              "targetHead": "4c0ff76528c4504011b6a97d00d42366b4ff9dc6",
-              "paths": [
-                "ports/th13-mp/tests/anm/anm_manager_test.cpp",
-                "ports/th13-mp/web/cpp/game/AnmManager.cpp",
-                "ports/th13-mp/web/cpp/game/RunPause.cpp",
-                "ports/th13-mp/web/cpp/game/StagePresentation.cpp",
-                "ports/th13-mp/web/cpp/sdl/Application.cpp",
-                "ports/th13-mp/web/cpp/sdl/ApplicationState.hpp"
-              ],
-              "note": "普通版与多人版共用附属动画层号、暂停快照清理和换面淡幕时序。多人回滚保存小数淡幕进度。"
+              "source": "cc764309213b95e58f16da8008571ccaf3ca9e64",
+              "targetHead": "9b9417f7bd88f13e11eacd4ea69fae4dd4b27884",
+              "integration": "working-tree",
+              "note": "PR #124 数值键盘已接入普通版和 MP；th15 两侧使用相同可选依赖边界。"
             },
             {
-              "kind": "manual",
-              "base": "d53bbc023c3e8ffee2a220b5d008d1d856934db2",
-              "source": "7aeaf6007d6bf953517dac335de1201bdd6abbbb",
-              "targetHead": "7aeaf6007d6bf953517dac335de1201bdd6abbbb",
-              "paths": [
-                "ports/th13-mp/web/cpp/game/GameHud.cpp",
-                "ports/th13-mp/web/cpp/sdl/Application.cpp"
-              ],
-              "note": "普通版与多人版均在换关时退役开局特效，并只向通关横幅发一次退场指令。"
+              "kind": "git-merge",
+              "source": "d69656c0f3dadf4d1932c645bcaf98c2db6e6500",
+              "targetHead": "c974e87c93c0fadba24aa4caf58a421914c4a0c0",
+              "integration": "committed",
+              "normalHistory": "838da509cc579e59092ee73f7e87e225932b1d19",
+              "multiplayerHistory": "f99749bb17540df82f5e6ac6a4d2a9fe617c9025",
+              "note": "完整合入普通版目录历史并验证，保留 MP 状态所有者。"
             }
           ]
         },
-        "retail-spirit-homing": {
+        "passive-touch": {
           "paths": [
-            "web/cpp/game/ItemManager.cpp",
-            "tests/items/items_core_test.cpp"
+            "web/cpp/sdl/BrowserRuntime.cpp",
+            "web/cpp/sdl/ThpracUi.hpp"
           ],
-          "base": "bb2f2874136436550d67b246dfdd3004ae01e86a",
+          "base": "8179eb1e870dd62333c6d8352146b10bf10bbca8",
+          "history": []
+        },
+        "tablet-output": {
+          "paths": [
+            "web/cpp/sdl/BrowserRuntime.cpp",
+            "web/sdl-runtime/shell.mjs"
+          ],
+          "base": "0173889788ff35464fc105beb0728c98f444cede",
           "history": [
             {
               "kind": "manual",
-              "base": "24aca1a112b8378415c49eae7efa7546e45b3c71",
-              "source": "bb2f2874136436550d67b246dfdd3004ae01e86a",
-              "targetHead": "bb2f2874136436550d67b246dfdd3004ae01e86a",
+              "base": "8ee5ac9570f97cce0edfeeab657da1c9ca41eca7",
+              "source": "0173889788ff35464fc105beb0728c98f444cede",
+              "targetHead": "2464f4317532fdad05d5bf2ce5e2d8ddd936d4ea",
               "paths": [
-                "ports/th13-mp/tests/items/items_core_test.cpp",
-                "ports/th13-mp/web/cpp/game/ItemManager.cpp"
+                "ports/th15-mp/web/cpp/sdl/BrowserRuntime.cpp",
+                "ports/th15-mp/web/sdl-runtime/shell.mjs"
               ],
-              "note": "两版均按原版在比较普通神灵追踪半径前对距离平方舍入一次，并共享边界用例。"
+              "note": "普通版与多人版对应接入平板默认渲染倍率和绘制前音频补充；保留两侧联机调度与呈现边界。"
+            }
+          ]
+        },
+        "native-device-audio": {
+          "paths": [
+            "web/cpp/sdl/AudioDevice.cpp",
+            "web/scripts/build-sdl-application.mjs"
+          ],
+          "base": "d3a1c855db8fc14371091500e26763f3a3fbbcea",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "c77b3329842c1b0ad834f29eb355a2144748b08e",
+              "source": "d3a1c855db8fc14371091500e26763f3a3fbbcea",
+              "targetHead": "d3a1c855db8fc14371091500e26763f3a3fbbcea",
+              "paths": [
+                "ports/th15-mp/web/cpp/sdl/AudioDevice.cpp",
+                "ports/th15-mp/web/scripts/build-sdl-application.mjs"
+              ],
+              "note": "成对接入 SDL 设备回调和共用流锁，锁外准备音乐，整批应用音效。多人观战静音、清队列与主音量受同一锁保护，Web 构建登记新增头文件依赖。Windows 269/272 组 PCM 与各自旧版相同，五轮设备供给通过，全目录其他监控独立维护。"
+            }
+          ]
+        },
+        "native-build": {
+          "paths": [
+            "CMakeLists.txt",
+            "CMakePresets.json",
+            "docs/DEVELOPMENT.md",
+            "tests/native",
+            "desktop",
+            "web/cpp/game",
+            "web/cpp/sdl",
+            "web/scripts/build-sdl-application.mjs"
+          ],
+          "base": "3391169da9f82b1fc7722aca63a261ce10994958",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "d63df74f0fa464c936639c43fe57fd8f77e86241",
+              "source": "3391169da9f82b1fc7722aca63a261ce10994958",
+              "targetHead": "64f0d4f0cb6fd22713e1112531b5d974f8fe4d11",
+              "paths": [
+                "ports/th15-mp/CMakeLists.txt",
+                "ports/th15-mp/CMakePresets.json",
+                "ports/th15-mp/docs/DEVELOPMENT.md",
+                "ports/th15-mp/tests/native/localization.cpp",
+                "ports/th15-mp/web/cpp/game/Localization.cpp",
+                "ports/th15-mp/web/cpp/game/Localization.hpp",
+                "ports/th15-mp/web/cpp/game/StageDrawFrame.cpp",
+                "ports/th15-mp/web/cpp/sdl/Application.cpp",
+                "ports/th15-mp/web/scripts/build-sdl-application.mjs"
+              ],
+              "note": "两版接收核心与 SDL 宿主职责、本地化读取、构建预设与测试，保留多人传输、观战和包身份接线。"
             }
           ]
         }
@@ -4208,6 +5488,121 @@
         }
       ],
       "watches": {
+        "native-multiarch": {
+          "paths": [
+            "CMakeLists.txt",
+            "CMakePresets.json",
+            "desktop/Main.cpp",
+            "docs/DEVELOPMENT.md",
+            "portable/input/KeyboardMap.inc",
+            "portable/package-eagler.mjs",
+            "portable/sdl/Renderer.cpp",
+            "portable/sdl/Renderer.hpp",
+            "portable/sdl/ResampleShader.hpp",
+            "tests/native/replay-layout.cpp",
+            "web/cpp/game/AnmInterpreter.cpp",
+            "web/cpp/game/BitScan.hpp",
+            "web/cpp/game/BulletManager.cpp",
+            "web/cpp/game/ItemManager.cpp",
+            "web/cpp/game/StageDrawFrame.cpp",
+            "web/cpp/sdl/Application.cpp",
+            "web/cpp/sdl/AudioDevice.hpp",
+            "web/cpp/sdl/BrowserRuntime.cpp",
+            "web/cpp/sdl/FileStore.cpp",
+            "web/cpp/sdl/FontDevice.cpp",
+            "web/cpp/sdl/FontDevice.hpp",
+            "web/cpp/sdl/FontLocalization.cpp",
+            "web/cpp/sdl/GraphicsImages.cpp",
+            "web/cpp/sdl/RuntimePaths.hpp",
+            "web/cpp/sdl/TrophyNotice.cpp",
+            "web/scripts/build-sdl-application.mjs"
+          ],
+          "base": "f636d347e58e97c1621638629fc4ad3bcfe16554",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "e36b135d0b0df9b3d547f5162a90a9104e42ad78",
+              "source": "ed0376613d31346ef02dfc259690e34024957ee1",
+              "targetHead": "ed0376613d31346ef02dfc259690e34024957ee1",
+              "paths": [
+                "ports/th17-mp/CMakeLists.txt",
+                "ports/th17-mp/CMakePresets.json",
+                "ports/th17-mp/docs/DEVELOPMENT.md",
+                "ports/th17-mp/portable/input/KeyboardMap.inc",
+                "ports/th17-mp/portable/native/main.cpp",
+                "ports/th17-mp/portable/native/replay-layout.cpp",
+                "ports/th17-mp/portable/package-eagler.mjs",
+                "ports/th17-mp/portable/sdl/Renderer.cpp",
+                "ports/th17-mp/portable/sdl/Renderer.hpp",
+                "ports/th17-mp/portable/sdl/ResampleShader.hpp",
+                "ports/th17-mp/web/cpp/game/AnmInterpreter.cpp",
+                "ports/th17-mp/web/cpp/game/BitScan.hpp",
+                "ports/th17-mp/web/cpp/game/BulletManager.cpp",
+                "ports/th17-mp/web/cpp/game/ItemManager.cpp",
+                "ports/th17-mp/web/cpp/sdl/Application.cpp",
+                "ports/th17-mp/web/cpp/sdl/AudioDevice.hpp",
+                "ports/th17-mp/web/cpp/sdl/BrowserRuntime.cpp",
+                "ports/th17-mp/web/cpp/sdl/FileStore.cpp",
+                "ports/th17-mp/web/cpp/sdl/FontDevice.cpp",
+                "ports/th17-mp/web/cpp/sdl/FontDevice.hpp",
+                "ports/th17-mp/web/cpp/sdl/FontLocalization.cpp",
+                "ports/th17-mp/web/cpp/sdl/GraphicsImages.cpp",
+                "ports/th17-mp/web/cpp/sdl/PhysicalInput.hpp",
+                "ports/th17-mp/web/cpp/sdl/TrophyNotice.cpp",
+                "ports/th17-mp/web/scripts/build-sdl-application.mjs"
+              ],
+              "note": "两侧同步输入映射、资源路径、渲染、字库、位扫描与录像布局检查。普通版提供 SDL 可执行程序；MP 构建会话、回滚及 SDL 平台库，联机大厅和观战沿用 Web 入口。"
+            },
+            {
+              "kind": "manual",
+              "base": "ed0376613d31346ef02dfc259690e34024957ee1",
+              "source": "7caafb14a78c8d16de21bd9dd169d0708ff17f5c",
+              "targetHead": "7caafb14a78c8d16de21bd9dd169d0708ff17f5c",
+              "paths": [
+                "ports/th17-mp/web/cpp/game/StageDrawFrame.cpp"
+              ],
+              "note": "普通版和 MP 的前景、背景绘制回调分别赋给 FrameCallback 函数指针，保留两个绘制阶段的调度优先级与返回值。"
+            },
+            {
+              "kind": "manual",
+              "base": "7caafb14a78c8d16de21bd9dd169d0708ff17f5c",
+              "source": "5f9521af405e9967b68a03c66921a1a848b9b881",
+              "targetHead": "5f9521af405e9967b68a03c66921a1a848b9b881",
+              "paths": [
+                "ports/th17-mp/CMakeLists.txt",
+                "ports/th17-mp/desktop/Main.cpp",
+                "ports/th17-mp/docs/DEVELOPMENT.md",
+                "ports/th17-mp/portable/input/KeyboardMap.inc",
+                "ports/th17-mp/portable/sdl/Renderer.cpp",
+                "ports/th17-mp/portable/sdl/Renderer.hpp",
+                "ports/th17-mp/portable/sdl/ResampleShader.hpp",
+                "ports/th17-mp/tests/native/replay-layout.cpp",
+                "ports/th17-mp/web/cpp/sdl/Application.cpp",
+                "ports/th17-mp/web/cpp/sdl/AudioDevice.hpp",
+                "ports/th17-mp/web/cpp/sdl/BrowserRuntime.cpp",
+                "ports/th17-mp/web/cpp/sdl/FileStore.cpp",
+                "ports/th17-mp/web/cpp/sdl/FontDevice.cpp",
+                "ports/th17-mp/web/cpp/sdl/FontDevice.hpp",
+                "ports/th17-mp/web/cpp/sdl/FontLocalization.cpp",
+                "ports/th17-mp/web/cpp/sdl/GraphicsImages.cpp",
+                "ports/th17-mp/web/cpp/sdl/RuntimePaths.hpp",
+                "ports/th17-mp/web/cpp/sdl/TrophyNotice.cpp",
+                "ports/th17-mp/web/scripts/build-sdl-application.mjs"
+              ],
+              "note": "两版使用 desktop/Main.cpp、RuntimePaths、设备音频及共用的原生编译与 GLES 配置；MP 接入原生房间和观战。两版链接各自的游戏核心，共用普通版 tests/native 下的录像布局测试；共用的键盘采样留在现有帧循环。"
+            },
+            {
+              "kind": "manual",
+              "base": "5f9521af405e9967b68a03c66921a1a848b9b881",
+              "source": "f636d347e58e97c1621638629fc4ad3bcfe16554",
+              "targetHead": "f636d347e58e97c1621638629fc4ad3bcfe16554",
+              "paths": [
+                "ports/th17-mp/portable/package-eagler.mjs"
+              ],
+              "note": "普通版 93096761b（萃梦想改用共享按需字体）随 #304 头部合并主线进入本分支：合并后的 common/tools/cp932.mjs 同时导出 createCp932Map 与 cp932Map，普通版 package-eagler.mjs 沿主线的动态载入，多人版沿静态导入，映射表输出逐字节相同。"
+            }
+          ]
+        },
         "cp932-package": {
           "paths": [
             "portable/package-eagler.mjs"
@@ -4227,35 +5622,6 @@
           ]
         }
       }
-    },
-    "th14": {
-      "normal": "ports/th14",
-      "multiplayer": "ports/th14-mp",
-      "base": "c4faf858a047bfe2b26d6274ab946a5166ec576e",
-      "history": [
-        {
-          "kind": "manual",
-          "base": "c4faf858a047bfe2b26d6274ab946a5166ec576e",
-          "source": "c50b4dc553d161dea55a6b6bcf41aa1c6daa3dd1",
-          "targetHead": "7227be792cd9fb992a4fbfd2e98f3bef8b2139e5",
-          "paths": [
-            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/AnmInterpreter.cpp",
-            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/AnmVm.hpp"
-          ],
-          "note": "多人版同步子动画初始化前退出指令解释器，以减少浏览器 Wasm 栈占用。单机测试夹具同时用于验证两种构建。"
-        },
-        {
-          "kind": "manual",
-          "base": "4af6158c58432c5a73b7aa2dfdc9aca308c4cd20",
-          "source": "4353e8556476d5f463117877518cf21d95279da8",
-          "targetHead": "0c58045270e7c8af829b9de4fddd0c6690f573fc",
-          "paths": [
-            "ports/th14-mp/runtimes/th12/portable/sdl/Renderer.cpp",
-            "ports/th14-mp/runtimes/th12/portable/sdl/Renderer.hpp"
-          ],
-          "note": "多人版同步普通版的近裁剪面背景绘制优化，保留可见图元的绘制顺序。"
-        }
-      ]
     }
   }
 }

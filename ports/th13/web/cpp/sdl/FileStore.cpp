@@ -1,6 +1,7 @@
 #include "FileStore.hpp"
 #include "../game/SpellCatalog.hpp"
 #include "../game/TitlePlayerDataMenu.hpp"
+#include "RuntimePaths.hpp"
 
 #include <algorithm>
 #include <array>
@@ -329,8 +330,8 @@ bool FileStore::load_save() {
         return true;
 #else
     const char* override_path = std::getenv("TH13_SAVE_PATH");
-    const std::string path = override_path ? override_path : "th13-save.bin";
-    std::FILE* file = std::fopen(path.c_str(), "rb");
+    const std::string path = override_path ? override_path : runtime_paths.save("th13-save.bin");
+    std::FILE* file = open_runtime_file(path, "rb");
     if (!file) return true;
     const size_t length = std::fread(buffer.data(), 1, buffer.size(), file);
     const bool failed = std::ferror(file) != 0;
@@ -599,8 +600,8 @@ bool FileStore::write_save(bool commit_ending) {
     return true;
 #else
     const char* override_path = std::getenv("TH13_SAVE_PATH");
-    const std::string path = override_path ? override_path : "th13-save.bin";
-    std::FILE* file = std::fopen(path.c_str(), "wb");
+    const std::string path = override_path ? override_path : runtime_paths.save("th13-save.bin");
+    std::FILE* file = open_runtime_file(path, "wb");
     if (!file) {
         error = "Save file open failed: " + path;
         return false;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFile} from 'node:fs/promises';
-import {Pc98RollbackCore} from '../../../common/pc98/rollback-client.mjs';
+import {Pc98RollbackCore} from '../../../common/families/pc98/rollback-client.mjs';
 import {packTouch} from '../web/touch-input.js';
 import {ConfirmedRoomClock,createConfirmedPeerRun} from '../web/native-coop-peers.mjs';
 
@@ -40,7 +40,7 @@ function pair({delay=3,identity=['same','same'],hash=[42,42],flushHello=true,wir
 }
 
 test('rollback bounds prediction and publishes corrected touch and button rows once',async()=>{
-    const module=await WebAssembly.compile(await readFile(new URL('../../../common/pc98/rollback-core.wasm',import.meta.url)));
+    const module=await WebAssembly.compile(await readFile(new URL('../../../common/families/pc98/rollback-core.wasm',import.meta.url)));
     const input=(seat,f)=>packTouch(f%11===0?32:seat?16:4,{active:seat===1&&f%5===0,begin:true,x:30,y:-90});
     const p=pair({delay:0,module,input});
     for(let batch=0;batch<40;++batch){
@@ -67,7 +67,7 @@ test('rollback bounds prediction and publishes corrected touch and button rows o
 });
 
 test('D0 uses current local input on the first frame and immediately after a network stall',async()=>{
-    const module=await WebAssembly.compile(await readFile(new URL('../../../common/pc98/rollback-core.wasm',import.meta.url)));
+    const module=await WebAssembly.compile(await readFile(new URL('../../../common/families/pc98/rollback-core.wasm',import.meta.url)));
     let buttons=16;
     const p=pair({module,delay:0,input:()=>buttons});
     const clocks=p.runs.map(()=>new ConfirmedRoomClock(10));

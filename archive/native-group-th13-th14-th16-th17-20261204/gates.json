@@ -1,0 +1,373 @@
+{
+ "commit": "08bc105b58c813f016ded25ad74568633b3cae78",
+ "ports": {
+  "th13": {
+   "x64": {
+    "alias": {
+     "exitCode": 1,
+     "ok": true,
+     "detail": "ok",
+     "expectedExitCode": 1,
+     "output": [
+      "Frame-time output refers to an input file",
+      "th13 [--data-dir DIR] [--save-dir DIR] [--font FILE] [--replay FILE [--uncapped] [--frame-times CSV]]"
+     ],
+     "logSha256": "67bc7ae41fd0a79e1e46334022a09934929538ff8eaa682a6a170ba65ebad511"
+    },
+    "swap300": {
+     "exitCode": 1,
+     "ok": true,
+     "detail": "ok",
+     "expectedExitCode": 1,
+     "output": [
+      "R3-RESTORE stage=3 seed=10174 counter=0 block=1,0,0,2,0,0,0,-1,0,1500000,1500000,50000000,400,400,100,2,0,0,2,0,200,0",
+      "injected present failure at swap 300"
+     ],
+     "logSha256": "60d875b227f05556b40a65aeac6a812b47d0f1e27a1584032eba702cce26ee9f"
+    },
+    "missing": {
+     "exitCode": 1,
+     "ok": true,
+     "detail": "ok",
+     "expectedExitCode": 1,
+     "output": [
+      "graphics: OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1 | llvmpipe (LLVM 19.1.7, 256 bits)",
+      "Unable to start replay /work/.cache/native/missing-replay.rpy"
+     ],
+     "logSha256": "8bfbb98dcffd845ebbfebbfaeebda01519b1439438a59104405872e94efd77f1"
+    },
+    "usage": {
+     "exitCode": 1,
+     "ok": true,
+     "detail": "ok",
+     "expectedExitCode": 1,
+     "output": [
+      "th13 [--data-dir DIR] [--save-dir DIR] [--font FILE] [--replay FILE [--uncapped] [--frame-times CSV]]"
+     ],
+     "logSha256": "8d592768f03c50ff12cd03d31fa56f9556388b2ee1d8df5c2366219eacac8f4c"
+    }
+   },
+   "arm64": {
+    "alias": {
+     "exitCode": 1,
+     "ok": true,
+     "detail": "ok",
+     "expectedExitCode": 1,
+     "output": [
+      "Frame-time output refers to an input file",
+      "th13 [--data-dir DIR] [--save-dir DIR] [--font FILE] [--replay FILE [--uncapped] [--frame-times CSV]]"
+     ],
+     "logSha256": "67bc7ae41fd0a79e1e46334022a09934929538ff8eaa682a6a170ba65ebad511"
+    },
+    "swap300": {
+     "exitCode": 1,
+     "ok": true,
+     "detail": "ok",
+     "expectedExitCode": 1,
+     "output": [
+      "R3-RESTORE stage=3 seed=10174 counter=0 block=1,0,0,2,0,0,0,-1,0,1500000,1500000,50000000,400,400,100,2,0,0,2,0,200,0",
+      "injected present failure at swap 300"
+     ],
+     "logSha256": "6f0a29dab94f02233f4fc433ca7f1875d675f6c7e2f943071c11d4b5425fe177"
+    },
+    "missing": {
+     "exitCode": 1,
+     "ok": true,
+     "detail": "ok",
+     "expectedExitCode": 1,
+     "output": [
+      "graphics: OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1 | llvmpipe (LLVM 19.1.7, 128 bits)",
+      "Unable to start replay /work/.cache/native/missing-replay.rpy"
+     ],
+     "logSha256": "84bc8e579a49f43f4cdeacabc303e86d5531a166930108b2a5089b2ec94c2b27"
+    },
+    "usage": {
+     "exitCode": 1,
+     "ok": true,
+     "detail": "ok",
+     "expectedExitCode": 1,
+     "output": [
+      "th13 [--data-dir DIR] [--save-dir DIR] [--font FILE] [--replay FILE [--uncapped] [--frame-times CSV]]"
+     ],
+     "logSha256": "8d592768f03c50ff12cd03d31fa56f9556388b2ee1d8df5c2366219eacac8f4c"
+    }
+   }
+  },
+  "th14": {
+   "x64": {
+    "alias": {
+     "exitCode": 2,
+     "ok": true,
+     "detail": "ok",
+     "expectedExitCode": 2,
+     "output": [
+      "Frame-time output refers to an input file",
+      "th14 [--data-dir DIR] [--save-dir DIR] [--font TTC] [--replay FILE [--stage N] [--uncapped] [--frame-times CSV]]"
+     ],
+     "logSha256": "fa3d89dc73709861a7e1fc9312a59e0b9a95b32cd7ec932c43c4337c3882135d"
+    },
+    "swap300": {
+     "exitCode": 1,
+     "ok": true,
+     "detail": "ok",
+     "expectedExitCode": 1,
+     "output": [
+      "[loading14] initial worker ready; control callbacks attached",
+      "injected present failure at swap 300"
+     ],
+     "logSha256": "ab610905eea3d840bbbc1806d9dd25cb7f2e38915ee624a22253e2b250f91bff"
+    },
+    "missing": {
+     "exitCode": 1,
+     "ok": true,
+     "detail": "ok",
+     "expectedExitCode": 1,
+     "output": [
+      "[loading14] resource uploads complete; interrupt1 delivered",
+      "Unable to read replay /work/.cache/native/missing-replay.rpy"
+     ],
+     "logSha256": "c614b3fa9d075c3702d015dc91108c78bbadd309df8899896e8d65cc06558e05"
+    },
+    "usage": {
+     "exitCode": 2,
+     "ok": true,
+     "detail": "ok",
+     "expectedExitCode": 2,
+     "output": [
+      "th14 [--data-dir DIR] [--save-dir DIR] [--font TTC] [--replay FILE [--stage N] [--uncapped] [--frame-times CSV]]"
+     ],
+     "logSha256": "288ddcb0fc3bd51f8fbe57db93f7c3ae3f1fcc089b5f6221fd3a1f377a1c88a7"
+    }
+   },
+   "arm64": {
+    "alias": {
+     "exitCode": 2,
+     "ok": true,
+     "detail": "ok",
+     "expectedExitCode": 2,
+     "output": [
+      "Frame-time output refers to an input file",
+      "th14 [--data-dir DIR] [--save-dir DIR] [--font TTC] [--replay FILE [--stage N] [--uncapped] [--frame-times CSV]]"
+     ],
+     "logSha256": "fa3d89dc73709861a7e1fc9312a59e0b9a95b32cd7ec932c43c4337c3882135d"
+    },
+    "swap300": {
+     "exitCode": 1,
+     "ok": true,
+     "detail": "ok",
+     "expectedExitCode": 1,
+     "output": [
+      "[loading14] initial worker ready; control callbacks attached",
+      "injected present failure at swap 300"
+     ],
+     "logSha256": "ab610905eea3d840bbbc1806d9dd25cb7f2e38915ee624a22253e2b250f91bff"
+    },
+    "missing": {
+     "exitCode": 1,
+     "ok": true,
+     "detail": "ok",
+     "expectedExitCode": 1,
+     "output": [
+      "[loading14] resource uploads complete; interrupt1 delivered",
+      "Unable to read replay /work/.cache/native/missing-replay.rpy"
+     ],
+     "logSha256": "c614b3fa9d075c3702d015dc91108c78bbadd309df8899896e8d65cc06558e05"
+    },
+    "usage": {
+     "exitCode": 2,
+     "ok": true,
+     "detail": "ok",
+     "expectedExitCode": 2,
+     "output": [
+      "th14 [--data-dir DIR] [--save-dir DIR] [--font TTC] [--replay FILE [--stage N] [--uncapped] [--frame-times CSV]]"
+     ],
+     "logSha256": "288ddcb0fc3bd51f8fbe57db93f7c3ae3f1fcc089b5f6221fd3a1f377a1c88a7"
+    }
+   }
+  },
+  "th16": {
+   "x64": {
+    "alias": {
+     "exitCode": 2,
+     "ok": true,
+     "detail": "ok",
+     "expectedExitCode": 2,
+     "output": [
+      "Frame-time output refers to an input file",
+      "th16 [--data-dir DIR] [--save-dir DIR] [--font TTC] [--font-map FILE] [--music-dir DIR] [--render-scale 1|2] [--replay FILE [--uncapped] [--frame-times CSV]]"
+     ],
+     "logSha256": "f38eb04ccb60bce0424fc05a81c56aa648368b555fcae5d1650a01bb8489bfb2"
+    },
+    "swap300": {
+     "exitCode": 1,
+     "ok": true,
+     "detail": "ok",
+     "expectedExitCode": 1,
+     "output": [
+      "th16: audio: audio: cannot open .cache/native/th16-noaudio/music/th16_02.ogg",
+      "TH16_AUDIO ready=1 stream=1 queued=0 mixed=81920 mix_fail=0 music=0/0/0 cur=th16_02.wav q=0 err=audio: cannot open .cache/native/th16-noaudio/music/th16_02.ogg device=81920/80/0"
+     ],
+     "logSha256": "867baaaa67790bcd5d411fe2e0ca8f0b3fbec0d9e0a9c8c1773412e335cd54d8"
+    },
+    "missing": {
+     "exitCode": 1,
+     "ok": true,
+     "detail": "ok",
+     "expectedExitCode": 1,
+     "output": [
+      "SDL GL swap interval: 0",
+      "cannot start replay /work/.cache/native/missing-replay.rpy: open failed"
+     ],
+     "logSha256": "b21a9da396abc172c4925d584e02ab0a5395c354f80d53d8acaafb6e13f70e8d"
+    },
+    "usage": {
+     "exitCode": 2,
+     "ok": true,
+     "detail": "ok",
+     "expectedExitCode": 2,
+     "output": [
+      "th16 [--data-dir DIR] [--save-dir DIR] [--font TTC] [--font-map FILE] [--music-dir DIR] [--render-scale 1|2] [--replay FILE [--uncapped] [--frame-times CSV]]"
+     ],
+     "logSha256": "c1a77b0b3db7a7664a4a2b9c7a3a233eeeaef351ff0e832f19f5948c00995e9a"
+    }
+   },
+   "arm64": {
+    "alias": {
+     "exitCode": 2,
+     "ok": true,
+     "detail": "ok",
+     "expectedExitCode": 2,
+     "output": [
+      "Frame-time output refers to an input file",
+      "th16 [--data-dir DIR] [--save-dir DIR] [--font TTC] [--font-map FILE] [--music-dir DIR] [--render-scale 1|2] [--replay FILE [--uncapped] [--frame-times CSV]]"
+     ],
+     "logSha256": "f38eb04ccb60bce0424fc05a81c56aa648368b555fcae5d1650a01bb8489bfb2"
+    },
+    "swap300": {
+     "exitCode": 1,
+     "ok": true,
+     "detail": "ok",
+     "expectedExitCode": 1,
+     "output": [
+      "th16: audio: audio: cannot open .cache/native/th16-noaudio/music/th16_02.ogg",
+      "TH16_AUDIO ready=1 stream=1 queued=0 mixed=7496704 mix_fail=0 music=0/0/0 cur=th16_02.wav q=0 err=audio: cannot open .cache/native/th16-noaudio/music/th16_02.ogg device=7496704/7321/0"
+     ],
+     "logSha256": "a03f38bdad58a6817ed97f0899d351da720db71f63f00f6f5ae2744ec114cc69"
+    },
+    "missing": {
+     "exitCode": 1,
+     "ok": true,
+     "detail": "ok",
+     "expectedExitCode": 1,
+     "output": [
+      "SDL GL swap interval: 0",
+      "cannot start replay /work/.cache/native/missing-replay.rpy: open failed"
+     ],
+     "logSha256": "b21a9da396abc172c4925d584e02ab0a5395c354f80d53d8acaafb6e13f70e8d"
+    },
+    "usage": {
+     "exitCode": 2,
+     "ok": true,
+     "detail": "ok",
+     "expectedExitCode": 2,
+     "output": [
+      "th16 [--data-dir DIR] [--save-dir DIR] [--font TTC] [--font-map FILE] [--music-dir DIR] [--render-scale 1|2] [--replay FILE [--uncapped] [--frame-times CSV]]"
+     ],
+     "logSha256": "c1a77b0b3db7a7664a4a2b9c7a3a233eeeaef351ff0e832f19f5948c00995e9a"
+    }
+   }
+  },
+  "th17": {
+   "x64": {
+    "alias": {
+     "exitCode": 2,
+     "ok": true,
+     "detail": "ok",
+     "expectedExitCode": 2,
+     "output": [
+      "Frame-time output refers to an input file",
+      "th17 [--data-dir DIR] [--save-dir DIR] [--font TTC] [--font-map FILE] [--unifont FILE] [--render-scale 1|2] [--replay FILE [--stage N] [--uncapped] [--frame-times CSV]]"
+     ],
+     "logSha256": "23765c58395aaa66124f28c4f55d21e1f918687c2f103ffaf975edb24fb2cd85"
+    },
+    "swap300": {
+     "exitCode": 1,
+     "ok": true,
+     "detail": "ok",
+     "expectedExitCode": 1,
+     "output": [
+      "TH17_REPLAY_STAGE stage=3 expected=6360",
+      "injected present failure at swap 300"
+     ],
+     "logSha256": "b705b705cbb1b50caac928c5b1292fc7154c1dd6837bebc85cce41a9c1274dbd"
+    },
+    "missing": {
+     "exitCode": 1,
+     "ok": true,
+     "detail": "ok",
+     "expectedExitCode": 1,
+     "output": [
+      "SDL GL swap interval: 0",
+      "Cannot open requested th17 replay or stage"
+     ],
+     "logSha256": "cc2317eec2437738ab4ae66cb311b48406357c35baf8066af64f5368f3e62db7"
+    },
+    "usage": {
+     "exitCode": 2,
+     "ok": true,
+     "detail": "ok",
+     "expectedExitCode": 2,
+     "output": [
+      "th17 [--data-dir DIR] [--save-dir DIR] [--font TTC] [--font-map FILE] [--unifont FILE] [--render-scale 1|2] [--replay FILE [--stage N] [--uncapped] [--frame-times CSV]]"
+     ],
+     "logSha256": "3756690165310ab0a29c7f538b59ec7e8577c433c57a47be8bc55bec74d64686"
+    }
+   },
+   "arm64": {
+    "alias": {
+     "exitCode": 2,
+     "ok": true,
+     "detail": "ok",
+     "expectedExitCode": 2,
+     "output": [
+      "Frame-time output refers to an input file",
+      "th17 [--data-dir DIR] [--save-dir DIR] [--font TTC] [--font-map FILE] [--unifont FILE] [--render-scale 1|2] [--replay FILE [--stage N] [--uncapped] [--frame-times CSV]]"
+     ],
+     "logSha256": "23765c58395aaa66124f28c4f55d21e1f918687c2f103ffaf975edb24fb2cd85"
+    },
+    "swap300": {
+     "exitCode": 1,
+     "ok": true,
+     "detail": "ok",
+     "expectedExitCode": 1,
+     "output": [
+      "TH17_REPLAY_STAGE stage=3 expected=6360",
+      "injected present failure at swap 300"
+     ],
+     "logSha256": "b705b705cbb1b50caac928c5b1292fc7154c1dd6837bebc85cce41a9c1274dbd"
+    },
+    "missing": {
+     "exitCode": 1,
+     "ok": true,
+     "detail": "ok",
+     "expectedExitCode": 1,
+     "output": [
+      "SDL GL swap interval: 0",
+      "Cannot open requested th17 replay or stage"
+     ],
+     "logSha256": "cc2317eec2437738ab4ae66cb311b48406357c35baf8066af64f5368f3e62db7"
+    },
+    "usage": {
+     "exitCode": 2,
+     "ok": true,
+     "detail": "ok",
+     "expectedExitCode": 2,
+     "output": [
+      "th17 [--data-dir DIR] [--save-dir DIR] [--font TTC] [--font-map FILE] [--unifont FILE] [--render-scale 1|2] [--replay FILE [--stage N] [--uncapped] [--frame-times CSV]]"
+     ],
+     "logSha256": "3756690165310ab0a29c7f538b59ec7e8577c433c57a47be8bc55bec74d64686"
+    }
+   }
+  }
+ }
+}

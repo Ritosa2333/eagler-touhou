@@ -1,0 +1,82 @@
+{
+  "scope": "Follow-up of recurring offline/unauthorized, existing Android 11 target",
+  "recurrent_auth_callbacks": {
+    "expected": 21,
+    "received": [
+      19,
+      20
+    ],
+    "key_still_persisted": true,
+    "key_file_unchanged_after_reset_and_physical_replug": true
+  },
+  "host_reconnect": {
+    "samples": 10,
+    "all_shell_roundtrips_passed": true,
+    "elapsed_to_authorized_ms": [
+      609.5,
+      911.9,
+      1205.8,
+      667.9,
+      919.7,
+      908.9,
+      945.3,
+      898.1,
+      900.3,
+      943.1
+    ],
+    "new_signature_handshake_per_trial": true
+  },
+  "device_service_reset": {
+    "method": "TERM to adbd through already authorized root shell, followed by init restart",
+    "old_pid": 6744,
+    "new_pid": 23015,
+    "original_key_automatically_accepted": true,
+    "key_or_authorization_security_changed": false
+  },
+  "screen_off_idle": {
+    "samples": 180,
+    "duration_s": 188.484,
+    "all_device_states_authorized": true,
+    "wake_and_shell_roundtrip_passed": true
+  },
+  "transfer": {
+    "bytes": 19937376,
+    "sha256": "c8f45656247cad50a51be18b4a720373dca682f75b69ca836ef110eec732e687",
+    "device_sha256_matches": true,
+    "owned_device_copy_removed": true
+  },
+  "physical_replug": {
+    "user_performed_cycles": 1,
+    "observed_new_transports": 2,
+    "new_signature_handshakes": 2,
+    "public_key_prompt_requests": 0,
+    "shell_roundtrip_after_replug_passed": true,
+    "adbd_pid_unchanged": true
+  },
+  "host_server_restart_after_replug": {
+    "same_sdk_and_backend": true,
+    "automatically_authorized": true
+  },
+  "subsequent_idle_subscription": {
+    "seconds": 280.177,
+    "state_change_events": 0,
+    "stop_reason": "User requested resuming game tests before the planned 480 seconds",
+    "tracker_exit": "terminated by task marker, not a USB failure"
+  },
+  "excluded_checks": [
+    {
+      "name": "initial process-per-poll observer",
+      "samples": 117,
+      "reason": "Windows CreateProcess error 1455; not counted as completed long-idle validation"
+    },
+    {
+      "name": "adb reconnect device",
+      "reason": "No new CNXN/auth handshake occurred in trace; command success did not demonstrate reconnection"
+    }
+  ],
+  "limits": [
+    "Initial signature rejection cause not isolated",
+    "PC suspend/resume and other cables or ports not tested",
+    "Does not establish permanent removal of all disconnects"
+  ]
+}

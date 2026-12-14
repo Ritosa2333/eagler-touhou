@@ -1,0 +1,80 @@
+{
+  "apkSha256": "ce8405ad5355d02ce6b48c560f7bdf513fbae45bfb2bbc0bee14d2884f39643f",
+  "bytes": 56535015,
+  "nativeLibraries": [
+    {
+      "library": "lib/arm64-v8a/libSDL3.so",
+      "loadAlignment": [
+        16384,
+        16384,
+        16384
+      ],
+      "zipAlignment16KiB": true
+    },
+    {
+      "library": "lib/arm64-v8a/libapp.so",
+      "loadAlignment": [
+        65536,
+        65536,
+        65536
+      ],
+      "zipAlignment16KiB": true
+    },
+    {
+      "library": "lib/arm64-v8a/libcnativeapi.so",
+      "loadAlignment": [
+        16384,
+        16384,
+        16384,
+        16384
+      ],
+      "zipAlignment16KiB": true
+    },
+    {
+      "library": "lib/arm64-v8a/libdartjni.so",
+      "loadAlignment": [
+        16384,
+        16384,
+        16384
+      ],
+      "zipAlignment16KiB": true
+    },
+    {
+      "library": "lib/arm64-v8a/libdatastore_shared_counter.so",
+      "loadAlignment": [
+        16384,
+        16384,
+        16384,
+        16384
+      ],
+      "zipAlignment16KiB": true
+    },
+    {
+      "library": "lib/arm64-v8a/libflutter.so",
+      "loadAlignment": [
+        65536,
+        65536,
+        65536
+      ],
+      "zipAlignment16KiB": true
+    },
+    {
+      "library": "lib/arm64-v8a/libjingle_peerconnection_so.so",
+      "loadAlignment": [
+        16384,
+        16384,
+        16384
+      ],
+      "zipAlignment16KiB": true
+    },
+    {
+      "library": "lib/arm64-v8a/libth10.so",
+      "loadAlignment": [
+        16384,
+        16384,
+        16384
+      ],
+      "zipAlignment16KiB": true
+    }
+  ]
+}

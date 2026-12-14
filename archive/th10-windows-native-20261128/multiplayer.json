@@ -1,0 +1,290 @@
+{
+  "buildSha256": "89ba9806c41a7ed8a3c141b3156e1884f8bf1251e45624e9e0dc2efa052fabbe",
+  "architecture": "MinGW-w64 x86 Release",
+  "originalDatSha256": "1fb1d0ffe34115f563f5feb43755c0feee2315b0ac2b32e2f9e84c81e9433bea",
+  "thresholdMs": 16.67,
+  "hardware": "ANGLE D3D11, system-selected adapter",
+  "rooms": {
+    "rollback": {
+      "players": 2,
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "viewerControls": [
+        "TH10_VIEW pause position=232 target=0 paused=1 following=0\r",
+        "TH10_VIEW seek position=232 target=0 paused=1 following=0\r",
+        "TH10_VIEW live position=0 target=1015 paused=0 following=0\r"
+      ],
+      "peerReturnedToTitle": [
+        true
+      ],
+      "postObserverExitFrames": [
+        240,
+        241
+      ],
+      "path": "rtc host/host",
+      "setting": {
+        "difficulty": 1,
+        "inputDelay": 0,
+        "challengeMode": false,
+        "challengeKeepBullets": false
+      },
+      "clients": [
+        {
+          "frames": 1426,
+          "p50Ms": 1.31445,
+          "p95Ms": 2.4551,
+          "p99Ms": 3.963,
+          "maxMs": 13.7572,
+          "atOrAbove16_67": 0,
+          "longestOver": 0,
+          "traceSha256": "4c42fec4f7ba7bd1e8b964304f632e5cd5fa9f49ef434984b8bd148ddcdcf4c0"
+        },
+        {
+          "frames": 1405,
+          "p50Ms": 1.3696,
+          "p95Ms": 2.5761,
+          "p99Ms": 3.6894,
+          "maxMs": 13.2886,
+          "atOrAbove16_67": 0,
+          "longestOver": 0,
+          "traceSha256": "d1c26b1c21fa272bb5192018569d61b2826dd07b9e1914074eac99fec842c664"
+        },
+        {
+          "frames": 1,
+          "p50Ms": 0.0084,
+          "p95Ms": 0.0084,
+          "p99Ms": 0.0084,
+          "maxMs": 0.0084,
+          "atOrAbove16_67": 0,
+          "longestOver": 0,
+          "traceSha256": "587e80811815881e834cc81ec034228a4c11df4114da27f1f316f96af2d369f1"
+        }
+      ]
+    },
+    "delay": {
+      "players": 3,
+      "exitCodes": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "viewerControls": [
+        "TH10_VIEW pause position=187 target=0 paused=1 following=0\r",
+        "TH10_VIEW seek position=187 target=0 paused=1 following=0\r",
+        "TH10_VIEW live position=0 target=896 paused=0 following=0\r"
+      ],
+      "peerReturnedToTitle": [
+        true,
+        true
+      ],
+      "postObserverExitFrames": [
+        240,
+        240,
+        240
+      ],
+      "path": "rtc host/host",
+      "setting": {
+        "difficulty": 2,
+        "inputDelay": 2,
+        "challengeMode": true,
+        "challengeKeepBullets": true
+      },
+      "clients": [
+        {
+          "frames": 1539,
+          "p50Ms": 1.6792,
+          "p95Ms": 3.2439,
+          "p99Ms": 4.5876,
+          "maxMs": 14.9151,
+          "atOrAbove16_67": 0,
+          "longestOver": 0,
+          "traceSha256": "cb33a154c6c9aa516be005fb7b7a1221dcb2e124458af474b3f076db74e965c7"
+        },
+        {
+          "frames": 1542,
+          "p50Ms": 1.5464,
+          "p95Ms": 2.971,
+          "p99Ms": 4.3985,
+          "maxMs": 17.557,
+          "atOrAbove16_67": 1,
+          "longestOver": 1,
+          "traceSha256": "e60a2c55fe1e383a47d8ef8e305101c6f843574c3fcf69ddfaf70c851bb3bf8c"
+        },
+        {
+          "frames": 1542,
+          "p50Ms": 1.6893,
+          "p95Ms": 3.1639,
+          "p99Ms": 4.5636,
+          "maxMs": 16.1922,
+          "atOrAbove16_67": 0,
+          "longestOver": 0,
+          "traceSha256": "1a5388f597a5e62435409a57d836a42277080b1bd2a89e10d20f6a6e93b20697"
+        },
+        {
+          "frames": 1,
+          "p50Ms": 0.0075,
+          "p95Ms": 0.0075,
+          "p99Ms": 0.0075,
+          "maxMs": 0.0075,
+          "atOrAbove16_67": 0,
+          "longestOver": 0,
+          "traceSha256": "7eaba1509e0b5f50e72efbf6c490e623aa5302b462f00c00e0aabd390c06b4e2"
+        }
+      ]
+    }
+  },
+  "win32Startup": {
+    "maxAlignTBytesBefore": [
+      16,
+      8
+    ],
+    "callbackTableOffsetDifferenceBytes": 16,
+    "fixedWin32SlotAlignmentBytes": 8
+  },
+  "rejoin": {
+    "sameLobby": true,
+    "sameProcesses": true,
+    "exitCodes": [
+      0,
+      0
+    ],
+    "runs": [
+      {
+        "serial": 1,
+        "playerFrontiers": [
+          240,
+          240
+        ]
+      },
+      {
+        "serial": 2,
+        "playerFrontiers": [
+          240,
+          240
+        ]
+      }
+    ]
+  },
+  "completedReplay": {
+    "passed": true,
+    "candidate": "89ba9806c41a7ed8a3c141b3156e1884f8bf1251e45624e9e0dc2efa052fabbe",
+    "confirmedFrames": 2499,
+    "inputBytes": 61868,
+    "replaySha256": "517f7bd92c6a8b49e0ced779507461f0f4efe12b6ef10e89c6e158be4cf94b9c",
+    "exitCodes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "frametimes": {
+      "frames": 2498,
+      "p50Ms": 1.5035,
+      "p95Ms": 5.1794,
+      "p99Ms": 13.4178,
+      "maxMs": 54.5635,
+      "atOrAbove16_67": 18,
+      "longestOver": 1,
+      "traceSha256": "715a8a957687db43e50b2b7d5caeb0ed57bd9477c645dde8c6096017e994291c"
+    },
+    "overBudgetFrames": [
+      {
+        "frame": 1,
+        "workMs": 54.5635
+      },
+      {
+        "frame": 825,
+        "workMs": 19.3154
+      },
+      {
+        "frame": 1004,
+        "workMs": 21.4174
+      },
+      {
+        "frame": 1012,
+        "workMs": 34.88
+      },
+      {
+        "frame": 1100,
+        "workMs": 20.3766
+      },
+      {
+        "frame": 1107,
+        "workMs": 21.5526
+      },
+      {
+        "frame": 1150,
+        "workMs": 20.224
+      },
+      {
+        "frame": 1157,
+        "workMs": 19.9906
+      },
+      {
+        "frame": 1165,
+        "workMs": 20.2722
+      },
+      {
+        "frame": 1221,
+        "workMs": 20.4255
+      },
+      {
+        "frame": 1340,
+        "workMs": 20.841
+      },
+      {
+        "frame": 1344,
+        "workMs": 17.6356
+      },
+      {
+        "frame": 1348,
+        "workMs": 21.9538
+      },
+      {
+        "frame": 1355,
+        "workMs": 18.8211
+      },
+      {
+        "frame": 1437,
+        "workMs": 20.6071
+      },
+      {
+        "frame": 1488,
+        "workMs": 20.2083
+      },
+      {
+        "frame": 1549,
+        "workMs": 20.5344
+      },
+      {
+        "frame": 1556,
+        "workMs": 21.4049
+      }
+    ],
+    "paced": {
+      "exitCode": 0,
+      "frames": 2499,
+      "onlyWindowsSystemPath": true,
+      "frametimes": {
+        "frames": 2498,
+        "p50Ms": 1.55795,
+        "p95Ms": 2.9769,
+        "p99Ms": 4.6236,
+        "maxMs": 43.4548,
+        "atOrAbove16_67": 1,
+        "longestOver": 1,
+        "traceSha256": "f1d519cf849bd6a2c3b030f01b01323ac893c7709468fc225152c937fcdd98d4"
+      },
+      "overBudgetFrames": [
+        {
+          "frame": 1,
+          "workMs": 43.4548
+        }
+      ]
+    }
+  }
+}

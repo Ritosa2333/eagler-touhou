@@ -1,3 +1,4 @@
+#include <eagler/wasm/Export.hpp>
 #include "ResourceTrace.hpp"
 #if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
 #include "../platform/BrowserRuntime.hpp"
@@ -146,7 +147,7 @@ static void json_attempt(std::ostream& out,const Attempt& a,bool detail){
 }
 }
 extern "C" {
-__attribute__((export_name("multiplayer_resource_trace_enable")))
+EAGLER_WASM_EXPORT("multiplayer_resource_trace_enable")
 th08::u32 multiplayer_resource_trace_enable(th08::BrowserRuntime* r,th08::u32 start){
     using namespace th08::multiplayer::diagnostic;
     if(!r||!r->app.in_game())return 0;observed=r;observed_setup=r->app.session.multiplayer_session;observed_player=r->app.session.local_player;
@@ -154,9 +155,9 @@ th08::u32 multiplayer_resource_trace_enable(th08::BrowserRuntime* r,th08::u32 st
     stored_bytes=0;dropped_frames=0;frozen=false;run_generation=r->app.session.netplay.Generation();
     recording_overflow=false;restore_mismatch=~th08::u32(0);restore_checks=0;restore_expected={};restore_actual={};return 1;
 }
-__attribute__((export_name("multiplayer_resource_trace_freeze")))
+EAGLER_WASM_EXPORT("multiplayer_resource_trace_freeze")
 th08::u32 multiplayer_resource_trace_freeze(th08::BrowserRuntime* r){using namespace th08::multiplayer::diagnostic;if(observed!=r||active)return 0;if(!frozen)freeze();return 1;}
-__attribute__((export_name("multiplayer_resource_trace_read")))
+EAGLER_WASM_EXPORT("multiplayer_resource_trace_read")
 const char* multiplayer_resource_trace_read(th08::BrowserRuntime* r,th08::u32 frame,th08::u32 detail){
     using namespace th08::multiplayer::diagnostic;
     static std::string text;std::ostringstream out;

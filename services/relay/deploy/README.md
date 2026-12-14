@@ -2,6 +2,12 @@
 
 本目录提供环境变量、Nginx 和 systemd 样例。Relay、昵称数据库和日志应放在静态网站目录之外。
 
+
+## th09 原生 UDP
+
+- 用 `EAGLER_NETPLAY_NATIVE_UDP_ADDRESS` 声明客户端访问的 IPv4 地址和 UDP 端口。内外端口不同的主机用 `EAGLER_NETPLAY_NATIVE_UDP_BIND_PORT` 指定监听端口，监听地址用 `EAGLER_NETPLAY_NATIVE_UDP_BIND`。
+- 双原生房间用现有 Swarm 控制地址和 `SWARM_ACCESS_TOKEN` 分配两份 UDP 转发授权。协调端无法使用时直接申请 Swarm，Swarm 分配失败时返回大厅。
+
 ## 准备
 
 1. 在仓库中运行 `npm ci && npm test`；生产环境建议用 `npm run package -- /path/to/new-relay-package` 生成独立发布目录。

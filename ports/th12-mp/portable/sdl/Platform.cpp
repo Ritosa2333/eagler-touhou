@@ -29,6 +29,10 @@ fs::path native_path(const std::string& value){return fs::path(std::u8string(rei
 std::string sdl_path(char* value){if(!value)return {};std::string out=value;SDL_free(value);return out;}
 }
 Paths& paths(){static Paths p;return p;}
+std::string Paths::language_file(const std::string& name)const{
+    const auto overlay=language.empty()?data_file("thcrap/th12"):language;
+    return overlay+"/"+name;
+}
 FILE* open_file(const std::string& path,const char* mode){
 #ifdef _WIN32
     std::wstring wide_mode;for(const char* p=mode;*p;++p)wide_mode+=wchar_t(*p);
@@ -41,8 +45,15 @@ void locate_data(int argc,char** argv){
     std::vector<std::string> candidates;std::string save;
     for(int i=1;i<argc;++i){
         const std::string arg=argv[i];
-        if(arg=="--data-dir"&&i+1<argc)candidates.push_back(argv[++i]);
-        else if(arg=="--save-dir"&&i+1<argc)save=argv[++i];
+        if((arg=="--data-dir"||arg=="--content")&&i+1<argc)candidates.push_back(argv[++i]);
+        else if((arg=="--save-dir"||arg=="--save")&&i+1<argc)save=argv[++i];
+        else if(arg=="--archive"&&i+1<argc)paths().archive=argv[++i];
+        else if(arg=="--music-dir"&&i+1<argc)paths().music=argv[++i];
+        else if(arg=="--language-pack"&&i+1<argc)paths().language=argv[++i];
+        else if((arg=="--touch-config"||arg=="--thprac-locale")&&i+1<argc)++i;
+#ifdef TH12_NATIVE_ROOM
+        else if((arg=="--room"||arg=="--replay"||arg=="--frame-times")&&i+1<argc)++i;
+#endif
         else if(!arg.empty()&&arg[0]!='-')candidates.push_back(arg);
     }
     if(const char* value=SDL_getenv("TH12_DATA_ROOT"))candidates.emplace_back(value);
@@ -58,7 +69,12 @@ void locate_data(int argc,char** argv){
 #ifdef __SWITCH__
     paths().save=save.empty()?paths().data:save;
 #else
-    paths().save=save.empty()?sdl_path(SDL_GetPrefPath("EaglerTouhou","th12")):save;
+#ifdef TH12_NATIVE_ROOM
+    constexpr char product[]="th12-mp";
+#else
+    constexpr char product[]="th12";
+#endif
+    paths().save=save.empty()?sdl_path(SDL_GetPrefPath("EaglerTouhou",product)):save;
     if(paths().save.empty())paths().save=".";
 #endif
     make_directory(paths().save);

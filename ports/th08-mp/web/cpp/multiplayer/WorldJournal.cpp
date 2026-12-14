@@ -2,7 +2,7 @@
 #include "../platform/BrowserRuntime.hpp"
 #include "../game/Presentation.hpp"
 #ifdef TH_MULTIPLAYER_FIXTURES
-#include <emscripten.h>
+#include "../platform/MonotonicClock.hpp"
 #endif
 
 namespace th08::multiplayer {
@@ -203,7 +203,7 @@ bool WorldJournal::BeginFrame(u32 frame,bool extend){
     if(replay_bytes(app->game.recording)+monitor_bytes(app->session.practice.key_monitor)>16*1024*1024)
         return Fail("owning state exceeds checkpoint budget");
 #ifdef TH_MULTIPLAYER_FIXTURES
-    const auto started=emscripten_get_now();
+    const auto started=monotonic_ms();
     double replay_elapsed=0;
 #endif
     if(!main.BeginFrame(frame,extend))return Fail("main frame order");
@@ -211,7 +211,7 @@ bool WorldJournal::BeginFrame(u32 frame,bool extend){
     if(extend)records.back().end=frame;
     else{
 #ifdef TH_MULTIPLAYER_FIXTURES
-        const auto replay_started=emscripten_get_now();
+        const auto replay_started=monotonic_ms();
 #endif
         Record record;
 #ifdef TH_MULTIPLAYER_FIXTURES
@@ -225,7 +225,7 @@ bool WorldJournal::BeginFrame(u32 frame,bool extend){
         else *record.practice_monitor=app->session.practice.key_monitor;
         records.push_back(std::move(record));
 #ifdef TH_MULTIPLAYER_FIXTURES
-        replay_elapsed=emscripten_get_now()-replay_started;diagnostic_capture_ms[4]+=replay_elapsed;
+        replay_elapsed=monotonic_ms()-replay_started;diagnostic_capture_ms[4]+=replay_elapsed;
 #endif
         for(const auto& block:blocks){
             const bool eager=block.mode==SnapshotMode::Always||
@@ -241,20 +241,20 @@ bool WorldJournal::BeginFrame(u32 frame,bool extend){
     if(!app->screen.capture_rollback(main,&app->game.screen))return Fail("screen callback ownership");
     if(!capture.Finish())return Fail("main capture failed");
 #ifdef TH_MULTIPLAYER_FIXTURES
-    diagnostic_capture_ms[0]+=emscripten_get_now()-started-replay_elapsed;
-    auto owner_started=emscripten_get_now();
+    diagnostic_capture_ms[0]+=monotonic_ms()-started-replay_elapsed;
+    auto owner_started=monotonic_ms();
 #endif
     if(!enemies.BeginFrame(frame,extend))return Fail("enemy ownership");
 #ifdef TH_MULTIPLAYER_FIXTURES
-    diagnostic_capture_ms[1]+=emscripten_get_now()-owner_started;owner_started=emscripten_get_now();
+    diagnostic_capture_ms[1]+=monotonic_ms()-owner_started;owner_started=monotonic_ms();
 #endif
     if(!pools.BeginFrame(frame,extend))return Fail("pool ownership");
 #ifdef TH_MULTIPLAYER_FIXTURES
-    diagnostic_capture_ms[2]+=emscripten_get_now()-owner_started;owner_started=emscripten_get_now();
+    diagnostic_capture_ms[2]+=monotonic_ms()-owner_started;owner_started=monotonic_ms();
 #endif
     if(!resources.BeginFrame(frame,extend))return Fail("resource ownership");
 #ifdef TH_MULTIPLAYER_FIXTURES
-    diagnostic_capture_ms[3]+=emscripten_get_now()-owner_started;
+    diagnostic_capture_ms[3]+=monotonic_ms()-owner_started;
 #endif
     return true;
 }

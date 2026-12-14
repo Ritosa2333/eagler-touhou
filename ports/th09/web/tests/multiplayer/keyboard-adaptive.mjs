@@ -9,7 +9,7 @@ const root=fileURLToPath(new URL('../../',import.meta.url)),common=resolve(root,
 const out=resolve(root,'artifacts/multiplayer-tests');mkdirSync(out,{recursive:true});
 const compiler=resolve(process.env.WASI_SDK_BIN||'D:/workspace/eagler/toolchains/wasi-sdk-34.0-x86_64-windows/bin','clang++.exe');
 const wasm=resolve(out,'keyboard-adaptive.wasm');
-const sources=[resolve(root,'tests/multiplayer/keyboard-adaptive.cpp'),...['NetplayCore','NetplayProtocol'].map(n=>resolve(common,'src/netplay',n+'.cpp'))];
+const sources=[resolve(root,'tests/multiplayer/keyboard-adaptive.cpp'),...['NetplayCore','NetplayProtocol'].map(n=>resolve(common,'core/netplay',n+'.cpp'))];
 const compile=spawnSync(compiler,['-std=c++17','-O2','-fno-exceptions','-fno-rtti','-I'+resolve(common,'include'),'-I'+resolve(root,'cpp/multiplayer'),'-Wl,-z,stack-size=1048576',...sources,'-o',wasm],{windowsHide:true,encoding:'utf8'});
 if(compile.status!==0)throw Error(compile.stderr||String(compile.error));
 const wasi=new WASI({version:'preview1',args:[],env:{},returnOnExit:true});

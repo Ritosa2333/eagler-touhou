@@ -1,3 +1,4 @@
+#include <eagler/wasm/Export.hpp>
 // Development entry points for the independent browser file platform.
 #include "FileSystem.hpp"
 #include <new>
@@ -26,7 +27,7 @@ struct Host final : browser::FileHost {
     u32 list(const char* directory,const char* pattern,u32 index,char* name,u32 capacity) override {return browser_list(directory,pattern,index,name,capacity);}
 } host;
 }
-#define FILE_EXPORT(name) extern "C" __attribute__((export_name(name)))
+#define FILE_EXPORT(name) extern "C" EAGLER_WASM_EXPORT(name)
 FILE_EXPORT("files_allocate") void* files_allocate(u32 length){return std::malloc(length);}
 FILE_EXPORT("files_free") void files_free(void* bytes){std::free(bytes);}
 FILE_EXPORT("files_create") browser::FileSystem* files_create(){auto* bytes=std::malloc(sizeof(browser::FileSystem));return bytes?new(bytes)browser::FileSystem(host):nullptr;}

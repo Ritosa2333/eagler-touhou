@@ -37,6 +37,6 @@ struct ReplayWriter final : ReplaySaveEnvironment {
     u32 write(const void* bytes,u32 length) override;
     void close_and_unlock() override;
     ReplayDate local_date(i32 timestamp) override;
-    i32 format(char* output,const char* format,const u32* arguments,u32 count) override;
+    i32 format(char* output,const char* format,const TextArgument* arguments,u32 count) override;
 };
 }

@@ -1,0 +1,43 @@
+--- a/ports/th10/portable/sdl/Renderer.cpp
++++ b/ports/th10/portable/sdl/Renderer.cpp
+@@ -341,6 +341,7 @@
+ #else
+ #ifdef __ANDROID__
+  if(present_trace)present_trace->before_swap();
++ glFinish(); // Experiment: finish GPU work before queueing the buffer.
+ #endif
+  const bool swapped=SDL_GL_SwapWindow(window);
+ #ifdef __ANDROID__
+--- a/native/android/app/src/main/java/com/touhouonline/touhouonline/GameActivity.java
++++ b/native/android/app/src/main/java/com/touhouonline/touhouonline/GameActivity.java
+@@ -29,6 +29,7 @@
+     private File preferenceFile;
+     private JSONObject launch;
+     private float presentationRate;
++    private static final String CADENCE_EXPERIMENT="gpu-finish";
+     private void requestPresentationRate(SurfaceHolder holder) {
+         if (Build.VERSION.SDK_INT >= 30 && holder.getSurface().isValid()) {
+             holder.getSurface().setFrameRate(presentationRate, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
+@@ -69,6 +70,7 @@
+         setResult(RESULT_CANCELED, new Intent().putExtra("gamePid", Process.myPid()));
+         try {
+             launch=new JSONObject(getIntent().getStringExtra("launch"));
++            launch.getJSONObject("preferences").put("frameLimit60Enabled",true);
+             if(!"th10".equals(launch.getString("game")))throw new IllegalArgumentException("Unsupported game");
+             preferenceFile=new File(launch.getString("uiState"));
+             configurePresentationRate();
+@@ -110,9 +112,11 @@
+                 }
+                 if (!unpaced) args.add("--paced");
+             }
+-            if (diagnostics != null && diagnostics.optBoolean("frameTimes")) {
+-                Collections.addAll(args, "--frame-times", new File(getFilesDir(), launch.getString("game")+"-frame-times.csv").getPath());
+-            }
++            File traceRoot=getExternalFilesDir("diagnostics");
++            if(traceRoot==null)traceRoot=getFilesDir();
++            File trace=new File(traceRoot,"th10-"+CADENCE_EXPERIMENT+"-"+System.currentTimeMillis()+".csv");
++            Collections.addAll(args,"--frame-times",trace.getPath());
++            android.util.Log.i("NativeGame","Cadence experiment "+CADENCE_EXPERIMENT+"; trace "+trace.getPath());
+             return args.toArray(new String[0]);
+         } catch (Exception error) {
+             throw new IllegalArgumentException("Invalid game launch snapshot", error);

@@ -26,7 +26,7 @@ inline void update(bool mode, bool open) {
     visible = mode && open;
 }
 inline void poll() {
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) && !defined(EAGLER_NATIVE_TOUCH)
     const int bits = EM_ASM_INT({
         const c = Module.eaglerControls;
         return (c?.thpracMobilePanelsEnabled === true ? 1 : 0) |

@@ -1,5 +1,9 @@
 # 各作源码检查
 
+在主仓库根目录运行 `node --test "tools/ports/common/*.test.mjs"`，核对跨作品的输入、练习、启动画面、磁盘音频、回滚和观战接入。这组测试需要完整检出作品及 Relay。
+
+th06、th07 的回滚存储基准共用 [同一份负载](../../common/testkit/rollback-journal-benchmark.cpp)。运行 `python tools/ports/benchmark-rollback-journal.py --before-ref <历史版本> --toolchain native`，选择 `wasm` 时通过 `EMSDK` 指定工具链。旧版从 Git 中读取，当前版直接编译共用层源码。两者用相同编译器轮换执行，结果衡量快照存储开销。
+
 普通版与多人版通过[同步基线和历史](../../docs/adaptation/port-sync.md)追踪来源与接收进度。`node tools/ports/sync.mjs status` 查看待同步提交，`log <game>` 阅读处理历史，`merge <game> --from <commit>` 预览 Git 三方合并。
 
 需要原生 ahead／behind 与分支合并时，使用 `project-history.py` 按原仓库来源投影目录历史。先在临时克隆验证内容树、祖先和同步往返；操作方法与已验证快照见上述文档。

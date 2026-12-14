@@ -1,0 +1,636 @@
+{
+  "workBudgetNs": 16670000,
+  "angle": "ANGLE 2.1.24801 914c97c116e0 D3D11",
+  "phaseEstimation": "Presentation measurements of at least 12 ms are logged on entry-buffer setup, glBlitFramebuffer and SDL_GL_SwapWindow. Match per-window log to active frame timing using call duration and monotonic time.",
+  "runs": [
+    {
+      "candidateSha256": "35dca1ada78e923b2a83ba0b60ddd6bfe9c838c1bde062227e957a7f68030f56",
+      "session": 1,
+      "route": "Local WebRTC room",
+      "seed": 1234,
+      "settings": {
+        "difficulty": 0,
+        "seats": 2,
+        "mode": "Rollback"
+      },
+      "stageTwoStarts": [
+        10933,
+        10933,
+        10933
+      ],
+      "timeline": {
+        "version": 1,
+        "run": "s9631fddea6ca18f0_b10a157b",
+        "revision": 734,
+        "min": 46,
+        "position": 11479,
+        "received": 12086,
+        "edge": 11996,
+        "target": 46,
+        "paused": false,
+        "seeking": false,
+        "following": false,
+        "ended": false,
+        "nodes": [
+          {
+            "id": 1,
+            "kind": "stage",
+            "frame": 46,
+            "stage": 1,
+            "bossSlots": 0
+          },
+          {
+            "id": 2,
+            "kind": "boss",
+            "frame": 3530,
+            "stage": 1,
+            "bossSlots": 1
+          },
+          {
+            "id": 3,
+            "kind": "boss",
+            "frame": 6605,
+            "stage": 1,
+            "bossSlots": 1
+          },
+          {
+            "id": 4,
+            "kind": "stage",
+            "frame": 10933,
+            "stage": 2,
+            "bossSlots": 0
+          }
+        ]
+      },
+      "activeStageTwoSamples": [
+        34,
+        34,
+        14
+      ],
+      "commonSamples": 14,
+      "agreedSamples": 14,
+      "mismatches": [],
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "defaultScale": true,
+      "renderScale": 1,
+      "archiveSha256": "552f4e017227d90064755fab5e692af6765cc239a7f6c025f9dfc855aaeb8206",
+      "archiveFrames": 12368,
+      "roles": {
+        "host": {
+          "1": {
+            "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445) | swap=0",
+            "activeSamples": 10510,
+            "atOrAboveBudget": 31,
+            "p99Ms": 10.8272,
+            "maxMs": 126.1838,
+            "peakFrame": {
+              "stage": 1,
+              "frame": 3171,
+              "confirmed": 3170,
+              "elapsed_ns": 55684747500,
+              "work_ns": 126183800,
+              "active_gameplay": 1,
+              "update_draw_ns": 3200300,
+              "present_ns": 121341200,
+              "audio_ns": 1638600,
+              "corrections": 68,
+              "resimulated": 135,
+              "calls": 1
+            },
+            "presentAtOrAboveBudget": 27,
+            "matchedPresentations": 27,
+            "dominantPhaseCounts": {
+              "setupNs": 0,
+              "copyNs": 0,
+              "swapNs": 27
+            },
+            "slowestMatched": [
+              {
+                "frame": 3171,
+                "presentNs": 121341200,
+                "workNs": 126183800,
+                "presentationOrdinal": 3313,
+                "setupNs": 4900,
+                "copyNs": 146200,
+                "swapNs": 120803000
+              },
+              {
+                "frame": 8978,
+                "presentNs": 103082700,
+                "workNs": 111217400,
+                "presentationOrdinal": 9066,
+                "setupNs": 11800,
+                "copyNs": 79700,
+                "swapNs": 102822700
+              },
+              {
+                "frame": 3432,
+                "presentNs": 83534100,
+                "workNs": 89888600,
+                "presentationOrdinal": 3569,
+                "setupNs": 9400,
+                "copyNs": 74300,
+                "swapNs": 83074600
+              },
+              {
+                "frame": 8986,
+                "presentNs": 70063600,
+                "workNs": 74531400,
+                "presentationOrdinal": 9069,
+                "setupNs": 6200,
+                "copyNs": 26900,
+                "swapNs": 69498700
+              }
+            ]
+          },
+          "2": {
+            "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445) | swap=0",
+            "activeSamples": 1285,
+            "atOrAboveBudget": 0,
+            "p99Ms": 7.9744,
+            "maxMs": 11.0844,
+            "peakFrame": {
+              "stage": 2,
+              "frame": 12338,
+              "confirmed": 12338,
+              "elapsed_ns": 208640388700,
+              "work_ns": 11084400,
+              "active_gameplay": 1,
+              "update_draw_ns": 8778900,
+              "present_ns": 2298200,
+              "audio_ns": 3500,
+              "corrections": 119,
+              "resimulated": 188,
+              "calls": 1
+            },
+            "presentAtOrAboveBudget": 0,
+            "matchedPresentations": 0,
+            "dominantPhaseCounts": {
+              "setupNs": 0,
+              "copyNs": 0,
+              "swapNs": 0
+            },
+            "slowestMatched": []
+          }
+        },
+        "guest": {
+          "1": {
+            "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445) | swap=0",
+            "activeSamples": 10501,
+            "atOrAboveBudget": 44,
+            "p99Ms": 11.3424,
+            "maxMs": 122.4159,
+            "peakFrame": {
+              "stage": 1,
+              "frame": 3530,
+              "confirmed": 3530,
+              "elapsed_ns": 61981016600,
+              "work_ns": 122415900,
+              "active_gameplay": 1,
+              "update_draw_ns": 81081300,
+              "present_ns": 40396200,
+              "audio_ns": 935800,
+              "corrections": 12,
+              "resimulated": 12,
+              "calls": 1
+            },
+            "presentAtOrAboveBudget": 35,
+            "matchedPresentations": 35,
+            "dominantPhaseCounts": {
+              "setupNs": 0,
+              "copyNs": 0,
+              "swapNs": 35
+            },
+            "slowestMatched": [
+              {
+                "frame": 8981,
+                "presentNs": 80297000,
+                "workNs": 85525400,
+                "presentationOrdinal": 9077,
+                "setupNs": 4700,
+                "copyNs": 20600,
+                "swapNs": 80061100
+              },
+              {
+                "frame": 5742,
+                "presentNs": 75238300,
+                "workNs": 80028700,
+                "presentationOrdinal": 5875,
+                "setupNs": 14000,
+                "copyNs": 106300,
+                "swapNs": 74783300
+              },
+              {
+                "frame": 8975,
+                "presentNs": 65185300,
+                "workNs": 68451900,
+                "presentationOrdinal": 9074,
+                "setupNs": 5800,
+                "copyNs": 25000,
+                "swapNs": 64892100
+              },
+              {
+                "frame": 8937,
+                "presentNs": 61274100,
+                "workNs": 70133500,
+                "presentationOrdinal": 9052,
+                "setupNs": 9600,
+                "copyNs": 51400,
+                "swapNs": 61093400
+              }
+            ]
+          },
+          "2": {
+            "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445) | swap=0",
+            "activeSamples": 1284,
+            "atOrAboveBudget": 0,
+            "p99Ms": 8.7933,
+            "maxMs": 11.0895,
+            "peakFrame": {
+              "stage": 2,
+              "frame": 12339,
+              "confirmed": 12338,
+              "elapsed_ns": 208943623900,
+              "work_ns": 11089500,
+              "active_gameplay": 1,
+              "update_draw_ns": 10094400,
+              "present_ns": 510100,
+              "audio_ns": 368500,
+              "corrections": 106,
+              "resimulated": 107,
+              "calls": 1
+            },
+            "presentAtOrAboveBudget": 0,
+            "matchedPresentations": 0,
+            "dominantPhaseCounts": {
+              "setupNs": 0,
+              "copyNs": 0,
+              "swapNs": 0
+            },
+            "slowestMatched": []
+          }
+        },
+        "spectator": {
+          "1": {
+            "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445) | swap=0",
+            "activeSamples": 10512,
+            "atOrAboveBudget": 35,
+            "p99Ms": 8.8277,
+            "maxMs": 92.4777,
+            "peakFrame": {
+              "stage": 1,
+              "frame": 2819,
+              "confirmed": 0,
+              "elapsed_ns": 60046595300,
+              "work_ns": 92477700,
+              "active_gameplay": 1,
+              "update_draw_ns": 4885600,
+              "present_ns": 85432900,
+              "audio_ns": 2154100,
+              "corrections": 0,
+              "resimulated": 0,
+              "calls": 1
+            },
+            "presentAtOrAboveBudget": 30,
+            "matchedPresentations": 30,
+            "dominantPhaseCounts": {
+              "setupNs": 0,
+              "copyNs": 0,
+              "swapNs": 30
+            },
+            "slowestMatched": [
+              {
+                "frame": 2819,
+                "presentNs": 85432900,
+                "workNs": 92477700,
+                "presentationOrdinal": 3560,
+                "setupNs": 8800,
+                "copyNs": 32300,
+                "swapNs": 84913900
+              },
+              {
+                "frame": 8352,
+                "presentNs": 77171600,
+                "workNs": 78908200,
+                "presentationOrdinal": 9058,
+                "setupNs": 5100,
+                "copyNs": 30900,
+                "swapNs": 77016300
+              },
+              {
+                "frame": 8369,
+                "presentNs": 74022100,
+                "workNs": 79164200,
+                "presentationOrdinal": 9068,
+                "setupNs": 13300,
+                "copyNs": 87900,
+                "swapNs": 73519500
+              },
+              {
+                "frame": 4160,
+                "presentNs": 72977100,
+                "workNs": 79639200,
+                "presentationOrdinal": 4892,
+                "setupNs": 7100,
+                "copyNs": 68500,
+                "swapNs": 72362500
+              }
+            ]
+          },
+          "2": {
+            "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445) | swap=0",
+            "activeSamples": 471,
+            "atOrAboveBudget": 0,
+            "p99Ms": 6.9528,
+            "maxMs": 10.9764,
+            "peakFrame": {
+              "stage": 2,
+              "frame": 11092,
+              "confirmed": 0,
+              "elapsed_ns": 197930294900,
+              "work_ns": 10976400,
+              "active_gameplay": 1,
+              "update_draw_ns": 8908000,
+              "present_ns": 1907300,
+              "audio_ns": 158400,
+              "corrections": 0,
+              "resimulated": 0,
+              "calls": 1
+            },
+            "presentAtOrAboveBudget": 0,
+            "matchedPresentations": 0,
+            "dominantPhaseCounts": {
+              "setupNs": 0,
+              "copyNs": 0,
+              "swapNs": 0
+            },
+            "slowestMatched": []
+          }
+        }
+      }
+    },
+    {
+      "candidateSha256": "2e4fe45b55fd6fc2b3a841ac3ac407969e164f19ef0b9388e87bda54c30ac808",
+      "session": 1,
+      "route": "Local WebRTC room",
+      "seed": 1234,
+      "settings": {
+        "difficulty": 0,
+        "seats": 2,
+        "mode": "Rollback"
+      },
+      "stageTwoStarts": [
+        10933,
+        10933,
+        10933
+      ],
+      "timeline": {
+        "version": 1,
+        "run": "sd4fea3789b27acd1_d6d47b4c",
+        "revision": 736,
+        "min": 46,
+        "position": 11482,
+        "received": 12614,
+        "edge": 12524,
+        "target": 46,
+        "paused": false,
+        "seeking": false,
+        "following": false,
+        "ended": false,
+        "nodes": [
+          {
+            "id": 1,
+            "kind": "stage",
+            "frame": 46,
+            "stage": 1,
+            "bossSlots": 0
+          },
+          {
+            "id": 2,
+            "kind": "boss",
+            "frame": 3530,
+            "stage": 1,
+            "bossSlots": 1
+          },
+          {
+            "id": 3,
+            "kind": "boss",
+            "frame": 6605,
+            "stage": 1,
+            "bossSlots": 1
+          },
+          {
+            "id": 4,
+            "kind": "stage",
+            "frame": 10933,
+            "stage": 2,
+            "bossSlots": 0
+          }
+        ]
+      },
+      "activeStageTwoSamples": [
+        51,
+        51,
+        14
+      ],
+      "commonSamples": 14,
+      "agreedSamples": 14,
+      "mismatches": [],
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "defaultScale": true,
+      "renderScale": 1,
+      "archiveSha256": "c85d42e0ba8f5b7e167c1bf1588193d3704fc9a488f644652e2a38ff0d79d4df",
+      "archiveFrames": 12937,
+      "roles": {
+        "host": {
+          "1": {
+            "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0) Direct3D11 vs_5_0 ps_5_0, D3D11-32.0.15.8129) | swap=0",
+            "activeSamples": 10568,
+            "atOrAboveBudget": 4,
+            "p99Ms": 10.8139,
+            "maxMs": 34.5434,
+            "peakFrame": {
+              "stage": 1,
+              "frame": 3530,
+              "confirmed": 3530,
+              "elapsed_ns": 61533365300,
+              "work_ns": 34543400,
+              "active_gameplay": 1,
+              "update_draw_ns": 28681600,
+              "present_ns": 5172600,
+              "audio_ns": 686000,
+              "corrections": 0,
+              "resimulated": 0,
+              "calls": 1
+            },
+            "presentAtOrAboveBudget": 0,
+            "matchedPresentations": 0,
+            "dominantPhaseCounts": {
+              "setupNs": 0,
+              "copyNs": 0,
+              "swapNs": 0
+            },
+            "slowestMatched": []
+          },
+          "2": {
+            "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0) Direct3D11 vs_5_0 ps_5_0, D3D11-32.0.15.8129) | swap=0",
+            "activeSamples": 1854,
+            "atOrAboveBudget": 0,
+            "p99Ms": 8.6125,
+            "maxMs": 10.3345,
+            "peakFrame": {
+              "stage": 2,
+              "frame": 11911,
+              "confirmed": 11911,
+              "elapsed_ns": 201381288300,
+              "work_ns": 10334500,
+              "active_gameplay": 1,
+              "update_draw_ns": 5454300,
+              "present_ns": 3509500,
+              "audio_ns": 1366200,
+              "corrections": 45,
+              "resimulated": 46,
+              "calls": 1
+            },
+            "presentAtOrAboveBudget": 0,
+            "matchedPresentations": 0,
+            "dominantPhaseCounts": {
+              "setupNs": 0,
+              "copyNs": 0,
+              "swapNs": 0
+            },
+            "slowestMatched": []
+          }
+        },
+        "guest": {
+          "1": {
+            "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0) Direct3D11 vs_5_0 ps_5_0, D3D11-32.0.15.8129) | swap=0",
+            "activeSamples": 10568,
+            "atOrAboveBudget": 6,
+            "p99Ms": 10.9319,
+            "maxMs": 35.65,
+            "peakFrame": {
+              "stage": 1,
+              "frame": 3530,
+              "confirmed": 3529,
+              "elapsed_ns": 61685382300,
+              "work_ns": 35650000,
+              "active_gameplay": 1,
+              "update_draw_ns": 28173000,
+              "present_ns": 7235600,
+              "audio_ns": 238700,
+              "corrections": 60,
+              "resimulated": 80,
+              "calls": 1
+            },
+            "presentAtOrAboveBudget": 0,
+            "matchedPresentations": 0,
+            "dominantPhaseCounts": {
+              "setupNs": 0,
+              "copyNs": 0,
+              "swapNs": 0
+            },
+            "slowestMatched": []
+          },
+          "2": {
+            "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0) Direct3D11 vs_5_0 ps_5_0, D3D11-32.0.15.8129) | swap=0",
+            "activeSamples": 1853,
+            "atOrAboveBudget": 0,
+            "p99Ms": 9.6679,
+            "maxMs": 12.1744,
+            "peakFrame": {
+              "stage": 2,
+              "frame": 12645,
+              "confirmed": 12644,
+              "elapsed_ns": 213771381200,
+              "work_ns": 12174400,
+              "active_gameplay": 1,
+              "update_draw_ns": 5469600,
+              "present_ns": 5994300,
+              "audio_ns": 626700,
+              "corrections": 175,
+              "resimulated": 195,
+              "calls": 1
+            },
+            "presentAtOrAboveBudget": 0,
+            "matchedPresentations": 0,
+            "dominantPhaseCounts": {
+              "setupNs": 0,
+              "copyNs": 0,
+              "swapNs": 0
+            },
+            "slowestMatched": []
+          }
+        },
+        "spectator": {
+          "1": {
+            "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0) Direct3D11 vs_5_0 ps_5_0, D3D11-32.0.15.8129) | swap=0",
+            "activeSamples": 10566,
+            "atOrAboveBudget": 4,
+            "p99Ms": 8.9728,
+            "maxMs": 31.9538,
+            "peakFrame": {
+              "stage": 1,
+              "frame": 4271,
+              "confirmed": 0,
+              "elapsed_ns": 93194744900,
+              "work_ns": 31953800,
+              "active_gameplay": 1,
+              "update_draw_ns": 25555300,
+              "present_ns": 5252800,
+              "audio_ns": 1141100,
+              "corrections": 0,
+              "resimulated": 0,
+              "calls": 1
+            },
+            "presentAtOrAboveBudget": 0,
+            "matchedPresentations": 0,
+            "dominantPhaseCounts": {
+              "setupNs": 0,
+              "copyNs": 0,
+              "swapNs": 0
+            },
+            "slowestMatched": []
+          },
+          "2": {
+            "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0) Direct3D11 vs_5_0 ps_5_0, D3D11-32.0.15.8129) | swap=0",
+            "activeSamples": 494,
+            "atOrAboveBudget": 0,
+            "p99Ms": 7.5026,
+            "maxMs": 8.9871,
+            "peakFrame": {
+              "stage": 2,
+              "frame": 11365,
+              "confirmed": 0,
+              "elapsed_ns": 211446211500,
+              "work_ns": 8987100,
+              "active_gameplay": 1,
+              "update_draw_ns": 4860900,
+              "present_ns": 2929500,
+              "audio_ns": 1192300,
+              "corrections": 0,
+              "resimulated": 0,
+              "calls": 1
+            },
+            "presentAtOrAboveBudget": 0,
+            "matchedPresentations": 0,
+            "dominantPhaseCounts": {
+              "setupNs": 0,
+              "copyNs": 0,
+              "swapNs": 0
+            },
+            "slowestMatched": []
+          }
+        }
+      }
+    }
+  ]
+}

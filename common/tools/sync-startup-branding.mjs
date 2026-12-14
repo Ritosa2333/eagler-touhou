@@ -5,7 +5,9 @@ const module=readFileSync(new URL('startup-branding.mjs',base),'utf8').replaceAl
 const generated='// Generated from eagler-common/browser/startup-branding.mjs and startup-wordmark.svg.\n'+
   'const STARTUP_WORDMARK='+JSON.stringify(svg)+';\n'+module;
 const args=process.argv.slice(2),check=args.includes('--check');
-for(const path of args.filter(a=>a!=='--check')){
+const targets=args.filter(a=>a!=='--check');
+if(!targets.length)throw Error('Provide at least one startup module or shell');
+for(const path of targets){
   const before=readFileSync(path,'utf8').replaceAll('\r\n','\n');
   let after=generated;
   if(path.endsWith('.html')){

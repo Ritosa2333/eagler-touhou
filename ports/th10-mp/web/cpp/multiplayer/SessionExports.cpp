@@ -1,3 +1,4 @@
+#include <eagler/wasm/Export.hpp>
 #include "../platform/Application.hpp"
 #include "../platform/CameraMathCache.hpp"
 #include <eagler/netplay/NetplayProtocol.hpp>
@@ -8,7 +9,7 @@
 #include <cstring>
 
 using namespace th10;
-extern "C" __attribute__((export_name("sdl_room_return"))) u32 sdl_room_return(browser::Application* app){
+extern "C" EAGLER_WASM_EXPORT("sdl_room_return") u32 sdl_room_return(browser::Application* app){
     if(!app||app->error||!app->startup)return 0;
     const bool recreateTitle=app->stopped&&app->title;
     app->engine.rollback_state=nullptr;app->engine.netplay_frame=Netplay::INVALID_FRAME;
@@ -284,8 +285,8 @@ u32 hash_stage(const Stage* stage){
     if(!stage)return 0;u32 hash=hash_value(*stage);
     if(stage->object_animations&&stage->file&&stage->file->primitive_count>0)
         hash=hash_bytes(stage->object_animations,std::size_t(stage->file->primitive_count)*sizeof(AnmVm),hash);
-    if(stage->objects&&stage->file)for(i32 i=0;i<stage->file->object_count;++i)
-        if(stage->objects[i])hash=hash_value(stage->objects[i]->flags,hash);
+    if(stage->object_offsets&&stage->file)for(i32 i=0;i<stage->file->object_count;++i)
+        if(stage->object(i))hash=hash_value(stage->object(i)->flags,hash);
     return hash;
 }
 void normalize_timer(Timer& timer){timer.rate=nullptr;}
@@ -417,15 +418,15 @@ u32 hash_ecl_stack_portable(const EclContext& context,const EclProgram* program,
     const i32 top=std::clamp(context.stack.top,0,4096);
     const i32 frameBase=std::clamp(context.stack.frame_base,0,top);
     hash=hash_value(top,hash);hash=hash_value(frameBase,hash);
-    bool returnPointer[1024]{};
-    // A call saves [time, instruction] immediately before the callee's frame
+    bool returnReference[1024]{};
+    // A call saves [time, instruction reference] before the callee's frame
     // base. The previous frame base lives four bytes before that caller top.
-    // Mark only these structurally known pointer slots; local integer values
-    // which happen to resemble Wasm addresses stay ordinary data.
+    // Resolve only structurally identified return slots. Local integer values
+    // that happen to equal resource offsets stay ordinary data.
     i32 base=frameBase;
     for(u32 depth=0;depth<64&&base>=8&&base<=top;++depth){
-        const i32 pointerOffset=base-4;
-        if((pointerOffset&3)==0)returnPointer[pointerOffset/4]=true;
+        const i32 referenceOffset=base-4;
+        if((referenceOffset&3)==0)returnReference[referenceOffset/4]=true;
         if(base<12)break;
         i32 previous=0;std::memcpy(&previous,context.stack.data+base-12,4);
         if(previous<=0||previous>=base)break;
@@ -434,10 +435,10 @@ u32 hash_ecl_stack_portable(const EclContext& context,const EclProgram* program,
     i32 offset=0;
     for(;offset+4<=top;offset+=4){
         u32 word=0;std::memcpy(&word,context.stack.data+offset,4);
-        if(returnPointer[offset/4]){
+        if(returnReference[offset/4]){
             hash=hash_value(u32(0xec100001u),hash);
             hash=hash_ecl_instruction_portable(
-                program,reinterpret_cast<const EclInstruction*>(std::uintptr_t(word)),hash);
+                program,program?reinterpret_cast<const EclInstruction*>(program->resolve(word,sizeof(EclInstruction))):nullptr,hash);
         }else hash=hash_value(word,hash);
     }
     if(offset<top)hash=hash_bytes(context.stack.data+offset,std::size_t(top-offset),hash);
@@ -574,7 +575,7 @@ bool decode_frame_input(const u32* row,Netplay::FrameInput& input){
     return std::isfinite(input.x)&&std::isfinite(input.y);
 }
 }
-extern "C" __attribute__((export_name("multiplayer_commit_inputs")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_commit_inputs")
 u32 multiplayer_commit_inputs(browser::Application* app,const u32* words,u32 count){
     if(!app||app->stopped||!app->state.multiplayer_session.configured||!words||
        count!=app->state.multiplayer_session.playerCount*5)return 0;
@@ -587,7 +588,7 @@ u32 multiplayer_commit_inputs(browser::Application* app,const u32* words,u32 cou
     }
     return multiplayer::InputLanes::Commit(app->state.input_lanes,inputs,seats)?1:0;
 }
-extern "C" __attribute__((export_name("multiplayer_configure")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_configure")
 u32 multiplayer_configure(browser::Application* app,const u32* words,u32 count){
     if(!app||app->stopped)return 0;
     const bool preview=app->room_preview&&app->value.screen==4&&app->title&&!app->title->loading&&
@@ -601,12 +602,12 @@ u32 multiplayer_configure(browser::Application* app,const u32* words,u32 count){
     app->room_preview=false;app->state.inactive_frames=app->state.demo_index=0;
     app->state.multiplayer_session=next;return 1;
 }
-extern "C" __attribute__((export_name("multiplayer_contract")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_contract")
 u32 multiplayer_contract(browser::Application* app){
     if(!app||!app->state.multiplayer_session.configured)return 0;
     return multiplayer::GameplayContract(app->state.multiplayer_session);
 }
-extern "C" __attribute__((export_name("multiplayer_session_build")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_session_build")
 u32 multiplayer_session_build(browser::Application* app,u32 phase,u8* out,u32 capacity){
     if(!app||!app->state.netplay_runtime.Configured()||app->state.netplay_runtime.Spectator()||
        (phase!=1&&phase!=2))return 0;
@@ -616,7 +617,7 @@ u32 multiplayer_session_build(browser::Application* app,u32 phase,u8* out,u32 ca
     if(!Netplay::EncodeSessionPacket(packet,&wire)||wire.size()>capacity||(!out&&!wire.empty()))return 0;
     if(!wire.empty())std::memcpy(out,wire.data(),wire.size());return u32(wire.size());
 }
-extern "C" __attribute__((export_name("multiplayer_session_apply")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_session_apply")
 u32 multiplayer_session_apply(browser::Application* app,const u8* bytes,u32 size){
     if(!app||!app->state.netplay_runtime.Configured()||app->state.netplay_runtime.Spectator()||
        !bytes||!size)return 0;
@@ -624,17 +625,17 @@ u32 multiplayer_session_apply(browser::Application* app,const u8* bytes,u32 size
     const auto result=app->state.netplay_runtime.ApplySession(packet);
     return result==Netplay::SessionPacketResult::Accepted||result==Netplay::SessionPacketResult::Duplicate?1:0;
 }
-extern "C" __attribute__((export_name("multiplayer_session_mark_ready")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_session_mark_ready")
 u32 multiplayer_session_mark_ready(browser::Application* app){
     if(!app||!app->state.netplay_runtime.Configured()||app->state.netplay_runtime.Spectator()||
        !app->state.netplay_runtime.CanSendReady())return 0;
     app->state.netplay_runtime.MarkLocalReady();return 1;
 }
-extern "C" __attribute__((export_name("multiplayer_session_can_start")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_session_can_start")
 u32 multiplayer_session_can_start(browser::Application* app){
     return app&&app->state.netplay_runtime.CanStart()?1:0;
 }
-extern "C" __attribute__((export_name("multiplayer_submit_remote")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_submit_remote")
 u32 multiplayer_submit_remote(browser::Application* app,u32 player,u32 frame,
                               const u32* words,u32 count){
     if(!app||!app->state.netplay_runtime.Configured()||count!=5||
@@ -645,14 +646,14 @@ u32 multiplayer_submit_remote(browser::Application* app,u32 player,u32 frame,
         static_cast<std::uint8_t>(player),frame,input);
     return static_cast<u32>(result)+1;
 }
-extern "C" __attribute__((export_name("multiplayer_capture_local")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_capture_local")
 u32 multiplayer_capture_local(browser::Application* app,u32 frame,const u32* words,u32 count){
     if(!app||app->stopped||count!=5||!app->state.netplay_runtime.CanCapture()||
        frame!=app->state.netplay_runtime.NextFrame())return 0;
     Netplay::FrameInput input{};if(!decode_frame_input(words,input))return 0;
     return app->state.netplay_runtime.CaptureLocal(frame,input)?1:0;
 }
-extern "C" __attribute__((export_name("multiplayer_lifecycle_status")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_lifecycle_status")
 const i32* multiplayer_lifecycle_status(browser::Application* app){
     static i32 words[12]{};std::fill(words,words+12,0);if(!app)return words;
     words[0]=1;words[1]=app->value.screen;words[2]=app->value.pending_screen;
@@ -666,7 +667,7 @@ const i32* multiplayer_lifecycle_status(browser::Application* app){
     words[11]=app->input.player_profiles[0].input.raw_repeat;
     return words;
 }
-extern "C" __attribute__((export_name("multiplayer_spectator_load_debug")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_spectator_load_debug")
 const i32* multiplayer_spectator_load_debug(browser::Application* app){
     static i32 words[29]{};std::fill(words,words+29,0);if(!app)return words;
     words[0]=app->error;
@@ -686,10 +687,10 @@ const i32* multiplayer_spectator_load_debug(browser::Application* app){
     words[22]=world->actors.spell!=nullptr;words[23]=world->state.replay!=nullptr;
     return words;
 }
-extern "C" __attribute__((export_name("multiplayer_calibration_status")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_calibration_status")
 const u32* multiplayer_calibration_status(browser::Application* app){static u32 empty[32]{};
     return app?app->state.netplay_runtime.CalibrationStatus():empty;}
-extern "C" __attribute__((export_name("multiplayer_netplay_status")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_netplay_status")
 const i32* multiplayer_netplay_status(browser::Application* app){
     static i32 words[11]{};std::fill(words,words+11,0);if(!app)return words;
     auto& runtime=app->state.netplay_runtime;
@@ -705,7 +706,7 @@ const i32* multiplayer_netplay_status(browser::Application* app){
     words[10]=app->world&&app->world->actors.session?1:0;
     return words;
 }
-extern "C" __attribute__((export_name("multiplayer_smoothness_status")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_smoothness_status")
 const i32* multiplayer_smoothness_status(browser::Application* app){
     // Host-owned observations only: no journal writes, clock updates, input
     // consumption, or semantic hashes in the presentation callback probe.
@@ -723,7 +724,7 @@ const i32* multiplayer_smoothness_status(browser::Application* app){
     words[9]=runtime.HasLocalCapture(runtime.NextFrame())?1:0;
     return words;
 }
-extern "C" __attribute__((export_name("multiplayer_projection_cache_status")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_projection_cache_status")
 const double* multiplayer_projection_cache_status(browser::Application* app){
     // Read only after the measured run: derived whole-world-lifetime counters.
     static double words[5]{};std::fill(words,words+5,0);words[0]=1;
@@ -733,16 +734,16 @@ const double* multiplayer_projection_cache_status(browser::Application* app){
     words[3]=double(count.evictions);words[4]=double(count.fallbacks);
     return words;
 }
-extern "C" __attribute__((export_name("multiplayer_camera_math_cache_set_enabled")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_camera_math_cache_set_enabled")
 u32 multiplayer_camera_math_cache_set_enabled(u32 enabled){
     return browser::camera_math_cache().set_enabled(enabled!=0)?1u:0u;
 }
-extern "C" __attribute__((export_name("multiplayer_camera_math_cache_set_verify_every")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_camera_math_cache_set_verify_every")
 u32 multiplayer_camera_math_cache_set_verify_every(u32 every){
     auto& cache=browser::camera_math_cache();cache.set_verify_every(every);
     return cache.verify_every();
 }
-extern "C" __attribute__((export_name("multiplayer_camera_math_cache_status")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_camera_math_cache_status")
 const double* multiplayer_camera_math_cache_status(){
     // Fixed derived counters, sampled outside the measured callback hot path.
     // schema/enabled/supported/verifyEvery/invalidations, then two 7-word sets:
@@ -758,7 +759,7 @@ const double* multiplayer_camera_math_cache_status(){
     };
     copy(5,count.look_at);copy(12,count.perspective);return words;
 }
-extern "C" __attribute__((export_name("multiplayer_camera_math_cache_verification")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_camera_math_cache_verification")
 const u32* multiplayer_camera_math_cache_verification(u32 first_mismatch){
     // schema, serial lo/hi, function, keyWords, matched, output flags/errno,
     // 14 key words, then the cached and original full 16-word matrices.
@@ -774,19 +775,19 @@ const u32* multiplayer_camera_math_cache_verification(u32 first_mismatch){
     std::memcpy(words+24,&sample.cached,sizeof(sample.cached));
     std::memcpy(words+40,&sample.original,sizeof(sample.original));return words;
 }
-extern "C" __attribute__((export_name("multiplayer_packed_occupancy_scan_set_enabled")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_packed_occupancy_scan_set_enabled")
 u32 multiplayer_packed_occupancy_scan_set_enabled(u32 enabled){
     return multiplayer::RollbackState::SetPackedOccupancyScan(enabled!=0)?1u:0u;
 }
-extern "C" __attribute__((export_name("multiplayer_packed_occupancy_scan_status")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_packed_occupancy_scan_status")
 u32 multiplayer_packed_occupancy_scan_status(){
     return multiplayer::RollbackState::PackedOccupancyScanEnabled()?1u:0u;
 }
-extern "C" __attribute__((export_name("multiplayer_initial_capture_batch_set_enabled")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_initial_capture_batch_set_enabled")
 u32 multiplayer_initial_capture_batch_set_enabled(u32 enabled){
     return multiplayer::RollbackState::SetInitialCaptureBatch(enabled!=0)?1u:0u;
 }
-extern "C" __attribute__((export_name("multiplayer_initial_capture_batch_status")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_initial_capture_batch_status")
 const double* multiplayer_initial_capture_batch_status(browser::Application* app){
     // Fixed counters only; read outside the measured callback hot path.
     // schema/enabled/supported/open/pendingBlocks/pendingBytes, then
@@ -807,7 +808,7 @@ const double* multiplayer_initial_capture_batch_status(browser::Application* app
     words[12]=double(stats.batchImports);words[13]=double(stats.maxBlocksPerFlush);
     return words;
 }
-extern "C" __attribute__((export_name("multiplayer_canonical_hashes")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_canonical_hashes")
 const u32* multiplayer_canonical_hashes(browser::Application* app){
     static u32 words[44]{};std::fill(words,words+44,0);if(!app||!app->world)return words;
     auto& w=*app->world;u32 economy=hash_team_economy(app->state.team_economy);
@@ -909,7 +910,7 @@ const u32* multiplayer_canonical_hashes(browser::Application* app){
 //   occupied slot's BlockSize bytes at blocks + slot * sizeof(Storage), keeping
 //   its original slot index. Do not include alignment tails, remap slot order,
 //   normalize occupied values, or omit active slots from the raw comparison.
-extern "C" __attribute__((export_name("multiplayer_graph_storage")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_graph_storage")
 const u32* multiplayer_graph_storage(browser::Application* app){
     constexpr u32 headerWords=10,poolWords=10,poolCount=8;
     static u32 words[headerWords+poolWords*poolCount]{};
@@ -931,7 +932,7 @@ const u32* multiplayer_graph_storage(browser::Application* app){
     describe_graph_pool(words+headerWords+7*poolWords,8,world.rollback_game_effect_owners);
     return words;
 }
-extern "C" __attribute__((export_name("multiplayer_portable_hashes")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_portable_hashes")
 const u32* multiplayer_portable_hashes(browser::Application* app){
     // Pointer-independent spectator/cross-graph oracle. Keep the exact-layout
     // rollback oracle above unchanged: it intentionally catches local graph
@@ -1023,7 +1024,7 @@ u32 hash_stage_scene(const Stage* s){
         h=hash_anm_vm_portable(vm,h);
     };
     if(s->file)for(i32 i=0;i<s->file->object_count;++i){
-        const auto* object=s->objects[i];h=hash_value(object->id,h);h=hash_value(object->layer,h);
+        const auto* object=s->object(i);h=hash_value(object->id,h);h=hash_value(object->layer,h);
         h=hash_value(object->flags,h);
         for(auto* p=const_cast<StageObject*>(object)->primitives();p->type>=0;p=p->next()){
             h=hash_value(p->animation,h);vmHash(s->object_animations[p->animation]);
@@ -1121,12 +1122,12 @@ bool write_stage_scene_fields(const Stage& s,u32* out){
     // StageResources allocates primitive VM storage before restart initializes it.
     // Its raw bytes are not readable until an instruction PC has been installed.
     if(!initialized)return true;
-    if(!s.file||!s.objects||(s.file->primitive_count>0&&!s.object_animations))return false;
+    if(!s.file||!s.object_offsets||(s.file->primitive_count>0&&!s.object_animations))return false;
     u32 objectFlags=2166136261u,primitiveDescriptors=2166136261u;
     u32 primitiveVms=2166136261u,scriptVms=2166136261u,effectVms=2166136261u;
     u32 primitiveCount=0;
     for(i32 object=0;object<s.file->object_count;++object){
-        const auto* owner=s.objects[object];if(!owner)return false;
+        const auto* owner=s.object(object);if(!owner)return false;
         objectFlags=hash_value(u32(object),objectFlags);objectFlags=hash_value(owner->id,objectFlags);
         objectFlags=hash_value(owner->layer,objectFlags);objectFlags=hash_value(owner->flags,objectFlags);
         for(auto* primitive=const_cast<StageObject*>(owner)->primitives();primitive->type>=0;
@@ -1178,7 +1179,7 @@ u32 hash_screen_effects(browser::World& w){
     return h;
 }
 }
-extern "C" __attribute__((export_name("multiplayer_stage_scene_hashes")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_stage_scene_hashes")
 const u32* multiplayer_stage_scene_hashes(browser::Application* app){
     // Extend the cross-world oracle to the STD timeline and embedded VMs.
     // The existing twelve-word oracle remains independently checked.
@@ -1193,7 +1194,7 @@ const u32* multiplayer_stage_scene_hashes(browser::Application* app){
     }
     out[3]=h;out[4]=hash_screen_effects(w);return out;
 }
-extern "C" __attribute__((export_name("multiplayer_stage_scene_fields")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_stage_scene_fields")
 const u32* multiplayer_stage_scene_fields(browser::Application* app){
     // Diagnostic-only field groups; the existing canonical StageScene hash
     // remains the strict parity gate.
@@ -1210,7 +1211,7 @@ const u32* multiplayer_stage_scene_fields(browser::Application* app){
         words[0]=0;
     return words;
 }
-extern "C" __attribute__((export_name("multiplayer_enemy_debug")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_enemy_debug")
 const u32* multiplayer_enemy_debug(browser::Application* app){
     // Read-only diagnostic words for the first four fixed-pool enemies.  Keep
     // raw ANM handles beside gameplay fields so rollback tests can distinguish
@@ -1233,7 +1234,7 @@ const u32* multiplayer_enemy_debug(browser::Application* app){
     }
     words[80]=row;return words;
 }
-extern "C" __attribute__((export_name("multiplayer_ecl_context_debug")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_ecl_context_debug")
 const u32* multiplayer_ecl_context_debug(browser::Application* app){
     // Read-only, allocation-independent ECL timing diagnostics for the first
     // four active enemies. Instruction addresses are represented as an offset
@@ -1316,7 +1317,7 @@ const u32* multiplayer_ecl_context_debug(browser::Application* app){
     }
     words[224]=row;return words;
 }
-extern "C" __attribute__((export_name("multiplayer_spectator_parity_debug")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_spectator_parity_debug")
 const u32* multiplayer_spectator_parity_debug(browser::Application* app){
     // Narrow diagnostics for cross-graph spectator parity. Player state is
     // split into the same components used by the semantic hash; ANM list
@@ -1351,7 +1352,7 @@ const u32* multiplayer_spectator_parity_debug(browser::Application* app){
 }
 // Native Replay reconstructs timer sentinels and presentation owners. Visit
 // the actual gameplay fields shared by local Replay and streamed playback.
-extern "C" __attribute__((export_name("multiplayer_replay_gameplay_debug")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_replay_gameplay_debug")
 const u32* multiplayer_replay_gameplay_debug(browser::Application* app){
     static u32 out[108]{};std::fill(out,out+108,0u);out[0]=1;
     if(!app||!app->world)return out;const auto& w=*app->world;out[1]=w.player_count;
@@ -1376,7 +1377,7 @@ const u32* multiplayer_replay_gameplay_debug(browser::Application* app){
     out[98]=hash_value(w.cooperation);out[99]=hash_input_lanes(app->state.input_lanes);
     return out;
 }
-extern "C" __attribute__((export_name("multiplayer_spectator_options_debug")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_spectator_options_debug")
 const u32* multiplayer_spectator_options_debug(browser::Application* app){
     // Expose the authored option-follow state behind the player hash component.
     static u32 words[256]{};std::fill(words,words+256,0u);words[0]=1;
@@ -1399,7 +1400,7 @@ const u32* multiplayer_spectator_options_debug(browser::Application* app){
     }
     return words;
 }
-extern "C" __attribute__((export_name("multiplayer_spectator_entity_counts")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_spectator_entity_counts")
 const u32* multiplayer_spectator_entity_counts(browser::Application* app){
     static u32 words[8]{};std::fill(words,words+8,0u);words[0]=1;
     if(!app||!app->world)return words;
@@ -1416,7 +1417,7 @@ const u32* multiplayer_spectator_entity_counts(browser::Application* app){
     words[6]=u32(app->state.game.stage_frames);words[7]=u32(app->state.game.section_frames);
     return words;
 }
-extern "C" __attribute__((export_name("multiplayer_spectator_item_debug")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_spectator_item_debug")
 const u32* multiplayer_spectator_item_debug(browser::Application* app){
     // Header: schema, manager flags/state/count/cursor/faith count,
     // regular/faith active counts, row count, truncated rows. Each row names
@@ -1484,7 +1485,7 @@ const u32* multiplayer_spectator_item_debug(browser::Application* app){
     for(u32 i=0;i<2048;++i)emit(1,i,manager.faith[i],world.faith_item_owners[i]);
     words[8]=row;words[9]=truncated;return words;
 }
-extern "C" __attribute__((export_name("multiplayer_spectator_bullet_debug")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_spectator_bullet_debug")
 const u32* multiplayer_spectator_bullet_debug(browser::Application* app){
     // Header: schema, manager fields, cursor slot, last cancel position/size,
     // active count, live slot count, rows and truncation. Rows expose authored
@@ -1546,7 +1547,7 @@ const u32* multiplayer_spectator_bullet_debug(browser::Application* app){
     }
     words[8]=row;words[9]=truncated;return words;
 }
-extern "C" __attribute__((export_name("multiplayer_spectator_common_debug")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_spectator_common_debug")
 const u32* multiplayer_spectator_common_debug(browser::Application* app){
     static u32 words[7]{};std::fill(words,words+7,0u);words[0]=1;
     if(!app||!app->world||!app->world->common.value)return words;
@@ -1556,7 +1557,7 @@ const u32* multiplayer_spectator_common_debug(browser::Application* app){
     words[6]=common.text_count;
     return words;
 }
-extern "C" __attribute__((export_name("multiplayer_spectator_scores_debug")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_spectator_scores_debug")
 const u32* multiplayer_spectator_scores_debug(browser::Application* app){
     // Field-group hashes split canonical word 43 so score records and random
     // settings can be distinguished from their containing object identity.
@@ -1578,7 +1579,7 @@ const u32* multiplayer_spectator_scores_debug(browser::Application* app){
     }
     return words;
 }
-extern "C" __attribute__((export_name("multiplayer_spectator_anm_debug")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_spectator_anm_debug")
 const u32* multiplayer_spectator_anm_debug(browser::Application* app){
     // Stable resource/script/timer/position rows identify whether ANM hash
     // divergence is authored state or only process-local handles.
@@ -1613,7 +1614,7 @@ const u32* multiplayer_spectator_anm_debug(browser::Application* app){
     writeList(manager.registry.ui_head,header+capacity*rowWords,words[2]);
     return words;
 }
-extern "C" __attribute__((export_name("multiplayer_spectator_anm_fields")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_spectator_anm_fields")
 const u32* multiplayer_spectator_anm_fields(browser::Application* app){
     // Read-only named diagnostics. Keep the existing portable hash as the gate.
     constexpr u32 header=4,rowWords=80,capacity=128;
@@ -1658,7 +1659,7 @@ const u32* multiplayer_spectator_anm_fields(browser::Application* app){
     }
     return words;
 }
-extern "C" __attribute__((export_name("multiplayer_status")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_status")
 const i32* multiplayer_status(browser::Application* app){
     static i32 words[44];std::memset(words,0,sizeof(words));
     if(!app)return words;

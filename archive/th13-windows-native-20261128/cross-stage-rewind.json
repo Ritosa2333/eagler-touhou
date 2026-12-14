@@ -1,0 +1,125 @@
+{
+  "candidateSha256": "cf59633f8a25182f65374f7e50fb4816402acb05869f95226537000c1a1e989e",
+  "route": "rtc",
+  "mode": "Rollback",
+  "seed": 3301,
+  "stageTwoCheckpoint": 18869,
+  "firstObserverSampleInStageTwo": 18917,
+  "archive": {
+    "frames": 23073,
+    "chapters": 2,
+    "playerCount": 2,
+    "difficulty": 0,
+    "challenge": true,
+    "keepBullets": false,
+    "mode": 2,
+    "delay": 0,
+    "bytes": 555429,
+    "sha256": "0145aaf8e1e479ad888a040be0c0d7a14a3df4938ee1429f0a3606addea81e63"
+  },
+  "rewind": {
+    "pausedAt": 19118,
+    "target": 18818,
+    "reached": 18818
+  },
+  "returnToLive": {
+    "target": 39657,
+    "lastObservedPosition": 38652,
+    "confirmedInputReceived": 57779,
+    "following": false,
+    "testDeadlineSeconds": 300
+  },
+  "receivedStageNodes": [
+    {
+      "id": 1,
+      "kind": "stage",
+      "frame": 0,
+      "stage": 1,
+      "bossSlots": 0
+    },
+    {
+      "id": 2,
+      "kind": "stage",
+      "frame": 18869,
+      "stage": 2,
+      "bossSlots": 0
+    },
+    {
+      "id": 3,
+      "kind": "stage",
+      "frame": 45224,
+      "stage": 3,
+      "bossSlots": 0
+    }
+  ],
+  "exitCodes": [
+    0,
+    0,
+    0
+  ],
+  "workBudgetNs": 16670000,
+  "frameTimesByStage": {
+    "host": {
+      "1": {
+        "samples": 14547,
+        "atOrAboveBudget": 2094,
+        "mostlyPresentation": 2000,
+        "p99Ns": 124382000,
+        "maxNs": 499644300
+      },
+      "2": {
+        "samples": 23394,
+        "atOrAboveBudget": 2623,
+        "mostlyPresentation": 2519,
+        "p99Ns": 71249100,
+        "maxNs": 450014300
+      },
+      "3": {
+        "samples": 12162,
+        "atOrAboveBudget": 884,
+        "mostlyPresentation": 854,
+        "p99Ns": 41250200,
+        "maxNs": 165033400
+      }
+    },
+    "guest": {
+      "1": {
+        "samples": 14531,
+        "atOrAboveBudget": 2153,
+        "mostlyPresentation": 2054,
+        "p99Ns": 124575800,
+        "maxNs": 489642200
+      },
+      "2": {
+        "samples": 23360,
+        "atOrAboveBudget": 2629,
+        "mostlyPresentation": 2511,
+        "p99Ns": 72117100,
+        "maxNs": 425171200
+      },
+      "3": {
+        "samples": 12160,
+        "atOrAboveBudget": 909,
+        "mostlyPresentation": 883,
+        "p99Ns": 40647200,
+        "maxNs": 185977300
+      }
+    },
+    "spectator": {
+      "1": {
+        "samples": 15226,
+        "atOrAboveBudget": 1858,
+        "mostlyPresentation": 1721,
+        "p99Ns": 212565900,
+        "maxNs": 694345900
+      },
+      "2": {
+        "samples": 242,
+        "atOrAboveBudget": 9,
+        "mostlyPresentation": 8,
+        "p99Ns": 45876500,
+        "maxNs": 71602100
+      }
+    }
+  }
+}

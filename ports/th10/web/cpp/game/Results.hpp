@@ -39,8 +39,10 @@ struct Results {
     void draw_name(Vec3 position,ResultsDrawEnvironment& environment) const;
     i32 draw(ResultsDrawEnvironment& environment) const;
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(offsetof(Results,menu)==0x24 && offsetof(Results,keyboard)==0xfc);
 static_assert(offsetof(Results,previews)==0x1ec && offsetof(Results,name)==0x2b4 && sizeof(Results)==0x2c8);
+#endif
 struct ResultsEnvironment {
     GameEconomy* game;
     Gui** gui;

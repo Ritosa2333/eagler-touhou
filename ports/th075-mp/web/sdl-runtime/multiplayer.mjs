@@ -21,7 +21,7 @@ export function showReplaySavePrompt({core,baseline,onReturn}){
 }
 export function validateMultiplayerOptions(options){
   const o=options,url=new URL(o.netplayUrl,location.href),spectator=o.netplaySpectator===true;
-  if(!['ws:','wss:'].includes(url.protocol)||!/^th075mp-\d{4}$/.test(url.searchParams.get('room')||'')||
+  if(!['ws:','wss:'].includes(url.protocol)||!/^th075mp-[0-9]{4,8}$/.test(url.searchParams.get('room')||'')||
      !/^\d+$/.test(url.searchParams.get('run')||'')||o.netplayMode!=='lan'||o.netplayPlayerCount!==2||
      (!spectator&&!integer(o.netplayPlayer,0,1))||!integer(o.netplaySeed,0,65535)||!integer(o.netplayDifficulty,0,3)||
      ![0,1].includes(o.netplayAdonisMode)||(o.netplayAdonisMode===1?(o.netplayPredictionLimit??0)!==0:!integer(o.netplayPredictionLimit,1,8)||o.netplayInputDelayAuto||(o.netplayInputDelay??0)!==0)||!integer(o.netplayInputDelay??0,0,9)||

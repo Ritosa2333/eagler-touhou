@@ -8,7 +8,7 @@ struct PlayerBombObject {
     i32 state=0,frame=0;float speed=0,distance=0,angle=0;Vec3 position,history[32],velocity,acceleration;
     AnmVm animation[8];EffectState* effect=nullptr;Timer timer;DamageRegion *damage=nullptr,*cancel=nullptr;
 };
-static_assert(sizeof(PlayerBombObject)==0x16f0&&offsetof(PlayerBombObject,animation)==0x1b8&&offsetof(PlayerBombObject,damage)==0x16e8);
+static_assert(sizeof(void*)!=4||sizeof(PlayerBombObject)==0x16f0&&offsetof(PlayerBombObject,animation)==0x1b8&&offsetof(PlayerBombObject,damage)==0x16e8);
 struct PlayerBombObjects {PlayerBombObject objects[128];Vec3 origin;};
 struct PlayerBombStartActions {
     virtual ~PlayerBombStartActions()=default;

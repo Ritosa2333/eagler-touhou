@@ -136,8 +136,7 @@ bool NetplayRuntime::ConnectSpectator(const char* relay_url,
         error_ = "invalid spectator admission";
         return false;
     }
-    if (!transport_.ConnectSpectator(relay_url, spectator_id,
-                                     std::uint8_t(setup_.player_count), true)) {
+    if (!transport_.ConnectSpectator(relay_url, spectator_id, std::uint8_t(setup_.player_count), true)) {
         error_ = "spectator transport could not connect";
         return false;
     }
@@ -200,9 +199,7 @@ bool NetplayRuntime::PublishSpectator(std::uint32_t confirmed,
         [&](std::uint32_t frame, std::array<Netplay::FrameInput, 3>& out) {
             return core_.ConfirmedInputs(frame, &out);
         },
-        [&](const std::vector<std::uint8_t>& wire) {
-            return transport_.SendSpectator(wire.data(), wire.size());
-        },
+        [&](const std::vector<std::uint8_t>& wire) { return transport_.SendSpectator(wire.data(), wire.size()); },
         &failure);
     if (!published && !Netplay::SpectatorStagePublisher::Retryable(failure)) {
         publish_failed_ = true;
@@ -212,13 +209,10 @@ bool NetplayRuntime::PublishSpectator(std::uint32_t confirmed,
 }
 
 bool NetplayRuntime::FinishSpectator(std::uint32_t end_frame) {
-    if (!publish_started_ || publish_failed_ || spectator_ ||
-        setup_.local_player != 0)
-        return true;
-    const bool finished = stage_publisher_.Finish(
-        end_frame, [&](const std::vector<std::uint8_t>& wire) {
-            return transport_.SendSpectator(wire.data(), wire.size());
-        });
+    if (!publish_started_ || publish_failed_ || spectator_ || setup_.local_player != 0) return true;
+    const bool finished = stage_publisher_.Finish(end_frame, [&](const std::vector<std::uint8_t>& wire) {
+        return transport_.SendSpectator(wire.data(), wire.size());
+    });
     if (finished) {
         transport_.StopSpectators(true);
         publish_finished_ = true;
@@ -249,14 +243,10 @@ bool NetplayRuntime::DrainSpectator(std::uint64_t now_ms) {
     for (unsigned n = 0; n < 128 && transport_.Poll(&bytes); ++n) {
         if (Netplay::IsSpectatorStageEvent(bytes.data(), bytes.size())) {
             Netplay::SpectatorStageEvent event;
-            if (!Netplay::DecodeSpectatorStageEvent(bytes.data(), bytes.size(),
-                                                    &event) ||
-                event.game != SpectatorJournal::kGame ||
-                event.playerCount != setup_.player_count ||
-                event.sessionId != setup_.session_id ||
-                event.gameplayAbi != GameplayAbi(setup_) ||
-                (event.kind == Netplay::SpectatorEventKind::Checkpoint &&
-                 event.schema != SpectatorStageSchema) ||
+            if (!Netplay::DecodeSpectatorStageEvent(bytes.data(), bytes.size(), &event) ||
+                event.game != SpectatorJournal::kGame || event.playerCount != setup_.player_count ||
+                event.sessionId != setup_.session_id || event.gameplayAbi != GameplayAbi(setup_) ||
+                (event.kind == Netplay::SpectatorEventKind::Checkpoint && event.schema != SpectatorStageSchema) ||
                 !stage_playback_.Receive(event)) {
                 error_ = "invalid TH13 spectator stage stream";
                 return false;
@@ -268,8 +258,7 @@ bool NetplayRuntime::DrainSpectator(std::uint64_t now_ms) {
         }
         if (stage_received_) {
             Netplay::SpectatorFramePacket packet;
-            if (!Netplay::DecodeSpectatorFramePacket(bytes.data(), bytes.size(),
-                                                     &packet) ||
+            if (!Netplay::DecodeSpectatorFramePacket(bytes.data(), bytes.size(), &packet) ||
                 !stage_playback_.Receive(packet)) {
                 error_ = "invalid TH13 spectator input stream";
                 return false;
@@ -279,12 +268,9 @@ bool NetplayRuntime::DrainSpectator(std::uint64_t now_ms) {
         }
         Netplay::SpectatorFramePacket packet;
         if (spectator_frames_.size() >= 8192 ||
-            !Netplay::DecodeSpectatorFramePacket(bytes.data(), bytes.size(),
-                                                 &packet) ||
-            packet.sessionId != setup_.session_id ||
-            packet.gameplayAbi != GameplayAbi(setup_) ||
-            packet.playerCount != setup_.player_count ||
-            packet.frame != receive_frame_) {
+            !Netplay::DecodeSpectatorFramePacket(bytes.data(), bytes.size(), &packet) ||
+            packet.sessionId != setup_.session_id || packet.gameplayAbi != GameplayAbi(setup_) ||
+            packet.playerCount != setup_.player_count || packet.frame != receive_frame_) {
             error_ = "invalid TH13 spectator input stream";
             return false;
         }
@@ -320,24 +306,26 @@ bool NetplayRuntime::DrainSpectator(std::uint64_t now_ms) {
 bool NetplayRuntime::InputHistoryComplete() const {
     const auto simulated = core_.LastSimulatedFrame();
     const auto confirmed = core_.ConfirmedThroughAllRemotes();
-    return simulated != Netplay::INVALID_FRAME && confirmed != Netplay::INVALID_FRAME &&
-           confirmed >= simulated && !core_.HasRollbackRequest();
+    return simulated != Netplay::INVALID_FRAME && confirmed != Netplay::INVALID_FRAME && confirmed >= simulated &&
+           !core_.HasRollbackRequest();
 }
 
 void NetplayRuntime::NoteInputStarved() {
-    if (!configured_ || local_simulation_ || spectator_ || transport_lost_ ||
-        transport_.Recovering() || !(transport_.Disconnected() || transport_.Failed()))
+    if (!configured_ || local_simulation_ || spectator_ || transport_lost_ || transport_.Recovering() ||
+        !(transport_.Disconnected() || transport_.Failed()))
         return;
     transport_lost_ = true;
     error_ = transport_.Failed() ? "TH13 gameplay transport failed" : "TH13 gameplay transport disconnected";
 }
 
 bool NetplayRuntime::Pump(bool world_ready, std::uint64_t now_ms, bool expects_input) {
+#ifdef TH13_NATIVE_ROOM
+    if (configured_ && !local_simulation_) transport_.Pump();
+#endif
     if (!configured_) return true;
     if (digest_mismatch_ || transport_lost_) return false;
     if (spectator_) return DrainSpectator(now_ms);
-    if (!local_simulation_ && !transport_.Recovering() &&
-        (transport_.Disconnected() || transport_.Failed())) {
+    if (!local_simulation_ && !transport_.Recovering() && (transport_.Disconnected() || transport_.Failed())) {
         if (world_ready && !transport_.Failed() && InputHistoryComplete()) return true;
         error_ = transport_.Failed() ? "TH13 gameplay transport failed" : "TH13 gameplay transport disconnected";
         return false;
@@ -365,6 +353,9 @@ bool NetplayRuntime::Pump(bool world_ready, std::uint64_t now_ms, bool expects_i
 
 bool NetplayRuntime::PumpTerminal(std::uint64_t now_ms) {
     if (!configured_ || local_simulation_ || spectator_) return true;
+#ifdef TH13_NATIVE_ROOM
+    transport_.Pump();
+#endif
     const auto terminal = core_.LastSimulatedFrame();
     if (terminal == Netplay::INVALID_FRAME) {
         if (transport_.Disconnected() || transport_.Failed()) return true;
@@ -383,10 +374,10 @@ bool NetplayRuntime::PumpTerminal(std::uint64_t now_ms) {
             if (!channel_.Retire(core_, terminal, now_ms)) return false;
             terminal_release_ms_ = now_ms + kTerminalLingerMs;
         }
-    } else if (channel_.Retiring() && !channel_.PumpRetirement(now_ms)) return false;
+    } else if (channel_.Retiring() && !channel_.PumpRetirement(now_ms))
+        return false;
     const bool retired = terminal_release_ms_ && now_ms >= terminal_release_ms_;
-    if (!terminal_released_ &&
-        ((retired && SpectatorsSettled()) || now_ms - terminal_started_ms_ >= kTerminalTailMs))
+    if (!terminal_released_ && ((retired && SpectatorsSettled()) || now_ms - terminal_started_ms_ >= kTerminalTailMs))
         ReleaseTerminalTransport();
     return true;
 }
@@ -397,9 +388,7 @@ void NetplayRuntime::ReleaseTerminalTransport() {
     transport_.ReleaseRelayPresence();
 }
 
-bool NetplayRuntime::Capture(std::uint32_t capture_frame,
-                             const Netplay::FrameInput& input,
-                             std::uint64_t now_ms) {
+bool NetplayRuntime::Capture(std::uint32_t capture_frame, const Netplay::FrameInput& input, std::uint64_t now_ms) {
     if (!configured_) {
         error_ = "capture before configure";
         return false;
@@ -408,8 +397,7 @@ bool NetplayRuntime::Capture(std::uint32_t capture_frame,
         error_ = "input schedule rejected the capture frame";
         return false;
     }
-    if (channel_.Active() &&
-        !channel_.LocalCaptured(core_, capture_frame, now_ms)) {
+    if (channel_.Active() && !channel_.LocalCaptured(core_, capture_frame, now_ms)) {
         error_ = channel_.ErrorText();
         return false;
     }
@@ -429,10 +417,8 @@ bool NetplayRuntime::BeginCorrection(std::uint32_t first) {
 }
 
 bool NetplayRuntime::RestartCorrection(std::uint32_t first) {
-    if (!configured_ || !(CanStart() || local_simulation_) || !Correcting() ||
-        first != core_.RollbackFrame() || first >= next_frame_ ||
-        next_frame_ > correction_end_ ||
-        correction_end_ - first > setup_.prediction_limit)
+    if (!configured_ || !(CanStart() || local_simulation_) || !Correcting() || first != core_.RollbackFrame() ||
+        first >= next_frame_ || next_frame_ > correction_end_ || correction_end_ - first > setup_.prediction_limit)
         return false;
     if (!core_.RewindSimulationTo(first)) return false;
     next_frame_ = first;
@@ -440,8 +426,7 @@ bool NetplayRuntime::RestartCorrection(std::uint32_t first) {
 }
 
 bool NetplayRuntime::EndCorrection() {
-    if (!Correcting() || core_.HasRollbackRequest() || next_frame_ != correction_end_)
-        return false;
+    if (!Correcting() || core_.HasRollbackRequest() || next_frame_ != correction_end_) return false;
     correction_end_ = Netplay::INVALID_FRAME;
     return true;
 }
@@ -506,8 +491,7 @@ void NetplayRuntime::MarkDesync(std::uint32_t frame) {
 
 const char* NetplayRuntime::Error() const {
     if (!error_.empty()) return error_.c_str();
-    if (channel_.Error() != Netplay::SessionChannel::Failure::None)
-        return channel_.ErrorText();
+    if (channel_.Error() != Netplay::SessionChannel::Failure::None) return channel_.ErrorText();
     if (transport_.Failed()) return "transport failed";
     if (transport_.Disconnected()) return "transport disconnected";
     return "";

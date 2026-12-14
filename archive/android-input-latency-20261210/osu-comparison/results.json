@@ -1,0 +1,217 @@
+{
+  "device": "TYH212U Android 11 / landscape 2400x1080",
+  "osuCommit": "078f5a226368e62fd2974f8eb167303b41d71cab",
+  "osuApkSha256": "864fdf9164cca15f3bde257d7ea55f049be0d3352fb130d09b2fb160f1dd1f30",
+  "th10ApkSha256": "f36989fbbcdb56771a8e20004012913bdf46340ae60cbd692cc0b3371f8461dd",
+  "percentiles": [
+    "median",
+    "nearest-rank p95",
+    "maximum"
+  ],
+  "results": [
+    {
+      "case": "osu60b",
+      "hz": 60,
+      "n": 21,
+      "inputMs": [
+        61.791626,
+        78.761201,
+        84.636277
+      ],
+      "intervalMs": [
+        16.6587495,
+        16.697385,
+        33.318039
+      ],
+      "intervalCount": 510,
+      "longIntervals": 1
+    },
+    {
+      "case": "osu60repeat",
+      "hz": 60,
+      "n": 21,
+      "inputMs": [
+        45.11774,
+        58.315739,
+        61.076815
+      ],
+      "intervalMs": [
+        16.6588075,
+        16.739885,
+        50.008192
+      ],
+      "intervalCount": 488,
+      "longIntervals": 15
+    },
+    {
+      "case": "osu90",
+      "hz": 90,
+      "n": 21,
+      "inputMs": [
+        41.045882,
+        44.476885,
+        44.75919
+      ],
+      "intervalMs": [
+        11.121346,
+        11.1575,
+        22.262384
+      ],
+      "intervalCount": 753,
+      "longIntervals": 6
+    },
+    {
+      "case": "osu90repeat",
+      "hz": 90,
+      "n": 21,
+      "inputMs": [
+        41.53268,
+        44.543985,
+        46.170413
+      ],
+      "intervalMs": [
+        11.120769,
+        11.156038,
+        22.320384
+      ],
+      "intervalCount": 749,
+      "longIntervals": 11
+    },
+    {
+      "case": "osuSync60b",
+      "hz": 60,
+      "n": 21,
+      "inputMs": [
+        77.435033,
+        86.855344,
+        87.019301
+      ],
+      "intervalMs": [
+        16.658577,
+        16.674846,
+        16.751038
+      ],
+      "intervalCount": 512,
+      "longIntervals": 0
+    },
+    {
+      "case": "osuSync90",
+      "hz": 90,
+      "n": 21,
+      "inputMs": [
+        52.506792,
+        55.921526,
+        67.310024
+      ],
+      "intervalMs": [
+        11.121116,
+        11.138077,
+        22.234
+      ],
+      "intervalCount": 759,
+      "longIntervals": 1
+    },
+    {
+      "case": "osuUnlimited60",
+      "hz": 60,
+      "n": 21,
+      "inputMs": [
+        43.751853,
+        53.229931,
+        57.240317
+      ],
+      "intervalMs": [
+        16.658423,
+        16.682923,
+        49.982077
+      ],
+      "intervalCount": 501,
+      "longIntervals": 9
+    },
+    {
+      "case": "osuUnlimited90",
+      "hz": 90,
+      "n": 21,
+      "inputMs": [
+        40.462534,
+        43.867807,
+        66.387458
+      ],
+      "intervalMs": [
+        11.120885,
+        11.142846,
+        22.28827
+      ],
+      "intervalCount": 748,
+      "longIntervals": 10
+    },
+    {
+      "case": "fresh-osu60",
+      "hz": 60,
+      "n": 21,
+      "inputMs": [
+        36.938894,
+        44.763823,
+        44.842895
+      ],
+      "intervalMs": [
+        16.6587115,
+        16.687,
+        16.938115
+      ],
+      "intervalCount": 494,
+      "longIntervals": 0
+    },
+    {
+      "case": "fresh-osu60-second",
+      "hz": 60,
+      "n": 21,
+      "inputMs": [
+        37.988857,
+        44.582122,
+        45.02978
+      ],
+      "intervalMs": [
+        16.658346,
+        16.687347,
+        33.286577
+      ],
+      "intervalCount": 493,
+      "longIntervals": 1
+    },
+    {
+      "case": "fresh-osu60-third",
+      "hz": 60,
+      "n": 21,
+      "inputMs": [
+        37.408258,
+        44.454797,
+        44.665563
+      ],
+      "intervalMs": [
+        16.658192,
+        16.678885,
+        16.8715
+      ],
+      "intervalCount": 494,
+      "longIntervals": 0
+    },
+    {
+      "case": "fresh-osu90",
+      "hz": 90,
+      "n": 21,
+      "inputMs": [
+        31.310719,
+        40.836989,
+        42.83572
+      ],
+      "intervalMs": [
+        11.120942,
+        11.147846,
+        11.464539
+      ],
+      "intervalCount": 740,
+      "longIntervals": 0
+    }
+  ]
+}

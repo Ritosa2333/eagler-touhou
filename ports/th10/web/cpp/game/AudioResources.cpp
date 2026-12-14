@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "AudioResources.hpp"
 namespace th10 {
 u32 AudioResources::start_worker(const MusicFormat& format){
@@ -6,7 +7,7 @@ u32 AudioResources::start_worker(const MusicFormat& format){
     const u32 chunk=((format.sample_rate*alignment)<<2)>>4;
     manager.notification_event=environment.create_event();
     manager.music_thread=environment.create_worker(*environment.worker_argument,&manager.music_thread_id);
-    if(!alignment)__builtin_trap();return chunk-chunk%alignment;
+    if(!alignment)eagler::compiler::Trap();return chunk-chunk%alignment;
 }
 i32 AudioResources::start_file_music(const char* filename){
     auto& m=manager;auto& env=environment;std::strcpy(m.music_filename,filename);

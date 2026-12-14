@@ -28,11 +28,11 @@ i32 GameSession::update(GameSessionEnvironment& env){
         env.restart_stage();
         if(*env.previous_stage){env.fade_previous_stage();env.fade_in_stage();session_flags|=0x800;registry.interrupt((*env.gui)->notification,1);}
         else{
-            activate_objects(env);if(!(game.flags&0x20))env.play_music((*env.current_stage)->reserved_024,true);
+            activate_objects(env);if(!(game.flags&0x20))env.play_music((*env.current_stage)->stage_track,true);
             registry.interrupt(*env.intro_animation,1);registry.interrupt(*env.loading_animation,1);*env.loading_animation=0;
         }
     }else if(elapsed.current==30&&(session_flags&0x800)){
-        activate_objects(env);env.music_command((*env.display_flags&0x10)?4:3);env.play_music((*env.current_stage)->reserved_024,false);
+        activate_objects(env);env.music_command((*env.display_flags&0x10)?4:3);env.play_music((*env.current_stage)->stage_track,false);
         registry.interrupt(*env.loading_animation,1);*env.loading_animation=0;reset_timer(env.rate);
     }
     if(*env.previous_stage&&((*env.previous_stage)->draw_flags&8))env.delete_stage(*env.previous_stage);

@@ -1,6 +1,8 @@
+import {roomHudFiles,roomHudModule} from '../../../common/tools/web-room-hud.mjs';
 // Freeze code and the CP932 map. Retail DATA, music and shared fonts stay in Package Store.
 import {readFileSync,writeFileSync,mkdirSync,existsSync,readdirSync} from 'node:fs';
 import {resolve,dirname,relative} from 'node:path';
+import {cp932Map} from "../../../common/tools/cp932.mjs";
 import {createHash} from 'node:crypto';
 const root=resolve(import.meta.dirname,'..'),game='th17';
 const multiplayer=true;
@@ -22,7 +24,8 @@ for(const {name} of WebAssembly.Module.exports(new WebAssembly.Module(wasm)))
  if(/^(?:application_|th17_probe|audit_|presentation_lab_)/.test(name)||(!roomBenchmark&&name.startsWith('th17_room_benchmark_')))throw Error('Diagnostic export in production: '+name);
 const mappingPath='fonts/cp932.bin';
 const browserHelpers=['direct-input-bridge.mjs','local-replay.mjs','local-replay-native.mjs','spectator-playback.mjs'];
-const names=['th17.html','manifest.json','gpu-timing.mjs','shell.mjs','managed.css','keyboard.mjs','directory-keyboard.mjs','th17.mjs','th17.wasm','resources.json',mappingPath,...browserHelpers];
+const hudFiles=roomHudFiles(resolve(root,'../../common'));
+const names=[...hudFiles.keys(),'th17.html','manifest.json','gpu-timing.mjs','shell.mjs','managed.css','keyboard.mjs','directory-keyboard.mjs','th17.mjs','th17.wasm','resources.json',mappingPath,...browserHelpers];
 const allowed=new Set([...names,'runtime-files.json']);
 function walk(dir){return existsSync(dir)?readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(resolve(dir,e.name)):[resolve(dir,e.name)]):[];}
 for(const file of walk(out))if(!allowed.has(relative(out,file).replaceAll('\\','/')))throw Error('Unexpected Runtime file: '+file);
@@ -31,6 +34,7 @@ const shellRoot=resolve(root,'web/sdl-runtime');
 put('th17.html',readFileSync(resolve(shellRoot,'managed.html'),'utf8').replace('<head>','<head><meta name="eagler-data-provider" content="retail-memory">').replace('src="managed.mjs"','src="shell.mjs"'));
 const version='1.0.14-eagler-'+build.sha256.slice(0,12);
 const marker="/*TH17_BUILD_INFO*/{version:'development-incomplete',completeGame:false}";
+for(const [name,source] of hudFiles)put(name,roomHudModule(source));
 const shell=readFileSync(resolve(shellRoot,'shell.mjs'),'utf8');
 if(!shell.includes(marker))throw Error('Missing build-info marker');
 put('shell.mjs',shell.replace(marker,JSON.stringify({version,completeGame:true})));
@@ -38,12 +42,7 @@ for(const name of ['gpu-timing.mjs','managed.css','keyboard.mjs','directory-keyb
 for(const name of browserHelpers)put(name,readFileSync(resolve(root,'../../common/browser',name)));
 const loader=readFileSync(resolve(buildRoot,'th17.mjs'));
 put('th17.mjs',loader);put('th17.wasm',wasm);
-const decoder=new TextDecoder('shift_jis'),mapping=Buffer.alloc(131072);
-for(let code=0;code<65536;++code){
- const bytes=code<256?Uint8Array.of(code):Uint8Array.of(code>>8,code&255);
- const value=decoder.decode(bytes);
- mapping.writeUInt16LE(value.length===1&&value!=='�'?value.charCodeAt(0):0x30fb,code*2);
-}
+const mapping=cp932Map();
 put(mappingPath,mapping);
 const resources=[{path:'/'+mappingPath,url:'./'+mappingPath,bytes:mapping.length}];
 put('resources.json',JSON.stringify({schema:'eagler-sdl-resources/1',game,resources},null,2)+'\n');

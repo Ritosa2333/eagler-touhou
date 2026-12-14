@@ -17,5 +17,5 @@ struct SpellState {
     void end_player_announcement(){spell_vms[6].pendingInterrupt=1;spell_vms[10].pendingInterrupt=2;}
     void end_enemy_announcement(){spell_vms[7].pendingInterrupt=1;spell_vms[11].pendingInterrupt=2;if(!(spell_flags&1024))spell_vms[13].pendingInterrupt=2;}
 };
-static_assert(sizeof(SpellState)==0x2640&&offsetof(SpellState,spell_effect)==0xf4&&offsetof(SpellState,spell_vms)==0x120&&offsetof(SpellState,spell_capture_bonus)==0x2638);
+static_assert(sizeof(void*)!=4||sizeof(SpellState)==0x2640&&offsetof(SpellState,spell_effect)==0xf4&&offsetof(SpellState,spell_vms)==0x120&&offsetof(SpellState,spell_capture_bonus)==0x2638);
 }

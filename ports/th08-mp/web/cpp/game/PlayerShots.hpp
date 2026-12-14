@@ -11,7 +11,7 @@ struct PlayerShot {
     u8 focused=0,reserved46d=0;i16 animation_index=0;u8 gauge_bonus=0,reserved471[3]{};
     ShotUpdate update=ShotUpdate::None;ShotDraw draw=ShotDraw::None;ShotHit hit=ShotHit::None;const ShotDefinition* definition=nullptr;
 };
-static_assert(sizeof(PlayerShot)==0x484&&offsetof(PlayerShot,timer)==0x454&&offsetof(PlayerShot,definition)==0x480);
+static_assert(sizeof(void*)!=4||sizeof(PlayerShot)==0x484&&offsetof(PlayerShot,timer)==0x454&&offsetof(PlayerShot,definition)==0x480);
 struct PlayerLaserSlot {Timer timer;PlayerShot* shot=nullptr;};
 struct PlayerShotsState {
     PlayerShot shots[128];PlayerLaserSlot lasers[3];const ShotDefinition* laser_definitions[3]{};

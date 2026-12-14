@@ -4,6 +4,7 @@ import {readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync} from 'n
 import {resolve, dirname, relative, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
+import {roomHudFiles,roomHudModule} from '../../../common/tools/web-room-hud.mjs';
 import {validateProductionBuild} from './production-build.mjs';
 
 const GAME = 'th11';
@@ -138,6 +139,7 @@ export function packageEagler({
         throw Error('Runtime shell is missing a unique multiplayer factory marker.');
       add(name, shell.replace(marker, '/*TH11_BUILD_INFO*/' +
         JSON.stringify({version: build.version, completeGame: true, multiplayer}))
+        .replace('/*TH11_ROOM_HUD*/null', multiplayer ? "(await import('./room-hud-bridge.mjs')).createRoomHudBridge" : 'null')
         .replace(factory, value => multiplayer ? value.replace('/*TH11_MULTIPLAYER_FACTORY*/', '') : 'null;'));
     } else copy(resolve(shellRoot, name), name);
   }
@@ -149,6 +151,7 @@ export function packageEagler({
   copy(inputBridge,'direct-input-bridge.mjs');
   if (multiplayer) {
     copy(resolve(root, 'portable/browser/multiplayer-replay.mjs'), 'multiplayer-replay.mjs');
+    for (const [name,source] of roomHudFiles(commonRoot)) add(name,roomHudModule(source));
     const calibration = resolve(commonRoot, 'browser/adonis-calibration.mjs');
     const expected = build.runtimeSourceFiles?.['adonis-calibration.mjs'];
     if (!SHA256.test(expected || '') || sha256(readFileSync(calibration)) !== expected)

@@ -1,0 +1,36 @@
+{
+  "schema": "eagler-touhou/native-touch/1",
+  "profiles": {
+    "portrait": {
+      "controls": {
+        "fire": {},
+        "thpracTab": {},
+        "function": {},
+        "focus": {},
+        "joystick": {},
+        "restart": {},
+        "bomb": {},
+        "escape": {},
+        "thpracMenu": {}
+      }
+    },
+    "landscape": {
+      "controls": {
+        "fire": {},
+        "thpracTab": {},
+        "function": {},
+        "focus": {},
+        "joystick": {},
+        "restart": {},
+        "bomb": {},
+        "escape": {},
+        "thpracMenu": {}
+      }
+    }
+  },
+  "options": {
+    "touchMovementMode": "joystick",
+    "thpracTouchControlsEnabled": true
+  },
+  "fontPrefix": "native/assets/fonts/touch-sc"
+}

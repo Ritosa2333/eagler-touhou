@@ -1016,7 +1016,7 @@
       "game": "th05",
       "variant": "multiplayer",
       "directory": "ports/th05-mp",
-      "sourceDigest": "8ebdaed59171bb049a32b13963bbd8b07f67e9e2dddd3eceef35a52d2dbda4db",
+      "sourceDigest": "d60b4e7a5bdea452625e86941cd9c907b3a761975002918294ac902254242493",
       "sourceSelection": "build-entrypoint",
       "dependencies": [],
       "translationUnits": 96,
@@ -1097,9 +1097,9 @@
             "INPUT-04"
           ],
           "files": [
-            "../../common/src/netplay/NetplayCore.cpp",
-            "../../common/src/netplay/NetplayProtocol.cpp",
-            "../../common/src/netplay/RollbackJournal.cpp",
+            "../../common/core/netplay/NetplayCore.cpp",
+            "../../common/core/netplay/NetplayProtocol.cpp",
+            "../../common/core/netplay/RollbackJournal.cpp",
             "Game/Coop/Coop.cpp",
             "Game/Coop/WorldRollback.cpp",
             "Game/ED/Ending.cpp",
@@ -1198,6 +1198,13 @@
         },
         {
           "id": "held-touch-continuity",
+          "excludeGames": [
+            "th01",
+            "th02",
+            "th03",
+            "th04",
+            "thsss"
+          ],
           "level": "module",
           "complete": false,
           "checks": [
@@ -1210,6 +1217,13 @@
         },
         {
           "id": "immediate-sfx-routing",
+          "excludeGames": [
+            "th01",
+            "th02",
+            "th03",
+            "th04",
+            "thsss"
+          ],
           "level": "source-contract",
           "complete": false,
           "checks": [

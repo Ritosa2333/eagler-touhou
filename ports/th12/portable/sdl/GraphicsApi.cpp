@@ -2,6 +2,18 @@
 #include "GraphicsApi.hpp"
 #include <SDL3/SDL.h>
 namespace th12host::gles {
+#if defined(EAGLER_NATIVE_TOUCH) && !defined(__ANDROID__)
+PFNGLACTIVETEXTUREPROC ActiveTexture=nullptr;
+PFNGLBLENDEQUATIONPROC BlendEquation=nullptr;
+PFNGLBLENDEQUATIONSEPARATEPROC BlendEquationSeparate=nullptr;
+PFNGLBLENDFUNCSEPARATEPROC BlendFuncSeparate=nullptr;
+PFNGLDETACHSHADERPROC DetachShader=nullptr;
+PFNGLDRAWELEMENTSPROC DrawElements=nullptr;
+PFNGLGETATTRIBLOCATIONPROC GetAttribLocation=nullptr;
+PFNGLGETINTEGERVPROC GetIntegerv=nullptr;
+PFNGLISENABLEDPROC IsEnabled=nullptr;
+PFNGLUNIFORMMATRIX4FVPROC UniformMatrix4fv=nullptr;
+#endif
 PFNGLATTACHSHADERPROC AttachShader=nullptr;
 PFNGLBINDBUFFERPROC BindBuffer=nullptr;
 PFNGLBINDFRAMEBUFFERPROC BindFramebuffer=nullptr;
@@ -55,6 +67,28 @@ PFNGLUSEPROGRAMPROC UseProgram=nullptr;
 PFNGLVERTEXATTRIBPOINTERPROC VertexAttribPointer=nullptr;
 PFNGLVIEWPORTPROC Viewport=nullptr;
 bool load(std::string& error){
+#if defined(EAGLER_NATIVE_TOUCH) && !defined(__ANDROID__)
+    ActiveTexture=reinterpret_cast<PFNGLACTIVETEXTUREPROC>(SDL_GL_GetProcAddress("glActiveTexture"));
+    if(!ActiveTexture){error="Missing GL entry point: glActiveTexture";return false;}
+    BlendEquation=reinterpret_cast<PFNGLBLENDEQUATIONPROC>(SDL_GL_GetProcAddress("glBlendEquation"));
+    if(!BlendEquation){error="Missing GL entry point: glBlendEquation";return false;}
+    BlendEquationSeparate=reinterpret_cast<PFNGLBLENDEQUATIONSEPARATEPROC>(SDL_GL_GetProcAddress("glBlendEquationSeparate"));
+    if(!BlendEquationSeparate){error="Missing GL entry point: glBlendEquationSeparate";return false;}
+    BlendFuncSeparate=reinterpret_cast<PFNGLBLENDFUNCSEPARATEPROC>(SDL_GL_GetProcAddress("glBlendFuncSeparate"));
+    if(!BlendFuncSeparate){error="Missing GL entry point: glBlendFuncSeparate";return false;}
+    DetachShader=reinterpret_cast<PFNGLDETACHSHADERPROC>(SDL_GL_GetProcAddress("glDetachShader"));
+    if(!DetachShader){error="Missing GL entry point: glDetachShader";return false;}
+    DrawElements=reinterpret_cast<PFNGLDRAWELEMENTSPROC>(SDL_GL_GetProcAddress("glDrawElements"));
+    if(!DrawElements){error="Missing GL entry point: glDrawElements";return false;}
+    GetAttribLocation=reinterpret_cast<PFNGLGETATTRIBLOCATIONPROC>(SDL_GL_GetProcAddress("glGetAttribLocation"));
+    if(!GetAttribLocation){error="Missing GL entry point: glGetAttribLocation";return false;}
+    GetIntegerv=reinterpret_cast<PFNGLGETINTEGERVPROC>(SDL_GL_GetProcAddress("glGetIntegerv"));
+    if(!GetIntegerv){error="Missing GL entry point: glGetIntegerv";return false;}
+    IsEnabled=reinterpret_cast<PFNGLISENABLEDPROC>(SDL_GL_GetProcAddress("glIsEnabled"));
+    if(!IsEnabled){error="Missing GL entry point: glIsEnabled";return false;}
+    UniformMatrix4fv=reinterpret_cast<PFNGLUNIFORMMATRIX4FVPROC>(SDL_GL_GetProcAddress("glUniformMatrix4fv"));
+    if(!UniformMatrix4fv){error="Missing GL entry point: glUniformMatrix4fv";return false;}
+#endif
 #ifdef __EMSCRIPTEN__
     AttachShader=&::glAttachShader;
 #else

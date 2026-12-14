@@ -14,5 +14,7 @@ struct WindowCreationEnvironment {
     virtual void sleep(u32 milliseconds)=0;
 };
 struct WindowCreation {WindowCreationEnvironment& environment;i32 create(u32 instance);};
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(WindowClass)==40);
+#endif
 }

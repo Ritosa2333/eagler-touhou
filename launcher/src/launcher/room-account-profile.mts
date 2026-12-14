@@ -1,7 +1,7 @@
-import {COMPETITIONS} from '../contracts/competition.mjs';
-import {parseTh09AccountSummary, type Th09AccountSummary} from './th09-room-stats.mjs';
+import {COMPETITIONS, type RoomAccountProfile} from '../contracts/competition.mjs';
+import {parseTh09AccountSummary} from './th09-room-stats.mjs';
 
-export type RoomAccountProfile = Readonly<{username: string; avatar?: string; competitions?:Partial<Record<keyof typeof COMPETITIONS,Th09AccountSummary>>;th09?: Th09AccountSummary}>;
+export type {RoomAccountProfile};
 
 export function parseRoomAccountProfile(value: unknown): RoomAccountProfile | undefined {
   if (!value || typeof value !== 'object') return;

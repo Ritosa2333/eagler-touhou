@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
+import {once} from 'node:events';
 import net from 'node:net';
+import {createSocket} from 'node:dgram';
 import {setTimeout as delay} from 'node:timers/promises';
 import {WebSocket, WebSocketServer} from 'ws';
 import {createNat4CandidateExchange, readNat4PortSteps} from '../src/nat4-candidates.mjs';
@@ -242,14 +244,15 @@ const swarmUrl = 'turn:swarm.example.test:3478?transport=udp';
 const control = new WebSocketServer({host:'127.0.0.1', port:0});
 let refuseSwarmGrant = false;
 let swarmAllocations = 0;
+let nativeAllocations = false;
 await new Promise(resolve => control.once('listening', resolve));
 control.on('connection', ws => ws.once('message', raw => {
   const {data} = JSON.parse(raw);
   if (data.n === 'new_naive_udp_relay') {
     ++swarmAllocations;
-    assert.equal(data.p.worker_id, 12);
+    if (!nativeAllocations) assert.equal(data.p.worker_id, 12);
     assert.equal(data.p.access_token, 'integration-swarm-access-token');
-    ws.send(JSON.stringify({event:'result', data:{i:data.i, r:refuseSwarmGrant ? null : {relay_addr:'198.51.100.2:35000', relay_code:0}}}));
+    ws.send(JSON.stringify({event:'result', data:{i:data.i, r:refuseSwarmGrant ? null : {relay_addr:`198.51.100.2:${nativeAllocations ? 35000 + swarmAllocations : 35000}`, relay_code:0}}}));
     return;
   }
   assert.equal(data.n, 'list_workers');
@@ -257,6 +260,10 @@ control.on('connection', ws => ws.once('message', raw => {
     {id:0, ip:addresses[0], active_at:Date.now()}, {id:12, ip:addresses[1], active_at:Date.now()},
   ]}}));
 }));
+const temporaryUdp = createSocket('udp4');
+await new Promise(resolve => temporaryUdp.bind(0, '127.0.0.1', resolve));
+const nativeUdpAddress = temporaryUdp.address();
+await new Promise(resolve => temporaryUdp.close(resolve));
 const relay = spawn(process.execPath, ['src/netplay-relay.mjs'], {
   windowsHide: true,
   env: {
@@ -264,6 +271,7 @@ const relay = spawn(process.execPath, ['src/netplay-relay.mjs'], {
     EAGLER_NETPLAY_RELAY_HOST: '127.0.0.1',
     EAGLER_NETPLAY_RELAY_PORT: String(port),
     EAGLER_NETPLAY_RTC_TIMEOUT_MS: '4500',
+    EAGLER_NETPLAY_NATIVE_UDP_ADDRESS: `127.0.0.1:${nativeUdpAddress.port}`,
     EAGLER_NETPLAY_MAX_ROOMS_PER_IP: '4',
     EAGLER_NETPLAY_LOBBY_RECONNECT_GRACE_MS: '1000',
     EAGLER_NETPLAY_TH09_SPECTATOR_TIMELINE: '1',
@@ -298,7 +306,7 @@ async function connect(seat, query, address = addresses[seat]) {
   sockets.push(ws);
   const received = [];
   ws.on('message', data => received.push(JSON.parse(data)));
-  await until(() => ws.readyState === WebSocket.OPEN);
+  await once(ws, 'open', {signal:AbortSignal.timeout(5000)});
   return {
     ws,
     received,
@@ -323,7 +331,7 @@ try {
   assert.equal(host.state().seats[1].preferSwarm, undefined);
   host.send({type: 'resource-progress', status: 'ready', stage: 'runtime', percent: 100, nativeRuntime: true});
   await until(() => guest.state()?.seats[0]?.preferSwarm);
-  host.send({type: 'set-ready', ready: true, nativeRuntime: true, runtimeGeneration: generation});
+  host.send({type: 'set-ready', ready: true, nativeRuntime: false, runtimeGeneration: generation});
   guest.send({type: 'set-ready', ready: true, nativeRuntime: true, runtimeGeneration: generation});
   await until(() => host.state()?.seats.slice(0, 2).every(seat => seat?.ready));
   await until(() => host.state()?.swarmWorkers?.length === 2);
@@ -382,7 +390,7 @@ try {
   await until(() => swarmAllocations === 1);
   const mixedSignal = mixed + '&run=1&players=2&signal=1&runtimeGeneration=' + generation;
   const webSignal = await connect(1, mixedSignal + '&player=1&member=private_web');
-  const desktopSignal = await connect(0, mixedSignal + '&player=0&member=private_desktop');
+  const desktopSignal = await connect(0, mixedSignal + '&player=0&member=private_desktop&nativeUdp=1');
   const desktopPeers = await until(() => desktopSignal.received.find(message => message.type === 'peers'));
   const webPeers = await until(() => webSignal.received.find(message => message.type === 'peers'));
   assert.equal(swarmAllocations, 1, 'signaling reuses the port requested at room start');
@@ -644,6 +652,16 @@ try {
     const signal = await Promise.all([0,1].map(seat => connect(seat,
       query + '&run=1&players=2&signal=1&rtcStartup=1&player=' + seat + '&member=web_member_' + seat +
       '&runtimeGeneration=' + generation + (modernPair || seat === 0 ? '&rtcTurnOnDemand=1' : ''), webAddresses[seat])));
+    if (nativeSeats === 2) {
+      for (const peer of signal) {
+        const route = await until(() => peer.received.find(message => message.type === 'route'));
+        assert.equal(route.mode, 'failed');
+        assert.match(route.reason, /must support the native UDP transport/);
+        assert.ok(!peer.received.some(message => ['peers','signal','rtc-startup'].includes(message.type)));
+      }
+      for (const {ws} of [...signal,...web]) ws.terminate();
+      continue;
+    }
     for (const peer of signal) {
       const peers = await until(() => peer.received.find(message => message.type === 'peers'));
       assert.equal(peers.onDemandTurn === true,modernPair);
@@ -695,6 +713,112 @@ try {
   }
   const replacement = await connect(0, 'room=th09mp-replacement&lobby=replacement_host&member=replacement_key');
   await until(() => replacement.state());
+
+  refuseSwarmGrant = false;
+  nativeAllocations = true;
+  for (const [product, fallback] of ['th09mp', 'th10mp'].flatMap(product => [[product, false], [product, true]])) {
+    const beforeNativeRooms = swarmAllocations;
+    const roomName = `room=${product}-native-udp-${fallback ? 'fallback' : 'direct'}`;
+    const network = [`192.0.2.${fallback ? 111 : 110}`, `198.51.100.${fallback ? 111 : 110}`];
+    const lobby = await Promise.all([0, 1].map(seat => connect(seat,
+      `${roomName}&lobby=native_client_${seat}&member=native_member_${seat}`, network[seat])));
+    const udpSockets = [];
+    let players = [];
+    try {
+      lobby.forEach((peer, seat) => peer.send({type:'take-seat',seat,loadout:seat}));
+      await until(() => lobby[0].state()?.seats.slice(0,2).every(Boolean));
+      for (const peer of lobby)
+        peer.send({type:'set-ready',ready:true,nativeRuntime:true,runtimeGeneration:generation});
+      await until(() => lobby[0].state()?.seats.slice(0,2).every(seat => seat?.ready));
+      lobby[0].send({type:'start'});
+      await until(() => lobby[1].received.some(message => message.type === 'start'));
+      const signal = `${roomName}&run=1&players=2&signal=1&rtcStartup=1&nativeUdp=1&runtimeGeneration=${generation}${product === 'th09mp' ? '&udpSwitch=1' : ''}`;
+      players = await Promise.all([0,1].map(seat => connect(seat, signal + `&player=${seat}&member=native_member_${seat}`, network[seat])));
+      const start = await until(() => {
+        const first = players.map(peer => peer.received.find(message => message.type === 'native-udp-start'));
+        return first.every(Boolean) && first;
+      });
+      assert.equal(start[0].roomKey, start[1].roomKey);
+      assert.notEqual(start[0].registration,start[1].registration);
+      assert.ok(start.every(message => message.rendezvous === `127.0.0.1:${nativeUdpAddress.port}`));
+      if (product === 'th10mp') assert.ok(start.every(message => !('th09MatchReport' in message) && !('th09ReplayUpload' in message)));
+      if (!fallback) {
+        for (const message of start) {
+          const sender = createSocket('udp4');
+          udpSockets.push(sender);
+          await new Promise(resolve => sender.bind(0, '127.0.0.1', resolve));
+          sender.send(message.registration, nativeUdpAddress.port, nativeUdpAddress.address);
+        }
+        for (const [seat, player] of players.entries()) {
+          const mapped = await until(() => player.received.find(message => message.type === 'native-udp-peer'));
+          assert.equal(mapped.endpoint, `127.0.0.1:${udpSockets[1-seat].address().port}`);
+        }
+        players[0].send({type:'native-udp-ready',path:'direct'});
+        await delay(60);
+        assert.ok(players.every(peer => !peer.received.some(message => message.type === 'route')));
+        players[1].send({type:'native-udp-ready',path:'direct'});
+        assert.equal(swarmAllocations, beforeNativeRooms);
+      } else {
+        players[0].send({type:'native-udp-ready',path:'direct'});
+        players[1].send({type:'native-udp-failed'});
+        const grants = await until(() => {
+          const paired = players.map(peer => peer.received.find(message => message.type === 'native-udp-swarm'));
+          return paired.every(Boolean) && paired;
+        });
+        assert.notEqual(grants[0].address, grants[1].address);
+        assert.equal(grants[0].peer, grants[1].address);
+        assert.equal(grants[1].peer, grants[0].address);
+        players[0].send({type:'native-udp-ready',path:'swarm'});
+        players[1].send({type:'native-udp-ready',path:'direct'});
+        await delay(60);
+        assert.ok(players.every(peer => !peer.received.some(message => message.type === 'route')));
+        players[1].send({type:'native-udp-ready',path:'swarm'});
+        assert.equal(swarmAllocations, beforeNativeRooms + 2);
+      }
+      for (const peer of players) {
+        const selected = await until(() => peer.received.find(message => message.type === 'route'));
+        assert.equal(selected.mode, 'native-udp');
+        assert.ok(!peer.received.some(message => ['peers','signal','rtc-startup'].includes(message.type)));
+      }
+      if (product === 'th09mp' && !fallback) {
+        const options = await until(() => players[0].received.find(m => m.type === 'udp-routes'));
+        assert.deepEqual(options.workers, [0,12]);
+        assert.equal(options.worker, null);
+        players[1].send({type:'udp-switch', worker:999});
+        await until(() => players[1].received.some(m => m.type === 'udp-switch-rejected'));
+        assert.equal(swarmAllocations, beforeNativeRooms);
+        players[1].send({type:'udp-switch', worker:0});
+        const {id, player} = await until(() => players[0].received.find(m => m.type === 'udp-switch-start'));
+        assert.equal(player, 1);
+        await until(() => players.every(p => p.received.some(m => m.type === 'udp-switch-prepare' && m.id === id)));
+        players[0].send({type:'udp-switch-ready', id});
+        players[0].send({type:'udp-switch-ready', id});
+        players[1].send({type:'udp-switch-ready', id:id+1});
+        players[0].send({type:'udp-switch', worker:12});
+        await until(() => players[0].received.some(m => m.type === 'udp-switch-rejected'));
+        assert.equal(swarmAllocations, beforeNativeRooms + 2);
+        assert.ok(players.every(p => !p.received.some(m => m.type === 'udp-switch-commit')));
+        players[1].send({type:'udp-switch-ready', id});
+        await until(() => players.every(p => p.received.some(m => m.type === 'udp-switch-commit' && m.id === id)));
+      } else if (product === 'th09mp') {
+        players[0].send({type:'udp-switch', worker:null});
+        const next = await until(() => players[1].received.find(m => m.type === 'udp-switch-prepare'));
+        assert.ok(next.registration && next.roomKey !== start[0].roomKey);
+        players[1].send({type:'udp-switch-failed', id:next.id});
+        await until(() => players.every(p => p.received.some(m => m.type === 'udp-switch-abort')));
+        players[0].send({type:'udp-routes'});
+        await until(() => players[0].received.filter(m => m.type === 'udp-routes').length === 2);
+        assert.equal(players[0].received.at(-1).worker, players[0].received.find(m => m.type === 'udp-routes').worker);
+      } else {
+        assert.ok(players.every(p => !p.received.some(m => m.type === 'udp-routes')));
+      }
+      players[0].send({type:'peer-disconnected'});
+      await until(() => players[1].received.some(message => message.type === 'peer-disconnected'));
+    } finally {
+      for (const handle of udpSockets) handle.close();
+      for (const peer of [...players, ...lobby]) peer.ws.terminate();
+    }
+  }
 } finally {
   for (const ws of sockets) ws.terminate();
   relay.kill();

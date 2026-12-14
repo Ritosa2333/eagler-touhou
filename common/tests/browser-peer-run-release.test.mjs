@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
 // Execute the production EM_JS boundary; no browser/game or network is started.
-const source=readFileSync(new URL('../src/netplay/BrowserPeerTransport.cpp',import.meta.url),'utf8');
+const source=readFileSync(new URL('../platform/web/netplay/BrowserPeerBridge.inc',import.meta.url),'utf8');
 const start=source.indexOf('EM_JS(int, eagler_peer_connect,'),begin=source.indexOf('{',start);
 const end=source.indexOf('\n});',begin);
 assert(start>=0&&end>begin);
@@ -80,6 +80,41 @@ test('a released seat never reopens signaling and drops queued signals',()=>{
     assert.equal(f.state.rtcHealthTimer,null);
     f.state.releaseRelayPresence();
     assert.equal(f.sockets.length,before);
+  }finally{f.state.close();}
+});
+
+test('a terminal disconnect during signal backoff must not create another socket',()=>{
+  const f=fixture();
+  try {
+    const {state,sockets}=f;
+    state.signal.close(1006,'interrupted');
+    const before=sockets.length;
+    assert.ok(state.signalReconnectTimer);
+    state.fail('peer left');
+    assert.equal(sockets.length,before);
+    assert.equal(state.signalReconnectTimer,null);
+    assert.equal(state.pendingSignals.length,0);
+    assert.equal(state.rtcHealthTimer,null);
+  }finally{f.state.close();}
+});
+
+test('a released run cancels a pending replacement handshake and drops late events',()=>{
+  const f=fixture();
+  try {
+    const {state}=f;
+    state.rtcReplaceCapable=true;
+    state.signal.close(1006,'interrupted');
+    state.requestRtcReplacement();
+    const waiting=state.signal,late=waiting.onopen;
+    assert.ok(state.signalConnectTimer);
+    assert.ok(state.rtcReplaceTimer);
+    state.releaseRelayPresence();
+    late();
+    assert.equal(waiting.onmessage,null);
+    assert.equal(state.signalConnectTimer,null);
+    assert.equal(state.rtcReplaceTimer,null);
+    assert.equal(state.isRecovering(),false);
+    assert.equal(f.peer.inputDc.readyState,'open');
   }finally{f.state.close();}
 });
 

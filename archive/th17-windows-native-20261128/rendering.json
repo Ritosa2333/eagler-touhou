@@ -1,0 +1,518 @@
+{
+  "platform": "Windows x86, ANGLE D3D11, Intel UHD Graphics 31.0.101.5445",
+  "capture": "Default framebuffer immediately after the normal output blit and before swapping. Numbered by successful presentation calls.",
+  "diagnosticBinarySha256": "e76545c55ebf7c27fe82ea383c06c58aa2c3e20eb81ec9b858a9cfe052f66304",
+  "candidateBinarySha256": "eecd51af2c07d34b31ea0a56298239efcce9c166af388a48c3ca6e05165a071e",
+  "inputSha256": "efc1880b729f5c81e26d8eddab6d5eecdb824ac9f816f57d4c3dfb6264a22296",
+  "captures": {
+    "titleBefore": [
+      {
+        "presentation": 120,
+        "size": [
+          640,
+          480
+        ],
+        "nonBlackPixels": 295385,
+        "rgbSha256": "f72186455cac0624c5b83f336d9cf03d4d00d64f6113262ba10965237610282b",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 180,
+        "size": [
+          640,
+          480
+        ],
+        "nonBlackPixels": 270127,
+        "rgbSha256": "9e24d066fa0c839337fce3cec4acf62833d307d242371be4cb55ea7e366ae47f",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 280,
+        "size": [
+          640,
+          480
+        ],
+        "nonBlackPixels": 270127,
+        "rgbSha256": "9e24d066fa0c839337fce3cec4acf62833d307d242371be4cb55ea7e366ae47f",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      }
+    ],
+    "titleAfter": [
+      {
+        "presentation": 120,
+        "size": [
+          640,
+          480
+        ],
+        "nonBlackPixels": 295385,
+        "rgbSha256": "f72186455cac0624c5b83f336d9cf03d4d00d64f6113262ba10965237610282b",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 180,
+        "size": [
+          640,
+          480
+        ],
+        "nonBlackPixels": 289573,
+        "rgbSha256": "0063279e7e02c561f00592c687ee2384537d710d6675edfc4e9920538c7ce53d",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 280,
+        "size": [
+          640,
+          480
+        ],
+        "nonBlackPixels": 289573,
+        "rgbSha256": "f9183609d5dbc3b951b8b3cfd1b03dd82e10a860f88d3f3e570fb58b1c6f68de",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      }
+    ],
+    "demo2Scale1Before": [
+      {
+        "presentation": 120,
+        "size": [
+          640,
+          480
+        ],
+        "nonBlackPixels": 1458,
+        "rgbSha256": "3eda4d8e06f470341e1b708c2fbe13d77c8c8af2042a08ce396cd6a4707906c8",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 180,
+        "size": [
+          640,
+          480
+        ],
+        "nonBlackPixels": 2674,
+        "rgbSha256": "6e3bf0eb157d240786e2f6b267beb6874b17fe6ce6a9bf2566f40adc64598286",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 280,
+        "size": [
+          640,
+          480
+        ],
+        "nonBlackPixels": 2674,
+        "rgbSha256": "6e3bf0eb157d240786e2f6b267beb6874b17fe6ce6a9bf2566f40adc64598286",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 360,
+        "size": [
+          640,
+          480
+        ],
+        "nonBlackPixels": 2674,
+        "rgbSha256": "6e3bf0eb157d240786e2f6b267beb6874b17fe6ce6a9bf2566f40adc64598286",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 600,
+        "size": [
+          640,
+          480
+        ],
+        "nonBlackPixels": 2674,
+        "rgbSha256": "6e3bf0eb157d240786e2f6b267beb6874b17fe6ce6a9bf2566f40adc64598286",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 1000,
+        "size": [
+          640,
+          480
+        ],
+        "nonBlackPixels": 2674,
+        "rgbSha256": "6e3bf0eb157d240786e2f6b267beb6874b17fe6ce6a9bf2566f40adc64598286",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 1400,
+        "size": [
+          640,
+          480
+        ],
+        "nonBlackPixels": 2674,
+        "rgbSha256": "6e3bf0eb157d240786e2f6b267beb6874b17fe6ce6a9bf2566f40adc64598286",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      }
+    ],
+    "demo2Scale1After": [
+      {
+        "presentation": 120,
+        "size": [
+          640,
+          480
+        ],
+        "nonBlackPixels": 285521,
+        "rgbSha256": "9da8b977b17d960cffc61b34e29d7c2b5c1408bc69342dd5e04f13e402535b38",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 180,
+        "size": [
+          640,
+          480
+        ],
+        "nonBlackPixels": 284351,
+        "rgbSha256": "b8cb24ae533a6e67964823ce3a30dff7d4e4deed9ded9873074d7fc24118ed8f",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 280,
+        "size": [
+          640,
+          480
+        ],
+        "nonBlackPixels": 284326,
+        "rgbSha256": "837d55f948e30bbccd727b4a5047f2e524f6e36462f8819fb55996a4a751b7d2",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 360,
+        "size": [
+          640,
+          480
+        ],
+        "nonBlackPixels": 284267,
+        "rgbSha256": "3af049b1081d498d2adb98a9c5789b1c5e6a57082fe3e23109dd9d2b63220ade",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 600,
+        "size": [
+          640,
+          480
+        ],
+        "nonBlackPixels": 283936,
+        "rgbSha256": "284195a60f3a34fbc3ab67c6170a8ddf817ecf471e993ea7b576776ba9f54d16",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 1000,
+        "size": [
+          640,
+          480
+        ],
+        "nonBlackPixels": 279663,
+        "rgbSha256": "c939bf75514b2da7f73c74174692c8b1d9344a0c77b246429deb1f75719275aa",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 1400,
+        "size": [
+          640,
+          480
+        ],
+        "nonBlackPixels": 276231,
+        "rgbSha256": "9c3b5270389db08c5d0df299f7abdbe6d8be5d4e6252edcd626ad93aad553435",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      }
+    ],
+    "demo2Scale2Before": [
+      {
+        "presentation": 120,
+        "size": [
+          1280,
+          960
+        ],
+        "nonBlackPixels": 5832,
+        "rgbSha256": "ce876511923d35a28336048f4dbf9b820a1823543ff807948cd46dac3cf112b6",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 180,
+        "size": [
+          1280,
+          960
+        ],
+        "nonBlackPixels": 10696,
+        "rgbSha256": "46104da2e660aa273c2e4ab391dfd0665f6e7af9f840a5434055491b52ab892f",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 280,
+        "size": [
+          1280,
+          960
+        ],
+        "nonBlackPixels": 10696,
+        "rgbSha256": "46104da2e660aa273c2e4ab391dfd0665f6e7af9f840a5434055491b52ab892f",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 360,
+        "size": [
+          1280,
+          960
+        ],
+        "nonBlackPixels": 10696,
+        "rgbSha256": "46104da2e660aa273c2e4ab391dfd0665f6e7af9f840a5434055491b52ab892f",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 600,
+        "size": [
+          1280,
+          960
+        ],
+        "nonBlackPixels": 10696,
+        "rgbSha256": "46104da2e660aa273c2e4ab391dfd0665f6e7af9f840a5434055491b52ab892f",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 1000,
+        "size": [
+          1280,
+          960
+        ],
+        "nonBlackPixels": 10696,
+        "rgbSha256": "46104da2e660aa273c2e4ab391dfd0665f6e7af9f840a5434055491b52ab892f",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 1400,
+        "size": [
+          1280,
+          960
+        ],
+        "nonBlackPixels": 10696,
+        "rgbSha256": "46104da2e660aa273c2e4ab391dfd0665f6e7af9f840a5434055491b52ab892f",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      }
+    ],
+    "demo2Scale2After": [
+      {
+        "presentation": 120,
+        "size": [
+          1280,
+          960
+        ],
+        "nonBlackPixels": 1142553,
+        "rgbSha256": "9c6e21bcdba89cf279af363497291191d3c9f97fa5f122efd50e8bde966a0132",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 180,
+        "size": [
+          1280,
+          960
+        ],
+        "nonBlackPixels": 1135594,
+        "rgbSha256": "ab0e17910f097aa6ea188f407f06dc9739be1cfe86cff28d7eff48cc022da59c",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 280,
+        "size": [
+          1280,
+          960
+        ],
+        "nonBlackPixels": 1135386,
+        "rgbSha256": "75d6c66a47702871bde1b41e7c221c4f258705ce0578da0b6c9454fcdace802b",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 360,
+        "size": [
+          1280,
+          960
+        ],
+        "nonBlackPixels": 1135224,
+        "rgbSha256": "32587756f4c164d7308cb5300b1a55d4d5742ba7a4349d19b0b0bd180ee05be6",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 600,
+        "size": [
+          1280,
+          960
+        ],
+        "nonBlackPixels": 1133678,
+        "rgbSha256": "1a04a3e9f783d4af87d63f1b3073c55f98107cc3dd24da3c8007b1e7a187ef08",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 1000,
+        "size": [
+          1280,
+          960
+        ],
+        "nonBlackPixels": 1116177,
+        "rgbSha256": "ae6001006c233f729991358f665673abf901e22d3de7527fa36d9abd5edf35d4",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 1400,
+        "size": [
+          1280,
+          960
+        ],
+        "nonBlackPixels": 1102777,
+        "rgbSha256": "800efa014f87a98e480d36b856c6142f4d133397e9fcf6a741e0dad1680d51f1",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      }
+    ],
+    "demo2Scale1Immediate": [
+      {
+        "presentation": 120,
+        "size": [
+          640,
+          480
+        ],
+        "nonBlackPixels": 285521,
+        "rgbSha256": "9da8b977b17d960cffc61b34e29d7c2b5c1408bc69342dd5e04f13e402535b38",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 180,
+        "size": [
+          640,
+          480
+        ],
+        "nonBlackPixels": 284351,
+        "rgbSha256": "b8cb24ae533a6e67964823ce3a30dff7d4e4deed9ded9873074d7fc24118ed8f",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 280,
+        "size": [
+          640,
+          480
+        ],
+        "nonBlackPixels": 284326,
+        "rgbSha256": "837d55f948e30bbccd727b4a5047f2e524f6e36462f8819fb55996a4a751b7d2",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 360,
+        "size": [
+          640,
+          480
+        ],
+        "nonBlackPixels": 284267,
+        "rgbSha256": "3af049b1081d498d2adb98a9c5789b1c5e6a57082fe3e23109dd9d2b63220ade",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 600,
+        "size": [
+          640,
+          480
+        ],
+        "nonBlackPixels": 283936,
+        "rgbSha256": "284195a60f3a34fbc3ab67c6170a8ddf817ecf471e993ea7b576776ba9f54d16",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 1000,
+        "size": [
+          640,
+          480
+        ],
+        "nonBlackPixels": 279663,
+        "rgbSha256": "c939bf75514b2da7f73c74174692c8b1d9344a0c77b246429deb1f75719275aa",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      },
+      {
+        "presentation": 1400,
+        "size": [
+          640,
+          480
+        ],
+        "nonBlackPixels": 276231,
+        "rgbSha256": "9c3b5270389db08c5d0df299f7abdbe6d8be5d4e6252edcd626ad93aad553435",
+        "glDrawError": "0x0",
+        "glReadError": "0x0"
+      }
+    ]
+  },
+  "stagedComparedWithImmediate": [
+    {
+      "presentation": 120,
+      "pixels": 307200,
+      "differingRgbPixels": 0,
+      "differenceBounds": null
+    },
+    {
+      "presentation": 180,
+      "pixels": 307200,
+      "differingRgbPixels": 0,
+      "differenceBounds": null
+    },
+    {
+      "presentation": 280,
+      "pixels": 307200,
+      "differingRgbPixels": 0,
+      "differenceBounds": null
+    },
+    {
+      "presentation": 360,
+      "pixels": 307200,
+      "differingRgbPixels": 0,
+      "differenceBounds": null
+    },
+    {
+      "presentation": 600,
+      "pixels": 307200,
+      "differingRgbPixels": 0,
+      "differenceBounds": null
+    },
+    {
+      "presentation": 1000,
+      "pixels": 307200,
+      "differingRgbPixels": 0,
+      "differenceBounds": null
+    },
+    {
+      "presentation": 1400,
+      "pixels": 307200,
+      "differingRgbPixels": 0,
+      "differenceBounds": null
+    }
+  ]
+}

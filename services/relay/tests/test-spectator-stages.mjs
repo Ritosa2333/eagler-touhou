@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {COOPERATIVE_SPECTATOR_MARKERS, SPECTATOR_STAGE_LIMITS, TH13_SPECTATOR_RUN_FRAMES, parseSpectatorStageEvent, SpectatorStageRelay} from '../src/spectator-stages.mjs';
+import {COOPERATIVE_SPECTATOR_MARKERS, SPECTATOR_STAGE_LIMITS, SPECTATOR_RUN_FRAME_BUDGET, parseSpectatorStageEvent, SpectatorStageRelay} from '../src/spectator-stages.mjs';
 import {isSpectatorFrameForRoom} from '../src/spectator-frame.mjs';
 
 test('TH13 uses its own protocol for confirmed spectator input and stage headers',()=>{
@@ -109,7 +109,7 @@ test('TH13 schema2 keeps the root and exact whole-run inputs for late join', () 
     }
     const root = event(marker, count, {frame: 0, stage: 1, schema: 2});
     stream.accept(root);
-    assert.equal(stream.frameLimit, TH13_SPECTATOR_RUN_FRAMES);
+    assert.equal(stream.frameLimit, SPECTATOR_RUN_FRAME_BUDGET);
     assert.equal(stream.limits.historyBytes, 16 * 1024 * 1024);
     const tape = stream.history;
     let serial = 1, stage = 1;

@@ -13,7 +13,7 @@ test('actual GraphicsDevice native submission controls (no SDL/GLES dependency)'
   const dir=mkdtempSync(join(tmpdir(),'th13-submission-'));
   const compile=spawnSync('g++',['-std=c++17','-O2','-Wall','-Wextra','-Werror','-Wno-attributes',
     '-Wno-missing-field-initializers','-fno-exceptions','-fno-rtti','-ffp-contract=off',
-    '-I'+resolve(port,'tests/submission/include'),resolve(port,'tests/submission/submission_test.cpp'),
+    '-I'+resolve(port,'tests/submission/include'),'-I'+resolve(port,'../../common/include'),resolve(port,'tests/submission/submission_test.cpp'),
     resolve(port,'web/cpp/sdl/GraphicsDevice.cpp'),resolve(port,'web/cpp/sdl/LanguagePack.cpp'),
     resolve(port,'web/cpp/game/TextureImage.cpp'),resolve(port,'web/cpp/game/AnmTextureDecode.cpp'),
     '-o',join(dir,'test')],{encoding:'utf8'});

@@ -14,8 +14,8 @@ struct TitleScoreEnvironment : TitleMainEnvironment {
     i32* unlock_elapsed;
     u8 *keyboard,*previous_keyboard,*pressed_keyboard;
     virtual bool read_keyboard()=0;
-    virtual void text(AnmVm* vm,u32 color,const char* format,const u32* arguments,u32 count)=0;
-    void print(AnmVm* vm,u32 color,const char* format,std::initializer_list<u32> args={}){text(vm,color,format,args.begin(),args.size());}
+    virtual void text(AnmVm* vm,u32 color,const char* format,const TextArgument* arguments,u32 count)=0;
+    void print(AnmVm* vm,u32 color,const char* format,std::initializer_list<TextArgument> args={}){text(vm,color,format,args.begin(),args.size());}
 };
 struct TitleScores {
     TitleMenu& title;

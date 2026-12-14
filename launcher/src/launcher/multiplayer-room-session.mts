@@ -1,8 +1,8 @@
-import {isPc98StockProduct} from './pc98-initial-stock.mjs';
+import {multiplayerConfigForProduct} from '../contracts/product-catalog.mjs';
+import {validInitialStock} from '../contracts/initial-stock.mjs';
 import {normalizeRoomName} from './room-name.mjs';
 import {validTh19VersusRules} from './th19-versus-rules.mjs';
 import {validTh15ChapterThreshold} from "./th15-chapter-reward.mjs";
-import {validTh05InitialSpares,validTh05InitialBombs} from './th05-initial-stock.mjs';
 export const multiplayerRoomSessionStorageKey = (product: string): string =>
   `eagler-touhou-${product}-room-v1`;
 
@@ -87,7 +87,7 @@ export function createMultiplayerRoomSessionStore({
           showHitboxes: snapshot.room.showHitboxes,
           ballCount: snapshot.room.ballCount,
           chapterThreshold:snapshot.room.chapterThreshold,challengeMode:snapshot.room.challengeMode,challengeKeepBullets:snapshot.room.challengeKeepBullets,prankMode:snapshot.room.prankMode,
-          th19Rules:product==='th19mp'?snapshot.room.th19Rules:undefined,
+          th19Rules:multiplayerConfigForProduct(product)?.versusRules?snapshot.room.th19Rules:undefined,
           initialSpares:snapshot.room.initialSpares,initialBombs:snapshot.room.initialBombs,
           playerCount: snapshot.room.playerCount,
           difficulty: snapshot.room.difficulty,
@@ -114,6 +114,8 @@ export function createMultiplayerRoomSessionStore({
     const room = record(saved?.room);
     if (!saved || !room || saved.product !== product || room.code !== roomCode) return null;
 
+    const policy=multiplayerConfigForProduct(product);
+    const stock=policy?.initialStock;
     const requestedPlayerCount = Number(room.playerCount);
     const playerCount = playerCounts.includes(requestedPlayerCount as 2 | 3)
       ? requestedPlayerCount as 2 | 3
@@ -139,10 +141,10 @@ export function createMultiplayerRoomSessionStore({
         ...(product === 'th09mp' ? {disableLocalChargePriority: room.disableLocalChargePriority !== false, reworkPoFV: room.reworkPoFV === true} : {}),
         ...(product === 'th01mp' ? {ballCount:[1,2,3,4,6,8,9].includes(room.ballCount as number) ? room.ballCount as number : 2} : {}),
         ...(product === 'th03mp' ? {disableFocus:room.disableFocus!==false,showHitboxes:room.showHitboxes===true} : product === 'th02mp' ? {disableFocus:room.disableFocus===true,rapidFire:room.rapidFire!==false} : {}),
-        ...(validTh15ChapterThreshold(room.chapterThreshold)?{chapterThreshold:room.chapterThreshold}:{}),
-        ...(product==='th19mp'&&validTh19VersusRules(room.th19Rules)?{th19Rules:[...room.th19Rules]}:{}),
-        ...((product==='th05mp'||isPc98StockProduct(product))&&validTh05InitialSpares(room.initialSpares)?{initialSpares:room.initialSpares as number}:{}),
-        ...((product==='th05mp'||isPc98StockProduct(product))&&validTh05InitialBombs(room.initialBombs)?{initialBombs:room.initialBombs as number}:{}),
+        ...(policy?.chapterReward&&validTh15ChapterThreshold(room.chapterThreshold)?{chapterThreshold:room.chapterThreshold}:{}),
+        ...(policy?.versusRules&&validTh19VersusRules(room.th19Rules)?{th19Rules:[...room.th19Rules]}:{}),
+        ...(stock&&room.initialSpares!==undefined&&validInitialStock(stock,{initialSpares:room.initialSpares})?{initialSpares:room.initialSpares as number}:{}),
+        ...(stock&&room.initialBombs!==undefined&&validInitialStock(stock,{initialBombs:room.initialBombs})?{initialBombs:room.initialBombs as number}:{}),
         ...(room.challengeMode!==undefined?{challengeMode:room.challengeMode===true}:{}),
         ...(typeof room.challengeKeepBullets==="boolean"?{challengeKeepBullets:room.challengeMode===true&&room.challengeKeepBullets}:{}),
         ...(room.prankMode!==undefined?{prankMode:room.prankMode===true}:{}),

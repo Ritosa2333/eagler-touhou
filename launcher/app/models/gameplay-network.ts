@@ -19,7 +19,7 @@ export interface GameplayNetworkSnapshot {
   diagnostics: Readonly<Record<string, string>>;
 }
 export interface GameplayNetworkOptions {
-  runtime: Pick<RuntimeService, 'getSnapshot' | 'subscribe' | 'getMidiEventContext'>;
+  runtime: Pick<RuntimeService, 'getSnapshot' | 'subscribe' | 'getMidiEventContext'> & Partial<Pick<RuntimeService, 'getRoomHud'>>;
   context(): GameplayNetworkContext;
   english(): boolean;
   translate(key: string, params?: Record<string, string | number>): string;
@@ -94,13 +94,18 @@ export function createGameplayNetwork(options: GameplayNetworkOptions) {
       connection = describeNetplayConnection({english: options.english(), spectator: net.spectator, failed: net.failed, nativeFailed: net.nativeFailed, error: net.error, transport: net.transport, path: net.path, peerState: net.peerState, playerCount: context.playerCount, localPlayer: context.player, connectedOnce, webSocketOpenState: 1});
       connectedOnce = connection.connectedOnce;
     }
-    const visible = !!net && state.launched && !context.replayViewer && !net.spectator;
+    const visible = !!net && state.launched && !context.replayViewer && !net.spectator && !runtime.getRoomHud?.()?.active;
     snapshot = Object.freeze({connection, calibrationEligible: !!net?.peerState && !context.replayViewer && !net.failed && !net.spectator && !net.peerState.disconnected && !net.peerState.isRecovering?.(), returnToRoom: !!net && (!net.spectator || net.nativeFailed) && !!connection && !connection.hidden && (!!connection.ended || connection.reconnecting), playerStatusVisible: visible,
-      playerStatus: visible && net ? playerRows(net, context) : [], diagnostics: net ? formatNetplayDiagnostics(net, context, quality, now, options.translate) : {}});
+      playerStatus: visible && net ? playerRows(net, context) : [],
+      get diagnostics() {return net ? formatNetplayDiagnostics(net, context, quality, now, options.translate) : {};}});
     for (const listener of listeners) listener();
   }
   async function sampleQuality() {
     if (disposed || !runtime.getSnapshot().launched) return;
+    if (runtime.getRoomHud?.()?.active) {
+      if (quality.peers.size || sampling) resetQuality();
+      return;
+    }
     const net = read(), transport = net?.peerState;
     if (net?.transport !== 'rtc' || !transport?.peers) {if (qualityTransport) resetQuality(); return;}
     if (qualityTransport !== transport) resetQuality(transport);

@@ -2,6 +2,10 @@
 
 `browser/` 保存游戏 Runtime、Launcher 可复用的浏览器代码。模块源文件在这里维护；需要嵌入旧版独立 Shell 或目录 Runtime 时，用 `tools/` 中的同步脚本生成副本。
 
+## 传输绑定
+
+[路径选择](adaptive-peer-route.mjs)、[切换提示](route-switch-hud.mjs)和[观战录像](spectator-replay.mjs)分别维护。录像使用 [Relay 同款编解码器](../contracts/spectator-replay.mjs)。从仓库根目录运行 `node common/tools/sync-adaptive-peer-route.mjs` 更新私有绑定，传入 `--check` 检查产物。构建与旧版运行时更新工具都读取这份绑定。
+
 ## 开始
 
 从仓库根目录进入 `common/`。模块使用原生 ECMAScript，无需安装包：
@@ -17,13 +21,13 @@ node --test tests/browser-keyboard-owners.test.mjs tests/keyboard-input-bridge.t
 | 组件 | 源码 | 生成到消费者 | 检查 |
 | --- | --- | --- | --- |
 | 游戏路径选路 | `browser/adaptive-peer-route.mjs` | `node common/tools/sync-adaptive-peer-route.mjs`（仓库根目录） | 同命令加 `--check`；`node common/tests/adaptive-peer-route.test.mjs` |
-| 既有 Runtime 传输绑定 | `src/netplay/BrowserPeerTransport.cpp` | `node launcher/scripts/update-peer-runtime.mjs --input=OLD --output=NEW --receipt=JSON` | `node launcher/tests/test-peer-runtime-update.mjs`；运行包实际对局换路验证 |
+| 既有 Runtime 传输绑定 | `platform/web/netplay/BrowserPeerBridge.inc` | `node launcher/scripts/update-peer-runtime.mjs --input=OLD --output=NEW --receipt=JSON` | `node launcher/tests/test-peer-runtime-update.mjs`；运行包实际对局换路验证 |
 | 键盘物理按键归属 | `browser/keyboard-owners.mjs`、`browser/keyboard-input-bridge.mjs` | `node tools/sync-browser-keyboard.mjs TARGET.html ...` | 同命令加 `--check`；运行 `node --test tests/browser-keyboard-owners.test.mjs tests/keyboard-input-bridge.test.mjs` |
 | 目录 Runtime 键盘 | `browser/directory-keyboard.mjs` | `node tools/sync-directory-keyboard.mjs TARGET.mjs ...` | 同命令加 `--check` |
 | PC-98 四位调色板与渐变 | `browser/pc98-palette.mjs` | 仓库根目录：`node common/tools/sync-pc98-palette.mjs ports/th01/web/pc98-palette.mjs` | 同命令加 `--check`；`node --test common/browser/pc98-palette.test.mjs` |
 | 旁观时间轴 | `browser/spectator-timeline-view.mjs` | `node tools/sync-spectator-timeline-view.mjs --target TARGET.mjs` | 同命令加 `--check`；运行 `node --test browser/spectator-timeline-view.test.mjs` |
-| TH06–TH09 启动画面 | `browser/startup-branding.mjs`、`browser/startup-wordmark.svg` | `node tools/sync-startup-branding.mjs TARGET ...` | 同命令加 `--check` |
-| TH10–TH13、TH15、TH20 启动构建日期 | `browser/startup-developers.mjs`、`browser/StartupBranding.hpp` | `node tools/sync-startup-developers.mjs TITLE_REPOSITORY ...` | 同命令加 `--check` |
+| th06–th09 启动画面 | `browser/startup-branding.mjs`、`browser/startup-wordmark.svg` | `node tools/sync-startup-branding.mjs TARGET ...` | 同命令加 `--check` |
+| th10–th13、th15、th20 启动构建日期 | `browser/startup-developers.mjs`、`browser/StartupBranding.hpp` | `node tools/sync-startup-developers.mjs TITLE_REPOSITORY ...` | `node tools/sync-startup-developers.mjs --check` 检查所有生成副本 |
 
 将 `TARGET` 替换为相应 Runtime 文件或 Shell 的路径。同步后把消费者改动与 common 源码一起检查；`--check` 用于确认生成副本没有漂移。
 

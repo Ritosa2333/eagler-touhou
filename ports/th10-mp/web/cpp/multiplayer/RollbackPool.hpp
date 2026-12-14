@@ -12,7 +12,13 @@ namespace th10::multiplayer {
 
 template<std::size_t BlockSize,std::size_t Capacity>
 struct RollbackPool {
+#if defined(_WIN32) && (defined(__i386__) || defined(_M_IX86))
+    // The Win32 heap provides 8-byte alignment. MinGW's max_align_t can vary
+    // with header order, which would move later members in the owning object.
+    using Storage=std::aligned_storage_t<BlockSize,8>;
+#else
     using Storage=std::aligned_storage_t<BlockSize,alignof(std::max_align_t)>;
+#endif
     Storage blocks[Capacity]{};
     std::uint8_t occupied[Capacity]{};
     std::uint32_t cursor=0;

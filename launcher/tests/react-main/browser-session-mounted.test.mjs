@@ -2332,6 +2332,7 @@ for (const game of ['th06', 'th07', 'th08', 'th09', 'th10']) test(`actual Browse
     await React.act(async () => {env.window.dispatchEvent(new env.window.KeyboardEvent('keydown', {code: 'KeyZ', key: 'z', keyCode: 90, bubbles: true, cancelable: true}));});
     assert.equal(f.outbound.filter(message => message.command === 'keyboard').length, inputs, 'Replay workspace does not forward game keyboard input');
     assert.equal(f.outbound.find(message => message.command === 'playback')?.path, 'replay/th9_01.rpy');
+    await React.act(async () => {api.getTestSession().setLocale('en');});
     const labels=['Reimu','Marisa','Sakuya','Youmu','Reisen','Cirno','Lyrica','Mystia','Tewi','Yuuka','Aya','Medicine','Komachi','Shikieiki','Merlin','Lunasa'];
     const playback={kind:'replay',path:'replay/th9_01.rpy',frame:120,total:600,paused:true,seeking:false,target:null,rate:1,ended:false,difficulty:1,stage:9,roundStarts:[0,160,400]};
     for(let left=0;left<16;left++){
@@ -3310,7 +3311,7 @@ test('runtime reports do not rebuild unchanged launcher settings', async () => {
 
 test('touch coordinate changes do not rebuild unchanged launcher settings', async () => {
   await mountBrowser();
-  await click('#mobileOptionsToggle'); await click('#touchLayoutEdit');
+  await click('#touchLayoutEdit');
   const model = api.getTestSession().touchLayout;
   await until(() => model.getSnapshot().isEditing, 'the editor owns its measured draft');
   await React.act(() => model.updateControl('bomb', {x:.3}));
@@ -4747,3 +4748,49 @@ test('game settings open all sections by default and remember manual collapse', 
   images[0].decode=()=>new Promise(resolve=>{settle=resolve;});const cancel=api.prepareLoadingActivity(element);cancel();settle();await tick();assert.equal(element.dataset.assetsReady,'false');
   element.remove();
  });
+
+test('the settings switch also switches the live input owners and touch editor in both directions', async () => {
+  const f = await mountBrowser({mobileDevice: true, seedStorage(storage) {
+    storage.values.delete(api.gamePreferenceStorageKey('th06'));
+  }});
+  const session = api.getTestSession();
+  await click('#gameSettingsOpen');
+  const toggle = '#useGlobalSettings';
+  assert.equal(node(toggle).getAttribute('aria-checked'), 'true');
+  const {keyboardPreferences: keyboard, gamepad, preferences, touchLayout: layout} = session;
+  const controls = ['fire','focus','bomb','joystick','escape','restart','function','thpracTab','thpracMenu'];
+  const defaults = {controls:Object.fromEntries(controls.map((key,priority)=>[key,{x:.3,y:.5,scale:1,priority}])),viewport:{x:0}};
+  const edit = x => {
+    layout.begin('landscape', defaults, ['bomb']);
+    layout.updateControl('bomb',{x});
+    layout.save();
+  };
+  await React.act(async () => {
+    keyboard.selectLayout('wasd');
+    gamepad.setEnabled(true);
+    preferences.setQuickChatVolume(56);
+    edit(.25);
+  });
+  await click(toggle);
+  assert.equal(node(toggle).getAttribute('aria-checked'), 'false');
+  assert.equal(layout.getSnapshot().saved.profiles.landscape.controls.bomb.x,.25);
+  assert.equal(keyboard.getLayoutSnapshot().selected, 'wasd');
+  assert.equal(gamepad.getSnapshot().enabled,true);
+  await React.act(async () => {
+    keyboard.selectLayout('arrows');
+    gamepad.setEnabled(false);
+    preferences.setQuickChatVolume(17);
+    edit(.65);
+  });
+  await click(toggle);
+  assert.equal(layout.getSnapshot().saved.profiles.landscape.controls.bomb.x,.25);
+  assert.equal(keyboard.getLayoutSnapshot().selected,'wasd');
+  assert.equal(gamepad.getSnapshot().enabled,true);
+  assert.equal(preferences.getSnapshot().quickChatVolume,56);
+  await click(toggle);
+  assert.equal(layout.getSnapshot().saved.profiles.landscape.controls.bomb.x,.65);
+  assert.equal(keyboard.getLayoutSnapshot().selected,'arrows');
+  assert.equal(gamepad.getSnapshot().enabled,false);
+  assert.equal(preferences.getSnapshot().quickChatVolume,17);
+  assert.equal(f.storage.getItem('eagler-touhou-use-global-v1-th06'),'0');
+});

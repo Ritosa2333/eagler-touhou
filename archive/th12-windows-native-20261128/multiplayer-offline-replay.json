@@ -1,0 +1,178 @@
+{
+  "platform": "Windows x64",
+  "audio": "SDL dummy",
+  "candidateSha256": "5f796bc0bf24863e6e632ce2bead2eae1e597f3a6a79a74cc403b14775cad533",
+  "workBudgetNs": 16670000,
+  "inputs": "Three real viewer recordings from the native result menu. The save-and-quit replay and save directory use Chinese names and spaces.",
+  "compatibility": "The native decoder validates the replay format, recorded gameplay version and ABI. Playback reused the C++ multiplayer Session.",
+  "runs": {
+    "save-and-quit-fast": {
+      "frames": 2751,
+      "exitCode": 0,
+      "wallSeconds": 12.376405,
+      "uncapped": true,
+      "inputHash": "8f957359788042a2a4079693c950f93578a7dcf3a6f9a30963291b4fb8c472a4",
+      "actualScore": 34120,
+      "recordedScore": 34120,
+      "stages": [
+        1
+      ],
+      "allCursorsConsumedInOrder": true,
+      "playbackSeconds": 6.926902,
+      "inputFps": 397.003,
+      "activeGameplay": {
+        "samples": 2019,
+        "atOrAboveBudget": 0,
+        "p95Ms": 3.1151,
+        "p99Ms": 4.3019,
+        "maxMs": 7.5885,
+        "peak": {
+          "stage": 1,
+          "replay_frame": 636,
+          "work_ns": 7588500,
+          "present_ns": 149400,
+          "active_gameplay": 1,
+          "interval_ns": 2006600,
+          "score_stored": 1222
+        }
+      },
+      "graphicsVersion": "3.3.0 - Build 31.0.101.5445"
+    },
+    "rollback-return-fast": {
+      "frames": 2531,
+      "exitCode": 0,
+      "wallSeconds": 10.7750162,
+      "uncapped": true,
+      "inputHash": "ccd6e8ae5abbd193d92bf0f1c71818aa3f1249253cce916163aaccff75dd7025",
+      "actualScore": 34120,
+      "recordedScore": 34120,
+      "stages": [
+        1
+      ],
+      "allCursorsConsumedInOrder": true,
+      "playbackSeconds": 6.172721,
+      "inputFps": 409.868,
+      "activeGameplay": {
+        "samples": 2002,
+        "atOrAboveBudget": 0,
+        "p95Ms": 3.0409,
+        "p99Ms": 3.947,
+        "maxMs": 6.9755,
+        "peak": {
+          "stage": 1,
+          "replay_frame": 481,
+          "work_ns": 6975500,
+          "present_ns": 4155499,
+          "active_gameplay": 1,
+          "interval_ns": 2061900,
+          "score_stored": 38
+        }
+      },
+      "graphicsVersion": "3.3.0 - Build 31.0.101.5445"
+    },
+    "hybrid-return-fast": {
+      "frames": 2527,
+      "exitCode": 0,
+      "wallSeconds": 10.6395191,
+      "uncapped": true,
+      "inputHash": "1b953dbb4f2df13560e76922a5ea6516760ce8ddc2ba73c3ed2387d5c0853f03",
+      "actualScore": 34120,
+      "recordedScore": 34120,
+      "stages": [
+        1
+      ],
+      "allCursorsConsumedInOrder": true,
+      "playbackSeconds": 6.175469,
+      "inputFps": 409.038,
+      "activeGameplay": {
+        "samples": 1990,
+        "atOrAboveBudget": 0,
+        "p95Ms": 3.0719,
+        "p99Ms": 4.0626,
+        "maxMs": 5.1554,
+        "peak": {
+          "stage": 1,
+          "replay_frame": 1017,
+          "work_ns": 5155400,
+          "present_ns": 223899,
+          "active_gameplay": 1,
+          "interval_ns": 1854300,
+          "score_stored": 1227
+        }
+      },
+      "graphicsVersion": "3.3.0 - Build 31.0.101.5445"
+    },
+    "save-and-quit-paced": {
+      "frames": 2751,
+      "exitCode": 0,
+      "wallSeconds": 50.2762749,
+      "uncapped": false,
+      "inputHash": "8f957359788042a2a4079693c950f93578a7dcf3a6f9a30963291b4fb8c472a4",
+      "actualScore": 34120,
+      "recordedScore": 34120,
+      "stages": [
+        1
+      ],
+      "allCursorsConsumedInOrder": true,
+      "playbackSeconds": 45.900455,
+      "inputFps": 59.912,
+      "activeGameplay": {
+        "samples": 2019,
+        "atOrAboveBudget": 0,
+        "p95Ms": 1.2224,
+        "p99Ms": 1.7036,
+        "maxMs": 3.2293,
+        "peak": {
+          "stage": 1,
+          "replay_frame": 1435,
+          "work_ns": 3229300,
+          "present_ns": 1956600,
+          "active_gameplay": 1,
+          "interval_ns": 16133400,
+          "score_stored": 1274
+        }
+      },
+      "graphicsVersion": "3.3.0 - Build 31.0.101.5445"
+    }
+  },
+  "argumentRejections": {
+    "bad-header": "Invalid or incompatible th12 multiplayer replay",
+    "both-modes": "Choose --room or --replay",
+    "same-file-output": "Frame times must use a separate file from the replay"
+  },
+  "paceComparison": {
+    "sameInputCursors": 2751,
+    "stageAndScoresMatchPerFrame": true,
+    "gameplayClassificationMatches": true
+  },
+  "liveRoomRegression": {
+    "candidateSha256": "5f796bc0bf24863e6e632ce2bead2eae1e597f3a6a79a74cc403b14775cad533",
+    "session": 1,
+    "route": "Local room RTC",
+    "mode": "Hybrid",
+    "players": [
+      1020,
+      1020
+    ],
+    "viewer": 806,
+    "viewerPausedAt": 420,
+    "viewerReturned": true,
+    "playersAdvancedAfterViewerExit": [
+      120,
+      120
+    ],
+    "hostReturnedAfterGuestExit": true,
+    "exitCodes": [
+      0,
+      0,
+      0
+    ]
+  },
+  "liveResultReceipt": {
+    "mode": "Rollback",
+    "playersReturned": true,
+    "viewerResultFrame": 2546,
+    "viewerSavedFile": false,
+    "subsequentAutomationRequiredForegroundFocus": true
+  }
+}

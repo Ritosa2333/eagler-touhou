@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "EclProgram.hpp"
 namespace th10 {
 // 0x40c710. Context initialization is a separate operation.
@@ -11,6 +12,24 @@ EclInstruction* EclProgram::find(const char* name) const noexcept {
         const i32 order=std::strcmp(name,sub.name);
         if(!order)return reinterpret_cast<EclInstruction*>(const_cast<u8*>(sub.header)+16);
         if(order<0)high=middle-1;else low=middle+1;
+    }
+    return nullptr;
+}
+u32 EclProgram::reference(const void* address) const noexcept {
+    const auto value=reinterpret_cast<std::uintptr_t>(address);u32 base=1;
+    for(i32 i=0;i<file_count;++i){
+        const auto start=reinterpret_cast<std::uintptr_t>(loaded_files[i]);
+        if(value>=start&&value-start<loaded_sizes[i])return base+u32(value-start);
+        base+=loaded_sizes[i];
+    }
+    return 0;
+}
+u8* EclProgram::resolve(u32 reference,u32 size) const noexcept {
+    if(!reference)return nullptr;
+    u32 offset=reference-1;
+    for(i32 i=0;i<file_count;++i){
+        if(offset<loaded_sizes[i])return size<=loaded_sizes[i]-offset?loaded_files[i]+offset:nullptr;
+        offset-=loaded_sizes[i];
     }
     return nullptr;
 }
@@ -41,10 +60,12 @@ i32 call_subroutine(EclContext& target,EclContext& source,u32 skipped,EclService
         target.stack.push(EclValueType::Untyped,&zero,4);
         target.stack.push(EclValueType::Untyped,&zero,4);
     }else{
+        const u32 caller=source.owner->program->reference(source.instruction);
+        if(!caller)return -1;
         u32 saved_frame=0;target.stack.pop(EclValueType::Untyped,&saved_frame,4);
         target.stack.top=old_top;std::memcpy(target.stack.data+old_top-4,&saved_frame,4);
         target.stack.push(EclValueType::Untyped,&source.time,4);
-        target.stack.push(EclValueType::Untyped,&source.instruction,4);
+        target.stack.push(EclValueType::Untyped,&caller,4);
     }
     auto* owner=source.owner;
     auto* previous=owner->active;owner->active=&target;
@@ -68,7 +89,7 @@ void EclOwner::cancel_secondary_threads() noexcept {
 void EclOwner::spawn_thread(i32 id,u32 skipped,EclServices& services) {
     auto* context=static_cast<EclContext*>(services.allocate(sizeof(EclContext)));
     auto* node=static_cast<ListNode<EclContext>*>(services.allocate(sizeof(ListNode<EclContext>)));
-    if(!context||!node)__builtin_trap();
+    if(!context||!node)eagler::compiler::Trap();
     context->stack.top=context->stack.frame_base=0;
     context->thread_id=id;context->owner=this;context->time=0;context->instruction=nullptr;
     reinterpret_cast<u8*>(&context->difficulty)[0]=static_cast<u8>(active->difficulty);

@@ -1,0 +1,212 @@
+--- a/src/GameWindow.cpp
++++ b/src/GameWindow.cpp
+@@ -14,6 +14,8 @@
+ #include "FileSystem.hpp"
+ #include "GameErrorContext.hpp"
+ #include "GameManager.hpp"
++#include "Player.hpp"
++#include "Rng.hpp"
+ #include "ScreenEffect.hpp"
+ #include "SoundPlayer.hpp"
+ #include "Stage.hpp"
+@@ -67,6 +69,7 @@
+     if (!this->isAppActive)
+     {
+         this->nextFrameDeadlineNs = 0;
++        this->shortNextFrameNs = this->shortSleepBudgetNs = 0;
+ #ifndef __EMSCRIPTEN__
+         SDL_WaitEventTimeout(nullptr, 1000);
+ #endif
+@@ -167,14 +170,38 @@
+     if (g_AndroidTrace)
+     {
+         g_AndroidTrace->pacing_wait(this->pacingWaitNs, this->waitBeforeSwap ? this->pacingWaitNs : 0);
++        g_AndroidTrace->state(g_GameManager.globals ? g_GameManager.globals->score : 0,
++            g_Rng.seed, g_Rng.generationCount, g_Player.pos.x, g_Player.pos.y);
+         g_AndroidTrace->context(g_GameManager.currentStage, g_GameManager.framesThisStage, g_GameManager.notInMenu);
+     }
+ #endif
+     return RENDER_RESULT_KEEP_RUNNING;
+ }
+ 
++// Return to SDL between short waits so pending input is dispatched before
++// the next accepted game frame. Simulation remains on its existing 60 Hz clock.
++bool GameWindow::PresentationDue()
++{
++    const u64 now = SDL_GetTicksNS();
++    if (this->shortNextFrameNs && now < this->shortNextFrameNs)
++    {
++        if (this->shortSleepBudgetNs)
++        {
++            SDL_DelayNS(std::min<u64>(100000, this->shortNextFrameNs - now));
++            const u64 elapsed = SDL_GetTicksNS() - now;
++            this->shortSleepBudgetNs = elapsed < this->shortSleepBudgetNs ? this->shortSleepBudgetNs - elapsed : 0;
++        }
++        return false;
++    }
++    this->shortNextFrameNs = now + this->frameIntervalNs;
++    this->shortSleepBudgetNs = this->frameIntervalNs > this->shortFrameWorkNs * 2
++        ? this->frameIntervalNs - this->shortFrameWorkNs * 2 : 0;
++    return true;
++}
++
+ void GameWindow::WaitForPresentation()
+ {
++    if (this->shortWaitPacing) return;
+     const u64 waitBeginNs = SDL_GetTicksNS();
+     if (g_Supervisor.vsyncDisabled)
+     {
+@@ -220,7 +247,9 @@
+     rate *= this->renderMultiple;
+     this->frameIntervalNs = (u64)std::ceil(1000000000.0 / rate);
+     this->nextFrameDeadlineNs = 0;
++    this->shortNextFrameNs = this->shortSleepBudgetNs = 0;
+     Supervisor::DebugPrint("Software presentation target: %.3f Hz, logic: 60 Hz\n", rate);
++    SDL_Log("th07 short-wait experiment: active=%d; swap_interval=0; logic_hz=60; prediction=on", this->shortWaitPacing);
+ }
+ 
+ ZunResult GameWindow::InitInterface()
+--- a/src/GameWindow.hpp
++++ b/src/GameWindow.hpp
+@@ -31,12 +31,14 @@
+     RenderResult Render();
+     void RefreshPresentationRate();
+     void WaitForPresentation();
++    bool PresentationDue();
+     static void ResetRenderState();
+ 
+     void ResetAccumulator()
+     {
+         this->accumulator = 0.0;
+         this->nextFrameDeadlineNs = 0;
++        this->shortNextFrameNs = this->shortSleepBudgetNs = 0;
+         g_LastPerfCounter = SDL_GetPerformanceCounter();
+     }
+ 
+@@ -51,6 +53,8 @@
+     bool limitPresentationTo60 = false;
+     int renderMultiple = 1;
+     bool tracePresentation = false;
++    bool shortWaitPacing = false;
++    u64 shortNextFrameNs = 0, shortSleepBudgetNs = 0, shortFrameWorkNs = 0;
+     bool waitBeforeSwap = false;
+     bool orphanBatches = false;
+     u64 frameBeginNs = 0;
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -57,6 +57,10 @@
+         {
+             g_GameWindow.waitBeforeSwap = true;
+         }
++        else if (std::strcmp(argv[i], "--short-wait-pacing") == 0)
++        {
++            g_GameWindow.shortWaitPacing = true;
++        }
+         else if (std::strcmp(argv[i], "--present-trace") == 0)
+         {
+             g_GameWindow.tracePresentation = true;
+@@ -106,7 +110,11 @@
+ 
+ SDL_AppResult SDL_AppIterate(void *appstate)
+ {
++    if (g_GameWindow.shortWaitPacing && g_GameWindow.isAppActive && !g_GameWindow.PresentationDue())
++        return SDL_APP_CONTINUE;
++    const auto workBegin = SDL_GetTicksNS();
+     renderRes = g_GameWindow.Render();
++    if (g_GameWindow.shortWaitPacing) g_GameWindow.shortFrameWorkNs = SDL_GetTicksNS() - workBegin;
+     if (renderRes != RENDER_RESULT_KEEP_RUNNING)
+     {
+         return SDL_APP_SUCCESS;
+--- a/src/graphics/Gles.cpp
++++ b/src/graphics/Gles.cpp
+@@ -1017,24 +1017,7 @@
+         glFlush();
+         g_GameWindow.WaitForPresentation();
+     }
+-    using GetCurrentSurface = SDL_EGLSurface (*)(SDL_EGLint);
+-    using PresentationTime = unsigned int (*)(SDL_EGLDisplay, SDL_EGLSurface, Sint64);
+-    static const auto getCurrentSurface =
+-        reinterpret_cast<GetCurrentSurface>(SDL_EGL_GetProcAddress("eglGetCurrentSurface"));
+-    static const auto presentationTime =
+-        reinterpret_cast<PresentationTime>(SDL_EGL_GetProcAddress("eglPresentationTimeANDROID"));
+-    const auto display = SDL_EGL_GetCurrentDisplay();
+-    const auto surface = getCurrentSurface ? getCurrentSurface(0x3059) : nullptr; // EGL_DRAW
+-    // EGL uses system monotonic uptime, whereas SDL ticks have a relative epoch.
+-    timespec now{};
+-    const bool timestampSet = display && surface && presentationTime && clock_gettime(CLOCK_MONOTONIC, &now) == 0
+-        && presentationTime(display, surface, now.tv_sec * 1000000000LL + now.tv_nsec);
+-    static int previousTimestampState = -1;
+-    if (previousTimestampState != timestampSet)
+-    {
+-        Supervisor::DebugPrint("Android presentation timestamp: %s\n", timestampSet ? "enabled" : "unavailable");
+-        previousTimestampState = timestampSet;
+-    }
++
+ #endif
+     const bool swapped = SDL_GL_SwapWindow(g_GameWindow.window);
+ #ifdef __ANDROID__
+--- a/src/graphics/AndroidPresentTrace.hpp
++++ b/src/graphics/AndroidPresentTrace.hpp
+@@ -28,6 +28,7 @@
+         std::uint64_t logic_end=0,draw_end=0,cpu_begin=0,cpu_logic=0,cpu_draw=0,cpu_swap=0;
+         std::uint64_t buffer_wall=0,buffer_cpu=0,drawcall_wall=0,drawcall_cpu=0;
+         std::uint32_t stage=0,tick=0;
++        std::uint32_t score=0,seed=0,generation=0,x=0,y=0;
+         std::array<EGLnsecsANDROID,3> timestamps{-1,-1,-1};
+         int swapped=0,query=0,gameplay=0;
+         bool has_frame=false;
+@@ -158,6 +159,11 @@
+     }
+     // The host calls this after its callback, once the drawn game cursor is
+     // known. Callbacks without a swap do not relabel the preceding frame.
++    void state(std::uint32_t score,std::uint32_t seed,std::uint32_t generation,float x,float y) {
++        if(active_==no_row)return;
++        auto& row=rows_[active_];row.score=score;row.seed=seed;row.generation=generation;
++        std::memcpy(&row.x,&x,sizeof(x));std::memcpy(&row.y,&y,sizeof(y));
++    }
+     void context(std::uint32_t stage,std::uint32_t tick,bool gameplay) {
+         if(active_==no_row)return;
+         rows_[active_].stage=stage;
+@@ -170,7 +176,8 @@
+         if(finished_)return;
+         poll();
+         if(collecting_) {
+-            surface_attrib_(display_,surface_,EGL_TIMESTAMPS_ANDROID,EGL_FALSE);
++            // Timing collection also belongs to the active deadline pacer.
++            // The EGL surface releases this state at teardown.
+             collecting_=false;
+         }
+         finished_=true;
+@@ -182,11 +189,11 @@
+                 file<<"# clock=CLOCK_MONOTONIC\n# status="<<status
+                     <<"\n# end_reason="<<reason
+                     <<"\n# supported_render_latch_present="<<supported[0]<<','<<supported[1]<<','<<supported[2]
+-                    <<"\nswap_index,egl_frame_id,stage,stage_frame,active_gameplay,swap_begin_ns,swap_end_ns,render_complete_ns,latch_ns,present_ns,swap_ok,query_status,pacing_wait_ns,pacing_wait_before_swap_ns,frame_begin_ns,logic_end_ns,draw_end_ns,cpu_begin_ns,cpu_logic_end_ns,cpu_draw_end_ns,cpu_before_swap_ns,buffer_update_wall_ns,buffer_update_cpu_ns,drawcall_wall_ns,drawcall_cpu_ns\n";
++                    <<"\nswap_index,egl_frame_id,stage,stage_frame,active_gameplay,swap_begin_ns,swap_end_ns,render_complete_ns,latch_ns,present_ns,swap_ok,query_status,pacing_wait_ns,pacing_wait_before_swap_ns,frame_begin_ns,logic_end_ns,draw_end_ns,cpu_begin_ns,cpu_logic_end_ns,cpu_draw_end_ns,cpu_before_swap_ns,buffer_update_wall_ns,buffer_update_cpu_ns,drawcall_wall_ns,drawcall_cpu_ns,score,rng_seed,rng_generation,player_x_bits,player_y_bits\n";
+                 for(const auto& row:rows) {
+                     file<<row.serial<<','<<row.frame<<','<<row.stage<<','<<row.tick<<','<<row.gameplay<<','<<row.begin<<','<<row.end
+                         <<','<<row.timestamps[0]<<','<<row.timestamps[1]<<','<<row.timestamps[2]<<','<<row.swapped<<','<<row.query
+-                        <<','<<row.pacing_wait<<','<<row.pacing_wait_before_swap<<','<<row.frame_begin<<','<<row.logic_end<<','<<row.draw_end<<','<<row.cpu_begin<<','<<row.cpu_logic<<','<<row.cpu_draw<<','<<row.cpu_swap<<','<<row.buffer_wall<<','<<row.buffer_cpu<<','<<row.drawcall_wall<<','<<row.drawcall_cpu<<'\n';
++                        <<','<<row.pacing_wait<<','<<row.pacing_wait_before_swap<<','<<row.frame_begin<<','<<row.logic_end<<','<<row.draw_end<<','<<row.cpu_begin<<','<<row.cpu_logic<<','<<row.cpu_draw<<','<<row.cpu_swap<<','<<row.buffer_wall<<','<<row.buffer_cpu<<','<<row.drawcall_wall<<','<<row.drawcall_cpu<<','<<row.score<<','<<row.seed<<','<<row.generation<<','<<row.x<<','<<row.y<<'\n';
+                 }
+                 file.close();
+                 if(!file)SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot write presentation trace: %s",path.c_str());
+--- a/android/app/src/main/java/com/zun/th07/PerfectCherryBlossom.java
++++ b/android/app/src/main/java/com/zun/th07/PerfectCherryBlossom.java
+@@ -9,7 +9,7 @@
+ import android.view.WindowManager;
+ 
+ public class PerfectCherryBlossom extends SDLActivity {
+-    private boolean limitTo60() { return getIntent().getBooleanExtra("limit60", false); }
++    private boolean limitTo60() { return getIntent().getBooleanExtra("limit60", true); }
+ 
+     private void requestPresentationRate() {
+         Display display = getWindowManager().getDefaultDisplay();
+@@ -56,6 +56,7 @@
+     @Override protected String[] getArguments() {
+         java.util.ArrayList<String> args = new java.util.ArrayList<>();
+         if (limitTo60()) args.add("--limit-presentation-to-60");
++        if (getIntent().getBooleanExtra("shortWait", true)) args.add("--short-wait-pacing");
+         args.add("--render-multiple");
+         args.add(Integer.toString(getIntent().getIntExtra("renderMultiple", 1)));
+         if (getIntent().getBooleanExtra("trace", false)) args.add("--present-trace");

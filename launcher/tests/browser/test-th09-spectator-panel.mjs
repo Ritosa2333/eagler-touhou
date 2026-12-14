@@ -386,11 +386,7 @@ try{
     assert.ok(!overlaps(chat,timeline),`quick chat and playback panel do not overlap: ${JSON.stringify({chat,timeline})}`);
     const picker=viewer.page.locator('.mp-quick-chat-picker:not([hidden])');
     if(await picker.count()){const box=await picker.boundingBox();assert.ok(box.y+box.height<=chat.y,'picker opens upward');assert.ok(!overlaps(box,timeline),'quick-chat picker does not overlap playback panel');}
-    const diagnostic=viewer.page.locator('#runtimeDiagnostics');
-    if(await diagnostic.isVisible()){
-      const box=await diagnostic.boundingBox();
-      assert.ok(box&&!overlaps(box,timeline),`diagnostics do not overlap the playback panel: ${JSON.stringify({diagnostic:box,timeline})}`);
-    }
+    assert.equal(await viewer.page.locator('#runtimeDiagnostics').count(),0);
   }
   await unobstructedTimeline();await viewer.page.screenshot({path:resolve(out,'timeline-desktop.png')});
   await viewer.page.locator('#spectatorTimeline').screenshot({path:resolve(out,'playback-panel-desktop.png')});

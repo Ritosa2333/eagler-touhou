@@ -134,7 +134,7 @@ struct BulletWorld : eb::World {
     if (oracleFixtureFlags & 2)
       return eb::Collision::None;
     if(multiplayer::active) return multiplayer::bulletCollision(state);
-    const auto result = eb::collide(state, pilot().px / 128.f, pilot().py / 128.f, eb::playerHitboxes[pilot().character]);
+    const auto result = eb::collideGeometry(state, pilot().px / 128.f, pilot().py / 128.f, eb::playerHitboxes[pilot().character]);
     // Native437810's outer graze branch precedes every state/dialogue gate.
     if (result == eb::Collision::Graze && !state.grazed) {
       awardPlayerGraze(pilot().px / 128.f, pilot().py / 128.f);

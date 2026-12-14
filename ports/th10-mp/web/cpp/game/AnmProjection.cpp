@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "AnmProjection.hpp"
 #include "GameMath.hpp"
 #include "PresentationAudit.hpp"
@@ -7,7 +8,7 @@ Extended sum(float a,float b,float c){return number(a)+number(b)+number(c);}
 Extended distance(Extended x,Extended y,Extended z){return (z*z+y*y+x*x).square_root();}
 u32 selected_color(const AnmVm& vm){return vm.flags&0x8000?vm.secondary_color:vm.color;}
 u32 tint(u32 color,const AnmManager& manager){if(!manager.tint_enabled)return color;u32 result=0;for(u32 shift=0;shift<32;shift+=8)result|=AnmRenderer::modulate_channel(color>>shift,manager.tint>>shift)<<shift;return result;}
-void anchor(u32 mode,Extended size,Extended& first,Extended& last){switch(mode){case 0:first=number((size*number(-.5f)).to_float());last=size*number(.5f);break;case 1:first=number(0);last=size;break;case 2:first=number((-size).to_float());last=number(0);break;default:__builtin_trap();}}
+void anchor(u32 mode,Extended size,Extended& first,Extended& last){switch(mode){case 0:first=number((size*number(-.5f)).to_float());last=size*number(.5f);break;case 1:first=number(0);last=size;break;case 2:first=number((-size).to_float());last=number(0);break;default:eagler::compiler::Trap();}}
 }
 // Shared matrix preparation in 0x444240 and 0x444760.
 void AnmProjection::update_transform(AnmVm& vm){
@@ -26,7 +27,7 @@ i32 AnmProjection::project_quad(AnmVm& vm){
     world.elements[3][0]=(sum(vm.child_position.x,vm.position.x,vm.script_position.x)+number(world.elements[3][0])).to_float();
     world.elements[3][1]=(sum(vm.child_position.y,vm.position.y,vm.script_position.y)+number(world.elements[3][1])).to_float();
     world.elements[3][2]=sum(vm.child_position.z,vm.position.z,vm.script_position.z).to_float();
-    constexpr float first[]={-128,0,-256},last[]={128,256,0};const auto horizontal=(vm.flags>>18)&3,vertical=(vm.flags>>20)&3;if(horizontal==3||vertical==3)__builtin_trap();
+    constexpr float first[]={-128,0,-256},last[]={128,256,0};const auto horizontal=(vm.flags>>18)&3,vertical=(vm.flags>>20)&3;if(horizontal==3||vertical==3)eagler::compiler::Trap();
     const Vec3 points[]={{first[horizontal],first[vertical],0},{last[horizontal],first[vertical],0},{first[horizontal],last[vertical],0},{last[horizontal],last[vertical],0}};
     for(u32 i=0;i<4;++i)environment.project(renderer.environment.quad[i].position,points[i],world);renderer.manager.render_world_matrix=world;return 0;
 }

@@ -1,0 +1,454 @@
+{
+  "metadata": {
+    "gamePid": 31300,
+    "qpcFrequency": 10000000,
+    "elapsedSeconds": 637.4493391999858,
+    "frameEvents": 99375,
+    "foregroundTagging": "unavailable | readiness gate was unset",
+    "scope": "Recovered complete raw process-specific PresentMon events; this snapshot does not establish foreground ownership."
+  },
+  "all": {
+    "presented": 99375,
+    "displayed": 99370,
+    "dropped": 5,
+    "swapIntervals": {
+      "0": 99370
+    },
+    "presentModes": {
+      "4": 18,
+      "8": 99352
+    },
+    "inputMs": {
+      "n": 1349,
+      "mean": 14.99666071163825,
+      "p50": 14.4429,
+      "p95": 23.721700000000002,
+      "p99": 26.9709,
+      "max": 89.0261
+    },
+    "presentToDisplayMs": {
+      "n": 99370,
+      "mean": 8.67624345375868,
+      "p50": 4.7751,
+      "p95": 29.4055,
+      "p99": 55.2196,
+      "max": 141.7726
+    },
+    "presentIntervalMs": {
+      "n": 99374,
+      "mean": 6.389413410952563,
+      "p50": 6.0649,
+      "p95": 7.3481,
+      "p99": 16.0451,
+      "max": 55.6938
+    },
+    "medianPresentHz": 164.88318026678098
+  },
+  "oneMinuteBins": [
+    {
+      "seconds": [
+        0,
+        60
+      ],
+      "presented": 9840,
+      "displayed": 9840,
+      "dropped": 0,
+      "swapIntervals": {
+        "0": 9840
+      },
+      "presentModes": {
+        "4": 2,
+        "8": 9838
+      },
+      "inputMs": {
+        "n": 868,
+        "mean": 14.897449769585254,
+        "p50": 14.318900000000001,
+        "p95": 23.877100000000002,
+        "p99": 25.619300000000003,
+        "max": 89.0261
+      },
+      "presentToDisplayMs": {
+        "n": 9840,
+        "mean": 4.347857063008131,
+        "p50": 4.1456,
+        "p95": 4.756,
+        "p99": 5.2112,
+        "max": 86.893
+      },
+      "presentIntervalMs": {
+        "n": 9839,
+        "mean": 6.098119788596402,
+        "p50": 6.0628,
+        "p95": 6.8637,
+        "p99": 7.412,
+        "max": 31.034
+      },
+      "medianPresentHz": 164.94029161443558
+    },
+    {
+      "seconds": [
+        60,
+        120
+      ],
+      "presented": 9866,
+      "displayed": 9866,
+      "dropped": 0,
+      "swapIntervals": {
+        "0": 9866
+      },
+      "presentModes": {
+        "8": 9866
+      },
+      "inputMs": {
+        "n": 456,
+        "mean": 15.002163157894737,
+        "p50": 14.5777,
+        "p95": 23.358,
+        "p99": 26.9709,
+        "max": 32.1472
+      },
+      "presentToDisplayMs": {
+        "n": 9866,
+        "mean": 4.386484309750659,
+        "p50": 4.293200000000001,
+        "p95": 5.1456,
+        "p99": 5.3456,
+        "max": 23.8441
+      },
+      "presentIntervalMs": {
+        "n": 9865,
+        "mean": 6.081092133806386,
+        "p50": 6.0409,
+        "p95": 7.0967,
+        "p99": 7.5484,
+        "max": 19.5171
+      },
+      "medianPresentHz": 165.53824761211078
+    },
+    {
+      "seconds": [
+        120,
+        180
+      ],
+      "presented": 9876,
+      "displayed": 9871,
+      "dropped": 5,
+      "swapIntervals": {
+        "0": 9871
+      },
+      "presentModes": {
+        "8": 9871
+      },
+      "inputMs": {
+        "n": 1,
+        "mean": 17.8029,
+        "p50": 17.8029,
+        "p95": 17.8029,
+        "p99": 17.8029,
+        "max": 17.8029
+      },
+      "presentToDisplayMs": {
+        "n": 9871,
+        "mean": 4.619762415155506,
+        "p50": 4.4263,
+        "p95": 5.2615,
+        "p99": 5.4386,
+        "max": 7.271100000000001
+      },
+      "presentIntervalMs": {
+        "n": 9875,
+        "mean": 6.075615675949367,
+        "p50": 5.995,
+        "p95": 6.7523,
+        "p99": 7.0211,
+        "max": 12.3193
+      },
+      "medianPresentHz": 166.80567139282735
+    },
+    {
+      "seconds": [
+        180,
+        240
+      ],
+      "presented": 9874,
+      "displayed": 9874,
+      "dropped": 0,
+      "swapIntervals": {
+        "0": 9874
+      },
+      "presentModes": {
+        "8": 9874
+      },
+      "inputMs": null,
+      "presentToDisplayMs": {
+        "n": 9874,
+        "mean": 4.6248859935183315,
+        "p50": 4.435700000000001,
+        "p95": 5.2621,
+        "p99": 5.4265,
+        "max": 12.7293
+      },
+      "presentIntervalMs": {
+        "n": 9873,
+        "mean": 6.076137384786792,
+        "p50": 6.0049,
+        "p95": 6.7471,
+        "p99": 6.993,
+        "max": 13.0493
+      },
+      "medianPresentHz": 166.53066662225848
+    },
+    {
+      "seconds": [
+        240,
+        300
+      ],
+      "presented": 9874,
+      "displayed": 9874,
+      "dropped": 0,
+      "swapIntervals": {
+        "0": 9874
+      },
+      "presentModes": {
+        "8": 9874
+      },
+      "inputMs": null,
+      "presentToDisplayMs": {
+        "n": 9874,
+        "mean": 4.644573455539802,
+        "p50": 4.4606,
+        "p95": 5.286300000000001,
+        "p99": 5.452500000000001,
+        "max": 17.6479
+      },
+      "presentIntervalMs": {
+        "n": 9873,
+        "mean": 6.0764189608021875,
+        "p50": 6.0062,
+        "p95": 6.7544,
+        "p99": 7.0054,
+        "max": 17.4994
+      },
+      "medianPresentHz": 166.49462222370218
+    },
+    {
+      "seconds": [
+        300,
+        360
+      ],
+      "presented": 9873,
+      "displayed": 9873,
+      "dropped": 0,
+      "swapIntervals": {
+        "0": 9873
+      },
+      "presentModes": {
+        "8": 9873
+      },
+      "inputMs": null,
+      "presentToDisplayMs": {
+        "n": 9873,
+        "mean": 4.7122545021776565,
+        "p50": 4.5395,
+        "p95": 5.3872,
+        "p99": 5.616700000000001,
+        "max": 14.042100000000001
+      },
+      "presentIntervalMs": {
+        "n": 9872,
+        "mean": 6.07747414910859,
+        "p50": 5.9724,
+        "p95": 6.751,
+        "p99": 6.998,
+        "max": 25.8061
+      },
+      "medianPresentHz": 167.43827806474837
+    },
+    {
+      "seconds": [
+        360,
+        420
+      ],
+      "presented": 8357,
+      "displayed": 8357,
+      "dropped": 0,
+      "swapIntervals": {
+        "0": 8357
+      },
+      "presentModes": {
+        "8": 8341,
+        "4": 16
+      },
+      "inputMs": {
+        "n": 24,
+        "mean": 18.363316666666666,
+        "p50": 16.2879,
+        "p95": 38.068200000000004,
+        "p99": 39.815200000000004,
+        "max": 39.815200000000004
+      },
+      "presentToDisplayMs": {
+        "n": 8357,
+        "mean": 15.493631554385546,
+        "p50": 5.940300000000001,
+        "p95": 53.485,
+        "p99": 69.6723,
+        "max": 141.7726
+      },
+      "presentIntervalMs": {
+        "n": 8356,
+        "mean": 7.179847247486836,
+        "p50": 6.1726,
+        "p95": 14.7282,
+        "p99": 21.4646,
+        "max": 44.7813
+      },
+      "medianPresentHz": 162.0141600375873
+    },
+    {
+      "seconds": [
+        420,
+        480
+      ],
+      "presented": 7576,
+      "displayed": 7576,
+      "dropped": 0,
+      "swapIntervals": {
+        "0": 7576
+      },
+      "presentModes": {
+        "8": 7576
+      },
+      "inputMs": null,
+      "presentToDisplayMs": {
+        "n": 7576,
+        "mean": 22.489749538014784,
+        "p50": 17.1536,
+        "p95": 57.2304,
+        "p99": 70.12570000000001,
+        "max": 130.72660000000002
+      },
+      "presentIntervalMs": {
+        "n": 7575,
+        "mean": 7.9192788646864685,
+        "p50": 6.3547,
+        "p95": 16.9058,
+        "p99": 21.6869,
+        "max": 44.9298
+      },
+      "medianPresentHz": 157.36384093662957
+    },
+    {
+      "seconds": [
+        480,
+        540
+      ],
+      "presented": 9193,
+      "displayed": 9193,
+      "dropped": 0,
+      "swapIntervals": {
+        "0": 9193
+      },
+      "presentModes": {
+        "8": 9193
+      },
+      "inputMs": null,
+      "presentToDisplayMs": {
+        "n": 9193,
+        "mean": 11.799471423909496,
+        "p50": 7.0896,
+        "p95": 36.9482,
+        "p99": 56.5675,
+        "max": 84.16810000000001
+      },
+      "presentIntervalMs": {
+        "n": 9192,
+        "mean": 6.526852817667537,
+        "p50": 6.1109,
+        "p95": 9.1851,
+        "p99": 16.6254,
+        "max": 31.2635
+      },
+      "medianPresentHz": 163.64469463899982
+    },
+    {
+      "seconds": [
+        540,
+        600
+      ],
+      "presented": 9368,
+      "displayed": 9368,
+      "dropped": 0,
+      "swapIntervals": {
+        "0": 9368
+      },
+      "presentModes": {
+        "8": 9368
+      },
+      "inputMs": null,
+      "presentToDisplayMs": {
+        "n": 9368,
+        "mean": 13.105182675064048,
+        "p50": 10.1052,
+        "p95": 31.169900000000002,
+        "p99": 48.927400000000006,
+        "max": 91.446
+      },
+      "presentIntervalMs": {
+        "n": 9367,
+        "mean": 6.40514558556635,
+        "p50": 6.1252,
+        "p95": 7.876,
+        "p99": 14.2547,
+        "max": 55.6938
+      },
+      "medianPresentHz": 163.25997518448375
+    },
+    {
+      "seconds": [
+        600,
+        660
+      ],
+      "presented": 5678,
+      "displayed": 5678,
+      "dropped": 0,
+      "swapIntervals": {
+        "0": 5678
+      },
+      "presentModes": {
+        "8": 5678
+      },
+      "inputMs": null,
+      "presentToDisplayMs": {
+        "n": 5678,
+        "mean": 10.803350598802396,
+        "p50": 9.064300000000001,
+        "p95": 22.3171,
+        "p99": 29.055600000000002,
+        "max": 66.1593
+      },
+      "presentIntervalMs": {
+        "n": 5677,
+        "mean": 6.153922459045271,
+        "p50": 6.081,
+        "p95": 6.7915,
+        "p99": 8.0537,
+        "max": 26.438
+      },
+      "medianPresentHz": 164.446637066272
+    }
+  ],
+  "process": {
+    "pid": 31300,
+    "exe": "th10.exe",
+    "path": "D:\\workspace\\eagler\\artifacts\\th10-windows-20261208\\bin\\th10.exe",
+    "foreground": true,
+    "exeSha256": "5f5d0c10aaf6df38ecdd1654b86f1c401ab9da6e9eca8d9f8e9c1288f7f295e3",
+    "expectedLaunch": "play-high-refresh.cmd",
+    "highRefreshVerified": "pending captured cadence"
+  },
+  "qualification": "preliminary | foreground ownership was not recorded",
+  "physicalInputLatency": "not measured",
+  "rawFramesSha256": "2e7957a810e7ae1ec1120cfb7b365cf9a07388c97077d2937177b87eb8441f63"
+}

@@ -48,20 +48,20 @@ const suites={
   'keyboard-shot':['KeyboardInput','GameInput','InputFrame'].map(n=>resolve(root,'cpp/game',n+'.cpp')),
   'frame-audio':[resolve(root,'cpp/game/SoundEffects.cpp')],
   session:[resolve(root,'cpp/multiplayer/RollbackSession.cpp'),
-    ...['NetplayCore','NetplayProtocol','NetplaySession','SessionChannel'].map(n=>resolve(common,'src/netplay',n+'.cpp'))],
+    ...['NetplayCore','NetplayProtocol','NetplaySession','SessionChannel'].map(n=>resolve(common,'core/netplay',n+'.cpp'))],
   adonis:[resolve(root,'cpp/multiplayer/RollbackSession.cpp'),
-    ...['NetplayCore','NetplayProtocol','NetplaySession','SessionChannel'].map(n=>resolve(common,'src/netplay',n+'.cpp'))],
+    ...['NetplayCore','NetplayProtocol','NetplaySession','SessionChannel'].map(n=>resolve(common,'core/netplay',n+'.cpp'))],
   'mobile-prediction':[resolve(root,'cpp/multiplayer/RollbackSession.cpp'),
-    ...['NetplayCore','NetplayProtocol','NetplaySession','SessionChannel'].map(n=>resolve(common,'src/netplay',n+'.cpp'))],
+    ...['NetplayCore','NetplayProtocol','NetplaySession','SessionChannel'].map(n=>resolve(common,'core/netplay',n+'.cpp'))],
   'dynamic-state':[resolve(root,'cpp/multiplayer/DynamicState.cpp')],
   'enemy-capture':[resolve(root,'cpp/multiplayer/WorldState.cpp'),resolve(root,'cpp/multiplayer/DynamicState.cpp'),
-    resolve(common,'src/netplay/RollbackJournal.cpp')],
+    resolve(common,'core/netplay/RollbackJournal.cpp')],
   'shot-capture':[resolve(root,'cpp/multiplayer/WorldState.cpp'),resolve(root,'cpp/multiplayer/DynamicState.cpp'),
     ...['PlayerShots','AttackAreas','Timer','GameMath'].map(n=>resolve(root,'cpp/game',n+'.cpp')),
-    resolve(common,'src/netplay/RollbackJournal.cpp')],
+    resolve(common,'core/netplay/RollbackJournal.cpp')],
   'bullet-snapshot':[
     ...['BulletManager','BulletExtras','BulletPattern','Rng','Timer','GameMath'].map(n=>resolve(root,'cpp/game',n+'.cpp')),
-    resolve(common,'src/netplay/RollbackJournal.cpp')],
+    resolve(common,'core/netplay/RollbackJournal.cpp')],
 };
 const requested=process.argv.slice(2);
 for(const name of requested)if(!Object.hasOwn(suites,name))throw Error('Unknown component suite: '+name);

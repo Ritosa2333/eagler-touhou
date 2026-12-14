@@ -1,3 +1,7 @@
+#ifdef __ANDROID__
+#include "PlayerFront.hpp"
+#endif
+#include <eagler/compiler/Intrinsics.hpp>
 #include "../game/CallbackNames.hpp"
 #include "../game/HighRefresh.hpp"
 #include "AnimationEngine.hpp"
@@ -58,7 +62,7 @@ bool AnimationEngine::invoke(CallbackToken token,void* object,i32& result){
 #endif
 void AnimationEngine::register_receiver(CallbackReceiver& receiver){receiver.bind_callbacks(callback_environment);
 #ifndef TH_NATIVE_PLATFORM
-resolved_callbacks.clear();for(auto*& slot:receivers)if(!slot){slot=&receiver;return;}__builtin_trap();
+resolved_callbacks.clear();for(auto*& slot:receivers)if(!slot){slot=&receiver;return;}eagler::compiler::Trap();
 #endif
 }
 void AnimationEngine::unregister_receiver(CallbackReceiver& receiver){callback_environment.unbind(receiver.callback_context);
@@ -96,6 +100,17 @@ bool AnimationEngine::present(AnmVm& copy,const AnmVm& source) const{
 extern "C" void sdl_startup_branding_draw(unsigned tint);
 #endif
 void AnimationEngine::draw(AnmVm& vm){
+#ifdef __ANDROID__
+    if(playerfront::active&&playerfront::pass==playerfront::Base&&vm.id&&playerfront::focusID){
+        auto* node=&vm.child_node;
+        while(node->previous)node=node->previous;
+        if(vm.id==playerfront::focusID||(node->value&&node->value->id==playerfront::focusID)){
+            flush();playerfront::group(playerfront::Focus);
+            draw(vm);
+            flush();playerfront::group(playerfront::Base);return;
+        }
+    }
+#endif
     auto env=renderer();
     // Credits belong to the signature on every presentation, including the
     // interpolated draws between ticks. Use the same displayed fade color.

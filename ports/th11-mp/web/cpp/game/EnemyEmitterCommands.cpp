@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "EnemyCommands.hpp"
 #include "BulletManager.hpp"
 namespace th11 {
@@ -10,8 +11,8 @@ bool enemy_emitter_command(EnemyState& e,EclContext& c,EnemyGlobals& g)noexcept{
     const u16 op=c.instruction->opcode;auto& world=g.environment;
     auto i=[&](u32 n){return c.integer_argument(n,g);};auto f=[&](u32 n){return float(c.float_argument(n,g));};
     switch(op){case 0x190:case 0x192:case 0x193:case 0x194:case 0x195:case 0x196:case 0x197:case 0x198:case 0x199:case 0x19b:case 0x1a6:case 0x1a7:case 0x1a8:case 0x1a9:case 0x1aa:case 0x1ab:case 0x1b3:case 0x1b4:case 0x1b5:case 0x1b6:case 0x1b7:break;default:return false;}
-    if(op==0x19b){const i32 source=i(1),target=i(0);if(u32(source)>=8||u32(target)>=8)__builtin_trap();e.emitters[target]=e.emitters[source];return true;}
-    const i32 index=i(0);if(u32(index)>=8)__builtin_trap();auto& b=e.emitters[index];
+    if(op==0x19b){const i32 source=i(1),target=i(0);if(u32(source)>=8||u32(target)>=8)eagler::compiler::Trap();e.emitters[target]=e.emitters[source];return true;}
+    const i32 index=i(0);if(u32(index)>=8)eagler::compiler::Trap();auto& b=e.emitters[index];
     switch(op){
     case 0x190:b.initialize();e.emitter_offset[index].x=e.emitter_offset[index].y=0;e.emitter_origin[index]={};break;
     case 0x192:b.sprite=i16(i(1));b.color=i16(i(2));break;
@@ -21,7 +22,7 @@ bool enemy_emitter_command(EnemyState& e,EclContext& c,EnemyGlobals& g)noexcept{
     case 0x196:b.count=i16(i(1));b.layers=i16(i(2));break;
     case 0x197:b.aim=i16(i(1));break;
     case 0x198:b.fire_sound=i(1);b.transform_sound=i(2);break;
-    case 0x199:{const i32 slot=i(1);if(u32(slot)>=18)__builtin_trap();auto& t=b.transforms[slot];t.concurrent=i(2);t.opcode=u32(i(3));t.c=i(4);t.d=i(5);t.a=f(6);t.b=f(7);break;}
+    case 0x199:{const i32 slot=i(1);if(u32(slot)>=18)eagler::compiler::Trap();auto& t=b.transforms[slot];t.concurrent=i(2);t.opcode=u32(i(3));t.c=i(4);t.d=i(5);t.a=f(6);t.b=f(7);break;}
     case 0x1a6:case 0x1a7:{const u32 arg=rank_pair(world.rank,op==0x1a7);b.speed=f(arg);b.slow_speed=f(arg+1);break;}
     case 0x1a8:{const double a=f(1),v=f(2),d=f(3),z=f(4),r=double(world.rank)+1024;b.speed=float((d-a)*r/2048+a);b.slow_speed=float((z-v)*r/2048+v);break;}
     case 0x1a9:case 0x1aa:{const u32 arg=rank_pair(world.rank,op==0x1aa);b.count=i16(i(arg));b.layers=i16(i(arg+1));break;}

@@ -1,0 +1,83 @@
+{
+  "candidateSha256": "7cec6262ae32c380d060a6ba4d836396df988cd27dc67d69cf772062d21b86f7",
+  "session": 1,
+  "seed": 3301,
+  "layout": "overlap",
+  "positions": [
+    {
+      "x": 0,
+      "y": 0,
+      "width": 431,
+      "height": 343
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "width": 431,
+      "height": 343
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "width": 431,
+      "height": 343
+    }
+  ],
+  "measurementStart": [
+    1800,
+    1800
+  ],
+  "measurementEnd": [
+    6600,
+    6600
+  ],
+  "route": "rtc",
+  "playerReturnAfterPeerExit": true,
+  "exitCodes": [
+    0,
+    0,
+    0
+  ],
+  "samples": {
+    "host": {
+      "renderer": "ANGLE (Intel(R) UHD Graphics Direct3D11 vs_5_0 ps_5_0)",
+      "interval": 0,
+      "collected": 7285,
+      "skipped": 0,
+      "disjoint": 0,
+      "matchedActiveAfterFrame180": 6835,
+      "matchedOverBudget": 46,
+      "matchedSwapDominatedOverBudget": 1,
+      "gpuRender": {
+        "p99Ns": 31281614,
+        "maxNs": 219015572
+      },
+      "gpuRenderInSwapDominatedFrames": {
+        "p99Ns": 14453437,
+        "maxNs": 14453437
+      },
+      "worstSwapSamples": [
+        {
+          "frame": 684,
+          "work_ns": 27039100,
+          "blit_ns": 18600,
+          "swap_ns": 18066400,
+          "gpu_render_ns": 14453437
+        }
+      ]
+    },
+    "guest": {
+      "renderer": "ANGLE (Intel(R) UHD Graphics Direct3D11 vs_5_0 ps_5_0)",
+      "interval": 0,
+      "collected": 0,
+      "skipped": 0,
+      "disjoint": 1,
+      "matchedActiveAfterFrame180": 0,
+      "matchedOverBudget": 0,
+      "matchedSwapDominatedOverBudget": 0,
+      "gpuRender": null,
+      "gpuRenderInSwapDominatedFrames": null,
+      "worstSwapSamples": []
+    }
+  }
+}

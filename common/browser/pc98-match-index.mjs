@@ -1,10 +1,10 @@
 // The selection screen separates complete matches. Changes between native
 // rounds of the same match do not create another entry.
-export function createPc98MatchIndex(game){
+export function createPc98MatchIndex(enabled){
   let armed=true;const nodes=[];
   return {
     append(rows,first){
-      if(game!=='03')return;
+      if(!enabled)return;
       for(let i=0;i<rows.length;i++){
         const scene=rows[i].scene;
         if(scene===2)armed=true;

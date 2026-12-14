@@ -65,7 +65,7 @@ const workspaceView = (state: BrowserSessionSnapshot, session: BrowserSession) =
   roomPlayerExpanded: state.roomPlayerExpanded, th09NetworkOverlayOpen: state.th09NetworkOverlayOpen,
   metadataRevision: state.metadataRevision,
   fullscreen: session.nativeTouch.isFullscreen(), touchFireEnabled: session.touchFireState.getEnabled(),
-  gameplayTouchOptions: state.playerOpen && playerUsesGameInput(session.getPlayerMode())
+  gameplayTouchOptions: state.playerOpen && !state.runtime?.nativeTouch && playerUsesGameInput(session.getPlayerMode())
     ? session.getActiveSettings()?.options ?? (state.bootTouchPreview ? session.settings.getSnapshot()?.options : undefined) : undefined,
   replayModel: session.getReplays(),
 });
@@ -76,15 +76,10 @@ function BrowserWorkspace({session}: {session: BrowserSession}) {
   const replayOpen = () => replayModel?.getSnapshot().open === true;
   const replayWorkspace = useSyncExternalStore(replayModel?.subscribe ?? emptySubscribe, replayOpen, replayOpen);
   const hasRoom = useStoreSelector(session.room.service, value => !!value.room);
+  const gameChat = useStoreSelector(session.room.quickChat, value => value.context?.runtimeHud === true);
   const roomWorkspace = hasRoom && !replayWorkspace && (state.th09NetworkOverlayOpen || !state.roomPlayerExpanded && !state.fullscreen);
   const metadataProducts = useStoreSelector(session.metadata, value => value.products);
   const lessMotion = useStoreSelector(session.preferences, value => value.lessMotion);
-  const diagnostics = session.getDiagnostics();
-  const diagnosticsEnabled = useSyncExternalStore(
-    diagnostics?.subscribe ?? emptySubscribe,
-    () => diagnostics?.getSnapshot().enabled ?? false,
-    diagnosticsDisabled,
-  );
   const beta = testFeaturesEnabled(window);
   const firstUse = useRef<FirstUseNoticeHandle>(null), network = useRef<NetworkDiagnosticsHandle>(null);
   const [networkRunning, setNetworkRunning] = useState(false);
@@ -112,7 +107,6 @@ function BrowserWorkspace({session}: {session: BrowserSession}) {
     launcherPreferences: {
       languageControl: <LanguageControl session={session}/>,
       lessMotion, onToggleMotion: session.preferences.toggleMotion,
-      diagnosticsEnabled, onToggleDiagnostics: () => diagnostics?.toggle(),
       testFeatures: beta, onToggleTestFeatures: () => reloadTestFeatures(window, !beta),
     },
     metadataRevision: state.metadataRevision,
@@ -128,7 +122,7 @@ function BrowserWorkspace({session}: {session: BrowserSession}) {
     optionsActions: <SessionLaunchActions session={session}/>, multiplayerControls: <RoomSettingsControls session={session}/>, multiplayerDiagnostics: <InlineMultiplayerDiagnostics session={session}/>, multiplayerOnline: <LegacyMultiplayerOnline session={session}/>,
     roomSurface: <RoomComposition session={session} settingsClosing={settingsClosing} workspaceVisible={roomWorkspace}/>,
     roomDrawer: <RoomDrawer session={session} onClosingChange={setSettingsClosing}/>,
-    runtimeControls: <><PlayerControls session={session} replayWorkspace={replayWorkspace} roomWorkspace={roomWorkspace}/>{replayModel && <ReplayWorkspaceHost session={session} products={metadataProducts}/>}<MultiplayerQuickChat model={session.room.quickChat} iconUrl={assetUrl('assets/player-chat.svg')} decisions={session.decisions}/></>,
+    runtimeControls: <><PlayerControls session={session} replayWorkspace={replayWorkspace} roomWorkspace={roomWorkspace}/>{replayModel && <ReplayWorkspaceHost session={session} products={metadataProducts}/>}{hasRoom && !roomWorkspace && !replayWorkspace && !gameChat && <MultiplayerQuickChat model={session.room.quickChat} iconUrl={assetUrl('assets/player-chat.svg')} decisions={session.decisions}/>}</>,
     // The real directory renderer derives these slots from the live service;
     // this structural value is never rendered by BrowserWorkspace.
     lobby: {masthead, onNetwork: null, roomTools: null, roomList: null, hasRooms: false, loading: true, emptyState: null, roomCount: ''},
@@ -147,7 +141,6 @@ function RecentLaunchRecorder({session, replayWorkspace}: {session: BrowserSessi
   return null;
 }
 const emptySubscribe = () => () => {};
-const diagnosticsDisabled = () => false;
 
 /** History stays active before the large replay view is requested or ready. */
 export function ReplayWorkspaceHost({session, products}: {session: BrowserSession; products?: readonly ProductId[]}) {
@@ -207,12 +200,6 @@ function Header({session, firstUse, donationAvailable, librarySearchRef}: {
 }) {
   const navigation = useSurfaceNavigation(), {locale} = useLocale();
   const prefs = useSyncExternalStore(session.preferences.subscribe, session.preferences.getSnapshot, session.preferences.getSnapshot);
-  const diagnostics = session.getDiagnostics();
-  const diagnosticsEnabled = useSyncExternalStore(
-    diagnostics?.subscribe ?? emptySubscribe,
-    () => diagnostics?.getSnapshot().enabled ?? false,
-    diagnosticsDisabled,
-  );
   const updatedAge = useSyncExternalStore(session.appShell.brandAge.subscribe, session.appShell.brandAge.getSnapshot, session.appShell.brandAge.getSnapshot);
   const [menuOpen, setMenuOpen] = useState(false), url = (path: string) => new URL(path, session.baseUrl).href;
   return <LauncherMasthead updatedAge={updatedAge} variant={navigation.context} assetUrl={url} launcherHref={url(localeHome(locale))}
@@ -221,7 +208,6 @@ function Header({session, firstUse, donationAvailable, librarySearchRef}: {
     onReplay={() => {const product = navigation.context === 'lobby' ? session.directory.getSnapshot().selectedProduct || session.directory.getSnapshot().products[0] || 'th06mp' : navigation.productId ?? session.settings.getSnapshot()?.context.productId ?? session.metadata.getSnapshot().products[0]; if (product) void session.openReplayViewer(product).catch(session.reportError);}}
     faqHref={withUiLanguage(url('faq.html'),locale)} aboutHref={withUiLanguage(url('about.html'),locale)}
     menuOpen={menuOpen} onMenuOpenChange={setMenuOpen} lessMotion={prefs.lessMotion} onToggleMotion={session.preferences.toggleMotion}
-    diagnosticsEnabled={diagnosticsEnabled} onToggleDiagnostics={() => diagnostics?.toggle()}
     donationAvailable={donationAvailable} onDonation={() => navigation.openInfoDialog('donationDialog')} onFirstUse={() => {void firstUse.current?.showManual();}}
     onCommunity={() => navigation.openInfoDialog('communityDialog')}
     languageControl={<LanguageControl session={session} id="uiLanguageSelect"/>}/>;
@@ -353,13 +339,14 @@ function SessionOverlays({session, firstUse, assetUrl, onDonationUnavailable, ne
   const libraryDocument = isLauncherHomePath(location.pathname);
   const playerOpen = useStoreSelector(session, value => value.playerOpen);
   const installationJob = useStoreSelector(session,value=>value.installationJob);
+  const routeUrl = new URL(location.pathname+location.search+location.hash,session.baseUrl).href;
   const releaseNavigation = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
     // A child dialog completes its close in the same layout phase. Keep the
     // last committed Router port usable until this atomic replacement instead
     // of exposing a detached session between every route cleanup and setup.
-    releaseNavigation.current = session.bindNavigation({...navigation, navigateToRoom: url => {navigation.navigateAddress(routerDestination(url, session.baseUrl));}});
-  }, [session, navigation]);
+    releaseNavigation.current = session.bindNavigation({...navigation, routeUrl, navigateToRoom: url => {navigation.navigateAddress(routerDestination(url, session.baseUrl));}});
+  }, [session, navigation, routeUrl]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Navigation cleanup belongs to the session lifetime, while each route atomically replaces its port above.
   useLayoutEffect(() => () => {releaseNavigation.current?.(); releaseNavigation.current = null;}, [session]);
   // Initial room restoration writes the original replace/push seed. Wait for
@@ -372,7 +359,7 @@ function SessionOverlays({session, firstUse, assetUrl, onDonationUnavailable, ne
   }, [playerOpen]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Startup attaches per document path; the following effect owns query and hash restoration.
   useLayoutEffect(() => session.startup.attach({
-    context: navigation.context, url: new URL(location.pathname+location.search+location.hash,session.baseUrl).href,
+    context: navigation.context, url: routeUrl,
     boot: (window as Window & {__eaglerBoot?: {ready(): void}}).__eaglerBoot ?? {ready() {throw new Error('Original launcher bootstrap is not installed');}},
     waitDirectoryRendered: () => new Promise<void>(resolve => {if (session.directory.getSnapshot().initialized) return resolve();
       const unsubscribe = session.directory.subscribe(() => {if (session.directory.getSnapshot().initialized) {unsubscribe(); resolve();}});}),
@@ -380,7 +367,7 @@ function SessionOverlays({session, firstUse, assetUrl, onDonationUnavailable, ne
     showFirstUseAutomatically: isCurrent => firstUse.current?.maybeShowAutomatically(isCurrent) ?? Promise.resolve(false),
     onError: session.reportError,
   }), [session, navigation.context, location.pathname, firstUse]);
-  useEffect(() => {void session.restoreRoomFromUrl(new URL(location.pathname+location.search+location.hash,session.baseUrl).href).catch(session.reportError);}, [session, location.pathname, location.search, location.hash]);
+  useEffect(() => {void session.restoreRoomFromUrl(routeUrl).catch(session.reportError);}, [session, routeUrl]);
   useLayoutEffect(() => session.settleRoomReturnPresentation(navigation.surface, navigation.productId), [session, navigation.surface, navigation.productId]);
   useLayoutEffect(() => {if (navigation.directoryFormMode) session.directory.restoreFormMode(navigation.directoryFormMode);}, [session, navigation.directoryFormMode]);
   return <><input id="fileInput" type="file" hidden/>{!playerOpen && <GameInstallShortcut downloads={session.downloads} assetUrl={assetUrl} onImport={job => session.requestInstallation(job)}/>}<FullscreenTransient><ServerStatusNote session={session}/><Feedback model={session.feedback}/><StartupError model={session.startupError}/>

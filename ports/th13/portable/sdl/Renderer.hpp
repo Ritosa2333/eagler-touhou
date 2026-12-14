@@ -5,6 +5,7 @@
 #include <SDL3/SDL.h>
 #include <array>
 #include <cstdint>
+#include <eagler/wasm/Export.hpp>
 #include <map>
 #include <string>
 #include <vector>
@@ -158,11 +159,11 @@ void set_current(Renderer*);
 }
 
 extern "C" {
-__attribute__((export_name("sdl_stats"))) const touhou::sdl::Statistics* sdl_stats();
-__attribute__((export_name("sdl_defer"))) void sdl_defer(int);
-__attribute__((export_name("sdl_gl_checks"))) void sdl_gl_checks(int);
-__attribute__((export_name("sdl_commit"))) int sdl_commit();
-__attribute__((export_name("sdl_error"))) const char* sdl_error();
-__attribute__((export_name("sdl_version"))) int sdl_version();
-__attribute__((export_name("sdl_ticks"))) double sdl_ticks();
+EAGLER_WASM_EXPORT("sdl_stats") const touhou::sdl::Statistics* sdl_stats();
+EAGLER_WASM_EXPORT("sdl_defer") void sdl_defer(int);
+EAGLER_WASM_EXPORT("sdl_gl_checks") void sdl_gl_checks(int);
+EAGLER_WASM_EXPORT("sdl_commit") int sdl_commit();
+EAGLER_WASM_EXPORT("sdl_error") const char* sdl_error();
+EAGLER_WASM_EXPORT("sdl_version") int sdl_version();
+EAGLER_WASM_EXPORT("sdl_ticks") double sdl_ticks();
 }

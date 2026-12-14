@@ -1,0 +1,977 @@
+diff --git a/common/android/CMakeLists.txt b/common/android/CMakeLists.txt
+index 9190bf26038..a9f674b6cc9 100644
+--- a/common/android/CMakeLists.txt
++++ b/common/android/CMakeLists.txt
+@@ -80,4 +80,5 @@ target_sources(th10 PRIVATE "../src/input/NativeTouch.cpp" "../src/input/TouchPa
+     "../third_party/imgui/backends/imgui_impl_opengl3.cpp")
+ target_include_directories(th10 PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "../third_party/imgui/backends")
+ target_compile_definitions(th10 PRIVATE EAGLER_NATIVE_TOUCH=1 IMGUI_IMPL_OPENGL_ES3)
+-target_link_libraries(th10 PRIVATE nlohmann_json::nlohmann_json)
++target_compile_definitions(th10 PRIVATE EAGLER_INPUT_LATENCY_PROBE=1)
++target_link_libraries(th10 PRIVATE nlohmann_json::nlohmann_json log)
+diff --git a/common/android/TouchHost.cpp b/common/android/TouchHost.cpp
+index 0f5807d55f2..f26679cb5b2 100644
+--- a/common/android/TouchHost.cpp
++++ b/common/android/TouchHost.cpp
+@@ -2,6 +2,15 @@
+ #include <eagler/input/NativeTouch.hpp>
+ #include <SDL3/SDL.h>
+ #include <jni.h>
++#include <eagler/presentation/InputLatencyProbe.hpp>
++
++extern "C" JNIEXPORT void JNICALL Java_com_touhouonline_touhouonline_GameActivity_configureLatencyProbe(JNIEnv*,jclass,jint mode,jboolean enabled){
++    eagler::presentation::input_probe::mode.store(mode);
++    eagler::presentation::input_probe::enabled.store(enabled);
++}
++extern "C" JNIEXPORT void JNICALL Java_com_touhouonline_touhouonline_GameActivity_recordLatencyInput(JNIEnv*,jclass,jlong timestamp,jfloat x,jfloat y){
++    eagler::presentation::input_probe::Input(timestamp,x,y);
++}
+ 
+ namespace {
+ void (*volume)(float,float)=nullptr;
+diff --git a/common/include/eagler/presentation/AndroidPresentTrace.hpp b/common/include/eagler/presentation/AndroidPresentTrace.hpp
+index 70480665ed4..f3a245b45fb 100644
+--- a/common/include/eagler/presentation/AndroidPresentTrace.hpp
++++ b/common/include/eagler/presentation/AndroidPresentTrace.hpp
+@@ -16,6 +16,7 @@
+ #include <time.h>
+ #include <utility>
+ #include <vector>
++#include <eagler/presentation/InputLatencyProbe.hpp>
+ 
+ namespace eagler::presentation {
+ 
+@@ -30,6 +31,9 @@ class AndroidPresentTrace {
+         int swapped=0,query=0,gameplay=0;
+         bool has_frame=false;
+         std::array<std::uint64_t,5> display{};
++#ifdef EAGLER_INPUT_LATENCY_PROBE
++        input_probe::Sample input{};
++#endif
+     };
+     static constexpr std::size_t no_row=static_cast<std::size_t>(-1);
+     static constexpr std::array<EGLint,3> names{
+@@ -126,6 +130,9 @@ public:
+         row.begin=now();
+         row.frame_begin=frame_begin_;
+         row.display=display_metrics_;
++#ifdef EAGLER_INPUT_LATENCY_PROBE
++        row.input=input_probe::Current();
++#endif
+         EGLuint64KHR frame=0;
+         if((supported_[0]||supported_[1]||supported_[2])&&next_frame_(display_,surface_,&frame)) {
+             row.frame=frame;row.has_frame=true;
+@@ -171,12 +178,21 @@ public:
+                 file<<"# clock=CLOCK_MONOTONIC\n# status="<<status
+                     <<"\n# end_reason="<<reason
+                     <<"\n# supported_render_latch_present="<<supported[0]<<','<<supported[1]<<','<<supported[2]
+-                    <<"\nswap_index,egl_frame_id,stage,stage_frame,active_gameplay,swap_begin_ns,swap_end_ns,render_complete_ns,latch_ns,present_ns,swap_ok,query_status,pacing_wait_ns,pacing_wait_before_swap_ns,frame_begin_ns,display_interval_ns,display_peak_ns,display_long_intervals,display_samples,display_last_present_ns\n";
++                    <<"\nswap_index,egl_frame_id,stage,stage_frame,active_gameplay,swap_begin_ns,swap_end_ns,render_complete_ns,latch_ns,present_ns,swap_ok,query_status,pacing_wait_ns,pacing_wait_before_swap_ns,frame_begin_ns,display_interval_ns,display_peak_ns,display_long_intervals,display_samples,display_last_present_ns";
++#ifdef EAGLER_INPUT_LATENCY_PROBE
++                file<<",input_serial,input_event_ns,input_arrival_ns,input_consumed_ns,input_x,input_y,player_draw_ns,player_draw_x,player_draw_y,player_draw_valid,compositor_deadline_ns,compositor_period_ns,pacer_target_ns,pacer_now_ns,pacer_wake_ns,pacer_mode";
++#endif
++                file<<'\n';
+                 for(const auto& row:rows) {
+                     file<<row.serial<<','<<row.frame<<','<<row.stage<<','<<row.tick<<','<<row.gameplay<<','<<row.begin<<','<<row.end
+                         <<','<<row.timestamps[0]<<','<<row.timestamps[1]<<','<<row.timestamps[2]<<','<<row.swapped<<','<<row.query
+                         <<','<<row.pacing_wait<<','<<row.pacing_wait_before_swap<<','<<row.frame_begin;
+                     for(auto value:row.display)file<<','<<value;
++#ifdef EAGLER_INPUT_LATENCY_PROBE
++                    const auto& input=row.input;
++                    file<<','<<input.event.serial<<','<<input.event.event_ns<<','<<input.event.arrival_ns<<','<<input.event.consumed_ns<<','<<input.event.x<<','<<input.event.y<<','<<input.draw_ns<<','<<input.x<<','<<input.y<<','<<input.valid;
++                    for(auto value:input.pacing)file<<','<<value;
++#endif
+                     file<<'\n';
+                 }
+                 file.close();
+diff --git a/common/include/eagler/presentation/SdlPresentationPacer.hpp b/common/include/eagler/presentation/SdlPresentationPacer.hpp
+index d1abd0d8b00..4ae6026a789 100644
+--- a/common/include/eagler/presentation/SdlPresentationPacer.hpp
++++ b/common/include/eagler/presentation/SdlPresentationPacer.hpp
+@@ -5,6 +5,12 @@
+ 
+ #include <algorithm>
+ #include <cmath>
++#ifdef __ANDROID__
++#include <EGL/egl.h>
++#include <EGL/eglext.h>
++#include <time.h>
++#include <eagler/presentation/InputLatencyProbe.hpp>
++#endif
+ 
+ namespace eagler::presentation {
+ 
+@@ -27,12 +33,79 @@ public:
+     void Wait()
+     {
+         if(SwapPacesFrames(window_)){next_=0;return;}
++#ifdef __ANDROID__
++        if(WaitDeadline())return;
++#endif
+         const auto now = SDL_GetTicksNS();
+         if (now < next_) SDL_DelayPrecise(next_ - now);
+         next_ = SDL_GetTicksNS() + interval_;
+     }
+ 
+ private:
++#ifdef __ANDROID__
++    bool WaitDeadline()
++    {
++        if(deadline_failed_)return false;
++        static const auto query=reinterpret_cast<PFNEGLGETCOMPOSITORTIMINGANDROIDPROC>(SDL_EGL_GetProcAddress("eglGetCompositorTimingANDROID"));
++        static const auto surface=reinterpret_cast<PFNEGLGETCURRENTSURFACEPROC>(SDL_EGL_GetProcAddress("eglGetCurrentSurface"));
++        const EGLint names[]={EGL_COMPOSITE_DEADLINE_ANDROID,EGL_COMPOSITE_INTERVAL_ANDROID,EGL_COMPOSITE_TO_PRESENT_LATENCY_ANDROID};
++        EGLnsecsANDROID values[3]{};
++        const auto display=reinterpret_cast<EGLDisplay>(SDL_EGL_GetCurrentDisplay());
++        const auto draw_surface=surface?surface(EGL_DRAW):EGL_NO_SURFACE;
++        if(draw_surface==EGL_NO_SURFACE){last_target_=0;SDL_Delay(10);return true;}
++        if(draw_surface!=deadline_surface_) {
++            static const auto attrib=reinterpret_cast<PFNEGLSURFACEATTRIBPROC>(SDL_EGL_GetProcAddress("eglSurfaceAttrib"));
++            if(!attrib||!attrib(display,draw_surface,EGL_TIMESTAMPS_ANDROID,EGL_TRUE)) {
++                SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Compositor deadline: cannot enable surface timing");
++                deadline_failed_=true;return false;
++            }
++            deadline_surface_=draw_surface;last_target_=0;
++        }
++        bool timing_ready=query&&surface&&query(display,draw_surface,3,names,values);
++        if(!timing_ready&&query&&surface) {
++            static const auto error=reinterpret_cast<PFNEGLGETERRORPROC>(SDL_EGL_GetProcAddress("eglGetError"));
++            static const auto attrib=reinterpret_cast<PFNEGLSURFACEATTRIBPROC>(SDL_EGL_GetProcAddress("eglSurfaceAttrib"));
++            if(error&&error()==EGL_BAD_SURFACE&&attrib&&attrib(display,draw_surface,EGL_TIMESTAMPS_ANDROID,EGL_TRUE)) {
++                timing_ready=query(display,draw_surface,3,names,values);
++                if(timing_ready)last_target_=0;
++            }
++        }
++        if(!timing_ready) {
++            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Compositor deadline: timing query unavailable");
++            deadline_failed_=true;return false;
++        }
++        timespec stamp{};clock_gettime(CLOCK_MONOTONIC,&stamp);
++        const EGLnsecsANDROID now=EGLnsecsANDROID(stamp.tv_sec)*1000000000LL+stamp.tv_nsec;
++        const auto period=values[1];
++        if(period<4000000||period>40000000||values[0]<now-period*4||values[0]>now+period*4) {
++            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Compositor deadline: invalid clock");
++            deadline_failed_=true;return false;
++        }
++        int experiment_mode=0;
++#ifdef EAGLER_INPUT_LATENCY_PROBE
++        experiment_mode=input_probe::mode.load(std::memory_order_relaxed);
++#endif
++        const EGLnsecsANDROID margin=period*(experiment_mode==1?100:95)/100;
++        auto target=values[0]-margin;
++        while(target<last_target_+period/2||target<now-period)target+=period;
++        if(target-now>period*2) {
++            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Compositor deadline: invalid wait");
++            deadline_failed_=true;return false;
++        }
++        if(!deadline_logged_) {
++            SDL_Log("Compositor deadline: period_ns=%lld; margin_ns=%lld; to_present_ns=%lld; swap_interval=0",(long long)period,(long long)margin,(long long)values[2]);
++            deadline_logged_=true;
++        }
++        if(target>now)SDL_DelayPrecise(Uint64(target-now));last_target_=target;
++#ifdef EAGLER_INPUT_LATENCY_PROBE
++        if(input_probe::enabled.load(std::memory_order_relaxed))input_probe::pacing={target+margin,period,target,now,std::int64_t(input_probe::Now()),experiment_mode};
++#endif
++        return true;
++    }
++    EGLnsecsANDROID last_target_=0;
++    EGLSurface deadline_surface_=EGL_NO_SURFACE;
++    bool deadline_logged_=false,deadline_failed_=false;
++#endif
+     SDL_Window* window_;
+     Uint64 interval_;
+     Uint64 next_ = 0;
+diff --git a/common/src/input/NativeTouch.cpp b/common/src/input/NativeTouch.cpp
+index f57c761fe81..964e06aa048 100644
+--- a/common/src/input/NativeTouch.cpp
++++ b/common/src/input/NativeTouch.cpp
+@@ -1,4 +1,7 @@
+ #include <eagler/input/NativeTouch.hpp>
++#if defined(__ANDROID__) && defined(EAGLER_INPUT_LATENCY_PROBE)
++#include <eagler/presentation/InputLatencyProbe.hpp>
++#endif
+ #include "TouchPanels.hpp"
+ #include <eagler/presentation/SdlGameViewport.hpp>
+ #include <imgui.h>
+@@ -348,7 +351,12 @@ bool ProcessEvent(const SDL_Event& event,Pointer pointer){
+     if(contact.control==Count&&!state.panels.Open()){
+         const auto viewport=presentation::SdlGameViewport(window);
+         if(type==1)ZoomMove();
+-        if(state.controls.enabled&&!state.replay&&pointer)pointer(type,contact.id,viewport.TouchX(nx),viewport.TouchY(ny));
++        if(state.controls.enabled&&!state.replay&&pointer){
++            pointer(type,contact.id,viewport.TouchX(nx),viewport.TouchY(ny));
++#if defined(__ANDROID__) && defined(EAGLER_INPUT_LATENCY_PROBE)
++            if(type==1)presentation::input_probe::Consumed();
++#endif
++        }
+     }
+     if(type==2){
+         const auto owner=contact.control;state.contacts.erase(found);
+@@ -389,14 +397,17 @@ void Render(SDL_Window* window){
+     state.panels.Draw(io.DisplaySize.x,io.DisplaySize.y);
+     if(state.panels.timingAvailable&&state.panels.timingVisible){
+         const auto& timing=state.displayTiming;
+-        char lines[3][96]{};
++        char lines[4][96]{};int count=0;
+         if(timing.ready){
+-            SDL_snprintf(lines[0],sizeof(lines[0]),"%s %.1f ms",Tr("timing_interval"),timing.interval);
+-            SDL_snprintf(lines[1],sizeof(lines[1]),"%s %.1f ms",Tr("timing_peak"),timing.peak);
+-            SDL_snprintf(lines[2],sizeof(lines[2]),"%s %u",Tr("timing_long"),timing.longs);
+-        }else SDL_snprintf(lines[0],sizeof(lines[0]),"%s",Tr(timing.supported?"timing_wait":"timing_unavailable"));
++            SDL_snprintf(lines[count++],sizeof(lines[0]),"%s %.1f ms",Tr("timing_interval"),timing.interval);
++            SDL_snprintf(lines[count++],sizeof(lines[0]),"%s %.1f ms",Tr("timing_peak"),timing.peak);
++            SDL_snprintf(lines[count++],sizeof(lines[0]),"%s %u",Tr("timing_long"),timing.longs);
++        }else SDL_snprintf(lines[count++],sizeof(lines[0]),"%s",Tr(timing.supported?"timing_wait":"timing_unavailable"));
++        int swapInterval=0;
++        if(SDL_GL_GetSwapInterval(&swapInterval))
++            SDL_snprintf(lines[count++],sizeof(lines[0]),"VSync %s (%d)",swapInterval?"on":"off",swapInterval);
+         constexpr float size=12,padding=8,lineHeight=18;
+-        float width=0;const int count=timing.ready?3:1;
++        float width=0;
+         for(int i=0;i<count;++i)width=std::max(width,state.buttonFont->CalcTextSizeA(size,FLT_MAX,0,lines[i]).x);
+         const ImVec2 pos{std::max(8.f,io.DisplaySize.x-width-padding*2-8),std::max(8.f,io.DisplaySize.y-lineHeight*count-padding*2-8)};
+         auto* overlay=ImGui::GetForegroundDrawList();
+diff --git a/native/android/app/src/androidTest/java/com/touhouonline/touhouonline/NativeGameDiagnostics.java b/native/android/app/src/androidTest/java/com/touhouonline/touhouonline/NativeGameDiagnostics.java
+index e4d613e5220..7669cfa47aa 100644
+--- a/native/android/app/src/androidTest/java/com/touhouonline/touhouonline/NativeGameDiagnostics.java
++++ b/native/android/app/src/androidTest/java/com/touhouonline/touhouonline/NativeGameDiagnostics.java
+@@ -1,116 +1,153 @@
+-package com.touhouonline.touhouonline;
+-
+-import android.app.Activity;
+-import android.app.ActivityManager;
+-import android.app.Instrumentation;
+-import android.content.Context;
+-import android.content.Intent;
+-import android.net.Uri;
+-import android.os.Bundle;
+-import android.os.SystemClock;
+-import org.json.JSONObject;
+-import java.io.File;
+-import java.io.FileInputStream;
+-import java.io.FileOutputStream;
+-import java.util.concurrent.atomic.AtomicInteger;
+-
+-/** Platform-only diagnostic adapter. UIAutomator2 drives the real launcher.
+- * Test dependencies are outside the minified production APK's class loader. */
+-public final class NativeGameDiagnostics extends Instrumentation {
+-    private static final String APP="com.touhouonline.touhouonline";
+-    private Bundle arguments;
+-    private final AtomicInteger launches=new AtomicInteger();
+-    private File evidence;
+-
+-    @Override public void onCreate(Bundle args){
+-        super.onCreate(args);arguments=args==null?new Bundle():args;start();
+-    }
+-    private void status(String name,int session){
+-        Bundle result=new Bundle();result.putString("event",name);result.putInt("session",session);
+-        result.putString("evidence",evidence.getPath());sendStatus(0,result);
+-    }
+-    private void copy(File source,String name) throws Exception {
+-        File destination=new File(evidence,name);
+-        if(destination.exists()&&!destination.delete())throw new IllegalStateException("Cannot replace evidence file");
+-        if(!source.isFile())return;
+-        try(FileInputStream input=new FileInputStream(source);FileOutputStream output=new FileOutputStream(destination)){
+-            byte[] buffer=new byte[65536];int count;
+-            while((count=input.read(buffer))!=-1)output.write(buffer,0,count);
+-        }
+-    }
+-    private int gamePid(){
+-        ActivityManager manager=(ActivityManager)getTargetContext().getSystemService(Context.ACTIVITY_SERVICE);
+-        for(ActivityManager.RunningAppProcessInfo process:manager.getRunningAppProcesses())
+-            if((APP+":game").equals(process.processName))return process.pid;
+-        return 0;
+-    }
+-    @Override public void onStart(){
+-        ActivityMonitor monitor=null;
+-        try{
+-            Context target=getTargetContext();
+-            evidence=new File(target.getExternalFilesDir(null),"native-touch-tests");
+-            if(!evidence.isDirectory()&&!evidence.mkdirs())throw new IllegalStateException("Cannot create evidence directory");
+-            monitor=new ActivityMonitor(){
+-                @Override public ActivityResult onStartActivity(Intent intent){
+-                    if(intent.getComponent()!=null&&(APP+".GameActivity").equals(intent.getComponent().getClassName())){
+-                        try{
+-                            JSONObject snapshot=new JSONObject(intent.getStringExtra("launch"));
+-                            String limit60=arguments.getString("limit60");
+-                            if(limit60!=null)snapshot.getJSONObject("preferences").put("frameLimit60Enabled",Boolean.parseBoolean(limit60));
+-                            String replayName=arguments.getString("replayName");
+-                            if(replayName!=null){
+-                                if(!replayName.equals(new File(replayName).getName()))throw new IllegalArgumentException("Expected an imported replay filename");
+-                                File replay=new File(new File(snapshot.getString("userDataPath"),"replay"),replayName);
+-                                if(!replay.isFile())throw new IllegalArgumentException("Import the replay through the launcher first");
+-                                snapshot.put("replayPath",replay.getPath());
+-                            }
+-                            JSONObject diagnostics=new JSONObject().put("frameTimes",true)
+-                                .put("unpacedReplay",Boolean.parseBoolean(arguments.getString("unpacedReplay","false")));
+-                            String stage=arguments.getString("stage");
+-                            if(stage!=null)diagnostics.put("replayStage",Integer.parseInt(stage));
+-                            snapshot.put("diagnostics",diagnostics);
+-                            File frames=new File(getTargetContext().getFilesDir(),"th10-frame-times.csv");
+-                            if(frames.exists()&&!frames.delete())throw new IllegalStateException("Cannot replace previous frame capture");
+-                            File presentation=new File(frames.getPath()+".present.csv");
+-                            if(presentation.exists()&&!presentation.delete())throw new IllegalStateException("Cannot replace previous presentation capture");
+-                            intent.putExtra("launch",snapshot.toString());
+-                            int number=launches.incrementAndGet();
+-                            try(FileOutputStream out=new FileOutputStream(new File(evidence,"launch-"+number+".json"))){
+-                                out.write(snapshot.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+-                            }
+-                            copy(new File(snapshot.getString("touchConfig")),"touch-"+number+".json");
+-                            status("launch",number);
+-                        }catch(Exception error){throw new IllegalStateException("Invalid launch snapshot",error);}
+-                    }
+-                    return null;
+-                }
+-            };
+-            addMonitor(monitor);
+-            target.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("touhouonline://open/?game=th10"))
+-                .setPackage(APP).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+-            int expected=Integer.parseInt(arguments.getString("sessions","1")),finished=0,seen=0;boolean running=false;
+-            long deadline=SystemClock.elapsedRealtime()+Long.parseLong(arguments.getString("timeoutMs","1800000"));
+-            while(finished<expected&&SystemClock.elapsedRealtime()<deadline){
+-                int current=launches.get();
+-                if(current!=seen){seen=current;running=false;}
+-                if(seen>finished&&gamePid()>0)running=true;
+-                if(running&&gamePid()==0){
+-                    File root=new File(target.getFilesDir(),"native-runtime/shared");
+-                    File capture=new File(target.getFilesDir(),"th10-frame-times.csv");
+-                    if(!capture.isFile())throw new IllegalStateException("Game exited without a frame capture");
+-                    copy(capture,"frames-"+seen+".csv");
+-                    copy(new File(capture.getPath()+".present.csv"),"present-"+seen+".csv");
+-                    copy(new File(root,"touch-session.json"),"touch-"+seen+".json");
+-                    copy(new File(root,"touch-state.json"),"preferences-"+seen+".json");
+-                    finished=seen;running=false;status("exit",finished);
+-                }
+-                SystemClock.sleep(50);
+-            }
+-            Bundle result=new Bundle();result.putInt("sessions",finished);
+-            if(finished!=expected)throw new IllegalStateException("Timed out waiting for game exit");
+-            finish(Activity.RESULT_OK,result);
+-        }catch(Exception error){
+-            Bundle result=new Bundle();result.putString("error",error.toString());finish(Activity.RESULT_CANCELED,result);
+-        }finally{if(monitor!=null)removeMonitor(monitor);}
+-    }
+-}
++package com.touhouonline.touhouonline;
++
++import android.app.Activity;
++import android.app.ActivityManager;
++import android.app.Instrumentation;
++import android.content.Context;
++import android.content.Intent;
++import android.net.Uri;
++import android.os.Bundle;
++import android.os.SystemClock;
++import android.view.InputDevice;
++import android.view.MotionEvent;
++import org.json.JSONObject;
++import java.io.File;
++import java.io.FileInputStream;
++import java.io.FileOutputStream;
++import java.util.concurrent.atomic.AtomicInteger;
++
++/** Platform-only diagnostic adapter. UIAutomator2 drives the real launcher.
++ * Test dependencies are outside the minified production APK's class loader. */
++public final class NativeGameDiagnostics extends Instrumentation {
++    private static final String APP="com.touhouonline.touhouonline";
++    private Bundle arguments;
++    private final AtomicInteger launches=new AtomicInteger();
++    private File evidence;
++
++    @Override public void onCreate(Bundle args){
++        super.onCreate(args);arguments=args==null?new Bundle():args;start();
++    }
++    private void status(String name,int session){
++        Bundle result=new Bundle();result.putString("event",name);result.putInt("session",session);
++        result.putString("evidence",evidence.getPath());sendStatus(0,result);
++    }
++    private void copy(File source,String name) throws Exception {
++        File destination=new File(evidence,name);
++        if(destination.exists()&&!destination.delete())throw new IllegalStateException("Cannot replace evidence file");
++        if(!source.isFile())return;
++        try(FileInputStream input=new FileInputStream(source);FileOutputStream output=new FileOutputStream(destination)){
++            byte[] buffer=new byte[65536];int count;
++            while((count=input.read(buffer))!=-1)output.write(buffer,0,count);
++        }
++    }
++    private int gamePid(){
++        ActivityManager manager=(ActivityManager)getTargetContext().getSystemService(Context.ACTIVITY_SERVICE);
++        for(ActivityManager.RunningAppProcessInfo process:manager.getRunningAppProcesses())
++            if((APP+":game").equals(process.processName))return process.pid;
++        return 0;
++    }
++    private void exerciseInput(){
++        try {
++            SystemClock.sleep(6000);
++            int presses=Integer.parseInt(arguments.getString("menuPresses","8"));
++            for(int i=0;i<presses;++i){
++                long now=SystemClock.uptimeMillis();
++                MotionEvent tap=MotionEvent.obtain(now,now,MotionEvent.ACTION_DOWN,1200,740,0);
++                tap.setSource(InputDevice.SOURCE_TOUCHSCREEN);sendPointerSync(tap);tap.recycle();
++                SystemClock.sleep(80);
++                tap=MotionEvent.obtain(now,SystemClock.uptimeMillis(),MotionEvent.ACTION_UP,1200,740,0);
++                tap.setSource(InputDevice.SOURCE_TOUCHSCREEN);sendPointerSync(tap);tap.recycle();
++                SystemClock.sleep(500);
++            }
++            SystemClock.sleep(2500);
++            long down=SystemClock.uptimeMillis();
++            MotionEvent event=MotionEvent.obtain(down,down,MotionEvent.ACTION_DOWN,1200,740,0);
++            event.setSource(InputDevice.SOURCE_TOUCHSCREEN);sendPointerSync(event);event.recycle();
++            SystemClock.sleep(250);
++            int count=Integer.parseInt(arguments.getString("inputSamples","40"));
++            int[] pauses={367,419,487,313,443,389,457};
++            for(int i=0;i<count;++i){
++                long now=SystemClock.uptimeMillis();
++                event=MotionEvent.obtain(down,now,MotionEvent.ACTION_MOVE,i%2==0?1248:1200,740,0);
++                event.setSource(InputDevice.SOURCE_TOUCHSCREEN);sendPointerSync(event);event.recycle();
++                SystemClock.sleep(pauses[i%pauses.length]);
++            }
++            event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),MotionEvent.ACTION_UP,1200,740,0);
++            event.setSource(InputDevice.SOURCE_TOUCHSCREEN);sendPointerSync(event);event.recycle();
++            android.util.Log.i("InputLatency","Injection complete: "+count);
++        } catch(Exception error){android.util.Log.e("InputLatency","Input injection failed",error);}
++    }
++    @Override public void onStart(){
++        ActivityMonitor monitor=null;
++        try{
++            Context target=getTargetContext();
++            evidence=new File(target.getExternalFilesDir(null),"native-touch-tests");
++            if(!evidence.isDirectory()&&!evidence.mkdirs())throw new IllegalStateException("Cannot create evidence directory");
++            monitor=new ActivityMonitor(){
++                @Override public ActivityResult onStartActivity(Intent intent){
++                    if(intent.getComponent()!=null&&(APP+".GameActivity").equals(intent.getComponent().getClassName())){
++                        try{
++                            JSONObject snapshot=new JSONObject(intent.getStringExtra("launch"));
++                            intent.putExtra("pacingMode",arguments.getString("pacingMode","deadline95"));
++                            intent.putExtra("latencyProbe",Boolean.parseBoolean(arguments.getString("latencyProbe","false")));
++                            intent.putExtra("unbufferedInput",Boolean.parseBoolean(arguments.getString("unbufferedInput","false")));
++                            String limit60=arguments.getString("limit60");
++                            if(limit60!=null)snapshot.getJSONObject("preferences").put("frameLimit60Enabled",Boolean.parseBoolean(limit60));
++                            String replayName=arguments.getString("replayName");
++                            if(replayName!=null){
++                                if(!replayName.equals(new File(replayName).getName()))throw new IllegalArgumentException("Expected an imported replay filename");
++                                File replay=new File(new File(snapshot.getString("userDataPath"),"replay"),replayName);
++                                if(!replay.isFile())throw new IllegalArgumentException("Import the replay through the launcher first");
++                                snapshot.put("replayPath",replay.getPath());
++                            }
++                            JSONObject diagnostics=new JSONObject().put("frameTimes",true)
++                                .put("unpacedReplay",Boolean.parseBoolean(arguments.getString("unpacedReplay","false")));
++                            String stage=arguments.getString("stage");
++                            if(stage!=null)diagnostics.put("replayStage",Integer.parseInt(stage));
++                            snapshot.put("diagnostics",diagnostics);
++                            File frames=new File(getTargetContext().getFilesDir(),"th10-frame-times.csv");
++                            if(frames.exists()&&!frames.delete())throw new IllegalStateException("Cannot replace previous frame capture");
++                            File presentation=new File(frames.getPath()+".present.csv");
++                            if(presentation.exists()&&!presentation.delete())throw new IllegalStateException("Cannot replace previous presentation capture");
++                            intent.putExtra("launch",snapshot.toString());
++                            int number=launches.incrementAndGet();
++                            try(FileOutputStream out=new FileOutputStream(new File(evidence,"launch-"+number+".json"))){
++                                out.write(snapshot.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
++                            }
++                            copy(new File(snapshot.getString("touchConfig")),"touch-"+number+".json");
++                            status("launch",number);
++                        }catch(Exception error){throw new IllegalStateException("Invalid launch snapshot",error);}
++                    }
++                    return null;
++                }
++            };
++            addMonitor(monitor);
++            target.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("touhouonline://open/?game=th10"))
++                .setPackage(APP).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
++            int expected=Integer.parseInt(arguments.getString("sessions","1")),finished=0,seen=0;boolean running=false,inputStarted=false;
++            long deadline=SystemClock.elapsedRealtime()+Long.parseLong(arguments.getString("timeoutMs","1800000"));
++            while(finished<expected&&SystemClock.elapsedRealtime()<deadline){
++                int current=launches.get();
++                if(current!=seen){seen=current;running=false;}
++                if(seen>finished&&gamePid()>0)running=true;
++                if(running&&!inputStarted&&Boolean.parseBoolean(arguments.getString("latencyProbe","false"))){inputStarted=true;new Thread(this::exerciseInput,"InputLatencyInjection").start();}
++                if(running&&gamePid()==0){
++                    File root=new File(target.getFilesDir(),"native-runtime/shared");
++                    File capture=new File(target.getFilesDir(),"th10-frame-times.csv");
++                    if(!capture.isFile())throw new IllegalStateException("Game exited without a frame capture");
++                    copy(capture,"frames-"+seen+".csv");
++                    copy(new File(capture.getPath()+".present.csv"),"present-"+seen+".csv");
++                    copy(new File(root,"touch-session.json"),"touch-"+seen+".json");
++                    copy(new File(root,"touch-state.json"),"preferences-"+seen+".json");
++                    finished=seen;running=false;status("exit",finished);
++                }
++                SystemClock.sleep(50);
++            }
++            Bundle result=new Bundle();result.putInt("sessions",finished);
++            if(finished!=expected)throw new IllegalStateException("Timed out waiting for game exit");
++            finish(Activity.RESULT_OK,result);
++        }catch(Exception error){
++            Bundle result=new Bundle();result.putString("error",error.toString());finish(Activity.RESULT_CANCELED,result);
++        }finally{if(monitor!=null)removeMonitor(monitor);}
++    }
++}
+diff --git a/native/android/app/src/main/java/com/touhouonline/touhouonline/GameActivity.java b/native/android/app/src/main/java/com/touhouonline/touhouonline/GameActivity.java
+index 3e39181b0bd..4f8bea2513a 100644
+--- a/native/android/app/src/main/java/com/touhouonline/touhouonline/GameActivity.java
++++ b/native/android/app/src/main/java/com/touhouonline/touhouonline/GameActivity.java
+@@ -1,137 +1,163 @@
+-package com.touhouonline.touhouonline;
+-
+-import android.content.Intent;
+-import android.content.pm.ActivityInfo;
+-import android.content.res.Configuration;
+-import android.util.AtomicFile;
+-import androidx.annotation.Keep;
+-import java.io.File;
+-import java.io.FileOutputStream;
+-import java.nio.charset.StandardCharsets;
+-import java.util.concurrent.ExecutorService;
+-import java.util.concurrent.Executors;
+-import java.util.concurrent.TimeUnit;
+-import android.os.Bundle;
+-import android.os.Process;
+-import android.os.Build;
+-import android.view.Display;
+-import android.view.Surface;
+-import android.view.SurfaceHolder;
+-import android.view.WindowManager;
+-import org.json.JSONObject;
+-import org.libsdl.app.SDLActivity;
+-import java.util.ArrayList;
+-import java.util.Collections;
+-
+-/** Each game runs in the App's dedicated :game process, with no Flutter engine. */
+-public final class GameActivity extends SDLActivity {
+-    private final ExecutorService preferenceWriter=Executors.newSingleThreadExecutor();
+-    private File preferenceFile;
+-    private JSONObject launch;
+-    private float presentationRate;
+-    private void requestPresentationRate(SurfaceHolder holder) {
+-        if (Build.VERSION.SDK_INT >= 30 && holder.getSurface().isValid()) {
+-            holder.getSurface().setFrameRate(presentationRate, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
+-        }
+-    }
+-    private void configurePresentationRate() throws Exception {
+-        presentationRate=60;
+-        if (!launch.getJSONObject("preferences").optBoolean("frameLimit60Enabled",true)) {
+-            Display display=getWindowManager().getDefaultDisplay();
+-            Display.Mode current=display.getMode();
+-            for (Display.Mode mode:display.getSupportedModes()) {
+-                if (mode.getPhysicalWidth()==current.getPhysicalWidth() && mode.getPhysicalHeight()==current.getPhysicalHeight()) {
+-                    presentationRate=Math.max(presentationRate,Math.min(mode.getRefreshRate(),240));
+-                }
+-            }
+-        }
+-        WindowManager.LayoutParams attributes=getWindow().getAttributes();
+-        attributes.preferredRefreshRate=presentationRate;
+-        getWindow().setAttributes(attributes);
+-        android.util.Log.i("NativeGame","Requested presentation rate " + presentationRate);
+-    }
+-    @Keep public void touchPreferences(int music,int effects,boolean fire){
+-        final JSONObject values=new JSONObject();
+-        try { values.put("bgmVolume",music).put("sfxVolume",effects).put("fireEnabled",fire); }
+-        catch (Exception error) { throw new IllegalArgumentException(error); }
+-        final byte[] bytes=values.toString().getBytes(StandardCharsets.UTF_8);
+-        preferenceWriter.execute(()->{
+-            AtomicFile atomic=new AtomicFile(preferenceFile);FileOutputStream stream=null;
+-            try { stream=atomic.startWrite();stream.write(bytes);atomic.finishWrite(stream); }
+-            catch (Exception error) { if(stream!=null)atomic.failWrite(stream);android.util.Log.e("NativeGame","Cannot save touch preferences",error); }
+-        });
+-    }
+-    @Keep public void rotateTouch(){
+-        runOnUiThread(()->setRequestedOrientation(getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE?
+-            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT:ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE));
+-    }
+-    @Override public void onCreate(Bundle savedState) {
+-        setResult(RESULT_CANCELED, new Intent().putExtra("gamePid", Process.myPid()));
+-        try {
+-            launch=new JSONObject(getIntent().getStringExtra("launch"));
+-            if(!"th10".equals(launch.getString("game")))throw new IllegalArgumentException("Unsupported game");
+-            preferenceFile=new File(launch.getString("uiState"));
+-            configurePresentationRate();
+-        }
+-        catch (Exception error) { throw new IllegalArgumentException("Missing session preferences",error); }
+-        super.onCreate(savedState);
+-        if (mSurface!=null) {
+-            mSurface.getHolder().addCallback(new SurfaceHolder.Callback() {
+-                @Override public void surfaceCreated(SurfaceHolder holder) { requestPresentationRate(holder); }
+-                @Override public void surfaceChanged(SurfaceHolder holder,int format,int width,int height) { requestPresentationRate(holder); }
+-                @Override public void surfaceDestroyed(SurfaceHolder holder) {}
+-            });
+-            requestPresentationRate(mSurface.getHolder());
+-        }
+-    }
+-
+-    @Override protected String[] getLibraries() { return new String[]{"SDL3",launch.optString("game")}; }
+-
+-    @Override protected String[] getArguments() {
+-        try {
+-            JSONObject preferences = launch.getJSONObject("preferences");
+-            JSONObject diagnostics = launch.optJSONObject("diagnostics");
+-            boolean unpaced = !launch.isNull("replayPath") && diagnostics != null && diagnostics.optBoolean("unpacedReplay");
+-            ArrayList<String> args = new ArrayList<>();
+-            Collections.addAll(args, "--content", launch.getString("content"),
+-                "--archive", launch.getString("dataPath"), "--save", launch.getString("userDataPath"),
+-                "--touch-config", launch.getString("touchConfig"),
+-                "--thprac-locale", launch.optString("locale", "zh-CN").startsWith("ja") ? "ja" : launch.optString("locale").startsWith("en") ? "en" : "chs");
+-            if(preferences.optBoolean("alwaysHitbox",false))args.add("--always-hitbox");
+-            if(preferences.optBoolean("frameLimit60Enabled",true) && !unpaced)args.add("--limit-presentation-to-60");
+-            if (!preferences.optBoolean("thpracEnabled", true)) args.add("--no-thprac");
+-            if ("none".equals(preferences.optString("music"))) args.add("--no-music");
+-            if (!launch.isNull("replayPath")) {
+-                Collections.addAll(args, "--replay", launch.getString("replayPath"));
+-                if (diagnostics != null && diagnostics.has("replayStage")) {
+-                    int stage = diagnostics.getInt("replayStage");
+-                    if (stage < 1 || stage > 7) throw new IllegalArgumentException("Invalid replay stage");
+-                    Collections.addAll(args, "--stage", Integer.toString(stage));
+-                }
+-                if (!unpaced) args.add("--paced");
+-            }
+-            if (diagnostics != null && diagnostics.optBoolean("frameTimes")) {
+-                Collections.addAll(args, "--frame-times", new File(getFilesDir(), launch.getString("game")+"-frame-times.csv").getPath());
+-            }
+-            return args.toArray(new String[0]);
+-        } catch (Exception error) {
+-            throw new IllegalArgumentException("Invalid game launch snapshot", error);
+-        }
+-    }
+-
+-    @Override protected void main() {
+-        int code = SDLActivity.nativeRunMain(getMainSharedObject(), getMainFunction(), getArguments());
+-        android.util.Log.i("NativeGame", "Game main returned " + code);
+-        preferenceWriter.shutdown();
+-        try { if(!preferenceWriter.awaitTermination(2,TimeUnit.SECONDS))android.util.Log.e("NativeGame","Preference writer did not finish"); }
+-        catch (InterruptedException error) { Thread.currentThread().interrupt(); }
+-        setResult(RESULT_OK, new Intent().putExtra("exitCode", code).putExtra("gamePid", Process.myPid()));
+-    }
+-
+-    @Override protected void onDestroy() {
+-        super.onDestroy();
+-        preferenceWriter.shutdown();
+-        // Destroy SDL first. A fresh process also resets the game's static state.
+-        Process.killProcess(Process.myPid());
+-    }
+-}
++package com.touhouonline.touhouonline;
++
++import android.content.Intent;
++import android.content.pm.ActivityInfo;
++import android.content.res.Configuration;
++import android.util.AtomicFile;
++import androidx.annotation.Keep;
++import java.io.File;
++import java.io.FileOutputStream;
++import java.nio.charset.StandardCharsets;
++import java.util.concurrent.ExecutorService;
++import java.util.concurrent.Executors;
++import java.util.concurrent.TimeUnit;
++import android.os.Bundle;
++import android.os.Process;
++import android.os.Build;
++import android.view.Display;
++import android.view.Surface;
++import android.view.SurfaceHolder;
++import android.view.WindowManager;
++import android.view.MotionEvent;
++import org.json.JSONObject;
++import org.libsdl.app.SDLActivity;
++import java.util.ArrayList;
++import java.util.Collections;
++
++/** Each game runs in the App's dedicated :game process, with no Flutter engine. */
++public final class GameActivity extends SDLActivity {
++    private final ExecutorService preferenceWriter=Executors.newSingleThreadExecutor();
++    private File preferenceFile;
++    private JSONObject launch;
++    private float presentationRate;
++    private boolean latencyProbe,unbufferedInput;
++    @Keep private static native void configureLatencyProbe(int mode,boolean enabled);
++    @Keep private static native void recordLatencyInput(long time,float x,float y);
++    @Override public boolean dispatchTouchEvent(MotionEvent event){
++        if(unbufferedInput&&event.getActionMasked()==MotionEvent.ACTION_DOWN)
++            getWindow().getDecorView().requestUnbufferedDispatch(event);
++        if(latencyProbe&&event.getActionMasked()==MotionEvent.ACTION_MOVE)
++            recordLatencyInput(event.getEventTime()*1000000L,event.getX(),event.getY());
++        return super.dispatchTouchEvent(event);
++    }
++    private void requestPresentationRate(SurfaceHolder holder) {
++        if (Build.VERSION.SDK_INT >= 30 && holder.getSurface().isValid()) {
++            holder.getSurface().setFrameRate(presentationRate, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
++        }
++    }
++    private void configurePresentationRate() throws Exception {
++        presentationRate=60;
++        if (!launch.getJSONObject("preferences").optBoolean("frameLimit60Enabled",true)) {
++            Display display=getWindowManager().getDefaultDisplay();
++            Display.Mode current=display.getMode();
++            for (Display.Mode mode:display.getSupportedModes()) {
++                if (mode.getPhysicalWidth()==current.getPhysicalWidth() && mode.getPhysicalHeight()==current.getPhysicalHeight()) {
++                    presentationRate=Math.max(presentationRate,Math.min(mode.getRefreshRate(),240));
++                }
++            }
++        }
++        WindowManager.LayoutParams attributes=getWindow().getAttributes();
++        attributes.preferredRefreshRate=presentationRate;
++        Display display=getWindowManager().getDefaultDisplay();
++        Display.Mode current=display.getMode();
++        Display.Mode target=null;
++        for (Display.Mode mode:display.getSupportedModes()) {
++            if (mode.getPhysicalWidth()!=current.getPhysicalWidth() || mode.getPhysicalHeight()!=current.getPhysicalHeight()) continue;
++            if (presentationRate<=60.0f) {
++                if (target==null || Math.abs(mode.getRefreshRate()-60.0f)<Math.abs(target.getRefreshRate()-60.0f)) target=mode;
++            } else if (target==null || mode.getRefreshRate()>target.getRefreshRate()) target=mode;
++        }
++        if (target!=null) attributes.preferredDisplayModeId=target.getModeId();
++        getWindow().setAttributes(attributes);
++        android.util.Log.i("NativeGame","Requested presentation rate " + presentationRate + " display mode " + (target==null?current.getModeId():target.getModeId()));
++    }
++    @Keep public void touchPreferences(int music,int effects,boolean fire){
++        final JSONObject values=new JSONObject();
++        try { values.put("bgmVolume",music).put("sfxVolume",effects).put("fireEnabled",fire); }
++        catch (Exception error) { throw new IllegalArgumentException(error); }
++        final byte[] bytes=values.toString().getBytes(StandardCharsets.UTF_8);
++        preferenceWriter.execute(()->{
++            AtomicFile atomic=new AtomicFile(preferenceFile);FileOutputStream stream=null;
++            try { stream=atomic.startWrite();stream.write(bytes);atomic.finishWrite(stream); }
++            catch (Exception error) { if(stream!=null)atomic.failWrite(stream);android.util.Log.e("NativeGame","Cannot save touch preferences",error); }
++        });
++    }
++    @Keep public void rotateTouch(){
++        runOnUiThread(()->setRequestedOrientation(getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE?
++            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT:ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE));
++    }
++    @Override public void onCreate(Bundle savedState) {
++        setResult(RESULT_CANCELED, new Intent().putExtra("gamePid", Process.myPid()));
++        try {
++            launch=new JSONObject(getIntent().getStringExtra("launch"));
++            if(!"th10".equals(launch.getString("game")))throw new IllegalArgumentException("Unsupported game");
++            preferenceFile=new File(launch.getString("uiState"));
++            latencyProbe=getIntent().getBooleanExtra("latencyProbe",false);
++            unbufferedInput=getIntent().getBooleanExtra("unbufferedInput",false);
++            if(getIntent().hasExtra("pacingMode"))setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
++            configurePresentationRate();
++        }
++        catch (Exception error) { throw new IllegalArgumentException("Missing session preferences",error); }
++        super.onCreate(savedState);
++        if (mSurface!=null) {
++            mSurface.getHolder().addCallback(new SurfaceHolder.Callback() {
++                @Override public void surfaceCreated(SurfaceHolder holder) { requestPresentationRate(holder); }
++                @Override public void surfaceChanged(SurfaceHolder holder,int format,int width,int height) { requestPresentationRate(holder); }
++                @Override public void surfaceDestroyed(SurfaceHolder holder) {}
++            });
++            requestPresentationRate(mSurface.getHolder());
++        }
++    }
++
++    @Override protected String[] getLibraries() { return new String[]{"SDL3",launch.optString("game")}; }
++
++    @Override protected String[] getArguments() {
++        try {
++            JSONObject preferences = launch.getJSONObject("preferences");
++            JSONObject diagnostics = launch.optJSONObject("diagnostics");
++            boolean unpaced = !launch.isNull("replayPath") && diagnostics != null && diagnostics.optBoolean("unpacedReplay");
++            ArrayList<String> args = new ArrayList<>();
++            Collections.addAll(args, "--content", launch.getString("content"),
++                "--archive", launch.getString("dataPath"), "--save", launch.getString("userDataPath"),
++                "--touch-config", launch.getString("touchConfig"),
++                "--thprac-locale", launch.optString("locale", "zh-CN").startsWith("ja") ? "ja" : launch.optString("locale").startsWith("en") ? "en" : "chs");
++            if(preferences.optBoolean("alwaysHitbox",false))args.add("--always-hitbox");
++            if(preferences.optBoolean("frameLimit60Enabled",true) && !unpaced)args.add("--limit-presentation-to-60");
++            if (!preferences.optBoolean("thpracEnabled", true)) args.add("--no-thprac");
++            if ("none".equals(preferences.optString("music"))) args.add("--no-music");
++            if (!launch.isNull("replayPath")) {
++                Collections.addAll(args, "--replay", launch.getString("replayPath"));
++                if (diagnostics != null && diagnostics.has("replayStage")) {
++                    int stage = diagnostics.getInt("replayStage");
++                    if (stage < 1 || stage > 7) throw new IllegalArgumentException("Invalid replay stage");
++                    Collections.addAll(args, "--stage", Integer.toString(stage));
++                }
++                if (!unpaced) args.add("--paced");
++            }
++            if (diagnostics != null && diagnostics.optBoolean("frameTimes")) {
++                Collections.addAll(args, "--frame-times", new File(getFilesDir(), launch.getString("game")+"-frame-times.csv").getPath());
++            }
++            return args.toArray(new String[0]);
++        } catch (Exception error) {
++            throw new IllegalArgumentException("Invalid game launch snapshot", error);
++        }
++    }
++
++    @Override protected void main() {
++        String pacingMode=getIntent().getStringExtra("pacingMode");
++        configureLatencyProbe("deadline100".equals(pacingMode)?1:"deadline95-now".equals(pacingMode)?2:0,latencyProbe);
++        int code = SDLActivity.nativeRunMain(getMainSharedObject(), getMainFunction(), getArguments());
++        android.util.Log.i("NativeGame", "Game main returned " + code);
++        preferenceWriter.shutdown();
++        try { if(!preferenceWriter.awaitTermination(2,TimeUnit.SECONDS))android.util.Log.e("NativeGame","Preference writer did not finish"); }
++        catch (InterruptedException error) { Thread.currentThread().interrupt(); }
++        setResult(RESULT_OK, new Intent().putExtra("exitCode", code).putExtra("gamePid", Process.myPid()));
++    }
++
++    @Override protected void onDestroy() {
++        super.onDestroy();
++        preferenceWriter.shutdown();
++        // Destroy SDL first. A fresh process also resets the game's static state.
++        Process.killProcess(Process.myPid());
++    }
++}
+diff --git a/ports/th10/portable/sdl/Renderer.cpp b/ports/th10/portable/sdl/Renderer.cpp
+index 3151a6d5745..a1b9e7c6061 100644
+--- a/ports/th10/portable/sdl/Renderer.cpp
++++ b/ports/th10/portable/sdl/Renderer.cpp
+@@ -92,7 +92,11 @@ bool Renderer::initialize(){
+ #endif
+  context=SDL_GL_CreateContext(window);if(!context){failure=SDL_GetError();return false;}
+ #ifndef __EMSCRIPTEN__
++#ifdef __ANDROID__
++ if(!eagler::presentation::ConfigureSwapSynchronization(true)){
++#else
+  if(!eagler::presentation::ConfigureSwapSynchronization()){
++#endif
+      failure=SDL_GetError();
+      return false;
+  }
+@@ -362,6 +366,15 @@ bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);a
+  SDL_GL_SwapWindow(window);
+ #else
+ #ifdef __ANDROID__
++#ifdef EAGLER_INPUT_LATENCY_PROBE
++ if(eagler::presentation::input_probe::mode.load(std::memory_order_relaxed)==2){
++  static const auto setTime=reinterpret_cast<PFNEGLPRESENTATIONTIMEANDROIDPROC>(SDL_EGL_GetProcAddress("eglPresentationTimeANDROID"));
++  static const auto currentSurface=reinterpret_cast<PFNEGLGETCURRENTSURFACEPROC>(SDL_EGL_GetProcAddress("eglGetCurrentSurface"));
++  if(!setTime||!currentSurface||!setTime(reinterpret_cast<EGLDisplay>(SDL_EGL_GetCurrentDisplay()),currentSurface(EGL_DRAW),eagler::presentation::input_probe::Now())){
++   failure="Experimental presentation-time request failed";return false;
++  }
++ }
++#endif
+  if(present_trace)present_trace->before_swap();
+  const bool swapped=SDL_GL_SwapWindow(window);
+  if(present_trace)present_trace->after_swap(swapped);
+diff --git a/ports/th10/portable/sdl/Renderer.hpp b/ports/th10/portable/sdl/Renderer.hpp
+index b57a7ca181a..8e9a840dd17 100644
+--- a/ports/th10/portable/sdl/Renderer.hpp
++++ b/ports/th10/portable/sdl/Renderer.hpp
+@@ -11,6 +11,7 @@
+ #ifdef __ANDROID__
+ #include <eagler/presentation/AndroidPresentTrace.hpp>
+ #include <eagler/presentation/AndroidPresentMonitor.hpp>
++#include <eagler/presentation/InputLatencyProbe.hpp>
+ #include <memory>
+ #endif
+ 
+@@ -51,7 +52,12 @@ public:
+ #ifdef __ANDROID__
+     void configure_display_monitor(bool enabled);
+     void begin_present_trace(const std::string& path);
+-    void begin_presentation_frame(){if(present_trace)present_trace->begin_frame();}
++    void begin_presentation_frame(){
++#ifdef EAGLER_INPUT_LATENCY_PROBE
++        eagler::presentation::input_probe::BeginFrame();
++#endif
++        if(present_trace)present_trace->begin_frame();
++    }
+     void trace_context(u32 stage,u32 tick,bool gameplay){if(present_trace)present_trace->context(stage,tick,gameplay);}
+ #endif
+     const char* error()const{return failure.c_str();}
+diff --git a/ports/th10/web/cpp/platform/WorldPlayer.cpp b/ports/th10/web/cpp/platform/WorldPlayer.cpp
+index 53e6921d651..823f7c99059 100644
+--- a/ports/th10/web/cpp/platform/WorldPlayer.cpp
++++ b/ports/th10/web/cpp/platform/WorldPlayer.cpp
+@@ -11,6 +11,9 @@
+ #include "../game/PracticeRuntime.hpp"
+ #endif
+ #include <cstdlib>
++#if defined(__ANDROID__) && defined(EAGLER_INPUT_LATENCY_PROBE)
++#include <eagler/presentation/InputLatencyProbe.hpp>
++#endif
+ namespace th10::browser {
+ namespace {
+ struct Lifecycle final:PlayerLifecycleEnvironment {
+@@ -133,7 +136,11 @@ i32 World::update_player(){
+ i32 World::draw_player(){
+     Draw env(*this);auto& player=*actors.player;Player copy;Player* draw=&player;
+     if(high_refresh::render_only){copy=player;draw=&copy;engine.present(copy.animation,player.animation);if(high_refresh::active&&player_presentation.valid&&player_presentation.state==player.state){const float dx=player.position.x-player_presentation.position.x,dy=player.position.y-player_presentation.position.y;if(dx*dx+dy*dy<16384.0f)copy.position={high_refresh::lerp_world(player_presentation.position.x,player.position.x),high_refresh::lerp_world(player_presentation.position.y,player.position.y),high_refresh::lerp_world(player_presentation.position.z,player.position.z)};}}
+-    return draw->draw(env);
++    const auto result=draw->draw(env);
++#if defined(__ANDROID__) && defined(EAGLER_INPUT_LATENCY_PROBE)
++    if(draw->state==1)eagler::presentation::input_probe::PlayerDraw(draw->animation.position.x,draw->animation.position.y);
++#endif
++    return result;
+ }
+ void World::hit_player(){Lifecycle env(*this);actors.player->hit(env);}
+ i32 World::player_damage(const Vec3& p,const Vec2& size){Damage env(*this);return actors.player->damage(p,size,env);}
+diff --git a/ports/th10/web/cpp/sdl/ApplicationHost.cpp b/ports/th10/web/cpp/sdl/ApplicationHost.cpp
+index 825f7ce0cce..bd663b82468 100644
+--- a/ports/th10/web/cpp/sdl/ApplicationHost.cpp
++++ b/ports/th10/web/cpp/sdl/ApplicationHost.cpp
+@@ -110,8 +110,12 @@ bool frame(double timestamp,void* epoch){
+     // a late/early callback's CPU work moving the next deadline across a VSync.
+     // Match TH08: locked presentation uses the authored fixed-tick draw, with
+     // no extra interpolated draws. Keep logic/input and audio cadence intact.
+-    const bool limit60=th10_limit_presentation_to_60()!=0;
+-    const bool presentation_ready=interpolation_ready()&&!limit60,fast=touhou::sdl::PresentationCadence::fast_sample(delta);if(presentation_ready)presentation.advance(delta);else presentation.reset();if(!presentation.high_refresh||!fast)presentation_primed=false;
++    bool native_deadline_sampling=false;
++#ifdef __ANDROID__
++    native_deadline_sampling=true;
++#endif
++    const bool limit60=th10_limit_presentation_to_60()!=0&&!native_deadline_sampling;
++    const bool presentation_ready=interpolation_ready()&&!limit60,fast=touhou::sdl::PresentationCadence::fast_sample(delta);if(presentation_ready)presentation.advance(delta);else presentation.reset();if(!presentation_ready||!native_deadline_sampling&&(!presentation.high_refresh||!fast))presentation_primed=false;
+     unsigned ticks=cadence.advance(delta);int result=0;sdl_defer(1);
+ #ifdef TH_ENABLE_THPRAC
+     const double period=th10::browser::ThpracUi::simulation_interval(*application);
+@@ -121,7 +125,7 @@ bool frame(double timestamp,void* epoch){
+ #endif
+     const bool tick_due=ticks!=0;
+     for(unsigned tick=0;tick<ticks&&!result;++tick){sdl_native_input(application);result=application->step(true);}
+-    const bool high=presentation.high_refresh&&interpolation_ready();if(high&&fast&&!presentation_primed&&tick_due)presentation_primed=true;const bool interpolate=high&&fast&&presentation_primed;float frame_alpha=1.0f;
++    const bool high=(presentation.high_refresh||native_deadline_sampling)&&interpolation_ready();if(high&&(fast||native_deadline_sampling)&&!presentation_primed&&tick_due)presentation_primed=true;const bool interpolate=high&&(fast||native_deadline_sampling)&&presentation_primed;float frame_alpha=1.0f;
+     sdl_defer(0);bool presented=false;
+     if(!result&&high){const bool frozen=application->world&&application->world->actors.session&&(application->world->actors.session->session_flags&0x74);frame_alpha=interpolate?eagler::presentation::ExtrapolationWeight(cadence.interpolation_alpha()):1.0f;presented=application->presentation_draw(frame_alpha,interpolate,!frozen);}else presented=sdl_commit()!=0;
+     if(presented&&application)application->presentation_frame();
+--- /dev/null
++++ b/common/include/eagler/presentation/InputLatencyProbe.hpp
+@@ -0,0 +1,49 @@
++#pragma once
++#if defined(__ANDROID__) && defined(EAGLER_INPUT_LATENCY_PROBE)
++#include <atomic>
++#include <array>
++#include <cstdint>
++#include <mutex>
++#include <time.h>
++#include <android/log.h>
++
++namespace eagler::presentation::input_probe {
++struct Event {
++    std::uint64_t serial=0,event_ns=0,arrival_ns=0,consumed_ns=0;
++    float x=0,y=0;
++};
++struct Sample {
++    Event event{};
++    std::uint64_t draw_ns=0;
++    float x=0,y=0;
++    bool valid=false;
++    std::array<std::int64_t,6> pacing{};
++};
++inline std::atomic<bool> enabled{false};
++inline std::atomic<int> mode{0};
++inline std::mutex event_mutex;
++inline Event event;
++inline Sample frame;
++inline bool ready_logged=false;
++inline std::array<std::int64_t,6> pacing{};
++inline std::uint64_t Now(){timespec t{};clock_gettime(CLOCK_MONOTONIC,&t);return std::uint64_t(t.tv_sec)*1000000000ULL+t.tv_nsec;}
++inline void Input(std::uint64_t when,float x,float y){
++    if(!enabled.load(std::memory_order_relaxed))return;
++    std::lock_guard<std::mutex> guard(event_mutex);
++    event={event.serial+1,when,Now(),0,x,y};
++}
++inline void Consumed(){
++    if(!enabled.load(std::memory_order_relaxed))return;
++    std::lock_guard<std::mutex> guard(event_mutex);
++    if(event.serial&&!event.consumed_ns)event.consumed_ns=Now();
++}
++inline void BeginFrame(){frame.valid=false;}
++inline void PlayerDraw(float x,float y){
++    if(!enabled.load(std::memory_order_relaxed))return;
++    {std::lock_guard<std::mutex> guard(event_mutex);frame.event=event;}
++    frame.x=x;frame.y=y;frame.draw_ns=Now();frame.valid=true;
++    if(!ready_logged){__android_log_print(ANDROID_LOG_INFO,"InputLatency","Player draw ready: %.2f,%.2f",x,y);ready_logged=true;}
++}
++inline Sample Current(){auto sample=frame;sample.pacing=pacing;return sample;}
++}
++#endif

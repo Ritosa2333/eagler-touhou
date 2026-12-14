@@ -22,6 +22,8 @@ test('unrecognized Node initialization or side effects are rejected instead of b
 
 test('only the isolated import Host disables online resource discovery without a phantom dependency',async()=>{
   const source=await readFile(new URL('../../th128/site/runtime/online-resources.mjs',import.meta.url),'utf8');
+  const launcher=await readFile(new URL('../../th128/tools/launcher-local-resources.mjs',import.meta.url),'utf8');
+  assert.equal(projectLocalOnlineDiscovery(launcher),launcher);
   const projected=projectLocalOnlineDiscovery(source);
   assert.doesNotMatch(projected,/new URL\('deployment\.json'/);
   assert.match(projected,/current\(signal,isCurrent\);return null;/);

@@ -1,0 +1,162 @@
+{
+  "candidateSha256": "61667a65e2b1f88babe1f507e389d8496a6a3eba957128769494bdd9a1b29bd3",
+  "archiveSha256": "1fb1d0ffe34115f563f5feb43755c0feee2315b0ac2b32e2f9e84c81e9433bea",
+  "thresholdNs": 16670000,
+  "cases": [
+    {
+      "replay": "th10_ud1b2a.rpy",
+      "replaySha256": "f4878460427772d6245571484a15f22d1e9105fc9cee5aa74b4a17c892ace58b",
+      "exitCode": 0,
+      "completion": "complete ticks=39114 recorded=39112 consumed=39112 stages=80 expected_stages=80 stage_frame=39112 score=864641590 expected_score=864641590 seconds=47.914",
+      "renderer": "th10 graphics: ANGLE (Intel, Intel(R) UHD Graphics Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445)",
+      "gameplay": {
+        "samples": 39112,
+        "slowFrames": 2,
+        "longestSlowStreak": 1,
+        "p95Ns": 2500600,
+        "p99Ns": 3123400,
+        "maxNs": 42233800,
+        "worst": [
+          {
+            "tick": 2,
+            "stage": 7,
+            "replay_frame": 1,
+            "stage_frame": 1,
+            "work_ns": 42233800,
+            "active_gameplay": 1
+          },
+          {
+            "tick": 16300,
+            "stage": 7,
+            "replay_frame": 16299,
+            "stage_frame": 16299,
+            "work_ns": 26966000,
+            "active_gameplay": 1
+          }
+        ]
+      },
+      "otherPhases": {
+        "samples": 2,
+        "slowFrames": 1,
+        "longestSlowStreak": 1,
+        "p95Ns": 16981000,
+        "p99Ns": 16981000,
+        "maxNs": 16981000,
+        "worst": [
+          {
+            "tick": 39114,
+            "stage": 7,
+            "replay_frame": 0,
+            "stage_frame": 39112,
+            "work_ns": 16981000,
+            "active_gameplay": 0
+          }
+        ]
+      },
+      "nativeLastActiveFramePerStage": {
+        "7": 39112
+      },
+      "originalLastCapturedFramePerStage": {
+        "7": 39111
+      }
+    },
+    {
+      "replay": "th10_ud1aef.rpy",
+      "replaySha256": "67f1951dcb50d5c12eb218c2f7380b91657eabb72111ddef80f413f0b64ad4fe",
+      "exitCode": 0,
+      "completion": "complete ticks=84960 recorded=85222 consumed=85102 stages=7e expected_stages=7e stage_frame=20234 score=1288193400 expected_score=1288193400 seconds=108.268",
+      "renderer": "th10 graphics: ANGLE (Intel, Intel(R) UHD Graphics Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445)",
+      "gameplay": {
+        "samples": 84953,
+        "slowFrames": 7,
+        "longestSlowStreak": 1,
+        "p95Ns": 2382300,
+        "p99Ns": 2850700,
+        "maxNs": 32676300,
+        "worst": [
+          {
+            "tick": 2,
+            "stage": 1,
+            "replay_frame": 1,
+            "stage_frame": 1,
+            "work_ns": 32676300,
+            "active_gameplay": 1
+          },
+          {
+            "tick": 32555,
+            "stage": 3,
+            "replay_frame": 32609,
+            "stage_frame": 1,
+            "work_ns": 30233000,
+            "active_gameplay": 1
+          },
+          {
+            "tick": 19100,
+            "stage": 2,
+            "replay_frame": 19124,
+            "stage_frame": 1,
+            "work_ns": 28535600,
+            "active_gameplay": 1
+          },
+          {
+            "tick": 64696,
+            "stage": 5,
+            "replay_frame": 64807,
+            "stage_frame": 1,
+            "work_ns": 26721900,
+            "active_gameplay": 1
+          },
+          {
+            "tick": 54302,
+            "stage": 5,
+            "replay_frame": 54413,
+            "stage_frame": 5736,
+            "work_ns": 24466900,
+            "active_gameplay": 1
+          },
+          {
+            "tick": 8671,
+            "stage": 1,
+            "replay_frame": 8670,
+            "stage_frame": 1,
+            "work_ns": 22446600,
+            "active_gameplay": 1
+          },
+          {
+            "tick": 48537,
+            "stage": 4,
+            "replay_frame": 48620,
+            "stage_frame": 1,
+            "work_ns": 21767500,
+            "active_gameplay": 1
+          }
+        ]
+      },
+      "otherPhases": {
+        "samples": 7,
+        "slowFrames": 0,
+        "longestSlowStreak": 0,
+        "p95Ns": 11837100,
+        "p99Ns": 11837100,
+        "maxNs": 11837100,
+        "worst": []
+      },
+      "nativeLastActiveFramePerStage": {
+        "1": 8668,
+        "2": 10398,
+        "3": 13424,
+        "4": 15951,
+        "5": 16128,
+        "6": 20234
+      },
+      "originalLastCapturedFramePerStage": {
+        "1": 8722,
+        "2": 10455,
+        "3": 13480,
+        "4": 16007,
+        "5": 16188,
+        "6": 20233
+      }
+    }
+  ]
+}

@@ -9,7 +9,7 @@ import {
   type MultiplayerQuickChatModel,
   type QuickChatContext,
   type QuickChatEntry,
-} from '../../../src/launcher/multiplayer-quick-chat-model.mts';
+} from '../../../../common/browser/multiplayer-quick-chat-model.mts';
 import type { DecisionStore } from '../../models/decisions';
 import { useLocale } from '../../i18n';
 import { shallowEqual, useStoreSelector } from '../../shared/react-store';

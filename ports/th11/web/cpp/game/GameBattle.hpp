@@ -138,7 +138,7 @@ public:
     bool callback_indicator(i16,bool)override;
     AnmVm* callback_animation(u32& id)override{return enemy_animations.lookup(id);}
     bool callback_damage(Vec3 p,Vec2 size,i32& out)override{if(!player)return false;const auto& timer=player->state.state_timer;return player->shots.damage(p,size,timer.previous!=timer.current,economy,out);}
-    bool callback_collision(Vec3 p,float angle,float width,float length)override{return collision(p,angle,width,length)>=0;}
+    bool callback_collision(Vec3 p,float angle,float width,float length)override;
     bool graze(EnemyState&) override;
     bool sound(i32 id,float x) override { return sound(id,x,true); }
     bool add_score(i32 value) override { economy.add_score(value); return true; }

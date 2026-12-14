@@ -1,4 +1,5 @@
 #include "TrophyNotice.hpp"
+#include "RuntimePaths.hpp"
 #include <string_view>
 
 namespace th17::sdl {
@@ -25,7 +26,7 @@ bool TrophyNotice::start(const TrophyEntry& entry){
         // The original font takes a Windows COLORREF; SDL text takes RGB.
         line.color=0xc0c080;
         size_t size=0;
-        auto* locale=static_cast<char*>(SDL_LoadFile("/thcrap/th17/runtime-language.txt",&size));
+        auto* locale=static_cast<char*>(SDL_LoadFile(paths::asset("thcrap/th17/runtime-language.txt").c_str(),&size));
         const bool chinese=locale&&std::string_view(locale,size)=="lang_zh-hans";
         SDL_free(locale);
         line.bytes=chinese?u8"『"+entry.title+u8"』":"\""+entry.title+"\"";

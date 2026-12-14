@@ -246,7 +246,8 @@ const spectatorPlayback=createSpectatorPlaybackBridge({
  allocate:size=>core.allocate(size),deallocate:pointer=>core.deallocate(pointer),emit,
  complete:(pointer,size)=>{const ok=core.multiplayer_spectator_result(app,pointer,size);if(ok)applyTouchOptions(core,options);return ok;},
 });
-let Module,core,app=0,launched=false,first=false,closing=false,language=query.get('language')==='lang_zh-hans'?'chs':'jp',options={},music=true;
+const createRoomHud=/*TH08_ROOM_HUD*/null;
+let Module,core,roomHud,app=0,launched=false,first=false,closing=false,language=query.get('language')==='lang_zh-hans'?'chs':'jp',options={},music=true;
 let initializedReady=false,launchSettled=false,replayReopening=false,touchLifetime=0,touchRetired=false,roomPreview=false;
 // Source serials consume every received snapshot, including ineligible input.
 // Only accepted changes advance native serials; game open/reopen resets those
@@ -409,7 +410,7 @@ async function resumeForegroundAudio(forcePause=false){
  if(forcePause)core.sdl_loop_pause(1);
  return resumeRuntimeAudio(Module,core,()=>(!localReplay.active||!localReplay.audioPaused)&&!!core&&!!app&&launched&&!closing&&!touchRetired&&ownsTouchDocument()&&!document.hidden);
 }
-async function stop(){if(closing)return;if(roomOwned&&!options.replayViewer){closing=true;try{await save();await command({command:'return-room'});emit('room-menu');}finally{closing=false;}return;}closing=true;localReplay.close();spectatorPlayback.stop();invalidateTouches();calibration?.stop();clearKeyboard();try{practice?.close();core.sdl_loop_stop();await save();core.sdl_game_close();window.dispatchEvent(new CustomEvent('touhou-midi-close'));await sync(false);app=0;launched=false;emit('exit',{code:0,status:'success'});}finally{removeResourceTraceHostButton();closing=false;}}
+async function stop(){if(closing)return;if(roomOwned&&!options.replayViewer){closing=true;try{await save();await command({command:'return-room'});emit('room-menu');}finally{closing=false;}return;}roomHud?.close();closing=true;localReplay.close();spectatorPlayback.stop();invalidateTouches();calibration?.stop();clearKeyboard();try{practice?.close();core.sdl_loop_stop();await save();core.sdl_game_close();window.dispatchEvent(new CustomEvent('touhou-midi-close'));await sync(false);app=0;launched=false;emit('exit',{code:0,status:'success'});}finally{removeResourceTraceHostButton();closing=false;}}
 let localReplayStart=0;
 const localReplay=createNativeLocalReplay({core:()=>core,module:()=>Module,
  physical:value=>root()+'/'+storage.relativeSave(value),stopLoop:()=>{clearKeyboard();core.sdl_loop_stop();},pauseAudio:paused=>core.sdl_loop_pause(+paused),resumeAudio:()=>resumeForegroundAudio(),
@@ -426,7 +427,7 @@ async function initializeTitle({roomTitle=false}={}){
  clearKeyboard();
  const {installStartupBranding}=await import('./startup-branding.mjs');
  const build=await(await fetch('./manifest.json')).json();
- await installStartupBranding(Module,{game:'th08',builtAt:build.builtAt});
+ await installStartupBranding(Module,{theme:{ink:'#eaddff',shadow:'#24103e'},builtAt:build.builtAt});
  ensureSharedFontAlias(Module);
  // Localized text falls back to Unifont for glyphs MS Gothic does not carry
  // (sdl/FontHost.cpp). Alias it into the canonical /fonts layout when a
@@ -506,7 +507,7 @@ async function command(message){
  switch(message.command){
  case 'configure':if(launched)throw Error('Cannot configure a running game');language=message.language==='lang_zh-hans'?'chs':'jp';options=normalizeOptions(message.options);if(multiplayerRuntime)options.thpracEnabled=false;if(!['ogg','midi','none'].includes(message.music))throw Error('Invalid music mode');Module.touhouMusicMode=message.music;Module.eaglerOptions=options;music=message.music!=='none';await installResources(message.sharedResources);await installResources(message.runtimeResources);await installResources(message.resources);if(message.runtimePack)await installRuntimePack(message.runtimePack);applyOptions();return {};
  case 'resources':if(multiplayerRuntime&&launched&&!options.replayViewer)throw Error('Cannot replace resources during a multiplayer run');await installResources(message.resources);return {};
- case 'keyboard':if(runtimeInputActive())keyboard.event(message,!!message.down,'hosted');return {};
+ case 'keyboard':if(runtimeInputActive()&&!roomHud?.ownsKey(message))keyboard.event(message,!!message.down,'hosted');return {};
  case 'thprac-mouse':practice?.mouse(message);return {};
  case 'keyboard-clear':clearKeyboard();return {};
  case 'touch-cancel':cancelTouchInput();return {};
@@ -535,7 +536,7 @@ async function command(message){
  }
  case 'return-room':roomOwned=true;{
   if(!multiplayerRuntime||!core.sdl_room_return)throw Error('Room menu return is unavailable');
-  spectatorPlayback.stop();calibration?.stop();clearKeyboard();core.sdl_loop_stop();
+  roomHud?.close();spectatorPlayback.stop();calibration?.stop();clearKeyboard();core.sdl_loop_stop();
   if(!core.sdl_room_return())throw Error('Native room return rejected');
   roomPreview=true;core.sdl_loop_pause(document.hidden?1:0);core.sdl_loop_start();const deadline=performance.now()+60000;
   while(!core.sdl_room_preview_ready()){
@@ -574,7 +575,7 @@ window.addEventListener('pageshow',()=>{if(core&&launched&&!document.hidden)void
 canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();clearKeyboard();core?.sdl_loop_pause(1);error('图形环境已失效，请退出后重新开始。');});
 for(const name of ['pointerdown','keydown'])window.addEventListener(name,()=>{if(Module?.SDL3?.audioContext?.state!=='running')void resumeForegroundAudio(true);},{capture:true});
 for(const name of ['keydown','keyup'])window.addEventListener(name,event=>{
- if(!core||!runtimeInputActive())return;
+ if(!core||!runtimeInputActive()||roomHud?.ownsKey(event))return;
  if(keyboard.mapNative(event,name==='keydown')){event.preventDefault();event.stopImmediatePropagation();return;}
  // Rejected mapped input belongs to the browser/UI, never the raw game lane.
  if(keyboard.mapped())return;
@@ -600,11 +601,14 @@ const initialized=(async()=>{
   beforeMount(){window.Module=Module;window.FS=Module.FS;observeMusicWrites(Module,core,game);}});
  practice=createPractice({core,getApp:()=>app,canvas,clearKeys:clearKeyboard,setMusic:value=>core.sdl_music_enabled(value),setPaused:value=>core.sdl_loop_pause(value||document.hidden?1:0)});
  Module.FS.mkdirTree(storage.namespace+'/replay');await migrateSaves();await mountData();cstring('#screen',core.sdl_canvas);
+ roomHud=createRoomHud?.({module:Module,heap:()=>new Uint8Array(core.memory.buffer),clearKeys:clearKeyboard,onReturn:()=>void stop().catch(error)});
+ if(roomHud)window.__eaglerRoomHud=roomHud;
  Module.runtimePrepare=()=>!document.hidden;
  calibration=createAdonisCalibration?.({core,getApp:()=>app,getOptions:()=>options,emit,game,
   build:runtimeBuildIdentity,onError:error,pause:()=>core.sdl_loop_pause(1)});
  Module.runtimeFinish=(result,duration)=>{
   if(replayReopening)return;
+  roomHud?.frame();
   if(traceRequested&&!traceStarted&&app)traceStart();
   if(multiplayerRuntime&&app&&options.replayViewer&&core.multiplayer_replay_status){
    const state=replayWords(),pointer=core.multiplayer_replay_request(app);

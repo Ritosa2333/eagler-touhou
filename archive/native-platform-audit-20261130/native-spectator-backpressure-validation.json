@@ -1,0 +1,261 @@
+{
+  "scope": "Native x64 shared spectator transport with a real ws receiver paused before gameplay data. Four single-run loopback scenarios; this is not a universal SDK shutdown bound.",
+  "transportSourceSha256": "20dac78269b4370e4962f1e417dba29ac419891adb50c7bf4f7e915d7049ec08",
+  "transportHeaderSha256": "634139bedb5f15cb75d8f570c1b58864002f77a274e0836fb4dcf629496daf9b",
+  "probeSourceSha256": "48b3731677bf4d9afe9968ac85688f26b56052fd87257eb822babf9d4f988809",
+  "probeExecutableSha256": "eb1704a89cf31f0abdc1535e29bba36427e2208415f19376c2757dbf7b0a9835",
+  "controllerSourceSha256": "085ea706bf6813eccfac22d9887599eddea4dfacd63f8af612de7ce1a2870ee8",
+  "dependencies": {
+    "libdatachannel": "0.24.6",
+    "ws": "8.21.3"
+  },
+  "method": {
+    "pause": "ws.pause() on the stage socket immediately after its real WebSocket handshake",
+    "backpressure": "Send 16384-byte ordered numbered frames until an open socket rejects publication continuously for at least 200 ms. The receiver is confirmed paused with zero emitted frames before the action.",
+    "resume": "Resume the receiver, validate every accepted frame in order, the terminal packet and every replay fragment, then compare all 2097169 replay bytes.",
+    "cancel": "Cancel while the receiver is paused, then close the native transport.",
+    "disconnect": "Terminate the receiver during backpressure, observe native disconnection, then close.",
+    "timeout": "Request graceful close while the receiver remains paused; observe the existing 15-second publication deadline."
+  },
+  "cases": [
+    {
+      "action": "cancel",
+      "exitCode": 0,
+      "signal": null,
+      "saturated": {
+        "event": "saturated",
+        "acceptedFrames": 66,
+        "rejectedAttempts": 34,
+        "maxEnqueueMs": 0.2482
+      },
+      "closed": {
+        "event": "closed",
+        "action": "cancel",
+        "acceptedFrames": 66,
+        "closeMs": 0.3131
+      },
+      "receiverFrames": 0,
+      "receiverClosed": false,
+      "receivedReplayBytes": 0,
+      "stderr": "backpressure diagnostic accepted=66 rejected=34 state=1 pending=0\r\n"
+    },
+    {
+      "action": "resume",
+      "exitCode": 0,
+      "signal": null,
+      "saturated": {
+        "event": "saturated",
+        "acceptedFrames": 70,
+        "rejectedAttempts": 33,
+        "maxEnqueueMs": 0.1182
+      },
+      "closed": {
+        "event": "closed",
+        "action": "resume",
+        "acceptedFrames": 70,
+        "closeMs": 1054.9972
+      },
+      "receiverFrames": 70,
+      "receiverClosed": true,
+      "receivedReplayBytes": 2097169,
+      "stderr": "backpressure diagnostic accepted=70 rejected=33 state=1 pending=1\r\n",
+      "replaySha256": "6e5798c703f93c7f65fcf35eceea247a2e0262a0e4382526b3d4e88b745c6fcb"
+    },
+    {
+      "action": "disconnect",
+      "exitCode": 0,
+      "signal": null,
+      "saturated": {
+        "event": "saturated",
+        "acceptedFrames": 66,
+        "rejectedAttempts": 34,
+        "maxEnqueueMs": 0.0492
+      },
+      "closed": {
+        "event": "closed",
+        "action": "disconnect",
+        "acceptedFrames": 66,
+        "closeMs": 0.1129
+      },
+      "receiverFrames": 1,
+      "receiverClosed": true,
+      "receivedReplayBytes": 0,
+      "stderr": "backpressure diagnostic accepted=66 rejected=34 state=1 pending=1\r\n"
+    },
+    {
+      "action": "timeout",
+      "exitCode": 0,
+      "signal": null,
+      "saturated": {
+        "event": "saturated",
+        "acceptedFrames": 64,
+        "rejectedAttempts": 33,
+        "maxEnqueueMs": 0.0739
+      },
+      "closed": {
+        "event": "closed",
+        "action": "timeout",
+        "acceptedFrames": 64,
+        "closeMs": 15001.052
+      },
+      "receiverFrames": 0,
+      "receiverClosed": false,
+      "receivedReplayBytes": 0,
+      "stderr": "backpressure diagnostic accepted=64 rejected=33 state=1 pending=0\r\n"
+    }
+  ],
+  "remaining": [
+    "Worst-case SDK send and thread-join bound across platforms and TLS backends",
+    "Per-title actual room and frame-budget acceptance"
+  ],
+  "tlsCurrent": {
+    "scope": "Five single-run Windows x64 OpenSSL TLS component scenarios after room-service separation. Complete Stage destruction and connection-worker join are timed. Actual game rooms and device frame times are separate.",
+    "sourceHead": "c2b6d10c0f231ee99855d1fa925209cf5c8964dc",
+    "compiledSource": {
+      "commit": "c2b6d10c0f231ee99855d1fa925209cf5c8964dc",
+      "baseline": "d3d86ea1322153981b71f501cb1fe16fa70e6023",
+      "compiledSnapshotManifestSha256": "8b4e314934bae1e0c1dfa58bf8e167f4bc242756daf13f9f8975ec8aeefa3393",
+      "checkedInputs": 1283,
+      "allCodeMatchesCommit": true,
+      "formatOnlyEofCleanup": [
+        "common/include/eagler/netplay/NativeRoomSocket.hpp",
+        "common/src/netplay/NativeRoomSocket.cpp",
+        "common/src/netplay/NativeWebSocket.hpp"
+      ],
+      "publicApiAndMovedBodies": {
+        "publicDeclarationsEqual": true,
+        "socketAndSenderDefinitionsEqualExceptPrivateHelperQualification": true
+      }
+    },
+    "probeExecutableSha256": "6815e23dad8cf1e29bc6f83414daf2c3533fcf8cf9040d3af0f1233e4c3a7e82",
+    "probeSourceSha256": "cebd0e35baa3a5d3e08c86d8e39b73fc392c7bb7a6d1da6089adce7d87bc376c",
+    "controllerSourceSha256": "7e8c52b3c6906a63e2da862a604a715a2356fe1ee305792acb2ca10b9cd52037",
+    "productionSources": {
+      "common/src/netplay/NativeRoomSocket.cpp": "1d0e2d516af97e8d110bdd276f888f944817c3547863c089f369020a78488a1d",
+      "common/src/netplay/NativeWebSocket.hpp": "af8438269c99216cc3715676da9ca6c5b2841ac915e845d7b1f9ccd9d769c410",
+      "common/src/netplay/NativeRoomTransport.cpp": "b9304169842608cb8141ce739a55e1503b86201c15fdb3eb7816299727b6b2e0",
+      "common/src/netplay/NativeStagePeerTransport.cpp": "c43cbf6b19749ab4d1daa815c4b606b673ed718bb59cc4c2230d226964027b49",
+      "common/include/eagler/netplay/NativeRoomSocket.hpp": "9d79ed486a0c7ebab32344b07064f19433afb05525035638a2a928b14a8275a1",
+      "common/include/eagler/netplay/NativeRoomTransport.hpp": "8d2b1f29307a7e226be4aade5d4d4a7a44ef386a9b16e84fd6df16e8968ccf51",
+      "common/include/eagler/netplay/NativeStagePeerTransport.hpp": "c48a663d4d9bbe83376c12bd7fdd7c9790de001ce419a22ff486f08f9f64d180"
+    },
+    "method": "Separate Node HTTPS/WebSocket receiver pauses its socket while the actual SDK queues fill. Explicit cancellation, resume, peer disconnect, fixed deadline and duplex unread saturation run through the production sender and Stage.",
+    "cases": [
+      {
+        "action": "cancel",
+        "processWallMs": 3729,
+        "exitCode": 0,
+        "signal": null,
+        "saturated": {
+          "event": "saturated",
+          "acceptedFrames": 69,
+          "rejectedAttempts": 35,
+          "maxEnqueueMs": 0.0312
+        },
+        "closed": {
+          "event": "closed",
+          "action": "cancel",
+          "acceptedFrames": 69,
+          "closeMs": 0.6324
+        },
+        "receiverFrames": 0,
+        "receiverClosed": false,
+        "receivedReplayBytes": 0,
+        "stderr": "backpressure diagnostic accepted=69 rejected=35 state=1 pending=1\r\n"
+      },
+      {
+        "action": "resume",
+        "processWallMs": 4353,
+        "exitCode": 0,
+        "signal": null,
+        "saturated": {
+          "event": "saturated",
+          "acceptedFrames": 69,
+          "rejectedAttempts": 35,
+          "maxEnqueueMs": 0.0434
+        },
+        "closed": {
+          "event": "closed",
+          "action": "resume",
+          "acceptedFrames": 69,
+          "closeMs": 1025.1598
+        },
+        "receiverFrames": 69,
+        "receiverClosed": true,
+        "receivedReplayBytes": 2097169,
+        "stderr": "backpressure diagnostic accepted=69 rejected=35 state=1 pending=1\r\n",
+        "replaySha256": "6e5798c703f93c7f65fcf35eceea247a2e0262a0e4382526b3d4e88b745c6fcb"
+      },
+      {
+        "action": "disconnect",
+        "processWallMs": 2973,
+        "exitCode": 0,
+        "signal": null,
+        "saturated": {
+          "event": "saturated",
+          "acceptedFrames": 69,
+          "rejectedAttempts": 35,
+          "maxEnqueueMs": 0.0539
+        },
+        "closed": {
+          "event": "closed",
+          "action": "disconnect",
+          "acceptedFrames": 69,
+          "closeMs": 0.3737
+        },
+        "receiverFrames": 2,
+        "receiverClosed": true,
+        "receivedReplayBytes": 0,
+        "stderr": "backpressure diagnostic accepted=69 rejected=35 state=1 pending=1\r\n"
+      },
+      {
+        "action": "timeout",
+        "processWallMs": 17846,
+        "exitCode": 0,
+        "signal": null,
+        "saturated": {
+          "event": "saturated",
+          "acceptedFrames": 69,
+          "rejectedAttempts": 35,
+          "maxEnqueueMs": 0.0617
+        },
+        "closed": {
+          "event": "closed",
+          "action": "timeout",
+          "acceptedFrames": 69,
+          "closeMs": 15010.3239
+        },
+        "receiverFrames": 0,
+        "receiverClosed": false,
+        "receivedReplayBytes": 0,
+        "stderr": "backpressure diagnostic accepted=69 rejected=35 state=1 pending=1\r\n"
+      },
+      {
+        "action": "duplex-cancel",
+        "processWallMs": 2800,
+        "exitCode": 0,
+        "signal": null,
+        "saturated": {
+          "event": "saturated",
+          "acceptedFrames": 67,
+          "rejectedAttempts": 29,
+          "unreadBytes": 65536,
+          "senderPending": true
+        },
+        "closed": {
+          "event": "closed",
+          "action": "duplex-cancel",
+          "acceptedFrames": 67,
+          "closeMs": 1.1172
+        },
+        "receiverFrames": 0,
+        "receiverClosed": false,
+        "receivedReplayBytes": 0,
+        "stderr": ""
+      }
+    ],
+    "gameWindowOpened": false,
+    "performanceQualified": false,
+    "evidence": "native-network-sdk-boundary-evidence.zip room-services/"
+  }
+}

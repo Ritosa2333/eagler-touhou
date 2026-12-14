@@ -9,8 +9,10 @@ struct ItemState {
     AnmVm vm;Vec3 position,velocity;float reserved_44c;
     Timer lifetime;i32 state,type,display_type;float attraction_speed;i32 delay;
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(ItemState)==0x478);
 static_assert(offsetof(ItemState,state)==0x464);
+#endif
 struct ItemBounds {float left=1,top=1,right=-1,bottom=-1;bool contains(Vec3 p)const noexcept{return left<=p.x&&top<=p.y&&p.x<=right&&p.y<=bottom;}};
 struct ItemPlayer {
     Vec3 position{0,400,0};i32 state=1;float attraction_speed=8;

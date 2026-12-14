@@ -221,15 +221,18 @@ test('metadata: host publication, test-only product and multiplayer-runtime filt
 });
 
 test('published experimental games and multiplayer runtimes require the visibility preference', async () => {
-  const experimental = ['th01', 'th02', 'th03', 'th04', 'th13', 'th19', 'th20', 'hsob'];
-  const multiplayer = ['th01', 'th02', 'th03', 'th04', 'th13', 'th19'];
+  const experimental = ['th01', 'th02', 'th04', 'th13', 'th19', 'th20', 'hsob'];
+  const multiplayer = ['th01', 'th02', 'th04', 'th13', 'th19'];
   const games = Object.fromEntries(experimental.map(game => [game, hostGame(game,
     multiplayer.includes(game) ? {multiplayerRuntime: `runtime/${game}/mp.html`} : {})]));
+  games.th03 = hostGame('th03', {multiplayerRuntime: 'runtime/th03/mp.html'});
   const products = [...experimental, ...multiplayer.map(game => `${game}mp`)];
   for (const testBuild of [false, true]) {
     const service = fixture(network(host(games)), {testBuild});
     for (const product of products) assert.equal(service.getSnapshot().products.includes(product), testBuild, product);
+    for (const product of ['th03', 'th03mp']) assert.ok(service.getSnapshot().products.includes(product), product);
     await service.initialize();
+    for (const product of ['th03', 'th03mp']) assert.ok(service.getSnapshot().products.includes(product), product);
     for (const product of products) assert.equal(service.getSnapshot().products.includes(product), testBuild, product);
     service.dispose();
   }

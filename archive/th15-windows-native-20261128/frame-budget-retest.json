@@ -1,0 +1,348 @@
+{
+  "schema": "eagler-touhou/th15-windows-replay-timing-retest/1",
+  "date": "2026-11-28",
+  "build": "Windows x86 Release",
+  "renderScale": 1,
+  "renderScaleSource": "Windows default",
+  "workBudgetNs": 16670000,
+  "audio": "Original PCM-derived Ogg, SDL dummy output",
+  "exeSha256": "5cb14b85be9785707f30ebe2eddcceb0632b7c7976a94253af55eb1adcd94fc8",
+  "archiveSha256": "f3802e71db30f99b86d61b6e98b8325716c5cbae892547c563dded7837862ae7",
+  "runtimeSha256": {
+    "gles": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0",
+    "egl": "7762eac42c44c00b05caa8ec1db621498ffe74dd454716f30e65153aa8b6ae53",
+    "sdl": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20"
+  },
+  "runs": [
+    {
+      "fixture": "demo2.rpy",
+      "fixtureSha256": "158045b68171cafa4ba63e6fc4edd6a8a8a2f9529cc21c0a1f17d216a399fb9e",
+      "mode": "60 Hz",
+      "traceSha256": "b451fba77d3227cf2b1282bbe130ebc7a61076a7e89ab2f8b4253279d08cdbf1",
+      "exitCode": 0,
+      "expectedScore": 7760130,
+      "final": {
+        "stage": 1,
+        "cursor": 6268,
+        "score": 7760130
+      },
+      "activeCursorsComparedWithEarlierRun": 6268,
+      "elapsedSeconds": 108.0694496,
+      "activeReplayInputsPerSecond": 59.963499652284895,
+      "active": {
+        "samples": 6268,
+        "p95Ms": 5.2145,
+        "p99Ms": 6.342,
+        "maximumMs": 24.2416,
+        "atOrAboveBudget": 7,
+        "longestSlowStreak": 1,
+        "longestSlowCursorRange": [
+          0,
+          0
+        ],
+        "worstCursor": 133
+      },
+      "updateDraw": {
+        "samples": 6268,
+        "p95Ms": 4.8573,
+        "p99Ms": 6.0451,
+        "maximumMs": 24.1058,
+        "atOrAboveBudget": 6,
+        "longestSlowStreak": 1,
+        "longestSlowCursorRange": [
+          0,
+          0
+        ],
+        "worstCursor": 133
+      },
+      "present": {
+        "samples": 6268,
+        "p95Ms": 0.3837,
+        "p99Ms": 0.4566,
+        "maximumMs": 2.4695,
+        "atOrAboveBudget": 0,
+        "longestSlowStreak": 0,
+        "longestSlowCursorRange": [],
+        "worstCursor": 3785
+      },
+      "nonGameplay": {
+        "samples": 3,
+        "p95Ms": 328.3529,
+        "p99Ms": 328.3529,
+        "maximumMs": 328.3529,
+        "atOrAboveBudget": 1,
+        "longestSlowStreak": 1,
+        "longestSlowCursorRange": [
+          0,
+          0
+        ],
+        "worstCursor": 0
+      },
+      "slowFrameDominantPhase": {
+        "update_draw_ns": 7
+      },
+      "worstActive": [
+        {
+          "stage": 1,
+          "cursor": 133,
+          "score": 80,
+          "elapsed_ns": 5755873500,
+          "work_ns": 24241600,
+          "active_gameplay": 1,
+          "update_draw_ns": 24105800,
+          "present_ns": 133200,
+          "audio_ns": 700,
+          "sample": 135
+        },
+        {
+          "stage": 1,
+          "cursor": 2,
+          "score": 0,
+          "elapsed_ns": 3572941400,
+          "work_ns": 23361100,
+          "active_gameplay": 1,
+          "update_draw_ns": 22994100,
+          "present_ns": 361800,
+          "audio_ns": 1800,
+          "sample": 4
+        },
+        {
+          "stage": 1,
+          "cursor": 1752,
+          "score": 678210,
+          "elapsed_ns": 32755512500,
+          "work_ns": 21289900,
+          "active_gameplay": 1,
+          "update_draw_ns": 21134300,
+          "present_ns": 153300,
+          "audio_ns": 700,
+          "sample": 1754
+        },
+        {
+          "stage": 1,
+          "cursor": 1756,
+          "score": 678210,
+          "elapsed_ns": 32848660100,
+          "work_ns": 19829200,
+          "active_gameplay": 1,
+          "update_draw_ns": 19604900,
+          "present_ns": 220700,
+          "audio_ns": 1400,
+          "sample": 1758
+        },
+        {
+          "stage": 1,
+          "cursor": 0,
+          "score": 0,
+          "elapsed_ns": 3539203900,
+          "work_ns": 18865600,
+          "active_gameplay": 1,
+          "update_draw_ns": 18519600,
+          "present_ns": 341300,
+          "audio_ns": 1900,
+          "sample": 2
+        }
+      ],
+      "matchedCursorWindow": {
+        "range": [
+          4811,
+          6267
+        ],
+        "earlierRun": "demo2-1-paced-native-default",
+        "earlier": {
+          "samples": 1457,
+          "p95Ms": 30.8854,
+          "p99Ms": 46.9726,
+          "maximumMs": 61.4099,
+          "atOrAboveBudget": 1457,
+          "longestSlowStreak": 1457,
+          "longestSlowCursorRange": [
+            4811,
+            6267
+          ],
+          "worstCursor": 4949
+        },
+        "current": {
+          "samples": 1457,
+          "p95Ms": 5.6501,
+          "p99Ms": 6.8808,
+          "maximumMs": 17.7064,
+          "atOrAboveBudget": 1,
+          "longestSlowStreak": 1,
+          "longestSlowCursorRange": [
+            6082,
+            6082
+          ],
+          "worstCursor": 6082
+        }
+      }
+    },
+    {
+      "fixture": "th15_ud03e2.rpy",
+      "fixtureSha256": "f8479634a1112f2a842adb7aab65135ea5a21f8c76f775e744df056728e4714e",
+      "mode": "uncapped",
+      "traceSha256": "bde1f3e4f790c649002a6203d4e1cb136a7611f46b167312e4f4bb0a3bd23e1f",
+      "exitCode": 0,
+      "expectedScore": 551563640,
+      "final": {
+        "stage": 7,
+        "cursor": 58738,
+        "score": 551563640
+      },
+      "activeCursorsComparedWithEarlierRun": 56972,
+      "elapsedSeconds": 161.6837257,
+      "activeReplayInputsPerSecond": 370.33531574746235,
+      "active": {
+        "samples": 56972,
+        "p95Ms": 6.2943,
+        "p99Ms": 8.7405,
+        "maximumMs": 83.1373,
+        "atOrAboveBudget": 78,
+        "longestSlowStreak": 5,
+        "longestSlowCursorRange": [
+          38914,
+          38918
+        ],
+        "worstCursor": 3160
+      },
+      "updateDraw": {
+        "samples": 56972,
+        "p95Ms": 5.7181,
+        "p99Ms": 8.0095,
+        "maximumMs": 82.984,
+        "atOrAboveBudget": 67,
+        "longestSlowStreak": 5,
+        "longestSlowCursorRange": [
+          38914,
+          38918
+        ],
+        "worstCursor": 3160
+      },
+      "present": {
+        "samples": 56972,
+        "p95Ms": 3.123,
+        "p99Ms": 4.3868,
+        "maximumMs": 47.2466,
+        "atOrAboveBudget": 10,
+        "longestSlowStreak": 1,
+        "longestSlowCursorRange": [
+          3032,
+          3032
+        ],
+        "worstCursor": 29149
+      },
+      "nonGameplay": {
+        "samples": 1768,
+        "p95Ms": 4.5849,
+        "p99Ms": 10.9626,
+        "maximumMs": 616.7233,
+        "atOrAboveBudget": 6,
+        "longestSlowStreak": 2,
+        "longestSlowCursorRange": [
+          0,
+          0
+        ],
+        "worstCursor": 0
+      },
+      "slowFrameDominantPhase": {
+        "update_draw_ns": 67,
+        "present_ns": 11
+      },
+      "worstActive": [
+        {
+          "stage": 7,
+          "cursor": 3160,
+          "score": 8982870,
+          "elapsed_ns": 10886682600,
+          "work_ns": 83137300,
+          "active_gameplay": 1,
+          "update_draw_ns": 82984000,
+          "present_ns": 151100,
+          "audio_ns": 800,
+          "sample": 3162
+        },
+        {
+          "stage": 7,
+          "cursor": 11393,
+          "score": 50694450,
+          "elapsed_ns": 32213494100,
+          "work_ns": 62856000,
+          "active_gameplay": 1,
+          "update_draw_ns": 62656300,
+          "present_ns": 197300,
+          "audio_ns": 1100,
+          "sample": 11395
+        },
+        {
+          "stage": 7,
+          "cursor": 4905,
+          "score": 9293760,
+          "elapsed_ns": 14261300300,
+          "work_ns": 61326700,
+          "active_gameplay": 1,
+          "update_draw_ns": 61181500,
+          "present_ns": 143500,
+          "audio_ns": 600,
+          "sample": 4907
+        },
+        {
+          "stage": 7,
+          "cursor": 3161,
+          "score": 8982870,
+          "elapsed_ns": 10969820200,
+          "work_ns": 56845900,
+          "active_gameplay": 1,
+          "update_draw_ns": 56689400,
+          "present_ns": 154300,
+          "audio_ns": 1100,
+          "sample": 3163
+        },
+        {
+          "stage": 7,
+          "cursor": 3988,
+          "score": 8982870,
+          "elapsed_ns": 12480917700,
+          "work_ns": 54989700,
+          "active_gameplay": 1,
+          "update_draw_ns": 54745400,
+          "present_ns": 223600,
+          "audio_ns": 19400,
+          "sample": 3990
+        }
+      ],
+      "matchedCursorWindow": {
+        "range": [
+          25210,
+          25237
+        ],
+        "earlierRun": "th15_ud03e2-1-native-default",
+        "earlier": {
+          "samples": 28,
+          "p95Ms": 43.9913,
+          "p99Ms": 57.9217,
+          "maximumMs": 57.9217,
+          "atOrAboveBudget": 19,
+          "longestSlowStreak": 5,
+          "longestSlowCursorRange": [
+            25226,
+            25230
+          ],
+          "worstCursor": 25213
+        },
+        "current": {
+          "samples": 28,
+          "p95Ms": 16.0087,
+          "p99Ms": 18.3588,
+          "maximumMs": 18.3588,
+          "atOrAboveBudget": 1,
+          "longestSlowStreak": 1,
+          "longestSlowCursorRange": [
+            25219,
+            25219
+          ],
+          "worstCursor": 25219
+        }
+      }
+    }
+  ]
+}

@@ -25,7 +25,7 @@ before(async () => {
     export {MultiplayerQuickChat} from './app/components/player/MultiplayerQuickChat.tsx';
     export {RoomQuickChat} from './app/components/room/RoomQuickChat.tsx';
     export {PlayerSurface} from './app/components/player/PlayerSurface.tsx';
-    export {createMultiplayerQuickChatModel} from './src/launcher/multiplayer-quick-chat-model.mts';
+    export {createMultiplayerQuickChatModel} from '../common/browser/multiplayer-quick-chat-model.mts';
     export {QUICK_CHAT_ROWS} from './src/contracts/multiplayer-quick-chat.mts';
     export {createRoomSession} from './app/session/room-session.ts';
     export {createMultiplayerIdentityStore} from './src/launcher/multiplayer-identity.mts';
@@ -768,7 +768,7 @@ function makeRoomSession(bundle, options = {}) {
     sessions:bundle.createMultiplayerRoomSessionStore({storage:null}),
     settingsModel:subscriptions,
     sitePreferences:{subscribe:()=>()=>{},getSnapshot:()=>({lessMotion:true})},
-    runtime:()=>({getSnapshot:()=>({launched,runtimeVariant:'multiplayer'})}),
+    runtime:()=>({getSnapshot:()=>({launched,runtimeVariant:'multiplayer'}), getRoomHud:()=>null}),
     replayViewer:()=>false,titleOverlayOpen:()=>false,memberId:()=> 'member123456',
     createSocket:()=>{const socket=new Socket();sockets.push(socket);return socket;},
     relayUrl:()=> 'wss://relay.invalid/socket',
@@ -821,6 +821,7 @@ test('actual RoomSession routes valid socket chat into React and UI sends throug
       return Promise.resolve();
     }
   };
+  let roomHud = null;
   const session = owner.createRoomSession({
     window: env.window,
     document: env.document,
@@ -840,6 +841,7 @@ test('actual RoomSession routes valid socket chat into React and UI sends throug
       }),
     },
     runtime: () => ({
+      getRoomHud: () => roomHud,
       getSnapshot: () => ({
         launched,
         runtimeVariant: 'multiplayer',
@@ -997,8 +999,16 @@ test('actual RoomSession routes valid socket chat into React and UI sends throug
     await act(()=>socket.message(free(51,'account-2','remote123456',1,'B','delayed')));
     assert.deepEqual(session.quickChat.getSnapshot().entries.filter(entry=>entry.messageId).map(entry=>entry.messageId),[52]);
     const frame = query('#gameFrame');
+    roomHud = {active:true};
+    await act(() => session.sync());
+    assert.equal(env.document.querySelector('.mp-quick-chat'), null);
+    assert.equal(session.quickChat.getSnapshot().registered, true);
+    await act(() => session.quickChat.sendPhrase('thanks'));
+    assert.deepEqual(socket.sent.at(-1), {type:'quick-chat', phrase:'thanks', serial:7});
+    assert.equal(query('#mpRoomChat input[aria-label="Message"]'), input);
     replay = true;
     await act(() => session.sync());
+    assert.equal(session.quickChat.getSnapshot().context.runtimeHud, false);
     assert.equal(query('.mp-quick-chat').hidden, true);
     await act(() =>
       socket.message(

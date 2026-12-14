@@ -82,7 +82,7 @@ std::string practice_replay_json(const PracticeConfig& p){
     };
     if(p.section&&!append(",\"section\":%d",p.section))return {};
     if(p.phase&&!append(",\"phase\":%d",p.phase))return {};
-    if(p.dlg&&!append(",\"dlg\":true"))return {};
+    if(p.dlg&&!append("%s",",\"dlg\":true"))return {};
     if(!append(",\"life\":%d,\"power\":%d,\"faith\":%d,\"faith_bar\":%d,\"st6_boss9_spd\":%d,\"score\":%lld,\"real_bullet_sprite\":%s}",
                p.life,p.power,p.faith,p.faith_bar,p.st6_boss9_spd,static_cast<long long>(p.score),
                p.real_bullet_sprite?"true":"false"))return {};

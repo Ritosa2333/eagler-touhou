@@ -14,5 +14,7 @@ struct BackgroundThread {
     void stop(BackgroundThreadEnvironment& environment);
     void start(CallbackToken callback,void* argument,bool suspended,BackgroundThreadEnvironment& environment);
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(BackgroundThread)==0x1c);
+#endif
 }

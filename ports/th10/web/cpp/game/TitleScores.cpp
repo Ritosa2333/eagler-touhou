@@ -102,7 +102,7 @@ void draw_score_entry(i32 character,i32 difficulty,i32 row,const Vec3& position,
             auto* record=&(*env.scores)->characters[character].high_scores[difficulty][row];
             ReplayDate date{};if(record->timestamp){date=env.local_date(record->timestamp);record=&(*env.scores)->characters[character].high_scores[difficulty][row];}
             const double slow=number(record->slow_rate).to_double();u32 parts[2];std::memcpy(parts,&slow,8);
-            const u32 name=reinterpret_cast<uintptr_t>(record->name),score=static_cast<u32>(record->score),units=static_cast<u32>(static_cast<std::int8_t>(record->score_units));
+            const TextArgument name=reinterpret_cast<uintptr_t>(record->name);const u32 score=static_cast<u32>(record->score),units=static_cast<u32>(static_cast<std::int8_t>(record->score_units));
             if(!record->timestamp)env.print(position,"%2d  %s  %9ld%d  ----/--/-- --:--  Stage -  ---%%",{static_cast<u32>(row+1),name,score,units,parts[0],parts[1]});
             else env.print(position,"%2d  %s  %9ld%d  %.4d/%.2d/%.2d %.2d:%.2d  %s  %2.1f%%",{static_cast<u32>(row+1),name,score,units,static_cast<u32>(date.year+1900),static_cast<u32>(date.month+1),static_cast<u32>(date.day),static_cast<u32>(date.hour),static_cast<u32>(date.minute),reinterpret_cast<uintptr_t>(env.stage_names[static_cast<std::int8_t>(record->stage)]),parts[0],parts[1]});
 }

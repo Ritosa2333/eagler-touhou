@@ -6,7 +6,7 @@ import type {
 } from '../../../src/launcher/room-network.mts';
 import type { MultiplayerRoomService } from '../../services/multiplayer-room';
 import type { TouchMovementMode } from '../../../src/launcher/game-preferences.mts';
-import type { MultiplayerQuickChatModel } from '../../../src/launcher/multiplayer-quick-chat-model.mts';
+import type { MultiplayerQuickChatModel } from '../../../../common/browser/multiplayer-quick-chat-model.mts';
 import type {ReactNode} from 'react';
 import type {MultiplayerProductId} from '../../../src/contracts/product-catalog.mts';
 import type {DecisionStore} from '../../models/decisions';

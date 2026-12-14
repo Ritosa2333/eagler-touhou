@@ -53,15 +53,18 @@ class MotionCapture final : public ZunGraphics {
         record(command);
     }
 
-public:
     std::array<const AnmVm*,2> bodies{};
     int body_batch = -1;
+public:
     explicit MotionCapture(GraphicsDevice& target) : output(target) {}
 
-    int slot(const AnmVm& sprite) const {
+    i32 sprite_motion_slot(const AnmVm& sprite)const override{
+        if(!recording)return -1;
         for (int side = 0; side < 2; ++side) if (bodies[side] == &sprite) return side;
         return -1;
     }
+    bool sprite_motion_recording()const override{return recording;}
+    void sprite_motion_batch(i32 side)override{body_batch=side;}
     void begin(const AnmVm* sprite) { begin({sprite,nullptr}); }
     void begin(std::array<const AnmVm*,2> sprites) {
         commands.clear();
@@ -142,7 +145,6 @@ public:
     }
 };
 
-inline MotionCapture* active_motion_capture = nullptr;
 
 inline Vec2 predict_sprite(const PlayerMotion& motion, u16 keys, bool automatic_focus, u16 fire_frames,
                            const MovementSpeeds& speeds, const PlayfieldLimits& limits, float rate) {

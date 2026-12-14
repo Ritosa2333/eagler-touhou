@@ -1,0 +1,139 @@
+{
+ "mergeCommit": "f636d347e58e97c1621638629fc4ad3bcfe16554",
+ "parents": [
+  "915e32d398866c2cfa5433a74ef80f9becb92369",
+  "108961e712036ecfb2aef7c12a5d0d7939695f29"
+ ],
+ "committedAt": "2026-12-05T06:54:24Z",
+ "source": {
+  "pullRequest": "https://github.com/Ritosa2333/eagler-touhou/pull/304",
+  "head": "108961e712036ecfb2aef7c12a5d0d7939695f29",
+  "headTitle": "TH13 多人契约测试跟进玩法兼容版本 6",
+  "previousBaseline": "e991ee05c",
+  "commitsAfterBaseline": 105,
+  "ownCommitsAfterBaseline": 10,
+  "ownMergeCommitsAfterBaseline": 3,
+  "mainlineThrough": "bbecd9163"
+ },
+ "th13Directories": {
+  "changedBy304AfterBaseline": 25,
+  "th13": 10,
+  "th13-mp": 15,
+  "identicalTo304Head": 21,
+  "identicalFiles": [
+   "ports/th13-mp/tests/anm/anm_manager_test.cpp",
+   "ports/th13-mp/tests/contracts/session_setup_wire_test.cpp",
+   "ports/th13-mp/tests/items/items_core_test.cpp",
+   "ports/th13-mp/tests/multiplayer/native/host_state_test.cpp",
+   "ports/th13-mp/tests/multiplayer/native/team_wipe_flow_test.cpp",
+   "ports/th13-mp/tests/multiplayer/workflow-cases.json",
+   "ports/th13-mp/web/cpp/game/AnmManager.cpp",
+   "ports/th13-mp/web/cpp/game/GameHud.cpp",
+   "ports/th13-mp/web/cpp/game/ItemManager.cpp",
+   "ports/th13-mp/web/cpp/game/PauseMenu.cpp",
+   "ports/th13-mp/web/cpp/game/RunPause.cpp",
+   "ports/th13-mp/web/cpp/game/StagePresentation.cpp",
+   "ports/th13-mp/web/cpp/multiplayer/HostState.hpp",
+   "ports/th13/docs/fidelity-map.md",
+   "ports/th13/tests/anm/anm_manager_test.cpp",
+   "ports/th13/tests/items/items_core_test.cpp",
+   "ports/th13/web/cpp/game/AnmManager.cpp",
+   "ports/th13/web/cpp/game/GameHud.cpp",
+   "ports/th13/web/cpp/game/ItemManager.cpp",
+   "ports/th13/web/cpp/game/RunPause.cpp",
+   "ports/th13/web/cpp/game/StagePresentation.cpp"
+  ],
+  "jointFiles": [
+   "ports/th13-mp/web/cpp/sdl/Application.cpp",
+   "ports/th13-mp/web/cpp/sdl/ApplicationState.hpp",
+   "ports/th13/web/cpp/sdl/Application.cpp",
+   "ports/th13/web/cpp/sdl/ApplicationState.hpp"
+  ],
+  "jointFilePatchesIdenticalTo304": true,
+  "normalVersusMultiplayerGap": {
+   "before": "86 files changed, 11987 insertions(+), 1833 deletions(-)",
+   "after": "87 files changed, 11993 insertions(+), 1833 deletions(-)"
+  }
+ },
+ "conflicts": [
+  {
+   "file": "common/include/eagler/text/RuntimeFontRaster.hpp",
+   "resolution": "保留 #304 的主字体、共享字体、回退字体路径参数，与主线的按需初始化、glyphView 入口并存。"
+  },
+  {
+   "file": "common/tools/cp932.mjs",
+   "resolution": "两侧各自新增：同一张两字节小端映射表导出 createCp932Map 与 cp932Map，输出与两侧逐字节相同。"
+  },
+  {
+   "file": "docs/INDEX.md",
+   "resolution": "重新生成。"
+  },
+  {
+   "file": "docs/adaptation/port-sync.json",
+   "resolution": "合并 th17 的两个监控、th14 的基线与历史、th13 的监控。"
+  },
+  {
+   "file": "docs/adaptation/record-template.md",
+   "resolution": "保留主线的环境行与 #304 的两行原生记录项。"
+  },
+  {
+   "file": "ports/th14-mp/runtimes/th12/th12_web/cpp/multiplayer/RoomTh14.cpp",
+   "resolution": "采用主线的观战关卡记录（schema 4，状态前缀等于 setup.describe()），接入本分支的原生传输开关与 bounded_beams 描述。"
+  },
+  {
+   "file": "ports/th14-mp/runtimes/th12/th12_web/cpp/multiplayer/RoomTh14.hpp",
+   "resolution": "同 RoomTh14.cpp。"
+  },
+  {
+   "file": "ports/th14-mp/runtimes/th12/th12_web/cpp/sdl/Application.cpp",
+   "resolution": "同 RoomTh14.cpp。"
+  },
+  {
+   "file": "ports/th17/portable/package-eagler.mjs",
+   "resolution": "取主线的动态载入写法，启动器的运行时构建会传入 EAGLER_COMMON_ROOT。"
+  },
+  {
+   "file": "services/relay/tests/test-pc98-initial-stock.mjs",
+   "resolution": "主线的连接时序，不带 intent:create。"
+  },
+  {
+   "file": "services/relay/tests/test-th01-ball-count.mjs",
+   "resolution": "主线的连接时序，不带 intent:create。"
+  },
+  {
+   "file": "services/relay/tests/test-th02-focus-rule.mjs",
+   "resolution": "主线的连接时序，不带 intent:create。"
+  },
+  {
+   "file": "services/relay/tests/test-th03-focus-rule.mjs",
+   "resolution": "主线的连接时序，不带 intent:create。"
+  }
+ ],
+ "finalVersus304Head": {
+  "th13": {
+   "files": 22,
+   "changedBy304AfterBaseline": 2
+  },
+  "th13-mp": {
+   "files": 31,
+   "changedBy304AfterBaseline": 2
+  }
+ },
+ "th13mpNetplayRuntime": {
+  "NetplayRuntime.hpp": {
+   "headFileNotInCanonicalFormat": true,
+   "nativeRoomTransportBlocksInFinal": true,
+   "identicalApartFromThose": false,
+   "otherLines": [
+    "        const bool published = publish_finished_ || publish_failed_ || !publish_started_ || setup_.local_player != 0;",
+    "        return published;",
+    "        return publish_finished_ || publish_failed_ || !publish_started_ || setup_.local_player != 0;"
+   ]
+  },
+  "NetplayRuntime.cpp": {
+   "headFileNotInCanonicalFormat": true,
+   "nativeRoomTransportBlocksInFinal": true,
+   "identicalApartFromThose": true
+  }
+ }
+}

@@ -42,3 +42,14 @@ test('direct touch swipes, taps and two-finger cancel also work without a joysti
  contact('down',5,.6,.3);contact('cancel',5,.6,.3);
  assert.deepEqual(events,['ArrowDown','KeyZ','KeyX']);
 });
+
+test('cancelled menu touches release directions and fire but do not replay consumed serials',()=>{
+ const sent=[],owner=run.createManagedMenuInput(code=>sent.push(code));
+ const value={joystickX:0,joystickY:25000,fireEnabled:true,bombSerial:0,escapeSerial:1};
+ owner.touch(value,false);
+ owner.direct({type:'down',id:3,x:.1,y:.5},true);
+ owner.clearDirect();
+ owner.direct({type:'up',id:3,x:.1,y:.5},true);
+ owner.touch(value,true);
+ assert.deepEqual(sent,['Escape','ArrowDown','KeyZ']);
+});

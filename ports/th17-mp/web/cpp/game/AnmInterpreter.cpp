@@ -47,7 +47,12 @@ int AnmVm::tick(Rng& rng,float rate){
     return execute_instructions(rng,rate);
 }
 // Do not merge the decoder back into the per-particle waiting path under LTO.
-__attribute__((noinline)) int AnmVm::execute_instructions(Rng& rng,float rate){
+#if defined(_MSC_VER)
+__declspec(noinline)
+#else
+__attribute__((noinline))
+#endif
+int AnmVm::execute_instructions(Rng& rng,float rate){
     auto fail=[&](const char* reason){error=reason;return -1;};
     auto jump=[&](u32 offset,i32 time){if(!span(offset,8,script->size()))return false;instruction_offset=i32(offset);timer.set(time);return true;};
     auto interrupt=[&](){u32 fallback=UINT32_MAX,found=UINT32_MAX;for(u32 off=0;span(off,8,script->size());){const auto* p=script->data()+off;const i16 op=read<i16>(p);const u16 length=read<u16>(p+2);if(op==-1)break;if(length<8||!span(off,length,script->size()))break;if(op==5&&length>=12){const i32 id=read<i32>(p+8);if(id==pending_interrupt){found=off;break;}if(id==-1)fallback=off;}off+=length;}pending_interrupt=0;visual.flags&=~0x4000u;if(found==UINT32_MAX)found=fallback;if(found==UINT32_MAX)return false;saved_timer.set(timer.current);saved_offset=instruction_offset;visible=true;visual.flags|=1;const auto* p=script->data()+found;timer.set(read<i16>(p+4));instruction_offset=i32(found+read<u16>(p+2));return true;};

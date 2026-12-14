@@ -28,13 +28,13 @@ assert 'eagler_common_append_netplay_base_sources(TH06_SOURCES)' not in cmake
 assert 'eagler_common_add_include_path(${TH_EXEC_NAME})' not in cmake
 common = root / 'third_party' / 'eagler-common'
 for source in (
-    'src/netplay/NetplayCore.cpp',
-    'src/netplay/NetplayProtocol.cpp',
-    'src/netplay/NetplaySession.cpp',
-    'src/netplay/RollbackJournal.cpp',
-    'src/netplay/BrowserPeerTransport.cpp',
-    'src/netplay/NetplayInput.cpp',
-    'src/netplay/WebSocketTransport.cpp',
+    'core/netplay/NetplayCore.cpp',
+    'core/netplay/NetplayProtocol.cpp',
+    'core/netplay/NetplaySession.cpp',
+    'core/netplay/RollbackJournal.cpp',
+    'platform/web/netplay/BrowserPeerTransport.cpp',
+    'core/netplay/NetplayInput.cpp',
+    'transport/websocket/WebSocketTransport.cpp',
     'include/eagler/netplay/NetplayCore.hpp',
     'include/eagler/netplay/NetplayProtocol.hpp',
     'include/eagler/netplay/NetplaySession.hpp',

@@ -1,0 +1,194 @@
+{
+  "platform": "Windows x64",
+  "renderer": "ANGLE GLES",
+  "audio": "SDL dummy",
+  "relay": "Project Relay on loopback",
+  "beforeFix": {
+    "candidateSha256": "970244b5309a307f264d115398f8528395cfe60a5a1624f30caa1a91f8c9c6fe",
+    "viewerLastReportedFrame": 1977,
+    "hostAndViewerSavedReplay": false
+  },
+  "saveReplayAndQuit": {
+    "candidateSha256": "ce0fe33a8f72f38270df1d08b9d962a07a79896a8e442db05ee6f21a376fe785",
+    "session": 1,
+    "route": "Local WebRTC room",
+    "mode": "Rollback",
+    "seed": 1234,
+    "menuActions": [
+      "Escape",
+      "Down",
+      "Down",
+      "Z",
+      "Up",
+      "Z"
+    ],
+    "viewerFrames": 2719,
+    "frames": 2751,
+    "archiveBytes": 66200,
+    "archiveSha256": "8f957359788042a2a4079693c950f93578a7dcf3a6f9a30963291b4fb8c472a4",
+    "hostSha256": "8f957359788042a2a4079693c950f93578a7dcf3a6f9a30963291b4fb8c472a4",
+    "viewerArchiveEqualsHost": true,
+    "viewerReturned": true,
+    "exitCodes": [
+      0,
+      0,
+      0
+    ],
+    "archiveMetadata": {
+      "frames": 2751,
+      "recordedPlayer": 0,
+      "seats": 2,
+      "stages": [
+        1
+      ],
+      "recordedScore": 34120,
+      "archiveSha256": "8f957359788042a2a4079693c950f93578a7dcf3a6f9a30963291b4fb8c472a4"
+    },
+    "viewerResultFrame": 2751,
+    "setup": [
+      6,
+      2,
+      0,
+      1,
+      1234,
+      3246974627,
+      3642527637,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2,
+      3457147706,
+      2406675330,
+      1893670152,
+      3118031520,
+      0
+    ],
+    "relayTimelineEnded": true
+  },
+  "returnToTitle": {
+    "candidateSha256": "ce0fe33a8f72f38270df1d08b9d962a07a79896a8e442db05ee6f21a376fe785",
+    "session": 1,
+    "route": "Local WebRTC room",
+    "mode": "Rollback",
+    "seed": 1234,
+    "menuActions": [
+      "Escape",
+      "Down",
+      "Z",
+      "Up",
+      "Z"
+    ],
+    "viewerResultFrame": 2531,
+    "frames": 2531,
+    "archiveBytes": 60920,
+    "archiveSha256": "ccd6e8ae5abbd193d92bf0f1c71818aa3f1249253cce916163aaccff75dd7025",
+    "hostAndGuestReturnedBeforeViewerSaved": true,
+    "viewerReturned": true,
+    "exitCodes": [
+      0,
+      0,
+      0
+    ],
+    "archiveMetadata": {
+      "frames": 2531,
+      "recordedPlayer": 0,
+      "seats": 2,
+      "stages": [
+        1
+      ],
+      "recordedScore": 34120,
+      "archiveSha256": "ccd6e8ae5abbd193d92bf0f1c71818aa3f1249253cce916163aaccff75dd7025"
+    },
+    "setup": [
+      6,
+      2,
+      0,
+      1,
+      1234,
+      2876203237,
+      4241836946,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2,
+      3457147706,
+      2406675330,
+      1893670152,
+      3118031520,
+      0
+    ],
+    "relayTimelineEnded": true
+  },
+  "hybridReturnToTitle": {
+    "candidateSha256": "ce0fe33a8f72f38270df1d08b9d962a07a79896a8e442db05ee6f21a376fe785",
+    "session": 1,
+    "route": "Local WebRTC room",
+    "mode": "Hybrid",
+    "seed": 1234,
+    "menuActions": [
+      "Escape",
+      "Down",
+      "Z",
+      "Up",
+      "Z"
+    ],
+    "viewerResultFrame": 2527,
+    "frames": 2527,
+    "archiveBytes": 60824,
+    "archiveSha256": "1b953dbb4f2df13560e76922a5ea6516760ce8ddc2ba73c3ed2387d5c0853f03",
+    "hostAndGuestReturnedBeforeViewerSaved": true,
+    "viewerReturned": true,
+    "exitCodes": [
+      0,
+      0,
+      0
+    ],
+    "archiveMetadata": {
+      "frames": 2527,
+      "recordedPlayer": 0,
+      "seats": 2,
+      "stages": [
+        1
+      ],
+      "recordedScore": 34120,
+      "archiveSha256": "1b953dbb4f2df13560e76922a5ea6516760ce8ddc2ba73c3ed2387d5c0853f03"
+    },
+    "setup": [
+      6,
+      2,
+      0,
+      1,
+      1234,
+      3218093556,
+      2523384529,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      2,
+      1,
+      2,
+      3457147706,
+      2406675330,
+      1893670152,
+      3118031520,
+      0
+    ],
+    "relayTimelineEnded": true
+  }
+}

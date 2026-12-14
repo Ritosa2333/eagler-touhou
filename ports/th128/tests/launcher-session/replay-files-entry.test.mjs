@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {setTimeout as delay} from 'node:timers/promises';
 import {OwnedReplayStore} from '../../site/runtime/sound.mjs';
-import {mountLauncherSession} from '../../site/runtime/launcher-session.mjs';
+import {installPageLifecycle,mountLauncherSession} from '../../site/runtime/launcher-session.mjs';
 import {createPageLaunchContext} from '../../site/runtime/page-launch-context.mjs';
 import {fakeWindow,envelope,flush} from './environment.mjs';
 import {createReplayIDB,replayFile} from './replay-idb.mjs';
@@ -17,9 +17,9 @@ async function setup({idb=createReplayIDB(),holdRuntime=false}={}){
  const document={...env.win.document,querySelector:()=>main,createElement:()=>loader,body:{prepend(){}}},provider={dispose(){},fetch:async()=>new Response(JSON.stringify({variants:{zh:{}}}))};
  let context;const runtime={keyboard(){},clearInput(){},exit(){}};class ResourceStore{close(){}}
  const text=source.replace(/^import .*;\r?\n/gm,'').replace("await import('./play.mjs')","await importPlay()");
- const run=new Function('document','globalThis','location','window','addEventListener','DatPackageArchiveStore','installDatPackage','reopenDatPackage','installResourceFetchProvider','readOnlineDeployment','loadOnlineResources','mountLauncherSession','createPageLaunchContext','installPageLaunchContext','bindManagedDatProvider','createReplayFileBridge','importPlay','return(async()=>{'+text+'})();');
+ const run=new Function('document','globalThis','location','window','addEventListener','DatPackageArchiveStore','installDatPackage','reopenDatPackage','installResourceFetchProvider','readOnlineDeployment','loadOnlineResources','installPageLifecycle','mountLauncherSession','createPageLaunchContext','installPageLaunchContext','bindManagedDatProvider','createReplayFileBridge','importPlay','return(async()=>{'+text+'})();');
  const makeBridge=options=>{assert.equal(typeof bridge.createReplayFileBridge,'function','Replay current entry bridge missing');return bridge.createReplayFileBridge({...options,indexedDB:idb});};
- await run(document,{indexedDB:idb},env.win.location,env.win,(t,f)=>handlers[t]=f,ResourceStore,async()=>provider,async()=>provider,()=>{},async()=>null,async()=>({provider,cached:true}),mountLauncherSession,
+ await run(document,{indexedDB:idb},env.win.location,env.win,(t,f)=>handlers[t]=f,ResourceStore,async()=>provider,async()=>provider,()=>{},async()=>null,async()=>({provider,cached:true}),installPageLifecycle,mountLauncherSession,
  options=>{context=createPageLaunchContext(options);return context;},()=>{},async()=>null,makeBridge,async()=>{calls.imports++;if(!holdRuntime){context.bindRuntime(runtime);context.finish();}});
  return{...env,idb,calls,handlers,get context(){return context;},runtime};
 }

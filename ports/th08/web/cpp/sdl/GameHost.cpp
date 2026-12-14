@@ -1,3 +1,4 @@
+#include <eagler/wasm/Export.hpp>
 #include <eagler/presentation/Extrapolation.hpp>
 #include <eagler/thprac/PracticePointer.hpp>
 #include <eagler/input/BrowserGamepad.hpp>
@@ -11,6 +12,14 @@
 #include "ThpracUi.hpp"
 #include "../../../portable/input/TouchController.hpp"
 #include <SDL3/SDL.h>
+#include <eagler/input/LauncherKeyboard.hpp>
+#include <eagler/input/SdlWindowInput.hpp>
+#include <eagler/input/LauncherGamepad.hpp>
+#ifdef EAGLER_NATIVE_TOUCH
+#include <eagler/input/NativeTouch.hpp>
+#include <eagler/thprac/PracticeMobilePanels.hpp>
+#endif
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #include <emscripten/html5.h>
 #include <memory>
@@ -34,9 +43,26 @@ EM_JS(int, th08_keyboard_gamepad_dpad, (), {
     }
     return bits;
 });
+#else
+#include "Host.hpp"
+
+using th08::desktop::th08_browser_keyboard;
+using th08::desktop::th08_reset_browser_keyboard;
+using th08::desktop::th08_frame_ready;
+using th08::desktop::th08_frame_finished;
+using th08::desktop::th08_limit_presentation_to_60;
+using th08::desktop::th08_keyboard_gamepad_dpad;
+#endif
 namespace th08 {
 void sdl_validate_capture();
 namespace {
+double sdl_host_clock(){
+#ifdef __EMSCRIPTEN__
+    return emscripten_get_now();
+#else
+    return double(SDL_GetTicksNS())/1e6;
+#endif
+}
 #if defined(TH_PRESENTATION_AUDIT)
 struct AuditTimingSample {
     double timestamp_ms=0;
@@ -56,9 +82,15 @@ void camera_values(float* out,const SceneCamera& c){
 }
 #endif
 std::unique_ptr<BrowserRuntime> runtime;touhou::input::TouchController touch;
-struct Key{const char* code;const char* sdl;u32 scan,vk;bool hosted=false;SDL_Scancode native=SDL_SCANCODE_UNKNOWN;};
+struct Key{
+    const char* code;const char* sdl;u32 scan,vk;bool hosted=false;SDL_Scancode native=SDL_SCANCODE_UNKNOWN;
+};
 #include "../../../portable/input/KeyboardMap.inc"
-SDL_Gamepad* gamepad=nullptr;u32 prepared=0;bool running=false,suspended=false;double elapsed=0,last=-1,frame_begin=0;u32 frames=0,loop_epoch=0,warm_mask=0;touhou::sdl::FrameCadence cadence;touhou::sdl::PresentationCadence display_cadence;touhou::sdl::PresentationGate presentation_gate;
+SDL_Gamepad* gamepad=nullptr;
+void add_controller(SDL_JoystickID id){
+    if(!eagler::input::ClaimGamepad(id)&&!gamepad)gamepad=SDL_OpenGamepad(id);
+}
+u32 prepared=0;bool running=false,suspended=false;double elapsed=0,last=-1,frame_begin=0;u32 frames=0,loop_epoch=0,warm_mask=0;touhou::sdl::FrameCadence cadence;touhou::sdl::PresentationCadence display_cadence;touhou::sdl::PresentationGate presentation_gate;
 constexpr SDL_GamepadButton gamepad_slots[]={
     SDL_GAMEPAD_BUTTON_SOUTH,SDL_GAMEPAD_BUTTON_EAST,SDL_GAMEPAD_BUTTON_WEST,SDL_GAMEPAD_BUTTON_NORTH,
     SDL_GAMEPAD_BUTTON_LEFT_SHOULDER,SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER,SDL_GAMEPAD_BUTTON_BACK,
@@ -95,6 +127,19 @@ void pointer(int type,int id,float x,float y){
     forward(type,x,y);
 }
 void cancel_touch(){practice_pointers.reset();ThpracUi::cancel_pointer();if(runtime){runtime->motion.touch_cancel(touch_stage());runtime->motion.target(0,0,0);}touch.cancel_transient();}
+#ifdef EAGLER_NATIVE_TOUCH
+void sync_native_touch(){
+    const auto& practice=runtime->app.session.practice;
+    if(eagler::touch::SetGameState(practice.replay,practice.enabled,practice.menu))cancel_touch();
+    eagler::thprac::mobile::update(eagler::touch::PracticePanelsEnabled(),eagler::touch::PracticePanelsVisible());
+    const auto controls=eagler::touch::Sample();
+    if(touch.set_mode(controls.mode))cancel_touch();
+    touch.enabled=controls.enabled;touch.unlimited=controls.mode==1;
+    touch.two_finger=controls.twoFinger;touch.double_tap=controls.doubleTap;touch.sensitivity=controls.sensitivity;
+    touch.controls(controls.fire,controls.focus,controls.bomb,controls.escape,
+        controls.joystickX*32767.f,controls.joystickY*32767.f);
+}
+#endif
 bool interpolation_ready(){
     if(!runtime||runtime->app.loading_game()||runtime->app.title.modal())return false;
     if(runtime->app.title.active())return true;
@@ -102,16 +147,39 @@ bool interpolation_ready(){
     const auto& g=runtime->app.game;
     return g.menus.context.supervisor_state==2&&!g.control.state.load_state&&(g.globals.game_flags&0x60)!=0x20;
 }
-void poll(){if(!runtime)return;SDL_Event event;while(SDL_PollEvent(&event)){
+void poll(){if(!runtime)return;
+#ifdef EAGLER_NATIVE_TOUCH
+    sync_native_touch();
+#endif
+    SDL_Event event;while(SDL_PollEvent(&event)){
+    if(!eagler::input::IsGameWindowEvent(event))continue;
+#ifdef EAGLER_NATIVE_TOUCH
+    if(eagler::touch::ProcessEvent(event,pointer))continue;
+    if(event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED)cancel_touch();
+#endif
+#ifndef __EMSCRIPTEN__
+    if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED)desktop::request_stop();
+    if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)SDL_ResetKeyboard();
+    eagler::input::Keyboard().Handle(event);
+    eagler::input::Gamepads().Handle(event);
+#endif
     ThpracUi::process_event(event);
-    if(event.type==SDL_EVENT_FINGER_CANCELED)cancel_touch();
+    if(eagler::input::CancelsPointerInput(event))cancel_touch();
     if(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP)pointer(event.type==SDL_EVENT_FINGER_DOWN?0:event.type==SDL_EVENT_FINGER_MOTION?1:2,int(event.tfinger.fingerID),event.tfinger.x,event.tfinger.y);
-    if(event.type==SDL_EVENT_GAMEPAD_ADDED&&!gamepad)gamepad=SDL_OpenGamepad(event.gdevice.which);
+    if(event.type==SDL_EVENT_GAMEPAD_ADDED)add_controller(event.gdevice.which);
     if(event.type==SDL_EVENT_GAMEPAD_REMOVED&&gamepad&&SDL_GetGamepadID(gamepad)==event.gdevice.which){SDL_CloseGamepad(gamepad);gamepad=nullptr;}
     }
-    auto* keys=runtime->keyboard_state();std::memset(keys,0,256);const bool* physical=th08_browser_keyboard()?nullptr:SDL_GetKeyboardState(nullptr);
-    for(const auto& k:keyboard_map)if(k.hosted||(physical&&k.native!=SDL_SCANCODE_UNKNOWN&&physical[k.native])){keys[k.vk]=128;if(k.vk>=160&&k.vk<=165)keys[16+(k.vk-160)/2]=128;}
-    const int mappedPad = eagler::input::BrowserGamepadState();
+    auto* keys=runtime->keyboard_state();std::memset(keys,0,256);const bool* physical=eagler::input::GameplayKeys(th08_browser_keyboard());
+    for(auto& key:keyboard_map){
+        bool down=key.hosted||(physical&&key.native!=SDL_SCANCODE_UNKNOWN&&physical[key.native]);
+#ifdef EAGLER_NATIVE_TOUCH
+        down=down||eagler::touch::KeyDown(key.vk);
+#endif
+        if(!down)continue;
+        keys[key.vk]=128;
+        if(key.vk>=160&&key.vk<=165)keys[16+(key.vk-160)/2]=128;
+    }
+    const int mappedPad = eagler::input::GameplayPad(eagler::input::BrowserGamepadState());
     eagler::input::ApplyGamepadVirtualKeys(keys, mappedPad);
     if(mappedPad<0&&gamepad&&SDL_GamepadConnected(gamepad)){u8 buttons[128]{};for(size_t i=0;i<sizeof(gamepad_slots)/sizeof(*gamepad_slots);++i)buttons[i]=SDL_GetGamepadButton(gamepad,gamepad_slots[i])?128:0;
         int x=gamepad_axis(SDL_GAMEPAD_AXIS_LEFTX),y=gamepad_axis(SDL_GAMEPAD_AXIS_LEFTY);
@@ -121,14 +189,26 @@ void poll(){if(!runtime)return;SDL_Event event;while(SDL_PollEvent(&event)){
     }else runtime->controller_state(0,0,nullptr,0,false);
     const int keyboardDpad=th08_keyboard_gamepad_dpad();
     if(keyboardDpad&1)keys[38]=128;if(keyboardDpad&2)keys[40]=128;if(keyboardDpad&4)keys[37]=128;if(keyboardDpad&8)keys[39]=128;
+#ifdef EAGLER_NATIVE_TOUCH
+    sync_native_touch();
+    if(eagler::touch::CapturesInput()){
+        cancel_touch();std::memset(keys,0,256);runtime->controller_state(0,0,nullptr,0,false);
+        return;
+    }
+#endif
     const auto state=touch_state();sync_touch_context(state);const auto input=touch.sample(state,SDL_GetTicks(),keys[16],keys[37]||keys[38]||keys[39]||keys[40]);for(int i=0;i<256;i++)if(input.keys[i])keys[i]=128;
     runtime->motion.target(input.motion,input.x,input.y);
     ThpracUi::update_input(*runtime);
     if(ThpracUi::captures_game_input())for(const int vk:{16,27,37,38,39,40,88,90})keys[vk]=0;
 }
 int tick(){poll();if(runtime)runtime->app.session.practice.input.gui_tick();return !runtime||!runtime->step(false)?runtime&&(runtime->status(2)||runtime->status(4))?2:1:0;}
-EM_BOOL frame(double now,void* epoch){if(!running||uintptr_t(epoch)!=loop_epoch)return EM_FALSE;const double delta=last<0?0:std::max(0.,(now-last)/1000.);last=now;frame_begin=emscripten_get_now();
-    if(suspended||!th08_frame_ready()){sdl_audio_pause(true);practice_cadence.reset();cadence.reset();display_cadence.reset();presentation_gate.reset();return EM_TRUE;}sdl_audio_pause(false);int result=0;
+bool frame(double now,void* epoch
+#ifndef __EMSCRIPTEN__
+           ,desktop::TickTiming* timing=nullptr,touhou::sdl::Renderer* renderer=nullptr
+#endif
+){
+    if(!running||uintptr_t(epoch)!=loop_epoch)return false;const double delta=last<0?0:std::max(0.,(now-last)/1000.);last=now;frame_begin=sdl_host_clock();
+    if(suspended||!th08_frame_ready()){sdl_audio_pause(true);practice_cadence.reset();cadence.reset();display_cadence.reset();presentation_gate.reset();return true;}sdl_audio_pause(false);int result=0;
     const bool limit60=th08_limit_presentation_to_60()!=0;
     const double period=ThpracUi::simulation_interval(*runtime);if(period!=practice_period){practice_period=practice_cadence.period=period;practice_cadence.reset();cadence.reset();display_cadence.reset();presentation_gate.reset();}
     const bool custom_speed=std::abs(period-1./60.)>1e-12;
@@ -140,7 +220,12 @@ EM_BOOL frame(double now,void* epoch){if(!running||uintptr_t(epoch)!=loop_epoch)
 #if defined(TH_PRESENTATION_AUDIT)
         const double update_started=emscripten_get_now();
 #endif
-        result=tick();
+        {
+#ifndef __EMSCRIPTEN__
+            const desktop::PhaseTimer phase(timing?&timing->logic:nullptr,renderer?&renderer->present_ns:nullptr);
+#endif
+            result=tick();
+        }
 #if defined(TH_PRESENTATION_AUDIT)
         audit_phase(0,update_started);
 #endif
@@ -154,8 +239,13 @@ EM_BOOL frame(double now,void* epoch){if(!running||uintptr_t(epoch)!=loop_epoch)
 #if defined(TH_PRESENTATION_AUDIT)
             const double semantic_started=emscripten_get_now();
 #endif
-            if(!runtime->app.draw(1.0f,false,false))result=(runtime->status(2)||runtime->status(4))?2:1;
-            else if(runtime->status(2)||runtime->status(4))result=2;
+            {
+#ifndef __EMSCRIPTEN__
+                const desktop::PhaseTimer phase(timing?&timing->draw:nullptr,renderer?&renderer->present_ns:nullptr);
+#endif
+                if(!runtime->app.draw(1.0f,false,false))result=(runtime->status(2)||runtime->status(4))?2:1;
+                else if(runtime->status(2)||runtime->status(4))result=2;
+            }
 #if defined(TH_PRESENTATION_AUDIT)
             audit_phase(1,semantic_started);
 #endif
@@ -165,7 +255,12 @@ EM_BOOL frame(double now,void* epoch){if(!running||uintptr_t(epoch)!=loop_epoch)
 #if defined(TH_PRESENTATION_AUDIT)
                 const double audio_started=emscripten_get_now();
 #endif
-                if(!runtime->audio_tick(u32(elapsed*1000)))result=2;
+                {
+#ifndef __EMSCRIPTEN__
+                    const desktop::PhaseTimer phase(timing?&timing->audio:nullptr,renderer?&renderer->present_ns:nullptr);
+#endif
+                    if(!runtime->audio_tick(u32(elapsed*1000)))result=2;
+                }
 #if defined(TH_PRESENTATION_AUDIT)
                 audit_phase(3,audio_started);
 #endif
@@ -178,7 +273,13 @@ EM_BOOL frame(double now,void* epoch){if(!running||uintptr_t(epoch)!=loop_epoch)
 #if defined(TH_PRESENTATION_AUDIT)
         const double presentation_started=emscripten_get_now();
 #endif
-        presentation_alpha=interpolate?eagler::presentation::ExtrapolationWeight(cadence.interpolation_alpha()):1.0f;presented=runtime->app.draw(presentation_alpha,interpolate,true,!frozen);
+        {
+#ifndef __EMSCRIPTEN__
+            const desktop::PhaseTimer phase(timing?&timing->draw:nullptr,renderer?&renderer->present_ns:nullptr);
+#endif
+            presentation_alpha=interpolate?eagler::presentation::ExtrapolationWeight(cadence.interpolation_alpha()):1.0f;
+            presented=runtime->app.draw(presentation_alpha,interpolate,true,!frozen);
+        }
 #if defined(TH_PRESENTATION_AUDIT)
         audit_phase(2,presentation_started);
 #endif
@@ -191,19 +292,35 @@ EM_BOOL frame(double now,void* epoch){if(!running||uintptr_t(epoch)!=loop_epoch)
         audit_timing_next=(audit_timing_next+1)%audit_timing_capacity;audit_timing_count=std::min(audit_timing_count+1,audit_timing_capacity);
     }
 #endif
-    sdl_audio_pump();th08_frame_finished(result,emscripten_get_now()-frame_begin);return running?EM_TRUE:EM_FALSE;
+    {
+#ifndef __EMSCRIPTEN__
+        const desktop::PhaseTimer phase(timing?&timing->audio:nullptr,renderer?&renderer->present_ns:nullptr);
+#endif
+        sdl_audio_pump();
+    }
+    th08_frame_finished(result,sdl_host_clock()-frame_begin);return running;
 }
 }
 u32 sdl_game_time(){return u32(elapsed*1000);}
+#ifndef __EMSCRIPTEN__
+namespace desktop {
+namespace {TickTiming tick_timing;}
+TickTiming last_tick_timing(){return tick_timing;}
+}
+#endif
 extern "C" {
-#define EX(name) __attribute__((export_name(name)))
+#ifdef __EMSCRIPTEN__
+#define EX(name) EAGLER_WASM_EXPORT(name)
+#else
+#define EX(name)
+#endif
 void sdl_keys_clear();
 EX("sdl_game_open") BrowserRuntime* sdl_game_open(u32 milliseconds){if(runtime)return nullptr;sdl_keys_clear();prepared=frames=warm_mask=0;elapsed=double(milliseconds)/1000.;cadence.reset();display_cadence.reset();presentation_gate.reset();last=-1;touch.begin_session();
 #if defined(TH_PRESENTATION_AUDIT)
     audit_timing_next=audit_timing_count=0;std::fill(std::begin(audit_phase_profile),std::end(audit_phase_profile),0.0);
 #endif
     runtime=std::make_unique<BrowserRuntime>();if(!sdl_attach(runtime.get())||!sdl_load_assets(*runtime)){runtime.reset();sdl_detach();return nullptr;}
-    SDL_InitSubSystem(SDL_INIT_GAMEPAD);for(auto& k:keyboard_map)k.native=SDL_GetScancodeFromName(k.sdl);int count=0;auto* ids=SDL_GetGamepads(&count);if(count)gamepad=SDL_OpenGamepad(ids[0]);SDL_free(ids);return runtime.get();}
+    SDL_InitSubSystem(SDL_INIT_GAMEPAD);for(auto& k:keyboard_map)k.native=SDL_GetScancodeFromName(k.sdl);int count=0;auto* ids=SDL_GetGamepads(&count);for(int i=0;i<count;++i)add_controller(ids[i]);SDL_free(ids);return runtime.get();}
 EX("sdl_prepare_total") u32 sdl_prepare_total(){return runtime?runtime->resources().size()+runtime->native_font_steps()+warmCount:0;}
 EX("sdl_prepare_loading") bool sdl_prepare_loading(){return runtime&&runtime->prepare_loading();}
 EX("sdl_draw_loading") bool sdl_draw_loading(u32 advance){return runtime&&runtime->draw_loading(advance!=0);}
@@ -216,8 +333,36 @@ EX("sdl_prepare_next") i32 sdl_prepare_next(){if(!runtime)return -1;if(prepared>
         if(!bytes.empty()&&runtime->app.library.preload(bytes.data(),bytes.size()))warm_mask|=1u<<(prepared-assets-fonts);}
     ++prepared;return ok?i32(prepared):-1;}
 EX("sdl_warm_assets") u32 sdl_warm_assets(){return warm_mask;}
+#ifdef EAGLER_NATIVE_TOUCH
+void set_touch_volume(int music,int effects,bool committed){
+    if(!runtime)return;
+    auto config=runtime->app.session.display_config;
+    config.music_volume=i8(music);
+    config.sound_volume=i8(effects);
+    if(committed)runtime->app.session.display_config=config;
+    runtime->apply_volume(config);
+}
+#endif
 EX("sdl_game_initialize") bool sdl_game_initialize(){if(!runtime||prepared!=sdl_prepare_total()||!runtime->initialize()||!ThpracUi::initialize())return false;sdl_validate_capture();return true;}
-EX("sdl_loop_start") void sdl_loop_start(){if(running||!runtime)return;running=true;last=-1;practice_cadence.reset();cadence.reset();display_cadence.reset();presentation_gate.reset();emscripten_request_animation_frame_loop(frame,reinterpret_cast<void*>(uintptr_t(++loop_epoch)));}
+EX("sdl_loop_start") void sdl_loop_start(){if(running||!runtime)return;running=true;last=-1;practice_cadence.reset();cadence.reset();display_cadence.reset();presentation_gate.reset();++loop_epoch;
+#ifdef __EMSCRIPTEN__
+    emscripten_request_animation_frame_loop(frame,reinterpret_cast<void*>(uintptr_t(loop_epoch)));
+#endif
+}
+#ifndef __EMSCRIPTEN__
+bool sdl_desktop_frame(bool profile){
+    auto* renderer=profile?touhou::sdl::current():nullptr;
+    const desktop::PresentationMeasurement measurement(desktop::tick_timing,
+        renderer?&renderer->measure_present:nullptr,renderer?&renderer->present_ns:nullptr);
+    if(!renderer)return frame(sdl_host_clock(),reinterpret_cast<void*>(uintptr_t(loop_epoch)));
+
+    const auto ticks_before=frames;
+    const auto presents_before=renderer->stats.presentations;
+    const bool active=frame(sdl_host_clock(),reinterpret_cast<void*>(uintptr_t(loop_epoch)),&desktop::tick_timing,renderer);
+    desktop::tick_timing.submitted=frames!=ticks_before||renderer->stats.presentations!=presents_before;
+    return active;
+}
+#endif
 EX("sdl_loop_stop") void sdl_loop_stop(){running=false;++loop_epoch;practice_cadence.reset();sdl_audio_pause(true);}
 EX("sdl_loop_pause") void sdl_loop_pause(u32 pause){suspended=pause!=0;last=-1;practice_cadence.reset();cadence.reset();display_cadence.reset();presentation_gate.reset();sdl_audio_pause(suspended);}
 EX("sdl_loop_time") double sdl_loop_time(){return elapsed;}
@@ -270,13 +415,49 @@ EX("audit_state") const u32* audit_state(){
     return out;
 }
 #endif
-EX("sdl_loop_tick") i32 sdl_loop_tick(BrowserRuntime* r,double seconds,u32){
-    if(running||r!=runtime.get())return -1;elapsed+=seconds;int result=tick();if(result||!runtime)return result;
-    if(!runtime->app.draw(1.0f,false,false))return (runtime->status(2)||runtime->status(4))?2:1;
+EX("sdl_loop_tick") i32 sdl_loop_tick(BrowserRuntime* r,double seconds,u32 profile){
+    if(running||r!=runtime.get())return -1;
+#ifndef __EMSCRIPTEN__
+    auto* renderer=profile?touhou::sdl::current():nullptr;
+    const desktop::PresentationMeasurement measurement(desktop::tick_timing,
+        renderer?&renderer->measure_present:nullptr,renderer?&renderer->present_ns:nullptr);
+    const auto logic_start=profile?SDL_GetTicksNS():0;
+#else
+    (void)profile;
+#endif
+    elapsed+=seconds;
+    const int result=tick();
+#ifndef __EMSCRIPTEN__
+    const auto draw_start=profile?SDL_GetTicksNS():0;
+    const auto logic_present=renderer?renderer->present_ns:0;
+    if(profile)desktop::tick_timing.logic=draw_start-logic_start-logic_present;
+#endif
+    if(result||!runtime)return result;
+    const bool drawn=runtime->app.draw(1.0f,false,false);
+#ifndef __EMSCRIPTEN__
+    if(profile){
+        const auto draw_end=SDL_GetTicksNS();
+        const auto present=renderer?renderer->present_ns:0;
+        desktop::tick_timing.draw=draw_end-draw_start-(present-logic_present);
+    }
+#endif
+    if(!drawn)return (runtime->status(2)||runtime->status(4))?2:1;
     if(runtime->status(2)||runtime->status(4))return 2;
-    ++frames;return runtime->audio_tick(u32(elapsed*1000))?0:2;
+    ++frames;
+#ifndef __EMSCRIPTEN__
+    const auto audio_start=profile?SDL_GetTicksNS():0;
+#endif
+    const bool audio_ok=runtime->audio_tick(u32(elapsed*1000));
+#ifndef __EMSCRIPTEN__
+    if(profile)desktop::tick_timing.audio=SDL_GetTicksNS()-audio_start;
+#endif
+    return audio_ok?0:2;
 }
-EX("sdl_game_close") void sdl_game_close(){sdl_loop_stop();sdl_keys_clear();touch.reset();ThpracUi::shutdown();runtime.reset();if(gamepad)SDL_CloseGamepad(gamepad);gamepad=nullptr;sdl_audio_shutdown();sdl_fonts_shutdown();sdl_detach();}
+EX("sdl_game_close") void sdl_game_close(){sdl_loop_stop();sdl_keys_clear();touch.reset();
+#ifdef EAGLER_NATIVE_TOUCH
+    eagler::touch::Shutdown();
+#endif
+    ThpracUi::shutdown();runtime.reset();eagler::input::CloseGamepads();if(gamepad)SDL_CloseGamepad(gamepad);gamepad=nullptr;sdl_audio_shutdown();sdl_fonts_shutdown();sdl_detach();}
 EX("sdl_key") void sdl_key(const char* code,u32 down){for(auto& key:keyboard_map)if(!std::strcmp(key.code,code)){key.hosted=down!=0;break;}}
 EX("sdl_keys_clear") void sdl_keys_clear(){th08_reset_browser_keyboard();SDL_ResetKeyboard();for(auto& key:keyboard_map)key.hosted=false;if(runtime){std::memset(runtime->keyboard_state(),0,256);runtime->app.session.practice.input.reset();}cancel_touch();touch.reset();}
 EX("sdl_touch") void sdl_touch(u32 type,i32 id,float x,float y){
@@ -294,4 +475,6 @@ EX("sdl_game_status") const i32* sdl_game_status(){static i32 out[10]{};if(runti
 }
 #endif
 
+#ifdef __EMSCRIPTEN__
 #include "LocalReplay.inc"
+#endif

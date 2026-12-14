@@ -112,6 +112,35 @@ bool GameSession::load_replay_file(const char* path) {
     return bind_loaded_replay_();
 }
 
+bool GameSession::start_replay_file(const char* path) {
+    if (!load_replay_file(path)) return false;
+    apply_replay_start(-1);
+    return start_game_direct(1);
+}
+
+GameSession::ReplayStatus GameSession::replay_status() const {
+    ReplayStatus status;
+    status.completed = replay_completed_;
+    if (!game_live) return status;
+    // 过关奖励会在下一段装上之前先推进 globals.stage，进行中的关卡以 StageManager 的关号为准
+    status.stage = game.stage ? game.stage->stage_number : globals.stage;
+    status.score = globals.score;
+    if (const ReplayStageSegment* segment = current_replay_segment_()) {
+        status.cursor = replay_cursor_.frame_index;
+        status.expected = segment->frames;
+    }
+    status.active = game.mode == 1 && game.player_live && supervisor.current == SceneId::Game &&
+                    (game.flags & (GameManager::kLoading | GameManager::kMenuOpen)) == 0;
+    return status;
+}
+
+bool GameSession::replay_consumed_() const {
+    if (!replay_file_loaded_ || replay_file_.stages.empty()) return false;
+    const i32 last = i32(replay_file_.stages.size()) - 1;
+    if (replay_cursor_.stage_index != last) return false;
+    return replay_cursor_.ended || replay_cursor_.frame_index >= replay_file_.stages[size_t(last)].frames;
+}
+
 bool GameSession::load_title_demo(i32 index) {
     char name[32];
     std::snprintf(name, sizeof(name), "demo%d.rpy", index + 1);
@@ -135,6 +164,7 @@ bool GameSession::load_title_demo(i32 index) {
 
 bool GameSession::bind_loaded_replay_() {
     replay_file_loaded_ = true;
+    replay_completed_ = false;
     replay_cursor_ = ReplayPlaybackCursor{};
     for (i32 i = 0; i < i32(replay_file_.stages.size()); ++i) {
         if (replay_file_.stages[size_t(i)].stage == i16(globals.stage)) {
@@ -1964,6 +1994,8 @@ bool GameSession::logic_step() {
     if (ending_live && ending.finish_animation_load()) dismiss_loading_vm();
     // 启动幕：绘制链推进 boot_frames；标题线程等待条件（0x44abea / 0x44ac00）
     chains.run_update();
+    // 回放记录链已在更新链里取过本帧输入：最后一段读完即记为完成
+    if (!replay_completed_ && game.mode == 1 && replay_consumed_()) replay_completed_ = true;
     // 0x45a9f0 族：更新链后 0x417bc0 符卡实时计时 / 0x4262f0 FPS 测速
     if (wall_clock_seconds >= 0) {
         const bool paused = game_live && (game.flags & (GameManager::kLoading | GameManager::kMenuOpen)) != 0;

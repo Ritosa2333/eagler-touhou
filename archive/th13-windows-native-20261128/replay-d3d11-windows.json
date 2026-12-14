@@ -1,0 +1,174 @@
+{
+  "candidateSha256": "bfa4a91ac15019c0eebd9f936d195895ec102f9e654c5a6a4cb65aaf6bc7ccaf",
+  "budgetNs": 16670000,
+  "pacedAuditWindows": [
+    {
+      "stage": 1,
+      "first": 13055,
+      "last": 13444
+    },
+    {
+      "stage": 2,
+      "first": 20055,
+      "last": 20594
+    }
+  ],
+  "cases": {
+    "d3d11": {
+      "exitCode": 0,
+      "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5",
+      "observedBackend": "Direct3D11",
+      "requestedBackend": "Direct3D11",
+      "framesConsumed": 23073,
+      "windows": [
+        {
+          "stage": 1,
+          "firstFrame": 13055,
+          "lastFrame": 13444,
+          "samples": 390,
+          "framesPerSecond": 59.999888329256684,
+          "atOrAboveBudget": 1,
+          "longestConsecutiveAtOrAboveBudget": 1,
+          "p99Ns": 6383200,
+          "maxNs": 21843400,
+          "presentP99Ns": 1649200,
+          "presentMaxNs": 10700300
+        },
+        {
+          "stage": 2,
+          "firstFrame": 20055,
+          "lastFrame": 20594,
+          "samples": 540,
+          "framesPerSecond": 60.00000690167055,
+          "atOrAboveBudget": 0,
+          "longestConsecutiveAtOrAboveBudget": 0,
+          "p99Ns": 6644600,
+          "maxNs": 10510300,
+          "presentP99Ns": 1643700,
+          "presentMaxNs": 2250200
+        }
+      ]
+    },
+    "opengl": {
+      "exitCode": 0,
+      "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5",
+      "observedBackend": "Direct3D11",
+      "requestedBackend": "OpenGL",
+      "framesConsumed": 23073,
+      "windows": [
+        {
+          "stage": 1,
+          "firstFrame": 13055,
+          "lastFrame": 13444,
+          "samples": 390,
+          "framesPerSecond": 60.00001789203618,
+          "atOrAboveBudget": 0,
+          "longestConsecutiveAtOrAboveBudget": 0,
+          "p99Ns": 6140400,
+          "maxNs": 6413400,
+          "presentP99Ns": 1397900,
+          "presentMaxNs": 1739700
+        },
+        {
+          "stage": 2,
+          "firstFrame": 20055,
+          "lastFrame": 20594,
+          "samples": 540,
+          "framesPerSecond": 59.99998953617993,
+          "atOrAboveBudget": 0,
+          "longestConsecutiveAtOrAboveBudget": 0,
+          "p99Ns": 6889900,
+          "maxNs": 7435300,
+          "presentP99Ns": 1481900,
+          "presentMaxNs": 6706900
+        }
+      ]
+    },
+    "d3d11-repeat": {
+      "exitCode": 0,
+      "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5",
+      "observedBackend": "Direct3D11",
+      "requestedBackend": "Direct3D11",
+      "framesConsumed": 23073,
+      "windows": [
+        {
+          "stage": 1,
+          "firstFrame": 13055,
+          "lastFrame": 13444,
+          "samples": 390,
+          "framesPerSecond": 59.99999475578452,
+          "atOrAboveBudget": 1,
+          "longestConsecutiveAtOrAboveBudget": 1,
+          "p99Ns": 6737100,
+          "maxNs": 18836400,
+          "presentP99Ns": 1985600,
+          "presentMaxNs": 5620700
+        },
+        {
+          "stage": 2,
+          "firstFrame": 20055,
+          "lastFrame": 20594,
+          "samples": 540,
+          "framesPerSecond": 60.00000690167055,
+          "atOrAboveBudget": 0,
+          "longestConsecutiveAtOrAboveBudget": 0,
+          "p99Ns": 7208800,
+          "maxNs": 12372200,
+          "presentP99Ns": 4333400,
+          "presentMaxNs": 11692600
+        }
+      ]
+    },
+    "opengl-repeat": {
+      "exitCode": 0,
+      "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5",
+      "observedBackend": "Direct3D11",
+      "requestedBackend": "OpenGL",
+      "framesConsumed": 23073,
+      "windows": [
+        {
+          "stage": 1,
+          "firstFrame": 13055,
+          "lastFrame": 13444,
+          "samples": 390,
+          "framesPerSecond": 60.00000771208325,
+          "atOrAboveBudget": 0,
+          "longestConsecutiveAtOrAboveBudget": 0,
+          "p99Ns": 6614800,
+          "maxNs": 7067700,
+          "presentP99Ns": 1658100,
+          "presentMaxNs": 2366200
+        },
+        {
+          "stage": 2,
+          "firstFrame": 20055,
+          "lastFrame": 20594,
+          "samples": 540,
+          "framesPerSecond": 60.00000756957424,
+          "atOrAboveBudget": 0,
+          "longestConsecutiveAtOrAboveBudget": 0,
+          "p99Ns": 6972300,
+          "maxNs": 7309100,
+          "presentP99Ns": 1712500,
+          "presentMaxNs": 1885300
+        }
+      ]
+    }
+  },
+  "eglPlatformAttributeValidation": {
+    "runtime": "SDL 3.4.12 Windows",
+    "beforeVideoInit": {
+      "accepted": false,
+      "error": "Video subsystem has not been initialized"
+    },
+    "afterVideoInit": {
+      "accepted": true
+    }
+  },
+  "aggregate": {
+    "samples": 3720,
+    "atOrAboveBudget": 2,
+    "highestWindowP99Ns": 7208800,
+    "longestConsecutiveAtOrAboveBudget": 1
+  }
+}

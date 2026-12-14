@@ -147,6 +147,8 @@ th04-network-fault.json
 !/patches/
 /patches/*
 !/patches/practice.asm
+!/patches/practice-host.inc
+!/patches/net-pause.asm
 !/patches/practice-time.inc
 !/patches/practice-cleanup.inc
 !/patches/practice-resources.inc
@@ -154,6 +156,7 @@ th04-network-fault.json
 !/patches/practice-outcome.inc
 !/patches/launch.asm
 !/tools/build_practice_assets.py
+!/tools/build_pause_overlay.py
 !/tools/build_practice_core.mjs
 !/tools/test_practice_guest.py
 !/tools/test_practice_time.py

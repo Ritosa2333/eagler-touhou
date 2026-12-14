@@ -102,8 +102,7 @@ inline void report_mismatch(const char* file, int line, const char* a_text, cons
     if constexpr (std::is_arithmetic_v<A>)
         std::printf("    实际 %lld 期望 %lld\n", static_cast<long long>(a), static_cast<long long>(e));
 }
-
-template <class A, class E>
+template <typename A, typename E>
 inline void check_eq(const char* file, int line, const char* a_text, const char* e_text, const A& a, const E& e) {
     if (!(a == e)) {
         report_mismatch(file, line, a_text, e_text, a, e);

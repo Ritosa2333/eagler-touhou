@@ -1,0 +1,228 @@
+{
+  "apkSha256": "3d983a84219da95f064fb106c242a3dd10d4a37f70dc005b380b89a4953f9474",
+  "runs": [
+    {
+      "label": "baseline60-a",
+      "requestedHz": 60,
+      "deadline": false,
+      "trace": false,
+      "knownLongIntervals": 55,
+      "intervals": {
+        "count": 2044,
+        "p50Ms": 16.65877,
+        "p95Ms": 16.713192,
+        "p99Ms": 33.320693,
+        "maxMs": 49.985116
+      },
+      "cpuCoreSecondsPerSecond": 0.7261971830985916,
+      "measuredSpanSeconds": 34.983348975
+    },
+    {
+      "label": "baseline60-b",
+      "requestedHz": 60,
+      "deadline": false,
+      "trace": false,
+      "knownLongIntervals": 55,
+      "intervals": {
+        "count": 2045,
+        "p50Ms": 16.658962,
+        "p95Ms": 16.705577,
+        "p99Ms": 33.3205,
+        "maxMs": 33.370692
+      },
+      "cpuCoreSecondsPerSecond": 0.7235427277872815,
+      "measuredSpanSeconds": 34.983371745
+    },
+    {
+      "label": "baseline60-trace",
+      "requestedHz": 60,
+      "deadline": false,
+      "trace": true,
+      "knownLongIntervals": 38,
+      "intervals": {
+        "count": 2060,
+        "p50Ms": 16.658846,
+        "p95Ms": 16.7055,
+        "p99Ms": 33.309615,
+        "maxMs": 49.977885
+      },
+      "cpuCoreSecondsPerSecond": 0.7428491306785587,
+      "measuredSpanSeconds": 34.983401975
+    },
+    {
+      "label": "baseline90",
+      "requestedHz": 90,
+      "deadline": false,
+      "trace": false,
+      "knownLongIntervals": 130,
+      "intervals": {
+        "count": 3012,
+        "p50Ms": 11.122173,
+        "p95Ms": 11.247038,
+        "p99Ms": 22.254885,
+        "maxMs": 33.422077
+      },
+      "cpuCoreSecondsPerSecond": 0.9714366515832947,
+      "measuredSpanSeconds": 34.998695359
+    },
+    {
+      "label": "candidate60-a",
+      "requestedHz": 60,
+      "deadline": true,
+      "trace": false,
+      "knownLongIntervals": 13,
+      "intervals": {
+        "count": 2087,
+        "p50Ms": 16.658577,
+        "p95Ms": 16.67923,
+        "p99Ms": 16.747346,
+        "maxMs": 33.36873
+      },
+      "cpuCoreSecondsPerSecond": 0.7286077379270673,
+      "measuredSpanSeconds": 34.983346013
+    },
+    {
+      "label": "candidate60-b",
+      "requestedHz": 60,
+      "deadline": true,
+      "trace": false,
+      "knownLongIntervals": 7,
+      "intervals": {
+        "count": 2093,
+        "p50Ms": 16.658653,
+        "p95Ms": 16.677923,
+        "p99Ms": 16.724961,
+        "maxMs": 33.338116
+      },
+      "cpuCoreSecondsPerSecond": 0.7326982347996159,
+      "measuredSpanSeconds": 34.983383898
+    },
+    {
+      "label": "candidate60-trace",
+      "requestedHz": 60,
+      "deadline": true,
+      "trace": true,
+      "knownLongIntervals": 16,
+      "intervals": {
+        "count": 2083,
+        "p50Ms": 16.658654,
+        "p95Ms": 16.680653,
+        "p99Ms": 16.791923,
+        "maxMs": 49.964462
+      },
+      "cpuCoreSecondsPerSecond": 0.7468926553673545,
+      "measuredSpanSeconds": 34.983361668
+    },
+    {
+      "label": "candidate90",
+      "requestedHz": 90,
+      "deadline": true,
+      "trace": false,
+      "knownLongIntervals": 135,
+      "intervals": {
+        "count": 3010,
+        "p50Ms": 11.121577,
+        "p95Ms": 11.196,
+        "p99Ms": 22.256153,
+        "maxMs": 33.380154
+      },
+      "cpuCoreSecondsPerSecond": 0.8730964467007083,
+      "measuredSpanSeconds": 34.987563167
+    }
+  ],
+  "logicComparison": {
+    "fields": [
+      "score",
+      "rng_seed",
+      "rng_generation",
+      "player_x_bits",
+      "player_y_bits"
+    ],
+    "commonCursors": 2312,
+    "range": [
+      1,
+      2326
+    ],
+    "mismatchedCursors": 0,
+    "firstMismatches": [],
+    "scope": "Same stage4 demo input and seed. Sampled state fields, not a full world-state hash."
+  },
+  "traceMetrics": {
+    "baseline60-trace": {
+      "drawRows": 2336,
+      "logicCursors": 2332,
+      "duplicateCursorsWithVaryingState": 0,
+      "stageFrameRange": [
+        1,
+        2340
+      ],
+      "eglPresentRowsMatchedSurfaceFlinger": 2170,
+      "frameBeginToPresentMs": {
+        "count": 2289,
+        "p50": 33.367692,
+        "p95": 41.526538,
+        "p99": 42.493538,
+        "max": 42.994538
+      },
+      "workToSwapEndMs": {
+        "count": 2336,
+        "p50": 9.7526155,
+        "p95": 13.075923,
+        "p99": 15.956884,
+        "max": 118.925615
+      },
+      "bufferUpdateMs": {
+        "count": 2336,
+        "p50": 5.2280195,
+        "p95": 7.151886,
+        "p99": 9.149692,
+        "max": 15.575616
+      },
+      "drawcallMs": {
+        "count": 2336,
+        "p50": 0.39376849999999997,
+        "p95": 0.570655,
+        "p99": 0.717659,
+        "max": 1.291425
+      }
+    },
+    "candidate60-trace": {
+      "drawRows": 2321,
+      "logicCursors": 2315,
+      "duplicateCursorsWithVaryingState": 0,
+      "stageFrameRange": [
+        1,
+        2326
+      ],
+      "eglPresentRowsMatchedSurfaceFlinger": 2181,
+      "frameBeginToPresentMs": {
+        "count": 2305,
+        "p50": 31.481116,
+        "p95": 31.503384,
+        "p99": 31.591115,
+        "max": 66.501154
+      },
+      "workToSwapEndMs": {
+        "count": 2321,
+        "p50": 9.662654,
+        "p95": 13.3095,
+        "p99": 16.261808,
+        "max": 125.164923
+      },
+      "bufferUpdateMs": {
+        "count": 2321,
+        "p50": 5.228,
+        "p95": 7.082575,
+        "p99": 10.119924,
+        "max": 26.404231
+      },
+      "drawcallMs": {
+        "count": 2321,
+        "p50": 0.398346,
+        "p95": 0.576038,
+        "p99": 0.700306,
+        "max": 1.372308
+      }
+    }
+  }
+}

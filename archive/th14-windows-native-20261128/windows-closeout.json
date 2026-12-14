@@ -1,0 +1,135 @@
+{
+  "worktreeBase": "a7328cb327505976c9596c5f5ceaa1fea7ddb172",
+  "architecture": "Windows x86, ANGLE D3D11, dummy audio",
+  "thresholdNs": 16670000,
+  "legacySwapEnvironmentValue": "1",
+  "swapInterval": 0,
+  "eglMinimumSwapInterval": 0,
+  "graphicsSha256": {
+    "libEGL.dll": "7762eac42c44c00b05caa8ec1db621498ffe74dd454716f30e65153aa8b6ae53",
+    "libGLESv2.dll": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0"
+  },
+  "builds": {
+    "th14": "9e6410241b5062dd80964bd80ed6d46b6b01d2190f14e5165715b97cfed4e398",
+    "th14-mp": "94becbb629e20d1f9c740c2db6868edb234d45827c50447336fcde887ea40d6e",
+    "th14WithPacedSampleHost": "77937ef8de931d9dafbc0612ddb93876d88d7ef318476b5d7b44bdc58f008a14"
+  },
+  "stage4": {
+    "replaySha256": "d1bf61e0f4d88813218449b1c53578effa318ad532f210ff26e0b51664b0554b",
+    "interval": [
+      12240,
+      12419
+    ],
+    "cases": {
+      "640": {
+        "resolution": [
+          640,
+          480
+        ],
+        "replayTraceFramesMatched": 12059,
+        "exitCode": 0,
+        "visibility": {
+          "focused": 0,
+          "occluded": 0,
+          "minimized": 0
+        },
+        "wallClockHz": 59.99983977696417,
+        "frameWork": {
+          "samples": 180,
+          "atOrAboveBudget": 2,
+          "longestSlowRun": 1,
+          "p95Ns": 13130300,
+          "p99Ns": 17481300,
+          "maximumNs": 22308900
+        },
+        "present": {
+          "samples": 180,
+          "atOrAboveBudget": 0,
+          "longestSlowRun": 0,
+          "p95Ns": 1195300,
+          "p99Ns": 1562100,
+          "maximumNs": 3053100
+        },
+        "updateDraw": {
+          "samples": 180,
+          "atOrAboveBudget": 0,
+          "longestSlowRun": 0,
+          "p95Ns": 11620200,
+          "p99Ns": 15679800,
+          "maximumNs": 16544300
+        }
+      },
+      "1280": {
+        "resolution": [
+          1280,
+          960
+        ],
+        "replayTraceFramesMatched": 12059,
+        "exitCode": 0,
+        "visibility": {
+          "focused": 0,
+          "occluded": 0,
+          "minimized": 0
+        },
+        "wallClockHz": 59.65517111519277,
+        "frameWork": {
+          "samples": 180,
+          "atOrAboveBudget": 5,
+          "longestSlowRun": 3,
+          "p95Ns": 15285700,
+          "p99Ns": 32769200,
+          "maximumNs": 33143200
+        },
+        "present": {
+          "samples": 180,
+          "atOrAboveBudget": 1,
+          "longestSlowRun": 1,
+          "p95Ns": 1277500,
+          "p99Ns": 13185500,
+          "maximumNs": 25040400
+        },
+        "updateDraw": {
+          "samples": 180,
+          "atOrAboveBudget": 1,
+          "longestSlowRun": 1,
+          "p95Ns": 9983000,
+          "p99Ns": 16448800,
+          "maximumNs": 32496900
+        }
+      }
+    }
+  },
+  "demo2Fast": {
+    "inputSha256": "2fc20b3a257762c21246126ede18736d7ec8c9980edb48f16af0a3b2b0778b8c",
+    "score": 2347260,
+    "exitCode": 0,
+    "frameWork": {
+      "samples": 5582,
+      "atOrAboveBudget": 0,
+      "longestSlowRun": 0,
+      "p95Ns": 5005700,
+      "p99Ns": 6715100,
+      "maximumNs": 14667900
+    }
+  },
+  "closeoutRoomObservation": {
+    "route": "Local WebRTC",
+    "normalGameEnd": 1514,
+    "viewerPausedAt": 894,
+    "viewerRewoundTo": 594,
+    "viewerReturnedToLiveAt": 1308,
+    "viewerReturnedToTitle": true,
+    "swapIntervalByClient": [
+      0,
+      0,
+      0
+    ],
+    "exitVerification": "The harness timed out while waiting for 120 more gameplay frames after the game naturally ended and stopped its clients."
+  },
+  "savedRoomReplayFast": {
+    "exitCode": 0,
+    "swapInterval": 0,
+    "inputSha256": "1ab52cc78dcb40aab1f846d14cfcf1ef7e608b9debe4064e34a0383c570589b0",
+    "frames": 1514
+  }
+}

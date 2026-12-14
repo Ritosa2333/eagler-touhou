@@ -1,0 +1,676 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 70e2538..598d412 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -7,7 +7,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
+ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+ 
+ option(TH_EXTERNAL_ASSETS "Do not bundle assets (on platforms that bundle them) and use the user/executable directories instead" OFF)
+-option(TH_INTERP_FRAMERATE "Interpolate frames on higher framerate at the cost of some input latency" ON)
++option(TH_INTERP_FRAMERATE "Predict high-refresh visuals up to one logic frame ahead" ON)
+ 
+ set(SOURCES
+     src/AnmManager.cpp
+diff --git a/README.md b/README.md
+index d02b67d..9e7f2bb 100644
+--- a/README.md
++++ b/README.md
+@@ -10,7 +10,7 @@ Compared to the portable branch, this branch:
+ - Uses SDL3 as opposed to SDL2
+ - macOS/iOS support
+ - Android support
+-- High framerate support
++- High framerate support with current-frame motion prediction bounded to one logic frame
+ 
+ This is a (sometimes) drop-in replacement for the original Touhou 7 binary that plays identically to the original, but is more portable to other platforms outside of Windows. There are a few bugs/incompatibilities though, namely:
+ 
+diff --git a/android/app/src/main/java/com/zun/th07/PerfectCherryBlossom.java b/android/app/src/main/java/com/zun/th07/PerfectCherryBlossom.java
+index d625794..e925c4e 100644
+--- a/android/app/src/main/java/com/zun/th07/PerfectCherryBlossom.java
++++ b/android/app/src/main/java/com/zun/th07/PerfectCherryBlossom.java
+@@ -1,9 +1,66 @@
+ package com.zun.th07;
+ 
+ import org.libsdl.app.SDLActivity;
++import android.os.Build;
++import android.os.Bundle;
++import android.view.Display;
++import android.view.Surface;
++import android.view.SurfaceHolder;
++import android.view.WindowManager;
+ 
+-/**
+- * A sample wrapper class that just calls SDLActivity
+- */
++public class PerfectCherryBlossom extends SDLActivity {
++    private boolean limitTo60() { return getIntent().getBooleanExtra("limit60", false); }
+ 
+-public class PerfectCherryBlossom extends SDLActivity { }
++    private void requestPresentationRate() {
++        Display display = getWindowManager().getDefaultDisplay();
++        float rate = display.getRefreshRate();
++        if (Build.VERSION.SDK_INT >= 23) {
++            Display.Mode current = display.getMode();
++            for (Display.Mode mode : display.getSupportedModes()) {
++                if (mode.getPhysicalWidth() == current.getPhysicalWidth()
++                        && mode.getPhysicalHeight() == current.getPhysicalHeight()
++                        && (limitTo60() ? Math.abs(mode.getRefreshRate() - 60) < Math.abs(rate - 60)
++                                        : mode.getRefreshRate() > rate)) {
++                    rate = mode.getRefreshRate();
++                }
++            }
++        }
++        WindowManager.LayoutParams attributes = getWindow().getAttributes();
++        attributes.preferredRefreshRate = rate;
++        getWindow().setAttributes(attributes);
++        if (Build.VERSION.SDK_INT >= 30 && mSurface != null && mSurface.getHolder().getSurface().isValid()) {
++            mSurface.getHolder().getSurface().setFrameRate(rate, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
++        }
++        android.util.Log.i("th07", "Requested display rate " + rate + ", limit60=" + limitTo60());
++    }
++
++    @Override public void onCreate(Bundle savedState) {
++        super.onCreate(savedState);
++        if (mSurface != null) {
++            mSurface.getHolder().addCallback(new SurfaceHolder.Callback() {
++                @Override public void surfaceCreated(SurfaceHolder holder) { requestPresentationRate(); }
++                @Override public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
++                    requestPresentationRate();
++                }
++                @Override public void surfaceDestroyed(SurfaceHolder holder) {}
++            });
++        }
++        requestPresentationRate();
++    }
++
++    @Override protected void onResume() {
++        super.onResume();
++        requestPresentationRate();
++    }
++
++    @Override protected String[] getArguments() {
++        java.util.ArrayList<String> args = new java.util.ArrayList<>();
++        if (limitTo60()) args.add("--limit-presentation-to-60");
++        args.add("--render-multiple");
++        args.add(Integer.toString(getIntent().getIntExtra("renderMultiple", 1)));
++        if (getIntent().getBooleanExtra("trace", false)) args.add("--present-trace");
++        if (getIntent().getBooleanExtra("waitBeforeSwap", false)) args.add("--wait-before-swap");
++        if (getIntent().getBooleanExtra("orphanBatches", false)) args.add("--orphan-batches");
++        return args.toArray(new String[0]);
++    }
++}
+diff --git a/src/GameWindow.cpp b/src/GameWindow.cpp
+index af9dc4b..2041c6d 100644
+--- a/src/GameWindow.cpp
++++ b/src/GameWindow.cpp
+@@ -21,6 +21,11 @@
+ #include "graphics/Gles.hpp"
+ #include "graphics/ZunGraphics.hpp"
+ 
++#ifdef __ANDROID__
++#include "graphics/AndroidPresentTrace.hpp"
++std::unique_ptr<eagler::presentation::AndroidPresentTrace> g_AndroidTrace;
++#endif
++
+ GameWindow g_GameWindow;
+ i32 g_FrameCount;
+ f64 g_LastFrameTime;
+@@ -61,12 +66,20 @@ RenderResult GameWindow::Render()
+ {
+     if (!this->isAppActive)
+     {
++        this->nextFrameDeadlineNs = 0;
+ #ifndef __EMSCRIPTEN__
+         SDL_WaitEventTimeout(nullptr, 1000);
+ #endif
+         return RENDER_RESULT_KEEP_RUNNING;
+     }
+ 
++#ifdef __ANDROID__
++    if (this->tracePresentation && !g_AndroidTrace)
++        g_AndroidTrace = std::make_unique<eagler::presentation::AndroidPresentTrace>(FileSystem::GetPrefPath("android-present-trace.csv"));
++    if (g_AndroidTrace) g_AndroidTrace->begin_frame();
++#endif
++    this->frameBeginNs = SDL_GetTicksNS();
++    this->pacingWaitNs = 0;
+     const f64 targetDt = 1.0 / 60.0;
+ 
+     u64 currentPerfCounter = SDL_GetPerformanceCounter();
+@@ -92,8 +105,6 @@ RenderResult GameWindow::Render()
+     i32 chainRes = CHAIN_CALLBACK_RESULT_CONTINUE;
+     bool updated = false;
+ 
+-    u64 timeToRender = SDL_GetTicksNS();
+-
+     while (this->accumulator >= targetDt)
+     {
+         chainRes = g_Chain.RunCalcChain();
+@@ -112,8 +123,11 @@ RenderResult GameWindow::Render()
+         updated = true;
+     }
+ 
++#ifdef __ANDROID__
++    if (g_AndroidTrace) g_AndroidTrace->logic_done();
++#endif
+ #ifdef TH_INTERP_FRAMERATE
+-    g_RenderAlpha = std::clamp((f32)(this->accumulator / targetDt), 0.0f, 1.0f);
++    g_RenderAlpha = 1.0f + std::clamp((f32)(this->accumulator / targetDt), 0.0f, 1.0f);
+     if (g_GameManager.isInPauseMenu || g_GameManager.isInRetryMenu)
+     {
+         g_RenderAlpha = 1.0f;
+@@ -129,7 +143,7 @@ RenderResult GameWindow::Render()
+     if (g_AnmManager)
+     {
+         g_AnmManager->offset =
+-            g_AnmManager->prevShakeOffset.Lerp(g_AnmManager->shakeOffset, g_RenderAlpha);
++            g_AnmManager->prevShakeOffset.Lerp(g_AnmManager->shakeOffset, std::min(g_RenderAlpha, 1.0f));
+     }
+     g_Chain.RunDrawChain();
+     g_SuppressAnmAdvance = false;
+@@ -137,6 +151,9 @@ RenderResult GameWindow::Render()
+     g_AnmManager->Flush();
+     g_Supervisor.gfxDevice->BindTexture({0});
+     g_Supervisor.gfxDevice->EndFrame();
++#ifdef __ANDROID__
++    if (g_AndroidTrace) g_AndroidTrace->draw_done();
++#endif
+ 
+     Present();
+ 
+@@ -145,16 +162,65 @@ RenderResult GameWindow::Render()
+         g_FrameCount++;
+     }
+ 
+-    timeToRender = SDL_GetTicksNS() - timeToRender;
++    if (!this->waitBeforeSwap) this->WaitForPresentation();
++#ifdef __ANDROID__
++    if (g_AndroidTrace)
++    {
++        g_AndroidTrace->pacing_wait(this->pacingWaitNs, this->waitBeforeSwap ? this->pacingWaitNs : 0);
++        g_AndroidTrace->context(g_GameManager.currentStage, g_GameManager.framesThisStage, g_GameManager.notInMenu);
++    }
++#endif
++    return RENDER_RESULT_KEEP_RUNNING;
++}
+ 
+-    constexpr u64 nsPerFrame = 1000000000 / 60;
+-    if (g_Supervisor.vsyncDisabled && timeToRender < nsPerFrame)
++void GameWindow::WaitForPresentation()
++{
++    const u64 waitBeginNs = SDL_GetTicksNS();
++    if (g_Supervisor.vsyncDisabled)
+     {
+-        // should have gotten ACTUAL vsync then
+-        SDL_DelayNS(nsPerFrame - timeToRender);
++        const u64 nsPerFrame = this->frameIntervalNs;
++        if (this->nextFrameDeadlineNs == 0)
++        {
++            this->nextFrameDeadlineNs = this->frameBeginNs + nsPerFrame;
++        }
++        const u64 now = SDL_GetTicksNS();
++        if (now < this->nextFrameDeadlineNs)
++        {
++            SDL_DelayPrecise(this->nextFrameDeadlineNs - now);
++        }
++        const u64 afterWait = SDL_GetTicksNS();
++        this->nextFrameDeadlineNs += nsPerFrame;
++        if (this->nextFrameDeadlineNs <= afterWait)
++        {
++            this->nextFrameDeadlineNs +=
++                ((afterWait - this->nextFrameDeadlineNs) / nsPerFrame + 1) * nsPerFrame;
++        }
++    }
++    else
++    {
++        this->nextFrameDeadlineNs = 0;
+     }
+ 
+-    return RENDER_RESULT_KEEP_RUNNING;
++    this->pacingWaitNs += SDL_GetTicksNS() - waitBeginNs;
++}
++
++void GameWindow::RefreshPresentationRate()
++{
++    const SDL_DisplayID display = SDL_GetDisplayForWindow(this->window);
++    const SDL_DisplayMode *mode = display ? SDL_GetCurrentDisplayMode(display) : nullptr;
++    f64 rate = mode ? mode->refresh_rate : 60.0;
++    if (mode && mode->refresh_rate_numerator > 0 && mode->refresh_rate_denominator > 0)
++    {
++        rate = (f64)mode->refresh_rate_numerator / mode->refresh_rate_denominator;
++    }
++    if (this->limitPresentationTo60 || !std::isfinite(rate) || rate < 60.0)
++    {
++        rate = 60.0;
++    }
++    rate *= this->renderMultiple;
++    this->frameIntervalNs = (u64)std::ceil(1000000000.0 / rate);
++    this->nextFrameDeadlineNs = 0;
++    Supervisor::DebugPrint("Software presentation target: %.3f Hz, logic: 60 Hz\n", rate);
+ }
+ 
+ ZunResult GameWindow::InitInterface()
+@@ -179,6 +245,10 @@ ZunResult GameWindow::CreateGameWindow()
+     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+     SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
+ 
++#if defined(_WIN32) && !defined(USING_GL)
++    SDL_SetHint(SDL_HINT_OPENGL_ES_DRIVER, "1");
++#endif
++
+     if (!SDL_Init(SDL_INIT_VIDEO))
+     {
+         g_GameErrorContext.Fatal("Direct3D オブジェクトは何故か作成出来なかった\n");
+@@ -237,6 +307,7 @@ ZunResult GameWindow::CreateGameWindow()
+     SDL_SyncWindow(g_GameWindow.window);
+ 
+     SDL_RaiseWindow(g_GameWindow.window);
++    g_GameWindow.RefreshPresentationRate();
+     return ZUN_SUCCESS;
+ }
+ 
+diff --git a/src/GameWindow.hpp b/src/GameWindow.hpp
+index 0bb4c48..a6d5d9d 100644
+--- a/src/GameWindow.hpp
++++ b/src/GameWindow.hpp
+@@ -5,6 +5,11 @@
+ 
+ #include "ZunResult.hpp"
+ #include "inttypes.hpp"
++#ifdef __ANDROID__
++#include <memory>
++namespace eagler::presentation { class AndroidPresentTrace; }
++extern std::unique_ptr<eagler::presentation::AndroidPresentTrace> g_AndroidTrace;
++#endif
+ 
+ extern u64 g_LastPerfCounter;
+ 
+@@ -24,11 +29,14 @@ struct GameWindow
+     static ZunResult InitRendering();
+     static void Present();
+     RenderResult Render();
++    void RefreshPresentationRate();
++    void WaitForPresentation();
+     static void ResetRenderState();
+ 
+     void ResetAccumulator()
+     {
+         this->accumulator = 0.0;
++        this->nextFrameDeadlineNs = 0;
+         g_LastPerfCounter = SDL_GetPerformanceCounter();
+     }
+ 
+@@ -38,6 +46,15 @@ struct GameWindow
+     // pad 3
+     i64 frequency;
+     f64 accumulator = 0.0;
++    u64 frameIntervalNs = 16666667;
++    u64 nextFrameDeadlineNs = 0;
++    bool limitPresentationTo60 = false;
++    int renderMultiple = 1;
++    bool tracePresentation = false;
++    bool waitBeforeSwap = false;
++    bool orphanBatches = false;
++    u64 frameBeginNs = 0;
++    u64 pacingWaitNs = 0;
+     bool usesRelativePath;
+ };
+ 
+diff --git a/src/Gui.cpp b/src/Gui.cpp
+index 9c244d4..f620a3e 100644
+--- a/src/Gui.cpp
++++ b/src/Gui.cpp
+@@ -1,5 +1,6 @@
+ #include "Gui.hpp"
+ 
++#include <algorithm>
+ #include <cstdio>
+ 
+ #include "AnmIdx.hpp"
+@@ -1692,7 +1693,7 @@ void Gui::DrawStageElements()
+     }
+ 
+     u32 interpBossHealthBarAlpha =
+-        (u32)utils::Lerp(this->prevBossHealthBarAlpha, this->bossHealthBarAlpha, g_RenderAlpha);
++        (u32)std::clamp(utils::Lerp(this->prevBossHealthBarAlpha, this->bossHealthBarAlpha, g_RenderAlpha), 0.f, 255.f);
+     f32 interpBossHealthBarEased =
+         utils::Lerp(this->prevBossHealthBarEased, this->bossHealthBarEased, g_RenderAlpha);
+     if (this->impl->msg.currentMsgIdx < 0 && this->bossPresent + this->impl->bossHealthBarState > 0)
+diff --git a/src/MainMenu.cpp b/src/MainMenu.cpp
+index 2274417..25ab25c 100644
+--- a/src/MainMenu.cpp
++++ b/src/MainMenu.cpp
+@@ -1838,7 +1838,7 @@ u32 MainMenu::OnUpdateSelectReplay()
+             {
+                 char filename[32];
+                 snprintf(filename, sizeof(filename), "th7_%.2d.rpy", i + 1);
+-                std::string replayPath = fs::path(FileSystem::GetPrefPath("replay")) / filename;
++                std::string replayPath = (fs::path(FileSystem::GetPrefPath("replay")) / filename).u8string();
+                 replayFile = (ReplayFile *)FileSystem::OpenFile(replayPath.c_str(), 1);
+                 if (!replayFile)
+                 {
+diff --git a/src/ResultScreen.cpp b/src/ResultScreen.cpp
+index 7be2ace..5efa4be 100644
+--- a/src/ResultScreen.cpp
++++ b/src/ResultScreen.cpp
+@@ -1377,7 +1377,7 @@ ZunResult ResultScreen::HandleReplaySaveKeyboard()
+             {
+                 char filename[32];
+                 snprintf(filename, sizeof(filename), "th7_%.2d.rpy", i + 1);
+-                std::string replayPath = fs::path(FileSystem::GetPrefPath("replay")) / filename;
++                std::string replayPath = (fs::path(FileSystem::GetPrefPath("replay")) / filename).u8string();
+                 replayFile = (ReplayFile *)FileSystem::OpenFile(replayPath.c_str(), 1);
+                 if (!replayFile)
+                 {
+@@ -1528,7 +1528,7 @@ ZunResult ResultScreen::HandleReplaySaveKeyboard()
+             {
+                 char filename[32];
+                 snprintf(filename, sizeof(filename), "th7_%.2d.rpy", this->chosenReplayIdx + 1);
+-                std::string replayPath = fs::path(FileSystem::GetPrefPath("replay")) / filename;
++                std::string replayPath = (fs::path(FileSystem::GetPrefPath("replay")) / filename).u8string();
+                 ReplayManager::SaveReplay(replayPath.c_str(), this->replayName);
+                 this->frameTimer = 0;
+                 this->resultScreenState = RESULT_STATE_EXITING;
+diff --git a/src/ScreenEffect.cpp b/src/ScreenEffect.cpp
+index 9b140fe..8d26dee 100644
+--- a/src/ScreenEffect.cpp
++++ b/src/ScreenEffect.cpp
+@@ -1,4 +1,5 @@
+ #include "ScreenEffect.hpp"
++#include <algorithm>
+ 
+ #include "AnmManager.hpp"
+ #include "GameManager.hpp"
+@@ -138,7 +139,7 @@ u32 ScreenEffect::OnDrawFullScreenColor(ScreenEffect *arg)
+     g_Supervisor.viewport.height = GAME_WINDOW_HEIGHT;
+     g_Supervisor.gfxDevice->SetViewport(g_Supervisor.viewport);
+ 
+-    u32 drawAlpha = utils::Lerp(arg->prevAlpha, arg->alpha, g_RenderAlpha);
++    u32 drawAlpha = std::clamp(utils::Lerp(arg->prevAlpha, arg->alpha, g_RenderAlpha), 0.f, 255.f);
+     ScreenEffect::DrawSquare(&rect, drawAlpha << 24 | arg->args[0]);
+     return 1;
+ }
+@@ -172,7 +173,7 @@ u32 ScreenEffect::OnDrawPlayAreaColor(ScreenEffect *arg)
+     rect.right = 416.0f;
+     rect.bottom = 464.0f;
+ 
+-    u32 drawAlpha = utils::Lerp(arg->prevAlpha, arg->alpha, g_RenderAlpha);
++    u32 drawAlpha = std::clamp(utils::Lerp(arg->prevAlpha, arg->alpha, g_RenderAlpha), 0.f, 255.f);
+     ScreenEffect::DrawSquare(&rect, drawAlpha << 24 | arg->args[0]);
+     return 1;
+ }
+@@ -215,7 +216,7 @@ u32 ScreenEffect::OnDrawPlayAreaPulseColor(ScreenEffect *arg)
+     rect.top = 16.0f;
+     rect.right = 416.0f;
+     rect.bottom = 464.0f;
+-    u32 drawAlpha = utils::Lerp(arg->prevAlpha, arg->alpha, g_RenderAlpha);
++    u32 drawAlpha = std::clamp(utils::Lerp(arg->prevAlpha, arg->alpha, g_RenderAlpha), 0.f, 255.f);
+     ScreenEffect::DrawSquare(&rect, drawAlpha << 24 | (arg->args[1] & 0xffffff));
+     return 1;
+ }
+diff --git a/src/Supervisor.cpp b/src/Supervisor.cpp
+index 757caeb..b49883e 100644
+--- a/src/Supervisor.cpp
++++ b/src/Supervisor.cpp
+@@ -461,6 +461,9 @@ i32 Supervisor::CheckVSync()
+         SDL_Delay(16);
+     }
+ 
++#if defined(__ANDROID__)
++    g_Supervisor.vsyncDisabled = TRUE;
++#endif
+ #if defined(__ANDROID__) || (defined(__APPLE__) && TARGET_OS_IPHONE)
+     return 0;
+ #endif
+@@ -479,8 +482,7 @@ i32 Supervisor::CheckVSync()
+         }
+     }
+ 
+-    g_GameErrorContext.Log("垂直同期が取れてないか、リフレッシュレートが高すぎます\n");
+-    g_GameErrorContext.Log("強制６０フレームモードで動作します\n");
++    g_GameErrorContext.Log("VSync disabled; software presentation pacing follows display refresh.\n");
+     g_Supervisor.vsyncDisabled = TRUE;
+     return 0;
+ }
+diff --git a/src/ZunColor.hpp b/src/ZunColor.hpp
+index 5093ed3..4cc2289 100644
+--- a/src/ZunColor.hpp
++++ b/src/ZunColor.hpp
+@@ -1,6 +1,7 @@
+ #pragma once
+ 
+ #include "inttypes.hpp"
++#include <algorithm>
+ 
+ union ZunColor {
+     static u8 Multiply(u8 src, u8 factor)
+@@ -16,10 +17,10 @@ union ZunColor {
+     static ZunColor Lerp(ZunColor a, ZunColor b, f32 t)
+     {
+         ZunColor res;
+-        res.bytes.r = (u8)(a.bytes.r + (b.bytes.r - a.bytes.r) * t);
+-        res.bytes.g = (u8)(a.bytes.g + (b.bytes.g - a.bytes.g) * t);
+-        res.bytes.b = (u8)(a.bytes.b + (b.bytes.b - a.bytes.b) * t);
+-        res.bytes.a = (u8)(a.bytes.a + (b.bytes.a - a.bytes.a) * t);
++        res.bytes.r = (u8)std::clamp(a.bytes.r + (b.bytes.r - a.bytes.r) * t, 0.f, 255.f);
++        res.bytes.g = (u8)std::clamp(a.bytes.g + (b.bytes.g - a.bytes.g) * t, 0.f, 255.f);
++        res.bytes.b = (u8)std::clamp(a.bytes.b + (b.bytes.b - a.bytes.b) * t, 0.f, 255.f);
++        res.bytes.a = (u8)std::clamp(a.bytes.a + (b.bytes.a - a.bytes.a) * t, 0.f, 255.f);
+         return res;
+     }
+ 
+diff --git a/src/graphics/Gles.cpp b/src/graphics/Gles.cpp
+index 639eb96..143f814 100644
+--- a/src/graphics/Gles.cpp
++++ b/src/graphics/Gles.cpp
+@@ -4,6 +4,10 @@
+ #include <SDL3/SDL_timer.h>
+ #include <SDL3/SDL_video.h>
+ #include <cstddef>
++#ifdef __ANDROID__
++#include <time.h>
++#include "AndroidPresentTrace.hpp"
++#endif
+ 
+ #include "AnmManager.hpp"
+ #include "GameWindow.hpp"
+@@ -193,11 +197,26 @@ ZunGraphics *GlesGraphics::Init()
+                           (void *)offsetof(RenderVertexInfo, textureUV));
+     glBindVertexArray(0);
+ 
+-    if (!SDL_GL_SetSwapInterval(-1) && !SDL_GL_SetSwapInterval(1))
++    int swapInterval = -1;
++    if (!SDL_GL_SetSwapInterval(0) || !SDL_GL_GetSwapInterval(&swapInterval) || swapInterval != 0)
++    {
++        Supervisor::DebugPrint("VSync disable failed: interval=%d, %s\n", swapInterval, SDL_GetError());
++        return nullptr;
++    }
++    Supervisor::DebugPrint("OpenGL swap interval: requested=0 actual=%d\n", swapInterval);
++    Supervisor::DebugPrint("GL renderer: %s\n", reinterpret_cast<const char *>(glGetString(GL_RENDERER)));
++#ifdef __ANDROID__
++    using GetConfigAttrib = unsigned int (*)(SDL_EGLDisplay, SDL_EGLConfig, SDL_EGLint, SDL_EGLint *);
++    const auto getConfigAttrib = reinterpret_cast<GetConfigAttrib>(SDL_EGL_GetProcAddress("eglGetConfigAttrib"));
++    SDL_EGLint minimum = -1;
++    if (!getConfigAttrib || !getConfigAttrib(SDL_EGL_GetCurrentDisplay(), SDL_EGL_GetCurrentConfig(), 0x303B, &minimum)
++        || minimum != 0)
+     {
+-        // technically this isnt fatal we just go into 60 fps later on in gamewindow::render
+-        Supervisor::DebugPrint("SDL_GL_SetSwapInterval failed: %s\n", SDL_GetError());
++        Supervisor::DebugPrint("Cannot disable EGL synchronization: minimum swap interval=%d\n", minimum);
++        return nullptr;
+     }
++    Supervisor::DebugPrint("EGL minimum swap interval: %d\n", minimum);
++#endif
+ 
+     u32 vertexShader = CompileShader(GL_VERTEX_SHADER, vertexShaderSource);
+     u32 fragmentShader = CompileShader(GL_FRAGMENT_SHADER, fragmentShaderSource);
+@@ -318,6 +337,9 @@ ZunGraphics *GlesGraphics::Init()
+ 
+ void GlesGraphics::Exit()
+ {
++#ifdef __ANDROID__
++    g_AndroidTrace.reset();
++#endif
+     SDL_GL_DestroyContext(this->ctx);
+ }
+ 
+@@ -760,7 +782,13 @@ void GlesGraphics::DrawPrimitive(PrimitiveType type, i32 startVertex, i32 primit
+         stateCache.dirtyFog = false;
+     }
+ 
++#ifdef __ANDROID__
++    if (g_AndroidTrace) g_AndroidTrace->begin_drawcall();
++#endif
+     glDrawArrays(glMode, startVertex, vertexCount);
++#ifdef __ANDROID__
++    if (g_AndroidTrace) g_AndroidTrace->end_drawcall();
++#endif
+ }
+ 
+ void GlesGraphics::DrawPrimitiveUP(PrimitiveType type, i32 primitiveCount, const void *vertexData,
+@@ -790,12 +818,26 @@ void GlesGraphics::DrawPrimitiveUP(PrimitiveType type, i32 primitiveCount, const
+     GLuint vbo = vbos[curVbo];
+ 
+     glBindBuffer(GL_ARRAY_BUFFER, vbo);
+-    if (vboOffset + bytesNeeded > VBO_CAPACITY)
++#ifdef __ANDROID__
++    if (g_AndroidTrace) g_AndroidTrace->begin_buffer_update();
++#endif
++    if (g_GameWindow.orphanBatches)
+     {
+-        glBufferData(GL_ARRAY_BUFFER, VBO_CAPACITY, nullptr, GL_STREAM_DRAW);
++        glBufferData(GL_ARRAY_BUFFER, bytesNeeded, vertexData, GL_STREAM_DRAW);
+         vboOffset = 0;
+     }
+-    glBufferSubData(GL_ARRAY_BUFFER, vboOffset, bytesNeeded, vertexData);
++    else
++    {
++        if (vboOffset + bytesNeeded > VBO_CAPACITY)
++        {
++            glBufferData(GL_ARRAY_BUFFER, VBO_CAPACITY, nullptr, GL_STREAM_DRAW);
++            vboOffset = 0;
++        }
++        glBufferSubData(GL_ARRAY_BUFFER, vboOffset, bytesNeeded, vertexData);
++    }
++#ifdef __ANDROID__
++    if (g_AndroidTrace) g_AndroidTrace->end_buffer_update();
++#endif
+ 
+     GLint firstVertex = (GLint)(vboOffset / vertexStride);
+ 
+@@ -889,7 +931,13 @@ void GlesGraphics::DrawPrimitiveUP(PrimitiveType type, i32 primitiveCount, const
+         stateCache.dirtyFog = false;
+     }
+ 
++#ifdef __ANDROID__
++    if (g_AndroidTrace) g_AndroidTrace->begin_drawcall();
++#endif
+     glDrawArrays(glMode, firstVertex, vertexCount);
++#ifdef __ANDROID__
++    if (g_AndroidTrace) g_AndroidTrace->end_drawcall();
++#endif
+ }
+ 
+ void GlesGraphics::SwapBuffers()
+@@ -962,7 +1010,36 @@ void GlesGraphics::SwapBuffers()
+         GL_RENDERBUFFER,
+         SDL_GetNumberProperty(props, SDL_PROP_WINDOW_UIKIT_OPENGL_RENDERBUFFER_NUMBER, 0));
+ #endif
+-    SDL_GL_SwapWindow(g_GameWindow.window);
++#ifdef __ANDROID__
++    if (g_AndroidTrace) g_AndroidTrace->before_swap();
++    if (g_GameWindow.waitBeforeSwap)
++    {
++        glFlush();
++        g_GameWindow.WaitForPresentation();
++    }
++    using GetCurrentSurface = SDL_EGLSurface (*)(SDL_EGLint);
++    using PresentationTime = unsigned int (*)(SDL_EGLDisplay, SDL_EGLSurface, Sint64);
++    static const auto getCurrentSurface =
++        reinterpret_cast<GetCurrentSurface>(SDL_EGL_GetProcAddress("eglGetCurrentSurface"));
++    static const auto presentationTime =
++        reinterpret_cast<PresentationTime>(SDL_EGL_GetProcAddress("eglPresentationTimeANDROID"));
++    const auto display = SDL_EGL_GetCurrentDisplay();
++    const auto surface = getCurrentSurface ? getCurrentSurface(0x3059) : nullptr; // EGL_DRAW
++    // EGL uses system monotonic uptime, whereas SDL ticks have a relative epoch.
++    timespec now{};
++    const bool timestampSet = display && surface && presentationTime && clock_gettime(CLOCK_MONOTONIC, &now) == 0
++        && presentationTime(display, surface, now.tv_sec * 1000000000LL + now.tv_nsec);
++    static int previousTimestampState = -1;
++    if (previousTimestampState != timestampSet)
++    {
++        Supervisor::DebugPrint("Android presentation timestamp: %s\n", timestampSet ? "enabled" : "unavailable");
++        previousTimestampState = timestampSet;
++    }
++#endif
++    const bool swapped = SDL_GL_SwapWindow(g_GameWindow.window);
++#ifdef __ANDROID__
++    if (g_AndroidTrace) g_AndroidTrace->after_swap(swapped);
++#endif
+ 
+     glBindFramebuffer(GL_FRAMEBUFFER, this->fbo);
+     glViewport(viewport.x, 480 - (viewport.y + viewport.height), viewport.width, viewport.height);
+diff --git a/src/main.cpp b/src/main.cpp
+index b7db18a..29c9bc9 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -1,5 +1,7 @@
+ #include <SDL3/SDL.h>
+ #include <cstdio>
++#include <cstring>
++#include <cstdlib>
+ 
+ #define SDL_MAIN_USE_CALLBACKS
+ #include <SDL3/SDL_main.h>
+@@ -36,6 +38,30 @@ void AnmManager::TakeScreenshotIfRequested()
+ 
+ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
+ {
++    for (int i = 1; i < argc; ++i)
++    {
++        if (std::strcmp(argv[i], "--limit-presentation-to-60") == 0)
++        {
++            g_GameWindow.limitPresentationTo60 = true;
++        }
++        else if (std::strcmp(argv[i], "--render-multiple") == 0 && i + 1 < argc)
++        {
++            const int multiple = std::atoi(argv[++i]);
++            if (multiple >= 1 && multiple <= 4) g_GameWindow.renderMultiple = multiple;
++        }
++        else if (std::strcmp(argv[i], "--orphan-batches") == 0)
++        {
++            g_GameWindow.orphanBatches = true;
++        }
++        else if (std::strcmp(argv[i], "--wait-before-swap") == 0)
++        {
++            g_GameWindow.waitBeforeSwap = true;
++        }
++        else if (std::strcmp(argv[i], "--present-trace") == 0)
++        {
++            g_GameWindow.tracePresentation = true;
++        }
++    }
+     if (g_Supervisor.LoadConfig("th07.cfg") != ZUN_SUCCESS)
+     {
+         return SDL_APP_FAILURE;
+@@ -96,6 +122,8 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
+     {
+     case SDL_EVENT_WINDOW_FOCUS_GAINED:
+         g_GameWindow.isAppActive = 1;
++        g_GameWindow.ResetAccumulator();
++        g_GameWindow.RefreshPresentationRate();
+         if (!g_Supervisor.cfg.windowed)
+         {
+             SDL_HideCursor();
+@@ -117,6 +145,12 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
+     case SDL_EVENT_WILL_ENTER_FOREGROUND:
+     case SDL_EVENT_DID_ENTER_FOREGROUND:
+         g_GameWindow.isAppActive = 1;
++        g_GameWindow.ResetAccumulator();
++        g_GameWindow.RefreshPresentationRate();
++        break;
++    case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
++    case SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED:
++        g_GameWindow.RefreshPresentationRate();
+         break;
+     case SDL_EVENT_GAMEPAD_ADDED:
+         if (!g_Supervisor.controller)

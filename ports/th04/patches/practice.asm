@@ -480,16 +480,7 @@ dialog_run_fast:
 %define PRACTICE_PAGE_BACK 0x46fc
 
 %include 'practice-pause.inc'
-%define FORM_STAGE_MAX 6
-%define FORM_CHARACTER_MAX 3
-%define FORM_PHASE_MAX 17
-%define FORM_STOCK_MAX 8
-%define FORM_POWER_MAX 128
-%define FORM_BRANCH_MAX 1
-%define FORM_RANK_DEFAULT 12
-%define FORM_RANK_MAX 30
-%define FORM_RANK_BASE 4
-%define FORM_HP_MAX 30000
+%include 'practice-host.inc'
 %include 'practice-form.inc'
 %include 'practice-info.inc'
 %include 'practice-checkpoint.inc'

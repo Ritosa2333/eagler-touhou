@@ -1,4 +1,5 @@
 #pragma once
+#include "BitScan.hpp"
 #include "BulletState.hpp"
 #include <memory>
 #include <vector>
@@ -50,7 +51,7 @@ public:
         for(u32 word=0;word<occupied.size();++word){
             u32 remaining=occupied[word];
             while(remaining){
-                const u32 bit=u32(__builtin_ctz(remaining));
+                const u32 bit=trailing_zero_bits(remaining);
                 if(!visit(word*32+bit))return false;
                 // A callback may release a slot or allocate a new bullet.
                 // Resume at the same storage position as a scalar scan.

@@ -1,0 +1,198 @@
+{
+  "androidBuild": {
+    "seconds": 31.561908899995615,
+    "artifacts": [
+      {
+        "file": "th10-platform-defaults.apk",
+        "bytes": 56545203,
+        "sha256": "2fb5a3c1f27ebf85e907c367f7189cd185e849b43326bda9b3c4931526041caf"
+      },
+      {
+        "file": "th10-platform-defaults-test.apk",
+        "bytes": 9920,
+        "sha256": "971c31d74e4a425cba19f79007149997ed9321afed08217bbf5ffa96e55d7887"
+      }
+    ],
+    "swapInterval": 1,
+    "swappy": "removed",
+    "sourceHead": "22d71142f541937c51f4e67e262ac26a4fdb576d",
+    "dirtyTree": true
+  },
+  "th07Restored": {
+    "apkSha256": "b84dc2b327f210190ff00b0b64d1e1f278f7fb104200a10ce3e45b40ea6bb278",
+    "pid": "14629",
+    "swapInterval": 1,
+    "launch": "Starting: Intent { cmp=com.zun.th07/.PerfectCherryBlossom }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: com.zun.th07/.PerfectCherryBlossom\r\nTotalTime: 301\r\nWaitTime: 311\r\nComplete",
+    "configAndScoreTouched": false
+  },
+  "th10MenuLandscape60": {
+    "normalLauncher": false,
+    "sharedLauncher": true,
+    "diagnosticLaunch": true,
+    "sessionLimit60": true,
+    "landscape": true,
+    "swapInterval": 1,
+    "swappy": "removed",
+    "frameCount": 2497,
+    "displayPeriodsNs": [
+      16666667
+    ],
+    "longIntervals": 2,
+    "displayIntervalMs": {
+      "p50": 16.658616,
+      "p95": 16.688653,
+      "p99": 16.753077,
+      "max": 33.327884
+    },
+    "physicalInputLatency": "not measured",
+    "apkSha256": "2d9af0bf2e7a6b8470a908dd946b570bb8fa1b44c77028606754b9439efec1ad",
+    "homeResumeSamePid": true,
+    "normalExit": true
+  },
+  "th10Gameplay": {
+    "normalLauncher": false,
+    "sharedLauncher": true,
+    "diagnosticLaunch": true,
+    "sessionLimit60": true,
+    "landscape": true,
+    "replay": "th10_ud1b2a.rpy",
+    "stage": 7,
+    "swapInterval": 1,
+    "swappy": "removed",
+    "frameCount": 2490,
+    "displayPeriodsNs": [
+      16666667
+    ],
+    "longIntervals": 0,
+    "displayIntervalMs": {
+      "p50": 16.6585,
+      "p95": 16.676154,
+      "p99": 16.707192,
+      "max": 17.755269
+    },
+    "physicalInputLatency": "not measured",
+    "apkSha256": "2fb5a3c1f27ebf85e907c367f7189cd185e849b43326bda9b3c4931526041caf",
+    "homeResumeSamePid": true,
+    "normalExit": true,
+    "partialReplay": true,
+    "stateComparison": {
+      "reference": "archive/touch-controls-20261206/android-frame-times.zip/replay-unified-extra/frames.csv",
+      "commonActiveCursors": 4998,
+      "mismatches": 0,
+      "fields": [
+        "stage_frame",
+        "score",
+        "rng",
+        "rng_calls"
+      ]
+    },
+    "callbackWorkExcludingSwapMs": {
+      "samples": 4728,
+      "p95": 16.70623,
+      "p99": 17.183308,
+      "max": 34.029846,
+      "meaning": "Wall-clock outside the swap call; may still include implicit GL/buffer waits. Not CPU or GPU execution time."
+    }
+  },
+  "windowsBuild": "Not completed: compiler frontend fails to load (0xC0000135); swap interval policy remains 0.",
+  "inputLatency": "No new locked-60 or physical input-to-first-response measurement.",
+  "th10FullExtra": {
+    "input": "th10_ud1b2a.rpy",
+    "stage": 7,
+    "swapInterval": 0,
+    "scope": "Explicit unpaced replay validation only; ordinary gameplay defaults to 1.",
+    "wallSeconds": 164.70842429999902,
+    "rows": 39114,
+    "commonActiveCursors": 39111,
+    "stateMismatches": 0,
+    "fields": [
+      "stage_frame",
+      "score",
+      "rng",
+      "rng_calls"
+    ],
+    "finalScore": "864641590",
+    "normalExit": true,
+    "apkSha256": "2fb5a3c1f27ebf85e907c367f7189cd185e849b43326bda9b3c4931526041caf"
+  },
+  "device": {
+    "model": "TYH212U",
+    "android": "11",
+    "abi": "arm64-v8a"
+  },
+  "sourceReview": {
+    "mechanicalRenderers": [
+      "ports/th08-mp/portable/sdl/Renderer.cpp",
+      "ports/th08/portable/sdl/Renderer.cpp",
+      "ports/th09/portable/sdl/Renderer.cpp",
+      "ports/th10-mp/portable/sdl/Renderer.cpp",
+      "ports/th11-mp/portable/sdl/Renderer.cpp",
+      "ports/th11/portable/sdl/Renderer.cpp",
+      "ports/th12-mp/portable/sdl/Application.cpp",
+      "ports/th12/portable/sdl/Application.cpp",
+      "ports/th13-mp/portable/sdl/Renderer.cpp",
+      "ports/th13/portable/sdl/Renderer.cpp",
+      "ports/th14-mp/runtimes/th12/portable/sdl/Renderer.cpp",
+      "ports/th14/runtimes/th12/portable/sdl/Renderer.cpp",
+      "ports/th15-mp/portable/sdl/Renderer.cpp",
+      "ports/th15/portable/sdl/Renderer.cpp",
+      "ports/th16/portable/sdl/Renderer.cpp",
+      "ports/th17-mp/portable/sdl/Renderer.cpp",
+      "ports/th17/portable/sdl/Renderer.cpp"
+    ],
+    "apkNoSwappyAssets": true,
+    "elfNoSwappyDynamicSymbols": true,
+    "retirementPatchReverseCheck": true,
+    "windowsHeaderSyntax": {
+      "passed": true,
+      "compiler": "Android NDK LLVM host clang++",
+      "target": "x86_64-w64-windows-gnu",
+      "sysroot": "MinGW GCC 16.2 headers",
+      "sdl": "3.4.2"
+    },
+    "changedSourceSha256": {
+      "common/android/AndroidFramePacing.cpp": null,
+      "common/android/CMakeLists.txt": "22b6bcf7149cc30d15b6fbfa41c53e0f537ea9ec28b75c8b5910fbd20f9dd05b",
+      "common/android/README.md": "ca9145d9804f7d0eef74848fe112d7f70187686f75bad298ec96cb157b4ab0ee",
+      "common/android/assets/licenses/Swappy.txt": null,
+      "common/include/eagler/input/NativeTouch.hpp": "2a8b5af57d46cfc20a12bfef09506824a6dc26078d2be1f83fb5b1de5895a63d",
+      "common/include/eagler/presentation/AndroidFramePacing.hpp": null,
+      "common/include/eagler/presentation/AndroidPresentMonitor.hpp": "c32915360415983a43def137671ed124a33f06b18e3c8c3577391b961a1888e4",
+      "common/include/eagler/presentation/AndroidPresentTrace.hpp": "42394467507873fa116c7a0e03663086fd20e1be8011d724cd78ab3d5fd54493",
+      "common/include/eagler/presentation/SdlSwapInterval.hpp": "9116ce4d68cc50e4afe1d443e5e46e7cc1d88b0576e9775456f99ee5798d9707",
+      "common/src/input/NativeTouch.cpp": "12306c0fd65eea916bd63cd41b27c32b2769406a822c0faabcbf8751bf9e7c9c",
+      "common/src/input/TouchPanels.cpp": "eeb9a335efaf1547a89cd41293c64cafa93ee56967c52d2552d432d13406ba17",
+      "common/src/input/TouchPanels.hpp": "39a8efefcc01d74f7cb8340cf40e7be2d20894d5ede774ad02e4bf1c95fa5955",
+      "native/android/app/build.gradle.kts": "4cf999e9d241ebe25af39841f5570cd3b48729adde14309a140d83244cf55190",
+      "native/assets/fonts/README.md": "10c6e9e0755be48cd7520e69ec9566bf37d72eb3145c2bff228594c253d2c0ce",
+      "native/assets/fonts/touch-jp-400.ttf": "4f116342b9987e9f99a69942e26b72532e4749110e5837203e537ff861dfca6d",
+      "native/assets/fonts/touch-jp-600.ttf": "cdb5e811819766fa4fe97e3a9d1a3b46cb65d3e6488d7b3bcefc7a5522fcc543",
+      "native/assets/fonts/touch-jp-700.ttf": "3275de304591b6dfe5797741f7593d86e4cde539898f2f99b643b3e52d29f6e8",
+      "native/assets/fonts/touch-sc-400.ttf": "c55cac8af7ee2298c091cd4f55413b1857b3d19c916f5c9abe20d4a15edbfde8",
+      "native/assets/fonts/touch-sc-600.ttf": "b5099fad1b0385d82782fe42eb866414c175e37fc95527d8d87142ebbe18655b",
+      "native/assets/fonts/touch-sc-700.ttf": "8388de11c7eb339812d4d3d6c2825174ac9073daaacdb7205efd9631f46a1e03",
+      "native/tools/build-touch-fonts.py": "ee60ed00409c9aa40e82b159d9a5df7178132a68e7035196b3b4be0b3e3bd060",
+      "ports/th08-mp/portable/sdl/Renderer.cpp": "07a48025c8c25c9f1ebd03e669abd42beef059b6711378031d1bd56d4ac833e0",
+      "ports/th08/portable/sdl/Renderer.cpp": "4095aacad2047d0a851c3d7566bc50cab861e00741a9df69a9add23ee81d26f3",
+      "ports/th09/portable/sdl/Renderer.cpp": "cd9b5bc59a39cc708fb4b698056ce59bf1106f0800109fca56fc3b1968e0eab7",
+      "ports/th10-mp/portable/sdl/Renderer.cpp": "a57f3fcdcdde010a5ac6dfc5e19722e8e6e128aa120b69bc988c32cd07cf9a1a",
+      "ports/th10/desktop/Main.cpp": "cd9d89198d0b1193dd4ad93e002e393a1b86f1f542cda1658f94cb8ed054f4e3",
+      "ports/th10/portable/sdl/Renderer.cpp": "bf8258810b07e4530616e41b52d3be85b33acecc48763c5d516f75e55183add2",
+      "ports/th10/portable/sdl/Renderer.hpp": "1df31110b4921f55c6cc5ad42f44c554baa061bc9b3f7bca66cd494ca3f008f8",
+      "ports/th11-mp/portable/sdl/Renderer.cpp": "21ad604045e42076e07943de9a2769bdc4650e3b08be6ed2aadf8a4f9f97931b",
+      "ports/th11/portable/sdl/Renderer.cpp": "bc31757c9be45889f811bcca52aaf650179349cb66deb5f5a811f3633933c4f6",
+      "ports/th12-mp/portable/sdl/Application.cpp": "eb2a43f0f5d78f82ee538e7bc4e63fc2bcf75f9abf08b22b736caf7383409fb7",
+      "ports/th12/portable/sdl/Application.cpp": "f484499b6e4d8556feffa5c145832f27124db835641356345c7beb0a116fa68a",
+      "ports/th13-mp/portable/sdl/Renderer.cpp": "97acc95ef38649907db4c7b0840c0fb4b0b1a5ca93bde45c624d73212f6bc022",
+      "ports/th13/portable/sdl/Renderer.cpp": "97acc95ef38649907db4c7b0840c0fb4b0b1a5ca93bde45c624d73212f6bc022",
+      "ports/th14-mp/runtimes/th12/portable/sdl/Renderer.cpp": "dd501cc3559114daf0da9cd258ec0d80dbabab6fed0a535217d956403d707a66",
+      "ports/th14/runtimes/th12/portable/sdl/Renderer.cpp": "dd501cc3559114daf0da9cd258ec0d80dbabab6fed0a535217d956403d707a66",
+      "ports/th15-mp/portable/sdl/Renderer.cpp": "db8cc9d95eb051e19181567aa0280bd282f3a324ec26f3fe9761be2fe4cf954f",
+      "ports/th15/portable/sdl/Renderer.cpp": "db8cc9d95eb051e19181567aa0280bd282f3a324ec26f3fe9761be2fe4cf954f",
+      "ports/th16/portable/sdl/Renderer.cpp": "e5edc0b2825d4fa8130f4fb314c01a24474e14db94b8ab1960a67d19c86e7001",
+      "ports/th17-mp/portable/sdl/Renderer.cpp": "b6ec5e70261785f33be9888d1c51c341a5d34318b9ec0494bbe24459d4f2c311",
+      "ports/th17/portable/sdl/Renderer.cpp": "1c0fc9eca098a0118e102c37ed33767d1c84e0a552c9d070d723cdec0ef38621"
+    }
+  },
+  "deviceRecordsSha256": "c08c9e8baea6c86d14a2ee3fe153bdb5fcb538479f060113b08c02dab5935e47"
+}

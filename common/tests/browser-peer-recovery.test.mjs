@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 
 // Execute the actual Emscripten transport body with deterministic browser
 // stand-ins. Native C++ tests cannot exercise RTC's JavaScript health checks.
-const source = readFileSync(new URL('../src/netplay/BrowserPeerTransport.cpp', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../platform/web/netplay/BrowserPeerBridge.inc', import.meta.url), 'utf8');
 const start = source.indexOf('EM_JS(int, eagler_peer_connect');
 const bodyStart = source.indexOf('{', start);
 const bodyEnd = source.indexOf('\n});\n\nEM_JS(int, eagler_spectator_connect', bodyStart);
@@ -148,7 +148,9 @@ assert.equal(connect(0, 100, 1, 2), 1);
 const mixed = globalThis.__eaglerPeerTransport;
 mixed.setRoute('rtc');
 mixed.rtcReplaceCapable = true;
-const oldSignal = mixed.signal;
+const oldSignal = mixed.signal, lateMessage = oldSignal.onmessage;
+const notices = [];
+mixed.onRoomMessage = message => notices.push(message.type);
 oldSignal.readyState = 3;
 oldSignal.onclose({code: 1006});
 timers.shift().fn();
@@ -156,8 +158,11 @@ const newSignal = mixed.signal;
 assert.notEqual(newSignal, oldSignal);
 assert.equal(timers[0].delay, 2500, 'a replacement signaling handshake has a deadline');
 newSignal.onopen();
-oldSignal.onmessage({data: JSON.stringify({type: 'peer-disconnected', from: 0})});
+lateMessage({data: JSON.stringify({type: 'peer-disconnected', from: 0})});
 assert.equal(mixed.disconnected, false, 'late frames from the old socket cannot retire the game');
+newSignal.onmessage({data: JSON.stringify({type:'room-notice'})});
+assert.deepEqual(notices,['room-notice']);
+assert.equal(oldSignal.onmessage, null);
 mixed.requestRtcReplacement();
 assert.deepEqual(newSignal.sent.at(-1), {type: 'rtc-replace-request', generation: 0});
 newSignal.onmessage({data: JSON.stringify({type: 'peers', peers: [], route: 'rtc', rtcReplace: true})});
@@ -166,6 +171,10 @@ assert.equal(newSignal.sent.filter(m => m.type === 'rtc-replace-request').length
 newSignal.onmessage({data: JSON.stringify({type: 'peers', peers: [], route: null})});
 assert.equal(mixed.disconnected, true, 'a fresh run cannot claim the established game');
 mixed.close();
+assert.equal(newSignal.onmessage,null);
+assert.equal(mixed.rtcHealthTimer,null);
+assert.equal(mixed.rtcReplaceTimer,null);
+assert.equal(mixed.pendingSignals.length,0);
 
 timers.length = 0;
 assert.equal(connect(0, 100, 1, 2), 1);

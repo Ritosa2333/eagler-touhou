@@ -1,0 +1,226 @@
+{
+  "overlay": {
+    "A": {
+      "game": {
+        "samples": 7497,
+        "medianDeltaUs": 185.5
+      },
+      "panel": {
+        "samples": 1800,
+        "medianDeltaUs": 201.75
+      },
+      "openMs": [57.2852, 63.9929, 57.6502],
+      "burstToDrawUs": [221.9, 659.4, 583.9]
+    },
+    "B": {
+      "game": {
+        "samples": 7497,
+        "medianDeltaUs": 205.2
+      },
+      "panel": {
+        "samples": 1800,
+        "medianDeltaUs": 252.0
+      },
+      "openMs": [52.4957, 54.3966, 66.0955],
+      "burstToDrawUs": [382.6, 892.4, 407.6]
+    },
+    "C": {
+      "game": {
+        "samples": 7497,
+        "medianDeltaUs": 178.1
+      },
+      "panel": {
+        "samples": 1800,
+        "medianDeltaUs": 239.65
+      },
+      "openMs": [80.4968, 67.6852, 69.1904],
+      "burstToDrawUs": [363.0, 430.2, 447.2]
+    }
+  },
+  "web": {
+    "th09": {
+      "normal": {
+        "wasmBytes": 3196082,
+        "wasmSha256": "279bfffba0b3b5153bda12ee9ba3a8370d514aa160071b99affc897273a62e60",
+        "clients": 2,
+        "owner": "game",
+        "lobbyAndFreeChatSenders": [0, 1],
+        "quickChatReceived": ["nice", "leaving"],
+        "sampleMs": 10012,
+        "frames": [[1047, 1046], [1648, 1648]],
+        "returnedSender": 0,
+        "typedScreenshots": ["dbaca37e1bac26914b9276df765dea092c39bcce4148a463bca5c6d51c9f0491", "988a0f800875f8f76a1d85c601daca8a8a07dd7a6f5cd9444b2e62f38eca4d1c"]
+      }
+    },
+    "th10mp": {
+      "normal": {
+        "wasmBytes": 3588189,
+        "wasmSha256": "1c0dfc9d6a13edd442f795e0594c7cd2adff5a6685da8f292cbc519dd048362d",
+        "clients": 2,
+        "owner": "game",
+        "lobbyAndFreeChatSenders": [0, 1],
+        "quickChatReceived": ["nice", "leaving"],
+        "sampleMs": 10112,
+        "frames": [[1076, 1076], [1678, 1678]],
+        "returnedSender": 0,
+        "typedScreenshots": ["b7378481500c2ac1509063fea5013701bdb2d542ad432cc2b7ae4e7e20f41c89", "d7c031a3f1d2d517dde0eb9e95ad0953c59570444ecf9635cb15b925891c97a5"]
+      }
+    }
+  },
+  "windows": {
+    "th09": [
+      {
+        "product": "th09mp",
+        "hostLeavesFirst": false,
+        "playerFrameHashes": [
+          {
+            "frame": 840,
+            "host": 3858636341,
+            "guest": 3858636341
+          },
+          {
+            "frame": 900,
+            "host": 1314461241,
+            "guest": 1314461241
+          },
+          {
+            "frame": 960,
+            "host": 1314461241,
+            "guest": 1314461241
+          }
+        ],
+        "generation": "4d6fca307525b703353c6991a7fe02c25276ce262faf3a1493b72a66d677174a",
+        "realNativeProcesses": 3,
+        "spectatorFrameCount": "TH09_TEST_SPECTATOR_FRAME 837",
+        "gameplayReady": true,
+        "serial": 1,
+        "handoffMs": 141,
+        "oldSocketClose": 4008,
+        "seatContinuous": true,
+        "handbackMs": 58,
+        "guestHandoffMs": 144,
+        "guestHandbackMs": 58,
+        "frontendChatForwarded": true,
+        "hudShortcut": "1",
+        "returnedFromMatch": true,
+        "normalExitCodes": [0, 0, 0],
+        "roomAdapter": "desktop launcher stdin and stdout protocol",
+        "relayUdpOffsetFixture": false
+      },
+      {
+        "product": "th09mp",
+        "hostLeavesFirst": true,
+        "playerFrameHashes": [
+          {
+            "frame": 360,
+            "host": 1988597521,
+            "guest": 1988597521
+          },
+          {
+            "frame": 420,
+            "host": 1360047893,
+            "guest": 1360047893
+          },
+          {
+            "frame": 480,
+            "host": 1360047893,
+            "guest": 1360047893
+          }
+        ],
+        "generation": "4d6fca307525b703353c6991a7fe02c25276ce262faf3a1493b72a66d677174a",
+        "realNativeProcesses": 3,
+        "spectatorFrameCount": "TH09_TEST_SPECTATOR_FRAME 346",
+        "gameplayReady": true,
+        "serial": 1,
+        "handoffMs": 132,
+        "oldSocketClose": 4008,
+        "seatContinuous": true,
+        "handbackMs": 46,
+        "guestHandoffMs": 193,
+        "guestHandbackMs": 46,
+        "frontendChatForwarded": true,
+        "hudShortcut": "1",
+        "returnedFromMatch": true,
+        "normalExitCodes": [0, 0, 0],
+        "roomAdapter": "desktop launcher stdin and stdout protocol",
+        "relayUdpOffsetFixture": false
+      }
+    ],
+    "th10": {
+      "columns": ["poll", "menu", "down", "sampleDown", "vertices", "width", "height"],
+      "before": [[30, 0, 0, 0, 0, 640, 480], [40, 1, 0, 0, 236, 640, 480], [60, 1, 1, 1, 236, 640, 480], [80, 1, 1, 1, 236, 640, 480], [90, 1, 1, 1, 236, 640, 480], [100, 1, 1, 1, 236, 640, 480], [110, 1, 1, 1, 236, 800, 600], [120, 1, 1, 1, 236, 800, 600], [130, 1, 0, 0, 236, 800, 600], [150, 0, 0, 0, 0, 800, 600]],
+      "after": [[30, 0, 0, 0, 0, 640, 480], [40, 1, 0, 0, 236, 640, 480], [60, 1, 0, 0, 236, 640, 480], [80, 1, 1, 1, 236, 640, 480], [90, 1, 1, 1, 236, 640, 480], [100, 1, 0, 0, 236, 640, 480], [110, 1, 0, 0, 236, 800, 600], [120, 1, 1, 1, 236, 800, 600], [130, 1, 0, 0, 236, 800, 600], [150, 0, 0, 0, 0, 800, 600]],
+      "reopenExeSha256": "70b558b3f8a60747a83fc15cf6b27273058e89016fa085eb4e7c8cf370027afb",
+      "reopen": [
+        {
+          "windowId": 2,
+          "foreignId": 3,
+          "samples": [[10, 0, 0, 0, 0, 640, 480], [40, 1, 0, 0, 236, 640, 480], [60, 1, 0, 0, 236, 640, 480], [80, 1, 1, 1, 236, 640, 480], [90, 1, 1, 1, 236, 640, 480], [100, 1, 0, 0, 236, 640, 480], [110, 1, 0, 0, 236, 800, 600], [120, 1, 1, 1, 236, 800, 600], [130, 1, 0, 0, 236, 800, 600], [150, 0, 0, 0, 0, 800, 600], [160, 0, 1, 1, 0, 800, 600]]
+        },
+        {
+          "windowId": 5,
+          "foreignId": 2,
+          "samples": [[10, 0, 0, 0, 0, 640, 480], [40, 1, 0, 0, 236, 640, 480], [60, 1, 0, 0, 236, 640, 480], [80, 1, 1, 1, 236, 640, 480], [90, 1, 1, 1, 236, 640, 480], [100, 1, 0, 0, 236, 640, 480], [110, 1, 0, 0, 236, 800, 600], [120, 1, 1, 1, 236, 800, 600], [130, 1, 0, 0, 236, 800, 600], [150, 0, 0, 0, 0, 800, 600], [160, 0, 1, 1, 0, 800, 600]]
+        }
+      ]
+    },
+    "th09ExeSha256": "7770b2b1a73d98d6744356d5a7740d5300d67f18962d974ca3c87c98629ad507"
+  },
+  "android": {
+    "sha256": "c3c628141ad46394b250633a783e8b12a3939d4370d454ffb14e4caf8b128614",
+    "bytes": 147765202,
+    "abi": {
+      "arm64-v8a": {
+        "buildIds": {
+          "libSDL3.so": "f2fb238081bf4d8b0cde86fcc85234c2a14f795a",
+          "libSDL3_ttf.so": "d1aac6097a10e56b5800094160cc65c6805d766b",
+          "libc++_shared.so": "7befe631535aa853c4f4ac1293e49dcea34c9b6e",
+          "libeagler_android_imgui.so": "2966c6177ddd833566a391af8e4aa0566f7ca6a0",
+          "libeagler_android_room_chat.so": "b488a995531138bd405e1fdafc52e34d7894af68",
+          "libeagler_android_room_host.so": "2fdce2bbb9d7ace762b34ea9d7a760ff043e959b",
+          "libeagler_android_touch.so": "e4f48b9feccece5ebcdd78090bef5a7733c52ce8",
+          "libth08.so": "7a3eae320631abdd16f66c94e1c6641eacff413b",
+          "libth09.so": "5cc0ad001c199104c212f87a614e197670d7ccd2",
+          "libth10.so": "b34899b5148283f1c798357cb662e9b4163941bc",
+          "libth10mp.so": "78668289695f3b6052d1e95e26bd12ef5f36189f",
+          "libth11.so": "39b20fb8be3d1a54e6de87671a27dd4c676f957e"
+        },
+        "linkedSymbols": {
+          "SDL_Init": ["libSDL3.so"],
+          "TTF_Init": ["libSDL3_ttf.so"],
+          "hb_buffer_create": ["libSDL3_ttf.so"],
+          "FT_Init_FreeType": ["libSDL3_ttf.so"],
+          "SSL_new": ["libeagler_android_room_host.so"]
+        }
+      },
+      "x86_64": {
+        "buildIds": {
+          "libSDL3.so": "c61b4ffa9d8748a22d9d762fa34e8aa4500bd529",
+          "libSDL3_ttf.so": "e67f313a1e4f48dacfd2c69129c4b63e67fb9655",
+          "libc++_shared.so": "0f8f9b5a33c8898dc08ae1688f9b1d3d10ff68ab",
+          "libeagler_android_imgui.so": "9ee9deb17a0fd3112bb91784f1aa8fd9f273bff3",
+          "libeagler_android_room_chat.so": "3a5227684c5cb426478fe198e17f06aa7df4a43b",
+          "libeagler_android_room_host.so": "949f9c87c0f18bc028416534096cb760280d8811",
+          "libeagler_android_touch.so": "d6b6caf5f833c181f3b4d97e9d5ab3a8a4be8632",
+          "libth08.so": "ca7ea5b800d77cd673d08ef538073d5313cd049e",
+          "libth09.so": "554a62784624b81bf2cf1cdf9fa17f860a5ea1e7",
+          "libth10.so": "59839702fc67c93714035b346c7372bb1b46a8c0",
+          "libth10mp.so": "3a14b3de174c763b8c5b7152c6ebb50f2ecefd21",
+          "libth11.so": "0980cd99e8c68179227914e4f1e3d6f32a09ab39"
+        },
+        "linkedSymbols": {
+          "SDL_Init": ["libSDL3.so"],
+          "TTF_Init": ["libSDL3_ttf.so"],
+          "hb_buffer_create": ["libSDL3_ttf.so"],
+          "FT_Init_FreeType": ["libSDL3_ttf.so"],
+          "SSL_new": ["libeagler_android_room_host.so"]
+        }
+      }
+    },
+    "roomGenerations": {
+      "th09": "19811d1117968cef7fefc43d7e3d82989a68bd8fb1a24c44af10d77adfef5ddb",
+      "th10mp": "ecc67b0afaaa5dedb922b25237045708e8cd3c8377ba2af8c06d4edeeb38fc18"
+    },
+    "cmakeTargets": ["th08", "th09", "th10", "th10-mp", "th11"]
+  }
+}

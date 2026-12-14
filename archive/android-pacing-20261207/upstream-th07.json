@@ -1,0 +1,18 @@
+{
+  "upstream": "https://github.com/some100/th07",
+  "branch": "reallyportable",
+  "commit": "ae2b19cb7d082d111b7562cbf0c803db78da4d12",
+  "apk_sha256": "65bf719c62c17514f3a44e8bfe5db75d49b9fcce7364fae06b73610b08d9e2d1",
+  "apk_bytes": 2233068,
+  "libraries": {
+    "lib/arm64-v8a/libSDL3.so": "a3ad8e8053df2c8e1867ce2c2fd7806e567fa4f9e88071a69e15082c8aad0882",
+    "lib/arm64-v8a/libSDL3_image.so": "896299559a3c685b2e82da0a293390ae783ff58eda3630adbd925087db6c7be0",
+    "lib/arm64-v8a/libSDL3_ttf.so": "03234fabd85a50899d37a17d1538bf760710299332faa8d410d0ac6bcb501ca4",
+    "lib/arm64-v8a/libmain.so": "e9adb56a8cb247b1fe93968908aa8bf90b85e7086af7cc285045ecfbb8bf8b82"
+  },
+  "build_type": "release",
+  "abi": "arm64-v8a",
+  "external_assets": true,
+  "display_and_input": "upstream defaults",
+  "source_changed": false
+}

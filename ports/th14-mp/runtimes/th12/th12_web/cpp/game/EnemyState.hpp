@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include "EclOwner.hpp"
 #include "Movement.hpp"
 #include "Interpolation.hpp"
@@ -203,6 +204,7 @@ static_assert(sizeof(EnemyState::Th14IndexVector)==12);
 #endif
 static_assert(offsetof(Enemy,state)==sizeof(EclOwner));
 static_assert(offsetof(EnemyState,integers)==0x124);
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(offsetof(EnemyState,lifetime)==0x154);
 static_assert(offsetof(EnemyState,absolute_position)==0x174);
 static_assert(offsetof(EnemyState,absolute_angle)==0x20c);
@@ -232,6 +234,7 @@ static_assert(offsetof(EnemyState,script_owner)==0x1630);
 constexpr std::size_t th14_enemy_extension=500+0x39c0+0x374+12+68+sizeof(std::array<float,3>);
 static_assert(sizeof(EnemyState)==0x16b8+0x140+4+0x9c+(kPortTitle==14?th14_enemy_extension:kPortTitle==16?148+4*sizeof(FloatInterpolator)+sizeof(Timer)+1024+0x39c0:0));
 static_assert(sizeof(Enemy)==0x26f4+0x140+4+0x9c+sizeof(EclContext)-0x1024+(kPortTitle==14?th14_enemy_extension:kPortTitle==16?148+4*sizeof(FloatInterpolator)+sizeof(Timer)+1024+0x39c0:0));
+#endif
 struct EnemyEnvironment {
     Rng random;float rate=1;Vec3 player_position,camera_delta;
     Vec3 (*th14_aim)(Vec3,void*)=nullptr;

@@ -34,6 +34,7 @@ for(const withTitleMix of [false,true])test(`the original title source survives 
   const fx=class {constructor(context,output){assert.equal(context,audio);assert.equal(output,gain);}async load(){}dispose(){calls.fxDisposed++;}};
   const nop=()=>{};
   const api=runInNewContext(bridge+'\n;({prepareGameSounds,installPreparedStageAudio,leaveTitleDemo,stopAudio})',{
+    AudioContext:class {constructor(){assert.fail('Demo replaced the active audio context');}},
     state,menu:{},menuMusic:{cache:new Map()},document:{querySelector:()=>null},GameSoundQueue:fx,readJson:async()=>({}),safeAssetUrl:nop,
     StageMusic:class {constructor(){assert.fail('Demo requested a stage track');}},musicOutput:(_context,output)=>output,
     startTitleSource:()=>assert.fail('The already running Title source was restarted'),recordOwnedHeardTrack:()=>assert.fail('Demo changed heard tracks'),

@@ -1,5 +1,11 @@
 #include "../multiplayer/FrameFence.hpp"
 #include "ApplicationState.hpp"
+#ifndef __EMSCRIPTEN__
+#include <eagler/audio/LauncherVolume.hpp>
+#endif
+#include "RuntimePaths.hpp"
+#include "../game/Localization.hpp"
+#include <eagler/io/SdlReadFile.hpp>
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <cstring>
@@ -31,19 +37,28 @@ bool ApplicationState::read(const std::string& name,std::vector<u8>& bytes){if(!
  const bool help=base.rfind("help_",0)==0&&base.size()>4&&base.substr(base.size()-4)==".png";
  // This Runtime reconstructs JP 1.00b. Never mount the 1.00a text bank on it.
  const bool text_bank=base=="text.anm";
- if(message||help||text_bank){size_t size=0;auto* patched=static_cast<u8*>(SDL_LoadFile(("/thcrap/th15/"+(text_bank?std::string("text.v1.00b.anm"):base)).c_str(),&size));
+ if(message||help||text_bank){size_t size=0;auto* patched=static_cast<u8*>(SDL_LoadFile(paths::asset("thcrap/th15/"+(text_bank?std::string("text.v1.00b.anm"):base)).c_str(),&size));
   if(patched){if(size>16u*1024u*1024u){SDL_free(patched);return fail("THCRAP resource outside allowed size");}bytes.assign(patched,patched+size);SDL_free(patched);resource_cache.emplace(base,bytes);return true;}}
 #endif
  if(!archive_bytes.empty()){const auto entry=archive_names.find(base);if(entry==archive_names.end()||!archive.read(entry->second,bytes))return fail("Missing or invalid archive entry: "+base);if(bytes.size()<=1024*1024&&base.size()>=4&&base.substr(base.size()-4)!=".wav"&&base.substr(base.size()-4)!=".anm")resource_cache.emplace(base,bytes);return true;}
- size_t size=0;auto* data=static_cast<u8*>(SDL_LoadFile(("/assets/"+base).c_str(),&size));if(!data)return fail("Missing game asset: "+base);
+ size_t size=0;auto* data=static_cast<u8*>(SDL_LoadFile(paths::asset("assets/"+base).c_str(),&size));if(!data)return fail("Missing game asset: "+base);
  bytes.assign(data,data+size);SDL_free(data);if(bytes.size()<=1024*1024&&base.size()>=4&&base.substr(base.size()-4)!=".wav"&&base.substr(base.size()-4)!=".anm")resource_cache.emplace(base,bytes);return true;
 }
 bool ApplicationState::prepare_platform(){
  if(platform_prepared)return true;
- if(SDL_GetPathInfo("/th15.dat",nullptr)){
+#if defined(TH_ENABLE_THCRAP)
+ Localization::SetTableReader([](const char* name) {
+  const auto path = paths::asset(std::string("thcrap/th15/localization/") + name);
+  std::vector<u8> bytes;
+  if (!eagler::io::ReadSdlFile(path.c_str(), bytes, 2u * 1024u * 1024u)) bytes.clear();
+  return bytes;
+ });
+#endif
+ const auto data_path=paths::archive();
+ if(SDL_GetPathInfo(data_path.c_str(),nullptr)){
  // Read directly into the archive owner: SDL_LoadFile plus assign kept two
  // full temporary archive buffers alive and forced an unnecessary heap growth.
- auto* file=SDL_IOFromFile("/th15.dat","rb");if(!file)return fail("Unable to open original th15.dat");const auto size=SDL_GetIOSize(file);
+ auto* file=SDL_IOFromFile(data_path.c_str(),"rb");if(!file)return fail("Unable to open original th15.dat");const auto size=SDL_GetIOSize(file);
  if(size<16||size>128*1024*1024){SDL_CloseIO(file);return fail("Invalid original th15.dat size");}
  archive_bytes.resize(size_t(size));const bool complete=SDL_ReadIO(file,archive_bytes.data(),archive_bytes.size())==archive_bytes.size();const bool closed=SDL_CloseIO(file);
  if(!complete||!closed)return fail("Unable to read original th15.dat");if(!archive.open(archive_bytes.data(),archive_bytes.size()))return fail("Invalid original th15.dat archive");for(u32 i=0;i<archive.entries.size();i++){const auto& name=archive.entries[i].name;const auto slash=name.find_last_of("/\\");const auto base=name.substr(slash==std::string::npos?0:slash+1);const auto inserted=archive_names.emplace(base,i);if(!inserted.second){const auto first=inserted.first->second;std::vector<u8> left,right;
@@ -104,6 +119,7 @@ bool ApplicationState::advance_loading(double delta){
 }
 bool ApplicationState::initialize(bool device){
  if(initialized)return fail("Application already initialized");if(!prepare_platform())return false;if(!loading_animations.resource(2)&&!prepare_loading())return false;
+ audio_device.music_directory=paths::asset("music");
  if(!fonts.initialize()||!audio_device.initialize(*this,device))return fail(fonts.error.empty()?audio_device.error:fonts.error);
  audio_device.initial_music_byte_offset=[this](){return practice.enabled&&scene()?scene()->practice_music_start_offset():0u;};
  // Restart overlays draw their patterned fifth panel when the screen has alpha.
@@ -115,14 +131,17 @@ bool ApplicationState::initialize(bool device){
  if(!files.initialize(records,config,visual))return fail(files.error);
  records.checkpoint_remove=[this](i32 character,i32 difficulty){if(checkpoint_encoder&&checkpoint_header.character()==character&&checkpoint_header.difficulty()==difficulty){checkpoint_encoder.reset();checkpoint_payload.clear();}return files.remove_checkpoint(character,difficulty);};
  volumes.music_volume=config.music_volume();volumes.sound_volume=config.sound_volume();volumes.controller_option=config.bytes[0x24];std::memcpy(controller.values.data(),config.bytes.data()+4,20);
- volume(volumes.music_volume,volumes.sound_volume,0);
+#ifndef __EMSCRIPTEN__
+ eagler::audio::launcherVolume.Load(volumes.music_volume,volumes.sound_volume);
+#endif
+ audio_device.set_volumes(volumes.music_volume,volumes.sound_volume);
  animations.resource_release=[this](const AnmResource& resource){graphics.unload(resource);};
  std::vector<u8> bytes;for(const auto& bank:std::array<std::pair<const char*,i32>,7>{{{"text.anm",0},{"sig.anm",1},{"ascii.anm",2},{"effect.anm",8},{"title.anm",16},{"title_v.anm",17},{"help.anm",19}}}){
   AnmResource logical,detailed;
   if(!read(bank.first,bytes)||!logical.open(bytes.data(),bytes.size()))return fail("Application ANM load: "+std::string(bank.first));
   const AnmResource* atlas=nullptr;
   if(bank.second==2&&graphics.render_scale>=2&&
-     (archive_bytes.empty()?SDL_GetPathInfo("/assets/ascii_1280.anm",nullptr):archive_names.count("ascii_1280.anm")!=0)){
+     (archive_bytes.empty()?SDL_GetPathInfo(paths::asset("assets/ascii_1280.anm").c_str(),nullptr):archive_names.count("ascii_1280.anm")!=0)){
    if(!read("ascii_1280.anm",bytes)||!detailed.open(bytes.data(),bytes.size())||
       !logical.use_ascii_layout(detailed))return fail("Invalid high-resolution ASCII atlas");
    atlas=&detailed;
@@ -135,7 +154,7 @@ bool ApplicationState::initialize(bool device){
  if(!read("musiccmt.txt",bytes)||!comments.open(bytes.data(),bytes.size()))return fail(comments.error);
  scene_effects=std::make_unique<AnmSceneEffects>(animations,environment.game_rng,visual,8);
  display=std::make_unique<SceneDisplay>(scheduler,animations,environment,graphics,renderer,views,captions,0,2);if(!display->initialize())return fail(display->error);
- for(u32 index=0;index<animation_updates.size();index++){auto& callback=animation_updates[index];callback.owner=this;callback.enabled=true;callback.run=index==0?[](void* p)->i32{return static_cast<ApplicationState*>(p)->animations.update(true)?1:5;}:[](void* p)->i32{return static_cast<ApplicationState*>(p)->animations.update(false)?1:5;};if(scheduler.add(callback,FramePass::Update,index==0?9:34)<0)return fail("Application animation callback registration failed");}
+ for(u32 index=0;index<animation_updates.size();index++){auto& callback=animation_updates[index];callback.owner=this;callback.enabled=true;callback.run=index==0?+[](void* p)->i32{return static_cast<ApplicationState*>(p)->animations.update(true)?1:5;}:+[](void* p)->i32{return static_cast<ApplicationState*>(p)->animations.update(false)?1:5;};if(scheduler.add(callback,FramePass::Update,index==0?9:34)<0)return fail("Application animation callback registration failed");}
  camera.direction={0,0,1};camera.up={0,1,0};camera.fov=0.785398185f;
  initialized=true;return begin_title(0);
 }
@@ -279,7 +298,11 @@ bool ApplicationState::step(u32 held,u32 pressed,u32 repeated,float fps,bool los
  // Inter-stage flow retains the departing STD for the native transition.
  // Keep the completed composite visible while preparing the next scene;
  // the startup-only loading panel would clear it to a black frame here.
- if(flow&&flow->pending()&&(!multiplayer||!mp_options.replay_legacy_stage_flow||!(scene()->hud.flags&0x100)||scene()->hud.intro_age.current>=120)){graphics.presentation.reset();pending_load=2;return true;}
+ if(flow&&flow->pending()
+#if TH15_MULTIPLAYER
+    &&(!multiplayer||!mp_options.replay_legacy_stage_flow||!(scene()->hud.flags&0x100)||scene()->hud.intro_age.current>=120)
+#endif
+ ){graphics.presentation.reset();pending_load=2;return true;}
  fades.erase(std::remove_if(fades.begin(),fades.end(),[](const auto& value){return !value->active;}),fades.end());motion.erase(std::remove_if(motion.begin(),motion.end(),[](const auto& value){return !value->active;}),motion.end());animations.collect_resources();
  if(pending_bank>=0||pending_page>=0){if(!draw_loading(false))return false;pending_load=3;return true;}
  if(pending_destination==13||pending_destination==10||pending_destination==11||pending_destination==15){

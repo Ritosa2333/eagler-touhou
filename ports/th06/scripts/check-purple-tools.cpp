@@ -39,13 +39,13 @@ int main() {
     speed.fps_debug_acc=1;assert(speed.interval(true,false,false,true)==1./9999);
     eagler::thprac::PracticeKeyMonitor monitor;
     monitor.g_record_key_aps=true;
-    monitor.record(6,0x115);
+    monitor.record({0x4, 0x100},0x115);
     assert(monitor.g_keys_down[eagler::thprac::Key_Up]);
     assert(monitor.g_keys_down[eagler::thprac::Key_Z]);
     assert(monitor.g_keys_down[eagler::thprac::Key_Ctrl]);
     assert(monitor.g_keys_down[eagler::thprac::Key_Shift]);
     assert(monitor.g_aps_cur==4 && monitor.g_recorded_keys.size()==1);
-    for(int i=0;i<60;++i) monitor.record(6,0x115);
+    for(int i=0;i<60;++i) monitor.record({0x4, 0x100},0x115);
     assert(monitor.g_aps_cur==0 && monitor.keys_per_sec.size()==60);
     assert(monitor.csv().starts_with("frame,aps,up,down,left,right,Z,X,C,D,Ctrl,Shift\n"));
     monitor.clear_record();

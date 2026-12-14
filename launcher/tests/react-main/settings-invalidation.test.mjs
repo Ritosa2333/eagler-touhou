@@ -67,7 +67,7 @@ test('recommended OGG can request preparation before tracks arrive and still nee
   assert.equal(model.getSnapshot().musicPreference,'none');
 });
 
-test('game volume previews are live and committed levels belong to the game', () => {
+test('game volume previews are live and committed levels follow the selected profile', () => {
   const values = new Map(), changes = [];
   const storage = {getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value)};
   const model = api.createGameSettingsModel({storage, onChange: change => changes.push(change)});
@@ -80,7 +80,10 @@ test('game volume previews are live and committed levels belong to the game', ()
   assert.equal(api.settingsChangeResetsRuntime(changes.at(-1)), false);
   model.commitPreferences();
   model.hydrate({...context, productId: 'th07'});
-  assert.equal(model.getSnapshot().options.bgmVolume, 100);
+  assert.equal(model.getSnapshot().options.bgmVolume, 35);
+  model.setUseGlobalSettings(false);
+  model.setOption('bgmVolume', 82);
+  assert.equal(model.getSnapshot().options.bgmVolume, 82);
   model.hydrate({...context, productId: 'th06'});
   assert.equal(model.getSnapshot().options.bgmVolume, 35);
   assert.equal(model.getSnapshot().options.sfxVolume, 65);
@@ -401,4 +404,92 @@ test('TH128 defaults to touch on mobile and respects a saved off switch', () => 
   const reopened = api.createGameSettingsModel({storage});
   reopened.hydrate(mobile);
   assert.equal(reopened.getSnapshot().options.touchEnabled, false);
+});
+
+test('a title can return to global defaults and recover its private controls on reopening', () => {
+  const values = new Map();
+  const storage = {getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value)};
+  const model = api.createGameSettingsModel({storage});
+  const a = fixture('th09').context, b = fixture('th10').context;
+  model.hydrate(a);
+  assert.equal(model.getSnapshot().useGlobalSettings, true);
+  model.setOption('bgmVolume', 37);
+  model.setOption('touchSensitivity', 180);
+  model.setOption('pixelPerfectEnabled', true);
+  model.setLanguage('ja');
+  model.hydrate(b);
+  assert.equal(model.getSnapshot().options.bgmVolume, 37);
+  assert.equal(model.getSnapshot().options.touchSensitivity, 180);
+  assert.equal(model.getSnapshot().options.pixelPerfectEnabled, true);
+  assert.equal(model.getSnapshot().language, 'ja');
+  assert.equal(model.setUseGlobalSettings(false), true);
+  model.setOption('bgmVolume', 73);
+  model.setOption('touchSensitivity', 205);
+  model.setLanguage('lang_en');
+  model.hydrate({...b, productId:'th10mp'});
+  assert.equal(model.getSnapshot().useGlobalSettings, false);
+  assert.equal(model.getSnapshot().options.bgmVolume, 73);
+  model.hydrate(a);
+  assert.equal(model.getSnapshot().options.touchSensitivity, 180);
+  model.setOption('touchSensitivity', 115);
+  model.hydrate(b);
+  model.setUseGlobalSettings(true);
+  assert.equal(model.getSnapshot().language, 'ja');
+  assert.equal(model.getSnapshot().options.touchSensitivity, 115);
+  model.setOption('sfxVolume', 12);
+  const restored = api.createGameSettingsModel({storage});
+  restored.hydrate(b);
+  assert.equal(restored.getSnapshot().useGlobalSettings, true);
+  restored.setUseGlobalSettings(false);
+  assert.equal(restored.getSnapshot().options.bgmVolume, 73);
+  assert.equal(restored.getSnapshot().options.touchSensitivity, 205);
+  assert.equal(restored.getSnapshot().options.sfxVolume, 100);
+  assert.equal(restored.getSnapshot().language, 'lang_en');
+  restored.hydrate(a);
+  assert.equal(restored.getSnapshot().options.sfxVolume, 12);
+});
+
+test('old single-title settings survive profile changes and a failed initial copy never redirects writes', () => {
+  const values = new Map([['eagler-touhou-game-options-v1-th09',JSON.stringify({options:{bgmVolume:42}})]]);
+  let deny = false;
+  const storage = {getItem: key => values.get(key) ?? null, setItem(key, value) {
+    if (deny) throw new Error('quota');
+    values.set(key, value);
+  }};
+  const model=api.createGameSettingsModel({storage});
+  model.hydrate(fixture('th09mp').context);
+  assert.equal(model.getSnapshot().useGlobalSettings,false);
+  assert.equal(model.getSnapshot().options.bgmVolume,42);
+  model.setUseGlobalSettings(true);
+  assert.equal(model.getSnapshot().options.bgmVolume,100);
+  model.setUseGlobalSettings(false);
+  assert.equal(model.getSnapshot().options.bgmVolume,42);
+  model.hydrate(fixture('th10').context);
+  deny=true;
+  assert.equal(model.setUseGlobalSettings(false),false);
+  assert.equal(model.getSnapshot().useGlobalSettings,true);
+});
+
+test('a title can retry an interrupted copy without treating partial options as legacy', () => {
+  const globalKey = 'eagler-touhou-game-options-v1-global';
+  const values = new Map([[globalKey, JSON.stringify({options:{bgmVolume:37}})]]);
+  let deny = true;
+  const storage = {
+    getItem: key => values.get(key) ?? null,
+    setItem(key, value) {
+      if (deny && key === 'eagler-touhou-use-global-v1-th10' && value === '0') throw new Error('quota');
+      values.set(key, value);
+    },
+  };
+  const model = api.createGameSettingsModel({storage});
+  model.hydrate(fixture('th10').context);
+  assert.equal(model.setUseGlobalSettings(false), false);
+  assert.equal(JSON.parse(values.get('eagler-touhou-game-options-v1-th10')).options.bgmVolume, 37);
+  deny = false;
+  values.set(globalKey, JSON.stringify({options:{bgmVolume:51}}));
+  const reopened = api.createGameSettingsModel({storage});
+  reopened.hydrate(fixture('th10').context);
+  assert.equal(reopened.getSnapshot().useGlobalSettings, true);
+  assert.equal(reopened.setUseGlobalSettings(false), true);
+  assert.equal(reopened.getSnapshot().options.bgmVolume, 51);
 });

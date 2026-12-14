@@ -1,0 +1,25 @@
+{
+  "baseCommit": "a85b4c65a6960b07f0cc7e986933fa1e282c3635",
+  "command": [
+    ":app:assembleRelease",
+    ":app:assembleReleaseAndroidTest",
+    "-Ptarget-platform=android-arm64",
+    "--offline",
+    "--console=plain",
+    "--max-workers=2",
+    "-Dorg.gradle.jvmargs=-Xmx1536m"
+  ],
+  "seconds": 58.81804869999905,
+  "artifacts": [
+    {
+      "file": "th10-deadline-input.apk",
+      "bytes": 56554283,
+      "sha256": "6da339f60987e928939a63f5ebed52e745cfb7fca46e30c589b7698e1223679e"
+    },
+    {
+      "file": "th10-deadline-input-test.apk",
+      "bytes": 10868,
+      "sha256": "c982cb110b9a1ca0702e197cd2b66ff87402b1fbce2e1e98cd73a1bbcfe20439"
+    }
+  ]
+}

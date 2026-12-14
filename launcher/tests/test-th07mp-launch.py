@@ -18,14 +18,6 @@ def open_mp(page, url, package_zip=None):
       document.querySelector('#firstUseNoticeDialog')?.close();
     }""")
     close_first_use_notice(page)
-    # Published sites hide diagnostics by default. Enable them using their
-    # actual switch rather than changing the publication to a debug build or
-    # asserting on an intentionally hidden panel.
-    if page.locator("#runtimeDiagnosticsToggle").get_attribute("aria-checked") != "true":
-        page.locator("#mastheadMenuToggle").click()
-        page.locator("#runtimeDiagnosticsToggle").click()
-        if page.locator("#mastheadMenuToggle").get_attribute("aria-expanded") == "true":
-            page.locator("#mastheadMenuToggle").click()
     if package_zip:
         # Use the explicit package import entry shared by external/hosted/import
         # publication modes. Only import-mode hosts label the main Play action
@@ -98,23 +90,6 @@ def netplay_transport(page):
         if active and isinstance(mode, str):
             return mode
     return None
-
-
-def visible_netplay_diagnostics(page):
-    ids = [
-        "runtimeNetplaySessionDiag",
-        "runtimeNetplayRouteDiag",
-        "runtimeNetplayFrameDiag",
-        "runtimeNetplayRollbackDiag",
-        "runtimeNetplayIceDiag",
-    ]
-    values = []
-    for element_id in ids:
-        locator = page.locator(f"#{element_id}")
-        locator.wait_for(state="visible", timeout=10000)
-        assert not locator.is_hidden(), f"{element_id} should be visible during TH07MP"
-        values.append(locator.inner_text())
-    return values
 
 
 def netplay_path(page):
@@ -222,7 +197,7 @@ def wait_netplay_progress(pages, target=120, timeout=30):
             "pending_dialog": text("#decisionDialog[open]"),
             "frames": frame_state,
         })
-    raise AssertionError(f"TH07MP frames did not reach {target}: {last}; diagnostics={diagnostics}")
+    raise AssertionError(f"TH07MP frames did not reach {target}: {last};")
 
 
 def main():
@@ -349,22 +324,16 @@ def main():
             assert state["stage"] == expected_stage, state
         transports = [netplay_transport(page) for page in pages]
         paths = [netplay_path(page) for page in pages]
-        diagnostics = [visible_netplay_diagnostics(page) for page in pages]
+        assert all(page.locator("#runtimeDiagnostics").count() == 0 for page in pages)
         time_sync = [netplay_time_sync(page) for page in pages]
         assert transports == ["rtc"] * player_count, f"expected RTC transport, got {transports}"
         assert paths == ["direct"] * player_count, f"expected direct ICE path in local test, got {paths}"
-        for peer_diagnostics in diagnostics:
-            assert "runtime multiplayer/lan" in peer_diagnostics[0], peer_diagnostics
-            assert "网络 RTC" in peer_diagnostics[1] and f"peers {player_count - 1}/{player_count - 1} ready" in peer_diagnostics[1], peer_diagnostics
-            assert "同步 F" in peer_diagnostics[2] and "gap " in peer_diagnostics[2] and "pred " in peer_diagnostics[2], peer_diagnostics
-            assert "回滚 " in peer_diagnostics[3] and "pace " in peer_diagnostics[3], peer_diagnostics
-            assert "ICE P" in peer_diagnostics[4] and "direct/udp" in peer_diagnostics[4], peer_diagnostics
         for endpoint_errors in errors:
             assert not endpoint_errors, endpoint_errors
         for state in time_sync:
             assert state and state["peers"], state
             assert abs(state["lead"] - max(state["peers"])) < 0.1, state
-        print(f"TH07MP launch: PASS room={room} difficulty={difficulty} difficulty_state={difficulty_state} frames={frames} player_status={player_status} transports={transports} paths={paths} time_sync={time_sync} diagnostics={diagnostics}")
+        print(f"TH07MP launch: PASS room={room} difficulty={difficulty} difficulty_state={difficulty_state} frames={frames} player_status={player_status} transports={transports} paths={paths} time_sync={time_sync}")
         for context in contexts:
             context.close()
         browser.close()

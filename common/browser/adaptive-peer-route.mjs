@@ -134,6 +134,10 @@ export function createAdaptivePeerRoute(options) {
     }
     function closePath(path) {
         path.closed = true;
+        path.pc.onicecandidate = path.pc.onconnectionstatechange = path.pc.ondatachannel = null;
+        for (const dc of [path.inputDc, path.controlDc]) {
+            if (dc) dc.onopen = dc.onmessage = dc.onclose = dc.onerror = null;
+        }
         try { path.pc.close(); } catch {}
         if (previous === path) previous = null;
         if (verification?.target === path) verification = null;
@@ -189,13 +193,14 @@ export function createAdaptivePeerRoute(options) {
             else if (path.localCandidates.length < 64) path.localCandidates.push(candidate);
         };
         const attach = dc => {
+            if (path.closed || !alive()) { dc.close(); return; }
             const kind = dc.label === options.tag + '-route-control' ? 'control' :
                 dc.label === options.tag + '-route-input' ? 'input' : null;
             if (!kind) { dc.close(); return; }
             path[kind + 'Dc'] = dc;
             dc.binaryType = 'arraybuffer';
             dc.onmessage = event => receive(path, kind, event.data);
-            dc.onopen = () => { path.lastProbe = -Infinity; diagnostic('standby-open'); };
+            dc.onopen = () => { if (path.closed || !alive()) return; path.lastProbe = -Infinity; diagnostic('standby-open'); };
             dc.onclose = dc.onerror = () => {
                 if (!alive() || path.closed) return;
                 pathUnavailable(path);
@@ -725,6 +730,12 @@ export function createAdaptivePeerRoute(options) {
         activeRelayMode() {
             const route = activeRoute();
             return route === 'direct' ? null : route === 'turn' ? 'turn' : 'swarm';
+        },
+        activeProbeLossPermille() {
+            if (!supported || startup || !eligible() || !ready(active)) return null;
+            const time = now();
+            const quality = stats(active, time, Math.max(switchedAt, time - policy.windowMs));
+            return quality.count ? Math.round(quality.loss * 1000) : null;
         },
         canSend(control, size = 0) {
             return open(control ? active.controlDc : active.inputDc) && (!control ||

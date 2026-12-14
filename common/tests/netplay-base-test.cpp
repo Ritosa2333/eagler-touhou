@@ -1,7 +1,6 @@
 #include <eagler/netplay/NetplaySession.hpp>
 #include <eagler/netplay/NetplayCore.hpp>
 #include <eagler/netplay/NetplayProtocol.hpp>
-#include <eagler/netplay/WebSocketTransport.hpp>
 
 #include <cassert>
 #include <cstdint>
@@ -215,23 +214,6 @@ void TestSessionGate()
     assert(gate.Apply(mismatch) == SessionPacketResult::ContractMismatch);
 }
 
-void TestNativeWebSocketStub()
-{
-#ifndef __EMSCRIPTEN__
-    WebSocketTransport transport;
-    assert(!transport.Connect("ws://127.0.0.1/unused"));
-    assert(transport.Failed());
-    assert(!transport.IsOpen());
-    assert(transport.LastError() == "WebSocket transport is only implemented for Web/Emscripten");
-
-    const std::uint8_t byte = 1;
-    assert(!transport.Send(&byte, 1));
-    std::vector<std::uint8_t> packet;
-    assert(!transport.Poll(&packet));
-    assert(transport.BufferedAmount() == 0);
-#endif
-}
-
 void TestConfirmedHoldThroughReorderedInput()
 {
     RollbackCore core;
@@ -261,7 +243,11 @@ void TestConfirmedHoldThroughReorderedInput()
     // Frame 1 matches and frame 2 was simulated exactly. The new confirmed
     // direction still changes frame 3 onward, only for the affected seat.
     assert(core.SubmitRemoteInput(1, 1, 0x10) == RemoteInputResult::RollbackRequired);
+    assert(core.TakeRollbackDepth() == 0);
+    assert(!core.RewindSimulationTo(4) && core.TakeRollbackDepth() == 0);
     assert(core.RollbackFrame() == 3 && core.RewindSimulationTo(3));
+    assert(core.TakeRollbackDepth() == 6);
+    assert(core.TakeRollbackDepth() == 0);
     for (unsigned f = 3; f <= 8; ++f)
     {
         const auto d = core.PrepareFrame(f);
@@ -275,6 +261,7 @@ void TestConfirmedHoldThroughReorderedInput()
         if (f != 5) core.SubmitRemoteInput(2, f, f < 5 ? 0x40 : 0x80);
     }
     assert(core.RollbackFrame() == 6 && core.RewindSimulationTo(6));
+    assert(core.TakeRollbackDepth() == 3);
     for (unsigned f = 6; f <= 8; ++f)
         assert(core.MarkSimulated(f, core.PrepareFrame(f)));
     for (unsigned f = 0; f <= 8; ++f)
@@ -360,6 +347,66 @@ void TestAbsoluteTouchTrajectory()
     assert(core.PrepareFrame(8).inputs[1].x == 60); // discontinuous drag
     assert(core.SubmitRemoteInput(1,8,FrameInput(0)) == RemoteInputResult::Accepted);
     assert(core.PrepareFrame(9).inputs[1].analogMode == AnalogMode::None);
+}
+
+void TestConfirmedTouchRecoveryBurst()
+{
+    // Received at tick 604 after three dropped intervals. Align frame 599 with
+    // the last history slot to exercise slot reuse during resimulation.
+    CoreConfig config;
+    config.prediction = InputPrediction::ConfirmedHold;
+    config.directTouchIsAbsolute = true;
+    config.predictableButtons = 0xf5;
+    config.directionButtons = 0xf0;
+    RollbackCore core;
+    assert(core.Reset(config));
+
+    InputPacket packet;
+    packet.senderPlayer = 1;
+    packet.playerCount = 2;
+    packet.firstInputFrame = INPUT_HISTORY_SIZE - 1;
+    packet.latestFrame = packet.firstInputFrame + 4;
+    packet.ackFrame = packet.firstInputFrame;
+    packet.inputCount = 5;
+    const float x[]{97, 98, 99, 100, -100};
+    const std::uint16_t buttons[]{65, 65, 65, 67, 64};
+    for (unsigned i = 0; i < packet.inputCount; ++i)
+    {
+        auto& sample = packet.inputs[i];
+        sample.buttons = buttons[i];
+        sample.analogMode = AnalogMode::DirectTouch;
+        sample.touchUsed = true;
+        sample.x = x[i];
+        sample.y = 89;
+    }
+
+    const auto first = packet.firstInputFrame;
+    for (unsigned f = 0; f <= packet.latestFrame; ++f)
+    {
+        assert(core.ScheduleLocalInput(f, 0));
+        if (f <= first)
+            assert(core.SubmitRemoteInput(1, f, f == first ? packet.inputs[0] : FrameInput{}) ==
+                   RemoteInputResult::Accepted);
+        const auto decision = core.PrepareFrame(f);
+        if (f > first)
+            assert(decision.predictedMask == 2 && decision.inputs[1] == packet.inputs[0]);
+        assert(core.MarkSimulated(f, decision));
+    }
+
+    std::array<FrameInput, MAX_PLAYERS> exact;
+    assert(core.ApplyInputPacket(packet));
+    assert(core.RollbackFrame() == first + 1);
+    assert(!core.ConfirmedInputs(first + 1, &exact));
+    assert(core.RewindSimulationTo(first + 1) && core.TakeRollbackDepth() == 4);
+    assert(core.AcknowledgedLocalThrough(1) == first);
+    for (unsigned i = 1; i < packet.inputCount; ++i)
+    {
+        const auto f = first + i;
+        const auto decision = core.PrepareFrame(f);
+        assert(!decision.predictedMask && core.MarkSimulated(f, decision));
+        assert(core.ConfirmedInputs(f, &exact) && exact[1] == packet.inputs[i]);
+    }
+    assert(core.ApplyInputPacket(packet) && !core.HasRollbackRequest());
 }
 
 void TestConfirmedTapPatternReturnsToHold()
@@ -471,11 +518,11 @@ int main()
     TestConfirmedHoldThroughReorderedInput();
     TestConfirmedHoldTouchSemantics();
     TestAbsoluteTouchTrajectory();
+    TestConfirmedTouchRecoveryBurst();
     TestConfirmedTapPatternReturnsToHold();
     TestConfirmedHoldIgnoresIntermediatePacketAnchors();
     TestForecastRewindCanBeSupersededAcrossPackets();
     TestSessionGate();
-    TestNativeWebSocketStub();
     std::cout << "eagler-common netplay base: PASS\n";
     return 0;
 }

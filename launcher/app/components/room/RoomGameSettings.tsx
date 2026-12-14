@@ -2,7 +2,6 @@ import {Button as UiButton} from '../../ui/controls';
 import {FieldHelp} from '../../ui/field-help';
 import {TH128_FREEZE_MOTIVATION_MULTIPLIERS,validTh128FreezeMotivationMultiplier} from '../../../src/launcher/th128-freeze-motivation.mts';
 import {defaultTh15ChapterThreshold} from "../../../src/launcher/th15-chapter-reward.mts";
-import {TH05_INITIAL_STOCK} from '../../../src/launcher/th05-initial-stock.mts';
 import type {RoomOwnerSnapshot, MultiplayerRoomService} from '../../services/multiplayer-room';
 import {useLocale} from '../../i18n';
 import {RoomChoiceGroup} from './RoomChoiceGroup';
@@ -16,6 +15,9 @@ import {RoomNameSettings} from './RoomNameField';
 export function RoomGameSettings({state, service, hidden}: {state: RoomOwnerSnapshot; service: Pick<MultiplayerRoomService, 'setRoomSettings' | 'setRoomName' | 'takeSeat'> & RoomTimingActions; hidden: boolean}) {
   const {t} = useLocale(), {room, ready, owner, config} = roomPresentation(state, t)!;
   const disabled = !ready || !owner || room.phase !== 'lobby';
+  const stock = config.initialStock;
+  const stockDisabled = disabled || !!(stock?.lockDuringChallenge && room.challengeMode);
+  const stockId = stock?.lockDuringChallenge ? 'mpPc98' : 'mpTh05';
   const privateHelp = room.visibility === 'private';
   const inGameDifficulty = config.inGameSelection && state.product !== 'th03mp';
   return <section className="mp-room-settings room-grouped-settings options-settings" id="mpRoomSettings" hidden={hidden} data-room-panel="game">
@@ -52,23 +54,18 @@ export function RoomGameSettings({state, service, hidden}: {state: RoomOwnerSnap
       </h3>
       <RoomTiming state={state} service={service}/><RoomTiming state={state} service={service} settings/>
       {state.product === 'th01mp' && <SettingsSelect id="mpTh01BallCount" label={t('room.th01BallCount')} value={room.ballCount ?? 2} disabled={disabled} onChange={event=>service.setRoomSettings({ballCount:Number(event.target.value)})}>{[1,2,3,4,6,8,9].map(value=><option key={value} value={value}>{value}</option>)}</SettingsSelect>}
-      {(state.product === 'th02mp' || state.product === 'th04mp') && <fieldset className="room-basic-fields">
-        <SettingsSelect id="mpPc98InitialSpares" label={t('room.th05InitialSpares')} value={room.initialSpares ?? 2} disabled={disabled || !!room.challengeMode} onChange={event=>service.setRoomSettings({initialSpares:Number(event.target.value)})}>{[0,1,2,3,4,5].map(value=><option key={value} value={value}>{value}</option>)}</SettingsSelect>
-        <SettingsSelect id="mpPc98InitialBombs" label={t('room.th05InitialBombs')} value={room.initialBombs ?? 2} disabled={disabled || !!room.challengeMode} onChange={event=>service.setRoomSettings({initialBombs:Number(event.target.value)})}>{[0,1,2].map(value=><option key={value} value={value}>{value}</option>)}</SettingsSelect>
+      {stock && <fieldset className="room-basic-fields">
+        <SettingsSelect id={stockId+'InitialSpares'} label={t('room.th05InitialSpares')} value={room.initialSpares ?? stock.spares}
+          disabled={stockDisabled} onChange={event => service.setRoomSettings({initialSpares:Number(event.target.value)})}>
+          {Array.from({length:stock.maxSpares+1},(_,value)=><option key={value} value={value}>{value}</option>)}
+        </SettingsSelect>
+        <SettingsSelect id={stockId+'InitialBombs'} label={t('room.th05InitialBombs')} value={room.initialBombs ?? stock.bombs}
+          disabled={stockDisabled} onChange={event => service.setRoomSettings({initialBombs:Number(event.target.value)})}>
+          {Array.from({length:stock.maxBombs+1},(_,value)=><option key={value} value={value}>{value}</option>)}
+        </SettingsSelect>
       </fieldset>}
-      {state.product === 'th19mp' && <Th19VersusSettings rules={room.th19Rules} disabled={disabled} onChange={th19Rules=>service.setRoomSettings({th19Rules})}/>}
-      {state.product === 'th05mp' &&
-        <fieldset className="room-basic-fields" aria-describedby="mpTh05InitialStockHint">
-          <SettingsSelect id="mpTh05InitialSpares" label={t('room.th05InitialSpares')} value={room.initialSpares ?? TH05_INITIAL_STOCK.spares}
-            disabled={disabled} onChange={event => service.setRoomSettings({initialSpares: Number(event.target.value)})}>
-            {[0, 1, 2, 3, 4, 5].map(value => <option key={value} value={value}>{value}</option>)}
-          </SettingsSelect>
-          <SettingsSelect id="mpTh05InitialBombs" label={t('room.th05InitialBombs')} value={room.initialBombs ?? TH05_INITIAL_STOCK.bombs}
-            disabled={disabled} onChange={event => service.setRoomSettings({initialBombs: Number(event.target.value)})}>
-            {[0, 1, 2, 3].map(value => <option key={value} value={value}>{value}</option>)}
-          </SettingsSelect>
-        </fieldset>}
-      {state.product === 'th15mp' && <div className="room-reward-field">
+      {config.versusRules && <Th19VersusSettings rules={room.th19Rules} disabled={disabled} onChange={th19Rules=>service.setRoomSettings({th19Rules})}/>}
+      {config.chapterReward && <div className="room-reward-field">
         <div className="flex min-w-0 items-center gap-1">
           <label htmlFor="mpTh15ChapterThreshold-trigger">{t('room.th15ChapterThreshold')}</label>
           <FieldHelp id="mpTh15ChapterGraze" label={t('room.th15ChapterThreshold')}>{t('room.th15ChapterGraze',{count:(room.chapterThreshold ?? defaultTh15ChapterThreshold(room.playerCount))/5000})}</FieldHelp>
@@ -92,7 +89,7 @@ export function RoomGameSettings({state, service, hidden}: {state: RoomOwnerSnap
           <OptionSwitch id={id} label={label} describedBy={hint} checked={cheat ? !!room.disableCheatMovement : !!room.challengeMode} disabled={disabled} onChange={() => service.setRoomSettings(cheat ? {disableCheatMovement:!room.disableCheatMovement} : {challengeMode:!room.challengeMode})}/>
         </div>;
       })}
-      {state.product === 'th128mp' && typeof room.randomCirnoPalette === 'boolean' &&
+      {config.randomPalette && typeof room.randomCirnoPalette === 'boolean' &&
         <div className="room-rule-field">
           <div className="flex items-center gap-1">
             <label htmlFor="mpRoomRandomCirnoPalette">{t('room.randomCirnoPalette')}</label>
@@ -130,7 +127,7 @@ export function RoomGameSettings({state, service, hidden}: {state: RoomOwnerSnap
       {state.product === 'th03mp' && <div className="room-rule-field"><div><strong>{t('room.th03SpecialFocus')}</strong></div><OptionSwitch id="mpTh03DisableFocus" label={t('room.th03SpecialFocus')} checked={room.disableFocus === false} disabled={disabled} onChange={()=>service.setRoomSettings({disableFocus:room.disableFocus === false})}/></div>}
       {state.product === 'th02mp' && <div className="room-rule-field"><div><strong>{t('room.th02DisableFocus')}</strong></div><OptionSwitch id="mpTh02DisableFocus" label={t('room.th02DisableFocus')} checked={room.disableFocus === true} disabled={disabled} onChange={()=>service.setRoomSettings({disableFocus:room.disableFocus !== true})}/></div>}
       {state.product === 'th02mp' && <div className="room-rule-field"><div><strong>{t('room.th02RapidFire')}</strong></div><OptionSwitch id="mpTh02RapidFire" label={t('room.th02RapidFire')} checked={room.rapidFire !== false} disabled={disabled} onChange={()=>service.setRoomSettings({rapidFire:room.rapidFire === false})}/></div>}
-      {state.product === 'th128mp' && room.freezeMotivationMultiplier !== undefined &&
+      {config.freezeMotivation && room.freezeMotivationMultiplier !== undefined &&
         <div className="room-rule-field">
           <div className="flex items-center gap-1">
             <label htmlFor="mpRoomFreezeMotivationMultiplier-trigger">{t('room.freezeMotivationMultiplier')}</label>

@@ -51,6 +51,7 @@ before(async () => {
   `}, bundle: true, platform: 'node', format: 'esm', jsx: 'automatic', loader: {'.png': 'dataurl', '.webp': 'dataurl', '.jpg': 'dataurl', '.svg': 'dataurl'}, outfile: resolve(work, 'actual-bundle.mjs'), logLevel: 'silent',
     define: {'import.meta.env': JSON.stringify({VITE_ACCOUNTS_ENABLED:'false'})},
     plugins: [{name: 'installed-deps-original-mts', setup(ctx) {
+      ctx.onResolve({filter: /\.\/contracts\/competition\.mjs$/}, () => ({path: resolve(project, '../common/contracts/competition.mjs')}));
       ctx.onResolve({filter: /^[^./]/}, args => ({path: args.path, external: true}));
       ctx.onResolve({filter: /^\.\.?\/.*\.mjs$/}, args => {const path = resolve(dirname(args.importer), args.path).replace(/\.mjs$/, '.mts'); if (existsSync(path)) return {path};});
     }}]};
@@ -80,9 +81,9 @@ function manifest({games = ['th06', 'th07', 'th08', 'th09', 'th10'], relay = tru
         schema: 'eagler-touhou/offline-game-pack/1',
         runtimeCompatibility: {protocol: 'eagler-touhou/1', dataLayout: `sha256-${hash}`, versionSource: 'offline-pack'},
         requiredShared: owners.PRODUCT_GAMES[id].requiredShared,
-        languages: {source: 'offline-pack', baseline: id === 'th128' ? ['lang_zh-hans'] : ['ja']},
+        languages: {source: 'offline-pack', baseline: owners.PRODUCT_GAMES[id].localLanguageOptions?.map(option => option.id) ?? ['ja']},
       }} : {}),
-      ...(id === 'th128' ? {languageOptions: [{id:'lang_zh-hans',pack:null}],languages:[]} : {}),
+      ...(owners.PRODUCT_GAMES[id].localLanguageOptions ? {languageOptions: owners.PRODUCT_GAMES[id].localLanguageOptions,languages:[]} : {}),
     }]))};
 }
 class Socket {

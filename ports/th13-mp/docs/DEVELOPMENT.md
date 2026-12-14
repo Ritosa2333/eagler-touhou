@@ -3,16 +3,17 @@
 ## 总体架构
 
 - **行为还原**：原版 th13.exe（v1.00c）经 Ghidra headless 反编译导出函数候选与调用图；还原后的 C++ 落在 `web/cpp/game/`，按子系统推进（RNG → 帧循环 → ANM VM → ECL VM → 敌/弹/道具 → 自机 → 神灵/灵界系统）。
-- **双目标同源**：同一份 C++ 编译两次——
-  1. 网页运行时：Emscripten + SDL3（`portable/build.mjs` → `web/artifacts/sdl3/`）；
-  2. WASI 无头 harness：wasi-sdk（`portable/build-harness.mjs` → `web/artifacts/wasi/`），供 oracle 对照与 CI。
+- 游戏层有三个编译目标。
+  1. Emscripten 和 SDL3 网页运行时由 `portable/build.mjs` 构建。
+  2. `portable/build-harness.mjs` 构建 WASI 无头程序，供 oracle 对照与 CI。
+  3. Windows 与 Linux 的 SDL3 宿主与网页共用联机帧推进、回滚、观战、录像和场景切换。
 - **Oracle 对照**：Unicorn 无头模拟原版 EXE（桩掉 Win32/D3D），以录像驱动逐帧导出状态池，与 harness 输出逐字段比对，首个分歧即回归定位点。原版二进制与 oracle 轨迹只在开发期使用，不进网页构建。
 - **地址锚点**：`web/cpp/rebuild/AddressMap.hpp` 登记每个子系统的原版入口，供 oracle 与回归脚本引用。
 - **呈现**：画面只在动画帧回调内提交。窗口尺寸为零时保留待提交帧，帧缓冲首次作为绘制目标绑定时检查完整性；页面带 `?glDebug=1` 时每次呈现后读取 GL 错误码。画布上下文属性集中在 `web/sdl-runtime/context-attributes.mjs`。打包入口是 `portable/build-eagler.mjs`（`build.mjs` 加 `package-eagler.mjs`）；目录型运行时的文件清单由 `package-eagler.mjs` 与产品目录的 `runtimeAssets` 共同维护，改清单时两处一起改。
 
 ## 统一容器环境
 
-全工作流在标准容器内进行（本地 podman 与 GitHub Actions 共用本目录 `container/Dockerfile`，多阶段：base → tools → dev → ci / shot）。Emscripten 端口缓存经 `EM_CACHE` 落工作区卷（`.cache/emscripten`），跨容器运行复用。
+网页和 WASI 的工作流在标准容器内进行（本地 podman 与 GitHub Actions 共用本目录 `container/Dockerfile`，多阶段：base → tools → dev → ci / shot）。Emscripten 端口缓存经 `EM_CACHE` 落工作区卷（`.cache/emscripten`），跨容器运行复用。
 
 仓库内自带 Dockerfile，克隆 monorepo 后即可直接使用（无需外部包装）：
 
@@ -35,6 +36,22 @@ make extract   # 解包 th13ogg.7z → games/th13/，生成 SHA256 清单与版�
 ```
 
 原版目录包含 `th13.exe`、`th13.dat`、`thbgmogg.dat`（OGG 音乐版）。资源提取（ECL/ANM/STD/msg dump）由 thtk 完成；dump 文本属开发期对照证据，落**工作区** `artifacts/reference/dumps/`（不入库），格式版本结论记录在 `docs/ASSETS.md`。
+
+## Windows 原生联机
+
+使用 CMake 3.27 及以上配置 `ports/th13-mp`，提供 SDL3 3.2 及以上、SDL3_ttf 和 GLES 3 SDK 路径。GLES 复用 `OpenGL::GLES3`，`TH13_GLES_ROOT` 可指定自备 SDK，库目录按实际编译器架构选择。安装 libdatachannel 与 nlohmann_json，或以 `TH13_LIBDATACHANNEL_SOURCE` 指向含依赖的 libdatachannel 源码。共用传输显式链接系统线程；安装版 SDK 若导出 OpenSSL 依赖，也需提供相应开发包。
+
+按[Windows 运行目录](../../../docs/adaptation/build.md#windows-运行目录)配置 GLES DLL 对并安装 `NativeRuntime` 组件，同时收集联网依赖。入口负责选择已链接的 GLES 驱动。资源目录放入解包的日版 1.00c 文件和原版 PCM `thbgm.dat`。
+
+`th13-mp.exe --data-dir DIR --save-dir DIR --font FILE --room JSON` 使用房间服务已分配的席位或观战身份。JSON 的 `relay` 为本局连接地址，`setup` 为房间桥生成的 22 个字，观战时同时给出 `spectator` 身份。标题界面也可按 F8 打开房间文件，F9 离开对局。观战中 F10 暂停或继续，F11 回看五秒，F12 回到直播，F7 保存当前收到的录像。启动器接入和跨机器复测待做。
+
+附加 `--replay FILE` 可打开对应房间保存的多人录像。`--room JSON` 提供录像的构建身份，回放按顺序读取全席确认输入。回放默认按 60 Hz 推进，附加 `--uncapped` 可全速验收。播放完成后输出消费帧数和末关编号。
+
+附加 `--frame-times CSV` 可导出每次显示循环的实际工作耗时，包含网络轮询、输入、模拟和同轮补帧、提交画面及音频。加载与观战时间轴操作单独标记。[Windows 实机验收](../../../archive/th13-windows-native-20261128/README.md)
+
+## Linux 原生联机
+
+从同一 `ports/th13-mp` CMake 入口构建，命令行参数与 Windows 相同，可执行文件名为 `th13-mp`。已用 GCC 14、SDL 3.2.10、SDL_ttf 3.2.2、Mesa llvmpipe 和安装版 libdatachannel 0.24.6 构建。资源沿用原生 PCM 路径。[构建与房间记录](../../../archive/native-platform-audit-20261130/README.md#th13-原生平台接入)
 
 ## 行为还原节奏
 
@@ -95,3 +112,9 @@ make shot CMD='node eagler-touhou/ports/th13/tools/shot-frames.mjs'
 双会话确定性自检 → 合成 `side-by-side.png`。量测与阈值判定：
 `python3 scripts/visual_diff.py --golden artifacts/reference/golden --ours <移植帧目录>`
 （帧文件需按 `frame_%06d.png` 命名，驱动产物改名复制即可）。
+
+## 普通版修改同步
+
+目录来源和接收方式见[普通版与多人版同步](../../../docs/adaptation/port-sync.md)。多人构建固定 `TH13_MULTIPLAYER=1`，thprac 接入在普通目录维护。
+
+原生音频遵循[共用设备回调与生命周期](../../../docs/architecture/native-platforms.md#音频设备的线程与生命周期)。

@@ -1,0 +1,25 @@
+{
+  "rows": 39114,
+  "state_fields": [
+    "stage",
+    "replay_frame",
+    "stage_frame",
+    "score",
+    "rng",
+    "rng_calls"
+  ],
+  "matches_prior_android": true,
+  "last": {
+    "stage": "7",
+    "replay_frame": "0",
+    "stage_frame": "39112",
+    "score": "864641590",
+    "rng": "22639",
+    "rng_calls": "85466"
+  },
+  "reference_frames_sha256": "1518bfa104c89e23d7b0905f473641e4b170c16bfe87d6cee9b889b817c28ead",
+  "frames_sha256": "693eacb711b46f8553d3c9b50fc50f1a6dea307b80fa7ecd2b3fb8a0a34a244f",
+  "apk_sha256": "c6026acdd752410f31276b1861aeb792786f359929fc40cefed369fb352e19e2",
+  "reference_archive": "archive/touch-controls-20261206/android-frame-times.zip",
+  "reference_entry": "replay-unified-extra/frames.csv"
+}

@@ -1,0 +1,367 @@
+--- a/common/android/AndroidFramePacing.cpp
++++ b/common/android/AndroidFramePacing.cpp
+@@ -3,6 +3,9 @@
+ #include <eagler/presentation/SdlPresentationPacer.hpp>
+ #include <SDL3/SDL.h>
+ #include <utility>
++#ifdef __ANDROID__
++#include <jni.h>
++#endif
+ 
+ #ifdef EAGLER_ANDROID_SWAPPY
+ #include <swappy/swappyGL.h>
+@@ -101,7 +104,32 @@
+ std::uint64_t AndroidFramePacing::WaitNanoseconds() const{return state_->wait_ns;}
+ #else
+ struct AndroidFramePacing::State {};
+-std::unique_ptr<AndroidFramePacing> AndroidFramePacing::Create(SDL_Window*,bool){return {};}
++std::unique_ptr<AndroidFramePacing> AndroidFramePacing::Create(SDL_Window* window,bool){
++#ifdef __ANDROID__
++    auto* env=static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
++    const auto activity=static_cast<jobject>(SDL_GetAndroidActivity());
++    int mode=0,rate=0;bool light=false;
++    if(env&&activity) {
++        const auto cls=env->GetObjectClass(activity);
++        const auto select=env->GetMethodID(cls,"pacingExperimentMode","()I");
++        if(select)mode=env->CallIntMethod(activity,select);
++        if(env->ExceptionCheck())env->ExceptionClear();
++        const auto target=env->GetMethodID(cls,"pacingExperimentTargetHz","()I");
++        if(target)rate=env->CallIntMethod(activity,target);
++        if(env->ExceptionCheck())env->ExceptionClear();
++        const auto tracing=env->GetMethodID(cls,"pacingExperimentLightTrace","()Z");
++        if(tracing)light=env->CallBooleanMethod(activity,tracing);
++        if(env->ExceptionCheck())env->ExceptionClear();
++        env->DeleteLocalRef(cls);env->DeleteLocalRef(activity);
++    }
++    if(!SDL_SetNumberProperty(SDL_GetWindowProperties(window),"eagler.experiment.pacing_mode",mode)
++       ||!SDL_SetNumberProperty(SDL_GetWindowProperties(window),"eagler.experiment.panel_hz",rate))
++        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot set pacing experiment properties");
++    SDL_SetBooleanProperty(SDL_GetWindowProperties(window),"eagler.experiment.light_trace",light);
++    SDL_Log("Android pacing experiment: mode=%d; panel_hz=%d; Swappy=off; swap_interval=0",mode,rate);
++#endif
++    return {};
++}
+ bool AndroidFramePacing::Swap(){return SDL_SetError("Swappy is not configured");}
+ void AndroidFramePacing::SetTrace(AndroidPresentTrace*){}
+ std::uint64_t AndroidFramePacing::WaitNanoseconds() const{return 0;}
+--- a/common/include/eagler/presentation/SdlPresentationPacer.hpp
++++ b/common/include/eagler/presentation/SdlPresentationPacer.hpp
+@@ -5,6 +5,11 @@
+ 
+ #include <algorithm>
+ #include <cmath>
++#ifdef __ANDROID__
++#include <EGL/egl.h>
++#include <EGL/eglext.h>
++#include <time.h>
++#endif
+ 
+ namespace eagler::presentation {
+ 
+@@ -19,8 +24,17 @@
+     SdlPresentationPacer(SDL_Window* window, bool limitTo60):window_(window)
+     {
+         const auto* display = limitTo60 ? nullptr : SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window));
+-        const float rate = display && display->refresh_rate > 60.0f
++        float rate = display && display->refresh_rate > 60.0f
+             ? std::min(display->refresh_rate, 240.0f) : 60.0f;
++#ifdef __ANDROID__
++        mode_=int(SDL_GetNumberProperty(SDL_GetWindowProperties(window),"eagler.experiment.pacing_mode",0));
++        const auto panel=SDL_GetNumberProperty(SDL_GetWindowProperties(window),"eagler.experiment.panel_hz",0);
++        if(mode_>0&&panel>=60)rate=float(panel);
++        if(mode_>=3&&mode_<=7)rate*=2;
++        if(mode_==8)rate*=3;
++        if(mode_==9)rate*=4;
++        SDL_Log("Native pacing experiment: mode=%d; callback_hz=%.3f; limit60=%d; compensated=%d",mode_,double(rate),int(limitTo60),int(mode_>0&&mode_!=6&&mode_!=7&&mode_<10));
++#endif
+         interval_ = static_cast<Uint64>(std::ceil(double(SDL_NS_PER_SECOND) / rate));
+     }
+ 
+@@ -28,6 +42,19 @@
+     {
+         if(SwapPacesFrames(window_)){next_=0;return;}
+         const auto now = SDL_GetTicksNS();
++#ifdef __ANDROID__
++        if(mode_>=10&&mode_<=16&&WaitDeadline())return;
++        if(mode_>0&&mode_!=6&&mode_!=7&&mode_<10) {
++            if(!last_wake_||now-last_wake_>SDL_NS_PER_SECOND/4){last_wake_=now;sleep_error_=0;return;}
++            const double excess=double(interval_)-double(now-last_wake_);
++            const double wait=std::max(0.0,excess+sleep_error_);
++            if(wait>0)SDL_DelayPrecise(Uint64(wait));
++            const auto after=SDL_GetTicksNS();
++            sleep_error_=std::max(sleep_error_+excess-double(after-now),-double(SDL_NS_PER_SECOND)/30.0);
++            last_wake_=after;
++            return;
++        }
++#endif
+         if (now < next_) SDL_DelayPrecise(next_ - now);
+         next_ = SDL_GetTicksNS() + interval_;
+     }
+@@ -36,6 +63,69 @@
+     SDL_Window* window_;
+     Uint64 interval_;
+     Uint64 next_ = 0;
++#ifdef __ANDROID__
++    int mode_=0;
++    Uint64 last_wake_=0;
++    double sleep_error_=0;
++    EGLnsecsANDROID last_target_=0;
++    EGLSurface deadline_surface_=EGL_NO_SURFACE;
++    bool deadline_logged_=false,deadline_failed_=false;
++    bool WaitDeadline() {
++        if(deadline_failed_)return false;
++        static const auto query=reinterpret_cast<PFNEGLGETCOMPOSITORTIMINGANDROIDPROC>(SDL_EGL_GetProcAddress("eglGetCompositorTimingANDROID"));
++        static const auto surface=reinterpret_cast<PFNEGLGETCURRENTSURFACEPROC>(SDL_EGL_GetProcAddress("eglGetCurrentSurface"));
++        const EGLint names[]={EGL_COMPOSITE_DEADLINE_ANDROID,EGL_COMPOSITE_INTERVAL_ANDROID,EGL_COMPOSITE_TO_PRESENT_LATENCY_ANDROID};
++        EGLnsecsANDROID values[3]{};
++        const auto display=reinterpret_cast<EGLDisplay>(SDL_EGL_GetCurrentDisplay());
++        const auto draw_surface=surface?surface(EGL_DRAW):EGL_NO_SURFACE;
++        if(draw_surface==EGL_NO_SURFACE) {
++            deadline_surface_=EGL_NO_SURFACE;last_target_=0;SDL_Delay(10);return true;
++        }
++        if(draw_surface!=deadline_surface_) {
++            static const auto attrib=reinterpret_cast<PFNEGLSURFACEATTRIBPROC>(SDL_EGL_GetProcAddress("eglSurfaceAttrib"));
++            if(!attrib||!attrib(display,draw_surface,EGL_TIMESTAMPS_ANDROID,EGL_TRUE)) {
++                SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Compositor deadline experiment failed: cannot enable surface timing");
++                deadline_failed_=true;return false;
++            }
++            deadline_surface_=draw_surface;last_target_=0;
++        }
++        bool timing_ready=query&&surface&&query(display,draw_surface,3,names,values);
++        if(!timing_ready&&query&&surface) {
++            static const auto error=reinterpret_cast<PFNEGLGETERRORPROC>(SDL_EGL_GetProcAddress("eglGetError"));
++            static const auto attrib=reinterpret_cast<PFNEGLSURFACEATTRIBPROC>(SDL_EGL_GetProcAddress("eglSurfaceAttrib"));
++            // Android may reuse an EGL surface handle after background teardown.
++            // Restore this surface's timing state once before rejecting the API.
++            if(error&&error()==EGL_BAD_SURFACE&&attrib&&attrib(display,draw_surface,EGL_TIMESTAMPS_ANDROID,EGL_TRUE)) {
++                timing_ready=query(display,draw_surface,3,names,values);
++                if(timing_ready){last_target_=0;SDL_Log("Compositor deadline experiment: restored surface timing");}
++            }
++        }
++        if(!timing_ready) {
++            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Compositor deadline experiment failed: timing query unavailable");
++            deadline_failed_=true;return false;
++        }
++        timespec stamp{};clock_gettime(CLOCK_MONOTONIC,&stamp);
++        const EGLnsecsANDROID now=EGLnsecsANDROID(stamp.tv_sec)*1000000000LL+stamp.tv_nsec;
++        const auto period=values[1];
++        if(period<4000000||period>40000000||values[0]<now-period*4||values[0]>now+period*4) {
++            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Compositor deadline experiment failed: invalid clock");
++            deadline_failed_=true;return false;
++        }
++        const EGLnsecsANDROID margin=((mode_==13||mode_==15)?period*95/100:mode_==14?period*99/100:mode_==10?8000000:mode_==11?12000000:15000000);
++        auto target=values[0]-margin;
++        while(target<last_target_+period/2||target<now-period)target+=period;
++        if(target-now>period*2) {
++            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Compositor deadline experiment failed: invalid wait");
++            deadline_failed_=true;return false;
++        }
++        if(!deadline_logged_) {
++            SDL_Log("Compositor deadline experiment: period_ns=%lld; margin_ns=%lld; to_present_ns=%lld; swap_interval=0",(long long)period,(long long)margin,(long long)values[2]);
++            deadline_logged_=true;
++        }
++        if(target>now)SDL_DelayPrecise(Uint64(target-now));last_target_=target;
++        return true;
++    }
++#endif
+ };
+ 
+ } // namespace eagler::presentation
+--- a/ports/th10/portable/sdl/Renderer.cpp
++++ b/ports/th10/portable/sdl/Renderer.cpp
+@@ -2,6 +2,9 @@
+ #include "Renderer.hpp"
+ #ifdef __ANDROID__
+ #include <eagler/presentation/SdlGameViewport.hpp>
++#include <EGL/egl.h>
++#include <EGL/eglext.h>
++#include <time.h>
+ #endif
+ #ifdef EAGLER_NATIVE_TOUCH
+ #include <eagler/input/NativeTouch.hpp>
+@@ -34,6 +37,20 @@
+ namespace touhou::sdl {
+ namespace {
+ Renderer* active=nullptr;
++#ifdef __ANDROID__
++bool experiment_present_now(SDL_Window* window) {
++ const auto mode=SDL_GetNumberProperty(SDL_GetWindowProperties(window),"eagler.experiment.pacing_mode",0);
++ if(mode!=5&&mode!=7)return true;
++ static const auto set_time=reinterpret_cast<PFNEGLPRESENTATIONTIMEANDROIDPROC>(SDL_EGL_GetProcAddress("eglPresentationTimeANDROID"));
++ static const auto get_surface=reinterpret_cast<PFNEGLGETCURRENTSURFACEPROC>(SDL_EGL_GetProcAddress("eglGetCurrentSurface"));
++ if(!set_time||!get_surface)return SDL_SetError("Presentation-time experiment unavailable");
++ timespec value{};clock_gettime(CLOCK_MONOTONIC,&value);
++ const EGLnsecsANDROID now=EGLnsecsANDROID(value.tv_sec)*1000000000LL+value.tv_nsec;
++ if(!set_time(reinterpret_cast<EGLDisplay>(SDL_EGL_GetCurrentDisplay()),get_surface(EGL_DRAW),now))
++     return SDL_SetError("Presentation-time experiment failed");
++ return true;
++}
++#endif
+ // One SDL GL context is active per Wasm module. Cache only states owned here;
+ // clear() also updates the write masks so a later draw restores them correctly.
+ struct DrawStateCache {
+@@ -358,7 +375,7 @@
+  if(frame_pacing)swapped=frame_pacing->Swap();
+  else{
+   if(present_trace)present_trace->before_swap();
+-  swapped=SDL_GL_SwapWindow(window);
++  swapped=experiment_present_now(window)&&SDL_GL_SwapWindow(window);
+   if(present_trace)present_trace->after_swap(swapped);
+  }
+ #else
+--- a/ports/th10/desktop/Main.cpp
++++ b/ports/th10/desktop/Main.cpp
+@@ -390,7 +390,7 @@
+         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot configure frame pacing: %s",SDL_GetError());
+         sdl_game_close();SDL_Quit();return 1;
+     }
+-    if(!options.frame_times.empty()) {
++    if(!options.frame_times.empty()&&!SDL_GetBooleanProperty(SDL_GetWindowProperties(SDL_GL_GetCurrentWindow()),"eagler.experiment.light_trace",false)) {
+         auto path=options.frame_times;path+=".present.csv";
+         if(eagler::io::OutputAliasesInput(path,{options.replay,options.archive,options.content/"game/th10.dat"})) {
+             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Presentation trace refers to an input file");
+@@ -409,7 +409,15 @@
+         std::vector<FrameSample> times;
+         if(!options.frame_times.empty())times.reserve(160000);
+         Uint64 previous=0;
++#ifdef __ANDROID__
++        const bool retry_unpresented=SDL_GetNumberProperty(SDL_GetWindowProperties(SDL_GL_GetCurrentWindow()),"eagler.experiment.pacing_mode",0)==2;
++        bool unpresented=false;
++#endif
+         while(!stopping){
++#ifdef __ANDROID__
++            if(retry_unpresented&&unpresented&&!android_lifecycle.paused)SDL_DelayNS(100000);
++            else
++#endif
+             pacer.Wait();
+ #ifdef __ANDROID__
+             if(!pump_android_lifecycle()){exit_code=1;break;}
+@@ -439,6 +447,9 @@
+                 previous=before;
+                 if(times.size()==1000000)SDL_Log("Frame recording reached its sample limit");
+             }
++#ifdef __ANDROID__
++            unpresented=sdl_stats()->presentations==presented_before;
++#endif
+             if(!graphics_ok()){exit_code=1;break;}
+             if(!alive)break;
+ #ifdef __ANDROID__
+--- a/native/android/app/src/main/java/com/touhouonline/touhouonline/GameActivity.java
++++ b/native/android/app/src/main/java/com/touhouonline/touhouonline/GameActivity.java
+@@ -50,6 +50,29 @@
+         getWindow().setAttributes(attributes);
+         android.util.Log.i("NativeGame","Requested presentation rate " + presentationRate);
+     }
++    @Keep public int pacingExperimentMode(){
++        String mode=getIntent().getStringExtra("pacingMode");
++        if(mode==null)return 15;
++        if("compensated".equals(mode))return 1;
++        if("compensated-retry".equals(mode))return 2;
++        if("callback2x".equals(mode))return 3;
++        if("render2x".equals(mode))return 4;
++        if("render2x-now".equals(mode))return 5;
++        if("render2x-relative".equals(mode))return 6;
++        if("render2x-relative-now".equals(mode))return 7;
++        if("render3x".equals(mode))return 8;
++        if("render4x".equals(mode))return 9;
++        if("deadline8".equals(mode))return 10;
++        if("deadline12".equals(mode))return 11;
++        if("deadline15".equals(mode))return 12;
++        if("deadline95".equals(mode))return 13;
++        if("deadline99".equals(mode))return 14;
++        if("deadline95-draw".equals(mode))return 15;
++        if("deadline15-draw".equals(mode))return 16;
++        return 0;
++    }
++    @Keep public boolean pacingExperimentLightTrace(){return getIntent().getBooleanExtra("lightCapture",false);}
++    @Keep public int pacingExperimentTargetHz(){return Math.round(presentationRate);}
+     @Keep public void touchPreferences(int music,int effects,boolean fire){
+         final JSONObject values=new JSONObject();
+         try { values.put("bgmVolume",music).put("sfxVolume",effects).put("fireEnabled",fire); }
+@@ -71,6 +94,7 @@
+             launch=new JSONObject(getIntent().getStringExtra("launch"));
+             if(!"th10".equals(launch.getString("game")))throw new IllegalArgumentException("Unsupported game");
+             preferenceFile=new File(launch.getString("uiState"));
++            if(getIntent().hasExtra("pacingMode")||pacingExperimentMode()==15)setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+             configurePresentationRate();
+         }
+         catch (Exception error) { throw new IllegalArgumentException("Missing session preferences",error); }
+@@ -98,7 +122,7 @@
+                 "--touch-config", launch.getString("touchConfig"),
+                 "--thprac-locale", launch.optString("locale", "zh-CN").startsWith("ja") ? "ja" : launch.optString("locale").startsWith("en") ? "en" : "chs");
+             if(preferences.optBoolean("alwaysHitbox",false))args.add("--always-hitbox");
+-            if(preferences.optBoolean("frameLimit60Enabled",true) && !unpaced)args.add("--limit-presentation-to-60");
++            if(preferences.optBoolean("frameLimit60Enabled",true) && !unpaced && !(pacingExperimentMode()>=4&&pacingExperimentMode()<=9))args.add("--limit-presentation-to-60");
+             if (!preferences.optBoolean("thpracEnabled", true)) args.add("--no-thprac");
+             if ("none".equals(preferences.optString("music"))) args.add("--no-music");
+             if (!launch.isNull("replayPath")) {
+--- a/native/android/app/src/androidTest/java/com/touhouonline/touhouonline/NativeGameDiagnostics.java
++++ b/native/android/app/src/androidTest/java/com/touhouonline/touhouonline/NativeGameDiagnostics.java
+@@ -55,6 +55,8 @@
+                     if(intent.getComponent()!=null&&(APP+".GameActivity").equals(intent.getComponent().getClassName())){
+                         try{
+                             JSONObject snapshot=new JSONObject(intent.getStringExtra("launch"));
++                            intent.putExtra("pacingMode",arguments.getString("pacingMode","baseline"));
++                            intent.putExtra("lightCapture",Boolean.parseBoolean(arguments.getString("lightCapture","false")));
+                             String limit60=arguments.getString("limit60");
+                             if(limit60!=null)snapshot.getJSONObject("preferences").put("frameLimit60Enabled",Boolean.parseBoolean(limit60));
+                             String replayName=arguments.getString("replayName");
+@@ -64,7 +66,7 @@
+                                 if(!replay.isFile())throw new IllegalArgumentException("Import the replay through the launcher first");
+                                 snapshot.put("replayPath",replay.getPath());
+                             }
+-                            JSONObject diagnostics=new JSONObject().put("frameTimes",true)
++                            JSONObject diagnostics=new JSONObject().put("frameTimes",Boolean.parseBoolean(arguments.getString("frameTimes","true")))
+                                 .put("unpacedReplay",Boolean.parseBoolean(arguments.getString("unpacedReplay","false")));
+                             String stage=arguments.getString("stage");
+                             if(stage!=null)diagnostics.put("replayStage",Integer.parseInt(stage));
+@@ -97,7 +99,7 @@
+                 if(running&&gamePid()==0){
+                     File root=new File(target.getFilesDir(),"native-runtime/shared");
+                     File capture=new File(target.getFilesDir(),"th10-frame-times.csv");
+-                    if(!capture.isFile())throw new IllegalStateException("Game exited without a frame capture");
++                    if(Boolean.parseBoolean(arguments.getString("frameTimes","true"))&&!capture.isFile())throw new IllegalStateException("Game exited without a frame capture");
+                     copy(capture,"frames-"+seen+".csv");
+                     copy(new File(capture.getPath()+".present.csv"),"present-"+seen+".csv");
+                     copy(new File(root,"touch-session.json"),"touch-"+seen+".json");
+--- a/ports/th10/web/cpp/sdl/ApplicationHost.cpp
++++ b/ports/th10/web/cpp/sdl/ApplicationHost.cpp
+@@ -110,18 +110,23 @@
+     // a late/early callback's CPU work moving the next deadline across a VSync.
+     // Match TH08: locked presentation uses the authored fixed-tick draw, with
+     // no extra interpolated draws. Keep logic/input and audio cadence intact.
+-    const bool limit60=th10_limit_presentation_to_60()!=0;
+-    const bool presentation_ready=interpolation_ready()&&!limit60,fast=touhou::sdl::PresentationCadence::fast_sample(delta);if(presentation_ready)presentation.advance(delta);else presentation.reset();if(!presentation.high_refresh||!fast)presentation_primed=false;
++    bool native_deadline_sampling=false;
++#ifdef __ANDROID__
++    const auto pacing_mode=SDL_GetNumberProperty(SDL_GetWindowProperties(SDL_GL_GetCurrentWindow()),"eagler.experiment.pacing_mode",0);
++    native_deadline_sampling=pacing_mode==15||pacing_mode==16;
++#endif
++    const bool limit60=th10_limit_presentation_to_60()!=0&&!native_deadline_sampling;
++    const bool presentation_ready=interpolation_ready()&&!limit60,fast=touhou::sdl::PresentationCadence::fast_sample(delta);if(presentation_ready)presentation.advance(delta);else presentation.reset();if(!presentation_ready||!native_deadline_sampling&&(!presentation.high_refresh||!fast))presentation_primed=false;
+     unsigned ticks=cadence.advance(delta);int result=0;sdl_defer(1);
+ #ifdef TH_ENABLE_THPRAC
+     const double period=th10::browser::ThpracUi::simulation_interval(*application);
+     if(period!=practice_cadence.period){practice_cadence.period=period;practice_cadence.reset();}
+-    if(std::abs(period-1./60.)>1e-12){ticks=practice_cadence.advance(delta);presentation.reset();presentation_primed=false;}
++    if(std::abs(period-1./60.)>1e-12){ticks=practice_cadence.advance(delta);presentation.reset();presentation_primed=false;native_deadline_sampling=false;}
+     else practice_cadence.reset();
+ #endif
+     const bool tick_due=ticks!=0;
+     for(unsigned tick=0;tick<ticks&&!result;++tick){sdl_native_input(application);result=application->step(true);}
+-    const bool high=presentation.high_refresh&&interpolation_ready();if(high&&fast&&!presentation_primed&&tick_due)presentation_primed=true;const bool interpolate=high&&fast&&presentation_primed;float frame_alpha=1.0f;
++    const bool high=(presentation.high_refresh||native_deadline_sampling)&&interpolation_ready();if(high&&(fast||native_deadline_sampling)&&!presentation_primed&&tick_due)presentation_primed=true;const bool interpolate=high&&(fast||native_deadline_sampling)&&presentation_primed;float frame_alpha=1.0f;
+     sdl_defer(0);bool presented=false;
+     if(!result&&high){const bool frozen=application->world&&application->world->actors.session&&(application->world->actors.session->session_flags&0x74);frame_alpha=interpolate?eagler::presentation::ExtrapolationWeight(cadence.interpolation_alpha()):1.0f;presented=application->presentation_draw(frame_alpha,interpolate,!frozen);}else presented=sdl_commit()!=0;
+     if(presented&&application)application->presentation_frame();
+--- a/common/include/eagler/presentation/AndroidPresentTrace.hpp
++++ b/common/include/eagler/presentation/AndroidPresentTrace.hpp
+@@ -148,7 +148,7 @@
+         rows_[active_].tick=tick;
+         rows_[active_].gameplay=gameplay;
+         active_=no_row;
+-        if(rows_.size()>=30000||now()-start_>=120000000000ULL)finish("limit");
++        if(rows_.size()>=30000||now()-start_>=300000000000ULL)finish("limit");
+     }
+     void finish(const char* reason="close") {
+         if(finished_)return;

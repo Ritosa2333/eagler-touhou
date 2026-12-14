@@ -1,4 +1,7 @@
-file(READ "${SOURCE}" CONTENT)
+get_filename_component(SOURCE_DIR "${SOURCE}" DIRECTORY)
+file(READ "${SOURCE_DIR}/BrowserPeerBridge.inc" BRIDGE)
+file(READ "${SOURCE}" TRANSPORT)
+set(CONTENT "${BRIDGE}\n${TRANSPORT}")
 
 foreach(REQUIRED IN ITEMS
     "EM_JS(int, eagler_peer_send_repair_to"

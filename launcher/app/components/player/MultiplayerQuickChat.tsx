@@ -8,7 +8,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 import type { QuickChatPhrase } from '../../../src/contracts/multiplayer-quick-chat.mts';
-import type { MultiplayerQuickChatModel, QuickChatEntry } from '../../../src/launcher/multiplayer-quick-chat-model.mts';
+import type { MultiplayerQuickChatModel, QuickChatEntry } from '../../../../common/browser/multiplayer-quick-chat-model.mts';
 import { useLocale } from '../../i18n';
 import type { DecisionStore } from '../../models/decisions';
 import { animateUiFrames, type SurfaceAnimation } from '../../ui/surface-motion';
@@ -128,7 +128,7 @@ export function MultiplayerQuickChat({ model, iconUrl, decisions }: {
       detach();
       before.current = null;
     };
-  }, [model, context?.inRoom, isReduced]);
+  }, [model, context?.inRoom, context?.runtimeHud, isReduced]);
   useLayoutEffect(() => {
     const element = log.current;
     if (!element) return;
@@ -161,6 +161,7 @@ export function MultiplayerQuickChat({ model, iconUrl, decisions }: {
       if (animation) moves.current.set(row, animation);
     }
   }, [state, isReduced]);
+  if (context?.runtimeHud) return null;
   const label = (phrase: QuickChatPhrase) => (context?.language === 'en' ? phrase.en : phrase.zh);
   const section = (
     <section

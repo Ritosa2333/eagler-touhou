@@ -52,7 +52,7 @@ const engineSources=['AnmVm','AnmInterpreter','AnmVariables','AnmFile','Timer','
 for(const [name,sources] of [
   ['subpixel-check',['portable/subpixel-check.cpp',...gameSources]],
   ['anm-dense-engine',['tests/anm-dense-engine-benchmark.cpp',...gameSources,...engineSources,
-    '../../common/src/netplay/RollbackJournal.cpp']],
+    '../../common/core/netplay/RollbackJournal.cpp']],
 ]){
   const wasm=resolve(out,name+'.wasm');
   execFileSync(compiler,[...linkFlags,...sources.map(source=>compile(source)),observerStub,softfloat,'-o',wasm],

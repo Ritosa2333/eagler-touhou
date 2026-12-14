@@ -38,7 +38,6 @@ def main():
     parser.add_argument('--common', type=Path, default=os.environ.get('EAGLER_COMMON', repo.parents[1] / 'common'))
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--jobs', type=int, choices=range(1, 17), default=3)
-    parser.add_argument('--single-threaded', action='store_true', help='Build the single-threaded core used by the browser')
     args = parser.parse_args()
     sdk = args.emsdk.resolve()
     compiler = sdk / 'upstream/emscripten/emcc.py'
@@ -59,11 +58,6 @@ def main():
     sources = [portable / 'Renderer.cpp', *sorted((cpp / 'game').glob('*.cpp'), key=lambda p: p.name),
                *sorted((cpp / 'sdl').glob('*.cpp'), key=lambda p: p.name)]
     flags = profile['flags'][:]
-    if args.single_threaded:
-        threaded = {'-pthread', '-DTH14_CPP_BOOT_WORKER=1', '-DTH14_CPP_STAGE_WORKER=1',
-                    '-DTH14_CPP_STAGE_DECODE=1', '-DTH14_CPP_STAGE_RESOURCE_HANDSHAKE=1',
-                    '-DTH14_SHARED_SCENE_COPY=1', '-DTH14_STAGE_RESTORE_DELIVERY=1'}
-        flags = [flag for flag in flags if flag not in threaded]
     common = args.common.resolve()
     imgui = common / 'third_party/imgui'
     shared = common / 'include'
@@ -74,15 +68,29 @@ def main():
     tracked = set(source for source in sources if source.is_relative_to(repo))
     common_files = [*sorted(imgui.glob('*.h')), *sorted(imgui.glob('*.inl')), *sorted(imgui.glob('*.cpp')),
                     *sorted((shared / 'eagler/thprac').glob('Practice*')),
-                    shared / 'eagler/input/DialogueGesture.hpp',
+                    shared / 'eagler/wasm/Export.hpp', shared / 'eagler/input/DialogueGesture.hpp',
                     shared / 'eagler/input/BrowserGamepad.hpp',
                     common / 'browser/browser-gamepad-input.hpp',
                     shared / 'eagler/input/LocalPlayerCue.hpp',
                     shared / 'eagler/gameplay/CooperativeRules.hpp']
-    netplay = ('BrowserPeerTransport', 'InputReplay', 'NetplayCore', 'NetplayProtocol',
-               'NetplaySession', 'SessionChannel', 'WebSocketTransport')
+    # Use the same files, generated phrases and compiler flags as the JS builds.
+    hud = json.loads(subprocess.check_output([
+        'node', '--input-type=module', '-e',
+        "import {webRoomHudBuild} from './tools/web-room-hud.mjs';"
+        "const hud=webRoomHudBuild(process.cwd(),process.argv[1]);"
+        "hud.generate();console.log(JSON.stringify(hud));", str(output)
+    ], cwd=common, encoding='utf8'))
+    sources += [Path(name) for name in hud['sources']]
+    flags += hud['flags']
+    common_files += [Path(name) for name in hud['inputs']]
+    for directory in (shared / 'eagler/overlay', common / 'src/overlay', imgui / 'backends'):
+        common_files += sorted(p for p in directory.iterdir() if p.suffix in {'.hpp', '.inc', '.h'})
+    netplay = ('InputReplay', 'NetplayCore', 'NetplayProtocol',
+               'NetplaySession', 'SessionChannel')
     sources += sorted((cpp / 'multiplayer').glob('*.cpp'))
-    sources += [common / 'src/netplay' / (name + '.cpp') for name in netplay]
+    sources.append(common / 'platform/web/netplay/BrowserPeerTransport.cpp')
+    common_files.append(common / 'platform/web/netplay/BrowserPeerBridge.inc')
+    sources += [common / 'core/netplay' / (name + '.cpp') for name in netplay]
     tracked.update(p for p in sources if p.is_relative_to(repo))
     common_files += [p for p in sources if p.is_relative_to(common)]
     common_files += sorted((shared / 'eagler/netplay').glob('*.hpp'))
@@ -108,9 +116,6 @@ def main():
 
     link_flags = [str(portable / 'Th14WebGpuLibrary.js') if f == 'portable/sdl/Th14WebGpuLibrary.js' else f
                   for f in profile['linkFlags']]
-    if args.single_threaded:
-        link_flags = [flag for flag in link_flags
-                      if not flag.startswith('-sPTHREAD_') and flag != '-sALLOW_BLOCKING_ON_MAIN_THREAD=1']
     link_flags += ['-lwebsocket.js']
     names = ('room_open', 'room_frame', 'room_finished', 'room_close', 'room_rollback',
              'room_preview', 'room_preview_ready', 'room_return',

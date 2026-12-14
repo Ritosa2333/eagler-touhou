@@ -1,3 +1,4 @@
+#include <cstring>
 #include "EnemyManager.hpp"
 #include "Player.hpp"
 namespace th10 {
@@ -11,7 +12,7 @@ void EnemyState::construct() noexcept {
 // the emitter defaults. The script stack bytes and difficulty upper bytes stay.
 void Enemy::initialize(EclProgram& program,const char* subroutine,const float* rate,void* type_table) noexcept {
     script.construct(type_table);
-    __builtin_memset(&state,0,sizeof(state));script.initialize_context();state.script_owner=&script;
+    std::memset(&state,0,sizeof(state));script.initialize_context();state.script_owner=&script;
     state.hitbox=state.collision_box={24,24};state.boss_slot=-1;state.manager_node.initialize(this);state.drops.spread={32,32};
     state.lifetime={-1,0,0,rate};state.lifetime_flags=1;
     state.damage_immunity={-1,0,0,rate};state.damage_immunity_flags=1;

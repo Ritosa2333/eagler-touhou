@@ -13,6 +13,9 @@ touhou::input::TouchState multiplayer_touch_frontier{};
 bool multiplayer_touch_valid=false,rollback_network_wait=false,rollback_cpu_wait=false;
 bool rollback_transaction_advanced=false;
 u32 rollback_barrier=Netplay::INVALID_FRAME,rollback_published=0,multiplayer_touch_frame=0;
+#ifdef EAGLER_WEB_ROOM_HUD
+u32 hud_rollback_depth=0;
+#endif
 u32 rollback_restores=0,rollback_history_ticks=0,rollback_peak_depth=0;
 u32 rollback_exact_history_ticks=0;
 u32 rollback_peak_bytes=0,rollback_peak_blocks=0,rollback_revisions=0;
@@ -25,8 +28,8 @@ bool rollback_profile_enabled=false;
 std::array<double,16> rollback_profile{};
 struct RollbackTimer {
     double* value;double begin;
-    explicit RollbackTimer(double* target):value(target),begin(target?emscripten_get_now():0){}
-    ~RollbackTimer(){if(value)*value+=emscripten_get_now()-begin;}
+    explicit RollbackTimer(double* target):value(target),begin(target?platform_now_ms():0){}
+    ~RollbackTimer(){if(value)*value+=platform_now_ms()-begin;}
 };
 RollbackTimer rollback_timer(unsigned bin){return RollbackTimer(rollback_profile_enabled?&rollback_profile[bin]:nullptr);}
 bool rollback_fail(const char* message){
@@ -47,6 +50,9 @@ void rollback_release(){
     rollback_journal.Clear();rollback_frames.clear();rollback_world.reset();
     rollback_barrier=Netplay::INVALID_FRAME;rollback_published=0;
     multiplayer_touch_valid=false;rollback_network_wait=rollback_cpu_wait=false;
+#ifdef EAGLER_WEB_ROOM_HUD
+    hud_rollback_depth=0;
+#endif
     rollback_restores=rollback_history_ticks=rollback_peak_depth=0;
     rollback_exact_history_ticks=0;
     rollback_peak_bytes=rollback_peak_blocks=rollback_revisions=rollback_committed_score=0;rollback_committed_completed=false;
@@ -233,7 +239,7 @@ bool multiplayer_tick(bool forward_due=true){
         session.recording_timestamp=multiplayer_replay.Timestamp();
     }
     bool corrected=false;unsigned replayed=0;
-    const double started=rollback_callback_ms>=0?rollback_callback_ms:emscripten_get_now();
+    const double started=rollback_callback_ms>=0?rollback_callback_ms:platform_now_ms();
     for(;;){
         const auto request=netplay.RollbackFrame();
         if(request!=Netplay::INVALID_FRAME){
@@ -241,6 +247,9 @@ bool multiplayer_tick(bool forward_due=true){
             if(!rollback_restore(request)||!(restarting?netplay.RestartCorrection(request):netplay.BeginCorrection(request)))
                 return rollback_fail("TH11 correction input frontier rejected");
             rollback_barrier=Netplay::INVALID_FRAME;++rollback_restores;
+#ifdef EAGLER_WEB_ROOM_HUD
+            hud_rollback_depth=std::max(hud_rollback_depth,frontier-request);
+#endif
             rollback_peak_depth=std::max(rollback_peak_depth,frontier-request);corrected=true;
         }
         if(!netplay.Correcting())break;
@@ -252,7 +261,7 @@ bool multiplayer_tick(bool forward_due=true){
         if(netplay.NextFrame()==netplay.PredictionFrontier()){
             if(!netplay.EndCorrection())return rollback_fail("TH11 correction completion rejected");break;
         }
-        if(!multiplayer::FrameSchedule::can_replay_next(replayed,netplay.PredictionFrontier()-netplay.NextFrame(),emscripten_get_now()-started)){rollback_cpu_wait=true;return true;}
+        if(!multiplayer::FrameSchedule::can_replay_next(replayed,netplay.PredictionFrontier()-netplay.NextFrame(),platform_now_ms()-started)){rollback_cpu_wait=true;return true;}
         if(netplay.CanReplayConfirmed()){
             // Actual prefix, not just an exact current slot: no unknown input
             // before this frame may still invalidate the reconstructed world.

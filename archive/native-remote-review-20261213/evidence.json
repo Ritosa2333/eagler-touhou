@@ -1,0 +1,302 @@
+{
+  "source": {
+    "base": "9f77724b005d4a6dca3663d39690f6c439599d63",
+    "remote": "e4c2c124f2d738d5d094b0f4e8b36fa92ee485c0",
+    "local": "3799a2b53a06d006a154a890754f809cbbdae9e5",
+    "intake": "09e5d48ded45b28f91a56f4de65463ebd739fad4",
+    "review": "53a9696b38d38c00296ef4e6a7078f109ab05b3b"
+  },
+  "windowsX64": {
+    "build": "Flutter 3.50.1 Release",
+    "files": 495,
+    "bytes": 352093606,
+    "launcher": {
+      "touhouonline.exe": {
+        "bytes": 109056,
+        "sha256": "6bab9169d6546253363d86accb54b1b02fdf42c135080b63a48aae49e7226660"
+      },
+      "data/app.so": {
+        "bytes": 13599704,
+        "sha256": "8e8fbd8b08838ae08599b96fb47ede2f50ced508fab721d6edb1749057ac6b62"
+      },
+      "data/flutter_assets/assets/game_catalog.json": {
+        "bytes": 25515,
+        "sha256": "8028660ef73422b54893e74762c02a14b57df1e4240c673fce2f03eed72e9140"
+      }
+    },
+    "runtime": {
+      "th08": {
+        "entry": "bin/th08.exe",
+        "bytes": 5399665,
+        "sha256": "d1fcd8cc7b2084df644bf614926d0fcbc17301b5aa8cb4ea7cc7327defd6b2bb"
+      },
+      "th09mp": {
+        "entry": "bin/th09.exe",
+        "bytes": 10173648,
+        "sha256": "421856bf47a54ac8c30b9dc679907aa482d3d10581d5bff172e4bee659996d0b"
+      },
+      "th10": {
+        "entry": "bin/th10.exe",
+        "bytes": 4734313,
+        "sha256": "e4e7f0460354d85b873f5bde28fb898a77b0175904f1997573194ca88d626c86"
+      },
+      "th10mp": {
+        "entry": "bin/th10-mp.exe",
+        "bytes": 8090356,
+        "sha256": "e0c87d09dc81034a5af94da90868529cc0c9027a3238ba8f11dfbbcbf5cfec07"
+      },
+      "th11": {
+        "entry": "bin/th11.exe",
+        "bytes": 4482152,
+        "sha256": "618e011c00d89e0751bb32980e2cc612567604bc557864884e114608608b2088"
+      },
+      "th12": {
+        "entry": "bin/th12.exe",
+        "bytes": 16637648,
+        "sha256": "5752b11c23119226b2914626e533244175c0207857ed821caff787e4f8a478f4"
+      },
+      "th15": {
+        "entry": "bin/th15.exe",
+        "bytes": 15226079,
+        "sha256": "72641fec3c7749f19103c172bd08a2f3e51d50af7a5bcea54585136e1e0bd5b6"
+      }
+    },
+    "desktopServiceAndRestart": [
+      "RESULT th11 scope=true bgm=11 sfx=87",
+      "CFG th11 11/87",
+      "RESULT th12 scope=false bgm=87 sfx=11",
+      "CFG th12 87/11",
+      "RESULT th15 scope=true bgm=11 sfx=87",
+      "CFG th15 11/87"
+    ],
+    "argvFlags": {
+      "th11": {
+        "true": [
+          "--archive",
+          "--save",
+          "--content",
+          "--language-pack",
+          "--music-dir",
+          "--limit-presentation-to-60",
+          "--no-vsync",
+          "--thprac-locale",
+          "--touch-config"
+        ],
+        "false": [
+          "--archive",
+          "--save",
+          "--content",
+          "--no-music",
+          "--limit-presentation-to-60",
+          "--no-vsync",
+          "--thprac-locale"
+        ]
+      },
+      "th12": {
+        "true": [
+          "--archive",
+          "--save",
+          "--content",
+          "--language-pack",
+          "--music-dir",
+          "--render-scale",
+          "--full-music",
+          "--no-vsync",
+          "--thprac-locale",
+          "--touch-config"
+        ],
+        "false": [
+          "--archive",
+          "--save",
+          "--content",
+          "--no-music",
+          "--render-scale",
+          "--no-vsync",
+          "--thprac-locale"
+        ]
+      },
+      "th15": {
+        "true": [
+          "--archive",
+          "--save",
+          "--content",
+          "--language-pack",
+          "--music-dir",
+          "--render-scale",
+          "--no-vsync",
+          "--thprac-locale",
+          "--touch-config"
+        ],
+        "false": [
+          "--archive",
+          "--save",
+          "--content",
+          "--no-music",
+          "--render-scale",
+          "--no-vsync",
+          "--thprac-locale"
+        ]
+      }
+    },
+    "roomEntries": {
+      "th09mp": "3c5dd4f8b97290c8d2df6a2947f97beb179e020b1c8c57b201a9486f5ac2f150",
+      "th10mp": "1ea82b979a6f87bbdc46e3ed9b4d8c3e1ecc86c6c46637fbfff2f256c0f2dfc8"
+    },
+    "priorIntake": "9d3fa78081",
+    "firstLaunchFix": "e5f38893b",
+    "retailImportBuild": "c7dd61964e",
+    "clickThrough": {
+      "th08": {
+        "selected": "th08.dat",
+        "savedAs": "th08.data",
+        "verified": true,
+        "windows": [
+          "Touhou 08"
+        ],
+        "launcherExit": 0
+      },
+      "th09": {
+        "selected": "th09.dat",
+        "savedAs": "th09.data",
+        "verified": true,
+        "windows": [
+          "Touhou 09"
+        ],
+        "launcherExit": 0
+      },
+      "th10": {
+        "selected": "th101.dat",
+        "savedAs": "th10.data",
+        "verified": true,
+        "windows": [
+          "Touhou 10"
+        ],
+        "launcherExit": 0
+      },
+      "th11": {
+        "selected": "th11.dat",
+        "savedAs": "th11.dat",
+        "verified": true,
+        "windows": [
+          "Touhou 11"
+        ],
+        "launcherExit": 0
+      },
+      "th12": {
+        "selected": "th12.dat",
+        "savedAs": "th12.dat",
+        "verified": true,
+        "windows": [
+          "Touhou 12 - Undefined Fantastic Object",
+          "Touhou 12 - Undefined Fantastic Object"
+        ],
+        "launcherExit": 0
+      },
+      "th15": {
+        "selected": "th15.dat",
+        "savedAs": "th15.dat",
+        "verified": true,
+        "windows": [
+          "Touhou 15"
+        ],
+        "launcherExit": 0
+      }
+    },
+    "rejectedReplacements": [
+      {
+        "name": "th10.dat",
+        "bytes": 39084632,
+        "sha256": "b6843d5fb63fb5f712ecf19dfbd74c1abaea8f8cfb23c8f490aaa7dad86b2636",
+        "message": "文件大小与发布清单不符",
+        "installedArchivePreserved": true
+      },
+      {
+        "name": "th10.dat",
+        "bytes": 27696219,
+        "sha256": "ce720b14f3da31363626c1063534870415dcef24293532ad1832ccdf0be495e6",
+        "message": "游戏数据包 SHA-256 校验失败",
+        "installedArchivePreserved": true
+      }
+    ]
+  },
+  "inputs": {
+    "th12": {
+      "bytes": 31320247,
+      "sha256": "dca82df072ba51c4b74c3d41ea1cbdcb91f709ce7cfea23599ee52caa34f2d72"
+    },
+    "th11": {
+      "bytes": 26610794,
+      "sha256": "3cb521c5d420d8cbad6494d53bcdb048bcc396abf95c18fac68e38fd2d19f8e2"
+    },
+    "th15": {
+      "bytes": 77453661,
+      "sha256": "f3802e71db30f99b86d61b6e98b8325716c5cbae892547c563dded7837862ae7"
+    },
+    "th08": {
+      "bytes": 46838025,
+      "sha256": "9d7edf43b8ddd347cbb641836f6b5050745dd936f688daebbf9382ca557043bb"
+    },
+    "th09": {
+      "bytes": 88180006,
+      "sha256": "73a344a2cb7b1113831058010758f03d6d20e7710d889a95f249046fb8fa5ea0"
+    },
+    "th10": {
+      "bytes": 27696219,
+      "sha256": "1fb1d0ffe34115f563f5feb43755c0feee2315b0ac2b32e2f9e84c81e9433bea"
+    }
+  },
+  "rejectedWebContainer": {
+    "bytes": 88852083,
+    "sha256": "bedf5456e7aa7a1db673dfca410aa97f35fbefefcd08997b3d64fa62e736fcc4"
+  },
+  "checks": {
+    "nodeArchitecture": [
+      "ℹ tests 7",
+      "ℹ suites 0",
+      "ℹ pass 7",
+      "ℹ fail 0",
+      "ℹ cancelled 0",
+      "ℹ skipped 0",
+      "ℹ todo 0"
+    ],
+    "routingAndCatalog": [
+      "ℹ tests 14",
+      "ℹ suites 0",
+      "ℹ pass 14",
+      "ℹ fail 0",
+      "ℹ cancelled 0",
+      "ℹ skipped 0",
+      "ℹ todo 0"
+    ],
+    "flutterGame": "01:28 +136 ~6: All tests passed!",
+    "flutterWithProgress": "00:30 +22: All tests passed!",
+    "history": [
+      "Ran 8 tests in 104.080s",
+      "",
+      "OK"
+    ],
+    "windowsEntry": [
+      {
+        "port": "th12-mp",
+        "target": "windows-x64",
+        "validPackageReachedSdl": true,
+        "differentFileEntryRejected": true
+      },
+      {
+        "port": "th10-mp",
+        "target": "windows-x64",
+        "validPackageReachedSdl": true,
+        "differentFileEntryRejected": true
+      }
+    ],
+    "retailAliasImport": [
+      "th10.dat 39084632 rejected DataImportError.size | old SHA matches",
+      "th10.dat 27696219 rejected DataImportError.checksum | old SHA matches",
+      "00:20 +12: All tests passed!"
+    ],
+    "webCatalog": [
+      "Test Files  3 passed (3)",
+      "Tests  5 passed (5)"
+    ]
+  }
+}

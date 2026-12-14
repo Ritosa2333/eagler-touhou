@@ -4,7 +4,9 @@
 
 ## 定出适用项
 
-在[目录映射](../../launcher/config/workspace.json)、[构建配方](../../launcher/config/runtime-builds.json)和[产品目录](../../common/contracts/product-catalog.mjs)登记作品。确认程序入口、存储位置和启用的功能。然后从仓库根目录生成能力清单和本作适配表。
+在[产品目录](../../common/contracts/product-catalog.mjs)声明作品与模式能力，按[原生构建](build.md#原生构建)准备桌面运行包或 [Android 运行库](../../common/android/README.md)。核对宿主能读取的设置、资源位置和房间身份。
+
+在[目录映射](../../launcher/config/workspace.json)和[Web 构建配方](../../launcher/config/runtime-builds.json)登记源码与浏览器入口。从仓库根目录生成能力清单和本作适配表。
 
 ```sh
 npm --prefix launcher run adapter:inspect -- --game=th10
@@ -15,7 +17,9 @@ node tools/docs/new-adaptation.mjs --game=th10
 
 ## 先跑一个完整的启动流程
 
-按[启动器本地联调](../../launcher/docs/DEVELOPMENT.md)启动一作。从作品详情页安装并进入游戏，看到首个游戏画面后退出，再启动一次。分别记录使用的程序、资源和构建模式。
+从[原生启动器](../../native/README.md)的作品详情页导入资源，修改一项支持的设置，进入游戏验证实际效果。退出后重开，核对存档与设置。联机版再验开局、局内发言、正常退出和游戏进程异常后的原座位恢复。
+
+共用行为用同一份资源、输入或录像在 [Web 启动器](../../launcher/docs/DEVELOPMENT.md)复验。按平台分别记录构建、独立运行、启动器实战和恢复结果，注明使用的程序与资源。
 
 ## 逐项适配
 

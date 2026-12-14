@@ -74,6 +74,7 @@ jobs:
       with:
         bun-version-file: launcher/.bun-version
     - run: bun run install:locked
+    - run: node --test lib/native-runtime-release.test.mjs
     - uses: actions/setup-python@v7
       with:
         python-version: '3.13'
@@ -144,7 +145,15 @@ jobs:
     - run: npm run docs:check
     - run: node --test tools/docs/check.test.mjs tools/docs/render-touhou-progress.test.mjs services/edge-home/test-worker.mjs services/edge-home/test-resource-gateway.mjs launcher/tests/test-release-notes-input.mjs
     - run: node --test tools/ports/runtime-targets.test.mjs
-    - run: node --test common/tests/runtime-font-policy-test.mjs
+    - run: node --test common/tests/runtime-font-policy-test.mjs common/tests/architecture.test.mjs launcher/lib/shared-contract-sources.test.mjs
+    - name: Check game and relay integration with common
+      run: |
+        node --test tools/ports/common/*.test.mjs
+        cmake -S common -B "$RUNNER_TEMP/consumers" -DEAGLER_COMMON_BUILD_TESTS=ON
+        ctest --test-dir "$RUNNER_TEMP/consumers" --no-tests=error --output-on-failure -R '^eagler-common\.(consumers$|pc98\.)'
+    - run: node common/tools/transport-profiles.mjs --check
+    - run: node common/tools/sync-adaptive-peer-route.mjs --check
+    - run: node common/tools/sync-startup-developers.mjs --check
     - run: node --test ports/th128-mp/tests/native-overlay.test.mjs
     - run: python3 -m pip install -r services/edge-home/requirements.txt
     - run: python3 -m unittest discover -s services/edge-home -p 'test_sync.py'
@@ -175,31 +184,7 @@ jobs:
     - uses: actions/checkout@v4
       with:
         submodules: false
-        sparse-checkout: 'common
-
-          tools/build
-
-          ports/th02/web
-
-          ports/th04/web
-
-          services/relay/src
-
-          ports/th08/web/cpp/sdl
-
-          ports/th08-mp/web/cpp/sdl
-
-          ports/th10/web/cpp/sdl
-
-          ports/th10-mp/web/cpp/sdl
-
-          ports/th11/web/cpp/sdl
-
-          ports/th11-mp/web/cpp/sdl
-
-          ports/th15/web/cpp/sdl
-
-          ports/th15-mp/web/cpp/sdl'
+        sparse-checkout: common
     - uses: actions/setup-node@v4
       with:
         node-version: 22

@@ -1,3 +1,4 @@
+import {audioSource} from './pmd-source.mjs';
 import {loadPracticeResources,installPractice} from './practice-assets.js';
 import {createBrowserSoloRecorder} from './replay/external-recorder.js';
 import {restoreExternalReplayDisk} from './replay/external-codec.js';
@@ -51,9 +52,9 @@ export function createSoloAttempt({canvas,practice,settings,replay=null,standby=
       mark('disk');
       if(audioMode==='independent'){
         const music=attempt.music=new SoloMusic(text=>emit('onStatus',text));
-        music.player.pmd={tracks:extractOriginalPmd('th04',new Fat12(data)),engine:await PmdPlayer.prepare(music.context,import.meta.url)};
+        music.player.pmd={tracks:extractOriginalPmd(audioSource,new Fat12(data)),engine:await PmdPlayer.prepare(music.context,import.meta.url)};
         const fat=new Fat12(data),bridge=replay?fat.find('GENSO/WEBMUSIC.COM',{optional:true}):undefined;
-        if(!replay||bridge!==undefined&&fat.read(bridge).length===883){attempt.sfx??=await OriginalSfx.create('th04',fat);music.sfx=attempt.sfx;}
+        if(!replay||bridge!==undefined&&fat.read(bridge).length===883){attempt.sfx??=await OriginalSfx.create(audioSource,fat);music.sfx=attempt.sfx;}
         // No background audio, including boot/title commands.
         music.suspend();
         if(replay)await music.attachReplay();else await music.install(data,'GENSO');

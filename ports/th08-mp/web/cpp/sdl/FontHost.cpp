@@ -19,7 +19,7 @@ std::map<std::pair<i32,i32>,TTF_Font*> fallback_faces;
 bool started=false;
 TTF_Font* open_face(std::map<std::pair<i32,i32>,TTF_Font*>& cache,i32 height,i32 weight,const char* path){
     auto& face=cache[{height,weight}];
-    if(!face){face=TTF_OpenFont(path,float(height));if(!face)return nullptr;
+    if(!face){face=TTF_OpenFont(sdl_host_path(path).c_str(),float(height));if(!face)return nullptr;
         TTF_SetFontKerning(face,false);TTF_SetFontHinting(face,TTF_HINTING_NORMAL);if(weight>=600)TTF_SetFontStyle(face,TTF_STYLE_BOLD);}
     return face;
 }
@@ -66,8 +66,8 @@ void sdl_fonts_shutdown(){for(auto& face:faces)TTF_CloseFont(face.second);faces.
     for(auto& face:fallback_faces)TTF_CloseFont(face.second);fallback_faces.clear();
 #endif
     if(started)TTF_Quit();started=false;}
-bool BrowserRuntime::native_fonts(){std::vector<u8> bytes;if(!sdl_read_file("/fonts/cp932.bin",bytes)||!put_font(0,bytes.data(),bytes.size()))return false;
-    return sdl_read_file("/fonts/blend.bin",bytes)&&put_font(1,bytes.data(),bytes.size());}
+bool BrowserRuntime::native_fonts(){std::vector<u8> bytes;if(!RuntimeHost::ReadFile("/fonts/cp932.bin",bytes)||!put_font(0,bytes.data(),bytes.size()))return false;
+    return RuntimeHost::ReadFile("/fonts/blend.bin",bytes)&&put_font(1,bytes.data(),bytes.size());}
 u32 BrowserRuntime::native_font_steps(){
     if(warm_glyphs.empty()){std::set<u16> codes;for(u16 code=32;code<127;code++)codes.insert(code);
         const auto text=read("musiccmt.txt");const auto* p=text.data();const auto* end=p+text.size();

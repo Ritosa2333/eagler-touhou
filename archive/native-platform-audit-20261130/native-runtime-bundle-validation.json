@@ -1,0 +1,1001 @@
+{
+  "recordedAt": "2026-11-30T19:54:29.724216+00:00",
+  "mainCommit": "27c75b9c47a24e720e5ab49b55bad70bf107b5bd",
+  "scope": "Windows runtime collection for th13/th14 SP/MP; linked GLES selection in 15 Windows native renderers",
+  "sourceIdentity": {
+    "algorithm": "SHA-256 after CRLF to LF normalization",
+    "files": {
+      "ports/th08-mp/portable/sdl/Renderer.cpp": "8ee3bdbdc36c6ad8eb8e3f2f81ef1f1127f331f46ac834a1b476d407a862d88d",
+      "ports/th08/portable/sdl/Renderer.cpp": "84a9962800260e593b031ab541b763257e63206911a4e69db4f7eb025a2b8415",
+      "ports/th09/portable/sdl/Renderer.cpp": "8f91ad967bba4351a77035631300ba031bf8b2cd4d7235a4bf414410a9259163",
+      "ports/th10-mp/portable/sdl/Renderer.cpp": "47f8afa151659196797d84da9860fcec4e2943d3ad20654bc5b13e7922b29dce",
+      "ports/th10/portable/sdl/Renderer.cpp": "3a39e8717a769398b95115ad2a2b1119109722c3c7a9ac9c98a1777b2aae7385",
+      "ports/th11-mp/portable/sdl/Renderer.cpp": "6af32e39e1e742caae637852df329bae9ab10f00e132637b6eaf6951b01e3b6a",
+      "ports/th11/portable/sdl/Renderer.cpp": "5be02a32bb998484d77d09013dcd70b6bb33e9b1ffcc3b54ecf0aad59b7814a4",
+      "ports/th13-mp/portable/sdl/Renderer.cpp": "9bf31aa439e7e4568606c894f1ad99040cd468c768563de7e6ba24aebb531662",
+      "ports/th13/portable/sdl/Renderer.cpp": "c752020c486792e50a326660efdc72075fc21d736459a99050f4816ef0e7568e",
+      "ports/th14-mp/runtimes/th12/portable/sdl/Renderer.cpp": "9328bc328bfb9723dbb25033911d989a76ec7374c399a1bea45001904a4b4772",
+      "ports/th14/runtimes/th12/portable/sdl/Renderer.cpp": "9328bc328bfb9723dbb25033911d989a76ec7374c399a1bea45001904a4b4772",
+      "ports/th15-mp/portable/sdl/Renderer.cpp": "70647d947959a72c8fd38dfa0d8970434c2fadaf594fa6df7debea78b7d9a247",
+      "ports/th15/portable/sdl/Renderer.cpp": "12319e17c7dbb2c4769d09b0e451436fb5815fc47b4c19c2a9fa69634d7f5a93",
+      "ports/th17-mp/portable/sdl/Renderer.cpp": "d9bbff187a7b46955f29a390fc84cddaa9c6080b8c67fd32262b6ba8aca6b3d0",
+      "ports/th17/portable/sdl/Renderer.cpp": "d9bbff187a7b46955f29a390fc84cddaa9c6080b8c67fd32262b6ba8aca6b3d0",
+      "common/cmake/NativeRuntime.cmake": "a1fabb39dac64c7270a05aa782d64846d61ea75446b93aa4d917be04aaa14f1e",
+      "common/cmake/NativeRuntimeInstall.cmake.in": "67408694e938f82d29cab9e825bf0c0ff39c06f4af9fb672ef596fa1e13c89a6",
+      "common/include/eagler/presentation/SdlLinkedGles.hpp": "d47e0bab6e40e2657a772c83140725c509e03c7d3c53d305166f59846dfc66dc",
+      "ports/th13/CMakeLists.txt": "954163ed3a6cb68d9e2256869936b08acf4c2ad7d08c79c9f319e3302c3594e5",
+      "ports/th13-mp/CMakeLists.txt": "b31ef6af01ef463e886589c21f0ee408377e382b558b1fd6c39cfa306ff58757",
+      "ports/th14/CMakeLists.txt": "41b14d9ffac9c5a62a0517f2d33e4e75c10144305dcf94b17128e74daca91209",
+      "ports/th14-mp/CMakeLists.txt": "4575b9f55d2bbac0b75da03e45f17d033cf183f5f166de3f68b4c88e50562c9d"
+    }
+  },
+  "before": {
+    "executableWithoutRuntimeDlls": {
+      "case": "Formal executable alone, system PATH only",
+      "exitCode": 3221225781,
+      "exitHex": "0xc0000135"
+    },
+    "sameOldExecutableWithoutDriverSelection": {
+      "exitCode": 3221226505,
+      "executableSha256": "a2c43de10c2ce9c2f65c8808c4e4b785f353dcfddbc8d2df9c7ecb94852ba347",
+      "sameBinaryWithDriverHint": 0,
+      "failure": "Startup without linked-GLES driver selection"
+    },
+    "oldExecutableWithOnlyDriverHintAdded": {
+      "game": "th13",
+      "exitCode": 0,
+      "wallSeconds": 11.354728100006469,
+      "inputSha256": "51a8e5e5cfcdf1f8a9aadc02ed6508397f892c05c11ef80edff2c756ba9f0bff",
+      "inputUnchanged": true,
+      "executableSha256": "a2c43de10c2ce9c2f65c8808c4e4b785f353dcfddbc8d2df9c7ecb94852ba347",
+      "noSdlGraphicsOverrides": false,
+      "markers": [
+        "EGL minimum swap interval: 0",
+        "SDL GL swap interval: 0",
+        "graphics: OpenGL ES 3.0.0 (ANGLE 2.1.24801 git hash: 914c97c116e0) | ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445)",
+        "replay stage=1 consumed=4045 expected=4045",
+        "replay complete score=2733300 recorded_score=2885380"
+      ],
+      "comparedGameplayRows": 4044,
+      "allStageCursorScoreRowsMatchBaseline": true
+    }
+  },
+  "windowsLinkedGlesBuilds": [
+    {
+      "game": "th08",
+      "exitCode": 0,
+      "executableSha256": "d1a295789e18111f102477648f8a8f84f769423cec9279c9c0d0dcd6aaf73018"
+    },
+    {
+      "game": "th08-mp",
+      "exitCode": 0,
+      "executableSha256": "11c078baed154881285678d32feec2d0398e375767878fe7c01be797116cc59a"
+    },
+    {
+      "game": "th09",
+      "exitCode": 0,
+      "executableSha256": "e456354c5e41924165f5369dff6a156ee813f3c331f5c0fe6a71f09ddcd50a1f"
+    },
+    {
+      "game": "th10",
+      "exitCode": 0,
+      "executableSha256": "96bfb6512065749afbf348602b9c83f16932cdda2e0cff6d4900c2463bdf5675"
+    },
+    {
+      "game": "th10-mp",
+      "exitCode": 0,
+      "executableSha256": "fdd66f422f9245c799eb95164485bde907f3369c92b12d693f4093390cfd7821"
+    },
+    {
+      "game": "th11",
+      "exitCode": 0,
+      "executableSha256": "1eccfccfee8a27025f7aedfe19a1f9f1fe2cebb29d0e96f6bf6b550346854a4c"
+    },
+    {
+      "game": "th11-mp",
+      "exitCode": 0,
+      "executableSha256": "f23675f67f79f9ad46062b2d9631c1a494181194c7fc285c10b59c6e04f0f1fc"
+    },
+    {
+      "game": "th13",
+      "exitCode": 0,
+      "executableSha256": "049d2889786ef579c9ae6e83f660243f3c8240abaec6a0d664fd94b4cf0f2b94"
+    },
+    {
+      "game": "th13-mp",
+      "exitCode": 0,
+      "executableSha256": "6e76d4845419d11bd8c0bb202324abd002128fd3c51841d8c0ae25cd1b271c5c"
+    },
+    {
+      "game": "th14",
+      "exitCode": 0,
+      "executableSha256": "2bef9a2f1835de471545289c3fbd8addef0fa073b24b2c1af5137583428eaff3"
+    },
+    {
+      "game": "th14-mp",
+      "exitCode": 0,
+      "executableSha256": "a26522f865b2a2fa3185efccd95856f4e8418461abb2a15cffc55930639a3dd5"
+    },
+    {
+      "game": "th15",
+      "exitCode": 0,
+      "executableSha256": "aa25f490bd1cf3f4e0da2628a295761c52b9e5155651196b9deeb385af1b9ea1"
+    },
+    {
+      "game": "th15-mp",
+      "exitCode": 0,
+      "executableSha256": "16acd62968a50553e24ae8de23b252739dc949653f2da7406372a8b4f0a4a7ae"
+    },
+    {
+      "game": "th17",
+      "exitCode": 0,
+      "executableSha256": "e3383f0bd40e31d7a497aab89daff8c4ad12d8ca0cf5fba1ed472440b4f7613d"
+    },
+    {
+      "game": "th17-mp",
+      "exitCode": 0,
+      "executableSha256": "3034ac238c331f252d605a783280ec7b1d64a46e9ffd82b69e8d6cdc5fd96653"
+    }
+  ],
+  "packages": [
+    {
+      "game": "th13",
+      "files": [
+        {
+          "name": "libEGL.dll",
+          "sha256": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        },
+        {
+          "name": "libgcc_s_seh-1.dll",
+          "sha256": "c658c94c8d59c50e77a4b3b790d595daedc5422e87170dd2609bed3e733a4000",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        },
+        {
+          "name": "libGLESv2.dll",
+          "sha256": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        },
+        {
+          "name": "libstdc++-6.dll",
+          "sha256": "5d882e4aa81b640c169ac08c81eaaff7474d03667ab4fa0db7d618fa64f43200",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        },
+        {
+          "name": "libwinpthread-1.dll",
+          "sha256": "3429b91560b1d528a03ee7952af24c77bcbe90b957c35b523b4a8e4ffd68e7ff",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        },
+        {
+          "name": "SDL3.dll",
+          "sha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        },
+        {
+          "name": "SDL3_ttf.dll",
+          "sha256": "0f9f1221c2df15db16d5428ae13ff2e5d36b5e8e36ba81aa66115d7d51fbe5b2",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        },
+        {
+          "name": "th13.exe",
+          "sha256": "a60f9522830aef64e741be75994d399846df7bd559e20ce571497b4a89706ad1",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        }
+      ],
+      "replays": [
+        {
+          "exitCode": 0,
+          "wallSeconds": 11.397886999999173,
+          "inputSha256": "51a8e5e5cfcdf1f8a9aadc02ed6508397f892c05c11ef80edff2c756ba9f0bff",
+          "inputUnchanged": true,
+          "executableSha256": "a60f9522830aef64e741be75994d399846df7bd559e20ce571497b4a89706ad1",
+          "noSdlGraphicsOverrides": true,
+          "markers": [
+            "EGL minimum swap interval: 0",
+            "SDL GL swap interval: 0",
+            "graphics: OpenGL ES 3.0.0 (ANGLE 2.1.24801 git hash: 914c97c116e0) | ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445)",
+            "replay stage=1 consumed=4045 expected=4045",
+            "replay complete score=2733300 recorded_score=2885380"
+          ],
+          "comparedGameplayRows": 4044,
+          "allStageCursorScoreRowsMatchBaseline": true,
+          "environment": "system PATH",
+          "allRuntimeDllsLoadedFromPackage": true,
+          "observedRuntimeDllCount": 7
+        },
+        {
+          "exitCode": 0,
+          "wallSeconds": 11.065650799995637,
+          "inputSha256": "51a8e5e5cfcdf1f8a9aadc02ed6508397f892c05c11ef80edff2c756ba9f0bff",
+          "inputUnchanged": true,
+          "executableSha256": "a60f9522830aef64e741be75994d399846df7bd559e20ce571497b4a89706ad1",
+          "noSdlGraphicsOverrides": true,
+          "markers": [
+            "EGL minimum swap interval: 0",
+            "SDL GL swap interval: 0",
+            "graphics: OpenGL ES 3.0.0 (ANGLE 2.1.24801 git hash: 914c97c116e0) | ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445)",
+            "replay stage=1 consumed=4045 expected=4045",
+            "replay complete score=2733300 recorded_score=2885380"
+          ],
+          "comparedGameplayRows": 4044,
+          "allStageCursorScoreRowsMatchBaseline": true,
+          "environment": "x86 PATH precedes system PATH",
+          "allRuntimeDllsLoadedFromPackage": true,
+          "observedRuntimeDllCount": 7
+        }
+      ]
+    },
+    {
+      "game": "th13-mp",
+      "files": [
+        {
+          "name": "libcrypto-3-x64.dll",
+          "sha256": "aa1395636511f373c780da484f92ece868a4b0eaaa5f259d14301b397968b36d",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        },
+        {
+          "name": "libEGL.dll",
+          "sha256": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        },
+        {
+          "name": "libgcc_s_seh-1.dll",
+          "sha256": "c658c94c8d59c50e77a4b3b790d595daedc5422e87170dd2609bed3e733a4000",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        },
+        {
+          "name": "libGLESv2.dll",
+          "sha256": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        },
+        {
+          "name": "libssl-3-x64.dll",
+          "sha256": "2469f3ce9e9be7c244c59c6831234a64359b1c94c05793c7ac089154feeae03c",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        },
+        {
+          "name": "libstdc++-6.dll",
+          "sha256": "5d882e4aa81b640c169ac08c81eaaff7474d03667ab4fa0db7d618fa64f43200",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        },
+        {
+          "name": "libwinpthread-1.dll",
+          "sha256": "3429b91560b1d528a03ee7952af24c77bcbe90b957c35b523b4a8e4ffd68e7ff",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        },
+        {
+          "name": "SDL3.dll",
+          "sha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        },
+        {
+          "name": "SDL3_ttf.dll",
+          "sha256": "0f9f1221c2df15db16d5428ae13ff2e5d36b5e8e36ba81aa66115d7d51fbe5b2",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        },
+        {
+          "name": "th13-mp.exe",
+          "sha256": "6e76d4845419d11bd8c0bb202324abd002128fd3c51841d8c0ae25cd1b271c5c",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        }
+      ],
+      "replays": [
+        {
+          "exitCode": 0,
+          "wallSeconds": 8.487856699997792,
+          "inputSha256": "b8fdf990dbc409cec62ffcbea35c2edf43c9057a7616ef517cd815370c1001ae",
+          "inputUnchanged": true,
+          "executableSha256": "6e76d4845419d11bd8c0bb202324abd002128fd3c51841d8c0ae25cd1b271c5c",
+          "noSdlGraphicsOverrides": true,
+          "markers": [
+            "EGL minimum swap interval: 0",
+            "SDL GL swap interval: 0",
+            "TH13_REPLAY_COMPLETE frames=2835 stage=1"
+          ],
+          "environment": "system PATH",
+          "allRuntimeDllsLoadedFromPackage": true,
+          "observedRuntimeDllCount": 9
+        },
+        {
+          "exitCode": 0,
+          "wallSeconds": 8.490209700001287,
+          "inputSha256": "b8fdf990dbc409cec62ffcbea35c2edf43c9057a7616ef517cd815370c1001ae",
+          "inputUnchanged": true,
+          "executableSha256": "6e76d4845419d11bd8c0bb202324abd002128fd3c51841d8c0ae25cd1b271c5c",
+          "noSdlGraphicsOverrides": true,
+          "markers": [
+            "EGL minimum swap interval: 0",
+            "SDL GL swap interval: 0",
+            "TH13_REPLAY_COMPLETE frames=2835 stage=1"
+          ],
+          "environment": "x86 PATH precedes system PATH",
+          "allRuntimeDllsLoadedFromPackage": true,
+          "observedRuntimeDllCount": 9
+        }
+      ]
+    },
+    {
+      "game": "th14",
+      "files": [
+        {
+          "name": "libEGL.dll",
+          "sha256": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        },
+        {
+          "name": "libgcc_s_seh-1.dll",
+          "sha256": "c658c94c8d59c50e77a4b3b790d595daedc5422e87170dd2609bed3e733a4000",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        },
+        {
+          "name": "libGLESv2.dll",
+          "sha256": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        },
+        {
+          "name": "libstdc++-6.dll",
+          "sha256": "5d882e4aa81b640c169ac08c81eaaff7474d03667ab4fa0db7d618fa64f43200",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        },
+        {
+          "name": "libwinpthread-1.dll",
+          "sha256": "3429b91560b1d528a03ee7952af24c77bcbe90b957c35b523b4a8e4ffd68e7ff",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        },
+        {
+          "name": "SDL3.dll",
+          "sha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        },
+        {
+          "name": "SDL3_ttf.dll",
+          "sha256": "0f9f1221c2df15db16d5428ae13ff2e5d36b5e8e36ba81aa66115d7d51fbe5b2",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        },
+        {
+          "name": "th14.exe",
+          "sha256": "2bef9a2f1835de471545289c3fbd8addef0fa073b24b2c1af5137583428eaff3",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        }
+      ],
+      "replays": [
+        {
+          "exitCode": 0,
+          "wallSeconds": 34.35892080000485,
+          "inputSha256": "2fc20b3a257762c21246126ede18736d7ec8c9980edb48f16af0a3b2b0778b8c",
+          "inputUnchanged": true,
+          "executableSha256": "2bef9a2f1835de471545289c3fbd8addef0fa073b24b2c1af5137583428eaff3",
+          "noSdlGraphicsOverrides": true,
+          "markers": [
+            "EGL minimum swap interval: 0",
+            "SDL GL swap interval: 0",
+            "TH14_REPLAY_END stage=1 frame=5773 expected=5773 consumed=5772 score=2347260 steps=5829 complete=1"
+          ],
+          "comparedGameplayRows": 5582,
+          "allStageCursorScoreRowsMatchBaseline": true,
+          "environment": "system PATH",
+          "allRuntimeDllsLoadedFromPackage": true,
+          "observedRuntimeDllCount": 7
+        },
+        {
+          "exitCode": 0,
+          "wallSeconds": 35.939305899999454,
+          "inputSha256": "2fc20b3a257762c21246126ede18736d7ec8c9980edb48f16af0a3b2b0778b8c",
+          "inputUnchanged": true,
+          "executableSha256": "2bef9a2f1835de471545289c3fbd8addef0fa073b24b2c1af5137583428eaff3",
+          "noSdlGraphicsOverrides": true,
+          "markers": [
+            "EGL minimum swap interval: 0",
+            "SDL GL swap interval: 0",
+            "TH14_REPLAY_END stage=1 frame=5773 expected=5773 consumed=5772 score=2347260 steps=5830 complete=1"
+          ],
+          "comparedGameplayRows": 5582,
+          "allStageCursorScoreRowsMatchBaseline": true,
+          "environment": "x86 PATH precedes system PATH",
+          "allRuntimeDllsLoadedFromPackage": true,
+          "observedRuntimeDllCount": 7
+        }
+      ]
+    },
+    {
+      "game": "th14-mp",
+      "files": [
+        {
+          "name": "libcrypto-3-x64.dll",
+          "sha256": "aa1395636511f373c780da484f92ece868a4b0eaaa5f259d14301b397968b36d",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        },
+        {
+          "name": "libEGL.dll",
+          "sha256": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        },
+        {
+          "name": "libgcc_s_seh-1.dll",
+          "sha256": "c658c94c8d59c50e77a4b3b790d595daedc5422e87170dd2609bed3e733a4000",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        },
+        {
+          "name": "libGLESv2.dll",
+          "sha256": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        },
+        {
+          "name": "libssl-3-x64.dll",
+          "sha256": "2469f3ce9e9be7c244c59c6831234a64359b1c94c05793c7ac089154feeae03c",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        },
+        {
+          "name": "libstdc++-6.dll",
+          "sha256": "5d882e4aa81b640c169ac08c81eaaff7474d03667ab4fa0db7d618fa64f43200",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        },
+        {
+          "name": "libwinpthread-1.dll",
+          "sha256": "3429b91560b1d528a03ee7952af24c77bcbe90b957c35b523b4a8e4ffd68e7ff",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        },
+        {
+          "name": "SDL3.dll",
+          "sha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        },
+        {
+          "name": "SDL3_ttf.dll",
+          "sha256": "0f9f1221c2df15db16d5428ae13ff2e5d36b5e8e36ba81aa66115d7d51fbe5b2",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        },
+        {
+          "name": "th14-mp.exe",
+          "sha256": "a26522f865b2a2fa3185efccd95856f4e8418461abb2a15cffc55930639a3dd5",
+          "peMachine": "0x8664",
+          "architecture": "x64"
+        }
+      ],
+      "replays": [
+        {
+          "exitCode": 0,
+          "wallSeconds": 31.138556000005337,
+          "inputSha256": "d26cf7865f70195ed9fa04ae73051c4a2539ae2c477049a92fe6afa8023769bc",
+          "inputUnchanged": true,
+          "executableSha256": "a26522f865b2a2fa3185efccd95856f4e8418461abb2a15cffc55930639a3dd5",
+          "noSdlGraphicsOverrides": true,
+          "markers": [
+            "EGL minimum swap interval: 0",
+            "SDL GL swap interval: 0",
+            "TH14_ROOM_REPLAY_END frames=2409 stage=1"
+          ],
+          "comparedGameplayRows": 2408,
+          "allStageCursorScoreRowsMatchBaseline": true,
+          "environment": "system PATH",
+          "allRuntimeDllsLoadedFromPackage": true,
+          "observedRuntimeDllCount": 9
+        },
+        {
+          "exitCode": 0,
+          "wallSeconds": 31.132391099992674,
+          "inputSha256": "d26cf7865f70195ed9fa04ae73051c4a2539ae2c477049a92fe6afa8023769bc",
+          "inputUnchanged": true,
+          "executableSha256": "a26522f865b2a2fa3185efccd95856f4e8418461abb2a15cffc55930639a3dd5",
+          "noSdlGraphicsOverrides": true,
+          "markers": [
+            "EGL minimum swap interval: 0",
+            "SDL GL swap interval: 0",
+            "TH14_ROOM_REPLAY_END frames=2409 stage=1"
+          ],
+          "comparedGameplayRows": 2408,
+          "allStageCursorScoreRowsMatchBaseline": true,
+          "environment": "x86 PATH precedes system PATH",
+          "allRuntimeDllsLoadedFromPackage": true,
+          "observedRuntimeDllCount": 9
+        }
+      ]
+    }
+  ],
+  "packageValidation": [
+    {
+      "case": "wrong-gles-architecture",
+      "exitCode": 1,
+      "expectedDiagnostic": "Native runtime architecture mismatch",
+      "failedBeforePackageCreation": true,
+      "identicalToObjdumpBundle": false,
+      "executableUnchanged": true
+    },
+    {
+      "case": "wrong-transitive-architecture",
+      "exitCode": 1,
+      "expectedDiagnostic": "Multiple conflicting paths found",
+      "failedBeforePackageCreation": true,
+      "identicalToObjdumpBundle": false,
+      "executableUnchanged": true
+    },
+    {
+      "case": "missing-gles",
+      "exitCode": 1,
+      "expectedDiagnostic": "Missing native runtime file",
+      "failedBeforePackageCreation": true,
+      "identicalToObjdumpBundle": false,
+      "executableUnchanged": true
+    },
+    {
+      "case": "dumpbin",
+      "exitCode": 0,
+      "expectedDiagnostic": null,
+      "failedBeforePackageCreation": false,
+      "identicalToObjdumpBundle": true,
+      "executableUnchanged": true
+    }
+  ],
+  "packagedTh14Room": {
+    "mode": "natural",
+    "noSdlGraphicsOverrides": true,
+    "systemPathOnly": true,
+    "exeSha256": "a26522f865b2a2fa3185efccd95856f4e8418461abb2a15cffc55930639a3dd5",
+    "session": 1,
+    "seed": 3301,
+    "route": "Local native WebRTC",
+    "input": "No interactive input; natural idle-player gameover",
+    "players": [
+      2040,
+      2040
+    ],
+    "viewerAtJoin": {
+      "version": 1,
+      "run": "s51293c41ef8ef305_8b645ed1",
+      "revision": 1,
+      "min": 0,
+      "position": 1246,
+      "received": 2009,
+      "edge": 1919,
+      "target": 1874,
+      "paused": false,
+      "seeking": true,
+      "following": false,
+      "ended": false,
+      "nodes": [
+        {
+          "id": 1,
+          "kind": "stage",
+          "frame": 0,
+          "stage": 1,
+          "bossSlots": 0
+        }
+      ]
+    },
+    "terminalView": {
+      "version": 1,
+      "run": "s51293c41ef8ef305_8b645ed1",
+      "revision": 5,
+      "min": 0,
+      "position": 2079,
+      "received": 2079,
+      "edge": 2079,
+      "target": 1874,
+      "paused": false,
+      "seeking": false,
+      "following": true,
+      "ended": true,
+      "nodes": [
+        {
+          "id": 1,
+          "kind": "stage",
+          "frame": 0,
+          "stage": 1,
+          "bossSlots": 0
+        }
+      ]
+    },
+    "exitCodes": [
+      0,
+      0,
+      0
+    ],
+    "recordings": [
+      {
+        "seat": 0,
+        "bytes": 49976,
+        "frames": 2079,
+        "sha256": "851b555ad9c0dba060de99ad1037c92055303cd72e9bd3def39e3b797a1a7c8d",
+        "unchangedSinceRoomExit": true
+      },
+      {
+        "seat": 1,
+        "bytes": 49976,
+        "frames": 2079,
+        "sha256": "8affc7d975b235360093976709395e40569e3d143148761298c71df5c09acd4c",
+        "unchangedSinceRoomExit": true
+      }
+    ],
+    "quitTrigger": "CTRL_C_EVENT in each process-owned hidden console, translated by SDL to SDL_EVENT_QUIT",
+    "noVsync": [
+      {
+        "name": "game-0",
+        "egl": "0",
+        "sdl": "0"
+      },
+      {
+        "name": "game-1",
+        "egl": "0",
+        "sdl": "0"
+      },
+      {
+        "name": "game-2",
+        "egl": "0",
+        "sdl": "0"
+      }
+    ],
+    "quitMilliseconds": {
+      "game-0": 361.91990000000806,
+      "game-1": 356.9118999999919,
+      "game-2": 353.188799999989
+    }
+  },
+  "normalCadence": {
+    "game": "th14",
+    "mode": "60 Hz software pacing",
+    "exitCode": 0,
+    "executableSha256": "2bef9a2f1835de471545289c3fbd8addef0fa073b24b2c1af5137583428eaff3",
+    "inputSha256": "2fc20b3a257762c21246126ede18736d7ec8c9980edb48f16af0a3b2b0778b8c",
+    "inputUnchanged": true,
+    "gameplayRows": 5582,
+    "allStageCursorScoreRowsMatchUncapped": true,
+    "p95Ms": 2.5219,
+    "p99Ms": 3.5644,
+    "maximumMs": 5.8313,
+    "atOrAbove16_67ms": 0,
+    "longestConsecutiveSlowFrames": 0,
+    "slowFrames": [],
+    "wallSeconds": 123.13895160000538,
+    "sdlSwapInterval": 0,
+    "eglMinimumSwapInterval": 0,
+    "noSdlGraphicsOverrides": true,
+    "audio": "SDL dummy"
+  },
+  "webBoundary": [
+    {
+      "source": "ports/th08/portable/sdl/Renderer.cpp",
+      "target": "Web single",
+      "beforeAfterEqual": true,
+      "preprocessedBytes": 2980283,
+      "sha256": "6bd5d1866f3fa04bc16123633a90531de66a2a64c21f01d26ac94f5a67c0d1b7"
+    },
+    {
+      "source": "ports/th08/portable/sdl/Renderer.cpp",
+      "target": "Web pthread",
+      "beforeAfterEqual": true,
+      "preprocessedBytes": 2980283,
+      "sha256": "6bd5d1866f3fa04bc16123633a90531de66a2a64c21f01d26ac94f5a67c0d1b7"
+    },
+    {
+      "source": "ports/th08-mp/portable/sdl/Renderer.cpp",
+      "target": "Web single",
+      "beforeAfterEqual": true,
+      "preprocessedBytes": 2982468,
+      "sha256": "cbc9da4882b211988b62fe179775a9501ce86ecbfae00f5ecdf4176f126d884b"
+    },
+    {
+      "source": "ports/th08-mp/portable/sdl/Renderer.cpp",
+      "target": "Web pthread",
+      "beforeAfterEqual": true,
+      "preprocessedBytes": 2982468,
+      "sha256": "cbc9da4882b211988b62fe179775a9501ce86ecbfae00f5ecdf4176f126d884b"
+    },
+    {
+      "source": "ports/th09/portable/sdl/Renderer.cpp",
+      "target": "Web single",
+      "beforeAfterEqual": true,
+      "preprocessedBytes": 2880232,
+      "sha256": "fbb00712b1020f05c08ac881f17d3ae82ee27c3dbad10c5d52107c12480cc6f1"
+    },
+    {
+      "source": "ports/th09/portable/sdl/Renderer.cpp",
+      "target": "Web pthread",
+      "beforeAfterEqual": true,
+      "preprocessedBytes": 2880232,
+      "sha256": "fbb00712b1020f05c08ac881f17d3ae82ee27c3dbad10c5d52107c12480cc6f1"
+    },
+    {
+      "source": "ports/th10/portable/sdl/Renderer.cpp",
+      "target": "Web single",
+      "beforeAfterEqual": true,
+      "preprocessedBytes": 2980234,
+      "sha256": "ac1a2c3640c21bb204805e4e18efcb1d698dce53b73202037d85ef76635c69ab"
+    },
+    {
+      "source": "ports/th10/portable/sdl/Renderer.cpp",
+      "target": "Web pthread",
+      "beforeAfterEqual": true,
+      "preprocessedBytes": 2980234,
+      "sha256": "ac1a2c3640c21bb204805e4e18efcb1d698dce53b73202037d85ef76635c69ab"
+    },
+    {
+      "source": "ports/th10-mp/portable/sdl/Renderer.cpp",
+      "target": "Web single",
+      "beforeAfterEqual": true,
+      "preprocessedBytes": 2982605,
+      "sha256": "7e057042072728a159751071c9c5d17624de6cd69d0d10563c779ad5ff77296b"
+    },
+    {
+      "source": "ports/th10-mp/portable/sdl/Renderer.cpp",
+      "target": "Web pthread",
+      "beforeAfterEqual": true,
+      "preprocessedBytes": 2982605,
+      "sha256": "7e057042072728a159751071c9c5d17624de6cd69d0d10563c779ad5ff77296b"
+    },
+    {
+      "source": "ports/th11/portable/sdl/Renderer.cpp",
+      "target": "Web single",
+      "beforeAfterEqual": true,
+      "preprocessedBytes": 2979295,
+      "sha256": "3531d731d2f78482b856c42a098f2df60b4d8ab05297865e88eab46310579047"
+    },
+    {
+      "source": "ports/th11/portable/sdl/Renderer.cpp",
+      "target": "Web pthread",
+      "beforeAfterEqual": true,
+      "preprocessedBytes": 2979295,
+      "sha256": "3531d731d2f78482b856c42a098f2df60b4d8ab05297865e88eab46310579047"
+    },
+    {
+      "source": "ports/th11-mp/portable/sdl/Renderer.cpp",
+      "target": "Web single",
+      "beforeAfterEqual": true,
+      "preprocessedBytes": 2993418,
+      "sha256": "d6d24a60883dd985f68e9d68934b83cc2dc01f62eb5d0e09000cb4cba67ac6c3"
+    },
+    {
+      "source": "ports/th11-mp/portable/sdl/Renderer.cpp",
+      "target": "Web pthread",
+      "beforeAfterEqual": true,
+      "preprocessedBytes": 2993418,
+      "sha256": "d6d24a60883dd985f68e9d68934b83cc2dc01f62eb5d0e09000cb4cba67ac6c3"
+    },
+    {
+      "source": "ports/th13/portable/sdl/Renderer.cpp",
+      "target": "Web single",
+      "beforeAfterEqual": true,
+      "preprocessedBytes": 2885785,
+      "sha256": "b35c2c7bef8ac97937c1f0d95c708f406ca504639eb5bc1fe4f2c1b5fe18c844"
+    },
+    {
+      "source": "ports/th13/portable/sdl/Renderer.cpp",
+      "target": "Web pthread",
+      "beforeAfterEqual": true,
+      "preprocessedBytes": 2885785,
+      "sha256": "b35c2c7bef8ac97937c1f0d95c708f406ca504639eb5bc1fe4f2c1b5fe18c844"
+    },
+    {
+      "source": "ports/th13-mp/portable/sdl/Renderer.cpp",
+      "target": "Web single",
+      "beforeAfterEqual": true,
+      "preprocessedBytes": 2885335,
+      "sha256": "74c870ba343aedca5cb336665abff1b067a4682238b066372682253a4f66ea39"
+    },
+    {
+      "source": "ports/th13-mp/portable/sdl/Renderer.cpp",
+      "target": "Web pthread",
+      "beforeAfterEqual": true,
+      "preprocessedBytes": 2885335,
+      "sha256": "74c870ba343aedca5cb336665abff1b067a4682238b066372682253a4f66ea39"
+    },
+    {
+      "source": "ports/th14/runtimes/th12/portable/sdl/Renderer.cpp",
+      "target": "Web single",
+      "beforeAfterEqual": true,
+      "preprocessedBytes": 2903039,
+      "sha256": "f699b01c593e4d70188204bbf1180c6544d9361b139a75d338a0fe401defcba1"
+    },
+    {
+      "source": "ports/th14/runtimes/th12/portable/sdl/Renderer.cpp",
+      "target": "Web pthread",
+      "beforeAfterEqual": true,
+      "preprocessedBytes": 2903039,
+      "sha256": "f699b01c593e4d70188204bbf1180c6544d9361b139a75d338a0fe401defcba1"
+    },
+    {
+      "source": "ports/th14-mp/runtimes/th12/portable/sdl/Renderer.cpp",
+      "target": "Web single",
+      "beforeAfterEqual": true,
+      "preprocessedBytes": 2903039,
+      "sha256": "f699b01c593e4d70188204bbf1180c6544d9361b139a75d338a0fe401defcba1"
+    },
+    {
+      "source": "ports/th14-mp/runtimes/th12/portable/sdl/Renderer.cpp",
+      "target": "Web pthread",
+      "beforeAfterEqual": true,
+      "preprocessedBytes": 2903039,
+      "sha256": "f699b01c593e4d70188204bbf1180c6544d9361b139a75d338a0fe401defcba1"
+    },
+    {
+      "source": "ports/th15/portable/sdl/Renderer.cpp",
+      "target": "Web single",
+      "beforeAfterEqual": true,
+      "preprocessedBytes": 2881355,
+      "sha256": "865ed0186baf35df6614576e5fb68517936cdc684a507bbaa77538d0c1fe8212"
+    },
+    {
+      "source": "ports/th15/portable/sdl/Renderer.cpp",
+      "target": "Web pthread",
+      "beforeAfterEqual": true,
+      "preprocessedBytes": 2881355,
+      "sha256": "865ed0186baf35df6614576e5fb68517936cdc684a507bbaa77538d0c1fe8212"
+    },
+    {
+      "source": "ports/th15-mp/portable/sdl/Renderer.cpp",
+      "target": "Web single",
+      "beforeAfterEqual": true,
+      "preprocessedBytes": 2880823,
+      "sha256": "0adb0540a7181192a067218aeb2799a3f8e18c1e857a7233791baafe8bcab919"
+    },
+    {
+      "source": "ports/th15-mp/portable/sdl/Renderer.cpp",
+      "target": "Web pthread",
+      "beforeAfterEqual": true,
+      "preprocessedBytes": 2880823,
+      "sha256": "0adb0540a7181192a067218aeb2799a3f8e18c1e857a7233791baafe8bcab919"
+    },
+    {
+      "source": "ports/th17/portable/sdl/Renderer.cpp",
+      "target": "Web single",
+      "beforeAfterEqual": true,
+      "preprocessedBytes": 2897146,
+      "sha256": "e7c1400dc3f16bd01b906a2b69d05d95b7fc5381a73242b1dd4e12db333bcc46"
+    },
+    {
+      "source": "ports/th17/portable/sdl/Renderer.cpp",
+      "target": "Web pthread",
+      "beforeAfterEqual": true,
+      "preprocessedBytes": 2897146,
+      "sha256": "e7c1400dc3f16bd01b906a2b69d05d95b7fc5381a73242b1dd4e12db333bcc46"
+    },
+    {
+      "source": "ports/th17-mp/portable/sdl/Renderer.cpp",
+      "target": "Web single",
+      "beforeAfterEqual": true,
+      "preprocessedBytes": 2897146,
+      "sha256": "e7c1400dc3f16bd01b906a2b69d05d95b7fc5381a73242b1dd4e12db333bcc46"
+    },
+    {
+      "source": "ports/th17-mp/portable/sdl/Renderer.cpp",
+      "target": "Web pthread",
+      "beforeAfterEqual": true,
+      "preprocessedBytes": 2897146,
+      "sha256": "e7c1400dc3f16bd01b906a2b69d05d95b7fc5381a73242b1dd4e12db333bcc46"
+    }
+  ],
+  "linuxBoundary": [
+    {
+      "game": "th13",
+      "beforeExecutableSha256": "22e2f5c820764bfff34ea276556e45814bec9cf8c2b44753458a0da5bb877f7b",
+      "executableSha256": "eaa9988ba0c002edf4e0c55b2ec10145d2629988db5769dbdab8ad7a6a6d2147",
+      "beforeAfterPreprocessingEqual": true,
+      "textSectionEqual": true,
+      "changedSections": [
+        ".note.gnu.build-id",
+        ".dynstr",
+        ".dynamic"
+      ],
+      "dynamicTagChanges": {
+        "10": [
+          8404,
+          8405
+        ],
+        "1879048176": [
+          17204,
+          17206
+        ]
+      },
+      "dynamicStringChange": "one trailing colon in build RUNPATH"
+    },
+    {
+      "game": "th13-mp",
+      "beforeExecutableSha256": "6a2838e8e5ad91c1ab05e63e9403f5a3cc1f8221070a17b55c76cb268ed7baa6",
+      "executableSha256": "bfa37062fea5ee644c730e42780532b136e4e5609173de3e004cd4fa2f974b2a",
+      "beforeAfterPreprocessingEqual": true,
+      "textSectionEqual": true,
+      "changedSections": [
+        ".note.gnu.build-id",
+        ".dynstr",
+        ".dynamic"
+      ],
+      "dynamicTagChanges": {
+        "10": [
+          15787,
+          15788
+        ]
+      },
+      "dynamicStringChange": "one trailing colon in build RUNPATH"
+    },
+    {
+      "game": "th14",
+      "beforeExecutableSha256": "4b09b3199d0156805256e99051ae2dbdebceab59e69ecc1aa261fe22748e5537",
+      "executableSha256": "fae84c97454f8c6e8d3b219e2adaa73718105037082604e199e5c37920c5b91e",
+      "beforeAfterPreprocessingEqual": true,
+      "textSectionEqual": true,
+      "changedSections": [
+        ".note.gnu.build-id",
+        ".dynstr",
+        ".dynamic"
+      ],
+      "dynamicTagChanges": {
+        "10": [
+          6893,
+          6894
+        ]
+      },
+      "dynamicStringChange": "one trailing colon in build RUNPATH"
+    },
+    {
+      "game": "th14-mp",
+      "beforeExecutableSha256": "f6f5c63cec3419fdd4df479bb8d4ac0dd919085913f45f9aa934d97d836fff88",
+      "executableSha256": "5b74332217595624b352c5254138914c02acfe9d8102ff457b2c723341445cac",
+      "beforeAfterPreprocessingEqual": true,
+      "textSectionEqual": true,
+      "changedSections": [
+        ".note.gnu.build-id",
+        ".dynstr",
+        ".dynamic"
+      ],
+      "dynamicTagChanges": {
+        "10": [
+          15592,
+          15593
+        ],
+        "1879048176": [
+          32136,
+          32138
+        ]
+      },
+      "dynamicStringChange": "one trailing colon in build RUNPATH"
+    }
+  ],
+  "limitations": [
+    "Only four Windows targets have runtime collection installed. Other native package entry points still need migration.",
+    "Dumpbin was exercised against the real MinGW x64 bundle. This does not establish a full MSVC toolchain build.",
+    "Linux checks rebuilt current targets and compared preprocessing and ELF sections to the previously replay-validated baseline. No new Linux replay or device test was run.",
+    "Web checks cover changed Renderer translation units in single-thread and pthread preprocessing configurations. Previous actual Web replay and RTC evidence retains its original build scope.",
+    "SDL dummy audio was used. Hardware audio, ARM64 devices and mixed-platform rooms remain unverified.",
+    "The previously archived th14 full-campaign 11-frame timing burst remains unexplained. This phase checks the packaged demo2 normal-cadence sample.",
+    "Native room artifact binding and cross-platform compatibility identity remain separate open architecture work."
+  ],
+  "references": [
+    "https://cmake.org/cmake/help/v3.31/command/file.html#get-runtime-dependencies",
+    "https://wiki.libsdl.org/SDL3/SDL_HINT_OPENGL_ES_DRIVER",
+    "https://wiki.libsdl.org/SDL3/SDL_SetHintWithPriority"
+  ]
+}

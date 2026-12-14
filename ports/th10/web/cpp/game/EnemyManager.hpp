@@ -51,6 +51,8 @@ struct EnemyManager {
     void shutdown(EnemySystemsEnvironment& environment);
     static EnemyManager* create(const char* script,EnemySystemsEnvironment& environment);
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(EnemyManager)==0x68);
 static_assert(offsetof(EnemyManager,program)==0x54);
+#endif
 }

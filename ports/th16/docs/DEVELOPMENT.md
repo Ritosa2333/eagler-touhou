@@ -45,6 +45,38 @@ node tools/run-harness.mjs anm games/th16/original/th16.dat title.anm      # 与
 
 两条构建共用 `tools/build/source-object.mjs` 的逐 TU 对象缓存；任一头文件、flags、编译器身份变化即全部失效。失败的构建会删除产物与 manifest。
 
+## 原生桌面版
+
+`desktop/Main.cpp` 与 `web/cpp/` 的游戏内核、设备层是同一份源码，经 CMake 构建成原生程序 `th16`；Web wasm32、原生 x64 与 arm64 由目标工具链选择。内核 `th16_runtime` 以静态库同时供桌面程序与参考用例使用，语义开关与 Web / WASI 构建一致（`-O2 -fsigned-char -fno-exceptions -fno-rtti -ffp-contract=off`），各架构的游戏状态逐位相同。
+
+```bash
+cmake --preset native && cmake --build --preset native        # artifacts/native/th16/native/th16
+ctest --test-dir ../../artifacts/native/th16/native            # th16-rng / th16-replay / th16-score / th16-sound
+```
+
+依赖 CMake ≥ 3.27、SDL3 ≥ 3.2、SDL3_ttf ≥ 3.2、GLES3 与 EGL（Debian：`libsdl3-dev libsdl3-ttf-dev libgles-dev libegl1-mesa-dev libgl1-mesa-dri`）。预设取自[共享预设](../../../common/cmake/NativePresets.json)：`linux-x64`、`linux-arm64` 与 Windows 的 `windows-x64`、`windows-arm64` 各有独立构建目录。`-DEAGLER_BUILD_SDL_HOST=OFF` 只构建内核与参考用例；`-DTH16_TEST_CONTENT=<目录>` 另登记音频设备用例，目录需含 `th16.dat`、`thbgm.dat` 与 `music/`（OGG）。
+
+### 运行
+
+```bash
+th16 [--data-dir DIR] [--save-dir DIR] [--font TTC] [--font-map FILE] [--music-dir DIR]
+    [--render-scale 1|2] [--replay FILE [--uncapped] [--frame-times CSV]]
+```
+
+| 参数 | 内容 | 缺省来源 |
+| --- | --- | --- |
+| `--data-dir` | `th16.data`（启动器数据包）或 `th16.dat`、`thbgm.dat`、`thcrap/th16/` 语言包 | 程序目录下的 `assets/` |
+| `--save-dir` | `scoreth16.dat`、`th16.cfg`、`replay/th16_XX.rpy` | SDL 平台偏好目录 |
+| `--font` | ＭＳ ゴシック（`msgothic.ttc`） | 数据目录 → 其 `fonts/` → Windows 系统字体 |
+| `--font-map` | CP932 → Unicode 表，`node common/tools/cp932.mjs <数据目录>/fonts/cp932.bin` 与 Web 打包用同一生成器 | `--font-map` 或数据目录 |
+| `--music-dir` | OGG 乐曲目录，`thbgm.dat` 缺席时的声源 | 数据目录的 `music/` |
+
+窗口可缩放；拖入 `.rpy` 即导入存档目录的 `replay/`，在标题 Replay 画面观看；失焦时释放全部按键。字体、语言包、档案与存档的路径统一由 `web/cpp/sdl/RuntimePaths.hpp` 给出，浏览器的 MEMFS 挂载点与原生命令行目录走同一组入口。
+
+`--replay FILE` 是验收入口：与 harness 的 `replay-check` 同序装入录像并直接开局。回放只读录像里的输入（物理键盘、手柄与触屏不再采样），也不接墙钟——不显示 FPS、不计实时时长，与 oracle / WASI 口径一致。正常节拍为 60 Hz 软件节拍，落后超过一拍即重新对齐；`--uncapped` 每轮固定一步，用于全速回放。进入关卡、离开关卡、每 6000 帧与结束各打印一行 `TH16_REPLAY_*`，结束行 `TH16_REPLAY_END stage= frame= score=` 给出关卡、游标与分数（原版内部单位）。退出码：输入读完为 0；游标停住、提前离开场景、窗口提交失败或成绩无法落盘为 1；参数错误或帧时输出指向输入文件为 2。
+
+`--frame-times CSV` 每个宿主帧一行，列与 th13 / th17 的桌面入口一致：`stage,cursor,score,elapsed_ns,work_ns,active_gameplay,update_draw_ns,present_ns,audio_ns`。`work_ns` 是该宿主帧的全部宿主工作；`active_gameplay` 取场景 7、自机存活且不在装载 / 暂停菜单 / 过场的帧；三段耗时依次为逻辑步与绘制链、窗口提交、主线程音频入口。
+
 ## 浏览器渲染
 
 浏览器版使用 640×480 逻辑坐标，启动器默认采用 1280×960 后备缓冲。渲染目标、深度缓冲与 HUD 数字图集使用相应的原版分辨率。测试时可在运行时页以 `?renderScale=1` 或 `?renderScale=2` 指定分辨率。动态文字以 A4R4G4B4 保存，GPU 只更新重绘的矩形。
@@ -173,7 +205,7 @@ python3 tools/oracle/draw-compare.py /tmp/st1.oracle.digest.jsonl /tmp/st1.port.
 
 ## 音频
 
-`web/cpp/sdl/AudioDevice.*`：miniaudio 无设备混音 + SDL3 音频流（44100 Hz 立体声 f32，队列保持 2048..3072 帧）。音效声部按 `kSoundDefinitions` 绑定 th16.dat 内 `se_*.wav`；乐曲串流器首选与 th16.dat 同目录的 `thbgm.dat`（按 `thbgm.fmt` 条目直接读 PCM、循环点同原版），否则取 `<同目录>/music/<曲名>.ogg`（PCM 帧数须与 `thbgm.fmt` 一致，否则报错不播）。浏览器不进 388 MiB 的 `thbgm.dat`：把 18 首 `assets/music/<曲名>.ogg`（不入库，例如 `ffmpeg -f s16le -ar 44100 -ac 2 -i <按 fmt 偏移截出的 PCM> -c:a libvorbis -q:a 4`）放到 `web/sdl-runtime/assets/music/`，页面壳并行取进 MEMFS `/assets/music`，缺则该曲静音。音频打不开时逻辑（命令队列 / 音效队列）照常推进，只是无输出。 浏览器构建里音效声部另经共享 `common/include/eagler/audio/WebSfx.hpp` 输出：装载时把 `se_*.wav` 整段解码上传为 WebAudio 独立声部（`web_sfx::upload`），play/stop/pan/volume/seek 与 `suspend` 同步下发，绕开混音队列的 2048 帧延迟；上传失败或非 Emscripten 构建时所有 `web_sfx` 命令返回 0，自动回落到 miniaudio 声部。`tools/ports/sfx-routing.test.mjs` 要求该头参与构建身份（`portable/build.mjs` 的 `allHeaders`）。
+`web/cpp/sdl/AudioDevice.*`：miniaudio 无设备混音 + SDL3 音频流（44100 Hz 立体声 f32，队列保持 2048..3072 帧）。音效声部按 `kSoundDefinitions` 绑定 th16.dat 内 `se_*.wav`；乐曲串流器首选与 th16.dat 同目录的 `thbgm.dat`（按 `thbgm.fmt` 条目直接读 PCM、循环点同原版），否则取 `<同目录>/music/<曲名>.ogg`（PCM 帧数须与 `thbgm.fmt` 一致，否则报错不播）。浏览器不进 388 MiB 的 `thbgm.dat`：把 18 首 `assets/music/<曲名>.ogg`（不入库，例如 `ffmpeg -f s16le -ar 44100 -ac 2 -i <按 fmt 偏移截出的 PCM> -c:a libvorbis -q:a 4`）放到 `web/sdl-runtime/assets/music/`，页面壳并行取进 MEMFS `/assets/music`，缺则该曲静音。音频打不开时逻辑（命令队列 / 音效队列）照常推进，只是无输出。原生由 SDL 音频设备回调供数：每块不超过 1024 帧取混音器输出送入播放流，主线程对混音器的每次改动取 SDL 的流锁；`thbgm.dat` 的整段 PCM 与 OGG 文件在流锁之外读入内存，最近两段 PCM 留缓存，回调内不读文件。供数失败只计数，设备下次取数时重试；退出时的 `TH16_AUDIO` 行给出混音帧数、失败数与设备回调的帧数 / 块数 / 失败数。`tests/native/audio-device-test.cpp` 用固定脚本在迁移前实现上导出的逐块摘要做对照，thbgm.dat 与 OGG 各 120 块逐位相同，并检查游戏线程休眠期间供数继续、挂起即停、恢复续供与回调运行中的并发控制。浏览器构建里音效声部另经共享 `common/include/eagler/audio/WebSfx.hpp` 输出：装载时把 `se_*.wav` 整段解码上传为 WebAudio 独立声部（`web_sfx::upload`），play/stop/pan/volume/seek 与 `suspend` 同步下发，绕开混音队列的 2048 帧延迟；上传失败或非 Emscripten 构建时所有 `web_sfx` 命令返回 0，自动回落到 miniaudio 声部。`tools/ports/sfx-routing.test.mjs` 要求该头参与构建身份（`portable/build.mjs` 的 `allHeaders`）。
 
 原版 BGM / SE 音量变量（DAT_004df49c / DAT_004df4a0）只在 Option 画面 0x44dc70 写入（开机到首次进 Option 为 0），端口开机即以配置值出声；0x470bb0 每次开曲重建 DirectSound 缓冲，端口在 open 时按配置音量重置。这些只影响宿主音量，不进任何对拍。
 

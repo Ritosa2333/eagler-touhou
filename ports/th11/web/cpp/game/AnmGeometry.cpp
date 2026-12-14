@@ -32,7 +32,7 @@ bool anm_ring_vertices(const AnmVm& vm,AnmVertex* out,u32 capacity) noexcept {
     const u32 mode=(vm.flags>>22)&15;const i32 count=vm.integers[0];
     if((mode!=9&&mode!=13)||count<2||u32(count)>capacity/2||!out)return false;
     constexpr double pi=3.1415927410125732421875,tau=6.283185482025146484375;
-    auto normalize=[](float value){u32 loops=0;while(value>pi){value=float(double(value)-tau);if(loops++>32)break;}while(value<-pi){value=float(double(value)+tau);if(loops++>32)break;}return value;};
+    auto normalize=[pi,tau](float value){u32 loops=0;while(value>pi){value=float(double(value)-tau);if(loops++>32)break;}while(value<-pi){value=float(double(value)+tau);if(loops++>32)break;}return value;};
     float angle=mode==9?vm.rotation.z:normalize(float(double(vm.rotation.z)-double(vm.rotation.x)*.5));
     const float angle_step=float((mode==9?tau:double(vm.rotation.x))/float(count-1));
     const float uv_step=float(double(vm.integers[1])/float(count-1));float v=0;

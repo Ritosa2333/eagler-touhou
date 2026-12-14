@@ -1,13 +1,20 @@
-// Each run retains its E?SV version while published v1 and v2 clients coexist.
-export const COOPERATIVE_SPECTATOR_MARKERS = Object.freeze({
-  th075mp: 0x50,
-  th128mp: 0x48,
-  th05mp: 0x35, th06mp: 0x36, th07mp: 0x37, th08mp: 0x38, th10mp: 0x41, th11mp: 0x42, th12mp: 0x43, th13mp: 0x4d, th14mp: 0x45, th15mp: 0x46, th17mp: 0x47,
-});
-const markers = new Set(Object.values(COOPERATIVE_SPECTATOR_MARKERS));
+import {PRODUCT_GAMES, multiplayerProductIdForGame} from '../../../common/contracts/product-catalog.mjs';
+
+const markers = new Map();
+const products = {};
+for (const [id, game] of Object.entries(PRODUCT_GAMES)) {
+  const stage = game.multiplayer?.spectatorStage;
+  if (!stage) continue;
+  const product = multiplayerProductIdForGame(id);
+  const marker = stage.marker.charCodeAt(0);
+  if (!product || !/^[A-Z0-9]$/.test(stage.marker) || markers.has(marker))
+    throw Error('Invalid spectator identity for ' + id);
+  markers.set(marker, stage);
+  products[product] = marker;
+}
+export const COOPERATIVE_SPECTATOR_MARKERS = Object.freeze(products);
 export const SPECTATOR_STAGE_LIMITS = Object.freeze({ stateBytes: 4 * 1024, historyBytes: 16 * 1024 * 1024, historyFrames: 108000 });
-export const TH13_SPECTATOR_RUN_FRAMES = Math.floor(SPECTATOR_STAGE_LIMITS.historyBytes / (24 + 12 * 3));
-const TH128_COOP_SPECTATOR_RUN_FRAMES = 216000;
+export const SPECTATOR_RUN_FRAME_BUDGET = Math.floor(SPECTATOR_STAGE_LIMITS.historyBytes / (24 + 12 * 3));
 
 export function parseSpectatorStageEvent(payload, marker, count) {
   if (!markers.has(marker) || !(payload instanceof Uint8Array) || payload.length < 32 || payload.length > 40 + (payload[4] === 1 ? 60 * 1024 : SPECTATOR_STAGE_LIMITS.stateBytes) ||
@@ -57,16 +64,12 @@ export class SpectatorStageRelay {
             throw Error('spectator stage timing mismatch');
         }
         // These formats restore shared state by replaying the entire run.
-        const th13Run = this.marker === COOPERATIVE_SPECTATOR_MARKERS.th13mp &&
-          event.version === 2 && event.schema === 2;
-        const th14OrTh17Run = (this.marker === COOPERATIVE_SPECTATOR_MARKERS.th14mp ||
-          this.marker === COOPERATIVE_SPECTATOR_MARKERS.th17mp) &&
-          event.version === 2 && event.schema === 3;
-        const th128Coop = this.marker === COOPERATIVE_SPECTATOR_MARKERS.th128mp &&
-          event.version === 2 && event.abi === 2 && event.schema === 1;
-        const retainsRun = th13Run || th14OrTh17Run;
-        if (!this.session && th13Run && (event.frame !== 0 || ![1, 7].includes(event.stage)))
-          throw Error('TH13 spectator run root missing');
+        const stage = markers.get(this.marker);
+        const matches = event.version === 2 && event.schema === stage.schema &&
+          (stage.abi === undefined || event.abi === stage.abi);
+        const retainsRun = matches && stage.retainRun === true;
+        if (!this.session && matches && stage.roots && (event.frame !== 0 || !stage.roots.includes(event.stage)))
+          throw Error('spectator run root missing');
         if (this.session && retainsRun !== this.retainsRun) throw Error('spectator stage restore mode changed');
         if (this.retainsRun) {
           this.append(payload);
@@ -81,9 +84,8 @@ export class SpectatorStageRelay {
         this.waiting=false;
         this.history = replacement; this.bytes = bytes; this.frames = 0; this.retainsRun = retainsRun;
         this.frameLimit = this.limits.historyFrames;
-        if (this.limits === SPECTATOR_STAGE_LIMITS) {
-          if (th13Run) this.frameLimit = TH13_SPECTATOR_RUN_FRAMES;
-          if (th128Coop) this.frameLimit = TH128_COOP_SPECTATOR_RUN_FRAMES;
+        if (matches && this.limits === SPECTATOR_STAGE_LIMITS) {
+          this.frameLimit = stage.useByteBudget ? SPECTATOR_RUN_FRAME_BUDGET : (stage.maxFrames ?? this.frameLimit);
         }
         this.session = event.session; this.version = event.version; this.abi = event.abi; this.next = event.frame;
         this.stage = event.stage; this.serial = this.checkpoint = event.serial;

@@ -1,0 +1,831 @@
+{
+  "buildSha256": "2c4547a37da1a08afaa3cdcff4df23a21973fd8eba54d6a49d62160d4028cce5",
+  "architecture": "MinGW-w64 x86 Release",
+  "renderer": "ANGLE D3D11",
+  "originalDatSha256": "3cb521c5d420d8cbad6494d53bcdb048bcc396abf95c18fac68e38fd2d19f8e2",
+  "relaySourceSha256": "b242c29c17a7584eba298d10c491e0c08bcc1d0a2a054d45bf247c7590d9d7ec",
+  "thresholdMs": 16.67,
+  "rooms": {
+    "rollback": {
+      "route": "WebRTC host/host, local Relay",
+      "settings": {
+        "difficulty": 1,
+        "inputDelay": 0,
+        "challengeMode": false,
+        "challengeKeepBullets": false,
+        "adonisMode": 0
+      },
+      "playerFrontiers": [
+        1800,
+        1800
+      ],
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "playerFramesAfterViewerExit": [
+        240,
+        240
+      ],
+      "peerReturnedToTitle": [
+        true
+      ],
+      "playerFrametimes": [
+        {
+          "frames": 1875,
+          "p95Ms": 2.6953,
+          "p99Ms": 4.0421,
+          "maxMs": 45.0054,
+          "atOrAbove16_67": 1,
+          "longestOver": 1,
+          "overBudgetFrames": [
+            {
+              "frame": 1,
+              "workMs": 45.0054
+            }
+          ],
+          "traceSha256": "9c1570ce92e7f29c53c685fd88e133fd5b664522ba52fdfe16aa48b1750f0070"
+        },
+        {
+          "frames": 1876,
+          "p95Ms": 2.2297,
+          "p99Ms": 3.5309,
+          "maxMs": 37.975,
+          "atOrAbove16_67": 2,
+          "longestOver": 1,
+          "overBudgetFrames": [
+            {
+              "frame": 1,
+              "workMs": 37.975
+            },
+            {
+              "frame": 1413,
+              "workMs": 34.7593
+            }
+          ],
+          "traceSha256": "822acd19abaac9d8f86ee2f8ee53afd47459cc450d537a31d1357a13cf147ef5"
+        }
+      ],
+      "viewer": {
+        "frame": 1320,
+        "controls": [
+          "TH11_VIEW pause position=184 target=0 paused=1",
+          "TH11_VIEW seek position=184 target=0 paused=1",
+          "TH11_VIEW live position=0 target=1248 paused=0"
+        ],
+        "includesSeekWork": true,
+        "frametimes": {
+          "frames": 383,
+          "p95Ms": 36.1827,
+          "p99Ms": 58.1763,
+          "maxMs": 76.7147,
+          "atOrAbove16_67": 57,
+          "longestOver": 19,
+          "overBudgetFrames": [
+            {
+              "frame": 1,
+              "workMs": 27.9329
+            },
+            {
+              "frame": 0,
+              "workMs": 43.8119
+            },
+            {
+              "frame": 142,
+              "workMs": 25.7508
+            },
+            {
+              "frame": 161,
+              "workMs": 42.3517
+            },
+            {
+              "frame": 187,
+              "workMs": 22.9981
+            },
+            {
+              "frame": 209,
+              "workMs": 47.5722
+            },
+            {
+              "frame": 237,
+              "workMs": 22.4324
+            },
+            {
+              "frame": 265,
+              "workMs": 32.9016
+            },
+            {
+              "frame": 283,
+              "workMs": 36.5547
+            },
+            {
+              "frame": 307,
+              "workMs": 41.8481
+            },
+            {
+              "frame": 320,
+              "workMs": 36.1827
+            },
+            {
+              "frame": 336,
+              "workMs": 23.041
+            },
+            {
+              "frame": 354,
+              "workMs": 37.8793
+            },
+            {
+              "frame": 389,
+              "workMs": 20.6702
+            },
+            {
+              "frame": 400,
+              "workMs": 31.2373
+            },
+            {
+              "frame": 413,
+              "workMs": 22.6797
+            },
+            {
+              "frame": 430,
+              "workMs": 27.3769
+            },
+            {
+              "frame": 470,
+              "workMs": 29.864
+            },
+            {
+              "frame": 523,
+              "workMs": 39.651
+            },
+            {
+              "frame": 548,
+              "workMs": 22.6965
+            },
+            {
+              "frame": 567,
+              "workMs": 35.8037
+            },
+            {
+              "frame": 587,
+              "workMs": 29.7891
+            },
+            {
+              "frame": 610,
+              "workMs": 49.8861
+            },
+            {
+              "frame": 660,
+              "workMs": 30.3179
+            },
+            {
+              "frame": 679,
+              "workMs": 53.7318
+            },
+            {
+              "frame": 702,
+              "workMs": 24.8568
+            },
+            {
+              "frame": 724,
+              "workMs": 72.6764
+            },
+            {
+              "frame": 740,
+              "workMs": 25.5728
+            },
+            {
+              "frame": 768,
+              "workMs": 55.7449
+            },
+            {
+              "frame": 791,
+              "workMs": 48.8797
+            },
+            {
+              "frame": 816,
+              "workMs": 58.1763
+            },
+            {
+              "frame": 846,
+              "workMs": 30.6721
+            },
+            {
+              "frame": 873,
+              "workMs": 76.7147
+            },
+            {
+              "frame": 887,
+              "workMs": 26.5688
+            },
+            {
+              "frame": 906,
+              "workMs": 70.6069
+            },
+            {
+              "frame": 926,
+              "workMs": 27.9553
+            },
+            {
+              "frame": 960,
+              "workMs": 32.9676
+            },
+            {
+              "frame": 974,
+              "workMs": 39.2136
+            },
+            {
+              "frame": 991,
+              "workMs": 24.6007
+            },
+            {
+              "frame": 1007,
+              "workMs": 17.7016
+            },
+            {
+              "frame": 1022,
+              "workMs": 29.6201
+            },
+            {
+              "frame": 1040,
+              "workMs": 44.1327
+            },
+            {
+              "frame": 1059,
+              "workMs": 33.7366
+            },
+            {
+              "frame": 1076,
+              "workMs": 24.1412
+            },
+            {
+              "frame": 1092,
+              "workMs": 28.115
+            },
+            {
+              "frame": 1108,
+              "workMs": 36.3641
+            },
+            {
+              "frame": 1126,
+              "workMs": 27.8253
+            },
+            {
+              "frame": 1142,
+              "workMs": 26.6086
+            },
+            {
+              "frame": 1157,
+              "workMs": 21.9596
+            },
+            {
+              "frame": 1168,
+              "workMs": 48.7949
+            },
+            {
+              "frame": 1183,
+              "workMs": 20.0867
+            },
+            {
+              "frame": 1199,
+              "workMs": 24.1582
+            },
+            {
+              "frame": 1217,
+              "workMs": 28.1665
+            },
+            {
+              "frame": 1236,
+              "workMs": 30.3252
+            },
+            {
+              "frame": 1248,
+              "workMs": 33.0009
+            },
+            {
+              "frame": 1250,
+              "workMs": 31.0846
+            },
+            {
+              "frame": 1252,
+              "workMs": 27.6376
+            }
+          ],
+          "traceSha256": "1559d957d39ff6d261cf7102138df6d414b8d9a3e75683cad1dffde40348c8cb"
+        }
+      }
+    },
+    "delay": {
+      "route": "WebRTC host/host, local Relay",
+      "settings": {
+        "difficulty": 2,
+        "inputDelay": 2,
+        "challengeMode": true,
+        "challengeKeepBullets": true,
+        "adonisMode": 1
+      },
+      "playerFrontiers": [
+        1560,
+        1560,
+        1560
+      ],
+      "exitCodes": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "playerFramesAfterViewerExit": [
+        240,
+        240,
+        240
+      ],
+      "peerReturnedToTitle": [
+        true,
+        true
+      ],
+      "playerFrametimes": [
+        {
+          "frames": 1654,
+          "p95Ms": 3.1973,
+          "p99Ms": 4.6664,
+          "maxMs": 27.3346,
+          "atOrAbove16_67": 2,
+          "longestOver": 1,
+          "overBudgetFrames": [
+            {
+              "frame": 1,
+              "workMs": 27.3346
+            },
+            {
+              "frame": 1155,
+              "workMs": 19.2941
+            }
+          ],
+          "traceSha256": "3c2130a89ffbfc58bb489d1a3050a8d8230059b63f0a138ebcdb207889d2540a"
+        },
+        {
+          "frames": 1664,
+          "p95Ms": 3.1372,
+          "p99Ms": 4.2043,
+          "maxMs": 24.6275,
+          "atOrAbove16_67": 2,
+          "longestOver": 1,
+          "overBudgetFrames": [
+            {
+              "frame": 1,
+              "workMs": 24.6275
+            },
+            {
+              "frame": 1154,
+              "workMs": 17.3012
+            }
+          ],
+          "traceSha256": "41babe78bfddccf62b4553e708537b9f0939c679347e68736c884710e990a5e6"
+        },
+        {
+          "frames": 1663,
+          "p95Ms": 3.0225,
+          "p99Ms": 4.0735,
+          "maxMs": 26.7149,
+          "atOrAbove16_67": 1,
+          "longestOver": 1,
+          "overBudgetFrames": [
+            {
+              "frame": 1,
+              "workMs": 26.7149
+            }
+          ],
+          "traceSha256": "3f770fbeeaf0ca4c7e5e6da4700036b34205770dbb8cd7048d8da4c86d2f1300"
+        }
+      ],
+      "viewer": {
+        "frame": 1080,
+        "controls": [
+          "TH11_VIEW pause position=241 target=0 paused=1",
+          "TH11_VIEW seek position=241 target=0 paused=1",
+          "TH11_VIEW live position=0 target=1014 paused=0"
+        ],
+        "includesSeekWork": true,
+        "frametimes": {
+          "frames": 443,
+          "p95Ms": 44.7547,
+          "p99Ms": 72.2192,
+          "maxMs": 87.6911,
+          "atOrAbove16_67": 55,
+          "longestOver": 23,
+          "overBudgetFrames": [
+            {
+              "frame": 1,
+              "workMs": 27.431
+            },
+            {
+              "frame": 0,
+              "workMs": 58.8812
+            },
+            {
+              "frame": 134,
+              "workMs": 74.1466
+            },
+            {
+              "frame": 160,
+              "workMs": 41.997
+            },
+            {
+              "frame": 182,
+              "workMs": 39.7631
+            },
+            {
+              "frame": 207,
+              "workMs": 50.5647
+            },
+            {
+              "frame": 236,
+              "workMs": 36.7496
+            },
+            {
+              "frame": 256,
+              "workMs": 54.2621
+            },
+            {
+              "frame": 277,
+              "workMs": 54.4022
+            },
+            {
+              "frame": 299,
+              "workMs": 84.8241
+            },
+            {
+              "frame": 316,
+              "workMs": 39.5391
+            },
+            {
+              "frame": 337,
+              "workMs": 44.543
+            },
+            {
+              "frame": 352,
+              "workMs": 47.9453
+            },
+            {
+              "frame": 373,
+              "workMs": 38.3484
+            },
+            {
+              "frame": 392,
+              "workMs": 40.8266
+            },
+            {
+              "frame": 411,
+              "workMs": 27.6345
+            },
+            {
+              "frame": 426,
+              "workMs": 59.2045
+            },
+            {
+              "frame": 438,
+              "workMs": 19.5168
+            },
+            {
+              "frame": 447,
+              "workMs": 55.9641
+            },
+            {
+              "frame": 455,
+              "workMs": 45.2126
+            },
+            {
+              "frame": 467,
+              "workMs": 53.6336
+            },
+            {
+              "frame": 479,
+              "workMs": 53.4348
+            },
+            {
+              "frame": 507,
+              "workMs": 37.5141
+            },
+            {
+              "frame": 520,
+              "workMs": 21.4775
+            },
+            {
+              "frame": 533,
+              "workMs": 49.7306
+            },
+            {
+              "frame": 545,
+              "workMs": 24.6981
+            },
+            {
+              "frame": 558,
+              "workMs": 38.8045
+            },
+            {
+              "frame": 573,
+              "workMs": 24.124
+            },
+            {
+              "frame": 596,
+              "workMs": 48.5072
+            },
+            {
+              "frame": 613,
+              "workMs": 36.1555
+            },
+            {
+              "frame": 635,
+              "workMs": 30.1389
+            },
+            {
+              "frame": 657,
+              "workMs": 34.6375
+            },
+            {
+              "frame": 678,
+              "workMs": 24.7347
+            },
+            {
+              "frame": 696,
+              "workMs": 38.4748
+            },
+            {
+              "frame": 714,
+              "workMs": 56.3543
+            },
+            {
+              "frame": 733,
+              "workMs": 33.4379
+            },
+            {
+              "frame": 751,
+              "workMs": 35.6853
+            },
+            {
+              "frame": 771,
+              "workMs": 44.7547
+            },
+            {
+              "frame": 790,
+              "workMs": 78.8743
+            },
+            {
+              "frame": 812,
+              "workMs": 64.5432
+            },
+            {
+              "frame": 833,
+              "workMs": 29.0136
+            },
+            {
+              "frame": 849,
+              "workMs": 72.2192
+            },
+            {
+              "frame": 866,
+              "workMs": 87.6911
+            },
+            {
+              "frame": 878,
+              "workMs": 50.6743
+            },
+            {
+              "frame": 890,
+              "workMs": 47.0484
+            },
+            {
+              "frame": 901,
+              "workMs": 39.7808
+            },
+            {
+              "frame": 913,
+              "workMs": 22.4211
+            },
+            {
+              "frame": 923,
+              "workMs": 21.6548
+            },
+            {
+              "frame": 935,
+              "workMs": 17.5828
+            },
+            {
+              "frame": 952,
+              "workMs": 37.9156
+            },
+            {
+              "frame": 969,
+              "workMs": 21.9499
+            },
+            {
+              "frame": 999,
+              "workMs": 69.3237
+            },
+            {
+              "frame": 1014,
+              "workMs": 28.9599
+            },
+            {
+              "frame": 1016,
+              "workMs": 42.0592
+            },
+            {
+              "frame": 1019,
+              "workMs": 34.6032
+            }
+          ],
+          "traceSha256": "03b3207589400f14b623bb2c5f812a8e96582d21bbd26d024c676a7ba97cd365"
+        }
+      }
+    }
+  },
+  "restartRoom": {
+    "sameLobby": true,
+    "sameProcesses": true,
+    "exitCodes": [
+      0,
+      0
+    ],
+    "runs": [
+      {
+        "serial": 1,
+        "playerFrontiers": [
+          240,
+          240
+        ]
+      },
+      {
+        "serial": 2,
+        "playerFrontiers": [
+          240,
+          240
+        ]
+      }
+    ]
+  },
+  "replays": [
+    {
+      "room": "rollback",
+      "uncapped": true,
+      "exitCode": 0,
+      "frames": 1878,
+      "scoreUnits": 41957,
+      "seconds": 4.206,
+      "replayBytes": 45248,
+      "replaySha256": "9fc41af6ebdd70dadbaded95f201f666e272b225c793352e6c7e0b42ad1decb2",
+      "recordedScoreUnits": 41957,
+      "settingsWord": 0,
+      "frametimes": {
+        "frames": 1878,
+        "p95Ms": 4.4077,
+        "p99Ms": 5.4931,
+        "maxMs": 47.1716,
+        "atOrAbove16_67": 2,
+        "longestOver": 1,
+        "overBudgetFrames": [
+          {
+            "frame": 1,
+            "workMs": 47.1716
+          },
+          {
+            "frame": 348,
+            "workMs": 18.2296
+          }
+        ],
+        "traceSha256": "4d0dca19717a0fbbb9b9193c40d4a4dd36b78ef340cdf9f6bbad84cd82c136fb"
+      }
+    },
+    {
+      "room": "delay",
+      "uncapped": true,
+      "exitCode": 0,
+      "frames": 1665,
+      "scoreUnits": 210798,
+      "seconds": 3.879,
+      "replayBytes": 60116,
+      "replaySha256": "4b56fcbc2ae91632631fa7679df402a0b09cfb06cc958d83e2380dd8bf560359",
+      "recordedScoreUnits": 210798,
+      "settingsWord": 3,
+      "frametimes": {
+        "frames": 1665,
+        "p95Ms": 6.2169,
+        "p99Ms": 12.8873,
+        "maxMs": 25.3934,
+        "atOrAbove16_67": 4,
+        "longestOver": 1,
+        "overBudgetFrames": [
+          {
+            "frame": 1,
+            "workMs": 22.582
+          },
+          {
+            "frame": 1278,
+            "workMs": 25.3934
+          },
+          {
+            "frame": 1350,
+            "workMs": 18.0615
+          },
+          {
+            "frame": 1376,
+            "workMs": 17.5725
+          }
+        ],
+        "traceSha256": "aa60ce5021fc907a89e4da346afacd8a01ddf2d0505af8ed4cd30eddd638a6af"
+      }
+    },
+    {
+      "room": "rollback",
+      "uncapped": false,
+      "exitCode": 0,
+      "frames": 1878,
+      "scoreUnits": 41957,
+      "seconds": 31.284,
+      "replayBytes": 45248,
+      "replaySha256": "9fc41af6ebdd70dadbaded95f201f666e272b225c793352e6c7e0b42ad1decb2",
+      "recordedScoreUnits": 41957,
+      "settingsWord": 0,
+      "frametimes": {
+        "frames": 1878,
+        "p95Ms": 1.757,
+        "p99Ms": 2.6186,
+        "maxMs": 24.1749,
+        "atOrAbove16_67": 1,
+        "longestOver": 1,
+        "overBudgetFrames": [
+          {
+            "frame": 1,
+            "workMs": 24.1749
+          }
+        ],
+        "traceSha256": "083d7100950623823f1904eb077156d8a34d670259a5b5d84c1ff703874d331c"
+      }
+    },
+    {
+      "room": "completed",
+      "uncapped": true,
+      "exitCode": 0,
+      "frames": 1969,
+      "scoreUnits": 3960,
+      "seconds": 2.508,
+      "replayBytes": 47432,
+      "replaySha256": "520dc022b133bc1ab2e3ec73ef90fc447e192bbe9e817d64a669affd92cdecfb",
+      "recordedScoreUnits": 3960,
+      "settingsWord": 0,
+      "frametimes": {
+        "frames": 1968,
+        "p95Ms": 1.5474,
+        "p99Ms": 1.9541,
+        "maxMs": 17.3544,
+        "atOrAbove16_67": 1,
+        "longestOver": 1,
+        "overBudgetFrames": [
+          {
+            "frame": 1,
+            "workMs": 17.3544
+          }
+        ],
+        "traceSha256": "455603660dc600b99cc216b015997ab3f1beeebb097d29b8c34017e04533b2be"
+      }
+    }
+  ],
+  "completedRoom": {
+    "passed": true,
+    "candidate": "2c4547a37da1a08afaa3cdcff4df23a21973fd8eba54d6a49d62160d4028cce5",
+    "frames": 1969,
+    "scoreUnits": 3960,
+    "liveTarget": 558,
+    "viewerFrontier": 1920,
+    "sameLocalAndRelayBytes": true,
+    "replayBytes": 47432,
+    "replaySha256": "520dc022b133bc1ab2e3ec73ef90fc447e192bbe9e817d64a669affd92cdecfb",
+    "exitCodes": [
+      0,
+      0,
+      0
+    ],
+    "viewerAfterLiveSeek": {
+      "frames": 1407,
+      "p95Ms": 1.2773,
+      "p99Ms": 2.1229,
+      "maxMs": 39.8028,
+      "atOrAbove16_67": 2,
+      "longestOver": 2,
+      "overBudgetFrames": [
+        {
+          "frame": 561,
+          "workMs": 39.8028
+        },
+        {
+          "frame": 563,
+          "workMs": 24.7409
+        }
+      ],
+      "traceSha256": "3969867976b571bf257e76b3da5cb6e337e8bf34c131fbacaf03ce19c453b76a"
+    },
+    "viewerCursor": 1969
+  }
+}

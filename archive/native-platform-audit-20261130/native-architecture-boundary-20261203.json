@@ -1,0 +1,176 @@
+{
+  "date": "2026-12-03",
+  "baseCommit": "0669d2626cc4a9ac86100c9d54accac81e401e50",
+  "targetArchitectures": {
+    "web": [
+      "wasm32"
+    ],
+    "native": [
+      "x64",
+      "arm64"
+    ],
+    "x86": "Historical executable reference only",
+    "arm32": "Outside the target set"
+  },
+  "sourceFiles": {
+    "AGENTS.md": "0804006e1893388b150ef30f9bb92eb74505154bcd6f0186c7a4c1a57818492c",
+    "common/cmake/NativePresets.json": "3d7191137aeebcd7deb60b75839fe547874a32c744f87dee9a281fdbdb0867cc",
+    "common/cmake/NativeCompiler.cmake": "f91e079537e11101c1089858593cc7102971c2835616c24b2b3ce3f3a8577782",
+    "common/cmake/NativeRuntime.cmake": "003e42d0cbdebccddf6a9f007e1a4548eea95dc33a9282f947ae1dcd7bad9f57",
+    "common/CMakeLists.txt": "25defad5af3df1299f34fa1a3156a5d9a5c8cb6d67530cbf7ddffb7cf900b1d8",
+    "common/include/eagler/netplay/PeerTransport.hpp": "7eaa7c10d81a478b1dc31ed654c83b22f70d0ef0d822516bfea843f6ab2df8a7",
+    "common/include/eagler/netplay/SessionChannel.hpp": "043a17e3460b7a614ea12df96dbc324ad9e1f724029a455d923896d5af4d36c2",
+    "common/include/eagler/netplay/NativeRoomTransport.hpp": "fc5e22b76762e384ba3bbef34f9297e159ad2b7b1f1eedfc8850c88f7cf33e9f",
+    "common/include/eagler/netplay/NativeStagePeerTransport.hpp": "97b55481636fa32913d637233b1513c042a34e63ebee2f8897633f1612e57189",
+    "common/include/eagler/netplay/NativeLobby.hpp": "09f9b5ebc4e1fa2071e75114cc4ada86788128b419ca47e7c69f2433ce7643ef",
+    "common/include/eagler/io/NativeRuntime.hpp": "97b5ea7e188434b70e1b81498eef4b43dc7504e45f1ce57b82926600ea757ca9",
+    "ports/th12/CMakeLists.txt": "c3398f97fd59c8614839d511066620bc13516f79f3c92219b661d860cb18df4a",
+    "ports/th12/portable/sdl/Host.cmake": "c1d21549177c2e87c270e47b2c38d5770f1f1ee908b6899468de97d1ceab426c",
+    "ports/th17/CMakeLists.txt": "f493d6a14f1e27a300a8eb4cd5820c3a4923ab9ec739b890ff833e447d8295c9",
+    "ports/th10/web/cpp/game/Localization.cpp": "f42f68f4e8e60798a0dd4de18c7681e927d7aae00b6ef5dedbec76f9b53eb696",
+    "ports/th13/web/cpp/game/ZunGraphics.hpp": "a7b5bcf1aab15a47922eb3a14a45ab57cc997a9a177aa699d53b5111cf479cda",
+    "launcher/lib/native-runtime-release.mjs": "5d4209f4c87ffb6e697d9c98a7cd80066bc556b50dcfe6e0df2192fe7c3fae39"
+  },
+  "structuralFindings": [
+    {
+      "topic": "Game and host build isolation",
+      "evidence": [
+        "ports/th12/CMakeLists.txt",
+        "ports/th17/CMakeLists.txt",
+        "ports/th13/CMakeLists.txt",
+        "ports/th10/web/cpp/game/Localization.cpp",
+        "ports/th13/web/cpp/game/ZunGraphics.hpp"
+      ],
+      "state": "th12/th17 have core targets; other listed entries mix host and game sources and some game interfaces reference host directories."
+    },
+    {
+      "topic": "Room and spectator assembly depends on WebRTC",
+      "evidence": [
+        "common/CMakeLists.txt"
+      ],
+      "state": "EAGLER_COMMON_NATIVE_ROOM requires EAGLER_COMMON_NATIVE_WEBRTC and adds Lobby/Stage/Socket implementations to the same native target; SDK classes are private implementation details."
+    },
+    {
+      "topic": "Native prepared package coverage",
+      "evidence": [
+        "common/include/eagler/io/NativeRuntime.hpp",
+        "launcher/lib/native-runtime-release.mjs"
+      ],
+      "state": "Current integrated consumers are th09/th11/th15. Desktop root discovery is a separate helper for bin/program; other application layouts provide explicit root and module."
+    }
+  ],
+  "presetValidation": {
+    "scope": "Actual CMake preset entry resolution only. Does not configure a compiler or claim arm64 device execution.",
+    "targets": [
+      "wasm32",
+      "x64",
+      "arm64"
+    ],
+    "results": [
+      {
+        "platform": "Windows",
+        "title": "th12",
+        "command": [
+          "C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe",
+          "-S",
+          "C:\\Users\\Ritosa\\.codex\\worktrees\\windows-native-ports\\eagler-touhou\\ports\\th12",
+          "--list-presets=all"
+        ],
+        "exitCode": 0
+      },
+      {
+        "platform": "Windows",
+        "title": "th12-mp",
+        "command": [
+          "C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe",
+          "-S",
+          "C:\\Users\\Ritosa\\.codex\\worktrees\\windows-native-ports\\eagler-touhou\\ports\\th12-mp",
+          "--list-presets=all"
+        ],
+        "exitCode": 0
+      },
+      {
+        "platform": "Windows",
+        "title": "th17",
+        "command": [
+          "C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe",
+          "-S",
+          "C:\\Users\\Ritosa\\.codex\\worktrees\\windows-native-ports\\eagler-touhou\\ports\\th17",
+          "--list-presets=all"
+        ],
+        "exitCode": 0
+      },
+      {
+        "platform": "Windows",
+        "title": "th17-mp",
+        "command": [
+          "C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe",
+          "-S",
+          "C:\\Users\\Ritosa\\.codex\\worktrees\\windows-native-ports\\eagler-touhou\\ports\\th17-mp",
+          "--list-presets=all"
+        ],
+        "exitCode": 0
+      },
+      {
+        "platform": "Linux",
+        "title": "th12",
+        "command": [
+          "/var/tmp/eagler-native-platform-20261130/deps/usr/bin/cmake",
+          "-S",
+          "/var/tmp/eagler-native-platform-20261130/check-th13-source-join-20261203/preset-source/ports/th12",
+          "--list-presets=all"
+        ],
+        "exitCode": 0
+      },
+      {
+        "platform": "Linux",
+        "title": "th12-mp",
+        "command": [
+          "/var/tmp/eagler-native-platform-20261130/deps/usr/bin/cmake",
+          "-S",
+          "/var/tmp/eagler-native-platform-20261130/check-th13-source-join-20261203/preset-source/ports/th12-mp",
+          "--list-presets=all"
+        ],
+        "exitCode": 0
+      },
+      {
+        "platform": "Linux",
+        "title": "th17",
+        "command": [
+          "/var/tmp/eagler-native-platform-20261130/deps/usr/bin/cmake",
+          "-S",
+          "/var/tmp/eagler-native-platform-20261130/check-th13-source-join-20261203/preset-source/ports/th17",
+          "--list-presets=all"
+        ],
+        "exitCode": 0
+      },
+      {
+        "platform": "Linux",
+        "title": "th17-mp",
+        "command": [
+          "/var/tmp/eagler-native-platform-20261130/deps/usr/bin/cmake",
+          "-S",
+          "/var/tmp/eagler-native-platform-20261130/check-th13-source-join-20261203/preset-source/ports/th17-mp",
+          "--list-presets=all"
+        ],
+        "exitCode": 0
+      }
+    ],
+    "inputs": {
+      "common/cmake/NativePresets.json": "3d7191137aeebcd7deb60b75839fe547874a32c744f87dee9a281fdbdb0867cc",
+      "ports/th12/CMakePresets.json": "6db45c03a0ff2c3e700aa2d041250c16f6a7781937d6859a8feef8eab47d5919",
+      "ports/th12-mp/CMakePresets.json": "6db45c03a0ff2c3e700aa2d041250c16f6a7781937d6859a8feef8eab47d5919",
+      "ports/th17/CMakePresets.json": "9e8774f67debdcdebc93af500a1a2e27789a3676f1d375075271388cd1d6854f",
+      "ports/th17-mp/CMakePresets.json": "9e8774f67debdcdebc93af500a1a2e27789a3676f1d375075271388cd1d6854f"
+    }
+  },
+  "scope": "Source architecture and actual preset resolution. This is not an arm64 full-program, mobile-device, or graphics-backend qualification.",
+  "presetOutput": {
+    "preset-linux-check-before-loader-environment.log": "Traceback (most recent call last):\n  File \"<stdin>\", line 10, in <module>\nAssertionError: /var/tmp/eagler-native-platform-20261130/deps/usr/bin/cmake: error while loading shared libraries: libarchive.so.13: cannot open shared object file: No such file or directory\n\n",
+    "preset-linux-check.log": "[{\"platform\": \"Linux\", \"title\": \"th12\", \"command\": [\"/var/tmp/eagler-native-platform-20261130/deps/usr/bin/cmake\", \"-S\", \"/var/tmp/eagler-native-platform-20261130/check-th13-source-join-20261203/preset-source/ports/th12\", \"--list-presets=all\"], \"exitCode\": 0}, {\"platform\": \"Linux\", \"title\": \"th12-mp\", \"command\": [\"/var/tmp/eagler-native-platform-20261130/deps/usr/bin/cmake\", \"-S\", \"/var/tmp/eagler-native-platform-20261130/check-th13-source-join-20261203/preset-source/ports/th12-mp\", \"--list-presets=all\"], \"exitCode\": 0}, {\"platform\": \"Linux\", \"title\": \"th17\", \"command\": [\"/var/tmp/eagler-native-platform-20261130/deps/usr/bin/cmake\", \"-S\", \"/var/tmp/eagler-native-platform-20261130/check-th13-source-join-20261203/preset-source/ports/th17\", \"--list-presets=all\"], \"exitCode\": 0}, {\"platform\": \"Linux\", \"title\": \"th17-mp\", \"command\": [\"/var/tmp/eagler-native-platform-20261130/deps/usr/bin/cmake\", \"-S\", \"/var/tmp/eagler-native-platform-20261130/check-th13-source-join-20261203/preset-source/ports/th17-mp\", \"--list-presets=all\"], \"exitCode\": 0}]\n",
+    "preset-windows-th12-mp.log": "Available configure presets:\n\n  \"native\"        - Native host toolchain\n  \"windows-x64\"\n  \"windows-arm64\"\n\nAvailable build presets:\n\n  \"native\"\n  \"linux-x64\"\n  \"linux-arm64\"\n  \"windows-x64\"\n  \"windows-arm64\"\n",
+    "preset-windows-th12.log": "Available configure presets:\n\n  \"native\"        - Native host toolchain\n  \"windows-x64\"\n  \"windows-arm64\"\n\nAvailable build presets:\n\n  \"native\"\n  \"linux-x64\"\n  \"linux-arm64\"\n  \"windows-x64\"\n  \"windows-arm64\"\n",
+    "preset-windows-th17-mp.log": "Available configure presets:\n\n  \"native\"        - Native host toolchain\n  \"windows-x64\"\n  \"windows-arm64\"\n\nAvailable build presets:\n\n  \"native\"\n  \"linux-x64\"\n  \"linux-arm64\"\n  \"windows-x64\"\n  \"windows-arm64\"\n",
+    "preset-windows-th17.log": "Available configure presets:\n\n  \"native\"        - Native host toolchain\n  \"windows-x64\"\n  \"windows-arm64\"\n\nAvailable build presets:\n\n  \"native\"\n  \"linux-x64\"\n  \"linux-arm64\"\n  \"windows-x64\"\n  \"windows-arm64\"\n"
+  }
+}

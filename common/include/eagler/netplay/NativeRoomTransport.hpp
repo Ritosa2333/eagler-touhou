@@ -1,18 +1,20 @@
 #pragma once
 
 #include "PeerTransport.hpp"
+#include "TransportProfile.hpp"
 
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
-
-namespace rtc { class WebSocket; }
+#include <vector>
 
 namespace Netplay
 {
 class NativeUdpTransport;
-std::unique_ptr<rtc::WebSocket> OpenRoomWebSocket(const std::string &url);
+struct NativeUdpPunchConfig;
 
 struct RouteSwitchStatus {
     const char *from = nullptr;
@@ -21,6 +23,8 @@ struct RouteSwitchStatus {
     int toMs = -1;
     bool switching = false;
 };
+
+struct RoomService;
 
 class NativeRoomTransport final : public PeerTransport
 {
@@ -31,12 +35,16 @@ public:
     // signalUrl is the room's player URL with signal=1. The worker owns initial
     // signaling and teardown. Pump adopts the ready route on the game thread.
     void Connect(const std::string &signalUrl, std::string tag, std::uint8_t localPlayer,
-                 std::uint8_t playerCount, bool preferTurn = false);
-    void Connect(const std::string &signalUrl, std::string tag, std::uint8_t localPlayer,
-                 std::uint8_t playerCount, bool preferTurn, std::string_view initialRoute);
+                 std::uint8_t playerCount, bool preferTurn = false, std::string_view initialRoute = {},
+                 RoomCapabilities capabilities = {}, std::shared_ptr<RoomService> service = {});
+    bool SendServiceMessage(const RoomService &source, const std::string &message);
     void ConnectUdp(bool host, std::string_view endpoint, std::string identity, std::uint32_t run);
+    void ConnectUdp(bool host, const NativeUdpPunchConfig &punch, std::string identity, std::uint32_t run);
     std::uint32_t UdpRun() const;
     void Close();
+    // Join the connection worker before shutting down the native platform SDK.
+    void Shutdown();
+    void ReleaseRelayPresence();
     void Pump();
     void SetAdaptiveRouteActive(bool active);
 
@@ -46,19 +54,34 @@ public:
         std::optional<unsigned> rttMs;
         std::uint64_t revision = 0;
         bool probesUnanswered = false;
+        std::optional<unsigned> lossPermille;
     };
-    Link LinkStatus() const;
+    Link LinkStatus(std::uint8_t remote) const;
+    struct Routes {
+        // -1 is the direct N4 path. Zero is a valid Swarm worker ID.
+        static constexpr std::int64_t direct = -1;
+        std::int64_t current = direct;
+        std::vector<std::int64_t> choices;
+        bool busy = false;
+        enum class Result { None, Switched, Failed, Busy };
+        Result result = Result::None;
+        unsigned initiator = 0;
+        std::optional<unsigned> previousMs, nextMs;
+        std::uint64_t notice = 0;
+    };
+    const Routes *ManualRoutes(std::uint8_t remote) const;
+    void RefreshRoutes(std::uint8_t remote);
+    bool SelectRoute(std::uint8_t remote, std::int64_t worker);
     RouteSwitchStatus SwitchStatus() const;
     bool ConfirmRouteSwitch();
-    bool ReportMatch(std::uint32_t start, std::uint32_t frames, unsigned winner, unsigned first, unsigned second);
-    bool MatchReplayEnabled() const;
-    void PublishMatchReplay(std::uint32_t start, std::vector<std::uint8_t> file, std::string origin);
     const std::string &LastError() const;
 
     bool IsOpen() const override;
     bool Failed() const override;
     bool Recovering() const override;
     bool Disconnected() const override;
+    // Distinguishes a lost peer from signaling, handshake and local transport errors.
+    bool PeerDisconnected() const;
     bool SendTo(std::uint8_t player, const std::uint8_t *data, std::size_t size) override;
     bool SendRepairTo(std::uint8_t player, const std::uint8_t *data, std::size_t size) override;
     bool SendControl(const std::uint8_t *data, std::size_t size) override;

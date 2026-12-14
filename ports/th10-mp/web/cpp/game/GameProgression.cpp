@@ -1,4 +1,5 @@
 #include "GameProgression.hpp"
+#include "Gui.hpp"
 namespace th10 {
 u8* ScoreStatistics::character_record(const GameEconomy& game) const noexcept {return data+(static_cast<u32>(game.character)*3+static_cast<u32>(game.shot_type))*0x437c;}
 void ScoreStatistics::unlock_stage(const GameEconomy& game) const noexcept {auto* record=character_record(game)+0x4e0+(static_cast<u32>(game.stage)+static_cast<u32>(game.difficulty)*6)*8;record[1]=1;record[0]=1;}

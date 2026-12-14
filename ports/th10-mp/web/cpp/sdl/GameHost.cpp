@@ -1,10 +1,26 @@
+#include <eagler/compiler/Intrinsics.hpp>
+#include <eagler/wasm/Export.hpp>
 #include <eagler/thprac/PracticePointer.hpp>
 #include <eagler/input/BrowserGamepad.hpp>
 #include "../platform/Application.hpp"
 #include "ThpracUi.hpp"
 #include "../game/PracticeConfig.hpp"
 #include <SDL3/SDL.h>
+#if defined(TH_NATIVE_PLATFORM) || defined(EAGLER_WEB_ROOM_HUD)
+#include <eagler/overlay/RoomChat.hpp>
+#endif
+#include <eagler/input/LauncherKeyboard.hpp>
+#include <eagler/input/SdlWindowInput.hpp>
+#include <eagler/input/LauncherGamepad.hpp>
+#ifdef EAGLER_NATIVE_TOUCH
+#include <eagler/input/NativeTouch.hpp>
+#endif
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#else
+#include "Host.hpp"
+#define EMSCRIPTEN_KEEPALIVE
+#endif
 #include "../../../portable/input/TouchController.hpp"
 #include <algorithm>
 #include <cstdlib>
@@ -15,6 +31,7 @@
 #include <vector>
 using namespace th10;using namespace th10::browser;
 // New browser shells own all DOM keys; old shells keep the SDL fallback.
+#ifdef __EMSCRIPTEN__
 EM_JS(int, th10_browser_keyboard, (), {return typeof Module['resetBrowserKeyboard']==='function';});
 // Localization still uses the Japanese game resources, while the shell keeps
 // the original JP/CHS user-file stores separate.
@@ -33,6 +50,12 @@ EM_JS(int, th10_keyboard_gamepad_dpad, (), {
     }
     return bits;
 });
+#else
+static int th10_browser_keyboard(){return 0;}
+static int th10_save_language_chinese(){return desktop::chinese_saves();}
+static void th10_reset_browser_keyboard(){eagler::input::Keyboard().Clear();}
+static int th10_keyboard_gamepad_dpad(){return 0;}
+#endif
 extern "C" {
 FileSystem* files_create();void files_destroy(FileSystem*);u32 files_attach(FileSystem*,const char*);
 Input* input_create();void input_destroy(Input*);GameState* game_state_create(Input*,u32);void game_state_destroy(GameState*);
@@ -58,16 +81,18 @@ std::unique_ptr<Session> session;
 SDL_Gamepad* controllers[2]{};
 constexpr SDL_GamepadButton gamepad_slots[]={SDL_GAMEPAD_BUTTON_SOUTH,SDL_GAMEPAD_BUTTON_EAST,SDL_GAMEPAD_BUTTON_WEST,SDL_GAMEPAD_BUTTON_NORTH,SDL_GAMEPAD_BUTTON_LEFT_SHOULDER,SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER,SDL_GAMEPAD_BUTTON_BACK,SDL_GAMEPAD_BUTTON_START,SDL_GAMEPAD_BUTTON_LEFT_STICK,SDL_GAMEPAD_BUTTON_RIGHT_STICK,SDL_GAMEPAD_BUTTON_GUIDE};
 constexpr SDL_GamepadAxis gamepad_axes[]={SDL_GAMEPAD_AXIS_LEFTX,SDL_GAMEPAD_AXIS_LEFTY,SDL_GAMEPAD_AXIS_RIGHTX,SDL_GAMEPAD_AXIS_RIGHTY,SDL_GAMEPAD_AXIS_LEFT_TRIGGER,SDL_GAMEPAD_AXIS_RIGHT_TRIGGER};
-void close_controllers(){for(auto*& p:controllers)if(p){SDL_CloseGamepad(p);p=nullptr;}}
-void add_controller(SDL_JoystickID id){for(const auto* p:controllers)if(p&&SDL_GetGamepadID(const_cast<SDL_Gamepad*>(p))==id)return;for(auto*& p:controllers)if(!p){p=SDL_OpenGamepad(id);break;}}
+void close_controllers(){eagler::input::CloseGamepads();for(auto*& p:controllers)if(p){SDL_CloseGamepad(p);p=nullptr;}}
+void add_controller(SDL_JoystickID id){if(eagler::input::ClaimGamepad(id))return;for(const auto* p:controllers)if(p&&SDL_GetGamepadID(const_cast<SDL_Gamepad*>(p))==id)return;for(auto*& p:controllers)if(!p){p=SDL_OpenGamepad(id);break;}}
 void poll_controllers(InputSnapshot& input){for(u32 i=0;i<2;i++){auto* p=controllers[i];if(!p||!SDL_GamepadConnected(p))continue;input.connected[i]=1;auto& d=input.direct[i];auto& l=input.legacy[i];l.size=52;l.flags=255;
     for(int n=0;n<6;n++){const int value=SDL_GetGamepadAxis(p,gamepad_axes[n]);const double unit=value<0?value/32768.:value/32767.;d.axes[n]=i32(std::floor(unit*1000+.5));(&l.x)[n]=u32(std::floor((unit+1)*32767.5+.5));}
     for(u32 n=0;n<sizeof(gamepad_slots)/sizeof(*gamepad_slots);n++){const bool down=SDL_GetGamepadButton(p,gamepad_slots[n]);d.buttons[n]=down?128:0;if(down&&n<32)l.buttons|=1u<<n;}
     const int x=int(SDL_GetGamepadButton(p,SDL_GAMEPAD_BUTTON_DPAD_RIGHT))-int(SDL_GetGamepadButton(p,SDL_GAMEPAD_BUTTON_DPAD_LEFT)),y=int(SDL_GetGamepadButton(p,SDL_GAMEPAD_BUTTON_DPAD_DOWN))-int(SDL_GetGamepadButton(p,SDL_GAMEPAD_BUTTON_DPAD_UP));
     if(x){d.axes[0]=x*1000;l.x=x>0?65535:0;}if(y){d.axes[1]=y*1000;l.y=y>0?65535:0;}
-    l.pov=(x||y)?u32((int(std::round(std::atan2(double(x),double(-y))*180/3.141592653589793))+360)%360)*100:~0u;d.pov[0]=l.pov;for(int n=1;n<4;n++)d.pov[n]=~0u;if(l.buttons)l.button_number=__builtin_ctz(l.buttons)+1;
+    l.pov=(x||y)?u32((int(std::round(std::atan2(double(x),double(-y))*180/3.141592653589793))+360)%360)*100:~0u;d.pov[0]=l.pov;for(int n=1;n<4;n++)d.pov[n]=~0u;if(l.buttons)l.button_number=eagler::compiler::TrailingZeros32(l.buttons)+1;
 }}
-struct Key {const char* code;const char* sdl;u32 scan,vk;bool hosted=false;SDL_Scancode native=SDL_SCANCODE_UNKNOWN;};
+struct Key {
+    const char* code;const char* sdl;u32 scan,vk;bool hosted=false;SDL_Scancode native=SDL_SCANCODE_UNKNOWN;
+};
 #include "../../../portable/input/KeyboardMap.inc"
 touhou::input::TouchController gestures;
 #ifdef TH_ENABLE_THPRAC
@@ -110,13 +135,40 @@ void touch(int type,int id,float x,float y){
 }
 }
 extern "C" {
-__attribute__((export_name("sdl_native_input"))) void sdl_native_input(Application* app){
+EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
     if(!session||session->app!=app)return;
+#ifdef EAGLER_NATIVE_TOUCH
+    if(eagler::touch::Configured()){
+        const auto controls=eagler::touch::Sample();
+        gestures.enabled=controls.enabled;gestures.set_mode(controls.mode);gestures.unlimited=controls.mode==1;
+        gestures.two_finger=controls.twoFinger;gestures.double_tap=controls.doubleTap;gestures.sensitivity=controls.sensitivity;
+        gestures.controls(controls.fire,controls.focus,controls.bomb,controls.escape,controls.joystickX,controls.joystickY);
+    }
+#endif
     SDL_Event event;while(SDL_PollEvent(&event)){
+        if(!eagler::input::IsGameWindowEvent(event))continue;
+#if defined(TH_NATIVE_PLATFORM) || defined(EAGLER_WEB_ROOM_HUD)
+#ifdef EAGLER_NATIVE_TOUCH
+        const bool routeChat=!eagler::touch::CapturesInput()||eagler::input::CancelsPointerInput(event);
+#else
+        constexpr bool routeChat=true;
+#endif
+        if(routeChat&&eagler::overlay::HandleRoomChatEvent(event))continue;
+#endif
+#ifdef EAGLER_NATIVE_TOUCH
+        if(eagler::touch::ProcessEvent(event,touch))continue;
+        if(eagler::touch::Configured()&&(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP))continue;
+#endif
+#ifndef __EMSCRIPTEN__
+        desktop::handle_event(event);
+        if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)SDL_ResetKeyboard();
+        eagler::input::Keyboard().Handle(event);
+        eagler::input::Gamepads().Handle(event);
+#endif
 #ifdef TH_ENABLE_THPRAC
         ThpracUi::process_event(event);
 #endif
-        if(event.type==SDL_EVENT_FINGER_CANCELED){cancel();continue;}
+        if(eagler::input::CancelsPointerInput(event)){cancel();continue;}
         if(event.type==SDL_EVENT_GAMEPAD_ADDED)add_controller(event.gdevice.which);
         if(event.type==SDL_EVENT_GAMEPAD_REMOVED)for(auto*& p:controllers)if(p&&SDL_GetGamepadID(p)==event.gdevice.which){SDL_CloseGamepad(p);p=nullptr;}
         if(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP)touch(event.type==SDL_EVENT_FINGER_DOWN?0:event.type==SDL_EVENT_FINGER_MOTION?1:2,int(event.tfinger.fingerID),event.tfinger.x,event.tfinger.y);
@@ -126,14 +178,25 @@ __attribute__((export_name("sdl_native_input"))) void sdl_native_input(Applicati
     if(app->room_preview)app->state.inactive_frames=0;
     if(app->title)app->title->room_preview=app->room_preview;
 #endif
-    const bool* physical=th10_browser_keyboard()?nullptr:SDL_GetKeyboardState(nullptr);
-    for(const auto& k:keyboard_map)if(k.hosted||(physical&&k.native!=SDL_SCANCODE_UNKNOWN&&physical[k.native]))key(snapshot,k.scan,k.vk);
+    bool chatTyping = false;
+#if defined(TH_NATIVE_PLATFORM) || defined(EAGLER_WEB_ROOM_HUD)
+    chatTyping = eagler::overlay::RoomChatCapturesKeyboard();
+#endif
+    const bool* physical=eagler::input::GameplayKeys(chatTyping || th10_browser_keyboard());
+    for(const auto& k:keyboard_map){
+        const bool down=!chatTyping && (k.hosted||(physical&&k.native!=SDL_SCANCODE_UNKNOWN&&physical[k.native]));
+        if(down)key(snapshot,k.scan,k.vk);
+    }
     const int keyboardDpad=th10_keyboard_gamepad_dpad();if(keyboardDpad&1)key(snapshot,0xc8,38);if(keyboardDpad&2)key(snapshot,0xd0,40);if(keyboardDpad&4)key(snapshot,0xcb,37);if(keyboardDpad&8)key(snapshot,0xcd,39);
-    const int mappedPad=eagler::input::BrowserGamepadState();
+    const int mappedPad=eagler::input::GameplayPad(eagler::input::BrowserGamepadState());
     if(mappedPad<0)poll_controllers(snapshot);else {
         bool mappedKeys[256]{};eagler::input::ApplyGamepadVirtualKeys(mappedKeys,mappedPad);
         for(const auto& k:keyboard_map)if(mappedKeys[k.vk])key(snapshot,k.scan,k.vk);
     }
+#ifdef EAGLER_NATIVE_TOUCH
+    if(eagler::touch::CapturesInput()){cancel();snapshot={};}
+    for(const auto& keymap:keyboard_map)if(eagler::touch::KeyDown(keymap.vk))key(snapshot,keymap.scan,keymap.vk);
+#endif
     const auto state=touch_state();sync_touch_context(state);
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     const auto& runtime=app->state.netplay_runtime;
@@ -192,7 +255,13 @@ __attribute__((export_name("sdl_native_input"))) void sdl_native_input(Applicati
     }
 #endif
 }
-#define EXPORT(name) __attribute__((export_name(name)))
+#ifdef __EMSCRIPTEN__
+#define EXPORT(name) EAGLER_WASM_EXPORT(name)
+#define REPLAY_EXPORT(name) EMSCRIPTEN_KEEPALIVE EXPORT(name)
+#else
+#define EXPORT(name)
+#define REPLAY_EXPORT(name)
+#endif
 void sdl_keys_clear();
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 EXPORT("sdl_room_preview") u32 sdl_room_preview(Application* app){
@@ -220,6 +289,28 @@ EXPORT("sdl_game_open") Application* sdl_game_open(u32 chinese,u32 seed){
 #endif
     return s.app;
 }
+#ifdef EAGLER_NATIVE_TOUCH
+void set_touch_volume(int music,int effects,bool committed){
+    if(!session||!session->app)return;
+    auto& app=*session->app;
+    if(committed){
+        auto& config=app.state.configuration;
+        if(config.music_volume==music&&config.effects_volume==effects)return;
+        config.music_volume=static_cast<std::int8_t>(music);
+        config.effects_volume=static_cast<std::int8_t>(effects);
+        if(app.title&&app.title->value&&app.title->value->screen==4&&app.title->value->phase==2){
+            TitleOptions{*app.title->value,app.title->options}.apply_volume();
+            return;
+        }
+    }
+    auto& manager=session->audio->manager;
+    manager.effects_volume=effects;
+    if(manager.music_volume!=music){
+        manager.music_volume=music;
+        manager.queue_music(8,0,"SetVol");
+    }
+}
+#endif
 EXPORT("sdl_game_close") void sdl_game_close(){sdl_keys_clear();
 #ifdef TH_ENABLE_THPRAC
     ThpracUi::shutdown();
@@ -228,9 +319,15 @@ EXPORT("sdl_game_close") void sdl_game_close(){sdl_keys_clear();
 EXPORT("sdl_key") void sdl_key(const char* code,u32 down){for(auto& k:keyboard_map)if(!std::strcmp(code,k.code)){k.hosted=down!=0;return;}}
 EXPORT("sdl_keys_clear") void sdl_keys_clear(){th10_reset_browser_keyboard();SDL_ResetKeyboard();for(auto& k:keyboard_map)k.hosted=false;if(session&&session->app){std::memset(&session->app->input.snapshot,0,sizeof(session->app->input.snapshot));session->app->state.practice.input.reset();}cancel();gestures.reset();}
 EXPORT("sdl_touch") void sdl_touch(u32 type,i32 id,float x,float y){
+#ifdef EAGLER_WEB_ROOM_HUD
+    if(eagler::overlay::HandleBrowserRoomTouch(type,id,x,y))return;
+#endif
     touch(type,id,x,y);
 }
 EXPORT("sdl_touch_cancel") void sdl_touch_cancel(){cancel();
+#ifdef EAGLER_WEB_ROOM_HUD
+    eagler::overlay::CancelBrowserRoomTouch();
+#endif
 #ifdef TH_ENABLE_THPRAC
     ThpracUi::cancel_pointer();
 #endif

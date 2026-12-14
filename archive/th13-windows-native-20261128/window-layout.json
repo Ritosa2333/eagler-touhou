@@ -1,0 +1,127 @@
+{
+  "workBudgetNs": 16670000,
+  "sharedLogicalFrameWindow": [
+    1562,
+    3240
+  ],
+  "layouts": {
+    "overlap": {
+      "candidateSha256": "cf59633f8a25182f65374f7e50fb4816402acb05869f95226537000c1a1e989e",
+      "session": 1,
+      "seed": 3301,
+      "layout": "overlap",
+      "positions": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 431,
+          "height": 343
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "width": 431,
+          "height": 343
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "width": 431,
+          "height": 343
+        }
+      ],
+      "measurementStart": [
+        1440,
+        1440
+      ],
+      "measurementEnd": [
+        3240,
+        3240
+      ],
+      "route": "rtc",
+      "playerReturnAfterPeerExit": true,
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "activePlayerTiming": [
+        {
+          "samples": 1679,
+          "p99WorkNs": 9979400,
+          "p99PresentNs": 1500300,
+          "maxWorkNs": 11370600,
+          "atOrAboveBudget": 0,
+          "atOrAboveBudgetMostlyPresent": 0
+        },
+        {
+          "samples": 1679,
+          "p99WorkNs": 10737800,
+          "p99PresentNs": 1551400,
+          "maxWorkNs": 17079400,
+          "atOrAboveBudget": 1,
+          "atOrAboveBudgetMostlyPresent": 0
+        }
+      ]
+    },
+    "tile": {
+      "candidateSha256": "cf59633f8a25182f65374f7e50fb4816402acb05869f95226537000c1a1e989e",
+      "session": 1,
+      "seed": 3301,
+      "layout": "tile",
+      "positions": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 431,
+          "height": 343
+        },
+        {
+          "x": 431,
+          "y": 0,
+          "width": 431,
+          "height": 343
+        },
+        {
+          "x": 862,
+          "y": 0,
+          "width": 431,
+          "height": 343
+        }
+      ],
+      "measurementStart": [
+        1560,
+        1561
+      ],
+      "measurementEnd": [
+        3360,
+        3361
+      ],
+      "route": "rtc",
+      "playerReturnAfterPeerExit": true,
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "activePlayerTiming": [
+        {
+          "samples": 1679,
+          "p99WorkNs": 10317700,
+          "p99PresentNs": 1590200,
+          "maxWorkNs": 15959900,
+          "atOrAboveBudget": 0,
+          "atOrAboveBudgetMostlyPresent": 0
+        },
+        {
+          "samples": 1679,
+          "p99WorkNs": 11508900,
+          "p99PresentNs": 1586900,
+          "maxWorkNs": 15022400,
+          "atOrAboveBudget": 0,
+          "atOrAboveBudgetMostlyPresent": 0
+        }
+      ]
+    }
+  }
+}

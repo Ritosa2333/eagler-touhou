@@ -1,4 +1,6 @@
-import {printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../tools/build/runtime-inputs.mjs';
+import {webTouchBuild} from '../../../common/tools/web-touch.mjs';
+import {webRoomHudBuild} from '../../../common/tools/web-room-hud.mjs';
+import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../tools/build/runtime-inputs.mjs';
 // TH11 ordinary and multiplayer builds have separate objects, binaries and attestations.
 import {spawn, execFileSync} from 'node:child_process';
 import {readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync} from 'node:fs';
@@ -39,7 +41,11 @@ const emcc = sdk && ['install/emscripten/emcc.py', 'upstream/emscripten/emcc.py'
   .map(name => resolve(sdk, name)).find(existsSync);
 if (!emcc && !printPlan) throw Error('TH11 build needs Emscripten; set EMSDK to the shared pinned SDK.');
 const imgui = resolve(process.env.EAGLER_COMMON_ROOT??resolve(workspace,'../../common'),'third_party/imgui');
+const touch = webTouchBuild(netplayRoot, out);
+const hud = webRoomHudBuild(netplayRoot, out);
+const hudInputs = multiplayer ? [...hud.inputs, ...headerInputs(hud.overlay)] : [];
 const flags = [
+  ...touch.flags, '-DEAGLER_WEB_FINAL_OVERLAY=1',
   lto?'-O3':'-O2', ...(lto?['-flto']:[]), '-g0', '-std=c++17', '-ffp-contract=off', '-fno-strict-aliasing',
   ...(simdExperiment?['-msimd128']:[]),
   '-fno-exceptions', '-fno-rtti', '-DTH_NATIVE_PLATFORM=1', '-DTH_ENABLE_THCRAP=1',
@@ -50,7 +56,7 @@ const flags = [
   ...(lab?['-DTH_PRESENTATION_AUDIT=1']:[]),
   '--use-port=sdl3', '--use-port=sdl3_ttf',
 ];
-if (multiplayer) flags.push('-DTH11_MULTIPLAYER=1', '-I' + resolve(root, 'cpp/multiplayer'),
+if (multiplayer) flags.push(...hud.flags, '-DTH11_MULTIPLAYER=1', '-I' + resolve(root, 'cpp/multiplayer'),
   '-I' + resolve(netplayRoot, 'include'));
 if (!multiplayer) flags.push('-I' + resolve(netplayRoot, 'include'));
 const files = dir => existsSync(dir) ? readdirSync(dir, {withFileTypes: true}).flatMap(entry =>
@@ -62,11 +68,12 @@ source.push(renderer);
 source.push(...['imgui.cpp', 'imgui_draw.cpp', 'imgui_freetype.cpp', 'imgui_tables.cpp', 'imgui_widgets.cpp']
   .map(name => resolve(imgui, name)));
 if (multiplayer) {
-  source.push(...files(resolve(root, 'cpp/multiplayer')));
-  source.push(...['NetplayProtocol', 'NetplayCore', 'NetplaySession', 'WebSocketTransport',
-    'BrowserPeerTransport', 'SessionChannel', 'InputReplay', 'RollbackJournal']
-    .map(name => resolve(netplayRoot, 'src/netplay', name + '.cpp')));
+  source.push(...hud.sources, ...files(resolve(root, 'cpp/multiplayer')));
+  source.push(resolve(netplayRoot, 'platform/web/netplay/BrowserPeerTransport.cpp'),
+    ...['NetplayProtocol', 'NetplayCore', 'NetplaySession', 'SessionChannel', 'InputReplay', 'RollbackJournal']
+    .map(name => resolve(netplayRoot, 'core/netplay', name + '.cpp')));
 }
+source.push(...touch.sources.filter(file => !source.includes(file)));
 const exported = [
   '_malloc', '_free', '_th11_validate_file', '_th11_save_scores', '_th11_save_replay',
   '_th11_initialize', '_th11_room_preview', '_th11_music_enabled', '_th11_audio_statistics', '_th11_return_title',
@@ -83,7 +90,10 @@ const linkFlags = multiplayer ? ['-lwebsocket'] : [];
 // export names stable when it is linked. Do not set private compiler options
 // or use DECLARE_ASM_MODULE_EXPORTS=0 (which changes module scoping).
 if(lto)linkFlags.push('-lexports.js');
-await printRuntimeInputs({workspace,root,sources:source,headers:[resolve(imgui,'../../include/eagler/audio/WebSfx.hpp'),...headerInputs(imgui,resolve(root,'cpp'),resolve(workspace,'portable/sdl'),resolve(workspace,'portable/input'))],flags});
+const sharedHeaders=['audio/WebSfx.hpp','audio/SdlStreamLock.hpp','audio/DirectSoundGain.hpp','audio/LauncherVolume.hpp','compiler/Intrinsics.hpp','io/SdlReadFile.hpp','input/TouchController.hpp','text/Cp932Table.hpp']
+  .map(name=>resolve(netplayRoot,'include/eagler',name));
+sharedHeaders.push(...touch.inputs);
+await printRuntimeInputs({workspace,root,sources:source,headers:[...hudInputs,...sharedHeaders,...headerInputs(imgui,resolve(root,'cpp'),resolve(workspace,'portable/sdl'),resolve(workspace,'portable/input'))],flags});
 if (printPlan) {
   console.log(JSON.stringify({game: 'th11', profile, variant, outputDirectory: out,
     packageDirectory: resolve(workspace, multiplayer ? 'build-eagler-multiplayer' : 'build-eagler'),
@@ -97,6 +107,8 @@ if (multiplayer) {
   if (!diagnostic && COMMON_SOURCE.dirty) throw Error('Formal TH11 MP build requires a clean shared source; use --diagnostic for local changes.');
 }
 mkdirSync(out, {recursive: true});
+await touch.prepare();
+if (multiplayer) hud.generate();
 const env = {...process.env, EM_CONFIG: process.env.EM_CONFIG || resolve(sdk, '.emscripten'),
   EMSDK: sdk, EMCC_CORES: process.env.EMCC_CORES || '4'};
 const python = process.env.TH_PYTHON || 'python';
@@ -112,7 +124,7 @@ const headerFiles = dir => readdirSync(dir, {withFileTypes: true}).flatMap(entry
   entry.isDirectory() ? ((!multiplayer && (entry.name === 'multiplayer' || entry.name === 'netplay')) ? [] :
     headerFiles(resolve(dir, entry.name))) :
     /\.(h|hpp|inc)$/.test(entry.name) ? [resolve(dir, entry.name)] : []);
-const headers = [...headerFiles(resolve(root, 'cpp')),...headerFiles(imgui), ...headerFiles(resolve(workspace, 'portable/sdl')),
+const headers = [...hudInputs,...sharedHeaders,...headerFiles(resolve(root, 'cpp')),...headerFiles(imgui), ...headerFiles(resolve(workspace, 'portable/sdl')),
   ...headerFiles(resolve(workspace, 'portable/input')),...headerFiles(resolve(netplayRoot,'include/eagler/thprac')), resolve(netplayRoot, 'include/eagler/input/DialogueGesture.hpp'),
   ...(multiplayer ? headerFiles(resolve(netplayRoot, 'include')) : [resolve(netplayRoot,'include/eagler/text/RuntimeFontRaster.hpp')])].sort();
 const headerHash = sha(headers.map(path => path + sha(readObserved(path))).join('\n'));
@@ -141,12 +153,13 @@ async function run(args) {
 }
 const objects = resolve(out, 'objects');
 mkdirSync(objects, {recursive: true});
+const embedded = embeddedInputs(source, root, readObserved);
 const settings = JSON.stringify([flags, headerHash]);
 async function compile(file) {
   const name = relative(workspace, file).replaceAll('\\', '_').replaceAll('/', '_').replaceAll(':', '_').replaceAll('.', '_');
-  const object = resolve(objects, name + '.o'), key = sha(settings + sha(readObserved(file)));
+  const object = resolve(objects, name + '.o'), key = sha(settings + embedded.key(file) + sha(readObserved(file)));
   if (existsSync(object) && existsSync(object + '.key') && readFileSync(object + '.key', 'utf8') === key) return object;
-  await run([...flags, '-c', file, '-o', object]);
+  await run([...flags, ...touch.compile(file), '-c', file, '-o', object]);
   writeFileSync(object + '.key', key);
   return object;
 }
@@ -171,7 +184,7 @@ if (compileFailure) throw compileFailure;
 const loader = resolve(out, 'th11-sdl.mjs');
 // Keep an external index-to-function map for release crash/performance evidence.
 // The shipped module still uses -O2/-g0; no function-name payload is requested.
-await run([...flags, ...linkFlags, '--emit-symbol-map', '--no-entry', '-sDEFAULT_TO_CXX=1', '-sMODULARIZE=1', '-sEXPORT_ES6=1',
+await run([...flags, ...linkFlags, ...touch.link, '--emit-symbol-map', '--no-entry', '-sDEFAULT_TO_CXX=1', '-sMODULARIZE=1', '-sEXPORT_ES6=1',
   '-sENVIRONMENT=web,worker', '-sALLOW_MEMORY_GROWTH=1', '-sSTACK_SIZE=1048576', '-sINITIAL_MEMORY=134217728',
   '-sMAXIMUM_MEMORY=1073741824', '-sFILESYSTEM=1', '-lidbfs.js', '-sEXPORTED_RUNTIME_METHODS=FS,IDBFS,HEAPU8',
   '-sINVOKE_RUN=0', '-sEXIT_RUNTIME=0', '-sMIN_WEBGL_VERSION=2', '-sMAX_WEBGL_VERSION=2',

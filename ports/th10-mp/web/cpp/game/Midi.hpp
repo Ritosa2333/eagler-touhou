@@ -46,6 +46,9 @@ struct MidiEnvironment {
     virtual void missing_file(const char* name)=0;
 };
 u32 midi_variable(u8*& cursor);
-static_assert(sizeof(MidiHeader)==64&&sizeof(MidiTrack)==32&&sizeof(MidiChannel)==23);
+static_assert(sizeof(MidiChannel)==23);
+#if UINTPTR_MAX == UINT32_MAX
+static_assert(sizeof(MidiHeader)==64&&sizeof(MidiTrack)==32);
 static_assert(offsetof(MidiManager,pending)==0x14&&offsetof(MidiManager,tracks)==0x138&&offsetof(MidiManager,channels)==0x154&&offsetof(MidiManager,gain)==0x2c8&&sizeof(MidiManager)==0x300);
+#endif
 }

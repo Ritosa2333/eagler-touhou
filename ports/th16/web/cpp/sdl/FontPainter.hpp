@@ -3,7 +3,8 @@
 //
 // 字体按 0x458db0 的 CreateFontA 表建（正高度 = GDI 单元高）：宿主装有 メイリオ（/meiryo.ttc）时走
 // DAT_004a6f2c=1 的字号表，否则走 ＭＳ ゴシック / ＭＳ 明朝 表（明朝缺失时 GDI 式回落到ゴシック）。
-// CP932 → Unicode 映射取 /fonts/cp932.bin（网页壳按 TextDecoder('shift_jis') 生成）；字体文件由宿主提供，不入库。
+// CP932 → Unicode 映射取 /fonts/cp932.bin（网页壳按 TextDecoder('shift_jis') 生成；原生为 --font-map 或数据目录）；
+// 字体路径统一由 sdl/RuntimePaths.hpp 给出，字体文件由宿主提供，不入库。
 // 未定义 TH16_HAS_TTF 或缺字体时只跑 DIB 管线（矩形被覆盖为透明），不留旧字。
 #pragma once
 #include "../game/TextPaint.hpp"

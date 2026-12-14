@@ -20,7 +20,7 @@ source=source.replace(fastForwardAnchor,()=>
 source=source.replace('app->audio_device.spectator_silent(playback.Paused()||playback.Seeking());',
  'EM_ASM({Module.spectatorLabPlayback=({ticks:$0,elapsed:$1,fastForwarding:!!$2,position:$3,edge:$4});},playback.Position()-spectator_lab_position,emscripten_get_now()-begin,fast_forwarding,playback.Position(),playback.Edge());\n  app->audio_device.spectator_silent(playback.Paused()||playback.Seeking());');
 source=source.replace('// Rankings and stored names belong to each browser, after the common ending fence.',
- 'EM_ASM({Module.spectatorLabTrace?.($0);},frame+1);\n // Rankings and stored names belong to each browser, after the common ending fence.');
+ 'EM_ASM({Module.spectatorLabTrace?.($0);},network.NextFrame());\n // Rankings and stored names belong to each browser, after the common ending fence.');
 // The long-run fixture holds collision protection symmetrically on sources
 // and viewers. Production objects and input transport remain the same.
 source=source.replace('bool mp_apply_confirmed(',`void spectator_lab_keep_alive(){
@@ -30,7 +30,7 @@ source=source.replace('bool mp_apply_confirmed(',`void spectator_lab_keep_alive(
 }
 bool mp_apply_confirmed(`);
 source=source.replaceAll('if(!app->step(mp_menu.held,','spectator_lab_keep_alive();if(!app->step(mp_menu.held,');
-const viewerTraceAnchor=' return true;\n}\nbool mp_tick(u32 held,bool physical=true){';
+const viewerTraceAnchor=' return true;\n}\nbool mp_tick(u32 held,bool physical=true,bool forward=true){';
 if(!source.includes(viewerTraceAnchor))throw Error('Missing confirmed viewer tick anchor');
 source=source.replace(viewerTraceAnchor,' EM_ASM({Module.spectatorLabTrace?.($0);},packet.frame+1);\n'+viewerTraceAnchor);
 source+='\n'+readFileSync(resolve(import.meta.dirname,'spectator-stage-lab.inc'),'utf8');

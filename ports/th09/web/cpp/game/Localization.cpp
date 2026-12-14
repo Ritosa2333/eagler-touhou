@@ -1,6 +1,5 @@
 #ifdef TH_ENABLE_THCRAP
 #include "Localization.hpp"
-#include "../sdl/RuntimePath.hpp"
 
 #include <cctype>
 #include <cstring>
@@ -10,8 +9,8 @@
 #include "RuntimeOverride.hpp"
 #include "Types.hpp"
 #ifdef TH_NATIVE_PLATFORM
-#include <SDL3/SDL.h>
-#define TH09_LOCALIZATION_LOG(...) SDL_Log(__VA_ARGS__)
+#include "RuntimeHost.hpp"
+#define TH09_LOCALIZATION_LOG(...) RuntimeHost::Log(__VA_ARGS__)
 #else
 #define TH09_LOCALIZATION_LOG(...) ((void)0)
 #endif
@@ -733,12 +732,9 @@ const char* Localization::Utf8(const char* text)
     if(!ready)
     {
         ready=true;
-        std::size_t size=0;
-        if(void* bytes=SDL_LoadFile(runtime_path("/fonts/cp932.bin"),&size))
-        {
-            table.load(static_cast<const u8*>(bytes),u32(size));
-            SDL_free(bytes);
-        }
+        std::vector<u8> bytes;
+        if(RuntimeHost::ReadFile("/fonts/cp932.bin",bytes))
+            table.load(bytes.data(),u32(bytes.size()));
     }
     if(!table.loaded())
         return text;

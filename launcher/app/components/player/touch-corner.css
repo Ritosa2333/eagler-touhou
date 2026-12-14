@@ -1,4 +1,11 @@
 @layer foundation {
+/* Leave the first utility slots to the in-canvas settings and zoom controls. */
+#player[data-native-touch] .touch-utility-row{margin-top:var(--touch-corner-step)}
+#player[data-native-touch] .touch-utility-row[data-zoom]{margin-top:calc(2 * var(--touch-corner-step))}
+@media(orientation:portrait){
+  #player[data-native-touch] .touch-utility-row{margin-top:0;margin-right:var(--touch-corner-step)}
+  #player[data-native-touch] .touch-utility-row[data-zoom]{margin-top:0;margin-right:calc(2 * var(--touch-corner-step))}
+}
 /* Default touch corner slots. The room action owns row two when present.
  * The editor's saved coordinates still own the movable ESC and R controls. */
 #player.touch-enabled {

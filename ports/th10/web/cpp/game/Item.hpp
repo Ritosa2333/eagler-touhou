@@ -19,8 +19,10 @@ struct Item {
     ItemUpdate update(ItemFrameEnvironment& environment);
     void draw(ItemDrawEnvironment& environment);
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(Item)==0x3f0);
 static_assert(offsetof(Item,state)==0x3dc);
+#endif
 struct ItemEnvironment {
     AnmFile* animation_file;
     AnmEnvironment* animations;
@@ -70,6 +72,8 @@ struct ItemManager {
     i32 convert_power(ItemEnvironment& environment);
     i32 draw(ItemDrawEnvironment& environment);
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(offsetof(ItemManager,faith)==0x24eb4);
 static_assert(offsetof(ItemManager,faith_cursor)==0x21ceb8);
+#endif
 }

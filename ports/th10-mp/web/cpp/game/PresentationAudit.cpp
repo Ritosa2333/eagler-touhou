@@ -1,3 +1,4 @@
+#include <eagler/wasm/Export.hpp>
 #include "PresentationAudit.hpp"
 #ifdef TH_PRESENTATION_AUDIT
 #include "AnmManager.hpp"
@@ -49,18 +50,18 @@ void capture_model(const AnmVm& vm,const AnmModelVertex* vertices,u32 count,u32 
 }
 extern "C" {
 using namespace th10::presentation_audit;
-__attribute__((export_name("audit_enable"))) void audit_enable(th10::u32 value){enable(value!=0);}
-__attribute__((export_name("audit_session_epoch"))) th10::u32 audit_session_epoch(){return current_session_epoch();}
-__attribute__((export_name("audit_records"))) const Record* audit_records(){return current.records.data();}
-__attribute__((export_name("audit_count"))) th10::u32 audit_count(){return static_cast<th10::u32>(current.records.size());}
-__attribute__((export_name("audit_tick"))) th10::u32 audit_tick(){return current.tick;}
-__attribute__((export_name("audit_draw_serial"))) th10::u32 audit_draw_serial(){return current.draw_serial;}
-__attribute__((export_name("audit_dropped"))) th10::u32 audit_dropped(){return current.dropped;}
-__attribute__((export_name("audit_reference"))) const Record* audit_reference(th10::u32 index){return references[index&1].records.data();}
-__attribute__((export_name("audit_reference_count"))) th10::u32 audit_reference_count(th10::u32 index){return static_cast<th10::u32>(references[index&1].records.size());}
-__attribute__((export_name("audit_reference_tick"))) th10::u32 audit_reference_tick(th10::u32 index){return references[index&1].tick;}
-__attribute__((export_name("audit_reference_draw_serial"))) th10::u32 audit_reference_draw_serial(th10::u32 index){return references[index&1].draw_serial;}
-__attribute__((export_name("audit_reference_dropped"))) th10::u32 audit_reference_dropped(th10::u32 index){return references[index&1].dropped;}
-__attribute__((export_name("audit_stride"))) th10::u32 audit_stride(){return sizeof(Record);}
+EAGLER_WASM_EXPORT("audit_enable") void audit_enable(th10::u32 value){enable(value!=0);}
+EAGLER_WASM_EXPORT("audit_session_epoch") th10::u32 audit_session_epoch(){return current_session_epoch();}
+EAGLER_WASM_EXPORT("audit_records") const Record* audit_records(){return current.records.data();}
+EAGLER_WASM_EXPORT("audit_count") th10::u32 audit_count(){return static_cast<th10::u32>(current.records.size());}
+EAGLER_WASM_EXPORT("audit_tick") th10::u32 audit_tick(){return current.tick;}
+EAGLER_WASM_EXPORT("audit_draw_serial") th10::u32 audit_draw_serial(){return current.draw_serial;}
+EAGLER_WASM_EXPORT("audit_dropped") th10::u32 audit_dropped(){return current.dropped;}
+EAGLER_WASM_EXPORT("audit_reference") const Record* audit_reference(th10::u32 index){return references[index&1].records.data();}
+EAGLER_WASM_EXPORT("audit_reference_count") th10::u32 audit_reference_count(th10::u32 index){return static_cast<th10::u32>(references[index&1].records.size());}
+EAGLER_WASM_EXPORT("audit_reference_tick") th10::u32 audit_reference_tick(th10::u32 index){return references[index&1].tick;}
+EAGLER_WASM_EXPORT("audit_reference_draw_serial") th10::u32 audit_reference_draw_serial(th10::u32 index){return references[index&1].draw_serial;}
+EAGLER_WASM_EXPORT("audit_reference_dropped") th10::u32 audit_reference_dropped(th10::u32 index){return references[index&1].dropped;}
+EAGLER_WASM_EXPORT("audit_stride") th10::u32 audit_stride(){return sizeof(Record);}
 }
 #endif

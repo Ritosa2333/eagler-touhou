@@ -1,4 +1,5 @@
 #pragma once
+#include <eagler/compiler/Intrinsics.hpp>
 #include <cstdint>
 #include <cstring>
 #include <cmath>
@@ -38,7 +39,7 @@ template<class E> bool to_double(const E& in,double& out) {
 }
 template<class E> E from_integer(std::int64_t n) {
     E out{};if(!n)return out;const auto magnitude=n<0?0ull-std::uint64_t(n):std::uint64_t(n);
-    const auto shift=__builtin_clzll(magnitude);out.significand=magnitude<<shift;out.exponent=(n<0?0x8000u:0u)|(16383u+63u-shift);return out;
+    const auto shift=eagler::compiler::LeadingZeros64(magnitude);out.significand=magnitude<<shift;out.exponent=(n<0?0x8000u:0u)|(16383u+63u-shift);return out;
 }
 // MSVC's conversion helper returns the low word of a truncated signed i64.
 // Handle only canonical finite values strictly inside that range. Exceptional

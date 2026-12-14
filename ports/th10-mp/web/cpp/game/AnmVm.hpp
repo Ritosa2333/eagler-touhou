@@ -77,10 +77,12 @@ struct AnmVm {
     i32 update(AnmEnvironment& environment);
     void update_ring_geometry() noexcept;
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(AnmVm) == 0x3ac);
 static_assert(offsetof(AnmVm, position) == 0x340);
 static_assert(offsetof(AnmVm, sprite_index) == 0x384);
 static_assert(offsetof(AnmVm, position_interpolation) == 0x70);
 static_assert(offsetof(AnmVm, scale_interpolation) == 0x180);
 static_assert(offsetof(AnmVm, color) == 0x2fc);
+#endif
 }

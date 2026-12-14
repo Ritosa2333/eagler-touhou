@@ -19,7 +19,7 @@ parser.add_argument('--game', choices=['th09', 'th12', 'th15'], default='th09')
 parser.add_argument('--output', type=pathlib.Path)
 args = parser.parse_args()
 root = pathlib.Path(__file__).resolve().parents[2]
-source = (root / 'common/src/netplay/BrowserPeerTransport.cpp').read_text(encoding='utf-8')
+source = (root / 'common/platform/web/netplay/BrowserPeerBridge.inc').read_text(encoding='utf-8')
 
 
 def embedded(name, parameters):

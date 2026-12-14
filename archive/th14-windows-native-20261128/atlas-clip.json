@@ -1,0 +1,8128 @@
+{
+  "sourceBase": "b4c4546bf0917a09c5f54e2f19ac48ea1ad7dc7b",
+  "replaySha256": "d1bf61e0f4d88813218449b1c53578effa318ad532f210ff26e0b51664b0554b",
+  "frameBudgetNs": 16670000,
+  "paceHz": 60,
+  "frameCursorRange": [
+    12240,
+    12419
+  ],
+  "graphics": {
+    "renderer": "Intel UHD via ANGLE D3D11",
+    "angleHashes": {
+      "libEGL.dll": "7762eac42c44c00b05caa8ec1db621498ffe74dd454716f30e65153aa8b6ae53",
+      "libGLESv2.dll": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0",
+      "d3dcompiler_47.dll": "2438b520ac961e38c5852779103734be373ee2b6d1e5a7a5d49248b52acc7c4d"
+    },
+    "swapInterval": 0
+  },
+  "passTimers": {
+    "640": [
+      {
+        "cursor": 12358,
+        "priority": 1,
+        "elapsedNs": 3596822,
+        "quadCount": 2639,
+        "quadBoundingPixels": 5081967
+      },
+      {
+        "cursor": 12358,
+        "priority": 40,
+        "elapsedNs": 128229,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12358,
+        "priority": 41,
+        "elapsedNs": 87552,
+        "quadCount": 1,
+        "quadBoundingPixels": 192576
+      },
+      {
+        "cursor": 12358,
+        "priority": 42,
+        "elapsedNs": 4580000,
+        "quadCount": 3291,
+        "quadBoundingPixels": 15267574
+      },
+      {
+        "cursor": 12358,
+        "priority": 43,
+        "elapsedNs": 3159322,
+        "quadCount": 2194,
+        "quadBoundingPixels": 10611159
+      },
+      {
+        "cursor": 12358,
+        "priority": 44,
+        "elapsedNs": 312,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12358,
+        "priority": 45,
+        "elapsedNs": 31197,
+        "quadCount": 5,
+        "quadBoundingPixels": 10702
+      },
+      {
+        "cursor": 12358,
+        "priority": 52,
+        "elapsedNs": 213177,
+        "quadCount": 107,
+        "quadBoundingPixels": 347531
+      },
+      {
+        "cursor": 12358,
+        "priority": 74,
+        "elapsedNs": 119010,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12359,
+        "priority": 1,
+        "elapsedNs": 3751458,
+        "quadCount": 2639,
+        "quadBoundingPixels": 5306960
+      },
+      {
+        "cursor": 12359,
+        "priority": 40,
+        "elapsedNs": 127812,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12359,
+        "priority": 41,
+        "elapsedNs": 87500,
+        "quadCount": 1,
+        "quadBoundingPixels": 192576
+      },
+      {
+        "cursor": 12359,
+        "priority": 42,
+        "elapsedNs": 4967395,
+        "quadCount": 3502,
+        "quadBoundingPixels": 16607994
+      },
+      {
+        "cursor": 12359,
+        "priority": 43,
+        "elapsedNs": 3513125,
+        "quadCount": 2410,
+        "quadBoundingPixels": 11897977
+      },
+      {
+        "cursor": 12359,
+        "priority": 44,
+        "elapsedNs": 364,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12359,
+        "priority": 45,
+        "elapsedNs": 30885,
+        "quadCount": 5,
+        "quadBoundingPixels": 10722
+      },
+      {
+        "cursor": 12359,
+        "priority": 52,
+        "elapsedNs": 252916,
+        "quadCount": 107,
+        "quadBoundingPixels": 346891
+      },
+      {
+        "cursor": 12359,
+        "priority": 74,
+        "elapsedNs": 119010,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12360,
+        "priority": 1,
+        "elapsedNs": 3790416,
+        "quadCount": 2636,
+        "quadBoundingPixels": 5497217
+      },
+      {
+        "cursor": 12360,
+        "priority": 40,
+        "elapsedNs": 128020,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12360,
+        "priority": 41,
+        "elapsedNs": 86927,
+        "quadCount": 1,
+        "quadBoundingPixels": 192576
+      },
+      {
+        "cursor": 12360,
+        "priority": 42,
+        "elapsedNs": 5325989,
+        "quadCount": 3687,
+        "quadBoundingPixels": 17883123
+      },
+      {
+        "cursor": 12360,
+        "priority": 43,
+        "elapsedNs": 3875416,
+        "quadCount": 2594,
+        "quadBoundingPixels": 13136656
+      },
+      {
+        "cursor": 12360,
+        "priority": 44,
+        "elapsedNs": 364,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12360,
+        "priority": 45,
+        "elapsedNs": 32395,
+        "quadCount": 5,
+        "quadBoundingPixels": 10741
+      },
+      {
+        "cursor": 12360,
+        "priority": 52,
+        "elapsedNs": 254479,
+        "quadCount": 107,
+        "quadBoundingPixels": 346288
+      },
+      {
+        "cursor": 12360,
+        "priority": 74,
+        "elapsedNs": 125468,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12361,
+        "priority": 1,
+        "elapsedNs": 3836614,
+        "quadCount": 2632,
+        "quadBoundingPixels": 5639418
+      },
+      {
+        "cursor": 12361,
+        "priority": 40,
+        "elapsedNs": 127968,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12361,
+        "priority": 41,
+        "elapsedNs": 87656,
+        "quadCount": 1,
+        "quadBoundingPixels": 192576
+      },
+      {
+        "cursor": 12361,
+        "priority": 42,
+        "elapsedNs": 5105104,
+        "quadCount": 3874,
+        "quadBoundingPixels": 19195152
+      },
+      {
+        "cursor": 12361,
+        "priority": 43,
+        "elapsedNs": 3476093,
+        "quadCount": 2779,
+        "quadBoundingPixels": 14396509
+      },
+      {
+        "cursor": 12361,
+        "priority": 44,
+        "elapsedNs": 260,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12361,
+        "priority": 45,
+        "elapsedNs": 27447,
+        "quadCount": 5,
+        "quadBoundingPixels": 10782
+      },
+      {
+        "cursor": 12361,
+        "priority": 52,
+        "elapsedNs": 330312,
+        "quadCount": 107,
+        "quadBoundingPixels": 345685
+      },
+      {
+        "cursor": 12361,
+        "priority": 74,
+        "elapsedNs": 99479,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12362,
+        "priority": 1,
+        "elapsedNs": 3156822,
+        "quadCount": 2625,
+        "quadBoundingPixels": 5729656
+      },
+      {
+        "cursor": 12362,
+        "priority": 40,
+        "elapsedNs": 105468,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12362,
+        "priority": 41,
+        "elapsedNs": 72500,
+        "quadCount": 1,
+        "quadBoundingPixels": 192576
+      },
+      {
+        "cursor": 12362,
+        "priority": 42,
+        "elapsedNs": 4960833,
+        "quadCount": 4023,
+        "quadBoundingPixels": 20349808
+      },
+      {
+        "cursor": 12362,
+        "priority": 43,
+        "elapsedNs": 3732656,
+        "quadCount": 2926,
+        "quadBoundingPixels": 15551782
+      },
+      {
+        "cursor": 12362,
+        "priority": 44,
+        "elapsedNs": 260,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12362,
+        "priority": 45,
+        "elapsedNs": 27864,
+        "quadCount": 5,
+        "quadBoundingPixels": 10782
+      },
+      {
+        "cursor": 12362,
+        "priority": 52,
+        "elapsedNs": 420312,
+        "quadCount": 106,
+        "quadBoundingPixels": 345195
+      },
+      {
+        "cursor": 12362,
+        "priority": 74,
+        "elapsedNs": 102291,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12363,
+        "priority": 1,
+        "elapsedNs": 3222239,
+        "quadCount": 2610,
+        "quadBoundingPixels": 5801295
+      },
+      {
+        "cursor": 12363,
+        "priority": 40,
+        "elapsedNs": 105208,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12363,
+        "priority": 41,
+        "elapsedNs": 77552,
+        "quadCount": 1,
+        "quadBoundingPixels": 192576
+      },
+      {
+        "cursor": 12363,
+        "priority": 42,
+        "elapsedNs": 5200260,
+        "quadCount": 4141,
+        "quadBoundingPixels": 21415753
+      },
+      {
+        "cursor": 12363,
+        "priority": 43,
+        "elapsedNs": 3968697,
+        "quadCount": 3047,
+        "quadBoundingPixels": 16599604
+      },
+      {
+        "cursor": 12363,
+        "priority": 44,
+        "elapsedNs": 260,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12363,
+        "priority": 45,
+        "elapsedNs": 26458,
+        "quadCount": 5,
+        "quadBoundingPixels": 10825
+      },
+      {
+        "cursor": 12363,
+        "priority": 52,
+        "elapsedNs": 444270,
+        "quadCount": 106,
+        "quadBoundingPixels": 344765
+      },
+      {
+        "cursor": 12363,
+        "priority": 74,
+        "elapsedNs": 99583,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12364,
+        "priority": 1,
+        "elapsedNs": 2354062,
+        "quadCount": 1541,
+        "quadBoundingPixels": 2444745
+      },
+      {
+        "cursor": 12364,
+        "priority": 40,
+        "elapsedNs": 105989,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12364,
+        "priority": 41,
+        "elapsedNs": 77552,
+        "quadCount": 1,
+        "quadBoundingPixels": 192576
+      },
+      {
+        "cursor": 12364,
+        "priority": 42,
+        "elapsedNs": 5442239,
+        "quadCount": 4245,
+        "quadBoundingPixels": 22462153
+      },
+      {
+        "cursor": 12364,
+        "priority": 43,
+        "elapsedNs": 4210104,
+        "quadCount": 3152,
+        "quadBoundingPixels": 17617853
+      },
+      {
+        "cursor": 12364,
+        "priority": 44,
+        "elapsedNs": 312,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12364,
+        "priority": 45,
+        "elapsedNs": 28229,
+        "quadCount": 5,
+        "quadBoundingPixels": 10825
+      },
+      {
+        "cursor": 12364,
+        "priority": 52,
+        "elapsedNs": 293281,
+        "quadCount": 106,
+        "quadBoundingPixels": 344398
+      },
+      {
+        "cursor": 12364,
+        "priority": 74,
+        "elapsedNs": 99583,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12365,
+        "priority": 1,
+        "elapsedNs": 2353697,
+        "quadCount": 1540,
+        "quadBoundingPixels": 2485466
+      },
+      {
+        "cursor": 12365,
+        "priority": 40,
+        "elapsedNs": 105416,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12365,
+        "priority": 41,
+        "elapsedNs": 77447,
+        "quadCount": 1,
+        "quadBoundingPixels": 192576
+      },
+      {
+        "cursor": 12365,
+        "priority": 42,
+        "elapsedNs": 5630416,
+        "quadCount": 4312,
+        "quadBoundingPixels": 23366445
+      },
+      {
+        "cursor": 12365,
+        "priority": 43,
+        "elapsedNs": 4403854,
+        "quadCount": 3219,
+        "quadBoundingPixels": 18500481
+      },
+      {
+        "cursor": 12365,
+        "priority": 44,
+        "elapsedNs": 260,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12365,
+        "priority": 45,
+        "elapsedNs": 26510,
+        "quadCount": 5,
+        "quadBoundingPixels": 10825
+      },
+      {
+        "cursor": 12365,
+        "priority": 52,
+        "elapsedNs": 582864,
+        "quadCount": 106,
+        "quadBoundingPixels": 344030
+      },
+      {
+        "cursor": 12365,
+        "priority": 74,
+        "elapsedNs": 106510,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12366,
+        "priority": 1,
+        "elapsedNs": 2363020,
+        "quadCount": 1531,
+        "quadBoundingPixels": 2503181
+      },
+      {
+        "cursor": 12366,
+        "priority": 40,
+        "elapsedNs": 105208,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12366,
+        "priority": 41,
+        "elapsedNs": 77760,
+        "quadCount": 1,
+        "quadBoundingPixels": 192576
+      },
+      {
+        "cursor": 12366,
+        "priority": 42,
+        "elapsedNs": 5802708,
+        "quadCount": 4354,
+        "quadBoundingPixels": 24163533
+      },
+      {
+        "cursor": 12366,
+        "priority": 43,
+        "elapsedNs": 4577500,
+        "quadCount": 3261,
+        "quadBoundingPixels": 19279493
+      },
+      {
+        "cursor": 12366,
+        "priority": 44,
+        "elapsedNs": 312,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12366,
+        "priority": 45,
+        "elapsedNs": 26770,
+        "quadCount": 5,
+        "quadBoundingPixels": 10870
+      },
+      {
+        "cursor": 12366,
+        "priority": 52,
+        "elapsedNs": 443645,
+        "quadCount": 106,
+        "quadBoundingPixels": 343666
+      },
+      {
+        "cursor": 12366,
+        "priority": 74,
+        "elapsedNs": 102135,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12367,
+        "priority": 1,
+        "elapsedNs": 2343697,
+        "quadCount": 1526,
+        "quadBoundingPixels": 2509009
+      },
+      {
+        "cursor": 12367,
+        "priority": 40,
+        "elapsedNs": 105416,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12367,
+        "priority": 41,
+        "elapsedNs": 77656,
+        "quadCount": 1,
+        "quadBoundingPixels": 192576
+      },
+      {
+        "cursor": 12367,
+        "priority": 42,
+        "elapsedNs": 5969531,
+        "quadCount": 4387,
+        "quadBoundingPixels": 24951460
+      },
+      {
+        "cursor": 12367,
+        "priority": 43,
+        "elapsedNs": 4735416,
+        "quadCount": 3296,
+        "quadBoundingPixels": 20054480
+      },
+      {
+        "cursor": 12367,
+        "priority": 44,
+        "elapsedNs": 312,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12367,
+        "priority": 45,
+        "elapsedNs": 25625,
+        "quadCount": 5,
+        "quadBoundingPixels": 10870
+      },
+      {
+        "cursor": 12367,
+        "priority": 52,
+        "elapsedNs": 302031,
+        "quadCount": 106,
+        "quadBoundingPixels": 343362
+      },
+      {
+        "cursor": 12367,
+        "priority": 74,
+        "elapsedNs": 99427,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12368,
+        "priority": 1,
+        "elapsedNs": 2359114,
+        "quadCount": 1518,
+        "quadBoundingPixels": 2491120
+      },
+      {
+        "cursor": 12368,
+        "priority": 40,
+        "elapsedNs": 105520,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12368,
+        "priority": 41,
+        "elapsedNs": 79166,
+        "quadCount": 1,
+        "quadBoundingPixels": 192576
+      },
+      {
+        "cursor": 12368,
+        "priority": 42,
+        "elapsedNs": 6148385,
+        "quadCount": 4418,
+        "quadBoundingPixels": 25740899
+      },
+      {
+        "cursor": 12368,
+        "priority": 43,
+        "elapsedNs": 4453020,
+        "quadCount": 3325,
+        "quadBoundingPixels": 20832772
+      },
+      {
+        "cursor": 12368,
+        "priority": 44,
+        "elapsedNs": 208,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12368,
+        "priority": 45,
+        "elapsedNs": 32239,
+        "quadCount": 5,
+        "quadBoundingPixels": 10870
+      },
+      {
+        "cursor": 12368,
+        "priority": 52,
+        "elapsedNs": 157291,
+        "quadCount": 106,
+        "quadBoundingPixels": 343081
+      },
+      {
+        "cursor": 12368,
+        "priority": 74,
+        "elapsedNs": 84739,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12369,
+        "priority": 1,
+        "elapsedNs": 1985156,
+        "quadCount": 1504,
+        "quadBoundingPixels": 2461917
+      },
+      {
+        "cursor": 12369,
+        "priority": 40,
+        "elapsedNs": 89947,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12369,
+        "priority": 41,
+        "elapsedNs": 62395,
+        "quadCount": 1,
+        "quadBoundingPixels": 192576
+      },
+      {
+        "cursor": 12369,
+        "priority": 42,
+        "elapsedNs": 5354427,
+        "quadCount": 4435,
+        "quadBoundingPixels": 26471249
+      },
+      {
+        "cursor": 12369,
+        "priority": 43,
+        "elapsedNs": 4289062,
+        "quadCount": 3336,
+        "quadBoundingPixels": 21543387
+      },
+      {
+        "cursor": 12369,
+        "priority": 44,
+        "elapsedNs": 260,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12369,
+        "priority": 45,
+        "elapsedNs": 25156,
+        "quadCount": 5,
+        "quadBoundingPixels": 10870
+      },
+      {
+        "cursor": 12369,
+        "priority": 52,
+        "elapsedNs": 301302,
+        "quadCount": 106,
+        "quadBoundingPixels": 342779
+      },
+      {
+        "cursor": 12369,
+        "priority": 74,
+        "elapsedNs": 85052,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12370,
+        "priority": 1,
+        "elapsedNs": 1961093,
+        "quadCount": 1493,
+        "quadBoundingPixels": 2435279
+      },
+      {
+        "cursor": 12370,
+        "priority": 40,
+        "elapsedNs": 89583,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12370,
+        "priority": 41,
+        "elapsedNs": 67500,
+        "quadCount": 1,
+        "quadBoundingPixels": 192576
+      },
+      {
+        "cursor": 12370,
+        "priority": 42,
+        "elapsedNs": 5477864,
+        "quadCount": 4443,
+        "quadBoundingPixels": 27183809
+      },
+      {
+        "cursor": 12370,
+        "priority": 43,
+        "elapsedNs": 4413177,
+        "quadCount": 3341,
+        "quadBoundingPixels": 22242000
+      },
+      {
+        "cursor": 12370,
+        "priority": 44,
+        "elapsedNs": 312,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12370,
+        "priority": 45,
+        "elapsedNs": 41302,
+        "quadCount": 5,
+        "quadBoundingPixels": 10598
+      },
+      {
+        "cursor": 12370,
+        "priority": 52,
+        "elapsedNs": 155625,
+        "quadCount": 106,
+        "quadBoundingPixels": 342541
+      },
+      {
+        "cursor": 12370,
+        "priority": 74,
+        "elapsedNs": 84895,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12371,
+        "priority": 1,
+        "elapsedNs": 1972083,
+        "quadCount": 1484,
+        "quadBoundingPixels": 2416200
+      },
+      {
+        "cursor": 12371,
+        "priority": 40,
+        "elapsedNs": 89531,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12371,
+        "priority": 41,
+        "elapsedNs": 67083,
+        "quadCount": 1,
+        "quadBoundingPixels": 192576
+      },
+      {
+        "cursor": 12371,
+        "priority": 42,
+        "elapsedNs": 5595416,
+        "quadCount": 4447,
+        "quadBoundingPixels": 27901546
+      },
+      {
+        "cursor": 12371,
+        "priority": 43,
+        "elapsedNs": 4535937,
+        "quadCount": 3345,
+        "quadBoundingPixels": 22952723
+      },
+      {
+        "cursor": 12371,
+        "priority": 44,
+        "elapsedNs": 208,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12371,
+        "priority": 45,
+        "elapsedNs": 40520,
+        "quadCount": 5,
+        "quadBoundingPixels": 10598
+      },
+      {
+        "cursor": 12371,
+        "priority": 52,
+        "elapsedNs": 156406,
+        "quadCount": 106,
+        "quadBoundingPixels": 342326
+      },
+      {
+        "cursor": 12371,
+        "priority": 74,
+        "elapsedNs": 84843,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12372,
+        "priority": 1,
+        "elapsedNs": 1963437,
+        "quadCount": 1472,
+        "quadBoundingPixels": 2400143
+      },
+      {
+        "cursor": 12372,
+        "priority": 40,
+        "elapsedNs": 89635,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12372,
+        "priority": 41,
+        "elapsedNs": 61614,
+        "quadCount": 1,
+        "quadBoundingPixels": 192576
+      },
+      {
+        "cursor": 12372,
+        "priority": 42,
+        "elapsedNs": 5729114,
+        "quadCount": 4452,
+        "quadBoundingPixels": 28621714
+      },
+      {
+        "cursor": 12372,
+        "priority": 43,
+        "elapsedNs": 4661927,
+        "quadCount": 3348,
+        "quadBoundingPixels": 23662053
+      },
+      {
+        "cursor": 12372,
+        "priority": 44,
+        "elapsedNs": 260,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12372,
+        "priority": 45,
+        "elapsedNs": 44583,
+        "quadCount": 5,
+        "quadBoundingPixels": 10598
+      },
+      {
+        "cursor": 12372,
+        "priority": 52,
+        "elapsedNs": 157031,
+        "quadCount": 106,
+        "quadBoundingPixels": 342110
+      },
+      {
+        "cursor": 12372,
+        "priority": 74,
+        "elapsedNs": 84687,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12373,
+        "priority": 1,
+        "elapsedNs": 1967291,
+        "quadCount": 1458,
+        "quadBoundingPixels": 2388784
+      },
+      {
+        "cursor": 12373,
+        "priority": 40,
+        "elapsedNs": 89895,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12373,
+        "priority": 41,
+        "elapsedNs": 61875,
+        "quadCount": 1,
+        "quadBoundingPixels": 192576
+      },
+      {
+        "cursor": 12373,
+        "priority": 42,
+        "elapsedNs": 5850104,
+        "quadCount": 4457,
+        "quadBoundingPixels": 29350951
+      },
+      {
+        "cursor": 12373,
+        "priority": 43,
+        "elapsedNs": 4788541,
+        "quadCount": 3350,
+        "quadBoundingPixels": 24385339
+      },
+      {
+        "cursor": 12373,
+        "priority": 44,
+        "elapsedNs": 260,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12373,
+        "priority": 45,
+        "elapsedNs": 41510,
+        "quadCount": 6,
+        "quadBoundingPixels": 10854
+      },
+      {
+        "cursor": 12373,
+        "priority": 52,
+        "elapsedNs": 153750,
+        "quadCount": 106,
+        "quadBoundingPixels": 341958
+      },
+      {
+        "cursor": 12373,
+        "priority": 74,
+        "elapsedNs": 84687,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12374,
+        "priority": 1,
+        "elapsedNs": 1926510,
+        "quadCount": 1450,
+        "quadBoundingPixels": 2346684
+      },
+      {
+        "cursor": 12374,
+        "priority": 40,
+        "elapsedNs": 89687,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12374,
+        "priority": 41,
+        "elapsedNs": 68697,
+        "quadCount": 1,
+        "quadBoundingPixels": 192576
+      },
+      {
+        "cursor": 12374,
+        "priority": 42,
+        "elapsedNs": 4975937,
+        "quadCount": 3778,
+        "quadBoundingPixels": 24928783
+      },
+      {
+        "cursor": 12374,
+        "priority": 43,
+        "elapsedNs": 4285312,
+        "quadCount": 2973,
+        "quadBoundingPixels": 21817988
+      },
+      {
+        "cursor": 12374,
+        "priority": 44,
+        "elapsedNs": 208,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12374,
+        "priority": 45,
+        "elapsedNs": 27708,
+        "quadCount": 6,
+        "quadBoundingPixels": 10854
+      },
+      {
+        "cursor": 12374,
+        "priority": 52,
+        "elapsedNs": 238437,
+        "quadCount": 106,
+        "quadBoundingPixels": 341786
+      },
+      {
+        "cursor": 12374,
+        "priority": 74,
+        "elapsedNs": 84531,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12375,
+        "priority": 1,
+        "elapsedNs": 1928593,
+        "quadCount": 1440,
+        "quadBoundingPixels": 2319161
+      },
+      {
+        "cursor": 12375,
+        "priority": 40,
+        "elapsedNs": 89843,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12375,
+        "priority": 41,
+        "elapsedNs": 67864,
+        "quadCount": 1,
+        "quadBoundingPixels": 192576
+      },
+      {
+        "cursor": 12375,
+        "priority": 42,
+        "elapsedNs": 4598489,
+        "quadCount": 3449,
+        "quadBoundingPixels": 23079428
+      },
+      {
+        "cursor": 12375,
+        "priority": 43,
+        "elapsedNs": 4057916,
+        "quadCount": 2779,
+        "quadBoundingPixels": 20754773
+      },
+      {
+        "cursor": 12375,
+        "priority": 44,
+        "elapsedNs": 208,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12375,
+        "priority": 45,
+        "elapsedNs": 26875,
+        "quadCount": 6,
+        "quadBoundingPixels": 10854
+      },
+      {
+        "cursor": 12375,
+        "priority": 52,
+        "elapsedNs": 291354,
+        "quadCount": 106,
+        "quadBoundingPixels": 341677
+      },
+      {
+        "cursor": 12375,
+        "priority": 74,
+        "elapsedNs": 84895,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12376,
+        "priority": 1,
+        "elapsedNs": 1903333,
+        "quadCount": 1429,
+        "quadBoundingPixels": 2281310
+      },
+      {
+        "cursor": 12376,
+        "priority": 40,
+        "elapsedNs": 89583,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12376,
+        "priority": 41,
+        "elapsedNs": 61614,
+        "quadCount": 1,
+        "quadBoundingPixels": 192576
+      },
+      {
+        "cursor": 12376,
+        "priority": 42,
+        "elapsedNs": 4231770,
+        "quadCount": 3139,
+        "quadBoundingPixels": 21314524
+      },
+      {
+        "cursor": 12376,
+        "priority": 43,
+        "elapsedNs": 3825468,
+        "quadCount": 2579,
+        "quadBoundingPixels": 19604810
+      },
+      {
+        "cursor": 12376,
+        "priority": 44,
+        "elapsedNs": 260,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12376,
+        "priority": 45,
+        "elapsedNs": 26458,
+        "quadCount": 7,
+        "quadBoundingPixels": 11110
+      },
+      {
+        "cursor": 12376,
+        "priority": 52,
+        "elapsedNs": 196666,
+        "quadCount": 106,
+        "quadBoundingPixels": 341552
+      },
+      {
+        "cursor": 12376,
+        "priority": 74,
+        "elapsedNs": 84895,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12377,
+        "priority": 1,
+        "elapsedNs": 1895729,
+        "quadCount": 1423,
+        "quadBoundingPixels": 2267622
+      },
+      {
+        "cursor": 12377,
+        "priority": 40,
+        "elapsedNs": 89635,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12377,
+        "priority": 41,
+        "elapsedNs": 67500,
+        "quadCount": 1,
+        "quadBoundingPixels": 192576
+      },
+      {
+        "cursor": 12377,
+        "priority": 42,
+        "elapsedNs": 3751302,
+        "quadCount": 2750,
+        "quadBoundingPixels": 18914373
+      },
+      {
+        "cursor": 12377,
+        "priority": 43,
+        "elapsedNs": 3517500,
+        "quadCount": 2332,
+        "quadBoundingPixels": 18021144
+      },
+      {
+        "cursor": 12377,
+        "priority": 44,
+        "elapsedNs": 260,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12377,
+        "priority": 45,
+        "elapsedNs": 28437,
+        "quadCount": 7,
+        "quadBoundingPixels": 11110
+      },
+      {
+        "cursor": 12377,
+        "priority": 52,
+        "elapsedNs": 254739,
+        "quadCount": 106,
+        "quadBoundingPixels": 341466
+      },
+      {
+        "cursor": 12377,
+        "priority": 74,
+        "elapsedNs": 85677,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12378,
+        "priority": 1,
+        "elapsedNs": 1902916,
+        "quadCount": 1411,
+        "quadBoundingPixels": 2226261
+      },
+      {
+        "cursor": 12378,
+        "priority": 40,
+        "elapsedNs": 89479,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12378,
+        "priority": 41,
+        "elapsedNs": 61458,
+        "quadCount": 1,
+        "quadBoundingPixels": 192576
+      },
+      {
+        "cursor": 12378,
+        "priority": 42,
+        "elapsedNs": 3154479,
+        "quadCount": 2301,
+        "quadBoundingPixels": 15954265
+      },
+      {
+        "cursor": 12378,
+        "priority": 43,
+        "elapsedNs": 3092760,
+        "quadCount": 2037,
+        "quadBoundingPixels": 15855154
+      },
+      {
+        "cursor": 12378,
+        "priority": 44,
+        "elapsedNs": 260,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12378,
+        "priority": 45,
+        "elapsedNs": 26354,
+        "quadCount": 7,
+        "quadBoundingPixels": 11110
+      },
+      {
+        "cursor": 12378,
+        "priority": 52,
+        "elapsedNs": 179479,
+        "quadCount": 106,
+        "quadBoundingPixels": 341419
+      },
+      {
+        "cursor": 12378,
+        "priority": 74,
+        "elapsedNs": 84375,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12379,
+        "priority": 1,
+        "elapsedNs": 1898750,
+        "quadCount": 1402,
+        "quadBoundingPixels": 2228342
+      },
+      {
+        "cursor": 12379,
+        "priority": 40,
+        "elapsedNs": 89531,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12379,
+        "priority": 41,
+        "elapsedNs": 61406,
+        "quadCount": 1,
+        "quadBoundingPixels": 192576
+      },
+      {
+        "cursor": 12379,
+        "priority": 42,
+        "elapsedNs": 2513645,
+        "quadCount": 1830,
+        "quadBoundingPixels": 12671042
+      },
+      {
+        "cursor": 12379,
+        "priority": 43,
+        "elapsedNs": 2599114,
+        "quadCount": 1699,
+        "quadBoundingPixels": 13379132
+      },
+      {
+        "cursor": 12379,
+        "priority": 44,
+        "elapsedNs": 260,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12379,
+        "priority": 45,
+        "elapsedNs": 25937,
+        "quadCount": 8,
+        "quadBoundingPixels": 11366
+      },
+      {
+        "cursor": 12379,
+        "priority": 52,
+        "elapsedNs": 186666,
+        "quadCount": 106,
+        "quadBoundingPixels": 341376
+      },
+      {
+        "cursor": 12379,
+        "priority": 74,
+        "elapsedNs": 89010,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12380,
+        "priority": 1,
+        "elapsedNs": 1886718,
+        "quadCount": 1392,
+        "quadBoundingPixels": 2187974
+      },
+      {
+        "cursor": 12380,
+        "priority": 40,
+        "elapsedNs": 89583,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12380,
+        "priority": 41,
+        "elapsedNs": 66562,
+        "quadCount": 1,
+        "quadBoundingPixels": 192576
+      },
+      {
+        "cursor": 12380,
+        "priority": 42,
+        "elapsedNs": 1829687,
+        "quadCount": 1324,
+        "quadBoundingPixels": 9262713
+      },
+      {
+        "cursor": 12380,
+        "priority": 43,
+        "elapsedNs": 2055520,
+        "quadCount": 1330,
+        "quadBoundingPixels": 10561110
+      },
+      {
+        "cursor": 12380,
+        "priority": 44,
+        "elapsedNs": 260,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12380,
+        "priority": 45,
+        "elapsedNs": 25208,
+        "quadCount": 9,
+        "quadBoundingPixels": 13414
+      },
+      {
+        "cursor": 12380,
+        "priority": 52,
+        "elapsedNs": 244635,
+        "quadCount": 106,
+        "quadBoundingPixels": 341376
+      },
+      {
+        "cursor": 12380,
+        "priority": 74,
+        "elapsedNs": 86250,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12381,
+        "priority": 1,
+        "elapsedNs": 1878072,
+        "quadCount": 1383,
+        "quadBoundingPixels": 2154391
+      },
+      {
+        "cursor": 12381,
+        "priority": 40,
+        "elapsedNs": 89531,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12381,
+        "priority": 41,
+        "elapsedNs": 61770,
+        "quadCount": 1,
+        "quadBoundingPixels": 192576
+      },
+      {
+        "cursor": 12381,
+        "priority": 42,
+        "elapsedNs": 1566979,
+        "quadCount": 1123,
+        "quadBoundingPixels": 7927140
+      },
+      {
+        "cursor": 12381,
+        "priority": 43,
+        "elapsedNs": 1776666,
+        "quadCount": 1131,
+        "quadBoundingPixels": 9089135
+      },
+      {
+        "cursor": 12381,
+        "priority": 44,
+        "elapsedNs": 312,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12381,
+        "priority": 45,
+        "elapsedNs": 32343,
+        "quadCount": 9,
+        "quadBoundingPixels": 13414
+      },
+      {
+        "cursor": 12381,
+        "priority": 52,
+        "elapsedNs": 191145,
+        "quadCount": 104,
+        "quadBoundingPixels": 339776
+      },
+      {
+        "cursor": 12381,
+        "priority": 74,
+        "elapsedNs": 88750,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12382,
+        "priority": 1,
+        "elapsedNs": 1841354,
+        "quadCount": 1373,
+        "quadBoundingPixels": 2114301
+      },
+      {
+        "cursor": 12382,
+        "priority": 40,
+        "elapsedNs": 89427,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12382,
+        "priority": 41,
+        "elapsedNs": 66666,
+        "quadCount": 1,
+        "quadBoundingPixels": 192576
+      },
+      {
+        "cursor": 12382,
+        "priority": 42,
+        "elapsedNs": 1283645,
+        "quadCount": 909,
+        "quadBoundingPixels": 6483063
+      },
+      {
+        "cursor": 12382,
+        "priority": 43,
+        "elapsedNs": 1463802,
+        "quadCount": 917,
+        "quadBoundingPixels": 7470857
+      },
+      {
+        "cursor": 12382,
+        "priority": 44,
+        "elapsedNs": 260,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12382,
+        "priority": 45,
+        "elapsedNs": 30312,
+        "quadCount": 10,
+        "quadBoundingPixels": 13670
+      },
+      {
+        "cursor": 12382,
+        "priority": 52,
+        "elapsedNs": 206041,
+        "quadCount": 104,
+        "quadBoundingPixels": 339776
+      },
+      {
+        "cursor": 12382,
+        "priority": 74,
+        "elapsedNs": 88385,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12383,
+        "priority": 1,
+        "elapsedNs": 1854270,
+        "quadCount": 1369,
+        "quadBoundingPixels": 2088649
+      },
+      {
+        "cursor": 12383,
+        "priority": 40,
+        "elapsedNs": 89635,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12383,
+        "priority": 41,
+        "elapsedNs": 66822,
+        "quadCount": 1,
+        "quadBoundingPixels": 192576
+      },
+      {
+        "cursor": 12383,
+        "priority": 42,
+        "elapsedNs": 1032552,
+        "quadCount": 728,
+        "quadBoundingPixels": 5186689
+      },
+      {
+        "cursor": 12383,
+        "priority": 43,
+        "elapsedNs": 1180364,
+        "quadCount": 735,
+        "quadBoundingPixels": 5985688
+      },
+      {
+        "cursor": 12383,
+        "priority": 44,
+        "elapsedNs": 260,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12383,
+        "priority": 45,
+        "elapsedNs": 25468,
+        "quadCount": 10,
+        "quadBoundingPixels": 13670
+      },
+      {
+        "cursor": 12383,
+        "priority": 52,
+        "elapsedNs": 186822,
+        "quadCount": 104,
+        "quadBoundingPixels": 339756
+      },
+      {
+        "cursor": 12383,
+        "priority": 74,
+        "elapsedNs": 88750,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12384,
+        "priority": 1,
+        "elapsedNs": 1835052,
+        "quadCount": 1355,
+        "quadBoundingPixels": 1987355
+      },
+      {
+        "cursor": 12384,
+        "priority": 40,
+        "elapsedNs": 89739,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12384,
+        "priority": 41,
+        "elapsedNs": 61562,
+        "quadCount": 1,
+        "quadBoundingPixels": 192576
+      },
+      {
+        "cursor": 12384,
+        "priority": 42,
+        "elapsedNs": 771718,
+        "quadCount": 538,
+        "quadBoundingPixels": 3848037
+      },
+      {
+        "cursor": 12384,
+        "priority": 43,
+        "elapsedNs": 885520,
+        "quadCount": 547,
+        "quadBoundingPixels": 4497738
+      },
+      {
+        "cursor": 12384,
+        "priority": 44,
+        "elapsedNs": 260,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12384,
+        "priority": 45,
+        "elapsedNs": 29479,
+        "quadCount": 10,
+        "quadBoundingPixels": 13670
+      },
+      {
+        "cursor": 12384,
+        "priority": 52,
+        "elapsedNs": 186145,
+        "quadCount": 104,
+        "quadBoundingPixels": 339756
+      },
+      {
+        "cursor": 12384,
+        "priority": 74,
+        "elapsedNs": 88229,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      }
+    ],
+    "1280": [
+      {
+        "cursor": 12358,
+        "priority": 1,
+        "elapsedNs": 1660937,
+        "quadCount": 2639,
+        "quadBoundingPixels": 5081877
+      },
+      {
+        "cursor": 12358,
+        "priority": 40,
+        "elapsedNs": 218177,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12358,
+        "priority": 41,
+        "elapsedNs": 136822,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12358,
+        "priority": 42,
+        "elapsedNs": 7040260,
+        "quadCount": 3291,
+        "quadBoundingPixels": 61075220
+      },
+      {
+        "cursor": 12358,
+        "priority": 43,
+        "elapsedNs": 4841458,
+        "quadCount": 2194,
+        "quadBoundingPixels": 42447877
+      },
+      {
+        "cursor": 12358,
+        "priority": 44,
+        "elapsedNs": 156,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12358,
+        "priority": 45,
+        "elapsedNs": 36197,
+        "quadCount": 5,
+        "quadBoundingPixels": 42900
+      },
+      {
+        "cursor": 12358,
+        "priority": 52,
+        "elapsedNs": 359791,
+        "quadCount": 107,
+        "quadBoundingPixels": 1391082
+      },
+      {
+        "cursor": 12358,
+        "priority": 74,
+        "elapsedNs": 206562,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12359,
+        "priority": 1,
+        "elapsedNs": 1732500,
+        "quadCount": 2639,
+        "quadBoundingPixels": 5306945
+      },
+      {
+        "cursor": 12359,
+        "priority": 40,
+        "elapsedNs": 218072,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12359,
+        "priority": 41,
+        "elapsedNs": 135989,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12359,
+        "priority": 42,
+        "elapsedNs": 7641302,
+        "quadCount": 3502,
+        "quadBoundingPixels": 66437269
+      },
+      {
+        "cursor": 12359,
+        "priority": 43,
+        "elapsedNs": 5422864,
+        "quadCount": 2410,
+        "quadBoundingPixels": 47595516
+      },
+      {
+        "cursor": 12359,
+        "priority": 44,
+        "elapsedNs": 208,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12359,
+        "priority": 45,
+        "elapsedNs": 36458,
+        "quadCount": 5,
+        "quadBoundingPixels": 43013
+      },
+      {
+        "cursor": 12359,
+        "priority": 52,
+        "elapsedNs": 375000,
+        "quadCount": 107,
+        "quadBoundingPixels": 1388434
+      },
+      {
+        "cursor": 12359,
+        "priority": 74,
+        "elapsedNs": 211250,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12360,
+        "priority": 1,
+        "elapsedNs": 1725781,
+        "quadCount": 2636,
+        "quadBoundingPixels": 5497335
+      },
+      {
+        "cursor": 12360,
+        "priority": 40,
+        "elapsedNs": 217916,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12360,
+        "priority": 41,
+        "elapsedNs": 135729,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12360,
+        "priority": 42,
+        "elapsedNs": 8226822,
+        "quadCount": 3687,
+        "quadBoundingPixels": 71537964
+      },
+      {
+        "cursor": 12360,
+        "priority": 43,
+        "elapsedNs": 5976822,
+        "quadCount": 2594,
+        "quadBoundingPixels": 52550551
+      },
+      {
+        "cursor": 12360,
+        "priority": 44,
+        "elapsedNs": 156,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12360,
+        "priority": 45,
+        "elapsedNs": 35208,
+        "quadCount": 5,
+        "quadBoundingPixels": 43092
+      },
+      {
+        "cursor": 12360,
+        "priority": 52,
+        "elapsedNs": 354270,
+        "quadCount": 107,
+        "quadBoundingPixels": 1385972
+      },
+      {
+        "cursor": 12360,
+        "priority": 74,
+        "elapsedNs": 208854,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12361,
+        "priority": 1,
+        "elapsedNs": 1746979,
+        "quadCount": 2632,
+        "quadBoundingPixels": 5639589
+      },
+      {
+        "cursor": 12361,
+        "priority": 40,
+        "elapsedNs": 218177,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12361,
+        "priority": 41,
+        "elapsedNs": 136406,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12361,
+        "priority": 42,
+        "elapsedNs": 8812812,
+        "quadCount": 3874,
+        "quadBoundingPixels": 76786447
+      },
+      {
+        "cursor": 12361,
+        "priority": 43,
+        "elapsedNs": 6547916,
+        "quadCount": 2779,
+        "quadBoundingPixels": 57590170
+      },
+      {
+        "cursor": 12361,
+        "priority": 44,
+        "elapsedNs": 156,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12361,
+        "priority": 45,
+        "elapsedNs": 34687,
+        "quadCount": 5,
+        "quadBoundingPixels": 43216
+      },
+      {
+        "cursor": 12361,
+        "priority": 52,
+        "elapsedNs": 353333,
+        "quadCount": 107,
+        "quadBoundingPixels": 1383570
+      },
+      {
+        "cursor": 12361,
+        "priority": 74,
+        "elapsedNs": 206041,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12362,
+        "priority": 1,
+        "elapsedNs": 1766041,
+        "quadCount": 2625,
+        "quadBoundingPixels": 5729936
+      },
+      {
+        "cursor": 12362,
+        "priority": 40,
+        "elapsedNs": 218072,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12362,
+        "priority": 41,
+        "elapsedNs": 136302,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12362,
+        "priority": 42,
+        "elapsedNs": 9349218,
+        "quadCount": 4023,
+        "quadBoundingPixels": 81405249
+      },
+      {
+        "cursor": 12362,
+        "priority": 43,
+        "elapsedNs": 7129427,
+        "quadCount": 2926,
+        "quadBoundingPixels": 62211571
+      },
+      {
+        "cursor": 12362,
+        "priority": 44,
+        "elapsedNs": 208,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12362,
+        "priority": 45,
+        "elapsedNs": 36927,
+        "quadCount": 5,
+        "quadBoundingPixels": 43256
+      },
+      {
+        "cursor": 12362,
+        "priority": 52,
+        "elapsedNs": 525104,
+        "quadCount": 106,
+        "quadBoundingPixels": 1381512
+      },
+      {
+        "cursor": 12362,
+        "priority": 74,
+        "elapsedNs": 212552,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12363,
+        "priority": 1,
+        "elapsedNs": 1791666,
+        "quadCount": 2610,
+        "quadBoundingPixels": 5801659
+      },
+      {
+        "cursor": 12363,
+        "priority": 40,
+        "elapsedNs": 217968,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12363,
+        "priority": 41,
+        "elapsedNs": 136145,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12363,
+        "priority": 42,
+        "elapsedNs": 9892656,
+        "quadCount": 4141,
+        "quadBoundingPixels": 85669156
+      },
+      {
+        "cursor": 12363,
+        "priority": 43,
+        "elapsedNs": 7760677,
+        "quadCount": 3047,
+        "quadBoundingPixels": 66402983
+      },
+      {
+        "cursor": 12363,
+        "priority": 44,
+        "elapsedNs": 208,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12363,
+        "priority": 45,
+        "elapsedNs": 34375,
+        "quadCount": 5,
+        "quadBoundingPixels": 43341
+      },
+      {
+        "cursor": 12363,
+        "priority": 52,
+        "elapsedNs": 474218,
+        "quadCount": 106,
+        "quadBoundingPixels": 1379851
+      },
+      {
+        "cursor": 12363,
+        "priority": 74,
+        "elapsedNs": 208333,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12364,
+        "priority": 1,
+        "elapsedNs": 1350364,
+        "quadCount": 1541,
+        "quadBoundingPixels": 2445128
+      },
+      {
+        "cursor": 12364,
+        "priority": 40,
+        "elapsedNs": 217968,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12364,
+        "priority": 41,
+        "elapsedNs": 136718,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12364,
+        "priority": 42,
+        "elapsedNs": 10291666,
+        "quadCount": 4245,
+        "quadBoundingPixels": 89854947
+      },
+      {
+        "cursor": 12364,
+        "priority": 43,
+        "elapsedNs": 8091093,
+        "quadCount": 3152,
+        "quadBoundingPixels": 70476132
+      },
+      {
+        "cursor": 12364,
+        "priority": 44,
+        "elapsedNs": 208,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12364,
+        "priority": 45,
+        "elapsedNs": 36562,
+        "quadCount": 5,
+        "quadBoundingPixels": 43428
+      },
+      {
+        "cursor": 12364,
+        "priority": 52,
+        "elapsedNs": 375156,
+        "quadCount": 106,
+        "quadBoundingPixels": 1378324
+      },
+      {
+        "cursor": 12364,
+        "priority": 74,
+        "elapsedNs": 216041,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12365,
+        "priority": 1,
+        "elapsedNs": 1331666,
+        "quadCount": 1540,
+        "quadBoundingPixels": 2485925
+      },
+      {
+        "cursor": 12365,
+        "priority": 40,
+        "elapsedNs": 217968,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12365,
+        "priority": 41,
+        "elapsedNs": 135989,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12365,
+        "priority": 42,
+        "elapsedNs": 10698593,
+        "quadCount": 4312,
+        "quadBoundingPixels": 93472250
+      },
+      {
+        "cursor": 12365,
+        "priority": 43,
+        "elapsedNs": 8643020,
+        "quadCount": 3219,
+        "quadBoundingPixels": 74006769
+      },
+      {
+        "cursor": 12365,
+        "priority": 44,
+        "elapsedNs": 156,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12365,
+        "priority": 45,
+        "elapsedNs": 37395,
+        "quadCount": 5,
+        "quadBoundingPixels": 43474
+      },
+      {
+        "cursor": 12365,
+        "priority": 52,
+        "elapsedNs": 440833,
+        "quadCount": 106,
+        "quadBoundingPixels": 1376837
+      },
+      {
+        "cursor": 12365,
+        "priority": 74,
+        "elapsedNs": 217916,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12366,
+        "priority": 1,
+        "elapsedNs": 1382552,
+        "quadCount": 1531,
+        "quadBoundingPixels": 2503717
+      },
+      {
+        "cursor": 12366,
+        "priority": 40,
+        "elapsedNs": 224947,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12366,
+        "priority": 41,
+        "elapsedNs": 140729,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12366,
+        "priority": 42,
+        "elapsedNs": 11414427,
+        "quadCount": 4354,
+        "quadBoundingPixels": 96660662
+      },
+      {
+        "cursor": 12366,
+        "priority": 43,
+        "elapsedNs": 9165104,
+        "quadCount": 3261,
+        "quadBoundingPixels": 77122809
+      },
+      {
+        "cursor": 12366,
+        "priority": 44,
+        "elapsedNs": 156,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12366,
+        "priority": 45,
+        "elapsedNs": 37239,
+        "quadCount": 5,
+        "quadBoundingPixels": 43517
+      },
+      {
+        "cursor": 12366,
+        "priority": 52,
+        "elapsedNs": 486145,
+        "quadCount": 106,
+        "quadBoundingPixels": 1375445
+      },
+      {
+        "cursor": 12366,
+        "priority": 74,
+        "elapsedNs": 218802,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12367,
+        "priority": 1,
+        "elapsedNs": 1423385,
+        "quadCount": 1526,
+        "quadBoundingPixels": 2509578
+      },
+      {
+        "cursor": 12367,
+        "priority": 40,
+        "elapsedNs": 232552,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12367,
+        "priority": 41,
+        "elapsedNs": 145468,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12367,
+        "priority": 42,
+        "elapsedNs": 11809531,
+        "quadCount": 4387,
+        "quadBoundingPixels": 99812343
+      },
+      {
+        "cursor": 12367,
+        "priority": 43,
+        "elapsedNs": 9449947,
+        "quadCount": 3296,
+        "quadBoundingPixels": 80222794
+      },
+      {
+        "cursor": 12367,
+        "priority": 44,
+        "elapsedNs": 208,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12367,
+        "priority": 45,
+        "elapsedNs": 37239,
+        "quadCount": 5,
+        "quadBoundingPixels": 43564
+      },
+      {
+        "cursor": 12367,
+        "priority": 52,
+        "elapsedNs": 546979,
+        "quadCount": 106,
+        "quadBoundingPixels": 1374132
+      },
+      {
+        "cursor": 12367,
+        "priority": 74,
+        "elapsedNs": 216406,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12368,
+        "priority": 1,
+        "elapsedNs": 1418072,
+        "quadCount": 1518,
+        "quadBoundingPixels": 2491577
+      },
+      {
+        "cursor": 12368,
+        "priority": 40,
+        "elapsedNs": 232447,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12368,
+        "priority": 41,
+        "elapsedNs": 145364,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12368,
+        "priority": 42,
+        "elapsedNs": 12184947,
+        "quadCount": 4418,
+        "quadBoundingPixels": 102970339
+      },
+      {
+        "cursor": 12368,
+        "priority": 43,
+        "elapsedNs": 9965000,
+        "quadCount": 3325,
+        "quadBoundingPixels": 83336118
+      },
+      {
+        "cursor": 12368,
+        "priority": 44,
+        "elapsedNs": 208,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12368,
+        "priority": 45,
+        "elapsedNs": 44218,
+        "quadCount": 5,
+        "quadBoundingPixels": 43608
+      },
+      {
+        "cursor": 12368,
+        "priority": 52,
+        "elapsedNs": 372916,
+        "quadCount": 106,
+        "quadBoundingPixels": 1372954
+      },
+      {
+        "cursor": 12368,
+        "priority": 74,
+        "elapsedNs": 218229,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12369,
+        "priority": 1,
+        "elapsedNs": 1403750,
+        "quadCount": 1504,
+        "quadBoundingPixels": 2461961
+      },
+      {
+        "cursor": 12369,
+        "priority": 40,
+        "elapsedNs": 232656,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12369,
+        "priority": 41,
+        "elapsedNs": 146041,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12369,
+        "priority": 42,
+        "elapsedNs": 12894322,
+        "quadCount": 4435,
+        "quadBoundingPixels": 105891610
+      },
+      {
+        "cursor": 12369,
+        "priority": 43,
+        "elapsedNs": 10390052,
+        "quadCount": 3336,
+        "quadBoundingPixels": 86178496
+      },
+      {
+        "cursor": 12369,
+        "priority": 44,
+        "elapsedNs": 156,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12369,
+        "priority": 45,
+        "elapsedNs": 40052,
+        "quadCount": 5,
+        "quadBoundingPixels": 43608
+      },
+      {
+        "cursor": 12369,
+        "priority": 52,
+        "elapsedNs": 451354,
+        "quadCount": 106,
+        "quadBoundingPixels": 1371863
+      },
+      {
+        "cursor": 12369,
+        "priority": 74,
+        "elapsedNs": 221354,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12370,
+        "priority": 1,
+        "elapsedNs": 1377500,
+        "quadCount": 1493,
+        "quadBoundingPixels": 2434909
+      },
+      {
+        "cursor": 12370,
+        "priority": 40,
+        "elapsedNs": 225260,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12370,
+        "priority": 41,
+        "elapsedNs": 140937,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12370,
+        "priority": 42,
+        "elapsedNs": 12812031,
+        "quadCount": 4443,
+        "quadBoundingPixels": 108741815
+      },
+      {
+        "cursor": 12370,
+        "priority": 43,
+        "elapsedNs": 10588489,
+        "quadCount": 3341,
+        "quadBoundingPixels": 88972999
+      },
+      {
+        "cursor": 12370,
+        "priority": 44,
+        "elapsedNs": 208,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12370,
+        "priority": 45,
+        "elapsedNs": 50572,
+        "quadCount": 5,
+        "quadBoundingPixels": 42520
+      },
+      {
+        "cursor": 12370,
+        "priority": 52,
+        "elapsedNs": 372187,
+        "quadCount": 106,
+        "quadBoundingPixels": 1370858
+      },
+      {
+        "cursor": 12370,
+        "priority": 74,
+        "elapsedNs": 215677,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12371,
+        "priority": 1,
+        "elapsedNs": 1356562,
+        "quadCount": 1484,
+        "quadBoundingPixels": 2415847
+      },
+      {
+        "cursor": 12371,
+        "priority": 40,
+        "elapsedNs": 225937,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12371,
+        "priority": 41,
+        "elapsedNs": 148802,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12371,
+        "priority": 42,
+        "elapsedNs": 13135364,
+        "quadCount": 4447,
+        "quadBoundingPixels": 111612814
+      },
+      {
+        "cursor": 12371,
+        "priority": 43,
+        "elapsedNs": 11128697,
+        "quadCount": 3345,
+        "quadBoundingPixels": 91815824
+      },
+      {
+        "cursor": 12371,
+        "priority": 44,
+        "elapsedNs": 208,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12371,
+        "priority": 45,
+        "elapsedNs": 51041,
+        "quadCount": 5,
+        "quadBoundingPixels": 42520
+      },
+      {
+        "cursor": 12371,
+        "priority": 52,
+        "elapsedNs": 376354,
+        "quadCount": 106,
+        "quadBoundingPixels": 1369940
+      },
+      {
+        "cursor": 12371,
+        "priority": 74,
+        "elapsedNs": 221927,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12372,
+        "priority": 1,
+        "elapsedNs": 1382656,
+        "quadCount": 1472,
+        "quadBoundingPixels": 2399839
+      },
+      {
+        "cursor": 12372,
+        "priority": 40,
+        "elapsedNs": 225520,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12372,
+        "priority": 41,
+        "elapsedNs": 141354,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12372,
+        "priority": 42,
+        "elapsedNs": 13733333,
+        "quadCount": 4452,
+        "quadBoundingPixels": 114493492
+      },
+      {
+        "cursor": 12372,
+        "priority": 43,
+        "elapsedNs": 11366562,
+        "quadCount": 3348,
+        "quadBoundingPixels": 94653102
+      },
+      {
+        "cursor": 12372,
+        "priority": 44,
+        "elapsedNs": 208,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12372,
+        "priority": 45,
+        "elapsedNs": 51145,
+        "quadCount": 5,
+        "quadBoundingPixels": 42520
+      },
+      {
+        "cursor": 12372,
+        "priority": 52,
+        "elapsedNs": 380000,
+        "quadCount": 106,
+        "quadBoundingPixels": 1369110
+      },
+      {
+        "cursor": 12372,
+        "priority": 74,
+        "elapsedNs": 222708,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12373,
+        "priority": 1,
+        "elapsedNs": 1372343,
+        "quadCount": 1458,
+        "quadBoundingPixels": 2388541
+      },
+      {
+        "cursor": 12373,
+        "priority": 40,
+        "elapsedNs": 225052,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12373,
+        "priority": 41,
+        "elapsedNs": 141875,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12373,
+        "priority": 42,
+        "elapsedNs": 13802968,
+        "quadCount": 4457,
+        "quadBoundingPixels": 117410559
+      },
+      {
+        "cursor": 12373,
+        "priority": 43,
+        "elapsedNs": 11419375,
+        "quadCount": 3350,
+        "quadBoundingPixels": 97546473
+      },
+      {
+        "cursor": 12373,
+        "priority": 44,
+        "elapsedNs": 156,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12373,
+        "priority": 45,
+        "elapsedNs": 55260,
+        "quadCount": 6,
+        "quadBoundingPixels": 43544
+      },
+      {
+        "cursor": 12373,
+        "priority": 52,
+        "elapsedNs": 374479,
+        "quadCount": 106,
+        "quadBoundingPixels": 1368453
+      },
+      {
+        "cursor": 12373,
+        "priority": 74,
+        "elapsedNs": 219479,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12374,
+        "priority": 1,
+        "elapsedNs": 1330312,
+        "quadCount": 1450,
+        "quadBoundingPixels": 2346516
+      },
+      {
+        "cursor": 12374,
+        "priority": 40,
+        "elapsedNs": 225208,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12374,
+        "priority": 41,
+        "elapsedNs": 140781,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12374,
+        "priority": 42,
+        "elapsedNs": 11719531,
+        "quadCount": 3778,
+        "quadBoundingPixels": 99720784
+      },
+      {
+        "cursor": 12374,
+        "priority": 43,
+        "elapsedNs": 10130364,
+        "quadCount": 2973,
+        "quadBoundingPixels": 87276391
+      },
+      {
+        "cursor": 12374,
+        "priority": 44,
+        "elapsedNs": 208,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12374,
+        "priority": 45,
+        "elapsedNs": 39947,
+        "quadCount": 6,
+        "quadBoundingPixels": 43544
+      },
+      {
+        "cursor": 12374,
+        "priority": 52,
+        "elapsedNs": 492395,
+        "quadCount": 106,
+        "quadBoundingPixels": 1367797
+      },
+      {
+        "cursor": 12374,
+        "priority": 74,
+        "elapsedNs": 217187,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12375,
+        "priority": 1,
+        "elapsedNs": 1681406,
+        "quadCount": 1440,
+        "quadBoundingPixels": 2319068
+      },
+      {
+        "cursor": 12375,
+        "priority": 40,
+        "elapsedNs": 225000,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12375,
+        "priority": 41,
+        "elapsedNs": 141406,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12375,
+        "priority": 42,
+        "elapsedNs": 10848072,
+        "quadCount": 3449,
+        "quadBoundingPixels": 92322810
+      },
+      {
+        "cursor": 12375,
+        "priority": 43,
+        "elapsedNs": 9647187,
+        "quadCount": 2779,
+        "quadBoundingPixels": 83023249
+      },
+      {
+        "cursor": 12375,
+        "priority": 44,
+        "elapsedNs": 156,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12375,
+        "priority": 45,
+        "elapsedNs": 41302,
+        "quadCount": 6,
+        "quadBoundingPixels": 43544
+      },
+      {
+        "cursor": 12375,
+        "priority": 52,
+        "elapsedNs": 441510,
+        "quadCount": 106,
+        "quadBoundingPixels": 1367275
+      },
+      {
+        "cursor": 12375,
+        "priority": 74,
+        "elapsedNs": 223385,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12376,
+        "priority": 1,
+        "elapsedNs": 1317916,
+        "quadCount": 1429,
+        "quadBoundingPixels": 2281306
+      },
+      {
+        "cursor": 12376,
+        "priority": 40,
+        "elapsedNs": 225000,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12376,
+        "priority": 41,
+        "elapsedNs": 140572,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12376,
+        "priority": 42,
+        "elapsedNs": 10034427,
+        "quadCount": 3139,
+        "quadBoundingPixels": 85262845
+      },
+      {
+        "cursor": 12376,
+        "priority": 43,
+        "elapsedNs": 9394270,
+        "quadCount": 2579,
+        "quadBoundingPixels": 78423148
+      },
+      {
+        "cursor": 12376,
+        "priority": 44,
+        "elapsedNs": 156,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12376,
+        "priority": 45,
+        "elapsedNs": 42031,
+        "quadCount": 7,
+        "quadBoundingPixels": 44568
+      },
+      {
+        "cursor": 12376,
+        "priority": 52,
+        "elapsedNs": 389427,
+        "quadCount": 106,
+        "quadBoundingPixels": 1366879
+      },
+      {
+        "cursor": 12376,
+        "priority": 74,
+        "elapsedNs": 222760,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12377,
+        "priority": 1,
+        "elapsedNs": 1343437,
+        "quadCount": 1423,
+        "quadBoundingPixels": 2267707
+      },
+      {
+        "cursor": 12377,
+        "priority": 40,
+        "elapsedNs": 232968,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12377,
+        "priority": 41,
+        "elapsedNs": 145364,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12377,
+        "priority": 42,
+        "elapsedNs": 9081927,
+        "quadCount": 2750,
+        "quadBoundingPixels": 75661588
+      },
+      {
+        "cursor": 12377,
+        "priority": 43,
+        "elapsedNs": 8626927,
+        "quadCount": 2332,
+        "quadBoundingPixels": 72087998
+      },
+      {
+        "cursor": 12377,
+        "priority": 44,
+        "elapsedNs": 208,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12377,
+        "priority": 45,
+        "elapsedNs": 39791,
+        "quadCount": 7,
+        "quadBoundingPixels": 44568
+      },
+      {
+        "cursor": 12377,
+        "priority": 52,
+        "elapsedNs": 383645,
+        "quadCount": 106,
+        "quadBoundingPixels": 1366532
+      },
+      {
+        "cursor": 12377,
+        "priority": 74,
+        "elapsedNs": 216562,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12378,
+        "priority": 1,
+        "elapsedNs": 1305416,
+        "quadCount": 1411,
+        "quadBoundingPixels": 2226433
+      },
+      {
+        "cursor": 12378,
+        "priority": 40,
+        "elapsedNs": 225104,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12378,
+        "priority": 41,
+        "elapsedNs": 140885,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12378,
+        "priority": 42,
+        "elapsedNs": 7452812,
+        "quadCount": 2301,
+        "quadBoundingPixels": 63820597
+      },
+      {
+        "cursor": 12378,
+        "priority": 43,
+        "elapsedNs": 7364947,
+        "quadCount": 2037,
+        "quadBoundingPixels": 63423705
+      },
+      {
+        "cursor": 12378,
+        "priority": 44,
+        "elapsedNs": 156,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12378,
+        "priority": 45,
+        "elapsedNs": 39531,
+        "quadCount": 7,
+        "quadBoundingPixels": 44568
+      },
+      {
+        "cursor": 12378,
+        "priority": 52,
+        "elapsedNs": 375468,
+        "quadCount": 106,
+        "quadBoundingPixels": 1366270
+      },
+      {
+        "cursor": 12378,
+        "priority": 74,
+        "elapsedNs": 215468,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12379,
+        "priority": 1,
+        "elapsedNs": 1293125,
+        "quadCount": 1402,
+        "quadBoundingPixels": 2228589
+      },
+      {
+        "cursor": 12379,
+        "priority": 40,
+        "elapsedNs": 218072,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12379,
+        "priority": 41,
+        "elapsedNs": 135833,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12379,
+        "priority": 42,
+        "elapsedNs": 5891145,
+        "quadCount": 1830,
+        "quadBoundingPixels": 50686917
+      },
+      {
+        "cursor": 12379,
+        "priority": 43,
+        "elapsedNs": 6190937,
+        "quadCount": 1699,
+        "quadBoundingPixels": 53519132
+      },
+      {
+        "cursor": 12379,
+        "priority": 44,
+        "elapsedNs": 208,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12379,
+        "priority": 45,
+        "elapsedNs": 40989,
+        "quadCount": 8,
+        "quadBoundingPixels": 45592
+      },
+      {
+        "cursor": 12379,
+        "priority": 52,
+        "elapsedNs": 382447,
+        "quadCount": 106,
+        "quadBoundingPixels": 1366184
+      },
+      {
+        "cursor": 12379,
+        "priority": 74,
+        "elapsedNs": 219062,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12380,
+        "priority": 1,
+        "elapsedNs": 1277395,
+        "quadCount": 1392,
+        "quadBoundingPixels": 2188296
+      },
+      {
+        "cursor": 12380,
+        "priority": 40,
+        "elapsedNs": 218020,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12380,
+        "priority": 41,
+        "elapsedNs": 136093,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12380,
+        "priority": 42,
+        "elapsedNs": 4179010,
+        "quadCount": 1324,
+        "quadBoundingPixels": 37052923
+      },
+      {
+        "cursor": 12380,
+        "priority": 43,
+        "elapsedNs": 4917916,
+        "quadCount": 1330,
+        "quadBoundingPixels": 42246440
+      },
+      {
+        "cursor": 12380,
+        "priority": 44,
+        "elapsedNs": 156,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12380,
+        "priority": 45,
+        "elapsedNs": 43281,
+        "quadCount": 9,
+        "quadBoundingPixels": 53784
+      },
+      {
+        "cursor": 12380,
+        "priority": 52,
+        "elapsedNs": 385520,
+        "quadCount": 106,
+        "quadBoundingPixels": 1366096
+      },
+      {
+        "cursor": 12380,
+        "priority": 74,
+        "elapsedNs": 216093,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12381,
+        "priority": 1,
+        "elapsedNs": 1250416,
+        "quadCount": 1383,
+        "quadBoundingPixels": 2154776
+      },
+      {
+        "cursor": 12381,
+        "priority": 40,
+        "elapsedNs": 217968,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12381,
+        "priority": 41,
+        "elapsedNs": 136562,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12381,
+        "priority": 42,
+        "elapsedNs": 3593854,
+        "quadCount": 1123,
+        "quadBoundingPixels": 31710262
+      },
+      {
+        "cursor": 12381,
+        "priority": 43,
+        "elapsedNs": 4098750,
+        "quadCount": 1131,
+        "quadBoundingPixels": 36358233
+      },
+      {
+        "cursor": 12381,
+        "priority": 44,
+        "elapsedNs": 208,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12381,
+        "priority": 45,
+        "elapsedNs": 44895,
+        "quadCount": 9,
+        "quadBoundingPixels": 53784
+      },
+      {
+        "cursor": 12381,
+        "priority": 52,
+        "elapsedNs": 381822,
+        "quadCount": 104,
+        "quadBoundingPixels": 1359694
+      },
+      {
+        "cursor": 12381,
+        "priority": 74,
+        "elapsedNs": 222395,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12382,
+        "priority": 1,
+        "elapsedNs": 1261406,
+        "quadCount": 1373,
+        "quadBoundingPixels": 2114732
+      },
+      {
+        "cursor": 12382,
+        "priority": 40,
+        "elapsedNs": 232708,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12382,
+        "priority": 41,
+        "elapsedNs": 136093,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12382,
+        "priority": 42,
+        "elapsedNs": 2944947,
+        "quadCount": 909,
+        "quadBoundingPixels": 25933669
+      },
+      {
+        "cursor": 12382,
+        "priority": 43,
+        "elapsedNs": 3352343,
+        "quadCount": 917,
+        "quadBoundingPixels": 29884850
+      },
+      {
+        "cursor": 12382,
+        "priority": 44,
+        "elapsedNs": 208,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12382,
+        "priority": 45,
+        "elapsedNs": 44947,
+        "quadCount": 10,
+        "quadBoundingPixels": 54808
+      },
+      {
+        "cursor": 12382,
+        "priority": 52,
+        "elapsedNs": 376666,
+        "quadCount": 104,
+        "quadBoundingPixels": 1359655
+      },
+      {
+        "cursor": 12382,
+        "priority": 74,
+        "elapsedNs": 222135,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12383,
+        "priority": 1,
+        "elapsedNs": 1278437,
+        "quadCount": 1369,
+        "quadBoundingPixels": 2089105
+      },
+      {
+        "cursor": 12383,
+        "priority": 40,
+        "elapsedNs": 225052,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12383,
+        "priority": 41,
+        "elapsedNs": 140416,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12383,
+        "priority": 42,
+        "elapsedNs": 2386614,
+        "quadCount": 728,
+        "quadBoundingPixels": 20747812
+      },
+      {
+        "cursor": 12383,
+        "priority": 43,
+        "elapsedNs": 2695885,
+        "quadCount": 735,
+        "quadBoundingPixels": 23943848
+      },
+      {
+        "cursor": 12383,
+        "priority": 44,
+        "elapsedNs": 208,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12383,
+        "priority": 45,
+        "elapsedNs": 40052,
+        "quadCount": 10,
+        "quadBoundingPixels": 54808
+      },
+      {
+        "cursor": 12383,
+        "priority": 52,
+        "elapsedNs": 360052,
+        "quadCount": 104,
+        "quadBoundingPixels": 1359655
+      },
+      {
+        "cursor": 12383,
+        "priority": 74,
+        "elapsedNs": 210364,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12384,
+        "priority": 1,
+        "elapsedNs": 1220781,
+        "quadCount": 1355,
+        "quadBoundingPixels": 1987383
+      },
+      {
+        "cursor": 12384,
+        "priority": 40,
+        "elapsedNs": 218541,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12384,
+        "priority": 41,
+        "elapsedNs": 137916,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12384,
+        "priority": 42,
+        "elapsedNs": 1759062,
+        "quadCount": 538,
+        "quadBoundingPixels": 15392942
+      },
+      {
+        "cursor": 12384,
+        "priority": 43,
+        "elapsedNs": 2026770,
+        "quadCount": 547,
+        "quadBoundingPixels": 17991775
+      },
+      {
+        "cursor": 12384,
+        "priority": 44,
+        "elapsedNs": 208,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12384,
+        "priority": 45,
+        "elapsedNs": 42968,
+        "quadCount": 10,
+        "quadBoundingPixels": 54808
+      },
+      {
+        "cursor": 12384,
+        "priority": 52,
+        "elapsedNs": 358906,
+        "quadCount": 104,
+        "quadBoundingPixels": 1359694
+      },
+      {
+        "cursor": 12384,
+        "priority": 74,
+        "elapsedNs": 209375,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      }
+    ]
+  },
+  "atlasAtCursor12373": [
+    {
+      "surface": 92,
+      "format": 6,
+      "atlasSize": [
+        512,
+        512
+      ],
+      "textureRect": [
+        0,
+        0,
+        160,
+        80
+      ],
+      "eligibleForClipping": true,
+      "screenBoundingPixels": 14169,
+      "quads": 1,
+      "quadsWithZeroVertexAlpha": 0,
+      "texels": 12800,
+      "nonzeroAlphaTexels": 593,
+      "boundsTexels": 9825
+    },
+    {
+      "surface": 92,
+      "format": 6,
+      "atlasSize": [
+        512,
+        512
+      ],
+      "textureRect": [
+        0,
+        80,
+        160,
+        160
+      ],
+      "eligibleForClipping": true,
+      "screenBoundingPixels": 16196,
+      "quads": 1,
+      "quadsWithZeroVertexAlpha": 0,
+      "texels": 12800,
+      "nonzeroAlphaTexels": 1396,
+      "boundsTexels": 9230
+    },
+    {
+      "surface": 92,
+      "format": 6,
+      "atlasSize": [
+        512,
+        512
+      ],
+      "textureRect": [
+        160,
+        0,
+        320,
+        80
+      ],
+      "eligibleForClipping": true,
+      "screenBoundingPixels": 11464,
+      "quads": 1,
+      "quadsWithZeroVertexAlpha": 0,
+      "texels": 12800,
+      "nonzeroAlphaTexels": 831,
+      "boundsTexels": 9750
+    },
+    {
+      "surface": 92,
+      "format": 6,
+      "atlasSize": [
+        512,
+        512
+      ],
+      "textureRect": [
+        160,
+        80,
+        320,
+        160
+      ],
+      "eligibleForClipping": true,
+      "screenBoundingPixels": 15993,
+      "quads": 1,
+      "quadsWithZeroVertexAlpha": 0,
+      "texels": 12800,
+      "nonzeroAlphaTexels": 1752,
+      "boundsTexels": 9490
+    },
+    {
+      "surface": 92,
+      "format": 6,
+      "atlasSize": [
+        512,
+        512
+      ],
+      "textureRect": [
+        320,
+        80,
+        480,
+        160
+      ],
+      "eligibleForClipping": true,
+      "screenBoundingPixels": 15232,
+      "quads": 1,
+      "quadsWithZeroVertexAlpha": 0,
+      "texels": 12800,
+      "nonzeroAlphaTexels": 1925,
+      "boundsTexels": 9576
+    },
+    {
+      "surface": 92,
+      "format": 6,
+      "atlasSize": [
+        512,
+        512
+      ],
+      "textureRect": [
+        320,
+        160,
+        480,
+        240
+      ],
+      "eligibleForClipping": true,
+      "screenBoundingPixels": 18863,
+      "quads": 2,
+      "quadsWithZeroVertexAlpha": 0,
+      "texels": 12800,
+      "nonzeroAlphaTexels": 934,
+      "boundsTexels": 7250
+    },
+    {
+      "surface": 92,
+      "format": 6,
+      "atlasSize": [
+        512,
+        512
+      ],
+      "textureRect": [
+        320,
+        240,
+        480,
+        320
+      ],
+      "eligibleForClipping": true,
+      "screenBoundingPixels": 8373,
+      "quads": 1,
+      "quadsWithZeroVertexAlpha": 0,
+      "texels": 12800,
+      "nonzeroAlphaTexels": 193,
+      "boundsTexels": 4655
+    },
+    {
+      "surface": 107,
+      "format": 6,
+      "atlasSize": [
+        256,
+        128
+      ],
+      "textureRect": [
+        0,
+        64,
+        64,
+        128
+      ],
+      "eligibleForClipping": true,
+      "screenBoundingPixels": 25919639,
+      "quads": 1027,
+      "quadsWithZeroVertexAlpha": 0,
+      "texels": 4096,
+      "nonzeroAlphaTexels": 828,
+      "boundsTexels": 2346
+    },
+    {
+      "surface": 107,
+      "format": 6,
+      "atlasSize": [
+        256,
+        128
+      ],
+      "textureRect": [
+        64,
+        0,
+        128,
+        64
+      ],
+      "eligibleForClipping": true,
+      "screenBoundingPixels": 516828,
+      "quads": 28,
+      "quadsWithZeroVertexAlpha": 0,
+      "texels": 4096,
+      "nonzeroAlphaTexels": 516,
+      "boundsTexels": 1050
+    },
+    {
+      "surface": 107,
+      "format": 6,
+      "atlasSize": [
+        256,
+        128
+      ],
+      "textureRect": [
+        64,
+        64,
+        128,
+        128
+      ],
+      "eligibleForClipping": true,
+      "screenBoundingPixels": 44900576,
+      "quads": 1701,
+      "quadsWithZeroVertexAlpha": 0,
+      "texels": 4096,
+      "nonzeroAlphaTexels": 705,
+      "boundsTexels": 2444
+    },
+    {
+      "surface": 107,
+      "format": 6,
+      "atlasSize": [
+        256,
+        128
+      ],
+      "textureRect": [
+        128,
+        0,
+        192,
+        64
+      ],
+      "eligibleForClipping": true,
+      "screenBoundingPixels": 3793905,
+      "quads": 189,
+      "quadsWithZeroVertexAlpha": 0,
+      "texels": 4096,
+      "nonzeroAlphaTexels": 769,
+      "boundsTexels": 1720
+    },
+    {
+      "surface": 107,
+      "format": 6,
+      "atlasSize": [
+        256,
+        128
+      ],
+      "textureRect": [
+        128,
+        64,
+        192,
+        128
+      ],
+      "eligibleForClipping": true,
+      "screenBoundingPixels": 62574721,
+      "quads": 2190,
+      "quadsWithZeroVertexAlpha": 0,
+      "texels": 4096,
+      "nonzeroAlphaTexels": 318,
+      "boundsTexels": 2288
+    },
+    {
+      "surface": 107,
+      "format": 6,
+      "atlasSize": [
+        256,
+        128
+      ],
+      "textureRect": [
+        192,
+        0,
+        256,
+        64
+      ],
+      "eligibleForClipping": true,
+      "screenBoundingPixels": 12966414,
+      "quads": 563,
+      "quadsWithZeroVertexAlpha": 0,
+      "texels": 4096,
+      "nonzeroAlphaTexels": 850,
+      "boundsTexels": 2193
+    },
+    {
+      "surface": 107,
+      "format": 6,
+      "atlasSize": [
+        256,
+        128
+      ],
+      "textureRect": [
+        192,
+        64,
+        256,
+        128
+      ],
+      "eligibleForClipping": true,
+      "screenBoundingPixels": 64184659,
+      "quads": 2101,
+      "quadsWithZeroVertexAlpha": 0,
+      "texels": 4096,
+      "nonzeroAlphaTexels": 95,
+      "boundsTexels": 1363
+    }
+  ],
+  "pacedRuns": {
+    "clip-perf": {
+      "p99Ns": 27133500,
+      "gpuDrawPreparationP99Ns": 6259800,
+      "windowCommitP99Ns": 22228400,
+      "maxNs": 29540000,
+      "atOrAboveBudget": 8,
+      "longestStreak": 8,
+      "slowCursors": [
+        12376,
+        12377,
+        12378,
+        12379,
+        12380,
+        12381,
+        12382,
+        12383
+      ],
+      "firstCursor": 12240,
+      "lastCursor": 12419,
+      "actualFrameRate": 58.81546958566638,
+      "identicalActiveStageCursorAndScore": 12059,
+      "clippedWorkQuads": 207073,
+      "eligibleWorkQuads": 214428
+    },
+    "clip-perf-repeat": {
+      "p99Ns": 28149200,
+      "gpuDrawPreparationP99Ns": 7097500,
+      "windowCommitP99Ns": 22983400,
+      "maxNs": 28947300,
+      "atOrAboveBudget": 8,
+      "longestStreak": 8,
+      "slowCursors": [
+        12376,
+        12377,
+        12378,
+        12379,
+        12380,
+        12381,
+        12382,
+        12383
+      ],
+      "firstCursor": 12240,
+      "lastCursor": 12419,
+      "actualFrameRate": 59.11958974835928,
+      "identicalActiveStageCursorAndScore": 12059,
+      "clippedWorkQuads": 207077,
+      "eligibleWorkQuads": 214428
+    },
+    "hull-perf": {
+      "p99Ns": 31483000,
+      "gpuDrawPreparationP99Ns": 6550500,
+      "windowCommitP99Ns": 26422800,
+      "maxNs": 35457200,
+      "atOrAboveBudget": 19,
+      "longestStreak": 19,
+      "slowCursors": [
+        12365,
+        12366,
+        12367,
+        12368,
+        12369,
+        12370,
+        12371,
+        12372,
+        12373,
+        12374,
+        12375,
+        12376,
+        12377,
+        12378,
+        12379,
+        12380,
+        12381,
+        12382,
+        12383
+      ],
+      "firstCursor": 12240,
+      "lastCursor": 12419,
+      "actualFrameRate": 56.428309912852626,
+      "identicalActiveStageCursorAndScore": 12059,
+      "clippedWorkQuads": 210965,
+      "eligibleWorkQuads": 214427
+    },
+    "hull-perf-repeat": {
+      "p99Ns": 32395000,
+      "gpuDrawPreparationP99Ns": 7330800,
+      "windowCommitP99Ns": 26362100,
+      "maxNs": 39005100,
+      "atOrAboveBudget": 19,
+      "longestStreak": 19,
+      "slowCursors": [
+        12365,
+        12366,
+        12367,
+        12368,
+        12369,
+        12370,
+        12371,
+        12372,
+        12373,
+        12374,
+        12375,
+        12376,
+        12377,
+        12378,
+        12379,
+        12380,
+        12381,
+        12382,
+        12383
+      ],
+      "firstCursor": 12240,
+      "lastCursor": 12419,
+      "actualFrameRate": 56.50341168546741,
+      "identicalActiveStageCursorAndScore": 12059,
+      "clippedWorkQuads": 210786,
+      "eligibleWorkQuads": 214248
+    },
+    "packed-perf": {
+      "p99Ns": 29838000,
+      "gpuDrawPreparationP99Ns": 6251700,
+      "windowCommitP99Ns": 24448300,
+      "maxNs": 30343800,
+      "atOrAboveBudget": 19,
+      "longestStreak": 19,
+      "slowCursors": [
+        12365,
+        12366,
+        12367,
+        12368,
+        12369,
+        12370,
+        12371,
+        12372,
+        12373,
+        12374,
+        12375,
+        12376,
+        12377,
+        12378,
+        12379,
+        12380,
+        12381,
+        12382,
+        12383
+      ],
+      "firstCursor": 12240,
+      "lastCursor": 12419,
+      "actualFrameRate": 57.08874812667579,
+      "identicalActiveStageCursorAndScore": 12059,
+      "clippedWorkQuads": 207129,
+      "eligibleWorkQuads": 214440
+    },
+    "packed-perf-repeat": {
+      "p99Ns": 29633200,
+      "gpuDrawPreparationP99Ns": 7589200,
+      "windowCommitP99Ns": 24600400,
+      "maxNs": 32145000,
+      "atOrAboveBudget": 19,
+      "longestStreak": 19,
+      "slowCursors": [
+        12365,
+        12366,
+        12367,
+        12368,
+        12369,
+        12370,
+        12371,
+        12372,
+        12373,
+        12374,
+        12375,
+        12376,
+        12377,
+        12378,
+        12379,
+        12380,
+        12381,
+        12382,
+        12383
+      ],
+      "firstCursor": 12240,
+      "lastCursor": 12419,
+      "actualFrameRate": 57.01447674008422,
+      "identicalActiveStageCursorAndScore": 12059,
+      "clippedWorkQuads": 207078,
+      "eligibleWorkQuads": 214428
+    },
+    "guarded-perf": {
+      "p99Ns": 27861800,
+      "gpuDrawPreparationP99Ns": 5976300,
+      "windowCommitP99Ns": 22868000,
+      "maxNs": 31372400,
+      "atOrAboveBudget": 8,
+      "longestStreak": 8,
+      "slowCursors": [
+        12376,
+        12377,
+        12378,
+        12379,
+        12380,
+        12381,
+        12382,
+        12383
+      ],
+      "firstCursor": 12240,
+      "lastCursor": 12419,
+      "actualFrameRate": 58.73872983436236,
+      "identicalActiveStageCursorAndScore": 12059,
+      "clippedWorkQuads": 207131,
+      "eligibleWorkQuads": 214426
+    },
+    "production-pace-1280": {
+      "p99Ns": 35523700,
+      "gpuDrawPreparationP99Ns": 6596400,
+      "windowCommitP99Ns": 30249500,
+      "maxNs": 40395000,
+      "atOrAboveBudget": 19,
+      "longestStreak": 19,
+      "slowCursors": [
+        12365,
+        12366,
+        12367,
+        12368,
+        12369,
+        12370,
+        12371,
+        12372,
+        12373,
+        12374,
+        12375,
+        12376,
+        12377,
+        12378,
+        12379,
+        12380,
+        12381,
+        12382,
+        12383
+      ],
+      "firstCursor": 12240,
+      "lastCursor": 12419,
+      "actualFrameRate": 56.4879717542469,
+      "identicalActiveStageCursorAndScore": 12059
+    }
+  },
+  "diagnosticFramebuffers": {
+    "12364": {
+      "base-repeat-visual": {
+        "changedPixels": 3462,
+        "maxChannelDifference": 255,
+        "pixelsDifferingByMoreThan1": 3072,
+        "baselineSha256": "4dcbbd3ecf1c7a86eb75a0598014783f243ec49349200c3341e35c7b8c6f16e8",
+        "candidateSha256": "2d6603edb3cfe605f65354de1ceba5dea728eb393c5fed54f47423455786c5ad"
+      },
+      "clip-visual": {
+        "changedPixels": 3527,
+        "maxChannelDifference": 255,
+        "pixelsDifferingByMoreThan1": 3200,
+        "baselineSha256": "4dcbbd3ecf1c7a86eb75a0598014783f243ec49349200c3341e35c7b8c6f16e8",
+        "candidateSha256": "c76ef9aab784089e4ce42b987640aa709b41cd815486f8589957a2f9f408c97f"
+      },
+      "hull-visual": {
+        "changedPixels": 3462,
+        "maxChannelDifference": 255,
+        "pixelsDifferingByMoreThan1": 3072,
+        "baselineSha256": "4dcbbd3ecf1c7a86eb75a0598014783f243ec49349200c3341e35c7b8c6f16e8",
+        "candidateSha256": "2d6603edb3cfe605f65354de1ceba5dea728eb393c5fed54f47423455786c5ad"
+      },
+      "packed-visual": {
+        "changedPixels": 3324,
+        "maxChannelDifference": 255,
+        "pixelsDifferingByMoreThan1": 2940,
+        "baselineSha256": "4dcbbd3ecf1c7a86eb75a0598014783f243ec49349200c3341e35c7b8c6f16e8",
+        "candidateSha256": "38d3d4971ef1e9979f4bc8208e46f727d54747c584d905a2bfe0299625a053da"
+      },
+      "guarded-visual": {
+        "changedPixels": 281,
+        "maxChannelDifference": 255,
+        "pixelsDifferingByMoreThan1": 281,
+        "baselineSha256": "4dcbbd3ecf1c7a86eb75a0598014783f243ec49349200c3341e35c7b8c6f16e8",
+        "candidateSha256": "2c21e6346719e857b6e1cb9a4c074d8c0d408c4938c03220e91c3b46d5f34548"
+      }
+    },
+    "12373": {
+      "base-repeat-visual": {
+        "changedPixels": 3220,
+        "maxChannelDifference": 255,
+        "pixelsDifferingByMoreThan1": 2946,
+        "baselineSha256": "aa390d81744274af6a3be54800e14f6e7b2f254742b0ea6a4920c73090bd3f5f",
+        "candidateSha256": "ecd4d756b95337ce125da9fa1845967b06b4ebde4168d592f67bdb6414f6b965"
+      },
+      "clip-visual": {
+        "changedPixels": 3230,
+        "maxChannelDifference": 255,
+        "pixelsDifferingByMoreThan1": 3043,
+        "baselineSha256": "aa390d81744274af6a3be54800e14f6e7b2f254742b0ea6a4920c73090bd3f5f",
+        "candidateSha256": "d47e3fd031afa942dacf9fca398c95e6f8b72a9ebe54fbd652a04ab54a0a2249"
+      },
+      "hull-visual": {
+        "changedPixels": 3220,
+        "maxChannelDifference": 255,
+        "pixelsDifferingByMoreThan1": 2946,
+        "baselineSha256": "aa390d81744274af6a3be54800e14f6e7b2f254742b0ea6a4920c73090bd3f5f",
+        "candidateSha256": "ecd4d756b95337ce125da9fa1845967b06b4ebde4168d592f67bdb6414f6b965"
+      },
+      "packed-visual": {
+        "changedPixels": 3019,
+        "maxChannelDifference": 255,
+        "pixelsDifferingByMoreThan1": 2705,
+        "baselineSha256": "aa390d81744274af6a3be54800e14f6e7b2f254742b0ea6a4920c73090bd3f5f",
+        "candidateSha256": "8c79c2c4be90629dd2efa7a061a356b622f5c2b50d015bb0df4382f967f504b6"
+      },
+      "guarded-visual": {
+        "changedPixels": 281,
+        "maxChannelDifference": 255,
+        "pixelsDifferingByMoreThan1": 281,
+        "baselineSha256": "aa390d81744274af6a3be54800e14f6e7b2f254742b0ea6a4920c73090bd3f5f",
+        "candidateSha256": "1daf53206e1cf39f7eb5adf38c588dc6e57d46b83bf1d815d4e5c40707c4ea1c"
+      }
+    },
+    "12379": {
+      "base-repeat-visual": {
+        "changedPixels": 3743,
+        "maxChannelDifference": 255,
+        "pixelsDifferingByMoreThan1": 3447,
+        "baselineSha256": "fb526336e6b9e148596fa28b854148cf82ba97376b3ac8509911f3de1a19713e",
+        "candidateSha256": "99b8e41fb5cbcccda7d804802ba35d03cf46a0f1314a521bfcc26d76f01d3f64"
+      },
+      "clip-visual": {
+        "changedPixels": 3800,
+        "maxChannelDifference": 255,
+        "pixelsDifferingByMoreThan1": 3574,
+        "baselineSha256": "fb526336e6b9e148596fa28b854148cf82ba97376b3ac8509911f3de1a19713e",
+        "candidateSha256": "9415f633e568954c4160958b83de70ff527e10b17d1248480ff2005cb4a2451f"
+      },
+      "hull-visual": {
+        "changedPixels": 3809,
+        "maxChannelDifference": 255,
+        "pixelsDifferingByMoreThan1": 3513,
+        "baselineSha256": "fb526336e6b9e148596fa28b854148cf82ba97376b3ac8509911f3de1a19713e",
+        "candidateSha256": "d83e1c4c51c16300af92d0b7608f2b3f31f1a80bd8ffdad3fecc15a212ed5978"
+      },
+      "packed-visual": {
+        "changedPixels": 3644,
+        "maxChannelDifference": 255,
+        "pixelsDifferingByMoreThan1": 3313,
+        "baselineSha256": "fb526336e6b9e148596fa28b854148cf82ba97376b3ac8509911f3de1a19713e",
+        "candidateSha256": "9517a4603bc13dce4e5d50efee770a0e878c4ef5dd6f1f017917ba9c2de8b41a"
+      },
+      "guarded-visual": {
+        "changedPixels": 219,
+        "maxChannelDifference": 255,
+        "pixelsDifferingByMoreThan1": 219,
+        "baselineSha256": "fb526336e6b9e148596fa28b854148cf82ba97376b3ac8509911f3de1a19713e",
+        "candidateSha256": "5505659f973f37bc4625cc5c431ebf333ec52e0de1440b8d33ffc904ee58b8fc"
+      }
+    }
+  },
+  "firstCompiledVariant": {
+    "buildSha256": {
+      "th14": "2a7969f22fd8e2c7ad5a853b8cfe5f684b78a9182891f4d3dbd73891c9a250ae",
+      "th14-mp": "1e865c00709a93fccd9202c68ccafc8ed19f29101158f4da5efe3c91207e26c9"
+    },
+    "fixture": [
+      {
+        "resolution": [
+          640,
+          480
+        ],
+        "variant": 0,
+        "quads": 16,
+        "differingPixels": 0,
+        "maxChannelDelta": 0,
+        "glError": "0x0",
+        "unindexedUploadBytes": 2688,
+        "indexedUploadBytes": 1984
+      },
+      {
+        "resolution": [
+          640,
+          480
+        ],
+        "variant": 1,
+        "quads": 1024,
+        "differingPixels": 0,
+        "maxChannelDelta": 0,
+        "glError": "0x0",
+        "unindexedUploadBytes": 172032,
+        "indexedUploadBytes": 126976
+      },
+      {
+        "resolution": [
+          640,
+          480
+        ],
+        "variant": 2,
+        "quads": 1377,
+        "differingPixels": 0,
+        "maxChannelDelta": 0,
+        "glError": "0x0",
+        "unindexedUploadBytes": 231336,
+        "indexedUploadBytes": 170748
+      },
+      {
+        "resolution": [
+          640,
+          480
+        ],
+        "variant": 3,
+        "quads": 1377,
+        "differingPixels": 0,
+        "maxChannelDelta": 0,
+        "glError": "0x0",
+        "unindexedUploadBytes": 231336,
+        "indexedUploadBytes": 170748
+      },
+      {
+        "resolution": [
+          640,
+          480
+        ],
+        "variant": 4,
+        "quads": 1377,
+        "differingPixels": 0,
+        "maxChannelDelta": 0,
+        "glError": "0x0",
+        "unindexedUploadBytes": 231336,
+        "indexedUploadBytes": 170748
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "variant": 0,
+        "quads": 16,
+        "differingPixels": 0,
+        "maxChannelDelta": 0,
+        "glError": "0x0",
+        "unindexedUploadBytes": 2688,
+        "indexedUploadBytes": 3008
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "variant": 1,
+        "quads": 1024,
+        "differingPixels": 0,
+        "maxChannelDelta": 0,
+        "glError": "0x0",
+        "unindexedUploadBytes": 172032,
+        "indexedUploadBytes": 192512
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "variant": 2,
+        "quads": 1377,
+        "differingPixels": 0,
+        "maxChannelDelta": 0,
+        "glError": "0x0",
+        "unindexedUploadBytes": 231336,
+        "indexedUploadBytes": 258876
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "variant": 3,
+        "quads": 1377,
+        "differingPixels": 0,
+        "maxChannelDelta": 0,
+        "glError": "0x0",
+        "unindexedUploadBytes": 231336,
+        "indexedUploadBytes": 170748
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "variant": 4,
+        "quads": 1377,
+        "differingPixels": 0,
+        "maxChannelDelta": 0,
+        "glError": "0x0",
+        "unindexedUploadBytes": 231336,
+        "indexedUploadBytes": 170748
+      }
+    ],
+    "paced640": {
+      "samples": 180,
+      "p95Ns": 5293200,
+      "p99Ns": 5964800,
+      "atOrAboveBudget": 0
+    },
+    "extra1280": {
+      "replaySha256": "c1d9a346d5388e7cbc9ed84242f85ce45f4731e88161482e6645088265735652",
+      "resolution": [
+        1280,
+        960
+      ],
+      "swapInterval": 0,
+      "inputFrames": 41000,
+      "score": 772433890,
+      "gameplay": {
+        "samples": 40075,
+        "p95Ns": 3935300,
+        "p99Ns": 5545800,
+        "atOrAboveBudget": 12
+      }
+    },
+    "room1280": {
+      "candidateSha256": "1e865c00709a93fccd9202c68ccafc8ed19f29101158f4da5efe3c91207e26c9",
+      "session": 1,
+      "route": "Local room RTC",
+      "seed": 9772,
+      "mode": "Rollback",
+      "settings": {
+        "challenge": false,
+        "keepBullets": false,
+        "automaticDelay": false,
+        "difficulty": 1
+      },
+      "players": [
+        1440,
+        1440
+      ],
+      "viewerPausedAt": 777,
+      "viewerSeek": 477,
+      "viewerLiveAt": 1129,
+      "playerArchiveBytes": 31736,
+      "viewerReturned": true,
+      "playersAdvancedAfterViewerExit": [
+        120,
+        120
+      ],
+      "playerReturnAfterPeerExit": true,
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "gameplayByClient": {
+        "host": {
+          "samples": 1513,
+          "p95Ns": 3699200,
+          "p99Ns": 7683800,
+          "atOrAboveBudget": 0
+        },
+        "guest": {
+          "samples": 1512,
+          "p95Ns": 5813400,
+          "p99Ns": 9109900,
+          "atOrAboveBudget": 0
+        },
+        "spectator": {
+          "samples": 297,
+          "p95Ns": 2169500,
+          "p99Ns": 2869200,
+          "atOrAboveBudget": 0
+        }
+      }
+    }
+  },
+  "baselinePacedRuns": {
+    "1280": {
+      "p99Ns": 29900800,
+      "gpuDrawPreparationP99Ns": 6057300,
+      "windowCommitP99Ns": 25453800,
+      "maxNs": 32650400,
+      "atOrAboveBudget": 19,
+      "longestStreak": 19,
+      "slowCursors": [
+        12365,
+        12366,
+        12367,
+        12368,
+        12369,
+        12370,
+        12371,
+        12372,
+        12373,
+        12374,
+        12375,
+        12376,
+        12377,
+        12378,
+        12379,
+        12380,
+        12381,
+        12382,
+        12383
+      ],
+      "firstCursor": 12240,
+      "lastCursor": 12419,
+      "actualFrameRate": 56.93532719364818,
+      "identicalActiveStageCursorAndScore": 12059
+    },
+    "1280-repeat": {
+      "p99Ns": 32798300,
+      "gpuDrawPreparationP99Ns": 6578600,
+      "windowCommitP99Ns": 27198900,
+      "maxNs": 36405500,
+      "atOrAboveBudget": 20,
+      "longestStreak": 20,
+      "slowCursors": [
+        12365,
+        12366,
+        12367,
+        12368,
+        12369,
+        12370,
+        12371,
+        12372,
+        12373,
+        12374,
+        12375,
+        12376,
+        12377,
+        12378,
+        12379,
+        12380,
+        12381,
+        12382,
+        12383,
+        12384
+      ],
+      "firstCursor": 12240,
+      "lastCursor": 12419,
+      "actualFrameRate": 56.16783022981491,
+      "identicalActiveStageCursorAndScore": 12059
+    }
+  },
+  "firstCompiledVariantRelinkCheck": {
+    "diagnosticRendererOriginalGameObjects": {
+      "p99Ns": 24195400,
+      "gpuDrawPreparationP99Ns": 6032500,
+      "windowCommitP99Ns": 20732800,
+      "maxNs": 27628200,
+      "atOrAboveBudget": 7,
+      "longestStreak": 7,
+      "slowCursors": [
+        12377,
+        12378,
+        12379,
+        12380,
+        12381,
+        12382,
+        12383
+      ],
+      "firstCursor": 12240,
+      "lastCursor": 12419,
+      "actualFrameRate": 59.620303930986466,
+      "identicalActiveStageCursorAndScore": 12059,
+      "clippedWorkQuads": 207112,
+      "eligibleWorkQuads": 214467
+    },
+    "sameDiagnosticRendererRebuiltGameObjects": {
+      "p99Ns": 30070200,
+      "gpuDrawPreparationP99Ns": 6278300,
+      "windowCommitP99Ns": 24739600,
+      "maxNs": 37257000,
+      "atOrAboveBudget": 18,
+      "longestStreak": 18,
+      "slowCursors": [
+        12365,
+        12366,
+        12367,
+        12368,
+        12369,
+        12370,
+        12371,
+        12372,
+        12373,
+        12374,
+        12375,
+        12376,
+        12377,
+        12378,
+        12379,
+        12380,
+        12381,
+        12382
+      ],
+      "firstCursor": 12240,
+      "lastCursor": 12419,
+      "actualFrameRate": 57.06518291240163,
+      "identicalActiveStageCursorAndScore": 12059,
+      "clippedWorkQuads": 207080,
+      "eligibleWorkQuads": 214436
+    },
+    "firstCompiledVariantGpuNsByPriorityAtCursor12373": {
+      "42": 13791666,
+      "43": 11775312
+    },
+    "firstCompiledVariantCroppedQuads": 207165,
+    "firstCompiledVariantQuadsUsingClipShader": 212847
+  },
+  "atlasClipBuildBeforeEglMinimumCheck": {
+    "buildSha256": {
+      "th14": "2c8f60ea3c2939f02b572fdde91e104329ebbc9dd2c13ddfdf317c3f17524359",
+      "th14-mp": "217c1f7dae3ed9249af184162a293f468abf79d19693c627bf110d2918b4f6e1"
+    },
+    "fixedFramebufferCases": [
+      {
+        "resolution": [
+          640,
+          480
+        ],
+        "variant": 0,
+        "quads": 16,
+        "differingPixels": 0,
+        "maxChannelDelta": 0,
+        "glError": "0x0",
+        "unindexedUploadBytes": 2688,
+        "indexedUploadBytes": 1984
+      },
+      {
+        "resolution": [
+          640,
+          480
+        ],
+        "variant": 1,
+        "quads": 1024,
+        "differingPixels": 0,
+        "maxChannelDelta": 0,
+        "glError": "0x0",
+        "unindexedUploadBytes": 172032,
+        "indexedUploadBytes": 126976
+      },
+      {
+        "resolution": [
+          640,
+          480
+        ],
+        "variant": 2,
+        "quads": 1377,
+        "differingPixels": 0,
+        "maxChannelDelta": 0,
+        "glError": "0x0",
+        "unindexedUploadBytes": 231336,
+        "indexedUploadBytes": 170748
+      },
+      {
+        "resolution": [
+          640,
+          480
+        ],
+        "variant": 3,
+        "quads": 1377,
+        "differingPixels": 0,
+        "maxChannelDelta": 0,
+        "glError": "0x0",
+        "unindexedUploadBytes": 231336,
+        "indexedUploadBytes": 170748
+      },
+      {
+        "resolution": [
+          640,
+          480
+        ],
+        "variant": 4,
+        "quads": 1377,
+        "differingPixels": 0,
+        "maxChannelDelta": 0,
+        "glError": "0x0",
+        "unindexedUploadBytes": 231336,
+        "indexedUploadBytes": 170748
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "variant": 0,
+        "quads": 16,
+        "differingPixels": 0,
+        "maxChannelDelta": 0,
+        "glError": "0x0",
+        "unindexedUploadBytes": 2688,
+        "indexedUploadBytes": 3008
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "variant": 1,
+        "quads": 1024,
+        "differingPixels": 0,
+        "maxChannelDelta": 0,
+        "glError": "0x0",
+        "unindexedUploadBytes": 172032,
+        "indexedUploadBytes": 192512
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "variant": 2,
+        "quads": 1377,
+        "differingPixels": 0,
+        "maxChannelDelta": 0,
+        "glError": "0x0",
+        "unindexedUploadBytes": 231336,
+        "indexedUploadBytes": 258876
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "variant": 3,
+        "quads": 1377,
+        "differingPixels": 0,
+        "maxChannelDelta": 0,
+        "glError": "0x0",
+        "unindexedUploadBytes": 231336,
+        "indexedUploadBytes": 170748
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "variant": 4,
+        "quads": 1377,
+        "differingPixels": 0,
+        "maxChannelDelta": 0,
+        "glError": "0x0",
+        "unindexedUploadBytes": 231336,
+        "indexedUploadBytes": 170748
+      }
+    ],
+    "paced1280": [
+      {
+        "p99Ns": 24135400,
+        "gpuDrawPreparationP99Ns": 5665900,
+        "windowCommitP99Ns": 19142900,
+        "maxNs": 27163900,
+        "atOrAboveBudget": 7,
+        "longestStreak": 7,
+        "slowCursors": [
+          12377,
+          12378,
+          12379,
+          12380,
+          12381,
+          12382,
+          12383
+        ],
+        "firstCursor": 12240,
+        "lastCursor": 12419,
+        "actualFrameRate": 59.25257412712186,
+        "identicalActiveStageCursorAndScore": 12059
+      },
+      {
+        "p99Ns": 28655100,
+        "gpuDrawPreparationP99Ns": 6170000,
+        "windowCommitP99Ns": 23110100,
+        "maxNs": 29286000,
+        "atOrAboveBudget": 8,
+        "longestStreak": 8,
+        "slowCursors": [
+          12376,
+          12377,
+          12378,
+          12379,
+          12380,
+          12381,
+          12382,
+          12383
+        ],
+        "firstCursor": 12240,
+        "lastCursor": 12419,
+        "actualFrameRate": 58.7291825143866,
+        "identicalActiveStageCursorAndScore": 12059
+      }
+    ],
+    "paced640": {
+      "samples": 180,
+      "p95Ns": 5025800,
+      "p99Ns": 5709000,
+      "atOrAboveBudget": 0
+    },
+    "extra1280": {
+      "replaySha256": "c1d9a346d5388e7cbc9ed84242f85ce45f4731e88161482e6645088265735652",
+      "resolution": [
+        1280,
+        960
+      ],
+      "swapInterval": 0,
+      "inputFrames": 41000,
+      "score": 772433890,
+      "gameplay": {
+        "samples": 40075,
+        "p95Ns": 3865100,
+        "p99Ns": 5482400,
+        "atOrAboveBudget": 9
+      }
+    },
+    "room1280": {
+      "candidateSha256": "217c1f7dae3ed9249af184162a293f468abf79d19693c627bf110d2918b4f6e1",
+      "session": 1,
+      "route": "Local room RTC",
+      "seed": 9772,
+      "mode": "Rollback",
+      "settings": {
+        "challenge": false,
+        "keepBullets": false,
+        "automaticDelay": false,
+        "difficulty": 1
+      },
+      "players": [
+        1320,
+        1320
+      ],
+      "viewerPausedAt": 701,
+      "viewerSeek": 401,
+      "viewerLiveAt": 1043,
+      "playerArchiveBytes": 30176,
+      "viewerReturned": true,
+      "playersAdvancedAfterViewerExit": [
+        120,
+        120
+      ],
+      "playerReturnAfterPeerExit": true,
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "gameplayByClient": {
+        "host": {
+          "samples": 1508,
+          "p95Ns": 2497300,
+          "p99Ns": 3657500,
+          "atOrAboveBudget": 0
+        },
+        "guest": {
+          "samples": 1507,
+          "p95Ns": 6010600,
+          "p99Ns": 8201000,
+          "atOrAboveBudget": 0
+        },
+        "spectator": {
+          "samples": 333,
+          "p95Ns": 5912000,
+          "p99Ns": 8828300,
+          "atOrAboveBudget": 0
+        }
+      }
+    },
+    "savedRoomReplay1280": {
+      "exitCode": 0,
+      "frames": 1507,
+      "target": "th14-mp",
+      "swapInterval": 0,
+      "replaySha256": "0e1a2f51933a949e56fe0fffc2ca06d312002f7bee47cf8355a77376d5d0e168",
+      "resolution": [
+        1280,
+        960
+      ],
+      "gameplay": {
+        "samples": 1506,
+        "p95Ns": 3184100,
+        "p99Ns": 4288000,
+        "atOrAboveBudget": 1
+      }
+    }
+  },
+  "atlasClipGpuProfile1280": {
+    "passTimers": [
+      {
+        "cursor": 12358,
+        "priority": 1,
+        "elapsedNs": 3388072,
+        "quadCount": 2639,
+        "quadBoundingPixels": 5082037
+      },
+      {
+        "cursor": 12358,
+        "priority": 40,
+        "elapsedNs": 465156,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12358,
+        "priority": 41,
+        "elapsedNs": 287656,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12358,
+        "priority": 42,
+        "elapsedNs": 14294531,
+        "quadCount": 3291,
+        "quadBoundingPixels": 61075220
+      },
+      {
+        "cursor": 12358,
+        "priority": 43,
+        "elapsedNs": 9851927,
+        "quadCount": 2194,
+        "quadBoundingPixels": 42447877
+      },
+      {
+        "cursor": 12358,
+        "priority": 44,
+        "elapsedNs": 364,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12358,
+        "priority": 45,
+        "elapsedNs": 72083,
+        "quadCount": 5,
+        "quadBoundingPixels": 42900
+      },
+      {
+        "cursor": 12358,
+        "priority": 52,
+        "elapsedNs": 702291,
+        "quadCount": 107,
+        "quadBoundingPixels": 1391082
+      },
+      {
+        "cursor": 12358,
+        "priority": 74,
+        "elapsedNs": 423281,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12359,
+        "priority": 1,
+        "elapsedNs": 3532864,
+        "quadCount": 2639,
+        "quadBoundingPixels": 5307069
+      },
+      {
+        "cursor": 12359,
+        "priority": 40,
+        "elapsedNs": 465000,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12359,
+        "priority": 41,
+        "elapsedNs": 287343,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12359,
+        "priority": 42,
+        "elapsedNs": 15530781,
+        "quadCount": 3502,
+        "quadBoundingPixels": 66437269
+      },
+      {
+        "cursor": 12359,
+        "priority": 43,
+        "elapsedNs": 11098645,
+        "quadCount": 2410,
+        "quadBoundingPixels": 47595516
+      },
+      {
+        "cursor": 12359,
+        "priority": 44,
+        "elapsedNs": 312,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12359,
+        "priority": 45,
+        "elapsedNs": 72187,
+        "quadCount": 5,
+        "quadBoundingPixels": 43013
+      },
+      {
+        "cursor": 12359,
+        "priority": 52,
+        "elapsedNs": 705312,
+        "quadCount": 107,
+        "quadBoundingPixels": 1388434
+      },
+      {
+        "cursor": 12359,
+        "priority": 74,
+        "elapsedNs": 424687,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12360,
+        "priority": 1,
+        "elapsedNs": 3581614,
+        "quadCount": 2636,
+        "quadBoundingPixels": 5497423
+      },
+      {
+        "cursor": 12360,
+        "priority": 40,
+        "elapsedNs": 465156,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12360,
+        "priority": 41,
+        "elapsedNs": 287916,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12360,
+        "priority": 42,
+        "elapsedNs": 16708593,
+        "quadCount": 3687,
+        "quadBoundingPixels": 71537964
+      },
+      {
+        "cursor": 12360,
+        "priority": 43,
+        "elapsedNs": 11243281,
+        "quadCount": 2594,
+        "quadBoundingPixels": 52550551
+      },
+      {
+        "cursor": 12360,
+        "priority": 44,
+        "elapsedNs": 260,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12360,
+        "priority": 45,
+        "elapsedNs": 63750,
+        "quadCount": 5,
+        "quadBoundingPixels": 43092
+      },
+      {
+        "cursor": 12360,
+        "priority": 52,
+        "elapsedNs": 606614,
+        "quadCount": 107,
+        "quadBoundingPixels": 1385972
+      },
+      {
+        "cursor": 12360,
+        "priority": 74,
+        "elapsedNs": 360625,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12361,
+        "priority": 1,
+        "elapsedNs": 3031979,
+        "quadCount": 2632,
+        "quadBoundingPixels": 5639633
+      },
+      {
+        "cursor": 12361,
+        "priority": 40,
+        "elapsedNs": 387552,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12361,
+        "priority": 41,
+        "elapsedNs": 245156,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12361,
+        "priority": 42,
+        "elapsedNs": 14928541,
+        "quadCount": 3874,
+        "quadBoundingPixels": 76786447
+      },
+      {
+        "cursor": 12361,
+        "priority": 43,
+        "elapsedNs": 11155260,
+        "quadCount": 2779,
+        "quadBoundingPixels": 57590170
+      },
+      {
+        "cursor": 12361,
+        "priority": 44,
+        "elapsedNs": 260,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12361,
+        "priority": 45,
+        "elapsedNs": 59270,
+        "quadCount": 5,
+        "quadBoundingPixels": 43216
+      },
+      {
+        "cursor": 12361,
+        "priority": 52,
+        "elapsedNs": 592239,
+        "quadCount": 107,
+        "quadBoundingPixels": 1383570
+      },
+      {
+        "cursor": 12361,
+        "priority": 74,
+        "elapsedNs": 354114,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12362,
+        "priority": 1,
+        "elapsedNs": 3024687,
+        "quadCount": 2625,
+        "quadBoundingPixels": 5729936
+      },
+      {
+        "cursor": 12362,
+        "priority": 40,
+        "elapsedNs": 387395,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12362,
+        "priority": 41,
+        "elapsedNs": 239531,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12362,
+        "priority": 42,
+        "elapsedNs": 15825156,
+        "quadCount": 4023,
+        "quadBoundingPixels": 81405249
+      },
+      {
+        "cursor": 12362,
+        "priority": 43,
+        "elapsedNs": 12022031,
+        "quadCount": 2926,
+        "quadBoundingPixels": 62211571
+      },
+      {
+        "cursor": 12362,
+        "priority": 44,
+        "elapsedNs": 260,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12362,
+        "priority": 45,
+        "elapsedNs": 59218,
+        "quadCount": 5,
+        "quadBoundingPixels": 43256
+      },
+      {
+        "cursor": 12362,
+        "priority": 52,
+        "elapsedNs": 600677,
+        "quadCount": 106,
+        "quadBoundingPixels": 1381512
+      },
+      {
+        "cursor": 12362,
+        "priority": 74,
+        "elapsedNs": 354947,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12363,
+        "priority": 1,
+        "elapsedNs": 3057500,
+        "quadCount": 2610,
+        "quadBoundingPixels": 5801615
+      },
+      {
+        "cursor": 12363,
+        "priority": 40,
+        "elapsedNs": 387447,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12363,
+        "priority": 41,
+        "elapsedNs": 239427,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12363,
+        "priority": 42,
+        "elapsedNs": 16636614,
+        "quadCount": 4141,
+        "quadBoundingPixels": 85669156
+      },
+      {
+        "cursor": 12363,
+        "priority": 43,
+        "elapsedNs": 12814687,
+        "quadCount": 3047,
+        "quadBoundingPixels": 66402983
+      },
+      {
+        "cursor": 12363,
+        "priority": 44,
+        "elapsedNs": 260,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12363,
+        "priority": 45,
+        "elapsedNs": 59322,
+        "quadCount": 5,
+        "quadBoundingPixels": 43341
+      },
+      {
+        "cursor": 12363,
+        "priority": 52,
+        "elapsedNs": 598020,
+        "quadCount": 106,
+        "quadBoundingPixels": 1379851
+      },
+      {
+        "cursor": 12363,
+        "priority": 74,
+        "elapsedNs": 355989,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12364,
+        "priority": 1,
+        "elapsedNs": 2246875,
+        "quadCount": 1541,
+        "quadBoundingPixels": 2445040
+      },
+      {
+        "cursor": 12364,
+        "priority": 40,
+        "elapsedNs": 387395,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12364,
+        "priority": 41,
+        "elapsedNs": 239375,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12364,
+        "priority": 42,
+        "elapsedNs": 17450989,
+        "quadCount": 4245,
+        "quadBoundingPixels": 89854947
+      },
+      {
+        "cursor": 12364,
+        "priority": 43,
+        "elapsedNs": 13584010,
+        "quadCount": 3152,
+        "quadBoundingPixels": 70476132
+      },
+      {
+        "cursor": 12364,
+        "priority": 44,
+        "elapsedNs": 260,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12364,
+        "priority": 45,
+        "elapsedNs": 58958,
+        "quadCount": 5,
+        "quadBoundingPixels": 43428
+      },
+      {
+        "cursor": 12364,
+        "priority": 52,
+        "elapsedNs": 594635,
+        "quadCount": 106,
+        "quadBoundingPixels": 1378324
+      },
+      {
+        "cursor": 12364,
+        "priority": 74,
+        "elapsedNs": 358593,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12365,
+        "priority": 1,
+        "elapsedNs": 2266250,
+        "quadCount": 1540,
+        "quadBoundingPixels": 2485801
+      },
+      {
+        "cursor": 12365,
+        "priority": 40,
+        "elapsedNs": 387708,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12365,
+        "priority": 41,
+        "elapsedNs": 239375,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12365,
+        "priority": 42,
+        "elapsedNs": 18141875,
+        "quadCount": 4312,
+        "quadBoundingPixels": 93472250
+      },
+      {
+        "cursor": 12365,
+        "priority": 43,
+        "elapsedNs": 14276510,
+        "quadCount": 3219,
+        "quadBoundingPixels": 74006769
+      },
+      {
+        "cursor": 12365,
+        "priority": 44,
+        "elapsedNs": 260,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12365,
+        "priority": 45,
+        "elapsedNs": 60937,
+        "quadCount": 5,
+        "quadBoundingPixels": 43474
+      },
+      {
+        "cursor": 12365,
+        "priority": 52,
+        "elapsedNs": 600312,
+        "quadCount": 106,
+        "quadBoundingPixels": 1376837
+      },
+      {
+        "cursor": 12365,
+        "priority": 74,
+        "elapsedNs": 357864,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12366,
+        "priority": 1,
+        "elapsedNs": 2248177,
+        "quadCount": 1531,
+        "quadBoundingPixels": 2503557
+      },
+      {
+        "cursor": 12366,
+        "priority": 40,
+        "elapsedNs": 387552,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12366,
+        "priority": 41,
+        "elapsedNs": 239583,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12366,
+        "priority": 42,
+        "elapsedNs": 18755208,
+        "quadCount": 4354,
+        "quadBoundingPixels": 96660662
+      },
+      {
+        "cursor": 12366,
+        "priority": 43,
+        "elapsedNs": 14882916,
+        "quadCount": 3261,
+        "quadBoundingPixels": 77122809
+      },
+      {
+        "cursor": 12366,
+        "priority": 44,
+        "elapsedNs": 260,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12366,
+        "priority": 45,
+        "elapsedNs": 60156,
+        "quadCount": 5,
+        "quadBoundingPixels": 43517
+      },
+      {
+        "cursor": 12366,
+        "priority": 52,
+        "elapsedNs": 588333,
+        "quadCount": 106,
+        "quadBoundingPixels": 1375445
+      },
+      {
+        "cursor": 12366,
+        "priority": 74,
+        "elapsedNs": 357239,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12367,
+        "priority": 1,
+        "elapsedNs": 2246770,
+        "quadCount": 1526,
+        "quadBoundingPixels": 2509394
+      },
+      {
+        "cursor": 12367,
+        "priority": 40,
+        "elapsedNs": 387604,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12367,
+        "priority": 41,
+        "elapsedNs": 240000,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12367,
+        "priority": 42,
+        "elapsedNs": 19355468,
+        "quadCount": 4387,
+        "quadBoundingPixels": 99812343
+      },
+      {
+        "cursor": 12367,
+        "priority": 43,
+        "elapsedNs": 17988125,
+        "quadCount": 3296,
+        "quadBoundingPixels": 80222794
+      },
+      {
+        "cursor": 12367,
+        "priority": 44,
+        "elapsedNs": 260,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12367,
+        "priority": 45,
+        "elapsedNs": 60520,
+        "quadCount": 5,
+        "quadBoundingPixels": 43564
+      },
+      {
+        "cursor": 12367,
+        "priority": 52,
+        "elapsedNs": 593593,
+        "quadCount": 106,
+        "quadBoundingPixels": 1374132
+      },
+      {
+        "cursor": 12367,
+        "priority": 74,
+        "elapsedNs": 355416,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12368,
+        "priority": 1,
+        "elapsedNs": 2252812,
+        "quadCount": 1518,
+        "quadBoundingPixels": 2491373
+      },
+      {
+        "cursor": 12368,
+        "priority": 40,
+        "elapsedNs": 387656,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12368,
+        "priority": 41,
+        "elapsedNs": 243854,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12368,
+        "priority": 42,
+        "elapsedNs": 19894114,
+        "quadCount": 4418,
+        "quadBoundingPixels": 102970339
+      },
+      {
+        "cursor": 12368,
+        "priority": 43,
+        "elapsedNs": 15168020,
+        "quadCount": 3325,
+        "quadBoundingPixels": 83336118
+      },
+      {
+        "cursor": 12368,
+        "priority": 44,
+        "elapsedNs": 208,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12368,
+        "priority": 45,
+        "elapsedNs": 56197,
+        "quadCount": 5,
+        "quadBoundingPixels": 43608
+      },
+      {
+        "cursor": 12368,
+        "priority": 52,
+        "elapsedNs": 556041,
+        "quadCount": 106,
+        "quadBoundingPixels": 1372954
+      },
+      {
+        "cursor": 12368,
+        "priority": 74,
+        "elapsedNs": 359583,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12369,
+        "priority": 1,
+        "elapsedNs": 2092656,
+        "quadCount": 1504,
+        "quadBoundingPixels": 2461749
+      },
+      {
+        "cursor": 12369,
+        "priority": 40,
+        "elapsedNs": 366875,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12369,
+        "priority": 41,
+        "elapsedNs": 226666,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12369,
+        "priority": 42,
+        "elapsedNs": 19434479,
+        "quadCount": 4435,
+        "quadBoundingPixels": 105891610
+      },
+      {
+        "cursor": 12369,
+        "priority": 43,
+        "elapsedNs": 15811770,
+        "quadCount": 3336,
+        "quadBoundingPixels": 86178496
+      },
+      {
+        "cursor": 12369,
+        "priority": 44,
+        "elapsedNs": 208,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12369,
+        "priority": 45,
+        "elapsedNs": 59114,
+        "quadCount": 5,
+        "quadBoundingPixels": 43608
+      },
+      {
+        "cursor": 12369,
+        "priority": 52,
+        "elapsedNs": 565000,
+        "quadCount": 106,
+        "quadBoundingPixels": 1371863
+      },
+      {
+        "cursor": 12369,
+        "priority": 74,
+        "elapsedNs": 336458,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12370,
+        "priority": 1,
+        "elapsedNs": 2095677,
+        "quadCount": 1493,
+        "quadBoundingPixels": 2435117
+      },
+      {
+        "cursor": 12370,
+        "priority": 40,
+        "elapsedNs": 366979,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12370,
+        "priority": 41,
+        "elapsedNs": 226614,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12370,
+        "priority": 42,
+        "elapsedNs": 19954218,
+        "quadCount": 4443,
+        "quadBoundingPixels": 108741815
+      },
+      {
+        "cursor": 12370,
+        "priority": 43,
+        "elapsedNs": 16641197,
+        "quadCount": 3341,
+        "quadBoundingPixels": 88972999
+      },
+      {
+        "cursor": 12370,
+        "priority": 44,
+        "elapsedNs": 260,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12370,
+        "priority": 45,
+        "elapsedNs": 59114,
+        "quadCount": 5,
+        "quadBoundingPixels": 42520
+      },
+      {
+        "cursor": 12370,
+        "priority": 52,
+        "elapsedNs": 475781,
+        "quadCount": 106,
+        "quadBoundingPixels": 1370858
+      },
+      {
+        "cursor": 12370,
+        "priority": 74,
+        "elapsedNs": 285885,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12371,
+        "priority": 1,
+        "elapsedNs": 1662291,
+        "quadCount": 1484,
+        "quadBoundingPixels": 2416051
+      },
+      {
+        "cursor": 12371,
+        "priority": 40,
+        "elapsedNs": 290520,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12371,
+        "priority": 41,
+        "elapsedNs": 179791,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12371,
+        "priority": 42,
+        "elapsedNs": 15841302,
+        "quadCount": 4447,
+        "quadBoundingPixels": 111612814
+      },
+      {
+        "cursor": 12371,
+        "priority": 43,
+        "elapsedNs": 9906875,
+        "quadCount": 3345,
+        "quadBoundingPixels": 91815824
+      },
+      {
+        "cursor": 12371,
+        "priority": 44,
+        "elapsedNs": 156,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12371,
+        "priority": 45,
+        "elapsedNs": 39687,
+        "quadCount": 5,
+        "quadBoundingPixels": 42520
+      },
+      {
+        "cursor": 12371,
+        "priority": 52,
+        "elapsedNs": 376979,
+        "quadCount": 106,
+        "quadBoundingPixels": 1369940
+      },
+      {
+        "cursor": 12371,
+        "priority": 74,
+        "elapsedNs": 212968,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12372,
+        "priority": 1,
+        "elapsedNs": 1251562,
+        "quadCount": 1472,
+        "quadBoundingPixels": 2400027
+      },
+      {
+        "cursor": 12372,
+        "priority": 40,
+        "elapsedNs": 217968,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12372,
+        "priority": 41,
+        "elapsedNs": 135885,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12372,
+        "priority": 42,
+        "elapsedNs": 12467552,
+        "quadCount": 4452,
+        "quadBoundingPixels": 114493492
+      },
+      {
+        "cursor": 12372,
+        "priority": 43,
+        "elapsedNs": 10534791,
+        "quadCount": 3348,
+        "quadBoundingPixels": 94653102
+      },
+      {
+        "cursor": 12372,
+        "priority": 44,
+        "elapsedNs": 156,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12372,
+        "priority": 45,
+        "elapsedNs": 38958,
+        "quadCount": 5,
+        "quadBoundingPixels": 42520
+      },
+      {
+        "cursor": 12372,
+        "priority": 52,
+        "elapsedNs": 360208,
+        "quadCount": 106,
+        "quadBoundingPixels": 1369110
+      },
+      {
+        "cursor": 12372,
+        "priority": 74,
+        "elapsedNs": 221250,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12373,
+        "priority": 1,
+        "elapsedNs": 1253697,
+        "quadCount": 1458,
+        "quadBoundingPixels": 2388701
+      },
+      {
+        "cursor": 12373,
+        "priority": 40,
+        "elapsedNs": 217916,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12373,
+        "priority": 41,
+        "elapsedNs": 135833,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12373,
+        "priority": 42,
+        "elapsedNs": 12775104,
+        "quadCount": 4457,
+        "quadBoundingPixels": 117410559
+      },
+      {
+        "cursor": 12373,
+        "priority": 43,
+        "elapsedNs": 10758697,
+        "quadCount": 3350,
+        "quadBoundingPixels": 97546473
+      },
+      {
+        "cursor": 12373,
+        "priority": 44,
+        "elapsedNs": 208,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12373,
+        "priority": 45,
+        "elapsedNs": 39843,
+        "quadCount": 6,
+        "quadBoundingPixels": 43544
+      },
+      {
+        "cursor": 12373,
+        "priority": 52,
+        "elapsedNs": 365729,
+        "quadCount": 106,
+        "quadBoundingPixels": 1368453
+      },
+      {
+        "cursor": 12373,
+        "priority": 74,
+        "elapsedNs": 227031,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12374,
+        "priority": 1,
+        "elapsedNs": 1240677,
+        "quadCount": 1450,
+        "quadBoundingPixels": 2346640
+      },
+      {
+        "cursor": 12374,
+        "priority": 40,
+        "elapsedNs": 218333,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12374,
+        "priority": 41,
+        "elapsedNs": 136875,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12374,
+        "priority": 42,
+        "elapsedNs": 10891666,
+        "quadCount": 3778,
+        "quadBoundingPixels": 99720784
+      },
+      {
+        "cursor": 12374,
+        "priority": 43,
+        "elapsedNs": 9678125,
+        "quadCount": 2973,
+        "quadBoundingPixels": 87276391
+      },
+      {
+        "cursor": 12374,
+        "priority": 44,
+        "elapsedNs": 156,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12374,
+        "priority": 45,
+        "elapsedNs": 40572,
+        "quadCount": 6,
+        "quadBoundingPixels": 43544
+      },
+      {
+        "cursor": 12374,
+        "priority": 52,
+        "elapsedNs": 366354,
+        "quadCount": 106,
+        "quadBoundingPixels": 1367797
+      },
+      {
+        "cursor": 12374,
+        "priority": 74,
+        "elapsedNs": 227031,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12375,
+        "priority": 1,
+        "elapsedNs": 1258541,
+        "quadCount": 1440,
+        "quadBoundingPixels": 2319156
+      },
+      {
+        "cursor": 12375,
+        "priority": 40,
+        "elapsedNs": 217916,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12375,
+        "priority": 41,
+        "elapsedNs": 135416,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12375,
+        "priority": 42,
+        "elapsedNs": 10052864,
+        "quadCount": 3449,
+        "quadBoundingPixels": 92322810
+      },
+      {
+        "cursor": 12375,
+        "priority": 43,
+        "elapsedNs": 9191979,
+        "quadCount": 2779,
+        "quadBoundingPixels": 83023249
+      },
+      {
+        "cursor": 12375,
+        "priority": 44,
+        "elapsedNs": 208,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12375,
+        "priority": 45,
+        "elapsedNs": 41197,
+        "quadCount": 6,
+        "quadBoundingPixels": 43544
+      },
+      {
+        "cursor": 12375,
+        "priority": 52,
+        "elapsedNs": 368072,
+        "quadCount": 106,
+        "quadBoundingPixels": 1367275
+      },
+      {
+        "cursor": 12375,
+        "priority": 74,
+        "elapsedNs": 209114,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12376,
+        "priority": 1,
+        "elapsedNs": 1261093,
+        "quadCount": 1429,
+        "quadBoundingPixels": 2281350
+      },
+      {
+        "cursor": 12376,
+        "priority": 40,
+        "elapsedNs": 224947,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12376,
+        "priority": 41,
+        "elapsedNs": 139791,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12376,
+        "priority": 42,
+        "elapsedNs": 9504114,
+        "quadCount": 3139,
+        "quadBoundingPixels": 85262845
+      },
+      {
+        "cursor": 12376,
+        "priority": 43,
+        "elapsedNs": 8740572,
+        "quadCount": 2579,
+        "quadBoundingPixels": 78423148
+      },
+      {
+        "cursor": 12376,
+        "priority": 44,
+        "elapsedNs": 156,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12376,
+        "priority": 45,
+        "elapsedNs": 45781,
+        "quadCount": 7,
+        "quadBoundingPixels": 44568
+      },
+      {
+        "cursor": 12376,
+        "priority": 52,
+        "elapsedNs": 364895,
+        "quadCount": 106,
+        "quadBoundingPixels": 1366879
+      },
+      {
+        "cursor": 12376,
+        "priority": 74,
+        "elapsedNs": 210364,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12377,
+        "priority": 1,
+        "elapsedNs": 1264739,
+        "quadCount": 1423,
+        "quadBoundingPixels": 2267707
+      },
+      {
+        "cursor": 12377,
+        "priority": 40,
+        "elapsedNs": 224895,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12377,
+        "priority": 41,
+        "elapsedNs": 140468,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12377,
+        "priority": 42,
+        "elapsedNs": 8477708,
+        "quadCount": 2750,
+        "quadBoundingPixels": 75661588
+      },
+      {
+        "cursor": 12377,
+        "priority": 43,
+        "elapsedNs": 8024791,
+        "quadCount": 2332,
+        "quadBoundingPixels": 72087998
+      },
+      {
+        "cursor": 12377,
+        "priority": 44,
+        "elapsedNs": 208,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12377,
+        "priority": 45,
+        "elapsedNs": 41041,
+        "quadCount": 7,
+        "quadBoundingPixels": 44568
+      },
+      {
+        "cursor": 12377,
+        "priority": 52,
+        "elapsedNs": 365885,
+        "quadCount": 106,
+        "quadBoundingPixels": 1366532
+      },
+      {
+        "cursor": 12377,
+        "priority": 74,
+        "elapsedNs": 212135,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12378,
+        "priority": 1,
+        "elapsedNs": 1249635,
+        "quadCount": 1411,
+        "quadBoundingPixels": 2226389
+      },
+      {
+        "cursor": 12378,
+        "priority": 40,
+        "elapsedNs": 224895,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12378,
+        "priority": 41,
+        "elapsedNs": 139322,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12378,
+        "priority": 42,
+        "elapsedNs": 7072291,
+        "quadCount": 2301,
+        "quadBoundingPixels": 63820597
+      },
+      {
+        "cursor": 12378,
+        "priority": 43,
+        "elapsedNs": 7080989,
+        "quadCount": 2037,
+        "quadBoundingPixels": 63423705
+      },
+      {
+        "cursor": 12378,
+        "priority": 44,
+        "elapsedNs": 208,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12378,
+        "priority": 45,
+        "elapsedNs": 43385,
+        "quadCount": 7,
+        "quadBoundingPixels": 44568
+      },
+      {
+        "cursor": 12378,
+        "priority": 52,
+        "elapsedNs": 371718,
+        "quadCount": 106,
+        "quadBoundingPixels": 1366270
+      },
+      {
+        "cursor": 12378,
+        "priority": 74,
+        "elapsedNs": 211302,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12379,
+        "priority": 1,
+        "elapsedNs": 1250781,
+        "quadCount": 1402,
+        "quadBoundingPixels": 2228501
+      },
+      {
+        "cursor": 12379,
+        "priority": 40,
+        "elapsedNs": 225208,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12379,
+        "priority": 41,
+        "elapsedNs": 139895,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12379,
+        "priority": 42,
+        "elapsedNs": 5555260,
+        "quadCount": 1830,
+        "quadBoundingPixels": 50686917
+      },
+      {
+        "cursor": 12379,
+        "priority": 43,
+        "elapsedNs": 5839479,
+        "quadCount": 1699,
+        "quadBoundingPixels": 53519132
+      },
+      {
+        "cursor": 12379,
+        "priority": 44,
+        "elapsedNs": 156,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12379,
+        "priority": 45,
+        "elapsedNs": 42864,
+        "quadCount": 8,
+        "quadBoundingPixels": 45592
+      },
+      {
+        "cursor": 12379,
+        "priority": 52,
+        "elapsedNs": 374687,
+        "quadCount": 106,
+        "quadBoundingPixels": 1366184
+      },
+      {
+        "cursor": 12379,
+        "priority": 74,
+        "elapsedNs": 217031,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12380,
+        "priority": 1,
+        "elapsedNs": 1226458,
+        "quadCount": 1392,
+        "quadBoundingPixels": 2188172
+      },
+      {
+        "cursor": 12380,
+        "priority": 40,
+        "elapsedNs": 217916,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12380,
+        "priority": 41,
+        "elapsedNs": 135520,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12380,
+        "priority": 42,
+        "elapsedNs": 4006302,
+        "quadCount": 1324,
+        "quadBoundingPixels": 37052923
+      },
+      {
+        "cursor": 12380,
+        "priority": 43,
+        "elapsedNs": 4597916,
+        "quadCount": 1330,
+        "quadBoundingPixels": 42246440
+      },
+      {
+        "cursor": 12380,
+        "priority": 44,
+        "elapsedNs": 208,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12380,
+        "priority": 45,
+        "elapsedNs": 47447,
+        "quadCount": 9,
+        "quadBoundingPixels": 53784
+      },
+      {
+        "cursor": 12380,
+        "priority": 52,
+        "elapsedNs": 367916,
+        "quadCount": 106,
+        "quadBoundingPixels": 1366096
+      },
+      {
+        "cursor": 12380,
+        "priority": 74,
+        "elapsedNs": 208385,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12381,
+        "priority": 1,
+        "elapsedNs": 1201770,
+        "quadCount": 1383,
+        "quadBoundingPixels": 2154616
+      },
+      {
+        "cursor": 12381,
+        "priority": 40,
+        "elapsedNs": 217916,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12381,
+        "priority": 41,
+        "elapsedNs": 135468,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12381,
+        "priority": 42,
+        "elapsedNs": 3444270,
+        "quadCount": 1123,
+        "quadBoundingPixels": 31710262
+      },
+      {
+        "cursor": 12381,
+        "priority": 43,
+        "elapsedNs": 3917968,
+        "quadCount": 1131,
+        "quadBoundingPixels": 36358233
+      },
+      {
+        "cursor": 12381,
+        "priority": 44,
+        "elapsedNs": 156,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12381,
+        "priority": 45,
+        "elapsedNs": 58177,
+        "quadCount": 9,
+        "quadBoundingPixels": 53784
+      },
+      {
+        "cursor": 12381,
+        "priority": 52,
+        "elapsedNs": 358281,
+        "quadCount": 104,
+        "quadBoundingPixels": 1359694
+      },
+      {
+        "cursor": 12381,
+        "priority": 74,
+        "elapsedNs": 206041,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12382,
+        "priority": 1,
+        "elapsedNs": 1190885,
+        "quadCount": 1373,
+        "quadBoundingPixels": 2114548
+      },
+      {
+        "cursor": 12382,
+        "priority": 40,
+        "elapsedNs": 217864,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12382,
+        "priority": 41,
+        "elapsedNs": 135729,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12382,
+        "priority": 42,
+        "elapsedNs": 2823385,
+        "quadCount": 909,
+        "quadBoundingPixels": 25933669
+      },
+      {
+        "cursor": 12382,
+        "priority": 43,
+        "elapsedNs": 3221822,
+        "quadCount": 917,
+        "quadBoundingPixels": 29884850
+      },
+      {
+        "cursor": 12382,
+        "priority": 44,
+        "elapsedNs": 156,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12382,
+        "priority": 45,
+        "elapsedNs": 57760,
+        "quadCount": 10,
+        "quadBoundingPixels": 54808
+      },
+      {
+        "cursor": 12382,
+        "priority": 52,
+        "elapsedNs": 344687,
+        "quadCount": 104,
+        "quadBoundingPixels": 1359655
+      },
+      {
+        "cursor": 12382,
+        "priority": 74,
+        "elapsedNs": 202083,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12383,
+        "priority": 1,
+        "elapsedNs": 1190781,
+        "quadCount": 1369,
+        "quadBoundingPixels": 2088901
+      },
+      {
+        "cursor": 12383,
+        "priority": 40,
+        "elapsedNs": 218177,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12383,
+        "priority": 41,
+        "elapsedNs": 135833,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12383,
+        "priority": 42,
+        "elapsedNs": 2262656,
+        "quadCount": 728,
+        "quadBoundingPixels": 20747812
+      },
+      {
+        "cursor": 12383,
+        "priority": 43,
+        "elapsedNs": 2616562,
+        "quadCount": 735,
+        "quadBoundingPixels": 23943848
+      },
+      {
+        "cursor": 12383,
+        "priority": 44,
+        "elapsedNs": 156,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12383,
+        "priority": 45,
+        "elapsedNs": 45625,
+        "quadCount": 10,
+        "quadBoundingPixels": 54808
+      },
+      {
+        "cursor": 12383,
+        "priority": 52,
+        "elapsedNs": 344791,
+        "quadCount": 104,
+        "quadBoundingPixels": 1359655
+      },
+      {
+        "cursor": 12383,
+        "priority": 74,
+        "elapsedNs": 201250,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12384,
+        "priority": 1,
+        "elapsedNs": 1176875,
+        "quadCount": 1355,
+        "quadBoundingPixels": 1987171
+      },
+      {
+        "cursor": 12384,
+        "priority": 40,
+        "elapsedNs": 217968,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12384,
+        "priority": 41,
+        "elapsedNs": 135677,
+        "quadCount": 1,
+        "quadBoundingPixels": 770304
+      },
+      {
+        "cursor": 12384,
+        "priority": 42,
+        "elapsedNs": 1693645,
+        "quadCount": 538,
+        "quadBoundingPixels": 15392942
+      },
+      {
+        "cursor": 12384,
+        "priority": 43,
+        "elapsedNs": 1949114,
+        "quadCount": 547,
+        "quadBoundingPixels": 17991775
+      },
+      {
+        "cursor": 12384,
+        "priority": 44,
+        "elapsedNs": 208,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      },
+      {
+        "cursor": 12384,
+        "priority": 45,
+        "elapsedNs": 57500,
+        "quadCount": 10,
+        "quadBoundingPixels": 54808
+      },
+      {
+        "cursor": 12384,
+        "priority": 52,
+        "elapsedNs": 347187,
+        "quadCount": 104,
+        "quadBoundingPixels": 1359694
+      },
+      {
+        "cursor": 12384,
+        "priority": 74,
+        "elapsedNs": 208541,
+        "quadCount": 0,
+        "quadBoundingPixels": 0
+      }
+    ],
+    "identicalActiveStageCursorAndScore": 12059,
+    "instrumentationAddsPassBoundariesAndDoesNotMeasureUninstrumentedFramePacing": true
+  },
+  "strictWindowsSwapPolicy": {
+    "requiredSwapInterval": 0,
+    "requiredEglMinimumAtMost": 0,
+    "sourceBase": "b4c4546bf0917a09c5f54e2f19ac48ea1ad7dc7b",
+    "rebuiltNativeBinaries": {
+      "th08": {
+        "sha256": "e83ff83869e3441bc6c7f46121605d59c1ab74683e3638ab52dee74dab1f6e23",
+        "architecture": "x64"
+      },
+      "th08-mp": {
+        "sha256": "e63d6d924b8f869376b1ad4e2f78db50a441ce1f2e8f7076fcc9ad961a3403eb",
+        "architecture": "x64"
+      },
+      "th09": {
+        "sha256": "3677a089272c96283890d773736c7fd2a55247d369d65da4e6fde63f2cd00a41",
+        "architecture": "x64"
+      },
+      "th10": {
+        "sha256": "c14f17c2afeaa0a620bda8ebceff5136d1d79dc9a165c110efc9163c2783ec21",
+        "architecture": "x86"
+      },
+      "th10-mp": {
+        "sha256": "52c139f83cbfe6c5f10fa00b60a6fcb8f9779c8e8ad45b4b86f8ea0edd2cbff5",
+        "architecture": "x86"
+      },
+      "th11": {
+        "sha256": "e685c49381cc2f4513d7dff68934e8b5ac4e1088ab395db3a0880ce84dcd5b95",
+        "architecture": "x86"
+      },
+      "th11-mp": {
+        "sha256": "93f25ba357406c47f83cb336c4f30cb105a2c90343aaf12ace9e108a9428b2d2",
+        "architecture": "x86"
+      },
+      "th12": {
+        "sha256": "7ac932c32875e7a1ca314cc07cb2dff319ab0eb52d710cc2d2f01b4dcc76dc87",
+        "architecture": "x64"
+      },
+      "th12-mp": {
+        "sha256": "ca807f03e4fc285eaa990ad629d4538013b79134f3bbacecb79154cf20f8118a",
+        "architecture": "x64"
+      },
+      "th13": {
+        "sha256": "225bb71562d00c72151f91c6545c7107204e73832b544c495f758aff9e37f118",
+        "architecture": "x64"
+      },
+      "th13-mp": {
+        "sha256": "339faced23fac2d8c7b1d26ad50850a6c5df707882c28deb475e37762d6ffa4f",
+        "architecture": "x64"
+      },
+      "th15": {
+        "sha256": "b0b2d02e4cc224ea75ae67675c4c541e8d26c5ac05b9263a70a7c9eefe58ec6f",
+        "architecture": "x86"
+      },
+      "th15-mp": {
+        "sha256": "3a0e6aa91502d5b2d006d24e44571b1c201ea7f133271bb696495585e10b722e",
+        "architecture": "x86"
+      },
+      "th17": {
+        "sha256": "7422cd2cad839be2842e02a1ea5bb68641bb3d5dad97c7000c9ccb69e5115e72",
+        "architecture": "x86"
+      },
+      "th17-mp": {
+        "sha256": "8f7c0a5995dbc97b75661ea1347bf031753a541783201b0e66596d1e48d5c7fc",
+        "architecture": "x86"
+      },
+      "th14": {
+        "sha256": "52571253e1f2c43060c62a52ee65e290e0f13c84edcde3a6df2784374e14b67f",
+        "architecture": "x86"
+      },
+      "th14-mp": {
+        "sha256": "dfa6181e8ba6d5073f394a31a5131b169994665af3dd67f1e6ad3eb872614a89",
+        "architecture": "x86"
+      }
+    },
+    "injectedDriverCases": {
+      "mingw32": "SWAP_POLICY_TEST passed EGL minimum 0, clamped minimum 1, query failures, WGL and nonzero intervals +/-1",
+      "ucrt64": "SWAP_POLICY_TEST passed EGL minimum 0, clamped minimum 1, query failures, WGL and nonzero intervals +/-1"
+    },
+    "realWglDriverInterval": 0,
+    "th14Environment": {
+      "EAGLER_DESKTOP_VSYNC": "1",
+      "graphics": "Intel UHD via ANGLE D3D11"
+    },
+    "th14": {
+      "paced1280UnderBuildLoad": {
+        "p99Ns": 29306000,
+        "gpuDrawPreparationP99Ns": 7153500,
+        "windowCommitP99Ns": 23571000,
+        "maxNs": 41570800,
+        "atOrAboveBudget": 10,
+        "longestStreak": 4,
+        "slowCursors": [
+          12371,
+          12373,
+          12374,
+          12375,
+          12376,
+          12378,
+          12381,
+          12382,
+          12383,
+          12384
+        ],
+        "firstCursor": 12240,
+        "lastCursor": 12419,
+        "actualFrameRate": 59.05075158081171,
+        "identicalActiveStageCursorAndScore": 12059
+      },
+      "paced1280Repeat": {
+        "p99Ns": 28993700,
+        "gpuDrawPreparationP99Ns": 5911900,
+        "windowCommitP99Ns": 24037300,
+        "maxNs": 29644600,
+        "atOrAboveBudget": 12,
+        "longestStreak": 12,
+        "slowCursors": [
+          12372,
+          12373,
+          12374,
+          12375,
+          12376,
+          12377,
+          12378,
+          12379,
+          12380,
+          12381,
+          12382,
+          12383
+        ],
+        "firstCursor": 12240,
+        "lastCursor": 12419,
+        "actualFrameRate": 58.29693167615891,
+        "identicalActiveStageCursorAndScore": 12059
+      },
+      "paced640": {
+        "samples": 180,
+        "p95Ns": 5667700,
+        "p99Ns": 7013800,
+        "atOrAboveBudget": 0
+      },
+      "fixedFramebufferCases": [
+        {
+          "resolution": [
+            640,
+            480
+          ],
+          "variant": 0,
+          "quads": 16,
+          "differingPixels": 0,
+          "maxChannelDelta": 0,
+          "glError": "0x0",
+          "unindexedUploadBytes": 2688,
+          "indexedUploadBytes": 1984
+        },
+        {
+          "resolution": [
+            640,
+            480
+          ],
+          "variant": 1,
+          "quads": 1024,
+          "differingPixels": 0,
+          "maxChannelDelta": 0,
+          "glError": "0x0",
+          "unindexedUploadBytes": 172032,
+          "indexedUploadBytes": 126976
+        },
+        {
+          "resolution": [
+            640,
+            480
+          ],
+          "variant": 2,
+          "quads": 1377,
+          "differingPixels": 0,
+          "maxChannelDelta": 0,
+          "glError": "0x0",
+          "unindexedUploadBytes": 231336,
+          "indexedUploadBytes": 170748
+        },
+        {
+          "resolution": [
+            640,
+            480
+          ],
+          "variant": 3,
+          "quads": 1377,
+          "differingPixels": 0,
+          "maxChannelDelta": 0,
+          "glError": "0x0",
+          "unindexedUploadBytes": 231336,
+          "indexedUploadBytes": 170748
+        },
+        {
+          "resolution": [
+            640,
+            480
+          ],
+          "variant": 4,
+          "quads": 1377,
+          "differingPixels": 0,
+          "maxChannelDelta": 0,
+          "glError": "0x0",
+          "unindexedUploadBytes": 231336,
+          "indexedUploadBytes": 170748
+        },
+        {
+          "resolution": [
+            1280,
+            960
+          ],
+          "variant": 0,
+          "quads": 16,
+          "differingPixels": 0,
+          "maxChannelDelta": 0,
+          "glError": "0x0",
+          "unindexedUploadBytes": 2688,
+          "indexedUploadBytes": 3008
+        },
+        {
+          "resolution": [
+            1280,
+            960
+          ],
+          "variant": 1,
+          "quads": 1024,
+          "differingPixels": 0,
+          "maxChannelDelta": 0,
+          "glError": "0x0",
+          "unindexedUploadBytes": 172032,
+          "indexedUploadBytes": 192512
+        },
+        {
+          "resolution": [
+            1280,
+            960
+          ],
+          "variant": 2,
+          "quads": 1377,
+          "differingPixels": 0,
+          "maxChannelDelta": 0,
+          "glError": "0x0",
+          "unindexedUploadBytes": 231336,
+          "indexedUploadBytes": 258876
+        },
+        {
+          "resolution": [
+            1280,
+            960
+          ],
+          "variant": 3,
+          "quads": 1377,
+          "differingPixels": 0,
+          "maxChannelDelta": 0,
+          "glError": "0x0",
+          "unindexedUploadBytes": 231336,
+          "indexedUploadBytes": 170748
+        },
+        {
+          "resolution": [
+            1280,
+            960
+          ],
+          "variant": 4,
+          "quads": 1377,
+          "differingPixels": 0,
+          "maxChannelDelta": 0,
+          "glError": "0x0",
+          "unindexedUploadBytes": 231336,
+          "indexedUploadBytes": 170748
+        }
+      ],
+      "extra1280": {
+        "replaySha256": "c1d9a346d5388e7cbc9ed84242f85ce45f4731e88161482e6645088265735652",
+        "resolution": [
+          1280,
+          960
+        ],
+        "swapInterval": 0,
+        "inputFrames": 41000,
+        "score": 772433890,
+        "gameplay": {
+          "samples": 40075,
+          "p95Ns": 3987600,
+          "p99Ns": 5649300,
+          "atOrAboveBudget": 10
+        }
+      },
+      "room1280": {
+        "candidateSha256": "dfa6181e8ba6d5073f394a31a5131b169994665af3dd67f1e6ad3eb872614a89",
+        "session": 1,
+        "route": "Local room RTC",
+        "seed": 9772,
+        "mode": "Rollback",
+        "settings": {
+          "challenge": false,
+          "keepBullets": false,
+          "automaticDelay": false,
+          "difficulty": 1
+        },
+        "players": [
+          1320,
+          1320
+        ],
+        "viewerPausedAt": 698,
+        "viewerSeek": 398,
+        "viewerLiveAt": 1039,
+        "playerArchiveBytes": 29552,
+        "viewerReturned": true,
+        "playersAdvancedAfterViewerExit": [
+          120,
+          120
+        ],
+        "playerReturnAfterPeerExit": true,
+        "exitCodes": [
+          0,
+          0,
+          0
+        ],
+        "gameplayByClient": {
+          "host": {
+            "samples": 1473,
+            "p95Ns": 2243100,
+            "p99Ns": 3435200,
+            "atOrAboveBudget": 0
+          },
+          "guest": {
+            "samples": 1471,
+            "p95Ns": 3828200,
+            "p99Ns": 6646800,
+            "atOrAboveBudget": 1
+          },
+          "spectator": {
+            "samples": 303,
+            "p95Ns": 2668900,
+            "p99Ns": 4152000,
+            "atOrAboveBudget": 0
+          }
+        }
+      },
+      "savedRoomReplay1280": {
+        "replaySha256": "3b01fc26bf3fab28473f0813c21e4a01ac241778d3b73cc76ac6361e88b408b2",
+        "exitCode": 0,
+        "resolution": [
+          1280,
+          960
+        ],
+        "frames": 1471,
+        "target": "th14-mp",
+        "swapInterval": 0,
+        "gameplay": {
+          "samples": 1470,
+          "p95Ns": 3247700,
+          "p99Ns": 4406800,
+          "atOrAboveBudget": 1
+        }
+      }
+    }
+  },
+  "tightAtlasBoundsExperiment": {
+    "orientedBounds": {
+      "graphics": "Intel UHD via ANGLE D3D11",
+      "frameCursorRange": [
+        12240,
+        12419
+      ],
+      "swapInterval": 0,
+      "requiredEglMinimum": 0,
+      "buildSha256": {
+        "diagnostic": "bd15568f40b56ef42d6ef7ea488c957c4a2cfe4cb70a885816519dce39356b48",
+        "reference": "bfd561bad77be93c5e1d19fbed0dbbd688b2c5146bc1bb590499d687b04f4610"
+      },
+      "fourClipPlanes": true,
+      "measuredPacing": {
+        "same-build-axis": {
+          "p99Ns": 29477800,
+          "gpuDrawPreparationP99Ns": 6013800,
+          "windowCommitP99Ns": 24007600,
+          "maxNs": 31272800,
+          "atOrAboveBudget": 17,
+          "longestStreak": 17,
+          "slowCursors": [
+            12367,
+            12368,
+            12369,
+            12370,
+            12371,
+            12372,
+            12373,
+            12374,
+            12375,
+            12376,
+            12377,
+            12378,
+            12379,
+            12380,
+            12381,
+            12382,
+            12383
+          ],
+          "firstCursor": 12240,
+          "lastCursor": 12419,
+          "actualFrameRate": 57.392113887500045,
+          "identicalActiveStageCursorAndScore": 12059
+        },
+        "oriented": {
+          "p99Ns": 33364700,
+          "gpuDrawPreparationP99Ns": 5941800,
+          "windowCommitP99Ns": 28760600,
+          "maxNs": 47521100,
+          "atOrAboveBudget": 13,
+          "longestStreak": 6,
+          "slowCursors": [
+            12366,
+            12367,
+            12368,
+            12369,
+            12370,
+            12371,
+            12373,
+            12374,
+            12375,
+            12376,
+            12378,
+            12382,
+            12383
+          ],
+          "firstCursor": 12240,
+          "lastCursor": 12419,
+          "actualFrameRate": 58.13416670664067,
+          "identicalActiveStageCursorAndScore": 12059
+        },
+        "reference": {
+          "p99Ns": 28586900,
+          "gpuDrawPreparationP99Ns": 5997900,
+          "windowCommitP99Ns": 23509700,
+          "maxNs": 30208700,
+          "atOrAboveBudget": 19,
+          "longestStreak": 19,
+          "slowCursors": [
+            12365,
+            12366,
+            12367,
+            12368,
+            12369,
+            12370,
+            12371,
+            12372,
+            12373,
+            12374,
+            12375,
+            12376,
+            12377,
+            12378,
+            12379,
+            12380,
+            12381,
+            12382,
+            12383
+          ],
+          "firstCursor": 12240,
+          "lastCursor": 12419,
+          "actualFrameRate": 57.1427677575221,
+          "identicalActiveStageCursorAndScore": 12059
+        }
+      },
+      "fixture": {
+        "axis": [
+          {
+            "resolution": [
+              640,
+              480
+            ],
+            "case": 0,
+            "quads": 16,
+            "differingPixels": 0,
+            "maxChannelDelta": 0,
+            "glError": "0x0",
+            "croppingActive": false,
+            "uploadBytes": 1984
+          },
+          {
+            "resolution": [
+              640,
+              480
+            ],
+            "case": 1,
+            "quads": 1024,
+            "differingPixels": 0,
+            "maxChannelDelta": 0,
+            "glError": "0x0",
+            "croppingActive": false,
+            "uploadBytes": 126976
+          },
+          {
+            "resolution": [
+              640,
+              480
+            ],
+            "case": 2,
+            "quads": 1377,
+            "differingPixels": 0,
+            "maxChannelDelta": 0,
+            "glError": "0x0",
+            "croppingActive": false,
+            "uploadBytes": 170748
+          },
+          {
+            "resolution": [
+              640,
+              480
+            ],
+            "case": 3,
+            "quads": 1377,
+            "differingPixels": 0,
+            "maxChannelDelta": 0,
+            "glError": "0x0",
+            "croppingActive": false,
+            "uploadBytes": 170748
+          },
+          {
+            "resolution": [
+              640,
+              480
+            ],
+            "case": 4,
+            "quads": 1377,
+            "differingPixels": 0,
+            "maxChannelDelta": 0,
+            "glError": "0x0",
+            "croppingActive": false,
+            "uploadBytes": 170748
+          },
+          {
+            "resolution": [
+              1280,
+              960
+            ],
+            "case": 0,
+            "quads": 16,
+            "differingPixels": 0,
+            "maxChannelDelta": 0,
+            "glError": "0x0",
+            "croppingActive": true,
+            "uploadBytes": 3008
+          },
+          {
+            "resolution": [
+              1280,
+              960
+            ],
+            "case": 1,
+            "quads": 1024,
+            "differingPixels": 0,
+            "maxChannelDelta": 0,
+            "glError": "0x0",
+            "croppingActive": true,
+            "uploadBytes": 192512
+          },
+          {
+            "resolution": [
+              1280,
+              960
+            ],
+            "case": 2,
+            "quads": 1377,
+            "differingPixels": 0,
+            "maxChannelDelta": 0,
+            "glError": "0x0",
+            "croppingActive": true,
+            "uploadBytes": 258876
+          },
+          {
+            "resolution": [
+              1280,
+              960
+            ],
+            "case": 3,
+            "quads": 1377,
+            "differingPixels": 0,
+            "maxChannelDelta": 0,
+            "glError": "0x0",
+            "croppingActive": false,
+            "uploadBytes": 170748
+          },
+          {
+            "resolution": [
+              1280,
+              960
+            ],
+            "case": 4,
+            "quads": 1377,
+            "differingPixels": 0,
+            "maxChannelDelta": 0,
+            "glError": "0x0",
+            "croppingActive": false,
+            "uploadBytes": 170748
+          }
+        ],
+        "rotated": [
+          {
+            "resolution": [
+              640,
+              480
+            ],
+            "case": 0,
+            "quads": 16,
+            "differingPixels": 0,
+            "maxChannelDelta": 0,
+            "glError": "0x0",
+            "croppingActive": false,
+            "uploadBytes": 1984
+          },
+          {
+            "resolution": [
+              640,
+              480
+            ],
+            "case": 1,
+            "quads": 1024,
+            "differingPixels": 0,
+            "maxChannelDelta": 0,
+            "glError": "0x0",
+            "croppingActive": false,
+            "uploadBytes": 126976
+          },
+          {
+            "resolution": [
+              640,
+              480
+            ],
+            "case": 2,
+            "quads": 1377,
+            "differingPixels": 0,
+            "maxChannelDelta": 0,
+            "glError": "0x0",
+            "croppingActive": false,
+            "uploadBytes": 170748
+          },
+          {
+            "resolution": [
+              640,
+              480
+            ],
+            "case": 3,
+            "quads": 1377,
+            "differingPixels": 0,
+            "maxChannelDelta": 0,
+            "glError": "0x0",
+            "croppingActive": false,
+            "uploadBytes": 170748
+          },
+          {
+            "resolution": [
+              640,
+              480
+            ],
+            "case": 4,
+            "quads": 1377,
+            "differingPixels": 0,
+            "maxChannelDelta": 0,
+            "glError": "0x0",
+            "croppingActive": false,
+            "uploadBytes": 170748
+          },
+          {
+            "resolution": [
+              1280,
+              960
+            ],
+            "case": 0,
+            "quads": 16,
+            "differingPixels": 0,
+            "maxChannelDelta": 0,
+            "glError": "0x0",
+            "croppingActive": true,
+            "uploadBytes": 3008
+          },
+          {
+            "resolution": [
+              1280,
+              960
+            ],
+            "case": 1,
+            "quads": 1024,
+            "differingPixels": 0,
+            "maxChannelDelta": 0,
+            "glError": "0x0",
+            "croppingActive": true,
+            "uploadBytes": 192512
+          },
+          {
+            "resolution": [
+              1280,
+              960
+            ],
+            "case": 2,
+            "quads": 1377,
+            "differingPixels": 0,
+            "maxChannelDelta": 0,
+            "glError": "0x0",
+            "croppingActive": true,
+            "uploadBytes": 258876
+          },
+          {
+            "resolution": [
+              1280,
+              960
+            ],
+            "case": 3,
+            "quads": 1377,
+            "differingPixels": 0,
+            "maxChannelDelta": 0,
+            "glError": "0x0",
+            "croppingActive": false,
+            "uploadBytes": 170748
+          },
+          {
+            "resolution": [
+              1280,
+              960
+            ],
+            "case": 4,
+            "quads": 1377,
+            "differingPixels": 0,
+            "maxChannelDelta": 0,
+            "glError": "0x0",
+            "croppingActive": false,
+            "uploadBytes": 170748
+          }
+        ]
+      },
+      "atlasTiles": [
+        {
+          "textureRect": [
+            0,
+            0,
+            64,
+            64
+          ],
+          "axisAlignedBoxTexels": 825.012,
+          "orientedBoxTexels": 793.905,
+          "sinAngle": 0.258819
+        },
+        {
+          "textureRect": [
+            64,
+            0,
+            128,
+            64
+          ],
+          "axisAlignedBoxTexels": 1188.01,
+          "orientedBoxTexels": 1188.01,
+          "sinAngle": 0.0,
+          "screenBoundingPixelsAtCursor12373": 516828
+        },
+        {
+          "textureRect": [
+            128,
+            0,
+            192,
+            64
+          ],
+          "axisAlignedBoxTexels": 1890.02,
+          "orientedBoxTexels": 1890.02,
+          "sinAngle": 0.0,
+          "screenBoundingPixelsAtCursor12373": 3793905
+        },
+        {
+          "textureRect": [
+            192,
+            0,
+            256,
+            64
+          ],
+          "axisAlignedBoxTexels": 2385.02,
+          "orientedBoxTexels": 2385.02,
+          "sinAngle": 0.0,
+          "screenBoundingPixelsAtCursor12373": 12966414
+        },
+        {
+          "textureRect": [
+            0,
+            64,
+            64,
+            128
+          ],
+          "axisAlignedBoxTexels": 2544.02,
+          "orientedBoxTexels": 2544.02,
+          "sinAngle": 0.0,
+          "screenBoundingPixelsAtCursor12373": 25919639
+        },
+        {
+          "textureRect": [
+            64,
+            64,
+            128,
+            128
+          ],
+          "axisAlignedBoxTexels": 2646.02,
+          "orientedBoxTexels": 2646.02,
+          "sinAngle": 0.0,
+          "screenBoundingPixelsAtCursor12373": 44900576
+        },
+        {
+          "textureRect": [
+            128,
+            64,
+            192,
+            128
+          ],
+          "axisAlignedBoxTexels": 2484.02,
+          "orientedBoxTexels": 2128.97,
+          "sinAngle": 0.866025,
+          "screenBoundingPixelsAtCursor12373": 62574721
+        },
+        {
+          "textureRect": [
+            192,
+            64,
+            256,
+            128
+          ],
+          "axisAlignedBoxTexels": 1519.02,
+          "orientedBoxTexels": 1519.02,
+          "sinAngle": 0.0,
+          "screenBoundingPixelsAtCursor12373": 64184659
+        },
+        {
+          "textureRect": [
+            0,
+            0,
+            256,
+            128
+          ],
+          "axisAlignedBoxTexels": 18564.1,
+          "orientedBoxTexels": 18564.1,
+          "sinAngle": 0.0
+        }
+      ]
+    },
+    "twoRectangles": {
+      "areaEstimate": {
+        "geometricGapOnly": {
+          "estimatedPixels": 98473099.91674805,
+          "fractionSaved": 0.15332491204124177
+        },
+        "atlasSize": [
+          256,
+          128
+        ],
+        "surface": 107,
+        "boundedAtCursor": 12373,
+        "supportExtendsByOneTexelForLinearFilteringAndAddressHalo": true,
+        "weightedEstimatedPixels": {
+          "oneClipBox": 116305654.10180664,
+          "bestTwoClipBoxes": 75972068.71582031,
+          "fractionSaved": 0.346789549463183
+        },
+        "estimateUsesScreenBoundingRectRatherThanActualGpuRasterInvocationCounts": true,
+        "tiles": [
+          {
+            "gapSliceArea": 2544,
+            "gapCut": null,
+            "gapBoxes": [
+              [
+                8,
+                67,
+                56,
+                120
+              ]
+            ],
+            "rect": [
+              0,
+              64,
+              64,
+              128
+            ],
+            "quadCount": 1027,
+            "screenBoundingPixels": 25919639,
+            "singleClipBox": [
+              8,
+              67,
+              56,
+              120
+            ],
+            "singleClipArea": 2544,
+            "split": [
+              "u",
+              17
+            ],
+            "twoClipBoxes": [
+              [
+                8,
+                76,
+                17,
+                102
+              ],
+              [
+                17,
+                67,
+                56,
+                120
+              ]
+            ],
+            "twoClipArea": 2301
+          },
+          {
+            "gapSliceArea": 1188,
+            "gapCut": null,
+            "gapBoxes": [
+              [
+                82,
+                18,
+                126,
+                45
+              ]
+            ],
+            "rect": [
+              64,
+              0,
+              128,
+              64
+            ],
+            "quadCount": 28,
+            "screenBoundingPixels": 516828,
+            "singleClipBox": [
+              82,
+              18,
+              126,
+              45
+            ],
+            "singleClipArea": 1188,
+            "split": [
+              "v",
+              20
+            ],
+            "twoClipBoxes": [
+              [
+                114,
+                18,
+                119,
+                20
+              ],
+              [
+                82,
+                20,
+                126,
+                45
+              ]
+            ],
+            "twoClipArea": 1110
+          },
+          {
+            "gapSliceArea": 2646,
+            "gapCut": null,
+            "gapBoxes": [
+              [
+                65,
+                71,
+                119,
+                120
+              ]
+            ],
+            "rect": [
+              64,
+              64,
+              128,
+              128
+            ],
+            "quadCount": 1701,
+            "screenBoundingPixels": 44900576,
+            "singleClipBox": [
+              65,
+              71,
+              119,
+              120
+            ],
+            "singleClipArea": 2646,
+            "split": [
+              "v",
+              112
+            ],
+            "twoClipBoxes": [
+              [
+                65,
+                71,
+                108,
+                112
+              ],
+              [
+                71,
+                112,
+                119,
+                120
+              ]
+            ],
+            "twoClipArea": 2147
+          },
+          {
+            "gapSliceArea": 1890,
+            "gapCut": null,
+            "gapBoxes": [
+              [
+                145,
+                10,
+                190,
+                52
+              ]
+            ],
+            "rect": [
+              128,
+              0,
+              192,
+              64
+            ],
+            "quadCount": 189,
+            "screenBoundingPixels": 3793905,
+            "singleClipBox": [
+              145,
+              10,
+              190,
+              52
+            ],
+            "singleClipArea": 1890,
+            "split": [
+              "v",
+              44
+            ],
+            "twoClipBoxes": [
+              [
+                145,
+                10,
+                190,
+                44
+              ],
+              [
+                147,
+                44,
+                169,
+                52
+              ]
+            ],
+            "twoClipArea": 1706
+          },
+          {
+            "gapSliceArea": 2484,
+            "gapCut": null,
+            "gapBoxes": [
+              [
+                129,
+                80,
+                183,
+                126
+              ]
+            ],
+            "rect": [
+              128,
+              64,
+              192,
+              128
+            ],
+            "quadCount": 2190,
+            "screenBoundingPixels": 62574721,
+            "singleClipBox": [
+              129,
+              80,
+              183,
+              126
+            ],
+            "singleClipArea": 2484,
+            "split": [
+              "u",
+              155
+            ],
+            "twoClipBoxes": [
+              [
+                129,
+                80,
+                155,
+                126
+              ],
+              [
+                155,
+                108,
+                183,
+                120
+              ]
+            ],
+            "twoClipArea": 1532
+          },
+          {
+            "gapSliceArea": 2385,
+            "gapCut": null,
+            "gapBoxes": [
+              [
+                209,
+                3,
+                254,
+                56
+              ]
+            ],
+            "rect": [
+              192,
+              0,
+              256,
+              64
+            ],
+            "quadCount": 563,
+            "screenBoundingPixels": 12966414,
+            "singleClipBox": [
+              209,
+              3,
+              254,
+              56
+            ],
+            "singleClipArea": 2385,
+            "split": [
+              "u",
+              245
+            ],
+            "twoClipBoxes": [
+              [
+                209,
+                3,
+                245,
+                56
+              ],
+              [
+                245,
+                13,
+                254,
+                39
+              ]
+            ],
+            "twoClipArea": 2142
+          },
+          {
+            "gapSliceArea": 381,
+            "gapCut": [
+              "u",
+              206
+            ],
+            "gapBoxes": [
+              [
+                198,
+                95,
+                206,
+                126
+              ],
+              [
+                228,
+                112,
+                247,
+                119
+              ]
+            ],
+            "rect": [
+              192,
+              64,
+              256,
+              128
+            ],
+            "quadCount": 2101,
+            "screenBoundingPixels": 64184659,
+            "singleClipBox": [
+              198,
+              95,
+              247,
+              126
+            ],
+            "singleClipArea": 1519,
+            "split": [
+              "u",
+              206
+            ],
+            "twoClipBoxes": [
+              [
+                198,
+                95,
+                206,
+                126
+              ],
+              [
+                228,
+                112,
+                247,
+                119
+              ]
+            ],
+            "twoClipArea": 381
+          }
+        ]
+      },
+      "diagnosticSha256": "e45f9e90e5ceef3b3cecb27d5fcb8d70cdd54383c608103f6be18a8b010eb074",
+      "fixedFramebufferCases": [
+        {
+          "resolution": [
+            640,
+            480
+          ],
+          "case": 0,
+          "quads": 16,
+          "differingPixels": 0,
+          "maxChannelDelta": 0,
+          "glError": "0x0",
+          "usedTwoQuadsPerInput": false,
+          "uploadBytes": 1984
+        },
+        {
+          "resolution": [
+            640,
+            480
+          ],
+          "case": 1,
+          "quads": 1024,
+          "differingPixels": 0,
+          "maxChannelDelta": 0,
+          "glError": "0x0",
+          "usedTwoQuadsPerInput": false,
+          "uploadBytes": 126976
+        },
+        {
+          "resolution": [
+            640,
+            480
+          ],
+          "case": 2,
+          "quads": 1377,
+          "differingPixels": 0,
+          "maxChannelDelta": 0,
+          "glError": "0x0",
+          "usedTwoQuadsPerInput": false,
+          "uploadBytes": 170748
+        },
+        {
+          "resolution": [
+            640,
+            480
+          ],
+          "case": 3,
+          "quads": 1377,
+          "differingPixels": 0,
+          "maxChannelDelta": 0,
+          "glError": "0x0",
+          "usedTwoQuadsPerInput": false,
+          "uploadBytes": 170748
+        },
+        {
+          "resolution": [
+            640,
+            480
+          ],
+          "case": 4,
+          "quads": 1377,
+          "differingPixels": 0,
+          "maxChannelDelta": 0,
+          "glError": "0x0",
+          "usedTwoQuadsPerInput": false,
+          "uploadBytes": 170748
+        },
+        {
+          "resolution": [
+            1280,
+            960
+          ],
+          "case": 0,
+          "quads": 16,
+          "differingPixels": 3054,
+          "maxChannelDelta": 42,
+          "glError": "0x0",
+          "usedTwoQuadsPerInput": true,
+          "uploadBytes": 6016
+        },
+        {
+          "resolution": [
+            1280,
+            960
+          ],
+          "case": 1,
+          "quads": 1024,
+          "differingPixels": 193904,
+          "maxChannelDelta": 102,
+          "glError": "0x0",
+          "usedTwoQuadsPerInput": true,
+          "uploadBytes": 385024
+        },
+        {
+          "resolution": [
+            1280,
+            960
+          ],
+          "case": 2,
+          "quads": 1377,
+          "differingPixels": 286314,
+          "maxChannelDelta": 47,
+          "glError": "0x0",
+          "usedTwoQuadsPerInput": true,
+          "uploadBytes": 517752
+        },
+        {
+          "resolution": [
+            1280,
+            960
+          ],
+          "case": 3,
+          "quads": 1377,
+          "differingPixels": 0,
+          "maxChannelDelta": 0,
+          "glError": "0x0",
+          "usedTwoQuadsPerInput": false,
+          "uploadBytes": 170748
+        },
+        {
+          "resolution": [
+            1280,
+            960
+          ],
+          "case": 4,
+          "quads": 1377,
+          "differingPixels": 0,
+          "maxChannelDelta": 0,
+          "glError": "0x0",
+          "usedTwoQuadsPerInput": false,
+          "uploadBytes": 170748
+        }
+      ],
+      "measuredPacing": {
+        "split": {
+          "p99Ns": 41781800,
+          "gpuDrawPreparationP99Ns": 5984400,
+          "windowCommitP99Ns": 37030200,
+          "maxNs": 42245900,
+          "atOrAboveBudget": 11,
+          "longestStreak": 11,
+          "slowCursors": [
+            12376,
+            12377,
+            12378,
+            12379,
+            12380,
+            12381,
+            12382,
+            12383,
+            12384,
+            12385,
+            12386
+          ],
+          "firstCursor": 12240,
+          "lastCursor": 12419,
+          "actualFrameRate": 56.933318901744194,
+          "identicalActiveStageCursorAndScore": 12059
+        },
+        "split-repeat": {
+          "p99Ns": 39781400,
+          "gpuDrawPreparationP99Ns": 5886700,
+          "windowCommitP99Ns": 34650100,
+          "maxNs": 41973600,
+          "atOrAboveBudget": 22,
+          "longestStreak": 22,
+          "slowCursors": [
+            12365,
+            12366,
+            12367,
+            12368,
+            12369,
+            12370,
+            12371,
+            12372,
+            12373,
+            12374,
+            12375,
+            12376,
+            12377,
+            12378,
+            12379,
+            12380,
+            12381,
+            12382,
+            12383,
+            12384,
+            12385,
+            12386
+          ],
+          "firstCursor": 12240,
+          "lastCursor": 12419,
+          "actualFrameRate": 54.640615242338455,
+          "identicalActiveStageCursorAndScore": 12059
+        }
+      }
+    },
+    "clipDistanceControl": {
+      "standalone": [
+        {
+          "case": 0,
+          "observedPixels": 4096,
+          "expectedPixels": 4096
+        },
+        {
+          "case": 1,
+          "observedPixels": 0,
+          "expectedPixels": 0
+        },
+        {
+          "case": 2,
+          "observedPixels": 2048,
+          "expectedPixels": 2048
+        },
+        {
+          "case": 3,
+          "observedPixels": 1024,
+          "expectedPixels": 1024
+        },
+        {
+          "case": 4,
+          "observedPixels": 4096,
+          "expectedPixels": 4096
+        }
+      ],
+      "indexedZeroToOneWithColorAndDepthTarget": [
+        {
+          "case": 0,
+          "observedPixels": 4096,
+          "expectedPixels": 4096
+        },
+        {
+          "case": 1,
+          "observedPixels": 0,
+          "expectedPixels": 0
+        },
+        {
+          "case": 2,
+          "observedPixels": 2048,
+          "expectedPixels": 2048
+        },
+        {
+          "case": 3,
+          "observedPixels": 1024,
+          "expectedPixels": 1024
+        },
+        {
+          "case": 4,
+          "observedPixels": 4096,
+          "expectedPixels": 4096
+        }
+      ],
+      "renderPathForcedNegativePlane": {
+        "unclippedPixels": 1397,
+        "outputPixels": 1397,
+        "enabled": true,
+        "glError": "0x0"
+      },
+      "renderPathStateTransitionVariants": [
+        {
+          "unclippedPixels": 1397,
+          "outputPixels": 1397
+        },
+        {
+          "unclippedPixels": 1824,
+          "outputPixels": 1849
+        },
+        {
+          "unclippedPixels": 1862,
+          "outputPixels": 1895
+        },
+        {
+          "unclippedPixels": 1842,
+          "outputPixels": 1849
+        }
+      ]
+    },
+    "fragmentEarlyDiscard": {
+      "buildSha256": "634918cb51e60cc00da978ad0064a20b1dbf338c175aab76a0fad13e546ad8f2",
+      "fixtures": [
+        {
+          "case": 0,
+          "differingPixels": 0,
+          "maxChannelDelta": 0,
+          "glError": "0x0"
+        },
+        {
+          "case": 1,
+          "differingPixels": 0,
+          "maxChannelDelta": 0,
+          "glError": "0x0"
+        },
+        {
+          "case": 2,
+          "differingPixels": 0,
+          "maxChannelDelta": 0,
+          "glError": "0x0"
+        },
+        {
+          "case": 3,
+          "differingPixels": 0,
+          "maxChannelDelta": 0,
+          "glError": "0x0"
+        },
+        {
+          "case": 4,
+          "differingPixels": 0,
+          "maxChannelDelta": 0,
+          "glError": "0x0"
+        }
+      ],
+      "forcedRejectFixtures": [
+        {
+          "case": 0,
+          "differingPixels": 1397,
+          "maxChannelDelta": 81,
+          "glError": "0x0"
+        },
+        {
+          "case": 1,
+          "differingPixels": 114161,
+          "maxChannelDelta": 102,
+          "glError": "0x0"
+        },
+        {
+          "case": 2,
+          "differingPixels": 152674,
+          "maxChannelDelta": 99,
+          "glError": "0x0"
+        },
+        {
+          "case": 3,
+          "differingPixels": 0,
+          "maxChannelDelta": 0,
+          "glError": "0x0"
+        },
+        {
+          "case": 4,
+          "differingPixels": 0,
+          "maxChannelDelta": 0,
+          "glError": "0x0"
+        }
+      ],
+      "timings": {
+        "flat": {
+          "p99Ns": 37231800,
+          "gpuDrawPreparationP99Ns": 5793800,
+          "windowCommitP99Ns": 32182000,
+          "maxNs": 41780200,
+          "atOrAboveBudget": 20,
+          "longestStreak": 20,
+          "slowCursors": [
+            12364,
+            12365,
+            12366,
+            12367,
+            12368,
+            12369,
+            12370,
+            12371,
+            12372,
+            12373,
+            12374,
+            12375,
+            12376,
+            12377,
+            12378,
+            12379,
+            12380,
+            12381,
+            12382,
+            12383
+          ],
+          "firstCursor": 12240,
+          "lastCursor": 12419,
+          "actualFrameRate": 56.05639912607134,
+          "identicalActiveStageCursorAndScore": 12059
+        },
+        "flat-repeat": {
+          "p99Ns": 29625700,
+          "gpuDrawPreparationP99Ns": 6031700,
+          "windowCommitP99Ns": 25942000,
+          "maxNs": 32543700,
+          "atOrAboveBudget": 9,
+          "longestStreak": 9,
+          "slowCursors": [
+            12375,
+            12376,
+            12377,
+            12378,
+            12379,
+            12380,
+            12381,
+            12382,
+            12383
+          ],
+          "firstCursor": 12240,
+          "lastCursor": 12419,
+          "actualFrameRate": 58.626395987832176,
+          "identicalActiveStageCursorAndScore": 12059
+        }
+      }
+    },
+    "currentNativeBuild": {
+      "atlasClipPathRemoved": true,
+      "rendererSourceSha256": "df336ef8297585955d3a33db5da26b6e244ad7c12a7ba0e39c935400bca77216",
+      "buildSha256": {
+        "th14": "1d53cabcd924a069668c90f5c674678beff1db67663e238b71ebf7262cb75807",
+        "th14-mp": "a1afd13e28a53eb4e7a9b9097d6706fe3ee248a412ff054ec4539cd9d1a7bfd7"
+      },
+      "paced1280": {
+        "p99Ns": 30915000,
+        "gpuDrawPreparationP99Ns": 5730600,
+        "windowCommitP99Ns": 26804600,
+        "maxNs": 34128800,
+        "atOrAboveBudget": 19,
+        "longestStreak": 19,
+        "slowCursors": [
+          12365,
+          12366,
+          12367,
+          12368,
+          12369,
+          12370,
+          12371,
+          12372,
+          12373,
+          12374,
+          12375,
+          12376,
+          12377,
+          12378,
+          12379,
+          12380,
+          12381,
+          12382,
+          12383
+        ],
+        "firstCursor": 12240,
+        "lastCursor": 12419,
+        "actualFrameRate": 57.61099313016264,
+        "identicalActiveStageCursorAndScore": 12059
+      },
+      "paced640": {
+        "samples": 180,
+        "overBudget": 0,
+        "p95Ns": 5347300,
+        "p99Ns": 5877500
+      },
+      "extra": {
+        "inputFrames": 41000,
+        "score": 772433890,
+        "gameplay": {
+          "samples": 40075,
+          "overBudget": 4,
+          "p95Ns": 3645100,
+          "p99Ns": 5173100
+        }
+      },
+      "room1280": {
+        "candidateSha256": "a1afd13e28a53eb4e7a9b9097d6706fe3ee248a412ff054ec4539cd9d1a7bfd7",
+        "session": 1,
+        "route": "Local room RTC",
+        "seed": 9772,
+        "mode": "Rollback",
+        "settings": {
+          "challenge": false,
+          "keepBullets": false,
+          "automaticDelay": false,
+          "difficulty": 1
+        },
+        "players": [
+          1440,
+          1440
+        ],
+        "viewerPausedAt": 818,
+        "viewerSeek": 518,
+        "viewerLiveAt": 1187,
+        "playerArchiveBytes": 33224,
+        "viewerReturned": true,
+        "playersAdvancedAfterViewerExit": [
+          120,
+          120
+        ],
+        "playerReturnAfterPeerExit": true,
+        "exitCodes": [
+          0,
+          0,
+          0
+        ],
+        "gameplayByRole": {
+          "host": {
+            "samples": 1513,
+            "overBudget": 0,
+            "p95Ns": 3969000,
+            "p99Ns": 7185300
+          },
+          "guest": {
+            "samples": 1512,
+            "overBudget": 1,
+            "p95Ns": 3421100,
+            "p99Ns": 6942400
+          },
+          "spectator": {
+            "samples": 302,
+            "overBudget": 0,
+            "p95Ns": 1737000,
+            "p99Ns": 2161700
+          }
+        }
+      },
+      "savedRoomReplay": {
+        "resolution": [
+          1280,
+          960
+        ],
+        "minimumEglSwapInterval": 0,
+        "swapInterval": 0,
+        "frames": 1514,
+        "replaySha256": "3c80df13607535914a684e899ff7100a5443e451383fd5520d31e327fb9fdf1f",
+        "exitCode": 0
+      }
+    }
+  }
+}

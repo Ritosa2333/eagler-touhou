@@ -1,9 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {existsSync,readFileSync} from 'node:fs';
-import {execFileSync} from 'node:child_process';
-import {fileURLToPath} from 'node:url';
-import {runInNewContext} from 'node:vm';
 import {createBrowserKeyboard} from '../browser/directory-keyboard.mjs';
 const identity={protocol:'eagler-touhou/1',game:'th08',epoch:7,origin:'https://launcher.invalid'};
 function fixture(){
@@ -27,10 +23,10 @@ test('numeric and editing SDL queries follow the canonical key lifetime',()=>{
 
 test('local two-player words are synchronous, scoped to the advertised context and cleared at context changes',()=>{
   const target={},events=[];let mode='standard',clears=0;
-  const keyboard=createBrowserKeyboard({hostContext:{target,...identity,ready:()=>true,profile:()=>mode},send:(code,down)=>events.push([code,down])});
+  const keyboard=createBrowserKeyboard({hostContext:{target,...identity,ready:()=>true,localProfile:'local-duo',profile:()=>mode},send:(code,down)=>events.push([code,down])});
   target.__eaglerKeyboardMapping={schema:'eagler-touhou/keyboard-input/1',...identity,supports:()=>true,map:()=>[],clear:()=>{clears++;return [];},sampleLocal:seat=>seat===0?16:2};
   const bridge=target.__eaglerKeyboardInputBridge;
-  assert.equal(bridge.sampleLocal(0),-1);mode='th09-local';assert.equal(bridge.sampleLocal(0),16);assert.equal(bridge.sampleLocal(1),2);assert.equal(clears,1);
+  assert.equal(bridge.sampleLocal(0),-1);mode='local-duo';assert.equal(bridge.sampleLocal(0),16);assert.equal(bridge.sampleLocal(1),2);assert.equal(clears,1);
   mode='standard';assert.equal(bridge.sampleLocal(1),-1);assert.equal(clears,2);
   assert.deepEqual(events,[]);keyboard.clear();assert.equal(clears,3);
 });
@@ -113,26 +109,6 @@ test('IME-marked directions reach gameplay through native and hosted input witho
   assert.equal(send('ArrowUp',true,{target:{closest:()=>({})}}),false);
   assert.equal(send('KeyZ',true),false,'text composition stays out of gameplay');
   assert.equal(held.size,0);
- }
-});
-
-test('embedded TH06 and TH07 bridges accept IME directions and preserve editor ownership',()=>{
- for(const game of ['th06','th07']){
-  const path=`ports/${game}/resources/shell.html`,file=new URL('../../'+path,import.meta.url);
-  // The common CI lane uses a sparse checkout without the embedded shells.
-  const html=existsSync(file)?readFileSync(file,'utf8'):execFileSync('git',['show',`HEAD:${path}`],
-   {cwd:fileURLToPath(new URL('../..',import.meta.url)),encoding:'utf8'});
-  const start=html.indexOf('      // BEGIN SHARED BROWSER KEYBOARD OWNERS'),end=html.indexOf('      // END SHARED BROWSER KEYBOARD OWNERS',start);
-  assert.ok(start>=0&&end>start);
-  const create=runInNewContext(html.slice(start,end)+'\ncreateKeyboardInputBridge;'),target={},events=[];
-  target.__eaglerKeyboardMapping={schema:'eagler-touhou/keyboard-input/1',...identity,game,supports:()=>true,
-   map:(raw,down)=>[{code:raw.code,key:raw.key,keyCode:229,location:0,down}],clear:()=>[]};
-  const bridge=create({target,...identity,game,ready:()=>true,dispatch:(e,down)=>events.push([e.code,down]),reset:()=>{}});
-  const raw={code:'ArrowUp',key:'ArrowUp',keyCode:229,isComposing:true};
-  assert.equal(bridge.event(raw,true),true);assert.equal(bridge.keyDown('ArrowUp'),true);
-  assert.equal(bridge.event({...raw,target:{closest:()=>({})}},true),false);
-  assert.equal(bridge.event(raw,false),true);assert.equal(bridge.keyDown('ArrowUp'),false);
-  assert.deepEqual(events,[['ArrowUp',true],['ArrowUp',false]]);
  }
 });
 

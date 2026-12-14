@@ -1,0 +1,2761 @@
+{
+  "renderLayerComparison": {
+    "referenceTraceSha256": "41b4699a9f28f05f992f27ffa56b4ccdd9d7f9a7b634aa4238b0b0a10a895c28",
+    "inputCursors": [
+      12240,
+      12419
+    ],
+    "originalSlowSpan": [
+      12365,
+      12382
+    ],
+    "paceHz": 60,
+    "drawPasses": {
+      "1041": "CompositeC",
+      "1042": "ANM layer 20",
+      "1043": "ANM layer 21",
+      "1044": "Score popups",
+      "1045": "Inner HUD",
+      "1049": "ANM layer 22",
+      "1050": "Inner ASCII",
+      "1051": "ANM layer 23",
+      "1052": "Window target switch",
+      "0": "Before game target",
+      "1": "Window",
+      "98": "Intermediate target 2",
+      "99": "Intermediate target 3"
+    },
+    "runs": [
+      {
+        "method": "passes",
+        "binarySha256": "8ea78c0c7ef76b3a210fb859a8709f870480182680a71eff30768be0e7b6e2df",
+        "traceSha256": "4164867d79f127f487c2e9197c96c63ddb0478e103bb9514bd8531f2288abf70",
+        "gpuTraceSha256": "835878088dfc107dc3ec80e8baa814df177066aa23e0c03389e4ff41a2ccaa77",
+        "renderer": "ANGLE (Intel, Intel(R) RaptorLake-S Mobile Graphics Controller, OpenGL 4.5.0 - Build 31.0.101.5445) refresh=165.000",
+        "comparedActiveCursors": 12059,
+        "terminalCursor": 12420,
+        "lastScore": 256359370,
+        "exitCode": 0,
+        "paced": {
+          "samples": 180,
+          "atOrAboveBudget": 18,
+          "maxMs": 45.0548,
+          "p99Ms": 35.3894,
+          "meanMs": 7.014977777777777
+        },
+        "previousSlowSpan": {
+          "samples": 18,
+          "atOrAboveBudget": 15,
+          "maxMs": 35.3894,
+          "p99Ms": 35.3894,
+          "meanMs": 25.45091111111111
+        },
+        "focus": {
+          "0": {
+            "sampled": 18,
+            "averageGpuMs": 0.000881111111111111,
+            "maxGpuMs": 0.001092,
+            "maxUploadBytes": 0
+          },
+          "1": {
+            "sampled": 18,
+            "averageGpuMs": 0.6805211111111111,
+            "maxGpuMs": 0.712764,
+            "maxUploadBytes": 19488
+          },
+          "98": {
+            "sampled": 36,
+            "averageGpuMs": 0.751491,
+            "maxGpuMs": 1.178632,
+            "maxUploadBytes": 194544
+          },
+          "99": {
+            "sampled": 36,
+            "averageGpuMs": 0.29963122222222227,
+            "maxGpuMs": 0.658996,
+            "maxUploadBytes": 106760
+          },
+          "1041": {
+            "sampled": 18,
+            "averageGpuMs": 0.17308777777777778,
+            "maxGpuMs": 0.18876,
+            "maxUploadBytes": 168
+          },
+          "1042": {
+            "sampled": 18,
+            "averageGpuMs": 11.850372444444444,
+            "maxGpuMs": 16.655236,
+            "maxUploadBytes": 745584
+          },
+          "1043": {
+            "sampled": 18,
+            "averageGpuMs": 10.252265111111113,
+            "maxGpuMs": 13.598208,
+            "maxUploadBytes": 561624
+          },
+          "1044": {
+            "sampled": 18,
+            "averageGpuMs": 0.0006962222222222222,
+            "maxGpuMs": 0.001196,
+            "maxUploadBytes": 0
+          },
+          "1045": {
+            "sampled": 18,
+            "averageGpuMs": 0.0010197777777777779,
+            "maxGpuMs": 0.001248,
+            "maxUploadBytes": 0
+          },
+          "1049": {
+            "sampled": 18,
+            "averageGpuMs": 0.06474,
+            "maxGpuMs": 0.075816,
+            "maxUploadBytes": 20328
+          },
+          "1050": {
+            "sampled": 18,
+            "averageGpuMs": 0.0006095555555555556,
+            "maxGpuMs": 0.000936,
+            "maxUploadBytes": 0
+          },
+          "1051": {
+            "sampled": 18,
+            "averageGpuMs": 0.0008666666666666666,
+            "maxGpuMs": 0.001144,
+            "maxUploadBytes": 0
+          },
+          "1052": {
+            "sampled": 18,
+            "averageGpuMs": 0.0007106666666666666,
+            "maxGpuMs": 0.001352,
+            "maxUploadBytes": 0
+          }
+        },
+        "sampledDrawPasses": 452,
+        "drawPassTimings": [
+          {
+            "cursor": 12365,
+            "boundary": 1041,
+            "gpuNs": 170872,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12365,
+            "boundary": 1042,
+            "gpuNs": 13088920,
+            "drawBatches": 5,
+            "uploadBytes": 720720
+          },
+          {
+            "cursor": 12365,
+            "boundary": 1043,
+            "gpuNs": 10347480,
+            "drawBatches": 10,
+            "uploadBytes": 536424
+          },
+          {
+            "cursor": 12366,
+            "boundary": 1041,
+            "gpuNs": 171028,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12366,
+            "boundary": 1042,
+            "gpuNs": 13605020,
+            "drawBatches": 5,
+            "uploadBytes": 729456
+          },
+          {
+            "cursor": 12366,
+            "boundary": 1043,
+            "gpuNs": 10811164,
+            "drawBatches": 10,
+            "uploadBytes": 545160
+          },
+          {
+            "cursor": 12367,
+            "boundary": 1041,
+            "gpuNs": 172900,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12367,
+            "boundary": 1042,
+            "gpuNs": 13753948,
+            "drawBatches": 5,
+            "uploadBytes": 735504
+          },
+          {
+            "cursor": 12367,
+            "boundary": 1043,
+            "gpuNs": 11247808,
+            "drawBatches": 12,
+            "uploadBytes": 551376
+          },
+          {
+            "cursor": 12368,
+            "boundary": 1041,
+            "gpuNs": 171236,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12368,
+            "boundary": 1043,
+            "gpuNs": 11884184,
+            "drawBatches": 12,
+            "uploadBytes": 554736
+          },
+          {
+            "cursor": 12368,
+            "boundary": 1042,
+            "gpuNs": 14447420,
+            "drawBatches": 5,
+            "uploadBytes": 738528
+          },
+          {
+            "cursor": 12369,
+            "boundary": 1041,
+            "gpuNs": 172640,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12369,
+            "boundary": 1042,
+            "gpuNs": 14863784,
+            "drawBatches": 5,
+            "uploadBytes": 741888
+          },
+          {
+            "cursor": 12369,
+            "boundary": 1043,
+            "gpuNs": 12041224,
+            "drawBatches": 12,
+            "uploadBytes": 557928
+          },
+          {
+            "cursor": 12370,
+            "boundary": 1041,
+            "gpuNs": 169936,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12370,
+            "boundary": 1043,
+            "gpuNs": 12430288,
+            "drawBatches": 12,
+            "uploadBytes": 559272
+          },
+          {
+            "cursor": 12371,
+            "boundary": 1041,
+            "gpuNs": 170560,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12370,
+            "boundary": 1042,
+            "gpuNs": 15272296,
+            "drawBatches": 5,
+            "uploadBytes": 743400
+          },
+          {
+            "cursor": 12371,
+            "boundary": 1042,
+            "gpuNs": 15664376,
+            "drawBatches": 5,
+            "uploadBytes": 744912
+          },
+          {
+            "cursor": 12371,
+            "boundary": 1043,
+            "gpuNs": 12814828,
+            "drawBatches": 13,
+            "uploadBytes": 559944
+          },
+          {
+            "cursor": 12372,
+            "boundary": 1041,
+            "gpuNs": 171496,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12372,
+            "boundary": 1042,
+            "gpuNs": 16438032,
+            "drawBatches": 5,
+            "uploadBytes": 745416
+          },
+          {
+            "cursor": 12372,
+            "boundary": 1043,
+            "gpuNs": 13270192,
+            "drawBatches": 13,
+            "uploadBytes": 560784
+          },
+          {
+            "cursor": 12373,
+            "boundary": 1041,
+            "gpuNs": 188760,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12373,
+            "boundary": 1042,
+            "gpuNs": 16655236,
+            "drawBatches": 5,
+            "uploadBytes": 745584
+          },
+          {
+            "cursor": 12373,
+            "boundary": 1043,
+            "gpuNs": 13598208,
+            "drawBatches": 13,
+            "uploadBytes": 561624
+          },
+          {
+            "cursor": 12374,
+            "boundary": 1041,
+            "gpuNs": 171652,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12374,
+            "boundary": 1042,
+            "gpuNs": 14080092,
+            "drawBatches": 4,
+            "uploadBytes": 632856
+          },
+          {
+            "cursor": 12374,
+            "boundary": 1043,
+            "gpuNs": 12184588,
+            "drawBatches": 12,
+            "uploadBytes": 499464
+          },
+          {
+            "cursor": 12375,
+            "boundary": 1041,
+            "gpuNs": 173680,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12375,
+            "boundary": 1043,
+            "gpuNs": 12014600,
+            "drawBatches": 12,
+            "uploadBytes": 468552
+          },
+          {
+            "cursor": 12375,
+            "boundary": 1042,
+            "gpuNs": 13446992,
+            "drawBatches": 4,
+            "uploadBytes": 580104
+          },
+          {
+            "cursor": 12376,
+            "boundary": 1041,
+            "gpuNs": 179192,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12376,
+            "boundary": 1042,
+            "gpuNs": 12514892,
+            "drawBatches": 4,
+            "uploadBytes": 527856
+          },
+          {
+            "cursor": 12376,
+            "boundary": 1043,
+            "gpuNs": 11094304,
+            "drawBatches": 11,
+            "uploadBytes": 435792
+          },
+          {
+            "cursor": 12377,
+            "boundary": 1041,
+            "gpuNs": 177268,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12377,
+            "boundary": 1042,
+            "gpuNs": 10704512,
+            "drawBatches": 3,
+            "uploadBytes": 461328
+          },
+          {
+            "cursor": 12377,
+            "boundary": 1043,
+            "gpuNs": 9970584,
+            "drawBatches": 11,
+            "uploadBytes": 392616
+          },
+          {
+            "cursor": 12378,
+            "boundary": 1041,
+            "gpuNs": 170092,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12378,
+            "boundary": 1042,
+            "gpuNs": 8792784,
+            "drawBatches": 3,
+            "uploadBytes": 382032
+          },
+          {
+            "cursor": 12378,
+            "boundary": 1043,
+            "gpuNs": 8712600,
+            "drawBatches": 11,
+            "uploadBytes": 338688
+          },
+          {
+            "cursor": 12379,
+            "boundary": 1041,
+            "gpuNs": 171756,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12379,
+            "boundary": 1042,
+            "gpuNs": 7036432,
+            "drawBatches": 2,
+            "uploadBytes": 303408
+          },
+          {
+            "cursor": 12379,
+            "boundary": 1043,
+            "gpuNs": 7348380,
+            "drawBatches": 10,
+            "uploadBytes": 282576
+          },
+          {
+            "cursor": 12380,
+            "boundary": 1041,
+            "gpuNs": 170404,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12380,
+            "boundary": 1042,
+            "gpuNs": 5047484,
+            "drawBatches": 2,
+            "uploadBytes": 219240
+          },
+          {
+            "cursor": 12380,
+            "boundary": 1043,
+            "gpuNs": 5748808,
+            "drawBatches": 9,
+            "uploadBytes": 220752
+          },
+          {
+            "cursor": 12381,
+            "boundary": 1041,
+            "gpuNs": 170456,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12381,
+            "boundary": 1042,
+            "gpuNs": 4303312,
+            "drawBatches": 2,
+            "uploadBytes": 186144
+          },
+          {
+            "cursor": 12381,
+            "boundary": 1043,
+            "gpuNs": 4912908,
+            "drawBatches": 8,
+            "uploadBytes": 187824
+          },
+          {
+            "cursor": 12382,
+            "boundary": 1041,
+            "gpuNs": 171652,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12382,
+            "boundary": 1042,
+            "gpuNs": 3591172,
+            "drawBatches": 1,
+            "uploadBytes": 154560
+          },
+          {
+            "cursor": 12382,
+            "boundary": 1043,
+            "gpuNs": 4108624,
+            "drawBatches": 8,
+            "uploadBytes": 156240
+          }
+        ]
+      },
+      {
+        "method": "indexed",
+        "binarySha256": "203d2a51cb471a5ac6eb0c7fef287abd26ea445689fc116d270ac10b07be74f1",
+        "traceSha256": "652e66928d04213e96665a7b7fcfab96d006325c617031577a2cef204302b47d",
+        "gpuTraceSha256": "78898870ad77ea57cba77d0e25b3e13a44d42e85adada213ea0c8b42e23b3e96",
+        "renderer": "ANGLE (Intel, Intel(R) RaptorLake-S Mobile Graphics Controller, OpenGL 4.5.0 - Build 31.0.101.5445) refresh=165.000",
+        "comparedActiveCursors": 12059,
+        "terminalCursor": 12420,
+        "lastScore": 256359370,
+        "exitCode": 0,
+        "paced": {
+          "samples": 180,
+          "atOrAboveBudget": 14,
+          "maxMs": 35.6075,
+          "p99Ms": 30.2587,
+          "meanMs": 4.798594444444444
+        },
+        "previousSlowSpan": {
+          "samples": 18,
+          "atOrAboveBudget": 14,
+          "maxMs": 35.6075,
+          "p99Ms": 35.6075,
+          "meanMs": 21.514394444444445
+        },
+        "focus": {
+          "0": {
+            "sampled": 18,
+            "averageGpuMs": 0.000754,
+            "maxGpuMs": 0.000884,
+            "maxUploadBytes": 0
+          },
+          "1": {
+            "sampled": 18,
+            "averageGpuMs": 0.615134,
+            "maxGpuMs": 0.65052,
+            "maxUploadBytes": 19488
+          },
+          "98": {
+            "sampled": 36,
+            "averageGpuMs": 0.6815943333333334,
+            "maxGpuMs": 1.045824,
+            "maxUploadBytes": 194544
+          },
+          "99": {
+            "sampled": 36,
+            "averageGpuMs": 0.2436792222222222,
+            "maxGpuMs": 0.529568,
+            "maxUploadBytes": 106760
+          },
+          "1041": {
+            "sampled": 18,
+            "averageGpuMs": 0.15383333333333335,
+            "maxGpuMs": 0.1586,
+            "maxUploadBytes": 168
+          },
+          "1042": {
+            "sampled": 18,
+            "averageGpuMs": 10.448871333333335,
+            "maxGpuMs": 15.100332,
+            "maxUploadBytes": 748776
+          },
+          "1043": {
+            "sampled": 18,
+            "averageGpuMs": 9.160169777777778,
+            "maxGpuMs": 12.16774,
+            "maxUploadBytes": 562800
+          },
+          "1044": {
+            "sampled": 18,
+            "averageGpuMs": 0.0006008888888888889,
+            "maxGpuMs": 0.000936,
+            "maxUploadBytes": 0
+          },
+          "1045": {
+            "sampled": 18,
+            "averageGpuMs": 0.0009331111111111111,
+            "maxGpuMs": 0.001196,
+            "maxUploadBytes": 0
+          },
+          "1049": {
+            "sampled": 18,
+            "averageGpuMs": 0.05867911111111111,
+            "maxGpuMs": 0.06968,
+            "maxUploadBytes": 20328
+          },
+          "1050": {
+            "sampled": 18,
+            "averageGpuMs": 0.0006933333333333333,
+            "maxGpuMs": 0.000884,
+            "maxUploadBytes": 0
+          },
+          "1051": {
+            "sampled": 18,
+            "averageGpuMs": 0.0007337777777777779,
+            "maxGpuMs": 0.00104,
+            "maxUploadBytes": 0
+          },
+          "1052": {
+            "sampled": 18,
+            "averageGpuMs": 0.0007973333333333334,
+            "maxGpuMs": 0.001508,
+            "maxUploadBytes": 0
+          }
+        },
+        "sampledDrawPasses": 451,
+        "drawPassTimings": [
+          {
+            "cursor": 12365,
+            "boundary": 1041,
+            "gpuNs": 154752,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12365,
+            "boundary": 1042,
+            "gpuNs": 11439792,
+            "drawBatches": 5,
+            "uploadBytes": 724416
+          },
+          {
+            "cursor": 12366,
+            "boundary": 1041,
+            "gpuNs": 149240,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12365,
+            "boundary": 1043,
+            "gpuNs": 9290112,
+            "drawBatches": 10,
+            "uploadBytes": 540792
+          },
+          {
+            "cursor": 12366,
+            "boundary": 1042,
+            "gpuNs": 11817156,
+            "drawBatches": 5,
+            "uploadBytes": 731472
+          },
+          {
+            "cursor": 12366,
+            "boundary": 1043,
+            "gpuNs": 9777664,
+            "drawBatches": 10,
+            "uploadBytes": 547848
+          },
+          {
+            "cursor": 12367,
+            "boundary": 1041,
+            "gpuNs": 148668,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12367,
+            "boundary": 1043,
+            "gpuNs": 9995024,
+            "drawBatches": 12,
+            "uploadBytes": 553728
+          },
+          {
+            "cursor": 12367,
+            "boundary": 1042,
+            "gpuNs": 12199096,
+            "drawBatches": 5,
+            "uploadBytes": 737016
+          },
+          {
+            "cursor": 12368,
+            "boundary": 1041,
+            "gpuNs": 156416,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12368,
+            "boundary": 1042,
+            "gpuNs": 12673544,
+            "drawBatches": 5,
+            "uploadBytes": 742224
+          },
+          {
+            "cursor": 12368,
+            "boundary": 1043,
+            "gpuNs": 10452988,
+            "drawBatches": 12,
+            "uploadBytes": 558600
+          },
+          {
+            "cursor": 12369,
+            "boundary": 1041,
+            "gpuNs": 150592,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12369,
+            "boundary": 1042,
+            "gpuNs": 12889136,
+            "drawBatches": 5,
+            "uploadBytes": 745080
+          },
+          {
+            "cursor": 12369,
+            "boundary": 1043,
+            "gpuNs": 10650744,
+            "drawBatches": 12,
+            "uploadBytes": 560448
+          },
+          {
+            "cursor": 12370,
+            "boundary": 1041,
+            "gpuNs": 156052,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12370,
+            "boundary": 1042,
+            "gpuNs": 13696956,
+            "drawBatches": 5,
+            "uploadBytes": 746424
+          },
+          {
+            "cursor": 12370,
+            "boundary": 1043,
+            "gpuNs": 11402560,
+            "drawBatches": 12,
+            "uploadBytes": 561288
+          },
+          {
+            "cursor": 12371,
+            "boundary": 1041,
+            "gpuNs": 153920,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12371,
+            "boundary": 1042,
+            "gpuNs": 13576992,
+            "drawBatches": 5,
+            "uploadBytes": 747096
+          },
+          {
+            "cursor": 12371,
+            "boundary": 1043,
+            "gpuNs": 11557104,
+            "drawBatches": 13,
+            "uploadBytes": 561960
+          },
+          {
+            "cursor": 12372,
+            "boundary": 1041,
+            "gpuNs": 155428,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12372,
+            "boundary": 1042,
+            "gpuNs": 14391312,
+            "drawBatches": 5,
+            "uploadBytes": 747936
+          },
+          {
+            "cursor": 12372,
+            "boundary": 1043,
+            "gpuNs": 12016004,
+            "drawBatches": 13,
+            "uploadBytes": 562464
+          },
+          {
+            "cursor": 12373,
+            "boundary": 1041,
+            "gpuNs": 158600,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12374,
+            "boundary": 1041,
+            "gpuNs": 153712,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12373,
+            "boundary": 1042,
+            "gpuNs": 15100332,
+            "drawBatches": 5,
+            "uploadBytes": 748776
+          },
+          {
+            "cursor": 12373,
+            "boundary": 1043,
+            "gpuNs": 12167740,
+            "drawBatches": 13,
+            "uploadBytes": 562800
+          },
+          {
+            "cursor": 12374,
+            "boundary": 1042,
+            "gpuNs": 12792000,
+            "drawBatches": 4,
+            "uploadBytes": 634704
+          },
+          {
+            "cursor": 12374,
+            "boundary": 1043,
+            "gpuNs": 10826660,
+            "drawBatches": 12,
+            "uploadBytes": 499464
+          },
+          {
+            "cursor": 12375,
+            "boundary": 1041,
+            "gpuNs": 154128,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12375,
+            "boundary": 1042,
+            "gpuNs": 11629904,
+            "drawBatches": 4,
+            "uploadBytes": 579432
+          },
+          {
+            "cursor": 12375,
+            "boundary": 1043,
+            "gpuNs": 10311756,
+            "drawBatches": 12,
+            "uploadBytes": 466872
+          },
+          {
+            "cursor": 12376,
+            "boundary": 1041,
+            "gpuNs": 157924,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12377,
+            "boundary": 1041,
+            "gpuNs": 154336,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12376,
+            "boundary": 1042,
+            "gpuNs": 10730720,
+            "drawBatches": 4,
+            "uploadBytes": 527352
+          },
+          {
+            "cursor": 12376,
+            "boundary": 1043,
+            "gpuNs": 9728368,
+            "drawBatches": 11,
+            "uploadBytes": 433272
+          },
+          {
+            "cursor": 12377,
+            "boundary": 1042,
+            "gpuNs": 9232496,
+            "drawBatches": 3,
+            "uploadBytes": 462000
+          },
+          {
+            "cursor": 12377,
+            "boundary": 1043,
+            "gpuNs": 8868912,
+            "drawBatches": 11,
+            "uploadBytes": 391776
+          },
+          {
+            "cursor": 12378,
+            "boundary": 1041,
+            "gpuNs": 155636,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12378,
+            "boundary": 1042,
+            "gpuNs": 7990164,
+            "drawBatches": 3,
+            "uploadBytes": 386568
+          },
+          {
+            "cursor": 12378,
+            "boundary": 1043,
+            "gpuNs": 7903636,
+            "drawBatches": 11,
+            "uploadBytes": 342216
+          },
+          {
+            "cursor": 12379,
+            "boundary": 1041,
+            "gpuNs": 155116,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12379,
+            "boundary": 1042,
+            "gpuNs": 6377176,
+            "drawBatches": 2,
+            "uploadBytes": 307440
+          },
+          {
+            "cursor": 12379,
+            "boundary": 1043,
+            "gpuNs": 6665464,
+            "drawBatches": 10,
+            "uploadBytes": 285432
+          },
+          {
+            "cursor": 12380,
+            "boundary": 1041,
+            "gpuNs": 153816,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12380,
+            "boundary": 1042,
+            "gpuNs": 4555044,
+            "drawBatches": 2,
+            "uploadBytes": 222432
+          },
+          {
+            "cursor": 12380,
+            "boundary": 1043,
+            "gpuNs": 5264688,
+            "drawBatches": 9,
+            "uploadBytes": 223440
+          },
+          {
+            "cursor": 12381,
+            "boundary": 1041,
+            "gpuNs": 151476,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12381,
+            "boundary": 1042,
+            "gpuNs": 3843528,
+            "drawBatches": 2,
+            "uploadBytes": 188664
+          },
+          {
+            "cursor": 12382,
+            "boundary": 1041,
+            "gpuNs": 149188,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12381,
+            "boundary": 1043,
+            "gpuNs": 4396132,
+            "drawBatches": 8,
+            "uploadBytes": 190008
+          },
+          {
+            "cursor": 12382,
+            "boundary": 1042,
+            "gpuNs": 3144336,
+            "drawBatches": 1,
+            "uploadBytes": 152712
+          },
+          {
+            "cursor": 12382,
+            "boundary": 1043,
+            "gpuNs": 3607500,
+            "drawBatches": 8,
+            "uploadBytes": 154056
+          }
+        ]
+      },
+      {
+        "method": "quadbatch",
+        "binarySha256": "ca56dd9d74cdcf2ff94d5bd8fbbbab3b80bfda9ba45436b2379bcef944d48425",
+        "traceSha256": "f12ef94a0631654e87dbe31a56847efcef05ed69111aa05f2a95c6409096d605",
+        "gpuTraceSha256": "50eddcfff4927dba8afae3bcbb9317ee2b0b13c24a095639368f566134bbc117",
+        "renderer": "ANGLE (Intel, Intel(R) RaptorLake-S Mobile Graphics Controller, OpenGL 4.5.0 - Build 31.0.101.5445) refresh=165.000",
+        "comparedActiveCursors": 12059,
+        "terminalCursor": 12420,
+        "lastScore": 256359370,
+        "exitCode": 0,
+        "paced": {
+          "samples": 180,
+          "atOrAboveBudget": 13,
+          "maxMs": 31.9105,
+          "p99Ms": 30.3032,
+          "meanMs": 5.319516111111112
+        },
+        "previousSlowSpan": {
+          "samples": 18,
+          "atOrAboveBudget": 13,
+          "maxMs": 31.9105,
+          "p99Ms": 31.9105,
+          "meanMs": 22.2373
+        },
+        "focus": {
+          "0": {
+            "sampled": 18,
+            "averageGpuMs": 0.0008088888888888889,
+            "maxGpuMs": 0.00104,
+            "maxUploadBytes": 0
+          },
+          "1": {
+            "sampled": 18,
+            "averageGpuMs": 0.613184,
+            "maxGpuMs": 0.628628,
+            "maxUploadBytes": 19488
+          },
+          "98": {
+            "sampled": 36,
+            "averageGpuMs": 0.687128,
+            "maxGpuMs": 1.334372,
+            "maxUploadBytes": 149488
+          },
+          "99": {
+            "sampled": 36,
+            "averageGpuMs": 0.24372977777777777,
+            "maxGpuMs": 0.52104,
+            "maxUploadBytes": 91052
+          },
+          "1041": {
+            "sampled": 18,
+            "averageGpuMs": 0.1534202222222222,
+            "maxGpuMs": 0.1586,
+            "maxUploadBytes": 168
+          },
+          "1042": {
+            "sampled": 18,
+            "averageGpuMs": 10.534266888888888,
+            "maxGpuMs": 14.751412,
+            "maxUploadBytes": 552668
+          },
+          "1043": {
+            "sampled": 18,
+            "averageGpuMs": 9.155775777777778,
+            "maxGpuMs": 12.263992,
+            "maxUploadBytes": 415752
+          },
+          "1044": {
+            "sampled": 18,
+            "averageGpuMs": 0.0005864444444444444,
+            "maxGpuMs": 0.000988,
+            "maxUploadBytes": 0
+          },
+          "1045": {
+            "sampled": 18,
+            "averageGpuMs": 0.001037111111111111,
+            "maxGpuMs": 0.001352,
+            "maxUploadBytes": 0
+          },
+          "1049": {
+            "sampled": 18,
+            "averageGpuMs": 0.05893333333333334,
+            "maxGpuMs": 0.070928,
+            "maxUploadBytes": 20328
+          },
+          "1050": {
+            "sampled": 18,
+            "averageGpuMs": 0.000806,
+            "maxGpuMs": 0.001144,
+            "maxUploadBytes": 0
+          },
+          "1051": {
+            "sampled": 18,
+            "averageGpuMs": 0.0008291111111111111,
+            "maxGpuMs": 0.00156,
+            "maxUploadBytes": 0
+          },
+          "1052": {
+            "sampled": 18,
+            "averageGpuMs": 0.0006875555555555555,
+            "maxGpuMs": 0.000832,
+            "maxUploadBytes": 0
+          }
+        },
+        "sampledDrawPasses": 452,
+        "drawPassTimings": [
+          {
+            "cursor": 12365,
+            "boundary": 1041,
+            "gpuNs": 154388,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12365,
+            "boundary": 1042,
+            "gpuNs": 11789648,
+            "drawBatches": 5,
+            "uploadBytes": 534688
+          },
+          {
+            "cursor": 12366,
+            "boundary": 1041,
+            "gpuNs": 148252,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12365,
+            "boundary": 1043,
+            "gpuNs": 9245548,
+            "drawBatches": 10,
+            "uploadBytes": 399420
+          },
+          {
+            "cursor": 12366,
+            "boundary": 1042,
+            "gpuNs": 12193272,
+            "drawBatches": 5,
+            "uploadBytes": 539896
+          },
+          {
+            "cursor": 12366,
+            "boundary": 1043,
+            "gpuNs": 9497332,
+            "drawBatches": 10,
+            "uploadBytes": 404628
+          },
+          {
+            "cursor": 12367,
+            "boundary": 1041,
+            "gpuNs": 153140,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12367,
+            "boundary": 1043,
+            "gpuNs": 10009636,
+            "drawBatches": 12,
+            "uploadBytes": 410288
+          },
+          {
+            "cursor": 12367,
+            "boundary": 1042,
+            "gpuNs": 12577864,
+            "drawBatches": 5,
+            "uploadBytes": 543988
+          },
+          {
+            "cursor": 12368,
+            "boundary": 1041,
+            "gpuNs": 153296,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12368,
+            "boundary": 1042,
+            "gpuNs": 12716704,
+            "drawBatches": 5,
+            "uploadBytes": 547832
+          },
+          {
+            "cursor": 12368,
+            "boundary": 1043,
+            "gpuNs": 10466924,
+            "drawBatches": 12,
+            "uploadBytes": 415116
+          },
+          {
+            "cursor": 12369,
+            "boundary": 1041,
+            "gpuNs": 155168,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12369,
+            "boundary": 1042,
+            "gpuNs": 13325884,
+            "drawBatches": 5,
+            "uploadBytes": 549940
+          },
+          {
+            "cursor": 12369,
+            "boundary": 1043,
+            "gpuNs": 10807004,
+            "drawBatches": 12,
+            "uploadBytes": 413972
+          },
+          {
+            "cursor": 12370,
+            "boundary": 1041,
+            "gpuNs": 154284,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12370,
+            "boundary": 1042,
+            "gpuNs": 14094288,
+            "drawBatches": 5,
+            "uploadBytes": 550932
+          },
+          {
+            "cursor": 12370,
+            "boundary": 1043,
+            "gpuNs": 11160864,
+            "drawBatches": 12,
+            "uploadBytes": 414548
+          },
+          {
+            "cursor": 12371,
+            "boundary": 1041,
+            "gpuNs": 153088,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12371,
+            "boundary": 1042,
+            "gpuNs": 14027104,
+            "drawBatches": 5,
+            "uploadBytes": 551428
+          },
+          {
+            "cursor": 12371,
+            "boundary": 1043,
+            "gpuNs": 11462256,
+            "drawBatches": 13,
+            "uploadBytes": 415088
+          },
+          {
+            "cursor": 12372,
+            "boundary": 1041,
+            "gpuNs": 153296,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12372,
+            "boundary": 1042,
+            "gpuNs": 14373632,
+            "drawBatches": 5,
+            "uploadBytes": 552048
+          },
+          {
+            "cursor": 12372,
+            "boundary": 1043,
+            "gpuNs": 11802440,
+            "drawBatches": 13,
+            "uploadBytes": 415460
+          },
+          {
+            "cursor": 12373,
+            "boundary": 1041,
+            "gpuNs": 158600,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12373,
+            "boundary": 1042,
+            "gpuNs": 14751412,
+            "drawBatches": 5,
+            "uploadBytes": 552668
+          },
+          {
+            "cursor": 12373,
+            "boundary": 1043,
+            "gpuNs": 12263992,
+            "drawBatches": 13,
+            "uploadBytes": 415752
+          },
+          {
+            "cursor": 12374,
+            "boundary": 1041,
+            "gpuNs": 152984,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12374,
+            "boundary": 1042,
+            "gpuNs": 12513800,
+            "drawBatches": 4,
+            "uploadBytes": 468472
+          },
+          {
+            "cursor": 12374,
+            "boundary": 1043,
+            "gpuNs": 10861708,
+            "drawBatches": 12,
+            "uploadBytes": 368960
+          },
+          {
+            "cursor": 12375,
+            "boundary": 1041,
+            "gpuNs": 153920,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12375,
+            "boundary": 1042,
+            "gpuNs": 11583260,
+            "drawBatches": 4,
+            "uploadBytes": 427676
+          },
+          {
+            "cursor": 12375,
+            "boundary": 1043,
+            "gpuNs": 10320336,
+            "drawBatches": 12,
+            "uploadBytes": 347588
+          },
+          {
+            "cursor": 12376,
+            "boundary": 1041,
+            "gpuNs": 153608,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12376,
+            "boundary": 1042,
+            "gpuNs": 10352004,
+            "drawBatches": 4,
+            "uploadBytes": 389236
+          },
+          {
+            "cursor": 12376,
+            "boundary": 1043,
+            "gpuNs": 9726184,
+            "drawBatches": 11,
+            "uploadBytes": 320148
+          },
+          {
+            "cursor": 12377,
+            "boundary": 1041,
+            "gpuNs": 154076,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12377,
+            "boundary": 1042,
+            "gpuNs": 9473516,
+            "drawBatches": 3,
+            "uploadBytes": 341000
+          },
+          {
+            "cursor": 12377,
+            "boundary": 1043,
+            "gpuNs": 8961368,
+            "drawBatches": 11,
+            "uploadBytes": 289520
+          },
+          {
+            "cursor": 12378,
+            "boundary": 1041,
+            "gpuNs": 157404,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12378,
+            "boundary": 1042,
+            "gpuNs": 7985328,
+            "drawBatches": 3,
+            "uploadBytes": 285324
+          },
+          {
+            "cursor": 12378,
+            "boundary": 1043,
+            "gpuNs": 8317088,
+            "drawBatches": 11,
+            "uploadBytes": 252940
+          },
+          {
+            "cursor": 12379,
+            "boundary": 1041,
+            "gpuNs": 155376,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12379,
+            "boundary": 1042,
+            "gpuNs": 6352112,
+            "drawBatches": 2,
+            "uploadBytes": 226920
+          },
+          {
+            "cursor": 12379,
+            "boundary": 1043,
+            "gpuNs": 6651528,
+            "drawBatches": 10,
+            "uploadBytes": 211028
+          },
+          {
+            "cursor": 12380,
+            "boundary": 1041,
+            "gpuNs": 150436,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12380,
+            "boundary": 1042,
+            "gpuNs": 4535232,
+            "drawBatches": 2,
+            "uploadBytes": 164176
+          },
+          {
+            "cursor": 12380,
+            "boundary": 1043,
+            "gpuNs": 5252572,
+            "drawBatches": 9,
+            "uploadBytes": 166196
+          },
+          {
+            "cursor": 12381,
+            "boundary": 1041,
+            "gpuNs": 151372,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12382,
+            "boundary": 1041,
+            "gpuNs": 148876,
+            "drawBatches": 1,
+            "uploadBytes": 168
+          },
+          {
+            "cursor": 12381,
+            "boundary": 1042,
+            "gpuNs": 3832608,
+            "drawBatches": 2,
+            "uploadBytes": 139252
+          },
+          {
+            "cursor": 12381,
+            "boundary": 1043,
+            "gpuNs": 4388436,
+            "drawBatches": 8,
+            "uploadBytes": 140596
+          },
+          {
+            "cursor": 12382,
+            "boundary": 1042,
+            "gpuNs": 3139136,
+            "drawBatches": 1,
+            "uploadBytes": 112716
+          },
+          {
+            "cursor": 12382,
+            "boundary": 1043,
+            "gpuNs": 3608748,
+            "drawBatches": 8,
+            "uploadBytes": 114060
+          }
+        ]
+      }
+    ]
+  },
+  "captureReadback": {
+    "width": 1280,
+    "height": 960,
+    "samples": [
+      {
+        "cursor": 12364,
+        "rgbaBytes": 4915200,
+        "before": "bf4e5c01bbcafd3cae35e3628c4f850026e9599be2661087b07531c88a082f10",
+        "baselineRepeat": "8522d92f376290c9489f73e5427f0fc57557778026b93786183365899c6015fe",
+        "indexed": "858d0d20a335a0ca089927884f45c1eea6cefaea4bae280d8b6e3c9fea76d441",
+        "changedBytesInBaselineRepeat": 9497,
+        "changedBytesWithIndexed": 8809
+      },
+      {
+        "cursor": 12368,
+        "rgbaBytes": 4915200,
+        "before": "911f69873fbd03b0bbba4a3bf4353d094be133ee5338f33bac3cbbf4e22fa520",
+        "baselineRepeat": "4f05cab8b32ddaaffe1356974427b57ddff560822b2c6836fc3b3abdd460a777",
+        "indexed": "94d5ee3cf850a0ea74a5f420b199239448a6b0e1451e60ca409764d11a3d1113",
+        "changedBytesInBaselineRepeat": 6045,
+        "changedBytesWithIndexed": 5639
+      },
+      {
+        "cursor": 12373,
+        "rgbaBytes": 4915200,
+        "before": "d024e22b8d5bf10940d7044ca4c9c755cbc95f5d37af4be18e4cffbaf2adbb33",
+        "baselineRepeat": "204b29825fc00b663f181a97df009de31b4d77ededadba2d24f817c286e86468",
+        "indexed": "fc8be240b9554b2d86f9f5051971142c5c80daf782884c485a78d41ceabb92bb",
+        "changedBytesInBaselineRepeat": 7644,
+        "changedBytesWithIndexed": 7240
+      },
+      {
+        "cursor": 12378,
+        "rgbaBytes": 4915200,
+        "before": "fd3f0605a570b1420921aa3d1e17dc2d351155c55f8bb73e4e34c0fe82827b9b",
+        "baselineRepeat": "b57dbe4a5a6a54baaace8637b8535ea1afab66349214b46e4bbbafccc3267fbb",
+        "indexed": "1ef99f808f086e7bd983a2817fee5c52a93fbbac58e369fe72490a5a3e889ca0",
+        "changedBytesInBaselineRepeat": 12877,
+        "changedBytesWithIndexed": 12499
+      },
+      {
+        "cursor": 12419,
+        "rgbaBytes": 4915200,
+        "before": "8ad616153540cd9cf054c47514e372e9caf89b598e0ede848c6d4dd44774ee9c",
+        "baselineRepeat": "0211ac9df760bc0e05b8be7fd909b77a3f24a9dd2db42907f02c02f758ceca3e",
+        "indexed": "e9fdfead0d7d26a871c9c24c7d4a59559a6ed9987ea0fad026f57520d4bbca5f",
+        "changedBytesInBaselineRepeat": 12789,
+        "changedBytesWithIndexed": 12545
+      },
+      {
+        "cursor": 2500,
+        "rgbaBytes": 4915200,
+        "before": "2400043df0212552ce5110afed83660885961918c1671d7c8fb40c9d4ff2581c",
+        "baselineRepeat": "c4c37565ad668af31ead22d91795a024a5bcd5eca38ef707dc2e510be6d95f9c",
+        "indexed": "319a0ddb8741a3244563cc3d23415a2de1846f6156fde422c35f650d5da9a4f8",
+        "changedBytesInBaselineRepeat": 4866,
+        "changedBytesWithIndexed": 4440
+      }
+    ]
+  },
+  "indexedQuadCheck": {
+    "executableSha256": "a511b66b3762b708eed1f7c4777925423b43c2fafd6cb2bc090891f34740d0a4",
+    "results": [
+      "TH14_QUADS 640x480 count=16 rgba_exact=1 vertex_index_upload=2688/1984",
+      "TH14_QUADS 640x480 count=1024 rgba_exact=1 vertex_index_upload=172032/126976",
+      "TH14_QUADS 640x480 count=1377 rgba_exact=1 vertex_index_upload=231336/170748",
+      "TH14_QUADS 1280x960 count=16 rgba_exact=1 vertex_index_upload=2688/1984",
+      "TH14_QUADS 1280x960 count=1024 rgba_exact=1 vertex_index_upload=172032/126976",
+      "TH14_QUADS 1280x960 count=1377 rgba_exact=1 vertex_index_upload=231336/170748"
+    ]
+  },
+  "resolutionOnlyProbe": {
+    "run": "d3d11-swap0-640",
+    "exitCode": 0,
+    "logSha256": "688c9aa7e1f88b009b04956021ca46019ba3e61330561806c9ae2113fe82a7e6",
+    "binarySha256": "df3db7eca1df5260297396459adb115bbba1dbe50f5eb9e2c53ae0506bc0292b",
+    "contextOnly": false,
+    "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445) refresh=165.000",
+    "interval": {
+      "requested": 0,
+      "accepted": 1,
+      "actual": 0
+    },
+    "traceSha256": "f011c6f13afe98bb0d67f9ee7dd5b5a5e42583c5f71f506c7e613de0a42e20bd",
+    "terminalConsumedCursor": 12420,
+    "lastSampleScore": 256359370,
+    "matchedActiveInputCursors": 12059,
+    "pacedFrames": {
+      "samples": 180,
+      "overruns": 0,
+      "p99Ms": 14.0452,
+      "longestOverrun": [],
+      "maxMs": 16.342,
+      "meanMs": 3.2389844444444447,
+      "throughputFps": 59.999978547493704
+    },
+    "repeatSlowSpan": {
+      "samples": 18,
+      "overruns": 0,
+      "p99Ms": 14.0452,
+      "longestOverrun": [],
+      "maxMs": 14.0452,
+      "meanMs": 7.672166666666666,
+      "throughputFps": 60.000028235307404
+    },
+    "worstPacedFrame": {
+      "stage": 4,
+      "cursor": 12391,
+      "score": 256359120,
+      "elapsed_ns": 33686734100,
+      "work_ns": 16342000,
+      "active_gameplay": 1,
+      "update_draw_ns": 15110800,
+      "present_ns": 981200,
+      "audio_ns": 1800
+    },
+    "worstLoggedPresentAcrossAllPhases": {
+      "blitNs": 1920000,
+      "swapNs": 13335500
+    },
+    "gpuTimer": {
+      "sampled": 180,
+      "skipped": 0,
+      "disjoint": 0
+    },
+    "focusedGpuFrames": [
+      {
+        "stage": 4,
+        "cursor": 12365,
+        "score": 256358870,
+        "elapsed_ns": 33253366200,
+        "work_ns": 6525700,
+        "active_gameplay": 1,
+        "update_draw_ns": 5758200,
+        "present_ns": 673500,
+        "audio_ns": 1900,
+        "gpuRenderNs": 6936822
+      },
+      {
+        "stage": 4,
+        "cursor": 12366,
+        "score": 256358870,
+        "elapsed_ns": 33270032500,
+        "work_ns": 6322500,
+        "active_gameplay": 1,
+        "update_draw_ns": 5848000,
+        "present_ns": 404400,
+        "audio_ns": 1700,
+        "gpuRenderNs": 7112864
+      },
+      {
+        "stage": 4,
+        "cursor": 12367,
+        "score": 256358890,
+        "elapsed_ns": 33286699000,
+        "work_ns": 6846100,
+        "active_gameplay": 1,
+        "update_draw_ns": 5884900,
+        "present_ns": 803900,
+        "audio_ns": 1400,
+        "gpuRenderNs": 7471822
+      },
+      {
+        "stage": 4,
+        "cursor": 12368,
+        "score": 256358900,
+        "elapsed_ns": 33303366100,
+        "work_ns": 6921000,
+        "active_gameplay": 1,
+        "update_draw_ns": 4871800,
+        "present_ns": 1083400,
+        "audio_ns": 881900,
+        "gpuRenderNs": 7465260
+      },
+      {
+        "stage": 4,
+        "cursor": 12369,
+        "score": 256358900,
+        "elapsed_ns": 33320032600,
+        "work_ns": 6158000,
+        "active_gameplay": 1,
+        "update_draw_ns": 5033300,
+        "present_ns": 1028100,
+        "audio_ns": 1800,
+        "gpuRenderNs": 7591770
+      },
+      {
+        "stage": 4,
+        "cursor": 12370,
+        "score": 256358920,
+        "elapsed_ns": 33336699100,
+        "work_ns": 9400400,
+        "active_gameplay": 1,
+        "update_draw_ns": 8337000,
+        "present_ns": 962700,
+        "audio_ns": 3200,
+        "gpuRenderNs": 7757916
+      },
+      {
+        "stage": 4,
+        "cursor": 12371,
+        "score": 256358920,
+        "elapsed_ns": 33353367000,
+        "work_ns": 14045200,
+        "active_gameplay": 1,
+        "update_draw_ns": 13122400,
+        "present_ns": 837900,
+        "audio_ns": 1500,
+        "gpuRenderNs": 7905208
+      },
+      {
+        "stage": 4,
+        "cursor": 12372,
+        "score": 256358930,
+        "elapsed_ns": 33370031900,
+        "work_ns": 6749200,
+        "active_gameplay": 1,
+        "update_draw_ns": 5885900,
+        "present_ns": 806700,
+        "audio_ns": 1700,
+        "gpuRenderNs": 8054583
+      },
+      {
+        "stage": 4,
+        "cursor": 12373,
+        "score": 256358940,
+        "elapsed_ns": 33386700300,
+        "work_ns": 7649000,
+        "active_gameplay": 1,
+        "update_draw_ns": 6999600,
+        "present_ns": 389800,
+        "audio_ns": 1300,
+        "gpuRenderNs": 8222083
+      },
+      {
+        "stage": 4,
+        "cursor": 12374,
+        "score": 256358940,
+        "elapsed_ns": 33403365600,
+        "work_ns": 10037300,
+        "active_gameplay": 1,
+        "update_draw_ns": 9524200,
+        "present_ns": 447500,
+        "audio_ns": 1700,
+        "gpuRenderNs": 7341718
+      },
+      {
+        "stage": 4,
+        "cursor": 12375,
+        "score": 256358960,
+        "elapsed_ns": 33420032000,
+        "work_ns": 5754300,
+        "active_gameplay": 1,
+        "update_draw_ns": 4870600,
+        "present_ns": 843000,
+        "audio_ns": 1100,
+        "gpuRenderNs": 6946718
+      },
+      {
+        "stage": 4,
+        "cursor": 12376,
+        "score": 256358970,
+        "elapsed_ns": 33436700200,
+        "work_ns": 12532700,
+        "active_gameplay": 1,
+        "update_draw_ns": 11560000,
+        "present_ns": 735100,
+        "audio_ns": 1100,
+        "gpuRenderNs": 6564270
+      },
+      {
+        "stage": 4,
+        "cursor": 12377,
+        "score": 256358970,
+        "elapsed_ns": 33453365400,
+        "work_ns": 5227900,
+        "active_gameplay": 1,
+        "update_draw_ns": 4185300,
+        "present_ns": 1006600,
+        "audio_ns": 3200,
+        "gpuRenderNs": 6063125
+      },
+      {
+        "stage": 4,
+        "cursor": 12378,
+        "score": 256358970,
+        "elapsed_ns": 33470034100,
+        "work_ns": 12493500,
+        "active_gameplay": 1,
+        "update_draw_ns": 11597500,
+        "present_ns": 688400,
+        "audio_ns": 1000,
+        "gpuRenderNs": 5419635
+      },
+      {
+        "stage": 4,
+        "cursor": 12379,
+        "score": 256358990,
+        "elapsed_ns": 33486731900,
+        "work_ns": 3783500,
+        "active_gameplay": 1,
+        "update_draw_ns": 3375300,
+        "present_ns": 367000,
+        "audio_ns": 1000,
+        "gpuRenderNs": 4690729
+      },
+      {
+        "stage": 4,
+        "cursor": 12380,
+        "score": 256358990,
+        "elapsed_ns": 33503366800,
+        "work_ns": 10813700,
+        "active_gameplay": 1,
+        "update_draw_ns": 10107500,
+        "present_ns": 431800,
+        "audio_ns": 1000,
+        "gpuRenderNs": 3924114
+      },
+      {
+        "stage": 4,
+        "cursor": 12381,
+        "score": 256359020,
+        "elapsed_ns": 33520032300,
+        "work_ns": 3612600,
+        "active_gameplay": 1,
+        "update_draw_ns": 3038500,
+        "present_ns": 423500,
+        "audio_ns": 1100,
+        "gpuRenderNs": 3569427
+      },
+      {
+        "stage": 4,
+        "cursor": 12382,
+        "score": 256359030,
+        "elapsed_ns": 33536699400,
+        "work_ns": 3226400,
+        "active_gameplay": 1,
+        "update_draw_ns": 2780600,
+        "present_ns": 357500,
+        "audio_ns": 800,
+        "gpuRenderNs": 3195104
+      }
+    ]
+  },
+  "releaseValidation": {
+    "stage4Window": {
+      "run": "stage4",
+      "displayMode": 3,
+      "replaySha256": "d1bf61e0f4d88813218449b1c53578effa318ad532f210ff26e0b51664b0554b",
+      "executableSha256": "2cdb277e79022feaafe2dbbc99bf01db18289993291402e5be5db1cdb674598f",
+      "traceSha256": "662136ee0b26fe138d5cb2a2a113df9d419f187f41d285662bf983dcb60e3f8c",
+      "baselineTraceSha256": "41b4699a9f28f05f992f27ffa56b4ccdd9d7f9a7b634aa4238b0b0a10a895c28",
+      "matchingActiveCursors": 12059,
+      "exitCode": 0,
+      "gameplayWork": {
+        "frames": 12059,
+        "atOrAbove16_67": 82,
+        "p99Ms": 14.8216,
+        "maxMs": 39.6749,
+        "meanMs": 2.7165784725101583,
+        "longestConsecutiveAtOrAbove": 2
+      },
+      "sizeInPixels": [
+        640,
+        480
+      ],
+      "pacedAt60Hz": {
+        "frames": 180,
+        "atOrAbove16_67": 0,
+        "p99Ms": 8.2806,
+        "maxMs": 8.5629,
+        "meanMs": 2.6789616666666665,
+        "longestConsecutiveAtOrAbove": 0
+      },
+      "originalSlowSpanAt60Hz": {
+        "frames": 18,
+        "atOrAbove16_67": 0,
+        "p99Ms": 6.2381,
+        "maxMs": 6.2381,
+        "meanMs": 4.322938888888888,
+        "longestConsecutiveAtOrAbove": 0
+      }
+    },
+    "replays": [
+      {
+        "run": "extra",
+        "displayMode": 3,
+        "replaySha256": "c1d9a346d5388e7cbc9ed84242f85ce45f4731e88161482e6645088265735652",
+        "executableSha256": "8ce309983221e458f4d0560e16550fecd773cb715f14e8c9d8afd1a48c2ea508",
+        "traceSha256": "bf40bcbfc109150353f2038aa153dd55f1da8f9203d3b479f9dc1d19a95b696a",
+        "baselineTraceSha256": "7c45219b0c1b747087ba2ba3384785e109d38a565b15046a49d0ed0034b62577",
+        "matchingActiveCursors": 40075,
+        "exitCode": 0,
+        "gameplayWork": {
+          "frames": 40075,
+          "atOrAbove16_67": 90,
+          "p99Ms": 12.3628,
+          "maxMs": 34.4512,
+          "meanMs": 2.51827182283219,
+          "longestConsecutiveAtOrAbove": 2
+        },
+        "finished": {
+          "score": 772433890,
+          "consumedFrames": 41000
+        }
+      },
+      {
+        "run": "demo2",
+        "displayMode": 5,
+        "replaySha256": "2fc20b3a257762c21246126ede18736d7ec8c9980edb48f16af0a3b2b0778b8c",
+        "executableSha256": "8ce309983221e458f4d0560e16550fecd773cb715f14e8c9d8afd1a48c2ea508",
+        "traceSha256": "d5ce7a21dcaa8442adc55535e348992c7db4cf38987076c4037500c2ebf9380c",
+        "baselineTraceSha256": "7c4389e2d0fa8812ffea9a62ba0c5a0377431388c30acd047b0e366de3a4ac34",
+        "matchingActiveCursors": 5582,
+        "exitCode": 0,
+        "gameplayWork": {
+          "frames": 5582,
+          "atOrAbove16_67": 5,
+          "p99Ms": 10.6766,
+          "maxMs": 22.7193,
+          "meanMs": 3.1509152454317446,
+          "longestConsecutiveAtOrAbove": 1
+        },
+        "finished": {
+          "score": 2347260,
+          "consumedFrames": 5772
+        }
+      }
+    ],
+    "rooms": [
+      {
+        "variant": "delay",
+        "seed": 7574,
+        "renderer": "Intel UHD, ANGLE Direct3D 11",
+        "route": "Local room RTC",
+        "settings": {
+          "challenge": true,
+          "keepBullets": true,
+          "automaticDelay": false,
+          "difficulty": 2
+        },
+        "executableSha256": "dc630fbc3073268e6eca3f559e8927491253963bc53e55c01522ea612e0e0da4",
+        "players": [
+          1440,
+          1440,
+          1440
+        ],
+        "spectator": {
+          "pausedAt": 867,
+          "seek": 567,
+          "liveAt": 1229
+        },
+        "playerFramesAfterSpectatorLeft": [
+          120,
+          120,
+          120
+        ],
+        "hostReturnedOnPeerExit": true,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "replayArchives": {
+          "0": {
+            "bytes": 59336,
+            "frames": 1646,
+            "sha256": "cf08617977357b9135f432c0f15b73c35d30bd8fe2f5630675aca32e79969354"
+          },
+          "1": {
+            "bytes": 59372,
+            "frames": 1647,
+            "sha256": "98c3e4b521effcd575b1614930b683eac18e27ce6709d7aa41f1e07e89d91bd4"
+          },
+          "2": {
+            "bytes": 59372,
+            "frames": 1647,
+            "sha256": "fe0ce81b64afde074a73e07e963f59582c5dc5690134d278cfdd95bfc1f1d174"
+          }
+        },
+        "timings": [
+          {
+            "role": "player",
+            "seat": 0,
+            "count": 1646,
+            "overBudget": 1,
+            "maxConsecutiveOverBudget": 1,
+            "longestRowsAndFinalCursor": [
+              898,
+              898,
+              855
+            ],
+            "p50Ms": 2.116,
+            "p99Ms": 8.785,
+            "maxMs": 11167.073,
+            "worstRow": {
+              "stage": 1,
+              "cursor": 0,
+              "score": 1500,
+              "elapsed_ns": 21699139700,
+              "work_ns": 11167073100,
+              "active_gameplay": 1,
+              "update_draw_ns": 1341200,
+              "present_ns": 11164904400,
+              "audio_ns": 825100,
+              "room_frame": 855,
+              "confirmed": 855,
+              "corrections": 0,
+              "resimulated": 0
+            },
+            "playCorrections": 0,
+            "resimulated": 0,
+            "simulationFps": 42.62703277759792
+          },
+          {
+            "role": "player",
+            "seat": 1,
+            "count": 1649,
+            "overBudget": 1,
+            "maxConsecutiveOverBudget": 1,
+            "longestRowsAndFinalCursor": [
+              912,
+              912,
+              857
+            ],
+            "p50Ms": 2.135,
+            "p99Ms": 10.133,
+            "maxMs": 11145.558,
+            "worstRow": {
+              "stage": 1,
+              "cursor": 0,
+              "score": 1500,
+              "elapsed_ns": 22124923000,
+              "work_ns": 11145558000,
+              "active_gameplay": 1,
+              "update_draw_ns": 1800400,
+              "present_ns": 11142984900,
+              "audio_ns": 768000,
+              "room_frame": 857,
+              "confirmed": 857,
+              "corrections": 0,
+              "resimulated": 0
+            },
+            "playCorrections": 0,
+            "resimulated": 0,
+            "simulationFps": 42.62148144999254
+          },
+          {
+            "role": "player",
+            "seat": 2,
+            "count": 1649,
+            "overBudget": 1,
+            "maxConsecutiveOverBudget": 1,
+            "longestRowsAndFinalCursor": [
+              868,
+              868,
+              857
+            ],
+            "p50Ms": 2.221,
+            "p99Ms": 8.99,
+            "maxMs": 11169.317,
+            "worstRow": {
+              "stage": 1,
+              "cursor": 0,
+              "score": 1500,
+              "elapsed_ns": 21009351800,
+              "work_ns": 11169316900,
+              "active_gameplay": 1,
+              "update_draw_ns": 5625900,
+              "present_ns": 11162943600,
+              "audio_ns": 743400,
+              "room_frame": 857,
+              "confirmed": 857,
+              "corrections": 0,
+              "resimulated": 0
+            },
+            "playCorrections": 0,
+            "resimulated": 0,
+            "simulationFps": 42.59525994872111
+          },
+          {
+            "role": "spectator",
+            "seat": null,
+            "count": 275,
+            "overBudget": 0,
+            "maxConsecutiveOverBudget": 0,
+            "longestRowsAndFinalCursor": [],
+            "p50Ms": 2.162,
+            "p99Ms": 8.191,
+            "maxMs": 10.641,
+            "worstRow": {
+              "stage": 1,
+              "cursor": 0,
+              "score": 5490,
+              "elapsed_ns": 41091416700,
+              "work_ns": 10641100,
+              "active_gameplay": 1,
+              "update_draw_ns": 5825400,
+              "present_ns": 990400,
+              "audio_ns": 3819600,
+              "room_frame": 1273,
+              "confirmed": 0,
+              "corrections": 0,
+              "resimulated": 0
+            },
+            "playCorrections": 0,
+            "resimulated": 0
+          }
+        ],
+        "displayModes": [
+          3,
+          3,
+          3,
+          3
+        ]
+      },
+      {
+        "variant": "rollback",
+        "seed": 9772,
+        "renderer": "Intel UHD, ANGLE Direct3D 11",
+        "route": "Local room RTC",
+        "settings": {
+          "challenge": false,
+          "keepBullets": false,
+          "automaticDelay": false,
+          "difficulty": 1
+        },
+        "executableSha256": "dc630fbc3073268e6eca3f559e8927491253963bc53e55c01522ea612e0e0da4",
+        "players": [
+          1080,
+          1080
+        ],
+        "spectator": {
+          "pausedAt": 483,
+          "seek": 183,
+          "liveAt": 795
+        },
+        "playerFramesAfterSpectatorLeft": [
+          120,
+          120
+        ],
+        "hostReturnedOnPeerExit": true,
+        "exitCodes": [
+          0,
+          0,
+          0
+        ],
+        "replayArchives": {
+          "0": {
+            "bytes": 30272,
+            "frames": 1258,
+            "sha256": "42ba83c8c1004b4acce144e86fa899568a8f39436b855b6d1b83c9d0d59f7e64"
+          },
+          "1": {
+            "bytes": 30296,
+            "frames": 1259,
+            "sha256": "2d500bc2228652e16804229d870c3ccb3bd1ea81b7face965dda20aec17f7cb5"
+          }
+        },
+        "timings": [
+          {
+            "role": "player",
+            "seat": 0,
+            "count": 1258,
+            "overBudget": 0,
+            "maxConsecutiveOverBudget": 0,
+            "longestRowsAndFinalCursor": [],
+            "p50Ms": 1.715,
+            "p99Ms": 6.938,
+            "maxMs": 12.857,
+            "worstRow": {
+              "stage": 1,
+              "cursor": 0,
+              "score": 1210,
+              "elapsed_ns": 15380567600,
+              "work_ns": 12856500,
+              "active_gameplay": 1,
+              "update_draw_ns": 7931900,
+              "present_ns": 1128400,
+              "audio_ns": 3791700,
+              "room_frame": 522,
+              "confirmed": 522,
+              "corrections": 0,
+              "resimulated": 0
+            },
+            "playCorrections": 0,
+            "resimulated": 0,
+            "simulationFps": 59.95226215207294
+          },
+          {
+            "role": "player",
+            "seat": 1,
+            "count": 1258,
+            "overBudget": 0,
+            "maxConsecutiveOverBudget": 0,
+            "longestRowsAndFinalCursor": [],
+            "p50Ms": 1.661,
+            "p99Ms": 7.745,
+            "maxMs": 13.333,
+            "worstRow": {
+              "stage": 1,
+              "cursor": 0,
+              "score": 1180,
+              "elapsed_ns": 15435858500,
+              "work_ns": 13332800,
+              "active_gameplay": 1,
+              "update_draw_ns": 7273500,
+              "present_ns": 1549800,
+              "audio_ns": 4504500,
+              "room_frame": 506,
+              "confirmed": 506,
+              "corrections": 0,
+              "resimulated": 0
+            },
+            "playCorrections": 0,
+            "resimulated": 0,
+            "simulationFps": 59.99999885441529
+          },
+          {
+            "role": "spectator",
+            "seat": null,
+            "count": 471,
+            "overBudget": 0,
+            "maxConsecutiveOverBudget": 0,
+            "longestRowsAndFinalCursor": [],
+            "p50Ms": 1.903,
+            "p99Ms": 8.259,
+            "maxMs": 11.745,
+            "worstRow": {
+              "stage": 1,
+              "cursor": 0,
+              "score": 750,
+              "elapsed_ns": 16331517100,
+              "work_ns": 11744500,
+              "active_gameplay": 1,
+              "update_draw_ns": 4936400,
+              "present_ns": 1495200,
+              "audio_ns": 5309200,
+              "room_frame": 463,
+              "confirmed": 0,
+              "corrections": 0,
+              "resimulated": 0
+            },
+            "playCorrections": 0,
+            "resimulated": 0
+          }
+        ],
+        "displayModes": [
+          3,
+          3,
+          3
+        ]
+      },
+      {
+        "variant": "delay-repeat",
+        "seed": 7574,
+        "renderer": "Intel UHD, ANGLE Direct3D 11",
+        "route": "Local room RTC",
+        "settings": {
+          "challenge": true,
+          "keepBullets": true,
+          "automaticDelay": false,
+          "difficulty": 2
+        },
+        "executableSha256": "dc630fbc3073268e6eca3f559e8927491253963bc53e55c01522ea612e0e0da4",
+        "players": [
+          1080,
+          1080,
+          1080
+        ],
+        "spectator": {
+          "pausedAt": 439,
+          "seek": 139,
+          "liveAt": 826
+        },
+        "playerFramesAfterSpectatorLeft": [
+          120,
+          120,
+          120
+        ],
+        "hostReturnedOnPeerExit": true,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "replayArchives": {
+          "0": {
+            "bytes": 47852,
+            "frames": 1327,
+            "sha256": "797a27f5b6c8ff6c140930b7a98cae7d58011a3bfd9e7bed7ec64a0e0938b73a"
+          },
+          "1": {
+            "bytes": 47888,
+            "frames": 1328,
+            "sha256": "18d1eb4674bf391464edb6fdbac6d325b82733a7ebeddd3c978836765f4f6eac"
+          },
+          "2": {
+            "bytes": 47888,
+            "frames": 1328,
+            "sha256": "5db6f55b9aabcc016ffac58ed5c3e75b376fdd728a231475e0a5752914d7a22b"
+          }
+        },
+        "timings": [
+          {
+            "role": "player",
+            "seat": 0,
+            "count": 1328,
+            "overBudget": 0,
+            "maxConsecutiveOverBudget": 0,
+            "longestRowsAndFinalCursor": [],
+            "p50Ms": 1.915,
+            "p99Ms": 7.533,
+            "maxMs": 10.178,
+            "worstRow": {
+              "stage": 1,
+              "cursor": 0,
+              "score": 0,
+              "elapsed_ns": 10656002300,
+              "work_ns": 10178100,
+              "active_gameplay": 1,
+              "update_draw_ns": 5168400,
+              "present_ns": 1509700,
+              "audio_ns": 3494900,
+              "room_frame": 229,
+              "confirmed": 229,
+              "corrections": 0,
+              "resimulated": 0
+            },
+            "playCorrections": 0,
+            "resimulated": 0,
+            "simulationFps": 59.9095700985105
+          },
+          {
+            "role": "player",
+            "seat": 1,
+            "count": 1328,
+            "overBudget": 0,
+            "maxConsecutiveOverBudget": 0,
+            "longestRowsAndFinalCursor": [],
+            "p50Ms": 1.994,
+            "p99Ms": 8.987,
+            "maxMs": 14.67,
+            "worstRow": {
+              "stage": 1,
+              "cursor": 0,
+              "score": 90,
+              "elapsed_ns": 11661175400,
+              "work_ns": 14670300,
+              "active_gameplay": 1,
+              "update_draw_ns": 8154400,
+              "present_ns": 1107600,
+              "audio_ns": 5380700,
+              "room_frame": 284,
+              "confirmed": 284,
+              "corrections": 0,
+              "resimulated": 0
+            },
+            "playCorrections": 0,
+            "resimulated": 0,
+            "simulationFps": 59.95478134430204
+          },
+          {
+            "role": "player",
+            "seat": 2,
+            "count": 1327,
+            "overBudget": 0,
+            "maxConsecutiveOverBudget": 0,
+            "longestRowsAndFinalCursor": [],
+            "p50Ms": 2.122,
+            "p99Ms": 9.825,
+            "maxMs": 14.142,
+            "worstRow": {
+              "stage": 1,
+              "cursor": 0,
+              "score": 1740,
+              "elapsed_ns": 17661357300,
+              "work_ns": 14142300,
+              "active_gameplay": 1,
+              "update_draw_ns": 12234700,
+              "present_ns": 1114000,
+              "audio_ns": 790000,
+              "room_frame": 617,
+              "confirmed": 617,
+              "corrections": 0,
+              "resimulated": 0
+            },
+            "playCorrections": 0,
+            "resimulated": 0,
+            "simulationFps": 59.999995656108915
+          },
+          {
+            "role": "spectator",
+            "seat": null,
+            "count": 336,
+            "overBudget": 0,
+            "maxConsecutiveOverBudget": 0,
+            "longestRowsAndFinalCursor": [],
+            "p50Ms": 1.859,
+            "p99Ms": 6.162,
+            "maxMs": 8.036,
+            "worstRow": {
+              "stage": 1,
+              "cursor": 0,
+              "score": 570,
+              "elapsed_ns": 16543582800,
+              "work_ns": 8036400,
+              "active_gameplay": 1,
+              "update_draw_ns": 5631100,
+              "present_ns": 1676800,
+              "audio_ns": 726800,
+              "room_frame": 439,
+              "confirmed": 0,
+              "corrections": 0,
+              "resimulated": 0
+            },
+            "playCorrections": 0,
+            "resimulated": 0
+          }
+        ],
+        "displayModes": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "traceEvents": [
+          {
+            "event": "launch",
+            "name": "relay",
+            "at": 0
+          },
+          {
+            "event": "launch",
+            "name": "game-0",
+            "at": 199
+          },
+          {
+            "event": "launch",
+            "name": "game-1",
+            "at": 234
+          },
+          {
+            "event": "launch",
+            "name": "game-2",
+            "at": 291
+          },
+          {
+            "event": "launch",
+            "name": "game-3",
+            "at": 345
+          },
+          {
+            "event": "Drop",
+            "name": "game-0",
+            "at": 52664
+          },
+          {
+            "event": "Drop",
+            "name": "game-1",
+            "at": 52706
+          },
+          {
+            "event": "Drop",
+            "name": "game-2",
+            "at": 52760
+          },
+          {
+            "event": "frame",
+            "name": "game-1",
+            "frame": 120,
+            "at": 57843
+          },
+          {
+            "event": "frame",
+            "name": "game-2",
+            "frame": 120,
+            "at": 57850
+          },
+          {
+            "event": "frame",
+            "name": "game-0",
+            "frame": 1,
+            "at": 57855
+          },
+          {
+            "event": "Fire",
+            "name": "game-0",
+            "at": 57890
+          },
+          {
+            "event": "Fire",
+            "name": "game-1",
+            "at": 57956
+          },
+          {
+            "event": "Fire",
+            "name": "game-2",
+            "at": 58006
+          },
+          {
+            "event": "frame",
+            "name": "game-1",
+            "frame": 240,
+            "at": 59844
+          },
+          {
+            "event": "frame",
+            "name": "game-2",
+            "frame": 240,
+            "at": 59854
+          },
+          {
+            "event": "frame",
+            "name": "game-0",
+            "frame": 240,
+            "at": 59857
+          },
+          {
+            "event": "Drop",
+            "name": "game-3",
+            "at": 59949
+          },
+          {
+            "event": "frame",
+            "name": "game-1",
+            "frame": 360,
+            "at": 61845
+          },
+          {
+            "event": "frame",
+            "name": "game-2",
+            "frame": 360,
+            "at": 61856
+          },
+          {
+            "event": "frame",
+            "name": "game-0",
+            "frame": 360,
+            "at": 61858
+          },
+          {
+            "event": "frame",
+            "name": "game-3",
+            "frame": 128,
+            "at": 62143
+          },
+          {
+            "event": "frame",
+            "name": "game-3",
+            "frame": 254,
+            "at": 62208
+          },
+          {
+            "event": "frame",
+            "name": "game-1",
+            "frame": 480,
+            "at": 63847
+          },
+          {
+            "event": "frame",
+            "name": "game-2",
+            "frame": 480,
+            "at": 63853
+          },
+          {
+            "event": "frame",
+            "name": "game-0",
+            "frame": 480,
+            "at": 63861
+          },
+          {
+            "event": "F10",
+            "name": "game-3",
+            "at": 63884
+          },
+          {
+            "event": "frame",
+            "name": "game-1",
+            "frame": 600,
+            "at": 65847
+          },
+          {
+            "event": "frame",
+            "name": "game-2",
+            "frame": 600,
+            "at": 65852
+          },
+          {
+            "event": "frame",
+            "name": "game-0",
+            "frame": 600,
+            "at": 65859
+          },
+          {
+            "event": "F11",
+            "name": "game-3",
+            "at": 66375
+          },
+          {
+            "event": "frame",
+            "name": "game-1",
+            "frame": 720,
+            "at": 67844
+          },
+          {
+            "event": "frame",
+            "name": "game-2",
+            "frame": 720,
+            "at": 67851
+          },
+          {
+            "event": "frame",
+            "name": "game-0",
+            "frame": 72,
+            "at": 67857
+          },
+          {
+            "event": "F12",
+            "name": "game-3",
+            "at": 69126
+          },
+          {
+            "event": "frame",
+            "name": "game-1",
+            "frame": 840,
+            "at": 69845
+          },
+          {
+            "event": "frame",
+            "name": "game-2",
+            "frame": 840,
+            "at": 69858
+          },
+          {
+            "event": "frame",
+            "name": "game-0",
+            "frame": 840,
+            "at": 69859
+          },
+          {
+            "event": "frame",
+            "name": "game-3",
+            "frame": 500,
+            "at": 70706
+          },
+          {
+            "event": "frame",
+            "name": "game-3",
+            "frame": 630,
+            "at": 70791
+          },
+          {
+            "event": "frame",
+            "name": "game-3",
+            "frame": 771,
+            "at": 70873
+          },
+          {
+            "event": "F7",
+            "name": "game-0",
+            "at": 71554
+          },
+          {
+            "event": "frame",
+            "name": "game-1",
+            "frame": 960,
+            "at": 71844
+          },
+          {
+            "event": "frame",
+            "name": "game-2",
+            "frame": 960,
+            "at": 71851
+          },
+          {
+            "event": "frame",
+            "name": "game-0",
+            "frame": 960,
+            "at": 71857
+          },
+          {
+            "event": "frame",
+            "name": "game-3",
+            "frame": 891,
+            "at": 72602
+          },
+          {
+            "event": "F9",
+            "name": "game-3",
+            "at": 72652
+          },
+          {
+            "event": "return",
+            "name": "game-3",
+            "frame": null,
+            "at": 73656
+          },
+          {
+            "event": "frame",
+            "name": "game-2",
+            "frame": 1080,
+            "at": 73852
+          },
+          {
+            "event": "frame",
+            "name": "game-0",
+            "frame": 1080,
+            "at": 73857
+          },
+          {
+            "event": "Close",
+            "name": "game-3",
+            "at": 73858
+          },
+          {
+            "event": "frame",
+            "name": "game-1",
+            "frame": 1200,
+            "at": 75845
+          },
+          {
+            "event": "frame",
+            "name": "game-2",
+            "frame": 1200,
+            "at": 75853
+          },
+          {
+            "event": "Close",
+            "name": "game-2",
+            "at": 76183
+          },
+          {
+            "event": "frame",
+            "name": "game-1",
+            "frame": 1320,
+            "at": 77845
+          },
+          {
+            "event": "frame",
+            "name": "game-2",
+            "frame": 1320,
+            "at": 77852
+          },
+          {
+            "event": "return",
+            "name": "game-1",
+            "frame": null,
+            "at": 78030
+          },
+          {
+            "event": "return",
+            "name": "game-0",
+            "frame": null,
+            "at": 78063
+          },
+          {
+            "event": "Close",
+            "name": "game-0",
+            "at": 78467
+          },
+          {
+            "event": "Close",
+            "name": "game-1",
+            "at": 79776
+          }
+        ]
+      }
+    ]
+  }
+}

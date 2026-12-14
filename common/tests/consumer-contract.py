@@ -4,13 +4,8 @@
 from __future__ import annotations
 
 from pathlib import Path
-import os
-import subprocess
-
-
 COMMON = Path(__file__).resolve().parents[1]
-WORKSPACE = COMMON.parent
-COMMON_URL = "https://github.com/YomotsuHisami/eagler-common.git"
+PORTS = COMMON.parent / "ports"
 
 
 def read(path: Path) -> str:
@@ -22,43 +17,10 @@ def require(condition: bool, message: str) -> None:
         raise AssertionError(message)
 
 
-def git(root: Path, *args: str) -> str:
-    return subprocess.check_output(
-        ["git", *args], cwd=root, text=True, encoding="utf-8"
-    ).strip()
-
-
-def consumer_root(name: str) -> Path:
-    env_name = "EAGLER_" + name.split("-")[0].upper() + "_ROOT"
-    override = os.environ.get(env_name)
-    return Path(override).resolve() if override else WORKSPACE / name
-
-
 def check_consumer(name: str, source_var: str, magic: str, transport_tag: str) -> None:
-    root = consumer_root(name)
+    root = PORTS / name
     cmake = read(root / "CMakeLists.txt")
-    gitmodules = read(root / ".gitmodules")
-    submodule_path = root / "third_party" / "eagler-common"
-
-    require(
-        '[submodule "third_party/eagler-common"]' in gitmodules
-        and "path = third_party/eagler-common" in gitmodules
-        and f"url = {COMMON_URL}" in gitmodules,
-        f"{name}: canonical eagler-common submodule declaration is missing",
-    )
-    gitlink = git(root, "ls-files", "--stage", "third_party/eagler-common")
-    fields = gitlink.split()
-    require(
-        len(fields) >= 2 and fields[0] == "160000",
-        f"{name}: eagler-common is not recorded as a Git submodule gitlink",
-    )
-    require(submodule_path.is_dir(), f"{name}: eagler-common submodule is not checked out")
-    checkout = git(submodule_path, "rev-parse", "HEAD")
-    require(
-        fields[1] == checkout,
-        f"{name}: checked-out eagler-common revision does not match the pinned gitlink",
-    )
-
+    require(not (root / "third_party/eagler-common").exists(), f"{name}: duplicate common checkout")
     require(
         "include(\"${EAGLER_COMMON_ROOT}/cmake/EaglerCommon.cmake\")" in cmake,
         f"{name}: common CMake component is not loaded",
@@ -127,8 +89,8 @@ def check_consumer(name: str, source_var: str, magic: str, transport_tag: str) -
         f"{name}: RTC impairment testkit was copied back into the title repository",
     )
     require(
-        (submodule_path / "testkit/rtc-input-impairment.cjs").is_file(),
-        f"{name}: pinned common revision does not provide the shared RTC impairment testkit",
+        (COMMON / "testkit/rtc-input-impairment.cjs").is_file(),
+        f"{name}: common does not provide the shared RTC impairment testkit",
     )
     retired_paths = (
         "src/netplay/BrowserPeerTransport.hpp",
@@ -200,15 +162,15 @@ def main() -> None:
     for relative in (
         "CMakeLists.txt",
         "include/eagler/netplay/NetplayProtocol.hpp",
-        "src/netplay/NetplayProtocol.cpp",
+        "core/netplay/NetplayProtocol.cpp",
         "include/eagler/netplay/NetplayCore.hpp",
-        "src/netplay/NetplayCore.cpp",
+        "core/netplay/NetplayCore.cpp",
         "include/eagler/netplay/NetplaySession.hpp",
-        "src/netplay/NetplaySession.cpp",
+        "core/netplay/NetplaySession.cpp",
         "include/eagler/netplay/WebSocketTransport.hpp",
-        "src/netplay/WebSocketTransport.cpp",
+        "transport/websocket/WebSocketTransport.cpp",
         "include/eagler/netplay/BrowserPeerTransport.hpp",
-        "src/netplay/BrowserPeerTransport.cpp",
+        "platform/web/netplay/BrowserPeerTransport.cpp",
         "include/eagler/netplay/ConfirmedInputWatchdog.hpp",
         "include/eagler/netplay/DirectTouchEquivalence.hpp",
         "include/eagler/netplay/FrameAdvantageWindow.hpp",
@@ -216,7 +178,7 @@ def main() -> None:
         "include/eagler/netplay/FramePacingPolicy.hpp",
         "include/eagler/netplay/InputRepairBudget.hpp",
         "include/eagler/netplay/NetplayInput.hpp",
-        "src/netplay/NetplayInput.cpp",
+        "core/netplay/NetplayInput.cpp",
         "testkit/rtc-input-impairment.cjs",
         "cmake/EaglerCommon.cmake",
     ):
@@ -228,7 +190,7 @@ def main() -> None:
         "common netplay component target is missing",
     )
     require(
-        "add_library(eagler::browser_peer_transport ALIAS eagler_common_browser_peer_transport)" in common_cmake,
+        "eagler_netplay_library(browser_peer_transport platform/web/netplay/BrowserPeerTransport.cpp)" in common_cmake,
         "common browser peer transport component target is missing",
     )
     require(
@@ -236,8 +198,8 @@ def main() -> None:
         "common netplay input component target is missing",
     )
 
-    check_consumer("th06-eagler", "TH06_SOURCES", "6", "th06")
-    check_consumer("th07-eagler", "SOURCES", "7", "th07")
+    check_consumer("th06", "TH06_SOURCES", "6", "th06")
+    check_consumer("th07", "SOURCES", "7", "th07")
     print("eagler-common consumer contract: PASS (TH06/TH07 shared netplay authority)")
 
 

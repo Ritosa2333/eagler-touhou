@@ -1,3 +1,6 @@
+#if defined(TH_NATIVE_PLATFORM) && !defined(__EMSCRIPTEN__) && !defined(TH13_AUDIO_MIXER_ONLY)
+#define TH13_NATIVE_DEVICE_AUDIO
+#endif
 #if defined(__GNUC__)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wtautological-compare"
@@ -9,6 +12,7 @@
 #include "../game/MusicLayout.hpp"
 #include "../game/SoundEffects.hpp"
 #include "AudioDevice.hpp"
+#include "RuntimePaths.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -19,6 +23,9 @@
 #include <vector>
 #ifndef TH13_AUDIO_MIXER_ONLY
 #include <SDL3/SDL.h>
+#endif
+#ifdef TH13_NATIVE_DEVICE_AUDIO
+#include <eagler/audio/SdlStreamLock.hpp>
 #endif
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -50,7 +57,7 @@ u32 word(const u8* p) {
     return v;
 }
 bool read_file(const std::string& path, std::vector<u8>& out) {
-    auto* f = std::fopen(path.c_str(), "rb");
+    auto* f = open_runtime_file(path, "rb");
     if (!f) return false;
     if (std::fseek(f, 0, SEEK_END)) {
         std::fclose(f);
@@ -85,6 +92,72 @@ i32 pan_entry(float pan) {
 }
 }
 struct AudioDevice::Impl {
+#ifdef TH13_NATIVE_DEVICE_AUDIO
+    AudioDevice& owner;
+    explicit Impl(AudioDevice& value) : owner(value) {}
+    struct PcmTrack {
+        i32 index;
+        std::vector<i16> samples;
+    };
+    using PcmCache = std::array<std::shared_ptr<const PcmTrack>, 2>;
+    PcmCache pcm_cache;
+    std::string callback_error;
+    eagler::audio::SdlStreamLock lock() const { return eagler::audio::SdlStreamLock(stream); }
+    bool mix(float*, u32, i32, bool, std::string&);
+    static void SDLCALL fill(void* userdata, SDL_AudioStream* stream, int additional, int) {
+        auto& a = *static_cast<Impl*>(userdata);
+        if (a.suspended || !a.callback_error.empty()) return;
+        int remaining = additional / 8 + (additional % 8 != 0);
+        while (remaining > 0) {
+            const u32 frames = u32(std::min(remaining, 1024));
+            float pcm[2048];
+            if (!a.mix(pcm, frames, a.owner.music_volume, a.owner.music_enabled, a.callback_error)) return;
+            if (!SDL_PutAudioStreamData(stream, pcm, int(frames * 8))) {
+                a.callback_error = SDL_GetError();
+                return;
+            }
+            a.stats.submitted_frames += frames;
+            remaining -= int(frames);
+        }
+    }
+    bool prepare_pcm(i32 index, PcmCache& next, std::string& why) {
+        if (!pcm_music) return true;
+        PcmCache previous;
+        {
+            const auto guard = lock();
+            previous = pcm_cache;
+        }
+        const auto load = [&](i32 id) -> std::shared_ptr<const PcmTrack> {
+            for (const auto& cached : previous)
+                if (cached && cached->index == id) return cached;
+            const auto* track = layout.track(id);
+            if (!track) return {};
+            auto result = std::make_shared<PcmTrack>();
+            result->index = id;
+            result->samples.resize(size_t(track->frames()) * 2);
+            if (std::fseek(pcm_music, long(track->offset), SEEK_SET) ||
+                std::fread(result->samples.data(), sizeof(i16), result->samples.size(), pcm_music) !=
+                    result->samples.size()) {
+                why = "Unable to prepare original TH13 PCM track: " + track->filename;
+                return {};
+            }
+            return result;
+        };
+        next[0] = load(index);
+        if (!next[0]) return false;
+        auto mate = layout.track(index)->filename;
+        const auto dot = mate.find('.');
+        if (dot != std::string::npos) {
+            if (dot && mate[dot - 1] == 'b')
+                mate.erase(dot - 1, 1);
+            else
+                mate.insert(dot, "b");
+            const auto other = layout.index(mate);
+            if (other >= 0 && !(next[1] = load(other))) return false;
+        }
+        return true;
+    }
+#endif
     struct Sample {
         std::vector<float> pcm;
         u32 frames = 0;
@@ -111,6 +184,9 @@ struct AudioDevice::Impl {
     MusicLayout layout;
     bool soundtrack_absent = false;
     stb_vorbis* music = nullptr;
+#if defined(TH_NATIVE_PLATFORM) && !defined(__EMSCRIPTEN__)
+    std::FILE* pcm_music = nullptr;
+#endif
 #ifndef TH13_AUDIO_MIXER_ONLY
     SDL_AudioStream* stream = nullptr;
 #endif
@@ -166,12 +242,21 @@ struct AudioDevice::Impl {
         return true;
     }
     ~Impl() {
+#ifdef TH13_NATIVE_DEVICE_AUDIO
+        if (stream) {
+            SDL_DestroyAudioStream(stream);
+            stream = nullptr;
+        }
+#endif
         for (auto& voice : voices)
             if (voice.immediate) web_sfx::erase(&voice);
 #ifndef TH13_AUDIO_MIXER_ONLY
         if (stream) SDL_DestroyAudioStream(stream);
 #endif
         if (music) stb_vorbis_close(music);
+#if defined(TH_NATIVE_PLATFORM) && !defined(__EMSCRIPTEN__)
+        if (pcm_music) std::fclose(pcm_music);
+#endif
     }
     bool decode_wave(const std::vector<u8>& bytes, Sample& result) {
         if (bytes.size() < 12 || std::memcmp(bytes.data(), "RIFF", 4) || std::memcmp(bytes.data() + 8, "WAVE", 4))
@@ -222,20 +307,53 @@ struct AudioDevice::Impl {
     }
     bool seek(u32 frame) {
         const auto* t = layout.track(track);
-        if (!music || !t || frame >= t->frames()) return false;
-        if (!stb_vorbis_seek(music, t->offset / 4 + frame)) return false;
+        if (!t || frame >= t->frames()) return false;
+#if defined(TH_NATIVE_PLATFORM) && !defined(__EMSCRIPTEN__)
+        if (pcm_music) {
+#ifndef TH13_NATIVE_DEVICE_AUDIO
+            if (std::fseek(pcm_music, long(u64(t->offset) + u64(frame) * 4), SEEK_SET)) return false;
+#endif
+        } else
+#endif
+            if (!music || !stb_vorbis_seek(music, t->offset / 4 + frame))
+            return false;
         music_cursor = frame;
         music_buffer_size = music_buffer_at = 0;
         music_fraction = 0;
         held_music = {};
         return true;
     }
-    bool open_music(const std::string& fmt_path, const std::string& ogg_path, std::string& why) {
+    bool open_layout(const std::string& fmt_path, std::string& why) {
         std::vector<u8> bytes;
         if (!read_file(fmt_path, bytes) || !layout.open(bytes.data(), u32(bytes.size()))) {
             why = layout.error.empty() ? "Missing " + fmt_path : layout.error;
             return false;
         }
+        return true;
+    }
+    u64 archive_frames() const {
+        u64 expected = 0;
+        for (u32 n = 0; n < layout.count(); ++n) {
+            const auto& t = *layout.track(i32(n));
+            expected = std::max(expected, (u64(t.offset) + t.length) / 4);
+        }
+        return expected;
+    }
+#if defined(TH_NATIVE_PLATFORM) && !defined(__EMSCRIPTEN__)
+    bool open_pcm(const std::string& fmt_path, const std::string& pcm_path, std::string& why) {
+        if (!open_layout(fmt_path, why)) return false;
+        pcm_music = open_runtime_file(pcm_path, "rb");
+        if (!pcm_music || std::fseek(pcm_music, 0, SEEK_END) ||
+            std::ftell(pcm_music) != static_cast<long long>(archive_frames() * 4)) {
+            why = "Unable to open the original TH13 PCM archive: " + pcm_path;
+            return false;
+        }
+        decoded_frames = u32(archive_frames());
+        return true;
+    }
+#endif
+    bool open_music(const std::string& fmt_path, const std::string& ogg_path, std::string& why) {
+        if (!open_layout(fmt_path, why)) return false;
         int decode_error = 0;
         music = stb_vorbis_open_filename(ogg_path.c_str(), &decode_error, nullptr);
         if (!music) {
@@ -244,12 +362,7 @@ struct AudioDevice::Impl {
         }
         const auto info = stb_vorbis_get_info(music);
         decoded_frames = stb_vorbis_stream_length_in_samples(music);
-        u64 expected = 0;
-        for (u32 n = 0; n < layout.count(); ++n) {
-            auto* t = layout.track(i32(n));
-            expected = std::max(expected, (u64(t->offset) + t->length) / 4);
-        }
-        if (info.channels != 2 || info.sample_rate != 44100 || decoded_frames != expected) {
+        if (info.channels != 2 || info.sample_rate != 44100 || decoded_frames != archive_frames()) {
             why = "TH13 OGG archive does not match original PCM layout";
             return false;
         }
@@ -257,17 +370,36 @@ struct AudioDevice::Impl {
     }
     bool music_sample(float& l, float& r) {
         auto* t = layout.track(track);
-        if (!t || !music) return false;
+        if (!t) return false;
         if (music_cursor >= t->frames()) {
             if (!seek(t->loop_frame())) return false;
             ++stats.music_loops;
         }
         if (music_buffer_at == music_buffer_size) {
             const u32 want = std::min(2048u, t->frames() - music_cursor);
-            const int read = stb_vorbis_get_samples_float_interleaved(music, 2, music_buffer.data(), int(want * 2));
-            if (read != int(want)) return false;
+#if defined(TH_NATIVE_PLATFORM) && !defined(__EMSCRIPTEN__)
+            if (pcm_music) {
+#ifdef TH13_NATIVE_DEVICE_AUDIO
+                const auto found = std::find_if(pcm_cache.begin(), pcm_cache.end(),
+                                                [&](const auto& entry) { return entry && entry->index == track; });
+                if (found == pcm_cache.end()) return false;
+                const auto* pcm = (*found)->samples.data() + size_t(music_cursor) * 2;
+                for (u32 i = 0; i < want * 2; ++i)
+                    music_buffer[i] = pcm[i] / 32768.f;
+#else
+                std::array<i16, 4096> pcm;
+                const auto samples = want * 2;
+                if (std::fread(pcm.data(), sizeof(i16), samples, pcm_music) != samples) return false;
+                for (u32 i = 0; i < samples; ++i)
+                    music_buffer[i] = pcm[i] / 32768.f;
+#endif
+            } else
+#endif
+                if (!music ||
+                    stb_vorbis_get_samples_float_interleaved(music, 2, music_buffer.data(), int(want * 2)) != int(want))
+                return false;
             music_buffer_at = 0;
-            music_buffer_size = u32(read);
+            music_buffer_size = want;
         }
         l = music_buffer[size_t(music_buffer_at) * 2];
         r = music_buffer[size_t(music_buffer_at) * 2 + 1];
@@ -276,12 +408,21 @@ struct AudioDevice::Impl {
         return true;
     }
 };
+#ifdef TH13_NATIVE_DEVICE_AUDIO
+AudioDevice::AudioDevice() : impl(std::make_unique<Impl>(*this)) {}
+AudioDevice::~AudioDevice() { impl.reset(); }
+void AudioDevice::close() {
+    impl = std::make_unique<Impl>(*this);
+    error.clear();
+}
+#else
 AudioDevice::AudioDevice() : impl(std::make_unique<Impl>()) {}
 AudioDevice::~AudioDevice() = default;
 void AudioDevice::close() {
     impl = std::make_unique<Impl>();
     error.clear();
 }
+#endif
 bool AudioDevice::initialize(bool device) {
     if (impl->stats.ready) return true;
     close();
@@ -292,18 +433,24 @@ bool AudioDevice::initialize(bool device) {
         a.definitions[u32(row.id)] = &row;
     std::vector<u8> bytes;
     for (u32 n = 0; n < sound_samples.size(); ++n) {
-        const std::string path = std::string("/assets/") + sound_samples[n];
+        const std::string path = runtime_paths.asset(sound_samples[n]);
         if (!read_file(path, bytes) || !a.decode_wave(bytes, a.samples[n])) {
             error = "Missing or invalid original TH13 sound: " + path;
             return false;
         }
     }
-    if (auto* soundtrack = std::fopen("/assets/thbgm.ogg", "rb")) {
+    const auto fmt = runtime_paths.asset("thbgm.fmt");
+#if defined(TH_NATIVE_PLATFORM) && !defined(__EMSCRIPTEN__)
+    if (!a.open_pcm(fmt, runtime_paths.asset("thbgm.dat"), error)) return false;
+#else
+    const auto ogg = runtime_paths.asset("thbgm.ogg");
+    if (auto* soundtrack = std::fopen(ogg.c_str(), "rb")) {
         std::fclose(soundtrack);
-        if (!a.open_music("/assets/thbgm.fmt", "/assets/thbgm.ogg", error)) return false;
+        if (!a.open_music(fmt, ogg, error)) return false;
     } else {
         a.soundtrack_absent = true;
     }
+#endif
 #ifndef TH13_AUDIO_MIXER_ONLY
     if (device) {
         if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
@@ -312,11 +459,19 @@ bool AudioDevice::initialize(bool device) {
         }
         SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "1024");
         const SDL_AudioSpec spec{SDL_AUDIO_F32, 2, 44100};
+#ifdef TH13_NATIVE_DEVICE_AUDIO
+        a.stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, Impl::fill, &a);
+        if (!a.stream) {
+            error = SDL_GetError();
+            return false;
+        }
+#else
         a.stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
         if (!a.stream || !SDL_ResumeAudioStreamDevice(a.stream)) {
             error = SDL_GetError();
             return false;
         }
+#endif
     }
 #else
     if (device) {
@@ -327,6 +482,13 @@ bool AudioDevice::initialize(bool device) {
     a.stats.device = device;
     if (!a.initialize_immediate(error)) return false;
     a.stats.ready = true;
+#ifdef TH13_NATIVE_DEVICE_AUDIO
+    if (a.stream && !SDL_ResumeAudioStreamDevice(a.stream)) {
+        a.stats.ready = false;
+        error = SDL_GetError();
+        return false;
+    }
+#endif
     return true;
 }
 #ifdef TH13_AUDIO_MIXER_ONLY
@@ -398,6 +560,9 @@ bool AudioDevice::observe_voice_pan(i32 id, float pan) {
     return true;
 }
 void AudioDevice::apply_voice_pan(i32 id, float pan) {
+#ifdef TH13_NATIVE_DEVICE_AUDIO
+    const auto guard = impl->lock();
+#endif
     auto& a = *impl;
     if (id < 0 || id >= i32(a.definitions.size()) || !a.definitions[u32(id)]) return;
     auto& voice = a.voices[u32(id)];
@@ -484,6 +649,9 @@ bool AudioDevice::stop(i32 id) {
     return apply_stop(id);
 }
 bool AudioDevice::apply_stop(i32 id) {
+#ifdef TH13_NATIVE_DEVICE_AUDIO
+    const auto guard = impl->lock();
+#endif
     auto& a = *impl;
     if (!a.stats.ready || !error.empty()) {
         if (error.empty()) error = "TH13 sound stop before audio initialization";
@@ -562,6 +730,29 @@ bool AudioDevice::apply_music(i32 code, i32 value, const std::string& text) {
 }
 void AudioDevice::update() {
     auto& a = *impl;
+#ifdef TH13_NATIVE_DEVICE_AUDIO
+    Impl::PcmCache prepared;
+    bool replace_pcm = false;
+    if (!a.commands.empty()) {
+        const auto& command = a.commands.front();
+        std::string name;
+        if (command.code == 2 && command.step == 1) {
+            if (command.value < 0)
+                name = command.text;
+            else if (u32(command.value) < a.prepared.size())
+                name = a.prepared[u32(command.value)];
+        } else if (command.code == 9)
+            name = command.text;
+        const auto index = a.layout.index(name);
+        if (!name.empty() && index >= 0) {
+            if (!a.prepare_pcm(index, prepared, error)) return;
+            replace_pcm = true;
+        }
+    }
+    const auto guard = a.lock();
+    if (error.empty() && !a.callback_error.empty()) error = a.callback_error;
+    if (replace_pcm) a.pcm_cache.swap(prepared);
+#endif
     if (!a.stats.ready || !error.empty()) return;
     if (a.fade > 0 && !a.music_paused && --a.fade == 0) a.music_playing = false;
     if (!a.commands.empty()) {
@@ -681,10 +872,22 @@ bool AudioDevice::finish_music_requests() {
     if (!impl->commands.empty() && error.empty()) error = "TH13 music commands did not drain";
     return error.empty();
 }
-void AudioDevice::pause_music(bool value) { impl->music_paused = value; }
+void AudioDevice::pause_music(bool value) {
+#ifdef TH13_NATIVE_DEVICE_AUDIO
+    const auto guard = impl->lock();
+#endif
+    impl->music_paused = value;
+}
 void AudioDevice::suspend(bool value) {
     auto& a = *impl;
+#ifdef TH13_NATIVE_DEVICE_AUDIO
+    {
+        const auto guard = a.lock();
+        a.suspended = value;
+    }
+#else
     a.suspended = value;
+#endif
     if (a.immediate_output()) web_sfx::suspend(value);
 #ifndef TH13_AUDIO_MIXER_ONLY
     if (a.stream) {
@@ -694,14 +897,28 @@ void AudioDevice::suspend(bool value) {
 #endif
 }
 bool AudioDevice::seek_music_frames(u32 frame) {
+#ifdef TH13_NATIVE_DEVICE_AUDIO
+    const auto guard = impl->lock();
+#endif
     if (!impl->seek(frame)) {
         error = "TH13 music seek outside track or decoder failure";
         return false;
     }
     return true;
 }
+#ifdef TH13_NATIVE_DEVICE_AUDIO
 bool AudioDevice::mix(float* pcm, u32 frames) {
     auto& a = *impl;
+    const auto guard = a.lock();
+    if (error.empty() && !a.callback_error.empty()) error = a.callback_error;
+    return a.mix(pcm, frames, music_volume, music_enabled, error);
+}
+bool AudioDevice::Impl::mix(float* pcm, u32 frames, i32 music_volume, bool music_enabled, std::string& error) {
+    auto& a = *this;
+#else
+bool AudioDevice::mix(float* pcm, u32 frames) {
+    auto& a = *impl;
+#endif
     if (!a.stats.ready || !pcm || !error.empty()) return false;
     std::fill(pcm, pcm + size_t(frames) * 2, 0.f);
     if (a.suspended) return true;
@@ -761,10 +978,16 @@ bool AudioDevice::mix(float* pcm, u32 frames) {
     return true;
 }
 std::string AudioDevice::music_filename() const {
+#ifdef TH13_NATIVE_DEVICE_AUDIO
+    const auto guard = impl->lock();
+#endif
     const auto* track = impl ? impl->layout.track(impl->track) : nullptr;
     return track ? track->filename : std::string{};
 }
 AudioDevice::Statistics AudioDevice::statistics() const {
+#ifdef TH13_NATIVE_DEVICE_AUDIO
+    const auto guard = impl->lock();
+#endif
     const auto& a = *impl;
     auto s = a.stats;
     s.music_cursor = a.music_cursor;
@@ -783,14 +1006,24 @@ AudioDevice::Statistics AudioDevice::statistics() const {
     return s;
 }
 i32 AudioDevice::voice_pan(i32 id) const {
+#ifdef TH13_NATIVE_DEVICE_AUDIO
+    const auto guard = impl->lock();
+#endif
     if (id < 0 || id >= i32(impl->voices.size())) return 0;
     return impl->voices[u32(id)].pan;
 }
 i32 AudioDevice::voice_attenuation(i32 id) const {
+#ifdef TH13_NATIVE_DEVICE_AUDIO
+    const auto guard = impl->lock();
+#endif
     if (id < 0 || id >= i32(impl->voices.size())) return 0;
     return impl->voices[u32(id)].attenuation;
 }
 void AudioDevice::pump() {
+#ifdef TH13_NATIVE_DEVICE_AUDIO
+    const auto guard = impl->lock();
+    if (error.empty() && !impl->callback_error.empty()) error = impl->callback_error;
+#else
 #ifndef TH13_AUDIO_MIXER_ONLY
     auto& a = *impl;
     if (a.stats.ready && a.stream && !a.suspended && error.empty()) {
@@ -814,6 +1047,7 @@ void AudioDevice::pump() {
             spent += frames;
         }
     }
+#endif
 #endif
 #ifdef __EMSCRIPTEN__
     const auto s = statistics();

@@ -9,16 +9,21 @@ struct EclProgram {
     i32 subroutine_count;
     u8* loaded_files[32];
     EclSubroutine* sorted_subroutines;
-    u8 reserved_090[0x1008];
+    u32 loaded_sizes[32];
     void initialize(void* type_table) noexcept;
-    i32 attach_file(u8* data,EclResourceEnvironment& environment);
+    // Takes ownership on success. References use load-order byte offsets,
+    // reserving zero for null, independently of the host pointer width.
+    i32 attach_file(u8* data,u32 size,EclResourceEnvironment& environment);
     i32 load(const char* name,EclResourceEnvironment& environment);
     void release_files(EclResourceEnvironment& environment);
     void release_lookup(EclResourceEnvironment& environment,void* type_table);
     EclInstruction* find(const char* name) const noexcept;
+    u32 reference(const void* address) const noexcept;
+    u8* resolve(u32 reference,u32 size=1) const noexcept;
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(offsetof(EclProgram,sorted_subroutines)==0x8c);
-static_assert(sizeof(EclProgram)==0x1098);
+#endif
 struct EclServices : EclGlobals {
 #ifdef TH_ENABLE_THPRAC
     // F4 time lock (thprac_th10.cpp:527-547, EHOOK 0x44fb9f): return true to hold
@@ -48,7 +53,9 @@ struct EclOwner {
     void release_threads(EclServices& services);
     void select_subroutine(const char* name) noexcept;
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(offsetof(EclOwner,program)==0x102c);
 static_assert(offsetof(EclOwner,threads)==0x1030);
+#endif
 i32 call_subroutine(EclContext& target,EclContext& source,u32 skipped_arguments,EclServices& services);
 }

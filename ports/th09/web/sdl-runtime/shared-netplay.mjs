@@ -145,11 +145,8 @@ export class SharedNetplay {
     this.replayRequest = null;
     this.savedReplay = null;
     const transport = this.startupTransport;
-    const sockets = spectator ? [] : [transport?.signal,transport?.relay];
-    const acceptReportCapability = ({data}) => {
-      if (typeof data !== 'string' || this.startupTransport !== transport) return;
-      let message;
-      try { message = JSON.parse(data); } catch { return; }
+    if (!spectator && transport) transport.onRoomMessage = message => {
+      if (!this.connected || this.startupTransport !== transport) return;
       if (message?.type === 'th09-match-report' || message?.type === 'peers' && message.th09MatchReport === true)
         this.directMatchReport = true;
       if (message?.type === 'th09-replay-upload' && Number.isInteger(message.start) && validTh09ReplayGrant(message)) {
@@ -157,13 +154,14 @@ export class SharedNetplay {
         this.publishReplay();
       }
     };
-    for (const socket of sockets) socket?.addEventListener?.('message',acceptReportCapability);
-    if(this.startupTransport)this.startupTransport.onDisconnect=()=>this.connectionEnded();
+    if (transport) transport.onDisconnect = () => {
+      if (this.startupTransport === transport) this.connectionEnded();
+    };
     // Arrival-driven receive/ACK refreshes pending corrections and can wake
     // one already-due tick. Packets never earn fresh simulation clock credit.
-    if (!spectator && this.startupTransport)
-      this.startupTransport.onReceive = () => {
-        if (!this.prepared || !this.connected || this.disconnected || this.pumping) return;
+    if (!spectator && transport)
+      transport.onReceive = () => {
+        if (this.startupTransport !== transport || !this.prepared || !this.connected || this.disconnected || this.pumping) return;
         this.pump();
         if (this.active && !this.finished && !this.disconnected && !this.adonisMode)
           this.core._th09_rollback_wake?.();
@@ -496,8 +494,12 @@ export class SharedNetplay {
     for(let count=0;this.connected&&tape.peek()&&count<64;++count) {
       const packet=tape.peek();
       if(packet.length===74||packet.length===102) {
+        // Relay Retry closes the old span at its received frontier without SE.
+        // All earlier tape entries must reach the native queue before finish.
+        if(this.spectatorFrame!==0&&!this.spectatorEnded)
+          this.finishSpectatorMatch(new DataView(packet.buffer,packet.byteOffset).getUint32(8,true));
         if(this.spectatorPaused() || (this.spectatorFrame!==0 &&
-          (!this.spectatorEnded||this.core._th09_spectator_frame()<this.spectatorFrame)))break;
+          this.core._th09_spectator_frame()<this.spectatorFrame))break;
         const at=this.core._th09_spectator_playback_info()/4,following=!!this.core.HEAPU32[at+7];
         this.restartSpectatorMatch(packet,following);
       } else if(packet.length===28){
@@ -585,8 +587,9 @@ export class SharedNetplay {
     if (!request || !saved || saved.start !== request.start) return;
     this.replayRequest = this.savedReplay = null;
     const upload = globalThis.parent?.__eaglerUploadTh09ReplayV1 ?? uploadTh09Replay;
+    const transport = this.startupTransport;
     void upload(request, saved.bytes).then(receipt => {
-      const transport = this.startupTransport;
+      if (!this.connected || this.startupTransport !== transport) return;
       const socket = transport?.route === 'relay' ? transport.relay : transport?.signal;
       reportTh09ReplayUpload(request, receipt, socket);
     }).catch(() => {});
@@ -708,8 +711,12 @@ export class SharedNetplay {
     if (!this.connected) return;
     this.connected = false;
     clearTimeout(this.timer);
-    if(this.startupTransport)this.startupTransport.onReceive=null;
-    if(this.startupTransport)this.startupTransport.onDisconnect=null;
+    if (this.startupTransport) {
+      this.startupTransport.onRoomMessage = null;
+      this.startupTransport.onReceive = null;
+      this.startupTransport.onDisconnect = null;
+      this.startupTransport = null;
+    }
     globalThis.__eaglerNetplayCalibrationSuspended=false;
     this.onTiming({phase:'closed'});
     this.timer = null;

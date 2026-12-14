@@ -35,10 +35,10 @@
 | 播放器类别 | 当前作品 | 共享入口 | 本作职责 |
 | --- | --- | --- | --- |
 | 关卡录像 | th06、th07、th08、th10、th11、th15 的普通版与 MP，thsss | `common/browser/local-replay.mjs`、`local-replay-native.mjs`。thsss 使用同一时钟，宿主提供 inspect、open、step、state | 解析格式、选关初始化、逻辑步进、结束判定与音频输出 |
-| 对战录像 | th09 普通版与 MP | `common/browser/versus-replay-th09.mjs`、`playback-clock.mjs` | 原生双人回放、对局信息、回合边界与本作音频接口 |
+| 对战录像 | th09 普通版与 MP | `ports/th09/web/sdl-runtime/replay-player.mjs`、`playback-clock.mjs` | 原生双人回放、对局信息、回合边界与本作音频接口 |
 | 游戏内菜单回放 | th075 普通版与 MP、th20 普通版 | 本作菜单与游戏循环 | 原生选片、回放操作与音频生命周期 |
 
-th09 对战播放器保留完整的本作实现，普通版和 MP 打包均直接读取共享目录。开发 shell 使用逐字节一致的本地副本，通过 `node common/tools/sync-versus-replay.mjs --check` 核对。该模块随本作的 `auto-replay.mjs` 一同发布，继续读取对局与回合信息。新增对战作品时按本作格式和原生 ABI 接入，再提取已验证的共同能力。
+th09 的开发服务器、普通版与 MP 打包共用一份播放器。该模块随本作的 `auto-replay.mjs` 一同发布，继续读取对局与回合信息。新增对战作品时按本作格式和原生 ABI 接入，再提取已验证的共同能力。
 
 th06、th07 通过原生 `Render()` 推进录像，停止自动迭代时保留音频设备，声音由 `SoundPlayer` 与本作前后台入口管理。目录 Runtime 通过独立的输出适配接口交接设备和 PCM 填充；两类入口分别核对。
 

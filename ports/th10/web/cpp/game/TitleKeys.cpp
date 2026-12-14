@@ -1,3 +1,4 @@
+#include <cstring>
 #include "TitleKeys.hpp"
 namespace th10 {
 // 0x42f8b0. Each button number appears in the normal and highlighted row.
@@ -28,7 +29,7 @@ i32 TitleKeys::update(){auto& t=title;auto& m=t.menu;auto& env=environment;
         if(m.reserved!=m.selected){env.sound(12);env.interrupt_immediately(t.animation_ids[2],3);t.signal_script(2,static_cast<u16>(m.selected+7),env);}
         const auto* buttons=env.buttons();for(i32 button=0;button<31;++button)if(buttons[button]&0x80){if(m.selected<=4)assign(m.selected,button);break;}
         if((*env.pressed&10)&&m.selected==6){restore();leave();return 1;}
-        if(*env.pressed&0x1001){if(m.selected==5){restore();env.sound(10);return 1;}if(m.selected==6){for(i32 i=0;i<4;++i)env.active_bindings[i]=t.configured_keys[i];env.active_bindings[8]=t.configured_keys[4];__builtin_memcpy(env.saved_bindings,env.active_bindings,18);leave();return 1;}}
+        if(*env.pressed&0x1001){if(m.selected==5){restore();env.sound(10);return 1;}if(m.selected==6){for(i32 i=0;i<4;++i)env.active_bindings[i]=t.configured_keys[i];env.active_bindings[8]=t.configured_keys[4];std::memcpy(env.saved_bindings,env.active_bindings,18);leave();return 1;}}
         break;}
     case 4:if(t.elapsed.current>=10){t.set_screen(4,env.rate);m.pop();}break;
     }return 1;

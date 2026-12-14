@@ -111,6 +111,20 @@ class ProjectionTests(unittest.TestCase):
         self.assertEqual(self.run_git("rev-parse", projected + "^{tree}"),
                          self.run_git("rev-parse", tagged + ":ports/th10"))
 
+    def test_rewritten_foreign_writeback_requires_matching_parent_tree(self):
+        nested = {"runtimes/th10/value.txt": "foreign source\n"}
+        obsolete = "0" * 40  # The original split is missing in a fresh clone.
+        actual = self.commit(nested, [], "rewritten split")
+        message = ("sync foreign port\n\ngit-subtree-dir: ports/th14-mp\n"
+                   "git-subtree-split: " + obsolete + "\nPort-History-Writeback: 1")
+        files = {**self.files, **{"ports/th14-mp/" + k: v for k, v in nested.items()}}
+        merged = self.commit(files, [self.global_change, actual], message)
+        self.assertEqual(self.project(merged)["results"], self.project(self.global_change)["results"])
+        files["ports/th14-mp/other.txt"] = "unexpected\n"
+        mismatch = self.commit(files, [self.global_change, actual], message)
+        with self.assertRaisesRegex(RuntimeError, "Unanchored directory history"):
+            self.project(mismatch)
+
     def test_native_merge_writeback_and_next_update(self):
         report = self.project(write=True)
         a, b = (report["results"][title]["head"] for title in ("th10", "th10mp"))

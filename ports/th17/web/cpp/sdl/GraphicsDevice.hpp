@@ -12,9 +12,6 @@ class GraphicsDevice final:public ZunGraphics {
     const std::vector<u32>* last_resource_handles=nullptr;
     u32 next_handle=3;
     bool patch_texture(const AnmResource&,const AnmTexture&,u32,AnmTexture&);
-#if TH17_MULTIPLAYER
-    static bool layout_room_front(TextureImage&);
-#endif
     static touhou::sdl::Surface resolve(void*,u32);
 public:
     // Profile 10 selects shared float-alpha/D16 precision and world-quad

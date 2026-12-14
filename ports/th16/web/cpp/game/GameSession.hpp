@@ -114,6 +114,14 @@ public:
     // 0x448c10：装入回放文件；随后 enter_game(1) / start_game_direct(1) 走回放输入链
     bool load_replay(const u8* bytes, u32 size);
     bool load_replay_file(const char* path);
+    // 宿主验收回放：装入文件、按 0x447760(1) 取开局关卡后直接进场景 7（与 harness 的 replay-check 同序）
+    bool start_replay_file(const char* path);
+    // 回放观测：关卡 / 当前段游标 / 期望帧 / 分数 / 对局进行中 / 输入已读完（完成后保持到装入下一份回放）
+    struct ReplayStatus {
+        i32 stage = 0, cursor = 0, expected = 0, score = 0;
+        bool active = false, completed = false;
+    };
+    ReplayStatus replay_status() const;
     // 0x43ce10 case 0xd / 0x447760(1)：按回放取开局关卡（stage_choice < 0 取首段）与用户块中的机体 / 难度 / 季节
     void apply_replay_start(i32 stage_choice);
     // 标题 demo 目录（内含 demo/demo1.rpy…）；空则跳过自动装载；亦为 th16_XX.rpy 写出根目录
@@ -177,6 +185,8 @@ private:
     i32 replay_next_stage_index_ = -1;               // 换关 0x449030(1) 已备好、待 0x448eb0 才切过去的段（+0x214 之前不动）
     u16 replay_stage_seed_ = 0;                      // 记录：0x447760 / 0x449030 装载时抄进新段头 +2 的 DAT_004a6d88
     bool replay_file_loaded_ = false;
+    bool replay_completed_ = false;                  // 最后一段的输入已读完（游标到段尾或读到终止帧）
+    bool replay_consumed_() const;
     ReplayRecording replay_recording_;               // 非回放局 0x447fd0 缓冲；0x448400 经 ReplayStore 落盘
     std::unique_ptr<ReplayStore> replay_store_;       // 目录型 th16_XX.rpy
     ChainEntry* player_update_chain_ = nullptr;

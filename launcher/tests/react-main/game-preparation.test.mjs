@@ -1000,11 +1000,18 @@ test('room title starts after two OGG tracks and keeps downloading across match 
 });
 
 test('room titles share the ordinary OGG startup pair across progressive multiplayer products',()=>{
-  for(const game of ['th05','th06','th07','th08','th10','th11','th12','th128','th13','th15','th17','th19']){
+  for(const game of ['th05','th06','th07','th08','th10','th11','th12','th128','th15','th17','th19']){
     const local=generation({ogg:['track-1','track-2']});local.game=local.descriptor.game=game;
     const startup=api.oggStartup(local,{productId:game+'mp',music:'ogg-stream'});
     assert.deepEqual(startup.fileIds,['track-1','track-2'],game);assert.equal(startup.ready,true,game);
   }
+});
+
+test('th13 room requires every declared track before startup',()=>{
+  const local=generation({ogg:['track-1','track-2']});local.game=local.descriptor.game='th13';
+  const startup=api.oggStartup(local,{productId:'th13mp',music:'ogg-stream'});
+  assert.deepEqual(startup.fileIds,['track-1','track-2','track-3','track-4']);
+  assert.equal(startup.ready,false);
 });
 
 for(const game of ['th09','th14'])test(`${game} room preload keeps the full music barrier before role binding`,async()=>{

@@ -1,0 +1,220 @@
+{
+  "candidateSha256": "f8fc2274903488c2cecf21cc9ca84babfc544a5955d26c0c14adb6a77f341c73",
+  "session": 1,
+  "route": "Local WebRTC room",
+  "seed": 15416,
+  "mode": "Rollback",
+  "settings": {
+    "difficulty": 0,
+    "seats": 2,
+    "challenge": true
+  },
+  "menuActions": [
+    "Escape",
+    "Down",
+    "Z",
+    "Up",
+    "Z"
+  ],
+  "finalFrame": 29758,
+  "stageTwoBoundary": 20312,
+  "seek": {
+    "paused": 20510,
+    "previous": 20210,
+    "live": 26326
+  },
+  "viewerEnded": {
+    "version": 1,
+    "run": "se3bbdb5c19e59213_7fa93476",
+    "revision": 1968,
+    "min": 0,
+    "position": 29750,
+    "received": 29758,
+    "edge": 29758,
+    "target": 26315,
+    "paused": false,
+    "seeking": false,
+    "following": true,
+    "ended": true,
+    "nodes": [
+      {
+        "id": 1,
+        "kind": "stage",
+        "frame": 0,
+        "stage": 1,
+        "bossSlots": 0
+      },
+      {
+        "id": 2,
+        "kind": "stage",
+        "frame": 20312,
+        "stage": 2,
+        "bossSlots": 0
+      }
+    ]
+  },
+  "archiveBytes": 714380,
+  "archiveSha256": "44d41f3d8b3fe64e584e81890155c5e155e6e5bd85d291b84b13f89d8db3458c",
+  "viewerArchiveEqualsHost": true,
+  "viewerAutomaticallyReturned": true,
+  "exitCodes": {
+    "viewer": 0,
+    "players": [
+      0,
+      0
+    ],
+    "offline": 0
+  },
+  "offlineFrames": 29758,
+  "chapters": [
+    {
+      "stage": 1,
+      "firstFrame": 0
+    },
+    {
+      "stage": 2,
+      "firstFrame": 20162
+    }
+  ],
+  "defaultScale": true,
+  "renderScale": 1,
+  "clientTiming": {
+    "host": {
+      "1": {
+        "firstCursor": 3,
+        "lastCursor": 16488,
+        "samples": 12086,
+        "maxMs": 34.9413,
+        "p99Ms": 9.446,
+        "atOrAbove16_67Ms": 9
+      },
+      "2": {
+        "firstCursor": 20162,
+        "lastCursor": 28391,
+        "samples": 8230,
+        "maxMs": 23.7504,
+        "p99Ms": 12.7325,
+        "atOrAbove16_67Ms": 27
+      }
+    },
+    "guest": {
+      "1": {
+        "firstCursor": 2,
+        "lastCursor": 16488,
+        "samples": 12086,
+        "maxMs": 30.5304,
+        "p99Ms": 10.8978,
+        "atOrAbove16_67Ms": 15
+      },
+      "2": {
+        "firstCursor": 20162,
+        "lastCursor": 28392,
+        "samples": 8230,
+        "maxMs": 33.8447,
+        "p99Ms": 15.8642,
+        "atOrAbove16_67Ms": 58
+      }
+    },
+    "spectator": {
+      "1": {
+        "firstCursor": 2,
+        "lastCursor": 16488,
+        "samples": 12087,
+        "maxMs": 28.1808,
+        "p99Ms": 8.2302,
+        "atOrAbove16_67Ms": 8
+      },
+      "2": {
+        "firstCursor": 20162,
+        "lastCursor": 28391,
+        "samples": 2425,
+        "maxMs": 359.0098,
+        "p99Ms": 9.4453,
+        "atOrAbove16_67Ms": 4
+      }
+    },
+    "offline": {
+      "1": {
+        "firstCursor": 2,
+        "lastCursor": 16488,
+        "samples": 12087,
+        "maxMs": 42.9558,
+        "p99Ms": 8.4388,
+        "atOrAbove16_67Ms": 11
+      },
+      "2": {
+        "firstCursor": 20162,
+        "lastCursor": 28391,
+        "samples": 8230,
+        "maxMs": 74.8818,
+        "p99Ms": 12.4817,
+        "atOrAbove16_67Ms": 18
+      }
+    }
+  },
+  "timingTraceSha256": {
+    "host": "9d89c323c7ad0cc26b7d94db3534c6dfdd96a0cd3eb3dd38cef1fe9719a32afa",
+    "guest": "cfba89268d3d8220ec2b001d233568b0511aa9eb7fa37c6162a987ef4e78710d",
+    "spectator": "654d624a698c30922e25c46c8d7e9ba19d73d5e4bc0862f694eb6b3c93b93e3d",
+    "offline": "cbf269102811b92500f3b8970fc3a6359d51b6fdefc3aa506780d9db94cd1cfa"
+  },
+  "sample": "Native Windows room, Easy Challenge, Reimu and Sanae, host pause menu to finish.",
+  "stageTwoActivePeaks": {
+    "host": {
+      "stage": 2,
+      "frame": 25296,
+      "confirmed": 25295,
+      "elapsed_ns": 427786791900,
+      "work_ns": 23750400,
+      "active_gameplay": 1,
+      "update_draw_ns": 21064700,
+      "present_ns": 2671400,
+      "audio_ns": 7800,
+      "corrections": 0,
+      "resimulated": 0,
+      "calls": 2
+    },
+    "guest": {
+      "stage": 2,
+      "frame": 27296,
+      "confirmed": 27294,
+      "elapsed_ns": 461351809900,
+      "work_ns": 33844700,
+      "active_gameplay": 1,
+      "update_draw_ns": 31577800,
+      "present_ns": 2254400,
+      "audio_ns": 6400,
+      "corrections": 1,
+      "resimulated": 1,
+      "calls": 2
+    },
+    "spectator": {
+      "stage": 2,
+      "frame": 20313,
+      "confirmed": 4294967295,
+      "elapsed_ns": 352033207300,
+      "work_ns": 359009800,
+      "active_gameplay": 1,
+      "update_draw_ns": 357744000,
+      "present_ns": 1261800,
+      "audio_ns": 2200,
+      "corrections": 0,
+      "resimulated": 0,
+      "calls": 1
+    },
+    "offline": {
+      "stage": 2,
+      "frame": 23141,
+      "confirmed": 23140,
+      "elapsed_ns": 389109970900,
+      "work_ns": 74881800,
+      "active_gameplay": 1,
+      "update_draw_ns": 1244800,
+      "present_ns": 72531000,
+      "audio_ns": 1102600,
+      "corrections": 0,
+      "resimulated": 0,
+      "calls": 1
+    }
+  }
+}

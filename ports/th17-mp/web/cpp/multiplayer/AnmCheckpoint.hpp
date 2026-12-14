@@ -1,5 +1,6 @@
 #pragma once
 #include "../game/AnmVm.hpp"
+#include "../game/BitScan.hpp"
 #include <cstddef>
 #include <cstring>
 #include <type_traits>
@@ -62,7 +63,7 @@ public:
         // expired timers. Unwritten channels always have their default value.
         const auto* curves=reinterpret_cast<const std::byte*>(&vm.interpolators);
         for(u32 bits=curve_channels;bits;bits&=bits-1){
-            const auto part=curve_parts[__builtin_ctz(bits)];
+            const auto part=curve_parts[trailing_zero_bits(bits)];
             const auto* begin=curves+part.offset;
             storage.curves.insert(storage.curves.end(),begin,begin+part.size);
         }
@@ -90,7 +91,7 @@ public:
         auto* target=reinterpret_cast<std::byte*>(&curves);
         size_t offset=curve_offset;
         for(u32 bits=curve_channels|curves.written_mask;bits;bits&=bits-1){
-            const u32 channel=__builtin_ctz(bits);
+            const u32 channel=trailing_zero_bits(bits);
             const auto part=curve_parts[channel];
             if(curve_channels&(1u<<channel)){
                 std::memcpy(target+part.offset,storage.curves.data()+offset,part.size);

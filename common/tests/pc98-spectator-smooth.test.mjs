@@ -13,7 +13,7 @@ for(const game of ['01','02','03','04'])test(`TH${game} normal playback presents
   const replica={get frame(){return frame;},get executed(){return frame;},stop(){stopped=true;},
     async advanceBatch(batch){batches.push(batch.length);frame+=batch.length;},async present(){presentations++;}};
   const viewer=createLocalSpectator({game,options:{netplayUrl:'ws://localhost/?room=test&run=1'},
-    smoothPresentation:true,channelFactory:()=>channel,createReplica:async()=>replica,
+    smoothPresentation:true,liveDelayMs:game==='01'?600:1200,delayOnSeek:['02','04'].includes(game),channelFactory:()=>channel,createReplica:async()=>replica,
     validateHeader(){},validateRow(){},stable:JSON.stringify});
   try{
     const deadline=Date.now()+5000;
@@ -68,7 +68,7 @@ test('an ordered live viewer absorbs a burst of confirmed inputs without skippin
     queueMicrotask(()=>channel.onmessage?.({data:{type:'slice',viewer:message.viewer,header,first,
       rows:Array.from({length:Math.min(60,edge-first)},()=>({})),available:edge}}));
   }};
-  const viewer=createLocalSpectator({game:'03',options:{netplayUrl:'ws://localhost/?room=test&run=1'},
+  const viewer=createLocalSpectator({game:'03',indexMatches:true,liveDelayMs:1200,options:{netplayUrl:'ws://localhost/?room=test&run=1'},
     smoothPresentation:true,orderedLive:true,channelFactory:()=>channel,
     createReplica:async()=>({get frame(){return frame;},stop(){},
       present(){presented.push(frame);},advanceBatch(batch){frame+=batch.length;}}),
@@ -94,7 +94,7 @@ test('a bounded spectator batch resumes at its first unplayed row',async()=>{
     if(message.type==='pull')queueMicrotask(()=>channel.onmessage?.({data:{type:'slice',viewer:message.viewer,
       header:{game:'03',tickMs:4},first:message.first,rows:rows.slice(message.first),available:rows.length,end:{frame:rows.length,reason:'end'}}}));
   }};
-  const viewer=createLocalSpectator({game:'03',options:{netplayUrl:'ws://localhost/?room=test&run=1'},channelFactory:()=>channel,
+  const viewer=createLocalSpectator({game:'03',indexMatches:true,liveDelayMs:1200,options:{netplayUrl:'ws://localhost/?room=test&run=1'},channelFactory:()=>channel,
     createReplica:async()=>({get frame(){return frame;},stop(){},present(){},advanceBatch(batch){if(batch.length>2)partial++;for(const row of batch.slice(0,2)){seen.push(row.index);frame++;}}}),
     validateHeader(){},validateRow(){},stable:JSON.stringify});
   try{
@@ -118,7 +118,7 @@ test('match spectators play the opening normally and accelerate only an explicit
     queueMicrotask(()=>channel.onmessage?.({data:{type:'slice',viewer:message.viewer,header,first,
       rows:Array.from({length:Math.min(60,edge-first)},()=>({})),available:edge}}));
   }};
-  const viewer=createLocalSpectator({game:'03',options:{netplayUrl:'ws://localhost/?room=test&run=1'},
+  const viewer=createLocalSpectator({game:'03',indexMatches:true,liveDelayMs:1200,options:{netplayUrl:'ws://localhost/?room=test&run=1'},
     smoothPresentation:true,orderedLive:true,joinLive:false,channelFactory:()=>channel,
     createReplica:async(_,{onFrame})=>({get frame(){return frame;},stop(){},present(){onFrame({});},
       advanceBatch(batch){batches.push(batch.length);if(batch.length>1){targets.push(viewer.target);available=900;}frame+=batch.length;}}),
@@ -145,7 +145,7 @@ test('an explicit live request before the match header survives initialization',
     if(message.type==='pull')queueMicrotask(()=>channel.onmessage?.({data:{type:'slice',viewer:message.viewer,
       header:{game:'03',tickMs:20},first:message.first,rows:Array.from({length:Math.min(60,600-message.first)},()=>({})),available:600}}));
   }};
-  const viewer=createLocalSpectator({game:'03',options:{netplayUrl:'ws://localhost/?room=test&run=1'},
+  const viewer=createLocalSpectator({game:'03',indexMatches:true,liveDelayMs:1200,options:{netplayUrl:'ws://localhost/?room=test&run=1'},
     smoothPresentation:true,orderedLive:true,joinLive:false,channelFactory:()=>channel,
     createReplica:async(_,{onFrame})=>({get frame(){return frame;},stop(){},present(){onFrame({});},advanceBatch(batch){batches.push(batch.length);frame+=batch.length;}}),
     validateHeader(){},validateRow(){},stable:JSON.stringify});

@@ -162,6 +162,7 @@ void heldAndLimit(AnalogMode mode, bool unlimited = false) {
         CHECK(f.session.RollbackFrame() == INVALID_FRAME);
     }
     CHECK(f.session.Frame() == 9 && f.session.MissingRemoteInputs() == 8);
+    CHECK(f.session.TakeRollbackDepth() == 0);
     // The due D0 input is captured once even while the ninth missing remote
     // frame is blocked. Receiving actual input must reuse that capture.
     f.capture();
@@ -189,8 +190,10 @@ void lateChange(const char* name, const FrameInput& held, const FrameInput& chan
     CHECK(f.session.Captures() == 7);
     f.receive(1, 5); f.pump();
     CHECK(f.session.RollbackFrame() == 2);
+    CHECK(f.session.TakeRollbackDepth() == 0); // Pending correction only.
     CHECK(!f.session.Prepare().canAdvance);
     f.restoreThrough(6);
+    CHECK(f.session.TakeRollbackDepth() == 4 && f.session.TakeRollbackDepth() == 0);
     CHECK(f.session.Corrections() == 1 && f.session.Resimulated() == 4);
     CHECK(f.session.Captures() == 7 && !f.session.NeedsCapture());
     f.receive(6, 6); f.pump();

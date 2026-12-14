@@ -71,7 +71,11 @@ touhou::sdl::Surface GraphicsDevice::resolve(void* opaque,u32 id){auto& device=*
 bool GraphicsDevice::initialize(){
     for(u32 id:{screen,depth}){auto& i=textures[id].image;i.width=640;i.height=480;i.format=id==screen?PixelFormat::Bgra8:PixelFormat::Depth16;i.pitch=640*(id==screen?4:2);if(id==screen)i.pixels.resize(i.pitch*i.height);}
 #ifdef __EMSCRIPTEN__
+#ifndef EAGLER_WEB_ROOM_HUD
+    // Room chat commits IME text through a sibling input. In that build SDL
+    // needs its default window target for Enter, Backspace and Escape.
     SDL_SetHint(SDL_HINT_EMSCRIPTEN_KEYBOARD_ELEMENT,"#canvas");
+#endif
     const bool initialized=backend.initialize();
 #else
     const bool initialized=backend.initialize("Touhou 09");

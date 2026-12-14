@@ -10,6 +10,7 @@ const relay = spawn(process.execPath, ['src/netplay-relay.mjs'], {
   windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
   env: {...process.env, EAGLER_NETPLAY_RELAY_HOST: '127.0.0.1', EAGLER_NETPLAY_RELAY_PORT: '0',
     EAGLER_NETPLAY_STUN_URLS: '', EAGLER_NETPLAY_GAMEPLAY_RELAY_FALLBACK: '1',
+    EAGLER_NETPLAY_SPECTATOR_CONNECT_GRACE_MS: '100',
     EAGLER_NETPLAY_LOBBY_RECONNECT_GRACE_MS: String(grace)},
 });
 let log = '';
@@ -30,9 +31,8 @@ async function until(read, context) {
   throw new Error(context + '\n' + log);
 }
 
-for (const mode of ['relay', 'rtc']) test(`the ${mode} run retains a player after the lobby reconnect grace`, async t => {
+async function startLobby(t, room) {
   const port = (await until(() => /listening ws:\/\/127\.0\.0\.1:(\d+)/.exec(log), 'relay startup'))[1];
-  const room = mode === 'relay' ? 'th10mp-7131' : 'th10mp-7132';
   const players = ['test_host', 'test_guest'];
   const members = ['test_host_member', 'test_guest_member'];
   function connect(query) {
@@ -55,6 +55,27 @@ for (const mode of ['relay', 'rtc']) test(`the ${mode} run retains a player afte
   await host.wait(m => m.room?.seats.slice(0, 2).every(seat => seat?.ready), 'both players ready');
   host.send({type: 'start'});
   const {serial, room: started} = await host.wait(m => m.type === 'start', 'run started');
+  return {host, guest, lobby, connect, players, members, serial, started, room};
+}
+
+async function admissionExpired(room, serial) {
+  await until(() => log.includes(`SPECTATOR WINDOW CLOSE room=${room} run=${serial} `), 'spectator admission closed');
+}
+
+async function snapshot(host) {
+  host.messages.length = 0;
+  host.send({type: 'start'});
+  return (await host.wait(m => m.type === 'state', 'current lobby state')).room;
+}
+
+for (const mode of ['relay', 'rtc']) test(`the ${mode} run retains players across startup and lobby reconnect grace`, async t => {
+  const {host, lobby, connect, players, members, serial, started, room, guest: firstGuest} =
+    await startLobby(t, mode === 'relay' ? 'th10mp-7131' : 'th10mp-7132');
+  let guest = firstGuest;
+  await admissionExpired(room, serial);
+  const pending = await snapshot(host);
+  assert.equal(pending.phase, 'starting', 'players loading the runtime still own this start');
+  assert.equal(pending.settingsVersion, started.settingsVersion);
   const transport = (player, signal) => connect({run: String(serial), players: '2',
     player: String(player), member: members[player], ...(signal ? {signal: '1'} : {})});
   const signals = players.map((_, player) => transport(player, true));
@@ -95,4 +116,45 @@ for (const mode of ['relay', 'rtc']) test(`the ${mode} run retains a player afte
   if (mode === 'rtc') game[1].send({type: 'peer-disconnected'});
   else game[1].ws.terminate();
   await host.wait(m => m.type === 'state' && m.room?.seats[1] === null, 'departed player seat cleared');
+});
+
+test('a pending start keeps a temporarily disconnected lobby seat', async t => {
+  const {host, guest, lobby, serial, room} = await startLobby(t, 'th14mp-7140');
+  guest.ws.terminate();
+  await host.wait(m => m.room?.seats[1]?.offline, 'guest disconnected');
+  await admissionExpired(room, serial);
+  assert.equal((await snapshot(host)).phase, 'starting');
+  const resumed = lobby(1);
+  await resumed.wait(m => m.room?.seats[1]?.offline === false, 'guest resumed');
+  await delay(grace + 100);
+  const current = await snapshot(host);
+  assert.equal(current.phase, 'starting');
+  assert.equal(current.seats[1]?.offline, false);
+});
+
+for (const exit of ['leave', 'timeout', 'returned']) test(`a pending start is released after ${exit}`, async t => {
+  const {host, guest, serial, started, room} = await startLobby(t,
+    {leave: 'th14mp-7141', timeout: 'th14mp-7142', returned: 'th14mp-7143'}[exit]);
+  await admissionExpired(room, serial);
+  assert.equal((await snapshot(host)).phase, 'starting');
+  if (exit === 'returned') {
+    host.send({type: 'run-returned', serial});
+    await delay(30);
+    assert.equal((await snapshot(host)).phase, 'starting', 'other player still owns the pending start');
+    guest.send({type: 'run-returned', serial});
+  } else if (exit === 'leave') {
+    guest.ws.close(1000, 'leave room');
+  } else {
+    guest.ws.terminate();
+  }
+  const state = (await host.wait(m => m.type === 'state' && m.room?.phase === 'lobby', 'start released')).room;
+  assert.ok(state.settingsVersion > started.settingsVersion);
+  assert.ok(state.seats.filter(Boolean).every(seat => !seat.ready));
+  assert.equal(Boolean(state.seats[1]), exit === 'returned');
+  const stale = guest.ws.readyState === WebSocket.OPEN ? guest : host;
+  stale.send({type: 'run-returned', serial});
+  await delay(30);
+  const current = host.messages.findLast(m => m.type === 'state').room;
+  assert.equal(current.phase, 'lobby');
+  assert.equal(current.settingsVersion, state.settingsVersion);
 });

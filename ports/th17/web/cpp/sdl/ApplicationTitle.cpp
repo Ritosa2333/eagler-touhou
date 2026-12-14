@@ -4,9 +4,6 @@
 #include <cstdio>
 namespace th17::sdl {
 bool ApplicationState::sound(i32 id){
-#if TH17_MULTIPLAYER
- if(room_silent)return true;
-#endif
  return audio_device.effects.enqueue(id)||fail(audio_device.effects.error);
 }
 bool ApplicationState::text(AnmVm& vm,const TextureText& value){if(!ending||value.utf8||!fonts.translated_message(value.bytes))return fonts.text(vm,value)||fail(fonts.error);
@@ -60,18 +57,6 @@ bool ApplicationState::start_game(i32 stage){
  }
  progress.stage=progress.initial_stage=stage;progress.character=selection.character;progress.animal=selection.animal;progress.difficulty=stage==7?4:selection.difficulty;progress.spell_id=selection.spell_id;progress.scoring.mode_flags=selection.mode_flags;progress.practice_lives=selection.practice_checkpoint;progress.demo_slot=-1;selected_replay.reset();flow.title_return_reason=title?title->state.return_reason:1;flow.pending=AppScene::Game;return true;
 }
-#if TH17_MULTIPLAYER
-bool ApplicationState::begin_room(u16 seed,i32 difficulty,u32 seats,const std::array<std::array<i32,2>,3>& loadouts){
- if(!initialized||!title||room_seats||seats<2||seats>3||u32(difficulty)>4)return fail("TH17 room cannot start");
- room_seats=seats;room_loadouts=loadouts;
- Rng record_seed;record_seed.seed=seed;records.reset(record_seed);
- environment.game_rng.seed=visual.seed=seed;
- environment.game_rng.calls=visual.calls=0;
- selection={};
- selection.character=loadouts[0][0];selection.animal=loadouts[0][1];selection.difficulty=difficulty;
- return start_game(difficulty==4?7:1)&&advance_flow();
-}
-#endif
 i32 ApplicationState::checkpoint_key()const{for(i32 number=1;number<=9;number++)if(keyboard_state.keys[(keyboard_state.format==2?48:1)+number]&0x80)return number;return 0;}
 bool ApplicationState::fade_music(float duration){return audio_device.queue_music(5,truncate_int(duration),"FadeOut")||fail(audio_device.error);}
 bool ApplicationState::transition_size(float width,float height){auto* vm=animations.registry.find(transition_overlay);if(!vm)return fail("Title transition animation missing");vm->visual.sprite_size={width*2,height*2};return true;}
@@ -85,37 +70,14 @@ bool ApplicationState::clear_page(){auto* bank=animations.resource(19);return ba
 bool ApplicationState::request_page(i32 page){char name[32];std::snprintf(name,sizeof name,"help_%.2d.png",page+1);if(!read(name,pending_png))return false;pending_page=page;return true;}
 bool ApplicationState::upload_page(i32){auto* bank=animations.resource(19);return bank&&graphics.upload_png(graphics.texture(*bank,1),pending_png.data(),pending_png.size())||fail(graphics.error);}
 bool ApplicationState::read_slot(i32 slot,std::shared_ptr<Replay>& value){
-#if TH17_MULTIPLAYER
- if(room_seats){value.reset();return true;}
-#endif
  return files.replay_slot(slot,value)||fail(files.error);
 }
 bool ApplicationState::prepare_live_replay(bool cleared){
-#if TH17_MULTIPLAYER
- if(room_seats){
-  if(!room_replay_save)return fail("Multiplayer Replay owner is unavailable");
-  if(!room_description)room_description=std::make_unique<ReplayRecording>();
-  auto& metadata=room_description->description();
-  const i64 now=std::time(nullptr);
-  std::memcpy(metadata.data()+0x10,&now,8);
-  std::memcpy(metadata.data()+0x88,&progress.character,4);
-  std::memcpy(metadata.data()+0x8c,&progress.animal,4);
-  std::memcpy(metadata.data()+0x90,&progress.difficulty,4);
-  metadata[0x94]=u8(cleared?(progress.difficulty==4?9:8):progress.stage);
-  live_description=metadata;
-  if(title)title->live=room_description.get();
-  completed_recording|=cleared;
-  return true;
- }
-#endif
  if(!recording)return fail("No live recording to save");
  if(!completed_recording){recording->finish(i64(std::time(nullptr)),progress.stage,cleared);completed_recording=true;}
  live_description=recording->description();if(title)title->live=recording.get();return true;
 }
 bool ApplicationState::save_slot(i32 slot,const std::array<char,9>& name){
-#if TH17_MULTIPLAYER
- if(room_seats)return room_replay_save&&room_replay_save(slot,name,completed_recording);
-#endif
  if(!recording)return fail("Replay save has no recording");
  ReplayCalendar date;if(!calendar(i64(std::time(nullptr)),date))return false;
  const i32 score=scene()?scene()->battle.score.score:selection_score.score;
@@ -124,9 +86,6 @@ bool ApplicationState::save_slot(i32 slot,const std::array<char,9>& name){
 }
 bool ApplicationState::release_live_replay(){
  if(title)title->live=nullptr;
-#if TH17_MULTIPLAYER
- if(room_seats)exiting=true;
-#endif
  return true;
 }
 bool ApplicationState::release_transient_animations(){for(i32 bank=20;bank<24;bank++)animations.unload(bank);return true;}

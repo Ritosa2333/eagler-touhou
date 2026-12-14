@@ -26,7 +26,7 @@ const common=resolve(root,'../../common'),native=resolve(root,'web/cpp/multiplay
 const sdk=process.env.WASI_SDK_ROOT||'D:/workspace/eagler/toolchains/wasi-sdk-34.0-x86_64-windows';
 const compiler=resolve(sdk,'bin',process.platform==='win32'?'clang++.exe':'clang++');
 mkdirSync(out,{recursive:true});
-const sources=[...readdirSync(resolve(common,'src/netplay')).filter(p=>p.endsWith('.cpp')).map(p=>resolve(common,'src/netplay',p)),
+const sources=[resolve(common,'platform/web/netplay/BrowserPeerTransport.cpp'),...readdirSync(resolve(common,'core/netplay')).filter(p=>p.endsWith('.cpp')).map(p=>resolve(common,'core/netplay',p)),
  ...['SessionSetup.cpp','InputLanes.cpp','NetplayRuntime.cpp','ReplayArchive.cpp'].map(p=>join(native,p)),resolve(import.meta.dirname,'network-protocol.cpp'),resolve(import.meta.dirname,'network-rollback.cpp'),resolve(root,'web/cpp/game/GameInput.cpp')];
 const wasm=resolve(out,'network-protocol.wasm');
 const build=run('network-compile',compiler,['--target=wasm32-wasip1','-std=c++17','-O2','-g0','-DTH11_MULTIPLAYER=1','-ffp-contract=off','-fno-strict-aliasing','-fno-exceptions','-fno-rtti',
@@ -40,7 +40,7 @@ for(const name of ['calibration-retirement','session-channel','adonis-startup'])
  const target=resolve(out,name+'.wasm');
  const result=run(name+'-compile',compiler,['--target=wasm32-wasip1','-std=c++17','-O2','-g0','-UNDEBUG','-fno-exceptions','-fno-rtti',
   '-I'+resolve(common,'include'),'-I'+resolve(common,'tests/fixtures/include'),
-  ...['NetplayProtocol.cpp','NetplayCore.cpp','NetplaySession.cpp','SessionChannel.cpp','RollbackJournal.cpp'].map(file=>resolve(common,'src/netplay',file)),
+  ...['NetplayProtocol.cpp','NetplayCore.cpp','NetplaySession.cpp','SessionChannel.cpp','RollbackJournal.cpp'].map(file=>resolve(common,'core/netplay',file)),
   resolve(common,'tests',name+'-test.cpp'),'-Wl,-z,stack-size=2097152','-o',target],{cwd:root,encoding:'utf8',windowsHide:true,maxBuffer:4*1024*1024});
  if(result.error)throw result.error;if(result.status)throw Error(result.stdout+result.stderr);
  const owner=new WASI({version:'preview1',args:[name],returnOnExit:true});
@@ -145,7 +145,7 @@ if(process.argv.includes('--run-suite')){
  try{
   const common=resolve(root,'../../common'),native=resolve(root,'web/cpp/multiplayer'),game=resolve(root,'web/cpp/game');
   const walk=dir=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(resolve(dir,e.name)):[resolve(dir,e.name)]);
-  const files=[...walk(resolve(common,'include')),...walk(resolve(common,'src/netplay')),
+  const files=[...walk(resolve(common,'include')),...walk(resolve(common,'core/netplay')),
    ...walk(resolve(common,'tests/fixtures/include')),...['calibration-retirement-test.cpp','session-channel-test.cpp','adonis-startup-test.cpp','browser-peer-spectator-tail.test.mjs'].map(p=>resolve(common,'tests',p)),
    ...['SessionSetup.cpp','SessionSetup.hpp','InputLanes.cpp','InputLanes.hpp','NetplayRuntime.cpp','NetplayRuntime.hpp','ReplayArchive.cpp','ReplayArchive.hpp'].map(p=>resolve(native,p)),
    ...walk(game).filter(p=>/\.(h|hpp|inc)$/.test(p)),resolve(game,'GameInput.cpp'),

@@ -1,0 +1,544 @@
+{
+  "platform": "Windows x86",
+  "graphics": "ANGLE Direct3D 11",
+  "audio": "SDL dummy",
+  "relay": "Project Relay on loopback",
+  "driver": "Browser Stage 2 keyboard fixture driven by the native host. The release engine is unchanged.",
+  "workBudgetNs": 16670000,
+  "sourceBuildSha256": "6cc71621b59619f443e4cc4470a86618568b3c1d3aba2a15fd71db078a64a1cb",
+  "candidateSha256": "1b7494e251cd900defece80f402a7651194877fccfe688c41d45403fa4430173",
+  "session": 1,
+  "route": "Local WebRTC room",
+  "seed": 1234,
+  "settings": {
+    "difficulty": 0,
+    "seats": 2,
+    "mode": "Rollback"
+  },
+  "stageTwoStarts": [
+    10933,
+    10933,
+    10933
+  ],
+  "timeline": {
+    "version": 1,
+    "run": "sa0ede68039d0e511_269704f3",
+    "revision": 736,
+    "min": 46,
+    "position": 11484,
+    "received": 12110,
+    "edge": 12020,
+    "target": 46,
+    "paused": false,
+    "seeking": false,
+    "following": false,
+    "ended": false,
+    "nodes": [
+      {
+        "id": 1,
+        "kind": "stage",
+        "frame": 46,
+        "stage": 1,
+        "bossSlots": 0
+      },
+      {
+        "id": 2,
+        "kind": "boss",
+        "frame": 3530,
+        "stage": 1,
+        "bossSlots": 1
+      },
+      {
+        "id": 3,
+        "kind": "boss",
+        "frame": 6605,
+        "stage": 1,
+        "bossSlots": 1
+      },
+      {
+        "id": 4,
+        "kind": "stage",
+        "frame": 10933,
+        "stage": 2,
+        "bossSlots": 0
+      }
+    ]
+  },
+  "activeStageTwoSamples": [
+    30,
+    32,
+    14
+  ],
+  "commonSamples": 12,
+  "agreedSamples": 12,
+  "mismatches": [],
+  "exitCodes": [
+    0,
+    0,
+    0
+  ],
+  "defaultScale": true,
+  "renderScale": 1,
+  "setup": [
+    3,
+    2,
+    0,
+    0,
+    1234,
+    969991441,
+    2699945600,
+    0,
+    0,
+    0,
+    1,
+    1,
+    0,
+    0,
+    460625122,
+    1372426253,
+    4025280527,
+    1076524625,
+    1,
+    0
+  ],
+  "stateComparison": {
+    "1": {
+      "commonFrameCount": 348,
+      "frameRange": [
+        60,
+        10800
+      ],
+      "matchingSamples": 348,
+      "bossSamples": 150,
+      "mismatchFields": {},
+      "firstMismatches": [],
+      "lastState": {
+        "stage": 1,
+        "stageClock": 10754,
+        "roaringSpirits": 1,
+        "roaringRemaining": 0,
+        "rngSeed": 8455,
+        "rngCalls": 60313,
+        "enemies": 1,
+        "bullets": 0,
+        "score": 167089,
+        "hostX": 0,
+        "hostY": 51200,
+        "hostLives": 1,
+        "hostBombs": 3,
+        "guestX": 0,
+        "guestY": 51200,
+        "guestLives": 0,
+        "guestBombs": 3,
+        "hostPower": 278,
+        "guestPower": 288,
+        "items": 50,
+        "spirits": 6,
+        "lasers": 0,
+        "spellFlags": 0,
+        "dialogue": 0,
+        "bossPresent": 0
+      }
+    },
+    "2": {
+      "commonFrameCount": 12,
+      "frameRange": [
+        11130,
+        11490
+      ],
+      "matchingSamples": 12,
+      "bossSamples": 0,
+      "mismatchFields": {},
+      "firstMismatches": [],
+      "lastState": {
+        "stage": 2,
+        "stageClock": 407,
+        "roaringSpirits": 2,
+        "roaringRemaining": 0,
+        "rngSeed": 9803,
+        "rngCalls": 2328,
+        "enemies": 3,
+        "bullets": 0,
+        "score": 279262,
+        "hostX": 0,
+        "hostY": 51200,
+        "hostLives": 1,
+        "hostBombs": 3,
+        "guestX": 0,
+        "guestY": 51200,
+        "guestLives": 0,
+        "guestBombs": 2,
+        "hostPower": 364,
+        "guestPower": 294,
+        "items": 2,
+        "spirits": 0,
+        "lasers": 0,
+        "spellFlags": 0,
+        "dialogue": 0,
+        "bossPresent": 0
+      }
+    }
+  },
+  "activeGameplay": [
+    {
+      "role": "host",
+      "allStages": {
+        "samples": 11832,
+        "overBudget": 70,
+        "maxSlowStreak": 2,
+        "p95Ms": 7.5892,
+        "p99Ms": 11.3637,
+        "maxMs": 132.3762,
+        "fpsWindow": 59.923,
+        "corrections": 119,
+        "resimulatedFrames": 132,
+        "peak": {
+          "stage": 2,
+          "frame": 11099,
+          "confirmed": 11099,
+          "elapsed_ns": 188210808300,
+          "work_ns": 132376200,
+          "active_gameplay": 1,
+          "update_draw_ns": 6841500,
+          "present_ns": 124536400,
+          "audio_ns": 992900,
+          "corrections": 118,
+          "resimulated": 128,
+          "calls": 1
+        }
+      },
+      "byStage": {
+        "1": {
+          "samples": 10533,
+          "overBudget": 34,
+          "maxSlowStreak": 2,
+          "p95Ms": 7.4865,
+          "p99Ms": 9.7609,
+          "maxMs": 91.6181,
+          "fpsWindow": 59.998,
+          "corrections": 118,
+          "resimulatedFrames": 128,
+          "peak": {
+            "stage": 1,
+            "frame": 1888,
+            "confirmed": 1887,
+            "elapsed_ns": 34531895700,
+            "work_ns": 91618100,
+            "active_gameplay": 1,
+            "update_draw_ns": 2701500,
+            "present_ns": 88308300,
+            "audio_ns": 604600,
+            "corrections": 46,
+            "resimulated": 56,
+            "calls": 1
+          }
+        },
+        "2": {
+          "samples": 1299,
+          "overBudget": 36,
+          "maxSlowStreak": 2,
+          "p95Ms": 10.5032,
+          "p99Ms": 55.6745,
+          "maxMs": 132.3762,
+          "fpsWindow": 59.548,
+          "corrections": 119,
+          "resimulatedFrames": 132,
+          "peak": {
+            "stage": 2,
+            "frame": 11099,
+            "confirmed": 11099,
+            "elapsed_ns": 188210808300,
+            "work_ns": 132376200,
+            "active_gameplay": 1,
+            "update_draw_ns": 6841500,
+            "present_ns": 124536400,
+            "audio_ns": 992900,
+            "corrections": 118,
+            "resimulated": 128,
+            "calls": 1
+          }
+        }
+      }
+    },
+    {
+      "role": "guest",
+      "allStages": {
+        "samples": 11831,
+        "overBudget": 65,
+        "maxSlowStreak": 3,
+        "p95Ms": 7.5107,
+        "p99Ms": 10.5855,
+        "maxMs": 123.8366,
+        "fpsWindow": 59.938,
+        "corrections": 83,
+        "resimulatedFrames": 86,
+        "peak": {
+          "stage": 2,
+          "frame": 12148,
+          "confirmed": 12146,
+          "elapsed_ns": 206042618900,
+          "work_ns": 123836600,
+          "active_gameplay": 1,
+          "update_draw_ns": 2523900,
+          "present_ns": 119083500,
+          "audio_ns": 2225900,
+          "corrections": 79,
+          "resimulated": 82,
+          "calls": 1
+        }
+      },
+      "byStage": {
+        "1": {
+          "samples": 10534,
+          "overBudget": 31,
+          "maxSlowStreak": 2,
+          "p95Ms": 7.1409,
+          "p99Ms": 9.281,
+          "maxMs": 90.539,
+          "fpsWindow": 60.007,
+          "corrections": 59,
+          "resimulatedFrames": 60,
+          "peak": {
+            "stage": 1,
+            "frame": 1891,
+            "confirmed": 1888,
+            "elapsed_ns": 34866788700,
+            "work_ns": 90539000,
+            "active_gameplay": 1,
+            "update_draw_ns": 3111200,
+            "present_ns": 86095500,
+            "audio_ns": 1328700,
+            "corrections": 4,
+            "resimulated": 4,
+            "calls": 1
+          }
+        },
+        "2": {
+          "samples": 1297,
+          "overBudget": 34,
+          "maxSlowStreak": 3,
+          "p95Ms": 10.2736,
+          "p99Ms": 55.8972,
+          "maxMs": 123.8366,
+          "fpsWindow": 59.59,
+          "corrections": 83,
+          "resimulatedFrames": 86,
+          "peak": {
+            "stage": 2,
+            "frame": 12148,
+            "confirmed": 12146,
+            "elapsed_ns": 206042618900,
+            "work_ns": 123836600,
+            "active_gameplay": 1,
+            "update_draw_ns": 2523900,
+            "present_ns": 119083500,
+            "audio_ns": 2225900,
+            "corrections": 79,
+            "resimulated": 82,
+            "calls": 1
+          }
+        }
+      }
+    },
+    {
+      "role": "spectator",
+      "allStages": {
+        "samples": 10969,
+        "overBudget": 47,
+        "maxSlowStreak": 2,
+        "p95Ms": 6.619,
+        "p99Ms": 9.5459,
+        "maxMs": 108.5892,
+        "fpsWindow": 60.006,
+        "corrections": 0,
+        "resimulatedFrames": 0,
+        "peak": {
+          "stage": 1,
+          "frame": 10464,
+          "confirmed": 0,
+          "elapsed_ns": 188129910800,
+          "work_ns": 108589200,
+          "active_gameplay": 1,
+          "update_draw_ns": 1016100,
+          "present_ns": 105607100,
+          "audio_ns": 1960100,
+          "corrections": 0,
+          "resimulated": 0,
+          "calls": 1
+        }
+      },
+      "byStage": {
+        "1": {
+          "samples": 10508,
+          "overBudget": 33,
+          "maxSlowStreak": 2,
+          "p95Ms": 6.5765,
+          "p99Ms": 8.6115,
+          "maxMs": 108.5892,
+          "fpsWindow": 60.005,
+          "corrections": 0,
+          "resimulatedFrames": 0,
+          "peak": {
+            "stage": 1,
+            "frame": 10464,
+            "confirmed": 0,
+            "elapsed_ns": 188129910800,
+            "work_ns": 108589200,
+            "active_gameplay": 1,
+            "update_draw_ns": 1016100,
+            "present_ns": 105607100,
+            "audio_ns": 1960100,
+            "corrections": 0,
+            "resimulated": 0,
+            "calls": 1
+          }
+        },
+        "2": {
+          "samples": 461,
+          "overBudget": 14,
+          "maxSlowStreak": 2,
+          "p95Ms": 10.1222,
+          "p99Ms": 60.3032,
+          "maxMs": 100.8187,
+          "fpsWindow": 59.973,
+          "corrections": 0,
+          "resimulatedFrames": 0,
+          "peak": {
+            "stage": 2,
+            "frame": 11547,
+            "confirmed": 0,
+            "elapsed_ns": 206190314000,
+            "work_ns": 100818700,
+            "active_gameplay": 1,
+            "update_draw_ns": 2974100,
+            "present_ns": 95221100,
+            "audio_ns": 2617700,
+            "corrections": 0,
+            "resimulated": 0,
+            "calls": 1
+          }
+        }
+      }
+    }
+  ],
+  "offlineReplay": {
+    "archiveSha256": "aa6148073e9792251d4358970eb7ee7394b2c41c3d6cf620eadb292fb616cc3d",
+    "frames": 12438,
+    "pacedStage": 2,
+    "bootstrapToFrame": 10933,
+    "singleWindow": {
+      "bootstrapMs": 3163.861,
+      "stageTwo": {
+        "samples": 1354,
+        "overBudget": 0,
+        "maxSlowStreak": 0,
+        "p95Ms": 5.9632,
+        "p99Ms": 6.5643,
+        "maxMs": 8.9887,
+        "fpsWindow": 60.0,
+        "corrections": 0,
+        "resimulatedFrames": 0,
+        "peak": {
+          "stage": 2,
+          "frame": 12416,
+          "confirmed": 0,
+          "elapsed_ns": 28070039600,
+          "work_ns": 8988700,
+          "active_gameplay": 1,
+          "update_draw_ns": 5983400,
+          "present_ns": 2128300,
+          "audio_ns": 873000,
+          "corrections": 0,
+          "resimulated": 0,
+          "calls": 1
+        }
+      }
+    },
+    "concurrentWindows": [
+      {
+        "bootstrapMs": 3873.478,
+        "stageTwo": {
+          "samples": 1354,
+          "overBudget": 0,
+          "maxSlowStreak": 0,
+          "p95Ms": 5.7831,
+          "p99Ms": 6.7303,
+          "maxMs": 9.3957,
+          "fpsWindow": 60.0,
+          "corrections": 0,
+          "resimulatedFrames": 0,
+          "peak": {
+            "stage": 2,
+            "frame": 11911,
+            "confirmed": 0,
+            "elapsed_ns": 20359144400,
+            "work_ns": 9395700,
+            "active_gameplay": 1,
+            "update_draw_ns": 7371400,
+            "present_ns": 679900,
+            "audio_ns": 1339900,
+            "corrections": 0,
+            "resimulated": 0,
+            "calls": 1
+          }
+        }
+      },
+      {
+        "bootstrapMs": 4080.885,
+        "stageTwo": {
+          "samples": 1354,
+          "overBudget": 0,
+          "maxSlowStreak": 0,
+          "p95Ms": 6.1849,
+          "p99Ms": 7.1009,
+          "maxMs": 9.3232,
+          "fpsWindow": 60.0,
+          "corrections": 0,
+          "resimulatedFrames": 0,
+          "peak": {
+            "stage": 2,
+            "frame": 11164,
+            "confirmed": 0,
+            "elapsed_ns": 8202733900,
+            "work_ns": 9323200,
+            "active_gameplay": 1,
+            "update_draw_ns": 7471800,
+            "present_ns": 1098200,
+            "audio_ns": 748000,
+            "corrections": 0,
+            "resimulated": 0,
+            "calls": 1
+          }
+        }
+      },
+      {
+        "bootstrapMs": 3522.058,
+        "stageTwo": {
+          "samples": 1354,
+          "overBudget": 1,
+          "maxSlowStreak": 1,
+          "p95Ms": 6.2191,
+          "p99Ms": 7.0747,
+          "maxMs": 25.951,
+          "fpsWindow": 60.0,
+          "corrections": 0,
+          "resimulatedFrames": 0,
+          "peak": {
+            "stage": 2,
+            "frame": 12286,
+            "confirmed": 0,
+            "elapsed_ns": 26144015100,
+            "work_ns": 25951000,
+            "active_gameplay": 1,
+            "update_draw_ns": 22920300,
+            "present_ns": 2297800,
+            "audio_ns": 728600,
+            "corrections": 0,
+            "resimulated": 0,
+            "calls": 1
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,26 +1,6 @@
 // Real host/core boundary, without booting SDL, loading assets or running ticks.
-#include "Archive.hpp"
-#include "Audio.hpp"
-#include "Ending.hpp"
-#include "ExeTables.hpp"
-#include "Profile.hpp"
-#include "Renderer.hpp"
-#include "Replay.hpp"
-#include "Scene.hpp"
-#include "TextRaster.hpp"
-#include "TitlePresentation.hpp"
-#include "TitleScenes.hpp"
-#include "PracticeOverlay.hpp"
-#include "FrameClock.hpp"
-#include <atomic>
-#include <deque>
-#include <functional>
-#include <optional>
-#include <thread>
-// Dependencies are parsed normally; expose only Game's fields to seed states.
-#define private public
 #include "Game.hpp"
-#undef private
+#include <algorithm>
 #include "game/GameState.hpp"
 #ifdef TH12_MULTIPLAYER
 #include "game/Multiplayer.hpp"
@@ -73,8 +53,18 @@ void compare(Game& game){
     require(field(json,"gestureScope")=="\""+std::to_string(int(v[HostStage]))+"\"","gestureScope");
 }
 }
+namespace th12host {
+struct GameHostTest {
+    static void run();
 #ifndef TH12_MULTIPLAYER
-void practice_replay_flow(){
+    static void practice_replay_flow();
+    static void replay_game_over();
+#endif
+};
+}
+
+#ifndef TH12_MULTIPLAYER
+void th12host::GameHostTest::practice_replay_flow(){
     using namespace th12host;
     const auto folder=std::filesystem::path("th12-practice-save-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     std::filesystem::create_directories(folder);
@@ -117,11 +107,15 @@ void replay_tools(){
     const auto saved=replayToolState();setReplay(true);
     require(!tool(Invulnerable),"Live tools do not leak into original replays");
     applyReplayToolState({int(InfiniteLives|InfinitePower|TimeLock),3,0x3e800000});
+#if defined(TH12_ENABLE_THPRAC) && TH12_ENABLE_THPRAC
     require(tool(InfiniteLives)&&tool(InfinitePower)&&tool(TimeLock)&&!tool(Invulnerable),"Recorded tools active during replay");
     float center=100,range=80;bossMoveRange(center,range);
     require(center==110&&range==60,"Recorded boss movement range applied during replay");
     require(toolSettings().map_inf_life_to_no_continue,"Recorded infinite-life behavior");
     applyReplayToolState({0,0,0x3f000000});require(!tool(TimeLock),"Mid-replay tool disable");
+#else
+    require(!enabled()&&!replayToolsActive()&&!tools(),"Disabled tools cannot be activated by a replay");
+#endif
     setReplay(false);require(replayToolState()==saved,"Live settings restored after replay");
     reset(true);setEnabled(false);
 }
@@ -141,8 +135,62 @@ void pause_transitions(){
     for(int i=0;i<11;++i)menu.tick(0);require(!menu.has_actions(),"Q waits twelve ticks");
     menu.tick(0);require(menu.state.scene==MenuScene::Title,"Q returns after twelve ticks");
 }
-int main(){
+#ifndef TH12_MULTIPLAYER
+void th12host::GameHostTest::replay_game_over(){
+    Game game;
+    game.profile.load("__replay_end_no_profile__");
+    game.menus=std::make_unique<TitleScenes>(game.profile,std::vector<MusicTrackInfo>{},"__replay_end_no_replays__");
+    auto& menu=*game.menus;
+    menu.run.mode=ModeReplay;menu.run.stage=6;menu.run.replay_file="th12_01.rpy";
+    menu.enter(MenuScene::Playing);
+    game.session.emplace();
+    game.session->run=menu.run;game.session->stage=6;game.session->cursor=2288;
+    game.session->replay=std::make_shared<Replay>();
+    game.seek_target=3000;game.external_paused=true;
+    th12::fullGameFlow.status=th12::FullGameStatus::GameOver;
+    game.handle_flow();
+    require(game.seek_target==-1&&!game.external_paused,"Replay End releases the seek and menu clock");
+    require(menu.state.scene==MenuScene::Pause&&menu.state.failed,"Game Over opens Replay End");
+    require(menu.state.choices.size()==2&&menu.state.choices[0].id==1&&menu.state.choices[1].id==4,
+            "Replay End offers title and replay again");
+    require(game.replay_progress().game_over&&game.replay_progress().cursor==2288,
+            "Replay diagnostics retain the terminal cursor");
+    menu.drain();
+    for(int i=0;i<11;++i)menu.tick(0);
+    menu.tick(InDown);menu.tick(0);menu.tick(InShot);
+    const auto actions=menu.drain();
+    require(std::any_of(actions.begin(),actions.end(),[](const MenuAction& action){
+        return action.type==MenuAction::PlayReplay&&action.stage==6&&action.run.replay_file=="th12_01.rpy";
+    }),"Replay Again restarts the selected stage");
+    menu.open_pause(game.result_data(false),true);menu.drain();
+    for(int i=0;i<11;++i)menu.tick(0);
+    menu.tick(InShot);
+    require(menu.state.scene==MenuScene::Replay,"Return opens the replay list");
+    th12::fullGameFlow={};
+}
+#endif
+void th12host::GameHostTest::run(){
+    {
+        // Replay 76761, stage 2. The display at 14933 still trails the pickups.
+        HudScore score{6276168};
+        for(const int target:{6276170,6276170,6276171,6276173,6276177,6276178,6276181,6276185})
+            score.advance(target);
+        require(score.value()==62761760&&score.high==62761760&&score.increment==1,"rolling score at 14933");
+        score.advance(6276187);
+        require(score.value()==62761770,"rolling score at 14934");
+        score.displayed=330657930;
+        score.continues=3;
+        score.advance(333139830);
+        require(score.value()==3307354893LL&&score.high==score.value(),"high score precision");
+        score.advance(330735490);
+        require(score.value()==3307354903LL&&score.increment==0,"counter stops at target");
+        score.advance(0);
+        require(score.value()==3&&score.high==3307354903LL,"high score survives continue");
+    }
     practice_replay_flow();replay_tools();pause_transitions();
+#ifndef TH12_MULTIPLAYER
+    replay_game_over();
+#endif
     static_assert(HostVersion==0&&HostLength==1&&HostScene==2&&HostKind==3&&HostReady==4
         &&HostFps==5&&HostMenuSerial==6&&HostMenuReady==7&&HostMenuAge==8&&HostSelection==9
         &&HostStage==10&&HostCharacter==11&&HostShot==12&&HostCursor==13&&HostInstance==14
@@ -154,7 +202,11 @@ int main(){
     require(std::strcmp(text(closed[HostKind]),"menu")==0,"closed kind");
     require(std::strcmp(text(closed[HostTrack]),"")==0,"closed track");
     {
-    Game game;compare(game);
+    // Match Application's heap-owned Game. Win32 can place an automatic
+    // aggregate on a 4-byte stack boundary even with 8-byte double members.
+    auto instance=std::make_unique<Game>();
+    auto& game=*instance;
+    compare(game);
     #ifdef TH12_MULTIPLAYER
     th12::multiplayer::pilot().px=-12345;th12::multiplayer::pilot().py=55296;
 #else
@@ -209,3 +261,5 @@ int main(){
     for(size_t i=HostReady;i<HostStateLength;++i)if(i!=HostTrack)require(closed[i]==0,"closed defaults");
     std::puts("host-state ABI v1: all 27 fields, menu/game/replay/dialogue/pause/loading and closed lifetime agree; no game ticks");
 }
+
+int main(){th12host::GameHostTest::run();}

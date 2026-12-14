@@ -1,0 +1,1670 @@
+{
+  "sourceBase": "b4c4546bf0917a09c5f54e2f19ac48ea1ad7dc7b",
+  "geometrySourceSha256": "1c9938c98bed5a57d0f22cb3d8e4d40701ba7fba509c991ac1ac471c5e319965",
+  "swapInterval": 0,
+  "frameBudgetNs": 16670000,
+  "paceHz": 60,
+  "frameCursorRange": [
+    12240,
+    12419
+  ],
+  "replaySha256": "d1bf61e0f4d88813218449b1c53578effa318ad532f210ff26e0b51664b0554b",
+  "clipAndCullControls": {
+    "control-derived": {
+      "unchanged": [
+        1397,
+        1397
+      ],
+      "negativeClip": [
+        1824,
+        1824
+      ],
+      "negativeCull": [
+        1846,
+        1846
+      ],
+      "outsideViewport": [
+        1804,
+        0
+      ]
+    },
+    "control-minimal": {
+      "unchanged": [
+        1397,
+        1397
+      ],
+      "negativeClip": [
+        1824,
+        1824
+      ],
+      "negativeCull": [
+        1846,
+        1846
+      ],
+      "outsideViewport": [
+        1804,
+        0
+      ]
+    }
+  },
+  "preliminaryGeometryRunExcluded": {
+    "forcedRemovalModeWasActive": true,
+    "processExitCode": -1073741819
+  },
+  "diagnosticFrameTimes": {
+    "geometry-axis": {
+      "p99Ns": 29838300,
+      "gpuDrawPreparationP99Ns": 6785200,
+      "windowCommitP99Ns": 23796100,
+      "maxNs": 36984100,
+      "atOrAboveBudget": 19,
+      "longestStreak": 19,
+      "slowCursors": [
+        12365,
+        12366,
+        12367,
+        12368,
+        12369,
+        12370,
+        12371,
+        12372,
+        12373,
+        12374,
+        12375,
+        12376,
+        12377,
+        12378,
+        12379,
+        12380,
+        12381,
+        12382,
+        12383
+      ],
+      "firstCursor": 12240,
+      "lastCursor": 12419,
+      "actualFrameRate": 57.18249515402313,
+      "identicalActiveStageCursorAndScore": 12059,
+      "testedQuads": 1976104,
+      "axisQuads": 1211715,
+      "otherAffineQuads": 439780,
+      "trimmedQuads": 414476,
+      "splitQuads": 0,
+      "originalQuadProjectedArea": 584462816,
+      "croppedQuadProjectedArea": 345841236
+    },
+    "geometry-affine": {
+      "p99Ns": 24141700,
+      "gpuDrawPreparationP99Ns": 8918800,
+      "windowCommitP99Ns": 16633800,
+      "maxNs": 24873100,
+      "atOrAboveBudget": 13,
+      "longestStreak": 13,
+      "slowCursors": [
+        12369,
+        12370,
+        12371,
+        12372,
+        12373,
+        12374,
+        12375,
+        12376,
+        12377,
+        12378,
+        12379,
+        12380,
+        12381
+      ],
+      "firstCursor": 12240,
+      "lastCursor": 12419,
+      "actualFrameRate": 58.890088952656875,
+      "identicalActiveStageCursorAndScore": 12059,
+      "testedQuads": 1976335,
+      "axisQuads": 1211943,
+      "otherAffineQuads": 439777,
+      "trimmedQuads": 630346,
+      "splitQuads": 0,
+      "originalQuadProjectedArea": 3644245471,
+      "croppedQuadProjectedArea": 1929255628
+    },
+    "island": {
+      "p99Ns": 31167100,
+      "gpuDrawPreparationP99Ns": 9054800,
+      "windowCommitP99Ns": 23693600,
+      "maxNs": 32394500,
+      "atOrAboveBudget": 13,
+      "longestStreak": 13,
+      "slowCursors": [
+        12368,
+        12369,
+        12370,
+        12371,
+        12372,
+        12373,
+        12374,
+        12375,
+        12376,
+        12377,
+        12378,
+        12379,
+        12380
+      ],
+      "firstCursor": 12240,
+      "lastCursor": 12419,
+      "actualFrameRate": 58.41005036610539,
+      "identicalActiveStageCursorAndScore": 12059,
+      "testedQuads": 1976272,
+      "axisQuads": 1211878,
+      "otherAffineQuads": 439761,
+      "trimmedQuads": 644753,
+      "splitQuads": 77620,
+      "originalQuadProjectedArea": 3654460271,
+      "croppedQuadProjectedArea": 1804706339
+    },
+    "island-repeat": {
+      "p99Ns": 23726100,
+      "gpuDrawPreparationP99Ns": 8084900,
+      "windowCommitP99Ns": 16526300,
+      "maxNs": 28655900,
+      "atOrAboveBudget": 11,
+      "longestStreak": 11,
+      "slowCursors": [
+        12371,
+        12372,
+        12373,
+        12374,
+        12375,
+        12376,
+        12377,
+        12378,
+        12379,
+        12380,
+        12381
+      ],
+      "firstCursor": 12240,
+      "lastCursor": 12419,
+      "actualFrameRate": 59.19246595647832,
+      "identicalActiveStageCursorAndScore": 12059,
+      "testedQuads": 1976161,
+      "axisQuads": 1211769,
+      "otherAffineQuads": 439777,
+      "trimmedQuads": 645770,
+      "splitQuads": 77620,
+      "originalQuadProjectedArea": 3654689639,
+      "croppedQuadProjectedArea": 1804898493
+    },
+    "geometry-fast64": {
+      "p99Ns": 26720000,
+      "gpuDrawPreparationP99Ns": 8654900,
+      "windowCommitP99Ns": 19627800,
+      "maxNs": 27723800,
+      "atOrAboveBudget": 14,
+      "longestStreak": 14,
+      "slowCursors": [
+        12368,
+        12369,
+        12370,
+        12371,
+        12372,
+        12373,
+        12374,
+        12375,
+        12376,
+        12377,
+        12378,
+        12379,
+        12380,
+        12381
+      ],
+      "firstCursor": 12240,
+      "lastCursor": 12419,
+      "actualFrameRate": 58.41972680781721,
+      "identicalActiveStageCursorAndScore": 12059,
+      "testedQuads": 1976360,
+      "axisQuads": 417085,
+      "otherAffineQuads": 216825,
+      "trimmedQuads": 633910,
+      "splitQuads": 0,
+      "originalQuadProjectedArea": 3645126871,
+      "croppedQuadProjectedArea": 1929977558
+    },
+    "geometry-fast512": {
+      "p99Ns": 27596600,
+      "gpuDrawPreparationP99Ns": 7495600,
+      "windowCommitP99Ns": 21814300,
+      "maxNs": 28602000,
+      "atOrAboveBudget": 13,
+      "longestStreak": 13,
+      "slowCursors": [
+        12368,
+        12369,
+        12370,
+        12371,
+        12372,
+        12373,
+        12374,
+        12375,
+        12376,
+        12377,
+        12378,
+        12379,
+        12380
+      ],
+      "firstCursor": 12240,
+      "lastCursor": 12419,
+      "actualFrameRate": 58.76122667704541,
+      "identicalActiveStageCursorAndScore": 12059,
+      "testedQuads": 1976195,
+      "axisQuads": 331768,
+      "otherAffineQuads": 216825,
+      "trimmedQuads": 548593,
+      "splitQuads": 0,
+      "originalQuadProjectedArea": 3622978266,
+      "croppedQuadProjectedArea": 1916384317
+    },
+    "geometry-fast512-repeat": {
+      "p99Ns": 6551600,
+      "gpuDrawPreparationP99Ns": 6228000,
+      "windowCommitP99Ns": 743600,
+      "maxNs": 6884400,
+      "atOrAboveBudget": 0,
+      "longestStreak": 0,
+      "slowCursors": [],
+      "firstCursor": 12240,
+      "lastCursor": 12419,
+      "actualFrameRate": 59.999978547493704,
+      "identicalActiveStageCursorAndScore": 12059,
+      "testedQuads": 1976343,
+      "axisQuads": 331766,
+      "otherAffineQuads": 216825,
+      "trimmedQuads": 548591,
+      "splitQuads": 0,
+      "originalQuadProjectedArea": 3622946770,
+      "croppedQuadProjectedArea": 1916364519
+    },
+    "rgba8": {
+      "p99Ns": 32203000,
+      "gpuDrawPreparationP99Ns": 5695900,
+      "windowCommitP99Ns": 27650100,
+      "maxNs": 49151100,
+      "atOrAboveBudget": 19,
+      "longestStreak": 19,
+      "slowCursors": [
+        12365,
+        12366,
+        12367,
+        12368,
+        12369,
+        12370,
+        12371,
+        12372,
+        12373,
+        12374,
+        12375,
+        12376,
+        12377,
+        12378,
+        12379,
+        12380,
+        12381,
+        12382,
+        12383
+      ],
+      "firstCursor": 12240,
+      "lastCursor": 12419,
+      "actualFrameRate": 56.345907462958785,
+      "identicalActiveStageCursorAndScore": 12059
+    },
+    "stock": {
+      "p99Ns": 29901500,
+      "gpuDrawPreparationP99Ns": 5998100,
+      "windowCommitP99Ns": 25892100,
+      "maxNs": 34115900,
+      "atOrAboveBudget": 19,
+      "longestStreak": 19,
+      "slowCursors": [
+        12365,
+        12366,
+        12367,
+        12368,
+        12369,
+        12370,
+        12371,
+        12372,
+        12373,
+        12374,
+        12375,
+        12376,
+        12377,
+        12378,
+        12379,
+        12380,
+        12381,
+        12382,
+        12383
+      ],
+      "firstCursor": 12240,
+      "lastCursor": 12419,
+      "actualFrameRate": 56.77545425200417,
+      "identicalActiveStageCursorAndScore": 12059
+    }
+  },
+  "diagnosticFixtures": {
+    "sparse-fixture-axis": [
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 0,
+        "quads": 16,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 1,
+        "quads": 1024,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 2,
+        "quads": 1377,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 3,
+        "quads": 1377,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 4,
+        "quads": 1377,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      }
+    ],
+    "sparse-fixture-affine": [
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 0,
+        "quads": 16,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 1,
+        "quads": 1024,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 2,
+        "quads": 1377,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 3,
+        "quads": 1377,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 4,
+        "quads": 1377,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      }
+    ],
+    "sparse-fixture-forced": [
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 0,
+        "quads": 16,
+        "differentPixels": 2529,
+        "maxChannelDifference": 86,
+        "glError": "0x0"
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 1,
+        "quads": 1024,
+        "differentPixels": 173804,
+        "maxChannelDifference": 115,
+        "glError": "0x0"
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 2,
+        "quads": 1377,
+        "differentPixels": 258844,
+        "maxChannelDifference": 87,
+        "glError": "0x0"
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 3,
+        "quads": 1377,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 4,
+        "quads": 1377,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      }
+    ],
+    "island-fixture": [
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 0,
+        "quads": 16,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 1,
+        "quads": 1024,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 2,
+        "quads": 1377,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 3,
+        "quads": 1377,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 4,
+        "quads": 1377,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      }
+    ],
+    "fast-fixture": [
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 0,
+        "quads": 16,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 1,
+        "quads": 1024,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 2,
+        "quads": 1377,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 3,
+        "quads": 1377,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 4,
+        "quads": 1377,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      }
+    ],
+    "rgba8-fixture": [
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 0,
+        "quads": 16,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 1,
+        "quads": 1024,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 2,
+        "quads": 1377,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 3,
+        "quads": 1377,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 4,
+        "quads": 1377,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      }
+    ]
+  },
+  "sameBatchDiagnostics": {
+    "geometry-image": {
+      "batches": [
+        {
+          "cursor": 12368,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 42,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12368,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 24,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12368,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 35,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12368,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 37,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12368,
+          "texture": 107,
+          "target": 99,
+          "quads": 322,
+          "differentPixels": 5,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12368,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 71,
+          "overOne": 8,
+          "maxChannelDifference": 2
+        },
+        {
+          "cursor": 12368,
+          "texture": 107,
+          "target": 99,
+          "quads": 629,
+          "differentPixels": 19,
+          "overOne": 1,
+          "maxChannelDifference": 2
+        },
+        {
+          "cursor": 12368,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 11,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12368,
+          "texture": 107,
+          "target": 99,
+          "quads": 378,
+          "differentPixels": 3,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12373,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 23,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12373,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 21,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12373,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 33,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12373,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 40,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12373,
+          "texture": 107,
+          "target": 99,
+          "quads": 361,
+          "differentPixels": 13,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12373,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 90,
+          "overOne": 2,
+          "maxChannelDifference": 2
+        },
+        {
+          "cursor": 12373,
+          "texture": 107,
+          "target": 99,
+          "quads": 634,
+          "differentPixels": 70,
+          "overOne": 2,
+          "maxChannelDifference": 2
+        },
+        {
+          "cursor": 12373,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 28,
+          "overOne": 3,
+          "maxChannelDifference": 2
+        },
+        {
+          "cursor": 12373,
+          "texture": 107,
+          "target": 99,
+          "quads": 383,
+          "differentPixels": 12,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12378,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 21,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12378,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 31,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12378,
+          "texture": 107,
+          "target": 99,
+          "quads": 253,
+          "differentPixels": 8,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12378,
+          "texture": 107,
+          "target": 99,
+          "quads": 340,
+          "differentPixels": 35,
+          "overOne": 1,
+          "maxChannelDifference": 2
+        },
+        {
+          "cursor": 12378,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 80,
+          "overOne": 1,
+          "maxChannelDifference": 2
+        },
+        {
+          "cursor": 12378,
+          "texture": 107,
+          "target": 99,
+          "quads": 388,
+          "differentPixels": 45,
+          "overOne": 1,
+          "maxChannelDifference": 2
+        }
+      ],
+      "differentPixelsAcrossBatches": 797,
+      "overOneAcrossBatches": 19,
+      "maxChannelDifference": 2
+    },
+    "fast-image": {
+      "batches": [
+        {
+          "cursor": 12368,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 42,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12368,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 24,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12368,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 35,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12368,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 37,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12368,
+          "texture": 107,
+          "target": 99,
+          "quads": 322,
+          "differentPixels": 5,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12368,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 71,
+          "overOne": 8,
+          "maxChannelDifference": 2
+        },
+        {
+          "cursor": 12368,
+          "texture": 107,
+          "target": 99,
+          "quads": 629,
+          "differentPixels": 19,
+          "overOne": 1,
+          "maxChannelDifference": 2
+        },
+        {
+          "cursor": 12368,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 11,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12368,
+          "texture": 107,
+          "target": 99,
+          "quads": 378,
+          "differentPixels": 3,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12373,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 23,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12373,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 21,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12373,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 33,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12373,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 40,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12373,
+          "texture": 107,
+          "target": 99,
+          "quads": 361,
+          "differentPixels": 13,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12373,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 90,
+          "overOne": 2,
+          "maxChannelDifference": 2
+        },
+        {
+          "cursor": 12373,
+          "texture": 107,
+          "target": 99,
+          "quads": 634,
+          "differentPixels": 70,
+          "overOne": 2,
+          "maxChannelDifference": 2
+        },
+        {
+          "cursor": 12373,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 28,
+          "overOne": 3,
+          "maxChannelDifference": 2
+        },
+        {
+          "cursor": 12373,
+          "texture": 107,
+          "target": 99,
+          "quads": 383,
+          "differentPixels": 12,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12378,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 21,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12378,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 31,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12378,
+          "texture": 107,
+          "target": 99,
+          "quads": 253,
+          "differentPixels": 8,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12378,
+          "texture": 107,
+          "target": 99,
+          "quads": 340,
+          "differentPixels": 35,
+          "overOne": 1,
+          "maxChannelDifference": 2
+        },
+        {
+          "cursor": 12378,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 80,
+          "overOne": 1,
+          "maxChannelDifference": 2
+        },
+        {
+          "cursor": 12378,
+          "texture": 107,
+          "target": 99,
+          "quads": 388,
+          "differentPixels": 45,
+          "overOne": 1,
+          "maxChannelDifference": 2
+        }
+      ],
+      "differentPixelsAcrossBatches": 797,
+      "overOneAcrossBatches": 19,
+      "maxChannelDifference": 2
+    }
+  },
+  "nativeBuild": {
+    "sha256": {
+      "th14": "d518cec3e22b0c9ad457245e0bf6fffb7e4d301f740d14184e3e56fc70361807",
+      "th14-mp": "184f0d1609843c43d5d6be92b0d91f27abf954b1a0435982bb927ab53a30a52b",
+      "th14-stock-paced": "c17aa7cc332d0e9f7da3c262faf44070896fead2a949f9b2cf8c34df4342af5c",
+      "th14-release-paced": "3086823b2112cb1d44b92f72ed8d80e0d2760037d3f71fe2fd10e5a25d4d515b",
+      "th14-image-check": "329dd69c0e06a4e2dd8f37e262f2cea3a562ae57e58055cfa1022f398b05036d",
+      "th14-pixel-check": "0b360a39f886e7165197181646a0aa3c2cc6f56316d10fb931610e775a4e833f"
+    },
+    "pace": {
+      "release-stock-1280": {
+        "p99Ns": 30831100,
+        "gpuDrawPreparationP99Ns": 6475100,
+        "windowCommitP99Ns": 25168500,
+        "maxNs": 33289900,
+        "atOrAboveBudget": 19,
+        "longestStreak": 19,
+        "slowCursors": [
+          12365,
+          12366,
+          12367,
+          12368,
+          12369,
+          12370,
+          12371,
+          12372,
+          12373,
+          12374,
+          12375,
+          12376,
+          12377,
+          12378,
+          12379,
+          12380,
+          12381,
+          12382,
+          12383
+        ],
+        "firstCursor": 12240,
+        "lastCursor": 12419,
+        "actualFrameRate": 57.343103103123624,
+        "identicalActiveStageCursorAndScore": 12059,
+        "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445)",
+        "focusedFrames": 180,
+        "occludedFrames": 0,
+        "minimizedFrames": 0,
+        "swapInterval": 0
+      },
+      "release-1280": {
+        "p99Ns": 6965700,
+        "gpuDrawPreparationP99Ns": 6346300,
+        "windowCommitP99Ns": 714700,
+        "maxNs": 7235600,
+        "atOrAboveBudget": 0,
+        "longestStreak": 0,
+        "slowCursors": [],
+        "firstCursor": 12240,
+        "lastCursor": 12419,
+        "actualFrameRate": 59.99993027941063,
+        "identicalActiveStageCursorAndScore": 12059,
+        "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445)",
+        "focusedFrames": 180,
+        "occludedFrames": 0,
+        "minimizedFrames": 0,
+        "swapInterval": 0
+      },
+      "release-1280-repeat": {
+        "p99Ns": 24503500,
+        "gpuDrawPreparationP99Ns": 6542600,
+        "windowCommitP99Ns": 18397400,
+        "maxNs": 25574000,
+        "atOrAboveBudget": 15,
+        "longestStreak": 15,
+        "slowCursors": [
+          12368,
+          12369,
+          12370,
+          12371,
+          12372,
+          12373,
+          12374,
+          12375,
+          12376,
+          12377,
+          12378,
+          12379,
+          12380,
+          12381,
+          12382
+        ],
+        "firstCursor": 12240,
+        "lastCursor": 12419,
+        "actualFrameRate": 58.84767571735152,
+        "identicalActiveStageCursorAndScore": 12059,
+        "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445)",
+        "focusedFrames": 180,
+        "occludedFrames": 0,
+        "minimizedFrames": 0,
+        "swapInterval": 0
+      },
+      "release-640": {
+        "samples": 180,
+        "atOrAboveBudget": 0,
+        "p95Ns": 4634600,
+        "p99Ns": 5378500,
+        "maxNs": 5521500,
+        "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445)",
+        "focusedFrames": 180,
+        "occludedFrames": 0,
+        "minimizedFrames": 0,
+        "swapInterval": 0
+      }
+    },
+    "fixedFramebufferCases": [
+      {
+        "resolution": [
+          640,
+          480
+        ],
+        "case": 0,
+        "quads": 16,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      },
+      {
+        "resolution": [
+          640,
+          480
+        ],
+        "case": 1,
+        "quads": 1024,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      },
+      {
+        "resolution": [
+          640,
+          480
+        ],
+        "case": 2,
+        "quads": 1377,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      },
+      {
+        "resolution": [
+          640,
+          480
+        ],
+        "case": 3,
+        "quads": 1377,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      },
+      {
+        "resolution": [
+          640,
+          480
+        ],
+        "case": 4,
+        "quads": 1377,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 0,
+        "quads": 16,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 1,
+        "quads": 1024,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 2,
+        "quads": 1377,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 3,
+        "quads": 1377,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      },
+      {
+        "resolution": [
+          1280,
+          960
+        ],
+        "case": 4,
+        "quads": 1377,
+        "differentPixels": 0,
+        "maxChannelDifference": 0,
+        "glError": "0x0"
+      }
+    ],
+    "sameBatch": {
+      "batches": [
+        {
+          "cursor": 12368,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 42,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12368,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 24,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12368,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 35,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12368,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 37,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12368,
+          "texture": 107,
+          "target": 99,
+          "quads": 322,
+          "differentPixels": 5,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12368,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 71,
+          "overOne": 8,
+          "maxChannelDifference": 2
+        },
+        {
+          "cursor": 12368,
+          "texture": 107,
+          "target": 99,
+          "quads": 629,
+          "differentPixels": 19,
+          "overOne": 1,
+          "maxChannelDifference": 2
+        },
+        {
+          "cursor": 12368,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 11,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12368,
+          "texture": 107,
+          "target": 99,
+          "quads": 378,
+          "differentPixels": 3,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12373,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 23,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12373,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 21,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12373,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 33,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12373,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 40,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12373,
+          "texture": 107,
+          "target": 99,
+          "quads": 361,
+          "differentPixels": 13,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12373,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 90,
+          "overOne": 2,
+          "maxChannelDifference": 2
+        },
+        {
+          "cursor": 12373,
+          "texture": 107,
+          "target": 99,
+          "quads": 634,
+          "differentPixels": 70,
+          "overOne": 2,
+          "maxChannelDifference": 2
+        },
+        {
+          "cursor": 12373,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 28,
+          "overOne": 3,
+          "maxChannelDifference": 2
+        },
+        {
+          "cursor": 12373,
+          "texture": 107,
+          "target": 99,
+          "quads": 383,
+          "differentPixels": 12,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12378,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 21,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12378,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 31,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12378,
+          "texture": 107,
+          "target": 99,
+          "quads": 253,
+          "differentPixels": 8,
+          "overOne": 0,
+          "maxChannelDifference": 1
+        },
+        {
+          "cursor": 12378,
+          "texture": 107,
+          "target": 99,
+          "quads": 340,
+          "differentPixels": 35,
+          "overOne": 1,
+          "maxChannelDifference": 2
+        },
+        {
+          "cursor": 12378,
+          "texture": 107,
+          "target": 99,
+          "quads": 1024,
+          "differentPixels": 80,
+          "overOne": 1,
+          "maxChannelDifference": 2
+        },
+        {
+          "cursor": 12378,
+          "texture": 107,
+          "target": 99,
+          "quads": 388,
+          "differentPixels": 45,
+          "overOne": 1,
+          "maxChannelDifference": 2
+        }
+      ],
+      "differentPixelsAcrossBatches": 797,
+      "overOneAcrossBatches": 19,
+      "maxChannelDifference": 2
+    },
+    "extra": {
+      "inputFrames": 41000,
+      "score": 772433890,
+      "replaySha256": "c1d9a346d5388e7cbc9ed84242f85ce45f4731e88161482e6645088265735652",
+      "gameplay": {
+        "samples": 40075,
+        "atOrAboveBudget": 0,
+        "p95Ns": 3404000,
+        "p99Ns": 4623100,
+        "maxNs": 14921600
+      }
+    },
+    "room1280": {
+      "candidateSha256": "184f0d1609843c43d5d6be92b0d91f27abf954b1a0435982bb927ab53a30a52b",
+      "session": 1,
+      "route": "Local room RTC",
+      "seed": 9772,
+      "mode": "Rollback",
+      "settings": {
+        "challenge": false,
+        "keepBullets": false,
+        "automaticDelay": false,
+        "difficulty": 1
+      },
+      "players": [
+        1320,
+        1320
+      ],
+      "viewerPausedAt": 688,
+      "viewerSeek": 388,
+      "viewerLiveAt": 1032,
+      "playerArchiveBytes": 29456,
+      "viewerReturned": true,
+      "playersAdvancedAfterViewerExit": [
+        120,
+        120
+      ],
+      "playerReturnAfterPeerExit": true,
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "gameplayByRole": {
+        "host": {
+          "samples": 1472,
+          "atOrAboveBudget": 0,
+          "p95Ns": 2175000,
+          "p99Ns": 3422400,
+          "maxNs": 9551500
+        },
+        "guest": {
+          "samples": 1468,
+          "atOrAboveBudget": 0,
+          "p95Ns": 4030400,
+          "p99Ns": 6541800,
+          "maxNs": 11771000
+        },
+        "spectator": {
+          "samples": 295,
+          "atOrAboveBudget": 0,
+          "p95Ns": 4653700,
+          "p99Ns": 5796200,
+          "maxNs": 8674800
+        }
+      }
+    },
+    "savedRoomReplay": {
+      "exitCode": 0,
+      "swapInterval": 0,
+      "minimumEglSwapInterval": 0,
+      "replaySha256": "596b76fec0f2c9647ed7784fd5fa517c108e461318a40d52c9e8618d98c9748b",
+      "frames": 1469,
+      "resolution": [
+        1280,
+        960
+      ]
+    }
+  }
+}

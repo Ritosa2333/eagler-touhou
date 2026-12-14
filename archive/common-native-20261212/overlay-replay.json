@@ -1,0 +1,631 @@
+{
+  "replaySha256": "517f7bd92c6a8b49e0ced779507461f0f4efe12b6ef10e89c6e158be4cf94b9c",
+  "baselineRows": 2500,
+  "settingsCursors": [
+    600,
+    1199
+  ],
+  "sampleCursor": 800,
+  "interactionCursor": 1500,
+  "rotation": [
+    "A8",
+    "B8",
+    "C8",
+    "B9",
+    "C9",
+    "A9",
+    "C10",
+    "A10",
+    "B10"
+  ],
+  "percentiles": [
+    "median",
+    "p95",
+    "maximum"
+  ],
+  "runtimeSha256": {
+    "control": "8229550320a043d9a9eb57c1f4df1609ba3790e7d3ed5d386a787cbfa65874c2",
+    "A": "a8d1403ce19db6a1813fc3ff0cba3977bc96340885e2407395744f94df877713",
+    "BC": "4efa98307668cc28d71031a1da519c964190dc7ddea69dea38c2fc119fbc9a19"
+  },
+  "preFixDiffPixelsAndMaxDelta": {
+    "C1": [
+      7737,
+      222
+    ],
+    "C2": [
+      7737,
+      222
+    ],
+    "C3": [
+      7737,
+      222
+    ]
+  },
+  "runs": {
+    "A8": {
+      "atlases": [
+        [
+          512,
+          512,
+          1492
+        ],
+        [
+          2048,
+          2048,
+          1660
+        ]
+      ],
+      "chatCommitted": "等一下",
+      "controls": true,
+      "inputToDrawNs": 221900,
+      "mode": "A8",
+      "openNs": 57285200,
+      "practiceToggle": true,
+      "sdlTextEvents": false,
+      "volume": [
+        61,
+        61,
+        6,
+        2
+      ],
+      "peakWorkingSetBytes": 326795264,
+      "bgraSha256": "b31ff840eaefbd6d84ff2310a6e257b3b42da46225fd7c110c72937e3af26919",
+      "diffPixelsAndMaxDeltaVsA8": [
+        0,
+        0
+      ],
+      "panel": {
+        "submitUs": [
+          150.2,
+          253.1,
+          760.9
+        ],
+        "gameWorkMs": [
+          0.749,
+          1.089,
+          11.147
+        ],
+        "over60Hz": 0,
+        "over120Hz": 1
+      }
+    },
+    "B8": {
+      "atlases": [
+        [
+          512,
+          512,
+          1492
+        ],
+        [
+          2048,
+          2048,
+          1660
+        ]
+      ],
+      "chatCommitted": "等一下",
+      "controls": true,
+      "inputToDrawNs": 382600,
+      "mode": "B8",
+      "openNs": 52495700,
+      "practiceToggle": true,
+      "sdlTextEvents": false,
+      "textOwnership": true,
+      "volume": [
+        61,
+        61,
+        6,
+        2
+      ],
+      "peakWorkingSetBytes": 347541504,
+      "bgraSha256": "b31ff840eaefbd6d84ff2310a6e257b3b42da46225fd7c110c72937e3af26919",
+      "diffPixelsAndMaxDeltaVsA8": [
+        0,
+        0
+      ],
+      "panel": {
+        "submitUs": [
+          151.85,
+          256.3,
+          830.4
+        ],
+        "gameWorkMs": [
+          0.761,
+          1.101,
+          9.034
+        ],
+        "over60Hz": 0,
+        "over120Hz": 1
+      }
+    },
+    "C8": {
+      "atlases": [
+        [
+          2048,
+          2048,
+          3152
+        ]
+      ],
+      "chatCommitted": "等一下",
+      "controls": true,
+      "inputToDrawNs": 363000,
+      "mode": "C8",
+      "openNs": 80496800,
+      "practiceToggle": true,
+      "sdlTextEvents": false,
+      "textOwnership": true,
+      "volume": [
+        61,
+        61,
+        6,
+        2
+      ],
+      "peakWorkingSetBytes": 324366336,
+      "bgraSha256": "62321213e40e392d7c41d4df0ad0e147f3b42822183745aa1222404333c31e8a",
+      "diffPixelsAndMaxDeltaVsA8": [
+        36,
+        1
+      ],
+      "panel": {
+        "submitUs": [
+          136.95,
+          218.8,
+          613.5
+        ],
+        "gameWorkMs": [
+          0.735,
+          1.07,
+          8.829
+        ],
+        "over60Hz": 0,
+        "over120Hz": 1
+      }
+    },
+    "B9": {
+      "atlases": [
+        [
+          512,
+          512,
+          1492
+        ],
+        [
+          2048,
+          2048,
+          1660
+        ]
+      ],
+      "chatCommitted": "等一下",
+      "controls": true,
+      "inputToDrawNs": 892400,
+      "mode": "B9",
+      "openNs": 54396600,
+      "practiceToggle": true,
+      "sdlTextEvents": false,
+      "textOwnership": true,
+      "volume": [
+        61,
+        61,
+        6,
+        2
+      ],
+      "peakWorkingSetBytes": 345825280,
+      "bgraSha256": "b31ff840eaefbd6d84ff2310a6e257b3b42da46225fd7c110c72937e3af26919",
+      "diffPixelsAndMaxDeltaVsA8": [
+        0,
+        0
+      ],
+      "panel": {
+        "submitUs": [
+          164.3,
+          287.2,
+          501.9
+        ],
+        "gameWorkMs": [
+          0.803,
+          1.219,
+          10.739
+        ],
+        "over60Hz": 0,
+        "over120Hz": 1
+      }
+    },
+    "C9": {
+      "atlases": [
+        [
+          2048,
+          2048,
+          3152
+        ]
+      ],
+      "chatCommitted": "等一下",
+      "controls": true,
+      "inputToDrawNs": 430200,
+      "mode": "C9",
+      "openNs": 67685200,
+      "practiceToggle": true,
+      "sdlTextEvents": false,
+      "textOwnership": true,
+      "volume": [
+        61,
+        61,
+        6,
+        2
+      ],
+      "peakWorkingSetBytes": 325980160,
+      "bgraSha256": "62321213e40e392d7c41d4df0ad0e147f3b42822183745aa1222404333c31e8a",
+      "diffPixelsAndMaxDeltaVsA8": [
+        36,
+        1
+      ],
+      "panel": {
+        "submitUs": [
+          138.8,
+          236.0,
+          336.0
+        ],
+        "gameWorkMs": [
+          0.766,
+          1.075,
+          8.705
+        ],
+        "over60Hz": 0,
+        "over120Hz": 1
+      }
+    },
+    "A9": {
+      "atlases": [
+        [
+          512,
+          512,
+          1492
+        ],
+        [
+          2048,
+          2048,
+          1660
+        ]
+      ],
+      "chatCommitted": "等一下",
+      "controls": true,
+      "inputToDrawNs": 659400,
+      "mode": "A9",
+      "openNs": 63992900,
+      "practiceToggle": true,
+      "sdlTextEvents": false,
+      "volume": [
+        61,
+        61,
+        6,
+        2
+      ],
+      "peakWorkingSetBytes": 326553600,
+      "bgraSha256": "b31ff840eaefbd6d84ff2310a6e257b3b42da46225fd7c110c72937e3af26919",
+      "diffPixelsAndMaxDeltaVsA8": [
+        0,
+        0
+      ],
+      "panel": {
+        "submitUs": [
+          135.1,
+          195.9,
+          324.1
+        ],
+        "gameWorkMs": [
+          0.666,
+          0.995,
+          9.731
+        ],
+        "over60Hz": 0,
+        "over120Hz": 1
+      }
+    },
+    "C10": {
+      "atlases": [
+        [
+          2048,
+          2048,
+          3152
+        ]
+      ],
+      "chatCommitted": "等一下",
+      "controls": true,
+      "inputToDrawNs": 447200,
+      "mode": "C10",
+      "openNs": 69190400,
+      "practiceToggle": true,
+      "sdlTextEvents": false,
+      "textOwnership": true,
+      "volume": [
+        61,
+        61,
+        6,
+        2
+      ],
+      "peakWorkingSetBytes": 325885952,
+      "bgraSha256": "62321213e40e392d7c41d4df0ad0e147f3b42822183745aa1222404333c31e8a",
+      "diffPixelsAndMaxDeltaVsA8": [
+        36,
+        1
+      ],
+      "panel": {
+        "submitUs": [
+          188.15,
+          279.5,
+          337.5
+        ],
+        "gameWorkMs": [
+          0.948,
+          1.319,
+          11.202
+        ],
+        "over60Hz": 0,
+        "over120Hz": 1
+      }
+    },
+    "A10": {
+      "atlases": [
+        [
+          512,
+          512,
+          1492
+        ],
+        [
+          2048,
+          2048,
+          1660
+        ]
+      ],
+      "chatCommitted": "等一下",
+      "controls": true,
+      "inputToDrawNs": 583900,
+      "mode": "A10",
+      "openNs": 57650200,
+      "practiceToggle": true,
+      "sdlTextEvents": false,
+      "volume": [
+        61,
+        61,
+        6,
+        2
+      ],
+      "peakWorkingSetBytes": 327376896,
+      "bgraSha256": "b31ff840eaefbd6d84ff2310a6e257b3b42da46225fd7c110c72937e3af26919",
+      "diffPixelsAndMaxDeltaVsA8": [
+        0,
+        0
+      ],
+      "panel": {
+        "submitUs": [
+          153.85,
+          272.1,
+          510.7
+        ],
+        "gameWorkMs": [
+          0.787,
+          1.202,
+          10.256
+        ],
+        "over60Hz": 0,
+        "over120Hz": 1
+      }
+    },
+    "B10": {
+      "atlases": [
+        [
+          512,
+          512,
+          1492
+        ],
+        [
+          2048,
+          2048,
+          1660
+        ]
+      ],
+      "chatCommitted": "等一下",
+      "controls": true,
+      "inputToDrawNs": 407600,
+      "mode": "B10",
+      "openNs": 66095500,
+      "practiceToggle": true,
+      "sdlTextEvents": false,
+      "textOwnership": true,
+      "volume": [
+        61,
+        61,
+        6,
+        2
+      ],
+      "peakWorkingSetBytes": 342515712,
+      "bgraSha256": "b31ff840eaefbd6d84ff2310a6e257b3b42da46225fd7c110c72937e3af26919",
+      "diffPixelsAndMaxDeltaVsA8": [
+        0,
+        0
+      ],
+      "panel": {
+        "submitUs": [
+          155.45,
+          275.4,
+          445.9
+        ],
+        "gameWorkMs": [
+          0.749,
+          1.263,
+          8.411
+        ],
+        "over60Hz": 0,
+        "over120Hz": 1
+      }
+    }
+  },
+  "groups": {
+    "A": {
+      "all": {
+        "submitUs": [
+          139.8,
+          252.2,
+          760.9
+        ],
+        "gameWorkMs": [
+          0.758,
+          1.172,
+          40.058
+        ],
+        "over60Hz": 3,
+        "over120Hz": 6
+      },
+      "panel": {
+        "submitUs": [
+          146.25,
+          253.1,
+          760.9
+        ],
+        "gameWorkMs": [
+          0.734,
+          1.117,
+          11.147
+        ],
+        "over60Hz": 0,
+        "over120Hz": 3
+      },
+      "inputToDrawUs": [
+        583.9,
+        659.4,
+        659.4
+      ],
+      "peakMiB": [
+        311.656,
+        312.211,
+        312.211
+      ]
+    },
+    "B": {
+      "all": {
+        "submitUs": [
+          145.0,
+          267.9,
+          12316.1
+        ],
+        "gameWorkMs": [
+          0.776,
+          1.262,
+          69.847
+        ],
+        "over60Hz": 6,
+        "over120Hz": 12
+      },
+      "panel": {
+        "submitUs": [
+          156.4,
+          276.1,
+          830.4
+        ],
+        "gameWorkMs": [
+          0.774,
+          1.218,
+          10.739
+        ],
+        "over60Hz": 0,
+        "over120Hz": 3
+      },
+      "inputToDrawUs": [
+        407.6,
+        892.4,
+        892.4
+      ],
+      "peakMiB": [
+        329.805,
+        331.441,
+        331.441
+      ]
+    },
+    "C": {
+      "all": {
+        "submitUs": [
+          129.0,
+          241.6,
+          613.5
+        ],
+        "gameWorkMs": [
+          0.751,
+          1.188,
+          58.743
+        ],
+        "over60Hz": 3,
+        "over120Hz": 6
+      },
+      "panel": {
+        "submitUs": [
+          144.0,
+          265.5,
+          613.5
+        ],
+        "gameWorkMs": [
+          0.787,
+          1.245,
+          11.202
+        ],
+        "over60Hz": 0,
+        "over120Hz": 3
+      },
+      "inputToDrawUs": [
+        430.2,
+        447.2,
+        447.2
+      ],
+      "peakMiB": [
+        310.789,
+        310.879,
+        310.879
+      ]
+    }
+  },
+  "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0) Direct3D11 vs_5_0 ps_5_0, D3D11-32.0.15.8129)",
+  "additionalChecks": {
+    "win32": [
+      "before focused=0 sdl=0 layout=0804 context=0 open=0 candidates=0",
+      "start focused=0 sdl=1 layout=0804 context=1 open=0 candidates=0",
+      "transfer focused=0 sdl=1 layout=0804 context=1 open=0 candidates=0",
+      "end focused=0 sdl=0 layout=0804 context=0 open=0 candidates=0"
+    ],
+    "earlyRunBeforeRebind": {
+      "chatCommitted": "等一下",
+      "mode": "B0",
+      "practiceToggle": true,
+      "sdlTextEvents": true,
+      "textOwnership": true,
+      "volume": [
+        61,
+        61,
+        6,
+        2
+      ]
+    },
+    "androidLibrarySha256": {
+      "arm64": {
+        "libeagler_android_imgui.so": "548e35b9247b2b13ebf890a5d5265a18c4d2738947a66b2f84b56270d77c286c",
+        "libeagler_android_touch.so": "e00324048725a10644a734a3021e62ff425e3bb3327ce71721b50c35524aed0a",
+        "libeagler_android_room_chat.so": "8633949e2f3db69ff1c13eb87707f16f86ec43fadb22e5e5ddded21d3afa40a6"
+      },
+      "x64": {
+        "libeagler_android_imgui.so": "be7312b020e6a5c0c3b10e35845de4a7e88047af0b1b9dd316e93319f1ae9ea5",
+        "libeagler_android_touch.so": "f27b2a01409f542f537f960b5fe68558f3cac37f76db0c6490b734b61b4a7c82",
+        "libeagler_android_room_chat.so": "ba15043359e7159adbcac00789d4d0f05233b7ae67843fde59e359f2afb352a1"
+      }
+    },
+    "wasmObjectSha256": {
+      "web09": {
+        "RoomChat": "fa47c311b5ead75763c6f3fd7d5f049b351ff42dc14e2d04358f83b31375018e",
+        "RoomHud": "21dcdd69dac00478f56d6bf74d7b3dfbdb94d5158e56bc9c00ca731df67bdbdf",
+        "SdlImGuiOverlay": "ce1c1a2e2576d4c30225d8a68c5a1fc83aaac7cc0c04900bcf4a0caaa1b44220",
+        "WebRoomHud": "46f4f5672b62350f0b63575ed4ce96e869974757d2c63da19c9661a1570ab845"
+      },
+      "web10": {
+        "RoomChat": "fa47c311b5ead75763c6f3fd7d5f049b351ff42dc14e2d04358f83b31375018e",
+        "RoomHud": "21dcdd69dac00478f56d6bf74d7b3dfbdb94d5158e56bc9c00ca731df67bdbdf",
+        "SdlImGuiOverlay": "ce1c1a2e2576d4c30225d8a68c5a1fc83aaac7cc0c04900bcf4a0caaa1b44220",
+        "WebRoomHud": "46f4f5672b62350f0b63575ed4ce96e869974757d2c63da19c9661a1570ab845"
+      }
+    }
+  }
+}

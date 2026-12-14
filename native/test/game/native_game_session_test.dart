@@ -1,0 +1,340 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+import 'package:touhouonline/core/storage/key_value_store.dart';
+import 'package:touhouonline/features/game/data/game_preferences.dart';
+import 'package:touhouonline/features/game/data/native_game_session.dart';
+import 'package:touhouonline/features/game/presentation/game_launcher.dart';
+import 'package:touhouonline/shared/domain/game.dart';
+import 'package:touhouonline/features/game/data/native_input.dart';
+import 'package:touhouonline/features/game/data/gamepad_preferences.dart';
+import 'package:touhouonline/features/game/data/local_duel_preferences.dart';
+import 'package:touhouonline/features/game/data/touch_preferences.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  const channel = MethodChannel('touhouonline/native-game');
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  late TouchConfiguration touch;
+  setUpAll(() async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    touch = await TouchPreferenceStore(KeyValueStore()).load('th10');
+  });
+  tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  Future<bool> launch({
+    String game = 'th10',
+    int music = 100,
+    bool useGlobalSettings = false,
+    Future<void> Function(Map<String, Object>)? save,
+  }) => NativeGameSession().launch(
+    game: game,
+    multiplayer: false,
+    useGlobalSettings: useGlobalSettings,
+    dataPath: '/data/user/0/com.touhouonline.touhouonline/files/$game.data',
+    userDataPath: '/data/user/0/com.touhouonline.touhouonline/files/saves',
+    replayPath: null,
+    preferences: {'bgmVolume': music, 'sfxVolume': 100, 'touchEnabled': true},
+    keyboard: nativeKeyboardBindings({'KeyW': 'ArrowUp'}, null),
+    gamepads: const [],
+    touch: touch,
+    locale: 'zh-CN',
+    density: 3,
+    onPreferencesChanged: save,
+  );
+
+  test('Multiplayer replay selects its runtime without a live room', () async {
+    const file = 'replay/confirmed.rpy';
+    final modes = <bool>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method != 'launch') return null;
+      final args = call.arguments as Map;
+      expect(args['replayPath'], file);
+      expect(args.containsKey('roomStart'), isFalse);
+      modes.add(args['multiplayer'] as bool);
+      return {'started': true};
+    });
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final game = (await Game.load()).singleWhere((e) => e.id == 'th10');
+    final pads = await GamepadPreferenceStore(KeyValueStore()).load(game.id);
+    for (final mp in [false, true]) {
+      final status = await const NativeGameRuntime().launch(
+        game,
+        multiplayer: mp,
+        preferences: GamePreferences.resolve(game, multiplayer: mp),
+        keyboardAliases: const {},
+        gamepadMappings: pads,
+        localDuel: null,
+        touch: touch,
+        dataPath: 'th10.data',
+        userDataPath: 'saves',
+        replayPath: file,
+      );
+      expect(status, GameLaunchStatus.started);
+    }
+    expect(modes, [false, true]);
+  });
+
+  test(
+    'crash recovery only applies to the original settings profile',
+    () async {
+      final results = <int>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'recoverPreferences') {
+          return {
+            'useGlobalSettings': true,
+            'bgmVolume': 30,
+            'initial_bgmVolume': 100,
+          };
+        }
+        if (call.method == 'launch') {
+          final request = call.arguments as Map;
+          results.add((request['preferences'] as Map)['bgmVolume'] as int);
+          expect(
+            (request['touch'] as Map)['useGlobalSettings'],
+            results.length == 2,
+          );
+          return {'started': true};
+        }
+        return null;
+      });
+      await launch();
+      await launch(useGlobalSettings: true);
+      expect(results, [100, 30]);
+    },
+  );
+
+  test('local duel claims diagonals before general aliases', () async {
+    final duel = (await LocalDuelStore(KeyValueStore()).load()).toggle(true);
+    const keys = {'KeyR': 'KeyZ'};
+    expect(nativeKeyboardBindings(keys, duel.toggle(false)), '0 1 21 29 0 0');
+    final config = nativeKeyboardBindings(
+      keys,
+      duel,
+    ).split(' ').map(int.parse).toList();
+    expect(config.first, 1);
+    expect(config.length, 2 + config[1] * 4);
+    final rows = {
+      for (var i = 2; i < config.length; i += 4)
+        config[i]: config.sublist(i + 1, i + 4),
+    };
+    expect(rows[21], [0, 0x50, 0]); // R is up + left.
+    expect(rows[29], [0, 1, 0]); // Z is shoot.
+    expect(rows.values.any((row) => row.last != 0), isTrue);
+  });
+
+  test('saved gamepad follows the selected seat across restarts', () async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    const id = '[123,456,"Test Pad"]#0';
+    final store = GamepadPreferenceStore(KeyValueStore());
+    final defaults = await store.load('th09');
+    expect(nativeGamepadBindings(defaults, null), isEmpty);
+    final selected = defaults
+        .change(enabled: true, selected: id)
+        .change(
+          profile: const PadProfile({
+            'shoot': [PadControl.button(1)],
+            'right': [PadControl.axis(0, 1)],
+          }, .5),
+        );
+    await store.save('th09', selected);
+    const binding = '123 456 0 16384 2 0 1 0 7 0 1 Test Pad';
+    final preferences = LocalDuelStore(KeyValueStore());
+    final duel = (await preferences.load()).toggle(true);
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final game = (await Game.load()).singleWhere((e) => e.id == 'th09');
+    final launches = <Map>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method != 'launch') return null;
+      launches.add(call.arguments as Map);
+      return {'started': true};
+    });
+    for (final seat in [1, 0]) {
+      await preferences.save(
+        duel.replace(
+          seat,
+          duel.players[seat].change(gamepad: true, controller: id),
+        ),
+      );
+      final pads = await GamepadPreferenceStore(KeyValueStore()).load('th09');
+      final local = await LocalDuelStore(KeyValueStore()).load();
+      final status = await const NativeGameRuntime().launch(
+        game,
+        multiplayer: false,
+        preferences: GamePreferences.resolve(game, multiplayer: false),
+        keyboardAliases: const {},
+        gamepadMappings: pads,
+        localDuel: local,
+        touch: touch,
+        dataPath: 'th09.data',
+        userDataPath: 'saves',
+        replayPath: null,
+      );
+      expect(status, GameLaunchStatus.started);
+      final bindings = launches.last['gamepads'] as List;
+      expect(bindings[seat], binding);
+      expect(bindings[1 - seat], '');
+      final keys = (launches.last['keyboard'] as String)
+          .split(' ')
+          .map(int.parse)
+          .toList();
+      expect(keys.first, 1);
+      expect(keys[1], greaterThan(0));
+      for (var i = 2; i < keys.length; i += 4) {
+        expect(keys[i + 2 + seat], 0);
+        expect(keys[i + 3 - seat], isNonZero);
+      }
+      expect(nativeGamepadBindings(pads, null), [binding, '']);
+    }
+    expect(launches, hasLength(2));
+  });
+
+  test('launch selects the current game function key', () async {
+    final sent = <Map>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method != 'launch') return null;
+      sent.add((call.arguments as Map)['touch'] as Map);
+      return {'started': true};
+    });
+    for (final game in ['th11', 'th128', 'th10']) {
+      expect(await launch(game: game), isTrue);
+    }
+    expect(sent[0]['functionKey'], {
+      'keyCode': 67,
+      'label': 'C',
+      'hold': false,
+    });
+    expect(sent[1]['functionKey'], {'keyCode': 90, 'label': 'Z', 'hold': true});
+    expect(sent[2].containsKey('functionKey'), isFalse);
+  });
+
+  test(
+    'th09 starts with its own touch layout and preference receipt',
+    () async {
+      final calls = <MethodCall>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call);
+        return call.method == 'launch' ? {'started': true} : null;
+      });
+      expect(await launch(game: 'th09'), isTrue);
+      final values =
+          calls.singleWhere((call) => call.method == 'launch').arguments as Map;
+      expect(values['game'], 'th09');
+      expect(values['dataPath'], endsWith('/th09.data'));
+      expect((values['touch'] as Map)['enabled'], isTrue);
+      expect(values['keyboard'], '0 1 26 82 0 0');
+      expect((values['touch'] as Map)['profiles'].keys, [
+        'portrait',
+        'landscape',
+      ]);
+      expect(
+        calls
+            .where((call) => call.method != 'launch')
+            .map((call) => call.arguments),
+        everyElement('th09'),
+      );
+    },
+  );
+
+  test('restores committed volume after parent death, preserving App-lived fire choice', () async {
+    final launches = <Map>[], saved = <Map<String, Object>>[];
+    var recovered = true;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'recoverPreferences') {
+        return recovered ? {'bgmVolume': 35, 'initial_bgmVolume': 100} : {};
+      }
+      if (call.method == 'launch') {
+        launches.add(call.arguments as Map);
+        return {
+          'started': true,
+          'bgmVolume': 35,
+          'sfxVolume': 100,
+          'fireEnabled': !recovered,
+        };
+      }
+      return null;
+    });
+    expect(
+      await launch(
+        save: (values) async {
+          saved.add(values);
+        },
+      ),
+      isTrue,
+    );
+    expect((launches.first['preferences'] as Map)['bgmVolume'], 35);
+    expect(saved.first, {'bgmVolume': 35});
+    expect((launches.first['touch'] as Map)['fireEnabled'], isTrue);
+    recovered = false;
+    expect(await launch(music: 35), isTrue);
+    expect((launches.last['touch'] as Map)['fireEnabled'], isFalse);
+  });
+
+  test('a newer launcher value wins over an older child receipt', () async {
+    Map? snapshot;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'recoverPreferences') {
+        return {'bgmVolume': 35, 'initial_bgmVolume': 100};
+      }
+      if (call.method == 'launch') {
+        snapshot = call.arguments as Map;
+        return {'started': true, 'fireEnabled': true};
+      }
+      return null;
+    });
+    expect(await launch(music: 60), isTrue);
+    expect((snapshot!['preferences'] as Map)['bgmVolume'], 60);
+  });
+
+  test(
+    'a failed preference write leaves the recovery receipt unacknowledged',
+    () async {
+      final calls = <String>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        return {'bgmVolume': 35, 'initial_bgmVolume': 100};
+      });
+      await expectLater(
+        launch(
+          save: (_) async {
+            throw StateError('disk full');
+          },
+        ),
+        throwsStateError,
+      );
+      expect(calls, ['recoverPreferences']);
+    },
+  );
+
+  test('a failed game exit still returns committed preferences before reporting failure', () async {
+    Map<String, Object>? saved;
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      if (call.method == 'recoverPreferences') return {};
+      if (call.method == 'launch') {
+        throw PlatformException(
+          code: 'game_failed',
+          details: {'bgmVolume': 45, 'sfxVolume': 50, 'fireEnabled': true},
+        );
+      }
+      return null;
+    });
+    await expectLater(
+      launch(
+        save: (values) async {
+          saved = values;
+        },
+      ),
+      throwsA(isA<PlatformException>()),
+    );
+    expect(saved, {'bgmVolume': 45, 'sfxVolume': 50});
+    expect(calls.last, 'completePreferences');
+  });
+}

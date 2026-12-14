@@ -3,6 +3,7 @@
 #include "Practice.hpp"
 #include "Ascii.hpp"
 #include "GameMenu.hpp"
+#include "ReplayDirectory.hpp"
 #include "ReplayFile.hpp"
 #include "ReplayRecording.hpp"
 #include "ScoreFile.hpp"
@@ -13,8 +14,6 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#include <dirent.h>
-#include <strings.h>
 
 namespace th16 {
 
@@ -1516,16 +1515,11 @@ void TitleScene::scan_replay_slots() {
         }
         std::vector<std::string> names;
         const std::string dir = replay_directory + "/replay";
-        if (DIR* d = opendir(dir.c_str())) {
-            while (dirent* ent = readdir(d)) {
-                if (is_user_replay_name(ent->d_name)) names.emplace_back(ent->d_name);
-            }
-            closedir(d);
+        for (const std::string& name : replay_directory_names(dir)) {
+            if (is_user_replay_name(name.c_str())) names.push_back(name);
         }
         // NTFS 目录枚举按大小写不敏感的名字序
-        std::sort(names.begin(), names.end(), [](const std::string& x, const std::string& y) {
-            return strcasecmp(x.c_str(), y.c_str()) < 0;
-        });
+        std::sort(names.begin(), names.end(), replay_name_precedes);
         i32 slot = 0x19;
         for (const std::string& n : names) {
             if (slot >= kReplayListSlots) break;

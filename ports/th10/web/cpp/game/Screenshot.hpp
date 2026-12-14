@@ -9,7 +9,10 @@ struct ScreenshotState {
     u32 worker;BitmapFileHeader header;u16 reserved_012;
     u32* bitmap_info;u8* pixels;char filename[260];
 };
-static_assert(sizeof(BitmapFileHeader)==14&&sizeof(ScreenshotState)==0x120&&offsetof(ScreenshotState,bitmap_info)==0x14&&offsetof(ScreenshotState,filename)==0x1c);
+static_assert(sizeof(BitmapFileHeader)==14);
+#if UINTPTR_MAX == UINT32_MAX
+static_assert(sizeof(ScreenshotState)==0x120&&offsetof(ScreenshotState,bitmap_info)==0x14&&offsetof(ScreenshotState,filename)==0x1c);
+#endif
 enum class ScreenshotError {UnsupportedFormat,Format16,Allocation};
 struct ScreenshotEnvironment {
     ScreenshotState* global;u32* output_handle;

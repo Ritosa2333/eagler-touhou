@@ -219,19 +219,6 @@ export interface PackageSnapshotState {
   byGame: Map<GameId, InstalledPackageGeneration>;
 }
 
-export interface RuntimeDiagnosticState {
-  p95Ms?: number | null;
-  outputLatencyMs?: number | null;
-  fps: number | null;
-  maxGapMs: number | null;
-  minQueuedMs: number | null;
-  backend: '' | 'worklet' | 'script' | 'web-audio';
-  underruns: number;
-  robust: boolean | null;
-  renderer: string;
-  hostRafHz: number | null;
-  childRafHz: number | null;
-}
 
 export interface TransferPresentation {
   kind?: TransferKind;

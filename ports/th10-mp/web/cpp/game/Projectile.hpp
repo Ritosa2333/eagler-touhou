@@ -15,5 +15,7 @@ struct ProjectileModifier {
     i32 duration,count,iteration;
 };
 static_assert(sizeof(ProjectileCommand)==0x18);
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(ProjectileModifier)==0x34);
+#endif
 }

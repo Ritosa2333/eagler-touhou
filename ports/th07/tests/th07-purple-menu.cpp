@@ -56,17 +56,17 @@ int main()
     }
     std::puts("TH07 native reaction cold-open/reset/locales draw PASS");
     monitor.g_record_key_aps = true;
-    monitor.record(7, 0);
-    monitor.record(7, 0x11);
+    monitor.record({0x4, 0x100}, 0);
+    monitor.record({0x4, 0x100}, 0x11);
     assert(monitor.g_keys_down[eagler::thprac::Key_Up]);
     assert(monitor.g_keys_down[eagler::thprac::Key_Z]);
     assert(!monitor.g_key_mask[eagler::thprac::Key_C]);
     assert(monitor.g_aps_cur == 2);
-    monitor.record(7, 0x11);
+    monitor.record({0x4, 0x100}, 0x11);
     assert(monitor.g_aps_cur == 2);
-    monitor.record(7, 0);
+    monitor.record({0x4, 0x100}, 0);
     assert(monitor.g_aps_cur == 4);
-    for (int tick = 0; tick < 62; ++tick) monitor.record(7, 0);
+    for (int tick = 0; tick < 62; ++tick) monitor.record({0x4, 0x100}, 0);
     assert(monitor.g_aps_cur == 0 && monitor.keys_per_sec.size() == 60);
     assert(monitor.csv().find("frame,aps,up,down,left,right,Z,X,C,D,Ctrl,Shift\n") == 0);
     ImGui::NewFrame();

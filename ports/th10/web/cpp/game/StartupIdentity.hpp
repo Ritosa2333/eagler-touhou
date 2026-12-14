@@ -2,7 +2,9 @@
 #include "Types.hpp"
 namespace th10 {
 struct StartupInformation {u32 size;char *reserved,*desktop,*title;u32 other[13];};
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(StartupInformation)==68);
+#endif
 struct StartupIdentityEnvironment {
     u32* mutex;u32* engine_flags;u8* alternate_launch;const char* mutex_name;
     virtual u32 create_mutex(const char* name)=0;

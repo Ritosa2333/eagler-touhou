@@ -1,7 +1,7 @@
 import {DatPackageArchiveStore,installDatPackage,reopenDatPackage} from './runtime/dat-package-install.mjs';
 import {installResourceFetchProvider} from './resource-fetch.mjs';
 import {readOnlineDeployment,loadOnlineResources} from './runtime/online-resources.mjs';
-import {mountLauncherSession} from './runtime/launcher-session.mjs';
+import {installPageLifecycle,mountLauncherSession} from './runtime/launcher-session.mjs';
 import {bindManagedDatProvider,openManagedDatPackage} from './runtime/managed-dat-owner.mjs';
 import {createReplayFileBridge} from './runtime/replay-file-bridge.mjs';
 import {createPageLaunchContext,installPageLaunchContext} from './runtime/page-launch-context.mjs';
@@ -95,13 +95,12 @@ start.addEventListener('click',()=>{if(!busy)return launch().catch(()=>{});});
 retry.addEventListener('click',()=>{if(!busy)return deployment?runOnline():discover();});
 function closeEntry(){
  if(pageGone)return;
- pageGone=true;controller.abort();
+ pageGone=true;if(main)main.hidden=true;
+ controller.abort();
  try{replayFiles?.dispose();}finally{try{managedOwner?.dispose();}finally{try{pageLaunch?.abort();}finally{try{provider?.dispose();}finally{store?.close();status.textContent='游戏已退出。';}}}}
 }
-addEventListener('pagehide',()=>{try{closeEntry();}finally{launcher?.dispose();}},{once:true});
-let reloadAfterRestore=false;
-addEventListener('pageshow',event=>{
- if(event.persisted===true&&pageGone&&!reloadAfterRestore){reloadAfterRestore=true;location.reload();}
+installPageLifecycle((...args)=>addEventListener(...args),location,()=>{
+ try{closeEntry();}finally{launcher?.dispose();}
 });
 async function discover(){
  if(launched||launchAttempted||!isCurrent())return;

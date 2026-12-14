@@ -1,7 +1,17 @@
 #if TH09_NATIVE_OVERLAY
-#include "../../desktop/ImGuiOverlay.hpp"
+#include "../../desktop/DesktopOverlay.hpp"
 #endif
 #include "Renderer.hpp"
+#include <eagler/presentation/SdlGameViewport.hpp>
+#ifdef EAGLER_NATIVE_TOUCH
+#include <eagler/input/NativeTouch.hpp>
+#endif
+#if defined(EAGLER_WEB_ROOM_HUD) || TH09_NATIVE_ROOM
+#include <eagler/overlay/RoomChat.hpp>
+#endif
+#ifndef __EMSCRIPTEN__
+#include <eagler/presentation/SdlLinkedGles.hpp>
+#endif
 #include "Shaders.hpp"
 #include "ResampleShader.hpp"
 #ifdef __EMSCRIPTEN__
@@ -13,6 +23,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string_view>
+#ifndef __EMSCRIPTEN__
+#include <eagler/presentation/SdlSwapInterval.hpp>
+#endif
 #if defined(_WIN32) && !defined(__EMSCRIPTEN__)
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -22,12 +35,7 @@
 
 // Coarse TH09 development probes; no title dependency or clocks in other
 // builds. Draw order, storage lifetime and existing GL statistics are intact.
-#if TH09_DEVELOPMENT_HARNESS
 #include "../../web/cpp/sdl/PerformanceDiagnostics.hpp"
-#else
-#define TH09_PERF_SCOPE(name,phase) ((void)0)
-#define TH09_PERF_COUNT(counter,amount) ((void)0)
-#endif
 
 #ifdef __EMSCRIPTEN__
 EM_JS(int, touhou_clip_control, (), {
@@ -144,22 +152,22 @@ void apply_desktop_display_mode(SDL_Window* window) {
 #endif
 
 bool Renderer::initialize(const char* title){
+#ifndef __EMSCRIPTEN__
+ if(!eagler::presentation::SelectLinkedGlesDriver()){failure=SDL_GetError();return false;}
+#endif
  if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)){failure=SDL_GetError();return false;}
  SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_ES);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,0);
  SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE,0);SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER,1);
- window=SDL_CreateWindow(title?title:(version==8?"Touhou 08":"Touhou 10"),640,480,SDL_WINDOW_OPENGL);if(!window){failure=SDL_GetError();return false;}
+ window=SDL_CreateWindow(title?title:(version==8?"Touhou 08":"Touhou 10"),640,480,eagler::presentation::SdlGameWindowFlags);if(!window){failure=SDL_GetError();return false;}
+#ifndef __ANDROID__
  SDL_SetWindowSize(window,640,480);
+#endif
  context=SDL_GL_CreateContext(window);if(!context){failure=SDL_GetError();return false;}
 #ifndef __EMSCRIPTEN__
  apply_desktop_display_mode(window);
- const auto* vsync = SDL_getenv("EAGLER_DESKTOP_VSYNC");
- const int interval = vsync && std::string_view(vsync) == "0" ? 0 : 1;
- if (!SDL_GL_SetSwapInterval(interval)) {
-     SDL_LogWarn(SDL_LOG_CATEGORY_VIDEO, "Could not set vertical sync interval to %d: %s", interval, SDL_GetError());
- } else if (interval == 0) {
-     int actual = -1;
-     if (SDL_GL_GetSwapInterval(&actual)) SDL_Log("SDL GL swap interval: %d", actual);
-     else SDL_LogWarn(SDL_LOG_CATEGORY_VIDEO, "Could not verify the vertical sync setting: %s", SDL_GetError());
+ if(!eagler::presentation::ConfigureSwapSynchronization()){
+     failure=SDL_GetError();
+     return false;
  }
 #else
  SDL_GL_SetSwapInterval(1);
@@ -329,7 +337,7 @@ void Renderer::submit_batches(){
  for(const auto& q:queuedDraws)issue(q.state,q.primitive,q.count,queuedVertices.data()+q.first*q.state.stride,q.vertexBytes,nullptr,IndexType::UInt16,q.instanceBytes?queuedInstances.data()+q.instanceOffset:nullptr,q.instanceBytes,q.first,true);
  queuedDraws.clear();queuedVertices.clear();queuedInstances.clear();
 }
-void Renderer::flush(){finish_batch();submit_batches();}
+void Renderer::flush(){TH09_PERF_SCOPE(flush_cost,GpuFlush);finish_batch();submit_batches();}
 void Renderer::discard(){batching=instancing=false;batchBytes.clear();worlds.clear();batchCount=0;queuedDraws.clear();queuedVertices.clear();queuedInstances.clear();}
 void Renderer::issue(const State& d,Topology primitive,u32 count,const void* data,u32 size,const void* index,IndexType indexFormat,const void* instance,u32 instanceSize,u32 first,bool verticesUploaded){
  stats.batches++;const auto& p=d.pipeline;auto& cached=drawState.pipeline;const bool all=!drawState.valid;
@@ -436,23 +444,20 @@ void Renderer::read(u32 id){flush();auto it=surfaces.find(id);if(it==surfaces.en
 }
 void Renderer::release(u32 id){flush();auto d=depths.find(id);if(d!=depths.end()){glDeleteRenderbuffers(1,&d->second.buffer);depths.erase(d);}auto it=surfaces.find(id);if(it==surfaces.end())return;glDeleteTextures(1,&it->second.texture);glDeleteFramebuffers(1,&it->second.framebuffer);surfaces.erase(it);boundTexture=readFramebuffer=drawFramebuffer=~0u;}
 void Renderer::present(u32 id){flush();pending=id;stats.frames++;if(!defer)commit();}
-bool Renderer::commit(){if(!pending)return false;TH09_PERF_SCOPE(commit_cost,GpuCommit);auto s=resolve(owner,pending);auto& g=surface(pending);pending=0;bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);glDisable(GL_SCISSOR_TEST);
+bool Renderer::commit(){if(!pending)return false;TH09_PERF_SCOPE(commit_cost,GpuCommit);TH09_PERF_SCOPE(blit_cost,GpuBlit);auto s=resolve(owner,pending);auto& g=surface(pending);pending=0;bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);glDisable(GL_SCISSOR_TEST);
  int gameX=0,gameBottom=0,gameWidth=640,gameTop=480;
-#if TH09_NATIVE_OVERLAY
+#if defined(EAGLER_WEB_ROOM_HUD) || TH09_NATIVE_ROOM
  int windowHeight=480;
 #endif
 #ifndef __EMSCRIPTEN__
  int pixelsWide=0,pixelsHigh=0;
  if(SDL_GetWindowSizeInPixels(window,&pixelsWide,&pixelsHigh)){
- #if TH09_NATIVE_OVERLAY
+ #if TH09_NATIVE_ROOM
     windowHeight=pixelsHigh;
  #endif
-    const int scale=std::min(pixelsWide/4,pixelsHigh/3);
-    if(scale<=0)return false;
-    const int viewWidth=scale*4,viewHeight=scale*3;
-    gameX=(pixelsWide-viewWidth)/2;gameBottom=(pixelsHigh-viewHeight)/2;
-    gameWidth=viewWidth;gameTop=gameBottom+viewHeight;
-    if(gameWidth!=pixelsWide||gameTop-gameBottom!=pixelsHigh){
+    const auto viewport=eagler::presentation::SdlGameViewport(pixelsWide,pixelsHigh);
+    gameX=viewport.x;gameTop=pixelsHigh-viewport.y;gameBottom=gameTop-viewport.height;gameWidth=viewport.width;
+    if(gameX!=0||gameBottom!=0||gameWidth!=pixelsWide||gameTop!=pixelsHigh){
         const GLfloat black[]={0,0,0,1};
         glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
         glClearBufferfv(GL_COLOR,0,black);
@@ -460,7 +465,15 @@ bool Renderer::commit(){if(!pending)return false;TH09_PERF_SCOPE(commit_cost,Gpu
     }
  }
 #endif
- glBlitFramebuffer(0,0,s.width,s.height,gameX,gameTop,gameX+gameWidth,gameBottom,GL_COLOR_BUFFER_BIT,GL_NEAREST);
+ glBlitFramebuffer(0,0,s.width,s.height,gameX,gameTop,gameX+gameWidth,gameBottom,GL_COLOR_BUFFER_BIT,eagler::presentation::NearestScalingEnabled() ? GL_NEAREST : GL_LINEAR);
+#ifdef EAGLER_NATIVE_TOUCH
+ eagler::touch::Render(window);
+ drawState=DrawStateCache{};
+#endif
+#if defined(EAGLER_WEB_ROOM_HUD) || TH09_NATIVE_ROOM
+ eagler::overlay::DrawRoomHud(window,gameX,windowHeight-gameTop,gameWidth,gameTop-gameBottom);
+#endif
+ TH09_PERF_STOP(blit_cost);
 #if TH09_NATIVE_OVERLAY
  #if TH09_PROFILE_OVERLAY
  static const auto* profile=SDL_getenv("TH09_OVERLAY_PROFILE");
@@ -469,7 +482,7 @@ bool Renderer::commit(){if(!pending)return false;TH09_PERF_SCOPE(commit_cost,Gpu
  if(profile&&profileFrame==0&&std::string_view(profile)=="open")Th09Overlay::ShowLobby();
  const auto profileStart=profile?SDL_GetTicksNS():0;
  #endif
- Th09Overlay::Composite(gameX,windowHeight-gameTop,gameWidth,gameTop-gameBottom);
+ {TH09_PERF_SCOPE(overlay_cost,Overlay);Th09Overlay::Composite(gameX,windowHeight-gameTop,gameWidth,gameTop-gameBottom);}
  #if TH09_PROFILE_OVERLAY
  if(profile&&profileFrame<360){
     const auto cost=SDL_GetTicksNS()-profileStart;
@@ -491,7 +504,18 @@ bool Renderer::commit(){if(!pending)return false;TH09_PERF_SCOPE(commit_cost,Gpu
   glFlush();
  }
 #endif
- SDL_GL_SwapWindow(window);stats.presentations++;return true;}
+{
+ TH09_PERF_SCOPE(swap_cost,WindowSwap);
+#ifdef __EMSCRIPTEN__
+ SDL_GL_SwapWindow(window);
+#else
+ if(!SDL_GL_SwapWindow(window)){
+  failure=SDL_GetError();
+  return false;
+ }
+#endif
+}
+stats.presentations++;return true;}
 }
 #ifdef __EMSCRIPTEN__
 extern "C" {

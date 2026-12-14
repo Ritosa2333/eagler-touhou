@@ -15,7 +15,7 @@ import {createMultiplayerRuntime,multiplayerHeldInput} from '../src/multiplayer.
 
 const canvas=document.querySelector('#screen'),notice=document.querySelector('#notice');
 const assets=new RuntimeAssets(),input=new ManagedInput(),touch=new TouchInput(),keys=new Map();
-let core,store,localization,emit=()=>{},launched=false,terminated=false,firstFrame=false;
+let core,roomHud,store,localization,emit=()=>{},launched=false,terminated=false,firstFrame=false;
 let options={limitPresentationTo60:true},music='ogg',state={kind:'menu',key:'inactive',ready:false};
 let healthAt=0,frames=0,lastFrame=0,maxGap=0,syncedAt=0,syncQueue=Promise.resolve(),oldFiles=new Map();
 const dirtySaves=new Set();
@@ -71,7 +71,7 @@ function key(code,down,source='host'){
 }
 function clearKeyboard(){const codes=new Set(keys.values());keys.clear();input.clear();for(const code of codes)core?._th12_host_key(code,0);core?._th12_host_clear(0);}
 const pendingPracticePointers=new Map();
-function cancelTouch(){pendingPracticePointers.clear();touch.cancel();core?._th12_host_controls(0,0,0,0);core?._th12_host_clear(1);}
+function cancelTouch(){core?._eagler_room_hud_cancel_touch?.();pendingPracticePointers.clear();touch.cancel();core?._th12_host_controls(0,0,0,0);core?._th12_host_clear(1);}
 function stringAt(pointer){return core.UTF8ToString(pointer);}
 
 function beforeFrame(){
@@ -83,6 +83,7 @@ function beforeFrame(){
   core._th12_host_pressed(sample.pressed);
 }
 function frame(){
+  roomHud?.frame();
   if(fatalError)return;
   const now=performance.now();const raw=readSdlHostState(core);state={...raw,key:raw.kind==='menu'?'menu:'+raw.menuSerial:raw.kind+':'+raw.instance};
   presentations++;
@@ -135,6 +136,7 @@ function syncRuntime(saveReplay=true,incremental=false){
 function practicePointer(message){
   if(!core)return false;
   const type=({down:0,move:1,up:2,cancel:3})[message.type]??3,id=message.id??0;
+  if(roomHud?.active&&core._eagler_room_hud_touch(type,id,message.x/640,message.y/480))return true;
   if(type===0)pendingPracticePointers.delete(id);
   const route=core._th12_host_pointer(type,id,message.x,message.y,Number(message.pointerType==='mouse'));
   if(route===2&&type===0)pendingPracticePointers.set(id,{...message});
@@ -193,6 +195,7 @@ function returnRoom(){
   launchAttempt++;
   returning=(async()=>{
     if(initializing)await initializing;
+    roomHud?.close();
     const saved=multiplayer?.save({force:true});multiplayer?.stop();launched=false;firstFrame=false;
     await saved;
     const before=presentations;
@@ -232,10 +235,13 @@ async function bootNative(){
     // The production Launcher reads Module.eaglerOptions and the native peer
     // transport together before revealing the game and admitting player input.
     core.eaglerOptions=options;window.Module=core;
+    const createRoomHud=/*TH12_ROOM_HUD*/null;
+    roomHud=createRoomHud?.({module:core,clearKeys:clearKeyboard,onReturn:()=>void returnRoom().catch(fail)});
+    if(roomHud)window.__eaglerRoomHud=roomHud;
     globalThis.__eaglerCrashReporterV1?.bindCore(core,{context:()=>({session:state.stage?state:null,host:state,heldKeys:[...keys.keys()],multiplayer:multiplayer?.active?multiplayer.state():null})});
     await mountSdlContent(core,assets,{progress:()=>{notice.textContent='少女祈祷中...';}});
     const practiceLocale=options.thpracLocale??(localization.language==='ja'?'ja-JP':localization.language.startsWith('lang_zh')?'zh-CN':'en-US');
-    await installStartupBranding(core,{game:'th12'});
+    await installStartupBranding(core,{builtAt:null});
     await loadSaves();const locale=practiceLocale==='ja-JP'?2:practiceLocale==='en-US'?1:0;
     core._th12_host_options(Number(options.limitPresentationTo60!==false),Number(!!(options.alwaysHitbox||options.touchAlwaysHitbox)),0,locale,Number(music!=='none'));
     core._th12_host_music_mode(Number(options.oggDecodeMode==='full'));
@@ -276,7 +282,7 @@ async function bootstrap(){
     document.documentElement.dataset.managed='true';
     const boundaryStore={list:()=>store.list(),read:path=>store.read(path),sync:()=>store.sync(),write:writeSave,remove:async path=>{await store.remove(path);if(core?.FS.analyzePath(path).exists)core.FS.unlink(path);oldFiles.delete(path);}};
     emit=installManagedShell({store:boundaryStore,running:()=>launched||launching,replayViewer:()=>!!options.replayViewer,configure,resources:installResources,launch,playback,prepareRoom,returnRoom,spectatorPlayback:message=>multiplayer.spectatorCommand(message),validateReplay:async bytes=>{await initializeNative();return multiplayer.inspect(bytes);},
-      key:(code,down,message)=>{if(!input.key(message,down,message.inputSource==='physical'?'physical':'virtual',key))key(keyboardCode(message),down);},
+      key:(code,down,message)=>{if(roomHud?.ownsKey(message))return;if(!input.key(message,down,message.inputSource==='physical'?'physical':'virtual',key))key(keyboardCode(message),down);},
       clearKeyboard,cancelTouch,touch:message=>{touch.controls(message,state);core?._th12_host_mobile(Number(!!message.thpracMobilePanelsEnabled),Number(!!message.thpracMobilePanelsVisible));},pointer:message=>pointer(hostedPointer(message,true)),practicePointer:message=>practicePointer(hostedPointer({...message,pointerType:message.pointerType??'mouse'},false)),sync:syncRuntime},window,{announceReady:false});
     await assets.prepare();emit.ready();
   }else{
@@ -285,7 +291,7 @@ async function bootstrap(){
   }
 }
 for(const type of ['keydown','keyup'])window.addEventListener(type,event=>{
-  if(type==='keydown'&&(event.altKey||event.metaKey))return;
+  if(roomHud?.ownsKey(event)||(type==='keydown'&&(event.altKey||event.metaKey)))return;
   if(!input.key(event,type==='keydown','physical',key))key(keyboardCode(event),type==='keydown',assets.managed?'host':'physical');
   if(vk(keyboardCode(event)))event.preventDefault();
 });

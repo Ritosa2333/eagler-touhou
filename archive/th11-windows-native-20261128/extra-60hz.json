@@ -1,0 +1,146 @@
+{
+  "candidateSha256": "98c3b725387f656ab7023d7bf8c81429adcd7d1f6ad1f16f86f78d9445ac6c41",
+  "priorWindowsBuildSha256": "2d578e657228ce3ef015ac93e1c6414d9a9c8ba2ed0eadf9d8745a45f74176e0",
+  "archiveSha256": "3cb521c5d420d8cbad6494d53bcdb048bcc396abf95c18fac68e38fd2d19f8e2",
+  "replay": "th11_ud0170.rpy",
+  "replaySha256": "8503598ded249b04352bdec6120a4dcb05ad5f3ee17a1a55bd52a6abd4fb5175",
+  "runtimeSha256": {
+    "sdl": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+    "egl": "7762eac42c44c00b05caa8ec1db621498ffe74dd454716f30e65153aa8b6ae53",
+    "gles": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0"
+  },
+  "swapIntervalRequested": 0,
+  "targetPacedHz": 60,
+  "budgetNs": 16670000,
+  "measurement": "Elapsed work in each native replay step, excluding pacing sleep and outer event polling",
+  "allTickStageCursorAndGameplayFlagsMatchPriorNativeReplay": true,
+  "paced": {
+    "exitCode": 0,
+    "stageMask": "80",
+    "replayTicks": 43256,
+    "score": 728243660,
+    "lives": 5,
+    "elapsedSeconds": 721.143,
+    "logicalStepsPerSecond": 59.983,
+    "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445)",
+    "traceSha256": "a150d0b573cfe625b36fd19e5923072b09317815acc41843683fef806e2bc8b4",
+    "gameplay": {
+      "samples": 41138,
+      "overBudget": 10,
+      "longestOverBudgetRun": 3,
+      "p95Ns": 5634500,
+      "p99Ns": 6732700,
+      "maxNs": 90205800
+    },
+    "otherPhases": {
+      "samples": 2118,
+      "overBudget": 12,
+      "longestOverBudgetRun": 1,
+      "p95Ns": 5011500,
+      "p99Ns": 11937200,
+      "maxNs": 46799700
+    },
+    "peakGameplayFrame": {
+      "tick": 21437,
+      "stage": 7,
+      "replay_frame": 21437,
+      "work_ns": 90205800
+    },
+    "slowGameplayFrames": [
+      {
+        "tick": 4622,
+        "stage": 7,
+        "replay_frame": 4622,
+        "work_ns": 24594500
+      },
+      {
+        "tick": 6820,
+        "stage": 7,
+        "replay_frame": 6820,
+        "work_ns": 17623800
+      },
+      {
+        "tick": 7125,
+        "stage": 7,
+        "replay_frame": 7125,
+        "work_ns": 19404600
+      },
+      {
+        "tick": 21435,
+        "stage": 7,
+        "replay_frame": 21435,
+        "work_ns": 24605400
+      },
+      {
+        "tick": 21436,
+        "stage": 7,
+        "replay_frame": 21436,
+        "work_ns": 28197400
+      },
+      {
+        "tick": 21437,
+        "stage": 7,
+        "replay_frame": 21437,
+        "work_ns": 90205800
+      },
+      {
+        "tick": 21815,
+        "stage": 7,
+        "replay_frame": 21815,
+        "work_ns": 20919800
+      },
+      {
+        "tick": 21818,
+        "stage": 7,
+        "replay_frame": 21818,
+        "work_ns": 17592600
+      },
+      {
+        "tick": 21819,
+        "stage": 7,
+        "replay_frame": 21819,
+        "work_ns": 17635900
+      },
+      {
+        "tick": 26625,
+        "stage": 7,
+        "replay_frame": 26625,
+        "work_ns": 18371300
+      }
+    ]
+  },
+  "uncapped": {
+    "exitCode": 0,
+    "stageMask": "80",
+    "replayTicks": 43256,
+    "score": 728243660,
+    "lives": 5,
+    "elapsedSeconds": 86.118,
+    "logicalStepsPerSecond": 502.288,
+    "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445)",
+    "traceSha256": "796f3230f4dc6e23f632b414c526dff00cb1be5e24bf833c20e33c46fcd6385d",
+    "gameplay": {
+      "samples": 41138,
+      "overBudget": 0,
+      "longestOverBudgetRun": 0,
+      "p95Ns": 4753500,
+      "p99Ns": 6203600,
+      "maxNs": 13905700
+    },
+    "otherPhases": {
+      "samples": 2118,
+      "overBudget": 5,
+      "longestOverBudgetRun": 1,
+      "p95Ns": 4129600,
+      "p99Ns": 8641400,
+      "maxNs": 24244100
+    },
+    "peakGameplayFrame": {
+      "tick": 12836,
+      "stage": 7,
+      "replay_frame": 12836,
+      "work_ns": 13905700
+    },
+    "slowGameplayFrames": []
+  }
+}

@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include <eagler/gameplay/CooperativeRules.hpp>
 #include "../platform/World.hpp"
 #include "PlayerCollisionBroadphase.hpp"
@@ -236,12 +237,12 @@ struct Movement final:PlayerMovementEnvironment {
     }
     void update_option(PlayerOption& option) override{
         auto* player=pilot.player;
-        if(!player)__builtin_trap();
+        if(!player)eagler::compiler::Trap();
         if(option.on_update==callback_id::PlayerOptionInitialize)
             player->update_trailing_option(option);
         else if(option.on_update==callback_id::PlayerOptionUpdate)
             player->update_anchored_option(option,manager->registry);
-        else __builtin_trap();
+        else eagler::compiler::Trap();
     }
     bool movement(const Player& player,i32 speed,i32& x,i32& y) override{
         return multiplayer::InputLanes::ResolveMovement(
@@ -266,14 +267,14 @@ struct Shooting final:PlayerShootingEnvironment {
     void initialize_shot(Player& player,PlayerShot& shot,i32) override{
         if(shot.definition->on_initialize==callback_id::HomingShotInitialize)
             player.initialize_homing_shot(shot);
-        else __builtin_trap();
+        else eagler::compiler::Trap();
     }
     void update_shot(Player& player,PlayerShot& shot) override{
         if(shot.definition->on_update==callback_id::HomingShotUpdate)
             player.update_homing_shot(shot);
         else if(shot.definition->on_update==callback_id::LaserShotUpdate)
             player.update_option_laser(shot);
-        else __builtin_trap();
+        else eagler::compiler::Trap();
     }
     void play_shot_sound(i32 sound,float x) override{world.sound(sound,x);}
 };
@@ -293,7 +294,7 @@ struct Damage final:PlayerDamageEnvironment,PlayerCollisionEnvironment {
     void hit(Player& player) override{
         Lifecycle lifecycle(world,pilot);player.hit(lifecycle);
     }
-    i32 shot_hit(Player&,PlayerShot&,const Vec3&) override{__builtin_trap();}
+    i32 shot_hit(Player&,PlayerShot&,const Vec3&) override{eagler::compiler::Trap();}
     u32 create_animation(AnmFile& file,i32 script,u32 tag) override{
         return world.animation(file,script,tag);
     }
@@ -391,7 +392,7 @@ struct Draw final:PlayerDrawEnvironment {
         multiplayer::live_motion::ObjectScope observation(world,pilot,vm);
         world.engine.draw(vm);
     }
-    void draw_option(PlayerOption&) override{__builtin_trap();}
+    void draw_option(PlayerOption&) override{eagler::compiler::Trap();}
     void rectangle(const ScreenRect& rect,u32 color) override{world.rectangle(rect,color);}
 };
 
@@ -436,7 +437,7 @@ struct BombResources final:GameObjectResourceEnvironment {
             auto* result=world.rollback_bomb_owners.allocate(bytes);
             if(!result){world.fail();return nullptr;}
             if(world.engine.rollback_state&&!world.engine.rollback_state->Touch(result,sizeof(multiplayer::BombOwnerPool::Storage))){
-                if(!world.rollback_bomb_owners.release(result))__builtin_trap();
+                if(!world.rollback_bomb_owners.release(result))eagler::compiler::Trap();
                 world.fail();return nullptr;
             }
             return result;
@@ -445,7 +446,7 @@ struct BombResources final:GameObjectResourceEnvironment {
     }
     void delete_object(void* object) override{
         if(world.rollback_bomb_owners.owns(object)){
-            if(!world.rollback_bomb_owners.release(object))__builtin_trap();return;
+            if(!world.rollback_bomb_owners.release(object))eagler::compiler::Trap();return;
         }
         std::free(object);
     }

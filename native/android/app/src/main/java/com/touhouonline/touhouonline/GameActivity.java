@@ -1,0 +1,245 @@
+package com.touhouonline.touhouonline;
+
+import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
+import android.util.AtomicFile;
+import androidx.annotation.Keep;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import android.os.Bundle;
+import android.os.Process;
+import android.os.Build;
+import android.view.Display;
+import android.view.Surface;
+import android.view.MotionEvent;
+import android.view.SurfaceHolder;
+import android.view.WindowManager;
+import org.json.JSONObject;
+import org.libsdl.app.SDLActivity;
+import java.util.ArrayList;
+import java.util.Collections;
+
+/** Each game runs in the App's dedicated :game process, with no Flutter engine. */
+public final class GameActivity extends SDLActivity {
+    private final ExecutorService preferenceWriter=Executors.newSingleThreadExecutor();
+    private File preferenceFile;
+    private JSONObject launch;
+    private AndroidRuntimeCatalog.Runtime runtime;
+    private GameProcessMonitor.Child processMonitor;
+    @Keep public byte[] takeRoomFrame() {
+        final String frame = processMonitor == null ? null : processMonitor.takeRoomFrame();
+        return frame == null ? null : frame.getBytes(StandardCharsets.UTF_8);
+    }
+    @Keep public void publishRoomFrame(String frame) {
+        if (processMonitor != null) processMonitor.publishRoomFrame(frame);
+    }
+    private String inputLatency;
+    private boolean playerFrontBuffer;
+    private RefreshRateCompatibility refreshCompatibility;
+    @Keep private static native void frontWindow(Surface surface);
+
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        if (inputLatency != null && event.getActionMasked() == MotionEvent.ACTION_DOWN)
+            getWindow().getDecorView().requestUnbufferedDispatch(event);
+        return super.dispatchTouchEvent(event);
+    }
+
+    private float presentationRate;
+    private void requestPresentationRate(SurfaceHolder holder) {
+        if (Build.VERSION.SDK_INT >= 30 && holder.getSurface().isValid()) {
+            holder.getSurface().setFrameRate(presentationRate, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
+        }
+    }
+    private void configurePresentationRate() {
+        // Gameplay limits are passed to the runtime separately in getArguments().
+        Display.Mode target = GameDisplayModes.highest(getWindowManager().getDefaultDisplay());
+        presentationRate = target.getRefreshRate();
+        WindowManager.LayoutParams attributes=getWindow().getAttributes();
+        attributes.preferredRefreshRate=presentationRate;
+        attributes.preferredDisplayModeId=target.getModeId();
+        getWindow().setAttributes(attributes);
+        android.util.Log.i("NativeGame","Requested presentation rate " + presentationRate + " display mode " + target.getModeId());
+    }
+    @Keep public float activePresentationRate() {
+        Display display = Build.VERSION.SDK_INT >= 30 ? getDisplay() : getWindowManager().getDefaultDisplay();
+        return display == null ? 0 : display.getRefreshRate();
+    }
+    @Keep public void touchPreferences(int music,int effects,boolean fire){
+        final JSONObject values=new JSONObject();
+        try { values.put("bgmVolume",music).put("sfxVolume",effects).put("fireEnabled",fire); }
+        catch (Exception error) { throw new IllegalArgumentException(error); }
+        final byte[] bytes=values.toString().getBytes(StandardCharsets.UTF_8);
+        preferenceWriter.execute(()->{
+            AtomicFile atomic=new AtomicFile(preferenceFile);FileOutputStream stream=null;
+            try { stream=atomic.startWrite();stream.write(bytes);atomic.finishWrite(stream); }
+            catch (Exception error) { if(stream!=null)atomic.failWrite(stream);android.util.Log.e("NativeGame","Cannot save touch preferences",error); }
+        });
+    }
+    @Keep public void rotateTouch(){
+        runOnUiThread(()->setRequestedOrientation(getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE?
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT:ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE));
+    }
+    @Override public void onCreate(Bundle savedState) {
+        setResult(RESULT_CANCELED, new Intent().putExtra("gamePid", Process.myPid()));
+        processMonitor = GameProcessMonitor.connect(getIntent());
+        try {
+            launch=new JSONObject(getIntent().getStringExtra("launch"));
+            runtime = new AndroidRuntimeCatalog(getAssets()).forLaunch(launch);
+            if (runtime == null || !runtime.library().equals(launch.getString("runtime")))
+                throw new IllegalArgumentException("Unsupported game runtime");
+            if (!launch.isNull("uiState")) preferenceFile = new File(launch.getString("uiState"));
+            JSONObject capabilities = runtime.launch();
+            if (launch.getJSONObject("preferences").optBoolean("refreshRateCompatibility"))
+                refreshCompatibility = new RefreshRateCompatibility();
+            if (capabilities.optBoolean("inputLatency") && launch.isNull("replayPath")) {
+                JSONObject prefs = launch.getJSONObject("preferences");
+                String mode = prefs.optString("inputLatency");
+                inputLatency = "adaptive".equals(mode) || "front".equals(mode) ? mode : "stable";
+                playerFrontBuffer = !"front".equals(inputLatency) && capabilities.optBoolean("playerFrontBuffer")
+                    && prefs.optBoolean("playerFrontBuffer");
+            }
+            configurePresentationRate();
+        }
+        catch (Exception error) { throw new IllegalArgumentException("Missing session preferences",error); }
+        super.onCreate(savedState);
+        if (mSurface!=null) {
+            mSurface.getHolder().addCallback(new SurfaceHolder.Callback() {
+                @Override public void surfaceCreated(SurfaceHolder holder) { requestPresentationRate(holder); }
+                @Override public void surfaceChanged(SurfaceHolder holder,int format,int width,int height) { requestPresentationRate(holder); }
+                @Override public void surfaceDestroyed(SurfaceHolder holder) {}
+            });
+            requestPresentationRate(mSurface.getHolder());
+            if (playerFrontBuffer) {
+                android.view.SurfaceView overlay=new android.view.SurfaceView(this);
+                overlay.setZOrderMediaOverlay(true);
+                overlay.setFocusable(false);
+                overlay.setClickable(false);
+                overlay.getHolder().setFormat(android.graphics.PixelFormat.RGBA_8888);
+                overlay.getHolder().addCallback(new SurfaceHolder.Callback() {
+                    @Override public void surfaceCreated(SurfaceHolder h) {}
+                    @Override public void surfaceChanged(SurfaceHolder h,int format,int w,int height) {
+                        requestPresentationRate(h);
+                        frontWindow(h.getSurface());
+                    }
+                    @Override public void surfaceDestroyed(SurfaceHolder h) { frontWindow(null); }
+                });
+                mLayout.addView(overlay, -1, -1);
+            }
+        }
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (refreshCompatibility != null && !isFinishing()) refreshCompatibility.start(this);
+    }
+
+    @Override protected void onPause() {
+        if (refreshCompatibility != null) refreshCompatibility.stop();
+        super.onPause();
+    }
+
+    @Override protected String[] getLibraries() {
+        return new String[]{"SDL3", runtime.library()};
+    }
+
+    @Override protected String[] getArguments() {
+        try {
+            if (!launch.isNull("caBundle")) {
+                android.system.Os.setenv("SSL_CERT_FILE", launch.getString("caBundle"), true);
+            }
+            JSONObject capabilities = runtime.launch();
+            android.system.Os.setenv("EAGLER_KEYBOARD", launch.optString("keyboard", ""), true);
+            org.json.JSONArray pads = launch.optJSONArray("gamepads");
+            if (pads != null && pads.length() == 2) {
+                for (int seat = 0; seat < 2; ++seat) {
+                    String binding = pads.getString(seat);
+                    android.system.Os.setenv("EAGLER_PAD_" + seat, binding.isEmpty() ? "none" : binding, true);
+                }
+            }
+            JSONObject preferences = launch.getJSONObject("preferences");
+            if (capabilities.optBoolean("pixelPerfect")) {
+                android.system.Os.setenv("EAGLER_PIXEL_PERFECT", preferences.optBoolean("pixelPerfectEnabled") ? "1" : "0", true);
+            }
+
+            JSONObject diagnostics = launch.optJSONObject("diagnostics");
+            JSONObject replay = capabilities.optJSONObject("replay");
+            boolean playingReplay = !launch.isNull("replayPath");
+            boolean unpaced = playingReplay && diagnostics != null && diagnostics.optBoolean("unpacedReplay");
+            ArrayList<String> args = new ArrayList<>();
+            Collections.addAll(args, "--content", launch.getString("content"),
+                "--archive", launch.getString("dataPath"), "--save", launch.getString("userDataPath"));
+            if (!launch.isNull("touchConfig"))
+                Collections.addAll(args, "--touch-config", launch.getString("touchConfig"));
+            if (!launch.isNull("roomStart"))
+                Collections.addAll(args, "--room-json", launch.getJSONObject("roomStart").toString());
+            if (capabilities.optBoolean("practice")) {
+                String locale = launch.optString("locale", "zh-CN");
+                Collections.addAll(args, "--thprac-locale", locale.startsWith("ja") ? "ja" : locale.startsWith("en") ? "en" : "chs");
+                if (!preferences.optBoolean("thpracEnabled", true)) args.add("--no-thprac");
+            }
+            if (capabilities.optBoolean("hitbox") && preferences.optBoolean("alwaysHitbox")) args.add("--always-hitbox");
+            if (capabilities.optBoolean("limit60") && !capabilities.optBoolean("highRefresh") && preferences.optBoolean("frameLimit60Enabled", true) && !unpaced)
+                args.add("--limit-presentation-to-60");
+            else if (capabilities.optBoolean("highRefresh") && !preferences.optBoolean("frameLimit60Enabled", true)) args.add("--high-refresh");
+            if (!playingReplay && capabilities.optBoolean("adaptivePacing") && inputLatency == null
+                && !preferences.optBoolean("frameLimit60Enabled", true) && preferences.optBoolean("adaptivePacing", true))
+                args.add("--adaptive-pacing");
+            if (capabilities.optBoolean("renderScale"))
+                Collections.addAll(args, "--render-scale", preferences.optInt("renderScale", 1) == 2 ? "2" : "1");
+            if (inputLatency != null) {
+                Collections.addAll(args, "--input-latency", inputLatency);
+                if (playerFrontBuffer) args.add("--player-front-buffer");
+            } else if (capabilities.optBoolean("vsync") && !preferences.optBoolean("vsyncEnabled", true)) {
+                args.add("--no-vsync");
+            }
+            String music = preferences.optString("music");
+            if ("none".equals(music) || (capabilities.optBoolean("resourceComponents") && launch.isNull("musicPath")))
+                args.add("--no-music");
+            else if (capabilities.optBoolean("fullMusic") && "ogg-full".equals(music)) args.add("--full-music");
+            else if (capabilities.optBoolean("oggFull") && "ogg-full".equals(music)) args.add("--ogg-full");
+            if (playingReplay) {
+                String path = launch.getString("replayPath");
+                Collections.addAll(args, "--replay", capabilities.optBoolean("replayFileName") ? new File(path).getName() : path);
+                if (replay != null && diagnostics != null && diagnostics.has("replayStage")) {
+                    int stage = diagnostics.getInt("replayStage");
+                    if (stage < replay.getInt("firstStage") || stage > replay.getInt("lastStage"))
+                        throw new IllegalArgumentException("Invalid replay stage");
+                    Collections.addAll(args, "--stage", Integer.toString(stage));
+                }
+                if (replay != null) {
+                    boolean pacedByDefault = "paced".equals(replay.getString("timing"));
+                    if (unpaced && pacedByDefault) args.add("--uncapped");
+                    if (!unpaced && !pacedByDefault) args.add("--paced");
+                }
+            }
+            if (replay != null && diagnostics != null && diagnostics.optBoolean("frameTimes")) {
+                Collections.addAll(args, "--frame-times", new File(getFilesDir(), launch.getString("game")+"-frame-times.csv").getPath());
+            }
+            return args.toArray(new String[0]);
+        } catch (Exception error) {
+            throw new IllegalArgumentException("Invalid game launch snapshot", error);
+        }
+    }
+
+    @Override protected void main() {
+        int code = SDLActivity.nativeRunMain(getMainSharedObject(), getMainFunction(), getArguments());
+        android.util.Log.i("NativeGame", "Game main returned " + code);
+        preferenceWriter.shutdown();
+        try { if(!preferenceWriter.awaitTermination(2,TimeUnit.SECONDS))android.util.Log.e("NativeGame","Preference writer did not finish"); }
+        catch (InterruptedException error) { Thread.currentThread().interrupt(); }
+        if (processMonitor != null) processMonitor.finished(code);
+        setResult(RESULT_OK, new Intent().putExtra("exitCode", code).putExtra("gamePid", Process.myPid()));
+    }
+
+    @Override protected void onDestroy() {
+        super.onDestroy();
+        preferenceWriter.shutdown();
+        // Destroy SDL first. A fresh process also resets the game's static state.
+        Process.killProcess(Process.myPid());
+    }
+}

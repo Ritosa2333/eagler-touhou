@@ -44,7 +44,7 @@ i32 enemy_th14_emitter_command(EnemyState& e,EclContext& c,EnemyGlobals& g)noexc
         const i32 at=i(1);if(u32(at)>=18||c.instruction->length<=28)return -2;
         const auto* name=reinterpret_cast<const char*>(c.instruction)+28;
         if(!std::memchr(name,0,c.instruction->length-28))return -2;
-        emitter.transforms[at].script=u32(reinterpret_cast<uintptr_t>(name));return 0;
+        emitter.transforms[at].script=c.owner->program->reference(name);return emitter.transforms[at].script?0:-2;
     }
     default:return -2;
     }

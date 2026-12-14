@@ -1,8 +1,9 @@
+#include <cstring>
 #include "AnmResources.hpp"
 namespace th10 {
 namespace {
 Extended unsigned_dimension(u32 value){auto result=Extended::from_int(static_cast<i32>(value));if(value&0x80000000)result=result+number(4294967296.f);return result;}
-template<class T>T read(const u8* bytes){T value;__builtin_memcpy(&value,bytes,sizeof(value));return value;}
+template<class T>T read(const u8* bytes){T value;std::memcpy(&value,bytes,sizeof(value));return value;}
 }
 // 0x447470. Texture creation is a platform operation. Sprite and script tables
 // are reconstructed here, including separate ratios for resized texture axes.

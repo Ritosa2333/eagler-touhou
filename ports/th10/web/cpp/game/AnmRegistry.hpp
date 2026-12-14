@@ -13,7 +13,7 @@ struct AnmRegistry {
     AnmVm* find_and_clear(u32& id) const noexcept;
     u32 find_child(u32& id,i32 script) const noexcept;
     void interrupt(u32 id,std::int16_t label) const noexcept;
-    i32 interrupt_and_update(u32 id,std::int16_t label,AnmFrameEnvironment& environment) const;
+    void interrupt_and_update(u32 id,std::int16_t label,AnmFrameEnvironment& environment) const;
     void set_visibility(u32 id,bool visible) const noexcept;
     void request_delete(u32 id) const noexcept;
     void delete_and_clear(u32& id) const noexcept;

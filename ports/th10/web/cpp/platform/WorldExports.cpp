@@ -1,8 +1,9 @@
+#include <eagler/wasm/Export.hpp>
 #include "World.hpp"
 #include "Title.hpp"
 #include <new>
 using namespace th10;
-#define WORLD_EXPORT(name) extern "C" __attribute__((export_name(name)))
+#define WORLD_EXPORT(name) extern "C" EAGLER_WASM_EXPORT(name)
 WORLD_EXPORT("world_create") browser::World* world_create(browser::GameState* state,browser::AnimationEngine* engine,browser::Common* common,browser::Fonts* fonts,browser::Input* input,browser::Audio* audio,browser::Scores* scores,browser::ScreenEffects* effects){auto* bytes=std::malloc(sizeof(browser::World));return bytes?new(bytes)browser::World(*state,*engine,*common,*fonts,*input,*audio,*scores,*effects):nullptr;}
 WORLD_EXPORT("world_destroy") void world_destroy(browser::World* world){if(world){world->~World();std::free(world);}}
 WORLD_EXPORT("world_start") i32 world_start(browser::World* world,i32 mode,i32 new_game){world->new_game=new_game;return world->start(mode);}

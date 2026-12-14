@@ -1,0 +1,276 @@
+{
+  "baseline": "b00839aca7d",
+  "candidate": "f8ec29fcd",
+  "transport": "localhost, th09 RollbackSession, two Driver instances, deferred sends, 60 Hz, discard during ticks [600,603)",
+  "history": "P tick seat poll_us_from_gate payload_hex [sequence firstInputFrame inputCount ackFrame samples...]\nR tick seat beforeFrame rollbackOrMinusOne remoteContiguousCount\nD tick seat frame predictedMask input0 input1 stateHash\nC tick seat frame input0 input1 stateHash\ninput = buttons:analogMode:x:y:touchUsed:touchBomb:unlimited",
+  "comparison": "Feed captured payloads to the receiving Link before each tick, in order. Negative ticks -1, -2, ... count gate iterations. Replay both versions and match every R/D/C line, including resimulations, in order. SHA-256 over LF-terminated lines. Input source is session.cpp input() or ReplayPlayback::advance(4) held words of both seats in round 9. Each confirmed pair compared to source and each hash to the forward-only fixture.",
+  "rawSha256": "a48eb982c5f5e92b10d7035f983fb7c5840dbbb876f2803e283c6c04cda762f1",
+  "matchedChecks": 119936,
+  "g12PhaseLogsSha256": {
+    "udp": [
+      "22ca64a572a5088cab0ff2c015914e2b5746f35ac2015620541f0139be5b67f1",
+      "b33e99a6ff7b9590e5aa33691620b952e680411e0b0c0b53317ac4f1ea19e1f1",
+      "7547697940e288b082511fbf8836a4fea222c77683a0eae0a76cb008295fcaa1"
+    ],
+    "swarm": [
+      "2a5b1b5f3d6909d2ffb8dac0ff8764698af0e86e3207a54f01c9a6591ad4c137",
+      "7807e0f4686ec5b38bbdc7b2bdef72201eee58735cce721daa9ab4ed45c3f858",
+      "0d0ceb952f6c33285d48a0bc91b14616afc4f7b3452bba940f66ed2ef136e764"
+    ],
+    "rtc": [
+      "fb3f7af08190f316427a8fa4e18fc5d22ad7da2705d8daa77d475d048571bdf5",
+      "6fde0816e740a22dbf29a8c61d4d40c6abea9f83bebe3d70659d3d27352733e8",
+      "9a4958860b9878e592f334e0390cc9667944e9c86587b2ac9ad6fcf8445e369d"
+    ],
+    "turn": [
+      "d6e0bb1f341d2a222a222137889a06d740a94a2a17376860ba3de7f5d0677ad1",
+      "6a274cb7960ccda1211556ca4c3778e689760e2d536cf1712a18db46ab2d0101",
+      "8ad6804de76119b728019b1fb95889c488028cf0bfc81914576fe4dc8c946cd5"
+    ]
+  },
+  "captures": {
+    "udp720": {
+      "records": 6928,
+      "checks": 5416,
+      "decisionLogSha256": "3729ae339a4128b03664996738b7488084406fd7af5fc1143bc83e4ff716b14f",
+      "packetLogSha256": "f3046d1616cf1ae24ae34110f4ee48df097ec6cb0a542e6ee03ed657cbb46254",
+      "seats": [
+        {
+          "received": 756,
+          "confirmed": 720,
+          "end": "4360445267023585953",
+          "predictions": 720,
+          "predictedTouch": 383,
+          "actualTouch": 384,
+          "directionReleases": 0,
+          "rewindsByDepth": {
+            "1": 483,
+            "4": 1
+          },
+          "resimulations": 487,
+          "predictedRemoteReleases": 0,
+          "actualNeutralAtPredictedRelease": 0
+        },
+        {
+          "received": 756,
+          "confirmed": 720,
+          "end": "4360445267023585953",
+          "predictions": 720,
+          "predictedTouch": 383,
+          "actualTouch": 384,
+          "directionReleases": 0,
+          "rewindsByDepth": {
+            "1": 483,
+            "4": 1
+          },
+          "resimulations": 487,
+          "predictedRemoteReleases": 0,
+          "actualNeutralAtPredictedRelease": 0
+        }
+      ],
+      "steadyDigest": "532f9f6c714e2c91",
+      "recoveredAtTick": 604
+    },
+    "swarm": {
+      "records": 6928,
+      "checks": 5416,
+      "decisionLogSha256": "9ff62f6f0e6f0d36eec46d54601acd1c5dedee1faa22a1d854e8580abd4d2251",
+      "packetLogSha256": "e717290be6304413e6ca7870c80ab28cca0b2646e955c517dfc5e1730de74f3f",
+      "seats": [
+        {
+          "received": 756,
+          "confirmed": 720,
+          "end": "4360445267023585953",
+          "predictions": 720,
+          "predictedTouch": 383,
+          "actualTouch": 384,
+          "directionReleases": 0,
+          "rewindsByDepth": {
+            "1": 483,
+            "4": 1
+          },
+          "resimulations": 487,
+          "predictedRemoteReleases": 0,
+          "actualNeutralAtPredictedRelease": 0
+        },
+        {
+          "received": 756,
+          "confirmed": 720,
+          "end": "4360445267023585953",
+          "predictions": 720,
+          "predictedTouch": 383,
+          "actualTouch": 384,
+          "directionReleases": 0,
+          "rewindsByDepth": {
+            "1": 483,
+            "4": 1
+          },
+          "resimulations": 487,
+          "predictedRemoteReleases": 0,
+          "actualNeutralAtPredictedRelease": 0
+        }
+      ],
+      "steadyDigest": "532f9f6c714e2c91",
+      "recoveredAtTick": 604
+    },
+    "rtc": {
+      "records": 6928,
+      "checks": 5416,
+      "decisionLogSha256": "3729ae339a4128b03664996738b7488084406fd7af5fc1143bc83e4ff716b14f",
+      "packetLogSha256": "7bc8340da3e71bcdaea0482a71f3e5074cfcff1d14f940cb7b742b83e5b269eb",
+      "seats": [
+        {
+          "received": 756,
+          "confirmed": 720,
+          "end": "4360445267023585953",
+          "predictions": 720,
+          "predictedTouch": 383,
+          "actualTouch": 384,
+          "directionReleases": 0,
+          "rewindsByDepth": {
+            "1": 483,
+            "4": 1
+          },
+          "resimulations": 487,
+          "predictedRemoteReleases": 0,
+          "actualNeutralAtPredictedRelease": 0
+        },
+        {
+          "received": 756,
+          "confirmed": 720,
+          "end": "4360445267023585953",
+          "predictions": 720,
+          "predictedTouch": 383,
+          "actualTouch": 384,
+          "directionReleases": 0,
+          "rewindsByDepth": {
+            "1": 483,
+            "4": 1
+          },
+          "resimulations": 487,
+          "predictedRemoteReleases": 0,
+          "actualNeutralAtPredictedRelease": 0
+        }
+      ],
+      "steadyDigest": "532f9f6c714e2c91",
+      "recoveredAtTick": 604
+    },
+    "turn": {
+      "records": 6928,
+      "checks": 5416,
+      "decisionLogSha256": "3729ae339a4128b03664996738b7488084406fd7af5fc1143bc83e4ff716b14f",
+      "packetLogSha256": "7b6f383e7c92dac96bfd0c839ed01c8a61df41afe46f7684fd4ac7e3b158a8d5",
+      "seats": [
+        {
+          "received": 756,
+          "confirmed": 720,
+          "end": "4360445267023585953",
+          "predictions": 720,
+          "predictedTouch": 383,
+          "actualTouch": 384,
+          "directionReleases": 0,
+          "rewindsByDepth": {
+            "1": 483,
+            "4": 1
+          },
+          "resimulations": 487,
+          "predictedRemoteReleases": 0,
+          "actualNeutralAtPredictedRelease": 0
+        },
+        {
+          "received": 756,
+          "confirmed": 720,
+          "end": "4360445267023585953",
+          "predictions": 720,
+          "predictedTouch": 383,
+          "actualTouch": 384,
+          "directionReleases": 0,
+          "rewindsByDepth": {
+            "1": 483,
+            "4": 1
+          },
+          "resimulations": 487,
+          "predictedRemoteReleases": 0,
+          "actualNeutralAtPredictedRelease": 0
+        }
+      ],
+      "steadyDigest": "532f9f6c714e2c91",
+      "recoveredAtTick": 604
+    },
+    "old0": {
+      "records": 65350,
+      "checks": 49193,
+      "decisionLogSha256": "90c1c104efbdd68aeea7fab21c2999de668f6ec18fd04ec86d4028675b513818",
+      "packetLogSha256": "a2e1c7c72fca797f6ee68da6bdfe4bdd3227cf3972fb79c434cfa96802ff4181",
+      "seats": [
+        {
+          "received": 8092,
+          "confirmed": 7996,
+          "end": "7882603152576669312",
+          "predictions": 7996,
+          "predictedTouch": 0,
+          "actualTouch": 0,
+          "directionReleases": 158,
+          "rewindsByDepth": {},
+          "resimulations": 0,
+          "predictedRemoteReleases": 0,
+          "actualNeutralAtPredictedRelease": 0
+        },
+        {
+          "received": 8065,
+          "confirmed": 7996,
+          "end": "7882603152576669312",
+          "predictions": 7996,
+          "predictedTouch": 0,
+          "actualTouch": 0,
+          "directionReleases": 0,
+          "rewindsByDepth": {
+            "1": 1075,
+            "2": 10
+          },
+          "resimulations": 1095,
+          "predictedRemoteReleases": 8,
+          "actualNeutralAtPredictedRelease": 1
+        }
+      ],
+      "demoSha256": "1d946b2d55776a5c910b6fd9cdb96a456c02d41c5d2cbcb4bf12aff50740c2ce"
+    },
+    "old1": {
+      "records": 65283,
+      "checks": 49079,
+      "decisionLogSha256": "fb328a8c5ccdd4e455da9c93e7cb736828a3f01fd0abd9065bbfe125fc0a6176",
+      "packetLogSha256": "92bb8cbb53a92ea2652015dae7968ab0b81cb7c7166b99f9ffd926f6558e1db4",
+      "seats": [
+        {
+          "received": 8102,
+          "confirmed": 8006,
+          "end": "4568010589443304822",
+          "predictions": 8006,
+          "predictedTouch": 0,
+          "actualTouch": 0,
+          "directionReleases": 155,
+          "rewindsByDepth": {},
+          "resimulations": 0,
+          "predictedRemoteReleases": 0,
+          "actualNeutralAtPredictedRelease": 0
+        },
+        {
+          "received": 8102,
+          "confirmed": 8006,
+          "end": "4568010589443304822",
+          "predictions": 8006,
+          "predictedTouch": 0,
+          "actualTouch": 0,
+          "directionReleases": 0,
+          "rewindsByDepth": {
+            "1": 921
+          },
+          "resimulations": 921,
+          "predictedRemoteReleases": 6,
+          "actualNeutralAtPredictedRelease": 0
+        }
+      ],
+      "demoSha256": "3972a6c98752245cd941f8f13a0fc24220dac9120104fe87df71fb4aba260002"
+    }
+  }
+}

@@ -40,6 +40,8 @@ struct EclContext {
     float* float_reference(u32 index, EclGlobals& globals);
     i32 update(float elapsed, EclServices& services);
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(offsetof(EclContext, stack) == 8);
 static_assert(offsetof(EclContext, owner) == 0x1014);
+#endif
 }

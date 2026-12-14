@@ -173,7 +173,15 @@ def delivery_snapshots(repo, head, workspace):
         files = record.get("files", [])
         if not files:
             raise RuntimeError(f"{directory}: empty delivery inventory")
-        paths = set(repo.git("ls-tree", "-rz", "--name-only", head, "--", directory, path.rsplit("/", 1)[0]).split("\0"))
+        # Port sources can be moved or removed after import. Only the commit
+        # introducing this inventory proves what was delivered. Archived
+        # material must still exist in the revision being checked.
+        imports = repo.git("log", "--no-renames", "--diff-filter=A", "--format=%H",
+                           head, "--", f"docs/migration/{name}").splitlines()
+        if len(imports) != 1:
+            raise RuntimeError(f"{directory}: expected a single delivery import")
+        paths = set(repo.git("ls-tree", "-rz", "--name-only", imports[0], "--", directory).split("\0"))
+        paths.update(repo.git("ls-tree", "-rz", "--name-only", head, "--", path.rsplit("/", 1)[0]).split("\0"))
         seen = set()
         for row in files:
             source, destination = row["source"], row["destination"]

@@ -12,13 +12,11 @@
 .netplay-peer-variation small{font-size:6px}
 .netplay-peer-variation svg{width:7px;height:7px;align-self:center;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 @media(hover:hover){.netplay-peer-rtt,.netplay-peer-variation{pointer-events:auto}}
-.player.netplay-player-status-visible .runtime-diagnostics:not([hidden]){bottom:calc(max(8px,env(safe-area-inset-bottom)) + var(--netplay-status-lines,1) * 22px + 14px)}
 @media(max-width:760px){
  .netplay-player-status{max-width:74vw;padding:3px 5px;font-size:12px}
  .netplay-peer-status{gap:8px}
  .netplay-peer-route{font-size:10px}
  .netplay-peer-rtt strong{font-size:13px}
- .player.netplay-player-status-visible .runtime-diagnostics:not([hidden]){bottom:calc(max(8px,env(safe-area-inset-bottom)) + var(--netplay-status-lines,1) * 21px + 12px)}
 }
 
 }

@@ -30,23 +30,24 @@ export function PlayerSurface({open, editing, replayWorkspace = false, roomWorks
     const frame = stage?.querySelector('iframe');
     // The room UI owns native focus during preview and spectating.
     if (!roomWorkspace || roomGameplayKeyboard || !frame) return;
-    let current: Window | null = null;
+    let listeners: AbortController | null = null;
     const block = (event: KeyboardEvent) => {
       if (!event.isTrusted) return;
       event.preventDefault(); event.stopImmediatePropagation();
     };
-    const unbind = () => {
-      current?.removeEventListener('keydown', block, true);
-      current?.removeEventListener('keyup', block, true);
-      current = null;
-    };
     const bind = () => {
-      unbind(); current = frame.contentDocument?.defaultView ?? null;
-      current?.addEventListener('keydown', block, true);
-      current?.addEventListener('keyup', block, true);
+      // A failed navigation can replace the old document with a browser error page.
+      // Detach via the original signal while the new window may be inaccessible.
+      listeners?.abort();
+      const current = frame.contentDocument?.defaultView;
+      if (!current) return;
+      listeners = new current.AbortController();
+      const options = {capture: true, signal: listeners.signal};
+      current.addEventListener('keydown', block, options);
+      current.addEventListener('keyup', block, options);
     };
     frame.addEventListener('load', bind); bind();
-    return () => {frame.removeEventListener('load', bind); unbind();};
+    return () => {frame.removeEventListener('load', bind); listeners?.abort();};
   }, [stage, roomWorkspace, roomGameplayKeyboard]);
   const gameplayTouch = gameplayTouchOpacity !== undefined;
   const style = {

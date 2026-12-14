@@ -1,7 +1,6 @@
 import {competitionForProduct} from '../../../common/contracts/competition.mjs';
 import {TH19_VERSUS_RULES,validTh19VersusRules} from '../../../common/contracts/th19-versus-rules.mjs';
-import {PC98_INITIAL_STOCK,validPc98InitialSpares,validPc98InitialBombs} from '../../../common/contracts/pc98-initial-stock.mjs';
-const pc98StockRoom=id=>/^th0[24]mp-/.test(id);
+import {initialStockSettings,validInitialStock} from '../../../common/contracts/initial-stock.mjs';
 const TH075_SPECTATOR_CONTROL = Buffer.from([69, 80, 84, 83, 1]);
 import {Th19SpectatorHistory} from './th19-spectator.mjs';
 import {createRemoteNicknameService} from './account-nickname-source.mjs';
@@ -12,16 +11,16 @@ import {createAccountChatSource} from './account-chat-source.mjs';
 import {createCompetitionOutbox} from './competition-outbox.mjs';
 import {createNicknameRequestGuard,nicknameAddressScope} from './nickname-request-guard.mjs';
 import {normalizePublicNickname} from '../../../common/contracts/public-nickname.mjs';
-import {TH05_INITIAL_STOCK,validTh05InitialSpares,validTh05InitialBombs} from '../../../common/contracts/th05-initial-stock.mjs';
 import {
   validTh15ChapterThreshold,
   defaultTh15ChapterThreshold,
 } from "../../../common/contracts/th15-chapter-reward.mjs";
 import { quickChatPhrase } from '../../../common/contracts/multiplayer-quick-chat.mjs';
-import { createHmac, randomUUID } from 'node:crypto';
+import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import {createServer} from 'node:http';
 import {createNetEasePlaylistHandler} from './netease-playlist.mjs';
 import { createTurnConfigReader } from './turn-config.mjs';
+import {createNativeUdpRendezvous} from './native-udp-rendezvous.mjs';
 import { createNat4CandidateExchange, readNat4PortSteps } from './nat4-candidates.mjs';
 import { allocateSwarmPort, createSwarmWorkers } from './swarm-workers.mjs';
 import { WebSocket, WebSocketServer } from 'ws';
@@ -54,6 +53,7 @@ import {
 } from './relay-flow-control.mjs';
 
 import {
+  isMultiplayerProductId,
   multiplayerConfigForProduct,
   multiplayerInputTimingPolicy,
 } from '../../../common/contracts/product-catalog.mjs';
@@ -264,6 +264,10 @@ if (swarmAvailable) {
   };
   setInterval(() => void refreshSwarmWorkers().catch(() => {}), 30_000).unref();
 }
+const nativeUdpRendezvous = createNativeUdpRendezvous(
+  envValue('EAGLER_NETPLAY_NATIVE_UDP_ADDRESS', []),
+  envValue('EAGLER_NETPLAY_NATIVE_UDP_BIND', [], '0.0.0.0'),
+  envValue('EAGLER_NETPLAY_NATIVE_UDP_BIND_PORT', []));
 const nat4PortSteps = readNat4PortSteps(envValue('EAGLER_NETPLAY_NAT4_PORT_STEPS', []));
 const nat4Observers = [...new Set(envValue('EAGLER_NETPLAY_NAT4_OBSERVERS', []).split(',')
   .map(url => url.trim()).filter(Boolean))];
@@ -518,7 +522,6 @@ function newRoom(id, chatScope = 'room-' + randomUUID()) {
   return {
     id,
     chatScope,
-    th15: id.startsWith("th15mp-"),
     createdAt: Date.now(),
     lastActivityAt: Date.now(),
     multiplayer,
@@ -531,21 +534,21 @@ function newRoom(id, chatScope = 'room-' + randomUUID()) {
       difficulty: id.startsWith('th03mp-') ? 3 : 1,
       ...(id.startsWith('th03mp-') ? {disableFocus:true,showHitboxes:false} : id.startsWith('th02mp-') ? {disableFocus:false,rapidFire:true} : {}),
       ...(id.startsWith('th01mp-') ? {ballCount:2} : {}),
-      ...(pc98StockRoom(id)?{initialSpares:PC98_INITIAL_STOCK.spares,initialBombs:PC98_INITIAL_STOCK.bombs}:{}),
-      ...(id.startsWith('th19mp-')?{th19Rules:[...TH19_VERSUS_RULES]}:{}),
+      ...initialStockSettings(multiplayer?.initialStock),
+      ...(multiplayer?.versusRules?{th19Rules:[...TH19_VERSUS_RULES]}:{}),
       visibility: 'public',
       disableCheatMovement: false,
-      ...(id.startsWith('th05mp-') ? { initialSpares: TH05_INITIAL_STOCK.spares, initialBombs: TH05_INITIAL_STOCK.bombs } : {}),
       unrated: false,
       ...(id.startsWith('th09mp-') ? {disableLocalChargePriority:true,reworkPoFV:false} : {}),
-      ...(id.startsWith("th15mp-")
+      ...(multiplayer?.chapterReward
         ? {
             chapterThreshold: defaultTh15ChapterThreshold(
               defaultPlayerCount(multiplayer),
             ),
           }
         : {}),
-      ...(id.startsWith('th128mp-')?{randomCirnoPalette:false,freezeMotivationMultiplier:1}:{}),
+      ...(multiplayer?.randomPalette?{randomCirnoPalette:false}:{}),
+      ...(multiplayer?.freezeMotivation?{freezeMotivationMultiplier:1}:{}),
       challengeMode: false,
       challengeKeepBullets: false,
       prankMode: false,
@@ -629,6 +632,13 @@ function maybeDeleteRun(room, runId, run) {
     publishExpiredLobbySeats(room);
     return;
   }
+  // The Launcher still owns a run while its players load their runtimes.
+  // Expiring spectator admission must not retire that pending start.
+  if (!run.route && !run.ended && room.lobby.phase === 'starting' &&
+      String(room.lobby.startSerial) === String(runId) &&
+      run.lobbyClientIds?.every((id, player) => room.lobby.seats[player]?.clientId === id &&
+        (room.lobbyClients.has(id) || room.lobbyDisconnectTimers.has(id))) &&
+      !run.lobbyClientIds.every(id => run.returnedLobbyClients.has(id))) return;
   if (run.routeTimer) clearTimeout(run.routeTimer);
   clearTimeout(run.restartVote?.timer);
   if (run.spectatorGraceTimer) clearTimeout(run.spectatorGraceTimer);
@@ -647,10 +657,17 @@ function maybeDeleteRun(room, runId, run) {
   if (String(room.lobby.startSerial) === String(runId)) resetLobbyAfterRun(room);
 }
 
+// This wire format predates the catalog. Deployments still use the original
+// flag to roll it out to matching publishers and spectators together.
+function publishesConfirmedInputs(room) {
+  return room.multiplayer?.spectatorTimeline === 'confirmed-inputs' &&
+    process.env.EAGLER_NETPLAY_TH09_SPECTATOR_TIMELINE === '1';
+}
+
 function startSpectatorGrace(roomId, room, runId, run) {
   if (run.spectatorGraceTimer) clearTimeout(run.spectatorGraceTimer);
   run.spectatorTimeline =
-    roomId.startsWith('th19mp-') || process.env.EAGLER_NETPLAY_TH09_SPECTATOR_TIMELINE === '1' && roomId.startsWith('th09mp-');
+    room.multiplayer?.spectatorTimeline === true || publishesConfirmedInputs(room);
   run.spectatorAdmissionOpen = true;
   run.onSpectatorAvailabilityChange = run.spectatorTimeline ? () => roomDirectory.changed() : null;
   clearSpectatorHistory(run);
@@ -896,13 +913,13 @@ function acceptCooperativeSpectatorPayload(roomId, runId, room, run, payload) {
 }
 
 function maybeDeleteRoom(roomId, room) {
+  for (const [runId, run] of room.runs) maybeDeleteRun(room, runId, run);
   if (
     room.clients.size === 0 &&
     room.lobbyClients.size === 0 &&
     room.lobbyDisconnectTimers.size === 0 &&
     rooms.get(roomId) === room
   ) {
-    for (const [runId, run] of room.runs) maybeDeleteRun(room, runId, run);
     if (room.runs.size) return;
     lobbyBroadcaster.clear(room);
     listenTogether?.close(room);
@@ -997,6 +1014,7 @@ function failRoute(roomId, runId, run, reason) {
   run.ended = true;
   run.rtcStartup?.close();
   run.rtcStartup = null;
+  run.nativeUdp?.close();
   if (run.routeTimer) clearTimeout(run.routeTimer);
   if (run.spectatorGraceTimer) clearTimeout(run.spectatorGraceTimer);
   run.routeTimer = null;
@@ -1035,10 +1053,16 @@ function maybeStartRouteTimer(roomId, runId, room, run) {
   }, timeout);
 }
 
+function isNativeUdpRoom(roomId, run) {
+  const product = roomId.split('-', 1)[0];
+  return run.nativeUdpSeats === true && run.playerCount === 2 && isMultiplayerProductId(product) &&
+    multiplayerPolicyForRoomId(roomId)?.nativeUdp === true;
+}
+
 function maybeResolveRoute(roomId, runId, room, run) {
-  if (run.route || run.rtcStartup || run.playerCount < 2) return;
+  if (run.route || run.rtcStartup || isNativeUdpRoom(roomId, run) || run.playerCount < 2) return;
   if (run.rtcFailed) {
-    if (run.initialIceRoute || !allowGameplayRelayFallback && !roomId.startsWith('th05mp-')) {
+    if (run.initialIceRoute || !allowGameplayRelayFallback && !room.multiplayer?.allowRelayFallback) {
       failRoute(roomId, runId, run, run.rtcFailureReason ?? 'WebRTC connection unavailable');
       return;
     }
@@ -1237,6 +1261,149 @@ function canSurveyRoutes(run) {
   return run.adaptiveTurn || run.adaptiveSwarmWorkers?.length > 0;
 }
 
+// A manual choice belongs to one pair of current gameplay sockets. A failed
+// attempt must never run the room-start failure handler or retire the match.
+function nativeRouteSelection(run, sockets, current, state) {
+  let attempt;
+  let serial = 0;
+  let nextRequest = 0;
+  const available = () => current() && run.route === 'native-udp' &&
+    !run.disconnectedPlayers?.size && !run.releasedPlayers?.size;
+  const notify = payload => sockets.forEach(socket => sendSignal(socket, payload));
+  function close() {
+    if (!attempt) return;
+    clearTimeout(attempt.timer);
+    attempt.registration?.close();
+    attempt = null;
+  }
+  function finish(commit) {
+    const {id, worker} = attempt;
+    close();
+    if (!available()) return;
+    if (commit) state.worker = worker;
+    notify({type:commit ? 'udp-switch-commit' : 'udp-switch-abort', id});
+  }
+  function list() {
+    const workers = swarmAccessToken ? swarmWorkers.current().map(node => node.id) : [];
+    return {type:'udp-routes', workers, direct:!!nativeUdpRendezvous, worker:state.worker};
+  }
+  async function start(player, worker) {
+    const id = ++serial;
+    const roomKey = randomBytes(16).toString('base64url');
+    const ticket = attempt = {id, worker, ready:new Set()};
+    ticket.timer = setTimeout(() => finish(false), 9500);
+    ticket.timer.unref();
+    nextRequest = Date.now() + 3000;
+    notify({type:'udp-switch-start', id, player, worker});
+    const setup = {type:'udp-switch-prepare', id, roomKey, runNumber:state.runNumber};
+    if (worker === null) {
+      ticket.registration = nativeUdpRendezvous.start(mappings => {
+        if (attempt !== ticket || !available()) return;
+        sockets.forEach((socket, seat) =>
+          sendSignal(socket, {type:'udp-switch-peer', id, endpoint:mappings[1-seat]}));
+      });
+      if (!ticket.registration) return finish(false);
+      const {endpoint, tokens} = ticket.registration;
+      sockets.forEach((socket, seat) =>
+        sendSignal(socket, {...setup, rendezvous:endpoint, registration:tokens[seat]}));
+      return;
+    }
+    const grants = await allocateNativePair(worker);
+    if (attempt !== ticket || !available()) return;
+    if (!grants) return finish(false);
+    sockets.forEach((socket, seat) => sendSignal(socket, {...setup, ...grants[seat]}));
+  }
+  function receive(player, message) {
+    if (!available()) return;
+    if (message.type === 'udp-routes') {
+      if (Date.now() < (sockets[player].nextRouteList ?? 0)) return;
+      sockets[player].nextRouteList = Date.now() + 1000;
+      sendSignal(sockets[player], list());
+    } else if (message.type === 'udp-switch') {
+      const {worker} = message;
+      const routes = list();
+      if (attempt || Date.now() < nextRequest || worker === state.worker ||
+          !(worker === null ? routes.direct : routes.workers.includes(worker))) {
+        sendSignal(sockets[player], {type:'udp-switch-rejected'});
+        return;
+      }
+      void start(player, worker);
+    } else if (attempt && message.id === attempt.id) {
+      if (message.type === 'udp-switch-failed') finish(false);
+      if (message.type === 'udp-switch-ready') {
+        attempt.ready.add(player);
+        if (attempt.ready.size === 2) {
+          nextRequest = Date.now() + 5500;
+          finish(true);
+        }
+      }
+    }
+  }
+  return {close, receive, announce:() => notify(list())};
+}
+
+async function allocateNativePair(worker) {
+  if (!swarmAccessToken) return;
+  const grants = await Promise.all([0,1].map(() =>
+    allocateSwarmPort(swarmControlUrl, swarmAccessToken, worker).catch(() => undefined)));
+  if (!grants[0] || !grants[1] || grants[0].address === grants[1].address) return;
+  return grants.map(({address,code}, seat) => ({address,code,peer:grants[1-seat].address}));
+}
+
+function startNativeUdp(roomId, runId, room, run) {
+  clearTimeout(run.routeTimer);
+  run.routeTimer = null;
+  const sockets = [run.signalClients.get(0), run.signalClients.get(1)];
+  const state = {
+    phase: 'direct', worker:null, ready: new Set(), roomKey: randomBytes(16).toString('base64url'),
+    runNumber: randomBytes(4).readUInt32LE() || 1,
+    close() { clearTimeout(this.timer); this.registration?.close(); },
+  };
+  run.nativeUdp = state;
+  const matchServices = roomId.startsWith('th09mp-')
+    ? {th09MatchReport:!!run.memberIds, th09ReplayUpload:!!run.memberIds && !!competitionRounds}
+    : {};
+  const current = () => !run.ended && rooms.get(roomId) === room && room.runs.get(runId) === run &&
+    sockets.every((socket, seat) => run.signalClients.get(seat) === socket && socket.readyState === WebSocket.OPEN);
+  if (sockets.every(socket => socket.udpSwitch)) state.selection = nativeRouteSelection(run, sockets, current, state);
+  state.fallback = async () => {
+    if (state.phase !== 'direct' || run.route || !current()) return;
+    state.close();
+    state.phase = 'allocating';
+    state.ready.clear();
+    const workers = await swarmWorkers.refresh().catch(() => []);
+    if (!current()) return;
+    const worker = run.swarmWorkers?.[0] ?? workers[0]?.id ?? 0;
+    const grants = await allocateNativePair(worker);
+    if (!current()) return;
+    if (!grants) {
+      failRoute(roomId, runId, run, 'Native Swarm UDP allocations unavailable');
+      return;
+    }
+    state.phase = 'swarm';
+    state.worker = worker;
+    for (const [seat, socket] of sockets.entries()) {
+      sendSignal(socket, {type:'native-udp-swarm', ...grants[seat],
+        roomKey:state.roomKey, runNumber:state.runNumber, ...matchServices});
+    }
+    state.timer = setTimeout(() => failRoute(roomId, runId, run, 'Native Swarm UDP connection timed out'), 14000);
+    state.timer.unref();
+  };
+  state.registration = nativeUdpRendezvous?.start(mappings => {
+    if (!current() || state.phase !== 'direct') return;
+    sockets.forEach((socket, seat) => sendSignal(socket, {type:'native-udp-peer', endpoint:mappings[1-seat]}));
+  });
+  if (!state.registration) {
+    void state.fallback();
+    return;
+  }
+  sockets.forEach((socket, seat) => sendSignal(socket, {type:'native-udp-start',
+    rendezvous:state.registration.endpoint, registration:state.registration.tokens[seat],
+    roomKey:state.roomKey, runNumber:state.runNumber, ...matchServices}));
+  state.timer = setTimeout(() => void state.fallback(), 5500);
+  state.timer.unref();
+}
+
 async function handleSignalConnection(socket, roomId, runId, player, playerCount) {
   const room = getRoom(roomId, socket);
   if (!room) return;
@@ -1253,13 +1420,18 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
     socket.close(1008, 'player count mismatch');
     return;
   }
+  if (run.nativeUdp) {
+    socket.close(1008, 'native UDP run already paired');
+    return;
+  }
   run.playerCount = playerCount;
   const previous = run.signalClients.get(player);
   if (previous && previous !== socket && previous.readyState === WebSocket.OPEN)
     previous.close(1000, 'signaling reconnected');
   run.signalClients.set(player, socket);
-  if (run.lobbyClientIds) applyInitialIceChoice(run);
-  if (run.lobbyClientIds && !run.route && !run.initialIceRoute &&
+  const eligibleNativeRoom = isNativeUdpRoom(roomId, run);
+  if (!eligibleNativeRoom && run.lobbyClientIds) applyInitialIceChoice(run);
+  if (!eligibleNativeRoom && run.lobbyClientIds && !run.route && !run.initialIceRoute &&
       run.adaptiveTurn && run.signalClients.size === 2 &&
       [...run.signalClients.values()].every(peer => peer.onDemandTurn && !peer.peersAnnounced)) {
     run.onDemandTurn = true;
@@ -1275,7 +1447,7 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
     if (target) sendSignal(target, {type: 'signal', from, ...signal});
   }
   const nat4Allowed = !run.initialIceRoute || run.initialIceRoute === 'direct';
-  if (nat4Allowed && !run.nat4 && !run.route && playerCount === 2 && run.signalClients.size === 2) {
+  if (!eligibleNativeRoom && nat4Allowed && !run.nat4 && !run.route && playerCount === 2 && run.signalClients.size === 2) {
     const addresses = [0, 1].map(seat => run.signalClients.get(seat).relayAddress);
     run.nat4 = nat4ExchangeFor(run, addresses, forwardSignal);
     if (run.nat4) {
@@ -1355,6 +1527,32 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
       }
       return;
     }
+    if (run.nativeUdp && run.signalClients.get(player) === socket) {
+      const state = run.nativeUdp;
+      if (!run.route && message.type === 'native-udp-ready' && (state.phase === 'direct' || state.phase === 'swarm') &&
+          message.path === state.phase) {
+        state.ready.add(player);
+        if (state.ready.size === playerCount) {
+          state.close();
+          chooseRoute(roomId, runId, room, run, 'native-udp');
+          state.selection?.announce();
+        }
+      } else if (!run.route && message.type === 'native-udp-failed') {
+        if (state.phase === 'direct') void state.fallback();
+        else if (state.phase === 'swarm') failRoute(roomId, runId, run, 'A player could not connect through Swarm UDP');
+      } else if (run.route === 'native-udp' && message.type === 'peer-disconnected') {
+        state.selection?.close();
+        run.disconnectedPlayers ??= new Set();
+        if (!run.disconnectedPlayers.has(player)) {
+          run.disconnectedPlayers.add(player);
+          finishRestartVote(room, run, 'cancelled');
+          broadcastSignal(run, {type:'peer-disconnected', from:player});
+          publishExpiredLobbySeats(room);
+        }
+      } else state.selection?.receive(player, message);
+      return;
+    }
+    if (eligibleNativeRoom) return;
     if (message.type === 'signal') {
       const to = Number(message.to);
       if (!Number.isInteger(to) || to < 0 || to >= playerCount || to === player) return;
@@ -1466,6 +1664,7 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
     if (run.signalClients.get(player) === socket) {
       if (run.rtcReplacement) failRtcReplacement(run, 'signaling closed');
       run.nat4?.close();
+      run.nativeUdp?.selection?.close();
       run.signalClients.delete(player);
       run.swarmSurvey?.close();
       run.swarmSurvey = null;
@@ -1479,7 +1678,9 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
         }, lobbyReconnectGraceMs);
         run.signalReconnectTimer.unref();
       }
-      if (!run.route) {
+      if (!run.route && eligibleNativeRoom) {
+        failRoute(roomId, runId, run, 'A player left native UDP signaling');
+      } else if (!run.route) {
         run.rtcStartup?.close();
         run.rtcStartup = null;
         run.rtcFailed = true;
@@ -1492,7 +1693,14 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
     maybeDeleteRoom(roomId, room);
   });
   // Install signaling teardown before a legacy Swarm grant can delay admission.
-  if (!waitForOtherChoice) {
+  if (eligibleNativeRoom) {
+    if (run.signalClients.size === playerCount && !run.nativeUdp && !run.route) {
+      if ([...run.signalClients.values()].every(peer => peer.nativeUdp))
+        startNativeUdp(roomId, runId, room, run);
+      else
+        failRoute(roomId, runId, run, 'Both native players must support the native UDP transport');
+    }
+  } else if (!waitForOtherChoice) {
     const grantPlayer = run.swarmDirectPlayer;
     const grantPeer = run.signalClients.get(grantPlayer);
     if (grantPeer && !grantPeer.peersAnnounced && run.swarm) {
@@ -1542,9 +1750,11 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
   console.log(
     `SIGNAL JOIN room=${roomId} run=${runId} player=${player} peers=${run.signalClients.size}`,
   );
-  startRtcRouteSelection(roomId, runId, room, run);
-  maybeResolveRoute(roomId, runId, room, run);
-  maybeReplaceRtcTransport(roomId, runId, run);
+  if (!eligibleNativeRoom) {
+    startRtcRouteSelection(roomId, runId, room, run);
+    maybeResolveRoute(roomId, runId, room, run);
+    maybeReplaceRtcTransport(roomId, runId, run);
+  }
 }
 
 function prefersSwarm(seat, index) {
@@ -1577,8 +1787,10 @@ function startLobbyRun(room, activeSeats, runtimeGeneration, restartFrom) {
   run.lobbyClientIds = activeSeats.map((entry) => entry.clientId);
   const seatedClients = new Set(activeSeats.map((entry) => entry.clientId));
   run.playerCount = room.lobby.playerCount;
-  run.rtcReplacementAllowed = activeSeats.length === 2 && activeSeats.some(seat => seat.nativeRuntime);
-  run.adaptiveTurn = run.playerCount === 2 && iceServersFor(roomId, String(room.lobby.startSerial), 0, false, undefined, []).length > 0;
+  run.nativeUdpSeats = activeSeats.length === 2 && activeSeats.every(seat => seat.nativeRuntime);
+  const nativeUdp = isNativeUdpRoom(roomId, run);
+  run.rtcReplacementAllowed = !nativeUdp && activeSeats.length === 2 && activeSeats.some(seat => seat.nativeRuntime);
+  run.adaptiveTurn = !nativeUdp && run.playerCount === 2 && iceServersFor(roomId, String(room.lobby.startSerial), 0, false, undefined, []).length > 0;
   run.runtimeGeneration = runtimeGeneration;
   const routes = startupRoutes();
   const fixedRoute = activeSeats.map(entry => entry.startupRoute).find(route => route !== 'auto' && routes.includes(route));
@@ -1607,7 +1819,7 @@ function startLobbyRun(room, activeSeats, runtimeGeneration, restartFrom) {
     const defaultWorker = preferredPath?.worker ?? estimatedWorker ?? preferred.find(worker => worker != null) ?? available[0]?.id;
     run.swarmWorkers = run.adaptiveSwarmWorkers?.length ? activeSeats.map(() => defaultWorker)
       : preferred.map(worker => worker ?? defaultWorker);
-    if ((!fixedRoute || fixedRoute === 'swarm') && swarmAccessToken && activeSeats.length === 2) {
+    if (!nativeUdp && (!fixedRoute || fixedRoute === 'swarm') && swarmAccessToken && activeSeats.length === 2) {
       const native = activeSeats.findIndex(seat => seat.nativeRuntime && seat.swarmDirect);
       if (native !== -1) {
         run.swarmDirectPlayer = native;
@@ -1615,7 +1827,7 @@ function startLobbyRun(room, activeSeats, runtimeGeneration, restartFrom) {
       }
     }
   }
-  if (fixedRoute) configureInitialIceChoice(run, fixedRoute);
+  if (!nativeUdp && fixedRoute) configureInitialIceChoice(run, fixedRoute);
   run.admittedSpectators = new Set(
     [...room.lobby.spectators.keys()].filter(
       (id) => room.lobbyClients.has(id) && !seatedClients.has(id),
@@ -1731,7 +1943,8 @@ function handleRestartVote(room, clientId, seat, message) {
 }
 
 function lobbySnapshot(room) {
-  const run = room.lobby.phase === 'lobby' ? null : room.runs.get(String(room.lobby.startSerial));
+  const current = room.runs.get(String(room.lobby.startSerial));
+  const run = room.lobby.phase === 'lobby' ? null : current;
   const vote = run?.restartVote;
   const restartAvailable = !!restartSeats(room, run);
   const spectators = [...room.lobby.spectators.entries()]
@@ -1743,16 +1956,16 @@ function lobbySnapshot(room) {
     difficulty: room.lobby.difficulty,
     visibility: room.lobby.visibility,
     disableCheatMovement: room.lobby.disableCheatMovement,
-    ...(room.id.startsWith('th05mp-')?{initialSpares:room.lobby.initialSpares,initialBombs:room.lobby.initialBombs}:{}),
+    ...initialStockSettings(room.multiplayer?.initialStock, room.lobby),
     ...(room.id.startsWith('th03mp-') ? {disableFocus:room.lobby.disableFocus,showHitboxes:room.lobby.showHitboxes===true} : {}),
     ...(room.id.startsWith('th09mp-') ? {unrated: room.lobby.unrated} : {}),
     ...(room.id.startsWith('th09mp-') ? {disableLocalChargePriority:room.lobby.disableLocalChargePriority,reworkPoFV:room.lobby.reworkPoFV} : {}),
     ...(room.id.startsWith('th02mp-') ? {disableFocus:room.lobby.disableFocus,rapidFire:room.lobby.rapidFire} : {}),
     ...(room.id.startsWith('th01mp-') ? {ballCount:room.lobby.ballCount} : {}),
-    ...(pc98StockRoom(room.id)?{initialSpares:room.lobby.initialSpares,initialBombs:room.lobby.initialBombs}:{}),
-    ...(room.id.startsWith('th19mp-')?{th19Rules:[...room.lobby.th19Rules]}:{}),
-    ...(room.th15 ? { chapterThreshold: room.lobby.chapterThreshold } : {}),
-    ...(typeof room.lobby.randomCirnoPalette==='boolean'?{randomCirnoPalette:room.lobby.randomCirnoPalette,freezeMotivationMultiplier:room.lobby.freezeMotivationMultiplier}:{}),
+    ...(room.multiplayer?.versusRules?{th19Rules:[...room.lobby.th19Rules]}:{}),
+    ...(room.multiplayer?.chapterReward ? { chapterThreshold: room.lobby.chapterThreshold } : {}),
+    ...(room.multiplayer?.randomPalette?{randomCirnoPalette:room.lobby.randomCirnoPalette}:{}),
+    ...(room.multiplayer?.freezeMotivation?{freezeMotivationMultiplier:room.lobby.freezeMotivationMultiplier}:{}),
     challengeMode: room.lobby.challengeMode,
     ...(room.multiplayer?.challengeKeepBullets ? {challengeKeepBullets: room.lobby.challengeKeepBullets} : {}),
     prankMode: room.lobby.prankMode,
@@ -1786,10 +1999,8 @@ function lobbySnapshot(room) {
     }} : {}),
     spectators,
     spectatorCount: spectators.length,
-    ...((process.env.EAGLER_NETPLAY_TH09_SPECTATOR_TIMELINE === '1' && room.id.startsWith('th09mp-')) ||
-        room.runs.get(String(room.lobby.startSerial))?.spectatorStages ||
-        room.runs.get(String(room.lobby.startSerial))?.spectatorPc98 ||
-        (room.id.startsWith('th075mp-') && room.runs.get(String(room.lobby.startSerial))?.spectatorTimeline)
+    ...(publishesConfirmedInputs(room) || current?.spectatorStages || current?.spectatorPc98 ||
+        (current?.th075Spectator && current.spectatorTimeline)
       ? { spectatorTimeline: true }
       : {}),
     seats: room.lobby.seats.map((seat, index) =>
@@ -1943,7 +2154,7 @@ function switchLobbyProduct(room, product) {
   next.lobby.challengeKeepBullets = next.lobby.challengeMode && next.multiplayer.challengeKeepBullets === true && previous.challengeKeepBullets;
   next.lobby.startSerial = previous.startSerial;
   if (validPlayerCount(next.multiplayer, previous.playerCount)) next.lobby.playerCount = previous.playerCount;
-  if (next.th15) next.lobby.chapterThreshold = defaultTh15ChapterThreshold(next.lobby.playerCount);
+  if (next.multiplayer?.chapterReward) next.lobby.chapterThreshold = defaultTh15ChapterThreshold(next.lobby.playerCount);
   next.lobby.difficulty = Math.min(previous.difficulty, Math.max(0, next.multiplayer.difficulties.length - 1));
   next.removedMembers = room.removedMembers;
   next.removedClients = room.removedClients;
@@ -1979,7 +2190,57 @@ function switchLobbyProduct(room, product) {
   return true;
 }
 
-function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initialPolicy) {
+function roomHandoffRole(room, clientId) {
+  const seat = lobbySeatOf(room, clientId);
+  return seat >= 0 ? seat : room.lobby.spectators.has(clientId) ? 'spectator' : null;
+}
+
+function rejectRoomHandoff(socket, code = 'unavailable') {
+  sendLobby(socket, {type:'room-handoff-result',ok:false,code});
+  socket.close(1008, 'room handoff unavailable');
+}
+
+function acceptRoomHandoff(socket, roomId, clientId, memberId) {
+  const timeout = setTimeout(() => rejectRoomHandoff(socket), 5000);
+  timeout.unref();
+  socket.once('close', () => clearTimeout(timeout));
+  socket.once('message', (data, binary) => {
+    clearTimeout(timeout);
+    let message;
+    if (binary || data.length > 256) { rejectRoomHandoff(socket); return; }
+    try { message = JSON.parse(String(data)); }
+    catch { rejectRoomHandoff(socket); return; }
+    const room = rooms.get(roomId);
+    const previous = room?.lobbyClients.get(clientId);
+    const offer = previous?.roomHandoffOffer;
+    if (message?.type !== 'complete-room-handoff' || typeof message.ticket !== 'string' ||
+        !offer || message.ticket !== offer.ticket || offer.expiresAt <= Date.now() ||
+        offer.serial !== room.lobby.startSerial || offer.role !== roomHandoffRole(room,clientId) ||
+        (offer.owner === 'game' && room.lobby.phase === 'lobby') ||
+        roomDirectory.memberIdFor(roomId,clientId) !== memberId) {
+      rejectRoomHandoff(socket);
+      return;
+    }
+    if (previous.pendingChatSend || previous.pendingChatReport) {
+      rejectRoomHandoff(socket,'busy');
+      return;
+    }
+    handleLobbyConnection(socket,roomId,clientId,memberId,'join',null,{previous,offer});
+  });
+}
+
+function publishRoomChatStatus(socket, room, clientId) {
+  const account = socket.accountIdentity;
+  if (!accountChat || !account?.userId || !account.sessionId) return;
+  const publish = status => {
+    if (room.lobbyClients.get(clientId) === socket) sendLobby(socket,{type:'chat-status',...status});
+  };
+  void accountChat.status(account)
+    .then(status => publish({registered:true,authorId:account.userId,...status}))
+    .catch(() => publish({registered:false}));
+}
+
+function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initialPolicy, handoff = null) {
   if (swarmAvailable) void swarmWorkers.refresh().then(() => {
     const room = rooms.get(roomId);
     if (room?.lobbyClients.get(clientId) === socket) broadcastLobby(room);
@@ -1997,9 +2258,15 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     }
     return;
   }
+  const policy = multiplayerPolicyForRoomId(roomId);
+  if (initialPolicy && !validInitialStock(policy?.initialStock,initialPolicy)) {
+    sendLobby(socket,{type:'error',error:'invalid initial stock'});
+    socket.close(4007,'invalid settings');
+    return;
+  }
   if (
     initialPolicy?.chapterThreshold !== undefined &&
-    (!roomId.startsWith("th15mp-") ||
+    (!policy?.chapterReward ||
       !validTh15ChapterThreshold(initialPolicy.chapterThreshold))
   ) {
     sendLobby(socket, {
@@ -2009,7 +2276,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     socket.close(4007, "invalid settings");
     return;
   }
-  if(initialPolicy?.th19Rules!==undefined&&(!roomId.startsWith('th19mp-')||!validTh19VersusRules(initialPolicy.th19Rules))){sendLobby(socket,{type:'error',error:'invalid TH19 versus rules'});socket.close(4007,'invalid settings');return;}
+  if(initialPolicy?.th19Rules!==undefined&&(!policy?.versusRules||!validTh19VersusRules(initialPolicy.th19Rules))){sendLobby(socket,{type:'error',error:'invalid TH19 versus rules'});socket.close(4007,'invalid settings');return;}
   const existing = rooms.get(roomId);
   if (!existing && intent !== 'join' && !abuseGuard.canCreateRoom(socket.relayAddress)) {
     rejectRoomCreation(socket);
@@ -2029,14 +2296,32 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     socket.close(4007, 'room unavailable');
     return;
   }
-  if (!roomDirectory.admit(socket, roomId, clientId, memberId)) return;
+  if (handoff) {
+    const {previous,offer} = handoff;
+    if (!roomDirectory.transfer(socket,roomId,clientId,memberId,previous)) {
+      rejectRoomHandoff(socket);
+      return;
+    }
+    previous.roomHandoffOffer = null;
+    socket.roomHandoffOwner = offer.owner;
+    socket.accountIdentity = previous.accountIdentity;
+    socket.accountNickname = previous.accountNickname;
+    socket.lastQuickChatAt = previous.lastQuickChatAt;
+  } else {
+    const currentOwner = existing?.lobbyClients.get(clientId);
+    if (currentOwner?.roomHandoffOwner && currentOwner.readyState === WebSocket.OPEN) {
+      rejectRoomHandoff(socket);
+      return;
+    }
+    if (!roomDirectory.admit(socket, roomId, clientId, memberId)) return;
+  }
   if (ticketKey) socket.accountChallenge = randomUUID();
   if (nicknameService) void nicknameService.current(memberId).then(profile=>publishNickname(memberId,nicknameRequests.has(memberId) ? {...profile,status:'reviewing'} : profile)).catch(()=>sendLobby(socket,{type:'nickname-status',...nicknameProfile(memberId),status:'unavailable'}));
   const room = getRoom(roomId, socket);
   if (!room) return;
   if (code) roomCodes.set(code, roomId);
   if (!existing && intent === 'create') {
-    if(room.id.startsWith('th19mp-'))room.lobby.th19Rules=[...(initialPolicy?.th19Rules??TH19_VERSUS_RULES)];
+    if(room.multiplayer?.versusRules)room.lobby.th19Rules=[...(initialPolicy?.th19Rules??TH19_VERSUS_RULES)];
     room.lobby.visibility = initialPolicy?.visibility === 'private' ? 'private' : 'public';
     room.lobby.disableCheatMovement = initialPolicy?.disableCheatMovement === true;
     room.lobby.unrated = room.id.startsWith('th09mp-') && initialPolicy?.unrated === true;
@@ -2048,14 +2333,14 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       room.lobby.rapidFire=initialPolicy?.rapidFire!==false;
     }
     if(room.id.startsWith('th01mp-') && [1,2,3,4,6,8,9].includes(initialPolicy?.ballCount))room.lobby.ballCount=initialPolicy.ballCount;
-    if(pc98StockRoom(room.id)&&validPc98InitialSpares(initialPolicy?.initialSpares)&&validPc98InitialBombs(initialPolicy?.initialBombs)){room.lobby.initialSpares=initialPolicy.initialSpares;room.lobby.initialBombs=initialPolicy.initialBombs;}
+    Object.assign(room.lobby,initialStockSettings(room.multiplayer?.initialStock,initialPolicy??{}));
     const modesSupported = room.multiplayer?.gameplay === 'cooperative' && room.multiplayer.challengeMode !== false;
     room.lobby.challengeMode = modesSupported && initialPolicy?.challengeMode === true;
     room.lobby.challengeKeepBullets = room.lobby.challengeMode && room.multiplayer.challengeKeepBullets === true && initialPolicy?.challengeKeepBullets === true;
     room.lobby.prankMode = false;
     if (validPlayerCount(room.multiplayer, initialPolicy?.playerCount))
       room.lobby.playerCount = initialPolicy.playerCount;
-    if (room.th15)
+    if (room.multiplayer?.chapterReward)
       room.lobby.chapterThreshold =
         initialPolicy?.chapterThreshold ??
         defaultTh15ChapterThreshold(room.lobby.playerCount);
@@ -2070,17 +2355,22 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
   }
   const previous = room.lobbyClients.get(clientId);
   const resumingSeat = !previous && lobbySeatOf(room, clientId) >= 0;
-  if (previous && previous !== socket && previous.readyState === WebSocket.OPEN)
+  if (!handoff && previous && previous !== socket && previous.readyState === WebSocket.OPEN)
     previous.close(1000, 'lobby reconnected');
   room.lobbyClients.set(clientId, socket);
   console.log(`LOBBY JOIN room=${roomId} client=${clientId} peers=${room.lobbyClients.size}`);
-  const routeProbes = new Map();
+  // Keep the current run's network measurements when both views are on the same network.
+  const oldConnection = handoff?.previous;
+  const sameAddress = oldConnection?.relayAddress === socket.relayAddress;
+  const routeProbes = (sameAddress && oldConnection?.routeProbes) || new Map();
+  if (sameAddress && oldConnection?.swarmPings) socket.swarmPings = oldConnection.swarmPings;
   socket.routeProbes = routeProbes;
   sendLobby(socket, {
     type: 'state',
     room: lobbySnapshot(room),
     roomDirectory: { version: 1, controlModes: true, runtimeVersions: true, runReturn: true, restartVote: true, globalRoomCodes: !!code },
     roomActions: 1,
+    roomHandoff: 1,
     roomNames: !!nicknameService,
     accountChallenge: socket.accountChallenge,
     ...(listenTogether ? { listenTogether: 2 } : {}),
@@ -2093,6 +2383,14 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       })),
     },
   });
+  if (handoff) {
+    const {previous,offer} = handoff;
+    const result = {type:'room-handoff-result',ok:true,owner:offer.owner,serial:offer.serial};
+    sendLobby(socket,result);
+    sendLobby(previous,result);
+    previous.close(4008,'room handed off');
+    publishRoomChatStatus(socket,room,clientId);
+  }
   void accountChat?.history(room.chatScope).then(history=>{
     if (room.lobbyClients.get(clientId)!==socket) return;
     const entries = history.entries.map(message=>({...message,room:room.id}));
@@ -2124,6 +2422,20 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     }
     if (!validRelayControlMessage(message)) {
       socket.close(1008, 'invalid lobby message');
+      return;
+    }
+    if (message.type === 'prepare-room-handoff') {
+      const owner = message.owner;
+      const role = roomHandoffRole(room,clientId);
+      const canSwitch = owner === 'game' ? room.lobby.phase !== 'lobby' && socket.roomHandoffOwner !== 'game' :
+        owner === 'lobby' && socket.roomHandoffOwner === 'game';
+      if (!canSwitch || role === null || message.serial !== room.lobby.startSerial) {
+        sendLobby(socket,{type:'room-handoff-result',ok:false,code:'unavailable'});
+        return;
+      }
+      const ticket = randomBytes(32).toString('base64url'), expiresAt = Date.now() + 20_000;
+      socket.roomHandoffOffer = {ticket,expiresAt,owner,role,serial:message.serial};
+      sendLobby(socket,{type:'room-handoff-ready',ticket,expiresAt,owner,serial:message.serial});
       return;
     }
     if (message.type === 'set-room-name') {
@@ -2369,9 +2681,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       if (seat >= 0) room.lobby.seats[seat].name = name;
       if (room.lobby.spectators.has(clientId)) room.lobby.spectators.set(clientId,name);
       sendLobby(socket,{type:'nickname-status',name,status:'approved',registered:true});
-      if(account.userId && account.sessionId)void accountChat.status(account).then(status=>{
-        if(room.lobbyClients.get(clientId)===socket)sendLobby(socket,{type:'chat-status',registered:true,authorId:account.userId,...status});
-      }).catch(()=>sendLobby(socket,{type:'chat-status',registered:false}));
+      publishRoomChatStatus(socket,room,clientId);
       broadcastLobby(room);
       return;
     }
@@ -2405,7 +2715,10 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       finishRestartVote(room, run, 'cancelled');
       // Logical return is independent of the transports that still echo the
       // final input ACK and serve completed history to slower spectators.
-      if (run.lobbyClientIds.every(id => run.returnedLobbyClients.has(id))) resetLobbyAfterRun(room);
+      if (run.lobbyClientIds.every(id => run.returnedLobbyClients.has(id))) {
+        resetLobbyAfterRun(room);
+        maybeDeleteRun(room, String(message.serial), run);
+      }
       return;
     }
     if (message.type === 'switch-product') {
@@ -2675,8 +2988,8 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       return;
     }
     if (message.type === 'set-ready') {
-      // Versioned clients opt this room into exact immutable-program agreement.
-      // An old client with no identity cannot join a versioned start.
+      // runtimeGeneration identifies gameplay compatibility across verified builds.
+      // Once declared, every ready player must supply the same protocol identity.
       const generation = message.runtimeGeneration;
       const versioned = generation !== undefined || room.lobby.seats.some(entry => entry?.runtimeGeneration);
       if (message.ready && versioned &&
@@ -2684,7 +2997,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
            room.lobby.seats.some(entry => entry && entry !== occupant && entry.ready && entry.runtimeGeneration !== generation))) {
         occupant.ready = false;
         occupant.readyVersion = 0;
-        sendLobby(socket, {type:'error', code:'runtime-version', error:'联机程序版本不一致，请双方取消准备后重新准备，旧版页面请刷新。'});
+        sendLobby(socket, {type:'error', code:'runtime-version', error:'无法确认联机行为协议一致，请各方检查游戏运行包后重新准备。'});
         sendLobby(socket, {type:'state', room:lobbySnapshot(room)});
         broadcastLobby(room);
         return;
@@ -2731,7 +3044,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
         sendLobby(socket, { type: 'state', room: lobbySnapshot(room) });
         return;
       }
-      if(message.th19Rules!==undefined&&(!room.id.startsWith('th19mp-')||!validTh19VersusRules(message.th19Rules))){sendLobby(socket,{type:'error',error:'invalid TH19 versus rules'});return;}
+      if(message.th19Rules!==undefined&&(!room.multiplayer?.versusRules||!validTh19VersusRules(message.th19Rules))){sendLobby(socket,{type:'error',error:'invalid TH19 versus rules'});return;}
       const th19Rules=message.th19Rules??room.lobby.th19Rules;
       const playerCount = Number(message.playerCount);
       if (!validPlayerCount(room.multiplayer, playerCount)) {
@@ -2740,11 +3053,13 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       }
       const difficultyMax = Math.max(0, (room.multiplayer?.difficulties?.length ?? 6) - 1);
       const difficulty = Math.max(0, Math.min(difficultyMax, Number(message.difficulty) || 0));
-      if(message.initialSpares!==undefined&&!(room.id.startsWith('th05mp-')?validTh05InitialSpares(message.initialSpares):pc98StockRoom(room.id)&&validPc98InitialSpares(message.initialSpares))||message.initialBombs!==undefined&&!(room.id.startsWith('th05mp-')?validTh05InitialBombs(message.initialBombs):pc98StockRoom(room.id)&&validPc98InitialBombs(message.initialBombs))){sendLobby(socket,{type:'error',error:'invalid TH05 initial stocks'});return;}
+      if(!validInitialStock(room.multiplayer?.initialStock,message)){
+        sendLobby(socket,{type:'error',error:'invalid initial stock'});return;
+      }
       const initialSpares=message.initialSpares??room.lobby.initialSpares,initialBombs=message.initialBombs??room.lobby.initialBombs;
       if (
         message.chapterThreshold !== undefined &&
-        (!room.th15 || !validTh15ChapterThreshold(message.chapterThreshold))
+        (!room.multiplayer?.chapterReward || !validTh15ChapterThreshold(message.chapterThreshold))
       ) {
         sendLobby(socket, {
           type: "error",
@@ -2752,7 +3067,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
         });
         return;
       }
-      const chapterThreshold = room.th15
+      const chapterThreshold = room.multiplayer?.chapterReward
         ? (message.chapterThreshold ??
           (playerCount !== room.lobby.playerCount
             ? defaultTh15ChapterThreshold(playerCount)
@@ -2783,7 +3098,6 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       const showHitboxes=message.showHitboxes??room.lobby.showHitboxes;
       if(message.ballCount!==undefined && (!room.id.startsWith('th01mp-') || ![1,2,3,4,6,8,9].includes(message.ballCount))){sendLobby(socket,{type:'error',error:'invalid ball count'});return;}
       const ballCount=message.ballCount??room.lobby.ballCount;
-      if(pc98StockRoom(room.id)&&(!validPc98InitialSpares(message.initialSpares??room.lobby.initialSpares)||!validPc98InitialBombs(message.initialBombs??room.lobby.initialBombs))){sendLobby(socket,{type:'error',error:'invalid initial stock'});return;}
       if (message.unrated !== undefined && (!room.id.startsWith('th09mp-') || typeof message.unrated !== 'boolean')) {sendLobby(socket,{type:'error',error:'invalid rating setting'});return;}
       const unrated = message.unrated ?? room.lobby.unrated;
       if(message.randomCirnoPalette!==undefined&&(typeof room.lobby.randomCirnoPalette!=='boolean'||typeof message.randomCirnoPalette!=='boolean')){
@@ -2810,7 +3124,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       const prankMode = false;
       room.lobby.visibility = visibility;
       if (
-        (room.id.startsWith('th19mp-')&&JSON.stringify(room.lobby.th19Rules)!==JSON.stringify(th19Rules)) ||
+        (room.multiplayer?.versusRules&&JSON.stringify(room.lobby.th19Rules)!==JSON.stringify(th19Rules)) ||
         room.lobby.playerCount !== playerCount ||
         room.lobby.difficulty !== difficulty ||
         room.lobby.disableCheatMovement !== disableCheatMovement ||
@@ -2827,10 +3141,10 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
         room.lobby.challengeKeepBullets !== challengeKeepBullets ||
         room.lobby.prankMode !== prankMode ||
         room.lobby.initialSpares !== initialSpares || room.lobby.initialBombs !== initialBombs ||
-        (room.th15 && room.lobby.chapterThreshold !== chapterThreshold)
+        (room.multiplayer?.chapterReward && room.lobby.chapterThreshold !== chapterThreshold)
       ) {
         invalidateLobbyReady(room);
-        if(room.id.startsWith('th19mp-'))room.lobby.th19Rules=[...th19Rules];
+        if(room.multiplayer?.versusRules)room.lobby.th19Rules=[...th19Rules];
         room.lobby.disableCheatMovement = disableCheatMovement;
         if(room.id.startsWith('th03mp-')){room.lobby.disableFocus=disableFocus;room.lobby.showHitboxes=showHitboxes;}
         room.lobby.unrated = unrated;
@@ -2838,14 +3152,13 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
         if(room.id.startsWith('th09mp-'))room.lobby.reworkPoFV=reworkPoFV;
         if(room.id.startsWith('th02mp-')){room.lobby.disableFocus=disableFocus;room.lobby.rapidFire=rapidFire;}
         if(room.id.startsWith('th01mp-'))room.lobby.ballCount=ballCount;
-        if(pc98StockRoom(room.id)){room.lobby.initialSpares=initialSpares;room.lobby.initialBombs=initialBombs;}
         if(randomCirnoPalette!==undefined)room.lobby.randomCirnoPalette=randomCirnoPalette;
         if(freezeMotivationMultiplier!==undefined)room.lobby.freezeMotivationMultiplier=freezeMotivationMultiplier;
         room.lobby.challengeMode = challengeMode;
         room.lobby.challengeKeepBullets = challengeKeepBullets;
         room.lobby.prankMode = prankMode;
-        if(room.id.startsWith('th05mp-')){room.lobby.initialSpares=initialSpares;room.lobby.initialBombs=initialBombs;}
-        if (room.th15) room.lobby.chapterThreshold = chapterThreshold;
+        if(room.multiplayer?.initialStock){room.lobby.initialSpares=initialSpares;room.lobby.initialBombs=initialBombs;}
+        if (room.multiplayer?.chapterReward) room.lobby.chapterThreshold = chapterThreshold;
         room.lobby.playerCount = playerCount;
         room.lobby.difficulty = difficulty;
         for (let index = playerCount; index < room.lobby.seats.length; index++)
@@ -2903,7 +3216,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       const activeSeats = room.lobby.seats.slice(0, room.lobby.playerCount);
       const runtimeGeneration = activeSeats.find(entry => entry?.runtimeGeneration)?.runtimeGeneration;
       if (runtimeGeneration && activeSeats.some(entry => entry?.runtimeGeneration !== runtimeGeneration)) {
-        sendLobby(socket, {type:'error', code:'runtime-version', error:'联机程序版本不一致，请双方取消准备后重新准备，旧版页面请刷新。'});
+        sendLobby(socket, {type:'error', code:'runtime-version', error:'无法确认联机行为协议一致，请各方检查游戏运行包后重新准备。'});
         return;
       }
       if (
@@ -2974,7 +3287,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       room.lobby.inputDelayAuto = rollback ? false : inputDelayAuto;
       room.lobby.predictionReserve = predictionReserve;
       room.lobby.timing = null;
-      if (room.th15) room.lobby.predictionLimit = rollback ? 12 : 0;
+      if (room.multiplayer?.inputTiming?.fixedStartPrediction) room.lobby.predictionLimit = rollback ? timingPolicy.predictionLimit : 0;
       else if (configurablePredictionLimit != null) room.lobby.predictionLimit = predictionLimit;
       startLobbyRun(room, activeSeats, runtimeGeneration);
       return;
@@ -3219,6 +3532,10 @@ server.on('connection', (socket, request) => {
       socket.close(1008, 'private member identity required');
       return;
     }
+    if (url.searchParams.get('intent') === 'handoff') {
+      acceptRoomHandoff(socket,roomId,lobbyClient,memberId);
+      return;
+    }
     handleLobbyConnection(socket, roomId, lobbyClient, memberId, url.searchParams.get('intent'), {
       visibility: url.searchParams.get('visibility'),
       disableCheatMovement: url.searchParams.get('disableCheatMovement') === '1',
@@ -3317,6 +3634,8 @@ server.on('connection', (socket, request) => {
   }
 
   if (signaling) {
+    socket.nativeUdp = url.searchParams.get('nativeUdp') === '1';
+    socket.udpSwitch = url.searchParams.get('udpSwitch') === '1';
     socket.rtcStartup = url.searchParams.get('rtcStartup') === '1';
     socket.rtcKeepPrimary = socket.rtcStartup && url.searchParams.get('rtcKeepPrimary') === '1';
     const iceChoice = url.searchParams.get('rtcRoute');
@@ -3555,7 +3874,7 @@ server.on('connection', (socket, request) => {
         }
       return;
     }
-    if (!allowGameplayRelayFallback && !roomId.startsWith('th05mp-')) return;
+    if (!allowGameplayRelayFallback && !room.multiplayer?.allowRelayFallback) return;
     let requestedPeer = null;
     let forwardedPayload = incoming;
     if (incoming.length >= 2 && incoming[0] === targetedEnvelopeMarker) {

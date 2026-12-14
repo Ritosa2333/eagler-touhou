@@ -274,6 +274,17 @@ export function createRoomDirectory({
     changed();
     return true;
   }
+  function transfer(socket, roomId, clientId, memberId, previousSocket) {
+    const entry = clients.get(clientId);
+    if (!entry || entry.roomId !== roomId || entry.memberId !== memberId ||
+        entry.socket !== previousSocket || members.get(memberId) !== entry ||
+        !online(previousSocket) || !online(socket)) return false;
+    entry.socket = socket;
+    entry.recoveryToken = randomUUID();
+    track(socket);
+    changed();
+    return true;
+  }
   function connect(socket, memberId) {
     track(socket);
     viewers.set(socket, { memberId, product: '', last: '', lastRequest: 0 });
@@ -395,6 +406,7 @@ export function createRoomDirectory({
   }
   return {
     admit,
+    transfer,
     connect,
     activity,
     changed,

@@ -8,14 +8,14 @@ AnmCheckpoint::Entry* AnmCheckpoint::capture_tree(const AnmVm& source,const AnmR
     if(parent){parent->children.push_back(out);out->vm.creation_parent=&parent->vm;out->vm.rotation_parent=parent->vm.rotation_parent;}
     entries.push_back(std::move(entry));
     if(out->vm.geometry.gather)for(auto& handle:out->vm.geometry.gather->handles)handle=capture(registry.find(handle),registry);
-    order.insert(order.begin(),out);
+    order.push_back(out);
     for(auto* child:registry.children(source))capture_tree(*child,registry,out);
     return out;
 }
 u32 AnmCheckpoint::capture(const AnmVm* source,const AnmRegistry& registry){return source?capture_tree(*source,registry,nullptr)->handle:0;}
 const AnmVm* AnmCheckpoint::find(u32 handle)const noexcept{
     if(!handle)return nullptr;const u32 slot=handle&0x1fff;if(slot<0x1fff)return slot<entries.size()?&entries[slot]->vm:nullptr;
-    for(const auto* entry:order)if(entry->handle==handle)return &entry->vm;return nullptr;
+    for(auto it=order.rbegin();it!=order.rend();++it)if((*it)->handle==handle)return &(*it)->vm;return nullptr;
 }
 u32 AnmCheckpoint::child_handle(u32 handle,u32 index)const noexcept{const auto* vm=find(handle);if(!vm)return 0;for(const auto& entry:entries)if(&entry->vm==vm)return index<entry->children.size()?entry->children[index]->handle:0;return 0;}
 u32 AnmCheckpoint::restore_tree(const Entry& source,AnmRegistry& registry,AnmVm* parent){
@@ -74,7 +74,7 @@ AnmCheckpoint::Entry* AnmCheckpoint::read_entry(const u8* bytes,u32 size,u32& co
         entries.push_back(std::move(next));u32 geometry=0;
         const auto particle=[&](const u8* p,u32 n,u32& used)->u32{auto* value=read_entry(p,n,used,manager,nullptr,depth+1);return value?value->handle:0;};
         if(!codec.read_geometry(record,record+0x608,remaining-0x608,e->vm,manager,geometry,particle)){if(error.empty())error=codec.error;return nullptr;}
-        consumed+=0x608+geometry;order.insert(order.begin(),e);return e;
+        consumed+=0x608+geometry;order.push_back(e);return e;
     };
     auto* root=node(parent);if(!root)return nullptr;
     if(file_word(bytes,0x598))pending.push_back({root,false});
@@ -89,9 +89,9 @@ AnmCheckpoint::Entry* AnmCheckpoint::read_entry(const u8* bytes,u32 size,u32& co
     return root;
 }
 u32 AnmCheckpoint::read_tree(const u8* bytes,u32 size,u32& consumed,AnmManager& manager){
-    error.clear();const size_t count=entries.size(),previous_order=order.size();const u32 old_generation=generation;
+    error.clear();const auto before=mark();
     auto* root=read_entry(bytes,size,consumed,manager,nullptr,0);if(root)return root->handle;
-    order.erase(order.begin(),order.begin()+(order.size()-previous_order));entries.resize(count);generation=old_generation;consumed=0;return 0;
+    rollback(before);consumed=0;return 0;
 }
 
 }

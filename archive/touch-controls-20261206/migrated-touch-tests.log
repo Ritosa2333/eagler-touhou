@@ -1,0 +1,7 @@
+00:00 +0: loading C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/app/widget_test.dart
+00:00 +0: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/app/widget_test.dart: Touch layouts save each orientation and discard only draft changes
+00:04 +1: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/app/widget_test.dart: Touch layouts save each orientation and discard only draft changes
+00:04 +2: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/room/room_page_test.dart: mobile enforces the room touch movement policy
+00:05 +3: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/room/room_page_test.dart: mobile-narrow enforces the room touch movement policy
+00:07 +4: C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/native/test/room/room_page_test.dart: (tearDownAll)
+00:08 +4: All tests passed!

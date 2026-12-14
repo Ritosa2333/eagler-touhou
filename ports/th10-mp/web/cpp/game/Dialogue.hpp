@@ -27,7 +27,9 @@ struct Dialogue {
     i32 tick(DialogueEnvironment& environment);
     static char* decode(const u8* source,char* destination) noexcept;
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(Dialogue)==0x90&&offsetof(Dialogue,instruction)==0x5c);
+#endif
 struct DialogueEnvironment {
     Gui* gui;
     GameEconomy* game;

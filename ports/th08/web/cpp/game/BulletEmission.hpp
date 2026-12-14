@@ -13,7 +13,7 @@ struct BulletEmission {
     i16 count=0,layers=0,pattern=0,unknown1fa=0;u32 flags=0;
     i32 sound=0,transform_sound=0,extra_index=0;struct BulletTemplate* type=nullptr;
 };
-static_assert(sizeof(BulletEmission)==0x210&&offsetof(BulletEmission,count)==0x1f4);
+static_assert(sizeof(void*)!=4||sizeof(BulletEmission)==0x210&&offsetof(BulletEmission,count)==0x1f4);
 struct BulletEmissionActions {
     virtual ~BulletEmissionActions()=default;
     virtual void emit(BulletEmission& parameters)=0;

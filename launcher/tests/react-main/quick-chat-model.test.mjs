@@ -20,7 +20,7 @@ before(async () => {
   work = await mkdtemp(resolve(root, '.cache/quick-chat-model-'));
   const modelFile = resolve(work, 'model.mjs');
   await build({
-    entryPoints: [resolve(root, 'src/launcher/multiplayer-quick-chat-model.mts')],
+    entryPoints: [resolve(root, '../common/browser/multiplayer-quick-chat-model.mts')],
     outfile: modelFile,
     bundle: true,
     format: 'esm',
@@ -147,6 +147,22 @@ function fixture(t, initial = context()) {
     effects,
   };
 }
+test('shared room chat rejects guest and banned sends and preserves lobby draft', (t) => {
+  const {model, sends, notifications} = fixture(t, context({runtimeHud:true, localClientId:'local'}));
+  model.sendText('not signed in');
+  model.receive({type:'chat-status', registered:true, authorId:'local', bannedUntil:-1});
+  model.sendText('muted');
+  assert.deepEqual(notifications, ['chat-banned']);
+  assert.deepEqual(sends, []);
+  model.receive({type:'chat-status', registered:true, authorId:'local'});
+  model.setDraft('lobby');
+  model.sendText('  in game  ');
+  assert.equal(model.getSnapshot().draft, 'lobby');
+  assert.deepEqual(sends, [{type:'free-chat', text:'in game', serial:7}]);
+  model.receive({type:'chat-result', action:'free-chat', ok:false, code:'send-rate-limited'});
+  assert.equal(notifications.at(-1), 'send-rate-limited');
+});
+
 const projectEntries = (entries) =>
   entries.map(({ clientId, seat, name, phrase }) => ({
     clientId,

@@ -1,4 +1,7 @@
 #include "ApplicationState.hpp"
+#ifndef __EMSCRIPTEN__
+#include <eagler/audio/LauncherVolume.hpp>
+#endif
 #include <SDL3/SDL.h>
 #include <ctime>
 #include <cstdio>
@@ -27,7 +30,13 @@ bool ApplicationState::music(const std::string& name){return request_music(0,1,0
 bool ApplicationState::music(const std::string& name,i32 track){return music(name)&&music_command(2)&&records.unlock_music(track);}
 bool ApplicationState::music_command(i32 code){return request_music(0,code,0,"dummy");}
 bool ApplicationState::start_title_music(){return music_command(2)&&records.unlock_music(0);}
-bool ApplicationState::volume(i32 music,i32 sound,i32){audio_device.music_volume=music;audio_device.effects.master_volume=sound;audio_device.refresh_volume();return true;}
+bool ApplicationState::volume(i32 music,i32 sound,i32){
+ audio_device.set_volumes(music,sound);
+#ifndef __EMSCRIPTEN__
+ eagler::audio::launcherVolume.Commit(music,sound);
+#endif
+ return true;
+}
 bool ApplicationState::save(const TitleControllerSettings& value){controller=value;return save_settings();}
 bool ApplicationState::checkpoint_available(i32 character,i32 difficulty,bool& value){CheckpointHeader header;bool present=false;if(!files.checkpoint_header(character,difficulty,header,present))return fail(files.error);value=present&&header.compatible(character,difficulty,0)&&header.stage()>=1&&header.stage()<=7;return true;}
 bool ApplicationState::checkpoint_stage(i32 character,i32 difficulty,i32& stage){CheckpointHeader header;bool present=false;if(!files.checkpoint_header(character,difficulty,header,present))return fail(files.error);if(!present||!header.compatible(character,difficulty,0)||header.stage()<1||header.stage()>7)return fail("Selected Pointdevice checkpoint is unavailable");stage=header.stage();return true;}
@@ -40,9 +49,18 @@ bool ApplicationState::transition_size(float width,float height){auto* vm=animat
 bool ApplicationState::request_catalog(){if(!title)return fail("Replay catalog has no title owner");if(!files.catalog(title->catalog))return fail(files.error);title->replay_catalog_ready();return true;}
 bool ApplicationState::release_catalog(){if(title)title->catalog.clear();return true;}
 bool ApplicationState::start_replay(const ReplayStartRequest& value){
- practice.clear_run();practice.replay=true;
  const auto at=value.filename.find_last_of("/\\");const auto name=value.filename.substr(at==std::string::npos?0:at+1);if(name.empty()||name=="."||name=="..")return fail("Invalid replay filename");
- size_t size=0;auto* bytes=static_cast<u8*>(SDL_LoadFile(("/save/replay/"+name).c_str(),&size));if(!bytes)return fail("Selected replay file unavailable");selected_replay.assign(bytes,bytes+size);SDL_free(bytes);Replay validate;if(!validate.open(selected_replay.data(),selected_replay.size()))return fail(validate.error());
+ const auto path=paths::save("replay/"+name);
+ size_t size=0;auto* bytes=static_cast<u8*>(SDL_LoadFile(path.c_str(),&size));
+ if(!bytes)return fail("Selected replay file unavailable");
+ std::unique_ptr<u8,decltype(&SDL_free)> owner(bytes,SDL_free);
+ if(size>64*1024*1024)return fail("Replay file outside allowed size");
+ return start_replay_data(value,std::vector<u8>(bytes,bytes+size));
+}
+bool ApplicationState::start_replay_data(const ReplayStartRequest& value,std::vector<u8> bytes){
+ Replay validate;if(!validate.open(bytes.data(),u32(bytes.size())))return fail(validate.error());
+ practice.clear_run();practice.replay=true;selected_replay=std::move(bytes);
+ selection_player.mode_flags=(selection_player.mode_flags&~0x30u)|(value.spell_practice?0x20u:0);
  PracticeConfig candidate;const i32 practice_status=practice_replay_status(selected_replay.data(),u32(selected_replay.size()),candidate);if(practice_status<0)return fail("Malformed practice replay parameters");if(practice_status==1){
   if(!practice.enabled)return fail("Practice replay requires THPrac enabled");
   if(candidate.stage+1!=value.stage||!candidate.valid(value.difficulty)||(candidate.reisen_shield&&value.character!=3))return fail("Practice replay selection mismatch");

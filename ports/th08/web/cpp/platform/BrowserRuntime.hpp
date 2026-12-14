@@ -6,7 +6,11 @@
 #include "ResourceManager.hpp"
 #include "../../../portable/input/MotionTrack.hpp"
 namespace th08 {
-struct BrowserTexture {u32 handle,width,height,format,pitch,data,size,revision;};
+struct BrowserTexture {u32 handle,width,height,format,pitch;uintptr_t data;u32 size,revision;};
+#if defined(__wasm32__)
+static_assert(sizeof(BrowserTexture)==8*sizeof(u32));
+static_assert(offsetof(BrowserTexture,data)==5*sizeof(u32));
+#endif
 class GameAudioManager;
 class BrowserRuntime:public ApplicationPlatform {
     struct Graphics:SpriteBackend {
@@ -32,6 +36,9 @@ class BrowserRuntime:public ApplicationPlatform {
     InputController input;ControllerSnapshot pad;u8 keys[256]{};
     u32 back=0;JapaneseFonts fonts;std::unique_ptr<AnmText> text;
     std::unique_ptr<GameAudioManager> audio;
+#ifdef TH_NATIVE_PLATFORM
+    bool volumesLoaded=false;
+#endif
     void flush();void readback(u32);
     bool capture(u32,const TextureRect&,const TextureRect&,bool triangle);
     struct PendingCapture {u32 target=0;TextureRect source{},destination{};bool triangle=false;} pending_capture;

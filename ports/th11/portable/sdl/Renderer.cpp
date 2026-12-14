@@ -1,7 +1,19 @@
 #include "Renderer.hpp"
+#if !defined(__EMSCRIPTEN__) && defined(TH_NATIVE_PLATFORM)
+#include <eagler/presentation/SdlLinkedGles.hpp>
+#endif
 #include "Shaders.hpp"
 #include "ResampleShader.hpp"
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#else
+#include <eagler/presentation/SdlGlesClipControl.hpp>
+#include <eagler/presentation/SdlSwapInterval.hpp>
+#endif
+#include <eagler/presentation/SdlGameViewport.hpp>
+#ifdef EAGLER_NATIVE_TOUCH
+#include <eagler/input/NativeTouch.hpp>
+#endif
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -10,10 +22,14 @@
 #include <cstddef>
 #include "imgui.h"
 
+#ifdef __EMSCRIPTEN__
 EM_JS(int, touhou_clip_control, (), {
   const e=GL.currentContext.GLctx.getExtension('EXT_clip_control');
   if(e)e.clipControlEXT(e.LOWER_LEFT_EXT,e.ZERO_TO_ONE_EXT);return !!e;
 });
+#else
+static bool touhou_clip_control(){return eagler::presentation::UseZeroToOneClipDepth();}
+#endif
 namespace touhou::sdl {
 namespace {
 Renderer* active=nullptr;
@@ -57,13 +73,24 @@ bool equal(const State& a,const State& b,bool world=false){
 Renderer* current(){return active;}void set_current(Renderer* r){active=r;}
 State::State(){for(auto& m:matrix)m=identity;}
 Renderer::Renderer(int v,Resolve r,void* p):version(v),resolve(r),owner(p){}
-bool Renderer::initialize(){
+bool Renderer::initialize([[maybe_unused]] bool unsynchronized){
+#if !defined(__EMSCRIPTEN__) && defined(TH_NATIVE_PLATFORM)
+ if(!eagler::presentation::SelectLinkedGlesDriver()){failure=SDL_GetError();return false;}
+#endif
  if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)){failure=SDL_GetError();return false;}
  SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_ES);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,0);
  SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE,0);SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER,1);
- window=SDL_CreateWindow(version==8?"Touhou 08":"Touhou 10",640,480,SDL_WINDOW_OPENGL);if(!window){failure=SDL_GetError();return false;}
- SDL_SetWindowSize(window,640,480);
- context=SDL_GL_CreateContext(window);if(!context){failure=SDL_GetError();return false;}SDL_GL_SetSwapInterval(1);drawState=DrawStateCache{};
+ window=SDL_CreateWindow("Touhou 11",640,480,eagler::presentation::SdlGameWindowFlags);if(!window){failure=SDL_GetError();return false;}
+ context=SDL_GL_CreateContext(window);if(!context){failure=SDL_GetError();return false;}
+#ifndef __EMSCRIPTEN__
+ if(!eagler::presentation::ConfigureSwapSynchronization(unsynchronized)){
+     failure=SDL_GetError();
+     return false;
+ }
+#else
+ SDL_GL_SetSwapInterval(1);
+#endif
+ drawState=DrawStateCache{};
  std::string source=vertexSource;if(version==10&&touhou_clip_control()){replace(source,"position.z*2.0-1.0","position.z");replace(source,"gl_Position.z=gl_Position.z*2.0-gl_Position.w;","");}
  vertex=shader(GL_VERTEX_SHADER,source);glGenBuffers(1,&vertices.id);glGenBuffers(1,&indices.id);glGenBuffers(1,&instances.id);
  glActiveTexture(GL_TEXTURE0);buildingGeneric=true;select(State{});generic=*program;programs.clear();buildingGeneric=false;
@@ -115,10 +142,10 @@ void Renderer::uniform(int i,int n,const float* p){auto& u=program->uniforms[i];
 void Renderer::integer(int i,int n){auto& u=program->uniforms[i];if(u.location<0)return;float f=float(n);if(u.count==1&&u.value[0]==f)return;u.count=1;u.value[0]=f;glUniform1i(u.location,n);}
 u32 Renderer::upload(Stream& s,GLenum target,const void* bytes,u32 count,u32 minimum){
  glBindBuffer(target,s.id);stats.vertexUploadBytes+=count;
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(__ANDROID__)
  // Replace the backing store for each submitted batch. Updating successive
  // subranges while previous draws still reference the store stalls some mobile
- // WebGL drivers. Draw order, vertex bytes and simulation are unchanged.
+ // GL drivers.
  glBufferData(target,count,bytes,GL_STREAM_DRAW);stats.bufferReplacements++;return 0;
 #else
  u32 offset=(s.used+3)&~3u;
@@ -282,7 +309,31 @@ void Renderer::render_imgui(const ImDrawData* data,u32 targetHandle){
  output.rendered=true;drawState=DrawStateCache{};currentProgram=0;currentLayout=0;boundTexture=readFramebuffer=drawFramebuffer=~0u;glDepthMask(GL_TRUE);
 }
 void Renderer::present(u32 id){flush();pending=id;stats.frames++;if(!defer)commit();}
-bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);auto& g=surface(pending);pending=0;bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);glDisable(GL_SCISSOR_TEST);glBlitFramebuffer(0,0,s.width,s.height,0,480,640,0,GL_COLOR_BUFFER_BIT,GL_NEAREST);SDL_GL_SwapWindow(window);stats.presentations++;return true;}
+bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);auto& g=surface(pending);pending=0;bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);glDisable(GL_SCISSOR_TEST);
+ const auto viewport=eagler::presentation::SdlGameViewport(window);
+ const auto top=viewport.drawableHeight-viewport.y;
+ glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
+ glClearColor(0,0,0,1);glClear(GL_COLOR_BUFFER_BIT);
+ glBlitFramebuffer(0,0,s.width,s.height,viewport.x,top,viewport.x+viewport.width,top-viewport.height,
+     GL_COLOR_BUFFER_BIT,eagler::presentation::NearestScalingEnabled() ? GL_NEAREST : GL_LINEAR);
+ drawState=DrawStateCache{};
+#ifdef EAGLER_NATIVE_TOUCH
+#ifdef __ANDROID__
+ display_timing.BeforeSwap(window);
+#endif
+ eagler::touch::Render(window);
+ // The shared UI uses its own program, vertex array and texture bindings.
+ currentProgram=currentLayout=0;boundTexture=readFramebuffer=drawFramebuffer=~0u;
+#endif
+ const bool presented=SDL_GL_SwapWindow(window);
+#ifdef __ANDROID__
+ display_timing.AfterSwap(presented);
+#endif
+ if(!presented){
+  failure=SDL_GetError();
+  return false;
+ }
+stats.presentations++;return true;}
 }
 extern "C" {
 const touhou::sdl::Statistics* sdl_stats(){static touhou::sdl::Statistics zero{};return touhou::sdl::current()?&touhou::sdl::current()->stats:&zero;}
@@ -291,6 +342,6 @@ int sdl_commit(){return touhou::sdl::current()&&touhou::sdl::current()->commit()
 const char* sdl_error(){return touhou::sdl::current()?touhou::sdl::current()->error():SDL_GetError();}
 int sdl_version(){return SDL_GetVersion();}
 double sdl_ticks(){return double(SDL_GetTicksNS())/1000000.0;}
-__attribute__((export_name("sdl_canvas"))) void sdl_canvas(const char* selector){SDL_SetHint(SDL_HINT_EMSCRIPTEN_CANVAS_SELECTOR,selector);}
-__attribute__((export_name("sdl_pump"))) void sdl_pump(){SDL_Event event;while(SDL_PollEvent(&event)){};}
+EAGLER_WASM_EXPORT("sdl_canvas") void sdl_canvas(const char* selector){SDL_SetHint(SDL_HINT_EMSCRIPTEN_CANVAS_SELECTOR,selector);}
+EAGLER_WASM_EXPORT("sdl_pump") void sdl_pump(){SDL_Event event;while(SDL_PollEvent(&event)){};}
 }

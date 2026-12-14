@@ -16,6 +16,7 @@
 #include "NetplaySideEffects.hpp"
 #include "Th07CanonicalHash.hpp"
 #include "Th07RollbackState.hpp"
+#include "NetplayTransportConfig.hpp"
 #include <eagler/netplay/BrowserPeerTransport.hpp>
 #include <eagler/netplay/WebSocketTransport.hpp>
 #include <eagler/netplay/SpectatorStagePlayback.hpp>
@@ -72,7 +73,7 @@ static std::uint32_t GameplayAbi() { return TH07_MULTI_NETPLAY_ABI | (Multiplaye
 constexpr std::uint32_t DEFAULT_TEST_FRAMES = 300;
 
 WebSocketTransport g_Transport;
-BrowserPeerTransport g_BrowserPeerTransport;
+BrowserPeerTransport g_BrowserPeerTransport{Netplay::TransportConfig::Profile};
 RollbackCore g_Core;
 SessionGate g_Session;
 bool g_Initialized = false;
@@ -804,7 +805,7 @@ bool DrainSpectatorFrames()
         if (IsSpectatorStageEvent(wire.data(), wire.size()))
         {
             SpectatorStageEvent event;
-            if (!DecodeSpectatorStageEvent(wire.data(), wire.size(), &event))
+            if (!DecodeSpectatorStageEvent(wire.data(), wire.size(), &event, '7'))
                 return false;
             if (event.kind == SpectatorEventKind::Bootstrap)
             {

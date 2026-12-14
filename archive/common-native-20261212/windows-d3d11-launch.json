@@ -1,0 +1,131 @@
+{
+  "rebuiltProbeAndDartSource": "0ef0a2c8d1fe32ead1bbb133d8d34d207704187e",
+  "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0) Direct3D11 vs_5_0 ps_5_0, D3D11-32.0.15.8129)",
+  "sha256": {
+    "originalProbe": "78d227fb8f69a77a6ca4c7c5ee708937d50aa6a1104a6e1c95129f7848eeb992",
+    "rebuiltProbe": "349b24a72dc86c840ce6a9cca366e632c503010cfd1c8a00710a5997fbb1e135",
+    "layout": "5246c52ccaa895354b40fd2aad64ff8edecfd34459b7c1de9f1eec4737795b25",
+    "font": "7b62b50acbb186689dc30c446ce4367b87d79489e9907b83255f9fbe0dcfb9e1",
+    "th10": "f324eaa54ea6e75299d508865b5d98298dfded8da0101c7378b8bf1447d687aa",
+    "archive": "1fb1d0ffe34115f563f5feb43755c0feee2315b0ac2b32e2f9e84c81e9433bea",
+    "loadedModules": {
+      "sdl3.dll": "49db50085edc74c2b5962f010e2416557188dcc67d6fb8a61381de2a2cd3a287",
+      "libglesv2.dll": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+      "libegl.dll": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710",
+      "d3d11.dll": "9253355cd78fbc6aacb72e91be264d04b145ef06d64cbf496c8de3e5f0e44edb",
+      "nvwgf2umx.dll": "01ce1c32d9f485736adca2140bdc7d95fb7b91cd2562c24a284aa2ce2031c5ab"
+    }
+  },
+  "failure": {
+    "status": "0xc0000409",
+    "exceptionParameter": 5,
+    "frames": [
+      0,
+      16,
+      33,
+      34,
+      40,
+      41,
+      46,
+      47
+    ],
+    "probeModuleRva": [
+      "nvwgf2umx.dll+eff40c",
+      "d3d11.dll+d011",
+      "d3d11.dll+83226",
+      "libGLESv2.dll+2bc85c",
+      "libGLESv2.dll+8ded",
+      "libEGL.dll+1f85",
+      "SDL3.dll+1e3121",
+      "overlay_probe.exe+1501"
+    ],
+    "th10ModuleRva": [
+      "nvwgf2umx.dll+eff40c",
+      "d3d11.dll+d011",
+      "d3d11.dll+83226",
+      "libGLESv2.dll+2bc85c",
+      "libGLESv2.dll+8ded",
+      "libEGL.dll+1f85",
+      "SDL3.dll+1e3121",
+      "th10.exe+88d5b"
+    ]
+  },
+  "launchComparison": {
+    "measuredWith": "same-length diagnostic program",
+    "commandChars": 347,
+    "allSlashPaths": 26,
+    "nativeArgumentSeparators": 20,
+    "same": [
+      "cwd",
+      "PATH",
+      "TEMP",
+      "TMP",
+      "SDL_EGL_LIBRARY",
+      "SDL_OPENGL_ES_LIBRARY",
+      "ANGLE_DEFAULT_PLATFORM"
+    ],
+    "CTEST_INTERACTIVE_DEBUG_MODE": {
+      "ctest": "1",
+      "direct": null
+    }
+  },
+  "allSlashDirectCommandChars": {
+    "passed": [
+      200,
+      250,
+      255,
+      256
+    ],
+    "failed": [
+      257,
+      259,
+      260,
+      261,
+      306
+    ]
+  },
+  "probe": {
+    "mode": "separate",
+    "exitCodes": {
+      "ctestBefore": "0x8",
+      "directBefore": "0xc0000409",
+      "ctestAfter": "0x0",
+      "directAfter": "0x0"
+    },
+    "originalSeparateCTestPassesWithD3D11": 4,
+    "defaultBackendSuite": [
+      "separate",
+      "combined"
+    ],
+    "rebuiltD3D11Passes": {
+      "separate": 2,
+      "combined": 1
+    },
+    "checked": [
+      "recreated",
+      "chatRecreated",
+      "windowIsolation",
+      "practiceToggle",
+      "textOwnership",
+      "chatCommitted",
+      "volume"
+    ]
+  },
+  "th10": {
+    "allSlash": {
+      "code": "0xc0000409",
+      "sdlWindow": false,
+      "length": 420
+    },
+    "windowsPaths": {
+      "code": "0x0",
+      "sdlWindow": true,
+      "length": 420
+    },
+    "dartLaunchSlice": {
+      "length": 418,
+      "code": "0x0",
+      "sdlWindow": true
+    }
+  }
+}

@@ -1,7 +1,19 @@
 #include "Renderer.hpp"
+#ifdef EAGLER_NATIVE_TOUCH
+#include <eagler/input/NativeTouch.hpp>
+#endif
+#if !defined(__EMSCRIPTEN__) && defined(TH_NATIVE_PLATFORM)
+#include <eagler/presentation/SdlLinkedGles.hpp>
+#endif
 #include "Shaders.hpp"
 #include "ResampleShader.hpp"
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#else
+#include <eagler/presentation/SdlGlesClipControl.hpp>
+#include <eagler/presentation/SdlSwapInterval.hpp>
+#include <eagler/presentation/SdlGameViewport.hpp>
+#endif
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -12,10 +24,14 @@
 #include "imgui.h"
 #endif
 
+#ifdef __EMSCRIPTEN__
 EM_JS(int, touhou_clip_control, (), {
   const e=GL.currentContext.GLctx.getExtension('EXT_clip_control');
   if(e)e.clipControlEXT(e.LOWER_LEFT_EXT,e.ZERO_TO_ONE_EXT);return !!e;
 });
+#else
+static bool touhou_clip_control() { return eagler::presentation::UseZeroToOneClipDepth(); }
+#endif
 namespace touhou::sdl {
 namespace {
 Renderer* active=nullptr;
@@ -47,12 +63,30 @@ Renderer* current(){return active;}void set_current(Renderer* r){active=r;}
 State::State(){for(auto& m:matrix)m=identity;}
 Renderer::Renderer(int v,Resolve r,void* p):version(v),resolve(r),owner(p){}
 bool Renderer::initialize(){
+#if !defined(__EMSCRIPTEN__) && defined(TH_NATIVE_PLATFORM)
+ if(!eagler::presentation::SelectLinkedGlesDriver()){failure=SDL_GetError();return false;}
+#endif
  if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)){failure=SDL_GetError();return false;}
  SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_ES);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,0);
  SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE,0);SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER,1);
- window=SDL_CreateWindow(version==8?"Touhou 08":"Touhou 10",640,480,SDL_WINDOW_OPENGL);if(!window){failure=SDL_GetError();return false;}
+ SDL_WindowFlags flags=SDL_WINDOW_OPENGL;
+#ifdef __ANDROID__
+ flags|=SDL_WINDOW_FULLSCREEN|SDL_WINDOW_HIGH_PIXEL_DENSITY;
+#endif
+ window=SDL_CreateWindow("Touhou 15",640,480,flags);if(!window){failure=SDL_GetError();return false;}
+#ifndef __ANDROID__
  SDL_SetWindowSize(window,640,480);
- context=SDL_GL_CreateContext(window);if(!context){failure=SDL_GetError();return false;}SDL_GL_SetSwapInterval(1);drawState=DrawStateCache{};
+#endif
+ context=SDL_GL_CreateContext(window);if(!context){failure=SDL_GetError();return false;}
+#ifndef __EMSCRIPTEN__
+ if(!eagler::presentation::ConfigureSwapSynchronization()){
+     failure=SDL_GetError();
+     return false;
+ }
+#else
+ SDL_GL_SetSwapInterval(1);
+#endif
+ drawState=DrawStateCache{};
  std::string source=vertexSource;if(version==10&&touhou_clip_control()){replace(source,"position.z*2.0-1.0","position.z");replace(source,"gl_Position.z=gl_Position.z*2.0-gl_Position.w;","");}
  vertex=shader(GL_VERTEX_SHADER,source);glGenBuffers(1,&vertices.id);glGenBuffers(1,&indices.id);glGenBuffers(1,&instances.id);
  glActiveTexture(GL_TEXTURE0);buildingGeneric=true;select(State{});generic=*program;programs.clear();buildingGeneric=false;
@@ -106,10 +140,10 @@ void Renderer::uniform(int i,int n,const float* p){auto& u=program->uniforms[i];
 void Renderer::integer(int i,int n){auto& u=program->uniforms[i];if(u.location<0)return;float f=float(n);if(u.count==1&&u.value[0]==f)return;u.count=1;u.value[0]=f;glUniform1i(u.location,n);}
 u32 Renderer::upload(Stream& s,GLenum target,const void* bytes,u32 count,u32 minimum){
  glBindBuffer(target,s.id);stats.vertexUploadBytes+=count;
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(__ANDROID__)
  // Replace the backing store for each submitted batch. Updating successive
  // subranges while previous draws still reference the store stalls some mobile
- // WebGL drivers. Draw order, vertex bytes and simulation are unchanged.
+ // GL drivers. Draw order, vertex bytes and simulation are unchanged.
  glBufferData(target,count,bytes,GL_STREAM_DRAW);stats.bufferReplacements++;return 0;
 #else
  u32 offset=(s.used+3)&~3u;
@@ -295,7 +329,17 @@ glEnableVertexAttribArray(0);glVertexAttribPointer(0,transformed?4:3,GL_FLOAT,fa
  else glDrawArrays(mode,0,n);g.rendered=true;
 }
 void Renderer::clear(u32 flags,u32 c,float depth,u32 stencil,const i32* rects,u32 count){flush();auto& g=target(state.target,state.depth);const auto& v=state.viewport;i32 box[]{i32(v.x),i32(v.y),i32(v.x+v.width),i32(v.y+v.height)};if(!rects){rects=box;count=1;}glEnable(GL_SCISSOR_TEST);glColorMask(true,true,true,true);glDepthMask(true);drawState.pipeline.colorMask=15;drawState.pipeline.depthWrite=true;auto rgba=color(c);glClearColor(rgba[0],rgba[1],rgba[2],rgba[3]);glClearDepthf(depth);glClearStencil(stencil);glStencilMask(255);GLbitfield bits=(flags&1?GL_COLOR_BUFFER_BIT:0)|(flags&2?GL_DEPTH_BUFFER_BIT:0)|(flags&4?GL_STENCIL_BUFFER_BIT:0);for(u32 i=0;i<count;i++){const i32* p=rects+i*4;const auto scale=resolve(owner,state.target).renderScale;glScissor(p[0]*scale,p[1]*scale,(p[2]-p[0])*scale,(p[3]-p[1])*scale);glClear(bits);}glDisable(GL_SCISSOR_TEST);g.rendered=true;}
-void Renderer::copy(u32 src,const i32* rect,u32 dst,const i32* point){flush();auto& a=surface(src);auto& b=surface(dst);bind_framebuffer(GL_READ_FRAMEBUFFER,a.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,b.framebuffer);glDisable(GL_SCISSOR_TEST);const auto as=resolve(owner,src).renderScale,bs=resolve(owner,dst).renderScale;glBlitFramebuffer(rect[0]*as,rect[1]*as,rect[2]*as,rect[3]*as,point[0]*bs,point[1]*bs,(point[0]+rect[2]-rect[0])*bs,(point[1]+rect[3]-rect[1])*bs,GL_COLOR_BUFFER_BIT,GL_NEAREST);b.rendered=true;b.version=resolve(owner,dst).version+1;}
+void Renderer::copy(u32 src,const i32* rect,u32 dst,const i32* point,bool linear){
+ flush();
+ auto& a=surface(src);auto& b=surface(dst);
+ bind_framebuffer(GL_READ_FRAMEBUFFER,a.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,b.framebuffer);
+ glDisable(GL_SCISSOR_TEST);
+ const auto as=resolve(owner,src).renderScale,bs=resolve(owner,dst).renderScale;
+ glBlitFramebuffer(rect[0]*as,rect[1]*as,rect[2]*as,rect[3]*as,
+     point[0]*bs,point[1]*bs,(point[0]+rect[2]-rect[0])*bs,(point[1]+rect[3]-rect[1])*bs,
+     GL_COLOR_BUFFER_BIT,linear?GL_LINEAR:GL_NEAREST);
+ b.rendered=true;b.version=resolve(owner,dst).version+1;
+}
 bool Renderer::resample(u32 src,const i32* from,u32 dst,const i32* to,const float* weights,u32 width,u32 height){
  if(src==dst)return false;
  auto masks=[](PixelFormat f)->std::array<GLint,4>{switch(f){case PixelFormat::Argb8332:return {7,7,3,255};case PixelFormat::Bgra8:return {255,255,255,255};case PixelFormat::Bgrx8:return {255,255,255,0};case PixelFormat::Rgb565:return {31,63,31,0};case PixelFormat::Xrgb1555:return {31,31,31,0};case PixelFormat::Argb1555:return {31,31,31,1};case PixelFormat::Argb4444:return {15,15,15,15};default:return {};}};
@@ -326,7 +370,45 @@ void Renderer::read(u32 id){flush();auto it=surfaces.find(id);if(it==surfaces.en
 void Renderer::release(u32 id){flush();auto d=depths.find(id);if(d!=depths.end()){glDeleteRenderbuffers(1,&d->second.buffer);depths.erase(d);}auto it=surfaces.find(id);if(it==surfaces.end())return;glDeleteTextures(1,&it->second.texture);glDeleteFramebuffers(1,&it->second.framebuffer);surfaces.erase(it);boundTexture=readFramebuffer=drawFramebuffer=~0u;}
 #include "ImguiRenderer.inc"
 void Renderer::present(u32 id){flush();pending=id;stats.frames++;if(!defer)commit();}
-bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);auto& g=surface(pending);pending=0;bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);glDisable(GL_SCISSOR_TEST);int width=640,height=480;SDL_GetWindowSizeInPixels(window,&width,&height);glBlitFramebuffer(0,0,s.width*s.renderScale,s.height*s.renderScale,0,flip_present_y?0:height,width,flip_present_y?height:0,GL_COLOR_BUFFER_BIT,GL_NEAREST);SDL_GL_SwapWindow(window);stats.presentations++;return true;}
+bool Renderer::commit(){
+ if(!pending)return false;
+ auto s=resolve(owner,pending);auto& g=surface(pending);pending=0;
+ bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);glDisable(GL_SCISSOR_TEST);
+#ifndef __EMSCRIPTEN__
+  const auto viewport=eagler::presentation::SdlGameViewport(window);
+  const int top=viewport.drawableHeight-viewport.y;
+  const int bottom=top-viewport.height;
+  glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
+  glClearColor(0,0,0,1);
+  glClear(GL_COLOR_BUFFER_BIT);
+  glBlitFramebuffer(0,0,s.width*s.renderScale,s.height*s.renderScale,
+      viewport.x,flip_present_y?bottom:top,viewport.x+viewport.width,flip_present_y?top:bottom,
+      GL_COLOR_BUFFER_BIT,eagler::presentation::NearestScalingEnabled() ? GL_NEAREST : GL_LINEAR);
+#ifdef EAGLER_NATIVE_TOUCH
+#ifdef __ANDROID__
+  display_timing.BeforeSwap(window);
+#endif
+  eagler::touch::Render(window);
+  drawState=DrawStateCache{};
+  currentProgram=currentLayout=0;
+  boundTexture=readFramebuffer=drawFramebuffer=~0u;
+#endif
+#else
+ int width=640,height=480;SDL_GetWindowSizeInPixels(window,&width,&height);
+ { glBlitFramebuffer(0,0,s.width*s.renderScale,s.height*s.renderScale,0,flip_present_y?0:height,width,flip_present_y?height:0,GL_COLOR_BUFFER_BIT,GL_NEAREST); }
+#endif
+ const bool presented=SDL_GL_SwapWindow(window);
+#if defined(__ANDROID__) && defined(EAGLER_NATIVE_TOUCH)
+ display_timing.AfterSwap(presented);
+#endif
+#ifndef __EMSCRIPTEN__
+ if(!presented){
+  failure=SDL_GetError();
+  return false;
+ }
+#endif
+ stats.presentations++;return true;
+}
 #if TH_ENABLE_THPRAC
 u32 Renderer::create_imgui_texture(u32 width,u32 height,const u8* rgba){flush();GLuint texture=0;glGenTextures(1,&texture);glActiveTexture(GL_TEXTURE0);bind_texture(texture);glPixelStorei(GL_UNPACK_ALIGNMENT,1);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,width,height,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba);return texture;}
 void Renderer::release_imgui_texture(u32 value){flush();GLuint texture=value;if(texture)glDeleteTextures(1,&texture);boundTexture=~0u;}
@@ -343,6 +425,6 @@ int sdl_commit(){return touhou::sdl::current()&&touhou::sdl::current()->commit()
 const char* sdl_error(){return touhou::sdl::current()?touhou::sdl::current()->error():SDL_GetError();}
 int sdl_version(){return SDL_GetVersion();}
 double sdl_ticks(){return double(SDL_GetTicksNS())/1000000.0;}
-__attribute__((export_name("sdl_canvas"))) void sdl_canvas(const char* selector){SDL_SetHint(SDL_HINT_EMSCRIPTEN_CANVAS_SELECTOR,selector);}
-__attribute__((export_name("sdl_pump"))) void sdl_pump(){SDL_Event event;while(SDL_PollEvent(&event)){};}
+EAGLER_WASM_EXPORT("sdl_canvas") void sdl_canvas(const char* selector){SDL_SetHint(SDL_HINT_EMSCRIPTEN_CANVAS_SELECTOR,selector);}
+EAGLER_WASM_EXPORT("sdl_pump") void sdl_pump(){SDL_Event event;while(SDL_PollEvent(&event)){};}
 }

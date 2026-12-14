@@ -1,0 +1,31 @@
+{
+  "current": {
+    "passed": 529,
+    "skipped": 9,
+    "failed": 6
+  },
+  "baseline": {
+    "source": "34471a17ad8493fd2e4e80b0ce0786e58fc1b6bd",
+    "scope": "original launcher navigation, theme, library order, cloud save tests",
+    "passed": 54,
+    "failed": 6
+  },
+  "same_failures": [
+    "Mobile tab and game transitions keep viewports stable | app-reduced",
+    "Mobile tab and game transitions keep viewports stable | normal",
+    "Mobile tab and game transitions keep viewports stable | system-reduced",
+    "Work and favorite move together during reverse order | desktop-cover",
+    "Work and favorite move together during reverse order | desktop-list",
+    "theme wires palette, fonts, geometry, and navigation"
+  ],
+  "touch_editor_session_architecture": {
+    "passed": 26,
+    "failed": 0
+  },
+  "migrated_layout_room_cases": {
+    "passed": 4,
+    "failed": 0
+  },
+  "changed_dart_analysis": "passed; 13 files",
+  "full_analysis": "one existing unused optional parameter in lobby_page.dart"
+}

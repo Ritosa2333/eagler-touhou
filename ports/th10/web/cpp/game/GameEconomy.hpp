@@ -37,7 +37,9 @@ struct GameEconomy {
     void extend_faith_timer(i32 frames,const float* default_rate) noexcept;
     void select_section(i32 next) noexcept;
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(offsetof(GameEconomy,faith_timer)==0x14);
 static_assert(offsetof(GameEconomy,rank)==0x58);
 static_assert(offsetof(GameEconomy,flags)==0x60);
+#endif
 }

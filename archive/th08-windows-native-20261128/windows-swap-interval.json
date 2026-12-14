@@ -1,0 +1,35 @@
+{
+  "executableSha256": "d9472b853fe9c1f0c4f237166cb29b00ea608a41e19e3b880371be7c198c4dc2",
+  "reportedSwapInterval": 0,
+  "exitCode": 0,
+  "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445) | OpenGL ES 3.0.0 (ANGLE 2.1.24801 git hash: 914c97c116e0)",
+  "input": {
+    "replay": "th8_ud2bf9.rpy",
+    "replaySha256": "3338efac5946ab42502e4ca80f17f9b0eb6811ba87b69a79b100489cde622eb5",
+    "resourceSha256": "9d7edf43b8ddd347cbb641836f6b5050745dd936f688daebbf9382ca557043bb",
+    "stage": "Extra"
+  },
+  "completion": {
+    "samples": 42917,
+    "score": 196287838,
+    "wallSeconds": 715.805
+  },
+  "workBudgetNs": 16670000,
+  "gameplay": {
+    "samples": 42834,
+    "atOrAboveBudget": 4,
+    "longestConsecutiveAtOrAboveBudget": 2,
+    "work": {
+      "p50Ns": 1323800,
+      "p95Ns": 2969900,
+      "p99Ns": 6381300,
+      "maxNs": 30158000
+    },
+    "observedInterval": {
+      "p50Ns": 16666700,
+      "p95Ns": 17357800,
+      "p99Ns": 19876100,
+      "maxNs": 45770900
+    }
+  }
+}

@@ -1,5 +1,9 @@
 #pragma once
+#include <eagler/wasm/Export.hpp>
 #include <SDL3/SDL.h>
+#ifdef __ANDROID__
+#include <eagler/presentation/AndroidDisplayTiming.hpp>
+#endif
 #include "GraphicsState.hpp"
 #include <GLES3/gl3.h>
 #include <array>
@@ -27,9 +31,12 @@ struct State {
 class Renderer : public StateCommands {
 public:
     using Resolve=Surface(*)(void*,u32);
+#ifdef __ANDROID__
+    eagler::presentation::AndroidDisplayTiming display_timing;
+#endif
     Statistics stats{};State state{};bool defer=false;
     Renderer(int version,Resolve,void*);~Renderer();
-    bool initialize();void flush();void discard();bool commit();
+    bool initialize(bool unsynchronized=false);void flush();void discard();bool commit();
     PipelineState& pipeline() override { return state.pipeline; }
     void transform(MatrixKind,const void*);void viewport(const Viewport&);
     void draw(Topology primitive,u32 count,const void*,u32 stride,const void* indices=nullptr,IndexType indexFormat=IndexType::UInt16);
@@ -67,10 +74,10 @@ Renderer* current();void set_current(Renderer*);
 }
 
 extern "C" {
-__attribute__((export_name("sdl_stats"))) const touhou::sdl::Statistics* sdl_stats();
-__attribute__((export_name("sdl_defer"))) void sdl_defer(int);
-__attribute__((export_name("sdl_commit"))) int sdl_commit();
-__attribute__((export_name("sdl_error"))) const char* sdl_error();
-__attribute__((export_name("sdl_version"))) int sdl_version();
-__attribute__((export_name("sdl_ticks"))) double sdl_ticks();
+EAGLER_WASM_EXPORT("sdl_stats") const touhou::sdl::Statistics* sdl_stats();
+EAGLER_WASM_EXPORT("sdl_defer") void sdl_defer(int);
+EAGLER_WASM_EXPORT("sdl_commit") int sdl_commit();
+EAGLER_WASM_EXPORT("sdl_error") const char* sdl_error();
+EAGLER_WASM_EXPORT("sdl_version") int sdl_version();
+EAGLER_WASM_EXPORT("sdl_ticks") double sdl_ticks();
 }

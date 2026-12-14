@@ -1,6 +1,6 @@
 # 東方天空璋 TH16
 
-Hidden Star in Four Seasons v1.00a 的网页移植：C++17 / SDL3 / GLES 3.0 / Emscripten。还原方式是**行为还原**——以 Ghidra 对 `th16.exe` 的反编译导出为唯一依据，目标是“稳定输入 → 原版输出 = 还原输出”（行为与画面）。
+Hidden Star in Four Seasons v1.00a 的网页与原生桌面移植：同一份 C++17 / SDL3 / GLES 3.0 源码，Web 为 wasm32（Emscripten），原生为 x64 与 arm64。还原方式是**行为还原**——以 Ghidra 对 `th16.exe` 的反编译导出为唯一依据，目标是“稳定输入 → 原版输出 = 还原输出”（行为与画面）。
 
 - 开发入口：[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)
 - 逐项适配检查：[ADAPTATION.md](ADAPTATION.md)
@@ -18,6 +18,9 @@ Hidden Star in Four Seasons v1.00a 的网页移植：C++17 / SDL3 / GLES 3.0 / E
 | `web/cpp/sdl/` | 设备层：`GraphicsDevice`（纹理句柄 → 共享 GLES 后端）、`Application`（场景驱动）、`BrowserRuntime`（Emscripten 导出） |
 | `web/cpp/platform/` | 浏览器导出（RNG oracle 直调） |
 | `portable/sdl/` | 与 th13/th15 共享的语义 GLES3 渲染后端（`Renderer.cpp`），不得分叉 |
+| `desktop/Main.cpp` | 原生桌面入口：`--replay` 回放验收、60 Hz 软件节拍、帧时 CSV、拖入回放 |
+| `CMakeLists.txt` + `CMakePresets.json` | 原生构建：内核静态库 `th16_runtime`、桌面程序 `th16`、CTest 参考用例 |
+| `tests/native/` | 不依赖 Node 与真实资源的参考用例（RNG、回放、得分、音效队列），以及真实资源下的音频设备用例 |
 | `portable/build.mjs` / `build-harness.mjs` | 网页运行时（emcc）与 WASI 无头 harness 构建 |
 | `web/sdl-runtime/th16-dev.html` | 开发页壳：`assets/th16.dat` 整档进 MEMFS → `th16_initialize` → rAF 主循环 |
 | `web/sdl-runtime/th16.html` + `shell.mjs` | 启动器运行时页（eagler-touhou/1 协议；`portable/package-eagler.mjs` 打包为 `build-eagler/`） |
@@ -37,6 +40,17 @@ EMSDK=../../toolchains/emsdk node portable/build.mjs
 ln -s /path/to/th16.dat web/sdl-runtime/assets/th16.dat
 python3 web/sdl-runtime/serve.py 8446   # http://127.0.0.1:8446/sdl-runtime/th16-dev.html
 ```
+
+## 原生桌面版
+
+```bash
+cmake --preset native && cmake --build --preset native        # artifacts/native/th16/native/th16
+ctest --test-dir ../../artifacts/native/th16/native            # 四项参考用例；设 TH16_TEST_CONTENT 后另有音频设备用例
+th16 --data-dir <含 th16.dat 的目录> --save-dir <存档目录>       # 交互运行
+th16 --data-dir <目录> --save-dir <空目录> --replay demo1.rpy --uncapped --frame-times frames.csv
+```
+
+`--replay` 与 harness 的 `replay-check` 同序开局，输入读完返回 0。参数、路径来源与帧时列见[开发指南](docs/DEVELOPMENT.md#原生桌面版)。
 
 ## 测试
 

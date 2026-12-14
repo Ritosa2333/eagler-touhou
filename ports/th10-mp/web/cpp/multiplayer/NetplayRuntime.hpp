@@ -8,7 +8,12 @@
 
 #include <eagler/netplay/NetplayCore.hpp>
 #include <eagler/netplay/NetplaySession.hpp>
+#include "netplay/NetplayTransportConfig.hpp"
+#ifdef TH10_NATIVE_ROOM
+#include <eagler/netplay/NativeStagePeerTransport.hpp>
+#else
 #include <eagler/netplay/BrowserPeerTransport.hpp>
+#endif
 #include <eagler/netplay/SessionChannel.hpp>
 #include <eagler/netplay/AdonisConnection.hpp>
 #include <eagler/netplay/AdonisSpectatorTiming.hpp>
@@ -71,7 +76,17 @@ public:
     bool PrepareTransitionFence(bool local_results=false);
     bool RetireRun() noexcept;
     bool FinishGameplay();
-    bool EnterSpectatorResults(){const auto& p=spectator_stage_playback_;if(!spectator_||!p.History().Ended()||p.Paused()||p.Seeking()||p.Position()<p.History().Received())return false;retired_=local_results_=true;return true;}
+    bool SpectatorResultsReady() const {
+        const auto& p=spectator_stage_playback_;
+        return spectator_&&p.History().Ended()&&!p.Paused()&&!p.Seeking()&&p.Position()>=p.History().Received();
+    }
+    bool EnterSpectatorResults(){if(!SpectatorResultsReady())return false;retired_=local_results_=true;return true;}
+    void ShareSpectatorReplay(const std::vector<std::uint8_t>& bytes);
+#ifdef TH10_NATIVE_ROOM
+    bool TakeSpectatorReplay(std::vector<std::uint8_t>& bytes){
+        return !local_results_&&SpectatorResultsReady()&&transport_.TakeSpectatorReplay(bytes);
+    }
+#endif
     bool CanRetireRun() const;
     bool BeginNextRun(SessionSetup& setup,std::uint32_t seed) noexcept;
     std::uint32_t Generation()const{return generation_;}
@@ -110,6 +125,7 @@ public:
     bool HasRollbackRequest() const { return configured_ && core_.HasRollbackRequest(); }
     std::uint32_t RollbackFrame() const { return core_.RollbackFrame(); }
     void ClearRollbackRequest() { core_.ClearRollbackRequest(); }
+    std::uint32_t TakeRollbackDepth() { return core_.TakeRollbackDepth(); }
     std::uint32_t LastSimulatedFrame() const { return core_.LastSimulatedFrame(); }
     bool RewindSimulationTo(std::uint32_t frame) {
         return configured_&&core_.RewindSimulationTo(frame);
@@ -157,6 +173,7 @@ public:
         return core_.ConfirmedInputs(frame,out);
     }
     const Netplay::SessionConfig& Config() const { return gate_.Config(); }
+    const Netplay::CoreConfig& InputConfiguration() const { return core_.Configuration(); }
     bool Configured() const { return configured_; }
 
     bool Connect(const char* relayUrl);
@@ -191,7 +208,7 @@ public:
     // browser's title/resource loading. First input proves the world is ready.
     bool InitialInputsReady() const;
     const Netplay::SessionChannel& Channel() const { return channel_; }
-    const Netplay::BrowserPeerTransport& Transport() const { return transport_; }
+    const auto& Transport() const { return transport_; }
     const char* NetworkError() const;
 
 private:
@@ -208,7 +225,11 @@ private:
     std::uint32_t generation_=0;
     bool retired_=false,local_results_=false;
     bool configured_ = false;
-    Netplay::BrowserPeerTransport transport_{};
+#ifdef TH10_NATIVE_ROOM
+    Netplay::NativeStagePeerTransport transport_{Netplay::TransportConfig::Profile};
+#else
+    Netplay::BrowserPeerTransport transport_{Netplay::TransportConfig::Profile};
+#endif
     Netplay::AdonisConnection calibration_{transport_};
     Netplay::SessionChannel channel_{calibration_};
     double phase_debt_ms_=0;

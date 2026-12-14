@@ -1,3 +1,4 @@
+import {prepareHud,stockSlots,bossResistance} from './challenge.mjs';
 import {installBossResistance,updateBossResistance} from '../pc98-boss-resistance.mjs';
 import {installChallengeHud} from '../pc98-challenge-hud-install.mjs';
 import {installDimBody} from '../managed-dim-body.mjs';
@@ -150,7 +151,7 @@ async function boot(config){
     assetBytes(`vendor/dosbox-x/${core}`,{hash:wasmHash})]);
   await bootProgress('游戏磁盘已校验',3);
   const overlay=(await get('./native-pause-overlay.json')).languages[selected.language],fat=new Fat12(disk),main=fat.find('GENSO/MAIN.EXE');
-  const {emptyPc98Scores}=await import('../pc98-empty-scores.mjs');fat.replace(fat.find('GENSO/GENSOU.SCR'),emptyPc98Scores('th04'));
+  const {emptyGensouScores}=await import('../pc98-empty-scores.mjs');fat.replace(fat.find('GENSO/GENSOU.SCR'),emptyGensouScores());
   if(!overlay||overlay.codeSegment!==patch.code_segment||overlay.dataSegment!==patch.data_segment||await sha256(fat.read(main))!==overlay.sourceMainSha256)throw Error('TH04 联机暂停补丁版本不匹配');
   installConfig(disk,patch,encodeConfig(config));
   await bootProgress('安装本局配置和声音补丁',4);
@@ -166,8 +167,8 @@ async function boot(config){
     }
   }
   for(const edit of sound.edits)edit.targets.forEach((at,i)=>{disk[at]=edit.values[i];});
-  const bossMain=fat.read(main);installBossResistance(bossMain,'04',patch);
-  let patchedMain=installNetPause(bossMain,overlay);if(challenge){const hud=installChallengeHud(patchedMain,'04',patch);patchedMain=hud.bytes;patch.challengeHudOffset=hud.countsOffset;patch.data_segment+=hud.addedParagraphs;}patchedMain=installDimBody(patchedMain,patch,!!challenge);patch.data_segment+=15;fat.replace(main,patchedMain);
+  const bossMain=fat.read(main);installBossResistance(bossMain,bossResistance,patch);
+  let patchedMain=installNetPause(bossMain,overlay);if(challenge){const hud=installChallengeHud(patchedMain,prepareHud,patch);patchedMain=hud.bytes;patch.challengeHudOffset=hud.countsOffset;patch.data_segment+=hud.addedParagraphs;}patchedMain=installDimBody(patchedMain,patch,!!challenge);patch.data_segment+=15;fat.replace(main,patchedMain);
   await bootProgress('下载、编译并初始化 DOSBox-X WASM 与音频设备',5);
   emulator=await NP21.create({canvas:nativeCanvas,artPatch:patch,wasmBinary,lockstep:true,externalEffects:true,
     ...(workerHost?{workerRuntime:true,audioContext:workerHost.audioContext}:{}),rollbackEnabled:config.rollback!==false,lockstepEpoch:version.epoch,
@@ -308,10 +309,10 @@ function stepInner(inputs){
   }
   if(mailbox>=0)emulator.module.thDirtyMark?.(mailbox-patch.mailbox_cs_offset+patch.touch_cs_offset,3*patch.touch_stride);
   writeNativeTouch(emulator.module.HEAPU8,mailbox,patch,touchInputs,pauseMenu.paused||active||result==='resume');
-  const previousMailbox=mailbox,challengeLayout=challenge&&mailboxOwned(mailbox,guestMemoryBase,residentAddress)&&!pauseMenu.paused&&!active?challengeStockLayout('04',emulator.module.HEAPU8,mailbox,patch,residentAddress):null;
+  const previousMailbox=mailbox,challengeLayout=challenge&&mailboxOwned(mailbox,guestMemoryBase,residentAddress)&&!pauseMenu.paused&&!active?challengeStockLayout(emulator.module.HEAPU8,stockSlots(mailbox,patch,residentAddress)):null;
   const offline=mailbox>=0?emulator.module.HEAPU8[mailbox-patch.mailbox_cs_offset+patch.offline_mask_cs_offset]:0;
   if(challengeLayout){writeChallengeHud(emulator.module.HEAPU8,mailbox,patch.mailbox_cs_offset,patch.challengeHudOffset,challenge.snapshot(),(at,size)=>emulator.module.thDirtyMark?.(at,size));challengeLayout.write(challenge.begin(offline),offline,(at,size)=>emulator.module.thDirtyMark?.(at,size));}
-  if(mailbox>=0)updateBossResistance(emulator.module.HEAPU8,'04',mailbox,patch,playerCount,(at,size)=>emulator.module.thDirtyMark?.(at,size));
+  if(mailbox>=0)updateBossResistance(emulator.module.HEAPU8,bossResistance,mailbox,patch,playerCount,(at,size)=>emulator.module.thDirtyMark?.(at,size));
   try{emulator.step();}catch(error){challenge?.abort();throw error;}emulatedTicks++;
   refreshMailbox();
   if(restartPhase===1&&mailbox<0)restartPhase=2;

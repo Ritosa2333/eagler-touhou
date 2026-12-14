@@ -5,8 +5,20 @@ from unicorn.x86_const import *
 root=Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory() as tmp:
     source=Path(tmp)/'form.asm'; binary=Path(tmp)/'form.bin'
-    source.write_text("bits 16\n%define FORM_STAGE_MAX 5\n%define FORM_CHARACTER_MAX 2\n%define FORM_PHASE_MAX 9\n%define FORM_STOCK_MAX 5\n%define FORM_POWER_MAX 80\n%define FORM_BRANCH_MAX 0\n%define FORM_RANK_DEFAULT 6\n%define FORM_RANK_MAX 22\n%define FORM_RANK_BASE -6\n%define FORM_HP_MAX 8500\n%define SOLO_MAILBOX 0\n%define PRACTICE_PAGE_BACK 0\n%macro PRACTICE_PAUSE_WAIT 0\n nop\n%endmacro\ndw practice_form_step,practice_form_draw,practice_form_choice,practice_form_values,practice_form_max,practice_form_graphics_save,practice_form_graphics_restore,practice_form_scroll,practice_form_options\n%include 'practice-form.inc'\n%include 'practice-text.inc'\n")
-    subprocess.run([os.environ.get('NASM','nasm'),'-f','bin','-I',str(root/'pc98')+'/',str(source),'-o',str(binary)],check=True)
+    host = root.parent / 'ports/th04/patches/practice-host.inc'
+    source.write_text(f"""bits 16
+%include "{host.as_posix()}"
+%define SOLO_MAILBOX 0
+%define PRACTICE_PAGE_BACK 0
+%macro PRACTICE_PAUSE_WAIT 0
+ nop
+%endmacro
+dw practice_form_step,practice_form_draw,practice_form_choice,practice_form_values,practice_form_max
+dw practice_form_graphics_save,practice_form_graphics_restore,practice_form_scroll,practice_form_options
+%include 'practice-form.inc'
+%include 'practice-text.inc'
+""")
+    subprocess.run([os.environ.get('NASM','nasm'),'-f','bin','-I',str(root/'families/pc98')+'/',str(source),'-o',str(binary)],check=True)
     image=binary.read_bytes();step,draw,choice,values,maxima,save_graphics,restore_graphics,scroll,options=struct.unpack_from('<9H',image)
     machine=Uc(UC_ARCH_X86,UC_MODE_16);machine.mem_map(0,0x100000);base=0x10000;machine.mem_write(base,image)
     def call(where,keys=0):
@@ -39,10 +51,12 @@ with tempfile.TemporaryDirectory() as tmp:
     machine.mem_write(base+values,bytes([6,0,4,2,8,3,2,80,1,6]))
     machine.mem_write(base+choice,b'\x02')
     assert key(4)==1
-    assert machine.mem_read(base+values,5)==bytes([6,0,3,2,0])
+    # Moving off Extra resets stage, phase and branch in the same edit.
+    assert machine.mem_read(base+values,5)==bytes([0,0,3,2,0])
+    assert machine.mem_read(base+values+8,1)==b'\0'
     machine.mem_write(base+choice,b'\0')
     assert key(4)==1
-    assert machine.mem_read(base+values+8,1)==b'\0'
+    assert machine.mem_read(base+values,5)==bytes([6,0,4,2,0])
     machine.mem_write(base+values+7,b'\x80');call(draw)
     at=0xa0000+5*160+20*2
     assert bytes(machine.mem_read(at,10))[::2]==b'STAGE'

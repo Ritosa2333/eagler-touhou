@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "Callbacks.hpp"
 #include <cstdlib>
 #include <cstdio>
@@ -8,7 +9,7 @@ i32 Callbacks::invoke(CallbackToken token,void* owner){++calls;
     std::fprintf(stderr,"Unbound named game callback %u\n",token);std::abort();
 #else
     const auto found=native.find(token);if(found!=native.end())return found->second(owner);
-    i32 result=0;if(!receiver.invoke(token,owner,result))__builtin_trap();return result;
+    i32 result=0;if(!receiver.invoke(token,owner,result))eagler::compiler::Trap();return result;
 #endif
 }
 NativeCallback Callbacks::resolve(CallbackToken token){

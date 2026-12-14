@@ -15,7 +15,7 @@ const wasm=resolve(out,process.argv.includes('--baseline')?'capture-boundary-bas
 execFileSync(resolve(sdk,'bin',process.platform==='win32'?'clang++.exe':'clang++'),['--target=wasm32-wasip1','-O2','-std=c++17','-fno-exceptions','-fno-rtti',
   '-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1','-I'+title,'-I'+resolve(root,'tests/support'),'-I'+resolve(common,'include'),
   '-Wl,-z,stack-size=1048576',connection,...['SessionSetup','NetplayRuntime'].map(n=>resolve(title,n+'.cpp')),
-  ...['NetplayProtocol','NetplayCore','NetplaySession','SessionChannel'].map(n=>resolve(common,'src/netplay',n+'.cpp')),
+  ...['NetplayProtocol','NetplayCore','NetplaySession','SessionChannel'].map(n=>resolve(common,'core/netplay',n+'.cpp')),
   resolve(root,'tests/network-capture-boundary-test.cpp'),'-o',wasm],{stdio:'inherit',windowsHide:true});
 const wasi=new WASI({version:'preview1',args:[],env:{},returnOnExit:true});
 const {instance}=await WebAssembly.instantiate(readFileSync(wasm),{wasi_snapshot_preview1:wasi.wasiImport});

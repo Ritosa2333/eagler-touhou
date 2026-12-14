@@ -234,6 +234,7 @@ function createNativeLocalReplay({core: getCore,module: getModule,physical,openR
 // END GENERATED LOCAL REPLAY
 const runtimeBuild=/*TH11_BUILD_INFO*/{version:'development-incomplete',completeGame:false,multiplayer:false};
 const multiplayerRuntime=runtimeBuild.multiplayer===true,saveRoot=multiplayerRuntime?'/savesth11mp':'/savesth11';
+const createRoomHud=/*TH11_ROOM_HUD*/null;
 const createMultiplayerRuntime=/*TH11_MULTIPLAYER_FACTORY*/multiplayerRuntime?(await import('./multiplayer.mjs')).createMultiplayerRuntime:null;
 const protocol='eagler-touhou/1',game='th11',query=new URLSearchParams(location.search),canvas=document.querySelector('canvas');
 const epoch=Number(query.get('runtimeEpoch'));
@@ -248,8 +249,22 @@ const spectatorPlayback=createSpectatorPlaybackBridge({
  complete:(pointer,size)=>core.th11_mp_spectator_result(pointer,size),
 });
 const $=s=>document.querySelector(s);
-let Module,core,app=0,multiplayer=null,runtimeManifest=null,launched=false,first=false,stopping=false,language=query.get('language')==='lang_zh-hans'?'chs':'jp',options={},music=true,musicMode='none';
-let frames=0,lastHealth=0,lastFrame=0,maxGap=0,lastPresented=0,saveTimer=null,storageSync=Promise.resolve();
+let Module,core,roomHud,app=0,multiplayer=null,runtimeManifest=null,launched=false,first=false,stopping=false,language=query.get('language')==='lang_zh-hans'?'chs':'jp',options={},music=true,musicMode='none';
+let frames=0,lastHealth=0,lastFrame=0,maxGap=0,storageSync=Promise.resolve();
+function resetHealth(){lastHealth=lastFrame=frames=maxGap=0;}
+function reportHealth(ms,count){
+ if(!launched||!first||document.hidden)return;
+ const now=performance.now();
+ if(!lastFrame){lastHealth=lastFrame=now;return;}
+ frames+=count;
+ maxGap=Math.max(maxGap,now-lastFrame);
+ lastFrame=now;
+ if(now-lastHealth<1000)return;
+ emit('frame-health',{fps:frames*1000/(now-lastHealth),maxGapMs:maxGap,frameMs:ms});
+ const a=u32(core.th11_audio_statistics(),9);
+ emit('audio-health',{queuedMs:a[4]*1000/44100,backend:'script',underruns:a[3]});
+ frames=maxGap=0;lastHealth=now;
+}
 let initializedReady=false,launchSettled=false,touchLifetime=0,touchRetired=false,touchPageSuspended=false,titleInitialized=false,roomPreview=false;
 // Native TH11 reset/cancel preserves its action serials. Keep both mappings
 // for this document/core lifetime, including a stop and subsequent launch.
@@ -275,7 +290,7 @@ function invalidateTouches(terminal=false){
 }
 function acceptsTouch(){
  if(!ownsTouchDocument()){if(!touchRetired)invalidateTouches(true);return false;}
- return touchReady();
+ return touchReady()&&!core.eagler_touch_configured?.();
 }
 function assertTouchLifetime(value){
  if(!ownsTouchDocument()){if(!touchRetired)invalidateTouches(true);}
@@ -346,7 +361,7 @@ function closeAudio(){
  if(borrowed)s.audioContext=undefined;
  try{core.th11_audio_close();}finally{if(borrowed)s.audioContext=context;}
 }
-async function stop({returnToMenu=false}={}){if(stopping)return;if(roomOwned&&!options.replayViewer){stopping=true;try{await save();await command({command:'return-room'});emit('room-menu');}finally{stopping=false;}return;}localReplay.close();spectatorPlayback.stop();invalidateTouches();stopping=true;try{clearKeyboard();core.th11_loop_stop();await save();multiplayer?.stop();closeAudio();launched=false;emit('exit',{code:0,status:'success',...(multiplayerRuntime&&returnToMenu?{returnToMenu:true}:{})});}finally{stopping=false;}}
+async function stop({returnToMenu=false}={}){if(stopping)return;if(roomOwned&&!options.replayViewer){stopping=true;try{await save();await command({command:'return-room'});emit('room-menu');}finally{stopping=false;}return;}roomHud?.close();localReplay.close();spectatorPlayback.stop();invalidateTouches();stopping=true;try{clearKeyboard();core.th11_loop_stop();await save();multiplayer?.stop();closeAudio();launched=false;emit('exit',{code:0,status:'success',...(multiplayerRuntime&&returnToMenu?{returnToMenu:true}:{})});}finally{stopping=false;}}
 function path(value){const name=String(value).replaceAll('\\','/').toLowerCase().replace(multiplayerRuntime?/^\/savesth11(?:mp)?\//:/^\/savesth11\//,'').replace(/^\//,'');const valid=multiplayerRuntime?/^replay\/(?:[^./\\\x00-\x1f][^/\\\x00-\x1f]{0,127}\/)?th11_(?:\d{2}|ud[a-z0-9]{4})\.rpy$/:/^(?:scoreth11\.dat|th11\.cfg|replay\/(?:[^./\\\x00-\x1f][^/\\\x00-\x1f]{0,127}\/)?th11_(?:\d{2}|ud[a-z0-9]{4})\.rpyx?)$/;if(!valid.test(name))throw Error('存档路径无效');return name;}
 const localReplay=createNativeLocalReplay({core:()=>core,module:()=>Module,physical:value=>saveRoot+'/'+path(value),replayState:()=>{const p=core.eagler_replay_state(),v=Array.from(new Uint32Array(core.memory.buffer,p,5));const u=multiplayerRuntime?new Uint32Array(core.memory.buffer,core.th11_mp_replay_ui_status(),12):null;return {frame:v[0],total:v[1],ended:!!v[2],stage:v[3],startStage:v[4],bootstrapTarget:u?.[4]??0};},stopLoop:()=>{clearKeyboard();core.th11_loop_stop();},pauseAudio:paused=>core.sdl_loop_pause(+paused),resumeAudio:()=>resumeForegroundAudio(),onState:playback=>emit('runtime-info',{playback}),onError:error});
 async function initializeTitle(receivedTouchLifetime=touchLifetime){
@@ -367,7 +382,7 @@ async function launch(receivedTouchLifetime=touchLifetime){
  launchSettled=false;
  if(roomPreview)core.th11_loop_stop();
  await initializeTitle(receivedTouchLifetime);roomPreview=false;
- launched=true;apply();first=false;lastPresented=0;lastHealth=performance.now();lastFrame=0;frames=0;maxGap=0;
+ launched=true;apply();first=false;resetHealth();
  const loading=$('#loading');if(loading)loading.textContent='';
  const mode=multiplayerRuntime?await multiplayer.launch():{runLoop:true};assertTouchLifetime(receivedTouchLifetime);
  if(mode.runLoop)canvas.focus({preventScroll:true});if(!multiplayerRuntime)core.sdl_loop_pause(1);if(!document.hidden)void resumeForegroundAudio();if(mode.runLoop)core.th11_loop_start();
@@ -379,7 +394,7 @@ async function launch(receivedTouchLifetime=touchLifetime){
 // Both carriers use this synchronous input-only dispatch. It never steps the
 // world, polls the network, pumps audio, or starts asynchronous lifecycle work.
 function dispatchInput(m){switch(m.command){
- case 'keyboard':if(runtimeInputActive()){if(!multiplayer?.keyboard(m,!!m.down)&&(!multiplayerRuntime||roomPreview||multiplayer.acceptInput()))keyboard.event(m,!!m.down,'hosted');}return true;
+ case 'keyboard':if(runtimeInputActive()&&!roomHud?.ownsKey(m)){if(!multiplayer?.keyboard(m,!!m.down)&&(!multiplayerRuntime||roomPreview||multiplayer.acceptInput()))keyboard.event(m,!!m.down,'hosted');}return true;
  case 'keyboard-clear':clearKeyboard();return true;
  case 'touch-cancel':if(!ownsTouchDocument()){if(!touchRetired)invalidateTouches(true);}else cancelTouchInput();return true;
  case 'direct-touch':if(acceptsTouch())directTouch(core,canvas,m,{width:innerWidth,height:innerHeight});return true;
@@ -408,7 +423,10 @@ async function command(m,receivedTouchLifetime=touchLifetime){
   roomPreview=true;core.th11_loop_start();$('#loading').textContent='';await new Promise(requestAnimationFrame);return {presented:true};
  case 'return-room':roomOwned=true;
   if(!multiplayerRuntime)throw Error('Room menu return is unavailable');
-  spectatorPlayback.stop();clearKeyboard();core.th11_loop_stop();multiplayer.stop();
+  roomHud?.close();spectatorPlayback.stop();clearKeyboard();core.th11_loop_stop();multiplayer.stop();
+  core.eagler_touch_configure?.(0,0);
+  delete Module.onTouchPreferences;
+  delete Module.onTouchPanel;
   if(!core.th11_return_title()||!core.th11_room_preview())throw Error(coreError()||'Native room return rejected');
   roomPreview=true;launched=false;launchSettled=false;core.th11_loop_start();await new Promise(requestAnimationFrame);return {presented:true};
  case 'launch':launchSerial=Number(m.launchSerial)||0;await launch(receivedTouchLifetime);return {};
@@ -443,7 +461,7 @@ window.addEventListener('message',event=>{
  const receivedTouchLifetime=touchLifetime;
  queue=queue.then(async()=>{if(await initialized===false)return;await dispatchCommand(m,receivedTouchLifetime);}).catch(error);
 });
-document.addEventListener('visibilitychange',()=>{cancelTouchInput();if(!core||!launched)return;clearKeyboard();if(document.hidden){suspendRuntimeAudio(Module,core);queue=queue.then(save).catch(error);}else void resumeForegroundAudio(true);});
+document.addEventListener('visibilitychange',()=>{resetHealth();cancelTouchInput();if(!core||!launched)return;clearKeyboard();if(document.hidden){suspendRuntimeAudio(Module,core);queue=queue.then(save).catch(error);}else void resumeForegroundAudio(true);});
 window.addEventListener('blur',()=>{clearKeyboard();cancelTouchInput();});
 window.addEventListener('eagler-thprac-menu',event=>emit('thprac-menu',{open:!!event.detail?.open}));
 window.addEventListener('pagehide',event=>{
@@ -452,7 +470,7 @@ window.addEventListener('pagehide',event=>{
  if(event.persisted){touchPageSuspended=true;cancelTouchInput();}else invalidateTouches(true);
  clearKeyboard();if(core&&launched){suspendRuntimeAudio(Module,core);void save().catch(console.error);}
 });
-window.addEventListener('pageshow',event=>{
+window.addEventListener('pageshow',event=>{resetHealth();
  if(!ownsTouchDocument()){if(!touchRetired)invalidateTouches(true);return;}
  if(touchRetired)return;
  if(event.persisted)touchPageSuspended=false;
@@ -461,7 +479,7 @@ window.addEventListener('pageshow',event=>{
 canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();clearKeyboard();core?.sdl_loop_pause(1);error('图形环境已失效，请退出后重新开始。');});
 for(const name of ['pointerdown','keydown'])window.addEventListener(name,()=>{if(Module?.SDL3?.audioContext?.state!=='running')void resumeForegroundAudio(true);},{capture:true});
 for(const name of ['keydown','keyup'])window.addEventListener(name,event=>{
- if(!core||!runtimeInputActive())return;
+ if(!core||!runtimeInputActive()||roomHud?.ownsKey(event))return;
  if(multiplayerRuntime&&!roomPreview){if(multiplayer.keyboard(event,name==='keydown')){event.preventDefault();return;}if(!multiplayer.acceptInput())return;}
  if(keyboard.mapNative(event,name==='keydown')){event.preventDefault();event.stopImmediatePropagation();return;}
  if(keyboard.event(event,name==='keydown'))event.preventDefault();
@@ -478,13 +496,21 @@ const initialized=(async()=>{
  Module=await Promise.race([createModule({canvas,noInitialRun:true,resetBrowserKeyboard:()=>keyboard.clear(),...(audioContext?{SDL3:{audioContext}}:{}),print:console.log,printErr:console.error,
   instantiateWasm(imports,ready){void WebAssembly.instantiateStreaming(fetch('./th11-sdl.wasm'),imports).then(({instance,module})=>{core=instance.exports;ready(instance,module);}).catch(rejectWasm);return {};}}),wasmFailure]);
  window.Module=Module;window.FS=Module.FS;window.core=core;
+ Module.eaglerSetGameVolumes=core.eagler_game_volumes;
+ Module.onTouchExit=()=>queueMicrotask(()=>void stop().catch(error));
+ roomHud=createRoomHud?.({module:Module,clearKeys:clearKeyboard,onReturn:()=>void stop().catch(error)});
+ if(roomHud)window.__eaglerRoomHud=roomHud;
  observeMusicWrites(Module,core,game);
  Module.FS.mkdirTree(saveRoot);Module.FS.mount(Module.IDBFS,{},saveRoot);await sync(true);
  Module.FS.mkdirTree(saveRoot+'/replay');Module.FS.symlink(saveRoot,'/save');
  await mountData();
  if(multiplayerRuntime)multiplayer=createMultiplayerRuntime({Module,core,getOptions:()=>options,getLanguage:()=>language,manifest:runtimeManifest,emit,onError:error,onExit:stop,sync,canvas});
- let last=performance.now(),ticks=0;
- Module.onGameFrame=(ok,ms,count)=>{if(!ok){if(multiplayerRuntime)multiplayer.fail(Error(coreError()));else error(Error(coreError()));return;}try{multiplayer?.frame();}catch(reason){multiplayer.fail(reason);return;}ticks+=count;if(!first&&(!multiplayerRuntime||count>0)){first=true;last=performance.now();ticks=0;emit('first-frame');}const now=performance.now();if(now-last>=1000){emit('frame-health',{fps:ticks*1000/(now-last),maxGapMs:ms});const a=u32(core.th11_audio_statistics(),9);emit('audio-health',{queuedMs:a[4]*1000/44100,minQueuedMs:0,backend:'script',underruns:a[3]});last=now;ticks=0;}if(!multiplayerRuntime&&core.th11_phase()===4)void stop().catch(error);};
+ Module.onGameFrame=(ok,ms,count)=>{
+  if(!ok){if(multiplayerRuntime)multiplayer.fail(Error(coreError()));else error(Error(coreError()));return;}try{roomHud?.frame();multiplayer?.frame();}catch(reason){multiplayer.fail(reason);return;}
+  if(!first&&(!multiplayerRuntime||count>0)){first=true;emit('first-frame');}
+  reportHealth(ms,count);
+  if(!multiplayerRuntime&&core.th11_phase()===4)void stop().catch(error);
+ };
  window.__th11Runtime={core,Module,get app(){return launched?1:0;},get multiplayer(){return multiplayer;},get saveRoot(){return saveRoot;},launch,stop,command};
  if(!ownsTouchDocument()||touchRetired)return false;
  initializedReady=true;emit('ready',multiplayerRuntime?{roomPreview:true,roomReturn:true}:{});

@@ -11,7 +11,7 @@ test('receive history preserves multiple complete matches in exact owned packet 
   tape.shift();assert.equal(tape.begins,1);assert.equal(tape.peek().length,46);
   tape.shift();tape.shift();assert.equal(tape.peek()[8],200);
   tape.shift();assert.equal(tape.bytes,0);assert.equal(tape.begins,0);assert.equal(tape.peek(),undefined);
-  assert.throws(()=>tape.begin(201),/缺少上一局结束/);
+  assert.throws(()=>tape.begin(202),/缺少上一局结束/);
   assert.throws(()=>tape.end(202),/结束帧无效/);assert.throws(()=>tape.input(202),/不连续/);
 });
 test('backlog has a fixed count/byte bound without silently evicting old input',()=>{
@@ -56,4 +56,16 @@ test('forward seek releases unread quota while preserving skipped local history'
   tape.restore(tape.matches[1]);assert.equal(tape.bytes,46);assert.equal(tape.begins,0);
   tape.restore(tape.matches[0]);assert.equal(tape.bytes,46);while(tape.peek())tape.shift();assert.equal(tape.bytes,0);
   assert.equal(tape.locate(-1),null);assert.equal(tape.locate(NaN),null);assert.equal(tape.locate(3),null);
+});
+
+test('Relay Retry at the received frontier closes the old history span without discarding it',()=>{
+  const tape=new SpectatorTape();tape.begin(100);tape.append(packet(102,100));
+  for(let frame=100;frame<103;++frame){tape.input(frame);tape.append(packet(46,frame));}
+  assert.throws(()=>tape.begin(104),/缺少上一局结束/);
+  assert.throws(()=>tape.begin(102),/起点回退/);
+  tape.begin(103);tape.append(packet(102,103));tape.input(103);tape.append(packet(46,103));
+  assert.equal(tape.frame,104);assert.equal(tape.ended,false);
+  assert.equal(tape.matches[0].ended,true);assert.equal(tape.matches[0].length,3);
+  assert.equal(tape.matches[1].offset,3);assert.equal(tape.begins,2);
+  assert.deepEqual(tape.packets.map(p=>new DataView(p.buffer).getUint32(8,true)),[100,100,101,102,103,103]);
 });

@@ -10,6 +10,8 @@
 
 ## 启动器页面与复用入口
 
+单作设置顶部的「使用全局设置」控制单机和多人。开启时直接改全局值，关闭后可单独调整本作，包含横竖屏触控布局。切换不会删除独立配置。
+
 | 修改位置 | 实现 | 交互边界 |
 | --- | --- | --- |
 | 全局导航 | [LauncherMasthead](../app/components/launcher/LauncherMasthead.tsx)、[SiteBottomNavigation](../app/components/launcher/SiteNavigation.tsx) | 桌面顶栏 44 px，帮助、反馈、捐赠、主题和设置使用文字入口，按字标 Online 的可见字形对齐。单机和联机居中。窄桌面逐步将反馈、捐赠收进设置，1000 px 及以下隐藏字标。780 px 及以下，仅单机书库显示顶栏，单机、联机、主页共用底部导航。二级页使用透明返回按钮。 |

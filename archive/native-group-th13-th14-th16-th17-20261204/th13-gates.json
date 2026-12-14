@@ -1,0 +1,233 @@
+{
+ "th13": {
+  "recordedCommit": "08bc105b58c813f016ded25ad74568633b3cae78",
+  "startedAt": "2026-12-05T08:05:44.704Z",
+  "finishedAt": "2026-12-05T08:40:39.086Z",
+  "suites": [
+   {
+    "name": "anm",
+    "exitCode": 0,
+    "passed": 74,
+    "failed": []
+   },
+   {
+    "name": "ecl",
+    "exitCode": 0,
+    "passed": 189,
+    "failed": []
+   },
+   {
+    "name": "ui",
+    "exitCode": 0,
+    "passed": 566,
+    "failed": []
+   },
+   {
+    "name": "replay",
+    "exitCode": 1,
+    "passed": 26,
+    "failed": [
+     "encoded_replay_is_byte_identical_to_original_file"
+    ]
+   },
+   {
+    "name": "items",
+    "exitCode": 0,
+    "passed": 63,
+    "failed": []
+   },
+   {
+    "name": "score",
+    "exitCode": 1,
+    "passed": 10,
+    "failed": [
+     "original_youmu_fixture_import",
+     "parse_golden_route_a_image_equal",
+     "defaults_frozen_seed_route_a_image_equal",
+     "parse_golden_mutated_images_equal",
+     "route_c_dropped_column_quirk",
+     "corrupted_cr_magic_drops_column_and_shortens",
+     "parse_failure_paths"
+    ]
+   },
+   {
+    "name": "combat",
+    "exitCode": 0,
+    "passed": 0,
+    "failed": []
+   },
+   {
+    "name": "bomb",
+    "exitCode": 0,
+    "passed": 0,
+    "failed": []
+   },
+   {
+    "name": "audio",
+    "exitCode": 0,
+    "passed": 28,
+    "failed": []
+   },
+   {
+    "name": "e2e",
+    "exitCode": 0,
+    "passed": 4,
+    "failed": []
+   },
+   {
+    "name": "js",
+    "exitCode": 0,
+    "passed": 0,
+    "failed": []
+   }
+  ],
+  "compareWithBaseline": [
+   "回归  replay：encoded_replay_is_byte_identical_to_original_file",
+   "回归  score：original_youmu_fixture_import",
+   "回归  score：parse_golden_route_a_image_equal",
+   "回归  score：defaults_frozen_seed_route_a_image_equal",
+   "回归  score：parse_golden_mutated_images_equal",
+   "回归  score：route_c_dropped_column_quirk",
+   "回归  score：corrupted_cr_magic_drops_column_and_shortens",
+   "回归  score：parse_failure_paths",
+   "修复  anm：reimu2406_real_bullet_anm_child_phase_with_follower",
+   "修复  anm：reimu2406_real_bullet_anm_tail_parent_phase_late_by_one",
+   "修复  anm：png_decode_stb",
+   "修复  ecl：real_stage5_phantom_retains_radius_during_opening",
+   "修复  ecl：real_stage3_card_emits_curve_lasers_through_711",
+   "修复  ecl：extra_callback_spawns_real_enemy_and_consumes_trigger_once",
+   "修复  ecl：real_stage2_boss_attack_registers_and_applies_moving_wall_callback",
+   "修复  ecl：stage5_girld01_second_move_uses_sine_acceleration_not_linear",
+   "修复  e2e：退出码 1",
+   "修复  js：tests/managed-shell.test.mjs",
+   "修复  js：actual GraphicsDevice native submission controls (no SDL/GLES dependency)",
+   "[gate] 相对基线新增失败 8 项",
+   "gate exit=1"
+  ],
+  "format": "排版检查通过：495 个文件",
+  "noComments": "无注释检查通过：592 个文件"
+ },
+ "th13-mp": {
+  "recordedCommit": "08bc105b58c813f016ded25ad74568633b3cae78",
+  "startedAt": "2026-12-05T09:25:24.151Z",
+  "finishedAt": "2026-12-05T09:54:41.523Z",
+  "suites": [
+   {
+    "name": "anm",
+    "exitCode": 0,
+    "passed": 74,
+    "failed": []
+   },
+   {
+    "name": "ecl",
+    "exitCode": 0,
+    "passed": 189,
+    "failed": []
+   },
+   {
+    "name": "ui",
+    "exitCode": 0,
+    "passed": 568,
+    "failed": []
+   },
+   {
+    "name": "replay",
+    "exitCode": 1,
+    "passed": 26,
+    "failed": [
+     "encoded_replay_is_byte_identical_to_original_file"
+    ]
+   },
+   {
+    "name": "items",
+    "exitCode": 0,
+    "passed": 63,
+    "failed": []
+   },
+   {
+    "name": "score",
+    "exitCode": 1,
+    "passed": 10,
+    "failed": [
+     "original_youmu_fixture_import",
+     "parse_golden_route_a_image_equal",
+     "defaults_frozen_seed_route_a_image_equal",
+     "parse_golden_mutated_images_equal",
+     "route_c_dropped_column_quirk",
+     "corrupted_cr_magic_drops_column_and_shortens",
+     "parse_failure_paths"
+    ]
+   },
+   {
+    "name": "combat",
+    "exitCode": 0,
+    "passed": 0,
+    "failed": []
+   },
+   {
+    "name": "bomb",
+    "exitCode": 0,
+    "passed": 0,
+    "failed": []
+   },
+   {
+    "name": "audio",
+    "exitCode": 0,
+    "passed": 28,
+    "failed": []
+   },
+   {
+    "name": "e2e",
+    "exitCode": 0,
+    "passed": 4,
+    "failed": []
+   },
+   {
+    "name": "contracts",
+    "exitCode": 0,
+    "passed": 9,
+    "failed": []
+   },
+   {
+    "name": "multiplayer",
+    "exitCode": 0,
+    "passed": 56,
+    "failed": []
+   },
+   {
+    "name": "js",
+    "exitCode": 0,
+    "passed": 0,
+    "failed": []
+   }
+  ],
+  "compareWithBaseline": [
+   "回归  replay：encoded_replay_is_byte_identical_to_original_file",
+   "回归  score：original_youmu_fixture_import",
+   "回归  score：parse_golden_route_a_image_equal",
+   "回归  score：defaults_frozen_seed_route_a_image_equal",
+   "回归  score：parse_golden_mutated_images_equal",
+   "回归  score：route_c_dropped_column_quirk",
+   "回归  score：corrupted_cr_magic_drops_column_and_shortens",
+   "回归  score：parse_failure_paths",
+   "修复  anm：reimu2406_real_bullet_anm_child_phase_with_follower",
+   "修复  anm：reimu2406_real_bullet_anm_tail_parent_phase_late_by_one",
+   "修复  anm：png_decode_stb",
+   "修复  ecl：real_stage5_phantom_retains_radius_during_opening",
+   "修复  ecl：real_stage3_card_emits_curve_lasers_through_711",
+   "修复  ecl：extra_callback_spawns_real_enemy_and_consumes_trigger_once",
+   "修复  ecl：real_stage2_boss_attack_registers_and_applies_moving_wall_callback",
+   "修复  ecl：stage5_girld01_second_move_uses_sine_acceleration_not_linear",
+   "修复  ui：independent_real_bubble_restore_and_missing_restore_negative_control",
+   "修复  combat：退出码 1",
+   "修复  e2e：退出码 1",
+   "修复  multiplayer：退出码 1",
+   "修复  js：tests/managed-shell.test.mjs",
+   "修复  js：actual GraphicsDevice native submission controls (no SDL/GLES dependency)",
+   "[gate] 相对基线新增失败 8 项",
+   "gate exit=1"
+  ],
+  "format": "排版检查通过：489 个文件",
+  "noComments": "无注释检查通过：721 个文件"
+ }
+}

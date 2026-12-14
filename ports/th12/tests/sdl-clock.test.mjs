@@ -28,6 +28,19 @@ test('SDL clock keeps 60 logical ticks under 144 Hz presentation and rebases ful
         presented+=c.present(i/144.,true);
       }
       assert(ticks==120&&presented==60); // accelerated logic obeys the display limit
+      c.reset();c.advance(0);
+      for(unsigned i=1;i<=7200;++i){
+        const double now=i/60.38;
+        assert(c.advance(now,FrameClock::interval,nullptr,true)==1);
+        assert(c.present_after_tick(now,1));
+      }
+      const double last=7200/60.38;
+      assert(c.advance(last+1./120)==0);
+      assert(c.advance(last+1./60)==1);
+      c.reset();c.advance(0);
+      assert(c.advance(1./60,1./120,nullptr,true)==2);
+      credited=0;c.advance(2./60,FrameClock::interval,pace,true);
+      assert(credited>0);
       for(unsigned hz:{60u,90u,120u,144u}){
         c.reset();assert(c.advance(0)==0);assert(!c.present_after_tick(0,0));
         unsigned fresh=0;

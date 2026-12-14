@@ -16,6 +16,7 @@ struct GameConfig {
     bool auto_focus()const noexcept{return bytes[volume_offset+2]!=0;}
 #if PORT_TITLE == 14
     static constexpr u32 browser_render_width=1280;
+    void use_native_640x480_mode()noexcept{bytes[0x1f]=3;}
     static constexpr const char* ascii_anm_for_width(u32 width) noexcept{
         return width==1280?"ascii_1280.anm":width==960?"ascii_960.anm":"ascii.anm";
     }

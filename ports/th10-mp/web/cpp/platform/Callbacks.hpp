@@ -1,4 +1,5 @@
 #pragma once
+#include <eagler/compiler/Intrinsics.hpp>
 #include "../game/UpdateChain.hpp"
 #include <map>
 #include <array>
@@ -30,7 +31,7 @@ struct Callbacks final:UpdateChainEnvironment {
     using Binding=NativeCallback;
  #ifdef TH_NATIVE_PLATFORM
     std::array<Binding,callback_id::Count> native{};
-    void bind(CallbackToken token,void* context,NativeFunction function,i32 parameter=0){if(token==0||token>=native.size())__builtin_trap();native[token]={context,function,parameter};}
+    void bind(CallbackToken token,void* context,NativeFunction function,i32 parameter=0){if(token==0||token>=native.size())eagler::compiler::Trap();native[token]={context,function,parameter};}
     void unbind(void* context){for(auto& binding:native)if(binding.context==context)binding={};}
  #else
     std::map<CallbackToken,Binding> native;

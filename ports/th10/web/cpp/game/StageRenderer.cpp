@@ -31,7 +31,7 @@ i32 StageRenderer::culled(const StageObject& object,const Vec3& instance,const C
 // are signed shorts. Type 0 draws an ANM; other primitive types are traversed.
 i32 StageRenderer::draw_objects(i32 layer){
     environment.activate_world(false);(*environment.camera->animation_manager)->cached_draw_state[4]=1;
-    for(auto* instance=stage.instances;instance->object>=0;++instance){auto& object=*stage.objects[instance->object];if(static_cast<std::int8_t>(object.layer)!=layer)continue;
+    for(auto* instance=stage.instances;instance->object>=0;++instance){auto& object=*stage.object(instance->object);if(static_cast<std::int8_t>(object.layer)!=layer)continue;
         if(culled(object,instance->position,*environment.world,stage.draw_distance_squared,environment)){++stage.culled_objects;continue;}
         object.flags|=2;
         for(auto* primitive=object.primitives();primitive->type>=0;primitive=primitive->next()){

@@ -48,8 +48,8 @@ struct AsciiState {
     AnmVm blindness;
 };
 static_assert(sizeof(AsciiString)==0x60 && sizeof(AsciiPopup)==0x38);
-static_assert(sizeof(AsciiState)==0x171b0);
-static_assert(offsetof(AsciiState,strings)==0x2264 && offsetof(AsciiState,score_popups)==0xb4dc);
+static_assert(sizeof(void*)!=4||sizeof(AsciiState)==0x171b0);
+static_assert(sizeof(void*)!=4||offsetof(AsciiState,strings)==0x2264 && offsetof(AsciiState,score_popups)==0xb4dc);
 
 // Values owned by the game and supplied to the display layer each frame.
 struct AsciiContext {

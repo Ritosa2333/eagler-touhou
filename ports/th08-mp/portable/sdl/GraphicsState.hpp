@@ -136,3 +136,14 @@ constexpr u32 World=0x102, ColoredWorld=0x142, Screen=0x144, Untextured=0x44;
 #endif
 }
 }
+
+// Renderer snapshots are plain data shared with texture rollback.
+namespace touhou::sdl {
+struct Viewport {std::uint32_t x=0,y=0,width=640,height=480;float min=0,max=1;};
+struct State {
+    graphics::PipelineState pipeline{};
+    std::array<std::array<float,16>,4> matrix{};
+    Viewport viewport{};std::uint32_t texture=0,target=0,depth=0,stride=0;graphics::VertexAttributes layout{};
+    State();
+};
+}

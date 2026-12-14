@@ -1,3 +1,4 @@
+#include <eagler/wasm/Export.hpp>
 #include "../platform/Graphics.hpp"
 #include "Renderer.hpp"
 #include "StartupBranding.hpp"
@@ -97,7 +98,12 @@ void sdl_transform(MatrixParameter kind,const th10::Matrix4* matrix){
 void sdl_viewport(const th10::CameraViewport* view){host.gpu->viewport(*reinterpret_cast<const Viewport*>(view));}
 u32 graphics_host_create(const th10::browser::GraphicsPresentation* p,u32 flags){
  if(!(flags&2))th10::arithmetic_mode(th10::Precision::Single,th10::Rounding::NearestEven);
- host.gpu=std::make_unique<Renderer>(10,Host::resolve,&host);if(!host.gpu->initialize())return 0;
+ host.gpu=std::make_unique<Renderer>(10,Host::resolve,&host);if(!host.gpu->initialize()){
+#ifndef __EMSCRIPTEN__
+  SDL_SetError("%s",host.gpu->error());
+#endif
+  return 0;
+ }
  host.back=host.image(p->width?p->width:640,p->height?p->height:480,p->format?p->format:22,0);host.depth=host.image(host.get(host.back).s.width,host.get(host.back).s.height,80,0);host.device=host.create(Resource::Device);
  host.target=host.back;host.depthTarget=host.depth;host.add(host.back);host.add(host.depth);host.gpu->state.target=host.back;host.gpu->state.depth=host.depth;return host.device;
 }
@@ -177,6 +183,6 @@ i32 graphics_host_resource(u32 id,u32 op,const u32* a){auto& h=host;if(op==0)ret
  }return 0;
 }
 #endif
-__attribute__((export_name("sdl_read_back"))) u32 sdl_read_back(){host.gpu->read(host.back);return addr(host.get(host.back).s.data);}
-__attribute__((export_name("sdl_shutdown"))) void sdl_shutdown(){host.gpu.reset();host.resources.clear();host.next=1;host.startup_credit=0;host.device=host.back=host.depth=host.target=host.depthTarget=host.bound=host.stream=host.index=0;}
+EAGLER_WASM_EXPORT("sdl_read_back") u32 sdl_read_back(){host.gpu->read(host.back);return addr(host.get(host.back).s.data);}
+EAGLER_WASM_EXPORT("sdl_shutdown") void sdl_shutdown(){host.gpu.reset();host.resources.clear();host.next=1;host.startup_credit=0;host.device=host.back=host.depth=host.target=host.depthTarget=host.bound=host.stream=host.index=0;}
 }

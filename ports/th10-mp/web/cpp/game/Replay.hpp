@@ -16,7 +16,9 @@ struct ReplayBuffer {
     bool append(ReplayKeys keys) noexcept;
     bool append_rate(u8 rate) noexcept;
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(offsetof(ReplayBuffer,node)==0x6278 && sizeof(ReplayBuffer)==0x6284);
+#endif
 struct ReplayStage {
     std::int16_t stage;
     u16 seed;
@@ -41,7 +43,9 @@ struct ReplayReader {
     ListNode<ReplayReader> node;
     void rewind() noexcept {input_cursor=inputs;rate_cursor=frame_rates;frame=0;}
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(ReplayReader)==0x24);
+#endif
 struct ReplayHeader {
     u32 signature;
     u16 version,reserved_006;
@@ -84,7 +88,9 @@ struct Replay {
     void activate_stage(ReplayEnvironment& environment);
     i32 finish_recording(i32 clear,ReplayEnvironment& environment);
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(offsetof(Replay,buffers)==0x3c && offsetof(Replay,readers)==0xa0 && offsetof(Replay,elapsed)==0x1c8 && sizeof(Replay)==0x2d4);
+#endif
 struct ReplayEnvironment {
     GameEconomy* game;
     GameInput* input;

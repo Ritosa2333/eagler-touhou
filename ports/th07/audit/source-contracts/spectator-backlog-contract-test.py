@@ -16,8 +16,8 @@ ROOT = Path(__file__).resolve().parents[2]
 HOST_ROOT = require_checkout("TH_EAGLER_HOST_ROOT", "an eagler-touhou checkout")
 TH06_ROOT = require_checkout("TH_EAGLER_TH06_ROOT", "a TH06 eagler checkout")
 RELAY = (HOST_ROOT / "server/netplay-relay.mjs").read_text(encoding="utf-8")
-TH06 = (TH06_ROOT / "third_party/eagler-common/src/netplay/BrowserPeerTransport.cpp").read_text(encoding="utf-8")
-TH07 = (ROOT / "third_party/eagler-common/src/netplay/BrowserPeerTransport.cpp").read_text(encoding="utf-8")
+TH06 = (TH06_ROOT / "third_party/eagler-common/platform/web/netplay/BrowserPeerBridge.inc").read_text(encoding="utf-8")
+TH07 = (ROOT / "third_party/eagler-common/platform/web/netplay/BrowserPeerBridge.inc").read_text(encoding="utf-8")
 
 
 def require(ok: bool, label: str) -> None:

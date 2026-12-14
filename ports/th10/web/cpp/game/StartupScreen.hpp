@@ -22,8 +22,10 @@ struct StartupScreen {
     static i32 load_stage_assets(StartupEnvironment& environment);
     static i32 release_stage_assets(StartupEnvironment& environment);
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(offsetof(StartupScreen,animation)==0x30&&offsetof(StartupScreen,opening_file)==0x3e0);
 static_assert(offsetof(StartupScreen,elapsed)==0x3ec&&sizeof(StartupScreen)==0x3f0);
+#endif
 enum class StartupError { CommonResources,MusicFormat,FrontAnimations,BulletAnimations };
 struct StartupEnvironment : BackgroundThreadEnvironment {
     StartupScreen** current;

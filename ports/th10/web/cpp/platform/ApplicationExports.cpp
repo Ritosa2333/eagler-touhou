@@ -1,8 +1,9 @@
+#include <eagler/wasm/Export.hpp>
 #include "Application.hpp"
 #include <new>
 #include <cstdlib>
 using namespace th10;
-#define APP_EXPORT(name) extern "C" __attribute__((export_name(name)))
+#define APP_EXPORT(name) extern "C" EAGLER_WASM_EXPORT(name)
 #ifdef TH_NATIVE_PLATFORM
 APP_EXPORT("application_resident_hits") u32 application_resident_hits(browser::Application* app){return app->engine.resources.resident_hits;}
 APP_EXPORT("application_preload_stats") const u32* application_preload_stats(browser::Application* app){static u32 out[3];out[0]=app->engine.resources.prepared.size();out[1]=app->engine.resources.prepared_bytes;out[2]=app->engine.resources.cache_hits;return out;}

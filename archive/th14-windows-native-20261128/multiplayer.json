@@ -1,0 +1,906 @@
+{
+  "title": "th14-mp",
+  "platform": "Windows x86",
+  "rendering": "ANGLE D3D11, Intel UHD Graphics",
+  "audioOutput": "SDL dummy",
+  "clockHz": 60,
+  "workBudgetNs": 16670000,
+  "rollback": {
+    "candidateSha256": "f761e34466ed7ae70ad567cc430aa784d8fea194631624f87f183d31a22840b5",
+    "session": 1,
+    "route": "Local room RTC",
+    "seed": 9772,
+    "mode": "Rollback",
+    "settings": {
+      "challenge": false,
+      "keepBullets": false,
+      "automaticDelay": false,
+      "difficulty": 1
+    },
+    "players": [
+      1200,
+      1200
+    ],
+    "viewerPausedAt": 614,
+    "viewerSeek": 314,
+    "viewerLiveAt": 968,
+    "playerArchiveBytes": 27824,
+    "viewerReturned": true,
+    "playersAdvancedAfterViewerExit": [
+      120,
+      120
+    ],
+    "playerReturnAfterPeerExit": true,
+    "exitCodes": [
+      0,
+      0,
+      0
+    ],
+    "roomSetup": [
+      2,
+      2,
+      0,
+      1,
+      9772,
+      3610428234,
+      2217524945,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      4150387524,
+      1726839527,
+      181757900,
+      1124771716,
+      12,
+      0
+    ],
+    "archives": {
+      "0": {
+        "bytes": 33296,
+        "frames": 1384,
+        "sha256": "34d82755d773f91e416d69dad344312f2c468e77ed8ed3f02eee58763ec82cd0"
+      },
+      "1": {
+        "bytes": 33320,
+        "frames": 1385,
+        "sha256": "5e73bd6bfe360d81feebdd8565d27145606f7e5c8a054720bde778e65df59ada"
+      }
+    },
+    "activeGameplay": [
+      {
+        "role": "player",
+        "seat": 0,
+        "count": 1387,
+        "overBudget": 0,
+        "maxConsecutiveOverBudget": 0,
+        "longestRowsAndFinalCursor": [],
+        "p50Ms": 1.476,
+        "p99Ms": 5.495,
+        "maxMs": 8.744,
+        "worstRow": {
+          "stage": 1,
+          "cursor": 0,
+          "score": 8090,
+          "elapsed_ns": 42603867000,
+          "work_ns": 8743700,
+          "active_gameplay": 1,
+          "update_draw_ns": 5758600,
+          "present_ns": 935800,
+          "audio_ns": 2045200,
+          "room_frame": 1312,
+          "confirmed": 1309,
+          "corrections": 1,
+          "resimulated": 3
+        },
+        "playCorrections": 1,
+        "resimulated": 3
+      },
+      {
+        "role": "player",
+        "seat": 1,
+        "count": 1384,
+        "overBudget": 0,
+        "maxConsecutiveOverBudget": 0,
+        "longestRowsAndFinalCursor": [],
+        "p50Ms": 1.126,
+        "p99Ms": 5.912,
+        "maxMs": 9.982,
+        "worstRow": {
+          "stage": 1,
+          "cursor": 0,
+          "score": 260,
+          "elapsed_ns": 21267229300,
+          "work_ns": 9981700,
+          "active_gameplay": 1,
+          "update_draw_ns": 8601400,
+          "present_ns": 607500,
+          "audio_ns": 768800,
+          "room_frame": 595,
+          "confirmed": 595,
+          "corrections": 0,
+          "resimulated": 0
+        },
+        "playCorrections": 0,
+        "resimulated": 0
+      },
+      {
+        "role": "spectator",
+        "seat": null,
+        "count": 267,
+        "overBudget": 0,
+        "maxConsecutiveOverBudget": 0,
+        "longestRowsAndFinalCursor": [],
+        "p50Ms": 1.159,
+        "p99Ms": 4.332,
+        "maxMs": 5.418,
+        "worstRow": {
+          "stage": 1,
+          "cursor": 0,
+          "score": 8090,
+          "elapsed_ns": 32507765000,
+          "work_ns": 5418200,
+          "active_gameplay": 1,
+          "update_draw_ns": 4444500,
+          "present_ns": 965100,
+          "audio_ns": 5100,
+          "room_frame": 1050,
+          "confirmed": 0,
+          "corrections": 0,
+          "resimulated": 0
+        },
+        "playCorrections": 0,
+        "resimulated": 0
+      }
+    ],
+    "spectatorTrace": [
+      {
+        "position": 557,
+        "edge": 579,
+        "paused": false,
+        "seeking": false,
+        "following": true,
+        "ended": false
+      },
+      {
+        "position": 614,
+        "edge": 637,
+        "paused": true,
+        "seeking": false,
+        "following": true,
+        "ended": false
+      },
+      {
+        "position": 614,
+        "edge": 697,
+        "paused": true,
+        "seeking": false,
+        "following": true,
+        "ended": false
+      },
+      {
+        "position": 614,
+        "edge": 758,
+        "paused": true,
+        "seeking": false,
+        "following": true,
+        "ended": false
+      },
+      {
+        "position": 32,
+        "edge": 812,
+        "paused": true,
+        "seeking": true,
+        "following": false,
+        "ended": false
+      },
+      {
+        "position": 314,
+        "edge": 872,
+        "paused": true,
+        "seeking": false,
+        "following": false,
+        "ended": false
+      },
+      {
+        "position": 346,
+        "edge": 930,
+        "paused": false,
+        "seeking": true,
+        "following": false,
+        "ended": false
+      },
+      {
+        "position": 968,
+        "edge": 991,
+        "paused": false,
+        "seeking": false,
+        "following": true,
+        "ended": false
+      },
+      {
+        "position": 1028,
+        "edge": 1051,
+        "paused": false,
+        "seeking": false,
+        "following": true,
+        "ended": false
+      },
+      {
+        "position": 1088,
+        "edge": 1111,
+        "paused": false,
+        "seeking": false,
+        "following": true,
+        "ended": false
+      }
+    ],
+    "simulationFramesPerSecond": [
+      59.957,
+      60.0
+    ]
+  },
+  "terminalSpectatorArchive": {
+    "candidateSha256": "82029b97819b42c0c64704fecb40b73507bc536a41d6930b2e86cc636ef4b80c",
+    "seed": 2982,
+    "route": "Local room RTC",
+    "hostArchive": {
+      "bytes": 48944,
+      "frames": 2036,
+      "sha256": "ebf8d9c9776dcf9c08028cc56e16a7e6904d37291b0e7e04d54426164de6bd9e"
+    },
+    "spectatorArchive": {
+      "bytes": 48944,
+      "frames": 2036,
+      "sha256": "ebf8d9c9776dcf9c08028cc56e16a7e6904d37291b0e7e04d54426164de6bd9e"
+    },
+    "spectatorMatchedHost": true,
+    "viewerPausedAt": 2036,
+    "viewerSeek": 1736,
+    "viewerReturnedToFinalFrame": 2036,
+    "viewerReturnedToTitle": true
+  },
+  "delay": {
+    "candidateSha256": "f761e34466ed7ae70ad567cc430aa784d8fea194631624f87f183d31a22840b5",
+    "session": 1,
+    "route": "Local room RTC",
+    "seed": 7574,
+    "mode": "Delay",
+    "settings": {
+      "challenge": true,
+      "keepBullets": true,
+      "automaticDelay": false,
+      "difficulty": 2
+    },
+    "players": [
+      840,
+      840,
+      840
+    ],
+    "viewerPausedAt": 422,
+    "viewerSeek": 122,
+    "viewerLiveAt": 607,
+    "playerArchiveBytes": 26576,
+    "viewerReturned": true,
+    "playersAdvancedAfterViewerExit": [
+      120,
+      120,
+      120
+    ],
+    "playerReturnAfterPeerExit": true,
+    "exitCodes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "roomSetup": [
+      2,
+      3,
+      0,
+      2,
+      7574,
+      1844537,
+      2084141087,
+      2,
+      0,
+      0,
+      1,
+      0,
+      2,
+      0,
+      4150387524,
+      1726839527,
+      181757900,
+      1124771716,
+      0,
+      3
+    ],
+    "archives": {
+      "0": {
+        "bytes": 33956,
+        "frames": 941,
+        "sha256": "cf63ac8547da35c7740157132f21ba818c501f8c3e7a0be0021fb4fa168b6373"
+      },
+      "1": {
+        "bytes": 33884,
+        "frames": 939,
+        "sha256": "849170ed87f33bb304ef2ddd6ede8a4bd735d8b8c9adfa5713f6e67b76f78f55"
+      },
+      "2": {
+        "bytes": 33920,
+        "frames": 940,
+        "sha256": "11ab094c7149b459cfe7776188daa7fcd5a68493df58dcb47e806b6fba2636f5"
+      }
+    },
+    "activeGameplay": [
+      {
+        "role": "player",
+        "seat": 0,
+        "count": 1120,
+        "overBudget": 320,
+        "maxConsecutiveOverBudget": 4,
+        "longestRowsAndFinalCursor": [
+          969,
+          972,
+          808
+        ],
+        "p50Ms": 3.614,
+        "p99Ms": 83.74,
+        "maxMs": 111.949,
+        "worstRow": {
+          "stage": 1,
+          "cursor": 0,
+          "score": 0,
+          "elapsed_ns": 13333325600,
+          "work_ns": 111948800,
+          "active_gameplay": 1,
+          "update_draw_ns": 904400,
+          "present_ns": 110072200,
+          "audio_ns": 970400,
+          "room_frame": 201,
+          "confirmed": 201,
+          "corrections": 0,
+          "resimulated": 0
+        },
+        "playCorrections": 0,
+        "resimulated": 0
+      },
+      {
+        "role": "player",
+        "seat": 1,
+        "count": 1371,
+        "overBudget": 196,
+        "maxConsecutiveOverBudget": 2,
+        "longestRowsAndFinalCursor": [
+          1398,
+          1399,
+          937
+        ],
+        "p50Ms": 2.002,
+        "p99Ms": 69.633,
+        "maxMs": 116.584,
+        "worstRow": {
+          "stage": 1,
+          "cursor": 0,
+          "score": 1050,
+          "elapsed_ns": 22190673000,
+          "work_ns": 116583600,
+          "active_gameplay": 1,
+          "update_draw_ns": 1403400,
+          "present_ns": 114226700,
+          "audio_ns": 952100,
+          "room_frame": 511,
+          "confirmed": 511,
+          "corrections": 0,
+          "resimulated": 0
+        },
+        "playCorrections": 0,
+        "resimulated": 0
+      },
+      {
+        "role": "player",
+        "seat": 2,
+        "count": 1232,
+        "overBudget": 263,
+        "maxConsecutiveOverBudget": 3,
+        "longestRowsAndFinalCursor": [
+          1069,
+          1071,
+          812
+        ],
+        "p50Ms": 2.694,
+        "p99Ms": 81.636,
+        "maxMs": 95.57,
+        "worstRow": {
+          "stage": 1,
+          "cursor": 0,
+          "score": 0,
+          "elapsed_ns": 13144142300,
+          "work_ns": 95570400,
+          "active_gameplay": 1,
+          "update_draw_ns": 1763500,
+          "present_ns": 90496900,
+          "audio_ns": 3305800,
+          "room_frame": 201,
+          "confirmed": 201,
+          "corrections": 0,
+          "resimulated": 0
+        },
+        "playCorrections": 0,
+        "resimulated": 0
+      },
+      {
+        "role": "spectator",
+        "seat": null,
+        "count": 475,
+        "overBudget": 107,
+        "maxConsecutiveOverBudget": 3,
+        "longestRowsAndFinalCursor": [
+          603,
+          605,
+          590
+        ],
+        "p50Ms": 2.58,
+        "p99Ms": 70.479,
+        "maxMs": 93.842,
+        "worstRow": {
+          "stage": 1,
+          "cursor": 0,
+          "score": 600,
+          "elapsed_ns": 19623997900,
+          "work_ns": 93842400,
+          "active_gameplay": 1,
+          "update_draw_ns": 968200,
+          "present_ns": 92202300,
+          "audio_ns": 669400,
+          "room_frame": 380,
+          "confirmed": 0,
+          "corrections": 0,
+          "resimulated": 0
+        },
+        "playCorrections": 0,
+        "resimulated": 0
+      }
+    ],
+    "spectatorTrace": [
+      {
+        "position": 196,
+        "edge": 208,
+        "paused": false,
+        "seeking": false,
+        "following": true,
+        "ended": false
+      },
+      {
+        "position": 235,
+        "edge": 242,
+        "paused": false,
+        "seeking": false,
+        "following": true,
+        "ended": false
+      },
+      {
+        "position": 275,
+        "edge": 277,
+        "paused": false,
+        "seeking": false,
+        "following": true,
+        "ended": false
+      },
+      {
+        "position": 309,
+        "edge": 309,
+        "paused": false,
+        "seeking": false,
+        "following": true,
+        "ended": false
+      },
+      {
+        "position": 343,
+        "edge": 350,
+        "paused": false,
+        "seeking": false,
+        "following": true,
+        "ended": false
+      },
+      {
+        "position": 377,
+        "edge": 382,
+        "paused": false,
+        "seeking": false,
+        "following": true,
+        "ended": false
+      },
+      {
+        "position": 407,
+        "edge": 407,
+        "paused": false,
+        "seeking": false,
+        "following": true,
+        "ended": false
+      },
+      {
+        "position": 422,
+        "edge": 423,
+        "paused": true,
+        "seeking": false,
+        "following": true,
+        "ended": false
+      },
+      {
+        "position": 422,
+        "edge": 457,
+        "paused": true,
+        "seeking": false,
+        "following": true,
+        "ended": false
+      },
+      {
+        "position": 422,
+        "edge": 498,
+        "paused": true,
+        "seeking": false,
+        "following": true,
+        "ended": false
+      },
+      {
+        "position": 32,
+        "edge": 517,
+        "paused": true,
+        "seeking": true,
+        "following": false,
+        "ended": false
+      },
+      {
+        "position": 122,
+        "edge": 553,
+        "paused": true,
+        "seeking": false,
+        "following": false,
+        "ended": false
+      },
+      {
+        "position": 122,
+        "edge": 586,
+        "paused": true,
+        "seeking": false,
+        "following": false,
+        "ended": false
+      },
+      {
+        "position": 154,
+        "edge": 587,
+        "paused": false,
+        "seeking": true,
+        "following": false,
+        "ended": false
+      },
+      {
+        "position": 607,
+        "edge": 613,
+        "paused": false,
+        "seeking": false,
+        "following": true,
+        "ended": false
+      },
+      {
+        "position": 639,
+        "edge": 639,
+        "paused": false,
+        "seeking": false,
+        "following": true,
+        "ended": false
+      },
+      {
+        "position": 663,
+        "edge": 663,
+        "paused": false,
+        "seeking": false,
+        "following": true,
+        "ended": false
+      }
+    ],
+    "simulationFramesPerSecond": [
+      34.546,
+      34.423,
+      34.503
+    ]
+  },
+  "delayNvidia": {
+    "candidateSha256": "1a14006bb69d81917ce8e7e5d83ebd52adbce73712562088c00dfa9f7a00e03b",
+    "session": 1,
+    "route": "Local room RTC",
+    "seed": 7574,
+    "mode": "Delay",
+    "settings": {
+      "challenge": true,
+      "keepBullets": true,
+      "automaticDelay": false,
+      "difficulty": 2
+    },
+    "players": [
+      1800,
+      1800,
+      1800
+    ],
+    "viewerPausedAt": 1191,
+    "viewerSeek": 891,
+    "viewerLiveAt": 1585,
+    "playerArchiveBytes": 63584,
+    "viewerReturned": true,
+    "playersAdvancedAfterViewerExit": [
+      120,
+      120,
+      120
+    ],
+    "playerReturnAfterPeerExit": true,
+    "exitCodes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "roomSetup": [
+      2,
+      3,
+      0,
+      2,
+      7574,
+      1834117311,
+      2968403822,
+      2,
+      0,
+      0,
+      1,
+      0,
+      2,
+      0,
+      437518443,
+      3063775633,
+      2095638501,
+      3627990354,
+      0,
+      3
+    ],
+    "archives": {
+      "0": {
+        "bytes": 72800,
+        "frames": 2020,
+        "sha256": "b1c34cc3b283518b6b661dce88a4bd2b09e0ca9df6b350ff4e33b1cf9b2d1950"
+      },
+      "1": {
+        "bytes": 72800,
+        "frames": 2020,
+        "sha256": "b7ef7757a47a5c735c72ac7d91fcda3663ea3071371339073936d3c0ca849202"
+      },
+      "2": {
+        "bytes": 72836,
+        "frames": 2021,
+        "sha256": "455dd79ccb9c94d5cb8578a09d51c54904f69817e17ec41fffb3bb54e4f5060f"
+      }
+    },
+    "activeGameplay": [
+      {
+        "role": "player",
+        "seat": 0,
+        "count": 2021,
+        "overBudget": 0,
+        "maxConsecutiveOverBudget": 0,
+        "longestRowsAndFinalCursor": [],
+        "p50Ms": 2.407,
+        "p99Ms": 9.547,
+        "maxMs": 13.537,
+        "worstRow": {
+          "stage": 1,
+          "cursor": 0,
+          "score": 6350,
+          "elapsed_ns": 31647353900,
+          "work_ns": 13536700,
+          "active_gameplay": 1,
+          "update_draw_ns": 7632000,
+          "present_ns": 2043600,
+          "audio_ns": 3855900,
+          "room_frame": 1479,
+          "confirmed": 1479,
+          "corrections": 0,
+          "resimulated": 0
+        },
+        "playCorrections": 0,
+        "resimulated": 0
+      },
+      {
+        "role": "player",
+        "seat": 1,
+        "count": 2020,
+        "overBudget": 0,
+        "maxConsecutiveOverBudget": 0,
+        "longestRowsAndFinalCursor": [],
+        "p50Ms": 2.611,
+        "p99Ms": 10.404,
+        "maxMs": 13.99,
+        "worstRow": {
+          "stage": 1,
+          "cursor": 0,
+          "score": 6340,
+          "elapsed_ns": 31431857200,
+          "work_ns": 13990100,
+          "active_gameplay": 1,
+          "update_draw_ns": 6945200,
+          "present_ns": 2673000,
+          "audio_ns": 4367900,
+          "room_frame": 1473,
+          "confirmed": 1473,
+          "corrections": 0,
+          "resimulated": 0
+        },
+        "playCorrections": 0,
+        "resimulated": 0
+      },
+      {
+        "role": "player",
+        "seat": 2,
+        "count": 2020,
+        "overBudget": 0,
+        "maxConsecutiveOverBudget": 0,
+        "longestRowsAndFinalCursor": [],
+        "p50Ms": 2.563,
+        "p99Ms": 9.227,
+        "maxMs": 13.541,
+        "worstRow": {
+          "stage": 1,
+          "cursor": 0,
+          "score": 9760,
+          "elapsed_ns": 35001650700,
+          "work_ns": 13540600,
+          "active_gameplay": 1,
+          "update_draw_ns": 6182900,
+          "present_ns": 3047300,
+          "audio_ns": 4304600,
+          "room_frame": 1642,
+          "confirmed": 1642,
+          "corrections": 0,
+          "resimulated": 0
+        },
+        "playCorrections": 0,
+        "resimulated": 0
+      },
+      {
+        "role": "spectator",
+        "seat": null,
+        "count": 259,
+        "overBudget": 0,
+        "maxConsecutiveOverBudget": 0,
+        "longestRowsAndFinalCursor": [],
+        "p50Ms": 2.409,
+        "p99Ms": 9.817,
+        "maxMs": 12.943,
+        "worstRow": {
+          "stage": 1,
+          "cursor": 0,
+          "score": 16250,
+          "elapsed_ns": 36649165300,
+          "work_ns": 12942800,
+          "active_gameplay": 1,
+          "update_draw_ns": 5256800,
+          "present_ns": 3101000,
+          "audio_ns": 4579500,
+          "room_frame": 1662,
+          "confirmed": 0,
+          "corrections": 0,
+          "resimulated": 0
+        },
+        "playCorrections": 0,
+        "resimulated": 0
+      }
+    ],
+    "spectatorTrace": [
+      {
+        "position": 1109,
+        "edge": 1177,
+        "paused": false,
+        "seeking": true,
+        "following": false,
+        "ended": false
+      },
+      {
+        "position": 1186,
+        "edge": 1238,
+        "paused": false,
+        "seeking": false,
+        "following": true,
+        "ended": false
+      },
+      {
+        "position": 1191,
+        "edge": 1244,
+        "paused": true,
+        "seeking": false,
+        "following": true,
+        "ended": false
+      },
+      {
+        "position": 1191,
+        "edge": 1304,
+        "paused": true,
+        "seeking": false,
+        "following": true,
+        "ended": false
+      },
+      {
+        "position": 1191,
+        "edge": 1364,
+        "paused": true,
+        "seeking": false,
+        "following": true,
+        "ended": false
+      },
+      {
+        "position": 21,
+        "edge": 1398,
+        "paused": true,
+        "seeking": true,
+        "following": false,
+        "ended": false
+      },
+      {
+        "position": 891,
+        "edge": 1458,
+        "paused": true,
+        "seeking": false,
+        "following": false,
+        "ended": false
+      },
+      {
+        "position": 891,
+        "edge": 1519,
+        "paused": true,
+        "seeking": false,
+        "following": false,
+        "ended": false
+      },
+      {
+        "position": 923,
+        "edge": 1546,
+        "paused": false,
+        "seeking": true,
+        "following": false,
+        "ended": false
+      },
+      {
+        "position": 1585,
+        "edge": 1607,
+        "paused": false,
+        "seeking": false,
+        "following": true,
+        "ended": false
+      },
+      {
+        "position": 1645,
+        "edge": 1667,
+        "paused": false,
+        "seeking": false,
+        "following": true,
+        "ended": false
+      },
+      {
+        "position": 1705,
+        "edge": 1727,
+        "paused": false,
+        "seeking": false,
+        "following": true,
+        "ended": false
+      }
+    ],
+    "simulationFramesPerSecond": [
+      59.941,
+      59.97,
+      60.0
+    ],
+    "rendering": "ANGLE D3D11, NVIDIA GeForce RTX 4060 Laptop GPU",
+    "diagnosticBuild": true
+  }
+}

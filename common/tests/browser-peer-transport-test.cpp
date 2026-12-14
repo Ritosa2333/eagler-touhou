@@ -1,12 +1,31 @@
+#include <eagler/netplay/WebSocketTransport.hpp>
 #include <eagler/netplay/BrowserPeerTransport.hpp>
 
 #include <cassert>
 #include <cstring>
 #include <vector>
 
+void TestNativeWebSocketStub()
+{
+#ifndef __EMSCRIPTEN__
+    Netplay::WebSocketTransport transport;
+    assert(!transport.Connect("ws://127.0.0.1/unused"));
+    assert(transport.Failed());
+    assert(!transport.IsOpen());
+    assert(transport.LastError() == "WebSocket transport is only implemented for Web/Emscripten");
+
+    const std::uint8_t byte = 1;
+    assert(!transport.Send(&byte, 1));
+    std::vector<std::uint8_t> packet;
+    assert(!transport.Poll(&packet));
+    assert(transport.BufferedAmount() == 0);
+#endif
+}
+
 int main()
 {
-    Netplay::BrowserPeerTransport transport;
+    TestNativeWebSocketStub();
+    Netplay::BrowserPeerTransport transport({"mock", "native", "file", {true, false}});
     std::vector<std::uint8_t> packet;
 
     assert(!transport.IsOpen());

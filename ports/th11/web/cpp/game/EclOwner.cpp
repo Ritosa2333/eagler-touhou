@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "EclOwner.hpp"
 namespace th11 {
 // 0x45b610: argument reads precede the saved caller, including stack pops
@@ -23,10 +24,11 @@ i32 call_subroutine(EclContext& target,EclContext& source,u32 skipped,EclService
     }
     if(!old_top){target.stack.top=4;target.stack.push(EclValueType::Untyped,0);target.stack.push(EclValueType::Untyped,0);}
     else{
+        const u32 caller=source.owner->program->reference(source.instruction);if(!caller)return -1;
         u32 saved=0;target.stack.pop_raw(saved);target.stack.top=old_top;
         std::memcpy(target.stack.data+old_top-4,&saved,4);
         target.stack.push(EclValueType::Untyped,float_bits(source.time));
-        target.stack.push(EclValueType::Untyped,u32(reinterpret_cast<uintptr_t>(source.instruction)));
+        target.stack.push(EclValueType::Untyped,caller);
     }
     auto* owner=source.owner;auto* previous=owner->active;owner->active=&target;
     target.instruction=owner->program->find(reinterpret_cast<const char*>(source.instruction)+20);target.time=0;
@@ -38,7 +40,7 @@ void EclOwner::cancel_secondary_threads()noexcept{for(auto* n=threads.next;n;n=n
 void EclOwner::spawn_thread(i32 id,u32 skipped,EclServices& services){
     auto* context=static_cast<EclContext*>(services.allocate(sizeof(EclContext)));
     auto* node=static_cast<EclThread*>(services.allocate(sizeof(EclThread)));
-    if(!context||!node)__builtin_trap();
+    if(!context||!node)eagler::compiler::Trap();
     context->stack.top=context->stack.frame_base=0;context->thread_id=id;context->owner=this;context->time=0;context->instruction=nullptr;
     reinterpret_cast<u8*>(&context->difficulty)[0]=u8(active->difficulty);
     node->value=context;node->next=threads.next;node->previous=&threads;

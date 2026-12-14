@@ -5,20 +5,30 @@
 #include <array>
 using namespace eagler::thprac;
 int main() {
-    for (int title : {8,10,11,15}) {
+    using Layout = PracticeKeyMonitor::KeyLayout;
+    for (auto layout : {Layout{4,0x100}, Layout{8,0x200}}) {
         PracticeKeyMonitor keys;
         keys.g_record_key_aps=true;
-        keys.record(title,title<11?0x115:0x219);
+        keys.record(layout,layout.shift==4?0x115:0x219);
         assert(keys.g_keys_down[Key_Z] && keys.g_keys_down[Key_Shift]);
         assert(keys.g_keys_down[Key_Up] && keys.g_keys_down[Key_Ctrl]);
         assert(!keys.g_key_mask[Key_C] && !keys.g_key_mask[Key_D]);
         assert(keys.g_aps_cur==4);
-        keys.record(title,0);
+        keys.record(layout,0);
         assert(keys.g_aps_cur==8);
         assert(keys.csv().find("frame,aps,up,down,left,right,Z,X,C,D,Ctrl,Shift\n1,4,")==0);
         keys.clear_record();
         assert(keys.g_recorded_keys.empty() && keys.g_aps_cur==8);
     }
+    PracticeKeyMonitor switched;
+    switched.record({8,0,0x200},0x200);
+    assert(switched.g_keys_down[Key_C] && !switched.g_keys_down[Key_Ctrl]);
+    switched.record({8,0x200,0xa00},0x200);
+    assert(!switched.g_keys_down[Key_C] && switched.g_keys_down[Key_Ctrl]);
+    switched.record({8,0x200,0xa00},0xa00);
+    assert(switched.g_keys_down[Key_C]);
+    switched.record({4,0x100},0);
+    assert(!switched.g_keys_down[Key_C] && !switched.g_key_mask[Key_C]);
     PracticeInput input;
     std::array<std::uint8_t,256> state{};
     input.enable_auto_shoot=true; input.shoot_key_DIK=65;

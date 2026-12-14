@@ -217,7 +217,7 @@ EMSCRIPTEN_KEEPALIVE void th128_ui_scroll_text(const char* text) {
 EMSCRIPTEN_KEEPALIVE void th128_ui_keys(int frame, unsigned keys, int aps) {
     static int last_frame = -1;
     if (frame != last_frame) {
-        key_monitor.record(128, keys);
+        key_monitor.record({0x8, 0, 0x200}, keys);
         last_frame = frame;
     }
     KeyRectStyle style;

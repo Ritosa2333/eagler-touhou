@@ -1,4 +1,5 @@
 #include "FontDevice.hpp"
+#include "RuntimePaths.hpp"
 #include "../game/Localization.hpp"
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -14,7 +15,7 @@ bool is_file(const char* path){
 
 std::string read_font_path(){
     size_t size=0;
-    auto* data=static_cast<char*>(SDL_LoadFile("/thcrap/th17/localization/options.json",&size));
+    auto* data=static_cast<char*>(SDL_LoadFile(paths::asset("thcrap/th17/localization/options.json").c_str(),&size));
     std::string options;
     if(data&&size<=65536)options.assign(data,size);
     SDL_free(data);
@@ -29,11 +30,15 @@ std::string read_font_path(){
         const auto file=options.substr(start,end-start);
         if(end!=std::string::npos&&!file.empty()&&file.size()<=128&&
            file.find_first_of("/\\:")==std::string::npos&&file.find("..")==std::string::npos){
-            const auto path="/thcrap/th17/fonts/"+file;
+            const auto path=paths::asset("thcrap/th17/fonts/"+file);
             if(is_file(path.c_str()))return path;
         }
     }
+#ifdef __EMSCRIPTEN__
     return is_file("/unifont.otf")?"/unifont.otf":"";
+#else
+    return is_file(paths::unifont.c_str())?paths::unifont:"";
+#endif
 }
 
 // Blend into the same inverted-alpha ARGB4444 scratch surface used by TH15.
@@ -94,9 +99,9 @@ bool FontDevice::load_localized_font(){
     if(font_path.empty())return true;
     ttf_initialized=TTF_Init();
     if(!ttf_initialized)error=SDL_GetError();
-    has_japanese_fallback=is_file("/msgothic.ttc");
+    has_japanese_fallback=is_file(paths::gothic_font());
     size_t size=0;
-    auto* locale=static_cast<char*>(SDL_LoadFile("/thcrap/th17/runtime-language.txt",&size));
+    auto* locale=static_cast<char*>(SDL_LoadFile(paths::asset("thcrap/th17/runtime-language.txt").c_str(),&size));
     english_music_details=locale&&std::string_view(locale,size)=="lang_en";
     SDL_free(locale);
     return ttf_initialized;
@@ -117,7 +122,7 @@ bool FontDevice::fit_localized(const TextLayout& layout,const TextureText& reque
         font=TTF_OpenFont(font_path.c_str(),float(preferred));
         if(!font)return false;
         if(has_japanese_fallback){
-            gothic=TTF_OpenFont("/msgothic.ttc",float(preferred));
+            gothic=TTF_OpenFont(paths::gothic_font(),float(preferred));
             if(!gothic||!TTF_AddFallbackFont(font,gothic))return false;
         }
     }

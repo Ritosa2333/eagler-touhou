@@ -1,0 +1,113 @@
+{
+  "source_base": "cb5a25bd56f",
+  "abi": "arm64-v8a",
+  "swap_interval": 0,
+  "experiment_game_fps": 60,
+  "hardware_validation": "Two TYH212U rounds and separate production lifecycle smoke passed; no stable cadence improvement accepted; RMX5080 pending",
+  "signature_scheme": "v2",
+  "apks": [
+    {
+      "variant": "baseline",
+      "filename": "th10-60-baseline.apk",
+      "bytes": 56523855,
+      "sha256": "fa357f533850ac991ec0fd252737762ce6b614beda1458ad044fec6e0dc66e88",
+      "package": "com.touhouonline.touhouonline",
+      "version_code": "1",
+      "version_name": "0.1.0",
+      "force_game_60": true,
+      "release_build": "passed",
+      "zip_crc": "passed",
+      "native_libraries": {
+        "lib/arm64-v8a/libSDL3.so": "2f0aac93e93bfc0419c9d49f4d1deb2f19d49ba6ee0ee4d0bc14168d253e24b7",
+        "lib/arm64-v8a/libapp.so": "10af011c220e1e0bdc685b25488d3c68ba87f1a0f069e046199baba32e0ed69d",
+        "lib/arm64-v8a/libcnativeapi.so": "f70b0d26836bb63e8c24912aac1ba71c29f2e7343f44d9245eea4227d8e192d3",
+        "lib/arm64-v8a/libdartjni.so": "fa366852dba22deb7a52f6187be95376874aab1834ff1690234da356fd915d42",
+        "lib/arm64-v8a/libdatastore_shared_counter.so": "178f89a2c6c9234ddf980dd4cd1f3616186a46b2b932aafa6707abd04c5fd76a",
+        "lib/arm64-v8a/libflutter.so": "f84eed4d7f44fd61f23228c6c65ee69ca23e882e83233f9537978595a85794dd",
+        "lib/arm64-v8a/libjingle_peerconnection_so.so": "2b561520298d9fec3e216baf58a53fbddf4a46dfd247880cbc3821875ed20200",
+        "lib/arm64-v8a/libth10.so": "faf2bb5af18073af89f691478b3b8f71f94601f1e936ff4abf613fecb2740b6b"
+      },
+      "changed_libraries_from_baseline": []
+    },
+    {
+      "variant": "deadline",
+      "filename": "th10-60-deadline.apk",
+      "bytes": 56524615,
+      "sha256": "c9cdd3e24a1dd2425cedd126ac88911bbd48ff7645a1e126638c56750234eded",
+      "package": "com.touhouonline.touhouonline",
+      "version_code": "1",
+      "version_name": "0.1.0",
+      "force_game_60": true,
+      "release_build": "passed",
+      "zip_crc": "passed",
+      "native_libraries": {
+        "lib/arm64-v8a/libSDL3.so": "2f0aac93e93bfc0419c9d49f4d1deb2f19d49ba6ee0ee4d0bc14168d253e24b7",
+        "lib/arm64-v8a/libapp.so": "10af011c220e1e0bdc685b25488d3c68ba87f1a0f069e046199baba32e0ed69d",
+        "lib/arm64-v8a/libcnativeapi.so": "f70b0d26836bb63e8c24912aac1ba71c29f2e7343f44d9245eea4227d8e192d3",
+        "lib/arm64-v8a/libdartjni.so": "fa366852dba22deb7a52f6187be95376874aab1834ff1690234da356fd915d42",
+        "lib/arm64-v8a/libdatastore_shared_counter.so": "178f89a2c6c9234ddf980dd4cd1f3616186a46b2b932aafa6707abd04c5fd76a",
+        "lib/arm64-v8a/libflutter.so": "f84eed4d7f44fd61f23228c6c65ee69ca23e882e83233f9537978595a85794dd",
+        "lib/arm64-v8a/libjingle_peerconnection_so.so": "2b561520298d9fec3e216baf58a53fbddf4a46dfd247880cbc3821875ed20200",
+        "lib/arm64-v8a/libth10.so": "a500ea964df9f230a8255c3ec9b62f61c481270fe6b5bf8968a83105965cac9c"
+      },
+      "changed_libraries_from_baseline": [
+        "lib/arm64-v8a/libth10.so"
+      ]
+    },
+    {
+      "variant": "display-callbacks",
+      "filename": "th10-60-display-callbacks.apk",
+      "bytes": 56524615,
+      "sha256": "bfffa7cec541a181aa82fa696a53ef2ff080432e27b8c8b9853795de9978d098",
+      "package": "com.touhouonline.touhouonline",
+      "version_code": "1",
+      "version_name": "0.1.0",
+      "force_game_60": true,
+      "release_build": "passed",
+      "zip_crc": "passed",
+      "native_libraries": {
+        "lib/arm64-v8a/libSDL3.so": "2f0aac93e93bfc0419c9d49f4d1deb2f19d49ba6ee0ee4d0bc14168d253e24b7",
+        "lib/arm64-v8a/libapp.so": "10af011c220e1e0bdc685b25488d3c68ba87f1a0f069e046199baba32e0ed69d",
+        "lib/arm64-v8a/libcnativeapi.so": "f70b0d26836bb63e8c24912aac1ba71c29f2e7343f44d9245eea4227d8e192d3",
+        "lib/arm64-v8a/libdartjni.so": "fa366852dba22deb7a52f6187be95376874aab1834ff1690234da356fd915d42",
+        "lib/arm64-v8a/libdatastore_shared_counter.so": "178f89a2c6c9234ddf980dd4cd1f3616186a46b2b932aafa6707abd04c5fd76a",
+        "lib/arm64-v8a/libflutter.so": "f84eed4d7f44fd61f23228c6c65ee69ca23e882e83233f9537978595a85794dd",
+        "lib/arm64-v8a/libjingle_peerconnection_so.so": "2b561520298d9fec3e216baf58a53fbddf4a46dfd247880cbc3821875ed20200",
+        "lib/arm64-v8a/libth10.so": "4fb727926775400d92ec93ca87ef5272b574312c93e0532a5a3c3c0de11ef5f6"
+      },
+      "changed_libraries_from_baseline": [
+        "lib/arm64-v8a/libth10.so"
+      ]
+    },
+    {
+      "variant": "production",
+      "filename": "th10-production.apk",
+      "bytes": 56523855,
+      "sha256": "cd665d3ec38dccb0480da6757cff160ae8d54d3a93090476ac2ed1bb88907f6b",
+      "package": "com.touhouonline.touhouonline",
+      "version_code": "1",
+      "version_name": "0.1.0",
+      "force_game_60": false,
+      "release_build": "passed",
+      "zip_crc": "passed",
+      "native_libraries": {
+        "lib/arm64-v8a/libSDL3.so": "2f0aac93e93bfc0419c9d49f4d1deb2f19d49ba6ee0ee4d0bc14168d253e24b7",
+        "lib/arm64-v8a/libapp.so": "10af011c220e1e0bdc685b25488d3c68ba87f1a0f069e046199baba32e0ed69d",
+        "lib/arm64-v8a/libcnativeapi.so": "f70b0d26836bb63e8c24912aac1ba71c29f2e7343f44d9245eea4227d8e192d3",
+        "lib/arm64-v8a/libdartjni.so": "fa366852dba22deb7a52f6187be95376874aab1834ff1690234da356fd915d42",
+        "lib/arm64-v8a/libdatastore_shared_counter.so": "178f89a2c6c9234ddf980dd4cd1f3616186a46b2b932aafa6707abd04c5fd76a",
+        "lib/arm64-v8a/libflutter.so": "f84eed4d7f44fd61f23228c6c65ee69ca23e882e83233f9537978595a85794dd",
+        "lib/arm64-v8a/libjingle_peerconnection_so.so": "2b561520298d9fec3e216baf58a53fbddf4a46dfd247880cbc3821875ed20200",
+        "lib/arm64-v8a/libth10.so": "faf2bb5af18073af89f691478b3b8f71f94601f1e936ff4abf613fecb2740b6b"
+      },
+      "changed_libraries_from_baseline": []
+    }
+  ],
+  "source_files_sha256": {
+    "common/include/eagler/presentation/AndroidPresentTrace.hpp": "2a18ba4681470c59f170e5cbeff7c763f1b0db2c8972836da92f1e1016d2eb08",
+    "common/include/eagler/presentation/SdlSwapInterval.hpp": "db5de412aa79c7265efed1371a0df170ae547dce640d80afff712cf777afe628",
+    "ports/th10/portable/sdl/Renderer.hpp": "cf7a179ae2822b9f05131233235ad2beb68ecabe1d034211c1f433fb025b1859"
+  },
+  "signer_certificate_sha256": "7efe5e47e61adcde84fb79224bca75917e7d44dcb19367ab482a51fe224c8c9d",
+  "same_signer_as_previous_device_build": true
+}

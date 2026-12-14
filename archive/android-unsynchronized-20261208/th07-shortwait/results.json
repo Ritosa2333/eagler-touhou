@@ -1,0 +1,75 @@
+{
+  "runs": [
+    {
+      "label": "baseline60",
+      "pid": "12461",
+      "launch": "Starting: Intent { cmp=com.zun.th07/.PerfectCherryBlossom (has extras) }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: com.zun.th07/.PerfectCherryBlossom\r\nTotalTime: 243\r\nWaitTime: 248\r\nComplete",
+      "apkSha256": "130af2c049a92224188c37885aa500d38a1b2de9007f5275984429e59dc03047",
+      "secondsUntilDemo": 19.68288510000275,
+      "input": "data/demo/demorpy0.rpy",
+      "seedMarker": "random seed 57972 90",
+      "requestedHz": 60,
+      "shortWait": false,
+      "trace": false,
+      "device": "TYH212U",
+      "android": "11",
+      "displayPeriodsNs": [
+        16666667
+      ],
+      "captureSeconds": 22.376836600000388,
+      "intervals": {
+        "count": 1166,
+        "p50Ms": 16.658923,
+        "p95Ms": 16.71877,
+        "p99Ms": 33.321884,
+        "maxMs": 49.961154
+      },
+      "knownLongIntervals": 33,
+      "cpuCoreSecondsPerSecond": 0.7769749518311838,
+      "measuredSpanSeconds": 19.990486408,
+      "unknownEntriesAcrossOverlappingQueries": 23,
+      "timingLog": [
+        "I/SDL/APP (12461): th07 short-wait experiment: active=0; swap_interval=0; logic_hz=60; prediction=on"
+      ],
+      "measurement": "Adjacent valid actualPresentTime entries within each SurfaceFlinger dump, deduplicated by endpoint pair. Unknown entries break adjacency. Same automatic stage4 replay, swap interval 0, same prediction. No physical input latency measurement."
+    },
+    {
+      "label": "shortwait60",
+      "pid": "12867",
+      "launch": "Starting: Intent { cmp=com.zun.th07/.PerfectCherryBlossom (has extras) }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: com.zun.th07/.PerfectCherryBlossom\r\nTotalTime: 249\r\nWaitTime: 253\r\nComplete",
+      "apkSha256": "130af2c049a92224188c37885aa500d38a1b2de9007f5275984429e59dc03047",
+      "secondsUntilDemo": 19.543698699999368,
+      "input": "data/demo/demorpy0.rpy",
+      "seedMarker": "random seed 57972 90",
+      "requestedHz": 60,
+      "shortWait": true,
+      "trace": false,
+      "device": "TYH212U",
+      "android": "11",
+      "displayPeriodsNs": [
+        16666667
+      ],
+      "captureSeconds": 22.536896300007356,
+      "intervals": {
+        "count": 1142,
+        "p50Ms": 16.6596735,
+        "p95Ms": 17.049885,
+        "p99Ms": 33.332539,
+        "maxMs": 49.983192
+      },
+      "knownLongIntervals": 56,
+      "cpuCoreSecondsPerSecond": 0.9918543363668304,
+      "measuredSpanSeconds": 19.990435793,
+      "unknownEntriesAcrossOverlappingQueries": 23,
+      "timingLog": [
+        "I/SDL/APP (12867): th07 short-wait experiment: active=1; swap_interval=0; logic_hz=60; prediction=on"
+      ],
+      "measurement": "Adjacent valid actualPresentTime entries within each SurfaceFlinger dump, deduplicated by endpoint pair. Unknown entries break adjacency. Same automatic stage4 replay, swap interval 0, same prediction. No physical input latency measurement."
+    }
+  ],
+  "status": "paused",
+  "trace": "Interrupted before completion, excluded from evidence.",
+  "logicCheck": "Not completed.",
+  "input": "th07 data/demo/demorpy0.rpy, automatic stage 4, seed 57972 90",
+  "deviceRecordsSha256": "73d83ac5d9ce7c3bd5903ade0186ea7a2ed043cec2da3fc1645fe49a099ae709"
+}

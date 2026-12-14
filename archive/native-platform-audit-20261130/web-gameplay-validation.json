@@ -1,0 +1,334 @@
+{
+  "scope": "Current th14 ordinary playback and multiplayer rollback, spectator and disk-replay regressions in single-threaded and explicitly selected pthread test entries.",
+  "builds": [
+    {
+      "variant": "web-normal-single",
+      "wasmSha256": "517477ffbcffd5a40ecf24a802a98db93fc3dd3378d8d6afba65ef45dd51edd7",
+      "loaderSha256": "b2821ec19c4da7beff8c7c3222360cb5281de62268d9d880be0e9d1d87621edd",
+      "receiptSha256": "5d3a55fe530103f5af991c63427e7f644b2f6777c18650c265f00d41735c5e1b",
+      "units": 153,
+      "sourceBindings": 388,
+      "commonBindings": 27,
+      "sourceBindingsMatchedAtPlaybackVerification": true
+    },
+    {
+      "variant": "web-normal-pthread",
+      "wasmSha256": "0bbe23df951ebb9149570fbee6aab7faef41f99fb2adc8c60aca561448975727",
+      "loaderSha256": "2ff128e21986174ec498ca9f240ba5db408d4aae17cacfbae4a5c4f431755cdb",
+      "receiptSha256": "a19a31964fef4b7e6723bbd3db3fbe74aa111f32d6f4f3603632f16511671eeb",
+      "units": 153,
+      "sourceBindings": 388,
+      "commonBindings": 27,
+      "sourceBindingsMatchedAtPlaybackVerification": true
+    },
+    {
+      "variant": "web-mp-single",
+      "wasmSha256": "651afbceac6c9abab1ae068b199b7b592fe8e8c218e60af2cbb8148cfd37df7a",
+      "loaderSha256": "8383a9c2b834f1b744cc69cfc8ddbeb439c64b8b3cdd0399a3642ff419702545",
+      "receiptSha256": "f42c5351e9487d06bfc08e070dccc39c30bbb7305546147d38e56463ff963fde",
+      "units": 163,
+      "sourceBindings": 396,
+      "commonBindings": 78,
+      "sourceBindingsMatchedAtPlaybackVerification": true
+    },
+    {
+      "variant": "web-mp-pthread",
+      "wasmSha256": "e270ccabeda2894d41dd1eb0c1f9ea5d9714412568c44e3ca0df5e7aca4f0096",
+      "loaderSha256": "4f555f3aded19324d5184f095713f3c06a4ded28b3a98a38564cf34592c6179c",
+      "receiptSha256": "ebc79e976f3c03dbfbf33e8cc99aea623036b86ad8fdd893deb614b96e50f66b",
+      "units": 163,
+      "sourceBindings": 396,
+      "commonBindings": 78,
+      "sourceBindingsMatchedAtPlaybackVerification": true
+    }
+  ],
+  "normalPlayback": [
+    {
+      "variant": "normal",
+      "mode": "single",
+      "status": "passed",
+      "inputSha256": "2fc20b3a257762c21246126ede18736d7ec8c9980edb48f16af0a3b2b0778b8c",
+      "errors": [],
+      "consoleErrors": [],
+      "workers": [],
+      "requests": [
+        "/runtime/shell.mjs",
+        "/runtime/th14-sdl-single.wasm"
+      ],
+      "checkpoints": [
+        {
+          "stage": 1,
+          "cursor": 3006,
+          "expected": 5773,
+          "ended": false,
+          "phase": 1,
+          "active": true,
+          "score": 729060,
+          "baselineScoreMatches": true
+        },
+        {
+          "stage": 1,
+          "cursor": 5773,
+          "expected": 5773,
+          "ended": true,
+          "phase": 2,
+          "active": true,
+          "score": 2347260,
+          "baselineScoreMatches": true
+        }
+      ],
+      "browser": "145.0.7632.6",
+      "memory": {
+        "hasSharedArrayBuffer": false,
+        "sharedHeap": false,
+        "bytes": 134217728,
+        "isolated": true
+      },
+      "cleanup": "Synchronized saves before closing the browser context",
+      "inputUnchanged": true,
+      "resultSha256": "c25bf3c6213cd7145f2c00494de49588b49e4dde282af59c38a061794765cb44",
+      "gameplayImageSha256": "17b0dc01b08c3cf90c47a6647ad4a440b8e8708101b9d8c7e1c3e6681305fca5"
+    },
+    {
+      "variant": "normal",
+      "mode": "pthread",
+      "status": "passed",
+      "inputSha256": "2fc20b3a257762c21246126ede18736d7ec8c9980edb48f16af0a3b2b0778b8c",
+      "errors": [],
+      "consoleErrors": [],
+      "workers": [
+        "http://127.0.0.1:55146/runtime/th14-sdl.mjs",
+        "http://127.0.0.1:55146/runtime/th14-sdl.mjs"
+      ],
+      "requests": [
+        "/runtime/shell.mjs",
+        "/runtime/th14-sdl.wasm"
+      ],
+      "checkpoints": [
+        {
+          "stage": 1,
+          "cursor": 3013,
+          "expected": 5773,
+          "ended": false,
+          "phase": 1,
+          "active": true,
+          "score": 729080,
+          "baselineScoreMatches": true
+        },
+        {
+          "stage": 1,
+          "cursor": 5773,
+          "expected": 5773,
+          "ended": true,
+          "phase": 2,
+          "active": true,
+          "score": 2347260,
+          "baselineScoreMatches": true
+        }
+      ],
+      "browser": "145.0.7632.6",
+      "testEntry": {
+        "productionSha256": "6b6fd1936a00e92cb9882bbd10512c3e78780ecb0b3cea6a0f88fd9bf96502fd",
+        "servedSha256": "a561dba8cb1a063adb2193eeb029b13874dedb5a3c0c1c0adb42ec7e4dbcf459",
+        "changes": [
+          "select pthread loader/wasm",
+          "identify pthread build"
+        ]
+      },
+      "memory": {
+        "hasSharedArrayBuffer": true,
+        "sharedHeap": true,
+        "bytes": 134217728,
+        "isolated": true
+      },
+      "cleanup": "Synchronized saves before closing the browser context",
+      "inputUnchanged": true,
+      "resultSha256": "2919a569ca553bcfe2f891130be61fed64af64b433f17561285203efe762dee5",
+      "gameplayImageSha256": "c3156ebef6de600b7e32b9b2837d0c82872185b7605ed0ec8d3fb55407c11a58"
+    }
+  ],
+  "templateInputs": [
+    {
+      "variant": "normal",
+      "generation": "77d2ba20f7800b5c2e3eed7c9b32a58915127f521d204a6708bbbcbbb670c7ab",
+      "files": 34,
+      "sourceDescriptorSha256": "412809a975b255d02aece1662d8b9ac673374c3c5428282f974c89eafedd13d0"
+    },
+    {
+      "variant": "multiplayer",
+      "generation": "7bee4a089ce54ad5443c182a7ef66d041fc3dfe217dd2a37e179abe5b9bb0a1c",
+      "files": 34,
+      "sourceDescriptorSha256": "ae18a55e7b3f06a4a470e1d792e3555925f37fae65c8db83328aed2311006fd8"
+    }
+  ],
+  "normalPlaybackDriverSha256": "ef745f7d3fb8b9bb3ce58af8e1b2b662b2c0d8878ee4a9ae14c5ffbf89cb702c",
+  "unconfirmedSeek": {
+    "case": "Seek immediately after opening a paused replay while the first stage is loading",
+    "normalSingle": "Loading handoff timed out",
+    "normalPthread": "Loading handoff timed out",
+    "baselineComparison": {
+      "runtimeGeneration": "77d2ba20f7800b5c2e3eed7c9b32a58915127f521d204a6708bbbcbbb670c7ab",
+      "wasm": "2ab6b9d5b3e7f5e8fdcfda3114c73091350b415138f53b13ce20c9efd65a5d51",
+      "resultSha256": "90c2cf898ae05dc376ab651670a251eec4a022ef061fdcd6ef829d751c69d255",
+      "driverSha256": "2a48d658eae7495a4d009cefd474802450ff74039a75759624c16247348ca5f2",
+      "result": "page.evaluate: Error: Error: 等待录像加载交接超时\n    at receive (http://127.0.0.1:60124/:5:460)\n    at D:\\workspace\\eagler\\.codex-tmp\\native-th14-64bit-20261130\\check-web-baseline-seek.mjs:58:14",
+      "state": {
+        "phase": 6,
+        "ready": 0,
+        "lastResource": "enemy.anm"
+      }
+    },
+    "classification": "The verified earlier production runtime also times out when seeking immediately after a paused open. Root cause remains unconfirmed; ordinary uninterrupted playback passes on the current core."
+  },
+  "multiplayerRooms": [
+    {
+      "threading": "single",
+      "memory": [
+        {
+          "shared": false,
+          "hasSAB": false
+        },
+        {
+          "shared": false,
+          "hasSAB": false
+        }
+      ],
+      "version": "1.00b-thp-e270ccabeda2",
+      "wasm": "e270ccabeda2894d41dd1eb0c1f9ea5d9714412568c44e3ca0df5e7aca4f0096",
+      "mode": "rollback",
+      "count": 2,
+      "delay": 90,
+      "jitter": 24,
+      "compared": 1800,
+      "peakBullets": 8,
+      "viewers": {
+        "spectatorFrame": 500,
+        "replayFrame": 500
+      },
+      "peers": [
+        {
+          "head": 1806,
+          "confirmed": 1800,
+          "corrections": 295,
+          "resimulated": 1150,
+          "combatCorrections": 90,
+          "prediction": 12,
+          "route": "rtc",
+          "packets": 0,
+          "error": ""
+        },
+        {
+          "head": 1809,
+          "confirmed": 1806,
+          "corrections": 326,
+          "resimulated": 1174,
+          "combatCorrections": 106,
+          "prediction": 12,
+          "route": "rtc",
+          "packets": 3021,
+          "error": ""
+        }
+      ],
+      "driverSha256": "e3ec39d603fdb0aa69e1375213b4f3a7554b48a1449465a32f3818a9b74fce20",
+      "resultSha256": "02fc2ace72dc81c6ac055ad025cc02086f8a3f2b53dd93ed109c7abcbcd68ebe",
+      "recordingSha256": "2457f44cf800ddbf0e73029f49953b37b4bbe3b89bb908b0d81000da3a562d83",
+      "recordingBytes": 64784,
+      "pageOrConsoleErrorLines": 0
+    },
+    {
+      "threading": "pthread",
+      "memory": [
+        {
+          "shared": true,
+          "hasSAB": true
+        },
+        {
+          "shared": true,
+          "hasSAB": true
+        }
+      ],
+      "version": "1.00b-thp-e270ccabeda2",
+      "wasm": "e270ccabeda2894d41dd1eb0c1f9ea5d9714412568c44e3ca0df5e7aca4f0096",
+      "mode": "rollback",
+      "count": 2,
+      "delay": 90,
+      "jitter": 24,
+      "compared": 1826,
+      "peakBullets": 8,
+      "viewers": {
+        "spectatorFrame": 500,
+        "replayFrame": 500
+      },
+      "peers": [
+        {
+          "head": 1831,
+          "confirmed": 1826,
+          "corrections": 307,
+          "resimulated": 1342,
+          "combatCorrections": 121,
+          "prediction": 12,
+          "route": "rtc",
+          "packets": 0,
+          "error": ""
+        },
+        {
+          "head": 1834,
+          "confirmed": 1831,
+          "corrections": 294,
+          "resimulated": 1023,
+          "combatCorrections": 135,
+          "prediction": 12,
+          "route": "rtc",
+          "packets": 3020,
+          "error": ""
+        }
+      ],
+      "driverSha256": "e3ec39d603fdb0aa69e1375213b4f3a7554b48a1449465a32f3818a9b74fce20",
+      "resultSha256": "152b5eae99a4d17f6ab928f3c7d5345cbd6b093705b2a0264db907d2e0352605",
+      "recordingSha256": "021ceaf913cb8d9b460d155d864293b99bef742ab1e5341cb46fa57dfcc63c79",
+      "recordingBytes": 60416,
+      "pageOrConsoleErrorLines": 0
+    }
+  ],
+  "roomFixture": {
+    "source": "ports/th14-mp/tools/tests/test-th14-rollback-browser.mjs",
+    "sourceSha256": "10493e618f14988f6bbf2ed7e9040d9a55d8b5feca8c68962a0eaad2802c64b4",
+    "adaptations": [
+      "Provide current shared font resources",
+      "Prepare title resources before marking seats ready",
+      "Use the same build identity in ready and connection URLs",
+      "Select the pthread entry explicitly for that capability test"
+    ],
+    "scope": "Local RTC. Guest input packets delayed by 90 ms plus up to 24 ms jitter. Every common confirmed battle row is compared between peers. Spectator and saved disk replay must reproduce row 500."
+  },
+  "normalPlaybackReference": {
+    "kind": "Existing own Windows th14 x86 replay trace",
+    "executableSha256": "195b965ae3fd13e95c133ad416e56429c0b76097a8ad16f9c12cbbb6c0f9f4bd",
+    "csvSha256": "81d81f8e866a87dbe0db7f7f0ce59b1a14cd8435fdb269e7572b57fe64e14446"
+  },
+  "nativeSpectatorMigrationRebuild": {
+    "scope": "After native-only RoomTh14 constructor and common transport changes; the actual rebuilt WASM and loader bytes match the artifacts used by the recorded browser regressions.",
+    "builds": [
+      {
+        "variant": "web-mp-single",
+        "wasmSha256": "651afbceac6c9abab1ae068b199b7b592fe8e8c218e60af2cbb8148cfd37df7a",
+        "loaderSha256": "8383a9c2b834f1b744cc69cfc8ddbeb439c64b8b3cdd0399a3642ff419702545",
+        "receiptSha256": "5c5a1e08b05d6c0eae96008d91aaac43fbae9732a3b9fa9165b9d80dac7eba8a",
+        "sourceBindings": 396,
+        "commonBindings": 78,
+        "sourceBindingsMatch": true,
+        "matchesPriorPlaybackWasmAndLoader": true
+      },
+      {
+        "variant": "web-mp-pthread",
+        "wasmSha256": "e270ccabeda2894d41dd1eb0c1f9ea5d9714412568c44e3ca0df5e7aca4f0096",
+        "loaderSha256": "4f555f3aded19324d5184f095713f3c06a4ded28b3a98a38564cf34592c6179c",
+        "receiptSha256": "f9e38fc19f152743a3989d2975cd3792966b2a72f15e132415ecd780828a2883",
+        "sourceBindings": 396,
+        "commonBindings": 78,
+        "sourceBindingsMatch": true,
+        "matchesPriorPlaybackWasmAndLoader": true
+      }
+    ]
+  }
+}

@@ -1,3 +1,7 @@
+#ifdef __ANDROID__
+#include "PlayerFront.hpp"
+#endif
+#include <eagler/compiler/Intrinsics.hpp>
 #include "../game/CallbackNames.hpp"
 #include "World.hpp"
 #include "../game/PlayerResources.hpp"
@@ -10,6 +14,8 @@
 #include "../game/PracticeRuntime.hpp"
 #endif
 #include <cstdlib>
+#include <algorithm>
+#include <cmath>
 namespace th10::browser {
 namespace {
 struct Lifecycle final:PlayerLifecycleEnvironment {
@@ -31,7 +37,7 @@ struct Movement final:PlayerMovementEnvironment {
     void practice_velocity(i32& x,i32& y) override{const auto& p=w.state.practice;if(p.enabled&&p.keep_player_speed){x=i32(x*60.f/p.speed.fps);y=i32(y*60.f/p.speed.fps);}}
 #endif
     World& w;explicit Movement(World& world):w(world){economy=&w.state.game;manager=&w.engine.manager;effect_file=w.actors.bullets->animation_file;animations=&w.engine;allocation=&w.engine;default_rate=&w.engine.speed;always_hitbox=&w.always_hitbox;input_keys=reinterpret_cast<const u32*>(&w.input.player_profiles[0].input.current);enemy_count=w.actors.enemies?&w.actors.enemies->count:nullptr;}
-    void update_option(PlayerOption& option) override{if(option.on_update==callback_id::PlayerOptionInitialize)w.actors.player->update_trailing_option(option);else if(option.on_update==callback_id::PlayerOptionUpdate)w.actors.player->update_anchored_option(option,manager->registry);else __builtin_trap();}
+    void update_option(PlayerOption& option) override{if(option.on_update==callback_id::PlayerOptionInitialize)w.actors.player->update_trailing_option(option);else if(option.on_update==callback_id::PlayerOptionUpdate)w.actors.player->update_anchored_option(option,manager->registry);else eagler::compiler::Trap();}
     bool movement(const Player& p,i32 speed,i32& x,i32& y)override{
         if(!w.state.replay||w.state.replay->active_stage<0)return false;
         float dx=x,dy=y;bool enabled;
@@ -42,13 +48,22 @@ struct Movement final:PlayerMovementEnvironment {
             w.motion.record(w.state.game.stage,enabled,dx,dy);
         }
         if(enabled&&(!std::isfinite(dx)||!std::isfinite(dy)||std::abs(dx)>touhou::input::MotionTrack::velocity_limit||std::abs(dy)>touhou::input::MotionTrack::velocity_limit)){w.fail();return false;}
-        if(enabled){x=i32(dx);y=i32(dy);}return enabled;
+        if(enabled){
+            x=i32(dx);y=i32(dy);
+#ifdef __ANDROID__
+            if(!w.motion.playing){
+                w.player_presentation.touch_target={w.motion.target_x,w.motion.target_y};
+                w.player_presentation.has_touch_target=true;
+            }
+#endif
+        }
+        return enabled;
     }
 };
 struct Shooting final:PlayerShootingEnvironment {
     World& w;explicit Shooting(World& world):w(world){economy=&w.state.game;manager=&w.engine.manager;animations=&w.engine;allocation=&w.engine;default_rate=&w.engine.speed;input_keys=reinterpret_cast<const u32*>(&w.input.player_profiles[0].input.current);dialogue_active=w.actors.gui&&w.actors.gui->dialogue;enemy_manager_present=w.actors.enemies!=nullptr;}
-    void initialize_shot(Player& player,PlayerShot& shot,i32) override{if(shot.definition->on_initialize==callback_id::HomingShotInitialize)player.initialize_homing_shot(shot);else __builtin_trap();}
-    void update_shot(Player& player,PlayerShot& shot) override{if(shot.definition->on_update==callback_id::HomingShotUpdate)player.update_homing_shot(shot);else if(shot.definition->on_update==callback_id::LaserShotUpdate)player.update_option_laser(shot);else __builtin_trap();}
+    void initialize_shot(Player& player,PlayerShot& shot,i32) override{if(shot.definition->on_initialize==callback_id::HomingShotInitialize)player.initialize_homing_shot(shot);else eagler::compiler::Trap();}
+    void update_shot(Player& player,PlayerShot& shot) override{if(shot.definition->on_update==callback_id::HomingShotUpdate)player.update_homing_shot(shot);else if(shot.definition->on_update==callback_id::LaserShotUpdate)player.update_option_laser(shot);else eagler::compiler::Trap();}
     void play_shot_sound(i32 sound,float x) override{w.sound(sound,x);}
 };
 struct Damage final:PlayerDamageEnvironment,PlayerCollisionEnvironment {
@@ -59,7 +74,7 @@ struct Damage final:PlayerDamageEnvironment,PlayerCollisionEnvironment {
     }
     void hit(Player& player) override{Lifecycle env(w);player.hit(env);}
     // The shipped profiles have no hit callbacks; their sole table entry is 0.
-    i32 shot_hit(Player&,PlayerShot&,const Vec3&) override{__builtin_trap();}
+    i32 shot_hit(Player&,PlayerShot&,const Vec3&) override{eagler::compiler::Trap();}
     u32 create_animation(AnmFile& file,i32 script,u32 tag) override{return w.animation(file,script,tag);}
     i32 bomb_damage(const Vec3& target) override{return w.bomb_damage(target);}
 };
@@ -106,8 +121,18 @@ struct Resources final:PlayerResourceEnvironment {
 };
 struct Draw final:PlayerDrawEnvironment {
     World& w;explicit Draw(World& world):w(world){game=&w.state.game;enemies=&w.actors.enemies;gui=&w.actors.gui;controller_flags=w.actors.session?reinterpret_cast<const std::int8_t*>(&w.actors.session->configuration[48]):nullptr;results_state=&w.actors.results->state;}
-    void draw_animation(AnmVm& vm) override{w.engine.draw(vm);}
-    void draw_option(PlayerOption&) override{__builtin_trap();} // Original option draw slots remain null.
+    void draw_animation(AnmVm& vm) override{
+#ifdef __ANDROID__
+        if(!playerfront::active||w.actors.player->state!=1){w.engine.draw(vm);return;}
+        playerfront::px=vm.position.x;playerfront::py=vm.position.y;
+        w.engine.flush();playerfront::group(playerfront::Player);
+        w.engine.draw(vm);
+        w.engine.flush();playerfront::group(playerfront::Base);
+#else
+        w.engine.draw(vm);
+#endif
+    }
+    void draw_option(PlayerOption&) override{eagler::compiler::Trap();} // Original option draw slots remain null.
     void rectangle(const ScreenRect& rect,u32 color) override{w.rectangle(rect,color);}
 };
 struct BombServices final:BombEnvironment {
@@ -128,10 +153,48 @@ i32 World::update_player(){
     // player consumes its buttons (F5 auto-bomb injects the bomb bit here).
     update_practice(*this,state);
 #endif
-    auto& p=*actors.player;player_presentation={p.position,p.state,true};Frame env(*this);return p.update(env);}
+    auto& p=*actors.player;player_presentation={p.position,p.state,true};Frame env(*this);
+    auto result=p.update(env);
+#ifdef __ANDROID__
+    playerfront::focusID=p.focus_animation;
+    if(playerfront::active&&p.state==1)playerfront::position(p.position.x+224,p.position.y+16);
+#endif
+    return result;
+}
 i32 World::draw_player(){
     Draw env(*this);auto& player=*actors.player;Player copy;Player* draw=&player;
-    if(high_refresh::render_only){copy=player;draw=&copy;engine.present(copy.animation,player.animation);if(high_refresh::active&&player_presentation.valid&&player_presentation.state==player.state){const float dx=player.position.x-player_presentation.position.x,dy=player.position.y-player_presentation.position.y;if(dx*dx+dy*dy<16384.0f)copy.position={high_refresh::lerp_world(player_presentation.position.x,player.position.x),high_refresh::lerp_world(player_presentation.position.y,player.position.y),high_refresh::lerp_world(player_presentation.position.z,player.position.z)};}}
+    if(high_refresh::render_only){
+        copy=player;
+        draw=&copy;
+        engine.present(copy.animation,player.animation);
+#ifdef __ANDROID__
+        // Keep the overlay sprite at the last simulated position.
+        if(playerfront::active)return copy.draw(env);
+#endif
+        if(high_refresh::active&&player_presentation.valid&&player_presentation.state==player.state){
+            const auto& previous=player_presentation;
+            const float dx=player.position.x-previous.position.x;
+            const float dy=player.position.y-previous.position.y;
+            if(dx*dx+dy*dy<16384.0f){
+                copy.position={
+                    high_refresh::lerp_world(previous.position.x,player.position.x),
+                    high_refresh::lerp_world(previous.position.y,player.position.y),
+                    high_refresh::lerp_world(previous.position.z,player.position.z)
+                };
+#ifdef __ANDROID__
+                // A drag gives the tick an explicit destination. Its last
+                // displacement can predict up to that point, even on release.
+                if(previous.has_touch_target&&high_refresh::world_alpha>1.0f){
+                    const auto cap=[](float current,float predicted,float target){
+                        return std::clamp(predicted,std::min(current,target),std::max(current,target));
+                    };
+                    copy.position.x=cap(player.position.x,copy.position.x,previous.touch_target.x);
+                    copy.position.y=cap(player.position.y,copy.position.y,previous.touch_target.y);
+                }
+#endif
+            }
+        }
+    }
     return draw->draw(env);
 }
 void World::hit_player(){Lifecycle env(*this);actors.player->hit(env);}

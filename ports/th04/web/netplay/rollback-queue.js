@@ -1,4 +1,4 @@
-import {Pc98RollbackCore} from '../../../../common/pc98/rollback-client.mjs';
+import {Pc98RollbackCore} from '../../../../common/families/pc98/rollback-client.mjs';
 import {MAX_INPUT,packTouch,unpackTouch} from '../touch-input.js';
 export const PROTOCOL='th04-rollback/4';
 export const TICK_MS=1000/60;

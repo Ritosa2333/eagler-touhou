@@ -1,0 +1,534 @@
+{
+  "schema": "eagler-touhou/th12-retail-replay-alignment/1",
+  "original": {
+    "version": "Japanese retail 1.00b",
+    "exeSha256": "d8d644d2e64957a3031b1a1399d0502e1ddaa5252d2c4e492770ad6717827628",
+    "datSha256": "dca82df072ba51c4b74c3d41ea1cbdcb91f709ce7cfea23599ee52caa34f2d72",
+    "fixture": "th12_ud084c.rpy",
+    "replaySha256": "ac4ebe71bb83c94fe8dbeccfcc3e15b0d10695f5a53d52bdb68663e06235566d",
+    "stage": {
+      "stage": 7,
+      "frames": 39863,
+      "stageSha256": "d079b5f712559b1f1441cdb5d7e1545953303a6169f7e403e4bd4abe41b41856"
+    },
+    "method": "In-game replay menu, 60 Hz, read-only process sampling by input cursor",
+    "traceSha256": "2b1770399c75add601c5ed907b72001d009747b7118250cc337bc0eff71eaada",
+    "firstInputCursor": 1,
+    "lastInputCursor": 39863,
+    "observedInputCursors": 39788,
+    "finalScore": 601470080
+  },
+  "cause": {
+    "inputCursor": 33896,
+    "operation": "0x2000",
+    "originalDispatch": "0x4099e0",
+    "originalGeometryCall": "0x409e47",
+    "originalGeometry": "0x437810",
+    "firstExtraMissCursor": 34821,
+    "originalAtFirstDivergence": {
+      "scoreStored": 53804513,
+      "playerFixed": [
+        4563,
+        46541
+      ],
+      "playerState": 1,
+      "graze": 3783,
+      "rng": [
+        43522,
+        883381
+      ],
+      "bossLife": 3100
+    },
+    "beforeAtFirstDivergence": {
+      "scoreStored": 53804513,
+      "playerFixed": [
+        4563,
+        46541
+      ],
+      "playerState": 1,
+      "graze": 3782,
+      "rng": [
+        56827,
+        883379
+      ],
+      "bossLife": 3100
+    },
+    "afterAtFirstDivergence": {
+      "scoreStored": 53804513,
+      "playerFixed": [
+        4563,
+        46541
+      ],
+      "playerState": 1,
+      "graze": 3783,
+      "rng": [
+        43522,
+        883381
+      ],
+      "bossLife": 3100
+    },
+    "playerStateOnExtraMiss": {
+      "original": 1,
+      "before": 4,
+      "after": 1
+    }
+  },
+  "originalComparison": {
+    "before": {
+      "comparedSamples": 39788,
+      "matchingAllComparedFields": 33843,
+      "differingSamplesByField": {
+        "scoreStored": 3594,
+        "playerFixed": 5031,
+        "playerState": 4580,
+        "graze": 5904,
+        "rng": 5945,
+        "bossLife": 3595
+      },
+      "firstDifferingInputByField": {
+        "scoreStored": 36267,
+        "playerFixed": 34822,
+        "playerState": 34821,
+        "graze": 33896,
+        "rng": 26560,
+        "bossLife": 36266
+      },
+      "finalScore": 538045770
+    },
+    "after": {
+      "comparedSamples": 39788,
+      "matchingAllComparedFields": 39778,
+      "differingSamplesByField": {
+        "scoreStored": 6,
+        "playerFixed": 0,
+        "playerState": 0,
+        "graze": 0,
+        "rng": 5,
+        "bossLife": 0
+      },
+      "firstDifferingInputByField": {
+        "scoreStored": 36327,
+        "rng": 26560
+      },
+      "finalScore": 601470080
+    }
+  },
+  "windowsExeSha256": "69837de3a576b4166ebfa79b09efbe2c8a93466e6557e0a5c6a1ddbde7ba2fb6",
+  "coreComparison": {
+    "wasmSha256": "2b3fe9eeb08e61c09acf43e0c649fe0588ae3e816868272b8c7faed52777e9c9",
+    "cases": [
+      {
+        "name": "th12_ud084c",
+        "replaySha256": "ac4ebe71bb83c94fe8dbeccfcc3e15b0d10695f5a53d52bdb68663e06235566d",
+        "stages": [
+          {
+            "stage": 7,
+            "inputs": 39863,
+            "score": 601470080,
+            "recordedNextScore": 601470080
+          }
+        ],
+        "inputsCompared": 39863,
+        "mismatchingInputs": 0,
+        "windowsCoreTraceSha256": "68db686281e7710bf72f411de3758c8d8a37ae48657de2920846e89814a9d33e",
+        "wasmTraceSha256": "470858cc9ea2a20a06c60dbacd5fa148594c7b3a5270d76db5b8399d8d42f98c",
+        "comparedFields": [
+          "stage",
+          "replay_frame",
+          "score_stored",
+          "x",
+          "y",
+          "state",
+          "graze",
+          "seed",
+          "calls",
+          "bullets",
+          "boss_life"
+        ]
+      },
+      {
+        "name": "th12_ud0b3d",
+        "replaySha256": "cfedc0d1b59d0175048b37c96e387fc140f50e8acdc6b87ae85863340ccd782b",
+        "stages": [
+          {
+            "stage": 1,
+            "inputs": 11305,
+            "score": 22096580,
+            "recordedNextScore": 22096580
+          },
+          {
+            "stage": 2,
+            "inputs": 12895,
+            "score": 54734960,
+            "recordedNextScore": 54734960
+          },
+          {
+            "stage": 3,
+            "inputs": 16950,
+            "score": 94109900,
+            "recordedNextScore": 94109900
+          },
+          {
+            "stage": 4,
+            "inputs": 20272,
+            "score": 162215770,
+            "recordedNextScore": 162215770
+          },
+          {
+            "stage": 5,
+            "inputs": 22315,
+            "score": 222191300,
+            "recordedNextScore": 222191300
+          },
+          {
+            "stage": 6,
+            "inputs": 25697,
+            "score": 300229370,
+            "recordedNextScore": 300229370
+          }
+        ],
+        "inputsCompared": 109434,
+        "mismatchingInputs": 0,
+        "windowsCoreTraceSha256": "63d91248cc416cd17538fb859408a5c6677b788e02d9f73ab4fb7413dd407b78",
+        "wasmTraceSha256": "f78fa61bb512c10a4af90ccdacffc293eea04523d13db7cec1956cd2b99f56da",
+        "comparedFields": [
+          "stage",
+          "replay_frame",
+          "score_stored",
+          "x",
+          "y",
+          "state",
+          "graze",
+          "seed",
+          "calls",
+          "bullets",
+          "boss_life"
+        ]
+      }
+    ],
+    "compiler": "emscripten-6.0.6-git",
+    "environment": "web,node",
+    "diagnostic": false,
+    "features": {
+      "thprac": false,
+      "languages": false,
+      "focusHitbox": false
+    }
+  },
+  "windowsPlayback": [
+    {
+      "fixture": "th12_ud084c.rpy",
+      "replaySha256": "ac4ebe71bb83c94fe8dbeccfcc3e15b0d10695f5a53d52bdb68663e06235566d",
+      "mode": "uncapped",
+      "traceSha256": "d1cb7ea2252d366091d4d7b04b6881d1cdfd066d54d22ed26d97321f851dd90a",
+      "exitCode": 0,
+      "renderer": "OpenGL ES 3.0 (ANGLE 2.1.27515 git hash: a101e2d1db6d)",
+      "fontLoaded": true,
+      "elapsedSeconds": 120.441,
+      "score": 601470080,
+      "recordedScore": 601470080,
+      "route": [
+        {
+          "stage": 7,
+          "consumed": 39863,
+          "expected": 39863
+        }
+      ],
+      "gameplay": {
+        "samples": 38775,
+        "atOrAbove16_67ms": 0,
+        "longestSlowStreak": 0,
+        "p95Ns": 5014800,
+        "p99Ns": 5866400,
+        "maxNs": 10644200,
+        "slowest": []
+      },
+      "otherPhases": {
+        "samples": 1272,
+        "atOrAbove16_67ms": 3,
+        "longestSlowStreak": 3,
+        "p95Ns": 4439100,
+        "p99Ns": 5637600,
+        "maxNs": 50685400,
+        "slowest": [
+          {
+            "tick": 3,
+            "stage": 0,
+            "replay_frame": 0,
+            "work_ns": 50685400,
+            "present_ns": 561399,
+            "active_gameplay": 0,
+            "interval_ns": 21786200,
+            "score_stored": 0
+          },
+          {
+            "tick": 1,
+            "stage": 0,
+            "replay_frame": 0,
+            "work_ns": 24815700,
+            "present_ns": 3000199,
+            "active_gameplay": 0,
+            "interval_ns": 0,
+            "score_stored": 0
+          },
+          {
+            "tick": 2,
+            "stage": 0,
+            "replay_frame": 0,
+            "work_ns": 21777300,
+            "present_ns": 385599,
+            "active_gameplay": 0,
+            "interval_ns": 24826000,
+            "score_stored": 0
+          }
+        ]
+      },
+      "perInputScoresComparedWithWasm": 39863
+    },
+    {
+      "fixture": "demo2.rpy",
+      "replaySha256": "84928e5222fff1c6127cbc2245410fd3967cb0c9e1cd744a9f80a2ae963bd02b",
+      "mode": "uncapped",
+      "traceSha256": "ceda39f9788d04e8bd50771d37b0dc9062b6bafb8933287e741343f654ae88a9",
+      "exitCode": 0,
+      "renderer": "OpenGL ES 3.0 (ANGLE 2.1.27515 git hash: a101e2d1db6d)",
+      "fontLoaded": true,
+      "elapsedSeconds": 14.146,
+      "score": 3225190,
+      "recordedScore": 3225190,
+      "route": [
+        {
+          "stage": 1,
+          "consumed": 5477,
+          "expected": 5477
+        }
+      ],
+      "gameplay": {
+        "samples": 5476,
+        "atOrAbove16_67ms": 0,
+        "longestSlowStreak": 0,
+        "p95Ns": 4546100,
+        "p99Ns": 5471400,
+        "maxNs": 9418400,
+        "slowest": []
+      },
+      "otherPhases": {
+        "samples": 184,
+        "atOrAbove16_67ms": 3,
+        "longestSlowStreak": 3,
+        "p95Ns": 3906000,
+        "p99Ns": 24344500,
+        "maxNs": 52188400,
+        "slowest": [
+          {
+            "tick": 3,
+            "stage": 0,
+            "replay_frame": 0,
+            "work_ns": 52188400,
+            "present_ns": 333399,
+            "active_gameplay": 0,
+            "interval_ns": 20930100,
+            "score_stored": 0
+          },
+          {
+            "tick": 1,
+            "stage": 0,
+            "replay_frame": 0,
+            "work_ns": 24344500,
+            "present_ns": 3577399,
+            "active_gameplay": 0,
+            "interval_ns": 0,
+            "score_stored": 0
+          },
+          {
+            "tick": 2,
+            "stage": 0,
+            "replay_frame": 0,
+            "work_ns": 20919400,
+            "present_ns": 407800,
+            "active_gameplay": 0,
+            "interval_ns": 24500900,
+            "score_stored": 0
+          }
+        ]
+      }
+    },
+    {
+      "fixture": "demo2.rpy",
+      "replaySha256": "84928e5222fff1c6127cbc2245410fd3967cb0c9e1cd744a9f80a2ae963bd02b",
+      "mode": "60 Hz",
+      "traceSha256": "880176b9476fb8c1fd3c02885e078ac0a5659897b5de5ffce6d2cb8e7b020aa9",
+      "exitCode": 0,
+      "renderer": "OpenGL ES 3.0 (ANGLE 2.1.27515 git hash: a101e2d1db6d)",
+      "fontLoaded": true,
+      "elapsedSeconds": 91.334,
+      "score": 3225190,
+      "recordedScore": 3225190,
+      "route": [
+        {
+          "stage": 1,
+          "consumed": 5477,
+          "expected": 5477
+        }
+      ],
+      "gameplay": {
+        "samples": 5476,
+        "atOrAbove16_67ms": 0,
+        "longestSlowStreak": 0,
+        "p95Ns": 1136900,
+        "p99Ns": 1493900,
+        "maxNs": 6461000,
+        "slowest": []
+      },
+      "otherPhases": {
+        "samples": 184,
+        "atOrAbove16_67ms": 3,
+        "longestSlowStreak": 3,
+        "p95Ns": 937700,
+        "p99Ns": 25581400,
+        "maxNs": 50599000,
+        "slowest": [
+          {
+            "tick": 3,
+            "stage": 0,
+            "replay_frame": 0,
+            "work_ns": 50599000,
+            "present_ns": 680000,
+            "active_gameplay": 0,
+            "interval_ns": 20815300,
+            "score_stored": 0
+          },
+          {
+            "tick": 1,
+            "stage": 0,
+            "replay_frame": 0,
+            "work_ns": 25581400,
+            "present_ns": 4469200,
+            "active_gameplay": 0,
+            "interval_ns": 0,
+            "score_stored": 0
+          },
+          {
+            "tick": 2,
+            "stage": 0,
+            "replay_frame": 0,
+            "work_ns": 20805600,
+            "present_ns": 663200,
+            "active_gameplay": 0,
+            "interval_ns": 25591400,
+            "score_stored": 0
+          }
+        ]
+      },
+      "frameInterval": {
+        "samples": 5476,
+        "atOrAbove16_67ms": 2694,
+        "longestSlowStreak": 5,
+        "p95Ns": 17729100,
+        "p99Ns": 18036500,
+        "maxNs": 24147500,
+        "slowest": [
+          {
+            "tick": 2334,
+            "stage": 1,
+            "replay_frame": 2152,
+            "work_ns": 810200,
+            "present_ns": 247800,
+            "active_gameplay": 1,
+            "interval_ns": 24147500,
+            "score_stored": 80589
+          },
+          {
+            "tick": 5222,
+            "stage": 1,
+            "replay_frame": 5040,
+            "work_ns": 923300,
+            "present_ns": 290600,
+            "active_gameplay": 1,
+            "interval_ns": 20993200,
+            "score_stored": 320354
+          },
+          {
+            "tick": 3519,
+            "stage": 1,
+            "replay_frame": 3337,
+            "work_ns": 727200,
+            "present_ns": 311099,
+            "active_gameplay": 1,
+            "interval_ns": 18852300,
+            "score_stored": 263323
+          },
+          {
+            "tick": 796,
+            "stage": 1,
+            "replay_frame": 614,
+            "work_ns": 913800,
+            "present_ns": 435400,
+            "active_gameplay": 1,
+            "interval_ns": 18777800,
+            "score_stored": 986
+          },
+          {
+            "tick": 1059,
+            "stage": 1,
+            "replay_frame": 877,
+            "work_ns": 613800,
+            "present_ns": 210999,
+            "active_gameplay": 1,
+            "interval_ns": 18777100,
+            "score_stored": 3875
+          }
+        ]
+      }
+    }
+  ],
+  "rooms": [
+    {
+      "candidateSha256": "970244b5309a307f264d115398f8528395cfe60a5a1624f30caa1a91f8c9c6fe",
+      "session": 1,
+      "route": "Local room RTC",
+      "mode": "Hybrid",
+      "players": [
+        2520,
+        2522
+      ],
+      "viewer": 1170,
+      "viewerPausedAt": 360,
+      "viewerReturned": true,
+      "playersAdvancedAfterViewerExit": [
+        180,
+        180
+      ],
+      "hostReturnedAfterGuestExit": true,
+      "exitCodes": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "candidateSha256": "970244b5309a307f264d115398f8528395cfe60a5a1624f30caa1a91f8c9c6fe",
+      "session": 1,
+      "route": "Local room RTC",
+      "mode": "Rollback",
+      "players": [
+        2769,
+        2764
+      ],
+      "viewer": 657,
+      "viewerPausedAt": 300,
+      "viewerReturned": true,
+      "playersAdvancedAfterViewerExit": [
+        301,
+        301
+      ],
+      "hostReturnedAfterGuestExit": true,
+      "exitCodes": [
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "relaySha256": "b242c29c17a7584eba298d10c491e0c08bcc1d0a2a054d45bf247c7590d9d7ec"
+}

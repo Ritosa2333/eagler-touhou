@@ -27,7 +27,12 @@ function exercise(f,art){
   const f=fixture(),bytes=new Uint8Array([4,5,6]),fetch=globalThis.fetch;
   globalThis.fetch=async()=>new Response(bytes);
   try{
-    const art=await installProjectileArt(f.mod,{mailbox_cs_offset:0x2000,projectileArt:{file:'fixture',bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex'),context_cs_offset:0x3000}});
+    const digest=createHash('sha256').update(bytes).digest('hex');
+    const art=await installProjectileArt(f.mod,{mailbox_cs_offset:0x2000,projectileArt:{
+      file:'fixture',bytes:bytes.length,sha256:digest,context_cs_offset:0x3000,
+      bodyFile:'body',bodySha256:digest,dimFile:'dim',dimSha256:digest,
+      originalDimFile:'original-dim',originalDimSha256:digest,
+    }});
     art.bind(0x900000);exercise(f,art);
   }finally{globalThis.fetch=fetch;}
 }

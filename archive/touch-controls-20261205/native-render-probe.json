@@ -1,0 +1,231 @@
+{
+  "date": "2026-12-05",
+  "scope": "native-offscreen-render-components-only",
+  "device": {
+    "model": "TYH212U",
+    "android": "11",
+    "api": 30,
+    "abi": "arm64-v8a",
+    "gpu": "Mali-G57",
+    "firmware": "ChinaTelecom/TYH212U/ARES:11/RP1A.201005.001/1746447600:user/release-keys",
+    "state": "after-factory-reset-and-root"
+  },
+  "build": {
+    "ndk": "28.2.13676358",
+    "clang": "19.0.1",
+    "cmake": "3.31.6",
+    "optimization": "Release O3 NDEBUG",
+    "native_api": 30,
+    "imgui": "repository-patched 1.82",
+    "renderer_backend": "upstream v1.82 OpenGL ES 3",
+    "freetype_harfbuzz": "existing NDK Debug archives, used for initial default-font build only",
+    "notes": "Core and renderer are Release. Initial font setup duration is not a production startup estimate."
+  },
+  "workload": {
+    "width": 2400,
+    "height": 1080,
+    "game_rect": [
+      480,
+      0,
+      1440,
+      1080
+    ],
+    "buttons": 9,
+    "geometry": "one synthetic 64x64 RGBA atlas, same nine image quads, no text, one atlas draw batch",
+    "modes": "baseline clears; direct GLES upload and draw; ImGui NewFrame, image draw list and official renderer",
+    "order": "six rotating mode blocks per process; 40 warmup and 400 measured frames per block; three process runs",
+    "timing": "thread CPU and wall command submission measured before glFinish; completion wait reported separately",
+    "presentation": "EGL pbuffer, no window surface or swaps, no display synchronization"
+  },
+  "validation": {
+    "all_runs_image_hash": "d3560430c12a6db1",
+    "third_run_compared_bytes": 10368000,
+    "byte_identical": true,
+    "cross_border_button": true,
+    "outside_rgb": [
+      35,
+      72,
+      113
+    ],
+    "inside_rgb": [
+      132,
+      81,
+      128
+    ]
+  },
+  "timings": {
+    "baseline": {
+      "frames": 7200,
+      "blocks": 18,
+      "metrics": {
+        "thread_cpu_us": {
+          "median_of_block_p50": 22.7305,
+          "block_p95_min": 28.615,
+          "block_p95_max": 74.807,
+          "block_p99_min": 35.423,
+          "block_p99_max": 77.462
+        },
+        "submit_us": {
+          "median_of_block_p50": 22.692500000000003,
+          "block_p95_min": 28.808,
+          "block_p95_max": 76.307,
+          "block_p99_min": 49.539,
+          "block_p99_max": 79.308
+        },
+        "finish_wait_us": {
+          "median_of_block_p50": 1063.4805000000001,
+          "block_p95_min": 1260.308,
+          "block_p95_max": 1868.115,
+          "block_p99_min": 1507.923,
+          "block_p99_max": 2224.077
+        },
+        "total_us": {
+          "median_of_block_p50": 1088.0194999999999,
+          "block_p95_min": 1285.077,
+          "block_p95_max": 1886.769,
+          "block_p99_min": 1532.539,
+          "block_p99_max": 2243.115
+        },
+        "imgui_build_us": {
+          "median_of_block_p50": 0.0,
+          "block_p95_min": 0.0,
+          "block_p95_max": 0.0,
+          "block_p99_min": 0.0,
+          "block_p99_max": 0.0
+        }
+      }
+    },
+    "direct_gles": {
+      "frames": 7200,
+      "blocks": 18,
+      "metrics": {
+        "thread_cpu_us": {
+          "median_of_block_p50": 50.923,
+          "block_p95_min": 59.23,
+          "block_p95_max": 172.231,
+          "block_p99_min": 90.5,
+          "block_p99_max": 177.077
+        },
+        "submit_us": {
+          "median_of_block_p50": 50.942,
+          "block_p95_min": 60.884,
+          "block_p95_max": 173.308,
+          "block_p99_min": 92.692,
+          "block_p99_max": 178.231
+        },
+        "finish_wait_us": {
+          "median_of_block_p50": 1149.904,
+          "block_p95_min": 1329.461,
+          "block_p95_max": 1862.039,
+          "block_p99_min": 1729.807,
+          "block_p99_max": 2728.423
+        },
+        "total_us": {
+          "median_of_block_p50": 1206.942,
+          "block_p95_min": 1435.769,
+          "block_p95_max": 1913.692,
+          "block_p99_min": 1783.192,
+          "block_p99_max": 2785.846
+        },
+        "imgui_build_us": {
+          "median_of_block_p50": 0.0,
+          "block_p95_min": 0.0,
+          "block_p95_max": 0.0,
+          "block_p99_min": 0.0,
+          "block_p99_max": 0.0
+        }
+      }
+    },
+    "imgui_drawlist_official_backend": {
+      "frames": 7200,
+      "blocks": 18,
+      "metrics": {
+        "thread_cpu_us": {
+          "median_of_block_p50": 87.6155,
+          "block_p95_min": 99.231,
+          "block_p95_max": 273.346,
+          "block_p99_min": 264.731,
+          "block_p99_max": 280.384
+        },
+        "submit_us": {
+          "median_of_block_p50": 87.5005,
+          "block_p95_min": 105.538,
+          "block_p95_max": 273.962,
+          "block_p99_min": 266.0,
+          "block_p99_max": 281.884
+        },
+        "finish_wait_us": {
+          "median_of_block_p50": 1182.4035,
+          "block_p95_min": 1376.538,
+          "block_p95_max": 1869.654,
+          "block_p99_min": 1814.654,
+          "block_p99_max": 2664.192
+        },
+        "total_us": {
+          "median_of_block_p50": 1269.8075,
+          "block_p95_min": 1535.346,
+          "block_p95_max": 1957.038,
+          "block_p99_min": 1899.884,
+          "block_p99_max": 2770.385
+        },
+        "imgui_build_us": {
+          "median_of_block_p50": 17.442,
+          "block_p95_min": 21.884,
+          "block_p95_max": 61.269,
+          "block_p99_min": 59.731,
+          "block_p99_max": 63.461
+        }
+      }
+    }
+  },
+  "imgui_warm_pss_delta_kib": [
+    1554,
+    1638,
+    1456
+  ],
+  "input_sources_sha256": {
+    "common/third_party/imgui/imgui.cpp": "c84dbfe0f73d5f708d9b2cf2fc9bc3a16fcbce4afda7b826a7fcffb02753e4b5",
+    "common/third_party/imgui/imgui_draw.cpp": "87ff88f2abf632c566627b5466e20e2f5bf38382449149eea1d06a3069318050",
+    "common/third_party/imgui/imgui_tables.cpp": "70b9be24c67f603423c7e2da8e00023b5468d8604c99017d3e46a72f2488c4c4",
+    "common/third_party/imgui/imgui_widgets.cpp": "e93f593d7ed3599ccfe1c989bf9b8ed7e61b3177c0bebf9b45bbe46b398194c0",
+    "common/third_party/imgui/imgui.h": "df80ab4c641c6e55dcb30f73c61beae0efe93e7f5a6578d7462353b520f48449",
+    "common/third_party/imgui/imconfig.h": "1173ac4475d11b3dc789509298cf2343cd931e63c37fc6cc127736608d877802",
+    "common/third_party/imgui/imgui_user.h": "f6a96f8d227c453136863dbd48680b3ed8b777213e53611d4b394ec935890b5c",
+    "common/third_party/imgui/imgui_user.inl": "79e6eafa650c7f6f2b1296eb8ff1e5028e4a76c85f455f95098f67fca5a6fe0a",
+    "common/third_party/imgui/imgui_freetype.cpp": "aede42cbf7c3381b46530080d3499d73582d76e0126c66905236fddd95d8483e"
+  },
+  "upstream_v182_sha256": {
+    "imgui_impl_opengl3.cpp": "c686ff3163479070daef5ab181860b6db7476fc5cd304f64e97e257da60eaf54",
+    "imgui_impl_opengl3.h": "c0a4b9b570a63074437b922627f3a844b938076db3d3f77dde1c3686329c0445",
+    "LICENSE.txt": "2ddc55fa908ce7c883edcdec4e4663f788b7acee28814d73c7a1435b684eba17"
+  },
+  "runs": [
+    {
+      "id": 1,
+      "sha256": "951c36993d9a04e866e28026eed8e91fcbaabd89bec1c297169f0d0e753a9998"
+    },
+    {
+      "id": 2,
+      "sha256": "cf6c1140e8030fb9b613787ccc98416ee5d5c501e72a8096969b89ad76690214"
+    },
+    {
+      "id": 3,
+      "sha256": "643b760f3178bb9b4642900bc2530ab9e12f8abc18c822734a7ef0722e3e09a1"
+    }
+  ],
+  "not_measured": [
+    "actual game/replay frame time",
+    "pointer-to-game latency",
+    "touch stability and lifecycle",
+    "cross-process Surface route"
+  ],
+  "ui_probe": {
+    "status": "completed",
+    "report": "ui-resource-probe.json"
+  },
+  "bundle": {
+    "name": "native-render-probe.zip",
+    "sha256": "a427d0fadf26e78b9c7685db33a2d99fe8a5d22a1138630f2135000628be321b",
+    "bytes": 22656
+  }
+}

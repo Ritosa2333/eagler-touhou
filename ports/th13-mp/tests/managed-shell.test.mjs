@@ -130,11 +130,13 @@ test('managed frame callback reports the actual SDL audio queue', () => {
     _th13_phase: () => 1}, launched: true, roomOwned: false, options: {},
     music: true, ticks: 0, presents: 0, maxFrameMs: 0,
     first: true, last: 0, performance: {now: () => 1000},
+    roomHud: {frame() { calls2.push('hud'); }},
     multiplayerBridge: {frame() { calls2.push('frame'); }},
     emit: (event, fields) => emitted.push([event, fields])};
   const calls2 = [];
   runInNewContext('const onGameFrame = function' + source.slice(callback.start, callback.end) +
     ';onGameFrame(true, 4, 1);', context);
+  assert.deepEqual(calls2, ['hud', 'frame']);
   const audio = emitted.find(([event]) => event === 'audio-health')?.[1];
   assert.ok(audio);
   assert.equal(audio.ready, true);

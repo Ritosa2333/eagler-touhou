@@ -10,7 +10,7 @@ const out=resolve(root,'artifacts/multiplayer-tests');mkdirSync(out,{recursive:t
 const common=resolve(process.env.EAGLER_COMMON_ROOT??resolve(root,'../../common')),title=resolve(root,'web/cpp/multiplayer');
 const wasm=resolve(out,'netplay-runtime.wasm');
 const sources=[...['SessionSetup','NetplayRuntime'].map(name=>resolve(title,name+'.cpp')),
-  ...['NetplayProtocol','NetplayCore','NetplaySession'].map(name=>resolve(common,'src/netplay',name+'.cpp')),
+  ...['NetplayProtocol','NetplayCore','NetplaySession'].map(name=>resolve(common,'core/netplay',name+'.cpp')),
   resolve(root,'tests/netplay-runtime-test.cpp')];
 execFileSync(compiler,['--target=wasm32-wasip1','-O2','-std=c++17','-fno-exceptions','-fno-rtti',
   '-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1','-I'+title,'-I'+resolve(common,'include'),

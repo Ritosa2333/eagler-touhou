@@ -201,6 +201,7 @@ static_assert(sizeof(EnemyState::Th14IndexVector)==12);
 #endif
 static_assert(offsetof(Enemy,state)==sizeof(EclOwner));
 static_assert(offsetof(EnemyState,integers)==0x124);
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(offsetof(EnemyState,lifetime)==0x154);
 static_assert(offsetof(EnemyState,absolute_position)==0x174);
 static_assert(offsetof(EnemyState,absolute_angle)==0x20c);
@@ -229,6 +230,7 @@ static_assert(offsetof(EnemyState,script_owner)==0x1630);
 // used to keep in their place, and 0x2be's 0x354-byte request is the only new storage.
 static_assert(sizeof(EnemyState)==0x16b8+0x140+4+0x9c+(kPortTitle==14?500+0x39c0+0x374+12+64:kPortTitle==16?148+4*sizeof(FloatInterpolator)+sizeof(Timer)+1024+0x39c0:0));
 static_assert(sizeof(Enemy)==0x26f4+0x140+4+0x9c+sizeof(EclContext)-0x1024+(kPortTitle==14?500+0x39c0+0x374+12+64:kPortTitle==16?148+4*sizeof(FloatInterpolator)+sizeof(Timer)+1024+0x39c0:0));
+#endif
 struct EnemyEnvironment {
     Rng random;float rate=1;Vec3 player_position,camera_delta;
     i32 rank=0,difficulty=0,character=0,subtype=0,shared_integers[3]{},enemy_count=0;

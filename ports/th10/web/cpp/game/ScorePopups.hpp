@@ -10,7 +10,9 @@ struct ScorePopup {
     u32 timer_flags,reserved_030[2];
     u8 active,length,reserved_03a[6];
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(ScorePopup)==64);
+#endif
 struct ScorePopups {
     u32 flags,manager_state;
     UpdateChainEntry *update_entry,*draw_entry;
@@ -26,7 +28,9 @@ struct ScorePopups {
     i32 update(const float* rate) noexcept;
     i32 draw(ScorePopupEnvironment& environment);
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(offsetof(ScorePopups,pool)==0x3c4 && sizeof(ScorePopups)==0xb884);
+#endif
 struct ScorePopupEnvironment {
     ScorePopups** current;
     AnmFile** effects;

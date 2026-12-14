@@ -59,6 +59,8 @@ struct GameSession {
     i32 update(GameSessionEnvironment& environment);
     i32 draw(AnmManager& animations) const noexcept;
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(GameSession)==0x60 && offsetof(GameSession,session_flags)==0x58);
+#endif
 void decay_faith(GameEconomy& game) noexcept;
 }

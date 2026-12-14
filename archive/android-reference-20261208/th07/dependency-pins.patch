@@ -1,0 +1,34 @@
+diff --git a/external/libjxl b/external/libjxl
+--- a/external/libjxl
++++ b/external/libjxl
+@@ -1 +1 @@
+-Subproject commit 2dac6356c045c0773b109b3f9ef67df208fca05b
++Subproject commit 2dac6356c045c0773b109b3f9ef67df208fca05b-dirty
+diff --git a/external/libpng b/external/libpng
+index 4b9e071..1de8239 160000
+--- a/external/libpng
++++ b/external/libpng
+@@ -1 +1 @@
+-Subproject commit 4b9e071b2fc4216369372a3ed260d335dd036f15
++Subproject commit 1de8239f30b0aeda0ae20a5c8f115007aeb6b600-dirty
+diff --git a/external/libtiff b/external/libtiff
+index 18cdbcc..4d15982 160000
+--- a/external/libtiff
++++ b/external/libtiff
+@@ -1 +1 @@
+-Subproject commit 18cdbcc2c2d1d74a1d2b9be63d43c4d829849eba
++Subproject commit 4d1598228d32db9ecfd537c2a6cec3a922c8b2d2-dirty
+diff --git a/external/libwebp b/external/libwebp
+index 42611de..7d2ef0b 160000
+--- a/external/libwebp
++++ b/external/libwebp
+@@ -1 +1 @@
+-Subproject commit 42611dee80e9dd744e6fca13c11c682d36463b9d
++Subproject commit 7d2ef0b3c2fa2a04d9419c3030b0fb4e8043a280-dirty
+diff --git a/external/zlib b/external/zlib
+index 0e68590..99623ef 160000
+--- a/external/zlib
++++ b/external/zlib
+@@ -1 +1 @@
+-Subproject commit 0e68590d11e618d60866aa86629fbda128bc068a
++Subproject commit 99623ef7097352da7993ba614161fd6a311e046e-dirty

@@ -1,0 +1,149 @@
+{
+  "th10-default.apk": {
+    "sha256": "2bc44a6339281cf08ed25a1385922f22388702c44412939c27709e0731658687",
+    "bytes": 56528567,
+    "libraries": {
+      "lib/arm64-v8a/libSDL3.so": "fd49a8954eb986a5e3f6c180d8ac29d98e640474a2aaeaaf2979a8c8e46c380a",
+      "lib/arm64-v8a/libapp.so": "10af011c220e1e0bdc685b25488d3c68ba87f1a0f069e046199baba32e0ed69d",
+      "lib/arm64-v8a/libcnativeapi.so": "f70b0d26836bb63e8c24912aac1ba71c29f2e7343f44d9245eea4227d8e192d3",
+      "lib/arm64-v8a/libdartjni.so": "fa366852dba22deb7a52f6187be95376874aab1834ff1690234da356fd915d42",
+      "lib/arm64-v8a/libdatastore_shared_counter.so": "178f89a2c6c9234ddf980dd4cd1f3616186a46b2b932aafa6707abd04c5fd76a",
+      "lib/arm64-v8a/libflutter.so": "f84eed4d7f44fd61f23228c6c65ee69ca23e882e83233f9537978595a85794dd",
+      "lib/arm64-v8a/libjingle_peerconnection_so.so": "2b561520298d9fec3e216baf58a53fbddf4a46dfd247880cbc3821875ed20200",
+      "lib/arm64-v8a/libth10.so": "5a9773b16fe8e1717a2cad0226b44be1bf4b9c496e1e5fa0427cea61fd3fcb83"
+    },
+    "load_alignment": {
+      "lib/arm64-v8a/libSDL3.so": 16384,
+      "lib/arm64-v8a/libapp.so": 65536,
+      "lib/arm64-v8a/libcnativeapi.so": 16384,
+      "lib/arm64-v8a/libdartjni.so": 16384,
+      "lib/arm64-v8a/libdatastore_shared_counter.so": 16384,
+      "lib/arm64-v8a/libflutter.so": 65536,
+      "lib/arm64-v8a/libjingle_peerconnection_so.so": 16384,
+      "lib/arm64-v8a/libth10.so": 16384
+    },
+    "swappy_license": false
+  },
+  "th10-swappy-integrated.apk": {
+    "sha256": "c6026acdd752410f31276b1861aeb792786f359929fc40cefed369fb352e19e2",
+    "bytes": 56672143,
+    "libraries": {
+      "lib/arm64-v8a/libSDL3.so": "061849ec031901354578eceed0cfee74f06043c11eee76fd3de6b77414907d0b",
+      "lib/arm64-v8a/libapp.so": "10af011c220e1e0bdc685b25488d3c68ba87f1a0f069e046199baba32e0ed69d",
+      "lib/arm64-v8a/libcnativeapi.so": "f70b0d26836bb63e8c24912aac1ba71c29f2e7343f44d9245eea4227d8e192d3",
+      "lib/arm64-v8a/libdartjni.so": "fa366852dba22deb7a52f6187be95376874aab1834ff1690234da356fd915d42",
+      "lib/arm64-v8a/libdatastore_shared_counter.so": "178f89a2c6c9234ddf980dd4cd1f3616186a46b2b932aafa6707abd04c5fd76a",
+      "lib/arm64-v8a/libflutter.so": "f84eed4d7f44fd61f23228c6c65ee69ca23e882e83233f9537978595a85794dd",
+      "lib/arm64-v8a/libjingle_peerconnection_so.so": "2b561520298d9fec3e216baf58a53fbddf4a46dfd247880cbc3821875ed20200",
+      "lib/arm64-v8a/libth10.so": "565f98eb6a10fa590a3e239d44e024d2fd3726b3cfe00ea96c65ac4d1e1a3b70"
+    },
+    "load_alignment": {
+      "lib/arm64-v8a/libSDL3.so": 16384,
+      "lib/arm64-v8a/libapp.so": 65536,
+      "lib/arm64-v8a/libcnativeapi.so": 16384,
+      "lib/arm64-v8a/libdartjni.so": 16384,
+      "lib/arm64-v8a/libdatastore_shared_counter.so": 16384,
+      "lib/arm64-v8a/libflutter.so": 65536,
+      "lib/arm64-v8a/libjingle_peerconnection_so.so": 16384,
+      "lib/arm64-v8a/libth10.so": 16384
+    },
+    "swappy_license": true
+  },
+  "th10-swappy-before-scope.apk": {
+    "sha256": "e1575a7159633c18b979b1c1f53897592d953d7a348f6349b302c05cf96bdd58",
+    "bytes": 56672535,
+    "libraries": {
+      "lib/arm64-v8a/libSDL3.so": "061849ec031901354578eceed0cfee74f06043c11eee76fd3de6b77414907d0b",
+      "lib/arm64-v8a/libapp.so": "10af011c220e1e0bdc685b25488d3c68ba87f1a0f069e046199baba32e0ed69d",
+      "lib/arm64-v8a/libcnativeapi.so": "f70b0d26836bb63e8c24912aac1ba71c29f2e7343f44d9245eea4227d8e192d3",
+      "lib/arm64-v8a/libdartjni.so": "fa366852dba22deb7a52f6187be95376874aab1834ff1690234da356fd915d42",
+      "lib/arm64-v8a/libdatastore_shared_counter.so": "178f89a2c6c9234ddf980dd4cd1f3616186a46b2b932aafa6707abd04c5fd76a",
+      "lib/arm64-v8a/libflutter.so": "f84eed4d7f44fd61f23228c6c65ee69ca23e882e83233f9537978595a85794dd",
+      "lib/arm64-v8a/libjingle_peerconnection_so.so": "2b561520298d9fec3e216baf58a53fbddf4a46dfd247880cbc3821875ed20200",
+      "lib/arm64-v8a/libth10.so": "6d847aa3fa40899bdd617435c38007914e5d9edf7cbeed2b20e9b361511b6bc8"
+    },
+    "load_alignment": {
+      "lib/arm64-v8a/libSDL3.so": 16384,
+      "lib/arm64-v8a/libapp.so": 65536,
+      "lib/arm64-v8a/libcnativeapi.so": 16384,
+      "lib/arm64-v8a/libdartjni.so": 16384,
+      "lib/arm64-v8a/libdatastore_shared_counter.so": 16384,
+      "lib/arm64-v8a/libflutter.so": 65536,
+      "lib/arm64-v8a/libjingle_peerconnection_so.so": 16384,
+      "lib/arm64-v8a/libth10.so": 16384
+    },
+    "swappy_license": true
+  },
+  "th10-60-baseline.apk": {
+    "sha256": "fa357f533850ac991ec0fd252737762ce6b614beda1458ad044fec6e0dc66e88",
+    "bytes": 56523855,
+    "libraries": {
+      "lib/arm64-v8a/libSDL3.so": "2f0aac93e93bfc0419c9d49f4d1deb2f19d49ba6ee0ee4d0bc14168d253e24b7",
+      "lib/arm64-v8a/libapp.so": "10af011c220e1e0bdc685b25488d3c68ba87f1a0f069e046199baba32e0ed69d",
+      "lib/arm64-v8a/libcnativeapi.so": "f70b0d26836bb63e8c24912aac1ba71c29f2e7343f44d9245eea4227d8e192d3",
+      "lib/arm64-v8a/libdartjni.so": "fa366852dba22deb7a52f6187be95376874aab1834ff1690234da356fd915d42",
+      "lib/arm64-v8a/libdatastore_shared_counter.so": "178f89a2c6c9234ddf980dd4cd1f3616186a46b2b932aafa6707abd04c5fd76a",
+      "lib/arm64-v8a/libflutter.so": "f84eed4d7f44fd61f23228c6c65ee69ca23e882e83233f9537978595a85794dd",
+      "lib/arm64-v8a/libjingle_peerconnection_so.so": "2b561520298d9fec3e216baf58a53fbddf4a46dfd247880cbc3821875ed20200",
+      "lib/arm64-v8a/libth10.so": "faf2bb5af18073af89f691478b3b8f71f94601f1e936ff4abf613fecb2740b6b"
+    },
+    "load_alignment": {
+      "lib/arm64-v8a/libSDL3.so": 16384,
+      "lib/arm64-v8a/libapp.so": 65536,
+      "lib/arm64-v8a/libcnativeapi.so": 16384,
+      "lib/arm64-v8a/libdartjni.so": 16384,
+      "lib/arm64-v8a/libdatastore_shared_counter.so": 16384,
+      "lib/arm64-v8a/libflutter.so": 65536,
+      "lib/arm64-v8a/libjingle_peerconnection_so.so": 16384,
+      "lib/arm64-v8a/libth10.so": 16384
+    },
+    "swappy_license": false
+  },
+  "th10-60-gpu-finish.apk": {
+    "sha256": "3092e73622f2a22bc8e97df151286a1fb1b90d9b34d7353b4d5ac60554ac4716",
+    "bytes": 56523959,
+    "libraries": {
+      "lib/arm64-v8a/libSDL3.so": "2f0aac93e93bfc0419c9d49f4d1deb2f19d49ba6ee0ee4d0bc14168d253e24b7",
+      "lib/arm64-v8a/libapp.so": "10af011c220e1e0bdc685b25488d3c68ba87f1a0f069e046199baba32e0ed69d",
+      "lib/arm64-v8a/libcnativeapi.so": "f70b0d26836bb63e8c24912aac1ba71c29f2e7343f44d9245eea4227d8e192d3",
+      "lib/arm64-v8a/libdartjni.so": "fa366852dba22deb7a52f6187be95376874aab1834ff1690234da356fd915d42",
+      "lib/arm64-v8a/libdatastore_shared_counter.so": "178f89a2c6c9234ddf980dd4cd1f3616186a46b2b932aafa6707abd04c5fd76a",
+      "lib/arm64-v8a/libflutter.so": "f84eed4d7f44fd61f23228c6c65ee69ca23e882e83233f9537978595a85794dd",
+      "lib/arm64-v8a/libjingle_peerconnection_so.so": "2b561520298d9fec3e216baf58a53fbddf4a46dfd247880cbc3821875ed20200",
+      "lib/arm64-v8a/libth10.so": "e871677ef5d55772564da1d6f40b9cfbf10d880b6b2903b0904458f008d8516c"
+    },
+    "load_alignment": {
+      "lib/arm64-v8a/libSDL3.so": 16384,
+      "lib/arm64-v8a/libapp.so": 65536,
+      "lib/arm64-v8a/libcnativeapi.so": 16384,
+      "lib/arm64-v8a/libdartjni.so": 16384,
+      "lib/arm64-v8a/libdatastore_shared_counter.so": 16384,
+      "lib/arm64-v8a/libflutter.so": 65536,
+      "lib/arm64-v8a/libjingle_peerconnection_so.so": 16384,
+      "lib/arm64-v8a/libth10.so": 16384
+    },
+    "swappy_license": false
+  },
+  "build": {
+    "base": "71689813487",
+    "type": "RelWithDebInfo",
+    "abi": "arm64-v8a",
+    "ndk": "28.2.13676358",
+    "swappy": "2.1.3",
+    "swappy_default": "OFF",
+    "source_sha256": {
+      "common/android/CMakeLists.txt": "72cf1a78673d82d91807358b1d26efb9c4bb3ae3e1140a02dd0830b42d1cbac8",
+      "common/android/README.md": "d2a798f6223a532689e7c533db3f857f889418ed725591255d825fcc7fc712a9",
+      "common/include/eagler/presentation/AndroidPresentTrace.hpp": "c4d8dcd212698f6f4a2bdab08ffaacfe377572f560e489fcb0208474ffb26fa5",
+      "common/include/eagler/presentation/SdlPresentationPacer.hpp": "4f8699ed7a03912cf20773c3346bc57f47bbd1dc0cff0c258c534462b1b66ba9",
+      "native/android/app/build.gradle.kts": "f605554b4496c8132fddfa18e8e2ef45162f6a3cbd53e4fbbf261a90e9af257b",
+      "native/android/app/src/androidTest/java/com/touhouonline/touhouonline/NativeGameDiagnostics.java": "25fdcd13545eeb2228f3031411cd252420856ee9d7eb4acbd16c2c675a2bb321",
+      "ports/th10/desktop/Main.cpp": "0a62c7cd995fe8fcbddab7134bdc56dd115dbcbfe7d95d8fb9bdf009642b2696",
+      "ports/th10/portable/sdl/Renderer.cpp": "630663b10c5a98cfc77836945789e75b333ad4c2dc3bd46760457c0e22d20c10",
+      "ports/th10/portable/sdl/Renderer.hpp": "b648058095f25c639f10172f90fbf0b4d19b0d0383805ee3588333e614cc03ee",
+      "common/android/AndroidFramePacing.cpp": "ff283e10605607adb8832d8ddb77479f71d83f6414e942a20f0ae71432419387",
+      "common/include/eagler/presentation/AndroidFramePacing.hpp": "b12f90f8fc9033dba0468293d220b424dd0b4a9b9340b62a5535e47bbbbdc58d",
+      "common/android/assets/licenses/Swappy.txt": "00f7f4e6f379ec182639009fb3f5e84e683a0f0357c3ec67a89732a77ec15397"
+    }
+  }
+}

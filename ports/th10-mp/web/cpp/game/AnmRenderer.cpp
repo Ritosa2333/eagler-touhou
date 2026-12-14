@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "AnmRenderer.hpp"
 #include "PresentationAudit.hpp"
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
@@ -70,8 +71,8 @@ u32 AnmRenderer::rotated_geometry(const AnmVm& vm,AnmVertex* q) noexcept {
     const auto x=sum_values(vm.child_position.x,vm.position.x,vm.script_position.x),y=sum_values(vm.child_position.y,vm.position.y,vm.script_position.y);
     const auto width=number(vm.sprite_size.x)*number(vm.scale.x),height=number(Scalar::mul(vm.sprite_size.y,vm.scale.y));
     N left,right,top,bottom;
-    switch((vm.flags>>18)&3){case 0:left=number((width*number(-0.5f)).to_float());right=width*number(0.5f);break;case 1:left=number(0);right=width;break;case 2:left=number((-width).to_float());right=number(0);break;default:__builtin_trap();}
-    switch((vm.flags>>20)&3){case 0:top=number((height*number(-0.5f)).to_float());bottom=height*number(0.5f);break;case 1:top=number(0);bottom=height;break;case 2:top=-height;bottom=number(0);break;default:__builtin_trap();}
+    switch((vm.flags>>18)&3){case 0:left=number((width*number(-0.5f)).to_float());right=width*number(0.5f);break;case 1:left=number(0);right=width;break;case 2:left=number((-width).to_float());right=number(0);break;default:eagler::compiler::Trap();}
+    switch((vm.flags>>20)&3){case 0:top=number((height*number(-0.5f)).to_float());bottom=height*number(0.5f);break;case 1:top=number(0);bottom=height;break;case 2:top=-height;bottom=number(0);break;default:eagler::compiler::Trap();}
     const auto right_copy=number(right.to_float()),bottom_copy=number(bottom.to_float());
     q[0].position.x=(left*c-top*s+x).to_float();q[0].position.y=(left*s+top*c+y).to_float();
     q[1].position.x=(right*c-top*s+x).to_float();q[1].position.y=(top*c+right*s+y).to_float();

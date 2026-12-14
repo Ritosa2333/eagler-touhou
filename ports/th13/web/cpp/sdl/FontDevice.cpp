@@ -1,5 +1,6 @@
 #include "FontDevice.hpp"
 #include "../game/MsgPlayer.hpp"
+#include "RuntimePaths.hpp"
 
 #include <algorithm>
 
@@ -11,7 +12,8 @@ bool FontDevice::initialize() {
         error = "TH13 dialogue cp932 mapping derivation failed (in-repo table)";
         return false;
     }
-    if (!raster.initialize(mapping_.data(), mapping_.size())) {
+    const char* primary = runtime_paths.font.empty() ? "/msgothic.ttc" : runtime_paths.font.c_str();
+    if (!raster.initialize(mapping_.data(), mapping_.size(), primary)) {
         error = "TH13 dialogue font unavailable: original MS Gothic (/msgothic.ttc or "
                 "/fonts/msgothic.ttc) is absent from the VFS; Japanese dialogue text "
                 "rendering stays BLOCKED (no substitute font per asset red line; see "

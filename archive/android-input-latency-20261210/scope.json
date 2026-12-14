@@ -1,0 +1,31 @@
+{
+  "baseCommit": "a85b4c65a6960b07f0cc7e986933fa1e282c3635",
+  "sampling": "21 alternating touch moves per case, 48 physical pixels, expected settled player displacement 32 game units with sensitivity 150%, viewport scale 2.25",
+  "measurement": "Android injected MotionEvent uptime timestamp to first directional player-draw response in an actual presented buffer, verified against SurfaceFlinger. Excludes physical touch hardware, panel scanline position and pixel response. Resolution 1 ms at event timestamp.",
+  "duration": "26–28 seconds per accepted case, approximately 8.5 seconds of sampled input in normal stage 1",
+  "excluded": [
+    "Early keyboard/touch navigation reached title Demo instead of controllable gameplay",
+    "41-move session crossed player death and failed marker completeness",
+    "One 90 Hz unbuffered capture lacks the normal native return log after OEM log pruning and is excluded from valid results"
+  ],
+  "pending": [
+    "Physical continuous drag, multi-touch and input resampling effects",
+    "Heavier effects and long-run thermal/frame-pacing stability",
+    "Background/surface recovery for both new API options",
+    "RMX5080 and 120 Hz",
+    "Same-input comparison with synchronous production default",
+    "Final full replay and netplay acceptance after choosing a candidate"
+  ],
+  "artifacts": [
+    {
+      "file": "th10-deadline-input.apk",
+      "bytes": 56554283,
+      "sha256": "6da339f60987e928939a63f5ebed52e745cfb7fca46e30c589b7698e1223679e"
+    },
+    {
+      "file": "th10-deadline-input-test.apk",
+      "bytes": 10868,
+      "sha256": "c982cb110b9a1ca0702e197cd2b66ff87402b1fbce2e1e98cd73a1bbcfe20439"
+    }
+  ]
+}

@@ -1,4 +1,5 @@
-import {printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../../tools/build/runtime-inputs.mjs';
+import {webRoomHudBuild} from '../../../../common/tools/web-room-hud.mjs';
+import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../../tools/build/runtime-inputs.mjs';
 const builtAt=new Date().toISOString();
 import {spawn,execFileSync} from 'node:child_process';
 import {readFileSync,readdirSync,mkdirSync,existsSync,writeFileSync,unlinkSync} from 'node:fs';
@@ -41,7 +42,9 @@ if(multiplayer){
  common.unshift('-I'+resolve(netplayCommon,'include'));
  common.push('-I'+resolve(root,'cpp/multiplayer'));
 }
-if(thprac)common.push('-DIMGUI_DISABLE_WIN32_FUNCTIONS','-I'+resolve(process.env.EAGLER_COMMON_ROOT??resolve(workspace,'../../common'),'third_party/imgui'));
+const hud=webRoomHudBuild(netplayCommon,out);
+if(multiplayer)common.push(...hud.flags);
+if(thprac||multiplayer)common.push('-DIMGUI_DISABLE_WIN32_FUNCTIONS','-I'+resolve(process.env.EAGLER_COMMON_ROOT??resolve(workspace,'../../common'),'third_party/imgui'));
 // The full object list can exceed Windows' 32K process command limit after extraction.
 // Emscripten expands UTF-8 response files before parsing the same compiler flags.
 const run=args=>{
@@ -51,19 +54,23 @@ const run=args=>{
 };
 const files=dir=>readdirSync(resolve(root,dir),{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(dir+'/'+e.name):e.name.endsWith('.cpp')?[resolve(root,dir,e.name)]:[]);
 const source=[...files('cpp/game'),...files('cpp/sdl'),...(release?[]:[resolve(root,'tests/sdl/application-exports.cpp')]),resolve(workspace,'portable/sdl/Renderer.cpp')];
-if(multiplayer)source.push(...files('cpp/multiplayer'),...readdirSync(resolve(netplayCommon,'src/netplay')).filter(p=>p.endsWith('.cpp')&&p!=='NetplayInput.cpp'&&!/^(Desktop|Native)/.test(p)).map(p=>resolve(netplayCommon,'src/netplay',p)));
-if(thprac)source.push(...['imgui.cpp','imgui_draw.cpp','imgui_tables.cpp','imgui_widgets.cpp','imgui_freetype.cpp'].map(p=>resolve(imgui,p)));
+if(multiplayer)source.push(...hud.sources,...files('cpp/multiplayer'),
+ resolve(netplayCommon,'platform/web/netplay/BrowserPeerTransport.cpp'),...['InputReplay','NetplayCore','NetplayProtocol','NetplaySession',
+  'RollbackJournal','SessionChannel'].map(name=>resolve(netplayCommon,'core/netplay',name+'.cpp')));
+if(thprac||multiplayer)source.push(...['imgui.cpp','imgui_draw.cpp','imgui_tables.cpp','imgui_widgets.cpp','imgui_freetype.cpp'].map(p=>resolve(imgui,p)));
 const headerFiles=dir=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?headerFiles(resolve(dir,e.name)):/\.(h|hpp|inc)$/.test(e.name)?[resolve(dir,e.name)]:[]);
-const headers=[...headerFiles(resolve(root,'cpp')),...headerFiles(imgui),...headerFiles(resolve(workspace,'portable/sdl')),...headerFiles(resolve(workspace,'portable/input')),...commonThpracHeaders,resolve(commonInclude,'eagler/input/DialogueGesture.hpp'),resolve(commonInclude,'eagler/audio/WebSfx.hpp'),resolve(commonInclude,'eagler/text/RuntimeFontRaster.hpp')].sort();
-if(multiplayer)headers.push(...headerFiles(resolve(netplayCommon,'include')));
+const headers=[...headerFiles(resolve(root,'cpp')),...headerFiles(imgui),...headerFiles(resolve(workspace,'portable/sdl')),...headerFiles(resolve(workspace,'portable/input')),...commonThpracHeaders,resolve(commonInclude,'eagler/input/DialogueGesture.hpp'),resolve(commonInclude,'eagler/audio/WebSfx.hpp'),resolve(commonInclude,'eagler/audio/MusicFile.hpp'),resolve(commonInclude,'eagler/audio/SdlStreamLock.hpp'),resolve(commonInclude,'eagler/text/Cp932Table.hpp'),resolve(commonInclude,'eagler/text/RuntimeFontRaster.hpp'),resolve(commonInclude,'eagler/io/SdlReadFile.hpp')].sort();
+if(multiplayer)headers.push(...hud.inputs,...headerFiles(hud.overlay),...headerFiles(resolve(netplayCommon,'include')));
 const diagnosticHeaders=multiplayer&&!release?[resolve(root,'tests/sdl/rollback-performance.inc'),resolve(workspace,'portable/rollback/battle-fingerprint.hpp')]:[];
 headers.push(...diagnosticHeaders);
+const embedded=embeddedInputs(source,root);
 await printRuntimeInputs({workspace,root,sources:source,headers,flags:common});
+if(multiplayer)hud.generate();
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const headerHash=sha(headers.filter(p=>!diagnosticHeaders.includes(p)).map(p=>p+sha(readFileSync(p))).join('\n'));
 const diagnosticHash=sha(diagnosticHeaders.map(p=>p+sha(readFileSync(p))).join('\n'));
 const settings=JSON.stringify([common,headerHash]);
-async function compile(file){const name=relative(workspace,file).replaceAll('\\','_').replaceAll('/','_'),object=resolve(objects,name+'.o'),key=sha(settings+sha(readFileSync(file))+(file===resolve(root,'cpp/sdl/BrowserRuntime.cpp')?diagnosticHash:''));if(existsSync(object)&&existsSync(object+'.key')&&readFileSync(object+'.key','utf8')===key)return object;await run([...common,'-c',file,'-o',object]);writeFileSync(object+'.key',key);return object;}
+async function compile(file){const name=relative(workspace,file).replaceAll('\\','_').replaceAll('/','_'),object=resolve(objects,name+'.o'),key=sha(settings+embedded.key(file)+sha(readFileSync(file))+(file===resolve(root,'cpp/sdl/BrowserRuntime.cpp')?diagnosticHash:''));if(existsSync(object)&&existsSync(object+'.key')&&readFileSync(object+'.key','utf8')===key)return object;await run([...common,'-c',file,'-o',object]);writeFileSync(object+'.key',key);return object;}
 // Prepare SDK ports once, including when all game objects are already cached.
 await run([...common,'-x','c++','-fsyntax-only','-']);
 const buildJobs=Math.max(1,Math.min(16,Number.parseInt(process.env.TH_BUILD_JOBS||'4',10)||4));
@@ -71,4 +78,4 @@ const objectsBuilt=[];let cursor=0;await Promise.all(Array.from({length:buildJob
 const loader=resolve(out,release?'th15.mjs':'th15-application.mjs');
 const exports=['_malloc','_free',...(release?[]:["_application_initialize","_application_test_alpha_pixels","_application_render_scale","_application_pause_state","_application_test_finish_name","_application_test_game_over","_application_test_death","_application_step","_application_error","_application_state","_application_checkpoint_state","_application_manual_state","_application_title_select","_application_complete_stage","_application_transition_state","_application_music","_application_pixels","_application_graphics_stats","_application_close","_application_keyboard_key","_application_test_protection"])];
 await run([...common,...(!release&&process.argv.includes('--profile')?['--profiling-funcs']:[]),'--no-entry','-sDEFAULT_TO_CXX=1','-sMODULARIZE=1','-sEXPORT_ES6=1','-sENVIRONMENT=web,worker','-sALLOW_MEMORY_GROWTH=1','-sSTACK_SIZE=1048576','-sINITIAL_MEMORY=134217728','-sMAXIMUM_MEMORY=1073741824','-sFILESYSTEM=1','-lidbfs.js','-sEXPORTED_RUNTIME_METHODS=FS,IDBFS,HEAPU8,HEAP32,HEAPU32','-sINVOKE_RUN=0','-sEXIT_RUNTIME=0','-sMIN_WEBGL_VERSION=2','-sMAX_WEBGL_VERSION=2','-sGL_SUPPORT_AUTOMATIC_ENABLE_EXTENSIONS=0','-sEXPORTED_FUNCTIONS='+exports.join(','),...objectsBuilt,'-o',loader]);
-const wasm=readFileSync(loader.replace('.mjs','.wasm'));const report={builtAt,kind:release?'th15-sdl3-application-release':'th15-sdl3-application-integration-development',completeGame:release&&target.completeGame===true,features:{multiplayer,thprac,languages:true},bytes:wasm.length,sha256:sha(wasm),architecture:{loop:'cpp-fixed-60hz-bounded-catchup-with-display-presentation',presentation:'immutable-draw-transaction-with-owner-field-interpolation',eaglerCommon:multiplayer?netplayRevision():commonRevision,audio:'miniaudio-sdl3',input:'cpp-sdl3-continuous-recorded-touch',files:'sdl-io-idbfs',launcher:'eagler-touhou/1',renderer:'shared portable/sdl/Renderer.cpp via SDL3/WebGL2',graphicsInterface:'semantic-state-texture-matrix',vertexUpload:'web-bufferData-direct-game-batches-cached-vao',fonts:'shared Gothic font with bounded on-demand glyph cache; title-owned layout, outlines and point sampling'},headers:Object.fromEntries(headers.map(p=>[relative(workspace,p).replaceAll('\\','/'),sha(readFileSync(p))])),sources:Object.fromEntries(source.map(p=>[relative(workspace,p).replaceAll('\\','/'),sha(readFileSync(p))]))};writeFileSync(resolve(out,'build.json'),JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify({loader,features:{multiplayer,thprac,languages:true},bytes:wasm.length,sha256:report.sha256}));
+const wasm=readFileSync(loader.replace('.mjs','.wasm'));const report={builtAt,kind:release?'th15-sdl3-application-release':'th15-sdl3-application-integration-development',completeGame:release&&target.completeGame===true,features:{multiplayer,thprac,languages:true},bytes:wasm.length,sha256:sha(wasm),architecture:{loop:'cpp-fixed-60hz-bounded-catchup-with-display-presentation',presentation:'immutable-draw-transaction-with-owner-field-interpolation',eaglerCommon:multiplayer?netplayRevision():commonRevision,audio:'miniaudio-sdl3',input:'cpp-sdl3-continuous-recorded-touch',files:'sdl-io-idbfs',launcher:'eagler-touhou/1',renderer:'shared portable/sdl/Renderer.cpp via SDL3/WebGL2',graphicsInterface:'semantic-state-texture-matrix',vertexUpload:'web-bufferData-direct-game-batches-cached-vao',fonts:'shared Gothic font with bounded on-demand glyph cache; title-owned layout, outlines and point sampling'},headers:Object.fromEntries([...headers,...embedded.files].map(p=>[relative(workspace,p).replaceAll('\\','/'),sha(readFileSync(p))])),sources:Object.fromEntries(source.map(p=>[relative(workspace,p).replaceAll('\\','/'),sha(readFileSync(p))]))};writeFileSync(resolve(out,'build.json'),JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify({loader,features:{multiplayer,thprac,languages:true},bytes:wasm.length,sha256:report.sha256}));

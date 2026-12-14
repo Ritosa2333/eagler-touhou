@@ -278,7 +278,7 @@ async function run(){
   const commonGit=gitIdentity(commonRoot);
   assert.equal(commonGit.head,expectedHead,'Common HEAD differs from explicit frozen identity');
   assert.equal(commonGit.status,'','Frozen common worktree has tracked changes');
-  const commonPath=path.join(commonRoot,'src/netplay/BrowserPeerTransport.cpp');
+  const commonPath=path.join(commonRoot,'platform/web/netplay/BrowserPeerBridge.inc');
   const sourceText=fs.readFileSync(commonPath,'utf8'),sources=extractBodies(sourceText);
   const files=[fileURLToPath(import.meta.url),path.join(here,'transport-health-fixture.mjs'),
     path.join(here,'relay-transport-controller.mjs'),path.join(here,'relay-transport-fixture.mjs'),
@@ -493,7 +493,7 @@ function selfTest(){
   assert.equal(distribution(linked.matched.map(row=>row.ms)).negative,1);
   let bodies=null;
   if(process.env.EAGLER_COMMON_ROOT){
-    const file=path.resolve(process.env.EAGLER_COMMON_ROOT,'src/netplay/BrowserPeerTransport.cpp');
+    const file=path.resolve(process.env.EAGLER_COMMON_ROOT,'platform/web/netplay/BrowserPeerBridge.inc');
     bodies=extractBodies(fs.readFileSync(file,'utf8'));
     assert.deepEqual(bodies.eagler_peer_connect.args,['relayUrlPtr','tagPtr','localPlayer','playerCount','stageSpectatorHistory']);
     assert.deepEqual(bodies.eagler_peer_poll_copy.args,['out','capacity']);

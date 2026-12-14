@@ -7,7 +7,7 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const site=process.env.TH128_DEBUG_STAGE_SITE?path.resolve(process.env.TH128_DEBUG_STAGE_SITE):path.join(root,'site');
 const source=fs.readFileSync(path.join(site,'play.mjs'),'utf8');
 const html=fs.readFileSync(path.join(site,'play.html'),'utf8');
-const policy=new Function(source.slice(0,source.indexOf('const {installCheckpointAdapter'))+'\nreturn {assertStageStartAllowed};')();
+const policy=new Function(source.slice(source.indexOf('const {assertStageStartAllowed,'),source.indexOf('const {installCheckpointAdapter'))+'\nreturn {assertStageStartAllowed};')();
 function body(name){
     const match=new RegExp('(?:async )?function '+name+'\\(').exec(source);assert.ok(match,'missing production function '+name);
     const start=match.index,open=source.indexOf('{',source.indexOf(')',start));let depth=0,quote=null,escaped=false;

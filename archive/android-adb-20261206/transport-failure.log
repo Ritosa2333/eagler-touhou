@@ -1,0 +1,12 @@
+12-06 20:33:16.417 14236 17872 D adb     : windows.cpp:275 usb_read failed: Error [31]: 连到系统上的设备没有发挥作用。 (31)
+12-06 20:33:16.417 14236 17872 D adb     : adb_usb_connection.cpp:40 AdbUsbConnection: read terminated (message)
+12-06 20:33:16.417 14236 17872 I adb     : transport.cpp:1226 <device>: connection terminated: read failed
+12-06 20:33:16.418 14236 29952 D adb     : transport.cpp:901 destroying transport <device>
+12-06 20:33:16.418 14236 29952 D adb     : windows.cpp:288 Kicking USB device
+12-06 20:33:16.418 14236 29952 D adb     : windows.cpp:290 Freeing adb handle
+12-06 20:33:16.418 14236 29952 D adb     : windows.cpp:297 Freeing parent handle
+12-06 20:33:16.418 14236 29952 D adb     : windows.cpp:302 Closing device handle
+12-06 20:33:16.419 14236 29952 D adb     : transport.cpp:916 transport: <device> destroy (kicking and closing)
+12-06 20:33:16.419 14236 29952 D adb     : transport.cpp:794 unregistering transport: <device>
+12-06 20:33:16.419 14236 29952 D adb     : windows.cpp:97 ~WindowsAdbUsbConnection()
+12-06 20:33:16.419 14236 29952 D adb     : windows.cpp:288 Kicking USB device

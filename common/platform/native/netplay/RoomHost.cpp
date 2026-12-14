@@ -1,0 +1,200 @@
+#include <eagler/netplay/RoomHost.hpp>
+
+#include <SDL3/SDL.h>
+#ifdef __ANDROID__
+#include <jni.h>
+#else
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#else
+#include <poll.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
+#include <algorithm>
+#include <array>
+#include <cstdio>
+#include <stdexcept>
+#endif
+#include <deque>
+#include <mutex>
+
+namespace eagler::netplay {
+using Json = nlohmann::json;
+
+#ifdef __ANDROID__
+struct RoomHost::Port {};
+namespace {
+struct ActivityPort {
+    JNIEnv* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+    jobject object = env ? static_cast<jobject>(SDL_GetAndroidActivity()) : nullptr;
+    jclass type = object ? env->GetObjectClass(object) : nullptr;
+    ~ActivityPort() {
+        if (type) env->DeleteLocalRef(type);
+        if (object) env->DeleteLocalRef(object);
+    }
+    void Publish(const Json& frame) const {
+        if (!type) return;
+        const auto method = env->GetMethodID(type,"publishRoomFrame","(Ljava/lang/String;)V");
+        const auto value = env->NewStringUTF(frame.dump(-1,' ',true).c_str());
+        if (method && value) env->CallVoidMethod(object,method,value);
+        if (value) env->DeleteLocalRef(value);
+        if (env->ExceptionCheck()) env->ExceptionClear();
+    }
+    Json Take() const {
+        if (!type) return {};
+        const auto method = env->GetMethodID(type,"takeRoomFrame","()[B");
+        const auto value = method ? static_cast<jbyteArray>(env->CallObjectMethod(object,method)) : nullptr;
+        if (env->ExceptionCheck()) env->ExceptionClear();
+        if (!value) return {};
+        const auto size = env->GetArrayLength(value);
+        std::string text(size, '\0');
+        env->GetByteArrayRegion(value, 0, size, reinterpret_cast<jbyte*>(text.data()));
+        env->DeleteLocalRef(value);
+        if (env->ExceptionCheck()) {
+            env->ExceptionClear();
+            return {};
+        }
+        return Json::parse(text,nullptr,false);
+    }
+};
+}
+#else
+struct RoomHost::Port {
+#ifdef _WIN32
+    HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
+#endif
+    std::string buffered;
+    static constexpr size_t maxFrame = 128 * 1024;
+    void Publish(const Json& frame) const {
+        const auto line = "EAGLER_ROOM " + frame.dump(-1, ' ', true) + "\n";
+        if (line.size() > maxFrame) return;
+        std::fwrite(line.data(), 1, line.size(), stdout);
+        std::fflush(stdout);
+    }
+    Json Take() {
+        if (buffered.find('\n') == std::string::npos) {
+            std::array<char, 4096> chunk;
+#ifdef _WIN32
+            DWORD available = 0, read = 0;
+            if (input && input != INVALID_HANDLE_VALUE &&
+                PeekNamedPipe(input, nullptr, 0, nullptr, &available, nullptr) && available &&
+                ReadFile(input, chunk.data(), (std::min)(available, DWORD(chunk.size())), &read, nullptr))
+                buffered.append(chunk.data(), read);
+#else
+            pollfd input{STDIN_FILENO, POLLIN, 0};
+            if (poll(&input, 1, 0) > 0 && (input.revents & POLLIN)) {
+                const auto count = read(input.fd, chunk.data(), chunk.size());
+                if (count > 0) buffered.append(chunk.data(), size_t(count));
+            }
+#endif
+        }
+        const auto end = buffered.find('\n');
+        if (end == std::string::npos) {
+            if (buffered.size() >= maxFrame) buffered.clear();
+            return {};
+        }
+        auto frame = Json::parse(buffered.begin(), buffered.begin()+end, nullptr, false);
+        buffered.erase(0,end+1);
+        return frame;
+    }
+};
+
+std::string RoomHost::ReadLaunch() {
+#ifdef _WIN32
+    if (GetFileType(GetStdHandle(STD_INPUT_HANDLE)) != FILE_TYPE_PIPE)
+#else
+    struct stat input{};
+    if (fstat(STDIN_FILENO, &input) || !(S_ISFIFO(input.st_mode) || S_ISSOCK(input.st_mode)))
+#endif
+        throw std::runtime_error("The launcher must provide the room through its child process pipe");
+    // Do not let fgets buffer a following control frame beyond the OS pipe.
+    std::setvbuf(stdin, nullptr, _IONBF, 0);
+    std::array<char, 32 * 1024 + 2> line{};
+    if (!std::fgets(line.data(), int(line.size()), stdin))
+        throw std::runtime_error("Missing launcher room parameters");
+    std::string result(line.data());
+    if (result.empty() || result.back() != '\n')
+        throw std::runtime_error("Launcher room parameters exceed 32 KiB");
+    return result;
+}
+#endif
+
+struct RoomHost::Inbox {
+    std::mutex mutex;
+    std::deque<Json> frames;
+};
+
+RoomHost::RoomHost(std::string product, std::string gameplayUrl, std::string client, unsigned serial)
+    : port_(std::make_unique<Port>()), inbox_(std::make_shared<Inbox>()), product_(std::move(product)), url_(std::move(gameplayUrl)),
+      client_(std::move(client)), serial_(serial) {}
+
+RoomHost::~RoomHost() = default;
+
+void RoomHost::Pump(bool ready) {
+    const auto now = SDL_GetTicks();
+    if ((!ready && !announced_) || now < nextPoll_) return;
+    nextPoll_ = now + 16;
+#ifdef __ANDROID__
+    ActivityPort activity;
+#else
+    auto& activity = *port_;
+#endif
+    if (!announced_) {
+        announced_ = true;
+        activity.Publish({{"type","room-game-ready"},{"serial",serial_}});
+    }
+    for (unsigned index = 0; index < 8; ++index) {
+        auto frame = activity.Take();
+        if (!frame.is_object()) break;
+        const auto type = frame.value("type",std::string{});
+        if (type == "room-handoff-ready") {
+            if (lobby_ || frame.value("owner","") != std::string_view("game") ||
+                frame.value("serial",0u) != serial_) continue;
+            try {
+                lobby_ = Netplay::NativeLobby::AdoptGameRoom(product_,url_,client_,
+                    frame.at("ticket").get<std::string>(),[inbox = inbox_](const Json& row) {
+                        std::lock_guard lock(inbox->mutex);
+                        if (inbox->frames.size() < 64) inbox->frames.push_back(row);
+                    });
+            } catch (const std::exception&) {
+                activity.Publish({{"type","room-handoff-result"},{"ok",false},{"serial",serial_}});
+            }
+        } else if (lobby_ && ownsRoom_) {
+            lobby_->Send(std::move(frame));
+        }
+    }
+    if (!lobby_) return;
+    std::deque<Json> frames;
+    {
+        std::lock_guard lock(inbox_->mutex);
+        frames.swap(inbox_->frames);
+    }
+    for (const auto& frame : frames) {
+        if (frame.value("type","") == std::string_view("room-handoff-result") &&
+            frame.value("ok",false) && frame.value("serial",0u)==serial_) {
+            ownsRoom_ = frame.value("owner","") == std::string_view("game");
+            returned_ = !ownsRoom_;
+        }
+        activity.Publish(frame);
+    }
+    if (const auto offer = lobby_->TakeRoomHandoffOffer()) {
+        activity.Publish({{"type","room-handoff-ready"},{"ticket",offer->ticket},
+            {"expiresAt",offer->expiresAt},{"owner","lobby"},{"serial",offer->serial}});
+    }
+}
+
+void RoomHost::Finish() {
+    if (!lobby_ || !ownsRoom_) return;
+    lobby_->PrepareRoomHandoff(Netplay::NativeLobby::RoomOwner::Lobby,serial_);
+    const auto deadline = SDL_GetTicks() + 1500;
+    while (!returned_ && SDL_GetTicks() < deadline) {
+        Pump(true);
+        SDL_Delay(10);
+    }
+}
+
+}

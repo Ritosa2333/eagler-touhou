@@ -28,8 +28,8 @@ export async function presentationServer(port=0,{release=false,artifactDirectory
  files.set('/app/th09-match-archive.mjs',resolve(workspace,'../../common/contracts/th09-match-archive.mjs'));
  files.set('/app/auto-replay.mjs',resolve(root,'sdl-runtime/auto-replay.mjs'));
  files.set('/app/playback-clock.mjs',resolve(workspace,'../../common/browser/playback-clock.mjs'));
- files.set('/app/replay-player.mjs',resolve(workspace,'../../common/browser/versus-replay-th09.mjs'));
- files.set('/app/th09-replay-upload.mjs',resolve(workspace,'../../common/browser/th09-replay-upload.mjs'));
+ files.set('/app/replay-player.mjs',resolve(root,'sdl-runtime/replay-player.mjs'));
+ files.set('/app/th09-replay-upload.mjs',resolve(root,'sdl-runtime/th09-replay-upload.mjs'));
  files.set('/app/competition-replay-upload.mjs',resolve(workspace,'../../common/browser/competition-replay-upload.mjs'));
  files.set('/contracts/competition.mjs',resolve(workspace,'../../common/contracts/competition.mjs'));
  for(const name of ['cp932.bin','blend.bin','msgothic.ttc'])files.set('/'+name,resolve(fixtureAssets,name));

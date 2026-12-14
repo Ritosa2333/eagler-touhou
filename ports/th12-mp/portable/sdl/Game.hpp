@@ -69,6 +69,7 @@ public:
 #ifdef TH12_MULTIPLAYER
     bool multiplayer_stage(int stage,int character,int shot,int difficulty,int story_character,int story_shot);
     bool multiplayer_ready()const{return menus&&phase==Phase::Menu&&jobs.empty();}
+    bool multiplayer_active()const{return mp_playing;}
     void multiplayer_start(bool playback,int local_seat,bool visible);
     void multiplayer_finish(bool save_only=false);
     void multiplayer_room();
@@ -80,6 +81,7 @@ public:
     double frame_timing[3]{}; // the last frame's CPU ms: ticks, capture, draw (tools)
     i32 fixed_seed=-1;        // tools: the RNG seed of new games instead of the clock
 private:
+    friend struct GameHostTest;
     enum class Phase {Startup,Menu,Loading};
     struct Session {
         MenuRun run;i32 stage=1,hud_age=0;u32 previous=0,music_serial=0;
@@ -87,7 +89,7 @@ private:
         std::unique_ptr<ReplayRecorder> recorder;i32 spell_count=0; // recording
         std::optional<std::array<i32,20>> practice_record;
         std::string result_key,card_title;bool clear_recorded=false,result_recorded=false;
-        double high_score=0; // the HUD's HI SCORE before this run beats it
+        HudScore hud_score;
     };
     Archive archive;ExeTables exe;Banks banks;TextRaster text;Audio audio;Profile profile;std::unique_ptr<Scene> scene;
     std::unique_ptr<TitleScenes> menus;std::unique_ptr<TitlePresentation> title;
@@ -137,6 +139,15 @@ private:
     PresentationCounter picture_counter;float game_fps=0;
     double fps_since=-1;float fps_value=0;u32 fps_frames=0;double last_frame=-1;
     double timing[3]{};u32 timed_frames=0; // CPU ms per frame: ticks, capture, draw
+    struct TimingReport {
+        std::array<double,3> cpu;
+        double present,fps,worst_present;
+        std::array<double,4> worst;
+        u32 late,late_after_work,catch_up;
+        i32 stage;
+    };
+    std::deque<TimingReport> timing_reports;
+    void flush_timing_reports();
     // The log's frame pacing: present + swap, frames shown late (a missed
     // vsync) and how many followed a frame of over 14 ms of CPU work, catch-up
     // ticks, and the slowest frame's CPU time.

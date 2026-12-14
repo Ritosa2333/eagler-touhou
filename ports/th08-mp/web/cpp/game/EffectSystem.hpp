@@ -24,11 +24,11 @@ struct EffectPoolState {
     EffectPoolState(){std::memset(this,0,sizeof(*this));}
 };
 #if !defined(TH_ENABLE_MULTIPLAYER_GAMEPLAY)
-static_assert(sizeof(EffectPoolState)==0x8b05c&&offsetof(EffectPoolState,objects)==0x1c);
-static_assert(offsetof(EffectPoolState,sentinels)==0x89f5c&&offsetof(EffectPoolState,frames)==0x8b050);
+static_assert(sizeof(void*)!=4||sizeof(EffectPoolState)==0x8b05c&&offsetof(EffectPoolState,objects)==0x1c);
+static_assert(sizeof(void*)!=4||offsetof(EffectPoolState,sentinels)==0x89f5c&&offsetof(EffectPoolState,frames)==0x8b050);
 #else
-static_assert(sizeof(EffectPoolState)==0x9015c&&offsetof(EffectPoolState,objects)==0x1c);
-static_assert(offsetof(EffectPoolState,sentinels)==0x8f05c&&offsetof(EffectPoolState,frames)==0x90150);
+static_assert(sizeof(void*)!=4||sizeof(EffectPoolState)==0x9015c&&offsetof(EffectPoolState,objects)==0x1c);
+static_assert(sizeof(void*)!=4||offsetof(EffectPoolState,sentinels)==0x8f05c&&offsetof(EffectPoolState,frames)==0x90150);
 #endif
 struct EffectDefinition {i32 script;EffectUpdate update,initialize;};
 class EffectSystem {

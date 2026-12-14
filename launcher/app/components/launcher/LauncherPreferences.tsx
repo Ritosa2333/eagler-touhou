@@ -8,8 +8,6 @@ import {AppLink} from './AppLink';
 import {AccountSignOut} from './AccountMenu';
 
 export interface LauncherDeveloperSettings {
-  diagnosticsEnabled: boolean;
-  onToggleDiagnostics(): void;
   testFeatures: boolean;
   onToggleTestFeatures(): void;
 }
@@ -23,7 +21,6 @@ export interface LauncherPreferencesProps extends LauncherDeveloperSettings {
 export function LauncherDeveloperFields({settings}: {settings: LauncherDeveloperSettings}) {
   const {t} = useLocale();
   return <>
-    <SettingsSwitch label={t('diagnostics.toggle')} checked={settings.diagnosticsEnabled} onChange={settings.onToggleDiagnostics}/>
     <SettingsSwitch label={t('developer.betaFeatures')} checked={settings.testFeatures} onChange={settings.onToggleTestFeatures}/>
   </>;
 }

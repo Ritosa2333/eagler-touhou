@@ -120,7 +120,7 @@ B = max(1, ceil(floor(worst_p95_RTT_us / 2) * 60 / 1_000_000))
 
 当本端确实等待远端时，校正值以窗口平均等待时间减去已协商的 P 允许量；若无等待，再用双方的领先差做小幅校正。单次建议最多 8 ms，按标题允许方式从新到的墙钟时间中扣除。各逻辑帧按固定 `1/60` 秒步长依次执行。
 
-接线分别位于 [`SessionChannel::Pump()`](../../common/src/netplay/SessionChannel.cpp) 的阶段样本收发和标题外层帧日程：TH08 `NetworkFrameSchedule`、TH09 `RollbackSession::PacedElapsedMs()`、TH10 `NetplayRuntime::PacedElapsedSeconds()`、TH11 `NetplayRuntime::PacedElapsed()`。标题选择何时消费建议值；`SessionChannel` 不模拟游戏帧。
+接线分别位于 [`SessionChannel::Pump()`](../../common/core/netplay/SessionChannel.cpp) 的阶段样本收发和标题外层帧日程：TH08 `NetworkFrameSchedule`、TH09 `RollbackSession::PacedElapsedMs()`、TH10 `NetplayRuntime::PacedElapsedSeconds()`、TH11 `NetplayRuntime::PacedElapsed()`。标题选择何时消费建议值；`SessionChannel` 不模拟游戏帧。
 
 th08/09/10/11 的混合/纯延迟模式可交换 AdonisPhase 信息；th15 在纯延迟和混合模式启用 AdonisPhase，混合模式采用协商的预测量。直接回滚使用零帧输入延迟与十二帧预测窗口。
 
@@ -225,6 +225,6 @@ DNS 入口，镜像同步与客户端选路分别配置，房间始终由一个 
 - [AdonisStartup 协议、探针统计与预算公式](../../common/include/eagler/netplay/AdonisStartup.hpp)
 - [AdonisConnection 与标题 transport 交接](../../common/include/eagler/netplay/AdonisConnection.hpp)
 - [AdonisPhase 采样与帧节奏校正](../../common/include/eagler/netplay/AdonisTiming.hpp)
-- [SessionChannel 输入/确认/维修包](../../common/src/netplay/SessionChannel.cpp)
+- [SessionChannel 输入/确认/维修包](../../common/core/netplay/SessionChannel.cpp)
 - [产品时序声明](../../common/contracts/product-catalog.mjs)、[Runtime 选项规范化](../../launcher/src/launcher/multiplayer-runtime-options.mts)
 - [TH08 实现](../../ports/th08-mp/web/cpp/multiplayer/NetworkConnection.cpp)、[TH09 实现](../../ports/th09/web/cpp/multiplayer/RollbackSession.cpp)、[TH10 实现](../../ports/th10-mp/web/cpp/multiplayer/NetplayRuntime.cpp)、[TH11 实现](../../ports/th11-mp/web/cpp/multiplayer/NetplayRuntime.cpp)、[TH15 实现](../../ports/th15-mp/web/cpp/multiplayer/NetplayRuntime.cpp)

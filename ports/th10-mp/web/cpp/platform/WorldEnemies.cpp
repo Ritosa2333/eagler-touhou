@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "../game/CallbackNames.hpp"
 #include "World.hpp"
 #include "../game/EnemyCommands.hpp"
@@ -64,11 +65,11 @@ struct Frame final:EnemyFrameEnvironment,EnemyDropEnvironment {
 };
 struct Script final:EclServices {
     World& w;Enemy* owner;Script(World& world,Enemy* enemy):w(world),owner(enemy){}
-    i32 integer(i32 id) override{if(!owner)__builtin_trap();Frame env(w,&owner->state.current.position);return EnemyVariables(owner->state,env).integer(id);}
-    Extended floating(i32 id) override{if(!owner)__builtin_trap();Frame env(w,&owner->state.current.position);return EnemyVariables(owner->state,env).floating(id);}
-    i32* integer_reference(i32 id) override{if(!owner)__builtin_trap();Frame env(w,&owner->state.current.position);return EnemyVariables(owner->state,env).integer_reference(id);}
-    float* float_reference(i32 id) override{if(!owner)__builtin_trap();Frame env(w,&owner->state.current.position);return EnemyVariables(owner->state,env).float_reference(id);}
-    i32 command(EclContext& context) override{if(!owner)__builtin_trap();return w.enemy_command(owner->state,context,*this);}
+    i32 integer(i32 id) override{if(!owner)eagler::compiler::Trap();Frame env(w,&owner->state.current.position);return EnemyVariables(owner->state,env).integer(id);}
+    Extended floating(i32 id) override{if(!owner)eagler::compiler::Trap();Frame env(w,&owner->state.current.position);return EnemyVariables(owner->state,env).floating(id);}
+    i32* integer_reference(i32 id) override{if(!owner)eagler::compiler::Trap();Frame env(w,&owner->state.current.position);return EnemyVariables(owner->state,env).integer_reference(id);}
+    float* float_reference(i32 id) override{if(!owner)eagler::compiler::Trap();Frame env(w,&owner->state.current.position);return EnemyVariables(owner->state,env).float_reference(id);}
+    i32 command(EclContext& context) override{if(!owner)eagler::compiler::Trap();return w.enemy_command(owner->state,context,*this);}
     void* allocate(u32 size) override{
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
         if(auto* p=w.rollback_ecl.allocate(size)){
@@ -84,7 +85,7 @@ struct Script final:EclServices {
     }
     void release(void* p) override{
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-        if(p&&!w.rollback_ecl.release(p))__builtin_trap();
+        if(p&&!w.rollback_ecl.release(p))eagler::compiler::Trap();
 #else
         std::free(p);
 #endif
@@ -127,7 +128,7 @@ struct Enemies final:EnemyManagerEnvironment {
     }
     void release_enemy(Enemy* enemy) override{
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-        if(enemy&&!w.rollback_enemies.release(enemy))__builtin_trap();
+        if(enemy&&!w.rollback_enemies.release(enemy))eagler::compiler::Trap();
 #else
         std::free(enemy);
 #endif
@@ -142,7 +143,7 @@ struct Enemies final:EnemyManagerEnvironment {
 #endif
         enemy.shutdown(*w.actors.enemies,*this);
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-        if(!w.rollback_enemies.release(&enemy))__builtin_trap();
+        if(!w.rollback_enemies.release(&enemy))eagler::compiler::Trap();
 #else
         std::free(&enemy);
 #endif
@@ -156,12 +157,12 @@ struct Scripts final:EnemyScriptResourceEnvironment {
         w.practice_script_sizes.erase(p);
 #endif
         std::free(p);}
-    u8* read_file(const char* name) override{
+    u8* read_file(const char* name,u32& size) override{
+        auto* data=ResourceFiles{w.scores.files}.load(name,&size,false);
 #ifdef TH_ENABLE_THPRAC
-        u32 size=0;auto* data=ResourceFiles{w.scores.files}.load(name,&size,false);if(data)w.practice_script_sizes[data]=size;return data;
-#else
-        return static_cast<u8*>(w.read_file(name));
+        if(data)w.practice_script_sizes[data]=size;
 #endif
+        return data;
     }
     AnmFile* load_animation(u32 slot,const char* name) override{
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
@@ -213,7 +214,7 @@ struct Scene final:EnemySceneEnvironment {
     void delete_lasers() override{w.actors.lasers->schedule_deletion();}
 };
 }
-bool World::create_enemies(){Resources env(*this);return EnemyManager::create(reinterpret_cast<const char*>(state.current_stage->resources[3]),env)!=nullptr;}
+bool World::create_enemies(){Resources env(*this);return EnemyManager::create(state.current_stage->resources.enemy_script,env)!=nullptr;}
 void World::destroy_enemies(EnemyManager* p){Resources env(*this);p->shutdown(env);std::free(p);}
 void World::clear_enemies(bool all){if(all){Resources env(*this);actors.enemies->clear_all(env);}else{Enemies env(*this);actors.enemies->clear_enemies(env);}}
 i32 World::update_enemies(){Enemies env(*this);return actors.enemies->update(env);}

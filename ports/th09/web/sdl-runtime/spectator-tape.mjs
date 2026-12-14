@@ -4,7 +4,7 @@ const isBegin = packet => packet.length===74||packet.length===102;
 export class SpectatorTape {
   constructor() { this.frame=0;this.round=0;this.ended=false;this.started=false;this.packets=[];this.head=0;this.frontier=0;this.bytes=0;this.begins=0;this.matches=[];this.current=null; }
   begin(frame) {
-    if(frame<this.frame || (this.started&&!this.ended))throw Error('TH09 新局缺少上一局结束或起点回退');
+    if(frame<this.frame || (this.started&&!this.ended&&frame!==this.frame))throw Error('TH09 新局缺少上一局结束或起点回退');
     this.frame=frame;this.round=0;this.started=true;this.ended=false;
   }
   input(frame) {
@@ -26,6 +26,7 @@ export class SpectatorTape {
     const saved=packet.slice(),frame=new DataView(saved.buffer).getUint32(8,true);
     if(isBegin(saved)) {
       const previous=this.matches.at(-1);
+      if(previous)previous.ended=true;
       this.matches.push({index:this.packets.length,packet:saved,frame,offset:previous?previous.offset+previous.length:0,length:0,ended:false,rounds:[]});
       ++this.begins;
     } else {

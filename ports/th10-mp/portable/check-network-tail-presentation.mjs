@@ -1,3 +1,4 @@
+import {commonInclude} from './common-root.mjs';
 import {isSourceDependency,sourceDependencyTool} from '../../../tools/build/source-dependencies.mjs';
 import {parseMakeDependencies} from './make-dependencies.mjs';
 import {execFileSync} from 'node:child_process';
@@ -27,7 +28,7 @@ const out=resolve(root,args[1]);
 mkdirSync(dirname(out),{recursive:true});
 mkdirSync(out); // Preserve failed and successful runs; every invocation is fresh.
 const metadataPath=resolve(out,'build.json');
-const flags=['--target=wasm32-wasip1','-O2','-std=c++17','-Wall','-Wextra','-Werror',
+const flags=['--target=wasm32-wasip1','-O2','-std=c++17','-I'+commonInclude,'-Wall','-Wextra','-Werror',
     '-DTH_NATIVE_PLATFORM=1','-fno-exceptions','-fno-rtti','-ffp-contract=off','-fno-strict-aliasing',
     '-I'+resolve(root,'web/cpp/game')];
 if(sanitized)flags.push('-fsanitize=undefined','-fsanitize-trap=undefined');

@@ -17,8 +17,6 @@ import { playerUsesGameInput } from '../../models/player-mode';
 import { TouchHelp } from './TouchHelp';
 import { TitleNetworkOverlay } from './TitleNetworkOverlay';
 import { NetplayConnectionWindow } from '../NetplayConnectionWindow';
-import { NetplayCalibrationReport } from '../NetplayCalibrationReport';
-import { RuntimeDiagnostics, type NetplayDiagnosticLines } from './RuntimeDiagnostics';
 import { TransferPanel } from './TransferPanel';
 import { FullscreenTransient } from '../FullscreenTransient';
 import { TouchControlPreview } from '../settings/TouchControlPreview';
@@ -76,8 +74,7 @@ export function PlayerControls({
   const transferPanel = <TransferPanel model={session.transfer} onSkipInstall={skipInstall && (() => skipInstall().catch(session.reportError))}
     onCancelInstall={installingForRoom && activeInstall ? () => session.downloads.cancelJob(activeInstall) : undefined}
     preparingRoom={!!installingForRoom} inRoom={inRoom}/>;
-  const settings = session.getActiveSettings() ?? selected,
-    diagnostics = session.getDiagnostics();
+  const settings = session.getActiveSettings() ?? selected;
   const gameplay = session.getGameplayNetwork();
   const network = useSyncExternalStore(
     gameplay?.subscribe ?? noopSubscribe,
@@ -123,14 +120,18 @@ export function PlayerControls({
       (state.activity > 0 || room.launchBusy || (runtime?.launched && runtime.runtimeVariant !== 'multiplayer'))));
   const loadingStatus = state.roomLaunchStage === 'path' ? 'multiplayer.connection'
     : room.checkBusy ? 'multiplayer.checkingGame' : room.spectatorRequested ? 'room.loadingSpectator' : 'player.loading';
-  const netplay = network?.diagnostics as NetplayDiagnosticLines | undefined;
   const th09Information = state.runtime?.launched === true && (room.product === 'th075mp' || room.product === 'th09mp' || room.product === 'th19mp') && !state.replayViewer;
   const cooperativeSpectator =
     state.runtime?.launched === true &&
     state.runtime.spectator === true &&
     state.runtime.game !== 'th09' &&
     !state.replayViewer;
-  const informationColumn = th09Information || cooperativeSpectator;
+  const runtimeHud = useSyncExternalStore(
+    session.room.quickChat.subscribe,
+    () => session.room.quickChat.getSnapshot().context?.runtimeHud === true,
+    () => false,
+  );
+  const informationColumn = th09Information || cooperativeSpectator || runtimeHud;
   useLayoutEffect(() => {
     const player = document.getElementById('player');
     if (!player) return;
@@ -190,7 +191,7 @@ export function PlayerControls({
       )}
       <PlayerInformationColumn
         enabled={informationColumn}
-        className={th09Information ? 'th09-player-information' : undefined}
+        className={runtimeHud ? 'opposite-room-chat' : th09Information ? 'th09-player-information' : undefined}
       >
         {cooperativeSpectator && !roomWorkspace && <SpectatorPlayback session={session} score={th075Score?.wins}
           minutes={th075Score?.minutes} names={names} compact={compactSpectator}/>}
@@ -210,15 +211,8 @@ export function PlayerControls({
               spectators={Math.max(room.room?.spectatorCount ?? 0, room.room?.spectators?.length ?? 0)}
             />
           ) : null)}
-        {diagnostics && !replayWorkspace && (
-          <RuntimeDiagnostics model={diagnostics} netplay={netplay} playbackControls={!!spectatorTimeline}>
-            <NetplayCalibrationReport
-              model={session.calibration}
-              currentNetwork={() => gameplay?.getSnapshot().diagnostics.runtimeNetplayQualityDiag ?? ''}
-            />
-          </RuntimeDiagnostics>
-        )}
-        <NetplayPlayerStatus visible={network?.playerStatusVisible === true} rows={network?.playerStatus ?? []} />
+        {/* Legacy browser HUD for runtimes without game-owned room UI. */}
+        {network?.playerStatusVisible && !runtimeHud && <NetplayPlayerStatus visible={network?.playerStatusVisible === true} rows={network?.playerStatus ?? []} />}
       </PlayerInformationColumn>
       {needsLoadingCover && <LoadingCover assetUrl={path => new URL(path, session.baseUrl).href}
         status={t(loadingStatus)} context={settings?.multiplayer || state.roomLaunchStage ? 'multiplayer' : 'solo'}/>}
@@ -309,6 +303,7 @@ function GameplayControls({ session, roomWorkspace, hideBomb }: { session: Brows
   const settings = session.getActiveSettings()!,
     latestT = useRef(t);
   latestT.current = t;
+  const legacyTouch = !!(state.runtime?.launched || state.runtime?.roomPreview) && !state.runtime.nativeTouch;
   const [input, setInput] = useState<PlayerTouch | null>(null);
   const touch = useSyncExternalStore(
     input?.subscribe ?? noopSubscribe,
@@ -320,7 +315,7 @@ function GameplayControls({ session, roomWorkspace, hideBomb }: { session: Brows
   const wheel = touchMovementUsesJoystick(settings.options.touchMovementMode);
   const product = PRODUCT_GAMES[settings.gameId];
   const pc98Direct = ['th01', 'th02', 'th03', 'th04'].includes(settings.gameId);
-  const inlineTouchGame = roomWorkspace && enabled && state.runtime?.launched === true &&
+  const inlineTouchGame = legacyTouch && roomWorkspace && enabled && state.runtime?.launched === true &&
     (pc98Direct || settings.gameId === 'th09' && !state.th09NetworkOverlayOpen) ? settings.gameId : null;
   useLayoutEffect(() => {
     const player = document.getElementById('player'), frame = document.getElementById('gameFrame');
@@ -374,19 +369,21 @@ function GameplayControls({ session, roomWorkspace, hideBomb }: { session: Brows
   useLayoutEffect(() => {
     const player = document.getElementById('player');
     const binding = bindPlayerInput({
+      legacyTouch,
       session,
       document,
       window,
       translate: (key, params) => latestT.current(key, params),
     });
-    setInput(binding.touch);
-    const unbindRelayout = session.bindPlayerRelayout(binding.relayoutAfterOrientation);
+    setInput(binding.touch ?? null);
+    const unbindRelayout = binding.relayoutAfterOrientation && session.bindPlayerRelayout(binding.relayoutAfterOrientation);
     return () => {
-      unbindRelayout();
+      unbindRelayout?.();
       binding.dispose();
       player?.classList.remove('touch-layout-custom');
     };
-  }, [session]);
+  }, [session, legacyTouch]);
+  if (!legacyTouch) return null;
   return (
     <>
       <div className="touch-layout-safe-zone" id="touchLayoutSafeZone" aria-hidden="true" />
@@ -420,7 +417,9 @@ function PlayerUtilities({
   const spectating = session.getPlayerMode() === 'spectator';
   const inRoom = navigation.roomCode !== null;
   const fullscreen = session.isPlayerFullscreen();
-  const canReturnToRoom = state.runtime?.runtimeVariant === 'multiplayer' && state.runtime.roomReturnSupported;
+  const multiplayer = multiplayerConfigForProduct(settings.context.productId);
+  const canReturnToRoom = state.runtime?.runtimeVariant === 'multiplayer' &&
+    (state.runtime.roomReturnSupported || multiplayer?.gameOwnsRoomSocket === true);
   const portrait =
     (window.visualViewport?.height || window.innerHeight) > (window.visualViewport?.width || window.innerWidth);
   useLayoutEffect(() => {
@@ -437,6 +436,7 @@ function PlayerUtilities({
   return (
     <>
       <TouchHelp
+        deferMount={!state.bootTouchPreview}
         nativeControls={'touchActions' in PRODUCT_GAMES[settings.gameId]}
         th19Charge={settings.gameId === 'th19'}
         th01={settings.gameId === 'th01'}
@@ -451,7 +451,9 @@ function PlayerUtilities({
           new URLSearchParams(location.search).get('iosHelpPreview') === '1'
         }
       />
-      <nav className="touch-utility-row" aria-label={t('touch.tools')}>
+      <nav className="touch-utility-row" aria-label={t('touch.tools')}
+        hidden={!!state.runtime?.nativeTouch && state.runtime.touchPanelOpen}
+        data-zoom={settings.options.magnifierEnabled || undefined}>
         {canExitPlayback && state.runtime?.launched && (
           <UiButton
             variant="unstyled"
@@ -512,7 +514,7 @@ function PlayerUtilities({
           <small>{t('player.rotate')}</small>
           <OrientationIcon />
         </UiButton>
-        <UiButton
+        {!!(state.runtime?.launched || state.runtime?.roomPreview) && !state.runtime.nativeTouch && <UiButton
           variant="unstyled"
           className="game-zoom-toggle"
           id="gameZoomToggle"
@@ -523,8 +525,8 @@ function PlayerUtilities({
         >
           <strong>{t('action.reset')}</strong>
           <small id="gameZoomScale">100%</small>
-        </UiButton>
-        {!roomWorkspace && state.runtime?.ready && (
+        </UiButton>}
+        {!roomWorkspace && state.runtime?.ready && !state.runtime.nativeTouch && (
           <GameSettingsPopover model={session.settings}
             exit={state.runtime.launched && !state.replayViewer && !spectating
               ? {label: t(inRoom ? canReturnToRoom ? 'netplay.return' : 'player.leaveRoom' : 'player.exitGame'),

@@ -1,0 +1,831 @@
+{
+  "date": "2026-12-01",
+  "mainAtImplementation": "20b8d4be26bf7c0233281de85083bb053170947d",
+  "mainAfterAlignment": "01c44403ee81190cf7848e137d893a81dcf5cc05",
+  "scope": "Native RTC teardown after the application stops consuming a bounded SDK receive queue. Game logic and Web sources are unchanged.",
+  "sourceSha256": {
+    "common/src/netplay/NativePeerTransport.cpp": "75eb1d4bf44b341e2049394c8f74e747e1bd6a347b57e7163a30d5ca6817028c",
+    "common/tests/native-peer-test.cpp": "2ea8ae7d09560b280509d67e1fa0ba9e0a2f23cb663e9750ace349f8a4fc9ae6",
+    "common/tests/CMakeLists.txt": "1f8897dc729ee87f1b9130b4006057712030b6fe34749f0fee6b7c660c904eaf"
+  },
+  "beforeWindows": {
+    "timedOut": true,
+    "diagnosticWaitSeconds": 8,
+    "executableSha256": "d5a6c07fd8635dce768281c846a141994c501eaeebc7748598d594e33877be7b",
+    "output": "unread fixture sent=4096 buffered=0\n"
+  },
+  "beforeRealRoom": {
+    "resultsIdleSeconds": 110,
+    "playerDiagnosticWaitSeconds": 35,
+    "normalPlayerExitProven": false,
+    "capturedStacks": {
+      "application": [
+        "NativeRoomTransport::~NativeRoomTransport",
+        "th14_room_return",
+        "desktop::leave_room",
+        "SDL_main"
+      ],
+      "retirementWorker": [
+        "NativePeerTransport::~NativePeerTransport",
+        "rtc::PeerConnection::~PeerConnection",
+        "PeerConnection::closeTransports",
+        "Transport::onRecv"
+      ],
+      "receiveWorker": [
+        "Queue<message_ptr>::push",
+        "DataChannel::incoming",
+        "PeerConnection::forwardMessage",
+        "Transport::recv"
+      ]
+    }
+  },
+  "fix": "Close both data channels, consume unread SDK messages to release an in-flight receive callback, then close the peer connection. No peer mutex is held across SDK calls.",
+  "windowsRepeatedRegressions": {
+    "eagler_common_native_peer_test": {
+      "executableSha256": "ea50399a4c789a99f388c4d22eca142d5d8e0cda6ba738bc4bcda46dc65a8cc5",
+      "runs": [
+        {
+          "run": 1,
+          "exitCode": 0,
+          "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.459\n"
+        },
+        {
+          "run": 2,
+          "exitCode": 0,
+          "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.293\n"
+        },
+        {
+          "run": 3,
+          "exitCode": 0,
+          "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.282\n"
+        },
+        {
+          "run": 4,
+          "exitCode": 0,
+          "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.308\n"
+        },
+        {
+          "run": 5,
+          "exitCode": 0,
+          "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.336\n"
+        },
+        {
+          "run": 6,
+          "exitCode": 0,
+          "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.479\n"
+        },
+        {
+          "run": 7,
+          "exitCode": 0,
+          "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.486\n"
+        },
+        {
+          "run": 8,
+          "exitCode": 0,
+          "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.374\n"
+        },
+        {
+          "run": 9,
+          "exitCode": 0,
+          "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.414\n"
+        },
+        {
+          "run": 10,
+          "exitCode": 0,
+          "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.390\n"
+        },
+        {
+          "run": 11,
+          "exitCode": 0,
+          "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.246\n"
+        },
+        {
+          "run": 12,
+          "exitCode": 0,
+          "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.527\n"
+        },
+        {
+          "run": 13,
+          "exitCode": 0,
+          "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.287\n"
+        },
+        {
+          "run": 14,
+          "exitCode": 0,
+          "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.320\n"
+        },
+        {
+          "run": 15,
+          "exitCode": 0,
+          "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.331\n"
+        },
+        {
+          "run": 16,
+          "exitCode": 0,
+          "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.313\n"
+        },
+        {
+          "run": 17,
+          "exitCode": 0,
+          "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.328\n"
+        },
+        {
+          "run": 18,
+          "exitCode": 0,
+          "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.306\n"
+        },
+        {
+          "run": 19,
+          "exitCode": 0,
+          "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.261\n"
+        },
+        {
+          "run": 20,
+          "exitCode": 0,
+          "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.350\n"
+        },
+        {
+          "run": 21,
+          "exitCode": 0,
+          "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.322\n"
+        },
+        {
+          "run": 22,
+          "exitCode": 0,
+          "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.720\n"
+        },
+        {
+          "run": 23,
+          "exitCode": 0,
+          "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.375\n"
+        },
+        {
+          "run": 24,
+          "exitCode": 0,
+          "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.178\n"
+        },
+        {
+          "run": 25,
+          "exitCode": 0,
+          "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.324\n"
+        },
+        {
+          "run": 26,
+          "exitCode": 0,
+          "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.325\n"
+        },
+        {
+          "run": 27,
+          "exitCode": 0,
+          "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.325\n"
+        },
+        {
+          "run": 28,
+          "exitCode": 0,
+          "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.325\n"
+        },
+        {
+          "run": 29,
+          "exitCode": 0,
+          "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.528\n"
+        },
+        {
+          "run": 30,
+          "exitCode": 0,
+          "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=1.393\n"
+        }
+      ]
+    },
+    "eagler_common_native_stage_transport_test": {
+      "executableSha256": "77574f8a36e2a8cc6398b91c6600ba2f145f08a5541e76b319f60d1b0c0bd11c",
+      "runs": [
+        {
+          "run": 1,
+          "exitCode": 0,
+          "output": "close frames=32 replay_bytes=2097169 close_ms=1054.065\nrelease frames=32 replay_bytes=2097169 close_ms=994.322\ncancel close_ms=0.218\n"
+        },
+        {
+          "run": 2,
+          "exitCode": 0,
+          "output": "close frames=32 replay_bytes=2097169 close_ms=1001.567\nrelease frames=32 replay_bytes=2097169 close_ms=1007.287\ncancel close_ms=0.226\n"
+        },
+        {
+          "run": 3,
+          "exitCode": 0,
+          "output": "close frames=32 replay_bytes=2097169 close_ms=1007.240\nrelease frames=32 replay_bytes=2097169 close_ms=993.445\ncancel close_ms=0.188\n"
+        },
+        {
+          "run": 4,
+          "exitCode": 0,
+          "output": "close frames=32 replay_bytes=2097169 close_ms=1012.130\nrelease frames=32 replay_bytes=2097169 close_ms=1038.144\ncancel close_ms=0.412\n"
+        },
+        {
+          "run": 5,
+          "exitCode": 0,
+          "output": "close frames=32 replay_bytes=2097169 close_ms=997.799\nrelease frames=32 replay_bytes=2097169 close_ms=1068.309\ncancel close_ms=0.244\n"
+        },
+        {
+          "run": 6,
+          "exitCode": 0,
+          "output": "close frames=32 replay_bytes=2097169 close_ms=1013.872\nrelease frames=32 replay_bytes=2097169 close_ms=998.503\ncancel close_ms=0.284\n"
+        },
+        {
+          "run": 7,
+          "exitCode": 0,
+          "output": "close frames=32 replay_bytes=2097169 close_ms=990.964\nrelease frames=32 replay_bytes=2097169 close_ms=1054.248\ncancel close_ms=0.178\n"
+        },
+        {
+          "run": 8,
+          "exitCode": 0,
+          "output": "close frames=32 replay_bytes=2097169 close_ms=998.015\nrelease frames=32 replay_bytes=2097169 close_ms=993.922\ncancel close_ms=0.184\n"
+        },
+        {
+          "run": 9,
+          "exitCode": 0,
+          "output": "close frames=32 replay_bytes=2097169 close_ms=1008.855\nrelease frames=32 replay_bytes=2097169 close_ms=991.490\ncancel close_ms=0.372\n"
+        },
+        {
+          "run": 10,
+          "exitCode": 0,
+          "output": "close frames=32 replay_bytes=2097169 close_ms=1008.074\nrelease frames=32 replay_bytes=2097169 close_ms=992.679\ncancel close_ms=0.177\n"
+        },
+        {
+          "run": 11,
+          "exitCode": 0,
+          "output": "close frames=32 replay_bytes=2097169 close_ms=1007.049\nrelease frames=32 replay_bytes=2097169 close_ms=991.748\ncancel close_ms=0.229\n"
+        },
+        {
+          "run": 12,
+          "exitCode": 0,
+          "output": "close frames=32 replay_bytes=2097169 close_ms=994.944\nrelease frames=32 replay_bytes=2097169 close_ms=1040.555\ncancel close_ms=0.209\n"
+        },
+        {
+          "run": 13,
+          "exitCode": 0,
+          "output": "close frames=32 replay_bytes=2097169 close_ms=1009.927\nrelease frames=32 replay_bytes=2097169 close_ms=996.501\ncancel close_ms=0.212\n"
+        },
+        {
+          "run": 14,
+          "exitCode": 0,
+          "output": "close frames=32 replay_bytes=2097169 close_ms=1017.964\nrelease frames=32 replay_bytes=2097169 close_ms=1023.272\ncancel close_ms=0.211\n"
+        },
+        {
+          "run": 15,
+          "exitCode": 0,
+          "output": "close frames=32 replay_bytes=2097169 close_ms=992.275\nrelease frames=32 replay_bytes=2097169 close_ms=994.580\ncancel close_ms=0.187\n"
+        },
+        {
+          "run": 16,
+          "exitCode": 0,
+          "output": "close frames=32 replay_bytes=2097169 close_ms=1040.190\nrelease frames=32 replay_bytes=2097169 close_ms=992.608\ncancel close_ms=0.202\n"
+        },
+        {
+          "run": 17,
+          "exitCode": 0,
+          "output": "close frames=32 replay_bytes=2097169 close_ms=1009.323\nrelease frames=32 replay_bytes=2097169 close_ms=993.173\ncancel close_ms=0.168\n"
+        },
+        {
+          "run": 18,
+          "exitCode": 0,
+          "output": "close frames=32 replay_bytes=2097169 close_ms=994.522\nrelease frames=32 replay_bytes=2097169 close_ms=1040.397\ncancel close_ms=0.180\n"
+        },
+        {
+          "run": 19,
+          "exitCode": 0,
+          "output": "close frames=32 replay_bytes=2097169 close_ms=992.978\nrelease frames=32 replay_bytes=2097169 close_ms=1001.553\ncancel close_ms=0.215\n"
+        },
+        {
+          "run": 20,
+          "exitCode": 0,
+          "output": "close frames=32 replay_bytes=2097169 close_ms=1020.755\nrelease frames=32 replay_bytes=2097169 close_ms=995.564\ncancel close_ms=0.202\n"
+        },
+        {
+          "run": 21,
+          "exitCode": 0,
+          "output": "close frames=32 replay_bytes=2097169 close_ms=994.112\nrelease frames=32 replay_bytes=2097169 close_ms=1046.072\ncancel close_ms=0.218\n"
+        },
+        {
+          "run": 22,
+          "exitCode": 0,
+          "output": "close frames=32 replay_bytes=2097169 close_ms=1041.767\nrelease frames=32 replay_bytes=2097169 close_ms=993.199\ncancel close_ms=0.222\n"
+        },
+        {
+          "run": 23,
+          "exitCode": 0,
+          "output": "close frames=32 replay_bytes=2097169 close_ms=994.231\nrelease frames=32 replay_bytes=2097169 close_ms=1027.358\ncancel close_ms=0.253\n"
+        },
+        {
+          "run": 24,
+          "exitCode": 0,
+          "output": "close frames=32 replay_bytes=2097169 close_ms=994.959\nrelease frames=32 replay_bytes=2097169 close_ms=991.346\ncancel close_ms=0.337\n"
+        },
+        {
+          "run": 25,
+          "exitCode": 0,
+          "output": "close frames=32 replay_bytes=2097169 close_ms=996.505\nrelease frames=32 replay_bytes=2097169 close_ms=1039.187\ncancel close_ms=0.317\n"
+        },
+        {
+          "run": 26,
+          "exitCode": 0,
+          "output": "close frames=32 replay_bytes=2097169 close_ms=995.971\nrelease frames=32 replay_bytes=2097169 close_ms=997.819\ncancel close_ms=0.194\n"
+        },
+        {
+          "run": 27,
+          "exitCode": 0,
+          "output": "close frames=32 replay_bytes=2097169 close_ms=1015.955\nrelease frames=32 replay_bytes=2097169 close_ms=1006.965\ncancel close_ms=0.187\n"
+        },
+        {
+          "run": 28,
+          "exitCode": 0,
+          "output": "close frames=32 replay_bytes=2097169 close_ms=988.588\nrelease frames=32 replay_bytes=2097169 close_ms=1069.750\ncancel close_ms=0.188\n"
+        },
+        {
+          "run": 29,
+          "exitCode": 0,
+          "output": "close frames=32 replay_bytes=2097169 close_ms=993.121\nrelease frames=32 replay_bytes=2097169 close_ms=995.327\ncancel close_ms=0.226\n"
+        },
+        {
+          "run": 30,
+          "exitCode": 0,
+          "output": "close frames=32 replay_bytes=2097169 close_ms=999.668\nrelease frames=32 replay_bytes=2097169 close_ms=1015.842\ncancel close_ms=0.186\n"
+        }
+      ]
+    }
+  },
+  "windowsX86Regression": {
+    "architecture": "x86",
+    "scope": "Regression of an architecture still used by native callers; no performance comparison",
+    "executableSha256": "acc2e3174a5c172ef7d325cb2498230212c8e71593aff3d0196dacaf8ec9cafa",
+    "runs": [
+      {
+        "run": 1,
+        "exitCode": 0,
+        "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.495\n"
+      },
+      {
+        "run": 2,
+        "exitCode": 0,
+        "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.447\n"
+      },
+      {
+        "run": 3,
+        "exitCode": 0,
+        "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.665\n"
+      },
+      {
+        "run": 4,
+        "exitCode": 0,
+        "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.637\n"
+      },
+      {
+        "run": 5,
+        "exitCode": 0,
+        "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.488\n"
+      }
+    ]
+  },
+  "linuxRegression": {
+    "platform": "Linux x64",
+    "packages": {
+      "libssl3t64_3.5.9-1~deb13u1_amd64.deb": "ffefb9af363e0e4592251b2533eb06453c8e470f7772e40263c4b2129251a6d5",
+      "libssl-dev_3.5.9-1~deb13u1_amd64.deb": "9988be213bb31bb87b07a61e6e201b1b570b500a607e4449725442add3a4d3e8"
+    },
+    "sdkSourceTarSha256": "e1fc7f56ef6c5dc63df46342773ac4105efd7b671952a7ac2acecf650d67ee1b",
+    "sourceSha256": "75eb1d4bf44b341e2049394c8f74e747e1bd6a347b57e7163a30d5ca6817028c",
+    "fixtureSha256": "2ea8ae7d09560b280509d67e1fa0ba9e0a2f23cb663e9750ace349f8a4fc9ae6",
+    "cases": [
+      {
+        "name": "before",
+        "timedOut": true,
+        "diagnosticWaitSeconds": 8,
+        "executableSha256": "0ef30db3fa4f146c43854f35bb83925082c1416ae28a91e1a3b0aa0c76357964",
+        "output": "unread fixture sent=4096 buffered=0\n"
+      },
+      {
+        "name": "after",
+        "run": 1,
+        "exitCode": 0,
+        "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=1.009\n",
+        "executableSha256": "33f8e2cdde0ff7e04838f599b384884edb5b38e648d934b5e86ea0c1c3f6ded7"
+      },
+      {
+        "name": "after",
+        "run": 2,
+        "exitCode": 0,
+        "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=1.706\n",
+        "executableSha256": "33f8e2cdde0ff7e04838f599b384884edb5b38e648d934b5e86ea0c1c3f6ded7"
+      },
+      {
+        "name": "after",
+        "run": 3,
+        "exitCode": 0,
+        "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.770\n",
+        "executableSha256": "33f8e2cdde0ff7e04838f599b384884edb5b38e648d934b5e86ea0c1c3f6ded7"
+      },
+      {
+        "name": "after",
+        "run": 4,
+        "exitCode": 0,
+        "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=0.463\n",
+        "executableSha256": "33f8e2cdde0ff7e04838f599b384884edb5b38e648d934b5e86ea0c1c3f6ded7"
+      },
+      {
+        "name": "after",
+        "run": 5,
+        "exitCode": 0,
+        "output": "unread fixture sent=4096 buffered=0\nunread fixture destroyed_ms=2.251\n",
+        "executableSha256": "33f8e2cdde0ff7e04838f599b384884edb5b38e648d934b5e86ea0c1c3f6ded7"
+      }
+    ]
+  },
+  "nativeBuilds": [
+    {
+      "game": "th09",
+      "exitCode": 0,
+      "target": "th09/th09.exe",
+      "executableSha256": "03190c0ebb1f9c3a5d2a468d0d506c05e7c0f3585a19b6f628ebf34b9f491a32"
+    },
+    {
+      "game": "th08-mp",
+      "exitCode": 0,
+      "target": "th08-mp.exe",
+      "executableSha256": "a4fa8626fb73d169596012af0d78745c2a3b463b74ec9e0f2313ff563d30677a"
+    },
+    {
+      "game": "th10-mp",
+      "exitCode": 0,
+      "target": "th10-mp.exe",
+      "executableSha256": "99aa195f0a9675377ec1e57796a9a470f15f67c68fd5a8097df9c17a4458b93b"
+    },
+    {
+      "game": "th11-mp",
+      "exitCode": 0,
+      "target": "th11-mp.exe",
+      "executableSha256": "e6740ce21e8a788715bc32b61fddac7b19c4ebcf29741aab274a185607baa1d2"
+    },
+    {
+      "game": "th12-mp",
+      "exitCode": 0,
+      "target": "touhou12.exe",
+      "executableSha256": "c21c4e0963c56820a71e9c79796af05e99a5febc420586ab2da49ac410fe6896"
+    },
+    {
+      "game": "th13-mp",
+      "exitCode": 0,
+      "target": "th13-mp.exe",
+      "executableSha256": "157f82465ccb6f8e720500a82fee3dabdb5181413d8ed1d7bbc2514d002f8524"
+    },
+    {
+      "game": "th14-mp",
+      "exitCode": 0,
+      "target": "th14-mp.exe",
+      "executableSha256": "9cc5b2cf460ad21972f74216267ccc8510e77ea1621ce4ae4f76d811ee7a6a03"
+    },
+    {
+      "game": "th15-mp",
+      "exitCode": 0,
+      "target": "th15-mp.exe",
+      "executableSha256": "9d9b799fec3c6c266e7591b43f36ff1b2dac7b3367a4a04f3f4fc5f5ba80b80d"
+    },
+    {
+      "game": "th17-mp",
+      "exitCode": 0,
+      "target": "th17-mp.exe",
+      "executableSha256": "e2ad09b9d9d7ade91f55fbab5c90d6833b4933e704ffe373492fd4cd6a158bb2"
+    }
+  ],
+  "realRoomsAfterFix": {
+    "naturalEnding": {
+      "mode": "natural",
+      "exeSha256": "9cc5b2cf460ad21972f74216267ccc8510e77ea1621ce4ae4f76d811ee7a6a03",
+      "session": 1,
+      "seed": 3301,
+      "route": "Local native WebRTC",
+      "input": "No interactive input; natural idle-player gameover",
+      "players": [
+        2040,
+        2040
+      ],
+      "viewerAtJoin": {
+        "version": 1,
+        "run": "s7eab438a7d768033_ab9651be",
+        "revision": 1,
+        "min": 0,
+        "position": 1247,
+        "received": 2017,
+        "edge": 1927,
+        "target": 1882,
+        "paused": false,
+        "seeking": true,
+        "following": false,
+        "ended": false,
+        "nodes": [
+          {
+            "id": 1,
+            "kind": "stage",
+            "frame": 0,
+            "stage": 1,
+            "bossSlots": 0
+          }
+        ]
+      },
+      "terminalView": {
+        "version": 1,
+        "run": "s7eab438a7d768033_ab9651be",
+        "revision": 5,
+        "min": 0,
+        "position": 2079,
+        "received": 2079,
+        "edge": 2079,
+        "target": 1882,
+        "paused": false,
+        "seeking": false,
+        "following": true,
+        "ended": true,
+        "nodes": [
+          {
+            "id": 1,
+            "kind": "stage",
+            "frame": 0,
+            "stage": 1,
+            "bossSlots": 0
+          }
+        ]
+      },
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "recordings": [
+        {
+          "seat": 0,
+          "bytes": 49976,
+          "frames": 2079,
+          "sha256": "39e718ed0831c16dce7073e7f9b06f1ba6be2a3e98a00e49c2fd3391ad01f351"
+        },
+        {
+          "seat": 1,
+          "bytes": 49976,
+          "frames": 2079,
+          "sha256": "7177dd4974200fe1d17977aa6c5b6d94e68820b93c92b5b732691da0c3df3805"
+        }
+      ],
+      "quitTrigger": "CTRL_C_EVENT in each process-owned hidden console, translated by SDL to SDL_EVENT_QUIT",
+      "noVsync": [
+        {
+          "name": "game-0",
+          "egl": "0",
+          "sdl": "0"
+        },
+        {
+          "name": "game-1",
+          "egl": "0",
+          "sdl": "0"
+        },
+        {
+          "name": "game-2",
+          "egl": "0",
+          "sdl": "0"
+        }
+      ],
+      "quitMilliseconds": {
+        "game-0": 356.635300000009,
+        "game-1": 398.7057000000059,
+        "game-2": 560.2799999999988
+      }
+    },
+    "activePeerExit": {
+      "mode": "active-peer-exit",
+      "exeSha256": "9cc5b2cf460ad21972f74216267ccc8510e77ea1621ce4ae4f76d811ee7a6a03",
+      "session": 1,
+      "seed": 3301,
+      "route": "Local native WebRTC",
+      "playerFrontiersBeforeQuit": [
+        120,
+        120
+      ],
+      "hostReturnedToTitle": true,
+      "exitCodes": [
+        0,
+        0
+      ],
+      "recordings": [
+        {
+          "seat": 0,
+          "bytes": 3056,
+          "frames": 124,
+          "sha256": "3b575f09f5aca06310bc7b338c22655e299af4c94ab0033fcf978d1c6b75a4c7"
+        },
+        {
+          "seat": 1,
+          "bytes": 3080,
+          "frames": 125,
+          "sha256": "5d3d5f9dbd847b6968fa8125016ba7bf3476de3da40b5f0515ca541dda8bd498"
+        }
+      ],
+      "quitTrigger": "CTRL_C_EVENT in each process-owned hidden console, translated by SDL to SDL_EVENT_QUIT",
+      "noVsync": [
+        {
+          "name": "game-0",
+          "egl": "0",
+          "sdl": "0"
+        },
+        {
+          "name": "game-1",
+          "egl": "0",
+          "sdl": "0"
+        }
+      ],
+      "quitMilliseconds": {
+        "game-0": 375.9544999999998,
+        "game-1": 325.3839000000007
+      }
+    },
+    "idleResults": {
+      "mode": "idle-results",
+      "idleSeconds": 110,
+      "exeSha256": "9cc5b2cf460ad21972f74216267ccc8510e77ea1621ce4ae4f76d811ee7a6a03",
+      "session": 1,
+      "seed": 3301,
+      "route": "Local native WebRTC",
+      "input": "No interactive input; natural idle-player gameover",
+      "players": [
+        2040,
+        2040
+      ],
+      "viewerAtJoin": {
+        "version": 1,
+        "run": "s156aa4248325bed9_ab9651be",
+        "revision": 1,
+        "min": 0,
+        "position": 841,
+        "received": 2079,
+        "edge": 2079,
+        "target": 2079,
+        "paused": false,
+        "seeking": true,
+        "following": false,
+        "ended": true,
+        "nodes": [
+          {
+            "id": 1,
+            "kind": "stage",
+            "frame": 0,
+            "stage": 1,
+            "bossSlots": 0
+          }
+        ]
+      },
+      "terminalView": {
+        "version": 1,
+        "run": "s156aa4248325bed9_ab9651be",
+        "revision": 2,
+        "min": 0,
+        "position": 2079,
+        "received": 2079,
+        "edge": 2079,
+        "target": 2079,
+        "paused": false,
+        "seeking": false,
+        "following": true,
+        "ended": true,
+        "nodes": [
+          {
+            "id": 1,
+            "kind": "stage",
+            "frame": 0,
+            "stage": 1,
+            "bossSlots": 0
+          }
+        ]
+      },
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "recordings": [
+        {
+          "seat": 0,
+          "bytes": 49976,
+          "frames": 2079,
+          "sha256": "39e718ed0831c16dce7073e7f9b06f1ba6be2a3e98a00e49c2fd3391ad01f351"
+        },
+        {
+          "seat": 1,
+          "bytes": 49976,
+          "frames": 2079,
+          "sha256": "7177dd4974200fe1d17977aa6c5b6d94e68820b93c92b5b732691da0c3df3805"
+        }
+      ],
+      "quitTrigger": "CTRL_C_EVENT in each process-owned hidden console, translated by SDL to SDL_EVENT_QUIT",
+      "noVsync": [
+        {
+          "name": "game-0",
+          "egl": "0",
+          "sdl": "0"
+        },
+        {
+          "name": "game-1",
+          "egl": "0",
+          "sdl": "0"
+        },
+        {
+          "name": "game-2",
+          "egl": "0",
+          "sdl": "0"
+        }
+      ],
+      "quitMilliseconds": {
+        "game-0": 409.8323000000091,
+        "game-1": 384.9935000000114,
+        "game-2": 368.71020000000135
+      }
+    },
+    "naturalFrameTiming": {
+      "0": {
+        "activeSamples": 2077,
+        "otherSamples": 231,
+        "slowSamples": 0,
+        "p99Ms": 2.4122,
+        "maxMs": 6.7956,
+        "longestConsecutiveSlow": 0,
+        "csvSha256": "3fe075698aae98af2dc8ef038e5d36383ca466b5d9ada82cdfefc62e473fcd0e"
+      },
+      "1": {
+        "activeSamples": 2078,
+        "otherSamples": 245,
+        "slowSamples": 0,
+        "p99Ms": 2.829,
+        "maxMs": 7.7191,
+        "longestConsecutiveSlow": 0,
+        "csvSha256": "4dec144794e2bfc86563fecb518474b968f8c540db6530fb5b271ad2cb19c138"
+      },
+      "2": {
+        "activeSamples": 196,
+        "otherSamples": 108,
+        "slowSamples": 0,
+        "p99Ms": 1.5788,
+        "maxMs": 1.704,
+        "longestConsecutiveSlow": 0,
+        "csvSha256": "357b0d2279f830eccb75b76f1b0fd6c3190f27cf28030388dad3d64e435efa54"
+      }
+    }
+  },
+  "frameTimingScope": "Windows SDL window backend, hidden console startup. Game-window visibility was not separately recorded; these room timings do not certify physical-display performance.",
+  "runtimeDependencyFinding": {
+    "initialFixtureExitCode": "0xc000007b",
+    "cause": "Ambient DLL search resolved x64 OpenSSL DLLs for a 32-bit test executable.",
+    "ambientMachine": "AMD64",
+    "requiredMachine": "I386",
+    "correction": "Resolve runtime DLLs from the configured target OpenSSL directory; five native fixture runs then passed."
+  },
+  "focusedCTestLog": "Internal ctest changing into directory: <native-build>\nTest project <native-build>\n    Start  3: eagler-common.native-peer\n1/5 Test  #3: eagler-common.native-peer ..........................   Passed    0.73 sec\n    Start  4: eagler-common.native-stage-transport\n2/5 Test  #4: eagler-common.native-stage-transport ...............   Passed    2.12 sec\n    Start 12: eagler-common.spectator-stage\n3/5 Test #12: eagler-common.spectator-stage ......................   Passed    0.03 sec\n    Start 13: eagler-common.spectator-stage-publisher-boundary\n4/5 Test #13: eagler-common.spectator-stage-publisher-boundary ...   Passed    0.01 sec\n    Start 75: eagler-common.node.tests.pc98-spectator-stage\n5/5 Test #75: eagler-common.node.tests.pc98-spectator-stage ......   Passed    0.66 sec\n\n100% tests passed, 0 tests failed out of 5\n\nTotal Test time (real) =   3.56 sec\n",
+  "savedReplayRunsAfterFix": [
+    {
+      "seat": 0,
+      "exitCode": 0,
+      "executableSha256": "9cc5b2cf460ad21972f74216267ccc8510e77ea1621ce4ae4f76d811ee7a6a03",
+      "inputSha256": "39e718ed0831c16dce7073e7f9b06f1ba6be2a3e98a00e49c2fd3391ad01f351",
+      "inputUnchanged": true,
+      "expectedFrames": 2079,
+      "markers": [
+        "EGL minimum swap interval: 0",
+        "SDL GL swap interval: 0",
+        "TH14_ROOM_REPLAY_END frames=2079 stage=1"
+      ]
+    },
+    {
+      "seat": 1,
+      "exitCode": 0,
+      "executableSha256": "9cc5b2cf460ad21972f74216267ccc8510e77ea1621ce4ae4f76d811ee7a6a03",
+      "inputSha256": "7177dd4974200fe1d17977aa6c5b6d94e68820b93c92b5b732691da0c3df3805",
+      "inputUnchanged": true,
+      "expectedFrames": 2079,
+      "markers": [
+        "EGL minimum swap interval: 0",
+        "SDL GL swap interval: 0",
+        "TH14_ROOM_REPLAY_END frames=2079 stage=1"
+      ]
+    }
+  ],
+  "savedReplayComparisonAfterFix": {
+    "cursors": 2077,
+    "allFourEqual": true,
+    "traceSha256": "d94c3fb869eb7801d0a439b3ea99b3293b25697f7d58e6b66fd0bef81aa6997d"
+  },
+  "finalMainAlignment": {
+    "commit": "01c44403ee81190cf7848e137d893a81dcf5cc05",
+    "upstreamCommits": 7,
+    "nativeSourceChange": "ports/th11-mp/web/cpp/game/AnmRenderer.cpp",
+    "sourceSha256": "c7ea83124f9315fde70bd9a559b0e4af04839d97939de0b1e297fb5ba6af21b6",
+    "th11RebuiltExecutableSha256": "176bba915b14978447e47f38f487fff0e8e826c43411f7fb7ed9f04bbbc221e3",
+    "hudRegression": {
+      "hudBackgroundSamples": 8,
+      "drifted": 0,
+      "hudPanelIsolation": "PASS",
+      "scope": "Existing upstream CPU presentation fixtures; native executable rebuilt."
+    }
+  }
+}

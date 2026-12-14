@@ -1,4 +1,5 @@
 #include "BulletManager.hpp"
+#include "BitScan.hpp"
 namespace th17 {
 BulletManager::BulletManager(BulletManagerHost& h):slots(capacity),host(h){reset();}
 void BulletManager::reset(){
@@ -33,7 +34,7 @@ void BulletManager::recycle(u32 index)noexcept{
 u32 BulletManager::next_occupied(u32 start)const noexcept{
     if(start>=capacity)return none;u32 word=start/32,bits=occupied[word]&(~u32(0)<<(start%32));
     while(!bits){if(++word==occupied.size())return none;bits=occupied[word];}
-    return word*32+u32(__builtin_ctz(bits));
+    return word*32+trailing_zero_bits(bits);
 }
 bool BulletManager::emit(const BulletShooter& shooter,float minimum){
     if(!random){error="Bullet manager random state unavailable";return false;}

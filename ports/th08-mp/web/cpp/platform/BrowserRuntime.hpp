@@ -12,7 +12,11 @@ namespace th08 {
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 namespace multiplayer {class AudioEvents;}
 #endif
-struct BrowserTexture {u32 handle,width,height,format,pitch,data,size,revision;};
+struct BrowserTexture {u32 handle,width,height,format,pitch;uintptr_t data;u32 size,revision;};
+#if defined(__wasm32__)
+static_assert(sizeof(BrowserTexture)==8*sizeof(u32));
+static_assert(offsetof(BrowserTexture,data)==5*sizeof(u32));
+#endif
 class GameAudioManager;
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 namespace multiplayer {class TextureJournal;class RollbackDriver;}

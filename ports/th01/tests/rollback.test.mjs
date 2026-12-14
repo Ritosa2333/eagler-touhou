@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {FrameQueue,MAX_ROLLBACK} from '../web/netplay/queue.js';
-const rollbackModule=await WebAssembly.compile(await readFile(new URL('../../../common/pc98/rollback-core.wasm',import.meta.url)));
+const rollbackModule=await WebAssembly.compile(await readFile(new URL('../../../common/families/pc98/rollback-core.wasm',import.meta.url)));
 import {NativeSimulation} from '../web/netplay/runtime-core.js';
 import {AUDITED_CORE,replicaBinary} from '../web/replay/native-state.js';
 import {createHash} from 'node:crypto';

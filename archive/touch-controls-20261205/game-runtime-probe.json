@@ -1,0 +1,2257 @@
+{
+  "scope": "Actual th10 SDL game with nine static flat controls, 2400x1080, TYH212U Android 11 Mali-G57",
+  "native_build": "NDK 28.2, Release -O3 -DNDEBUG -g0, arm64-v8a, minimum API 26",
+  "fixture": "demo2.rpy",
+  "input_sha256": "af2b40a672a4ec85e268c29ee3003d891851ce16554b2d62ad6ba85330b50bb7",
+  "native_sha256": "503081c37e2c477ac00708ca5c5dfc061fc762040c1ee8824f44854140bba510",
+  "state_fields": [
+    "stage",
+    "replay_frame",
+    "stage_frame",
+    "score",
+    "rng",
+    "rng_calls"
+  ],
+  "state_trace_sha256": "16f101c1698a7f241a229ef8367415ad78318338a3b9187d85e16e3ebfa57dc1",
+  "logic_rows": 70570,
+  "active_frame_samples": 70540,
+  "desktop_reference_fields": [
+    "stage",
+    "replay_frame",
+    "stage_frame"
+  ],
+  "desktop_reference_rows": 7057,
+  "desktop_terminal_score": 5827130,
+  "original_replay_header_score": 5827160,
+  "known_existing_score_difference": 30,
+  "order": [
+    "baseline",
+    "imgui",
+    "gles",
+    "canvas",
+    "flutter",
+    "flutter",
+    "canvas",
+    "gles",
+    "imgui",
+    "baseline"
+  ],
+  "groups": [
+    {
+      "mode": "baseline",
+      "runs": 2,
+      "work_p50_ms": [
+        14.568885,
+        14.440231
+      ],
+      "work_p95_ms": [
+        22.494653,
+        21.945538
+      ],
+      "work_p99_ms": [
+        38.253307,
+        37.685346
+      ],
+      "work_over_16_67_ms": [
+        2056,
+        1853
+      ],
+      "longest_consecutive_over_16_67_ms": [
+        156,
+        142
+      ],
+      "swap_p99_ms": [
+        0.864,
+        0.992616
+      ],
+      "native_overlay_submit_p95_ms": null
+    },
+    {
+      "mode": "imgui",
+      "runs": 2,
+      "work_p50_ms": [
+        14.719962,
+        14.914154
+      ],
+      "work_p95_ms": [
+        22.883308,
+        23.1845
+      ],
+      "work_p99_ms": [
+        38.016461,
+        38.691
+      ],
+      "work_over_16_67_ms": [
+        1996,
+        2162
+      ],
+      "longest_consecutive_over_16_67_ms": [
+        153,
+        148
+      ],
+      "swap_p99_ms": [
+        0.920884,
+        1.0155
+      ],
+      "native_overlay_submit_p95_ms": [
+        0.203731,
+        0.209808
+      ]
+    },
+    {
+      "mode": "gles",
+      "runs": 2,
+      "work_p50_ms": [
+        14.179077,
+        14.670576
+      ],
+      "work_p95_ms": [
+        22.539808,
+        22.55473
+      ],
+      "work_p99_ms": [
+        37.712423,
+        38.129846
+      ],
+      "work_over_16_67_ms": [
+        1463,
+        2091
+      ],
+      "longest_consecutive_over_16_67_ms": [
+        147,
+        153
+      ],
+      "swap_p99_ms": [
+        0.864808,
+        0.943269
+      ],
+      "native_overlay_submit_p95_ms": [
+        0.098808,
+        0.108885
+      ]
+    },
+    {
+      "mode": "canvas",
+      "runs": 2,
+      "work_p50_ms": [
+        14.592884,
+        14.452461
+      ],
+      "work_p95_ms": [
+        21.998193,
+        22.893846
+      ],
+      "work_p99_ms": [
+        36.119577,
+        38.213308
+      ],
+      "work_over_16_67_ms": [
+        2048,
+        1735
+      ],
+      "longest_consecutive_over_16_67_ms": [
+        138,
+        143
+      ],
+      "swap_p99_ms": [
+        0.974693,
+        0.927538
+      ],
+      "native_overlay_submit_p95_ms": null
+    },
+    {
+      "mode": "flutter",
+      "runs": 2,
+      "work_p50_ms": [
+        14.341539,
+        14.629308
+      ],
+      "work_p95_ms": [
+        22.244193,
+        22.843
+      ],
+      "work_p99_ms": [
+        36.608769,
+        37.369115
+      ],
+      "work_over_16_67_ms": [
+        1981,
+        2037
+      ],
+      "longest_consecutive_over_16_67_ms": [
+        145,
+        148
+      ],
+      "swap_p99_ms": [
+        0.822615,
+        0.925692
+      ],
+      "native_overlay_submit_p95_ms": null
+    }
+  ],
+  "runs": [
+    {
+      "build": "Native Release -O3 -DNDEBUG -g0, laboratory Android Java host",
+      "scope": "Actual SDL game, nine flat controls; replay input, no runtime touch routing",
+      "mode": "baseline",
+      "paced": true,
+      "input_sha256": "af2b40a672a4ec85e268c29ee3003d891851ce16554b2d62ad6ba85330b50bb7",
+      "reference_sha256": "88c3650b3725183d02dde9a51f4c9af9ef66840794fc768016e09606251b2df0",
+      "apk_sha256": "dffc91597c5174d50a6983c4f814bc901c3bccda4540e5d9ccc761a87d8f6ad4",
+      "native_sha256": "503081c37e2c477ac00708ca5c5dfc061fc762040c1ee8824f44854140bba510",
+      "start": "Starting: Intent { cmp=org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity (has extras) }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.GameActivity\r\nTotalTime: 613\r\nWaitTime: 617\r\nComplete",
+      "game_pid": "29451",
+      "outside_pixels": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "rendering_verified": true,
+      "wall_seconds": 131.737,
+      "rows": 7057,
+      "reference_rows": 7057,
+      "compared_fields": [
+        "stage",
+        "replay_frame",
+        "stage_frame"
+      ],
+      "first_differences": [],
+      "cursor_match": true,
+      "last_row": {
+        "tick": "7057",
+        "stage": "3",
+        "replay_frame": "0",
+        "stage_frame": "7055",
+        "work_ns": "22750885",
+        "active_gameplay": "0",
+        "interval_ns": "16671615",
+        "score": "5827130",
+        "rng": "45695",
+        "rng_calls": "26624"
+      },
+      "known_desktop_terminal_score": 5827130,
+      "terminal_score_matches_desktop": true,
+      "active_samples": 7054,
+      "excluded_loading_or_transition": 3,
+      "work": {
+        "n": 7054,
+        "p50_ms": 14.568885,
+        "p95_ms": 22.494653,
+        "p99_ms": 38.253307,
+        "max_ms": 99.428538,
+        "over_16_67_ms": 2056
+      },
+      "interval": {
+        "n": 7054,
+        "p50_ms": 16.667231,
+        "p95_ms": 22.524923,
+        "p99_ms": 38.307808,
+        "max_ms": 99.56323,
+        "over_16_67_ms": 2925
+      },
+      "swap": {
+        "n": 7054,
+        "p50_ms": 0.483769,
+        "p95_ms": 0.590346,
+        "p99_ms": 0.864,
+        "max_ms": 9.112577,
+        "over_16_67_ms": 0
+      },
+      "overlay_submit": {
+        "n": 7054,
+        "p50_ms": 0.002769,
+        "p95_ms": 0.003923,
+        "p99_ms": 0.004654,
+        "max_ms": 0.219923,
+        "over_16_67_ms": 0
+      },
+      "outside_swap": {
+        "n": 7054,
+        "p50_ms": 14.075346,
+        "p95_ms": 21.954577,
+        "p99_ms": 37.7675,
+        "max_ms": 99.049923,
+        "over_16_67_ms": 1833
+      },
+      "longest_consecutive_over_16_67_ms": 156,
+      "state_trace_sha256": "16f101c1698a7f241a229ef8367415ad78318338a3b9187d85e16e3ebfa57dc1",
+      "presentations": 7544,
+      "matched_active_swaps": 7054,
+      "device_state_after_run": "device",
+      "stop": ""
+    },
+    {
+      "build": "Native Release -O3 -DNDEBUG -g0, laboratory Android Java host",
+      "scope": "Actual SDL game, nine flat controls; replay input, no runtime touch routing",
+      "mode": "imgui",
+      "paced": true,
+      "input_sha256": "af2b40a672a4ec85e268c29ee3003d891851ce16554b2d62ad6ba85330b50bb7",
+      "reference_sha256": "88c3650b3725183d02dde9a51f4c9af9ef66840794fc768016e09606251b2df0",
+      "apk_sha256": "dffc91597c5174d50a6983c4f814bc901c3bccda4540e5d9ccc761a87d8f6ad4",
+      "native_sha256": "503081c37e2c477ac00708ca5c5dfc061fc762040c1ee8824f44854140bba510",
+      "start": "Starting: Intent { cmp=org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity (has extras) }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.GameActivity\r\nTotalTime: 593\r\nWaitTime: 599\r\nComplete",
+      "game_pid": "30114",
+      "outside_pixels": [
+        [
+          56,
+          113,
+          147
+        ],
+        [
+          56,
+          113,
+          147
+        ]
+      ],
+      "rendering_verified": true,
+      "wall_seconds": 131.604,
+      "rows": 7057,
+      "reference_rows": 7057,
+      "compared_fields": [
+        "stage",
+        "replay_frame",
+        "stage_frame"
+      ],
+      "first_differences": [],
+      "cursor_match": true,
+      "last_row": {
+        "tick": "7057",
+        "stage": "3",
+        "replay_frame": "0",
+        "stage_frame": "7055",
+        "work_ns": "22897808",
+        "active_gameplay": "0",
+        "interval_ns": "16667692",
+        "score": "5827130",
+        "rng": "45695",
+        "rng_calls": "26624"
+      },
+      "known_desktop_terminal_score": 5827130,
+      "terminal_score_matches_desktop": true,
+      "active_samples": 7054,
+      "excluded_loading_or_transition": 3,
+      "work": {
+        "n": 7054,
+        "p50_ms": 14.719962,
+        "p95_ms": 22.883308,
+        "p99_ms": 38.016461,
+        "max_ms": 99.0375,
+        "over_16_67_ms": 1996
+      },
+      "interval": {
+        "n": 7054,
+        "p50_ms": 16.667116,
+        "p95_ms": 22.912231,
+        "p99_ms": 38.296462,
+        "max_ms": 99.051077,
+        "over_16_67_ms": 2867
+      },
+      "swap": {
+        "n": 7054,
+        "p50_ms": 0.456,
+        "p95_ms": 0.581961,
+        "p99_ms": 0.920884,
+        "max_ms": 8.750731,
+        "over_16_67_ms": 0
+      },
+      "overlay_submit": {
+        "n": 7054,
+        "p50_ms": 0.177154,
+        "p95_ms": 0.203731,
+        "p99_ms": 0.227769,
+        "max_ms": 1.409885,
+        "over_16_67_ms": 0
+      },
+      "outside_swap": {
+        "n": 7054,
+        "p50_ms": 14.235769,
+        "p95_ms": 22.372539,
+        "p99_ms": 37.606461,
+        "max_ms": 98.597077,
+        "over_16_67_ms": 1770
+      },
+      "longest_consecutive_over_16_67_ms": 153,
+      "state_trace_sha256": "16f101c1698a7f241a229ef8367415ad78318338a3b9187d85e16e3ebfa57dc1",
+      "presentations": 7661,
+      "matched_active_swaps": 7054,
+      "device_state_after_run": "device",
+      "stop": ""
+    },
+    {
+      "build": "Native Release -O3 -DNDEBUG -g0, laboratory Android Java host",
+      "scope": "Actual SDL game, nine flat controls; replay input, no runtime touch routing",
+      "mode": "gles",
+      "paced": true,
+      "input_sha256": "af2b40a672a4ec85e268c29ee3003d891851ce16554b2d62ad6ba85330b50bb7",
+      "reference_sha256": "88c3650b3725183d02dde9a51f4c9af9ef66840794fc768016e09606251b2df0",
+      "apk_sha256": "dffc91597c5174d50a6983c4f814bc901c3bccda4540e5d9ccc761a87d8f6ad4",
+      "native_sha256": "503081c37e2c477ac00708ca5c5dfc061fc762040c1ee8824f44854140bba510",
+      "start": "Starting: Intent { cmp=org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity (has extras) }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.GameActivity\r\nTotalTime: 603\r\nWaitTime: 606\r\nComplete",
+      "game_pid": "30756",
+      "outside_pixels": [
+        [
+          56,
+          113,
+          147
+        ],
+        [
+          56,
+          113,
+          147
+        ]
+      ],
+      "rendering_verified": true,
+      "wall_seconds": 129.666,
+      "rows": 7057,
+      "reference_rows": 7057,
+      "compared_fields": [
+        "stage",
+        "replay_frame",
+        "stage_frame"
+      ],
+      "first_differences": [],
+      "cursor_match": true,
+      "last_row": {
+        "tick": "7057",
+        "stage": "3",
+        "replay_frame": "0",
+        "stage_frame": "7055",
+        "work_ns": "22147077",
+        "active_gameplay": "0",
+        "interval_ns": "16666423",
+        "score": "5827130",
+        "rng": "45695",
+        "rng_calls": "26624"
+      },
+      "known_desktop_terminal_score": 5827130,
+      "terminal_score_matches_desktop": true,
+      "active_samples": 7054,
+      "excluded_loading_or_transition": 3,
+      "work": {
+        "n": 7054,
+        "p50_ms": 14.179077,
+        "p95_ms": 22.539808,
+        "p99_ms": 37.712423,
+        "max_ms": 100.716115,
+        "over_16_67_ms": 1463
+      },
+      "interval": {
+        "n": 7054,
+        "p50_ms": 16.666808,
+        "p95_ms": 22.575731,
+        "p99_ms": 38.032961,
+        "max_ms": 100.732154,
+        "over_16_67_ms": 2368
+      },
+      "swap": {
+        "n": 7054,
+        "p50_ms": 0.454231,
+        "p95_ms": 0.574115,
+        "p99_ms": 0.864808,
+        "max_ms": 2.591385,
+        "over_16_67_ms": 0
+      },
+      "overlay_submit": {
+        "n": 7054,
+        "p50_ms": 0.082039,
+        "p95_ms": 0.098808,
+        "p99_ms": 0.118116,
+        "max_ms": 0.211307,
+        "over_16_67_ms": 0
+      },
+      "outside_swap": {
+        "n": 7054,
+        "p50_ms": 13.706808,
+        "p95_ms": 22.060539,
+        "p99_ms": 37.1935,
+        "max_ms": 100.238499,
+        "over_16_67_ms": 1255
+      },
+      "longest_consecutive_over_16_67_ms": 147,
+      "state_trace_sha256": "16f101c1698a7f241a229ef8367415ad78318338a3b9187d85e16e3ebfa57dc1",
+      "presentations": 7663,
+      "matched_active_swaps": 7054,
+      "device_state_after_run": "device",
+      "stop": ""
+    },
+    {
+      "build": "Native Release -O3 -DNDEBUG -g0, laboratory Android Java host",
+      "scope": "Actual SDL game, nine flat controls; replay input, no runtime touch routing",
+      "mode": "canvas",
+      "paced": true,
+      "input_sha256": "af2b40a672a4ec85e268c29ee3003d891851ce16554b2d62ad6ba85330b50bb7",
+      "reference_sha256": "88c3650b3725183d02dde9a51f4c9af9ef66840794fc768016e09606251b2df0",
+      "apk_sha256": "dffc91597c5174d50a6983c4f814bc901c3bccda4540e5d9ccc761a87d8f6ad4",
+      "native_sha256": "503081c37e2c477ac00708ca5c5dfc061fc762040c1ee8824f44854140bba510",
+      "start": "Starting: Intent { cmp=org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity (has extras) }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.GameActivity\r\nTotalTime: 602\r\nWaitTime: 606\r\nComplete",
+      "game_pid": "31395",
+      "outside_pixels": [
+        [
+          56,
+          113,
+          147
+        ],
+        [
+          56,
+          113,
+          147
+        ]
+      ],
+      "rendering_verified": true,
+      "wall_seconds": 131.099,
+      "rows": 7057,
+      "reference_rows": 7057,
+      "compared_fields": [
+        "stage",
+        "replay_frame",
+        "stage_frame"
+      ],
+      "first_differences": [],
+      "cursor_match": true,
+      "last_row": {
+        "tick": "7057",
+        "stage": "3",
+        "replay_frame": "0",
+        "stage_frame": "7055",
+        "work_ns": "22098192",
+        "active_gameplay": "0",
+        "interval_ns": "16666808",
+        "score": "5827130",
+        "rng": "45695",
+        "rng_calls": "26624"
+      },
+      "known_desktop_terminal_score": 5827130,
+      "terminal_score_matches_desktop": true,
+      "active_samples": 7054,
+      "excluded_loading_or_transition": 3,
+      "work": {
+        "n": 7054,
+        "p50_ms": 14.592884,
+        "p95_ms": 21.998193,
+        "p99_ms": 36.119577,
+        "max_ms": 99.9835,
+        "over_16_67_ms": 2048
+      },
+      "interval": {
+        "n": 7054,
+        "p50_ms": 16.667154,
+        "p95_ms": 22.027962,
+        "p99_ms": 36.178346,
+        "max_ms": 99.998154,
+        "over_16_67_ms": 2881
+      },
+      "swap": {
+        "n": 7054,
+        "p50_ms": 0.484769,
+        "p95_ms": 0.603039,
+        "p99_ms": 0.974693,
+        "max_ms": 11.127807,
+        "over_16_67_ms": 0
+      },
+      "overlay_submit": {
+        "n": 7054,
+        "p50_ms": 0.003,
+        "p95_ms": 0.004384,
+        "p99_ms": 0.005077,
+        "max_ms": 0.096346,
+        "over_16_67_ms": 0
+      },
+      "outside_swap": {
+        "n": 7054,
+        "p50_ms": 14.075039,
+        "p95_ms": 21.498116,
+        "p99_ms": 35.651423,
+        "max_ms": 99.519693,
+        "over_16_67_ms": 1812
+      },
+      "longest_consecutive_over_16_67_ms": 138,
+      "state_trace_sha256": "16f101c1698a7f241a229ef8367415ad78318338a3b9187d85e16e3ebfa57dc1",
+      "presentations": 7659,
+      "matched_active_swaps": 7054,
+      "device_state_after_run": "device",
+      "stop": ""
+    },
+    {
+      "build": "Native Release -O3 -DNDEBUG -g0, laboratory Android Java host",
+      "scope": "Actual SDL game, nine flat controls; replay input, no runtime touch routing",
+      "mode": "flutter",
+      "paced": true,
+      "input_sha256": "af2b40a672a4ec85e268c29ee3003d891851ce16554b2d62ad6ba85330b50bb7",
+      "reference_sha256": "88c3650b3725183d02dde9a51f4c9af9ef66840794fc768016e09606251b2df0",
+      "apk_sha256": "dffc91597c5174d50a6983c4f814bc901c3bccda4540e5d9ccc761a87d8f6ad4",
+      "native_sha256": "503081c37e2c477ac00708ca5c5dfc061fc762040c1ee8824f44854140bba510",
+      "start": "Starting: Intent { cmp=org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity (has extras) }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.GameActivity\r\nTotalTime: 761\r\nWaitTime: 765\r\nComplete",
+      "game_pid": "32057",
+      "outside_pixels": [
+        [
+          56,
+          113,
+          147
+        ],
+        [
+          56,
+          113,
+          147
+        ]
+      ],
+      "rendering_verified": true,
+      "wall_seconds": 130.536,
+      "rows": 7057,
+      "reference_rows": 7057,
+      "compared_fields": [
+        "stage",
+        "replay_frame",
+        "stage_frame"
+      ],
+      "first_differences": [],
+      "cursor_match": true,
+      "last_row": {
+        "tick": "7057",
+        "stage": "3",
+        "replay_frame": "0",
+        "stage_frame": "7055",
+        "work_ns": "22128731",
+        "active_gameplay": "0",
+        "interval_ns": "16667000",
+        "score": "5827130",
+        "rng": "45695",
+        "rng_calls": "26624"
+      },
+      "known_desktop_terminal_score": 5827130,
+      "terminal_score_matches_desktop": true,
+      "active_samples": 7054,
+      "excluded_loading_or_transition": 3,
+      "work": {
+        "n": 7054,
+        "p50_ms": 14.341539,
+        "p95_ms": 22.244193,
+        "p99_ms": 36.608769,
+        "max_ms": 100.438192,
+        "over_16_67_ms": 1981
+      },
+      "interval": {
+        "n": 7054,
+        "p50_ms": 16.667076,
+        "p95_ms": 22.270923,
+        "p99_ms": 36.827154,
+        "max_ms": 100.452192,
+        "over_16_67_ms": 2788
+      },
+      "swap": {
+        "n": 7054,
+        "p50_ms": 0.475885,
+        "p95_ms": 0.569346,
+        "p99_ms": 0.822615,
+        "max_ms": 9.008615,
+        "over_16_67_ms": 0
+      },
+      "overlay_submit": {
+        "n": 7054,
+        "p50_ms": 0.002808,
+        "p95_ms": 0.00377,
+        "p99_ms": 0.004231,
+        "max_ms": 0.035885,
+        "over_16_67_ms": 0
+      },
+      "outside_swap": {
+        "n": 7054,
+        "p50_ms": 13.846461,
+        "p95_ms": 21.75773,
+        "p99_ms": 36.127039,
+        "max_ms": 100.033269,
+        "over_16_67_ms": 1771
+      },
+      "longest_consecutive_over_16_67_ms": 145,
+      "state_trace_sha256": "16f101c1698a7f241a229ef8367415ad78318338a3b9187d85e16e3ebfa57dc1",
+      "presentations": 7545,
+      "matched_active_swaps": 7054,
+      "device_state_after_run": "device",
+      "stop": ""
+    },
+    {
+      "build": "Native Release -O3 -DNDEBUG -g0, laboratory Android Java host",
+      "scope": "Actual SDL game, nine flat controls; replay input, no runtime touch routing",
+      "mode": "flutter",
+      "paced": true,
+      "input_sha256": "af2b40a672a4ec85e268c29ee3003d891851ce16554b2d62ad6ba85330b50bb7",
+      "reference_sha256": "88c3650b3725183d02dde9a51f4c9af9ef66840794fc768016e09606251b2df0",
+      "apk_sha256": "dffc91597c5174d50a6983c4f814bc901c3bccda4540e5d9ccc761a87d8f6ad4",
+      "native_sha256": "503081c37e2c477ac00708ca5c5dfc061fc762040c1ee8824f44854140bba510",
+      "start": "Starting: Intent { cmp=org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity (has extras) }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.GameActivity\r\nTotalTime: 762\r\nWaitTime: 765\r\nComplete",
+      "game_pid": "316",
+      "outside_pixels": [
+        [
+          56,
+          113,
+          147
+        ],
+        [
+          56,
+          113,
+          147
+        ]
+      ],
+      "rendering_verified": true,
+      "wall_seconds": 130.771,
+      "rows": 7057,
+      "reference_rows": 7057,
+      "compared_fields": [
+        "stage",
+        "replay_frame",
+        "stage_frame"
+      ],
+      "first_differences": [],
+      "cursor_match": true,
+      "last_row": {
+        "tick": "7057",
+        "stage": "3",
+        "replay_frame": "0",
+        "stage_frame": "7055",
+        "work_ns": "22353385",
+        "active_gameplay": "0",
+        "interval_ns": "16666846",
+        "score": "5827130",
+        "rng": "45695",
+        "rng_calls": "26624"
+      },
+      "known_desktop_terminal_score": 5827130,
+      "terminal_score_matches_desktop": true,
+      "active_samples": 7054,
+      "excluded_loading_or_transition": 3,
+      "work": {
+        "n": 7054,
+        "p50_ms": 14.629308,
+        "p95_ms": 22.843,
+        "p99_ms": 37.369115,
+        "max_ms": 99.468769,
+        "over_16_67_ms": 2037
+      },
+      "interval": {
+        "n": 7054,
+        "p50_ms": 16.667,
+        "p95_ms": 22.870654,
+        "p99_ms": 37.438308,
+        "max_ms": 99.483038,
+        "over_16_67_ms": 2764
+      },
+      "swap": {
+        "n": 7054,
+        "p50_ms": 0.485654,
+        "p95_ms": 0.596576,
+        "p99_ms": 0.925692,
+        "max_ms": 4.532615,
+        "over_16_67_ms": 0
+      },
+      "overlay_submit": {
+        "n": 7054,
+        "p50_ms": 0.002769,
+        "p95_ms": 0.003923,
+        "p99_ms": 0.004616,
+        "max_ms": 0.082077,
+        "over_16_67_ms": 0
+      },
+      "outside_swap": {
+        "n": 7054,
+        "p50_ms": 14.128039,
+        "p95_ms": 22.297885,
+        "p99_ms": 36.98573,
+        "max_ms": 99.019884,
+        "over_16_67_ms": 1764
+      },
+      "longest_consecutive_over_16_67_ms": 148,
+      "state_trace_sha256": "16f101c1698a7f241a229ef8367415ad78318338a3b9187d85e16e3ebfa57dc1",
+      "presentations": 7658,
+      "matched_active_swaps": 7054,
+      "resumed_after_replay": [
+        "mResumedActivity: ActivityRecord{95f015a u0 org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity t71}",
+        "ResumedActivity: ActivityRecord{95f015a u0 org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity t71}"
+      ],
+      "returned_to_launcher": true,
+      "device_state_after_run": "device",
+      "stop": ""
+    },
+    {
+      "build": "Native Release -O3 -DNDEBUG -g0, laboratory Android Java host",
+      "scope": "Actual SDL game, nine flat controls; replay input, no runtime touch routing",
+      "mode": "canvas",
+      "paced": true,
+      "input_sha256": "af2b40a672a4ec85e268c29ee3003d891851ce16554b2d62ad6ba85330b50bb7",
+      "reference_sha256": "88c3650b3725183d02dde9a51f4c9af9ef66840794fc768016e09606251b2df0",
+      "apk_sha256": "f5bf0d463ce34e486104df0ca8a4d0cb071f58fda5cca0a52af97339c787d592",
+      "native_sha256": "503081c37e2c477ac00708ca5c5dfc061fc762040c1ee8824f44854140bba510",
+      "start": "Starting: Intent { cmp=org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity (has extras) }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.GameActivity\r\nTotalTime: 778\r\nWaitTime: 781\r\nComplete",
+      "game_pid": "4736",
+      "outside_pixels": [
+        [
+          56,
+          113,
+          147
+        ],
+        [
+          56,
+          113,
+          147
+        ]
+      ],
+      "rendering_verified": true,
+      "wall_seconds": 131.838,
+      "rows": 7057,
+      "reference_rows": 7057,
+      "compared_fields": [
+        "stage",
+        "replay_frame",
+        "stage_frame"
+      ],
+      "first_differences": [],
+      "cursor_match": true,
+      "last_row": {
+        "tick": "7057",
+        "stage": "3",
+        "replay_frame": "0",
+        "stage_frame": "7055",
+        "work_ns": "22253884",
+        "active_gameplay": "0",
+        "interval_ns": "16666693",
+        "score": "5827130",
+        "rng": "45695",
+        "rng_calls": "26624"
+      },
+      "known_desktop_terminal_score": 5827130,
+      "terminal_score_matches_desktop": true,
+      "active_samples": 7054,
+      "excluded_loading_or_transition": 3,
+      "work": {
+        "n": 7054,
+        "p50_ms": 14.452461,
+        "p95_ms": 22.893846,
+        "p99_ms": 38.213308,
+        "max_ms": 101.927577,
+        "over_16_67_ms": 1735
+      },
+      "interval": {
+        "n": 7054,
+        "p50_ms": 16.666808,
+        "p95_ms": 22.924654,
+        "p99_ms": 38.266,
+        "max_ms": 101.946154,
+        "over_16_67_ms": 2503
+      },
+      "swap": {
+        "n": 7054,
+        "p50_ms": 0.481385,
+        "p95_ms": 0.612731,
+        "p99_ms": 0.927538,
+        "max_ms": 2.861269,
+        "over_16_67_ms": 0
+      },
+      "overlay_submit": {
+        "n": 7054,
+        "p50_ms": 0.002884,
+        "p95_ms": 0.004115,
+        "p99_ms": 0.004808,
+        "max_ms": 0.084269,
+        "over_16_67_ms": 0
+      },
+      "outside_swap": {
+        "n": 7054,
+        "p50_ms": 13.944922,
+        "p95_ms": 22.387537,
+        "p99_ms": 37.778693,
+        "max_ms": 101.467538,
+        "over_16_67_ms": 1501
+      },
+      "longest_consecutive_over_16_67_ms": 143,
+      "state_trace_sha256": "16f101c1698a7f241a229ef8367415ad78318338a3b9187d85e16e3ebfa57dc1",
+      "presentations": 7659,
+      "matched_active_swaps": 7054,
+      "resumed_after_replay": [
+        "mResumedActivity: ActivityRecord{d2a43a6 u0 org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity t76}",
+        "ResumedActivity: ActivityRecord{d2a43a6 u0 org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity t76}"
+      ],
+      "returned_to_launcher": true,
+      "device_state_after_run": "device",
+      "stop": ""
+    },
+    {
+      "build": "Native Release -O3 -DNDEBUG -g0, laboratory Android Java host",
+      "scope": "Actual SDL game, nine flat controls; replay input, no runtime touch routing",
+      "mode": "gles",
+      "paced": true,
+      "input_sha256": "af2b40a672a4ec85e268c29ee3003d891851ce16554b2d62ad6ba85330b50bb7",
+      "reference_sha256": "88c3650b3725183d02dde9a51f4c9af9ef66840794fc768016e09606251b2df0",
+      "fixture": "demo2.rpy",
+      "lifecycle": false,
+      "overlay_submit_scope": "Native overlay build and GL submission wall time",
+      "apk_sha256": "f5bf0d463ce34e486104df0ca8a4d0cb071f58fda5cca0a52af97339c787d592",
+      "native_sha256": "503081c37e2c477ac00708ca5c5dfc061fc762040c1ee8824f44854140bba510",
+      "start": "Starting: Intent { cmp=org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity (has extras) }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.GameActivity\r\nTotalTime: 708\r\nWaitTime: 712\r\nComplete",
+      "game_pid": "5552",
+      "outside_pixels": [
+        [
+          56,
+          113,
+          147
+        ],
+        [
+          56,
+          113,
+          147
+        ]
+      ],
+      "rendering_verified": true,
+      "wall_seconds": 131.424,
+      "rows": 7057,
+      "reference_rows": 7057,
+      "compared_fields": [
+        "stage",
+        "replay_frame",
+        "stage_frame"
+      ],
+      "first_differences": [],
+      "cursor_match": true,
+      "last_row": {
+        "tick": "7057",
+        "stage": "3",
+        "replay_frame": "0",
+        "stage_frame": "7055",
+        "work_ns": "22281846",
+        "active_gameplay": "0",
+        "interval_ns": "16667654",
+        "score": "5827130",
+        "rng": "45695",
+        "rng_calls": "26624"
+      },
+      "known_desktop_terminal_score": 5827130,
+      "terminal_score_matches_desktop": true,
+      "active_samples": 7054,
+      "excluded_loading_or_transition": 3,
+      "work": {
+        "n": 7054,
+        "p50_ms": 14.670576,
+        "p95_ms": 22.55473,
+        "p99_ms": 38.129846,
+        "max_ms": 101.100538,
+        "over_16_67_ms": 2091
+      },
+      "interval": {
+        "n": 7054,
+        "p50_ms": 16.667077,
+        "p95_ms": 22.604654,
+        "p99_ms": 38.480193,
+        "max_ms": 101.117346,
+        "over_16_67_ms": 2822
+      },
+      "swap": {
+        "n": 7054,
+        "p50_ms": 0.466076,
+        "p95_ms": 0.622192,
+        "p99_ms": 0.943269,
+        "max_ms": 5.189538,
+        "over_16_67_ms": 0
+      },
+      "overlay_submit": {
+        "n": 7054,
+        "p50_ms": 0.08577,
+        "p95_ms": 0.108885,
+        "p99_ms": 0.131961,
+        "max_ms": 0.334808,
+        "over_16_67_ms": 0
+      },
+      "outside_swap": {
+        "n": 7054,
+        "p50_ms": 14.191384,
+        "p95_ms": 22.043077,
+        "p99_ms": 37.714731,
+        "max_ms": 100.246308,
+        "over_16_67_ms": 1874
+      },
+      "longest_consecutive_over_16_67_ms": 153,
+      "state_trace_sha256": "16f101c1698a7f241a229ef8367415ad78318338a3b9187d85e16e3ebfa57dc1",
+      "presentations": 7659,
+      "matched_active_swaps": 7054,
+      "resumed_after_replay": [
+        "mResumedActivity: ActivityRecord{7efaeb5 u0 org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity t77}",
+        "ResumedActivity: ActivityRecord{7efaeb5 u0 org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity t77}"
+      ],
+      "returned_to_launcher": true,
+      "device_state_after_run": "device",
+      "stop": ""
+    },
+    {
+      "build": "Native Release -O3 -DNDEBUG -g0, laboratory Android Java host",
+      "scope": "Actual SDL game, nine flat controls; replay input, no runtime touch routing",
+      "mode": "imgui",
+      "paced": true,
+      "input_sha256": "af2b40a672a4ec85e268c29ee3003d891851ce16554b2d62ad6ba85330b50bb7",
+      "reference_sha256": "88c3650b3725183d02dde9a51f4c9af9ef66840794fc768016e09606251b2df0",
+      "fixture": "demo2.rpy",
+      "lifecycle": false,
+      "overlay_submit_scope": "Native overlay build and GL submission wall time",
+      "apk_sha256": "f5bf0d463ce34e486104df0ca8a4d0cb071f58fda5cca0a52af97339c787d592",
+      "native_sha256": "503081c37e2c477ac00708ca5c5dfc061fc762040c1ee8824f44854140bba510",
+      "start": "Starting: Intent { cmp=org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity (has extras) }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.GameActivity\r\nTotalTime: 732\r\nWaitTime: 735\r\nComplete",
+      "game_pid": "6475",
+      "outside_pixels": [
+        [
+          56,
+          113,
+          147
+        ],
+        [
+          56,
+          113,
+          147
+        ]
+      ],
+      "rendering_verified": true,
+      "wall_seconds": 131.975,
+      "rows": 7057,
+      "reference_rows": 7057,
+      "compared_fields": [
+        "stage",
+        "replay_frame",
+        "stage_frame"
+      ],
+      "first_differences": [],
+      "cursor_match": true,
+      "last_row": {
+        "tick": "7057",
+        "stage": "3",
+        "replay_frame": "0",
+        "stage_frame": "7055",
+        "work_ns": "22263808",
+        "active_gameplay": "0",
+        "interval_ns": "16666654",
+        "score": "5827130",
+        "rng": "45695",
+        "rng_calls": "26624"
+      },
+      "known_desktop_terminal_score": 5827130,
+      "terminal_score_matches_desktop": true,
+      "active_samples": 7054,
+      "excluded_loading_or_transition": 3,
+      "work": {
+        "n": 7054,
+        "p50_ms": 14.914154,
+        "p95_ms": 23.1845,
+        "p99_ms": 38.691,
+        "max_ms": 103.857692,
+        "over_16_67_ms": 2162
+      },
+      "interval": {
+        "n": 7054,
+        "p50_ms": 16.667154,
+        "p95_ms": 23.218,
+        "p99_ms": 38.7375,
+        "max_ms": 103.892346,
+        "over_16_67_ms": 2917
+      },
+      "swap": {
+        "n": 7054,
+        "p50_ms": 0.461885,
+        "p95_ms": 0.642346,
+        "p99_ms": 1.0155,
+        "max_ms": 9.220807,
+        "over_16_67_ms": 0
+      },
+      "overlay_submit": {
+        "n": 7054,
+        "p50_ms": 0.180577,
+        "p95_ms": 0.209808,
+        "p99_ms": 0.241961,
+        "max_ms": 0.812731,
+        "over_16_67_ms": 0
+      },
+      "outside_swap": {
+        "n": 7054,
+        "p50_ms": 14.424038,
+        "p95_ms": 22.579846,
+        "p99_ms": 38.255692,
+        "max_ms": 103.361115,
+        "over_16_67_ms": 1894
+      },
+      "longest_consecutive_over_16_67_ms": 148,
+      "state_trace_sha256": "16f101c1698a7f241a229ef8367415ad78318338a3b9187d85e16e3ebfa57dc1",
+      "presentations": 7656,
+      "matched_active_swaps": 7054,
+      "resumed_after_replay": [
+        "mResumedActivity: ActivityRecord{53d6cfe u0 org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity t78}",
+        "ResumedActivity: ActivityRecord{53d6cfe u0 org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity t78}"
+      ],
+      "returned_to_launcher": true,
+      "device_state_after_run": "device",
+      "stop": ""
+    },
+    {
+      "build": "Native Release -O3 -DNDEBUG -g0, laboratory Android Java host",
+      "scope": "Actual SDL game, nine flat controls; replay input, no runtime touch routing",
+      "mode": "baseline",
+      "paced": true,
+      "input_sha256": "af2b40a672a4ec85e268c29ee3003d891851ce16554b2d62ad6ba85330b50bb7",
+      "reference_sha256": "88c3650b3725183d02dde9a51f4c9af9ef66840794fc768016e09606251b2df0",
+      "fixture": "demo2.rpy",
+      "lifecycle": false,
+      "overlay_submit_scope": "Native overlay build and GL submission wall time",
+      "apk_sha256": "f5bf0d463ce34e486104df0ca8a4d0cb071f58fda5cca0a52af97339c787d592",
+      "native_sha256": "503081c37e2c477ac00708ca5c5dfc061fc762040c1ee8824f44854140bba510",
+      "start": "Starting: Intent { cmp=org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity (has extras) }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.GameActivity\r\nTotalTime: 690\r\nWaitTime: 694\r\nComplete",
+      "game_pid": "7412",
+      "outside_pixels": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "rendering_verified": true,
+      "wall_seconds": 130.35,
+      "rows": 7057,
+      "reference_rows": 7057,
+      "compared_fields": [
+        "stage",
+        "replay_frame",
+        "stage_frame"
+      ],
+      "first_differences": [],
+      "cursor_match": true,
+      "last_row": {
+        "tick": "7057",
+        "stage": "3",
+        "replay_frame": "0",
+        "stage_frame": "7055",
+        "work_ns": "22263269",
+        "active_gameplay": "0",
+        "interval_ns": "16666846",
+        "score": "5827130",
+        "rng": "45695",
+        "rng_calls": "26624"
+      },
+      "known_desktop_terminal_score": 5827130,
+      "terminal_score_matches_desktop": true,
+      "active_samples": 7054,
+      "excluded_loading_or_transition": 3,
+      "work": {
+        "n": 7054,
+        "p50_ms": 14.440231,
+        "p95_ms": 21.945538,
+        "p99_ms": 37.685346,
+        "max_ms": 100.938577,
+        "over_16_67_ms": 1853
+      },
+      "interval": {
+        "n": 7054,
+        "p50_ms": 16.666961,
+        "p95_ms": 21.977192,
+        "p99_ms": 37.844115,
+        "max_ms": 100.959077,
+        "over_16_67_ms": 2705
+      },
+      "swap": {
+        "n": 7054,
+        "p50_ms": 0.475923,
+        "p95_ms": 0.653962,
+        "p99_ms": 0.992616,
+        "max_ms": 3.286423,
+        "over_16_67_ms": 0
+      },
+      "overlay_submit": {
+        "n": 7054,
+        "p50_ms": 0.002577,
+        "p95_ms": 0.003692,
+        "p99_ms": 0.004308,
+        "max_ms": 0.17,
+        "over_16_67_ms": 0
+      },
+      "outside_swap": {
+        "n": 7054,
+        "p50_ms": 13.946962,
+        "p95_ms": 21.452499,
+        "p99_ms": 37.361692,
+        "max_ms": 100.292153,
+        "over_16_67_ms": 1605
+      },
+      "longest_consecutive_over_16_67_ms": 142,
+      "state_trace_sha256": "16f101c1698a7f241a229ef8367415ad78318338a3b9187d85e16e3ebfa57dc1",
+      "presentations": 7661,
+      "matched_active_swaps": 7054,
+      "resumed_after_replay": [
+        "mResumedActivity: ActivityRecord{b02c76e u0 org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity t79}",
+        "ResumedActivity: ActivityRecord{b02c76e u0 org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity t79}"
+      ],
+      "returned_to_launcher": true,
+      "device_state_after_run": "device",
+      "stop": ""
+    }
+  ],
+  "followup": [
+    {
+      "label": "lifecycle-baseline",
+      "result": {
+        "build": "Native Release -O3 -DNDEBUG -g0, laboratory Android Java host",
+        "scope": "Actual SDL game, nine flat controls; replay input, no runtime touch routing",
+        "mode": "baseline",
+        "paced": true,
+        "input_sha256": "af2b40a672a4ec85e268c29ee3003d891851ce16554b2d62ad6ba85330b50bb7",
+        "reference_sha256": "88c3650b3725183d02dde9a51f4c9af9ef66840794fc768016e09606251b2df0",
+        "fixture": "demo2.rpy",
+        "lifecycle": true,
+        "overlay_submit_scope": "Native overlay build and GL submission wall time",
+        "apk_sha256": "f5bf0d463ce34e486104df0ca8a4d0cb071f58fda5cca0a52af97339c787d592",
+        "native_sha256": "503081c37e2c477ac00708ca5c5dfc061fc762040c1ee8824f44854140bba510",
+        "start": "Starting: Intent { cmp=org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity (has extras) }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.GameActivity\r\nTotalTime: 715\r\nWaitTime: 719\r\nComplete",
+        "game_pid": "8830",
+        "outside_pixels": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ]
+        ],
+        "rendering_verified": true,
+        "lifecycle_actions": [
+          {
+            "kind": "home",
+            "elapsed_s": 20.003,
+            "result": ""
+          },
+          {
+            "kind": "resume",
+            "elapsed_s": 23.903,
+            "result": "Starting: Intent { flg=0x20000 cmp=org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.GameActivity }\r\nWarning: Activity not started, its current task has been brought to the front\r\nStatus: ok\r\nLaunchState: HOT\r\nActivity: org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.GameActivity\r\nTotalTime: 94\r\nWaitTime: 101\r\nComplete"
+          },
+          {
+            "kind": "sleep",
+            "elapsed_s": 45.927,
+            "result": ""
+          },
+          {
+            "kind": "wake",
+            "elapsed_s": 48.823,
+            "result": ""
+          }
+        ],
+        "recovery_image_sizes": [
+          {
+            "kind": "after-home",
+            "size": [
+              2400,
+              1080
+            ]
+          },
+          {
+            "kind": "after-wake",
+            "size": [
+              2400,
+              1080
+            ]
+          }
+        ],
+        "lifecycle_images": [
+          {
+            "kind": "after-home",
+            "outside_pixels": [
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ]
+            ],
+            "rendering_verified": true,
+            "same_process": true
+          },
+          {
+            "kind": "after-wake",
+            "outside_pixels": [
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ]
+            ],
+            "rendering_verified": true,
+            "same_process": true
+          }
+        ],
+        "wall_seconds": 135.678,
+        "rows": 7057,
+        "reference_rows": 7057,
+        "compared_fields": [
+          "stage",
+          "replay_frame",
+          "stage_frame"
+        ],
+        "first_differences": [],
+        "cursor_match": true,
+        "last_row": {
+          "tick": "7057",
+          "stage": "3",
+          "replay_frame": "0",
+          "stage_frame": "7055",
+          "work_ns": "22647116",
+          "active_gameplay": "0",
+          "interval_ns": "16662192",
+          "score": "5827130",
+          "rng": "45695",
+          "rng_calls": "26624"
+        },
+        "known_desktop_terminal_score": 5827130,
+        "terminal_score_matches_desktop": true,
+        "active_samples": 7054,
+        "excluded_loading_or_transition": 3,
+        "work": {
+          "n": 7054,
+          "p50_ms": 14.427923,
+          "p95_ms": 22.320115,
+          "p99_ms": 38.064038,
+          "max_ms": 99.467077,
+          "over_16_67_ms": 1690
+        },
+        "interval": {
+          "n": 7054,
+          "p50_ms": 16.666885,
+          "p95_ms": 22.345885,
+          "p99_ms": 38.424654,
+          "max_ms": 2723.803691,
+          "over_16_67_ms": 2514
+        },
+        "swap": {
+          "n": 7054,
+          "p50_ms": 0.47573,
+          "p95_ms": 0.6575,
+          "p99_ms": 1.052077,
+          "max_ms": 4.208577,
+          "over_16_67_ms": 0
+        },
+        "overlay_submit": {
+          "n": 7054,
+          "p50_ms": 0.002769,
+          "p95_ms": 0.004346,
+          "p99_ms": 0.005115,
+          "max_ms": 0.094923,
+          "over_16_67_ms": 0
+        },
+        "outside_swap": {
+          "n": 7054,
+          "p50_ms": 13.932,
+          "p95_ms": 21.801423,
+          "p99_ms": 37.584116,
+          "max_ms": 99.05827,
+          "over_16_67_ms": 1454
+        },
+        "longest_consecutive_over_16_67_ms": 147,
+        "state_trace_sha256": "16f101c1698a7f241a229ef8367415ad78318338a3b9187d85e16e3ebfa57dc1",
+        "presentations": 7654,
+        "matched_active_swaps": 7054,
+        "resumed_after_replay": [
+          "mResumedActivity: ActivityRecord{f1e4a37 u0 org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity t81}",
+          "ResumedActivity: ActivityRecord{f1e4a37 u0 org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity t81}"
+        ],
+        "returned_to_launcher": true,
+        "device_state_after_run": "device",
+        "stop": ""
+      }
+    },
+    {
+      "label": "lifecycle-imgui",
+      "result": {
+        "build": "Native Release -O3 -DNDEBUG -g0, laboratory Android Java host",
+        "scope": "Actual SDL game, nine flat controls; replay input, no runtime touch routing",
+        "mode": "imgui",
+        "paced": true,
+        "input_sha256": "af2b40a672a4ec85e268c29ee3003d891851ce16554b2d62ad6ba85330b50bb7",
+        "reference_sha256": "88c3650b3725183d02dde9a51f4c9af9ef66840794fc768016e09606251b2df0",
+        "fixture": "demo2.rpy",
+        "lifecycle": true,
+        "overlay_submit_scope": "Native overlay build and GL submission wall time",
+        "apk_sha256": "f5bf0d463ce34e486104df0ca8a4d0cb071f58fda5cca0a52af97339c787d592",
+        "native_sha256": "503081c37e2c477ac00708ca5c5dfc061fc762040c1ee8824f44854140bba510",
+        "start": "Starting: Intent { cmp=org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity (has extras) }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.GameActivity\r\nTotalTime: 710\r\nWaitTime: 713\r\nComplete",
+        "game_pid": "9584",
+        "outside_pixels": [
+          [
+            56,
+            113,
+            147
+          ],
+          [
+            56,
+            113,
+            147
+          ]
+        ],
+        "rendering_verified": true,
+        "lifecycle_actions": [
+          {
+            "kind": "home",
+            "elapsed_s": 21.051,
+            "result": ""
+          },
+          {
+            "kind": "resume",
+            "elapsed_s": 23.858,
+            "result": "Starting: Intent { flg=0x20000 cmp=org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.GameActivity }\r\nWarning: Activity not started, its current task has been brought to the front\r\nStatus: ok\r\nLaunchState: HOT\r\nActivity: org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.GameActivity\r\nTotalTime: 105\r\nWaitTime: 111\r\nComplete"
+          },
+          {
+            "kind": "sleep",
+            "elapsed_s": 45.873,
+            "result": ""
+          },
+          {
+            "kind": "wake",
+            "elapsed_s": 48.68,
+            "result": ""
+          }
+        ],
+        "recovery_image_sizes": [
+          {
+            "kind": "after-home",
+            "size": [
+              2400,
+              1080
+            ]
+          },
+          {
+            "kind": "after-wake",
+            "size": [
+              2400,
+              1080
+            ]
+          }
+        ],
+        "lifecycle_images": [
+          {
+            "kind": "after-home",
+            "outside_pixels": [
+              [
+                56,
+                113,
+                147
+              ],
+              [
+                56,
+                113,
+                147
+              ]
+            ],
+            "rendering_verified": true,
+            "same_process": true
+          },
+          {
+            "kind": "after-wake",
+            "outside_pixels": [
+              [
+                56,
+                113,
+                147
+              ],
+              [
+                56,
+                113,
+                147
+              ]
+            ],
+            "rendering_verified": true,
+            "same_process": true
+          }
+        ],
+        "wall_seconds": 135.494,
+        "rows": 7057,
+        "reference_rows": 7057,
+        "compared_fields": [
+          "stage",
+          "replay_frame",
+          "stage_frame"
+        ],
+        "first_differences": [],
+        "cursor_match": true,
+        "last_row": {
+          "tick": "7057",
+          "stage": "3",
+          "replay_frame": "0",
+          "stage_frame": "7055",
+          "work_ns": "22570308",
+          "active_gameplay": "0",
+          "interval_ns": "16667038",
+          "score": "5827130",
+          "rng": "45695",
+          "rng_calls": "26624"
+        },
+        "known_desktop_terminal_score": 5827130,
+        "terminal_score_matches_desktop": true,
+        "active_samples": 7054,
+        "excluded_loading_or_transition": 3,
+        "work": {
+          "n": 7054,
+          "p50_ms": 14.6585,
+          "p95_ms": 22.743577,
+          "p99_ms": 37.943077,
+          "max_ms": 97.544769,
+          "over_16_67_ms": 1923
+        },
+        "interval": {
+          "n": 7054,
+          "p50_ms": 16.666962,
+          "p95_ms": 22.780346,
+          "p99_ms": 38.369154,
+          "max_ms": 2763.15119,
+          "over_16_67_ms": 2743
+        },
+        "swap": {
+          "n": 7054,
+          "p50_ms": 0.451116,
+          "p95_ms": 0.615077,
+          "p99_ms": 1.037307,
+          "max_ms": 5.433692,
+          "over_16_67_ms": 0
+        },
+        "overlay_submit": {
+          "n": 7054,
+          "p50_ms": 0.176961,
+          "p95_ms": 0.206153,
+          "p99_ms": 0.239346,
+          "max_ms": 0.509115,
+          "over_16_67_ms": 0
+        },
+        "outside_swap": {
+          "n": 7054,
+          "p50_ms": 14.185499,
+          "p95_ms": 22.221308,
+          "p99_ms": 37.511732,
+          "max_ms": 97.141192,
+          "over_16_67_ms": 1641
+        },
+        "longest_consecutive_over_16_67_ms": 148,
+        "state_trace_sha256": "16f101c1698a7f241a229ef8367415ad78318338a3b9187d85e16e3ebfa57dc1",
+        "presentations": 7662,
+        "matched_active_swaps": 7054,
+        "resumed_after_replay": [
+          "mResumedActivity: ActivityRecord{5ae26a6 u0 org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity t82}",
+          "ResumedActivity: ActivityRecord{5ae26a6 u0 org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity t82}"
+        ],
+        "returned_to_launcher": true,
+        "device_state_after_run": "device",
+        "stop": ""
+      }
+    },
+    {
+      "label": "lifecycle-gles",
+      "result": {
+        "build": "Native Release -O3 -DNDEBUG -g0, laboratory Android Java host",
+        "scope": "Actual SDL game, nine flat controls; replay input, no runtime touch routing",
+        "mode": "gles",
+        "paced": true,
+        "input_sha256": "af2b40a672a4ec85e268c29ee3003d891851ce16554b2d62ad6ba85330b50bb7",
+        "reference_sha256": "88c3650b3725183d02dde9a51f4c9af9ef66840794fc768016e09606251b2df0",
+        "fixture": "demo2.rpy",
+        "lifecycle": true,
+        "overlay_submit_scope": "Native overlay build and GL submission wall time",
+        "apk_sha256": "f5bf0d463ce34e486104df0ca8a4d0cb071f58fda5cca0a52af97339c787d592",
+        "native_sha256": "503081c37e2c477ac00708ca5c5dfc061fc762040c1ee8824f44854140bba510",
+        "start": "Starting: Intent { cmp=org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity (has extras) }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.GameActivity\r\nTotalTime: 722\r\nWaitTime: 727\r\nComplete",
+        "game_pid": "10341",
+        "outside_pixels": [
+          [
+            56,
+            113,
+            147
+          ],
+          [
+            56,
+            113,
+            147
+          ]
+        ],
+        "rendering_verified": true,
+        "lifecycle_actions": [
+          {
+            "kind": "home",
+            "elapsed_s": 20.142,
+            "result": ""
+          },
+          {
+            "kind": "resume",
+            "elapsed_s": 24.028,
+            "result": "Starting: Intent { flg=0x20000 cmp=org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.GameActivity }\r\nWarning: Activity not started, its current task has been brought to the front\r\nStatus: ok\r\nLaunchState: HOT\r\nActivity: org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.GameActivity\r\nTotalTime: 101\r\nWaitTime: 107\r\nComplete"
+          },
+          {
+            "kind": "sleep",
+            "elapsed_s": 45.041,
+            "result": ""
+          },
+          {
+            "kind": "wake",
+            "elapsed_s": 49.062,
+            "result": ""
+          }
+        ],
+        "recovery_image_sizes": [
+          {
+            "kind": "after-home",
+            "size": [
+              2400,
+              1080
+            ]
+          },
+          {
+            "kind": "after-wake",
+            "size": [
+              2400,
+              1080
+            ]
+          }
+        ],
+        "lifecycle_images": [
+          {
+            "kind": "after-home",
+            "outside_pixels": [
+              [
+                56,
+                113,
+                147
+              ],
+              [
+                56,
+                113,
+                147
+              ]
+            ],
+            "rendering_verified": true,
+            "same_process": true
+          },
+          {
+            "kind": "after-wake",
+            "outside_pixels": [
+              [
+                56,
+                113,
+                147
+              ],
+              [
+                56,
+                113,
+                147
+              ]
+            ],
+            "rendering_verified": true,
+            "same_process": true
+          }
+        ],
+        "wall_seconds": 139.224,
+        "rows": 7057,
+        "reference_rows": 7057,
+        "compared_fields": [
+          "stage",
+          "replay_frame",
+          "stage_frame"
+        ],
+        "first_differences": [],
+        "cursor_match": true,
+        "last_row": {
+          "tick": "7057",
+          "stage": "3",
+          "replay_frame": "0",
+          "stage_frame": "7055",
+          "work_ns": "26734885",
+          "active_gameplay": "0",
+          "interval_ns": "14412000",
+          "score": "5827130",
+          "rng": "45695",
+          "rng_calls": "26624"
+        },
+        "known_desktop_terminal_score": 5827130,
+        "terminal_score_matches_desktop": true,
+        "active_samples": 7054,
+        "excluded_loading_or_transition": 3,
+        "work": {
+          "n": 7054,
+          "p50_ms": 15.019577,
+          "p95_ms": 23.426461,
+          "p99_ms": 37.556577,
+          "max_ms": 99.343731,
+          "over_16_67_ms": 2288
+        },
+        "interval": {
+          "n": 7054,
+          "p50_ms": 16.667193,
+          "p95_ms": 23.472347,
+          "p99_ms": 37.876769,
+          "max_ms": 3507.058498,
+          "over_16_67_ms": 3065
+        },
+        "swap": {
+          "n": 7054,
+          "p50_ms": 0.467346,
+          "p95_ms": 0.69523,
+          "p99_ms": 1.140384,
+          "max_ms": 4.411307,
+          "over_16_67_ms": 0
+        },
+        "overlay_submit": {
+          "n": 7054,
+          "p50_ms": 0.084923,
+          "p95_ms": 0.107731,
+          "p99_ms": 0.135731,
+          "max_ms": 0.544731,
+          "over_16_67_ms": 0
+        },
+        "outside_swap": {
+          "n": 7054,
+          "p50_ms": 14.518231,
+          "p95_ms": 22.853153,
+          "p99_ms": 37.139154,
+          "max_ms": 98.897308,
+          "over_16_67_ms": 2038
+        },
+        "longest_consecutive_over_16_67_ms": 148,
+        "state_trace_sha256": "16f101c1698a7f241a229ef8367415ad78318338a3b9187d85e16e3ebfa57dc1",
+        "presentations": 7654,
+        "matched_active_swaps": 7054,
+        "resumed_after_replay": [
+          "mResumedActivity: ActivityRecord{ad0b613 u0 org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity t83}",
+          "ResumedActivity: ActivityRecord{ad0b613 u0 org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity t83}"
+        ],
+        "returned_to_launcher": true,
+        "device_state_after_run": "device",
+        "stop": ""
+      }
+    },
+    {
+      "label": "lifecycle-canvas",
+      "result": {
+        "build": "Native Release -O3 -DNDEBUG -g0, laboratory Android Java host",
+        "scope": "Actual SDL game, nine flat controls; replay input, no runtime touch routing",
+        "mode": "canvas",
+        "paced": true,
+        "input_sha256": "af2b40a672a4ec85e268c29ee3003d891851ce16554b2d62ad6ba85330b50bb7",
+        "reference_sha256": "88c3650b3725183d02dde9a51f4c9af9ef66840794fc768016e09606251b2df0",
+        "fixture": "demo2.rpy",
+        "lifecycle": true,
+        "overlay_submit_scope": "Native hook only; Android Canvas and Flutter rendering are outside this timing",
+        "apk_sha256": "f5bf0d463ce34e486104df0ca8a4d0cb071f58fda5cca0a52af97339c787d592",
+        "native_sha256": "503081c37e2c477ac00708ca5c5dfc061fc762040c1ee8824f44854140bba510",
+        "start": "Starting: Intent { cmp=org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity (has extras) }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.GameActivity\r\nTotalTime: 926\r\nWaitTime: 928\r\nComplete",
+        "game_pid": "11188",
+        "outside_pixels": [
+          [
+            56,
+            113,
+            147
+          ],
+          [
+            56,
+            113,
+            147
+          ]
+        ],
+        "rendering_verified": true,
+        "lifecycle_actions": [
+          {
+            "kind": "home",
+            "elapsed_s": 20.404,
+            "result": ""
+          },
+          {
+            "kind": "resume",
+            "elapsed_s": 23.207,
+            "result": "Starting: Intent { flg=0x20000 cmp=org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.GameActivity }\r\nWarning: Activity not started, its current task has been brought to the front\r\nStatus: ok\r\nLaunchState: HOT\r\nActivity: org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.GameActivity\r\nTotalTime: 102\r\nWaitTime: 112\r\nComplete"
+          },
+          {
+            "kind": "sleep",
+            "elapsed_s": 45.283,
+            "result": ""
+          },
+          {
+            "kind": "wake",
+            "elapsed_s": 48.195,
+            "result": ""
+          }
+        ],
+        "recovery_image_sizes": [
+          {
+            "kind": "after-home",
+            "size": [
+              2400,
+              1080
+            ]
+          },
+          {
+            "kind": "after-wake",
+            "size": [
+              2400,
+              1080
+            ]
+          }
+        ],
+        "lifecycle_images": [
+          {
+            "kind": "after-home",
+            "outside_pixels": [
+              [
+                56,
+                113,
+                147
+              ],
+              [
+                56,
+                113,
+                147
+              ]
+            ],
+            "rendering_verified": true,
+            "same_process": true
+          },
+          {
+            "kind": "after-wake",
+            "outside_pixels": [
+              [
+                56,
+                113,
+                147
+              ],
+              [
+                56,
+                113,
+                147
+              ]
+            ],
+            "rendering_verified": true,
+            "same_process": true
+          }
+        ],
+        "wall_seconds": 136.602,
+        "rows": 7057,
+        "reference_rows": 7057,
+        "compared_fields": [
+          "stage",
+          "replay_frame",
+          "stage_frame"
+        ],
+        "first_differences": [],
+        "cursor_match": true,
+        "last_row": {
+          "tick": "7057",
+          "stage": "3",
+          "replay_frame": "0",
+          "stage_frame": "7055",
+          "work_ns": "22765500",
+          "active_gameplay": "0",
+          "interval_ns": "16665846",
+          "score": "5827130",
+          "rng": "45695",
+          "rng_calls": "26624"
+        },
+        "known_desktop_terminal_score": 5827130,
+        "terminal_score_matches_desktop": true,
+        "active_samples": 7054,
+        "excluded_loading_or_transition": 3,
+        "work": {
+          "n": 7054,
+          "p50_ms": 14.805077,
+          "p95_ms": 22.875154,
+          "p99_ms": 38.484577,
+          "max_ms": 99.961769,
+          "over_16_67_ms": 2049
+        },
+        "interval": {
+          "n": 7054,
+          "p50_ms": 16.667038,
+          "p95_ms": 22.908539,
+          "p99_ms": 38.577,
+          "max_ms": 2903.760652,
+          "over_16_67_ms": 2843
+        },
+        "swap": {
+          "n": 7054,
+          "p50_ms": 0.485846,
+          "p95_ms": 0.659731,
+          "p99_ms": 1.169538,
+          "max_ms": 3.460539,
+          "over_16_67_ms": 0
+        },
+        "overlay_submit": {
+          "n": 7054,
+          "p50_ms": 0.003153,
+          "p95_ms": 0.004808,
+          "p99_ms": 0.005808,
+          "max_ms": 0.087039,
+          "over_16_67_ms": 0
+        },
+        "outside_swap": {
+          "n": 7054,
+          "p50_ms": 14.291,
+          "p95_ms": 22.270732,
+          "p99_ms": 37.850499,
+          "max_ms": 99.561077,
+          "over_16_67_ms": 1750
+        },
+        "longest_consecutive_over_16_67_ms": 147,
+        "state_trace_sha256": "16f101c1698a7f241a229ef8367415ad78318338a3b9187d85e16e3ebfa57dc1",
+        "presentations": 7743,
+        "matched_active_swaps": 7054,
+        "resumed_after_replay": [
+          "mResumedActivity: ActivityRecord{3513ad4 u0 org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity t84}",
+          "ResumedActivity: ActivityRecord{3513ad4 u0 org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity t84}"
+        ],
+        "returned_to_launcher": true,
+        "device_state_after_run": "device",
+        "stop": ""
+      }
+    },
+    {
+      "label": "lifecycle-flutter",
+      "result": {
+        "build": "Native Release -O3 -DNDEBUG -g0, laboratory Android Java host",
+        "scope": "Actual SDL game, nine flat controls; replay input, no runtime touch routing",
+        "mode": "flutter",
+        "paced": true,
+        "input_sha256": "af2b40a672a4ec85e268c29ee3003d891851ce16554b2d62ad6ba85330b50bb7",
+        "reference_sha256": "88c3650b3725183d02dde9a51f4c9af9ef66840794fc768016e09606251b2df0",
+        "fixture": "demo2.rpy",
+        "lifecycle": true,
+        "overlay_submit_scope": "Native hook only; Android Canvas and Flutter rendering are outside this timing",
+        "apk_sha256": "f5bf0d463ce34e486104df0ca8a4d0cb071f58fda5cca0a52af97339c787d592",
+        "native_sha256": "503081c37e2c477ac00708ca5c5dfc061fc762040c1ee8824f44854140bba510",
+        "start": "Starting: Intent { cmp=org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity (has extras) }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.GameActivity\r\nTotalTime: 874\r\nWaitTime: 880\r\nComplete",
+        "game_pid": "11931",
+        "outside_pixels": [
+          [
+            56,
+            113,
+            147
+          ],
+          [
+            56,
+            113,
+            147
+          ]
+        ],
+        "rendering_verified": true,
+        "lifecycle_actions": [
+          {
+            "kind": "home",
+            "elapsed_s": 20.185,
+            "result": ""
+          },
+          {
+            "kind": "resume",
+            "elapsed_s": 23.035,
+            "result": "Starting: Intent { flg=0x20000 cmp=org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.GameActivity }\r\nWarning: Activity not started, its current task has been brought to the front\r\nStatus: ok\r\nLaunchState: HOT\r\nActivity: org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.GameActivity\r\nTotalTime: 97\r\nWaitTime: 103\r\nComplete"
+          },
+          {
+            "kind": "sleep",
+            "elapsed_s": 45.213,
+            "result": ""
+          },
+          {
+            "kind": "wake",
+            "elapsed_s": 48.037,
+            "result": ""
+          }
+        ],
+        "recovery_image_sizes": [
+          {
+            "kind": "after-home",
+            "size": [
+              2400,
+              1080
+            ]
+          },
+          {
+            "kind": "after-wake",
+            "size": [
+              2400,
+              1080
+            ]
+          }
+        ],
+        "lifecycle_images": [
+          {
+            "kind": "after-home",
+            "outside_pixels": [
+              [
+                56,
+                113,
+                147
+              ],
+              [
+                56,
+                113,
+                147
+              ]
+            ],
+            "rendering_verified": true,
+            "same_process": true
+          },
+          {
+            "kind": "after-wake",
+            "outside_pixels": [
+              [
+                56,
+                113,
+                147
+              ],
+              [
+                56,
+                113,
+                147
+              ]
+            ],
+            "rendering_verified": true,
+            "same_process": true
+          }
+        ],
+        "wall_seconds": 136.252,
+        "rows": 7057,
+        "reference_rows": 7057,
+        "compared_fields": [
+          "stage",
+          "replay_frame",
+          "stage_frame"
+        ],
+        "first_differences": [],
+        "cursor_match": true,
+        "last_row": {
+          "tick": "7057",
+          "stage": "3",
+          "replay_frame": "0",
+          "stage_frame": "7055",
+          "work_ns": "22665116",
+          "active_gameplay": "0",
+          "interval_ns": "16666307",
+          "score": "5827130",
+          "rng": "45695",
+          "rng_calls": "26624"
+        },
+        "known_desktop_terminal_score": 5827130,
+        "terminal_score_matches_desktop": true,
+        "active_samples": 7054,
+        "excluded_loading_or_transition": 3,
+        "work": {
+          "n": 7054,
+          "p50_ms": 14.764077,
+          "p95_ms": 23.345654,
+          "p99_ms": 37.963347,
+          "max_ms": 97.775,
+          "over_16_67_ms": 2103
+        },
+        "interval": {
+          "n": 7054,
+          "p50_ms": 16.667077,
+          "p95_ms": 23.380423,
+          "p99_ms": 38.123461,
+          "max_ms": 2788.145806,
+          "over_16_67_ms": 2858
+        },
+        "swap": {
+          "n": 7054,
+          "p50_ms": 0.483846,
+          "p95_ms": 0.627,
+          "p99_ms": 1.03573,
+          "max_ms": 3.17577,
+          "over_16_67_ms": 0
+        },
+        "overlay_submit": {
+          "n": 7054,
+          "p50_ms": 0.003,
+          "p95_ms": 0.004462,
+          "p99_ms": 0.005192,
+          "max_ms": 0.038846,
+          "over_16_67_ms": 0
+        },
+        "outside_swap": {
+          "n": 7054,
+          "p50_ms": 14.236961,
+          "p95_ms": 22.787154,
+          "p99_ms": 37.589885,
+          "max_ms": 97.3395,
+          "over_16_67_ms": 1860
+        },
+        "longest_consecutive_over_16_67_ms": 145,
+        "state_trace_sha256": "16f101c1698a7f241a229ef8367415ad78318338a3b9187d85e16e3ebfa57dc1",
+        "presentations": 7654,
+        "matched_active_swaps": 7054,
+        "resumed_after_replay": [
+          "mResumedActivity: ActivityRecord{32dac30 u0 org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity t85}",
+          "ResumedActivity: ActivityRecord{32dac30 u0 org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity t85}"
+        ],
+        "returned_to_launcher": true,
+        "device_state_after_run": "device",
+        "stop": ""
+      }
+    },
+    {
+      "label": "extra-baseline-fullspeed",
+      "result": {
+        "build": "Native Release -O3 -DNDEBUG -g0, laboratory Android Java host",
+        "scope": "Actual SDL game, nine flat controls; replay input, no runtime touch routing",
+        "mode": "baseline",
+        "paced": false,
+        "input_sha256": "f4878460427772d6245571484a15f22d1e9105fc9cee5aa74b4a17c892ace58b",
+        "reference_sha256": "c6f820e035581f28380afaeda23a52cbc46bb55513e048d6d753a768ed7062f0",
+        "fixture": "th10_ud1b2a.rpy",
+        "lifecycle": false,
+        "overlay_submit_scope": "Native overlay build and GL submission wall time",
+        "apk_sha256": "f5bf0d463ce34e486104df0ca8a4d0cb071f58fda5cca0a52af97339c787d592",
+        "native_sha256": "503081c37e2c477ac00708ca5c5dfc061fc762040c1ee8824f44854140bba510",
+        "start": "Starting: Intent { cmp=org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity (has extras) }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.GameActivity\r\nTotalTime: 660\r\nWaitTime: 664\r\nComplete",
+        "game_pid": "12770",
+        "outside_pixels": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ]
+        ],
+        "rendering_verified": true,
+        "wall_seconds": 485.318,
+        "rows": 39114,
+        "reference_rows": 39114,
+        "compared_fields": [
+          "stage",
+          "replay_frame",
+          "stage_frame"
+        ],
+        "first_differences": [],
+        "cursor_match": true,
+        "last_row": {
+          "tick": "39114",
+          "stage": "7",
+          "replay_frame": "0",
+          "stage_frame": "39112",
+          "work_ns": "21989307",
+          "active_gameplay": "0",
+          "interval_ns": "5890077",
+          "score": "864641590",
+          "rng": "22639",
+          "rng_calls": "85466"
+        },
+        "known_desktop_terminal_score": 864641590,
+        "terminal_score_matches_desktop": true,
+        "active_samples": 39111,
+        "excluded_loading_or_transition": 3,
+        "work": {
+          "n": 39111,
+          "p50_ms": 10.823116,
+          "p95_ms": 25.907115,
+          "p99_ms": 32.584385,
+          "max_ms": 81.267192,
+          "over_16_67_ms": 4254
+        },
+        "interval": {
+          "n": 39111,
+          "p50_ms": 10.842077,
+          "p95_ms": 25.933077,
+          "p99_ms": 32.620654,
+          "max_ms": 85.581693,
+          "over_16_67_ms": 4262
+        },
+        "swap": {
+          "n": 39111,
+          "p50_ms": 0.361385,
+          "p95_ms": 0.519538,
+          "p99_ms": 0.7215,
+          "max_ms": 9.406116,
+          "over_16_67_ms": 0
+        },
+        "overlay_submit": {
+          "n": 39111,
+          "p50_ms": 0.001616,
+          "p95_ms": 0.003077,
+          "p99_ms": 0.004269,
+          "max_ms": 0.057307,
+          "over_16_67_ms": 0
+        },
+        "outside_swap": {
+          "n": 39111,
+          "p50_ms": 10.458731,
+          "p95_ms": 25.439769,
+          "p99_ms": 32.049077,
+          "max_ms": 80.913807,
+          "over_16_67_ms": 4095
+        },
+        "longest_consecutive_over_16_67_ms": 1120,
+        "state_trace_sha256": "f06eaf771910b2d95de9647be5f8590973f64d76e109daf28724f3b3a7f95fa1",
+        "presentations": 39721,
+        "matched_active_swaps": 39111,
+        "resumed_after_replay": [
+          "mResumedActivity: ActivityRecord{80675c6 u0 org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity t86}",
+          "ResumedActivity: ActivityRecord{80675c6 u0 org.eaglertouhou.experiments.android11/org.eaglertouhou.androidlab.MainActivity t86}"
+        ],
+        "returned_to_launcher": true,
+        "device_state_after_run": "device",
+        "stop": ""
+      }
+    }
+  ],
+  "limits": [
+    "Native overlay timer does not measure Android Canvas or Flutter UI/renderer threads",
+    "Window quads are static; input routing, saved-layout loading and touch-to-game latency are not implemented in this experiment",
+    "One screenshot per comparison run around startup +8 seconds; isolated maxima include observer and scheduling effects",
+    "Practice overlay disabled; native font-sharing ownership not exercised",
+    "The laboratory launcher consumed startup extras once after a recreation bug was found; native library hash unchanged across APK variants",
+    "Extra full-speed run includes a 25-second CPU profile; use it for replay alignment and hotspot diagnosis, not frame-time acceptance"
+  ],
+  "excluded": [
+    "ImGui color-channel probe before BGRA adaptation",
+    "Case interrupted by host disk exhaustion",
+    "Launcher recreation and incorrect resume-intent experiments; preserved separately",
+    "First CPU recording exported through a root shell failed parsing; replaced by SHA256-verified adb pull"
+  ],
+  "source_head": "aaa780145e85b516c0dec1c1ea16f57a216e4eb7",
+  "apk_variants": [
+    "dffc91597c5174d50a6983c4f814bc901c3bccda4540e5d9ccc761a87d8f6ad4",
+    "f5bf0d463ce34e486104df0ca8a4d0cb071f58fda5cca0a52af97339c787d592"
+  ],
+  "cpu_profile": {
+    "scope": "User-mode CPU samples of the native game thread during Extra; diagnostic run excluded from frame-time comparison",
+    "label": "extra-baseline-fullspeed",
+    "pid": "12770",
+    "tid": "12810",
+    "thread_identity": "th10 graphics log emitted by native replay entry",
+    "native_sha256": "503081c37e2c477ac00708ca5c5dfc061fc762040c1ee8824f44854140bba510",
+    "returncode": 0,
+    "record_output": "simpleperf I cmd_record.cpp:826] Recorded for 24.9861 seconds. Start post processing.\r\nsimpleperf I cmd_record.cpp:927] Samples recorded: 1,526. Samples lost: 0.\r\n",
+    "record_wall_s": 25.196,
+    "export_sha256_matches": true,
+    "symbols.txt_returncode": 0,
+    "libraries.txt_returncode": 0,
+    "export_sha256": "926663679dc8515bf92643bf5a8fac564d9f6cda025123c41a69ee1193acc673",
+    "samples": 1526,
+    "samples_lost": 0,
+    "game_library_percent": 57.47,
+    "mali_driver_percent": 27.06,
+    "limits": "One approximately 25-second scene; CPU sample proportions do not measure GPU time or explain all frame stalls"
+  }
+}

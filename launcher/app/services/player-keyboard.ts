@@ -13,7 +13,7 @@ import {
   QUICK_CHAT_SLOT_COUNT,
   type MultiplayerQuickChatModel,
   type QuickChatContext,
-} from '../../src/launcher/multiplayer-quick-chat-model.mts';
+} from '../../../common/browser/multiplayer-quick-chat-model.mts';
 import type { HostedKeyboardEvent } from '../../src/launcher/hosted-keyboard.mts';
 
 export interface PlayerKeyboardOptions {
@@ -72,6 +72,7 @@ export function createPlayerKeyboard(options: PlayerKeyboardOptions) {
   function chatAvailable(context: QuickChatContext | null | undefined) {
     return (
       !!context?.visible &&
+      !context.runtimeHud &&
       !context.inRoom &&
       context.connected &&
       (context.localSeat != null || context.localSpectator === true) &&

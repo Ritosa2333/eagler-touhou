@@ -17,7 +17,7 @@ function fixture(t) {
   for (const name of ['game', 'platform', 'sdl']) put('ports/th13/web/cpp/' + name + '/a.cpp', '// synthetic');
   put('ports/th13/web/cpp/game/a.hpp', '// header');
   for (const file of ['ports/th13/portable/input/TouchController.hpp', 'common/include/eagler/input/BrowserGamepad.hpp',
-    'common/include/eagler/text/RuntimeFontRaster.hpp', 'common/include/eagler/audio/WebSfx.hpp'])
+    'common/include/eagler/text/RuntimeFontRaster.hpp', 'common/include/eagler/audio/WebSfx.hpp', 'common/include/eagler/wasm/Export.hpp'])
     put(file, '// synthetic dependency');
   put('ports/th13/portable/sdl/Renderer.cpp', '// renderer');
   put('ports/th13/portable/sdl/backend.hpp', '// backend 1');

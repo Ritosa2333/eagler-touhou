@@ -1,15 +1,15 @@
 from pathlib import Path
-import struct,subprocess,tempfile,re
+import os,struct,subprocess,tempfile,re
 from unicorn import Uc,UC_ARCH_X86,UC_MODE_16,UC_HOOK_CODE
 from unicorn.x86_const import *
 root=Path(__file__).resolve().parents[2]
 for game,origin,char,flush,count,row,step,col in [('04',0xb920,0x90c5,0x9125,0x95a2,7,2,69)]:
  with tempfile.TemporaryDirectory() as temp:
   output=Path(temp)/'hud.bin'
-  args={'CH_ORG':origin,'CH_CHAR':char,'CH_FLUSH':flush,'CH_COUNT':count,'CH_ROW':row,'CH_STEP':step,'CH_COL':col,'CH_WIDTH':11}
-  subprocess.run(['nasm','-f','bin',*[f'-D{k}={v}' for k,v in args.items()],str(root/'common/pc98/challenge-hud.asm'),'-o',str(output)],check=True)
+  args={'CH_ORG':origin,'CH_CHAR':char,'CH_FLUSH':flush,'CH_GAME':int(game),'CH_COUNT':count,'CH_ROW':row,'CH_STEP':step,'CH_COL':col,'CH_WIDTH':11}
+  subprocess.run([os.environ.get('NASM','nasm'),'-f','bin',*[f'-D{k}={v}' for k,v in args.items()],str(root/'common/families/pc98/challenge-hud.asm'),'-o',str(output)],check=True)
   code=output.read_bytes()
-  published=re.search(r"const code"+game+r"='([0-9a-f]+)'",(root/'common/browser/pc98-challenge-hud-install.mjs').read_text(encoding='utf-8')).group(1)
+  published=re.search(r"const routine='([0-9a-f]+)'",(root/f'ports/th{game}/web/netplay/challenge.mjs').read_text(encoding='utf-8')).group(1)
   assert code.hex()==published,(game,'native HUD binary is stale')
  for values in ([0,-23,2147483647],[-2147483648,12,0]):
   u=Uc(UC_ARCH_X86,UC_MODE_16);u.mem_map(0,0x40000);base=0x10000;stack=0x20000

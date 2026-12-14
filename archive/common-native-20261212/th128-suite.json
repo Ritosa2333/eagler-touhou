@@ -1,0 +1,870 @@
+{
+  "counts": {
+    "tests": 539,
+    "pass": 306,
+    "fail": 196,
+    "skipped": 37
+  },
+  "ordinary": {
+    "before": {
+      "commit": "b00839aca7d",
+      "fail": 199,
+      "pass": 142,
+      "skip": 37
+    },
+    "after": {
+      "commit": "c2ced5579fe",
+      "fail": 196,
+      "pass": 145,
+      "skip": 37
+    },
+    "sameInputSha256": {
+      "thprac-ui-core.mjs": "2647f85cd2795e28e7f231081cdede51e7c55137b239e32e2fd526eb37dbb511",
+      "thprac-ui-core.wasm": "83d513fa13c92b83ceddff0c6f4ad6e518db0f36b12df206fe7b25f8634a0f36"
+    },
+    "newFailures": 0,
+    "resolved": [
+      {
+        "test": "ports/th128/tests/debug-respawn-ui.test.mjs:83",
+        "name": "supported native toggles call the real setter and persist only success"
+      },
+      {
+        "test": "ports/th128/tests/main-menu-lifecycle.test.mjs:118",
+        "name": "confirmed debug save pauses title ticks including gamepad polling"
+      },
+      {
+        "test": "ports/th128/tests/stage-intro-frontend.test.mjs:61",
+        "name": "actual caption binding uses first/boss roles once and checksums are not bypassed"
+      }
+    ],
+    "firstError": {
+      "research": 82,
+      "resources": 13,
+      "sdk-launch": 42,
+      "assertion": 9,
+      "sdk-path": 28,
+      "evidence-root": 1,
+      "experiment": 9,
+      "runtime-build": 12
+    }
+  },
+  "failures": [
+    {
+      "test": "ports/th128/tests/additional-drops.test.mjs:10:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/anm-angular-interpolation.test.mjs:1:1",
+      "category": "resources",
+      "loadError": "local/catalog.json"
+    },
+    {
+      "test": "ports/th128/tests/anm-draw-flags.test.mjs:8:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/anm-update-gate.test.mjs:9:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/appearance-bounds.test.mjs:10:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/boss-child-127.test.mjs:17:1",
+      "category": "assertion",
+      "error": "grandchild/other topology guard"
+    },
+    {
+      "test": "ports/th128/tests/boss-child-197.test.mjs:18:1",
+      "category": "assertion",
+      "error": "grandchild/other topology guard"
+    },
+    {
+      "test": "ports/th128/tests/boss-child-family-matrix.test.mjs:25:1",
+      "category": "assertion",
+      "error": "grandchild/other topology guard"
+    },
+    {
+      "test": "ports/th128/tests/boss-gauge.test.mjs:9:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/boss-hud.test.mjs:9:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/boss-ring.test.mjs:3:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/boss-timer-inventory.test.mjs:9:1",
+      "category": "resources"
+    },
+    {
+      "test": "ports/th128/tests/boss-type10.test.mjs:3:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/boss-wait.test.mjs:12:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/boss-wait.test.mjs:29:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/bullet-collision.test.mjs:139:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/bullet-delay.test.mjs:3:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/bullet-draw-rotation.test.mjs:10:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/bullet-extension-queue.test.mjs:9:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/bullet-extension16.test.mjs:10:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/bullet-extension16.test.mjs:34:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/bullet-extension4.test.mjs:10:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/bullet-extension4.test.mjs:35:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/bullet-extension64.test.mjs:25:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/bullet-extension8.test.mjs:3:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/bullet-extension800000.test.mjs:25:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/bullet-lifecycle.test.mjs:81:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/bullet-manager.test.mjs:17:1",
+      "category": "resources"
+    },
+    {
+      "test": "ports/th128/tests/bullet-rules.test.mjs:91:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/bullet-tick.test.mjs:60:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/bullet-update-host.test.mjs:9:1",
+      "category": "resources"
+    },
+    {
+      "test": "ports/th128/tests/bullet-visuals.test.mjs:49:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/cancellation-effects.test.mjs:90:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/cancellation-effects.test.mjs:133:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/cancellation-sibling-drift.test.mjs:17:1",
+      "category": "resources"
+    },
+    {
+      "test": "ports/th128/tests/circle-fan.test.mjs:3:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/circle-line.test.mjs:3:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/damage-field.test.mjs:10:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/debug-extra-entry.test.mjs:1:1",
+      "category": "research",
+      "before": "import-syntax",
+      "loadError": "local/research/stage-table.json"
+    },
+    {
+      "test": "ports/th128/tests/debug-infinite-respawn.test.mjs:9:1",
+      "category": "assertion",
+      "error": "The input did not match the regular expression /candidate\\.debugInfiniteRespawn/. Input:"
+    },
+    {
+      "test": "ports/th128/tests/debug-stage-jump-ui.test.mjs:1:1",
+      "category": "research",
+      "loadError": "local/research/stage-table.json"
+    },
+    {
+      "test": "ports/th128/tests/debug-world-tick.test.mjs:9:1",
+      "category": "sdk-path"
+    },
+    {
+      "test": "ports/th128/tests/difficulty-delay.test.mjs:3:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/draw-pipeline.test.mjs:52:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/draw-pipeline.test.mjs:61:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/dsh-x-root-runtime-integration.test.mjs:11:1",
+      "category": "sdk-path"
+    },
+    {
+      "test": "ports/th128/tests/ecl-effect-127.test.mjs:9:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/ecl-effect-138.test.mjs:9:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/ecl-emitter-511.test.mjs:11:1",
+      "category": "sdk-path"
+    },
+    {
+      "test": "ports/th128/tests/ecl-global-9944.test.mjs:10:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/ecl-global-9946.test.mjs:11:1",
+      "category": "sdk-path"
+    },
+    {
+      "test": "ports/th128/tests/ecl-global-9979.test.mjs:9:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/ecl-host-domain.test.mjs:19:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/ecl-host-hold.test.mjs:8:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/ecl-runtime.test.mjs:50:1",
+      "category": "sdk-path"
+    },
+    {
+      "test": "ports/th128/tests/ecl-runtime.test.mjs:56:1",
+      "category": "sdk-path"
+    },
+    {
+      "test": "ports/th128/tests/ecl-runtime.test.mjs:62:1",
+      "category": "sdk-path"
+    },
+    {
+      "test": "ports/th128/tests/ecl-runtime.test.mjs:67:1",
+      "category": "sdk-path"
+    },
+    {
+      "test": "ports/th128/tests/ecl-sound416.test.mjs:3:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/ecl-vector.test.mjs:3:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/emitter-extensions.test.mjs:10:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/emitter-origin.test.mjs:3:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/enemy-boss.test.mjs:9:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/enemy-bullet-callback-live.test.mjs:11:1",
+      "category": "sdk-path"
+    },
+    {
+      "test": "ports/th128/tests/enemy-bullet-callback-rules.test.mjs:11:1",
+      "category": "sdk-path"
+    },
+    {
+      "test": "ports/th128/tests/enemy-children.test.mjs:9:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/enemy-clamp.test.mjs:13:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/enemy-clamp.test.mjs:30:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/enemy-drops.test.mjs:10:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/enemy-phase.test.mjs:10:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/enemy-position.test.mjs:9:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/enemy-stage-fields.test.mjs:20:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/enemy-visuals.test.mjs:74:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/enemy301-mode11.test.mjs:13:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/enemy301-mode11.test.mjs:18:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/enemy312-direction.test.mjs:10:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/enemy312-interpolation.test.mjs:9:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/enemy312-world.test.mjs:8:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/ex-terminal-owner.test.mjs:1:1",
+      "category": "evidence-root",
+      "loadError": "TH128_ACCEPTANCE_ROOT"
+    },
+    {
+      "test": "ports/th128/tests/extension16-cache-integrated.test.mjs:9:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/extension16-mode1-angle3.test.mjs:10:1",
+      "category": "sdk-path"
+    },
+    {
+      "test": "ports/th128/tests/extension256-integrated.test.mjs:9:1",
+      "category": "experiment"
+    },
+    {
+      "test": "ports/th128/tests/focus-indicator.test.mjs:3:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/freeze-accounting.test.mjs:3:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/freeze-eligibility.test.mjs:3:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/gameplay-frame-ui.test.mjs:1:1",
+      "category": "research",
+      "loadError": "local/research/stage-table.json"
+    },
+    {
+      "test": "ports/th128/tests/geometry526-host.test.mjs:8:1",
+      "category": "resources"
+    },
+    {
+      "test": "ports/th128/tests/geometry526-runtime.test.mjs:7:1",
+      "category": "runtime-build"
+    },
+    {
+      "test": "ports/th128/tests/geometry526-update.test.mjs:11:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/geometry526-world.test.mjs:8:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/geometry526.test.mjs:9:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/graze-rules.test.mjs:96:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/head-power.test.mjs:8:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/ice-birth.test.mjs:51:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/ice-contact.test.mjs:3:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/ice-host.test.mjs:8:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/ice-mask.test.mjs:49:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/item-host.test.mjs:8:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/item-rules.test.mjs:10:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/mboss-extension16.test.mjs:11:1",
+      "category": "sdk-path"
+    },
+    {
+      "test": "ports/th128/tests/menu-ui-assets.test.mjs:1:1",
+      "category": "resources",
+      "loadError": "local/catalog.json"
+    },
+    {
+      "test": "ports/th128/tests/message-external-wait.test.mjs:14:1",
+      "category": "sdk-path"
+    },
+    {
+      "test": "ports/th128/tests/message-host.test.mjs:3:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/message-time-control.test.mjs:1:1",
+      "category": "research",
+      "loadError": "local/research/msg22-control-fixtures.json"
+    },
+    {
+      "test": "ports/th128/tests/message-visuals.test.mjs:3:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/message-world.test.mjs:3:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/mode2-emission.test.mjs:10:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/multi-boss-phase.test.mjs:1:1",
+      "category": "research",
+      "loadError": "local/research/thirdstage-boss-fixtures.json"
+    },
+    {
+      "test": "ports/th128/tests/multi-boss-world.test.mjs:19:1",
+      "category": "assertion",
+      "error": "opcode 613 is not registered for world entities"
+    },
+    {
+      "test": "ports/th128/tests/native-menu-background-integration.test.mjs:17:1",
+      "category": "resources"
+    },
+    {
+      "test": "ports/th128/tests/native-title-menu.test.mjs:17:1",
+      "category": "assertion",
+      "error": "page roots 129/130"
+    },
+    {
+      "test": "ports/th128/tests/perfect-freeze-host.test.mjs:11:1",
+      "category": "sdk-path"
+    },
+    {
+      "test": "ports/th128/tests/perfect-hud.test.mjs:8:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/perfect-ice-freeze.test.mjs:9:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/perfect-lifecycle-owner.test.mjs:11:1",
+      "category": "sdk-path"
+    },
+    {
+      "test": "ports/th128/tests/perfect-world-owner.test.mjs:9:1",
+      "category": "assertion",
+      "error": "The input did not match the regular expression /perfectFreezeNormalEmptyLasers\\\\\\\":false/. Input:"
+    },
+    {
+      "test": "ports/th128/tests/perfect-world-tick.test.mjs:9:1",
+      "category": "sdk-path"
+    },
+    {
+      "test": "ports/th128/tests/phase-timeout-override.test.mjs:3:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/player-death-host.test.mjs:9:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/player-death.test.mjs:119:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/player-fire-host.test.mjs:8:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/player-fire-preflight.test.mjs:9:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/player-fire.test.mjs:9:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/player-hit-host.test.mjs:9:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/player-hit.test.mjs:126:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/player-respawn.test.mjs:9:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/player-rules.test.mjs:95:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/player-shot-birth.test.mjs:50:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/player-shot-group-order.test.mjs:10:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/player-shot-groups.test.mjs:11:1",
+      "category": "sdk-path"
+    },
+    {
+      "test": "ports/th128/tests/player-shot-host.test.mjs:8:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/player-shot-motion.test.mjs:9:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/player-shot-tick.test.mjs:51:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/player-stage-clear.test.mjs:11:1",
+      "category": "sdk-path"
+    },
+    {
+      "test": "ports/th128/tests/postboss-event-rules.test.mjs:1:1",
+      "category": "research",
+      "loadError": "local/research/postboss-event-fixtures.json"
+    },
+    {
+      "test": "ports/th128/tests/route-b-cancellation.test.mjs:9:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/route-choice-host.test.mjs:1:1",
+      "category": "research",
+      "loadError": "local/research/route-choice-fixtures.json"
+    },
+    {
+      "test": "ports/th128/tests/route-handoff-rules.test.mjs:64:1",
+      "category": "sdk-path"
+    },
+    {
+      "test": "ports/th128/tests/runtime-publication.test.mjs:9:1",
+      "category": "runtime-build"
+    },
+    {
+      "test": "ports/th128/tests/shot-enemy-collision.test.mjs:19:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/shot-motion-edges.test.mjs:3:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/sound-pan-integration.test.mjs:1:1",
+      "category": "resources",
+      "loadError": "local/runtime/sound-bindings.json"
+    },
+    {
+      "test": "ports/th128/tests/spell-bullets.test.mjs:3:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/spell-rules.test.mjs:3:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/spell-visuals.test.mjs:3:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/spell-world.test.mjs:3:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/stage-background.test.mjs:7:1",
+      "category": "resources"
+    },
+    {
+      "test": "ports/th128/tests/stage-control.test.mjs:1:1",
+      "category": "research",
+      "loadError": "local/research/stage-control-fixtures.json"
+    },
+    {
+      "test": "ports/th128/tests/stage-intro-frontend.test.mjs:30:1",
+      "category": "resources"
+    },
+    {
+      "test": "ports/th128/tests/stage-intro-world.test.mjs:9:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/stage-load-config.test.mjs:1:1",
+      "category": "research",
+      "loadError": "local/research/stage-table.json"
+    },
+    {
+      "test": "ports/th128/tests/stage-resource-catalog.test.mjs:43:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/stage-resource-catalog.test.mjs:88:1",
+      "category": "sdk-path"
+    },
+    {
+      "test": "ports/th128/tests/stage-session-identity.test.mjs:1:1",
+      "category": "research",
+      "loadError": "local/research/stage-table.json"
+    },
+    {
+      "test": "ports/th128/tests/stage-settlement-host.test.mjs:13:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/stage-transition-owner.test.mjs:14:1",
+      "category": "sdk-path"
+    },
+    {
+      "test": "ports/th128/tests/stage-world.test.mjs:15:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/std12-camera.test.mjs:25:1",
+      "category": "resources"
+    },
+    {
+      "test": "ports/th128/tests/terminal-carry.test.mjs:15:1",
+      "category": "sdk-path"
+    },
+    {
+      "test": "ports/th128/tests/transient-effects.test.mjs:9:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/type13-bullets.test.mjs:15:1",
+      "category": "sdk-path"
+    },
+    {
+      "test": "ports/th128/tests/type16-pipeline.test.mjs:9:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/type18-bullet.test.mjs:10:35",
+      "category": "research",
+      "name": "typed18 profile, native spawn/update and actual animation lifecycles preserve original resources"
+    },
+    {
+      "test": "ports/th128/tests/type18-bullet.test.mjs:10:35",
+      "category": "research",
+      "name": "typed20 profile, native spawn/update and actual animation lifecycles preserve original resources"
+    },
+    {
+      "test": "ports/th128/tests/type21-pipeline.test.mjs:9:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/type25-bullets.test.mjs:21:1",
+      "category": "research"
+    },
+    {
+      "test": "ports/th128/tests/type25-cancellation-rebase.test.mjs:23:1",
+      "category": "experiment"
+    },
+    {
+      "test": "ports/th128/tests/type25-final-runtime-rebase.test.mjs:17:1",
+      "category": "experiment"
+    },
+    {
+      "test": "ports/th128/tests/type25-live-integration.test.mjs:23:1",
+      "category": "experiment"
+    },
+    {
+      "test": "ports/th128/tests/type25-live-transaction.test.mjs:23:1",
+      "category": "experiment"
+    },
+    {
+      "test": "ports/th128/tests/type25-rebased-integration.test.mjs:25:1",
+      "category": "experiment"
+    },
+    {
+      "test": "ports/th128/tests/type25-world-wiring.test.mjs:10:1",
+      "category": "assertion",
+      "error": "2 !== 3"
+    },
+    {
+      "test": "ports/th128/tests/type30-pipeline.test.mjs:25:1",
+      "category": "resources"
+    },
+    {
+      "test": "ports/th128/tests/type30-pipeline.test.mjs:64:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/type30-worldexports.test.mjs:11:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/type6-loader.test.mjs:1:1",
+      "category": "experiment",
+      "loadError": "artifacts/dsh-type6-loading/type6-loader.mjs"
+    },
+    {
+      "test": "ports/th128/tests/type6-profile.test.mjs:9:1",
+      "category": "experiment"
+    },
+    {
+      "test": "ports/th128/tests/type6-update.test.mjs:11:1",
+      "category": "sdk-path"
+    },
+    {
+      "test": "ports/th128/tests/type9-loader.test.mjs:1:1",
+      "category": "experiment",
+      "loadError": "artifacts/dsh-resume-20261106/main-direct-dsh-20261106/real-live-checkpoints/a1-lunatic-type9-real-owner/MAIN-accepted-real-type9-owner-component.json"
+    },
+    {
+      "test": "ports/th128/tests/typed4-host.test.mjs:3:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/world-bullet-runtime.test.mjs:9:75",
+      "category": "runtime-build",
+      "name": "WASM 501 constructs actual bullet ANM with enemy slot0"
+    },
+    {
+      "test": "ports/th128/tests/world-bullet-runtime.test.mjs:9:75",
+      "category": "runtime-build",
+      "name": "WASM 501 constructs actual bullet ANM with enemy slot1"
+    },
+    {
+      "test": "ports/th128/tests/world-bullet-runtime.test.mjs:9:75",
+      "category": "runtime-build",
+      "name": "WASM 501 constructs actual bullet ANM with enemy slot0 hidden"
+    },
+    {
+      "test": "ports/th128/tests/world-bullet-runtime.test.mjs:102:1",
+      "category": "runtime-build"
+    },
+    {
+      "test": "ports/th128/tests/world-bullet-runtime.test.mjs:136:1",
+      "category": "runtime-build"
+    },
+    {
+      "test": "ports/th128/tests/world-emission.test.mjs:16:1",
+      "category": "sdk-launch"
+    },
+    {
+      "test": "ports/th128/tests/world-player-shots.test.mjs:7:39",
+      "category": "runtime-build",
+      "name": "real world shot lifecycle and explicit unresolved hit preserve native boundaries"
+    },
+    {
+      "test": "ports/th128/tests/world-player-shots.test.mjs:7:39",
+      "category": "runtime-build",
+      "name": "real world shot lifecycle and completed hit damage preserve native boundaries"
+    },
+    {
+      "test": "ports/th128/tests/world-runtime-integration.test.mjs:8:1",
+      "category": "runtime-build"
+    },
+    {
+      "test": "ports/th128/tests/x-effect-pose.test.mjs:11:1",
+      "category": "sdk-path"
+    },
+    {
+      "test": "ports/th128/tests/x-fidelity-native.test.mjs:11:1",
+      "category": "sdk-path"
+    },
+    {
+      "test": "ports/th128/tests/x-phase120-sound-integration.test.mjs:11:1",
+      "category": "sdk-path"
+    },
+    {
+      "test": "ports/th128/tests/x-protection-integration.test.mjs:11:1",
+      "category": "sdk-path"
+    },
+    {
+      "test": "ports/th128/tests/x-root-phase120-runtime.test.mjs:19:1",
+      "category": "assertion",
+      "error": "production phase120 removeEffect is present after freeze"
+    },
+    {
+      "test": "ports/th128/tests/z-fire-runtime.test.mjs:44:1",
+      "category": "runtime-build"
+    },
+    {
+      "test": "ports/th128/tests/z-fire-runtime.test.mjs:76:1",
+      "category": "runtime-build"
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "../game/CallbackNames.hpp"
 #include "World.hpp"
 #include "HintData.hpp"
@@ -31,10 +32,10 @@ struct Hints final:StageHintsEnvironment,HintRecordingEnvironment {
     void release_object(void* p) override{
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
         if(w.rollback_hint_owners.owns(p)){
-            if(!w.rollback_hint_owners.release(p))__builtin_trap();return;
+            if(!w.rollback_hint_owners.release(p))eagler::compiler::Trap();return;
         }
         if(w.rollback_hints.owns(p)){
-            if(!w.rollback_hints.release(p))__builtin_trap();return;
+            if(!w.rollback_hints.release(p))eagler::compiler::Trap();return;
         }
 #endif
         std::free(p);

@@ -1,0 +1,365 @@
+{
+  "oldBase": "8002fd7be486adfda2c14c744082bca06f676e59",
+  "currentBase": "b4c4546bf0917a09c5f54e2f19ac48ea1ad7dc7b",
+  "sourceOverlaps": [
+    "docs/INDEX.md",
+    "ports/th08/web/cpp/sdl/GameHost.cpp",
+    "ports/th14-mp/runtimes/th12/th12_web/cpp/sdl/Application.cpp",
+    "ports/th14/runtimes/th12/th12_web/cpp/sdl/Application.cpp"
+  ],
+  "workspacePreservation": {
+    "nonOverlappingTrackedFilesVerified": 294,
+    "untrackedFilesVerified": 149
+  },
+  "frameBudgetNs": 16670000,
+  "pacedHz": 60,
+  "audioDriver": "SDL dummy",
+  "th08": {
+    "architecture": "x64",
+    "builds": {
+      "th08": "ba3fc07b7910d383951a68f9834fc6e02ddc87e2b8457891b498e6fb6b82eaac",
+      "th08-mp": "11c05b0c1929a026c28ec664e32b57efa25bbc63b14867002c493326472b3283"
+    },
+    "angleDlls": {
+      "libEGL": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710",
+      "libGLESv2": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c"
+    },
+    "singlePlayerReplays": {
+      "fast": {
+        "input": "th8_ud2bf9.rpy",
+        "inputSha256": "3338efac5946ab42502e4ca80f17f9b0eb6811ba87b69a79b100489cde622eb5",
+        "swapInterval": 0,
+        "exitCode": 0,
+        "completion": {
+          "frames": 42917,
+          "score": 196287838,
+          "wallSeconds": 43.73
+        },
+        "gameplay": {
+          "activeSamples": 42834,
+          "atOrAboveBudget": 0,
+          "longestRunAtOrAboveBudget": 0,
+          "mostlyPresentation": 0,
+          "p95Ns": 1747900,
+          "p99Ns": 2742500,
+          "peakNs": 15371700,
+          "observedIntervalMedianNs": 929700,
+          "observedIntervalP99Ns": 2743200
+        }
+      },
+      "paced": {
+        "input": "th8_ud2bf9.rpy",
+        "inputSha256": "3338efac5946ab42502e4ca80f17f9b0eb6811ba87b69a79b100489cde622eb5",
+        "swapInterval": 0,
+        "exitCode": 0,
+        "completion": {
+          "frames": 42917,
+          "score": 196287838,
+          "wallSeconds": 715.701
+        },
+        "gameplay": {
+          "activeSamples": 42834,
+          "atOrAboveBudget": 0,
+          "longestRunAtOrAboveBudget": 0,
+          "mostlyPresentation": 0,
+          "p95Ns": 2610100,
+          "p99Ns": 3340500,
+          "peakNs": 9131400,
+          "observedIntervalMedianNs": 16671900,
+          "observedIntervalP99Ns": 18015900
+        }
+      },
+      "matchingActiveStageAndCursor": 42834
+    },
+    "multiplayer": {
+      "candidateSha256": "11c05b0c1929a026c28ec664e32b57efa25bbc63b14867002c493326472b3283",
+      "session": 1,
+      "route": "Local room RTC",
+      "players": [
+        1680,
+        1680
+      ],
+      "viewer": 422,
+      "viewerPausedAt": 300,
+      "viewerReturned": true,
+      "playersAdvancedAfterViewerExit": [
+        180,
+        180
+      ],
+      "hostReturnedAfterGuestExit": true,
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "frames": [
+        {
+          "activeFrames": 1818,
+          "atOrAbove16_67Ms": 0,
+          "longestConsecutive": 0,
+          "p95": 4.3051,
+          "p99": 6.9153,
+          "max": 14.0667
+        },
+        {
+          "activeFrames": 1818,
+          "atOrAbove16_67Ms": 0,
+          "longestConsecutive": 0,
+          "p95": 3.9057,
+          "p99": 6.9988,
+          "max": 13.4765
+        },
+        {
+          "activeFrames": 381,
+          "atOrAbove16_67Ms": 0,
+          "longestConsecutive": 0,
+          "p95": 8.6223,
+          "p99": 8.9074,
+          "max": 11.5179
+        }
+      ],
+      "swapInterval": 0
+    }
+  },
+  "th14": {
+    "architecture": "x86",
+    "builds": {
+      "th14": "ea71865fed47b1e4cd355d6cc922091088d944abcad9935de530f1d9cd46cf07",
+      "th14-mp": "08ba18e5460438f2ff669c969b79ff3e380f7d43b78481da1c469b17d0ee389b"
+    },
+    "angleDlls": {
+      "libEGL": "7762eac42c44c00b05caa8ec1db621498ffe74dd454716f30e65153aa8b6ae53",
+      "libGLESv2": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0"
+    },
+    "singlePlayerReplays": {
+      "demo2Paced": {
+        "input": "demo2.rpy",
+        "inputSha256": "2fc20b3a257762c21246126ede18736d7ec8c9980edb48f16af0a3b2b0778b8c",
+        "swapInterval": 0,
+        "exitCode": 0,
+        "completion": {
+          "stage": 1,
+          "frame": 5773,
+          "inputCursor": 5772,
+          "score": 2347260,
+          "steps": 5831
+        },
+        "gameplay": {
+          "activeSamples": 5582,
+          "atOrAboveBudget": 0,
+          "longestRunAtOrAboveBudget": 0,
+          "mostlyPresentation": 0,
+          "p95Ns": 2136100,
+          "p99Ns": 2935600,
+          "peakNs": 6571500
+        }
+      },
+      "extraFast": {
+        "input": "th14_ud092e.rpy",
+        "inputSha256": "c1d9a346d5388e7cbc9ed84242f85ce45f4731e88161482e6645088265735652",
+        "swapInterval": 0,
+        "exitCode": 0,
+        "completion": {
+          "stage": 7,
+          "frame": 41000,
+          "inputCursor": 41000,
+          "score": 772433890,
+          "steps": 41131
+        },
+        "gameplay": {
+          "activeSamples": 40075,
+          "atOrAboveBudget": 1,
+          "longestRunAtOrAboveBudget": 1,
+          "mostlyPresentation": 1,
+          "p95Ns": 2327900,
+          "p99Ns": 3191100,
+          "peakNs": 489533000
+        },
+        "peakSample": {
+          "stage": 7,
+          "cursor": 5,
+          "work_ns": 489533000,
+          "update_draw_ns": 732500,
+          "present_ns": 487470900
+        }
+      },
+      "matchingExtraStageCursorAndScore": 40075
+    },
+    "multiplayer": {
+      "Rollback": {
+        "candidateSha256": "08ba18e5460438f2ff669c969b79ff3e380f7d43b78481da1c469b17d0ee389b",
+        "session": 1,
+        "route": "Local room RTC",
+        "seed": 9772,
+        "mode": "Rollback",
+        "settings": {
+          "challenge": false,
+          "keepBullets": false,
+          "automaticDelay": false,
+          "difficulty": 1
+        },
+        "players": [
+          1080,
+          1080
+        ],
+        "viewerPausedAt": 443,
+        "viewerSeek": 143,
+        "viewerLiveAt": 783,
+        "viewerReturned": true,
+        "playersAdvancedAfterViewerExit": [
+          120,
+          120
+        ],
+        "playerReturnAfterPeerExit": true,
+        "exitCodes": [
+          0,
+          0,
+          0
+        ],
+        "swapInterval": 0,
+        "archiveBytesAtF7": 23312,
+        "finalArchiveBytes": 29528,
+        "roomReplay": {
+          "inputSha256": "58df4dcc144215a65d35d6184e991a3ec5d46ddd2023df08e2f07ec24e2c9a1a",
+          "swapInterval": 0,
+          "exitCode": 0,
+          "completion": {
+            "frames": 1227,
+            "stage": 1
+          },
+          "gameplay": {
+            "activeSamples": 1226,
+            "atOrAboveBudget": 0,
+            "longestRunAtOrAboveBudget": 0,
+            "mostlyPresentation": 0,
+            "p95Ns": 2537300,
+            "p99Ns": 3959000,
+            "peakNs": 14490200
+          }
+        },
+        "gameplayByClient": {
+          "host": {
+            "activeSamples": 1227,
+            "atOrAboveBudget": 0,
+            "longestRunAtOrAboveBudget": 0,
+            "mostlyPresentation": 0,
+            "p95Ns": 3239200,
+            "p99Ns": 6815400,
+            "peakNs": 12995100
+          },
+          "guest": {
+            "activeSamples": 1228,
+            "atOrAboveBudget": 0,
+            "longestRunAtOrAboveBudget": 0,
+            "mostlyPresentation": 0,
+            "p95Ns": 2419300,
+            "p99Ns": 3217900,
+            "peakNs": 10324400
+          },
+          "spectator": {
+            "activeSamples": 453,
+            "atOrAboveBudget": 0,
+            "longestRunAtOrAboveBudget": 0,
+            "mostlyPresentation": 0,
+            "p95Ns": 3677700,
+            "p99Ns": 6475100,
+            "peakNs": 10457500
+          }
+        }
+      },
+      "Delay": {
+        "candidateSha256": "08ba18e5460438f2ff669c969b79ff3e380f7d43b78481da1c469b17d0ee389b",
+        "session": 1,
+        "route": "Local room RTC",
+        "seed": 7574,
+        "mode": "Delay",
+        "settings": {
+          "challenge": true,
+          "keepBullets": true,
+          "automaticDelay": false,
+          "difficulty": 2
+        },
+        "players": [
+          1080,
+          1080,
+          1080
+        ],
+        "viewerPausedAt": 451,
+        "viewerSeek": 151,
+        "viewerLiveAt": 804,
+        "viewerReturned": true,
+        "playersAdvancedAfterViewerExit": [
+          120,
+          120,
+          120
+        ],
+        "playerReturnAfterPeerExit": true,
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "swapInterval": 0,
+        "archiveBytesAtF7": 35864,
+        "finalArchiveBytes": 45512,
+        "roomReplay": {
+          "inputSha256": "9f8ff3e64f41a59cb5f68e03703e65f2f3b79080910a535eed9554b29105b429",
+          "swapInterval": 0,
+          "exitCode": 0,
+          "completion": {
+            "frames": 1262,
+            "stage": 1
+          },
+          "gameplay": {
+            "activeSamples": 1261,
+            "atOrAboveBudget": 0,
+            "longestRunAtOrAboveBudget": 0,
+            "mostlyPresentation": 0,
+            "p95Ns": 2290600,
+            "p99Ns": 3061700,
+            "peakNs": 8256200
+          }
+        },
+        "gameplayByClient": {
+          "host": {
+            "activeSamples": 1266,
+            "atOrAboveBudget": 2,
+            "longestRunAtOrAboveBudget": 1,
+            "mostlyPresentation": 2,
+            "p95Ns": 5732400,
+            "p99Ns": 7981900,
+            "peakNs": 282012100
+          },
+          "guest1": {
+            "activeSamples": 1263,
+            "atOrAboveBudget": 2,
+            "longestRunAtOrAboveBudget": 1,
+            "mostlyPresentation": 2,
+            "p95Ns": 5941300,
+            "p99Ns": 9051000,
+            "peakNs": 275279100
+          },
+          "guest2": {
+            "activeSamples": 1261,
+            "atOrAboveBudget": 5,
+            "longestRunAtOrAboveBudget": 2,
+            "mostlyPresentation": 2,
+            "p95Ns": 7389700,
+            "p99Ns": 10969700,
+            "peakNs": 281183000
+          },
+          "spectator": {
+            "activeSamples": 411,
+            "atOrAboveBudget": 4,
+            "longestRunAtOrAboveBudget": 1,
+            "mostlyPresentation": 0,
+            "p95Ns": 5772300,
+            "p99Ns": 12407400,
+            "peakNs": 26803100
+          }
+        }
+      }
+    }
+  }
+}

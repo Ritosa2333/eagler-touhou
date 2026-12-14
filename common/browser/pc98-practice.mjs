@@ -4,7 +4,7 @@ export function mountManagedPractice(ui, input, {release, readState, nativeKey, 
   const panel = document.querySelector('#practice-panel');
   const screen = panel.parentElement;
   const button = document.querySelector('[data-practice-toolbar]');
-  button.closest('.th04-player').classList.add('managed-browser-game');
+  button.closest('#game').classList.add('managed-browser-game');
   const modifiers = new Set(), nativeHeld = new Set();
   let retryHeld = false;
   const nativeCodes = new Set(['Backspace','F1','F2','F3','F4','F5','KeyU']);
@@ -20,7 +20,7 @@ export function mountManagedPractice(ui, input, {release, readState, nativeKey, 
     .managed-browser-game{position:fixed!important;inset:0!important;width:100%!important;height:100dvh!important;min-height:0!important;margin:0!important;padding:0!important;gap:0!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;grid-template-areas:"stage"!important;border:0!important;border-radius:0!important;z-index:10000}
     .managed-browser-game .player-stage{width:100%;height:100%}.managed-browser-game canvas{touch-action:none}
     .managed-browser-game .practice-preparing{display:none!important}
-    .managed-practice-open{position:absolute;right:1%;top:1%;z-index:16;pointer-events:auto;min-height:32px;padding:4px 10px;color:#fff;background:#000c;border:1px solid #777;border-radius:4px;font:13px/1.5 system-ui;cursor:pointer}
+    .managed-practice-open{position:absolute;right:max(1%,calc(64px + env(safe-area-inset-right)));top:1%;z-index:16;pointer-events:auto;min-height:32px;padding:4px 10px;color:#fff;background:#000c;border:1px solid #777;border-radius:4px;font:13px/1.5 system-ui;cursor:pointer}
     .managed-practice-open[hidden],.practice-screen:has(.practice-panel:not([hidden]))>.managed-practice-open{display:none!important}`;
   document.head.append(style);
   // Browser controls need real pointer events (select menus, text fields and

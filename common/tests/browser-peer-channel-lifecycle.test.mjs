@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
 // Execute the production EM_JS boundary; no browser/game or network is started.
-const source=readFileSync(new URL('../src/netplay/BrowserPeerTransport.cpp',import.meta.url),'utf8');
+const source=readFileSync(new URL('../platform/web/netplay/BrowserPeerBridge.inc',import.meta.url),'utf8');
 const start=source.indexOf('EM_JS(int, eagler_peer_connect,'),begin=source.indexOf('{',start);
 const end=source.indexOf('\n});',begin);
 assert(start>=0&&end>begin);
@@ -17,9 +17,12 @@ function fixture(PeerConnection){
   const heap=new Uint8Array(256),global={};
   heap.set(new TextEncoder().encode('wss://fixture.invalid/?room=test&run=1'),0);
   heap.set(new TextEncoder().encode('th12'),100);
+  const timers=new Map();let timerId=0;
   const environment={globalThis:global,HEAPU8:heap,Module:{eaglerOptions:{}},
     location:{href:'https://fixture.invalid/'},WebSocket:Socket,TextDecoder,URL,
-    Uint8Array,ArrayBuffer,Blob,RTCPeerConnection:PeerConnection,setTimeout:()=>1,clearTimeout(){},setInterval:()=>1,clearInterval(){}};
+    Uint8Array,ArrayBuffer,Blob,RTCPeerConnection:PeerConnection,
+    setTimeout:fn=>{timers.set(++timerId,fn);return timerId;},clearTimeout:id=>timers.delete(id),
+    setInterval:()=>1,clearInterval(){}};
   const connect=runInNewContext('(relayUrlPtr,tagPtr,localPlayer,playerCount,stageSpectatorHistory)=>'+source.slice(begin,end+2),environment);
   assert.equal(connect(0,100,0,2,0),1);
   const state=global.__eaglerPeerTransport;
@@ -29,8 +32,81 @@ function fixture(PeerConnection){
   let received=0;state.receivePeerData=()=>received++;
   state.setRoute('rtc');
   const channel=kind=>({label:'th12-'+kind,readyState:'open',bufferedAmount:17,close(){this.readyState='closed';}});
-  return {state,peer,pc,channel,received:()=>received};
+  return {state,peer,pc,channel,global,timers,received:()=>received};
 }
+
+test('retired incoming channels and delayed path reports cannot mutate a new generation',async()=>{
+  class PeerConnection {
+    signalingState='stable';
+    close(){this.signalingState='closed';}
+  }
+  const f=fixture(PeerConnection), s=f.state;
+  try {
+    s.localPlayer=1;
+    s.peers.clear();
+    await s.ensurePeer(0);
+    const retired=s.peers.get(0), incoming=retired.pc.ondatachannel;
+    const channel=f.channel('input');
+    incoming({channel});
+    let finish;
+    s.selectedCandidateSummary=pc=>pc===retired.pc?
+      new Promise(resolve=>{finish=resolve;}):Promise.resolve(null);
+    const report=s.updateRtcPath();
+    s.rtcReplaceCapable=true;
+    await s.replaceRtcTransport({type:'rtc-replacing',generation:1});
+    await s.replaceRtcTransport({type:'rtc-replace',generation:1});
+    const current=s.peers.get(0), input=f.channel('input');
+    current.pc.ondatachannel({channel:input});
+    f.global.__eaglerNetplayPath='direct';
+    finish({path:'turn'});
+    await report;
+    incoming({channel:f.channel('input')});
+    assert.equal(current.inputDc,input);
+    assert.equal(f.global.__eaglerNetplayPath,'direct');
+    assert.equal(retired.pc.ondatachannel,null);
+    assert.equal(channel.onmessage,null);
+  }finally{s.close();}
+});
+
+test('a late answer from a retired peer cannot be sent under the new generation',async()=>{
+  const f=fixture(), s=f.state;
+  try {
+    let finish,entered;
+    const waiting=new Promise(resolve=>{entered=resolve;});
+    const sent=[];
+    s.sendSignal=message=>sent.push(message);
+    f.pc.setRemoteDescription=async()=>{};
+    f.peer.pendingCandidates=[];
+    f.pc.createAnswer=()=>new Promise(resolve=>{finish=resolve;entered();});
+    f.pc.setLocalDescription=async description=>{f.pc.localDescription=description;};
+    const pending=s.handleSignal({from:1,description:{type:'offer'}});
+    await waiting;
+    s.rtcReplaceCapable=true;
+    await s.replaceRtcTransport({type:'rtc-replacing',generation:1});
+    finish({type:'answer',sdp:'old answer'});
+    await pending;
+    assert.equal(f.pc.localDescription,undefined);
+    assert.deepEqual(sent,[]);
+  }finally{s.close();}
+});
+
+test('old progress checks cannot restart a replacement peer',async()=>{
+  const f=fixture(), s=f.state;
+  try {
+    let finish,requests=0;
+    f.pc.connectionState='disconnected';
+    s.peerProgressSnapshot=async()=>({traffic:0});
+    s.requestPeerIceRestart=()=>++requests;
+    await s.schedulePeerRecovery(1);
+    const timer=f.timers.get(f.peer.recoveryTimer);
+    s.peerProgressSnapshot=()=>new Promise(resolve=>{finish=resolve;});
+    const check=timer();
+    s.peers.set(1,{pc:{close(){}}});
+    finish({traffic:0});
+    await check;
+    assert.equal(requests,0);
+  }finally{s.close();}
+});
 
 test('a delayed primary offer keeps its connection after TURN becomes active',async()=>{
   let primary,finishOffer;

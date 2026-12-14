@@ -1,7 +1,8 @@
-import {printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../../tools/build/runtime-inputs.mjs';
+import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../../tools/build/runtime-inputs.mjs';
 // TH09's authored C++ presentation harness; no original executable, address
 // dispatch, analysis candidates, CPU emulator or Windows ABI is linked.
 import {spawn} from 'node:child_process';
+import {webRoomHudBuild} from '../../../../common/tools/web-room-hud.mjs';
 import {compilerArguments} from '../../../../tools/build/compiler-arguments.mjs';
 const compilerArgumentsSource=fileURLToPath(new URL('../../../../tools/build/compiler-arguments.mjs',import.meta.url));
 import {readFileSync,writeFileSync,readdirSync,mkdirSync,existsSync} from 'node:fs';
@@ -32,18 +33,28 @@ const out=resolve(root,process.env.TH09_OUTPUT||(release?'artifacts/sdl-release'
 const env={...process.env,EM_CONFIG:resolve(sdk,'.emscripten'),EMSDK:sdk,EMCC_CORES:process.env.EMCC_CORES??'4'};
 const common=['-O2','-g0','-std=c++17','-ffp-contract=off','-fno-strict-aliasing','-fno-exceptions','-fno-rtti','-I'+resolve(commonRoot,'include'),'-I'+resolve(root,'cpp/sdl'),'-I'+resolve(root,'cpp/multiplayer'),'-DTH_NATIVE_PLATFORM=1','-DTH_ENABLE_THCRAP=1','-DTH09_DEVELOPMENT_HARNESS='+Number(!release),'--use-port=sdl3','--use-port=sdl3_ttf'];
 const run=args=>new Promise((accept,reject)=>{const child=spawn(process.env.TH_PYTHON??process.env.PYTHON??'python',[emcc,...compilerArguments(args,{compiler:emcc,output:out})],{cwd:root,env,windowsHide:true,stdio:['ignore','pipe','pipe']});let log='';for(const stream of [child.stdout,child.stderr])stream.on('data',b=>{log+=b;process.stdout.write(b);});child.on('error',reject);child.on('exit',code=>code?reject(Error('TH09 Emscripten build failed '+code+'\n'+log)):accept());});
-const source=[];for(const dir of ['cpp/game','cpp/sdl','cpp/multiplayer'])for(const name of readdirSync(resolve(root,dir)).filter(n=>n.endsWith('.cpp')).sort())source.push(resolve(root,dir,name));for(const name of ['BrowserPeerTransport','NetplayCore','NetplayProtocol','NetplaySession','SessionChannel','RollbackJournal'])source.push(resolve(commonRoot,'src/netplay',name+'.cpp'));source.push(resolve(workspace,'portable/sdl/Renderer.cpp'));
-const allHeaders=dir=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?allHeaders(resolve(dir,e.name)):/\.(h|hpp|inc)$/.test(e.name)?[resolve(dir,e.name)]:[]);
-const headers=[...allHeaders(resolve(root,'cpp')),resolve(root,'cpp/third_party/miniz/miniz.c'),...allHeaders(resolve(workspace,'portable/sdl')),...allHeaders(resolve(workspace,'portable/input')),...allHeaders(resolve(commonRoot,'include'))].sort();
+const source=[];for(const dir of ['cpp/game','cpp/sdl','cpp/multiplayer'])for(const name of readdirSync(resolve(root,dir)).filter(n=>n.endsWith('.cpp')).sort())source.push(resolve(root,dir,name));source.push(resolve(commonRoot,'platform/web/netplay/BrowserPeerTransport.cpp'));for(const name of ['NetplayCore','NetplayProtocol','NetplaySession','SessionChannel','RollbackJournal'])source.push(resolve(commonRoot,'core/netplay',name+'.cpp'));source.push(resolve(workspace,'portable/sdl/Renderer.cpp'));
+const hud=release?webRoomHudBuild(commonRoot,out):null;
+if(hud){
+ common.push(...hud.flags,'-DIMGUI_DISABLE_WIN32_FUNCTIONS','-I'+hud.imgui);
+ source.push(...hud.sources,...hud.imguiSources);
+}
+const headers=[
+  ...(hud?[...hud.inputs,...headerInputs(hud.imgui,hud.overlay)]:[]),
+  ...headerInputs(resolve(root,'cpp'),resolve(workspace,'portable/sdl'),resolve(workspace,'portable/input'),resolve(commonRoot,'include')),
+  resolve(root,'cpp/third_party/miniz/miniz.c'),
+].sort();
 await printRuntimeInputs({workspace,root,sources:source,headers,flags:common});
+hud?.generate();
+const embedded=embeddedInputs(source,root);
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex'),headerHash=createHash('sha256');for(const name of headers)headerHash.update(name).update(readFileSync(name));const settings=JSON.stringify([common,headerHash.digest('hex')]);
 // Keep SIMD opt-in and confined to the audio translation unit. The linker
 // detects its target features; game logic and SDL ports keep their old flags.
 const audioSource=resolve(root,'cpp/sdl/AudioDevice.cpp');
 const sourceFlags=file=>audioSimd&&file===audioSource?['-msimd128']:[];
-async function compile(file){const flags=sourceFlags(file),name=relative(workspace,file).replaceAll('\\','_').replaceAll('/','_'),object=resolve(objects,name+'.o'),key=sha(settings+(flags.length?JSON.stringify(flags):'')+sha(readFileSync(file)));if(existsSync(object)&&existsSync(object+'.key')&&readFileSync(object+'.key','utf8')===key)return object;await run([...common,...flags,'-c',file,'-o',object]);writeFileSync(object+'.key',key);return object;}
+async function compile(file){const flags=sourceFlags(file),name=relative(workspace,file).replaceAll('\\','_').replaceAll('/','_'),object=resolve(objects,name+'.o'),key=sha(settings+embedded.key(file)+(flags.length?JSON.stringify(flags):'')+sha(readFileSync(file)));if(existsSync(object)&&existsSync(object+'.key')&&readFileSync(object+'.key','utf8')===key)return object;await run([...common,...flags,'-c',file,'-o',object]);writeFileSync(object+'.key',key);return object;}
 // The shared unit warms SDL's cached ports before independent compilations.
-const shared=await compile(source.pop()),outputs=new Array(source.length);let cursor=0,done=0;
+const sharedPath=source.pop(),shared=await compile(sharedPath),outputs=new Array(source.length);let cursor=0,done=0;
 const requestedJobs=Number(process.env.TH09_BUILD_JOBS||process.env.TH_BUILD_JOBS||4);
 if(!Number.isInteger(requestedJobs)||requestedJobs<1)throw Error('TH_BUILD_JOBS must be a positive integer');
 const buildJobs=Math.min(4,requestedJobs);
@@ -54,5 +65,5 @@ await run([...common,...(profiling?['--profiling-funcs']:[]),'--no-entry','-sDEF
 const wasm=readFileSync(loader.replace('.mjs','.wasm')),module=new WebAssembly.Module(wasm);
 if(!WebAssembly.Module.exports(module).some(e=>e.name==='th09_room_return'))throw Error('Room menu return entry point is missing');
 if(release&&WebAssembly.Module.exports(module).some(e=>e.name.startsWith('th09_probe_')||e.name==='th09_title_open'))throw Error('Development entry point in release');
-writeFileSync(resolve(out,'build.json'),JSON.stringify({kind:release?'th09-native-web-release-candidate':'th09-presentation-harness',builtAt,completeGame:false,audioSimd,compilerFlags:common,sourceCompilerFlags:Object.fromEntries(source.filter(file=>sourceFlags(file).length).map(file=>[relative(workspace,file).replaceAll('\\','/'),sourceFlags(file)])),sha256:sha(wasm),bytes:wasm.length,imports:WebAssembly.Module.imports(module),exports:WebAssembly.Module.exports(module),sources:Object.fromEntries([...source,...headers,compilerArgumentsSource,fileURLToPath(import.meta.url),resolve(workspace,'portable/sdl/Renderer.cpp')].map(p=>[relative(workspace,p).replaceAll('\\','/'),sha(readFileSync(p))]))},null,2)+'\n');
+writeFileSync(resolve(out,'build.json'),JSON.stringify({kind:release?'th09-native-web-release-candidate':'th09-presentation-harness',builtAt,completeGame:false,audioSimd,compilerFlags:common,sourceCompilerFlags:Object.fromEntries(source.filter(file=>sourceFlags(file).length).map(file=>[relative(workspace,file).replaceAll('\\','/'),sourceFlags(file)])),sha256:sha(wasm),bytes:wasm.length,imports:WebAssembly.Module.imports(module),exports:WebAssembly.Module.exports(module),sources:Object.fromEntries([...source,sharedPath,...headers,...embedded.files,compilerArgumentsSource,fileURLToPath(import.meta.url)].map(p=>[relative(workspace,p).replaceAll('\\','/'),sha(readFileSync(p))]))},null,2)+'\n');
 console.log(JSON.stringify({loader,bytes:wasm.length,sha256:sha(wasm)}));

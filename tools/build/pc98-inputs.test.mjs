@@ -9,13 +9,35 @@ for(const game of ['th01','th02','th03','th04','th05'])test(`${game} source insp
   const target=targets({game,variant:'normal'})[0],report=inspectInputs(target);
   const owner=resolve(root,target.directory),baseline=JSON.parse(readFileSync(resolve(owner,'source-import.json'),'utf8'));
   assert.equal(report.schema,'eagler-touhou/runtime-inputs/1');
-  assert.deepEqual(report.translationUnits,[],'managed assembly does not claim native compilation');
+  if (game==='th05') {
+    for (const unit of ['Game/ED/Ending.cpp','portable/Pointer.cpp','portable/UI.cpp'])
+      assert.ok(report.translationUnits.includes(unit),unit);
+    assert.ok(!report.translationUnits.includes('gameLib/Input/KeyInputDI.cpp'));
+    assert.ok(report.inputFiles.includes(resolve(root,'common/include/eagler/input/BrowserGamepad.hpp')));
+    return;
+  }
   for(const name of ['web/managed-shell.mjs','web/managed-input.mjs','scripts/build-eagler.mjs','source-import.json'])
     assert.ok(report.inputFiles.includes(resolve(owner,name)),`source identity covers ${name}`);
   assert.ok(report.inputFiles.includes(resolve(root,'common/browser/directory-keyboard.mjs')));
-  for(const resource of baseline.resources) {
-    const checkedInCore=game!=='th05';
-    assert.equal(report.inputFiles.includes(resolve(owner,'web',resource)),checkedInCore,resource);
+  if (game==='th02') {
+    assert.ok(report.compilerFlags.includes('native-core=external-precompiled'));
+    assert.ok(report.inputFiles.includes(resolve(root,'common/families/pc98/rollback-core.wasm')));
+    return;
   }
-  assert.ok(report.compilerFlags.includes(['th02','th05'].includes(game)?'native-core=external-precompiled':'native-core=checked-in-precompiled'));
+  if (game==='th03') {
+    assert.deepEqual(report.translationUnits,['classic','visual'].map(name=>
+      `../../tools/ports/th03-native-probe/${name}.cpp`));
+    assert.ok(report.compilerFlags.includes('native-core=external-precompiled'));
+    return;
+  }
+  assert.deepEqual(report.translationUnits,[]);
+  assert.ok(report.compilerFlags.includes('native-core=checked-in-precompiled'));
+  assert.ok(report.inputFiles.includes(resolve(root,'common/families/pc98/rollback-core.wasm')));
+  for (const resource of baseline.resources) {
+    const file=resolve(owner,'web',resource);
+    if (resource.endsWith('.wasm')) assert.ok(existsSync(file),resource);
+    assert.equal(report.inputFiles.includes(file),existsSync(file),resource);
+  }
+  for (const tool of ['pc98-disks.mjs','pc98-pmd.mjs'])
+    assert.equal(report.inputFiles.includes(resolve(root,'tools/build',tool)),game!=='th01',tool);
 });

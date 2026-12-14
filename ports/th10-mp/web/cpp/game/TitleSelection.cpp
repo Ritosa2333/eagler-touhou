@@ -1,3 +1,4 @@
+#include <cstring>
 #include "TitleSelection.hpp"
 namespace th10 {
 void TitleSelection::move(u32 previous,u32 next,i32 script){
@@ -55,7 +56,7 @@ i32 TitleSelection::shot(){
         m.item_count=3;
         if(game.difficulty==4){const auto* unlocked=env.extra_unlocked+game.character*3;for(i32 shot=0;shot<3;++shot)if(!unlocked[shot]){if(m.selected==shot)m.select(shot==0?(unlocked[1]?1:2):shot==1?(unlocked[0]?0:2):(unlocked[0]?0:1));m.disabled_items[m.disabled_count++]=shot;}}
         t.create_script(100,env);t.dismiss_script(150+game.character,env);t.create_script(150+game.character,env);env.interrupt_immediately(t.animation_ids[150+game.character],3);t.signal_script(150+game.character,static_cast<u16>(m.selected+17),env);t.set_phase(1,env.rate);
-        for(i32 shot=0;shot<3;++shot){i32 cleared;__builtin_memcpy(&cleared,(*env.scores)->characters[game.character*3+shot].statistics+8+game.difficulty*4,4);if(!cleared)env.registry->set_visibility(env.registry->find_child(t.animation_ids[150+game.character],138+game.character*3+shot),false);}
+        for(i32 shot=0;shot<3;++shot){i32 cleared;std::memcpy(&cleared,(*env.scores)->characters[game.character*3+shot].statistics+8+game.difficulty*4,4);if(!cleared)env.registry->set_visibility(env.registry->find_child(t.animation_ids[150+game.character],138+game.character*3+shot),false);}
         [[fallthrough]];
     case 1:if(t.elapsed.current>6)t.set_phase(2,env.rate);break;
     case 2:

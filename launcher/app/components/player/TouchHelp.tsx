@@ -8,6 +8,7 @@ import './touch-help-ui.css';
 
 export interface TouchHelpProps {
   open: boolean;
+  deferMount?: boolean;
   onCloseRequest(): void;
   touchEnabled: boolean;
   focusMode: TouchFocusMode;
@@ -20,7 +21,7 @@ export interface TouchHelpProps {
 type HelpSection = 'controls' | 'touch' | 'orientation' | 'thprac';
 
 /** The Player owns seen gating and game refocus; help adds no history entry. */
-export const TouchHelp = memo(function TouchHelp({open, onCloseRequest, touchEnabled, focusMode, showIosFullscreenHelp, nativeControls = false, th19Charge = false, th01 = false, th128 = false}: TouchHelpProps) {
+export const TouchHelp = memo(function TouchHelp({open, deferMount = false, onCloseRequest, touchEnabled, focusMode, showIosFullscreenHelp, nativeControls = false, th19Charge = false, th01 = false, th128 = false}: TouchHelpProps) {
   const {t} = useLocale(), [expanded, setExpanded] = useState<HelpSection | null>(null);
   useLayoutEffect(() => {
     const player = document.getElementById('player');
@@ -28,6 +29,7 @@ export const TouchHelp = memo(function TouchHelp({open, onCloseRequest, touchEna
     if (open) setExpanded(touchEnabled && !nativeControls ? 'touch' : 'controls');
     return () => {player?.classList.remove('help-visible');};
   }, [open, touchEnabled, nativeControls]);
+  if (deferMount && !open && expanded === null) return null;
   const group = (id: HelpSection, title: string, children: ReactNode) => <OptionsGroup id={`help-${id}`} title={title} open={expanded === id} onOpenChange={value => setExpanded(value ? id : null)} bodyClassName="game-help-section">
     {children}
   </OptionsGroup>;

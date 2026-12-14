@@ -33,7 +33,7 @@ export function updateKeyboardOwners(owners, event, bit, down) {
 
 // The Launcher owns remapping. Runtime adapters synchronously consume the
 // resulting canonical key transitions before their next simulation sample.
-export function createKeyboardInputBridge({target=globalThis,protocol,game,epoch,origin,ready,dispatch,reset,onMappingChange=()=>{},profile=()=> 'standard'}) {
+export function createKeyboardInputBridge({target=globalThis,protocol,game,epoch,origin,ready,dispatch,reset,onMappingChange=()=>{},localProfile,profile=()=> 'standard'}) {
   const schema='eagler-touhou/keyboard-input/1',held=new Set();
   function gamepadMapper(){
     const value=target.__eaglerGamepadMapping;
@@ -79,7 +79,7 @@ export function createKeyboardInputBridge({target=globalThis,protocol,game,epoch
   }
   const bridge=Object.freeze({schema,protocol,game,epoch,origin,event,
     profile:currentProfile,
-    sampleLocal(seat){const mode=currentProfile(),owner=mapper();if(mode!=='th09-local'||typeof owner?.sampleLocal!=='function')return -1;
+    sampleLocal(seat){const mode=currentProfile(),owner=mapper();if(!localProfile||mode!==localProfile||typeof owner?.sampleLocal!=='function')return -1;
       if(!ready()){apply(owner.clear());return 0;}const bits=owner.sampleLocal(seat);return Number.isInteger(bits)&&bits>=-1&&bits<=4095?bits:0;},
     active:()=>!!mapper(),keyDown:code=>{mapper();return held.has(code);},
     // SDL uses USB HID scancodes. Keep physical-only THPrac helpers on the

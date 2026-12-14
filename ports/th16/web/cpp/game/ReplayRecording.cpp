@@ -8,6 +8,9 @@
 #include <ctime>
 #include <fstream>
 #include <sys/stat.h>
+#if defined(_WIN32)
+#include <direct.h>
+#endif
 
 namespace th16 {
 namespace {

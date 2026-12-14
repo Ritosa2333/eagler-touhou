@@ -1,4 +1,6 @@
 import {test} from 'vitest';
+import {readFileSync} from 'node:fs';
+import {retailFontTargets} from '../src/launcher/retail-package.mjs';
 import assert from "node:assert/strict";
 import {
   HOST_RUNTIME_FEATURE_IDS,
@@ -266,7 +268,8 @@ for (const [game, product] of Object.entries(allProductGames)) {
   assert.equal(typeof product.features.focusHitbox, "boolean");
   assert.equal(typeof product.package.dataFileId, "string");
   assert.match(product.package.dataFileId, /^[A-Za-z0-9][A-Za-z0-9._:-]*$/);
-  assert.match(product.package.dataTarget, /^\/[A-Za-z0-9][A-Za-z0-9._/-]*$/);
+  // Original asset names can be Japanese. Each absolute path segment must start with a letter or digit.
+  assert.match(product.package.dataTarget, /^(?:\/[\p{L}0-9][\p{L}0-9._-]*)+$/u, game);
   assert.equal(typeof product.musicCapabilities.midi, "boolean");
   assert.deepEqual(Object.keys(product.musicCapabilities), ["midi"], `${game}: only optional music capabilities belong in product policy`);
   assert.match(product.support.sourceRepository, /^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/);
@@ -319,11 +322,22 @@ for (const [game, product] of Object.entries(allProductGames)) {
   }
   if (product.runtimeFileLayout === "directory") {
     assert.ok(Array.isArray(product.runtimeAssets) && product.runtimeAssets.length > 0);
-    assert.ok(Array.isArray(product.requiredShared));
     assert.ok(product.runtimeAssets.includes(`${game}.html`));
-    assert.ok(product.runtimeAssets.some(asset => asset.split("/").at(-1) === "directory-keyboard.mjs") ||
-      (product.runtimeAssets.includes("managed-shell.mjs") && product.runtimeResourceTransport === "resources"),
-      `${game}: directory Runtime must publish a declared keyboard owner`);
+    if (product.dataProvider === "original-files") {
+      // Original media installs permit missing fallback fonts and inline the keyboard bridge.
+      assert.deepEqual(retailFontTargets(game), {
+        fontTargets: [], optionalFontTargets: ["/msgothic.ttc", "/unifont.otf"],
+      });
+      const shell = readFileSync(new URL(`../../ports/${game}/resources/shell.html`, import.meta.url), "utf8");
+      assert.match(shell, /=\s*createKeyboardInputBridge\(/, game);
+    } else {
+      assert.ok(Array.isArray(product.requiredShared), game);
+      const assets = product.runtimeAssets;
+      assert.ok(assets.some(asset => asset.split("/").at(-1) === "directory-keyboard.mjs") ||
+        (product.runtimeResourceTransport === "resources" &&
+          (assets.includes("managed-shell.mjs") || assets.includes("runtime/launcher-session.mjs"))),
+        `${game}: directory Runtime must publish a declared keyboard owner`);
+    }
     assert.equal(new Set(product.runtimeAssets).size, product.runtimeAssets.length);
   }
   if (!product.buildOptIn) {

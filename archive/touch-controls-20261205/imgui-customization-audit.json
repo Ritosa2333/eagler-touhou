@@ -1,0 +1,227 @@
+{
+  "baseline_tag": "v1.82",
+  "source_url": "https://github.com/ocornut/imgui/tree/v1.82",
+  "source_zip_sha256": "e5d450c8b3ebfb7fa2fbef5528e3e80f9df7a459e5a3ac29a29409a022f4c2d8",
+  "normalization": "UTF-8 text, CRLF to LF only",
+  "files": [
+    {
+      "file": "imconfig.h",
+      "upstream_path": "imgui-1.82/imconfig.h",
+      "repository_sha256": "1173ac4475d11b3dc789509298cf2343cd931e63c37fc6cc127736608d877802",
+      "upstream_sha256": "6c9dea6293a76174af33ddc1e656826d2fa023543633f5dd856ecb84c09156d8",
+      "equal_after_line_endings": false,
+      "added": 44,
+      "removed": 72,
+      "hunks": [
+        "@@ -1,82 +1,60 @@",
+        "@@ -84,37 +62,31 @@"
+      ]
+    },
+    {
+      "file": "imgui.cpp",
+      "upstream_path": "imgui-1.82/imgui.cpp",
+      "repository_sha256": "c84dbfe0f73d5f708d9b2cf2fc9bc3a16fcbce4afda7b826a7fcffb02753e4b5",
+      "upstream_sha256": "75e5a12745ae41a1894b5616a3e47db3c386e31b169e707b5786fc0cebf765f5",
+      "equal_after_line_endings": false,
+      "added": 6,
+      "removed": 4,
+      "hunks": [
+        "@@ -917,11 +917,11 @@",
+        "@@ -5561,11 +5561,11 @@",
+        "@@ -5608,10 +5608,12 @@",
+        "@@ -5666,11 +5668,11 @@",
+        "@@ -6224,11 +6226,11 @@"
+      ]
+    },
+    {
+      "file": "imgui.h",
+      "upstream_path": "imgui-1.82/imgui.h",
+      "repository_sha256": "df80ab4c641c6e55dcb30f73c61beae0efe93e7f5a6578d7462353b520f48449",
+      "upstream_sha256": "02758ed5610a88bf8835b95fe5170f7ea95310f9c16c202fff6708ea5659d182",
+      "equal_after_line_endings": false,
+      "added": 5,
+      "removed": 5,
+      "hunks": [
+        "@@ -299,11 +299,11 @@",
+        "@@ -580,11 +580,11 @@",
+        "@@ -725,11 +725,11 @@",
+        "@@ -2251,12 +2251,12 @@"
+      ]
+    },
+    {
+      "file": "imgui_draw.cpp",
+      "upstream_path": "imgui-1.82/imgui_draw.cpp",
+      "repository_sha256": "87ff88f2abf632c566627b5466e20e2f5bf38382449149eea1d06a3069318050",
+      "upstream_sha256": "8ef890dd21aa634be0d9b923ae6389d291bd7ed5bb9c711c2691a7eec5eaa6b5",
+      "equal_after_line_endings": false,
+      "added": 1,
+      "removed": 1,
+      "hunks": [
+        "@@ -33,11 +33,11 @@"
+      ]
+    },
+    {
+      "file": "imgui_freetype.cpp",
+      "upstream_path": "imgui-1.82/misc/freetype/imgui_freetype.cpp",
+      "repository_sha256": "aede42cbf7c3381b46530080d3499d73582d76e0126c66905236fddd95d8483e",
+      "upstream_sha256": "aede42cbf7c3381b46530080d3499d73582d76e0126c66905236fddd95d8483e",
+      "equal_after_line_endings": true,
+      "added": 0,
+      "removed": 0,
+      "hunks": []
+    },
+    {
+      "file": "imgui_freetype.h",
+      "upstream_path": "imgui-1.82/misc/freetype/imgui_freetype.h",
+      "repository_sha256": "83880cad1a51b16efcd66fbb19602b4bfd7b49975afac1853aabe4de7d27cd4e",
+      "upstream_sha256": "83880cad1a51b16efcd66fbb19602b4bfd7b49975afac1853aabe4de7d27cd4e",
+      "equal_after_line_endings": true,
+      "added": 0,
+      "removed": 0,
+      "hunks": []
+    },
+    {
+      "file": "imgui_internal.h",
+      "upstream_path": "imgui-1.82/imgui_internal.h",
+      "repository_sha256": "5017ae504f9d515f338cd6edcf918b87187cc34ea1e8df77d2a9cdd91af5367f",
+      "upstream_sha256": "a185bc308ec9ce5a13906a2c91873941fb0f7f19ba7cca8a374130d60fcb0f4f",
+      "equal_after_line_endings": false,
+      "added": 1,
+      "removed": 1,
+      "hunks": [
+        "@@ -2346,11 +2346,11 @@"
+      ]
+    },
+    {
+      "file": "imgui_tables.cpp",
+      "upstream_path": "imgui-1.82/imgui_tables.cpp",
+      "repository_sha256": "70b9be24c67f603423c7e2da8e00023b5468d8604c99017d3e46a72f2488c4c4",
+      "upstream_sha256": "b249c7fad61dee7ad7cb8b74cf7599e326d912d353cd6008ad2dbdfba044f68d",
+      "equal_after_line_endings": false,
+      "added": 9,
+      "removed": 4,
+      "hunks": [
+        "@@ -3720,11 +3720,11 @@",
+        "@@ -3769,10 +3769,15 @@",
+        "@@ -3928,26 +3933,26 @@"
+      ]
+    },
+    {
+      "file": "imgui_user.h",
+      "upstream_path": null,
+      "repository_sha256": "f6a96f8d227c453136863dbd48680b3ed8b777213e53611d4b394ec935890b5c",
+      "upstream_sha256": null,
+      "equal_after_line_endings": false,
+      "added": 114,
+      "removed": 0,
+      "hunks": [
+        "@@ -0,0 +1,114 @@"
+      ]
+    },
+    {
+      "file": "imgui_user.inl",
+      "upstream_path": null,
+      "repository_sha256": "79e6eafa650c7f6f2b1296eb8ff1e5028e4a76c85f455f95098f67fca5a6fe0a",
+      "upstream_sha256": null,
+      "equal_after_line_endings": false,
+      "added": 338,
+      "removed": 0,
+      "hunks": [
+        "@@ -0,0 +1,338 @@"
+      ]
+    },
+    {
+      "file": "imgui_widgets.cpp",
+      "upstream_path": "imgui-1.82/imgui_widgets.cpp",
+      "repository_sha256": "e93f593d7ed3599ccfe1c989bf9b8ed7e61b3177c0bebf9b45bbe46b398194c0",
+      "upstream_sha256": "69aaf7401ef4180d55cd18a62bbb23f5bb3f34cc4b9f1a3f6fd14a7ea7c2b501",
+      "equal_after_line_endings": false,
+      "added": 22,
+      "removed": 4,
+      "hunks": [
+        "@@ -5965,11 +5965,11 @@",
+        "@@ -5996,22 +5996,32 @@",
+        "@@ -6027,10 +6037,14 @@",
+        "@@ -6129,11 +6143,15 @@"
+      ]
+    },
+    {
+      "file": "imstb_rectpack.h",
+      "upstream_path": "imgui-1.82/imstb_rectpack.h",
+      "repository_sha256": "61eb7950e45d4831faac6629a727ac464ddcfcf199eb27a7b47de02b898ab6ef",
+      "upstream_sha256": "61eb7950e45d4831faac6629a727ac464ddcfcf199eb27a7b47de02b898ab6ef",
+      "equal_after_line_endings": true,
+      "added": 0,
+      "removed": 0,
+      "hunks": []
+    },
+    {
+      "file": "imstb_textedit.h",
+      "upstream_path": "imgui-1.82/imstb_textedit.h",
+      "repository_sha256": "fd8408584842d13ca4a3f5b002a77c80491626d289a96463ba52c11981816024",
+      "upstream_sha256": "fd8408584842d13ca4a3f5b002a77c80491626d289a96463ba52c11981816024",
+      "equal_after_line_endings": true,
+      "added": 0,
+      "removed": 0,
+      "hunks": []
+    }
+  ],
+  "baseline_commit": "35b1148efb839381b84de9290d9caf0b66ad7d03",
+  "repository_head": "aaa780145e85b516c0dec1c1ea16f57a216e4eb7",
+  "scope": "Current repository vendor copy versus official Dear ImGui 1.82; this comparison does not attribute authorship of every difference",
+  "android_imgui_compile_units": 6,
+  "android_tls_macro_enabled": false,
+  "findings": [
+    {
+      "area": "draw implementation",
+      "finding": "imgui_draw.cpp differs only in the FreeType header include path; geometry and text drawing functions have no source changes relative to 1.82"
+    },
+    {
+      "area": "font and STB implementation",
+      "finding": "imgui_freetype.cpp, imgui_freetype.h, imstb_rectpack.h and imstb_textedit.h match after line-ending normalization"
+    },
+    {
+      "area": "window and widgets",
+      "finding": "Begin adds optional minimize pointer; Columns adds resize and initial offsets and changes default resizing behavior; Selectable adds wrapping and legacy column hit bounds"
+    },
+    {
+      "area": "custom helpers",
+      "finding": "imgui_user.h and imgui_user.inl add 452 lines covering minimize, disabled scopes, combo sections, alternate focus/navigation, style adjustment, column deletion and optional Windows TLS; several access private state"
+    },
+    {
+      "area": "configuration",
+      "finding": "FreeType, BGRA packed vertex colors, 32-bit ImDrawIdx and user extension includes are enabled; all library, caller and renderer units must use matching configuration"
+    },
+    {
+      "area": "other source adaptations",
+      "finding": "ImDrawCmdHeader TextureId and VtxOffset get zero defaults; CollapsingHeader combines enum values through explicit integer casts"
+    },
+    {
+      "area": "optional TLS",
+      "finding": "Windows TlsAlloc/Get/Set implementation is guarded by IMGUI_USER_USE_TLS_FOR_GIMGUI; the recorded Android native build does not enable this macro"
+    },
+    {
+      "area": "repository renderer ownership",
+      "finding": "th08 and th10 each maintain one font texture slot while consulting the current context; adding a second atlas through that renderer can invalidate or mismatch the other atlas; this is host integration code, not an ImGui source modification"
+    }
+  ],
+  "runtime_evidence": {
+    "scope": "Recorded game-runtime probe uses the customized ImGui core, the adapted 1.82 stock GLES renderer and an independent overlay context; practice UI disabled",
+    "passed": [
+      "Colored window quads including outside-game pixels after BGRA adaptation",
+      "32-bit index submission in the existing small-geometry probe",
+      "Background and screen-off recovery with identical recorded input trace"
+    ],
+    "pending": [
+      "Practice UI and touch overlay enabled together with distinct or shared font resources",
+      "Complete multi-finger runtime controls and saved layouts",
+      "GPU resource recreation"
+    ],
+    "limits": [
+      "Source comparison is not a runtime proof of all widget or lifecycle paths",
+      "No claim of large-index mesh stress coverage is made"
+    ]
+  },
+  "patch_sha256": "2caa48ecee0d1c4d99351eccbb7130828aabf008122b56f198c301354da259c6",
+  "normalized_diff_reconstruction": "Applied full diff to the recorded upstream inputs and reproduced all 13 normalized repository files"
+}

@@ -7,7 +7,7 @@ struct PlayerOption {
     i32 state=0,pose=0,index=0,reserved2d4=0;float angle=0,shot_angle=0;
     Timer timer;PlayerOptionKind update=PlayerOptionKind::None;u32 draw=0;
 };
-static_assert(sizeof(PlayerOption)==0x2f4&&offsetof(PlayerOption,state)==0x2c8&&offsetof(PlayerOption,timer)==0x2e0);
+static_assert(sizeof(void*)!=4||sizeof(PlayerOption)==0x2f4&&offsetof(PlayerOption,state)==0x2c8&&offsetof(PlayerOption,timer)==0x2e0);
 struct PlayerOptionContext {
     Vec3 player,history_last,enemy;Timer shooting_timer;i32 direction=0,bomb=0;u16 buttons=0;u8 focused=0,enemy_present=0;
 };

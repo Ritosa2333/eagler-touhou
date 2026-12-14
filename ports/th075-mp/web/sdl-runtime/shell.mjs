@@ -14,7 +14,8 @@ const crashReporter=globalThis.__eaglerCrashReporterV1;
 crashReporter?.identify(build);
 let net,replayPrompt,showReplaySavePrompt,replayBaseline=new Set();
 let core,bundle,launched=false,stopping=false,busy=false,loopId=0,options={},music='none',commands=Promise.resolve(),roomPreview=false;
-let localReplay;
+const createRoomHud=/*TH075_ROOM_HUD*/null;
+let localReplay,roomHud;
 let escapeSerial=0,stick={x:0,y:0},direct=null,actionButtons=0;
 const actionCode=/^Th075Action[0-7]$/;
 const keyboard=createBrowserKeyboard({
@@ -36,7 +37,7 @@ const call=(name,types=[],args=[])=>core.ccall('th075_'+name,'number',types,args
 const sync=createSaveSync(()=>core);
 function clearKeyboard(){keyboard.clear();}
 function runtimeInputActive(){return (launched||roomPreview&&options.netplayMode!=='lan')&&!document.hidden&&!stopping;}
-function cancelTouch(){direct=null;stick={x:0,y:0};actionButtons=0;core?._th075_touch_cancel();}
+function cancelTouch(){core?._eagler_room_hud_cancel_touch?.();direct=null;stick={x:0,y:0};actionButtons=0;core?._th075_touch_cancel();}
 function keyboardActive(){return !!core&&runtimeInputActive()&&!replayPrompt&&!net?.spectator;}
 const superseded=e=>e?.name==='AbortError'&&e.message==='EAGLER_RUNTIME_SESSION_SUPERSEDED';
 const fatal=e=>{
@@ -53,7 +54,7 @@ const fatal=e=>{
 async function idle(){while(busy)await new Promise(resolve=>setTimeout(resolve,5));}
 async function save(){await idle();if(launched&&!core._th075_save_scores())throw Error(error());await sync();}
 function closeAudio(){const context=core.SDL3?.audioContext,borrowed=parent!==window&&context===parent.__touhouAudioContext;if(borrowed)core.SDL3.audioContext=undefined;try{core._th075_audio_close();}finally{if(borrowed)core.SDL3.audioContext=context;}}
-async function stop(){if(stopping)return;stopping=true;localReplay?.close();localReplay=undefined;++loopId;try{await idle();core._th075_loop_pause(1);clearKeyboard();cancelTouch();if(net&&!net.spectator&&!core._th075_mp_save_replay())throw Error(error()||'Unable to save TH075 Replay');await save();net?.close();net=null;replayPrompt?.dispose();replayPrompt=null;closeAudio();launched=false;emit('exit',{code:0,status:'success'});}finally{stopping=false;}}
+async function stop(){if(stopping)return;stopping=true;roomHud?.close();localReplay?.close();localReplay=undefined;++loopId;try{await idle();core._th075_loop_pause(1);clearKeyboard();cancelTouch();if(net&&!net.spectator&&!core._th075_mp_save_replay())throw Error(error()||'Unable to save TH075 Replay');await save();net?.close();net=null;replayPrompt?.dispose();replayPrompt=null;closeAudio();launched=false;emit('exit',{code:0,status:'success'});}finally{stopping=false;}}
 async function completeMultiplayer(){
   if(stopping||replayPrompt)return;
   const session=net;if(!session||session.spectator)return stop();
@@ -101,6 +102,7 @@ function touch(m){
 function directTouch(m){
   if(m.type==='cancel'){cancelTouch();return;}
   if(!options.touchEnabled||!['down','move','up'].includes(m.type)||![m.id,m.x,m.y].every(Number.isFinite))return;
+  if(roomHud?.active&&core._eagler_room_hud_touch(({down:0,move:1,up:2})[m.type],m.id,m.x,m.y))return;
   if(m.type==='down'&&!direct)direct={id:m.id,startX:m.x,startY:m.y,x:m.x,y:m.y};
   else if(direct?.id===m.id){if(m.type==='up')direct=null;else{direct.x=m.x;direct.y=m.y;}}
   applyTouch();
@@ -114,7 +116,7 @@ function loop(){
     try{
       if(!await call('tick',['number'],[time])){if(core._th075_phase()===4){busy=false;await stop();return;}throw Error(error());}
       // The C++ tick commits the shared renderer before returning. Do not use ready as presentation proof.
-      if(first){first=false;emit('first-frame');}net?.frame();
+      if(first){first=false;emit('first-frame');}net?.frame();roomHud?.frame();
       presents++;maximum=Math.max(maximum,performance.now()-start);
       const now=performance.now();
       if(now-last>=1000){const current=core._th075_frame(),pointer=core._th075_audio_statistics();
@@ -127,7 +129,7 @@ function loop(){
 
 // Share one input owner across the same-origin fast path and postMessage fallback.
 function dispatchInput(m){if(net?.spectator&&['keyboard','keyboard-clear','touch-controls','touch-cancel','direct-touch'].includes(m.command))return true;switch(m.command){
-  case 'keyboard':if(keyboardActive())keyboard.event(m,!!m.down,'hosted');return true;
+  case 'keyboard':if(keyboardActive()&&!roomHud?.ownsKey(m))keyboard.event(m,!!m.down,'hosted');return true;
   case 'keyboard-clear':clearKeyboard();return true;
   case 'touch-controls':if(runtimeInputActive())touch(m);return true;
   case 'touch-cancel':cancelTouch();return true;
@@ -264,7 +266,7 @@ window.addEventListener('message',event=>{
 });
 for(const type of ['keydown','keyup'])window.addEventListener(type,event=>{
   const down=type==='keydown';
-  if(!keyboardActive()||(down&&(event.altKey||event.metaKey)))return;
+  if(!keyboardActive()||roomHud?.ownsKey(event)||(down&&(event.altKey||event.metaKey)))return;
   if(keyboard.mapped()){
     if(keyboard.mapNative(event,down)){event.preventDefault();event.stopImmediatePropagation();}
   }else if(keyboard.event(event,down)){event.preventDefault();event.stopPropagation();}
@@ -295,6 +297,8 @@ const initialized=(async()=>{
     onAbort:reason=>crashReporter?.fatal(new Error(String(reason)),{source:'wasm-abort'}),
     printErr:console.error,onAssetLoading(path,on){$('#loading').textContent=on?'正在准备场景…':'';},
     onAssetError(path,message){console.error('TH075 asset read failed',path,message);}});
+  roomHud=createRoomHud?.({module:core,versus:true,clearKeys:clearKeyboard,onReturn:()=>void stop().catch(fatal)});
+  if(roomHud)window.__eaglerRoomHud=roomHud;
   let identity;
   core.th075ContentIdentity = () => bundle.gameplayIdentity ?? (identity ??= gameplayIdentity(bundle.paths, bundle.read)
     .catch(error => {identity = undefined; throw error;}));

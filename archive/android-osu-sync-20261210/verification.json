@@ -1,0 +1,7 @@
+{
+  "manifestFiles": 88,
+  "hashesMatch": true,
+  "independentAnalysisMatches": true,
+  "patchAppliesToBase": true,
+  "sourceRestoredToPreExistingDiff": true
+}

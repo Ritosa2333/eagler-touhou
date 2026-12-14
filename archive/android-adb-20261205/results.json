@@ -1,0 +1,77 @@
+{
+  "date": "2026-12-05",
+  "device": "TYH212U Android 11 arm64",
+  "host": "Windows build 26300; WinUSB 10.0.26100.9818",
+  "key_checks": {
+    "host_private_matches_public": true,
+    "rsa_modulus_bits": 2048,
+    "public_blob_bytes": 524,
+    "public_key_line_matches": true
+  },
+  "current_host_key_persisted": true,
+  "adb_allowed_connection_time": 0,
+  "auth_observation": {
+    "error": "authorization received, but auth id does not match; expected 2, got 1",
+    "count_in_initial_capture": 1,
+    "interpretation": "stale authorization callback was rejected; this alone does not identify the physical transport failure cause"
+  },
+  "experiments": [
+    {
+      "server": "37.0.3",
+      "usb_backend": "LIBADBUSB",
+      "initial_authorized": true,
+      "software_reconnect": "not rediscovered within 12 seconds",
+      "pnp_device_still_present": true,
+      "server_restart_restored": true
+    },
+    {
+      "server": "37.0.3",
+      "usb_backend": "NATIVE",
+      "software_reconnect_ms": [
+        857.6,
+        1126.0,
+        846.0
+      ],
+      "authorized_after_all": true,
+      "source": "terminal observations from first controlled trial set"
+    },
+    {
+      "server": "35.0.1",
+      "startup": "fresh server",
+      "software_reconnect_ms": [
+        1238.2,
+        904.9,
+        882.5
+      ],
+      "authorized_after_all": true
+    },
+    {
+      "server": "37.0.3",
+      "usb_backend": "NATIVE",
+      "after_switching_back_from_old_server": "offline persisted through a 12-second check",
+      "recovery": "adb reconnect offline restored connection without requesting a new authorization"
+    }
+  ],
+  "passive_watch": {
+    "samples": 60,
+    "span_s": 121.69,
+    "poll_interval_s": 2,
+    "failures": []
+  },
+  "actual_use": {
+    "apk_install_bytes": 13465333,
+    "install_succeeded": true,
+    "six_static_ui_probe_trials_completed": true,
+    "adb_failures_during_completed_trials": 0
+  },
+  "adbd_pid_during_checks": 6744,
+  "phone_adbd_restarted_for_test": false,
+  "changes": "PC ADB server and USB backend only; existing RSA keys and device authorizations used",
+  "current_configuration": "SDK 37.0.3, NATIVE backend selected at server startup with ADB_USB_LEGACY=1, tracing off",
+  "not_established": [
+    "physical cable or phone connector fault",
+    "permanent repair of all disconnects",
+    "long idle, suspend/resume and physical unplug/replug behavior"
+  ],
+  "clock_note": "Phone clock was set to January 2025. Diagnostic ordering and timeouts use uptime/monotonic host time."
+}

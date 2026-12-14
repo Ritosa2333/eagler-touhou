@@ -24,93 +24,23 @@ struct PracticeKeyMonitor {
  std::vector<int> g_recorded_aps;
  std::vector<uint16_t> g_recorded_keys;
  bool g_keys_down[END]{};uint32_t g_key_mask[END]{};int g_aps_cur=0;bool g_record_key_aps=false;std::deque<uint32_t> keys_per_sec;
-void record(int ver, uint32_t cur_key)
+struct KeyLayout {
+    uint32_t shift, ctrl, c=0, d=0, x=0x2;
+};
+void record(KeyLayout layout, uint32_t cur_key)
 {
-    switch (ver) {
-    default:
-    case 6:
-    case 7:
-    case 8:
-    case 10:
-        g_key_mask[Key_Shift] = 0x4;
-        g_key_mask[Key_Z] = 0x1;
-        g_key_mask[Key_X] = 0x2;
-        g_key_mask[Key_Ctrl] = 0x100;
-        g_key_mask[Key_Up] = 0x10;
-        g_key_mask[Key_Down] = 0x20;
-        g_key_mask[Key_Left] = 0x40;
-        g_key_mask[Key_Right] = 0x80;
-        break;
-    case 11:
-    case 12:
-        g_key_mask[Key_Shift] = 0x8;
-        g_key_mask[Key_Z] = 0x1;
-        g_key_mask[Key_X] = 0x2;
-        g_key_mask[Key_Ctrl] = 0x200;
-        g_key_mask[Key_Up] = 0x10;
-        g_key_mask[Key_Down] = 0x20;
-        g_key_mask[Key_Left] = 0x40;
-        g_key_mask[Key_Right] = 0x80;
-        break;
-    case 128:
-        g_key_mask[Key_Shift] = 0x8;
-        g_key_mask[Key_Z] = 0x1;
-        g_key_mask[Key_X] = 0x2;
-        g_key_mask[Key_C] = 0x200;
-        g_key_mask[Key_Up] = 0x10;
-        g_key_mask[Key_Down] = 0x20;
-        g_key_mask[Key_Left] = 0x40;
-        g_key_mask[Key_Right] = 0x80;
-        break;
-    case 13:
-    case 16:
-        g_key_mask[Key_Shift] = 0x8;
-        g_key_mask[Key_Z] = 0x1;
-        g_key_mask[Key_X] = 0x2;
-        g_key_mask[Key_C] = 0xA00;
-        g_key_mask[Key_Ctrl] = 0x200;
-        g_key_mask[Key_Up] = 0x10;
-        g_key_mask[Key_Down] = 0x20;
-        g_key_mask[Key_Left] = 0x40;
-        g_key_mask[Key_Right] = 0x80;
-        break;
-    case 14:
-    case 15:
-    case 17:
-        g_key_mask[Key_Shift] = 0x8;
-        g_key_mask[Key_Z] = 0x1;
-        g_key_mask[Key_X] = 0x2;
-        g_key_mask[Key_Ctrl] = 0x200;
-        g_key_mask[Key_Up] = 0x10;
-        g_key_mask[Key_Down] = 0x20;
-        g_key_mask[Key_Left] = 0x40;
-        g_key_mask[Key_Right] = 0x80;
-        break;
-    case 18:
-        g_key_mask[Key_Shift] = 0x8;
-        g_key_mask[Key_Z] = 0x1;
-        g_key_mask[Key_X] = 0x2;
-        g_key_mask[Key_C] = 0x400;
-        g_key_mask[Key_D] = 0x800;
-        g_key_mask[Key_Up] = 0x10;
-        g_key_mask[Key_Down] = 0x20;
-        g_key_mask[Key_Left] = 0x40;
-        g_key_mask[Key_Right] = 0x80;
-        break;
-    case 20:
-        g_key_mask[Key_Shift] = 0x8;
-        g_key_mask[Key_Z] = 0x1;
-        g_key_mask[Key_X] = 0x4;
-        g_key_mask[Key_Up] = 0x10;
-        g_key_mask[Key_Down] = 0x20;
-        g_key_mask[Key_Left] = 0x40;
-        g_key_mask[Key_Right] = 0x80;
-        break;
-    }
-    for (int i = 0; i < END; i++) {
-        if (g_key_mask[i])
-            g_keys_down[i] = ((cur_key & g_key_mask[i]) == g_key_mask[i]);
-    }
+    g_key_mask[Key_Up] = 0x10;
+    g_key_mask[Key_Down] = 0x20;
+    g_key_mask[Key_Left] = 0x40;
+    g_key_mask[Key_Right] = 0x80;
+    g_key_mask[Key_Z] = 0x1;
+    g_key_mask[Key_X] = layout.x;
+    g_key_mask[Key_C] = layout.c;
+    g_key_mask[Key_D] = layout.d;
+    g_key_mask[Key_Shift] = layout.shift;
+    g_key_mask[Key_Ctrl] = layout.ctrl;
+    for (int i = 0; i < END; i++)
+        g_keys_down[i] = g_key_mask[i] && (cur_key & g_key_mask[i]) == g_key_mask[i];
     uint32_t key_cur = 0;
     for (int i = 0; i < END; i++) {
         if (g_keys_down[i])

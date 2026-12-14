@@ -1,3 +1,4 @@
+import {roomHudFiles, roomHudModule} from '../../../common/tools/web-room-hud.mjs';
 import {readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync} from 'node:fs';
 import {resolve, dirname, relative, sep} from 'node:path';
 import {createHash} from 'node:crypto';
@@ -38,7 +39,9 @@ const runtimeNames = [
   'practice-catalog.mjs',
   ...(multiplayer ? ['multiplayer.mjs'] : []),
 ];
+const hudFiles = multiplayer ? roomHudFiles(resolve(root, '../../common')) : new Map();
 const names = [
+  ...hudFiles.keys(),
   entry,
   'manifest.json',
   ...runtimeNames,
@@ -76,10 +79,12 @@ const html = rawHtml.includes('eagler-data-provider')
   : rawHtml.replace('<head>', '<head><meta name="eagler-data-provider" content="retail-memory">');
 write(entry, html);
 
+for (const [name, source] of hudFiles) write(name, roomHudModule(source));
 for (const name of runtimeNames) {
   if (name === 'shell.mjs') {
     const marker = "{version: 'development-incomplete', completeGame: false}";
-    const shell = readFileSync(resolve(shellRoot, 'shell.mjs'), 'utf8');
+    const shell = readFileSync(resolve(shellRoot, 'shell.mjs'), 'utf8')
+      .replace('/*TH13_ROOM_HUD*/null', multiplayer ? "(await import('./room-hud-bridge.mjs')).createRoomHudBridge" : 'null');
     if (shell.split(marker).length !== 2) throw Error('Missing build-info marker');
     const version = build.version || '0.1.0-sdl3-skeleton';
     write(name, shell.replace(marker, JSON.stringify(

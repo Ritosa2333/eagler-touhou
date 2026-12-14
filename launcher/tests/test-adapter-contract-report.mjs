@@ -85,7 +85,8 @@ const th10 = createAdapterContractReport("th10");
 assert.equal(th10.product.music.midiOptional, false);
 assert.equal(th10.product.multiplayerRuntime, PRODUCT_GAMES.th10.multiplayerRuntime);
 assert.deepEqual(th10.product.multiplayer, PRODUCT_GAMES.th10.multiplayer);
-assert.equal(th10.obligations.optionalProductCapabilities["raw-data-import"], false);
+assert.equal(th10.obligations.optionalProductCapabilities["raw-data-import"], true);
+assert.deepEqual(PRODUCT_GAMES.th10.package.rawDataImport.fileNames, ["th10.dat", "th101.dat"]);
 assert.deepEqual(th10.obligations.activeProfileRequired, ["multiplayer-local-player-visibility",
   "multiplayer-spectator-input-isolation", "thprac-touch-bridge", "language-runtime-application"]);
 assert.equal(th10.protocol.configureOptions.focusHitboxEnabled.activeForProduct, false);

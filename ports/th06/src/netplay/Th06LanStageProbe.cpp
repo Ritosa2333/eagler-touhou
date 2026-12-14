@@ -9,6 +9,7 @@
 #include <eagler/netplay/SnapshotPolicy.hpp>
 #include "Th06CanonicalHash.hpp"
 #include "Th06RollbackState.hpp"
+#include "NetplayTransportConfig.hpp"
 #include <eagler/netplay/BrowserPeerTransport.hpp>
 #include <eagler/netplay/WebSocketTransport.hpp>
 #include <eagler/netplay/InputRepairBudget.hpp>
@@ -80,7 +81,7 @@ static std::uint32_t GameplayAbi() { return TH06_MULTI_GAMEPLAY_ABI | (Multiplay
 constexpr std::uint32_t DEFAULT_TEST_FRAMES = 300;
 
 WebSocketTransport g_Transport;
-BrowserPeerTransport g_BrowserPeerTransport;
+BrowserPeerTransport g_BrowserPeerTransport{Netplay::TransportConfig::Profile};
 RollbackCore g_Core;
 SessionGate g_Session;
 bool g_Initialized = false;
@@ -674,7 +675,7 @@ bool DrainSpectatorFrames()
         if (IsSpectatorStageEvent(wire.data(), wire.size()))
         {
             SpectatorStageEvent event;
-            if (!DecodeSpectatorStageEvent(wire.data(), wire.size(), &event))
+            if (!DecodeSpectatorStageEvent(wire.data(), wire.size(), &event, '6'))
                 return false;
             if (event.kind == SpectatorEventKind::Bootstrap)
             {

@@ -1,4 +1,5 @@
 #include "Results.hpp"
+#include "Gui.hpp"
 namespace th10 {
 void Results::initialize(Results** current) noexcept {std::memset(this,0,sizeof(*this));flags=2;*current=this;}
 void Results::reset_timer(const float* rate) noexcept {if(!(timer_flags&1)){elapsed.rate=rate;timer_flags|=1;}elapsed.initialize(-1);}

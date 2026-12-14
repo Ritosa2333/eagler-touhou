@@ -1,0 +1,42 @@
+{
+  "upstream": "ae2b19cb7d082d111b7562cbf0c803db78da4d12",
+  "sdl": "f87239e71e42da91ca317a12eefb82cfbf3393eb",
+  "apkSha256": "3d983a84219da95f064fb106c242a3dd10d4a37f70dc005b380b89a4953f9474",
+  "apkBytes": 2399186,
+  "buildSeconds": 22.49668450000172,
+  "candidate": "compositor deadline minus 95% display period, before logic/draw",
+  "baseline": "absolute software deadline, after swap",
+  "sameInBoth": [
+    "swap interval 0",
+    "prediction enabled",
+    "render multiple 1",
+    "no explicit presentation timestamp"
+  ],
+  "defaults": {
+    "limit60": true,
+    "deadlinePacing": true
+  },
+  "sourceHashes": {
+    "src/GameWindow.cpp": "73ea9d3ce49bb139c77033a2d6ef4edabdab06a07aaa3ff11575b9699486fded",
+    "src/GameWindow.hpp": "41e383544ce3436873291a4b4093dc812b33286bff95cc143348aff534a0d4a4",
+    "src/main.cpp": "a04385fdbef91d75a6256e70727ecc2af8c42a29a23f7dacd75c3f73673580a2",
+    "src/graphics/Gles.cpp": "dcd9829c3dfaba81d6b2e1b024582db87a7de9b037669044c83810b55a0b1081",
+    "src/graphics/AndroidPresentTrace.hpp": "32f5869db3ec0d72c8ccedb05b64a015eda248ce2202f948afbda07df3850bae",
+    "android/app/src/main/java/com/zun/th07/PerfectCherryBlossom.java": "c83729d1779ada96dc8f578028a2e686f4c3f93761f649315255803756c14ba7",
+    "src/graphics/AndroidDeadlinePacer.hpp": "14b96be765caa16d7aff44d9a3d899c34343873ddf6e0d962bbc11b6bbdb390d"
+  },
+  "cmake": {
+    "TH_INTERP_FRAMERATE": "ON",
+    "ANDROID_PLATFORM": "android-21",
+    "CMAKE_BUILD_TYPE": "RelWithDebInfo"
+  },
+  "baselineRestoreVerified": true,
+  "baselineHashes": {
+    "src/GameWindow.cpp": "5370e926a91747dcc4618260d110db7c848a187a8ef6031eb3517c5fd5db0f82",
+    "src/GameWindow.hpp": "3bf0d706d9c50bbd854ff3f2d5b0cee1f88a719134117c1197c7220bee50d064",
+    "src/main.cpp": "2e1e30a9e13af12b741b725a788889cf15da6bbf9b153b23c6dd6a6696ab8a09",
+    "src/graphics/AndroidPresentTrace.hpp": "5ba53aac0b6dcf32dadb2c66d8c183b6fc23b0e334cde1d7a50728777c8c00ed",
+    "src/graphics/Gles.cpp": "1294c1bec51c5b29cd9cddbac87296fba1165edd947e340527e1c525a2aca868",
+    "android/app/src/main/java/com/zun/th07/PerfectCherryBlossom.java": "133db8c58568ab58c53b86a9902b322ac7dfbcfcb470cce1e7756d06b619c3e5"
+  }
+}

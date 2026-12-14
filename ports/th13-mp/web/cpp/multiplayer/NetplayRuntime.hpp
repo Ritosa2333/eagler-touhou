@@ -3,7 +3,12 @@
 #include "DigestWireFilter.hpp"
 #include "SessionSetup.hpp"
 
+#include "netplay/NetplayTransportConfig.hpp"
+#ifdef TH13_NATIVE_ROOM
+#include <eagler/netplay/NativeStagePeerTransport.hpp>
+#else
 #include <eagler/netplay/BrowserPeerTransport.hpp>
+#endif
 #include <eagler/netplay/NetplayCore.hpp>
 #include <eagler/netplay/NetplaySession.hpp>
 #include <eagler/netplay/SessionChannel.hpp>
@@ -27,8 +32,7 @@ public:
         bool hasLocal = false, hasRemote = false;
     };
     static constexpr std::size_t kDigestSlots = 8;
-    static constexpr std::uint32_t kDigestIntervalFrames =
-        DigestWireFilter::kIntervalFrames;
+    static constexpr std::uint32_t kDigestIntervalFrames = DigestWireFilter::kIntervalFrames;
 
     NetplayRuntime();
     ~NetplayRuntime();
@@ -45,16 +49,17 @@ public:
 
     bool ConnectSpectator(const char* relay_url, const char* spectator_id);
     bool Spectator() const { return spectator_; }
-    bool StagePlaybackReady() const {
-        return spectator_ && stage_received_ && stage_playback_.Ready();
+    bool StagePlaybackReady() const { return spectator_ && stage_received_ && stage_playback_.Ready(); }
+#ifdef TH13_NATIVE_ROOM
+    bool TakeSpectatorReplay(std::vector<std::uint8_t>& bytes) { return transport_.TakeSpectatorReplay(bytes); }
+    void ShareSpectatorReplay(const std::vector<std::uint8_t>& bytes) {
+        transport_.ShareSpectatorReplay(bytes.data(), bytes.size(), true);
     }
+#endif
     Netplay::SpectatorStagePlayback& StagePlayback() { return stage_playback_; }
-    const char* SpectatorState() {
-        return StagePlaybackReady() ? stage_view_.State(stage_playback_) : nullptr;
-    }
+    const char* SpectatorState() { return StagePlaybackReady() ? stage_view_.State(stage_playback_) : nullptr; }
     bool SpectatorControl(const char* run, const char* action, std::uint32_t frame) {
-        return StagePlaybackReady() &&
-               stage_view_.Control(stage_playback_, run, action, frame);
+        return StagePlaybackReady() && stage_view_.Control(stage_playback_, run, action, frame);
     }
     bool RecordSpectatorFrame(std::uint32_t frame, std::uint32_t stage,
                               const Netplay::FrameInput* inputs, unsigned count,
@@ -64,8 +69,7 @@ public:
     bool SpectatorPublishFailed() const { return publish_failed_; }
     auto SpectatorCheckpointNeeded(std::uint32_t frame, std::uint32_t stage) const {
         using Requirement = Netplay::SpectatorStagePublisher::CheckpointRequirement;
-        if (publish_failed_ || spectator_ || setup_.local_player != 0)
-            return Requirement::NotRequired;
+        if (publish_failed_ || spectator_ || setup_.local_player != 0) return Requirement::NotRequired;
         if (!publish_started_) return Requirement::Required;
         return stage_publisher_.NeedsCheckpoint(frame, stage);
     }
@@ -111,8 +115,7 @@ public:
         else if (next_frame_ < correction_end_) ++next_frame_;
         return true;
     }
-    bool ConfirmedInputs(std::uint32_t frame,
-                         std::array<Netplay::FrameInput, 3>& out) const {
+    bool ConfirmedInputs(std::uint32_t frame, std::array<Netplay::FrameInput, 3>& out) const {
         return core_.ConfirmedInputs(frame, &out);
     }
 
@@ -155,9 +158,7 @@ public:
     bool Connected() const { return transport_.IsOpen(); }
     bool TransportFailed() const { return transport_.Failed(); }
     bool TransportDisconnected() const { return transport_.Disconnected(); }
-    std::uint32_t ConfirmedThroughAll() const {
-        return core_.ConfirmedThroughAllRemotes();
-    }
+    std::uint32_t ConfirmedThroughAll() const { return core_.ConfirmedThroughAllRemotes(); }
     std::uint32_t LastSimulated() const { return core_.LastSimulatedFrame(); }
     struct TerminalReport {
         std::uint32_t last_simulated, confirmed, acknowledged;
@@ -165,10 +166,15 @@ public:
         std::uint64_t started_ms, release_ms;
     };
     TerminalReport Terminal() const {
-        return {core_.LastSimulatedFrame(), core_.ConfirmedThroughAllRemotes(),
-                core_.AcknowledgedLocalThroughAllRemotes(), channel_.Active(),
-                channel_.Retiring(), terminal_released_, SpectatorsSettled(),
-                terminal_started_ms_, terminal_release_ms_};
+        return {core_.LastSimulatedFrame(),
+                core_.ConfirmedThroughAllRemotes(),
+                core_.AcknowledgedLocalThroughAllRemotes(),
+                channel_.Active(),
+                channel_.Retiring(),
+                terminal_released_,
+                SpectatorsSettled(),
+                terminal_started_ms_,
+                terminal_release_ms_};
     }
     std::uint8_t LocalSeat() const { return setup_.local_player; }
     std::uint32_t GameplayAbiValue() const { return multiplayer::GameplayAbi(setup_); }
@@ -179,7 +185,12 @@ private:
     void ReleaseTerminalTransport();
     bool InputHistoryComplete() const;
     bool SpectatorsSettled() const {
-        return publish_finished_ || publish_failed_ || !publish_started_ || setup_.local_player != 0;
+        const bool published = publish_finished_ || publish_failed_ || !publish_started_ || setup_.local_player != 0;
+#ifdef TH13_NATIVE_ROOM
+        return published && !transport_.HasPendingSpectatorReplay();
+#else
+        return published;
+#endif
     }
     static constexpr std::uint64_t kTerminalLingerMs = 1000;
     static constexpr std::uint64_t kTerminalTailMs = 8000;
@@ -192,7 +203,11 @@ private:
     std::uint32_t next_frame_ = 0;
     std::uint32_t correction_end_ = Netplay::INVALID_FRAME;
     Netplay::SessionGate gate_;
-    Netplay::BrowserPeerTransport transport_;
+#ifdef TH13_NATIVE_ROOM
+    Netplay::NativeStagePeerTransport transport_{Netplay::TransportConfig::Profile};
+#else
+    Netplay::BrowserPeerTransport transport_{Netplay::TransportConfig::Profile};
+#endif
     DigestWireFilter digest_filter_{transport_};
     Netplay::SessionChannel channel_{digest_filter_};
     std::array<DigestSlot, kDigestSlots> digest_slots_{};
@@ -214,9 +229,8 @@ private:
     std::uint32_t spectator_recorded_ = 0;
     std::uint32_t receive_frame_ = 0;
     Netplay::SpectatorStagePublisher stage_publisher_{};
-    Netplay::SpectatorStagePlayback stage_playback_{
-        Netplay::SpectatorStagePlayback::RestoreMode::Run,
-        Netplay::SpectatorStageHistory::FullRunMaxFrames};
+    Netplay::SpectatorStagePlayback stage_playback_{Netplay::SpectatorStagePlayback::RestoreMode::Run,
+                                                    Netplay::SpectatorStageHistory::FullRunMaxFrames};
     Netplay::SpectatorStageView stage_view_{};
     std::deque<Netplay::SpectatorFramePacket> spectator_frames_{};
 };

@@ -1,6 +1,8 @@
 #pragma once
-#include "Gui.hpp"
+#include "Types.hpp"
 namespace th10 {
+struct GameEconomy;
+struct Gui;
 // Views into the original score.dat statistics. The Extra clear count shares
 // the unused stage-zero slot; keep the two indexes explicit instead of padding
 // a C++ struct across overlapping fields.
@@ -10,8 +12,21 @@ struct ScoreStatistics {
     void unlock_stage(const GameEconomy& game) const noexcept;
     void count_clear(const GameEconomy& game) const noexcept;
 };
-struct StageConfiguration {u32 resources[6];const char* messages[2];const char* interface_animations;u32 reserved_024;const char* music;u32 reserved_02c;};
+// Runtime paths use native addresses; music tracks are numeric identifiers.
+struct StageConfiguration {
+    struct ResourceNames {
+        u32 identifier;
+        const char *background,*enemy_animations,*enemy_script,*stage_music,*boss_music;
+    } resources;
+    const char* messages[2];
+    const char* interface_animations;
+    i32 stage_track,boss_track;
+    u32 reserved_02c;
+};
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(StageConfiguration)==48);
+static_assert(offsetof(StageConfiguration,stage_track)==0x24&&offsetof(StageConfiguration,boss_track)==0x28);
+#endif
 struct GameProgressionEnvironment {
     GameEconomy* game;
     Gui** gui;

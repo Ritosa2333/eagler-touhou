@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';import {resolve} from 'node:path';
 import {core,oracle,memory,report,root} from './helpers.mjs';import {animationOracle} from './anm-oracle.mjs';
+import {useRetailShotPrecision} from './shot-oracle.mjs';
 function normalizeAnimation(bytes,read,base){const b=Buffer.from(bytes);
  for(const off of [0x68,0xcc,0x118,0x144,0x190,0x1cc,0x218,0x244,0x270,0x29c,0x38c,0x3b0])b.writeUInt32LE(0,off);
  for(const off of [4,16,0x1c]){const p=b.readUInt32LE(off);if(p)b.writeUInt32LE(read(p),off);}
@@ -12,6 +13,7 @@ function normalizeAnimation(bytes,read,base){const b=Buffer.from(bytes);
 function firstDifference(a,b){for(let off=0;off<a.length;off+=4)if(a.readUInt32LE(off)!==b.readUInt32LE(off))return `0x${off.toString(16)} actual=0x${a.readUInt32LE(off).toString(16)} expected=0x${b.readUInt32LE(off).toString(16)}`;return '';}
 test('TH11 shot pool, character callbacks and animations follow the original for all six shot resources',async()=>{
  const c=await core(),m=await oracle(),o=animationOracle(m);let states=0,animations=0,frames=0,spawns=0,scenarios=0;
+ useRetailShotPrecision(m);
  let sounds=[];m.replace(0x44a260,'shot sound sink',()=>{sounds.push([m.reg('EDI')|0,m.f32(m.reg('ESP')+4)]);return 0;},1);
  const spawnCallbacks=[0,0x434e20,0x435210,0x435250],updateCallbacks=[0,0x434e30,0x4352a0,0x435330];
  const dv=()=>new DataView(c.memory.buffer),put=(p,v)=>dv().setInt32(p,v,true),flt=(p,v)=>dv().setFloat32(p,v,true),read=p=>dv().getUint32(p,true);
@@ -32,7 +34,8 @@ test('TH11 shot pool, character callbacks and animations follow the original for
    m.u32(nem+0x68,ne+0x119c);m.u32(ne+0x119c,ne);m.f32(ne+0x1070,3);m.f32(ne+0x1074,170);flt(enemy+0x1070,3);flt(enemy+0x1074,170);
    for(let i=0;i<8;++i){const option=c.anm_manager_spawn(manager,a,0,22,0),id=read(option);assert.equal(o.spawn(original,0,22),id);
     const native=o.states().find(s=>s.id===id).p;flt(option+0x3c4,-1.8+i*.06);m.f32(native+0x3c4,-1.8+i*.06);
-    const x=(-4+i)*1000+g,y=39000+i*300-g,angle=-1.5707963+i*.025;
+    const edgeCase=name==='pl00a'&&g===3&&i===0;
+    const x=edgeCase?-33*128:(-4+i)*1000+g,y=edgeCase?29831:39000+i*300-g,angle=-1.5707963+i*.025;
     put(p+12+i*16,x);put(p+16+i*16,y);flt(p+20+i*16,angle);put(p+24+i*16,id);
     m.i32(np+(i+1)*0xe4+0x74e8,x);m.i32(np+(i+1)*0xe4+0x74ec,y);m.f32(np+(i+1)*0xe4+0x7534,angle);m.u32(np+(i+1)*0xe4+0x753c,id);
    }

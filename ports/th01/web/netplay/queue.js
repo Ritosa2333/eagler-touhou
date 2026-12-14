@@ -1,4 +1,4 @@
-import {Pc98RollbackCore} from '../../../../common/pc98/rollback-client.mjs';
+import {Pc98RollbackCore} from '../../../../common/families/pc98/rollback-client.mjs';
 export const PROTOCOL='th01-native-lockstep/1';
 export const MAX_ROLLBACK=8;
 export const VALID_INPUT=4294967295;

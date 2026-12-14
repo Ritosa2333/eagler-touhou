@@ -1,0 +1,1061 @@
+{
+ "commit": "08bc105b58c813f016ded25ad74568633b3cae78",
+ "repository": "Ritosa2333/eagler-touhou",
+ "workflowRun": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602242",
+ "checkRuns": {
+  "total": 60,
+  "byConclusion": {
+   "success": 60
+  }
+ },
+ "otherChecks": [
+  {
+   "name": "Checks",
+   "conclusion": "success",
+   "id": 145598377497,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602242/job/145598377497"
+  },
+  {
+   "name": "services/relay",
+   "conclusion": "success",
+   "id": 145597946958,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602242/job/145597946958"
+  },
+  {
+   "name": "services/telemetry",
+   "conclusion": "success",
+   "id": 145597946944,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602242/job/145597946944"
+  },
+  {
+   "name": "services/resource-router",
+   "conclusion": "success",
+   "id": 145597946927,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602242/job/145597946927"
+  },
+  {
+   "name": "source-contracts",
+   "conclusion": "success",
+   "id": 145597946922,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602242/job/145597946922"
+  },
+  {
+   "name": "Frontend",
+   "conclusion": "success",
+   "id": 145597946909,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602242/job/145597946909"
+  },
+  {
+   "name": "common / native",
+   "conclusion": "success",
+   "id": 145597946894,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602242/job/145597946894"
+  },
+  {
+   "name": "services/turn",
+   "conclusion": "success",
+   "id": 145597946882,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602242/job/145597946882"
+  },
+  {
+   "name": "linux (th13, linux-arm64, arm64, g++-aarch64-linux-gnu, qemu-aarch64)",
+   "conclusion": "success",
+   "id": 145597899486,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899486"
+  },
+  {
+   "name": "linux (th12-mp, linux-x64, amd64, g++, qemu-x86_64)",
+   "conclusion": "success",
+   "id": 145597899416,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899416"
+  },
+  {
+   "name": "linux (th17, linux-arm64, arm64, g++-aarch64-linux-gnu, qemu-aarch64)",
+   "conclusion": "success",
+   "id": 145597899405,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899405"
+  },
+  {
+   "name": "linux (th13, linux-x64, amd64, g++)",
+   "conclusion": "success",
+   "id": 145597899398,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899398"
+  },
+  {
+   "name": "linux (th17-mp, linux-arm64, arm64, g++-aarch64-linux-gnu, qemu-aarch64)",
+   "conclusion": "success",
+   "id": 145597899384,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899384"
+  },
+  {
+   "name": "linux (th14, linux-x64, amd64, g++)",
+   "conclusion": "success",
+   "id": 145597899355,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899355"
+  },
+  {
+   "name": "linux (th12, linux-arm64, arm64, g++-aarch64-linux-gnu, qemu-aarch64)",
+   "conclusion": "success",
+   "id": 145597899351,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899351"
+  },
+  {
+   "name": "source-publication",
+   "conclusion": "success",
+   "id": 145597899348,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602242/job/145597899348"
+  },
+  {
+   "name": "linux (th16, linux-arm64, arm64, g++-aarch64-linux-gnu, qemu-aarch64)",
+   "conclusion": "success",
+   "id": 145597899342,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899342"
+  },
+  {
+   "name": "scope",
+   "conclusion": "success",
+   "id": 145597899324,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602242/job/145597899324"
+  },
+  {
+   "name": "linux (th15-mp, linux-x64, amd64, g++)",
+   "conclusion": "success",
+   "id": 145597899322,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899322"
+  },
+  {
+   "name": "linux (th14-mp, linux-x64, amd64, g++)",
+   "conclusion": "success",
+   "id": 145597899303,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899303"
+  },
+  {
+   "name": "linux (th14, linux-arm64, arm64, g++-aarch64-linux-gnu, qemu-aarch64)",
+   "conclusion": "success",
+   "id": 145597899302,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899302"
+  },
+  {
+   "name": "linux (th17-mp, linux-x64, amd64, g++)",
+   "conclusion": "success",
+   "id": 145597899286,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899286"
+  },
+  {
+   "name": "linux (th17, linux-x64, amd64, g++, qemu-x86_64)",
+   "conclusion": "success",
+   "id": 145597899277,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899277"
+  },
+  {
+   "name": "linux (th13-mp, linux-arm64, arm64, g++-aarch64-linux-gnu, qemu-aarch64)",
+   "conclusion": "success",
+   "id": 145597899276,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899276"
+  },
+  {
+   "name": "linux (th15-mp, linux-arm64, arm64, g++-aarch64-linux-gnu, qemu-aarch64)",
+   "conclusion": "success",
+   "id": 145597899267,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899267"
+  },
+  {
+   "name": "linux (th13-mp, linux-x64, amd64, g++)",
+   "conclusion": "success",
+   "id": 145597899230,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899230"
+  },
+  {
+   "name": "linux (th16, linux-x64, amd64, g++)",
+   "conclusion": "success",
+   "id": 145597899217,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899217"
+  },
+  {
+   "name": "linux (th15, linux-arm64, arm64, g++-aarch64-linux-gnu, qemu-aarch64)",
+   "conclusion": "success",
+   "id": 145597899209,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899209"
+  },
+  {
+   "name": "linux (th10-mp, linux-arm64, arm64, g++-aarch64-linux-gnu, qemu-aarch64)",
+   "conclusion": "success",
+   "id": 145597899165,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899165"
+  },
+  {
+   "name": "linux (th08-mp, linux-arm64, arm64, g++-aarch64-linux-gnu, qemu-aarch64)",
+   "conclusion": "success",
+   "id": 145597899158,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899158"
+  },
+  {
+   "name": "linux (th08, linux-x64, amd64, g++)",
+   "conclusion": "success",
+   "id": 145597899134,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899134"
+  },
+  {
+   "name": "Source history",
+   "conclusion": "success",
+   "id": 145597899115,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602242/job/145597899115"
+  },
+  {
+   "name": "linux (th15, linux-x64, amd64, g++)",
+   "conclusion": "success",
+   "id": 145597899100,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899100"
+  },
+  {
+   "name": "linux (th10, linux-x64, amd64, g++)",
+   "conclusion": "success",
+   "id": 145597899094,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899094"
+  },
+  {
+   "name": "windows (windows-arm64)",
+   "conclusion": "success",
+   "id": 145597899088,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899088"
+  },
+  {
+   "name": "linux (th09, linux-arm64, arm64, g++-aarch64-linux-gnu, qemu-aarch64)",
+   "conclusion": "success",
+   "id": 145597899068,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899068"
+  },
+  {
+   "name": "windows (windows-x64)",
+   "conclusion": "success",
+   "id": 145597899044,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899044"
+  },
+  {
+   "name": "Native file identity | MinGW x64",
+   "conclusion": "success",
+   "id": 145597899031,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899031"
+  },
+  {
+   "name": "linux (th14-mp, linux-arm64, arm64, g++-aarch64-linux-gnu, qemu-aarch64)",
+   "conclusion": "success",
+   "id": 145597898965,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597898965"
+  },
+  {
+   "name": "windows-room-tls",
+   "conclusion": "success",
+   "id": 145597898736,
+   "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597898736"
+  }
+ ],
+ "cores": {
+  "th13": {
+   "linux-x64": {
+    "check": "Game cores | Linux | linux-x64 | th13 th13-mp",
+    "checkRunId": 145597899142,
+    "conclusion": "success",
+    "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899142",
+    "runnerImage": "ubuntu-24.04",
+    "compiler": "GNU 14.2.0",
+    "buildDirectory": "linux-x64",
+    "passedPercent": 100,
+    "failed": 0,
+    "total": 6,
+    "cases": [
+     {
+      "name": "th13-replay-recorder",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-replay-session",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-replay-entity-state",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-input",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-frame-scheduler",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-frame-rate-meter",
+      "result": "Passed"
+     }
+    ]
+   },
+   "linux-arm64": {
+    "check": "Game cores | Linux | linux-arm64 | th13 th13-mp",
+    "checkRunId": 145597899042,
+    "conclusion": "success",
+    "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899042",
+    "runnerImage": "ubuntu-24.04-arm",
+    "compiler": "GNU 14.2.0",
+    "buildDirectory": "linux-arm64",
+    "passedPercent": 100,
+    "failed": 0,
+    "total": 6,
+    "cases": [
+     {
+      "name": "th13-replay-recorder",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-replay-session",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-replay-entity-state",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-input",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-frame-scheduler",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-frame-rate-meter",
+      "result": "Passed"
+     }
+    ]
+   },
+   "windows-arm64": {
+    "check": "Game cores | Windows | windows-arm64 | th13 th13-mp",
+    "checkRunId": 145597899007,
+    "conclusion": "success",
+    "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899007",
+    "runnerImage": "windows-11-vs2026-arm64",
+    "compiler": "MSVC 19.52.37029.0",
+    "buildDirectory": "windows-arm64",
+    "passedPercent": 100,
+    "failed": 0,
+    "total": 6,
+    "cases": [
+     {
+      "name": "th13-replay-recorder",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-replay-session",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-replay-entity-state",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-input",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-frame-scheduler",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-frame-rate-meter",
+      "result": "Passed"
+     }
+    ]
+   },
+   "windows-x64": {
+    "check": "Game cores | Windows | windows-x64 | th13 th13-mp",
+    "checkRunId": 145597898900,
+    "conclusion": "success",
+    "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597898900",
+    "runnerImage": "windows-2022",
+    "compiler": "MSVC 19.44.35230.0",
+    "buildDirectory": "windows-x64",
+    "passedPercent": 100,
+    "failed": 0,
+    "total": 6,
+    "cases": [
+     {
+      "name": "th13-replay-recorder",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-replay-session",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-replay-entity-state",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-input",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-frame-scheduler",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-frame-rate-meter",
+      "result": "Passed"
+     }
+    ]
+   }
+  },
+  "th13-mp": {
+   "linux-x64": {
+    "check": "Game cores | Linux | linux-x64 | th13 th13-mp",
+    "checkRunId": 145597899142,
+    "conclusion": "success",
+    "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899142",
+    "runnerImage": "ubuntu-24.04",
+    "compiler": "GNU 14.2.0",
+    "buildDirectory": "linux-x64",
+    "passedPercent": 100,
+    "failed": 0,
+    "total": 7,
+    "cases": [
+     {
+      "name": "th13-mp-replay-recorder",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-mp-replay-session",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-mp-replay-entity-state",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-mp-input",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-mp-frame-scheduler",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-mp-frame-rate-meter",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-mp-session-setup-wire",
+      "result": "Passed"
+     }
+    ]
+   },
+   "linux-arm64": {
+    "check": "Game cores | Linux | linux-arm64 | th13 th13-mp",
+    "checkRunId": 145597899042,
+    "conclusion": "success",
+    "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899042",
+    "runnerImage": "ubuntu-24.04-arm",
+    "compiler": "GNU 14.2.0",
+    "buildDirectory": "linux-arm64",
+    "passedPercent": 100,
+    "failed": 0,
+    "total": 7,
+    "cases": [
+     {
+      "name": "th13-mp-replay-recorder",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-mp-replay-session",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-mp-replay-entity-state",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-mp-input",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-mp-frame-scheduler",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-mp-frame-rate-meter",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-mp-session-setup-wire",
+      "result": "Passed"
+     }
+    ]
+   },
+   "windows-arm64": {
+    "check": "Game cores | Windows | windows-arm64 | th13 th13-mp",
+    "checkRunId": 145597899007,
+    "conclusion": "success",
+    "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899007",
+    "runnerImage": "windows-11-vs2026-arm64",
+    "compiler": "MSVC 19.52.37029.0",
+    "buildDirectory": "windows-arm64",
+    "passedPercent": 100,
+    "failed": 0,
+    "total": 7,
+    "cases": [
+     {
+      "name": "th13-mp-replay-recorder",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-mp-replay-session",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-mp-replay-entity-state",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-mp-input",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-mp-frame-scheduler",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-mp-frame-rate-meter",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-mp-session-setup-wire",
+      "result": "Passed"
+     }
+    ]
+   },
+   "windows-x64": {
+    "check": "Game cores | Windows | windows-x64 | th13 th13-mp",
+    "checkRunId": 145597898900,
+    "conclusion": "success",
+    "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597898900",
+    "runnerImage": "windows-2022",
+    "compiler": "MSVC 19.44.35230.0",
+    "buildDirectory": "windows-x64",
+    "passedPercent": 100,
+    "failed": 0,
+    "total": 7,
+    "cases": [
+     {
+      "name": "th13-mp-replay-recorder",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-mp-replay-session",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-mp-replay-entity-state",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-mp-input",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-mp-frame-scheduler",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-mp-frame-rate-meter",
+      "result": "Passed"
+     },
+     {
+      "name": "th13-mp-session-setup-wire",
+      "result": "Passed"
+     }
+    ]
+   }
+  },
+  "th14": {
+   "windows-x64": {
+    "check": "Game cores | Windows | windows-x64 | th14 th14-mp",
+    "checkRunId": 145597899059,
+    "conclusion": "success",
+    "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899059",
+    "runnerImage": "windows-2022",
+    "compiler": "MSVC 19.44.35230.0",
+    "buildDirectory": "windows-x64",
+    "passedPercent": 100,
+    "failed": 0,
+    "total": 1,
+    "cases": [
+     {
+      "name": "th14.script-references",
+      "result": "Passed"
+     }
+    ]
+   },
+   "linux-x64": {
+    "check": "Game cores | Linux | linux-x64 | th14 th14-mp",
+    "checkRunId": 145597899053,
+    "conclusion": "success",
+    "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899053",
+    "runnerImage": "ubuntu-24.04",
+    "compiler": "GNU 14.2.0",
+    "buildDirectory": "linux-x64",
+    "passedPercent": 100,
+    "failed": 0,
+    "total": 1,
+    "cases": [
+     {
+      "name": "th14.script-references",
+      "result": "Passed"
+     }
+    ]
+   },
+   "windows-arm64": {
+    "check": "Game cores | Windows | windows-arm64 | th14 th14-mp",
+    "checkRunId": 145597899022,
+    "conclusion": "success",
+    "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899022",
+    "runnerImage": "windows-11-vs2026-arm64",
+    "compiler": "MSVC 19.52.37029.0",
+    "buildDirectory": "windows-arm64",
+    "passedPercent": 100,
+    "failed": 0,
+    "total": 1,
+    "cases": [
+     {
+      "name": "th14.script-references",
+      "result": "Passed"
+     }
+    ]
+   },
+   "linux-arm64": {
+    "check": "Game cores | Linux | linux-arm64 | th14 th14-mp",
+    "checkRunId": 145597899018,
+    "conclusion": "success",
+    "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899018",
+    "runnerImage": "ubuntu-24.04-arm",
+    "compiler": "GNU 14.2.0",
+    "buildDirectory": "linux-arm64",
+    "passedPercent": 100,
+    "failed": 0,
+    "total": 1,
+    "cases": [
+     {
+      "name": "th14.script-references",
+      "result": "Passed"
+     }
+    ]
+   }
+  },
+  "th14-mp": {
+   "windows-x64": {
+    "check": "Game cores | Windows | windows-x64 | th14 th14-mp",
+    "checkRunId": 145597899059,
+    "conclusion": "success",
+    "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899059",
+    "runnerImage": "windows-2022",
+    "compiler": "MSVC 19.44.35230.0",
+    "buildDirectory": "windows-x64",
+    "passedPercent": 100,
+    "failed": 0,
+    "total": 3,
+    "cases": [
+     {
+      "name": "th14.script-references",
+      "result": "Passed"
+     },
+     {
+      "name": "th14.room-description",
+      "result": "Passed"
+     },
+     {
+      "name": "th14.beam-rules",
+      "result": "Passed"
+     }
+    ]
+   },
+   "linux-x64": {
+    "check": "Game cores | Linux | linux-x64 | th14 th14-mp",
+    "checkRunId": 145597899053,
+    "conclusion": "success",
+    "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899053",
+    "runnerImage": "ubuntu-24.04",
+    "compiler": "GNU 14.2.0",
+    "buildDirectory": "linux-x64",
+    "passedPercent": 100,
+    "failed": 0,
+    "total": 3,
+    "cases": [
+     {
+      "name": "th14.script-references",
+      "result": "Passed"
+     },
+     {
+      "name": "th14.room-description",
+      "result": "Passed"
+     },
+     {
+      "name": "th14.beam-rules",
+      "result": "Passed"
+     }
+    ]
+   },
+   "windows-arm64": {
+    "check": "Game cores | Windows | windows-arm64 | th14 th14-mp",
+    "checkRunId": 145597899022,
+    "conclusion": "success",
+    "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899022",
+    "runnerImage": "windows-11-vs2026-arm64",
+    "compiler": "MSVC 19.52.37029.0",
+    "buildDirectory": "windows-arm64",
+    "passedPercent": 100,
+    "failed": 0,
+    "total": 3,
+    "cases": [
+     {
+      "name": "th14.script-references",
+      "result": "Passed"
+     },
+     {
+      "name": "th14.room-description",
+      "result": "Passed"
+     },
+     {
+      "name": "th14.beam-rules",
+      "result": "Passed"
+     }
+    ]
+   },
+   "linux-arm64": {
+    "check": "Game cores | Linux | linux-arm64 | th14 th14-mp",
+    "checkRunId": 145597899018,
+    "conclusion": "success",
+    "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899018",
+    "runnerImage": "ubuntu-24.04-arm",
+    "compiler": "GNU 14.2.0",
+    "buildDirectory": "linux-arm64",
+    "passedPercent": 100,
+    "failed": 0,
+    "total": 3,
+    "cases": [
+     {
+      "name": "th14.script-references",
+      "result": "Passed"
+     },
+     {
+      "name": "th14.room-description",
+      "result": "Passed"
+     },
+     {
+      "name": "th14.beam-rules",
+      "result": "Passed"
+     }
+    ]
+   }
+  },
+  "th16": {
+   "linux-arm64": {
+    "check": "Game cores | Linux | linux-arm64 | th16 th17 th17-mp",
+    "checkRunId": 145597899226,
+    "conclusion": "success",
+    "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899226",
+    "runnerImage": "ubuntu-24.04-arm",
+    "compiler": "GNU 14.2.0",
+    "buildDirectory": "linux-arm64",
+    "passedPercent": 100,
+    "failed": 0,
+    "total": 4,
+    "cases": [
+     {
+      "name": "th16-rng",
+      "result": "Passed"
+     },
+     {
+      "name": "th16-replay",
+      "result": "Passed"
+     },
+     {
+      "name": "th16-score",
+      "result": "Passed"
+     },
+     {
+      "name": "th16-sound",
+      "result": "Passed"
+     }
+    ]
+   },
+   "windows-arm64": {
+    "check": "Game cores | Windows | windows-arm64 | th16 th17 th17-mp",
+    "checkRunId": 145597899097,
+    "conclusion": "success",
+    "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899097",
+    "runnerImage": "windows-11-vs2026-arm64",
+    "compiler": "MSVC 19.52.37029.0",
+    "buildDirectory": "windows-arm64",
+    "passedPercent": 100,
+    "failed": 0,
+    "total": 4,
+    "cases": [
+     {
+      "name": "th16-rng",
+      "result": "Passed"
+     },
+     {
+      "name": "th16-replay",
+      "result": "Passed"
+     },
+     {
+      "name": "th16-score",
+      "result": "Passed"
+     },
+     {
+      "name": "th16-sound",
+      "result": "Passed"
+     }
+    ]
+   },
+   "windows-x64": {
+    "check": "Game cores | Windows | windows-x64 | th16 th17 th17-mp",
+    "checkRunId": 145597898999,
+    "conclusion": "success",
+    "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597898999",
+    "runnerImage": "windows-2022",
+    "compiler": "MSVC 19.44.35230.0",
+    "buildDirectory": "windows-x64",
+    "passedPercent": 100,
+    "failed": 0,
+    "total": 4,
+    "cases": [
+     {
+      "name": "th16-rng",
+      "result": "Passed"
+     },
+     {
+      "name": "th16-replay",
+      "result": "Passed"
+     },
+     {
+      "name": "th16-score",
+      "result": "Passed"
+     },
+     {
+      "name": "th16-sound",
+      "result": "Passed"
+     }
+    ]
+   },
+   "linux-x64": {
+    "check": "Game cores | Linux | linux-x64 | th16 th17 th17-mp",
+    "checkRunId": 145597898975,
+    "conclusion": "success",
+    "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597898975",
+    "runnerImage": "ubuntu-24.04",
+    "compiler": "GNU 14.2.0",
+    "buildDirectory": "linux-x64",
+    "passedPercent": 100,
+    "failed": 0,
+    "total": 4,
+    "cases": [
+     {
+      "name": "th16-rng",
+      "result": "Passed"
+     },
+     {
+      "name": "th16-replay",
+      "result": "Passed"
+     },
+     {
+      "name": "th16-score",
+      "result": "Passed"
+     },
+     {
+      "name": "th16-sound",
+      "result": "Passed"
+     }
+    ]
+   }
+  },
+  "th17": {
+   "linux-arm64": {
+    "check": "Game cores | Linux | linux-arm64 | th16 th17 th17-mp",
+    "checkRunId": 145597899226,
+    "conclusion": "success",
+    "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899226",
+    "runnerImage": "ubuntu-24.04-arm",
+    "compiler": "GNU 14.2.0",
+    "buildDirectory": "linux-arm64",
+    "passedPercent": 100,
+    "failed": 0,
+    "total": 1,
+    "cases": [
+     {
+      "name": "th17-replay-layout",
+      "result": "Passed"
+     }
+    ]
+   },
+   "windows-arm64": {
+    "check": "Game cores | Windows | windows-arm64 | th16 th17 th17-mp",
+    "checkRunId": 145597899097,
+    "conclusion": "success",
+    "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899097",
+    "runnerImage": "windows-11-vs2026-arm64",
+    "compiler": "MSVC 19.52.37029.0",
+    "buildDirectory": "windows-arm64",
+    "passedPercent": 100,
+    "failed": 0,
+    "total": 1,
+    "cases": [
+     {
+      "name": "th17-replay-layout",
+      "result": "Passed"
+     }
+    ]
+   },
+   "windows-x64": {
+    "check": "Game cores | Windows | windows-x64 | th16 th17 th17-mp",
+    "checkRunId": 145597898999,
+    "conclusion": "success",
+    "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597898999",
+    "runnerImage": "windows-2022",
+    "compiler": "MSVC 19.44.35230.0",
+    "buildDirectory": "windows-x64",
+    "passedPercent": 100,
+    "failed": 0,
+    "total": 1,
+    "cases": [
+     {
+      "name": "th17-replay-layout",
+      "result": "Passed"
+     }
+    ]
+   },
+   "linux-x64": {
+    "check": "Game cores | Linux | linux-x64 | th16 th17 th17-mp",
+    "checkRunId": 145597898975,
+    "conclusion": "success",
+    "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597898975",
+    "runnerImage": "ubuntu-24.04",
+    "compiler": "GNU 14.2.0",
+    "buildDirectory": "linux-x64",
+    "passedPercent": 100,
+    "failed": 0,
+    "total": 1,
+    "cases": [
+     {
+      "name": "th17-replay-layout",
+      "result": "Passed"
+     }
+    ]
+   }
+  },
+  "th17-mp": {
+   "linux-arm64": {
+    "check": "Game cores | Linux | linux-arm64 | th16 th17 th17-mp",
+    "checkRunId": 145597899226,
+    "conclusion": "success",
+    "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899226",
+    "runnerImage": "ubuntu-24.04-arm",
+    "compiler": "GNU 14.2.0",
+    "buildDirectory": "linux-arm64",
+    "passedPercent": 100,
+    "failed": 0,
+    "total": 3,
+    "cases": [
+     {
+      "name": "th17-replay-layout",
+      "result": "Passed"
+     },
+     {
+      "name": "th17-multiplayer-session",
+      "result": "Passed"
+     },
+     {
+      "name": "th17-team-spirits",
+      "result": "Passed"
+     }
+    ]
+   },
+   "windows-arm64": {
+    "check": "Game cores | Windows | windows-arm64 | th16 th17 th17-mp",
+    "checkRunId": 145597899097,
+    "conclusion": "success",
+    "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597899097",
+    "runnerImage": "windows-11-vs2026-arm64",
+    "compiler": "MSVC 19.52.37029.0",
+    "buildDirectory": "windows-arm64",
+    "passedPercent": 100,
+    "failed": 0,
+    "total": 3,
+    "cases": [
+     {
+      "name": "th17-replay-layout",
+      "result": "Passed"
+     },
+     {
+      "name": "th17-multiplayer-session",
+      "result": "Passed"
+     },
+     {
+      "name": "th17-team-spirits",
+      "result": "Passed"
+     }
+    ]
+   },
+   "windows-x64": {
+    "check": "Game cores | Windows | windows-x64 | th16 th17 th17-mp",
+    "checkRunId": 145597898999,
+    "conclusion": "success",
+    "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597898999",
+    "runnerImage": "windows-2022",
+    "compiler": "MSVC 19.44.35230.0",
+    "buildDirectory": "windows-x64",
+    "passedPercent": 100,
+    "failed": 0,
+    "total": 3,
+    "cases": [
+     {
+      "name": "th17-replay-layout",
+      "result": "Passed"
+     },
+     {
+      "name": "th17-multiplayer-session",
+      "result": "Passed"
+     },
+     {
+      "name": "th17-team-spirits",
+      "result": "Passed"
+     }
+    ]
+   },
+   "linux-x64": {
+    "check": "Game cores | Linux | linux-x64 | th16 th17 th17-mp",
+    "checkRunId": 145597898975,
+    "conclusion": "success",
+    "url": "https://github.com/Ritosa2333/eagler-touhou/actions/runs/47495602212/job/145597898975",
+    "runnerImage": "ubuntu-24.04",
+    "compiler": "GNU 14.2.0",
+    "buildDirectory": "linux-x64",
+    "passedPercent": 100,
+    "failed": 0,
+    "total": 3,
+    "cases": [
+     {
+      "name": "th17-replay-layout",
+      "result": "Passed"
+     },
+     {
+      "name": "th17-multiplayer-session",
+      "result": "Passed"
+     },
+     {
+      "name": "th17-team-spirits",
+      "result": "Passed"
+     }
+    ]
+   }
+  }
+ }
+}

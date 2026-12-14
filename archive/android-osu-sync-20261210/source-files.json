@@ -1,0 +1,13 @@
+{
+  "common/android/CMakeLists.txt": "4f0b14cfa24c84844b463872417b2ac1dfa68a6d36efa9c3336f522ac42f9cd0",
+  "common/include/eagler/presentation/SdlPresentationPacer.hpp": "4f8699ed7a03912cf20773c3346bc57f47bbd1dc0cff0c258c534462b1b66ba9",
+  "common/src/input/NativeTouch.cpp": "34696caa651824de3c08a8cc65037642fa9d61c22a78e59f568cb01173006476",
+  "native/android/app/src/androidTest/java/com/touhouonline/touhouonline/NativeGameDiagnostics.java": "d09077a4bf2b281e131f57ab3aa52d975eaae3c1c4fa6c2ecabd4f6453855b6b",
+  "native/android/app/src/main/java/com/touhouonline/touhouonline/GameActivity.java": "4d5d80871ba0e78866ded0db5cc82945171f1908ef8349a181908f51a805e726",
+  "ports/th10/portable/sdl/Renderer.cpp": "df1573f58c3a43700ac796997ea7c7ac58db855a2252f1986ad00820ef17394c",
+  "ports/th10/portable/sdl/Renderer.hpp": "03466e5c62e253456ddd10e350793e8327216c0a9a70abacb0eeddf62b9c3c9a",
+  "ports/th10/web/cpp/sdl/ApplicationHost.cpp": "93f6d33868fabce435144e73dd51a55e2ba3178090d44d70ee7aebb1a81383dc",
+  "common/android/AndroidVsyncPacer.cpp": "a179cf5229c4402a4507348dda9361c7a80fb5185d66c1b6d8247599b1aa9a81",
+  "common/include/eagler/presentation/AndroidVsyncPacer.hpp": "4731aba277c6b4cfbcc3b154dd61f86a52be5ca32c9dcee4660cab30eee45894",
+  "native/android/app/src/main/java/com/touhouonline/touhouonline/ChoreographerVsyncWaiter.java": "ea73639b512b6143b646aa2ea1ed9c5684c27944daeb42795f2084c9684fe775"
+}

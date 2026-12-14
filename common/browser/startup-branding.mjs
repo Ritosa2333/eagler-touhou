@@ -1,12 +1,5 @@
 // Own artwork only: the original startup picture is never read or rewritten.
-export async function installStartupBranding(core, {game, builtAt, fs = core.FS} = {}) {
-  const themes = {
-    th06: {ink:'#fff0d5',shadow:'#493326'},
-    th07: {ink:'#e9e9ff',shadow:'#302942'},
-    th08: {ink:'#eaddff',shadow:'#24103e'},
-    th09: {ink:'#ffe4ee',shadow:'#492339'},
-  };
-  const theme=themes[game];
+export async function installStartupBranding(core, {theme, builtAt, fs = core.FS} = {}) {
   if(!theme)throw Error('Unsupported startup branding theme');
   const date=new Date(builtAt);
   if(!Number.isFinite(date.getTime()))throw Error('Missing Runtime build timestamp');

@@ -65,8 +65,6 @@ function InitialSurface({ lobby, profile, account }: { lobby: boolean; profile: 
       onMenuOpenChange={inactive}
       lessMotion={false}
       onToggleMotion={inactive}
-      diagnosticsEnabled={false}
-      onToggleDiagnostics={inactive}
       onDonation={inactive}
       onFirstUse={inactive}
       languageControl={

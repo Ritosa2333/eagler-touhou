@@ -1,3 +1,4 @@
+import {commonInclude} from './common-root.mjs';
 import {execFileSync} from 'node:child_process';
 import {existsSync,mkdirSync,readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -15,7 +16,7 @@ const out=resolve(root,'artifacts/multiplayer-tests');mkdirSync(out,{recursive:t
 const object=resolve(out,'enemy-damage-softfloat.o'),wasm=resolve(out,'enemy-damage.wasm');
 execFileSync(cCompiler,['--target=wasm32-wasip1','-O2','-std=c11','-DSOFTFLOAT_FAST_INT64','-DINLINE_LEVEL=5','-c',resolve(root,'web/cpp/third_party/softfloat.c'),'-o',object],{windowsHide:true,stdio:'inherit'});
 execFileSync(compiler,[
-  '--target=wasm32-wasip1','-O2','-std=c++17','-fno-exceptions','-fno-rtti',
+  '--target=wasm32-wasip1','-O2','-std=c++17','-I'+commonInclude,'-fno-exceptions','-fno-rtti',
   '-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1','-Wl,-z,stack-size=1048576',
   '-I'+resolve(root,'web/cpp/game'),
   resolve(root,'web/cpp/game/Arithmetic.cpp'),

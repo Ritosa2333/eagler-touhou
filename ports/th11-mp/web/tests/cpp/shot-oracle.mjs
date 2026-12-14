@@ -7,3 +7,15 @@ export function normalizeAnimation(bytes,read,base){const b=Buffer.from(bytes);
  b.writeUInt32LE(0,0x414);return b;
 }
 export function firstDifference(a,b){for(let off=0;off<a.length;off+=4)if(a.readUInt32LE(off)!==b.readUInt32LE(off))return `0x${off.toString(16)} actual=0x${a.readUInt32LE(off).toString(16)} expected=0x${b.readUInt32LE(off).toString(16)}`;return '';}
+
+export function useRetailShotPrecision(machine) {
+    // Match the in-game x87 precision while placing shots, then restore the caller.
+    let callerPrecision;
+    machine.hooks.push(machine.cpu.hook_add(machine.uc.HOOK_CODE, () => {
+        callerPrecision = machine.reg('FPCW');
+        machine.reg('FPCW', 0x007f);
+    }, null, 0x4341da, 0x4341da));
+    machine.hooks.push(machine.cpu.hook_add(machine.uc.HOOK_CODE, () => {
+        machine.reg('FPCW', callerPrecision);
+    }, null, 0x4341fb, 0x4341fb));
+}

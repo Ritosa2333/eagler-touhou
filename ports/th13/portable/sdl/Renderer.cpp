@@ -1,23 +1,35 @@
 #include "Renderer.hpp"
+#if defined(_WIN32) && defined(TH_NATIVE_PLATFORM)
+#include <eagler/presentation/SdlLinkedGles.hpp>
+#endif
 #include "ResampleShader.hpp"
 #include "Shaders.hpp"
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#else
+#include <eagler/presentation/SdlGlesClipControl.hpp>
+#include <eagler/presentation/SdlSwapInterval.hpp>
+#endif
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <emscripten.h>
 #if TH_ENABLE_THPRAC
 #include "imgui.h"
 #include <cstddef>
 #endif
 
+#ifdef __EMSCRIPTEN__
 // clang-format off
 EM_JS(int, touhou_clip_control, (), {
   const e=GL.currentContext.GLctx.getExtension('EXT_clip_control');
   if(e)e.clipControlEXT(e.LOWER_LEFT_EXT,e.ZERO_TO_ONE_EXT);return !!e;
 });
 // clang-format on
+#else
+static bool touhou_clip_control() { return eagler::presentation::UseZeroToOneClipDepth(); }
+#endif
 namespace touhou::sdl {
 namespace {
 Renderer* active = nullptr;
@@ -77,6 +89,12 @@ State::State() {
 }
 Renderer::Renderer(int v, Resolve r, void* p) : version(v), resolve(r), owner(p) {}
 bool Renderer::initialize() {
+#if defined(_WIN32) && defined(TH_NATIVE_PLATFORM)
+    if (!eagler::presentation::SelectLinkedGlesDriver()) {
+        failure = SDL_GetError();
+        return false;
+    }
+#endif
     if (initialized) return false;
     lastProgram = nullptr;
     lastLayout = nullptr;
@@ -102,7 +120,14 @@ bool Renderer::initialize() {
         failure = SDL_GetError();
         return false;
     }
+#ifndef __EMSCRIPTEN__
+    if (!eagler::presentation::ConfigureSwapSynchronization()) {
+        failure = SDL_GetError();
+        return false;
+    }
+#else
     SDL_GL_SetSwapInterval(1);
+#endif
     drawState = DrawStateCache{};
     std::string source = vertexSource;
     if (version == 10 && touhou_clip_control()) {
@@ -1087,7 +1112,14 @@ bool Renderer::commit(bool repeat) {
     glDisable(GL_SCISSOR_TEST);
     glBlitFramebuffer(0, 0, s.width * s.renderScale, s.height * s.renderScale, 0, flip_present_y ? 0 : height, width,
                       flip_present_y ? height : 0, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+#ifdef __EMSCRIPTEN__
     SDL_GL_SwapWindow(window);
+#else
+    if (!SDL_GL_SwapWindow(window)) {
+        failure = SDL_GetError();
+        return false;
+    }
+#endif
     stats.presentations++;
     if (gl_checks) {
         const GLenum error = glGetError();
@@ -1135,10 +1167,10 @@ int sdl_commit() { return touhou::sdl::current() && touhou::sdl::current()->comm
 const char* sdl_error() { return touhou::sdl::current() ? touhou::sdl::current()->error() : SDL_GetError(); }
 int sdl_version() { return SDL_GetVersion(); }
 double sdl_ticks() { return double(SDL_GetTicksNS()) / 1000000.0; }
-__attribute__((export_name("sdl_canvas"))) void sdl_canvas(const char* selector) {
+EAGLER_WASM_EXPORT("sdl_canvas") void sdl_canvas(const char* selector) {
     SDL_SetHint(SDL_HINT_EMSCRIPTEN_CANVAS_SELECTOR, selector);
 }
-__attribute__((export_name("sdl_pump"))) void sdl_pump() {
+EAGLER_WASM_EXPORT("sdl_pump") void sdl_pump() {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
     };

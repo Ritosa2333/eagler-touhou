@@ -60,11 +60,13 @@ struct EclContext {
     float* float_reference(u32,EclGlobals&);
     i32 update(float elapsed,EclServices&);
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(offsetof(EclContext,owner)==0x1014);
 #if PORT_TITLE == 16
 static_assert(sizeof(EclContext)==0x1024+8*52+4);
 #else
 static_assert(sizeof(EclContext)==0x1024);
+#endif
 #endif
 inline float float_bits(u32 v)noexcept{float f;std::memcpy(&f,&v,4);return f;}
 inline u32 float_bits(float v)noexcept{u32 b;std::memcpy(&b,&v,4);return b;}

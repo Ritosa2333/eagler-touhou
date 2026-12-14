@@ -2,7 +2,8 @@
 
 | 源码目录 | 内容与开发入口 |
 | --- | --- |
-| `launcher/` | [启动器开发与单作联调](launcher/docs/DEVELOPMENT.md) |
+| `native/` | [Flutter 原生启动器](native/README.md)与[桌面、移动宿主](native/docs/platforms.md) |
+| `launcher/` | [Web 启动器与单作联调](launcher/docs/DEVELOPMENT.md) |
 | `ports/` | [各作普通版、多人版与构建入口](ports/README.md) |
 | `common/` | [共享运行库、浏览器桥和协议](common/README.md) |
 | `services/relay/` | [联机大厅与房间信令](services/relay/README.md) |
@@ -27,7 +28,9 @@ node tools/workspace.mjs select th10 --variant=both
 
 | 路径 | 内容 |
 | --- | --- |
-| `common/contracts/`、`common/browser/`、`common/include/eagler/` | 共享契约、浏览器桥和 C++ 公共运行库 |
+| `common/core/`、`common/platform/`、`common/transport/` | [共享代码归属](docs/architecture/source-layout.md#共享代码归属)与[组件现状](common/README.md#组件位置) |
+| `common/contracts/`、`common/include/eagler/` | 作品能力、跨端契约和 C++ 公开接口 |
+| `common/android/` | [Android 运行库登记、构建与合包](common/android/README.md) |
 | `launcher/runtime-release/`、`launcher/games/` | 从源码运行 Host 时的程序包和本地原作输入 |
 | `launcher/dist/site/` | 从源码运行 Host 生成的 Hosted 站点 |
 | `launcher/.cache/`、`artifacts/validation/source-builds/` | 构建缓存和源码构建记录 |

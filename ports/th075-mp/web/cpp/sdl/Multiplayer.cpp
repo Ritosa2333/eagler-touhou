@@ -4,10 +4,14 @@
 #include <eagler/netplay/SpectatorStagePlayback.hpp>
 #include <eagler/netplay/SpectatorStageScalars.hpp>
 #include "Multiplayer.hpp"
+#ifdef EAGLER_WEB_ROOM_HUD
+#include <eagler/overlay/RoomChat.hpp>
+#endif
 #include "Application.hpp"
 #include "RollbackState.hpp"
 #include "../multiplayer/DelaySession.hpp"
 #include "../multiplayer/RollbackAudio.hpp"
+#include "../netplay/NetplayTransportConfig.hpp"
 #include <eagler/netplay/BrowserPeerTransport.hpp>
 #include <emscripten.h>
 #include <deque>
@@ -17,7 +21,7 @@ namespace th075::sdl {extern std::unique_ptr<Application> app;BattleSystemInput 
 namespace th075::sdl::multiplayer {
 using u64=std::uint64_t;
 namespace {
-Netplay::BrowserPeerTransport transport;
+Netplay::BrowserPeerTransport transport{Netplay::TransportConfig::Profile};
 std::unique_ptr<th075::multiplayer::DelaySession> session;
 Netplay::SessionConfig contract;
 Netplay::SpectatorStagePublisher spectatorPublisher;
@@ -389,6 +393,10 @@ bool step(double us,bool drawForward,bool& forwardAdvanced){
             lastCaptureAt=u64(us);
         }
     }
+#ifdef EAGLER_WEB_ROOM_HUD
+    const unsigned depth=session->HasRollbackRequest()&&frame>session->RollbackFrame()?frame-session->RollbackFrame():0;
+    eagler::overlay::SetRoomMatchStats(eagler::overlay::MatchStats{depth,session->PredictionLimit(),session->Delay(),{}});
+#endif
     if(!spectator&&session->HasRollbackRequest()){
         const auto first=session->RollbackFrame();auto at=std::find_if(history.begin(),history.end(),[&](const auto& h){return h.frame==first;});
         if(at==history.end()||!at->state)return fail("TH075 rollback snapshot expired");

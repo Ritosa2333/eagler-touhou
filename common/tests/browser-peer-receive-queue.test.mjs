@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 // Run the shipped EM_JS bodies. Native transport tests do not execute queues.
-const source = readFileSync(new URL('../src/netplay/BrowserPeerTransport.cpp', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../platform/web/netplay/BrowserPeerBridge.inc', import.meta.url), 'utf8');
 function embedded(name, args) {
   const start = source.indexOf(name);
   const body = source.indexOf('{', start) + 1;
@@ -34,16 +34,33 @@ const fresh = () => {
 };
 const byte = new Uint8Array([7]);
 let state = fresh();
+const sender = embedded('EM_JS(int, eagler_peer_poll_source,', []);
+state.receivePeerData({id:1}, byte);
+assert.equal(sender(), 1);
+assert.equal(copy(144, 1), 1);
+assert.equal(HEAPU8[144], 7);
+state.receiveBinary(byte);
+assert.equal(sender(), -1);
+assert.equal(copy(144, 1), 1);
+state = fresh();
 assert.equal(state.maxReceivedPackets, 16384);
 assert.equal(state.maxReceivedBytes, 16 * 1024 * 1024);
 for (let i = 0; i < state.maxReceivedPackets; ++i) state.receiveBinary(byte);
 assert.equal(state.receivedBytes, 16384);
+const overflowSocket = state.relay;
+const notifications = [];
+state.onDisconnect = () => notifications.push('disconnected');
+state.onReceive = () => notifications.push('receive');
 state.receiveBinary(byte);
 assert(state.failed && state.closed);
 assert.match(state.error, /queue limit/);
 assert.equal(state.receivedBytes, 0);
 assert.equal(state.received.length, 0);
-assert.equal(state.relay.readyState, 3);
+assert.deepEqual(notifications, ['disconnected','receive']);
+assert.equal(state.onDisconnect, null);
+assert.equal(state.onReceive, null);
+assert.equal(overflowSocket.readyState, 3);
+assert.equal(state.relay, null);
 state.receiveBinary(byte);
 assert.equal(state.received.length, 0, 'closed queues cannot grow again');
 

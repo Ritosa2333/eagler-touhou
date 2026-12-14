@@ -8,7 +8,9 @@ touhou::sdl::Surface GraphicsDevice::resolve(void* owner,u32 id){
 bool GraphicsDevice::initialize(u32 scale){
     if(scale<1||scale>2){error="Unsupported render scale";return false;}
     for(const u32 id:{screen,depthBuffer}){auto& image=images[id];image.size={640,480};image.pitch=640*(id==screen?4:2);image.format=id==screen?PixelFormat::Bgra8:PixelFormat::Depth16;image.scale=scale;if(id==screen)image.bytes.resize(image.pitch*480);}
+#ifndef EAGLER_WEB_ROOM_HUD
     SDL_SetHint(SDL_HINT_EMSCRIPTEN_KEYBOARD_ELEMENT,"#canvas");
+#endif
     if(!renderer.initialize()){error=renderer.error();return false;}
     SDL_SetWindowTitle(SDL_GL_GetCurrentWindow(),"Touhou 07.5");SDL_SetWindowSize(SDL_GL_GetCurrentWindow(),640*scale,480*scale);renderer.state.target=screen;renderer.state.depth=depthBuffer;
     renderer.state.layout=attributes(VertexLayout::ScreenColorUv);renderer.state.stride=sizeof(ScreenVertex);

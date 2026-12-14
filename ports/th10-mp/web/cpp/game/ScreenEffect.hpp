@@ -32,7 +32,9 @@ struct ScreenEffect {
     i32 draw(ScreenEffectEnvironment& environment);
     i32 draw_region(ScreenEffectEnvironment& environment,bool fullscreen,bool set_viewport,bool flash);
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(ScreenEffect)==0x44&&offsetof(ScreenEffect,timer)==0x30);
+#endif
 struct ScreenRect {float left,top,right,bottom;};
 struct ScreenEffectEnvironment {
     float* rate;

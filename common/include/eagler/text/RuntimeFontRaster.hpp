@@ -25,7 +25,7 @@ private:
     };
     std::vector<Face> faces;
     std::vector<std::uint16_t> encoding;
-    std::string primaryPath="/msgothic.ttc",fallbackPath="/unifont.otf";
+    std::string primaryPath="/msgothic.ttc",sharedGothicPath,fallbackPath="/unifont.otf";
     bool initialized=false;
     static constexpr std::size_t maxGlyphs=256,maxBytes=1024*1024;
     static TTF_Font* open(const char* path,Profile profile) {
@@ -34,11 +34,14 @@ private:
             if(profile.weight>=600)TTF_SetFontStyle(font,TTF_STYLE_BOLD);}
         return font;
     }
+    TTF_Font* openPrimary(Profile profile)const {
+        if(auto* font=open(primaryPath.c_str(),profile))return font;
+        return sharedGothicPath.empty()?nullptr:open(sharedGothicPath.c_str(),profile);
+    }
     const Glyph* glyph(Face& face,std::uint32_t code) {
         const auto requested=code;
         const auto found=face.glyphs.find(code);if(found!=face.glyphs.end())return &found->second;
-        if(!face.font){face.font=open(primaryPath.c_str(),face.profile);
-            if(!face.font&&primaryPath=="/msgothic.ttc")face.font=open("/fonts/msgothic.ttc",face.profile);
+        if(!face.font){face.font=openPrimary(face.profile);
             if(!face.font)return nullptr;}
         auto* font=face.font;
         if(!TTF_FontHasGlyph(font,code)){
@@ -85,18 +88,19 @@ public:
     RuntimeFontRaster(const RuntimeFontRaster&)=delete;
     RuntimeFontRaster& operator=(const RuntimeFontRaster&)=delete;
     ~RuntimeFontRaster(){for(auto& face:faces){if(face.font)TTF_CloseFont(face.font);if(face.fallback)TTF_CloseFont(face.fallback);}if(initialized)TTF_Quit();}
-    bool initialize(const std::uint8_t* mapping,std::size_t size) {
+    bool initialize(const std::uint8_t* mapping,std::size_t size,const char* gothic="/msgothic.ttc",
+                    const char* sharedGothic="/fonts/msgothic.ttc",const char* fallback="/unifont.otf") {
         if(initialized)return !encoding.empty();if(!mapping||size!=131072||faces.empty())return false;
-        if(!initializeUnicode())return false;
+        if(!initializeUnicode(gothic,fallback,sharedGothic))return false;
         encoding.resize(65536);for(std::size_t i=0;i<encoding.size();++i)encoding[i]=std::uint16_t(mapping[i*2])|(std::uint16_t(mapping[i*2+1])<<8);
         return true;
     }
-    bool initializeUnicode(const char* primary="/msgothic.ttc",const char* fallback="/unifont.otf") {
+    bool initializeUnicode(const char* primary="/msgothic.ttc",const char* fallback="/unifont.otf",const char* sharedGothic=nullptr) {
         if(initialized)return true;if(!primary||!fallback||faces.empty())return false;
         primaryPath=primary;fallbackPath=fallback;
+        sharedGothicPath=sharedGothic?sharedGothic:primaryPath=="/msgothic.ttc"?"/fonts/msgothic.ttc":"";
         if(!TTF_Init())return false;
-        faces[0].font=open(primaryPath.c_str(),faces[0].profile);
-        if(!faces[0].font&&primaryPath=="/msgothic.ttc")faces[0].font=open("/fonts/msgothic.ttc",faces[0].profile);
+        faces[0].font=openPrimary(faces[0].profile);
         if(!faces[0].font){TTF_Quit();return false;}
         initialized=true;return true;
     }

@@ -1,4 +1,5 @@
 #include "FontDevice.hpp"
+#include "PerformanceDiagnostics.hpp"
 #include "RuntimePath.hpp"
 #include "Assets.hpp"
 #include "../game/MessageResource.hpp"
@@ -14,6 +15,20 @@
 #include <windows.h>
 #endif
 namespace th09::sdl {
+namespace {
+std::string bundled_font_path(const char* name) {
+#ifndef __EMSCRIPTEN__
+    if (const char* content = SDL_GetHint("TH09_LAUNCHER_CONTENT"))
+#ifndef __ANDROID__
+        return std::string(content) + "/" + name;
+#else
+        return std::string(content) + "/fonts/" + name;
+#endif
+#endif
+    return std::string(runtime_path("/fonts/")) + name;
+}
+}
+
 struct FontDevice::Impl {
     struct Glyph {i32 advance=0,width=0,height=0;std::vector<u8> coverage;};
     using TextKey=std::tuple<std::string,u32,u32,i32,i32,i32,i32,bool,PixelFormat,bool>;
@@ -87,7 +102,7 @@ struct FontDevice::Impl {
         const auto key=std::make_pair(height,code);const auto known=glyphs.find(key);if(known!=glyphs.end())return &known->second;
         auto& font=faces[height];if(!font){
             if(const char* pack=Localization::FontFile())font=TTF_OpenFont((std::string(runtime_path("/thcrap/th09/fonts/"))+pack).c_str(),float(height));
-            if(!font)font=TTF_OpenFont(runtime_path("/fonts/msgothic.ttc"),float(height));
+            if(!font)font=TTF_OpenFont(bundled_font_path("msgothic.ttc").c_str(),float(height));
             if(!font)return nullptr;TTF_SetFontKerning(font,false);TTF_SetFontHinting(font,TTF_HINTING_NORMAL);
         }
         if(!TTF_FontHasGlyph(font,code))code=0x30fb;int left,right,bottom,top,advance;
@@ -111,9 +126,34 @@ bool FontDevice::initialize(){auto& f=*impl;if(!TTF_Init()){error=SDL_GetError()
 #if defined(_WIN32)
     f.private_font=AddFontResourceExW(L"fonts/msgothic.ttc",FR_PRIVATE,nullptr)>0;
 #endif
-    if(!read_file(runtime_path("/fonts/cp932.bin"),f.encoding)||f.encoding.size()!=131072||!read_file(runtime_path("/fonts/blend.bin"),f.blend)||f.blend.size()!=131072){error="Missing Japanese font tables";return false;}return true;}
+    constexpr size_t table_size = 131072;
+    // The common codepage table stores CP932 in its first half.
+    bool found_encoding = read_file(bundled_font_path("codepages.bin").c_str(), f.encoding) &&
+        f.encoding.size() == 2 * table_size;
+    if (found_encoding) f.encoding.resize(table_size);
+    else found_encoding = read_file(bundled_font_path("cp932.bin").c_str(), f.encoding) &&
+        f.encoding.size() == table_size;
+    if (!found_encoding || !read_file(bundled_font_path("blend.bin").c_str(), f.blend) ||
+        f.blend.size() != table_size) {
+        error = "Missing Japanese font tables";
+        return false;
+    }
+    return true;
+}
 void FontDevice::prewarm(const char* text,i32 height){if(!impl->ready||height<1||height>128)return;text=Localization::Utf8(text);const auto* p=reinterpret_cast<const u8*>(text);const auto* end=p+std::strlen(text);while(p<end)impl->glyph(height,impl->next(p,end));}
 void FontDevice::prewarm_game(ResourceReader& resources){
+#if defined(_WIN32)
+    if(!Localization::Active()){
+        // Realize the GDI text path during loading, before the first spell label.
+        TextureImage sample;
+        sample.width=1024;
+        sample.height=128;
+        sample.pitch=sample.width*sizeof(u16);
+        sample.format=PixelFormat::Argb1555;
+        sample.pixels.resize(size_t(sample.pitch)*sample.height);
+        impl->draw_original(sample,2,16,0xffffff,0," ");
+    }
+#endif
     std::set<u16> codepoints;
     const auto collect=[&](const char* text){text=Localization::Utf8(text);const auto* p=reinterpret_cast<const u8*>(text);const auto* end=p+std::strlen(text);while(p<end){const auto code=impl->next(p,end);if(code)codepoints.insert(code);}};
     {using namespace th09;
@@ -195,6 +235,8 @@ bool FontDevice::render(AnmVm& vm,const char* text,u32 color,u32 outline,bool ce
     const i32 area_width=large?width*2:1024,area=area_width*(height*2+6);if(size_t(area)*2>scratch.pixels.size())return false;
     for(i32 n=0;n<area;++n)scratch.pixels[n*2+1]=0x80;
     const i32 center=left*2+2,shift=outline==0xffffffff?1:2;
+    {
+    TH09_PERF_SCOPE(raster_cost,FontRaster);
 #if defined(_WIN32)
     if(!Localization::Active()){
         if(!impl->draw_original(scratch,center,height*2,color,outline,text)){
@@ -204,10 +246,14 @@ bool FontDevice::render(AnmVm& vm,const char* text,u32 color,u32 outline,bool ce
     }else
 #endif
     for(const auto& offset:{Vec2{float(shift),0},Vec2{-float(shift),0},Vec2{0,-float(shift)},Vec2{0,float(shift)},Vec2{0,0}}){const bool main=offset.x==0&&offset.y==0;if(!impl->draw(scratch,center+i32(offset.x),2+i32(offset.y),height*2,main?color:0,text)){error="Japanese glyph rendering failed";return false;}}
+    }
     for(i32 n=0;n<area;++n){u8* p=scratch.pixels.data()+n*2;u16 v=(u16(p[0])|(u16(p[1])<<8))^0x8000;if(!(v&0x8000))v=0;else if(outline==0xffffffff){i32 r=(v>>10)&31,g=(v>>5)&31,b=v&31;const auto shade=[&](i32 c){return c-(c*n/area)/4;};if(r>=b)r=shade(r);else b=shade(b);g=shade(g);v=u16(0x8000|(r<<10)|(g<<5)|b);}p[0]=u8(v);p[1]=u8(v>>8);}
     const i32 source_width=std::min(1024,width*2+(large?2:0)),source_height=height*2+(large?2:0);
     if(!warming)graphics.before_text(s.texture);
-    if(!ImageResample::triangle(*target,{0,y,width,y+destination_height},scratch,{0,0,source_width,source_height})){error="Japanese text texture bounds";return false;}
+    {
+        TH09_PERF_SCOPE(resample_cost,TextResample);
+        if(!ImageResample::triangle(*target,{0,y,width,y+destination_height},scratch,{0,0,source_width,source_height})){error="Japanese text texture bounds";return false;}
+    }
     if(cacheable){
         const size_t bytes=row_bytes*destination_height;
         if(impl->rendered_text.size()>=64||impl->rendered_bytes+bytes>Impl::text_cache_limit){impl->rendered_text.clear();impl->rendered_bytes=0;}

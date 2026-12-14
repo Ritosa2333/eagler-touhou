@@ -1,4 +1,4 @@
-import {createReplayUploads} from '../../../common/browser/competition-replay-upload.mjs';
+import {createReplayUploads, uploadReplay} from '../../../common/browser/competition-replay-upload.mjs';
 import {isCompetition} from '../../../common/contracts/competition.mjs';
 // Selective service extraction from the audited candidate. Main remains the
 // behavioral authority; first-frame and localized fallback policy are restored
@@ -42,19 +42,33 @@ import { deliverRuntimeInput, type HostedKeySpec, type TouchRuntimeContext, type
 import type {TouchLayout} from '../../src/launcher/touch-layout-model.mts';
 import { retainPackageGeneration, releasePackageGeneration } from '../../package/package-store.mjs';
 import { createRuntimeAudioMix, type RuntimeAudioWindow } from './runtime-audio-mix';
-import {uploadTh09Replay} from '../../../common/browser/th09-replay-upload.mjs';
+
+// Older embedded clients omit the competition ID on this host callback.
+const uploadTh09Replay = (grant: Omit<Parameters<typeof uploadReplay>[0], 'game'>, bytes: Uint8Array) =>
+  uploadReplay({...grant, game: 'th09'}, bytes);
 
 export interface RuntimeFilesystem {
   mkdirTree(path: string): void;
   writeFile(path: string, bytes: Uint8Array, options: { canOwn: boolean }): void;
 }
 export interface RuntimeWindow extends RuntimeMessageTarget, RuntimeAudioWindow {
+  readonly core?: {eagler_touch_configure?(enabled: number, held: number): number};
+  readonly devicePixelRatio?: number;
+  readonly __eaglerRoomHud?: {
+    readonly active: boolean;
+    openRoomSocket(url: string, serial: number): WebSocket;
+  };
   readonly document: object;
+  readonly WebSocket?: typeof WebSocket;
   readonly location: { href: string; replace(url: string): void };
   addEventListener?(type: string, listener: EventListener): void;
   removeEventListener?(type: string, listener: EventListener): void;
   FS?: RuntimeFilesystem;
-  Module?: RuntimeAudioWindow['Module'] & { FS?: RuntimeFilesystem; touhouMusicMode?: 'ogg' | 'midi' | 'none' };
+  Module?: RuntimeAudioWindow['Module'] & { FS?: RuntimeFilesystem;
+    eaglerPixelPerfect?: boolean;
+    onTouchPanel?: (open: boolean) => void;
+    onTouchPreferences?: (music: number, effects: number, fire?: boolean) => void;
+    touhouMusicMode?: 'ogg' | 'midi' | 'none' };
 }
 /** Read-only native event surface; no filesystem or lifecycle mutation port. */
 export interface RuntimeMidiEventTarget {
@@ -92,7 +106,7 @@ export interface RuntimeLauncherControls {
   readonly thpracTouchControlsEnabled: boolean;
   readonly magnifierEnabled: boolean;
   readonly touchLayout: TouchLayout | null;
-  /** Presentation-only alpha for the Launcher-owned touch HUD. Never sent to Runtime. */
+  /** Applied by the active touch renderer. */
   readonly touchControlOpacity?: number;
 }
 export interface RuntimeLauncherControlContext {
@@ -161,6 +175,8 @@ export interface RuntimeFileSession {
 }
 export type RuntimeInputCommand = 'keyboard' | 'keyboard-clear' | 'touch-controls' | 'touch-cancel' | 'direct-touch' | 'thprac-mouse' | 'network-cancel';
 export interface RuntimeSnapshot {
+  readonly nativeTouch?: boolean;
+  readonly touchPanelOpen?: boolean;
   readonly phase: RuntimePhase;
   readonly fileOperationBusy: boolean;
   /** Current token's authored plan role; presentation only, never an RPC bypass. */
@@ -199,8 +215,6 @@ export interface RuntimeSnapshot {
   /** Native Runtime report only; validating/mirroring/fixing room timing is outside this seam. */
   readonly netplayTiming: unknown;
   readonly progress: Readonly<RuntimeEventPayloads['transfer']> | null;
-  readonly frameHealth: Readonly<RuntimeEventPayloads['frame-health']> | null;
-  readonly audioHealth: Readonly<RuntimeEventPayloads['audio-health']> | null;
   readonly exit: Readonly<RuntimeEventPayloads['exit']> | null;
 }
 export interface RuntimeDependencies {
@@ -229,6 +243,8 @@ export interface RuntimeLocalResourceProgress {
   speed: number;
 }
 export interface RuntimeServiceOptions {
+  configureDisplay?(runtime: RuntimeWindow, controls: RuntimeLauncherControlContext,
+    current: () => boolean): boolean;
   translate: Translate;
   frame: RuntimeFrame;
   hostWindow?: RuntimeHost;
@@ -264,10 +280,10 @@ export class RuntimeOperationError extends Error { errno?: number }
 class LocalOggBytesError extends Error {}
 const initialSnapshot = (): RuntimeSnapshot => Object.freeze({
   phase: 'idle', fileOperationBusy: false, fileOnly: false, game: null, epoch: null, generationId: null, codeGeneration: null, source: null,
-  ready: false, launched: false, firstFrame: false, firstFrameTimedOut: false, spectator: false, error: null, saveError: null,
+  ready: false, launched: false, nativeTouch: false, firstFrame: false, firstFrameTimedOut: false, spectator: false, error: null, saveError: null,
   saveUnavailable: false, closeError: null,
   saveRoot: null, scoreFile: null, configFiles: Object.freeze([]), runtimeInfo: Object.freeze({}),
-  netplayTiming: null, progress: null, frameHealth: null, audioHealth: null, exit: null,
+  netplayTiming: null, progress: null, exit: null,
   music: null, musicWarning: null,
 });
 interface PendingRequest {
@@ -356,8 +372,6 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
   interface FileSessionOwner { token: RuntimeSessionToken; promise: Promise<unknown>; invalidated: boolean; restarting: boolean; invalidate(): void }
   let fileSession: FileSessionOwner | null = null;
   function invalidateFileSession() { fileSession?.invalidate(); }
-  let telemetry: Partial<Pick<RuntimeSnapshot, 'frameHealth' | 'audioHealth'>> | null = null;
-  let telemetryTimer: Timer | null = null;
   let firstFrameWatchdog: Timer | null = null;
   function clearFirstFrameWatchdog() {
     if (firstFrameWatchdog !== null) timers.clearTimeout(firstFrameWatchdog);
@@ -373,21 +387,9 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
   }
 
   const warn = (error: unknown) => options.onWarning?.(error);
-  function takeTelemetry() {
-    if (telemetryTimer !== null) timers.clearTimeout(telemetryTimer);
-    telemetryTimer = null;
-    const patch = telemetry ?? {}; telemetry = null;
-    return patch;
-  }
-  function queueHealth(patch: NonNullable<typeof telemetry>) {
-    telemetry = { ...telemetry, ...patch };
-    if (telemetryTimer === null) telemetryTimer = timers.setTimeout(() => update({}), 250);
-  }
   function update(patch: Partial<RuntimeSnapshot>) {
     if (disposed) return;
-    // Only display health is coalesced. An immediate business/protocol update
-    // carries the latest health in one notification and cancels the display tick.
-    snapshot = Object.freeze({ ...snapshot, ...takeTelemetry(), ...patch });
+    snapshot = Object.freeze({ ...snapshot, ...patch });
     for (const listener of listeners) listener();
   }
   function assertOwned(token: RuntimeSessionToken) {
@@ -431,6 +433,11 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     const token = sessions.current();
     if (!token || !snapshot.ready || !preparedPlan || launcherControlContext?.epoch !== token.id) return null;
     try {runtimeIdentity(token); return launcherControlContext;} catch {return null;}
+  }
+  function getRoomHud() {
+    const token = sessions.current();
+    if (!token || !snapshot.ready || !snapshot.launched || !snapshot.firstFrame || snapshot.spectator) return null;
+    try {return runtimeIdentity(token).runtime.__eaglerRoomHud ?? null;} catch {return null;}
   }
   function getMidiEventContext(): RuntimeMidiEventContext | null {
     const token = sessions.current();
@@ -487,7 +494,6 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     audioMix.detach();
     runtimeDocument = null; preparedPlan = null; roomMenuConfigure = null; roomReturnPending = null; roomReturnContext = null; roomLaunchSerial = 0; launchRequested = false;codeUpdate = null;
     if (!hasTerminalSaveLoss) preflightEpoch = null;
-    takeTelemetry(); // A display tick from an old epoch cannot repopulate reset state.
     if (!hasTerminalSaveLoss) terminalLossEpoch = null;
     snapshot = initialSnapshot(); update({ phase, error, exit, saveError,
       fileOperationBusy: fileSession !== null, saveUnavailable });
@@ -525,6 +531,15 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
           (runtimeDocument && runtime.document !== runtimeDocument)) throw new RuntimeSessionSupersededError();
       return { runtime, document: runtime.document };
     } catch { throw new RuntimeSessionSupersededError(); }
+  }
+  function openRoomSocket(epoch: number, url: string, serial: number): WebSocket {
+    const token = sessions.current();
+    if (!token || token.id !== epoch || !snapshot.launched || snapshot.runtimeVariant !== 'multiplayer')
+      throw new RuntimeSessionSupersededError();
+    const {runtime} = runtimeIdentity(token);
+    if (runtime.__eaglerRoomHud?.openRoomSocket) return runtime.__eaglerRoomHud.openRoomSocket(url, serial);
+    if (!runtime.WebSocket) throw new Error('Room socket is unavailable in the game document');
+    return new runtime.WebSocket(url);
   }
   function fail(error: unknown) {
     invalidateFileSession();
@@ -693,10 +708,8 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     } else if (message.event === 'transfer') {
       for (const item of pending.values()) item.progress?.(String(message.mode ?? ''), Number(message.loaded));
       update({ progress: Object.freeze({ ...message }) });
-    } else if (message.event === 'frame-health') queueHealth({ frameHealth: Object.freeze({ ...message }) });
-    else if (message.event === 'audio-health') {
+    } else if (message.event === 'audio-health') {
       audioMix.refresh();
-      queueHealth({ audioHealth: Object.freeze({ ...message }) });
     }
     else if (message.event === 'error') {
       // Main emits a diagnostic plus runtime-error for readiness/frame waiters.
@@ -1249,7 +1262,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     }
     const configure = roomMenuConfigure ?? {...plan.configure, options: Object.fromEntries(
       Object.entries(plan.configure.options ?? {}).filter(([name]) => !name.startsWith('netplay') && name !== 'multiplayerPreflight'))};
-    update({phase:'configuring',launched:false,spectator:false,roomPreview:true,firstFrame:false,th128RoomPath:undefined});
+    update({phase:'configuring',launched:false,nativeTouch:false,spectator:false,roomPreview:true,firstFrame:false,th128RoomPath:undefined});
     try {
       await send('configure', {music: configure.music, language: configure.language, options: configure.options,
         resources: [], runtimeResources: [], sharedResources: []}, options.timeouts?.configure ?? 120_000);
@@ -1291,7 +1304,16 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     roomReturnContext = snapshot.roomReturnSupported && networked && roomOptions?.netplayUrl
       ? Object.freeze({epoch: token.id, launchSerial: serial, netplayUrl: roomOptions.netplayUrl,
         player: Number(roomOptions.netplayPlayer), spectator: roomOptions.netplaySpectator === true}) : null;
-    update({ phase: 'launching' });
+    const display = runtimeIdentity(token).runtime;
+    const current = () => {
+      try {return launchRequested && serial === roomLaunchSerial &&
+        runtimeIdentity(token).runtime === display;} catch {return false;}
+    };
+    const nativeTouch = launcherControlContext && options.configureDisplay?.(display, launcherControlContext, current);
+    if (nativeTouch && display.Module) display.Module.onTouchPanel = open => {
+      if (current()) update({touchPanelOpen: open});
+    };
+    update({ phase: 'launching', nativeTouch: !!nativeTouch, touchPanelOpen: false });
     const resourceWait=isTh075Resources(plan.generation)?600_000:undefined;
     const presented = awaitFirstFrame && !waitingForReplay ? waitFor('first-frame', token, options.timeouts?.firstFrame ?? resourceWait ?? (directory || networked ? 122_000 : 14_000)) : null;
     if (presented) void presented.catch(() => {});
@@ -1647,7 +1669,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     detachedFrameLost = hadSession;
     invalidateFileSession();
     operation++; finishProgramTransfers(); sessions.clear(); generations.clear(); releaseLease();
-    rejectPending(failure); takeTelemetry();
+    rejectPending(failure);
     runtimeDocument = null; preparedPlan = null; launchRequested = false;
     preflightEpoch = null;
     // Do not post input/sync or navigate a frame which its DOM owner destroyed.
@@ -1664,8 +1686,8 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
   host.__eaglerUploadTh09ReplayV1 = uploadTh09Replay;
   host.__eaglerCaptureReplayV1=captureReplay;
   host.addEventListener('message', onMessage); frame.addEventListener('load', onLoad);
-  return Object.freeze({ requestReplayUpload, prepare, prepareWithReady, checkPreparedCodeUpdate, prepareRoomPreview, configurePreparedRoom, returnToRoom, launch, checkMultiplayer, sync, close, cancel, dispose, disposeDetachedFrame, withFileSession, send: request, cancelTitleNetwork, postInput, spectatorRoomState, getInputContext, getMidiEventContext, getLauncherControlContext, extendOggResources,
-    setAudioLevels: audioMix.set,
+  return Object.freeze({ requestReplayUpload, prepare, prepareWithReady, checkPreparedCodeUpdate, prepareRoomPreview, configurePreparedRoom, returnToRoom, launch, checkMultiplayer, sync, close, cancel, dispose, disposeDetachedFrame, withFileSession, send: request, cancelTitleNetwork, postInput, spectatorRoomState, getInputContext, getMidiEventContext, getLauncherControlContext, extendOggResources, openRoomSocket,
+    getRoomHud, setAudioLevels: audioMix.set,
     getSnapshot: () => snapshot, getNetworkSnapshot: () => network.snapshot(),
     subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
     subscribeEvents: (listener: (message: RuntimeEventMessage) => void) => {eventListeners.add(listener); return () => {eventListeners.delete(listener);};},

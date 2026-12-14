@@ -113,7 +113,7 @@ struct EclContext {
         return nullptr;
     }
 };
-static_assert(sizeof(EclContext)<=0x24b0);
+static_assert(sizeof(void*)!=4||sizeof(EclContext)<=0x24b0);
 struct EclVm {
     enum class Failure:u8 {None,MissingBoss,MissingAnimation,MissingEnemyActions,MissingEffect,MissingSceneActions,MissingNativeServices,UnsupportedNativeCallback,MissingSpellServices};Failure failure=Failure::None;
     using Interpolation=EclContext::Interpolation;

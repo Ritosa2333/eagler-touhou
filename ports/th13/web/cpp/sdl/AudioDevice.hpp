@@ -3,6 +3,9 @@
 #include <functional>
 #include <memory>
 #include <string>
+#if defined(TH_NATIVE_PLATFORM) && !defined(__EMSCRIPTEN__) && !defined(TH13_AUDIO_MIXER_ONLY)
+#include <atomic>
+#endif
 
 namespace th13::sdl {
 class AudioDevice {
@@ -28,8 +31,13 @@ public:
         bool ready = false, device = false, suspended = false, music_paused = false;
     };
     std::string error;
+#if defined(TH_NATIVE_PLATFORM) && !defined(__EMSCRIPTEN__) && !defined(TH13_AUDIO_MIXER_ONLY)
+    std::atomic<i32> music_volume{100};
+    std::atomic<bool> music_enabled{true};
+#else
     i32 music_volume = 100;
     bool music_enabled = true;
+#endif
     i32 effect_volume = 80;
     AudioDevice();
     ~AudioDevice();

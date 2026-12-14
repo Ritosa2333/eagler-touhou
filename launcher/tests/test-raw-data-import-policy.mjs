@@ -52,7 +52,11 @@ assert.equal(descriptor.runtimeRequirement?.dataLayout, expected.layout);
 assert.equal(descriptor.files[PRODUCT_GAMES.th08.package.dataFileId].target, PRODUCT_GAMES.th08.package.dataTarget);
 assert.deepEqual(descriptor.base.files, [PRODUCT_GAMES.th08.package.dataFileId]);
 assert.deepEqual(descriptor.components, {});
-assert.throws(() => createRawDataImportPackageDescriptor("th10", expected, "a".repeat(64)), /not declared/);
+assert.equal(rawDataImportMatchesFileName("th10", "th101.dat"), true);
+assert.equal(rawDataImportMatchesFileName("th10", "th11.dat"), false);
+assert.equal(createRawDataImportPackageDescriptor("th10", {...expected, path: "games/th10/th10.data"},
+  expected.sha256).files[PRODUCT_GAMES.th10.package.dataFileId].target, "/th10.data");
+assert.throws(() => createRawDataImportPackageDescriptor("th12", expected, "a".repeat(64)), /not declared/);
 assert.throws(() => createRawDataImportPackageDescriptor("th08", expected, "b".repeat(64)), /identity/);
 
 console.log(JSON.stringify({

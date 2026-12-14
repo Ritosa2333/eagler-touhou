@@ -386,6 +386,11 @@ export function SettingsBody({
   );
   return (
     <div className={multiplayer ? 'mp-settings-body options-settings' : 'options-singleplayer options-settings'}>
+      <OptionRow className={item('option-use-global')} label={t('settings.useGlobalSettings')}
+        control={<OptionSwitch id={id('useGlobalSettings')} label={t('settings.useGlobalSettings')}
+          checked={state.useGlobalSettings} onChange={() => {
+            if (!model.setUseGlobalSettings(!state.useGlobalSettings)) actions.feedback(t('settings.profileSaveFailed'));
+          }} />} />
       {multiplayer && multiplayerControls}
       {!gamePage && context.mobile && touch}
       {!gamePage && files}

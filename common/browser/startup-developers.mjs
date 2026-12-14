@@ -1,6 +1,5 @@
-export async function installStartupBranding(core,{game,builtAt,fs=core.FS}={}){
-  if(!['th10','th11','th12','th13','th15','th20'].includes(game))throw Error('Unsupported startup build timestamp');
-  const date=builtAt===undefined&&game==='th12'?null:new Date(builtAt);
+export async function installStartupBranding(core,{builtAt,fs=core.FS}={}){
+  const date=builtAt===null?null:new Date(builtAt);
   if(date&&!Number.isFinite(date.getTime()))throw Error('Missing Runtime build timestamp');
   const stamp=date?new Date(date.getTime()+8*3600000).toISOString():null;
   const canvas=document.createElement('canvas');canvas.width=1280;canvas.height=960;

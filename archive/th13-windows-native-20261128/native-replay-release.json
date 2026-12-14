@@ -1,0 +1,161 @@
+{
+  "executableSha256": "cf328c1345a9bdaff8cb65146b6c968633bbf37a3aaafc43c9e47cb0ce0c96b1",
+  "input": {
+    "frames": 23073,
+    "chapters": 2,
+    "players": 2,
+    "sha256": "0145aaf8e1e479ad888a040be0c0d7a14a3df4938ee1429f0a3606addea81e63"
+  },
+  "workBudgetNs": 16670000,
+  "invalidInvocations": {
+    "missingRoomExitCode": 2,
+    "mismatchedBuildExitCode": 1
+  },
+  "cases": {
+    "uncapped": {
+      "framesConsumed": 23073,
+      "finishStage": 2,
+      "exitCode": 0,
+      "wallDisplayLoopNs": 117825864400,
+      "gameplay": {
+        "samples": 23073,
+        "p95Ns": 9322800,
+        "p99Ns": 13268000,
+        "maxNs": 76867200,
+        "atOrAboveBudget": 129,
+        "longestConsecutiveAtOrAboveBudget": 10,
+        "mostlyPresentation": 111
+      },
+      "longestSlowSegment": {
+        "stage": 2,
+        "firstFrame": 22794,
+        "lastFrame": 22803,
+        "samples": 10,
+        "mostlyPresentation": 10
+      },
+      "stages": {
+        "1": {
+          "samples": 18869,
+          "p95Ns": 9117700,
+          "p99Ns": 12892300,
+          "maxNs": 76867200,
+          "atOrAboveBudget": 102,
+          "longestConsecutiveAtOrAboveBudget": 9,
+          "mostlyPresentation": 86
+        },
+        "2": {
+          "samples": 4204,
+          "p95Ns": 10068800,
+          "p99Ns": 14112000,
+          "maxNs": 67766400,
+          "atOrAboveBudget": 27,
+          "longestConsecutiveAtOrAboveBudget": 10,
+          "mostlyPresentation": 25
+        }
+      }
+    },
+    "paced": {
+      "framesConsumed": 23073,
+      "finishStage": 2,
+      "exitCode": 0,
+      "wallDisplayLoopNs": 387603497800,
+      "gameplay": {
+        "samples": 23014,
+        "p95Ns": 8775700,
+        "p99Ns": 11240500,
+        "maxNs": 158210300,
+        "atOrAboveBudget": 101,
+        "longestConsecutiveAtOrAboveBudget": 8,
+        "mostlyPresentation": 91
+      },
+      "longestSlowSegment": {
+        "stage": 1,
+        "firstFrame": 4384,
+        "lastFrame": 4397,
+        "samples": 8,
+        "mostlyPresentation": 8
+      },
+      "stages": {
+        "1": {
+          "samples": 18813,
+          "p95Ns": 8543000,
+          "p99Ns": 11099700,
+          "maxNs": 158210300,
+          "atOrAboveBudget": 97,
+          "longestConsecutiveAtOrAboveBudget": 8,
+          "mostlyPresentation": 90
+        },
+        "2": {
+          "samples": 4201,
+          "p95Ns": 9513700,
+          "p99Ns": 11306800,
+          "maxNs": 41319200,
+          "atOrAboveBudget": 4,
+          "longestConsecutiveAtOrAboveBudget": 3,
+          "mostlyPresentation": 1
+        }
+      }
+    }
+  },
+  "liveRoomSmoke": {
+    "candidateSha256": "cf328c1345a9bdaff8cb65146b6c968633bbf37a3aaafc43c9e47cb0ce0c96b1",
+    "session": 1,
+    "seed": 3301,
+    "layout": "overlap",
+    "positions": [
+      {
+        "x": 0,
+        "y": 0,
+        "width": 431,
+        "height": 343
+      },
+      {
+        "x": 0,
+        "y": 0,
+        "width": 431,
+        "height": 343
+      },
+      {
+        "x": 0,
+        "y": 0,
+        "width": 431,
+        "height": 343
+      }
+    ],
+    "measurementStart": [
+      1320,
+      1320
+    ],
+    "measurementEnd": [
+      3120,
+      3120
+    ],
+    "route": "rtc",
+    "playerReturnAfterPeerExit": true,
+    "exitCodes": [
+      0,
+      0,
+      0
+    ],
+    "windowFrameBudget": [
+      {
+        "role": "host",
+        "firstFrame": 1320,
+        "endFrame": 3120,
+        "samples": 1793,
+        "atOrAboveBudget": 17,
+        "p99Ns": 14911300,
+        "maxNs": 70305400
+      },
+      {
+        "role": "guest",
+        "firstFrame": 1320,
+        "endFrame": 3120,
+        "samples": 1789,
+        "atOrAboveBudget": 11,
+        "p99Ns": 10881700,
+        "maxNs": 71372500
+      }
+    ]
+  }
+}

@@ -12,7 +12,7 @@ const wasm=resolve(output,'delay-session-test.wasm');
 execFileSync(compiler,['-O2','-std=c++17','-fno-exceptions','-fno-rtti',
   '-I'+resolve(root,'web/cpp'),'-I'+resolve(common,'include'),
   resolve(root,'web/tests/multiplayer/delay-session-test.cpp'),
-  ...['NetplayProtocol.cpp','NetplayCore.cpp','NetplaySession.cpp','SessionChannel.cpp'].map(n=>resolve(common,'src/netplay',n)),
+  ...['NetplayProtocol.cpp','NetplayCore.cpp','NetplaySession.cpp','SessionChannel.cpp'].map(n=>resolve(common,'core/netplay',n)),
   '-Wl,-z,stack-size=1048576','-o',wasm],{stdio:'inherit'});
 const wasi=new WASI({version:'preview1',args:[],env:{},preopens:{}});
 const module=await WebAssembly.instantiate(readFileSync(wasm),{wasi_snapshot_preview1:wasi.wasiImport});

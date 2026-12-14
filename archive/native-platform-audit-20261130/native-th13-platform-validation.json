@@ -1,0 +1,340 @@
+{
+  "date": "2026-12-01",
+  "mainAtBuild": "1f1cd9773b56b7d29a7dde3d290911316f1a91a5",
+  "alignedMain": "1bdcbca6f644f2c64cb13adbb95d91583a500648",
+  "change": "Remove th13 native Windows-only guards; reuse compiler ABI probes and CMake GLES3 imported target; select existing raw PCM path by native capability; explicitly discover native RTC thread and exported TLS dependencies. Shared gameplay and wire protocols unchanged.",
+  "sourceSha256": {
+    "common/CMakeLists.txt": "9a9e87a424e6e2c42cb7f6dd5d789e71d1c22fd01bff76b600e0f72fb4c9a8e1",
+    "common/cmake/NativeGles.cmake": "eb51ee642659476068b736e3a5caf5abada575bc846a895df75f7a61a5ababfd",
+    "common/src/netplay/NativePeerTransport.cpp": "75eb1d4bf44b341e2049394c8f74e747e1bd6a347b57e7163a30d5ca6817028c",
+    "common/src/netplay/NativeRoomTransport.cpp": "84ae6b706fd8cbbeb6f5d6e518f5db427f5e757943272d9a96d011f0edd216e5",
+    "common/src/netplay/NativeStagePeerTransport.cpp": "20dac78269b4370e4962f1e417dba29ac419891adb50c7bf4f7e915d7049ec08",
+    "ports/th13/CMakeLists.txt": "096ca7d5ecfb550137de8b215b58e817aff2d986e2f54b3664507387627e4af8",
+    "ports/th13-mp/CMakeLists.txt": "adca0473e26b87a77b004ebf46766a67fa49b4097f93178f97ab0379332e2001",
+    "ports/th13/web/cpp/sdl/AudioDevice.cpp": "4bb691cd6077ca36ddf39372b003619bcd26a161486f40f02cb8083325ef5f01",
+    "ports/th13-mp/web/cpp/sdl/AudioDevice.cpp": "08522e9cd0dae7239a490e6ed0553a2b22141865a51b066e5e364b4d7274f0bf",
+    "ports/th13/desktop/Main.cpp": "51c50193955adc1745e3d5f0a0c0debbd05c9b92606f92c1ea6dd350128d7627",
+    "ports/th13-mp/desktop/Main.cpp": "f23c53ed0e7467a1c3f9064cb8904d8aa62af6cb5aa506e96b69d20072a02042",
+    "ports/th13/web/cpp/sdl/RuntimePaths.hpp": "e8d88972f525999137955aea40812deecdee1d5803136ab86d99e7383127fc4d",
+    "ports/th13-mp/web/sdl-runtime/multiplayer.mjs": "cb78d711f636fa1637d4cc8e9dbe0d9dbdd660e8b06dd958902222b78814ce3e",
+    "services/relay/src/netplay-relay.mjs": "b242c29c17a7584eba298d10c491e0c08bcc1d0a2a054d45bf247c7590d9d7ec"
+  },
+  "linuxSourceBinding": {
+    "verifiedCurrentCodeAndBuildFiles": 1220,
+    "canonicalManifestSha256": "090882aa9e6978cf268888be6ba16166f6d2173242a927ae5efc668d52516ea5",
+    "thirdPartyEnetFiles": 19,
+    "sourceArchiveSha256": "ec0f46782245364388461dd6a9402bb56c8a4a05fa1e68b05e78fb136416633c",
+    "overlay": "common/CMakeLists.txt updated after initial source archive. Final code/build manifest verified against current worktree.",
+    "nativeAudioAndHostCompileDefinitionsVerified": true
+  },
+  "linuxBuilds": [
+    {
+      "variant": "normal",
+      "exitCode": 0,
+      "executableSha256": "22e2f5c820764bfff34ea276556e45814bec9cf8c2b44753458a0da5bb877f7b"
+    },
+    {
+      "variant": "multiplayer",
+      "exitCode": 0,
+      "executableSha256": "6a2838e8e5ad91c1ab05e63e9403f5a3cc1f8221070a17b55c76cb268ed7baa6"
+    }
+  ],
+  "windowsBuilds": [
+    {
+      "variant": "normal",
+      "exitCode": 0,
+      "exeSha256": "a2c43de10c2ce9c2f65c8808c4e4b785f353dcfddbc8d2df9c7ecb94852ba347"
+    },
+    {
+      "variant": "multiplayer",
+      "exitCode": 0,
+      "exeSha256": "dadfe7d35eab3c8bbcce0efcb1dc3d5600a6e8f4f8c3ad5a1696e9f8abb2dc15"
+    }
+  ],
+  "affectedWindowsNetworkTargets": [
+    {
+      "game": "th09",
+      "exitCode": 0,
+      "executableSha256": "615ef92c45eebfdc3f3562f8a980fcb3c7d9cc68697148fbb13da2925ec1da25"
+    },
+    {
+      "game": "th08-mp",
+      "exitCode": 0,
+      "executableSha256": "3860905d518a3e81fcd009ef183b302be64444d872fd289d20c00d7a5d19f26d"
+    },
+    {
+      "game": "th10-mp",
+      "exitCode": 0,
+      "executableSha256": "7f476b1bf196d4146556de834b3ac331c812adb3ddde8821a6b2c0d4d44ecce3"
+    },
+    {
+      "game": "th11-mp",
+      "exitCode": 0,
+      "executableSha256": "176bba915b14978447e47f38f487fff0e8e826c43411f7fb7ed9f04bbbc221e3"
+    },
+    {
+      "game": "th12-mp",
+      "exitCode": 0,
+      "executableSha256": "d2139a65ca51223996c2dd6104452658b09e1ef8ba71924a72fda43658d12957"
+    },
+    {
+      "game": "th13-mp",
+      "exitCode": 0,
+      "executableSha256": "dadfe7d35eab3c8bbcce0efcb1dc3d5600a6e8f4f8c3ad5a1696e9f8abb2dc15"
+    },
+    {
+      "game": "th14-mp",
+      "exitCode": 0,
+      "executableSha256": "8ee0fb7adb7608e9874526ecf02f67b88c2805fe9ca6c3bab2a8ee2be9a6ee71"
+    },
+    {
+      "game": "th15-mp",
+      "exitCode": 0,
+      "executableSha256": "2600a7c9a712f6ab5f5601bd1d711335205fcdfdd06feaf91d232638ede55f8f"
+    },
+    {
+      "game": "th17-mp",
+      "exitCode": 0,
+      "executableSha256": "a894f1c2c363e82fbbaa5f4ff09680092ceb908412a2c7497773b2e2466b78ba"
+    }
+  ],
+  "installedLibDataChannelSdk": {
+    "version": "0.24.6",
+    "sourceBuildAndInstalledPackagePathsTested": true,
+    "exportedInterfaceLinks": [
+      "INTERFACE_LINK_LIBRARIES \"\\$<LINK_ONLY:Threads::Threads>\"",
+      "INTERFACE_LINK_LIBRARIES \"\\$<LINK_ONLY:Threads::Threads>;\\$<LINK_ONLY:LibDataChannel::usrsctp>;\\$<LINK_ONLY:>;\\$<LINK_ONLY:OpenSSL::SSL>;\\$<LINK_ONLY:LibDataChannel::LibJuice>\""
+    ],
+    "observedBeforeFix": "Actual th13-mp installed-SDK configure failed first for missing Threads::Threads, then OpenSSL::SSL. Source-dependency builds already happened to supply both targets.",
+    "resolution": "Native common transport links Threads::Threads and discovers OpenSSL when the SDK exports its targets."
+  },
+  "nativeDependencyLifecycleTests": {
+    "tests": [
+      "eagler-common.native-peer",
+      "eagler-common.native-stage-transport"
+    ],
+    "passed": 2,
+    "failed": 0,
+    "outputSha256": "37256b58d795d0ae85b6712abcd52544421d2d1c2356b5d042b733c576780c3a"
+  },
+  "abiSelection": [
+    {
+      "architecture": "x86",
+      "pointerBytes": 4,
+      "cmakeSystemProcessor": "AMD64",
+      "objectMachine": "0x14c",
+      "scope": "GLES import-library link"
+    },
+    {
+      "architecture": "x64",
+      "pointerBytes": 8,
+      "cmakeSystemProcessor": "AMD64",
+      "objectMachine": "0x8664",
+      "scope": "GLES import-library link"
+    },
+    {
+      "architecture": "arm64",
+      "pointerBytes": 8,
+      "cmakeSystemProcessor": "x86_64",
+      "objectMachine": 183,
+      "compiler": "Debian clang version 19.1.7 (3+b1)",
+      "scope": "Real AArch64 object compilation only; processor label deliberately x86_64. No ARM runtime validation."
+    }
+  ],
+  "windowsUncappedReplays": [
+    {
+      "sample": "demo2",
+      "exitCode": 0,
+      "inputSha256": "51a8e5e5cfcdf1f8a9aadc02ed6508397f892c05c11ef80edff2c756ba9f0bff",
+      "inputUnchanged": true,
+      "executableSha256": "a2c43de10c2ce9c2f65c8808c4e4b785f353dcfddbc8d2df9c7ecb94852ba347",
+      "expectedPortScore": 2733300,
+      "actualScore": 2733300,
+      "recordedRetailScore": 2885380,
+      "markers": [
+        "EGL minimum swap interval: 0",
+        "SDL GL swap interval: 0",
+        "replay stage=1 consumed=4045 expected=4045",
+        "replay complete score=2733300 recorded_score=2885380"
+      ]
+    },
+    {
+      "sample": "demo0",
+      "exitCode": 0,
+      "inputSha256": "aac6ed40bff9c82b833f8043f6cefa4a8357252955eef8a7f1e908aa4e69380d",
+      "inputUnchanged": true,
+      "executableSha256": "a2c43de10c2ce9c2f65c8808c4e4b785f353dcfddbc8d2df9c7ecb94852ba347",
+      "expectedPortScore": 4064120,
+      "actualScore": 4064120,
+      "recordedRetailScore": 4077520,
+      "markers": [
+        "EGL minimum swap interval: 0",
+        "SDL GL swap interval: 0",
+        "replay stage=3 consumed=4047 expected=4047",
+        "replay complete score=4064120 recorded_score=4077520"
+      ]
+    }
+  ],
+  "linuxUncappedReplay": {
+    "exitCode": 0,
+    "wallSeconds": 316.954079343006,
+    "inputSha256": "51a8e5e5cfcdf1f8a9aadc02ed6508397f892c05c11ef80edff2c756ba9f0bff",
+    "inputUnchanged": true,
+    "executableSha256": "22e2f5c820764bfff34ea276556e45814bec9cf8c2b44753458a0da5bb877f7b",
+    "actualScore": 2733300,
+    "recordedRetailScore": 2885380,
+    "expectedPortScore": 2733300,
+    "markers": [
+      "SDL GL swap interval: 0",
+      "replay stage=1 consumed=4045 expected=4045",
+      "replay complete score=2733300 recorded_score=2885380"
+    ]
+  },
+  "windowsLinuxComparison": {
+    "sample": "demo2.rpy",
+    "comparedGameplayRows": 4044,
+    "allStageCursorStoredScoreRowsEqual": true,
+    "canonicalRowsSha256": "d49e0c578b1949dd309302a2214d28b9a644a331ac8264227bf944e871bb4cda",
+    "scope": "Current port Windows/Linux behavior. Retail recorded-score difference predates this platform change."
+  },
+  "linuxRoom": {
+    "platform": "Linux x64",
+    "executableSha256": "6a2838e8e5ad91c1ab05e63e9403f5a3cc1f8221070a17b55c76cb268ed7baa6",
+    "mode": "Pure delay, zero input delay",
+    "input": "Neutral physical input",
+    "playersBeforeViewerExit": [
+      721,
+      722
+    ],
+    "playersAfterViewerExit": [
+      841,
+      842
+    ],
+    "lateViewerFrame": 136,
+    "exitCodes": [
+      0,
+      0,
+      0
+    ],
+    "quitMilliseconds": {
+      "game-0": 135.49101399999927,
+      "game-1": 108.27077300000019,
+      "game-2": 307.6416019999997
+    },
+    "quitTrigger": "SIGINT converted by SDL to its quit event",
+    "noVsync": [
+      {
+        "name": "game-0",
+        "readback": "0"
+      },
+      {
+        "name": "game-1",
+        "readback": "0"
+      },
+      {
+        "name": "game-2",
+        "readback": "0"
+      }
+    ],
+    "scope": "Actual native executable, current production room converter and local RTC; SDL offscreen Mesa llvmpipe and dummy audio. No game input adapter."
+  },
+  "webAffectedTranslationUnits": [
+    {
+      "port": "th13",
+      "target": "wasm32-unknown-emscripten",
+      "preprocessedBytes": 2852377,
+      "beforeAfterEqual": true,
+      "sha256": "da57fe5aa2f88f4dd0f7dd1474cafbad471ffb2512081e7b4069a7044d7f90a1"
+    },
+    {
+      "port": "th13-mp",
+      "target": "wasm32-unknown-emscripten",
+      "preprocessedBytes": 2855629,
+      "beforeAfterEqual": true,
+      "sha256": "347dd9eaf748621b8e835adea0989e65116a03ded1625b7096d97fcde31cdb27"
+    }
+  ],
+  "realInputsSha256": {
+    "assets/demo2.rpy": "51a8e5e5cfcdf1f8a9aadc02ed6508397f892c05c11ef80edff2c756ba9f0bff",
+    "assets/demo0.rpy": "aac6ed40bff9c82b833f8043f6cefa4a8357252955eef8a7f1e908aa4e69380d",
+    "assets/thbgm.dat": "9a97b2b35ccfc1d4851d77b1bafe4c3182580180fc6be074d6f263e58467dee9",
+    "assets/thbgm.fmt": "5082650f102cf50e6521da5a5ba08522855663dcc4631309ba290c0f77ee807a",
+    "msgothic.ttc": "4bde3e6392b96910fb59094c6c1a4dbfae18fee78d0bf13dc30616837c4f95db"
+  },
+  "limits": [
+    "Linux offscreen software rendering and dummy audio validate behavior, not hardware display or audible output.",
+    "ARM64 is compiler ABI/object proof only. No game or graphics runtime certification.",
+    "Existing th13 gameplay score differences from retail are outside this native-platform change.",
+    "Linux combat rollback, spectator timeline controls, mobile lifecycle, device performance and cross-platform room compatibility remain to validate."
+  ],
+  "windowsPacedReplay": {
+    "exitCode": 0,
+    "wallSeconds": 69.3608905000001,
+    "executableSha256": "a2c43de10c2ce9c2f65c8808c4e4b785f353dcfddbc8d2df9c7ecb94852ba347",
+    "inputSha256": "51a8e5e5cfcdf1f8a9aadc02ed6508397f892c05c11ef80edff2c756ba9f0bff",
+    "inputUnchanged": true,
+    "allUncappedGameplayRowsEqual": true,
+    "gameplaySamples": 4044,
+    "otherSamples": 2,
+    "p95Ms": 1.7976,
+    "p99Ms": 2.4466,
+    "maximumMs": 3.6922,
+    "atOrAbove16_67ms": 0,
+    "longestConsecutiveSlowFrames": 0,
+    "markers": [
+      "EGL minimum swap interval: 0",
+      "SDL GL swap interval: 0",
+      "replay stage=1 consumed=4045 expected=4045",
+      "replay complete score=2733300 recorded_score=2885380"
+    ],
+    "scope": "Visible native Windows SDL window, ANGLE D3D11, software 60Hz pacing, SDL dummy audio, no concurrent native build."
+  },
+  "windowsMultiplayerSavedReplay": {
+    "exitCode": 0,
+    "executableSha256": "dadfe7d35eab3c8bbcce0efcb1dc3d5600a6e8f4f8c3ad5a1696e9f8abb2dc15",
+    "inputSha256": "b8fdf990dbc409cec62ffcbea35c2edf43c9057a7616ef517cd815370c1001ae",
+    "inputUnchanged": true,
+    "roomConfigurationSha256": "fd4f057de0f98ca1fe92db7eab26576cca89e39023540bd01ac4c6c0b1635a02",
+    "expectedFrames": 2835,
+    "consumedFrames": 2835,
+    "lastStage": 1,
+    "markers": [
+      "EGL minimum swap interval: 0",
+      "SDL GL swap interval: 0",
+      "TH13_REPLAY_COMPLETE frames=2835 stage=1"
+    ]
+  },
+  "nativeCompilerConsolidation": {
+    "sourceSha256": {
+      "common/cmake/NativeCompiler.cmake": "5557d5172eadebe987db52a250e1c030da68fa2121c64b47dae6c1b7d8990864",
+      "common/cmake/NativeGles.cmake": "fc84eb9cc99293ab14e8a97621f0a629c7321ee7ffc2328b5f4d8de261650b4d",
+      "ports/th13/CMakeLists.txt": "502475d03110d25e7f6c7b9f2605e233144f1e4790db2f5a8ee385fa0d0d7d56",
+      "ports/th13-mp/CMakeLists.txt": "3ea32bc42cc3d8b4dbfff2a8d57518d6340d52d78ba3be8da8ad1cea1923df85"
+    },
+    "windows": [
+      {
+        "game": "th13",
+        "executableSha256": "a2c43de10c2ce9c2f65c8808c4e4b785f353dcfddbc8d2df9c7ecb94852ba347",
+        "unchanged": true
+      },
+      {
+        "game": "th13-mp",
+        "executableSha256": "dadfe7d35eab3c8bbcce0efcb1dc3d5600a6e8f4f8c3ad5a1696e9f8abb2dc15",
+        "unchanged": true
+      }
+    ],
+    "linux": [
+      {
+        "game": "th13",
+        "executableSha256": "22e2f5c820764bfff34ea276556e45814bec9cf8c2b44753458a0da5bb877f7b",
+        "unchanged": true
+      },
+      {
+        "game": "th13-mp",
+        "executableSha256": "6a2838e8e5ad91c1ab05e63e9403f5a3cc1f8221070a17b55c76cb268ed7baa6",
+        "unchanged": true
+      }
+    ],
+    "scope": "The original source bindings above describe the first th13 platform validation. The later shared compiler configuration is bound here. C++ sources and all four executables are unchanged."
+  }
+}

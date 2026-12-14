@@ -1,7 +1,22 @@
 // Some cross-game UI dependencies belong to the author Launcher, even in a TH128-only Host.
 // Read omitted sparse-checkout files from their existing Git blob; never checkout/write another port.
 import {execFileSync} from 'node:child_process';import {readFile,writeFile,mkdir} from 'node:fs/promises';import {dirname,join} from 'node:path';
-export async function copyAuthorUiInputs(repo,out){for(const file of ['docs/TOUHOU_PROGRESS.md','common/browser/th09-replay-upload.mjs','ports/th09/web/sdl-runtime/motion-replay.mjs']){
+const inputs=[
+ 'docs/TOUHOU_PROGRESS.md',
+ 'common/browser/competition-replay-upload.mjs',
+ 'common/browser/touhou-archive.mjs',
+ 'ports/th09/web/sdl-runtime/motion-replay.mjs',
+ 'ports/th128/site/runtime/native-score-file.mjs',
+ 'ports/th128/site/runtime/title-records.mjs',
+ 'ports/th143/web/archive.mjs',
+ 'ports/th143/web/launcher-statistics.mjs',
+ 'ports/th143/web/original-code.mjs',
+ 'ports/th143/web/replay-codec.mjs',
+ 'ports/th143/web/score-codec.mjs',
+ 'ports/th143/web/stage-data.mjs',
+ 'ports/th143/web/story-data.mjs',
+];
+export async function copyAuthorUiInputs(repo,out){for(const file of inputs){
  let bytes;try{bytes=await readFile(join(repo,file));}catch(err){if(err.code!=='ENOENT')throw err;bytes=execFileSync('git',['-C',repo,'show','HEAD:'+file],{windowsHide:true,env:{...process.env,GIT_NO_LAZY_FETCH:'1'}});}
  const dest=join(out,file);await mkdir(dirname(dest),{recursive:true});await writeFile(dest,bytes,{flag:'wx'});
 }}

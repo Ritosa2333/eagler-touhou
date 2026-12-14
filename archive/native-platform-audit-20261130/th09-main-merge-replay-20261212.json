@@ -1,0 +1,108 @@
+{
+  "sourceRevision": "1434e7a7bd4412c2aad038f483f397aef1f3043a",
+  "platform": "windows-x64",
+  "entrySha256": "f4aba020c235ae033cba5eec33a2284a7b21c971058aa5910ae2bcc8900d970c",
+  "packageGeneration": "85613f48bda3a1801b794228e11baf85880c7a84c52caa48c40dccc1b74ffd4e",
+  "comparison": "Prior Linux x64 replay reference",
+  "runs": [
+    {
+      "mode": "uncapped",
+      "demo": 0,
+      "exitCode": 0,
+      "seconds": 7.273,
+      "inputSha256": "1d946b2d55776a5c910b6fd9cdb96a456c02d41c5d2cbcb4bf12aff50740c2ce",
+      "swapIntervalZero": true,
+      "backgroundOnly": true,
+      "silentAudioBackend": true,
+      "hardwareAudioQualified": false,
+      "logicalComparisonPassed": true,
+      "visibleWindowPerformanceQualified": false,
+      "rows": 7996,
+      "comparedColumns": [
+        "tick",
+        "stage",
+        "replay_frame",
+        "score0",
+        "score1",
+        "state_hash",
+        "active_gameplay"
+      ],
+      "finalScores": [
+        184075,
+        892651
+      ],
+      "finalHash": 4022144968,
+      "gameplaySamples": 7995,
+      "gameplayWorkP95Ms": 0.5254,
+      "gameplayWorkP99Ms": 1.2259,
+      "gameplayWorkMaxMs": 23.4165,
+      "gameplaySamplesOver16_67Ms": 2
+    },
+    {
+      "mode": "uncapped",
+      "demo": 1,
+      "exitCode": 0,
+      "seconds": 4.86,
+      "inputSha256": "3972a6c98752245cd941f8f13a0fc24220dac9120104fe87df71fb4aba260002",
+      "swapIntervalZero": true,
+      "backgroundOnly": true,
+      "silentAudioBackend": true,
+      "hardwareAudioQualified": false,
+      "logicalComparisonPassed": true,
+      "visibleWindowPerformanceQualified": false,
+      "rows": 8006,
+      "comparedColumns": [
+        "tick",
+        "stage",
+        "replay_frame",
+        "score0",
+        "score1",
+        "state_hash",
+        "active_gameplay"
+      ],
+      "finalScores": [
+        205053,
+        651267
+      ],
+      "finalHash": 2871316364,
+      "gameplaySamples": 8005,
+      "gameplayWorkP95Ms": 0.4894,
+      "gameplayWorkP99Ms": 0.682,
+      "gameplayWorkMaxMs": 56.9779,
+      "gameplaySamplesOver16_67Ms": 1
+    },
+    {
+      "mode": "paced",
+      "demo": 0,
+      "exitCode": 0,
+      "seconds": 136.413,
+      "inputSha256": "1d946b2d55776a5c910b6fd9cdb96a456c02d41c5d2cbcb4bf12aff50740c2ce",
+      "swapIntervalZero": true,
+      "backgroundOnly": true,
+      "silentAudioBackend": true,
+      "hardwareAudioQualified": false,
+      "logicalComparisonPassed": true,
+      "visibleWindowPerformanceQualified": false,
+      "rows": 7996,
+      "comparedColumns": [
+        "tick",
+        "stage",
+        "replay_frame",
+        "score0",
+        "score1",
+        "state_hash",
+        "active_gameplay"
+      ],
+      "finalScores": [
+        184075,
+        892651
+      ],
+      "finalHash": 4022144968,
+      "gameplaySamples": 7995,
+      "gameplayWorkP95Ms": 2.5453,
+      "gameplayWorkP99Ms": 3.8784,
+      "gameplayWorkMaxMs": 9.9662,
+      "gameplaySamplesOver16_67Ms": 0
+    }
+  ]
+}

@@ -1,0 +1,203 @@
+{
+  "platform": "Windows x64",
+  "audio": "SDL dummy",
+  "workBudgetNs": 16670000,
+  "network": "Local relay, WebRTC data channels, native host, native guest and late native spectator",
+  "liveInput": "Easy Challenge with ordinary keyboard actions supplied at deterministic frames; original core, native rendering, stages and room path",
+  "liveSamples": "Stage number, active-gameplay flag, stage clock, score, RNG state/call count, boss life, both player positions, power and misses; same input cursor sampled approximately every thirty frames",
+  "beforeFix": {
+    "fixtureSha256": "3c1392e1da98464eaa3e73ef0a167d9d961a50cb39686fcc481807853e95d98f",
+    "stageTwoFirstInput": 10396,
+    "playerResultCursors": [
+      11113,
+      11113
+    ],
+    "lastSampledSpectatorCursor": 10380,
+    "lastSampledSpectatorStage": 1,
+    "spectatorReachedResultsDuringRun": false
+  },
+  "liveRoom": {
+    "candidateSha256": "7e5624e6b58de9fed53a7aa10bdf36884f82cfe4b0eae9e94653be36677c2ab3",
+    "seed": 1234,
+    "mode": "Rollback",
+    "difficulty": 0,
+    "challenge": true,
+    "stageTwoStarts": [
+      10226,
+      10226,
+      10226
+    ],
+    "archiveFrames": 10942,
+    "chapters": [
+      [
+        1,
+        0
+      ],
+      [
+        2,
+        10226
+      ]
+    ],
+    "score": 1276770,
+    "archiveBytes": 262792,
+    "archiveSha256": "b5457d4d793f6a7170e58154ece49aa1f1889ba4a140e20b13e21a091238ffc0",
+    "viewerEqualsHost": true,
+    "commonSamples": 21,
+    "agreedSamples": 21,
+    "exitCodes": [
+      0,
+      0,
+      0
+    ]
+  },
+  "offlinePlayback": {
+    "uncapped": {
+      "frames": 10942,
+      "actualScore": 1276770,
+      "recordedScore": 1276770,
+      "exitCode": 0,
+      "wallSeconds": 33.3023513,
+      "uncapped": true,
+      "inputHash": "b5457d4d793f6a7170e58154ece49aa1f1889ba4a140e20b13e21a091238ffc0",
+      "binarySha256": "8b70042237122438bb1593cafe0d43e2375e68e46e91a0bdb3298589efdc7e25",
+      "stages": [
+        1,
+        2
+      ],
+      "allCursorsConsumedInOrder": true,
+      "repeatedCursorSamples": 1,
+      "playbackSeconds": 28.07626,
+      "inputFps": 389.689,
+      "activeGameplay": {
+        "samples": 10501,
+        "atOrAboveBudget": 2,
+        "longestOverBudgetRun": 1,
+        "p95Ms": 3.531,
+        "p99Ms": 4.2439,
+        "maxMs": 22.0478,
+        "peak": {
+          "stage": 1,
+          "replay_frame": 3907,
+          "work_ns": 22047800,
+          "present_ns": 852100,
+          "active_gameplay": 1,
+          "interval_ns": 2578900,
+          "score_stored": 2383
+        }
+      },
+      "activeGameplayByStage": {
+        "1": {
+          "samples": 9891,
+          "atOrAboveBudget": 2,
+          "longestOverBudgetRun": 1,
+          "p95Ms": 3.5406,
+          "p99Ms": 4.2535,
+          "maxMs": 22.0478,
+          "peak": {
+            "stage": 1,
+            "replay_frame": 3907,
+            "work_ns": 22047800,
+            "present_ns": 852100,
+            "active_gameplay": 1,
+            "interval_ns": 2578900,
+            "score_stored": 2383
+          }
+        },
+        "2": {
+          "samples": 610,
+          "atOrAboveBudget": 0,
+          "longestOverBudgetRun": 0,
+          "p95Ms": 3.2004,
+          "p99Ms": 3.9872,
+          "maxMs": 4.976,
+          "peak": {
+            "stage": 2,
+            "replay_frame": 10765,
+            "work_ns": 4976000,
+            "present_ns": 1346500,
+            "active_gameplay": 1,
+            "interval_ns": 2558100,
+            "score_stored": 127677
+          }
+        }
+      },
+      "graphicsVersion": "3.3.0 - Build 31.0.101.5445"
+    },
+    "paced": {
+      "frames": 10942,
+      "actualScore": 1276770,
+      "recordedScore": 1276770,
+      "exitCode": 0,
+      "wallSeconds": 187.1771236,
+      "uncapped": false,
+      "inputHash": "b5457d4d793f6a7170e58154ece49aa1f1889ba4a140e20b13e21a091238ffc0",
+      "binarySha256": "8b70042237122438bb1593cafe0d43e2375e68e46e91a0bdb3298589efdc7e25",
+      "stages": [
+        1,
+        2
+      ],
+      "allCursorsConsumedInOrder": true,
+      "repeatedCursorSamples": 1,
+      "playbackSeconds": 182.422772,
+      "inputFps": 59.976,
+      "activeGameplay": {
+        "samples": 10501,
+        "atOrAboveBudget": 0,
+        "longestOverBudgetRun": 0,
+        "p95Ms": 1.4399,
+        "p99Ms": 2.28,
+        "maxMs": 8.4773,
+        "peak": {
+          "stage": 1,
+          "replay_frame": 4709,
+          "work_ns": 8477300,
+          "present_ns": 149599,
+          "active_gameplay": 1,
+          "interval_ns": 16965400,
+          "score_stored": 2885
+        }
+      },
+      "activeGameplayByStage": {
+        "1": {
+          "samples": 9891,
+          "atOrAboveBudget": 0,
+          "longestOverBudgetRun": 0,
+          "p95Ms": 1.4568,
+          "p99Ms": 2.3047,
+          "maxMs": 8.4773,
+          "peak": {
+            "stage": 1,
+            "replay_frame": 4709,
+            "work_ns": 8477300,
+            "present_ns": 149599,
+            "active_gameplay": 1,
+            "interval_ns": 16965400,
+            "score_stored": 2885
+          }
+        },
+        "2": {
+          "samples": 610,
+          "atOrAboveBudget": 0,
+          "longestOverBudgetRun": 0,
+          "p95Ms": 1.1742,
+          "p99Ms": 1.6592,
+          "maxMs": 3.9519,
+          "peak": {
+            "stage": 2,
+            "replay_frame": 10823,
+            "work_ns": 3951900,
+            "present_ns": 199399,
+            "active_gameplay": 1,
+            "interval_ns": 16295200,
+            "score_stored": 127677
+          }
+        }
+      },
+      "graphicsVersion": "3.3.0 - Build 31.0.101.5445"
+    }
+  },
+  "paceComparison": {
+    "sameInputCursors": 10942,
+    "stageScoreAndActivityMatchPerCursor": true
+  }
+}

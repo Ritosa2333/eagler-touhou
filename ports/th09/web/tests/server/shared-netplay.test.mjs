@@ -1,17 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {registerHooks} from 'node:module';
 import {SpectatorTape} from '../../sdl-runtime/spectator-tape.mjs';
-
-// The runtime package places the shared uploader next to shared-netplay.mjs.
-const runtime = new URL('../../sdl-runtime/shared-netplay.mjs', import.meta.url);
-const uploader = new URL('../../../../../common/browser/th09-replay-upload.mjs', import.meta.url);
-const runtimeImports = registerHooks({resolve(specifier, context, nextResolve) {
-  return nextResolve(context.parentURL === runtime.href && specifier === './th09-replay-upload.mjs'
-    ? uploader.href : specifier, context);
-}});
-const {SharedNetplay} = await import(runtime.href);
-runtimeImports.deregister();
+import {SharedNetplay} from './netplay-runtime.mjs';
 
 // The two entries (Launcher card and the in-game title dialog) share one room
 // and one gameplay transport; these tests cover the transport contract itself.
@@ -114,6 +104,45 @@ async function connectPair(harness, inputDelay = 0, adonisMode = 0, pending = fa
   return {left, right, leftCore, rightCore};
 }
 
+test('match reports and replay grants follow the active transport until room return',async()=>{
+  const box=harness();
+  try{
+    const {left,right,leftCore}=await connectPair(box);
+    const transport=leftCore.transport;
+    const receive=transport.onRoomMessage;
+    receive({type:'peers',th09MatchReport:true});
+    assert.equal(left.directMatchReport,true);
+    const grant={type:'th09-replay-upload',start:18,expiresAt:Date.now()+30000,token:'fixture'};
+    receive(grant);
+    assert.equal(left.replayRequest,grant);
+    left.close();
+    assert.equal(transport.onRoomMessage,null);
+    receive({...grant,start:19});
+    assert.notEqual(left.replayRequest?.start,19);
+    right.close();
+  }finally{box.restore();}
+});
+
+test('an upload completing after a room change cannot notify the next match',async()=>{
+  const box=harness(), previous=globalThis.parent;
+  let pair,finish;
+  try {
+    pair=await connectPair(box);
+    const {left,leftCore}=pair;
+    const sent=[];
+    globalThis.parent={__eaglerUploadTh09ReplayV1:()=>new Promise(resolve=>{finish=resolve;})};
+    leftCore.transport.onRoomMessage({type:'th09-replay-upload',start:9,expiresAt:Date.now()+30000,token:'fixture',notify:true});
+    left.captureReplay(9,new Uint8Array([1]));
+    left.startupTransport={route:'rtc',signal:{readyState:1,send:data=>sent.push(data)}};
+    finish('fixture-receipt');
+    await Promise.resolve();
+    assert.deepEqual(sent,[]);
+  }finally{
+    pair?.left.close();pair?.right.close();box.restore();
+    if(previous===undefined)delete globalThis.parent;else globalThis.parent=previous;
+  }
+});
+
 test('active rollback processes arrivals before waking an already-due native tick',async()=>{
   const box=harness();let pair;
   try{
@@ -127,7 +156,8 @@ test('active rollback processes arrivals before waking an already-due native tic
     events.length=0;left.pumping=true;receive();assert.deepEqual(events,[]);left.pumping=false;
     left.finished=true;receive();assert.deepEqual(events,['receive'],'terminal ACKs continue without a live wake');
     events.length=0;left.disconnected=true;receive();assert.deepEqual(events,[]);
-    left.disconnected=false;left.close();assert.equal(left.startupTransport.onReceive,null);
+    left.disconnected=false;left.close();assert.equal(leftCore.transport.onReceive,null);
+    assert.equal(left.startupTransport,null);
     receive();assert.deepEqual(events,[],'a stale callback cannot wake a closed session');
   }finally{pair?.left.close();pair?.right.close();box.restore();}
 });

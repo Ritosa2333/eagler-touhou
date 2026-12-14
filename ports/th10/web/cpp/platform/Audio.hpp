@@ -5,10 +5,12 @@
 #include "../game/AudioResources.hpp"
 #include <initializer_list>
 namespace th10::browser {
+// Host arguments carry game values and native addresses.
+using AudioArgument=std::uintptr_t;
 enum class AudioOperation:u32 {AddRef,Release,CreateBuffer,Duplicate,Cooperative,Format,Status,Restore,Volume,Pan,Play,Stop,Position,CurrentPosition,Lock,Unlock,Query,Notifications,Frequency,GetVolume,GetPan,GetFrequency,GetFormat,Caps};
 struct AudioHost {
     virtual u32 create()=0;
-    virtual i32 call(u32 handle,AudioOperation operation,const u32* arguments)=0;
+    virtual i32 call(u32 handle,AudioOperation operation,const AudioArgument* arguments)=0;
     virtual u32 event(u32 operation,u32 handle)=0;
     virtual void advance(u32 milliseconds)=0;
 };
@@ -85,7 +87,7 @@ struct Audio {
     AudioWaves waves;AudioBuffers buffers;AudioSounds sounds;AudioControls controls;
     AudioResourcesHost resources;AudioDevices devices;AudioWorkerEnvironment workers;
     Audio(AudioHost&,FileSystem&);~Audio();
-    i32 call(void*,AudioOperation,std::initializer_list<u32> args={});
+    i32 call(void*,AudioOperation,std::initializer_list<AudioArgument> args={});
     u32 create_task(AudioTaskKind);AudioTask* task(u32);void pump();
     u32 wait_task(u32);void close_task(u32);void advance(u32);
     i32 load_formats(const char*);i32 begin_loading(u32 window);i32 finish_loading();i32 initialize(u32 window);void release();

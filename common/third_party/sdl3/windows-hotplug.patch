@@ -1,0 +1,14 @@
+diff --git a/src/core/windows/SDL_hid.c b/src/core/windows/SDL_hid.c
+--- a/src/core/windows/SDL_hid.c
++++ b/src/core/windows/SDL_hid.c
+@@ -271,4 +271,10 @@ void WIN_QuitDeviceNotification(void)
+         FreeLibrary(cfgmgr32_lib_handle);
+         cfgmgr32_lib_handle = NULL;
+     }
++
++    // Both the worker and the notification callback use this event.
++    if (s_HotplugEvent && s_HotplugEvent != INVALID_HANDLE_VALUE) {
++        CloseHandle(s_HotplugEvent);
++        s_HotplugEvent = INVALID_HANDLE_VALUE;
++    }
+ }

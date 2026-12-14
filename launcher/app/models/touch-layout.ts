@@ -21,7 +21,7 @@ export interface TouchLayoutModel {
   subscribe(listener: () => void): () => void;
   getSnapshot(): TouchLayoutSnapshot;
   hydrate(): void;
-  setGame(game: string): void;
+  setGame(game: string, suffix?: string): void;
   begin(orientation: TouchLayoutOrientation, defaults: TouchLayoutProfile, visible: readonly TouchLayoutControlName[]): void;
   ensureOrientation(orientation: TouchLayoutOrientation, defaults: TouchLayoutProfile): void;
   selectControl(name: TouchLayoutControlName): void;
@@ -35,12 +35,15 @@ export interface TouchLayoutModel {
 }
 /** No navigation, browser measurement, confirmation or native capability owner.
  * The root decides exits; the React editor supplies measured original geometry. */
+export function touchLayoutSuffix(game: string) {
+  return game === 'th075' || game === 'th01' ? '-' + game : '';
+}
 export function createTouchLayoutModel({storage}: {storage: TouchLayoutStorage | null}): TouchLayoutModel {
   const listeners = new Set<() => void>();
   // TH01 and fighting controls keep their own touch layout.
-  let scope = 'shared';
+  let scope = '';
   const sessionLayouts = new Map<string, TouchLayout | null>();
-  const scopedKey = (key: string) => scope === 'shared' ? key : key + '-' + scope;
+  const scopedKey = (key: string) => key + scope;
   const layoutStorage: TouchLayoutStorage | null = storage && {
     getItem: key => storage.getItem(scopedKey(key)),
     setItem: (key, value) => storage.setItem(scopedKey(key), value),
@@ -97,8 +100,8 @@ export function createTouchLayoutModel({storage}: {storage: TouchLayoutStorage |
     subscribe(listener: () => void) {listeners.add(listener); return () => {listeners.delete(listener);};},
     getSnapshot: () => snapshot,
     hydrate() {if (editing) return; saved = loadTouchLayoutFromStorage(layoutStorage); windowPositions.reload(); publish();},
-    setGame(game: string) {
-      const next = game === 'th075' || game === 'th01' ? game : 'shared';
+    setGame(game: string, suffix = '') {
+      const next = touchLayoutSuffix(game) + suffix;
       if (scope === next) return;
       sessionLayouts.set(scope, cloneTouchLayout(saved));
       scope = next; editing = false; draft = null; lastSave = null; automaticDefaults.clear();

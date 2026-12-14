@@ -1,0 +1,15 @@
+{
+  "files": [
+    {
+      "name": "th07.dat",
+      "sha256": "5fe8d772191505bf208f966da8070ee0a9e0d0ee8567a8827ef3a362bcb0c287"
+    },
+    {
+      "name": "msgothic.ttc",
+      "sha256": "4bde3e6392b96910fb59094c6c1a4dbfae18fee78d0bf13dc30616837c4f95db"
+    }
+  ],
+  "input": "th07.dat: data/demo/demorpy0.rpy",
+  "stage": 4,
+  "seedMarker": "random seed 57972 90"
+}

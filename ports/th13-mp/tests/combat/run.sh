@@ -13,8 +13,13 @@ for src in web/cpp/game/*.cpp web/cpp/multiplayer/*.cpp; do
     fi
 done
 newest_common_hdr=$(ls -t ../../common/include/eagler/netplay/*.hpp | head -1)
-for src in ../../common/src/netplay/*.cpp; do
-    obj="$OUT/common_$(basename "$src" .cpp).o"
+for name in InputReplay RollbackJournal SessionChannel NetplayProtocol NetplayCore NetplaySession BrowserPeerTransport; do
+    if [ "$name" = BrowserPeerTransport ]; then
+        src="../../common/platform/web/netplay/$name.cpp"
+    else
+        src="../../common/core/netplay/$name.cpp"
+    fi
+    obj="$OUT/common_$name.o"
     if [ "$src" -nt "$obj" ] || [ "$newest_common_hdr" -nt "$obj" ] || [ ! -f "$obj" ]; then
         c++ -std=c++17 -O2 -I ../../common/include -I web/cpp/multiplayer -c "$src" -o "$obj"
     fi

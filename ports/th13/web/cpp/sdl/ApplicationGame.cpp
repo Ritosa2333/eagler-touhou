@@ -4,6 +4,7 @@
 #include "../game/SpellElapsedTime.hpp"
 #include "../game/SpellPresentation.hpp"
 #include "ApplicationState.hpp"
+#include "RuntimePaths.hpp"
 
 #include <algorithm>
 #include <array>
@@ -370,7 +371,9 @@ bool ApplicationState::save_replay_slot(i32 slot, const std::string& name, const
 #else
     char filename[32];
     std::snprintf(filename, sizeof filename, "th13_%02d.rpy", slot);
-    FILE* file = std::fopen(filename, "wbx");
+    FILE* file = open_runtime_file(
+        runtime_paths.save(runtime_paths.saves.empty() ? std::string(filename) : std::string("replay/") + filename),
+        "wbx");
     if (!file) return fail("Replay file open failed");
     const bool written = std::fwrite(bytes.data(), 1, bytes.size(), file) == bytes.size();
     const bool closed = std::fclose(file) == 0;

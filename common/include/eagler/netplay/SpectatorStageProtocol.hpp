@@ -7,7 +7,7 @@
 
 namespace Netplay {
 
-// An extension of the receive-only lane. Player packets and TH09 are unchanged.
+// An extension of the receive-only lane. Player packets are unchanged.
 enum class SpectatorEventKind : std::uint8_t { Checkpoint = 1, Node = 2, End = 3, Bootstrap = 4, SegmentEnd = 5 };
 enum class SpectatorNodeKind : std::uint8_t { Stage = 1, Boss = 2 };
 
@@ -27,15 +27,14 @@ inline constexpr std::size_t SpectatorStageHeaderBytes = 32;
 // Native Replay stage headers and multiplayer resource extensions.
 inline constexpr std::size_t SpectatorStageMaxStateBytes = 4 * 1024;
 
-inline bool IsCooperativeSpectatorGame(std::uint8_t game) {
-    return game == '5' || game == '6' || game == '7' || game == '8' ||
-           game == 'A' || game == 'B' || game == 'C' || game == 'D' || game == 'E' ||
-           game == 'F' || game == 'G' || game == 'M' || game == 'P';
+// Only the framing belongs to the codec. Receivers check the marker negotiated for the room.
+inline bool IsSpectatorMarker(std::uint8_t game) {
+    return (game >= '0' && game <= '9') || (game >= 'A' && game <= 'Z');
 }
 
 inline bool IsSpectatorStageEvent(const std::uint8_t* data, std::size_t size) {
     return data && size >= 4 && data[0] == 'E' &&
-           IsCooperativeSpectatorGame(data[1]) && data[2] == 'S' && data[3] == 'V';
+           IsSpectatorMarker(data[1]) && data[2] == 'S' && data[3] == 'V';
 }
 
 namespace SpectatorStageWire {
@@ -49,7 +48,7 @@ inline std::uint64_t Get(const std::uint8_t* bytes, std::size_t at, unsigned cou
     return value;
 }
 inline bool Valid(const SpectatorStageEvent& event) {
-    if (!IsCooperativeSpectatorGame(event.game) || event.playerCount < 2 ||
+    if (!IsSpectatorMarker(event.game) || event.playerCount < 2 ||
         event.playerCount > MAX_PLAYERS || !event.sessionId || !event.gameplayAbi ||
         event.frame == INVALID_FRAME || event.stage > 65535 || !event.serial) return false;
     switch (event.kind) {
@@ -91,8 +90,9 @@ inline bool EncodeSpectatorStageEvent(const SpectatorStageEvent& event,
 }
 
 inline bool DecodeSpectatorStageEvent(const std::uint8_t* data, std::size_t size,
-                                     SpectatorStageEvent* output) {
-    if (!output || !IsSpectatorStageEvent(data, size) || size < SpectatorStageHeaderBytes ||
+                                     SpectatorStageEvent* output, std::uint8_t expectedGame = 0) {
+    if (!output || !IsSpectatorStageEvent(data, size) || (expectedGame && data[1] != expectedGame) ||
+        size < SpectatorStageHeaderBytes ||
         size > 40 + SpectatorStageMaxStateBytes || data[4] != 2 || data[7]) return false;
     using namespace SpectatorStageWire;
     SpectatorStageEvent event;

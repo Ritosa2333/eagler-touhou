@@ -1,0 +1,78 @@
+{
+  "replay": "demo2",
+  "workBudgetNs": 16670000,
+  "candidateSha256": "c5544c4794db2b90061f58715639767d05386bf761ed5bf4fd0908eafa4be7ba",
+  "finishCursor": 6268,
+  "finishScore": 7760130,
+  "allStageCursorScoreAndGameplayFlagsMatch": true,
+  "paths": {
+    "copy": {
+      "activeSamples": 6268,
+      "deviceAndMode": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445) interval=0 refresh=165.000",
+      "exitCode": 0,
+      "longestOverBudgetRun": 1,
+      "framesMostlySpentPresenting": 2,
+      "work_ns": {
+        "p99Ns": 7080900,
+        "maxNs": 100546700,
+        "atOrAboveBudget": 4
+      },
+      "present_ns": {
+        "p99Ns": 1937200,
+        "maxNs": 27435300,
+        "atOrAboveBudget": 1
+      },
+      "blit_ns": {
+        "p99Ns": 110000,
+        "maxNs": 2074700,
+        "atOrAboveBudget": 0
+      },
+      "swap_ns": {
+        "p99Ns": 1883800,
+        "maxNs": 27409500,
+        "atOrAboveBudget": 1
+      },
+      "peakSwap": {
+        "cursor": 410,
+        "work_ns": 33671400,
+        "present_ns": 27435300,
+        "blit_ns": 20800,
+        "swap_ns": 27409500
+      }
+    },
+    "fast": {
+      "activeSamples": 6268,
+      "deviceAndMode": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445) interval=0 refresh=165.000",
+      "exitCode": 0,
+      "longestOverBudgetRun": 4,
+      "framesMostlySpentPresenting": 13,
+      "work_ns": {
+        "p99Ns": 7400800,
+        "maxNs": 43388100,
+        "atOrAboveBudget": 15
+      },
+      "present_ns": {
+        "p99Ns": 2124600,
+        "maxNs": 37997200,
+        "atOrAboveBudget": 9
+      },
+      "blit_ns": {
+        "p99Ns": 120000,
+        "maxNs": 4258100,
+        "atOrAboveBudget": 0
+      },
+      "swap_ns": {
+        "p99Ns": 2042400,
+        "maxNs": 37918600,
+        "atOrAboveBudget": 9
+      },
+      "peakSwap": {
+        "cursor": 2381,
+        "work_ns": 43388100,
+        "present_ns": 37997200,
+        "blit_ns": 69300,
+        "swap_ns": 37918600
+      }
+    }
+  }
+}

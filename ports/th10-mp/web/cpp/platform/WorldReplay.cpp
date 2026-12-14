@@ -1,3 +1,5 @@
+#include <eagler/compiler/Intrinsics.hpp>
+#include <eagler/wasm/Export.hpp>
 #include "../game/CallbackNames.hpp"
 #include "World.hpp"
 #include "../game/ReplayResources.hpp"
@@ -36,7 +38,7 @@ struct Gameplay final:ReplayEnvironment {
     void release(void* bytes) override{if(!bytes)return;if(w.replay_memory.owns(bytes))w.replay_memory.release(bytes);else w.replay_files.memory.release(bytes);}
     void configure_options(Player&) override{w.configure_player();}
     void activate_player(Player&) override{w.activate_player();}
-    void draw_rate(const Vec3& position,u32 color,u8 fps) override{w.common.value->color=color;const u32 argument=fps;w.queue_text(position,"%3d",&argument,1);w.common.value->color=0xffffffff;}
+    void draw_rate(const Vec3& position,u32 color,u8 fps) override{w.common.value->color=color;const TextArgument argument=fps;w.queue_text(position,"%3d",&argument,1);w.common.value->color=0xffffffff;}
     void timestamp(i32& destination) override{destination=w.calendar.timestamp();}
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     void restart_recording_buffer(Replay& replay,i32 stage) override{
@@ -200,7 +202,7 @@ void World::finish_replay(i32 clear){
 #endif
 }
 Replay* World::preview(const char* name){auto* entry=new(std::malloc(sizeof(Preview))) Preview(scores.files,state.game.flags,previews);if(entry->document.load(name)){entry->~Preview();std::free(entry);return nullptr;}entry->document.value.mode=2;previews=entry;return &entry->document.value;}
-void World::release_replay(Replay* replay){if(!replay)return;for(auto** next=&previews;*next;next=&(*next)->next){auto* entry=*next;if(&entry->document.value==replay){*next=entry->next;entry->~Preview();std::free(entry);return;}}if(replay==state.replay){destroy_replay(replay);return;}__builtin_trap();}
+void World::release_replay(Replay* replay){if(!replay)return;for(auto** next=&previews;*next;next=&(*next)->next){auto* entry=*next;if(&entry->document.value==replay){*next=entry->next;entry->~Preview();std::free(entry);return;}}if(replay==state.replay){destroy_replay(replay);return;}eagler::compiler::Trap();}
 void World::save_replay(const char* file,const char* name){
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     // A spectator replays the players' menu inputs but owns no external
@@ -241,7 +243,7 @@ void World::save_replay(const char* file,const char* name){
 }
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 namespace {u32 spectator_prepare_phase=0;}
-extern "C" __attribute__((export_name("multiplayer_spectator_prepare_phase")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_spectator_prepare_phase")
 u32 multiplayer_spectator_prepare_phase(){return spectator_prepare_phase;}
 void World::begin_replay_checkpoint(){
     replay_checkpoint_pending_valid=false;

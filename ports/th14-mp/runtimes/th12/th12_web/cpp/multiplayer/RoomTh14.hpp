@@ -2,7 +2,13 @@
 #include "../game/GameSession.hpp"
 #include "RoomStageTh14.hpp"
 #include <optional>
+#include "RoomSetupTh14.hpp"
+#include "netplay/NetplayTransportConfig.hpp"
+#ifdef TH14_NATIVE_ROOM
+#include <eagler/netplay/NativeStagePeerTransport.hpp>
+#else
 #include <eagler/netplay/BrowserPeerTransport.hpp>
+#endif
 #include <eagler/netplay/ConfirmedInputClock.hpp>
 #include <eagler/netplay/InputReplay.hpp>
 #include <eagler/netplay/SessionChannel.hpp>
@@ -12,18 +18,6 @@
 
 namespace th11 {
 std::array<u32,8> th14_room_status(const GameSession&,u32 next);
-struct RoomSetupTh14 {
-    u64 id=0;
-    bool challenge=false,keep_bullets_on_miss=false;
-    static constexpr u32 max_prediction=12;
-    u32 difficulty=0,seed=0,seats=0,local=0,delay=0,prediction=0;
-    std::array<Th14CoopLoadout,3> loadouts{};
-    std::array<u32,4> build{};
-    bool valid()const;
-    u32 abi()const;
-    std::vector<u8> describe()const;
-    bool read(const Netplay::InputReplayInfo&,const std::array<u32,4>&);
-};
 class RoomTh14 {
 public:
     struct Frame {
@@ -50,7 +44,11 @@ public:
         }
     };
     RoomSetupTh14 setup;
-    Netplay::BrowserPeerTransport transport;
+#ifdef TH14_NATIVE_ROOM
+    Netplay::NativeStagePeerTransport transport{Netplay::TransportConfig::Profile};
+#else
+    Netplay::BrowserPeerTransport transport{Netplay::TransportConfig::Profile};
+#endif
     Netplay::SessionGate gate;
     Netplay::RollbackCore inputs;
     Netplay::ConfirmedInputClock capture_clock;

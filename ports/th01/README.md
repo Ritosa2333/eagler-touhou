@@ -56,4 +56,4 @@ node ports/th01/scripts/patch-orb-reset.cjs <输入.wasm> <重置版.wasm>
 node ports/th01/scripts/patch-player-view.cjs <重置版.wasm> <输出.wasm>
 ```
 
-四位调色板与渐变时间步使用 [PC-98 浏览器框架](../../common/browser/pc98-palette.mjs)；GRP 导入使用 [Pi 像素流解码器](../../common/pc98/pi-image.mjs)。TH01 自己定义原盘文件位置、过场编排与原生暂停／关卡／球规则。WASM 补丁绑定到对应的 TH01 核心。
+四位调色板与渐变时间步使用 [PC-98 浏览器框架](../../common/browser/pc98-palette.mjs)；GRP 导入使用 [Pi 像素流解码器](../../common/families/pc98/pi-image.mjs)。TH01 自己定义原盘文件位置、过场编排与原生暂停／关卡／球规则。WASM 补丁绑定到对应的 TH01 核心。

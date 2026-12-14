@@ -7,10 +7,56 @@ else()
     add_compile_options(-UNDEBUG)
 endif()
 
+if(TARGET SDL3::SDL3 AND NOT EMSCRIPTEN)
+    add_executable(eagler_common_launcher_keyboard_test launcher-keyboard-test.cpp)
+    target_compile_features(eagler_common_launcher_keyboard_test PRIVATE cxx_std_17)
+    target_include_directories(eagler_common_launcher_keyboard_test PRIVATE ../include)
+    target_link_libraries(eagler_common_launcher_keyboard_test PRIVATE SDL3::SDL3)
+    add_test(NAME eagler-common.launcher-keyboard COMMAND eagler_common_launcher_keyboard_test)
+    if(WIN32)
+        add_executable(eagler_common_windows_sdl_lifetime_test windows-sdl-lifetime-test.cpp)
+        target_compile_features(eagler_common_windows_sdl_lifetime_test PRIVATE cxx_std_17)
+        target_link_libraries(eagler_common_windows_sdl_lifetime_test PRIVATE SDL3::SDL3)
+        add_test(NAME eagler-common.windows-sdl-lifetime COMMAND eagler_common_windows_sdl_lifetime_test)
+    endif()
+endif()
+
 if(TARGET eagler::native_udp_transport)
     add_executable(eagler_common_native_udp_test native-udp-test.cpp)
-    target_link_libraries(eagler_common_native_udp_test PRIVATE eagler::native_udp_transport)
+    target_include_directories(eagler_common_native_udp_test SYSTEM PRIVATE "${eagler_enet_SOURCE_DIR}/include")
+    target_link_libraries(eagler_common_native_udp_test PRIVATE eagler::native_udp_transport enet)
     add_test(NAME eagler-common.native-udp COMMAND eagler_common_native_udp_test)
+endif()
+
+if(TARGET eagler::native_webrtc)
+    add_executable(eagler_common_native_peer_test native-peer-test.cpp)
+    target_include_directories(eagler_common_native_peer_test PRIVATE ../transport/webrtc)
+    target_link_libraries(eagler_common_native_peer_test PRIVATE eagler::native_webrtc LibDataChannel::LibDataChannel)
+    add_test(NAME eagler-common.native-peer COMMAND eagler_common_native_peer_test)
+    set_tests_properties(eagler-common.native-peer PROPERTIES TIMEOUT 30)
+endif()
+
+if(EAGLER_COMMON_NATIVE_ROOM)
+    add_executable(eagler_common_native_room_lifecycle_test native-room-lifecycle-test.cpp)
+    target_link_libraries(eagler_common_native_room_lifecycle_test PRIVATE eagler::native_peer_transport eagler::websocket_sdk)
+    target_compile_definitions(eagler_common_native_room_lifecycle_test PRIVATE EXPECT_WEBRTC=$<BOOL:${EAGLER_COMMON_NATIVE_WEBRTC}>)
+    add_test(NAME eagler-common.native-room-lifecycle COMMAND eagler_common_native_room_lifecycle_test)
+    set_tests_properties(eagler-common.native-room-lifecycle PROPERTIES TIMEOUT 25)
+endif()
+
+if(EAGLER_COMMON_NATIVE_ROOM AND TARGET eagler::native_webrtc)
+    add_executable(eagler_common_native_stage_transport_test native-stage-transport-test.cpp)
+    target_include_directories(eagler_common_native_stage_transport_test PRIVATE ../transport/webrtc)
+    target_link_libraries(eagler_common_native_stage_transport_test PRIVATE eagler::native_peer_transport LibDataChannel::LibDataChannel)
+    add_test(NAME eagler-common.native-stage-transport COMMAND eagler_common_native_stage_transport_test)
+    set_tests_properties(eagler-common.native-stage-transport PROPERTIES TIMEOUT 60)
+endif()
+
+if(TARGET eagler::native_room_services)
+    add_executable(eagler_common_native_lobby_test native-lobby-test.cpp)
+    target_link_libraries(eagler_common_native_lobby_test PRIVATE eagler::native_room_services eagler::websocket_sdk)
+    add_test(NAME eagler-common.native-lobby COMMAND eagler_common_native_lobby_test)
+    set_tests_properties(eagler-common.native-lobby PROPERTIES TIMEOUT 30)
 endif()
 
 add_executable(eagler_common_thprac_test thprac-test.cpp)
@@ -23,22 +69,26 @@ add_test(NAME eagler-common.thprac-pointer COMMAND eagler_common_thprac_pointer_
 
 find_package(Freetype QUIET)
 if(Freetype_FOUND)
-    add_executable(eagler_common_thprac_keyboard_test thprac-keyboard-test.cpp
+    add_library(eagler_common_test_imgui STATIC
         ../third_party/imgui/imgui.cpp ../third_party/imgui/imgui_draw.cpp
         ../third_party/imgui/imgui_widgets.cpp ../third_party/imgui/imgui_tables.cpp
         ../third_party/imgui/imgui_freetype.cpp)
-    target_include_directories(eagler_common_thprac_keyboard_test PRIVATE ../third_party/imgui)
-    target_link_libraries(eagler_common_thprac_keyboard_test PRIVATE eagler::thprac Freetype::Freetype)
+    target_include_directories(eagler_common_test_imgui PUBLIC ../third_party/imgui)
+    target_compile_definitions(eagler_common_test_imgui PUBLIC IMGUI_DISABLE_WIN32_FUNCTIONS)
+    target_link_libraries(eagler_common_test_imgui PUBLIC eagler::thprac Freetype::Freetype)
+    add_executable(eagler_common_thprac_keyboard_test thprac-keyboard-test.cpp)
+    target_link_libraries(eagler_common_thprac_keyboard_test PRIVATE eagler_common_test_imgui)
     add_test(NAME eagler-common.thprac-keyboard COMMAND eagler_common_thprac_keyboard_test)
-    add_executable(eagler_common_thprac_navigation_test thprac-navigation-test.cpp
-        ../third_party/imgui/imgui.cpp ../third_party/imgui/imgui_draw.cpp
-        ../third_party/imgui/imgui_widgets.cpp ../third_party/imgui/imgui_tables.cpp
-        ../third_party/imgui/imgui_freetype.cpp)
-    target_include_directories(eagler_common_thprac_navigation_test PRIVATE ../third_party/imgui)
-    target_compile_definitions(eagler_common_thprac_navigation_test PRIVATE IMGUI_DISABLE_WIN32_FUNCTIONS)
-    target_link_libraries(eagler_common_thprac_navigation_test PRIVATE eagler::thprac Freetype::Freetype)
+    add_executable(eagler_common_thprac_navigation_test thprac-navigation-test.cpp)
+    target_link_libraries(eagler_common_thprac_navigation_test PRIVATE eagler_common_test_imgui)
     add_test(NAME eagler-common.thprac-navigation COMMAND eagler_common_thprac_navigation_test)
 endif()
+
+add_executable(eagler_common_output_path_test output-path-test.cpp)
+target_compile_features(eagler_common_output_path_test PRIVATE cxx_std_17)
+target_include_directories(eagler_common_output_path_test PRIVATE ../include)
+eagler_link_file_identity(eagler_common_output_path_test)
+add_test(NAME eagler-common.output-path COMMAND eagler_common_output_path_test)
 
 add_executable(eagler_common_frame_deadline_test frame-deadline-test.cpp)
 target_compile_features(eagler_common_frame_deadline_test PRIVATE cxx_std_17)
@@ -168,11 +218,9 @@ add_test(NAME eagler-common.partitioned-pool COMMAND eagler_common_partitioned_p
 add_executable(eagler_common_browser_peer_transport_test
     browser-peer-transport-test.cpp
 )
-target_include_directories(eagler_common_browser_peer_transport_test PRIVATE
-    "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/include"
-)
 target_link_libraries(eagler_common_browser_peer_transport_test PRIVATE
     eagler::browser_peer_transport
+    eagler::websocket_transport
 )
 add_test(
     NAME eagler-common.browser-peer-transport
@@ -296,12 +344,34 @@ add_test(
 add_test(
     NAME eagler-common.input-repair-source-contract
     COMMAND ${CMAKE_COMMAND}
-        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/../src/netplay/BrowserPeerTransport.cpp
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/../platform/web/netplay/BrowserPeerTransport.cpp
         -P ${CMAKE_CURRENT_SOURCE_DIR}/browser-peer-repair-source-test.cmake
 )
 
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../ports")
+    find_package(Python3 COMPONENTS Interpreter QUIET)
+    if(Python3_Interpreter_FOUND)
+        find_program(EAGLER_COMMON_NASM NAMES nasm)
+        if(EAGLER_COMMON_NASM)
+            execute_process(COMMAND "${Python3_EXECUTABLE}" -B -c "from unicorn import Uc, UC_ARCH_X86"
+                RESULT_VARIABLE unicorn_status ERROR_QUIET)
+            file(GLOB guest_tests CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/test_pc98_*.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/../families/pc98/test-practice-*.py")
+            foreach(guest_test IN LISTS guest_tests)
+                get_filename_component(name "${guest_test}" NAME_WE)
+                if(unicorn_status EQUAL 0 OR name STREQUAL "test_pc98_pause_overlays")
+                    add_test(NAME "eagler-common.pc98.${name}"
+                        COMMAND "${Python3_EXECUTABLE}" -B "${guest_test}")
+                    set_tests_properties("eagler-common.pc98.${name}" PROPERTIES
+                        ENVIRONMENT "NASM=${EAGLER_COMMON_NASM}")
+                endif()
+            endforeach()
+        endif()
+    endif()
+endif()
+
 find_program(EAGLER_COMMON_NODE_EXECUTABLE NAMES node node.exe)
-add_executable(eagler_common_adonis_startup_test adonis-startup-test.cpp ../src/netplay/NetplayProtocol.cpp)
+add_executable(eagler_common_adonis_startup_test adonis-startup-test.cpp ../core/netplay/NetplayProtocol.cpp)
 target_include_directories(eagler_common_adonis_startup_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/include")
 target_link_libraries(eagler_common_adonis_startup_test PRIVATE eagler::netplay_headers)
 add_test(NAME eagler-common.adonis-startup COMMAND eagler_common_adonis_startup_test)
@@ -311,6 +381,7 @@ if(EAGLER_COMMON_NODE_EXECUTABLE)
         "${CMAKE_CURRENT_SOURCE_DIR}/*-test.mjs"
         "${CMAKE_CURRENT_SOURCE_DIR}/*-test.cjs"
         "${CMAKE_CURRENT_SOURCE_DIR}/../browser/*.test.mjs"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../families/*.test.mjs"
         "${CMAKE_CURRENT_SOURCE_DIR}/../testkit/*.test.mjs")
     foreach(node_test IN LISTS EAGLER_COMMON_NODE_TESTS)
         if(node_test MATCHES "/fixtures/")
@@ -322,9 +393,13 @@ if(EAGLER_COMMON_NODE_EXECUTABLE)
         add_test(NAME "eagler-common.node.${node_test_name}"
             COMMAND ${EAGLER_COMMON_NODE_EXECUTABLE} --test "${node_test}")
     endforeach()
-    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../ports/th09/web/tests/server/replay-player.test.mjs")
-        add_test(NAME eagler-common.versus-replay
-            COMMAND ${EAGLER_COMMON_NODE_EXECUTABLE} --test ${CMAKE_CURRENT_SOURCE_DIR}/../../ports/th09/web/tests/server/replay-player.test.mjs)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../ports")
+        if(Python3_Interpreter_FOUND)
+            add_test(NAME eagler-common.consumers
+                COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/consumer-contract.py")
+        endif()
+        add_test(NAME eagler-common.transport-profiles
+            COMMAND ${EAGLER_COMMON_NODE_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/transport-profiles.mjs --check)
     endif()
     add_test(NAME eagler-common.adaptive-peer-route-generated
         COMMAND ${EAGLER_COMMON_NODE_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/sync-adaptive-peer-route.mjs --check)
@@ -353,3 +428,27 @@ add_test(NAME eagler-common.cooperative-rules COMMAND eagler_common_cooperative_
 add_executable(eagler_common_extrapolation_test ../testkit/extrapolation-check.cpp)
 target_link_libraries(eagler_common_extrapolation_test PRIVATE eagler::netplay_headers)
 add_test(NAME eagler-common.extrapolation COMMAND eagler_common_extrapolation_test)
+
+if(EAGLER_COMMON_NATIVE_ROOM AND TARGET eagler::native_webrtc)
+    find_program(EAGLER_COMMON_TEST_OPENSSL NAMES openssl openssl.exe HINTS "${OPENSSL_ROOT_DIR}/bin")
+    if(EAGLER_COMMON_NODE_EXECUTABLE AND EAGLER_COMMON_TEST_OPENSSL)
+        if(_eagler_datachannel_links MATCHES "OpenSSL::")
+            add_test(NAME eagler-common.native-stage-transport.tls
+                COMMAND "${EAGLER_COMMON_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/native-stage-tls.mjs"
+                    "$<TARGET_FILE:eagler_common_native_stage_transport_test>" "${EAGLER_COMMON_TEST_OPENSSL}")
+            set_tests_properties(eagler-common.native-stage-transport.tls PROPERTIES TIMEOUT 60)
+        endif()
+    endif()
+    add_executable(eagler_common_swarm_turn_helper desktop-swarm-turn-helper.cpp)
+    target_compile_features(eagler_common_swarm_turn_helper PRIVATE cxx_std_17)
+    target_link_libraries(eagler_common_swarm_turn_helper PRIVATE nlohmann_json::nlohmann_json)
+    add_executable(eagler_common_swarm_turn_test desktop-swarm-turn-test.cpp)
+    target_link_libraries(eagler_common_swarm_turn_test PRIVATE
+        eagler::native_peer_transport nlohmann_json::nlohmann_json SDL3::SDL3 LibDataChannel::LibDataChannel)
+    set_target_properties(eagler_common_swarm_turn_helper eagler_common_swarm_turn_test PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/swarm-turn-test")
+    set_target_properties(eagler_common_swarm_turn_helper PROPERTIES OUTPUT_NAME eagler-swarm-turn)
+    add_dependencies(eagler_common_swarm_turn_test eagler_common_swarm_turn_helper)
+    add_test(NAME eagler-common.swarm-turn COMMAND eagler_common_swarm_turn_test)
+    set_tests_properties(eagler-common.swarm-turn PROPERTIES TIMEOUT 15)
+endif()

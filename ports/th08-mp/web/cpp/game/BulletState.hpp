@@ -16,17 +16,17 @@ struct BulletState {
     BulletState* next_in_layer=nullptr;i32 barrier_cooldown=0,transform_sound=0,current_extra=0;
     BulletExtra extras[18];BulletExtraState extra_state[7];u8 reisen_illusion=0,padding10b5[3]{};
 };
-static_assert(sizeof(BulletState)==0x10b8&&offsetof(BulletState,state)==0xdb8&&offsetof(BulletState,extras)==0xdd0);
+static_assert(sizeof(void*)!=4||sizeof(BulletState)==0x10b8&&offsetof(BulletState,state)==0xdb8&&offsetof(BulletState,extras)==0xdd0);
 struct LaserState {
     AnmVm animation[2];Vec3 position;float angle=0,start_offset=0,end_offset=0,length=0,width=0,width2=0,speed=0;
     i32 start=0,hitbox_start=0,duration=0,stop=0,hitbox_stop=0,in_use=0;Timer timer;u16 flags=0;i16 color=0;u8 state=0;i8 unknown599=0;u8 padding[2]{};
 };
-static_assert(sizeof(LaserState)==0x59c);
+static_assert(sizeof(void*)!=4||sizeof(LaserState)==0x59c);
 struct BulletManagerState {
     BulletTemplates templates;BulletState bullets[1537];LaserState lasers[256];
     i32 active_count=0,cancel_frames=0;Timer timer;i32 unknown_counter=0;const char* filename=nullptr;
     BulletState* layers[6]{};BulletState* next_slot=nullptr;i32 bonus_item=0;AnmLoaded* animation=nullptr;
     void reset()noexcept;
 };
-static_assert(sizeof(BulletManagerState)==0x6ba578&&offsetof(BulletManagerState,bullets)==0x1a880&&offsetof(BulletManagerState,next_slot)==0x6ba56c);
+static_assert(sizeof(void*)!=4||sizeof(BulletManagerState)==0x6ba578&&offsetof(BulletManagerState,bullets)==0x1a880&&offsetof(BulletManagerState,next_slot)==0x6ba56c);
 }

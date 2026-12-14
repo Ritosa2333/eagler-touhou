@@ -27,8 +27,8 @@ i32 WaveReader::reset(bool loop,WaveEnvironment& env){
 i32 WaveReader::read(u8* destination,u32 requested,u32* actual,WaveEnvironment& env){
     if(memory_mode){
         if(!memory_cursor)return uninitialized;if(actual)*actual=0;
-        const auto begin=static_cast<u32>(reinterpret_cast<uintptr_t>(memory_begin)),cursor=static_cast<u32>(reinterpret_cast<uintptr_t>(memory_cursor));
-        if(cursor+requested>begin+memory_bytes)requested=begin-cursor+memory_bytes;
+        const auto remaining=memory_bytes-static_cast<u32>(memory_cursor-memory_begin);
+        if(requested>remaining)requested=remaining;
         // REP MOVSD followed by MOVSB has a defined forward order, even when
         // an overlapping destination was supplied to the original function.
         const u8* source=memory_cursor;u32 offset=0;

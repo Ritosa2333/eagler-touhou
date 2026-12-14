@@ -1,4 +1,5 @@
 #include "TextureJournal.hpp"
+#include "Renderer.hpp"
 #include "../platform/BrowserRuntime.hpp"
 #include "../platform/PlatformDevices.hpp"
 #include "../game/Presentation.hpp"

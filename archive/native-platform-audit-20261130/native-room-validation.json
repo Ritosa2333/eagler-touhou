@@ -1,0 +1,764 @@
+{
+  "candidateSha256": "23d814cc39da5a41fead40c087ca55bf55b4efc02d134ee1952cd1e848005cf4",
+  "session": 1,
+  "route": "Local room RTC",
+  "seed": 1120,
+  "mode": "Rollback",
+  "settings": {
+    "challenge": false,
+    "keepBullets": false,
+    "automaticDelay": false,
+    "difficulty": 1
+  },
+  "players": [
+    960,
+    960
+  ],
+  "viewerPausedAt": 410,
+  "viewerSeek": 110,
+  "viewerLiveAt": 704,
+  "playerArchiveBytes": 21680,
+  "viewerReturned": true,
+  "playersAdvancedAfterViewerExit": [
+    120,
+    120
+  ],
+  "playerReturnAfterPeerExit": true,
+  "exitCodes": [
+    0,
+    0,
+    0
+  ],
+  "replay": {
+    "exitCode": 0,
+    "executableSha256": "23d814cc39da5a41fead40c087ca55bf55b4efc02d134ee1952cd1e848005cf4",
+    "inputSha256": "5d07df9a37673a88161a9e7106a5d30418a57676313825e83a10ee6464edc1f6",
+    "inputUnchanged": true,
+    "inputBytes": 27800,
+    "markers": [
+      "EGL minimum swap interval: 0",
+      "SDL GL swap interval: 0",
+      "TH14_ROOM_REPLAY_END frames=1155 stage=1"
+    ]
+  },
+  "buildBaseCommit": "3651e5e3634fdf9d27b1b293094a7eeb8f1d567d",
+  "currentMainCommit": "20b8d4be26bf7c0233281de85083bb053170947d",
+  "nativeSourcesUnchangedByMainUpdate": true,
+  "sourceSha256": {
+    "common/include/eagler/netplay/NativeStagePeerTransport.hpp": "9021ec71c8b5032aaeea213aa1532c433bc93e35093ef2a746ec5c9c5d47ddb2",
+    "common/src/netplay/NativeStagePeerTransport.cpp": "8f63b19365262e2843537ff8d9a4112d960f6170d50589b8f8f8144371049cb6",
+    "ports/th14-mp/CMakeLists.txt": "b33f138f448494fd41d0f0a35a02d7e0853b066016ae5465e1929e40c59643ae",
+    "ports/th14-mp/desktop/Main.cpp": "66d657e1ab7960a04f51339033a9a0f3b1e31bc2b98e5ad50310f0d56b3962a0",
+    "ports/th14-mp/runtimes/th12/th12_web/cpp/multiplayer/RoomTh14.hpp": "16f10adb4f4f8b17c281effdc74eb4dda0cfdb956a0624713578861be8331449"
+  },
+  "driverSha256": "a1d196453717d8593ddf2fc904814d40e796f1a57b288a50230f73e3190b1ebf",
+  "windowDriverSha256": "fbd98876fbd14922924fa7652a36b8405600ab23682abbc8d0c7a13f010fe492",
+  "clientMarkers": {
+    "game-0": [
+      "EGL minimum swap interval: 0",
+      "SDL GL swap interval: 0",
+      "TH14_ROOM_FRAME 120 120 0 0",
+      "TH14_ROOM_FRAME 240 240 0 0",
+      "TH14_ROOM_FRAME 360 360 0 0",
+      "TH14_ROOM_FRAME 480 480 0 0",
+      "TH14_ROOM_FRAME 600 600 0 0",
+      "TH14_ROOM_FRAME 720 720 0 0",
+      "TH14_ROOM_FRAME 840 840 0 0",
+      "TH14_ROOM_FRAME 960 960 0 0",
+      "TH14_ROOM_FRAME 1080 1079 0 0",
+      "TH14_ROOM_RETURN"
+    ],
+    "game-1": [
+      "EGL minimum swap interval: 0",
+      "SDL GL swap interval: 0",
+      "TH14_ROOM_FRAME 120 120 0 0",
+      "TH14_ROOM_FRAME 240 240 1 1",
+      "TH14_ROOM_FRAME 360 360 1 1",
+      "TH14_ROOM_FRAME 480 480 1 1",
+      "TH14_ROOM_FRAME 600 600 1 1",
+      "TH14_ROOM_FRAME 720 720 1 1",
+      "TH14_ROOM_FRAME 840 840 1 1",
+      "TH14_ROOM_FRAME 960 960 1 1",
+      "TH14_ROOM_FRAME 1080 1079 1 1"
+    ],
+    "game-2": [
+      "EGL minimum swap interval: 0",
+      "SDL GL swap interval: 0",
+      "TH14_ROOM_FRAME 128 0 0 0",
+      "TH14_ROOM_FRAME 248 0 0 0",
+      "TH14_ROOM_FRAME 368 0 0 0",
+      "TH14_ROOM_FRAME 496 0 0 0",
+      "TH14_ROOM_FRAME 628 0 0 0",
+      "TH14_ROOM_FRAME 748 0 0 0",
+      "TH14_ROOM_RETURN"
+    ]
+  },
+  "relaySourceSha256": {
+    "services/relay/src/account-chat-source.mjs": "c8c7add242d2f922d70a33480a20311ed7eb4eb132402a8be4d86f11d6f26588",
+    "services/relay/src/account-nickname-source.mjs": "20bd11a900858b5a5732af6f32a2c017d15a0464283a345214052ca1c5a0a253",
+    "services/relay/src/anonymous-api.mjs": "c6dfbe58f1b64172c74fe5e1500ad7a3437f59973ca37b6cdab7b3d74c6d1dbc",
+    "services/relay/src/listen-together.mjs": "f285656fa50e0981b226dbdd1d66a94a2f0eca80ec85b3add777d91dc2a38035",
+    "services/relay/src/nat4-candidates.mjs": "5a0102579c88e9f3e2528807689d231d7a4f36066a9f9c67abf1a8abcff0d552",
+    "services/relay/src/netease-playlist-server.mjs": "5b60a658b2219632296d99f17bc77184a6955c9c1bc16292cfce594cb3be828e",
+    "services/relay/src/netease-playlist.mjs": "607a3efc04d5c31336ae55d75cef28da32463043a6b2f70ef296ec6dca263a58",
+    "services/relay/src/netplay-relay.mjs": "b242c29c17a7584eba298d10c491e0c08bcc1d0a2a054d45bf247c7590d9d7ec",
+    "services/relay/src/nickname-policy.mjs": "3a9add9671b403689129f2db2cdb6073bb56cffb6cab106d1971e214a3c70f9c",
+    "services/relay/src/nickname-request-guard.mjs": "ca66d313ecaaf7b3b13100673445935756da6693d177c65d3714eeb63ea0e268",
+    "services/relay/src/nickname-review.mjs": "4051852eed00858b4bc8b21f13919ec03777c977192862cd1d9e4c38fd6a8b76",
+    "services/relay/src/nickname-service.mjs": "a940a0a99b0c9aed4af18ba4028f8a4583e8961cc2688263dd6691d43d3d657d",
+    "services/relay/src/nickname-worker.mjs": "fb67e842d86f96093ac0830682a9b3721efb011cb0de08ce5d792f220dfcbdb1",
+    "services/relay/src/pc98-spectator.mjs": "6b36d647cc7cbaad8cc9842466a4e009b70e0eed982c125aaea4ef2d29bacad3",
+    "services/relay/src/public-nicknames.mjs": "27762f9f26aeec9efacb50fe3146240a7f503976f73dbb12af8b3103ac29b12a",
+    "services/relay/src/public-status.mjs": "f1f979988b4e58980f218093aa448ff5d1a4ede6e6a2d37a0437e4d21cd62315",
+    "services/relay/src/relay-abuse-guard.mjs": "849ac3bb0ea87ce1bdc33830d52f57e1e754c80b49e6cd5fe48ffa3855e1cd6d",
+    "services/relay/src/relay-flow-control.mjs": "b6a5bb8fcbba3c44488ca5ff8acd7fcd4a51a3b1189dc10a945f960e39d85b56",
+    "services/relay/src/room-broadcast.mjs": "ffd0123d7a74701fa08ceaa999503e9058767dfc9346f635b7a85f0d5e671d57",
+    "services/relay/src/room-directory.mjs": "e0f54324cfaa8d471339127b954a9ad6bf2a3391f58b8d641fb0654f184aef57",
+    "services/relay/src/room-name-review.mjs": "433b6d73ddf10dcaada78d0a86cbdc4d9f966fa4ca7d5031678f7e27486cda02",
+    "services/relay/src/room-probe-policy.mjs": "4dd88ed0484041da25cd32dc885d8e9dfd4ef52729ce69114890af1354e74939",
+    "services/relay/src/rtc-startup.mjs": "767aef440989d5a4fd24aaf18eb5774c92f149c4ad106890dc161e0775ea2b7a",
+    "services/relay/src/spectator-frame.mjs": "b745d4f8ad6b3081e3ff94777647605489cd56c9623e2c207a1f343b02098da0",
+    "services/relay/src/spectator-replay.mjs": "03184362a41aee70bdb4422316651857c8ce779126c1b15fb418687257c4853c",
+    "services/relay/src/spectator-stages.mjs": "1b8ec0f93ee6f23f97b350978c6fa4870661a0cb113bca0d79f309d6f48793ef",
+    "services/relay/src/swarm-route-quality.mjs": "c4c95b7b775cc2a0a007c53176192f90d7fde4037cc6920914bad05df223efb0",
+    "services/relay/src/swarm-workers.mjs": "693a0ee44efda431033534a11cfb68fb53ea9ae74a57d90023fa346965c36676",
+    "services/relay/src/th09-room-stats.mjs": "daa1f23aca2863c0aea47f57f154006d320bef07f1b5a9a455388cf269ce7d26",
+    "services/relay/src/th09-round-outbox.mjs": "e5ebd680c81212c7d457b5b737218dae0c5943211e574150a61d72efa776c555",
+    "services/relay/src/th19-room-stats.mjs": "d3eb0bf3446b4e20a2292bcb67da5cc724bba996061c4400a6c833b3add0e949",
+    "services/relay/src/th19-spectator.mjs": "129558b6498cafbcd9e904c83e36cc191b2bc21509276f2db52ec69c818679f2",
+    "services/relay/src/turn-config.mjs": "d810a8873343b72789ab137352a6a971565799f0e9ddf820ebbec173575e3732"
+  },
+  "scope": "Functional window/RTC/spectator/peer-close regression with dummy audio; concurrent native compilation, no performance acceptance claim; natural settlement and slow/disconnected send cancellation pending",
+  "x64": {
+    "scope": "Current x64 native command-line room entry, no keyboard/mouse automation; no nonzero-input correction was induced in these runs.",
+    "executableSha256": "a008473800026385c6a55e55feb8507e089874b2ffb8765309ad715b6dc504e3",
+    "sourceSha256": {
+      "ports/th14-mp/desktop/Main.cpp": "66d657e1ab7960a04f51339033a9a0f3b1e31bc2b98e5ad50310f0d56b3962a0",
+      "ports/th14-mp/desktop/Host.hpp": "23cba960df31077ccf917b214eef2499e8bdc546b9f9de01832f9fe872a8bf5b",
+      "ports/th14-mp/runtimes/th12/th12_web/cpp/sdl/Application.cpp": "edadcdd86cc4fe2e5dcd67239c6eb3a35fae6720af97ba571a5095e6bc66fbee",
+      "ports/th14-mp/runtimes/th12/th12_web/cpp/multiplayer/RoomTh14.hpp": "96f64f184b5f9a5a60eea969887b97832be7efd15f9657952f6912e2d26b7d64",
+      "ports/th14-mp/runtimes/th12/th12_web/cpp/multiplayer/RoomTh14.cpp": "66f5d2463840dad94f05298cee39640732cc1f6e4e03cbebe8d30a57ca5acc11",
+      "common/src/netplay/NativeStagePeerTransport.cpp": "20dac78269b4370e4962f1e417dba29ac419891adb50c7bf4f7e915d7049ec08",
+      "common/include/eagler/netplay/NativeStagePeerTransport.hpp": "634139bedb5f15cb75d8f570c1b58864002f77a274e0836fb4dcf629496daf9b",
+      "common/src/netplay/NativeRoomTransport.cpp": "84ae6b706fd8cbbeb6f5d6e518f5db427f5e757943272d9a96d011f0edd216e5",
+      "common/src/netplay/NativePeerTransport.cpp": "44065b179f7fe1b3afe79a55723d27c003dd3309f437c447b933187a8323bdaf",
+      "common/src/netplay/InputReplay.cpp": "5eb9b511fc7d21e4305abac8b67b3da4140bc618eb5a8a7d1c4a310b368c79b7"
+    },
+    "relaySourceSha256": {
+      "services/relay/src/account-chat-source.mjs": "c8c7add242d2f922d70a33480a20311ed7eb4eb132402a8be4d86f11d6f26588",
+      "services/relay/src/account-nickname-source.mjs": "20bd11a900858b5a5732af6f32a2c017d15a0464283a345214052ca1c5a0a253",
+      "services/relay/src/anonymous-api.mjs": "c6dfbe58f1b64172c74fe5e1500ad7a3437f59973ca37b6cdab7b3d74c6d1dbc",
+      "services/relay/src/listen-together.mjs": "f285656fa50e0981b226dbdd1d66a94a2f0eca80ec85b3add777d91dc2a38035",
+      "services/relay/src/nat4-candidates.mjs": "5a0102579c88e9f3e2528807689d231d7a4f36066a9f9c67abf1a8abcff0d552",
+      "services/relay/src/netease-playlist-server.mjs": "5b60a658b2219632296d99f17bc77184a6955c9c1bc16292cfce594cb3be828e",
+      "services/relay/src/netease-playlist.mjs": "607a3efc04d5c31336ae55d75cef28da32463043a6b2f70ef296ec6dca263a58",
+      "services/relay/src/netplay-relay.mjs": "b242c29c17a7584eba298d10c491e0c08bcc1d0a2a054d45bf247c7590d9d7ec",
+      "services/relay/src/nickname-policy.mjs": "3a9add9671b403689129f2db2cdb6073bb56cffb6cab106d1971e214a3c70f9c",
+      "services/relay/src/nickname-request-guard.mjs": "ca66d313ecaaf7b3b13100673445935756da6693d177c65d3714eeb63ea0e268",
+      "services/relay/src/nickname-review.mjs": "4051852eed00858b4bc8b21f13919ec03777c977192862cd1d9e4c38fd6a8b76",
+      "services/relay/src/nickname-service.mjs": "a940a0a99b0c9aed4af18ba4028f8a4583e8961cc2688263dd6691d43d3d657d",
+      "services/relay/src/nickname-worker.mjs": "fb67e842d86f96093ac0830682a9b3721efb011cb0de08ce5d792f220dfcbdb1",
+      "services/relay/src/pc98-spectator.mjs": "6b36d647cc7cbaad8cc9842466a4e009b70e0eed982c125aaea4ef2d29bacad3",
+      "services/relay/src/public-nicknames.mjs": "27762f9f26aeec9efacb50fe3146240a7f503976f73dbb12af8b3103ac29b12a",
+      "services/relay/src/public-status.mjs": "f1f979988b4e58980f218093aa448ff5d1a4ede6e6a2d37a0437e4d21cd62315",
+      "services/relay/src/relay-abuse-guard.mjs": "849ac3bb0ea87ce1bdc33830d52f57e1e754c80b49e6cd5fe48ffa3855e1cd6d",
+      "services/relay/src/relay-flow-control.mjs": "b6a5bb8fcbba3c44488ca5ff8acd7fcd4a51a3b1189dc10a945f960e39d85b56",
+      "services/relay/src/room-broadcast.mjs": "ffd0123d7a74701fa08ceaa999503e9058767dfc9346f635b7a85f0d5e671d57",
+      "services/relay/src/room-directory.mjs": "e0f54324cfaa8d471339127b954a9ad6bf2a3391f58b8d641fb0654f184aef57",
+      "services/relay/src/room-name-review.mjs": "433b6d73ddf10dcaada78d0a86cbdc4d9f966fa4ca7d5031678f7e27486cda02",
+      "services/relay/src/room-probe-policy.mjs": "4dd88ed0484041da25cd32dc885d8e9dfd4ef52729ce69114890af1354e74939",
+      "services/relay/src/rtc-startup.mjs": "767aef440989d5a4fd24aaf18eb5774c92f149c4ad106890dc161e0775ea2b7a",
+      "services/relay/src/spectator-frame.mjs": "b745d4f8ad6b3081e3ff94777647605489cd56c9623e2c207a1f343b02098da0",
+      "services/relay/src/spectator-replay.mjs": "03184362a41aee70bdb4422316651857c8ce779126c1b15fb418687257c4853c",
+      "services/relay/src/spectator-stages.mjs": "1b8ec0f93ee6f23f97b350978c6fa4870661a0cb113bca0d79f309d6f48793ef",
+      "services/relay/src/swarm-route-quality.mjs": "c4c95b7b775cc2a0a007c53176192f90d7fde4037cc6920914bad05df223efb0",
+      "services/relay/src/swarm-workers.mjs": "693a0ee44efda431033534a11cfb68fb53ea9ae74a57d90023fa346965c36676",
+      "services/relay/src/th09-room-stats.mjs": "daa1f23aca2863c0aea47f57f154006d320bef07f1b5a9a455388cf269ce7d26",
+      "services/relay/src/th09-round-outbox.mjs": "e5ebd680c81212c7d457b5b737218dae0c5943211e574150a61d72efa776c555",
+      "services/relay/src/th19-room-stats.mjs": "d3eb0bf3446b4e20a2292bcb67da5cc724bba996061c4400a6c833b3add0e949",
+      "services/relay/src/th19-spectator.mjs": "129558b6498cafbcd9e904c83e36cc191b2bc21509276f2db52ec69c818679f2",
+      "services/relay/src/turn-config.mjs": "d810a8873343b72789ab137352a6a971565799f0e9ddf820ebbec173575e3732",
+      "common/contracts/account-nickname-ticket.mjs": "0d623e1fc7f59d5aa562391830994f9e9beba6560337ef0782928f01c92fbf91",
+      "common/contracts/LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+      "common/contracts/multiplayer-quick-chat.d.mts": "17cd88582255a59e15f6dc1f345c6acc928f7209ea316457a9a09552399f9c5c",
+      "common/contracts/multiplayer-quick-chat.mjs": "7b3654a601d7b3581f86068d73adc62c082bc3e724bf9c09a3edbbef53df1d68",
+      "common/contracts/music-playback.d.mts": "5fd30b8cac85ca2fb81997681c929dc91b928d5d9522ff5e2e6aec7ec3c5b16b",
+      "common/contracts/music-playback.mjs": "07701fed1d56a85d2dd7d28dce975399d84c10e2f49cb7d899d0ba85b5ea72b8",
+      "common/contracts/netplay-timing.d.mts": "4c80903231b0b77d4752b6e828c63d4d8ef72d9f8eb182010d933f3b0cb4e4c5",
+      "common/contracts/netplay-timing.mjs": "fc1bb037076ef0376502b653fc208c40032323d5908f3fc38227473eb5ecf831",
+      "common/contracts/pc98-initial-stock.d.mts": "354aedbfa129d23d78e830b04b969b6b9c9e3dd8b555fda956d9d88852f93dc7",
+      "common/contracts/pc98-initial-stock.mjs": "0dd90df27ba9785db2545eb5d6a4b4a37b21cb35d6453f13ecfbc162e7d13fb7",
+      "common/contracts/product-catalog.d.mts": "61d242b962588250d5721cf83188bbe71d149f8862beaccf04cd12071a957978",
+      "common/contracts/product-catalog.mjs": "15861aa8c8a879cde0aaaffd1f51f6f1c1ea7e000a1c877d8a35b600caef798b",
+      "common/contracts/public-nickname.d.mts": "9df414396365b60252d3ba218273ada13146cbc7175940137d6eb905bafad94c",
+      "common/contracts/public-nickname.mjs": "e3ea46671b13ef9cd9a1dff3ee97ae2fa85dc9dd7732be71bf00b69ddc5b2500",
+      "common/contracts/README.md": "6bfdb2aebfa5a8c25ec64ec11252cc4609d2e114389c6a367e95d1c9db771c66",
+      "common/contracts/room-name.d.mts": "3408173d2dea8b0c057878566cb40f93eca4411769dd0d090f23b0bbf6f2f89b",
+      "common/contracts/room-name.mjs": "e1f4513fec214287fc7bc7fdeaf78c144b87e4ca830cb510454db34a374b387b",
+      "common/contracts/spectator-replay.mjs": "249822e56ebb6ad4dd0cc772053c79a9570aad262516af259e4bff3251c87806",
+      "common/contracts/th05-initial-stock.d.mts": "0147ab71a6c9c127958ac397d6d0a1e55af4d7d8c7ead7244c94d3e0fb35064a",
+      "common/contracts/th05-initial-stock.mjs": "690ee00ce5f5eb63deecaa6fbfd68e505450f56d5bd5656593481d3ca7db1cd3",
+      "common/contracts/th09-match-archive.mjs": "1987326f1aa0aebb0a838d8974248829e92cef8969d928ca1c3f62ea0db3d4c9",
+      "common/contracts/th09-replay-receipt.mjs": "06f418dea48aa14929156d2cb51dac3fa6932d5979ecf1e201278c698a0ac66d",
+      "common/contracts/th15-chapter-reward.d.mts": "0bbe25f84c3a8685769853340ae6f4116fd056b8183db87b8bc97bc9051ff657",
+      "common/contracts/th15-chapter-reward.mjs": "6f7f2960a5d72b00c5d26a96259712eeea43321a92f5ac3bae038d2017fe1450",
+      "common/contracts/th19-recording.mjs": "029e91f98cc1684258fbd664cdf10ed388a8882ca0c31d2d51c32da39dc99ef0",
+      "common/contracts/th19-versus-rules.d.mts": "43470f055044b1a3600a1d5cd1de9b844ed692fc87b96fd947df42d543072841",
+      "common/contracts/th19-versus-rules.mjs": "41f15f23d41d59491917f9d6acaec57ad666d93d2d9aeb1c35103920125553e8"
+    },
+    "driverSha256": {
+      "natural": "f7029ab3d190ef5f1812c0dee571ced47308b599f4f383214ed0c29be3da6692",
+      "activePeerExit": "6cfe35b5839f1772570090346a0ab9ab2c0ea73d8390d5309a7af229e2261206",
+      "consoleLauncher": "8b4e6d981dc18c96fe4e1ab6ad95cbb0a8bb10b4c536be0323ff9634e48e8d62",
+      "consoleQuit": "7a6b0b0cb0b09f4b23078b97fc31e76ec660391cbe113a070dc933977d90d3cb"
+    },
+    "naturalEnding": {
+      "mode": "natural",
+      "exeSha256": "a008473800026385c6a55e55feb8507e089874b2ffb8765309ad715b6dc504e3",
+      "session": 1,
+      "seed": 3301,
+      "route": "Local native WebRTC",
+      "input": "No interactive input; natural idle-player gameover",
+      "players": [
+        2040,
+        2040
+      ],
+      "viewerAtJoin": {
+        "version": 1,
+        "run": "s786644b45ccb1c56_ed76bab0",
+        "revision": 1,
+        "min": 0,
+        "position": 1183,
+        "received": 2064,
+        "edge": 1974,
+        "target": 1931,
+        "paused": false,
+        "seeking": true,
+        "following": false,
+        "ended": false,
+        "nodes": [
+          {
+            "id": 1,
+            "kind": "stage",
+            "frame": 0,
+            "stage": 1,
+            "bossSlots": 0
+          }
+        ]
+      },
+      "terminalView": {
+        "version": 1,
+        "run": "s786644b45ccb1c56_ed76bab0",
+        "revision": 4,
+        "min": 0,
+        "position": 2079,
+        "received": 2079,
+        "edge": 2079,
+        "target": 1931,
+        "paused": false,
+        "seeking": false,
+        "following": true,
+        "ended": true,
+        "nodes": [
+          {
+            "id": 1,
+            "kind": "stage",
+            "frame": 0,
+            "stage": 1,
+            "bossSlots": 0
+          }
+        ]
+      },
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "recordings": [
+        {
+          "seat": 0,
+          "bytes": 49976,
+          "frames": 2079,
+          "sha256": "8563b675bde6edec27fe76948d7cc464f2d2bc55ac200b58fa73479096edf40a"
+        },
+        {
+          "seat": 1,
+          "bytes": 49976,
+          "frames": 2079,
+          "sha256": "2639c6739c8eefa8472a3e4214b7ec4487981f0db071227676d2ea7d038f4071"
+        }
+      ],
+      "quitTrigger": "CTRL_C_EVENT in each process-owned hidden console, translated by SDL to SDL_EVENT_QUIT",
+      "noVsync": [
+        {
+          "name": "game-0",
+          "egl": "0",
+          "sdl": "0"
+        },
+        {
+          "name": "game-1",
+          "egl": "0",
+          "sdl": "0"
+        },
+        {
+          "name": "game-2",
+          "egl": "0",
+          "sdl": "0"
+        }
+      ]
+    },
+    "activePeerExit": {
+      "mode": "active-peer-exit",
+      "exeSha256": "a008473800026385c6a55e55feb8507e089874b2ffb8765309ad715b6dc504e3",
+      "session": 1,
+      "seed": 3301,
+      "route": "Local native WebRTC",
+      "playerFrontiersBeforeQuit": [
+        120,
+        120
+      ],
+      "hostReturnedToTitle": true,
+      "exitCodes": [
+        0,
+        0
+      ],
+      "recordings": [
+        {
+          "seat": 0,
+          "bytes": 3056,
+          "frames": 124,
+          "sha256": "076f598bcf3e33ff7b543ebe8a49759fbacffa2b685571829b2ebcc0f303a8b1"
+        },
+        {
+          "seat": 1,
+          "bytes": 3080,
+          "frames": 125,
+          "sha256": "5ac97871a08f0a8a1abaa04c84e24a53104a14c3d4360a78c397bbebeb4bd20c"
+        }
+      ],
+      "quitTrigger": "CTRL_C_EVENT in each process-owned hidden console, translated by SDL to SDL_EVENT_QUIT",
+      "noVsync": [
+        {
+          "name": "game-0",
+          "egl": "0",
+          "sdl": "0"
+        },
+        {
+          "name": "game-1",
+          "egl": "0",
+          "sdl": "0"
+        }
+      ]
+    },
+    "savedReplayVerification": {
+      "scope": "Native natural-ending archives differ only in recorded-player byte and their checksum word; metadata, chapters and all-seat input bytes match. Original archives are unchanged.",
+      "differentOffsets": [
+        21,
+        36,
+        37,
+        38,
+        39
+      ],
+      "canonicalIdentitySha256": "7166d36ac3c545a08290afd1293fb16161626e09175bb55d7972f6ef264e781c",
+      "canonicalIdentityFormat": "Full file with recorded-player byte set to zero and checksum word omitted as four zero bytes; used only for comparison, never loaded or written as a replay.",
+      "actualUnmodifiedReplayRuns": [
+        {
+          "seat": 0,
+          "exitCode": 0,
+          "executableSha256": "a008473800026385c6a55e55feb8507e089874b2ffb8765309ad715b6dc504e3",
+          "inputSha256": "8563b675bde6edec27fe76948d7cc464f2d2bc55ac200b58fa73479096edf40a",
+          "inputUnchanged": true,
+          "expectedFrames": 2079,
+          "markers": [
+            "EGL minimum swap interval: 0",
+            "SDL GL swap interval: 0",
+            "TH14_ROOM_REPLAY_END frames=2079 stage=1"
+          ]
+        },
+        {
+          "seat": 1,
+          "exitCode": 0,
+          "executableSha256": "a008473800026385c6a55e55feb8507e089874b2ffb8765309ad715b6dc504e3",
+          "inputSha256": "2639c6739c8eefa8472a3e4214b7ec4487981f0db071227676d2ea7d038f4071",
+          "inputUnchanged": true,
+          "expectedFrames": 2079,
+          "markers": [
+            "EGL minimum swap interval: 0",
+            "SDL GL swap interval: 0",
+            "TH14_ROOM_REPLAY_END frames=2079 stage=1"
+          ]
+        }
+      ],
+      "liveAndOfflineScoreComparison": {
+        "scope": "Active gameplay stage, room cursor and displayed shared score in the native natural-ending room and both unmodified saved-input replays",
+        "cursors": 2077,
+        "allFourEqual": true,
+        "traceSha256": "d94c3fb869eb7801d0a439b3ea99b3293b25697f7d58e6b66fd0bef81aa6997d",
+        "csvSha256": [
+          "7e6244e4efda2c5817f6304f34815816c3134f5812bbd3f45d1dc384395a37d9",
+          "1f4684adf8600f7d030e145cbbb8a238de890ba10c6e47b394b408239b910c3c",
+          "1315f91a6bc111206b23adb0bcad6de633f59d289e6851cfe8fe0637e012e117",
+          "03d6941e9627ccbb9c1fb69b683b689293a5c0f2d0cab1e4218fbfb8a698361c"
+        ]
+      }
+    },
+    "naturalEndingFrameTiming": {
+      "0": {
+        "activeSamples": 2077,
+        "otherSamples": 209,
+        "slowSamples": 0,
+        "maxConsecutiveSlow": 0,
+        "work": {
+          "p95Ms": 2.1343,
+          "p99Ms": 2.7625,
+          "maxMs": 10.3965
+        },
+        "updateDraw": {
+          "p95Ms": 1.3602,
+          "p99Ms": 1.8821,
+          "maxMs": 10.043
+        },
+        "present": {
+          "p95Ms": 0.5232,
+          "p99Ms": 0.8565,
+          "maxMs": 4.1439
+        },
+        "audio": {
+          "p95Ms": 0.5653,
+          "p99Ms": 0.9239,
+          "maxMs": 1.2744
+        },
+        "slowRows": [],
+        "csvSha256": "7e6244e4efda2c5817f6304f34815816c3134f5812bbd3f45d1dc384395a37d9"
+      },
+      "1": {
+        "activeSamples": 2077,
+        "otherSamples": 247,
+        "slowSamples": 0,
+        "maxConsecutiveSlow": 0,
+        "work": {
+          "p95Ms": 1.9698,
+          "p99Ms": 2.5326,
+          "maxMs": 8.7051
+        },
+        "updateDraw": {
+          "p95Ms": 1.2453,
+          "p99Ms": 1.7326,
+          "maxMs": 6.5836
+        },
+        "present": {
+          "p95Ms": 0.4876,
+          "p99Ms": 0.8236,
+          "maxMs": 7.446
+        },
+        "audio": {
+          "p95Ms": 0.56,
+          "p99Ms": 0.9189,
+          "maxMs": 1.1987
+        },
+        "slowRows": [],
+        "csvSha256": "1f4684adf8600f7d030e145cbbb8a238de890ba10c6e47b394b408239b910c3c"
+      },
+      "2": {
+        "activeSamples": 147,
+        "otherSamples": 95,
+        "slowSamples": 0,
+        "maxConsecutiveSlow": 0,
+        "work": {
+          "p95Ms": 1.544,
+          "p99Ms": 2.4086,
+          "maxMs": 2.4249
+        },
+        "updateDraw": {
+          "p95Ms": 0.9457,
+          "p99Ms": 1.0864,
+          "maxMs": 1.126
+        },
+        "present": {
+          "p95Ms": 0.4708,
+          "p99Ms": 0.8176,
+          "maxMs": 0.9808
+        },
+        "audio": {
+          "p95Ms": 0.6103,
+          "p99Ms": 1.0541,
+          "maxMs": 1.0759
+        },
+        "slowRows": [],
+        "csvSha256": "5c73435aba9bdefd26573f74486334036edc1cd7eedd6c1eb6cba15759070590"
+      }
+    },
+    "input": "Two idle native players; NPC gameplay until natural gameover. This does not cover interactive native rollback corrections or heavier later stages.",
+    "initialIdleQuitObservation": {
+      "scope": "Earlier run used an incorrect auto-title expectation. After over 100 seconds on results, viewer quit returned zero, but two player console-quit requests did not finish within the diagnostic 12-second wait and were stopped by the fixture.",
+      "productCause": "Confirmed bounded RTC receive-queue shutdown deadlock; fixed and retested in native-peer-close-validation.json.",
+      "naturalFrames": 2079,
+      "playerDiagnosticWaitSeconds": 12,
+      "viewerExitCode": 0,
+      "playerNormalExitProven": false
+    },
+    "remaining": [
+      "Longer and heavier paced gameplay with the native network sender",
+      "Other native titles and device backends"
+    ],
+    "afterRtcCloseFix": {
+      "evidence": "native-peer-close-validation.json",
+      "naturalEnding": {
+        "mode": "natural",
+        "exeSha256": "9cc5b2cf460ad21972f74216267ccc8510e77ea1621ce4ae4f76d811ee7a6a03",
+        "session": 1,
+        "seed": 3301,
+        "route": "Local native WebRTC",
+        "input": "No interactive input; natural idle-player gameover",
+        "players": [
+          2040,
+          2040
+        ],
+        "viewerAtJoin": {
+          "version": 1,
+          "run": "s7eab438a7d768033_ab9651be",
+          "revision": 1,
+          "min": 0,
+          "position": 1247,
+          "received": 2017,
+          "edge": 1927,
+          "target": 1882,
+          "paused": false,
+          "seeking": true,
+          "following": false,
+          "ended": false,
+          "nodes": [
+            {
+              "id": 1,
+              "kind": "stage",
+              "frame": 0,
+              "stage": 1,
+              "bossSlots": 0
+            }
+          ]
+        },
+        "terminalView": {
+          "version": 1,
+          "run": "s7eab438a7d768033_ab9651be",
+          "revision": 5,
+          "min": 0,
+          "position": 2079,
+          "received": 2079,
+          "edge": 2079,
+          "target": 1882,
+          "paused": false,
+          "seeking": false,
+          "following": true,
+          "ended": true,
+          "nodes": [
+            {
+              "id": 1,
+              "kind": "stage",
+              "frame": 0,
+              "stage": 1,
+              "bossSlots": 0
+            }
+          ]
+        },
+        "exitCodes": [
+          0,
+          0,
+          0
+        ],
+        "recordings": [
+          {
+            "seat": 0,
+            "bytes": 49976,
+            "frames": 2079,
+            "sha256": "39e718ed0831c16dce7073e7f9b06f1ba6be2a3e98a00e49c2fd3391ad01f351"
+          },
+          {
+            "seat": 1,
+            "bytes": 49976,
+            "frames": 2079,
+            "sha256": "7177dd4974200fe1d17977aa6c5b6d94e68820b93c92b5b732691da0c3df3805"
+          }
+        ],
+        "quitTrigger": "CTRL_C_EVENT in each process-owned hidden console, translated by SDL to SDL_EVENT_QUIT",
+        "noVsync": [
+          {
+            "name": "game-0",
+            "egl": "0",
+            "sdl": "0"
+          },
+          {
+            "name": "game-1",
+            "egl": "0",
+            "sdl": "0"
+          },
+          {
+            "name": "game-2",
+            "egl": "0",
+            "sdl": "0"
+          }
+        ],
+        "quitMilliseconds": {
+          "game-0": 356.635300000009,
+          "game-1": 398.7057000000059,
+          "game-2": 560.2799999999988
+        }
+      },
+      "activePeerExit": {
+        "mode": "active-peer-exit",
+        "exeSha256": "9cc5b2cf460ad21972f74216267ccc8510e77ea1621ce4ae4f76d811ee7a6a03",
+        "session": 1,
+        "seed": 3301,
+        "route": "Local native WebRTC",
+        "playerFrontiersBeforeQuit": [
+          120,
+          120
+        ],
+        "hostReturnedToTitle": true,
+        "exitCodes": [
+          0,
+          0
+        ],
+        "recordings": [
+          {
+            "seat": 0,
+            "bytes": 3056,
+            "frames": 124,
+            "sha256": "3b575f09f5aca06310bc7b338c22655e299af4c94ab0033fcf978d1c6b75a4c7"
+          },
+          {
+            "seat": 1,
+            "bytes": 3080,
+            "frames": 125,
+            "sha256": "5d3d5f9dbd847b6968fa8125016ba7bf3476de3da40b5f0515ca541dda8bd498"
+          }
+        ],
+        "quitTrigger": "CTRL_C_EVENT in each process-owned hidden console, translated by SDL to SDL_EVENT_QUIT",
+        "noVsync": [
+          {
+            "name": "game-0",
+            "egl": "0",
+            "sdl": "0"
+          },
+          {
+            "name": "game-1",
+            "egl": "0",
+            "sdl": "0"
+          }
+        ],
+        "quitMilliseconds": {
+          "game-0": 375.9544999999998,
+          "game-1": 325.3839000000007
+        }
+      },
+      "idleResults": {
+        "mode": "idle-results",
+        "idleSeconds": 110,
+        "exeSha256": "9cc5b2cf460ad21972f74216267ccc8510e77ea1621ce4ae4f76d811ee7a6a03",
+        "session": 1,
+        "seed": 3301,
+        "route": "Local native WebRTC",
+        "input": "No interactive input; natural idle-player gameover",
+        "players": [
+          2040,
+          2040
+        ],
+        "viewerAtJoin": {
+          "version": 1,
+          "run": "s156aa4248325bed9_ab9651be",
+          "revision": 1,
+          "min": 0,
+          "position": 841,
+          "received": 2079,
+          "edge": 2079,
+          "target": 2079,
+          "paused": false,
+          "seeking": true,
+          "following": false,
+          "ended": true,
+          "nodes": [
+            {
+              "id": 1,
+              "kind": "stage",
+              "frame": 0,
+              "stage": 1,
+              "bossSlots": 0
+            }
+          ]
+        },
+        "terminalView": {
+          "version": 1,
+          "run": "s156aa4248325bed9_ab9651be",
+          "revision": 2,
+          "min": 0,
+          "position": 2079,
+          "received": 2079,
+          "edge": 2079,
+          "target": 2079,
+          "paused": false,
+          "seeking": false,
+          "following": true,
+          "ended": true,
+          "nodes": [
+            {
+              "id": 1,
+              "kind": "stage",
+              "frame": 0,
+              "stage": 1,
+              "bossSlots": 0
+            }
+          ]
+        },
+        "exitCodes": [
+          0,
+          0,
+          0
+        ],
+        "recordings": [
+          {
+            "seat": 0,
+            "bytes": 49976,
+            "frames": 2079,
+            "sha256": "39e718ed0831c16dce7073e7f9b06f1ba6be2a3e98a00e49c2fd3391ad01f351"
+          },
+          {
+            "seat": 1,
+            "bytes": 49976,
+            "frames": 2079,
+            "sha256": "7177dd4974200fe1d17977aa6c5b6d94e68820b93c92b5b732691da0c3df3805"
+          }
+        ],
+        "quitTrigger": "CTRL_C_EVENT in each process-owned hidden console, translated by SDL to SDL_EVENT_QUIT",
+        "noVsync": [
+          {
+            "name": "game-0",
+            "egl": "0",
+            "sdl": "0"
+          },
+          {
+            "name": "game-1",
+            "egl": "0",
+            "sdl": "0"
+          },
+          {
+            "name": "game-2",
+            "egl": "0",
+            "sdl": "0"
+          }
+        ],
+        "quitMilliseconds": {
+          "game-0": 409.8323000000091,
+          "game-1": 384.9935000000114,
+          "game-2": 368.71020000000135
+        }
+      }
+    },
+    "interactiveValidation": {
+      "receipt": "native-interactive-validation.json",
+      "scope": "Production game objects relinked with an SDL virtual-device adapter; original production executable separately replayed both saved recordings.",
+      "confirmedStates": 2381,
+      "allEightWordsEqual": true,
+      "observedCombatCorrections": 122,
+      "allThreeExitCodes": 0
+    }
+  }
+}

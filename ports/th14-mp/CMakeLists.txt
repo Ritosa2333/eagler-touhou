@@ -1,0 +1,96 @@
+cmake_minimum_required(VERSION 3.27)
+project(th14_mp_desktop LANGUAGES C CXX)
+
+if(EMSCRIPTEN)
+    message(FATAL_ERROR "Use the existing Web runtime build script.")
+endif()
+
+include("../../common/cmake/NativeCompiler.cmake")
+include(CTest)
+option(EAGLER_BUILD_SDL_HOST "Build the native SDL desktop application" ON)
+
+find_package(Threads REQUIRED)
+
+set(runtime runtimes/th12)
+set(cpp "${runtime}/th12_web/cpp")
+file(GLOB game_sources CONFIGURE_DEPENDS "${cpp}/game/*.cpp")
+add_library(th14mp_runtime STATIC ${game_sources}
+    "${cpp}/multiplayer/BattleImageTh14.cpp" "${cpp}/multiplayer/RoomSetupTh14.cpp")
+target_compile_definitions(th14mp_runtime PUBLIC
+    PORT_TITLE=14 TH14_MULTIPLAYER=1 TH_NATIVE_PLATFORM=1 TH_ENABLE_THCRAP=1
+    TH14_CPP_BOOT_WORKER=1 TH14_CPP_STAGE_WORKER=1 TH14_CPP_STAGE_DECODE=1 TH14_CPP_STAGE_RESOURCE_HANDSHAKE=1
+    NOMINMAX WIN32_LEAN_AND_MEAN)
+target_include_directories(th14mp_runtime PUBLIC "${cpp}" "${cpp}/multiplayer" "../../common/include")
+target_link_libraries(th14mp_runtime PUBLIC Threads::Threads)
+eagler_configure_native_compiler(th14mp_runtime)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang" AND NOT MSVC)
+    target_compile_options(th14mp_runtime PUBLIC -fsigned-char)
+elseif(MSVC)
+    target_compile_options(th14mp_runtime PUBLIC "/FI${CMAKE_CURRENT_SOURCE_DIR}/${cpp}/game/MsvcCompat.hpp")
+endif()
+
+if(EAGLER_BUILD_SDL_HOST)
+    find_package(SDL3 3.2 CONFIG REQUIRED)
+    find_package(SDL3_ttf CONFIG REQUIRED)
+    include("../../common/cmake/NativeGles.cmake")
+    include("../../common/cmake/NativeRuntime.cmake")
+
+    set(TH14_LIBDATACHANNEL_SOURCE "" CACHE PATH "Optional libdatachannel source with dependencies")
+    include("${CMAKE_CURRENT_SOURCE_DIR}/../../common/cmake/NativeRoomDependencies.cmake")
+    eagler_add_native_room_dependencies("${CMAKE_CURRENT_SOURCE_DIR}/../../common" "${TH14_LIBDATACHANNEL_SOURCE}")
+else()
+    add_subdirectory("../../common" eagler-common EXCLUDE_FROM_ALL)
+endif()
+target_link_libraries(th14mp_runtime PUBLIC eagler::session_channel eagler::input_replay)
+
+if(EAGLER_BUILD_SDL_HOST)
+    file(GLOB platform_sources CONFIGURE_DEPENDS "${cpp}/sdl/*.cpp")
+    add_executable(th14-mp desktop/Main.cpp "${runtime}/portable/sdl/Renderer.cpp"
+        "${cpp}/multiplayer/RoomTh14.cpp" ${platform_sources})
+    target_compile_definitions(th14-mp PRIVATE TH14_NATIVE_ROOM=1)
+    target_link_libraries(th14-mp PRIVATE th14mp_runtime SDL3::SDL3 SDL3_ttf::SDL3_ttf
+        eagler::native_peer_transport nlohmann_json::nlohmann_json)
+    if(WIN32)
+        target_link_libraries(th14-mp PRIVATE psapi)
+    endif()
+    eagler_link_native_gles(th14-mp TH14_GLES)
+    eagler_configure_native_compiler(th14-mp)
+    eagler_configure_native_identity(th14-mp desktop/Main.cpp th14mp)
+    eagler_install_native_runtime(th14-mp)
+endif()
+
+if(BUILD_TESTING)
+    add_executable(th14-script-references ../th14/tests/native/script-reference-test.cpp)
+    target_link_libraries(th14-script-references PRIVATE th14mp_runtime)
+    eagler_configure_native_compiler(th14-script-references)
+    if(MSVC)
+        target_compile_options(th14-script-references PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(th14-script-references PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME th14.script-references COMMAND th14-script-references)
+
+    add_executable(th14-room-description tests/native/room-description-test.cpp)
+    target_link_libraries(th14-room-description PRIVATE th14mp_runtime)
+    eagler_configure_native_compiler(th14-room-description)
+    add_test(NAME th14.room-description COMMAND th14-room-description)
+
+    add_executable(th14-beam-rules tests/native/beam-rules-test.cpp)
+    target_link_libraries(th14-beam-rules PRIVATE th14mp_runtime)
+    eagler_configure_native_compiler(th14-beam-rules)
+    add_test(NAME th14.beam-rules COMMAND th14-beam-rules)
+
+    if(EAGLER_BUILD_SDL_HOST)
+        add_executable(th14-music-prepare ../th14/tests/native/music-prepare-test.cpp)
+        target_include_directories(th14-music-prepare PRIVATE "${cpp}" "${runtime}/portable/sdl")
+        target_compile_definitions(th14-music-prepare PRIVATE PORT_TITLE=14 TH_NATIVE_PLATFORM=1)
+        target_link_libraries(th14-music-prepare PRIVATE SDL3::SDL3)
+        eagler_configure_native_compiler(th14-music-prepare)
+        add_test(NAME th14.music-prepare COMMAND th14-music-prepare)
+        set_tests_properties(th14.music-prepare PROPERTIES TIMEOUT 30)
+        if(WIN32)
+            set_property(TEST th14.music-prepare APPEND PROPERTY ENVIRONMENT_MODIFICATION
+                "PATH=path_list_prepend:$<TARGET_FILE_DIR:SDL3::SDL3>")
+        endif()
+    endif()
+endif()

@@ -27,8 +27,8 @@ assert(app.includes('bool interpolation_ready()'),'screen/freeze whitelist missi
 assert(app.includes('presentation_fps')&&app.includes('frame_statistics.label(shown)'),'the readout must follow presented frames, not logic ticks');
 assert(app.includes('th11::browser::ThpracUi::simulation_interval'),'thprac custom speed must disable interpolation');
 
-const loopStart=app.indexOf('void th11_loop_start(){');
-const loopEnd=app.indexOf('void th11_touch_stick');
+const loopStart=app.indexOf('static bool display_frame(double time){');
+const loopEnd=app.indexOf('void th11_loop_start(){');
 assert(loopStart>0&&loopEnd>loopStart,'loop body not found');
 const loop=app.slice(loopStart,loopEnd);
 const drawStart=loop.indexOf('presentation_draw');

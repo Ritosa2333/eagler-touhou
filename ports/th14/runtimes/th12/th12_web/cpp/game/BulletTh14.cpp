@@ -137,7 +137,7 @@ i32 start_transforms(BulletState& b,BulletEnvironment& e)noexcept{
             EnemySpawn value{};value.position=b.position;value.health=10000;
             value.integers[0]=t.p;value.integers[1]=t.q;value.integers[2]=t.r;value.integers[3]=t.s;
             value.floats[0]=t.a;value.floats[1]=t.b;value.floats[2]=t.c;value.floats[3]=t.d;
-            if(!e.th14_spawn_enemy(reinterpret_cast<const char*>(uintptr_t(t.script)),value))return -2;break;
+            if(!e.th14_spawn_enemy(t.script,value))return -2;break;
         }
         // 419030 overrides the appearance's draw group.
         case 0x2000000:b.draw_group=t.p;break;

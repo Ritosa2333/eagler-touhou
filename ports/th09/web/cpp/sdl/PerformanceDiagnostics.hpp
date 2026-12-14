@@ -1,21 +1,34 @@
 #pragma once
 
-// Opt-in, main-thread diagnostics for the TH09 development harness. These
-// counters are neither game state nor rollback state. Release builds compile
-// every call site away and expose no performance-control entry points.
-#if TH09_DEVELOPMENT_HARNESS
+// Opt-in, main-thread diagnostics for th09 development builds. These
+// counters are neither game state nor rollback state. Builds with diagnostics
+// disabled compile every call site away.
+#if TH09_DEVELOPMENT_HARNESS || TH09_NATIVE_PERFORMANCE
 #include <array>
 #include <cstdint>
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#else
+#include <SDL3/SDL_timer.h>
+#endif
 
 namespace th09::sdl::performance {
+
+inline double now(){
+#ifdef __EMSCRIPTEN__
+    return emscripten_get_now();
+#else
+    return double(SDL_GetTicksNS())/1'000'000.;
+#endif
+}
 enum class Phase : unsigned {
     GameOpen, PrepareLoading, PlatformInit, GraphicsInit, FontInit, FontWarm,
     AudioInit, TitleInit, StartMatch, FrameCallback, GameTick, RollbackTick,
     NetworkPump, InputCapture, Checkpoint, Restore, TickInputs, Update,
     SemanticDraw, Present, WarmResources, ConfirmedPublish, AudioUpdate,
     AudioPump, AudioMix, AudioPut, MusicSelect, GpuSubmit, GpuDirect,
-    GpuCommit, TextureUpload, TextRender, Count
+    GpuCommit, TextureUpload, TextRender, FontRaster, TextResample,
+    GpuFlush, GpuBlit, Overlay, WindowSwap, Count
 };
 enum class Counter : unsigned {
     ForwardTicks, ReplayTicks, SpeculativeTicks, RestoredCheckpoints,
@@ -29,11 +42,19 @@ enum class Counter : unsigned {
 enum class Gauge : unsigned { QueueFramesBefore, QueueFramesAfterEstimate, LastPumpChunks, Count };
 constexpr unsigned headerSize=6,phaseCount=unsigned(Phase::Count),counterCount=unsigned(Counter::Count),gaugeCount=unsigned(Gauge::Count);
 constexpr unsigned counterOffset=headerSize+3*phaseCount,gaugeOffset=counterOffset+counterCount;
-inline std::array<double,gaugeOffset+gaugeCount> values{};
-inline bool enabled=false;
-inline std::uint32_t epoch=0;
 class Scope;
-inline Scope* active=nullptr;
+// Native device callbacks have a separate disabled counter set. Enabling the
+// calling game thread never shares scope pointers or values with the mixer.
+#ifdef __EMSCRIPTEN__
+#define TH09_PERF_STORAGE
+#else
+#define TH09_PERF_STORAGE thread_local
+#endif
+inline TH09_PERF_STORAGE std::array<double,gaugeOffset+gaugeCount> values{};
+inline TH09_PERF_STORAGE bool enabled=false;
+inline TH09_PERF_STORAGE std::uint32_t epoch=0;
+inline TH09_PERF_STORAGE Scope* active=nullptr;
+#undef TH09_PERF_STORAGE
 
 // Count, inclusive elapsed ms, exclusive elapsed ms for each completed scope.
 // Exclusive subtracts only measured direct children. Uninstrumented work and
@@ -48,7 +69,7 @@ class Scope final {
 public:
     explicit Scope(Phase phase):offset(headerSize+3*unsigned(phase)),generation(epoch),running(enabled){
         if(!running)return;
-        parent=active;active=this;began=emscripten_get_now();
+        parent=active;active=this;began=now();
     }
     ~Scope(){stop();}
     Scope(const Scope&)=delete;Scope& operator=(const Scope&)=delete;
@@ -56,7 +77,7 @@ public:
     // before onGameFrame so the JS observer sees the completed callback.
     void stop(){
         if(!running)return;
-        const double elapsed=emscripten_get_now()-began;
+        const double elapsed=now()-began;
         const double own=elapsed-children;
         if(generation==epoch){
             // Suppress only sub-nanosecond subtraction residue. A larger
@@ -83,7 +104,7 @@ inline void reset(){
 inline constexpr char schema[]=R"json({
 "version":1,
 "header":["version","enabled","epoch","phaseCount","counterCount","gaugeCount"],
-"phases":["gameOpen","prepareLoading","platformInit","graphicsInit","fontInit","fontWarm","audioInit","titleInit","startMatch","frameCallback","gameTick","rollbackTick","networkPump","inputCapture","checkpoint","restore","tickInputs","update","semanticDraw","present","warmResources","confirmedPublish","audioUpdate","audioPump","audioMix","audioPut","musicSelect","gpuSubmit","gpuDirect","gpuCommit","textureUpload","textRender"],
+"phases":["gameOpen","prepareLoading","platformInit","graphicsInit","fontInit","fontWarm","audioInit","titleInit","startMatch","frameCallback","gameTick","rollbackTick","networkPump","inputCapture","checkpoint","restore","tickInputs","update","semanticDraw","present","warmResources","confirmedPublish","audioUpdate","audioPump","audioMix","audioPut","musicSelect","gpuSubmit","gpuDirect","gpuCommit","textureUpload","textRender","fontRaster","textResample","gpuFlush","gpuBlit","overlay","windowSwap"],
 "counters":["forwardTicks","replayTicks","speculativeTicks","restoredCheckpoints","sealedCheckpoints","publishedFrames","publishedCommands","publishedSfx","publishedMusic","publishedOtherAudio","pumpReadyCalls","pumpRefillCalls","pcmChunks","pcmFramesRead","pcmFramesQueued","audioReadErrors","audioPutErrors","queueEmptyCalls","musicDecoderOpens","musicSameTrackRestarts","gpuQueuedBatches","gpuDirectBatches","textureCreates","textureUploads","sfxDecoderOpens","programCompiles","readbacks","textureUploadBytes","timingErrors"],
 "gauges":["queueFramesBefore","queueFramesAfterEstimate","lastPumpChunks"],
 "phaseFields":["calls","inclusiveMs","exclusiveMs"],

@@ -2,7 +2,7 @@
 namespace th08 {
 AnmVm* StageRuntime::moon(){requests.push_back({StageRequest::Moon,{}});return &moon_vm;}
 void StageRuntime::move_effects(const Vec3& offset){requests.push_back({StageRequest::MoveEffects,offset});}
-void StageRuntime::sparkle(const Vec3& position){requests.push_back({StageRequest::Sparkle,position});}
+void StageRuntime::sparkle(const Vec3& position,bool visible){if(visible)requests.push_back({StageRequest::Sparkle,position});}
 void StageRuntime::reset(){
     loaded=false;script.release();state=BackgroundState{};context=BackgroundContext{};
     moon_vm=AnmVm{};requests.clear();executor.invalid=false;script.invalid=false;

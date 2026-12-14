@@ -76,6 +76,7 @@ struct Enemy {
     void initialize(EclProgram& program,const char* subroutine,const float* rate,void* type_table) noexcept;
     void shutdown(EnemyManager& manager,EnemyManagerEnvironment& environment);
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(Enemy)==0x2518);
 static_assert(offsetof(Enemy,state)==0x103c);
 static_assert(offsetof(EnemyState,integer_variables)==0xfc);
@@ -91,4 +92,5 @@ static_assert(offsetof(EnemyState,health)==0x13c0);
 static_assert(offsetof(EnemyState,flags)==0x1444);
 static_assert(offsetof(EnemyState,interrupts)==0x1458);
 static_assert(offsetof(EnemyState,script_owner)==0x14d8);
+#endif
 }

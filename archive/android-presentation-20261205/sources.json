@@ -1,0 +1,43 @@
+{
+  "date": "2026-12-05",
+  "scope": "source-documentation-and-device-startup",
+  "deviceValidation": {
+    "scope": "startup-and-image-only",
+    "deviceModel": "TYH212U",
+    "androidApi": 30,
+    "architecture": "arm64-v8a",
+    "game": "th10",
+    "mode": "normal",
+    "gameProcessObserved": true,
+    "gameDataSha256": "1fb1d0ffe34115f563f5feb43755c0feee2315b0ac2b32e2f9e84c81e9433bea",
+    "screenshotSha256": "63bc1ac942359aa3045594487005e3f5d2ef91c1ca3aba886fbb57c68daf5bb0",
+    "arguments": [
+      "--no-music",
+      "--no-thprac"
+    ],
+    "stoppedByHarness": true,
+    "completeReplay": "pending",
+    "frameTimes": "pending",
+    "inputToDisplayLatency": "pending",
+    "cleanExit": "pending"
+  },
+  "sources": [
+    {
+      "revision": "android-10.0.0_r1",
+      "url": "https://android.googlesource.com/platform/frameworks/native/+/android-10.0.0_r1/libs/gui/Surface.cpp?format=TEXT",
+      "sha256DecodedUtf8": "e7da53d4101625eaa1bd14b3e14cdc9431f56ef0bc86b6c0a1634d5963e66d32",
+      "finding": "Surface::setSwapInterval requests setAsyncMode when zero-interval state changes"
+    },
+    {
+      "revision": "android-16.0.0_r1",
+      "url": "https://android.googlesource.com/platform/frameworks/native/+/android-16.0.0_r1/libs/gui/Surface.cpp?format=TEXT",
+      "sha256DecodedUtf8": "2627b1fcdde3a8afaee3b2ca47b6361b32364c754f6210f91b75cb0e193732f7",
+      "finding": "Surface::setSwapInterval requests setAsyncMode when zero-interval state changes"
+    },
+    {
+      "revision": "f87239e71e42da91ca317a12eefb82cfbf3393eb",
+      "url": "https://github.com/libsdl-org/SDL/blob/f87239e71e42da91ca317a12eefb82cfbf3393eb/src/video/SDL_egl.c",
+      "finding": "SDL EGL sets zero at context creation, forwards interval to EGL, and caches the requested interval"
+    }
+  ]
+}

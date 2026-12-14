@@ -1,0 +1,1633 @@
+{
+  "sourceBase": "8002fd7be486adfda2c14c744082bca06f676e59",
+  "originMainAtValidation": "b4c4546bf0917a09c5f54e2f19ac48ea1ad7dc7b",
+  "platform": "Windows x86",
+  "renderer": "Local ANGLE D3D11 on Intel UHD, 640x480",
+  "angleSha256": {
+    "libEGL.dll": "7762eac42c44c00b05caa8ec1db621498ffe74dd454716f30e65153aa8b6ae53",
+    "libGLESv2.dll": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0"
+  },
+  "audioDevice": "SDL dummy",
+  "frameBudgetNs": 16670000,
+  "pacing": {
+    "pacedHz": 60,
+    "swapInterval": 0,
+    "frameTimeMeasure": "main-loop work"
+  },
+  "singlePlayer": {
+    "candidateSha256": "7e7419bf618bcc562b144522d98bbdf8e5ac890c87422e7aa18e96325a6262d9",
+    "demo2Paced": {
+      "input": "demo2.rpy",
+      "inputSha256": "158045b68171cafa4ba63e6fc4edd6a8a8a2f9529cc21c0a1f17d216a399fb9e",
+      "swapInterval": 0,
+      "exitCode": 0,
+      "finalStage": 1,
+      "finalCursor": 6268,
+      "score": 7760130,
+      "gameplay": {
+        "activeFrames": 6268,
+        "atOrOverBudget": 0,
+        "p95Ms": 1.6869,
+        "p99Ms": 2.9524,
+        "maxMs": 16.0685,
+        "worstFrame": {
+          "stage": 1,
+          "frame": 2,
+          "updateDrawMs": 15.9761,
+          "presentMs": 0.0906,
+          "audioMs": 0.0004
+        },
+        "longestOverBudget": 0,
+        "consecutiveOverBudget": [],
+        "dominantPhaseAtOrOverBudget": {
+          "update_draw_ns": 0,
+          "present_ns": 0,
+          "audio_ns": 0,
+          "other_ns": 0
+        },
+        "replaySpanSeconds": 104.45,
+        "replayFramesPerSecond": 60.0
+      }
+    },
+    "extraUncapped": {
+      "input": "th15_ud03e2.rpy",
+      "inputSha256": "f8479634a1112f2a842adb7aab65135ea5a21f8c76f775e744df056728e4714e",
+      "swapInterval": 0,
+      "exitCode": 0,
+      "finalStage": 7,
+      "finalCursor": 58738,
+      "score": 551563640,
+      "gameplay": {
+        "activeFrames": 56972,
+        "atOrOverBudget": 4,
+        "p95Ms": 3.643,
+        "p99Ms": 4.3496,
+        "maxMs": 19.545,
+        "worstFrame": {
+          "stage": 7,
+          "frame": 3095,
+          "updateDrawMs": 19.4429,
+          "presentMs": 0.1007,
+          "audioMs": 0.0004
+        },
+        "longestOverBudget": 1,
+        "consecutiveOverBudget": [],
+        "dominantPhaseAtOrOverBudget": {
+          "update_draw_ns": 4,
+          "present_ns": 0,
+          "audio_ns": 0,
+          "other_ns": 0
+        },
+        "replaySpanSeconds": 98.716,
+        "replayFramesPerSecond": 588.368
+      }
+    },
+    "extraPaced": {
+      "input": "th15_ud03e2.rpy",
+      "inputSha256": "f8479634a1112f2a842adb7aab65135ea5a21f8c76f775e744df056728e4714e",
+      "swapInterval": 0,
+      "exitCode": 0,
+      "finalStage": 7,
+      "finalCursor": 58738,
+      "score": 551563640,
+      "gameplay": {
+        "activeFrames": 56972,
+        "atOrOverBudget": 9,
+        "p95Ms": 2.1759,
+        "p99Ms": 3.268,
+        "maxMs": 26.3712,
+        "worstFrame": {
+          "stage": 7,
+          "frame": 28015,
+          "updateDrawMs": 26.266,
+          "presentMs": 0.1032,
+          "audioMs": 0.0004
+        },
+        "longestOverBudget": 2,
+        "consecutiveOverBudget": [
+          {
+            "stage": 7,
+            "firstFrame": 28075,
+            "lastFrame": 28076,
+            "samples": 2
+          }
+        ],
+        "dominantPhaseAtOrOverBudget": {
+          "update_draw_ns": 9,
+          "present_ns": 0,
+          "audio_ns": 0,
+          "other_ns": 0
+        },
+        "replaySpanSeconds": 968.017,
+        "replayFramesPerSecond": 60.0
+      }
+    },
+    "identicalActiveStageCursorAndScore": 56972,
+    "extraPacedPreviouslySlowWindows": {
+      "chapter63Window": {
+        "firstCursor": 25000,
+        "lastCursor": 25400,
+        "priorAtOrOverBudget": 25,
+        "priorLongestOverBudget": 13,
+        "activeFrames": 401,
+        "atOrOverBudget": 0,
+        "p95Ms": 5.257,
+        "p99Ms": 7.4658,
+        "maxMs": 10.8348,
+        "worstFrame": {
+          "stage": 7,
+          "frame": 25208,
+          "updateDrawMs": 10.7355,
+          "presentMs": 0.0978,
+          "audioMs": 0.0004
+        },
+        "longestOverBudget": 0,
+        "consecutiveOverBudget": [],
+        "dominantPhaseAtOrOverBudget": {
+          "update_draw_ns": 0,
+          "present_ns": 0,
+          "audio_ns": 0,
+          "other_ns": 0
+        },
+        "replaySpanSeconds": 6.667,
+        "replayFramesPerSecond": 60.0
+      },
+      "chapter67Window": {
+        "firstCursor": 38680,
+        "lastCursor": 39150,
+        "priorAtOrOverBudget": 15,
+        "priorLongestOverBudget": 4,
+        "activeFrames": 471,
+        "atOrOverBudget": 0,
+        "p95Ms": 5.3612,
+        "p99Ms": 7.5837,
+        "maxMs": 10.7738,
+        "worstFrame": {
+          "stage": 7,
+          "frame": 38904,
+          "updateDrawMs": 10.6695,
+          "presentMs": 0.1027,
+          "audioMs": 0.0004
+        },
+        "longestOverBudget": 0,
+        "consecutiveOverBudget": [],
+        "dominantPhaseAtOrOverBudget": {
+          "update_draw_ns": 0,
+          "present_ns": 0,
+          "audio_ns": 0,
+          "other_ns": 0
+        },
+        "replaySpanSeconds": 7.833,
+        "replayFramesPerSecond": 60.0
+      }
+    }
+  },
+  "multiplayer": {
+    "Rollback": {
+      "candidateSha256": "8c5346e36ff9be66c8ce77338032790fe0d6aebdce6842f3b3423ccdbe679fd2",
+      "session": 1,
+      "route": "Local WebRTC room",
+      "seed": 15416,
+      "mode": "Rollback",
+      "settings": {
+        "difficulty": 0,
+        "seats": 2,
+        "challenge": true
+      },
+      "menuActions": [
+        "Escape",
+        "Down",
+        "Z",
+        "Up",
+        "Z"
+      ],
+      "finalFrame": 26935,
+      "stageTwoBoundary": 21486,
+      "seek": {
+        "paused": 21683,
+        "previous": 21383,
+        "live": 25483
+      },
+      "viewerEnded": {
+        "version": 1,
+        "run": "s1e16029aca0ef2fc_4da1edf6",
+        "revision": 1720,
+        "min": 0,
+        "position": 26931,
+        "received": 26935,
+        "edge": 26935,
+        "target": 25482,
+        "paused": false,
+        "seeking": false,
+        "following": true,
+        "ended": true,
+        "nodes": [
+          {
+            "id": 1,
+            "kind": "stage",
+            "frame": 0,
+            "stage": 1,
+            "bossSlots": 0
+          },
+          {
+            "id": 2,
+            "kind": "stage",
+            "frame": 21486,
+            "stage": 2,
+            "bossSlots": 0
+          }
+        ]
+      },
+      "archiveBytes": 646628,
+      "archiveSha256": "c90e6509868dcbe2674c5460b84d4b4fc4fb332b40b3dae50a5554722863c935",
+      "viewerArchiveEqualsHost": true,
+      "viewerAutomaticallyReturned": true,
+      "exitCodes": {
+        "viewer": 0,
+        "players": [
+          0,
+          0
+        ],
+        "offline": 0
+      },
+      "offlineFrames": 26935,
+      "playbackSeconds": 198.1183396,
+      "interruptFrame": 120,
+      "interruptCode": 1,
+      "chapters": [
+        {
+          "stage": 1,
+          "firstFrame": 0
+        },
+        {
+          "stage": 2,
+          "firstFrame": 21336
+        }
+      ],
+      "defaultScale": true,
+      "renderScale": 1,
+      "swapInterval": 0,
+      "gameplayByClient": {
+        "host": {
+          "activeFrames": 18264,
+          "atOrOverBudget": 10,
+          "p95Ms": 3.3521,
+          "p99Ms": 5.1633,
+          "maxMs": 25.3146,
+          "worstFrame": {
+            "stage": 1,
+            "frame": 13461,
+            "updateDrawMs": 24.7264,
+            "presentMs": 0.5858,
+            "audioMs": 0.0012
+          },
+          "longestOverBudget": 1,
+          "consecutiveOverBudget": [],
+          "dominantPhaseAtOrOverBudget": {
+            "update_draw_ns": 10,
+            "present_ns": 0,
+            "audio_ns": 0,
+            "other_ns": 0
+          },
+          "replaySpanSeconds": 439.02,
+          "replayFramesPerSecond": 59.981,
+          "stage1": {
+            "activeFrames": 13263,
+            "atOrOverBudget": 8,
+            "p95Ms": 3.033,
+            "p99Ms": 4.4544,
+            "maxMs": 25.3146,
+            "worstFrame": {
+              "stage": 1,
+              "frame": 13461,
+              "updateDrawMs": 24.7264,
+              "presentMs": 0.5858,
+              "audioMs": 0.0012
+            },
+            "longestOverBudget": 1,
+            "consecutiveOverBudget": [],
+            "dominantPhaseAtOrOverBudget": {
+              "update_draw_ns": 8,
+              "present_ns": 0,
+              "audio_ns": 0,
+              "other_ns": 0
+            },
+            "replaySpanSeconds": 294.358,
+            "replayFramesPerSecond": 59.995
+          },
+          "stage2": {
+            "activeFrames": 5001,
+            "atOrOverBudget": 2,
+            "p95Ms": 4.2215,
+            "p99Ms": 5.9006,
+            "maxMs": 22.7639,
+            "worstFrame": {
+              "stage": 2,
+              "frame": 23298,
+              "updateDrawMs": 22.074,
+              "presentMs": 0.6865,
+              "audioMs": 0.0017
+            },
+            "longestOverBudget": 1,
+            "consecutiveOverBudget": [],
+            "dominantPhaseAtOrOverBudget": {
+              "update_draw_ns": 2,
+              "present_ns": 0,
+              "audio_ns": 0,
+              "other_ns": 0
+            },
+            "replaySpanSeconds": 83.334,
+            "replayFramesPerSecond": 59.988
+          }
+        },
+        "guest": {
+          "activeFrames": 18260,
+          "atOrOverBudget": 8,
+          "p95Ms": 4.1865,
+          "p99Ms": 6.7962,
+          "maxMs": 41.9512,
+          "worstFrame": {
+            "stage": 1,
+            "frame": 746,
+            "updateDrawMs": 40.0094,
+            "presentMs": 1.9393,
+            "audioMs": 0.0015
+          },
+          "longestOverBudget": 3,
+          "consecutiveOverBudget": [
+            {
+              "stage": 1,
+              "firstFrame": 744,
+              "lastFrame": 746,
+              "samples": 3
+            }
+          ],
+          "dominantPhaseAtOrOverBudget": {
+            "update_draw_ns": 8,
+            "present_ns": 0,
+            "audio_ns": 0,
+            "other_ns": 0
+          },
+          "replaySpanSeconds": 439.032,
+          "replayFramesPerSecond": 59.98,
+          "stage1": {
+            "activeFrames": 13259,
+            "atOrOverBudget": 7,
+            "p95Ms": 3.7411,
+            "p99Ms": 6.5941,
+            "maxMs": 41.9512,
+            "worstFrame": {
+              "stage": 1,
+              "frame": 746,
+              "updateDrawMs": 40.0094,
+              "presentMs": 1.9393,
+              "audioMs": 0.0015
+            },
+            "longestOverBudget": 3,
+            "consecutiveOverBudget": [
+              {
+                "stage": 1,
+                "firstFrame": 744,
+                "lastFrame": 746,
+                "samples": 3
+              }
+            ],
+            "dominantPhaseAtOrOverBudget": {
+              "update_draw_ns": 7,
+              "present_ns": 0,
+              "audio_ns": 0,
+              "other_ns": 0
+            },
+            "replaySpanSeconds": 294.37,
+            "replayFramesPerSecond": 59.992
+          },
+          "stage2": {
+            "activeFrames": 5001,
+            "atOrOverBudget": 1,
+            "p95Ms": 4.7975,
+            "p99Ms": 7.2937,
+            "maxMs": 20.1575,
+            "worstFrame": {
+              "stage": 2,
+              "frame": 21488,
+              "updateDrawMs": 19.8608,
+              "presentMs": 0.2945,
+              "audioMs": 0.0012
+            },
+            "longestOverBudget": 1,
+            "consecutiveOverBudget": [],
+            "dominantPhaseAtOrOverBudget": {
+              "update_draw_ns": 1,
+              "present_ns": 0,
+              "audio_ns": 0,
+              "other_ns": 0
+            },
+            "replaySpanSeconds": 83.333,
+            "replayFramesPerSecond": 59.988
+          }
+        },
+        "spectator": {
+          "activeFrames": 14462,
+          "atOrOverBudget": 1,
+          "p95Ms": 4.604,
+          "p99Ms": 6.1274,
+          "maxMs": 233.8066,
+          "worstFrame": {
+            "stage": 2,
+            "frame": 21487,
+            "updateDrawMs": 232.5403,
+            "presentMs": 1.2636,
+            "audioMs": 0.0014
+          },
+          "longestOverBudget": 1,
+          "consecutiveOverBudget": [],
+          "dominantPhaseAtOrOverBudget": {
+            "update_draw_ns": 1,
+            "present_ns": 0,
+            "audio_ns": 0,
+            "other_ns": 0
+          },
+          "replaySpanSeconds": 434.841,
+          "replayFramesPerSecond": 60.558,
+          "stage1": {
+            "activeFrames": 13261,
+            "atOrOverBudget": 0,
+            "p95Ms": 4.5649,
+            "p99Ms": 6.1009,
+            "maxMs": 10.2908,
+            "worstFrame": {
+              "stage": 1,
+              "frame": 807,
+              "updateDrawMs": 9.7671,
+              "presentMs": 0.5219,
+              "audioMs": 0.0008
+            },
+            "longestOverBudget": 0,
+            "consecutiveOverBudget": [],
+            "dominantPhaseAtOrOverBudget": {
+              "update_draw_ns": 0,
+              "present_ns": 0,
+              "audio_ns": 0,
+              "other_ns": 0
+            },
+            "replaySpanSeconds": 294.328,
+            "replayFramesPerSecond": 60.001
+          },
+          "stage2": {
+            "activeFrames": 1201,
+            "atOrOverBudget": 1,
+            "p95Ms": 5.1712,
+            "p99Ms": 6.3452,
+            "maxMs": 233.8066,
+            "worstFrame": {
+              "stage": 2,
+              "frame": 21487,
+              "updateDrawMs": 232.5403,
+              "presentMs": 1.2636,
+              "audioMs": 0.0014
+            },
+            "longestOverBudget": 1,
+            "consecutiveOverBudget": [],
+            "dominantPhaseAtOrOverBudget": {
+              "update_draw_ns": 1,
+              "present_ns": 0,
+              "audio_ns": 0,
+              "other_ns": 0
+            },
+            "replaySpanSeconds": 79.214,
+            "replayFramesPerSecond": 63.107
+          }
+        },
+        "uncappedOffline": {
+          "activeFrames": 18261,
+          "atOrOverBudget": 10,
+          "p95Ms": 5.7203,
+          "p99Ms": 7.3903,
+          "maxMs": 55.2435,
+          "worstFrame": {
+            "stage": 2,
+            "frame": 21488,
+            "updateDrawMs": 53.8909,
+            "presentMs": 1.3468,
+            "audioMs": 0.0031
+          },
+          "longestOverBudget": 1,
+          "consecutiveOverBudget": [],
+          "dominantPhaseAtOrOverBudget": {
+            "update_draw_ns": 2,
+            "present_ns": 8,
+            "audio_ns": 0,
+            "other_ns": 0
+          },
+          "replaySpanSeconds": 181.112,
+          "replayFramesPerSecond": 145.396,
+          "stage1": {
+            "activeFrames": 13261,
+            "atOrOverBudget": 9,
+            "p95Ms": 5.9063,
+            "p99Ms": 7.3903,
+            "maxMs": 33.571,
+            "worstFrame": {
+              "stage": 1,
+              "frame": 414,
+              "updateDrawMs": 0.6627,
+              "presentMs": 32.4468,
+              "audioMs": 0.4585
+            },
+            "longestOverBudget": 1,
+            "consecutiveOverBudget": [],
+            "dominantPhaseAtOrOverBudget": {
+              "update_draw_ns": 1,
+              "present_ns": 8,
+              "audio_ns": 0,
+              "other_ns": 0
+            },
+            "replaySpanSeconds": 109.072,
+            "replayFramesPerSecond": 161.912
+          },
+          "stage2": {
+            "activeFrames": 5000,
+            "atOrOverBudget": 1,
+            "p95Ms": 4.6158,
+            "p99Ms": 7.3301,
+            "maxMs": 55.2435,
+            "worstFrame": {
+              "stage": 2,
+              "frame": 21488,
+              "updateDrawMs": 53.8909,
+              "presentMs": 1.3468,
+              "audioMs": 0.0031
+            },
+            "longestOverBudget": 1,
+            "consecutiveOverBudget": [],
+            "dominantPhaseAtOrOverBudget": {
+              "update_draw_ns": 1,
+              "present_ns": 0,
+              "audio_ns": 0,
+              "other_ns": 0
+            },
+            "replaySpanSeconds": 10.716,
+            "replayFramesPerSecond": 466.518
+          }
+        },
+        "interruptedOffline": {
+          "activeFrames": 185,
+          "atOrOverBudget": 0,
+          "p95Ms": 3.7058,
+          "p99Ms": 6.0424,
+          "maxMs": 10.5377,
+          "worstFrame": {
+            "stage": 1,
+            "frame": 3,
+            "updateDrawMs": 9.508,
+            "presentMs": 1.0247,
+            "audioMs": 0.0024
+          },
+          "longestOverBudget": 0,
+          "consecutiveOverBudget": [],
+          "dominantPhaseAtOrOverBudget": {
+            "update_draw_ns": 0,
+            "present_ns": 0,
+            "audio_ns": 0,
+            "other_ns": 0
+          },
+          "replaySpanSeconds": 3.061,
+          "replayFramesPerSecond": 60.104
+        }
+      }
+    },
+    "Delay": {
+      "candidateSha256": "8c5346e36ff9be66c8ce77338032790fe0d6aebdce6842f3b3423ccdbe679fd2",
+      "session": 1,
+      "route": "Local room RTC",
+      "seed": 15331,
+      "mode": "Delay",
+      "settings": {
+        "challenge": true,
+        "keepBullets": true,
+        "automaticDelay": false,
+        "difficulty": 2
+      },
+      "players": [
+        1800,
+        1800,
+        1800
+      ],
+      "viewerPausedAt": 376,
+      "viewerSeek": 76,
+      "viewerLiveAt": 1069,
+      "playerArchiveBytes": 63396,
+      "playerArchiveFrames": 1756,
+      "renderScale": 1,
+      "defaultScale": true,
+      "chapterThreshold": 5000000,
+      "viewerReturned": true,
+      "playersAdvancedAfterViewerExit": [
+        120,
+        120,
+        120
+      ],
+      "playerReturnAfterPeerExit": true,
+      "offline": {
+        "uncapped": {
+          "frames": 1756,
+          "exitCode": 0,
+          "seconds": 11.195154599999995
+        },
+        "paced": {
+          "frames": 1756,
+          "exitCode": 0,
+          "seconds": 36.0382208
+        }
+      },
+      "rejoined": {
+        "stageFrame": 124,
+        "returned": true
+      },
+      "exitCodes": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "swapInterval": 0,
+      "archiveSha256": "37d4a144f2be469c6536ed0e419bbfba849cae24c085cd653b173de0a2c5058c",
+      "gameplayByClient": {
+        "host": {
+          "activeFrames": 2344,
+          "atOrOverBudget": 59,
+          "p95Ms": 10.2184,
+          "p99Ms": 44.1561,
+          "maxMs": 235.7757,
+          "worstFrame": {
+            "stage": 1,
+            "frame": 116,
+            "updateDrawMs": 2.2337,
+            "presentMs": 233.3001,
+            "audioMs": 0.2405
+          },
+          "longestOverBudget": 5,
+          "consecutiveOverBudget": [
+            {
+              "stage": 1,
+              "firstFrame": 116,
+              "lastFrame": 125,
+              "samples": 5
+            },
+            {
+              "stage": 1,
+              "firstFrame": 784,
+              "lastFrame": 786,
+              "samples": 4
+            },
+            {
+              "stage": 1,
+              "firstFrame": 788,
+              "lastFrame": 797,
+              "samples": 4
+            },
+            {
+              "stage": 1,
+              "firstFrame": 825,
+              "lastFrame": 832,
+              "samples": 3
+            },
+            {
+              "stage": 1,
+              "firstFrame": 851,
+              "lastFrame": 854,
+              "samples": 2
+            },
+            {
+              "stage": 1,
+              "firstFrame": 855,
+              "lastFrame": 858,
+              "samples": 2
+            },
+            {
+              "stage": 1,
+              "firstFrame": 917,
+              "lastFrame": 920,
+              "samples": 2
+            },
+            {
+              "stage": 1,
+              "firstFrame": 923,
+              "lastFrame": 927,
+              "samples": 3
+            },
+            {
+              "stage": 1,
+              "firstFrame": 928,
+              "lastFrame": 931,
+              "samples": 2
+            },
+            {
+              "stage": 1,
+              "firstFrame": 978,
+              "lastFrame": 979,
+              "samples": 2
+            },
+            {
+              "stage": 1,
+              "firstFrame": 1920,
+              "lastFrame": 1921,
+              "samples": 2
+            },
+            {
+              "stage": 1,
+              "firstFrame": 1944,
+              "lastFrame": 1946,
+              "samples": 2
+            },
+            {
+              "stage": 1,
+              "firstFrame": 1952,
+              "lastFrame": 1959,
+              "samples": 4
+            },
+            {
+              "stage": 1,
+              "firstFrame": 2232,
+              "lastFrame": 2238,
+              "samples": 4
+            },
+            {
+              "stage": 1,
+              "firstFrame": 2267,
+              "lastFrame": 2274,
+              "samples": 3
+            }
+          ],
+          "dominantPhaseAtOrOverBudget": {
+            "update_draw_ns": 10,
+            "present_ns": 49,
+            "audio_ns": 0,
+            "other_ns": 0
+          },
+          "replaySpanSeconds": 41.335,
+          "replayFramesPerSecond": 57.022,
+          "comparisonFrames120to1352": {
+            "activeFrames": 1220,
+            "atOrOverBudget": 37,
+            "p95Ms": 10.5813,
+            "p99Ms": 57.2088,
+            "maxMs": 181.6158,
+            "worstFrame": {
+              "stage": 1,
+              "frame": 125,
+              "updateDrawMs": 2.6577,
+              "presentMs": 177.9236,
+              "audioMs": 1.0313
+            },
+            "longestOverBudget": 4,
+            "consecutiveOverBudget": [
+              {
+                "stage": 1,
+                "firstFrame": 120,
+                "lastFrame": 125,
+                "samples": 4
+              },
+              {
+                "stage": 1,
+                "firstFrame": 784,
+                "lastFrame": 786,
+                "samples": 4
+              },
+              {
+                "stage": 1,
+                "firstFrame": 788,
+                "lastFrame": 797,
+                "samples": 4
+              },
+              {
+                "stage": 1,
+                "firstFrame": 825,
+                "lastFrame": 832,
+                "samples": 3
+              },
+              {
+                "stage": 1,
+                "firstFrame": 851,
+                "lastFrame": 854,
+                "samples": 2
+              },
+              {
+                "stage": 1,
+                "firstFrame": 855,
+                "lastFrame": 858,
+                "samples": 2
+              },
+              {
+                "stage": 1,
+                "firstFrame": 917,
+                "lastFrame": 920,
+                "samples": 2
+              },
+              {
+                "stage": 1,
+                "firstFrame": 923,
+                "lastFrame": 927,
+                "samples": 3
+              },
+              {
+                "stage": 1,
+                "firstFrame": 928,
+                "lastFrame": 931,
+                "samples": 2
+              },
+              {
+                "stage": 1,
+                "firstFrame": 978,
+                "lastFrame": 979,
+                "samples": 2
+              }
+            ],
+            "dominantPhaseAtOrOverBudget": {
+              "update_draw_ns": 8,
+              "present_ns": 29,
+              "audio_ns": 0,
+              "other_ns": 0
+            },
+            "replaySpanSeconds": 21.782,
+            "replayFramesPerSecond": 56.561
+          }
+        },
+        "guest1": {
+          "activeFrames": 2365,
+          "atOrOverBudget": 54,
+          "p95Ms": 10.5812,
+          "p99Ms": 42.4568,
+          "maxMs": 176.6437,
+          "worstFrame": {
+            "stage": 1,
+            "frame": 852,
+            "updateDrawMs": 3.2497,
+            "presentMs": 170.7704,
+            "audioMs": 2.6194
+          },
+          "longestOverBudget": 6,
+          "consecutiveOverBudget": [
+            {
+              "stage": 1,
+              "firstFrame": 115,
+              "lastFrame": 117,
+              "samples": 2
+            },
+            {
+              "stage": 1,
+              "firstFrame": 122,
+              "lastFrame": 124,
+              "samples": 2
+            },
+            {
+              "stage": 1,
+              "firstFrame": 126,
+              "lastFrame": 127,
+              "samples": 2
+            },
+            {
+              "stage": 1,
+              "firstFrame": 179,
+              "lastFrame": 183,
+              "samples": 2
+            },
+            {
+              "stage": 1,
+              "firstFrame": 784,
+              "lastFrame": 799,
+              "samples": 6
+            },
+            {
+              "stage": 1,
+              "firstFrame": 824,
+              "lastFrame": 827,
+              "samples": 2
+            },
+            {
+              "stage": 1,
+              "firstFrame": 852,
+              "lastFrame": 857,
+              "samples": 4
+            },
+            {
+              "stage": 1,
+              "firstFrame": 918,
+              "lastFrame": 920,
+              "samples": 2
+            },
+            {
+              "stage": 1,
+              "firstFrame": 923,
+              "lastFrame": 925,
+              "samples": 2
+            },
+            {
+              "stage": 1,
+              "firstFrame": 926,
+              "lastFrame": 930,
+              "samples": 2
+            },
+            {
+              "stage": 1,
+              "firstFrame": 977,
+              "lastFrame": 985,
+              "samples": 4
+            },
+            {
+              "stage": 1,
+              "firstFrame": 1944,
+              "lastFrame": 1948,
+              "samples": 2
+            },
+            {
+              "stage": 1,
+              "firstFrame": 1956,
+              "lastFrame": 1959,
+              "samples": 2
+            },
+            {
+              "stage": 1,
+              "firstFrame": 2233,
+              "lastFrame": 2236,
+              "samples": 2
+            },
+            {
+              "stage": 1,
+              "firstFrame": 2265,
+              "lastFrame": 2267,
+              "samples": 2
+            },
+            {
+              "stage": 1,
+              "firstFrame": 2339,
+              "lastFrame": 2348,
+              "samples": 3
+            }
+          ],
+          "dominantPhaseAtOrOverBudget": {
+            "update_draw_ns": 13,
+            "present_ns": 41,
+            "audio_ns": 0,
+            "other_ns": 0
+          },
+          "replaySpanSeconds": 41.319,
+          "replayFramesPerSecond": 57.044,
+          "comparisonFrames120to1352": {
+            "activeFrames": 1227,
+            "atOrOverBudget": 34,
+            "p95Ms": 10.754,
+            "p99Ms": 44.4852,
+            "maxMs": 176.6437,
+            "worstFrame": {
+              "stage": 1,
+              "frame": 852,
+              "updateDrawMs": 3.2497,
+              "presentMs": 170.7704,
+              "audioMs": 2.6194
+            },
+            "longestOverBudget": 6,
+            "consecutiveOverBudget": [
+              {
+                "stage": 1,
+                "firstFrame": 122,
+                "lastFrame": 124,
+                "samples": 2
+              },
+              {
+                "stage": 1,
+                "firstFrame": 126,
+                "lastFrame": 127,
+                "samples": 2
+              },
+              {
+                "stage": 1,
+                "firstFrame": 179,
+                "lastFrame": 183,
+                "samples": 2
+              },
+              {
+                "stage": 1,
+                "firstFrame": 784,
+                "lastFrame": 799,
+                "samples": 6
+              },
+              {
+                "stage": 1,
+                "firstFrame": 824,
+                "lastFrame": 827,
+                "samples": 2
+              },
+              {
+                "stage": 1,
+                "firstFrame": 852,
+                "lastFrame": 857,
+                "samples": 4
+              },
+              {
+                "stage": 1,
+                "firstFrame": 918,
+                "lastFrame": 920,
+                "samples": 2
+              },
+              {
+                "stage": 1,
+                "firstFrame": 923,
+                "lastFrame": 925,
+                "samples": 2
+              },
+              {
+                "stage": 1,
+                "firstFrame": 926,
+                "lastFrame": 930,
+                "samples": 2
+              },
+              {
+                "stage": 1,
+                "firstFrame": 977,
+                "lastFrame": 985,
+                "samples": 4
+              }
+            ],
+            "dominantPhaseAtOrOverBudget": {
+              "update_draw_ns": 7,
+              "present_ns": 27,
+              "audio_ns": 0,
+              "other_ns": 0
+            },
+            "replaySpanSeconds": 21.765,
+            "replayFramesPerSecond": 56.606
+          }
+        },
+        "guest2": {
+          "activeFrames": 2337,
+          "atOrOverBudget": 65,
+          "p95Ms": 10.5348,
+          "p99Ms": 52.5799,
+          "maxMs": 199.8266,
+          "worstFrame": {
+            "stage": 1,
+            "frame": 1919,
+            "updateDrawMs": 3.9789,
+            "presentMs": 193.0845,
+            "audioMs": 2.7591
+          },
+          "longestOverBudget": 7,
+          "consecutiveOverBudget": [
+            {
+              "stage": 1,
+              "firstFrame": 115,
+              "lastFrame": 118,
+              "samples": 2
+            },
+            {
+              "stage": 1,
+              "firstFrame": 120,
+              "lastFrame": 127,
+              "samples": 4
+            },
+            {
+              "stage": 1,
+              "firstFrame": 129,
+              "lastFrame": 136,
+              "samples": 3
+            },
+            {
+              "stage": 1,
+              "firstFrame": 159,
+              "lastFrame": 161,
+              "samples": 2
+            },
+            {
+              "stage": 1,
+              "firstFrame": 782,
+              "lastFrame": 784,
+              "samples": 2
+            },
+            {
+              "stage": 1,
+              "firstFrame": 787,
+              "lastFrame": 794,
+              "samples": 4
+            },
+            {
+              "stage": 1,
+              "firstFrame": 822,
+              "lastFrame": 826,
+              "samples": 2
+            },
+            {
+              "stage": 1,
+              "firstFrame": 852,
+              "lastFrame": 854,
+              "samples": 2
+            },
+            {
+              "stage": 1,
+              "firstFrame": 855,
+              "lastFrame": 862,
+              "samples": 3
+            },
+            {
+              "stage": 1,
+              "firstFrame": 918,
+              "lastFrame": 919,
+              "samples": 2
+            },
+            {
+              "stage": 1,
+              "firstFrame": 920,
+              "lastFrame": 932,
+              "samples": 7
+            },
+            {
+              "stage": 1,
+              "firstFrame": 1919,
+              "lastFrame": 1921,
+              "samples": 2
+            },
+            {
+              "stage": 1,
+              "firstFrame": 1925,
+              "lastFrame": 1929,
+              "samples": 2
+            },
+            {
+              "stage": 1,
+              "firstFrame": 1948,
+              "lastFrame": 1950,
+              "samples": 2
+            },
+            {
+              "stage": 1,
+              "firstFrame": 1953,
+              "lastFrame": 1955,
+              "samples": 2
+            },
+            {
+              "stage": 1,
+              "firstFrame": 2233,
+              "lastFrame": 2236,
+              "samples": 3
+            },
+            {
+              "stage": 1,
+              "firstFrame": 2265,
+              "lastFrame": 2268,
+              "samples": 3
+            },
+            {
+              "stage": 1,
+              "firstFrame": 2341,
+              "lastFrame": 2344,
+              "samples": 2
+            }
+          ],
+          "dominantPhaseAtOrOverBudget": {
+            "update_draw_ns": 13,
+            "present_ns": 52,
+            "audio_ns": 0,
+            "other_ns": 0
+          },
+          "replaySpanSeconds": 41.279,
+          "replayFramesPerSecond": 57.051,
+          "comparisonFrames120to1352": {
+            "activeFrames": 1228,
+            "atOrOverBudget": 40,
+            "p95Ms": 10.829,
+            "p99Ms": 52.5799,
+            "maxMs": 177.0528,
+            "worstFrame": {
+              "stage": 1,
+              "frame": 920,
+              "updateDrawMs": 3.5508,
+              "presentMs": 170.9117,
+              "audioMs": 2.5774
+            },
+            "longestOverBudget": 7,
+            "consecutiveOverBudget": [
+              {
+                "stage": 1,
+                "firstFrame": 120,
+                "lastFrame": 127,
+                "samples": 4
+              },
+              {
+                "stage": 1,
+                "firstFrame": 129,
+                "lastFrame": 136,
+                "samples": 3
+              },
+              {
+                "stage": 1,
+                "firstFrame": 159,
+                "lastFrame": 161,
+                "samples": 2
+              },
+              {
+                "stage": 1,
+                "firstFrame": 782,
+                "lastFrame": 784,
+                "samples": 2
+              },
+              {
+                "stage": 1,
+                "firstFrame": 787,
+                "lastFrame": 794,
+                "samples": 4
+              },
+              {
+                "stage": 1,
+                "firstFrame": 822,
+                "lastFrame": 826,
+                "samples": 2
+              },
+              {
+                "stage": 1,
+                "firstFrame": 852,
+                "lastFrame": 854,
+                "samples": 2
+              },
+              {
+                "stage": 1,
+                "firstFrame": 855,
+                "lastFrame": 862,
+                "samples": 3
+              },
+              {
+                "stage": 1,
+                "firstFrame": 918,
+                "lastFrame": 919,
+                "samples": 2
+              },
+              {
+                "stage": 1,
+                "firstFrame": 920,
+                "lastFrame": 932,
+                "samples": 7
+              }
+            ],
+            "dominantPhaseAtOrOverBudget": {
+              "update_draw_ns": 10,
+              "present_ns": 30,
+              "audio_ns": 0,
+              "other_ns": 0
+            },
+            "replaySpanSeconds": 21.786,
+            "replayFramesPerSecond": 56.549
+          }
+        },
+        "spectator": {
+          "activeFrames": 736,
+          "atOrOverBudget": 8,
+          "p95Ms": 8.0014,
+          "p99Ms": 23.6107,
+          "maxMs": 316.4954,
+          "worstFrame": {
+            "stage": 1,
+            "frame": 305,
+            "updateDrawMs": 7.0443,
+            "presentMs": 306.9462,
+            "audioMs": 2.5008
+          },
+          "longestOverBudget": 1,
+          "consecutiveOverBudget": [],
+          "dominantPhaseAtOrOverBudget": {
+            "update_draw_ns": 1,
+            "present_ns": 7,
+            "audio_ns": 0,
+            "other_ns": 0
+          }
+        },
+        "uncappedOffline": {
+          "activeFrames": 1756,
+          "atOrOverBudget": 1,
+          "p95Ms": 5.7984,
+          "p99Ms": 7.8499,
+          "maxMs": 41.4405,
+          "worstFrame": {
+            "stage": 1,
+            "frame": 290,
+            "updateDrawMs": 40.2089,
+            "presentMs": 1.226,
+            "audioMs": 0.0029
+          },
+          "longestOverBudget": 1,
+          "consecutiveOverBudget": [],
+          "dominantPhaseAtOrOverBudget": {
+            "update_draw_ns": 1,
+            "present_ns": 0,
+            "audio_ns": 0,
+            "other_ns": 0
+          },
+          "replaySpanSeconds": 4.153,
+          "replayFramesPerSecond": 422.368
+        },
+        "pacedOffline": {
+          "activeFrames": 1756,
+          "atOrOverBudget": 1,
+          "p95Ms": 7.7307,
+          "p99Ms": 9.5111,
+          "maxMs": 26.5867,
+          "worstFrame": {
+            "stage": 1,
+            "frame": 290,
+            "updateDrawMs": 25.4296,
+            "presentMs": 1.1492,
+            "audioMs": 0.0044
+          },
+          "longestOverBudget": 1,
+          "consecutiveOverBudget": [],
+          "dominantPhaseAtOrOverBudget": {
+            "update_draw_ns": 1,
+            "present_ns": 0,
+            "audio_ns": 0,
+            "other_ns": 0
+          },
+          "replaySpanSeconds": 29.25,
+          "replayFramesPerSecond": 59.966
+        }
+      }
+    },
+    "DelayRecheck": {
+      "candidateSha256": "8c5346e36ff9be66c8ce77338032790fe0d6aebdce6842f3b3423ccdbe679fd2",
+      "session": 1,
+      "route": "Local room RTC",
+      "seed": 15331,
+      "mode": "Delay",
+      "settings": {
+        "challenge": true,
+        "keepBullets": true,
+        "automaticDelay": false,
+        "difficulty": 2
+      },
+      "players": [
+        1440,
+        1440,
+        1440
+      ],
+      "viewerPausedAt": 401,
+      "viewerSeek": 101,
+      "viewerLiveAt": 972,
+      "playerArchiveBytes": 48852,
+      "playerArchiveFrames": 1352,
+      "renderScale": 1,
+      "defaultScale": true,
+      "chapterThreshold": 5000000,
+      "viewerReturned": true,
+      "playersAdvancedAfterViewerExit": [
+        120,
+        120,
+        120
+      ],
+      "playerReturnAfterPeerExit": true,
+      "offline": {
+        "uncapped": {
+          "frames": 1352,
+          "exitCode": 0,
+          "seconds": 10.371104899999999
+        },
+        "paced": {
+          "frames": 1352,
+          "exitCode": 0,
+          "seconds": 28.944607599999994
+        }
+      },
+      "rejoined": {
+        "stageFrame": 124,
+        "returned": true
+      },
+      "exitCodes": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "swapInterval": 0,
+      "archiveSha256": "546767ae90d0b26410cefbfb8f6900d960e30a89bb7eee4aeeb0bf80ea50130b",
+      "gameplayByClient": {
+        "host": {
+          "activeFrames": 2018,
+          "atOrOverBudget": 4,
+          "p95Ms": 8.4592,
+          "p99Ms": 10.1444,
+          "maxMs": 47.8579,
+          "worstFrame": {
+            "stage": 1,
+            "frame": 1933,
+            "updateDrawMs": 3.0298,
+            "presentMs": 43.6877,
+            "audioMs": 1.1389
+          },
+          "longestOverBudget": 2,
+          "consecutiveOverBudget": [
+            {
+              "stage": 1,
+              "firstFrame": 1931,
+              "lastFrame": 1933,
+              "samples": 2
+            }
+          ],
+          "dominantPhaseAtOrOverBudget": {
+            "update_draw_ns": 2,
+            "present_ns": 2,
+            "audio_ns": 0,
+            "other_ns": 0
+          },
+          "replaySpanSeconds": 33.664,
+          "replayFramesPerSecond": 59.618,
+          "comparisonFrames120to1352": {
+            "activeFrames": 1240,
+            "atOrOverBudget": 2,
+            "p95Ms": 8.6459,
+            "p99Ms": 10.3279,
+            "maxMs": 26.9985,
+            "worstFrame": {
+              "stage": 1,
+              "frame": 629,
+              "updateDrawMs": 26.0312,
+              "presentMs": 0.9619,
+              "audioMs": 0.0027
+            },
+            "longestOverBudget": 1,
+            "consecutiveOverBudget": [],
+            "dominantPhaseAtOrOverBudget": {
+              "update_draw_ns": 2,
+              "present_ns": 0,
+              "audio_ns": 0,
+              "other_ns": 0
+            },
+            "replaySpanSeconds": 20.65,
+            "replayFramesPerSecond": 59.661
+          }
+        },
+        "guest1": {
+          "activeFrames": 2022,
+          "atOrOverBudget": 2,
+          "p95Ms": 8.2449,
+          "p99Ms": 10.4131,
+          "maxMs": 32.1138,
+          "worstFrame": {
+            "stage": 1,
+            "frame": 231,
+            "updateDrawMs": 31.1197,
+            "presentMs": 0.9881,
+            "audioMs": 0.0029
+          },
+          "longestOverBudget": 1,
+          "consecutiveOverBudget": [],
+          "dominantPhaseAtOrOverBudget": {
+            "update_draw_ns": 2,
+            "present_ns": 0,
+            "audio_ns": 0,
+            "other_ns": 0
+          },
+          "replaySpanSeconds": 33.678,
+          "replayFramesPerSecond": 59.624,
+          "comparisonFrames120to1352": {
+            "activeFrames": 1241,
+            "atOrOverBudget": 2,
+            "p95Ms": 8.5065,
+            "p99Ms": 10.7278,
+            "maxMs": 32.1138,
+            "worstFrame": {
+              "stage": 1,
+              "frame": 231,
+              "updateDrawMs": 31.1197,
+              "presentMs": 0.9881,
+              "audioMs": 0.0029
+            },
+            "longestOverBudget": 1,
+            "consecutiveOverBudget": [],
+            "dominantPhaseAtOrOverBudget": {
+              "update_draw_ns": 2,
+              "present_ns": 0,
+              "audio_ns": 0,
+              "other_ns": 0
+            },
+            "replaySpanSeconds": 20.667,
+            "replayFramesPerSecond": 59.613
+          }
+        },
+        "guest2": {
+          "activeFrames": 2020,
+          "atOrOverBudget": 3,
+          "p95Ms": 8.105,
+          "p99Ms": 10.7503,
+          "maxMs": 28.0393,
+          "worstFrame": {
+            "stage": 1,
+            "frame": 231,
+            "updateDrawMs": 27.5106,
+            "presentMs": 0.5255,
+            "audioMs": 0.0015
+          },
+          "longestOverBudget": 1,
+          "consecutiveOverBudget": [],
+          "dominantPhaseAtOrOverBudget": {
+            "update_draw_ns": 3,
+            "present_ns": 0,
+            "audio_ns": 0,
+            "other_ns": 0
+          },
+          "replaySpanSeconds": 33.645,
+          "replayFramesPerSecond": 59.623,
+          "comparisonFrames120to1352": {
+            "activeFrames": 1241,
+            "atOrOverBudget": 2,
+            "p95Ms": 8.5471,
+            "p99Ms": 10.9787,
+            "maxMs": 28.0393,
+            "worstFrame": {
+              "stage": 1,
+              "frame": 231,
+              "updateDrawMs": 27.5106,
+              "presentMs": 0.5255,
+              "audioMs": 0.0015
+            },
+            "longestOverBudget": 1,
+            "consecutiveOverBudget": [],
+            "dominantPhaseAtOrOverBudget": {
+              "update_draw_ns": 2,
+              "present_ns": 0,
+              "audio_ns": 0,
+              "other_ns": 0
+            },
+            "replaySpanSeconds": 20.667,
+            "replayFramesPerSecond": 59.613
+          }
+        },
+        "spectator": {
+          "activeFrames": 796,
+          "atOrOverBudget": 1,
+          "p95Ms": 7.8239,
+          "p99Ms": 9.2387,
+          "maxMs": 22.6044,
+          "worstFrame": {
+            "stage": 1,
+            "frame": 231,
+            "updateDrawMs": 21.392,
+            "presentMs": 1.2051,
+            "audioMs": 0.0039
+          },
+          "longestOverBudget": 1,
+          "consecutiveOverBudget": [],
+          "dominantPhaseAtOrOverBudget": {
+            "update_draw_ns": 1,
+            "present_ns": 0,
+            "audio_ns": 0,
+            "other_ns": 0
+          }
+        },
+        "uncappedOffline": {
+          "activeFrames": 1352,
+          "atOrOverBudget": 1,
+          "p95Ms": 6.8974,
+          "p99Ms": 8.6832,
+          "maxMs": 28.7497,
+          "worstFrame": {
+            "stage": 1,
+            "frame": 231,
+            "updateDrawMs": 28.3847,
+            "presentMs": 0.3629,
+            "audioMs": 0.0008
+          },
+          "longestOverBudget": 1,
+          "consecutiveOverBudget": [],
+          "dominantPhaseAtOrOverBudget": {
+            "update_draw_ns": 1,
+            "present_ns": 0,
+            "audio_ns": 0,
+            "other_ns": 0
+          },
+          "replaySpanSeconds": 3.879,
+          "replayFramesPerSecond": 348.046
+        },
+        "pacedOffline": {
+          "activeFrames": 1352,
+          "atOrOverBudget": 0,
+          "p95Ms": 8.1006,
+          "p99Ms": 9.6489,
+          "maxMs": 16.0283,
+          "worstFrame": {
+            "stage": 1,
+            "frame": 629,
+            "updateDrawMs": 15.6862,
+            "presentMs": 0.3387,
+            "audioMs": 0.0015
+          },
+          "longestOverBudget": 0,
+          "consecutiveOverBudget": [],
+          "dominantPhaseAtOrOverBudget": {
+            "update_draw_ns": 0,
+            "present_ns": 0,
+            "audio_ns": 0,
+            "other_ns": 0
+          },
+          "replaySpanSeconds": 22.513,
+          "replayFramesPerSecond": 59.965
+        }
+      }
+    }
+  }
+}

@@ -1,6 +1,12 @@
 #include "Game.hpp"
+#ifndef __EMSCRIPTEN__
+#include <eagler/audio/LauncherVolume.hpp>
+#endif
 #include "RuntimeOptions.hpp"
 #include "BinaryReader.hpp"
+#ifdef TH12_NATIVE_THCRAP
+#include "WebLanguagePack.hpp"
+#endif
 #include "ResourceImages.hpp"
 #include "game/GameState.hpp"
 #include "game/StageFlow.hpp"
@@ -39,6 +45,7 @@ Game::Game()=default;
 Game::~Game(){shutdown();}
 void Game::shutdown(){
     if(!scene)return;
+    flush_timing_reports();
     // Closing from the HOME menu mid-run keeps play time, unlocks and card history.
     if(menus)save_profile();
     prefetch.reset();practice_ui.shutdown(gpu);scene->drop_text_cache();
@@ -47,7 +54,20 @@ void Game::shutdown(){
     if(startup_credit.name)gpu.delete_texture(startup_credit.name);startup_credit={};
     scene.reset();gpu.shutdown();
 }
-bool Game::read(const std::string& name,std::vector<u8>& out){if(archive.read(name,out))return true;error=archive.error;return false;}
+namespace {
+bool read_resource(Archive& archive,const std::string& name,std::vector<u8>& out){
+#ifdef TH12_NATIVE_THCRAP
+    if(const auto* localized=localized_resource(name)){out=*localized;return true;}
+#endif
+    if(name.starts_with("st")&&name.ends_with(".msg")&&
+       host::read_file(host::paths().language_file("messages/"+name),out,1024*1024))return true;
+    return archive.read(name,out);
+}
+}
+bool Game::read(const std::string& name,std::vector<u8>& out){
+    if(read_resource(archive,name,out))return true;
+    error=archive.error;return false;
+}
 bool Game::load_bank(i32 bank,const std::string& name,bool optional){
     const std::string file=name+".anm";
     if(optional&&!archive.find(file)){if(banks.slots[size_t(bank)]){Renderer::release(*banks.slots[size_t(bank)]);banks.slots[size_t(bank)].reset();}files.erase("bank"+std::to_string(bank));return true;}
@@ -61,11 +81,17 @@ bool Game::load_bank(i32 bank,const std::string& name,bool optional){
 bool Game::boot(){
     const auto& paths=host::paths();
     load_translations();
-    if(!archive.open(host::exists(paths.data_file("th12.dat"))?paths.data_file("th12.dat"):paths.data)){error="th12.dat: "+archive.error;return false;}
+    const auto retail=paths.data_file("th12.dat");
+    const auto& input=paths.archive.empty()?(host::exists(retail)?retail:paths.data):paths.archive;
+    if(!archive.open(input)){error="th12.dat: "+archive.error;return false;}
     std::vector<u8> exe_bytes;
-    if(host::read_file(paths.data_file("th12.exe"),exe_bytes,64*1024*1024)){
+    // The installed Windows host is itself named th12.exe.
+    if(host::read_file(paths.language_file("native-tables.bin"),exe_bytes,1024*1024)||
+       host::read_file(paths.data_file("native-tables.bin"),exe_bytes,1024*1024)){
+        if(!exe.load_prepared(exe_bytes)){error=exe.error;return false;}
+    }else if(host::read_file(paths.data_file("th12.exe"),exe_bytes,64*1024*1024)){
         if(!exe.load(exe_bytes)){error=exe.error;return false;}
-    }else if(!host::read_file(paths.data_file("native-tables.bin"),exe_bytes,1024*1024)||!exe.load_prepared(exe_bytes)){
+    }else{
         error="Original EXE tables are missing: supply th12.exe or the prepared platform tables";return false;
     }
     host::log("th12.exe: %s (%s)",exe.version.empty()?"unknown version, tables look valid":exe.version.c_str(),exe.sha256.c_str());
@@ -80,8 +106,19 @@ bool Game::boot(){
     host::log("text fonts: %s",text.font_names().c_str());
     if(!audio.initialize(archive,exe))host::log("audio: %s",audio.error.c_str());
     practice_ui.initialize(gpu);
-    profile.load(paths.save);audio.set_volumes(profile.bgm_volume(),profile.se_volume());
-    std::vector<u8> comments;if(archive.read("musiccmt.txt",comments))music_tracks=parse_music_comments(comments);else music_tracks=prepared_music_comments();
+    profile.load(paths.save);
+#ifndef __EMSCRIPTEN__
+    auto music=profile.bgm_volume(),effects=profile.se_volume();
+    eagler::audio::launcherVolume.Load(music,effects);
+    profile.set_volumes(music,effects);
+#endif
+    audio.set_volumes(profile.bgm_volume(),profile.se_volume());
+    music_tracks=prepared_music_comments();
+    std::vector<u8> comments;
+    if(music_tracks.empty()&&archive.read("musiccmt.txt",comments))music_tracks=parse_music_comments(comments);
+#ifdef TH12_NATIVE_THCRAP
+    load_web_language(archive,exe,music_tracks);
+#endif
     scene=std::make_unique<Scene>(gpu,text,banks,exe);
     // 43f320: the original sig.anm splash first, then ascii.anm's indicator.
     if(!load_bank(BankSig,"sig")||!load_bank(BankAscii,"ascii"))return false;
@@ -186,8 +223,9 @@ void Game::begin(MenuRun run,std::shared_ptr<const Replay> replay){
             profile.record_play_start(run.character,run.shot);
         }
         // The HUD's HI SCORE starts from the score file's best (Practice: that stage's).
-        if(run.mode==ModePractice)n.high_score=double(profile.practice_score(run.character,run.shot,difficulty,stage))*10;
-        else n.high_score=double(profile.rankings(run.character,run.shot,difficulty)[0].score());
+        n.hud_score.high=run.mode==ModePractice?i64(profile.practice_score(run.character,run.shot,difficulty,stage))*10
+                                               :profile.rankings(run.character,run.shot,difficulty)[0].score();
+        n.hud_score.synchronize(th12_score_stored());
         n.music_serial=th12_music_serial();session=std::move(n);
         if(!replay)record_stage();
         menus->run=session->run; // upstream model.run: Replay Again restarts from this stage
@@ -261,6 +299,7 @@ void Game::enter_stage(i32 stage){
     auto& s=*session;scene->reset_presentation();s.stage=stage;s.previous=0;s.cursor=0;s.result_key.clear();s.spell_count=0;
     if(s.replay){if(!start_replay_stage(*s.replay,*s.replay->stage(stage),s.run.mode!=ModeDemo,true)){error="replay stage could not start";return;}}
     else{if(th12_start_next_stage()!=1){error="stage carry-over failed";return;}record_stage();save_profile();}
+    s.hud_score.synchronize(th12_score_stored());
     s.music_serial=th12_music_serial();audio.play_music(th12_music_track());if(const auto id=audio.music_name();!s.replay&&!id.empty())profile.unlock_music(id);
     retire_indicator();held_frame=false;phase=Phase::Menu;captured=false;
     host::log("stage %d",stage);
@@ -270,7 +309,7 @@ bool Game::read_stage(Archive& archive,i32 stage,StageFiles& out){
     const std::string n=two(stage);std::string why;out.stage=stage;
     std::vector<std::string> names{"stage"+n+".ecl","stage"+n+".std"};if(stage==7)names.push_back("stage07boss.ecl");
     for(i32 i=0;i<6;++i)names.push_back("st"+n+"_0"+std::to_string(i>>1)+(i%2?"b":"a")+".msg");
-    for(const auto& name:names)if(!archive.read(name,out.files[name])){out.error="cannot read "+name;return false;}
+    for(const auto& name:names)if(!read_resource(archive,name,out.files[name])){out.error="cannot read "+name;return false;}
     if(!out.geometry.parse(out.files["stage"+n+".std"],why)){out.error="stage"+n+".std: "+why;return false;}
     const struct {i32 slot;std::string name;bool optional;} banks[]{{BankStageEnemy,"stgenm"+n,false},{BankStageEnemyM,"stgenm"+n+"m",true},{BankLogo,"st"+n+"logo",false},{BankStage,"stage"+n,false}};
     for(const auto& b:banks){
@@ -436,6 +475,14 @@ void Game::game_tick(u32 held,double now,u32 pulses){
         const auto delta=s.replay->extension.delta(s.stage,s.cursor);mode=(delta[0]||delta[1])?4:0;x=delta[0];y=delta[1];++s.cursor;
     }
     if(s.recorder)s.recorder->tools(th12::practice::replayToolState());
+    const auto& flow=th12::fullGameFlow;
+    s.hud_score.continues=s.replay?0:flow.continueCount;
+    // Hold the award during the clear banner. Stage transitions copy the
+    // new total while preserving the rolling speed across the stage load.
+    if(flow.status!=th12::FullGameStatus::StageClear||flow.clearAge>=120)
+        s.hud_score.advance(th12_score_stored());
+    else if(flow.nextStage)
+        s.hud_score.synchronize(th12_score_stored());
     th12_motion(mode,x,y);th12_tick(int(held),int(pressed));++s.hud_age;
     if(!s.replay){
         const int32_t* resolved=th12_practice_input();held=u32(resolved[0]);pressed=u32(resolved[1]);
@@ -524,7 +571,11 @@ void Game::actions(){
         case MenuAction::SaveExit:audio.stop_music();complete_run(false,true);break;
         case MenuAction::Settings:{
             const auto& st=menus->settings;profile.set_volumes(st.bgm_volume,st.se_volume);profile.set_joy_buttons(st.joy_buttons);
-            audio.set_volumes(st.bgm_volume,st.se_volume);profile.save();break;}
+            audio.set_volumes(st.bgm_volume,st.se_volume);
+#ifndef __EMSCRIPTEN__
+            eagler::audio::launcherVolume.Commit(st.bgm_volume,st.se_volume);
+#endif
+            profile.save();break;}
         }
     }
 }
@@ -661,8 +712,8 @@ bool Game::frame(const PadSample& pad,u32 ticks,double now,float alpha,bool draw
     game_fps=picture_counter.frame(now,session?session->stage:0,double(th12::frame)+(scene->continuous_motion()&&presentation_alpha<1?presentation_alpha:0),in_game&&menus->state.scene==MenuScene::Playing);
     const bool hide_game=in_game&&menus->state.scene==MenuScene::Playing&&th12::practice::toolSettings().disable_master_display;
     if(in_game&&!captured&&!hide_game){const double t0=host::seconds();
-        scene->capture({game_fps,session->hud_age,session->replay?0:th12::fullGameFlow.continueCount,session->run.mode==ModePractice||(session->replay&&session->replay->info.practice),
-            th12::fullGameFlow.status==th12::FullGameStatus::StageClear,session->high_score,session->replay?session->replay->recorded_fps(session->stage,session->cursor):-1});
+        scene->capture({game_fps,session->hud_age,session->hud_score,session->run.mode==ModePractice||(session->replay&&session->replay->info.practice),
+            th12::fullGameFlow.status==th12::FullGameStatus::StageClear,session->replay?session->replay->recorded_fps(session->stage,session->cursor):-1});
         captured=true;++capture_serial;const double t=host::seconds()-t0;timing[1]+=t;frame_timing[1]=t*1000;}
     {const double t0=host::seconds();if(hide_game)gpu.begin({0,0,0,1});else draw();practice_ui.render(gpu);const double t=host::seconds()-t0;timing[2]+=t;frame_timing[2]=t*1000;}
     // Once a minute of play: average CPU time per frame and frame pacing for the log.
@@ -675,11 +726,24 @@ bool Game::frame(const PadSample& pad,u32 ticks,double now,float alpha,bool draw
         last_cpu=cpu;
     }
     if(timed_frame&&++timed_frames==3600){
-        host::log("timing (ms/frame): ticks %.2f, capture %.2f, draw %.2f, present %.2f, fps %.1f, stage %d",timing[0]*1000/timed_frames,timing[1]*1000/timed_frames,timing[2]*1000/timed_frames,present_ms/timed_frames,fps_value,th12::stageNumber);
-        host::log("  late frames %u (%u after over 14 ms of work), catch-up ticks %u; slowest frame %.1f ms (ticks %.1f, capture %.1f, draw %.1f), slowest present %.1f ms",
-            late_frames,late_after_work,catch_up,worst[0],worst[1],worst[2],worst[3],worst_present);
+        // File and stderr flushes can hold the game thread well past a tick.
+        // Keep recent summaries in memory until the game leaves play.
+        if(timing_reports.size()==120)timing_reports.pop_front();
+        timing_reports.push_back({{timing[0]*1000/timed_frames,timing[1]*1000/timed_frames,timing[2]*1000/timed_frames},
+            present_ms/timed_frames,fps_value,worst_present,{worst[0],worst[1],worst[2],worst[3]},
+            late_frames,late_after_work,catch_up,th12::stageNumber});
         timing[0]=timing[1]=timing[2]=0;timed_frames=0;present_ms=worst_present=0;for(double& w:worst)w=0;late_frames=late_after_work=catch_up=0;}
+    if(!timed_frame&&!session)flush_timing_reports();
     return true;
+}
+void Game::flush_timing_reports(){
+    for(const auto& report:timing_reports){
+        host::log("timing (ms/frame): ticks %.2f, capture %.2f, draw %.2f, present %.2f, fps %.1f, stage %d",
+            report.cpu[0],report.cpu[1],report.cpu[2],report.present,report.fps,report.stage);
+        host::log("  late frames %u (%u after over 14 ms of work), catch-up ticks %u; slowest frame %.1f ms (ticks %.1f, capture %.1f, draw %.1f), slowest present %.1f ms",
+            report.late,report.late_after_work,report.catch_up,report.worst[0],report.worst[1],report.worst[2],report.worst[3],report.worst_present);
+    }
+    timing_reports.clear();
 }
 void Game::presented(double ms){if(timed_frame){present_ms+=ms;worst_present=std::max(worst_present,ms);}}
 const char* Game::phase_name()const{

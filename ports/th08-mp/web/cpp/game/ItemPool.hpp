@@ -14,12 +14,12 @@ struct ItemState {
     AnmVm animation;Vec3 position,velocity,target;Timer timer;
     i8 type=0,active=0,onscreen=0,state=0,max_value=0;u8 padding[3]{};ItemState* next=nullptr;ItemState* previous=nullptr;
 };
-static_assert(sizeof(ItemState)==0x2e4&&offsetof(ItemState,type)==0x2d4);
+static_assert(sizeof(void*)!=4||sizeof(ItemState)==0x2e4&&offsetof(ItemState,type)==0x2d4);
 struct ItemPoolState {
     static constexpr u32 capacity=2096;ItemState items[capacity+1];i32 next_index=0;u32 count=0;ItemState head;ItemState* tail=nullptr;
     void reset(){std::memset(this,0,sizeof(*this));tail=&head;}
 };
-static_assert(sizeof(ItemPoolState)==0x17b094&&offsetof(ItemPoolState,next_index)==0x17ada4);
+static_assert(sizeof(void*)!=4||sizeof(ItemPoolState)==0x17b094&&offsetof(ItemPoolState,next_index)==0x17ada4);
 struct ItemPoolActions {
     virtual ~ItemPoolActions()=default;
     virtual void animation(AnmVm&,i32 script)=0;

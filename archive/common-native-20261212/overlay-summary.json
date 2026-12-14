@@ -1,0 +1,35 @@
+{
+  "A": {
+    "cpuSubmitMedianUs": 167.6,
+    "cpuSubmitP95Us": 331.5,
+    "gpuMedianUs": 15.36,
+    "gpuP95Us": 15.36,
+    "coldMedianMs": 1356.5,
+    "peakWorkingSetMedianMiB": 146.61,
+    "inputToDrawMedianMs": 0.25,
+    "over16ms": 0,
+    "over8ms": 0
+  },
+  "B": {
+    "cpuSubmitMedianUs": 159.1,
+    "cpuSubmitP95Us": 1034.2,
+    "gpuMedianUs": 15.36,
+    "gpuP95Us": 19.46,
+    "coldMedianMs": 1183.51,
+    "peakWorkingSetMedianMiB": 165.56,
+    "inputToDrawMedianMs": 0.37,
+    "over16ms": 0,
+    "over8ms": 0
+  },
+  "C": {
+    "cpuSubmitMedianUs": 180.2,
+    "cpuSubmitP95Us": 481.8,
+    "gpuMedianUs": 15.36,
+    "gpuP95Us": 16.13,
+    "coldMedianMs": 1333.62,
+    "peakWorkingSetMedianMiB": 162.04,
+    "inputToDrawMedianMs": 0.32,
+    "over16ms": 0,
+    "over8ms": 0
+  }
+}

@@ -1,12 +1,13 @@
 #include "GraphicsDevice.hpp"
+#include "RuntimePaths.hpp"
 #include "../../../portable/sdl/StartupBranding.hpp"
+#include <algorithm>
 #if defined(TH_ENABLE_THCRAP)
 #include <SDL3/SDL.h>
 #define STBI_ONLY_PNG
 #define STBI_NO_STDIO
 #define STBI_MAX_DIMENSIONS 4096
 #include "../../../portable/sdl/third_party/stb_image.h"
-#include <algorithm>
 #include <cmath>
 #endif
 namespace th15::sdl {
@@ -28,7 +29,7 @@ bool GraphicsDevice::initialize(){
     using namespace touhou::graphics;
     for(u32 id:{screen,depth}){textures[id].renderScale=render_scale;auto& image=textures[id].image;image.width=640;image.height=480;image.pitch=640*(id==screen?4:2);image.format=id==screen?PixelFormat::Bgra8:PixelFormat::Depth16;if(id==screen)image.pixels.resize(image.pitch*image.height);}
     SDL_SetHint(SDL_HINT_EMSCRIPTEN_KEYBOARD_ELEMENT,"#canvas");
-    if(!backend.initialize()){error=backend.error();return false;}SDL_SetWindowTitle(SDL_GL_GetCurrentWindow(),"Touhou 15");SDL_SetWindowSize(SDL_GL_GetCurrentWindow(),640*render_scale,480*render_scale);backend.state.target=screen;backend.state.depth=depth;configure_game(1);return true;
+    if(!backend.initialize()){error=backend.error();return false;}SDL_SetWindowSize(SDL_GL_GetCurrentWindow(),640*render_scale,480*render_scale);backend.state.target=screen;backend.state.depth=depth;configure_game(1);return true;
 }
 bool GraphicsDevice::preload(AnmResource& file,bool low_color,const AnmResource* atlas){
     if(resources.find(&file)!=resources.end())return true;
@@ -53,9 +54,45 @@ void GraphicsDevice::unload(const AnmResource& file){
 u32 GraphicsDevice::texture(const AnmResource& file,u32 index){
     const auto it=resources.find(&file);if(it==resources.end()||index>=it->second.size()){error="ANM texture was not preloaded";return 0;}return it->second[index];
 }
+#ifdef __ANDROID__
+void GraphicsDevice::prepare_background(const AnmResource& file,u32 index,const GraphicsViewport& viewport){
+    const auto handle=texture(file,index);
+    if(!handle)return;
+    const auto width=textures.at(handle).image.width;
+    const auto height=textures.at(handle).image.height;
+    if(!background_color){
+        background_color=next_handle++;
+        background_depth=next_handle++;
+        for(const auto id:{background_color,background_depth}){
+            auto& image=textures[id].image;
+            image.width=width;
+            image.height=height;
+            image.format=id==background_color?touhou::graphics::PixelFormat::Bgra8:touhou::graphics::PixelFormat::Depth16;
+        }
+    }
+    background_target=handle;
+    background_area={i32(viewport.x),i32(viewport.y),i32(std::min(width,viewport.x+viewport.width)),
+        i32(std::min(height,viewport.y+viewport.height))};
+}
+#endif
 bool GraphicsDevice::select_target(const AnmResource* file,u32 index){
-    const u32 handle=file?texture(*file,index):screen;if(!handle)return false;
-    backend.flush();backend.state.target=handle;
+    u32 handle=file?texture(*file,index):screen;if(!handle)return false;
+    backend.flush();
+#ifdef __ANDROID__
+    if(background_target&&handle==background_target){
+        if(backend.state.target!=background_color)previous_depth=backend.state.depth;
+        handle=background_color;
+        backend.state.depth=previous_depth?background_depth:0;
+    }else if(background_target&&backend.state.target==background_color){
+        // The original compositor samples the background after this pass.
+        // Resolve here so later playfield, HUD and text still render at 2x.
+        backend.copy(background_color,background_area.data(),background_target,background_area.data(),true);
+        changed(background_target);
+        backend.state.depth=previous_depth;
+        background_target=0;
+    }
+#endif
+    backend.state.target=handle;
     // The original target switch resets the device viewport to the surface.
     // CPU projection still uses the active scene camera until its next update.
     const auto& image=textures.at(handle).image;

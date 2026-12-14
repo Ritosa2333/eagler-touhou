@@ -19,7 +19,7 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 const common=resolve(process.env.EAGLER_COMMON_ROOT);
 const files=[];
 const scan=dir=>{for(const e of readdirSync(dir,{withFileTypes:true})){const p=resolve(dir,e.name);if(e.isDirectory())scan(p);else if(/\.(cpp|hpp|h|inc)$/.test(e.name))files.push(p);}};
-for(const p of [resolve(root,'web/cpp'),resolve(root,'portable/sdl'),resolve(root,'portable/input'),resolve(common,'include'),resolve(common,'src/netplay')])scan(p);
+for(const p of [resolve(root,'web/cpp'),resolve(root,'portable/sdl'),resolve(root,'portable/input'),resolve(common,'include'),resolve(common,'core/netplay')])scan(p);
 files.push(...['managed.mjs','shared-netplay.mjs'].map(name=>resolve(root,'web/sdl-runtime',name)),fileURLToPath(import.meta.url));
 for(const arg of args)if(/\.(mjs|cjs|js|cpp)$/.test(arg)&&existsSync(resolve(root,arg)))files.push(resolve(root,arg));
 const identities=()=>Object.fromEntries([...new Set(files)].sort().map(p=>[p,sha(readFileSync(p))]));

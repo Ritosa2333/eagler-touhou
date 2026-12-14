@@ -10,7 +10,7 @@ namespace th12::multiplayer {
 Session session;
 bool Session::fail(const char* message) { if(error_.empty())error_=message; return false; }
 const char* Session::error() const {return error_.empty()?network.Error():error_.c_str();}
-void Session::stop(){network.Clear();records_.clear();WorldState::clearPool();replay_.Clear();playback_.Clear();pendingStage_=0;audio_.clear();error_.clear();started_=loading_=false;active=false;committed_=restores_=resimulated_=checkpoints_=0;}
+void Session::stop(){network.Clear();records_.clear();WorldState::clearPool();replay_.Clear();playback_.Clear();pendingStage_=0;audio_.clear();error_.clear();started_=loading_=false;active=false;rollbackDepth_=committed_=restores_=resimulated_=checkpoints_=0;}
 bool Session::configure(const uint32_t* words,unsigned count){
   SessionSetup setup; if(!DecodeSessionSetup(setup,words,count))return fail("Invalid TH12 room setup");
   stop(); return network.Reset(setup);
@@ -69,11 +69,12 @@ bool Session::step(uint32_t held,bool pause,int motion,float x,float y,double no
   }
   if(!network.FlushDeferredInputs())return false;
   if(network.RollbackFrame()!=Netplay::INVALID_FRAME){
-    const auto target=network.RollbackFrame();
+    const auto target=network.RollbackFrame(),frontier=network.PredictionFrontier();
     const auto record=std::find_if(records_.begin(),records_.end(),[&](const Record& r){return r.frame==target;});
     if(record==records_.end()||!record->before)return fail("TH12 rollback checkpoint missing");
     record->before->restore();
     if(!(network.Correcting()?network.RestartCorrection(target):network.BeginCorrection(target)))return fail("TH12 rollback frontier rejected");
+    rollbackDepth_=std::max(rollbackDepth_,frontier-target);
     records_.erase(record,records_.end());++restores_;
   }
   if(network.AllowsRollback()&&!network.Correcting()&&!network.WorldReady()&&!network.SetWorldReady(true))return fail("TH12 world frontier rejected");
@@ -98,13 +99,18 @@ bool Session::step(uint32_t held,bool pause,int motion,float x,float y,double no
     if(network.Finish(restartRequested)&&!restartRequested){
       std::vector<uint8_t> bytes;
       if(!replayBytes(bytes,"PLAYER"))return fail("TH12 final Replay encoding failed");
-      Netplay::BrowserPeerTransport::ShareSpectatorReplay(bytes.data(),bytes.size());
+      network.ShareSpectatorReplay(bytes);
     }
   }
   return *error()==0;
 }
 unsigned Session::nextStage()const{return pendingStage_?pendingStage_:unsigned(fullGameFlow.nextStage);}
-bool Session::stageNeeded() const {return started_&&!loading_&&(pendingStage_||(fullGameFlow.status==FullGameStatus::NextStage&&settled()));}
+bool Session::stageNeeded() const {
+  if(!started_||loading_)return false;
+  // A spectator installs the next checkpoint after its stage resources are ready.
+  if(network.Spectator())return pendingStage_!=0;
+  return fullGameFlow.status==FullGameStatus::NextStage&&settled();
+}
 bool Session::beginStageLoad(){
   if(!stageNeeded()||!records_.empty())return fail("TH12 stage boundary has unconfirmed input");
   if(!network.ReadOnly()&&network.WorldReady()&&!network.SetWorldReady(false))return fail("TH12 stage barrier rejected");
@@ -132,7 +138,7 @@ bool Session::completeSpectator(const uint8_t* bytes,size_t count){
 bool Session::restart(){
   if(!restartRequested||!finished||!paused||!menuConfirm||menuAction!=3||menuSelection!=0||!network.Retired()||network.ReadOnly())return fail("TH12 restart is not confirmed");
   if(!network.BeginNextRun((network.Setup().seed+1)&65535))return fail(network.Error());
-  replay_.Clear();records_.clear();audio_.clear();committed_=0;started_=false;return start();
+  replay_.Clear();records_.clear();audio_.clear();rollbackDepth_=committed_=0;started_=false;return start();
 }
 bool Session::spectatorStep(){
   if(!network.Pump(true))return false;
@@ -161,6 +167,10 @@ bool Session::spectatorStep(){
 bool Session::loadReplay(const uint8_t* bytes,size_t count,const uint32_t* build){
   ReplayArchive archive;
   if(!archive.Load(bytes,count)||!build||!std::equal(archive.Setup().build.begin(),archive.Setup().build.end(),build))return fail("TH12 Replay build mismatch");
+  return loadReplay(std::move(archive));
+}
+bool Session::loadReplay(ReplayArchive archive){
+  if(!archive.Loaded())return fail("TH12 Replay was not validated");
   stop();playback_=std::move(archive);
   if(!network.BeginPlayback(playback_.Setup())||!start())return false;
   return true;

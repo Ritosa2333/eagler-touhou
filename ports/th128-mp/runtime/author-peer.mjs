@@ -4,7 +4,7 @@ const bufferedLimit=64*1024,packetBudget=32;
 const symbolNames=['open','close','state','mode','error','buffered','send','poll','spectator_begin','spectator_send'];
 let owner=null;
 
-// The separate WASM module links common/src/netplay/BrowserPeerTransport.cpp.
+// The separate WASM module links common/platform/web/netplay/BrowserPeerTransport.cpp.
 // Its signaling, ICE, channels, close behavior and route selection are the
 // author's. This adapter serializes TH128 messages; it never chooses a route.
 export function openAuthorPeerLink({module,room,onMessage,signal}){

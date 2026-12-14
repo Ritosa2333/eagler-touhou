@@ -14,7 +14,8 @@ const emit=payload=>parent.postMessage({protocol,game,epoch,...payload,
 const multiplayer=query.get('runtimeVariant')==='multiplayer';
 let ready=false,configured=false,launched=false,options={},music='ogg',language='ja',api,preview,store,launchSerial=0,firstFrame=false;
 const input=managedInput({game,epoch,active:()=>launched,options:()=>options});
-globalThis.__eaglerPC98SpectatorPublisher=createPc98SpectatorPublisher;
+globalThis.__eaglerPC98SpectatorPublisher=(header,tape,socket,onError,points)=>
+  createPc98SpectatorPublisher(header,tape,socket,onError,points,'none');
 globalThis.__eaglerPC98Input=input;globalThis.__eaglerPC98Emit=emit;globalThis.__eaglerPC98Options=()=>options;
 function live(message){
   switch(message.command){
@@ -77,7 +78,7 @@ async function command(message){
         emit({event:'first-frame',launchSerial});return {};
       }
       preview?.stop();launchSerial=message.launchSerial??0;firstFrame=false;launched=true;
-      api=multiplayer&&options.netplaySpectator?(await import('./pc98-managed-spectator.mjs')).createManagedSpectator('01',emit):playerApi;
+      api=multiplayer&&options.netplaySpectator?(await import('./pc98-managed-spectator.mjs')).createManagedSpectator('01',emit,{audioSource:'native'}):playerApi;
       try{await api.start({options,music,language});}catch(error){launched=false;api.stop();throw error;}
       emit({event:'runtime-info',renderer:'TH01 native WASM',architecture:'wasm',version:'pc98-managed-preview/1'});return {};
     case 'network-cancel':await api.files({command:'sync'});input.clear();preview?.stop();api.stop();launched=false;emit({event:'exit',code:0});return {};

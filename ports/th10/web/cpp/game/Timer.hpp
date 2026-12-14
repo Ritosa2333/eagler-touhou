@@ -14,5 +14,8 @@ struct Timer {
     // `previous` and `fractional` still advance while `current` is held.
     i32 tick_time_locked() noexcept;
 };
-static_assert(offsetof(Timer, fractional) == 8 && offsetof(Timer, rate) == 12);
+static_assert(offsetof(Timer, fractional) == 8);
+#if UINTPTR_MAX == UINT32_MAX
+static_assert(offsetof(Timer, rate) == 12);
+#endif
 }

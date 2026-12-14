@@ -1,0 +1,277 @@
+{
+  "build": "53a9696b38d38c00296ef4e6a7078f109ab05b3b",
+  "scope": "Windows x64 | isolated desktop | Flutter RoomSession and GameLaunchService | loopback Relay | fixture accounts | SDL dummy audio",
+  "rooms": {
+    "th09mp": {
+      "sha256": "421856bf47a54ac8c30b9dc679907aa482d3d10581d5bff172e4bee659996d0b",
+      "route": "native-udp",
+      "windows": 2,
+      "testSeats": [
+        0,
+        1
+      ],
+      "verifiedPerSeat": [
+        "room ownership transferred",
+        "GAME EXIT ok=true error=null",
+        "same room, same seat",
+        "registration restored"
+      ],
+      "chatReceivedAndAcknowledgedPerSeat": [
+        "before",
+        "playing",
+        "mid1",
+        "mid2",
+        "mid3",
+        "after"
+      ],
+      "closedDuringMatch": true,
+      "newReplayFiles": 0
+    },
+    "th10mp": {
+      "sha256": "e0c87d09dc81034a5af94da90868529cc0c9027a3238ba8f11dfbbcbf5cfec07",
+      "route": "native-udp",
+      "windows": 2,
+      "testSeats": [
+        0,
+        1
+      ],
+      "verifiedPerSeat": [
+        "room ownership transferred",
+        "GAME EXIT ok=true error=null",
+        "same room, same seat",
+        "registration restored"
+      ],
+      "chatReceivedAndAcknowledgedPerSeat": [
+        "before",
+        "playing",
+        "mid1",
+        "mid2",
+        "mid3",
+        "after"
+      ],
+      "closedDuringMatch": true,
+      "newReplayFiles": 0
+    }
+  },
+  "mixed": {
+    "game": "th10mp",
+    "otherSeat": "simulated non-native seat, same generation, signaling only",
+    "reachedLaunch": true,
+    "host": "th10 runtime error -5: This room requires a WebRTC-enabled build (seat 0, next 0, confirmed [-1,-1,-1], peer next [-1,-1,-1], capture -1, sent 0, recv 0, repair 0, queued 0, screen 4->4)",
+    "relay": "failed",
+    "launcher": "game_failed",
+    "waitingRestored": true
+  },
+  "playback": [
+    {
+      "game": "th09mp",
+      "input": "1d946b2d55776a5c910b6fd9cdb96a456c02d41c5d2cbcb4bf12aff50740c2ce",
+      "rowsCompared": 7996,
+      "columns": [
+        "tick",
+        "stage",
+        "replay_frame",
+        "score0",
+        "score1",
+        "state_hash"
+      ],
+      "differentRows": 0,
+      "last": [
+        7996,
+        9,
+        7996,
+        184075,
+        892651,
+        4022144968
+      ]
+    },
+    {
+      "game": "th09mp",
+      "input": "3972a6c98752245cd941f8f13a0fc24220dac9120104fe87df71fb4aba260002",
+      "rowsCompared": 8006,
+      "columns": [
+        "tick",
+        "stage",
+        "replay_frame",
+        "score0",
+        "score1",
+        "state_hash"
+      ],
+      "differentRows": 0,
+      "last": [
+        8006,
+        9,
+        8006,
+        205053,
+        651267,
+        2871316364
+      ]
+    },
+    {
+      "game": "th10mp",
+      "input": "517f7bd92c6a8b49e0ced779507461f0f4efe12b6ef10e89c6e158be4cf94b9c",
+      "webEndFrame": 2499,
+      "nativeEndFrame": 2499,
+      "nativeEndHash": 3904678940,
+      "comparedOnly": "end frame"
+    }
+  ],
+  "afterCapabilityCheck": [
+    {
+      "otherSeat": "simulated web",
+      "webRtc": false,
+      "generation": "9eec276e67db9a375cc6e36763867df63a8f3c531af4bfa57f6e420b002eb269",
+      "exeSha256": "e0c87d09dc81034a5af94da90868529cc0c9027a3238ba8f11dfbbcbf5cfec07",
+      "outcome": "webRtcRequired before ready",
+      "bothSeatsChatAfter": true
+    },
+    {
+      "otherSeat": "simulated web",
+      "webRtc": true,
+      "generation": "01b69a948b05222e2f35ad1d6c3c6f3f8efe52d8f9f1c2696608d71a2bfa6972",
+      "exeSha256": "815e1e10d6bc219a5358dd69a16dbc1cefac7a1faaf8ced6909d8cbf7e70f6e2",
+      "outcome": "ready only",
+      "bothSeatsChatAfter": true
+    },
+    {
+      "otherSeat": "simulated web",
+      "webRtc": null,
+      "generation": "1ea82b979a6f87bbdc46e3ed9b4d8c3e1ecc86c6c46637fbfff2f256c0f2dfc8",
+      "exeSha256": "e0c87d09dc81034a5af94da90868529cc0c9027a3238ba8f11dfbbcbf5cfec07",
+      "outcome": "ready only",
+      "bothSeatsChatAfter": true
+    },
+    {
+      "otherSeat": "native",
+      "webRtc": false,
+      "generation": "9eec276e67db9a375cc6e36763867df63a8f3c531af4bfa57f6e420b002eb269",
+      "exeSha256": "e0c87d09dc81034a5af94da90868529cc0c9027a3238ba8f11dfbbcbf5cfec07",
+      "outcome": "two native games exited normally",
+      "bothSeatsChatAfter": true
+    }
+  ],
+  "protocolChecks": {
+    "scope": "Existing Windows x64 binaries, isolated CMake NativeRuntime installs, release packager and verifier, Flutter service and local Relay. Confirmed input stream sampled every 60 frames. No memory-state comparison or physical Android session.",
+    "androidComparison": "android-th09-room and android-th10mp-room JSON byte-identical to both c7dd arm64-v8a and x86_64 generated assets",
+    "packages": [
+      {
+        "product": "th09mp",
+        "webRtc": true,
+        "generation": "26544a025be14992c6535904ec2879a30b107d56ce350bb4792e75f20625e85f",
+        "releaseId": "sha256-b9d46e6e4a0b720fd33b3b07394622df142ed487823bd292393c7afb114e9338",
+        "exeSha256": "421856bf47a54ac8c30b9dc679907aa482d3d10581d5bff172e4bee659996d0b",
+        "payloadChangesFromC7dd": [
+          "bin/native-room.json"
+        ],
+        "room": {
+          "runtimeGeneration": "3c5dd4f8b97290c8d2df6a2947f97beb179e020b1c8c57b201a9486f5ac2f150",
+          "build": "3c5dd4f8b97290c8d2df6a29"
+        },
+        "androidManifestSha256": "5beb1b3e4a3a003988a0f9e73d3f1451607e1e8badaf46ff0396f27d9c0f04b5"
+      },
+      {
+        "product": "th10mp",
+        "webRtc": false,
+        "generation": "9051a97f3dd93652a94664bcf76c6fd669263c3557fbf7b2c354acf7c24cdbd3",
+        "releaseId": "sha256-4959756155d1569452bcdf222bf224f9cff717538650f6830afd33d13434b7fe",
+        "exeSha256": "e0c87d09dc81034a5af94da90868529cc0c9027a3238ba8f11dfbbcbf5cfec07",
+        "payloadChangesFromC7dd": [
+          "bin/native-room.json"
+        ],
+        "room": {
+          "runtimeGeneration": "1ea82b979a6f87bbdc46e3ed9b4d8c3e1ecc86c6c46637fbfff2f256c0f2dfc8",
+          "buildWords": [
+            514337687,
+            2591000507,
+            3695633389,
+            2605550654
+          ]
+        },
+        "androidManifestSha256": "30cc3062bacab4b2f3ac93f1ab1788f803239f72f1ed4dd388bc9b0ce4fc087a"
+      },
+      {
+        "product": "th10mp",
+        "webRtc": true,
+        "generation": "ed736e4b4a45cc65858892961fd5964d53e8b2b5569ed6fa978a4f2da2c4dc3d",
+        "releaseId": "sha256-c1ca238f45fea79098726b0b88966097726e9f80626a3a732cd4de438a3aa73a",
+        "exeSha256": "815e1e10d6bc219a5358dd69a16dbc1cefac7a1faaf8ced6909d8cbf7e70f6e2",
+        "payloadChangesFromC7dd": [
+          "bin/native-room.json",
+          "bin/th10-mp.exe"
+        ],
+        "room": {
+          "runtimeGeneration": "1ea82b979a6f87bbdc46e3ed9b4d8c3e1ecc86c6c46637fbfff2f256c0f2dfc8",
+          "buildWords": [
+            514337687,
+            2591000507,
+            3695633389,
+            2605550654
+          ]
+        },
+        "androidManifestSha256": "30cc3062bacab4b2f3ac93f1ab1788f803239f72f1ed4dd388bc9b0ce4fc087a"
+      }
+    ],
+    "runs": [
+      {
+        "product": "th10mp",
+        "seat0": "9051a97f3dd93652a94664bcf76c6fd669263c3557fbf7b2c354acf7c24cdbd3",
+        "seat1": "ed736e4b4a45cc65858892961fd5964d53e8b2b5569ed6fa978a4f2da2c4dc3d",
+        "timing": "default",
+        "route": "native-udp",
+        "chatPhasesVerifiedPerSeat": 6,
+        "returnedToOriginalSeats": true,
+        "lastConfirmedInputCountSample": 1320,
+        "spectatorStageAbi": 1821805871,
+        "spectatorSession": "1df121c21aabfb74"
+      },
+      {
+        "product": "th10mp",
+        "seat0": "9051a97f3dd93652a94664bcf76c6fd669263c3557fbf7b2c354acf7c24cdbd3",
+        "seat1": "ed736e4b4a45cc65858892961fd5964d53e8b2b5569ed6fa978a4f2da2c4dc3d",
+        "timing": "adonis",
+        "route": "native-udp",
+        "chatPhasesVerifiedPerSeat": 6,
+        "returnedToOriginalSeats": true,
+        "adonisMode": 1,
+        "inputDelay": 2,
+        "lastConfirmedInputCountSample": 1320,
+        "spectatorStageAbi": 3435298131,
+        "spectatorSession": "614f940877d3f71e"
+      },
+      {
+        "product": "th10mp",
+        "seat0": "9051a97f3dd93652a94664bcf76c6fd669263c3557fbf7b2c354acf7c24cdbd3",
+        "seat1": "1ea82b979a6f87bbdc46e3ed9b4d8c3e1ecc86c6c46637fbfff2f256c0f2dfc8",
+        "timing": "adonis",
+        "route": "native-udp",
+        "chatPhasesVerifiedPerSeat": 6,
+        "returnedToOriginalSeats": true,
+        "adonisMode": 1,
+        "inputDelay": 2,
+        "lastConfirmedInputCountSample": 1260,
+        "spectatorStageAbi": 2194006833,
+        "spectatorSession": "78ea494e69e735d0"
+      },
+      {
+        "product": "th09mp",
+        "seat0": "26544a025be14992c6535904ec2879a30b107d56ce350bb4792e75f20625e85f",
+        "seat1": "3c5dd4f8b97290c8d2df6a2947f97beb179e020b1c8c57b201a9486f5ac2f150",
+        "timing": "default",
+        "route": "native-udp",
+        "chatPhasesVerifiedPerSeat": 6,
+        "returnedToOriginalSeats": true,
+        "lastConfirmedFrameSample": 1320,
+        "observedBuild": "3c5dd4f8b97290c8d2df6a29"
+      }
+    ],
+    "negative": {
+      "beforeBinding": [
+        "9eec276e67db9a375cc6e36763867df63a8f3c531af4bfa57f6e420b002eb269",
+        "1ea82b979a6f87bbdc46e3ed9b4d8c3e1ecc86c6c46637fbfff2f256c0f2dfc8"
+      ],
+      "result": "ready rejected, both seats retained, chat after rejection",
+      "th10mp": "netplay-runtime WASI, build[0] XOR 1, ContractMismatch",
+      "sameLengthMarkerChange": "th10mp --room-generation | exit 1, no stdout, file digest mismatch in bin/native-room.json"
+    }
+  }
+}

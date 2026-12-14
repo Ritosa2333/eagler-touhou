@@ -5,6 +5,7 @@ import {resolve, dirname, relative, sep} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
 import {TH10_PRESENTATION_LAB_EXPORTS} from './presentation-lab/native-abi.mjs';
+const {roomHudFiles,roomHudModule}=await import(pathToFileURL(resolve(process.env.EAGLER_COMMON_ROOT??resolve(import.meta.dirname,'../../../common'),'tools/web-room-hud.mjs')).href);
 const {renderLocalReplayShell}=await import(pathToFileURL(resolve(process.env.EAGLER_COMMON_ROOT??resolve(import.meta.dirname,'../../../common'),'tools/sync-local-replay.mjs')).href);
 
 const SHA256 = /^[a-f0-9]{64}$/i;
@@ -85,6 +86,7 @@ export function packageEagler({
 } = {}) {
   const plan = resolvePackagePlan(root, args);
   const {game, presentationLab, multiplayer, buildProfile, variant, out, buildRoot} = plan;
+  const commonRoot=resolve(process.env.EAGLER_COMMON_ROOT??resolve(root,'../../common'));
   if (!fonts) throw Error('Set EAGLER_FONT_ROOT to the private SDL-native font resource directory');
 
   const hash = sha256;
@@ -121,8 +123,9 @@ export function packageEagler({
     ...(game === 'th10' ? ['practice-loader.mjs'] : []),
     ...(thprac || multiplayer ? ['practice.mjs', 'practice-config.mjs', 'practice-sections.mjs'] : []),
   ];
+  const hud = multiplayer ? roomHudFiles(commonRoot) : new Map();
   const names = [
-    entry, 'manifest.json', ...runtimeNames, 'save-sync.mjs', 'motion-replay.mjs', ...(multiplayer?['adonis-calibration.mjs']:[]), ...(game==='th10'?['replay-file-policy.mjs']:[]),
+    entry, 'manifest.json', ...runtimeNames, 'save-sync.mjs', 'motion-replay.mjs', ...(multiplayer?['adonis-calibration.mjs',...hud.keys()]:[]), ...(game==='th10'?['replay-file-policy.mjs']:[]),
     game + '-sdl.mjs', game + '-sdl.wasm', 'resources.json',
     ...fontNames.map(name => 'fonts/' + name),
   ];
@@ -143,9 +146,14 @@ export function packageEagler({
   const html = readFileSync(resolve(shellRoot, game + '.html'), 'utf8')
     .replace('<head>', '<head><meta name="eagler-data-provider" content="retail-memory">');
   const shellFiles = Object.fromEntries(runtimeNames.map(name => [name, readFileSync(resolve(shellRoot, name))]));
-  shellFiles['shell.mjs']=Buffer.from(renderLocalReplayShell(shellFiles['shell.mjs'].toString('utf8'),resolve(shellRoot,'shell.mjs')));
-  shellFiles['save-sync.mjs']=readFileSync(resolve(process.env.EAGLER_COMMON_ROOT??resolve(root,'../../common'),'browser/save-sync.mjs'));
-  if(multiplayer)shellFiles['adonis-calibration.mjs']=readFileSync(resolve(process.env.EAGLER_COMMON_ROOT??resolve(root,'../../common'),'browser/adonis-calibration.mjs'));
+  let shellSource=renderLocalReplayShell(shellFiles['shell.mjs'].toString('utf8'),resolve(shellRoot,'shell.mjs'));
+  shellFiles['save-sync.mjs']=readFileSync(resolve(commonRoot,'browser/save-sync.mjs'));
+  if(multiplayer){
+    shellSource=shellSource.replace('/*TH10_ROOM_HUD*/null',"(await import('./room-hud-bridge.mjs')).createRoomHudBridge");
+    shellFiles['adonis-calibration.mjs']=readFileSync(resolve(commonRoot,'browser/adonis-calibration.mjs'));
+    for (const [name,source] of hud) shellFiles[name]=Buffer.from(roomHudModule(source));
+  }
+  shellFiles['shell.mjs']=Buffer.from(shellSource);
   const replayHelper = readFileSync(resolve(root, 'portable/browser/motion-replay.mjs'));
   const replayPolicy = game==='th10'?{'replay-file-policy.mjs':readFileSync(resolve(root,'portable/browser/replay-file-policy.mjs'))}:{};
   const binaries = {};
@@ -159,6 +167,9 @@ export function packageEagler({
   // Inspect the hash-verified actual module, not just its declared export list.
   // Validation happens before any output is written or old files are removed.
   const actualExports = WebAssembly.Module.exports(new WebAssembly.Module(binaries[game + '-sdl.wasm']));
+  if (multiplayer && !['open','name','peer'].every(key => actualExports.some(entry => entry.name === 'eagler_room_hud_'+key))) {
+    throw Error('The multiplayer engine is missing the room HUD');
+  }
   if (game === 'th10' && actualExports.some(entry => entry.name === 'practice_enable') !== thprac) {
     throw Error('THPrac feature declaration does not match the native capability');
   }

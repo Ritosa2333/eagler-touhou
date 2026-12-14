@@ -22,6 +22,8 @@ struct ScoreSettings {
     u8 statistics[0x31];
     u16 random_words[512];
     u16 reserved_446;
+    u8* extra_unlocks() noexcept {return statistics+7;}
+    u8* music_unlocks() noexcept {return statistics+17;}
     void initialize(Rng& random) noexcept;
 };
 static_assert(offsetof(ScoreSettings,random_words)==0x46 && sizeof(ScoreSettings)==0x448);
@@ -39,7 +41,9 @@ struct ScoreData {
     static void create(ScoreFileEnvironment& environment);
     static void destroy(ScoreFileEnvironment& environment);
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(offsetof(ScoreData,settings)==0x1d86c && sizeof(ScoreData)==0x1dcb4);
+#endif
 struct ScoreFileEnvironment : CodecMemory {
     const char* filename="scoreth10.dat";
     ScoreData** current;

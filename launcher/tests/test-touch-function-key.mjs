@@ -1,13 +1,18 @@
 import {test} from 'vitest';
 import assert from 'node:assert/strict';
-import {createFunctionKeyOwner,functionKeySpec,functionKeyGames} from '../.cache/build/browser/assets/launcher/touch-function-key.mjs';
+import {createFunctionKeyOwner,touchFunction} from '../src/launcher/touch-function-key.mts';
 
 test("touch function key", async () => {
 const events=[];let pending=null;
 const fire=()=>{const fn=pending;pending=null;fn();};
 const key=createFunctionKeyOwner(down=>events.push(down),'tap',fn=>(pending=fn),()=>{pending=null;});
-assert.deepEqual(functionKeySpec,{code:'KeyC',key:'c',keyCode:67});
-assert.ok(functionKeyGames.has('th11'));assert.ok(!functionKeyGames.has('th10'));
+assert.deepEqual(touchFunction("th11").key,{code:'KeyC',key:'c',keyCode:67});
+assert.equal(touchFunction('th10'), null);
+assert.equal(touchFunction('th11').mode, 'tap');
+for (const [game, code] of [['th03','ShiftLeft'],['th19','KeyX'],['th128','KeyZ']]) {
+  assert.equal(touchFunction(game).mode, 'hold');
+  assert.equal(touchFunction(game).key.code, code);
+}
 assert.equal(key.down(1),true);assert.equal(key.down(2),false);
 key.lost(2);assert.deepEqual(events,[true],'unowned pointer cancellation is isolated');
 fire();assert.deepEqual(events,[true,false],'long hold produces only one tap');

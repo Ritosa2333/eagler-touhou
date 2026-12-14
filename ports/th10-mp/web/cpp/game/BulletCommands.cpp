@@ -1,3 +1,4 @@
+#include <cstring>
 #include "BulletEmitter.hpp"
 #include "LaserBehavior.hpp"
 #include "GameMath.hpp"
@@ -53,7 +54,7 @@ void EnemyBullet::process_commands(BulletBehaviorEnvironment& env){
             emitter.color=static_cast<std::int8_t>(command.arguments[2]>>8);emitter.command_start=command.arguments[2]&0xff;emitter.count=static_cast<std::int16_t>(command.arguments[3]);
             emitter.speed_start=command.floating(0);emitter.speed_end=command.floating(1);const bool cancel_self=command.arguments[2]&0x80000000;
             command_index=wrapping_add(command_index,1);const auto& next=commands[command_index];emitter.layers=static_cast<std::int16_t>(next.arguments[2]);emitter.flags=next.arguments[3];emitter.angle=next.floating(0);emitter.spread=next.floating(1);
-            __builtin_memcpy(emitter.commands,commands,sizeof(commands));env.emit(emitter);command_index=wrapping_add(command_index,1);
+            std::memcpy(emitter.commands,commands,sizeof(commands));env.emit(emitter);command_index=wrapping_add(command_index,1);
             if(cancel_self)cancel(env);else continue; // Cancel also consumes the entry after the parameter pair.
             break;
         }

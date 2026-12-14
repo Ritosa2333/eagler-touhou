@@ -38,6 +38,10 @@ public:
     void set_layout(touhou::graphics::VertexLayout layout)override{backend.state.layout=touhou::graphics::attributes(layout);}
     void set_matrix(touhou::graphics::MatrixKind kind,const Matrix4& matrix)override{backend.transform(kind,matrix.m);}
     void triangles(u32 count,const void* data,u32 stride)override{backend.draw_batch(count,data,stride);}
+#if defined(TH_NATIVE_PLATFORM) && PORT_TITLE == 14
+    bool supports_indexed_quads()const noexcept override{return true;}
+    void quads(u32 count,const void* data,u32 stride)override{backend.draw_quads(count,data,stride);}
+#endif
     void primitives(touhou::graphics::Topology kind,u32 count,const void* data,u32 stride)override{backend.draw(kind,count,data,stride);}
     bool select_target(const AnmResource*,u32)override;
     bool clear_target(u32,const GraphicsViewport*,u32 flags=3)override;

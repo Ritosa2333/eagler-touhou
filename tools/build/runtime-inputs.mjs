@@ -1,5 +1,5 @@
-import {readFileSync, readdirSync} from 'node:fs';
-import {relative, resolve, sep} from 'node:path';
+import {existsSync, readFileSync, readdirSync} from 'node:fs';
+import {dirname, relative, resolve, sep} from 'node:path';
 import {createHash} from 'node:crypto';
 
 export const printingRuntimeInputs = process.argv.includes('--print-inputs');
@@ -9,11 +9,54 @@ export function headerInputs(...directories) {
     return entry.isDirectory() ? headerInputs(path) : /\.(?:h|hpp|inc)$/.test(entry.name) ? [path] : [];
   }));
 }
+// Feed the same inventory to the object cache, build report and --print-inputs.
+export function sdlRuntimeHeaders(commonInclude, files) {
+  return [...new Set([
+    ...files,
+    ...headerInputs(resolve(commonInclude, 'eagler/input')),
+    resolve(commonInclude, '../browser/browser-gamepad-input.hpp'),
+    resolve(commonInclude, 'eagler/audio/WebSfx.hpp'),
+  ])].sort();
+}
+
+// Private platform headers live outside the public include tree. Follow their
+// quoted fragments per translation unit so a bridge edit only rebuilds its owner.
+export function embeddedInputs(sources, root, read = readFileSync) {
+  const bySource = new Map(), files = new Set();
+  for (const source of sources) {
+    const unit = resolve(root, source), dependencies = new Set();
+    function visit(file) {
+      const text = readFileSync(file, 'utf8');
+      for (const [, name] of text.matchAll(/^\s*#\s*include\s+"([\w./-]+)"/gm)) {
+        if (!name.endsWith('.inc') && !/^(?:\.\.\/)+platform\/.*\.hpp$/.test(name)) continue;
+        const path = resolve(dirname(file), name);
+        if (dependencies.has(path) || !existsSync(path)) continue;
+        dependencies.add(path);
+        files.add(path);
+        visit(path);
+      }
+    }
+    visit(unit);
+    if (dependencies.size) bySource.set(unit, dependencies);
+  }
+  return {
+    files: [...files].sort(),
+    key(file) {
+      const paths = bySource.get(resolve(root, file));
+      if (!paths) return '';
+      const hash = createHash('sha256');
+      for (const path of paths) hash.update(path).update(read(path));
+      return hash.digest('hex');
+    },
+  };
+}
+
 export async function printRuntimeInputs({workspace, root, sources, headers, flags}) {
   if (!printingRuntimeInputs) return;
   const name = path => relative(workspace, resolve(root, path)).split(sep).join('/');
   const units = [...new Set(sources.map(name))].sort();
-  const inputs = [...new Set([...units, ...headers.map(name)])].sort();
+  const fragments = embeddedInputs(sources, root).files.map(name);
+  const inputs = [...new Set([...units, ...headers.map(name), ...fragments])].sort();
   const files = Object.fromEntries(inputs.map(path => {
     const bytes = readFileSync(resolve(workspace, path));
     return [path, {bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex')}];
