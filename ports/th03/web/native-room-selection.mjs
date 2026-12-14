@@ -75,6 +75,23 @@ async function loadRoomFont(){
  for(const face of parent.document.fonts)document.fonts.add(face);
  return '16px '+family;
 }
+// Unifont has a 16px grid. Sample its cell centres so browser text
+// antialiasing doesn't blend one-pixel strokes into the moving background.
+function roomText(width,height,font,color,paint){
+ const scale=font==='16px Unifont'?3:1;
+ const layer=new OffscreenCanvas(width*scale,height*scale);
+ const ctx=layer.getContext('2d');
+ ctx.scale(scale,scale);
+ ctx.font=font;
+ ctx.fillStyle=color;
+ paint(ctx);
+ if(scale===1)return layer;
+ const result=new OffscreenCanvas(width,height);
+ const pixels=result.getContext('2d');
+ pixels.imageSmoothingEnabled=false;
+ pixels.drawImage(layer,0,0,width,height);
+ return result;
+}
 export async function prepareRoomSelection(engine,seed,locale){
  const roomFont=await (font??=loadRoomFont());
  const fs=engine.FS,words=texts[locale];
@@ -95,17 +112,20 @@ function portrait(file,variant=0){
 }
 const mark=portrait('99SL.CDG');
 
-const labels=new OffscreenCanvas(640,400),type=labels.getContext('2d');
-type.font=roomFont;
-type.textAlign='center';
-type.fillStyle='#fee';
-for(let i=0;i<10;i++)type.fillText(words[i],320,130+i*20,172);
-const panel=new OffscreenCanvas(56,48),stats=panel.getContext('2d');
-stats.fillStyle='#fec';stats.fillRect(0,0,56,48);
-stats.font=roomFont;stats.fillStyle='#800';
-for(let i=0;i<3;i++)stats.fillText(words[10+i],1,14+i*16);
-
- const gaps=words.slice(0,10).map(word=>Math.max(0,Math.ceil(type.measureText(word).width/2)-46));
+ const gaps=[];
+ const labels=roomText(176,200,roomFont,'#fee',ctx=>{
+  ctx.textAlign='center';
+  for(let i=0;i<10;i++){
+   ctx.fillText(words[i],88,14+i*20,172);
+   gaps.push(Math.max(0,Math.ceil(ctx.measureText(words[i]).width/2)-46));
+  }
+ });
+ const panel=roomText(56,48,roomFont,'#800',ctx=>{
+  for(let i=0;i<3;i++)ctx.fillText(words[10+i],1,14+i*16);
+ });
+ const unknown=roomText(56,48,roomFont,'#800',ctx=>{
+  for(let i=0;i<3;i++)ctx.fillText('?',23,14+i*16);
+ });
  const state=createRoomSelection(engine,seed,gaps);
  const pictures=new Map();
 function drawQuestion(ctx,x,t){
@@ -147,8 +167,7 @@ function drawPortrait(ctx,x,seat,idx,open,alternate){
  function draw(ctx){
   ctx.save();
   ctx.imageSmoothingEnabled=false;
-  ctx.font=roomFont;
-  ctx.drawImage(labels,0,0);
+  ctx.drawImage(labels,232,116);
   for(const [s,seat] of state.seats.entries()){
    const x=s?416:32,idx=seat.result??seat.row,open=seat.open??1;
    const gap=gaps[idx+1];
@@ -162,14 +181,15 @@ function drawPortrait(ctx,x,seat,idx,open,alternate){
      for(const dir of [-1,1])ctx.fillRect(320+dir*Math.round((46+gap)*t)-(dir<0?width:0),153+idx*20,width,1);
     }
    }
-  ctx.drawImage(panel,x+7,311);
-  if(idx<0||open<1){
-   ctx.fillStyle='#fec';ctx.fillRect(x+63,311,56,48);
-   ctx.fillStyle='#800';
-   for(let i=0;i<3;i++)ctx.fillText('?',x+86,325+i*16);
-   ctx.fillStyle='#000';ctx.fillRect(x+144,316,32,44);
-   ctx.drawImage(mark,60,48,72,106,x+145,316,30,44);
-  }
+   ctx.fillStyle='#fec';
+   ctx.fillRect(x+7,311,56,48);
+   ctx.drawImage(panel,x+7,311);
+   if(idx<0||open<1){
+    ctx.fillRect(x+63,311,56,48);
+    ctx.drawImage(unknown,x+63,311);
+    ctx.fillStyle='#000';ctx.fillRect(x+144,316,32,44);
+    ctx.drawImage(mark,60,48,72,106,x+145,316,30,44);
+   }
   }
   ctx.restore();
  }
