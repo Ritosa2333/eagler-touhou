@@ -428,39 +428,77 @@ void CChara::Step()
 	}
 }
 
+CChara::SpritePose CChara::CurrentPose() const
+{
+	return {m_curX,m_curY,GetOptionX(),GetOptionY(),m_missExplodeRadius,m_missExplodeBaseAngle,
+	        m_deltaX<0?1:m_deltaX>0?2:0,m_nextLifeComeTimeLeft,m_powerLevel>=2,
+	        m_pStage->PlayerCount()>1 && !m_pStage->Alive(m_seat),m_bDraw};
+}
+
+void CChara::RecordRemotePose()
+{
+	// The ring rewinds with the world. Its oldest pose is outside the
+	// prediction window even when the slowest peer is twelve ticks behind.
+	auto pose=CurrentPose();
+	if (!m_remote) {
+		for (auto& sample:m_history) sample=pose;
+		m_remote=true;
+	}
+	const auto& last=m_history[(m_nextPose+RollbackLimit)%(RollbackLimit+1)];
+	const auto flying=[](const SpritePose& p) {
+		return !p.ghost && p.visible && (!p.miss || p.miss>32);
+	};
+	if (flying(pose) && flying(last)) {
+		// Ease micro-taps and keep the lean through brief gaps in movement.
+		const float dx=pose.x-last.x;
+		pose.image=std::abs(dx)>=3*16 ? (dx<0?1:2) :
+		           std::abs(dx)<8 ? 0 : last.image;
+		const auto ease=[](float from,float to) {
+			return std::abs(to-from)<1 ? to : from+(to-from)/3;
+		};
+		pose.x=ease(last.x,pose.x);
+		pose.y=ease(last.y,pose.y);
+		pose.optionX=ease(last.optionX,pose.optionX);
+		pose.optionY=ease(last.optionY,pose.optionY);
+		if (pose.miss) pose.image=0;
+	}
+	m_history[m_nextPose]=pose;
+	m_nextPose=(m_nextPose+1)%(RollbackLimit+1);
+}
+
+CChara::SpritePose CChara::DisplayPose() const
+{
+	return m_remote ? m_history[m_nextPose] : CurrentPose();
+}
+
 void CChara::Draw()
 {
-	if (m_pStage->PlayerCount()>1 && !m_pStage->Alive(m_seat)) {
+	const auto pose=DisplayPose();
+	if (pose.ghost) {
 		auto& res=*m_pStage->m_pStageRes;
 		res.DrawStageObjectImageColorScaled(res.SeatImage(m_seat,CStageResource::GhostPattern),
 			m_spawnX,320*16,1,1,1,m_pStage->SeatOpacity(m_seat,true));
 		return;
 	}
-	if (m_bDraw==false)
+	if (!pose.visible)
 		return;
 	auto& res=*m_pStage->m_pStageRes;
 	const float alpha=m_pStage->SeatOpacity(m_seat);
 
-	if (m_nextLifeComeTimeLeft==0||m_nextLifeComeTimeLeft>32)
+	if (pose.miss==0||pose.miss>32)
 	{
-		int imgIdx=0;
-		if (m_deltaX>0)
-			imgIdx=2;
-		if (m_deltaX<0)
-			imgIdx=1;
-
 		// ReC98 th04/main/player/render.asm:18-25,55-70: SAR before sprite placement.
-		web::graphics::Motion player(this,m_curX,m_curY);
-		const float drawX=float((int(m_curX)>>4)*16), drawY=float((int(m_curY)>>4)*16);
-		auto* body=res.SeatImage(m_seat,imgIdx);
+		web::graphics::Motion player(this,pose.x,pose.y);
+		const float drawX=float((int(pose.x)>>4)*16), drawY=float((int(pose.y)>>4)*16);
+		auto* body=res.SeatImage(m_seat,pose.image);
 		if (alpha<1.f || m_invulnerableTimeLeft==0 || m_pStage->m_curFrame%4!=0)
 			res.DrawStageObjectImageColorScaled(body,drawX,drawY,1,1,1,alpha);
 		else
 			res.DrawStageObjectImageWhiteMask(body,drawX,drawY);
-		if (m_powerLevel>=2)
+		if (pose.options)
 		{
-			web::graphics::Motion options(&m_powerLevel,GetOptionX(),GetOptionY());
-			const float optionX=float((int(GetOptionX())>>4)*16), optionY=float((int(GetOptionY())>>4)*16);
+			web::graphics::Motion options(&m_powerLevel,pose.optionX,pose.optionY);
+			const float optionX=float((int(pose.optionX)>>4)*16), optionY=float((int(pose.optionY)>>4)*16);
 			auto* option=res.SeatImage(m_seat,m_style/2?39:38);
 			res.DrawStageObjectImageColorScaled(option,optionX-24*16,optionY,1,1,1,alpha);
 			res.DrawStageObjectImageColorScaled(option,optionX+24*16,optionY,1,1,1,alpha);
@@ -468,15 +506,15 @@ void CChara::Draw()
 	}
 	else
 	{
-		if (m_nextLifeComeTimeLeft>1)
+		if (pose.miss>1)
 		{
 			// TH04 player/render.asm:78-123, MISS_EXPLOSION_CLIP tests the Q12.4 center.
 			auto* image=m_pStage->m_pStageRes->m_patternArray.GetImagePtr(3);
 			for (int i=0;i<8;++i) {
-				const int angle=(i<4?1:-1)*int(m_missExplodeBaseAngle)+i*64;
-				const int radius=int(m_missExplodeRadius)/(i<4?1:2);
-				const int x=int(m_curX)+original::math::X(angle,radius);
-				const int y=int(m_curY)+original::math::Y(angle,radius);
+				const int angle=(i<4?1:-1)*int(pose.angle)+i*64;
+				const int radius=int(pose.radius)/(i<4?1:2);
+				const int x=int(pose.x)+original::math::X(angle,radius);
+				const int y=int(pose.y)+original::math::Y(angle,radius);
 				if (x < -8*16 || x >= 392*16 || y < -8*16 || y >= 376*16) continue;
 				res.DrawStageObjectImageColorScaled(image,float((x>>4)*16),float((y>>4)*16),1,1,1,alpha<1.f?alpha/4:alpha);
 			}

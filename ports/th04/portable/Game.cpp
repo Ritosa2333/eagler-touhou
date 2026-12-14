@@ -131,9 +131,15 @@ EMSCRIPTEN_KEEPALIVE void th04_coop_rules(int spares,int bombs,int challenge) {
 	th5w::CStage::initialBombs=std::max(bombs,0);
 	th5w::CStage::challenge=challenge!=0;
 }
+static bool rollbackView=false;
 EMSCRIPTEN_KEEPALIVE void th04_view(int seat,int split) {
+	rollbackView=false;
 	th5w::CStage::viewSeat=seat;
 	th5w::CStage::splitViews=split;
+}
+EMSCRIPTEN_KEEPALIVE int th04_enable_rollback_view() {
+	rollbackView=true;
+	return th5w::CChara::RollbackLimit;
 }
 EMSCRIPTEN_KEEPALIVE int th04_present_view(int seat) {
 	using namespace th5w;
@@ -189,6 +195,9 @@ EMSCRIPTEN_KEEPALIVE int th04_local_state(int seat, int field) {
 	case 12: return stage->GetCurFrameCount();
 	case 13: return stage->BrowserDialogue();
 	case 18: return player->Style();
+	case 19: return int(player->DisplayPose().x)/16;
+	case 20: return int(player->DisplayPose().y)/16;
+	case 21: return player->DisplayPose().image;
 	case 14: case 15: case 16: case 17: return stage->ActiveBulletAngle(field-14);
 	default: return -1;
 	}
@@ -203,6 +212,12 @@ EMSCRIPTEN_KEEPALIVE int th05_tick(int render) {
     if (render) { web::graphics::BeginFrame(); practice::BeginFrame(); }
     original::BeginTimingFrame();
     lastStep = practice::AdvancedOpen() ? 0 : game->m_pCurScheme->Step();
+    // Record every simulated tick, including headless corrections and catch-up.
+    if (rollbackView && game->m_curSchemeID==4 && !lastStep) {
+        auto* stage=static_cast<CStage*>(game->m_pCurScheme);
+        for (int i=0;i<stage->PlayerCount();++i)
+            if (i!=CStage::viewSeat) stage->Player(i)->RecordRemotePose();
+    }
     if (render) {
         const auto* stage=game->m_curSchemeID==4 ? static_cast<CStage*>(game->m_pCurScheme) : nullptr;
         web::graphics::BeginMotion(stage && !lastStep && (CStage::splitViews ||

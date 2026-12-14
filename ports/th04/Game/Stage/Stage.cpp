@@ -1639,8 +1639,9 @@ float CStage::SeatOpacity(int seat,bool ghost) const
 	if (m_playerCount==1) return 1.f;
 	int alpha=ghost ? 80 : 255;
 	if (viewSeat>=0 && seat!=viewSeat) {
-		const float dx=(Player(seat)->GetCurX()-Player(viewSeat)->GetCurX())/16.f;
-		const float dy=(Player(seat)->GetCurY()-Player(viewSeat)->GetCurY())/16.f;
+		const auto pose=Player(seat)->DisplayPose();
+		const float dx=(pose.x-Player(viewSeat)->GetCurX())/16.f;
+		const float dy=(pose.y-Player(viewSeat)->GetCurY())/16.f;
 		const float distance=std::sqrt(dx*dx+dy*dy);
 		alpha=std::min(alpha,std::min(128,51+int(std::max(0.f,distance-50.f)*204.f/50.f)));
 	}

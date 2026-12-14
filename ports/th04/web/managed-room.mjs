@@ -93,7 +93,7 @@ export async function joinRoom({m,options,input,emit,fail,exit}){
     const header={game:'04',players:count,version:2,spectatorInputOnly:true,tickMs,rules};
     validateHeader(header);
     start(m,rules,seat);
-    const delay=0,limit=12,clock=new ConfirmedRoomClock(tickMs,{adaptive:true}),rows=[];
+    const delay=0,limit=m._th04_enable_rollback_view(),clock=new ConfirmedRoomClock(tickMs,{adaptive:true}),rows=[];
     const core=new Pc98RollbackCore(await loadRollbackCore(),{
         players:count,slot:seat,limit,held:0x6f,directions:15,directionFrames:limit
     });
