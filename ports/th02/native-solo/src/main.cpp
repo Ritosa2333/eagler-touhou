@@ -5066,7 +5066,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE int soew_full_confirmed_step(unsigned frame,doub
         pending_effects=nullptr;
         if(step.status==soew::ReplayStepStatus::Failed||!step.consumed_tick)
             throw std::runtime_error(step.error.empty()?"TH02 confirmed update did not advance":step.error);
-        if(app.stage_scene->stage!=stage||app.stage_scene->scroll.cycle!=scroll.cycle)
+        if(app.stage_scene->stage!=stage||app.stage_scene->scroll.cycle!=scroll.cycle||app.stage_scene->mima.beam_from_y)
             app.confirmed_scroll_us=host_us();
         if(!dialogue_before||dialogue_before!=static_dialogue_paint(app))InvalidateRect(browser_hwnd,nullptr,FALSE);
         return run.finished?2:1;

@@ -866,6 +866,36 @@ void boss_backgrounds(const fs::path &root){
             s->render(sharp);s->render(smooth,true,true,128,&previous);
             check(sharp[at(64,64)]==0x342044&&smooth[at(64,64)]==0x1e1026);
             check(replay_state_digest(*s)==before);
+
+            // Beam returns from y=92 to y=272 in one tick. Check actual sprite
+            // placement with and without a full motion snapshot (netplay).
+            MimaCore::Hooks hooks;hooks.random8=[](){return 1u;};
+            s->mima.start_practice_phase(1,hooks);
+            s->mima.phase_frame=169;
+            for(auto &color:s->background.palette)color={255,255,255};
+            s->tick(0);s->tick(0);
+            check(s->mima.top==92);
+            s->capture_motion(previous);s->tick(0);
+            check(s->mima.top==272);
+            s->mima_draws.clear();
+            const auto state=replay_state_digest(*s);
+            s->render(sharp,false,false,128,&previous);
+            const auto first_row=[&](const auto &pixels){
+                for(int y=16;y<320;++y)for(int x=s->mima.left;x<s->mima.left+144;++x)
+                    if(pixels[at(x,y)]==0xffffff)return y;
+                return -1;
+            };
+            const auto bottom=first_row(sharp);
+            check(bottom>=272);
+            for(auto phase:{0u,64u,128u,192u,256u}){
+                s->render(smooth,false,true,phase,&previous);
+                check(first_row(smooth)==bottom-180+int(phase/64)*45);
+                s->render(smooth,false,true,phase);
+                check(first_row(smooth)==bottom-180+int(phase/64)*45);
+            }
+            check(s->mima.top==272&&replay_state_digest(*s)==state);
+            s->mima.phase_frame=198;s->tick(0);
+            check(!s->mima.beam_from_y);
         }else{
             s->background.palette[4]={255,0,255};
             s->tick(0);

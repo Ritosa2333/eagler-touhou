@@ -1397,7 +1397,10 @@ public:
         // ASM 18408–18508: three battle put masks. Form 1 redraws ordinary
         // art for dialogue; the final defeat's back-page paint never flips.
         const auto paint=!winged_hint&&mima.body_flash&&mima.event==MimaCore::Event::None?Paint::Color4Hit:Paint::Artwork;
-        const auto body=motion.at(MotionTrack::Mima,0,mima.left,mima.top,mima.form2);
+        // The Beam's long vertical stroke is deliberate, not a teleport.
+        const auto body=mima.beam_from_y&&!winged_hint
+            ?motion_lerp(RenderPoint::pixels(mima.left,*mima.beam_from_y),RenderPoint::pixels(mima.left,mima.top),motion.phase)
+            :motion.at(MotionTrack::Mima,0,mima.left,mima.top,mima.form2);
         for(unsigned part=0;part<3;++part)art.put(pixels,palette,mima.pattern+part,body.offset(int(part)*48,0),paint);
         if(!winged_hint)for(unsigned i=0;i<mima.orbs.size();++i){
             const auto &o=mima.orbs[i];if(o.active)stage5_winged_art->put(pixels,palette,o.pattern,motion.at(MotionTrack::MimaOrb,i,o.x,o.y));
@@ -1599,7 +1602,8 @@ public:
     void render(std::span<std::uint32_t> pixels,bool show_boss_terminal=true,bool smooth_background=false,
                 unsigned subframe=scroll_subpixels,const MotionFrame *previous=nullptr,unsigned stride=1,
                 std::optional<unsigned> view_seat=std::nullopt)const{
-        const MotionSample motion{smooth_background&&previous&&previous->stage==stage&&previous->tick+stride==ticks?previous:nullptr,subframe};
+        const MotionSample motion{smooth_background&&previous&&previous->stage==stage&&previous->tick+stride==ticks?previous:nullptr,
+                                  smooth_background?subframe:motion_subpixels};
         render_frame(pixels,show_boss_terminal,smooth_background,motion,view_seat);
     }
 private:
