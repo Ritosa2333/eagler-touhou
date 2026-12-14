@@ -521,9 +521,10 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       inputTiming: config.inputTiming,
     });
     if (!normalized || product!=='th19mp'&&normalized.th19Rules!==undefined || product!=='th128mp'&&(normalized.randomCirnoPalette!==undefined||normalized.freezeMotivationMultiplier!==undefined)) return;
-    if (product === 'th09mp') {
+    if (product === 'th03mp' || product === 'th09mp') {
       normalized.restartAvailable = false;
       normalized.restartVote = null;
+      delete normalized.restartFrom;
     }
     const movementChanged = !room.disableCheatMovement && normalized.disableCheatMovement;
     if (normalized.timingChoice !== undefined) {
@@ -1428,7 +1429,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       role: spectator ? { spectator: clientId } : { player: state.seat! },
       memberId: ports.memberId(),
       runtimeGeneration: room.runtimeGeneration,
-      restartVote: product !== 'th09mp' && restartVoteSupported,
+      restartVote: product !== 'th03mp' && product !== 'th09mp' && restartVoteSupported,
     });
     const seen = new Set<number>();
     const primary = config.loadouts.flatMap((loadout, index) => {

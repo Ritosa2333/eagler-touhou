@@ -10,7 +10,7 @@ const RECOVERY_STEPS=4,RECOVERY_MS=5;
 const POSE_DELAY=4,POSE_UNITS=8;
 
 export function createRollbackMatch({seat,channel,engine,sample,options={},onFrame=()=>{},onConfirmedInput=()=>{},onShot,confirmedAudio,onError=()=>{},now=()=>performance.now(),schedule=callback=>setTimeout(callback,0)}){
-  const fire=[new FireControl(),new FireControl()], pause=createVersusPause(options), selectionGate=createSelectionInputGate(options.selection), outputs=new Map(),proofs=new Map(),remoteProofs=new Map();let running=true,lastProgress=now(),confirmedInput=[0,0];
+  const fire=[new FireControl(),new FireControl()], pause=createVersusPause(), selectionGate=createSelectionInputGate(options.selection), outputs=new Map(),proofs=new Map(),remoteProofs=new Map();let running=true,lastProgress=now(),confirmedInput=[0,0];
   const metadata=()=>({scene:engine._th03_classic_scene(),round:engine._th03_semantic_round?.()??-1,serial:engine._th03_classic_match_serial?.()??0,characters:[0,1].map(i=>options.selection?.seats[i].result??engine._th03_selection_index?.(i)??-1),winner:engine._th03_classic_match_winner?.()??-1});
   const compare=frame=>{if(!proofs.has(frame)||!remoteProofs.has(frame))return;if(proofs.get(frame)!==remoteProofs.get(frame))throw Error(`双方游戏状态不同步（第 ${frame} 帧）`);proofs.delete(frame);remoteProofs.delete(frame);};
   const freeSlots=Array.from({length:NATIVE_ROLLBACK_SLOTS},(_,i)=>NATIVE_ROLLBACK_SLOTS-1-i);let captures=0,restores=0,correction=Infinity;
@@ -42,7 +42,7 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
     const chargeFrame=needsCharge(frame);
     if(speculative&&(pause.state.owner!==null||(engine._th03_classic_scene()===9&&((inputs[0]|inputs[1])&128))))return false;
     const menu=pause.advance(inputs,engine._th03_classic_scene(),engine._th03_classic_surrender_allowed());
-    if(menu.paused){peerCursor=-1;fire.forEach(f=>f.reset());outputs.set(frame,{restartRequested:menu.restartRequested&&menu.seat===seat,lanes:[0,0],inputs:recordedInputs,replaySamples:engine._th03_semantic_replay_samples(),...metadata()});highWater=Math.max(highWater,frame);lastProgress=now();return;}
+    if(menu.paused){peerCursor=-1;fire.forEach(f=>f.reset());outputs.set(frame,{lanes:[0,0],inputs:recordedInputs,replaySamples:engine._th03_semantic_replay_samples(),...metadata()});highWater=Math.max(highWater,frame);lastProgress=now();return;}
     if(menu.resumed){fire.forEach(f=>f.reset());if(menu.result>1)engine._th03_classic_surrender(menu.seat,menu.result===3);inputs=[0,0];}
     inputs=selectionGate.apply(engine._th03_classic_scene(),inputs,frame);
     inputs.forEach((value,seat)=>{const t=unpackTouch(value);engine._th03_classic_touch(seat,t.active,t.begin||false,t.unlimited,t.x,t.y);});
@@ -98,7 +98,7 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
     const commands=confirmedAudioCommands(output.commands,seat,earlyShots.get(frame));
     earlyShots.delete(frame);
     if(output.proof!==undefined){proofs.set(frame,output.proof);channel.send(JSON.stringify({type:'native-rollback-proof',frame,proof:output.proof}));compare(frame);}
-    onConfirmedInput(frame,output.inputs,{charge:output.chargePair,replaySamples:output.replaySamples,scene:output.scene,round:output.round,serial:output.serial,winner:output.winner,characters:output.characters,restartRequested:output.restartRequested});
+    onConfirmedInput(frame,output.inputs,{charge:output.chargePair,replaySamples:output.replaySamples,scene:output.scene,round:output.round,serial:output.serial,winner:output.winner,characters:output.characters});
     if(confirmedAudio){if(commands)confirmedAudio.push(commands);}
     else onFrame(frame,synthesizeConfirmedAudio(engine,commands),commands);
   }});
