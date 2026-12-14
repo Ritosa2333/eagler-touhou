@@ -31,7 +31,7 @@ await writeFile(resolve(out,'manifest.json'),manifest);
 files['manifest.json']={bytes:manifest.length,sha256:sha(manifest)};
 await writeFile(resolve(out,'runtime-files.json'),JSON.stringify({schema:'eagler-touhou/runtime-directory/1',files},null,2));
 if(!arg('runtime-output')){
-    const entries=await Promise.all(REQUIRED.map(async name=>[name,await readFile(resolve(root,'build/GENSO',name))]));
+    const entries=await Promise.all(REQUIRED.map(async name=>[name,await readFile(resolve(root,'resources',name))]));
     await mkdir(resolve(root,'content'),{recursive:true});
     await writeFile(resolve(root,'content/th04.data'),await encodeContent(entries));
 }

@@ -39,10 +39,12 @@ APS.csv
 *.png
 *.log
 
-# Original retail TH04 assets (not redistributed)
+# Local game copies and saves; keep the two Eagler build inputs.
 GENSO/
 東方幻想.郷
 幻想郷ED.DAT
+!/resources/東方幻想.郷
+!/resources/幻想郷ED.DAT
 MIKO.CFG
 GENSOU.SCR
 DEMO[1-4].REC

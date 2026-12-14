@@ -3,5 +3,9 @@
   "repository": "https://github.com/IxinorTyan/th04-port",
   "commit": "aef6a48124bef3ffb903df4dd9821af82ea2a7d2",
   "subtree": "b8ba944e651eb0cad5c65fcc33125fbbcbba61af",
-  "destination": "ports/th04"
+  "destination": "ports/th04",
+  "resources": [
+    "resources/東方幻想.郷",
+    "resources/幻想郷ED.DAT"
+  ]
 }
