@@ -531,8 +531,12 @@ void CChara::DrawCollisionArea()
 	const auto& practiceOptions = practice::Options();
 	const bool boxes = display.hitboxes != ExtraOptions::HitboxesOff;
 	const bool focused = CCommonFunctionInput::LShiftKey(m_keys);
-	const bool point = (focused && (display.playerPoint || practiceOptions.showHitbox)) ||
-	                   (CGame::GVar().m_bPracticeMode && practiceOptions.alwaysHitbox);
+#ifdef __EMSCRIPTEN__
+	const bool alwaysPoint = practiceOptions.alwaysHitbox;
+#else
+	const bool alwaysPoint = CGame::GVar().m_bPracticeMode && practiceOptions.alwaysHitbox;
+#endif
+	const bool point = alwaysPoint || (focused && (display.playerPoint || practiceOptions.showHitbox));
 	if (!boxes && !point) return;
 
 	const int x = int(m_curX) >> 4, y = int(m_curY) >> 4;

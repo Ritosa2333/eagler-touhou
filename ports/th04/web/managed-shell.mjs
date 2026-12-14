@@ -44,6 +44,7 @@ async function prepare(){
     installAssets(m,assets);
     if(language && language!=='ja')m.ccall('th05_language_configure',null,['string','string'],[language,language]);
     if(!m._th05_initialize())throw Error('TH04 初始化失败');
+    m._th05_options(options.alwaysHitbox?1:0,0);
 }
 function stop(){
     active=false;cancelAnimationFrame(raf);api?.stop();api=null;input.clear();
