@@ -267,7 +267,7 @@ void GameBattle::mp_prepare_presentation(AnmRenderer& r){
     const auto local_position=pilots[mp_options.local_seat]->player->motion.position;
     for(unsigned s=0;s<mp_options.seat_count;++s){auto& pilot=*pilots[s];const auto position=pilot.player->motion.position;
         const double dx=double(local_position.x)-position.x,dy=double(local_position.y)-position.y;
-        const u8 opacity=multiplayer_player_opacity(mp_options.spectator||s==mp_options.local_seat,pilot.ghost,mp_options.spectator?1e20:dx*dx+dy*dy);
+        u8 opacity=multiplayer_player_opacity(mp_options.spectator||s==mp_options.local_seat,pilot.ghost,mp_options.spectator?1e20:dx*dx+dy*dy);
         auto& visuals=pilot.player->visuals;
         // Keep ownership until the generation-tagged VM is actually retired,
         // including fade-out and subsequent changes of the selected viewpoint.
@@ -283,6 +283,8 @@ void GameBattle::mp_prepare_presentation(AnmRenderer& r){
         const auto tag=[&](auto&& self,AnmVm* vm)->void{if(!vm)return;r.multiplayer_player_opacity[vm]=opacity;for(auto* child:animations.registry.children(*vm))self(self,child);};
         tag(tag,&visuals.root);tag(tag,animations.registry.find(visuals.focus_handle));tag(tag,animations.registry.find(visuals.barrier_handle));
         for(const auto& pair:visuals.option_handles)for(auto handle:pair)tag(tag,animations.registry.find(handle));
+        // Reisen's overlapping volleys are additive at both movement speeds.
+        if(pilot.character==3&&!mp_options.spectator&&s!=mp_options.local_seat)opacity/=2;
         for(const auto& shot:pilot.player->shots.shots)if(shot.state)tag(tag,animations.registry.find(shot.animation));
     }
     for(const auto& entry:r.multiplayer_hitbox_owners)if(!mp_options.spectator&&entry.second!=mp_options.local_seat)

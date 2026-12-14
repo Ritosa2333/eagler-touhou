@@ -261,7 +261,8 @@ export async function playFull(canvas, content = new URL('./content/', import.me
     }
     wasm.FS.writeFile('/soew/portable.ini','');
     const quiet=Boolean(confirmedCoop||titleLanguage!==undefined);
-    const startupFiles=quiet?names.filter(name=>!(/\.(?:m|mmd|sf2)$/i.test(name)&&name!=='OP.M')):names;
+    const songs=confirmedCoop?.seat>=0?['OP.M','END1.M','ENDING.M']:['OP.M'];
+    const startupFiles=quiet?names.filter(name=>!/\.(?:m|mmd|sf2)$/i.test(name)||songs.includes(name)):names;
     await Promise.all([sync(true), ...startupFiles.map(async name => {
         const path = '/soew/content/' + name;
         const bytes = new Uint8Array(await (await fetchFile(joined(content,name))).arrayBuffer());
@@ -365,7 +366,19 @@ export async function playFull(canvas, content = new URL('./content/', import.me
                 !roomPaused&&!playbackPaused&&!audioPaused&&audio?.state==='running',
             ...(confirmedCoop?{sfx:wasm._soew_full_coop_effects(),paused:roomPaused}: {})}})};
     const pendingAudio=new Map();
+    let confirmedStage=confirmedCoop?.rules[1];
     if (confirmedCoop) player.confirmed = {
+        stage:()=>confirmedStage,
+        ending(){
+            const result=wasm._soew_full_coop_ending();
+            if(result<0)throw Error(lastError??'SoEW ending failed');
+            if(!result)return false;
+            clearTimeout(timer);
+            wantedTrack=null;
+            music.select(null);
+            confirmedCoop=undefined;
+            return true;
+        },
         restore(frame) {
             if(!wasm._soew_full_coop_restore(frame))throw Error('SoEW rollback snapshot unavailable');
             for(const at of pendingAudio.keys())if(at>=frame)pendingAudio.delete(at);
@@ -374,7 +387,8 @@ export async function playFull(canvas, content = new URL('./content/', import.me
             const audio=pendingAudio.get(frame);
             if(!audio)return;
             if(!wasm._soew_full_coop_confirm(frame))throw Error('SoEW confirmation out of sequence');
-            syncConfirmedAudio(...audio);
+            confirmedStage=audio.stage;
+            syncConfirmedAudio(audio.paused,audio.track);
             pendingAudio.delete(frame);
         },
         step(frame, masks, speculative=false) {
@@ -382,8 +396,9 @@ export async function playFull(canvas, content = new URL('./content/', import.me
             wasm._soew_full_coop_audio_gate(playbackPaused);
             const result = wasm._soew_full_confirmed_step(frame,...masks);
             if (!result) throw Error(lastError ?? 'SoEW refused the confirmed frame');
-            if(speculative)pendingAudio.set(frame,[Boolean(wasm._soew_full_coop_paused()),wasm._soew_full_coop_track()]);
-            else syncConfirmedAudio();
+            const stage=wasm._soew_full_coop_stage();
+            if(speculative)pendingAudio.set(frame,{stage,paused:Boolean(wasm._soew_full_coop_paused()),track:wasm._soew_full_coop_track()});
+            else {confirmedStage=stage;syncConfirmedAudio();}
             return result === 2;
         },
         hash: () => wasm._soew_full_confirmed_hash() >>> 0,
@@ -400,7 +415,7 @@ export async function playFull(canvas, content = new URL('./content/', import.me
         if(stopped)return;
         beforeFrame?.(player);
         if(document.hidden&&!stopped)wasm._soew_host_frame();
-        if(!stopped)timer=setTimeout(pollConfirmed,8);
+        if(!stopped&&confirmedCoop)timer=setTimeout(pollConfirmed,8);
     }
     resize.observe(canvas);
     focus();

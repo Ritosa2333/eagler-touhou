@@ -4,7 +4,9 @@ import {installRuntimeFonts} from './native/runtime-fonts.mjs';
 import {managedInput} from './managed-input.mjs';
 import {createDirectInputBridge} from './direct-input-bridge.mjs';
 import {createNativeSolo} from './managed-native-solo.mjs';
-import {createNativeRoom,createNativeRoomPreview,createNativeRoomSpectator} from './managed-native-room.mjs';
+import {createNativeRoom,createNativeRoomPreview,createNativeRoomSpectator,createNativeReplay} from './managed-native-room.mjs';
+import {openReplayFiles,saveRoot} from './coop-replay.mjs';
+import createModule from './native/soew-full.mjs';
 const protocol='eagler-touhou/1',game='th02';
 const query=new URL(location.href).searchParams,epoch=Number(query.get('runtimeEpoch'));
 if(parent===window||!Number.isSafeInteger(epoch)||epoch<=0)throw Error('请从 Eagler Touhou 启动游戏');
@@ -12,6 +14,8 @@ const emit=payload=>parent.postMessage({protocol,game,epoch,...payload,
   ...(payload.event==='error'?{error:payload.message}:{}),
   ...(payload.event==='exit'?{status:payload.code===0?'success':'error'}:{})},location.origin);
 const multiplayer=query.get('runtimeVariant')==='multiplayer';
+let replayFiles;
+const files=()=>replayFiles??=createModule().then(openReplayFiles);
 let ready=false,configured=false,launched=false,options={},music='ogg',language='ja',api,preview,launchSerial=0,firstFrame=false,nativeSolo;
 let mobilePracticeToggle=false;
 let levels=[1,1];
@@ -28,7 +32,7 @@ const audioLevels=()=>levels;
 globalThis.Module={eaglerSetAudioLevels(music,effects){levels=[music,effects];api?.setAudioLevels?.(music,effects);}};
 const nativeActive=()=>launched&&nativeSolo&&api===nativeSolo;
 const input=managedInput({game,epoch,active:()=>launched,options:()=>options,
-  onKey:(code,down,event)=>{if(nativeActive())nativeSolo.key(code,down,event);},
+  onKey:(code,down,event)=>{if(launched)api?.key?.(code,down,event);},
   allowNativeKey:event=>!(nativeActive()&&(event.metaKey||event.ctrlKey&&event.code==='KeyV')),
   scene:(x,y)=>api?.inputScene?.(x,y)??0,panelPointer:message=>nativeSolo?.panelPointer(message)});
 globalThis.__eaglerPC98Options=()=>options;
@@ -89,12 +93,24 @@ async function command(message){
       preview?.stop();launchSerial=message.launchSerial??0;firstFrame=false;mobilePracticeToggle=false;launched=true;
       {
         const roomEmit=event=>{if(event.event==='exit'){launched=false;input.clear();}emit(event);};
-        api=multiplayer?(options.netplaySpectator?createNativeRoomSpectator(roomEmit,audioLevels):createNativeRoom({input,emit:roomEmit,audioLevels})):nativeSolo;
-      try{await api.start({options,music,language});}catch(error){launched=false;await api.stop();throw error;}
+        if(!multiplayer)api=nativeSolo;
+        else if(options.replayViewer)api=createNativeReplay({files,preview,emit:roomEmit,audioLevels});
+        else if(options.netplaySpectator)api=createNativeRoomSpectator(roomEmit,audioLevels);
+        else api=createNativeRoom({input,emit:roomEmit,audioLevels,files});
+        try{await api.start({options,music,language});}catch(error){launched=false;await api.stop();throw error;}
         reportNative();return {};
       }
-    case 'network-cancel':await api?.sync?.();input.clear();preview?.stop();await api?.stop();launched=false;emit({event:'exit',code:0});return {};
-    case 'list':return {files:[]};
+    case 'network-cancel':
+      await api?.sync?.();input.clear();preview?.stop();
+      if(api?.cancel)await api.cancel();else await api?.stop();
+      launched=false;emit({event:'exit',code:0});return {};
+    case 'list':case 'read':case 'write':case 'remove':
+      if(multiplayer)return (await files()).command(message);
+      if(message.command==='list')return {files:[]};
+      throw Error('单人录像请在游戏内管理');
+    case 'playback':
+      if(!multiplayer||!options.replayViewer||!launched)throw Error('请先启动多人录像');
+      return api.playback(message);
     case 'sync':await api?.sync?.();return {};
     case 'spectator-playback':if(!options.netplaySpectator)throw Error('当前不是观战模式');return api.playback(message);
     default:throw Error('未支持的运行命令：'+message.command);
@@ -125,7 +141,7 @@ try{
       fail:error=>emit({event:'error',message:error.message})});
   }
   const fps=mountGameFps();
-  ready=true;emit({event:'ready',saveRoot:'/soew/save'+(multiplayer?'mp':''),roomPreview:multiplayer});
+  ready=true;emit({event:'ready',saveRoot:multiplayer?saveRoot:'/soew/save',roomPreview:multiplayer});
   let lastFrames=0,lastAt=performance.now(),lastHealth=0;
   setInterval(()=>{
     if(!launched||!api||options.multiplayerPreflight&&!options.netplaySpectator)return;

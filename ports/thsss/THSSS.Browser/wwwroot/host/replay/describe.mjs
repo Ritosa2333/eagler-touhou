@@ -40,7 +40,7 @@ export function describeReplay(bytes) {
   }
   const stages = [];
   if (start === "StEx") {
-    if (records.length > 1) stages.push({ id: 7, label: "StEx", score: scoreOf(records[1]) });
+    if (records.length) stages.push({ id: 7, label: "StEx", score: records.length > 1 ? scoreOf(records[1]) : null });
   } else {
     const prefix = start.includes("St") ? "St" : "Bs";
     const startNum = Number(start.replace("St", "").replace("Bs", ""));

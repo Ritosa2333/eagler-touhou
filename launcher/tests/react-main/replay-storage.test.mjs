@@ -38,6 +38,15 @@ function motionReplay(version){
   if(version===2){view.setUint32(80,31,true);view.setFloat32(84,12.5,true);view.setFloat32(88,-6.25,true);}
   return extendedReplay('THMOTION',version,payload);
 }
+test('th02 multiplayer reads its own replay slots and folders separately from solo',async()=>{
+  const factory=new IDBFactory(),reader=createReplayStorageReader(()=>({indexedDB:factory,keyRange:IDBKeyRange}));
+  await seed(factory,'/soew/savemp',[
+    ['replay/th02mp_ud0000.rpy',Uint8Array.of(1)],['replay/A/th02mp_01.rpy',Uint8Array.of(2)],
+    ['replay/th02_01.rpy',Uint8Array.of(3)],['replay/th02mp_01.rpyx',Uint8Array.of(4)],
+  ]);
+  assert.deepEqual((await reader.read('th02mp')).map(row=>row.path).sort(),['replay/A/th02mp_01.rpy','replay/th02mp_ud0000.rpy']);
+  assert.equal((await reader.read('th02')).length,0);
+});
 test('readonly IDBFS snapshot isolates roots, exposes file time, keeps matching sidecars and original bytes',async()=>{
   const factory=new IDBFactory(),read=createReplayStorageReader(()=>({indexedDB:factory,keyRange:IDBKeyRange}));
   await seed(factory,'/savesth09mp',[

@@ -2588,11 +2588,12 @@ void refresh_extra_unlock(App &app){
 }
 void start_stage5_ending(App &app){
     const auto &s=*app.stage_scene;
+    const auto seat=app.coop_view_seat.value_or(0);
     auto run=soew::EndingRun{};
-    run.continues_used=s.continues_used;run.shot_type=unsigned(s.player.shot);run.rank=unsigned(s.rank);
+    run.continues_used=s.continues_used;run.shot_type=unsigned(s.seat_motion(seat).shot);run.rank=unsigned(s.rank);
     run.score=soew::ending_resident_score(s.score_core.score,s.continues_used);
     run.start_lives=int(s.run_start_lives);run.start_bombs=int(s.run_start_bombs);
-    run.skill=soew::ending_calculate_skill(run.rank,run.continues_used,std::uint8_t(s.life.total_misses),s.bomb.total_used,s.items.item_skill);
+    run.skill=soew::ending_calculate_skill(run.rank,run.continues_used,std::uint8_t(s.seat_life(seat).total_misses),s.bomb.total_used,s.items.item_skill);
     const bool extra=s.stage==5;
     const bool cleared=extra&&s.extra_settlement.phase==soew::ExtraSettlement::Phase::Clear;
     const bool good=!extra&&s.stage5_result&&s.stage5_result->good_ending;
@@ -2604,7 +2605,8 @@ void start_stage5_ending(App &app){
         if(status!=soew::NativeScoreStore::Status::Ok)app.settings_warning="Could not save the native clear record";
         if(app.extra_candidate)refresh_extra_unlock(app);
     }
-    run.extra_unlocked=extra?cleared&&(app.menu.unlocked||app.extra_trial):app.menu.unlocked;
+    // Multiplayer Extra is available independently of this browser's solo clear records.
+    run.extra_unlocked=app.local_coop?cleared:(extra?cleared&&(app.menu.unlocked||app.extra_trial):app.menu.unlocked);
     soew::EndingSurfaceHooks hooks;
     const auto language=app.menu.language;
     hooks.read_asset=[&app,language](std::string_view name){
@@ -4110,6 +4112,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                     const auto render_ending=[&](const auto &step){app->ending_surface->apply(step,app->ending_player->script().verdict);};
                     if(!staff_skip_available(hwnd,*app))app->staff_skip.reset((GetAsyncKeyState('S')&0x8000)!=0);
                     for(unsigned i=0;i<steps&&!app->ending_player->finished();++i){
+                        app->logic_rate.advanced(host_us(),1);
                         if(app->staff_skip.take()&&app->ending_player->skip_staff(render_ending)){
                             app->stage_clock.defer_batch(now);break;
                         }
@@ -4119,6 +4122,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                         if(at_boundary){app->stage_clock.defer_batch(now);break;}
                     }
                     if(app->ending_player->finished()&&app->score_review==App::ScoreReview::None){
+                        if(app->local_coop){return_to_title(*app);return 0;}
                         if(app->replay_playback)exit_replay_playback(*app,app->tr(L"リプレイが終了しました",L"Replay finished",L"录像回放结束",L"錄影重播結束"));
                         else finish_score_flow(*app,soew::ReplaySaveOrigin::Clear);
                         caption(hwnd,*app);
@@ -4999,6 +5003,22 @@ extern "C" EMSCRIPTEN_KEEPALIVE int soew_full_start_confirmed_coop(int count,int
     };
     return 1;
 }
+extern "C" EMSCRIPTEN_KEEPALIVE int soew_full_coop_ending(){
+    auto &app=browser_app;
+    if(!app.confirmed_coop||!app.confirmed_coop->finished||!app.coop_view_seat||!app.stage_scene)return 0;
+    if(!app.stage_scene->stage5_result&&app.stage_scene->extra_settlement.phase!=soew::ExtraSettlement::Phase::Clear)return 0;
+    try{
+        app.coop_music.stop();
+        coop_history={};
+        app.confirmed_coop.reset();
+        app.replay_session.reset();
+        start_stage5_ending(app);
+        app.stage_clock.reset(host_ms());
+        InvalidateRect(browser_hwnd,nullptr,FALSE);
+        return 1;
+    }catch(const std::exception &error){std::cerr<<"Co-op ending: "<<error.what()<<'\n';return -1;}
+}
+extern "C" EMSCRIPTEN_KEEPALIVE unsigned soew_full_coop_stage(){return browser_app.stage_scene->stage;}
 extern "C" EMSCRIPTEN_KEEPALIVE int soew_full_coop_paused(){return browser_app.confirmed_coop->paused;}
 extern "C" EMSCRIPTEN_KEEPALIVE int soew_full_coop_track(){
     const auto &scene=*browser_app.stage_scene;
