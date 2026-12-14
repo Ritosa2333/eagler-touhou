@@ -64,6 +64,7 @@ void CMidBossStage1::Phase0()
 		m_curImage=136;
 		// th04_main.asm:10378: align the opened hatch to the scroll fraction.
 		m_curY += -4*16 + m_pStage->m_pBackground->GetScrollSubpixelLine();
+		web::graphics::Forget(this);
 		m_pStage->m_pSparkEffect->AddEffect(m_curX,m_curY,48.0f,32,true);
 		m_pStage->m_bPlaySound[9]=true;
 	}
@@ -86,6 +87,7 @@ void CMidBossStage1::Phase1()
 		m_curPhaseFrame=0;
 		m_curImage=140;
 		m_curY-=16.0f*16.0f;
+		web::graphics::Forget(this); // The taller cel changes the anchor, not the velocity.
 		m_pStage->m_pSparkEffect->AddEffect(m_curX,m_curY,48.0f,32,true);
 		m_pStage->m_bPlaySound[9]=true;
 	}
@@ -214,29 +216,16 @@ void CMidBossStage1::Draw()
 	const float drawX=float((int(m_curX)>>4)*16), drawY=float((int(m_curY)>>4)*16);
 	if (m_curPhase == 0)
 		return; // Rendered via background tile mutations
-	if (m_curPhase == 1)
+	if (m_curPhase <= 3)
 	{
-		C2DImage *pImage=m_pStage->m_pStageRes->m_patternArray.GetImagePtr(m_curImage);
-		if (pImage) m_pStage->m_pStageRes->DrawStageObjectImage(pImage,drawX,drawY);
-	}
-	else if (m_curPhase == 2 || m_curPhase == 3)
-	{
-		C2DImage *pTop=m_pStage->m_pStageRes->m_patternArray.GetImagePtr(m_curImage);
-		C2DImage *pBot=m_pStage->m_pStageRes->m_patternArray.GetImagePtr(m_bottomImage);
-		if (pTop)
-		{
-			if (m_bHitThisFrame)
-				m_pStage->m_pStageRes->DrawEnemyHit(pTop,drawX,drawY-16.0f*16.0f);
-			else
-				m_pStage->m_pStageRes->DrawStageObjectImage(pTop,drawX,drawY-16.0f*16.0f);
-		}
-		if (pBot)
-		{
-			if (m_bHitThisFrame)
-				m_pStage->m_pStageRes->DrawEnemyHit(pBot,drawX,drawY+16.0f*16.0f);
-			else
-				m_pStage->m_pStageRes->DrawStageObjectImage(pBot,drawX,drawY+16.0f*16.0f);
-		}
+		auto& res=*m_pStage->m_pStageRes;
+		auto* top=res.m_patternArray.GetImagePtr(m_curImage);
+		auto* bottom=m_curPhase==1 ? nullptr : res.m_patternArray.GetImagePtr(m_bottomImage);
+		const float y=bottom ? drawY-16*16 : drawY;
+		web::graphics::ScrollingSprite(top->m_height,bottom ? bottom->GetTexID() : 0);
+		if (bottom && m_bHitThisFrame) res.DrawEnemyHit(top,drawX,y);
+		else res.DrawStageObjectImage(top,drawX,y);
+		web::graphics::ScrollingSprite(0);
 	}
 	else if (m_curPhase == 0xfe)
 	{

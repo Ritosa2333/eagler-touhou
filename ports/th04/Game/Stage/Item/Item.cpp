@@ -131,10 +131,12 @@ void CItem::Step()
 			m_item[i].flag=0;
 			continue;
 		}
-		if (m_pStage->m_bInCharaBombForItem)
+		auto& drop=m_item[i];
+		const int target=m_pStage->m_bInCharaBombForItem ? m_pStage->TargetSeat(drop.curX,drop.curY) : -1;
+		if (target>=0)
 		{
 			m_item[i].bLastFrameInBomb=true;
-			float angle=m_pStage->m_bomber->AngleToChara(m_item[i].curX,m_item[i].curY);
+			float angle=m_pStage->Player(target)->AngleToChara(drop.curX,drop.curY);
 			m_item[i].velX=float(original::math::X(int(angle),160));
 			m_item[i].velY=float(original::math::Y(int(angle),160));
 		}
@@ -161,7 +163,6 @@ void CItem::Step()
 			m_item[i].curY=m_clipYLow;
 		if (m_item[i].velY>=0)
 			m_item[i].velX=0;
-		auto& drop=m_item[i];
 		for (int seat=0; seat<m_pStage->PlayerCount(); ++seat) {
 			if (!m_pStage->Alive(seat)) continue;
 			auto* player=m_pStage->Player(seat);

@@ -354,6 +354,7 @@ void CStage::Initialize()
 			m_seats[i].misses=stock.misses;
 			Player(i)->m_power=stock.power;
 			Player(i)->SetPower(stock.power);
+			if (!Alive(i)) AwardLife(i);
 		}
 	}
 	m_pChara=Player(0);
@@ -929,6 +930,7 @@ void CStage::StepScore()
 
 void CStage::UpdateScoreExtend()
 {
+	if (Challenge()) return;
 	// ReC98 score_extend_update_and_render checks digits independently.
 	// Internal scores omit the displayed trailing zero.
 	const int millions=(m_drawScore/100000)%10;
@@ -946,9 +948,7 @@ void CStage::UpdateScoreExtend()
 	++m_extendsGained;
 	if (m_playerCount==1 && m_nCurLife>99) return;
 	TeamLife();
-	m_pEnemyBullet->SetClearBulletTimeLeft(20);
-	m_pFloatingText->SetTextType(FLOATING_TEXT_EXTEND);
-	m_bPlaySound[7]=true;
+	if (m_playerCount==1) m_pEnemyBullet->SetClearBulletTimeLeft(20);
 }
 
 void CStage::CheckMidBoss()
@@ -1459,6 +1459,8 @@ void CStage::TeamLife()
 	if (Challenge()) return;
 	for (int i=0; i<m_playerCount; ++i) AwardLife(i);
 	if (m_playerCount>1) m_pEnemyBullet->SetClearBulletTimeLeft(20);
+	m_pFloatingText->SetTextType(FLOATING_TEXT_EXTEND);
+	m_bPlaySound[7]=true;
 }
 
 void CStage::TeamBomb()

@@ -233,9 +233,8 @@ void CChara::CaughtItem(float itemX,float itemY,unsigned char itemType)
 			score=(highLine?5120:3300-int(itemY)/2)+m_pStage->GetDreamScore();
 			m_pStage->m_totalNPointItem++;
 			if (m_pStage->PlayerCount()>1 && !m_pStage->Challenge() && m_pStage->m_totalNPointItem%100==0) {
+				m_pStage->ChangePlayerPerformance(4);
 				m_pStage->TeamLife();
-				m_pStage->m_bPlaySound[7]=true;
-				m_pStage->m_pFloatingText->SetTextType(FLOATING_TEXT_EXTEND);
 			}
 			m_pStage->m_curNPointItem=(m_pStage->m_curNPointItem+1)&0xff;
 
@@ -268,11 +267,9 @@ void CChara::CaughtItem(float itemX,float itemY,unsigned char itemType)
 		m_pStage->TeamBomb();
 		score=100;
 		break;
-	case ITEM_1UP:													//no clear enemy bullet here, same as PC98 ver
-		m_pStage->ChangePlayerPerformance(3);
+	case ITEM_1UP:
+		if (!m_pStage->Challenge()) m_pStage->ChangePlayerPerformance(3);
 		m_pStage->TeamLife();
-		m_pStage->m_bPlaySound[7]=1;
-		m_pStage->m_pFloatingText->SetTextType(FLOATING_TEXT_EXTEND);
 		score=100;
 		break;
 	case ITEM_FULLPOWER:

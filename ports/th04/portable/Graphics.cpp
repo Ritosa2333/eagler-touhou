@@ -134,13 +134,17 @@ struct VertexData{float x,y,z,w,u,v,r,g,b,a;
  Offset motion;};
 struct Texture{int width=0,height=0;std::vector<unsigned char> rgba;GLuint atlas=0;int x=0,y=0;bool page=false;};
 static bool spriteAtlases=true;
-struct State{bool textured=false,stipple=false,blend=false,depth=false,scissor=false;GLenum src=GL_ONE,dst=GL_ZERO,env=GL_MODULATE,polygon=GL_FILL;GLuint texture=0;std::array<GLboolean,4> mask{1,1,1,1};std::array<GLint,4> clip{0,0,640,480};};
+struct State{
+ int spriteRows=0;
+ GLuint lower=0;
+ bool textured=false,stipple=false,blend=false,depth=false,scissor=false;GLenum src=GL_ONE,dst=GL_ZERO,env=GL_MODULATE,polygon=GL_FILL;GLuint texture=0;std::array<GLboolean,4> mask{1,1,1,1};std::array<GLint,4> clip{0,0,640,480};};
 static State state;static std::vector<State> states;
 static Matrix projection=Unit(),model=Unit();static std::vector<Matrix> ps,ms;
 static GLenum matrixMode=GL_MODELVIEW,primitive;static std::array<float,4> color{1,1,1,1};static float u=0,v=0;
 static GLuint program=0,buffer=0,white=0,maskTexture=0;
 static GLuint gameFramebuffer=0,gameTexture=0,gameDepth=0;
 static GLuint terrainTexture=0;
+static GLint spriteRowsUniform;
 static bool drawingTerrain=false;
 static GLint terrainUniform,phaseUniform,transformUniform,textureUniform,stippleUniform,envUniform,maskUniform,whiteMaskUniform;
 static std::map<GLuint,Texture> textures;static std::vector<VertexData> vertices,triangles,batch;static State batchState;static GLenum batchMode=GL_TRIANGLES;static uint64_t drawCalls=0,submitted=0;
@@ -209,10 +213,14 @@ bool Initialize(){
  if(!dgl.Load())return false;
 #endif
  const char* vs=R"(
+ #ifdef GL_ES
+ precision mediump int;
+ #endif
  attribute vec4 position, color, motion;
  attribute vec2 texcoord;
  uniform mat4 transform;
  uniform int phase;
+ uniform int spriteRows;
  uniform bool terrainLayer;
  varying vec2 uv;
  varying vec4 tint;
@@ -220,7 +228,7 @@ bool Initialize(){
     gl_Position=transform*position;
     vec2 shift=mix(motion.xy,motion.zw,float(phase)/256.);
     // Move sprites and their hit markers as a unit on the game pixel grid.
-    if(!terrainLayer) shift=floor(shift+.5);
+    if(!terrainLayer && spriteRows==0) shift=floor(shift+.5);
     gl_Position.xy+=shift*vec2(1./320.,-1./240.);
     uv=texcoord; tint=color;
  })";
@@ -232,6 +240,7 @@ bool Initialize(){
 #endif
  R"(
  uniform sampler2D image, maskImage;
+ uniform int spriteRows;
  uniform bool useStipple, replaceTexture, whiteMask;
  uniform bool terrainLayer;
  varying vec2 uv;
@@ -254,9 +263,23 @@ bool Initialize(){
     vec4 value=mix(here,next,f*f*(3.-2.*f))+f*(1.-f)*mix(s0,-s1,f);
     return clamp(value,min(min(b,c),min(d,e)),max(max(b,c),max(d,e)));
  }
+ // A negative row count joins a second cel below the first. Blend in
+ // premultiplied color so transparent edges don't darken the sprite.
+ vec4 spriteRow(float row,float height){
+    float v=(row+.5)/height;
+    if(v>=1. || v< (spriteRows<0 ? -1. : 0.)) return vec4(0.);
+    vec4 c=v<0. ? texture2D(maskImage,vec2(uv.x,v+1.)) : texture2D(image,vec2(uv.x,v));
+    return vec4(c.rgb*c.a,c.a);
+ }
+ vec4 scrollingSprite(){
+    float h=abs(float(spriteRows)), y=uv.y*h-.5;
+    vec4 c=mix(spriteRow(floor(y),h),spriteRow(floor(y)+1.,h),fract(y));
+    if(c.a>0.) c.rgb/=c.a;
+    return c;
+ }
  void main(){
     if(useStipple&&texture2D(maskImage,mod(floor(gl_FragCoord.xy),32.)/32.).a<.5)discard;
-    vec4 pixel=terrainLayer ? terrain(uv,1./400.) : texture2D(image,uv);
+    vec4 pixel=terrainLayer ? terrain(uv,1./400.) : (spriteRows!=0 ? scrollingSprite() : texture2D(image,uv));
     gl_FragColor=whiteMask?vec4(tint.rgb,pixel.a):(replaceTexture?pixel:pixel*tint);
  })";
  GLuint a=Shader(GL_VERTEX_SHADER,vs),b=Shader(GL_FRAGMENT_SHADER,fs);program=glCreateProgram();glAttachShader(program,a);glAttachShader(program,b);
@@ -266,6 +289,7 @@ bool Initialize(){
 #endif
  return false;}
  terrainUniform=glGetUniformLocation(program,"terrainLayer");
+ spriteRowsUniform=glGetUniformLocation(program,"spriteRows");
  phaseUniform=glGetUniformLocation(program,"phase");
  maskUniform=glGetUniformLocation(program,"maskImage");transformUniform=glGetUniformLocation(program,"transform");textureUniform=glGetUniformLocation(program,"image");stippleUniform=glGetUniformLocation(program,"useStipple");envUniform=glGetUniformLocation(program,"replaceTexture");whiteMaskUniform=glGetUniformLocation(program,"whiteMask");
  glGenBuffers(1,&buffer);glGenTextures(1,&white);glBindTexture(GL_TEXTURE_2D,white);const unsigned char pixel[]={255,255,255,255};glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,1,1,0,GL_RGBA,GL_UNSIGNED_BYTE,pixel);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
@@ -295,6 +319,11 @@ void Present(){
 #endif
  Disable(GL_BLEND);Disable(GL_SCISSOR_TEST);Disable(GL_DEPTH_TEST);Disable(GL_POLYGON_STIPPLE);Enable(GL_TEXTURE_2D);BindTexture(GL_TEXTURE_2D,gameTexture);TexEnv(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_REPLACE);PolygonMode(GL_FRONT_AND_BACK,GL_FILL);ColorMask(1,1,1,1);MatrixMode(GL_PROJECTION);Identity();Ortho(0,640,0,480,-1,1);MatrixMode(GL_MODELVIEW);Identity();Color(1,1,1,1);Begin(GL_QUADS);TexCoord(0,0);Vertex(0,0);TexCoord(1,0);Vertex(640,0);TexCoord(1,1);Vertex(640,480);TexCoord(0,1);Vertex(0,480);End();Flush();projection=oldProjection;model=oldModel;matrixMode=oldMode;PopAttrib();
 }
+void ScrollingSprite(int rows,GLuint lower){
+ Flush();
+ state.spriteRows=lower ? -rows : rows;
+ state.lower=lower;
+}
 void Begin(GLenum value){primitive=value;vertices.clear();}
 void Vertex(float x,float y,float z){vertices.push_back({x,y,z,1,u,v,color[0],color[1],color[2],color[3],offset});}
 void TexCoord(float x,float y){u=x;v=y;}
@@ -308,6 +337,15 @@ void End(){
  else triangles=vertices;
  if(mode==GL_LINE_LOOP){triangles.clear();for(size_t i=0;i<vertices.size();i++){triangles.push_back(vertices[i]);triangles.push_back(vertices[(i+1)%vertices.size()]);}mode=GL_LINES;}
  State drawState=state;const Texture* region=nullptr;int atlasSize=1;
+ if(state.spriteRows){
+    // Include one transparent row on both edges for the filter footprint.
+    const float h=float(std::abs(state.spriteRows));
+    for(auto& point:triangles){
+       const float pad=point.v>0 ? 1.f : (state.lower ? -h-1.f : -1.f);
+       point.y+=pad;
+       point.v+=pad/h;
+    }
+ }
  if(spriteAtlases&&state.textured){auto found=textures.find(state.texture);if(found!=textures.end()&&found->second.atlas&&std::all_of(triangles.begin(),triangles.end(),[](const VertexData& p){return p.u>=0&&p.u<=1&&p.v>=0&&p.v<=1;})){region=&found->second;drawState.texture=region->atlas;atlasSize=textures.at(region->atlas).width;}}
  const auto texture=[](const State& value){return value.textured&&value.texture?value.texture:white;};
  const bool matches=texture(drawState)==texture(batchState)&&drawState.stipple==batchState.stipple&&drawState.blend==batchState.blend&&drawState.depth==batchState.depth&&drawState.scissor==batchState.scissor&&drawState.src==batchState.src&&drawState.dst==batchState.dst&&drawState.env==batchState.env&&drawState.textured==batchState.textured&&drawState.mask==batchState.mask&&(!drawState.scissor||drawState.clip==batchState.clip)&&mode==batchMode;
@@ -324,6 +362,7 @@ void End(){
 static void Submit(const State& batchState,GLenum batchMode,GLsizei count) {
  glUseProgram(program);
  glUniform1i(phaseUniform,phase);
+ glUniform1i(spriteRowsUniform,batchState.spriteRows);
  glUniform1i(terrainUniform,batchState.textured && terrainTexture && batchState.texture==terrainTexture);
  for(int n=0;n<4;n++)glEnableVertexAttribArray(n);
  glVertexAttribPointer(0,4,GL_FLOAT,GL_FALSE,sizeof(VertexData),nullptr);
@@ -333,7 +372,7 @@ static void Submit(const State& batchState,GLenum batchMode,GLsizei count) {
  const Matrix transform=Unit();glUniformMatrix4fv(transformUniform,1,GL_FALSE,transform.data());glUniform1i(textureUniform,0);glUniform1i(maskUniform,1);glUniform1i(stippleUniform,batchState.stipple);glUniform1i(envUniform,batchState.textured&&batchState.env==GL_REPLACE);glUniform1i(whiteMaskUniform,batchState.textured&&batchState.env==GL_ADD);
  batchState.blend?glEnable(GL_BLEND):glDisable(GL_BLEND);batchState.depth?glEnable(GL_DEPTH_TEST):glDisable(GL_DEPTH_TEST);batchState.scissor?glEnable(GL_SCISSOR_TEST):glDisable(GL_SCISSOR_TEST);glBlendFunc(batchState.src,batchState.dst);glColorMask(batchState.mask[0],batchState.mask[1],batchState.mask[2],batchState.mask[3]);
  if(batchState.scissor)glScissor(batchState.clip[0],batchState.clip[1],batchState.clip[2],batchState.clip[3]);
- glActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,maskTexture);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,batchState.textured&&batchState.texture?batchState.texture:white);
+ glActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,batchState.lower ? batchState.lower : maskTexture);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,batchState.textured&&batchState.texture?batchState.texture:white);
  glDrawArrays(batchMode,0,count);++drawCalls;submitted+=count;glBindTexture(GL_TEXTURE_2D,state.texture);
 }
 void Flush(){
