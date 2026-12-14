@@ -225,7 +225,8 @@ void CStage::InitChara(int seat)
 {
 	auto& slot = m_seats[seat];
 	auto& m_pChara = slot.player;
-	switch(CGame::GVar().m_playChara)
+	const int style=CGame::GVar().SeatStyle(seat);
+	switch(style/2)
 	{
 	case 1:
 		m_pChara=new CCharaMarisa;
@@ -237,6 +238,7 @@ void CStage::InitChara(int seat)
 	}
 	m_pChara->m_pStage=this;
 	m_pChara->m_seat=seat;
+	m_pChara->m_style=style;
 	slot.shots=new CCharaBullet(this);
 	slot.shots->m_owner=m_pChara;
 

@@ -50,7 +50,7 @@ public:
 	C2DImage *m_pImgSpark[8];
 	C2DImage *m_pImgNumber[12];
 
-	CBBFile *m_pCharaBombBB;
+	CBBFile *m_pCharaBombBB[2]{};
 	CBBFile *m_pStageBB;
 	C2DImage *m_pImgLogo;
 
@@ -93,7 +93,7 @@ public:
 	void ReleaseDialoguePatterns();
 	void ClearStageSprites();
 	void LoadBossFaces(int extraSet=0);
-	void ReloadBombBackdrop();
+	void ReloadBombBackdrop(bool marisa);
 	void ApplyBombPaletteTone(int tone);
 	void SetGlobalPalette0(unsigned char r,unsigned char g,unsigned char b);
 	int ResolveMapTileVRAMOffset(unsigned short imageVO);
@@ -120,6 +120,7 @@ private:
 		unsigned used = 0;
 	};
 	std::array<PatternColors,256> m_patternColors;
+	std::array<PatternColors,3> m_otherCharaColors;
 	C2DImage* m_seatImages[3][GhostPattern+1]{};
 	void RefreshSeatImages(unsigned changed);
 	PatternColors m_duelBackdrop;

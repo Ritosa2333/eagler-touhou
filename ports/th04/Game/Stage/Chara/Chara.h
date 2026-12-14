@@ -41,6 +41,7 @@ protected:
 protected:
 	CStage *m_pStage;
 	int m_seat = 0;
+	int m_style = 0;
 	friend class CCharaBullet;
 	unsigned short m_keys = 0;
 	float m_spawnX = 3072;
@@ -50,6 +51,7 @@ protected:
 	int m_powerLevel;
 public:
 	void SetPower(int newPower);
+	int Style() const { return m_style; }
 	__forceinline int GetPower() {return m_power;}
 
 public:

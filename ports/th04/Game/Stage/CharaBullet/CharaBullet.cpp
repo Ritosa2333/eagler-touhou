@@ -91,7 +91,7 @@ void CCharaBullet::ShootOriginal(int character,int level,int timer,float x,float
 	if (timer!=18 && timer!=12 && timer!=6) return;
 	m_nextSlot=0;
 	level=std::clamp(level,0,9);
-	const bool typeB=CGame::GVar().m_playShotType==1;
+	const bool typeB=m_owner->Style()&1;
 	if (level<2) {
 		auto* shot=Allocate(x,y,character==1?MARISA:REIMU,10);
 		if (shot && level==1) SetAngle(*shot,-0x44+(original::Random()&7));

@@ -164,6 +164,7 @@ EMSCRIPTEN_KEEPALIVE int th04_local_state(int seat, int field) {
 	case 11: return stage->Targetable(seat);
 	case 12: return stage->GetCurFrameCount();
 	case 13: return stage->BrowserDialogue();
+	case 18: return player->Style();
 	case 14: case 15: case 16: case 17: return stage->ActiveBulletAngle(field-14);
 	default: return -1;
 	}

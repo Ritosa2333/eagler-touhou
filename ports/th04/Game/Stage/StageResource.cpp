@@ -91,7 +91,6 @@ CStageResource::CStageResource(CStage *pStage)
 		m_pImgNumber[i]=NULL;
 	m_pImgLogo=NULL;
 
-	m_pCharaBombBB=NULL;
 	m_pStageBB=NULL;
 
 	Initialize();
@@ -114,7 +113,7 @@ CStageResource::~CStageResource(void)
 	SAFE_ARRAY_DESTROY(m_pImgNumber,12);
 	SAFE_DESTROY(m_pImgLogo);
 
-	SAFE_DELETE(m_pCharaBombBB);
+	for (auto*& mask:m_pCharaBombBB) { SAFE_DELETE(mask); }
 	SAFE_DELETE(m_pStageBB);
 	ReleaseDialoguePatterns();
 	SAFE_DESTROY(m_emptyImage);
@@ -153,7 +152,10 @@ void CStageResource::Initialize()
 		const auto file=ReadMember(name);
 		return new CBBFile(file.data && file.size>=2048 ? file.data : m_emptyBB,2048);
 	};
-	m_pCharaBombBB=loadBB(Marisa()?"BB1.BB":"BB0.BB");
+	for (int i=0;i<m_pStage->PlayerCount();++i) {
+		const int role=CGame::GVar().SeatStyle(i)/2;
+		if (!m_pCharaBombBB[role]) m_pCharaBombBB[role]=loadBB(role?"BB1.BB":"BB0.BB");
+	}
 	char stageBB[]="ST00.BB";
 	stageBB[3]='0'+StageIndex();
 	m_pStageBB=loadBB(stageBB);
@@ -496,10 +498,11 @@ void CStageResource::RefreshSeatImages(unsigned changed)
 	if (m_pStage->PlayerCount()==1) return;
 	unsigned char pixels[32*48*4];
 	for (const auto& frame:coop_art::frames) {
-		if (frame.role!=int(Marisa()) || frame.seat>=m_pStage->PlayerCount()) continue;
+		if (frame.seat>=m_pStage->PlayerCount() || frame.role!=CGame::GVar().SeatStyle(frame.seat)/2) continue;
 		const bool ghost=frame.pattern==GhostPattern;
 		auto*& image=m_seatImages[frame.seat][frame.pattern];
-		const auto& original=m_patternColors[frame.pattern];
+		const auto& original=frame.pattern<3 && frame.role!=Marisa()
+			? m_otherCharaColors[frame.pattern] : m_patternColors[frame.pattern];
 		if (image && (ghost || !(changed&original.used))) continue;
 		const int w=frame.pattern<3 || ghost ? 32 : 16;
 		const int h=frame.pattern<3 ? 48 : w;
@@ -613,13 +616,13 @@ void CStageResource::LoadBossFaces(int extraSet)
 	LoadSpriteBank(stage==3 ? (Marisa()?"KAO2.CD2":"KAO3.CD2") : face,8,12);
 }
 
-void CStageResource::ReloadBombBackdrop()
+void CStageResource::ReloadBombBackdrop(bool marisa)
 {
 	// ReC98 libs/master.lib/palette_show.asm:93-113 discards low nibbles
 	// for every entry, not just the temporary pink in slot 14.
 	unsigned char palette[48];
 	for (int c=0;c<48;c++) palette[c]=Palette4To8(m_palette[c]>>4);
-	m_spriteArray.SetImage(0,LoadSprite(Marisa()?"BB1.CDG":"BB0.CDG",0,true,palette));
+	m_spriteArray.SetImage(0,LoadSprite(marisa?"BB1.CDG":"BB0.CDG",0,true,palette));
 #ifdef __EMSCRIPTEN__
 	RefreshSpriteAtlas();
 #endif
@@ -741,6 +744,16 @@ void CStageResource::InitImages()
 	// TH04 sub_AED0 loads the MPN after the initial BFNT set. Bake these
 	// indexed sprites with the final palette; later dialogue loads still apply theirs.
 	const bool useBfntPalette=(m_baseMpnTileCount==0);
+	// The first three BFNT slots are role-specific. Keep the second bank's
+	// palette indices for the coop tint pass without shifting native slots.
+	for (int i=1;i<m_pStage->PlayerCount();++i) {
+		if (CGame::GVar().SeatStyle(i)/2==Marisa()) continue;
+		LoadPatterns(Marisa()?"MIKO.BFT":"MARI.BFT",3,false);
+		for (int slot=0;slot<3;++slot)
+			m_otherCharaColors[slot]=std::move(m_patternColors[slot]);
+		while (m_patternArray.NImage()) m_patternArray.TakeLastImage()->Destroy();
+		break;
+	}
 	LoadPatterns(Marisa()?"MARI.BFT":"MIKO.BFT",3,useBfntPalette);
 	while (m_patternArray.NImage()<3) m_patternArray.AddImage(nullptr);
 	LoadPatterns("MIKOD.BFT",4,useBfntPalette);

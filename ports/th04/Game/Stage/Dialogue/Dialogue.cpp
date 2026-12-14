@@ -102,7 +102,7 @@ void CDialogue::FinishScene()
 	m_pStage->m_pStageRes->ReleaseDialoguePatterns();
 	if (CGame::GVar().m_playStage==6 && m_scene<2) m_pStage->m_pStageRes->LoadBossFaces(m_scene+1);
 	++m_scene;
-	m_pStage->m_pStageRes->ReloadBombBackdrop();
+	m_pStage->m_pStageRes->ReloadBombBackdrop(CGame::GVar().m_playChara==1);
 	// Native schedules two future tile redraws; it does not run two stage
 	// bodies here. Only dialog_post's frame_delay(1) blocks the return.
 	m_refreshFrames=1;
@@ -245,9 +245,13 @@ int CDialogue::StepWithInput(unsigned short input)
 	const bool fast=CCommonFunctionInput::LCtrlKey(input);
 	// GAME=4 dialog_delay/input_wait_for_change test all of key_det,
 	// not only SHOT. Shift is separate; Ctrl remains the port's skip shortcut.
-	const bool confirm=(input & 0x7f3f)!=0;
-	const bool advance=(confirm && !m_confirmHeld) || fast;
-	m_confirmHeld=confirm;
+	unsigned held=(input & 0x7f3f)!=0;
+	for (int i=1;i<m_pStage->PlayerCount();++i)
+		if (CCommonFunctionInput::ZKey(CStage::localInput[i])) held|=1u<<i;
+	const bool confirm=held!=0;
+	const bool pressed=(held & ~m_confirmHeld)!=0;
+	const bool advance=pressed || fast;
+	m_confirmHeld=held;
 	if (m_dialogBGFadeTimer<36) { ++m_dialogBGFadeTimer; return 0; }
 	if (m_fadeTarget>=0) {
 		if (!m_fadeAligned) {
@@ -270,7 +274,7 @@ int CDialogue::StepWithInput(unsigned short input)
 		// Native waits first require release (at least one frame), then
 		// accept any newly pressed sensed input. Do not age \k's timeout
 		// while the preceding typewriter fast-forward key is still held.
-		if (!m_waitReleased && !fast) {
+		if (!m_waitReleased && !fast && !(m_pStage->PlayerCount()>1 && pressed)) {
 			m_waitReleased=!confirm;
 			return 0;
 		}

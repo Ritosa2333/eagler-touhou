@@ -21,7 +21,8 @@ class CDialogue
 	unsigned char* m_scriptBegin=nullptr;
 	unsigned char* m_scriptEnd=nullptr;
 	bool m_bRunning=false,m_inBox=false,m_waiting=false,m_exitAfterWait=false;
-	bool m_confirmHeld=false,m_waitReleased=false;
+	unsigned m_confirmHeld=0;
+	bool m_waitReleased=false;
 	int m_dialogBGFadeTimer=0,m_activeChara=0,m_face[2]={-1,-1};
 	int m_x=0,m_y=0,m_charDelay=0,m_refreshFrames=0,m_scene=0;
 	int m_fadeTarget=-1,m_fadeInterval=1,m_fadeClock=0,m_shakeFrames=0;

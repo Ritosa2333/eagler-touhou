@@ -11,6 +11,7 @@ args.add_argument('--players', nargs='+', type=int, default=[3, 2, 1])
 args.add_argument('--elimination', action='store_true')
 args.add_argument('--transfer', action='store_true')
 args.add_argument('--kurumi', action='store_true')
+args.add_argument('--mixed', action='store_true')
 opt = args.parse_args()
 
 
@@ -19,7 +20,8 @@ def check(browser, count):
     page.on('pageerror', lambda e: print('Error:', e))
     page.on('console', lambda msg: print(msg.text[:300]) if msg.type == 'error' else None)
     page.set_default_timeout(15000)
-    page.goto(f'{opt.url}?players={count}&debug=1&view=split')
+    extra = '&spares=70' if opt.mixed else ''
+    page.goto(f'{opt.url}?players={count}&debug=1&view=split{extra}')
     page.wait_for_function('window.th04 && th04.m._th05_ticks()>1')
 
     def ticks(n):
@@ -127,10 +129,56 @@ def check(browser, count):
     if page.evaluate('th04.m._th05_scene()') == 1:
         press('z')
     page.wait_for_function('th04.m._th05_scene()===2')
+    if opt.mixed:
+        page.evaluate('()=>{for(let i=0;i<265;i++)th04.m._th05_tick(0)}')
+        for _ in range(20):
+            if page.evaluate('th04.m._th05_scene()') == 3:
+                break
+            press('z')
+        ticks(35)
+        if count>=2:
+            for key in ['d','f','g','s','f']:
+                press(key)
+        if count==3:
+            press('k')
+            press('u')
+        assert page.evaluate('th04.m._th05_scene()') == 3
+        press('z')
+        if count==1:
+            ticks(22)
+            press('z')
+        page.wait_for_function('th04.m._th05_scene()===4')
+        styles=page.evaluate('n=>Array.from({length:n},(_,i)=>th04.m._th04_local_state(i,18))',count)
+        assert styles==[0,3,1][:count],styles
+        if count==1:
+            print('solo selection',styles)
+            page.close()
+            return
+        result=page.evaluate('''count=>{
+            const m=th04.m, dialog=()=>m._th04_local_state(0,13);
+            for(let i=0;i<9300 && !dialog();i++)m._th05_tick(0);
+            if(!dialog())throw Error("No story dialogue");
+            m._th05_key(90,1);
+            for(let i=0;i<180;i++)m._th05_tick(0);
+            if(!dialog())throw Error("Held shot skipped dialogue");
+            for(let i=0;i<950 && dialog();i++){
+                const down=i%4===0;
+                m._th04_local_input(count===2 && down?32:0,count===3 && down?32:0);
+                m._th05_tick(0);
+            }
+            return dialog();
+        }''',count)
+        assert result==0,result
+        print(count,'styles',styles,'dialogue confirmed by',count)
+        page.close()
+        return
     ticks(255)
     for _ in range(25):
         if page.evaluate('th04.m._th05_scene()') == 4:
             break
+        if page.evaluate('th04.m._th05_scene()') == 3:
+            for key in ['f','u'][:count-1]:
+                press(key)
         press('z')
     assert page.evaluate('th04.m._th05_scene()') == 4
     ticks(190)

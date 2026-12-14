@@ -61,6 +61,8 @@ public:
 	unsigned char m_clearFlags[2][5]; // TH04 GENSOU.SCR bit 0=Shot A, bit 1=Shot B
 	bool ExtraUnlocked(int chara, int shot) const;
 	int PlayStyleIndex() const { return (m_playChara & 1) * 2 + (m_playShotType & 1); }
+	int coopStyle[3] = {-1,-1,-1};
+	int SeatStyle(int seat) const { return seat && coopStyle[seat]>=0 ? coopStyle[seat] : PlayStyleIndex(); }
 	int DreamScoreUnit() const;
 
 	void LoadConfig();

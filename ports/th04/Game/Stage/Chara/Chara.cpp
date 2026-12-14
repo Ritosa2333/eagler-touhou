@@ -456,7 +456,7 @@ void CChara::Draw()
 		{
 			web::graphics::Motion options(&m_powerLevel,GetOptionX(),GetOptionY());
 			const float optionX=float((int(GetOptionX())>>4)*16), optionY=float((int(GetOptionY())>>4)*16);
-			auto* option=res.SeatImage(m_seat,CGame::GVar().m_playChara==1?39:38);
+			auto* option=res.SeatImage(m_seat,m_style/2?39:38);
 			res.DrawStageObjectImageColorScaled(option,optionX-24*16,optionY,1,1,1,alpha);
 			res.DrawStageObjectImageColorScaled(option,optionX+24*16,optionY,1,1,1,alpha);
 		}
@@ -573,7 +573,7 @@ bool CChara::TestCrash(float testX,float testY, float testHalfWidth,float testHa
 
 void CChara::ShootBullet()
 {
-	GetCharaBullet()->ShootOriginal(CGame::GVar().m_playChara,m_powerLevel,m_charaShootTimer,m_curX,m_curY);
+	GetCharaBullet()->ShootOriginal(m_style/2,m_powerLevel,m_charaShootTimer,m_curX,m_curY);
 }
 
 void CChara::InitBombStars(bool marisa)
@@ -614,7 +614,7 @@ void CChara::AddBombCircle(int x,int y)
 void CChara::StepBomb()
 {
 	const int frame=m_bombTimer++;
-	const bool marisa=CGame::GVar().m_playChara==1;
+	const bool marisa=m_style/2;
 	auto& stage=*m_pStage;
 	auto* palette14=stage.m_pStageRes->m_palette+14*3;
 	m_bombDrawFrame=frame;
@@ -629,7 +629,7 @@ void CChara::StepBomb()
 		palette14[0]=CStageResource::Palette4To8(240>>4);
 		palette14[1]=CStageResource::Palette4To8(176>>4);
 		palette14[2]=CStageResource::Palette4To8(192>>4);
-		stage.m_pStageRes->ReloadBombBackdrop();
+		stage.m_pStageRes->ReloadBombBackdrop(marisa);
 		m_bombPaletteSaved=true;
 		InitBombStars(marisa);
 	}
@@ -678,7 +678,7 @@ void CChara::DrawBomb()
 	if (frame<0) return;
 	auto& stage=*m_pStage;
 	auto& res=*stage.m_pStageRes;
-	const bool marisa=CGame::GVar().m_playChara==1;
+	const bool marisa=m_style/2;
 	// ReC98 libs/master.lib/palette_show.asm:93-113: bomb fills, stars,
 	// circles and the CDG all use the same 4-bit hardware palette.
 	const auto color=[&res](int index) {
@@ -689,7 +689,7 @@ void CChara::DrawBomb()
 	if (frame<48) {
 		const int cel=frame<32?frame/4:frame/2-8;
 		const auto rgb=color(marisa?2:15);
-		res.DrawPlayAreaMask(res.m_pCharaBombBB->GetMaskPtr(cel),rgb[0],rgb[1],rgb[2]);
+		res.DrawPlayAreaMask(res.m_pCharaBombBB[marisa]->GetMaskPtr(cel),rgb[0],rgb[1],rgb[2]);
 	} else if (frame<176) {
 		const auto backing=color(marisa?1:15);
 		res.ClearPlayArea(backing[0],backing[1],backing[2]);

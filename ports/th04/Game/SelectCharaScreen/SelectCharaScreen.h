@@ -15,6 +15,14 @@ class CSelectCharaScreen : public CScheme {
     int m_fade = 0, m_flash = 0, m_quitCode = 0, m_practiceAge = 0, m_syncDelay = 0;
     bool m_chooseShot = false, m_practiceSetup = false;
     unsigned short m_lastKey = 0, m_afterSyncKey = 0;
+    struct Choice {
+        int role=0, shot=0;
+        unsigned short held=0;
+        bool ready=false;
+    };
+    Choice m_choices[3];
+    void StepCoop(unsigned short held);
+    void StartGame();
 
     bool ShotAvailable(int chara, int shot) const;
     bool CharaAvailable(int chara) const;

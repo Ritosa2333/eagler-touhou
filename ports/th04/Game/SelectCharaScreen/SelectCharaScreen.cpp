@@ -1,5 +1,6 @@
 #include "SelectCharaScreen.h"
 #include "../Practice/Practice.h"
+#include "../Stage/Stage.h"
 
 namespace th5w {
 namespace {
@@ -77,6 +78,8 @@ void CSelectCharaScreen::Initialize()
     }
     m_chara = CharaAvailable(0) ? 0 : 1;
     m_lastKey = op::MenuKeys();
+    for (int i=0;i<CStage::localPlayers;++i)
+        m_choices[i]={m_chara,ShotAvailable(m_chara,0)?0:1,i?CStage::localInput[i]:m_lastKey,false};
 }
 
 bool CSelectCharaScreen::ShotAvailable(int chara, int shot) const
@@ -113,9 +116,65 @@ int CSelectCharaScreen::Step()
         m_flash = (std::max)(0, m_flash - 6); // palette_white_in(1)
 
     } else {
-        ParseKey(pressed);
+        if (CStage::localPlayers>1) StepCoop(held);
+        else ParseKey(pressed);
     }
     return 0;
+}
+
+void CSelectCharaScreen::StepCoop(unsigned short held)
+{
+    bool ready=true;
+    for (int i=0;i<CStage::localPlayers;++i) {
+        auto& c=m_choices[i];
+        const auto input=i?CStage::localInput[i]:held;
+        const unsigned short key=input & ~c.held;
+        c.held=input;
+        if (!i && op::Cancel(key)) {
+            m_quitCode=SELECTCHARASCREEN_END_BACK;
+            return;
+        }
+        if (op::Input::XKey(key)) {
+            c.ready=false;
+        } else if (!c.ready) {
+            if ((key&12) && CharaAvailable(1-c.role)) {
+                c.role=1-c.role;
+                if (!ShotAvailable(c.role,c.shot)) c.shot=1-c.shot;
+                op::Sound(1);
+            }
+            if ((key&3) && ShotAvailable(c.role,1-c.shot)) {
+                c.shot=1-c.shot;
+                op::Sound(1);
+            }
+            if (op::Confirm(key)) {
+                c.ready=true;
+                op::Sound(11);
+            }
+        }
+        ready &= c.ready;
+    }
+    if (!ready) return;
+    m_chara=m_choices[0].role;
+    m_shot=m_choices[0].shot;
+    for (int i=1;i<CStage::localPlayers;++i)
+        CGame::GVar().coopStyle[i]=2*m_choices[i].role+m_choices[i].shot;
+    StartGame();
+}
+
+void CSelectCharaScreen::StartGame()
+{
+    auto& g=CGame::GVar();
+    g.m_playChara=m_chara;
+    g.m_playShotType=m_shot;
+    m_flash=m_syncDelay=0;
+    if (g.m_bPracticeMode) {
+        m_practiceSetup=true;
+        m_practiceAge=0;
+        practice::OpenSetup(0);
+        return;
+    }
+    g.OnBeginGame();
+    m_quitCode=SELECTCHARASCREEN_END_SELECTED_CHARA;
 }
 
 void CSelectCharaScreen::ParseKey(unsigned short key)
@@ -152,21 +211,7 @@ void CSelectCharaScreen::ParseKey(unsigned short key)
         }
         if (op::Confirm(key) && ShotAvailable(m_chara, m_shot)) {
             op::Sound(11);
-            auto& g = CGame::GVar();
-            g.m_playChara = m_chara;
-            g.m_playShotType = m_shot;
-            if (g.m_bPracticeMode) {
-                m_practiceSetup = true;
-                m_practiceAge = 0;
-                practice::OpenSetup(0);
-                m_flash = 0;
-                m_syncDelay = 0;
-                return;
-            }
-            g.OnBeginGame(); // Also applies the native Extra credit of 3 lives / 2 bombs.
-            m_flash = 0;
-            m_syncDelay = 0;
-            m_quitCode = SELECTCHARASCREEN_END_SELECTED_CHARA;
+            StartGame();
             return;
         }
         if (op::Cancel(key)) {
@@ -200,7 +245,21 @@ void CSelectCharaScreen::DrawCharacters()
         "\x20\x20\x20\x20\x20\x8d\x55\x8c\x82\x97\xcd\x8f\x64\x8e\x8b\x8c\x5e\x20\x20\x20\x20\x20\x20"
     };
     for (int i = 0; i < 2; ++i) {
-        const bool raised = i == m_chara;
+        bool raised = i == m_chara;
+        if (CStage::localPlayers>1) {
+            constexpr float ink[][3]={{1,.4f,.5f},{.4f,.8f,1},{.4f,1,.5f}};
+            raised=false;
+            for (int p=0;p<CStage::localPlayers;++p) {
+                const auto& c=m_choices[p];
+                if (c.role!=i) continue;
+                raised=true;
+                const int x=168+i*288+(2*p+1-CStage::localPlayers)*40;
+                RoundedBox(x-34,10,68,24,m_palette,BoxColor);
+                const auto color=ink[p];
+                locale::Print("P"+std::to_string(p+1)+(c.shot?" B":" A"),x-16,op::ScreenY(14),color[0],color[1],color[2]);
+                if (c.ready) op::Box(x-25,31,50,2,m_palette,Selected);
+            }
+        }
         DrawPortrait(i, 48 + i * 288 - (raised ? 8 : 0), raised ? 44 : 52, raised);
         const int x = 80 + i * 288;
         TitleBox(x, 312, 193, 65, m_palette);
@@ -250,7 +309,7 @@ void CSelectCharaScreen::Draw()
     glEnable(GL_SCISSOR_TEST);
     glScissor(0, 40, 640, 400);
     m_background->Draw(0, op::ScreenY(0));
-    if (m_chooseShot) DrawShots();
+    if (m_chooseShot || m_practiceSetup) DrawShots();
     else DrawCharacters();
     if (m_practiceSetup && !m_quitCode) {
         const int action = practice::DrawSetup(m_practiceAge);
@@ -260,6 +319,7 @@ void CSelectCharaScreen::Draw()
             m_quitCode = SELECTCHARASCREEN_END_SELECTED_CHARA;
         } else if (action == 2) {
             m_practiceSetup = false;
+            for (auto& c:m_choices) c.ready=false;
         }
     }
     CCommonFunctionGraphic::ScreenFade(float(m_flash ? 100 + m_flash : m_fade));

@@ -73,7 +73,9 @@ void CStage::DrawCoopHud() {
         const int y=128+i*36;
         const auto ink=colors[i];
         Print(left,y,"P"+to_string(i+1),ink,false);
-        m_pStageRes->SeatImage(i,CGame::GVar().m_playChara ? 34 : 28)->Draw(left+20,y);
+        const int style=Player(i)->Style();
+        m_pStageRes->SeatImage(i,style/2 ? 34 : 28)->Draw(left+20,y);
+        Print(left+38,y+2,style%2?"B":"A",ink);
 
         if(!Alive(i)) {
             Print(488,y,"GHOST",muted,false);
