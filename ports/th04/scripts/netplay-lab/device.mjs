@@ -84,7 +84,7 @@ try{
     if(!m._th05_initialize())throw Error('TH04 初始化失败');
     m._th04_local_players(3);m._th04_view(seat,0);m._th04_coop_rules(2,3,0);
     if(!m._th04_launch_room(1,17904,0,2,1))throw Error('TH04 预览失败');
-    for(let n=0;n<355;n++)m._th05_tick(0);
+    for(let n=0;n<211;n++)m._th05_tick(0);
     tick(m,[0,0,0]);m._th05_present();
     send('ready');
 }catch(e){fail(e);}

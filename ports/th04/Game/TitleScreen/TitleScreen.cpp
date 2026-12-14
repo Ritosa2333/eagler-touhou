@@ -7,7 +7,7 @@ namespace th5w {
 namespace {
 enum MainRow { MainGame, Extra, Practice, Replay, HighScore, MusicRoom, Option, About, Quit, MainCount };
 enum OptionRow { PageTitle, Rank, Lives, Bombs, BGM, SE, Speed, Language, PlayerPoint,
-                 Hitboxes, Smooth, Effects, Aspect, MusicVolume, EffectVolume, Reset, LeaveOptions };
+                 Hitboxes, Smooth, Effects, Aspect, StageIntro, MusicVolume, EffectVolume, Reset, LeaveOptions };
 struct OptionPage {
     const char* name;
     std::vector<OptionRow> rows;
@@ -18,14 +18,15 @@ const OptionPage Pages[] = {
 #ifdef __EMSCRIPTEN__
                  Aspect,
 #endif
-                 Reset, LeaveOptions}},
+                 StageIntro, Reset, LeaveOptions}},
     {u8"\u58f0\u97f3", {PageTitle, BGM, SE, MusicVolume, EffectVolume, Reset, LeaveOptions}},
 };
-int OptionY(int row, OptionRow item)
+int OptionY(int row, const OptionPage& page)
 {
+    const auto item = page.rows[row];
     if (item == Reset) return 298;
     if (item == LeaveOptions) return 318;
-    return 168 + row * 20;
+    return 168 + row * (page.rows.size() > 8 ? 18 : 20);
 }
 constexpr int Inactive = 1, Active = 8, Locked = 12, Description = 15;
 constexpr int PaletteFadeFrames = 15 + 63; // 15 color-0 frames, then 63 color frames.
@@ -383,6 +384,7 @@ void CTitleScreen::ChangeOption(int delta, bool confirm)
     case PlayerPoint: o.playerPoint = !o.playerPoint; break;
     case Hitboxes: Cycle(o.hitboxes, delta, ExtraOptions::HitboxesOff, ExtraOptions::HitboxesAll); break;
     case Smooth: o.smoothMotion = !o.smoothMotion; break;
+    case StageIntro: o.stageIntro = !o.stageIntro; break;
     case Aspect: Cycle(o.aspect, delta, 0, 3); o.ApplyAspect(); break;
     case Effects: o.reduceFlashes = !o.reduceFlashes; break;
     case MusicVolume: o.musicVolume = std::clamp(o.musicVolume + 5 * delta, 0, 100); CPMDPlayer::SetVolume(100); break;
@@ -403,6 +405,7 @@ void CTitleScreen::ChangeOption(int delta, bool confirm)
             break;
         case 1:
             o.playerPoint = o.smoothMotion = o.reduceFlashes = true;
+            o.stageIntro = false;
             o.hitboxes = ExtraOptions::HitboxesOff;
             o.aspect = 0;
             o.ApplyAspect();
@@ -441,7 +444,7 @@ void CTitleScreen::DrawOptionMenu()
         const auto item = page.rows[row];
         const bool selected = row == m_optionCursor;
         const int color = selected ? Active : Inactive;
-        const int y = OptionY(row, item);
+        const int y = OptionY(row, page);
         int description = -1;
         bool centered = item==PageTitle;
         const auto localized = [&](const std::string& text, int center) {
@@ -483,6 +486,7 @@ void CTitleScreen::DrawOptionMenu()
             break;
         }
         case Smooth: setting(Text(u8"\u5e73\u6ed1"),toggle(o.smoothMotion)); break;
+        case StageIntro: setting(Text(u8"\u5173\u5361\u5f00\u573a"),toggle(o.stageIntro)); break;
         case Effects: setting(Text(u8"\u95ea\u70c1"),Text(o.reduceFlashes ? u8"\u51cf\u5f31" : u8"\u6b63\u5e38")); break;
         case Aspect: {
             const char* modes[]={"16:10","4:3","16:9",Text(u8"\u94fa\u6ee1")};
@@ -513,7 +517,9 @@ void CTitleScreen::DrawOptionMenu()
         const int y = int(mouse.y) - 40;
 #endif
         for (int row = 0; row < int(page.rows.size()); ++row) {
-            if (Bounds{250, OptionY(row, page.rows[row]) - 2, 144, 20}.contains(mouse.x, float(y))) {
+            const int top = OptionY(row, page);
+            const int height = row+1 < int(page.rows.size()) ? std::min(20,OptionY(row+1,page)-top) : 20;
+            if (Bounds{250, top - 2, 144, height}.contains(mouse.x, float(y))) {
                 m_optionCursor = row;
                 ChangeOption(mouse.x < 320 ? -1 : 1, true);
                 break;

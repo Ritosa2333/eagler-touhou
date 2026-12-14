@@ -114,7 +114,7 @@ export async function joinRoom({m,options,input,emit,fail,exit}){
     const transport=createManagedTransport(options,roles,fail,'TH04');
     const status=globalThis.__th04PeerTransport=transport.status;
     const url=new URL(options.netplayUrl);
-    const identity=['th04/4',...['room','run','runtimeGeneration'].map(k=>url.searchParams.get(k)),rules];
+    const identity=['th04/5',...['room','run','runtimeGeneration'].map(k=>url.searchParams.get(k)),rules];
     let checkedFrame=0,ended=false;
     const tape={get length(){return rows.length;},slice:(a,b)=>rows.slice(a,b),get end(){return ended;}};
     const publisher=seat===0?createPc98SpectatorPublisher(header,tape,()=>status.relay,fail):null;

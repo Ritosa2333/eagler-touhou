@@ -20,6 +20,7 @@ struct ExtraOptions {
 	int musicVolume = 100;
 	int effectVolume = 100;
 	int aspect = 0;
+	bool stageIntro = false;
 	void ApplyAspect() const;
 };
 

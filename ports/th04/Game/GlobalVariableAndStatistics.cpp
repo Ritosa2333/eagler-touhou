@@ -198,6 +198,7 @@ void CGlobalVariableAndStatistics::LoadConfig()
 		             options[12]!=0, options[13], options[14]};
 		const int aspect = fgetc(fp);
 		if (aspect >= 0 && aspect < 4) m_options.aspect = aspect;
+		m_options.stageIntro = fgetc(fp) == 1;
 	}
 	fclose(fp);
 }
@@ -273,7 +274,8 @@ bool CGlobalVariableAndStatistics::SaveConfig()
 	const auto& o = m_options;
 	const unsigned char options[] = {
 		static_cast<unsigned char>(o.language), o.playerPoint, static_cast<unsigned char>(o.hitboxes), o.smoothMotion, o.reduceFlashes,
-		static_cast<unsigned char>(o.musicVolume), static_cast<unsigned char>(o.effectVolume), static_cast<unsigned char>(o.aspect)
+		static_cast<unsigned char>(o.musicVolume), static_cast<unsigned char>(o.effectVolume), static_cast<unsigned char>(o.aspect),
+		o.stageIntro
 	};
 	append(options, sizeof(options));
 	return AtomicWriteBytes(TH05_SAVE("th04_game.cfg"), buf.data(), buf.size());
