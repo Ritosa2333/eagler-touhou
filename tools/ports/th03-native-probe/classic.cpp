@@ -15,6 +15,7 @@
 #include "th03/eagler_match_ui.hpp"
 #include "th03/eagler_options.hpp"
 #include "th03/eagler_visual.hpp"
+#include "th03/room_selection.hpp"
 #include "th03/app/new_classic/persistence/new_classic_settings_store.hpp"
 #include "th03/formats/v14.hpp"
 
@@ -120,6 +121,7 @@ void th03_classic_external_music(int enabled) { music_external = enabled != 0; }
 void th03_classic_story_language(int language) { story_language = language; }
 EMSCRIPTEN_KEEPALIVE void th03_classic_room_preview(int enabled) { th03::eagler_options::room_preview = enabled != 0; }
 int th03_classic_create_mode(bool versus) {
+	th03::room_selection::active = false;
 	if(versus) th03::eagler_options::room_preview = false;
 	th03::peer_poses::select(-1);
 	hosts = {};
@@ -189,6 +191,12 @@ int th03_classic_create() { return th03_classic_create_mode(false); }
 int th03_classic_create_versus() { return th03_classic_create_mode(true); }
 void th03_classic_room_seed(unsigned seed) { th03_room_seed = seed; }
 int th03_classic_room_rank(int rank) { if(rank < 0 || rank > 3) return 0; th03_room_rank = rank; return 1; }
+EMSCRIPTEN_KEEPALIVE void th03_classic_selection(int seat, int character, int locked, int alternate, int hidden, int x, int y, int done) {
+	using namespace th03::room_selection;
+	active = true;
+	ready = done != 0;
+	seats[seat] = {static_cast<std::uint8_t>(character), locked != 0, alternate != 0, hidden != 0, x, y};
+}
 int th03_classic_step_pair(std::uint16_t input, std::uint16_t second, std::uint16_t system, std::uint8_t charge) {
 	if(!runner || !audio) return -1;
 	frame_command_count = 0;
@@ -207,6 +215,7 @@ int th03_classic_step_pair(std::uint16_t input, std::uint16_t second, std::uint1
 	if(th03_charge_overflow) return -32;
 	if(!result) return -100 - static_cast<int>(result.error().code);
 	scene = static_cast<int>(result->pixel_oracle_identity.scene);
+	if(scene != 3) th03::room_selection::active = false;
 	// Historical draws rebuild compositing data, but only a new live tick
 	// restarts the interpolation clock. A rejected prediction never does.
 	if(!replaying_visual && previous_publication != th03::eagler_visual::publication &&

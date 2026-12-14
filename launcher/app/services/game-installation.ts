@@ -76,7 +76,8 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     const languageOptions = editions ? Object.keys(editions).map(id => ({id, title:th128Languages[id as keyof typeof th128Languages]})) : hosted?.languageOptions;
     const publishedEditions = game === 'th128' ? published?.descriptor.components.language?.entries : undefined;
     const languages = await Promise.all(buildLanguageCatalog({languageOptions, offlineEntries:publishedEditions, legacyLanguages:hosted?.languages,
-      generation:current, translate:t,priority:languagePriority}).filter(entry=>entry.id!=='ja').map(async entry=>{
+      generation:current, translate:t,priority:languagePriority}).filter(entry=>entry.id!=='ja' &&
+        !(game==='th03' && hosted?.languageOptions?.some(row=>row.id===entry.id && row.pack===null))).map(async entry=>{
         const source=resolveLanguagePackSource(entry,baseUrl);
         const cached=source && source.packageLocal!==true && languageCache
           ? await languageCache.match(languagePackCacheKey(game,entry.id,source.sha256,baseUrl)).catch(()=>null) : null;
@@ -322,6 +323,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
       }
     }
     for (const language of languages??[]) {
+      if (game==='th03' && host?.languageOptions?.some(row=>row.id===language && row.pack===null)) continue;
       if (game==='th128' && generation.descriptor.components.language?.entries?.some(entry=>entry.id===language && generation.files[entry.file]?.objectId)) continue;
       const entry=catalog.find(entry=>entry.id===language);
       if (!entry?.pack && !entry?.packageObjectId) throw Error(t('installResources.languageMissing',{language}));

@@ -177,6 +177,8 @@ export function gameRuntimeOptions(input: GamePreparationInput, language: string
     ...(game === 'th02' ? {th02RapidFire: options.th02RapidFire} : {}),
     ...(game === 'th03' && isMultiplayer ? {th03RapidFire: options.th03RapidFire} : {}),
     ...(game === 'th03' && isMultiplayer ? {th03PauseLocale: settings.context.uiLocale} : {}),
+    ...(game === 'th03' && isMultiplayer && host?.shared.unicodeFont
+      ? {th03RoomFont: new URL(host.shared.unicodeFont, input.baseUrl).href} : {}),
     touchEnabled: options.touchEnabled, touchMovementMode: options.touchMovementMode, touchSensitivity: options.touchSensitivity,
     touchFocusMode: options.touchFocusMode, doubleTapBombEnabled: options.doubleTapBombEnabled,
     ...(game !== 'th128' ? {alwaysHitbox: options.alwaysHitbox} : {}),

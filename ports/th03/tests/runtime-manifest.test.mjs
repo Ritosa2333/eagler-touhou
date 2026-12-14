@@ -51,7 +51,7 @@ test('TH03 Runtime rebundles all executable dependencies without changing instal
   await assert.rejects(readFile(join(build,'old-runtime.mjs')),{code:'ENOENT'});
   const {inputs}=JSON.parse((await run('--print-inputs')).stdout);
   const names=updated.files.map(({path})=>path);
-  for(const name of ['native-frame-clock.mjs','native-room-start.mjs','native-confirmed-audio.mjs',
+  for(const name of ['native-room-selection.mjs','native-frame-clock.mjs','native-room-start.mjs','native-confirmed-audio.mjs',
    'story-languages.mjs','bgm/akyu/manifest.json','pc98-local-spectator.mjs']){
    assert(names.includes(name),name);
    assert(Object.keys(inputs).some(path=>path.endsWith('/'+name)),name);

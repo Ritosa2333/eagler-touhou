@@ -29,6 +29,48 @@ replace('include/th03/app/classic/persistence/classic_config.hpp',
 apply_ui_text(root, replace)
 apply_match_text(root, replace)
 
+# Room selection keeps the native curves, CDG portraits, stats and cursors.
+# The web driver supplies the two seats on confirmed ticks only.
+copyfile(Path(__file__).with_name('room-selection.hpp'), root / 'include/th03/room_selection.hpp')
+selection = 'src/app/classic/op/classic_op_selection.cpp'
+replace(selection, 'namespace th03::app {', '#include "th03/room_selection.hpp"\nnamespace th03::app {')
+replace(selection, 'const auto left = static_cast<std::int32_t>((player == 0U) ? 240 : 368);',
+        'const auto left = room_selection::active ? room_selection::seats[player].x : ((player == 0U) ? 240 : 368);')
+replace(selection, 'const auto top = static_cast<std::int32_t>(128 + (selection_[player] * 20U));',
+        'const auto top = room_selection::active ? room_selection::seats[player].y : static_cast<int>(128 + selection_[player] * 20);')
+replace(selection, 'bool ClassicOpCharacterSelection::draw_portrait(std::size_t player) noexcept\n{',
+        'bool ClassicOpCharacterSelection::draw_portrait(std::size_t player) noexcept\n{\n'
+        '    if(room_selection::active && room_selection::seats[player].hide_portrait) return true;')
+replace(selection, 'return draw_names() && draw_extra(0U)', 'return (room_selection::active || draw_names()) && draw_extra(0U)')
+replace(selection, 'case ClassicOpSelectionPhase::draw_and_input:\n\t\tif(!draw_frame()) {',
+        '''case ClassicOpSelectionPhase::draw_and_input:
+        if(room_selection::active) {
+            for(std::size_t i = 0; i < 2; ++i) {
+                const auto &seat = room_selection::seats[i];
+                selection_[i] = seat.character;
+                confirmed_[i] = seat.locked;
+                palette_[i] = seat.alternate ? MainPaletteVariant::second : MainPaletteVariant::first;
+                if(room_selection::ready)
+                    resident_.paletted_character[i] = static_cast<std::int8_t>(paletted_value(selection_[i], palette_[i]));
+            }
+        }
+        if(!draw_frame()) {''')
+replace(selection, 'sampled_input_ = input;\n\t\tresume_point_ = ResumePoint::after_players;',
+        '''if(room_selection::active) {
+            if(room_selection::ready) {
+                if(!finish_selected()) return std::unexpected(selection_error(ClassicOpSelectionErrorCode::draw_failed));
+            } else {
+                frame_wait_remaining_ = 1U;
+                phase_ = ClassicOpSelectionPhase::frame_wait;
+            }
+            return tick(ClassicOpSelectionBoundary::input_poll, true, true, false, resident_changed_this_advance_);
+        }
+        sampled_input_ = input;
+        resume_point_ = ResumePoint::after_players;''')
+replace(selection, 'if(confirmed_[0U] && confirmed_[1U]) {\n\t\t++fade_counter_;',
+        'if(!room_selection::active && confirmed_[0U] && confirmed_[1U]) {\n\t\t++fade_counter_;')
+replace(selection, 'if(delay_elapsed_ >= target) {', 'if(room_selection::active || delay_elapsed_ >= target) {')
+
 # PODD.CFG v9 uses the formerly reserved high nibble at byte 19 for Chinese.
 # Keep v8 output for the upstream languages and leave YUME.CFG unchanged.
 settings_codec = 'src/app/new_classic/persistence/new_classic_settings.cpp'
