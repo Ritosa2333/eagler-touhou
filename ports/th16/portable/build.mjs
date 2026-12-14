@@ -1,7 +1,7 @@
 // th16 网页运行时构建：C++ / SDL3 / Emscripten（GLES 3.0 ↔ WebGL2；对齐 ports/th13 构建约定）。
 // 用法：EMSDK=/path/to/emsdk node portable/build.mjs [--print-inputs]
 import {sourceObjectPath} from '../../../tools/build/source-object.mjs';
-import {printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../tools/build/runtime-inputs.mjs';
+import {printingRuntimeInputs, printRuntimeInputs, headerInputs, addCompiledInputs} from '../../../tools/build/runtime-inputs.mjs';
 import {compilerArguments} from '../../../tools/build/compiler-arguments.mjs';
 import {spawn, spawnSync} from 'node:child_process';
 import {readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync, unlinkSync, statSync} from 'node:fs';
@@ -66,6 +66,7 @@ const allHeaders = [
   resolve(sharedRoot, 'include/eagler/input/BrowserGamepad.hpp'),
   resolve(sharedRoot, 'browser/browser-gamepad-input.hpp'),
 ];
+addCompiledInputs(allHeaders, sources.map(p => resolve(root, p)), flags, resolve(workspace,'../..'));
 await printRuntimeInputs({workspace, root, sources: sources.map(p => resolve(root, p)), headers: allHeaders, flags});
 const version = spawnSync(python, [emcc, '--version'], {cwd: root, env, encoding: 'utf8'});
 checkProcess(version);
