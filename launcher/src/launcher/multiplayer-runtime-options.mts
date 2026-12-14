@@ -254,7 +254,7 @@ export function buildMultiplayerRuntimeOptions(
     ...(roomProduct === 'th09mp' ? {netplayDisableLocalChargePriority:input.disableLocalChargePriority!==false} : {}),
     ...(roomProduct === 'th01mp' ? {netplayBallCount:input.ballCount ?? 2} : {}),
     ...(roomProduct === 'th03mp' ? {netplayDisableFocus:input.disableFocus!==false,netplayShowHitboxes:input.showHitboxes===true} : roomProduct === 'th02mp' ? {netplayDisableFocus:input.disableFocus===true,netplayRapidFire:input.rapidFire!==false} : {}),
-    ...(roomProduct === 'th02mp' && input.disableCheatMovement ? {netplayDisableCheatMovement:true} : {}),
+    ...(isPc98StockProduct(roomProduct) && input.disableCheatMovement ? {netplayDisableCheatMovement:true} : {}),
     netplayUrl: url.href,
     netplayPlayer: player,
     netplayPlayerCount: playerCount,

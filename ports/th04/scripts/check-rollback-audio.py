@@ -1,0 +1,77 @@
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+from playwright.sync_api import sync_playwright
+
+# Run after package-managed.mjs. Compare the native game's audio commands,
+# including frame and order, with and without a late second player's Bomb.
+root = Path(__file__).resolve().parents[1]
+class RuntimeHandler(SimpleHTTPRequestHandler):
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map,
+                      '.mjs': 'text/javascript', '.js': 'text/javascript', '.wasm': 'application/wasm'}
+
+
+handler = partial(RuntimeHandler, directory=root)
+with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright() as pw:
+    Thread(target=server.serve_forever, daemon=True).start()
+    browser = pw.chromium.launch(channel='chrome', args=['--enable-unsafe-swiftshader'])
+    page = browser.new_page()
+    page.goto(f'http://127.0.0.1:{server.server_port}/build-eagler/')
+    result = page.evaluate("""async()=>{
+        const {default:factory}=await import('./th04.mjs');
+        const {fontCells}=await import('./font-cells.mjs');
+        const {installAssets,decodeContent}=await import('./data.mjs');
+        const {start,roomTick,predictedWorld}=await import('./managed-room.mjs');
+        const assets=await decodeContent(await (await fetch('../content/th04.data')).arrayBuffer());
+        async function run(rollback){
+            const events=[];
+            let at=-1;
+            const audio={measure:()=>-1,akyuAvailable:false};
+            for(const method of ['bank','song','select','action','sound','focus'])
+                audio[method]=(...args)=>events.push([at,method,...args]);
+            const canvas=document.createElement('canvas');
+            canvas.id='canvas';
+            document.body.replaceChildren(canvas);
+            canvas.width=640;canvas.height=400;
+            const m=await factory({canvas,eaglerAudio:audio,eaglerError:message=>{throw Error(message);}});
+            m.eaglerFontCells=await fontCells();
+            m.FS.mkdirTree('/savesth04/replay');
+            installAssets(m,assets);
+            if(!m._th05_initialize())throw Error('init');
+            start(m,[3,1,2,3,0,17904,0,2,1],0);
+            events.length=0;
+            const world=predictedWorld(m,12,3,0,()=>1);
+            const row=i=>[32,i===257?16:0,0];
+            for(let base=0;base<440;base+=10){
+                if(!rollback){
+                    for(at=base;at<base+10;at++)roomTick(m,row(at),false);
+                    continue;
+                }
+                const before=events.length;
+                for(let i=base;i<base+10;i++)
+                    world.step(i,i===197?[32,16,0]:i===257?[32,0,0]:row(i),true,i%2===0);
+                if(events.length!==before)throw Error('speculative audio');
+                for(at=base;at<base+7;at++)world.confirm(at);
+                const prefix=events.length;
+                world.restore(base+7);
+                for(let i=base+7;i<base+10;i++)world.step(i,row(i),false,false);
+                if(events.length!==prefix)throw Error('audio during restore');
+                for(;at<base+10;at++)world.confirm(at);
+            }
+            const bombs=m._th04_local_state(1,3);
+            m._th05_shutdown();
+            return {events,bombs};
+        }
+        const exact=await run(false),corrected=await run(true);
+        if(JSON.stringify(exact)!==JSON.stringify(corrected)){
+            const i=exact.events.findIndex((e,i)=>JSON.stringify(e)!==JSON.stringify(corrected.events[i]));
+            throw Error(JSON.stringify([i,exact.events[i],corrected.events[i],exact.bombs,corrected.bombs]).slice(0,300));
+        }
+        if(exact.bombs!==2||!exact.events.some(e=>e[1]==='sound'))throw Error('no Bomb or sound');
+        return {frames:440,restores:44,bombs:exact.bombs,events:exact.events.length,
+            types:[...new Set(exact.events.map(e=>e[1]))]};
+    }""")
+    print(result)
+    browser.close()
+    server.shutdown()

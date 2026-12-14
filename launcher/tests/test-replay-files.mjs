@@ -49,7 +49,7 @@ test("TH128 preserves named user Replays independently of numbered slots", () =>
 });
 
 test("replay files", async () => {
-assert.equal(replayImportAccept, ".zip,.rpy,.rpyx,.th01r,.th03r,.th04r,.trpy,.rep");
+assert.equal(replayImportAccept, ".zip,.rpy,.rpyx,.th01r,.th03r,.trpy,.rep");
 assert.equal(isReplayFilePath("replay/replay000.rep"), true);
 assert.equal(isValidReplayName("th075", "replay000.rep"), true);
 assert.equal(isValidReplayName("th075", "../replay000.rep"), false);
@@ -62,6 +62,9 @@ assert.equal(isReplayFilePath("replay/th7_ud00af.rpyx"), true);
 assert.equal(isReplayFilePath("replay/th6_01.rpy.thprac.json"), false);
 assert.equal(isReplayFilePath("other/th6_01.rpy"), false);
 
+assert.equal(isValidReplayName("th04", "replay00.rpy"), true);
+assert.equal(isValidReplayName("th04", "replay99.rpy"), true);
+assert.equal(isValidReplayName("th04", "th04mp_ud0000.rpy"), false);
 assert.equal(isValidReplayName("th05", "replay00.rpy"), true);
 assert.equal(isValidReplayName("th05", "REPLAY99.RPY"), true);
 assert.equal(isValidReplayName("th05", "replay100.rpy"), false);

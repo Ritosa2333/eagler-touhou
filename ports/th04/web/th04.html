@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>東方幻想郷 · TH04</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111119;color:#f8f0df;font:15px/1.65 system-ui,"Microsoft Yahei",sans-serif}
+main{max-width:920px;margin:auto;padding:18px}header,nav{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between}h1{font:500 30px serif;letter-spacing:.12em;margin:0}small,label,footer{color:#c7bdca}
+#screen{position:relative;display:grid;place-items:center;background:#030307;height:clamp(320px,73vh,960px);margin:16px 0;overflow:hidden;container-type:size}
+canvas{position:absolute;width:min(100cqw,160cqh);height:auto;aspect-ratio:8/5;image-rendering:pixelated;outline:0;touch-action:none}
+canvas[data-aspect=classic]{width:min(100cqw,133.333333cqh);aspect-ratio:4/3}
+canvas[data-aspect=wide]{width:min(100cqw,177.777778cqh);aspect-ratio:16/9}
+canvas[data-aspect=fill]{width:100%;height:100%}
+#panel{position:relative;padding:32px;text-align:center;max-width:96%;border:1px dashed #82636d;background:#1d1923}
+#panel.drag{border-color:#ffc782}button,select,.file{font:inherit;color:inherit;padding:6px 14px;background:#342c39;border:1px solid #68505e;border-radius:5px;cursor:pointer}
+button:hover,.file:hover{border-color:#fac088}button:disabled{opacity:.5;cursor:default}#start{background:#a92e47;border-color:#d35263}
+#status{color:#ffcc97;min-height:25px;margin:10px 0;overflow-wrap:anywhere}footer{font-size:13px} [hidden]{display:none!important}
+</style>
+<main>
+<header><h1>東方幻想郷</h1><small>TH04　/　WebGL + OPNA</small></header>
+<section id="screen">
+<canvas width="640" height="400" tabindex="0" id="canvas"></canvas>
+<div id="panel">
+<strong>选择或拖入原版游戏文件</strong>
+<p id="assets">東方幻想.郷　·　幻想郷ED.DAT</p>
+<p><small>可选 MIKO.CFG、GENSOU.SCR。文件只保存在本机浏览器。</small></p>
+<label class="file">选择文件<input hidden type="file" multiple id="files"></label>
+<button id="start" disabled>启动游戏</button>
+<button id="reset">清除资源缓存</button>
+</div></section>
+<nav id="controls" hidden>
+<button id="save">保存进度</button><button id="record">保存回放</button>
+<label class="file">导入回放<input hidden type="file" id="import" accept=".rpy"></label>
+<select aria-label="回放" id="replays"></select><button id="play">播放</button><button id="download">导出</button>
+<button id="full">全屏</button>
+</nav>
+<div role="status" id="status"></div>
+<footer>方向键移动　Z 确认 / 射击　X 炸弹　Shift 低速　Esc 暂停 / 返回　Practice 练习　R 回放　F1–F7 / U 辅助　F12 高级选项<br>刷新后可直接启动。更换资源请刷新后重新选择，清除资源缓存不会删除成绩与回放。</footer>
+</main>
+<script type="module" src="./shell.mjs"></script>
+</html>

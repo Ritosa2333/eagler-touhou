@@ -1,0 +1,340 @@
+# TH04 移植续审 · Windows 宿主、适配层与音频
+
+2026-12-12。对象：touhou_eagler/th04-port 修复副本，沿用上轮 WIN-01 编号。本轮按 Windows CMake 实际编译路径审查 desktop/ 四个实现文件、portable/ 六个实现文件；沿调用补查练习 UI、存档、成绩榜。被 CMake 排除的旧 Win32/DirectInput/DirectSound 实现不算 Windows 当前入口。附录是 ctags 识别的 304 个具名定义的位置索引；不是 304 个动态测试，也不包括匿名回调或全部头文件内联定义。仅新增报告，不改实现。
+
+## 发现
+
+| 编号 | 结论与证据 | 建议验收 |
+|---|---|---|
+| WIN-02 · 高 · 结局预览写入通关进度 | **Windows 实测。** run_desktop 将阶段 7 送入 th04_launch_stage，合成高分后调用 OnClear 并 SaveConfig；Extra 预览还进入允许登记的排行初始化。用两个独立的空临时目录对照，普通 2 帧启动的存档 20 个通关字节全零，阶段 7 好结局预览同样只跑 2 帧，就把第 2 个字节从 00 写成 01。退出码均为 0。只验证了好结局写进度；Extra 预览写入排行的风险是静态路径，未替用户录入。位置：portable/Game.cpp:192–228；Game/GlobalVariableAndStatistics.cpp:190–207,254–265；Game/HighScoreScreen/HighScoreScreen.cpp:48–83,105–118。 | 预览会话明确禁用成绩、通关、练习解锁持久化。正常、坏结局、Extra 预览前后逐字节比较存档；普通通关仍可保存。不要只屏蔽退出时写盘，入口已经会写。 |
+| WIN-03 · 高 · 截图请求失败但 CLI 仍成功 | **Windows 实测。** 2 帧正常任务，第 1 帧截图存在且返回 0；第 3 帧的未执行截图没有文件但仍返回 0；让目标父路径为普通文件，第 1 帧实际报写入错误，仍返回 0。watch 分支甚至不检查写图返回值。write_rgba_png 也不检查 fclose。位置：desktop/desktop_host.cpp:624–684,872–921,969–996。 | 跟踪每项请求是否实际产出，区分主动取消和失败。写/关闭失败并入退出码；请求帧超出执行范围要明确报错。 |
+| WIN-04 · 中 · 当前目录优先于显式资源目录 | **Windows 实测。** 指定同一份有效 --assets，干净目录正常启动；临时当前目录加一个无效同名 ED/OP DAT 后初始化失败，未退回显式指定的有效目录。位置：desktop/desktop_host.cpp:168–182,458–467,1011–1037；portable/Game.cpp:33–54。 | 把显式 --assets 与自动探测分开：显式目录应为相对资源名的首选；当选择路径存在但不可用时，错误输出应显示实际尝试路径。 |
+| WIN-05 · 中 · 存档无法写入时无提示 | **Windows 实测。** 临时目录中把 th04_game.cfg 和 th04_score.dat 两个目标名分别设为目录，正常退出仍为 0，且没有保存失败日志。SaveConfig / SaveHighScore 打不开就静默返回，直接用 wb 重写且不检查 fwrite/fclose；练习 INI 写入也是逐键改写。测试只证明打不开时的结果，未模拟磁盘写满或断电。位置：Game/GlobalVariableAndStatistics.cpp:190–207,417–433；portable/Game.cpp:85,107–108；portable/Platform.cpp:161–164。 | 保存结果可观察；完整内容先写同目录临时文件，校验写入与关闭，再替换旧档。保留练习设置、旧 1500 字节成绩格式及扩展星标的读取兼容。 |
+| WIN-06 · 中 · SDL 没有把鼠标事件送给练习菜单 | **静态确认接线缺失。** F12 高级菜单有 ImGui Checkbox、DragInt 和 Button；Windows 游戏循环处理键盘与焦点，却没消费鼠标移动、按下、松开。th05_mouse 仅在该宿主声明，未调用；构建实际使用 portable UI，不经原 Win32 ImGui 后端。键盘快捷键是另一条路径，不表示所有选项可鼠标操作。位置：desktop/desktop_host.cpp:39,929–955；portable/Game.cpp:106；Game/Practice/Practice.cpp:95–107；Game/Practice/PracticeAdvanced.cpp:95–105,145–199。 | 在 1× 和高 DPI 下点击练习菜单复选框。SDL 事件坐标需通过当前实际信箱视口映射到 640×480，窗口黑边不能误点；失焦松开鼠标。没有进行现场点击。 |
+| WIN-07 · 低 · F11 自动重复且全屏状态不随失败回滚 | **静态。** 交互、watch、live mirror 的 F11 入口没有检查 repeat，持续按键可反复切换。ToggleFullscreen 先翻转本地 g_fullscreen，再调用 SDL；失败返回值丢弃，导致下一次目标可能与窗口实际状态相反。位置：desktop/desktop_host.cpp:275–279,734–738,779–783,934–942。 | 长按一个 F11 只触发一次；模拟失败时下一次操作仍以窗口实际状态为准。未做系统窗口实测。 |
+| WIN-08 · 低 · OpenGL 加载只确认少数入口，错误又被伪装成缺素材 | **静态。** DesktopGl::Load 只校验 6 个指针，却在 Initialize / Flush 等调用更多必需入口；某个未检查的入口为空时无法优雅退回。着色器链接失败也不打印具体日志。CGame::Initialize 的多个失败原因最后都会被 Windows 对话框写成“缺少游戏资源”。位置：portable/Graphics.cpp:42–74,130–149,191–199；portable/Game.cpp:33–54；desktop/desktop_host.cpp:828–844。 | 用假的 GL 加载器缺一个必需入口，返回包含具体符号名的失败；分开报告窗口、GL、主档、ED 档与字体问题。现有电脑的 GL 已通过正常截图对照；未据此认定当前机器会崩。 |
+| WIN-09 · 低 · CLI 参数有的静默无效，有的异常退出 | **静态。** wmain 中多个 std::stoi 没有异常兜底，也未验证是否消费完整数字（如 12xyz）。缺参数、未知旗标或缺冒号的 --capture 部分路径被跳过，用户可能以为选项已生效。--seed 与 --dump-frames 已有局部检查，可作为一致化起点。位置：desktop/desktop_host.cpp:1034–1121。 | 一个表驱动解析器统一报错、退出非零；错误输入不进入游戏，不触碰存档和输出。未试跑会非正常退出的例子。 |
+
+WIN-01 延续上轮：别名 Z/J 等合并为单一槽导致松开其中一枚清零，未重复计入。建议先修 WIN-02，其次 WIN-03/WIN-05，再修玩家直接能遇到的输入两项。以上不是原版弹幕 #268–275 的替代修复。
+
+## 函数链与验证边界
+
+| 区域 | 已审查调用链 / 证据范围 |
+|---|---|
+| 宿主与桌面入口 | wmain/main、参数选取、SDL 生命期、窗口事件、GL 上下文、资源解析、GDI 字体、FrameDump/PNG、live mirror 与 smoke/watch 主循环。PNG 的正常输出与失败输出均跑过。未对完整录制协议、外部对照程序及所有队列/管道边界做动态覆盖；未改第三方库。 |
+| 游戏桥与 UI | CGame 生命周期、tick/present、场景路由、导出入口、键盘到 ImGui/游戏键位、绘制批次与状态、纹理/图集、字体、UI 桥、Pointer 的 Windows 分支。EMSCRIPTEN 独有的触控路由、JS 字体和外部浏览器音频不作 Windows 等价声明。 |
+| 音频设备 | AudioDriver 初始化、回调分块、SDL 提交与关停；宿主用同一把锁后台合成和切歌，并在销毁音频流后再清回调。未做音频断线、蓝牙设备或 SDL 线程运行实测。 |
+| PMD / OPNA | PmdSynth 配置、歌曲/EFC 准备与接管、命令和 tick、FM/SSG/鼓、SE 抢占及归还、淡出混音链；OpnaChip FM 寄存器与包络/算法、SSG、节奏和重采样。实际把当前 pmd_synth.cpp 和 opna_chip.cpp 编成独立小检查，验证初始化静音、空 PMD/EFC 被拒绝、基本 SSG 左右相同且非零。没有音符级、波形级或实机整曲对照，不能把冒烟通过说成与原版等价；PCM 鼓和无原版 ROM 路径尤其如此。 |
+
+全部运行测试在临时工作目录，原版素材只读。检查用现有 Windows exe SHA-256 前缀 AD7A00846655。源码前缀：desktop_host B5581173A6DC、audio_driver 4E202B4FB18F、opna_chip 45165869CA55、pmd_synth CD78B4B5BCBF、portable/Game AFD4EAEB1789、Graphics 4A77E94DF326、Platform 558022569B14。
+
+## 附录：具名函数定位
+
+下列是本轮语义审阅时使用的定位表；记录行号来自上述快照。部分 C++ 合并单行或采用条件编译，请同时以函数体为准。
+
+```text
+desktop/audio_driver.cpp:12-14 ~AudioDriver
+desktop/audio_driver.cpp:16-23 sdl_audio_callback_trampoline
+desktop/audio_driver.cpp:25-46 fill_stream
+desktop/audio_driver.cpp:48-85 init
+desktop/audio_driver.cpp:87-94 shutdown
+desktop/desktop_host.cpp:1002-1122 wmain
+desktop/desktop_host.cpp:1124-1145 main
+desktop/desktop_host.cpp:120-166 sdl_scancode_to_vk
+desktop/desktop_host.cpp:168-182 resolve_asset_fs_path
+desktop/desktop_host.cpp:188-191 NowMs
+desktop/desktop_host.cpp:193-241 CreateWindowAndGL
+desktop/desktop_host.cpp:243-254 DestroyWindowAndGL
+desktop/desktop_host.cpp:256-260 SwapWindowBuffers
+desktop/desktop_host.cpp:262-269 GetDrawableSize
+desktop/desktop_host.cpp:271-273 GetGLProcAddress
+desktop/desktop_host.cpp:275-279 ToggleFullscreen
+desktop/desktop_host.cpp:281-291 InitAudio
+desktop/desktop_host.cpp:293-298 ShutdownAudio
+desktop/desktop_host.cpp:300-312 LoadEfcBank
+desktop/desktop_host.cpp:314-326 LoadPmdSong
+desktop/desktop_host.cpp:328-331 AudioPlay
+desktop/desktop_host.cpp:333-336 AudioPause
+desktop/desktop_host.cpp:338-341 AudioResume
+desktop/desktop_host.cpp:343-346 AudioStop
+desktop/desktop_host.cpp:348-352 AudioMeasure
+desktop/desktop_host.cpp:354-357 AudioSetVolume
+desktop/desktop_host.cpp:359-363 AudioFadeOut
+desktop/desktop_host.cpp:365-369 AudioPlaySe
+desktop/desktop_host.cpp:371-443 RasterTextRgba
+desktop/desktop_host.cpp:445-447 ReportError
+desktop/desktop_host.cpp:449-456 OpenAssetPath
+desktop/desktop_host.cpp:458-467 OpenAssetFile
+desktop/desktop_host.cpp:513-515 bytes
+desktop/desktop_host.cpp:516-522 word
+desktop/desktop_host.cpp:523-526 error
+desktop/desktop_host.cpp:531-531 ~FrameDump
+desktop/desktop_host.cpp:533-547 open
+desktop/desktop_host.cpp:548-548 enabled
+desktop/desktop_host.cpp:549-549 flush
+desktop/desktop_host.cpp:550-555 close
+desktop/desktop_host.cpp:556-582 frame
+desktop/desktop_host.cpp:583-583 begin_stage
+desktop/desktop_host.cpp:584-594 completed_stage_body
+desktop/desktop_host.cpp:597-606 png_crc32
+desktop/desktop_host.cpp:608-613 push_be32
+desktop/desktop_host.cpp:615-622 push_png_chunk
+desktop/desktop_host.cpp:624-684 write_rgba_png
+desktop/desktop_host.cpp:688-724 command_fields
+desktop/desktop_host.cpp:726-803 run_live_mirror
+desktop/desktop_host.cpp:77-84 utf8_to_wide
+desktop/desktop_host.cpp:805-997 run_desktop
+desktop/desktop_host.cpp:86-117 decode_to_wide
+desktop/opna_chip.cpp:145-147 asr
+desktop/opna_chip.cpp:149-151 effective_rate
+desktop/opna_chip.cpp:153-155 exponential
+desktop/opna_chip.cpp:157-168 opn_phase_step
+desktop/opna_chip.cpp:175-177 channel_offset
+desktop/opna_chip.cpp:181-186 attack
+desktop/opna_chip.cpp:188-200 key
+desktop/opna_chip.cpp:202-230 clock
+desktop/opna_chip.cpp:232-237 clock
+desktop/opna_chip.cpp:239-248 volume
+desktop/opna_chip.cpp:250-269 render
+desktop/opna_chip.cpp:271-307 clock
+desktop/opna_chip.cpp:309-309 OpnaChip
+desktop/opna_chip.cpp:311-330 reset
+desktop/opna_chip.cpp:332-346 write_low
+desktop/opna_chip.cpp:348-350 write_high
+desktop/opna_chip.cpp:352-379 write_fm
+desktop/opna_chip.cpp:381-427 prepare_fm
+desktop/opna_chip.cpp:429-464 clock_fm
+desktop/opna_chip.cpp:466-477 set_rhythm_rom
+desktop/opna_chip.cpp:479-489 set_rhythm_sample
+desktop/opna_chip.cpp:491-506 write_rhythm
+desktop/opna_chip.cpp:508-525 clock_rhythm_rom
+desktop/opna_chip.cpp:527-536 mix_rhythm_rom
+desktop/opna_chip.cpp:538-549 mix_rhythm_pcm
+desktop/opna_chip.cpp:551-578 generate_stereo
+desktop/opna_chip.cpp:580-598 render_resampled
+desktop/opna_chip.cpp:600-609 has_active_voices
+desktop/opna_chip.cpp:611-614 set_psg_gain
+desktop/pmd_synth.cpp:106-108 gain_attenuation
+desktop/pmd_synth.cpp:1114-1125 tick
+desktop/pmd_synth.cpp:112-120 fm_register_channel
+desktop/pmd_synth.cpp:1127-1205 tick_track
+desktop/pmd_synth.cpp:1207-1266 note
+desktop/pmd_synth.cpp:122-126 note_key
+desktop/pmd_synth.cpp:1268-1279 key_off
+desktop/pmd_synth.cpp:128-134 note_pitch
+desktop/pmd_synth.cpp:1281-1288 reset
+desktop/pmd_synth.cpp:1290-1298 change_depth
+desktop/pmd_synth.cpp:1300-1303 sequence_random
+desktop/pmd_synth.cpp:1305-1356 step_lfo
+desktop/pmd_synth.cpp:1358-1403 step_ssg_envelope
+desktop/pmd_synth.cpp:136-141 fm_pitch
+desktop/pmd_synth.cpp:1405-1482 update_voice
+desktop/pmd_synth.cpp:143-147 portamento_offset
+desktop/pmd_synth.cpp:1484-1492 play_se
+desktop/pmd_synth.cpp:149-149 volume_limit
+desktop/pmd_synth.cpp:1494-1513 play_se_id
+desktop/pmd_synth.cpp:151-159 p86_name
+desktop/pmd_synth.cpp:1515-1569 tick_se
+desktop/pmd_synth.cpp:1571-1604 release_se
+desktop/pmd_synth.cpp:1606-1632 note_se
+desktop/pmd_synth.cpp:163-213 PmdSynth
+desktop/pmd_synth.cpp:1634-1644 update_se_voice
+desktop/pmd_synth.cpp:1646-1661 step_se
+desktop/pmd_synth.cpp:1663-1696 render_stereo_i16
+desktop/pmd_synth.cpp:215-352 load_pmd
+desktop/pmd_synth.cpp:354-453 load_efc
+desktop/pmd_synth.cpp:455-455 is_efc_loaded
+desktop/pmd_synth.cpp:457-504 adopt_bgm
+desktop/pmd_synth.cpp:506-512 adopt_efc
+desktop/pmd_synth.cpp:514-528 stop_bgm
+desktop/pmd_synth.cpp:530-530 set_paused
+desktop/pmd_synth.cpp:531-531 set_bgm_volume
+desktop/pmd_synth.cpp:532-532 set_se_volume
+desktop/pmd_synth.cpp:533-533 is_bgm_loaded
+desktop/pmd_synth.cpp:534-534 measure
+desktop/pmd_synth.cpp:536-547 start_fadeout
+desktop/pmd_synth.cpp:549-551 contains
+desktop/pmd_synth.cpp:553-557 write_low
+desktop/pmd_synth.cpp:559-561 write_fm
+desktop/pmd_synth.cpp:563-566 fm_key
+desktop/pmd_synth.cpp:568-573 write_bgm_register
+desktop/pmd_synth.cpp:575-604 output_bgm_register
+desktop/pmd_synth.cpp:58-68 efc_operands
+desktop/pmd_synth.cpp:606-621 refresh_bgm_gain
+desktop/pmd_synth.cpp:623-634 stop_se
+desktop/pmd_synth.cpp:636-673 finish_se
+desktop/pmd_synth.cpp:675-678 apply_patch
+desktop/pmd_synth.cpp:680-683 write_patch
+desktop/pmd_synth.cpp:685-713 write_patch
+desktop/pmd_synth.cpp:70-70 signed_byte
+desktop/pmd_synth.cpp:715-739 write_fm_volume
+desktop/pmd_synth.cpp:72-74 word
+desktop/pmd_synth.cpp:741-748 rhythm_key
+desktop/pmd_synth.cpp:750-752 rhythm_level
+desktop/pmd_synth.cpp:754-758 ssg_key
+desktop/pmd_synth.cpp:76-79 signed_word
+desktop/pmd_synth.cpp:760-765 percussion_start
+desktop/pmd_synth.cpp:767-782 percussion_segment
+desktop/pmd_synth.cpp:784-813 percussion_tick
+desktop/pmd_synth.cpp:81-83 has_bytes
+desktop/pmd_synth.cpp:815-821 raw_register
+desktop/pmd_synth.cpp:823-1112 command
+desktop/pmd_synth.cpp:85-87 unit_volume
+desktop/pmd_synth.cpp:89-93 fm_register
+desktop/pmd_synth.cpp:95-97 fm_key_register
+desktop/pmd_synth.cpp:99-104 linear_pcm
+portable/Game.cpp:100-100 th05_scene
+portable/Game.cpp:101-101 th05_ticks
+portable/Game.cpp:102-102 th05_key
+portable/Game.cpp:103-103 th05_clear
+portable/Game.cpp:104-104 th05_focus
+portable/Game.cpp:105-105 th05_options
+portable/Game.cpp:106-106 th05_mouse
+portable/Game.cpp:107-107 th05_shutdown
+portable/Game.cpp:108-108 th05_save
+portable/Game.cpp:112-112 th05_player_x
+portable/Game.cpp:113-113 th05_player_y
+portable/Game.cpp:114-114 th05_replay_open
+portable/Game.cpp:115-115 th05_replay_frame
+portable/Game.cpp:116-116 th05_replay_stage
+portable/Game.cpp:119-119 th05_practice_configure
+portable/Game.cpp:120-120 th05_practice_enabled
+portable/Game.cpp:121-121 th05_practice_tool
+portable/Game.cpp:123-123 th05_language_configure
+portable/Game.cpp:124-124 th05_practice_label
+portable/Game.cpp:126-126 th05_present
+portable/Game.cpp:127-127 th05_replay_save
+portable/Game.cpp:129-129 th05_codepage
+portable/Game.cpp:131-131 th05_replay_validate
+portable/Game.cpp:132-132 th05_draw
+portable/Game.cpp:134-134 th05_input_scene
+portable/Game.cpp:136-136 th05_display_fps
+portable/Game.cpp:137-137 th04_dump_trace
+portable/Game.cpp:138-144 th04_launch_demo
+portable/Game.cpp:147-147 ApplyLaunchSeed
+portable/Game.cpp:148-159 StartTraceStage
+portable/Game.cpp:161-161 th04_set_seed
+portable/Game.cpp:162-165 th04_replay_trace
+portable/Game.cpp:166-169 th04_live_init
+portable/Game.cpp:170-174 th04_live_idle
+portable/Game.cpp:175-182 th04_live_frame
+portable/Game.cpp:185-189 th04_current_stage_frame
+portable/Game.cpp:190-190 th04_trace_frame_count
+portable/Game.cpp:191-191 th04_trace_complete
+portable/Game.cpp:192-244 th04_launch_stage
+portable/Game.cpp:245-267 th04_launch_practice
+portable/Game.cpp:26-26 CGame
+portable/Game.cpp:268-285 th04_debug_status
+portable/Game.cpp:27-27 ~CGame
+portable/Game.cpp:28-28 SetVSYNC
+portable/Game.cpp:30-30 UpdateFPS
+portable/Game.cpp:31-31 FindResource
+portable/Game.cpp:32-32 LoadModConfig
+portable/Game.cpp:33-81 Initialize
+portable/Game.cpp:82-82 Run
+portable/Game.cpp:83-83 OnDeactivate
+portable/Game.cpp:84-84 OnActivate
+portable/Game.cpp:85-85 OnGameEnd
+portable/Game.cpp:86-86 OnPaintInactivate
+portable/Game.cpp:90-90 Guard
+portable/Game.cpp:93-93 th05_initialize
+portable/Game.cpp:94-95 th05_tick
+portable/Game.cpp:96-96 th05_post_present
+portable/Game.cpp:97-97 th05_step
+portable/Game.cpp:98-98 th05_frame_seconds
+portable/Game.cpp:99-99 th05_alive
+portable/Graphics.cpp:116-116 Unit
+portable/Graphics.cpp:117-117 Multiply
+portable/Graphics.cpp:129-129 Current
+portable/Graphics.cpp:130-130 Shader
+portable/Graphics.cpp:131-150 Initialize
+portable/Graphics.cpp:151-151 BeginFrame
+portable/Graphics.cpp:152-166 Present
+portable/Graphics.cpp:167-167 Begin
+portable/Graphics.cpp:168-168 Vertex
+portable/Graphics.cpp:169-169 TexCoord
+portable/Graphics.cpp:170-170 Color
+portable/Graphics.cpp:171-190 End
+portable/Graphics.cpp:191-200 Flush
+portable/Graphics.cpp:201-201 Clear
+portable/Graphics.cpp:202-202 Scissor
+portable/Graphics.cpp:204-204 MatrixMode
+portable/Graphics.cpp:205-205 PushMatrix
+portable/Graphics.cpp:206-206 PopMatrix
+portable/Graphics.cpp:207-207 Identity
+portable/Graphics.cpp:208-208 Ortho
+portable/Graphics.cpp:209-209 Translate
+portable/Graphics.cpp:210-210 Scale
+portable/Graphics.cpp:211-211 Enable
+portable/Graphics.cpp:212-212 Disable
+portable/Graphics.cpp:213-213 BindTexture
+portable/Graphics.cpp:214-218 TexImage
+portable/Graphics.cpp:219-219 TexSubImage
+portable/Graphics.cpp:220-220 TexParameter
+portable/Graphics.cpp:221-221 TexLevel
+portable/Graphics.cpp:222-222 GetTexImage
+portable/Graphics.cpp:223-223 DeleteTextures
+portable/Graphics.cpp:224-224 SpriteAtlasEnabled
+portable/Graphics.cpp:225-235 MakeSpriteAtlas
+portable/Graphics.cpp:236-236 PolygonMode
+portable/Graphics.cpp:237-237 Stipple
+portable/Graphics.cpp:238-238 PushAttrib
+portable/Graphics.cpp:239-239 PopAttrib
+portable/Graphics.cpp:240-240 TexEnv
+portable/Graphics.cpp:241-241 Blend
+portable/Graphics.cpp:242-242 ColorMask
+portable/Graphics.cpp:245-245 th05_graphics_stat
+portable/Graphics.cpp:246-254 th05_read_framebuffer
+portable/Graphics.cpp:42-74 Load
+portable/Platform.cpp:103-107 SampleUIKeys
+portable/Platform.cpp:108-110 SampleKeys
+portable/Platform.cpp:111-117 MusicTrack
+portable/Platform.cpp:118-127 MusicRoomTrack
+portable/Platform.cpp:128-142 MusicAction
+portable/Platform.cpp:143-150 PlaySound
+portable/Platform.cpp:151-157 ReportError
+portable/Platform.cpp:161-161 ReadIni
+portable/Platform.cpp:163-163 GetPrivateProfileIntA
+portable/Platform.cpp:164-164 WritePrivateProfileStringA
+portable/Platform.cpp:166-166 th05_touch_motion
+portable/Platform.cpp:168-168 th05_viewer
+portable/Platform.cpp:25-31 Init
+portable/Platform.cpp:32-38 MakeCurrent
+portable/Platform.cpp:39-45 SwapBuffers
+portable/Platform.cpp:46-52 Create
+portable/Platform.cpp:53-60 Destroy
+portable/Platform.cpp:61-67 ToggleFullScreen
+portable/Platform.cpp:68-77 LoadPMDData
+portable/Platform.cpp:78-78 CreateConsoleWindow
+portable/Platform.cpp:79-86 GetFileMD5
+portable/Platform.cpp:88-91 SetKey
+portable/Platform.cpp:92-92 TouchMotion
+portable/Platform.cpp:93-93 ClearKeys
+portable/Platform.cpp:95-99 ReadKeys
+portable/Pointer.cpp:15-20 Hit
+portable/Pointer.cpp:21-21 Queue
+portable/Pointer.cpp:24-24 BeginPointerFrame
+portable/Pointer.cpp:27-33 th05_mobile_state
+portable/Pointer.cpp:34-39 th05_pointer_cancel
+portable/Pointer.cpp:40-55 th05_pointer
+portable/Text.cpp:29-31 th05_raster_text
+portable/Text.cpp:32-32 th05_simplify_atlas
+portable/Text.cpp:37-37 ~CPC98Font
+portable/Text.cpp:37-37 CPC98Font
+portable/Text.cpp:39-41 Quad
+portable/Text.cpp:43-43 CreateTextureForCommonChar
+portable/Text.cpp:44-44 DestroyTextureForCommonChar
+portable/Text.cpp:45-45 GetDisplayListForChar
+portable/Text.cpp:46-46 FinalizeCache
+portable/Text.cpp:47-52 ConvertCharToTexXY
+portable/Text.cpp:53-59 LoadAuxiliaryAtlas
+portable/Text.cpp:60-60 LoadAnex86BMP
+portable/Text.cpp:61-61 DrawStringFromAtlas
+portable/Text.cpp:62-69 DrawString
+portable/Text.cpp:70-70 LoadBinaryImageFile
+portable/Text.cpp:72-72 WideText
+portable/UI.cpp:12-12 ShutdownUI
+portable/UI.cpp:13-13 BeginUI
+portable/UI.cpp:14-19 EndUI
+portable/UI.cpp:7-11 InitializeUI
+```

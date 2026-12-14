@@ -1,0 +1,122 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>TH04</title>
+<style>
+html, body { margin:0; overflow:hidden; background:black }
+canvas {
+    position:fixed; inset:0; margin:auto;
+    width:min(100vw, 160dvh); height:auto; aspect-ratio:8/5;
+    outline:none; image-rendering:pixelated; touch-action:none;
+}
+canvas[data-aspect=classic] { width:min(100vw, 133.333333dvh); aspect-ratio:4/3; }
+canvas[data-aspect=wide] { width:min(100vw, 177.777778dvh); aspect-ratio:16/9; }
+canvas[data-aspect=fill] { width:100vw; height:100dvh; }
+body.split {display:flex; align-items:center; justify-content:center; height:100dvh}
+body.split canvas {position:static; margin:0; width:min(calc(100vw / var(--players)),133.333dvh); height:auto; aspect-ratio:4/3}
+@media (orientation:portrait) {
+    body.split {flex-direction:column}
+    body.split canvas {width:min(100vw,calc(133.333dvh / var(--players)))}
+}
+</style>
+<canvas id="canvas" width="640" height="400" tabindex="0"></canvas>
+<script type="module">
+import factory from './th04.mjs';
+import {createAudio, hasAkyu} from './audio.mjs';
+import {createStore} from './storage.mjs';
+import {installAssets, REQUIRED} from './data.mjs';
+import {bindInput, configurePractice, configureCoop, localPlayers} from './input.mjs';
+import {startClock} from './clock.mjs';
+import {fontCells} from './font-cells.mjs';
+
+const canvas = document.querySelector('canvas');
+const processMode = new URLSearchParams(location.search).has('process');
+const focus = () => canvas.focus({preventScroll:true});
+window.addEventListener('focus', focus);
+window.addEventListener('keydown', focus, true);
+window.addEventListener('pointerdown', focus);
+focus();
+
+// The engine loads the bank and starts music before Chrome allows audio.
+let audio;
+const pending = [];
+const sound = {measure: () => processMode ? -1 : audio?.measure() ?? -1, akyuAvailable:await hasAkyu()};
+for (const method of ['bank','song','action','select','sound','focus']) {
+    sound[method] = (...args) => {
+        if (audio) return audio[method](...args);
+        if (!processMode || method!=='sound') pending.push([method, args]);
+    };
+}
+async function unlock() {
+    window.removeEventListener('keydown', unlock);
+    window.removeEventListener('pointerdown', unlock);
+    audio = await createAudio();
+    for (const [method,args] of pending) audio[method](...args);
+    pending.length = 0;
+}
+window.addEventListener('keydown', unlock);
+window.addEventListener('pointerdown', unlock);
+
+const names = await (await fetch('/local/fonts')).json();
+const fontFiles = Promise.all(names.map(async name => [name, await fetch('/local' + name)]));
+const m = await factory({canvas, eaglerAudio:sound, eaglerError:console.error});
+const fonts = new Map(await fontFiles);
+m.eaglerFontCells = await fontCells(fonts);
+configureCoop(m);
+const view = new URLSearchParams(location.search).get('view');
+const split = view==='split' && localPlayers>1;
+const seat = view==='all' ? -1 : [1,2,3].slice(0,localPlayers).indexOf(Number(view));
+m._th04_view(view==='all' ? -1 : Math.max(0,seat),+split);
+if (split) {
+    document.body.style.setProperty('--players',localPlayers);
+    const peers = Array.from({length:localPlayers-1},()=>{
+        const other=document.createElement('canvas');
+        other.width=640;
+        other.height=400;
+        other.hidden=true;
+        document.body.append(other);
+        return other.getContext('2d',{alpha:false});
+    });
+    const present=m._th05_present;
+    m._th05_present=()=>{
+        const playing=m._th05_scene()===4;
+        document.body.classList.toggle('split',playing);
+        for (const [i,ctx] of peers.entries()) {
+            ctx.canvas.hidden=!playing;
+            if (!playing) continue;
+            if (!m._th04_present_view(i+1)) present();
+            ctx.drawImage(canvas,0,0);
+        }
+        if (playing) m._th04_present_view(0);
+        m._th04_view(0,1);
+        present();
+    };
+}
+const store = createStore(m,localPlayers);
+await store.initialize();
+installAssets(m, new Map(await Promise.all(REQUIRED.map(async (name,i) => {
+    const response = await fetch('/local/' + i);
+    if (!response.ok) throw Error(name);
+    return [name, new Uint8Array(await response.arrayBuffer())];
+}))));
+configurePractice(m);
+if (!m._th05_initialize()) throw Error('TH04 initialization failed');
+if (!processMode) bindInput(m, canvas);
+canvas.focus();
+if (new URLSearchParams(location.search).has('debug')) window.th04 = {m, get audio(){ return audio; }};
+function save() {
+    m._th05_save();
+    return store.sync();
+}
+if (processMode) {
+    const {createPeer}=await import('/process-peer.mjs');
+    window.peer=createPeer(m,seat);
+} else {
+    document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+    startClock(m, () => store.sync(), console.error, async () => {
+        await save();
+        location.reload();
+    });
+}
+</script>
