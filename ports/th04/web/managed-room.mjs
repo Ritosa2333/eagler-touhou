@@ -62,19 +62,26 @@ export function start(m,rules,seat){
 }
 // The native world contains pointers into its own linear memory. Keep
 // checkpoints within the same WASM instance, taken between exported calls.
-function predictedWorld(m,limit,count,seat,phase){
+export function predictedWorld(m,limit,count,seat,phase){
     // Presentation survives heap restores. Only visible ticks advance it.
     const remotes=Array.from({length:count},(_,i)=>({i,x:-1,y:-1,image:0})).filter(p=>p.i!==seat);
     const stride=6,slots=Array.from({length:1+Math.ceil(limit/stride)},()=>({frame:-1}));
     const inputs=new Array(slots.length*stride);
     let base=0;
     const slotAt=frame=>slots[Math.floor((frame-base)/stride)%slots.length];
-    const audio=m.eaglerAudio,quiet={...audio};
-    for(const action of ['song','select','action','sound','focus'])quiet[action]=()=>{};
-    function replay(row){
-        m.eaglerAudio=quiet;
-        try{roomTick(m,row,false);}
-        finally{m.eaglerAudio=audio;}
+    // Audio lives outside the rewindable heap. Record commands, including
+    // headless ticks, and release them in order only when inputs settle.
+    const output=m.eaglerAudio,pending=new Map();
+    let recording;
+    const capture={measure:()=>-1,akyuAvailable:false};
+    for(const method of ['bank','song','select','action','sound','focus']){
+        capture[method]=(...args)=>{recording?.push([method,args]);};
+    }
+    function simulate(row,render,events){
+        recording=events;
+        m.eaglerAudio=capture;
+        try{roomTick(m,row,render,render?phase():1);}
+        finally{m.eaglerAudio=output;recording=undefined;}
     }
     return {
         headlessReplay:true,
@@ -83,7 +90,9 @@ function predictedWorld(m,limit,count,seat,phase){
             const slot=slotAt(frame);
             if(slot.frame!==frame-(frame-base)%stride)throw Error('TH04 回滚快照已过期');
             m.HEAPU8.set(slot.bytes.subarray(0,slot.size));
-            for(let at=slot.frame;at<frame;at++)replay(inputs[at%inputs.length]);
+            for(const at of pending.keys())if(at>=frame)pending.delete(at);
+            // The prefix rebuilds the snapshot only. Its events already exist.
+            for(let at=slot.frame;at<frame;at++)simulate(inputs[at%inputs.length],false);
         },
         step(frame,row,speculative,render){
             // Scene changes destroy GL resources. They run only on settled
@@ -97,8 +106,7 @@ function predictedWorld(m,limit,count,seat,phase){
                 slot.bytes.set(m.HEAPU8.subarray(0,slot.size));
             }
             inputs[frame%inputs.length]=row;
-            if(!render)replay(row);
-            else{
+            if(render){
                 for(const p of remotes){
                     if(m._th04_can_predict()){
                         m._th04_track_remote(p.i,p.x,p.y,p.image);
@@ -107,11 +115,18 @@ function predictedWorld(m,limit,count,seat,phase){
                         p.image=m._th04_local_state(p.i,21);
                     }else p.x=-1;
                 }
-                roomTick(m,row,true,phase());
             }
+            const events=[];
+            simulate(row,render,events);
+            if(events.length)pending.set(frame,events);
             return m._th05_scene()!==4;
         },
-        confirm(){},
+        confirm(frame){
+            const events=pending.get(frame);
+            if(!events)return;
+            pending.delete(frame);
+            for(const [method,args] of events)output[method](...args);
+        },
         hash:()=>m._th04_coop_hash()>>>0
     };
 }
