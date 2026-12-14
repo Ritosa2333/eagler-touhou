@@ -6,6 +6,7 @@ import {createAudio} from './audio.mjs';
 import {viewer,saveRoom,decode} from './managed-replay.mjs';
 import {createStore,roomDisplayConfig} from './storage.mjs';
 import {managedInput} from './managed-input.mjs';
+import {createPointerRouter} from './pointer.mjs';
 import {createDirectInputBridge} from './direct-input-bridge.mjs';
 import {joinRoom,watchRoom,tick,sampleInput} from './managed-room.mjs';
 
@@ -15,7 +16,7 @@ const canvas=document.querySelector('canvas'),fonts=new Map();
 const emit=msg=>parent.postMessage({protocol,game,epoch,...msg},location.origin);
 const fail=e=>{console.error(e);emit({event:'error',message:e.message,error:e.message});stop();};
 let m,assets,store,audio,options={},active=false,api,raf,serial,first,language;
-let levels=[1,1];
+let levels=[1,1],panelRouter;
 globalThis.Module={eaglerSetAudioLevels(music,effects){
     levels=[music,effects];
     audio?.setAudioLevels(music,effects);
@@ -28,17 +29,27 @@ function touchScene(){
 }
 const input=managedInput({game,epoch,active:()=>active,options:()=>options,scene:touchScene,
     onKey(code,down){
-        if(active&&!mp&&down&&/^Key[A-Z]$/.test(code))m._th04_about_letter(code.charCodeAt(3));
+        if(!active||mp||options.replayViewer)return;
+        if(code==='Backspace'||code==='F12')m._th05_key(code==='Backspace'?8:123,+down);
+        if(down&&/^Key[A-Z]$/.test(code))m._th04_about_letter(code.charCodeAt(3));
     }
 });
+function directTouch(msg){
+    if(!panelRouter||!options.touchEnabled)return input.pointer(msg);
+    // The practice UI uses 480 lines. Keep the original iframe coordinates for gameplay.
+    const rect=canvas.getBoundingClientRect();
+    panelRouter.pointer({type:msg.type,id:msg.id,original:msg,
+        x:(msg.x*innerWidth-rect.left)*640/rect.width,
+        y:(msg.y*innerHeight-rect.top)*480/rect.height});
+}
 globalThis.__eaglerPC98Options=()=>options;
 function live(msg){
     switch(msg.command){
         case 'keyboard':input.key(msg);break;
         case 'keyboard-clear':input.clearKeyboard();break;
         case 'touch-controls':input.touch(msg);break;
-        case 'direct-touch':input.pointer(msg);break;
-        case 'touch-cancel':input.cancelTouch();break;
+        case 'direct-touch':directTouch(msg);break;
+        case 'touch-cancel':panelRouter?.cancel();input.cancelTouch();break;
         default:return false;
     }
     return true;
@@ -82,6 +93,7 @@ async function saveReplay(...args){
 }
 function stop(){
     active=false;cancelAnimationFrame(raf);api?.stop();api=null;input.clear();
+    panelRouter=null;
     if(m?.eaglerFontCells)m._th05_shutdown();
     m=null;store=null;
     audio?.close();audio=null;
@@ -97,6 +109,7 @@ function frame(now){
 }
 function solo(){
     const clock=new FrameClock();
+    panelRouter=createPointerRouter(m,{pointer:({original})=>input.pointer(original)});
     return {frame(now){
         clock.add(now);
         while(clock.consume(m._th05_frame_seconds())){
