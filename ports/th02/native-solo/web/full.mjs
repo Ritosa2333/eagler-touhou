@@ -270,7 +270,7 @@ export async function playFull(canvas, content = new URL('./content/', import.me
         wasm.FS.mkdirTree(path.slice(0,path.lastIndexOf('/')));
         wasm.FS.writeFile(path,bytes);
     })]);
-    if (wasm._soew_full_start(quiet,settings.language??-1,settings.music??-1,!!settings.alwaysHitbox,...audioLevels()) !== 0)
+    if (wasm._soew_full_start(quiet,settings.language??-1,settings.music??-1,!!settings.alwaysHitbox,...audioLevels(),!!settings.touchEnabled) !== 0)
         throw Error(lastError ?? 'SoEW startup failed');
     if (titleLanguage !== undefined) wasm._soew_full_preview_title(titleLanguage);
     if (confirmedCoop && !wasm._soew_full_start_confirmed_coop(...confirmedCoop.rules,confirmedCoop.seat,confirmedCoop.music??-1,!!settings.localPlayerGuide)) {

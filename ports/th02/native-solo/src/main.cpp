@@ -1210,6 +1210,8 @@ struct App {
     Frame replay_background;
     Frame hiscore_background;
     bool about_visible=false;
+    bool about_keyboard=true;
+    unsigned about_letters=0;
     Frame music_background;
     std::vector<std::uint32_t> music_blue_plane;
     soew::MusicRoomPolygons music_polygons;
@@ -1801,7 +1803,7 @@ void launch_stage(App &app,int id,bool stage4_trial=false){
     if(app.replay_playback){const auto &r=app.replay_playback->config;rules={r.rank,id,r.lives,r.bombs,r.shot};}
     const bool extra=id==5&&(app.local_coop||app.extra_trial||app.extra_candidate||(app.replay_playback&&app.replay_playback->config.extra));
     if(id==5&&!extra&&!app.smoke&&app.gameplay_audio_enabled)throw std::runtime_error("Extra is not enabled in this build mode");
-    if(extra&&!app.local_coop&&!app.extra_trial&&!app.replay_playback&&(!app.menu.extra_mode||!app.menu.unlocked))throw std::runtime_error("Extra is locked");
+    if(extra&&!app.local_coop&&!app.extra_trial&&!app.replay_playback&&(!app.menu.extra_mode||!app.menu.extra_available()))throw std::runtime_error("Extra is locked");
     const auto seed=app.confirmed_coop?app.confirmed_coop->seed:1234u;
     // Players and input-only spectators share the same reduced-effects world.
     const bool reduced=app.confirmed_coop||app.menu.reduced;
@@ -3262,9 +3264,24 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
             return 0;
         }
         if(app->about_visible){
-            if(!repeat&&app->menu.allowed&&(w==VK_ESCAPE||w=='X'||w==VK_RETURN||w=='Z')){
+            if(repeat||!app->menu.allowed)return 0;
+            if(w==VK_ESCAPE||w=='X'||w==VK_RETURN||w=='Z'){
                 transition_page(*app,[app]{app->about_visible=false;});
                 InvalidateRect(hwnd,nullptr,FALSE);
+            }else if(app->about_keyboard){
+                constexpr std::string_view name="RIKA";
+                auto &n=app->about_letters;
+                n=w==static_cast<unsigned>(name[n])?n+1:unsigned(w=='R');
+                if(n==name.size()){
+                    n=0;
+                    if(!app->menu.extra_available()){
+                        app->menu.extra_pass=true;
+                        save_settings(*app);
+                    }
+                    if(app->menu.music!=0&&app->audio.active()&&!app->effect_bank.empty()&&!app->audio.effect(8,true))audio_error(*app);
+                    transition_page(*app,[app]{app->about_visible=false;app->menu.selected=1;});
+                    InvalidateRect(hwnd,nullptr,FALSE);
+                }
             }
             return 0;
         }
@@ -3324,7 +3341,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                 else if(was_options&&previous_settings.audio_levels!=app->menu.audio_levels)update_audio_levels(*app);
                 if(action==Menu::practice_entry)transition_page(*app,[app,page_notice]{app->menu.begin_practice_shot_select(app->practice_menu.spec.shot);page_notice();});
                 if(action==7)transition_page(*app,[app]{open_replay_browser(*app);});
-                if(action==Menu::about_entry)transition_page(*app,[app]{app->about_visible=true;app->notice.clear();});
+                if(action==Menu::about_entry)transition_page(*app,[app]{app->about_visible=true;app->about_letters=0;app->notice.clear();});
                 if(action==5) { DestroyWindow(hwnd); return 0; }
                 if(action==2)transition_page(*app,[app]{
                     app->scores_visible=true;app->native_board_visible=true;app->score_rank=app->menu.rank;
@@ -3509,6 +3526,8 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
             draw(tr(L"プレイありがとう！",L"Thank you for playing!",L"感谢游玩！",L"感謝遊玩！"),32,294,0xffffff);
             draw(tr(L"ここまで見てくれてありがとう。",L"Thanks for stopping by.",L"也谢谢你看到这里。",L"也謝謝你看到這裡。"),32,312,0xdfc9e9);
             draw(tr(L"Esc：戻る",L"Esc: Back",L"Esc：返回",L"Esc：返回"),32,350,0xdfc9e9);
+            const auto hint=tr(L"里香：私の名前、覚えてる？",L"Rika: Remember my name?",L"里香：还记得我的名字吗？",L"里香：還記得我的名字嗎？");
+            draw(hint,608-display_text_width(hint,lang),350,0xdfc9e9);
         }
         if(app->zunsoft.active())app->composed=zunsoft_frame(*app->zunsoft_assets,app->zunsoft);
         else if(app->opening.active)app->composed=opening_frame(*app);
@@ -4880,7 +4899,7 @@ void run_window_loop(HWND hwnd,App &app){
 }
 #ifdef __EMSCRIPTEN__
 extern "C" {
-EMSCRIPTEN_KEEPALIVE int soew_full_start(int quiet,int language,int music,int always_hitbox,double music_gain,double effect_gain);
+EMSCRIPTEN_KEEPALIVE int soew_full_start(int quiet,int language,int music,int always_hitbox,double music_gain,double effect_gain,int touch_enabled);
 EMSCRIPTEN_KEEPALIVE int soew_full_import_replay();
 }
 namespace { App browser_app; HWND browser_hwnd; }
@@ -5076,7 +5095,8 @@ int soew_full_import_replay(){
         return 0;
     }
 }
-int soew_full_start(int quiet,int language,int music,int always_hitbox,double music_gain,double effect_gain){
+int soew_full_start(int quiet,int language,int music,int always_hitbox,double music_gain,double effect_gain,int touch_enabled){
+    browser_app.about_keyboard=!touch_enabled;
     browser_app.quiet_browser_boot=bool(quiet);
     browser_app.browser_language=language;browser_app.browser_music=music;
     browser_app.browser_always_hitbox=bool(always_hitbox);
