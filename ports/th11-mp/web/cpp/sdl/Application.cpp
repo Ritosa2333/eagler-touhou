@@ -922,17 +922,6 @@ void neutralize_live_touch(){
     if(app.session.battle)app.session.battle->player_input.movement.touch_mode=0;
 #endif
 }
-void clear_inputs(){
-#ifdef EAGLER_NATIVE_TOUCH
-    eagler::touch::Cancel();
-#endif
-    practice_pointers.reset();
-#ifdef TH_ENABLE_THPRAC
-    browser::ThpracUi::cancel_pointer();
-    app.session.practice.input.reset();
-#endif
-    th11_reset_browser_keyboard();SDL_ResetKeyboard();for(auto& k:keyboard_map)k.hosted=false;previous_scans.fill(0);gestures.reset();neutralize_live_touch();
-}
 void touch_event(int type,int id,float x,float y){
 #ifdef EAGLER_NATIVE_TOUCH
     if(eagler::touch::SyncControls(gestures))neutralize_live_touch();

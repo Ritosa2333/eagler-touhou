@@ -1,3 +1,18 @@
+void clear_inputs(){
+#ifdef EAGLER_NATIVE_TOUCH
+    eagler::touch::Cancel();
+#endif
+    practice_pointers.reset();
+#ifdef TH_ENABLE_THPRAC
+    browser::ThpracUi::cancel_pointer();
+    app.session.practice.input.reset();
+#endif
+    th11_reset_browser_keyboard();SDL_ResetKeyboard();
+#ifndef __EMSCRIPTEN__
+    eagler::input::Keyboard().Clear();
+#endif
+    for(auto& k:keyboard_map)k.hosted=false;previous_scans.fill(0);gestures.reset();neutralize_live_touch();
+}
 void add_controller(SDL_JoystickID id){
     if(!eagler::input::ClaimGamepad(id)&&!controller)controller=SDL_OpenJoystick(id);
 }
@@ -38,7 +53,7 @@ void poll_input_events(){
 #endif
 #ifndef __EMSCRIPTEN__
         if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED)closing=true;
-        if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)desktop_command=SDL_SCANCODE_UNKNOWN;
+        if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST||event.type==SDL_EVENT_WILL_ENTER_BACKGROUND)desktop_command=SDL_SCANCODE_UNKNOWN;
         if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat)desktop_command=event.key.scancode;
         eagler::input::Keyboard().Handle(event);
         eagler::input::Gamepads().Handle(event);
@@ -52,7 +67,7 @@ void poll_input_events(){
         if(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP)
             touch_event(event.type==SDL_EVENT_FINGER_DOWN?0:event.type==SDL_EVENT_FINGER_MOTION?1:2,
                         int(event.tfinger.fingerID),event.tfinger.x,event.tfinger.y);
-        if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)clear_inputs();
+        if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST||event.type==SDL_EVENT_WILL_ENTER_BACKGROUND)clear_inputs();
         else if(event.type==SDL_EVENT_JOYSTICK_ADDED)add_controller(event.jdevice.which);
         else if(event.type==SDL_EVENT_JOYSTICK_REMOVED&&controller&&SDL_GetJoystickID(controller)==event.jdevice.which){
             SDL_CloseJoystick(controller);
