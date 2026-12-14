@@ -23,7 +23,7 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
     const hashes = new Map();
     let frame=0, settled=0, corrections=0, nextCapture=delay, closed=false, finished=false;
     const core=rollback?.core, digests=new Map();
-    if(core&&(!integer(rollback.limit,1,12)||delay!==0))throw Error('Invalid TH02 rollback settings');
+    if(core&&(!integer(rollback.limit,1,6)||delay!==0))throw Error('Invalid TH02 rollback settings');
     const ready = () => !closed && peers.every(peer=>peer.hello);
     const broadcast = message => {
         const text = JSON.stringify(message);
@@ -99,7 +99,7 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
     }
     function simulate(render=true){
         const speculative=settled<frame||!complete(frame);
-        if(speculative&&(!core||frame-settled>=rollback.limit||world.canPredict?.()===false))return false;
+        if(speculative&&(!core||frame-settled>=rollback.limit))return false;
         const decision=core?.prepare(frame);
         if(core&&!decision)return false;
         // Never repeat a touch displacement. Only held buttons are predictable.
@@ -124,7 +124,7 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
             ++corrections;
         }
         settle();
-        while(frame<end&&!finished)if(!simulate(!world.headlessReplay))throw Error('TH02 correction stalled');
+        while(frame<end&&!finished)if(!simulate())throw Error('TH02 correction stalled');
     }
     return {
         start:guard(()=>transport.connect()),
@@ -152,7 +152,6 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
         delay,
         get captured(){return nextCapture-delay;},
         get rollback(){return !!core;},
-        get canBatch(){return world.headlessReplay && frame-settled+1<rollback.limit && world.canPredict();},
         get confirmedFrame(){return settled;},
         get corrections(){return corrections;},
         get finished(){return finished&&settled===frame;},
@@ -187,8 +186,7 @@ export class ConfirmedRoomClock {
         // stop both clocks together, never queue local rows for later playback.
         if(peer.rollback){
             for(let ticks=0;ticks<2&&this.stepDue>=period&&!peer.finished;++ticks){
-                const batch=!ticks&&this.stepDue>=2*period&&peer.canBatch;
-                if((peer.captured===peer.frame&&!peer.capture())||!peer.advance(false,!batch)){
+                if((peer.captured===peer.frame&&!peer.capture())||!peer.advance()){
                     ++this.waits;
                     this.stepDue=period;
                     break;

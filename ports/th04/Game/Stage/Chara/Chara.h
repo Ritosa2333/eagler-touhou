@@ -29,21 +29,6 @@ public:
 	float GetOptionY() const {return m_optionValid?m_optionY:m_curY;}
 	bool BombScrollFrozen() const {return m_bombScrollFrozen;}
 
-	struct SpritePose {
-		float x,y,optionX,optionY,radius,angle;
-		int image,miss;
-		bool options,ghost,visible;
-	};
-	static constexpr int RollbackLimit=12;
-	void RecordRemotePose();
-	SpritePose DisplayPose() const;
-
-private:
-	SpritePose CurrentPose() const;
-	SpritePose m_history[RollbackLimit+1]{};
-	int m_nextPose=0;
-	bool m_remote=false;
-
 //params that must be initialized by child class constructor
 protected:
 	float m_moveSpeed,m_moveSpeedDiagonal;
