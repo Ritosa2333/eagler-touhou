@@ -2,10 +2,12 @@ import {NativeLockstep} from './native-lockstep.mjs';
 import {FireControl} from './fire-control.js';
 import {unpackTouch} from './touch-input.js';
 import {createVersusPause} from './native-versus-pause.mjs';
+import {createSelectionInputGate} from './native-selection-input-gate.mjs';
 
 // Both peers drive the complete native lifecycle using the same accepted ticks.
 export function createNativeMatch({seat, channel, engine, sample, options = {}, onFrame = () => {}, onConfirmedInput = () => {}, onError = () => {}, now = () => performance.now()}) {
   const fire = [new FireControl(),new FireControl()];
+  const selectionGate=createSelectionInputGate();
   const pause=createVersusPause(options);
   let running = true, frames = 0, lastProgress = now();
   const metadata=()=>({scene:engine._th03_classic_scene?.()??0,round:engine._th03_semantic_round?.()??-1,serial:engine._th03_classic_match_serial?.()??0,characters:[engine._th03_selection_index?.(0)??-1,engine._th03_selection_index?.(1)??-1],winner:engine._th03_classic_match_winner?.()??-1});
@@ -17,6 +19,7 @@ export function createNativeMatch({seat, channel, engine, sample, options = {}, 
     const menu=pause.advance(inputs,engine._th03_classic_scene?.()??9,engine._th03_classic_surrender_allowed?.()??true);
     if(menu.paused){fire.forEach(f=>f.reset());frames++;lastProgress=now();onConfirmedInput(frame,recordedInputs,{...metadata(),restartRequested:menu.restartRequested&&menu.seat===seat});onFrame(frame,new Int32Array(0));return;}
     if(menu.resumed){fire.forEach(f=>f.reset());if(menu.result>1)engine._th03_classic_surrender?.(menu.seat,menu.result===3);inputs=[0,0];}
+    inputs=selectionGate.apply(engine._th03_classic_scene?.()??9,inputs);
     inputs.forEach((value,seat)=>{const t=unpackTouch(value);engine._th03_classic_touch?.(seat,t.active,t.begin||false,t.unlimited,t.x,t.y);});
     const selecting=engine._th03_classic_scene?.()===3;
     const lanes = inputs.map((bits,index) => {
