@@ -76,4 +76,6 @@ if(!process.argv.includes('--engine-only')){
   const files=Object.fromEntries(names.map(name=>{const b=readFileSync(resolve(out,name));return [name,{bytes:b.length,sha256:hash(b)}]}));
   writeFileSync(resolve(out,'runtime-files.json'),JSON.stringify({schema:'eagler-touhou/runtime-directory/1',files},null,2));
   console.log('Built',resolve(out,'th04.html'));
+  if(process.argv.some(arg=>arg.startsWith('--runtime-output='))||existsSync(resolve(root,'build/GENSO/東方幻想.郷')))
+    await import('./package-managed.mjs');
 }

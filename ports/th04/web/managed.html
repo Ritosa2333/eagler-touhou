@@ -1,0 +1,10 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="eagler-data-provider" content="retail-memory">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body,#game{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
+#game{display:grid;place-items:center}
+canvas{width:min(100%,160vh);height:auto;aspect-ratio:8/5;image-rendering:pixelated;outline:none}
+canvas[data-aspect=classic]{width:min(100%,133.333vh);aspect-ratio:4/3}
+</style><script type="module" src="managed-shell.mjs"></script></head>
+<body><div id="game"><canvas id="canvas" width="640" height="400" tabindex="0"></canvas></div></body></html>

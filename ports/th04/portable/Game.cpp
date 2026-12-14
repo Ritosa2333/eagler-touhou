@@ -343,6 +343,26 @@ extern "C" int th04_current_stage_frame(){
 }
 extern "C" int th04_trace_frame_count(){return int(th5w::original::Trace().inputs.size());}
 extern "C" int th04_trace_complete(){return game&&game->m_curSchemeID==4&&static_cast<th5w::CStage*>(game->m_pCurScheme)->GetCurFrameCount()+1>=th04_trace_frame_count();}
+extern "C" EMSCRIPTEN_KEEPALIVE int th04_launch_room(int difficulty,unsigned seed,int one,int two,int three){
+ return Guard([&]{
+  using namespace th5w;
+  delete game->m_pCurScheme;game->m_pCurScheme=nullptr;
+  auto& g=CGame::GVar();
+  g.m_bPracticeMode=g.m_bReplayMode=false;
+  g.m_playDifficulty=g.m_initDifficulty=difficulty;
+  g.m_playStage=difficulty==4?6:0;
+  g.m_playChara=one/2;g.m_playShotType=one%2;
+  g.coopStyle[1]=two;g.coopStyle[2]=three;
+  g.m_titleRandSeed=seed;
+  g.OnBeginGame();
+  g.m_randomSeed[g.m_playStage]=seed;
+  game->m_fpsLimit=56;
+  auto* next=new CStage;
+  game->m_pCurScheme=next;
+  game->m_curSchemeID=4;
+  next->Initialize();
+ });
+}
 extern "C" int th04_launch_stage(int stage,int chara,int shot,int warpMode){
  if(!game||stage<0||stage>7)return 0;
  return Guard([&]{

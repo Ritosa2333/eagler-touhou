@@ -1,0 +1,117 @@
+import {createManagedTransport} from './managed-transport.mjs';
+import {ConfirmedRoomClock,createConfirmedPeerRun,validCoopInput} from './native-coop-peers.mjs';
+import {createPc98SpectatorPublisher} from './pc98-spectator-publisher.mjs';
+import {createLocalSpectator} from './pc98-local-spectator.mjs';
+import {createPc98SpectatorChannel} from './pc98-spectator-channel.mjs';
+
+const roles=['host','guest','guest2'],tickMs=1000/56;
+const keys=[38,40,37,39,88,90,160,27,13];
+export function tick(m,masks){
+    keys.forEach((code,i)=>m._th05_key(code,(masks[0]>>i)&1));
+    m._th04_local_input(masks[1],masks[2]);
+    m._th05_motion(1,0);
+    if(!m._th05_tick(1))throw Error('TH04 stopped');
+    m._th05_post_present();
+}
+function roomTick(m,row){
+    const host=row[0];
+    tick(m,[(host&127)|((host&1024)>>3)|((host&128)<<1),row[1]&127,row[2]&127]);
+}
+function rulesFor(o){
+    return [o.netplayPlayerCount,o.netplayDifficulty,o.netplayInitialSpares??2,o.netplayInitialBombs??3,
+        +!!o.netplayChallengeMode,o.netplaySeed>>>0,...roles.map((_,i)=>{
+            const l=o.netplayLoadouts[i];
+            return l?l.character*2+l.shot:0;
+        })];
+}
+function validateHeader(h){
+    const r=h.rules;
+    if(h.game!=='04'||h.version!==1||h.tickMs!==tickMs||!h.spectatorInputOnly||![2,3].includes(h.players)||
+       !Array.isArray(r)||r.length!==9||r[0]!==h.players||r.some((v,i)=>!Number.isInteger(v)||v<0||v>[3,4,255,255,1,0xffffffff,3,3,3][i]))
+        throw Error('TH04 房间规则无效');
+}
+function validateRow(row,h){
+    if(!Array.isArray(row)||row.length!==3||row.some((v,i)=>!validCoopInput(v)||(i>=h.players&&v)))throw Error('TH04 输入无效');
+}
+function start(m,rules,seat){
+    const [count,difficulty,spares,bombs,challenge,seed,...styles]=rules;
+    m._th04_local_players(count);
+    m._th04_view(seat,0);
+    m._th04_coop_rules(spares,bombs,challenge);
+    if(!m._th04_launch_room(difficulty,seed,...styles))throw Error('TH04 开局失败');
+}
+export function joinRoom({m,options,input,emit,fail,exit}){
+    const rules=rulesFor(options),count=rules[0],seat=options.netplayPlayer;
+    const header={game:'04',players:count,version:1,spectatorInputOnly:true,tickMs,rules};
+    validateHeader(header);
+    start(m,rules,seat);
+    const clock=new ConfirmedRoomClock(tickMs),rows=[];
+    const transport=createManagedTransport(options,roles,fail,'TH04');
+    const status=globalThis.__th04PeerTransport=transport.status;
+    const url=new URL(options.netplayUrl);
+    const identity=['th04/1',...['room','run','runtimeGeneration'].map(k=>url.searchParams.get(k)),rules];
+    let checkedFrame=0,ended=false;
+    const tape={get length(){return rows.length;},slice:(a,b)=>rows.slice(a,b),get end(){return ended;}};
+    const publisher=seat===0?createPc98SpectatorPublisher(header,tape,()=>status.relay,fail):null;
+    const peer=createConfirmedPeerRun({count,seat,delay:3,identity,transport,fail,
+        sample(){const mask=input.sample();return (mask&127)|((mask&128)<<3)|((mask&256)>>1);},
+        world:{
+            step(frame,row){
+                roomTick(m,row);
+                return !m._th05_alive()||m._th05_scene()===2;
+            },
+            hash:()=>m._th04_coop_hash()>>>0
+        },
+        checkpoint(frame){checkedFrame=frame;},
+        confirmed(frame,row){if(publisher){rows.push(row);publisher.kick();}}
+    });
+    status.timing=()=>({frame:peer.frame,confirmed:peer.confirmedFrame,checkedFrame,waits:clock.waits,catchups:clock.catchups,
+        stageFrame:m._th04_local_state(0,12),bombs:roles.slice(0,count).map((_,i)=>m._th04_local_state(i,3))});
+    peer.start();
+    return {
+        frame(now){
+            if(!peer.ready)return 0;
+            const old=peer.frame;
+            clock.frame(now,peer);
+            if(peer.frame!==old)m._th05_present();
+            if(peer.finished){ended=true;publisher?.kick();exit();}
+            Object.assign(globalThis,{__eaglerNetplayLanActive:true,__eaglerNetplayLanFrame:peer.frame,
+                __eaglerNetplayLanConfirmed:peer.confirmedFrame,__eaglerNetplayInputDelayFrames:3});
+            return peer.frame;
+        },
+        stop(){publisher?.stop();peer.close();delete globalThis.__th04PeerTransport;}
+    };
+}
+
+export function watchRoom({m,options,canvas,emit,fail}){
+    const run='pc98_04_'+new URL(options.netplayUrl).searchParams.get('run');
+    let revision=0;
+    const viewer=createLocalSpectator({game:'04',options,smoothPresentation:true,stable:JSON.stringify,
+        validateHeader,validateRow,onError:fail,
+        channelFactory(){
+            const channel=createPc98SpectatorChannel(options,fail);
+            globalThis.__th04PeerTransport={peers:new Map(),get relay(){return channel.relay;}};
+            return channel;
+        },
+        async createReplica(header,{onFrame}){
+            start(m,header.rules,-1);
+            let frame=0;
+            return {get frame(){return frame;},advance(row){
+                roomTick(m,row);
+                ++frame;
+            },present(){m._th05_present();onFrame(canvas);},stop(){}};
+        }
+    });
+    function report(){
+        emit({event:'runtime-info',spectatorPlayback:{version:1,run,revision:++revision,min:viewer.min,
+            position:viewer.frame,received:viewer.received,edge:viewer.received,target:viewer.target,
+            paused:viewer.paused,seeking:viewer.seeking,following:viewer.following,ended:viewer.ended,nodes:viewer.nodes}});
+    }
+    const timer=setInterval(report,200);
+    return {frame:()=>viewer.frames,playback({action,frame}){
+        if(action==='live')viewer.live();
+        else if(action==='seek')viewer.seek(frame);
+        else viewer.pause(action==='pause');
+        report();
+    },stop(){clearInterval(timer);viewer.stop();delete globalThis.__th04PeerTransport;}};
+}

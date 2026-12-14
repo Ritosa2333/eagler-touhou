@@ -3,6 +3,8 @@ build/
 out/
 dist/
 /artifacts/
+/build-eagler/
+/content/
 /cmake-build-*/
 third_party/SDL3*/
 CMakeUserPresets.json

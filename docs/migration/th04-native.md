@@ -1,5 +1,28 @@
 # TH04 原生版与本机合作
 
+## Eagler 本地房间
+
+在 `ports/th04` 准备好 `build/GENSO` 和 EMSDK，执行 `node scripts/build-eagler.mjs`。原生运行时输出至 `build-eagler`，自备游戏数据生成 `content/th04.data`。只改房间脚本时执行 `node scripts/package-managed.mjs` 即可。
+
+在已安装依赖并构建 React 前端的 Eagler 根目录，用两个 PowerShell 窗口分别启动中继和开发站：
+
+```powershell
+$env:EAGLER_NETPLAY_RELAY_HOST='127.0.0.1'
+$env:EAGLER_NETPLAY_RELAY_PORT='18415'
+node services/relay/src/netplay-relay.mjs
+```
+
+```powershell
+$env:EAGLER_DEVELOPMENT_GAMES='th04'
+$env:EAGLER_TOUHOU_NETPLAY_RELAY='ws://127.0.0.1:18415/'
+$env:EAGLER_DEVELOPMENT_UNICODE_FONT=(Resolve-Path ports/th04/build/fonts/unifont.otf).Path
+node launcher/scripts/serve.mjs 18414
+```
+
+从 [本机大厅](http://127.0.0.1:18414/lobby.html?test=th04) 创建东方幻想乡房间，各玩家在独立浏览器会话中加入、选机、准备。房主开局后各端以 3 帧输入延迟同步，每 120 帧比较游戏状态。观战端用房主确认的输入重演。浏览器联调在 `ports/th04` 运行 `uv run --with playwright python scripts/check-eagler-room.py`。
+
+## 单机与同屏
+
 [th04-port](https://github.com/IxinorTyan/th04-port) 的源码基点为 `aef6a48124bef3ffb903df4dd9821af82ea2a7d2`。子树连接点 `b8ba944e651eb0cad5c65fcc33125fbbcbba61af` 在 `ports/th04/native` 保留原始目录树。后续迁至 `ports/th04`，替换旧 PC-98 模拟器。来源见 [source-import.json](../../ports/th04/source-import.json)。
 
 在 `ports/th04` 配置 EMSDK，执行 `node scripts/build-eagler.mjs`。将自备的原版文件放到 `build/GENSO`，执行 `python scripts/play-local.py --players 3`。参数支持 1、2、3 人，默认单人。浏览器检查使用 `python scripts/check-local-coop.py`，需要 Chrome、Playwright 和 Pillow。
