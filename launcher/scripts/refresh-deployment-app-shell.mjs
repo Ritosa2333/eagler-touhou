@@ -634,8 +634,9 @@ try {
 
   if (reactTarget) {
     if (selectedFiles && !isDeepStrictEqual(selectedFiles, await artifactIdentities(selectedArtifact))) throw new Error("React frontend artifact changed during refresh");
+    // Runtime files can be reused, but a changed language catalog needs full site verification.
     await run(process.execPath, [resolve(project, "scripts/verify-server-build.mjs"), appRoot,
-      ...(reuseRuntime ? [`--verified-runtime-base=${root}`] : [])], {capture: true});
+      ...(reuseRuntime && !th16Languages.length ? [`--verified-runtime-base=${root}`] : [])], {capture: true});
     if (!isDeepStrictEqual(originalFiles, await inventoryTree(root, {sidecars: true}))) throw new Error("deployment changed while preparing refresh");
     await renamePublicationDirectory(root, backup);
     try {await renamePublicationDirectory(candidate, root);}
