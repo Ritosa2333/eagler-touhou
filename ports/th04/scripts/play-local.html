@@ -31,6 +31,7 @@ import {startClock} from './clock.mjs';
 import {fontCells} from './font-cells.mjs';
 
 const canvas = document.querySelector('canvas');
+const processMode = new URLSearchParams(location.search).has('process');
 const focus = () => canvas.focus({preventScroll:true});
 window.addEventListener('focus', focus);
 window.addEventListener('keydown', focus, true);
@@ -40,11 +41,11 @@ focus();
 // The engine loads the bank and starts music before Chrome allows audio.
 let audio;
 const pending = [];
-const sound = {measure: () => audio?.measure() ?? -1, akyuAvailable:await hasAkyu()};
+const sound = {measure: () => processMode ? -1 : audio?.measure() ?? -1, akyuAvailable:await hasAkyu()};
 for (const method of ['bank','song','action','select','sound','focus']) {
     sound[method] = (...args) => {
         if (audio) return audio[method](...args);
-        pending.push([method, args]);
+        if (!processMode || method!=='sound') pending.push([method, args]);
     };
 }
 async function unlock() {
@@ -101,16 +102,21 @@ installAssets(m, new Map(await Promise.all(REQUIRED.map(async (name,i) => {
 }))));
 configurePractice(m);
 if (!m._th05_initialize()) throw Error('TH04 initialization failed');
-bindInput(m, canvas);
+if (!processMode) bindInput(m, canvas);
 canvas.focus();
 if (new URLSearchParams(location.search).has('debug')) window.th04 = {m, get audio(){ return audio; }};
 function save() {
     m._th05_save();
     return store.sync();
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
-startClock(m, () => store.sync(), console.error, async () => {
-    await save();
-    location.reload();
-});
+if (processMode) {
+    const {createPeer}=await import('/process-peer.mjs');
+    window.peer=createPeer(m,seat);
+} else {
+    document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+    startClock(m, () => store.sync(), console.error, async () => {
+        await save();
+        location.reload();
+    });
+}
 </script>

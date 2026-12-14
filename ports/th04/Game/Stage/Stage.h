@@ -204,6 +204,7 @@ public:
 	bool CanAutoShoot(float x,float y) const;
 	bool Continuing() const { return m_bContinueScr; }
 	bool BossVisible() const { return GetBossBarData().present; }
+	unsigned CoopHash() const;
 	int ActiveBulletAngle(int index) const;
 	int HitBossPart(float x, float y, float halfWidth, float halfHeight);
 protected:

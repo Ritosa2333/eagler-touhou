@@ -11,6 +11,7 @@ RUNTIME = ROOT / 'artifacts' / 'runtime'
 FONTS = ROOT / 'build' / 'fonts'
 FILES = {
     '/': Path(__file__).with_suffix('.html'),
+    '/process-peer.mjs': ROOT / 'scripts/process-peer.mjs',
     '/local/0': ROOT / 'build/GENSO/東方幻想.郷',
     '/local/1': ROOT / 'build/GENSO/幻想郷ED.DAT',
     **{'/local/' + name: FONTS / name for name in ('msgothic.ttc', 'unifont.otf')

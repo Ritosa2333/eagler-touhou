@@ -1343,6 +1343,39 @@ bool CStage::TeamAlive() const
 	return false;
 }
 
+unsigned CStage::CoopHash() const
+{
+	unsigned hash=2166136261u;
+	const auto add=[&](unsigned v){ hash=(hash^v)*16777619u; };
+	const auto point=[&](float x,float y){ add(int(x*256)); add(int(y*256)); };
+	add(CGame::GVar().m_playStage); add(m_curFrame); add(m_curScore); add(m_curDream);
+	add(m_playerPerformance); add(m_curNPointItem); add(m_curNGraze);
+	add(original::Demo().seed); add(original::Demo().ringIndex); add(original::TraceRingCrc());
+	add(m_bPaused); add(m_bContinueScr); add(BrowserDialogue()); add(m_bInCharaBomb);
+	for (int i=0;i<m_playerCount;++i) {
+		const auto& seat=m_seats[i];
+		auto* p=Player(i);
+		add(p->Style()); point(p->m_curX,p->m_curY); add(p->GetPower());
+		add(i?seat.lives:m_nCurLife); add(i?seat.bombs:m_nCurBomb);
+		add(p->m_bMiss); add(p->m_invulnerableTimeLeft); add(p->m_nextLifeComeTimeLeft);
+		add(seat.rescue.presses); add(seat.misses); add(seat.damage);
+	}
+	for (const auto& e:m_pEnemy->m_enemy) {
+		add(e.flag);
+		if (e.flag) { point(e.curX,e.curY); add(e.life); }
+	}
+	for (const auto& b:m_pEnemyBullet->m_bullets) {
+		add(b.flag);
+		if (b.flag) { point(b.curX,b.curY); point(b.velX,b.velY); add(b.age); }
+	}
+	if (m_pMidBoss) { add(m_pMidBoss->m_curPhase); add(m_pMidBoss->m_curHP); }
+	if (m_pBoss) {
+		add(m_pBoss->m_curPhase); add(m_pBoss->m_curPhaseFrame); add(m_pBoss->m_curHP);
+		point(m_pBoss->m_curX,m_pBoss->m_curY); add(m_pBoss->m_damageFifths);
+	}
+	return hash;
+}
+
 int CStage::ActiveBulletAngle(int index) const
 {
 	for (const auto& bullet:m_pEnemyBullet->m_bullets)

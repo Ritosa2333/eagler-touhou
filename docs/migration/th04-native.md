@@ -4,6 +4,10 @@
 
 在 `ports/th04` 配置 EMSDK，执行 `node scripts/build-eagler.mjs`。将自备的原版文件放到 `build/GENSO`，执行 `python scripts/play-local.py --players 3`。参数支持 1、2、3 人，默认单人。浏览器检查使用 `python scripts/check-local-coop.py`，需要 Chrome、Playwright 和 Pillow。
 
+三进程合作：在 `ports/th04` 构建后运行 `uv run --with playwright python scripts/play-processes.py`，使用本机 Chrome。三个窗口分别运行一份游戏，默认使用各自的个人视角。1P 操作标题菜单。每个窗口都能用方向键、Z、X 和左 Shift 操作自己的角色；聚焦 1P 窗口时，也可以用下表三套键位同时操作。关闭任一窗口结束这场对局。进程使用临时浏览器配置，存档不跨次保留。
+
+启动器通过本机管道向三个实例提交相同的逐帧输入，收齐三端的帧号、场景、状态校验值和帧时长后继续。任一端停顿时其余端等待，状态不一致时报告出错帧。使用 `uv run --with playwright python scripts/play-processes.py --check` 自动检查独立进程、混队选机、移动、暂停传输和炸弹结算。
+
 | 玩家 | 移动 | 射击 | 炸弹 | 低速 |
 | --- | --- | --- | --- | --- |
 | 1P | 方向键 | Z | X | 左 Shift |

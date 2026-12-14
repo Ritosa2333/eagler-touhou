@@ -144,6 +144,11 @@ EMSCRIPTEN_KEEPALIVE void th04_local_input(int second, int third) {
 	th5w::CStage::localInput[1]=second;
 	th5w::CStage::localInput[2]=third;
 }
+EMSCRIPTEN_KEEPALIVE unsigned th04_coop_hash() {
+	if(game->m_curSchemeID==4)
+		return static_cast<th5w::CStage*>(game->m_pCurScheme)->CoopHash();
+	return game->m_globalVar.m_titleRandSeed;
+}
 EMSCRIPTEN_KEEPALIVE int th04_local_state(int seat, int field) {
 	if (!game || game->m_curSchemeID!=4) return -1;
 	auto* stage=static_cast<th5w::CStage*>(game->m_pCurScheme);
