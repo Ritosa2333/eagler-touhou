@@ -6,6 +6,7 @@
 namespace th5w {
 namespace {
 enum MainRow { MainGame, Extra, Practice, Replay, HighScore, MusicRoom, Option, About, Quit, MainCount };
+constexpr char SongCode[] = "BADAPPLE";
 enum OptionRow { PageTitle, Rank, Lives, Bombs, BGM, SE, Speed, Language, PlayerPoint,
                  Hitboxes, Smooth, Effects, Aspect, StageIntro, MusicVolume, EffectVolume, Reset, LeaveOptions };
 struct OptionPage {
@@ -319,7 +320,10 @@ void CTitleScreen::DrawMainMenu()
         DrawLabel(slot, 272, MainY(row), color);
     }
     DrawCursors(256, 352, MainY(m_mainCursor));
-    if (m_mainCursor == About) {
+    if (m_mainCursor == Extra && !m_extraUnlocked) {
+        const auto* text=locale::Text(u8"据说，About 里藏着一首曲子……");
+        locale::Print(text,624-locale::Pixels(text),op::ScreenY(384),1,1,1,2);
+    } else if (m_mainCursor == About) {
         const auto* text=locale::Text(u8"\u5173\u4e8e\u672c\u4f5c");
         locale::Print(text,624-locale::Pixels(text),op::ScreenY(384),1,1,1,2);
     } else if (m_mainCursor == Practice)
@@ -328,6 +332,18 @@ void CTitleScreen::DrawMainMenu()
         DrawDescription("\x83\x8a\x83\x76\x83\x8c\x83\x43\x82\xf0\x8d\xc4\x90\xb6\x82\xb5\x82\xdc\x82\xb7");
     else
         DrawDescription(MenuDescriptions[m_mainCursor == MainGame ? 22 + CGame::GVar().m_initDifficulty : originalRow[m_mainCursor]]);
+}
+
+void CTitleScreen::AboutLetter(char letter)
+{
+    auto& g = CGame::GVar();
+    if (!m_about || g.m_allStagesUnlocked) return;
+    m_songLetters = letter == SongCode[m_songLetters] ? m_songLetters + 1 : int(letter == SongCode[0]);
+    if (SongCode[m_songLetters]) return;
+    g.m_allStagesUnlocked = true;
+    m_extraUnlocked = true;
+    g.SaveConfig();
+    op::Sound(7);
 }
 
 void CTitleScreen::DrawAbout()
@@ -359,6 +375,18 @@ void CTitleScreen::DrawAbout()
     line(292,u8"\u611f\u8c22\u6e38\u73a9\uff01",true);
     line(310,u8"\u4e5f\u8c22\u8c22\u4f60\u770b\u5230\u8fd9\u91cc\u3002");
     line(352,u8"Esc\uff1a\u8fd4\u56de");
+    if (CGame::GVar().m_allStagesUnlocked) {
+        locale::Print(u8"♪ BAD APPLE!!",24,top+376,1.f,.81f,.27f,2);
+    } else if (m_songLetters) {
+        std::string song = u8"♪ ";
+        for (int i=0; SongCode[i]; ++i) {
+            if (i==3) song += ' ';
+            song += i<m_songLetters ? SongCode[i] : '_';
+        }
+        locale::Print(song,24,top+376,.87f,.79f,.92f);
+    } else {
+        locale::Print(locale::Text(u8"♪ 还记得第三面的道中曲吗？"),24,top+376,.56f,.53f,.62f);
+    }
 }
 
 void CTitleScreen::TurnPage(int delta)
@@ -547,11 +575,11 @@ void CTitleScreen::ParseMenuKey(unsigned short key)
         }
         // ReC98 th04/op/m_main.cpp:283-299,367-420: evaluate Up and Down independently, then confirm, then cancel.
         if (op::Input::UpKey(key)) {
-            do { Cycle(m_mainCursor, -1, MainGame, Quit); } while (!MainEnabled(m_mainCursor));
+            do { Cycle(m_mainCursor, -1, MainGame, Quit); } while (m_mainCursor != Extra && !MainEnabled(m_mainCursor));
             op::Sound(1);
         }
         if (op::Input::DownKey(key)) {
-            do { Cycle(m_mainCursor, 1, MainGame, Quit); } while (!MainEnabled(m_mainCursor));
+            do { Cycle(m_mainCursor, 1, MainGame, Quit); } while (m_mainCursor != Extra && !MainEnabled(m_mainCursor));
             op::Sound(1);
         }
         if (confirm && MainEnabled(m_mainCursor)) {
@@ -578,6 +606,7 @@ void CTitleScreen::ParseMenuKey(unsigned short key)
                     if (art.Load(CGame::s_pCurGame->m_th5Dat1,"ED04.PI",palette))
                         m_aboutArt=art.Image(palette);
                 }
+                m_songLetters=0;
                 m_about=true;
                 break;
             case Quit: m_quitCode = TITLESCREEN_END_QUIT_GAME; break;

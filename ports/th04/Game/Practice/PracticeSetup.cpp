@@ -43,7 +43,7 @@ void ResetPhase(Config& p){
  p.startHP=-1;
 }
 int SelectStage(Config& p,bool ready){
- const int count=Available()?7:6;
+ const int count=SetupStageAvailable(6)?7:6;
  Panel box(Surface::Selection,304,89,276,292,ready);
  box.Heading(Text(u8"\u9009\u62e9\u5173\u5361"));
  if(ready&&Cancel())return 2;
@@ -256,7 +256,7 @@ void OpenSetup(int stage){
  menu=MenuState{};
  static bool first=true;
  if(first){regularDifficulty=CGame::GVar().m_initDifficulty;MenuConfig().mode=1;MenuConfig().stage=stage;first=false;}
- menu.stage=Config::Bound(MenuConfig().stage,0,Available()?6:5);
+ menu.stage=Config::Bound(MenuConfig().stage,0,SetupStageAvailable(6)?6:5);
 }
 bool StartSetup(){
  auto& g=CGame::GVar();Config p=MenuConfig();if(!Available()){const int stage=p.stage;p=Config();p.stage=stage;p.mode=0;}

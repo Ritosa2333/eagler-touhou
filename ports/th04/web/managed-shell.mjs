@@ -19,7 +19,11 @@ function touchScene(){
     if(id===13)return 5;
     return id===0?4:0;
 }
-const input=managedInput({game,epoch,active:()=>active,options:()=>options,onKey(){},scene:touchScene});
+const input=managedInput({game,epoch,active:()=>active,options:()=>options,scene:touchScene,
+    onKey(code,down){
+        if(active&&!mp&&down&&/^Key[A-Z]$/.test(code))m._th04_about_letter(code.charCodeAt(3));
+    }
+});
 globalThis.__eaglerPC98Options=()=>options;
 function live(msg){
     switch(msg.command){

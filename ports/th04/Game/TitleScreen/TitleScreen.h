@@ -21,6 +21,7 @@ class CTitleScreen : public CScheme {
     C2DImage* m_background = nullptr;
     C2DImage* m_aboutArt = nullptr;
     bool m_about = false;
+    int m_songLetters = 0;
     C2DImageArray m_menuSprites;
     C2DImageArray m_cursors;
     int m_mainCursor = 0, m_optionCursor = 0;
@@ -47,6 +48,7 @@ class CTitleScreen : public CScheme {
     bool MainEnabled(int row) const;
 
 public:
+    void AboutLetter(char letter);
     void Initialize(bool bRollTama, int cursorInitialPos = 0, bool bSwitchMusic = true);
     int Step() override;
     void Draw() override;

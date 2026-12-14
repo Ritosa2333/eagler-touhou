@@ -45,6 +45,7 @@ public:
 	//loaded from config
 	bool m_bClear[4][5];
 	bool m_bExtraPlayable[4];
+	bool m_allStagesUnlocked = false;
 	unsigned char m_defaultHighScoreName[10];
 	char m_defaultReplayName[10];
 

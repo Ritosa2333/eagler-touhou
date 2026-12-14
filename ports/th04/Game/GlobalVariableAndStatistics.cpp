@@ -109,6 +109,7 @@ void CGlobalVariableAndStatistics::LoadProgramConfig()
 
 bool CGlobalVariableAndStatistics::ExtraUnlocked(int chara, int shot) const
 {
+	if (m_allStagesUnlocked) return true;
 	const int c = chara & 1;
 	const int bit = 1 << (shot & 1);
 	for (int d = 1; d <= 3; d++) // Normal, Hard, Lunatic (Easy does NOT unlock Extra in TH04)
@@ -142,6 +143,7 @@ void CGlobalVariableAndStatistics::LoadConfig()
 	memset(m_defaultReplayName,0,sizeof(m_defaultReplayName));
 
 	memset(m_bClear,0,sizeof(m_bClear));
+	m_allStagesUnlocked = false;
 
 	// Import native 10-byte TH04 MIKO.CFG if present in game directory
 #if !defined(__EMSCRIPTEN__) && defined(TH04_PORTABLE)
@@ -199,6 +201,7 @@ void CGlobalVariableAndStatistics::LoadConfig()
 		const int aspect = fgetc(fp);
 		if (aspect >= 0 && aspect < 4) m_options.aspect = aspect;
 		m_options.stageIntro = fgetc(fp) == 1;
+		m_allStagesUnlocked = fgetc(fp) == 1;
 	}
 	fclose(fp);
 }
@@ -278,11 +281,14 @@ bool CGlobalVariableAndStatistics::SaveConfig()
 		o.stageIntro
 	};
 	append(options, sizeof(options));
+	const unsigned char unlocked = m_allStagesUnlocked;
+	append(&unlocked, 1);
 	return AtomicWriteBytes(TH05_SAVE("th04_game.cfg"), buf.data(), buf.size());
 }
 
 bool CGlobalVariableAndStatistics::PracticeStageUnlocked(int stage) const
 {
+ if(m_allStagesUnlocked) return stage>=0 && stage<=6;
  const int style = PlayStyleIndex();
  return stage>=0 && stage<6 && style>=0 && style<4 &&
   m_playDifficulty>=0 && m_playDifficulty<4 &&

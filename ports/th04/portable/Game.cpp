@@ -260,6 +260,10 @@ EMSCRIPTEN_KEEPALIVE double th05_frame_seconds(){
 }
 EMSCRIPTEN_KEEPALIVE int th05_alive(){return game&&game->m_pCurScheme&&!failed;}
 EMSCRIPTEN_KEEPALIVE int th05_scene(){return game?game->m_curSchemeID:0;}
+EMSCRIPTEN_KEEPALIVE void th04_about_letter(int letter){
+    if(game->m_curSchemeID==2)
+        static_cast<th5w::CTitleScreen*>(game->m_pCurScheme)->AboutLetter(char(letter));
+}
 EMSCRIPTEN_KEEPALIVE int th05_ticks(){return int(ticks);}
 EMSCRIPTEN_KEEPALIVE void th05_key(int key,int down){th5w::web::SetKey(key,down!=0);}
 EMSCRIPTEN_KEEPALIVE void th05_clear(){th5w::web::ClearKeys();}
