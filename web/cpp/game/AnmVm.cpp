@@ -184,7 +184,8 @@ T step_interp(Interp<T>& it, float game_speed) {
     } else if (it.mode == 8) {
         it.current = hermite_v(it.initial, it.goal, it.bezier1, it.bezier2, it.timer.current_f / float(end));
     } else {
-        it.current = lerp_v(it.initial, it.goal, ease(it.mode, it.timer.current_f, float(end)));
+        const float t = it.mode == 0 ? it.timer.current_f / float(end) : ease(it.mode, it.timer.current_f, float(end));
+        it.current = lerp_v(it.initial, it.goal, t);
     }
     return it.current;
 }
@@ -283,19 +284,18 @@ float step_interp_float(Interp<float>& it, float game_speed) { return step_inter
 Vec2 step_interp_vec2(Interp<Vec2>& it, float game_speed) { return step_interp(it, game_speed); }
 float interp_ease(int mode, float t, float end) noexcept { return ease(mode, t, end); }
 
-Vec3 anm_world_rotation(AnmVm& v) {
-    v.world_rotation = v.rotation;
+const Vec3& anm_world_rotation(AnmVm& v) {
     if (v.root != nullptr && (v.flags_hi & AnmVm::kHiDetached) == 0) {
         auto& root = *v.root;
         if (root.root != nullptr) anm_world_rotation(root);
         else root.world_rotation = root.rotation;
         const Vec3 p = root.world_rotation;
-        v.world_rotation.x = p.x + v.world_rotation.x;
-        v.world_rotation.y = p.y + v.world_rotation.y;
-        v.world_rotation.z = p.z + v.world_rotation.z;
-        v.rotation.x = normalize_angle(v.rotation.x);
-        v.rotation.y = normalize_angle(v.rotation.y);
-        v.rotation.z = normalize_angle(v.rotation.z);
+        v.world_rotation = {p.x + v.rotation.x, p.y + v.rotation.y, p.z + v.rotation.z};
+        if (std::fabs(v.rotation.x) > kPi) v.rotation.x = normalize_angle(v.rotation.x);
+        if (std::fabs(v.rotation.y) > kPi) v.rotation.y = normalize_angle(v.rotation.y);
+        if (std::fabs(v.rotation.z) > kPi) v.rotation.z = normalize_angle(v.rotation.z);
+    } else {
+        v.world_rotation = v.rotation;
     }
     return v.world_rotation;
 }
@@ -304,16 +304,18 @@ Vec3 anm_world_rotation(AnmVm& v) {
 int anm_set_sprite(AnmFile& f, AnmVm& vm, i32 index) {
     if (f.resource == nullptr) return -1;
     vm.sprite_index = index;
-    vm.sprite_source_slot = f.slot;
     const AnmRuntimeSprite& s = f.sprites[index];
     vm.uv[0] = {s.u0, s.v0};
     vm.uv[1] = {s.u1, s.v0};
     vm.uv[2] = {s.u0, s.v1};
     vm.uv[3] = {s.u1, s.v1};
     vm.sprite_size = {s.width, s.height};
-    for (float* mtx : {vm.texture_matrix, vm.sprite_matrix}) {
-        for (int k = 0; k < 16; ++k) mtx[k] = (k % 5 == 0) ? 1.0f : 0.0f;
+    // 换图只改变两项对角元，世界变换另用 texture_matrix_copy。
+    if (vm.sprite_source_slot < 0) {
+        matrix::identity(vm.texture_matrix);
+        matrix::identity(vm.sprite_matrix);
     }
+    vm.sprite_source_slot = f.slot;
     vm.texture_matrix[0] = vm.sprite_size.x * 0.00390625f;
     vm.texture_matrix[5] = vm.sprite_size.y * 0.00390625f;
     vm.sprite_matrix[0] = (vm.sprite_size.x / s.tex_w) * s.ratio_x;
@@ -423,9 +425,7 @@ void strip_radii(const AnmVm& vm, float window_scale, float& outer, float& inner
 //   mode 0x18 / 0x19（ins_609 / 610）世界空间圆柱带——本作 ANM 未使用，不生成
 // 原版缓冲由 ins_600 族按参数 malloc（$I0 × 0x38 字节，未初始化）；这里在首次生成 / 点数增大时按 $I0 分配，
 // 其余语义相同（点数 < 2 时原版除以 0 得 ±∞ / NaN 角步，此处照算）。
-void generate_strip_geometry(AnmVm& vm, const AnmGeometry& geometry) {
-    const u32 mode = vm.render_mode();
-    if (mode != 9 && mode != 0xd && mode != 0xe) return;
+void generate_strip_geometry(AnmVm& vm, const AnmGeometry& geometry, u32 mode) {
     const i32 nodes = vm.int_vars[0];
     if (nodes <= 0) return;
     if (!vm.vertex_buffer || vm.vertex_capacity < u32(nodes) * 2) vm.allocate_strip(u32(nodes) * 2);
@@ -618,6 +618,13 @@ struct AnmInterpreter {
                     // 静止弹常逐帧停在 stop 指令。仍需抵消计时并执行末尾的插值与速度更新。
                     if (ins.type() == 3 && !vm.pending_interrupt) {
                         stop();
+                    } else if (ins.type() == 300 && !ins.var(0) && ins.i(0) >= 0 && !vm.sprite_mapper &&
+                               vm.file_slot == file.slot && Ins{ins.p + ins.length()}.time() > vm.time.current) {
+                        // 连续换图的脚本在本帧只执行一条常量指令。
+                        vm.flags_lo |= AnmVm::kVisible;
+                        set_sprite(file, ins.i(0));
+                        vm.sprite_set_time = vm.time.current;
+                        next(ins);
                     } else {
                         const int r = execute_instructions();
                         if (r >= 0) { m.game_speed = saved_speed; return r; }
@@ -665,7 +672,8 @@ struct AnmInterpreter {
     }
 
     // LAB_0045fba0 循环；返回 -1 表示继续帧末处理，0/1 表示直接返回该值
-    int execute_instructions() {
+    // 将大分发表留在独立函数，等待帧不必准备解释器的栈空间。
+    [[gnu::noinline]] int execute_instructions() {
         for (;;) {
             const Ins ins{script_base() + vm.ins_offset};
             if (i32(ins.time()) > vm.time.current) return -1;
@@ -1053,11 +1061,14 @@ struct AnmInterpreter {
             vm.entity_offset.z = m.entity_offset_delta.z + vm.entity_offset.z;
         }
         // flags_hi & 0x2000：每帧屏幕 UV 映射（0x468c00）——依赖投影子系统
-        if (vm.active_interps) step_interps();
+        // 消弹碎片大多只做缩放，留在解释器当前栈帧内推进。
+        if (vm.active_interps == vm.scale_interp.bit) vm.active_interps = step_scale();
+        else if (vm.active_interps) step_interps();
         // 0x4632f0：600 系列条带几何（宿主顶点缓冲）
-        {
+        const u32 mode = vm.render_mode();
+        if (mode == 9 || mode == 0xd || mode == 0xe) {
             static const AnmGeometry kDefaultGeometry;
-            generate_strip_geometry(vm, m.geometry != nullptr ? *m.geometry : kDefaultGeometry);
+            generate_strip_geometry(vm, m.geometry != nullptr ? *m.geometry : kDefaultGeometry, mode);
         }
         if (vm.time_callback != 0) {
             // DAT_004c0f44 表：非零槽位可阻止计时
@@ -1087,8 +1098,16 @@ struct AnmInterpreter {
         }
     }
 
+    u16 step_scale() {
+        auto& curve = vm.scale_interp;
+        if (!curve.end_time) return 0;
+        vm.scale = step_interp(curve, m.game_speed);
+        vm.flags_lo |= AnmVm::kScaleDirty;
+        return curve.end_time ? curve.bit : 0;
+    }
+
     // 0x463b30
-    void step_interps() {
+    [[gnu::noinline]] void step_interps() {
         const float s = m.game_speed;
         const u16 active = vm.active_interps;
         // 脚本也会用零时长终止已有插值。只留下本帧推进后仍有效的通道。
@@ -1099,15 +1118,7 @@ struct AnmInterpreter {
         const auto keep = [&next](const auto& curve) {
             if (curve.end_time) next |= curve.bit;
         };
-        if (running(vm.scale_interp)) {
-            vm.scale = step_interp(vm.scale_interp, s); vm.flags_lo |= AnmVm::kScaleDirty;
-            keep(vm.scale_interp);
-        }
-        // 大量消弹粒子只做缩放，不必逐个检查其他通道。
-        if (active == vm.scale_interp.bit) {
-            vm.active_interps = next;
-            return;
-        }
+        if (active & vm.scale_interp.bit) next = step_scale();
         if (running(vm.pos_interp)) {
             const Vec3 p = step_interp(vm.pos_interp, s);
             if (vm.flags_lo & AnmVm::kUsePos2) vm.pos2 = p; else vm.pos = p;

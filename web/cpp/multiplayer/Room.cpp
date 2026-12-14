@@ -247,7 +247,12 @@ bool Room::send_input(const GameSession& session, u64 now_us) {
     const u64 now = now_us / 1000;
     if (!core.ScheduleLocalInput(next_capture, capture(session)) || !channel.LocalCaptured(core, next_capture, now))
         return fail("Could not schedule room input");
-    capture_clock.Captured(now_us);
+    // 对话、换面等需要确认输入。队列排空后从本次实际采样重新计时，
+    // 否则沿用过期的期限会在下一个高刷回调又采一帧，形成长短帧交替。
+    if (history && next_capture == next_frame && !replay_end && !FrameState::can_predict(session))
+        capture_clock.BeginPhase(now_us);
+    else
+        capture_clock.Captured(now_us);
     ++next_capture;
     return true;
 }

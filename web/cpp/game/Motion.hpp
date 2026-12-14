@@ -15,6 +15,12 @@ float cos_f(float a) noexcept;
 // 0x405260：CVTSS2SD → CRT floor → CVTSD2SS
 float floor_f(float a) noexcept;
 // 0x4054d0 / 0x406470 / 0x417510 / 0x4173a0 / 0x426260：x87 fcos/fsin（扩展精度）× 长度后才舍入到单精度
+struct PolarDirection {
+    double x = 0, y = 0;
+    PolarDirection() = default;
+    explicit PolarDirection(float angle) noexcept;
+    Vec3 scaled(float length) const noexcept { return {float(x * length), float(y * length), 0.0f}; }
+};
 Vec3 polar(float angle, float length) noexcept;
 // 0x4052a0 → 0x487aaa：CRT atan2(double, double) → float
 float atan2_f(float y, float x) noexcept;

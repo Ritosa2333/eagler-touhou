@@ -89,9 +89,16 @@ void Renderer::draw_quads(u32 count,const void* data,u32 stride){
  if(!count)return;
  ++stats.calls;
  state.stride=stride;
+ const auto size=size_t(count)*4*stride;
+ // The animation renderer already accumulated these quads in draw order.
+ // Avoid copying large bursts a second time into the streaming buffer.
+ if(size>=65536){
+  flush();
+  issue(state,Topology::Triangles,count*2,data,u32(size),nullptr,IndexType::UInt16,nullptr,0,0,true);
+  return;
+ }
  begin_batch(true);
  const auto* src=static_cast<const u8*>(data);
- const auto size=size_t(count)*4*stride;
  batchBytes.insert(batchBytes.end(),src,src+size);stats.copiedBytes+=size;
  batchCount+=count*2;
  if(batchBytes.size()-batchStart>=1048576)finish_batch();

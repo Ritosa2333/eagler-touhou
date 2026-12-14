@@ -24,6 +24,7 @@ class GraphicsDevice final : public RenderDevice {
         u32 width = 0, height = 0, revision = 0, renderScale = 1;
         touhou::graphics::PixelFormat format = touhou::graphics::PixelFormat::Bgra8;
         std::vector<u8> pixels;
+        std::vector<u8>* source = nullptr;  // 与 resources 中的 ANM 资源同寿命，首次写入时分离
         std::string identity;
     };
     std::map<u32, Texture> textures;
@@ -49,7 +50,7 @@ public:
     bool initialize(u32 render_scale);
     void set_skip_backbuffer_color(bool skip) { skip_backbuffer_color_ = skip; }
     // 为 AnmResource 的每个 entry 建纹理句柄；无贴图且非 '@R' 的 entry 句柄为 0
-    bool preload(const AnmResource&);
+    bool preload(AnmResource&);
     void unload(const AnmResource&);
     u32 texture(const AnmResource&, u32 entry);
 

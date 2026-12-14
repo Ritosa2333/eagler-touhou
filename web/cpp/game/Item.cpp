@@ -32,6 +32,7 @@ constexpr int kAppearEffectScript = 0x65;   // effect.anm 出现特效
 constexpr int kSeasonItemScriptBase = 0x81; // 0x430c90：季节量表道具脚本 = 0x81 + 子季节
 
 inline bool is_season_value(i32 type) { return type >= kItemSeasonValue0 && type <= kItemSeasonValue5; }
+inline i32 point_line(i32 shot) { return shot == 3 ? 148 : 128; }
 inline bool in_rect(const Vec3& p, const Vec3& lo, const Vec3& hi) {
     return lo.x <= p.x && lo.y <= p.y && p.x <= hi.x && p.y <= hi.y;
 }
@@ -49,12 +50,8 @@ void ItemManager::create(AnmManager& anm_manager, AnmFile* bullet_anm, AnmFile* 
     globals = &g;
     player = pl;
     rng = &game_rng;
-    items.assign(size_t(kSlots), Item{});
-    for (int i = 0; i < kSlots; ++i) {
-        items[size_t(i)].index = i;
-        items[size_t(i)].vm.owner = &items[size_t(i)];
-        items[size_t(i)].vm2.owner = &items[size_t(i)];
-    }
+    items.resize(kSlots);
+    indicators.resize(kNormalSlots);
     reset();
 }
 
@@ -65,6 +62,7 @@ void ItemManager::reset() {
     point_active = 0;
     active_count = 0;
     occupied.fill(0);
+    season_slots.fill(0);
     normal_free = nullptr;
     point_free = nullptr;
     for (int i = 0; i < kSlots; ++i) {
@@ -72,10 +70,12 @@ void ItemManager::reset() {
         it = Item{};
         // 原版 memset 整池为 0（VM 的精灵号、缩放等亦为 0，与模板复制前的快照一致）
         it.vm.clear();
-        it.vm2.clear();
         it.index = i;
         it.vm.owner = &it;
-        it.vm2.owner = &it;
+        if (i < kNormalSlots) {
+            indicators[i].clear();
+            indicators[i].owner = &it;
+        }
         push_front(i < kNormalSlots ? normal_free : point_free, it);
     }
     attract_scale = 1.0f;
@@ -84,31 +84,28 @@ void ItemManager::reset() {
 
 void ItemManager::push_front(Item*& head, Item& it) {
     it.next = head;
-    it.prev = nullptr;
-    if (head != nullptr) {
-        if (journal) journal->Touch(head, sizeof(*head));
-        head->prev = &it;
-    }
     head = &it;
 }
 
-void ItemManager::unlink(Item*& head, Item& it) {
-    // 0x405610（prev 为空即为链头，对应原版 prev 指向哨兵）
-    if (it.next != nullptr) {
-        if (journal) journal->Touch(it.next, sizeof(*it.next));
-        it.next->prev = it.prev;
+Item* ItemManager::pop_front(Item*& head) {
+    Item* it = head;
+    if (!it) return nullptr;
+    // 预测帧只改写取出的槽，空闲链的后继没有变化。
+    if (journal) {
+        journal->Touch(it, sizeof(*it));
+        if (it->index < kNormalSlots) journal->Touch(&indicators[it->index], sizeof(AnmVm));
     }
-    if (it.prev != nullptr) it.prev->next = it.next;
-    else head = it.next;
-    it.next = nullptr;
-    it.prev = nullptr;
-    occupied[it.index / 32] |= 1u << (it.index % 32);
+    head = it->next;
+    it->next = nullptr;
+    occupied[it->index / 32] |= 1u << (it->index % 32);
+    return it;
 }
 
 void ItemManager::release(Item& it) {
     // 0x430d90：state = 0 并回到所属空闲链头
     it.state = 0;
     occupied[it.index / 32] &= ~(1u << (it.index % 32));
+    if (it.type == kItemSeason) season_slots[it.index / 32] &= ~(1u << (it.index % 32));
     push_front(it.index < kNormalSlots ? normal_free : point_free, it);
 }
 
@@ -118,9 +115,8 @@ void ItemManager::release(Item& it) {
 Item* ItemManager::spawn(i32 type, const Vec3& pos, float angle, float speed, i32 flag) {
     spawn_count = spawn_count + 1;
     if (!is_season_value(type) && type != kItemSeason) {
-        Item* it = normal_free;
+        Item* it = pop_front(normal_free);
         if (it == nullptr) return nullptr;
-        if (journal) journal->Touch(it, sizeof(*it));
         it->state = 1;
         it->pos = pos;
         if (it->pos.x <= -192.0f) it->pos.x = -192.0f;
@@ -138,16 +134,14 @@ Item* ItemManager::spawn(i32 type, const Vec3& pos, float angle, float speed, i3
         it->offscreen_indicator = 0;
         if (anm != nullptr && kind >= 0 && kind <= 16) {
             bind_script(it->vm, kItemScripts[kind][0]);
-            bind_script(it->vm2, kItemScripts[kind][1]);
+            bind_script(indicators[it->index], kItemScripts[kind][1]);
         }
         it->flag = flag;
         it->vm.color[0] = it->vm.color[1] = it->vm.color[2] = it->vm.color[3] = 255;   // +0x530 = -1
-        unlink(normal_free, *it);
         return it;
     }
-    Item* it = point_free;
+    Item* it = pop_front(point_free);
     if (it == nullptr) return nullptr;
-    if (journal) journal->Touch(it, sizeof(*it));
     it->serial = serial;
     // 出现延迟：按得点池活动数分档，对生成计数取模（+0x1c972e4 原版恒 0 → 常走 % 4）
     if (point_active < 0x100) it->counter = spawn_count % 4;
@@ -156,15 +150,15 @@ Item* ItemManager::spawn(i32 type, const Vec3& pos, float angle, float speed, i3
     else it->counter = spawn_count % 32 + 0x10;
     it->state = 6;
     it->type = type;
+    if (type == kItemSeason) season_slots[it->index / 32] |= 1u << (it->index % 32);
     it->offscreen_indicator = type;
     it->pos = pos;
-    const Vec3 v = polar(angle, speed);
-    it->velocity = {v.x, v.y, 0.0f};
+    it->direction = PolarDirection(angle);
+    it->velocity = it->direction.scaled(speed);
     it->timer.reset();
     it->angle = angle;
     it->speed = speed;
     it->flag = flag;
-    unlink(point_free, *it);
     return it;
 }
 
@@ -200,8 +194,6 @@ void ItemManager::appear(Item& it) {
         it.vm.root = nullptr;
         animations->run(it.vm);
     }
-    it.vm2.flags_lo &= ~1u;   // 副 VM 停更
-    it.vm2.ins_offset = -1;   // +0x634 = 副 VM +0x28：停止执行
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -214,14 +206,25 @@ float ItemManager::angle_to_player(const Vec3& from) const {
     return atan2_f(dy, dx);
 }
 
-i32 ItemManager::point_line() const { return globals->shot == 3 ? 0x94 : 0x80; }
-
 void ItemManager::update(float gs) {
     point_active = 0;
     active_count = 0;
     const float scale = attract_scale;
     Player* primary = player;
     const bool force_attract = bomb_attract || release_attract || dialogue;
+    // 道具结算不会移动自机、改变机体或复活出局玩家。每帧只筛一次可拾取的座位。
+    struct Collector {
+        Player* pilot;
+        int seat;
+        bool above_line;
+    };
+    Collector collectors[GameGlobals::kMaxPlayers];
+    int count = 0;
+    globals->for_each_player(primary, [&](Player& pilot, int seat) {
+        if (pilot.state == Player::kRespawnWait || pilot.state == Player::kDying) return;
+        collectors[count++] = {&pilot, seat, pilot.pos.y < float(point_line(globals->stock(seat).shot))};
+    });
+    const bool player_can_collect = count != 0;
 
     for (int i = next_active(0); i < kSlots; i = next_active(i + 1)) {
         Item& it = items[i];
@@ -232,28 +235,26 @@ void ItemManager::update(float gs) {
             continue;   // 出现当帧不推进 VM / 计时
         }
 
-        int owner = 0;
-        if (globals->player_count > 1) {
+        int best = 0;
+        if (count > 1) {
             int priority = -1;
             float distance = 0;
-            globals->for_each_player(primary, [&](Player& pilot, int seat) {
-                if (pilot.state == Player::kRespawnWait || pilot.state == Player::kDying) return;
+            for (int j = 0; j < count; ++j) {
+                const Player& pilot = *collectors[j].pilot;
                 const float dx = pilot.pos.x - it.pos.x, dy = pilot.pos.y - it.pos.y;
                 const float squared = dx * dx + dy * dy;
                 const bool contact = in_rect(it.pos, pilot.item_rect_min, pilot.item_rect_max);
-                const bool above_line = pilot.pos.y < (globals->stock(seat).shot == 3 ? 148.0f : 128.0f);
-                const int rank = contact ? 2 : above_line ? 1 : 0;
+                const int rank = contact ? 2 : collectors[j].above_line ? 1 : 0;
                 if (rank > priority || (rank == priority && squared < distance)) {
                     priority = rank;
                     distance = squared;
-                    owner = seat;
+                    best = j;
                 }
-            });
-            player = globals->pilots[owner];
+            }
         }
-        PilotScope scope(*globals, owner);
+        player = player_can_collect ? collectors[best].pilot : primary;
+        const bool above_line = player_can_collect && collectors[best].above_line;
         const float attract_base = player->sht.graze;
-        const bool player_can_collect = !globals->eliminated && player->state != Player::kRespawnWait && player->state != Player::kDying;
         enum Flow { kSkip, kCollide, kFalling, kAttract };
         Flow flow = kCollide;
 
@@ -276,8 +277,7 @@ void ItemManager::update(float gs) {
                 if (it.counter < 1) spawn_effect(it);
                 return kSkip;
             }
-            if (player_can_collect && !(float(point_line()) <= player->pos.y)) return kAttract;
-            if (force_attract) return kAttract;
+            if (above_line || force_attract) return kAttract;
             const float vz = it.velocity.z * gs;
             const float vx = it.velocity.x * gs;
             it.pos.y = it.velocity.y * gs * scale + it.pos.y;
@@ -341,7 +341,7 @@ void ItemManager::update(float gs) {
             it.velocity.y = gs * kGravity + it.velocity.y;
             const float speed = it.speed - kGravity;
             it.speed = speed;
-            const Vec3 v = polar(it.angle, speed);
+            const Vec3 v = it.direction.scaled(speed);
             it.velocity.x = v.x;
             it.velocity.y = v.y;
             if (bomb_attract || release_attract) it.flag = 1;
@@ -365,7 +365,7 @@ void ItemManager::update(float gs) {
             flow = kCollide;
             break;
         case 5: {
-            if ((player_can_collect && player->pos.y < float(point_line())) || force_attract) { flow = kAttract; break; }
+            if (above_line || force_attract) { flow = kAttract; break; }
             const float a = angle_to_player(it.pos);
             const Vec3 v = polar(a, it.attract_speed);
             it.velocity.x = v.x;
@@ -395,6 +395,7 @@ void ItemManager::update(float gs) {
         // LAB_0042fd1d：拾取 / 吸引圈判定
         if (globals->player_count > 1 ? player_can_collect : player->state != Player::kRespawnWait) {
             if (in_rect(it.pos, player->item_rect_min, player->item_rect_max)) {
+                PilotScope scope(*globals, player_can_collect ? collectors[best].seat : 0);
                 collect(it);
                 play_sfx(0x25, it.pos.x);
                 release(it);
@@ -411,7 +412,7 @@ void ItemManager::update(float gs) {
             }
         }
         if ((it.vm.flags_lo & 1u) != 0) animations->run(it.vm);
-        if ((it.vm2.flags_lo & 1u) != 0) animations->run(it.vm2);
+        if (i < kNormalSlots && (indicators[i].flags_lo & 1u)) animations->run(indicators[i]);
         it.timer.tick(gs);
         active_count = active_count + 1;
     }
@@ -461,7 +462,7 @@ i32 ItemManager::scaled_point_value(float player_y, i32 line) const {
 void ItemManager::collect_power(Item& it) {
     // 0x430100
     const float py = player->pos.y;
-    const i32 line = point_line();
+    const i32 line = point_line(globals->shot);
     i32 value;
     if (globals->power < globals->power_max) {
         globals->power = globals->power + 1;
@@ -488,7 +489,7 @@ void ItemManager::collect_power(Item& it) {
 
 void ItemManager::collect_point(Item& it) {
     // 0x430620
-    const i32 line = point_line();
+    const i32 line = point_line(globals->shot);
     if (float(line) < player->pos.y && it.state != 4) {
         const i32 value = scaled_point_value(player->pos.y, line);
         popup(it.pos, value, 0xffffffffu);
@@ -523,7 +524,7 @@ void ItemManager::collect_big_power(Item& it) {
         play_sfx(0xd, it.pos.x);
     }
     add_score(value);
-    if (py <= float(point_line()) || it.state == 4) record_collect(value);
+    if (py <= float(point_line(globals->shot)) || it.state == 4) record_collect(value);
 }
 
 void ItemManager::collect_full_power(Item& it) {
@@ -623,24 +624,28 @@ void ItemManager::collect(Item& it) {
 // 0x4307a0
 
 void ItemManager::draw(AnmRenderer& renderer, bool season_pass) {
-    for (int i = next_active(0); i < kSlots; i = next_active(i + 1)) {
-        Item& it = items[i];
-        if ((it.vm.flags_lo & 1u) == 0 || it.counter >= 1) continue;
-        if ((it.type == kItemSeason) != season_pass) continue;
-        it.vm.entity_offset = it.pos;
-        it.vm2.entity_offset = it.pos;
-        if (it.vm.pos.y >= -8.0f) {
-            renderer.draw_vm(it.vm);
-            it.offscreen_indicator = 0;
-            continue;
+    for (int word = 0; word < int(occupied.size()); ++word) {
+        u32 bits = season_pass ? season_slots[word] : occupied[word] & ~season_slots[word];
+        for (; bits; bits &= bits - 1) {
+            const int i = word * 32 + __builtin_ctz(bits);
+            Item& it = items[i];
+            if ((it.vm.flags_lo & 1u) == 0 || it.counter >= 1) continue;
+            it.vm.entity_offset = it.pos;
+            if (i < kNormalSlots) indicators[i].entity_offset = it.pos;
+            if (it.vm.pos.y >= -8.0f) {
+                renderer.draw_vm(it.vm);
+                it.offscreen_indicator = 0;
+                continue;
+            }
+            if (i < kNormalSlots && (indicators[i].flags_lo & 1u)) {
+                auto& indicator = indicators[i];
+                const float y = indicator.pos.y;
+                indicator.pos.y = 8.0f;
+                indicator.color[3] = (y + 8.0f < 32.0f) ? u8(i32((y + 8.0f) * 0.03125f * 255.0f)) : 0xff;
+                renderer.draw_vm(indicator);
+            }
+            it.offscreen_indicator = 1;
         }
-        if ((it.vm2.flags_lo & 1u) != 0) {
-            const float y = it.vm2.pos.y;
-            it.vm2.pos.y = 8.0f;
-            it.vm2.color[3] = (y + 8.0f < 32.0f) ? u8(i32((y + 8.0f) * 0.03125f * 255.0f)) : 0xff;
-            renderer.draw_vm(it.vm2);
-        }
-        it.offscreen_indicator = 1;
     }
 }
 

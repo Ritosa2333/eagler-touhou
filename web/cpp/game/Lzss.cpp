@@ -6,7 +6,8 @@
 namespace th16 {
 
 bool Lzss::decode(const u8* input, u32 size, u8* output, u32 capacity, u32& written) noexcept {
-    u32 cursor = 0, head = 1, buffer = 0, available = 0;
+    constexpr u32 window = sizeof dictionary, mask = window - 1;
+    u32 cursor = 0, buffer = 0, available = 0;
     written = 0;
     auto bits = [&](u32 count) {
         while (available < count) {
@@ -16,23 +17,41 @@ bool Lzss::decode(const u8* input, u32 size, u8* output, u32 capacity, u32& writ
         available -= count;
         return (buffer >> available) & ((1u << count) - 1);
     };
-    auto put = [&](u8 value) {
-        output[written++] = value;
-        dictionary[head] = value;
-        head = (head + 1) & 8191;
-    };
+    bool ok = true;
     for (;;) {
         if (bits(1)) {
-            if (written == capacity) return false;
-            put(u8(bits(8)));
-        } else {
-            const u32 offset = bits(13);
-            if (!offset) return true;
-            const u32 length = bits(4) + 3;
-            if (length > capacity - written) return false;
-            for (u32 i = 0; i < length; ++i) put(dictionary[(offset + i) & 8191]);
+            if (written == capacity) { ok = false; break; }
+            output[written++] = u8(bits(8));
+            continue;
         }
+        const u32 offset = bits(13);
+        if (!offset) break;
+        const u32 length = bits(4) + 3;
+        if (length > capacity - written) { ok = false; break; }
+
+        // 同 th15 / th17，直接从已解出的字节回看。字典从 1 开始，引用当前写入位置时回看整个窗口。
+        const u32 distance = ((written - offset) & mask) + 1;
+        auto* dst = output + written;
+        if (distance > written) {
+            // 匹配可能从上一条目的字典跨入本条目，甚至和正在写入的部分重叠。
+            for (u32 i = 0; i < length; ++i)
+                dst[i] = written + i < distance ? dictionary[(offset + i) & mask] : output[written + i - distance];
+        } else {
+            const auto* src = dst - distance;
+            if (length <= distance) std::memcpy(dst, src, length);
+            else if (distance == 1) std::memset(dst, *src, length);
+            else for (u32 i = 0; i < length; ++i) dst[i] = src[i];
+        }
+        written += length;
     }
+    // 仅在结束时写回末尾的一圈。缓冲区不足时也保留成功解出的部分。
+    if (written) {
+        const u32 retained = std::min(written, window), tail = written - retained;
+        const u32 start = (tail + 1) & mask, first = std::min(retained, window - start);
+        std::memcpy(dictionary + start, output + tail, first);
+        if (first < retained) std::memcpy(dictionary, output + tail + first, retained - first);
+    }
+    return ok;
 }
 
 std::vector<u8> Lzss::encode(const u8* input, u32 size) {

@@ -1679,6 +1679,8 @@ int main(int argc, char** argv) {
             auto check_items = [&] {
                 int slot = game.items->next_active(0);
                 for (const auto& item : game.items->items) {
+                    const auto mask = game.items->season_slots[item.index / 32];
+                    if (bool(mask & (1u << (item.index % 32))) != (item.state && item.type == kItemSeason)) return false;
                     if (!item.state) continue;
                     if (slot != item.index) return false;
                     slot = game.items->next_active(slot + 1);
@@ -1688,6 +1690,43 @@ int main(int argc, char** argv) {
             if (!game.items->spawn(kItemSeason, {100, 80, 0}, 0, 0, 0) || !check_items())
                 return fail("initial item slots");
             const auto slots = game.items->occupied;
+            if (start.count == 3) {
+                // 三个解放圈依次重叠，每颗弹只归首个覆盖它的座位。第四颗处在圈内但免疫。
+                auto& bullets = *game.bullets;
+                auto& items = *game.items;
+                const auto canceled = bullets.total_canceled;
+                std::array<Item*, 7> order{items.point_free};
+                for (size_t i = 1; i < order.size(); ++i) order[i] = order[i - 1]->next;
+                if (!history.begin(session, 0)) return fail("release checkpoint");
+                EtShooter pattern;
+                pattern.aim_mode = 1;
+                pattern.speed1 = 0;
+                pattern.flags = 0;
+                for (float x : {-120.f, -40.f, 40.f, 60.f}) {
+                    pattern.pos = {x, 200, 0};
+                    if (bullets.spawn_single(pattern, 0, 0, 0) != 0) return fail("release target");
+                }
+                bullets.active_head->cancel_immunity = 1;
+                bullets.batch_releases(true);
+                const float centers[] = {-120, -80, 0};
+                for (int seat = 0; seat < 3; ++seat) {
+                    PilotScope scope(globals, seat);
+                    auto* release = game.pilot_bombs(seat).release();
+                    release->active = 1;
+                    release->release_level = seat + 1;
+                    bullets.cancel_radius({centers[seat], 200, 0}, seat == 2 ? 70.f : 50.f, 4, true);
+                    if (order[2 * seat]->type != kItemSeason || order[2 * seat + 1]->type != kItemSeasonValue0 + seat ||
+                        items.point_free != order[2 * seat + 2]) return fail("release item owner and order");
+                }
+                bullets.batch_releases(false);
+                if (bullets.total_canceled != canceled + 3 || !check_items() || !history.end(session) ||
+                    !history.restore(session, 0) || bullets.total_canceled != canceled || items.point_free != order[0] ||
+                    items.occupied != slots || session.animations.game_rng.seed != seed) return fail("release rollback");
+            }
+            const auto* normal = game.items->normal_free;
+            const auto& indicator = game.items->indicators[normal->index];
+            std::array<u8, sizeof(AnmVm)> saved_indicator;
+            std::memcpy(saved_indicator.data(), &indicator, sizeof indicator);
             for (u32 f = 0; f < FrameState::limit; ++f) {
                 if (!history.begin(session, f)) return fail("snapshot");
                 if (!f) {
@@ -1705,7 +1744,8 @@ int main(int argc, char** argv) {
                 game.pilot(viewer).state != Player::kNormal || globals.season_gauge != globals.season_threshold[1] ||
                 game.pilot_bombs(0).release_active() || session.animations.game_rng.seed != seed)
                 return fail("restore miss and release");
-            if (!check_items() || game.items->occupied != slots) return fail("restore item slots");
+            if (!check_items() || game.items->occupied != slots || game.items->normal_free != normal ||
+                std::memcmp(saved_indicator.data(), &indicator, sizeof indicator)) return fail("restore item slots");
             if (!history.begin(session, 0) || !session.logic_step() || !history.end(session)) return fail("resimulate");
             history.confirm(0);
             if (history.restore(session, 0)) return fail("rewind confirmed frame");
@@ -1750,6 +1790,32 @@ int main(int argc, char** argv) {
             blank.slot = -1;
             blank.templates.resize(1);
             blank.templates.front().ins_offset = -1;
+            // 池外子实例已在 UI 层入队，父实例本帧由世界链删除。临近实例必须仍能绘制。
+            int freed = 0;
+            struct Buffer {
+                int& count;
+                ~Buffer() { ++count; }
+            };
+            {
+                AnmManager manager;
+                manager.unlink_released_layers = start.count == 2;
+                AnmVm *parent, *left, *right;
+                const auto parent_id = manager.spawn(blank, 0, 0, &parent);
+                for (u32 i = 1; i < AnmManager::kPoolSize; ++i) manager.spawn(blank, 0, 0);
+                manager.spawn_ui(blank, 0, &left);
+                auto* child = manager.spawn_ui_child(blank, 0, *parent);
+                manager.spawn_ui(blank, 0, &right);
+                for (auto* entry : {parent, left, child, right}) entry->own_effect(new Buffer{freed});
+                manager.tick_ui();
+                const int layer = child->layer;
+                const auto child_id = child->id;
+                if (left->layer_next != child || child->layer_next != right) return fail("queued overflow child");
+                manager.kill(parent_id);
+                manager.tick_world();
+                if (freed != 2 || manager.find(child_id) || manager.layer_chain(layer) != left || left->layer_next != right)
+                    return fail("unlink released overflow child");
+            }
+            if (freed != 4) return fail("release remaining effect buffers");
             if (!history.begin(session, 1)) return fail("overflow checkpoint");
             for (u32 i = 0; i < AnmManager::kPoolSize; ++i) anm.spawn(blank, 0, 0);
             AnmVm *ui, *front;
@@ -1763,9 +1829,31 @@ int main(int argc, char** argv) {
             auto& survivor = *anm.find(id);
             survivor.activate(survivor.scale_interp).current.x = 2.0f;
             survivor.active_interps = 0;  // 缩放插值已结束，仍需保留结果。
+            survivor.texture_matrix[0] = 0.25f;
+            survivor.sprite_matrix[5] = 0.5f;
+            survivor.texture_matrix_copy[1] = -0.75f;
+            front->own_effect(new unsigned(42));
             if (!history.end(session) || !history.begin(session, 2)) return fail("overflow release checkpoint");
             survivor.scale_interp.current.x = 3.0f;
             survivor.activate(survivor.alpha_interp).current = 127;
+            survivor.texture_matrix[0] = survivor.sprite_matrix[5] = survivor.texture_matrix_copy[1] = 1.0f;
+            // 伤害源按槽序命中，分配从上次下标环回，满池不覆盖原条目。
+            for (auto& d : pilot.damage_sources) d.flags = 0;
+            pilot.last_damage_index = Player::kDamageSourceCount - 1;
+            pilot.timer3.previous = pilot.timer3.current - 1;
+            for (int i = 0; i < Player::kDamageSourceCount; ++i) {
+                const float x = i == 0 ? -1.0f : i == Player::kDamageSourceCount - 1 ? 1.0f : 64.0f;
+                if (pilot.alloc_circle_damage_source({x, 0, 0}, 2, 0, 10, 3) != i + 1)
+                    return fail("damage slot order");
+                pilot.damage_sources[i].timer.previous = 9;
+            }
+            if (pilot.alloc_damage_source({}, 0, 1, 99, 1, 1) != Player::kDamageSourceCount)
+                return fail("full damage pool");
+            Vec3 hit{};
+            if (pilot.apply_damage_sources(anm, globals, {}, 1, 0, &hit, nullptr, true) != 6 || hit.x != 1)
+                return fail("damage slot boundaries");
+            pilot.damage_sources[31].flags = 0;
+            if (pilot.alloc_damage_source({}, 0, 1, 1, 1, 1) != 32) return fail("damage slot reuse");
             anm.kill(front_id);
             anm.kill(tail_id);
             anm.tick_world();
@@ -1773,9 +1861,13 @@ int main(int argc, char** argv) {
                 return fail("overflow release");
             if (!history.end(session) || !history.restore(session, 2) || anm.find(front_id) != front ||
                 !anm.find(tail_id) || !anm.find(id) || anm.find(ui_id) != ui) return fail("overflow release rollback");
+            if (!front->vertex_buffer || *static_cast<unsigned*>(front->vertex_buffer) != 42)
+                return fail("restored overflow buffer");
             if (survivor.scale_interp.current.x != 2.0f || survivor.alpha_interp.current != 0 ||
                 survivor.used_interps != survivor.scale_interp.bit || survivor.active_interps)
                 return fail("restored interpolation channels");
+            if (survivor.texture_matrix[0] != 0.25f || survivor.sprite_matrix[5] != 0.5f ||
+                survivor.texture_matrix_copy[1] != -0.75f) return fail("restored sprite matrices");
             ui->id = front->id = id;
             if (anm.find(id) != front || !history.restore(session, 1) ||
                 anm.find(id) || anm.find(ui_id) || anm.find(front_id) || anm.find(tail_id)) return fail("overflow rollback");
@@ -2448,13 +2540,15 @@ int main(int argc, char** argv) {
                 for (u32 v : head) feed_item_u32(v);
                 if (im) for (const Item& it : im->items) {
                     if (it.state == 0) continue;
+                    const auto* indicator = it.index < ItemManager::kNormalSlots ? &im->indicators[it.index] : nullptr;
                     const u32 words[] = {u32(it.index), u32(it.state), u32(it.type), u32(it.offscreen_indicator),
                                          bits(it.pos.x), bits(it.pos.y), bits(it.pos.z),
                                          bits(it.velocity.x), bits(it.velocity.y), bits(it.velocity.z),
                                          bits(it.speed), bits(it.angle), bits(it.attract_speed), u32(it.counter), u32(it.flag),
                                          u32(it.timer.previous), u32(it.timer.current), bits(it.timer.current_f),
                                          u32(it.vm.script_index), u32(it.vm.sprite_index), it.vm.flags_lo, item_vm_color(it.vm),
-                                         u32(it.vm2.script_index), u32(it.vm2.sprite_index), it.vm2.flags_lo};
+                                         indicator ? u32(indicator->script_index) : 0, indicator ? u32(indicator->sprite_index) : 0,
+                                         indicator ? indicator->flags_lo : 0};
                     for (u32 v : words) feed_item_u32(v);
                 }
             }
@@ -2638,6 +2732,7 @@ int main(int argc, char** argv) {
                 bool first_item = true;
                 if (im) for (const Item& it : im->items) {
                     if (it.state == 0) continue;
+                    const auto* indicator = it.index < ItemManager::kNormalSlots ? &im->indicators[it.index] : nullptr;
                     std::printf("%s{\"index\":%d,\"state\":%d,\"type\":%d,\"type2\":%d,\"pos\":[%u,%u,%u],\"vel\":[%u,%u,%u],"
                                 "\"speed\":%u,\"angle\":%u,\"timer\":[%d,%d,%u,%d,%u],\"attract_speed\":%u,\"counter\":%d,\"serial\":%d,"
                                 "\"flag\":%d,\"vm\":[%d,%d,%u,%u,%d,%d,%u]}",
@@ -2647,7 +2742,8 @@ int main(int argc, char** argv) {
                                 it.timer.speed_slot, it.timer.flags, bits(it.attract_speed), it.counter, it.serial, it.flag,
                                 it.vm.script_index, it.vm.sprite_index, it.vm.flags_lo,
                                 u32(it.vm.color[0]) | (u32(it.vm.color[1]) << 8) | (u32(it.vm.color[2]) << 16) | (u32(it.vm.color[3]) << 24),
-                                it.vm2.script_index, it.vm2.sprite_index, it.vm2.flags_lo);
+                                indicator ? indicator->script_index : 0, indicator ? indicator->sprite_index : 0,
+                                indicator ? indicator->flags_lo : 0);
                     first_item = false;
                 }
                 std::printf("]},\"resources\":{\"score\":%d,\"extend_index\":%d,\"lives\":%d,\"life_fragments\":%d,\"bombs\":%d,"

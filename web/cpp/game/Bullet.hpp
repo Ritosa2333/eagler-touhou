@@ -274,7 +274,6 @@ public:
     i32 cancel_item_counter = 0;        // +0x58（消弹模式 5 每 3 颗出一个道具）
     float& game_speed;                 // DAT_004a5788
     i32 total_canceled = 0;             // +0x1403b14
-    std::vector<u32> cancel_effect_ids; // +0x13ffc8c：按槽记录消弹特效 VM id
     std::vector<i32> sfx_queue;         // 0x45e1f0 音效登记（发射 / Ex 变换 / 擦弹 0x2a / 消弹 0x47）
     SoundRequests* sfx_sink = nullptr;
     void play_sfx(i32 id, float x = 0.0f) { if (sfx_sink != nullptr) sfx_sink->push(id, x); else sfx_queue.push_back(id); }
@@ -308,6 +307,8 @@ public:
     void cancel_bullet(Bullet& b, i32 item_mode);
     // 0x416c20 / 0x416d20：圆形范围消弹（check_immunity = 0x416d20 变体，跳过 +0x24 非零的弹）
     void cancel_radius(const Vec3& center, float radius, i32 item_mode, bool check_immunity);
+    // 只在同一轮季节解放更新内复用筛选结果，退出即失效。
+    void batch_releases(bool enabled) { release_scan_ = enabled ? ReleaseScan::First : ReleaseScan::Off; }
     // 0x416e20：旋转矩形（中心 center、宽高 size、绕中心转 angle）范围消弹——还要求弹同时落在场地矩形
     //   (0, 224) ± (384, 448)/2 内；跳过 +0x24 禁消弹的弹。炸弹（琪露诺 / 文的横扫、魔理沙的光束）用
     void cancel_rect(const Vec3& center, const Vec2& size, float angle, i32 item_mode);
@@ -328,6 +329,10 @@ public:
     static i32 map_sprite(AnmVm& vm, i32 index);
 
 private:
+    enum class ReleaseScan { Off, First, Reuse };
+    struct CancelTarget { Bullet* bullet; float x, y, half_width; };
+    ReleaseScan release_scan_ = ReleaseScan::Off;
+    std::vector<CancelTarget> survivors_;
     Bullet* iterate_current_ = nullptr; // +0x1403b1c
     Bullet* iterate_next_ = nullptr;    // +0x1403b20
 
