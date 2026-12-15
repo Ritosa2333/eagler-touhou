@@ -190,7 +190,7 @@ jobs:
           printf 'base_release=%s\n' "$release" >> "$GITHUB_OUTPUT"
           if ! jq -e --arg hosted "$HOSTED_GAME" '.removedGames == [] and all(.updates[]; .rebuild and
             (((.newGame == false) or (.managedImport == true and .testOnly == true and .resources == false)) and
-            ((.resources == false) or (.game == "th02") or (.game == "th075") or (.game == "th06") or (.game == "th07")) or
+            ((.resources == false) or (.game == "th02") or (.game == "th03") or (.game == "th075") or (.game == "th06") or (.game == "th07")) or
             (.game == $hosted and .newGame == true and .testOnly == true and .managedImport == false and .resources == true)))' \
             "$RUNNER_TEMP/release-plan.json" >/dev/null; then
             echo '::error::The release changes game resources, available titles, or Runtime assembly. Prepare and verify the candidate through the maintenance release procedure.'

@@ -1,9 +1,25 @@
 import {createHash} from 'node:crypto';
 import {availableStoryLanguages,assertStoryText,storyLanguages} from './contracts/th03-story-languages.mjs';
-import {replayPatchPath,replayPatchTextHash,replayPatchTitleHash} from '../../ports/th03/web/native-text-assets.mjs';
+import {replayPatchPath,replayPatchTextHash,replayPatchTitleHash,stripReplayPatchPauseLetters} from '../../ports/th03/web/native-text-assets.mjs';
 import {obsoleteGlyphAsset} from '../../ports/th03/web/managed-data.mjs';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+export function migrateNativeTH03Data(bytes) {
+  validateNativeTH03Data(bytes);
+  const size=bytes.readUInt32LE(8), start=12+size, manifest=JSON.parse(bytes.subarray(12,start));
+  const files=[], payload=[];let offset=0;
+  for(const entry of manifest.files) {
+    if(obsoleteGlyphAsset(entry.path)) continue;
+    let body=bytes.subarray(start+entry.offset,start+entry.offset+entry.bytes);
+    if(entry.path===replayPatchPath) body=Buffer.from(stripReplayPatchPauseLetters(body));
+    files.push({...entry,offset,bytes:body.length,sha256:hash(body)});payload.push(body);offset+=body.length;
+  }
+  const metadata=Buffer.from(JSON.stringify({...manifest,files})),header=Buffer.alloc(12);
+  header.write('EPC98PK1');header.writeUInt32LE(metadata.length,8);
+  const result=Buffer.concat([header,metadata,...payload]);
+  validateNativeTH03Data(result,{hosted:true});
+  return result;
+}
 export function validateNativeTH03Data(bytes, {hosted = false} = {}) {
   if (bytes.length < 14 || bytes.length > 1024 * 1024 * 1024 || bytes.subarray(0,8).toString() !== 'EPC98PK1') throw Error('Invalid TH03 DATA header');
   const size = bytes.readUInt32LE(8), base = 12 + size;

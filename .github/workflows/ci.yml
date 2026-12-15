@@ -126,7 +126,7 @@ jobs:
         tests/react-main/refresh-react-artifact.test.mjs
         -t 'first import publication|empty obsolete|obsolete Runtime files|fake Runtime archive|extra file inside|byte drift'
     - name: Verify font resource publication
-      run: node --test tests/test-th075-resource-parameters.mjs tests/test-package-identity-repair.mjs
+      run: node --test tests/test-th075-resource-parameters.mjs tests/test-package-identity-repair.mjs tests/th03-resource-migration.test.mjs
     defaults:
       run:
         working-directory: launcher
