@@ -1,8 +1,6 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -49,34 +47,9 @@ void main() {
   late List<Game> games;
   setUpAll(() async {
     games = await Game.load();
-    if (output != null) {
-      await loadFonts(Directory(Platform.environment['TOUHOU_CAPTURE_FONTS']!));
-    } else {
-      // Word wrapping needs real glyph widths, not the square Ahem test font.
-      final config = File('.dart_tool/package_config.json');
-      final packages =
-          jsonDecode(config.readAsStringSync())['packages'] as List;
-      final flutter = packages.singleWhere(
-        (dynamic item) => item['name'] == 'flutter',
-      );
-      final sdk = Directory.fromUri(
-        config.absolute.uri.resolve(flutter['rootUri'] as String),
-      ).parent.parent;
-      final fonts = Directory('${sdk.path}/bin/cache/artifacts/material_fonts');
-      if (Platform.isWindows) {
-        await loadFonts(fonts);
-        return;
-      }
-      final roboto = FontLoader('Roboto');
-      for (final name in ['regular', 'medium', 'bold']) {
-        roboto.addFont(
-          File('${fonts.path}/roboto-$name.ttf')
-              .readAsBytes()
-              .then(ByteData.sublistView),
-        );
-      }
-      await roboto.load();
-    }
+    // Word wrapping needs real glyph widths, not the square Ahem test font.
+    final path = Platform.environment['TOUHOU_CAPTURE_FONTS'];
+    await loadFonts(path == null ? null : Directory(path));
   });
   setUp(() {
     SharedPreferencesAsyncPlatform.instance =

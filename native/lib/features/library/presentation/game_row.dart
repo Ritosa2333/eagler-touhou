@@ -19,30 +19,48 @@ class GameTitleLine extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     label: '${game.title} ${game.displayCode}',
     excludeSemantics: true,
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.baseline,
-      textBaseline: TextBaseline.alphabetic,
-      spacing: 4,
-      children: [
-        Flexible(
-          child: Text(
-            game.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: style,
+    child: LayoutBuilder(
+      builder: (context, constraints) => Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        spacing: 4,
+        children: [
+          Flexible(
+            child: Text(
+              game.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style,
+            ),
           ),
-        ),
-        Text(
-          game.displayCode,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            fontSize: 11,
-            fontWeight: FontWeight.w400,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-            letterSpacing: 0,
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              // Leave at least one glyph for the title at large scales.
+              maxWidth:
+                  (constraints.maxWidth -
+                          4 -
+                          MediaQuery.textScalerOf(context).scale(
+                            style?.fontSize ??
+                                DefaultTextStyle.of(context).style.fontSize ??
+                                14,
+                          ))
+                      .clamp(0.0, double.infinity),
+            ),
+            child: Text(
+              game.displayCode,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                fontSize: 11,
+                fontWeight: FontWeight.w400,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                letterSpacing: 0,
+              ),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     ),
   );
 }

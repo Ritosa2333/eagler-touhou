@@ -18,6 +18,11 @@ double bookCardCaptionHeight(BuildContext context) {
       (scaler.scale(BookCardMetrics.subtitleSize) *
               BookCardMetrics.subtitleHeight)
           .ceilToDouble() +
+      // The CJK title and Latin game code share a baseline. Their
+      // fractional ascents and descents can straddle one more pixel.
+      (scaler.scale(BookCardMetrics.titleSize) > BookCardMetrics.titleSize
+          ? 1
+          : 0) +
       BookCardMetrics.gap +
       BookCardMetrics.inset * 2;
 }

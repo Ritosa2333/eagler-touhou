@@ -9,6 +9,7 @@ import 'package:touhouonline/features/library/presentation/book_state.dart';
 import 'package:touhouonline/shared/domain/game.dart';
 import 'package:touhouonline/features/game/presentation/game_clear_matrix.dart';
 import 'package:touhouonline/features/game/presentation/game_friends.dart';
+import 'package:touhouonline/features/game/presentation/game_play_metrics.dart';
 import 'package:touhouonline/features/game/domain/game_progress_catalog.dart';
 import 'package:touhouonline/features/game/presentation/game_spell_archive.dart';
 import 'package:touhouonline/features/game/presentation/game_import_dialog.dart';
@@ -35,7 +36,7 @@ class GameHeading extends StatelessWidget {
 
   final Game game;
   final double coverSize;
-  final Widget? metrics;
+  final GamePlayMetrics? metrics;
   final bool small;
 
   @override
@@ -104,6 +105,11 @@ class GameHeading extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [title, code],
               );
+        final belowCover =
+            !stacked && (metrics?.inlineWidth(context) ?? 0) > textWidth;
+        final stats = metrics == null
+            ? null
+            : Padding(padding: const EdgeInsets.only(top: 4), child: metrics);
         final details = Column(
           spacing: 4,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -118,7 +124,7 @@ class GameHeading extends StatelessWidget {
                 leadingDistribution: TextLeadingDistribution.even,
               ),
             ),
-            if (metrics case final Widget item) item,
+            if (!belowCover && stats != null) stats,
           ],
         );
         if (stacked) {
@@ -135,7 +141,7 @@ class GameHeading extends StatelessWidget {
             ],
           );
         }
-        return Row(
+        final header = Row(
           spacing: gap,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
@@ -146,6 +152,12 @@ class GameHeading extends StatelessWidget {
             ),
             Expanded(child: details),
           ],
+        );
+        if (!belowCover || stats == null) return header;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 4,
+          children: [header, stats],
         );
       },
     );
@@ -315,7 +327,35 @@ class _GameDetailState extends State<GameDetail> {
     final viewport = MediaQuery.sizeOf(context).width;
     final compact = viewport <= launcherCompactWidth;
     final inset = compact ? 16.0 : (viewport * .039).clamp(20.0, 56.0);
-    final metricsInActions = !compact && availableWidth - 2 * inset >= 692;
+    final metrics = widget.multiplayer
+        ? null
+        : GamePlayMetrics(
+            playedAt: widget.book.history?.lastPlayed(game.id),
+            duration: save?.statistics.playtime,
+            hasSave: save != null,
+            compact: compact,
+          );
+    final frameWidth = (availableWidth - 2 * inset).clamp(0.0, 1040.0);
+    final playWidth =
+        LauncherControl.labelWidth(
+          context,
+          context.strings.startGame,
+          weight: FontWeight.w700,
+        ) +
+        52;
+    final actionCount = game.data != null ? 2 : 1;
+    // Reserve the favorite button and the gaps around the spacer. Inline
+    // statistics add their measured width and a gap after the play button.
+    const endControls = LauncherControl.height + 2 * 8;
+    final minControls =
+        playWidth +
+        actionCount * (LauncherControl.height + 8) +
+        (compact ? 0 : endControls);
+    final statsWidth = !compact && metrics != null
+        ? metrics.inlineWidth(context) + 8
+        : 0.0;
+    final metricsInActions =
+        !compact && frameWidth >= 692 && frameWidth >= minControls + statsWidth;
     Widget frame(Widget child) => Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1040),
@@ -361,17 +401,16 @@ class _GameDetailState extends State<GameDetail> {
                     coverSize: compact
                         ? (viewport * .277).clamp(76.0, 116.0)
                         : (viewport * .121).clamp(102.0, 174.0),
-                    metrics: !widget.multiplayer && !metricsInActions
-                        ? Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: _metrics(context, save),
-                          )
-                        : null,
+                    metrics: metricsInActions ? null : metrics,
                   ),
                   SizedBox(
                     height: compact ? 30 : (viewport * .0415).clamp(28.0, 60.0),
                   ),
-                  _actions(context, save, metricsInActions: metricsInActions),
+                  _actions(
+                    context,
+                    metricsInActions ? metrics : null,
+                    minControls + (metricsInActions ? statsWidth : 0),
+                  ),
                 ],
               ),
             ),
@@ -470,9 +509,9 @@ class _GameDetailState extends State<GameDetail> {
 
   Widget _actions(
     BuildContext context,
-    CloudGameSave? save, {
-    required bool metricsInActions,
-  }) {
+    GamePlayMetrics? metrics,
+    double minControls,
+  ) {
     final compact = MediaQuery.sizeOf(context).width <= launcherCompactWidth;
     final game = widget.game;
     const playBackground = Color(0xFF95C796);
@@ -482,23 +521,7 @@ class _GameDetailState extends State<GameDetail> {
         final strings = context.strings;
         final controls = LauncherControl.style(context);
         final hasImport = game.data != null;
-        final actionCount = hasImport ? 2 : 1;
-        final playWidth =
-            LauncherControl.labelWidth(
-              context,
-              strings.startGame,
-              weight: FontWeight.w700,
-            ) +
-            52;
-        final roomForLabels =
-            constraints.maxWidth -
-            playWidth -
-            actionCount * (LauncherControl.height + 8) -
-            (compact
-                ? 0
-                : metricsInActions
-                ? 272
-                : 60);
+        final roomForLabels = constraints.maxWidth - minControls;
         final importExtra =
             LauncherControl.iconButtonWidth(context, strings.gameFileImport) -
             LauncherControl.height;
@@ -572,8 +595,7 @@ class _GameDetailState extends State<GameDetail> {
           spacing: 8,
           children: [
             if (compact) Expanded(child: play) else play,
-            if (!compact && !widget.multiplayer && metricsInActions)
-              _metrics(context, save),
+            ?metrics,
             if (!compact) const Spacer(),
             if (game.data != null) import,
             settings,
@@ -582,49 +604,6 @@ class _GameDetailState extends State<GameDetail> {
           ],
         );
       },
-    );
-  }
-
-  Widget _metrics(BuildContext context, CloudGameSave? save) {
-    final compact = MediaQuery.sizeOf(context).width <= launcherCompactWidth;
-    final duration = save?.statistics.playtime;
-    final playedAt = widget.book.history?.lastPlayed(widget.game.id);
-    final date = playedAt == null
-        ? '—'
-        : MaterialLocalizations.of(context)
-              .formatShortMonthDay(playedAt.toLocal());
-    final style = Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 12);
-    final values = Wrap(
-      spacing: compact ? 10 : 14,
-      runSpacing: 5,
-      children: [
-        for (final (label, value) in [
-          (context.strings.lastPlayed, date),
-          (
-            context.strings.playTime,
-            duration == null ? '—' : context.strings.formatPlaytime(duration),
-          ),
-        ])
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: style),
-              Text(value, style: style),
-            ],
-          ),
-      ],
-    );
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: compact ? 8 : 12,
-      children: [
-        if (save != null)
-          Tooltip(
-            message: context.strings.cloudSaves,
-            child: Icon(LucideIcons.cloudCheck, size: compact ? 18 : 21),
-          ),
-        Flexible(child: values),
-      ],
     );
   }
 

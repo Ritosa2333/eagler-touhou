@@ -17,6 +17,7 @@ import 'package:touhouonline/features/game/data/game_resources.dart';
 import 'package:touhouonline/features/game/data/game_user_files.dart';
 import 'package:touhouonline/features/library/presentation/favorite_button.dart';
 import 'package:touhouonline/features/library/presentation/game_artwork.dart';
+import 'package:touhouonline/features/library/presentation/library_header.dart';
 import 'package:touhouonline/features/library/presentation/library_page.dart';
 import 'package:touhouonline/shared/ui/launcher_controls.dart';
 
@@ -229,6 +230,22 @@ void main() {
             );
             await tester.pumpAndSettle();
             final library = find.byType(LibraryPage);
+            if (width == 781 &&
+                language == LauncherLanguage.english &&
+                scale == 2) {
+              final heading = find.descendant(
+                of: find.byType(LibraryHeader),
+                matching: find.text('All games'),
+              );
+              final title = tester.renderObject<RenderParagraph>(heading);
+              expect(
+                title.getBoxesForSelection(
+                  const TextSelection(baseOffset: 4, extentOffset: 9),
+                ),
+                hasLength(1),
+                reason: 'Keep the word games intact beside the view controls',
+              );
+            }
             final grid = find.descendant(
               of: library,
               matching: find.byType(SliverGrid),

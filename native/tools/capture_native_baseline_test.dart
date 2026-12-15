@@ -59,40 +59,51 @@ Future<void> loadFonts([Directory? sdkFonts]) async {
     ).parent.parent;
     sdkFonts = Directory('${sdk.path}/bin/cache/artifacts/material_fonts');
   }
-  final windows = Directory(Platform.environment['WINDIR']!);
+  final windows = Platform.environment['WINDIR'];
+  final cjk = Platform.environment['TOUHOU_CAPTURE_CJK'];
+  final roboto = [
+    File('${sdkFonts.path}/Roboto-Regular.ttf'),
+    File('${sdkFonts.path}/Roboto-Medium.ttf'),
+    File('${sdkFonts.path}/Roboto-Bold.ttf'),
+  ];
   final fonts = {
-    'Roboto': [
-      File('${sdkFonts.path}/roboto-regular.ttf'),
-      File('${sdkFonts.path}/roboto-medium.ttf'),
-      File('${sdkFonts.path}/roboto-bold.ttf'),
-    ],
-    'Segoe UI': [
-      File('${windows.path}/Fonts/segoeui.ttf'),
-      File('${windows.path}/Fonts/segoeuib.ttf'),
-    ],
-    if (File('${windows.path}/Fonts/NotoSansSC-VF.ttf').existsSync())
-      'Noto Sans SC': [File('${windows.path}/Fonts/NotoSansSC-VF.ttf')],
-    'Microsoft YaHei': [
-      File('${windows.path}/Fonts/msyh.ttc'),
-      File('${windows.path}/Fonts/msyhbd.ttc'),
-    ],
-    'Microsoft YaHei UI': [
-      File('${windows.path}/Fonts/msyh.ttc'),
-      File('${windows.path}/Fonts/msyhbd.ttc'),
-    ],
-    if (File('${windows.path}/Fonts/YuGothM.ttc').existsSync())
-      'Yu Gothic UI': [File('${windows.path}/Fonts/YuGothM.ttc')],
-    'Meiryo UI': [
-      if (File('${windows.path}/Fonts/meiryo.ttc').existsSync())
-        File('${windows.path}/Fonts/meiryo.ttc')
-      else ...[
-        // The test engine substitutes Ahem for unknown families. Reusing the
-        // preferred system face gives an absent fallback no additional glyphs.
-        File('${windows.path}/Fonts/segoeui.ttf'),
-        File('${windows.path}/Fonts/segoeuib.ttf'),
+    'Roboto': roboto,
+    // Windows widget variants request Segoe UI even on Linux. Use the SDK
+    // face for Latin metrics there, keeping Windows captures on system fonts.
+    if (windows == null)
+      'Segoe UI': roboto
+    else ...{
+      'Segoe UI': [
+        File('$windows/Fonts/segoeui.ttf'),
+        File('$windows/Fonts/segoeuib.ttf'),
       ],
-    ],
-    'MaterialIcons': [File('${sdkFonts.path}/materialicons-regular.otf')],
+      if (File('$windows/Fonts/NotoSansSC-VF.ttf').existsSync())
+        'Noto Sans SC': [File('$windows/Fonts/NotoSansSC-VF.ttf')],
+      'Microsoft YaHei': [
+        File('$windows/Fonts/msyh.ttc'),
+        File('$windows/Fonts/msyhbd.ttc'),
+      ],
+      'Microsoft YaHei UI': [
+        File('$windows/Fonts/msyh.ttc'),
+        File('$windows/Fonts/msyhbd.ttc'),
+      ],
+      if (File('$windows/Fonts/YuGothM.ttc').existsSync())
+        'Yu Gothic UI': [File('$windows/Fonts/YuGothM.ttc')],
+      'Meiryo UI': [
+        if (File('$windows/Fonts/meiryo.ttc').existsSync())
+          File('$windows/Fonts/meiryo.ttc')
+        else ...[
+          // The test engine substitutes Ahem for unknown families. Reusing the
+          // preferred system face gives an absent fallback no additional glyphs.
+          File('$windows/Fonts/segoeui.ttf'),
+          File('$windows/Fonts/segoeuib.ttf'),
+        ],
+      ],
+    },
+    if (windows == null && cjk != null)
+      for (final name in ['Microsoft YaHei UI', 'Yu Gothic UI', 'Meiryo UI'])
+        name: [File(cjk)],
+    'MaterialIcons': [File('${sdkFonts.path}/MaterialIcons-Regular.otf')],
   };
   final lucide = FontLoader('packages/lucide_icons_flutter/Lucide')
     ..addFont(

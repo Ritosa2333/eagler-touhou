@@ -287,15 +287,18 @@ class _SpellMap extends StatelessWidget {
             labelWidth(strings.spellCaptured),
             double.infinity,
           );
+          final expandedLabels =
+              rowWidth > baseRowWidth || midbossWidth > baseMidbossWidth;
+          const gaps = (tilesPerSingleRow - 1) * _TileGroup.gap;
+          const readableRow = tilesPerSingleRow * 20.0 + gaps;
           final labelMinimum =
               rowWidth +
               midbossWidth +
               progressWidth +
               (split ? 3 : 2) * columnGap +
               labelWidth(split ? 'Boss' : strings.spellCardColumn)
-                  .clamp(20.0, double.infinity);
-          // Preserve full column labels when accessibility text exhausts the
-          // available width. Only this table scrolls, as in the web archive.
+                  .clamp(expandedLabels ? readableRow : 20.0, double.infinity);
+          // Scroll the table before forcing the six tiles onto another row.
           final tableWidth = limits.maxWidth.clamp(
             labelMinimum,
             double.infinity,
@@ -306,16 +309,9 @@ class _SpellMap extends StatelessWidget {
               midbossWidth -
               progressWidth -
               (split ? 3 : 2) * columnGap;
-          final expandedLabels =
-              rowWidth > baseRowWidth || midbossWidth > baseMidbossWidth;
-          final tileWidth =
-              ((bossWidth - (tilesPerSingleRow - 1) * _TileGroup.gap) /
-                      tilesPerSingleRow)
-                  .floorToDouble()
-                  .clamp(
-                    expandedLabels ? 20.0.clamp(1.0, bossWidth) : 1.0,
-                    54.0,
-                  );
+          final tileWidth = ((bossWidth - gaps) / tilesPerSingleRow)
+              .floorToDouble()
+              .clamp(expandedLabels ? 20.0 : 1.0, 54.0);
           final table = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 9,

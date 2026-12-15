@@ -22,19 +22,19 @@ class LibraryHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final strings = context.strings;
+    final category = book.category.label(strings);
+    final total = strings.gameCount(count);
+    final countStyle = theme.textTheme.labelSmall?.copyWith(
+      letterSpacing: 0,
+      color: theme.colorScheme.onSurfaceVariant,
+    );
     final title = Row(
       spacing: 8,
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
       children: [
-        Flexible(child: BookSectionTitle(book.category.label(strings))),
-        Text(
-          strings.gameCount(count),
-          style: theme.textTheme.labelSmall?.copyWith(
-            letterSpacing: 0,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
+        Flexible(child: BookSectionTitle(category)),
+        Text(total, style: countStyle),
       ],
     );
     LauncherSegments<bool> mode(bool showLabels) => LauncherSegments<bool>(
@@ -84,13 +84,31 @@ class LibraryHeader extends StatelessWidget {
             44;
 
         final width = constraints.maxWidth;
-        if (compact) {
+        final sortWidth = sortLabelWidth.clamp(
+          120.0,
+          (width * .4).clamp(120.0, 224.0),
+        );
+        double textWidth(String text, TextStyle? style) =>
+            TextPainter.computeWidth(
+              text: TextSpan(text: text, style: style),
+              textDirection: Directionality.of(context),
+              textScaler: MediaQuery.textScalerOf(context),
+              maxLines: 1,
+            ).ceilToDouble();
+        final titleWidth =
+            textWidth(category, BookSectionTitle.styleOf(context)) +
+            8 +
+            textWidth(total, countStyle);
+        // Keep the section heading together when the view and sort
+        // controls would otherwise leave it only a few letters per line.
+        final controlsWidth = width - sortWidth - titleWidth - 24;
+        if (compact || controlsWidth < 128) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 10,
             children: [
               title,
-              CategoryRail(book: book),
+              if (compact) CategoryRail(book: book),
               Row(
                 spacing: 8,
                 children: [
@@ -102,15 +120,11 @@ class LibraryHeader extends StatelessWidget {
           );
         }
 
-        final sortWidth = sortLabelWidth.clamp(
-          120.0,
-          (width * .4).clamp(120.0, 224.0),
-        );
         return Row(
           spacing: 12,
           children: [
             Expanded(child: title),
-            mode(width - sortWidth >= viewWidth + 132),
+            mode(controlsWidth >= viewWidth),
             SizedBox(width: sortWidth, child: sort),
           ],
         );
