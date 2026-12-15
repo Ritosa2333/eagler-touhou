@@ -81,13 +81,6 @@ void camera_values(float* out,const SceneCamera& c){
 }
 #endif
 std::unique_ptr<BrowserRuntime> runtime;touhou::input::TouchController touch;
-struct Key{
-    const char* code;const char* sdl;u32 scan,vk;bool hosted=false;SDL_Scancode native=SDL_SCANCODE_UNKNOWN;
-#ifndef __EMSCRIPTEN__
-    bool pressed=false;
-#endif
-};
-#include "../../../portable/input/KeyboardMap.inc"
 SDL_Gamepad* gamepad=nullptr;u32 prepared=0;bool running=false,suspended=false;double elapsed=0,last=-1,frame_begin=0;u32 frames=0,loop_epoch=0,warm_mask=0;touhou::sdl::FrameCadence cadence;touhou::sdl::PresentationCadence display_cadence;touhou::sdl::PresentationGate presentation_gate;
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 multiplayer::NetworkFrameSchedule network_schedule;
@@ -195,59 +188,12 @@ bool interpolation_ready(){
     return read_interpolation_ready();
 #endif
 }
-void poll(){if(!runtime)return;SDL_Event event;while(SDL_PollEvent(&event)){
-#ifdef EAGLER_WEB_ROOM_HUD
-    if(eagler::overlay::HandleRoomChatEvent(event))continue;
-#endif
-#ifndef __EMSCRIPTEN__
-    if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED)desktop::request_stop();
-    if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){
-        SDL_ResetKeyboard();
-        for(auto& key:keyboard_map)key.pressed=false;
-    }
-    eagler::input::Keyboard().Handle(event);
-    eagler::input::Gamepads().Handle(event);
-#ifdef TH08_NATIVE_ROOM
-    if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat&&runtime->app.session.netplay.Spectator()){
-        if(event.key.scancode==SDL_SCANCODE_ESCAPE){desktop::request_room_return();continue;}
-        if(auto* driver=runtime->network_driver()){
-            auto& network=driver->Network();
-            const auto& playback=network.StagePlayback();
-            const auto run=Netplay::SpectatorStageView::Run(playback);
-            if(event.key.scancode==SDL_SCANCODE_SPACE){
-                network.SpectatorControl(run.c_str(),playback.Paused()?"play":"pause",0);continue;
-            }
-            if(event.key.scancode==SDL_SCANCODE_END){network.SpectatorControl(run.c_str(),"live",0);continue;}
-            if(event.key.scancode==SDL_SCANCODE_LEFT||event.key.scancode==SDL_SCANCODE_RIGHT){
-                const auto position=playback.Position();
-                const auto target=event.key.scancode==SDL_SCANCODE_LEFT?
-                    position-std::min(position,300u):std::min(playback.Edge(),position+300u);
-                network.SpectatorControl(run.c_str(),"seek",target);continue;
-            }
-        }
-    }
-#endif
-    if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat)
-        for(auto& key:keyboard_map)if(key.native==event.key.scancode)key.pressed=true;
-#endif
-    ThpracUi::process_event(event);
-    if(event.type==SDL_EVENT_FINGER_CANCELED)cancel_touch();
-    if(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP)pointer(event.type==SDL_EVENT_FINGER_DOWN?0:event.type==SDL_EVENT_FINGER_MOTION?1:2,int(event.tfinger.fingerID),event.tfinger.x,event.tfinger.y);
-    if(event.type==SDL_EVENT_GAMEPAD_ADDED&&!eagler::input::ClaimGamepad(event.gdevice.which)&&!gamepad)gamepad=SDL_OpenGamepad(event.gdevice.which);
-    if(event.type==SDL_EVENT_GAMEPAD_REMOVED&&gamepad&&SDL_GetGamepadID(gamepad)==event.gdevice.which){SDL_CloseGamepad(gamepad);gamepad=nullptr;}
-    }
-    auto* keys=runtime->keyboard_state();std::memset(keys,0,256);
-    const bool* physical=eagler::input::GameplayKeys(th08_browser_keyboard());
-    for(auto& key:keyboard_map){
-        bool down=key.hosted||(physical&&key.native!=SDL_SCANCODE_UNKNOWN&&physical[key.native]);
-#ifndef __EMSCRIPTEN__
-        down=down||key.pressed;
-        key.pressed=false;
-#endif
-        if(!down)continue;
-        keys[key.vk]=128;
-        if(key.vk>=160&&key.vk<=165)keys[16+(key.vk-160)/2]=128;
-    }
+#include "HostInput.inc"
+void poll(){
+    if(!runtime)return;
+    poll_input_events();
+    auto* keys=runtime->keyboard_state();
+    sample_keyboard(keys);
     const int mappedPad=eagler::input::GameplayPad(eagler::input::BrowserGamepadState());eagler::input::ApplyGamepadVirtualKeys(keys,mappedPad);
     if(mappedPad<0&&gamepad&&SDL_GamepadConnected(gamepad)){u8 buttons[128]{};for(size_t i=0;i<sizeof(gamepad_slots)/sizeof(*gamepad_slots);++i)buttons[i]=SDL_GetGamepadButton(gamepad,gamepad_slots[i])?128:0;
         int x=gamepad_axis(SDL_GAMEPAD_AXIS_LEFTX),y=gamepad_axis(SDL_GAMEPAD_AXIS_LEFTY);

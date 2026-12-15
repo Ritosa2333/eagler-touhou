@@ -1554,7 +1554,9 @@ void main() {
             await tester.pumpAndSettle();
             await tester.tap(find.text('TURN').last);
             await tester.pumpAndSettle();
-            await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+            await tester.runAsync(
+              () => _until(tester, () => find.text('TURN').evaluate().isNotEmpty),
+            );
             await tester.pumpAndSettle();
             expect(server.commands.where((row) => row['type'] == 'startup-route').single['route'], 'turn');
             expect(find.text('TURN'), findsOneWidget);

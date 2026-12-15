@@ -1,8 +1,8 @@
-# 联机输入时序与 Adonis
+# 联机输入时序与延迟校准
 
-Adonis 在实际游戏输入通道上测量 RTT，协商输入延迟 `D` 与预测预算 `P`，并在运行期保持 60 Hz 逻辑帧。产品入口与适配总览见[适配文档](../adaptation/README.md)，回滚所有权见[回滚运行参考](rollback.md)。
+启动校准在实际游戏输入通道上测量 RTT，协商输入延迟 `D` 与预测预算 `P`，并在运行期保持 60 Hz 逻辑帧。产品入口与适配总览见[适配文档](../adaptation/README.md)，回滚所有权见[回滚运行参考](rollback.md)。
 
-旧 Adonis 操作说明保留为基线 `991e7cdf9060252e022eba25431254c6a0ce73e9` 的历史材料：[Adonis adaptation playbook](https://github.com/Ritosa2333/eagler-touhou/blob/991e7cdf9060252e022eba25431254c6a0ce73e9/launcher/docs/playbooks/adonis-adaptation.md)。本页按当前源码记录参数和负责模块。
+旧版操作说明保留为基线 `991e7cdf9060252e022eba25431254c6a0ce73e9` 的历史材料：[历史适配手册](https://github.com/Ritosa2333/eagler-touhou/blob/991e7cdf9060252e022eba25431254c6a0ce73e9/launcher/docs/playbooks/adonis-adaptation.md)。本页按当前源码记录参数和负责模块。
 
 ## 谁负责什么
 
@@ -70,14 +70,14 @@ Launcher 将本机偏好通过 `netplayPreferTurn` 传给 Runtime。公共 `Brow
 
 服务端 [`room-directory.mjs`](../../services/relay/src/room-directory.mjs) 按成员生成公开快照，启动器 [`lobby-directory.ts`](../../launcher/app/services/lobby-directory.ts) 同时过滤旧服务下发的空房间，并同步修正列表总数。自己的房间恢复入口继续由独立的 membership 信息提供。
 
-标题连接到 Adonis 的入口：
+各作品通过以下入口接入延迟校准。
 
 - TH08/10/11/15 通过各自 `NetplayRuntime` 持有 `AdonisConnection`；详见 [TH08](../../ports/th08-mp/web/cpp/multiplayer/NetworkConnection.cpp)、[TH10](../../ports/th10-mp/web/cpp/multiplayer/NetplayRuntime.cpp)、[TH11](../../ports/th11-mp/web/cpp/multiplayer/NetplayRuntime.cpp)、[TH15](../../ports/th15-mp/web/cpp/multiplayer/NetplayRuntime.cpp)。
 - TH09 的 [`RollbackSession`](../../ports/th09/web/cpp/multiplayer/RollbackSession.cpp) 直接拥有 `AdonisStartup`，待提交后配置标题输入 core 与 `SessionChannel`。
 
 ## 启动时序
 
-Adonis 用于声明 `inputTiming.measuredStartup` 的产品。准备顺序如下：
+声明 `inputTiming.measuredStartup` 的作品按以下顺序完成校准。
 
 1. 标题建立会话 ID、玩家席位、seed、游戏 ABI 和传输；加载游戏资源并构造即将运行的标题世界。
 2. Runtime 将 `worldReady=true` 交给 `AdonisConnection::Pump()`。世界就绪后开始 Startup；`SessionGate` 与首帧真实输入共同控制帧 0 的开始。
@@ -129,7 +129,7 @@ th08/09/10/11 的混合/纯延迟模式可交换 AdonisPhase 信息；th15 在�
 - 设备采样在逻辑层有一个所有者。新采样被安排到 `captureFrame + D`；重传、修复、纠正和 Replay 重放复用已保存的帧值。
 - 纯延迟模式使用 `CoreConfig::allowPrediction=false`。`PrepareFrame()` 等待该帧全部席位的实际输入后推进；历史窗负责保存输入和确认记录。
 - Hybrid 的 P 是对网络输入前沿的允许距离，不会缩短标题的最大回滚历史。动作边沿仍按标题 `predictableButtons` 策略决定是否预测。
-- 帧零的会话/世界启动输入要求真实一致。Adonis 不预测世界初始化数据；每个 Runtime 在测量提交前保持逻辑模拟关闭。
+- 帧零的会话/世界启动输入要求真实一致。世界初始化数据必须使用真实输入。每个 Runtime 在测量提交后才开启逻辑模拟。
 - 网络传输泵、ACK、重传和音频泵独立于逻辑帧推进。输入帧因确认等待而阻塞时，只重试已到期的那个逻辑帧。
 - th15 使用公共 `PendingFrameSchedule` 保存到期更新。收包可以唤醒重试和历史纠正；呈现后的续算只消费已经积累的时钟额度。历史纠正复用已采样输入，最后一帧提交完整画面。
 - 玩家输入延迟只应用于玩家实时采样。Replay 和观战数据已经是确认后的逻辑帧；播放端以其帧号推进，不再额外排入 D。
@@ -141,7 +141,7 @@ th08/09/10/11 的混合/纯延迟模式可交换 AdonisPhase 信息；th15 在�
 
 | 产品 | 产品目录输入时序 | 标题帧策略 | 可见实现差异 |
 | --- | --- | --- | --- |
-| TH08MP | `rollbackLimit=8`、`sendPredictionLimit=8`、实测启动 | `NetplayRuntime` 使用 8 帧回滚 core；`WorldJournal` 捕获游戏状态 | 2–3 人；Adonis 在世界准备后经 `NetworkConnection` 启动。 |
+| TH08MP | `rollbackLimit=8`、`sendPredictionLimit=8`、实测启动 | `NetplayRuntime` 使用 8 帧回滚 core；`WorldJournal` 捕获游戏状态 | 2–3 人；延迟校准在世界准备后经 `NetworkConnection` 启动。 |
 | TH09MP | `rollbackLimit=8`、实测启动、手动延迟到 9；2 人 | `RollbackSession::History=8`；Rollback、Delay、Hybrid 共用标题输入核心 | 自有 `Application.cpp` 恢复/Present 调度和菜单生命周期输入边界。 |
 | TH10MP | `rollbackLimit=12`、实测启动；目录未显式设置 `sendPredictionLimit` | `NetplayRuntime.cpp` 设置 `CoreConfig::maxRollbackFrames=12` | 公共策略读取缺省发送预测上限 8；标题 C++ 状态窗为 12，两者字段含义和 owner 不同。 |
 | TH11MP | `rollbackLimit=12`、`sendPredictionLimit=12`、实测启动、手动延迟到 9 | `SessionSetup::MaxRollbackFrames=12`；Mode 0/2 可预测，Mode 1 精确输入 | 定时启动支持 2–3 人；直接回滚 Mode 0 可不运行测量，Mode 1/2 使用校准。 |
@@ -151,11 +151,11 @@ th08/09/10/11 的混合/纯延迟模式可交换 AdonisPhase 信息；th15 在�
 
 TH06/TH07 使用各自的时序策略。默认 UI 配方读取实际房间配置中的所选值，产品上限用于选项校验。
 
-测量启动只接受 Adonis Delay `mode=1` 或 Hybrid `mode=2`。th08/09/10 可选择不启用 Adonis 的直接回滚路径；th11、th15 的 Mode 0 直接启动回滚，Mode 1/2 使用实测启动。
+启动校准支持纯延迟 `mode=1` 和延迟加回滚 `mode=2`。th08、th09、th10、th11 和 th15 可通过 `mode=0` 直接启动回滚。房间字段 `adonisMode`、启动参数 `netplayAdonisMode` 和既有 Wasm 导出名保留兼容拼写。
 
 ## 调试启动问题
 
-Adonis 状态依次经历 `WaitingPeer`、`Measuring`、`Negotiating`、`Committed`；失败轮次会进入 `Retrying`，达到重试或总时限则进入 `Unavailable`。标题代码可从 `AdonisConnection::Status()` 读取阶段、探针/回显数、尝试次数、失败原因、D/P 和各席位摘要。
+校准状态依次经历 `WaitingPeer`、`Measuring`、`Negotiating`、`Committed`；失败轮次会进入 `Retrying`，达到重试或总时限则进入 `Unavailable`。标题代码可从 `AdonisConnection::Status()` 读取阶段、探针/回显数、尝试次数、失败原因、D/P 和各席位摘要。
 
 `Choice::fullDelay` 是原始完整 RTT 帧预算 B；`Choice::delay` 是提交的 D；`Choice::prediction` 是 P。自动模式在启动报文里使用 `AdonisStartup::Automatic` sentinel，手动模式则绑定请求的 D。查日志时把这三列分开，才能判断是测量建议、用户参数还是标题运行决策。
 

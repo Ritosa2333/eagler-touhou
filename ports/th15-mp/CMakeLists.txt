@@ -30,7 +30,9 @@ endif()
 
 if(EAGLER_BUILD_SDL_HOST)
     find_package(SDL3 3.2 CONFIG REQUIRED)
-    find_package(SDL3_ttf CONFIG REQUIRED)
+    if(NOT TARGET SDL3_ttf::SDL3_ttf)
+        find_package(SDL3_ttf CONFIG REQUIRED)
+    endif()
     find_package(Threads REQUIRED)
     include("../../common/cmake/NativeGles.cmake")
     include("../../common/cmake/NativeRuntime.cmake")
@@ -49,22 +51,38 @@ if(EAGLER_BUILD_SDL_HOST)
     if(NOT TARGET Freetype::Freetype)
         find_package(Freetype REQUIRED)
     endif()
-    add_executable(th15-mp desktop/Main.cpp portable/sdl/Renderer.cpp ${host_sources} ${host_multiplayer_sources}
+    set(common "${CMAKE_CURRENT_SOURCE_DIR}/../../common")
+    add_executable(th15-mp desktop/Main.cpp
+        "${common}/platform/native/netplay/RoomHost.cpp"
+        "${common}/src/overlay/RoomHud.cpp" "${common}/src/overlay/SdlImGuiOverlay.cpp"
+        portable/sdl/Renderer.cpp ${host_sources} ${host_multiplayer_sources}
         "${imgui}/imgui.cpp" "${imgui}/imgui_draw.cpp" "${imgui}/imgui_freetype.cpp"
         "${imgui}/imgui_tables.cpp" "${imgui}/imgui_widgets.cpp")
     target_compile_definitions(th15-mp PRIVATE TH15_NATIVE_ROOM=1 IMGUI_DISABLE_WIN32_FUNCTIONS)
     target_include_directories(th15-mp PRIVATE "${cpp}" "${imgui}")
     target_link_libraries(th15-mp PRIVATE th15_runtime SDL3::SDL3 SDL3_ttf::SDL3_ttf Freetype::Freetype Threads::Threads
-        eagler::native_peer_transport eagler::session_channel nlohmann_json::nlohmann_json)
+        eagler::native_peer_transport eagler::native_room_services eagler::session_channel nlohmann_json::nlohmann_json)
     eagler_link_native_gles(th15-mp TH15_GLES)
     eagler_configure_native_compiler(th15-mp)
     include("../../common/cmake/NativeTouch.cmake")
     eagler_enable_desktop_touch(th15-mp)
+    include("${common}/cmake/RoomChat.cmake")
+    eagler_add_room_chat(th15-mp)
+    set_property(SOURCE "${common}/src/overlay/SdlImGuiOverlay.cpp"
+        APPEND PROPERTY COMPILE_DEFINITIONS IMGUI_IMPL_OPENGL_ES3)
     eagler_configure_native_identity(th15-mp desktop/Main.cpp th15mp)
     eagler_install_native_runtime(th15-mp FONTS)
 endif()
 
 include(CTest)
+if(TARGET th15-mp AND BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)
+    include("${common}/cmake/LauncherRoomCheck.cmake")
+    set(modules "${CMAKE_CURRENT_BINARY_DIR}/launcher-check")
+    configure_file(web/sdl-runtime/multiplayer.mjs "${modules}/multiplayer.mjs" COPYONLY)
+    configure_file("${common}/browser/adonis-calibration.mjs" "${modules}/adonis-calibration.mjs" COPYONLY)
+    eagler_test_launcher_room(th15 desktop/LauncherRoom.hpp web/cpp/multiplayer/SessionSetup.cpp
+        "${modules}/multiplayer.mjs")
+endif()
 if(BUILD_TESTING)
     add_executable(th15-localization-test tests/native/localization.cpp)
     target_link_libraries(th15-localization-test PRIVATE th15_runtime)

@@ -1,4 +1,4 @@
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH15_NATIVE_ROOM)
 #include <eagler/overlay/RoomChat.hpp>
 #endif
 #include <eagler/presentation/Extrapolation.hpp>
@@ -95,7 +95,7 @@ struct MpFrame {
 std::array<MpFrame,13> mp_frames;
 u32 mp_commit_frame=0,mp_replay_until=0;
 multiplayer::PredictionBoundary mp_boundary;
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH15_NATIVE_ROOM)
 u32 hud_rollback_depth=0;
 #endif
 u32 mp_corrections=0,mp_replayed_frames=0,mp_last_depth=0,mp_peak_depth=0;
@@ -215,7 +215,7 @@ bool mp_tick(u32 held,bool physical=true,bool forward=true){
   mp_menu=image.menu;mp_menu_edges=image.menu_edges;mp_stage=image.stage_before;mp_spectator_stage=image.spectator_before;
   if(!network.Rewind(first)){last_error=network.Error();return false;}
   mp_replay_until=std::max(mp_replay_until,end);mp_boundary.clear();
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH15_NATIVE_ROOM)
   hud_rollback_depth=std::max(hud_rollback_depth,end-first);
 #endif
   ++mp_corrections;mp_last_depth=end-first;mp_peak_depth=std::max(mp_peak_depth,mp_last_depth);
@@ -447,12 +447,14 @@ void native_pointer(int type,int id,float x,float y){
 #endif
 void poll_events(){
  SDL_Event event;while(SDL_PollEvent(&event)){
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH15_NATIVE_ROOM)
   if(eagler::overlay::HandleRoomChatEvent(event))continue;
 #endif
 #ifndef __EMSCRIPTEN__
-  if(!eagler::input::IsGameWindowEvent(event)||desktop::event(event))continue;
-  eagler::input::Keyboard().Handle(event);
+  if(!eagler::input::IsGameWindowEvent(event))continue;
+  const bool consumed=desktop::event(event);
+  eagler::input::Keyboard().Handle(event,consumed);
+  if(consumed)continue;
   eagler::input::Gamepads().Handle(event);
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
@@ -520,6 +522,9 @@ bool sample_and_tick(){
  app->numbered_chapter=0;for(u32 i=1;i<=9;i++)if(keys[48+i]){app->numbered_chapter=i;break;}
  const bool focus=lost_focus;lost_focus=false;
  const bool capture=ThpracUi::captures_game_input()
+#ifdef TH15_NATIVE_ROOM
+  ||eagler::overlay::RoomChatCapturesKeyboard()
+#endif
 #ifdef EAGLER_NATIVE_TOUCH
   ||eagler::touch::CapturesInput()
 #endif
@@ -536,15 +541,20 @@ bool sample_and_tick(){
  if(ok){window_ticks++;const double duration=now-window_start;if(duration>=1){measured_fps=float(window_ticks/duration);window_ticks=0;window_start=now;}}
  return ok;
 }
-#ifdef __EMSCRIPTEN__
-void commit_browser_frame(double begin,double time,unsigned completed,bool ok,bool interpolate){
-#if TH15_MULTIPLAYER
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH15_NATIVE_ROOM)
+void update_room_stats(){
  std::optional<eagler::overlay::MatchStats> stats;
  if(mp_started&&!mp_local_results&&!network.ReadOnly()&&app->scene())
   stats=eagler::overlay::MatchStats{hud_rollback_depth,network.RollbackEnabled()?network.MaxRollbackFrames:0,network.Setup().input_delay,{}};
  eagler::overlay::SetRoomMatchStats(stats);
  hud_rollback_depth=0;
+}
+#endif
+#ifdef __EMSCRIPTEN__
+void commit_browser_frame(double begin,double time,unsigned completed,bool ok,bool interpolate){
+#if TH15_MULTIPLAYER
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH15_NATIVE_ROOM)
+ update_room_stats();
 #endif
  if(ok)ok=draw_live_fps();
 #endif
@@ -957,6 +967,7 @@ EMSCRIPTEN_KEEPALIVE const int* th15_probe_pause_state(){using namespace th15::s
 
 #ifndef __EMSCRIPTEN__
 namespace th15::desktop {
+bool room_can_start(){return sdl::mp_started&&sdl::network.CanStart();}
 RoomFrame room_frame(){
     using namespace sdl;
     if(!app)return {};
@@ -1043,6 +1054,7 @@ bool frame(double seconds,bool continuation,FrameTiming* timing){
     }
     if(ok)ok=draw_live_fps();
     measure(&FrameTiming::update_draw);
+    update_room_stats();
     const bool presented=backend.commit();
     backend.defer=false;
     measure(&FrameTiming::present);

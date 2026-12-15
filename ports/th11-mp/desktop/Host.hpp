@@ -4,7 +4,10 @@
 #include <cstdint>
 #include <filesystem>
 #include <string>
-#include <vector>
+#include <string_view>
+#include <eagler/netplay/LauncherRoom.hpp>
+
+namespace eagler::io { struct NativeRuntime; }
 
 namespace th11::desktop {
 struct Options {
@@ -12,11 +15,9 @@ struct Options {
     std::array<std::uint32_t,4> build{};
     bool no_vsync=false,logic_only=false,always_hitbox=false,limit=false,music=true,uncapped=false;
 };
-struct Room {
-    std::vector<std::uint32_t> setup;
-    std::string relay,spectator;
-};
+using Room=eagler::netplay::LauncherRoom;
 const Options& options();
 Room load_room();
-int run();
+Room parse_launcher_room(std::string_view line,const eagler::io::NativeRuntime& installed);
+int run(const Room* launch);
 }

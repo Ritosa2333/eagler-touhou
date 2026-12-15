@@ -13,7 +13,10 @@ function fixture(t){
   for(const path of ['portable/sdl/Application.cpp','src/game/Main.cpp','CMakeLists.txt',
     'third_party/stb_vorbis/stb_vorbis.h','portable/sdl/scripts/gen-cp932.py',
     'scripts/build-sdl.mjs','scripts/sdl-build-inputs.mjs','scripts/toolchain.mjs',
-    '../../common/browser/peer.mjs','../../common/contracts/shared.mjs','../../common/include/eagler/Shared.hpp','../../common/src/Shared.cpp','../../common/third_party/imgui/imgui.cpp'])put(path);
+    '../../common/browser/peer.mjs','../../common/contracts/shared.mjs','../../common/include/eagler/Shared.hpp','../../common/src/Shared.cpp','../../common/third_party/imgui/imgui.cpp',
+    '../../common/core/netplay/NetplayCore.cpp','../../common/platform/web/netplay/BrowserPeerTransport.cpp','../../common/platform/JournalMemory.hpp',
+    '../../common/CMakeLists.txt','../../common/tools/generate-native-quick-chat.mjs','../../common/browser/room-hud-bridge.mjs',
+    '../../common/browser/multiplayer-quick-chat-model.mts','../../common/contracts/multiplayer-quick-chat.mjs','../../common/contracts/competition.mjs'])put(path);
   const artifacts={};
   for(const name of ['touhou12.mjs','touhou12.wasm']){
     const bytes=Buffer.from('compiled '+name);put('site/runtime/sdl/'+name,bytes);

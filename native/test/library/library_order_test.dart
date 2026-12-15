@@ -180,9 +180,13 @@ void main() {
         final library = find.byType(LibraryPage);
         final side = find.byType(BookSidebar);
         final areas = [library, if (desktop) side];
-        Finder anchor(Finder area, String id) => area == side
-            ? _in(area, find.byKey(ValueKey((BookCategory.windows, id))))
-            : _favorite(area, id);
+        Finder anchor(Finder area, String id) {
+          if (area != side) return _favorite(area, id);
+          // GameRow's own bounds are the destination of its SlideTransition.
+          // Measure a child that actually moves with the painted row.
+          final row = _in(side, find.byKey(ValueKey((BookCategory.windows, id))));
+          return _in(row, find.byType(GameTitleLine));
+        }
         final start = [
           for (final area in areas) tester.getCenter(anchor(area, 'th07')),
         ];
@@ -207,9 +211,7 @@ void main() {
             expect(distance, greaterThan(1));
             expect(distance, lessThan(total));
             if (area == side || view == 'desktop-list') {
-              final row = area == side
-                  ? moving
-                  : find.ancestor(of: moving, matching: find.byType(GameRow));
+              final row = find.ancestor(of: moving, matching: find.byType(GameRow));
               expect(
                 tester.widget<GameRow>(row).movement.value,
                 isNot(Offset.zero),

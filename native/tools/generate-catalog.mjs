@@ -12,19 +12,37 @@ if (!source) throw new Error('Usage: bun native/tools/generate-catalog.mjs <site
 const manifest=JSON.parse(await readFile(source,'utf8'));
 const androidCatalog=new URL('../../common/android/assets/android-runtimes.json',import.meta.url);
 const runtimes=Object.values(JSON.parse(await readFile(androidCatalog,'utf8')).runtimes);
+// Desktop rooms can ship before the corresponding Android library.
+const desktopOnly=[
+  {game:'th11',target:'th11-mp',room:'required',launch:{
+    hitbox:true,limit60:true,vsync:true,resourceComponents:true,replay:{timing:'paced'},
+  }},
+  {game:'th12',target:'th12-mp',room:'required',launch:{
+    hitbox:true,limit60:true,vsync:true,pixelPerfect:true,
+    resourceComponents:true,nativeTables:true,highRefresh:true,fullMusic:true,replay:{timing:'paced'},
+  }},
+  {game:'th15',target:'th15-mp',room:'required',launch:{
+    hitbox:true,vsync:true,pixelPerfect:true,
+    renderScale:true,desktopTouch:true,resourceComponents:true,replay:{timing:'paced'},
+  }},
+];
 
 function launchProfiles(id) {
   const result={};
-  for (const runtime of runtimes.filter(item=>item.game===id)) {
+  for (const runtime of [...runtimes,...desktopOnly].filter(item=>item.game===id)) {
     const {target,room,launch}=runtime;
     const profile={
       product:room==='none'?id:id+'mp',
       target,
+      ...(desktopOnly.includes(runtime) && {desktopOnly:true}),
       flags:Object.keys(launch).filter(key=>launch[key]===true),
       ...(launch.replay && {replayTiming:launch.replay.timing}),
     };
-    if (room!=='required') result.single=profile;
-    if (room!=='none') result.multiplayer=profile;
+    for (const mode of ['single','multiplayer']) {
+      if (mode==='single'?room==='required':room==='none') continue;
+      if (result[mode]) throw new Error(`Duplicate launch profile for ${id} ${mode}`);
+      result[mode]=profile;
+    }
   }
   return result;
 }

@@ -270,7 +270,7 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
             (GameToggle.alwaysHitbox, strings.gameAlwaysHitbox),
             (GameToggle.magnifierEnabled, strings.gameMagnifier),
           ])
-            _switch(preferences, toggle, label),
+            if (has(toggle)) _switch(preferences, toggle, label),
           Builder(
             builder: (entry) => ListTile(
               title: Text(strings.gameTouchLayout),

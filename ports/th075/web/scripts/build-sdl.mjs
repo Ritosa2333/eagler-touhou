@@ -1,4 +1,4 @@
-import {printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../../tools/build/runtime-inputs.mjs';
+import {printingRuntimeInputs, printRuntimeInputs, headerInputs, addCompiledInputs} from '../../../../tools/build/runtime-inputs.mjs';
 // Named C++ game application using the same shared SDL3/WebGL2 renderer.
 import {spawn} from 'node:child_process';import {readFileSync,readdirSync,mkdirSync,existsSync,writeFileSync} from 'node:fs';import {resolve,relative} from 'node:path';import {fileURLToPath} from 'node:url';import {createHash} from 'node:crypto';
 const root=fileURLToPath(new URL('../',import.meta.url)),workspace=resolve(root,'..'),sdk=resolve(process.env.TH075_EMSDK||process.env.EMSDK||resolve(workspace,'../../toolchains/emsdk')),out=process.env.EAGLER_RUNTIME_BUILD_DIR?resolve(process.env.EAGLER_RUNTIME_BUILD_DIR):resolve(root,'artifacts/sdl3'),objects=resolve(out,'objects');if(!printingRuntimeInputs)mkdirSync(objects,{recursive:true});
@@ -20,6 +20,7 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 // current bytes are attested in build.json; the historical reference stays frozen.
 const platformText=new Set(['th075_web/cpp/game/TextRaster.cpp','th075_web/cpp/game/TextRaster.hpp']);
 if(release)for(const [p,h]of Object.entries({...acceptance.sourceHashes,...acceptance.headerHashes}))if((!eagler||(!p.startsWith('th075_web/cpp/sdl/')&&!platformText.has(p)))&&sha(readFileSync(resolve(workspace,p.replace(/^th075_web\//,'web/'))))!==h)throw Error("Source changed after acceptance: "+p);
+addCompiledInputs(headers,sources,flags,resolve(workspace,'../..'));
 await printRuntimeInputs({workspace,root:workspace,sources,headers,flags});
 await run([...flags,'-x','c++','-fsyntax-only','-']);
 const headerHash=sha(headers.map(p=>p+sha(readFileSync(p))).join('\n')),settings=JSON.stringify([flags,headerHash]);

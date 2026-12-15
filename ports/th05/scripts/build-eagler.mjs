@@ -1,4 +1,4 @@
-import {printRuntimeInputs,headerInputs} from '../../../tools/build/runtime-inputs.mjs';
+import {printRuntimeInputs, addCompiledInputs,headerInputs} from '../../../tools/build/runtime-inputs.mjs';
 import {spawn} from 'node:child_process';
 import {existsSync,readFileSync,writeFileSync,readdirSync,mkdirSync,copyFileSync} from 'node:fs';
 import {resolve,relative,dirname} from 'node:path';
@@ -13,7 +13,14 @@ const excluded=new Set(['Game/Game.cpp','gameLib/Window/GameWindow.cpp','gameLib
 const sources=['Game','gameLib','portable'].flatMap(p=>walk(resolve(root,p))).filter(p=>p.endsWith('.cpp')&&!excluded.has(relative(root,p).replaceAll('\\','/')));
 if(testBuild)sources.push(resolve(root,'tests/BrowserNativeTests.cpp'));
 sources.push(...['imgui.cpp','imgui_draw.cpp','imgui_tables.cpp','imgui_widgets.cpp'].map(p=>resolve(root,'third_party/imgui',p)));
-if(process.argv.includes('--print-inputs'))await printRuntimeInputs({workspace:root,root,sources,headers:[...headerInputs(resolve(root,'Game'),resolve(root,'gameLib'),resolve(root,'portable'),resolve(root,'third_party/imgui')),resolve(common,'include/eagler/input/BrowserGamepad.hpp'),resolve(common,'browser/browser-gamepad-input.hpp'),resolve(common,'include/eagler/thprac/PracticeMobilePanels.hpp'),resolve(common,'include/eagler/thprac/PracticePointer.hpp')],flags:['-O2','-std=c++17','-ffp-contract=off','-DIMGUI_DISABLE_WIN32_FUNCTIONS']});
+if(process.argv.includes('--print-inputs')){
+ // The units are compiled from a staged copy with this tree's layout; resolve
+ // their includes against the sources so a fresh checkout can report them.
+ const printed=['-O2','-std=c++17','-ffp-contract=off','-DIMGUI_DISABLE_WIN32_FUNCTIONS','-DIMGUI_DISABLE_WIN32_DEFAULT_IME_FUNCTIONS',...(testBuild?['-DTH05_BROWSER_TESTS']:[]),'-I'+root,'-I'+resolve(root,'portable/shims'),'-I'+resolve(root,'third_party/imgui'),'-I'+resolve(common,'include'),'-I'+resolve(root,'portable'),'-include',resolve(root,'portable/Platform.hpp')];
+ const headers=[...headerInputs(resolve(root,'Game'),resolve(root,'gameLib'),resolve(root,'portable'),resolve(root,'third_party/imgui')),resolve(common,'include/eagler/input/BrowserGamepad.hpp'),resolve(common,'browser/browser-gamepad-input.hpp'),resolve(common,'include/eagler/thprac/PracticeMobilePanels.hpp'),resolve(common,'include/eagler/thprac/PracticePointer.hpp')];
+ addCompiledInputs(headers,sources,printed,repo);
+ await printRuntimeInputs({workspace:root,root,sources,headers,flags:printed});
+}
 const sdk=process.env.EMSDK??resolve(repo,'../th08/tools/emsdk');
 const compiler=['upstream/emscripten/emcc.py','install/emscripten/emcc.py'].map(p=>resolve(sdk,p)).find(existsSync);
 if(!compiler)throw Error('Set EMSDK to an installed Emscripten SDK');

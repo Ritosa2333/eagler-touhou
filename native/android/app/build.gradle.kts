@@ -32,6 +32,7 @@ android {
         assets.srcDir(catalogFile.asFile.parentFile)
         assets.srcDir(runtimeAssets.get().asFile)
     }
+    sourceSets.getByName("test").resources.srcDir(catalogFile.asFile.parentFile)
     externalNativeBuild {
         cmake {
             path = file("../../../common/android/CMakeLists.txt")
@@ -56,13 +57,18 @@ android {
             val runtimes = providers.gradleProperty("eaglerAndroidPorts")
                 .orElse(runtimeCatalog.getValue("defaultRuntime") as String).get().split(",")
             require(runtimes.all { it in androidRuntimes }) { "Unsupported Android runtime" }
+            require(runtimes.distinct().size == runtimes.size) { "Duplicate Android runtime" }
             arguments.addAll(listOf("-DEAGLER_ANDROID_PORT=${runtimes.joinToString(";")}", "-DBUILD_TESTING=OFF", "-DANDROID_STL=c++_shared", "-DEAGLER_ANDROID_ASSET_DIR=${runtimeAssets.get().asFile.absolutePath}"))
             var withRooms = false
             for ((runtime, entry) in androidRuntimes) {
                 val room = entry.getValue("room") as String
-                if (room == "none") continue
                 val property = "eagler${runtime.replaceFirstChar { it.uppercaseChar() }}RoomManifest"
                 val manifestPath = providers.gradleProperty(property).orNull?.let { file(it).absolutePath }
+                if (room == "none") {
+                    require(manifestPath == null) { "$runtime does not support rooms" }
+                    continue
+                }
+                require(room == "optional" || room == "required") { "Invalid room policy for $runtime" }
                 require(manifestPath == null || runtime in runtimes) { "$property requires the $runtime runtime" }
                 require(room != "required" || runtime !in runtimes || manifestPath != null) {
                     "$runtime requires $property"
@@ -110,6 +116,11 @@ kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
+}
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20250517")
 }
 
 flutter {

@@ -1,7 +1,7 @@
 // Shared SDL3 application lifecycle. Platform code supplies files and inputs;
 // Game owns menus, stages, playback and rendering on desktop and Web alike.
 #include "Game.hpp"
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH12_NATIVE_ROOM)
 #include <eagler/overlay/RoomChat.hpp>
 #endif
 #include "DesktopRoom.hpp"
@@ -83,6 +83,9 @@ struct Application {
         auto& held=out.keyboard;held=virtual_held|controls;out.pressed=pulses;pulses=0;
 #ifndef __EMSCRIPTEN__
         const bool* k=eagler::input::Keyboard().Sample(SDL_GetKeyboardState(nullptr),!advance);
+#ifdef TH12_NATIVE_ROOM
+        if(eagler::overlay::RoomChatCapturesKeyboard())return {};
+#endif
         if(k[SDL_SCANCODE_LEFT])held|=InLeft;if(k[SDL_SCANCODE_RIGHT])held|=InRight;
         if(k[SDL_SCANCODE_UP])held|=InUp;if(k[SDL_SCANCODE_DOWN])held|=InDown;
         if(k[SDL_SCANCODE_Z])held|=InShot;if(k[SDL_SCANCODE_X])held|=InBomb;
@@ -146,9 +149,13 @@ extern "C" SDL_AppResult SDL_AppInit(void** state,int argc,char** argv){
     bool unsynchronized=false;
     for(int i=1;i<argc;++i){const std::string_view arg=argv[i];
         if(arg=="--help"){
-            std::puts("th12-mp [--data-dir DIRECTORY] [--music-dir DIRECTORY] [--language-pack DIRECTORY] [--save-dir DIRECTORY] [--archive FILE] [--no-vsync] [--replay FILE [--uncapped] [--frame-times FILE]]"
+            std::puts(
 #ifdef TH12_NATIVE_ROOM
-                " [--room FILE]"
+                "th12-mp --room-generation\n"
+#endif
+                "th12-mp [--data-dir DIRECTORY] [--music-dir DIRECTORY] [--language-pack DIRECTORY] [--save-dir DIRECTORY] [--archive FILE] [--no-vsync] [--replay FILE [--uncapped] [--frame-times FILE]]"
+#ifdef TH12_NATIVE_ROOM
+                " [--launcher-room | --room FILE]"
 #endif
             );return SDL_APP_SUCCESS;
         }
@@ -169,6 +176,7 @@ extern "C" SDL_AppResult SDL_AppInit(void** state,int argc,char** argv){
         std::fprintf(stderr,"th12-mp: %s\n",room_error.c_str());
         return SDL_APP_FAILURE;
     }
+    if(active->room.finished())return SDL_APP_SUCCESS;
 #endif
     if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS|SDL_INIT_GAMEPAD)){
         std::fprintf(stderr,"SDL_Init: %s\n",SDL_GetError());
@@ -271,7 +279,7 @@ extern "C" SDL_AppResult SDL_AppIterate(void* state){
     int w=0,h=0;SDL_GetWindowSizeInPixels(app.window,&w,&h);
     if(draw_frame&&w>0&&h>0){
         const double start=host::seconds();
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH12_NATIVE_ROOM)
         auto& session=th12::multiplayer::session;
         const auto& network=session.network;
         std::optional<eagler::overlay::MatchStats> stats;
@@ -295,6 +303,7 @@ extern "C" SDL_AppResult SDL_AppIterate(void* state){
     if(measure)
         app.room.record_frame(before,app.room.replay_frame(*app.game),began,SDL_GetTicksNS()-began,submit_ns);
     app.room.advance(*app.game);
+    if(app.room.finished())return app.game->error.empty()?SDL_APP_SUCCESS:failure(app.game->error);
     if(replaying){
         if(!app.game->error.empty())return failure(app.game->error);
         if(app.room.replay_finished()){
@@ -309,7 +318,7 @@ extern "C" SDL_AppResult SDL_AppIterate(void* state){
     return SDL_APP_CONTINUE;
 }
 extern "C" SDL_AppResult SDL_AppEvent(void* state,SDL_Event* event){
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH12_NATIVE_ROOM)
     if(eagler::overlay::HandleRoomChatEvent(*event))return SDL_APP_CONTINUE;
 #endif
     auto& app=*static_cast<Application*>(state);

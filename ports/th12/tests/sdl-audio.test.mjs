@@ -15,6 +15,8 @@ test('production SDL mixer preserves output and no-BGM lifecycle in stream and f
     struct SDL_AudioStream {};
     struct SDL_AudioSpec {int format,channels,freq;};
     constexpr int SDL_INIT_AUDIO=1,SDL_AUDIO_F32=1,SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK=1;
+    #define SDLCALL
+    using SDL_AudioStreamCallback=void(*)(void*,SDL_AudioStream*,int,int);
     constexpr const char* SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES="frames";
     inline bool SDL_InitSubSystem(int){return false;}
     inline bool SDL_SetHint(const char*,const char*){return true;}
@@ -25,7 +27,13 @@ test('production SDL mixer preserves output and no-BGM lifecycle in stream and f
     inline bool SDL_PutAudioStreamData(SDL_AudioStream*,const void*,int){return true;}
     inline bool SDL_ClearAudioStream(SDL_AudioStream*){return true;}
     inline bool SDL_PauseAudioStreamDevice(SDL_AudioStream*){return true;}
+    inline bool SDL_SetAudioStreamGetCallback(SDL_AudioStream*,SDL_AudioStreamCallback,void*){return true;}
     inline bool SDL_ResumeAudioStreamDevice(SDL_AudioStream*){return true;}
+  `);
+  writeFileSync(join(include,'SDL_audio.h'),`
+    #pragma once
+    inline bool SDL_LockAudioStream(SDL_AudioStream*){return true;}
+    inline bool SDL_UnlockAudioStream(SDL_AudioStream*){return true;}
   `);
   const program=join(temporary,process.platform==='win32'?'audio.exe':'audio');
   execFileSync(process.env.CXX||'g++',['-std=c++17','-O2','-DNOMINMAX','-I',join(temporary,'include'),'-I',source,'-I',resolve(import.meta.dirname,'../../../common/include'),

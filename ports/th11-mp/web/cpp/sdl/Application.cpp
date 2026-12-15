@@ -1,4 +1,4 @@
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH11_NATIVE_ROOM)
 #include <eagler/overlay/RoomChat.hpp>
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
@@ -50,6 +50,9 @@
 #include <emscripten/html5.h>
 #else
 #include <eagler/io/OutputPath.hpp>
+#include <eagler/netplay/RoomHost.hpp>
+#include <eagler/overlay/NativeRoomLink.hpp>
+#include <memory>
 #include "Host.hpp"
 #include <eagler/presentation/SdlPresentationPacer.hpp>
 #include <fstream>
@@ -885,12 +888,6 @@ void reset_cadences(){
 }
 std::array<u8,256> previous_scans{};
 SDL_Joystick* controller=nullptr;
-void add_controller(SDL_JoystickID id){if(!eagler::input::ClaimGamepad(id)&&!controller)controller=SDL_OpenJoystick(id);}
-void initialize_controller(){
-    if(controller){SDL_CloseJoystick(controller);controller=nullptr;}
-    SDL_InitSubSystem(SDL_INIT_JOYSTICK);int count=0;auto* ids=SDL_GetJoysticks(&count);
-    for(int i=0;i<count;++i)add_controller(ids[i]);SDL_free(ids);
-}
 u32 sample_controller(){
     if(app.session.title)app.session.title->controller_buttons=0;
     if(!controller)return 0;std::array<u8,128> buttons{};
@@ -925,17 +922,6 @@ void neutralize_live_touch(){
     if(app.session.battle)app.session.battle->player_input.movement.touch_mode=0;
 #endif
 }
-void clear_inputs(){
-#ifdef EAGLER_NATIVE_TOUCH
-    eagler::touch::Cancel();
-#endif
-    practice_pointers.reset();
-#ifdef TH_ENABLE_THPRAC
-    browser::ThpracUi::cancel_pointer();
-    app.session.practice.input.reset();
-#endif
-    th11_reset_browser_keyboard();SDL_ResetKeyboard();for(auto& k:keyboard_map)k.hosted=false;previous_scans.fill(0);gestures.reset();neutralize_live_touch();
-}
 void touch_event(int type,int id,float x,float y){
 #ifdef EAGLER_NATIVE_TOUCH
     if(eagler::touch::SyncControls(gestures))neutralize_live_touch();
@@ -964,39 +950,7 @@ void cancel_touch(){
 #endif
     gestures.cancel_transient();neutralize_live_touch();
 }
-void poll_input_events(){
-    SDL_Event event;while(SDL_PollEvent(&event)){
-#ifdef EAGLER_WEB_ROOM_HUD
-        if(eagler::overlay::HandleRoomChatEvent(event))continue;
-#endif
-#ifdef EAGLER_NATIVE_TOUCH
-#ifdef __EMSCRIPTEN__
-        if(event.type==SDL_EVENT_QUIT){EM_ASM({Module.onTouchExit?.();});continue;}
-#endif
-        if(eagler::touch::ProcessEvent(event,touch_event))continue;
-        if(event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED){cancel_touch();continue;}
-        if(eagler::touch::Configured()&&(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP))continue;
-#endif
-#ifndef __EMSCRIPTEN__
-        if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED)closing=true;
-        if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat)desktop_command=event.key.scancode;
-        eagler::input::Keyboard().Handle(event);
-        eagler::input::Gamepads().Handle(event);
-#endif
-#ifdef TH_ENABLE_THPRAC
-        browser::ThpracUi::process_event(event);
-#endif
-        // Canvas gestures belong to SDL; the host bridge handles only gestures
-        // originating outside it. Match TH08/TH10's native finger-event path.
-        if(event.type==SDL_EVENT_FINGER_CANCELED){cancel_touch();continue;}
-        if(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP)
-            touch_event(event.type==SDL_EVENT_FINGER_DOWN?0:event.type==SDL_EVENT_FINGER_MOTION?1:2,
-                        int(event.tfinger.fingerID),event.tfinger.x,event.tfinger.y);
-        if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)clear_inputs();
-        else if(event.type==SDL_EVENT_JOYSTICK_ADDED)add_controller(event.jdevice.which);
-        else if(event.type==SDL_EVENT_JOYSTICK_REMOVED&&controller&&SDL_GetJoystickID(controller)==event.jdevice.which){SDL_CloseJoystick(controller);controller=nullptr;int count=0;auto* ids=SDL_GetJoysticks(&count);for(int i=0;i<count;++i)add_controller(ids[i]);SDL_free(ids);}
-    }
-}
+#include "HostInput.inc"
 bool sample_and_tick(bool advance=true){
 #ifdef __EMSCRIPTEN__
     poll_input_events();
@@ -1056,7 +1010,7 @@ bool sample_and_tick(bool advance=true){
 #ifdef EAGLER_NATIVE_TOUCH
     captured|=eagler::touch::CapturesInput();
 #endif
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH11_NATIVE_ROOM)
     captured|=eagler::overlay::RoomChatCapturesKeyboard();
 #endif
 #ifndef TH11_MULTIPLAYER
@@ -1601,7 +1555,7 @@ static bool display_frame(double time){
             app.rollback_revisions,app.session.state.stage,app.netplay.NextFrame(),phase);
         if(draw){++presentation_draws;ok=app.presentation_draw(eagler::presentation::ExtrapolationWeight(multiplayer_presentation.alpha()),true,true);}
         if(!ok||app.netplay.Correcting())app.graphics.backend.cancel_present();
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH11_NATIVE_ROOM)
         std::optional<eagler::overlay::MatchStats> stats;
         if(app.multiplayer_world&&!app.netplay.ReadOnly()&&app.session.state.phase==th11::GameSessionPhase::stage)
             stats=eagler::overlay::MatchStats{app.hud_rollback_depth,app.netplay.PredictionLimit(),
@@ -1781,24 +1735,30 @@ void spectator_command(SDL_Scancode key){
         std::printf("TH11_VIEW %s position=%u target=%u paused=%d\n",action,position,playback.Target(),playback.Paused());
 }
 
-bool run_live(std::vector<FrameSample>& samples){
+bool run_live(std::vector<FrameSample>& samples,const Room* launch,eagler::netplay::RoomHost* host){
     const auto& config=options();
-    const bool room_mode=!config.room.empty();
+    const bool room_mode=launch||!config.room.empty();
     bool results_reported=false;
-    if(room_mode){
+    if(launch){
+        if(!start_room(*launch))return false;
+        eagler::overlay::AttachNativeRoomChat(*host,(config.content/"unifont.otf").u8string(),
+            eagler::overlay::RoomChatLayout::Cooperative);
+    }else if(room_mode){
         if(!start_room(load_room()))return false;
     }else{
         if(!th11_mp_replay_menu(config.build.data(),unsigned(config.build.size())))return false;
         th11_loop_start();
     }
+    std::array<eagler::overlay::NativeRoomLink,3> links{};
+    Uint64 next_sample=0;
     eagler::presentation::SdlPresentationPacer pacer(SDL_GL_GetCurrentWindow(), config.limit);
     while(!closing){
         pacer.Wait();
         poll_input_events();
-        if(closing)break;
+        if(closing||(host&&eagler::overlay::TakeRoomReturnRequest()))break;
         const auto key=desktop_command;
         desktop_command=SDL_SCANCODE_UNKNOWN;
-        if(room_mode&&key==SDL_SCANCODE_F5&&app.room_preview){
+        if(!launch&&room_mode&&key==SDL_SCANCODE_F5&&app.room_preview){
             Room room;
             try{room=load_room();}
             catch(const std::exception& error){std::fprintf(stderr,"%s\n",error.what());continue;}
@@ -1807,6 +1767,7 @@ bool run_live(std::vector<FrameSample>& samples){
         }
         if(room_mode&&!app.room_preview&&(key==SDL_SCANCODE_F9||
            (key==SDL_SCANCODE_ESCAPE&&app.netplay.Spectator()&&!app.multiplayer_local_results))){
+            if(launch)break;
             if(!return_room())return false;
             continue;
         }
@@ -1818,6 +1779,16 @@ bool run_live(std::vector<FrameSample>& samples){
         const auto began=SDL_GetTicksNS();
         const bool ok=display_frame(double(began)/1.e6);
         if(!graphics_ok())return false;
+        if(host)host->Pump(ok&&app.netplay.CanStart());
+        if(host&&!app.netplay.ReadOnly()&&began>=next_sample){
+            const auto& setup=app.netplay.Setup();
+            for(unsigned seat=0;seat<setup.player_count&&seat<links.size();++seat){
+                if(seat==setup.local_player)continue;
+                const auto link=app.netplay.Transport().LinkStatus(seat);
+                eagler::overlay::SetRoomPeerLink(seat,links[seat].Observe(link),link.lossPermille);
+            }
+            next_sample=began+500*SDL_NS_PER_MS;
+        }
         const auto work_ms=double(SDL_GetTicksNS()-began)/1.e6;
         const auto frame=app.netplay.NextFrame();
         if(!config.frame_times.empty()){
@@ -1830,12 +1801,14 @@ bool run_live(std::vector<FrameSample>& samples){
         if(!ok){
             if(!room_mode||app.room_preview||!app.netplay.Transport().Disconnected())return false;
             std::puts("TH11_PEER_LEFT");
+            if(launch)break;
             if(!return_room())return false;
             continue;
         }
         if(room_mode&&!app.room_preview&&!app.netplay.ReadOnly()&&
            app.netplay.CalibrationStatus()[1]==unsigned(Netplay::AdonisStartup::Stage::Unavailable)+1){
             std::fputs("Network timing measurement could not complete. Return to the lobby and retry.\n",stderr);
+            if(launch)break;
             if(!return_room())return false;
             continue;
         }
@@ -1848,6 +1821,7 @@ bool run_live(std::vector<FrameSample>& samples){
         }
         if(app.session.state.phase==GameSessionPhase::finished){
             if(!room_mode)break;
+            if(launch&&app.netplay.Retired())break;
             if(app.netplay.Retired()&&!return_room())return false;
         }
     }
@@ -1894,7 +1868,7 @@ bool run_replay(std::vector<FrameSample>& samples){
 }
 }
 
-int run(){
+int run(const Room* launch){
     const auto& config=options();
     th11_music_enabled(config.music);
     th11_always_hitbox(config.always_hitbox);
@@ -1904,12 +1878,17 @@ int run(){
         return 1;
     }
     std::vector<FrameSample> samples;
-    const bool ok=config.replay.empty()?run_live(samples):run_replay(samples);
+    std::unique_ptr<eagler::netplay::RoomHost> host;
+    if(launch)host=std::make_unique<eagler::netplay::RoomHost>("th11mp",launch->relay,launch->client,launch->serial);
+    const bool ok=config.replay.empty()?run_live(samples,launch,host.get()):run_replay(samples);
+    if(host){
+        eagler::overlay::DetachRoomChat();
+        host->Finish();
+    }
     if(!ok)std::fprintf(stderr,"%s\n",th11_mp_error());
     th11_loop_stop();
     th11_mp_stop();
-    eagler::input::CloseGamepads();
-    if(controller){SDL_CloseJoystick(controller);controller=nullptr;}
+    close_controllers();
     th11_audio_close();
     if(!config.frame_times.empty()){
         if(eagler::io::OutputAliasesInput(config.frame_times,{config.replay,config.room,config.archive}))return 1;

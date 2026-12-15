@@ -1,5 +1,5 @@
 import {sourceObjectPath} from '../../../tools/build/source-object.mjs';
-import {printingRuntimeInputs, printRuntimeInputs, headerInputs, sdlRuntimeHeaders} from '../../../tools/build/runtime-inputs.mjs';
+import {printingRuntimeInputs, printRuntimeInputs, headerInputs, sdlRuntimeHeaders, addCompiledInputs} from '../../../tools/build/runtime-inputs.mjs';
 const builtAt=new Date().toISOString();
 import {spawn} from 'node:child_process';
 import {compilerArguments} from '../../../tools/build/compiler-arguments.mjs';
@@ -43,6 +43,7 @@ const headers=sdlRuntimeHeaders(commonInclude,[
   wasmExportHeader,compilerHeader,...commonThpracHeaders,
   ...headerInputs(imgui,shared,numeric,input,resolve(root,'cpp')),
 ]);
+addCompiledInputs(headers,[...sources.map(source=>resolve(root,source)),renderer,resolve(root,game==='th10'?'cpp/rebuild/third_party/softfloat.c':'cpp/third_party/softfloat.c')],common,resolve(workspace,'../..'));
 const hash=createHash('sha256');for(const path of headers)hash.update(path).update(readFileSync(path));
 const flags=[...common,'-std=c++17','-fno-exceptions','-fno-rtti'],prefix=JSON.stringify([flags,hash.digest('hex')]);
 await printRuntimeInputs({workspace,root,sources:[...sources,renderer,resolve(root,game==='th10'?'cpp/rebuild/third_party/softfloat.c':'cpp/third_party/softfloat.c')],headers,flags});

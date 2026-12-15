@@ -573,7 +573,8 @@
             "vsync",
             "pixelPerfect",
             "desktopTouch"
-          ]
+          ],
+          "replayTiming": "paced"
         },
         "multiplayer": {
           "product": "th09mp",
@@ -583,7 +584,8 @@
             "vsync",
             "pixelPerfect",
             "desktopTouch"
-          ]
+          ],
+          "replayTiming": "paced"
         }
       },
       "languages": [
@@ -718,7 +720,8 @@
             "pixelPerfect",
             "oggFull",
             "desktopTouch"
-          ]
+          ],
+          "replayTiming": "paced"
         }
       },
       "languages": [
@@ -834,6 +837,18 @@
             "resourceComponents"
           ],
           "replayTiming": "uncapped"
+        },
+        "multiplayer": {
+          "product": "th11mp",
+          "target": "th11-mp",
+          "desktopOnly": true,
+          "flags": [
+            "hitbox",
+            "limit60",
+            "vsync",
+            "resourceComponents"
+          ],
+          "replayTiming": "paced"
         }
       },
       "languages": [
@@ -954,6 +969,22 @@
             "replayFileName"
           ],
           "replayTiming": "paced"
+        },
+        "multiplayer": {
+          "product": "th12mp",
+          "target": "th12-mp",
+          "desktopOnly": true,
+          "flags": [
+            "hitbox",
+            "limit60",
+            "vsync",
+            "pixelPerfect",
+            "resourceComponents",
+            "nativeTables",
+            "highRefresh",
+            "fullMusic"
+          ],
+          "replayTiming": "paced"
         }
       },
       "languages": [
@@ -1064,6 +1095,20 @@
           "target": "th15",
           "flags": [
             "practice",
+            "hitbox",
+            "vsync",
+            "pixelPerfect",
+            "renderScale",
+            "desktopTouch",
+            "resourceComponents"
+          ],
+          "replayTiming": "paced"
+        },
+        "multiplayer": {
+          "product": "th15mp",
+          "target": "th15-mp",
+          "desktopOnly": true,
+          "flags": [
             "hitbox",
             "vsync",
             "pixelPerfect",

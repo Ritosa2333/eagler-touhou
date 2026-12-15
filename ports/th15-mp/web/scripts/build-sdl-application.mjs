@@ -1,5 +1,5 @@
 import {webRoomHudBuild} from '../../../../common/tools/web-room-hud.mjs';
-import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../../tools/build/runtime-inputs.mjs';
+import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs, addCompiledInputs} from '../../../../tools/build/runtime-inputs.mjs';
 const builtAt=new Date().toISOString();
 import {spawn,execFileSync} from 'node:child_process';
 import {readFileSync,readdirSync,mkdirSync,existsSync,writeFileSync,unlinkSync} from 'node:fs';
@@ -64,6 +64,7 @@ if(multiplayer)headers.push(...hud.inputs,...headerFiles(hud.overlay),...headerF
 const diagnosticHeaders=multiplayer&&!release?[resolve(root,'tests/sdl/rollback-performance.inc'),resolve(workspace,'portable/rollback/battle-fingerprint.hpp')]:[];
 headers.push(...diagnosticHeaders);
 const embedded=embeddedInputs(source,root);
+addCompiledInputs(headers,source,common,resolve(workspace,'../..'),embedded.files);
 await printRuntimeInputs({workspace,root,sources:source,headers,flags:common});
 if(multiplayer)hud.generate();
 const sha=b=>createHash('sha256').update(b).digest('hex');

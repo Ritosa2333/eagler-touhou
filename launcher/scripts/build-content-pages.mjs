@@ -143,11 +143,12 @@ export async function buildContentPages({project = defaultProject, check = false
     }
     let current = null;
     try {current = await readFile(path, 'utf8');} catch (error) {if (error.code !== 'ENOENT') throw error;}
-    if (check) {
-      if (current !== body) throw new Error(staleMessage);
-      return;
-    }
-    if (current !== body) await writeFileAtomic(path, body, "utf8");
+    // Git can check out generated text as CRLF on Windows. Compare the
+    // canonical text without hiding changes in escaped JSON values.
+    const canonical = body.replaceAll('\r\n', '\n');
+    if (current?.replaceAll('\r\n', '\n') === canonical) return;
+    if (check) throw new Error(staleMessage);
+    await writeFileAtomic(path, canonical, "utf8");
   }
 
   await emit(firstUseNoticeOutputPath, firstUseNoticeHtml, "public/content/FIRST_USE_NOTICE.html is stale; run npm run build:content");

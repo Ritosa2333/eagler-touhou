@@ -38,7 +38,7 @@ public:
         if (!session.sessionId || !session.gameplayAbi || session.playerCount<2 || session.playerCount>3 || session.localPlayer>=session.playerCount ||
             (mode!=AdonisMode::Delay && mode!=AdonisMode::Hybrid) ||
             (requestedDelay!=Automatic && requestedDelay>9) || predictionReserve<1 || predictionReserve>2)
-            return Fail("Invalid Adonis startup configuration");
+            return Fail("Invalid input timing configuration");
         session_=session; mode_=mode; requested_=requestedDelay;
         reserve_=mode==AdonisMode::Hybrid ? predictionReserve : 0;
         begin_=attemptBegin_=clock_=nowUs; stage_=Stage::WaitingPeer;
@@ -53,7 +53,7 @@ public:
     // cannot burst many synthetic samples and make a stalled device look fast.
     bool Tick(PeerTransport& transport, std::uint64_t nowUs) {
         if (!ObserveClock(nowUs)) return false;
-        if (stage_==Stage::Idle) return Fail("Adonis startup was not begun");
+        if (stage_==Stage::Idle) return Fail("Input calibration has not started");
         // Once timing is committed, gameplay owns transport failure/recovery.
         // A dropped link must not poison the frozen calibration report.
         if (stage_!=Stage::Committed && (transport.Failed() || transport.Disconnected()))
@@ -142,27 +142,27 @@ public:
     bool Receive(PeerTransport& transport, const std::uint8_t* p, std::size_t n, std::uint64_t nowUs) {
         if(!ObserveClock(nowUs))return false;
         if(!IsPacket(p,n) || n!=Bytes || p[3]!=4 || p[4]<Hello || p[4]>Stop)
-            return Fail("Malformed Adonis startup packet");
+            return Fail("Malformed timing calibration packet");
         const auto get=[&](unsigned at,unsigned count=4){std::uint64_t v=0;for(unsigned i=0;i<count;++i)v|=std::uint64_t(p[at+i])<<(i*8);return v;};
         if(get(8,8)!=session_.sessionId)return true; // retired generation
         const unsigned peer=p[5];
         if(peer>=session_.playerCount || peer==session_.localPlayer || p[6]!=unsigned(mode_) || p[7]!=reserve_ ||
            get(16)!=session_.gameplayAbi || get(20)!=session_.seed || get(24)!=requested_)
-            return Fail("Adonis startup mode, request, seed or build differs");
+            return Fail("Timing mode, request, seed or build differs");
         const unsigned kind=p[4],sequence=unsigned(get(28));
         if(p[56]!=session_.playerCount || p[57]!=(kind==Probe||kind==Echo?session_.localPlayer:255))
-            return Fail("Adonis startup player count or target differs");
+            return Fail("Calibration player count or target differs");
         for(unsigned i=kind==Summary?56:44;i<Bytes;++i){
             if(i==56||i==57||i>=60)continue;
-            if(p[i])return Fail("Adonis startup reserved bytes are nonzero");
+            if(p[i])return Fail("Reserved calibration bytes are nonzero");
         }
         if((kind!=Probe && kind!=Echo && sequence) ||
-           (kind<=Echo && (get(32)||get(36)||get(40))))return Fail("Invalid Adonis startup fields");
+           (kind<=Echo && (get(32)||get(36)||get(40))))return Fail("Invalid timing calibration fields");
         const unsigned attempt=unsigned(get(60));
-        if(attempt>MaxRetries)return Fail("Invalid Adonis measurement attempt");
+        if(attempt>MaxRetries)return Fail("Invalid timing measurement attempt");
         if(kind>=RetryRequest){
-            if(get(32)>unsigned(RetryReason::Budget)||get(36)||get(40))return Fail("Invalid Adonis retry reason");
-            if(kind==Restart && peer!=0)return Fail("Invalid Adonis restart authority");
+            if(get(32)>unsigned(RetryReason::Budget)||get(36)||get(40))return Fail("Invalid calibration retry reason");
+            if(kind==Restart && peer!=0)return Fail("Unauthorized calibration restart");
             if(kind==Stop){
                 if(attempt<attempt_ || stage_==Stage::Committed)return true;
                 Unavailable(RetryReason(get(32)));return true;
@@ -178,7 +178,7 @@ public:
         if(attempt!=attempt_ || stage_==Stage::Unavailable || stage_==Stage::Retrying)return true;
         if(kind==Hello){peerHelloMask_|=1u<<peer;return true;}
         if(kind==Probe || kind==Echo) {
-            if(!sequence || sequence>=Attempts)return Fail("Invalid Adonis probe sequence");
+            if(!sequence || sequence>=Attempts)return Fail("Invalid calibration probe sequence");
             if(transport.CalibrationSuspended()){Retry(RetryReason::Hidden);return true;}
             if(kind==Probe) {Send(transport,Echo,sequence,peer);return true;}
             if(!haveLocal_ && sequence>=Warmup && sentAt_[peer][sequence]!=Unsent && rtt_[peer][sequence]==Unsent) {
@@ -193,15 +193,15 @@ public:
                report.received>Samples || report.received+report.lost!=Samples || !report.minUs ||
                report.maxUs>1'000'000 || report.minUs>report.p95Us || report.p95Us>report.maxUs ||
                report.meanUs<report.minUs || report.meanUs>report.maxUs)
-                return Fail("Invalid Adonis measurement summary");
-            if((summaryMask_&(1u<<peer)) && !(reports_[peer]==report))return Fail("Adonis measurement changed after publication");
+                return Fail("Invalid timing measurement summary");
+            if((summaryMask_&(1u<<peer)) && !(reports_[peer]==report))return Fail("Timing measurement changed after publication");
             if(!(summaryMask_&(1u<<peer)))nextControl_=0;
             reports_[peer]=report;summaryMask_|=1u<<peer;return true;
         }
         if(!haveLocal_ || summaryMask_!=AllMask())return true; // retries repair a lost summary
         const auto expected=ChooseAll();
         if(get(32)!=expected.delay || get(36)!=expected.fullDelay || get(40)!=expected.prediction || expected.delay>9)
-            return Fail("Adonis chosen delay disagrees with both measured summaries");
+            return Fail("Selected delay disagrees with both timing reports");
         choice_=expected;
         // Reliable control is mesh-broadcast. Other clients' host-directed
         // accepts/ACKs are observable but never grant authority on this client.
@@ -212,7 +212,7 @@ public:
             stage_=Stage::Committed;committedAt_=nowUs;Send(transport,CommitAck);return true;
         }
         if(kind==CommitAck && session_.localPlayer==0 && stage_==Stage::Committed) {commitAckMask_|=1u<<peer;return true;}
-        return Fail("Invalid Adonis commit authority or phase");
+        return Fail("Invalid calibration commit authority or phase");
     }
     // RTT is observed on the live INPUT channel at Runtime pump boundaries.
     // RTT/2 remains a symmetric-path ESTIMATE, not measured one-way latency.
@@ -267,7 +267,7 @@ private:
     bool Fail(const char* text){stage_=Stage::Failed;error_=text;return false;}
     bool ObserveClock(std::uint64_t now) {
         if(Failed())return false;
-        if(now<clock_)return Fail("Adonis startup clock reversed");
+        if(now<clock_)return Fail("Calibration clock moved backwards");
         if(stage_==Stage::Measuring && now-clock_>500'000){
             if(probes_)Retry(RetryReason::Interrupted);
             else stabilityStarted_=false;

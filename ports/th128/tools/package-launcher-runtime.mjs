@@ -51,7 +51,8 @@ export function launcherRuntimeInputs() {
    'tools/sound-identity-library.js', ...front.map(launcherSource), ...legal.values()];
  const inputs={...sourceFiles};
  for(const name of paths)inputs[name]=sha(read(root,name));
- for(const [name,file] of Object.entries(practiceUiInputs()))inputs[name]=sha(readFileSync(file));
+ // Practice UI names are relative to the repository; the inventory is relative to this directory.
+ for(const [name,file] of Object.entries(practiceUiInputs()))inputs[name.startsWith('common/')?'../../'+name:name]=sha(readFileSync(file));
  return {schema:'eagler-touhou/runtime-inputs/1',translationUnits,compilerFlags,inputs};
 }
 

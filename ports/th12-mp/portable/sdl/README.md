@@ -10,7 +10,7 @@ SDL3 负责窗口、输入、音频设备与计时；GLES 3 负责绘制。浏�
 
 多人录像每 15 秒请求自动保存，日常 5 秒文件同步独立运行。保存队列按运行代次、确认帧与录像提交进度去重；存储繁忙时合并请求，写完后再编码最新已提交输入。退出、后台同步和整局重开使用强制保存，在原生记录清理前捕获完整字节。编码器与录像格式沿用原实现。
 
-`tests/sdl-host-state.test.mjs` 检查字段、内存增长和旧接口回退；`tests/multiplayer-autosave.test.mjs` 检查慢存储合并、写失败重试、提交进度和退出保存。桌面构建可启用 `TH12_BUILD_HOST_STATE_TEST=ON`，运行不加载素材、不创建窗口的 `th12_host_state_test`，核对实际 C++ 接口与 JSON 状态。
+`tests/sdl-host-state.test.mjs` 检查字段、内存增长和旧接口回退；`tests/multiplayer-autosave.test.mjs` 检查慢存储合并、写失败重试、提交进度和退出保存。桌面构建可启用 `TH12_BUILD_HOST_STATE_TEST=ON`，运行不加载素材、不创建窗口的 `th12_host_state_test`，核对实际 C++ 接口与 JSON 状态。同一开关下的 `th12_locate_data` 调用真实 `host::locate_data`，核对 `--room`、`--replay` 等带值选项的值不进入数据目录扫描，位置参数、后续候选、存档目录与 `TH12_DATA_ROOT` 保持原有顺序；`tests/sdl-locate-data.test.mjs` 检查扫描跳过应用实际读取值的全部选项。
 
 ## 桌面构建
 

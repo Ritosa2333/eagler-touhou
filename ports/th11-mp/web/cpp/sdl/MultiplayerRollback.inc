@@ -13,7 +13,7 @@ touhou::input::TouchState multiplayer_touch_frontier{};
 bool multiplayer_touch_valid=false,rollback_network_wait=false,rollback_cpu_wait=false;
 bool rollback_transaction_advanced=false;
 u32 rollback_barrier=Netplay::INVALID_FRAME,rollback_published=0,multiplayer_touch_frame=0;
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH11_NATIVE_ROOM)
 u32 hud_rollback_depth=0;
 #endif
 u32 rollback_restores=0,rollback_history_ticks=0,rollback_peak_depth=0;
@@ -50,7 +50,7 @@ void rollback_release(){
     rollback_journal.Clear();rollback_frames.clear();rollback_world.reset();
     rollback_barrier=Netplay::INVALID_FRAME;rollback_published=0;
     multiplayer_touch_valid=false;rollback_network_wait=rollback_cpu_wait=false;
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH11_NATIVE_ROOM)
     hud_rollback_depth=0;
 #endif
     rollback_restores=rollback_history_ticks=rollback_peak_depth=0;
@@ -247,7 +247,7 @@ bool multiplayer_tick(bool forward_due=true){
             if(!rollback_restore(request)||!(restarting?netplay.RestartCorrection(request):netplay.BeginCorrection(request)))
                 return rollback_fail("TH11 correction input frontier rejected");
             rollback_barrier=Netplay::INVALID_FRAME;++rollback_restores;
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH11_NATIVE_ROOM)
             hud_rollback_depth=std::max(hud_rollback_depth,frontier-request);
 #endif
             rollback_peak_depth=std::max(rollback_peak_depth,frontier-request);corrected=true;

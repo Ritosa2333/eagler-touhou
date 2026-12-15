@@ -1,4 +1,4 @@
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH15_NATIVE_ROOM)
 #include <eagler/overlay/RoomChat.hpp>
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
@@ -72,7 +72,11 @@ bool Renderer::initialize(){
  if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)){failure=SDL_GetError();return false;}
  SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_ES);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,0);
  SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE,0);SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER,1);
- window=SDL_CreateWindow("Touhou 15",640,480,SDL_WINDOW_OPENGL);if(!window){failure=SDL_GetError();return false;}
+ SDL_WindowFlags flags=SDL_WINDOW_OPENGL;
+#if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
+ flags|=SDL_WINDOW_RESIZABLE|SDL_WINDOW_HIGH_PIXEL_DENSITY;
+#endif
+ window=SDL_CreateWindow("Touhou 15",640,480,flags);if(!window){failure=SDL_GetError();return false;}
  SDL_SetWindowSize(window,640,480);
  context=SDL_GL_CreateContext(window);if(!context){failure=SDL_GetError();return false;}
 #ifndef __EMSCRIPTEN__
@@ -373,6 +377,11 @@ bool Renderer::commit(){
      GL_COLOR_BUFFER_BIT,eagler::presentation::NearestScalingEnabled() ? GL_NEAREST : GL_LINEAR);
 #ifdef EAGLER_NATIVE_TOUCH
  eagler::touch::Render(window);
+#endif
+#ifdef TH15_NATIVE_ROOM
+ eagler::overlay::DrawRoomHud(window,viewport.x,viewport.y,viewport.width,viewport.height);
+#endif
+#if defined(EAGLER_NATIVE_TOUCH) || defined(TH15_NATIVE_ROOM)
  drawState=DrawStateCache{};
  currentProgram=currentLayout=0;
  boundTexture=readFramebuffer=drawFramebuffer=~0u;

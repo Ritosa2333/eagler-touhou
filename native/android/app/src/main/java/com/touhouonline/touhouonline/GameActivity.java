@@ -21,8 +21,6 @@ import android.view.SurfaceHolder;
 import android.view.WindowManager;
 import org.json.JSONObject;
 import org.libsdl.app.SDLActivity;
-import java.util.ArrayList;
-import java.util.Collections;
 
 /** Each game runs in the App's dedicated :game process, with no Flutter engine. */
 public final class GameActivity extends SDLActivity {
@@ -166,61 +164,7 @@ public final class GameActivity extends SDLActivity {
                 android.system.Os.setenv("EAGLER_PIXEL_PERFECT", preferences.optBoolean("pixelPerfectEnabled") ? "1" : "0", true);
             }
 
-            JSONObject diagnostics = launch.optJSONObject("diagnostics");
-            JSONObject replay = capabilities.optJSONObject("replay");
-            boolean playingReplay = !launch.isNull("replayPath");
-            boolean unpaced = playingReplay && diagnostics != null && diagnostics.optBoolean("unpacedReplay");
-            ArrayList<String> args = new ArrayList<>();
-            Collections.addAll(args, "--content", launch.getString("content"),
-                "--archive", launch.getString("dataPath"), "--save", launch.getString("userDataPath"));
-            if (!launch.isNull("touchConfig"))
-                Collections.addAll(args, "--touch-config", launch.getString("touchConfig"));
-            if (!launch.isNull("roomStart"))
-                Collections.addAll(args, "--room-json", launch.getJSONObject("roomStart").toString());
-            if (capabilities.optBoolean("practice")) {
-                String locale = launch.optString("locale", "zh-CN");
-                Collections.addAll(args, "--thprac-locale", locale.startsWith("ja") ? "ja" : locale.startsWith("en") ? "en" : "chs");
-                if (!preferences.optBoolean("thpracEnabled", true)) args.add("--no-thprac");
-            }
-            if (capabilities.optBoolean("hitbox") && preferences.optBoolean("alwaysHitbox")) args.add("--always-hitbox");
-            if (capabilities.optBoolean("limit60") && !capabilities.optBoolean("highRefresh") && preferences.optBoolean("frameLimit60Enabled", true) && !unpaced)
-                args.add("--limit-presentation-to-60");
-            else if (capabilities.optBoolean("highRefresh") && !preferences.optBoolean("frameLimit60Enabled", true)) args.add("--high-refresh");
-            if (!playingReplay && capabilities.optBoolean("adaptivePacing") && inputLatency == null
-                && !preferences.optBoolean("frameLimit60Enabled", true) && preferences.optBoolean("adaptivePacing", true))
-                args.add("--adaptive-pacing");
-            if (capabilities.optBoolean("renderScale"))
-                Collections.addAll(args, "--render-scale", preferences.optInt("renderScale", 1) == 2 ? "2" : "1");
-            if (inputLatency != null) {
-                Collections.addAll(args, "--input-latency", inputLatency);
-                if (playerFrontBuffer) args.add("--player-front-buffer");
-            } else if (capabilities.optBoolean("vsync") && !preferences.optBoolean("vsyncEnabled", true)) {
-                args.add("--no-vsync");
-            }
-            String music = preferences.optString("music");
-            if ("none".equals(music) || (capabilities.optBoolean("resourceComponents") && launch.isNull("musicPath")))
-                args.add("--no-music");
-            else if (capabilities.optBoolean("fullMusic") && "ogg-full".equals(music)) args.add("--full-music");
-            else if (capabilities.optBoolean("oggFull") && "ogg-full".equals(music)) args.add("--ogg-full");
-            if (playingReplay) {
-                String path = launch.getString("replayPath");
-                Collections.addAll(args, "--replay", capabilities.optBoolean("replayFileName") ? new File(path).getName() : path);
-                if (replay != null && diagnostics != null && diagnostics.has("replayStage")) {
-                    int stage = diagnostics.getInt("replayStage");
-                    if (stage < replay.getInt("firstStage") || stage > replay.getInt("lastStage"))
-                        throw new IllegalArgumentException("Invalid replay stage");
-                    Collections.addAll(args, "--stage", Integer.toString(stage));
-                }
-                if (replay != null) {
-                    boolean pacedByDefault = "paced".equals(replay.getString("timing"));
-                    if (unpaced && pacedByDefault) args.add("--uncapped");
-                    if (!unpaced && !pacedByDefault) args.add("--paced");
-                }
-            }
-            if (replay != null && diagnostics != null && diagnostics.optBoolean("frameTimes")) {
-                Collections.addAll(args, "--frame-times", new File(getFilesDir(), launch.getString("game")+"-frame-times.csv").getPath());
-            }
-            return args.toArray(new String[0]);
+            return GameArguments.build(runtime, launch, getFilesDir(), inputLatency, playerFrontBuffer);
         } catch (Exception error) {
             throw new IllegalArgumentException("Invalid game launch snapshot", error);
         }

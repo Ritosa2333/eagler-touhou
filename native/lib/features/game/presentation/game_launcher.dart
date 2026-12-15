@@ -186,8 +186,13 @@ class NativeGameRuntime implements GameLauncher {
     Map<String, Object>? roomStart,
     Future<void> Function(Map<String, Object>)? onPreferencesChanged,
   }) async {
-    if (dataPath == null ||
+    final profile = game.settings.runtime(multiplayer);
+    if (profile == null ||
+        dataPath == null ||
+        dataPath.trim().isEmpty ||
         userDataPath == null ||
+        userDataPath.trim().isEmpty ||
+        (replayPath != null && replayPath.trim().isEmpty) ||
         (roomStart != null && (!multiplayer || replayPath != null)) ||
         (multiplayer && roomStart == null && replayPath == null)) {
       return GameLaunchStatus.nativeRuntimeUnavailable;
@@ -196,12 +201,7 @@ class NativeGameRuntime implements GameLauncher {
         locale?.call() ?? PlatformDispatcher.instance.locale.toLanguageTag();
     final keyboard = nativeKeyboardBindings(keyboardAliases, localDuel);
     final pads = nativeGamepadBindings(gamepadMappings, localDuel);
-    final nativeResources =
-        game.settings
-                .runtime(multiplayer)
-                ?.flags
-                .contains('resourceComponents') !=
-            true
+    final nativeResources = !profile.flags.contains('resourceComponents')
         ? null
         : await GameResources.nativeMounts(
             File(dataPath),

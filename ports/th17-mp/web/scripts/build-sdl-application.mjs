@@ -1,5 +1,5 @@
 import {webRoomHudBuild} from '../../../../common/tools/web-room-hud.mjs';
-import {embeddedInputs, printingRuntimeInputs,printRuntimeInputs,headerInputs} from '../../../../tools/build/runtime-inputs.mjs';
+import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs, addCompiledInputs} from '../../../../tools/build/runtime-inputs.mjs';
 import {spawn} from 'node:child_process';
 import {readFileSync,readdirSync,mkdirSync,existsSync,writeFileSync,unlinkSync} from 'node:fs';
 import {resolve,relative} from 'node:path';
@@ -45,6 +45,7 @@ const headerFiles=dir=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDire
 const headers=[...headerFiles(resolve(root,'cpp')),...headerFiles(resolve(workspace,'portable/sdl')),...headerFiles(resolve(workspace,'portable/input')),...headerInputs(resolve(commonRoot,'include/eagler/input'),resolve(commonRoot,'include/eagler/audio'),resolve(commonRoot,'browser'),resolve(commonRoot,'include/eagler/text'),resolve(commonRoot,'include/eagler/thprac')),...hud.inputs,...headerFiles(imguiRoot),...headerInputs(hud.overlay,resolve(commonRoot,'include/eagler/overlay'))].sort();
 if(multiplayer)headers.push(...headerInputs(resolve(commonRoot,'include/eagler/netplay')));
 const embedded=embeddedInputs(source,root);
+addCompiledInputs(headers,source,common,resolve(workspace,'../..'),embedded.files);
 await printRuntimeInputs({workspace,root,sources:source,headers,flags:common});
 hud.generate();
 const sha=b=>createHash('sha256').update(b).digest('hex');

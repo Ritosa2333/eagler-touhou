@@ -25,7 +25,7 @@ export class Netplay {
     this.prepared=true;this.send({type:'ready'});
    }
    else if(m.type==='start'){
-    this.timer=setInterval(()=>{if(!this.prepared)return;const ready=this.core._th09_rollback_pump();if(!ready){this.onStatus('联机时序会话中断');this.close(false);return;}if(ready===2&&!this.active&&!this.settled){this.active=true;this.onStatus(`已连接 · ${['Rollback','Adonis 无回滚','Adonis + Rollback'][this.adonisMode]} · D=${this.inputDelay} · `+(this.side?'右侧 2P':'左侧 1P'));this.core._th09_loop_pause(+document.hidden);}},16);
+    this.timer=setInterval(()=>{if(!this.prepared)return;const ready=this.core._th09_rollback_pump();if(!ready){this.onStatus('联机时序会话中断');this.close(false);return;}if(ready===2&&!this.active&&!this.settled){this.active=true;this.onStatus(`已连接 · ${['回滚','纯延迟（无回滚）','延迟 + 回滚'][this.adonisMode]} · D=${this.inputDelay} · `+(this.side?'右侧 2P':'左侧 1P'));this.core._th09_loop_pause(+document.hidden);}},16);
    }
    else if(m.type==='error'){this.onStatus('联机结束：'+m.message);this.close(false);}
    else if(m.type==='ended')this.close(false);

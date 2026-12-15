@@ -1,4 +1,4 @@
-import {printingRuntimeInputs, printRuntimeInputs, headerInputs, sdlRuntimeHeaders} from '../../../tools/build/runtime-inputs.mjs';
+import {printingRuntimeInputs, printRuntimeInputs, headerInputs, sdlRuntimeHeaders, addCompiledInputs} from '../../../tools/build/runtime-inputs.mjs';
 // Frozen-source SDL3/Emscripten build for the TH11 portable runtime.
 // Mirrors th10/th20 portable/build.mjs: compile cpp/game + cpp/sdl + the shared
 // Renderer, link a raw-exported ESM loader, and write an attested build.json.
@@ -37,6 +37,7 @@ const headers=sdlRuntimeHeaders(commonInclude,[...touch.inputs,
   resolve(commonInclude,'eagler/audio/DirectSoundGain.hpp'),
   resolve(commonInclude,'eagler/text/Cp932Table.hpp'),resolve(commonInclude,'eagler/text/RuntimeFontRaster.hpp'),
 ]);
+addCompiledInputs(headers,source,common,resolve(workspace,'../..'));
 await printRuntimeInputs({workspace,root,sources:source,headers,flags:common});
 await touch.prepare();
 const sha=b=>createHash('sha256').update(b).digest('hex');

@@ -1,5 +1,5 @@
 import {sourceObjectPath} from '../../../tools/build/source-object.mjs';
-import {printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../tools/build/runtime-inputs.mjs';
+import {printingRuntimeInputs, printRuntimeInputs, headerInputs, addCompiledInputs} from '../../../tools/build/runtime-inputs.mjs';
 import {compilerArguments} from '../../../tools/build/compiler-arguments.mjs';
 import {spawn, spawnSync} from 'node:child_process';
 import {readFileSync,writeFileSync,readdirSync,mkdirSync,existsSync,unlinkSync,statSync} from 'node:fs';
@@ -59,6 +59,7 @@ const allHeaders = [
   resolve(workspace, '../../common/include/eagler/audio/WebSfx.hpp'),
   resolve(workspace, '../../common/include/eagler/wasm/Export.hpp'),
 ];
+addCompiledInputs(allHeaders, sources.map(p => resolve(root, p)), flags, resolve(workspace,'../..'));
 await printRuntimeInputs({workspace, root, sources: sources.map(p => resolve(root, p)), headers: allHeaders, flags});
 const version = spawnSync(python, [emcc, '--version'], {cwd: root, env, encoding: 'utf8'});
 checkProcess(version);

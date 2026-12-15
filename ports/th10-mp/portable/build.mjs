@@ -1,6 +1,6 @@
 import {commonInclude,commonThpracHeaders} from './common-root.mjs';
 import {sourceObjectPath} from '../../../tools/build/source-object.mjs';
-import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs, sdlRuntimeHeaders} from '../../../tools/build/runtime-inputs.mjs';
+import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs, sdlRuntimeHeaders, addCompiledInputs} from '../../../tools/build/runtime-inputs.mjs';
 const builtAt=new Date().toISOString();
 import {spawn} from 'node:child_process';
 import {webRoomHudBuild} from '../../../common/tools/web-room-hud.mjs';
@@ -79,6 +79,7 @@ const headers=sdlRuntimeHeaders(commonInclude,[
   ...headerInputs(resolve(root,'cpp')).filter(path=>multiplayer||!relative(root,path).replaceAll('\\','/').startsWith('cpp/multiplayer/')),
   ...(multiplayer?headerInputs(commonInclude):[]),
 ]);
+addCompiledInputs(headers,[...sources.map(source=>resolve(root,source)),renderer,resolve(root,game==='th10'?'cpp/rebuild/third_party/softfloat.c':'cpp/third_party/softfloat.c')],flags,resolve(workspace,'../..'),embeddedInputs(sources,root).files);
 await printRuntimeInputs({workspace,root,sources:[...sources,renderer,resolve(root,game==='th10'?'cpp/rebuild/third_party/softfloat.c':'cpp/third_party/softfloat.c')],headers:[...headers,...roomHudInputs],flags});
 if(printPlan){console.log(JSON.stringify({game,profile,variant:multiplayer?'multiplayer':'normal',outputDirectory:out,flags,linkFlags,sources},null,2));process.exit(0);}
 const capturedInputs=new Map();

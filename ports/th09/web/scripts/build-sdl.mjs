@@ -1,4 +1,4 @@
-import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../../tools/build/runtime-inputs.mjs';
+import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs, addCompiledInputs} from '../../../../tools/build/runtime-inputs.mjs';
 // TH09's authored C++ presentation harness; no original executable, address
 // dispatch, analysis candidates, CPU emulator or Windows ABI is linked.
 import {spawn} from 'node:child_process';
@@ -44,9 +44,10 @@ const headers=[
   ...headerInputs(resolve(root,'cpp'),resolve(workspace,'portable/sdl'),resolve(workspace,'portable/input'),resolve(commonRoot,'include')),
   resolve(root,'cpp/third_party/miniz/miniz.c'),
 ].sort();
+const embedded=embeddedInputs(source,root);
+addCompiledInputs(headers,source,common,resolve(workspace,'../..'),embedded.files);
 await printRuntimeInputs({workspace,root,sources:source,headers,flags:common});
 hud?.generate();
-const embedded=embeddedInputs(source,root);
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex'),headerHash=createHash('sha256');for(const name of headers)headerHash.update(name).update(readFileSync(name));const settings=JSON.stringify([common,headerHash.digest('hex')]);
 // Keep SIMD opt-in and confined to the audio translation unit. The linker
 // detects its target features; game logic and SDL ports keep their old flags.

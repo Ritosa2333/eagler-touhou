@@ -20,6 +20,7 @@ bool event(const SDL_Event& event);
 bool frame(double seconds,bool continuation,FrameTiming* timing);
 bool needs_service();
 RoomFrame room_frame();
+bool room_can_start();
 bool open_room(const unsigned* words,unsigned size,const char* relay,const char* spectator,unsigned viewers);
 bool open_replay(const unsigned char* bytes,std::size_t size,const unsigned* build);
 bool leave_room();

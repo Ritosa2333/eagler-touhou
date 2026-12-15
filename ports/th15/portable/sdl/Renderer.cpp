@@ -72,6 +72,8 @@ bool Renderer::initialize(){
  SDL_WindowFlags flags=SDL_WINDOW_OPENGL;
 #ifdef __ANDROID__
  flags|=SDL_WINDOW_FULLSCREEN|SDL_WINDOW_HIGH_PIXEL_DENSITY;
+#elif !defined(__EMSCRIPTEN__)
+ flags|=SDL_WINDOW_RESIZABLE|SDL_WINDOW_HIGH_PIXEL_DENSITY;
 #endif
  window=SDL_CreateWindow("Touhou 15",640,480,flags);if(!window){failure=SDL_GetError();return false;}
 #ifndef __ANDROID__

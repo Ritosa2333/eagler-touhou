@@ -157,8 +157,10 @@ void native_pointer(int type,int id,float x,float y){
 void poll_events(){
  SDL_Event event;while(SDL_PollEvent(&event)){
 #ifndef __EMSCRIPTEN__
-  if(!eagler::input::IsGameWindowEvent(event)||desktop::event(event))continue;
-  eagler::input::Keyboard().Handle(event);
+  if(!eagler::input::IsGameWindowEvent(event))continue;
+  const bool consumed=desktop::event(event);
+  eagler::input::Keyboard().Handle(event,consumed);
+  if(consumed)continue;
   eagler::input::Gamepads().Handle(event);
 #endif
 #ifdef EAGLER_NATIVE_TOUCH

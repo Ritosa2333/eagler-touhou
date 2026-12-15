@@ -11,6 +11,9 @@
 #include <cstring>
 #include <eagler/audio/WebSfx.hpp>
 #include <eagler/audio/SdlStreamLock.hpp>
+#ifdef _WIN32
+#include <eagler/audio/SdlPlaybackStart.hpp>
+#endif
 namespace web_sfx = eagler::audio::web_sfx;
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -40,7 +43,22 @@ std::vector<MusicTrack> parse_music_layout(const std::vector<u8>& fmt){
     return out;
 }
 
+#ifndef __EMSCRIPTEN__
+static void SDLCALL mixAudio(void* context,SDL_AudioStream* stream,int additional,int){
+    auto& audio=*static_cast<Audio*>(context);
+    while(additional>0){
+        const int frames=std::min(1024,additional/8+(additional%8!=0));
+        float pcm[2048]{};
+        if(!audio.mix(pcm,frames)||!SDL_PutAudioStreamData(stream,pcm,frames*8))return;
+        additional-=frames*8;
+    }
+}
+#endif
+
 struct Audio::Impl {
+#ifdef _WIN32
+    eagler::audio::SdlPlaybackStart playback;
+#endif
     struct Voice {ma_decoder decoder{};ma_sound sound{};bool decoded=false,attached=false,paused=false,playing=false;
         ~Voice(){web_sfx::erase(&sound);if(attached)ma_sound_uninit(&sound);if(decoded)ma_decoder_uninit(&decoder);}};
     struct Music {host::PcmStream stream;ma_sound sound{};ma_decoder decoder{};ma_audio_buffer_ref buffer{};std::vector<float> pcm;std::vector<u8> ogg;bool decoded=false,initialized=false,buffer_ready=false,attached=false;
@@ -57,12 +75,16 @@ Audio::~Audio()=default;
 bool Audio::initialize(Archive& archive,const ExeTables& tables){
     auto& a=*impl;auto config=ma_engine_config_init();config.noDevice=MA_TRUE;config.channels=2;config.sampleRate=44100;config.defaultVolumeSmoothTimeInPCMFrames=0;
     if(ma_engine_init(&config,&a.engine)!=MA_SUCCESS){error="unable to initialise the audio mixer";return false;}a.engine_ready=true;
+#ifdef _WIN32
+    SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES,"1024");
+#else
     if(SDL_InitSubSystem(SDL_INIT_AUDIO)){
         SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES,"1024");
         SDL_AudioSpec want{SDL_AUDIO_F32,2,44100};
         a.device=SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,&want,nullptr,nullptr);
     }
     if(!a.device)host::log("audio: no output device (%s); running silent",SDL_GetError());
+#endif
     // Effects: each sound record's WAV, decoded once; one voice per id.
     std::vector<std::string> files;
     for(const auto& r:tables.sounds){if(r.id<0||r.id>=64)continue;a.records[size_t(r.id)]=r;a.known[size_t(r.id)]=true;
@@ -90,18 +112,14 @@ bool Audio::initialize(Archive& archive,const ExeTables& tables){
     if(a.bgm){a.bgm_buffer.resize(64*1024);std::setvbuf(a.bgm,a.bgm_buffer.data(),_IOFBF,a.bgm_buffer.size());a.reader=std::make_unique<host::BgmReader>(a.bgm);}
     else host::log("audio: using per-track OGG files");
     a.ready=true;web_sfx::suspend(false);
+#ifdef _WIN32
+    pump();
+#else
 #ifndef __EMSCRIPTEN__
-    if(a.device&&!SDL_SetAudioStreamGetCallback(a.device,[](void* context,SDL_AudioStream* stream,int additional,int){
-        auto& audio=*static_cast<Audio*>(context);
-        while(additional>0){
-            const int frames=std::min(1024,additional/8+(additional%8!=0));
-            float pcm[2048]{};
-            if(!audio.mix(pcm,frames)||!SDL_PutAudioStreamData(stream,pcm,frames*8))return;
-            additional-=frames*8;
-        }
-    },this)){error=SDL_GetError();return false;}
+    if(a.device&&!SDL_SetAudioStreamGetCallback(a.device,mixAudio,this)){error=SDL_GetError();return false;}
 #endif
     if(a.device)SDL_ResumeAudioStreamDevice(a.device);
+#endif
     return true;
 }
 void Audio::effect(i32 id,i32 pan,bool stop){
@@ -212,6 +230,10 @@ bool Audio::mix(float* pcm,u32 frames){
     for(u32 n=0;n<frames*2;++n)pcm[n]=std::clamp(pcm[n],-1.f,1.f);return true;
 }
 void Audio::pump(){
+#ifdef _WIN32
+    auto& a=*impl;
+    if(a.ready&&!a.device)a.playback.Pump(a.device,a.suspended,{SDL_AUDIO_F32,2,44100},mixAudio,this);
+#endif
 #ifdef __EMSCRIPTEN__
     auto& a=*impl;if(!a.ready||!a.device||a.suspended)return;i32 queued=i32(a.queued());
     if(!a.refill&&queued<4096)a.refill=true;if(!a.refill)return;if(queued>=6144){a.refill=false;return;}
@@ -219,7 +241,18 @@ void Audio::pump(){
     if(queued>=6144)a.refill=false;
 #endif
 }
-void Audio::suspend(bool paused){auto& a=*impl;a.suspended=paused;web_sfx::suspend(paused);if(a.device)(paused?SDL_PauseAudioStreamDevice(a.device):SDL_ResumeAudioStreamDevice(a.device));}
+void Audio::suspend(bool paused){
+    auto& a=*impl;a.suspended=paused;web_sfx::suspend(paused);
+    if(paused){if(a.device)SDL_PauseAudioStreamDevice(a.device);return;}
+#ifdef _WIN32
+    if(a.device&&SDL_ResumeAudioStreamDevice(a.device))return;
+    if(a.device){SDL_DestroyAudioStream(a.device);a.device=nullptr;}
+    a.playback.RetryOnFocus();
+    pump();
+#else
+    if(a.device)SDL_ResumeAudioStreamDevice(a.device);
+#endif
+}
 }
 
 #undef STB_VORBIS_HEADER_ONLY

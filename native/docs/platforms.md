@@ -39,10 +39,19 @@ iOS 注册与 Android 相同的 `touhouonline` 地址，由现有导航解析作
 
 | 系统 | 命令 | 产物与限制 |
 | --- | --- | --- |
-| Windows | `flutter build windows --release` | 完整分发 `build/windows/x64/runner/Release/`。 |
+| Windows | `flutter build windows --release` | 启动器在 `build/windows/x64/runner/Release/`。含游戏运行库的分发包按下方命令生成。 |
 | macOS | `flutter build macos --release` | 由 Xcode 工具链生成 `.app`，分发前另做签名和公证。 |
 | Linux | `flutter build linux --release` | 分发整个 `build/linux/<架构>/release/bundle/`，包括桌面入口、图标和库。 |
 | iOS | `flutter build ios --release --no-codesign` | 仅用于 Mac 上编译检查；安装和发布需要 Xcode 签名。 |
+
+Windows 分发时，先完成[各作品的 Release 构建](../../docs/adaptation/build.md#原生构建)，再从 `native` 目录运行打包工具。以下示例假设四个 CMake 构建目录都在 `F:/build` 下。
+
+```powershell
+flutter build windows --release
+node tools/package-windows.mjs build/windows/x64/runner/Release build/windows/x64/TouhouOnline th12=F:/build/th12 th12mp=F:/build/th12-mp th15=F:/build/th15 th15mp=F:/build/th15-mp
+```
+
+按需选择 `产品编号=构建目录`，输出目录须为新路径。工具读取启动器内的作品目录，安装每个目标的 `NativeRuntime` 组件，核对架构并为联机目标生成房间版本信息。分发整个输出目录。原版数据由玩家在启动器内导入。TH15 单人和联机的桌面窗口均可拖动边框调整尺寸，按 Alt+Enter 切换全屏。
 
 Linux 除 Flutter 的 GTK、Clang、CMake、Ninja 与 pkg-config 开发环境外，当前插件还需要 libsecret 和 GStreamer 的开发库。运行时需要可用的系统钥匙串服务与相应音频库，发行版打包时应按插件当前手册核对。[安全存储](https://pub.dev/packages/flutter_secure_storage_linux) | [音频](https://pub.dev/packages/audioplayers_linux)
 
