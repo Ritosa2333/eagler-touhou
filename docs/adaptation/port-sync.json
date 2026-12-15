@@ -2567,6 +2567,23 @@
               "note": "单人和多人同步补齐离线音频测试的 SDL 流锁与回调桩。"
             }
           ]
+        },
+        "sdl-language-pack": {
+          "paths": [
+            "tests/native/sdl-language-pack.cpp"
+          ],
+          "base": "89bb1f5b172366baa5fd4f19bab714f1a91abfb1",
+          "history": [
+            {
+              "base": "1e31c40a583e7986a4547d267a475a3ac2b6ecad",
+              "source": "89bb1f5b172366baa5fd4f19bab714f1a91abfb1",
+              "targetHead": "951aecdf6adcf481d9634a0a74d4e44faf94da6c",
+              "paths": [
+                "ports/th12-mp/tests/native/sdl-language-pack.cpp"
+              ],
+              "note": "单人和多人同步补上语言包夹具的原文拒绝负例：对话表与锚点记录各改一次并按对应原因拒绝；多人版已包含同一份夹具。"
+            }
+          ]
         }
       }
     },
