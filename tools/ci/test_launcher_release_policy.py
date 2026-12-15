@@ -43,7 +43,8 @@ class LauncherReleasePolicy(unittest.TestCase):
         self.assertTrue(accepted())
         self.assertTrue(accepted(game="th03", newGame=False, managedImport=False))
         self.assertTrue(accepted(game="th02", newGame=False, managedImport=False, resources=True))
-        self.assertFalse(accepted(game="th03", newGame=False, managedImport=False, resources=True))
+        self.assertTrue(accepted(game="th03", newGame=False, managedImport=False, resources=True))
+        self.assertFalse(accepted(game="th04", newGame=False, managedImport=False, resources=True))
         for invalid in [dict(resources=True), dict(managedImport=False), dict(testOnly=False), dict(rebuild=False)]:
             with self.subTest(invalid=invalid):
                 self.assertFalse(accepted(**invalid))
