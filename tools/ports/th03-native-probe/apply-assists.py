@@ -1030,11 +1030,47 @@ struct ClassicOpSessionBackend final {''')
 replace('src/app/classic/op/classic_op_session_backend.cpp',
         'start_selection(\n\t\tClassicOpSelectionMode mode\n\t)\n\t{',
         'start_selection(\n\t\tClassicOpSelectionMode mode\n\t)\n\t{\n\t\tth03_active_vs_backend = this;')
-# The web port exposes the complete character roster in every mode without
-# modifying a player's stored scores or unlock progress.
 replace('src/app/classic/op/classic_op_session_backend.cpp',
-        '\t\tauto available = available_character_count();',
-        '\t\tstd::expected<std::uint8_t, ClassicOpSessionError> available = std::uint8_t{9U};')
+        '''\t[[nodiscard]] std::expected<std::uint8_t, ClassicOpSessionError>
+\tavailable_character_count()
+\t{
+\t\tif(replay_recorder) {
+\t\t\tauto loaded = load_new_classic_score_store(
+\t\t\t\tnew_classic_score_path, score_path
+\t\t\t);
+\t\t\tif(!loaded) {
+\t\t\t\treturn std::unexpected(new_score_error(std::move(loaded.error())));
+\t\t\t}
+\t\t\treturn static_cast<std::uint8_t>(
+\t\t\t\tloaded->document.extra_unlocked ? 9U : 7U
+\t\t\t);
+\t\t}
+\t\tauto loaded = load_classic_score_store(score_path);
+\t\tif(!loaded) {
+\t\t\treturn std::unexpected(score_error(std::move(loaded.error())));
+\t\t}
+\t\tfor(const auto &board : loaded->document.boards) {
+\t\t\tif(board.cleared == ClassicScoreCleared::cleared) {
+\t\t\t\treturn std::uint8_t{9U};
+\t\t\t}
+\t\t}
+\t\treturn std::uint8_t{7U};
+\t}''',
+        '''\t[[nodiscard]] std::expected<std::uint8_t, ClassicOpSessionError>
+\tavailable_character_count()
+\t{
+\t\tauto score_file = new_classic_score_path;
+\t\tif(score_file.empty()) {
+\t\t\tscore_file = score_path.parent_path() / "YUME.NEW.NEM";
+\t\t}
+\t\tauto loaded = load_new_classic_score_store(score_file, score_path);
+\t\tif(!loaded) {
+\t\t\treturn std::unexpected(new_score_error(std::move(loaded.error())));
+\t\t}
+\t\treturn static_cast<std::uint8_t>(
+\t\t\tloaded->document.extra_unlocked ? 9U : 7U
+\t\t);
+\t}''')
 replace('src/app/classic/op/classic_op_session_backend.cpp',
         '\t\tconst auto input_context = vs_driver->input_context();\n\t\tconst auto normalized = detail::normalize_vs_cpu_main_input(',
         '\t\tth03_active_vs_backend = this;\n\t\tconst auto input_context = vs_driver->input_context();\n\t\tconst auto normalized = detail::normalize_vs_cpu_main_input(')

@@ -16,6 +16,7 @@
 #include "th03/eagler_options.hpp"
 #include "th03/eagler_visual.hpp"
 #include "th03/app/new_classic/persistence/new_classic_settings_store.hpp"
+#include "th03/app/new_classic/persistence/new_classic_score_store.hpp"
 #include "th03/formats/v14.hpp"
 extern "C" const th03::formats::ReplayDocument* th03_semantic_match_recording();
 extern "C" int th03_read_selection();
@@ -163,6 +164,15 @@ int th03_classic_create_mode(bool versus,const th03::GameInit* checkpoint=nullpt
 	request.content.score = "/user/YUME.NEM";
 	request.fm_available = true;
 	request.experience = th03::app::ExperienceProfile::new_classic;
+	const auto score_path = std::filesystem::path(request.content.score);
+	const auto new_score_path = score_path.parent_path() / "YUME.NEW.NEM";
+	auto saved_scores = th03::app::load_new_classic_score_store(new_score_path, score_path);
+	if(!saved_scores) return -400 - static_cast<int>(saved_scores.error().code);
+	if(!saved_scores->document.extra_unlocked) {
+		saved_scores->document.extra_unlocked = true;
+		if(auto committed = th03::app::commit_new_classic_score_store(new_score_path, saved_scores->document); !committed)
+			return -500 - static_cast<int>(committed.error().code);
+	}
 	auto defaults = th03::app::new_classic_settings_defaults();
 	defaults.options.reduced_flash = true;
 	using th03::app::ClassicLanguage;
