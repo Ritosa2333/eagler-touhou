@@ -170,7 +170,7 @@ jobs:
           test "$(uname -m)" = '${{ matrix.machine }}'
           apt-get update
           apt-get install -y --no-install-recommends git ca-certificates cmake ninja-build g++ pkg-config \
-            libsdl3-dev xvfb libgl1-mesa-dri libglx-mesa0
+            libsdl3-dev xvfb xauth libgl1-mesa-dri libglx-mesa0
       - uses: actions/checkout@v7
         with:
           sparse-checkout: |
