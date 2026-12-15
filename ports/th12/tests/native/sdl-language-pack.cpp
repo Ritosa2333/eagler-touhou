@@ -51,10 +51,15 @@ void fixture(){
     check(output.messages.at(name)==expected,"original flags, timing, text encryption and terminator");
     check(output.dialogue.at(name).at("A").byte_widths==std::vector<u32>{1},"widths");
     check(output.strings.at(U"AB")==U"New title","spell");
-    const auto reject=[&](){
-        try{read();}catch(const std::exception&){return;}
+    const auto rejected=[&](const char* reason){
+        try{read();}
+        catch(const std::exception& error){
+            if(reason)check(std::string(error.what()).find(reason)!=std::string::npos,std::string(error.what())+" instead of "+reason);
+            return;
+        }
         throw std::runtime_error("invalid language pack was accepted");
     };
+    const auto reject=[&](){rejected(nullptr);};
     check(output.textures.at("title-0.png").width==32,"texture descriptor");
     auto& texture=pack["textures"]["title-0.png"];
     texture["width"]=0;reject();texture["width"]=32;
@@ -68,7 +73,17 @@ void fixture(){
     anchor["skip"]=false;
     anchor["offset"]=19;reject();
     anchor["offset"]=20;
-    patch["sourceSha256"]=std::string(64,'0');reject();
+    const auto digest=patch["sourceSha256"];patch["sourceSha256"]=std::string(64,'0');reject();patch["sourceSha256"]=digest;
+    auto& line=pack["dialogue"][name]["0:41"];
+    for(const auto* field:{"text","sourceHex"}){
+        const auto saved=line[field];line[field]="42";rejected("inconsistent dialogue text");line[field]=saved;
+    }
+    auto& emitted=anchor["texts"][0];
+    for(const auto* field:{"text","utf8Hex"}){
+        const auto saved=emitted[field];emitted[field]="42";rejected("inconsistent text payload");emitted[field]=saved;
+    }
+    const auto source=emitted["sourceHex"];emitted["sourceHex"]="42";rejected("invalid dialogue key");emitted["sourceHex"]=source;
+    const auto length=emitted["byteLength"];emitted["byteLength"]=2;rejected("invalid dialogue lookup");emitted["byteLength"]=length;
 }
 
 std::vector<u8> file(const std::string& name){
