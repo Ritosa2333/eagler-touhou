@@ -6,7 +6,7 @@
 
 TH155 在独立仓库构建。主站产品目录设为 `buildOptIn: true`，默认构建不包含 TH155。下方预览服务显式加载已构建的 `managed` 目录，无需在主站工作区配置 TH155 源码路径。
 
-先按 TH155 工程的 th155_native/web/README.md 编译 WebGL 版并生成 layout.gz。用本工作树的 common/fonts 打包，旁边的 launcher/package/stored-zip.mjs 是共享 ZIP 读取器。下面的命令在已有两份工作树和已安装主站依赖时执行。开发预览只绑定本机。
+按 [TH155 运行时 `67f29e4` 的构建说明](https://github.com/Fairy-Oracle-Sanctuary/th155/blob/67f29e4919acfa416ca1fa21855bb5e3a37061f8/th155_native/web/README.md) 编译 WebGL 版并生成 `layout.gz`。用本工作树的 `common/fonts` 打包，旁边的 `launcher/package/stored-zip.mjs` 是共享 ZIP 读取器。升级时整体替换 `managed` 目录，已导入的 1.21b 数据和简体中文包可以继续使用。下面的命令在已有两份工作树和已安装主站依赖时执行。开发预览只绑定本机。
 
 ~~~powershell
 # 终端一，在主站 launcher 目录
@@ -28,7 +28,8 @@ node node_modules/@react-router/dev/bin.cjs dev --host 127.0.0.1 --port 5185 --s
 
 - 将 managed 目录中的程序文件与主站目录声明同步。测试适配器通过主站同源 runtime/th155/ 下的模块读取版本表，layout.gz 应保留原始压缩字节。在采用不可变发布目录的环境中要同步调整入口解析并再次验证。禁止上传原版压缩包、EXE、PAK、原生资源库或个人配置。
 - 共享安装服务写入单个本地数据对象。顺序为 th155.pak 然后 th155b.pak，合计 1,146,031,631 字节。运行时按固定版本的边界拆成两个 Blob 视图。大 Blob 使用分块 SHA-256。取消、错误包或重试应保留已安装的版本。
-- 从共享入口验收单 ZIP 导入、取消再试、重复导入、开始游戏、键盘菜单和对战、设置中退出游戏、文件管理下的 score.dat 与 system.dat、再次启动。浏览器必须支持 WebAssembly SIMD、WebGL 2 与 S3TC。
+- 从共享入口验收单 ZIP 导入、取消再试、重复导入、开始游戏、键盘菜单和对战、设置中退出游戏、文件管理下的 score.dat 与 system.dat、再次启动。
+- 浏览器需支持 WebAssembly SIMD、OffscreenCanvas、WebGL 2、IndexedDB 和 Web Audio。S3TC 为可选扩展。支持时直接上传压缩纹理，缺少扩展时由 WASM 将 BC1、BC2 和 BC3 解码为 RGBA8 后上传，显存占用会增加。
 - 当前只验证本地测试入口。正式发布、联机和真实设备兼容性不在本次验收范围。
 
 ## 独立简中包
