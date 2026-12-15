@@ -10,6 +10,7 @@ import {findChromiumExecutable} from '../../lib/chromium-executable.mjs';
 import {PRODUCT_GAMES,multiplayerInputTimingPolicy} from '../../../common/contracts/product-catalog.mjs';
 import {verifyPc98IceRestart} from './verify-pc98-ice-restart.mjs';
 import {installTh03RoomOptionsProbe,verifyTh03RoomOptions,verifyTh03RoomOptionsAtStart} from './verify-th03-room-options.mjs';
+import {verifyTh03SelectionReplay} from './verify-th03-selection-replay.mjs';
 const game=process.env.ROOM_RUNTIME_GAME;
 assert(['th01','th03','th04'].includes(game),'ROOM_RUNTIME_GAME must be a multiplayer title');
 const forceRelay=game==='th03'&&process.env.TH03_TEST_RELAY==='1';
@@ -33,7 +34,8 @@ const testShot=game==='th03'&&process.env.TH03_TEST_EARLY_SHOT==='1';
 const testSpectatorAudio=game==='th03'&&process.env.TH03_TEST_SPECTATOR_AUDIO==='1';
 const pauseLocales=game==='th03'&&process.env.TH03_TEST_PAUSE_LOCALES==='1';
 const cpuThrottle=Number(process.env.TH03_TEST_CPU_THROTTLE??1);
-const lateJoin=twoPages||process.env.PC98_TEST_INPUT_ONLY_LATE==='1'||process.env.PC98_TEST_LATE_JOIN==='1';
+const selectionReplay=game==='th03'&&process.env.TH03_TEST_SELECTION_REPLAY==='1';
+const lateJoin=selectionReplay||twoPages||process.env.PC98_TEST_INPUT_ONLY_LATE==='1'||process.env.PC98_TEST_LATE_JOIN==='1';
 const timing=multiplayerInputTimingPolicy(PRODUCT_GAMES[game].multiplayer);
 const spectatorCanvas=game==='th03'?'#canvas':'body > canvas:last-of-type';
 const replayRequests=[];
@@ -320,6 +322,17 @@ scenario: try{
     }
   }
   await Promise.all([configure(0,1),configure(1,1)]);
+  async function joinSpectator(){
+    const client=new WebSocket('ws://127.0.0.1:'+port+'/?'+new URLSearchParams({room,lobby:'retention_client_2',member:'retention_member_2',intent:'join',players:'2',difficulty:'1'}));clients.push(client);
+    await send(client,null,m=>m.type==='state');
+    await send(client,{type:'spectate'},m=>m.type==='spectator-start');
+    await configure(2,1);
+  }
+  if(selectionReplay){
+    await verifyTh03SelectionReplay({frames:frames(),page,joinSpectator,wait,out});
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(await page.evaluate(()=>events.filter(e=>e.event==='error')),[]);
+  }else{
   if(testStart){
     assert.ok(['rtc','relay'].includes(await frames()[1].evaluate(()=>globalThis.th03RouteDuringLoad)),'the route opens before the slower player loads its native core');
     console.log('PASS native core load overlaps the route barrier');
@@ -725,13 +738,9 @@ scenario: try{
     const points=await frames()[0].evaluate(game=>globalThis[game+'Replay']?.snapshot()?.points??[],game);
     assert.equal(points.length,0,'players must not create a replay simulation to build checkpoints');
   }
-  if(lateJoin){
-    const client=new WebSocket('ws://127.0.0.1:'+port+'/?'+new URLSearchParams({room,lobby:'retention_client_2',member:'retention_member_2',intent:'join',players:'2',difficulty:'1'}));clients.push(client);
-    await send(client,null,m=>m.type==='state');
-    await send(client,{type:'spectate'},m=>m.type==='spectator-start');
-  }
   const spectatorJoinAt=performance.now();
-  if(!spectatorStarted)await configure(2,1);
+  if(lateJoin)await joinSpectator();
+  else if(!spectatorStarted)await configure(2,1);
   await page.waitForFunction(()=>events.some(e=>e.epoch===3&&['first-frame','error'].includes(e.event)),{timeout:120000});const viewerError=await page.evaluate(()=>events.find(e=>e.epoch===3&&e.event==='error'));if(viewerError)throw Error(JSON.stringify(viewerError));
   await page.waitForFunction(()=>{const s=events.findLast(e=>e.epoch===3&&e.spectatorPlayback)?.spectatorPlayback;return s&&!s.seeking;},{timeout:90000});
   if(game==='th03'){
@@ -766,10 +775,12 @@ scenario: try{
     await wait(async()=>(await Promise.all(frames().slice(0,2).map(f=>f.evaluate(()=>globalThis.th03SyncState?.phase===1)))).every(Boolean),'TH03 battle before localized pause');
     await pressEscape();
     const readPause=frame=>frame.evaluate(async()=>{
-      const ctx=document.querySelector('#canvas').getContext('2d'),image=ctx.getImageData(16,100,288,40);
+      const surface=document.querySelector('#versus-pause-surface');if(surface.hidden)return null;
+      const sx=surface.width/640,sy=surface.height/400;
+      const ctx=surface.getContext('2d'),image=ctx.getImageData(Math.ceil(17*sx),Math.ceil(101*sy),Math.floor(286*sx),Math.floor(38*sy));
       const pixels=image.data;
       // The selection fills the complete bottom edge white, with black letters above.
-      if(!pixels.slice(-288*4).every(byte=>byte===255)||!pixels.some((byte,i)=>i%4===0&&byte===0))return null;
+      if(!pixels.slice(-image.width*4).every(byte=>byte===255)||!pixels.some((byte,i)=>i%4===0&&byte===0))return null;
       const digest=await crypto.subtle.digest('SHA-256',pixels);
       return Array.from(new Uint8Array(digest)).join(',');
     });

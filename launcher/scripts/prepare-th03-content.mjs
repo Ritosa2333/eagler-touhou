@@ -1,7 +1,7 @@
 import {mkdir,readFile,copyFile,cp} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
 import {resolve} from 'node:path';
-import {validateNativeTH03Data} from '../lib/pc98-static-publication.mjs';
+import {validateNativeTH03Data} from '../lib/th03-data-publication.mjs';
 const arg=name=>process.argv.find(value=>value.startsWith('--'+name+'='))?.slice(name.length+3);
 if(!arg('original')||!arg('output'))throw Error('Use --original=PREPARED_CONTENT_ROOT --output=DIR');
 const original=resolve(arg('original')),output=resolve(arg('output'));

@@ -149,25 +149,73 @@ const samePixels = (a, b, message) => assert.equal(Buffer.compare(a, b), 0, mess
   assert.equal(predicted._th03_semantic_replay_samples(), beforeSamples);
   samePixels(pixels(predicted, 256), pixels(confirmed, 256), 'surrender recovery restores the complete image');
   predicted._th03_classic_release_visual(0);
+  confirmed._th03_classic_surrender(1, 1);
   predicted._th03_classic_surrender(1, 1);
   let surrenderCorrections = 0;
+  let terminalGuards = 0;
   for (let frame = 0; frame < 900 && predicted._th03_classic_scene() === 9; frame++) {
     const captured = predicted._th03_classic_capture(0);
     const state = predicted._th03_semantic_state_hash();
-    step(predicted, 0, 0);
     if (captured) {
-      if (predicted._th03_classic_scene() === 9) {
-        assert.equal(predicted._th03_classic_restore(0), 1, `recover surrender transition at ${frame}`);
-        assert.equal(predicted._th03_semantic_state_hash(), state);
-        step(predicted, 0, 0);
-        surrenderCorrections++;
-      }
+      const serial = predicted._th03_classic_match_serial();
+      predicted._th03_classic_speculative(1, 0);
+      step(predicted, 1, 2);
+      predicted._th03_classic_speculative(0, 0);
+      terminalGuards += predicted._th03_classic_boundary();
+      assert.equal(predicted._th03_classic_scene(), 9);
+      assert.equal(predicted._th03_classic_match_serial(), serial, 'prediction cannot commit the result');
+      assert.equal(predicted._th03_classic_restore(0), 1, `recover surrender transition at ${frame}`);
+      assert.equal(predicted._th03_semantic_state_hash(), state);
       predicted._th03_classic_release_visual(0);
+      surrenderCorrections++;
     }
+    step(confirmed, 0, 0); step(predicted, 0, 0);
+    assert.equal(predicted._th03_semantic_state_hash(), confirmed._th03_semantic_state_hash());
+    assert.equal(predicted._th03_semantic_replay_samples(), confirmed._th03_semantic_replay_samples());
+    if (frame % 30 === 0)
+      samePixels(pixels(predicted, 256), pixels(confirmed, 256), `confirmed result image at ${frame}`);
   }
-  assert.ok(surrenderCorrections >= 2, 'covered recovery before and across the surrender presenter boundary');
+  assert.ok(surrenderCorrections >= 300, 'covered recoveries throughout the result summary');
+  assert.ok(terminalGuards >= 1, 'the terminal transition was attempted but not committed speculatively');
+  assert.equal(predicted._th03_classic_match_serial(), 1);
+  assert.equal(predicted._th03_classic_match_winner(), confirmed._th03_classic_match_winner());
   confirmed._th03_classic_destroy(); predicted._th03_classic_destroy();
   console.log(`TH03 speculative gameplay: ${speculativeCorrections} matching recoveries | surrender boundaries: ${surrenderCorrections}`);
+
+  const [normalRound, rollbackRound] = await Promise.all([create(), create()]);
+  start(normalRound, rollbackRound, null, 1947);
+  for (const engine of [normalRound, rollbackRound]) {
+    engine._th03_classic_surrender(1, 0);
+    step(engine, 0, 0);
+  }
+  const firstRound = normalRound._th03_semantic_round();
+  for (let frame = 0; normalRound._th03_semantic_round() === firstRound && frame < 900; frame++) {
+    const sampled = rollbackRound._th03_classic_capture(0);
+    const before = rollbackRound._th03_semantic_state_hash();
+    const count = rollbackRound._th03_semantic_replay_samples();
+    step(normalRound, 0, 0);
+    if (normalRound._th03_semantic_round() !== firstRound) {
+      assert.equal(sampled, 1, 'the repeat-round boundary has a rollback image');
+      rollbackRound._th03_classic_speculative(1, 0);
+      step(rollbackRound, 0, 0);
+      rollbackRound._th03_classic_speculative(0, 0);
+      assert.equal(rollbackRound._th03_classic_boundary(), 0);
+      assert.equal(rollbackRound._th03_semantic_round(), normalRound._th03_semantic_round());
+      samePixels(pixels(rollbackRound, 256), pixels(normalRound, 256), 'predicted repeat-round image');
+      assert.equal(rollbackRound._th03_classic_restore(0), 1);
+      assert.equal(rollbackRound._th03_semantic_state_hash(), before);
+      assert.equal(rollbackRound._th03_semantic_replay_samples(), count);
+      assert.equal(rollbackRound._th03_semantic_round(), firstRound);
+    }
+    if (sampled) rollbackRound._th03_classic_release_visual(0);
+    step(rollbackRound, 0, 0);
+    assert.equal(rollbackRound._th03_semantic_state_hash(), normalRound._th03_semantic_state_hash());
+    assert.equal(rollbackRound._th03_semantic_replay_samples(), normalRound._th03_semantic_replay_samples());
+  }
+  assert.equal(normalRound._th03_semantic_round(), firstRound + 1, 'covered a real repeat round');
+  samePixels(pixels(rollbackRound, 256), pixels(normalRound, 256), 'confirmed repeat-round image');
+  normalRound._th03_classic_destroy(); rollbackRound._th03_classic_destroy();
+  console.log('TH03 repeat round: predicted frame, rollback image, replay samples and confirmed frame agree');
 
   const [direct, buffered] = await Promise.all([create(), create()]);
   start(direct, buffered);
@@ -197,5 +245,27 @@ const samePixels = (a, b, message) => assert.equal(Buffer.compare(a, b), 0, mess
     }
   }
   assert.ok(changed>=20);
+  for (let frame = 36; frame < 54; frame++) {
+    // The native driver can consume a vblank without publishing a new pose.
+    // In the second hole a discarded prediction previously painted that tick.
+    if (frame === 45) {
+      assert.equal(buffered._th03_classic_capture(0), 1);
+      buffered._th03_classic_peer_frame(frame, -1);
+      step(buffered, 0, 8);
+      assert.equal(buffered._th03_classic_restore(0), 1);
+      buffered._th03_classic_release_visual(0);
+      buffered._th03_classic_peer_frame(frame, (frame - 4) * 8);
+    }
+    if (frame === 36 || frame === 45) continue;
+    direct._th03_classic_peer_frame(frame, -1);
+    buffered._th03_classic_peer_frame(frame, (frame - 4) * 8);
+    clock += tickMs;
+    step(direct, 0, 2); step(buffered, 0, 2);
+    anchors[frame] = direct._th03_classic_peer_shown();
+    const cursor = frame - 4;
+    assert.equal(buffered._th03_classic_peer_shown(), anchors[cursor === 36 || cursor === 45 ? cursor - 1 : cursor],
+      'a held vblank must not present an unconfirmed position');
+    assert.equal(direct._th03_semantic_state_hash(), buffered._th03_semantic_state_hash());
+  }
   console.log(`TH03 opponent presentation: verified ${changed} changed native images with byte-identical local playfield, state and replay`);
 })().catch(error => { console.error(error); process.exitCode = 1; });

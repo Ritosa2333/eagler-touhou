@@ -1,5 +1,5 @@
 import {normalizeSiteManifestArguments, readCompatibleSiteManifest, writeLegacySiteManifestAlias} from '../compat/site-manifest.mjs';
-import {publishPC98Blocks, th03StoryLanguageOptions} from '../lib/pc98-static-publication.mjs';
+import {publishPC98Blocks} from '../lib/pc98-static-publication.mjs';
 import {reactAppShellMatchesSite} from '../lib/react-app-shell-deployment.mjs';
 import { freezeHostRuntimes } from "../lib/runtime-generations.mjs";
 import { preparePc98WasmGzip } from "../lib/pc98-wasm-compression.mjs";
@@ -750,7 +750,10 @@ for (const game of gameIds.filter(id => PRODUCT_GAMES[id].runtimeFileLayout === 
     await cp(retailDataSource(game), resolve(staging, target));
     const packageFiles = {};
     const components = {};
-    if (game === 'th03') entry.languageOptions = th03StoryLanguageOptions(await readFile(resolve(staging, target)));
+    if (game === 'th03') {
+      const {th03StoryLanguageOptions} = await import('../lib/th03-data-publication.mjs');
+      entry.languageOptions = th03StoryLanguageOptions(await readFile(resolve(staging, target)));
+    }
     else await publishPC98Blocks({game, source: dirname(retailDataSource(game)), data: retailDataSource(game), staging,
       descriptorFile, packageFiles, components});
     const identity = await fileIdentity(resolve(staging, target));

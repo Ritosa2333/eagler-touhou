@@ -1,6 +1,7 @@
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import {dirname, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {createHash} from 'node:crypto';
 
 // Reuse the published resource identity while rebuilding the current adapters.
 // Original resources stay outside the directory Runtime and release archives.
@@ -31,10 +32,20 @@ export async function preparePc98CandidateInputs({root, game, directory, descrip
 }
 
 export async function verifyPc98ResourceReuse({root, game, content, directory}) {
-  const {ManagedContent} = await import(pathToFileURL(resolve(root, 'ports', game, 'web/managed-data.mjs')));
+  const {ManagedContent, obsoleteGlyphAsset} = await import(pathToFileURL(resolve(root, 'ports', game, 'web/managed-data.mjs')));
+  const th03Text = game === 'th03' ? await import('../../ports/th03/web/native-text-assets.mjs') : null;
   const candidate = await ManagedContent.open(await readFile(resolve(directory, 'content', game + '.data')), game);
-  const records = value => JSON.stringify([...value.files].map(([path, item]) =>
-    [path, item.bytes, item.sha256]).sort(([a], [b]) => a.localeCompare(b)));
-  if (records(content) !== records(candidate)) throw Error(`${game}: generated resources changed; prepare a verified resource update`);
+  async function records(value, legacy) {
+    const rows=[];
+    for (const [path,item] of value.files) {
+      if (legacy && game === 'th03' && obsoleteGlyphAsset(path)) continue;
+      const sha256 = legacy && th03Text && path === th03Text.replayPatchPath
+        ? createHash('sha256').update(th03Text.stripReplayPatchPauseLetters(new Uint8Array(await (await value.fetch(path)).arrayBuffer()))).digest('hex')
+        : item.sha256;
+      rows.push([path,item.bytes,sha256]);
+    }
+    return JSON.stringify(rows.sort(([a], [b]) => a.localeCompare(b)));
+  }
+  if (await records(content, true) !== await records(candidate, false)) throw Error(`${game}: generated resources changed; prepare a verified resource update`);
   for (const [path] of candidate.files) await candidate.fetch(path);
 }

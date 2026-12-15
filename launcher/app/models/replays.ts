@@ -96,7 +96,7 @@ export function createReplayModel(options: ReplayModelOptions) {
     if (product === 'hsob' || !options.storage || !options.prepareViewer) return;
     // Listing and downloads stay independent of the eagerly prepared player.
     void prepareViewer(product).then(async () => {
-      if (!options.inspect || gameIdForProduct(product) === 'th09') return;
+      if (!options.inspect || gameIdForProduct(product) === 'th09' || product === 'th03mp') return;
       await retainedRead?.promise.catch(() => {});
       for (const row of snapshot.rows) {
         if (!valid(token, product)) break;
@@ -240,7 +240,7 @@ export function createReplayModel(options: ReplayModelOptions) {
     if (watching || !product || !valid(token, product)) return;
     watching = true;
     try {
-      if (!options.watch || !isReplayFilePath(path) || gameIdForProduct(product) !== 'th09' && !snapshot.descriptions[path]?.stages.some(item => item.id === stage)) throw new Error(t('replay.unsupported'));
+      if (!options.watch || !isReplayFilePath(path) || gameIdForProduct(product) !== 'th09' && product !== 'th03mp' && !snapshot.descriptions[path]?.stages.some(item => item.id === stage)) throw new Error(t('replay.unsupported'));
       await mutations.idle();
       if (!valid(token, product)) return;
       if (runtime.getSnapshot().launched && !options.prepareViewer) throw new Error(t('replay.stopBeforeWatch'));
