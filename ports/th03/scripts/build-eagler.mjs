@@ -16,7 +16,7 @@ const webFiles=['managed-shell.mjs','managed-data.mjs','managed-input.mjs','mana
 const commonFiles=['directory-keyboard.mjs','keyboard-input-bridge.mjs','keyboard-owners.mjs','direct-input-bridge.mjs','pc98-game-fps.mjs','pc98-spectator-publisher.mjs','pc98-spectator-channel.mjs','pc98-local-spectator.mjs','pc98-match-index.mjs','playback-clock.mjs'];
 const staticRuntimeFiles=[
  ...webFiles.map(name=>[name,resolve(port,'web',name)]),
- ['native-text-assets.mjs',resolve(port,'web/native-text-assets.mjs')],
+ ['native-text-assets.mjs',resolve(repo,'common/formats/th03-content.mjs')],
  ...commonFiles.map(name=>[name,resolve(repo,'common/browser',name)]),
  ['pc98-selection.mjs',resolve(repo,'common/contracts/pc98-selection.mjs')],
  ['story-languages.mjs',resolve(repo,'common/contracts/th03/story-languages.mjs')],

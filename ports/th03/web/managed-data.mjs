@@ -1,7 +1,7 @@
 import {replayPatchPath,stripReplayPatchPauseLetters} from './native-text-assets.mjs';
 export const DATA_SCHEMA = 'eagler-touhou/pc98-content/1';
 export const DATA_MAGIC = 'EPC98PK1';
-export const obsoleteGlyphAsset = path => /^native-th03\/(?:FONT\.ROM|PODDUI\/(?:T3UFN001|T3CSP001-ES-TEST)\.BIN)$/i.test(path) || /\.t3sb$/i.test(path);
+export {obsoleteGlyphAsset} from './native-text-assets.mjs';
 export async function readNativeAsset(content,path) {
   const response = await content.fetch(path);
   if(!response.ok) throw Error('缺少游戏资源：'+path);

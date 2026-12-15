@@ -33,7 +33,7 @@ export async function preparePc98CandidateInputs({root, game, directory, descrip
 
 export async function verifyPc98ResourceReuse({root, game, content, directory}) {
   const {ManagedContent, obsoleteGlyphAsset} = await import(pathToFileURL(resolve(root, 'ports', game, 'web/managed-data.mjs')));
-  const th03Text = game === 'th03' ? await import('../../ports/th03/web/native-text-assets.mjs') : null;
+  const th03Text = game === 'th03' ? await import(pathToFileURL(resolve(root, 'common/formats/th03-content.mjs'))) : null;
   const candidate = await ManagedContent.open(await readFile(resolve(directory, 'content', game + '.data')), game);
   async function records(value, legacy) {
     const rows=[];

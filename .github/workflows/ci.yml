@@ -62,7 +62,6 @@ jobs:
           launcher
           common
           docs
-          ports/th03/web
           ports/th09/web/sdl-runtime
           ports/th128/site
           ports/th143/web

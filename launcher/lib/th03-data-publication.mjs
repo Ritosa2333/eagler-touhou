@@ -1,7 +1,6 @@
 import {createHash} from 'node:crypto';
 import {availableStoryLanguages,assertStoryText,storyLanguages} from './contracts/th03-story-languages.mjs';
-import {replayPatchPath,replayPatchTextHash,replayPatchTitleHash,stripReplayPatchPauseLetters} from '../../ports/th03/web/native-text-assets.mjs';
-import {obsoleteGlyphAsset} from '../../ports/th03/web/managed-data.mjs';
+import {replayPatchPath,replayPatchTextHash,replayPatchTitleHash,stripReplayPatchPauseLetters,obsoleteGlyphAsset} from './contracts/th03-content.mjs';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 export function migrateNativeTH03Data(bytes) {
