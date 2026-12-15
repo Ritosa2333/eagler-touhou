@@ -6,6 +6,27 @@ import { canonicalRuntimePayload, RUNTIME_MANIFEST_SCHEMA, RUNTIME_PROTOCOL,
   RUNTIME_CACHE_PROTOCOL, RUNTIME_CAPABILITIES, RUNTIME_PREPARE, RUNTIME_PROGRESS, RUNTIME_IMPORT,
   validateRuntimeImportRequest } from "../lib/contracts/runtime-generations.mjs";
 
+test("TH03 rejects a cached FONT.ROM engine even while the previous worker controls the tab", async () => {
+  const root = 'runtime/th03/', baseUrl = 'https://example.test/';
+  const hash = text => createHash('sha256').update(text).digest('hex');
+  function generation(paths) {
+    const files = paths.map(path => ({path, bytes: path.length, sha256: hash(path)}));
+    return {entry:'th03.html', files, generation:hash(canonicalRuntimePayload('th03.html', files))};
+  }
+  const old = generation(['th03.html']), current = generation(['th03.html','fonts/cp932.bin','fonts/game.otf']);
+  const manifest = {schema:RUNTIME_MANIFEST_SCHEMA, protocol:RUNTIME_PROTOCOL, groups:[{root,current,previous:[old]}]};
+  const entry = root + current.generation + '/th03.html';
+  const worker = {postMessage(data, [port]) {
+    port.postMessage(data.type === RUNTIME_CAPABILITIES ? {ok:true, protocol:RUNTIME_CACHE_PROTOCOL, localOnly:true} :
+      {ok:true, protocol:RUNTIME_CACHE_PROTOCOL, cached:true, generation:old.generation, entry:root + old.generation + '/th03.html'});
+  }};
+  const fetchImpl = async url => url.endsWith('runtime-manifest.json') ? Response.json(manifest)
+    : new Response(url.split(current.generation + '/')[1]);
+  assert.equal((await prepareRuntimeLaunch(entry,{baseUrl,worker,fetchImpl})).generation,current.generation);
+  await assert.rejects(prepareRuntimeLaunch(entry,{baseUrl,worker:null,fetchImpl:async url =>
+    url.endsWith('cp932.bin') ? new Response('broken') : fetchImpl(url)}),/integrity mismatch/);
+});
+
 test("runtime launch", async () => {
 const hash = text => createHash("sha256").update(text).digest("hex");
 function generation(version) {
@@ -40,7 +61,7 @@ resolveWorker(null);
 const first=await pending;
 assert.equal(first.generation,B.descriptor.generation);assert.equal(first.cached,false);
 assert.equal(new URL(first.url).searchParams.get("gameGeneration"),"package-id","code generation must not replace game DATA identity");
-assert.equal(requests[0].cache,'no-store','the mutable manifest must bypass HTTP caches');
+assert.equal(requests[0].cache,'no-cache','the mutable manifest must be revalidated before reuse');
 assert.ok(requests.slice(1).every(request=>request.cache==='reload' && request.redirect==='error'),'verified fallback populates the immutable HTTP cache');
 assert.ok(requests.slice(1).every(request=>request.url.startsWith(baseUrl+root+B.descriptor.generation+"/")));
 bad=true;
