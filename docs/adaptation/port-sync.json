@@ -2523,6 +2523,50 @@
               "note": "两版通过共享预设启用各自已有的 SDL 宿主及原生安装规则。MP 构建沿用原生房间传输和 libdatachannel 依赖。"
             }
           ]
+        },
+        "sdl-data-scan": {
+          "paths": [
+            "portable/sdl/Platform.cpp",
+            "portable/sdl/Host.cmake",
+            "portable/sdl/README.md",
+            "tests/native/sdl-locate-data.cpp",
+            "tests/sdl-audio.test.mjs"
+          ],
+          "base": "19f1c7012f223ec9a5ab6e5224f456a6ec382f10",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "788eacc1a2e6b35bc1e5c3881e45ef8442ad8823",
+              "source": "9fb91589923c074b95cb7d14624b14ff9361c4d8",
+              "targetHead": "995aad4194e409f8b5ba9c93fdb1858256349878",
+              "paths": [
+                "ports/th12-mp/portable/sdl/Platform.cpp"
+              ],
+              "note": "数据目录扫描跳过 --render-scale 的值属于单人版：多人版没有该选项。多人版读取值的 --thprac-locale、--room、--replay、--frame-times 均已在扫描中跳过。"
+            },
+            {
+              "kind": "manual",
+              "base": "9fb91589923c074b95cb7d14624b14ff9361c4d8",
+              "source": "72348eef8a8424c982cd50cb47730fe999a7cc80",
+              "targetHead": "995aad4194e409f8b5ba9c93fdb1858256349878",
+              "paths": [
+                "ports/th12-mp/portable/sdl/Host.cmake",
+                "ports/th12-mp/portable/sdl/README.md",
+                "ports/th12-mp/tests/native/sdl-locate-data.cpp"
+              ],
+              "note": "单人和多人同构接入真实 locate_data 入口的 th12_locate_data，各自覆盖本版读取值的选项；多人版以 --room 对应单人版的 --render-scale。"
+            },
+            {
+              "kind": "manual",
+              "base": "72348eef8a8424c982cd50cb47730fe999a7cc80",
+              "source": "19f1c7012f223ec9a5ab6e5224f456a6ec382f10",
+              "targetHead": "995aad4194e409f8b5ba9c93fdb1858256349878",
+              "paths": [
+                "ports/th12-mp/tests/sdl-audio.test.mjs"
+              ],
+              "note": "单人和多人同步补齐离线音频测试的 SDL 流锁与回调桩。"
+            }
+          ]
         }
       }
     },
