@@ -2,6 +2,7 @@
 #include <SDL3/SDL.h>
 #include <windows.h>
 #include <tlhelp32.h>
+#include <winternl.h>
 #include <processsnapshot.h>
 #include <bcrypt.h>
 
@@ -124,8 +125,13 @@ Counts Snapshot() {
     const auto process = GetCurrentProcess();
     HPSS snapshot{};
     HPSSWALK marker{};
-    check(PssCaptureSnapshot(process, PSS_CAPTURE_HANDLES | PSS_CAPTURE_HANDLE_TYPE_SPECIFIC_INFORMATION,
-                             0, &snapshot));
+    // Type-specific PSS capture races with handles closing during SDL teardown
+    // on Windows Server 2022. Snapshot just our handle values, then query the
+    // current type of each live handle. Never inspect the object name or payload.
+    static const auto queryType = reinterpret_cast<decltype(&NtQueryObject)>(
+        GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQueryObject"));
+    if (!queryType) check(ERROR_PROC_NOT_FOUND);
+    check(PssCaptureSnapshot(process, PSS_CAPTURE_HANDLES, 0, &snapshot));
     check(PssWalkMarkerCreate(nullptr, &marker));
     Counts counts;
     PSS_HANDLE_ENTRY entry{};
@@ -134,7 +140,17 @@ Counts Snapshot() {
         if (result == ERROR_NO_MORE_ITEMS) break;
         check(result);
         ++counts.handles;
-        if (entry.ObjectType == PSS_OBJECT_TYPE_EVENT) ++counts.events;
+        struct { PUBLIC_OBJECT_TYPE_INFORMATION info; wchar_t buffer[256]; } type{};
+        const auto status = queryType(entry.Handle, ObjectTypeInformation, &type, sizeof(type), nullptr);
+        if (static_cast<DWORD>(status) == STATUS_INVALID_HANDLE) continue; // Already closed.
+        if (status < 0) {
+            std::fprintf(stderr, "Handle type query failed (0x%08lX)\n", static_cast<DWORD>(status));
+            std::exit(2);
+        }
+        const auto& name = type.info.TypeName;
+        constexpr wchar_t event[] = L"Event";
+        constexpr auto bytes = sizeof(event) - sizeof(wchar_t);
+        if (name.Length == bytes && std::memcmp(name.Buffer, event, bytes) == 0) ++counts.events;
     }
     check(PssWalkMarkerFree(marker));
     check(PssFreeSnapshot(process, snapshot));
