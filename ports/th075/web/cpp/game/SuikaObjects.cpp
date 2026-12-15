@@ -44,6 +44,17 @@ const auto shared=[&](i16 id,float x,float y,i8 facing,u8 layer){events.effect(F
   if ((i16(other.combat.opponentStop) == 0) &&
      ((i16(owner.combat.opponentStop) == 0 || (i16(p.contactDelay) != 0)))) {
     if (i16(p.freeze) == 0) {
+      // Rocks spawn outside the field. Cull only missed, outbound fragments.
+      if ((p.animation.cursor.action == 0x331 || p.animation.cursor.action == 0x38f) &&
+          p.animation.cursor.index == 1) {
+        const float dx = p.motion.velocityX * p.motion.facing;
+        const float dy = -p.motion.velocityY;
+        if ((p.motion.x < -200.f && dx < 0) || (p.motion.x > 1480.f && dx > 0) ||
+            (p.motion.y < -100.f && dy < 0) || (p.motion.y > 960.f && dy > 0)) {
+          p.destroy();
+          return;
+        }
+      }
       switch(p.animation.cursor.action) {
       case 800:
         if ((i16(owner.animation.cursor.action) != 0x12d) &&

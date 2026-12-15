@@ -1,6 +1,8 @@
 import {playFull} from './native/full.mjs';
 import {createManagedTransport} from './native/network/managed-transport.mjs';
-import {ConfirmedRoomClock,createConfirmedPeerRun,validCoopInput} from './native-coop-peers.mjs';
+import {ConfirmedRoomClock,createConfirmedPeerRun} from './native-coop-peers.mjs';
+import {decodeReplay,encodeReplay,tickMs,validateHeader,validateRow} from './coop-replay.mjs';
+import {createLocalReplay} from './local-replay.mjs';
 import {Pc98RollbackCore,loadRollbackCore} from './rollback-client.mjs';
 import {packTouch} from './touch-input.js';
 import {nativeSettings,nativeLanguage,nativeMusic} from './native-settings.mjs';
@@ -8,7 +10,6 @@ import {createPc98SpectatorPublisher} from './pc98-spectator-publisher.mjs';
 import {createLocalSpectator} from './pc98-local-spectator.mjs';
 import {createPc98SpectatorChannel} from './pc98-spectator-channel.mjs';
 
-const tickMs=9328*1000/526315;
 const roles=['host','guest','guest2'];
 const own=(value,min,max)=>Number.isInteger(value)&&value>=min&&value<=max;
 function roomCanvas(host){
@@ -39,12 +40,16 @@ export function createNativeRoomPreview(host){
     }};
 }
 
-export function createNativeRoom({input,emit,audioLevels}){
-    let player,peer,transport,publisher,canvas,keys,delay,closed=true;
-    function stop(){
-        closed=true;keys?.abort();publisher?.stop();peer?.close();player?.stop();canvas?.remove();
+export function createNativeRoom({input,emit,audioLevels,files}){
+    let player,peer,transport,publisher,canvas,keys,delay,closed=true,ending=false,save;
+    function disconnect(){
+        publisher?.stop();peer?.close();
         if(globalThis.__th02PeerTransport===transport?.status)delete globalThis.__th02PeerTransport;
     }
+    function stop(){
+        closed=true;keys?.abort();disconnect();player?.stop();canvas?.remove();
+    }
+    function exit(){if(!closed){stop();emit({event:'exit',code:0});}}
     function fail(error){if(!closed){stop();emit({event:'error',message:error.message});}}
     return {
         async start({options,music,language}){
@@ -55,17 +60,47 @@ export function createNativeRoom({input,emit,audioLevels}){
             delay=limit?0:3;
             const module=limit?await loadRollbackCore():null;
             if(closed)return;
-            const clock=new ConfirmedRoomClock(tickMs),rows=[];
-            let ended=false,checkedFrame=0;
+            const clock=new ConfirmedRoomClock(tickMs),rows=[],starts=[0];
+            const header={game:'02',players:count,version:3,spectatorInputOnly:true,tickMs,rules};
+            let ended=false,checkedFrame=0,stage=rules[1],buttons=0,saving;
+            save=()=>{
+                if(!rows.length)return;
+                return saving??=(async()=>{
+                    const data=encodeReplay(header,rows,starts,peer.finished?player.confirmed.hash():undefined);
+                    await (await files()).save(data);
+                })().catch(error=>emit({event:'runtime-info',replaySaveError:error.message}));
+            };
+            async function finish(){
+                const saved=save();
+                await publisher?.seal();
+                if(closed)return;
+                await transport.finish();
+                disconnect();
+                await saved;
+                if(closed)return;
+                input.clear();
+                ending=player.confirmed.ending();
+                if(!ending)exit();
+            }
             canvas=roomCanvas(document.querySelector('#game'));
             player=await playFull(canvas,undefined,{
                 hosted:true,audioLevels,settings:nativeSettings({options,music,language}),confirmedCoop:{rules,seat,music:nativeMusic(music,options)},
-                beforeFrame(){
+                onExit:exit,
+                onFocusLost(){buttons=0;},
+                beforeFrame(host){
+                    if(ending){
+                        const next=host.focused()?input.sample({keyboard:false}):0;
+                        for(const [mask,code] of [[32,'KeyZ'],[16,'KeyX'],[256,'Enter']]){
+                            if((next^buttons)&mask)host.key(code,!!(next&mask));
+                        }
+                        buttons=next;
+                        return;
+                    }
                     if(!peer?.ready||ended)return;
                     clock.frame(performance.now(),peer);
                     if(peer.finished){
                         ended=true;publisher?.kick();
-                        void (async()=>{await publisher?.seal();await transport.finish();if(!closed){stop();emit({event:'exit',code:0});}})().catch(fail);
+                        void finish().catch(fail);
                     }
                 },
             });
@@ -76,7 +111,7 @@ export function createNativeRoom({input,emit,audioLevels}){
             const identity=[url.searchParams.get('room'),url.searchParams.get('run'),url.searchParams.get('runtimeGeneration'),rules.slice(0,-1)];
             if(seat===0){
                 const tape={get length(){return rows.length;},slice:(a,b)=>rows.slice(a,b),get end(){return ended;}};
-                publisher=createPc98SpectatorPublisher({game:'02',players:count,version:3,spectatorInputOnly:true,tickMs,rules},tape,()=>status.relay,fail);
+                publisher=createPc98SpectatorPublisher(header,tape,()=>status.relay,fail);
             }
             const rollback=limit?{limit,core:new Pc98RollbackCore(module,{
                 players:count,slot:seat,limit,held:0x41f,directions:15,directionFrames:2,
@@ -88,13 +123,20 @@ export function createNativeRoom({input,emit,audioLevels}){
                     return packTouch(buttons,options.touchEnabled?input.motion():undefined);
                 },
                 checkpoint(frame){checkedFrame=Math.max(checkedFrame,frame);},
-                confirmed(_frame,masks){if(seat===0){rows.push(masks);publisher.kick();}},
+                confirmed(frame,masks){
+                    if(stage!==rules[1]+starts.length-1)starts.push(frame);
+                    rows.push(masks);
+                    stage=player.confirmed.stage();
+                    publisher?.kick();
+                },
             });
             status.timing=()=>({frame:peer.frame,confirmed:peer.confirmedFrame,corrections:peer.corrections,checkedFrame,playoutLead:clock.playoutLead,waits:clock.waits,catchups:clock.catchups});
             keys=new AbortController();
             for(const target of [window,parent])target.addEventListener('keydown',player.unlock,{capture:true,signal:keys.signal});
             canvas.focus();player.unlock();peer.start();
         },
+        key(code,down,event){if(ending)player.key(code,down,event);},
+        async cancel(){stop();await save?.();},
         inputScene:()=>player?.inputScene()??0,
         unlock:()=>player?.unlock(),
         setAudioLevels:(music,effects)=>player?.setAudioLevels(music,effects),
@@ -103,9 +145,58 @@ export function createNativeRoom({input,emit,audioLevels}){
             const running=!!peer?.ready,frame=peer?.frame??0;
             Object.assign(globalThis,{__eaglerNetplayLanActive:running,__eaglerNetplayLanFrame:frame,
                 __eaglerNetplayLanConfirmed:peer?.confirmedFrame??0,__eaglerNetplayInputDelayFrames:delay});
-            return {...h,frames:running?h.frames:0};
+            return {...h,frames:running||ending?h.frames:0};
         },
         stop,
+    };
+}
+
+export function createNativeReplay({files,preview,emit,audioLevels}){
+    let player,canvas,config,record,frame,startStage,bootstrapTarget;
+    const gestures=new AbortController();
+    const unlock=()=>player?.unlock();
+    const read=async path=>decodeReplay((await files()).read(path));
+    const playback=createLocalReplay({
+        inspect:async path=>(await read(path)).description,
+        stopLoop(){preview.stop();player?.stop();},
+        async open(path,stage){
+            record=await read(path);
+            frame=0;startStage=stage;
+            bootstrapTarget=record.starts[stage-record.rules[1]];
+            canvas??=roomCanvas(document.querySelector('#game'));
+            const {options,music,language}=config;
+            player=await playFull(canvas,undefined,{hosted:true,manualFrames:true,audioLevels,settings:nativeSettings(config),
+                confirmedCoop:{rules:[...record.rules.slice(0,-1),nativeLanguage(language)],seat:-1,music:nativeMusic(music,options)}});
+            player.unlock();
+        },
+        // The shared playback clock counts 60 ticks per second.
+        raf:callback=>requestAnimationFrame(time=>callback(time*1000/(60*tickMs))),
+        state:()=>({frame,total:record.frames,stage:player.confirmed.stage(),startStage,bootstrapTarget,ended:frame===record.frames}),
+        step(render){
+            const finished=player.confirmed.step(frame,record.row(frame));
+            frame++;
+            if(finished&&frame!==record.frames||frame===record.frames&&record.hash!==undefined&&
+                (!finished||player.confirmed.hash()!==record.hash))throw Error('录像与本局结果不一致');
+            if(render)player.present();
+        },
+        present:()=>player.present(),
+        deferPresentation:()=>true,
+        audioState:state=>player?.pausePlayback(state.paused||state.hidden||state.seeking||state.ended),
+        onState:playback=>emit({event:'runtime-info',playback}),
+        onError:error=>emit({event:'error',message:error.message}),
+    });
+    return {
+        async start(settings){
+            config=settings;
+            for(const target of [window,parent])for(const type of ['click','keydown'])
+                target.addEventListener(type,unlock,{capture:true,signal:gestures.signal});
+            await preview.prepare(settings.language);
+        },
+        playback:playback.command,
+        health:()=>player?.health()??{frames:1,gameFrame:0,audio:{state:'suspended'}},
+        setAudioLevels:(music,effects)=>player?.setAudioLevels(music,effects),
+        unlock,
+        stop(){gestures.abort();playback.close();preview.stop();player?.stop();canvas?.remove();},
     };
 }
 
@@ -124,20 +215,13 @@ export function createNativeRoomSpectator(emit,audioLevels){
         if(globalThis.__th02PeerTransport===status)delete globalThis.__th02PeerTransport;
         emit({event:'runtime-info',spectatorPlayback:null});
     }
-    function validateHeader(h){
-            if(h?.game!=='02'||h.version!==3||h.spectatorInputOnly!==true||h.tickMs!==tickMs||![2,3].includes(h.players)||
-                h.rules?.length!==11||h.rules[0]!==h.players||![0,5].includes(h.rules[1])||!own(h.rules[2],0,3)||
-                h.rules.slice(3,5).some(v=>!own(v,0,5))||h.rules.slice(5,8).some(v=>!own(v,0,2))||
-                !own(h.rules[8],0,0xffffffff)||!own(h.rules[9],0,31)||((h.rules[9]&24)===16)||
-                !own(h.rules[10],0,3))throw Error('观战开局数据无效');
-    }
     return {
         async start({options,music,language}){
             run='pc98_02_'+new URL(options.netplayUrl).searchParams.get('run');
             canvas=roomCanvas(document.querySelector('#game'));
             const onError=error=>{stop();emit({event:'error',message:error.message});};
             viewer=createLocalSpectator({game:'02',options,smoothPresentation:true,stable:JSON.stringify,validateHeader,
-                validateRow(row,h){if(!Array.isArray(row)||row.length!==3||row.some((v,i)=>!validCoopInput(v)||(i>=h.players&&v)))throw Error('观战输入无效');},
+                validateRow,
                 channelFactory(){channel=createPc98SpectatorChannel(options,onError);globalThis.__th02PeerTransport=status;return channel;},
                 async createReplica(header,{onFrame}){
                     const instance=await playFull(canvas,undefined,{hosted:true,manualFrames:true,audioLevels,

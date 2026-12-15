@@ -9,9 +9,28 @@ const build=resolve(process.argv[2]??resolve(import.meta.dirname,'../native-solo
 const fixture=`<!doctype html><style>body{margin:0}canvas{width:640px;height:400px}</style>
 <canvas width="640" height="400"></canvas><script type="module">
 import {playFull} from './full.mjs';
+const fonts=new Map(await Promise.all(['/msgothic.ttc','/unifont.otf'].map(async path=>
+    [path,await (await fetch(path)).blob()])));
+window.checkEnding=async ({seat,extra,lose})=>{
+    const rules=[2,extra?5:0,extra?3:0,lose?0:5,lose?0:5,0,2,0,739,lose?3:11,0];
+    const player=await playFull(document.querySelector('canvas'),undefined,{
+        fonts,hosted:true,manualFrames:true,
+        confirmedCoop:{rules,seat,music:0},
+    });
+    const run=player.confirmed;
+    try{
+        // Challenge mode lets the same input reach the clear on both seats.
+        for(let frame=0;frame<100000;frame++){
+            const shot=player.inputScene()===1?(lose?0:16):(frame%31<14?16:0);
+            if(!run.step(frame,[shot,shot,0]))continue;
+            const result={frame,stage:run.stage(),hash:run.hash(),ending:run.ending()};
+            player.present();
+            return result;
+        }
+        throw Error('Co-op did not finish');
+    }finally{player.stop();}
+};
 window.checkEffects=async ({shot,seat,count})=>{
-    const fonts=new Map(await Promise.all(['/msgothic.ttc','/unifont.otf'].map(async path=>
-        [path,await (await fetch(path)).blob()])));
     // No saved settings or Effects toggle: online play must reduce flashes by default.
     const player=await playFull(document.querySelector('canvas'),undefined,{
         fonts,hosted:true,manualFrames:true,
@@ -50,6 +69,24 @@ let browser;
 try{
     await new Promise(done=>server.listen(0,'127.0.0.1',done));
     browser=await launch({executablePath:await findChromiumExecutable(),headless:true});
+    const checkEnding=async options=>{
+        const page=await browser.newPage();
+        await page.goto('http://127.0.0.1:'+server.address().port+'/effects.html');
+        await page.waitForFunction(()=>typeof checkEnding==='function');
+        const {ending,...result}=await page.evaluate(config=>window.checkEnding(config),options);
+        assert.equal(ending,options.seat!==-1&&!options.lose,'Only players who clear enter the local ending');
+        assert.equal(result.stage,options.extra?5:4);
+        await page.close();
+        return result;
+    };
+    let final;
+    for(const seat of [0,1,-1]){
+        const result=await checkEnding({seat});
+        final??=result;
+        assert.deepEqual(result,final);
+    }
+    console.log('Co-op ending',final);
+    for(const lose of [true,false])await checkEnding({seat:1,extra:true,lose});
     for(const count of [2,3])for(const shot of [0,1,2]){
         const results=[];
         for(const seat of [0,count-1,-1]){

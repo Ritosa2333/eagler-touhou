@@ -218,11 +218,11 @@ struct EncounterScene:StageScene {
         if(!coop_keep_bullets)coop->hit_clear=true;
         return true;
     }
-    void coop_life_award(bool overflow_to_bomb=false){
+    void coop_life_award(){
         for(unsigned i=0;i<seat_count();++i){
             auto &l=seat_life(i);
             if(l.lives<5)LocalCoopState::give_life(l);
-            else if(overflow_to_bomb&&!l.game_over&&l.bombs<5)++l.bombs;
+            else if(!l.game_over&&l.bombs<5)++l.bombs;
         }
     }
     unsigned item_spare_stock()const{
@@ -242,7 +242,7 @@ struct EncounterScene:StageScene {
         unsigned stock=coop?0u:life.lives,bomb_stock=life.bombs;
         const auto before=score_core.extends;
         score_core.update(stock,bomb_stock);
-        if(coop){if(before!=score_core.extends)coop_life_award(true);}
+        if(coop){if(before!=score_core.extends)coop_life_award();}
         else{life.lives=std::uint8_t(stock);life.bombs=std::uint8_t(bomb_stock);}
         lives=life.lives;bombs=life.bombs;if(run_over())score_core.commit();
     }

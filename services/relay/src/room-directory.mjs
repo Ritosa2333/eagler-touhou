@@ -24,7 +24,7 @@ export function createRoomDirectory({
   maybeDelete,
   releaseTransports,
   idleHideMs = 5 * 60_000,
-  idleCloseMs = 30 * 60_000,
+  idleCloseMs = 120 * 60_000,
 }) {
   const members = new Map(),
     clients = new Map(),

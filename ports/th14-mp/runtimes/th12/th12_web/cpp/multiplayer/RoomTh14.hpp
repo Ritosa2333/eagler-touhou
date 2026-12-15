@@ -57,7 +57,10 @@ public:
     Netplay::SessionChannel channel{transport};
     Netplay::InputReplay replay;
     Netplay::SpectatorStagePublisher publisher;
-    Netplay::SpectatorStagePlayback viewer;
+    // The relay rotates per stage, but a connected viewer can rewind across
+    // every stage received since joining. Keep the shared byte limit.
+    Netplay::SpectatorStagePlayback viewer{Netplay::SpectatorStagePlayback::RestoreMode::Stage,
+        Netplay::SpectatorStageHistory::FullRunMaxFrames};
     Netplay::SpectatorStageView view;
     u32 frame=0,captured=0,confirmed=0,replay_until=0;
     u32 corrections=0,resimulated=0,combat_corrections=0,blocked=Netplay::INVALID_FRAME;

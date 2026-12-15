@@ -11,11 +11,13 @@ export function frontendReuseIdentities(release, artifacts, directories) {
     ...artifacts.flatMap(artifact => artifact.packageFiles),
     ...PRIVATE_FRONTEND_ASSETS.map(asset => asset.target),
     "site-manifest.json", "host-manifest.json", "runtime-manifest.json", "app-shell-sw.js",
-    "deployment.json", "release-manifest.json", "checksums.txt",
+    "deployment.json", "release-manifest.json", "release-catalog.json", "checksums.txt",
   ]);
   const identities = new Map();
   for (const file of release.files) {
-    if (changed.has(file.path) || file.path.startsWith("runtime/") && file.path.endsWith(".html")) continue;
+    // An external language update can rewrite a package without replacing its Runtime.
+    if (changed.has(file.path) || /^[^/]+\.package\.json$/.test(file.path) ||
+        file.path.startsWith("runtime/") && file.path.endsWith(".html")) continue;
     const identity = Object.freeze({bytes: file.bytes, sha256: file.sha256});
     for (const directory of directories) identities.set(resolve(directory, file.path), identity);
   }

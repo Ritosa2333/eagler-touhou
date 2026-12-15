@@ -188,7 +188,7 @@ void CharacterSelectScene::choose_character(u8 side,GameSelection& config,Select
       players[side].panel =
            '\x01' - (i8(players[side].panel) != '\0');
     }
-    if ((u8(config.mode) != '\x03') && (u8(config.mode) != '\x05')) {
+    if (config.mode != GameMode::Story) {
       signals.sound(0x2d);
       players[side].panel =
            '\x01' - (i8(players[side].panel) != '\0');

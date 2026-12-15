@@ -5,7 +5,7 @@ assertReactFrontendEnvironment();
 import {writeLegacySiteManifestAlias} from '../compat/site-manifest.mjs';
 import { HOST_RUNTIME_FEATURE_IDS, PRODUCT_GAMES } from "../lib/contracts/product-catalog.mjs";
 import { PRODUCT_CONTENT } from "../lib/content-definition.mjs";
-import { addPublishedTh128Languages, createImportOnlyGameEntry } from "../lib/publication-host-seed.mjs";
+import { addPublishedTh128Languages, createImportOnlyGameEntry, publishedTh16Languages } from "../lib/publication-host-seed.mjs";
 import { createHash, randomUUID } from "node:crypto";
 import { constants as fsConstants } from "node:fs";
 import { copyFile, cp, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
@@ -453,6 +453,41 @@ if (th128OriginalPackage) {
   hostManifest = validateSiteManifest(hostManifest);
 }
 
+const th16Languages = refreshFrontend ? publishedTh16Languages(hostManifest, previousRelease.releaseId) : [];
+if (th16Languages.length) {
+  const { RELEASE_CATALOG_FILE, validateReleaseCatalog } = await import("../lib/contracts/release-catalog.mjs");
+  const { canonicalPackagePayload, validatePackageDescriptor } = await import("../package/package-descriptor.mjs");
+  const { assertLanguagePublicationConsistency } = await import("../lib/language-publication-contract.mjs");
+  const host = hostManifest.games.th16;
+  const catalogPath = resolve(appRoot, RELEASE_CATALOG_FILE);
+  const catalog = validateReleaseCatalog(JSON.parse(await readFile(catalogPath, "utf8")));
+  const path = resolve(appRoot, host.package.descriptor);
+  const descriptor = validatePackageDescriptor(JSON.parse(await readFile(path, "utf8")));
+  const revision = () => createHash("sha256").update(canonicalPackagePayload(descriptor)).digest("hex").slice(0, 16);
+  if (descriptor.game !== "th16" || descriptor.revision !== host.package.revision ||
+      revision() !== descriptor.revision || descriptor.components.language ||
+      descriptor.files[descriptor.runtimeRequirement.dataFile].sha256 !== host.gameData.sha256 ||
+      !isDeepStrictEqual(catalog.games.th16, host.package)) throw new Error("th16: unexpected base package");
+  const entries = th16Languages.map(({id, title, pack}) => {
+    const file = `language:${id}`;
+    descriptor.files[file] = {
+      source: pack.url, target: `/__eagler/language/${id}.zip`,
+      revision: pack.sha256.slice(0, 16), bytes: pack.bytes, sha256: pack.sha256,
+    };
+    return {id, title, file};
+  });
+  descriptor.components.language = {type: "language", entries};
+  descriptor.revision = revision();
+  host.languages = th16Languages;
+  host.languageOptions.push(...th16Languages);
+  host.package.revision = descriptor.revision;
+  catalog.games.th16 = host.package;
+  assertLanguagePublicationConsistency("th16", host, descriptor);
+  hostManifest = validateSiteManifest(hostManifest);
+  await writeFile(path, `${JSON.stringify(validatePackageDescriptor(descriptor), null, 2)}\n`);
+  await writeFile(catalogPath, `${JSON.stringify(validateReleaseCatalog(catalog), null, 2)}\n`);
+}
+
 if (refreshFrontend) delete hostManifest.shared.originMigration;
 
 // Source/deployment preparation, not a hot in-place server update. Migrate any
@@ -599,8 +634,9 @@ try {
 
   if (reactTarget) {
     if (selectedFiles && !isDeepStrictEqual(selectedFiles, await artifactIdentities(selectedArtifact))) throw new Error("React frontend artifact changed during refresh");
+    // Runtime files can be reused, but a changed language catalog needs full site verification.
     await run(process.execPath, [resolve(project, "scripts/verify-server-build.mjs"), appRoot,
-      ...(reuseRuntime ? [`--verified-runtime-base=${root}`] : [])], {capture: true});
+      ...(reuseRuntime && !th16Languages.length ? [`--verified-runtime-base=${root}`] : [])], {capture: true});
     if (!isDeepStrictEqual(originalFiles, await inventoryTree(root, {sidecars: true}))) throw new Error("deployment changed while preparing refresh");
     await renamePublicationDirectory(root, backup);
     try {await renamePublicationDirectory(candidate, root);}

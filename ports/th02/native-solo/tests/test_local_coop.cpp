@@ -292,7 +292,8 @@ void check_run(const std::filesystem::path &assets){
     check(donor.bombs==5&&third.bombs==4&&receiver.bombs==ghost_bombs);
     third.lives=5;
     drop_at_donor(ItemCore::OneUp);
-    check(receiver.game_over&&receiver.lives==2&&donor.lives==before+2&&third.lives==5);
+    check(receiver.game_over&&receiver.lives==2&&donor.lives==before+2&&third.lives==5&&third.bombs==5);
+    third.bombs=4;
     scene.score_core.score=199999;
     scene.score_core.add(1);
     tick();
@@ -317,6 +318,9 @@ void check_run(const std::filesystem::path &assets){
     for(unsigned i=0;i<3;++i)scene.seat_life(i).lives=5;
     drop_at_donor(ItemCore::OneUp);
     check(receiver.lives==5&&receiver.bombs==2&&donor.bombs==stock/2+1&&third.bombs==5);
+    scene.score_core.score=300000;
+    scene.dialogue_bonus();
+    check(receiver.lives==5&&receiver.bombs==3&&donor.bombs==stock/2+2&&third.bombs==5);
 
     receiver.game_over=true;
     receiver.lives=2;

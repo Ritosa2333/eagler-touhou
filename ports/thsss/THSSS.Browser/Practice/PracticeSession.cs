@@ -95,7 +95,9 @@ namespace Thsss.Browser
 			Life = Parse(parts[3], 0, 8);
 			Spell = Parse(parts[4], 0, 8);
 			Power = Parse(parts[5], 0, 400);
-			ResourcesPending = true;
+			// The stage snapshot owns resources. These values are panel defaults
+			// and may never have been applied during the recorded run.
+			ResourcesPending = false;
 		}
 
 		private static int Bit(bool value)

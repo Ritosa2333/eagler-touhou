@@ -294,7 +294,7 @@ test('committed save dates survive file collection',async()=>{
  const [file]=await readLocalSaveFiles('th06',['score.dat'],'ja',factory);assert.equal(file.lastModified,1);
 });
 
-for (const game of ['th16', 'th17']) test(`${game} native score records are read from the single-player save directory`, async () => {
+for (const game of ['th14', 'th16', 'th17']) test(`${game} native score records are read from the single-player save directory`, async () => {
   const factory = new IDBFactory(), bytes = windowsScoreFile(game), name = 'score' + game + '.dat';
   assert.equal(await readWindowsClearRecords(game, 'ja', factory), null);
   await seededDb(factory, '/saves' + game + 'mp', [[name, bytes]]);
@@ -305,7 +305,7 @@ for (const game of ['th16', 'th17']) test(`${game} native score records are read
   const data = await readWindowsClearRecords(game, 'lang_zh-hans', factory);
   assert.equal(data.playCount, 3);
   assert.equal(data.playtimeSeconds, 3600.25);
-  assert.equal(data.progress.length, game === 'th16' ? 20 : 45);
+  assert.equal(data.progress.length, game === 'th14' ? 30 : game === 'th16' ? 20 : 45);
   const shot = game === 'th16' ? null : 1;
   const rows = data.progress.filter(item => item.character === 2 && item.shot === shot);
   const cleared = rows.find(item => item.difficulty === (game === 'th16' ? 'normal' : 'lunatic'));
