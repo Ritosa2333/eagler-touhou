@@ -1,6 +1,6 @@
 {
   "schema": "bro/app-shell/1",
-  "version": "sha256-4c8a1f0560702a3aeb44fea709ad5639a2dc7667bdf26dfc09e52eaf96898831",
+  "version": "sha256-e274a33526507d33cbaa3378a6b2af651d66444025d5563014d66a7a535a4710",
   "files": [
     {
       "p": "bro.html",
@@ -19,8 +19,8 @@
     },
     {
       "p": "src/audio.mjs",
-      "n": 39537,
-      "h": "7168901a5d4e9238fc7c3101794b85d3aa8c5be8af6cf3e11ddbc8c7b773bf5f"
+      "n": 40621,
+      "h": "637dba68e4b792a627a8e488fdb4682fd57fa0fd8cb1a48cf3bb0c6a0309bbf1"
     },
     {
       "p": "src/bgm_stream.mjs",
@@ -29,8 +29,8 @@
     },
     {
       "p": "src/eagler_adapter.mjs",
-      "n": 106858,
-      "h": "71dcc420ad53fd0ad47788911b0989b22e8d65e8beac3c3efc28f37a291d6e5c"
+      "n": 120038,
+      "h": "e27e6b6d42d55fff114701feda61c1f952b527b7addd3736e15076d3687766a9"
     },
     {
       "p": "src/input.mjs",
@@ -39,8 +39,8 @@
     },
     {
       "p": "src/input_buffer.mjs",
-      "n": 13075,
-      "h": "b8b0781656c4f77271f3d12717cd250c8c77d3d6310f2ef2b15e016e557f71b0"
+      "n": 14205,
+      "h": "1a42922e42a9d7f9e31d95e00550b971f1a9064f8de809ba1c98ff78a0bc4e7e"
     },
     {
       "p": "src/logger.mjs",
@@ -49,18 +49,18 @@
     },
     {
       "p": "src/multiplayer.mjs",
-      "n": 92430,
-      "h": "3c141f1f18de97c5f9364eb1379e241eafd6f01b4febbed5d956ae84de5e72eb"
+      "n": 98466,
+      "h": "36c6938febb11c5a0bfa4e81a9b27ed98a2f09a859cf82d0e09a5ad36560ade2"
     },
     {
       "p": "src/netcode.mjs",
-      "n": 88120,
-      "h": "f503c1a17ccb81a2b5f4089bb264f1ab5a31d9dd85eab2929cccd7aafe9d3ab6"
+      "n": 99092,
+      "h": "5178d89c399de7e1923550347df8bcbe4753b7f4be585e2d2e5aa86da89e2fc5"
     },
     {
       "p": "src/netmesh.mjs",
-      "n": 16422,
-      "h": "d35153f74b2d92307f11c240919217b259da46006df1cf8aed7978e9aef48841"
+      "n": 20865,
+      "h": "ee83c7a403dd562515b0a6aef8ee4c5a0dfd0c75c71c48ac36247fbcd566b0cd"
     },
     {
       "p": "src/output_queue.mjs",
@@ -114,8 +114,8 @@
     },
     {
       "p": "src/runtime_entry.mjs",
-      "n": 25979,
-      "h": "d31b5a8a8164784701d604d2bffb056ed0c5a66f5ca019f401c8d55594b6f917"
+      "n": 26361,
+      "h": "96191048f59148fc2a5b0952d8138d0942125e680e050731497d896bdfdcb000"
     },
     {
       "p": "src/save_files.mjs",
@@ -124,8 +124,8 @@
     },
     {
       "p": "src/spectator_runtime.mjs",
-      "n": 28303,
-      "h": "c8fba8b682731ee0bed82d42f979914396d5f65c443532acdf115114a659058b"
+      "n": 32391,
+      "h": "370108c619bc772dd72c7414368142b01a8d4302ab423108ed70e66cdf76b653"
     },
     {
       "p": "src/spectator_wire.mjs",

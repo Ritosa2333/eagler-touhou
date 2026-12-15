@@ -1311,6 +1311,14 @@ export class EaglerRuntimeAdapter {
         this.multi = this._createMulti(mod, np);
       }
       const multi = this.multi;
+      // 对齐 eagler 端口 f7814a8d2（launcher 的 native-snapshot 以
+      // Module.eaglerOptions.netplayMode === 'lan' 作为联机诊断/开局路径判定的
+      // 前提，缺它 waitForGameplayPath 永远认为路径未连通并超时）。
+      if (this._relaySignal && this.Module) {
+        globalThis.Module = this.Module;
+        this.Module.eaglerOptions = this.config.options;
+        this._installTransportGlobal();
+      }
       // eagler relay：DC open 后必须回报 rtc-ready，否则 route 选路超时会关掉
       // 所有信令 socket（netplay-relay.mjs:1369-1394 / :1021-1025）。
       if (this._relaySignal && typeof multi.on === 'function' && !this._rtcReadyWired) {
@@ -1499,6 +1507,8 @@ export class EaglerRuntimeAdapter {
     if (type === 'route') {
       const prevRoute = this.netplayRoute;
       this.netplayRoute = message.mode === 'rtc' ? 'rtc' : (message.mode || null);
+      globalThis.__eaglerNetplayTransport = this.netplayRoute || 'connecting';
+      globalThis.__eaglerNetplayPath = globalThis.__eaglerNetplayTransport;
       if (message.mode === 'failed') {
         this.netplayWiring = { ...(this.netplayWiring || {}), routeFailed: true, reason: message.reason || 'route-failed' };
         // 之前只写状态字段、无行为（routeFailed 全仓仅测试读取）：relay 判路失败时
@@ -1537,6 +1547,11 @@ export class EaglerRuntimeAdapter {
     if (multi.role === 'host' && multi.stats) multi.stats.lastRemoteFrame = -1;
     this._gateArmed = true;
     this._gateOpened = false;
+    if (this._relaySignal) {
+      multi.on('gate-open', () => {
+        if (this.multi === multi) globalThis.__eaglerNetplayLanActive = true;
+      });
+    }
     if (multi.role !== 'host' || typeof multi.on !== 'function' || this._gateOpenWired) return;
     this._gateOpenWired = true;
     multi.on('input', () => {
@@ -1607,6 +1622,11 @@ export class EaglerRuntimeAdapter {
   stepNetplayFrame(frame) {
     const multi = this.multi;
     if (!multi || typeof multi.stepGame !== 'function') return { advanced: false, reason: 'no-multi' };
+    // 对齐 eagler 端口：输入通道打开前保持墙钟帧号不前进，避免连上之前就
+    // 把接收前沿推到对端尚未发送的帧号上。
+    if (multi.gate?.gated && !multi.gate.opened && multi.net && !multi.net.ready) {
+      return { advanced: false, reason: 'waiting-for-input-channel' };
+    }
     // 暂停同步：每帧探测本机 Lua pause_menu 状态变化，广播 PAUSE/RESUME 给对端
     // （ESC 是纯 Lua 本地行为、不进 KEY_BIT，必须从 Lua 侧读状态再走网络）。
     this._bossClearFrame = frame | 0;
