@@ -1,4 +1,5 @@
 import {playFull} from './native/full.mjs';
+import {PC98_INITIAL_STOCK,defaultPc98Bombs} from './pc98-initial-stock.mjs';
 import {createManagedTransport} from './native/network/managed-transport.mjs';
 import {ConfirmedRoomClock,createConfirmedPeerRun} from './native-coop-peers.mjs';
 import {decodeReplay,encodeReplay,tickMs,validateHeader,validateRow} from './coop-replay.mjs';
@@ -18,7 +19,7 @@ function roomCanvas(host){
 }
 const roomRules=(options,language)=>[
     options.netplayPlayerCount,options.netplayDifficulty===4?5:0,Math.min(options.netplayDifficulty,3),
-    options.netplayInitialSpares??2,options.netplayInitialBombs??3,
+    options.netplayInitialSpares??PC98_INITIAL_STOCK.spares,options.netplayInitialBombs??defaultPc98Bombs('th02mp',options.netplayDifficulty),
     ...roles.map((_,i)=>options.netplayLoadouts[i]?.shot??0),
     options.netplaySeed>>>0,(options.netplayDisableFocus?0:1)|(options.netplayRapidFire===false?0:2)|
         (options.netplayDisableCheatMovement?4:0)|(options.netplayChallengeMode?8:0)|

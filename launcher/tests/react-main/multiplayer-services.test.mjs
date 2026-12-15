@@ -525,6 +525,35 @@ function roomState(clientId, overrides = {}) {
     ...overrides,
   };
 }
+test('TH02 Extra starts with one Bomb and follows difficulty until the host changes stock',async()=>{
+  const f=roomFixture();
+  try{
+    const invite=owner.encodeRoomInvite({g:'th02mp',r:'1234',f:true,a:'create',d:4});
+    f.service.restoreInvite('https://launcher.invalid/?j='+invite,'th02mp');
+    await flush();
+    const socket=f.sockets[0],id=f.identity.lobbyClientId('th02mp');
+    socket.open();
+    const bombs=()=>socket.sent.findLast(m=>m.type==='settings').initialBombs;
+    assert.equal(bombs(),1);
+    const sync=(difficulty,initialBombs)=>socket.message({type:'state',room:roomState(id,{difficulty,initialBombs,initialSpares:2,predictionLimit:6})});
+    sync(4,1);
+    f.service.setRoomSettings({difficulty:1});
+    assert.equal(bombs(),2);
+    sync(1,2);
+    f.service.setRoomSettings({difficulty:4});
+    assert.equal(bombs(),1);
+    sync(4,1);
+    f.service.setRoomSettings({initialBombs:2});
+    assert.equal(bombs(),2);
+    sync(4,2);
+    f.service.setRoomSettings({rapidFire:false});
+    assert.equal(bombs(),2);
+    sync(4,0);
+    f.service.setRoomSettings({difficulty:1});
+    assert.equal(bombs(),0);
+  }finally{f.service.dispose();}
+});
+
 test('th02 synchronizes the six-frame room cap and starts in the selected mode', async () => {
   for (const mode of [0, 1]) {
     const f = roomFixture();

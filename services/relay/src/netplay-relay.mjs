@@ -1,6 +1,6 @@
 import {competitionForProduct} from '../../../common/contracts/competition.mjs';
 import {TH19_VERSUS_RULES,validTh19VersusRules} from '../../../common/contracts/th19-versus-rules.mjs';
-import {PC98_INITIAL_STOCK,validPc98InitialSpares,validPc98InitialBombs} from '../../../common/contracts/pc98-initial-stock.mjs';
+import {PC98_INITIAL_STOCK,defaultPc98Bombs,pc98BombsForDifficulty,validPc98InitialSpares,validPc98InitialBombs} from '../../../common/contracts/pc98-initial-stock.mjs';
 const pc98StockRoom=id=>/^th0[24]mp-/.test(id);
 const TH075_SPECTATOR_CONTROL = Buffer.from([69, 80, 84, 83, 1]);
 import {Th19SpectatorHistory} from './th19-spectator.mjs';
@@ -2071,7 +2071,6 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       room.lobby.rapidFire=initialPolicy?.rapidFire!==false;
     }
     if(room.id.startsWith('th01mp-') && [1,2,3,4,6,8,9].includes(initialPolicy?.ballCount))room.lobby.ballCount=initialPolicy.ballCount;
-    if(pc98StockRoom(room.id)&&validPc98InitialSpares(initialPolicy?.initialSpares)&&validPc98InitialBombs(initialPolicy?.initialBombs)){room.lobby.initialSpares=initialPolicy.initialSpares;room.lobby.initialBombs=initialPolicy.initialBombs;}
     const modesSupported = room.multiplayer?.gameplay === 'cooperative' && room.multiplayer.challengeMode !== false;
     room.lobby.challengeMode = modesSupported && initialPolicy?.challengeMode === true;
     room.lobby.challengeKeepBullets = room.lobby.challengeMode && room.multiplayer.challengeKeepBullets === true && initialPolicy?.challengeKeepBullets === true;
@@ -2085,6 +2084,11 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     const difficultyMax = Math.max(0, (room.multiplayer?.difficulties?.length ?? 6) - 1);
     if (Number.isInteger(initialPolicy?.difficulty))
       room.lobby.difficulty = Math.max(0, Math.min(difficultyMax, initialPolicy.difficulty));
+    if(pc98StockRoom(room.id)){
+      if(validPc98InitialSpares(initialPolicy?.initialSpares))room.lobby.initialSpares=initialPolicy.initialSpares;
+      room.lobby.initialBombs=validPc98InitialBombs(initialPolicy?.initialBombs)
+        ?initialPolicy.initialBombs:defaultPc98Bombs(room.id.split('-')[0],room.lobby.difficulty);
+    }
   }
   const pendingDisconnect = room.lobbyDisconnectTimers.get(clientId);
   if (pendingDisconnect) {
@@ -2764,7 +2768,9 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       const difficultyMax = Math.max(0, (room.multiplayer?.difficulties?.length ?? 6) - 1);
       const difficulty = Math.max(0, Math.min(difficultyMax, Number(message.difficulty) || 0));
       if(message.initialSpares!==undefined&&!(room.id.startsWith('th05mp-')?validTh05InitialSpares(message.initialSpares):pc98StockRoom(room.id)&&validPc98InitialSpares(message.initialSpares))||message.initialBombs!==undefined&&!(room.id.startsWith('th05mp-')?validTh05InitialBombs(message.initialBombs):pc98StockRoom(room.id)&&validPc98InitialBombs(message.initialBombs))){sendLobby(socket,{type:'error',error:'invalid TH05 initial stocks'});return;}
-      const initialSpares=message.initialSpares??room.lobby.initialSpares,initialBombs=message.initialBombs??room.lobby.initialBombs;
+      const initialSpares=message.initialSpares??room.lobby.initialSpares;
+      const initialBombs=message.initialBombs??(pc98StockRoom(room.id)
+        ?pc98BombsForDifficulty(room.id.split('-')[0],difficulty,room.lobby):room.lobby.initialBombs);
       if (
         message.chapterThreshold !== undefined &&
         (!room.th15 || !validTh15ChapterThreshold(message.chapterThreshold))

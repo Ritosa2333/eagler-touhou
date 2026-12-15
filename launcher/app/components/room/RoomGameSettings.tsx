@@ -3,6 +3,7 @@ import {FieldHelp} from '../../ui/field-help';
 import {TH128_FREEZE_MOTIVATION_MULTIPLIERS,validTh128FreezeMotivationMultiplier} from '../../../src/launcher/th128-freeze-motivation.mts';
 import {defaultTh15ChapterThreshold} from "../../../src/launcher/th15-chapter-reward.mts";
 import {TH05_INITIAL_STOCK} from '../../../src/launcher/th05-initial-stock.mts';
+import {defaultPc98Bombs} from '../../../src/launcher/pc98-initial-stock.mts';
 import type {RoomOwnerSnapshot, MultiplayerRoomService} from '../../services/multiplayer-room';
 import {useLocale} from '../../i18n';
 import {RoomChoiceGroup} from './RoomChoiceGroup';
@@ -54,7 +55,7 @@ export function RoomGameSettings({state, service, hidden}: {state: RoomOwnerSnap
       {state.product === 'th01mp' && <SettingsSelect id="mpTh01BallCount" label={t('room.th01BallCount')} value={room.ballCount ?? 2} disabled={disabled} onChange={event=>service.setRoomSettings({ballCount:Number(event.target.value)})}>{[1,2,3,4,6,8,9].map(value=><option key={value} value={value}>{value}</option>)}</SettingsSelect>}
       {(state.product === 'th02mp' || state.product === 'th04mp') && <fieldset className="room-basic-fields">
         <SettingsSelect id="mpPc98InitialSpares" label={t('room.th05InitialSpares')} value={room.initialSpares ?? 2} disabled={disabled || !!room.challengeMode} onChange={event=>service.setRoomSettings({initialSpares:Number(event.target.value)})}>{[0,1,2,3,4,5].map(value=><option key={value} value={value}>{value}</option>)}</SettingsSelect>
-        <SettingsSelect id="mpPc98InitialBombs" label={t('room.th05InitialBombs')} value={room.initialBombs ?? 2} disabled={disabled || !!room.challengeMode} onChange={event=>service.setRoomSettings({initialBombs:Number(event.target.value)})}>{[0,1,2].map(value=><option key={value} value={value}>{value}</option>)}</SettingsSelect>
+        <SettingsSelect id="mpPc98InitialBombs" label={t('room.th05InitialBombs')} value={room.initialBombs ?? defaultPc98Bombs(state.product,room.difficulty)} disabled={disabled || !!room.challengeMode} onChange={event=>service.setRoomSettings({initialBombs:Number(event.target.value)})}>{[0,1,2].map(value=><option key={value} value={value}>{value}</option>)}</SettingsSelect>
       </fieldset>}
       {state.product === 'th19mp' && <Th19VersusSettings rules={room.th19Rules} disabled={disabled} onChange={th19Rules=>service.setRoomSettings({th19Rules})}/>}
       {state.product === 'th05mp' &&
