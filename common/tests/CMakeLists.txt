@@ -60,6 +60,12 @@ if(EAGLER_COMMON_NATIVE_ROOM AND TARGET eagler::native_webrtc)
     target_link_libraries(eagler_common_native_stage_transport_test PRIVATE eagler::native_peer_transport LibDataChannel::LibDataChannel)
     add_test(NAME eagler-common.native-stage-transport COMMAND eagler_common_native_stage_transport_test)
     set_tests_properties(eagler-common.native-stage-transport PROPERTIES TIMEOUT 60)
+
+    add_executable(eagler_common_native_route_failure_test native-route-failure-test.cpp)
+    target_include_directories(eagler_common_native_route_failure_test PRIVATE ../transport/webrtc)
+    target_link_libraries(eagler_common_native_route_failure_test PRIVATE eagler::native_peer_transport LibDataChannel::LibDataChannel)
+    add_test(NAME eagler-common.native-route-failure COMMAND eagler_common_native_route_failure_test)
+    set_tests_properties(eagler-common.native-route-failure PROPERTIES TIMEOUT 90)
 endif()
 
 if(TARGET eagler::native_room_services)
