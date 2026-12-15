@@ -1,6 +1,7 @@
 #pragma once
 #include "midboss1_core.hpp"
 #include "collision_display.hpp"
+#include <optional>
 
 namespace soew {
 // ReC98 th02_main.asm:17874–21477. Coordinates and sprite IDs are original;
@@ -54,6 +55,7 @@ struct MimaCore {
         }
     }
     int left=144,top=64,target_x=-1,target_y=-1;
+    std::optional<int> beam_from_y; // Display only, including the 180 px return stroke.
     unsigned phase_frame=0,pattern=128,selection=0,rounds=0;
     BossDamage damage_taken;
     bool body_damage_enabled=false,body_flash=false,form2=false,finished=false;
@@ -80,6 +82,7 @@ struct MimaCore {
     }
 
     void update(const Hooks &h,const Player &p) try {
+        beam_from_y.reset();
         if(finished||event!=Event::None||blocked!=Blocked::None)return;
         if(p.page>1||p.rank>4)throw std::runtime_error("Invalid Mima page or rank");
         for(unsigned i=0;i<orbs.size();++i){
@@ -297,6 +300,7 @@ private:
                 ++beam_open;if(f&1)++beam_tone;
             }else if(f==170){pose(h,134,5);break;}
             else if(f<=198){
+                beam_from_y=top;
                 top=272-int((f&3)*60);
                 const int lx=left+8+int(random_byte(h)&127);
                 if(h.line)h.line(lx,16,lx,383,13);

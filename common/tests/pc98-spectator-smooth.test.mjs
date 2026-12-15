@@ -51,6 +51,57 @@ test('pause waits for an in-flight replica batch before reporting a settled posi
 });
 
 
+test('TH02 consumes its reserve at game speed without chasing bursts or resuming at live',async t=>{
+  let now=0,available=180,ended=false;
+  t.mock.method(performance,'now',()=>now);
+  let due=0,pump,pull;
+  t.mock.method(globalThis,'setTimeout',(callback,ms)=>{pump=callback;due=now+Math.max(1,ms);});
+  t.mock.method(globalThis,'setInterval',callback=>{pull=callback;});
+  const presented=[],header={game:'02',tickMs:20,spectatorInputOnly:true};
+  const channel={ready:true,close(){},postMessage({viewer,first}){
+    channel.onmessage({data:{type:'slice',viewer,header,first,available,
+      rows:Array.from({length:Math.min(60,available-first)},(_,i)=>first+i),
+      end:ended?{frame:available,reason:'end'}:null}});
+  }};
+  const viewer=createLocalSpectator({game:'02',options:{netplayUrl:'ws://localhost/?room=test&run=1'},
+    smoothPresentation:true,bufferedLive:true,channelFactory:()=>channel,
+    createReplica:async(_,{onFrame})=>({frame:0,stop(){},
+      advance(row){assert.equal(row,this.frame++);},present(){presented.push(this.frame);onFrame({});}}),
+    validateHeader(){},validateRow(){},stable:JSON.stringify,onError:error=>{throw error;}});
+  async function run(ms){
+    for(let i=0;i<ms;i++){
+      now++;
+      if(now%50===0)pull();
+      if(pump&&now>=due){const step=pump;pump=null;await step();}
+      else if(!pump)await new Promise(resolve=>setImmediate(resolve));
+    }
+  }
+  try{
+    await run(15);
+    assert.equal(viewer.frame,120,'join leaves a 1.2 second reserve');
+    assert.equal(presented.at(-1),120);
+    await run(600);
+    assert.equal(viewer.frame,150,'a gap in delivery spends the reserve');
+    available=360;
+    await run(600);
+    assert.equal(viewer.frame,180);
+    assert.deepEqual(presented.slice(-61),Array.from({length:61},(_,i)=>120+i));
+    viewer.pause(true);await run(250);assert.equal(viewer.frame,180);
+    viewer.pause(false);await run(105);assert.equal(viewer.frame,185);
+    viewer.seek(30);await run(20);assert.equal(presented.at(-1),30);
+    viewer.pause(false);await run(105);assert.equal(viewer.frame,35);
+    assert.equal(viewer.following,false);
+    viewer.live();await run(15);assert.equal(viewer.frame,300);
+    await run(1500);assert.equal(viewer.frame,360);
+    available=380;await run(300);assert.equal(viewer.frame,360,'wait for refill');
+    available=425;await run(110);
+    assert.ok(viewer.frame>360&&viewer.frame<=366,'no accumulated time credit');
+    ended=true;await run(1500);
+    assert.equal(viewer.ended,true);
+    assert.deepEqual(presented.slice(-126),Array.from({length:126},(_,i)=>300+i));
+  }finally{viewer.stop();}
+});
+
 test('spectator subtracts execution time from the next frame wait',()=>{
   assert.equal(spectatorNextDelay(0,20,14,true),6);
   assert.equal(spectatorNextDelay(0,20,21,true),0);

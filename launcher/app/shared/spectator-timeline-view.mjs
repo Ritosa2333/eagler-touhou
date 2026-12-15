@@ -5,7 +5,7 @@
  * @typedef {'pause'|'play'|'seek'|'live'} SpectatorTimelineAction
  * @typedef {'match'|'round'|'stage'|'boss'} SpectatorTimelineMarkKind
  * @typedef {{id:string|number,frame:number,kind:SpectatorTimelineMarkKind,label?:string,active?:boolean,disabled?:boolean,current?:boolean}} SpectatorTimelineMark
- * @typedef {{key:string,min:number,position:number,edge:number,received:number,target?:number,paused:boolean,seeking:boolean,following:boolean,ended:boolean,marks:readonly SpectatorTimelineMark[],timeOrigin?:number,statusText?:string,lagText?:string,durationText?:string,summaryText?:string,liveDisabled?:boolean}} SpectatorTimelineModel
+ * @typedef {{key:string,min:number,position:number,edge:number,received:number,target?:number,paused:boolean,seeking:boolean,following:boolean,ended:boolean,marks:readonly SpectatorTimelineMark[],timeOrigin?:number,tickMs?:number,statusText?:string,lagText?:string,durationText?:string,summaryText?:string,liveDisabled?:boolean}} SpectatorTimelineModel
  * @typedef {{controls?:string,summary?:string,expand?:string,collapse?:string,progress?:string,nodes?:string,pause?:string,play?:string,live?:string,error?:string}} SpectatorTimelineLabels
  * @typedef {{toggle?:string,pause?:string,play?:string,live?:string}} SpectatorTimelineIcons
  * @typedef {{document?:Document,mount?:Element,idPrefix?:string,expanded?:boolean,onAction?:(action:SpectatorTimelineAction,frame?:number,key?:string)=>unknown,labels?:SpectatorTimelineLabels,icons?:SpectatorTimelineIcons}} SpectatorTimelineOptions
@@ -108,9 +108,10 @@ export function retainSpectatorTimelineStyles(ownerDocument) {
   };
 }
 
-function clock(frame) {
+export function spectatorClock(frame, tickMs = 1000 / 60) {
   const value = Math.max(0, Number.isFinite(frame) ? frame : 0);
-  return `${Math.floor(value / 3600)}:${String(Math.floor(value / 60) % 60).padStart(2, '0')}`;
+  const seconds = Math.floor(value * tickMs / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
 function finiteFrame(value, fallback = 0) {
@@ -236,6 +237,7 @@ export function createSpectatorTimelineView(options = {}) {
   }
 
   function timeOrigin() { return finiteFrame(model?.timeOrigin, 0); }
+  function clock(frame) { return spectatorClock(frame, model?.tickMs); }
   function rangeBounds(value = model) {
     if (!value) return {min: 0, max: 0, edge: 0};
     const min = finiteFrame(value.min);
