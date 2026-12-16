@@ -48,6 +48,28 @@ def clean(root, commit):
         raise ValueError(f"unclean checkout {root}:\n{dirty.decode(errors='replace')[:1600]}")
 
 
+def check_evidence(value, directory, host, verified):
+    name, _, digest = value.rpartition("#")
+    path = Path(name)
+    if not name or path.anchor or not re.fullmatch("[0-9a-f]{64}", digest):
+        raise ValueError("expected relative evidence path#sha256")
+    file = (directory / path).resolve(strict=True)
+    if not file.is_relative_to(directory) or file.is_relative_to(host) or not file.is_file():
+        raise ValueError(f"invalid evidence location: {file}")
+    if file not in verified:
+        checksum = hashlib.sha256()
+        nonempty = False
+        with file.open("rb") as stream:
+            for block in iter(lambda: stream.read(1024 * 1024), b""):
+                checksum.update(block)
+                nonempty = nonempty or bool(block.strip())
+        if not nonempty:
+            raise ValueError(f"empty evidence: {file}")
+        verified[file] = checksum.hexdigest()
+    if verified[file] != digest:
+        raise ValueError(f"evidence digest mismatch: {file}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
@@ -93,6 +115,8 @@ def main():
     if lines[:2] != identity or lines[2:3] != ["\t".join(FIELDS)]:
         parser.error("approval revisions or header mismatch")
     approved = set()
+    verified = {}
+    directory = args.approval.resolve().parent
     for line, row in enumerate(csv.reader(lines[3:], delimiter="\t", quoting=csv.QUOTE_NONE), 4):
         if len(row) != len(FIELDS) or any(
             value.strip().lower() in {"", "todo", "tbd", "-", "n/a", "待补", "同上", "无"}
@@ -102,6 +126,7 @@ def main():
         key = tuple(row[:3])
         if key in approved:
             parser.error(f"line {line}: duplicate path")
+        check_evidence(row[-1], directory, host, verified)
         approved.add(key)
     if actual != approved:
         parser.error(f"unapproved: {sorted(actual-approved)}\nstale: {sorted(approved-actual)}")

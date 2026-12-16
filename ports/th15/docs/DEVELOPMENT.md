@@ -12,7 +12,7 @@ Launcher 的改键与标准化手柄动作经共用浏览器桥进入原生键�
 
 当前分支的 Web 构建尚未完成静态 Hook 接线。下面列出正式构建入口，已知阻塞见[交接手册](../../../docs/adaptation/thprac.md)。
 
-需要 Bun 1.4.4、Node.js 22.18 以上、Python 3、Emscripten SDK 6.0.9 和 `ffmpeg`。原版目录需含 `th15.dat`、`thbgm.dat`；`EAGLER_FONT_ROOT` 指向含 `cp932.bin` 的目录。未安装 Emscripten 时可运行 `python ports/th15/tools/download-emscripten.py`。
+需要 Bun 1.4.4、Node.js 22.18 以上、Python 3、Emscripten SDK 6.0.9 和 `ffmpeg`。原版目录需含 `th15.dat`、`thbgm.dat`；`EAGLER_FONT_ROOT` 指向含 `cp932.bin` 的目录。缺少 SDK 时按[发布工作流](../../../.github/workflows/launcher-deploy.yml)从 [emsdk 官方仓库](https://github.com/emscripten-core/emsdk)获取对应版本，在仓库外执行 `emsdk install 6.0.9` 和 `emsdk activate 6.0.9`，加载对应终端环境后核对 `emcc --version`。
 
 ```powershell
 bun --bun run --cwd launcher install:locked # 仅首次安装
