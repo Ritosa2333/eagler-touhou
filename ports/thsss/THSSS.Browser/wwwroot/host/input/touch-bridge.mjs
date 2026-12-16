@@ -10,7 +10,7 @@ function joystickMode(mode) {
 
 // Launcher touch-controls and direct-touch. Direct drag and free stick go
 // through shift (ApplyTouch); 8-way stick synthesizes arrow keys like th06.
-export function createTouchBridge({ keys, surface, options, shift, residual, now = () => performance.now() }) {
+export function createTouchBridge({ keys, surface, options, viewport = () => PLAYFIELD, shift, residual, now = () => performance.now() }) {
   const movement = createTouchMovement();
   const gestures = createMenuGestures();
   // Gesture edges stay down through the next presented frame (onBeforeFrame →
@@ -25,7 +25,9 @@ export function createTouchBridge({ keys, surface, options, shift, residual, now
   let stickX = 0;
   let stickY = 0;
   let primaryId = null;
-  let stepRatio = 1;
+  let stepSent = false;
+  let scaleX = 1;
+  let scaleY = 1;
 
   function settings() {
     return options() || {};
@@ -133,16 +135,28 @@ export function createTouchBridge({ keys, surface, options, shift, residual, now
       keys.setKey("ControlKey", false, "dialogue-skip");
       return;
     }
-    const x = Number(message.x);
-    const y = Number(message.y);
+    const rawX = Number(message.x);
+    const rawY = Number(message.y);
     const scene = reported();
     const current = scene || "play";
-    if (message.type === "down" && Number.isFinite(x) && Number.isFinite(y)) {
+    if (message.type === "down" && Number.isFinite(rawX) && Number.isFinite(rawY)) {
+      if (gestures.count() === 0) {
+        // Input is relative to the whole viewport. The 4:3 canvas fits inside it.
+        const { width, height } = viewport();
+        const fitX = width / PLAYFIELD.width;
+        const fitY = height / PLAYFIELD.height;
+        const fit = Math.min(fitX, fitY);
+        const hasBounds = fit > 0 && Number.isFinite(fitX) && Number.isFinite(fitY);
+        scaleX = hasBounds ? fitX / fit : 1;
+        scaleY = hasBounds ? fitY / fit : 1;
+      }
       if (primaryId == null) primaryId = message.id;
-      gestures.down(message.id, x, y, now());
+      gestures.down(message.id, rawX * scaleX, rawY * scaleY, now());
       syncSecondFinger();
       return;
     }
+    const x = rawX * scaleX;
+    const y = rawY * scaleY;
     if (message.type === "move" && Number.isFinite(x) && Number.isFinite(y)) {
       const step = gestures.move(message.id, x, y);
       if (step.primary && current === "play" && !joystickMode(settings().touchMovementMode)) {
@@ -203,18 +217,20 @@ export function createTouchBridge({ keys, surface, options, shift, residual, now
       return;
     }
     const unlimited = modeName === "touch-unlimited";
-    if (typeof residual === "function") {
-      const left = residual();
-      if (left && (left.x || left.y)) movement.credit(left.x, left.y, stepRatio);
-    }
     const before = movement.queued();
-    const ratio = focus ? PLAYFIELD.lowSpeed / PLAYFIELD.highSpeed : 1;
     const step = movement.drain({ focus, unlimited });
     if (step.shiftX === 0 && step.shiftY === 0) return;
     if (typeof shift !== "function") return;
-    stepRatio = ratio;
-    const ok = shift(step.shiftX, step.shiftY, unlimited);
-    if (ok === false) movement.restore(before.x, before.y);
+    stepSent = shift(step.shiftX, step.shiftY, unlimited) !== false;
+    if (!stepSent) movement.restore(before.x, before.y);
+  }
+
+  function finishStep() {
+    if (!stepSent) return;
+    stepSent = false;
+    // Clear the blocked axis before the next finger event adds fresh input.
+    const blocked = residual?.();
+    if (blocked) movement.discardBlocked(blocked.x, blocked.y);
   }
 
   function cancel() {
@@ -240,5 +256,5 @@ export function createTouchBridge({ keys, surface, options, shift, residual, now
     keys.setKey("ControlKey", false, "dialogue-skip");
   }
 
-  return { controls, direct, presented, cancel };
+  return { controls, direct, presented, finishStep, cancel };
 }

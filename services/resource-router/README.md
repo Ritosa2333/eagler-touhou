@@ -4,6 +4,8 @@
 
 路由器自动读取当前 Site Manifest 中的全部 Package Descriptor 和语言包，包含带版本名的描述文件。旧站点缺少 Site Manifest 时继续发现普通 `thxx.package.json`；现有 `packageGames`、`languageGames` 配置作为补充。
 
+作品编号支持字母与数字，例如 `th075`、`thsss` 和 `hsob`，不以东方数字编号筛选资源包。
+
 ## 运行
 
 ```sh
@@ -64,7 +66,7 @@ Package 中的 `assets/fonts/<文件>.ttc`、`.ttf` 和 `.otf` 属于站内静�
 
 NGINX 静态资源使用 `add_header ... always` 时，416 的错误处理可能再次追加响应头。浏览器会拒绝重复的 `Access-Control-Allow-Origin`。资源 server 可包含 [`nginx-range-errors.conf`](nginx-range-errors.conf)，通过独立错误 location 返回 416，并使用首轮已有的 CORS 和 Content-Range。验收检查合并后的实际响应头，重复的单值头也判为失败。
 
-`publication.py routes` 在权威站消费各节点通过 HTTPS 提供的验证回执，按当前内容身份匹配并输出兼容现有 `inventoryFile` 的库存。独立边缘源可设置 `supportOnly`，只核验和登记字体、语言包。权威站把生成的库存随现有发布同步流程送到路由实例。节点回执提供来源发布、配置身份、验证时间、缺失和失败路径；任一声明资源失败时，命令返回非零并保留上次成功库存。定时服务的失败状态用于告警。
+`publication.py routes` 在权威站消费各节点通过 HTTPS 提供的验证回执，按当前内容身份匹配并输出兼容现有 `inventoryFile` 的库存。独立边缘源启用 `supportOnly` 后，默认只登记字体和语言包。可用 `originalGames` 列出已开放下载的游戏编号，例如 `["th03"]`。仅对应游戏目录下的原版资源参与校验，`excludePrefixes` 仍然优先。权威站把生成的库存随现有发布同步流程送到路由实例。节点回执提供来源发布、配置身份、验证时间、缺失和失败路径；必需节点校验失败时，命令返回非零并保留上次成功库存。可选边缘源只有原版资源校验失败时，已验证的字体和语言包仍可用。定时服务的失败状态用于告警。
 
 没有节点回执的独立边缘源同样轮转检查公开协议，摘要缓存与协议健康分别记录。CORS、Range 或文件可用性变化会撤回可选节点，恢复后自动纳入候选；故障期间复用已经验证的摘要。默认每轮检查两个已知资源，25 个资源在 13 轮内覆盖。
 

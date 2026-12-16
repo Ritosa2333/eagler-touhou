@@ -50,6 +50,20 @@ after(async () => {if(abortAnyDescriptor)Object.defineProperty(AbortSignal,'any'
 const t = (key, params) => api.translate('zh-CN', key, params);
 const flush = async () => {for (let index = 0; index < 30; index++) await Promise.resolve();};
 
+test('th03 normal, multiplayer and replay use the personal flashing preference', () => {
+  for (const productId of ['th03', 'th03mp']) {
+    const {snapshot} = settingsFixture({productId});
+    for (const value of [true, false]) {
+      const settings = {...snapshot, options: {...snapshot.options, th03ReducedFlash: value}};
+      for (const multiplayer of productId === 'th03mp' ? [{kind: 'replay'}] : [undefined]) {
+        assert.equal(api.gameRuntimeOptions({productId, settings, multiplayer}, 'ja', 'none', null).th03ReducedFlash, value);
+      }
+    }
+  }
+  const {snapshot} = settingsFixture({productId: 'th075'});
+  assert.equal(api.gameRuntimeOptions({productId: 'th075', settings: snapshot}, 'ja', 'none', null).th03ReducedFlash, undefined);
+});
+
 test('TH03 sends the launcher language for local multiplayer pause labels, separate from the game language', () => {
   const {snapshot} = settingsFixture({productId:'th03mp'});
   for (const uiLocale of ['zh-CN','en','ja']) {
@@ -59,6 +73,14 @@ test('TH03 sends the launcher language for local multiplayer pause labels, separ
   }
   const solo = settingsFixture({productId:'th03'}).snapshot;
   assert.equal(api.gameRuntimeOptions({productId:'th03',settings:solo},'ja','none',null).th03PauseLocale,undefined);
+});
+
+test('TH03 follows the effective soundtrack when the requested album is not ready', () => {
+  const productId = 'th03';
+  const {snapshot:settings} = settingsFixture({productId,music:'ogg-akyu'});
+  assert.equal(settings.musicPreference,'ogg-akyu');
+  assert.equal(api.gameRuntimeOptions({productId,settings},'ja','ogg-stream',null).musicSource,'original');
+  assert.equal(api.gameRuntimeOptions({productId,settings},'ja','ogg-akyu',null).musicSource,'akyu');
 });
 
 test('TH05 uses one runtime for vanilla/thprac and carries the album and language selection', () => {
@@ -415,17 +437,26 @@ test('TH05 album acquisition includes its declared soundtrack files', async () =
 
 
 
-for(const game of ['th01','th02','th03','th04']) test(`${game} original mode never attaches cached album or downloads it in background`,async()=>{
+test('TH02 loads both runtime fonts even in Japanese so in-game language changes work',async()=>{
+ for(const language of ['ja','lang_en','lang_zh-hans','lang_zh-hant']){
+  const resources=await api.sharedResources({game:'th02',generation:null,host:host(),language,thprac:false,baseUrl,translate:t});
+  assert.deepEqual(resources.map(resource=>resource.path),['/msgothic.ttc','/unifont.otf']);
+ }
+});
+
+for(const game of ['th01','th02','th03','th04']) test(`${game} original mode mounts cached tracks only when the game can switch to Akyu`,async()=>{
   const current=generation({ogg:['track-1','track-2','track-3','track-4']});
   current.game=current.descriptor.game=game;current.descriptor.runtimeRequirement.target=game;
   if(game==='th03')current.descriptor.runtimeRequirement.dataLayout='sha256-03621c9e4f8978c2763875c137938265dc3bc93b2457d6274028af95e72a7d3e';
+  if(game==='th02')current.descriptor.runtimeRequirement.dataLayout=api.PRODUCT_GAMES.th02.dataLayout;
   current.descriptor.files['game-data'].target=`/${game}.data`;
   const f=acquisitionFixture({current,testBuild:true}),r=runtimeFixture();
   const state=settingsFixture({productId:game,music:'ogg-stream'});
   const prepared=await api.prepareGame(gameInput(f,state,{productId:game,runtime:r.service}));
-  assert.equal(prepared.plan.localOgg,undefined);
+  const album=game==='th03'?['track-1','track-2','track-3','track-4']:undefined;
+  assert.deepEqual(prepared.plan.localOgg?.fileIds,album);
   assert.equal(prepared.plan.configure.options.musicSource,'original');
-  assert.equal(r.outbound.filter(m=>m.command==='resources').flatMap(m=>m.resources).filter(x=>x.path.includes('track-')).length,0);
+  assert.equal(r.outbound.filter(m=>m.command==='resources').flatMap(m=>m.resources).filter(x=>x.path.includes('track-')).length,album?.length??0);
   assert.equal(f.calls.some(call=>call.startsWith('install')),false);
 });
 
@@ -447,7 +478,7 @@ test('background update follows the generation committed during ready preparatio
 for (const game of ['th01','th02','th03','th04']) test(`${game} album files are acquired only when selected`,async()=>{
   const declared=host().games.th06;
   const development=api.validateSiteManifest({...host(),profile:'web-development',shared:{...host().shared,testBuild:true},games:{[game]:{
-    ...declared,runtime:api.PRODUCT_GAMES[game].runtime,gameData:{...declared.gameData,path:`${game}.data`,source:`development/${game}.data`,...(game==='th03'?{layout:'sha256-03621c9e4f8978c2763875c137938265dc3bc93b2457d6274028af95e72a7d3e'}:{})},
+    ...declared,runtime:api.PRODUCT_GAMES[game].runtime,gameData:{...declared.gameData,path:`${game}.data`,source:`development/${game}.data`,...(['th02','th03'].includes(game)?{layout:api.PRODUCT_GAMES[game].dataLayout}:{})},
     music:{midi:{files:[],supported:false},ogg:{base:'music/',mount:'/bgm/akyu',files:['01.ogg'],sizes:[bytes.length],sha256:[hash],version:`sha256-${hash}`}}
   }}});
   for(const music of ['ogg-stream','none','ogg-akyu']){
@@ -459,7 +490,8 @@ for (const game of ['th01','th02','th03','th04']) test(`${game} album files are 
         installAcquired:async options=>{for(const id of options.desiredFileIds)await options.acquire(id,options.descriptor.files[id]);
           current={id:'dev',game,descriptor:options.descriptor,files:Object.fromEntries(options.desiredFileIds.map(id=>[id,ref(id)]))};return {generation:current};}}});
     await acquisition.acquire({productId:game,music,language:'ja'});
-    assert.deepEqual(downloaded,music==='ogg-akyu'?[`/deploy/development/${game}.data`,'/deploy/music/01.ogg']:[`/deploy/development/${game}.data`]);
+    const eagerAlbum=music==='ogg-akyu'&&!api.PRODUCT_GAMES[game].musicRuntime.onDemandOgg;
+    assert.deepEqual(downloaded,eagerAlbum?[`/deploy/development/${game}.data`,'/deploy/music/01.ogg']:[`/deploy/development/${game}.data`]);
     const opts=api.gameRuntimeOptions({productId:game,settings:settingsFixture({productId:game,music}).snapshot},'ja',music,null);
     assert.equal(opts.musicSource,music==='ogg-akyu'?'akyu':'original');
   }

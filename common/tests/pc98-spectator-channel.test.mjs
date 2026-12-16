@@ -9,7 +9,7 @@ test('paused PC98 playback queues the next match and resumes after the exact old
   class Socket{constructor(){socket=this;}close(){}}
   const options={netplayUrl:'ws://localhost/?room=test&run=1',netplaySpectatorId:'viewer',netplayPlayerCount:2};
   const channel=createPc98SpectatorChannel(options,e=>{error=e;},Socket);
-  const viewer=createLocalSpectator({game:'03',options,channelFactory:()=>channel,validateHeader(){},validateRow(){},stable:JSON.stringify,
+  const viewer=createLocalSpectator({game:'03',options,joinLive:false,channelFactory:()=>channel,validateHeader(){},validateRow(){},stable:JSON.stringify,
     createReplica:async(header,{onFrame})=>{created.push(header.match);let frame=0;return {get frame(){return frame;},stop(){},
       async advance(row){played.push([header.match,row.value]);frame++;},async present(){onFrame();}};},onError:e=>{error=e;}});
   const send=(kind,first=0,count=0,body=new Uint8Array())=>{
@@ -73,4 +73,22 @@ test('a completed history accepts the relay bootstrap marker',async()=>{
   socket.onclose({reason:'completed'});
   await new Promise(resolve=>setTimeout(resolve,20));
   assert.equal(error,undefined);assert.equal(channel.ready,true);channel.close();
+});
+
+test('selection is a latest-only snapshot, cleared when the battle opens',async()=>{
+  let socket;
+  class Socket{constructor(){socket=this;}close(){}}
+  const channel=createPc98SpectatorChannel({netplayUrl:'ws://localhost/?room=test&run=1',netplaySpectatorId:'viewer'},assert.fail,Socket);
+  const send=message=>socket.onmessage({data:JSON.stringify(message)});
+  try{
+    send({type:'pc98-selection',state:0x10});
+    send({type:'pc98-selection',state:0x17});
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(channel.selection,0x17);
+    assert.equal(channel.ready,false);
+    assert.equal(channel.pendingSessions,0);
+    send({type:'spectator-session',match:true,generation:0,session:'0000000000000001'});
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(channel.selection,undefined);
+  }finally{channel.close();}
 });

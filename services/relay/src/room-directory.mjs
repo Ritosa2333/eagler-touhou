@@ -24,7 +24,7 @@ export function createRoomDirectory({
   maybeDelete,
   releaseTransports,
   idleHideMs = 5 * 60_000,
-  idleCloseMs = 30 * 60_000,
+  idleCloseMs = 120 * 60_000,
 }) {
   const members = new Map(),
     clients = new Map(),
@@ -89,7 +89,7 @@ export function createRoomDirectory({
       disableCheatMovement: room.lobby.disableCheatMovement === true,
       ...(match[1] === 'th09mp' && room.lobby.unrated ? {unrated: true} : {}),
       challengeMode: room.lobby.challengeMode === true,
-      ...(match[1]==='th02mp'?{disableFocus:room.lobby.disableFocus===true}:{}),
+      ...(match[1]==='th02mp'?{disableFocus:room.lobby.disableFocus===true,rapidFire:room.lobby.rapidFire!==false}:{}),
       ...(match[1]==='th01mp'?{ballCount:room.lobby.ballCount??2}:{}),
       prankMode: room.lobby.prankMode === true,
       spectators,
@@ -131,7 +131,7 @@ export function createRoomDirectory({
       // A full/playing room has no player seat to join. This separate
       // capability admits observers only through the normal room authority.
       spectatable:
-        (match[1] === 'th09mp' || match[1] === 'th19mp' || !!run?.th075Spectator || !!run?.spectatorStages || !!run?.spectatorPc98) &&
+        (match[1] === 'th09mp' || match[1] === 'th19mp' || !!run?.th075Spectator || !!run?.spectatorStages || !!run?.spectatorPc98 || !!run?.spectatorSelection) &&
         room.lobby.phase === 'running' &&
         run?.spectatorTimeline === true &&
         run.spectatorAdmissionOpen &&

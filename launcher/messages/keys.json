@@ -1,4 +1,5 @@
 {
+  "settings.reduceFlash": {"id":"settings_reduceFlash","params":[]},
   "account.closeAccount": {"id": "account_closeAccount", "params": []},
   "account.closeConsequences": {"id": "account_closeConsequences", "params": []},
   "account.closed": {"id": "account_closed", "params": []},
@@ -10939,6 +10940,14 @@
   },
   "room.th02SpecialFocus": {
     "id": "room_th02SpecialFocus",
+    "params": []
+  },
+  "room.th02RapidFire": {
+    "id": "room_th02RapidFire",
+    "params": []
+  },
+  "room.th02NoRapidFire": {
+    "id": "room_th02NoRapidFire",
     "params": []
   },
   "account.verification": {

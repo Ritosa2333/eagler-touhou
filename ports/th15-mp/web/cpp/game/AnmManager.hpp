@@ -24,6 +24,7 @@ public:
     AnmEnvironment& scene_environment()noexcept{return environment;}
     void set_paused(bool paused)noexcept{environment.paused=paused;}
     bool load(i32 id,const u8*,u32 size);
+    bool load(i32 id,AnmResource&&);
     void unload(i32 id);void collect_resources();
     u32 resource_count()const noexcept{return banks.size();}
     u32 retired_resource_count()const noexcept{return retired_banks.size();}

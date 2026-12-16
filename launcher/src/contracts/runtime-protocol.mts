@@ -31,6 +31,7 @@ export const RUNTIME_PROTOCOL_OPTIONAL_COMMANDS = Object.freeze([
   "network-cancel",
   "spectator-room-state",
   "spectator-playback",
+  "display-options",
 ] as const);
 
 export const RUNTIME_PROTOCOL_EVENTS = Object.freeze([
@@ -91,8 +92,8 @@ export interface Th05MultiplayerDisplay {
 }
 export interface RuntimeConfigureOptions {
   th05MultiplayerDisplay?: Readonly<Th05MultiplayerDisplay>;
-  th02RapidFire?: boolean;
   th03RapidFire?: boolean;
+  th03ReducedFlash?: boolean;
   th03PauseLocale?: string;
   renderScale?: 1 | 2;
   thpracEnabled?: boolean;
@@ -165,7 +166,6 @@ export const RUNTIME_CONFIGURE_OPTION_BEHAVIOR = Object.freeze({
   th05MultiplayerDisplay: Object.freeze({requirement: "optional", capability: "multiplayer", when: "TH05 multiplayer local presentation"}),
   renderScale: Object.freeze({requirement: "optional", capability: "render-resolution", productDeclaration: "renderScales", when: "product declares renderScales or TH075 multiplayer selects native resolution"}),
   netplayAllowWebsocketFallback: Object.freeze({requirement: "optional", capability: "multiplayer", when: "server explicitly enables legacy WebSocket gameplay fallback"}),
-  th02RapidFire: Object.freeze({ requirement: "optional", capability: "rapid-fire", when: "TH02" }),
   thpracEnabled: Object.freeze({ requirement: "optional", capability: "thprac", when: "product declares thprac" }),
   limitPresentationTo60: Object.freeze({ requirement: "required", capability: "presentation-cadence" }),
   touchEnabled: Object.freeze({ requirement: "required", capability: "touch-controls" }),
@@ -198,6 +198,7 @@ export const RUNTIME_CONFIGURE_OPTION_BEHAVIOR = Object.freeze({
   netplayBallCount: Object.freeze({requirement:"profile-required",capability:"multiplayer",when:"TH01 multiplayer ball count"}),
   netplayShowHitboxes: Object.freeze({requirement:"profile-required",capability:"multiplayer",when:"TH03 multiplayer room display rule"}),
   th03RapidFire: Object.freeze({requirement:"optional",capability:"rapid-fire",when:"TH03 multiplayer"}),
+  th03ReducedFlash: Object.freeze({requirement:"optional",capability:"reduced-flash",when:"th03 local presentation"}),
   th03PauseLocale: Object.freeze({requirement:"optional",capability:"multiplayer",when:"TH03 multiplayer local pause-menu language"}),
   netplayDisableFocus: Object.freeze({requirement:"profile-required",capability:"multiplayer",when:"TH02 multiplayer room rule; fixed before HELLO"}),
   netplayTh19Rules: Object.freeze({requirement:"profile-required",capability:"multiplayer",when:"TH19 only; nine native rule and card-selection indices; immutable after start"}),
@@ -281,6 +282,7 @@ export const RUNTIME_PROTOCOL_COMMAND_BEHAVIOR = Object.freeze({
   "network-cancel": Object.freeze({ phase: "live", response: "optional", requirement: "conditional", when: "TH09 game-title multiplayer dialog is dismissed" }),
   "spectator-room-state": Object.freeze({ phase: "live", response: "optional", requirement: "conditional", games: ['th09'] as const, when: "TH09 spectator retires a completed room session" }),
   "spectator-playback": Object.freeze({ phase: "live", response: "required", requirement: "conditional", when: "receive-only cooperative Runtime reports spectatorPlayback version 1" }),
+  "display-options": Object.freeze({phase:"ready",response:"required",requirement:"conditional",games:['th03'] as const,when:"local presentation options, including spectators; never gameplay input"}),
 } satisfies Readonly<Record<RuntimeProtocolCommand, Readonly<{
   phase: RuntimeCommandPhase;
   response: RuntimeCommandResponseMode;
@@ -322,6 +324,7 @@ export const RUNTIME_PROTOCOL_EVENT_BEHAVIOR = Object.freeze({
 }>>>);
 
 export interface RuntimeCommandPayloads {
+  "display-options": {reducedFlash:boolean};
   configure: {
     music: "ogg" | "midi" | "none";
     language?: string;

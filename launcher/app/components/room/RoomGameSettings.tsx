@@ -3,6 +3,7 @@ import {FieldHelp} from '../../ui/field-help';
 import {TH128_FREEZE_MOTIVATION_MULTIPLIERS,validTh128FreezeMotivationMultiplier} from '../../../src/launcher/th128-freeze-motivation.mts';
 import {defaultTh15ChapterThreshold} from "../../../src/launcher/th15-chapter-reward.mts";
 import {TH05_INITIAL_STOCK} from '../../../src/launcher/th05-initial-stock.mts';
+import {defaultPc98Bombs} from '../../../src/launcher/pc98-initial-stock.mts';
 import type {RoomOwnerSnapshot, MultiplayerRoomService} from '../../services/multiplayer-room';
 import {useLocale} from '../../i18n';
 import {RoomChoiceGroup} from './RoomChoiceGroup';
@@ -54,7 +55,7 @@ export function RoomGameSettings({state, service, hidden}: {state: RoomOwnerSnap
       {state.product === 'th01mp' && <SettingsSelect id="mpTh01BallCount" label={t('room.th01BallCount')} value={room.ballCount ?? 2} disabled={disabled} onChange={event=>service.setRoomSettings({ballCount:Number(event.target.value)})}>{[1,2,3,4,6,8,9].map(value=><option key={value} value={value}>{value}</option>)}</SettingsSelect>}
       {(state.product === 'th02mp' || state.product === 'th04mp') && <fieldset className="room-basic-fields">
         <SettingsSelect id="mpPc98InitialSpares" label={t('room.th05InitialSpares')} value={room.initialSpares ?? 2} disabled={disabled || !!room.challengeMode} onChange={event=>service.setRoomSettings({initialSpares:Number(event.target.value)})}>{[0,1,2,3,4,5].map(value=><option key={value} value={value}>{value}</option>)}</SettingsSelect>
-        <SettingsSelect id="mpPc98InitialBombs" label={t('room.th05InitialBombs')} value={room.initialBombs ?? 2} disabled={disabled || !!room.challengeMode} onChange={event=>service.setRoomSettings({initialBombs:Number(event.target.value)})}>{[0,1,2].map(value=><option key={value} value={value}>{value}</option>)}</SettingsSelect>
+        <SettingsSelect id="mpPc98InitialBombs" label={t('room.th05InitialBombs')} value={room.initialBombs ?? defaultPc98Bombs(state.product,room.difficulty)} disabled={disabled || !!room.challengeMode} onChange={event=>service.setRoomSettings({initialBombs:Number(event.target.value)})}>{[0,1,2].map(value=><option key={value} value={value}>{value}</option>)}</SettingsSelect>
       </fieldset>}
       {state.product === 'th19mp' && <Th19VersusSettings rules={room.th19Rules} disabled={disabled} onChange={th19Rules=>service.setRoomSettings({th19Rules})}/>}
       {state.product === 'th05mp' &&
@@ -129,6 +130,7 @@ export function RoomGameSettings({state, service, hidden}: {state: RoomOwnerSnap
       {state.product === 'th03mp' && <div className="room-rule-field"><div><strong>{t('settings.alwaysHitbox')}</strong></div><OptionSwitch id="mpTh03ShowHitboxes" label={t('settings.alwaysHitbox')} checked={room.showHitboxes === true} disabled={disabled} onChange={()=>service.setRoomSettings({showHitboxes:room.showHitboxes !== true})}/></div>}
       {state.product === 'th03mp' && <div className="room-rule-field"><div><strong>{t('room.th03SpecialFocus')}</strong></div><OptionSwitch id="mpTh03DisableFocus" label={t('room.th03SpecialFocus')} checked={room.disableFocus === false} disabled={disabled} onChange={()=>service.setRoomSettings({disableFocus:room.disableFocus === false})}/></div>}
       {state.product === 'th02mp' && <div className="room-rule-field"><div><strong>{t('room.th02DisableFocus')}</strong></div><OptionSwitch id="mpTh02DisableFocus" label={t('room.th02DisableFocus')} checked={room.disableFocus === true} disabled={disabled} onChange={()=>service.setRoomSettings({disableFocus:room.disableFocus !== true})}/></div>}
+      {state.product === 'th02mp' && <div className="room-rule-field"><div><strong>{t('room.th02RapidFire')}</strong></div><OptionSwitch id="mpTh02RapidFire" label={t('room.th02RapidFire')} checked={room.rapidFire !== false} disabled={disabled} onChange={()=>service.setRoomSettings({rapidFire:room.rapidFire === false})}/></div>}
       {state.product === 'th128mp' && room.freezeMotivationMultiplier !== undefined &&
         <div className="room-rule-field">
           <div className="flex items-center gap-1">

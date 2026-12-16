@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
+import test from 'node:test';
 import {createRoomDirectory} from '../src/room-directory.mjs';
 
 class Socket extends EventEmitter {
@@ -38,3 +39,23 @@ try{
   assert.ok(!member.rooms.some(r=>r.code==='1111'));
   console.log('PASS empty directory rows, retained Runtime, reconnecting seats, spectator replay, reseating and membership recovery');
 }finally{directory.close();}
+
+test('idle lobbies expire after 120 minutes while active games stay connected', t => {
+  t.mock.timers.enable({apis:['Date','setInterval','setTimeout']});
+  const idle=room(), playing=room();
+  const host=new Socket(), player=new Socket();
+  const close=t.mock.method(host,'close');
+  idle.lobbyClients.set('host',host);
+  playing.lobbyClients.set('player',player);
+  playing.clients.set(0,new Socket());
+  const rooms=new Map([['th10mp-1111',idle],['th10mp-2222',playing]]);
+  const directory=createRoomDirectory({rooms,maybeDelete:id=>rooms.delete(id)});
+  t.after(()=>directory.close());
+
+  t.mock.timers.tick(120 * 60_000);
+  assert.equal(host.readyState,1);
+  t.mock.timers.tick(30_000);
+  assert.deepEqual(close.mock.calls[0].arguments,[4004,'inactive room']);
+  assert.equal(rooms.has('th10mp-1111'),false);
+  assert.equal(player.readyState,1);
+});

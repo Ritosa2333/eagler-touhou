@@ -5,11 +5,11 @@ import {defaultGamepadProfile,gamepadActions,type GamepadMappingModel,type Gamep
 import {useLocale} from '../../i18n';
 import {MainSelect} from '../launcher/MainSelect';
 import {Slider} from '../../ui/slider';
-import {InputBindingsTable,type InputAction} from './InputBindingsTable';
+import {InputBindingsTable,th03Actions,type InputAction} from './InputBindingsTable';
 import {localInputActions} from '../../../src/launcher/th09-local-input.mts';
 import {useInputCapture} from './input-capture';
 const fightingActions: readonly InputAction[] = ['up','down','left','right','shoot','bomb','action','focus','pause'];
-export function GamepadSettings({model,active=true,assignment,th19=false,th075=false}:{model:GamepadMappingModel;active?:boolean;th19?:boolean;th075?:boolean;assignment?:{key:string;onChange(key:string):void}}) {
+export function GamepadSettings({model,active=true,assignment,th03=false,th19=false,th075=false}:{model:GamepadMappingModel;active?:boolean;th03?:boolean;th19?:boolean;th075?:boolean;assignment?:{key:string;onChange(key:string):void}}) {
   const state=useSyncExternalStore(model.subscribe,model.getSnapshot,model.getSnapshot),{t}=useLocale();
   useInputCapture(active&&state.learning!==null,()=>model.cancelLearning());
   useEffect(()=>{if(!active)return;model.refresh();const timer=setInterval(()=>model.refresh(),50);return()=>{clearInterval(timer);model.cancelLearning();};},[active,model]);
@@ -26,8 +26,8 @@ export function GamepadSettings({model,active=true,assignment,th19=false,th075=f
     {device&&<>
       {!device.standard&&<p className="input-config-hint">{t('input.text.this_controller_has_no_standard_layout_set_each_action')}</p>}
       <InputBindingsTable bindings={bindings} learning={state.learning}
-        actions={th075?fightingActions:th19?['up','down','left','right','shoot','action','bomb','focus','pause','confirm','skip']:assignment?localInputActions:undefined}
-        names={th075?{shoot:`A · ${t('touch.fighting.light')}`,bomb:`B · ${t('touch.fighting.heavy')}`,action:`C · ${t('touch.fighting.projectile')}`,focus:`D · ${t('touch.fighting.dash')}`}:th19?{action:t('th19.charge')}:assignment?{bomb:t('input.action.quick'),focus:t('input.action.charge')}:undefined}
+        actions={th03?th03Actions:th075?fightingActions:th19?['up','down','left','right','shoot','action','bomb','focus','pause','confirm','skip']:assignment?localInputActions:undefined}
+        names={th03?{focus:t('th19.charge'),action:t('input.action.focus')}:th075?{shoot:`A · ${t('touch.fighting.light')}`,bomb:`B · ${t('touch.fighting.heavy')}`,action:`C · ${t('touch.fighting.projectile')}`,focus:`D · ${t('touch.fighting.dash')}`}:th19?{action:t('th19.charge')}:assignment?{bomb:t('input.action.quick'),focus:t('input.action.charge')}:undefined}
         resetLabel={t('input.text.clear_binding')} isActive={action=>!!((state.deviceActive[key]??0)&(1<<gamepadActions.indexOf(action)))}
         onBind={action=>state.learning===action?model.cancelLearning():model.learn(key,action)} onReset={action=>{model.cancelLearning();model.bind(key,action,[]);}}/>
       <div className="input-axis-threshold"><span>{t('input.text.stick_trigger_threshold')}</span><output>{Math.round(profile.threshold*100)}%</output><Slider aria-label={t('input.text.stick_trigger_threshold')} aria-valuetext={`${Math.round(profile.threshold*100)}%`} min={10} max={90} step={1} value={Math.round(profile.threshold*100)} onValueChange={value=>model.setThreshold(key,value/100)}/></div>

@@ -57,10 +57,16 @@ await writeFile(join(root,'th02-pr201.package.json'),JSON.stringify({files:{data
 const discoveredData='/games/th01/pr201/new.data';
 const discoveredFile={source:discoveredData.slice(1),sha256:'f'.repeat(64),bytes:121};
 await writeFile(join(root,'th01-pr201.package.json'),JSON.stringify({files:{data:discoveredFile}}));
+const alphabeticFiles = Object.fromEntries(['thsss','hsob'].map(game => [game,
+ {source:`games/${game}/${game}.dat`,sha256:'7'.repeat(64),bytes:99}]));
+await writeFile(join(root,'thsss-live.package.json'),JSON.stringify({files:{data:alphabeticFiles.thsss}}));
+await writeFile(join(root,'hsob.package.json'),JSON.stringify({files:{data:alphabeticFiles.hsob}}));
 await writeFile(join(root,'site-manifest.json'),JSON.stringify({games:{th14:{languages:[{pack}]},
+  thsss:{package:{descriptor:'thsss-live.package.json'}},
   th01:{package:{descriptor:'th01-pr201.package.json'}},
   th02:{package:{descriptor:'th02-pr201.package.json'}}}}));
-const matching={...inventory,[manifestLanguage]:pack,[versionedData]:versionedFile,[discoveredData]:discoveredFile,'/language/th075/en.zip':{sha256:'c'.repeat(64),bytes:4}};
+const matching={...inventory,...Object.fromEntries(Object.values(alphabeticFiles).map(file=>['/'+file.source,file])),
+ [manifestLanguage]:pack,[versionedData]:versionedFile,[discoveredData]:discoveredFile,'/language/th075/en.zip':{sha256:'c'.repeat(64),bytes:4}};
 await writeFile(otherInventory,JSON.stringify(matching));
 await writeFile(inventoryFile,JSON.stringify(matching));
 const siteFont='assets/fonts/ume-gothic-46b4748d44e90388.ttc';
@@ -83,6 +89,11 @@ try {
  const discovered=await request('/_eagler/resource-routes?path='+encodeURIComponent(discoveredData));
  assert.equal(discovered.status,200,'active versioned packages are discovered without a per-game configuration entry');
  assert.equal(JSON.parse(discovered.body).sources.length,2);
+ for(const file of Object.values(alphabeticFiles)) {
+  const response=await request('/_eagler/resource-routes?path='+encodeURIComponent('/'+file.source));
+  assert.equal(response.status,200,'alphabetic game IDs work in both active and legacy package discovery');
+  assert.equal(JSON.parse(response.body).sources.length,2);
+ }
  assert.equal((await request('/_eagler/resource-routes?path='+encodeURIComponent('/'+siteFont))).status,404,
   'the static site owns its font instead of the download router');
  const routes=await request('/_eagler/resource-routes?path='+encodeURIComponent('/games/th06/th06.data?v=abc'));assert.equal(routes.status,200);

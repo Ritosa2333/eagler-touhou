@@ -525,6 +525,70 @@ function roomState(clientId, overrides = {}) {
     ...overrides,
   };
 }
+test('TH02 Extra starts with one Bomb and follows difficulty until the host changes stock',async()=>{
+  const f=roomFixture();
+  try{
+    const invite=owner.encodeRoomInvite({g:'th02mp',r:'1234',f:true,a:'create',d:4});
+    f.service.restoreInvite('https://launcher.invalid/?j='+invite,'th02mp');
+    await flush();
+    const socket=f.sockets[0],id=f.identity.lobbyClientId('th02mp');
+    socket.open();
+    const bombs=()=>socket.sent.findLast(m=>m.type==='settings').initialBombs;
+    assert.equal(bombs(),1);
+    const sync=(difficulty,initialBombs)=>socket.message({type:'state',room:roomState(id,{difficulty,initialBombs,initialSpares:2,predictionLimit:6})});
+    sync(4,1);
+    f.service.setRoomSettings({difficulty:1});
+    assert.equal(bombs(),2);
+    sync(1,2);
+    f.service.setRoomSettings({difficulty:4});
+    assert.equal(bombs(),1);
+    sync(4,1);
+    f.service.setRoomSettings({initialBombs:2});
+    assert.equal(bombs(),2);
+    sync(4,2);
+    f.service.setRoomSettings({rapidFire:false});
+    assert.equal(bombs(),2);
+    sync(4,0);
+    f.service.setRoomSettings({difficulty:1});
+    assert.equal(bombs(),0);
+  }finally{f.service.dispose();}
+});
+
+test('th02 synchronizes the six-frame room cap and starts in the selected mode', async () => {
+  for (const mode of [0, 1]) {
+    const f = roomFixture();
+    try {
+      if (mode === 0) f.service.enterRoom('th02mp', '1234', true);
+      else assert.equal(f.service.restoreInvite('https://launcher.invalid/?j=' + fOwnerInvite('th02mp'), 'th02mp'), true);
+      await flush();
+      assert.equal(f.service.getSnapshot().rollbackEnabled, true);
+      const socket = f.sockets[0], id = f.identity.lobbyClientId('th02mp');
+      socket.open();
+      const state = roomState(id, {
+        predictionLimit: 6, adonisMode: mode, timingChoice: 'auto',
+        seats: [{clientId: id, name: 'A', loadout: 0, ready: true}, {clientId: 'guest12345', name: 'B', loadout: 1, ready: true}],
+      });
+      socket.message({type: 'state', room: state});
+      const {room, rollbackEnabled} = f.service.getSnapshot();
+      assert.equal(room.synced, true);
+      assert.equal(room.rapidFire, true);
+      assert.equal(rollbackEnabled, mode === 0);
+      f.service.start();
+      const start = socket.sent.findLast(m => m.type === 'start');
+      assert.equal(start.adonisMode, mode);
+      assert.equal(start.predictionLimit, 6);
+      if (mode === 0) assert.equal(start.inputDelay, 0);
+      socket.message({type: 'start', serial: 1, room: {...state, phase: 'starting', startSerial: 1}});
+      await flush();
+      const options = f.events.findLast(([kind]) => kind === 'launch')[1].runtimeOptions;
+      assert.equal(options.netplayAdonisMode, mode);
+      assert.equal(options.netplayPredictionLimit, 6);
+      if (mode === 0) assert.equal(options.netplayInputDelay, 0);
+    } finally {
+      f.service.dispose();
+    }
+  }
+});
 async function joinedRoom(extra = {}) {
   const fixture = roomFixture(extra);
   fixture.service.enterRoom('th06mp', '1234', true);

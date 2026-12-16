@@ -1,6 +1,31 @@
 import { PRODUCT_CONTENT } from "./content-definition.mjs";
 import { HOST_PROTOCOL, PRODUCT_GAMES } from "./contracts/product-catalog.mjs";
 
+// The original external th16 package was published with Japanese only.
+// Never replace a later package or widen a self-host's language selection.
+export function publishedTh16Languages(host, baseReleaseId) {
+  const game = host.games.th16;
+  if (host.shared.resourceMode !== "external" || game?.package?.revision !== "673939f668c30d7e" ||
+      game.package.descriptor !== "th16.package.json" || game.languages?.length ||
+      game.languageOptions?.length !== 1 || game.languageOptions[0].id !== "ja" ||
+      ![
+        "sha256-39244c220d1d93428fc4adcc3a6b48a22242a8b18570671244e89de254b9674d",
+        "sha256-5ef8b4626dca967cff294417351f8ab8dceefa566b30b042b53104b7dd536da3",
+      ].includes(baseReleaseId)) return [];
+
+  return [
+    {id: "lang_en", title: "English", bytes: 12387763, files: 122,
+      sha256: "271258e12efc8335aa10232f2b6eda80f59afa2cea44857ec5d75d6cee227952"},
+    {id: "lang_zh-hans", title: "中文（简体）", bytes: 11496063, files: 115,
+      sha256: "1932184f03df97d29001b2f9e1dd54747c4b72c185f0d4976e4d7d2ac7916dee"},
+  ].map(({id, title, bytes, files, sha256}) => ({
+    id, title, pack: {
+      url: `games/th16/language/${id}-${sha256.slice(0, 16)}.zip`,
+      bytes, sha256, files, runtimeVersion: "independent",
+    },
+  }));
+}
+
 export function addPublishedTh128Languages(host, packs = host.games.th128?.th128LanguagePacks) {
   const game = host.games.th128;
   if (!game || host.shared.resourceMode !== "external") {

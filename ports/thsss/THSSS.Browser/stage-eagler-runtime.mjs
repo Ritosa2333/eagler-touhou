@@ -16,9 +16,9 @@ import { fileURLToPath } from "node:url";
 
 const browser = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(browser, "..");
-const publish = resolve(browser, "bin/Release/net10.0/browser-wasm/publish");
+const publish = resolve(process.env.THSSS_PUBLISH_DIR || resolve(browser, "bin/Release/net10.0/browser-wasm/publish"));
 const wwwroot = resolve(browser, "wwwroot");
-const output = resolve(repo, "build-eagler");
+const output = resolve(process.env.EAGLER_RUNTIME_OUTPUT || resolve(repo, "build-eagler"));
 // Pre-converted Launcher card (README/card-artwork.png → README/thsss-card.webp).
 const cardArtwork = resolve(repo, "README", "thsss-card.webp");
 const cardName = "thsss-card.webp";

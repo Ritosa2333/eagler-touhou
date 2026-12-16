@@ -7,6 +7,7 @@ import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '../../ui/
 import { Slider } from '../../ui/slider';
 import { PlayerExitIcon, PlayerSettingsIcon } from '../player/utility-icons';
 import { OptionRow } from './OptionRow';
+import { OptionSwitch } from './TouchSettingsFields';
 import './game-audio-controls.css';
 
 export function GameAudioFields({ model }: { model: GameSettingsModel }) {
@@ -54,6 +55,7 @@ export function GameSettingsPopover({ model, preferences, exit }: {
   exit?: { label: string; onSelect(): void };
 }) {
   const { t } = useLocale();
+  const state = useSyncExternalStore(model.subscribe, model.getSnapshot, model.getSnapshot);
   const label = t('settings.title');
   return <Popover>
     <PopoverTrigger asChild>
@@ -61,6 +63,10 @@ export function GameSettingsPopover({ model, preferences, exit }: {
         className="game-settings-toggle" aria-label={label} title={label}><PlayerSettingsIcon /></Button>
     </PopoverTrigger>
     <PopoverContent align="end" aria-label={label} className="game-settings-popover">
+      {state?.gameId === 'th03' && <OptionRow className="item" label={t('settings.reduceFlash')} control={
+        <OptionSwitch id="playerReducedFlashToggle" label={t('settings.reduceFlash')} checked={state.options.th03ReducedFlash}
+          onChange={() => model.setOption('th03ReducedFlash', !state.options.th03ReducedFlash)}/>
+      }/>}
       <GameAudioFields model={model} />
       {preferences && <QuickChatVolumeField preferences={preferences}/>}
       {exit && <div className="game-settings-actions">

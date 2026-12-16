@@ -5,7 +5,7 @@ from hashlib import md5
 from io import BytesIO
 from pathlib import Path
 from urllib.parse import quote
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 from PIL import Image
 
@@ -49,15 +49,17 @@ def portrait_url(name, work):
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--sources", type=Path, help="Use local th03-0.png, th075-0.png, ... instead of downloading originals.")
+    parser.add_argument("--output", type=Path, default=LAUNCHER / "private-assets")
     args = parser.parse_args()
     for game, (work, portraits) in PORTRAITS.items():
-        directory = LAUNCHER / "private-assets" / f"{game}-portraits"
+        directory = args.output / f"{game}-portraits"
         directory.mkdir(parents=True, exist_ok=True)
         for character, (name, x, y, side) in enumerate(portraits):
             if args.sources:
                 source = args.sources / f"{game}-{character}.png"
             else:
-                with urlopen(portrait_url(name, work), timeout=20) as response:
+                request = Request(portrait_url(name, work), headers={"User-Agent": "Mozilla/5.0", "Referer": "https://thbwiki.cc/"})
+                with urlopen(request, timeout=20) as response:
                     source = BytesIO(response.read())
             with Image.open(source) as original:
                 left, top = x - side // 2, y - side // 2

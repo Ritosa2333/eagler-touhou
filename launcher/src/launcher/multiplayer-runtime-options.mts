@@ -1,5 +1,5 @@
 import {validTh128FreezeMotivationMultiplier,type Th128FreezeMotivationMultiplier} from './th128-freeze-motivation.mjs';
-import {PC98_INITIAL_STOCK,isPc98StockProduct,validPc98InitialSpares,validPc98InitialBombs} from './pc98-initial-stock.mjs';
+import {PC98_INITIAL_STOCK,defaultPc98Bombs,isPc98StockProduct,validPc98InitialSpares,validPc98InitialBombs} from './pc98-initial-stock.mjs';
 import {TH19_VERSUS_RULES,validTh19VersusRules} from './th19-versus-rules.mjs';
 import {TH05_INITIAL_STOCK,validTh05InitialSpares,validTh05InitialBombs} from './th05-initial-stock.mjs';
 import {
@@ -53,6 +53,8 @@ export interface MultiplayerRuntimeOptionInput {
   disableLocalChargePriority?: boolean;
   reworkPoFV?: boolean;
   disableFocus?: boolean;
+  rapidFire?: boolean;
+  disableCheatMovement?: boolean;
   showHitboxes?: boolean;
   ballCount?: number;
   chapterThreshold?: number;
@@ -91,6 +93,8 @@ export interface MultiplayerRuntimeOptions {
   netplayDisableLocalChargePriority?: boolean;
   netplayReworkPoFV?: boolean;
   netplayDisableFocus?: boolean;
+  netplayRapidFire?: boolean;
+  netplayDisableCheatMovement?: boolean;
   netplayShowHitboxes?: boolean;
   netplayBallCount?: number;
   netplayChapterThreshold?: number;
@@ -136,6 +140,7 @@ export function buildMultiplayerRuntimeOptions(
     throw new Error('蓄力进度参数无效');
   if(input.ballCount!==undefined && (roomProduct!=='th01mp'||![1,2,3,4,6,8,9].includes(input.ballCount)))throw new Error('TH01 ball count is invalid');
   if(input.disableFocus!==undefined&&((roomProduct!=='th02mp'&&roomProduct!=='th03mp')||typeof input.disableFocus!=='boolean'))throw new Error('低速规则参数无效');
+  if(input.rapidFire!==undefined&&(roomProduct!=='th02mp'||typeof input.rapidFire!=='boolean'))throw new Error('连射规则参数无效');
   if(input.showHitboxes!==undefined&&(roomProduct!=='th03mp'||typeof input.showHitboxes!=='boolean'))throw new Error('判定点规则参数无效');
   if (
     input.chapterThreshold !== undefined &&
@@ -234,7 +239,10 @@ export function buildMultiplayerRuntimeOptions(
   return {
     netplayMode: 'lan',
     ...(roomProduct==='th19mp'?{netplayTh19Rules:[...(input.th19Rules??TH19_VERSUS_RULES)]}:{}),
-    ...((roomProduct==='th05mp'||isPc98StockProduct(roomProduct))?{netplayInitialSpares:input.initialSpares??(isPc98StockProduct(roomProduct)?PC98_INITIAL_STOCK:TH05_INITIAL_STOCK).spares,netplayInitialBombs:input.initialBombs??(isPc98StockProduct(roomProduct)?PC98_INITIAL_STOCK:TH05_INITIAL_STOCK).bombs}:{}),
+    ...((roomProduct==='th05mp'||isPc98StockProduct(roomProduct))?{
+      netplayInitialSpares:input.initialSpares??(roomProduct==='th05mp'?TH05_INITIAL_STOCK:PC98_INITIAL_STOCK).spares,
+      netplayInitialBombs:input.initialBombs??(roomProduct==='th05mp'?TH05_INITIAL_STOCK.bombs:defaultPc98Bombs(roomProduct,difficulty)),
+    }:{}),
     ...(product.inGameSelection || roomProduct === 'th075mp' ? { netplayInGameSelection: true } : {}),
     ...(roomProduct === "th15mp"
       ? {
@@ -248,7 +256,8 @@ export function buildMultiplayerRuntimeOptions(
     ...(roomProduct === 'th09mp' && input.reworkPoFV === true ? {netplayReworkPoFV:true} : {}),
     ...(roomProduct === 'th09mp' ? {netplayDisableLocalChargePriority:input.disableLocalChargePriority!==false} : {}),
     ...(roomProduct === 'th01mp' ? {netplayBallCount:input.ballCount ?? 2} : {}),
-    ...(roomProduct === 'th03mp' ? {netplayDisableFocus:input.disableFocus!==false,netplayShowHitboxes:input.showHitboxes===true} : roomProduct === 'th02mp' ? {netplayDisableFocus:input.disableFocus===true} : {}),
+    ...(roomProduct === 'th03mp' ? {netplayDisableFocus:input.disableFocus!==false,netplayShowHitboxes:input.showHitboxes===true} : roomProduct === 'th02mp' ? {netplayDisableFocus:input.disableFocus===true,netplayRapidFire:input.rapidFire!==false} : {}),
+    ...(roomProduct === 'th02mp' && input.disableCheatMovement ? {netplayDisableCheatMovement:true} : {}),
     netplayUrl: url.href,
     netplayPlayer: player,
     netplayPlayerCount: playerCount,

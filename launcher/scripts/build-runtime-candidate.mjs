@@ -7,7 +7,7 @@ import { dirname, resolve } from 'node:path';
 import {PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
 import {preparePc98CandidateInputs, verifyPc98ResourceReuse} from '../lib/pc98-candidate-inputs.mjs';
 
-const supported = ['th01', 'th02', 'th03', 'th04', 'th05', 'th06', 'th07', 'th075', 'th08', 'th09', 'th10', 'th11', 'th12', 'th128', 'th13', 'th14', 'th143', 'th15', 'th16', 'th17', 'th19', 'th20'];
+const supported = ['th01', 'th02', 'th03', 'th04', 'th05', 'th06', 'th07', 'th075', 'th08', 'th09', 'th10', 'th11', 'th12', 'th128', 'th13', 'th14', 'th143', 'th15', 'th16', 'th17', 'th19', 'th20', 'thsss'];
 const reuseRecipes = new Map([['th12', 'crash-reporter']]);
 const canBuild = ({game, recipe}) => supported.includes(game) &&
   (!recipe || recipe === reuseRecipes.get(game));
@@ -154,7 +154,19 @@ if (recipe === 'crash-reporter') {
       schema: 'eagler-touhou/runtime-directory/1', game, files,
     }));
   }
-} else if (/^th0[1-4]$/.test(game)) {
+} else if (game === 'th02') {
+  const port = resolve(root, 'ports/th02');
+  const native = resolve(output, 'native-core'), upstream = resolve(output, 'th98port');
+  const source = resolve(port, 'native-solo');
+  run('pwsh', ['-NoProfile', '-File', resolve(source, 'bootstrap.ps1'), '-Destination', upstream]);
+  const emscripten = resolve(sdk, 'upstream/emscripten');
+  run(resolve(emscripten, 'emcmake'), ['cmake', '-S', source, '-B', native, '-G', 'Ninja',
+    '-DCMAKE_BUILD_TYPE=Release', '-DTH98PORT_DIR=' + upstream],
+    {PATH: emscripten + ':' + process.env.PATH});
+  run('cmake', ['--build', native, '--target', 'soew-full', '--parallel', String(jobs)]);
+  run(node, [resolve(port, 'scripts/build-eagler.mjs'), '--native-build=' + native, '--runtime-output=' + builds.normal]);
+  await cp(builds.normal, builds.multiplayer, {recursive: true});
+} else if (/^th0[134]$/.test(game)) {
   const site = publishedManifest(baselineRelease, 'site-manifest.json');
   const descriptor = publishedManifest(baselineRelease, site.games[game].package.descriptor);
   const {assets, content} = await preparePc98CandidateInputs({root, game, directory: output, descriptor,
@@ -184,6 +196,12 @@ if (recipe === 'crash-reporter') {
   if (game === 'th03') {
     const native = resolve(output, 'native-core'), ui = resolve(output, 'native-ui');
     const nativeContent = resolve(output, 'native-content'), uiSource = resolve(assets, 'native-th03/PODDUI');
+    const font = resolve(output, 'unifont.otf');
+    const {sharedRuntimeFontPath} = await import('../../common/contracts/runtime-fonts.mjs');
+    const fontBytes = process.env.TH03_NATIVE_FONT ? await readFile(process.env.TH03_NATIVE_FONT)
+      : download('shared/unifont.otf', {origin: process.env.LAUNCHER_GAME_RESOURCE_ORIGIN || 'https://touhouonline.com/'});
+    if (sharedRuntimeFontPath(identity(fontBytes).sha256) !== '/unifont.otf') throw Error('TH03 shared Unifont identity mismatch');
+    await writeFile(font, fontBytes);
     await cp(uiSource, ui, {recursive:true});
     await cp(resolve(assets, 'native-th03'), nativeContent, {recursive:true, filter: path => !path.startsWith(uiSource)});
     const upstream = resolve(output, 'th98port');
@@ -200,9 +218,9 @@ if (recipe === 'crash-reporter') {
     run(process.platform === 'win32' ? 'pwsh.exe' : 'pwsh', ['-NoProfile', '-File',
       resolve(root, 'tools/ports/th03-native-probe/build-visual.ps1'), '-Source', upstream, '-Emsdk', sdk,
       '-Cmake', executable('cmake'), '-Ninja', executable('ninja'), '-Build', native,
-      '-Content', nativeContent, '-Ui', ui, '-Chrome', await findChromiumExecutable(), '-Jobs', String(jobs)]);
+      '-Content', nativeContent, '-Ui', ui, '-Font', font, '-Chrome', await findChromiumExecutable(), '-Jobs', String(jobs)]);
     run(node, [resolve(port, 'scripts/build-eagler.mjs'), '--native-build=' + native,
-      '--native-content=' + nativeContent, '--native-ui=' + ui, '--output-root=' + output]);
+      '--native-content=' + nativeContent, '--native-ui=' + ui, '--native-font=' + font, '--output-root=' + output]);
     await cp(resolve(output, 'build-eagler'), builds.normal, {recursive: true});
   } else {
     run(node, [resolve(port, 'scripts/build-eagler.mjs'), '--assets=' + assets, '--output-root=' + output, '--skip-optional-music'],
@@ -257,6 +275,11 @@ if (recipe === 'crash-reporter') {
     run(node, [launcher('assemble-th14-runtime'), '--template=' + template, '--core-build=' + pthread,
       '--single-core=' + single, '--output=' + builds[variant]]);
   }
+} else if (game === 'thsss') {
+  run('npm', ['ci', '--ignore-scripts', '--prefix', source('normal', '')]);
+  const publish = resolve(output, 'dotnet-publish');
+  run(node, [source('normal', 'scripts/build-eagler.mjs')],
+    {THSSS_PUBLISH_DIR: publish, EAGLER_RUNTIME_OUTPUT: builds.normal, EAGLER_THSSS_SKIP_ASSETS: '1'});
 } else if (game === 'th143') {
   if (!existsSync(source('normal', 'node_modules/@wasm-audio-decoders/ogg-vorbis/package.json'))) {
     run('npm', ['ci', '--ignore-scripts', '--prefix', source('normal', '')]);

@@ -1,6 +1,6 @@
 # 文档总表
 
-共 879 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 880 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -38,7 +38,7 @@
 | 适配指南 | [docs/adaptation/validation.md](adaptation/validation.md) | 验证与交付 |
 | 作品入口 | [ports/README.md](../ports/README.md) | 选择游戏 |
 | 作品入口 | [ports/th01/README.md](../ports/th01/README.md) | TH01 主项目适配 |
-| 作品入口 | [ports/th02/README.md](../ports/th02/README.md) | TH02 主项目适配 |
+| 作品入口 | [ports/th02/README.md](../ports/th02/README.md) | TH02 东方封魔录 · SoEW Native |
 | 作品入口 | [ports/th03/README.md](../ports/th03/README.md) | TH03 原生网页版本 |
 | 作品入口 | [ports/th04/README.md](../ports/th04/README.md) | TH04 主项目接入 |
 | 作品入口 | [ports/th05-mp/README.md](../ports/th05-mp/README.md) | 東方怪綺談 · 原生多人版 |
@@ -106,10 +106,9 @@
 | 作品源码文档 | [ports/th01/README-NETPLAY.md](../ports/th01/README-NETPLAY.md) | 原生移植版 UDP 联机 |
 | 作品源码文档 | [ports/th01/README-PUBLIC.md](../ports/th01/README-PUBLIC.md) | 公网联机 |
 | 作品源码文档 | [ports/th01/README-UPSTREAM.md](../ports/th01/README-UPSTREAM.md) | TH01《东方灵异传》· 原生移植与多人合作 |
-| 作品源码文档 | [ports/th02/LAN-公网联机说明.md](../ports/th02/LAN-公网联机说明.md) | TH02 局域网与公网联机 |
-| 作品源码文档 | [ports/th02/README-UPSTREAM.md](../ports/th02/README-UPSTREAM.md) | TH02《东方封魔录》· 单人游戏与两／三人合作 |
-| 作品源码文档 | [ports/th02/TH02-PRACTICE-WEB.md](../ports/th02/TH02-PRACTICE-WEB.md) | TH02 网页练习工具 |
-| 作品源码文档 | [ports/th02/联机同时操作卡顿优化记录.md](../ports/th02/联机同时操作卡顿优化记录.md) | TH02 联机同时操作卡顿优化记录 |
+| 作品源码文档 | [ports/th02/native-solo/PC98-FIDELITY.md](../ports/th02/native-solo/PC98-FIDELITY.md) | TH02 原作还原清单 |
+| 作品源码文档 | [ports/th02/native-solo/README.md](../ports/th02/native-solo/README.md) | SoEW Native — 東方封魔録 for Windows and the Web |
+| 作品源码文档 | [ports/th02/native-solo/WEB.md](../ports/th02/native-solo/WEB.md) | SoEW Native Web：完整单人版 |
 | 作品源码文档 | [ports/th03/README-UPSTREAM.md](../ports/th03/README-UPSTREAM.md) | TH03《东方梦时空》· DOSBox-X 性能版 |
 | 作品源码文档 | [ports/th03/ROLLBACK.md](../ports/th03/ROLLBACK.md) | TH03 原生联机回滚 |
 | 作品源码文档 | [ports/th04/DOSBox-PC98核心优化与五部作品迁移指南.md](../ports/th04/DOSBox-PC98核心优化与五部作品迁移指南.md) | DOSBox-PC98 核心优化与五部作品迁移指南 |
@@ -519,8 +518,10 @@
 | 历史记录 | [archive/shared-competition-20261204/README.md](../archive/shared-competition-20261204/README.md) | 共用评分与 th075 回放验收 |
 | 历史记录 | [archive/shared-input-audio-20261030/README.md](../archive/shared-input-audio-20261030/README.md) | 全作触点与音效核对 ｜ 2026-10-30 |
 | 历史记录 | [archive/site-recovery-20261028/README.md](../archive/site-recovery-20261028/README.md) | 网页入口回退发布 |
+| 历史记录 | [archive/th03-netplay-pacing-20261209/README.md](../archive/th03-netplay-pacing-20261209/README.md) | TH03 双端联机帧节奏 |
 | 历史记录 | [archive/th03-result-timing-20261207/README.md](../archive/th03-result-timing-20261207/README.md) | th03 胜负报告时机 |
 | 历史记录 | [archive/th03-room-options-20261207/README.md](../archive/th03-room-options-20261207/README.md) | th03 房间等待设置验证 |
+| 历史记录 | [archive/th03-spectator-replay-20261209/README.md](../archive/th03-spectator-replay-20261209/README.md) | TH03 选人观战、胜利演出与独立录像 |
 | 历史记录 | [archive/th05-battle-20261102/README.md](../archive/th05-battle-20261102/README.md) | TH05 多人战斗与双 Boss 转场 |
 | 历史记录 | [archive/th05-boss-demo-20261101/README.md](../archive/th05-boss-demo-20261101/README.md) | TH05 Boss 小图合批与待机演示 |
 | 历史记录 | [archive/th05-dialogue-20261102/README.md](../archive/th05-dialogue-20261102/README.md) | TH05 多人对话与切面同步 |
@@ -542,6 +543,7 @@
 | 历史记录 | [archive/th05-test-deployment-20261101/README.md](../archive/th05-test-deployment-20261101/README.md) | TH05 原生测试站发布 |
 | 历史记录 | [archive/th06-miss-feedback-20261031/README.md](../archive/th06-miss-feedback-20261031/README.md) | TH06 多人 Miss 与符卡呈现 |
 | 历史记录 | [archive/th06-th08-multiplayer-bugs-20261028/README.md](../archive/th06-th08-multiplayer-bugs-20261028/README.md) | TH06／TH08 多人索敌与 Last Spell 修复验证 |
+| 历史记录 | [archive/th075-first-spectator-20261208/README.md](../archive/th075-first-spectator-20261208/README.md) | th075 首局旁观验收 |
 | 历史记录 | [archive/th075-resource-preparation-20261204/README.md](../archive/th075-resource-preparation-20261204/README.md) | th075 联机资源准备验收 |
 | 历史记录 | [archive/th075-runtime-fonts-20261204/README.md](../archive/th075-runtime-fonts-20261204/README.md) | th075 按需字体渲染验收 |
 | 历史记录 | [archive/th08-extra-last-spell-20261029/README.md](../archive/th08-extra-last-spell-20261029/README.md) | TH08 Extra 雷保护与 Last Spell 生命周期 |
@@ -736,10 +738,9 @@
 | 许可证与声明 | [launcher/public/vendor/uzip.LICENSE](../launcher/public/vendor/uzip.LICENSE) | uzip |
 | 许可证与声明 | [launcher/public/vendor/webaudio-tinysynth.LICENSE](../launcher/public/vendor/webaudio-tinysynth.LICENSE) | webaudio tinysynth |
 | 许可证与声明 | [ports/th01/web/room-ui-assets/LICENSE.txt](../ports/th01/web/room-ui-assets/LICENSE.txt) | MIT License |
-| 许可证与声明 | [ports/th02/NOTICE-runtime.md](../ports/th02/NOTICE-runtime.md) | DOSBox-X / js-dos runtime for TH02 |
-| 许可证与声明 | [ports/th02/web/room-ui-assets/LICENSE.txt](../ports/th02/web/room-ui-assets/LICENSE.txt) | MIT License |
-| 许可证与声明 | [ports/th02/web/vendor/dosbox-x/LICENSE](../ports/th02/web/vendor/dosbox-x/LICENSE) | LICENSE |
-| 许可证与声明 | [ports/th02/web/vendor/dosbox-x/NOTICE.md](../ports/th02/web/vendor/dosbox-x/NOTICE.md) | DOSBox-X / js-dos runtime for TH02 |
+| 许可证与声明 | [ports/th02/native-solo/LICENSE](../ports/th02/native-solo/LICENSE) | LICENSE |
+| 许可证与声明 | [ports/th02/native-solo/LICENSE-MIT-ORIGINAL](../ports/th02/native-solo/LICENSE-MIT-ORIGINAL) | LICENSE MIT ORIGINAL |
+| 许可证与声明 | [ports/th02/native-solo/NOTICE](../ports/th02/native-solo/NOTICE) | NOTICE |
 | 许可证与声明 | [ports/th04/web/room-ui-assets/LICENSE.txt](../ports/th04/web/room-ui-assets/LICENSE.txt) | MIT License |
 | 许可证与声明 | [ports/th04/web/vendor/dosbox-x/LICENSE](../ports/th04/web/vendor/dosbox-x/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th04/web/vendor/dosbox-x/NOTICE.md](../ports/th04/web/vendor/dosbox-x/NOTICE.md) | DOSBox-X / js-dos runtime for TH04 |

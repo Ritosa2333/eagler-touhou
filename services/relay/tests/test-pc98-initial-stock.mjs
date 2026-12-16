@@ -39,6 +39,11 @@ try {
   const host=connect({lobby:'th01_host_123',member:'host_member_123'}),guest=connect({lobby:'th01_guest_123',member:'guest_member_123'});
   const first=await host.wait(m=>m.type==='state');await guest.wait(m=>m.type==='state');assert.equal(first.room.initialSpares,2);assert.equal(first.room.initialBombs,2);
   await send(host,{type:'take-seat',seat:0,loadout:0},m=>m.room?.seats[0]);await send(guest,{type:'take-seat',seat:1,loadout:0},m=>m.room?.seats[1]);
+  const extra=await send(host,{type:'settings',playerCount:2,difficulty:4},m=>m.room?.difficulty===4);
+  assert.equal(extra.room.initialBombs,game==='th02'?1:2);
+  assert.equal((await guest.wait(m=>m.room?.difficulty===4)).room.initialBombs,extra.room.initialBombs);
+  const normal=await send(host,{type:'settings',playerCount:2,difficulty:1},m=>m.room?.difficulty===1);
+  assert.equal(normal.room.initialBombs,2);
   await send(host,{type:'set-ready',ready:true,runtimeGeneration:A},m=>m.room?.seats[0]?.ready);await send(guest,{type:'set-ready',ready:true,runtimeGeneration:A},m=>m.room?.seats[1]?.ready);
   const changed=await send(host,{type:'settings',playerCount:2,difficulty:1,initialSpares:1,initialBombs:0},m=>m.room?.initialSpares===1&&m.room?.initialBombs===0);
   assert(changed.room.seats.slice(0,2).every(s=>!s.ready));assert(changed.room.settingsVersion>first.room.settingsVersion);await guest.wait(m=>m.room?.initialSpares===1&&m.room?.initialBombs===0);

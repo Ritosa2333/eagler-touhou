@@ -9,6 +9,7 @@ export const PLAYFIELD = Object.freeze({
 });
 
 const EMPTY = Object.freeze({ shiftX: 0, shiftY: 0 });
+const RESIDUAL_EPSILON = 0.0001;
 
 export function createTouchMovement(field = PLAYFIELD) {
   let queuedX = 0;
@@ -30,10 +31,10 @@ export function createTouchMovement(field = PLAYFIELD) {
     queuedY = y;
   }
 
-  function credit(dx, dy, ratio) {
-    const scale = ratio > 0 ? ratio : 1;
-    queuedX += dx / scale;
-    queuedY += dy / scale;
+  function discardBlocked(dx, dy) {
+    // The native host subtracts two float positions when reporting a clamp.
+    if (Math.abs(dx) > RESIDUAL_EPSILON && dx * queuedX > 0) queuedX = 0;
+    if (Math.abs(dy) > RESIDUAL_EPSILON && dy * queuedY > 0) queuedY = 0;
   }
 
   function drain({ focus = false, unlimited = false } = {}) {
@@ -76,7 +77,7 @@ export function createTouchMovement(field = PLAYFIELD) {
     add,
     clear,
     restore,
-    credit,
+    discardBlocked,
     drain,
     queued: () => ({ x: queuedX, y: queuedY }),
   };

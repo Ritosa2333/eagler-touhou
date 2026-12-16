@@ -4,19 +4,20 @@ import {readLocalSaveFiles} from './local-save-storage';
 
 const difficulties = ['easy', 'normal', 'hard', 'lunatic', 'extra'] as const;
 
-// On-disk offsets from TH16 ScoreBlock and TH17 RecordStore. Both keep a
-// final aggregate spell block after the playable loadouts.
+// Native CR blocks end with an aggregate spell block after the playable loadouts.
 const layouts = {
-  th16: {magic: 'TH61', headerVersion: 2, blockVersion: 1, loadouts: 4, blockSize: 0x5318, statsSize: 0x42c,
+  th14: {magic: 'TH41', headerVersion: 5, blockVersion: 1, loadouts: 6, shots: 2, rowSize: 28, blockSize: 0x5298, statsSize: 0x42c,
+    starts: 0x7b8, clears: 0x7c0, oneCredit: 0x7dc, practice: 0x7f0},
+  th16: {magic: 'TH61', headerVersion: 2, blockVersion: 1, loadouts: 4, shots: 1, rowSize: 32, blockSize: 0x5318, statsSize: 0x42c,
     starts: 0x5154, clears: 0x5160, oneCredit: 0x517c, practice: 0x5190},
-  th17: {magic: 'TH71', headerVersion: 1, blockVersion: 2, loadouts: 9, blockSize: 0x4820, statsSize: 0x4b0,
+  th17: {magic: 'TH71', headerVersion: 1, blockVersion: 2, loadouts: 9, shots: 3, rowSize: 32, blockSize: 0x4820, statsSize: 0x4b0,
     starts: 0x465c, clears: 0x4668, oneCredit: 0x4684, practice: 0x4698},
 } as const;
 type Game = keyof typeof layouts;
 
 function invalid(): never { throw new Error('Invalid native score file'); }
 
-// Both score containers use the same 16-byte shuffle and MSB-first LZSS.
+// These score containers use the same 16-byte shuffle and MSB-first LZSS.
 function decodeScorePayload(packed: Uint8Array, size: number) {
   const stream = packed.slice();
   const tail = packed.length % 16;
@@ -61,14 +62,14 @@ function decodeScorePayload(packed: Uint8Array, size: number) {
 
 function loadoutProgress(game: Game, id: number, block: DataView): SaveProgress[] {
   const layout = layouts[game];
-  const character = game === 'th16' ? id : Math.floor(id / 3);
-  const shot = game === 'th16' ? null : id % 3;
+  const character = Math.floor(id / layout.shots);
+  const shot = layout.shots === 1 ? null : id % layout.shots;
   return difficulties.map((difficulty, rank) => {
     const clearCount = block.getUint32(layout.clears + rank * 4, true);
     const oneCreditClear = block.getUint32(layout.oneCredit + rank * 4, true) > 0;
     let bestScore: number | null = null;
     for (let row = 0; row < 10; row++) {
-      const entry = 0x10 + (rank * 10 + row) * 32;
+      const entry = 0x10 + (rank * 10 + row) * layout.rowSize;
       if (!block.getBigUint64(entry + 16, true)) continue; // Default rankings have no timestamp.
       // Player Data displays the stored score followed by the continue count.
       bestScore = Math.max(bestScore ?? 0, block.getUint32(entry, true) * 10 + block.getUint8(entry + 5));
@@ -96,7 +97,7 @@ export function parseWindowsClearRecords(game: Game, file: Uint8Array) {
   const word = (offset: number) => view.getUint32(offset, true);
   const progress: SaveProgress[] = [];
   const seen = new Set<number>();
-  let playCount = 0, playtimeSeconds: number | null = null;
+  let playCount = 0, playFrames = 0, playtimeSeconds: number | null = null;
   for (let base = 0; base < size;) {
     if (size - base < 12 || view.getUint16(base + 2, true) !== layout.blockVersion) invalid();
     const tag = view.getUint16(base, true), length = word(base + 8);
@@ -112,6 +113,7 @@ export function parseWindowsClearRecords(game: Game, file: Uint8Array) {
       seen.add(id);
       if (id < layout.loadouts) {
         playCount += word(base + layout.starts);
+        if (game === 'th14') playFrames += word(base + 0x7bc);
         progress.push(...loadoutProgress(game, id, new DataView(bytes.buffer, bytes.byteOffset + base, length)));
       }
     } else {
@@ -121,7 +123,8 @@ export function parseWindowsClearRecords(game: Game, file: Uint8Array) {
     base += length;
   }
   if (!progress.length) invalid();
-  return {progress, playCount, playtimeSeconds};
+  // th14 Player Data counts gameplay frames per character and shot.
+  return {progress, playCount, playtimeSeconds: game === 'th14' ? playFrames / 60 : playtimeSeconds};
 }
 
 export async function readWindowsClearRecords(game: Game, language: string, factory = globalThis.indexedDB) {

@@ -26,6 +26,24 @@ int main(int argc,char** argv){
   require(bullet&&(bullet->visual_flags&0x60000u)==0x20000u,"Seat order erased native graze glow");
   require(b.score.graze_total==1,"Graze accounting changed with glow aggregation");
  }
+ for(unsigned focus:{0u,8u}){
+  World volleys(files,3,1,{3,3,3});auto& battle=*volleys.battle;
+  std::array<MultiplayerInput,3> controls{};
+  for(auto& seat:controls)seat.held=1|focus;
+  for(int frame=0;frame<30;++frame)volleys.step(controls);
+  VisualGraphics graphics;AnmRenderer renderer(graphics);battle.mp_prepare_presentation(renderer);
+  for(unsigned seat=0;seat<3;++seat){
+   unsigned visible=0;
+   for(const auto& shot:battle.pilots[seat]->player->shots.shots)if(shot.state){
+    const auto* vm=volleys.animations.registry.find(shot.animation);if(!vm)continue;
+    const auto& opacity=renderer.multiplayer_player_opacity;
+    require(seat==1?!opacity.count(vm):opacity.at(vm)==opacity.at(&battle.pilots[seat]->player->visuals.root)/2,
+            "Reisen shot fade differs from the selected viewpoint");
+    ++visible;
+   }
+   require(visible>0,"Expected live Reisen shots");
+  }
+ }
  World w(files,3,1,{0,1,3});auto& b=*w.battle;
  {
   VisualGraphics graphics;AnmRenderer renderer(graphics);auto& remote=*b.pilots[2]->player;auto& local=*b.pilots[1]->player;
@@ -59,6 +77,9 @@ int main(int argc,char** argv){
  b.bullet_scene->manager.multiplayer_target=[&](const Vec3& origin){++selections;const auto target=select(origin);require(target.y==400,"Bullet transform selected ghost position");return target;};
  BulletShooter shot;shot.position={0,100,0};shot.count=shot.rows=1;shot.speed=0;
  require(b.bullet_scene->manager.emit(shot,0),b.bullet_scene->manager.error);selections=0;
+ // Only pending transforms and active turns request a target each frame.
+ auto& bullet=*b.bullet_scene->manager.state(b.bullet_scene->manager.first_active());
+ bullet.turn.mode=1;bullet.transform_flags|=16;
  require(b.bullet_scene->update(),b.bullet_scene->error);require(selections>0,"Per-frame bullet target hook missing");
  selections=0;const auto laser_select=b.laser_scene->multiplayer_target;
  b.laser_scene->multiplayer_target=[&](const Vec3& origin){++selections;const auto target=laser_select(origin);require(target.y==400,"Laser transform selected ghost");return target;};

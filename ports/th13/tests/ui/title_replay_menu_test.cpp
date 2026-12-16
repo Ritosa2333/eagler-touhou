@@ -4,6 +4,7 @@
 
 #include "game/FrameScheduler.hpp"
 #include "game/TitleMainMenu.hpp"
+#include "game/TitleResultView.hpp"
 #include "game/TitleScene.hpp"
 
 #include <ctime>
@@ -270,7 +271,7 @@ TEST(replay_menu_navigates_pages_and_returns) {
     const std::time_t stamp = std::time_t(kStamp);
     CHECK(localtime_r(&stamp, &broken) != nullptr);
     char expected[128];
-    std::snprintf(expected, sizeof expected, "No.01 TESTER %.2d/%.2d/%.2d %.2d:%.2d Youmu   Normal  All %2.1f%%",
+    std::snprintf(expected, sizeof expected, "No.01 TESTER   %.2d/%.2d/%.2d %.2d:%.2d Youmu   Normal  All %2.1f%%",
                   broken.tm_year % 100, broken.tm_mon + 1, broken.tm_mday, broken.tm_hour, broken.tm_min,
                   double(file.slow_rate));
     harness.host.texts.clear();
@@ -281,6 +282,9 @@ TEST(replay_menu_navigates_pages_and_returns) {
     CHECK_NEAR(harness.host.texts[0].position.x, 58.f, 1e-5);
     CHECK_NEAR(harness.host.texts[0].position.y, 80.f, 1e-5);
     CHECK_EQ(harness.host.texts[1].text, std::string("No.02 -------- --/--/-- --:-- ------- ------- --- ---%"));
+    CHECK_EQ(harness.host.texts[0].text.find('/'), harness.host.texts[1].text.find('/'));
+    CHECK_EQ(replay_save_slot_row(1, &file, false), std::string(expected));
+    CHECK_EQ(replay_save_slot_row(1, &file, true).find('/'), replay_save_slot_row(2, nullptr, true).find('/'));
     CHECK_EQ(harness.host.texts[1].color, 0xff808080u);
     CHECK_NEAR(harness.host.texts[1].position.y, 95.f, 1e-5);
     const int sounds_before = harness.host.sounds;

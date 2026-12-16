@@ -939,7 +939,12 @@ void NativeAdaptiveRoute::ConfigureSurvey(std::string initialRoute, bool initial
     state_->surveySignal = std::move(send);
     state_->retirePeer = std::move(retire);
 }
-void NativeAdaptiveRoute::BeginStartup() { state_->startup = true; }
+void NativeAdaptiveRoute::BeginStartup()
+{
+    state_->startup = true;
+    // Each relay survey starts at serial 1; a reused transport must accept it again.
+    state_->standbySerial = 0;
+}
 bool NativeAdaptiveRoute::SelectStartup(std::uint32_t serial, bool keepPrimary)
 {
     auto &s = *state_;

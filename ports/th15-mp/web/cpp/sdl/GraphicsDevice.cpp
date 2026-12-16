@@ -39,12 +39,14 @@ bool GraphicsDevice::initialize(){
     SDL_SetHint(SDL_HINT_EMSCRIPTEN_KEYBOARD_ELEMENT,"#canvas");
     if(!backend.initialize()){error=backend.error();return false;}SDL_SetWindowTitle(SDL_GL_GetCurrentWindow(),"Touhou 15");SDL_SetWindowSize(SDL_GL_GetCurrentWindow(),640*render_scale,480*render_scale);backend.state.target=screen;backend.state.depth=depth;configure_game(1);return true;
 }
-bool GraphicsDevice::preload(AnmResource& file,bool low_color){
+bool GraphicsDevice::preload(AnmResource& file,bool low_color,const AnmResource* atlas){
     if(resources.find(&file)!=resources.end())return true;
+    const auto& images=atlas?*atlas:file;
+    if(images.textures.size()!=file.textures.size()){error="ANM atlas texture count mismatch";return false;}
     std::vector<u32> handles;handles.reserve(file.textures.size());
-    for(u32 index=0;index<file.textures.size();index++){const auto& source=file.textures[index];Texture texture;texture.renderScale=source.kind==AnmTexture::Kind::RenderTarget?render_scale:1;
+    for(u32 index=0;index<file.textures.size();index++){const auto& source=images.textures[index];Texture texture;texture.renderScale=source.kind==AnmTexture::Kind::RenderTarget?render_scale:1;
 #if defined(TH_ENABLE_THCRAP)
-        AnmTexture override_texture;const auto& selected=patched_texture(file,source,index,override_texture)?override_texture:source;
+        AnmTexture override_texture;const auto& selected=patched_texture(images,source,index,override_texture)?override_texture:source;
 #else
         const auto& selected=source;
 #endif

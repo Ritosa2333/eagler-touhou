@@ -5,7 +5,7 @@ assertReactFrontendEnvironment();
 import {writeLegacySiteManifestAlias} from '../compat/site-manifest.mjs';
 import { HOST_RUNTIME_FEATURE_IDS, PRODUCT_GAMES } from "../lib/contracts/product-catalog.mjs";
 import { PRODUCT_CONTENT } from "../lib/content-definition.mjs";
-import { addPublishedTh128Languages, createImportOnlyGameEntry } from "../lib/publication-host-seed.mjs";
+import { addPublishedTh128Languages, createImportOnlyGameEntry, publishedTh16Languages } from "../lib/publication-host-seed.mjs";
 import { createHash, randomUUID } from "node:crypto";
 import { constants as fsConstants } from "node:fs";
 import { copyFile, cp, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
@@ -259,7 +259,7 @@ if (runtimeOption) {
       throw new Error("New game resources require Hosted metadata for an External site");
     }
     for (const [game, entry] of Object.entries(additions.games)) {
-      if (['th06','th07'].includes(game) && Object.hasOwn(hostManifest.games,game) && Object.hasOwn(runtimeRelease.games,game)) {
+      if (['th02','th03','th06','th07'].includes(game) && Object.hasOwn(hostManifest.games,game) && Object.hasOwn(runtimeRelease.games,game)) {
         if (!externalInventoryOption) throw Error('Original resource migration requires verified inventory');
         const {assertOriginalResourceUpdate} = await import('../lib/original-resource-update.mjs');
         const previous=hostManifest.games[game];
@@ -267,7 +267,8 @@ if (runtimeOption) {
         const descriptorBytes=await readFile(resolve(resources,entry.package.descriptor));
         const descriptor=JSON.parse(descriptorBytes);
         const inventory=JSON.parse(await readFile(resolve(externalInventoryOption.slice('--external-resource-inventory='.length)),'utf8'));
-        assertOriginalResourceUpdate({game,previous,next:entry,before,descriptor,runtime:runtimeRelease.games[game],inventory});
+        const sharedFonts=game==='th02' ? JSON.parse(await readFile(resolve(appRoot,hostManifest.games.th13.package.descriptor),'utf8')).files : undefined;
+        assertOriginalResourceUpdate({game,previous,next:entry,before,descriptor,runtime:runtimeRelease.games[game],inventory,sharedFonts});
         await writeFile(resolve(appRoot,entry.package.descriptor),descriptorBytes);
         hostManifest.games[game]=entry;catalog.games[game]=entry.package;
         continue;
@@ -349,7 +350,28 @@ if (runtimeOption) {
           entry.package?.descriptor !== `${game}.package.json`) {
         throw new Error(`${game}: expected Hosted metadata for a new Runtime`);
       }
-      await copyFile(resolve(resources, entry.package.descriptor), resolve(appRoot, entry.package.descriptor));
+      if (!externalInventoryOption) throw new Error(`${game}: first publication requires verified resource inventory`);
+      const {validatePackageDescriptor, canonicalPackagePayload} = await import('../package/package-descriptor.mjs');
+      const descriptorBytes = await readFile(resolve(resources, entry.package.descriptor));
+      const descriptor = validatePackageDescriptor(JSON.parse(descriptorBytes));
+      const inventory = JSON.parse(await readFile(resolve(externalInventoryOption.slice('--external-resource-inventory='.length)), 'utf8'));
+      const product = PRODUCT_GAMES[game];
+      const data = descriptor.files[product.package.dataFileId];
+      if (descriptor.game !== game || descriptor.revision !== entry.package.revision ||
+          descriptor.runtimeRequirement?.protocol !== runtimeRelease.protocol || descriptor.runtimeRequirement?.target !== game ||
+          descriptor.revision !== createHash('sha256').update(canonicalPackagePayload(descriptor)).digest('hex').slice(0, 16) ||
+          descriptor.runtimeRequirement?.dataLayout !== runtimeRelease.games[game].dataLayout ||
+          descriptor.runtimeRequirement?.dataFile !== product.package.dataFileId ||
+          data?.target !== product.package.dataTarget || data.bytes !== entry.gameData.bytes || data.sha256 !== entry.gameData.sha256) {
+        throw new Error(`${game}: first publication resources disagree with its Runtime or DATA identity`);
+      }
+      for (const file of Object.values(descriptor.files).flatMap(file => [file, ...(file.parts || [])])) {
+        if ((!file.source.startsWith(`games/${game}/`) && !file.source.startsWith('shared/')) ||
+            !isDeepStrictEqual(inventory['/' + file.source], {bytes:file.bytes, sha256:file.sha256})) {
+          throw new Error(`${game}: first publication resource is missing from verified inventory: ${file.source}`);
+        }
+      }
+      await writeFile(resolve(appRoot, entry.package.descriptor), descriptorBytes);
       hostManifest.games[game] = entry;
       catalog.games[game] = entry.package;
     }
@@ -363,17 +385,17 @@ if (runtimeOption) {
       const features = Object.fromEntries(HOST_RUNTIME_FEATURE_IDS.map(feature => [feature, update.features[feature] === true]));
       hostManifest.games[game] = createImportOnlyGameEntry(game, `${update.runtime.root}/${game}.html?hosted=1`, features);
       assertReactFrontendGameCoverage(selectedArtifact, [game]);
-      if (product.cardArtwork) {
-        const path = `assets/${product.cardArtwork}`;
-        if (!deployment.files.some(file => file.path === path)) {
-          const source = PRODUCT_CONTENT[game].hostPreparation?.artwork?.bundledSource;
-          if (!source) throw new Error(`${game}: missing bundled host artwork`);
-          const target = resolve(appRoot, path);
-          await mkdir(dirname(target), {recursive: true});
-          await copyFile(resolve(project, source), target);
-          deployment.files.push({path, ...await fileIdentity(target)});
-          addedArtwork.add(product.cardArtwork);
-        }
+    }
+    if (product.cardArtwork) {
+      const path = `assets/${product.cardArtwork}`;
+      if (!deployment.files.some(file => file.path === path)) {
+        const source = PRODUCT_CONTENT[game].hostPreparation?.artwork?.bundledSource;
+        if (!source) throw new Error(`${game}: missing bundled host artwork`);
+        const target = resolve(appRoot, path);
+        await mkdir(dirname(target), {recursive: true});
+        await copyFile(resolve(project, source), target);
+        deployment.files.push({path, ...await fileIdentity(target)});
+        addedArtwork.add(product.cardArtwork);
       }
     }
     const host = hostManifest.games[game];
@@ -435,6 +457,41 @@ if (th128OriginalPackage) {
   await writeFile(resolve(appRoot, published.descriptor), bytes);
   await writeFile(catalogPath, `${JSON.stringify(validateReleaseCatalog(catalog), null, 2)}\n`);
   hostManifest = validateSiteManifest(hostManifest);
+}
+
+const th16Languages = refreshFrontend ? publishedTh16Languages(hostManifest, previousRelease.releaseId) : [];
+if (th16Languages.length) {
+  const { RELEASE_CATALOG_FILE, validateReleaseCatalog } = await import("../lib/contracts/release-catalog.mjs");
+  const { canonicalPackagePayload, validatePackageDescriptor } = await import("../package/package-descriptor.mjs");
+  const { assertLanguagePublicationConsistency } = await import("../lib/language-publication-contract.mjs");
+  const host = hostManifest.games.th16;
+  const catalogPath = resolve(appRoot, RELEASE_CATALOG_FILE);
+  const catalog = validateReleaseCatalog(JSON.parse(await readFile(catalogPath, "utf8")));
+  const path = resolve(appRoot, host.package.descriptor);
+  const descriptor = validatePackageDescriptor(JSON.parse(await readFile(path, "utf8")));
+  const revision = () => createHash("sha256").update(canonicalPackagePayload(descriptor)).digest("hex").slice(0, 16);
+  if (descriptor.game !== "th16" || descriptor.revision !== host.package.revision ||
+      revision() !== descriptor.revision || descriptor.components.language ||
+      descriptor.files[descriptor.runtimeRequirement.dataFile].sha256 !== host.gameData.sha256 ||
+      !isDeepStrictEqual(catalog.games.th16, host.package)) throw new Error("th16: unexpected base package");
+  const entries = th16Languages.map(({id, title, pack}) => {
+    const file = `language:${id}`;
+    descriptor.files[file] = {
+      source: pack.url, target: `/__eagler/language/${id}.zip`,
+      revision: pack.sha256.slice(0, 16), bytes: pack.bytes, sha256: pack.sha256,
+    };
+    return {id, title, file};
+  });
+  descriptor.components.language = {type: "language", entries};
+  descriptor.revision = revision();
+  host.languages = th16Languages;
+  host.languageOptions.push(...th16Languages);
+  host.package.revision = descriptor.revision;
+  catalog.games.th16 = host.package;
+  assertLanguagePublicationConsistency("th16", host, descriptor);
+  hostManifest = validateSiteManifest(hostManifest);
+  await writeFile(path, `${JSON.stringify(validatePackageDescriptor(descriptor), null, 2)}\n`);
+  await writeFile(catalogPath, `${JSON.stringify(validateReleaseCatalog(catalog), null, 2)}\n`);
 }
 
 if (refreshFrontend) delete hostManifest.shared.originMigration;
@@ -583,8 +640,9 @@ try {
 
   if (reactTarget) {
     if (selectedFiles && !isDeepStrictEqual(selectedFiles, await artifactIdentities(selectedArtifact))) throw new Error("React frontend artifact changed during refresh");
+    // Runtime files can be reused, but a changed language catalog needs full site verification.
     await run(process.execPath, [resolve(project, "scripts/verify-server-build.mjs"), appRoot,
-      ...(reuseRuntime ? [`--verified-runtime-base=${root}`] : [])], {capture: true});
+      ...(reuseRuntime && !th16Languages.length ? [`--verified-runtime-base=${root}`] : [])], {capture: true});
     if (!isDeepStrictEqual(originalFiles, await inventoryTree(root, {sidecars: true}))) throw new Error("deployment changed while preparing refresh");
     await renamePublicationDirectory(root, backup);
     try {await renamePublicationDirectory(candidate, root);}

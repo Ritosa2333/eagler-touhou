@@ -118,9 +118,18 @@ bool ApplicationState::initialize(bool device){
  volume(volumes.music_volume,volumes.sound_volume,0);
  animations.resource_release=[this](const AnmResource& resource){graphics.unload(resource);};
  std::vector<u8> bytes;for(const auto& bank:std::array<std::pair<const char*,i32>,7>{{{"text.anm",0},{"sig.anm",1},{"ascii.anm",2},{"effect.anm",8},{"title.anm",16},{"title_v.anm",17},{"help.anm",19}}}){
-  if(!read(bank.first,bytes)||!animations.load(bank.second,bytes.data(),bytes.size()))return fail("Application ANM load: "+std::string(bank.first)+": "+animations.error);
+  AnmResource logical,detailed;
+  if(!read(bank.first,bytes)||!logical.open(bytes.data(),bytes.size()))return fail("Application ANM load: "+std::string(bank.first));
+  const AnmResource* atlas=nullptr;
+  if(bank.second==2&&graphics.render_scale>=2&&
+     (archive_bytes.empty()?SDL_GetPathInfo("/assets/ascii_1280.anm",nullptr):archive_names.count("ascii_1280.anm")!=0)){
+   if(!read("ascii_1280.anm",bytes)||!detailed.open(bytes.data(),bytes.size())||
+      !logical.use_ascii_layout(detailed))return fail("Invalid high-resolution ASCII atlas");
+   atlas=&detailed;
+  }
+  if(!animations.load(bank.second,std::move(logical)))return fail("Application ANM load: "+std::string(bank.first)+": "+animations.error);
   animations.name_resource(bank.second,bank.first);shared.emplace(bank.first,bank.second);if(bank.second==2)environment.fallback_sprite_resource=animations.resource(2);
-  if(!graphics.preload(*animations.resource(bank.second)))return fail(graphics.error);
+  if(!graphics.preload(*animations.resource(bank.second),false,atlas))return fail(graphics.error);
  }
  for(i32 style=0;style<23;style++)if(!fonts.preload(style))return fail(fonts.error);
  if(!read("musiccmt.txt",bytes)||!comments.open(bytes.data(),bytes.size()))return fail(comments.error);

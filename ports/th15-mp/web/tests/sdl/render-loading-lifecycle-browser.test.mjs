@@ -29,6 +29,7 @@ test('Original assets: 2x raster, visible loading and movable Stage Clear', {tim
  const loading=await page.evaluate(()=>{choose(0,5);choose(1,6);choose(1,7);key(1);for(let n=0;n<250;n++){if(life()[4]===1)return {state:state(),life:life()};step();}throw Error('No published game loading frame');});assert.equal(loading.state[0],0);
  await page.locator('canvas').screenshot({path:resolve(output,'loading-game.png')});
  await page.evaluate(()=>{step();if(state()[0]!==1)throw Error('Game entry failed');fixture._application_test_protection(100000);frames(245);});
+ assert.equal(await page.evaluate(()=>fixture._application_test_ascii_1280()),1,'Stage HUD uses the original 1280 atlas with logical digit sizes');
  await page.locator('canvas').screenshot({path:resolve(output,'game-2x.png')});
  const transition=await page.evaluate(()=>{if(!fixture._application_complete_stage())throw Error(decode(fixture._application_error()));const samples=[];for(let n=0;n<125;n++){const before=life();const s=step(n<20?128:0,n===0?128:0);samples.push({n,stage:s[2],x:life()[0],before:before[0],age:life()[3],pending:life()[4]});}return samples;});
  assert.equal(transition[0].pending,2,'Completion publishes the next-stage load immediately');assert.ok(transition.slice(1).every(s=>s.pending===0&&s.stage===2),'The next frame consumes the stage load');

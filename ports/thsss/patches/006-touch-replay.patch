@@ -308,7 +308,7 @@ diff --git a/Shooting/MenuGroup_ReplayNamer.cs b/Shooting/MenuGroup_ReplayNamer.
 diff --git a/Shooting/MenuGroup_ReplayStageSelect.cs b/Shooting/MenuGroup_ReplayStageSelect.cs
 --- a/Shooting/MenuGroup_ReplayStageSelect.cs
 +++ b/Shooting/MenuGroup_ReplayStageSelect.cs
-@@ -36,7 +36,7 @@
+@@ -36,11 +36,14 @@
  			menuItem.DestPoint = new PointF(x, num);
  			num += 17f;
  		}
@@ -317,7 +317,15 @@ diff --git a/Shooting/MenuGroup_ReplayStageSelect.cs b/Shooting/MenuGroup_Replay
  		if (File.Exists(text))
  		{
  			ReplayInfo replayInfo = Replay.ReadTitle(text);
-@@ -98,9 +98,10 @@
+ 			if (replayInfo.StartStage == "StEx")
+ 			{
+-				((DescriptionMenuItem)MenuItemList[6]).Description = replayInfo.MyPlaneData[1].Score.ToString().PadLeft(10);
++				if (replayInfo.MyPlaneData.Count > 0)
++				{
++					((DescriptionMenuItem)MenuItemList[6]).Description = replayInfo.MyPlaneData.Count > 1 ? replayInfo.MyPlaneData[1].Score.ToString().PadLeft(10) : "         ?";
++				}
+ 			}
+@@ -98,9 +101,10 @@
  		if (((DescriptionMenuItem)MenuItemList[MenuSelectIndex]).Description != "----------")
  		{
  			StageData.SoundPlay("se_ok00.wav");

@@ -83,14 +83,14 @@ export async function start(config) {
   }
   async function refreshSite(host, state) {
     try {
-      const names = (await readdir(state.pool.root)).filter(name => /^th\d+\.package\.json$/.test(name));
+      const names = (await readdir(state.pool.root)).filter(name => /^[a-z][a-z0-9]*\.package\.json$/.test(name));
       const manifest = await readFile(`${state.pool.root}/site-manifest.json`, 'utf8')
         .then(JSON.parse).catch(error => { if (error.code === 'ENOENT') return null; throw error; });
       const packageGames = new Set([...(state.pool.packageGames ?? []),
         ...Object.keys(manifest?.games ?? {}).filter(game => manifest.games[game].package)]);
       for (const game of packageGames) {
         const descriptor = manifest.games[game]?.package?.descriptor;
-        if (!/^th\d+(?:-[A-Za-z0-9-]+)?\.package\.json$/.test(descriptor ?? '')) {
+        if (!/^[a-z][a-z0-9]*(?:-[A-Za-z0-9-]+)?\.package\.json$/.test(descriptor ?? '')) {
           throw new Error(`Invalid active package descriptor for ${game}`);
         }
         if (!names.includes(descriptor)) names.push(descriptor);

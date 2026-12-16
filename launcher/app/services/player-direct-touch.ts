@@ -8,7 +8,7 @@ export interface TouchZoomPort {
 }
 // These runtimes distinguish an interrupted gesture from a menu tap.
 const supportsTouchCancellation = (game: TouchRuntimeContext['game']) =>
-  game === 'hsob' || game === 'th14' || game === 'th16' || game === 'th128';
+  game === 'hsob' || game === 'th02' || game === 'th14' || game === 'th16' || game === 'th128';
 
 export function bindPlayerDirectTouch({surface, frame, ios, zoom, context, allowed}: {
   surface: HTMLElement; frame: HTMLElement; ios: boolean; zoom: TouchZoomPort;

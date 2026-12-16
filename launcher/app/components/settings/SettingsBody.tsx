@@ -243,7 +243,7 @@ export function SettingsBody({
         bodyClassName="options-advanced-body"
       >
         {state.gameId === 'th03' && multiplayer && <OptionRow className={item('option-frame-limit')} label={t('settings.th02RapidFire')} control={<OptionSwitch id={id('th03RapidFireToggle')} label={t('settings.th02RapidFire')} checked={options.th03RapidFire} onChange={() => model.setOption('th03RapidFire', !options.th03RapidFire)}/>}/>}
-        {state.gameId === 'th02' && <OptionRow className={item('option-frame-limit')} label={t('settings.th02RapidFire')} control={<OptionSwitch id={id('th02RapidFireToggle')} label={t('settings.th02RapidFire')} checked={options.th02RapidFire} onChange={() => model.setOption('th02RapidFire', !options.th02RapidFire)}/>}/>}
+        {state.gameId==='th03'&&<OptionRow className={item('option-frame-limit')} label={t('settings.reduceFlash')} control={<OptionSwitch id={id('reducedFlashToggle')} label={t('settings.reduceFlash')} checked={options.th03ReducedFlash} onChange={()=>model.setOption('th03ReducedFlash',!options.th03ReducedFlash)}/>}/>}
         <OptionRow
           className={item('option-frame-limit')}
           hidden={!product.support.highRefreshRate}
@@ -395,6 +395,7 @@ export function SettingsBody({
             defaultOpen={gamePage}
           keyboard={state.gameId === 'th075' ? actions.th075Keyboard : state.gameId === 'th19' ? actions.th19Keyboard : actions.keyboard}
           gamepad={state.gameId === 'th075' ? actions.th075Gamepad : state.gameId === 'th19' ? actions.th19Gamepad : actions.gamepad}
+          th03={state.gameId === 'th03'}
           th19={state.gameId === 'th19'}
           th075={state.gameId === 'th075'}
           th09Local={state.gameId === 'th09' && !multiplayer ? actions.th09Local : undefined}

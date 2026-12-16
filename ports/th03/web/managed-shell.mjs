@@ -47,6 +47,12 @@ let playerApi,content;
 const installedLanguage=id=>availableStoryLanguages(content.files).some(item=>item.id===id);
 const previewLanguage=()=>installedLanguage(language)?language:'ja';
 let queue=Promise.resolve();
+function finishExit(){
+  if(!launched)return;
+  launched=false;
+  input.clear();
+  emit({event:'exit',code:0});
+}
 async function command(message){
   if(!ready)throw Error('游戏资源尚未就绪');
   if(live(message))return {};
@@ -60,24 +66,28 @@ async function command(message){
       if(message.options!==undefined&&(!message.options||typeof message.options!=='object'||Array.isArray(message.options)))throw Error('运行配置无效');
       const next={...message.options};
       if(next.musicSource!==undefined&&!['original','akyu'].includes(next.musicSource))throw Error('音乐音源无效');
-      for(const key of ['th03RapidFire','focusHitboxEnabled','alwaysHitbox','netplayDisableFocus','netplayShowHitboxes'])if(next[key]!==undefined&&typeof next[key]!=='boolean')throw Error('运行配置无效');
+      for(const key of ['th03ReducedFlash','th03RapidFire','focusHitboxEnabled','alwaysHitbox','netplayDisableFocus','netplayShowHitboxes'])if(next[key]!==undefined&&typeof next[key]!=='boolean')throw Error('运行配置无效');
       if(next.touchSensitivity!==undefined&&(!Number.isFinite(next.touchSensitivity)||next.touchSensitivity<100||next.touchSensitivity>300))throw Error('触控灵敏度无效');
-      const nextLanguage=message.language??(multiplayer?undefined:'ja');if(nextLanguage!==language){await preview?.sync();preview?.stop();}
+      const nextLanguage=message.language??(multiplayer?undefined:'ja');if(nextLanguage!==language){await preview?.sync();await preview?.stop();}
       options=next;music=message.music;language=nextLanguage;configured=true;
       globalThis.Module ??= {}; globalThis.Module.eaglerOptions=options;
       return {};
     }
     case 'resources':await content.addResources(message.resources);return {};
+    case 'display-options':
+      if(typeof message.reducedFlash!=='boolean')throw Error('显示选项无效');
+      options.th03ReducedFlash=message.reducedFlash;
+      return (preview?.active?preview.display:api.display)({reducedFlash:message.reducedFlash});
     case 'prepare-room':if(!multiplayer||!configured||launched)throw Error('房间预载状态无效');return preview.prepare(language);
     case 'launch':
       if(!configured||launched)throw Error('游戏启动状态无效');
-      await preview?.sync();preview?.stop();input.clear();launchSerial=message.launchSerial??0;firstFrame=false;launched=true;
+      await preview?.sync();await preview?.stop();input.clear();launchSerial=message.launchSerial??0;firstFrame=false;launched=true;
 
       api=multiplayer&&options.multiplayerPreflight?(await import('./managed-native-solo.mjs')).managedAPI:playerApi;
       if(options.replayViewer)document.querySelector('#cover')?.setAttribute('hidden','');
-      try{await api.start({options,music,language:api===playerApi?language:previewLanguage()});}catch(error){launched=false;api.stop();throw error;}
+      try{await api.start({options,music,onQuit:finishExit,language:api===playerApi?language:previewLanguage()});}catch(error){launched=false;await api.stop();throw error;}
       emit({event:'runtime-info',renderer:'Native TH03',architecture:'wasm',version:'native-th03/1'});return {};
-    case 'network-cancel':await api.files({command:'sync'});input.clear();preview?.stop();api.stop();launched=false;emit({event:'exit',code:0});return {};
+    case 'network-cancel':input.clear();await preview?.stop();await api.stop();finishExit();return {};
     case 'list':case 'read':case 'write':case 'remove':case 'sync':return preview?.active?preview.files(message):api.files(message);
     case 'playback':return api.playback(message);
     case 'spectator-playback':if(!options.netplaySpectator)throw Error('当前不是观战模式');return api.playback(message);
@@ -106,22 +116,27 @@ try{
     preview={
       get active(){return previewApi.health().running;},
       files:message=>previewApi.files(message),
+        display:message=>previewApi.display(message),
       async sync(){if(this.active)await this.files({command:'sync'});},
-      stop(){previewGeneration++;previewApi.stop();input.clear();},
+      async stop(){previewGeneration++;await previewApi.stop();input.clear();},
       async prepare(){
-        await this.sync();const own=++previewGeneration;previewApi.stop();input.clear();
+        await this.sync();const own=++previewGeneration;await previewApi.stop();input.clear();
         await previewApi.start({options:{...options,roomPreview:true,previewMuted:true},music:'none',language:previewLanguage()});
-        if(own!==previewGeneration){previewApi.stop();throw Error('房间预载已取消');}
+        if(own!==previewGeneration){await previewApi.stop();throw Error('房间预载已取消');}
         for(let i=0;i<200;i++){
           if(own!==previewGeneration)throw Error('房间预载已取消');
           if(previewApi.health().frames>0)return {presented:true};
           await new Promise(resolve=>setTimeout(resolve,10));
         }
-        previewApi.stop();throw Error('房间预载画面超时');
+        await previewApi.stop();throw Error('房间预载画面超时');
       },
     };
   }else api=(await import('./managed-native-solo.mjs')).managedAPI;
   playerApi=api;
+  if(multiplayer){
+    globalThis.Module ??= {};
+    globalThis.Module.eaglerSetAudioLevels=playerApi.setAudioLevels;
+  }
   const fps=mountGameFps();
   ready=true;emit({event:'ready',saveRoot:'/savesth03'+(multiplayer?'mp':''),roomPreview:multiplayer});
   let lastFrames=0,lastAt=performance.now(),lastHealth=0;
@@ -135,5 +150,5 @@ try{
   },100);
   setInterval(()=>{if(launched)api.files({command:'sync'}).catch(error=>emit({event:'error',message:'存档同步失败：'+error.message}));},10000);
 }catch(error){emit({event:'error',message:error.message});const status=document.getElementById('status');if(status)status.textContent=error.message;}
-addEventListener('pagehide',()=>{ready=false;input.clear();preview?.stop();api?.stop();store?.close();});
+addEventListener('pagehide',()=>{ready=false;input.clear();void (async()=>{await preview?.stop();await api?.stop();store?.close();})().catch(error=>emit({event:'error',message:'退出时保存失败：'+error.message}));});
 

@@ -66,11 +66,12 @@ test('candidate recipe inventory runs before installing compiler dependencies', 
   const root = await mkdtemp(resolve(tmpdir(), 'eagler-recipe-inventory-'));
   const script = resolve(root, 'launcher/scripts/build-runtime-candidate.mjs');
   try {
+    // The release planner checks out launcher and contracts without game sources.
     for (const path of ['launcher/scripts', 'launcher/lib', 'common/contracts']) await mkdir(resolve(root,path), {recursive:true});
     for (const path of ['launcher/scripts/build-runtime-candidate.mjs', 'launcher/lib/pc98-candidate-inputs.mjs', 'common/contracts/product-catalog.mjs'])
       await copyFile(new URL('../../'+path,import.meta.url),resolve(root,path));
     const plan = resolve(root, 'plan.json');
-    await writeFile(plan, JSON.stringify({updates:[{game:'th06'}, {game:'th07'}, {game:'th10'}]}));
+    await writeFile(plan, JSON.stringify({updates:[{game:'th06'}, {game:'th07'}, {game:'th10'}, {game:'thsss'}]}));
     assert.deepEqual(JSON.parse(execFileSync(process.execPath,[script,'--missing',plan],{encoding:'utf8'})),[]);
     assert.ok(JSON.parse(execFileSync(process.execPath,[script,'--list'],{encoding:'utf8'})).includes('th20'));
   } finally {await rm(root,{recursive:true,force:true});}
@@ -133,6 +134,7 @@ test("release planning separates publication changes from game compilation", asy
     await put("launcher/config/workspace.json", JSON.stringify({repositories: {port: "ports/th08", alignment: "ports/th10", classic:"ports/th03"}}));
     const product = {features: {languages: false}, runtime: './runtime/th08/th08.html',
       multiplayerRuntime: './runtime/th08/multiplayer/th08.html',
+      multiplayer: {inputTiming: {rollbackLimit: 0, rollbackDefault: false}},
       musicRuntime: {localOggConfigureMode: 'runtime-selection', requiresCompleteOgg: true},
       package: {musicMounts: {ogg: '/music'}}};
     const alignment = {features: {languages: false}, runtime: './runtime/th10/th10.html',
@@ -192,6 +194,9 @@ test("release planning separates publication changes from game compilation", asy
     product.musicRuntime.progressiveMultiplayer = true;
     await putProduct();
     assert.deepEqual(plan(commit()).updates, [], 'waiting for existing opening tracks does not republish resource files');
+    product.multiplayer.inputTiming = {rollbackLimit: 6, sendPredictionLimit: 6, rollbackDefault: true};
+    await putProduct();
+    assert.deepEqual(plan(commit()).updates, [], 'enabling rollback reuses the installed game files');
     product.package.musicMounts.ogg = '/bgm';
     await putProduct();
     assert.deepEqual(plan(commit()).updates.map(({game, rebuild, resources}) => ({game, rebuild, resources})),
@@ -228,7 +233,19 @@ test("release planning separates publication changes from game compilation", asy
       .map(({game,rebuild,resources,testOnly})=>({game,rebuild,resources,testOnly}));
     const expected = [{game:"th03",rebuild:true,resources:false,testOnly:true}];
     await put("tools/ports/th03-native-probe/apply_visual_effects.py", "# patch the core");
-    assert.deepEqual(th03Only(commit()),expected);
+    await put("ports/th03/runtime.cpp", "// unpublished test game source changes");
+    const th03Head = commit();
+    assert.deepEqual(th03Only(th03Head),expected);
+    const unpublished = plan(th03Head, th03Base);
+    assert.deepEqual(unpublished.updates, [], 'an existing unpublished test game does not enter a deployed-site update');
+    assert.deepEqual(unpublished.deferredUpdates, [{game:'th03',reason:'unpublished game requires approved resource metadata'}]);
+    const hosted = JSON.parse(execFileSync(process.execPath, [script, th03Base, th03Head,
+      resolve(root, 'deployed-site.json'), resolve(root, 'deployed-release.json'), '', 'th03'], {encoding:'utf8'}));
+    assert.equal(hosted.hostedAddition, 'th03');
+    assert.deepEqual(hosted.updates, [{game:'th03', rebuild:true, resources:true, testOnly:true, newGame:true, managedImport:false}]);
+    assert.throws(() => execFileSync(process.execPath, [script, th03Base, th03Head,
+      resolve(root, 'deployed-site.json'), resolve(root, 'deployed-release.json'), '', 'th08'], {stdio:'pipe'}),
+      'hosted maintenance cannot add an already published game');
     await put("common/contracts/th03/story-languages.mjs", "// TH03 metadata");
     const metadata = commit();
     assert.deepEqual(JSON.parse(execFileSync(process.execPath, [script, git("rev-parse", metadata + "^"), metadata], {encoding: "utf8"}))

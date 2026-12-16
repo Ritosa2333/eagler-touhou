@@ -4,6 +4,12 @@ from shutil import copyfile
 
 
 def apply_native_options(root, replace):
+    replace('include/th03/app/classic/classic_runner.hpp',
+            '\t[[nodiscard]] ClassicRunnerStatus status() const noexcept;',
+            '\tvoid set_reduced_flash(bool enabled) noexcept;\n\t[[nodiscard]] ClassicRunnerStatus status() const noexcept;')
+    replace('src/app/classic/classic_runner.cpp',
+            'ClassicRunnerStatus ClassicRunner::status() const noexcept',
+            'void ClassicRunner::set_reduced_flash(bool enabled) noexcept { impl_->reduced_flash = enabled; }\n\nClassicRunnerStatus ClassicRunner::status() const noexcept')
     header = '#include "th03/eagler_options.hpp"'
     copyfile(Path(__file__).with_name('eagler-options.hpp'), root / 'include/th03/eagler_options.hpp')
     title = 'src/app/classic/op/classic_op_scene.cpp'
@@ -84,7 +90,7 @@ constexpr auto story_settings_version''')
     replace(backend, '#include "th03/app/new_classic/new_classic_pause.hpp"',
             header + '\n#include "th03/app/new_classic/new_classic_pause.hpp"')
     replace(backend, '\t\tconfig = options_completion->config();',
-            '\t\tconfig = options_completion->config();\n\t\teagler_options::apply(config);')
+            '\t\tconfig = options_completion->config();\n\t\tconfig.reduced_flash = eagler_options::reduced_flash;\n\t\teagler_options::apply(config);')
     scene = 'src/app/classic/op/classic_op_options_scene.cpp'
     replace(scene, '#include "th03/assets/decode.hpp"', header + '\n#include "th03/assets/decode.hpp"')
     replace('src/app/classic/op/classic_op_options_scene_internal.hpp', '\tphotosensitivity,',
