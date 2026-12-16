@@ -67,7 +67,7 @@ public:
 					float colorR,float colorG,float colorB);
 	void DrawStageObjectImage(C2DImage *pImage,float gameCoordX,float gameCoordY);
 	void DrawStageObjectImageColorScaled(C2DImage *pImage,float gameCoordX,float gameCoordY,
-										 float colorR,float colorG,float colorB);
+										 float colorR,float colorG,float colorB,float opacity=1.0f);
 	void DrawStageObjectImageWhiteMask(C2DImage *pImage,float gameCoordX,float gameCoordY);
 	void ClearPlayArea(float colorR,float colorG,float colorB);
 	void DrawCircle(float gameCoordX,float gameCoordY,float radius,
