@@ -1093,5 +1093,80 @@
     "秒数按原速 56 帧每秒换算。轮数模式下，固定计时的阶段显示秒数。F6 冻结剩余量和时间触发的狂暴，血量仍可触发狂暴。估算值带 ~。",
     "Seconds use the original 56 fps. In rounds mode, timed phases display seconds. F6 freezes the countdown and timed rage triggers. HP triggers stay active. Estimates carry a ~.",
     "秒数は原速 56 fps で換算。ラウンド表示でも時間制の段階は秒数を表示。F6 で残り時間と時間による発狂を固定し、HP による発狂は有効。推定値には ~ を表示。"
+  ],
+  [
+    "第%d关",
+    "STAGE %d",
+    "ステージ %d"
+  ],
+  [
+    "选择关卡",
+    "Stage Select",
+    "ステージ選択"
+  ],
+  [
+    "关闭",
+    "Off",
+    "オフ"
+  ],
+  [
+    "开启",
+    "On",
+    "オン"
+  ],
+  [
+    "从关卡起始处开始（没有道中）",
+    "Stage start (no midboss)",
+    "中ボスなし・最初から"
+  ],
+  [
+    "状态",
+    "State",
+    "状態"
+  ],
+  [
+    "起始血量",
+    "Starting HP",
+    "開始体力"
+  ],
+  [
+    "Bomb",
+    "Bombs",
+    "ボム"
+  ],
+  [
+    "锁残机",
+    "Lock lives",
+    "残機固定"
+  ],
+  [
+    "游戏信息",
+    "Game info",
+    "ゲーム情報"
+  ],
+  [
+    "练习工具",
+    "Practice Tools",
+    "練習ツール"
+  ],
+  [
+    "常显按键",
+    "Always show inputs",
+    "入力を常時表示"
+  ],
+  [
+    "变绿时松开",
+    "Release on green",
+    "緑で離す"
+  ],
+  [
+    "变绿时按下",
+    "Press on green",
+    "緑で押す"
+  ],
+  [
+    "按键显示",
+    "Inputs",
+    "入力表示"
   ]
 ]

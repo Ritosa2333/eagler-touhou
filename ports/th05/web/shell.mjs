@@ -127,6 +127,9 @@ try{
  },{capture:true});
  addEventListener('blur',clearAll);
  document.addEventListener('visibilitychange',()=>{if(closed)return;clearAll();clock.reset();presentation.reset();module._th05_focus(+!document.hidden);audio.visibility(document.hidden);if(document.hidden)unloadSync=sync().catch(error);});
+ canvas.addEventListener('wheel',event=>{
+  if(keyboardReady()&&module._th05_wheel(-Math.sign(event.deltaY)))event.preventDefault();
+ },{passive:false});
  const pointer=event=>canvasPoint({id:event.pointerId,x:event.clientX,y:event.clientY,type:event.type==='pointerdown'?'down':event.type==='pointermove'?'move':'up'},canvas.getBoundingClientRect());
  for(const type of ['pointerdown','pointermove','pointerup','pointercancel'])canvas.addEventListener(type,event=>{const message=pointer(event);if(type==='pointerdown')canvas.setPointerCapture(event.pointerId);if(closed||options.replayViewer)return;pointers.pointer(message,event.pointerType!=='touch'&&event.pointerType!=='pen');audio.resume();event.preventDefault();});
  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();fatal(Error('TH05 WebGL context lost'));});

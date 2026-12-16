@@ -1,6 +1,6 @@
 // Input ownership is kept separate so releasing a touch cannot release a
 // physical keyboard key. The game records the merged scan mask in Replay.
-export const virtualKey=code=>({ArrowUp:38,ArrowDown:40,ArrowLeft:37,ArrowRight:39,Enter:13,NumpadEnter:13,Escape:27,Backspace:8,Tab:9,Space:32,ShiftLeft:160,ShiftRight:161,ControlLeft:162,ControlRight:163,PageUp:33,PageDown:34,Home:36,End:35,Delete:46,Insert:45}[code]??(/^Key[A-Z]$/.test(code)?code.charCodeAt(3):/^F(?:[1-9]|1[0-2])$/.test(code)?111+Number(code.slice(1)):0));
+export const virtualKey=code=>({ArrowUp:38,ArrowDown:40,ArrowLeft:37,ArrowRight:39,Enter:13,NumpadEnter:13,Escape:27,Backspace:8,Tab:9,Space:32,ShiftLeft:160,ShiftRight:161,ControlLeft:162,ControlRight:163,PageUp:33,PageDown:34,Home:36,End:35,Delete:46,Insert:45}[code]??(/^(?:Digit|Numpad)[0-9]$/.test(code)?code.charCodeAt(code.length-1):/^Key[A-Z]$/.test(code)?code.charCodeAt(3):/^F(?:[1-9]|1[0-2])$/.test(code)?111+Number(code.slice(1)):0));
 export function createTouchInput({send,position,options,move,scene=()=>4,clock=()=>performance.now()}){
  let held=new Set(),pulse=new Map(),points=new Map(),target=null,serials={bombSerial:0,escapeSerial:0},lastTap=-Infinity,snapshot={fireEnabled:false,focusEnabled:false,joystickX:0,joystickY:0};
  function publish(next){for(const key of held)if(!next.has(key))send(key,false);for(const key of next)if(!held.has(key))send(key,true);held=next;}

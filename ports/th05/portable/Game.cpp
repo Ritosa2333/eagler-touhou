@@ -74,7 +74,7 @@ EMSCRIPTEN_KEEPALIVE int th05_tick(int render){
  ++ticks;
  if(lastStep){CScheme* next=nullptr;int id=0;if(CSchemeSwitcher::SwitchScheme(&next,&id,game->m_curSchemeID,lastStep)){delete game->m_pCurScheme;game->m_pCurScheme=next;game->m_curSchemeID=id;}}});}
 EMSCRIPTEN_KEEPALIVE int th05_step(){return th05_tick(1);}
-EMSCRIPTEN_KEEPALIVE double th05_frame_seconds(){return game?double(th5w::original::FrameDelay())/std::max(1.f,game->m_fpsLimit):1./56;}
+EMSCRIPTEN_KEEPALIVE double th05_frame_seconds(){if(th5w::practice::AdvancedOpen())return 1./60;return game?double(th5w::original::FrameDelay())/std::max(1.f,game->m_fpsLimit):1./56;}
 EMSCRIPTEN_KEEPALIVE int th05_alive(){return game&&game->m_pCurScheme&&!failed;}
 EMSCRIPTEN_KEEPALIVE int th05_scene(){return game?game->m_curSchemeID:0;}
 EMSCRIPTEN_KEEPALIVE int th05_ticks(){return int(ticks);}

@@ -3,6 +3,7 @@
 #include "../Game/Game.h"
 #include "../Game/TitleScreen/TitleScreen.h"
 #include "../Game/Practice/Practice.h"
+#include "../Game/Practice/PracticePanel.h"
 #include "../third_party/imgui/imgui_internal.h"
 #include <eagler/thprac/PracticePointer.hpp>
 #include <deque>
@@ -12,6 +13,7 @@ struct MouseEdge {float x,y;bool down;};
 std::deque<MouseEdge> edges;
 bool Hit(float x,float y) {
  if(!ImGui::GetCurrentContext())return false;
+ if(th5w::practice::panel::Hit(x,y))return true;
  for(auto* window:ImGui::GetCurrentContext()->Windows)
   if(!window->IsFallbackWindow&&window->Active&&!window->Hidden&&!(window->Flags&ImGuiWindowFlags_NoMouseInputs)&&window->OuterRectClipped.Contains({x,y}))return true;
  return false;
@@ -22,6 +24,11 @@ namespace th5w::web {
 void BeginPointerFrame(){if(edges.empty()||!ImGui::GetCurrentContext())return;const auto edge=edges.front();edges.pop_front();auto& io=ImGui::GetIO();io.MousePos={edge.x,edge.y};io.MouseDown[0]=edge.down;}
 }
 extern "C" {
+EMSCRIPTEN_KEEPALIVE int th05_wheel(int direction){
+ if(!th5w::practice::AdvancedOpen())return 0;
+ ImGui::GetIO().MouseWheel+=direction;
+ return 1;
+}
 EMSCRIPTEN_KEEPALIVE int th05_mobile_state(){using namespace eagler::thprac::mobile;poll();return int(enabled)|(int(visible)<<1)|(int(expanded[Cheats])<<2)|(int(expanded[Advanced])<<3)|(int(expanded[Information])<<4);}
 EMSCRIPTEN_KEEPALIVE void th05_pointer_cancel(){pointers.reset();edges.clear();if(ImGui::GetCurrentContext())ImGui::GetIO().MouseDown[0]=false;}
 EMSCRIPTEN_KEEPALIVE int th05_pointer(int type,int id,double x,double y,int mouse){

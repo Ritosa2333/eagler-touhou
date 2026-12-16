@@ -1,6 +1,8 @@
 #include "../../portable/Localization.hpp"
 #include "../../portable/PracticeMobile.hpp"
 #include "Practice.h"
+#include "PracticePanel.h"
+#include <cstdio>
 #include "../Game.h"
 #include "../Stage/Stage.h"
 #include "../../third_party/imgui/imgui.h"
@@ -14,10 +16,10 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND,UINT,WPARAM,LP
 namespace th5w { namespace practice {
 namespace {
 bool available=true;
-bool tools[ToolCount] = {}, assisted = false, initialized = false, focusPause = false;
+bool tools[ToolCount] = {}, assisted = false, initialized = false;
 bool overlayOpen = false,infoOpen=false,preparingSection=false;
 unsigned int timeoutLockRevision=0;
-float pauseAlpha = 0;
+int pauseIndex=0;
 int pauseAge = 0, pauseAction = -1, actionAge = 0;
 const char* keys[ToolCount] = {"F1", "F2", "F3", "F4", "F5", "F6", "F7", "U"};
 const char* labels[ToolCount] = {
@@ -46,7 +48,7 @@ bool Initialize(HWND window) {
  if (!available||initialized) return true;
  IMGUI_CHECKVERSION(); ImGui::CreateContext();
  ImGuiIO& io = ImGui::GetIO(); io.IniFilename = NULL; io.LogFilename = NULL;
- io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+ io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;
  ImGui::StyleColorsDark();
  #ifdef __EMSCRIPTEN__
  const char* font="/data/gothic.ttf";
@@ -71,7 +73,11 @@ bool Initialize(HWND window) {
  }
  for(int difficulty=1;difficulty<=3;difficulty++)ranges.AddText(YumekoShotHint(difficulty));
  for(int rage=1;rage<=2;rage++)ranges.AddText(ShinkiRageName(rage));
- ranges.AddText(th5w::locale::Text(u8"\u5bf9\u8bdd"));ranges.BuildRanges(&glyphRanges);
+ ranges.AddText(th5w::locale::Text(u8"\u5bf9\u8bdd"));for(auto* row=locale::Table();row->source;++row){
+  ranges.AddText(row->source);
+  ranges.AddText(row->japanese);
+ }
+ ranges.BuildRanges(&glyphRanges);
  if (GetFileAttributesA(font)==INVALID_FILE_ATTRIBUTES || !io.Fonts->AddFontFromFileTTF(font,16,NULL,glyphRanges.Data)) io.Fonts->AddFontDefault();
 #ifdef __EMSCRIPTEN__
  web::InitializeUI();
@@ -79,8 +85,7 @@ bool Initialize(HWND window) {
  if (!ImGui_ImplWin32_Init(window)) { ImGui::DestroyContext(); return false; }
  if (!ImGui_ImplOpenGL2_Init()) { ImGui_ImplWin32_Shutdown(); ImGui::DestroyContext(); return false; }
 #endif
- // Z activates the focused widget, matching the game's confirm key.
- io.KeyMap[ImGuiKey_Space]='Z';
+
  LoadAdvancedOptions();initialized=true; return true;
 }
 void Shutdown() { if (!initialized) return; SaveAdvancedOptions();
@@ -96,7 +101,7 @@ void BeginFrame() { if (!available||!initialized) return;
 #else
  ImGui_ImplOpenGL2_NewFrame(); ImGui_ImplWin32_NewFrame();
 #endif
- ImGui::NewFrame(); ImGui::GetIO().MouseDrawCursor=false; }
+ ImGui::NewFrame(); panel::Begin(); }
 void EndFrame(bool render) { if (!available||!initialized) return; ImGui::Render();
 #ifdef __EMSCRIPTEN__
  if(render)web::EndUI();
@@ -117,101 +122,135 @@ void WindowMessage(HWND window,UINT message,WPARAM key,LPARAM data) {
  if (message==WM_KEYDOWN && !(data & (1L<<30))) {
   if (key>=VK_F1 && key<=VK_F7) Toggle(Tool(key-VK_F1));
   else if (key=='U') Toggle(EnemyInvincible);
-  else if (key==VK_BACK && !ImGui::IsAnyItemActive()) overlayOpen=!overlayOpen;
+  else if (key==VK_BACK && !EditingSetupNumber() && !AdvancedOpen()) overlayOpen=!overlayOpen;
  }
  if (message==WM_KILLFOCUS) {
   ImGuiIO& io=ImGui::GetIO(); memset(io.KeysDown,0,sizeof(io.KeysDown)); memset(io.MouseDown,0,sizeof(io.MouseDown));
  }
 }
-// Layout follows purple thprac: TH06::THPauseMenu, THOverlay and
-// GuiHotKey::OnWidgetUpdate (thprac_th06.cpp / thprac_gui_components.cpp).
-// Only the renderer/backend and game-state actions are adapted for uth05win.
-void FocusPause() { focusPause=true; pauseAge=0; pauseAlpha=0; pauseAction=-1; actionAge=0; }
-void DrawPause(CStage& stage) {
- if (!available||!initialized||AdvancedOpen()) return;
- ImGuiIO& io=ImGui::GetIO(); io.MouseDrawCursor=true;
- ++pauseAge;
- if (pauseAction<0) pauseAlpha=ImMin(.8f,pauseAlpha+.1f);
- else pauseAlpha=ImMax(0.f,pauseAlpha-.1f);
- if (pauseAction>=0 && ++actionAge>=10) {
-  if (pauseAction==0) stage.PracticeResume();
+void FocusPause(){pauseIndex=pauseAge=actionAge=0;pauseAction=-1;}
+void DrawPause(CStage& stage){
+ if(!available||!initialized||AdvancedOpen())return;
+ if(pauseAction>=0&&++actionAge>=10){
+  if(pauseAction==0)stage.PracticeResume();
   else stage.PracticeExit(pauseAction);
   return;
  }
- // THPauseMenu: 384x448 at (32,16), borderless, square corners,
- // 140px top spacer, 119px indent and 130x25 buttons.
- ImGui::SetNextWindowPos(ImVec2(32,16),ImGuiCond_Always);
- ImGui::SetNextWindowSize(ImVec2(384,448),ImGuiCond_Always);
- ImGui::SetNextWindowBgAlpha(pauseAlpha);
- ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding,0.f);
- ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize,0.f);
- ImGui::Begin("Pause Menu",NULL,ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoCollapse|
-  ImGuiWindowFlags_NoTitleBar|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoBringToFrontOnFocus|ImGuiWindowFlags_NoSavedSettings);
- if (focusPause) ImGui::SetWindowFocus();
- if (pauseAlpha>=.8f) {
-  if (pauseAge>10 && pauseAction<0) {
-   if (ImGui::IsKeyPressed(VK_ESCAPE,false)) pauseAction=0;
-   else if (ImGui::IsKeyPressed('Q',false)) pauseAction=2;
-   else if (ImGui::IsKeyPressed('R',false)) pauseAction=3;
-  }
-  ImGui::Dummy(ImVec2(10,140));
-  ImGui::Indent(119);
-  for (int i=0;i<4;i++) {
-   bool pressed=ImGui::Button(pauseLabels[i],ImVec2(130,25));
-   // GuiButton explicitly accepts the game's confirm key, including after
-   // mouse use (Dear ImGui's navigation highlight can then be disabled).
-   if (ImGui::IsItemFocused() && (ImGui::IsKeyPressed('Z',false)||ImGui::IsKeyPressed(VK_RETURN,false))) pressed=true;
-   if (pressed && pauseAction<0) pauseAction=i;
-   if (focusPause && i==0) {
-    ImGui::FocusWindow(ImGui::GetCurrentWindow());
-    ImGui::SetFocusID(ImGui::GetItemID(),ImGui::GetCurrentWindow());
-    GImGui->NavDisableHighlight=false;
-   }
-   ImGui::Spacing();
-  }
-  focusPause=false;
-  ImGui::Unindent(119);
+ const bool ready=++pauseAge>10&&pauseAction<0;
+ panel::Panel box(panel::Surface::Score,92,156,264,156,ready);
+ box.Heading(locale::Text(u8"\u7ec3\u4e60\u6a21\u5f0f"));
+ if(ready){
+  pauseIndex=panel::Navigate(pauseIndex,4);
+  if(panel::Cancel())pauseAction=0;
+  else if(ImGui::IsKeyPressed('Q',false))pauseAction=2;
+  else if(ImGui::IsKeyPressed('R',false))pauseAction=3;
+  else if(panel::Confirm())pauseAction=pauseIndex;
  }
- ImGui::End();
- ImGui::PopStyleVar(2);
+ for(int i=0;i<4;++i){
+  const int y=48+i*25;
+  if(panel::PointerMoved()&&box.Hover(6,y-3,252,25))pauseIndex=i;
+  if(box.Row(y,pauseLabels[i],pauseIndex==i,25))pauseAction=i;
+ }
+}
+
+namespace {
+// TH02 uses 12 header lines and 18 lines per tool on a 400-line screen.
+#ifdef __EMSCRIPTEN__
+constexpr int AssistY(int y){return (y*480+200)/400;}
+constexpr int assistTop=AssistY(12);
+#else
+constexpr int AssistY(int y){return y;}
+constexpr int assistTop=40+12;
+#endif
+constexpr int assistW=208,assistH=AssistY(12+18*(ToolCount+1));
+struct AssistPosition {
+ int x=40,y=assistTop,dx=0,dy=0;
+ bool moving=false;
+} assist;
+
+const char* CompactLabel(int i){
+ static const char* const shortNames[]={
+  locale::Text(u8"\u65e0\u654c"),locale::Text(u8"\u9501\u6b8b\u673a"),locale::Text(u8"\u9501\u68a6\u70b9"),
+  locale::Text(u8"\u9501Bomb"),locale::Text(u8"\u9501\u706b\u529b"),locale::Text(u8"\u9501\u65f6"),
+  locale::Text(u8"\u81ea\u52a8B"),locale::Text(u8"\u654c\u4eba\u65e0\u654c"),locale::Text(u8"\u6e38\u620f\u4fe1\u606f")
+ };
+ return i==InfiniteLives&&Options().noContinue?locale::Text(u8"\u4e0d\u75ae"):shortNames[i];
+}
+}
+void DrawTools(panel::Panel& box,bool compact){
+ using namespace panel;
+ if(compact){
+  const bool grip=box.Hover(0,0,assistW,AssistY(12));
+  for(int i=0;i<2;++i)box.Rect(90,AssistY(4+3*i),28,1,grip?accent:line);
+  if(grip&&ImGui::IsMouseClicked(0)){
+   assist.moving=true;
+   assist.dx=box.MouseX();
+   assist.dy=int(ImGui::GetIO().MousePos.y)-assist.y;
+  }
+ }else box.Heading(locale::Text(u8"\u7ec3\u4e60\u5de5\u5177"));
+ for(int i=0;i<=ToolCount;++i){
+  const bool info=i==ToolCount;
+  const char* name=CompactLabel(i);
+  if(!compact){
+   name=info?locale::Text(u8"\u66f4\u591a\u6e38\u620f\u4fe1\u606f"):labels[i];
+   if(i==InfiniteLives&&Options().noContinue)name=locale::Text(u8"\u4e0d\u75ae");
+  }
+  const int top=compact?AssistY(12+i*18):43+i*23;
+  const int bottom=compact?AssistY(12+(i+1)*18):top+23;
+  const int y=top+(compact?AssistY(1):3);
+  const bool hover=box.Hover(0,top,box.width,bottom-top);
+  if(hover&&ImGui::IsMouseClicked(0)){
+   if(info){
+    infoOpen=!infoOpen;
+#ifdef __EMSCRIPTEN__
+    if(mobile::Enabled())eagler::thprac::mobile::expanded[eagler::thprac::mobile::Information]=infoOpen;
+#endif
+   }
+   else Toggle(Tool(i));
+  }
+  const bool on=info?infoOpen:Enabled(Tool(i));
+  if(compact){
+   char label[128];
+   sprintf_s(label,on?"[%s: %s]":" %s: %s",info?"Tab":keys[i],name);
+   box.Text(5,y,label,on?cyan:hover?accent:normal);
+   continue;
+  }
+  if(hover)box.Focus(y);
+  box.Text(20,y,info?"Tab":keys[i],on?cyan:gold);
+  box.Text(54,y,name,on?cyan:normal);
+  box.Lamp(box.width-28,y+4,on);
+ }
 }
 void DrawStatus() {
  if (!available || !initialized || !CGame::s_pCurGame || original::DemoActive()) return;
  if (CGame::s_pCurGame->m_curSchemeID==4 && !Replay())
   for (int i=0;i<ToolCount;i++) if (tools[i]) { MarkAssisted(); break; }
- if(AdvancedOpen()){DrawAdvanced();return;}
+ if(AdvancedOpen()){assist.moving=false;DrawAdvanced();return;}
  DrawRuntimeHUD();
- if (!mobile::Show(mobile::Cheats,overlayOpen)) {DrawAdvanced();return;}
- ImGui::GetIO().MouseDrawCursor=true;
- ImGui::SetNextWindowPos(ImVec2(10,10),ImGuiCond_Always);
- ImGui::SetNextWindowBgAlpha(.5f);
- if(!mobile::Begin(mobile::Cheats,"Mod Menu###th05-cheats",ImGuiWindowFlags_NoTitleBar|ImGuiWindowFlags_NoResize|
-  ImGuiWindowFlags_NoMove|ImGuiWindowFlags_AlwaysAutoResize|ImGuiWindowFlags_NoSavedSettings|
-  ImGuiWindowFlags_NoFocusOnAppearing|ImGuiWindowFlags_NoNav)){ImGui::End();DrawAdvanced();return;}
- const Tool order[]={Invincible,InfiniteLives,LockDream,InfiniteBombs,KeepPower,LockTimeout,AutoBomb,EnemyInvincible};
- if(mobile::Enabled()){ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,ImVec2(6,5));ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,ImVec2(8,6));}
- for (Tool tool:order) {
-  const int i=int(tool);
-  char text[128]; const bool enabled=Enabled(Tool(i));
-  if(keys[i][0])sprintf_s(text,enabled?"[%s: %s]":"%s: %s",keys[i],labels[i]);
-  else sprintf_s(text,enabled?"[%s]":"%s",labels[i]);
-  if (i==InfiniteLives&&Options().noContinue)sprintf_s(text,enabled?"[F2: %s]":"F2: %s",th5w::locale::Text(u8"\u4e0d\u75ae"));
-  if(mobile::Enabled()){bool checked=enabled;if(ImGui::Checkbox(text,&checked))Toggle(tool);continue;}
-  if (enabled) ImGui::PushStyleColor(ImGuiCol_Text,ImVec4(0,1,0,1));
-  const ImVec2 cursor=ImGui::GetCursorPos();
-  ImGui::TextUnformatted(text);
-  ImGui::SetCursorPos(cursor);
-  if (enabled) ImGui::PopStyleColor();
-  ImGui::PushID(i);
-  if (ImGui::InvisibleButton("##tool",ImGui::CalcTextSize(text))) Toggle(Tool(i));
-  ImGui::PopID();
+ bool showTools=overlayOpen;
+#ifdef __EMSCRIPTEN__
+ if(mobile::Enabled()){
+  namespace touch=eagler::thprac::mobile;
+  if(!touch::visible){assist.moving=false;return;}
+  panel::Panel bar(panel::Surface::Score,8,6,286,34);
+  showTools=touch::expanded[touch::Cheats];
+  bar.Text(21,9,locale::Text(u8"\u7ec3\u4e60\u5de5\u5177"),showTools?panel::cyan:panel::gold);
+  bar.Text(265,9,locale::Text(u8"\u9ad8\u7ea7\u9009\u9879"),panel::gold,true);
+  if(bar.Click(0,0,143,34)){
+   showTools=touch::expanded[touch::Cheats]=!showTools;
+   assist.y=std::max(assist.y,42);
+  }
+  if(bar.Click(143,0,143,34)){SetAdvancedOpen(true);return;}
  }
- if(mobile::Enabled())ImGui::PopStyleVar(2);
- char infoText[128];sprintf_s(infoText,infoOpen?"[Tab: %s]":"Tab: %s",th5w::locale::Text(u8"\u66f4\u591a\u6e38\u620f\u4fe1\u606f"));
- if(infoOpen)ImGui::PushStyleColor(ImGuiCol_Text,ImVec4(0,1,0,1));
- const ImVec2 infoPos=ImGui::GetCursorPos();ImGui::TextUnformatted(infoText);ImGui::SetCursorPos(infoPos);
- if(infoOpen)ImGui::PopStyleColor();
- if(ImGui::InvisibleButton("Tab",ImGui::CalcTextSize(infoText)))infoOpen=!infoOpen;
- ImGui::End();DrawAdvanced();
+#endif
+ if(!showTools){assist.moving=false;return;}
+ if(assist.moving){
+  const auto p=ImGui::GetIO().MousePos;
+  assist.x=Config::Bound(int(p.x)-assist.dx,0,640-assistW);
+  assist.y=Config::Bound(int(p.y)-assist.dy,mobile::Enabled()?42:0,480-assistH);
+  assist.moving=ImGui::IsMouseDown(0);
+ }
+ panel::Panel box(panel::Surface::Overlay,assist.x,assist.y,assistW,assistH);
+ DrawTools(box,true);
 }
 } }

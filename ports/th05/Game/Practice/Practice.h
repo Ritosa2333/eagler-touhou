@@ -29,6 +29,7 @@ void DrawStatus();
 void OpenSetup(int stage);
 int DrawSetup(int age); // 0 = editing, 1 = start, 2 = return
 bool StartSetup();
+bool EditingSetupNumber();
 Config& MenuConfig();
 }
 }
