@@ -78,6 +78,7 @@ const samePixels = (a, b, message) => assert.equal(Buffer.compare(a, b), 0, mess
     }
     const mid = pixels(corrected, 128), full = pixels(corrected, 256);
     if (!mid.equals(full)) visiblyInterpolated++;
+    const shownFrame = corrected._th03_classic_logic_frame();
     assert.equal(corrected._th03_classic_capture(0), 1);
     const priorHash = corrected._th03_semantic_state_hash();
     for (let j = 0; j < length; j++) {
@@ -91,6 +92,7 @@ const samePixels = (a, b, message) => assert.equal(Buffer.compare(a, b), 0, mess
     const phase = corrected._th03_classic_present_phase();
     assert.ok(phase >= 127 && phase <= 128, 'the live tick starts the interpolation clock');
     assert.equal(corrected._th03_classic_restore(0), 1);
+    assert.equal(corrected._th03_classic_logic_frame(), shownFrame, 'rollback restores the fireball frame');
     assert.equal(corrected._th03_semantic_state_hash(), priorHash);
     samePixels(pixels(corrected, 128), mid, 'the restored frame keeps its motion layer');
     samePixels(pixels(corrected, 256), full, 'the restored frame keeps its reduced-flash layer');

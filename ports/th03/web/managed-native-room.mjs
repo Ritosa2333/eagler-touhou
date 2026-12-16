@@ -8,7 +8,7 @@ import {createRoomSelectionInput} from './native-versus-input.mjs';
 import {queueConfirmedAudio,synthesizeConfirmedAudio} from './native-confirmed-audio.mjs';
 import {prepareRoomChannel} from './native-room-start.mjs';
 import {packTouch,MAX_INPUT} from './touch-input.js';
-import {drawHitPoint,showHitPoint} from './native-hit-point.mjs';
+import {drawLogicFrame,drawHitPoint,showHitPoint} from './native-hit-point.mjs';
 import {decodeReplay,unpackReplayFrame} from './native-replay.mjs';
 import {createRoomRecorder} from './native-room-recorder.mjs';
 import {createNativeReplayPlayer} from './native-replay-player.mjs';
@@ -92,6 +92,7 @@ function draw(){
    const context=target.getContext('2d',{alpha:false}),buffer=engine.HEAPU8.buffer;
    if(frameBuffer!==buffer||framePointer!==pointer){frameBuffer=buffer;framePointer=pointer;frameImage=new ImageData(new Uint8ClampedArray(buffer,pointer,640*400*4),640,400);}
    context.putImageData(frameImage,0,0);
+   drawLogicFrame(context,engine._th03_classic_logic_frame());
    drawnSelection=engine._th03_classic_selection_state()>=0;
    if(drawnSelection)selectionView?.draw(context);
    if(roomHitboxes){drawHitPoint(context,engine._th03_classic_point_x(),engine._th03_classic_point_y());drawHitPoint(context,engine._th03_classic_point_x2(),engine._th03_classic_point_y2());}

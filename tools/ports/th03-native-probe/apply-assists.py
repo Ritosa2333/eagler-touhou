@@ -449,6 +449,12 @@ replace(classic_audio, 'ClassicAudioStatus ClassicAudioSession::status() const n
 
 ClassicAudioStatus ClassicAudioSession::status() const noexcept''')
 
+# fireball_add() uses this counter before the frame footer increments it.
+# The result banner reuses it as an animation timer.
+replace('src/core/frame.cpp', 'state.round_frame++;',
+        '''th03_logic_frame = state.defeat_flag == DefeatFlag::none
+        ? static_cast<int>(state.round_or_result_frame) : -1;
+    state.round_frame++;''')
 replace('src/core/frame.cpp', 'namespace th03::detail {', '''extern "C" {
 int th03_assist_focus = 0;
 int th03_assist_focus_p2 = 0;
@@ -461,6 +467,7 @@ int th03_assist_y = -1;
 int th03_assist_x2 = -1;
 int th03_assist_y2 = -1;
 unsigned th03_assist_seen = 0;
+int th03_logic_frame = -1;
 int th03_netplay_paused = 0;
 int th03_surrender_request = 0;
 int th03_surrender_allowed = 0;

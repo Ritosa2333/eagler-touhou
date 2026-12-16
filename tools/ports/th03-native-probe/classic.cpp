@@ -21,6 +21,7 @@
 #include "th03/formats/v14.hpp"
 extern "C" const th03::formats::ReplayDocument* th03_semantic_match_recording();
 extern "C" int th03_read_selection();
+extern "C" int th03_logic_frame;
 extern "C" bool th03_render_selection(unsigned);
 extern "C" bool th03_fast_room_selection;
 
@@ -60,6 +61,7 @@ unsigned point_age = 99;
 int scene = 0;
 struct HostSnapshot {
 	int focus[2],x[2],y[2],touch_active[2],touch_unlimited[2],touch_x[2],touch_y[2];
+	int logic_frame;
 	int surrender_request,surrender_allowed;unsigned seen,age;
 	th03::eagler_visual::Checkpoint compositor;
 };
@@ -143,6 +145,7 @@ int th03_classic_create_mode(bool versus,const th03::GameInit* checkpoint=nullpt
 	shot_samples.clear();
 	th03_room_replay = versus;
 	th03_fast_room_selection = false;
+	th03_logic_frame = -1;
 	runner.reset(); audio.reset(); if(!versus) th03_room_rank = -1; master_volume = music_volume = effect_volume = 100; th03_charge_enabled = 0; th03_charge_mode[0] = th03_charge_mode[1] = 0; th03_match_winner = -1; th03_match_serial = 0; tick = 0; samples.clear(); replay_bytes.clear(); replay_serial = 0; deferred_audio = false; frame_command_count = 0; point_age = 99; scene = 0; th03_netplay_paused = 0; th03_assist_focus = 0; th03_assist_x = -1; th03_assist_y = -1;
 	for(int seat = 0; seat < 2; ++seat) th03_touch_active[seat] = th03_touch_unlimited[seat] = th03_touch_x[seat] = th03_touch_y[seat] = 0;
 	th03_surrender_request = th03_surrender_allowed = 0;
@@ -243,6 +246,7 @@ int th03_classic_step_pair(std::uint16_t input, std::uint16_t second, std::uint1
 	if(!result) return -100 - static_cast<int>(result.error().code);
 	scene = static_cast<int>(result->pixel_oracle_identity.scene);
 	if(scene != 3) th03::room_selection::active = false;
+	if(scene != 9 && !th03_netplay_paused) th03_logic_frame = -1;
 	// Historical draws rebuild compositing data, but only a new live tick
 	// restarts the interpolation clock. A rejected prediction never does.
 	if(!replaying_visual && previous_publication != th03::eagler_visual::publication &&
@@ -359,7 +363,7 @@ int th03_classic_capture(int slot) {
 	th03::eagler_visual::capture(s.compositor);
 	s.focus[0]=th03_assist_focus;s.focus[1]=th03_assist_focus_p2;s.x[0]=th03_assist_x;s.y[0]=th03_assist_y;s.x[1]=th03_assist_x2;s.y[1]=th03_assist_y2;
 	for(int i=0;i<2;i++){s.touch_active[i]=th03_touch_active[i];s.touch_unlimited[i]=th03_touch_unlimited[i];s.touch_x[i]=th03_touch_x[i];s.touch_y[i]=th03_touch_y[i];}
-	s.surrender_request=th03_surrender_request;s.surrender_allowed=th03_surrender_allowed;s.seen=th03_assist_seen;s.age=point_age;return 1;
+	s.surrender_request=th03_surrender_request;s.surrender_allowed=th03_surrender_allowed;s.logic_frame=th03_logic_frame;s.seen=th03_assist_seen;s.age=point_age;return 1;
 }
 int th03_classic_restore(int slot) {
 	if(slot<0||slot>=16)return 0;
@@ -367,7 +371,7 @@ int th03_classic_restore(int slot) {
 	if(!th03_semantic_restore(slot, &s.compositor))return 0;
 	th03_assist_focus=s.focus[0];th03_assist_focus_p2=s.focus[1];th03_assist_x=s.x[0];th03_assist_y=s.y[0];th03_assist_x2=s.x[1];th03_assist_y2=s.y[1];
 	for(int i=0;i<2;i++){th03_touch_active[i]=s.touch_active[i];th03_touch_unlimited[i]=s.touch_unlimited[i];th03_touch_x[i]=s.touch_x[i];th03_touch_y[i]=s.touch_y[i];}
-	th03_surrender_request=s.surrender_request;th03_surrender_allowed=s.surrender_allowed;th03_assist_seen=s.seen;point_age=s.age;return 1;
+	th03_surrender_request=s.surrender_request;th03_surrender_allowed=s.surrender_allowed;th03_logic_frame=s.logic_frame;th03_assist_seen=s.seen;point_age=s.age;return 1;
 }
 EMSCRIPTEN_KEEPALIVE void th03_classic_release_visual(int slot) {
 	hosts[static_cast<std::size_t>(slot)].compositor = {};
@@ -387,6 +391,7 @@ EMSCRIPTEN_KEEPALIVE int th03_classic_selection_state() { return scene == 3 ? th
 EMSCRIPTEN_KEEPALIVE int th03_classic_show_selection(unsigned state) { return scene == 3 && th03_render_selection(state); }
 void th03_classic_start_versus() { (void)th03_classic_create_versus(); }
 int th03_classic_boot_state() { return 0; }
+EMSCRIPTEN_KEEPALIVE int th03_classic_logic_frame() { return th03_logic_frame; }
 int th03_classic_paused() { return th03_netplay_paused; }
 int th03_classic_surrender_allowed() { return th03_surrender_allowed; }
 void th03_classic_surrender(int seat, int match) { if(seat >= 0 && seat < 2) th03_surrender_request = 1 + seat + (match ? 2 : 0); }

@@ -13,3 +13,18 @@ export function drawHitPoint(context,x,y){
 export function showHitPoint({playing,focus,focusEnabled=true,focusPoint=true,always=false}){
  return !!playing&&(!!always||focusEnabled!==false&&focusPoint!==false&&!!focus);
 }
+
+// Keep all five digits inside the 32px gutter between the two playfields.
+export function drawLogicFrame(ctx,frame){
+ if(frame<0)return;
+ ctx.save();
+ ctx.font='16px TH03Runtime';
+ ctx.textAlign='center';
+ ctx.lineWidth=2;
+ ctx.strokeStyle='#000';
+ // fireball_add alternates scatter and focus every 256 simulation frames.
+ ctx.fillStyle=frame%512<256?'#80ffff':'#ffcc55';
+ ctx.strokeText(String(frame),320,54,30);
+ ctx.fillText(String(frame),320,54,30);
+ ctx.restore();
+}

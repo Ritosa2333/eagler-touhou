@@ -1,6 +1,6 @@
 import {FireControl} from './fire-control.js';
 import {createNativeMusic,nativeMusicSource} from './native-music-player.mjs';
-import {drawHitPoint,showHitPoint} from './native-hit-point.mjs';
+import {drawLogicFrame,drawHitPoint,showHitPoint} from './native-hit-point.mjs';
 import {packTouch,unpackTouch} from './touch-input.js';
 import {encodeReplay,decodeReplay} from './native-replay.mjs';
 import {createNativeReplayPlayer} from './native-replay-player.mjs';
@@ -51,6 +51,7 @@ function draw(){
    const ctx=canvas().getContext('2d',{alpha:false}),buffer=engine.HEAPU8.buffer;
    if(frameBuffer!==buffer||framePointer!==pointer){frameBuffer=buffer;framePointer=pointer;frameImage=new ImageData(new Uint8ClampedArray(buffer,pointer,640*400*4),640,400);}
    ctx.putImageData(frameImage,0,0);
+   drawLogicFrame(ctx,engine._th03_classic_logic_frame());
    if(showHitPoint({playing:engine._th03_classic_point_x()>=0,focus:localFocus,focusPoint:settings.focusHitboxEnabled,always:settings.alwaysHitbox}))drawHitPoint(ctx,engine._th03_classic_point_x(),engine._th03_classic_point_y());
    frames++;
   }
