@@ -88,15 +88,21 @@ bool BrowserRuntime::write(const char* p,const u8* b,u32 size){
 #endif
     const auto name=path(p);
     if(name.starts_with("replay/")&&name.ends_with(".rpy"))return write_replay(p,{b,b+size});
-    if(!put(p,b,size))return false;return file_device().save(p,b,size);
+    return save_user_file(p,b,size);
+}
+bool BrowserRuntime::save_user_file(const char* p,const u8* b,u32 size){
+#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+    if(multiplayer_driver&&multiplayer_driver->Initialized()&&!app.session.netplay.Retired())
+        return multiplayer_driver->Write(path(p),b,size);
+#endif
+    return put(p,b,size)&&file_device().save(p,b,size);
 }
 bool BrowserRuntime::write_replay(const char* p,std::vector<u8> bytes){
     if(motion.used()&&!motion.playing){
         const auto tail=motion.trailer(8);if(tail.empty())return false;
         bytes.insert(bytes.end(),tail.begin(),tail.end());
     }
-    if(!put(p,bytes.data(),bytes.size()))return false;
-    return file_device().save(p,bytes.data(),bytes.size());
+    return bytes.size()<=UINT32_MAX&&save_user_file(p,bytes.data(),u32(bytes.size()));
 }
 bool BrowserRuntime::player_motion(const PlayerMovementState& state,float speed,const FrameTiming& timing,float& x,float& y){
     const auto& g=app.game;if((g.globals.game_flags&516)!=4)return false;

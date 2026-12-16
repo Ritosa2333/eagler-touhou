@@ -3,6 +3,18 @@
 #include "Movement.hpp"
 #include <cmath>
 namespace th11 {
+void Stage::stage_camera_position_interpolated(){
+#ifdef TH11_MULTIPLAYER
+    // THPrac 404663 corrects both clocks after STD opcode 3. MP chapter
+    // restore uses the recorded clock, including transition/loading cadence.
+    if(state.stage_number==6&&!state.script_timer.current&&multiplayer_replay_background_frame!=INT32_MIN){
+        const i32 offset=multiplayer_replay_background_frame;
+        state.script_timer.current=state.position_interpolation.timer.current=offset;
+        state.script_timer.fractional=state.position_interpolation.timer.fractional=float(offset);
+        return;
+    }
+#endif
+}
 Stage::~Stage(){
 #ifdef TH11_MULTIPLAYER
     EndRollbackFrame();deformation_pool.release(mesh);mesh=nullptr;

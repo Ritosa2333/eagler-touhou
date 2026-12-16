@@ -9,7 +9,7 @@ bool ShotManager::CaptureRollbackFrame(Netplay::RollbackJournal& journal){
         damage_areas,locked_target,target_locked,last_error,shots,converted_laser_spec,activity);
 }
 bool PlayerFrame::CaptureRollbackFrame(Netplay::RollbackJournal& journal){
-    const bool values=rollback_capture_values(journal,practice,state,input,spell,last_error,
+    const bool values=rollback_capture_values(journal,state,input,spell,last_error,
         motion.state,motion.options,motion.body,motion.focus_animation,motion.last_error);
     // motion/body is embedded: AnmManager owns only its geometry allocation,
     // not this VM payload. Reference-bound services remain constructor-owned.

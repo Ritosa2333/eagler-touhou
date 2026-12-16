@@ -163,6 +163,24 @@ void startGame(int c, int s, int d, int seed, const int* replayInitial, const Se
     bindScreenAnimation(7, 51);
   initializeStageAnimations();
   if (!multiplayer::active) initializePlayerAnimation();
+  if (multiplayer::active) {
+    if(retainedPilot) {
+      auto& first=multiplayer::pilots[0];
+      first.resources=retainedPilot->resources; first.graze=retainedPilot->graze;
+      first.misses=retainedPilot->misses; first.ghost=retainedPilot->ghost;
+      first.px=retainedPilot->x;first.py=retainedPilot->y;first.playerFocused=retainedPilot->focused;
+    }
+    multiplayer::initializePilots(carry != nullptr);
+    // The entry captures inventory before its presentation events are consumed.
+    auto& entry = multiplayer::stageEntry;
+    for (unsigned seat=0; seat<multiplayer::options.count; ++seat) {
+      entry.resources[seat]=multiplayer::pilots[seat].resources;
+      entry.graze[seat]=multiplayer::pilots[seat].graze;
+      entry.misses[seat]=multiplayer::pilots[seat].misses;
+      entry.x[seat]=multiplayer::pilots[seat].px;entry.y[seat]=multiplayer::pilots[seat].py;
+      entry.focused[seat]=multiplayer::pilots[seat].playerFocused;
+    }
+  }
   spawn("main", 0, 0, 10000, 0, 0);
   // Native birth sets20000. Enemy18 of the input0 tick only clears it;
   // the first regular main update belongs to input1, without shifting Replay.

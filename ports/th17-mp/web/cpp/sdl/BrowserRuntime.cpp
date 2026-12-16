@@ -684,7 +684,15 @@ bool sample_and_tick(double input_time=-1,bool capture_only=false){
  for(u32 i=0;i<256;i++)keys[i]=keys[i]||sample.keys[i];app->touch={sample.motion,sample.x,sample.y};
  u32 buttons=0;
  const u32 controller_keys=mappedPad<0?sample_controller(buttons):0;
- u32 held=keyboard_keys(keys)|controller_keys; controls.update(held);app->controller_buttons=buttons;
+ const u32 held=keyboard_keys(keys)|controller_keys;
+#if TH17_MULTIPLAYER
+ if(room&&!room->local_results){
+  if(room->capture_physical(held,app->touch))return capture_only?room->session.flush_inputs(room->now_ms):room->update();
+  room->session.flush_inputs(room->now_ms);
+  return false;
+ }
+#endif
+ controls.update(held);app->controller_buttons=buttons;
  const bool focus=lost_focus;lost_focus=false;
  const bool ok=app->step(controls.held,controls.pressed,controls.repeated,measured_fps,focus);
  const double now=double(SDL_GetTicksNS())/1e9;if(!window_start)window_start=now;
