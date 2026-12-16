@@ -1,3 +1,4 @@
+import {prepareRoomSelection} from './native-room-selection.mjs';
 import {setRoomRules} from './native-room-rules.mjs';
 import {createNativeMusic,nativeMusicSource} from './native-music-player.mjs';
 import {createManagedTransport} from './managed-transport.mjs';
@@ -22,7 +23,7 @@ import {nativeFrameClock,nativePresentationClock,TH03_TICK_MS} from './native-fr
 import {installNativeFont,loadNativeFont,obsoleteGlyphAsset,readNativeAsset} from './managed-data.mjs';
 
 let roomRules,engine, transport, match, timer, animation, publisher, viewer, reportTimer, replayPlayer, bgm, run, revision=0, frames=0, audio, audioTime=0, stopped=true, localSeat=0, localPoint=false, roomHitboxes=false, lastPlaying=false, menuChoice=0, displayLanguage=storyLanguages[0],musicMode='ogg';
-let spectatorGestures,spectatorPause,spectatorPaint,spectatorSelection,roomRecorder;
+let selectionView,spectatorGestures,spectatorPause,spectatorPaint,spectatorSelection,roomRecorder;
 let roomLoad,advance,recoveryTasks;
 let musicLevel=1,effectsLevel=1,effectsGain;
 const canvas = () => document.querySelector('#canvas');
@@ -92,6 +93,7 @@ function draw(){
    if(frameBuffer!==buffer||framePointer!==pointer){frameBuffer=buffer;framePointer=pointer;frameImage=new ImageData(new Uint8ClampedArray(buffer,pointer,640*400*4),640,400);}
    context.putImageData(frameImage,0,0);
    drawnSelection=engine._th03_classic_selection_state()>=0;
+   if(drawnSelection)selectionView?.draw(context);
    if(roomHitboxes){drawHitPoint(context,engine._th03_classic_point_x(),engine._th03_classic_point_y());drawHitPoint(context,engine._th03_classic_point_x2(),engine._th03_classic_point_y2());}
    else if(replayPlayer&&localPoint)drawHitPoint(context,engine._th03_classic_point_x(),engine._th03_classic_point_y());
    drawnEngine=engine;drawnFrame=frame;drawnRollbacks=rollbacks;drawnCanvas=target;drawnPhase=phase;frames++;
@@ -125,7 +127,7 @@ function prepareShot(engine){
   return true;
  };
 }
-function stop(){stopped=true;drawPause(null,null);roomLoad?.abort();roomLoad=undefined;spectatorSelection?.stop();spectatorSelection=undefined;spectatorGestures?.abort();spectatorGestures=undefined;bgm?.stop();bgm=undefined;replayPlayer?.stop();replayPlayer=undefined;roomRecorder?.stop();roomRecorder=undefined;clearInterval(reportTimer);publisher?.stop();publisher=undefined;viewer?.stop();viewer=undefined;clearInterval(timer);cancelAnimationFrame(animation);advance=undefined;match?.stop();match=undefined;recoveryTasks?.port1.close();recoveryTasks?.port2.close();recoveryTasks=undefined;transport?.close();transport=undefined;engine?._th03_classic_destroy();engine=drawnEngine=drawnCanvas=frameImage=frameBuffer=undefined;canvas()?.removeEventListener('pointerdown',clickMenu);canvas()?.removeEventListener('pointerdown',unlock);removeEventListener('keydown',unlock);delete globalThis.__eaglerPC98Input.menuPointer;void audio?.close();audio=effectsGain=undefined;audioTime=0;}
+function stop(){selectionView=undefined;stopped=true;drawPause(null,null);roomLoad?.abort();roomLoad=undefined;spectatorSelection?.stop();spectatorSelection=undefined;spectatorGestures?.abort();spectatorGestures=undefined;bgm?.stop();bgm=undefined;replayPlayer?.stop();replayPlayer=undefined;roomRecorder?.stop();roomRecorder=undefined;clearInterval(reportTimer);publisher?.stop();publisher=undefined;viewer?.stop();viewer=undefined;clearInterval(timer);cancelAnimationFrame(animation);advance=undefined;match?.stop();match=undefined;recoveryTasks?.port1.close();recoveryTasks?.port2.close();recoveryTasks=undefined;transport?.close();transport=undefined;engine?._th03_classic_destroy();engine=drawnEngine=drawnCanvas=frameImage=frameBuffer=undefined;canvas()?.removeEventListener('pointerdown',clickMenu);canvas()?.removeEventListener('pointerdown',unlock);removeEventListener('keydown',unlock);delete globalThis.__eaglerPC98Input.menuPointer;void audio?.close();audio=effectsGain=undefined;audioTime=0;}
 function menuPointer(message){const state=match?.pause.state;if(!state||state.owner===null)return false;if(state.owner===localSeat&&message.type==='down'){const r=canvas().getBoundingClientRect(),scale=Math.min(r.width/640,r.height/400),x=(message.x*r.width-(r.width-640*scale)/2)/scale,y=(message.y*r.height-(r.height-400*scale)/2)/scale,left=16+localSeat*320,row=Math.floor((y-100)/46);if(x>=left&&x<left+288&&row>=0&&row<3&&(y-100)%46<40&&(row===0||state.allowed))menuChoice=row+1;}return true;}
 function clickMenu(event){unlock();if(event.pointerType==='touch')return;const r=canvas().getBoundingClientRect(),scale=Math.min(r.width/640,r.height/400),left=r.left+(r.width-640*scale)/2,top=r.top+(r.height-400*scale)/2;menuPointer({type:'down',x:(event.clientX-left)/(640*scale),y:(event.clientY-top)/(400*scale)});}
 const contentReads=new WeakMap();
@@ -192,23 +194,27 @@ function spectatorReport(){if(!viewer)return;const position=viewer.frame,receive
 async function startSpectator(options,music){bgm=roomMusic(options.musicSource,music,false);
  const url=new URL(options.netplayUrl);run='pc98_03_'+url.searchParams.get('run');revision=0;
  const loadSignal=roomLoad.signal;
- let channel,selectionEngine,selectionLoading,paintedSelection,paintedScene,previewStage=false,previewClock;
+ let channel,previewView,selectionEngine,selectionLoading,paintedSelection,paintedScene,previewStage=false,previewClock;
  const shownSelection=()=>!viewer.paused&&(!viewer.received||viewer.ended)&&validPc98Selection(channel.selection)?channel.selection:undefined;
  const bootSelection=target=>{
   setRoomRules(target,options.netplayDifficulty,options.netplaySeed);target._th03_classic_external_music(1);target._th03_classic_silent_audio(1);
   if(target._th03_classic_create_versus()!==1)throw Error('原生选人界面启动失败');
+  target._th03_classic_enable_live_selection();
   bootToSelection(target);target._th03_classic_step_pair(0,0,0,0);
  };
  const paintSelection=()=>{
   const pointer=selectionEngine._th03_classic_present(256);
   if(!pointer)return;
   const pixels=new Uint8ClampedArray(selectionEngine.HEAPU8.buffer,pointer,640*400*4);
-  canvas().getContext('2d',{alpha:false}).putImageData(new ImageData(pixels,640,400),0,0);
+  const ctx=canvas().getContext('2d',{alpha:false});
+  ctx.putImageData(new ImageData(pixels,640,400),0,0);
+  if(selectionEngine._th03_classic_scene()===3)previewView.draw(ctx);
   paintedScene=selectionEngine._th03_classic_scene();drawnEngine=undefined;frames++;
  };
  const advanceSelection=()=>{
   // Only the confirmed replica may present combat.
   if(selectionEngine._th03_classic_scene()===9)return;
+  if(selectionEngine._th03_classic_scene()===3)previewView.state.preview(paintedSelection,true);
   const result=selectionEngine._th03_classic_step_pair(0,0,0,0);
   if(result!==0){report(Error('原生观战选人画面失败'));return;}
   const scene=selectionEngine._th03_classic_scene();
@@ -223,16 +229,18 @@ async function startSpectator(options,music){bgm=roomMusic(options.musicSource,m
   if(!selectionEngine){
    selectionLoading??=prepareEngine(loadSignal).then(target=>{
     loadSignal.throwIfAborted();selectionEngine=target;bootSelection(target);
+    previewView=prepareRoomSelection(target,options.netplaySeed,displayLanguage.locale);
    }).catch(error=>{if(!loadSignal.aborted)report(error);});
    return false;
   }
   if(state!==paintedSelection&&(state&PC98_SELECTION_INTRO)&&paintedSelection===(state^PC98_SELECTION_INTRO)){
-   paintedSelection=state;
+   paintedSelection=state;previewStage=true;
   }else if(state!==paintedSelection){
-   const locked=(state&0x300)===0x300;
+   const intro=!!(state&PC98_SELECTION_INTRO);
    if(previewStage){bootSelection(selectionEngine);previewClock=undefined;}
-   if(selectionEngine._th03_classic_show_selection(state)!==1){report(Error('观战选人状态无效'));return false;}
-   paintedSelection=state;previewStage=locked;paintSelection();
+   previewView.state.preview(state);
+   if(selectionEngine._th03_classic_show_selection(state&0xfff)!==1){report(Error('观战选人状态无效'));return false;}
+   paintedSelection=state;previewStage=intro;paintSelection();
    previewClock??=nativeFrameClock(advanceSelection);
   }
   previewClock?.(performance.now());
@@ -247,7 +255,7 @@ async function startSpectator(options,music){bgm=roomMusic(options.musicSource,m
    const native=await (preload??prepareEngine(signal));preload=null;signal.throwIfAborted();
    engine=native;setRoomRules(engine,header.difficulty,header.seed);engine._th03_classic_room_hit_recovery(+(header.shortKnockback===true));engine._th03_classic_external_music(1);openMatchHeader(engine,Uint8Array.from(atob(header.initial),c=>c.charCodeAt(0)));if(typeof options.th03ReducedFlash==='boolean')engine._th03_classic_reduced_flash(+options.th03ReducedFlash);
    bgm.commands(native.HEAPU8.slice(native._th03_classic_audio_commands(),native._th03_classic_audio_commands()+native._th03_classic_audio_command_count()*4));
-   const driver=createConfirmedReplica(engine,{focus:header.focus,restartVote:header.restartVote===true});
+   const driver=createConfirmedReplica(engine,{focus:header.focus});
    spectatorPause=driver.pause;
    function advance(row){
     const stepped=driver.step(row),audible=!viewer.paused&&!viewer.catching;
@@ -312,12 +320,12 @@ export const managedAPI={
   bgm.setMasterVolume(engine._th03_classic_master_volume());bgm.setMusicVolume(engine._th03_classic_music_volume());
   engine._th03_classic_enable_live_selection();
   bootToSelection(engine,bgm);
+  selectionView=prepareRoomSelection(engine,roomRules.seed,displayLanguage.locale);
   const input=globalThis.__eaglerPC98Input;
   const selectionInput=createRoomSelectionInput();
   input.menuPointer=menuPointer;
   const sessionURL=new URL(options.netplayUrl),session=sessionURL.searchParams.get('room')+'/'+sessionURL.searchParams.get('run');
-  const restartVote=false;
-  const recorder=roomRecorder=createRoomRecorder({restartVote,onSaved:({bytes,match})=>{if(match)parent.__eaglerCaptureReplayV1?.({game:'th03',session,start:match.start,bytes,epoch:Number(new URL(location.href).searchParams.get('runtimeEpoch'))});},focus:options.netplayDisableFocus!==true,...roomRules,memory:__eaglerPC98Files.memory,onError:error=>console.warn('TH03 replay:',error)});
+  const recorder=roomRecorder=createRoomRecorder({onSaved:({bytes,match})=>{if(match)parent.__eaglerCaptureReplayV1?.({game:'th03',session,start:match.start,bytes,epoch:Number(new URL(location.href).searchParams.get('runtimeEpoch'))});},focus:options.netplayDisableFocus!==true,...roomRules,memory:__eaglerPC98Files.memory,onError:error=>console.warn('TH03 replay:',error)});
   let replaySerial=0,reportedSerial=0,matchStart=-1,matchCharacters,pendingReplayMatch,awaitingSelection=false,recordingMatch=false;
   let spectatorMatch,publication=Promise.resolve(),spectatorGeneration=0,spectatorBetween=false,spectatorFailed=false;
   let publishedSelection,lastSelection;
@@ -345,7 +353,7 @@ export const managedAPI={
    const id=crypto.randomUUID().replaceAll('-','').slice(0,16),generation=spectatorGeneration++;
    const own=spectatorMatch={rows:[],end:false};
    const tape={get length(){return own.rows.length;},get end(){return own.end;},slice:(a,b)=>own.rows.slice(a,b),row:i=>own.rows[i]};
-   const header={game:'03',players:2,version:1,spectatorInputOnly:true,nativeMatch:true,match:id,initial:btoa(binary),shortKnockback:true,...(restartVote?{restartVote:true}:{}),tickMs:1000*9328/526315,focus:options.netplayDisableFocus!==true,showHitboxes:roomHitboxes,...roomRules};
+   const header={game:'03',players:2,version:1,spectatorInputOnly:true,nativeMatch:true,match:id,initial:btoa(binary),shortKnockback:true,tickMs:1000*9328/526315,focus:options.netplayDisableFocus!==true,showHitboxes:roomHitboxes,...roomRules};
    publication=publication.then(()=>{
     if(stopped||signal.aborted||spectatorFailed)return;
     const socket=globalThis.__th03PeerTransport?.relay;if(socket?.readyState!==1)throw Error('观战上传连接未就绪');
@@ -356,9 +364,8 @@ export const managedAPI={
   const rollback=options.netplayAdonisMode===0,factory=rollback?createRollbackMatch:createNativeMatch;
   const onShot=rollback?prepareShot(engine):undefined;
   const confirmedAudio=rollback?queueConfirmedAudio(commands=>{bgm.commands(commands);play(synthesizeConfirmedAudio(native,commands));},{onError:report}):undefined;
-  match=inbox.attach(()=>factory({seat,channel,engine,onShot,confirmedAudio,schedule:scheduleRecovery,sample:()=>{const scene=engine._th03_classic_scene(),playing=scene===9&&match?.pause.state.owner===null;if(playing!==lastPlaying){input.discardMotion();lastPlaying=playing;}let bits=selectionInput(input.sample({play:playing}),scene,drawnEngine===engine&&drawnSelection);if(menuChoice){bits=2048|menuChoice;menuChoice=0;}const motion=options.touchEnabled&&playing?input.motion():{};localPoint=playing&&roomHitboxes;return packTouch(bits,{...motion});},options:{restartVote,rapid:options.th03RapidFire!==false,focus:options.netplayDisableFocus!==true},
+  match=inbox.attach(()=>factory({seat,channel,engine,onShot,confirmedAudio,schedule:scheduleRecovery,sample:()=>{const scene=engine._th03_classic_scene(),playing=scene===9&&match?.pause.state.owner===null;if(playing!==lastPlaying){input.discardMotion();lastPlaying=playing;}let bits=selectionInput(input.sample({play:playing}),scene,drawnEngine===engine&&drawnSelection);if(menuChoice){bits=2048|menuChoice;menuChoice=0;}const motion=options.touchEnabled&&playing?input.motion():{};localPoint=playing&&roomHitboxes;return packTouch(bits,{...motion});},options:{selection:selectionView.state,rapid:options.th03RapidFire!==false,focus:options.netplayDisableFocus!==true},
    onConfirmedInput(frame,inputs,meta){
-    if(meta?.restartRequested)globalThis.__eaglerPC98Emit({event:'runtime-info',netplayRestartRequested:true});
     if(meta.scene===3){
      awaitingSelection=false;
      if(seat===0){
@@ -400,7 +407,7 @@ export const managedAPI={
  },
  unlock,
  pacing(){return match?.pacing;},
- health(){globalThis.th03NativeFrame=match?.frame??viewer?.frame??0;const selection=spectatorSelection?.state??engine?._th03_classic_selection_state?.(),scene=(spectatorSelection?.active?spectatorSelection.scene:engine?._th03_classic_scene())??0,pause=match?.pause?.state,paused=pause?.owner!=null;globalThis.th03SyncState={phase:scene===9?1:0,selecting:scene===3,paused,pauseSeat:pause?.owner??null,pauseSelection:pause?.choice??0};const players=engine?[{seat:0,x:engine._th03_classic_point_x(),y:engine._th03_classic_point_y()},{seat:1,x:engine._th03_classic_point_x2(),y:engine._th03_classic_point_y2()}].filter(p=>p.x>=0&&p.y>=0):[];return {roomRules,reducedFlash:!!((engine?._th03_classic_options()??0)&8),frames,presentedFrame:drawnFrame??0,predictionLimit:match?.predictionLimit??0,gameFrame:match?.frame??viewer?.frame??0,frame:match?.frame??viewer?.frame??0,confirmed:match?.confirmed??match?.frame??0,confirmedInput:match?.confirmedInput??[],rollbacks:match?.rollbacks??0,running:!!match?.running,scene,selection,paused,pause,players,showHitboxes:roomHitboxes,visibleHitPoints:roomHitboxes?players.map(player=>player.seat):[],localHitPoint:localPoint,audio:{state:audio?.state??'suspended',music:bgm?.track??null,musicPlaying:bgm?.playing??false}};},
+ health(){globalThis.th03NativeFrame=match?.frame??viewer?.frame??0;const selection=spectatorSelection?.state??engine?._th03_classic_selection_state?.(),scene=(spectatorSelection?.active?spectatorSelection.scene:engine?._th03_classic_scene())??0,pause=match?.pause?.state,paused=pause?.owner!=null;globalThis.th03SyncState={phase:scene===9?1:0,selecting:scene===3,paused,pauseSeat:pause?.owner??null,pauseSelection:pause?.choice??0};const players=engine?[{seat:0,x:engine._th03_classic_point_x(),y:engine._th03_classic_point_y()},{seat:1,x:engine._th03_classic_point_x2(),y:engine._th03_classic_point_y2()}].filter(p=>p.x>=0&&p.y>=0):[];return {roomRules,characters:engine?[0,1].map(i=>engine._th03_selection_index(i)):[],reducedFlash:!!((engine?._th03_classic_options()??0)&8),frames,presentedFrame:drawnFrame??0,predictionLimit:match?.predictionLimit??0,gameFrame:match?.frame??viewer?.frame??0,frame:match?.frame??viewer?.frame??0,confirmed:match?.confirmed??match?.frame??0,confirmedInput:match?.confirmedInput??[],rollbacks:match?.rollbacks??0,running:!!match?.running,scene,selection,paused,pause,players,showHitboxes:roomHitboxes,visibleHitPoints:roomHitboxes?players.map(player=>player.seat):[],localHitPoint:localPoint,audio:{state:audio?.state??'suspended',music:bgm?.track??null,musicPlaying:bgm?.playing??false}};},
  files:message=>globalThis.__eaglerPC98FileCommands(message),
  async playback(message){if(__eaglerPC98Options().replayViewer){
   if(['pause','play','seek','rate'].includes(message.action)){if(!replayPlayer)throw Error('请先选择录像');return {playback:await replayPlayer.control(message.action,message.value)};}
@@ -409,7 +416,7 @@ export const managedAPI={
   if(message.action!=='open'||message.stage!==undefined&&message.stage!==0)throw Error('录像命令无效');
   replayPlayer?.stop();clearInterval(timer);cancelAnimationFrame(animation);let driver;
   const exact=replay.inputFormat==='confirmed-match/1',recording=exact?Uint8Array.from(replay.native):null;
-  const driverOptions={focus:replay.focus,restartVote:replay.restartVote===true,sharedIntermission:replay.sharedIntermission===true};
+  const driverOptions={focus:replay.focus,sharedIntermission:replay.sharedIntermission===true};
   replayPlayer=createNativeReplayPlayer({replay,path,async boot(){
    engine?._th03_classic_destroy();engine=await prepareEngine();const opts=__eaglerPC98Options();
    bgm?.stop();bgm=roomMusic(opts.musicSource,musicMode,false);setRoomRules(engine,replay.difficulty,replay.seed);

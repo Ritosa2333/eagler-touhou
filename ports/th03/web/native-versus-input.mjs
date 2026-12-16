@@ -12,7 +12,7 @@ export function versusSystemInput(scene, inputs, lanes, sharedIntermission = tru
 // Tag a dismissal at capture time: a queued WIN input can reach the
 // simulation after selection starts, where only the player lanes can lock.
 export function createRoomSelectionInput() {
-  const confirm = 512 | 32 | 16;
+  const confirm = 512 | 32 | 16 | 256;
   let blocked = 0;
   return (bits, scene, selectionPainted) => {
     if (scene !== 3 || !selectionPainted) {
@@ -22,6 +22,8 @@ export function createRoomSelectionInput() {
       return bits;
     }
     blocked &= bits;
-    return bits & ~blocked;
+    bits &= ~blocked;
+    // 256 in the wire stream is reserved for queued WIN dismissals.
+    return bits & 256 ? (bits & ~256) | 512 : bits;
   };
 }

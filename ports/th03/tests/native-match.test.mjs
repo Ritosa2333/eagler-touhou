@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import {createNativeMatch} from '../web/native-match.mjs';
 import {createVersusPause} from '../web/native-versus-pause.mjs';
 import {createRollbackMatch} from '../web/native-match-rollback.mjs';
+import {createSelectionInputGate} from '../web/native-selection-input-gate.mjs';
 import {roomDisplayLanguage} from '../../../common/contracts/th03/story-languages.mjs';
 import {createConfirmedDriver,createConfirmedReplica} from '../web/native-confirmed-driver.mjs';
 import {createRoomSelectionInput,versusSystemInput} from '../web/native-versus-input.mjs';
 
 test('unpainted room selection cannot buffer confirmation from either seat',()=>{
  const p1=createRoomSelectionInput(),p2=createRoomSelectionInput();
- for(const button of [512,16,32]){
+ for(const button of [512,16,32,256]){
   const dismissed=p1(button,12,false);
   assert.equal(dismissed,256);
   assert.equal(versusSystemInput(12,[0,dismissed],[0,0]),0x2000);
@@ -17,9 +18,9 @@ test('unpainted room selection cannot buffer confirmation from either seat',()=>
   assert.equal(p1(button,12,false),256,'repeated taps still only dismiss the result');
   assert.equal(p1(button,3,false),0);
   assert.equal(p1(button|2,3,true),2,'held confirmation does not block navigation');
-  assert.equal(p2(button,3,true),button,'the other seat can select independently');
+  assert.equal(p2(button,3,true),button===256?512:button,'the other seat can select independently');
   p1(0,3,true);
-  assert.equal(p1(button,3,true),button,'a new press after paint can confirm');
+  assert.equal(p1(button,3,true),button===256?512:button,'a new press after paint can confirm');
  }
 });
 
@@ -130,6 +131,39 @@ test('paired frames preserve both inputs, focus and charge',()=>{
  }
  assert.deepEqual(calls[0],calls[1]);assert.deepEqual(calls[0][0],['focus',false,true]);
  assert.deepEqual(calls[0][1],['step',36,40,36,2]);assert.equal(errors.length,0);
+});
+
+test('a held result-screen input must be released before it can select a character',()=>{
+ const gate=createSelectionInputGate();
+ assert.deepEqual(gate.apply(9,[32|4,0]),[36,0]);
+ assert.deepEqual(gate.apply(3,[32|4,8]),[0,0]);
+ assert.deepEqual(gate.apply(3,[0,0]),[0,0]);
+ assert.deepEqual(gate.apply(3,[32,0]),[32,0]);
+});
+
+test('rollback restores the character-selection input release boundary',()=>{
+ const gate=createSelectionInputGate();
+ gate.apply(9,[32,0]);gate.apply(3,[32,0]);
+ const snapshot=gate.capture();
+ assert.deepEqual(gate.apply(3,[32,0]),[0,0]);
+ gate.restore(snapshot);
+ assert.deepEqual(gate.apply(3,[32,0]),[0,0]);
+ assert.deepEqual(gate.apply(3,[0,0]),[0,0]);
+ assert.deepEqual(gate.apply(3,[32,0]),[32,0]);
+});
+
+test('multiplayer driver drops held blackout controls until the player releases them',()=>{
+ const pending=[[],[]],channels=[{},{}],steps=[[],[]];let scenes=[9,9],inputs=[4,0];
+ channels.forEach((channel,i)=>channel.send=value=>pending[1-i].push(value));
+ const peers=channels.map((channel,seat)=>createNativeMatch({seat,channel,sample:()=>inputs[seat],engine:{
+  _th03_classic_scene:()=>scenes[seat],_th03_classic_assist_pair(){},
+  _th03_classic_step_pair(a,b){steps[seat].push([a,b]);return 0;},
+ }}));
+ const frame=()=>{peers.forEach(peer=>peer.tick());for(let seat=0;seat<2;seat++)while(pending[seat].length)channels[seat].onmessage({data:pending[seat].shift()});};
+ frame();scenes=[3,3];frame();
+ assert.ok(steps.every(seat=>seat.at(-1)[0]===0),'held direction is masked at character selection');
+ inputs=[0,0];frame();inputs=[4,0];frame();
+ assert.ok(steps.every(seat=>seat.at(-1)[0]===4),'a fresh direction is accepted after release');
 });
 for(const [mode,factory] of [['lockstep',createNativeMatch],['rollback',createRollbackMatch]]) {
  test(mode+' enables rapid fire by default and only the opting-out seat loses it',()=>{

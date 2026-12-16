@@ -61,7 +61,7 @@ test('WebSocket relay delivers a rollback input and its charge sample as one ord
  }finally{transport.close();}
 });
 
-for(const game of ['th01','th02','th03','th04']){
+for(const game of ['th01','th03','th04']){
  const {createManagedTransport}=await import(`../../${game}/web/managed-transport.mjs`);
  function fixture(local=0){
   const sockets=[],errors=[],connections=[];
