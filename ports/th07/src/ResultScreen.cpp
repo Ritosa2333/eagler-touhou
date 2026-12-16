@@ -13,7 +13,6 @@
 #include "GameManager.hpp"
 #include "GameWindow.hpp"
 #include "Localization.hpp"
-#include "PracticeRuntime.hpp"
 #include "ReplayExtension.hpp"
 #include "Rng.hpp"
 #include "SoundPlayer.hpp"
@@ -2700,11 +2699,9 @@ ZunResult ResultScreen::AddedCallback(ResultScreen *arg)
     return ZUN_SUCCESS;
 }
 
-void ResultScreen::SavePracticePauseExit()
+void ResultScreen::SaveCurrentScore()
 {
-    // Purple TH07 th07_save_data1/2: initialize state 18, AddedCallback,
-    // WriteScore, ReleaseScoreDat. No result-screen chain is registered.
-    if (!PracticeRuntime::AlwaysSaveScoreOnPauseExit() || g_GameManager.replay ||
+    if (g_GameManager.replay ||
         !g_GameManager.globals || ShouldSkipPersistentResultWrite())
         return;
     auto* screen = new ResultScreen;

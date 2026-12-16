@@ -28,8 +28,6 @@ import {encodeNativeConfig} from '../src/native-profile.mjs';
 import {installRuntimeFonts} from '../src/runtime-fonts.mjs';
 import {prepareLocalization,isLocalizationResourcePath} from '../src/localization/loader.mjs';
 import {PracticeBridge,createPracticeMetadata} from '../src/practice/bridge.mjs';
-import {PracticeOverlay} from '../src/practice/overlay.mjs';
-import {DamageSourceBridge} from '../src/practice/damage-sources.mjs';
 import {needsPresentationInterpolation,PresentationCadence,PresentationLimiter,needsPresentationCapture} from '../src/presentation-cadence.mjs';
 
 const $=id=>document.getElementById(id),canvas=$('screen'),keys=new Set(),hostKeys=new Set(),meter=createFrameRateMeter(),gameMeter=createPresentationFrameRateMeter(),TICK=1000/60;
@@ -76,12 +74,12 @@ function updatePracticeUI(){
   if(practiceCaptured!==practiceUI.capturesGameplay){practiceCaptured=practiceUI.capturesGameplay;clearKeys({practiceToo:false});}
 }
 function practicePointer(message){if(runtimeOptions.replayViewer)return false;const consumed=practiceUI?.pointer(message,down=>touch.pointer({...down,...pointerPosition(down.x,down.y)},touchState()))??false;if(consumed)updatePracticeUI();return consumed;}
-function checkDamageEntry(){const state=damageSources.state();if(state.error&&state.entryResult===-1)throw Error(state.error);}
+function checkDamageEntry(){if(!damageSources)return;const state=damageSources.state();if(state.error&&state.entryResult===-1)throw Error(state.error);}
 function initializeReplayStage(replay,part,{fadeIn=false}={}){
-  practiceBridge.setReplay(true);
+  practiceBridge?.setReplay(true);
   const practice=replay.extension?.practice;
   if(practice?.params.mode){
-    if(!runtimeOptions.thpracEnabled)throw Error('这份录像使用了自定义练习，请在启动器启用 THPrac');
+    if(!practiceBridge)throw Error('这份录像使用了自定义练习，请在启动器启用 THPrac');
     practiceBridge.configure(practice.params,{replay:true,difficulty:replay.difficulty});
     if(core._th12_practice_prepare_replay(replay.difficulty)!==1)throw Error(practiceBridge.snapshot().error||'练习录像脚本准备失败');
   }
@@ -227,13 +225,13 @@ async function begin(settings,replay=null,id=null){
     localization?.setContext({stage,character:settings.character,shot:settings.shot});
     await prepareStage(stage,{demo:settings.mode==='demo'});loadSpellHistory();
     if(replay?.extension?.damage&&!runtimeOptions.thpracEnabled)throw Error('这份录像带有 THPrac 跨关状态，请在启动器启用 THPrac');
-    practiceBridge.reset();practiceBridge.setReplay(!!replay);
-    damageSources.begin({replay:!!replay,practice:settings.mode==='practice'||!!replay?.practice,character:settings.character,shot:settings.shot,metadata:replay?.extension?.damage});
+    practiceBridge?.reset();practiceBridge?.setReplay(!!replay);
+    damageSources?.begin({replay:!!replay,practice:settings.mode==='practice'||!!replay?.practice,character:settings.character,shot:settings.shot,metadata:replay?.extension?.damage});
     session={...settings,stage,replay,id,highScore:profile.highScore(settings.character,settings.shot,settings.difficulty,settings.mode==='practice'||replay?.practice?stage:0),cursor:0,previous:0,clock:0,playTicks:0,hudAge:0,resultKey:null,spellCount:0,continues:0,transitioning:false,clearRecorded:false,resultRecorded:false,unlimitedMovement:!!replay?.extension?.unlimited,assisted:!!replay?.extension?.practice?.assisted};
     if(replay){const part=replay.stages.find(s=>s.number===stage);if(!part)throw Error('录像不包含关卡');initializeReplayStage(replay,part);}
     else{
       const seed=crypto.getRandomValues(new Uint16Array(1))[0];
-      if(settings.practice&&runtimeOptions.thpracEnabled){practiceBridge.configure(settings.practice,{difficulty:settings.difficulty});practiceBridge.start({...settings,seed});session.practiceMetadata=createPracticeMetadata(settings.practice,{assisted:!!settings.practice.mode});}
+      if(settings.practice&&practiceBridge){practiceBridge.configure(settings.practice,{difficulty:settings.difficulty});practiceBridge.start({...settings,seed});session.practiceMetadata=createPracticeMetadata(settings.practice,{assisted:!!settings.practice.mode});}
       else if(core._th12_start_full_game(settings.character,settings.shot,settings.difficulty,seed,settings.mode==='practice'?1:0)!==1)throw Error('完整游戏初始化失败');
       checkDamageEntry();
       session.recorder=new ReplayRecorder({character:settings.character,shot:settings.shot,difficulty:settings.difficulty,practice:settings.mode==='practice',configBytes:recordingConfig()});recordStage();
@@ -244,7 +242,7 @@ async function begin(settings,replay=null,id=null){
     // Native4221bd and422928 gate the road/Boss slots on Demo flag20.
     // The title stream continues at its current playhead throughout the Demo.
     if(settings.mode!=='demo'){
-      const track=core._th12_practice_boss_music()?bossMusic[stage]:musicIndex[core._th12_music_track()]?.id??stageMusic[stage];if(!replay)profile.unlockMusic(track);await playMusic(track);
+      const track=core._th12_practice_boss_music?.()?bossMusic[stage]:musicIndex[core._th12_music_track()]?.id??stageMusic[stage];if(!replay)profile.unlockMusic(track);await playMusic(track);
     }
     canvas.focus({preventScroll:true});
   }finally{if(!fatalError){loadingScreen.completeResources();busy=false;}last=performance.now();meter.reset(last);accumulator=0;}
@@ -258,7 +256,7 @@ async function playReplay(id,stage,mode='replay'){
 async function viewerStage(stage){
   busy=true;loadingScreen.startResources();stopEffects();pauseAudio();
   try{
-    if(core._th12_practice_damage_transition(session.stage,stage)!==1)throw Error(damageSources.state().error||'录像跨关状态保存失败');
+    if(damageSources&&core._th12_practice_damage_transition(session.stage,stage)!==1)throw Error(damageSources.state().error||'录像跨关状态保存失败');
     localization?.setContext({stage,character:session.character,shot:session.shot});
     await prepareStage(stage);resetGamePresentation();session.stage=stage;session.cursor=0;session.previous=0;session.clock=0;
     initializeReplayStage(session.replay,session.replay.stages.find(part=>part.number===stage),{fadeIn:true});
@@ -279,7 +277,7 @@ async function nextStage(){
     if(!session.replay&&session.mode!=='practice')profile.recordStageClear(session.character,session.shot,session.difficulty,session.stage,core._th12_score_stored()*10);
     const stage=session.replay?session.replay.stages.find(s=>s.number>session.stage)?.number:flow.nextStage;
     if(!stage){completeRun(true);return;}
-    if(session.replay&&core._th12_practice_damage_transition(session.stage,stage)!==1)throw Error(damageSources.state().error||'录像跨关状态保存失败');
+    if(session.replay&&damageSources&&core._th12_practice_damage_transition(session.stage,stage)!==1)throw Error(damageSources.state().error||'录像跨关状态保存失败');
     if(session.stagePreparation?.stage===stage)await session.stagePreparation.promise;
     localization?.setContext({stage,character:session.character,shot:session.shot});
     await prepareStage(stage);resetGamePresentation();touch.cancel();session.stage=stage;session.cursor=0;session.previous=0;session.resultKey=null;session.spellCount=0;
@@ -327,7 +325,7 @@ function gameTick(input){
   }
   core._th12_motion(motion?.mode??0,motion?.x??0,motion?.y??0);
   core._th12_tick(held,pressed);session.clock++;session.hudAge++;
-  if(!session.replay){const resolved=new Int32Array(core.HEAPU8.buffer,core._th12_practice_input(),2);held=resolved[0];pressed=resolved[1];session.recorder?.pushInput({held,pressed,released:session.previous&~held},meter.value||60);}
+  if(!session.replay){if(practiceBridge){const resolved=new Int32Array(core.HEAPU8.buffer,core._th12_practice_input(),2);held=resolved[0];pressed=resolved[1];}session.recorder?.pushInput({held,pressed,released:session.previous&~held},meter.value||60);}
   session.previous=held;
   if(runtimeOptions.replayViewer)viewerMusic.ticks++;
   if(!session.replay){
@@ -391,8 +389,8 @@ async function saveReplay(action){
     corpus=corpus.filter(f=>f.id!==saved.id);corpus.push(multiplayerReplayMetadata(saved.bytes,{id:saved.id}));model.setCorpus(corpus);notice('多人录像已保存，可导出 .rpy');return;
   }
   if(!session?.recorder||!action.result?.canSaveReplay)return;
-  const state=practiceBridge.snapshot(),practice=session.practiceMetadata?{...session.practiceMetadata,assisted:session.practiceMetadata.assisted||state.assisted}:state.assisted?createPracticeMetadata({...state.params,mode:0,stage:session.stage-1},{assisted:true}):null;
-  session.recorder.setWebExtensions({practice,damage:damageSources.metadata()});
+  const state=practiceBridge?.snapshot(),practice=session.practiceMetadata?{...session.practiceMetadata,assisted:session.practiceMetadata.assisted||state.assisted}:state?.assisted?createPracticeMetadata({...state.params,mode:0,stage:session.stage-1},{assisted:true}):null;
+  session.recorder.setWebExtensions({practice,damage:damageSources?.metadata()});
   const id='th12_'+String(action.slot).padStart(2,'0')+'.rpy',b=session.recorder.result({name:action.name,timestamp:action.result.timestamp,scoreStored:action.result.scoreStored??Math.trunc(action.result.score/10),continues:action.result.continues,cleared:action.result.clear,finalStage:action.result.clear?8:action.result.stage,slowdown:action.result.slowdown??0});
   await store.write('/savesth12/replay/'+id,b);await store.sync();lastReplay={id,bytes:b};$('export-replay').hidden=false;
   const r=parseReplay(b);corpus=corpus.filter(f=>f.id!==id);corpus.push(replayMetadata(r,{id}));model.setCorpus(corpus);notice('录像已保存在此浏览器，可导出 .rpy');
@@ -416,7 +414,7 @@ async function actions(){
     else if(action.type==='fadeMusic')fadeMusic(action.seconds);
     else if(action.type==='resume'){clearKeys({preserveFocus:true});await resumeAudio();}
     else if(action.type==='settings'){await profile.saveSettings(action.settings);audio.music?.setVolume(runtimeMusic==='none'?0:nativeMusicGain(profile.settings.bgmVolume));audio.effects?.setVolume(profile.settings.seVolume);if(!audio.music?.source&&audio.track&&!audio.musicPaused&&!audio.pendingTrack)await playMusic(audio.track,{authorized:true});}
-    else if(action.type==='practiceReset'){practiceBridge.reset();damageSources.reset();}
+    else if(action.type==='practiceReset'){practiceBridge?.reset();damageSources?.reset();}
     else if(action.type==='saveName')await recordRunOnce(action.result,action.name);
     else if(action.type==='saveReplay')await saveReplay(action);
     else if(action.type==='saveExit'){stopMusic();if(multiplayerResult)model.openReplaySave(pendingResult,profile.data.lastName,'pause');else completeRun(false,{saveOnly:true});}
@@ -603,12 +601,7 @@ async function initialize(){
     catch(error){console.warn('录像信息读取失败 '+fixture.id+': '+error.message);return fixture;}
   }));
   for(const path of await store.list())if(/^\/savesth12\/replay\/[^/]+\.rpy$/i.test(path))try{const b=await store.read(path),id=path.split('/').at(-1);corpus=corpus.filter(f=>f.id!==id);corpus.push(multiplayerReplayMetadata(b,{id}));}catch(error){console.warn(error.message);}
-  practiceBridge=new PracticeBridge(core);damageSources=new DamageSourceBridge(core);practiceUI=new PracticeOverlay({bridge:practiceBridge,canvas,onError:fail,onMenuAction:action=>model.practiceAction(action),onRetry:()=>{model.openPause(resultData(false));model.state.readyAt=0;model.quickRetry();}});
-  // Multiplayer Replay uses the same native cooperative driver as live rooms.
-  practiceUI.configure({enabled:!!runtimeOptions.thpracEnabled&&!runtimeOptions.replayViewer,coreEnabled:!!runtimeOptions.thpracEnabled,locale:runtimeOptions.thpracLocale??'ja-JP'});
-  await practiceUI.initialize(assets.fonts);
-  if(runtimeOptions.thpracEnabled&&!practiceBridge.snapshot().enabled)throw Error('当前构建未包含 THPrac，请重新生成完整适配版');
-  model=new TitleScenes({profile,corpus,settings:profile.settings,musicTracks:resources.musicComments,practiceEnabled:!!runtimeOptions.thpracEnabled,practiceLocale:runtimeOptions.thpracLocale??'ja-JP'});presentation=new TitlePresentation(renderer,resources,profile);
+  model=new TitleScenes({profile,corpus,settings:profile.settings,musicTracks:resources.musicComments,practiceEnabled:false,practiceLocale:runtimeOptions.thpracLocale??'ja-JP'});presentation=new TitlePresentation(renderer,resources,profile);
   // Start the title transport during initialization, including hosts that do
   // not publish a shared AudioContext. Later pointer/key gestures can resume
   // a context suspended by browser autoplay policy without entering a menu.

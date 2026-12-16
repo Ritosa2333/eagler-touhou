@@ -3,7 +3,6 @@
 #include "StageMenu.hpp"
 
 #include "AnmManager.hpp"
-#include "PracticeRuntime.hpp"
 #include "ChainPriorities.hpp"
 #include "Controller.hpp"
 #include "GameManager.hpp"
@@ -265,8 +264,7 @@ ChainCallbackResult AsciiManager::OnUpdate(AsciiManager *mgr)
     }
     else if (g_GameManager.isInGameMenu)
     {
-        if (!PracticeRuntime::UpdatePauseMenu())
-            mgr->gameMenu.OnUpdateGameMenu();
+        mgr->gameMenu.OnUpdateGameMenu();
     }
     if (g_GameManager.isInRetryMenu)
     {
@@ -281,13 +279,6 @@ ChainCallbackResult AsciiManager::OnDrawMenus(AsciiManager *mgr)
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     if(MultiplayerGameplay::GetState().spectator){mgr->DrawStrings();return CHAIN_CALLBACK_RESULT_CONTINUE;}
 #endif
-    if (PracticeRuntime::Active() && PracticeRuntime::GetConfig().mode != 0 &&
-        g_GameManager.isInGameMenu && !g_GameManager.isInReplay)
-    {
-        PracticeRuntime::DrawPauseMenuPanel();
-        mgr->DrawStrings();
-        return CHAIN_CALLBACK_RESULT_CONTINUE;
-    }
     mgr->DrawStrings();
     mgr->gameMenu.OnDrawGameMenu();
     mgr->retryMenu.OnDrawRetryMenu();
@@ -1001,7 +992,6 @@ i32 StageMenu::OnUpdateGameMenu()
         if (20 <= this->numFrames)
         {
             this->curState = GAME_MENU_PAUSE_OPENING;
-            PracticeRuntime::FilterUnpauseInput();
             g_GameManager.isInGameMenu = 0;
             for (vmIdx = 0; vmIdx < ARRAY_SIZE_SIGNED(this->menuSprites); vmIdx++)
             {

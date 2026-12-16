@@ -14,8 +14,6 @@
 #include "GameWindow.hpp"
 #include "Gui.hpp"
 #include "Player.hpp"
-#include "PracticeRuntime.hpp"
-#include "RuntimeExtension.hpp"
 #include "Rng.hpp"
 #include "SoundPlayer.hpp"
 #include "Stage.hpp"
@@ -167,10 +165,7 @@ void GameManager::Pause()
     g_Player.prevOptionsPosition[1] = g_Player.optionsPosition[1];
     g_Stage.prevCam = g_Stage.cam;
     g_Stage.prevPos = g_Stage.pos;
-    // th07_bgm_st6_2: direct Stage6 advanced sections bypass the original
-    // 300-frame pre-BGM delay, so their already-playing track must pause.
-    if (PracticeRuntime::AdvancedSectionActive() ||
-        g_GameManager.currentStage != 6 || g_Gui.frameCounter >= 300)
+    if (g_GameManager.StageMusicStarted())
     {
         g_SoundPlayer.PushCommand(AUDIO_PAUSE, 0, "Pause");
     }
@@ -515,11 +510,6 @@ ZunResult GameManager::AddedCallback(GameManager *arg)
     u32 size;
 
     Touch::ResetRunUsage();
-    PracticeRuntime::RefreshFromHost();
-    if (arg->replay && !PracticeRuntime::ReplayStartupCommitted())
-        PracticeRuntime::LoadReplayMetadata(arg->replayFilename);
-    PracticeRuntime::PrepareStart(*arg);
-
     g_GameWindow.ResetAccumulator();
     g_Supervisor.checkTiming = 0;
     arg->difficultyMask = 1 << arg->difficulty;
@@ -541,9 +531,6 @@ ZunResult GameManager::AddedCallback(GameManager *arg)
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
         if (MultiplayerGameplay::IsMultiplayer())
         {
-            // The room owns simulation-affecting startup options. Keep local
-            // controller/display preferences, but normalize lives and slow
-            // mode exactly as the upstream multiplayer branch does.
             arg->defaultCfg->lifeCount = 2;
             arg->defaultCfg->slowMode = 0;
         }
@@ -602,10 +589,6 @@ ZunResult GameManager::AddedCallback(GameManager *arg)
             return ZUN_ERROR;
         }
         arg->InitializeRank();
-        // Upstream th07_enter @ 0x42EB08 is exactly the new-run deaths=0
-        // initialization site. Tracker ownership resets here, not merely when
-        // its ImGui window is opened/closed.
-        PracticeRuntime::ResetTracker();
         arg->globals->deaths = 0.0f;
         arg->RegenerateGameIntegrityCsum();
         arg->globals->bombsUsed = 0.0f;
@@ -832,24 +815,7 @@ ZunResult GameManager::AddedCallback(GameManager *arg)
     }
     g_Supervisor.LoadAudio(0, g_Stage.stdData->bgmPaths[0]);
     g_Supervisor.LoadAudio(1, g_Stage.stdData->bgmPaths[1]);
-    if (PracticeRuntime::AdvancedSectionActive())
-    {
-        // th07_bgm: Stage6 always preloads the special Resurrection Butterfly
-        // track for direct section starts. THBGMTest() then selects road=0,
-        // boss=1, or Resurrection Butterfly=2; dialogue/chapter starts select 0.
-        if (arg->currentStage == 6)
-            g_Supervisor.LoadAudio(2, "bgm/th07_13b.mid");
-        g_Supervisor.PlayLoadedAudio(PracticeRuntime::InitialBgmIndex());
-    }
-    else if (arg->currentStage != 6)
-    {
-        g_Supervisor.PlayLoadedAudio(0);
-    }
-    else
-    {
-        g_Supervisor.StopAudio();
-        g_Supervisor.LoadAudio(2, "bgm/th07_13b.mid");
-    }
+    arg->StartStageMusic();
     while (g_SoundPlayer.ProcessQueues())
         ;
     arg->isInRetryMenu = 0;
@@ -865,19 +831,6 @@ ZunResult GameManager::AddedCallback(GameManager *arg)
     g_AsciiManager.InitializeVms();
     g_GameManager.slowModeSlowActive = 0;
     Supervisor::DrawFpsCounter(0);
-
-    // th07_patch_main is installed at 0x42f2e3, the final boundary of the
-    // original AddedCallback.  Apply trainer stats and runtime section side
-    // effects only after every vanilla initialization/write above has run.
-    // This keeps Replay/BGM/init code observing the same pre-patch state as
-    // upstream instead of compensating for an early write by skipping vanilla
-    // resets such as globals->score = 0.
-    PracticeRuntime::ApplyInitialState(*arg, true);
-    // Consume only the portable State(3)->GameManager handoff. The upstream
-    // THGuiRep::mRepStatus owner deliberately remains sticky until Replay
-    // State(1) and still gates unpause behavior later.
-    PracticeRuntime::FinishReplayStartup();
-    RuntimeExtension::OnGameStarted(arg);
 
     Supervisor::DebugPrint("random seed %d %d\n", (u32)g_Rng.seed, g_Rng.GetGenCount());
     return ZUN_SUCCESS;
@@ -1136,4 +1089,22 @@ i32 GameManager::HasUnlockedPhantasmAndMaxClears()
            this->clrd[SHOT_MARISA_B].difficultyClearedWithRetries[5] == 99 ||
            this->clrd[SHOT_SAKUYA_A].difficultyClearedWithRetries[5] == 99 ||
            this->clrd[SHOT_SAKUYA_B].difficultyClearedWithRetries[5] == 99;
+}
+
+bool GameManager::StageMusicStarted() const
+{
+    return currentStage != 6 || g_Gui.frameCounter >= 300;
+}
+
+void GameManager::StartStageMusic()
+{
+    if (currentStage != 6)
+    {
+        g_Supervisor.PlayLoadedAudio(0);
+    }
+    else
+    {
+        g_Supervisor.StopAudio();
+        g_Supervisor.LoadAudio(2, "bgm/th07_13b.mid");
+    }
 }

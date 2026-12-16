@@ -48,7 +48,6 @@ struct StageScriptWorld {
     virtual bool stage_animation(AnmVm&,i32)=0;
     virtual bool stage_deformation(i32)=0;
     virtual void stage_color(u32)=0;
-    virtual void stage_camera_position_interpolated(){}
     // Authored hard camera set (STD opcode 2). Presentation must snap instead
     // of blending across the discontinuity.
     virtual void stage_camera_jump(){}
@@ -72,8 +71,6 @@ public:
     u32& background_color;
     u16 file_id;
     SceneCamera* active_camera=nullptr;
-    const u32* practice_game_frame=nullptr;
-    bool practice_replay_has_stage5=false;
 #ifdef TH11_MULTIPLAYER
     // Native stage-entry clock, captured before the first chapter input.
     i32 multiplayer_replay_background_frame=INT32_MIN;
@@ -120,7 +117,6 @@ public:
     bool stage_animation(AnmVm&,i32)override;
     bool stage_deformation(i32)override;
     void stage_color(u32 color)override{background_color=color;}
-    void stage_camera_position_interpolated()override;
     void stage_camera_jump()override{camera_discontinuity=true;}
 private:
     bool update_deformation();

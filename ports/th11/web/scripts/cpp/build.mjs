@@ -7,7 +7,6 @@ import {createHash} from 'node:crypto';
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const common = resolve(process.env.EAGLER_COMMON_ROOT ?? resolve(root, '../../../common'));
 const commonInclude = resolve(common, 'include');
-const sharedDirectory = resolve(commonInclude, 'eagler/thprac');
 const sdkRoot=process.env.WASI_SDK_ROOT;
 const compilerName=process.platform==='win32'?'clang++.exe':'clang++';
 if(!sdkRoot)throw Error(`Set WASI_SDK_ROOT to the wasi-sdk-34.0 root; expected bin/${compilerName}.`);
@@ -21,10 +20,7 @@ const wasm=resolve(out,'game-core-test.wasm');
 const flags=['--target=wasm32-wasip1','-std=c++17','-O2','-g0','-ffp-contract=off','-fno-strict-aliasing','-fno-exceptions','-fno-rtti','-I'+commonInclude,'-mexec-model=reactor','-Wl,--no-entry','-Wl,-z,stack-size=1048576','-Wl,--export-memory','-Wl,--strip-all'];
 const objects=resolve(out,'objects');mkdirSync(objects,{recursive:true});
 const hash=b=>createHash('sha256').update(b).digest('hex');
-const sharedHeaders = Object.fromEntries(readdirSync(sharedDirectory)
-  .filter(name => /\.(hpp|inc)$/.test(name))
-  .sort()
-  .map(name => [name, hash(readFileSync(resolve(sharedDirectory, name)))]));
+const sharedHeaders={};
 sharedHeaders["compiler/Intrinsics.hpp"]=hash(readFileSync(resolve(commonInclude,"eagler/compiler/Intrinsics.hpp")));
 const headersKey=hash(JSON.stringify([headers.map(name=>[name,hash(readFileSync(resolve(root,name)))]),sharedHeaders]));
 const compileFlags=flags.filter(s=>!s.startsWith('-Wl,')&&s!=='-mexec-model=reactor');

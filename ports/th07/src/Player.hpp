@@ -230,6 +230,7 @@ struct Player
     i32 CheckGraze(ZunVec3 *center, ZunVec3 *size);
 
     void Die();
+    void LosePower(i32 amount);
     i32 HandlePlayerInputs();
     void Respawn();
     void ScoreGraze(ZunVec3 *param_1);

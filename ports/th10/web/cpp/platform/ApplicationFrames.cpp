@@ -2,10 +2,6 @@
 #include "Application.hpp"
 #include "../game/TextFormat.hpp"
 #include "../game/PresentationAudit.hpp"
-#ifdef TH_ENABLE_THPRAC
-#include "../sdl/ThpracUi.hpp"
-#include "Renderer.hpp"
-#endif
 #include <cstdlib>
 #include <cstring>
 namespace th10::browser {
@@ -36,9 +32,6 @@ i32 AppLoop::render_state(void*,u32 key,u32 value){return owner.engine.device.re
 void AppLoop::clear_texture(void*){owner.engine.device.texture(nullptr);}
 void AppLoop::end_scene(void*){owner.engine.device.end_scene();}
 void AppLoop::present(){
-#ifdef TH_ENABLE_THPRAC
-    if(auto* renderer=touhou::sdl::current())ThpracUi::render(owner,*renderer);
-#endif
     Presentation{owner.presentation}.submit();presentation_audit::end_frame();
 }
 AppStatistics::AppStatistics(Application& a):owner(a){current=&a.statistics;chain=&a.chain;callbacks=&a.engine.callback_environment;game=&a.session_view;text=&a.common_view;timing_counters=a.timing_counters;timing_samples=a.timing_samples;pending_screen=&a.state.pending_screen;frame_skip=&a.state.configuration.options[4];draw_callback=callback_id::FrameStatisticsDraw;}

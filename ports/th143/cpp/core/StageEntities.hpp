@@ -48,10 +48,7 @@ struct EnemyTimeScope {
 static void enemyResetTimer(){auto&e=enemy();e.phaseClock.set();e.age=0;startTimer=status.frame;}
 static void enemySetInvulnerability(int ticks){auto&e=enemy();e.invulnerabilityClock.set(float(ticks));e.invulnerability=ticks;}
 // Native advances these after ECL, combat and ANM origin synchronization.
-static void enemyAdvanceClocks(Enemy&e){if(e.invulnerability>0){e.invulnerabilityClock.step(-nativeTimerDelta());e.invulnerability=e.invulnerabilityClock.current;}e.lifeClock.step();
- // Purple 004215c8 NOPs only the integral INC in the native DT~=1 path.
- // Preserve its fractional accumulator and leave ECL/lifetime clocks running.
- if(nativeTimerDelta()==1.f){e.phaseClock.previous=e.phaseClock.current;e.phaseClock.value+=1.f;if(!thprac::timeLock())++e.phaseClock.current;}else e.phaseClock.step();e.age=e.phaseClock.current;}
+static void enemyAdvanceClocks(Enemy&e);
 // 0041e6a0 reserves 0=bullet and 1=effect; ECL ANIM imports start at 2.
 static int enemyBank(int native){static const int map[]{9,10,11,12,15};return native>=0&&native<5?map[native]:-1;}
 static void saveEnemy(){auto&e=enemy();e.x=status.bx-e.rx;e.y=status.by-e.ry;e.hp=status.hp;e.time=status.time;e.bank=bossBank;e.flags=flags;e.timer=startTimer;e.death=deathSub;e.escape=escapeSub;e.angle=moveAngle;e.speed=moveSpeed;e.motion=moveTrack;e.position=enemyPosition;e.actor=bossActor;e.charge=chargeEffect;std::copy(bossAnims,bossAnims+24,e.anims);e.bulletColor=bulletColor;e.bulletType=bulletType;e.shotMode=shotMode;e.way=way;e.layers=layers;e.shotAngle=shotAngle;e.shotSpread=shotSpread;e.speed1=speed1;e.speed2=speed2;}

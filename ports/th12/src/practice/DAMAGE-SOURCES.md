@@ -94,7 +94,7 @@ heap state cannot be recovered from an ordinary retail Replay.
 ## Maintainer interfaces and remaining acceptance
 
 The namespace is `th12::practice::damage`; its lifecycle helpers are declared in
-`PracticeDamageSources.hpp`. The existing Wasm exports provide begin/reset,
+`thprac_th12.cpp`. The existing Wasm exports provide begin/reset,
 transition arming, snapshot loading, stage words and state inspection. The
 JavaScript bridge handles bounded marshaling; actual gameplay restoration stays
 at the C++ pre-main boundary.

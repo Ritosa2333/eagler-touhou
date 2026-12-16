@@ -11,7 +11,6 @@
 #include <emscripten/emscripten.h>
 #include "NativeTables.hpp"
 #include "GameTime.hpp"
-#include "Thprac.hpp"
 using u8=uint8_t;using u32=uint32_t;using i32=int32_t;
 static u32 rd(const u8*p){u32 x;std::memcpy(&x,p,4);return x;}
 static uint16_t r16(const u8*p){return p[0]|p[1]<<8;}
@@ -313,6 +312,60 @@ static void compactNotice(const VMIndexMap&map){notice::remap(map);}
 static void storyVMTick(int n){story::vmTick(n);}
 static int requestedStoryMode=0;
 #include "StageRuntime.hpp"
+
+namespace stage {
+static void skillConsume(){--ui.uses;}
+
+static void skillSecondaryBegin(){
+    ++runItemUses;
+    int cost=1;
+    skillSecondaryUses-=cost;
+    skillSecondaryMode=1;
+    skillSecondaryClock.set();
+    skillSecondaryElapsedClock.set();
+    skillHudSignal(12,6);
+    skillHudSignal(8,6);
+    skillHudSignal(12,59);
+}
+
+static void playerDie(){
+    if(status.phase==2)return;
+    if(!(skillPlayerFlags&4))soundRequest(2);
+    create(10,20,320+status.px,16+status.py);
+    int nextPhase=2;
+    status.phase=nextPhase;
+    resetDeathClock();
+    playerDeathInvulnerability.set(6);
+    resetPlayerBody();
+}
+
+static void spellTick(){if(!spellActive())return;
+ bool decay=spellClock.current>299&&!(spellFlags&8);
+ if(decay)spellBonus=((spellBonus-(spellInitialBonus-spellInitialBonus/3)/(spellDuration-300))/10)*10;
+ spellClock.step();
+ if(spellClock.current>119){bool invert=spellFlags&0x100,near=spellFlags&4;
+  if(!near&&(!invert?status.py<96:status.py>352)){for(int k=0;k<3;k++)signal(spellRoots[k],3);spellFlags|=4;}
+  else if(near&&(!invert?status.py>128:status.py<320)){for(int k=0;k<3;k++)signal(spellRoots[k],2);spellFlags&=~4;}
+ }
+ if(primaryEnemy>=0&&enemies[primaryEnemy].alive){auto&e=enemies[primaryEnemy];spellX+=(e.x+e.rx-spellX)*.05000000074505806f;spellY+=(e.y+e.ry-spellY)*.05000000074505806f;}
+ if(spellRoots[3]>=0){vms[spellRoots[3]].offsetX=320+spellX;vms[spellRoots[3]].offsetY=16+spellY;}
+}
+
+static void enemyAdvanceClocks(Enemy& e){
+    if(e.invulnerability>0){
+        e.invulnerabilityClock.step(-nativeTimerDelta());
+        e.invulnerability=e.invulnerabilityClock.current;
+    }
+    e.lifeClock.step();
+    if(nativeTimerDelta()==1.f){
+        e.phaseClock.previous=e.phaseClock.current;
+        e.phaseClock.value+=1.f;
+        e.phaseClock.current=e.phaseClock.current+1;
+    }else e.phaseClock.step();
+    e.age=e.phaseClock.current;
+}
+}
+
 extern "C" {
 EMSCRIPTEN_KEEPALIVE int boot_load(int slot,const u8*ptr,u32 size){
  if(slot<0||slot>=32||size<64)return 0;Bank bank;bank.bytes.assign(ptr,ptr+size);u32 base=0;int entry=0;

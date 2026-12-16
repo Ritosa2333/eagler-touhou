@@ -53,6 +53,7 @@ void ExInsBatWingEffect(Enemy *enemy, EclRawInstr *instr);
 void ExInsStage6Func7(Enemy *enemy, EclRawInstr *instr);
 void ExInsStage6Func8(Enemy *enemy, EclRawInstr *instr);
 void ExInsStage6Func9(Enemy *enemy, EclRawInstr *instr);
+float Stage6AccelerationAngle(float x, float y);
 void ExInsStage6Func11(Enemy *enemy, EclRawInstr *instr);
 void ExInsHandleBatTransformation(Enemy *enemy, EclRawInstr *instr);
 void ExInsStage4Func12(Enemy *enemy, EclRawInstr *instr);

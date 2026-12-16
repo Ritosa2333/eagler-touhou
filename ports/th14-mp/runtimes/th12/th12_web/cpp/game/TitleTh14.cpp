@@ -262,7 +262,6 @@ void TitleMenu::spell_highlight_th14(){
 void TitleMenu::spell_difficulty_th14(u32 pressed,u32 repeat){
     switch(substate){
     case 0:
-        th14_spell_phase_choice=-1;
         cursor.count=5;for(i32 n=0;n<5;++n)if(spell_choices[n]<0&&cursor.disabled_count<16)cursor.disabled[cursor.disabled_count++]=n;
         // Retail41e820 skips disabled selections, like the later cursor helper.
         cursor.select_th16(0);if(selection.resume_spell_difficulty>=0){cursor.select_th16(selection.resume_spell_difficulty);selection.resume_spell_difficulty=-1;}spell_highlight_th14();step(1);[[fallthrough]];
@@ -270,8 +269,7 @@ void TitleMenu::spell_difficulty_th14(u32 pressed,u32 repeat){
     case 2:
         move(pressed|repeat,16,32);if(cursor.previous!=cursor.selected){sounds.push_back(12);spell_highlight_th14();}spell_character_th14(pressed,repeat);
         if(pressed&0x102){step(4);sounds.push_back(11);return;}
-        if(th14_spell_phase_choice==-2){th14_spell_phase_choice=-1;break;}
-        if(pressed&0x80001||th14_spell_phase_choice>=0){
+        if(pressed&0x80001){
             family(262+cursor.selected,6);step(3);sounds.push_back(10);music_fade=0;sounds.push_back(50);
         }break;
     case 3:

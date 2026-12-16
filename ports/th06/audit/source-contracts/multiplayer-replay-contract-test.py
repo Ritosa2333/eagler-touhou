@@ -15,7 +15,6 @@ game_manager = text("src/GameManager.cpp")
 player = text("src/Player.cpp")
 touch = text("src/Touch.cpp")
 result_screen = text("src/ResultScreen.cpp")
-practice = text("src/PracticeRuntime.cpp")
 eagler_options = text("src/EaglerOptions.hpp")
 shell = text("resources/shell.html")
 
@@ -105,9 +104,10 @@ assert "replayPlayback && ReplayExtension::MultiplayerPlaybackActive() &&\n     
 # ReplayManager appends the already-recorded EAGX sidecar rather than writing a
 # P1-only special file or suppressing the prompt.
 assert "ReplayManager::SaveReplay(replayPath, this->replayName);" in result_screen
-save = manager.split("void ReplayManager::SaveReplay(const char *replayPath, char *replayName)", 1)[1]
-assert "ReplayExtension::AppendRecording(actualReplayPath.c_str())" in save
-save_before_extension = save.split("ReplayExtension::AppendRecording(actualReplayPath.c_str())", 1)[0]
+save = manager.split("void ReplayManager::SaveReplay(const char *replayPath, char *replayName,", 1)[1]
+assert "FinishReplayFile(actualReplayPath.c_str(), savingSpectatorReplay, keepRecording)" in save
+assert "ReplayExtension::AppendRecording(path)" in save
+save_before_extension = save.split("FinishReplayFile(actualReplayPath.c_str(), savingSpectatorReplay, keepRecording)", 1)[0]
 assert "MultiplayerGameplay::IsMultiplayer()" not in save_before_extension
 
 # EAGX v1 has one established body order shared with TH07 and LoadPlayback:
@@ -165,12 +165,12 @@ assert "AcquireReplayPlaybackFinger" in touch_replay
 assert touch_replay.index("TOUCH_ACTION_DOWN") < touch_replay.index("AcquireReplayPlaybackFinger")
 assert touch_replay.count("if (!slot || !slot->active)\n            return;") >= 2
 
-# Practice/thprac restart reuses GAMEMANAGER_REINIT and therefore cannot rely
-# on fresh GameManager/ReplayManager registration to clear replay visualization.
-# The restart helper must clear both live/recording touch ownership and the
-# separate playback-finger table so a two-finger replay cannot leave ghost
-# crosses in the next attempt.
-restart_reset = practice.split("static void ResetTouchReplayForPracticeRestart()", 1)[1].split("#endif", 1)[0]
+# A new attempt follows the restart path. Only an ordinary stage transition
+# reuses the recorder and its touch history.
+restart_reset = game_manager.split("ZunResult GameManager::AddedCallback", 1)[1].split(
+    "failedToLoadReplay = false;", 1
+)[0]
+assert "!= SUPERVISOR_STATE_GAMEMANAGER_REINIT" in restart_reset
 assert "Touch::CancelTouches();" in restart_reset
 assert "Touch::ResetReplayRecordingState();" in restart_reset
 assert "Touch::ResetReplayTouch();" in restart_reset

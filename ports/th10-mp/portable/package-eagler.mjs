@@ -121,7 +121,7 @@ export function packageEagler({
   const runtimeNames = [
     'startup-branding.mjs', 'shell.mjs', 'eagler-host.mjs', 'directory-keyboard.mjs', 'save-storage.mjs',
     ...(game === 'th10' ? ['practice-loader.mjs'] : []),
-    ...(thprac || multiplayer ? ['practice.mjs', 'practice-config.mjs', 'practice-sections.mjs'] : []),
+    ...(thprac ? ['practice.mjs', 'practice-config.mjs'] : []),
   ];
   const hud = multiplayer ? roomHudFiles(commonRoot) : new Map();
   const names = [

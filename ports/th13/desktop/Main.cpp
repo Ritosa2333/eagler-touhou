@@ -1,3 +1,6 @@
+#ifdef THPRAC_PORTABLE
+#include "portable/sdl.hpp"
+#endif
 #include "game/GameKeyboard.hpp"
 #include "sdl/ApplicationState.hpp"
 #include "sdl/RuntimePaths.hpp"
@@ -43,6 +46,19 @@ bool parse_options(int argc, char** argv, Options& options) {
     if (saves) runtime_paths.saves = saves.get();
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg = argv[i];
+#ifdef THPRAC_PORTABLE
+        if (arg == "--thprac" || arg == "--no-thprac") {
+            THPrac::Sdl::enabled = arg == "--thprac";
+            continue;
+        }
+        if (arg == "--thprac-locale") {
+            if (++i >= argc) return false;
+            const std::string_view language = argv[i];
+            THPrac::Sdl::locale = language == "chs" ? 0 : language == "en" ? 1 : language == "ja" ? 2 : -1;
+            if (THPrac::Sdl::locale < 0) return false;
+            continue;
+        }
+#endif
         if (arg == "--uncapped") {
             options.uncapped = true;
             continue;
@@ -78,6 +94,11 @@ bool parse_options(int argc, char** argv, Options& options) {
            (!options.replay.empty() || (!options.uncapped && options.frame_times.empty()));
 }
 
+std::string utf8_path(const fs::path& path) {
+    const auto bytes = path.u8string();
+    return {reinterpret_cast<const char*>(bytes.data()), bytes.size()};
+}
+
 bool load_replay(ApplicationState& app, const std::string& path) {
     std::error_code ec;
     const auto native = fs::u8path(path);
@@ -86,7 +107,7 @@ bool load_replay(ApplicationState& app, const std::string& path) {
     std::vector<u8> data(static_cast<size_t>(length));
     std::ifstream file(native, std::ios::binary);
     if (!file.read(reinterpret_cast<char*>(data.data()), data.size())) return false;
-    return app.import_replay_bytes(data.data(), data.size(), native.filename().u8string());
+    return app.import_replay_bytes(data.data(), data.size(), utf8_path(native.filename()));
 }
 
 struct DialogResult {
@@ -225,6 +246,11 @@ int fail(const std::string& message) {
 
 int run(const Options& options) {
     ApplicationState app;
+#ifdef THPRAC_PORTABLE
+    struct PracticeLifetime {
+        ~PracticeLifetime() { THPrac::Sdl::close_overlay(); }
+    } practice;
+#endif
     if (!app.initialize(true)) return fail(app.failure);
     if (auto* window = SDL_GL_GetCurrentWindow()) SDL_SetWindowResizable(window, true);
     std::cerr << "graphics: " << glGetString(GL_VERSION) << " | " << glGetString(GL_RENDERER) << '\n';
@@ -234,7 +260,7 @@ int run(const Options& options) {
         if (item.is_regular_file() && item.path().extension() == ".rpy") saved.push_back(item.path());
     std::sort(saved.begin(), saved.end());
     for (const auto& path : saved)
-        if (!load_replay(app, path.u8string())) std::cerr << "Skipped replay: " << path.u8string() << '\n';
+        if (!load_replay(app, utf8_path(path))) std::cerr << "Skipped replay: " << utf8_path(path) << '\n';
 
     ReplayRun replay;
     const bool benchmark = !options.replay.empty();
@@ -262,12 +288,19 @@ int run(const Options& options) {
             const u64 now = SDL_GetTicksNS();
             if (next > now) SDL_DelayPrecise(next - now);
             if (now > next + interval) next = now;
+#ifdef THPRAC_PORTABLE
+            next += THPrac::Sdl::enabled ? u64(THPrac::Sdl::interval * 1e9) : interval;
+#else
             next += interval;
+#endif
         }
         const u64 began = SDL_GetTicksNS();
         bool lost_focus = false;
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
+#ifdef THPRAC_PORTABLE
+            if (THPrac::Sdl::enabled) THPrac::Sdl::pointer_event(event);
+#endif
             if (event.type == SDL_EVENT_QUIT) {
                 if (benchmark) return fail("Replay interrupted");
                 app.quit();
@@ -312,6 +345,9 @@ int run(const Options& options) {
         const u32 pad = benchmark || lost_focus
                             ? 0
                             : eagler::input::SampleJoystick(joystick.get(), app.pad_bindings(), app.pad_layout, app.raw_pad_buttons);
+#ifdef THPRAC_PORTABLE
+        if (THPrac::Sdl::enabled) THPrac::Sdl::filter_keyboard(keys);
+#endif
         input.update(keyboard_keys(keys) | pad);
         const i32 stage = replay_stage_number(app);
         const u32 cursor = app.replay_consumed;
@@ -339,6 +375,9 @@ int main(int argc, char** argv) {
     Options options;
     if (!parse_options(argc, argv, options))
         return fail("th13 [--data-dir DIR] [--save-dir DIR] [--font FILE] "
+#ifdef THPRAC_PORTABLE
+                    "[--thprac|--no-thprac] [--thprac-locale chs|en|ja] "
+#endif
                     "[--replay FILE [--uncapped] [--frame-times CSV]]");
     std::error_code ec;
     fs::create_directories(fs::u8path(runtime_paths.save("replay")), ec);

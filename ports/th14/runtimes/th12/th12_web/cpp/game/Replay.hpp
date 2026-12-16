@@ -1,8 +1,4 @@
 #pragma once
-#include "PracticeTh14.hpp"
-#if PORT_TITLE == 14
-#include "PracticeLaserPurpleTh14.hpp"
-#endif
 #include "PortTitle.hpp"
 #include "Types.hpp"
 #include <array>
@@ -142,9 +138,6 @@ public:
     u32 frame() const {return cursor;}
 #if PORT_TITLE == 14
     // Playback+210 starts at zero;455ed0 resets it at stage activation.
-    PracticeTh14 practice;
-    std::array<std::vector<PracticeEventTh14>,8> practice_events;
-    std::vector<PurpleLaserRecordTh14> purple_laser_records;
     u32 callback_frame() const {return callback_cursor;}
     bool uses_bounded_th14_beams()const{return th14_beam_rules==1;}
 #endif

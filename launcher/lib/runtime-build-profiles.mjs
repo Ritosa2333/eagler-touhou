@@ -128,12 +128,11 @@ export function cmakeCacheArguments(cache) {
   return Object.entries(cache).map(([key, value]) => `-D${key}=${typeof value === "boolean" ? (value ? "ON" : "OFF") : value}`);
 }
 
-export async function resolveRuntimeBuild({ game, variant = "normal", thcrap, thprac, assetRoot = null, runtimeExtension = null } = {}) {
+export async function resolveRuntimeBuild({ game, variant = "normal", thcrap, thprac, assetRoot = null } = {}) {
   const profile = await getRuntimeBuildProfile(game, variant);
   if (profile.builder !== "cmake") throw new Error(`${game}/${variant} is ${profile.builder}, not a CMake build`);
   const resolvedThcrap = resolveFeature(profile.definition.features.thcrap, thcrap, `${game}/${variant} thcrap`);
   const resolvedThprac = resolveFeature(profile.definition.features.thprac, thprac, `${game}/${variant} thprac`);
-  if (resolvedThprac && !runtimeExtension) throw new Error(`${game}/${variant} thprac requires runtimeExtension`);
   const cache = {
     ...profile.defaults.cache,
     ...profile.definition.cache,
@@ -141,7 +140,6 @@ export async function resolveRuntimeBuild({ game, variant = "normal", thcrap, th
     TH_ENABLE_THPRAC: resolvedThprac,
   };
   if (assetRoot) cache[profile.assetRootVariable] = assetRoot;
-  if (runtimeExtension != null) cache.TH_RUNTIME_EXTENSION_CMAKE = runtimeExtension;
   return Object.freeze({
     game,
     variant,
@@ -157,4 +155,14 @@ export async function resolveRuntimeBuild({ game, variant = "normal", thcrap, th
 
 export function runtimeBuildConfigPath() {
   return fileURLToPath(CONFIG_URL);
+}
+
+export function hasPracticeBindings(game, commands) {
+  if (!commands) return false;
+  const files = JSON.parse(commands).filter(entry =>
+    (entry.command ?? entry.arguments?.join(' ') ?? '').includes('THPRAC_PORTABLE=1')
+  ).map(entry => entry.file.replaceAll('\\', '/'));
+  return files.some(name => name.endsWith('/thprac_' + game + '.cpp')) &&
+    ['GameManager', 'MainMenu', 'Player'].every(unit =>
+      files.some(name => name.endsWith('/bound/' + unit + '.cpp')));
 }

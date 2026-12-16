@@ -58,11 +58,6 @@ struct MenuReplays final : MenuSelection<TitleReplayEnvironment> {
     u32 find_first(const char*,ReplaySearchEntry&) override;
     bool find_next(u32,ReplaySearchEntry&) override;
     void find_close(u32) override;
-#ifdef TH_ENABLE_THPRAC
-    void reset_practice() override;
-    void check_practice(const char*) override;
-    void activate_practice() override;
-#endif
 };
 struct MenuMusic final : MusicRoomEnvironment {
     Title& owner;

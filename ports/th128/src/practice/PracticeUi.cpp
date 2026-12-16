@@ -13,10 +13,13 @@
 #include <imgui_internal.h>
 #include <eagler/thprac/PracticeMobilePanels.hpp>
 #include <eagler/thprac/PracticeNavigation.hpp>
-#include <eagler/thprac/PracticeSpeed.hpp>
-#include <eagler/thprac/PracticeKeyMonitor.hpp>
+#include <string>
+#include "thprac_igi_key_render.h"
 
 namespace {
+const void* fontBytes;
+size_t fontSize;
+unsigned previousPad, frames;
 namespace mobile = eagler::thprac::mobile;
 namespace navigation = eagler::thprac::navigation;
 
@@ -33,16 +36,6 @@ ImVec2 mouse{-1000, -1000};
 bool mouse_down = false;
 bool practice = false;
 float item_width = -115.0f;
-const char* practice_TH_FPS_ERR = "";
-const char* practice_TH_FPS_UNSUPPORTED = "";
-const char* practice_TH_FPS_LOWERING = "";
-const char* practice_TH_FPS_ADJ = "";
-const char* practice_TH_FPS_FREE_ADJ = "";
-const char* practice_TH_ADV_OPT_APPLY = "";
-const char* label(const char* text) { return text; }
-#include <eagler/thprac/PracticeSpeed.inc>
-eagler::thprac::PracticeKeyMonitor key_monitor;
-#include <eagler/thprac/PracticeKeyHud.inc>
 
 template<class T> uint32_t address(const T* pointer) {
     return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(pointer));
@@ -69,35 +62,49 @@ void pack_draw() {
 }
 }
 
-extern "C" {
-EMSCRIPTEN_KEEPALIVE int th128_ui_init(unsigned char* font, int length) {
-    IMGUI_CHECKVERSION();
-    ImGui::CreateContext();
+namespace THPrac {
+std::string LauncherGetDataDir() { return {}; }
+namespace TH128 {
+bool THGuiCreate(int);
+void THGuiBegin(int, unsigned, unsigned);
+void THGuiEnd();
+void THGuiPractice(int, int, int, bool, bool, int32_t*);
+unsigned THGuiTools(unsigned);
+bool THGuiSpeed(int*, bool);
+void THGuiInfo(int, int);
+}
+namespace Gui {
+const void* LocaleFontBytes(size_t* size) { *size = fontSize; return fontBytes; }
+void ImplWin32UpdateMousePos(bool) {
     auto& io = ImGui::GetIO();
-    io.IniFilename = nullptr;
-    io.LogFilename = nullptr;
-    io.DisplaySize = {640, 480};
-    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
-    io.BackendFlags |= ImGuiBackendFlags_HasGamepad | ImGuiBackendFlags_RendererHasVtxOffset;
-    const int keymap[]{9,37,39,38,40,33,34,36,35,45,46,8,32,13,27,13,65,67,86,88,89,90};
-    static_assert(ImGuiKey_COUNT == std::size(keymap));
-    std::copy_n(keymap, ImGuiKey_COUNT, io.KeyMap);
-    ImGui::StyleColorsDark();
-    ImGui::GetStyle().WindowRounding = 0;
-    if (font && length > 0) {
-        static ImVector<ImWchar> ranges;
-        ImFontGlyphRangesBuilder glyphs;
-        glyphs.AddRanges(io.Fonts->GetGlyphRangesChineseFull());
-        glyphs.AddText("↑←↓→ΔΣ×");
-        glyphs.BuildRanges(&ranges);
-        ImFontConfig config;
-        config.FontDataOwnedByAtlas = false;
-        io.FontDefault = io.Fonts->AddFontFromMemoryTTF(font, length, 16, &config, ranges.Data);
-    } else io.Fonts->AddFontDefault();
-    if (!ImGuiFreeType::BuildFontAtlas(io.Fonts, 0)) {
-        ImGui::DestroyContext();
-        return 0;
+    io.MousePos = mouse;
+    if (!mouse_edges.empty()) {
+        const auto edge = mouse_edges.front();
+        mouse_edges.pop_front();
+        io.MousePos = {edge.x, edge.y};
+        mouse_down = edge.down;
     }
+    io.MouseDown[0] = mouse_down;
+    for (int i = 0; i < int(keys.size()); ++i) io.KeysDown[i] = keys[i] || pressed[i];
+    io.KeyShift = io.KeysDown[16];
+    io.KeyCtrl = io.KeysDown[17];
+    if (practice && !navigation::busy())
+        for (unsigned code=37; code<=40; ++code) io.KeysDown[code] = false;
+}
+}
+}
+
+extern "C" {
+EMSCRIPTEN_KEEPALIVE int th128_ui_init(unsigned char* font, int length, int locale) {
+    if (!font || length <= 0) return 0;
+    fontBytes = font;
+    fontSize = length;
+    const bool ready = THPrac::TH128::THGuiCreate(locale);
+    fontBytes = nullptr;
+    fontSize = 0;
+    if (!ready) return 0;
+    auto& io = ImGui::GetIO();
+    io.BackendFlags |= ImGuiBackendFlags_RendererHasVtxOffset;
     unsigned char* pixels;
     int width, height;
     io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
@@ -120,7 +127,7 @@ EMSCRIPTEN_KEEPALIVE void th128_ui_key(int code, int down) {
     if (down && !keys[code]) pressed[code] = true;
     keys[code] = down != 0;
 }
-EMSCRIPTEN_KEEPALIVE void th128_ui_clear_keys() { keys.fill(false); pressed.fill(false); }
+EMSCRIPTEN_KEEPALIVE void th128_ui_clear_keys() { keys.fill(false); pressed.fill(false); previousPad = frames = 0; }
 EMSCRIPTEN_KEEPALIVE void th128_ui_char(unsigned int code) { ImGui::GetIO().AddInputCharacter(code); }
 EMSCRIPTEN_KEEPALIVE void th128_ui_pointer(int type, float x, float y) {
     mouse = {x, y};
@@ -139,7 +146,7 @@ EMSCRIPTEN_KEEPALIVE void th128_ui_wheel(float x, float y, float delta) {
     ImGui::GetIO().MouseWheel += delta;
 }
 
-EMSCRIPTEN_KEEPALIVE void th128_ui_begin(int mobile_enabled, int mobile_visible, int practice_open) {
+EMSCRIPTEN_KEEPALIVE void th128_ui_begin(int mobile_enabled, int mobile_visible, int practice_open, int locale) {
     practice = practice_open != 0;
     auto& io = ImGui::GetIO();
     // The shared mobile adapter reads these same values in the SDL ports.
@@ -151,29 +158,19 @@ EMSCRIPTEN_KEEPALIVE void th128_ui_begin(int mobile_enabled, int mobile_visible,
     mobile::update(mobile_enabled != 0, mobile_visible != 0);
     ImGui::GetStyle().ScrollbarSize = mobile_enabled ? 20.f : 14.f;
     io.DeltaTime = 1.f / 60.f;
-    io.MousePos = mouse;
-    if (!mouse_edges.empty()) {
-        const auto edge = mouse_edges.front();
-        mouse_edges.pop_front();
-        io.MousePos = {edge.x, edge.y};
-        mouse_down = edge.down;
-    }
-    io.MouseDown[0] = mouse_down;
-    for (int i = 0; i < int(keys.size()); ++i) io.KeysDown[i] = keys[i] || pressed[i];
-    io.KeyShift = io.KeysDown[16];
-    io.KeyCtrl = io.KeysDown[17];
-    for (int i = 0; i < ImGuiNavInput_COUNT; ++i) io.NavInputs[i] = 0;
-    if (practice && !navigation::busy()) {
-        for (int i = 0; i < 4; ++i) {
-            constexpr int codes[]{37,39,38,40};
-            io.NavInputs[ImGuiNavInput_DpadLeft + i] = io.KeysDown[codes[i]] ? 1.f : 0.f;
-            io.KeysDown[codes[i]] = false;
-        }
-    }
-    navigation::prepare(practice);
+    constexpr unsigned bits[]{1, 2, 8, 16, 32, 64, 128, 256, 1};
+    constexpr unsigned codes[]{90, 88, 16, 38, 40, 37, 39, 27, 13};
+    unsigned pad = 0;
+    if (practice && !navigation::busy())
+        for (unsigned i=0; i<std::size(codes); ++i)
+            if (keys[codes[i]] || pressed[codes[i]]) pad |= bits[i];
+    const unsigned edge = pad & ~previousPad;
+    frames = pad == previousPad ? frames + 1 : 0;
+    previousPad = pad;
+    THPrac::TH128::THGuiBegin(locale, edge, frames >= 24 && frames % 4 == 0 ? pad : edge);
     pressed.fill(false);
-    ImGui::NewFrame();
 }
+
 EMSCRIPTEN_KEEPALIVE int th128_ui_window(const char* title, int panel, int locale, float x, float y, float width, float height) {
     constexpr float practice_item_widths[]{-65.0f, -80.0f, -76.0f};
     item_width = panel < 0 ? practice_item_widths[std::clamp(locale, 0, 2)] : -115.0f;
@@ -217,50 +214,27 @@ EMSCRIPTEN_KEEPALIVE void th128_ui_scroll_text(const char* text) {
 EMSCRIPTEN_KEEPALIVE void th128_ui_keys(int frame, unsigned keys, int aps) {
     static int last_frame = -1;
     if (frame != last_frame) {
-        key_monitor.record({0x8, 0, 0x200}, keys);
+        THPrac::RecordKey(128, keys);
         last_frame = frame;
     }
-    KeyRectStyle style;
+    THPrac::KeyRectStyle style;
     style.show_aps = aps != 0;
     style.text_color_press = style.text_color_release = IM_COL32(32,32,32,255);
-    KeysHUD(128, {256.f, 0.f}, {0.f, 0.f}, style, false, false);
+    THPrac::KeysHUD(128, {256.f, 0.f}, {0.f, 0.f}, style, false, false);
 }
-EMSCRIPTEN_KEEPALIVE int th128_ui_speed(int* values, int reset, const char* fps, const char* free_label,
-                                       const char* slow, const char* fast, const char* apply) {
-    practice_TH_FPS_ADJ = fps;
-    practice_TH_FPS_FREE_ADJ = free_label;
-    practice_TH_ADV_OPT_APPLY = apply;
-    eagler::thprac::PracticeSpeed speed{2, values[0], values[1], values[2] * 60, 0};
-    bool free = values[3] != 0, refresh = reset != 0;
-    if (!GameFPSOpt(speed, true, &refresh, 60, {&free, slow, fast, "∞", false})) return 0;
-    values[0] = speed.fps;
-    values[1] = speed.fps_replay_slow;
-    values[2] = speed.fps_replay_fast / 60;
-    values[3] = free;
-    return 1;
+EMSCRIPTEN_KEEPALIVE int th128_ui_speed(int* values, int reset) {
+    return THPrac::TH128::THGuiSpeed(values, reset);
 }
-EMSCRIPTEN_KEEPALIVE int th128_ui_hotkey(const char* text, int checked) {
-    bool value = checked != 0;
-    if (mobile::enabled) return ImGui::Checkbox(text, &value) ? value : checked;
-    const auto pos = ImGui::GetCursorPos();
-    if (value) ImGui::TextColored({0,1,0,1}, "[%s]", text);
-    else ImGui::TextUnformatted(text);
-    ImGui::SetCursorPos(pos);
-    ImGui::PushID(text);
-    if (ImGui::InvisibleButton("##hotkey", {ImGui::GetContentRegionAvail().x, ImGui::GetTextLineHeight()})) value = !value;
-    ImGui::PopID();
-    return value;
+EMSCRIPTEN_KEEPALIVE unsigned th128_ui_tools(unsigned mask) {
+    return THPrac::TH128::THGuiTools(mask);
 }
-EMSCRIPTEN_KEEPALIVE void th128_ui_tracker_row(const char* label, const char* value) {
-    const auto value_width = ImGui::CalcTextSize(value).x;
-    if (*label) {
-        const bool fits = ImGui::CalcTextSize(label).x + ImGui::GetStyle().ItemSpacing.x + value_width <= ImGui::GetContentRegionAvail().x;
-        ImGui::TextUnformatted(label);
-        if (fits) ImGui::SameLine();
-    }
-    const auto offset = std::max(0.f, ImGui::GetContentRegionAvail().x - value_width);
-    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (*label ? offset : offset * .5f));
-    ImGui::TextUnformatted(value);
+EMSCRIPTEN_KEEPALIVE void th128_ui_info(int misses, int bombs) {
+    THPrac::TH128::THGuiInfo(misses, bombs);
+}
+EMSCRIPTEN_KEEPALIVE void th128_ui_practice(int start, int rank, int mode, int focus, int route, int32_t* result) {
+    ImGui::PushItemWidth(item_width);
+    THPrac::TH128::THGuiPractice(start, rank, mode, focus, route, result);
+    ImGui::PopItemWidth();
 }
 EMSCRIPTEN_KEEPALIVE void th128_ui_separator() { ImGui::Separator(); }
 EMSCRIPTEN_KEEPALIVE void th128_ui_same_line() { ImGui::SameLine(); }
@@ -280,21 +254,12 @@ EMSCRIPTEN_KEEPALIVE int th128_ui_combo(const char* label, int index, const char
     else ImGui::Combo(label, &index, rows, count);
     return index;
 }
-EMSCRIPTEN_KEEPALIVE double th128_ui_number(const char* label, double number, double low, double high, int step, int drag, const char* format) {
-    ImGui::SetNextItemWidth(item_width);
-    ImS64 value = number, minimum = low, maximum = high;
-    step = std::max(step, 1);
-    if (practice) navigation::adjust(label, &value, minimum, maximum, ImS64(step));
-    if (drag) ImGui::DragScalar(label, ImGuiDataType_S64, &value, step, &minimum, &maximum, format, ImGuiSliderFlags_AlwaysClamp);
-    else ImGui::SliderScalar(label, ImGuiDataType_S64, &value, &minimum, &maximum, format, ImGuiSliderFlags_AlwaysClamp);
-    return std::clamp(value / step * step, minimum, maximum);
-}
 EMSCRIPTEN_KEEPALIVE int th128_ui_input(const char* label, char* value, int size) {
     ImGui::SetNextItemWidth(140);
     return ImGui::InputText(label, value, size);
 }
 EMSCRIPTEN_KEEPALIVE void th128_ui_end() {
-    ImGui::Render();
+    THPrac::TH128::THGuiEnd();
     hit_regions.clear();
     for (const auto* window : ImGui::GetCurrentContext()->Windows) {
         if (window->Active && !window->Hidden && !window->IsFallbackWindow && !(window->Flags & ImGuiWindowFlags_NoMouseInputs))

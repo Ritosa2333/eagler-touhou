@@ -1,5 +1,6 @@
 // th16 网页运行时构建：C++ / SDL3 / Emscripten（GLES 3.0 ↔ WebGL2；对齐 ports/th13 构建约定）。
 // 用法：EMSDK=/path/to/emsdk node portable/build.mjs [--print-inputs]
+import {practiceSources} from '../../../tools/build/thprac.mjs';
 import {sourceObjectPath} from '../../../tools/build/source-object.mjs';
 import {printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../tools/build/runtime-inputs.mjs';
 import {compilerArguments} from '../../../tools/build/compiler-arguments.mjs';
@@ -46,21 +47,21 @@ const common = ['-O2', '-g0', '-fno-strict-aliasing', '-ffp-contract=off',
   '-DTH_SDL3=1', '-DTH_NATIVE_PLATFORM=1', '--use-port=sdl3',
   '-DTH16_HAS_TTF=1', '--use-port=sdl3_ttf',  // 0x459240 字形光栅（字体文件由宿主装入 MEMFS）
   '-I' + resolve(root, 'cpp'), '-I' + resolve(sharedRoot, 'include')];
-const imgui = resolve(sharedRoot, 'third_party/imgui');
-const flags = [...common, '-DTH_ENABLE_THPRAC=' + Number(thprac),
-  ...(thprac ? ['-sUSE_FREETYPE=1', '-I' + imgui] : []), '-std=c++17', '-fno-exceptions', '-fno-rtti'];
+const practice = thprac ? practiceSources({workspace, game, common: sharedRoot}) : null;
+const flags = [...common, ...(practice ? [...practice.flags, '-std=c++20'] :
+  ['-std=c++17', '-fno-exceptions', '-fno-rtti'])];
 
 const sources = [
   ...readdirSync(resolve(root, 'cpp/game')).filter(n => n.endsWith('.cpp')).map(n => 'cpp/game/' + n),
   ...readdirSync(resolve(root, 'cpp/platform')).filter(n => n.endsWith('.cpp')).map(n => 'cpp/platform/' + n),
   ...readdirSync(resolve(root, 'cpp/sdl')).filter(n => n.endsWith('.cpp')).map(n => 'cpp/sdl/' + n),
-  ...(thprac ? ['imgui.cpp', 'imgui_draw.cpp', 'imgui_widgets.cpp', 'imgui_tables.cpp', 'imgui_freetype.cpp'].map(name => resolve(imgui, name)) : []),
+  ...(practice?.sources ?? []),
   '../portable/sdl/Renderer.cpp',  // 语义 GLES 渲染后端（与 th13/th15 同源）
 ];
 
 const allHeaders = [
-  ...headerInputs(resolve(root, 'cpp'), resolve(workspace, 'portable/sdl'), resolve(workspace, 'portable/input'),
-    ...(thprac ? [imgui, resolve(sharedRoot, 'include/eagler/thprac')] : [])),
+  ...headerInputs(resolve(root, 'cpp'), resolve(workspace, 'portable/sdl'), resolve(workspace, 'portable/input')),
+  ...(practice?.headers ?? []),
   resolve(sharedRoot, 'include/eagler/audio/WebSfx.hpp'),  // 共享网页音效输出（AudioDevice.cpp）
   resolve(sharedRoot, 'include/eagler/audio/MusicFile.hpp'),
   resolve(sharedRoot, 'include/eagler/input/BrowserGamepad.hpp'),
@@ -88,7 +89,7 @@ async function compile(source) {
   const key = createHash('sha256').update(prefix).update(readFileSync(source)).digest('hex');
   if (existsSync(object) && statSync(object).size > 0 && existsSync(object + '.key') && readFileSync(object + '.key', 'utf8') === key) return object;
   invalidate([object, object + '.key']);
-  await run([...flags, '-c', source, '-o', object]);
+  await run([...flags, ...(source === practice?.plugin ? ['-fno-access-control'] : []), '-c', source, '-o', object]);
   if (!existsSync(object) || statSync(object).size === 0) throw Error('Missing fresh object: ' + object);
   writeFileSync(object + '.key', key);
   return object;
@@ -96,12 +97,15 @@ async function compile(source) {
 
 console.log('Build ' + game + ' C++ / SDL3 / Emscripten');
 const buildJobs = Math.max(1, Math.min(16, Number.parseInt(process.env.TH_BUILD_JOBS || '4', 10) || 4));
+const bound = practice ? await practice.bind({out, emcc, env, python, flags, run,
+  originals: sources.map(p => resolve(root, p))}) : new Map();
 const outputs = new Array(sources.length);
 let next = 0;
 await Promise.all(Array.from({length: buildJobs}, async () => {
   while (next < sources.length) {
     const i = next++;
-    outputs[i] = await compile(resolve(root, sources[i]));
+    const source = resolve(root, sources[i]);
+    outputs[i] = await compile(bound.get(source) ?? source);
   }
 }));
 

@@ -553,7 +553,7 @@ bool GameBattle::scene_effect(const EnemyEffectRequest& r){const auto h=animatio
 bool GameBattle::death_effect(const EnemyDeathEffect& r){const auto h=animations.create(enemy_visuals.resource_id(r.resource),r.script,r.layer,0,r.position,r.rotation);if(!h)return fail(animations.error);effects.track(h);return true;}
 bool GameBattle::cleanup_enemy(EnemyState& e){if(e.lifecycle_flags&4)return true;if((e.flags&0x800000)&&e.boss_slot>=0&&e.boss_slot<3)enemy_world.boss_ids[e.boss_slot]=0;if(!e.distortion_mesh.retire(animations))return fail(animations.error);for(auto& h:e.animation_handles)if(!animations.retire(h))return fail(animations.error);return true;}
 const PlayerCollision& GameBattle::player_collision(u32 seat)noexcept{
-    auto& p=pilot(seat);auto& c=p.frame.collision;c.position={p.motion.position.x,p.motion.position.y};c.state=p.life.state;c.invulnerability=(p.session.practice_tools&PracticeInvincible)?1:p.life.invulnerability.current;c.radius=p.resource.header.hitbox;c.size_multiplier=p.motion.enlargement;c.enlarged=p.motion.behavior_flags&16;c.laser_half_size={p.frame.bounds.hit_half_size.x,p.frame.bounds.hit_half_size.y};c.bomb_active=input.hud_collect||dialogue_present();return c;
+    auto& p=pilot(seat);auto& c=p.frame.collision;c.position={p.motion.position.x,p.motion.position.y};c.state=p.life.state;c.invulnerability=p.life.invulnerability.current;c.radius=p.resource.header.hitbox;c.size_multiplier=p.motion.enlargement;c.enlarged=p.motion.behavior_flags&16;c.laser_half_size={p.frame.bounds.hit_half_size.x,p.frame.bounds.hit_half_size.y};c.bomb_active=input.hud_collect||dialogue_present();return c;
 }
 bool GameBattle::refresh_world(){
     enemy_world.cooperative=partner_count!=0;
@@ -597,7 +597,7 @@ bool GameBattle::scene_message(i32 id){if(id<0||!message_resource)return check(p
 bool GameBattle::message_complete(bool& done){if(!message_resource)return check(presentation.message_complete(done),"Dialogue state unavailable");done=!dialogue||dialogue->complete_pulse!=0;return true;}
 bool GameBattle::update_dialogue(){if(!dialogue)return true;const i32 result=dialogue->update({input.rate,input.held,input.pressed,input.shoot_frames,input.skip_frames});if(result<0)return fail(dialogue->error);if(result>0)dialogue.reset();return true;}
 bool GameBattle::configure_spell(SpellRecords& records,SpellVisualResources visuals){if(spell.flags&1)return fail("Cannot reconfigure an active spell");spell_context.visuals=std::move(visuals);spell_visuals=std::make_unique<SpellAnmHost>(animations,enemy_world,services->spells);spell_card=std::make_unique<SpellCard>(spell,score.score,records,items->roaring.state.flags,*spell_visuals);return true;}
-bool GameBattle::begin_spell(const SpellStartRequest& request){if(!spell_card)return fail("Spell owner unavailable");spell_context.stage=stage;spell_context.difficulty=score.difficulty;spell_context.character=character;spell_context.animal=session.animal;spell_context.replay=session.replay_state==1||enhanced_practice;spell_context.practice=(enemy_world.mode_flags>>4&3)==2;return spell_card->begin(request,spell_context)||fail(spell_card->error);}
+bool GameBattle::begin_spell(const SpellStartRequest& request){if(!spell_card)return fail("Spell owner unavailable");spell_context.stage=stage;spell_context.difficulty=score.difficulty;spell_context.character=character;spell_context.animal=session.animal;spell_context.replay=session.replay_state==1;spell_context.practice=(enemy_world.mode_flags>>4&3)==2;return spell_card->begin(request,spell_context)||fail(spell_card->error);}
 bool GameBattle::finish_spell(){return spell_card?(spell_card->finish()||fail(spell_card->error)):fail("Spell owner unavailable");}
 bool GameBattle::spawn(const EnemySpawnRequest& r){if(!initialized)return fail("Battle not initialized");if(!refresh_world())return false;enemies->rate=input.rate;enemies->background_delta=input.background_delta;const bool ok=enemies->spawn_at_rate(r,input.rate);return ok?error.empty():fail(enemies->error);}
 bool GameBattle::attach(FrameScheduler& target){if(active_schedule==&target)return true;for(u32 i=0;i<callbacks.size();i++){auto& c=callbacks[i];const auto run=c.run;active_schedule->remove(c);c.run=run;if(target.add(c,FramePass::Update,update_priorities[i])<0)return fail("Battle scheduling failed");}const auto spell_run=spell_callback.run;active_schedule->remove(spell_callback);spell_callback.run=spell_run;if(target.add(spell_callback,FramePass::Update,32)<0)return fail("Spell scheduling failed");const auto hud_run=hud_callback.run;active_schedule->remove(hud_callback);hud_callback.run=hud_run;if(target.add(hud_callback,FramePass::Update,34)<0)return fail("HUD scheduling failed");if(!screen_effects.attach(target))return fail(screen_effects.error);active_schedule=&target;return true;}
@@ -720,7 +720,7 @@ void GameBattle::save_rollback(multiplayer::FrameImage& image){
         projectile.sources=damage.sources;
         image.save(p.resource.header,p.motion,p.error,p.initialized,v.root,v.focus_handle,v.barrier_handle,
             v.option_handles,p.options.power_level,p.options.error);
-        image.save(damage.cursor,damage.maximum_damage,damage.score,damage.shared_score,damage.uncap_score,
+        image.save(damage.cursor,damage.maximum_damage,damage.score,damage.shared_score,
             damage.error,damage.hit_callback);
         image.save(p.shots.error,p.shots.rate,p.shots.reward_counter,p.shots.reward_auxiliary,
             shot.option_angles,shot.laser_power,shot.power,shot.power_step,shot.shoot_frame,shot.player_state,
@@ -764,7 +764,7 @@ void GameBattle::save_rollback(multiplayer::FrameImage& image){
         h.base,h.indicator,h.difficulty_banner,h.difficulty_label,h.loadout_label,h.boss_name,h.notice_handle,
         h.flags,h.age,h.notice_age,h.phase_count,h.current_seconds,h.previous_seconds,h.dialogue,h.boss_hidden,h.game_flags,h.error);
     image.save(s.age,s.maximum_bonus,s.duration,s.active_frames,s.loadout,s.result_clock,s.name,s.error,s.anchor,s.handles,
-        s.replay,s.practice,s.uncap_score,s.hide_master);
+        s.replay,s.practice);
     screen_effects.save_rollback(image);
     items->save_rollback(image);
     enemies->save_rollback(image);
@@ -772,6 +772,6 @@ void GameBattle::save_rollback(multiplayer::FrameImage& image){
     laser_scene->save_rollback(image);
 }
 #endif
-i32 GameBattle::update_spell(){if(spell_card&&!spell_card->update({input.rate,player->motion.position.y,session.bomb_state,(session.practice_tools&PracticeTimeLock)!=0})){fail(spell_card->error);return 5;}return error.empty()?1:5;}
+i32 GameBattle::update_spell(){if(spell_card&&!spell_card->update({input.rate,player->motion.position.y,session.bomb_state})){fail(spell_card->error);return 5;}return error.empty()?1:5;}
 bool GameBattle::record_graze(const Vec3& p,u32 seat){graze_total=std::min(wrapping_add(graze_total,1),99999999);graze_chapter=std::min(wrapping_add(graze_chapter,1),99999999);const auto& player_position=pilot(seat).motion.position;const Vec3 middle{float(float(p.x+player_position.x)*.5f),float(float(p.y+player_position.y)*.5f),0};if(!animations.create(resources.effect,24,-1,0,middle))return fail(animations.error);return check(presentation.popup(middle,graze_chapter,0xffc0c0ff),"Graze popup unavailable")&&sound(42);}
 }

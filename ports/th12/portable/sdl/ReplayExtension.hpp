@@ -9,7 +9,7 @@ struct ReplayMotion {u32 frame=0;i32 x=0,y=0;};
 struct ReplayToolEvent {u32 frame=0;std::array<i32,3> state{};};
 struct ReplayExtension {
     bool present=false,unlimited=false,assisted=false;
-    std::optional<std::array<i32,20>> practice;
+    std::optional<std::array<i32,25>> practice;
     std::map<i32,std::vector<ReplayMotion>> motion;
     std::map<i32,std::vector<i32>> damage;
     std::map<i32,std::vector<ReplayToolEvent>> tools;

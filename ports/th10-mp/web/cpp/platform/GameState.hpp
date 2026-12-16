@@ -4,7 +4,6 @@
 #include "../game/ApplicationConfig.hpp"
 #include "../game/Replay.hpp"
 #include "../game/ApplicationState.hpp"
-#include "../game/PracticeConfig.hpp"
 #include "../../../portable/input/MotionTrack.hpp"
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 #include "../multiplayer/SessionSetup.hpp"
@@ -31,7 +30,7 @@ struct GameState {
 #else
     GameEconomy game{};
 #endif
-    PracticeState practice;ApplicationConfig configuration{};
+    ApplicationConfig configuration{};
     ApplicationState application{};
     u32& engine_flags=application.engine_flags;
     i32& pending_screen=application.pending_screen;

@@ -1,6 +1,5 @@
 // th16 全局游戏配置——原版散落的 .data 全局（初值按 th16.exe .data 节读取）。
 #pragma once
-#include "Practice.hpp"
 #include "Types.hpp"
 
 namespace th16 {
@@ -22,9 +21,6 @@ struct GameGlobals {
     // DAT_004a5bf8：练习关卡确认时（0x450ef0）按住的数字键 1..9（0x402130 快照，首个命中），0 = 未按；
     // 0x42cb60 练习初始残机 = 非零 ? 其值-1 : 9
     i32 practice_lives = 0;
-    PracticeTools* practice_tools = nullptr;
-    const PracticeSelection* practice_selection = nullptr;
-    i32 practice_return_season = -1; // 子季节选择，Extra 练习临时用土用覆盖 season。
     i32 demo_saved_difficulty = 0;// DAT_004a59c0：idle demo 触发时保存，回标题还原
     i32 next_demo_index = 0;      // DAT_004a5bf4：跨标题与回放场景保留的轮播位置
     i32 spell_return_group = -1; // DAT_004a2970：符卡练习返回时还原的分组（0x4553d0 读后置 -1）
@@ -183,18 +179,18 @@ struct GameGlobals {
         miss_count = 0;
     }
 
+    void credit_score(i32 value);
+    bool reached_extend() const;
+    void limit_score();
+
     // 0x43e080：score += value / 10，逐级越过阈值时残机 +1（上限 8；每级都推进阈值下标）。
     // 每次 extend 都在残机已 +1 之后立刻调一次 on_extend()——原版此处是 Gui 0x42c280 残机显示、音效 0x11、
     // Gui 0x42bcf0(0, 4) 弹出（见 Gui::celebrate_extend）；返回 extend 次数
     template <class OnExtend>
     i32 add_score(i32 value, OnExtend&& on_extend) {
-        const bool uncapped = practice_tools && practice_tools->uncap_score;
-        if (uncapped) {
-            const u64 sum = u64(u32(score)) + u32(value / 10);
-            score = i32(sum > 0xffffffffu ? 0xffffffffu : u32(sum));
-        } else score += value / 10;
+        credit_score(value);
         i32 extends = 0;
-        while ((!uncapped || extend_index < 238) && (uncapped || score >= 0) && u32(score) >= extend_threshold()) {
+        while (reached_extend()) {
             if (lives < 8) {
                 lives = lives + 1 > 8 ? 8 : lives + 1;
                 ++extends;
@@ -202,7 +198,7 @@ struct GameGlobals {
             }
             ++extend_index;
         }
-        if (!uncapped && score > 999999999) score = 999999999;
+        limit_score();
         return extends;
     }
     i32 add_score(i32 value) { return add_score(value, [] {}); }

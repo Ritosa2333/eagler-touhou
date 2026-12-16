@@ -38,7 +38,7 @@ function makeFixture({thprac = false} = {}) {
   write('web/sdl-runtime/directory-keyboard.mjs', 'export const keyboard = true;');
   write('web/sdl-runtime/save-storage.mjs', 'export const storage = true;');
   write('web/sdl-runtime/practice-loader.mjs', readFileSync(new URL('../web/sdl-runtime/practice-loader.mjs', import.meta.url)));
-  for (const name of ['practice.mjs', 'practice-config.mjs', 'practice-sections.mjs'])
+  for (const name of ['practice.mjs', 'practice-config.mjs'])
     write('web/sdl-runtime/' + name, readFileSync(new URL('../web/sdl-runtime/' + name, import.meta.url)));
   write('portable/browser/motion-replay.mjs', 'export const replay = true;');
   write('portable/browser/replay-file-policy.mjs', 'export const replayPolicy = true;');
@@ -144,7 +144,7 @@ test('normal and multiplayer packages emit isolated manifests with verified iden
     assert(existsSync(resolve(multiplayer.out, 'save-storage.mjs')));
     for (const output of [normal.out, multiplayer.out, lab.out]) {
       assert(existsSync(resolve(output, 'practice-loader.mjs')));
-      for (const optional of ['practice.mjs', 'practice-config.mjs', 'practice-sections.mjs'])
+      for (const optional of ['practice.mjs', 'practice-config.mjs'])
         assert.equal(existsSync(resolve(output, optional)), output === multiplayer.out, optional);
     }
     assert.equal(multiplayerManifest.features.thprac, false);
@@ -165,7 +165,7 @@ test('THPrac-enabled packages contain every lazily loaded practice module', () =
       const manifest = JSON.parse(readFileSync(resolve(out, 'manifest.json'), 'utf8'));
       const inventory = JSON.parse(readFileSync(resolve(out, 'runtime-files.json'), 'utf8'));
       assert.equal(manifest.features.thprac, true);
-      for (const name of ['practice-loader.mjs', 'practice.mjs', 'practice-config.mjs', 'practice-sections.mjs']) {
+      for (const name of ['practice-loader.mjs', 'practice.mjs', 'practice-config.mjs']) {
         assert.equal(sha256(readFileSync(resolve(out, name))), inventory.files[name].sha256, name);
       }
     }

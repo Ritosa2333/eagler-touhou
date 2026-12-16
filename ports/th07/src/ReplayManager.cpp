@@ -16,7 +16,6 @@
 #include "GameManager.hpp"
 #include "Gui.hpp"
 #include "Player.hpp"
-#include "PracticeRuntime.hpp"
 #include "ReplayExtension.hpp"
 #include "Rng.hpp"
 #include "Supervisor.hpp"
@@ -1096,8 +1095,7 @@ void ReplayManager::SaveReplay(const char *filename, char *replayName,bool keepR
                     SDL_WriteIO(file, &replayCopy, sizeof(ReplayHeader));
                     SDL_WriteIO(file, lpBuffer, compressedSize);
                     SDL_CloseIO(file);
-                    if(!keepRecording)PracticeRuntime::SaveReplayMetadata(actualFilename.c_str());
-                    if (savingSpectatorReplay?ReplayExtension::AppendPlayback(actualFilename.c_str()):ReplayExtension::AppendRecording(actualFilename.c_str()))
+                    if (FinishReplayFile(actualFilename.c_str(), savingSpectatorReplay, keepRecording))
                     {
                         ReplayExtension::RemoveAlternateSave(actualFilename.c_str());
 #if defined(__EMSCRIPTEN__) && defined(TH_ENABLE_MULTIPLAYER_GAMEPLAY)
@@ -1256,8 +1254,7 @@ void ReplayManager::SaveReplay2(const char *filename)
                 SDL_WriteIO(file, &replayCopy, sizeof(ReplayHeader));
                 SDL_WriteIO(file, lpBuffer, compressedSize);
                 SDL_CloseIO(file);
-                PracticeRuntime::SaveReplayMetadata(filename);
-                ReplayExtension::AppendPlayback(filename);
+                FinishReplayFile(filename, true, false);
                 Supervisor::DebugPrint("info : Size %d -> %d\n", replaySize,
                                        compressedSize + sizeof(ReplayHeader));
                 free(lpBuffer);
@@ -1266,4 +1263,9 @@ void ReplayManager::SaveReplay2(const char *filename)
     SKIP_WRITE:
         g_Chain.Cut(g_ReplayManager->calcChain);
     }
+}
+
+bool ReplayManager::FinishReplayFile(const char* path, bool playback, bool keepRecording)
+{
+    return playback ? ReplayExtension::AppendPlayback(path) : ReplayExtension::AppendRecording(path);
 }

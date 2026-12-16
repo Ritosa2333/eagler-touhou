@@ -97,6 +97,8 @@ function initializeGame(){
  const requested=Number(scaleOption);
  const scale=[options.renderScale,requested].find(value=>value===1||value===2)??2;
  core._th17_render_scale(scale);
+ const locale=options.thpracLocale==='en-US'?1:options.thpracLocale==='ja-JP'?2:0;
+ core._th17_practice_config?.(+(!!options.thpracEnabled&&!options.replayViewer),locale);
  if(!core._th17_initialize())throw Error(err());
 }
 async function openRoom(){
@@ -233,7 +235,7 @@ case 'resources':for(const r of m.resources||[])await resource(r);return {};
 case 'thprac-mouse':{
  if(!options.thpracEnabled||!['down','move','up'].includes(m.type)||![m.x,m.y].every(Number.isFinite))return {};
  const r=canvas.getBoundingClientRect(),scale=Math.min(r.width/640,r.height/480);
- if(scale>0)core._th17_thprac_mouse(m.type==='down'?1:m.type==='up'?2:0,(m.x-r.left-(r.width-640*scale)/2)/scale,(m.y-r.top-(r.height-480*scale)/2)/scale);
+ if(scale>0)core._th17_thprac_mouse?.(m.type==='down'?1:m.type==='up'?2:0,(m.x-r.left-(r.width-640*scale)/2)/scale,(m.y-r.top-(r.height-480*scale)/2)/scale);
  return {};
 }
 case 'spectator-playback':return spectatorPlayback.command(m);

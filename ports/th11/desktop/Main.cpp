@@ -70,28 +70,25 @@ bool parse(int argc,char** argv){
 }
 
 const Options& options(){return config;}
-void write_practice_csv(const char* data){
-    const auto path=(config.save/"APS.csv").u8string();
-    if(!SDL_SaveFile(path.c_str(),data,std::strlen(data)))SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",SDL_GetError());
-}
+
 }
 
 std::string th11::sdl_host_path(const char* path){
     const std::string_view name(path);
     if(name.empty()||name.front()!='/')return path;
     const auto& config=desktop::options();
-    if(name=="/th11.dat"&&!config.archive.empty())return config.archive.u8string();
+    if(name=="/th11.dat"&&!config.archive.empty())return th11::desktop::utf8(config.archive);
     constexpr std::string_view music="/music/";
     if(!config.music_dir.empty()&&name.substr(0,music.size())==music)
-        return (config.music_dir/std::filesystem::u8path(name.substr(music.size()))).u8string();
+        return th11::desktop::utf8((config.music_dir/std::filesystem::u8path(name.substr(music.size()))));
     constexpr std::string_view language="/thcrap/th11/";
     if(!config.language.empty()&&name.substr(0,language.size())==language)
-        return (config.language/std::filesystem::u8path(name.substr(language.size()))).u8string();
-    if(name=="/save")return config.save.u8string();
+        return th11::desktop::utf8((config.language/std::filesystem::u8path(name.substr(language.size()))));
+    if(name=="/save")return th11::desktop::utf8(config.save);
     constexpr std::string_view prefix="/save/";
     if(name.substr(0,prefix.size())==prefix)
-        return (config.save/std::filesystem::u8path(name.substr(prefix.size()))).u8string();
-    return (config.content/std::filesystem::u8path(name.substr(1))).u8string();
+        return th11::desktop::utf8((config.save/std::filesystem::u8path(name.substr(prefix.size()))));
+    return th11::desktop::utf8((config.content/std::filesystem::u8path(name.substr(1))));
 }
 
 int main(int argc,char** argv){
@@ -101,7 +98,7 @@ int main(int argc,char** argv){
     config.content="sdmc:/switch/th11";
     if(argc>0&&argv[0]){
         const auto directory=fs::u8path(argv[0]).parent_path();
-        if(!directory.empty()&&SDL_GetPathInfo((directory/"th11.dat").u8string().c_str(),nullptr))
+        if(!directory.empty()&&SDL_GetPathInfo(th11::desktop::utf8((directory/"th11.dat")).c_str(),nullptr))
             config.content=directory;
     }
 #endif
@@ -121,7 +118,7 @@ int main(int argc,char** argv){
         config.save=std::filesystem::u8path(path);
         SDL_free(path);
     }
-    if(!SDL_CreateDirectory((config.save/"replay").u8string().c_str())){
+    if(!SDL_CreateDirectory(th11::desktop::utf8((config.save/"replay")).c_str())){
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot create a save directory: %s",SDL_GetError());
         return 1;
     }

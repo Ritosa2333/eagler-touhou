@@ -82,6 +82,7 @@ public:
         InputController::bindings(pad,app.title.context.controller_state);
     }
     std::vector<u8> read(const char*)override;std::vector<u8> read_prefix(const char*,u32)override;
+    bool write_replay(const char*,std::vector<u8>);
     bool write(const char*,const u8*,u32)override;std::vector<std::string> user_replays()override;
     void calendar(char[6],char[20])override;u32 milliseconds()override;u64 performance_counter()override;
     u16 poll_input()override;void begin_frame()override;bool present()override;void reset_device()override;void discard_graphics()override;

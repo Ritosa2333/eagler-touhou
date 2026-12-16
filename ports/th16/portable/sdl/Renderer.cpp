@@ -15,10 +15,6 @@
 #include <cstring>
 #include <cstdio>
 #include <cstdlib>
-#if TH_ENABLE_THPRAC
-#include <cstddef>
-#include "imgui.h"
-#endif
 
 #ifdef __EMSCRIPTEN__
 // The Wasm module keeps the JS extension probe; native hosts call the
@@ -338,7 +334,6 @@ void Renderer::release(u32 id){flush();auto d=depths.find(id);if(d!=depths.end()
  // Surfaces that drew with this depth buffer forget the attachment and its proof.
  for(auto& [handle,g]:surfaces)if(g.attached==d->second.buffer){g.attached=~0u;g.verified=false;}
  depths.erase(d);}if(presented==id)presented=0;if(pending==id)pending=0;auto it=surfaces.find(id);if(it==surfaces.end())return;glDeleteTextures(1,&it->second.texture);glDeleteFramebuffers(1,&it->second.framebuffer);surfaces.erase(it);boundTexture=readFramebuffer=drawFramebuffer=~0u;}
-#include "ImguiRenderer.inc"
 void Renderer::verify_framebuffer(u32 id){
  if(!failure.empty())return;
  const GLenum status=glCheckFramebufferStatus(GL_FRAMEBUFFER);
@@ -361,10 +356,6 @@ bool Renderer::commit(bool repeat){u32 id=pending;if(!id){if(!repeat||!presented
  stats.presentations++;
  if(gl_checks){const GLenum error=glGetError();if(error&&error!=last_gl_error)std::fprintf(stderr,"SDL GL error after present: 0x%x\n",error);last_gl_error=error;}
  return true;}
-#if TH_ENABLE_THPRAC
-u32 Renderer::create_imgui_texture(u32 width,u32 height,const u8* rgba){flush();GLuint texture=0;glGenTextures(1,&texture);glActiveTexture(GL_TEXTURE0);bind_texture(texture);glPixelStorei(GL_UNPACK_ALIGNMENT,1);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,width,height,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba);return texture;}
-void Renderer::release_imgui_texture(u32 value){flush();GLuint texture=value;if(texture)glDeleteTextures(1,&texture);boundTexture=~0u;}
-#endif
 }
 extern "C" {
 const touhou::sdl::Statistics* sdl_stats(){static touhou::sdl::Statistics zero{};return touhou::sdl::current()?&touhou::sdl::current()->stats:&zero;}

@@ -30,18 +30,22 @@ node ports/th143/tools/convert-music.mjs "path/to/th143.dat" "path/to/thbgm.dat"
 
 ## 操作与练习
 
-键盘和手柄改键、触摸按键、直接拖动、缩放和音乐／音效音量使用 Launcher 的共享设置。启用 thprac 后，游戏内按 Backspace 打开原版 ImGui 练习菜单，F12 打开高级选项，练习界面使用中文。
+键盘和手柄改键、触摸按键、直接拖动、缩放和音乐／音效音量使用 Launcher 的共享设置。启用 thprac 后，游戏内按 Backspace 打开原版 ImGui 练习菜单，F12 打开高级选项，练习界面随启动器选择中文、英文或日文。
 
 ## 构建
 
-需要 Node.js 24、Python 3、Emscripten SDK，以及启动器和本作的依赖。在仓库根目录运行：
+需要 Node.js 24、Python 3、Emscripten SDK 和启动器依赖。静态绑定还需要 CMake、Ninja 和带开发库的宿主 LLVM/Clang，主版本应与 Emscripten 使用的 Clang 匹配。下列命令在仓库根目录运行。
 
 ```sh
+git submodule update --init -- common/third_party/thprac
+cmake -S tools/cpp-hooks -B ../th143-hooks -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build ../th143-hooks
+export TH143_HOOK_BINDER="$PWD/../th143-hooks/cpp-hooks"
 npm ci --prefix ports/th143
 node launcher/scripts/build-runtime.mjs --game=th143 --variant=normal --emsdk=/path/to/emsdk --python=python3
 node launcher/scripts/package-runtime-release.mjs --games=th143 --th143-build=ports/th143/web --output=artifacts/th143-runtime-release
 ```
 
-Windows 可将 `--python` 指向 Python 可执行文件。构建器使用共享入口传入的工具链、Python 与公共库路径；生成运行文件校验清单，交给标准 Runtime Release 打包。启动器依赖和前端构建按[参与开发](../../CONTRIBUTING.md)准备。
+Windows 将 `TH143_HOOK_BINDER` 设为宿主 `cpp-hooks.exe` 的绝对路径。可将 `--python` 指向 Python 可执行文件。构建器使用共享入口传入的工具链、Python 与公共库路径；生成运行文件校验清单，交给标准 Runtime Release 打包。启动器依赖和前端构建按[参与开发](../../CONTRIBUTING.md)准备。
 
 来源和验证范围见 [移植登记](../../docs/migration/th143.md)。

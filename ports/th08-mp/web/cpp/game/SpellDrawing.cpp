@@ -3,7 +3,6 @@
 #include "PresentationVisual.hpp"
 #include "PresentationAudit.hpp"
 #include "GameMath.hpp"
-#include "PracticeHistoryDigits.hpp"
 #include <cmath>
 namespace th08 {
 namespace {
@@ -88,14 +87,21 @@ bool SpellDrawing::draw(){
             }
             const auto& history=(state.game_flags&0x4000)?records[state.spell_number].practice:records[state.spell_number].game;
             leading=false;
+            const int max_digits=3;
             const auto three=[&](i32 n){
                 if(n>999)n=999;if(n/100){valid=digit(n/100,digit_vm)&&valid;n%=100;leading=true;}pos.x=add(pos.x,7);
                 if(n/10||leading){valid=digit(n/10,digit_vm)&&valid;n%=10;}pos.x=add(pos.x,7);valid=digit(n%10,digit_vm)&&valid;
             };
-            const auto full=[&](i32 n,bool captures){return disable_master&&practice_history_overflow(n,captures,pos.x,[&](int d){valid=digit(d,digit_vm)&&valid;},add);};
             const i32 captures=signed_bits(history.captures[state.shot]),attempts=signed_bits(history.attempts[state.shot]);
-            if(!full(captures,true)){pos.x=add(pos.x,32);three(captures);}
-            if(!full(attempts,false)){pos.x=add(pos.x,13);three(attempts);}
+            const auto count=[&](i32 value,bool left){
+                if(value<=999||max_digits==3){pos.x=add(pos.x,left?32:13);three(value);return;}
+                int base=1,length=1;
+                while(value/base>=10&&length<max_digits){base*=10;++length;}
+                pos.x=add(pos.x,left?28:7);
+                const float spacing=25.f/float(length);
+                for(;base;base/=10){valid=digit(value/base%10,digit_vm)&&valid;if(base>1||!left)pos.x=add(pos.x,spacing);}
+            };
+            count(captures,true);count(attempts,false);
         }
     }
     r.mix_enabled=false;r.mix_color=0x80808080;return valid;

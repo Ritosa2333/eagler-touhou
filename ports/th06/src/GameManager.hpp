@@ -99,6 +99,7 @@ struct GameManager
     static void CutChain();
     static ChainCallbackResult OnUpdate(GameManager *gameManager);
     static ChainCallbackResult OnDraw(GameManager *gameManager);
+    void PlayStageMusic();
     static ZunResult AddedCallback(GameManager *gameManager);
     static ZunResult DeletedCallback(GameManager *gameManager);
     static void SetupCamera(f32);

@@ -57,7 +57,7 @@ bool RoaringSystem::scale_timers(){
 bool RoaringSystem::activate(){
     i32 mode=1,matched=0,occurrences=0;
     for(;mode<4;mode++){occurrences=0;for(i32 value:state.inventory)occurrences+=value==mode;if(occurrences>2)break;matched++;}
-    if(occurrences<3||(session.practice_tools&PracticeNoHyper)){state.kind=4;state.duration=1140;matched=3;}else{state.kind=matched+1;constexpr i32 durations[]={0,0,0,840,1140,1500};state.duration=durations[occurrences];if(matched==session.animal)state.duration=wrapping_add(state.duration,480);}
+    if(occurrences<3){state.kind=4;state.duration=1140;matched=3;}else{state.kind=matched+1;constexpr i32 durations[]={0,0,0,840,1140,1500};state.duration=durations[occurrences];if(matched==session.animal)state.duration=wrapping_add(state.duration,480);}
     state.countdown.set(state.duration);if(!interrupt(visuals.hud,matched+28,true))return false;state.flags|=2;state.extension=180;
     if(!animations.retire(visuals.outer_timer)||!create(visuals.outer_timer,30)||!animations.retire(visuals.inner_timer)||!create(visuals.inner_timer,31)||!scale_timers()){if(error.empty())error=animations.error;return false;}
     if(state.kind==2){if(!create_orbs(visuals.otter_orbs,player.position))return false;}else player.behavior_flags|=0x40;
@@ -65,9 +65,6 @@ bool RoaringSystem::activate(){
     if(!animations.retire(visuals.mode_effect)||!create(visuals.mode_effect,32,player.position)){if(error.empty())error=animations.error;return false;}
     if(!host.sound(77,true)){error="Roaring start audio failed";return false;}
     state.flags&=~0xf0u;for(i32 value:state.inventory)if(value>=8&&value<=14)state.flags=(state.flags&~0xf0u)|(u32(value-7)<<4);state.reserve_count=0;
-    // thprac 0x40FC8A: count the Roaring, its animal and the special spirits it was built from.
-    ++session.practice_roars;if(state.kind>=1&&state.kind<=3)++session.practice_roar_animals[state.kind-1];
-    for(i32 value:state.inventory)if(value>=8&&value<=14)++session.practice_special_spirits;
     return true;
 }
 bool RoaringSystem::collect(i32 kind){
@@ -83,7 +80,6 @@ bool RoaringSystem::break_roaring(bool death){
     state.flags=(state.flags&~8u)|(death?8u:0u)|4;state.countdown.set(40);visuals.damage_source=damage.circle(player.position,8,0,40,5);if(state.kind==3)player.behavior_flags|=0x40;
     if(!(state.flags&0x800)&&!death&&(spell.flags&1)){if(spell.frame>=60){spell.bonus=0;spell.flags&=~0x22u;}else if(session.bomb_state==1)spell.flags|=0x20;}
     invulnerability.set(60);break_count=wrapping_add(break_count,1);break_chain=0;
-    ++session.practice_roar_breaks; // thprac 0x40F880
     return true;
 }
 bool RoaringSystem::item_reward(i32 kind,Vec3& primary,Vec3& scatter){
@@ -138,12 +134,9 @@ bool RoaringSystem::update(float rate,bool hud_collect,u32 held,const AnimalSpir
         for(auto* child:animations.registry.children(vm))self(self,*child,paused);
     };
     if((!hud_collect&&!(state.flags&0x200))||(state.flags&4)){
-        const bool freeze=(session.practice_tools&PracticeInfiniteRoaring)&&!(state.flags&4)&&state.countdown.current>40;
         state.flags&=~0x400u;
-        if(!freeze){
-            state.countdown.decrement(&rate);
-            if(host.active_player_shot()||visuals.hit_delay){state.countdown.decrement(&rate);state.flags|=0x400;}
-        }
+        state.countdown.decrement(&rate);
+        if(host.active_player_shot()||visuals.hit_delay){state.countdown.decrement(&rate);state.flags|=0x400;}
         if(state.flags&0x400){if(auto* vm=animations.registry.find(visuals.inner_timer)){if(animations.tick_instance(*vm)<0){error=animations.error;return false;}}else visuals.inner_timer=0;}
         if(state.flags&0x100){if(auto* vm=animations.registry.find(visuals.mode_effect))pause(pause,*vm,false);state.flags&=~0x100u;if(state.kind==2&&!create_orbs(visuals.otter_orbs,player.position))return false;}
     }else{

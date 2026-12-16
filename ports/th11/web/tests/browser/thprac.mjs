@@ -1,11 +1,11 @@
 // Test-only Application probes; no diagnostic export is shipped in release.
 import {readFileSync,readdirSync,mkdirSync,existsSync} from 'node:fs';
 import {resolve} from 'node:path';
-import {spawnSync} from 'node:child_process';
+import {spawnSync,execFileSync} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {createServer} from 'node:http';
 import assert from 'node:assert/strict';
-import {sections} from '../../sdl-runtime/practice-sections.mjs';
+const sections={"TH11_ST6_MID1": 58, "TH11_ST6_BOSS9": 67, "TH11_ST7_END_S9": 87, "TH11_ST7_END_S10": 88, "TH11_ST5_MID3": 50};
 const game=resolve(import.meta.dirname,'../../..'),workspace=process.env.EAGLER_WORKSPACE;
 if(!workspace)throw Error('Set EAGLER_WORKSPACE to the maintainer workspace');
 const require=createRequire(resolve(workspace,'eagler-touhou/package.json'));
@@ -15,11 +15,12 @@ const sdk=process.env.EMSDK||resolve(workspace,'th08-eagler/tools/emsdk');
 const compiler=['install/emscripten/emcc.py','upstream/emscripten/emcc.py'].map(p=>resolve(sdk,p)).find(existsSync);
 const env={...process.env,EM_CONFIG:resolve(sdk,'.emscripten'),EMSDK:sdk,EMCC_CORES:process.env.EMCC_CORES??'1',TEMP:out,TMP:out};
 const compile=args=>{const p=spawnSync('python',[compiler,...args],{env,encoding:'utf8',windowsHide:true});if(p.status!==0)throw Error(p.stdout+p.stderr);};
-const flags=['-O2','-std=c++17','-ffp-contract=off','-fno-strict-aliasing','-fno-exceptions','-fno-rtti','-DTH_NATIVE_PLATFORM=1','-DTH_ENABLE_THCRAP=1','-DTH_ENABLE_THPRAC=1','-DTH11_DEVELOPMENT_HARNESS=1','-DIMGUI_DISABLE_WIN32_FUNCTIONS','-I'+resolve(root,'cpp/third_party/imgui'),'--use-port=sdl3','--use-port=sdl3_ttf'];
-flags.push('-I'+resolve(process.env.EAGLER_COMMON_ROOT||resolve(game,'third_party/eagler-common'),'include'));
+const {compilerFlags,translationUnits}=JSON.parse(execFileSync(process.execPath,[resolve(game,'portable/build.mjs'),'--thprac','--print-inputs'],{env,encoding:'utf8'}));
+const flags=compilerFlags.map(flag=>flag.replace('TH11_DEVELOPMENT_HARNESS=0','TH11_DEVELOPMENT_HARNESS=1'));
 const app=resolve(out,'application.o');compile([...flags,'-c',resolve(root,'cpp/sdl/Application.cpp'),'-o',app]);
 const objectRoot=resolve(root,'artifacts/sdl3/objects');
-const objects=readdirSync(objectRoot).filter(n=>n.endsWith('.o')&&!n.includes('Application_cpp')).map(n=>resolve(objectRoot,n));
+const objects=translationUnits.filter(path=>!path.endsWith('/Application.cpp')).map(path=>resolve(objectRoot,path.replace(/[\\/:.]/g,'_')+'.o'));
+if(!objects.every(existsSync))throw Error('Run node portable/build.mjs --thprac before running the TH11 browser probes');
 compile([...flags,'--no-entry','-sDEFAULT_TO_CXX=1','-sMODULARIZE=1','-sEXPORT_ES6=1','-sENVIRONMENT=web,worker','-sALLOW_MEMORY_GROWTH=1','-sSTACK_SIZE=2097152','-sINITIAL_MEMORY=134217728','-sFILESYSTEM=1','-lidbfs.js','-sEXPORTED_RUNTIME_METHODS=FS,HEAPU8','-sEXPORTED_FUNCTIONS=_malloc,_free','-sINVOKE_RUN=0','-sEXIT_RUNTIME=0','-sMIN_WEBGL_VERSION=2','-sMAX_WEBGL_VERSION=2',...objects,app,'-o',resolve(out,'probe.mjs')]);
 const files=new Map([['/probe.mjs',resolve(out,'probe.mjs')],['/probe.wasm',resolve(out,'probe.wasm')],['/th11.dat',resolve(process.env.TH11_RETAIL_DATA??resolve(workspace,'games/web-content/th11/th11.data'))],['/unifont.otf',resolve(process.env.TH11_UNIFONT_FILE??resolve(workspace,'dependencies/unifont-15.1.05/unifont-15.1.05.otf'))]]);
 files.set('/eagler-host.mjs',resolve(root,'sdl-runtime/eagler-host.mjs'));
@@ -162,7 +163,7 @@ try{
   });
   console.log(locale+': ordinary C input activates both edge gaps, switches Marisa B once and leaves other shots unchanged');
   for(const [name,stage,phases] of [['TH11_ST6_MID1',5,1],['TH11_ST6_BOSS9',5,8],['TH11_ST7_END_S9',6,1],['TH11_ST7_END_S10',6,4],['TH11_ST5_MID3',4,4]])for(let phase=0;phase<phases;++phase){
-   const section=sections.find(s=>s.key===name).id;
+   const section=sections[name];
    await page.evaluate(({section,stage,phase})=>{
     if(!core._th11_probe_practice_menu(0,0,1))throw Error(error());step(3);const values=[1,stage,section,phase,0,9,0,80,0,0,50000,0,0,1],pointer=core._malloc(values.length*8);
     try{new Float64Array(core.HEAPU8.buffer,pointer,values.length).set(values);if(!core._th11_practice_configure(pointer,values.length))throw Error('Critical phase rejected');}finally{core._free(pointer);}

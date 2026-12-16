@@ -32,7 +32,7 @@ u32 CanonicalPlayerFieldInternal(u32 trace_offset){
         const u32 nested=local-u32(offsetof(PlayerSimulationState,bomb_input));
 #define BOMB_INPUT_FIELD(member,id) if(nested>=offsetof(PlayerBombContext,member)&&nested<offsetof(PlayerBombContext,member)+sizeof(((PlayerBombContext*)nullptr)->member))return id
         BOMB_INPUT_FIELD(buttons,101);BOMB_INPUT_FIELD(previous_buttons,102);BOMB_INPUT_FIELD(gui_blocked,103);
-        BOMB_INPUT_FIELD(tampered,104);BOMB_INPUT_FIELD(cheats,105);BOMB_INPUT_FIELD(reserved,106);
+        BOMB_INPUT_FIELD(tampered,104);BOMB_INPUT_FIELD(padding,105);BOMB_INPUT_FIELD(reserved,106);
         BOMB_INPUT_FIELD(regular_bombs,107);BOMB_INPUT_FIELD(last_spells,108);
         if(nested>=offsetof(PlayerBombContext,bosses)&&nested<offsetof(PlayerBombContext,bosses)+sizeof(((PlayerBombContext*)nullptr)->bosses))
             return 109+(nested-u32(offsetof(PlayerBombContext,bosses)))/sizeof(PlayerBombBoss*);
@@ -47,7 +47,7 @@ u32 CanonicalPlayerFieldInternal(u32 trace_offset){
         LIFE_CONTEXT_FIELD(time_orbs,207);LIFE_CONTEXT_FIELD(last_spell_requirement,208);LIFE_CONTEXT_FIELD(extent,209);
         LIFE_CONTEXT_FIELD(replay_flags,210);LIFE_CONTEXT_FIELD(character,211);LIFE_CONTEXT_FIELD(focused,212);
         LIFE_CONTEXT_FIELD(time_spell,213);LIFE_CONTEXT_FIELD(game_over,214);LIFE_CONTEXT_FIELD(miss_control,215);
-        LIFE_CONTEXT_FIELD(cheats,216);LIFE_CONTEXT_FIELD(gauge,217);LIFE_CONTEXT_FIELD(padding,218);
+        LIFE_CONTEXT_FIELD(reserved,216);LIFE_CONTEXT_FIELD(gauge,217);LIFE_CONTEXT_FIELD(padding,218);
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
         LIFE_CONTEXT_FIELD(challenge_mode,219);
 #endif
@@ -334,7 +334,7 @@ u32 CanonicalPlayerFieldByteOffset(u32 trace_offset){
         LIFE_CONTEXT_OFFSET(game_flags);LIFE_CONTEXT_OFFSET(hud_flags);LIFE_CONTEXT_OFFSET(pause);LIFE_CONTEXT_OFFSET(bombs);
         LIFE_CONTEXT_OFFSET(lives);LIFE_CONTEXT_OFFSET(power);LIFE_CONTEXT_OFFSET(time_orbs);LIFE_CONTEXT_OFFSET(last_spell_requirement);
         LIFE_CONTEXT_OFFSET(extent);LIFE_CONTEXT_OFFSET(replay_flags);LIFE_CONTEXT_OFFSET(character);LIFE_CONTEXT_OFFSET(focused);
-        LIFE_CONTEXT_OFFSET(time_spell);LIFE_CONTEXT_OFFSET(game_over);LIFE_CONTEXT_OFFSET(miss_control);LIFE_CONTEXT_OFFSET(cheats);
+        LIFE_CONTEXT_OFFSET(time_spell);LIFE_CONTEXT_OFFSET(game_over);LIFE_CONTEXT_OFFSET(miss_control);LIFE_CONTEXT_OFFSET(reserved);
         LIFE_CONTEXT_OFFSET(gauge);LIFE_CONTEXT_OFFSET(padding);
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
         LIFE_CONTEXT_OFFSET(challenge_mode);

@@ -64,9 +64,7 @@ if(EAGLER_BUILD_SDL_HOST)
         include("${EAGLER_COMMON_ROOT}/cmake/NativeTouch.cmake")
         add_executable(th08)
         eagler_enable_desktop_touch(th08)
-        target_sources(th08 PRIVATE desktop/Midi.cpp
-            "${imgui}/imgui.cpp" "${imgui}/imgui_draw.cpp" "${imgui}/imgui_freetype.cpp"
-            "${imgui}/imgui_tables.cpp" "${imgui}/imgui_widgets.cpp")
+        target_sources(th08 PRIVATE desktop/Midi.cpp)
     endif()
     target_sources(th08 PRIVATE
         desktop/Main.cpp
@@ -79,14 +77,20 @@ if(EAGLER_BUILD_SDL_HOST)
         web/cpp/sdl/FontHost.cpp
         web/cpp/sdl/GameHost.cpp
         web/cpp/sdl/GraphicsHost.cpp
-        web/cpp/sdl/ThpracUi.cpp
     )
     target_compile_features(th08 PRIVATE c_std_11 cxx_std_17)
     target_compile_definitions(th08 PRIVATE TH_SDL3=1 NOMINMAX WIN32_LEAN_AND_MEAN IMGUI_DISABLE_WIN32_FUNCTIONS)
     eagler_configure_native_compiler(th08)
     set_property(SOURCE desktop/Main.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/web/cpp/sdl")
     target_include_directories(th08 PRIVATE desktop portable/sdl "${EAGLER_COMMON_ROOT}/include" "${imgui}")
-    target_link_libraries(th08 PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,th08_runtime>"
+    include("${EAGLER_COMMON_ROOT}/third_party/thprac/thprac/src/thprac/portable/thprac.cmake")
+    eagler_practice(th08 th08_runtime th08)
+    if(MSVC)
+        target_compile_options(th08 PRIVATE /Zc:char8_t-)
+    else()
+        target_compile_options(th08 PRIVATE -fno-char8_t)
+    endif()
+    target_link_libraries(th08 PRIVATE th08_runtime
         SDL3::SDL3 SDL3_ttf::SDL3_ttf)
     eagler_link_native_gles(th08 TH08_GLES)
     if(NOT ANDROID)

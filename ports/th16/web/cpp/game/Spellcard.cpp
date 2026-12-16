@@ -137,11 +137,10 @@ void Spellcard::update(float game_speed) {
     if ((flags & kActive) == 0) return;
     ++state;
     if (timer.current > 0x3b && (flags & kStageBackground) == 0 && stage != nullptr) stage->flags &= ~1u;
-    const bool locked = globals && globals->practice_tools && globals->practice_tools->time_lock;
-    if (!locked && timer.current > 299 && (flags & kSurvival) == 0) {
+    if (timer.current > 299 && (flags & kSurvival) == 0) {
         bonus = ((bonus - (bonus_initial - bonus_initial / 3) / (time_limit - 300)) / 10) * 10;
     }
-    if (!locked) timer.tick(game_speed);
+    timer.tick(game_speed);
 
     // 名牌翻转：自机 y < 96 → 名牌下移（中断 3），> 128 → 回到上方（中断 2）；kFlipped 时阈值 352 / 320
     if (timer.current > 0x77 && player != nullptr && animations != nullptr) {
@@ -257,9 +256,7 @@ void Spellcard::draw_text(AsciiManager& text) const {
     const u32 captures = record != nullptr ? record->captures[is_spell_practice()] : 0;
     const u32 attempts = record != nullptr ? record->attempts[is_spell_practice()] : 0;
     const Vec3 record_pos{360.0f, 35.0f, 0.0f};
-    if (globals && globals->practice_tools && globals->practice_tools->no_master) {
-        text.printf(record_pos, "%u/%u", captures, attempts);
-    } else if (captures >= 100) {
+    if (captures >= 100) {
         text.printf(record_pos, "MASTER");
     } else if (attempts >= 100) {
         text.printf(record_pos, "%.2d/99+", captures);

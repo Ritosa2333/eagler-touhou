@@ -9,7 +9,6 @@
 #include <vector>
 #include <string>
 
-struct ImDrawData;
 
 // Semantic GLES renderer shared by the two games. Matrices and vertices stay
 // in C++; only resource decoding knows the original file format codes.
@@ -39,7 +38,8 @@ public:
     // Reusable GPU before-images. CPU readers still synchronize via read().
     u32 save_color(u32);bool restore_color(u32,u32);void discard_color(u32);
     void adopt_color_revision(u32,u32);
-    void render_imgui(const ImDrawData*,u32 target);
+    u32 create_imgui_texture(int width,int height,const u8* rgba);
+    void release_imgui_texture(u32 texture);
     const char* error()const{return failure.c_str();}
     int version;Resolve resolve;void* owner;
 private:
@@ -55,8 +55,6 @@ private:
     GLuint vertex=0,currentProgram=0,boundTexture=~0u,readFramebuffer=~0u,drawFramebuffer=~0u;
     std::map<std::array<u32,6>,GLuint> layouts;GLuint currentLayout=0;
     GLuint resampleProgram=0,resampleVao=0,weightTexture=0;
-    GLuint imguiProgram=0,imguiVao=0,imguiVbo=0,imguiEbo=0,imguiFontTexture=0;
-    GLint imguiProjMtx=-1,imguiTexture=-1;
     Program generic{};bool warming=true,buildingGeneric=false;Program* program=nullptr;
     Stream vertices{},indices{},instances{};State batchState{};
     std::vector<u8> batchBytes,quad,worlds,pixels;bool batching=false,instancing=false;

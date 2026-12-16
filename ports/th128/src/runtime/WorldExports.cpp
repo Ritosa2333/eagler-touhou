@@ -332,7 +332,7 @@ struct MusicControlRecord {
 MusicControlRecord musicControl;
 unsigned musicControlSerial=0;
 struct StageCarryRecord {
-    std::optional<th128::StageWorld::ThpracChapter> practice;
+    std::optional<THPrac::TH128::ThpracChapter> practice;
     std::shared_ptr<th128::record::NativeRunReplay> practiceReplay;
     double practiceReplayOrigin=0,practiceReplayClock=0;
     bool practicePlayback=false,sourcePlaybackComplete=false,sourceOriginalReplay=false;
@@ -403,7 +403,7 @@ int currentStageProgress=0;
 unsigned worldGeneration=0;
 struct ThpracReplayOwner {
     std::shared_ptr<th128::record::NativeRunReplay> record;
-    th128::StageWorld::ThpracChapter practice{};
+    THPrac::TH128::ThpracChapter practice{};
     std::vector<std::uint8_t> bytes;
     unsigned generation=0,seed=0,clockFrame=0;
     double origin=0,clock=0;
@@ -424,7 +424,7 @@ bool originalReplayHandoffReady(const th128::stage::StageTransitionState& transi
 }
 struct ThpracReplayInitial {std::array<std::uint8_t,160> bytes{};unsigned generation=0;bool prepared=false,applied=false;};
 ThpracReplayInitial practiceReplayInitial;
-struct ThpracToolOwner {unsigned generation=0,mask=0,cursor=0;bool playback=false;std::vector<std::array<unsigned,2>> events;};
+struct ThpracToolOwner {unsigned generation=0,cursor=0;bool playback=false;std::vector<std::array<unsigned,2>> events;};
 ThpracToolOwner thpracTools;
 
 unsigned worldStartedSeed=0;
@@ -527,7 +527,7 @@ th128::spell::Result spellResult;
 int spellResultFrames=0;
 std::optional<double> spellStartSeconds;
 
-bool practiceTool(unsigned bit){return thpracTools.generation==worldGeneration&&(thpracTools.mask&bit)!=0;}
+bool practiceTool(unsigned bit){return thpracTools.generation==worldGeneration&&(THPrac::TH128::tools()&bit)!=0;}
 
 std::optional<bool> tryDeathbomb(std::string& error){
     if(!perfectConfigured||perfectHost->status().active)return false;
@@ -1229,7 +1229,7 @@ bool replayTerminalIdentityReady(std::string& error){
         ||replayPlayback.stage()!=unsigned(replayTerminal.stage)||replayPlayback.rank()!=unsigned(worldStartDifficulty)
         ||replayPlayback.seed()!=replayTerminal.seed||replayPlayback.frames()!=replayTerminal.frames
         ||replayTerminal.rank!=worldStartDifficulty||replayTerminal.stage!=stageIdForEcl(worldStartedName)
-        ||replayTerminal.progress!=currentStageProgress||normalRecord||normalReplay||world->thpracChapter()
+        ||replayTerminal.progress!=currentStageProgress||normalRecord||normalReplay||THPrac::TH128::selection(*world)
         ||thpracReplay.playback||thpracReplay.record||debugRunTainted||debugInfiniteRespawnRun||debugRecordPrefix.worldBound
         ||ordinaryRecordOwner.configured||normalTerminal.resourcesConfigured||debugTerminal.configured||stageTransitionConfigured
         ||!replayTerminal.settlement||!playerHit||!playerConfigured||!playerShotGroupsConfigured||!messagesConfigured
@@ -1540,6 +1540,7 @@ void th128_world_reset() {
     spellVisuals=std::make_unique<th128::spell::Visuals>();spellsConfigured=false;spellResult={};spellResultFrames=0;spellStartSeconds.reset();
     spellMedalHistory={};practiceMedalAwards={};spellMedalHistoryBound=false;
     messages=std::make_unique<th128::message::Host>();messageVisuals=std::make_unique<th128::message::Visuals>();messagesConfigured=false;messageFrontConfigured=false;messageMusicSerial=0;resetRouteChoice();resetStageTransition();resetMusicControl();
+    THPrac::TH128::resetSession();
     world=std::make_unique<th128::StageWorld>();laserLines=std::make_unique<th128::laser::LineHost>();operationError.clear();snapshot.clear();
     bulletAnimations.clear();bulletVisuals=std::make_unique<th128::bullet::BulletVisuals>();bulletDraws.clear();
     enemyAppearances.clear();bulletProfiles.clear();
@@ -2149,17 +2150,17 @@ int th128_world_prepare_thprac128(const void* data,unsigned bytes){
         operationError="TH128 thprac Web version, initial bounds or rank mismatch";return 0;
     }
     const unsigned stage=unsigned(p[1]+1),section=unsigned(p[2]);
-    const th128::StageWorld::ThpracInitial initial{std::int64_t(p[6])*10,p[7],p[8],p[9],p[10]};
+    const THPrac::TH128::ThpracInitial initial{std::int64_t(p[6])*10,p[7],p[8],p[9],p[10]};
     if(section==0||section>=10000){
         const unsigned encodedStage=section==0?stage:(section-10000)/100,chapter=section==0?1:section%100;
         if(encodedStage!=stage||p[3]||p[4]){operationError="TH128 Web chapter/stage/phase/dialogue mismatch";return 0;}
-        return world->prepareThpracChapter(stage,chapter,p[5],initial,operationError)?1:0;
+        return THPrac::TH128::prepare(*world,{stage,chapter,p[5],true,initial},operationError)?1:0;
     }
     constexpr std::array<unsigned,16> dialogueSections{4,11,18,30,37,49,56,63,75,82,94,101,108,120,127,139};
     if(section>156||(p[3]&&section!=156)||(p[4]&&std::find(dialogueSections.begin(),dialogueSections.end(),section)==dialogueSections.end())){
         operationError="TH128 Web section/phase/dialogue mismatch";return 0;
     }
-    return world->prepareThpracSection(stage,section,unsigned(p[3]),p[4]!=0,p[5],initial,operationError)?1:0;
+    return THPrac::TH128::prepare(*world,{stage,0,p[5],true,initial,section,unsigned(p[3]),p[4]!=0},operationError)?1:0;
 }
 int th128_world_prepare_thprac_carry(unsigned token){
     operationError.clear();
@@ -2174,11 +2175,11 @@ int th128_world_prepare_thprac_carry(unsigned token){
         operationError="practice continuation requires an exact fresh native carry owner";return 0;
     }
     if(!validStageCarryValues(c,operationError))return 0;
-    return world->prepareThpracChapter(unsigned(c.nextId),1,c.difficulty,c.practice->initial,operationError)?1:0;
+    return THPrac::TH128::prepare(*world,{unsigned(c.nextId),1,c.difficulty,true,c.practice->initial},operationError)?1:0;
 }
 const char* th128_world_thprac128_state(){
     static std::string state;std::ostringstream out;out<<std::boolalpha;
-    const auto owner=world->thpracChapter();
+    const auto owner=THPrac::TH128::selection(*world);
     const bool carried=owner&&stageCarry.practice&&stageCarry.valid&&stageCarry.consumed&&stageCarry.acknowledged
         &&stageCarry.scalarRestored&&stageCarry.scalarRestoredGeneration==worldGeneration
         &&stageCarry.nextId==int(owner->stageId)&&stageCarry.targetWorldName==worldStartedName;
@@ -2257,7 +2258,7 @@ int th128_world_start(const char* name,std::uint32_t nameLength,int difficulty,u
     laserLines=std::make_unique<th128::laser::LineHost>();
     beginNewWorldGeneration();
     worldStartedName=identifier;worldStartDifficulty=difficulty;worldStartedSeed=seed;thpracReplay={};ordinaryReplayAuxiliary={};currentStageProgress=0;
-    const auto practice=world->thpracChapter();
+    const auto practice=THPrac::TH128::selection(*world);
     thpracTools={};if(practice)thpracTools.generation=worldGeneration;
     if(debugRecordPrefix.prepared){
         debugRecordPrefix.worldBound=true;debugRecordPrefix.generation=worldGeneration;
@@ -2432,7 +2433,7 @@ int th128_world_enable_graze(int count,int power,unsigned displaySeed){
     operationError.clear();
     if(world->faulted()||world->frame()!=0||!world->positionIntegrated()||grazeConfigured||displaySeed>65535
         ||count<0||count>99999999||power<0||power>10000
-        ||(world->thpracChapter()&&power!=world->thpracChapter()->initial.ice_power)){
+        ||(THPrac::TH128::selection(*world)&&power!=THPrac::TH128::selection(*world)->initial.ice_power)){
         operationError="Graze runtime requires explicit bounded initial globals before the first pass";return 0;
     }
     grazeGlobals={count,power};grazeConfigured=true;return 1;
@@ -2443,7 +2444,7 @@ int th128_world_enable_player_context(const void* animation,std::uint32_t size,i
     if(world->faulted()||world->frame()!=0||!world->positionIntegrated()||!grazeConfigured||playerConfigured
         ||!th128::runtime::inputRange(animation,size)||size>8u*1024u*1024u||state<0||state>4||counter<0||counter>65535
         ||systemCounter<0||systemCounter>65535||perfectCharge<0||perfectCharge>30000
-        ||(world->thpracChapter()&&perfectCharge!=world->thpracChapter()->initial.perfect_freeze)){
+        ||(THPrac::TH128::selection(*world)&&perfectCharge!=THPrac::TH128::selection(*world)->initial.perfect_freeze)){
         operationError="Player-contact diagnostics require a fresh world and explicit bounded context";return 0;
     }
     if(debugRecordPrefix.worldBound&&(!debugRecordPrefix.sessionPresent
@@ -2531,18 +2532,17 @@ int th128_world_touch_playback(const void* data,unsigned size,unsigned generatio
     nativeTouch=std::move(candidate);return 1;
 }
 bool applyPracticeTools(unsigned mask,std::string& error){
-    if(!world->setThpracTimeLock((mask&16u)!=0,error))return false;
-    playerHit->setPracticeInvulnerable((mask&1u)!=0);thpracTools.mask=mask;return true;
+    return THPrac::TH128::applyTools(*world,mask,error);
 }
 int th128_world_thprac_tools_set(unsigned mask,unsigned generation){
     operationError.clear();
-    const bool practice=world->thpracChapter().has_value();
+    const bool practice=THPrac::TH128::selection(*world).has_value();
     const bool ordinary=!debugRunTainted&&normalRecord&&normalReplay&&normalRecord->started()&&!normalRecord->prepared()&&!normalReplaySave;
     if(mask>127||generation!=worldGeneration||generation!=thpracTools.generation||!(practice?debugRunTainted:ordinary)
         ||world->faulted()||ownedBattle.attempted()||worldTickExecuting||debugSetterExecuting||thpracReplay.playback||replayPlayback.active()||thpracReplay.clockPending
         ||!playerConfigured||!grazeConfigured||!shotHitsConfigured||!playerShotGroupsConfigured
         ||((mask&2u)&&!playerDeathConfigured)||((mask&(4u|32u))&&!perfectConfigured)){operationError="practice tools require the actual idle unlocked owner and matching configured native hosts";return 0;}
-    if(mask==thpracTools.mask)return 1;
+    if(mask==THPrac::TH128::tools())return 1;
     if(!practice)return applyPracticeTools(mask,operationError);
     const auto frame=world->frame();const bool replace=!thpracTools.events.empty()&&thpracTools.events.back()[0]==frame;
     if(!replace&&thpracTools.events.size()>=4096){operationError="practice tools history budget";return 0;}
@@ -2552,13 +2552,13 @@ int th128_world_thprac_tools_set(unsigned mask,unsigned generation){
 }
 const char* th128_world_thprac_tools_state(){
     static std::string text;std::ostringstream out;out<<"{\"schema\":\"th128-thprac-tools/1\",\"generation\":"<<thpracTools.generation
-        <<",\"frame\":"<<world->frame()<<",\"mask\":"<<thpracTools.mask<<",\"playLock\":"<<(thpracReplay.playback?"true":"false")<<",\"events\":[";
+        <<",\"frame\":"<<world->frame()<<",\"mask\":"<<THPrac::TH128::tools()<<",\"playLock\":"<<(thpracReplay.playback?"true":"false")<<",\"events\":[";
     for(std::size_t i=0;i<thpracTools.events.size();++i){if(i)out<<',';out<<'['<<thpracTools.events[i][0]<<','<<thpracTools.events[i][1]<<']';}
     out<<"]}";text=out.str();return text.c_str();
 }
 int th128_world_thprac_tools_playback(const void* data,unsigned bytes,unsigned generation){
     operationError.clear();
-    if(generation!=worldGeneration||generation!=thpracTools.generation||!world->thpracChapter()||!debugRunTainted
+    if(generation!=worldGeneration||generation!=thpracTools.generation||!THPrac::TH128::selection(*world)||!debugRunTainted
         ||world->frame()!=0||world->faulted()||worldTickExecuting||ownedBattle.attempted()||replayPlayback.active()
         ||thpracReplay.record||thpracTools.playback||!thpracTools.events.empty()||!playerConfigured||bytes%8||bytes>4096*8
         ||(bytes&&!th128::runtime::inputRange(data,bytes))){operationError="practice replay tools require a fresh matching native owner and bounded schedule";return 0;}
@@ -2588,7 +2588,7 @@ int th128_world_enable_rapid_shot(int initialCount){
 }
 int th128_world_set_legacy_laser_ice(){
     operationError.clear();
-    if(!playerFireConfigured||world->frame()!=0||world->faulted()||!world->thpracChapter()){
+    if(!playerFireConfigured||world->frame()!=0||world->faulted()||!THPrac::TH128::selection(*world)){
         operationError="legacy laser ice rules require a fresh practice stage";return 0;
     }
     if(!itemHost->setLegacyAttractionSpeed(legacyItemAttractionSpeed,operationError))return 0;
@@ -2793,8 +2793,8 @@ int th128_world_enable_player_shots(const void* shot,std::uint32_t shotSize,cons
         ||flagCount!=playerDamageSourceFlags.size()||!th128::runtime::inputRange(damageFlags,flagCount*4u)
         ||!std::isfinite(cumulativeArea)||cumulativeArea<0||cumulativeArea>1048576||difficulty<0||difficulty>4
         ||(difficulty==4&&!extra)||(extra&&(difficulty!=worldStartDifficulty||cumulativeArea!=cumulativeFrozenArea))
-        ||(world->thpracChapter()&&(cumulativeArea!=float(world->thpracChapter()->initial.ice_area)
-            ||difficulty!=world->thpracChapter()->difficulty))
+        ||(THPrac::TH128::selection(*world)&&(cumulativeArea!=float(THPrac::TH128::selection(*world)->initial.ice_area)
+            ||difficulty!=THPrac::TH128::selection(*world)->difficulty))
         ||birthCallback||tickCallback||unknownCallback||collisionCallback){
         operationError="Player-shot diagnostic requires an explicit fresh context and supported live callback bindings";return 0;
     }
@@ -2842,7 +2842,7 @@ int th128_world_enable_player_shots(const void* shot,std::uint32_t shotSize,cons
 int th128_world_enable_shot_hits(int motivation,int flag,int managerBusy,int damageBypass,unsigned spellFlags){
     operationError.clear();
     if(world->faulted()||world->frame()!=0||!playerShotsConfigured||shotHitsConfigured||motivation<0||motivation>100000
-        ||(world->thpracChapter()&&motivation!=world->thpracChapter()->initial.motivation)){
+        ||(THPrac::TH128::selection(*world)&&motivation!=THPrac::TH128::selection(*world)->initial.motivation)){
         operationError="shot hit context requires fresh real shots and explicit bounded motivation/system fields";return 0;
     }
     const std::vector<th128::damagefield::Image> emptyFields(th128::damagefield::Capacity);
@@ -3366,7 +3366,7 @@ int th128_world_enable_messages(const void* data,unsigned size,const void* text,
                                                         std::string&){
                 scoreRaw=settlement.context.score;
                 stageManager=settlement.context.manager;
-                if(!world->thpracChapter())grazeGlobals.powerRaw=th128::freeze::PowerCapRaw;
+                if(!THPrac::TH128::selection(*world))grazeGlobals.powerRaw=th128::freeze::PowerCapRaw;
                 return true;
             };
             if(!stageTransition->begin(context,transitionCallbacks,error)){stageTransitionError=error;return false;}
@@ -3491,7 +3491,7 @@ int th128_world_enable_stage_transition(const void* front,unsigned size,int curr
     operationError.clear();
     const std::array<int,7> terminalStages{3,5,8,10,13,15,16};
     const bool extraTerminal=currentId==16;
-    const auto practiceOwner=world->thpracChapter();
+    const auto practiceOwner=THPrac::TH128::selection(*world);
     const bool practiceTerminal=practiceOwner&&practiceOwner->nonNormal&&debugRunTainted&&!normalRecord&&!normalReplay
         &&!replayPlayback.active()&&!thpracReplay.playback&&!debugRecordPrefix.worldBound&&!ordinaryRecordOwner.configured
         &&practiceOwner->stageId==unsigned(currentId)&&practiceOwner->difficulty==worldStartDifficulty;
@@ -3504,7 +3504,7 @@ int th128_world_enable_stage_transition(const void* front,unsigned size,int curr
         if(replayPlayback.active()&&!thpracReplay.playback){
             if(world->faulted()||world->frame()!=0||worldTickExecuting||replayTerminal.configured
                 ||normalTerminal.resourcesConfigured||debugTerminal.configured||stageTransitionConfigured
-                ||normalRecord||normalReplay||world->thpracChapter()||thpracReplay.record||ordinaryRecordOwner.configured
+                ||normalRecord||normalReplay||THPrac::TH128::selection(*world)||thpracReplay.record||ordinaryRecordOwner.configured
                 ||debugRunTainted||debugInfiniteRespawnRun||debugRecordPrefix.worldBound
                 ||!messagesConfigured||!playerConfigured||!playerShotGroupsConfigured
                 ||!stageControl.initialized()||!stageControl.sessionConstructed()
@@ -3560,8 +3560,8 @@ int th128_world_enable_stage_transition(const void* front,unsigned size,int curr
         }
         auto terminal=std::make_unique<th128::stage::StageSettlementHost>();
         if(!terminal->load({static_cast<const std::uint8_t*>(front),size},operationError))return 0;
-        if(practiceTerminal&&!world->bindThpracTerminalDrain([generation=worldGeneration,currentId](std::string& error){
-            const auto owner=world->thpracChapter();
+        if(practiceTerminal&&!THPrac::TH128::bindTerminal(*world,[generation=worldGeneration,currentId](std::string& error){
+            const auto owner=THPrac::TH128::selection(*world);
             const bool matchingPlayback=replayPlayback.active()&&thpracReplay.playback
                 &&thpracReplay.generation==generation&&thpracReplay.seed==worldStartedSeed
                 &&thpracReplay.practice.nonNormal&&thpracReplay.practice.stageId==unsigned(currentId)
@@ -3640,7 +3640,7 @@ unsigned th128_world_capture_stage_carry() {
     candidate.sourceWorldName=worldStartedName;
     candidate.sourceDifficulty=worldStartDifficulty;
     candidate.difficulty=worldStartDifficulty;
-    candidate.practice=world->thpracChapter();
+    candidate.practice=THPrac::TH128::selection(*world);
     if(candidate.practice){
         const bool playbackComplete=thpracReplay.playback&&replayPlayback.active()&&replayPlayback.generation()==worldGeneration
             &&replayPlayback.consumed()==replayPlayback.frames()&&thpracReplay.auxiliaryCursor==thpracReplay.auxiliary.size()
@@ -3792,12 +3792,12 @@ int th128_world_restore_stage_carry(unsigned token) {
     if(!validateCarryIdentity(stageCarry,targetId,targetProgress,operationError))return 0;
     if(!validStageCarryValues(stageCarry,operationError))return 0;
     if(stageCarry.practice){
-        const auto owner=world->thpracChapter();
+        const auto owner=THPrac::TH128::selection(*world);
         if(!owner||!owner->nonNormal||!debugRunTainted||owner->stageId!=unsigned(targetId)||owner->difficulty!=stageCarry.difficulty
             ||normalRecord||normalReplay||stageCarry.normalRecord||stageCarry.normalReplay){
             operationError="practice carry target lost its actual non-normal native identity";return 0;
         }
-    }else if(world->thpracChapter()){operationError="ordinary carry cannot install into a practice owner";return 0;}
+    }else if(THPrac::TH128::selection(*world)){operationError="ordinary carry cannot install into a practice owner";return 0;}
     const auto playerPose=world->playerAimPosition();
     if(stageCarry.hud){
         perfectHud=std::move(stageCarry.hud);
@@ -3968,7 +3968,7 @@ int th128_world_enable_spells(const void* bullet,unsigned bulletSize,const void*
             normalReplay->recordSpellTime(*elapsed);
         }
         if(!perfectHud->spellTimes(unsigned(std::max(event.state.age,0))+1,elapsed,error))return false;
-        if(world->thpracChapter()&&thpracReplay.record&&thpracReplay.generation==worldGeneration
+        if(THPrac::TH128::selection(*world)&&thpracReplay.record&&thpracReplay.generation==worldGeneration
             &&!thpracReplay.playback&&!replayPlayback.active()&&(event.state.flags&1u)
             &&event.state.id>=0&&std::size_t(event.state.id)<practiceMedalAwards.size()){
             // 40e3d2 records any actual finish; 40e40d/40e464 add the capture grades.
@@ -4019,7 +4019,7 @@ static int openOriginalWorldPause(int reason,bool settledGameOver){
     try{
         const bool playbackFinished=reason==2||(gameOver&&playback);
         originalPauseMenu->open(gameOver&&!playbackFinished,originalContinueCount,normalReplay&&normalReplay->frames()>0&&!debugRunTainted,
-            world->frame(),playback,world->thpracChapter().has_value()&&!playback,playbackFinished);
+            world->frame(),playback,THPrac::TH128::selection(*world).has_value()&&!playback,playbackFinished);
         originalMenuInput.reset();
         originalPauseSoundCursor=0;
         for(const auto identifier:originalPauseMenu->sounds())grazeSounds.push_back({identifier,0});
@@ -4165,7 +4165,7 @@ int th128_world_records_ack(unsigned serial,unsigned bytes,unsigned digest){
     try{normalRecord->acknowledge(serial,bytes,digest);return 1;}catch(const std::exception& failure){operationError=failure.what();return 0;}
 }
 int th128_world_prepare_thprac_replay_initial(const void* data,unsigned length){
-    operationError.clear();const auto owner=world->thpracChapter();
+    operationError.clear();const auto owner=THPrac::TH128::selection(*world);
     if(length!=160||!th128::runtime::inputRange(data,length)||!owner||!owner->nonNormal||!debugRunTainted
         ||worldTickExecuting||world->faulted()||world->frame()!=0||!world->configurationOpen()||world->spawnCount()!=0
         ||normalRecord||normalReplay||replayPlayback.active()||thpracReplay.record||thpracReplay.playback
@@ -4192,7 +4192,7 @@ int th128_world_prepare_thprac_replay_initial(const void* data,unsigned length){
     practiceReplayInitial=candidate;return 1;
 }
 int th128_world_restore_thprac_replay_initial(){
-    operationError.clear();const auto owner=world->thpracChapter();
+    operationError.clear();const auto owner=THPrac::TH128::selection(*world);
     if(!owner||!owner->nonNormal||!debugRunTainted||!practiceReplayInitial.prepared||practiceReplayInitial.applied
         ||practiceReplayInitial.generation!=worldGeneration||worldTickExecuting||world->faulted()||world->frame()!=0
         ||normalRecord||normalReplay||replayPlayback.active()||thpracReplay.record||thpracReplay.playback
@@ -4213,7 +4213,7 @@ int th128_world_restore_thprac_replay_initial(){
     practiceReplayInitial.applied=true;return 1;
 }
 int th128_world_thprac_replay_begin(double seconds){
-    operationError.clear();const auto owner=world->thpracChapter();
+    operationError.clear();const auto owner=THPrac::TH128::selection(*world);
     if(!owner||!debugRunTainted||world->faulted()||world->frame()!=0||worldTickExecuting||!playerMotion
         ||!playerConfigured||!playerShotsConfigured||!shotHitsConfigured||!grazeConfigured||normalReplay||normalRecord
         ||replayPlayback.active()||thpracReplay.record||thpracReplay.playback||!std::isfinite(seconds)||seconds<0){
@@ -4267,7 +4267,7 @@ const char* th128_world_thprac_replay_state(){
     out<<"]}";text=out.str();return text.c_str();
 }
 int th128_world_thprac_replay_playback_load(const void* data,unsigned bytes){
-    operationError.clear();const auto owner=world->thpracChapter();
+    operationError.clear();const auto owner=THPrac::TH128::selection(*world);
     if(!owner||!debugRunTainted||worldTickExecuting||world->faulted()||world->frame()!=0||thpracReplay.record||thpracReplay.playback
         ||normalReplay||normalRecord||!playerConfigured||!playerMotion||!playerShotsConfigured||!shotHitsConfigured
         ||!th128::runtime::inputRange(data,bytes)){
@@ -6050,7 +6050,7 @@ int th128_world_start_ending(const void* message,unsigned messageBytes,const voi
             bytes(base,baseBytes),bytes(text,textBytes),sound,controls,operationError)==true;
     };
     if(debugTerminal.practice){
-        const auto owner=world->thpracChapter();
+        const auto owner=THPrac::TH128::selection(*world);
         if(!owner||!owner->nonNormal||owner->stageId!=unsigned(debugTerminal.stage)||owner->difficulty!=worldStartDifficulty
             ||debugTerminal.endingStarted||normalRecord||normalReplay||replayPlayback.active()||thpracReplay.playback
             ||stageControl.current()!=7||stageControl.pending()!=15||stageControl.gateSet()){
@@ -6128,7 +6128,7 @@ int th128_world_ending_set_pause(unsigned paused){
 }
 static bool practiceEndingReturnReady(unsigned generation){
     if(!world||world->faulted())return false;
-    const auto owner=world->thpracChapter();const auto* ending=activeEndingRuntime();
+    const auto owner=THPrac::TH128::selection(*world);const auto* ending=activeEndingRuntime();
     return !(generation!=worldGeneration||generation!=debugTerminal.generation||!owner||!owner->nonNormal||!debugRunTainted
         ||!debugTerminal.practice||!debugTerminal.endingStarted||debugTerminal.practiceReturned||!ending
         ||!ending->returned()||ending->returnScene()!=16||!ending->cleaned()||ending->loaded()||ending->visualFadeActive()

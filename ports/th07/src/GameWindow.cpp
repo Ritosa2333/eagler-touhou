@@ -23,16 +23,15 @@
 #include "FileSystem.hpp"
 #include "GameErrorContext.hpp"
 #include "GameManager.hpp"
-#include "PracticeRuntime.hpp"
+#ifdef TH_ENABLE_THPRAC
+#include "ThpracImGui.hpp"
+#endif
 #include "ScreenEffect.hpp"
 #include "SoundPlayer.hpp"
 #include "Stage.hpp"
 #include "Supervisor.hpp"
 #include "graphics/Gles.hpp"
 #include "graphics/ZunGraphics.hpp"
-#ifdef TH_ENABLE_THPRAC
-#include "ThpracImGui.hpp"
-#endif
 #ifdef TH_ENABLE_NETPLAY
 #include <eagler/netplay/FrameBudget.hpp>
 #include "netplay/Th07DeterminismProbe.hpp"
@@ -229,14 +228,19 @@ RenderResult GameWindow::Render()
 
     GameWindow::RememberWindowedState();
 
+#ifdef TH_ENABLE_THPRAC
+    const auto simulationInterval = ThpracImGui::Interval();
+#else
+    constexpr double simulationInterval = 1.0 / 60.0;
+#endif
 #ifdef TH_ENABLE_NETPLAY
     // Rollback peers must keep the fixed logical clock regardless of local
     // practice-speed preferences; LAN owns its pacing correction below.
     const f64 baseTargetDt = Netplay::Th07LanStageProbe::Requested() ? 1.0 / 60.0 :
-        PracticeRuntime::SimulationInterval();
+        simulationInterval;
     const f64 targetDt = baseTargetDt * Netplay::Th07LanStageProbe::SimulationIntervalScale();
 #else
-    const f64 baseTargetDt = PracticeRuntime::SimulationInterval();
+    const f64 baseTargetDt = simulationInterval;
     const f64 targetDt = baseTargetDt;
 #endif
 #ifdef __EMSCRIPTEN__
@@ -312,13 +316,6 @@ RenderResult GameWindow::Render()
         Netplay::Th07LanCoreProbe::OnSimulationTick();
 #else
         chainRes = g_Chain.RunCalcChain();
-#endif
-#ifdef TH_ENABLE_THPRAC
-        // th07_update @ 0x42fdf8 is a one-byte hook in the tail of
-        // Chain::RunCalcChain (0x42fd60..0x42fe20), matching th07_render's
-        // tail hook in RunDrawChain. Trainer GUI/hotkey producers therefore
-        // run after this tick's game consumers, not before them.
-        PracticeRuntime::UpdateOverlay();
 #endif
 #ifdef TH_ENABLE_THCRAP
         const bool *keyboard = SDL_GetKeyboardState(NULL);
@@ -483,14 +480,6 @@ RenderResult GameWindow::Render()
     }
 
     g_SuppressAnmAdvance = !updated;
-#ifdef TH_ENABLE_THPRAC
-    // GameGuiBegin(..., !THAdvOptWnd::IsOpen()): Advanced Options owns game
-    // navigation exclusively while open.
-    ThpracImGui::SetGameNavEnabled(!PracticeRuntime::AdvancedOptionsOpen());
-    ThpracImGui::SetGameInput(g_CurFrameRawInput, updated);
-    if (updated)
-        ThpracImGui::BeginFrame(static_cast<f32>(targetDt));
-#endif
     if (g_AnmManager)
     {
         g_AnmManager->offset =
@@ -501,14 +490,8 @@ RenderResult GameWindow::Render()
 
     g_AnmManager->Flush();
 #ifdef TH_ENABLE_THPRAC
-    // THOverlay / Tracker / THAdvOptWnd are not owned by any vanilla draw-chain
-    // element. Build them into the same ImGui frame after the game scene, then
-    // submit that frame once through the GLES backend.
-    PracticeRuntime::DrawOverlay();
-    if (ThpracImGui::IsFrameOpen())
-        ThpracImGui::EndFrame();
     if (g_Supervisor.gfxDevice && g_Supervisor.gfxDevice->GetType() == RENDERER_OPENGLES)
-        static_cast<GlesGraphics *>(g_Supervisor.gfxDevice)->RenderImGui(ThpracImGui::GetDrawData());
+        ThpracImGui::Render(g_CurFrameRawInput, updated, static_cast<f32>(targetDt));
 #endif
     g_Supervisor.gfxDevice->BindTexture({0});
     g_Supervisor.gfxDevice->EndFrame();

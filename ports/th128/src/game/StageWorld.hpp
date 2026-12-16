@@ -66,28 +66,8 @@ public:
     StageWorld();
     ~StageWorld();
     bool load(const std::string& name,const void* bytes,std::size_t size,std::string& error);
-    struct ThpracInitial {
-        std::int64_t score=0;
-        int motivation=100000,perfect_freeze=30000,ice_power=10000,ice_area=3000;
-    };
-    struct ThpracChapter {
-        unsigned stageId=0,chapter=0;
-        int difficulty=0;
-        bool nonNormal=true;
-        ThpracInitial initial{};
-        unsigned section=0,phase=0;
-        bool dialogue=false;
-    };
-    bool prepareThpracChapter(unsigned stageId,unsigned chapter,int difficulty,std::string& error);
-    bool prepareThpracChapter(unsigned stageId,unsigned chapter,int difficulty,
-        const ThpracInitial& initial,std::string& error);
-    bool prepareThpracSection(unsigned stageId,unsigned section,unsigned phase,bool dialogue,int difficulty,
-        const ThpracInitial& initial,std::string& error);
-    std::optional<ThpracChapter> thpracChapter() const {return activeThpracChapter_;}
     bool start(const std::string& stage,int difficulty,std::uint16_t seed);
     bool tick();
-    bool setThpracTimeLock(bool enabled,std::string& error);
-    bool bindThpracTerminalDrain(std::function<bool(std::string&)> validator,std::string& error);
     bool bindReplayTerminalDrain(const record::OwnedReplayPlaybackInput& owner,unsigned generation,unsigned stage,unsigned rank,
         std::function<bool(std::string&)> validator,std::string& error);
     bool bindStageTransitionOwner(const stage::StageTransitionHost& owner,int currentId,int progress,std::string& error);
@@ -212,11 +192,9 @@ private:
     AnimationVisibilityHost animationVisibilityHost_;
     EclSoundSink eclSoundSink_;
     std::vector<std::unique_ptr<Entity>> entities_;
+    void unloadSources();
     std::unordered_map<std::string,ecl::Program> sources_;
     ecl::Program linked_;
-    ecl::Program thpracPreparedRoot_;
-    std::unordered_map<std::string,ecl::Program> thpracPreparedSources_;
-    std::optional<ThpracChapter> pendingThpracChapter_,activeThpracChapter_;
     Random random_;
     bullet::Manager bullets_;
     bullet::Manager::Constructor bulletType25Conversion_;
@@ -234,7 +212,6 @@ private:
     enemy::OriginalIdentityState originalIdentities_;
     enemy::BossSlots bosses_;
     enemy::BossGaugeState bossGauges_;
-    bool thpracTimeLock_=false;
     std::array<std::uint32_t,2> phaseCountdown_{0xffffffffu,0};
     enemy::PhaseTimer enemySweepTimer_{-1,0,0,0x4b6f58,1};
     std::optional<enemy::PhaseSpell> phaseSpell_;
@@ -254,7 +231,7 @@ private:
     MessageGate messageGate_;
     const stage::StageTransitionHost* stageTransitionOwner_=nullptr;
     stage::OrdinaryTerminalDrain ordinaryTerminalDrain_;
-    std::function<bool(std::string&)> thpracTerminalDrain_,replayTerminalDrain_;
+    std::function<bool(std::string&)> replayTerminalDrain_;
     int stageTransitionOwnerId_=0,stageTransitionOwnerProgress_=0;
     bullet::Manager::Cancellation messageCancellation_;
     int difficulty_=1;
@@ -272,7 +249,11 @@ private:
     bool run(Entity& entity,bool allowEnemyCallback=true);
     bool runDeathSubroutine(Entity& entity);
     bool runEnemyCallback(Entity& entity);
+    bool advancePhaseClock(Entity& entity);
     bool updateLocal(Entity& entity);
+    bool firstLocalPass();
+    bool startWithSources(const std::string& stage, int difficulty, std::uint16_t seed,
+        const std::unordered_map<std::string,ecl::Program>& programs);
     bool advancePhase(Entity& entity,bool immediate=false,bool iceDamage=false);
     bool synchronizeBoss(Entity& entity,const std::string& target);
     void appendLocal(Entity& entity);

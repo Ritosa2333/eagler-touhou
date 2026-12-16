@@ -1,5 +1,7 @@
+#include "practice/Thprac128Web.hpp"
 #include "game/StageWorld.hpp"
-#include "practice/Thprac128Section.hpp"
+#include "thprac_th128.cpp"
+#include <unordered_set>
 #include "../ecl-fixture.hpp"
 #include <fstream>
 #include <iostream>
@@ -23,19 +25,22 @@ void hosts(th128::StageWorld&w,const std::string&home,Hosts&h){std::string e;con
 bool start(th128::StageWorld&w,const char*n,int rank){++starts;return w.start(n,rank,34772);}
 int main(int argc,char**argv){try{check(argc==2,"owned assets");const std::string home=argv[1];std::string e;
  const auto stageRows=[&]{std::ifstream f(home+"/section-stages.txt");std::array<unsigned,157>a{};unsigned i,s;while(f>>i>>s)a[i]=s;return a;}();
- for(const auto variant:{"ja","zh"})for(unsigned id=1;id<=156;++id){th128::StageWorld w;load(w,home+"/"+variant);check(w.prepareThpracSection(stageRows[id],id,0,true,stageRows[id]==16?4:1,{},e),e);}
- for(const auto variant:{"ja","zh"})for(unsigned phase=1;phase<=3;++phase)for(bool dlg:{false,true}){th128::StageWorld w;load(w,home+"/"+variant);check(w.prepareThpracSection(16,156,phase,dlg,4,{},e),e);}
- {th128::StageWorld w;load(w,home+"/ja");for(const auto a:std::vector<std::array<unsigned,3>>{{1,0,0},{1,157,0},{2,4,0},{1,4,1},{16,156,4}})check(!w.prepareThpracSection(a[0],a[1],a[2],false,a[0]==16?4:1,{},e)&&!w.thpracChapter(),"invalid section/stage/phase stays atomic");
-  check(w.prepareThpracSection(1,4,0,true,1,{},e),e);check(start(w,"st_a1_1.ecl",1),w.error());const auto own=w.thpracChapter();check(own&&own->section==4&&own->chapter==0&&own->dialogue&&own->nonNormal,"actual section identity adopted");
+ for(const auto variant:{"ja","zh"})for(unsigned id=1;id<=156;++id){th128::StageWorld w;load(w,home+"/"+variant);check(THPrac::TH128::prepare(w,{stageRows[id],0,stageRows[id]==16?4:1,true,{},id,0,THPrac::TH128::THGuiPrac::SectionHasDlg(id)},e),e);}
+ for(const auto variant:{"ja","zh"})for(unsigned phase=1;phase<=3;++phase)for(bool dlg:{false}){th128::StageWorld w;load(w,home+"/"+variant);check(THPrac::TH128::prepare(w,{16,0,4,true,{},156,phase,dlg},e),e);}
+ {th128::StageWorld w;load(w,home+"/ja");for(const auto a:std::vector<std::array<unsigned,3>>{{1,0,0},{1,157,0},{2,4,0},{1,4,1},{16,156,4}})check(!THPrac::TH128::prepare(w,{a[0],0,a[0]==16?4:1,true,{},a[1],a[2],false},e)&&!THPrac::TH128::selection(w),"invalid section/stage/phase stays atomic");
+  check(THPrac::TH128::prepare(w,{1,0,1,true,{},4,0,true},e),e);check(start(w,"st_a1_1.ecl",1),w.error());const auto own=THPrac::TH128::selection(w);check(own&&own->section==4&&own->chapter==0&&own->dialogue&&own->nonNormal,"actual section identity adopted");
   Hosts h;h.held=true;hosts(w,home,h);for(int i=0;i<3;++i)check(w.tick()&&w.spawnCount()==0,"actual initial dialogue gate holds Boss creation");
   check(h.messages==std::vector<int>{0},"upstream starts dialogue entry0 once");h.held=false;check(w.tick(),w.error());check(w.spawnCount()==1&&w.entities()[1].entry=="Boss","Boss created after real gate releases");
-  w.reset();check(!w.thpracChapter(),"reset removes section/dialogue/phase identity");}
- for(const auto variant:{"ja","zh"}){th128::StageWorld w;load(w,home+"/"+variant);check(w.prepareThpracSection(1,5,0,false,1,{},e),e);check(start(w,"st_a1_1.ecl",1),w.error());Hosts h;hosts(w,home,h);
+  w.reset();check(!THPrac::TH128::selection(w),"reset removes section/dialogue/phase identity");}
+ for(const auto variant:{"ja","zh"}){th128::StageWorld w;load(w,home+"/"+variant);check(THPrac::TH128::prepare(w,{1,0,1,true,{},5,0,false},e),e);check(start(w,"st_a1_1.ecl",1),w.error());Hosts h;hosts(w,home,h);
   for(int tick=0;tick<100&&h.spells==0;++tick)check(w.tick(),w.error());check(w.entities().size()>1&&w.entities()[1].entry=="Boss"&&w.entities()[1].life==1200,"actual first card Boss HP1200 from upstream include sequence");
   check(h.spells>0&&w.phaseSpellContext()&&w.phaseSpellContext()->id==1,"actual original first spell section uses Normal spell id1");}
- {th128::StageWorld w;load(w,home+"/ja");check(w.prepareThpracSection(3,18,0,false,1,{},e),e);check(start(w,"st_a1_3.ecl",1),w.error());Hosts h;hosts(w,home,h);check(w.tick()&&w.spawnCount()==1&&w.entities()[1].entry=="BossA","triple root time0 creates BossA");check(w.tick(),w.error());check(w.spawnCount()==3&&w.entities()[2].entry=="BossB"&&w.entities()[3].entry=="BossC","triple root time1 creates B/C");}
- for(unsigned phase=0;phase<4;++phase){const auto map=sources(home+"/ja");th128::ecl::Program root;std::unordered_map<std::string,th128::ecl::Program> prepared;
-  check(th128::practice::prepareOwnedSection(map,16,156,phase,false,root,prepared,e),e);auto boss=prepared.at("st_exb.ecl");std::vector<std::pair<std::string,th128::ecl::Program>> providers(prepared.begin(),prepared.end());check(boss.linkIncludes(providers,e),e);
+ {th128::StageWorld w;load(w,home+"/ja");check(THPrac::TH128::prepare(w,{3,0,1,true,{},18,0,false},e),e);check(start(w,"st_a1_3.ecl",1),w.error());Hosts h;hosts(w,home,h);check(w.tick()&&w.spawnCount()==1&&w.entities()[1].entry=="BossA","triple root time0 creates BossA");check(w.tick(),w.error());check(w.spawnCount()==3&&w.entities()[2].entry=="BossB"&&w.entities()[3].entry=="BossC","triple root time1 creates B/C");}
+ for(unsigned phase=0;phase<4;++phase){auto prepared=sources(home+"/ja");
+  auto& params=THPrac::TH128::thPracParam;
+  params.Reset();params.mode=1;params.stage=15;params.section=156;params.phase=phase;
+  check(THPrac::TH128::patchFiles(prepared,"st_ex.ecl",e),e);
+  auto boss=prepared.at("st_exb.ecl");std::vector<std::pair<std::string,th128::ecl::Program>> providers(prepared.begin(),prepared.end());check(boss.linkIncludes(providers,e),e);
   th128::ecl::Limits lim;lim.maxInstructionsPerTick=10000;th128::ecl::Vm vm(boss,lim);int life=0;bool armed=false;
   check(vm.enableOriginalHostMissDomain(e),e);
   std::unordered_set<unsigned> installed;

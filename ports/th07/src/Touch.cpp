@@ -14,7 +14,6 @@
 #include "GameManager.hpp"
 #include "GameWindow.hpp"
 #include "Gui.hpp"
-#include "PracticeRuntime.hpp"
 #include "ReplayExtension.hpp"
 #include "Supervisor.hpp"
 #ifdef TH_ENABLE_THPRAC

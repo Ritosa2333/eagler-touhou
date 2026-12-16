@@ -26,7 +26,7 @@ const hud=read('web/cpp/platform/Hud.cpp');
 assert.match(host,/const bool limit60=follow_swap\|\|th10_limit_presentation_to_60\(\)!=0/);
 assert.match(host,/simulation_delta=follow_swap\?touhou::sdl::FrameCadence::interval:delta/);
 assert.match(host,/unsigned ticks=cadence\.advance\(simulation_delta\)/);
-assert.match(host,/if\(std::abs\(period-1\.\/60\.\)>1e-12\)\{ticks=practice_cadence\.advance\(delta\);presentation\.reset\(\);presentation_primed=false;\}/);
+assert(host.includes('THPrac::Sdl::interval')&&host.includes('speed_debt')&&host.includes('presentation.reset();presentation_primed=false;'));
 assert.match(host,/const bool tick_due=ticks!=0/);
 assert.match(host,/for\(unsigned tick=0;tick<ticks&&!result;\+\+tick\)\{sdl_native_input\(application\);result=application->step\(true\);\}/);
 assert.doesNotMatch(host,/for\(unsigned i=0;i<ticks/);

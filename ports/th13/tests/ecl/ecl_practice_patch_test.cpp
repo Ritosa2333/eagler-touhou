@@ -1,29 +1,51 @@
-#include "game/PracticePatch.hpp"
-#include "game/PracticeSections.gen.hpp"
-#include "game/StageSim.hpp"
+#include "../PracticeReplay.hpp"
 
 #include <cstdio>
 #include <cstdlib>
+#include <set>
 
 int main() {
+    using namespace THPrac::TH13;
+    practice_test::Context context;
     const char* assets = std::getenv("TH13_TEST_ASSETS");
     if (!assets) assets = "artifacts/reference/raw";
-
-    for (int section = 1; section <= th13::practice_section_count; ++section) {
-        char stage[16];
-        std::snprintf(stage, sizeof stage, "st%02d.ecl", th13::practice_sections[section].stage);
-        th13::StageSim sim;
-        if (!sim.load(assets, "/dev/null", stage) ||
-            !th13::patch_practice_section(sim.program, {section, 0, false}, 1)) {
-            std::fprintf(stderr, "TH13 practice patch %d failed for %s: %s\n", section, stage, sim.error().c_str());
-            return 1;
+#ifdef _WIN32
+    const char* sink = "NUL";
+#else
+    const char* sink = "/dev/null";
+#endif
+    std::set<int> covered;
+    auto apply = [&](th13::StageBattle& battle, int stage, int section) {
+        char file[16];
+        std::snprintf(file, sizeof file, "st%02d.ecl", stage);
+        th13::SessionState session;
+        session.stage = stage;
+        session.difficulty = 1;
+        session.practice_mode = 1;
+        session.run_mode_flags = 0x10u;
+        if (!practice_test::load(stage, section)) return false;
+        th13::HudPlayerState player;
+        th13::HudScoreState score;
+        th13_patch_main(session, player, score);
+        if (player.power != 400 || !battle.sim.load(assets, sink, file) || !th13_game_start(battle, session)) {
+            std::fprintf(stderr, "TH13 practice patch %d failed for %s: %s\\n", section, file, battle.sim.error().c_str());
+            return false;
+        }
+        return true;
+    };
+    for (int stage = 1; stage <= 7; ++stage) {
+        for (const auto& group : th_sections_cba[stage - 1]) {
+            for (auto id : group) {
+                if (!id || !covered.insert(id).second) continue;
+                auto battle = std::make_unique<th13::StageBattle>();
+                if (!apply(*battle, stage, id)) return 1;
+            }
         }
     }
-
-    th13::StageSim stage_two;
-    if (!stage_two.load(assets, "/dev/null", "st02.ecl") ||
-        !th13::patch_practice_section(stage_two.program, {10, 0, false}, 1) || !stage_two.start())
-        return 2;
+    if (covered.size() + 1 != std::size(th_sections_bgm)) return 5;
+    auto battle = std::make_unique<th13::StageBattle>();
+    auto& stage_two = battle->sim;
+    if (!apply(*battle, 2, TH13_ST2_BOSS1) || !stage_two.start()) return 2;
     for (stage_two.frame = 1; stage_two.frame <= 300 && !stage_two.boss_main_serial; ++stage_two.frame) {
         if (!stage_two.step_frame()) {
             std::fprintf(stderr, "TH13 Stage 2 boss practice: %s\n", stage_two.error().c_str());

@@ -289,7 +289,6 @@ bool GameBattle::item_th14_combo_settle_seat(u32 seat){
     if(coop_seats==1)return item_th14_combo_settle();
     CoopActor actor(*this,seat);
     auto& stock=pilot_economy(seat);
-    if(const auto count=stock.th14_combo.count;count>=20)++stock.th14_practice_collections[std::min(count/10-2,4)];
     ItemRewards rewards(stock,*this,economy);
     return rewards.th14_combo_settle(dialogue&&dialogue->active);
 }
@@ -440,7 +439,6 @@ bool GameBattle::queue_coop_hud(){
         style.font=4;style.scale={.6f,.6f};style.color=opacity|0xffffffu;
         if(coop_challenge){
             style.horizontal=2;style.scale={1,1};
-            th14_grouped_number(number,e.th14_practice_misses);
             if(!text(620,life+8,number))return false;
             style.horizontal=1;style.scale={.6f,.6f};
         }else if(!pilot_live(seat)){

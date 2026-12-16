@@ -32,7 +32,7 @@ export async function planRuntimeSourceBuild(options = {}, context = {}) {
   const jobs = Number(options.jobs ?? 4);
   if (!Number.isSafeInteger(jobs) || jobs < 1 || jobs > 64) throw new Error("jobs must be an integer from 1 to 64");
   if (recipe.kind === "managed-import") {
-    for (const name of ["buildDirectory", "font", "imgui", "runtimeExtension", "ninja", "cmake"]) {
+    for (const name of ["buildDirectory", "font", "ninja", "cmake"]) {
       if (options[name] != null) throw new Error(`${name} is not supported by managed imports`);
     }
     const common = resolve(options.common ?? environment.EAGLER_COMMON_ROOT ?? layout.path("common"));
@@ -76,10 +76,7 @@ export async function planRuntimeSourceBuild(options = {}, context = {}) {
     const toolchain = ["install", "upstream"].map(part => resolve(sdk, part, "emscripten/cmake/Modules/Platform/Emscripten.cmake")).find(existsSync);
     if (!toolchain) throw new Error(`Emscripten CMake toolchain not found: ${sdk}`);
     const cache = { ...config.defaults.cache, ...definition.cache, TH_ENABLE_THCRAP: thcrap, TH_ENABLE_THPRAC: thprac,
-      TH_EXTERNAL_ASSETS: !options.assets, CMAKE_TOOLCHAIN_FILE: toolchain, EAGLER_COMMON_ROOT: common,
-      TH_RUNTIME_EXTENSION_CMAKE: options.runtimeExtension ?? "" };
-    if (thprac && !options.runtimeExtension) throw new Error("THPrac requires an explicit runtimeExtension");
-    if (options.imgui) cache.THPRAC_IMGUI_ROOT = resolve(options.imgui);
+      TH_EXTERNAL_ASSETS: !options.assets, CMAKE_TOOLCHAIN_FILE: toolchain, EAGLER_COMMON_ROOT: common };
     if ((thcrap || thprac) && !cache.TH_WEB_SHARED_FONT) {
       const font = resolve(options.font ?? layout.path("dependencies", "unifont-15.1.05/unifont-15.1.05.otf"));
       if (!existsSync(font)) throw new Error(`font input not found: ${font}`);
@@ -92,7 +89,7 @@ export async function planRuntimeSourceBuild(options = {}, context = {}) {
     steps.push({command: process.execPath,
       args: [resolve(launcherRoot(), 'scripts/package-cmake-runtime.mjs'), game, build], cwd: source});
   } else {
-    for (const name of ["buildDirectory", "assets", "font", "imgui", "runtimeExtension", "ninja", "cmake"]) {
+    for (const name of ["buildDirectory", "assets", "font", "ninja", "cmake"]) {
       if (options[name] != null) throw new Error(`${name} is only supported by CMake source builds`);
     }
     const args = [...recipe.build];

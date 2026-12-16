@@ -11,7 +11,7 @@ if(process.argv.includes('--print-inputs')){
   const sources=[...runtimeSources(root),'src/audio/vorbis-decoder.cpp',...practice.sources.map(file=>path.relative(root,file).split(path.sep).join('/'))];
   const names=[...new Set([...runtimeSourceFiles(root),...sources,...practice.inputs.map(file=>path.relative(root,file).split(path.sep).join('/')),
     'third_party/stb_vorbis/stb_vorbis.h',
-    path.relative(root,path.join(common,'include/eagler/thprac/PracticeSpeed.hpp')).split(path.sep).join('/')])].sort();
+    path.relative(root,path.join(common,'third_party/thprac/thprac/src/thprac/portable/sources.json')).split(path.sep).join('/')])].sort();
   const inputs=Object.fromEntries(names.map(name=>{const bytes=fs.readFileSync(path.resolve(root,name));
     return [name,{bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')}];}));
   console.log(JSON.stringify({schema:'eagler-touhou/runtime-inputs/1',directory:'th12',

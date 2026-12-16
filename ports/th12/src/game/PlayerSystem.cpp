@@ -6,8 +6,6 @@
 #include "GameState.hpp"
 #include "LaserWorld.hpp"
 #include "PlayerBounds.hpp"
-#include "Practice.hpp"
-#include "PracticeTools.hpp"
 
 namespace th12 {
 bool playerFocused = false;
@@ -35,19 +33,7 @@ void awardPlayerGraze(float x, float y, float z) {
                       16, 23, false, z);
   eventBits |= 16;
 }
-void playerMissCollision() {
-  if (invuln || playerState != 1)
-    return;
-  sound_system::queue.play(2, 0, false);
-  // 438370 precedes Purple's43837f patch: invulnerability prevents death,
-  // not the collision's loss of spell-capture eligibility.
-  spellState.onMiss(playerBomb.active);
-  // Purple patches43837f to state1 and bypasses the death-effect birth,
-  // while retaining4384fd's miss sound and438546's six invulnerability ticks.
-  if (practice::tool(practice::Invulnerable)) {
-    invuln = 6;
-    return;
-  }
+void beginPlayerDeath() {
   playerState = 4;
   // 43839e..438498 creates79 then32 copies of80. Original ANM80's
   // first tick owns its four random samples; presentation never creates them.
@@ -62,8 +48,15 @@ void playerMissCollision() {
   playerStateTicks = 0;
   playerStateTime = 0;
   deathWindow = 8;
-  invuln = 6;
   eventBits |= 32;
+}
+void playerMissCollision() {
+  if (invuln || playerState != 1)
+    return;
+  sound_system::queue.play(2, 0, false);
+  spellState.onMiss(playerBomb.active);
+  beginPlayerDeath();
+  invuln = 6;
 }
 // Included inside the title namespace, after its entity definitions.
 // Named TH12 systems; isolated native callback evidence is retained separately.
@@ -1063,8 +1056,7 @@ void tickPlayer(int held, int pressed) {
        (playerState == 4 && playerStateTicks < 8)) &&
       startPlayerBomb()) {
     syncBombAnimations();
-    practice::recordBomb();
-    if (!practice::tool(practice::InfiniteBombs)) --bombs;
+    --resources.bombs;
     deathWindow = 0;
     playerState = 1;
     // 436d18 preserves a normal state's age; only436da8 deathbomb resets60.
@@ -1152,9 +1144,7 @@ void tickPlayer(int held, int pressed) {
       // Native436d61 commits a miss only after the deathbomb window expires.
       ++phasePlayerCounters[0];
       phasePlayerCounters[2] = 0;
-      practice::recordMiss();
-      if (!practice::tool(practice::InfiniteLives) ||
-          (practice::toolSettings().map_inf_life_to_no_continue && lives>0)) --lives;
+      --resources.lives;
       resources.addRank(-1024);
       playerState = 2;
       playerStateTicks = 0;
@@ -1168,9 +1158,7 @@ void tickPlayer(int held, int pressed) {
   }
   if (playerState == 2) {
     if (playerStateTicks == 3) {
-      const int powerBeforeLoss = power;
       const auto plan = item_system::deathPowerDrops(resources, {px / 128.f, py / 128.f});
-      if (practice::tool(practice::InfinitePower)) power = powerBeforeLoss;
       for (const auto& request : plan.spawns)
         itemManager.spawn(request);
       playerMotion.updateOptions(s, power, px, py, focus, true);

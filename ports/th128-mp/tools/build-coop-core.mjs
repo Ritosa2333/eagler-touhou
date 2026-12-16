@@ -12,7 +12,9 @@ const sha=b=>createHash('sha256').update(b).digest('hex'),emcc=process.env.TH128
 if(!emcc||!python)throw Error('EMSDK_PYTHON and TH128_EMCC required');
 const run=(exe,args,cwd,capture=false)=>new Promise((accept,reject)=>{const ch=spawn(exe,args,{cwd,windowsHide:true,stdio:capture?['ignore','pipe','pipe']:'inherit'});let text='';if(capture){ch.stdout.on('data',x=>text+=x);ch.stderr.on('data',x=>text+=x);}ch.on('error',reject);ch.on('close',code=>code===0?accept(text):reject(Error(`${exe} failed (${code}) ${text}`)));});
 const version=await run(python,[emcc,'--version'],normal,true);if(!version.includes('4.0.22'))throw Error('requires Emscripten 4.0.22');
-const base=describeCoreInputs(),headers=Object.entries(base.sourceFiles).filter(([k])=>!k.endsWith('.cpp'));
+const base=describeCoreInputs(),headers=Object.entries(base.sourceFiles)
+ .filter(([k])=>k.startsWith('src/')&&!k.endsWith('.cpp'));
+base.translationUnits=base.translationUnits.filter(k=>k.startsWith('src/')&&k!=='src/practice/PracticeUi.cpp');
 const shared=['-std=c++20','-O2','-fno-fast-math','-ffp-contract=off','-fexceptions','-I'+join(normal,'src')];
 const patchFiles=['world-coop.patch'].map(name=>join(mp,'native',name));
 const patches=await Promise.all(patchFiles.map(async file=>(await readFile(file,'utf8')).replaceAll('\r\n','\n')));

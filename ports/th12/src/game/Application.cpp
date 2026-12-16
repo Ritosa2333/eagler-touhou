@@ -7,7 +7,6 @@
 #include "HostilePool.hpp"
 #include "ItemPresentation.hpp"
 #include "LaserWorld.hpp"
-#include "Practice.hpp"
 #include "PresentationMotion.hpp"
 
 namespace th12 {
@@ -25,7 +24,6 @@ void tickGameplay(int held, int pressed) {
   animationScene.tickSecondary();
   tickStage();
   tickCameraEffects();
-  practice::beforeTick(held, pressed);
   tickPlayer(held, pressed);
   adaptedMotion.finish();
   tickBomb();
@@ -59,7 +57,6 @@ void tickGameplay(int held, int pressed) {
                 enemies.end());
   ++frame;
   if (frame%120==0) collectPresentationRevisions();
-  practice::afterTick();
 }
 
 } // namespace th12

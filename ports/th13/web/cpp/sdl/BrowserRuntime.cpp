@@ -1,3 +1,6 @@
+#ifdef THPRAC_PORTABLE
+#include "portable/sdl.hpp"
+#endif
 #include "../../../portable/input/TouchController.hpp"
 #include "../../../portable/sdl/FrameCadence.hpp"
 #include "../../../portable/sdl/FrameRateMeter.hpp"
@@ -199,6 +202,9 @@ bool sample_and_tick(float fps = 60.f, unsigned* simulated = nullptr,
     if (!app) return false;
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
+#ifdef THPRAC_PORTABLE
+            if (THPrac::Sdl::enabled) THPrac::Sdl::pointer_event(event);
+#endif
         if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
             clear_inputs();
             lost_focus = true;
@@ -233,6 +239,9 @@ bool sample_and_tick(float fps = 60.f, unsigned* simulated = nullptr,
     for (u32 i = 0; i < 256; ++i)
         keys[i] = keys[i] || touch.keys[i];
     if (app->run) app->run->battle.touch = {touch.motion, touch.x, touch.y};
+#ifdef THPRAC_PORTABLE
+    if (THPrac::Sdl::enabled) THPrac::Sdl::filter_keyboard(keys);
+#endif
     u32 held = keyboard_keys(keys) | pad_keys;
     controls.update(held);
     const bool focus = app->replay_active ? false : lost_focus;
@@ -277,6 +286,9 @@ bool drive_one_frame(double delta) {
     }
     frame_meter.sample(cadence.debt);
     frame_meter.elapse(delta);
+#ifdef THPRAC_PORTABLE
+    if (THPrac::Sdl::enabled) delta *= touhou::sdl::FrameCadence::interval / THPrac::Sdl::interval;
+#endif
     const auto ticks = cadence.advance(delta);
     presentation_elapsed += std::max(0., delta);
     if (presentation_elapsed >= 1.) {
@@ -311,6 +323,13 @@ bool drive_one_frame(double delta) {
 }
 
 extern "C" {
+#ifdef THPRAC_PORTABLE
+EMSCRIPTEN_KEEPALIVE void th13_practice_config(int enabled, int locale) {
+    if (th13::sdl::running) return;
+    THPrac::Sdl::enabled = enabled != 0;
+    THPrac::Sdl::locale = locale >= 0 && locale <= 2 ? locale : -1;
+}
+#endif
 
 EMSCRIPTEN_KEEPALIVE int th13_prepare_loading() {
     using namespace th13::sdl;
@@ -358,6 +377,9 @@ EMSCRIPTEN_KEEPALIVE int th13_initialize() {
         if (!app->initialize(true)) {
             last_error = app->failure;
             work.replacing_app();
+#ifdef THPRAC_PORTABLE
+            THPrac::Sdl::close_overlay();
+#endif
             app.reset();
             return 0;
         }
@@ -374,14 +396,6 @@ EMSCRIPTEN_KEEPALIVE int th13_initialize() {
 EMSCRIPTEN_KEEPALIVE void th13_always_hitbox(unsigned enabled) {
     if (th13::sdl::app) th13::sdl::app->renderer.always_hitbox = enabled != 0;
 }
-
-EMSCRIPTEN_KEEPALIVE void th13_practice_set(int enabled, int section, int life, int bomb, int power, int trance,
-                                            int target, int phase, int dialogue) {
-    if (th13::sdl::app)
-        th13::sdl::app->set_practice(enabled != 0, section, life, bomb, power, trance, {target, phase, dialogue != 0});
-}
-
-EMSCRIPTEN_KEEPALIVE int th13_practice_stage() { return th13::sdl::app ? th13::sdl::app->practice_stage() : 0; }
 
 EMSCRIPTEN_KEEPALIVE void th13_music_enabled(unsigned enabled) {
     if (th13::sdl::app) th13::sdl::app->audio_device.music_enabled = enabled != 0;
@@ -484,6 +498,9 @@ EMSCRIPTEN_KEEPALIVE void th13_loop_stop() {
         controller = nullptr;
     }
     if (app) app->audio_device.suspend(true);
+#ifdef THPRAC_PORTABLE
+    THPrac::Sdl::close_overlay();
+#endif
 }
 
 EMSCRIPTEN_KEEPALIVE void th13_debug_audio_resume() {

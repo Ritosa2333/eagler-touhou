@@ -18,7 +18,7 @@ void feature(const std::string&home,int scenario){
  check(th128_world_prepare_thprac128(words.data(),43)==0&&th128_world_prepare_thprac128(words.data(),45)==0,"exact11word byte length");
  if(scenario==3){
   for(const auto [index,value]:std::vector<std::pair<unsigned,int>>{{0,2},{1,16},{1,-1},{2,10202},{2,10108},{2,157},{3,1},{4,2},{5,4},{6,1000000000},{6,-1},{7,100001},{8,30001},{9,10001},{10,3001}}){
-   auto bad=words;bad[index]=value;check(th128_world_prepare_thprac128(bad.data(),44)==0&&!world->thpracChapter(),"invalid Web ABI keeps owner absent");
+   auto bad=words;bad[index]=value;check(th128_world_prepare_thprac128(bad.data(),44)==0&&!THPrac::TH128::selection(*world),"invalid Web ABI keeps owner absent");
   }
   check(start("st_a1_1.ecl",1)&&!debugRunTainted&&scoreRaw==0,"failed Web payload never taints ordinary start");return;
  }
@@ -26,7 +26,7 @@ void feature(const std::string&home,int scenario){
  check(th128_world_prepare_thprac128(original.data(),44)==0,"repeat Web preparation rejected");
  check(!start(scenario==2?"st_ex.ecl":"st_a1_1.ecl",scenario==2?3:0),"pending Web rank mismatch rejected before start");
  check(start(scenario==2?"st_ex.ecl":"st_a1_1.ecl",original[5]),th128_world_error());
- const auto owner=world->thpracChapter();check(owner&&owner->stageId==unsigned(original[1]+1)&&owner->difficulty==original[5]&&owner->nonNormal,"actual Web owner reaches StageWorld start");
+ const auto owner=THPrac::TH128::selection(*world);check(owner&&owner->stageId==unsigned(original[1]+1)&&owner->difficulty==original[5]&&owner->nonNormal,"actual Web owner reaches StageWorld start");
  check(owner->initial.score==std::int64_t(original[6])*10&&owner->initial.motivation==original[7]&&owner->initial.ice_area==original[10],"typed immutable payload copied before caller mutation");
  check(debugRunTainted&&scoreRaw==original[6]&&cumulativeFrozenArea==float(original[10]),"actual WorldExports initial score/area/taint");
  check(th128_world_records_restore(nullptr,0)==0&&!normalRecord,"actual practice cannot acquire ordinary record owner");
@@ -45,7 +45,7 @@ void feature(const std::string&home,int scenario){
  check(th128_world_prepare_thprac128(original.data(),44)==0,"late Web payload cannot replace started owner");
  const std::string receipt=th128_world_thprac128_state();check(receipt.find("\"contexts\":15")!=std::string::npos&&receipt.find("\"nonNormal\":true")!=std::string::npos,"actual configured receipt fields");
  std::cout<<"NATIVE_THPRAC_RECEIPT "<<scenario<<" "<<receipt<<"\n";
- fresh(home);check(!world->thpracChapter()&&!debugRunTainted,"actual gameplay reset removes Web owner/taint");
+ fresh(home);check(!THPrac::TH128::selection(*world)&&!debugRunTainted,"actual gameplay reset removes Web owner/taint");
  check(std::string(th128_world_thprac128_state()).find("\"active\":false")!=std::string::npos,"reset receipt no longer active");
  check(start("st_a1_1.ecl",1)&&!debugRunTainted&&scoreRaw==0&&cumulativeFrozenArea==0,"actual ordinary restart after practice retains original defaults");
 }

@@ -14,7 +14,6 @@ struct EnemyFrameWorld {
     virtual ~EnemyFrameWorld()=default;
     virtual bool shot_damage(EnemyState&,i32&){return false;}
 #if PORT_TITLE == 14
-    virtual u32 th14_practice_flags()const{return 0;}
     virtual bool th14_damage_dialogue()const{return false;}
     virtual bool th14_coop_damage_rules()const{return false;}
     virtual float th14_effective_knife_slowdown(const EnemyState& e)const{return e.th14_knife_slowdown;}

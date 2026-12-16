@@ -2,7 +2,6 @@
 
 #include <eagler/input/JoystickLayout.hpp>
 
-#include "../game/PracticeSession.hpp"
 #include "../game/SpellCatalog.hpp"
 #include "../game/SpellElapsedTime.hpp"
 #include "../game/TitlePlayerDataMenu.hpp"
@@ -203,8 +202,6 @@ struct ApplicationState final : TitleScenePlatform, RunSceneServices, RunPausePl
     std::vector<std::unique_ptr<EndingFade>> ending_fades;
     std::unique_ptr<PlayfieldTargets> playfield_targets;
     i32 pending_destination = -1, selected_stage = 1, current_destination = 13;
-    th13::PracticeRequest practice;
-    th13::PracticeEffect active_practice;
     u32 frames = 0;
     ReplayFile replay_file;
     ReplayRecorder recorder;
@@ -301,8 +298,6 @@ struct ApplicationState final : TitleScenePlatform, RunSceneServices, RunPausePl
     bool begin_transition(u32&) override;
     bool start_game(i32 stage) override;
     bool queue_run(i32 stage);
-    void set_practice(bool enabled, i32 section, i32 life, i32 bomb, i32 power, i32 trance, PracticeTarget target);
-    i32 practice_stage() const;
     bool start_spell_practice(const SpellPracticeCommand&) override;
     bool can_start_spell_practice(const SpellPracticeCommand&) const override;
     bool record_menu_views() const override { return true; }

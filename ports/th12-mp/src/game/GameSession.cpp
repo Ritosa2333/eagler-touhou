@@ -8,12 +8,9 @@
 #include "ItemPresentation.hpp"
 #include "LaserWorld.hpp"
 #include "StageFlow.hpp"
-#include "Practice.hpp"
-#include "PracticeDamageSources.hpp"
 #include "../multiplayer/StageEntry.hpp"
 namespace th12 {
 void selectStage(int number) {
-  practice::stageSelected();
   gameSpeed = animationScene.runtime.delta = 1;
   resetCameraEffects();
   laserManager.reset(&laserWorld);
@@ -40,7 +37,6 @@ void startGame(int c, int s, int d, int seed, const int* replayInitial, const Se
   struct RetainedPilot { item_system::ResourceState resources; int graze; unsigned misses; bool ghost; int x,y; bool focused; };
   std::optional<RetainedPilot> retainedPilot;
   if(multiplayer::active&&carry)retainedPilot=RetainedPilot{pilot().resources,pilot().graze,pilot().misses,pilot().ghost,pilot().px,pilot().py,pilot().playerFocused};
-  if (!carry) practice::resetTracker();
   pilot().adaptedMotion = {};
   gameSpeed = animationScene.runtime.delta = 1;
   sound_system::queue.reset();
@@ -67,7 +63,7 @@ void startGame(int c, int s, int d, int seed, const int* replayInitial, const Se
   pilot().previousHeld = pilot().fireFrame = 0;
   dialogue = spell = ended = 0;
   bossHud = {};
-  bossMusic = practice::bossMusic();
+  bossMusic = false;
   musicSerial = 0;
   oracleFixtureFlags = 0;
   messageVM.reset();
@@ -163,32 +159,10 @@ void startGame(int c, int s, int d, int seed, const int* replayInitial, const Se
   consumeUfoPresentation();
   // 41d8ea..41d91e: the first stage's HUD creates front51, including
   // children49/50. Replay (GameScene+74) and Continue (4b0cc4) omit it.
-  if (stageNumber == 1 && !replayInitial && !practice::replay() && replayStageGlobals[0] == 0)
+  if (stageNumber == 1 && !replayInitial && replayStageGlobals[0] == 0)
     bindScreenAnimation(7, 51);
   initializeStageAnimations();
   if (!multiplayer::active) initializePlayerAnimation();
-  // Restore selected token-side / real transition damage ownership before
-  // synchronous main ECL can consume either state.
-  practice::applyBirth();
-  practice::damage::onBirth(stageNumber);
-  if (multiplayer::active) {
-    if(retainedPilot) {
-      auto& first=multiplayer::pilots[0];
-      first.resources=retainedPilot->resources; first.graze=retainedPilot->graze;
-      first.misses=retainedPilot->misses; first.ghost=retainedPilot->ghost;
-      first.px=retainedPilot->x;first.py=retainedPilot->y;first.playerFocused=retainedPilot->focused;
-    }
-    multiplayer::initializePilots(carry != nullptr);
-    // The entry captures inventory before its presentation events are consumed.
-    auto& entry = multiplayer::stageEntry;
-    for (unsigned seat=0; seat<multiplayer::options.count; ++seat) {
-      entry.resources[seat]=multiplayer::pilots[seat].resources;
-      entry.graze[seat]=multiplayer::pilots[seat].graze;
-      entry.misses[seat]=multiplayer::pilots[seat].misses;
-      entry.x[seat]=multiplayer::pilots[seat].px;entry.y[seat]=multiplayer::pilots[seat].py;
-      entry.focused[seat]=multiplayer::pilots[seat].playerFocused;
-    }
-  }
   spawn("main", 0, 0, 10000, 0, 0);
   // Native birth sets20000. Enemy18 of the input0 tick only clears it;
   // the first regular main update belongs to input1, without shifting Replay.

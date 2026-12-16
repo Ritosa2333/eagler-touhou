@@ -1,3 +1,13 @@
+#ifdef THPRAC_PORTABLE
+#include "portable/sdl.hpp"
+namespace THPrac::TH11 {
+int configure(const double*, unsigned);
+const double* practice_state(bool);
+const int* practice_tools();
+unsigned practice_windows();
+bool practice_open();
+}
+#endif
 #include <eagler/io/SdlReadFile.hpp>
 #include <eagler/wasm/Export.hpp>
 #include <eagler/audio/LauncherVolume.hpp>
@@ -7,16 +17,6 @@
 #include "AudioDevice.hpp"
 #include "FontDevice.hpp"
 #include "HostPaths.hpp"
-#ifdef TH_ENABLE_THPRAC
-#include "ThpracUi.hpp"
-#include "../game/PracticeSections.hpp"
-#if TH11_DEVELOPMENT_HARNESS
-#include "../game/Localization.hpp"
-#include "imgui.h"
-#include "imgui_internal.h"
-#endif
-#endif
-#include "../game/PracticeBgm.hpp"
 #include "../game/MusicCatalog.hpp"
 #include "../game/RuntimeHost.hpp"
 #include "../game/GameSession.hpp"
@@ -43,14 +43,12 @@
 #include <eagler/input/LauncherGamepad.hpp>
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
-#include <eagler/thprac/PracticeMobilePanels.hpp>
 #endif
 #include "../../../portable/sdl/FrameCadence.hpp"
 #include "../../../portable/sdl/PresentationCadence.hpp"
 #include "../game/HighRefresh.hpp"
 #include "../game/PresentationAudit.hpp"
 #include "../../../portable/input/TouchController.hpp"
-#include <eagler/thprac/PracticePointer.hpp>
 #include <algorithm>
 #ifdef __EMSCRIPTEN__
 EM_JS(int, th11_browser_keyboard, (), { return typeof Module["resetBrowserKeyboard"] === "function"; });
@@ -73,9 +71,6 @@ namespace {
 struct Application:StageResourceEffects {
     GraphicsDevice graphics;
     AudioDevice audio;
-#ifdef TH_ENABLE_THPRAC
-    PracticeBgm practice_bgm;
-#endif
     FontDevice fonts{graphics};
     GameResources resources;
     GameSession session;
@@ -124,33 +119,13 @@ struct Application:StageResourceEffects {
         if(!write_file(path,data))return false;
         std::snprintf(path,sizeof(path),"/save/replay/th11_%.2u.%s",slot,touch?"rpy":"rpyx");SDL_RemovePath(sdl_host_path(path).c_str());return true;
     }
-    bool filter_practice_music(PracticeBgmEvent event,int id=0){
-#ifdef TH_ENABLE_THPRAC
-        const auto& p=session.practice;
-        return p.enabled&&practice_bgm.filter(event,id,p.everlasting_bgm&&!session.state.replay&&p.active&&p.run.section,session.state.practice);
-#else
-        return false;
-#endif
-    }
-    bool practice_music_skip_intro()const{
-#ifdef TH_ENABLE_THPRAC
-        return session.practice.enabled&&session.practice.active&&session.practice.run.section;
-#else
-        return false;
-#endif
-    }
-    bool stage_music_held()const{return session.state.stage==6&&session.battle&&session.battle->frame<300&&!session.state.demo&&!practice_music_skip_intro();}
+    bool stage_music_held()const{return session.state.stage==6&&session.battle&&session.battle->frame<300&&!session.state.demo;}
     bool play_stage_music(u32 stage){
         if(session.state.demo)return true;
-        bool boss=false;
-#ifdef TH_ENABLE_THPRAC
-        const auto& p=session.practice.run;
-        boss=session.practice.enabled&&session.practice.active&&p.section>0&&p.section<10000&&!p.dlg&&practice_sections[p.section].bgm;
-#endif
-        if(!filter_practice_music(PracticeBgmEvent::Other)&&!audio.music(stage_music(stage,boss))){error=audio.error;return false;}
-        audio.pause_music(stage==6&&!practice_music_skip_intro());return true;
+        if(!audio.music(stage_music(stage))){error=audio.error;return false;}
+        audio.pause_music(stage==6);return true;
     }
-    void pause_music(bool paused){if(!filter_practice_music(paused?PracticeBgmEvent::Pause:PracticeBgmEvent::Resume))audio.pause_music(paused);}
+    void pause_music(bool paused){audio.pause_music(paused);}
     bool pause(){if(!session.pause())return false;if(!stage_music_held())pause_music(true);return true;}
     bool resume(){if(!session.resume())return false;if(!stage_music_held())pause_music(false);return true;}
     bool audio_events(){
@@ -180,7 +155,7 @@ struct Application:StageResourceEffects {
             case BattleEventKind::StopSound:audio.effects.stop(event.value);break;
             case BattleEventKind::StageMusic:if(!play_stage_music(event.value))return false;break;
             case BattleEventKind::BossMusic:
-                if(!filter_practice_music(PracticeBgmEvent::Play,stage_music(event.value,true))&&!audio.music(stage_music(event.value,true))){error=audio.error;return false;}break;
+                if(!audio.music(stage_music(event.value,true))){error=audio.error;return false;}break;
             case BattleEventKind::MusicResume:pause_music(false);break;
             case BattleEventKind::MusicFade:audio.fade_music(i32(event.position.x*60.f));break;
             default:break;
@@ -266,18 +241,22 @@ struct Application:StageResourceEffects {
         renderer.flush();graphics.present();return true;
     }
     bool initialize() {
+#ifdef THPRAC_PORTABLE
+#ifdef __EMSCRIPTEN__
+        THPrac::Sdl::enabled=EM_ASM_INT({return Module.eaglerOptions?.thpracEnabled?1:0;})!=0;
+        THPrac::Sdl::locale=EM_ASM_INT({
+            const lang=Module.eaglerOptions?.thpracLocale || "ja";
+            return lang.startsWith("zh")?0:lang.startsWith("en")?1:2;
+        });
+#else
+        THPrac::Sdl::enabled=desktop::options().practice;
+        THPrac::Sdl::locale=desktop::options().locale;
+#endif
+#endif
         if(initialized){if(!audio.initialize(resources)){error=audio.error;return false;}return true;}
         if(!prepare_platform())return false;
         if(!audio.initialize(resources)){error=audio.error;return false;}
         if(!fonts.initialize()){error=fonts.error;return false;}
-#ifdef TH_ENABLE_THPRAC
-#ifdef __EMSCRIPTEN__
-        session.practice.enabled=EM_ASM_INT({return Module.eaglerOptions?.thpracEnabled?1:0;})!=0;
-#else
-        session.practice.enabled=desktop::options().practice;
-#endif
-        if(!browser::ThpracUi::initialize()){error="Unable to initialize TH11 thprac font/UI";return false;}
-#endif
         SDL_CreateDirectory(sdl_host_path("/save/replay").c_str());
         if(SDL_GetPathInfo(sdl_host_path("/save/scoreth11.dat").c_str(),nullptr)){std::vector<u8> saved;if(!read_file("/save/scoreth11.dat",saved,4*1024*1024)||!session.load_scores(saved.data(),u32(saved.size()))){error="Invalid scoreth11.dat: "+session.scores.error;return false;}}
         if(SDL_GetPathInfo(sdl_host_path("/save/th11.cfg").c_str(),nullptr)){std::vector<u8> saved;if(!read_file("/save/th11.cfg",saved,60)||!session.config.open(saved.data(),u32(saved.size()))){error="Invalid th11.cfg";return false;}saved_config_state=saved;}
@@ -319,7 +298,6 @@ struct Application:StageResourceEffects {
         presentation_audit::simulation_tick();
         presentation_audit::sample_state(session);
         const auto after=session.state.phase;
-        if(before!=GameSessionPhase::title&&after==GameSessionPhase::title)filter_practice_music(PracticeBgmEvent::Stop);
         if(before!=GameSessionPhase::stage&&after==GameSessionPhase::stage&&session.state.frame==0)frame_statistics.reset_run();
         if(session.pause_menu)session.pause_menu->slowdown=frame_statistics.slowdown();
         if(session.title&&session.title->screen==TitleScreen::Results)session.title->result_slowdown=frame_statistics.slowdown();
@@ -377,9 +355,6 @@ struct Application:StageResourceEffects {
         frame_text.clear();const auto label=frame_statistics.label(shown);frame_text.add(label.text.c_str(),label.position,label.style);
         if(high_refresh::render_only)presentation_frame(double(SDL_GetTicks())*.001);
         if(!session.draw(renderer,&frame_text)){error=session.error;presentation_audit::end_frame();return false;}
-#ifdef TH_ENABLE_THPRAC
-        renderer.flush();browser::ThpracUi::render(session,graphics.backend);
-#endif
         presentation_audit::end_frame();
         graphics.present();
         return true;
@@ -396,7 +371,6 @@ struct Application:StageResourceEffects {
     bool return_to_title(){
         if(!save_scores())return false;
         if(!session.return_to_title()){error=session.error;return false;}
-        filter_practice_music(PracticeBgmEvent::Stop);
         audio.effects.reset();return true;
     }
     void scan_replays(){
@@ -432,11 +406,7 @@ void set_touch_volume(int music,int effects,bool committed){
 struct Key {const char* code;const char* sdl;u32 scan,vk;bool hosted=false;SDL_Scancode native=SDL_SCANCODE_UNKNOWN;};
 #include "../../../portable/input/KeyboardMap.inc"
 touhou::input::TouchController gestures;
-eagler::thprac::PracticePointer practice_pointers;
 touhou::sdl::FrameCadence cadence;
-#ifdef TH_ENABLE_THPRAC
-th11::PracticeCadence practice_cadence;
-#endif
 touhou::sdl::PresentationCadence presentation;
 touhou::sdl::PresentationGate presentation_gate;
 unsigned presentation_draws=0;
@@ -484,13 +454,12 @@ touhou::input::TouchState touch_state(){
     s.min_x=-184;s.max_x=184;s.min_y=32;s.max_y=432;return s;
 }
 void clear_inputs(){
+#ifdef THPRAC_PORTABLE
+    THPrac::Sdl::reset_input();
+#endif
+
 #ifdef EAGLER_NATIVE_TOUCH
     eagler::touch::Cancel();
-#endif
-    practice_pointers.reset();
-#ifdef TH_ENABLE_THPRAC
-    browser::ThpracUi::cancel_pointer();
-    app.session.practice.input.reset();
 #endif
     th11_reset_browser_keyboard();SDL_ResetKeyboard();for(auto& k:keyboard_map)k.hosted=false;previous_scans.fill(0);gestures.reset();if(app.session.battle)app.session.battle->player_input.movement.touch_mode=0;
 }
@@ -504,34 +473,32 @@ void touch_event(int type,int id,float x,float y){
     sync_touch();
 #endif
     if(unsigned(type)>2||!std::isfinite(x)||!std::isfinite(y))return;
-#ifdef TH_ENABLE_THPRAC
-    // Same normalized direct-touch -> native ImGui bridge as TH08/TH10.
-    // Both the launcher carrier and canvas-origin SDL fingers enter here.
-    if(type==0&&practice_pointers.route(1,id,false))browser::ThpracUi::cancel_pointer();
-    using Route=eagler::thprac::PracticePointer::TouchRoute;
-    const auto decision=practice_pointers.route_touch(type,id,type==0&&browser::ThpracUi::captures_pointer(x*640.f,y*480.f),type==0&&browser::ThpracUi::passive_pointer(x*640.f,y*480.f),x*640.f,y*480.f);
-    if(decision.route==Route::Pending)return;
-    if(decision.route==Route::Tap){browser::ThpracUi::mouse(1,decision.x,decision.y);browser::ThpracUi::mouse(2,x*640.f,y*480.f);return;}
-    if(decision.route==Route::Ui){browser::ThpracUi::mouse(type==0?1:type==1?0:2,x*640.f,y*480.f);return;}
-    if(decision.route==Route::BeginGame)gestures.pointer(0,id,decision.x/640.f,decision.y/480.f,SDL_GetTicks(),touch_state(),false);
+#ifdef THPRAC_PORTABLE
+    if(THPrac::Sdl::enabled){
+        THPrac::Sdl::pointer_position(type==0?1:type==2?2:0,x*640,y*480);
+        if(THPrac::Sdl::captures_pointer())return;
+    }
 #endif
     gestures.pointer(type,id,x,y,SDL_GetTicks(),touch_state(),false);
 }
 void cancel_touch(){
-    practice_pointers.reset();
-#ifdef TH_ENABLE_THPRAC
-    browser::ThpracUi::cancel_pointer();
-#endif
     gestures.cancel_transient();if(app.session.battle)app.session.battle->player_input.movement.touch_mode=0;
 }
 bool sample_and_tick(){
 #ifdef EAGLER_NATIVE_TOUCH
-    const auto& practice=app.session.practice;
-    if(eagler::touch::SetGameState(app.session.state.replay,practice.enabled,practice.menu))cancel_touch();
-    eagler::thprac::mobile::update(eagler::touch::PracticePanelsEnabled(),eagler::touch::PracticePanelsVisible());
+#ifdef THPRAC_PORTABLE
+    const bool enabled=THPrac::Sdl::enabled;
+    if(eagler::touch::SetGameState(app.session.state.replay,enabled,enabled&&THPrac::TH11::practice_open()))cancel_touch();
+#else
+    if(eagler::touch::SetGameState(app.session.state.replay,false,false))cancel_touch();
+#endif
     bool android_back=false;
 #endif
     SDL_Event event;while(SDL_PollEvent(&event)){
+#ifdef THPRAC_PORTABLE
+        if(THPrac::Sdl::enabled&&event.type!=SDL_EVENT_FINGER_DOWN&&event.type!=SDL_EVENT_FINGER_UP&&event.type!=SDL_EVENT_FINGER_MOTION)
+            THPrac::Sdl::pointer_event(event);
+#endif
         if(!eagler::input::IsGameWindowEvent(event))continue;
 #ifndef __EMSCRIPTEN__
         if(window_closed(event)){closing=true;return true;}
@@ -547,9 +514,6 @@ bool sample_and_tick(){
         }
         if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)eagler::touch::Cancel();
         if(event.type==SDL_EVENT_KEY_DOWN&&event.key.key==SDLK_AC_BACK&&!event.key.repeat){android_back=true;continue;}
-#endif
-#ifdef TH_ENABLE_THPRAC
-        browser::ThpracUi::process_event(event);
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
         if(!eagler::touch::Configured())
@@ -592,14 +556,23 @@ bool sample_and_tick(){
     }
 #endif
     const int mappedPad=eagler::input::GameplayPad(eagler::input::BrowserGamepadState());eagler::input::ApplyGamepadVirtualKeys(keys,mappedPad);eagler::input::ApplyGamepadScanKeys(scans,mappedPad);
+#ifdef THPRAC_PORTABLE
+    if(THPrac::Sdl::enabled){
+#ifdef __EMSCRIPTEN__
+        unsigned mask=EM_ASM_INT({return Module.eaglerControls?.thpracKeyboardBits||0;});
+        constexpr int vk[]{8,112,113,114,115,116,117,118,9,123,85,119,120,121,122};
+        for(unsigned i=0;i<std::size(vk);++i)keys[vk[i]]|=(mask>>i)&1;
+#endif
+        THPrac::Sdl::filter_keyboard(keys);
+        for(const auto& k:keyboard_map)if(k.scan<256&&k.vk&&k.vk<256)scans[k.scan]=keys[k.vk]?128:0;
+    }
+#endif
     if(app.session.title){auto& title=*app.session.title;for(u32 i=0;i<256;++i)title.key_edges[i]=scans[i]&~previous_scans[i];title.number_keys=0;for(u32 i=0;i<9;++i)if(keys[49+i])title.number_keys|=1u<<i;}
     previous_scans=scans;
     const auto sample=gestures.sample(touch_state(),SDL_GetTicks(),keys[16],keys[37]||keys[38]||keys[39]||keys[40]);
     for(u32 n=0;n<256;++n)keys[n]=keys[n]||sample.keys[n];
-#ifdef TH_ENABLE_THPRAC
-    browser::ThpracUi::update_input(app.session,keys);
-    const bool captured=browser::ThpracUi::captures_game_input();
-    browser::ThpracUi::apply_input(app.session,keys);
+#ifdef THPRAC_PORTABLE
+    const bool captured=THPrac::Sdl::enabled&&THPrac::Sdl::captures_keyboard();
 #else
     const bool captured=false;
 #endif
@@ -621,13 +594,21 @@ EMSCRIPTEN_KEEPALIVE int th11_validate_file(unsigned kind,const unsigned char* d
 }
 EMSCRIPTEN_KEEPALIVE int th11_save_scores(){return th11::sdl::app.save_scores();}
 EMSCRIPTEN_KEEPALIVE int th11_save_replay(unsigned slot,const char* name){return th11::sdl::app.save_replay(slot,name);}
+#ifdef THPRAC_PORTABLE
+EAGLER_WASM_EXPORT("sdl_thprac_mouse") void sdl_thprac_mouse(int type,float x,float y){
+    if(THPrac::Sdl::enabled)THPrac::Sdl::pointer_position(type,x,y);
+}
+EMSCRIPTEN_KEEPALIVE int th11_practice_configure(const double* words,unsigned count){
+    return THPrac::Sdl::enabled&&THPrac::TH11::configure(words,count);
+}
+#endif
 EMSCRIPTEN_KEEPALIVE int th11_initialize(){if(!th11::sdl::app.initialize())return 0;for(auto& k:th11::sdl::keyboard_map)k.native=SDL_GetScancodeFromName(k.sdl);th11::sdl::initialize_controller();return 1;}
 EMSCRIPTEN_KEEPALIVE int th11_draw_loading(unsigned frames){return th11::sdl::app.draw_loading(frames);}
 EMSCRIPTEN_KEEPALIVE int th11_prepare_loading(){return th11::sdl::app.prepare_loading();}
 #if TH11_DEVELOPMENT_HARNESS
-#ifdef TH_ENABLE_THPRAC
+#ifdef THPRAC_PORTABLE
 EMSCRIPTEN_KEEPALIVE int th11_probe_practice_menu(int character,int subtype,int difficulty){auto& a=th11::sdl::app;auto& s=a.session;if(!s.open_title(a.resources,false,th11::TitleScreen::Practice))return 0;s.title->selection.character=character;s.title->selection.partner=subtype;s.title->selection.difficulty=difficulty;return a.tick(0);}
-EMSCRIPTEN_KEEPALIVE const double* th11_probe_practice_state(){static double words[20];const auto& s=th11::sdl::app.session;s.practice.run.encode(words);words[14]=s.practice.menu;words[15]=s.practice.active;words[16]=s.economy.power;words[17]=s.practice.cheats;words[18]=s.practice.tracker_bombs;words[19]=s.practice.tracker_misses;return words;}
+EMSCRIPTEN_KEEPALIVE const double* th11_probe_practice_state(){return THPrac::TH11::practice_state(false);}
 EMSCRIPTEN_KEEPALIVE const int* th11_probe_title_state(){static int words[4];const auto* t=th11::sdl::app.session.title.get();words[0]=t?int(t->screen):-1;words[1]=t?t->substate:-1;words[2]=t?t->cursor.selected:-1;words[3]=t?t->timer.current:-1;return words;}
 EMSCRIPTEN_KEEPALIVE int th11_probe_paused(){return th11::sdl::app.session.state.phase==th11::GameSessionPhase::paused;}
 EMSCRIPTEN_KEEPALIVE int th11_probe_tracker_death(){auto* b=th11::sdl::app.session.battle.get();if(!b||!b->player)return -1;b->events.clear();if(!b->player->die())return -1;int deaths=0;for(const auto& e:b->events)if(e.kind==th11::BattleEventKind::Death)++deaths;return deaths;}
@@ -635,9 +616,9 @@ EMSCRIPTEN_KEEPALIVE int th11_probe_function_pose(int side){auto* b=th11::sdl::a
 EMSCRIPTEN_KEEPALIVE const int* th11_probe_function_state(){static int out[5];const auto* b=th11::sdl::app.session.battle.get();if(!b||!b->player)return out;const auto& p=b->player->motion.state;out[0]=p.x;out[1]=p.warp;out[2]=p.weapon_mode;out[3]=b->player_input.movement.enemies;out[4]=b->player_input.movement.bomb;return out;}
 EMSCRIPTEN_KEEPALIVE unsigned th11_probe_gameplay_held(){const auto* b=th11::sdl::app.session.battle.get();return b?b->player_input.movement.held:0;}
 EMSCRIPTEN_KEEPALIVE const char* th11_probe_spell_name(unsigned id,unsigned rank){return th11::Localization::SpellName(id,"original",rank);}
-EMSCRIPTEN_KEEPALIVE const double* th11_probe_practice_pending(){static double words[th11::PracticeConfig::word_count];th11::sdl::app.session.practice.configured.encode(words);return words;}
-EMSCRIPTEN_KEEPALIVE const int* th11_probe_practice_tools(){static int words[12];const auto& s=th11::sdl::app.session.practice;words[0]=s.input.disable_xkey;words[1]=s.input.disable_shiftkey;words[2]=s.input.disable_zkey;words[3]=s.input.force_shiftkey;words[4]=s.input.enable_fast_retry;words[5]=s.show_keyboard_monitor;words[6]=s.map_inf_life_to_no_continue;words[7]=s.force_boss_move_down;words[8]=s.disable_master_display;words[9]=s.lock_marisa_b;words[10]=s.show_lock_timer;words[11]=s.all_clear_bonus;return words;}
-EMSCRIPTEN_KEEPALIVE int th11_probe_practice_popup(){return th11::browser::ThpracUi::captures_pointer(-100,-100);}
+EMSCRIPTEN_KEEPALIVE const double* th11_probe_practice_pending(){return THPrac::TH11::practice_state(true);}
+EMSCRIPTEN_KEEPALIVE const int* th11_probe_practice_tools(){return THPrac::TH11::practice_tools();}
+EMSCRIPTEN_KEEPALIVE int th11_probe_practice_popup(){return THPrac::Sdl::captures_pointer();}
 EMSCRIPTEN_KEEPALIVE int th11_probe_records(){
  auto& a=th11::sdl::app;auto& s=a.session;if(!s.open_title(a.resources,false,th11::TitleScreen::Records))return 0;
  for(int id:{162,164,171}){auto* aggregate=s.scores.characters[6].data()+0x664+id*0x90;auto* own=s.scores.characters[0].data()+0x664+id*0x90;
@@ -645,7 +626,7 @@ EMSCRIPTEN_KEEPALIVE int th11_probe_records(){
   const int seen=id+1,captured=id-160;std::memcpy(aggregate+0x84,&seen,4);std::memcpy(own+0x80,&captured,4);std::memcpy(own+0x84,&seen,4);
  }return a.tick(0);
 }
-EMSCRIPTEN_KEEPALIVE unsigned th11_probe_practice_windows(){unsigned mask=0;const char* names[]{"Mod Menu###th11-thprac-overlay","Tracker###th11-thprac-tracker","Advanced Options###th11-thprac-advanced"};for(unsigned i=0;i<3;++i){auto* w=ImGui::FindWindowByName(names[i]);if(w&&w->Active&&!w->Hidden)mask|=1u<<i;}return mask;}
+EMSCRIPTEN_KEEPALIVE unsigned th11_probe_practice_windows(){return THPrac::TH11::practice_windows();}
 static std::vector<th11::u8> th11_probe_replay;
 EMSCRIPTEN_KEEPALIVE int th11_probe_practice_save(){return th11::sdl::app.session.save_replay("THPRAC",th11_probe_replay,true);}
 EMSCRIPTEN_KEEPALIVE unsigned th11_probe_practice_replay_size(){return unsigned(th11_probe_replay.size());}
@@ -681,10 +662,6 @@ EMSCRIPTEN_KEEPALIVE int th11_pause(){return th11::sdl::app.pause()?1:0;}
 EMSCRIPTEN_KEEPALIVE int th11_resume(){return th11::sdl::app.resume()?1:0;}
 EMSCRIPTEN_KEEPALIVE void th11_key(unsigned scan,unsigned down){for(auto& k:th11::sdl::keyboard_map)if(k.scan==scan)k.hosted=down!=0;}
 EMSCRIPTEN_KEEPALIVE void th11_keys_clear(){th11::sdl::clear_inputs();}
-#ifdef TH_ENABLE_THPRAC
-EAGLER_WASM_EXPORT("sdl_thprac_mouse") void sdl_thprac_mouse(int type,float x,float y){th11::browser::ThpracUi::mouse(type,x,y);}
-EMSCRIPTEN_KEEPALIVE int th11_practice_configure(const double* words,unsigned count){th11::PracticeConfig p;if(!p.decode(words,count))return 0;auto& s=th11::sdl::app.session;s.practice.configured=p;s.practice.warp=p.section>=10000?1:p.section?(th11::practice_sections[p.section].spell?5:4):0;if(p.section>0&&p.section<10000)s.practice.spell_category=th11::practice_sections[p.section].appearance>7?th11::practice_sections[p.section].appearance-7:0;return 1;}
-#endif
 #ifdef __EMSCRIPTEN__
 EAGLER_WASM_EXPORT("eagler_game_volumes") void eagler_game_volumes(int music,int effects){
     if(unsigned(music)>100||unsigned(effects)>100)return;
@@ -695,7 +672,11 @@ EAGLER_WASM_EXPORT("eagler_game_volumes") void eagler_game_volumes(int music,int
 EMSCRIPTEN_KEEPALIVE void th11_music_enabled(unsigned on){using namespace th11::sdl;app.audio.music_enabled=on!=0;app.audio.refresh_volume();}
 EMSCRIPTEN_KEEPALIVE const unsigned* th11_audio_statistics(){return th11::sdl::app.audio.statistics();}
 EMSCRIPTEN_KEEPALIVE void th11_loop_pause(unsigned on){using namespace th11::sdl;suspended=on!=0;app.audio.suspend(suspended);previous_frame=-1;cadence.reset();presentation.reset();presentation_gate.reset();app.reset_presentation_frames();clear_inputs();app.reset_frame_window();}
-EMSCRIPTEN_KEEPALIVE void th11_loop_stop(){using namespace th11::sdl;th11::high_refresh::smooth_submission=false;running=false;++loop_epoch;previous_frame=-1;cadence.reset();presentation.reset();presentation_gate.reset();app.reset_presentation_frames();clear_inputs();app.audio.suspend(true);app.reset_frame_window();}
+EMSCRIPTEN_KEEPALIVE void th11_loop_stop(){
+#ifdef THPRAC_PORTABLE
+    THPrac::Sdl::close_overlay();
+#endif
+using namespace th11::sdl;th11::high_refresh::smooth_submission=false;running=false;++loop_epoch;previous_frame=-1;cadence.reset();presentation.reset();presentation_gate.reset();app.reset_presentation_frames();clear_inputs();app.audio.suspend(true);app.reset_frame_window();}
 EMSCRIPTEN_KEEPALIVE void th11_audio_close(){th11::sdl::app.audio.close();}
 bool interpolation_ready(){
     auto& application=th11::sdl::app;
@@ -813,27 +794,20 @@ static bool display_frame(double time,bool follow_vsync=false){
 #endif
     const double delta=previous_frame<0?0:(time-previous_frame)/1000.;previous_frame=time;
     if(suspended){cadence.reset();
-#ifdef TH_ENABLE_THPRAC
-        practice_cadence.reset();
-#endif
         presentation.reset();presentation_gate.reset();return true;}
-    bool custom_speed=false;
-#ifdef TH_ENABLE_THPRAC
-    const auto period=th11::browser::ThpracUi::simulation_interval(app.session);
-    custom_speed=std::abs(period-1./60.)>1e-12;
-    if(period!=practice_cadence.period){practice_cadence.period=period;practice_cadence.reset();cadence.reset();presentation.reset();presentation_gate.reset();}
+#ifdef THPRAC_PORTABLE
+    const auto scale=THPrac::Sdl::enabled?1./(60.*THPrac::Sdl::interval):1.;
+#else
+    constexpr double scale=1.;
 #endif
+    const bool custom_speed=std::abs(scale-1.)>1e-6;
     // Display cadence is independent of the fixed 60 Hz simulation. The
     // kill switch restores retail one-tick-per-picture presentation.
     const bool limit60=follow_vsync||th11_limit_presentation_to_60()!=0;
     const bool ready=interpolation_ready()&&!limit60&&!custom_speed;
     if(ready)presentation.advance(delta);else{app.reset_presentation_frames();presentation.reset();}
     const auto simulation_delta=follow_vsync&&limit60?touhou::sdl::FrameCadence::interval:delta;
-#ifdef TH_ENABLE_THPRAC
-    const auto ticks=custom_speed?practice_cadence.advance(delta):cadence.advance(simulation_delta);
-#else
-    const auto ticks=cadence.advance(simulation_delta);
-#endif
+    const auto ticks=cadence.advance(simulation_delta*scale);
     bool ok=true;app.graphics.backend.defer=true;
     const bool high=presentation.high_refresh&&ready;
     th11::high_refresh::smooth_submission=high;
@@ -857,9 +831,6 @@ EMSCRIPTEN_KEEPALIVE void th11_loop_start(){
 #endif
     if(running||!app.initialized)return;app.release_loading();
     running=true;suspended=false;previous_frame=-1;cadence.reset();
-#ifdef TH_ENABLE_THPRAC
-    practice_cadence.reset();
-#endif
     presentation.reset();presentation_gate.reset();app.reset_presentation_frames();clear_inputs();app.audio.suspend(false);app.reset_frame_window();
 #ifdef __EMSCRIPTEN__
     emscripten_request_animation_frame_loop([](double time,void* epoch)->EM_BOOL{
@@ -964,7 +935,7 @@ int run_replay(){
     if(config.demo>=0)opened=app.session.load_demo(u32(3-config.demo));
     else{
         std::vector<u8> bytes;
-        if(!eagler::io::ReadSdlFile(config.replay.u8string().c_str(),bytes,64*1024*1024)){
+        if(!eagler::io::ReadSdlFile(th11::desktop::utf8(config.replay).c_str(),bytes,64*1024*1024)){
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot open the replay: %s",SDL_GetError());
             return 1;
         }
@@ -1049,7 +1020,7 @@ int run(){
     initialize_android_touch(sdl::set_touch_volume);
     if(!lifecycle.Start())return 1;
 #endif
-    if(!eagler::touch::Configure(config.touch_config.u8string().c_str()))return 1;
+    if(!eagler::touch::Configure(th11::desktop::utf8(config.touch_config).c_str()))return 1;
 #ifndef __ANDROID__
     eagler::audio::LauncherVolume::BindTouch<sdl::set_touch_volume>();
 #endif
@@ -1110,9 +1081,6 @@ int run(){
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
     eagler::touch::Shutdown();
-#endif
-#ifdef TH_ENABLE_THPRAC
-    browser::ThpracUi::shutdown();
 #endif
     if(controller){SDL_CloseJoystick(controller);controller=nullptr;}
     eagler::input::CloseGamepads();

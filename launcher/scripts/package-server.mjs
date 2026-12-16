@@ -1,3 +1,4 @@
+import {hasPracticeBindings} from '../lib/runtime-build-profiles.mjs';
 import {normalizeSiteManifestArguments, readCompatibleSiteManifest, writeLegacySiteManifestAlias} from '../compat/site-manifest.mjs';
 import {publishPC98Blocks, th03StoryLanguageOptions} from '../lib/pc98-static-publication.mjs';
 import {reactAppShellMatchesSite} from '../lib/react-app-shell-deployment.mjs';
@@ -353,9 +354,8 @@ for (const game of thpracGames) {
   } catch {
     throw new Error(`${game.toUpperCase()} thprac publication requires compile_commands.json build attestation`);
   }
-  if (!compileCommands.includes("THPRAC_PORTABLE_ENABLED=1") ||
-      !compileCommands.replaceAll("\\\\", "/").includes(`/portable/adapters/${game}/adapter.cpp`)) {
-    throw new Error(`${game.toUpperCase()} thprac publication requires the full reallyportable adapter, not the ImGui shell alone`);
+  if (!hasPracticeBindings(game, compileCommands)) {
+    throw new Error(game.toUpperCase() + " requires the thprac plugin and bound game units");
   }
 }
 

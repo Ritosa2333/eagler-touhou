@@ -1,5 +1,4 @@
 #include "ShotFiles.hpp"
-#include "PracticeTh14.hpp"
 #include "PlayerFrame.hpp"
 #include "AnmRenderer.hpp"
 #include "Replay.hpp"
@@ -61,7 +60,7 @@ bool player_th14_tick_clocks(PlayerFrameState& state,const PlayerFrameInput& inp
 bool player_th14_death_drops(GameEconomy& economy,Vec3 p,PlayerFrameWorld& world){
     // Retail 44dda3..44de94: lose half a power step, then emit seven
     // ordinary small-power items. Each angle operation is an SSE float.
-    if(!(economy.th14_practice_tools&PrPower))th14_death_power_words([&](DeathPowerAccessTh14 access){
+    th14_death_power_words([&](DeathPowerAccessTh14 access){
         return access==DeathPowerAccessTh14::Step?th14_hud_load(economy.power_step):th14_hud_load(economy.power);
     },[&](DeathPowerAccessTh14,i32 value){th14_hud_store(economy.power,value);});
     const float target_y=p.y-224.f,dy=target_y-p.y,dx=0.f-p.x;
@@ -241,9 +240,6 @@ bool PlayerFrame::die(){
 #else
     economy.point_value=std::max(wrapping_add(economy.point_value,-10000000),state.minimum_point_value);economy.communication=0;
 #endif
-#if PORT_TITLE == 14
-    if(!(economy.th14_practice_tools&PrLives)||((economy.th14_practice_tools&PrLivesNoContinue)&&economy.lives>0))
-#endif
     economy.lives=wrapping_add(economy.lives,-1);
 #if PORT_TITLE == 14
     if(economy.lives>=0&&!world.display_lives(economy.lives,economy.life_fragments))return false;
@@ -264,7 +260,7 @@ bool PlayerFrame::start_special(){
     input.special_active=true;
 #if PORT_TITLE == 14
     // Retail 412110 consumes Bomb stock, preserving power and fragments.
-    if(!(economy.th14_practice_tools&PrBombs))economy.th14_bombs=std::clamp(wrapping_sub(economy.th14_bombs,1),0,8);
+    economy.th14_bombs=std::clamp(wrapping_sub(economy.th14_bombs,1),0,8);
     if(!world.bombs_changed(economy.th14_bombs,economy.th14_bomb_fragments)){last_error=78;return false;}
 #else
     economy.power=wrapping_sub(economy.power,economy.power_step);
@@ -275,7 +271,7 @@ bool PlayerFrame::start_special(){
 bool PlayerFrame::active_frame(){
 #if PORT_TITLE == 14
     const bool available=!input.movement.bomb&&input.special_available&&!input.special_active&&
-        (economy.th14_bombs>0||(economy.th14_practice_tools&PrBombs));
+        economy.th14_bombs>0;
 #else
     const bool available=!input.movement.bomb&&input.special_available&&!input.special_active&&economy.power_step&&economy.power/economy.power_step;
 #endif
@@ -374,15 +370,12 @@ bool PlayerFrame::update(){
         }else{
 #if PORT_TITLE == 14
             const bool available=!input.movement.bomb&&input.special_available&&!input.special_active&&
-                (economy.th14_bombs>0||(economy.th14_practice_tools&PrBombs));
+                economy.th14_bombs>0;
 #else
             const bool available=input.special_available&&!input.special_active&&economy.power_step&&economy.power/economy.power_step;
 #endif
             const u32 bomb_trigger=kPortTitle==14?input.movement.pressed:input.movement.held;
             if(available&&((bomb_trigger&2)
-#if PORT_TITLE == 14
-                ||(economy.th14_practice_tools&PrAutoBomb)
-#endif
             )){
                 if(start_special()){state.state_timer.set(60,&animations.rate);state.life_state=1;}
                 else if(last_error!=74)return false;
@@ -444,9 +437,6 @@ bool PlayerFrame::update(){
     return shots.update();
 }
 PlayerCollision PlayerFrame::collision()const noexcept {PlayerCollision p;p.position={motion.state.position.x,motion.state.position.y};p.minimum={state.hit.minimum.x,state.hit.minimum.y};p.maximum={state.hit.maximum.x,state.hit.maximum.y};p.radius=resource.header.hitbox;p.state=state.life_state;p.invincibility_frames=state.invincibility.current;
-#if PORT_TITLE == 14
-    if(economy.th14_practice_tools&PrInvincible)p.invincibility_frames=std::max(1,p.invincibility_frames);
-#endif
     p.flags=motion.state.flags;p.bomb_active=input.movement.bomb;
 #if PORT_TITLE == 14
     if(th14_scale.flags&0x10)p.radius=(th14_scale.factor*3.5999999046325684f)*p.radius;

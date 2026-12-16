@@ -148,20 +148,26 @@ EMSCRIPTEN_KEEPALIVE void sdl_keys_clear() {
 EMSCRIPTEN_KEEPALIVE void sdl_touch(unsigned type, int id, float x, float y) {
     if (app) app->touch_pointer(type, id, x, y);
 }
+EMSCRIPTEN_KEEPALIVE void th16_practice_config(int enabled, int locale) {
+#ifdef THPRAC_PORTABLE
+    THPrac::Sdl::enabled = enabled != 0;
+    THPrac::Sdl::locale = locale >= 0 && locale <= 2 ? locale : -1;
+#endif
+}
 EMSCRIPTEN_KEEPALIVE void th16_thprac_mouse(unsigned type, float x, float y) {
-#if TH_ENABLE_THPRAC
-    if (app) app->practice.point(type, x, y);
+#ifdef THPRAC_PORTABLE
+    if (app && THPrac::Sdl::enabled) THPrac::Sdl::pointer_position(type, x, y);
 #endif
 }
 EMSCRIPTEN_KEEPALIVE void th16_thprac_scroll(float amount) {
-#if TH_ENABLE_THPRAC
-    if (app) app->practice.scroll(amount);
+#ifdef THPRAC_PORTABLE
+    if (app && THPrac::Sdl::enabled) THPrac::Sdl::pointer_wheel(amount);
 #endif
 }
 
 EMSCRIPTEN_KEEPALIVE void sdl_touch_cancel() {
-#if TH_ENABLE_THPRAC
-    if (app) app->practice.cancel_pointer();
+#ifdef THPRAC_PORTABLE
+    if (app && THPrac::Sdl::enabled) THPrac::Sdl::reset_input();
 #endif
     if (app) app->touch_controls.cancel();
 }

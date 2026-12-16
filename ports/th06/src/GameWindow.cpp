@@ -6,9 +6,7 @@
 #include "EaglerOptions.hpp"
 #include "FileSystem.hpp"
 #include "GameErrorContext.hpp"
-#include "PracticeRuntime.hpp"
 #ifdef TH_ENABLE_THPRAC
-#include "PurpleRuntime.hpp"
 #endif
 #include "ScreenEffect.hpp"
 #include "SoundPlayer.hpp"
@@ -135,7 +133,7 @@ RenderResult GameWindow::Render()
     const f64 targetDt = baseTargetDt * Netplay::Th06LanStageProbe::SimulationIntervalScale();
 #else
 #ifdef TH_ENABLE_THPRAC
-    const f64 targetDt = PracticeRuntime::Purple::SimulationInterval();
+    const f64 targetDt = ThpracImGui::Interval();
 #else
     constexpr f64 targetDt = baseTargetDt;
 #endif
@@ -244,12 +242,6 @@ RenderResult GameWindow::Render()
         }
 #else
         res = g_Chain.RunCalcChain();
-#endif
-#ifdef TH_ENABLE_THPRAC
-        // Upstream th06_update is hooked at the RunCalcChain return boundary
-        // (0x41caac). Trainer GUI/hotkey producers must therefore run after
-        // this tick's game consumers, not before them.
-        PracticeRuntime::UpdateOverlay();
 #endif
 #ifdef TH_ENABLE_THCRAP
         g_AnmManager->QueueThcrapSnapshotIfRequested();
@@ -385,7 +377,7 @@ RenderResult GameWindow::Render()
 
     if (g_Supervisor.RedrawWholeFrame()
 #ifdef TH_ENABLE_THPRAC
-        || PracticeRuntime::Purple::BackgroundFix()
+        || ThpracImGui::RedrawWholeFrame()
 #endif
         )
     {
@@ -414,36 +406,20 @@ RenderResult GameWindow::Render()
     // reuse only that local rule here. It does not establish that either
     // title's complete Draw chain is pure; every Draw owner still needs audit.
     g_SuppressAnmAdvance = !updated;
-#ifdef TH_ENABLE_THPRAC
-    // GameGuiBegin(..., !THAdvOptWnd::IsOpen()): Advanced Options exclusively
-    // owns keyboard navigation while open, so background trainer windows do
-    // not receive D-pad input.
-    ThpracImGui::SetGameNavEnabled(!PracticeRuntime::AdvancedOptionsOpen());
-    ThpracImGui::SetGameInput(g_CurFrameInput, updated);
-    // Upstream thprac builds its ImGui frame from TH06's 60 Hz update hook
-    // and only renders the resulting draw data from the render hook.  Do not
-    // advance ImGui again on presentation-only frames (180 Hz on high-refresh
-    // displays), otherwise UI timing/navigation runs faster than the game.
-    if (updated)
-        ThpracImGui::BeginFrame(static_cast<f32>(targetDt));
-#endif
     g_Chain.RunDrawChain();
     g_SuppressAnmAdvance = false;
     g_AnmManager->SetCurrentTexture(0);
     g_AnmManager->SetCurrentSprite(nullptr);
     g_AnmManager->FlushVertexBuffer();
 #ifdef TH_ENABLE_THPRAC
-    PracticeRuntime::DrawOverlay();
-    if (ThpracImGui::IsFrameOpen())
-        ThpracImGui::EndFrame();
-    static_cast<GlesGraphics *>(g_GfxBackend)->RenderImGui(ThpracImGui::GetDrawData());
+    ThpracImGui::Render(g_CurFrameInput, updated, static_cast<f32>(targetDt));
 #endif
     g_GfxBackend->EndFrame();
 #ifdef TH_ENABLE_THPRAC
     // th06_render takes the snapshot after GameGuiRender, so the thprac UI is
     // part of the captured 640x480 backbuffer. Keep the same semantic point,
     // immediately before the portable buffer swap.
-    if (PracticeRuntime::ConsumeScreenshotRequest())
+    if (ThpracImGui::ConsumeScreenshot())
         SaveThpracSnapshot();
 #endif
     Present();

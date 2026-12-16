@@ -1,3 +1,4 @@
+import {practiceSources} from '../../../tools/build/thprac.mjs';
 import {printingRuntimeInputs, printRuntimeInputs, headerInputs, sdlRuntimeHeaders} from '../../../tools/build/runtime-inputs.mjs';
 // Frozen-source SDL3/Emscripten build for the TH11 portable runtime.
 // Mirrors th10/th20 portable/build.mjs: compile cpp/game + cpp/sdl + the shared
@@ -11,7 +12,7 @@ import {resolve,relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {webTouchBuild} from '../../../common/tools/web-touch.mjs';
-import {commonRoot,commonInclude,commonThpracHeaders} from './common-root.mjs';
+import {commonRoot,commonInclude} from './common-root.mjs';
 const diagnostics=process.env.TH11_DIAGNOSTICS==='1'||process.argv.includes('--diagnostics');
 const lab=process.env.TH11_PRESENTATION_LAB==='1'||process.argv.includes('--presentation-lab');
 const workspace=resolve(fileURLToPath(new URL('../',import.meta.url))),root=resolve(workspace,'web'),out=resolve(root,process.env.TH11_OUTPUT||(lab?'artifacts/presentation-lab':diagnostics?'artifacts/presentation-diagnostics':'artifacts/sdl3'));if(!printingRuntimeInputs)mkdirSync(out,{recursive:true});
@@ -23,17 +24,19 @@ const env={...process.env,EM_CONFIG:process.env.EM_CONFIG??resolve(sdk,'.emscrip
 const python=process.env.TH_PYTHON??'python';
 const run=args=>new Promise((done,reject)=>{const p=spawn(python,[emcc,...compilerArguments(args,{compiler:emcc,output:out})],{cwd:root,env,windowsHide:true,stdio:['ignore','pipe','pipe']});let log='';p.stdout.on('data',x=>{log+=x;process.stdout.write(x);});p.stderr.on('data',x=>{log+=x;process.stderr.write(x);});p.on('error',reject);p.on('exit',code=>code?reject(Error('emcc failed '+code+'\n'+log)):done());});
 const thprac=process.env.TH_ENABLE_THPRAC==='1'||process.argv.includes('--thprac');
+const practice=thprac?practiceSources({workspace,game:'th11',common:commonRoot}):null;
 const imgui=resolve(process.env.EAGLER_COMMON_ROOT??resolve(workspace,'../../common'),'third_party/imgui');
-const common=['-O2','-g0','-std=c++17','-ffp-contract=off','-fno-strict-aliasing','-fno-exceptions','-fno-rtti','-DTH_NATIVE_PLATFORM=1','-DTH_ENABLE_THCRAP=1','-DTH11_DEVELOPMENT_HARNESS=0','-DIMGUI_DISABLE_WIN32_FUNCTIONS','-I'+imgui,...(thprac?['-DTH_ENABLE_THPRAC=1']:[]),...(diagnostics?['-DTH11_PRESENTATION_DIAGNOSTICS=1']:[]),...(lab?['-DTH_PRESENTATION_AUDIT=1']:[]),'--use-port=sdl3','--use-port=sdl3_ttf'];
+const common=['-O2','-g0','-std=c++17','-ffp-contract=off','-fno-strict-aliasing','-fno-exceptions','-fno-rtti','-DTH_NATIVE_PLATFORM=1','-DTH_ENABLE_THCRAP=1','-DTH11_DEVELOPMENT_HARNESS=0','-DIMGUI_DISABLE_WIN32_FUNCTIONS','-I'+imgui,...(practice?[...practice.flags,'-std=c++20','-frtti','-fexceptions']:[]),...(diagnostics?['-DTH11_PRESENTATION_DIAGNOSTICS=1']:[]),...(lab?['-DTH_PRESENTATION_AUDIT=1']:[]),'--use-port=sdl3','--use-port=sdl3_ttf'];
 const touch=webTouchBuild(commonRoot,out);
 common.push('-I'+commonInclude,...touch.flags, '-DEAGLER_WEB_FINAL_OVERLAY=1');
 const files=dir=>readdirSync(resolve(root,dir),{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(dir+'/'+e.name):e.name.endsWith('.cpp')?[resolve(root,dir,e.name)]:[]);
 const source=[...touch.sources,...files('cpp/game'),...files('cpp/sdl'),resolve(workspace,'portable/sdl/Renderer.cpp')];
-source.push(...['imgui.cpp','imgui_draw.cpp','imgui_freetype.cpp','imgui_tables.cpp','imgui_widgets.cpp'].map(n=>resolve(imgui,n)));
+if(practice)source.push(...practice.sources.filter(file=>!source.includes(file)));
+else source.push(...['imgui.cpp','imgui_draw.cpp','imgui_freetype.cpp','imgui_tables.cpp','imgui_widgets.cpp'].map(n=>resolve(imgui,n)));
 const headers=sdlRuntimeHeaders(commonInclude,[...touch.inputs,
   ...headerInputs(resolve(root,'cpp'),imgui,resolve(workspace,'portable/sdl'),resolve(workspace,'portable/input')),
   resolve(commonInclude,'eagler/compiler/Intrinsics.hpp'),resolve(commonInclude,'eagler/io/SdlReadFile.hpp'),
-  ...commonThpracHeaders,resolve(commonInclude,'eagler/audio/SdlStreamLock.hpp'),resolve(commonInclude,'eagler/audio/LauncherVolume.hpp'),
+  ...(practice?.headers??[]),resolve(commonInclude,'eagler/audio/SdlStreamLock.hpp'),resolve(commonInclude,'eagler/audio/LauncherVolume.hpp'),
   resolve(commonInclude,'eagler/audio/DirectSoundGain.hpp'),
   resolve(commonInclude,'eagler/text/Cp932Table.hpp'),resolve(commonInclude,'eagler/text/RuntimeFontRaster.hpp'),
 ]);
@@ -43,10 +46,14 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 const headerHash=sha(headers.map(p=>p+sha(readFileSync(p))).join('\n'));
 const objects=resolve(out,'objects');if(!printingRuntimeInputs)mkdirSync(objects,{recursive:true});
 const settings=JSON.stringify([common,headerHash]);
-async function compile(file){const name=relative(workspace,file).replaceAll('\\','_').replaceAll('/','_').replaceAll(':','_').replaceAll('.','_'),object=resolve(objects,name+'.o'),key=sha(settings+sha(readFileSync(file)));if(existsSync(object)&&existsSync(object+'.key')&&readFileSync(object+'.key','utf8')===key)return object;await run([...common,...touch.compile(file),'-c',file,'-o',object]);writeFileSync(object+'.key',key);return object;}
+async function compile(original){
+ const file=bound.get(original)??original;
+ const extra=file===practice?.plugin?['-fno-access-control']:file!==original?['-I'+resolve(original,'..')]:[];
+ const name=relative(workspace,original).replaceAll('\\','_').replaceAll('/','_').replaceAll(':','_').replaceAll('.','_'),object=resolve(objects,name+'.o'),key=sha(settings+JSON.stringify(extra)+sha(readFileSync(file))+(file===original?"":sha(readFileSync(resolve(out,"bound/source_hooks.hpp")))));if(existsSync(object)&&existsSync(object+'.key')&&readFileSync(object+'.key','utf8')===key)return object;await run([...common,...touch.compile(file),...extra,'-c',file,'-o',object]);writeFileSync(object+'.key',key);return object;}
 console.log('Build th11 C++ / SDL3 / Emscripten');
 // Prepare SDK ports once, including when all game objects are already cached.
 await run([...common,'-x','c++','-fsyntax-only','-']);
+const bound=practice?await practice.bind({out,emcc,env,python,flags:common,run,originals:source}):new Map();
 const buildJobs=Math.max(1,Math.min(16,Number.parseInt(process.env.TH_BUILD_JOBS||'4',10)||4));
 const objectsBuilt=[];let cursor=0,done=0;await Promise.all(Array.from({length:buildJobs},async()=>{while(cursor<source.length){const i=cursor++;objectsBuilt[i]=await compile(source[i]);if(++done%40===0)console.log(done+'/'+source.length+' translation units');}}));
 const loader=resolve(out,'th11-sdl.mjs');

@@ -1,3 +1,4 @@
+import {practiceSources} from '../../../../tools/build/thprac.mjs';
 import {printingRuntimeInputs,printRuntimeInputs,headerInputs} from '../../../../tools/build/runtime-inputs.mjs';
 import {spawn} from 'node:child_process';
 import {readFileSync,readdirSync,mkdirSync,existsSync,writeFileSync,unlinkSync} from 'node:fs';
@@ -15,7 +16,7 @@ const release=process.argv.includes('--release');
 const thprac=process.argv.includes('--thprac');
 if(process.argv.includes('--multiplayer')||process.argv.includes('--room-benchmark'))
   throw Error('Build th17 multiplayer from ports/th17-mp');
-const imguiRoot=resolve(commonRoot,'third_party/imgui');
+const practice=thprac?practiceSources({workspace,game:'th17',common:commonRoot}):null;
 const target=JSON.parse(readFileSync(resolve(root,'target.json'),'utf8'));
 const out=resolve(root,process.env.TH17_OUTPUT||(release?'artifacts/sdl-release':'artifacts/sdl-application'));
 const objects=resolve(out,'objects');if(!printingRuntimeInputs)mkdirSync(objects,{recursive:true});
@@ -24,25 +25,26 @@ const env={...process.env,EM_CONFIG:resolve(sdk,'.emscripten'),EMSDK:sdk,EMCC_CO
 // the small animation/render interfaces without changing replay arithmetic.
 const optimize=process.env.TH17_OPTIMIZE!=='baseline';
 const common=['-I'+resolve(commonRoot,'include'),...(optimize?['-O3','-flto']:['-O2']),'-g0','-std=c++17','-ffp-contract=off','-fno-strict-aliasing','-fno-exceptions','-fno-rtti','-DTH_NATIVE_PLATFORM=1',`-DTH17_DEVELOPMENT_HARNESS=${release?0:1}`,'--use-port=sdl3','--use-port=sdl3_ttf'];
-if(thprac)common.push('-DTH_ENABLE_THPRAC=1','-DIMGUI_DISABLE_WIN32_FUNCTIONS','-I'+imguiRoot);
+if(practice)common.push(...practice.flags,'-std=c++20','-fexceptions','-frtti');
 // The full object list can exceed Windows' 32K process command limit after extraction.
 // Emscripten expands UTF-8 response files before parsing the same compiler flags.
 const run=args=>{
- const response=args.length>64?resolve(objects,'link.rsp.utf-8'):null;
+ const response=args.length>64?resolve(objects,sha(JSON.stringify(args))+'.rsp.utf-8'):null;
  if(response)writeFileSync(response,args.map(a=>JSON.stringify(a)).join('\n')+'\n');
  return new Promise((resolveRun,reject)=>{const p=spawn(process.env.TH_PYTHON||process.env.PYTHON||'python',[emcc,...(response?['@'+response]:args)],{cwd:root,env,windowsHide:true,stdio:['ignore','pipe','pipe']});let log='';for(const s of [p.stdout,p.stderr])s.on('data',b=>{log+=b;process.stdout.write(b);});p.on('error',reject);p.on('exit',code=>code?reject(Error('TH17 SDL build failed '+code+'\n'+log)):resolveRun());}).finally(()=>{if(response)unlinkSync(response);});
 };
 const files=dir=>readdirSync(resolve(root,dir),{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(dir+'/'+e.name):e.name.endsWith('.cpp')?[resolve(root,dir,e.name)]:[]);
-const source=[...files('cpp/game'),...files('cpp/sdl'),...(release?[]:[resolve(root,'tests/sdl/application-exports.cpp')]),resolve(workspace,'portable/sdl/Renderer.cpp'),...(thprac?['imgui','imgui_draw','imgui_widgets','imgui_tables','imgui_freetype'].map(name=>resolve(imguiRoot,name+'.cpp')):[])];
+const source=[...files('cpp/game'),...files('cpp/sdl'),...(release?[]:[resolve(root,'tests/sdl/application-exports.cpp')]),resolve(workspace,'portable/sdl/Renderer.cpp'),...(practice?.sources??[])];
 const headerFiles=dir=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?headerFiles(resolve(dir,e.name)):/\.(h|hpp|inc)$/.test(e.name)?[resolve(dir,e.name)]:[]);
-const headers=[...headerFiles(resolve(root,'cpp')),...headerFiles(resolve(workspace,'portable/sdl')),...headerFiles(resolve(workspace,'portable/input')),...headerInputs(resolve(commonRoot,'include/eagler/input'),resolve(commonRoot,'include/eagler/audio'),resolve(commonRoot,'browser'),resolve(commonRoot,'include/eagler/text'),resolve(commonRoot,'include/eagler/thprac')),...(thprac?headerFiles(imguiRoot):[])].sort();
+const headers=[...headerFiles(resolve(root,'cpp')),...headerFiles(resolve(workspace,'portable/sdl')),...headerFiles(resolve(workspace,'portable/input')),...headerInputs(resolve(commonRoot,'include/eagler/input'),resolve(commonRoot,'include/eagler/audio'),resolve(commonRoot,'browser'),resolve(commonRoot,'include/eagler/text')),...(practice?.headers??[])].sort();
 await printRuntimeInputs({workspace,root,sources:source,headers,flags:common});
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const headerHash=sha(headers.map(p=>p+sha(readFileSync(p))).join('\n'));
 const settings=JSON.stringify([common,headerHash]);
-async function compile(file){const name=relative(workspace,file).replaceAll('\\','_').replaceAll('/','_'),object=resolve(objects,name+'.o'),key=sha(settings+sha(readFileSync(file)));if(existsSync(object)&&existsSync(object+'.key')&&readFileSync(object+'.key','utf8')===key)return object;await run([...common,'-c',file,'-o',object]);writeFileSync(object+'.key',key);return object;}
-await run([...common,'-x','c++','-fsyntax-only','-']);
-const objectsBuilt=[];let cursor=0;await Promise.all(Array.from({length:4},async()=>{while(cursor<source.length){const i=cursor++;objectsBuilt[i]=await compile(source[i]);}}));
+async function compile(file){const name=relative(workspace,file).replaceAll('\\','_').replaceAll('/','_'),object=resolve(objects,name+'.o'),key=sha(settings+sha(readFileSync(file)));if(existsSync(object)&&existsSync(object+'.key')&&readFileSync(object+'.key','utf8')===key)return object;await run([...common,...(file===practice?.plugin?['-fno-access-control']:[]),'-c',file,'-o',object]);writeFileSync(object+'.key',key);return object;}
+const bound=practice?await practice.bind({out,emcc,env,python:env.TH_PYTHON||env.PYTHON||'python',flags:common,run,originals:source}):new Map();
+if(!practice)await run([...common,'-x','c++','-fsyntax-only','-']);
+const objectsBuilt=[];let cursor=0;await Promise.all(Array.from({length:4},async()=>{while(cursor<source.length){const i=cursor++;objectsBuilt[i]=await compile(bound.get(source[i])??source[i]);}}));
 const loader=resolve(out,release?'th17.mjs':'th17-application.mjs');
 const exports=['_malloc','_free'];
 await run([...common,...(!release&&process.argv.includes('--profile')?['--profiling-funcs']:[]),'--no-entry','-lexports.js','-sDEFAULT_TO_CXX=1','-sMODULARIZE=1','-sEXPORT_ES6=1','-sENVIRONMENT=web,worker','-sALLOW_MEMORY_GROWTH=1','-sSTACK_SIZE=1048576','-sINITIAL_MEMORY=134217728','-sMAXIMUM_MEMORY=1073741824','-sFILESYSTEM=1','-lidbfs.js','-sEXPORTED_RUNTIME_METHODS=FS,IDBFS,HEAPU8,HEAP32,HEAPU32','-sINVOKE_RUN=0','-sEXIT_RUNTIME=0','-sMIN_WEBGL_VERSION=2','-sMAX_WEBGL_VERSION=2','-sGL_SUPPORT_AUTOMATIC_ENABLE_EXTENSIONS=0','-sEXPORTED_FUNCTIONS='+exports.join(','),...objectsBuilt,'-o',loader]);

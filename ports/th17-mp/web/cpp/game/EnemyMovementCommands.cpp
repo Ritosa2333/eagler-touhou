@@ -1,6 +1,5 @@
 #include "EnemyMovementCommands.hpp"
 #include "AnmVisualState.hpp"
-#include "Practice.hpp"
 #include <cmath>
 namespace th17 {
 namespace {
@@ -73,10 +72,6 @@ int EnemyMovementCommands::execute(EclContext& context,u16 opcode){
         case 504:{
             const float x=arg(0),y=arg(1),width=arg(2),height=arg(3);if(!ok)return -2;
             enemy.flags|=0x20000;enemy.bound_center={x,y};enemy.bound_size={width,height};
-            if(const auto range=practice_boss_range(world.practice_tools)){
-                const float max_y=y+height*.5f,min_y=max_y-height*(1.f-float(range)/practice_boss_range_steps);
-                enemy.bound_center.y=(max_y+min_y)*.5f;enemy.bound_size.y=max_y-min_y;
-            }
             break;
         }
         case 505:enemy.flags&=~0x20000u;break;

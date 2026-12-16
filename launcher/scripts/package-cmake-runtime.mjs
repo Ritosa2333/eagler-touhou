@@ -1,3 +1,4 @@
+import {hasPracticeBindings} from '../lib/runtime-build-profiles.mjs';
 import {createHash} from 'node:crypto';
 import {readFile, writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
@@ -9,7 +10,7 @@ const commands = await readFile(resolve(root, 'compile_commands.json'), 'utf8');
 if (!commands.includes('TH_EXTERNAL_ASSETS')) throw Error('Original-file Runtime must be built without embedded DATA');
 const manifest = {game, protocol: 'eagler-touhou/1', features: {
   languages: commands.includes('-DTH_ENABLE_THCRAP'),
-  thprac: commands.includes('THPRAC_PORTABLE_ENABLED=1'),
+  thprac: hasPracticeBindings(game, commands),
   focusHitbox: game === 'th06',
 }};
 await writeFile(resolve(root, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');

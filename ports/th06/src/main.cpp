@@ -23,7 +23,6 @@
 #include "Localization.hpp"
 #include "MainMenu.hpp"
 #include "Player.hpp"
-#include "PracticeRuntime.hpp"
 #include "ReplayExtension.hpp"
 #include "ReplayManager.hpp"
 #include "ResultScreen.hpp"
@@ -101,21 +100,6 @@ static bool g_ThcrapResultShotTypeAudit = false;
 static bool g_ThcrapResultShotTypeAuditDispatched = false;
 static int g_ThcrapResultShotTypeAuditFrames = 0;
 #endif
-#endif
-#ifdef TH_ENABLE_THPRAC
-static bool g_OpenThpracMenuForVisualTest = false;
-static bool g_ThpracMenuVisualTestDispatched = false;
-static bool g_AutoStartThpracVisualTest = false;
-static int g_ThpracVisualTestFrames = 0;
-static bool g_AutoPauseThpracVisualTest = false;
-static bool g_ThpracPauseVisualTestDispatched = false;
-static bool g_ThpracReplaySelfTest = false;
-#ifdef TH_DEV_TOOLS
-static const char *g_ThpracReplayLoadSelfTestPath = nullptr;
-#endif
-static bool g_ThpracRestartSelfTest = false;
-static bool g_ThpracImGuiSelfTest = false;
-static bool g_ThpracInputSelfTest = false;
 #endif
 
 static void SuspendAudioForInactiveWindow()
@@ -338,26 +322,6 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
             g_ResultSpellAudit = true;
 #endif
 #endif
-#ifdef TH_ENABLE_THPRAC
-        else if (std::strcmp(argv[index], "--thprac-menu") == 0)
-            g_OpenThpracMenuForVisualTest = true;
-        else if (std::strcmp(argv[index], "--thprac-run") == 0)
-            g_OpenThpracMenuForVisualTest = g_AutoStartThpracVisualTest = true;
-        else if (std::strcmp(argv[index], "--thprac-pause") == 0)
-            g_OpenThpracMenuForVisualTest = g_AutoStartThpracVisualTest = g_AutoPauseThpracVisualTest = true;
-        else if (std::strcmp(argv[index], "--thprac-replay-selftest") == 0)
-            g_ThpracReplaySelfTest = true;
-#ifdef TH_DEV_TOOLS
-        else if (std::strcmp(argv[index], "--thprac-replay-load-selftest") == 0 && index + 1 < argc)
-            g_ThpracReplayLoadSelfTestPath = argv[++index];
-#endif
-        else if (std::strcmp(argv[index], "--thprac-restart-selftest") == 0)
-            g_ThpracRestartSelfTest = true;
-        else if (std::strcmp(argv[index], "--thprac-imgui-selftest") == 0)
-            g_ThpracImGuiSelfTest = true;
-        else if (std::strcmp(argv[index], "--thprac-input-selftest") == 0)
-            g_ThpracInputSelfTest = true;
-#endif
 #ifdef __EMSCRIPTEN__
     g_OpenMusicRoomForVisualTest = EM_ASM_INT({ return Module.eaglerOptions?.debugHarness === 'music-room'; }) != 0;
 #ifdef TH_ENABLE_NETPLAY
@@ -389,9 +353,6 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
 #if defined(TH_DEV_TOOLS) && defined(TH_ENABLE_THCRAP)
     g_ThcrapFontMetricsSelfTest = EM_ASM_INT({ return Module.eaglerOptions?.debugHarness === 'font-metrics'; }) != 0;
     g_ThcrapAsciiSelfTest = EM_ASM_INT({ return Module.eaglerOptions?.debugHarness === 'ascii'; }) != 0;
-#endif
-#ifdef TH_ENABLE_THPRAC
-    g_OpenThpracMenuForVisualTest = EM_ASM_INT({ return Module.eaglerOptions?.debugHarness === 'thprac-menu'; }) != 0;
 #endif
 #endif
 
@@ -536,56 +497,6 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "th06: configuration initialization failed");
         return SDL_APP_FAILURE;
     }
-#ifdef TH_ENABLE_THPRAC
-#ifdef TH_DEV_TOOLS
-    if (g_ThpracReplayLoadSelfTestPath != nullptr)
-    {
-        ReplayHeader *replay = reinterpret_cast<ReplayHeader *>(FileSystem::OpenPath(g_ThpracReplayLoadSelfTestPath, 1));
-        const i32 replaySize = g_LastFileSize;
-        const bool replayValid = replay != nullptr &&
-            ReplayManager::ValidateReplayData(replay, replaySize) == ZUN_SUCCESS;
-        std::free(replay);
-        const bool loaded = PracticeRuntime::LoadReplayMetadata(g_ThpracReplayLoadSelfTestPath);
-        const PracticeRuntime::Config &config = PracticeRuntime::GetConfig();
-        const bool passed = replayValid && loaded && config.active && config.mode != 0;
-        SDL_Log("th06 thprac upstream replay load self-test: %s path=%s replay=%s mode=%d stage=%d section=%d",
-                passed ? "PASS" : "FAIL", g_ThpracReplayLoadSelfTestPath,
-                replayValid ? "VALID" : "INVALID",
-                config.mode, config.stage, config.section);
-        return passed ? SDL_APP_SUCCESS : SDL_APP_FAILURE;
-    }
-#endif
-    if (g_ThpracReplaySelfTest)
-    {
-        const bool passed = PracticeRuntime::DebugReplayMetadataRoundTrip("thprac-replay-selftest.rpy");
-        SDL_Log("th06 thprac replay metadata round-trip: %s", passed ? "PASS" : "FAIL");
-        return passed ? SDL_APP_SUCCESS : SDL_APP_FAILURE;
-    }
-    if (g_ThpracRestartSelfTest)
-    {
-        const bool passed = PracticeRuntime::DebugRestartPreservesConfig();
-        SDL_Log("th06 thprac restart parameter preservation: %s", passed ? "PASS" : "FAIL");
-        return passed ? SDL_APP_SUCCESS : SDL_APP_FAILURE;
-    }
-    if (g_ThpracImGuiSelfTest)
-    {
-        const bool lifecyclePassed = ThpracImGui::DebugLifecycleSelfTest();
-        const bool resultRoutingPassed = ResultScreen::DebugThpracResultRoutingSelfTest();
-        SDL_Log("th06 thprac Result routing self-test: %s", resultRoutingPassed ? "PASS" : "FAIL");
-        const bool sectionPassed = PracticeRuntime::DebugSectionCatalogSelfTest() && resultRoutingPassed;
-        const bool passed = lifecyclePassed && sectionPassed;
-        SDL_Log("th06 thprac ImGui/font + section-catalog self-test: lifecycle=%s sections=%s overall=%s",
-                lifecyclePassed ? "PASS" : "FAIL", sectionPassed ? "PASS" : "FAIL",
-                passed ? "PASS" : "FAIL");
-        return passed ? SDL_APP_SUCCESS : SDL_APP_FAILURE;
-    }
-    if (g_ThpracInputSelfTest)
-    {
-        const bool passed = ThpracImGui::DebugInputSamplingSelfTest();
-        SDL_Log("th06 thprac Gen1 input sampling self-test: %s", passed ? "PASS" : "FAIL");
-        return passed ? SDL_APP_SUCCESS : SDL_APP_FAILURE;
-    }
-#endif
 
     GameWindow::CreateGameWindow();
     if (!g_GameWindow.window || !g_GfxBackend)
@@ -795,40 +706,6 @@ SDL_AppResult SDL_AppIterate(void *appstate)
             g_Gui.DebugStartStage1BossDialogue();
             g_Stage1DialogueVisualTestDispatched = true;
         }
-    }
-#endif
-#ifdef TH_ENABLE_THPRAC
-    if (g_OpenThpracMenuForVisualTest && !g_ThpracMenuVisualTestDispatched &&
-        g_MainMenu.chainCalc != nullptr)
-    {
-        // Desktop-only UI harness: provide the same character data that the
-        // vanilla Practice flow has already committed before stage selection.
-        g_GameManager.difficulty = NORMAL;
-        g_GameManager.character = 0;
-        g_GameManager.shotType = 0;
-        g_GameManager.isInPracticeMode = 1;
-        g_MainMenu.gameState = STATE_PRACTICE_LVL_SELECT;
-        g_MainMenu.stateTimer = 0;
-        g_ThpracMenuVisualTestDispatched = true;
-    }
-    if (g_AutoStartThpracVisualTest && g_ThpracMenuVisualTestDispatched &&
-        ++g_ThpracVisualTestFrames == 1)
-    {
-#ifdef TH_DEV_TOOLS
-        // Explicit developer harness only. The real desktop entry remains
-        // vanilla Practice -> character/shot -> stage-selection position.
-        PracticeRuntime::DebugLoadSessionFile("thprac-session.json");
-#endif
-    }
-    if (g_AutoStartThpracVisualTest && g_ThpracMenuVisualTestDispatched &&
-        g_ThpracVisualTestFrames == 30)
-        PracticeRuntime::DebugAcceptPracticeMenu();
-    if (g_AutoPauseThpracVisualTest && !g_ThpracPauseVisualTestDispatched &&
-        PracticeRuntime::Active() && g_Supervisor.curState == SUPERVISOR_STATE_GAMEMANAGER &&
-        g_ThpracVisualTestFrames > 180)
-    {
-        g_GameManager.isInGameMenu = 1;
-        g_ThpracPauseVisualTestDispatched = true;
     }
 #endif
     if (g_ToggleFullscreenRequested)

@@ -1,13 +1,11 @@
 // Portable TH12 practice owner and fixed Wasm ABI. No host-side game warping.
-import {sections, chapterCounts, source} from './sections.mjs';
-export {sections, chapterCounts, source};
 export const DEFAULT_PARAMS=Object.freeze({mode:1,stage:0,section:0,phase:0,dlg:false,score:0,
   life:9,life_fragment:0,bomb:9,bomb_fragment:0,power:400,value:10000,graze:0,ufo_side:0,
   ventra_1:0,ventra_2:0,ventra_3:0});
 export const TOOL=Object.freeze({invulnerable:1,infiniteLives:2,infiniteBombs:4,infinitePower:8,
   timeLock:16,autoBomb:32,everlastingBgm:64,allClearBonus:128,enemyInvulnerable:256});
 export const PRACTICE_SCHEMA='eagler-touhou/th12-practice/1';
-const bounds={mode:[0,1],stage:[0,6],phase:[0,4],score:[0,9999999990],life:[0,9],life_fragment:[0,3],
+const bounds={mode:[0,1],stage:[0,6],phase:[0,6],score:[0,9999999990],life:[0,9],life_fragment:[0,3],
   bomb:[0,9],bomb_fragment:[0,2],power:[0,400],value:[0,999990],graze:[0,999999],ufo_side:[0,1],
   ventra_1:[0,3],ventra_2:[0,3],ventra_3:[0,3]};
 const integer=(value,min,max)=>Number.isSafeInteger(value)&&value>=min&&value<=max;
@@ -17,25 +15,21 @@ export function validateParams(input,difficulty=null) {
   if(params.score%10||params.value%10||typeof params.dlg!=='boolean')throw Error('TH12 得分/最大得点须为10的倍数');
   if(!integer(params.section,0,19999))throw Error('TH12 分段编号无效');
   if(!params.ventra_1&&(params.ventra_2||params.ventra_3)||!params.ventra_2&&params.ventra_3)throw Error('请从第一个飞碟槽开始设置');
-  if(!params.mode)return params;
-  if(params.section>=10000){
-    const stage=Math.floor((params.section-10000)/100),chapter=(params.section-10000)%100;
-    if(stage!==params.stage+1||chapter<1||chapter>chapterCounts[params.stage].reduce((a,b)=>a+b)||params.phase)throw Error('道中章节与当前关卡不符');
-  }else if(params.section){
-    const section=sections.find(section=>section.id===params.section);
-    if(!section||section.stage!==params.stage+1||params.phase>=section.phaseCount||difficulty!==null&&!section.names[difficulty]?.some(Boolean))throw Error('当前难度没有此分段或阶段');
-    if(params.dlg&&!section.dialogue)throw Error('此分段没有可选对话');
-  }else if(params.phase)throw Error('整关练习没有符卡阶段');
+  if(!integer(params.sp_phase??0,0,3))throw Error('Invalid spell phase');
+  for(let i=1;i<=4;++i) {
+    const bits=params['phase'+i+'Bits']??0;
+    if(!integer(bits,-2147483648,2147483647)||!(Math.abs(new Float32Array(Int32Array.of(bits).buffer)[0])<=Math.fround(Math.PI)))
+      throw Error('Invalid TH12 angle');
+  }
   return params;
 }
 export function parameterWords(input,{replay=false,difficulty=null}={}){
   const p=validateParams(input,difficulty),score=BigInt(p.score);
   return Int32Array.of(1,p.mode,p.stage,p.section,p.phase,p.dlg?1:0,Number(score&0xffffffffn),Number(score>>32n),
-    p.life,p.life_fragment,p.bomb,p.bomb_fragment,p.power,p.value,p.graze,p.ufo_side,p.ventra_1,p.ventra_2,p.ventra_3,replay?1:0);
+    p.life,p.life_fragment,p.bomb,p.bomb_fragment,p.power,p.value,p.graze,p.ufo_side,p.ventra_1,p.ventra_2,p.ventra_3,replay?1:0,p.sp_phase??0,p.phase1Bits??0,p.phase2Bits??0,p.phase3Bits??0,p.phase4Bits??0);
 }
 export function createPracticeMetadata(input,{assisted=false}={}){
-  return {schema:PRACTICE_SCHEMA,game:'th12',params:validateParams(input),assisted:!!assisted,
-    source:{referenceSha256:source.referenceSha256,definitionsRevision:source.revision}};
+  return {schema:PRACTICE_SCHEMA,game:'th12',params:validateParams(input),assisted:!!assisted};
 }
 export function readPracticeMetadata(metadata){
   if(!metadata)return null;

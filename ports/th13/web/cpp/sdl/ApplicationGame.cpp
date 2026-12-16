@@ -32,7 +32,7 @@ EM_JS(bool, th13_download_recorded_replay, (const unsigned char* bytes, int size
 namespace th13::sdl {
 
 bool ApplicationState::record_spell_event(const SpellEvent& event) {
-    if (replay_active || active_practice.applied || !event.emitted()) return true;
+    if (replay_active || !event.emitted()) return true;
     const bool practice = (progress.run_mode_flags & 0x30u) == 0x20u;
     bool changed = false;
     if (event.kind == SpellEventKind::Begin)
@@ -207,7 +207,7 @@ bool ApplicationState::request_pause() {
 bool ApplicationState::request_game_over() { return game_over(); }
 
 bool ApplicationState::request_player_game_over() {
-    return replay_active || active_practice.applied ? request_practice_end() : request_game_over();
+    return replay_active ? request_practice_end() : request_game_over();
 }
 
 bool ApplicationState::hud_sound(i32 id) { return sound(id); }

@@ -7,16 +7,12 @@
 #include "GameManager.hpp"
 #include "Gui.hpp"
 #include "Player.hpp"
-#include "PracticeRuntime.hpp"
-#ifdef TH_ENABLE_THPRAC
-#include "PurpleRuntime.hpp"
-#endif
 #include "Rng.hpp"
 #include "utils.hpp"
 
 namespace EnemyEclInstr
 {
-#define RAGE_TIME_THRESHOLD 7200
+constexpr i32 RAGE_TIME_THRESHOLD = 7200;
 
 struct PatchouliShottypeVars
 {
@@ -253,7 +249,7 @@ i32 *GetVar(Enemy *enemy, EclVarId *eclVarId, EclValueType *valueType)
         return &enemy->life;
 
     case ECL_VAR_PLAYER_SHOT:
-        g_PlayerShot = PracticeRuntime::EffectivePlayerShot(g_GameManager.CharacterShotType());
+        g_PlayerShot = g_GameManager.CharacterShotType();
         if (valueType != NULL)
             *valueType = ECL_VALUE_TYPE_INT;
         return &g_PlayerShot;
@@ -571,7 +567,7 @@ void ExInsShootStarPattern(Enemy *enemy, EclRawInstr *instr)
 
 void ExInsPatchouliShottypeSetVars(Enemy *enemy, EclRawInstr *instr)
 {
-    const i32 shot = PracticeRuntime::EffectivePlayerShot(g_GameManager.CharacterShotType());
+    const i32 shot = g_GameManager.CharacterShotType();
     const i32 character = shot / 2;
     const i32 shotType = shot % 2;
     enemy->currentContext.var1 = g_PatchouliShottypeVars[character].shotVars[shotType].var1;
@@ -977,15 +973,12 @@ void ExInsStage6Func9(Enemy *enemy, EclRawInstr *instr)
     Bullet *currentBullet;
     f32 distance;
     i32 i;
-    f32 randomAngleModifier;
 
     currentBullet = g_BulletManager.bullets;
     EnemyBulletShooter unusedBulletProps;
 
-    randomAngleModifier = g_Rng.GetRandomF32InRange(ZUN_PI * 2) - ZUN_PI;
-#ifdef TH_ENABLE_THPRAC
-    randomAngleModifier=PracticeRuntime::Purple::AdjustWallAngle(enemy,randomAngleModifier);
-#endif
+    constexpr f32 pi = ZUN_PI;
+    const f32 randomAngleModifier = g_Rng.GetRandomF32InRange(pi * 2) - pi;
     g_EffectManager.SpawnParticles(PARTICLE_EFFECT_UNK_12, &enemy->position, 1, COLOR_WHITE);
 
     for (i = 0; i < ARRAY_SIZE_SIGNED(g_BulletManager.bullets); i++, currentBullet++)
@@ -1022,6 +1015,12 @@ void ExInsStage6Func9(Enemy *enemy, EclRawInstr *instr)
     }
 }
 
+float Stage6AccelerationAngle([[maybe_unused]] float x, [[maybe_unused]] float y)
+{
+    constexpr f32 pi = ZUN_PI;
+    return g_Rng.GetRandomF32InRange(pi * 2) - pi;
+}
+
 void ExInsStage6Func11(Enemy *enemy, EclRawInstr *instr)
 {
     Bullet *currentBullet;
@@ -1053,10 +1052,7 @@ void ExInsStage6Func11(Enemy *enemy, EclRawInstr *instr)
             currentBullet->timer.InitializeForPopup();
             currentBullet->ex5Int0 = 120;
 
-            float angle=g_Rng.GetRandomF32InRange(ZUN_PI * 2) - ZUN_PI;
-#ifdef TH_ENABLE_THPRAC
-            angle=PracticeRuntime::Purple::AdjustWallSnipe(currentBullet->pos.x,currentBullet->pos.y,angle);
-#endif
+            const float angle = Stage6AccelerationAngle(currentBullet->pos.x, currentBullet->pos.y);
             sincosmul(&currentBullet->ex4Acceleration, angle, 0.01f);
         }
     }
@@ -1238,7 +1234,8 @@ void ExInsFlandreFinalContextUpdate(Enemy *enemy, EclRawInstr *instr)
     i32 remainingLife;
 
     remainingLife = enemy->life;
-    if (PracticeRuntime::ForceFlandreFinalRage() || enemy->bossTimer >= RAGE_TIME_THRESHOLD)
+    const bool enraged = enemy->bossTimer >= RAGE_TIME_THRESHOLD;
+    if (enraged)
     {
         remainingLife = 0;
     }

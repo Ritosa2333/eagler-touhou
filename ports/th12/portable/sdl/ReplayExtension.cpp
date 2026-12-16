@@ -10,14 +10,14 @@ constexpr size_t MaxTrailer=16*1024*1024;
 u32 crc32(const u8* data,size_t size){u32 crc=0xffffffff;for(size_t i=0;i<size;++i){crc^=data[i];for(int b=0;b<8;++b)crc=(crc>>1)^((crc&1)?0xedb88320:0);}return crc^0xffffffff;}
 u32 word(const u8* p){u32 value;std::memcpy(&value,p,4);return value;}
 void require(bool condition){if(!condition)ReplayJson::bad();}
-const char* names[18]{"mode","stage","section","phase","dlg","score","life","life_fragment","bomb","bomb_fragment","power","value","graze","ufo_side","ventra_1","ventra_2","ventra_3",nullptr};
-std::array<i32,20> params(ReplayJson& json){
-    std::array<i32,20> p{1,1,0,0,0,0,0,0,9,0,9,0,400,10000,0,0,0,0,0,1};
-    const int indices[]{1,2,3,4,5,6,8,9,10,11,12,13,14,15,16,17,18};
-    const i64 maximum[]{1,6,19999,4,1,9999999990LL,9,3,9,2,400,999990,999999,1,3,3,3};
+const char* names[]{"mode","stage","section","phase","dlg","score","life","life_fragment","bomb","bomb_fragment","power","value","graze","ufo_side","ventra_1","ventra_2","ventra_3","sp_phase","phase1Bits","phase2Bits","phase3Bits","phase4Bits",nullptr};
+std::array<i32,25> params(ReplayJson& json){
+    std::array<i32,25> p{1,1,0,0,0,0,0,0,9,0,9,0,400,10000,0,0,0,0,0,1};
+    const int indices[]{1,2,3,4,5,6,8,9,10,11,12,13,14,15,16,17,18,20,21,22,23,24};
+    const i64 maximum[]{1,6,19999,6,1,9999999990LL,9,3,9,2,400,999990,999999,1,3,3,3,3,INT32_MAX,INT32_MAX,INT32_MAX,INT32_MAX};
     json.object([&](const std::string& key){
         int i=0;while(names[i]&&key!=names[i])++i;if(!names[i]){json.skip();return;}
-        const i64 v=i==4?i64(json.boolean()):json.integer(0,maximum[i]);p[size_t(indices[i])]=i32(u32(v));if(i==5)p[7]=i32(u64(v)>>32);
+        const i64 v=i==4?i64(json.boolean()):json.integer(i>=18?INT32_MIN:0,maximum[i]);p[size_t(indices[i])]=i32(u32(v));if(i==5)p[7]=i32(u64(v)>>32);
     });
     const u64 score=u32(p[6])|(u64(u32(p[7]))<<32);
     require(score%10==0&&p[13]%10==0&&(!(!p[16]&&(p[17]||p[18])))&&(!(!p[17]&&p[18])));
@@ -112,10 +112,10 @@ bool read_replay_extension(const std::vector<u8>& file,size_t at,const std::map<
 void append_replay_extension(std::vector<u8>& file,const ReplayExtension& e){
     bool motion=false;for(const auto& [stage,rows]:e.motion)motion|=!rows.empty();bool tools=false;for(const auto& [stage,rows]:e.tools)tools|=!rows.empty();if(!motion&&!e.practice&&e.damage.empty()&&!tools)return;
     std::ostringstream out;out<<"{\"schema\":\"th12-web-motion/"<<(tools?2:1)<<"\",\"coordinateScale\":128,\"unlimited\":"<<(e.unlimited?"true":"false")<<",\"practice\":";
-    if(e.practice){const auto& p=*e.practice;const int indices[]{1,2,3,4,5,6,8,9,10,11,12,13,14,15,16,17,18};
+    if(e.practice){const auto& p=*e.practice;const int indices[]{1,2,3,4,5,6,8,9,10,11,12,13,14,15,16,17,18,20,21,22,23,24};
         out<<"{\"schema\":\"eagler-touhou/th12-practice/1\",\"game\":\"th12\",\"assisted\":"<<(e.assisted?"true":"false")<<",\"params\":{";
         for(int i=0;names[i];++i){if(i)out<<',';out<<'"'<<names[i]<<"\":";if(i==4)out<<(p[5]?"true":"false");else if(i==5)out<<(u32(p[6])|(u64(u32(p[7]))<<32));else out<<p[size_t(indices[i])];}
-        out<<"},\"source\":{\"referenceSha256\":\"95be43b0efd25d73931e1e71de624a5097f7c576f2f7ccd64ed94cdf59a8ee6b\",\"definitionsRevision\":\"72f20e99dbf5b74319db7aaec25202d23d584486\"}}";
+        out<<"}}";
     }else out<<"null";
     out<<",\"damage\":";if(e.damage.empty())out<<"null";else{
         out<<"{\"schema\":\"eagler-touhou/th12-damage-sources/1\",\"layout\":\"th12-portable-damage-source/1\",\"character\":0,\"shot\":0,\"stages\":[";bool comma=false;

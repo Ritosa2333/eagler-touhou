@@ -3,7 +3,6 @@
 #include "SpectatorStageSchema.hpp"
 #include "../game/GameState.hpp"
 #include "../game/StageFlow.hpp"
-#include "../game/Practice.hpp"
 #include <chrono>
 #include <ctime>
 namespace th12::multiplayer {
@@ -20,7 +19,6 @@ bool Session::start(){
   const auto& s=network.Setup(); Options o;o.count=s.player_count;o.local=s.local_player;o.seed=s.seed;
   o.stage=s.initial_stage();o.difficulty=int(s.difficulty);o.challenge=s.challenge;o.keepBulletsOnMiss=s.keep_bullets_on_miss;
   for(unsigned p=0;p<3;++p)o.selections[p]=int(s.selections[p]);
-  practice::setEnabled(false);
   if(!begin(o))return fail("TH12 room resources do not match the starting stage");
   started_=true;return true;
 }

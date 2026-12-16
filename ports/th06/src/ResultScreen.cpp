@@ -9,7 +9,6 @@
 #include "GameManager.hpp"
 #include "Localization.hpp"
 #include "Player.hpp"
-#include "PracticeRuntime.hpp"
 #include "ReplayExtension.hpp"
 #include "ReplayManager.hpp"
 #include "Rng.hpp"
@@ -113,27 +112,6 @@ bool ShouldSkipPersistentResultWrite()
 }
 } // namespace
 
-static ResultScreenState ResolveFromGameResultState(bool directReplaySave, bool isInPracticeMode,
-                                                    bool thpracActive, bool isInReplay)
-{
-    (void)isInPracticeMode;
-    (void)thpracActive;
-    (void)isInReplay;
-    // Replay playback is diverted back to the Replay menu by the StageMenu
-    // boundary before this patched ResultScreen path is entered. Keep this
-    // helper faithful to thprac's ResultScreen patches instead of adding a
-    // second Replay owner here.
-    if (directReplaySave)
-        return RESULT_SCREEN_STATE_SAVE_REPLAY_QUESTION;
-    // th06_preplay_1 permanently changes the vanilla Practice branch's
-    // immediate state from EXIT (0x11) to WRITING_HIGHSCORE_NAME (0x09).
-    // The non-Practice branch already used 0x09, so after the patch every
-    // natural Practice enters replay-save result flow through the same normal
-    // result-state chain instead of taking the vanilla Practice exit.
-    // normal from-game ResultScreen starts there. This is not mode-gated.
-    return RESULT_SCREEN_STATE_WRITING_HIGHSCORE_NAME;
-}
-
 #ifdef TH_DEV_TOOLS
 static bool g_DebugStatsAuditRequested = false;
 static bool g_DebugShotTypeAuditRequested = false;
@@ -225,16 +203,6 @@ void ResultScreen::DebugCloseStatsAudit()
 
 #endif
 
-bool ResultScreen::DebugThpracResultRoutingSelfTest()
-{
-    return ResolveFromGameResultState(true, true, true, false) == RESULT_SCREEN_STATE_SAVE_REPLAY_QUESTION &&
-           ResolveFromGameResultState(true, true, true, true) == RESULT_SCREEN_STATE_SAVE_REPLAY_QUESTION &&
-           ResolveFromGameResultState(false, true, true, false) == RESULT_SCREEN_STATE_WRITING_HIGHSCORE_NAME &&
-           ResolveFromGameResultState(false, true, false, false) == RESULT_SCREEN_STATE_WRITING_HIGHSCORE_NAME &&
-           ResolveFromGameResultState(false, true, true, true) == RESULT_SCREEN_STATE_WRITING_HIGHSCORE_NAME &&
-           ResolveFromGameResultState(false, false, false, true) == RESULT_SCREEN_STATE_WRITING_HIGHSCORE_NAME &&
-           ResolveFromGameResultState(false, false, false, false) == RESULT_SCREEN_STATE_WRITING_HIGHSCORE_NAME;
-}
 
 ScoreDat *ResultScreen::OpenScore(const char *path)
 {
@@ -1568,10 +1536,9 @@ ZunResult ResultScreen::RegisterChain(i32 unk)
 
     if (unk != 0)
     {
-        const bool directReplaySave = PracticeRuntime::ConsumeResultReplaySaveRequest();
-        resultScreen->resultScreenState = ResolveFromGameResultState(
-            directReplaySave, g_GameManager.isInPracticeMode != 0,
-            PracticeRuntime::Active(), g_GameManager.isInReplay != 0);
+        const bool directReplaySave = false;
+        resultScreen->resultScreenState = directReplaySave ? RESULT_SCREEN_STATE_SAVE_REPLAY_QUESTION :
+                                                          RESULT_SCREEN_STATE_WRITING_HIGHSCORE_NAME;
 
 #if defined(__EMSCRIPTEN__) && defined(TH_ENABLE_MULTIPLAYER_GAMEPLAY)
         if (MultiplayerGameplay::IsMultiplayer())
@@ -1589,30 +1556,7 @@ ZunResult ResultScreen::RegisterChain(i32 unk)
 
         if (directReplaySave)
         {
-            // Upstream th06_result_screen_create is enabled only by the
-            // advanced-practice Pause->Exit path and disables itself after one
-            // invocation.  This must still run before the vanilla Practice
-            // flag check because Extra clears that flag.
             std::memset(resultScreen->replayName, ' ', sizeof(resultScreen->replayName));
-#ifdef TH_DEV_TOOLS
-            SDL_Log("TH06 thprac result: save replay question");
-#endif
-        }
-        else if (resultScreen->resultScreenState == RESULT_SCREEN_STATE_WRITING_HIGHSCORE_NAME &&
-                 g_GameManager.isInPracticeMode)
-        {
-            // thprac v2.3.0.3's th06_preplay_1 is a permanent one-byte patch
-            // at the vanilla Practice branch of ResultScreen::RegisterChain:
-            // it changes the initial state from EXIT (0x11) to
-            // WRITING_HIGHSCORE_NAME (0x09).  That normal result flow then
-            // reaches Stats -> SAVE_REPLAY_QUESTION, allowing a naturally
-            // finished/missed Practice run to be saved as a replay.  This is
-            // separate from the one-shot Pause->Exit hook above, which jumps
-            // directly to SAVE_REPLAY_QUESTION (and is also needed for Extra,
-            // where thprac deliberately clears isInPracticeMode).
-#ifdef TH_DEV_TOOLS
-            SDL_Log("TH06 thprac result: natural Practice enters replay-save result flow");
-#endif
         }
     }
 

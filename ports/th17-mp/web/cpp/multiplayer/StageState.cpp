@@ -20,7 +20,7 @@ void StageGameplay::save_rollback(multiplayer::FrameImage& image){
 }
 
 void RunInput::save_rollback(multiplayer::FrameImage& image){
-    image.save(snapshot,active,entered,physical,practice_tools,fps,touch,pending_spirit,
-        input,auto_focus,recorded_fps,lock_frames,error);
+    image.save(snapshot,active,entered,physical,fps,touch,
+        input,auto_focus,recorded_fps,error);
 }
 }

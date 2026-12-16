@@ -1,5 +1,28 @@
 #pragma once
-// Actual Web ABI for the owned TH128 practice consumers; source semantics in Thprac128Chapter/Section.
+#include "game/StageWorld.hpp"
+
+namespace THPrac::TH128 {
+    struct ThpracInitial {
+        std::int64_t score=0;
+        int motivation=100000,perfect_freeze=30000,ice_power=10000,ice_area=3000;
+    };
+    struct ThpracChapter {
+        unsigned stageId=0,chapter=0;
+        int difficulty=0;
+        bool nonNormal=true;
+        ThpracInitial initial{};
+        unsigned section=0,phase=0;
+        bool dialogue=false;
+    };
+
+    std::optional<ThpracChapter> selection(const th128::StageWorld& world);
+    bool prepare(th128::StageWorld& world, ThpracChapter selected, std::string& error);
+    bool bindTerminal(th128::StageWorld& world, std::function<bool(std::string&)> validator, std::string& error);
+    void resetSession();
+    unsigned tools();
+    bool applyTools(th128::StageWorld& world, unsigned mask, std::string& error);
+}
+// Actual Web ABI for the owned TH128 practice consumers; gameplay is bound in thprac_th128.cpp.
 // Payload: 11 signed little-endian 32-bit words. Display score is passed as bounded scoreRaw.
 #define TH128_THPRAC_WEB_ABI 1
 extern "C" {

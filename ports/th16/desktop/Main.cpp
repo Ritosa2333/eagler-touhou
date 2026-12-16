@@ -2,7 +2,7 @@
 //
 // 职责与生命周期：SDL_RunApp 起一个进程级 Application；事件泵、节拍、帧时 CSV 与退出码都在这里，
 // Application 在 SDL_Quit 之前销毁（音频设备线程先于 SDL 关停）。
-//   th16 [--data-dir DIR] [--save-dir DIR] [--font TTC] [--font-map FILE] [--music-dir DIR] [--render-scale 1|2]
+//   th16 [--thprac|--no-thprac] [--thprac-locale chs|en|ja] [--data-dir DIR] [--save-dir DIR] [--font TTC] [--font-map FILE] [--music-dir DIR] [--render-scale 1|2]
 //        [--replay FILE [--uncapped] [--frame-times CSV]]
 // 原版函数锚点：节拍对应 0x45a8a0 主循环的 QueryPerformanceCounter 步进；--replay 走 0x448c10 → 0x447760(1) → 0x42cb60。
 // 与相邻模块的关系：路径取自 sdl/RuntimePaths.hpp；回放观测取自 GameSession::ReplayStatus（输入读完即完成，
@@ -51,6 +51,19 @@ bool parse(Options& result, int argc, char** argv) {
     }
     for (int i = 1; i < argc; ++i) {
         const std::string_view option(argv[i]);
+#ifdef THPRAC_PORTABLE
+        if (option == "--thprac" || option == "--no-thprac") {
+            THPrac::Sdl::enabled = option == "--thprac";
+            continue;
+        }
+        if (option == "--thprac-locale") {
+            if (++i >= argc) return false;
+            const std::string_view language = argv[i];
+            THPrac::Sdl::locale = language == "chs" ? 0 : language == "en" ? 1 : language == "ja" ? 2 : -1;
+            if (THPrac::Sdl::locale < 0) return false;
+            continue;
+        }
+#endif
         if (option == "--uncapped") {
             result.uncapped = true;
             continue;
@@ -153,7 +166,6 @@ int run(const Options& options) {
     std::printf("graphics: %s | %s\n", glGetString(GL_VERSION), glGetString(GL_RENDERER));
 
     const auto start = SDL_GetTicksNS();
-    constexpr std::uint64_t interval = 1000000000 / 60;
     auto next = start;
     bool ok = true, completed = false, quitting = false;
     unsigned steps = 0;
@@ -167,6 +179,11 @@ int run(const Options& options) {
         if (quitting) break;
         // 节拍：不限帧的回放验收每轮固定一步；其余等到下一拍（落后超过一拍就重新对齐，不追帧）
         const bool uncapped = benchmark && options.uncapped;
+        const std::uint64_t interval =
+#ifdef THPRAC_PORTABLE
+            THPrac::Sdl::enabled ? std::uint64_t(THPrac::Sdl::interval * 1e9) :
+#endif
+            1000000000 / 60;
         auto now = SDL_GetTicksNS();
         if (!uncapped) {
             if (next > now) SDL_DelayPrecise(next - now);
@@ -219,7 +236,7 @@ int main(int argc, char** argv) {
     return SDL_RunApp(argc, argv, [](int count, char** args) -> int {
         Options options;
         if (!parse(options, count, args)) {
-            std::fputs("th16 [--data-dir DIR] [--save-dir DIR] [--font TTC] [--font-map FILE] [--music-dir DIR] "
+            std::fputs("th16 [--thprac|--no-thprac] [--thprac-locale chs|en|ja] [--data-dir DIR] [--save-dir DIR] [--font TTC] [--font-map FILE] [--music-dir DIR] "
                        "[--render-scale 1|2] [--replay FILE [--uncapped] [--frame-times CSV]]\n",
                        stderr);
             return 2;

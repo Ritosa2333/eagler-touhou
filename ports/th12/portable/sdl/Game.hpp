@@ -96,14 +96,14 @@ private:
         MenuRun run;i32 stage=1,hud_age=0;u32 previous=0,music_serial=0;
         std::shared_ptr<const Replay> replay;u32 cursor=0;         // playback
         std::unique_ptr<ReplayRecorder> recorder;i32 spell_count=0; // recording
-        std::optional<std::array<i32,20>> practice_record;
+        std::optional<std::array<i32,25>> practice_record;
         std::string result_key,card_title;bool clear_recorded=false,result_recorded=false;
         HudScore hud_score;
     };
     Archive archive;ExeTables exe;Banks banks;TextRaster text;Audio audio;Profile profile;std::unique_ptr<Scene> scene;
     std::unique_ptr<TitleScenes> menus;std::unique_ptr<TitlePresentation> title;
     PracticeOverlay practice_ui;
-    std::array<int32_t,20> practice_params{1,1,0,0,0,0,0,0,8,0,8,0,400,10000,0,0,0,0,0,0};
+    std::array<int32_t,25> practice_params{1,1,0,0,0,0,0,0,8,0,8,0,400,10000,0,0,0,0,0,0};
     bool custom_practice=false;
     Phase phase=Phase::Startup;u32 previous_ui=0,previous_buttons=0;bool capture_release=false;
     std::optional<Session> session;std::optional<MenuContext> pending_result;

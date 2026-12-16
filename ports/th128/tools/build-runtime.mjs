@@ -1,3 +1,5 @@
+import {practiceSources} from '../../../tools/build/thprac.mjs';
+import {headerInputs} from '../../../tools/build/runtime-inputs.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -7,7 +9,11 @@ import {tmpdir} from 'node:os';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 // This inventory is also used by the Launcher source inspection.
-const sources=['src/runtime/Exports.cpp','src/runtime/EclExports.cpp','src/animation/AnmLogic.cpp',
+const common=path.resolve(process.env.EAGLER_COMMON_ROOT ?? path.resolve(root,'../../common'));
+const practice=practiceSources({workspace:root,game:'th128',common});
+const relative=name=>path.relative(root,name).replaceAll('\\','/');
+const include=path.resolve(common,'include');
+const sources=['src/practice/PracticeUi.cpp',...practice.sources.map(relative),'src/runtime/Exports.cpp','src/runtime/EclExports.cpp','src/animation/AnmLogic.cpp',
   'src/animation/AnmScene.cpp','src/game/FreezeRules.cpp','src/ecl/EclProgram.cpp','src/ecl/EclVm.cpp',
   'src/runtime/WorldExports.cpp','src/game/StageWorld.cpp','src/game/StageIntroLogos.cpp','src/game/EnemyRules.cpp','src/game/EnemyPhaseRules.cpp','src/game/BulletRules.cpp','src/game/BulletManager.cpp','src/game/EnemyBulletCallbackRules.cpp',
   'src/runtime/PlayerExports.cpp','src/game/PlayerRules.cpp','src/game/BulletVisuals.cpp','src/game/AppearanceBounds.cpp',
@@ -108,7 +114,8 @@ const exports=[
   'th128_world_restore_thprac_replay_initial','th128_world_finish_thprac_ending','th128_world_touch_motion',
   'th128_world_touch_playback'
 ];
-const flags=['-Isrc','-std=c++20','-O3','-fno-fast-math','-ffp-contract=off','-fexceptions','-sDISABLE_EXCEPTION_CATCHING=0','--no-entry','-sMODULARIZE=1','-sEXPORT_ES6=1',process.env.TH128_BROWSER_ONLY === '1' ? '-sENVIRONMENT=web' : '-sENVIRONMENT=web,node',
+const flags=['-Isrc','-I'+relative(include),'-DTHPRAC_640X480=1','--use-port=sdl3','-fno-access-control','-fsigned-char',
+  ...practice.flags.map(flag=>flag.startsWith('-I')?'-I'+relative(flag.slice(2)):flag),'-std=c++20','-O3','-fno-fast-math','-ffp-contract=off','-fexceptions','-sDISABLE_EXCEPTION_CATCHING=0','--no-entry','-sMODULARIZE=1','-sEXPORT_ES6=1',process.env.TH128_BROWSER_ONLY === '1' ? '-sENVIRONMENT=web' : '-sENVIRONMENT=web,node',
   '-sALLOW_MEMORY_GROWTH=1','-sSTACK_SIZE=1048576','-sINITIAL_MEMORY=67108864','-sMAXIMUM_MEMORY=268435456','-sASSERTIONS=1',
   '--js-library','tools/sound-identity-library.js',
   '-sEXPORTED_FUNCTIONS='+JSON.stringify(exports.map(name=>'_'+name)),
@@ -118,7 +125,7 @@ function captureSources(){
   const names=fs.readdirSync(path.join(root,'src'),{recursive:true,withFileTypes:true})
     .filter(entry=>entry.isFile()&&/\.(?:hpp|cpp|txt)$/.test(entry.name))
     .map(entry=>path.relative(root,path.join(entry.parentPath,entry.name)).replaceAll('\\','/'))
-    .filter(name=>name!=='src/practice/PracticeUi.cpp').sort();
+    .concat([...practice.sources,...practice.headers,...headerInputs(path.join(include,'eagler/thprac'))].map(relative)).sort();
   return Object.fromEntries(names.map(name=>[name,hash(fs.readFileSync(path.join(root,name)))]));
 }
 export function describeCoreInputs({wasmEh=false}={}) {
@@ -148,7 +155,7 @@ export function matchesBuiltCore(receipt,{wasmEh=false}={}) {
   return receipt.generation===generation&&receipt.entry===`runtime/builds/${generation}/core.mjs`;
 }
 
-function build({wasmEh=false}={}) {
+async function build({wasmEh=false}={}) {
   for(const source of sources)if(!fs.existsSync(path.join(root,source)))throw new Error(`Missing runtime implementation ${source}`);
   const requested=process.env.TH128_EMCC ?? (process.env.EMSDK && path.join(process.env.EMSDK,'upstream','emscripten','emcc.py'));
   if(!requested)throw new Error('Set EMSDK or TH128_EMCC to an activated Emscripten 4.0.22 SDK.');
@@ -164,7 +171,14 @@ function build({wasmEh=false}={}) {
   const version=spawnSync(python,[compiler,'--version'],{cwd:root,encoding:'utf8',env:environment});
   if(version.status!==0||!version.stdout.includes('4.0.22'))throw new Error('TH128 requires Emscripten 4.0.22. '+(version.error?.message??version.stderr??''));
   const input=describeCoreInputs({wasmEh}),{sourceFiles,hostInputs,compilerFlags}=input;
-  const built=spawnSync(python,[compiler,...sources,...compilerFlags,'-o',path.join(buildOutput,'core.mjs')],{cwd:root,stdio:'inherit',env:environment});
+  const originals=sources.map(name=>path.resolve(root,name));
+  const run=args=>{
+    const result=spawnSync(python,[compiler,...args],{cwd:root,env:environment,input:'',stdio:['pipe','inherit','inherit']});
+    if(result.status!==0)throw result.error??Error('TH128 practice dependencies failed');
+  };
+  const bound=await practice.bind({out:buildOutput,emcc:compiler,env:environment,python,originals,run,
+    flags:compilerFlags.map(flag=>flag.startsWith('-I')?'-I'+path.resolve(root,flag.slice(2)):flag)});
+  const built=spawnSync(python,[compiler,...originals.map(name=>bound.get(name)??name),...compilerFlags,'-o',path.join(buildOutput,'core.mjs')],{cwd:root,stdio:'inherit',env:environment});
   if(built.status!==0){process.exitCode=built.status??1;return;}
   if(JSON.stringify(describeCoreInputs({wasmEh}))!==JSON.stringify(input))throw new Error('TH128 sources changed during compilation.');
   const artifacts=Object.fromEntries(['core.mjs','core.wasm'].map(name=>{
@@ -196,5 +210,5 @@ function build({wasmEh=false}={}) {
 if(process.argv[1]&&path.resolve(process.argv[1])===path.resolve(fileURLToPath(import.meta.url))){
   const args=process.argv.slice(2);
   if(args.length&&(args.length!==1||args[0]!=='--wasm-eh'))throw new Error('Usage: node tools/build-runtime.mjs [--wasm-eh]');
-  build({wasmEh:args.length===1});
+  await build({wasmEh:args.length===1});
 }

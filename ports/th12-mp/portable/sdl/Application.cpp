@@ -112,10 +112,6 @@ struct Application {
 #endif
         return out;
     }
-    void pointer(int type,int id,float px,float py){
-        int w=640,h=480;SDL_GetWindowSize(window,&w,&h);const float scale=std::min(w/640.f,h/480.f);
-        if(scale>0)game->practice_pointer(type,id,(px-(w-640*scale)/2)/scale,(py-(h-480*scale)/2)/scale);
-    }
 };
 Application* active=nullptr;
 std::string failure_reason;
@@ -347,13 +343,9 @@ extern "C" SDL_AppResult SDL_AppEvent(void* state,SDL_Event* event){
 #ifdef TH12_NATIVE_ROOM
         if(app.room.key(*app.game,event->key))break;
 #endif
-        const bool down=event->type==SDL_EVENT_KEY_DOWN;const int key=virtual_key(event->key.key);
-        if(key)app.game->practice_key(key,down);
+        const bool down=event->type==SDL_EVENT_KEY_DOWN;
         if(down&&!event->key.repeat&&event->key.key==SDLK_RETURN&&(event->key.mod&SDL_KMOD_ALT))SDL_SetWindowFullscreen(app.window,!(SDL_GetWindowFlags(app.window)&SDL_WINDOW_FULLSCREEN));
         break;}
-    case SDL_EVENT_MOUSE_MOTION:app.pointer(1,0,event->motion.x,event->motion.y);break;
-    case SDL_EVENT_MOUSE_BUTTON_DOWN:case SDL_EVENT_MOUSE_BUTTON_UP:if(event->button.button==SDL_BUTTON_LEFT)app.pointer(event->type==SDL_EVENT_MOUSE_BUTTON_DOWN?0:2,0,event->button.x,event->button.y);break;
-    case SDL_EVENT_MOUSE_WHEEL:app.game->practice_wheel(event->wheel.mouse_x,event->wheel.mouse_y,event->wheel.x,event->wheel.y);break;
 #endif
     default:break;
     }
@@ -378,11 +370,9 @@ void th12_host_mp_finish(int save){if(active)active->game->multiplayer_finish(sa
 void th12_host_mp_room(){if(active)active->game->multiplayer_room();}
 void th12_host_mp_sound(int id,int pan,int stop){if(active)active->game->multiplayer_sound(id,pan,stop!=0);}
 #endif
-void th12_host_key(int key,int down){if(!active)return;const u32 bit=input_bit(key);if(down)active->virtual_held|=bit;else active->virtual_held&=~bit;active->game->practice_key(key,down!=0);}
+void th12_host_key(int key,int down){if(!active)return;const u32 bit=input_bit(key);if(down)active->virtual_held|=bit;else active->virtual_held&=~bit;}
 void th12_host_controls(unsigned held,int mode,int x,int y){if(!active)return;active->controls=held&0x2803ff;active->motion=mode>=0&&mode<=4?mode:0;active->x=x;active->y=y;}
 void th12_host_pressed(unsigned pressed){if(active)active->pulses|=pressed&0x2803ff;}
-int th12_host_pointer(int type,int id,float x,float y,int desktop){return active&&active->game?active->game->practice_pointer(type,id,x,y,desktop!=0):0;}
-void th12_host_wheel(float x,float y,float horizontal,float vertical){if(active&&active->game)active->game->practice_wheel(x,y,horizontal,vertical);}
 const char* th12_host_state(){return active&&active->game?active->game->host_state().c_str():"{\"scene\":\"closed\"}";}
 const double* th12_host_state_values(){
     if(active&&active->game)return active->game->host_state_values();
@@ -398,8 +388,7 @@ void th12_host_stop(){if(active){active->game->flush_profile();active->stop=true
 void th12_host_audio(int paused){if(active){if(paused)active->game->focus_lost();active->game->suspend_audio(paused!=0);active->clock.reset();}}
 void th12_host_flush(){if(active)active->game->flush_profile();}
 void th12_host_refresh_music(){if(active)active->game->refresh_music();}
-void th12_host_clear(int pointers){if(active){if(pointers){active->controls=active->pulses=0;active->motion=0;}else active->virtual_held=0;active->game->clear_inputs(pointers!=0);}}
-void th12_host_mobile(int enabled,int visible){if(active)active->game->mobile_panels(enabled!=0,visible!=0);}
+void th12_host_clear(int pointers){if(active){if(pointers){active->controls=active->pulses=0;active->motion=0;}else active->virtual_held=0;}}
 void th12_host_options(int limited,int hitbox,int thprac,int language,int music){runtime_options.limit_presentation=limited!=0;runtime_options.always_hitbox=hitbox!=0;runtime_options.thprac=thprac!=0;runtime_options.language=std::clamp(language,0,2);runtime_options.music=music!=0;if(active&&active->game)active->game->refresh_music();}
 void th12_host_music_mode(int full){runtime_options.full_music=full!=0;}
 int th12_host_playback(int action,const char* path,int value){return active&&active->game&&active->game->playback(action,path,value);}

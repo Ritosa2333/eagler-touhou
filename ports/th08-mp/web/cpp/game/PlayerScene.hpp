@@ -2,7 +2,6 @@
 #include "EnemySystem.hpp"
 #include "BulletSystem.hpp"
 #include "BackgroundScript.hpp"
-#include "PracticeConfig.hpp"
 #ifdef TH_MULTIPLAYER_FIXTURES
 #include "../multiplayer/MotionCadenceProbe.hpp"
 #endif
@@ -42,7 +41,7 @@ class PlayerScene:public PlayerSetupActions,public PlayerLifeActions,public Play
 #else
     GameGlobals& numbers;GameValues& values;
 #endif
-    GameGauge& gauge;GameRank& rank;PracticeState& practice;
+    GameGauge& gauge;GameRank& rank;
     AnmLibrary& library;AnmExecutor& animations;AnmRenderer& renderer;PlayerScenePlatform& platform;PlayerSceneWorld* world=nullptr;bool failed=false;
     PlayerBombBoss boss_views[8];EclVm* boss_owners[8]{};
     i32 animation_slot(bool effect)const noexcept{
@@ -114,12 +113,12 @@ class PlayerScene:public PlayerSetupActions,public PlayerLifeActions,public Play
 public:
     void before_shot_write(PlayerShot&)override;
 #if !defined(TH_ENABLE_MULTIPLAYER_GAMEPLAY)
-    PlayerScene(PlayerSimulationState& s,ShotResource (&r)[2],GameGlobals& n,GameValues& v,GameGauge& g,GameRank& rank,PracticeState& practice,AnmLibrary& l,AnmExecutor& a,AnmRenderer& renderer,PlayerScenePlatform& p)
-     :state(s),shots(r),numbers(n),values(v),gauge(g),rank(rank),practice(practice),library(l),animations(a),renderer(renderer),platform(p){}
+    PlayerScene(PlayerSimulationState& s,ShotResource (&r)[2],GameGlobals& n,GameValues& v,GameGauge& g,GameRank& rank,AnmLibrary& l,AnmExecutor& a,AnmRenderer& renderer,PlayerScenePlatform& p)
+     :state(s),shots(r),numbers(n),values(v),gauge(g),rank(rank),library(l),animations(a),renderer(renderer),platform(p){}
 #endif
 #if defined(TH_ENABLE_MULTIPLAYER_GAMEPLAY)
-    PlayerScene(PlayerSimulationState& s,ShotResource (&r)[2],PlayerResourceView& n,PlayerValues& v,GameGauge& g,GameRank& rank,PracticeState& practice,AnmLibrary& l,AnmExecutor& a,AnmRenderer& renderer,PlayerScenePlatform& p,i32 player_seat,i32 anm_slot)
-     :state(s),shots(r),numbers(n),values(v),seat(player_seat),player_anm_slot(anm_slot),gauge(g),rank(rank),practice(practice),library(l),animations(a),renderer(renderer),platform(p){}
+    PlayerScene(PlayerSimulationState& s,ShotResource (&r)[2],PlayerResourceView& n,PlayerValues& v,GameGauge& g,GameRank& rank,AnmLibrary& l,AnmExecutor& a,AnmRenderer& renderer,PlayerScenePlatform& p,i32 player_seat,i32 anm_slot)
+     :state(s),shots(r),numbers(n),values(v),seat(player_seat),player_anm_slot(anm_slot),gauge(g),rank(rank),library(l),animations(a),renderer(renderer),platform(p){}
     void set_player_count(u32 count){player_count=count;}
 #endif
     void bind(PlayerSceneWorld& scene){
@@ -128,7 +127,7 @@ public:
         failed|=!scene.effects.bind_player(seat,state.motion.movement.position,state.shots.regions);
 #endif
     }
-    void reset(){failed=false;practice.input.reset();for(u32 i=0;i<8;i++){boss_owners[i]=nullptr;boss_views[i]={};}}
+    void reset(){failed=false;for(u32 i=0;i<8;i++){boss_owners[i]=nullptr;boss_views[i]={};}}
     PlayerSimulationServices services(){return {*this,motion,*this,*this,patterns,*this,*this};}
     bool prepare();void finish();void sync_values();bool invalid()const{return failed;}
     bool load_shots(bool focused,const char* path)override{const auto bytes=platform.read(path);return shots[focused].load(bytes.data(),bytes.size());}
@@ -162,7 +161,6 @@ public:
         values.update_integrity();
 #endif
     }
-    void dissolve()override{++practice.tracker_dissolve_count;if(practice.enabled&&!practice.replay)practice.input.begin_retry(practice.active?practice.run.mode:0);}
     void randomize_integrity()override{
 #if !defined(TH_ENABLE_MULTIPLAYER_GAMEPLAY)
         values.randomize_integrity();
@@ -206,7 +204,7 @@ public:
     void set_power(i32 n)override{values.set_power(n);sync_values();}
     void add_power(i32 n)override{failed|=!values.add_power(n);sync_values();}
     void set_bombs(i32 n)override{values.set_bombs(n);sync_values();}
-    void add_lives(i32 n)override{if(n<0&&practice.enabled&&!practice.replay)practice.input.begin_retry(practice.active?practice.run.mode:0);failed|=!values.add_lives(n);sync_values();}
+    void add_lives(i32 n)override{failed|=!values.add_lives(n);sync_values();}
     void subtract_rank(i32 n)override{
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
         rank.subtract(multiplayer::rank_penalty(n,player_count));
@@ -225,7 +223,6 @@ public:
     bool step_animation(AnmVm& vm)override{const bool result=animations.execute(vm);failed|=animations.invalid;return result;}
     void draw(AnmVm& vm,bool impact)override{if(impact)renderer.draw_player_bullet(vm);else renderer.draw_2d(vm);}
     bool gui_blocked()override{return world->display.dialogue.message>=0||world->display.dialogue.message==-2;}
-    u32 practice_cheats()override{return practice.enabled&&!practice.replay?practice.cheats:0;}
     i32 hud_state()override{return world->ascii.state.gauge_interrupt;}
     void add_score(i32 value)override{values.add_score(value);}
     bool boss_present()override{for(auto* boss:world->ecl.boss_slots)if(boss)return true;return false;}

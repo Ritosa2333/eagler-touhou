@@ -198,7 +198,7 @@ bool GameSession::can_predict_room()const{
 }
 
 void GameSession::capture_room_frame(FrameImageTh14& image,BulletManager::RoomSlots& bullets,ItemManager::RoomSlots& items){
-    image.save(state,game_input,last_held,last_pause,room_menu,error,shared_loading,spell_records,clear_records,purple_retry_misses,
+    image.save(state,game_input,last_held,last_pause,room_menu,error,shared_loading,spell_records,clear_records,
         scores.settings,scores.characters[state.character*2+state.subtype]);
     image.save(compositor.copies,compositor.full_camera,compositor.play_camera,compositor.world_camera,
         compositor.scaled_play_camera,compositor.region,compositor.clear_color,compositor.last_error);

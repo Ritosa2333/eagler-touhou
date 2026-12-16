@@ -421,7 +421,7 @@ struct ResultScreen
     static void FreeAllScores(ScoreListNode *scores);
     static ZunBool ParseLsnm(ScoreDat *scoreDat, Lsnm *outLsnm);
     void WriteScore();
-    static void SavePracticePauseExit();
+    static void SaveCurrentScore();
 
     void UpdatePrev()
     {

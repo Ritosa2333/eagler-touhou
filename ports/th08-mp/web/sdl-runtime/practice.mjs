@@ -13,7 +13,7 @@ export function createPractice({core,getApp,canvas}){
   finally{core.deallocate(pointer);}
  }
  return {
-  configure(value){options=value||{};params=normalizePractice(options.thprac?.params||options.thpracSession?.params||params);const app=getApp();if(app){core.practice_enable(app,!!options.thpracEnabled);if(options.thpracEnabled)send();}},
+  configure(value){options=value||{};params=normalizePractice(options.thprac?.params||options.thpracSession?.params||params,core);const app=getApp();if(app){core.practice_enable(app,!!options.thpracEnabled);if(options.thpracEnabled)send();}},
   tick(){},
   key(code,down){const bit=thpracBit(String(code));if(!bit)return false;if(down)keyboardBits|=bit;else keyboardBits&=~bit;publishKeys();return true;},
   clear(){keyboardBits=0;publishKeys();},

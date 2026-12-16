@@ -1,5 +1,6 @@
 #pragma once
-#include "Thprac128Chapter.hpp"
+#include "ecl/EclProgram.hpp"
+#include <array>
 #include "game/NativeOrdinaryReplaySave.hpp"
 #include <functional>
 #include <unordered_map>
@@ -78,38 +79,5 @@ inline const Identity* identify(std::string_view name,const ecl::Program& progra
     }
     error="TH128 thprac unsupported resource name/size/SHA256: "+std::string(name);return nullptr;
 }
-}
-// Verifies the actual reachable sources, then overlays the owned root atomically.
-// Full SHA identifies supported bytes; it does not authenticate a publisher.
-inline bool prepareOwnedChapter(const std::unordered_map<std::string,ecl::Program>& sources,
-        unsigned stageId,unsigned chapter,ecl::Program& output,std::string& error){
-    ChapterPlan plan;
-    if(!chapterPlan(stageId,chapter,plan,error))return false;
-    std::unordered_map<std::string,unsigned> visited;
-    const source_detail::Identity* rootIdentity=nullptr;
-    std::function<bool(const std::string&,unsigned)> visit=[&](const std::string& name,unsigned depth){
-        if(depth>64||visited.size()>64){error="TH128 thprac include ownership budget exceeded";return false;}
-        const auto state=visited.find(name);
-        if(state!=visited.end()){
-            if(state->second==1){error="TH128 thprac include cycle";return false;}
-            return true;
-        }
-        const auto found=sources.find(name);
-        if(found==sources.end()){error="TH128 thprac missing include resource: "+name;return false;}
-        const auto* identity=source_detail::identify(name,found->second,error);
-        if(!identity)return false;
-        if(name==plan.sourceName)rootIdentity=identity;
-        visited[name]=1;
-        for(const auto& include:found->second.resource().eclIncludes)
-            if(!visit(include,depth+1))return false;
-        visited[name]=2;return true;
-    };
-    if(!visit(plan.sourceName,0))return false;
-    const auto& root=sources.at(plan.sourceName);
-    for(auto& branch:plan.branches){
-        branch.sourceOffset+=rootIdentity->branchShift;
-        branch.targetOffset+=rootIdentity->branchShift;
-    }
-    return root.withPracticeBranches(root.resource().bytes,plan.branches,output,error);
 }
 }

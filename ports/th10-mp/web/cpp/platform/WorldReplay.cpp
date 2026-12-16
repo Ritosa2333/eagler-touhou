@@ -7,9 +7,6 @@
 #include "../multiplayer/ReplayFiles.hpp"
 #include <algorithm>
 #endif
-#ifdef TH_ENABLE_THPRAC
-#include "../game/PracticeConfig.hpp"
-#endif
 #include <algorithm>
 #include <cmath>
 #include <new>
@@ -56,20 +53,6 @@ struct Resources final:ReplayResourceEnvironment {
         w.replay_files.flags=w.state.game.flags;const auto result=load_replay(replay,name,w.replay_files);if(result)return result;
         char path[264];const bool demo=(w.state.game.flags&0x20)!=0;const auto length=std::strlen(name);if(length>255)return -1;const auto prefix=demo?0:7;if(prefix)std::memcpy(path,"replay/",prefix);std::memcpy(path+prefix,name,length+1);const auto handle=w.scores.files.host.open(path,false);
         if(handle!=0xffffffff){const auto size=w.scores.files.host.size(handle);if(size>16*1024*1024){w.scores.files.host.close(handle);return -1;}std::vector<u8> bytes(size);const bool complete=w.scores.files.host.read(handle,bytes.data(),size)==size;w.scores.files.host.close(handle);if(!complete||!w.motion.load(bytes.data(),size,10))return -1;
-#ifdef TH_ENABLE_THPRAC
-        // THGuiRep::State(2)/(3) restore: the raw file carries the 'USER'/'PRAC'
-        // block after the packed replay (practice_replay_read, upstream
-        // ReplayLoadParam). Playback is authoritative for the live run, so a
-        // valid block is copied into both the menu candidate and the run.
-        if(w.state.practice.replay){
-            w.state.practice.replay_candidate.reset();w.state.practice.replay_candidate_valid=false;w.state.practice.run.reset();w.state.practice.active=false;
-            PracticeConfig config;
-            if(practice_replay_read(bytes.data(),u32(size),config)){
-                w.state.practice.replay_candidate=config;w.state.practice.replay_candidate_valid=true;
-                w.state.practice.run=config;w.state.practice.active=true;
-            }
-        }
-#endif
         }else w.motion.clear();return 0;
     }
 };
@@ -223,23 +206,7 @@ void World::save_replay(const char* file,const char* name){
              path,name,state.game.score,state.game.score_units,stage))fail();
     return;
 #endif
-#ifdef TH_ENABLE_THPRAC
-    const auto motion_tail=motion.playing?std::vector<u8>{}:motion.trailer(10);
-    std::vector<u8> tail;
-    // Advanced-practice runs append their 'USER'/'PRAC' block immediately after
-    // the vanilla replay, ahead of the motion trailer (upstream THSaveReplay +
-    // ReplaySaveParam). Assistance does not block saving: vanilla playback
-    // does not reproduce live cheats and may diverge, like TH06-08.
-    const bool practice_save=state.practice.active&&!state.practice.replay&&state.practice.run.mode==1;
-    if(practice_save)tail=practice_replay_block(state.practice.run);
-    tail.insert(tail.end(),motion_tail.begin(),motion_tail.end());
-    // th10_rep_power_fix runs inside save_replay while the payload is plain.
-    replay_writer.practice_mode=practice_save;
-    replay_writer.practice_power=state.practice.run.power;
-    if((motion.used()&&!motion.playing&&motion_tail.empty())||replay_writer.save(*state.replay,file,name,tail))fail();
-#else
     const auto tail=motion.playing?std::vector<u8>{}:motion.trailer(10);if((motion.used()&&!motion.playing&&tail.empty())||replay_writer.save(*state.replay,file,name,tail))fail();
-#endif
 }
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 namespace {u32 spectator_prepare_phase=0;}

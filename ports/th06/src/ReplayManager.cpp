@@ -17,7 +17,6 @@
 #include "FileSystem.hpp"
 #include "GameManager.hpp"
 #include "Gui.hpp"
-#include "PracticeRuntime.hpp"
 #include "ReplayExtension.hpp"
 #include "ReplayManager.hpp"
 #include "ReplayStageStart.hpp"
@@ -52,7 +51,6 @@ static i32 ReplayGameplayDataSize(const u8 *bytes, i32 fileSize)
                             (static_cast<u32>(bytes[baseSize - 7]) << 8) |
                             (static_cast<u32>(bytes[baseSize - 6]) << 16) |
                             (static_cast<u32>(bytes[baseSize - 5]) << 24);
-    // ReplayLoadParam in thprac v2.3.0.3 accepts TH06 payloads below 512 B.
     if (payloadSize == 0 || payloadSize >= 512 || payloadSize > baseSize - 8 - sizeof(ReplayHeader))
         return static_cast<i32>(baseSize);
     return static_cast<i32>(baseSize - 8 - payloadSize);
@@ -71,11 +69,6 @@ ZunResult ReplayManager::ValidateReplayData(ReplayHeader *data, i32 fileSize)
         return ZUN_ERROR;
     }
 
-    // Detect thprac's raw PRAC trailer before deobfuscation mutates the
-    // in-memory bytes. Checksum/deobfuscation still cover the complete file,
-    // exactly like upstream ReplaySaveParam; only stage-record bounds stop at
-    // the end of the original replay payload rather than treating JSON as
-    // ReplayDataInput records.
     const i32 gameplayDataSize = ReplayGameplayDataSize(reinterpret_cast<const u8 *>(data), fileSize);
 
     /* "T6RP" magic bytes */
@@ -920,8 +913,7 @@ void ReplayManager::SaveReplay(const char *replayPath, char *replayName,bool kee
                     }
                 }
                 SDL_CloseIO(file);
-                if(!keepRecording)PracticeRuntime::SaveReplayMetadata(actualReplayPath.c_str());
-                if (savingSpectatorReplay?ReplayExtension::AppendPlayback(actualReplayPath.c_str()):ReplayExtension::AppendRecording(actualReplayPath.c_str()))
+                if (FinishReplayFile(actualReplayPath.c_str(), savingSpectatorReplay, keepRecording))
                 {
                     ReplayExtension::RemoveAlternateSave(actualReplayPath.c_str());
 #if defined(__EMSCRIPTEN__) && defined(TH_ENABLE_MULTIPLAYER_GAMEPLAY)
@@ -970,4 +962,9 @@ void ReplayManager::ShareSpectatorReplay(){
     if(auto* bytes=static_cast<u8*>(SDL_LoadFile(actual.c_str(),&size))){Netplay::BrowserPeerTransport::ShareSpectatorReplay(bytes,size,true);SDL_free(bytes);}
     SDL_RemovePath(actual.c_str());
 #endif
+}
+
+bool ReplayManager::FinishReplayFile(const char* path, bool playback, bool keepRecording)
+{
+    return playback ? ReplayExtension::AppendPlayback(path) : ReplayExtension::AppendRecording(path);
 }

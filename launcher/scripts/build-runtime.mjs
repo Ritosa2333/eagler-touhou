@@ -8,8 +8,8 @@ import { dirname, resolve } from "node:path";
 const options = {};
 const names = new Map([["game", "game"], ["variant", "variant"], ["source", "source"], ["common", "common"],
   ["netplay-common", "netplayCommon"], ["emsdk", "emsdk"], ["emscripten-version", "emscriptenVersion"], ["python", "python"], ["jobs", "jobs"],
-  ["cmake", "cmake"], ["ninja", "ninja"], ["assets", "assets"], ["font", "font"], ["imgui", "imgui"],
-  ["runtime-extension", "runtimeExtension"], ["build-directory", "buildDirectory"], ["thcrap", "thcrap"], ["thprac", "thprac"]]);
+  ["cmake", "cmake"], ["ninja", "ninja"], ["assets", "assets"], ["font", "font"],
+  ["build-directory", "buildDirectory"], ["thcrap", "thcrap"], ["thprac", "thprac"]]);
 let dryRun = false;
 for (const arg of process.argv.slice(2)) {
   if (arg === "--dry-run") { dryRun = true; continue; }

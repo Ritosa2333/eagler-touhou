@@ -14,7 +14,6 @@
 #include "TextRaster.hpp"
 #include "TitlePresentation.hpp"
 #include "TitleScenes.hpp"
-#include "PracticeOverlay.hpp"
 #include "FrameClock.hpp"
 #include <atomic>
 #include <deque>
@@ -60,11 +59,6 @@ public:
     const std::string& host_state();
     const double* host_state_values();
     bool playback(int action,const char* path,int value);
-    void practice_key(int code,bool down);
-    void clear_inputs(bool pointers){practice_ui.clear(pointers);}
-    void mobile_panels(bool enabled,bool visible){practice_ui.mobile(enabled,visible);}
-    int practice_pointer(int type,int id,float x,float y,bool desktop=true);
-    void practice_wheel(float x,float y,float horizontal,float vertical);
     void shutdown();
 #ifdef TH12_MULTIPLAYER
     bool multiplayer_stage(int stage,int character,int shot,int difficulty,int story_character,int story_shot);
@@ -93,9 +87,6 @@ private:
     };
     Archive archive;ExeTables exe;Banks banks;TextRaster text;Audio audio;Profile profile;std::unique_ptr<Scene> scene;
     std::unique_ptr<TitleScenes> menus;std::unique_ptr<TitlePresentation> title;
-    PracticeOverlay practice_ui;
-    std::array<int32_t,20> practice_params{1,1,0,0,0,0,0,0,8,0,8,0,400,10000,0,0,0,0,0,0};
-    bool custom_practice=false;
     Phase phase=Phase::Startup;u32 previous_ui=0,previous_buttons=0;bool capture_release=false;
     std::optional<Session> session;std::optional<MenuContext> pending_result;
     std::deque<std::function<bool()>> jobs;std::function<void()> after_jobs;

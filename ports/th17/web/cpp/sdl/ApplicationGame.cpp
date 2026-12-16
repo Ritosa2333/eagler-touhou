@@ -4,7 +4,6 @@ bool ApplicationState::audio(i32 id,float pan,PlayerShots::SoundAction action,bo
  if(action==PlayerShots::SoundAction::stop)return audio_device.effects.stop(id);if(action==PlayerShots::SoundAction::pan){audio_device.sound_pan(u32(id),truncate_int(float(float(pan*1000.f)/192.f)));return true;}return (queued?audio_device.effects.enqueue(id,truncate_int(float(float(pan*1000.f)/192.f))):audio_device.effects.positioned(id,pan))||fail(audio_device.effects.error);}
 bool ApplicationState::popup(const Vec3&,i32,u32){return true;}
 bool ApplicationState::trophy(i32 id){
- if(progress.enhanced_practice)return true;
  const bool first=u32(id)<records.trophies.size()&&!records.trophies[id];
  if(!records.trophy(id))return fail(records.error);
  if(first&&!progress.practice_record&&progress.demo_slot<0)trophy_notice.enqueue(id);
@@ -20,10 +19,6 @@ bool ApplicationState::spell_title(AnmVm& vm,const std::string& bytes){if(!rollb
  return fonts.spell_title(vm,name?*name:bytes,name!=nullptr)||fail(fonts.error);}
 bool ApplicationState::music_control(i32 operation,i32 value){
  if(!rollback_boundary())return false;
- if(practice.active&&assets()&&!practice.active.dialogue&&practice_bgm(practice.active.section)){
-  if(operation==0&&value==assets()->definition->stage_music_index)value=assets()->definition->boss_music_index;
-  if(operation==2&&practice.everlasting_bgm&&!progress.practice_record&&value==1)return true;
- }
  return (operation==0?audio_device.music(value):audio_device.queue_music(operation,value))||fail(audio_device.error);
 }
 bool ApplicationState::music_fade(i32 duration){return rollback_boundary()&&(audio_device.queue_music(5,duration)||fail(audio_device.error));}
@@ -37,11 +32,6 @@ bool ApplicationState::resume_environment(double value){return rollback_boundary
 bool ApplicationState::stage_input_ready(StageGameplay& value){
  if(!run_input||scene()!=&value)return fail("Stage input owner unavailable");
  if(!run_input->activate())return fail(run_input->error);
- auto& roaring=value.battle.items->roaring;
- for(i32 spirit:practice.active.spirits){
-  if(!spirit)break;
-  if(!roaring.collect(spirit))return fail(roaring.error);
- }
  return true;
 }
 bool ApplicationState::replay_finished(){

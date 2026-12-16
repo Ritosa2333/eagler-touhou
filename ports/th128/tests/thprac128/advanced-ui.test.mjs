@@ -23,8 +23,8 @@ function fixture(locale = 'en') {
       if (panel === 2) statusBounds = bounds;
       window(title,panel,lang,bounds,render);
     };
-    ui.speed = (value, reset, labels) => {
-      ui.fields.set('speed', {value,reset,labels});
+    ui.speed = (value, reset) => {
+      ui.fields.set('speed', {value,reset});
       return changes?.speed ?? null;
     };
     panel.render(ui, true);
@@ -36,8 +36,7 @@ function fixture(locale = 'en') {
 const label = key => thprac128Label(key, 'en');
 test('F12 forwards the current speed and resets the native editor when the owner or applied settings change', () => {
   const h = fixture(); h.panel.open(true);
-  assert.deepEqual(h.render().get('speed'), {value:THPRAC128_SPEED,reset:true,
-    labels:['TH_FPS_ADJ','TH_FPS_FREE_ADJ','TH_FPS_RPY_SLOW','TH_FPS_RPY_FAST','TH_ADV_OPT_APPLY'].map(label)});
+  assert.deepEqual(h.render().get('speed'), {value:THPRAC128_SPEED,reset:true});
   assert.equal(h.render().get('speed').reset,false);
   const speed = {fps:90,slow:15,fast:1,free:false};
   h.render({speed});
@@ -51,15 +50,13 @@ test('purple tracker only displays the original miss and bomb counters in the ri
   const h = fixture('zh'); h.panel.toggleInfo();
   const rows = h.render();
   assert.deepEqual(rows.statusBounds,[516,226,120,0]);
-  assert.deepEqual([...rows.keys()],['miss:','bomb:']);
-  assert.deepEqual([rows.get('miss:').value,rows.get('bomb:').value],['3','5']);
+  assert.deepEqual(rows.get('counters'), [3,5]);
 });
 
-for(const locale of ['zh','en','ja']) test(`cheat labels resolve in ${locale}`, () => {
+for(const locale of ['zh','en','ja']) test('native overlay commits all seven flags in '+locale, () => {
   const h=fixture(locale);h.panel.open();
-  const labels=[...h.render().keys()];
-  assert.equal(labels.filter(key=>/^F[1-7]: /.test(key)).length,7);
-  assert.ok(labels.every(key=>!key.includes('TH_')));
+  assert.equal(h.render({tools:127}).get('tools').value, 0);
+  assert.deepEqual(h.masks,[127]);
 });
 
 test('mobile group starts passive and advanced expansion alone captures gameplay', () => {
@@ -75,10 +72,4 @@ test('ImGui Replay disclosure refreshes slots only when opened', async () => {
   const first = h.observed();
   h.render({'Practice Replay': true}); await flush(); assert.equal(h.observed(),first+1);
   h.render({'Practice Replay': true}); await flush(); assert.equal(h.observed(),first+1);
-});
-
-for (const locale of ['zh','en','ja']) test(`advanced speed controls use the ${locale} purple glossary`, () => {
-  const h = fixture(locale); h.panel.open(true);
-  for (const option of ['TH_FPS_ADJ','TH_FPS_FREE_ADJ','TH_FPS_RPY_SLOW','TH_FPS_RPY_FAST'])
-    assert.ok(h.render().get('speed').labels.includes(thprac128Label(option,locale)),option);
 });

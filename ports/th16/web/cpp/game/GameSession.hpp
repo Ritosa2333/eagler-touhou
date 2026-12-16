@@ -55,10 +55,6 @@ public:
     ScreenShakeOffset screen_shake;  // DAT_004c1788 / DAT_004c1530：ECL 517 画面震动当前偏移
     std::vector<std::shared_ptr<ScreenFade>> screen_fades;  // 存活的淡入淡出 ScreenEffect（绘制链 0x54 全屏色块；渲染侧读）
     Localization localization;
-    bool practice_enabled = false;
-    PracticeSelection practice_selection;
-    PracticeTools practice_tools;
-    std::function<bool(int, int)> open_practice;
     std::function<i32(std::string_view, i32, i32, i32)> measure_dialogue;
     std::vector<TextIntoTextureRequest> text_into_texture;  // 0x46d990 / 0x46dab0：逻辑帧入队，宿主绘制前刷入纹理
     ChainManager chains;

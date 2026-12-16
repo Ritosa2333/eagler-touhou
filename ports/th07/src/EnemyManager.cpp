@@ -8,7 +8,6 @@
 #include "GameWindow.hpp"
 #include "Gui.hpp"
 #include "Player.hpp"
-#include "PracticeRuntime.hpp"
 #include "Rng.hpp"
 #include "SoundPlayer.hpp"
 #include "ZunResult.hpp"
@@ -707,20 +706,6 @@ u32 EnemyManager::OnUpdate(EnemyManager *arg)
             arg->timelines[i].timelineInstr = g_EclManager.GetTimeline(i);
         }
 
-        if (PracticeRuntime::OverlayTimeLock() && g_GameManager.currentStage == 4 &&
-            arg->bosses[0] != nullptr)
-        {
-            constexpr i32 lilyStart = 7122;
-            constexpr i32 lilyLatest = lilyStart + 60 * 50;
-            constexpr i32 lilySkipTo = lilyStart + 60 * 10;
-            const i32 curTime = arg->timelines[i].timelineTime.GetCurrent();
-            if (curTime >= lilyStart && curTime < lilyLatest)
-            {
-                if (curTime < lilySkipTo)
-                    arg->timelines[i].timelineTime.current = lilySkipTo;
-                continue;
-            }
-        }
         RunEclTimeline(&arg->timelines[i]);
     }
 
@@ -877,7 +862,6 @@ u32 EnemyManager::OnUpdate(EnemyManager *arg)
                     damage += playerDamage[playerId];
                     if (playerCollision[playerId] != 0)
                         collisionOut = playerCollision[playerId];
-                    // Keep exact ties with the lower slot, matching upstream.
                     if (playerDamage[playerId] > playerDamage[damageOwnerId])
                         damageOwnerId = playerId;
                 }
@@ -1058,10 +1042,7 @@ u32 EnemyManager::OnUpdate(EnemyManager *arg)
                                                      (u32)(damage - damageAttributed));
                         }
 #endif
-                        // Purple th07::mEnemyMuteki patches only the life
-                        // subtraction at 0x421447; retain damage/score/cherry.
-                        if (!PracticeRuntime::OverlayEnemyInvincible())
-                            enemy->life -= damage;
+                        enemy->ApplyDamage(damage);
                         enemy->lastDamage = damage;
                     }
                     playedDamageSound = 1;
@@ -1307,7 +1288,8 @@ u32 EnemyManager::OnUpdate(EnemyManager *arg)
             }
         }
         enemy->UpdateEffects();
-        if (!g_GameManager.isTimeStopped && !PracticeRuntime::OverlayTimeLock())
+        const bool timeRunning = !g_GameManager.isTimeStopped;
+        if (timeRunning)
         {
             enemy->timer++;
         }
@@ -1784,4 +1766,14 @@ i32 EnemyManager::HasActiveBoss()
         }
     }
     return 0;
+}
+
+void Enemy::ApplyDamage(i32 amount)
+{
+    life -= amount;
+}
+
+bool Enemy::CanSpawn()
+{
+    return life > 0;
 }

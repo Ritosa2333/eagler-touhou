@@ -13,7 +13,11 @@
 #include "PresentationCadence.hpp"
 #include "Renderer.hpp"
 #include "../game/PresentationAudit.hpp"
-#include "ThpracUi.hpp"
+#include "portable/sdl.hpp"
+namespace THPrac::TH08 {
+bool practice_open();
+void shutdown();
+}
 #include "../../../portable/input/TouchController.hpp"
 #include <SDL3/SDL.h>
 #include <memory>
@@ -99,8 +103,8 @@ bool fixture_full_hidden_draw=false;
 double fixture_cadence[8]{};
 #endif
 #endif
-PracticeCadence practice_cadence;double practice_period=1./60.;
-void reset_cadence(){practice_cadence.reset();cadence.reset();
+touhou::sdl::VariableCadence variable_cadence;double variable_period=1./60.;
+void reset_cadence(){variable_cadence.reset();cadence.reset();
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     network_schedule.reset();network_identity_valid=false;
 #ifdef TH_MULTIPLAYER_FIXTURES
@@ -166,17 +170,17 @@ eagler::thprac::PracticePointer practice_pointers;
 void pointer(int type,int id,float x,float y){
     if(type<0||type>2||!std::isfinite(x)||!std::isfinite(y))return;
     using Route=eagler::thprac::PracticePointer::TouchRoute;
-    if(type==0&&practice_pointers.route(1,id,false))ThpracUi::cancel_pointer();
-    const auto decision=practice_pointers.route_touch(unsigned(type),id,type==0&&ThpracUi::captures_pointer(x*640.f,y*480.f),type==0&&ThpracUi::passive_pointer(x*640.f,y*480.f),x*640.f,y*480.f);
+    if(type==0&&practice_pointers.route(1,id,false))THPrac::Sdl::reset_input();
+    const auto decision=practice_pointers.route_touch(unsigned(type),id,type==0&&THPrac::Sdl::enabled&&(THPrac::TH08::practice_open()||THPrac::Sdl::captures_pointer()),false,x*640.f,y*480.f);
     if(decision.route==Route::Pending)return;
-    if(decision.route==Route::Tap){ThpracUi::mouse(1,decision.x,decision.y);ThpracUi::mouse(2,x*640.f,y*480.f);return;}
-    if(decision.route==Route::Ui){ThpracUi::mouse(type==0?1:type==1?0:2,x*640.f,y*480.f);return;}
+    if(decision.route==Route::Tap){THPrac::Sdl::pointer_position(1,decision.x,decision.y);THPrac::Sdl::pointer_position(2,x*640.f,y*480.f);return;}
+    if(decision.route==Route::Ui){THPrac::Sdl::pointer_position(type==0?1:type==1?0:2,x*640.f,y*480.f);return;}
     const auto state=touch_state();sync_touch_context(state);const auto now=SDL_GetTicks();
     const auto forward=[&](int kind,float nx,float ny){if(runtime&&(state.context==1||state.context==2))runtime->motion.touch_event(touch_stage(),kind,id,nx,ny);touch.pointer(kind,id,nx,ny,now,state,runtime&&runtime->keyboard_state()[16]);};
     if(decision.route==Route::BeginGame)forward(0,decision.x/640.f,decision.y/480.f);
     forward(type,x,y);
 }
-void cancel_touch(){practice_pointers.reset();ThpracUi::cancel_pointer();if(runtime){runtime->motion.touch_cancel(touch_stage());runtime->motion.target(0,0,0);}touch.cancel_transient();}
+void cancel_touch(){practice_pointers.reset();THPrac::Sdl::reset_input();if(runtime){runtime->motion.touch_cancel(touch_stage());runtime->motion.target(0,0,0);}touch.cancel_transient();}
 bool read_interpolation_ready(){
     if(!runtime||runtime->app.loading_game()||runtime->app.title.modal())return false;
     if(runtime->app.title.active())return true;
@@ -225,7 +229,7 @@ void poll(){if(!runtime)return;SDL_Event event;while(SDL_PollEvent(&event)){
     if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat)
         for(auto& key:keyboard_map)if(key.native==event.key.scancode)key.pressed=true;
 #endif
-    ThpracUi::process_event(event);
+    if(THPrac::Sdl::enabled)THPrac::Sdl::pointer_event(event);
     if(event.type==SDL_EVENT_FINGER_CANCELED)cancel_touch();
     if(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP)pointer(event.type==SDL_EVENT_FINGER_DOWN?0:event.type==SDL_EVENT_FINGER_MOTION?1:2,int(event.tfinger.fingerID),event.tfinger.x,event.tfinger.y);
     if(event.type==SDL_EVENT_GAMEPAD_ADDED&&!gamepad)gamepad=SDL_OpenGamepad(event.gdevice.which);
@@ -270,10 +274,19 @@ void poll(){if(!runtime)return;SDL_Event event;while(SDL_PollEvent(&event)){
         touch.enabled&&(state.context==1||state.context==2),input.keys[88]);
     }
 #endif
-    ThpracUi::update_input(*runtime);
-    if(ThpracUi::captures_game_input())for(const int vk:{16,27,37,38,39,40,88,90})keys[vk]=0;
+    if(THPrac::Sdl::enabled){
+        bool down[256]{};
+        for(int i=0;i<256;i++)down[i]=keys[i]!=0;
+#ifdef __EMSCRIPTEN__
+        const unsigned bits=EM_ASM_INT({return (Module.eaglerControls?.thpracKeyboardBits||0)|0;});
+        constexpr int codes[]{8,112,113,114,115,116,117,118,119,123,85};
+        for(unsigned i=0;i<std::size(codes);++i)if(bits&(1u<<i))down[codes[i]]=true;
+#endif
+        THPrac::Sdl::filter_keyboard(down);
+    }
+    if(THPrac::Sdl::enabled&&THPrac::Sdl::captures_keyboard())for(const int vk:{16,27,37,38,39,40,88,90})keys[vk]=0;
 }
-int tick(){poll();if(runtime)runtime->app.session.practice.input.gui_tick();return !runtime||!runtime->step(false,frame_begin)?runtime&&(runtime->status(2)||runtime->status(4))?2:1:0;}
+int tick(){poll();return !runtime||!runtime->step(false,frame_begin)?runtime&&(runtime->status(2)||runtime->status(4))?2:1:0;}
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 #ifdef TH_MULTIPLAYER_FIXTURES
 u32 audio_service_calls=0;
@@ -307,14 +320,14 @@ bool frame(double now,void* epoch
     }
 #endif
     const bool limit60=th08_limit_presentation_to_60()!=0;
-    const double period=ThpracUi::simulation_interval(*runtime);
+    const double period=THPrac::Sdl::enabled?THPrac::Sdl::interval:1./60.;
     bool custom_speed=std::abs(period-1./60.)>1e-12;
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     if(runtime->app.session.netplay.Configured())custom_speed=false;
 #endif
-    if(period!=practice_period){practice_period=practice_cadence.period=period;reset_cadence();display_cadence.reset();presentation_gate.reset();}
+    if(period!=variable_period){variable_period=variable_cadence.period=period;reset_cadence();display_cadence.reset();presentation_gate.reset();}
     const bool ready=interpolation_ready()&&!limit60&&!custom_speed,fast=touhou::sdl::PresentationCadence::fast_sample(delta);if(ready)display_cadence.advance(delta);else display_cadence.reset();
-    const unsigned practice_ticks=custom_speed?practice_cadence.advance(delta):0;
+    const unsigned practice_ticks=custom_speed?variable_cadence.advance(delta):0;
     const bool tick_due=custom_speed?practice_ticks!=0:cadence.advance(delta)!=0;
     const bool high=display_cadence.high_refresh&&interpolation_ready()&&!custom_speed;bool presented=false;
     bool due=tick_due;unsigned completed=0;bool completed_after_correction=false;
@@ -632,7 +645,16 @@ EX("sdl_prepare_next") i32 sdl_prepare_next(){if(!runtime)return -1;if(prepared>
         if(!bytes.empty()&&runtime->app.library.preload(bytes.data(),bytes.size()))warm_mask|=1u<<(prepared-assets-fonts);}
     ++prepared;return ok?i32(prepared):-1;}
 EX("sdl_warm_assets") u32 sdl_warm_assets(){return warm_mask;}
-EX("sdl_game_initialize") bool sdl_game_initialize(){if(!runtime||prepared!=sdl_prepare_total()||!runtime->initialize()||!ThpracUi::initialize())return false;sdl_validate_capture();return true;}
+EX("sdl_game_initialize") bool sdl_game_initialize(){if(!runtime||prepared!=sdl_prepare_total())return false;
+#ifdef __EMSCRIPTEN__
+    THPrac::Sdl::enabled=EM_ASM_INT({return Module.eaglerOptions?.thpracEnabled?1:0;})!=0;
+    THPrac::Sdl::locale=EM_ASM_INT({const v=String(Module.eaglerOptions?.thpracLocale||'');return v.startsWith('ja')?2:v.startsWith('en')?1:0;});
+#else
+    THPrac::Sdl::enabled=desktop::practice_enabled();
+    THPrac::Sdl::locale=desktop::practice_locale();
+#endif
+    if(!runtime->initialize())return false;
+    sdl_validate_capture();return true;}
 EX("sdl_room_preview") bool sdl_room_preview(){
     if(!runtime||runtime->app.session.multiplayer_session.configured||runtime->app.in_game())return false;
     runtime->room_preview=true;return true;
@@ -768,11 +790,11 @@ EX("sdl_loop_tick") i32 sdl_loop_tick(BrowserRuntime* r,double seconds,u32 profi
 #ifdef TH_MULTIPLAYER_FIXTURES
 EX("mp_fixture_audio_service_calls") u32 mp_fixture_audio_service_calls(){return audio_service_calls;}
 #endif
-EX("sdl_game_close") void sdl_game_close(){sdl_loop_stop();sdl_keys_clear();touch.reset();ThpracUi::shutdown();runtime.reset();if(gamepad)SDL_CloseGamepad(gamepad);gamepad=nullptr;sdl_audio_shutdown();sdl_fonts_shutdown();sdl_detach();}
+EX("sdl_game_close") void sdl_game_close(){sdl_loop_stop();sdl_keys_clear();touch.reset();THPrac::TH08::shutdown();runtime.reset();if(gamepad)SDL_CloseGamepad(gamepad);gamepad=nullptr;sdl_audio_shutdown();sdl_fonts_shutdown();sdl_detach();}
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 EX("multiplayer_replay_reopen") BrowserRuntime* multiplayer_replay_reopen(u32 milliseconds){
     if(!runtime||!runtime->ReplayViewer())return nullptr;
-    sdl_loop_stop();sdl_keys_clear();touch.reset();ThpracUi::shutdown();runtime.reset();
+    sdl_loop_stop();sdl_keys_clear();touch.reset();THPrac::TH08::shutdown();runtime.reset();
     sdl_audio_shutdown();sdl_fonts_shutdown();
     prepared=frames=warm_mask=0;elapsed=double(milliseconds)/1000.;
     cadence.reset();display_cadence.reset();presentation_gate.reset();last=-1;touch.begin_session();
@@ -783,7 +805,7 @@ EX("multiplayer_replay_reopen") BrowserRuntime* multiplayer_replay_reopen(u32 mi
 }
 #endif
 EX("sdl_key") void sdl_key(const char* code,u32 down){for(auto& key:keyboard_map)if(!std::strcmp(key.code,code)){key.hosted=down!=0;break;}}
-EX("sdl_keys_clear") void sdl_keys_clear(){th08_reset_browser_keyboard();SDL_ResetKeyboard();for(auto& key:keyboard_map)key.hosted=false;if(runtime){std::memset(runtime->keyboard_state(),0,256);runtime->app.session.practice.input.reset();}cancel_touch();touch.reset();}
+EX("sdl_keys_clear") void sdl_keys_clear(){th08_reset_browser_keyboard();SDL_ResetKeyboard();for(auto& key:keyboard_map)key.hosted=false;if(runtime){std::memset(runtime->keyboard_state(),0,256);THPrac::Sdl::reset_input();}cancel_touch();touch.reset();}
 EX("sdl_touch") void sdl_touch(u32 type,i32 id,float x,float y){
 #ifdef EAGLER_WEB_ROOM_HUD
     if(eagler::overlay::HandleBrowserRoomTouch(type,id,x,y))return;
@@ -796,7 +818,7 @@ EX("sdl_touch_cancel") void sdl_touch_cancel(){
 #endif
     cancel_touch();
 }
-EX("sdl_thprac_mouse") void sdl_thprac_mouse(u32 type,float x,float y){ThpracUi::mouse(type,x,y);}
+EX("sdl_thprac_mouse") void sdl_thprac_mouse(u32 type,float x,float y){THPrac::Sdl::pointer_position(type,x,y);}
 EX("sdl_touch_options") void sdl_touch_options(u32 on,u32 free,float speed){touch.enabled=on;touch.unlimited=free;touch.sensitivity=std::clamp(speed,1.f,3.f);if(!on)sdl_touch_cancel();}
 EX("sdl_touch_gestures") void sdl_touch_gestures(u32 two,u32 taps){touch.two_finger=two;touch.double_tap=taps;}
 EX("sdl_touch_mode") void sdl_touch_mode(u32 mode){if(touch.set_mode(static_cast<int>(mode))&&runtime)runtime->motion.target(0,0,0);}

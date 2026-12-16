@@ -21,16 +21,15 @@ async function readPracticeFont(signal) {
   return response.arrayBuffer();
 }
 
-export async function createThpracImGui(canvas, {signal} = {}) {
-  const [{default: createCore}, bytes] = await Promise.all([
-    import('./thprac-ui-core.mjs'), readPracticeFont(signal),
-  ]);
-  signal?.throwIfAborted();
-  const core = await createCore();
+export async function createThpracImGui(canvas, core, locale, {signal} = {}) {
+  const bytes = await readPracticeFont(signal);
   signal?.throwIfAborted();
   const font = core._malloc(bytes.byteLength);
-  core.HEAPU8.set(new Uint8Array(bytes), font);
-  if (!core._th128_ui_init(font, bytes.byteLength)) throw new Error('TH128 ImGui font initialization failed');
+  if (!font) throw Error('TH128 font allocation failed');
+  try {
+    core.HEAPU8.set(new Uint8Array(bytes), font);
+    if (!core._th128_ui_init(font, bytes.byteLength, locale())) throw Error('TH128 ImGui font initialization failed');
+  } finally { core._free(font); }
   const renderer = new ImGuiRenderer(core, canvas);
   const scratch = core._malloc(scratchSize);
   let cursor = scratch;
@@ -50,9 +49,10 @@ export async function createThpracImGui(canvas, {signal} = {}) {
     return address;
   };
   return {
+    core,
     frame({mobile, mobileVisible, practice}, render) {
       cursor = scratch;
-      core._th128_ui_begin(+mobile, +mobileVisible, +practice);
+      core._th128_ui_begin(+mobile, +mobileVisible, +practice, locale());
       try { render(this); } finally { core._th128_ui_end(); }
       const visible = renderer.render();
       canvas.hidden = !visible;
@@ -68,16 +68,24 @@ export async function createThpracImGui(canvas, {signal} = {}) {
     focus: label => core._th128_ui_focus(string(label)),
     heading: (label, open = false) => !!core._th128_ui_heading(string(label), +open),
     text: label => core._th128_ui_text(string(label)),
-    speed(value, reset, labels) {
+    speed(value, reset) {
       const address = reserve(16);
       new Int32Array(core.HEAPU8.buffer, address, 4).set([value.fps, value.slow, value.fast, Number(value.free)]);
-      if (!core._th128_ui_speed(address, Number(reset), ...labels.map(name => string(name)))) return null;
+      if (!core._th128_ui_speed(address, Number(reset))) return null;
       const [fps, slow, fast, free] = new Int32Array(core.HEAPU8.buffer, address, 4);
       return {fps, slow, fast, free: Boolean(free)};
     },
     keys: (frame, held, aps) => core._th128_ui_keys(frame, held, Number(aps)),
-    hotkey: (text, checked) => Boolean(core._th128_ui_hotkey(string(text), +checked)),
-    trackerRow: (label, value) => core._th128_ui_tracker_row(string(label), string(value)),
+    tools: mask => core._th128_ui_tools(mask),
+    info: (misses, bombs) => core._th128_ui_info(misses, bombs),
+    practice(start, rank, mode, focus, route) {
+      const ptr = reserve(12 * 4);
+      core._th128_ui_practice(start, rank, mode, +focus, +route, ptr);
+      const [origin, difficulty, play, stage, section, phase, dlg, rawScore, motivation, perfect_freeze,
+        ice_power, ice_area] = new Int32Array(core.HEAPU8.buffer, ptr, 12);
+      return {origin, difficulty, params: {mode: play, stage, section, phase, dlg: !!dlg,
+        score: rawScore * 10, motivation, perfect_freeze, ice_power, ice_area}};
+    },
     scrollText: text => core._th128_ui_scroll_text(string(text)),
     informationExpanded: () => Boolean(core._th128_ui_information_expanded()),
     separator: () => core._th128_ui_separator(),
@@ -91,10 +99,6 @@ export async function createThpracImGui(canvas, {signal} = {}) {
       const array = reserve(rows.length * 4);
       new Uint32Array(core.HEAPU8.buffer, array, rows.length).set(pointers);
       return rows[core._th128_ui_combo(string(label), index, array, rows.length)].value;
-    },
-    number(label, value, min, max, step = 1, {drag = false, format = '%lld'} = {}) {
-      if (!Number.isSafeInteger(step) || step < 1) throw new TypeError('Invalid TH128 practice step');
-      return core._th128_ui_number(string(label), value, min, max, step, +drag, string(format));
     },
     input(label, value, capacity) {
       const buffer = string(value, capacity);

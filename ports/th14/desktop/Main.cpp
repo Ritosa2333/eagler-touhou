@@ -1,3 +1,6 @@
+#ifdef THPRAC_PORTABLE
+#include "portable/sdl.hpp"
+#endif
 #include <eagler/io/OutputPath.hpp>
 #include "Host.hpp"
 
@@ -48,6 +51,19 @@ bool parse(Options& options, int argc, char** argv) {
         paths.font = std::string(windows) + "/Fonts/msgothic.ttc";
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg(argv[i]);
+#ifdef THPRAC_PORTABLE
+        if (arg == "--thprac" || arg == "--no-thprac") {
+            THPrac::Sdl::enabled = arg == "--thprac";
+            continue;
+        }
+        if (arg == "--thprac-locale") {
+            if (++i >= argc) return false;
+            const std::string_view language = argv[i];
+            THPrac::Sdl::locale = language == "chs" ? 0 : language == "en" ? 1 : language == "ja" ? 2 : -1;
+            if (THPrac::Sdl::locale < 0) return false;
+            continue;
+        }
+#endif
         if (arg == "--uncapped") {
             options.uncapped = true;
             continue;
@@ -106,7 +122,6 @@ int run(const Options& options) {
         SDL_SetWindowTitle(window, "th14 | Drop replay | F9 Title");
     th11_loop_start();
 
-    constexpr std::uint64_t interval = 1'000'000'000 / 60;
     const auto start = SDL_GetTicksNS();
     auto next = start;
     const bool benchmark = !options.replay.empty();
@@ -132,6 +147,11 @@ int run(const Options& options) {
         }
 
         if (!options.uncapped || !started || state.loading || completed) {
+            const std::uint64_t interval =
+#ifdef THPRAC_PORTABLE
+                THPrac::Sdl::enabled ? std::uint64_t(THPrac::Sdl::interval * 1e9) :
+#endif
+                1'000'000'000 / 60;
             const auto now = SDL_GetTicksNS();
             if (now < next) SDL_DelayPrecise(next - now);
             next = (now > next + interval ? now : next) + interval;

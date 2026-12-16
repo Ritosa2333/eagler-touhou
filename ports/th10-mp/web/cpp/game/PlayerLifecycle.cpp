@@ -2,9 +2,6 @@
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 #include "../multiplayer/Balance.hpp"
 #endif
-#ifdef TH_ENABLE_THPRAC
-#include "PracticeRuntime.hpp"
-#endif
 namespace th10 {
 namespace {
 void reset(Timer& timer,u32& flags,i32 frames,const float* rate){
@@ -49,17 +46,7 @@ void Player::die(PlayerLifecycleEnvironment& env){
     }else
 #endif
     {
-#ifdef TH_ENABLE_THPRAC
-    // thprac_th10.cpp:2269 (0x426A1C) counts the miss at its own instruction,
-    // independent of the F2 life patch at 0x426A15, so a death is recorded even
-    // with infinite lives enabled.
-    if(env.practice){++env.practice->tracker_misses;if(env.practice->enabled&&!env.practice->replay)env.practice->input.begin_retry(env.practice->active?env.practice->run.mode:0);}
-    // F2 infinite lives: block the decrement (0x426A15 upstream) instead of
-    // rewriting the stored value every frame.
-    if(!(env.practice&&practice_hold_life(*env.practice,economy.lives))){economy.lives=wrapping_add(economy.lives,-1);if(economy.lives>=0)env.update_lives(economy.lives);}
-#else
     economy.lives=wrapping_add(economy.lives,-1);if(economy.lives>=0)env.update_lives(economy.lives);
-#endif
     }
     state=2;reset(state_timer,state_timer_flags,0,env.default_rate);reset(invulnerability,invulnerability_flags,180,env.default_rate);
     animation_file->initialize_script(animation,0,*env.animations,env.manager->started_scripts);

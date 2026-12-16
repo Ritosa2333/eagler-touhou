@@ -1,6 +1,5 @@
 #include "TitleScene.hpp"
 #include "Localization.hpp"
-#include "Practice.hpp"
 #include "Ascii.hpp"
 #include "GameMenu.hpp"
 #include "ReplayDirectory.hpp"
@@ -80,7 +79,7 @@ void TitleScene::transition_effect() {
 
 void TitleScene::tick_idle_demo(const InputState& input) {
     // 0x44af80 开头：画面==1 时 DAT_004a5bf0++；held==0 且 ≥0x708 → bit6 demo + 场景 0xd
-    if (screen != kMainMenu || globals == nullptr || open_practice) return;
+    if (screen != kMainMenu || globals == nullptr) return;
     ++idle_frames;
     if (input.held == 0) {
         if (idle_frames < 0x708) return;
@@ -169,12 +168,6 @@ void TitleScene::update(AnmManager& anm, const InputState& input) {
                 g.title_origin = 1;
                 update_spell_practice(anm, input);
             } else {
-                if (g.practice_return_season >= 0) {
-                    // 紫版 Extra 练习从普通练习进入，返回时恢复选单的难度和子季节。
-                    g.difficulty = g.last_difficulty;
-                    g.season = g.practice_return_season;
-                    g.practice_return_season = -1;
-                }
                 set_screen(kDifficulty);
                 update_difficulty(anm, input);
             }
@@ -352,8 +345,6 @@ void TitleScene::draw(AsciiManager& ascii) {
 
 void TitleScene::draw_stage_practice_scores(AsciiManager& ascii) {
     // 0x4513c0：sub∈[2,3] 且（timer≥10 或 sub==3）时打 Stage 1..6 练习分
-    // Purple thprac replaces the stage rows (0x4514d1) with its own selector.
-    if (open_practice) return;
     if (sub != 2 && sub != 3) return;
     if (timer < 10 && sub != 3) return;
     if (scores == nullptr || globals == nullptr) return;
@@ -1201,15 +1192,11 @@ void TitleScene::update_stage(AnmManager& anm, const InputState& input) {
         spawn_into(anm, kStageBack, *title_file, kStageBack);
         set_sub(1);
         if (g.title_origin == 4) g.title_origin = 1;
-        // Purple thprac 0x450f60 opens the options on entry. Their stage
-        // control owns the selection and remembers it across visits.
-        if (open_practice) open_practice(0, -1);
         [[fallthrough]];
     case 1:
         if (timer > 10) set_sub(2);
         break;
     case 2: {
-        if (open_practice) return;
         prev_cursor = cursor.index;
         const u32 edge = input.pressed | input.repeat;
         if (edge & InputState::kUp) cursor.move(-1);
@@ -2521,8 +2508,6 @@ void TitleScene::update_spell_shot(AnmManager& anm, const InputState& input) {
             break;
         }
         if (input.pressed & InputState::kConfirmMask) {
-            if (spell_slot_ids[cursor.index] >= 0 && open_practice &&
-                open_practice(spell_group + 1, spell_slot_ids[cursor.index])) return;
             anm.interrupt(row_text_vms[cursor.index], 6);
             set_sub(3);
             sfx(7);
@@ -2617,35 +2602,6 @@ void TitleScene::update_spell_start(AnmManager& anm, const InputState& input) {
     default:
         break;
     }
-}
-
-void TitleScene::start_custom_practice(const PracticeSelection& selection) {
-    if (selection.spell >= 0) {
-        bgm_fade();
-        transition_effect();
-        launch_spell_practice(cursor.index, selection.season);
-        return;
-    }
-    auto& g = *globals;
-    g.last_practice_stage = std::min(selection.stage - 1, 5);
-    g.practice_lives = 0;
-    if (selection.stage == 7) {
-        g.practice_return_season = g.season;
-        g.difficulty = kExtraDifficulty;
-        g.season = 4;
-    }
-    g.title_origin = 4;
-    bgm_fade();
-    transition_effect();
-    set_screen(kFinished);
-    request_game(selection.stage, 2);
-}
-
-void TitleScene::cancel_stage_practice() {
-    if (screen != kStage) return;
-    // Use the original exit animation and restore the season cursor.
-    set_sub(4);
-    sfx(9);
 }
 
 // 0x44e930：Key Config——7 项：Shot / Bomb / Release / Slow / Pause / Default / Quit。配置的是手柄按钮号

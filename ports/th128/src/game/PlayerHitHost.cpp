@@ -48,7 +48,6 @@ std::optional<int> PlayerHitHost::confirmedOverlap(hit::Position player,hit::Hit
     }
     const auto decision=hit::gateDecision(state_.gate,control);
     if(decision.helperReturn)return *decision.helperReturn;
-    if(practiceInvulnerable_)return 1;
     const auto entry=hit::entryPrefix(state_.gate.stateF78,player);
     if(!entry){fail("unsupported player hit position domain",error);return std::nullopt;}
     ExecutionGuard guard(executing_);

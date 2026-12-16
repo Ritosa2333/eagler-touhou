@@ -8,11 +8,8 @@
 #include "ItemPresentation.hpp"
 #include "LaserWorld.hpp"
 #include "StageFlow.hpp"
-#include "Practice.hpp"
-#include "PracticeDamageSources.hpp"
 namespace th12 {
 void selectStage(int number) {
-  practice::stageSelected();
   gameSpeed = animationScene.runtime.delta = 1;
   resetCameraEffects();
   laserManager.reset(&laserWorld);
@@ -36,7 +33,6 @@ void selectStage(int number) {
   backgroundEnemyOrigin = {};
 }
 void startGame(int c, int s, int d, int seed, const int* replayInitial, const SessionCarry* carry) {
-  if (!carry) practice::resetTracker();
   adaptedMotion = {};
   gameSpeed = animationScene.runtime.delta = 1;
   sound_system::queue.reset();
@@ -63,7 +59,7 @@ void startGame(int c, int s, int d, int seed, const int* replayInitial, const Se
   previousHeld = fireFrame = 0;
   dialogue = spell = ended = 0;
   bossHud = {};
-  bossMusic = practice::bossMusic();
+  bossMusic = false;
   musicSerial = 0;
   oracleFixtureFlags = 0;
   messageVM.reset();
@@ -151,14 +147,10 @@ void startGame(int c, int s, int d, int seed, const int* replayInitial, const Se
   consumeUfoPresentation();
   // 41d8ea..41d91e: the first stage's HUD creates front51, including
   // children49/50. Replay (GameScene+74) and Continue (4b0cc4) omit it.
-  if (stageNumber == 1 && !replayInitial && !practice::replay() && replayStageGlobals[0] == 0)
+  if (stageNumber == 1 && !replayInitial && replayStageGlobals[0] == 0)
     bindScreenAnimation(7, 51);
   initializeStageAnimations();
   initializePlayerAnimation();
-  // Restore selected token-side / real transition damage ownership before
-  // synchronous main ECL can consume either state.
-  practice::applyBirth();
-  practice::damage::onBirth(stageNumber);
   spawn("main", 0, 0, 10000, 0, 0);
   // Native birth sets20000. Enemy18 of the input0 tick only clears it;
   // the first regular main update belongs to input1, without shifting Replay.

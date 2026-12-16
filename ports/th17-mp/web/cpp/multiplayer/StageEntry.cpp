@@ -23,7 +23,7 @@ template<class Codec> bool visit(Codec& c,StageEntry& e,u32 schema){
        !c.Array(roar.inventory)||!c.Array(roar.reserve)||!timer(c,roar.reward_age)||!timer(c,roar.countdown))return false;
     for(auto& p:e.pilots)
         if(!c.Values(p.extra_lives,p.life_pieces,p.deaths,p.enemy_deaths,p.enemy_chain,p.bomb_state,p.power,p.power_step,
-           p.bombs,p.bomb_pieces,p.initial_bombs,p.animal,p.replay_state,p.roaring_flags,p.bomb_available,p.roaring_breaks,p.practice_tools)||
+           p.bombs,p.bomb_pieces,p.initial_bombs,p.animal,p.replay_state,p.roaring_flags,p.bomb_available,p.roaring_breaks)||
            !timer(c,p.roaring_countdown))return false;
     for(auto& p:e.positions)if(!c.Values(p.x,p.y))return false;
     if(!c.Array(e.focus))return false;

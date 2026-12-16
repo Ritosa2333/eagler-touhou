@@ -4,7 +4,7 @@ import {normalizePractice,fields,defaults} from './practice-config.mjs';
 
 export function createPractice({core,getApp,canvas}){
  let options={},params={...defaults},keyboardBits=0;
- const thpracBit=code=>code==='Backspace'?1:code==='Tab'||code==='F8'?1<<8:code==='F12'?1<<9:code==='KeyU'||code==='U'?1<<10:/^F[1-7]$/.test(code)?1<<Number(code.slice(1)):0;
+ const thpracBit=code=>code==='Backspace'?1:code==='Tab'?1<<8:code==='F8'?1<<11:code==='F12'?1<<9:code==='KeyU'||code==='U'?1<<10:/^F[1-7]$/.test(code)?1<<Number(code.slice(1)):0;
  function publishKeys(){const module=window.Module;if(!module)return;(module.eaglerControls??={}).thpracKeyboardBits=keyboardBits;}
  function send(){
   const app=getApp();if(!app)return;const values=fields.map(key=>Number(params[key]));values.push(1);
@@ -13,7 +13,7 @@ export function createPractice({core,getApp,canvas}){
   finally{core.graphics_free(pointer);}
  }
  return {
-  configure(value){options=value||{};params=normalizePractice(options.thprac?.params||options.thpracSession?.params||params);const app=getApp();if(app){core.practice_enable(app,!!options.thpracEnabled);if(options.thpracEnabled)send();}},
+  configure(value){options=value||{};params=normalizePractice(options.thprac?.params||options.thpracSession?.params||params,core.practice_section_valid);const app=getApp();if(app){core.practice_enable(app,!!options.thpracEnabled);if(options.thpracEnabled)send();}},
   tick(){},
   key(code,down){const bit=thpracBit(String(code));if(!bit)return false;if(down)keyboardBits|=bit;else keyboardBits&=~bit;publishKeys();return true;},
   clear(){keyboardBits=0;publishKeys();},

@@ -45,6 +45,7 @@ Windows 将工具名改为 cpp-hooks.exe。仅对索引中命中的宿主文件�
 | 挂点 | 约束 |
 | --- | --- |
 | HEAD / TAIL | 函数体开头 / 末尾独立 return 之前 |
+| FALLTHROUGH | void 函数体自然结束时调用，提前返回时跳过。末尾有显式 return 时拒绝绑定 |
 | RETURN, N | 每个带花括号的显式返回语句前，要求恰好 N 处，回调 void() |
 | CANCEL_IF / CANCEL_WITH / HANDLED_IF | void 目标可由布尔回调取消，值目标由 std::optional<T> 决定提前返回，布尔目标可提前返回 true |
 | MODIFY_RETURN, N | 对 N 个显式返回表达式执行同型值变换 |
@@ -54,10 +55,14 @@ Windows 将工具名改为 cpp-hooks.exe。仅对索引中命中的宿主文件�
 | REDIRECT_CALL, &函数, N | 同型自由或静态函数，或以对象引用为首参的成员调用。可用 --gate |
 | MODIFY_ARGS, &函数 | 唯一直接自由或静态调用，回调通过可写引用同时修改显式传入的标量参数 |
 | OVERWRITE | 同返回类型的整函数替换，不支持构造和析构 |
-| BEFORE_CALL / AFTER_CALL | 调用语句前后，可指定从 0 起的序号和预期总数 |
+| BEFORE_CALL / AFTER_CALL | 调用语句前后，按源码位置从 0 编号，可指定序号和预期总数 |
 | BEFORE_STORE / AFTER_STORE / BEFORE_FIELD | 字段写入语句前后或读取字段的条件前 |
 | GUARD_STORE / GUARD_FIELD / GUARD_CALL / GUARD_RECEIVER | 用布尔回调限制语句或指定接收者的调用 |
-| CASE / REQUIRE_BEFORE_CALL | 指定整型分支，或布尔函数中调用前的前置条件 |
+| GUARD_DECREMENT, &类型::字段 | 仅限制独立的内置前置或后置自减语句，跳过嵌在表达式内的自减 |
+| AFTER_MEMBER_STORE, &外层类型::成员, &内层类型::字段 | 仅在指定成员的内层字段被独立赋值后调用。要求唯一匹配 |
+| AFTER_ELEMENT_STORE, &类型::数组字段, 下标 | 在固定长度数组字段的独立赋值后执行，下标须为范围内的整数字面量，且恰有一处匹配 |
+| CASE / AFTER_CASE | 指定整型分支的首条语句前或首条表达式语句后 |
+| REQUIRE_BEFORE_CALL | 布尔函数中调用前的前置条件 |
 
 同一入口按插件输入顺序及声明顺序执行，提前返回会跳过后续回调。相互冲突的表达式改写会报错。检查包括 Clang 解析、匹配数量、生成代码重解析、捕获类型和实际调用数量。构建命令失败必须中止，切勿继续使用旧输出。
 

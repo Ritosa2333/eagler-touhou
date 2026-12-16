@@ -65,7 +65,6 @@ void GameApplication::finish_effect(){if(transition_effect){transition_effect->p
 void GameApplication::show_loading(const Vec3& p,bool capture){failed|=!loading.show(p,capture);}
 void GameApplication::fade_loading(){loading.fade();finish_effect();}
 bool GameApplication::enter_title(bool replay_finished){
-    session.practice.menu=session.practice.accepted=false;
     music.detach();results.detach();title.detach();
     title.context.supervisor_state=1;title.context.supervisor_previous=supervisor.state.previous;
     if(replay_finished)title.context.flags.isReplay=true;
@@ -87,21 +86,10 @@ bool GameApplication::enter_game(){
         supervisor.state.stage=g.stage;supervisor.state.difficulty=g.difficulty;supervisor.state.practice=g.game_flags&1;}
     else if(target==Scene::Restart)g.stage=supervisor.state.stage;
     const auto request=GameplayLoad{i32(g.stage),i32(g.difficulty),g.shot,g.current_spell,g.game_flags,initial,supervisor.state.keep_resources,initial,i32(target)};
-    if(from_title){
-        auto& p=session.practice;p.cheats=0;p.assisted=false;p.replay=bool(g.game_flags&8);p.active=false;
-        if(p.replay){const auto bytes=platform.read(title.context.replayFilename);
-            // THGuiRep::State(3) already copied the replay's PRAC parameters
-            // into run at the title menu. Without them (vanilla replay, an
-            // unreadable block, or thprac disabled) playback is just Original;
-            // attract demos never go through the replay menu and stay vanilla.
-            if(!game.load_replay(bytes.data(),bytes.size())){platform.replay_error();return false;}
-            p.active=p.enabled&&p.run.mode==1&&!(g.game_flags&2);
-        }else p.active=p.enabled&&(g.game_flags&1)&&!(g.game_flags&2)&&p.run.mode==1&&
-            (!(g.game_flags&0x4000)||practice_last_word_matches(p.run,i32(g.stage),g.current_spell));
-    }
+    if((g.game_flags&8)&&from_title){const auto bytes=platform.read(title.context.replayFilename);if(!game.load_replay(bytes.data(),bytes.size())){platform.replay_error();return false;}}
     title.detach();show_loading(from_title?Vec3{500,440,0}:Vec3{280,430,0},true);if(from_title)start_effect();
     GameplayLoad prepared=request;if((prepared.flags&0x60)>=0x40)prepared.flags=(prepared.flags&~0x60u)|0x20;
-    if(!game.load(prepared,true))return false;game_attached=true;
+    if(!game.load_stage(prepared,true))return false;game_attached=true;
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     if(session.multiplayer_session.configured)session.multiplayer_session.started=true;
 #endif
@@ -124,11 +112,11 @@ bool GameApplication::restore_multiplayer_stage(const GameplayLoad& request,bool
     supervisor.state.active=supervisor.state.target=i32(Scene::Game);
     supervisor.state.previous=i32(Scene::Game);supervisor.state.stage=u32(request.stage);
     supervisor.state.difficulty=request.difficulty;supervisor.state.practice=0;
-    supervisor.state.keep_resources=false;session.practice.active=false;session.practice.replay=false;
+    supervisor.state.keep_resources=false;
     // Each streamed Replay entry constructs a complete native stage.
     GameplayLoad constructor=request;constructor.initial=true;constructor.keep_resources=false;
     constructor.release_resources=true;constructor.supervisor_state=i32(Scene::Game);
-    restoring_multiplayer_stage=true;const bool loaded=game.load(constructor,true);restoring_multiplayer_stage=false;
+    restoring_multiplayer_stage=true;const bool loaded=game.load_stage(constructor,true);restoring_multiplayer_stage=false;
     if(!loaded){if(failure)*failure=2;return false;}
     game_attached=true;session.multiplayer_session.started=true;
     results.clear_inactive_failure_for_restore();
@@ -166,14 +154,7 @@ ResultContext GameApplication::result_context()const{
 void GameApplication::leave_game(){
     if(!game_attached)return;last_game=result_context();const auto target=Scene(supervisor.state.target);const bool release=target!=Scene::Reinitialize&&target!=Scene::SpellRestart&&target!=Scene::NextStage;
     game.screen_counter=1;ascii.state.blindness_color=0;
-    // thprac's everlasting-BGM lock must also cover this teardown stop: when a
-    // thprac practice restart swallowed the pause-menu Stop, a raw platform stop
-    // here would silence the BGM while the next play command stays swallowed.
-    // On a real release the stop is unconditional, so the ElBgmTest lock/block
-    // state must be dropped too: a stale lock would swallow the first play of
-    // the same track in a later game.
-    if(release){session.practice.el_bgm_lock=-1;session.practice.el_bgm_block=false;}
-    if(release||(!(game.globals.game_flags&0x4000)&&!game.practice_bgm_stop())){platform.stop_audio();if(session.display_config.music==2)platform.midi_reset();}platform.process_sounds();
+    if(!(game.globals.game_flags&0x4000)||release){platform.stop_audio();if(session.display_config.music==2)platform.midi_reset();}platform.process_sounds();
     game.unload(supervisor.state.keep_resources,release);game_attached=false;loading_gate=false;
     if(!(game.globals.game_flags&8))accumulate_play_time(session.statistics.game_time,game.menus.context.system_time,platform.milliseconds());game.menus.context.system_time=0;results.scores.update_time(platform.milliseconds());
     game.globals.game_flags&=~4u;ascii.reset();game.control.state.sticky_input=false;

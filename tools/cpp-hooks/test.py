@@ -47,6 +47,80 @@ def execute(name, *sources):
     return run(binary)
 
 
+def check_field_updates():
+    header = work/"stock.hpp"
+    source = work/"stock.cpp"
+    extension = work/"inventory.cpp"
+    index = work/"stock_hooks.hpp"
+    bound = work/"stock_bound.cpp"
+    header.write_text("""#pragma once
+struct Bin { int units = 0; };
+struct Stock {
+    Bin left, right;
+    int visit = 0;
+    void record() {}
+    int count = 3, totals[2] = {};
+    void update();
+};
+""")
+    source.write_text("""#include "stock.hpp"
+#include <algorithm>
+void Stock::update() {
+    if (count < 1) return;
+    totals[0] = count--;
+    --count;
+    if (count == 2) { int local = 9; record(); }
+    record();
+    totals[1] = count;
+    switch (count) { case 2: left.units = count; break; }
+    right.units = std::clamp(count, 0, 10);
+}
+""")
+    extension.write_text("""#include "hooks.hpp"
+#include "stock.hpp"
+#include <cassert>
+namespace inventory {
+MOD_HOOK(Stock::update, GUARD_DECREMENT, &Stock::count)
+bool spend() { return false; }
+MOD_HOOK(Stock::update, AFTER_ELEMENT_STORE, &Stock::totals, 1)
+void audit(Stock& self) { self.totals[1] *= 10; }
+MOD_HOOK(Stock::update, AFTER_MEMBER_STORE, &Stock::right, &Bin::units)
+void pack(Stock& self) { self.right.units *= 3; }
+MOD_HOOK(Stock::update, BEFORE_CALL, &Stock::record, 0, 2)
+void first(Stock& self, int local) { self.visit = local; }
+MOD_HOOK(Stock::update, AFTER_CASE, 2)
+void scale(Stock& self) { self.left.units *= 2; }
+MOD_HOOK(Stock::update, FALLTHROUGH)
+void close(Stock& self) { self.totals[0] += self.totals[1]; }
+}
+int main() {
+    Stock stock;
+    stock.update();
+    assert(stock.visit == 9);
+    assert(stock.count == 2 && stock.totals[0] == 23 && stock.totals[1] == 20);
+    assert(stock.left.units == 4 && stock.right.units == 6);
+    stock.count = 0;
+    stock.update();
+    assert(stock.totals[0] == 23);
+}
+""")
+    for code in ["--count;", "count--;"]:
+        source.write_text(source.read_text().replace("--count;", code))
+        run(*driver, extension, index, "--host", source, *flags)
+        run(*driver, source, bound, "--header", header, "--header", index, *flags)
+        execute("inventory", bound, extension)
+    source.write_text(source.read_text().replace("    count--;", "    count--; count--;"))
+    run(*driver, source, bound, "--header", header, "--header", index, *flags,
+        fail="expected one field assignment")
+    source.write_text(source.read_text().replace("    count--; count--;", "    count--;"))
+    extension.write_text(extension.read_text().replace("&Stock::totals, 1", "&Stock::totals, 2"))
+    run(*driver, extension, index, "--host", source, *flags)
+    run(*driver, source, bound, "--header", header, "--header", index, *flags,
+        fail="expected in-bounds array index")
+
+
+check_field_updates()
+
 before = fingerprints()
 for name, defines in [("extended", ["-DTRANSFORM"]), ("basic", [])]:
     source = instrument(name, [plugin], defines)

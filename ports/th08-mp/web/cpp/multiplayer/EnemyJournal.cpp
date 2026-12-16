@@ -27,8 +27,7 @@ bool EnemyJournal::BeginFrame(u32 frame,bool extend){
     if(program_size&&!bytes.Touch(program_data,program_size))return Fail();
     if(!bytes.Touch(&population->spawn_failed,sizeof(population->spawn_failed))||
        !bytes.Touch(&population->replay_flags,sizeof(population->replay_flags))||
-       !bytes.Touch(&population->initial_time_items,sizeof(population->initial_time_items))||
-       !bytes.Touch(&population->practice_familiar,sizeof(population->practice_familiar)))return Fail();
+       !bytes.Touch(&population->initial_time_items,sizeof(population->initial_time_items)))return Fail();
     for(u32 slot=0;slot<population->enemies.size();++slot){
         const auto& enemy=population->enemies[slot];record.existed[slot]=bool(enemy);
         if(enemy&&(enemy->flags&1)&&!Capture(slot))return false;

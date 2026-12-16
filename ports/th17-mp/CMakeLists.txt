@@ -12,7 +12,7 @@ option(EAGLER_BUILD_SDL_HOST "Build the native SDL desktop application" ON)
 file(GLOB game_sources CONFIGURE_DEPENDS web/cpp/game/*.cpp)
 add_library(th17_runtime STATIC ${game_sources})
 target_include_directories(th17_runtime PUBLIC web/cpp/game ../../common/include)
-target_compile_definitions(th17_runtime PUBLIC TH_NATIVE_PLATFORM=1 TH_ENABLE_THPRAC=0
+target_compile_definitions(th17_runtime PUBLIC TH_NATIVE_PLATFORM=1
     TH17_DEVELOPMENT_HARNESS=0 NOMINMAX WIN32_LEAN_AND_MEAN)
 eagler_configure_native_compiler(th17_runtime)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang" AND NOT MSVC)

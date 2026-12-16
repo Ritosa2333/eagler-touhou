@@ -22,8 +22,7 @@ static void compactSkills(const VMIndexMap&map){for(int&n:skillRoots)n=remapInde
 static void skillPosition(int n,float x,float y){if(n>=0&&vms[n].alive){vms[n].offsetX=320+x;vms[n].offsetY=16+y;}}
 static void skillKillTree(int root){if(root<0)return;for(int n=root;n<used;n++)if(uiDescendant(n,root))kill(n);}
 static int skillSpawn(int script,float x,float y){return create(13,script,320+x,16+y);}
-// Purple TH143 patches the 18 item DEC sites (00457860..0045ce94).
-static void skillConsume(){if(!thprac::infiniteItems())--ui.uses;}
+static void skillConsume();
 static void skillBegin(bool consume=true){skillSecondaryOnPrimaryBegin();++runItemUses;if(consume)skillConsume();skillMode=1;skillSetTimer();skillSetElapsed();skillHudSignal(11,6);skillHudSignal(7,6);skillHudSignal(11,59);}
 static void skillFinish(bool resetClock=false){skillMode=0;if(resetClock)skillSetTimer();if(ui.uses>0)skillHudSignal(11,60);}
 static float skillAimX(){return (skillPlayerFlags&0x100)?skillX:status.px;}

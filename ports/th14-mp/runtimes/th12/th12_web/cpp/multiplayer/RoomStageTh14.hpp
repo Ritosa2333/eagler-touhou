@@ -18,15 +18,15 @@ struct RoomStageTh14 {
         static bool visit(Codec& codec, T& pilot) {
             auto& e = pilot.stock;
             auto& combo = e.th14_combo;
+            u32 reserved[7]{};
             return codec.Values(e.score_units, e.power, e.point_value, e.communication,
                 e.lives, e.life_fragments, e.difficulty, e.rank, e.max_power,
                 e.power_step, e.graze, e.max_point_value, e.th14_point_items,
                 e.th14_special_drop_count, e.th14_reserved_54, e.th14_bombs,
                 e.th14_bomb_fragments, e.th14_life_awards, e.th14_initial_bombs,
                 e.th14_small_power, combo.total, combo.count, combo.timer,
-                combo.position.x, combo.position.y, combo.position.z,
-                e.th14_practice_misses, e.th14_practice_bombs) &&
-                codec.Array(e.th14_practice_collections) &&
+                combo.position.x, combo.position.y, combo.position.z) &&
+                codec.Array(reserved) &&
                 codec.Values(pilot.x, pilot.y, pilot.weapon, pilot.invulnerability, pilot.bomb_cooldown, pilot.ghost);
         }
     };

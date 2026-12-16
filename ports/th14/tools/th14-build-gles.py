@@ -59,18 +59,21 @@ def main():
                *sorted((cpp / 'sdl').glob('*.cpp'), key=lambda p: p.name)]
     flags = profile['flags'][:]
     common = args.common.resolve()
-    imgui = common / 'third_party/imgui'
     shared = common / 'include'
-    if not (imgui / 'imgui.cpp').is_file() or not (shared / 'eagler/thprac/PracticeMobilePanels.hpp').is_file():
-        parser.error('Pass --common pointing to the launcher common directory')
-    sources += [imgui / name for name in ('imgui.cpp','imgui_draw.cpp','imgui_tables.cpp','imgui_widgets.cpp','imgui_freetype.cpp')]
-    flags += ['-I' + str(imgui), '-I' + str(shared), '-DIMGUI_DISABLE_WIN32_FUNCTIONS']
-    tracked = set(source for source in sources if source.is_relative_to(repo))
-    common_files = [*sorted(imgui.glob('*.h')), *sorted(imgui.glob('*.inl')), *sorted(imgui.glob('*.cpp')),
-                    *sorted((shared / 'eagler/thprac').glob('Practice*')),
+    flags += ['-I' + str(shared)]
+    tracked = set(sources)
+    plan = repo.parents[1] / 'tools/build/thprac.mjs'
+    request = dict(workspace=str(repo), game='th14', common=str(common), emcc=str(compiler),
+                   python=sys.executable, flags=flags, out=str(output), originals=list(map(str, sources)))
+    plugin = json.loads(subprocess.check_output(['node', str(plan)], cwd=runtime, env=env,
+                                               input=json.dumps(request), encoding='utf8'))
+    flags += plugin['flags']
+    replacements = plugin['replacements']
+    sources = [Path(replacements.get(str(p), p)) for p in sources] + list(map(Path, plugin['sources']))
+    common_files = [*map(Path, plugin['headers']), *map(Path, plugin['sources']),
                     shared / 'eagler/wasm/Export.hpp', shared / 'eagler/input/DialogueGesture.hpp', shared / 'eagler/input/BrowserGamepad.hpp',
                     common / 'browser/browser-gamepad-input.hpp']
-    common_bindings = {p.relative_to(common).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in common_files}
+    common_bindings = {Path(os.path.relpath(p, common)).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in common_files}
     for directory in (cpp, runtime / 'portable'):
         tracked.update(p for p in directory.rglob('*')
                        if p.is_file() and p.suffix in {'.hpp', '.h', '.inc', '.js', '.mjs'})
@@ -86,7 +89,11 @@ def main():
     def compile_source(source):
         obj = objects / ((source.relative_to(runtime).as_posix().replace('/', '_') if source.is_relative_to(runtime) else source.name) + '.o')
         # Profiling function names are a linker option.
-        run([f for f in flags if f != '--profiling-funcs'] + ['-c', str(source), '-o', str(obj)])
+        extra = ['-fno-access-control'] if str(source) == plugin['plugin'] else []
+        if str(source) in replacements.values():
+            original = next(Path(p) for p, generated in replacements.items() if generated == str(source))
+            extra.append('-I' + str(original.parent))
+        run([f for f in flags if f != '--profiling-funcs'] + extra + ['-c', str(source), '-o', str(obj)])
         return str(obj)
 
     link_flags = [str(portable / 'Th14WebGpuLibrary.js') if f == 'portable/sdl/Th14WebGpuLibrary.js' else f

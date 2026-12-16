@@ -66,7 +66,7 @@ export class TitleScenes {
       case 'difficulty':s.choices=this.run.mode==='extra'?[choice('Extra',4)]:DIFFICULTIES.map((label,i)=>choice(label,i));break;
       case 'character':s.choices=CHARACTERS.map((label,i)=>choice(label,i,this.run.mode==='extra'&&![0,1].some(shot=>this.canExtra(i,shot))));break;
       case 'shot':s.choices=['A','B'].map((label,i)=>choice(label,i,this.run.mode==='extra'&&!this.canExtra(this.run.character,i)));break;
-      case 'practice':s.choices=this.practiceEnabled&&this.practiceMenu?this.practiceMenu.rows().map(row=>choice(row.label,row.id)):Array.from({length:6},(_,i)=>choice(`Stage ${i+1}`,i+1,!this.canPractice(i+1)));break;
+      case 'practice':s.choices=this.practiceEnabled&&this.practiceMenu?[]:Array.from({length:6},(_,i)=>choice(`Stage ${i+1}`,i+1,!this.canPractice(i+1)));break;
       case 'replay':s.choices=this.replaySlots().map((r,i)=>choice(r?r.name||r.id:i<25?`No.${String(i+1).padStart(2,'0')} --------`:'User --------',r?.id??null,!r));break;
       case 'replay-stage':s.choices=Array.from({length:7},(_,i)=>choice(i===6?'Extra':`Stage ${i+1}`,i+1,!s.replay?.stages?.some(stage=>stage.number===i+1)));break;
       case 'player-data':s.choices=Array.from({length:6},(_,i)=>choice(`${CHARACTERS[Math.floor(i/2)]} ${i%2?'B':'A'}`,i));s.dataDifficulty??=1;break;
@@ -95,7 +95,7 @@ export class TitleScenes {
     this.pending=null;this.state={scene,from,selection,age:0,readyAt:7,phase:'in',serial:++this.serial,events:[],notice:'',...values};
     if(scene==='practice'&&this.practiceEnabled){
       this.practiceMenu=new PracticeMenu({params:this.practiceSettings??{stage:this.run.stage-1},difficulty:this.run.difficulty,locale:this.practiceLocale});
-      this.practiceMenu.selection=0;this.state.practiceMenu=this.practiceMenu;this.state.selection=0;
+      this.state.practiceMenu=this.practiceMenu;this.state.selection=0;
       this.emit('practiceReset');
     }
     if(scene==='key-config'&&!values.joyDraft)this.state.joyDraft={...this.settings.joyButtons};
@@ -232,9 +232,7 @@ export class TitleScenes {
     if(!this.ready())return this.state;
     if(s.captureJoy){if(pressed&CANCEL)s.captureJoy=null;return this.state;}
     if(s.phase==='in'){s.phase='active';s.events.push({type:'ready',resetInterrupt:3,selectionInterrupt:17+s.selection});}
-    if(s.scene==='practice'&&this.practiceEnabled&&this.practiceMenu){
-      const action=this.practiceMenu.tick(held,pressed);this.syncPracticeRows();if(action)this.practiceAction(action);return this.state;
-    }
+    if(s.scene==='practice'&&this.practiceEnabled&&this.practiceMenu)return this.state;
     if(s.scene==='pause'&&(pressed&0x200000)&&this.quickRetry())return this.state;
     const direction=(pressed|repeat)&DIRECTIONS;
     if(s.scene==='name'&&s.ranked===false) {
@@ -262,8 +260,7 @@ export class TitleScenes {
     }else if(s.scene==='music-room'||s.scene==='manual')this.move(delta);
   }
   dataDifficulty(delta){const s=this.state;s.dataDifficulty=(s.dataDifficulty+delta+5)%5;s.dataPage=0;this.animate('data-header');this.emit('sound',{id:10});}
-  choose(index) {if(!this.ready())return false;const item=this.state.choices[index];if(!item)return false;if(this.state.scene==='practice'&&this.practiceEnabled&&this.practiceMenu){this.practiceMenu.selection=index;const action=this.practiceMenu.activate(item.id);this.syncPracticeRows();if(action)this.practiceAction(action);return true;}if(item.disabled){if(['practice','replay'].includes(this.state.scene))this.select(index);this.emit('sound',{id:17});return false;}this.select(index);this.confirm();return true;}
-  syncPracticeRows(){if(this.state.scene!=='practice'||!this.practiceMenu)return;this.refreshChoices();this.state.selection=this.practiceMenu.selection;this.state.notice=this.practiceMenu.notice;}
+  choose(index) {if(!this.ready())return false;const item=this.state.choices[index];if(!item)return false;if(item.disabled){if(['practice','replay'].includes(this.state.scene))this.select(index);this.emit('sound',{id:17});return false;}this.select(index);this.confirm();return true;}
   practiceAction(action){
     if(!action||this.state.scene!=='practice'||!this.practiceEnabled)return;
     if(action.type==='cancel'){this.cancel();return;}
@@ -318,7 +315,7 @@ export class TitleScenes {
       case 'difficulty':this.animate();this.run.difficulty=item.id;if(this.run.mode!=='extra')this.remember.difficulty=s.selection;this.wait(14,()=>this.enter('character',this.remember.character));break;
       case 'character':this.animate();this.run.character=s.selection;this.remember.character=s.selection;this.wait(14,()=>{this.enter('shot',this.remember.shot);if(this.state.choices[this.state.selection]?.disabled)this.move(1);});break;
       case 'shot':this.animate();this.run.shot=s.selection;this.remember.shot=s.selection;if(this.run.mode==='practice')this.wait(10,()=>this.enter('practice',this.remember.practice,{readyAt:11}));else {this.emit('fadeMusic',{seconds:1});this.run.stage=this.run.mode==='extra'?7:1;this.wait(40,()=>this.start());}break;
-      case 'practice':if(this.practiceEnabled&&this.practiceMenu){const action=this.practiceMenu.activate(item?.id);this.syncPracticeRows();if(action)this.practiceAction(action);}else if(item){this.animate();this.emit('fadeMusic',{seconds:6});this.run.stage=item.id;this.remember.practice=s.selection;this.wait(40,()=>this.start());}break;
+      case 'practice':if(!this.practiceEnabled&&item){this.animate();this.emit('fadeMusic',{seconds:6});this.run.stage=item.id;this.remember.practice=s.selection;this.wait(40,()=>this.start());}break;
       case 'replay':if(item){this.remember.replay=s.selection;const replay=this.replaySlots()[s.selection],first=replay.stages[0]?.number??1;this.enter('replay-stage',first-1,{replay,fileIndex:s.selection,readyAt:15});}break;
       case 'replay-stage':if(item){this.animate();this.emit('fadeMusic',{seconds:6});const replay=s.replay,stage=item.id;this.wait(32,()=>{this.enter('playing',0,{readyAt:0});this.emit('playReplay',{id:replay.id,stage});});}break;
       case 'music-room':if(item){

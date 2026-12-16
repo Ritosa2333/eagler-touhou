@@ -13,7 +13,7 @@ bool coopReplayClearFrame(){return coopIsSettling()&&coopClear->counter==120;}
 bool coopClearDone(){return hasCoopClear()&&coopClear->done;}
 int coopClearStage(){return coopClearDone()?coopClear->stage:0;}
 bool beginCoopClear(const th128::message::Event& event,std::string& error){
-    if(!hasCoopClear()||event.entry!=1||event.opcode!=21||coopClear->begun||!worldTickExecuting||!playerShotGroupsConfigured||normalRecord||normalReplay||replayPlayback.active()||world->thpracChapter()){
+    if(!hasCoopClear()||event.entry!=1||event.opcode!=21||coopClear->begun||!worldTickExecuting||!playerShotGroupsConfigured||normalRecord||normalReplay||replayPlayback.active()){
         error="Invalid co-op post-boss terminal source";return false;}
     auto& c=*coopClear;const bool extra=c.stage==16;
     th128::stage::StageSettlementContext context;context.stage=c.stage;context.score=scoreRaw;context.manager=stageManager;
@@ -44,7 +44,7 @@ bool tickCoopClear(std::string& error){
 }
 extern "C" int th128_coop_enable_clear(const void* front,unsigned size){
     operationError.clear();const int stage=stageIdForEcl(worldStartedName);const std::array<int,7> terminal{3,5,8,10,13,15,16};const auto pos=std::find(terminal.begin(),terminal.end(),stage);
-    if(!coopActive()||pos==terminal.end()||hasCoopClear()||world->frame()!=0||world->faulted()||worldTickExecuting||!messagesConfigured||!playerShotGroupsConfigured||world->thpracChapter()||normalRecord||normalReplay||
+    if(!coopActive()||pos==terminal.end()||hasCoopClear()||world->frame()!=0||world->faulted()||worldTickExecuting||!messagesConfigured||!playerShotGroupsConfigured||normalRecord||normalReplay||
        !th128::runtime::inputRange(front,size)||size>8u*1024u*1024u||(stage==16)!=(worldStartDifficulty==4)){operationError="Co-op clear requires an actual fresh final native stage";return 0;}
     auto c=std::make_unique<CoopClearOwner>();c->stage=stage;c->generation=worldGeneration;c->selector=17+int(pos-terminal.begin());
     if(!c->settlement.load({static_cast<const std::uint8_t*>(front),size},operationError))return 0;coopClear=std::move(c);return 1;
@@ -66,7 +66,7 @@ bool terminalDrain(const StageWorld* current){
 // fabricated debug terminal, profile write, or ordinary replay slot is involved.
 extern "C" int th128_coop_start_ending(const void* message,unsigned messageBytes,const void* art,unsigned artBytes,const void* base,unsigned baseBytes,const void* text,unsigned textBytes){
     operationError.clear();
-    if(!coopClearDone()||coopClear->scene!=15||coopClear->endingStarted||worldTickExecuting||world->faulted()||normalRecord||normalReplay||world->thpracChapter()||stageControl.current()!=7||stageControl.pending()!=15||
+    if(!coopClearDone()||coopClear->scene!=15||coopClear->endingStarted||worldTickExecuting||world->faulted()||normalRecord||normalReplay||stageControl.current()!=7||stageControl.pending()!=15||
        !th128::runtime::inputRange(message,messageBytes)||!th128::runtime::inputRange(art,artBytes)||!th128::runtime::inputRange(base,baseBytes)||!th128::runtime::inputRange(text,textBytes)){
         operationError="Ending requires the sealed cooperative runtime15 owner";return 0;
     }

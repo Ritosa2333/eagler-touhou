@@ -237,8 +237,7 @@ if (recipe === 'crash-reporter') {
   for (const variant of variants) {
     run(node, [launcher('build-runtime'), '--game=' + game, '--variant=' + variant,
       '--emsdk=' + sdk, '--emscripten-version=6.0.9', '--jobs=' + jobs, '--build-directory=' + builds[variant],
-      '--thcrap=on', ...(variant === 'normal' ? ['--thprac=on',
-        '--runtime-extension=' + source('normal', 'portable/AttachReallyportable.cmake')] : [])]);
+      '--thcrap=on', ...(variant === 'normal' ? ['--thprac=on'] : [])]);
   }
 } else if (game === 'th12') {
   for (const variant of variants) run(node, [launcher('build-runtime'), '--game=th12', '--variant=' + variant,

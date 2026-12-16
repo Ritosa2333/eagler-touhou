@@ -40,11 +40,6 @@ Application::~Application() = default;
 bool Application::initialize(bool device) { return state->initialize(device); }
 bool Application::step(const GameInput& input, float fps, bool focus) { return state->step(input, fps, focus); }
 const std::string& Application::error() const { return state->failure; }
-void Application::set_practice(bool enabled, i32 section, i32 life, i32 bomb, i32 power, i32 trance,
-                               PracticeTarget target) {
-    if (state) state->set_practice(enabled, section, life, bomb, power, trance, target);
-}
-i32 Application::practice_stage() const { return state ? state->practice_stage() : 0; }
 const i32* Application::projection() const { return state->projection(); }
 
 bool ApplicationState::fail(const std::string& why) {
@@ -546,7 +541,7 @@ bool ApplicationState::begin_title(i32 reason) {
         ordinary_records_dirty = false;
     }
     if (replay_active && reason == 1) reason = 2;
-    if (!active_practice.applied && returns_to_practice_selection(progress, reason, replay_active))
+    if (returns_to_practice_selection(progress, reason, replay_active))
         reason = 4;
     else if (returns_to_spell_practice_selection(progress, reason, replay_active))
         reason = 5;
@@ -561,7 +556,6 @@ bool ApplicationState::begin_title(i32 reason) {
     pending_replay_stage_index = 0;
     title.reset();
     release_run();
-    active_practice = {};
     replay_active = false;
     replay_finished = false;
     replay_cursor.reset();
@@ -634,7 +628,7 @@ bool ApplicationState::begin_run() {
         callback.enabled = true;
     if (new_run) {
         static constexpr i32 continues_by_difficulty[] = {3, 3, 6, 9, 0, 0};
-        progress.continue_stock = active_practice.applied ? 0 : continues_by_difficulty[difficulty];
+        progress.continue_stock = continues_by_difficulty[difficulty];
         progress.stage = selected_stage;
         progress.starting_stage = selected_stage;
     }
@@ -699,7 +693,6 @@ bool ApplicationState::begin_run() {
     char sht[16];
     std::snprintf(sht, sizeof sht, "pl%02da.sht", character);
     run->battle_sht = sht;
-    run->practice_target = active_practice.target;
     if (cold_replay) {
         pending_replay_stage = nullptr;
         run->restore_after_player_prepare = [this] {
@@ -717,8 +710,7 @@ bool ApplicationState::begin_run() {
         run->preserve_presentation_from(*previous_run);
         previous_run.reset();
     }
-    const bool record_session = !replay_session && !active_practice.applied;
-    if (active_practice.applied) recorder.clear();
+    const bool record_session = !replay_session;
     if (record_session) {
         if (new_run && !recorder.start(ReplayRecorder::top_snapshot(progress)))
             return fail("Replay recording initialization failed");
@@ -862,7 +854,6 @@ bool ApplicationState::prepare_next_stage() {
         pending_replay_stage_index = u32(index);
         pending_replay_stage = &replay_file.stages[u32(index)];
         pending_transition_restore = true;
-    } else {
     }
     return true;
 }
@@ -889,7 +880,6 @@ bool ApplicationState::activate_next_stage() {
 bool ApplicationState::begin_replay_run(const u8* data, size_t size, u32 stage_index) {
     if (!replay_file.decode(data, size)) return fail("Replay decode: " + replay_file.error());
     if (stage_index >= replay_file.stages.size()) return fail("Replay stage index out of range");
-    active_practice = {};
     return begin_replay_stage(stage_index);
 }
 
@@ -1061,7 +1051,7 @@ bool ApplicationState::update_scene_pass(const GameInput& input, double now_ms) 
         const i32 previous_stage_frame = progress.stage_frame;
         run->controls(input);
         if (scheduler.update() < 0) return fail(run->error.empty() ? animations.error : run->error);
-        if (!replay_active && !active_practice.applied && progress.stage_frame != previous_stage_frame) {
+        if (!replay_active && progress.stage_frame != previous_stage_frame) {
             if (!files.record_play_frame(progress.character)) return fail("Invalid play time record");
             ordinary_records_dirty = true;
         }

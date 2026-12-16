@@ -40,7 +40,6 @@ struct EclSubroutine {
 class EclResource {
 public:
     std::vector<u8> bytes;
-    bool practice_patched = false;
     std::vector<EclSubroutine> subroutines;
     std::vector<std::string> animations;
     std::vector<std::string> includes;

@@ -55,9 +55,9 @@ export class PracticeOverlay {
     this.core._th12_practice_ui_tick(pad);
     const action=this.core._th12_practice_ui_action();if(action===3){this.onRetry?.();return true;}if(!action||!this.menu)return;
     if(action===2){this.onMenuAction?.({type:'cancel'});return;}
-    const w=new Int32Array(this.core.HEAPU8.buffer,this.core._th12_practice_ui_parameters(),20);
+    const w=new Int32Array(this.core.HEAPU8.buffer,this.core._th12_practice_ui_parameters(),25);
     const score=Number(BigInt(w[6]>>>0)+(BigInt(w[7])<<32n));
-    const params=validateParams({mode:w[1],stage:w[2],section:w[3],phase:w[4],dlg:!!w[5],score,life:w[8],life_fragment:w[9],bomb:w[10],bomb_fragment:w[11],power:w[12],value:w[13],graze:w[14],ufo_side:w[15],ventra_1:w[16],ventra_2:w[17],ventra_3:w[18]},w[2]===6?4:this.menu.difficulty);
+    const params=validateParams({mode:w[1],stage:w[2],section:w[3],phase:w[4],dlg:!!w[5],score,life:w[8],life_fragment:w[9],bomb:w[10],bomb_fragment:w[11],power:w[12],value:w[13],graze:w[14],ufo_side:w[15],ventra_1:w[16],ventra_2:w[17],ventra_3:w[18],sp_phase:w[20],phase1Bits:w[21],phase2Bits:w[22],phase3Bits:w[23],phase4Bits:w[24]},w[2]===6?4:this.menu.difficulty);
     this.menu.params=params;this.onMenuAction?.({type:'start',params,difficulty:params.stage===6?4:this.menu.difficulty});
   }
   render(){if(!this.initialized||!this.enabled)return;const visible=this.renderer.render();this.root.hidden=!visible;if(visible)this.layout();}

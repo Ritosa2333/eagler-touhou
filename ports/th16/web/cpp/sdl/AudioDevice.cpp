@@ -30,7 +30,7 @@
 
 #include "AudioDevice.hpp"
 #include <eagler/audio/MusicFile.hpp>
-#if TH_ENABLE_THPRAC
+#ifdef THPRAC_PORTABLE
 #include "BgmPitch.hpp"
 #endif
 
@@ -175,7 +175,7 @@ const ma_data_source_vtable kPcmMemoryVtable{PcmMemorySource::on_read, PcmMemory
                                              PcmMemorySource::on_cursor, PcmMemorySource::on_length, nullptr, 0};
 #endif
 
-#if TH_ENABLE_THPRAC
+#ifdef THPRAC_PORTABLE
 struct TunedSource {
     ma_data_source_base base{};
     ma_data_source* original = nullptr;
@@ -278,7 +278,7 @@ struct AudioDevice::Impl {
         ma_sound sound{};
         bool attached = false;
         bool looped = false;
-#if TH_ENABLE_THPRAC
+#ifdef THPRAC_PORTABLE
         TunedSource tuned;
         bool tuned_live = false;
 #endif
@@ -288,7 +288,7 @@ struct AudioDevice::Impl {
         void close() {
             if (attached) ma_sound_uninit(&sound);
             attached = false;
-#if TH_ENABLE_THPRAC
+#ifdef THPRAC_PORTABLE
             if (tuned_live) ma_data_source_uninit(&tuned.base);
             tuned_live = false;
             tuned.channels.reset();
@@ -737,7 +737,7 @@ bool AudioDevice::attach_music_stream() {
     const u32 block = std::max<u32>(1, s.entry.block_align);
     auto* source = s.source->get();
     ma_uint32 flags = MA_SOUND_FLAG_NO_SPATIALIZATION | MA_SOUND_FLAG_NO_PITCH;
-#if TH_ENABLE_THPRAC
+#ifdef THPRAC_PORTABLE
     if (s.entry.channels == 2 && (a.music_speed != 1.f || a.music_pitch != 1.f)) {
         if (!s.tuned_live) {
             auto config = ma_data_source_config_init();

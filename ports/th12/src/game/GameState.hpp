@@ -6,7 +6,15 @@
 #include "Snapshot.hpp"
 #include "SoundQueue.hpp"
 
+#include "GameSession.hpp"
+#include "StageFlow.hpp"
+#include "SpellHistory.hpp"
+#include "EclInterpreter.hpp"
+
 namespace th12 {
+void beginPlayerDeath();
+void awardStageClear();
+void finishEnemyUpdate(Enemy& e);
 
 extern Program program;
 extern std::array<Loadout, 6> loadouts;

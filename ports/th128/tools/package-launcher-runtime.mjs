@@ -3,16 +3,8 @@ import {lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync} from 'n
 import {dirname, isAbsolute, join, relative, resolve, sep} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {describeCoreInputs, matchesBuiltCore} from './build-runtime.mjs';
-import {buildPracticeUi, practiceUiInputs} from './build-practice-ui.mjs';
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const coreReceipts=new Map([
- ['849ed768f4a3438e327ce2580db647a9c9c3e2a751af4b0d21e4fc1db37dd9da',{number:122,generation:'d491ae9dda125966ef873df62779bcbf6aeddd09dc2c09d04eb8afe435aa6f63'}],
- ['acb0336924255e66c976ac4a3e6708fa580adf00a0dfaeb025d2eb6c6ba32be4',{number:123,generation:'071361a3203c099c72b512ad533a0d2920b381f9d38fb9e4c0382ec3a95a0ed1'}],
- ['2756d30105f04e652f99ecab9e56d996112a9817b4354a5e68abb4c6a91d5ff0',{number:124,generation:'c4e97977f1d0c394dc481ffa2dcede13847ea18b9e57973d9fd54e95c40afec1'}],
- ['75d50815689e3f76821cd03c9253adb7397e54ae8a007263a22370adb64a1a62',{number:126,generation:'c5df9dab12659071816382294fd9ce1f3850ea384f49b99021f317b5e0afcefc'}],
- ['f4bc1f5c926c31f6a763bfafa51f55e7590f458f4d9ddf2c16e0e1cda500b028',{number:127,generation:'242292f417b20db60234b7f21604d6e5a0e06d6dca25fc885835844d459491ba'}],
-]);
 const decoder=new TextDecoder('utf-8',{fatal:true});
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const json=value=>Buffer.from(JSON.stringify(value,null,2)+'\n');
@@ -47,23 +39,21 @@ function launcherSource(name) {
 export function launcherRuntimeInputs() {
  const {translationUnits,compilerFlags,sourceFiles}=describeCoreInputs();
  const front=JSON.parse(decoder.decode(read(root,'tools/launcher-runtime-files.json')));
- const paths=['tools/build-runtime.mjs','tools/build-practice-ui.mjs','tools/package-launcher-runtime.mjs','tools/launcher-runtime-files.json',
+ const paths=['tools/build-runtime.mjs','tools/package-launcher-runtime.mjs','tools/launcher-runtime-files.json',
    'tools/sound-identity-library.js', ...front.map(launcherSource), ...legal.values()];
  const inputs={...sourceFiles};
  for(const name of paths)inputs[name]=sha(read(root,name));
- for(const [name,file] of Object.entries(practiceUiInputs()))inputs[name]=sha(readFileSync(file));
  return {schema:'eagler-touhou/runtime-inputs/1',translationUnits,compilerFlags,inputs};
 }
 
 /** Validate build receipts and artifact bytes before writing a Launcher package. */
 export function readLauncherCorePayload(core){
  const receiptBytes=read(core,'runtime/build.json');
- const approved=coreReceipts.get(sha(receiptBytes));
  const receipt=JSON.parse(decoder.decode(receiptBytes));
- if(Object.hasOwn(receipt,'wasmEh')||!approved&&!matchesBuiltCore(receipt))throw new Error('TH128 core receipt does not match the current sources');
- const coreGeneration=approved?.generation??receipt.generation;
+ if(Object.hasOwn(receipt,'wasmEh')||!matchesBuiltCore(receipt))throw new Error('TH128 core receipt does not match the current sources');
+ const coreGeneration=receipt.generation;
  const coreDir=`runtime/builds/${coreGeneration}`;
- if(receipt.game!=='th128'||(approved&&receipt.privateCore!==approved.number)||receipt.generation!==coreGeneration||receipt.entry!==`${coreDir}/core.mjs`)
+ if(receipt.game!=='th128'||receipt.generation!==coreGeneration||receipt.entry!==`${coreDir}/core.mjs`)
   throw new Error('Unexpected TH128 core identity');
  const payload=new Map([['runtime/build.json',receiptBytes]]);
  function addCore(build){
@@ -80,7 +70,7 @@ export function readLauncherCorePayload(core){
  catch(error){if(error.code!=='ENOENT')throw error;}
  if(optional){
   const fast=JSON.parse(decoder.decode(optional));
-  if(approved||!matchesBuiltCore(fast,{wasmEh:true})||fast.generation===coreGeneration
+  if(!matchesBuiltCore(fast,{wasmEh:true})||fast.generation===coreGeneration
     ||fast.artifacts['core.wasm'].sha256===receipt.artifacts['core.wasm'].sha256)
    throw new Error('TH128 Wasm EH must be a distinct build of the same current sources');
   addCore(fast);
@@ -96,10 +86,6 @@ export async function packageLauncherRuntime({coreSite,out}) {
  const output=join(realpathSync(dirname(resolve(out))),resolve(out).split(sep).at(-1));
  if(output===core||output===site||below(core,output)||below(site,output))throw new Error('Use a new Runtime output outside both input roots');
  const {receipt,payload,coreGeneration}=readLauncherCorePayload(core);
- buildPracticeUi({output:join(site,'runtime')});
- for(const name of ['thprac-ui-core.mjs','thprac-ui-core.wasm']){
-  const file='runtime/'+name;payload.set(file,read(site,file));
- }
  const frontend=JSON.parse(decoder.decode(read(root,'tools/launcher-runtime-files.json')));
  if(!Array.isArray(frontend)||!frontend.includes('play.html')||new Set(frontend).size!==frontend.length)
   throw new Error('Invalid TH128 frontend file list');
