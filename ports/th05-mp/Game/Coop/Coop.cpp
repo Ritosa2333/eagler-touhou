@@ -3,6 +3,9 @@
 #include "../Stage/Stage.h"
 #include "../Stage/Chara/Chara.h"
 #include "../Stage/Boss/Boss.h"
+#include "../Stage/Boss/BossStage4.h"
+#include "../Stage/Boss/BossStage4Mai.h"
+#include "../Stage/Boss/BossStage4Yuki.h"
 #include "../Stage/MidBoss/MidBoss.h"
 #include "../Stage/CharaBullet/CharaBullet.h"
 #include "../Stage/EnemyBullet/EnemyBullet.h"
@@ -366,18 +369,46 @@ void CStage::DrawCoopStatistics(){
   if(seat.rescue){snprintf(label,sizeof(label),"%d/5",seat.rescue);text(label,576,y,color[0],color[1],color[2],.5f);}
  }
  const unsigned char cumulative[]={0xed,0xee,0};
- CTh5ExtFont::DrawExtString(cumulative,2,456,280,0,1,1);
- CTh5ExtFont::DrawExtChar(0xe6,464,296,1,1,0);
- CTh5ExtFont::DrawExtChar(0xe8,464,328,1,1,0);
- m_pStageRes->DrawNumber(496,280,m_totalNPointItem,5,false,true,0,1,1);
- m_pStageRes->DrawNumber(496,296,m_curNPointItem,5,false,true,1,1,1);
- m_pStageRes->DrawNumber(496,328,m_curNGraze,5,false,true,1,1,1);
- if(display.numericDream){CTh5ExtFont::DrawExtChar(0xe7,464,352,1,1,0);m_pStageRes->DrawNumber(528,352,m_curDream,3,false,true,1,1,1);}
+ CTh5ExtFont::DrawExtString(cumulative,2,456,264,0,1,1);
+ CTh5ExtFont::DrawExtChar(0xe6,464,280,1,1,0);
+ CTh5ExtFont::DrawExtChar(0xe8,464,296,1,1,0);
+ m_pStageRes->DrawNumber(496,264,m_totalNPointItem,5,false,true,0,1,1);
+ m_pStageRes->DrawNumber(496,280,m_curNPointItem,5,false,true,1,1,1);
+ m_pStageRes->DrawNumber(496,296,m_curNGraze,5,false,true,1,1,1);
+ if(display.numericDream){CTh5ExtFont::DrawExtChar(0xe7,464,312,1,1,0);m_pStageRes->DrawNumber(528,312,m_curDream,3,false,true,1,1,1);}
  else{
-  CTh5ExtFont::DrawExtChar(0xe7,504,344,1,1,0);
+  CTh5ExtFont::DrawExtChar(0xe7,432,312,1,1,0);
   const float dreamColors[][3]={{1,0,0},{1,0,0},{1,0,1},{1,0,1},{0,0,1},{0,0,1},{0,1,1},{1,1,0},{1,1,1}};
   const auto* color=dreamColors[std::min(128,std::max(0,m_curDream))/16];
-  m_pStageRes->DrawGauge(m_curDream,128,448,360,color[0],color[1],color[2]);
+  m_pStageRes->DrawGauge(m_curDream,128,448,312,color[0],color[1],color[2]);
+ }
+ const auto bar=GetBossBarData();
+ if(bar.present){
+  char value[24];
+  const char* name=dynamic_cast<const CBossStage4Mai*>(m_pBoss)?"MAI":
+                   dynamic_cast<const CBossStage4Yuki*>(m_pBoss)?"YUKI":"HP";
+  snprintf(value,sizeof(value),"%d/%d",bar.number,bar.total);
+  text(value,436,332,0,1,1);
+  snprintf(value,sizeof(value),"%s %d/%d",name,std::max(0,bar.hp),bar.full);
+  text(value,588-8*int(strlen(value)),332,1,1,1);
+
+  if(const auto* twins=dynamic_cast<const CBossStage4*>(m_pBoss)){
+   // The original gauge tracks combined HP, but either target can end the fight.
+   const auto target=[&](int x,const char* name,int life,float r,float g,float b){
+    text(name,x,352,r,g,b);
+    snprintf(value,sizeof(value),"%4d",std::max(0,life));
+    text(value,x+40,352,1,1,1);
+    CCommonFunctionGraphic::DrawRectangle(x,368,x+71,371,.12f,.15f,.23f);
+    const int width=life*72/(bar.full/2);
+    if(width>0)CCommonFunctionGraphic::DrawRectangle(x,368,x+width-1,371,r,g,b);
+   };
+   target(436,"MAI",twins->m_curHP,.5f,.85f,1);
+   target(516,"YUKI",twins->m_2curHP,1,.55f,.4f);
+  }else if(bar.active){
+   text(bar.end?"NEXT":"KO",436,352,1,1,0);
+   snprintf(value,sizeof(value),"%d",std::max(0,bar.hp-bar.end));
+   text(value,588-8*int(strlen(value)),352,0,1,1);
+  }
  }
  if(display.eosdBar||display.ringBar)DrawBossBar();
  else{
