@@ -42,3 +42,8 @@ target_link_libraries(uth05 PRIVATE engine SDL3::SDL3 opengl32 gdi32)
 target_link_options(uth05 PRIVATE -static-libgcc -static-libstdc++)
 add_custom_command(TARGET uth05 POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
     "$<TARGET_FILE:SDL3::SDL3>" "$<TARGET_FILE_DIR:uth05>")
+
+# The shared compatibility filename contains Ume Gothic TrueType, not a TTC.
+set(FONT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../common/fonts")
+configure_file("${FONT_DIR}/msgothic.ttc" ume-tgo4.ttf COPYONLY)
+configure_file("${FONT_DIR}/Umefont.LICENSE.html" Umefont.LICENSE.html COPYONLY)

@@ -4,6 +4,7 @@
 // Source revision: 17780056107a014e88d35fceb3ad86c121d94287.
 // APS recording uses the original CSV column order and a 56-frame window.
 #include "KeyMonitor.h"
+#include "../../gameLib/Graphic/PC98Font.h"
 
 #include <deque>
 
@@ -49,21 +50,11 @@ void DrawKeys(unsigned short input)
         }
         if(!down) glColor3f(68/255.f,0,51/255.f);
     };
-    constexpr int left=447,top=47;
-    const unsigned char labels[][5]={
-        {7,4,7,1,7},{5,5,7,5,5},{7,2,2,2,7},{7,4,6,4,4},{7,2,2,2,2},
-        {7,1,2,4,7},{5,5,2,5,5}
-    };
-    const auto action=[&](int x,int first,int count,bool down) {
-        const int w=count==1?17:28;
-        cap(x,top+9,w,down);
-        const int start=x+(w-(4*count-1))/2;
-        for(int n=0;n<count;++n) for(int y=0;y<5;++y) for(int col=0;col<3;++col)
-            if(labels[first+n][y]&(4>>col)) span(start+4*n+col,top+14+y);
-    };
-    action(left,0,5,Keys::LShiftKey(input));
-    action(left+31,5,1,Keys::ZKey(input));
-    action(left+51,6,1,Keys::XKey(input));
+    constexpr int left=428,top=47;
+    const bool shift=Keys::LShiftKey(input),shot=Keys::ZKey(input),bomb=Keys::XKey(input);
+    cap(left,top+9,46,shift);
+    cap(left+49,top+9,17,shot);
+    cap(left+69,top+9,17,bomb);
     const auto arrow=[&](int x,int y,int dx,int dy,bool down) {
         cap(x,y,17,down);
         for(int row=0;row<7;++row) {
@@ -72,15 +63,24 @@ void DrawKeys(unsigned short input)
                 span(x+8+dx*(3-row)-dy*col,y+7+dy*(3-row)+dx*col);
         }
     };
-    arrow(left+94,top,0,-1,Keys::UpKey(input));
-    arrow(left+74,top+19,-1,0,Keys::LeftKey(input));
-    arrow(left+94,top+19,0,1,Keys::DownKey(input));
-    arrow(left+114,top+19,1,0,Keys::RightKey(input));
+    arrow(left+112,top,0,-1,Keys::UpKey(input));
+    arrow(left+92,top+19,-1,0,Keys::LeftKey(input));
+    arrow(left+112,top+19,0,1,Keys::DownKey(input));
+    arrow(left+132,top+19,1,0,Keys::RightKey(input));
     glEnd();
     glPopMatrix();
     glMatrixMode(GL_PROJECTION);
     glPopMatrix();
     glPopAttrib();
+
+    // Key captions use the same runtime text renderer as the game.
+    const auto caption=[](int x,char* text,bool down) {
+        CPC98Font::DrawString(text,5,x,top+9,down?1.f:68/255.f,down?1.f:0.f,down?1.f:51/255.f);
+    };
+    char shiftText[]="SHIFT",shotText[]="Z",bombText[]="X";
+    caption(left+3,shiftText,shift);
+    caption(left+54,shotText,shot);
+    caption(left+74,bombText,bomb);
 }
 
 void RecordKey(int, uint32_t cur_key)

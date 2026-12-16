@@ -164,27 +164,34 @@ void raster_cells(const void* ptr,int size,int codepage,intptr_t out,int width,b
     }
 
     HGDIOBJ old_bmp = SelectObject(hdc, bmp);
-    if (ui && wtext.front() < 128) chinese = false;
-    const wchar_t* face = chinese ? L"SimSun" : L"MS Gothic";
-    HFONT font = CreateFontW(
-        -fontSize, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
-        chinese ? GB2312_CHARSET : SHIFTJIS_CHARSET,
-        OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, NONANTIALIASED_QUALITY,
-        FIXED_PITCH | FF_DONTCARE, face
-    );
-    HGDIOBJ old_font = SelectObject(hdc, font);
-
+    // Keep the same half-width face for mixed game strings and single UI cells.
+    // Ume Gothic is installed privately for this process, not in Windows.
+    const auto makeFont=[&](const wchar_t* name){
+        return CreateFontW(-fontSize,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,
+            OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,NONANTIALIASED_QUALITY,FIXED_PITCH,name);
+    };
+    HFONT gothic=makeFont(L"Ume Gothic");
+    HFONT song=makeFont(L"SimSun");
+    HGDIOBJ old_font=SelectObject(hdc,gothic);
     std::memset(bits, 0, static_cast<std::size_t>(width) * 16U * 4U);
     SetBkMode(hdc, TRANSPARENT);
     SetTextColor(hdc, RGB(255, 255, 255));
 
-    int pen_x = 0;
-    for (std::size_t i = 0; i < wtext.size() && pen_x < width; ++i) {
-        const wchar_t ch = wtext[i];
-        const int adv = (ch < 0x80 || (ch >= 0xff61 && ch <= 0xff9f)) ? fontSize/2 : fontSize;
-        TextOutW(hdc, pen_x, (16-fontSize)/2, &ch, 1);
-        pen_x += adv;
+    int pen_x=0;
+    for(wchar_t ch:wtext){
+        if(pen_x>=width)break;
+        const bool narrow=ch<128 || (ch>=0xff61 && ch<=0xff9f);
+        const int advance=narrow?fontSize/2:fontSize;
+        const bool useSong=chinese && !narrow;
+        SelectObject(hdc,useSong?song:gothic);
+        WORD glyph;
+        GetGlyphIndicesW(hdc,&ch,1,&glyph,GGI_MARK_NONEXISTING_GLYPHS);
+        if(glyph==0xffff)SelectObject(hdc,useSong?gothic:song);
+        RECT cell{pen_x,0,pen_x+advance,16};
+        ExtTextOutW(hdc,pen_x,(16-fontSize)/2,ETO_CLIPPED,&cell,&ch,1,nullptr);
+        pen_x+=advance;
     }
+    GdiFlush(); // TextOut may batch writes to the DIB.
 
     const auto* src = static_cast<const unsigned char*>(bits);
     for (int y = 0; y < 16; ++y) {
@@ -193,18 +200,16 @@ void raster_cells(const void* ptr,int size,int codepage,intptr_t out,int width,b
             const std::size_t si = (static_cast<std::size_t>(y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x)) * 4U;
             const std::size_t di = (static_cast<std::size_t>(dst_y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x)) * 4U;
             const unsigned char v = src[si + 1];
-            if (v >= 96) {
-                out_rgba[di + 0] = 255;
-                out_rgba[di + 1] = 255;
-                out_rgba[di + 2] = 255;
-                out_rgba[di + 3] = 255;
-            }
+            // Stroke expansion in portable/Text.cpp changes only alpha.
+            out_rgba[di]=out_rgba[di+1]=out_rgba[di+2]=255;
+            out_rgba[di+3]=v>=96?255:0;
         }
     }
 
     SelectObject(hdc, old_font);
     SelectObject(hdc, old_bmp);
-    DeleteObject(font);
+    DeleteObject(gothic);
+    DeleteObject(song);
     DeleteObject(bmp);
     DeleteDC(hdc);
 }
@@ -302,12 +307,18 @@ int main(){
     SDL_GLContext gl=SDL_GL_CreateContext(window);
     if(!gl)return 1;
     SDL_GL_SetSwapInterval(1);
+    const auto fontPath=std::filesystem::absolute("ume-tgo4.ttf");
+    if(!AddFontResourceExW(fontPath.c_str(),FR_PRIVATE,nullptr)){
+        desktop::ReportError("ume-tgo4.ttf");
+        return 1;
+    }
     initAudio();
     th05_language_configure("zh-CN","zh-CN",0);
     th05_practice_configure(1);
     if(!th05_initialize())return 1;
     play();
     th05_shutdown();
+    RemoveFontResourceExW(fontPath.c_str(),FR_PRIVATE,nullptr);
     audio.shutdown();
     SDL_GL_DestroyContext(gl);
     SDL_DestroyWindow(window);
