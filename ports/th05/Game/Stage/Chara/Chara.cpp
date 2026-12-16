@@ -408,7 +408,11 @@ void CChara::Step()
 			m_missExplodeRadius+=7.0f*16.0f;
 			m_missExplodeBaseAngle+=8.0f;
 			if (m_nextLifeComeTimeLeft<4)
-				m_pStage->m_curScrFade=100+m_nextLifeComeTimeLeft%2*50;
+				{
+				// One fading pulse instead of alternating white on the last four frames.
+				const int left=m_nextLifeComeTimeLeft;
+				m_pStage->m_curScrFade=100+(CGame::GVar().m_reduceFlashes ? left*5 : left%2*50);
+			}
 			if (m_nextLifeComeTimeLeft==0)
 			{
 				m_curX=192.0f*16.0f;
