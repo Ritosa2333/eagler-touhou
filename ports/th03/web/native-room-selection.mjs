@@ -11,6 +11,10 @@ function drawCharacter(seed,frame,seat){
  return ((x^(x>>>16))>>>0)%9;
 }
 
+function moveRow(row,pressed){
+ return (row+11+Number(!!(pressed&2))-Number(!!(pressed&1)))%10-1;
+}
+
 export function createRoomSelection(engine,seed,gaps){
  let seats,elapsed,random;
  function reset(){
@@ -29,7 +33,7 @@ export function createRoomSelection(engine,seed,gaps){
      if(seat.locked)continue;
      const pressed=inputs[i]&~seat.previous;
      seat.previous=inputs[i];
-     seat.row=(seat.row+11+Number(!!(pressed&2))-Number(!!(pressed&1)))%10-1;
+     seat.row=moveRow(seat.row,pressed);
      seat.locked=!!(pressed&confirm);
      seat.alternate=!!(pressed&16);
     }
@@ -135,6 +139,28 @@ const mark=portrait('99SL.CDG');
   for(let i=0;i<3;i++)ctx.fillText('?',23,14+i*16);
  });
  const state=createRoomSelection(engine,seed,gaps);
+ // Compose the local cursor from already submitted inputs. Only the
+ // confirmed seat can lock, choose a palette, or resolve Random.
+ let localPreview,paintedRow;
+ function previewLocal(index,pending,newFrame){
+  const seat=state.seats[index];
+  if(seat.locked||state.elapsed>=0){localPreview=paintedRow=undefined;return false;}
+  let {row,previous}=seat;
+  for(const input of pending){
+   const pressed=input&~previous;
+   row=moveRow(row,pressed);
+   if(pressed&confirm)break;
+   previous=input;
+  }
+  const changed=paintedRow!==row;
+  paintedRow=row;
+  if(changed||(newFrame&&localPreview)){
+   const gap=gaps[row+1];
+   engine._th03_classic_preview_row(index,Math.max(row,0),index?368+gap:240-gap,128+20*row);
+   localPreview=row===seat.row?undefined:{index,row,open:row===RANDOM?0:1};
+  }
+  return changed;
+ }
  const pictures=new Map();
 function drawQuestion(ctx,x,t){
  if(t===0){ctx.drawImage(mark,x,96);return}
@@ -176,7 +202,8 @@ function drawPortrait(ctx,x,seat,idx,open,alternate){
   ctx.save();
   ctx.imageSmoothingEnabled=false;
   ctx.drawImage(labels,232,116);
-  for(const [s,seat] of state.seats.entries()){
+  for(const [s,confirmed] of state.seats.entries()){
+   const seat=localPreview?.index===s?localPreview:confirmed;
    const x=s?416:32,idx=seat.result??seat.row,open=seat.open??1;
    const gap=gaps[idx+1];
    if(seat.row===RANDOM){
@@ -201,5 +228,5 @@ function drawPortrait(ctx,x,seat,idx,open,alternate){
   }
   ctx.restore();
  }
- return {state,draw};
+ return {state,draw,previewLocal};
 }

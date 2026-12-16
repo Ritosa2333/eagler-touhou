@@ -239,6 +239,18 @@ async function main() {
     dev.press(confirm); // 1P vs CPU.
     dev.step(0, 80);
     assert.equal(dev.game._th03_classic_scene(), characterSelect);
+    if(defaultLocale===3){
+      dev.game._th03_classic_live_navigation();
+      const cursor=()=>dev.game._th03_selection_index(0);
+      const initial=cursor();
+      dev.step(down,1);
+      assert.notEqual(cursor(),initial,'single-tick tap between original polls');
+      dev.step(1,1);
+      assert.equal(cursor(),initial,'immediate reversal');
+      dev.step(1,10);
+      assert.equal(cursor(),initial,'held direction moves once');
+      dev.step(0,4);
+    }
     for (let i = 0; i < 320 && dev.game._th03_classic_scene() === characterSelect; i++) {
       dev.step(i % 18 < 9 ? confirm : 0, 1);
     }

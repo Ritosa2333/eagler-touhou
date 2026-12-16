@@ -178,7 +178,12 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
   channel.onmessage=event=>receive([event.data]);
   channel.oninputbatch=receive;
   channel.onclose=()=>{if(running)fail(Error('另一位玩家已断开'));};
-  return {tick(){if(!running)return;if(now()-lastProgress>(sync.frame===0?45000:10000)){fail(Error('另一位玩家连接超时'));return;}
+  return {
+    *pendingSelection(){
+      if(!selectionGate.allowsPreview(seat))return;
+      for(let frame=sync.frame;frame<sync.nextLocal;frame++)yield sync.local.get(frame);
+    },
+    tick(){if(!running)return;if(now()-lastProgress>(sync.frame===0?45000:10000)){fail(Error('另一位玩家连接超时'));return;}
     return batchInputs(forwardTick);
   },stop(){running=false;sync.close();confirmedAudio?.stop();earlyShots.clear();remoteCharge.clear();localCharge.clear();chargeBoundaries.clear();outputs.clear();proofs.clear();remoteProofs.clear();},get recovering(){return sync.frame<replayThrough;},get pacing(){return {paintTicks,paintStall,confirmationStall,recoveryFrames:Math.max(0,replayThrough-sync.frame),transport:channel.transportStats};},get predictionLimit(){return sync.maxPrediction;},get snapshotStats(){return {captures,restores};},get pause(){return pause;},get frame(){return sync.frame;},get confirmed(){return sync.confirmed;},get confirmedInput(){return confirmedInput;},get rollbacks(){return sync.rollbacks;},get running(){return running;}};
   function forwardTick(){

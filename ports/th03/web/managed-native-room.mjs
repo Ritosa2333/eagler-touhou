@@ -86,7 +86,9 @@ function draw(){
  // Keep that image until the corrected simulation advances, instead of
  // briefly showing two different positions for the same instant.
  const sameTickRepair=engine&&engine===drawnEngine&&target===drawnCanvas&&frame===drawnFrame&&rollbacks!==drawnRollbacks&&!paused&&engine._th03_classic_scene()===9;
- if(engine&&!sameTickRepair&&(engine!==drawnEngine||frame!==drawnFrame||rollbacks!==drawnRollbacks||target!==drawnCanvas||phase!==drawnPhase)){
+ const moved=selectionView&&engine._th03_classic_scene()===3&&
+  selectionView.previewLocal(localSeat,match.pendingSelection(),frame!==drawnFrame);
+ if(engine&&!sameTickRepair&&(moved||engine!==drawnEngine||frame!==drawnFrame||rollbacks!==drawnRollbacks||target!==drawnCanvas||phase!==drawnPhase)){
   const pointer=engine._th03_classic_present(phase);
   if(pointer){
    const context=target.getContext('2d',{alpha:false}),buffer=engine.HEAPU8.buffer;

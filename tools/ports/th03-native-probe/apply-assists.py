@@ -321,7 +321,7 @@ replace('src/app/main/main_process.cpp', '''		if(const auto effect = feedback_sc
 # so replay inputs are still sampled at the same points.
 selection = 'src/app/classic/op/classic_op_selection.cpp'
 replace(selection, 'namespace th03::app {',
-        'extern "C" { bool th03_fast_room_selection = false; }\n\nnamespace th03::app {')
+        'extern "C" { bool th03_fast_room_selection = false, th03_live_navigation = false; }\n\nnamespace th03::app {')
 replace(selection, '''		delay_elapsed_ = 1U;
 		phase_ = ClassicOpSelectionPhase::initial_delay;''', '''		if(th03_fast_room_selection && mode_ == ClassicOpSelectionMode::vs_1p_2p) {
 			// Publish the opening page before the first input poll.
@@ -339,7 +339,10 @@ replace('src/app/classic/op/classic_op_selection_internal.hpp',
         '\t[[nodiscard]] std::array<bool, 2U> confirmed() const noexcept;',
         '\t[[nodiscard]] std::array<bool, 2U> confirmed() const noexcept;\n'
         '\t[[nodiscard]] int th03_selection_state() const noexcept;\n'
-        '\tbool th03_render_selection(unsigned state) noexcept;')
+        '\tbool th03_render_selection(unsigned state) noexcept;\n'
+        '\tbool th03_preview_row(unsigned seat, unsigned row, int x, int y) noexcept;\n'
+        '\tbool redraw_selection(bool both_pages) noexcept;\n'
+        '\tstd::array<std::uint16_t, 2> last_direction_{};')
 replace(selection, 'ClassicOpSelectionInput ClassicOpSelectionTestAccess::normalize_input(', '''int ClassicOpCharacterSelection::th03_selection_state() const noexcept
 {
 	if(th03_fast_room_selection && phase_ == ClassicOpSelectionPhase::initial_blank) return -1;
@@ -374,6 +377,60 @@ bool ClassicOpCharacterSelection::th03_render_selection(unsigned state) noexcept
 }
 
 ClassicOpSelectionInput ClassicOpSelectionTestAccess::normalize_input(''')
+# Refresh the cursor and portrait without ticking curves, RNG or confirmation.
+replace(selection, 'bool ClassicOpCharacterSelection::draw_frame() noexcept', '''
+bool ClassicOpCharacterSelection::redraw_selection(bool both_pages) noexcept
+{
+    const auto access = raster_.access_page();
+    const auto cycle = carry_.curve_cycle;
+    bool ok = raster_.set_access_page(raster_.shown_page()) && draw_frame();
+    carry_.curve_cycle = cycle;
+    ok = raster_.set_access_page(access) && ok;
+    if(ok && both_pages && access != raster_.shown_page()) ok = draw_frame();
+    carry_.curve_cycle = cycle;
+    return ok;
+}
+
+bool ClassicOpCharacterSelection::th03_preview_row(unsigned seat, unsigned row, int x, int y) noexcept
+{
+    if(!room_selection::active || seat >= 2 || row >= available_character_count_) return false;
+    const auto original = selection_[seat];
+    const auto saved = room_selection::seats[seat];
+    selection_[seat] = static_cast<std::uint8_t>(row);
+    room_selection::seats[seat].x = x;
+    room_selection::seats[seat].y = y;
+    room_selection::seats[seat].hide_portrait = y == 108;
+    const bool ok = redraw_selection(false);
+    room_selection::seats[seat] = saved;
+    selection_[seat] = original;
+    return ok;
+}
+
+bool ClassicOpCharacterSelection::draw_frame() noexcept''')
+# Solo records per-tick navigation only in new recordings. Keep the original
+# input cadence for old tapes, page flips, confirmation, and the CPU handoff.
+replace(selection, '''	page_flipped_this_advance_ = false;
+	switch(phase_) {''','''	page_flipped_this_advance_ = false;
+    if(th03_live_navigation && !practice_resume_release_lock_ &&
+       (phase_ == ClassicOpSelectionPhase::draw_and_input || phase_ == ClassicOpSelectionPhase::frame_wait)) {
+        const auto before = selection_;
+        for(std::size_t p = 0; p < 2; ++p) {
+            auto &word = mode_ == ClassicOpSelectionMode::vs_1p_2p ?
+                (p == 0 ? input.player_one : input.player_two) : input.single_player;
+            if(mode_ != ClassicOpSelectionMode::vs_1p_2p && p != active_player_) continue;
+            const auto direction = word & (input_up | input_down);
+            const auto edge = direction & ~last_direction_[p];
+            last_direction_[p] = static_cast<std::uint16_t>(direction);
+            if(!confirmed_[p] && !carry_.input_locked[p]) {
+                if(edge & input_up) selection_[p] = ring_selection_up(selection_[p], available_character_count_);
+                if(edge & input_down) selection_[p] = ring_selection_down(selection_[p], available_character_count_);
+            }
+            word &= ~(input_up | input_down);
+        }
+        if(selection_ != before && !redraw_selection(phase_ == ClassicOpSelectionPhase::frame_wait))
+            return std::unexpected(selection_error(ClassicOpSelectionErrorCode::draw_failed));
+    }
+	switch(phase_) {''')
 replace(selection, '''	case ClassicOpSelectionPhase::draw_and_input:
 		if(!draw_frame()) {''', '''	case ClassicOpSelectionPhase::draw_and_input: {
 		if(room_selection::active) {
@@ -1141,6 +1198,10 @@ extern "C" int th03_semantic_restore(int slot, const eagler_visual::Checkpoint *
 extern "C" int th03_read_selection() {
  auto *backend=th03_active_vs_backend;
  return backend && backend->selection ? backend->selection->th03_selection_state() : -1;
+}
+extern "C" bool th03_preview_row(unsigned seat, unsigned row, int x, int y) {
+ auto *backend=th03_active_vs_backend;
+ return backend && backend->selection && backend->selection->th03_preview_row(seat, row, x, y);
 }
 extern "C" bool th03_render_selection(unsigned state) {
  auto *backend=th03_active_vs_backend;

@@ -18,6 +18,7 @@ export function createSelectionInputGate(selection){
    selection.step(gated,frame);
    return [0,0];
   },
+  allowsPreview(seat){return previousScene===3&&!blocked[seat];},
   capture(){return {previousScene,blocked:[...blocked]};},
   restore(state){previousScene=state.previousScene;blocked=[...state.blocked];},
  };
