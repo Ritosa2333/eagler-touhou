@@ -441,6 +441,7 @@ void CEnemyBullet::Shoot(ENEMY_SHOOT_INFO *shootInfo,bool bSpecialBullet,bool bA
 	{
 		if (freeRecIdx[i]==-1)
 			break;
+		web::graphics::Forget(&m_bullets[freeRecIdx[i]]);
 		m_bullets[freeRecIdx[i]].flag=1;
 		m_bullets[freeRecIdx[i]].bornStageAndGrazeFlag=bornStage;
 		m_bullets[freeRecIdx[i]].curX=originalPattern?float(int(shootInfo->shootOrigX)):shootInfo->shootOrigX;
@@ -805,6 +806,7 @@ void CEnemyBullet::Draw()
 		//   after the first Step() call (i.e. pos-=vel*8, see Step() for detail)
 		if (m_bullets[i].bornStageAndGrazeFlag==3)
 			continue;
+		web::graphics::Motion bullet(&m_bullets[i],m_bullets[i].curX,m_bullets[i].curY);
 		if (m_bullets[i].bornStageAndGrazeFlag>3)
 		{
 			unsigned char imgIdx;
@@ -835,37 +837,32 @@ void CEnemyBullet::Draw()
 		}
 	}
 
-	if (m_noEnemyBullet||m_clearEnemyBulletTimeLeft!=0)
-	{
-		for (int i=0;i<ENEMY_BULLET_N_RECORD_DOT;i++)
-			if (m_bullets[i].flag==1)
-				if (m_bullets[i].dieStageAndMoveType>=4)
-					m_pStage->m_pStageRes->DrawStageObjectImage(m_pStage->m_pStageRes->m_patternArray.GetImagePtr(m_bullets[i].imgIdx),
-												   m_bullets[i].curX,m_bullets[i].curY);
-
-	}
-	else
-	{
-		for (int i=0;i<ENEMY_BULLET_N_RECORD_DOT;i++)
-		{
-			if (m_bullets[i].flag!=1)
-				continue;
-			if (m_bullets[i].bornStageAndGrazeFlag<=2)
-			{
-				m_pStage->m_pStageRes->DrawStageObjectImage(m_pStage->m_pStageRes->m_pImgDotBullet,m_bullets[i].curX,m_bullets[i].curY);
-				m_pStage->m_pStageRes->DrawStageObjectImageColorScaled(m_pStage->m_pStageRes->m_pImgDotBulletShadow,m_bullets[i].curX,
-														  m_bullets[i].curY,m_dotBulletShadowColor[0],
-														  m_dotBulletShadowColor[1],m_dotBulletShadowColor[2]);
-			}
-			else
-				if (m_bullets[i].bornStageAndGrazeFlag>=4)
-				{
-					unsigned char imgIdx=147+m_bullets[i].bornStageAndGrazeFlag/4;
-					m_pStage->m_pStageRes->DrawStageObjectImage(m_pStage->m_pStageRes->m_patternArray.GetImagePtr(imgIdx),
-												   m_bullets[i].curX,m_bullets[i].curY);
-				}
-		}
-	}
+    const bool clearing=m_noEnemyBullet||m_clearEnemyBulletTimeLeft!=0;
+    auto& res=*m_pStage->m_pStageRes;
+    for (int i=0;i<ENEMY_BULLET_N_RECORD_DOT;++i) {
+        auto& b=m_bullets[i];
+        if (b.flag!=1 || (!clearing && b.bornStageAndGrazeFlag==3)) continue;
+        web::graphics::Motion bullet(&b,b.curX,b.curY);
+        if (clearing) {
+            if (b.dieStageAndMoveType>=4)
+                res.DrawStageObjectImage(res.m_patternArray.GetImagePtr(b.imgIdx),b.curX,b.curY);
+        } else if (b.bornStageAndGrazeFlag<=2) {
+#ifdef __EMSCRIPTEN__
+            if (web::graphics::Recording()) {
+                web::graphics::PelletShadow(m_dotBulletShadowColor);
+                res.DrawStageObjectImage(res.m_pImgDotBulletShadow,b.curX,b.curY);
+                web::graphics::PelletShadow(nullptr);
+                continue;
+            }
+#endif
+            res.DrawStageObjectImage(res.m_pImgDotBullet,b.curX,b.curY);
+            res.DrawStageObjectImageColorScaled(res.m_pImgDotBulletShadow,b.curX,b.curY,
+                m_dotBulletShadowColor[0],m_dotBulletShadowColor[1],m_dotBulletShadowColor[2]);
+        } else if (b.bornStageAndGrazeFlag>=4) {
+            const int imgIdx=147+b.bornStageAndGrazeFlag/4;
+            res.DrawStageObjectImage(res.m_patternArray.GetImagePtr(imgIdx),b.curX,b.curY);
+        }
+    }
 }
 
 }

@@ -46,7 +46,32 @@ int Guard(const std::function<void()>& operation){try{operation();return 1;}catc
 }
 extern "C" {
 EMSCRIPTEN_KEEPALIVE int th05_initialize(){if(game)return 0;failed=false;return Guard([]{game=std::make_unique<th5w::CGame>();game->Run();if(!game->m_pCurScheme)throw std::runtime_error("TH05 initialization failed");});}
-EMSCRIPTEN_KEEPALIVE int th05_tick(int render){if(!game||failed||!game->m_pCurScheme)return 0;return Guard([render]{using namespace th5w;if(render){web::graphics::BeginFrame();practice::BeginFrame();}original::BeginTimingFrame();lastStep=practice::AdvancedOpen()?0:game->m_pCurScheme->Step();if(render){game->m_pCurScheme->Draw();practice::DrawStatus();practice::EndFrame();++renderVersion;}original::RenderTiming(false);++ticks;
+EMSCRIPTEN_KEEPALIVE int th05_motion(double fraction,int redraw){
+ const int phase=int(std::clamp(fraction,0.,1.)*256+.5);
+ if(!th5w::web::graphics::MotionPhase(phase,redraw!=0))return 0;
+ ++renderVersion;
+ return 1;
+}
+EMSCRIPTEN_KEEPALIVE int th05_tick(int render){
+ if(!game||failed||!game->m_pCurScheme)return 0;
+ return Guard([render]{
+ using namespace th5w;
+ if(render){web::graphics::BeginFrame();practice::BeginFrame();}
+ original::BeginTimingFrame();
+ lastStep=practice::AdvancedOpen()?0:game->m_pCurScheme->Step();
+ const auto* stage=game->m_curSchemeID==4?static_cast<CStage*>(game->m_pCurScheme):nullptr;
+ // Never interpolate across a skipped draw, scene change or frozen menu.
+ web::graphics::BeginMotion(render && stage && !lastStep && game->m_globalVar.m_smoothMotion &&
+                            !practice::AdvancedOpen() && stage->MotionAllowed());
+ if(render){
+    game->m_pCurScheme->Draw();
+    practice::DrawStatus();
+    practice::EndFrame();
+    ++renderVersion;
+ }
+ web::graphics::EndMotion();
+ original::RenderTiming(false);
+ ++ticks;
  if(lastStep){CScheme* next=nullptr;int id=0;if(CSchemeSwitcher::SwitchScheme(&next,&id,game->m_curSchemeID,lastStep)){delete game->m_pCurScheme;game->m_pCurScheme=next;game->m_curSchemeID=id;}}});}
 EMSCRIPTEN_KEEPALIVE int th05_step(){return th05_tick(1);}
 EMSCRIPTEN_KEEPALIVE double th05_frame_seconds(){return game?double(th5w::original::FrameDelay())/std::max(1.f,game->m_fpsLimit):1./56;}
@@ -68,7 +93,7 @@ EMSCRIPTEN_KEEPALIVE void th05_save(){if(game){game->m_globalVar.SaveConfig();ga
 extern "C" {
 EMSCRIPTEN_KEEPALIVE double th05_player_x(){if(game&&game->m_curSchemeID==4){auto* p=static_cast<th5w::CStage*>(game->m_pCurScheme)->BrowserPlayer();if(p)return 32+p->GetCurX()/16;}return 224;}
 EMSCRIPTEN_KEEPALIVE double th05_player_y(){if(game&&game->m_curSchemeID==4){auto* p=static_cast<th5w::CStage*>(game->m_pCurScheme)->BrowserPlayer();if(p)return 56+p->GetCurY()/16;}return 376;}
-EMSCRIPTEN_KEEPALIVE int th05_replay_open(const char* path,int stage){if(!game||stage<0||stage>6)return 0;return Guard([&]{using namespace th5w;delete game->m_pCurScheme;game->m_pCurScheme=nullptr;auto& g=CGame::GVar();g.m_replay.CloseStage();if(!g.m_replay.LoadFile(path)||!g.m_replay.m_stageFlag[stage])throw std::runtime_error("Invalid uth05win Replay");g.m_bReplayMode=true;g.m_playStage=stage;g.OnBeginGame();auto* next=new CStage;game->m_pCurScheme=next;game->m_curSchemeID=4;next->Initialize();});}
+EMSCRIPTEN_KEEPALIVE int th05_replay_open(const char* path,int stage){if(!game||stage<0||stage>6)return 0;return Guard([&]{using namespace th5w;web::graphics::BeginMotion(false);delete game->m_pCurScheme;game->m_pCurScheme=nullptr;auto& g=CGame::GVar();g.m_replay.CloseStage();if(!g.m_replay.LoadFile(path)||!g.m_replay.m_stageFlag[stage])throw std::runtime_error("Invalid uth05win Replay");g.m_bReplayMode=true;g.m_playStage=stage;g.OnBeginGame();auto* next=new CStage;game->m_pCurScheme=next;game->m_curSchemeID=4;next->Initialize();});}
 EMSCRIPTEN_KEEPALIVE int th05_replay_frame(){return game?game->m_globalVar.m_replay.ReadFrame():0;}
 EMSCRIPTEN_KEEPALIVE int th05_replay_stage(){return game?game->m_globalVar.m_replay.ReadStage():-1;}
 }
@@ -86,7 +111,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE int th05_replay_save(const char* path){if(!game)
 extern "C" EMSCRIPTEN_KEEPALIVE int th05_codepage(){return game?game->m_globalVar.m_textCodePage:0;}
 
 extern "C" EMSCRIPTEN_KEEPALIVE int th05_replay_validate(const char* path){if(!game)return 0;th5w::CReplay parsed;return parsed.LoadFile(path);}
-extern "C" EMSCRIPTEN_KEEPALIVE int th05_draw(){if(!game||!game->m_pCurScheme)return 0;return Guard([]{th5w::web::graphics::BeginFrame();game->m_pCurScheme->Draw();});}
+extern "C" EMSCRIPTEN_KEEPALIVE int th05_draw(){if(!game||!game->m_pCurScheme)return 0;return Guard([]{th5w::web::graphics::BeginFrame();th5w::web::graphics::BeginMotion(false);game->m_pCurScheme->Draw();th5w::web::graphics::EndMotion();++renderVersion;});}
 
 extern "C" EMSCRIPTEN_KEEPALIVE int th05_input_scene(){if(th5w::original::DemoActive())return 14;if(game&&game->m_curSchemeID==4){auto* stage=static_cast<th5w::CStage*>(game->m_pCurScheme);if(stage->BrowserMenu())return 0;if(stage->BrowserDialogue())return 13;}return game?game->m_curSchemeID:0;}
 

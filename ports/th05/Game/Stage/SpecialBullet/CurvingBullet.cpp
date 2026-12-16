@@ -26,6 +26,7 @@ void CCurvingBullet::AddBullet(float origX,float origY,float angle, float speed,
 #ifdef TH05_BROWSER_TESTS
 	original::AuditSpecialShot(4,int(speed));
 #endif
+			for (auto& x:m_bullet[i].nodeX) web::graphics::Forget(&x);
 			m_bullet[i].flag=1;
 			m_bullet[i].angle=angle;
 			m_bullet[i].speed=speed;
@@ -131,9 +132,11 @@ void CCurvingBullet::Draw()
 	{
 		if (m_bullet[i].flag==0)
 			continue;
-		for (int j=0;j<16;j++)
+		for (int j=0;j<16;j++) {
+            web::graphics::Motion segment(&m_bullet[i].nodeX[j],m_bullet[i].nodeX[j],m_bullet[i].nodeY[j]);
 			m_pStage->m_pStageRes->DrawCircle(m_bullet[i].nodeX[j],m_bullet[i].nodeY[j],10.0f*16.0f,
 								 m_bullet[i].color[0],m_bullet[i].color[1],m_bullet[i].color[2],true);
+        }
 	}
 }
 

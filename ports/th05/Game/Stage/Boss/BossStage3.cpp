@@ -891,6 +891,7 @@ void CBossStage3::DrawPuppet()
 		{
 			if (m_puppet[i].curY<=-15.999f*16.0f)
 				continue;
+			web::graphics::Motion puppet(&m_puppet[i],m_puppet[i].curX,m_puppet[i].curY);
 			float drawY=m_puppet[i].curY+(float)(abs(m_pStage->m_curFrame%32-16)/2*16);
 			int img=m_puppet[i].image;
 			if (m_puppet[i].flag==1)
@@ -912,11 +913,12 @@ void CBossStage3::DrawPuppet()
 
 void CBossStage3::DrawShield()
 {
+	web::graphics::Motion shield(web::graphics::Follow(&m_puppet[0]));
 	if (m_shieldState==2)
 	{
 		float c[3]={m_pStage->m_pStageRes->m_palette[9*3]/255.0f,m_pStage->m_pStageRes->m_palette[9*3+1]/255.0f,
 					m_pStage->m_pStageRes->m_palette[9*3+2]/255.0f};
-		m_pStage->m_pStageRes->DrawLine(m_puppet[0].curX,m_puppet[0].curY,m_puppet[1].curX,m_puppet[1].curY,c[0],c[1],c[2],1);
+		m_pStage->m_pStageRes->DrawLine(m_puppet[0].curX,m_puppet[0].curY,m_puppet[1].curX,m_puppet[1].curY,c[0],c[1],c[2],1,web::graphics::Follow(&m_puppet[1]));
 	}
 	if (m_shieldState==3)
 	{

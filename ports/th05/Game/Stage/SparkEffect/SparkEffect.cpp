@@ -34,6 +34,7 @@ void CSparkEffect::AddEffect(float origX,float origY,float baseSpeed,int nTrail,
   if(origX<0||origX>384*16||origY<0||origY>368*16)return;
   for(int i=0;i<nTrail;i++){
    auto& p=m_spark[m_nativeRingOffset];m_nativeRingOffset=(m_nativeRingOffset+1)%64;if(p.flag)continue;
+   web::graphics::Forget(&p);
    p.flag=1;p.age=0;p.curX=origX;p.curY=origY;
    const int angle=isExplode?((nTrail-i)*256/nTrail)&255:int(p.angle);
    const int speed=int(baseSpeed)+(isExplode?0:(original::Random()&31));
@@ -46,6 +47,7 @@ void CSparkEffect::AddEffect(float origX,float origY,float baseSpeed,int nTrail,
 	{
 		if (m_spark[i].flag!=0)
 			continue;
+		web::graphics::Forget(&m_spark[i]);
 		m_spark[i].flag=1;
 		m_spark[i].age=0;
         m_spark[i].curX=origX;
@@ -103,9 +105,11 @@ void CSparkEffect::Draw()
 	color[1]=m_pStage->m_pStageRes->m_palette[12*3+1]/255.0f;
 	color[2]=m_pStage->m_pStageRes->m_palette[12*3+2]/255.0f;
 	for (int i=0;i<SPARK_EFFECT_N_RECORD;i++)
-		if (m_spark[i].flag==1)
+		if (m_spark[i].flag==1) {
+            web::graphics::Motion motion(&m_spark[i],m_spark[i].curX,m_spark[i].curY);
 			m_pStage->m_pStageRes->DrawStageObjectImageColorScaled(m_pStage->m_pStageRes->m_pImgSpark[m_spark[i].age%8],
 													  m_spark[i].curX,m_spark[i].curY,color[0],color[1],color[2]);
+        }
 }
 
 }

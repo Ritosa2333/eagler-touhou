@@ -1,4 +1,5 @@
 #pragma once
+#include "../../portable/Motion.hpp"
 #include "../../gameLib/Graphic/2DImageArray.h"
 #include "../../gameLib/CommonFunction/CommonFunctionGraphic.h"
 #include "../../gameLib/CommonFunction/CommonFunctionMusicSE.h"
@@ -68,7 +69,7 @@ public:
 	void DrawCircle(float gameCoordX,float gameCoordY,float radius,
 					float colorR,float colorG,float colorB,bool bSolid,float alpha=1.0f);
 	void DrawLine(float gameCoordSrcX,float gameCoordSrcY,float gameCoordTarX,float gameCoordTarY,
-				  float colorR,float colorG,float colorB,float width);
+				  float colorR,float colorG,float colorB,float width,web::graphics::Offset tip={});
 	void DrawRectangle(float gameCoordX,float gameCoordY,float width,float height,
 					   float colorR,float colorG,float colorB,bool bSolid,float alpha=1.0f);
 	void DrawPoint(float gameCoordX,float gameCoordY,float colorR,float colorG,float colorB);

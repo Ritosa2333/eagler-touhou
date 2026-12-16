@@ -62,12 +62,29 @@ function frame(time){raf=0;if(closed||!launched)return;
   if(document.hidden){clock.reset();presentation.reset();raf=requestAnimationFrame(frame);return;}
   const gap=clock.add(time);maxGap=Math.max(maxGap,gap);
   let steps=0;
-  if(options.replayViewer&&!playback.advancing())clock.reset();
-  else if(playback.active()&&playback.rate()===0){for(let n=0;n<32&&playback.advancing();n++){playback.tick();audio.pump();steps++;}}
-  else while(clock.consume(module._th05_frame_seconds()/(playback.active()?playback.rate():1))){if(playback.active()){if(!playback.advancing())break;playback.tick();}else{const render=!clock.due(module._th05_frame_seconds());touch.tick(render);if(!module._th05_tick(+render))throw Error('TH05 game frame failed');}audio.pump();steps++;}
+  const rate=playback.active()?playback.rate():1;
+  const advancing=!options.replayViewer||playback.advancing();
+  if(!advancing)clock.reset();
+  else if(rate===0){
+   module._th05_motion(1,0);
+   for(let n=0;n<32&&playback.advancing();n++){playback.tick();audio.pump();steps++;}
+  }else while(clock.consume(module._th05_frame_seconds()/rate)){
+   if(playback.active()&&!playback.advancing())break;
+   const period=module._th05_frame_seconds()/rate;
+   module._th05_motion(clock.credit/period,0);
+   if(playback.active())playback.tick();
+   else{
+    const render=!clock.due(period);
+    touch.tick(render);
+    if(!module._th05_tick(+render))throw Error('TH05 game frame failed');
+   }
+   audio.pump();steps++;
+  }
   playback.update(time);
   if(!module._th05_alive()){void finish();return;}
-  if(presentation.fresh(time,options.limitPresentationTo60!==false,steps,module._th05_frame_seconds()/(playback.active()?playback.rate():1))){module._th05_present();healthFrames++;}
+  const period=module._th05_frame_seconds()/(rate||1);
+  const extra=!steps&&advancing&&rate>0&&module._th05_motion(clock.credit/period,1);
+  if(extra||presentation.fresh(time,options.limitPresentationTo60!==false,steps,period)){module._th05_present();healthFrames++;}
   if((steps||options.replayViewer)&&!firstFrame){firstFrame=true;requestAnimationFrame(()=>{if(!closed)emit('first-frame',launchSerial===undefined?{}:{launchSerial});});}
   if(time-lastHealth>=1000){emit('frame-health',{fps:healthFrames*1000/Math.max(1,time-lastHealth),maxGapMs:maxGap,frameMs:module._th05_frame_seconds()*1000,scene:module._th05_scene(),ticks:module._th05_ticks()});emit('audio-health',audio.health());lastHealth=time;healthFrames=0;maxGap=0;}
   raf=requestAnimationFrame(frame);

@@ -64,8 +64,38 @@ try{
  await press(90);await frame.evaluate(()=>{for(let i=0;i<90;i++)Module._th05_step();});await press(90);await frame.evaluate(()=>{for(let i=0;i<110;i++)Module._th05_step();});
  report.gameplay=await frame.evaluate(()=>({scene:Module._th05_scene(),x:Module._th05_player_x(),y:Module._th05_player_y(),ticks:Module._th05_ticks()}));assert.equal(report.gameplay.scene,4,JSON.stringify(report.gameplay));
  await frame.evaluate(()=>{for(let i=0;i<500&&Module._th05_replay_frame()<30;i++)Module._th05_step();});
+ // Additional presentations must change the scrolling field, not the HUD or simulation.
+ report.motion=await frame.evaluate(()=>{
+  const m=Module,gl=m.canvas.getContext('webgl')||m.canvas.getContext('webgl2');
+  const state=()=>[m._th05_ticks(),m._th05_replay_frame(),m._th05_player_x(),m._th05_player_y()];
+  const pixels=()=>{
+   m._th05_present();
+   const data=new Uint8Array(640*400*4);
+   gl.readPixels(0,0,640,400,gl.RGBA,gl.UNSIGNED_BYTE,data);
+   return new Uint32Array(data.buffer);
+  };
+  m._th05_step();
+  m._th05_motion(0,0);
+  m._th05_step();
+  const before=state(),a=pixels(),redraw=m._th05_motion(.5,1),b=pixels();
+  let field=0,hud=0;
+  for(let i=0;i<a.length;i++)if(a[i]!==b[i]){
+   const x=i%640,y=Math.floor(i/640);
+   if(x>=32&&x<416&&y>=16&&y<384)field++;
+   else hud++;
+  }
+  const duplicate=m._th05_motion(.5,1);
+  m._th05_motion(1,1);
+  return {before,after:state(),redraw,duplicate,field,hud};
+ });
+ assert.deepEqual(report.motion.before,report.motion.after);
+ assert.equal(report.motion.redraw,1);
+ assert.equal(report.motion.duplicate,0);
+ assert.ok(report.motion.field>0);
+ assert.equal(report.motion.hud,0);
  const inputScene=()=>frame.evaluate(()=>Module._th05_input_scene());
  await press(27);await advance(20);assert.equal(await inputScene(),0);
+ assert.equal(await frame.evaluate(()=>Module._th05_motion(1,1)),0,'Pause discards the last moving frame');
  assert.equal(await frame.evaluate(()=>Module._th05_pointer(1,99,215,235,1)),0,'Vanilla pause must not capture touches with ImGui');
  await press(90);assert.equal(await inputScene(),4,'Confirm resumes from the original pause menu');
  await press(27);assert.equal(await inputScene(),0);

@@ -453,6 +453,9 @@ void CChara::Draw()
 
 	if (m_nextLifeComeTimeLeft==0||m_nextLifeComeTimeLeft>32)
 	{
+		// Local input and the hit marker use this tick immediately, as in TH04.
+        const bool replay=CGame::GVar().m_bReplayMode || original::DemoActive();
+        web::graphics::Motion body(replay?web::graphics::Track(this,m_curX,m_curY):web::graphics::Offset{});
 		int imgIdx=0;
 		if (m_deltaX>0)
 			imgIdx=2;
@@ -465,6 +468,7 @@ void CChara::Draw()
 			m_pStage->m_pStageRes->DrawStageObjectImageWhiteMask(m_pStage->m_pStageRes->m_patternArray.GetImagePtr(imgIdx),m_curX,m_curY);
 		if (m_powerLevel>=2)
 		{
+			web::graphics::Motion options(replay?web::graphics::Track(&m_powerLevel,m_lastX,m_lastY):web::graphics::Offset{});
 			m_pStage->m_pStageRes->DrawStageObjectImage(m_pStage->m_pStageRes->m_patternArray.GetImagePtr(26),m_lastX-24.0f*16.0f,m_lastY);
 			m_pStage->m_pStageRes->DrawStageObjectImage(m_pStage->m_pStageRes->m_patternArray.GetImagePtr(26),m_lastX+24.0f*16.0f,m_lastY);
 		}
@@ -499,6 +503,7 @@ void CChara::DrawCollisionArea()
 	//unlike PC98 ver, we draw the collision area
 	if (m_nextLifeComeTimeLeft==0||m_nextLifeComeTimeLeft>32)
 	{
+		web::graphics::Motion marker(web::graphics::Follow(this));
 		float drawX=floor(m_curX/16.0f)*16.0f;
 		float drawY=floor(m_curY/16.0f)*16.0f;
 		// Four native pixels centered on the player; display only.

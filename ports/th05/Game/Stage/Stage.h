@@ -263,6 +263,7 @@ public:
  CChara* BrowserPlayer() const {return m_pChara;}
  bool BrowserMenu() const {return m_bPaused||m_bContinueScr;}
  bool BrowserDialogue() const;
+ bool MotionAllowed() const;
 protected:
 	void DownloadVarFromGlobal();
 	void UploadVarToGlobal();

@@ -14,14 +14,14 @@ namespace th5w{
 
 namespace {
 enum Page { General, Display, Sound, PageCount };
-enum Item { Heading, Rank, Lives, Bombs, Speed, Point, Dream, Power, Bgm, Effects, Reset, Back };
+enum Item { Heading, Rank, Lives, Bombs, Speed, Point, Dream, Power, Smooth, Bgm, Effects, Reset, Back };
 struct MenuPage {
     Item rows[7];
     int count;
 };
 constexpr MenuPage pages[] = {
     {{Heading,Rank,Lives,Bombs,Speed,Reset,Back},7},
-    {{Heading,Point,Dream,Power,Reset,Back},6},
+    {{Heading,Point,Dream,Power,Smooth,Reset,Back},7},
     {{Heading,Bgm,Effects,Reset,Back},5}
 };
 constexpr int MainStep=19;
@@ -433,6 +433,7 @@ void CTitleScreen::DrawOptionMenuItems()
         case Point: setting(tr(L"\u5224\u5b9a\u70b9",L"\u5224\u5b9a\u70b9",L"Hitbox"),o.alwaysHitbox?tr(L"\u5e38\u663e",L"\u5e38\u6642",L"Always"):o.showHitbox?tr(L"\u4f4e\u901f",L"\u4f4e\u901f",L"Focus"):L"OFF");break;
         case Dream: setting(tr(L"\u68a6\u69fd",L"\u5922\u30b2\u30fc\u30b8",L"Dream"),o.numericDream?tr(L"\u6570\u5b57",L"\u6570\u5024",L"Number"):tr(L"\u91cf\u8868",L"\u30b2\u30fc\u30b8",L"Gauge"));break;
         case Power: setting(tr(L"\u706b\u529b",L"\u706b\u529b",L"Power"),o.numericPower?tr(L"\u6570\u5b57",L"\u6570\u5024",L"Number"):tr(L"\u91cf\u8868",L"\u30b2\u30fc\u30b8",L"Gauge"));break;
+        case Smooth: setting(tr(L"\u5e73\u6ed1",L"\u6ed1\u3089\u304b",L"Smooth"),g.m_smoothMotion?L"ON":L"OFF");break;
         case Bgm: setting(tr(L"\u97f3\u4e50\u97f3\u91cf",L"\u97f3\u697d\u97f3\u91cf",L"Music"),std::to_wstring(g.m_musicVolume)+L"%");break;
         case Effects: setting(tr(L"\u97f3\u6548\u97f3\u91cf",L"\u52b9\u679c\u97f3\u91cf",L"Effects"),std::to_wstring(g.m_effectVolume)+L"%");break;
         case Reset: DrawMenuText(tr(L"\u91cd\u7f6e",L"\u521d\u671f\u5316",L"Reset"),320,y,1,active);break;
@@ -472,6 +473,7 @@ void CTitleScreen::ChangeOption(int delta,bool confirm)
     }
     case Dream: o.numericDream=!o.numericDream;break;
     case Power: o.numericPower=!o.numericPower;break;
+    case Smooth: g.m_smoothMotion=!g.m_smoothMotion;break;
     case Bgm: g.m_musicVolume=practice::Config::Bound(g.m_musicVolume+5*delta,0,100);break;
     case Effects: g.m_effectVolume=practice::Config::Bound(g.m_effectVolume+5*delta,0,100);break;
     case Reset:
@@ -480,6 +482,7 @@ void CTitleScreen::ChangeOption(int delta,bool confirm)
             g.m_initDifficulty=1;g.m_nInitLife=3;g.m_nInitBomb=3;g.m_turboMode=true;
         } else if (m_optionPage==Display) {
             o.alwaysHitbox=o.showHitbox=o.numericPower=o.numericDream=false;
+            g.m_smoothMotion=true;
         } else g.m_musicVolume=g.m_effectVolume=100;
         break;
     case Back:
@@ -489,7 +492,10 @@ void CTitleScreen::ChangeOption(int delta,bool confirm)
     }
     if (item!=Heading && item!=Back) {
         if (m_optionPage==General) g.SaveConfig();
-        if (m_optionPage==Display) practice::SaveDisplayOptions();
+        if (m_optionPage==Display) {
+            practice::SaveDisplayOptions();
+            WritePrivateProfileStringA("Display","Smooth",g.m_smoothMotion?"1":"0",TH05_SAVE("thprac-uth05.ini"));
+        }
         if (m_optionPage==Sound) g.SaveMenuVolume();
     }
     CGame::s_pCurGame->m_soundEffect.PlaySound(confirm?11:1);

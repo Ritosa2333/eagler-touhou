@@ -276,6 +276,7 @@ void CBoss::Draw()
 {
 	if (m_bDrawBoss)
 	{
+		web::graphics::Motion body(this,m_curX,m_curY);
 		DrawBoss();
 		DrawExplodeEffect();
 		if (m_curPhase==0xfe)

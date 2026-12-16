@@ -2,6 +2,8 @@
 #include "Graphics.hpp"
 #include <GLES2/gl2.h>
 #include <array>
+#include <cmath>
+#include <unordered_map>
 #include <vector>
 #include <map>
 #include <cstring>
@@ -11,10 +13,10 @@ namespace th5w::web::graphics {
 using Matrix=std::array<float,16>;
 Matrix Unit(){Matrix m{};m[0]=m[5]=m[10]=m[15]=1;return m;}
 Matrix Multiply(const Matrix& a,const Matrix& b){Matrix r{};for(int c=0;c<4;c++)for(int row=0;row<4;row++)for(int k=0;k<4;k++)r[c*4+row]+=a[k*4+row]*b[c*4+k];return r;}
-struct VertexData{float x,y,z,w,u,v,r,g,b,a;};
+struct VertexData{float x,y,z,w,u,v,r,g,b,a; Offset motion;};
 struct Texture{int width=0,height=0;std::vector<unsigned char> rgba;GLuint atlas=0;int x=0,y=0;bool page=false;};
 static bool spriteAtlases=true;
-struct State{bool textured=false,stipple=false,blend=false,depth=false,scissor=false;GLenum src=GL_ONE,dst=GL_ZERO,env=GL_MODULATE,polygon=GL_FILL;GLuint texture=0;std::array<GLboolean,4> mask{1,1,1,1};std::array<GLint,4> clip{0,0,640,480};};
+struct State{bool snapSprite=false;std::array<float,4> pelletShadow{};bool textured=false,stipple=false,blend=false,depth=false,scissor=false;GLenum src=GL_ONE,dst=GL_ZERO,env=GL_MODULATE,polygon=GL_FILL;GLuint texture=0;std::array<GLboolean,4> mask{1,1,1,1};std::array<GLint,4> clip{0,0,640,480};};
 static State state;static std::vector<State> states;
 static Matrix projection=Unit(),model=Unit();static std::vector<Matrix> ps,ms;
 static GLenum matrixMode=GL_MODELVIEW,primitive;static std::array<float,4> color{1,1,1,1};static float u=0,v=0;
@@ -22,13 +24,123 @@ static GLuint program=0,buffer=0,white=0,maskTexture=0;
 static GLuint gameFramebuffer=0,gameTexture=0,gameDepth=0;
 static GLint transformUniform,textureUniform,stippleUniform,envUniform,maskUniform;
 static std::map<GLuint,Texture> textures;static std::vector<VertexData> vertices,triangles,batch;static State batchState;static GLenum batchMode=GL_TRIANGLES;static uint64_t drawCalls=0,submitted=0;
+static GLint snapUniform,phaseUniform,terrainUniform,pelletShadowUniform;
+static GLuint terrainTexture=0;
+static bool drawingTerrain=false;
+// A tick can consume hit flashes and advance draw-side state. Reuse its
+// batches on intermediate swaps instead of calling the scene a second time.
+struct RecordedDraw { State state; GLenum mode; GLuint vbo; GLsizei count; bool overlay; };
+static std::vector<RecordedDraw> draws;
+static size_t recorded=0;
+static bool overlay=false;
+static bool recording=false, moving=false, reusable=false;
+static int phase=256;
+static Offset offset;
+struct Sample { unsigned frame=0; float x=0,y=0; Offset delta; };
+static std::unordered_map<const void*,Sample> samples;
+static unsigned frame=0;
+
+void BeginMotion(bool enabled) {
+    recorded=0;
+    overlay=false;
+    recording=reusable=enabled;
+    moving=false;
+    ++frame;
+    if(!enabled) samples.clear();
+}
+void EndMotion() { Flush(); recording=false; }
+bool Recording() { return recording; }
+void Forget(const void* slot) { if(!samples.empty()) samples.erase(slot); }
+
+Offset Track(const void* slot,float x,float y,bool snapped) {
+    if(!recording) return {};
+    auto& s=samples[slot];
+    if(s.frame==frame) return s.delta;
+    x/=16; y/=16;
+    const float dx=snapped ? x-std::floor(x) : 0;
+    const float dy=snapped ? y-std::floor(y) : 0;
+    const bool continuous=s.frame && s.frame+1==frame &&
+        std::abs(x-s.x)<=64 && std::abs(y-s.y)<=64;
+    s={frame,x,y,{dx+(continuous?s.x-x:0),dy+(continuous?s.y-y:0),dx,dy}};
+    return s.delta;
+}
+Offset Follow(const void* slot) {
+    if(!recording || !slot) return {};
+    const auto it=samples.find(slot);
+    return it!=samples.end() && it->second.frame==frame ? it->second.delta : Offset{};
+}
+Motion::Motion(Offset value):saved(offset) { offset=value; }
+Motion::~Motion() { offset=saved; }
 static Matrix& Current(){return matrixMode==GL_PROJECTION?projection:model;}
 GLuint Shader(GLenum kind,const char* source){GLuint id=glCreateShader(kind);glShaderSource(id,1,&source,nullptr);glCompileShader(id);GLint ok=0;glGetShaderiv(id,GL_COMPILE_STATUS,&ok);if(!ok){char error[2048];glGetShaderInfoLog(id,sizeof(error),nullptr,error);throw std::runtime_error(error);}return id;}
 bool Initialize(){
- const char* vs="attribute vec4 position;attribute vec2 texcoord;attribute vec4 color;uniform mat4 transform;varying vec2 uv;varying vec4 tint;void main(){gl_Position=transform*position;uv=texcoord;tint=color;}";
- const char* fs="#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nuniform sampler2D image;uniform sampler2D maskImage;uniform bool useStipple;uniform bool replaceTexture;varying vec2 uv;varying vec4 tint;void main(){if(useStipple&&texture2D(maskImage,mod(floor(gl_FragCoord.xy),32.)/32.).a<.5)discard;vec4 pixel=texture2D(image,uv);gl_FragColor=replaceTexture?pixel:pixel*tint;}";
+ const char* vs=R"(
+ attribute vec4 position, color, motion;
+ attribute vec2 texcoord;
+ uniform mat4 transform;
+ uniform int phase;
+ uniform bool snapSprite;
+ varying vec2 uv;
+ varying vec4 tint;
+ void main(){
+    gl_Position=transform*position;
+    vec2 shift=mix(motion.xy,motion.zw,float(phase)/256.);
+    if(snapSprite) shift=floor(shift+.5);
+    gl_Position.xy+=shift*vec2(1./320.,-1./240.);
+    uv=texcoord; tint=color;
+ })";
+ const char* fs=R"(
+ #ifdef GL_FRAGMENT_PRECISION_HIGH
+ precision highp float;
+ #else
+ precision mediump float;
+ #endif
+ uniform sampler2D image, maskImage;
+ uniform vec4 pelletShadow;
+ uniform bool useStipple, replaceTexture;
+ uniform bool terrainLayer;
+ varying vec2 uv;
+ varying vec4 tint;
+ // Interpolate vertically after suppressing alternating scanlines. A
+ // half-pixel shift must not change the contrast of dithered terrain.
+ vec4 terrain(vec2 coord,float dy){
+    float f=fract(.5-coord.y/dy);
+    vec2 row=vec2(0.,dy), p=coord+row*f;
+    vec4 a=texture2D(image,p+2.*row), b=texture2D(image,p+row);
+    vec4 c=texture2D(image,p), d=texture2D(image,p-row);
+    vec4 e=texture2D(image,p-2.*row), g=texture2D(image,p-3.*row);
+    // Keep fine detail with a narrow center and small negative outer taps.
+    // The weights sum to one and attenuate alternating rows by 7/8.
+    vec4 here=(22.*c+7.*(b+d)-2.*(a+e))/32.;
+    vec4 next=(22.*d+7.*(c+e)-2.*(b+g))/32.;
+    // Match slopes across row boundaries; keep contrast at half steps.
+    vec4 s0=.65*(d-b)-.075*(e-a);
+    vec4 s1=.65*(e-c)-.075*(g-b);
+    vec4 value=mix(here,next,f*f*(3.-2.*f))+f*(1.-f)*mix(s0,-s1,f);
+    return clamp(value,min(min(b,c),min(d,e)),max(max(b,c),max(d,e)));
+ }
+ void main(){
+    if(useStipple&&texture2D(maskImage,mod(floor(gl_FragCoord.xy),32.)/32.).a<.5)discard;
+    if(pelletShadow.a>0.){
+       // Keep the 52-pixel area of the original TH05 pellet.
+       // Only the shading comes from TH05's original 8x8 shadow mask.
+       // The quad includes a 2px margin: even at a fractional center the
+       // radial coverage reaches zero before the rasterizer clips it.
+       vec2 d=(uv-.5)*12.;
+       float coverage=smoothstep(-9.,9.,52./3.14159265-dot(d,d));
+       float shade=texture2D(image,clamp(.5+d/8.,.0625,.9375)).a;
+       gl_FragColor=vec4(mix(tint.rgb,pelletShadow.rgb,shade),coverage*tint.a);
+       return;
+    }
+    vec4 pixel=terrainLayer ? terrain(uv,1./400.) : texture2D(image,uv);
+    gl_FragColor=replaceTexture?pixel:pixel*tint;
+ })";
  GLuint a=Shader(GL_VERTEX_SHADER,vs),b=Shader(GL_FRAGMENT_SHADER,fs);program=glCreateProgram();glAttachShader(program,a);glAttachShader(program,b);
- glBindAttribLocation(program,0,"position");glBindAttribLocation(program,1,"texcoord");glBindAttribLocation(program,2,"color");glLinkProgram(program);glDeleteShader(a);glDeleteShader(b);GLint ok;glGetProgramiv(program,GL_LINK_STATUS,&ok);if(!ok)return false;
+ glBindAttribLocation(program,0,"position");glBindAttribLocation(program,1,"texcoord");glBindAttribLocation(program,2,"color");glBindAttribLocation(program,3,"motion");glLinkProgram(program);glDeleteShader(a);glDeleteShader(b);GLint ok;glGetProgramiv(program,GL_LINK_STATUS,&ok);if(!ok)return false;
+ snapUniform=glGetUniformLocation(program,"snapSprite");
+ phaseUniform=glGetUniformLocation(program,"phase");
+ terrainUniform=glGetUniformLocation(program,"terrainLayer");
+ pelletShadowUniform=glGetUniformLocation(program,"pelletShadow");
  maskUniform=glGetUniformLocation(program,"maskImage");transformUniform=glGetUniformLocation(program,"transform");textureUniform=glGetUniformLocation(program,"image");stippleUniform=glGetUniformLocation(program,"useStipple");envUniform=glGetUniformLocation(program,"replaceTexture");
  glGenBuffers(1,&buffer);glGenTextures(1,&white);glBindTexture(GL_TEXTURE_2D,white);const unsigned char pixel[]={255,255,255,255};glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,1,1,0,GL_RGBA,GL_UNSIGNED_BYTE,pixel);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
  glGenTextures(1,&maskTexture);glBindTexture(GL_TEXTURE_2D,maskTexture);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_REPEAT);glPixelStorei(GL_UNPACK_ALIGNMENT,1);
@@ -42,17 +154,24 @@ extern "C" int th05_scene();
 static int frameInset;
 void BeginFrame(){
  frameInset=th05_scene()==6?0:40; // SCHEME_SELECTREPLAYSCREEN
- Flush();drawCalls=submitted=0;glBindFramebuffer(GL_FRAMEBUFFER,gameFramebuffer);glViewport(0,0,640,480);
+ Flush();reusable=false;drawCalls=submitted=0;glBindFramebuffer(GL_FRAMEBUFFER,gameFramebuffer);glViewport(0,0,640,480);
 }
 // Fit all 480 logical ImGui rows into the region that will be presented.
 int BeginOverlay(){
  Flush();
+ overlay=true;
  glViewport(0,frameInset,640,480-2*frameInset);
  return frameInset;
 }
 void Present(){Flush();const auto oldProjection=projection,oldModel=model;const auto oldMode=matrixMode;PushAttrib(GL_ALL_ATTRIB_BITS);glBindFramebuffer(GL_FRAMEBUFFER,0);glViewport(0,0,640,400);Disable(GL_BLEND);Disable(GL_SCISSOR_TEST);Disable(GL_DEPTH_TEST);Disable(GL_POLYGON_STIPPLE);Enable(GL_TEXTURE_2D);BindTexture(GL_TEXTURE_2D,gameTexture);TexEnv(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_REPLACE);PolygonMode(GL_FRONT_AND_BACK,GL_FILL);ColorMask(1,1,1,1);MatrixMode(GL_PROJECTION);Identity();Ortho(0,640,frameInset,480-frameInset,-1,1);MatrixMode(GL_MODELVIEW);Identity();Color(1,1,1,1);Begin(GL_QUADS);TexCoord(0,0);Vertex(0,0);TexCoord(1,0);Vertex(640,0);TexCoord(1,1);Vertex(640,480);TexCoord(0,1);Vertex(0,480);End();Flush();projection=oldProjection;model=oldModel;matrixMode=oldMode;PopAttrib();}
 void Begin(GLenum value){primitive=value;vertices.clear();}
-void Vertex(float x,float y,float z){vertices.push_back({x,y,z,1,u,v,color[0],color[1],color[2],color[3]});}
+void Vertex(float x,float y,float z){
+ if(state.pelletShadow[3]){
+    x+=(u-.5f)*4;
+    y+=(v-.5f)*4;
+ }
+ vertices.push_back({x,y,z,1,u,v,color[0],color[1],color[2],color[3],offset});
+}
 void TexCoord(float x,float y){u=x;v=y;}
 void Color(float r,float g,float b,float a){color={r,g,b,a};}
 void End(){
@@ -64,26 +183,120 @@ void End(){
  else triangles=vertices;
  if(mode==GL_LINE_LOOP){triangles.clear();for(size_t i=0;i<vertices.size();i++){triangles.push_back(vertices[i]);triangles.push_back(vertices[(i+1)%vertices.size()]);}mode=GL_LINES;}
  State drawState=state;const Texture* region=nullptr;int atlasSize=1;
- if(spriteAtlases&&state.textured){auto found=textures.find(state.texture);if(found!=textures.end()&&found->second.atlas&&std::all_of(triangles.begin(),triangles.end(),[](const VertexData& p){return p.u>=0&&p.u<=1&&p.v>=0&&p.v<=1;})){region=&found->second;drawState.texture=region->atlas;atlasSize=textures.at(region->atlas).width;}}
+ if(spriteAtlases&&state.textured&&!state.pelletShadow[3]){auto found=textures.find(state.texture);if(found!=textures.end()&&found->second.atlas&&std::all_of(triangles.begin(),triangles.end(),[](const VertexData& p){return p.u>=0&&p.u<=1&&p.v>=0&&p.v<=1;})){region=&found->second;drawState.texture=region->atlas;atlasSize=textures.at(region->atlas).width;}}
+ // For nearest-filtered sprites, round one interpolated anchor for the
+ // whole quad. At half pixels independent texel ties can stretch a row.
+ if(recording && region && primitive==GL_QUADS && vertices.size()==4){
+    drawState.snapSprite=true;
+    const float dx=vertices[0].x-std::floor(vertices[0].x);
+    const float dy=vertices[0].y-std::floor(vertices[0].y);
+    for(auto& p:triangles){
+        p.x-=dx; p.y-=dy;
+        p.motion.x0+=dx; p.motion.x1+=dx;
+        p.motion.y0-=dy; p.motion.y1-=dy;
+    }
+ }
  const auto texture=[](const State& value){return value.textured&&value.texture?value.texture:white;};
- const bool matches=texture(drawState)==texture(batchState)&&drawState.stipple==batchState.stipple&&drawState.blend==batchState.blend&&drawState.depth==batchState.depth&&drawState.scissor==batchState.scissor&&drawState.src==batchState.src&&drawState.dst==batchState.dst&&drawState.env==batchState.env&&drawState.textured==batchState.textured&&drawState.mask==batchState.mask&&(!drawState.scissor||drawState.clip==batchState.clip)&&mode==batchMode;
+ const bool matches=drawState.snapSprite==batchState.snapSprite&&drawState.pelletShadow==batchState.pelletShadow&&texture(drawState)==texture(batchState)&&drawState.stipple==batchState.stipple&&drawState.blend==batchState.blend&&drawState.depth==batchState.depth&&drawState.scissor==batchState.scissor&&drawState.src==batchState.src&&drawState.dst==batchState.dst&&drawState.env==batchState.env&&drawState.textured==batchState.textured&&drawState.mask==batchState.mask&&(!drawState.scissor||drawState.clip==batchState.clip)&&mode==batchMode;
  if(!batch.empty()&&(!matches||batch.size()+triangles.size()>65536))Flush();
  if(batch.empty()){batchState=drawState;batchMode=mode;}
  const Matrix transform=Multiply(projection,model);
  for(auto point:triangles){if(region){point.u=(region->x+point.u*region->width)/atlasSize;point.v=(region->y+point.v*region->height)/atlasSize;}const float x=point.x,y=point.y,z=point.z;
   point.x=transform[0]*x+transform[4]*y+transform[8]*z+transform[12];point.y=transform[1]*x+transform[5]*y+transform[9]*z+transform[13];
   point.z=transform[2]*x+transform[6]*y+transform[10]*z+transform[14];point.w=transform[3]*x+transform[7]*y+transform[11]*z+transform[15];batch.push_back(point);
+  if(point.motion.x0!=point.motion.x1 || point.motion.y0!=point.motion.y1) moving=true;
  }
 }
-void Flush(){
- if(batch.empty())return;
- glUseProgram(program);glBindBuffer(GL_ARRAY_BUFFER,buffer);glBufferData(GL_ARRAY_BUFFER,batch.size()*sizeof(VertexData),batch.data(),GL_STREAM_DRAW);
+static void Submit(const State& batchState,GLenum batchMode,GLsizei count) {
+ glUseProgram(program);
+ glUniform1i(snapUniform,batchState.snapSprite);
+ glUniform1i(phaseUniform,phase);
+ glUniform4fv(pelletShadowUniform,1,batchState.pelletShadow.data());
+ glUniform1i(terrainUniform,terrainTexture && batchState.textured && batchState.texture==terrainTexture);
+ glEnableVertexAttribArray(3);
+ glVertexAttribPointer(3,4,GL_FLOAT,GL_FALSE,sizeof(VertexData),(void*)(10*sizeof(float)));
  for(int n=0;n<3;n++)glEnableVertexAttribArray(n);glVertexAttribPointer(0,4,GL_FLOAT,GL_FALSE,sizeof(VertexData),nullptr);glVertexAttribPointer(1,2,GL_FLOAT,GL_FALSE,sizeof(VertexData),(void*)(4*sizeof(float)));glVertexAttribPointer(2,4,GL_FLOAT,GL_FALSE,sizeof(VertexData),(void*)(6*sizeof(float)));
  const Matrix transform=Unit();glUniformMatrix4fv(transformUniform,1,GL_FALSE,transform.data());glUniform1i(textureUniform,0);glUniform1i(maskUniform,1);glUniform1i(stippleUniform,batchState.stipple);glUniform1i(envUniform,batchState.textured&&batchState.env==GL_REPLACE);
  batchState.blend?glEnable(GL_BLEND):glDisable(GL_BLEND);batchState.depth?glEnable(GL_DEPTH_TEST):glDisable(GL_DEPTH_TEST);batchState.scissor?glEnable(GL_SCISSOR_TEST):glDisable(GL_SCISSOR_TEST);glBlendFunc(batchState.src,batchState.dst);glColorMask(batchState.mask[0],batchState.mask[1],batchState.mask[2],batchState.mask[3]);
  if(batchState.scissor)glScissor(batchState.clip[0],batchState.clip[1],batchState.clip[2],batchState.clip[3]);
  glActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,maskTexture);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,batchState.textured&&batchState.texture?batchState.texture:white);
- glDrawArrays(batchMode,0,batch.size());++drawCalls;submitted+=batch.size();batch.clear();glBindTexture(GL_TEXTURE_2D,state.texture);
+ glDrawArrays(batchMode,0,count);++drawCalls;submitted+=count;glBindTexture(GL_TEXTURE_2D,state.texture);
+}
+void Flush(){
+ if(batch.empty())return;
+ const GLsizei count=GLsizei(batch.size());
+ GLuint target=buffer;
+ if(recording && !drawingTerrain){
+    if(recorded==draws.size()){
+        GLuint vbo;
+        glGenBuffers(1,&vbo);
+        draws.push_back({{},0,vbo,0,false});
+    }
+    target=draws[recorded].vbo;
+    draws[recorded++]={batchState,batchMode,target,count,overlay};
+ }
+ glBindBuffer(GL_ARRAY_BUFFER,target);
+ glBufferData(GL_ARRAY_BUFFER,count*sizeof(VertexData),batch.data(),GL_STREAM_DRAW);
+ Submit(batchState,batchMode,count);
+ batch.clear();
+}
+void PelletShadow(const float* rgb){
+ if(rgb) state.pelletShadow={rgb[0],rgb[1],rgb[2],1};
+ else state.pelletShadow={};
+}
+// Compose the tile ring once per tick. Only its flattened quad needs to
+// survive for subsequent refreshes, before any effects or actors are drawn.
+void BeginTerrain() {
+ Flush();
+ drawingTerrain=true;
+}
+void EndTerrain(int left,int bottom,Offset scroll) {
+ Flush();
+ drawingTerrain=false;
+ constexpr int width=384,height=400;
+ if(!terrainTexture) {
+    glGenTextures(1,&terrainTexture);
+    glBindTexture(GL_TEXTURE_2D,terrainTexture);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,width,height,0,GL_RGBA,GL_UNSIGNED_BYTE,nullptr);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+ } else glBindTexture(GL_TEXTURE_2D,terrainTexture);
+ glCopyTexSubImage2D(GL_TEXTURE_2D,0,0,0,left,bottom,width,height);
+ const GLuint saved=state.texture;
+ BindTexture(GL_TEXTURE_2D,terrainTexture);
+ Motion layer(scroll);
+ Begin(GL_QUADS);
+ TexCoord(0,0); Vertex(left,bottom);
+ TexCoord(1,0); Vertex(left+width,bottom);
+ TexCoord(1,1); Vertex(left+width,bottom+height);
+ TexCoord(0,1); Vertex(left,bottom+height);
+ End();
+ BindTexture(GL_TEXTURE_2D,saved);
+}
+bool MotionPhase(int value,bool redraw) {
+ if(!redraw){phase=value;return false;}
+ if(!reusable || !recorded || !moving || value<=phase)return false;
+ phase=value;
+ drawCalls=submitted=0;
+ glBindFramebuffer(GL_FRAMEBUFFER,gameFramebuffer);
+ glViewport(0,0,640,480);
+ glDisable(GL_SCISSOR_TEST);
+ glColorMask(1,1,1,1);
+ glClearColor(0,0,0,1);
+ glClear(GL_COLOR_BUFFER_BIT);
+ bool inOverlay=false;
+ for(size_t i=0;i<recorded;++i){
+    const auto& d=draws[i];
+    if(d.overlay && !inOverlay){
+        glViewport(0,frameInset,640,480-2*frameInset);
+        inOverlay=true;
+    }
+    glBindBuffer(GL_ARRAY_BUFFER,d.vbo);
+    Submit(d.state,d.mode,d.count);
+ }
+ return true;
 }
 void Clear(GLbitfield bits){Flush();state.scissor?glEnable(GL_SCISSOR_TEST):glDisable(GL_SCISSOR_TEST);if(state.scissor)glScissor(state.clip[0],state.clip[1],state.clip[2],state.clip[3]);glColorMask(state.mask[0],state.mask[1],state.mask[2],state.mask[3]);glClear(bits);}
 void Scissor(GLint x,GLint y,GLsizei w,GLsizei h){state.clip={x,y,w,h};}

@@ -112,6 +112,10 @@ void CBackground::Draw()
 	}
 #ifdef __EMSCRIPTEN__
  if(m_tileAtlas){
+  // Track world scroll in sixteenth pixels, before wrapping the tile ring.
+  const auto scroll=m_bForceDraw?web::graphics::Offset{}:web::graphics::Track(&m_curPos,0,m_curPos,true);
+  const bool smooth=scroll.y0!=0 || scroll.y1!=0;
+  if(smooth) web::graphics::BeginTerrain();
   glBindTexture(GL_TEXTURE_2D,m_tileAtlas->GetTexID());glBegin(GL_QUADS);
   for(int i=0;i<25;i++)for(int j=0;j<24;j++){
    const int tile=*ptr++;const float u=(tile%16)/16.f,v=(tile/16)/16.f;
@@ -121,7 +125,10 @@ void CBackground::Draw()
    glTexCoord2f(u,v);glVertex2f(x,y);glTexCoord2f(u+1/16.f,v);glVertex2f(x+16,y);
    glTexCoord2f(u+1/16.f,v+1/16.f);glVertex2f(x+16,y+16);glTexCoord2f(u,v+1/16.f);glVertex2f(x,y+16);
   }
-  glEnd();glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();return;
+  glEnd();
+  if(smooth) web::graphics::EndTerrain(m_pStage->m_playAreaUpperLeftX,
+    CGame::s_pCurGame->m_gameWindow.m_height-(m_pStage->m_playAreaUpperLeftY+384+yOff),scroll);
+  glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();return;
  }
 #endif
 	for (int i=0;i<25;i++)

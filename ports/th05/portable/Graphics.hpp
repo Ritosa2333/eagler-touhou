@@ -1,4 +1,5 @@
 #pragma once
+#include "Motion.hpp"
 #include <GL/gl.h>
 #include <GL/glu.h>
 // The game uses a small immediate graphics vocabulary. Translate it to GLES2

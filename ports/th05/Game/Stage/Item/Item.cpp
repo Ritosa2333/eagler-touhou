@@ -63,6 +63,7 @@ void CItem::AddItem(float itemX,float itemY,unsigned char itemType,float velX,fl
 	for (int i=0;i<ITEM_N_RECORD;i++)
 		if (m_item[i].flag==0)
 		{
+			web::graphics::Forget(&m_item[i]);
 			m_item[i].flag=1;original::ItemSpawned();
 			m_item[i].curX=itemX;
 			m_item[i].curY=itemY;
@@ -162,9 +163,11 @@ void CItem::Draw()
 			}
 		}
 	for (int i=0;i<ITEM_N_RECORD;i++)
-		if (m_item[i].flag==1)
+		if (m_item[i].flag==1) {
+            web::graphics::Motion motion(&m_item[i],m_item[i].curX,m_item[i].curY);
 			m_pStage->m_pStageRes->DrawStageObjectImage(m_pStage->m_pStageRes->m_patternArray.GetImagePtr(m_item[i].imgIdx),
 										   m_item[i].curX,m_item[i].curY);
+        }
 }
 
 }

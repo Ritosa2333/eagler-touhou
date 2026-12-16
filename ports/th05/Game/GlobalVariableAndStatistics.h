@@ -43,6 +43,7 @@ public:
 	void LoadConfig();
 	void LoadProgramConfig();
 	void SaveConfig();
+    bool m_smoothMotion=true;
     int m_musicVolume=100, m_effectVolume=100;
     void SaveMenuVolume();
     void ApplyMenuVolume();

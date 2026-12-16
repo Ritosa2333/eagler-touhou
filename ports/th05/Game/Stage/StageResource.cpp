@@ -506,7 +506,7 @@ void CStageResource::DrawCircle(float gameCoordX,float gameCoordY,float radius,f
 }
 
 void CStageResource::DrawLine(float gameCoordSrcX,float gameCoordSrcY,float gameCoordTarX,float gameCoordTarY,
-							  float colorR,float colorG,float colorB,float width)
+							  float colorR,float colorG,float colorB,float width,web::graphics::Offset tip)
 {
 	gameCoordSrcX=gameCoordSrcX/16.0f+m_pStage->m_playAreaUpperLeftX;
 	gameCoordSrcY=gameCoordSrcY/16.0f+m_pStage->m_playAreaUpperLeftY;
@@ -535,8 +535,13 @@ void CStageResource::DrawLine(float gameCoordSrcX,float gameCoordSrcY,float game
   const float length=sqrtf(dx*dx+dy*dy);
   if(length>0){const float nx=-dy/length*width*.5f,ny=dx/length*width*.5f;
    glBegin(GL_QUADS);
-   glVertex2f(gameCoordSrcX+nx,gameCoordSrcY+ny);glVertex2f(gameCoordTarX+nx,gameCoordTarY+ny);
-   glVertex2f(gameCoordTarX-nx,gameCoordTarY-ny);glVertex2f(gameCoordSrcX-nx,gameCoordSrcY-ny);
+   glVertex2f(gameCoordSrcX+nx,gameCoordSrcY+ny);
+   {
+    web::graphics::Motion end(tip);
+    glVertex2f(gameCoordTarX+nx,gameCoordTarY+ny);
+    glVertex2f(gameCoordTarX-nx,gameCoordTarY-ny);
+   }
+   glVertex2f(gameCoordSrcX-nx,gameCoordSrcY-ny);
    glEnd();
   }
  }else
@@ -545,7 +550,7 @@ void CStageResource::DrawLine(float gameCoordSrcX,float gameCoordSrcY,float game
 	glLineWidth(width);
     glBegin(GL_LINES);
 		glVertex2f(gameCoordSrcX,gameCoordSrcY);
-		glVertex2f(gameCoordTarX,gameCoordTarY);
+		{ web::graphics::Motion end(tip); glVertex2f(gameCoordTarX,gameCoordTarY); }
 	glEnd();
 	glLineWidth(1);
  }
