@@ -46,6 +46,14 @@ th12 的托管帧循环检查直接运行浏览器循环、显示限频器和插
 
 在本作 `ADAPTATION.md` 的“运行验收记录”按对应编号填写操作和结果。通过时链接[验证记录](record-template.md)，并写明本次构建模式。
 
+## SDL 播放队列
+
+[th16 的 AudioDevice](../../ports/th16/web/cpp/sdl/AudioDevice.cpp) 和 [th20 的 AudioHost](../../ports/th20/web/cpp/sdl/AudioHost.cpp) 共用 [SdlPlaybackQueue](../../common/include/eagler/audio/SdlPlaybackQueue.hpp)。主线程以双声道浮点 PCM 供数。首次补到 3072 帧，之后低于 2048 帧才继续补，每块最多 1024 帧。每轮补数读取一次队列深度，末块按缺口裁切。混音或提交失败时保留已提交的块数和帧数，下一次继续补。
+
+作品决定采样率、何时启动或暂停设备，以及何时停止供数。th16 统计混音进度，th20 按成功提交的帧数计数并在混音分段之间处理通知。即时音效继续由 [WebSfx](../../common/include/eagler/audio/WebSfx.hpp) 输出。接入时将两个头文件列入构建输入，检查暂停游标、恢复输出和关闭顺序。
+
+[th09 的 Windows 音频回调](../../ports/th09/web/cpp/sdl/AudioDevice.cpp) 在设备线程按需取数，[th17](../../ports/th17/web/cpp/sdl/AudioDevice.cpp) 按整块补到至少 6144 帧。这两条路径保留各自的调度和缓冲策略。
+
 ## 声音验收方法
 
 缺失曲目与解码失败分开处理。曲目尚未导入、下载或挂载时，选曲、暂停、淡出和定位均可继续，不能访问不存在的音乐声部，也不能接着播放上一曲。已有资源写入通知的播放器沿原通知恢复；其他播放器在下一次选曲时重试。音乐补入不改变游戏状态或录像。运行中的本地音乐挂载完成事件不重新打开下载浮窗，真实网络下载和原版音乐转换沿各自进度显示。
