@@ -307,8 +307,13 @@ void DrawAdvanced(){
  Panel tools(Surface::Score,8,12,296,270);
  DrawTools(tools,false);
  Panel tabs(Surface::Score,8,292,296,176);
- for(int i=0;i<5;++i)
-  if(tabs.Row(12+i*27,pages[i],settings.page==i,27))settings.Page(i);
+ tabs.Heading(Text(u8"\u8bed\u8a00"));
+ const int current=locale::LanguageIndex(locale::PracticeLanguage());
+ for(int i=0;i<4;++i){
+  const int index=(i+2)%4;
+  if(tabs.Row(43+i*26,locale::Names[index],index==current,26))locale::Choose(index);
+ }
+ if(ImGui::IsKeyPressed('L'))locale::Choose((current+1)%4);
  tabs.Rule(146);
  tabs.Text(272,150,Text(u8"\u8fd4\u56de"),gold,true);
  if(tabs.Click(6,147,284,28)){SetAdvancedOpen(false);return;}

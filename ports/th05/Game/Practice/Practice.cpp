@@ -13,6 +13,7 @@
 #include <cstdio>
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND,UINT,WPARAM,LPARAM);
 #endif
+namespace th5w::web { void ReserveLabels(ImFontAtlas&,ImFontGlyphRangesBuilder&); }
 namespace th5w { namespace practice {
 namespace {
 bool available=true;
@@ -50,13 +51,7 @@ bool Initialize(HWND window) {
  ImGuiIO& io = ImGui::GetIO(); io.IniFilename = NULL; io.LogFilename = NULL;
  io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;
  ImGui::StyleColorsDark();
- #ifdef __EMSCRIPTEN__
- const char* font="/data/gothic.ttf";
-#else
- char font[MAX_PATH]; GetWindowsDirectoryA(font,MAX_PATH);
- strcat_s(font,"\\Fonts\\msyh.ttc");
-#endif
- static ImVector<ImWchar> glyphRanges;ImFontGlyphRangesBuilder ranges;
+ ImFontGlyphRangesBuilder ranges;
  ranges.AddRanges(io.Fonts->GetGlyphRangesChineseSimplifiedCommon());ranges.AddRanges(io.Fonts->GetGlyphRangesJapanese());ranges.AddText(th5w::locale::Text(u8"\u5e27\u9636\u6bb5\u4ece\u5173\u5361\u8d77\u59cb\u5904\u5f00\u59cb\uff08\u6ca1\u6709\u9053\u4e2d\uff09"));ranges.AddText(th5w::locale::Text(u8"\u66f4\u591a\u6e38\u620f\u4fe1\u606f\u7075\u68a6\u9b54\u7406\u6c99\u9b45\u5e7d\u9999"));ranges.AddText(AdvancedGlyphs());ranges.AddText(SectionGlyphs());
  for(int stage=0;stage<7;stage++){
   for(int warp=1;warp<=2;warp++){
@@ -76,9 +71,20 @@ bool Initialize(HWND window) {
  ranges.AddText(th5w::locale::Text(u8"\u5bf9\u8bdd"));for(auto* row=locale::Table();row->source;++row){
   ranges.AddText(row->source);
   ranges.AddText(row->japanese);
+  ranges.AddText(row->traditional);
  }
+#ifdef __EMSCRIPTEN__
+ ImFontConfig config;
+ config.SizePixels=16;
+ io.Fonts->AddFontDefault(&config);
+ web::ReserveLabels(*io.Fonts,ranges);
+#else
+ char font[MAX_PATH]; GetWindowsDirectoryA(font,MAX_PATH);
+ strcat_s(font,"\\Fonts\\msyh.ttc");
+ static ImVector<ImWchar> glyphRanges;
  ranges.BuildRanges(&glyphRanges);
  if (GetFileAttributesA(font)==INVALID_FILE_ATTRIBUTES || !io.Fonts->AddFontFromFileTTF(font,16,NULL,glyphRanges.Data)) io.Fonts->AddFontDefault();
+#endif
 #ifdef __EMSCRIPTEN__
  web::InitializeUI();
 #else

@@ -1,6 +1,7 @@
 #include ".\globalvariableandstatistics.h"
 #include "Original/OriginalFeatures.h"
 #include "Practice/Practice.h"
+#include "../portable/Localization.hpp"
 #include <string.h>
 #include <time.h>
 #include <string>
@@ -106,9 +107,18 @@ void CGlobalVariableAndStatistics::SaveMenuVolume()
     ApplyMenuVolume();
 }
 
+void locale::Choose(int language)
+{
+    Select(language);
+    WritePrivateProfileStringA("Display","Language",std::to_string(language).c_str(),TH05_SAVE("thprac-uth05.ini"));
+}
+
 void CGlobalVariableAndStatistics::LoadConfig()
 {
     const auto file=TH05_SAVE("thprac-uth05.ini");
+    int language=locale::LaunchLanguage();
+    if (language<0) language=GetPrivateProfileIntA("Display","Language",-1,file);
+    if (language>=0 && language<4) locale::Select(language);
     m_hitboxes=practice::Config::Bound(GetPrivateProfileIntA("Display","Hitboxes",HitboxesOff,file),HitboxesOff,HitboxesAll);
     m_smoothMotion=GetPrivateProfileIntA("Display","Smooth",1,file)!=0;
     m_musicVolume=practice::Config::Bound(GetPrivateProfileIntA("Sound","Music",100,file),0,100);

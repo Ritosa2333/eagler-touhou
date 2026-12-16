@@ -25,6 +25,7 @@ protected:
 	unsigned char m_palette[48];
 	unsigned char m_lastTextColorIdx;
 	unsigned char m_curTextColorIdx;
+	int m_endingId, m_page, m_lastPage;
 	vector<unsigned char> m_lastText;
 	vector<unsigned char> m_curText;
 	vector<pair<vector<unsigned char>, unsigned char> > m_colorTable;

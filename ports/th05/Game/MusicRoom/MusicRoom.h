@@ -10,7 +10,6 @@ class CMusicRoom : public CScheme {
  Cth5DatFile m_music;
  C2DImage* m_background;
  C2DImage* m_polygonBackground;
- GLuint m_font;
  unsigned char m_palette[48];
  int m_game,m_selection,m_playing,m_top,m_age,m_repeat,m_fade,m_commentAge;
  bool m_quit,m_ready,m_playFailed;

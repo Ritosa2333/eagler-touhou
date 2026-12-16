@@ -195,7 +195,7 @@ void CBossStage4::DeathSequenceVerStage4()
 			int idx=pPackFile->GetChildFileIndex(tx2File);
 			unsigned char *pContent=pPackFile->GetChildFileContentPointer(idx);
 			int offset=*(unsigned short *)(pContent+CGame::GVar().m_playChara*2);
-			m_pStage->m_pDialogue->SetDialogueScript(pContent+offset);
+			m_pStage->m_pDialogue->SetDialogueScript(pContent,offset,tx2File[4]-'0');
 			m_pStage->m_pDialogue->Run();
 			return;
 		}

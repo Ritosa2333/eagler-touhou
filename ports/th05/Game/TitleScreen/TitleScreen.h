@@ -26,7 +26,8 @@ protected:
 
 	C2DImage *m_pPracticeDescription;
  C2DImage* m_pSpeedDescription[2];
-	void CreatePracticeDescription();
+	std::string m_descriptionLanguage;
+    void CreatePracticeDescription();
 	C2DImage *m_pMenuImgPractice;
 	C2DImage *m_pMenuImgReplay;
 	th5w::C2DImageArray m_spriteArray;

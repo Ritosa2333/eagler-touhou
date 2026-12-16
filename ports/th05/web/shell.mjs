@@ -1,3 +1,4 @@
+import {fontCells} from './font-cells.mjs';
 import {FrameClock,PresentationClock} from './clock.mjs';
 import createModule from './th05.mjs';
 import {decodeContent,digest} from './data.mjs';
@@ -93,13 +94,20 @@ function frame(time){raf=0;if(closed||!launched)return;
 const api={running:()=>launched,viewer:()=>options.replayViewer===true,resources,languagePack,
  get store(){return store;},sync,
  async configure(value){options=value.options;music=value.music;language=value.language;
-  if(language!=='ja'&&!module.FS.analyzePath('/data/chs.dat').exists)throw Error('Install the TH05 translation before launch');
-  const fs=module.FS;fs.writeFile('/data/config.ini',new TextEncoder().encode(language==='ja'?'':'MOD_FILE = chs.dat\n'));
-  const fonts=language==='lang_zh-hans'||options.thpracLocale==='zh-CN'?['/unifont.otf','/data/gothic.ttf','/msgothic.ttc']:['/data/gothic.ttf','/msgothic.ttc','/unifont.otf'];
-  const font=fonts.find(path=>fs.analyzePath(path).exists);if(font){if(font!=='/data/gothic.ttf'){if(fs.analyzePath('/data/gothic.ttf').exists)fs.unlink('/data/gothic.ttf');fs.symlink(font,'/data/gothic.ttf');}try{const face=new FontFace('TH05GameFont',fs.readFile(font).buffer);await face.load();document.fonts.add(face);}catch(reason){throw Error('TH05 shared font could not be loaded: '+reason.message);}}
+  const fs=module.FS,fonts=new Map();
+  for(const path of ['/msgothic.ttc','/unifont.otf'])if(fs.analyzePath(path).exists)fonts.set(path,new Blob([fs.readFile(path)]));
+  if(!fonts.has('/msgothic.ttc')&&fs.analyzePath('/data/gothic.ttf').exists)fonts.set('/msgothic.ttc',new Blob([fs.readFile('/data/gothic.ttf')]));
+  module.eaglerFontCells=await fontCells(fonts);
+  const mod=language==='lang_zh-hans'&&fs.analyzePath('/data/chs.dat').exists;
+  fs.writeFile('/data/config.ini',new TextEncoder().encode(mod?'MOD_FILE = chs.dat\n':''));
   await audio.configure(music,options);configured=true;
  },
- async launch(message){if(!configured||closed)throw Error('Runtime cannot launch');clearAll();cstring(language,game=>cstring(options.thpracLocale??(language==='ja'?'ja-JP':'zh-CN'),locale=>module._th05_language_configure(game,locale)));module._th05_viewer(+!!options.replayViewer);module._th05_practice_configure(+(options.thpracEnabled===true&&!options.replayViewer));if(!module._th05_initialize())throw Error('TH05 initialization failed');module._th05_options(+(options.alwaysHitbox===true),+(options.focusHitboxEnabled===true));if(options.replayPath)openReplay(options.replayPath);launched=true;launchSerial=message.launchSerial;clock.reset();clock.credit=1/56;presentation.reset();lastHealth=performance.now();emit('runtime-info',{renderer:'C++ / WebGL GLES2',architecture:'uth05win-native-cpp',version:'1.0.0',protocol});raf=requestAnimationFrame(frame);saveTimer=setInterval(()=>{unloadSync=sync().catch(error);},3000);},
+ async launch(message){if(!configured||closed)throw Error('Runtime cannot launch');clearAll();
+  const lang=query.get('lang'),override=['ja-JP','en-US','zh-CN','zh-TW'].includes(lang);
+  const gameLanguage=override?lang:language==='ja'&&options.thpracEnabled&&options.thpracLocale?options.thpracLocale:language;
+  const practice=override?lang:options.thpracLocale??(language==='ja'?'ja-JP':language);
+  cstring(gameLanguage,game=>cstring(practice,locale=>module._th05_language_configure(game,locale,+override)));
+  module._th05_viewer(+!!options.replayViewer);module._th05_practice_configure(+(options.thpracEnabled===true&&!options.replayViewer));if(!module._th05_initialize())throw Error('TH05 initialization failed');module._th05_options(+(options.alwaysHitbox===true),+(options.focusHitboxEnabled===true));if(options.replayPath)openReplay(options.replayPath);launched=true;launchSerial=message.launchSerial;clock.reset();clock.credit=1/56;presentation.reset();lastHealth=performance.now();emit('runtime-info',{renderer:'C++ / WebGL GLES2',architecture:'uth05win-native-cpp',version:'1.0.0',protocol});raf=requestAnimationFrame(frame);saveTimer=setInterval(()=>{unloadSync=sync().catch(error);},3000);},
  async playback(message){if(!launched||!options.replayViewer)throw Error('Launch the Replay workspace first');return playback.command(message);},
  key(message){if(!closed&&!options.replayViewer)keyboard.event(message,message.down,'hosted');audio.resume();},clearKeyboard,cancelTouch,
  touch(message){if(!closed&&!options.replayViewer){audio.resume();touch.controls(message);module.eaglerControls={thpracMobilePanelsEnabled:options.thpracEnabled===true&&message.thpracMobilePanelsEnabled===true,thpracMobilePanelsVisible:message.thpracMobilePanelsVisible===true};}},

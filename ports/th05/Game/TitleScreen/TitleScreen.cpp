@@ -1,3 +1,4 @@
+#include "../../portable/GameText.hpp"
 #include <windows.h>
 #include ".\titlescreen.h"
 #include "../Game.h"
@@ -14,13 +15,13 @@ namespace th5w{
 
 namespace {
 enum Page { General, Display, Sound, PageCount };
-enum Item { Heading, Rank, Lives, Bombs, Speed, Point, Hitboxes, Dream, Power, Smooth, Bgm, Effects, Reset, Back };
+enum Item { Heading, Rank, Lives, Bombs, Speed, Language, Point, Hitboxes, Dream, Power, Smooth, Bgm, Effects, Reset, Back };
 struct MenuPage {
     Item rows[8];
     int count;
 };
 constexpr MenuPage pages[] = {
-    {{Heading,Rank,Lives,Bombs,Speed,Reset,Back},7},
+    {{Heading,Rank,Lives,Bombs,Speed,Language,Reset,Back},8},
     {{Heading,Point,Hitboxes,Dream,Power,Smooth,Reset,Back},8},
     {{Heading,Bgm,Effects,Reset,Back},5}
 };
@@ -265,6 +266,7 @@ void CTitleScreen::UpdateDemoIdle(unsigned short key)
 }
 void CTitleScreen::Draw()
 {
+    if(m_descriptionLanguage!=locale::GameLanguage())CreatePracticeDescription();
 	glClearColor(0,0,0,1);
 	glClear(GL_COLOR_BUFFER_BIT);
 
@@ -335,7 +337,7 @@ void CTitleScreen::DrawMainMenuItems()
 
 	if (m_mainMenuCursorPosition==MAIN_MENU_PRACTICE)
 		{
-            if(m_pPracticeDescription) m_pPracticeDescription->DrawColorScaled(528,424,
+            if(m_pPracticeDescription) m_pPracticeDescription->DrawColorScaled(624-m_pPracticeDescription->m_width,424,
                 m_globalPalette[27]/255.f,m_globalPalette[28]/255.f,m_globalPalette[29]/255.f);
         }
 	else if (m_mainMenuCursorPosition!=0)
@@ -347,35 +349,12 @@ void CTitleScreen::DrawMainMenuItems()
 // Render Unicode labels independently of the mod file encoding.
 static C2DImage* CreateDescription(const wchar_t* text, bool translate=true)
 {
-#ifdef __EMSCRIPTEN__
  return web::WideText(text,translate);
-#else
- const int length=int(wcslen(text)),width=length*16;
- HDC dc=CreateCompatibleDC(NULL);if(!dc)return NULL;
- BITMAPINFO info={};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);
- info.bmiHeader.biWidth=width;info.bmiHeader.biHeight=-16;
- info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=32;info.bmiHeader.biCompression=BI_RGB;
- void* pixels=NULL;HBITMAP bitmap=CreateDIBSection(dc,&info,DIB_RGB_COLORS,&pixels,NULL,0);
- if(!bitmap){DeleteDC(dc);return NULL;}
- HGDIOBJ oldBitmap=SelectObject(dc,bitmap);
- HFONT font=CreateFontW(-16,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,GB2312_CHARSET,
-  OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,NONANTIALIASED_QUALITY,FIXED_PITCH,L"SimSun");
- HGDIOBJ oldFont=font?SelectObject(dc,font):NULL;
- memset(pixels,0,width*16*4);SetBkMode(dc,TRANSPARENT);SetTextColor(dc,RGB(255,255,255));
- TextOutW(dc,0,0,text,length);GdiFlush();
- C2DImage* image=C2DImage::Create2DImage(width,16);
- unsigned char* out=image->GetDataPointer();
- const unsigned char* in=static_cast<const unsigned char*>(pixels);
- for(int y=0;y<16;y++)for(int x=0;x<width;x++){
-  const int dest=((15-y)*width+x)*4;out[dest]=out[dest+1]=out[dest+2]=255;out[dest+3]=in[(y*width+x)*4];
- }
- image->UploadToTexture();
- if(font){SelectObject(dc,oldFont);DeleteObject(font);}SelectObject(dc,oldBitmap);
- DeleteObject(bitmap);DeleteDC(dc);return image;
-#endif
 }
+
 void CTitleScreen::CreatePracticeDescription()
 {
+ m_descriptionLanguage=locale::GameLanguage();
  if(m_pPracticeDescription)m_pPracticeDescription->Destroy();
  for(auto* image:m_pSpeedDescription)if(image)image->Destroy();
  m_pPracticeDescription=CreateDescription(L"\u5f00\u59cb\u5355\u5173\u7ec3\u4e60");
@@ -384,6 +363,24 @@ void CTitleScreen::CreatePracticeDescription()
 }
 void CTitleScreen::DrawDescString(char *descStr)
 {
+    if(!locale::Japanese()){
+        const char* line=nullptr;
+        auto find=[&](const char* group,auto& rows){
+            int index=0;
+            for(auto& row:rows){
+                if(row==descStr)line=locale::Line(std::string(group)+std::to_string(index));
+                ++index;
+            }
+        };
+        find("mainMenuDesc",mainMenuDesc);
+        find("startGameDesc",startGameDesc);
+        find("optionMenuDesc",optionMenuDesc);
+        find("difficultyDesc",difficultyDesc);
+        if(line){
+            locale::Print(line,624-locale::Pixels(line),424,m_globalPalette[27]/255.f,m_globalPalette[28]/255.f,m_globalPalette[29]/255.f,1);
+            return;
+        }
+    }
 	CPC98Font::DrawString(descStr,1000,624-(int)strlen(descStr)*8,384+40,
 						  m_globalPalette[9*3]/255.0f,m_globalPalette[9*3+1]/255.0f,m_globalPalette[9*3+2]/255.0f);
 	CPC98Font::DrawString(descStr,1000,624-(int)strlen(descStr)*8-1,384+40,
@@ -410,11 +407,12 @@ void CTitleScreen::DrawOptionMenuItems()
     const auto& g=CGame::GVar();
     const auto& o=practice::Options();
     const auto& page=pages[m_optionPage];
-    const auto& lang=locale::PracticeLanguage();
-    const auto tr=[&](const wchar_t* cn,const wchar_t* ja,const wchar_t* en) {
-        return lang=="zh-CN"?cn:lang=="en-US"?en:ja;
+    const auto& lang=locale::GameLanguage();
+    const auto tr=[&](const wchar_t* cn,const wchar_t* ja,const wchar_t* en,const wchar_t* tw) {
+        const auto index=locale::LanguageIndex(lang);
+        return index==3?tw:index==2?cn:index==1?en:ja;
     };
-    const wchar_t* names[]={tr(L"\u5e38\u89c4",L"\u57fa\u672c",L"General"),tr(L"\u663e\u793a",L"\u8868\u793a",L"Display"),tr(L"\u58f0\u97f3",L"\u97f3\u58f0",L"Sound")};
+    const wchar_t* names[]={tr(L"\u5e38\u89c4",L"\u57fa\u672c",L"General",L"\u5e38\u898f"),tr(L"\u663e\u793a",L"\u8868\u793a",L"Display",L"\u986f\u793a"),tr(L"\u58f0\u97f3",L"\u97f3\u58f0",L"Sound",L"\u8072\u97f3")};
     const wchar_t* ranks[]={L"Easy",L"Normal",L"Hard",L"Lunatic"};
     for (int row=0;row<page.count;++row) {
         const int y=optionY(page,row);
@@ -427,24 +425,25 @@ void CTitleScreen::DrawOptionMenuItems()
         };
         switch (item) {
         case Heading: DrawMenuText((std::wstring(L"< ")+names[m_optionPage]+L" >").c_str(),320,y,1,active);break;
-        case Rank: setting(tr(L"\u96be\u5ea6",L"\u96e3\u6613\u5ea6",L"Rank"),ranks[g.m_initDifficulty]);break;
-        case Lives: setting(tr(L"\u6b8b\u673a",L"\u6b8b\u6a5f",L"Player"),std::to_wstring(g.m_nInitLife));break;
-        case Bombs: setting(tr(L"\u70b8\u5f39",L"\u30dc\u30e0",L"Bomb"),std::to_wstring(g.m_nInitBomb));break;
-        case Speed: setting(tr(L"\u6e38\u620f\u901f\u5ea6",L"\u901f\u5ea6",L"Speed"),g.m_turboMode?tr(L"\u6807\u51c6",L"\u6a19\u6e96",L"Normal"):tr(L"\u6162\u901f",L"\u4f4e\u901f",L"Slow"));break;
-        case Point: setting(tr(L"\u5224\u5b9a\u70b9",L"\u5224\u5b9a\u70b9",L"Point"),o.alwaysHitbox?tr(L"\u5e38\u663e",L"\u5e38\u6642",L"Always"):o.showHitbox?tr(L"\u4f4e\u901f",L"\u4f4e\u901f",L"Focus"):L"OFF");break;
+        case Rank: setting(tr(L"\u96be\u5ea6",L"\u96e3\u6613\u5ea6",L"Rank",L"\u96e3\u5ea6"),ranks[g.m_initDifficulty]);break;
+        case Lives: setting(tr(L"\u6b8b\u673a",L"\u6b8b\u6a5f",L"Player",L"\u6b98\u6a5f"),std::to_wstring(g.m_nInitLife));break;
+        case Bombs: setting(tr(L"\u70b8\u5f39",L"\u30dc\u30e0",L"Bomb",L"\u70b8\u5f48"),std::to_wstring(g.m_nInitBomb));break;
+        case Speed: setting(tr(L"\u6e38\u620f\u901f\u5ea6",L"\u901f\u5ea6",L"Speed",L"\u904a\u6232\u901f\u5ea6"),g.m_turboMode?tr(L"\u6807\u51c6",L"\u6a19\u6e96",L"Normal",L"\u6a19\u6e96"):tr(L"\u6162\u901f",L"\u4f4e\u901f",L"Slow",L"\u6162\u901f"));break;
+        case Language: setting(tr(L"\u8bed\u8a00",L"\u8a00\u8a9e",L"Language",L"\u8a9e\u8a00"),locale::WideNames[locale::LanguageIndex(lang)]);break;
+        case Point: setting(tr(L"\u5224\u5b9a\u70b9",L"\u5224\u5b9a\u70b9",L"Point",L"\u5224\u5b9a\u9ede"),o.alwaysHitbox?tr(L"\u5e38\u663e",L"\u5e38\u6642",L"Always",L"\u5e38\u986f"):o.showHitbox?tr(L"\u4f4e\u901f",L"\u4f4e\u901f",L"Focus",L"\u4f4e\u901f"):L"OFF");break;
         case Hitboxes:
-            setting(tr(L"\u78b0\u649e\u7bb1",L"\u5f53\u305f\u308a\u5224\u5b9a",L"Hitboxes"),
-                    g.m_hitboxes==g.HitboxesAll?tr(L"\u5168\u90e8",L"\u5168\u3066",L"All"):
-                    g.m_hitboxes==g.HitboxesSelf?tr(L"\u4ec5\u81ea\u673a",L"\u81ea\u6a5f",L"Self"):
-                    tr(L"\u5173\u95ed",L"\u30aa\u30d5",L"OFF"));
+            setting(tr(L"\u78b0\u649e\u7bb1",L"\u5f53\u305f\u308a\u5224\u5b9a",L"Hitboxes",L"\u78b0\u649e\u7bb1"),
+                    g.m_hitboxes==g.HitboxesAll?tr(L"\u5168\u90e8",L"\u5168\u3066",L"All",L"\u5168\u90e8"):
+                    g.m_hitboxes==g.HitboxesSelf?tr(L"\u4ec5\u81ea\u673a",L"\u81ea\u6a5f",L"Self",L"\u50c5\u81ea\u6a5f"):
+                    tr(L"\u5173\u95ed",L"\u30aa\u30d5",L"OFF",L"\u95dc\u9589"));
             break;
-        case Dream: setting(tr(L"\u68a6\u69fd",L"\u5922\u30b2\u30fc\u30b8",L"Dream"),o.numericDream?tr(L"\u6570\u5b57",L"\u6570\u5024",L"Number"):tr(L"\u91cf\u8868",L"\u30b2\u30fc\u30b8",L"Gauge"));break;
-        case Power: setting(tr(L"\u706b\u529b",L"\u706b\u529b",L"Power"),o.numericPower?tr(L"\u6570\u5b57",L"\u6570\u5024",L"Number"):tr(L"\u91cf\u8868",L"\u30b2\u30fc\u30b8",L"Gauge"));break;
-        case Smooth: setting(tr(L"\u5e73\u6ed1",L"\u6ed1\u3089\u304b",L"Smooth"),g.m_smoothMotion?L"ON":L"OFF");break;
-        case Bgm: setting(tr(L"\u97f3\u4e50\u97f3\u91cf",L"\u97f3\u697d\u97f3\u91cf",L"Music"),std::to_wstring(g.m_musicVolume)+L"%");break;
-        case Effects: setting(tr(L"\u97f3\u6548\u97f3\u91cf",L"\u52b9\u679c\u97f3\u91cf",L"Effects"),std::to_wstring(g.m_effectVolume)+L"%");break;
-        case Reset: DrawMenuText(tr(L"\u91cd\u7f6e",L"\u521d\u671f\u5316",L"Reset"),320,y,1,active);break;
-        case Back: DrawMenuText(tr(L"\u8fd4\u56de",L"\u623b\u308b",L"Return"),320,y,1,active);break;
+        case Dream: setting(tr(L"\u68a6\u69fd",L"\u5922\u30b2\u30fc\u30b8",L"Dream",L"\u5922\u69fd"),o.numericDream?tr(L"\u6570\u5b57",L"\u6570\u5024",L"Number",L"\u6578\u5b57"):tr(L"\u91cf\u8868",L"\u30b2\u30fc\u30b8",L"Gauge",L"\u91cf\u8868"));break;
+        case Power: setting(tr(L"\u706b\u529b",L"\u706b\u529b",L"Power",L"\u706b\u529b"),o.numericPower?tr(L"\u6570\u5b57",L"\u6570\u5024",L"Number",L"\u6578\u5b57"):tr(L"\u91cf\u8868",L"\u30b2\u30fc\u30b8",L"Gauge",L"\u91cf\u8868"));break;
+        case Smooth: setting(tr(L"\u5e73\u6ed1",L"\u6ed1\u3089\u304b",L"Smooth",L"\u5e73\u6ed1"),g.m_smoothMotion?L"ON":L"OFF");break;
+        case Bgm: setting(tr(L"\u97f3\u4e50\u97f3\u91cf",L"\u97f3\u697d\u97f3\u91cf",L"Music",L"\u97f3\u6a02\u97f3\u91cf"),std::to_wstring(g.m_musicVolume)+L"%");break;
+        case Effects: setting(tr(L"\u97f3\u6548\u97f3\u91cf",L"\u52b9\u679c\u97f3\u91cf",L"Effects",L"\u97f3\u6548\u97f3\u91cf"),std::to_wstring(g.m_effectVolume)+L"%");break;
+        case Reset: DrawMenuText(tr(L"\u91cd\u7f6e",L"\u521d\u671f\u5316",L"Reset",L"\u91cd\u7f6e"),320,y,1,active);break;
+        case Back: DrawMenuText(tr(L"\u8fd4\u56de",L"\u623b\u308b",L"Return",L"\u8fd4\u56de"),320,y,1,active);break;
         }
         if (!active) continue;
         m_spriteArray.GetImagePtr(35)->Draw(centered?240.f:204.f,float(y));
@@ -471,6 +470,7 @@ void CTitleScreen::ChangeOption(int delta,bool confirm)
     case Lives: ChangeValue(&g.m_nInitLife,delta,1,6);break;
     case Bombs: ChangeValue(&g.m_nInitBomb,delta,0,3);break;
     case Speed: g.m_turboMode=!g.m_turboMode;break;
+    case Language: locale::Choose((locale::LanguageIndex(locale::GameLanguage())+delta+4)%4);break;
     case Point: {
         int mode=o.alwaysHitbox?2:o.showHitbox?1:0;
         ChangeValue(&mode,delta,0,2);

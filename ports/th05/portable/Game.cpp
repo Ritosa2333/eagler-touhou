@@ -31,7 +31,7 @@ bool CGame::Initialize(bool){
  for(const auto& asset:assets){unsigned char md5[16];char hex[33];if(!CCommonFunctionSystem::GetFileMD5(md5,asset.path)){web::ReportError(asset.path);return false;}for(int i=0;i<16;i++)snprintf(hex+i*2,3,"%02x",md5[i]);if(strcmp(hex,asset.hash)){web::ReportError("TH05 original asset digest mismatch");return false;}}
  if(!m_th5Dat1.LoadFile("kaiki1.dat")||!m_th5Dat2.LoadFile("kaiki2.dat")||!CTh5ExtFont::LoadZUNCOM("zun.com"))return false;
  if(GVar().m_bUseMod){if(!m_modDat.LoadFile(GVar().m_modFileName))return false;LoadModConfig();}
- if(!CPC98Font::LoadAnex86BMP("anex86.bmp"))GVar().m_bUseSystemFont=true;
+ GVar().m_bUseSystemFont=true;
  QueryPerformanceFrequency(&m_performanceFreq);QueryPerformanceCounter(&m_lastFrameTime);srand(unsigned(time(nullptr)));return true;
 }
 void CGame::Run(){s_pCurGame=this;if(!Initialize())return;practice::Initialize(nullptr);CSchemeSwitcher::GetFirstScheme(&m_pCurScheme,&m_curSchemeID);}
@@ -102,7 +102,11 @@ extern "C" EMSCRIPTEN_KEEPALIVE void th05_practice_configure(int enabled){th5w::
 extern "C" EMSCRIPTEN_KEEPALIVE int th05_practice_enabled(){return th5w::practice::Available();}
 extern "C" EMSCRIPTEN_KEEPALIVE int th05_practice_tool(int tool){return tool>=0&&tool<th5w::practice::ToolCount?th5w::practice::Enabled(th5w::practice::Tool(tool)):0;}
 
-extern "C" EMSCRIPTEN_KEEPALIVE void th05_language_configure(const char* game,const char* practice){th5w::locale::Configure(game,practice);}
+extern "C" EMSCRIPTEN_KEEPALIVE void th05_language_configure(const char* game,const char* practice,int overrideLanguage){
+ using namespace th5w::locale;
+ LaunchLanguage()=overrideLanguage?LanguageIndex(game):-1;
+ Configure(game,practice);
+}
 extern "C" EMSCRIPTEN_KEEPALIVE const char* th05_practice_label(){return th5w::locale::Text(u8"\u65e0\u654c");}
 
 extern "C" EMSCRIPTEN_KEEPALIVE void th05_present(){th5w::web::graphics::Present();if(!game)return;const double now=emscripten_get_now();if(!fpsStart)fpsStart=now;if(renderVersion!=presentVersion){++freshFrames;presentVersion=renderVersion;}if(now-fpsStart>=500){game->m_fps=freshFrames*1000./(now-fpsStart);freshFrames=0;fpsStart=now;}}
