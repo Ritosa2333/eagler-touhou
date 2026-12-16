@@ -40,7 +40,7 @@ try{
    m._th05_coop_start(3,local,1,741,character,character,character,0,0);m._th05_native_coop_stage(0,0);
    for(let n=0;n<80;n++){for(let seat=0;seat<3;seat++)m._th05_coop_input(seat,0,0,0,0);m._th05_tick(0);}
    m._th05_options(0,0);for(let seat=0;seat<3;seat++)m._th05_native_coop_probe(14,seat,0);
-   const read=seat=>{const p=new Uint8Array(16*16*4),x=32+m._th05_coop_value(seat,5)/16,y=56+m._th05_coop_value(seat,6)/16;gl.readPixels(x-8,480-y-8,16,16,gl.RGBA,gl.UNSIGNED_BYTE,p);return Array.from(p);};
+   const read=seat=>{const p=new Uint8Array(16*16*4),x=32+m._th05_coop_value(seat,5)/16,y=56+m._th05_coop_value(seat,6)/16;gl.readPixels(x-8,440-y-8,16,16,gl.RGBA,gl.UNSIGNED_BYTE,p);return Array.from(p);};
    const overlaps=[];
    for(let seat=0;seat<3;seat++){
     m._th05_native_coop_probe(32,seat,0);m._th05_coop_draw();m._th05_present();const actual=read(seat);

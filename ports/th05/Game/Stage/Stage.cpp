@@ -1180,7 +1180,7 @@ void CStage::DrawStatistics()
         sprintf(str,"FPS:%.1lf",CGame::s_pCurGame->m_fps);
 	else
 		sprintf(str,"FPS: %.1lf",CGame::s_pCurGame->m_fps);
-	CPC98Font::DrawString(str,9,564,460,1,1,1);
+	CPC98Font::DrawString(str,9,564,424,1,1,1);
 }
 
 int CStage::AdjustDamageFromChara(int origDmg, bool isBoss)

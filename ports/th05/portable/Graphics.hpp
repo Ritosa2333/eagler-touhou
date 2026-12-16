@@ -5,7 +5,7 @@
 // and keep CPU texture copies for its palette and ending operations.
 namespace th5w::web::graphics {
 bool Initialize();
-void BeginFrame();void Present();void Flush();
+void BeginFrame();int BeginOverlay();void Present();void Flush();
 GLuint MakeSpriteAtlas(const GLuint*,int);void SpriteAtlasEnabled(bool);
 void Clear(GLbitfield);void Scissor(GLint,GLint,GLsizei,GLsizei);
 void Begin(GLenum);void End();void Vertex(float,float,float=0);void TexCoord(float,float);

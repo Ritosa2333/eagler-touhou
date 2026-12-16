@@ -17,7 +17,7 @@ try{
   const result=await page.evaluate(character=>{
    const frame=document.querySelector('iframe'),m=frame.contentWindow.Module,gl=frame.contentDocument.querySelector('canvas').getContext('webgl');
    const check=(v,label)=>{if(!v)throw Error(label);};
-   const pixels=(x,y,w,h)=>{const p=new Uint8Array(w*h*4);gl.readPixels(x,480-y-h,w,h,gl.RGBA,gl.UNSIGNED_BYTE,p);return p;};
+   const pixels=(x,y,w,h)=>{const p=new Uint8Array(w*h*4);gl.readPixels(x,440-y-h,w,h,gl.RGBA,gl.UNSIGNED_BYTE,p);return p;};
    const hash=p=>{let h=2166136261;for(let i=0;i<p.length;i++)if(i%4!==3)h=Math.imul(h^p[i],16777619);return h>>>0;};
    check(m._th05_coop_start(3,0,1,741,character,character,character,0,0),'start');check(m._th05_native_coop_stage(0,0),'stage');
    for(let n=0;n<80;n++){for(let s=0;s<3;s++)m._th05_coop_input(s,0,0,0,0);m._th05_tick(0);}
@@ -25,10 +25,10 @@ try{
    const points=[];
    for(const [x,y] of [[192*16,320*16],[192*16+7,320*16+15]]){
     m._th05_native_coop_probe(4,0,x);m._th05_native_coop_probe(5,0,y);m._th05_options(1,0);check(m._th05_native_coop_probe(27,0,0),'hitbox draw');
-    const p=pixels(0,0,640,480),lit=[];for(let n=0;n<640*480;n++)if(p[n*4]||p[n*4+1]||p[n*4+2])lit.push([n%640,479-Math.floor(n/640),...p.slice(n*4,n*4+3)]);
+    const p=pixels(0,40,640,400),lit=[];for(let n=0;n<640*400;n++)if(p[n*4]||p[n*4+1]||p[n*4+2])lit.push([n%640,439-Math.floor(n/640),...p.slice(n*4,n*4+3)]);
     lit.sort((a,b)=>a[1]-b[1]||a[0]-b[0]);points.push(lit);
    }
-   m._th05_options(0,0);m._th05_native_coop_probe(27,0,0);const hidden=hash(pixels(0,0,640,480));
+   m._th05_options(0,0);m._th05_native_coop_probe(27,0,0);const hidden=hash(pixels(0,40,640,400));
    const shots=[],markers=[];
    for(let seat=0;seat<3;seat++){
     m._th05_native_coop_probe(4,seat,192*16);m._th05_native_coop_probe(5,seat,320*16);
@@ -44,7 +44,7 @@ try{
    return {points,hidden,shots,markers};
   },character);
   for(const point of result.points)assert.deepEqual(point,[[223,375,255,255,255],[224,375,255,255,255],[223,376,255,255,255],[224,376,255,255,255]],`character ${character} hitbox`);
-  let black=2166136261;for(let n=0;n<640*480*3;n++)black=Math.imul(black,16777619);assert.equal(result.hidden,black>>>0);
+  let black=2166136261;for(let n=0;n<640*400*3;n++)black=Math.imul(black,16777619);assert.equal(result.hidden,black>>>0);
   for(const shot of result.shots)assert.equal(shot.actual,shot.expected,JSON.stringify({character,shot}));
   for(const marker of result.markers)assert.equal(marker.actual,marker.expected,JSON.stringify({character,marker}));
   report.characters.push({character,...result});

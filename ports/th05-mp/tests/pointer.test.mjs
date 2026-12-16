@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {hostedPoint,createPointerRouter} from '../web/pointer.mjs';
+import {canvasPoint,hostedPoint,createPointerRouter} from '../web/pointer.mjs';
 import {createTouchInput} from '../web/input.mjs';
 test('dialogue long press skips with Ctrl and releases without a menu back action',()=>{
  let time=0,scene=13;const keys=[],moves=[];
@@ -10,12 +10,23 @@ test('dialogue long press skips with Ctrl and releases without a menu back actio
  touch.pointer({type:'up',id:1,x:100,y:100});touch.tick();assert.deepEqual(keys,[['ControlLeft',true],['ControlLeft',false]]);
  touch.pointer({type:'down',id:2,x:100,y:100});scene=4;touch.pointer({type:'move',id:2,x:120,y:100});touch.tick();assert.equal(moves.at(-1)[0],20);
 });
-test('hosted touch fractions map through portrait and landscape letterboxing',()=>{
- for(const [width,height] of [[390,844],[844,390],[640,480]]){
-  const center=hostedPoint({id:-1,type:'down',x:.5,y:.5},width,height);assert.equal(center.x,320);assert.equal(center.y,240);
-  const scale=Math.min(width/640,height/480),move=hostedPoint({id:-1,type:'move',x:.5+40*scale/width,y:.5-20*scale/height},width,height);
-  assert.ok(Math.abs(move.x-360)<1e-8);assert.ok(Math.abs(move.y-220)<1e-8);
+test('hosted and local input agree at the edges of the visible canvas',()=>{
+ for(const [width,height,top,h] of [[400,800,250,300],[1280,720,0,720],[640,480,0,480]]){
+  const rect={left:0,top,width,height:h};
+  for(const [x,y] of [[0,0],[.5,.5],[1,1]]){
+   const local=canvasPoint({x:x*width,y:top+y*h},rect);
+   assert.deepEqual(local,{x:x*640,y:y*480});
+   assert.deepEqual(hostedPoint({x,y:(top+y*h)/height},rect,width,height),local);
+  }
  }
+});
+test('full-height drag spans 400 game rows and 480 practice rows',()=>{
+ const ui=[],game=[];
+ const router=createPointerRouter({_th05_pointer:(type,id,x,y)=>{ui.push(y);return 0;}},{pointer:p=>game.push(p.y)});
+ router.pointer({id:1,type:'down',x:200,y:0});
+ router.pointer({id:1,type:'move',x:200,y:480});
+ assert.deepEqual(ui,[0,480]);
+ assert.deepEqual(game,[40,440]);
 });
 test('menu gestures survive simulation ticks that skip drawing',()=>{
  const keys=[],touch=createTouchInput({send:(...key)=>keys.push(key),position:()=>({x:200,y:300}),options:()=>({touchEnabled:true,touchMovementMode:'touch',touchSensitivity:100}),move(){},scene:()=>3});
@@ -35,7 +46,7 @@ test('menu gestures survive simulation ticks that skip drawing',()=>{
 test('native panels own touches; passive panel swipes replay their original down',()=>{
  const events=[];let route=1,cancelled=0;
  const router=createPointerRouter({_th05_pointer:()=>route,_th05_pointer_cancel:()=>cancelled++},{pointer:event=>events.push(event)});
- const down={id:2,type:'down',x:100,y:100},move={id:2,type:'move',x:120,y:100},up={...move,type:'up'};
+ const down={id:2,type:'down',x:100,y:240},move={id:2,type:'move',x:120,y:240},up={...move,type:'up'};
  for(const event of [down,move,up])router.pointer(event);assert.deepEqual(events,[]);
  route=2;router.pointer(down);route=3;router.pointer(move);route=0;router.pointer(up);assert.deepEqual(events,[down,move,up]);
  events.length=0;route=2;router.pointer(down);route=4;router.pointer(up);assert.deepEqual(events,[]);

@@ -10,7 +10,7 @@ import {installManagedShell,protocol} from './managed.mjs';
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import {createDirectInputBridge} from './direct-input-bridge.mjs';
 import {createTouchInput,virtualKey} from './input.mjs';
-import {hostedPoint,createPointerRouter} from './pointer.mjs';
+import {canvasPoint,hostedPoint,createPointerRouter} from './pointer.mjs';
 import {createAudio} from './audio.mjs';
 import {createPlayback} from './playback.mjs';
 import {decodeMusicNotes} from './music-notes.mjs';
@@ -147,7 +147,7 @@ const api={multiplayer,saveRoot:multiplayer?"/savesth05mp":SAVE_ROOT,running:()=
  async playback(message){if(!launched||!options.replayViewer)throw Error('Launch the Replay workspace first');return playback.command(message);},
  key(message){if(!closed&&!options.replayViewer&&!options.netplaySpectator)keyboard.event(message,message.down,'hosted');audio.resume();},clearKeyboard,cancelTouch,
  touch(message){if(!closed&&!options.replayViewer&&!options.netplaySpectator){audio.resume();touch.controls(message);module.eaglerControls={thpracMobilePanelsEnabled:options.thpracEnabled===true&&message.thpracMobilePanelsEnabled===true,thpracMobilePanelsVisible:message.thpracMobilePanelsVisible===true};}},
- pointer(message){if(!closed&&!options.replayViewer&&!options.netplaySpectator){audio.resume();const rect=canvas.getBoundingClientRect();pointers.pointer(hostedPoint(message,rect.width,rect.height));}},
+ pointer(message){if(!closed&&!options.replayViewer&&!options.netplaySpectator){audio.resume();const rect=canvas.getBoundingClientRect();pointers.pointer(hostedPoint(message,rect,innerWidth,innerHeight));}},
  practicePointer(message){if(!closed&&!options.replayViewer&&!options.netplaySpectator)pointers.pointer({...message,id:message.id??0},true);},
 };
 try{
@@ -172,7 +172,7 @@ try{
  },{capture:true});
  addEventListener('blur',clearAll);
  document.addEventListener('visibilitychange',()=>{if(closed)return;clearAll();clock.reset();presentation.reset();module._th05_focus(+!document.hidden);audio.visibility(document.hidden);if(document.hidden)unloadSync=sync().catch(error);});
- const pointer=event=>{const rect=canvas.getBoundingClientRect(),scale=Math.min(rect.width/640,rect.height/480),left=rect.left+(rect.width-640*scale)/2,top=rect.top+(rect.height-480*scale)/2;return {id:event.pointerId,x:(event.clientX-left)/scale,y:(event.clientY-top)/scale,type:event.type==='pointerdown'?'down':event.type==='pointermove'?'move':'up'};};
+ const pointer=event=>canvasPoint({id:event.pointerId,x:event.clientX,y:event.clientY,type:event.type==='pointerdown'?'down':event.type==='pointermove'?'move':'up'},canvas.getBoundingClientRect());
  for(const type of ['pointerdown','pointermove','pointerup','pointercancel'])canvas.addEventListener(type,event=>{const message=pointer(event);if(type==='pointerdown')canvas.setPointerCapture(event.pointerId);if(options.replayViewer||options.netplaySpectator)return;pointers.pointer(message,event.pointerType!=='touch'&&event.pointerType!=='pen');audio.resume();event.preventDefault();});
  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();fatal(Error('TH05 WebGL context lost'));});
  addEventListener('pagehide',()=>{if(closed){bridge.close();return;}netplay?.close();clearAll();cancelAnimationFrame(raf);clearInterval(saveTimer);module._th05_save();unloadSync=store.sync().catch(console.error);audio.close();bridge.close();closed=true;});

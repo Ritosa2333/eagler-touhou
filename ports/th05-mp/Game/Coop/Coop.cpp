@@ -398,7 +398,7 @@ void CStage::DrawCoopStatistics(){
  const int difficulty=CGame::GVar().m_playDifficulty;
  CTh5ExtFont::DrawExtString(difficultyGlyphs[difficulty],100,456,408,
   difficultyColors[difficulty][0],difficultyColors[difficulty][1],difficultyColors[difficulty][2]);
- char fps[24];snprintf(fps,sizeof(fps),"FPS: %.1f",CGame::s_pCurGame->m_fps);text(fps,564,460,1,1,1);
+ char fps[24];snprintf(fps,sizeof(fps),"FPS: %.1f",CGame::s_pCurGame->m_fps);text(fps,564,424,1,1,1);
  if(!m_bPaused&&!m_bContinueScr)return;
  const int center=coop::MenuLeft+coop::MenuWidth/2;
  const unsigned char pause[]={0xf0,0xf1,0};
