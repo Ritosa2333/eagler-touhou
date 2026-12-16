@@ -47,6 +47,12 @@ let playerApi,content;
 const installedLanguage=id=>availableStoryLanguages(content.files).some(item=>item.id===id);
 const previewLanguage=()=>installedLanguage(language)?language:'ja';
 let queue=Promise.resolve();
+function finishExit(){
+  if(!launched)return;
+  launched=false;
+  input.clear();
+  emit({event:'exit',code:0});
+}
 async function command(message){
   if(!ready)throw Error('游戏资源尚未就绪');
   if(live(message))return {};
@@ -79,9 +85,9 @@ async function command(message){
 
       api=multiplayer&&options.multiplayerPreflight?(await import('./managed-native-solo.mjs')).managedAPI:playerApi;
       if(options.replayViewer)document.querySelector('#cover')?.setAttribute('hidden','');
-      try{await api.start({options,music,language:api===playerApi?language:previewLanguage()});}catch(error){launched=false;await api.stop();throw error;}
+      try{await api.start({options,music,onQuit:finishExit,language:api===playerApi?language:previewLanguage()});}catch(error){launched=false;await api.stop();throw error;}
       emit({event:'runtime-info',renderer:'Native TH03',architecture:'wasm',version:'native-th03/1'});return {};
-    case 'network-cancel':input.clear();await preview?.stop();await api.stop();launched=false;emit({event:'exit',code:0});return {};
+    case 'network-cancel':input.clear();await preview?.stop();await api.stop();finishExit();return {};
     case 'list':case 'read':case 'write':case 'remove':case 'sync':return preview?.active?preview.files(message):api.files(message);
     case 'playback':return api.playback(message);
     case 'spectator-playback':if(!options.netplaySpectator)throw Error('当前不是观战模式');return api.playback(message);

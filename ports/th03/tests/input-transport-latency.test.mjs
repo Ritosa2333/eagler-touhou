@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-const transports = await Promise.all(['th01', 'th02', 'th03', 'th04'].map(async game =>
+// TH02 moved to pc98-input/3; these peers still speak pc98-input/1.
+const transports = await Promise.all(['th01', 'th03', 'th04'].map(async game =>
   [game, (await import(`../../${game}/web/netplay/input-transport.js`)).InputTransport]));
 
 function setup(InputTransport, OtherTransport=InputTransport, legacyHello=false) {
@@ -171,7 +172,7 @@ test('th03 still delivers fast input while a reliable proof is delayed', () => {
 });
 
 test('th03 reliable repair and control order stay compatible with the unchanged pc98-input/1 transport', () => {
-  const byGame=Object.fromEntries(transports),f=setup(byGame.th03,byGame.th02);
+  const byGame=Object.fromEntries(transports),f=setup(byGame.th03,byGame.th01);
   try {
     for(const seat of [0,1]){
       f.peers[seat].send(JSON.stringify({type:'frame',frame:0,input:seat}));

@@ -1,5 +1,5 @@
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
-const buttons = {ArrowUp:1,ArrowDown:2,ArrowLeft:4,ArrowRight:8,KeyX:16,KeyZ:512,ShiftLeft:32,ShiftRight:32,Space:64,Escape:128,Enter:256};
+const buttons = {ArrowUp:1,ArrowDown:2,ArrowLeft:4,ArrowRight:8,KeyX:16,KeyZ:512,ShiftLeft:32,ShiftRight:32,Space:64,KeyC:64,Escape:128,Enter:256,NumpadEnter:256};
 export function managedInput({game, epoch, active, options}) {
   const held = new Set(), secondary = new Set(), localKeys = new Set(); let touch = {}, pulse = 0, menuPulse = 0, menuUntil = 0, keyPulse = 0, bomb = 0, escape = 0, point = null, motion = {x:0,y:0,active:false};
   const local2={KeyW:1,KeyS:2,KeyA:4,KeyD:8,KeyL:16,KeyK:32,ControlLeft:64,ControlRight:64,KeyJ:512};
@@ -47,8 +47,9 @@ export function managedInput({game, epoch, active, options}) {
       if (touchActive && (touch.focusEnabled || play && options().touchFocusMode === 'two-finger' && secondary.size)) bits |= 64;
       if (touchActive && touch.joystickX < 0) bits |= 4; if (touchActive && touch.joystickX > 0) bits |= 8;
       if (touchActive && touch.joystickY < 0) bits |= 1; if (touchActive && touch.joystickY > 0) bits |= 2;
-      const pad = globalThis.__eaglerGamepadInputBridge?.sample(options().netplayPlayer ?? 0);
-      if (pad >= 0) for (const [mask, out] of [[1,512],[2,16],[4,32],[8,128],[16,1],[32,2],[64,4],[128,8],[512,256]]) if (pad & mask) bits |= out;
+      // The Launcher binds one local device. The room seat only routes its input to the peer.
+      const pad = globalThis.__eaglerGamepadInputBridge?.sample(0);
+      if (pad >= 0) for (const [mask, out] of [[1,512],[2,16],[4,32],[8,128],[16,1],[32,2],[64,4],[128,8],[512,256],[1024,64]]) if (pad & mask) bits |= out;
       return bits;
     },
     motion() { if(options().touchEnabled !== true){point=null;secondary.clear();motion={x:0,y:0,active:false};return {...motion};} const x=Math.max(-8192,Math.min(8191,Math.trunc(motion.x))),y=Math.max(-8192,Math.min(8191,Math.trunc(motion.y)));const value = {...motion,x,y,unlimited:options().touchMovementMode === 'touch-unlimited'}; motion.x -= x; motion.y -= y; motion.begin = false; return value; },

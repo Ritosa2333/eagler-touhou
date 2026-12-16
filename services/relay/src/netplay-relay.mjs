@@ -1668,7 +1668,7 @@ const restartCountdownMs = 3_000;
 const restartResultMs = 5_000;
 
 function restartSeats(room, run) {
-  if (!room.multiplayer || room.lobby.phase !== 'running' || !run || run.ended ||
+  if (!room.multiplayer || room.id.startsWith('th03mp-') || room.lobby.phase !== 'running' || !run || run.ended ||
       run.returnedLobbyClients.size || run.releasedPlayers?.size || run.disconnectedPlayers?.size) return null;
   const seats = room.lobby.seats.slice(0, room.lobby.playerCount);
   if (seats.length !== run.lobbyClientIds?.length || seats.some((seat, player) =>
@@ -2106,7 +2106,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
   sendLobby(socket, {
     type: 'state',
     room: lobbySnapshot(room),
-    roomDirectory: { version: 1, controlModes: true, runtimeVersions: true, runReturn: true, restartVote: true, globalRoomCodes: !!code },
+    roomDirectory: { version: 1, controlModes: true, runtimeVersions: true, runReturn: true, restartVote: !room.id.startsWith('th03mp-'), globalRoomCodes: !!code },
     roomActions: 1,
     roomNames: !!nicknameService,
     accountChallenge: socket.accountChallenge,

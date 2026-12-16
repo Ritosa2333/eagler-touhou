@@ -78,6 +78,7 @@ const samePixels = (a, b, message) => assert.equal(Buffer.compare(a, b), 0, mess
     }
     const mid = pixels(corrected, 128), full = pixels(corrected, 256);
     if (!mid.equals(full)) visiblyInterpolated++;
+    const shownFrame = corrected._th03_classic_logic_frame();
     assert.equal(corrected._th03_classic_capture(0), 1);
     const priorHash = corrected._th03_semantic_state_hash();
     for (let j = 0; j < length; j++) {
@@ -91,6 +92,7 @@ const samePixels = (a, b, message) => assert.equal(Buffer.compare(a, b), 0, mess
     const phase = corrected._th03_classic_present_phase();
     assert.ok(phase >= 127 && phase <= 128, 'the live tick starts the interpolation clock');
     assert.equal(corrected._th03_classic_restore(0), 1);
+    assert.equal(corrected._th03_classic_logic_frame(), shownFrame, 'rollback restores the fireball frame');
     assert.equal(corrected._th03_semantic_state_hash(), priorHash);
     samePixels(pixels(corrected, 128), mid, 'the restored frame keeps its motion layer');
     samePixels(pixels(corrected, 256), full, 'the restored frame keeps its reduced-flash layer');
@@ -116,6 +118,30 @@ const samePixels = (a, b, message) => assert.equal(Buffer.compare(a, b), 0, mess
     reference._th03_classic_destroy();
     console.log('TH03 reference framebuffer is byte-identical in selection, entry, motion and Bomb');
   }
+
+  // Seed 42, tick 770: an isolated white pellet moves straight down over
+  // a dark blue patch. Green is zero in the background and 238 in the mask.
+  for (let i = 310; i <= 770; ++i) step(straight, ...controls(i));
+  const pelletState = straight._th03_semantic_state_hash();
+  let previousY = -1;
+  for (const phase of [0, 32, 64, 96, 128, 160, 192, 224, 255, 256]) {
+    const rgba = pixels(straight, phase);
+    let mass = 0, sx = 0, sy = 0, xx = 0, yy = 0;
+    for (let y = 64; y < 78; ++y) for (let x = 213; x < 226; ++x) {
+      const weight = rgba[(640 * y + x) * 4 + 1] / 238;
+      mass += weight;
+      sx += x * weight; sy += y * weight;
+      xx += x * x * weight; yy += y * y * weight;
+    }
+    const spreadX = Math.sqrt(xx / mass - (sx / mass) ** 2);
+    const spreadY = Math.sqrt(yy / mass - (sy / mass) ** 2);
+    assert.ok(Math.abs(mass - 48) < 0.5, 'preserve native pellet area');
+    assert.ok(Math.abs(spreadY / spreadX - 1) < 0.01, 'round pellet at phase ' + phase);
+    assert.ok(sy / mass > previousY, 'the pellet advances between native scanlines');
+    previousY = sy / mass;
+  }
+  assert.equal(straight._th03_semantic_state_hash(), pelletState);
+  console.log('TH03 pellet: round, constant area and continuous motion across ten phases');
 
   const [confirmed, predicted] = await Promise.all([create(), create()]);
   start(confirmed, predicted, null, 1947);

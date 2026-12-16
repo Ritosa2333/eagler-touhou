@@ -90,7 +90,7 @@ constexpr auto story_settings_version''')
     replace(backend, '#include "th03/app/new_classic/new_classic_pause.hpp"',
             header + '\n#include "th03/app/new_classic/new_classic_pause.hpp"')
     replace(backend, '\t\tconfig = options_completion->config();',
-            '\t\tconfig = options_completion->config();\n\t\teagler_options::apply(config);')
+            '\t\tconfig = options_completion->config();\n\t\tconfig.reduced_flash = eagler_options::reduced_flash;\n\t\teagler_options::apply(config);')
     scene = 'src/app/classic/op/classic_op_options_scene.cpp'
     replace(scene, '#include "th03/assets/decode.hpp"', header + '\n#include "th03/assets/decode.hpp"')
     replace('src/app/classic/op/classic_op_options_scene_internal.hpp', '\tphotosensitivity,',
