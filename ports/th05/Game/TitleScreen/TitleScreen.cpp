@@ -465,6 +465,12 @@ void CTitleScreen::DrawAbout()
         std::string progress=UnlockCode;
         for(size_t i=m_codeLetters;i<progress.size();++i)progress[i]='_';
         locale::Print(progress,24,416,1,.81f,.27f,1);
+    }else{
+        line(376,AboutText(
+            u8"\u307b\u3046\u304d\u3092\u6301\u3064\u5c11\u5973\u306e\u540d\u524d\u3092\u82f1\u5b57\uff15\u6587\u5b57\u3067\u6253\u3063\u3066\u307f\u3088\u3046\u2026\u2026",
+            "Type the name of the girl with the broom in five letters...",
+            u8"\u8bd5\u7740\u7528\u4e94\u4e2a\u5b57\u6bcd\uff0c\u62fc\u51fa\u626b\u5e1a\u65c1\u5c11\u5973\u7684\u540d\u5b57\u2026\u2026",
+            u8"\u8a66\u8457\u7528\u4e94\u500b\u5b57\u6bcd\uff0c\u62fc\u51fa\u6383\u5e1a\u65c1\u5c11\u5973\u7684\u540d\u5b57\u2026\u2026"));
     }
 }
 
