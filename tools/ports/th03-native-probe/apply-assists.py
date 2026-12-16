@@ -6,6 +6,7 @@ from apply_ui_text import apply_ui_text
 from apply_match_text import apply_match_text
 from apply_runtime_font import apply_runtime_font
 from apply_native_options import apply_native_options
+from apply_web_menu import apply_menu
 from apply_visual_effects import apply_visual_effects
 
 root = Path(sys.argv[1])
@@ -778,35 +779,6 @@ replace('src/app/classic/op/classic_op_session_backend.cpp',
 \t\t\tresident.key_mode = static_cast<std::uint8_t>(config.key_mode);
 \t\t\tauto direct = ClassicOpTitleMenuScene::direct_vs_reentry(''')
 
-# Browser builds have no desktop folder, key-remapping or device services.
-# Keep the native control options that work in the browser.
-replace(options_scene,
-        '''constexpr std::array<ClassicOpOptionsChoice, 6U> input_choices{{
-	ClassicOpOptionsChoice::key_mode,
-	ClassicOpOptionsChoice::key_config,
-	ClassicOpOptionsChoice::joy_config,
-	ClassicOpOptionsChoice::device_assignment,
-	ClassicOpOptionsChoice::input_test,
-	ClassicOpOptionsChoice::return_page,
-}};''',
-        '''constexpr std::array<ClassicOpOptionsChoice, 2U> input_choices{{
-	ClassicOpOptionsChoice::key_mode,
-	ClassicOpOptionsChoice::return_page,
-}};''')
-for size in (6, 7):
-    name = 'system_choices' if size == 6 else 'system_update_choices'
-    replace(options_scene,
-            f'constexpr std::array<ClassicOpOptionsChoice, {size}U> {name}{{{{\n' +
-            '''\tClassicOpOptionsChoice::switch_classic,\n\tClassicOpOptionsChoice::data_storage,
-	ClassicOpOptionsChoice::online_privacy,
-	ClassicOpOptionsChoice::credits,
-	ClassicOpOptionsChoice::diagnostics,
-''',
-            f'constexpr std::array<ClassicOpOptionsChoice, {size - 3}U> {name}{{{{\n' +
-            '''\tClassicOpOptionsChoice::online_privacy,
-	ClassicOpOptionsChoice::credits,
-''')
-
 # OP owns the story route but MAIN owns its gameplay presentation and input.
 story_backend = 'src/app/classic/classic_story_session_backend.cpp'
 replace(story_backend, 'namespace th03::app {',
@@ -1213,3 +1185,5 @@ if backend_text.count('\t\tvs_process.reset();') != 3:
     raise SystemExit('Unexpected VS process retirement sites')
 backend_path.write_text(backend_text.replace('\t\tvs_process.reset();',
     '\t\tth03_active_vs_backend = selection ? this : nullptr;\n\t\tvs_process.reset();'), encoding='utf-8', newline='\n')
+
+apply_menu(replace)

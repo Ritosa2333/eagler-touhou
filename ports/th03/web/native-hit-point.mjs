@@ -10,7 +10,8 @@ export function drawHitPoint(context,x,y){
  context.fillStyle='#fff';context.beginPath();context.arc(cx,cy,1.35,0,Math.PI*2);context.fill();
  context.restore();
 }
-export function showHitPoint({playing,focus,focusEnabled=true,focusPoint=true,always=false}){
+export function showHitPoint({playing,focus,focusEnabled=true,focusPoint=true,always=false,mode=0}){
+ if(mode)return !!playing&&(mode===3||mode===2&&!!focus);
  return !!playing&&(!!always||focusEnabled!==false&&focusPoint!==false&&!!focus);
 }
 
@@ -28,4 +29,13 @@ export function drawLogicFrame(ctx,frame){
  ctx.strokeText(digits,320,54);
  ctx.fillText(digits,320,54);
  ctx.restore();
+}
+
+// Browser presentation follows PODD.CFG; the simulation always stays 640x400.
+export function applyPresentation(canvas,flags){
+ const ratio=flags&128?'1.333333333':'1.6';
+ if(canvas.style.getPropertyValue('--game-ratio')===ratio)return;
+ canvas.style.setProperty('--game-ratio',ratio);
+ Object.assign(canvas.style,{position:'absolute',inset:'0',margin:'auto',objectFit:'fill',
+  width:'min(100%,calc(100vh * var(--game-ratio)))',height:'min(100%,calc(100vw / var(--game-ratio)))'});
 }

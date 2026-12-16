@@ -55,19 +55,23 @@ async function main() {
       for (let n = 0; n < 7; n++) press(down);
       press(confirm);
       assert.equal(game._th03_classic_scene(), options);
-      for (let n = 0; n < page; n++) press(down);
-      press(confirm);
+      if (page === 4) for (let i = 0; i < 4; i++) press(down);
+      if (page === 2 || page === 3) {
+        press(1); // Page header.
+        press(page === 2 ? right : left);
+        press(down);
+      }
     }
 
     return {
       game, step,
       press,
       assists: () => game._th03_classic_options() & 7,
-      value(x = 302, top = 272, width = 108, height = 16) {
+      value(x = 302, top = 343, width = 108, height = 15) {
         const pixels = game._th03_classic_pixels();
         assert.ok(pixels);
         const hash = createHash('sha256');
-        // Native Language page first row: hash the drawn value, not the menu state.
+        // General page language row: hash the drawn value, not the menu state.
         for (let y = top; y < top + height; y++) {
           hash.update(game.HEAPU8.subarray(pixels + (640 * y + x) * 4,
                                          pixels + (640 * y + x + width) * 4));
@@ -75,7 +79,6 @@ async function main() {
         return hash.digest('hex');
       },
       close() {
-        press(cancel);
         press(cancel);
         step(0, 60);
         assert.equal(game._th03_classic_scene(), title);
@@ -120,31 +123,23 @@ async function main() {
   }
   game.close();
 
-  game = await boot({page: 1});
-  const inputRows = game.value(224, 272, 320, 112);
-  game.press(down);
-  game.press(down);
-  assert.equal(game.value(224, 272, 320, 112), inputRows, 'Input wraps between control mode and Return');
-  game.press(right);
-  game.close();
-
-  game = await boot({page: 5});
-  const systemRows = game.value(224, 272, 320, 112);
-  for (let i = 0; i < 3; i++) game.press(down);
-  assert.equal(game.value(224, 272, 320, 112), systemRows, 'System wraps across its three browser-supported rows');
-  game.press(confirm); // Privacy.
+  game = await boot({page: null});
+  game.step(0,120);
+  game.press(confirm);
+  game.step(0,45);
+  game.press(1); // Quit.
+  game.press(1); // About.
+  const panel = () => game.value(160,264,272,128);
+  const mainMenu = panel();
+  game.press(confirm);
+  assert.equal(game.game._th03_classic_scene(), options);
+  const credits = panel();
+  assert.notEqual(credits, mainMenu);
   game.press(cancel);
-  game.press(down);
-  const aboveBox = () => game.value(160, 248, 272, 16);
-  const panel = () => game.value(160, 264, 272, 128);
-  const attribution = () => game.value(160, 336, 272, 16);
-  const beforeCredits = panel(), outside = aboveBox(), blankRow = attribution();
-  game.press(confirm); // Credits.
-  assert.equal(aboveBox(), outside, 'credits do not paint outside the panel');
-  assert.notEqual(attribution(), blankRow, 'the attribution uses a row inside the panel');
-  assert.notEqual(panel(), beforeCredits, 'credits are drawn inside the panel');
-  game.press(cancel);
-  assert.equal(panel(), beforeCredits, 'closing credits restores the previous page');
+  game.step(0,60);
+  assert.equal(game.game._th03_classic_scene(), title);
+  game.press(confirm);
+  assert.equal(panel(), credits, 'About retains focus after returning to the title');
   game.close();
 
   game = await boot({page: 0, defaultLocale: 3});
@@ -159,16 +154,42 @@ async function main() {
   assert.equal(gameplay[19] >> 4, 13, 'both opt-outs and Simplified Chinese share the updated format');
   game = await boot({saved: gameplay, page: 2});
   assert.equal(game.assists(), 4, 'rapid fire and slow movement remain disabled after a restart');
-  for (let n = 0; n < 5; n++) game.press(down);
   game.press(confirm); // Smooth motion.
+  game.press(down);
+  game.press(right); // Hide the hit point.
+  game.press(down);
+  game.press(confirm); // Hide the fireball clock.
+  game.press(down);
+  game.press(right); // 4:3.
   const video = game.close();
-  game = await boot({saved: video});
+  game = await boot({saved: video, page: 2});
   assert.equal(game.assists(), 0, 'smooth-motion opt-out also survives a restart');
+  const display = () => game.game._th03_classic_options() & 0xf0;
+  assert.equal(display(), 0xa0, 'hit point, aspect and clock persist');
+  for (let i = 0; i < 4; i++) game.press(down);
+  game.press(confirm); // Reset only Display.
+  const reset = game.close();
+  game = await boot({saved: reset, page: 3});
+  assert.equal(display(), 0x10);
+  assert.equal(game.assists(), 4, 'reset leaves gameplay alone');
+  game.press(left); // Soundtrack Off.
+  game.press(down);
+  game.press(left);
+  for (let i = 0; i < 4; i++) game.press(down);
+  game.press(confirm);
+  const audioReset = game.close();
+  game = await boot({saved: audioReset, page: 0});
+  assert.equal(game.game._th03_classic_master_volume(), 100);
+  assert.equal(game.assists(), 4);
+  for (let i = 0; i < 5; i++) game.press(down);
+  game.press(confirm);
+  const restored = game.close();
+  game = await boot({saved: restored});
+  assert.equal(game.assists(), 7, 'general reset restores both assists');
   game.close();
 
   for (let locale = 1; locale <= 4; locale++) {
     game = await boot({page: 3, defaultLocale: locale});
-    for (let n = 0; n < 3; n++) game.press(down);
     const source = () => game.game._th03_classic_music_source();
     const audioRows = () => game.value(224, 260, 320, 140);
     const frontend = audioRows();
@@ -185,10 +206,11 @@ async function main() {
     assert.equal(saved[22] >> 1, 2);
     game = await boot({saved, page: 3});
     assert.equal(source(), 2, 'Akyu remains selected after re-creating the runtime');
-    for (let n = 0; n < 3; n++) game.press(down);
     assert.equal(audioRows(), akyu, 'saved language and soundtrack render together');
     game.press(right);
-    assert.equal(source(), 0, 'the last value wraps to the launcher setting');
+    assert.notEqual(audioRows(), akyu, 'Off follows Akyu');
+    game.press(right);
+    assert.equal(source(), 0, 'Off wraps to the launcher setting');
     game.close();
   }
 

@@ -1,6 +1,6 @@
 import {FireControl} from './fire-control.js';
 import {createNativeMusic,nativeMusicSource} from './native-music-player.mjs';
-import {drawLogicFrame,drawHitPoint,showHitPoint} from './native-hit-point.mjs';
+import {applyPresentation,drawLogicFrame,drawHitPoint,showHitPoint} from './native-hit-point.mjs';
 import {packTouch,unpackTouch} from './touch-input.js';
 import {encodeReplay,decodeReplay} from './native-replay.mjs';
 import {createNativeReplayPlayer} from './native-replay-player.mjs';
@@ -17,14 +17,15 @@ let storyLanguage=1;
 const canvas=()=>document.getElementById('canvas'),fire=new FireControl();
 const names=['YUME.CFG','YUME.NEM','YUME.NEW.NEM','PODD.CFG'];
 function readMusicTrack(id){return engine.FS.readFile('/content/YUME1.DAT/'+id.toUpperCase()+'.M');}
+function muted(){return !!(engine._th03_classic_options()&256)&&!document.hasFocus();}
 function applyMusic(){
  bgm.setSource(nativeMusicSource(engine._th03_classic_music_source(),settings.musicSource??'original'));
- bgm.setMasterVolume(engine._th03_classic_master_volume());
+ bgm.setMasterVolume(muted()?0:engine._th03_classic_master_volume());
  bgm.commands(engine.HEAPU8.subarray(engine._th03_classic_audio_commands(),engine._th03_classic_audio_commands()+engine._th03_classic_audio_command_count()*4));
 }
 function unlock(){if(settings.previewMuted)return;if(!audio)audio=new AudioContext({sampleRate:48000});bgm?.unlock(audio);if(audio.state==='suspended')void audio.resume();}
 function save(){if(!engine)return saveTask;const files=captureNativeFiles(engine.FS,names,__eaglerPC98Files.memory),task=saveTask.catch(()=>{}).then(()=>persistNativeFiles(files,__eaglerPC98Files));saveTask=task;return task;}
-function play(){const n=engine._th03_classic_audio_frames();if(!audio||audio.state!=='running'||!n)return;const p=engine._th03_classic_audio()>>>2,src=engine.HEAP32.subarray(p,p+n*2),buf=audio.createBuffer(2,n,48000),volume=engine._th03_classic_master_volume()/100;for(let i=0;i<n;i++){buf.getChannelData(0)[i]=src[i*2]/2147483648*volume;buf.getChannelData(1)[i]=src[i*2+1]/2147483648*volume;}if(audioTime<audio.currentTime||audioTime>audio.currentTime+.3)audioTime=audio.currentTime+.04;const node=audio.createBufferSource();node.buffer=buf;node.connect(audio.destination);node.start(audioTime);audioTime+=n/48000;}
+function play(){if(muted())return;const n=engine._th03_classic_audio_frames();if(!audio||audio.state!=='running'||!n)return;const p=engine._th03_classic_audio()>>>2,src=engine.HEAP32.subarray(p,p+n*2),buf=audio.createBuffer(2,n,48000),volume=engine._th03_classic_master_volume()/100;for(let i=0;i<n;i++){buf.getChannelData(0)[i]=src[i*2]/2147483648*volume;buf.getChannelData(1)[i]=src[i*2+1]/2147483648*volume;}if(audioTime<audio.currentTime||audioTime>audio.currentTime+.3)audioTime=audio.currentTime+.04;const node=audio.createBufferSource();node.buffer=buf;node.connect(audio.destination);node.start(audioTime);audioTime+=n/48000;}
 function soloStep(row){
  const [bits,system,charge,packed,focus]=row,t=unpackTouch(packed);localFocus=!!focus;
  engine._th03_classic_assist(focus);engine._th03_classic_touch(0,t.active,!!t.begin,t.unlimited,t.x,t.y);
@@ -51,8 +52,10 @@ function draw(){
    const ctx=canvas().getContext('2d',{alpha:false}),buffer=engine.HEAPU8.buffer;
    if(frameBuffer!==buffer||framePointer!==pointer){frameBuffer=buffer;framePointer=pointer;frameImage=new ImageData(new Uint8ClampedArray(buffer,pointer,640*400*4),640,400);}
    ctx.putImageData(frameImage,0,0);
-   drawLogicFrame(ctx,engine._th03_classic_logic_frame());
-   if(showHitPoint({playing:engine._th03_classic_point_x()>=0,focus:localFocus,focusPoint:settings.focusHitboxEnabled,always:settings.alwaysHitbox}))drawHitPoint(ctx,engine._th03_classic_point_x(),engine._th03_classic_point_y());
+   const flags=engine._th03_classic_options();
+   applyPresentation(ctx.canvas,flags);
+   if(flags&16)drawLogicFrame(ctx,engine._th03_classic_logic_frame());
+   if(showHitPoint({playing:engine._th03_classic_point_x()>=0,focus:localFocus,mode:(flags>>5)&3,focusPoint:settings.focusHitboxEnabled,always:settings.alwaysHitbox}))drawHitPoint(ctx,engine._th03_classic_point_x(),engine._th03_classic_point_y());
    frames++;
   }
  }

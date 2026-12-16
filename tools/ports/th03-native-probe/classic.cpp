@@ -113,12 +113,14 @@ int drain() {
 }
 extern "C" {
 EMSCRIPTEN_KEEPALIVE void th03_classic_reduced_flash(int enabled) {
-    th03::eagler_options::reduced_flash = enabled != 0;
+	th03::eagler_options::reduced_flash = enabled != 0;
     if(runner) runner->set_reduced_flash(enabled != 0);
 }
 EMSCRIPTEN_KEEPALIVE unsigned th03_classic_options() {
 	using namespace th03::eagler_options;
-	return (rapid_fire ? 1U : 0U) | (focus_movement ? 2U : 0U) | (smooth_motion ? 4U : 0U) | (reduced_flash ? 8U : 0U);
+	return (rapid_fire ? 1U : 0U) | (focus_movement ? 2U : 0U) | (smooth_motion ? 4U : 0U) | (reduced_flash ? 8U : 0U)
+		| (fireball_clock ? 16U : 0U) | (hit_point << 5U)
+		| (display_4_3 ? 128U : 0U) | (mute_unfocused ? 256U : 0U);
 }
 EMSCRIPTEN_KEEPALIVE unsigned th03_classic_music_source() {
 	return static_cast<unsigned>(th03::eagler_options::music_source);
@@ -198,6 +200,10 @@ int th03_classic_create_mode(bool versus,const th03::GameInit* checkpoint=nullpt
 		request.content.new_classic_settings, request.content.config, defaults
 	);
 	if(!saved_settings) return -300 - static_cast<int>(saved_settings.error().code);
+	th03::eagler_options::about = false;
+	th03::eagler_options::initial_language = defaults.options.language;
+	th03::eagler_options::display_4_3 = saved_settings->settings.window.aspect == th03::app::NewClassicAspectRatio::display_4_3;
+	th03::eagler_options::mute_unfocused = saved_settings->settings.mute_when_unfocused;
 	th03::eagler_options::apply(saved_settings->settings.options);
 	request.reduced_flash = saved_settings->settings.options.reduced_flash;
 	master_volume = saved_settings->settings.master_volume_percent;
@@ -253,6 +259,10 @@ int th03_classic_step_pair(std::uint16_t input, std::uint16_t second, std::uint1
 		(!th03_semantic_speculative || (result->status == th03::app::ClassicRunnerStatus::running &&
 			!th03_semantic_boundary && scene == 9 && !th03_netplay_paused)))
 		visual_time = emscripten_get_now();
+	if(auto window = runner->take_new_classic_window_presentation_update())
+		th03::eagler_options::display_4_3 = window->aspect == th03::app::NewClassicAspectRatio::display_4_3;
+	if(auto mute = runner->take_new_classic_mute_when_unfocused_update())
+		th03::eagler_options::mute_unfocused = *mute;
 	if(auto volume = runner->take_new_classic_master_volume_update()) master_volume = *volume;
 	if(!th03_semantic_speculative) if(auto replay = runner->take_completed_replay()) {
 		auto encoded = th03::formats::write_v14_replay(*replay);
