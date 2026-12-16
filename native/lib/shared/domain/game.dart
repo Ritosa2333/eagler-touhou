@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -109,6 +110,8 @@ class NativeLaunchProfile {
     required this.product,
     required this.target,
     required this.flags,
+    this.desktopOnly = false,
+    this.desktopFlags = const {},
     this.replayTiming,
   });
 
@@ -117,12 +120,20 @@ class NativeLaunchProfile {
         product: data['product'] as String,
         target: data['target'] as String,
         flags: Set<String>.from(data['flags'] as List),
+        desktopOnly: data['desktopOnly'] == true,
+        desktopFlags: Set<String>.from(data['desktopFlags'] as List? ?? []),
         replayTiming: data['replayTiming'] as String?,
       );
 
   final String product;
   final String target;
   final Set<String> flags;
+  final bool desktopOnly;
+  final Set<String> desktopFlags;
+
+  bool get supportsDesktopTouch =>
+      flags.contains('desktopTouch') || desktopFlags.contains('desktopTouch');
+
   final String? replayTiming;
 }
 
@@ -161,8 +172,15 @@ class GameSettingsCatalog {
   final bool highRefresh;
   final List<String> features;
   final Map<String, NativeLaunchProfile> nativeLaunch;
-  NativeLaunchProfile? runtime(bool multiplayer) =>
-      nativeLaunch[multiplayer ? 'multiplayer' : 'single'];
+  NativeLaunchProfile? runtime(bool multiplayer) {
+    final profile = nativeLaunch[multiplayer ? 'multiplayer' : 'single'];
+    if (profile?.desktopOnly == true &&
+        defaultTargetPlatform != TargetPlatform.windows &&
+        defaultTargetPlatform != TargetPlatform.linux) {
+      return null;
+    }
+    return profile;
+  }
   final List<GameLanguage> languages;
   final List<int> renderScales;
   final List<String> music;

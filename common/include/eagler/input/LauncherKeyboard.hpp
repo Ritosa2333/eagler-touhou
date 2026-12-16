@@ -21,7 +21,7 @@ class LauncherKeyboard {
         int seats[2]{};
     };
     std::array<Binding,SDL_SCANCODE_COUNT> bindings_{};
-    std::array<bool,SDL_SCANCODE_COUNT> pressed_{}, sampled_{};
+    std::array<bool,SDL_SCANCODE_COUNT> pressed_{}, sampled_{}, consumed_{};
     int seats_[2]{};
     bool local_ = false;
 
@@ -57,15 +57,22 @@ public:
 
     void Clear() {
         pressed_.fill(false);
+        consumed_.fill(false);
         seats_[0] = seats_[1] = 0;
     }
 
-    void Handle(const SDL_Event& event) {
+    void Handle(const SDL_Event& event, bool consumed = false) {
         if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST || event.type == SDL_EVENT_WILL_ENTER_BACKGROUND)
             Clear();
-        if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat &&
-            unsigned(event.key.scancode) < pressed_.size())
-            pressed_[event.key.scancode] = true;
+        if (event.type != SDL_EVENT_KEY_DOWN && event.type != SDL_EVENT_KEY_UP) return;
+        const auto key = unsigned(event.key.scancode);
+        if (key >= pressed_.size()) return;
+        if (event.type == SDL_EVENT_KEY_UP) consumed_[key] = false;
+        else if (!event.key.repeat) {
+            // SDL_GetKeyboardState still reports a shortcut consumed by the host.
+            consumed_[key] = consumed;
+            pressed_[key] = !consumed;
+        }
     }
 
     // A preview must neither consume a tap nor advance the local duel.
@@ -74,6 +81,7 @@ public:
         if (!preview) seats_[0] = seats_[1] = 0;
         if (physical) for (int i = 1; i < SDL_SCANCODE_COUNT; ++i) {
             if (!physical[i] && (preview || !pressed_[i])) continue;
+            if (consumed_[i]) continue;
 #ifdef EAGLER_NATIVE_TOUCH
             if (!eagler::touch::KeyAllowed(static_cast<SDL_Scancode>(i))) continue;
 #endif

@@ -1,5 +1,5 @@
 import {sourceObjectPath} from '../../../tools/build/source-object.mjs';
-import {printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../tools/build/runtime-inputs.mjs';
+import {printingRuntimeInputs, printRuntimeInputs, headerInputs, addSharedHeaders, webObjectCacheKey} from '../../../tools/build/runtime-inputs.mjs';
 import {compilerArguments} from '../../../tools/build/compiler-arguments.mjs';
 import {spawn, spawnSync} from 'node:child_process';
 import {readFileSync,writeFileSync,readdirSync,mkdirSync,existsSync,unlinkSync,statSync} from 'node:fs';
@@ -59,6 +59,7 @@ const allHeaders = [
   resolve(workspace, '../../common/include/eagler/audio/WebSfx.hpp'),
   resolve(workspace, '../../common/include/eagler/wasm/Export.hpp'),
 ];
+addSharedHeaders(allHeaders, resolve(workspace,'../../common'));
 await printRuntimeInputs({workspace, root, sources: sources.map(p => resolve(root, p)), headers: allHeaders, flags});
 const version = spawnSync(python, [emcc, '--version'], {cwd: root, env, encoding: 'utf8'});
 checkProcess(version);
@@ -81,11 +82,11 @@ if (!printingRuntimeInputs) mkdirSync(objects, {recursive: true});
 async function compile(source) {
   const object = sourceObjectPath(objects, workspace, source);
   const key = createHash('sha256').update(prefix).update(readFileSync(source)).digest('hex');
-  if (existsSync(object) && statSync(object).size > 0 && existsSync(object + '.key') && readFileSync(object + '.key', 'utf8') === key) return object;
+  if (existsSync(object) && statSync(object).size > 0 && existsSync(object + '.key') && readFileSync(object + '.key', 'utf8') === webObjectCacheKey(object, key, root)) return object;
   invalidate([object, object + '.key']);
-  await run([...flags, '-c', source, '-o', object]);
+  await run([...flags, '-MMD','-MF',object + '.d','-MT','source','-c', source, '-o', object]);
   if (!existsSync(object) || statSync(object).size === 0) throw Error('Missing fresh object: ' + object);
-  writeFileSync(object + '.key', key);
+  writeFileSync(object + '.key', webObjectCacheKey(object, key, root, true));
   return object;
 }
 

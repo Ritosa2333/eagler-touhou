@@ -38,9 +38,9 @@ jobs:
     - uses: actions/checkout@v7
       with:
         fetch-depth: 0
-        sparse-checkout: 'tools/ci
-
-          launcher/config'
+        sparse-checkout: |
+          tools/ci
+          launcher/config
     - uses: actions/setup-node@v7
       with:
         node-version: 24
@@ -62,6 +62,7 @@ jobs:
           launcher
           common
           docs
+          native/assets
           ports/th09/web/sdl-runtime
           ports/th128/site
           ports/th143/web
@@ -171,9 +172,22 @@ jobs:
           ports/th05
           ports/th05-mp
           ports/th06
+          ports/th08
+          ports/th08-mp
+          ports/th09
+          ports/th10
+          ports/th10-mp
+          ports/th11
+          ports/th11-mp
     - uses: actions/setup-node@v7
       with:
         node-version: 24
+    # --print-inputs imports the launcher's runtime verifier (including acorn).
+    - uses: oven-sh/setup-bun@v2
+      with:
+        bun-version-file: launcher/.bun-version
+    - run: bun run install:locked
+      working-directory: launcher
     - run: node tools/ci/validate-source-entries.mjs
       env:
         EAGLER_CI_AFFECTED: ${{ needs.scope.outputs.affected }}

@@ -201,7 +201,7 @@
   },
   {
     "key": "error.adonisUnsupported",
-    "source": "该多人 Runtime 不支持 Adonis 时序"
+    "source": "该多人运行库不支持所选输入时序"
   },
   {
     "key": "error.delayOnly",
@@ -209,7 +209,7 @@
   },
   {
     "key": "error.adonisDelay",
-    "source": "Adonis 输入延迟必须为 0–{max} 帧"
+    "source": "输入延迟必须为 0–{max} 帧"
   },
   {
     "key": "error.spectatorNextMatch",

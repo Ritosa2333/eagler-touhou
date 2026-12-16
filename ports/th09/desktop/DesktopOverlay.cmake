@@ -25,11 +25,13 @@ target_sources(th09 PRIVATE
     "${EAGLER_COMMON_ROOT}/src/overlay/AccountPanel.cpp"
     "${EAGLER_COMMON_ROOT}/src/overlay/RoomHud.cpp"
     "${EAGLER_COMMON_ROOT}/src/overlay/SdlImGuiOverlay.cpp"
+    "${EAGLER_COMMON_ROOT}/src/input/NativeTouch.cpp"
+    "${EAGLER_COMMON_ROOT}/src/input/TouchPanels.cpp"
     "${account_imgui}/imgui.cpp" "${account_imgui}/imgui_draw.cpp" "${account_imgui}/imgui_widgets.cpp"
     "${account_imgui}/imgui_tables.cpp" "${account_imgui}/imgui_freetype.cpp"
     "${account_imgui}/backends/imgui_impl_opengl3.cpp")
 target_include_directories(th09 PRIVATE "${account_imgui}" "${account_imgui}/backends")
-target_compile_definitions(th09 PRIVATE IMGUI_DISABLE_WIN32_FUNCTIONS IMGUI_IMPL_OPENGL_ES3)
+target_compile_definitions(th09 PRIVATE EAGLER_NATIVE_TOUCH=1 IMGUI_DISABLE_WIN32_FUNCTIONS IMGUI_IMPL_OPENGL_ES3)
 target_include_directories(th09 PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_link_libraries(th09 PRIVATE Freetype::Freetype)
 target_compile_definitions(th09 PRIVATE TH09_NATIVE_OVERLAY=1)

@@ -97,7 +97,9 @@ class DesktopGameSession {
         fail('invalid_output', error: error);
       }
       final profile = File('${entry.parent.path}/native-room.json');
-      if (!await profile.exists()) return (generation: generation, webRtc: null);
+      if (!await profile.exists()) {
+        return (generation: generation, webRtc: null);
+      }
       if (await profile.length() > 1024) fail('invalid_room_profile');
       final value = jsonDecode(await profile.readAsString());
       if (value case {'webRtc': final bool enabled}) {
@@ -191,7 +193,7 @@ class DesktopGameSession {
         );
       }
       File? touchConfig;
-      if (profile.flags.contains('desktopTouch') &&
+      if (profile.supportsDesktopTouch &&
           touch != null &&
           preferences['touchEnabled'] == true) {
         touchDirectory = await Directory.systemTemp.createTemp('eagler-touch-');

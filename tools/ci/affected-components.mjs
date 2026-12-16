@@ -4,7 +4,7 @@ import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
 export function frontendAffected(files) {
-  const inputs = ['launcher/', 'common/', 'tools/browser/', 'tools/testing/', 'tools/ci/', '.github/workflows/'];
+  const inputs = ['launcher/', 'common/', 'native/assets/', 'tools/browser/', 'tools/testing/', 'tools/ci/', '.github/workflows/'];
   return files === null || files.some(file => inputs.some(prefix => file.startsWith(prefix)));
 }
 
@@ -15,8 +15,8 @@ export function affectedComponents(files, workspace, builds) {
   const all = ['launcher', workspace.repositories.common, ...runtimes, ...services];
   if (files === null) return all.sort();
   const affected = new Set(['launcher']);
-  if (files.some(file => file.startsWith('common/') || file.startsWith('tools/build/') ||
-      file.startsWith('launcher/config/'))) return all.sort();
+  if (files.some(file => file.startsWith('common/') || file.startsWith('native/assets/fonts/') ||
+      file.startsWith('tools/build/') || file.startsWith('launcher/config/'))) return all.sort();
   for (const directory of runtimes) if (files.some(file => file === directory || file.startsWith(directory + '/'))) affected.add(directory);
   for (const directory of services) if (files.some(file => file === directory || file.startsWith(directory + '/'))) affected.add(directory);
   // Ordinary and MP fixes require semantic review together, even when the
@@ -27,6 +27,10 @@ export function affectedComponents(files, workspace, builds) {
     if (owners.some(owner => affected.has(owner))) owners.forEach(owner => affected.add(owner));
   }
   return [...affected].sort();
+}
+
+export function sparseCheckoutPaths(affected) {
+  return [...new Set(['tools', 'launcher/config', 'common', 'native/assets/fonts', ...affected])];
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
@@ -41,7 +45,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const affected = affectedComponents(files, workspace, builds);
   const result = JSON.stringify(affected);
   if (process.env.GITHUB_OUTPUT) {
-    const checkout = [...new Set(['tools', 'launcher/config', 'common', ...affected])].join('\n');
+    const checkout = sparseCheckoutPaths(affected).join('\n');
     await appendFile(process.env.GITHUB_OUTPUT, `affected=${result}\nfrontend=${frontendAffected(files)}\ncheckout<<EAGLER_SCOPE\n${checkout}\nEAGLER_SCOPE\n`);
   }
   console.log(result);

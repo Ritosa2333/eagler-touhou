@@ -1,4 +1,4 @@
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH11_NATIVE_ROOM)
 #include <eagler/overlay/RoomChat.hpp>
 #endif
 #include "Renderer.hpp"
@@ -499,10 +499,10 @@ bool Renderer::commit(){if(!pending)return false;flush_raster();auto s=resolve(o
 #ifdef EAGLER_NATIVE_TOUCH
  eagler::touch::Render(window);
 #endif
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH11_NATIVE_ROOM)
  eagler::overlay::DrawRoomHud(window,viewport.x,viewport.y,viewport.width,viewport.height);
 #endif
-#if defined(EAGLER_NATIVE_TOUCH) || defined(EAGLER_WEB_ROOM_HUD)
+#if defined(EAGLER_NATIVE_TOUCH) || defined(EAGLER_WEB_ROOM_HUD) || defined(TH11_NATIVE_ROOM)
  // The shared UI uses its own program, vertex array and texture bindings.
  currentProgram=currentLayout=0;boundTexture=readFramebuffer=drawFramebuffer=~0u;
 #endif

@@ -56,7 +56,9 @@ if(EAGLER_BUILD_SDL_HOST)
         target_sources(th10 PRIVATE portable/sdl/PlayerFront.cpp)
         target_link_libraries(th10 PRIVATE eagler_android_imgui EGL android)
     else()
+        include("${EAGLER_COMMON_ROOT}/cmake/NativeTouch.cmake")
         add_executable(th10)
+        eagler_enable_desktop_touch(th10)
         target_sources(th10 PRIVATE
             "${imgui}/imgui.cpp" "${imgui}/imgui_draw.cpp" "${imgui}/imgui_freetype.cpp"
             "${imgui}/imgui_tables.cpp" "${imgui}/imgui_widgets.cpp")

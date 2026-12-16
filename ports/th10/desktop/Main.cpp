@@ -20,8 +20,12 @@
 #include <eagler/presentation/SdlGameViewport.hpp>
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
-#include <eagler/input/NativeTouch.hpp>
+#ifdef __ANDROID__
 #include "TouchHost.hpp"
+#else
+#include <eagler/audio/LauncherVolume.hpp>
+#endif
+#include <eagler/input/NativeTouch.hpp>
 #endif
 #include <charconv>
 #include <cstdint>
@@ -141,7 +145,7 @@ bool parse(int argc,char** argv){
         else return false;
     }
     if(eagler::io::OutputAliasesInput(options.frame_times,
-                                    {options.replay})){
+                                    {options.replay, options.archive, options.touch_config})){
         std::fputs("Frame-time output refers to an input file\n",stderr);
         return false;
     }
@@ -369,8 +373,13 @@ int main(int argc,char** argv){
     configure_egl();
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
+#ifdef __ANDROID__
     initialize_android_touch(set_touch_volume);
+#endif
     if(!eagler::touch::Configure(options.touch_config.u8string().c_str()))return 2;
+#ifndef __ANDROID__
+    eagler::audio::LauncherVolume::BindTouch<set_touch_volume>();
+#endif
 #endif
 #ifdef __ANDROID__
     playerfront::requested=options.player_front&&options.replay.empty()&&

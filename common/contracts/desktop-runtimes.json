@@ -1,0 +1,75 @@
+{
+  "sharedFlags": {
+    "th08": [
+      "desktopTouch"
+    ],
+    "th09": [
+      "desktopTouch"
+    ],
+    "th10": [
+      "desktopTouch"
+    ],
+    "th10mp": [
+      "desktopTouch"
+    ],
+    "th11": [
+      "desktopTouch"
+    ],
+    "th12": [
+      "desktopTouch"
+    ],
+    "th15": [
+      "desktopTouch"
+    ]
+  },
+  "desktopOnly": [
+    {
+      "game": "th11",
+      "target": "th11-mp",
+      "room": "required",
+      "launch": {
+        "hitbox": true,
+        "limit60": true,
+        "vsync": true,
+        "resourceComponents": true,
+        "replay": {
+          "timing": "paced"
+        }
+      }
+    },
+    {
+      "game": "th12",
+      "target": "th12-mp",
+      "room": "required",
+      "launch": {
+        "hitbox": true,
+        "limit60": true,
+        "vsync": true,
+        "pixelPerfect": true,
+        "resourceComponents": true,
+        "nativeTables": true,
+        "highRefresh": true,
+        "fullMusic": true,
+        "replay": {
+          "timing": "paced"
+        }
+      }
+    },
+    {
+      "game": "th15",
+      "target": "th15-mp",
+      "room": "required",
+      "launch": {
+        "hitbox": true,
+        "vsync": true,
+        "pixelPerfect": true,
+        "renderScale": true,
+        "desktopTouch": true,
+        "resourceComponents": true,
+        "replay": {
+          "timing": "paced"
+        }
+      }
+    }
+  ]
+}

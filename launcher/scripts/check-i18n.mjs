@@ -18,6 +18,9 @@ for (const locale of locales) {
     assert.equal(new Set(entry.params).size, entry.params.length, `${key}: duplicate parameter declarations`);
     const text = catalogs[locale][entry.id];
     assert.equal(typeof text, 'string', `${locale}/${key}: missing message`);
+    if (/^(room|error)\.adonis/.test(key)) {
+      assert.doesNotMatch(text, /adonis/i, `${locale}/${key}: use the input timing mode name`);
+    }
     assert.ok(text.trim() || !catalogs.en[entry.id].trim(), `${locale}/${key}: empty message`);
     assert.deepEqual([...new Set([...text.matchAll(/\{([A-Za-z0-9_]+)\}/g)].map(match => match[1]))].sort(), [...entry.params].sort(), `${locale}/${key}: parameters differ`);
   }

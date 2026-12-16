@@ -716,7 +716,7 @@ try {
 
   refuseSwarmGrant = false;
   nativeAllocations = true;
-  for (const [product, fallback] of ['th09mp', 'th10mp'].flatMap(product => [[product, false], [product, true]])) {
+  for (const [product, fallback] of ['th09mp', 'th10mp', 'th12mp', 'th15mp'].flatMap(product => [[product, false], [product, true]])) {
     const beforeNativeRooms = swarmAllocations;
     const roomName = `room=${product}-native-udp-${fallback ? 'fallback' : 'direct'}`;
     const network = [`192.0.2.${fallback ? 111 : 110}`, `198.51.100.${fallback ? 111 : 110}`];
@@ -741,7 +741,7 @@ try {
       assert.equal(start[0].roomKey, start[1].roomKey);
       assert.notEqual(start[0].registration,start[1].registration);
       assert.ok(start.every(message => message.rendezvous === `127.0.0.1:${nativeUdpAddress.port}`));
-      if (product === 'th10mp') assert.ok(start.every(message => !('th09MatchReport' in message) && !('th09ReplayUpload' in message)));
+      if (product !== 'th09mp') assert.ok(start.every(message => !('th09MatchReport' in message) && !('th09ReplayUpload' in message)));
       if (!fallback) {
         for (const message of start) {
           const sender = createSocket('udp4');

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {affectedComponents, frontendAffected} from './affected-components.mjs';
+import {affectedComponents, frontendAffected, sparseCheckoutPaths} from './affected-components.mjs';
 const workspace = JSON.parse(await readFile(new URL('../../launcher/config/workspace.json', import.meta.url), 'utf8'));
 const builds = JSON.parse(await readFile(new URL('../../launcher/config/runtime-builds.json', import.meta.url), 'utf8'));
 
@@ -13,6 +13,7 @@ test('frontend and workflow changes do not schedule game or service suites', () 
   assert.equal(frontendAffected(files), true);
   assert.deepEqual(affectedComponents(files, workspace, builds), ['launcher']);
   assert.equal(frontendAffected(['docs/README.md', 'ports/th12/src/main.cpp']), false);
+  assert.equal(frontendAffected(['native/assets/touch_layout_catalog.json']), true);
 });
 test('an ordinary fix schedules its independently maintained MP source', () => {
   const ordinary = workspace.repositories.th08, mp = workspace.repositories.th08mp;
@@ -35,4 +36,14 @@ test('standalone service changes schedule their own gate and Launcher integratio
     const directory = workspace.repositories[name];
     assert.deepEqual(affectedComponents([directory + '/README.md'], workspace, builds), ['launcher', directory].sort());
   }
+});
+
+test('shared touch font assets schedule consumers and stay minimal in sparse checkout', () => {
+  const affected = affectedComponents(['native/assets/fonts/touch-sc-600.ttf'], workspace, builds);
+  assert(affected.includes('common'));
+  assert(affected.includes('ports/th11'));
+  assert(affected.includes('ports/th11-mp'));
+  const paths = sparseCheckoutPaths(['launcher', 'ports/th11', 'ports/th11-mp']);
+  assert(paths.includes('native/assets/fonts'));
+  assert(!paths.includes('native'));
 });

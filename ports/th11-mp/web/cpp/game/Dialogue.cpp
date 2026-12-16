@@ -10,7 +10,7 @@ bool Dialogue::create(u32 slot,AnmResource& resource,i32 script,u16 file){auto* 
 bool Dialogue::begin(const std::vector<u8>& bytes,i32 id){
     if(bytes.size()<4||id<0||u32(id)>=read<u32>(bytes.data())||u64(4)+u64(id)*8+8>bytes.size())return fail("invalid MSG entry");
     const u32 offset=read<u32>(bytes.data()+4+u32(id)*8);if(u64(offset)+4>bytes.size())return fail("invalid MSG offset");
-    clear();error.clear();state={};state.id=id;state.instruction=bytes.data()+offset;end=bytes.data()+bytes.size();
+    clear();error.clear();state=DialogueState{};state.id=id;state.instruction=bytes.data()+offset;end=bytes.data()+bytes.size();
     state.elapsed.set(0,&manager.rate);state.time.set(0,&manager.rate);state.wait.set(0,&manager.rate);
     for(auto& p:state.text_positions)p={8,0,0};state.colors[0]=0xf8f08f;state.colors[1]=0x8088ff;state.colors[2]=0xd8d8d8;
     for(u32 i=0;i<4;++i){if(!create(i+3,text,i,0))return false;auto* vm=find(state.animations[i+3]);vm->rectangle_columns=vm->rectangle_rows=16;}

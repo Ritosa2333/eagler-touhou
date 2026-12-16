@@ -1,5 +1,5 @@
 import {webRoomHudBuild} from '../../../../common/tools/web-room-hud.mjs';
-import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../../tools/build/runtime-inputs.mjs';
+import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs, addSharedHeaders, webObjectCacheKey} from '../../../../tools/build/runtime-inputs.mjs';
 const builtAt=new Date().toISOString();
 import {spawn,execFileSync} from 'node:child_process';
 import {readFileSync,readdirSync,mkdirSync,existsSync,writeFileSync,unlinkSync} from 'node:fs';
@@ -64,13 +64,14 @@ if(multiplayer)headers.push(...hud.inputs,...headerFiles(hud.overlay),...headerF
 const diagnosticHeaders=multiplayer&&!release?[resolve(root,'tests/sdl/rollback-performance.inc'),resolve(workspace,'portable/rollback/battle-fingerprint.hpp')]:[];
 headers.push(...diagnosticHeaders);
 const embedded=embeddedInputs(source,root);
+addSharedHeaders(headers, resolve(workspace,'../../common'));
 await printRuntimeInputs({workspace,root,sources:source,headers,flags:common});
 if(multiplayer)hud.generate();
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const headerHash=sha(headers.filter(p=>!diagnosticHeaders.includes(p)).map(p=>p+sha(readFileSync(p))).join('\n'));
 const diagnosticHash=sha(diagnosticHeaders.map(p=>p+sha(readFileSync(p))).join('\n'));
 const settings=JSON.stringify([common,headerHash]);
-async function compile(file){const name=relative(workspace,file).replaceAll('\\','_').replaceAll('/','_'),object=resolve(objects,name+'.o'),key=sha(settings+embedded.key(file)+sha(readFileSync(file))+(file===resolve(root,'cpp/sdl/BrowserRuntime.cpp')?diagnosticHash:''));if(existsSync(object)&&existsSync(object+'.key')&&readFileSync(object+'.key','utf8')===key)return object;await run([...common,'-c',file,'-o',object]);writeFileSync(object+'.key',key);return object;}
+async function compile(file){const name=relative(workspace,file).replaceAll('\\','_').replaceAll('/','_'),object=resolve(objects,name+'.o'),key=sha(settings+embedded.key(file)+sha(readFileSync(file))+(file===resolve(root,'cpp/sdl/BrowserRuntime.cpp')?diagnosticHash:''));if(existsSync(object)&&existsSync(object+'.key')&&readFileSync(object+'.key','utf8')===webObjectCacheKey(object, key, root))return object;await run([...common,'-MMD','-MF',object + '.d','-MT','source','-c',file,'-o',object]);writeFileSync(object+'.key',webObjectCacheKey(object, key, root, true));return object;}
 // Prepare SDK ports once, including when all game objects are already cached.
 await run([...common,'-x','c++','-fsyntax-only','-']);
 const buildJobs=Math.max(1,Math.min(16,Number.parseInt(process.env.TH_BUILD_JOBS||'4',10)||4));

@@ -1,11 +1,20 @@
 #include <eagler/io/OutputPath.hpp>
 #include <eagler/io/NativeRuntime.hpp>
 #include <eagler/io/SdlReadFile.hpp>
+#include <eagler/presentation/SdlSwapInterval.hpp>
 #include "Host.hpp"
+#include "LauncherRoom.hpp"
+#include <eagler/netplay/RoomHost.hpp>
+#include <eagler/overlay/RoomChat.hpp>
 #include "../web/cpp/multiplayer/SessionSetup.hpp"
 #include "../web/cpp/sdl/RuntimePaths.hpp"
 
 #include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>
+#ifdef EAGLER_NATIVE_TOUCH
+#include <eagler/input/NativeTouch.hpp>
+#include <eagler/audio/LauncherVolume.hpp>
+#endif
 #include <nlohmann/json.hpp>
 #include <algorithm>
 #include <array>
@@ -18,6 +27,21 @@
 #include <vector>
 
 namespace {
+#ifndef __ANDROID__
+bool handle_fullscreen_shortcut(const SDL_Event& event)
+{
+    if (event.type != SDL_EVENT_KEY_DOWN || event.key.key != SDLK_RETURN ||
+        !(event.key.mod & SDL_KMOD_ALT)) return false;
+    if (event.key.repeat) return true;
+    auto* window = SDL_GL_GetCurrentWindow();
+    if (!window) return false;
+    const bool fullscreen = SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN;
+    if (!SDL_SetWindowFullscreen(window, !fullscreen))
+        SDL_LogWarn(SDL_LOG_CATEGORY_VIDEO, "Cannot toggle fullscreen: %s", SDL_GetError());
+    return true;
+}
+#endif
+
 using namespace th15;
 using Json=nlohmann::json;
 bool quitting=false;
@@ -27,9 +51,9 @@ std::string selected_room;
 eagler::io::NativeRuntime runtime;
 
 struct Options {
-    std::string room,replay,frame_times;
+    std::string room,replay,frame_times,touch_config;
     unsigned scale=2;
-    bool uncapped=false;
+    bool launcher=false,uncapped=false,music=true,no_vsync=false;
 };
 
 bool parse(Options& options,int argc,char** argv){
@@ -42,32 +66,46 @@ bool parse(Options& options,int argc,char** argv){
     if(const char* windows=SDL_getenv("WINDIR"))paths::gothic=std::string(windows)+"/Fonts/msgothic.ttc";
     for(int i=1;i<argc;i++){
         const std::string_view option(argv[i]);
+        if(option=="--launcher-room"){
+            if(options.launcher)return false;
+            options.launcher=true;
+            continue;
+        }
         if(option=="--uncapped"){
             options.uncapped=true;
             continue;
         }
-        if(++i==argc)return false;
+        if(option=="--always-hitbox"){th15_always_hitbox(1);continue;}
+        if(option=="--no-music"){options.music=false;continue;}
+        if(option=="--no-vsync"){options.no_vsync=true;continue;}
+        if(++i==argc||!*argv[i])return false;
         const std::string_view value(argv[i]);
         if(option=="--data-dir"||option=="--content")paths::assets=value;
         else if(option=="--save-dir"||option=="--save")paths::saves=value;
+        else if(option=="--archive")paths::supplied_archive=value;
+#ifdef EAGLER_NATIVE_TOUCH
+        else if(option=="--touch-config")options.touch_config=value;
+#endif
         else if(option=="--music-dir")paths::music=value;
         else if(option=="--language-pack")paths::language=value;
         else if(option=="--font")paths::gothic=value;
         else if(option=="--font-map")paths::mapping=value;
         else if(option=="--unifont")paths::unifont=value;
-        else if(option=="--room")options.room=value;
-        else if(option=="--replay")options.replay=value;
+        else if(option=="--room"&&options.room.empty())options.room=value;
+        else if(option=="--replay"&&options.replay.empty())options.replay=value;
         else if(option=="--frame-times")options.frame_times=value;
         else if(option=="--render-scale"&&(value=="1"||value=="2"))options.scale=unsigned(value[0]-'0');
         else return false;
     }
     if(paths::unifont.empty())paths::unifont=paths::asset("unifont.otf");
     if(eagler::io::OutputAliasesInput(std::filesystem::u8path(options.frame_times),
-                                    {std::filesystem::u8path(options.replay), std::filesystem::u8path(options.room)})){
+                                    {std::filesystem::u8path(options.replay), std::filesystem::u8path(options.room),
+                                     std::filesystem::u8path(paths::supplied_archive), std::filesystem::u8path(options.touch_config)})){
         std::fputs("Frame-time output refers to an input file\n",stderr);
         return false;
     }
     return !paths::assets.empty()&&!paths::saves.empty()&&
+        (!options.launcher||(options.room.empty()&&options.replay.empty()))&&
         (options.room.empty()||options.replay.empty())&&(!options.uncapped||!options.replay.empty());
 }
 
@@ -149,11 +187,31 @@ bool write_frames(const Options& options,const std::vector<Sample>& samples){
     return bool(file);
 }
 
-int run(const Options& options){
+int run(const Options& options,const eagler::netplay::LauncherRoom* launch){
     using namespace desktop;
+#ifdef EAGLER_NATIVE_TOUCH
+    if(!options.touch_config.empty()&&!eagler::touch::Configure(options.touch_config.c_str())){
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot load the touch profile");
+        return 1;
+    }
+    eagler::audio::LauncherVolume::BindTouch<th15_set_native_volume>();
+    eagler::touch::SetReplayMode(!options.replay.empty());
+#endif
     th15_render_scale(options.scale);
+    th15_music_enabled(options.music);
     if(!th15_initialize()){
         std::fprintf(stderr,"%s\n",th15_error());
+#ifdef EAGLER_NATIVE_TOUCH
+        eagler::touch::Shutdown();
+#endif
+        return 1;
+    }
+    if((options.no_vsync||options.uncapped)&&
+       eagler::presentation::SwapPacesFrames(SDL_GL_GetCurrentWindow())&&
+       !eagler::presentation::ConfigureSwapSynchronization(true)){
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot turn off VSync: %s",SDL_GetError());
+        shutdown();
+        SDL_Quit();
         return 1;
     }
     th15_loop_start();
@@ -165,6 +223,7 @@ int run(const Options& options){
     unsigned traced_frame=0;
     const bool trace=SDL_getenv("TH15_TEST_ROOM_TRACE")!=nullptr;
     bool result_reported=false;
+    std::unique_ptr<eagler::netplay::RoomHost> host;
     bool ready_reported=false,ok=true,replay_started=false,replay_completed=false;
     std::string pending=options.replay.empty()?options.room:options.replay;
     std::vector<Sample> samples;
@@ -172,7 +231,7 @@ int run(const Options& options){
     Sample current;
     for(;;){
         auto state=room_frame();
-        if(quitting){
+        if(quitting||(host&&eagler::overlay::TakeRoomReturnRequest())){
             if(state.open&&!state.spectator&&options.replay.empty())save_replay();
             break;
         }
@@ -180,7 +239,19 @@ int run(const Options& options){
             ready_reported=true;
             if(trace)std::puts("TH15_TITLE_READY");
         }
-        if(!state.open){
+        if(!state.open&&launch){
+            if(host||state.exiting||command==SDL_SCANCODE_F9)break;
+            if(state.ready){
+                if(!open_room(launch->setup.data(),unsigned(launch->setup.size()),launch->relay.c_str(),launch->spectator.c_str(),launch->spectator_count)){
+                    std::fprintf(stderr,"Cannot open launcher room. %s\n",th15_mp_error());
+                    ok=false;
+                    break;
+                }
+                host=std::make_unique<eagler::netplay::RoomHost>("th15mp",launch->relay,launch->client,launch->serial);
+                eagler::overlay::AttachNativeRoomChat(*host,sdl::paths::unifont,eagler::overlay::RoomChatLayout::Cooperative);
+                state=room_frame();
+            }
+        }else if(!state.open){
             if(state.exiting)break;
             if(command==SDL_SCANCODE_F8){
                 static constexpr SDL_DialogFileFilter filter{"Room setup","json"};
@@ -214,6 +285,7 @@ int run(const Options& options){
                     state.frame,state.score,state.recorded_score);
                 break;
             }
+            if(host){ok=!state.startup_failed;break;}
             if(!(ok=leave_room()))break;
             state=room_frame();
         }else if(command==SDL_SCANCODE_F7){
@@ -246,6 +318,7 @@ int run(const Options& options){
         FrameTiming timing;
         const bool frame_ok=frame(seconds,service,options.frame_times.empty()?nullptr:&timing);
         next_service=SDL_GetTicksNS()+1000000;
+        if(host)host->Pump(frame_ok&&room_can_start());
         const auto after=room_frame();
         if(!options.frame_times.empty()&&after.open){
             ++current.calls;
@@ -258,7 +331,7 @@ int run(const Options& options){
         }
         if(!frame_ok){
             std::fprintf(stderr,"%s\n",state.open?th15_mp_error():th15_error());
-            if(!state.open||replay_started){ok=false;break;}
+            if(host||!state.open||replay_started){ok=false;break;}
             if(!state.spectator)save_replay();
             if(!(ok=leave_room()))break;
             if(trace)std::puts("TH15_ROOM_RETURN");
@@ -281,6 +354,10 @@ int run(const Options& options){
         }
     }
     if(current.calls)samples.push_back(current);
+    if(host){
+        eagler::overlay::DetachRoomChat();
+        host->Finish();
+    }
     const bool saved=th15_save_scores();
     shutdown();
     SDL_Quit();
@@ -294,6 +371,7 @@ int run(const Options& options){
 
 namespace th15::desktop {
 bool event(const SDL_Event& event){
+    if(handle_fullscreen_shortcut(event))return true;
     if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED){
         quitting=true;
         return true;
@@ -313,17 +391,27 @@ bool event(const SDL_Event& event){
 
 int main(int argc,char** argv){
     std::setvbuf(stdout,nullptr,_IONBF,0);
+    const bool help=argc==2&&std::string_view(argv[1])=="--help";
+    const bool generation=argc==2&&std::string_view(argv[1])=="--room-generation";
     Options options;
-    if(!parse(options,argc,argv)){
-        std::fputs("th15-mp [--data-dir DIR] [--save-dir DIR] [--font TTC] [--font-map FILE] [--unifont FILE] "
-            "[--language-pack DIR] [--music-dir DIR] [--render-scale 1|2] [--room JSON | --replay FILE [--uncapped]] [--frame-times CSV]\n",stderr);
-        return 2;
+    if(help||(!generation&&!parse(options,argc,argv))){
+        std::fputs("th15-mp --room-generation\n"
+            "th15-mp [--data-dir DIR] [--save-dir DIR] [--archive FILE] [--font TTC] [--font-map FILE] [--unifont FILE] "
+            "[--language-pack DIR] [--music-dir DIR] [--touch-config FILE] [--always-hitbox] [--no-music] [--no-vsync] "
+            "[--render-scale 1|2] [--launcher-room | --room JSON | --replay FILE [--uncapped]] [--frame-times CSV]\n",
+            help?stdout:stderr);
+        return help?0:2;
     }
     try{
         runtime=eagler::io::ReadDesktopNativeRuntime("th15mp",EAGLER_NATIVE_TARGET);
+        if(generation)return std::puts(runtime.runtimeGeneration.c_str())<0?1:0;
         if(runtime.OutputAliases(std::filesystem::u8path(options.frame_times)))
             throw std::runtime_error("Frame-time output refers to a Runtime input");
-        return run(options);
+        if(options.launcher){
+            const auto launch=desktop::parse_launcher_room(eagler::netplay::RoomHost::ReadLaunch(),runtime);
+            return run(options,&launch);
+        }
+        return run(options,nullptr);
     }catch(const std::exception& error){
         std::fprintf(stderr,"%s\n",error.what());
         return 1;

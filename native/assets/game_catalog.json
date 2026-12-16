@@ -460,7 +460,9 @@
             "limit60",
             "vsync",
             "pixelPerfect",
-            "oggFull",
+            "oggFull"
+          ],
+          "desktopFlags": [
             "desktopTouch"
           ],
           "replayTiming": "paced"
@@ -572,7 +574,11 @@
             "hitbox",
             "vsync",
             "pixelPerfect"
-          ]
+          ],
+          "desktopFlags": [
+            "desktopTouch"
+          ],
+          "replayTiming": "paced"
         },
         "multiplayer": {
           "product": "th09mp",
@@ -581,7 +587,11 @@
             "hitbox",
             "vsync",
             "pixelPerfect"
-          ]
+          ],
+          "desktopFlags": [
+            "desktopTouch"
+          ],
+          "replayTiming": "paced"
         }
       },
       "languages": [
@@ -703,6 +713,9 @@
             "inputLatency",
             "oggFull"
           ],
+          "desktopFlags": [
+            "desktopTouch"
+          ],
           "replayTiming": "uncapped"
         },
         "multiplayer": {
@@ -713,9 +726,12 @@
             "limit60",
             "vsync",
             "pixelPerfect",
-            "oggFull",
+            "oggFull"
+          ],
+          "desktopFlags": [
             "desktopTouch"
-          ]
+          ],
+          "replayTiming": "paced"
         }
       },
       "languages": [
@@ -827,10 +843,24 @@
             "limit60",
             "vsync",
             "pixelPerfect",
-            "desktopTouch",
             "resourceComponents"
           ],
+          "desktopFlags": [
+            "desktopTouch"
+          ],
           "replayTiming": "uncapped"
+        },
+        "multiplayer": {
+          "product": "th11mp",
+          "target": "th11-mp",
+          "desktopOnly": true,
+          "flags": [
+            "hitbox",
+            "limit60",
+            "vsync",
+            "resourceComponents"
+          ],
+          "replayTiming": "paced"
         }
       },
       "languages": [
@@ -943,12 +973,30 @@
             "vsync",
             "pixelPerfect",
             "renderScale",
-            "desktopTouch",
             "resourceComponents",
             "nativeTables",
             "highRefresh",
             "fullMusic",
             "replayFileName"
+          ],
+          "desktopFlags": [
+            "desktopTouch"
+          ],
+          "replayTiming": "paced"
+        },
+        "multiplayer": {
+          "product": "th12mp",
+          "target": "th12-mp",
+          "desktopOnly": true,
+          "flags": [
+            "hitbox",
+            "limit60",
+            "vsync",
+            "pixelPerfect",
+            "resourceComponents",
+            "nativeTables",
+            "highRefresh",
+            "fullMusic"
           ],
           "replayTiming": "paced"
         }
@@ -1061,6 +1109,22 @@
           "target": "th15",
           "flags": [
             "practice",
+            "hitbox",
+            "vsync",
+            "pixelPerfect",
+            "renderScale",
+            "resourceComponents"
+          ],
+          "desktopFlags": [
+            "desktopTouch"
+          ],
+          "replayTiming": "paced"
+        },
+        "multiplayer": {
+          "product": "th15mp",
+          "target": "th15-mp",
+          "desktopOnly": true,
+          "flags": [
             "hitbox",
             "vsync",
             "pixelPerfect",

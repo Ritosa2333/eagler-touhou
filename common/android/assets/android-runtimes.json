@@ -3,12 +3,13 @@
   "runtimes": {
     "th08": {
       "game": "th08", "target": "th08", "room": "none",
-      "launch": { "practice": true, "hitbox": true, "adaptivePacing": true, "limit60": true, "vsync": true, "pixelPerfect": true, "oggFull": true, "desktopTouch": true,
+      "launch": { "practice": true, "hitbox": true, "adaptivePacing": true, "limit60": true, "vsync": true, "pixelPerfect": true, "oggFull": true,
         "replay": { "firstStage": 0, "lastStage": 8, "timing": "paced" } }
     },
     "th09": {
-      "game": "th09", "target": "th09", "room": "optional",
-      "launch": { "hitbox": true, "vsync": true, "pixelPerfect": true }
+      "game": "th09", "target": "th09", "room": "optional", "roomIdentity": "hex96",
+      "launch": { "hitbox": true, "vsync": true, "pixelPerfect": true,
+        "replay": { "timing": "paced", "frameTimes": "replayFlag" } }
     },
     "th10": {
       "game": "th10", "target": "th10", "room": "none", "touchSession": "shared",
@@ -16,23 +17,24 @@
         "replay": { "firstStage": 1, "lastStage": 7, "timing": "uncapped" } }
     },
     "th10mp": {
-      "game": "th10", "target": "th10-mp", "room": "required",
-      "launch": { "hitbox": true, "limit60": true, "vsync": true, "pixelPerfect": true, "oggFull": true, "desktopTouch": true }
+      "game": "th10", "target": "th10-mp", "room": "required", "roomIdentity": "words128",
+      "launch": { "hitbox": true, "limit60": true, "vsync": true, "pixelPerfect": true, "oggFull": true, "inputReplayGameId": 10,
+        "replay": { "firstStage": 1, "lastStage": 7, "timing": "paced" } }
     },
     "th11": {
       "game": "th11", "target": "th11", "room": "none",
-      "launch": { "practice": true, "hitbox": true, "adaptivePacing": true, "limit60": true, "vsync": true, "pixelPerfect": true, "desktopTouch": true, "resourceComponents": true,
+      "launch": { "practice": true, "hitbox": true, "adaptivePacing": true, "limit60": true, "vsync": true, "pixelPerfect": true, "resourceComponents": true,
         "replay": { "firstStage": 1, "lastStage": 7, "timing": "uncapped" } }
     },
     "th12": {
       "game": "th12", "target": "th12", "room": "none",
       "launch": { "practice": true, "hitbox": true, "adaptivePacing": true, "limit60": true, "vsync": true, "pixelPerfect": true, "renderScale": true,
-        "desktopTouch": true, "resourceComponents": true, "nativeTables": true, "highRefresh": true, "fullMusic": true,
+        "resourceComponents": true, "nativeTables": true, "highRefresh": true, "fullMusic": true,
         "replayFileName": true, "replay": { "firstStage": 1, "lastStage": 7, "timing": "paced" } }
     },
     "th15": {
       "game": "th15", "target": "th15", "room": "none",
-      "launch": { "practice": true, "hitbox": true, "vsync": true, "pixelPerfect": true, "renderScale": true, "desktopTouch": true, "resourceComponents": true,
+      "launch": { "practice": true, "hitbox": true, "vsync": true, "pixelPerfect": true, "renderScale": true, "resourceComponents": true,
         "replay": { "firstStage": 1, "lastStage": 7, "timing": "paced" } }
     }
   }

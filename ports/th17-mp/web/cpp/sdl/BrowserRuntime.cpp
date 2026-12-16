@@ -430,6 +430,7 @@ struct RoomRuntime final : multiplayer::World {
   const double now=runtime_milliseconds();
   now_ms=std::uint64_t(now);
 #ifndef __EMSCRIPTEN__
+  transport.SetAdaptiveRouteActive(entered&&!spectator&&!playing_replay&&!local_results&&!terminal);
   transport.Pump();
 #endif
   // Input cadence follows the refresh clock. Use the live clock for the
@@ -1257,6 +1258,7 @@ bool frame(bool continuation,FrameTiming* timing,bool uncapped){
     using namespace sdl;
     if(!app)return false;
     if(app->exiting&&room&&room->transport.HasPendingSpectatorReplay()){
+        room->transport.SetAdaptiveRouteActive(false);
         room->transport.Pump();
         return true;
     }

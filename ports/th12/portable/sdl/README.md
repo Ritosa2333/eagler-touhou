@@ -8,7 +8,7 @@ SDL3 负责窗口、输入、音频设备与计时；GLES 3 负责绘制。浏�
 
 浏览器通过 `th12_host_state_values()` 读取带版本和长度的 27 项 double 状态，保留逐帧坐标、触控作用域、菜单、录像和音乐信息，省去整份状态 JSON 的生成与解析。字符串指针在当前同步读取期间有效；读取器在每次调用后取得最新 Wasm 内存视图，支持内存增长。旧 `th12_host_state()` 继续提供 JSON 诊断与旧运行包兼容。
 
-`tests/sdl-host-state.test.mjs` 检查字段、内存增长和旧接口回退。桌面构建可启用 `TH12_BUILD_HOST_STATE_TEST=ON`，运行不加载素材、不创建窗口的 `th12_host_state_test`，核对实际 C++ 接口与 JSON 状态。
+`tests/sdl-host-state.test.mjs` 检查字段、内存增长和旧接口回退。桌面构建可启用 `TH12_BUILD_HOST_STATE_TEST=ON`，运行不加载素材、不创建窗口的 `th12_host_state_test`，核对实际 C++ 接口与 JSON 状态。同一开关下的 `th12_locate_data` 调用真实 `host::locate_data`，核对 `--render-scale` 等带值选项的值不进入数据目录扫描，位置参数、后续候选、存档目录与 `TH12_DATA_ROOT` 保持原有顺序；`tests/sdl-locate-data.test.mjs` 检查扫描跳过应用实际读取值的全部选项。
 
 ## 桌面构建
 

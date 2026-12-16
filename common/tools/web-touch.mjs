@@ -3,14 +3,17 @@ import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
+export const WEB_TOUCH_FONT_DIR='native/assets/fonts';
+export const WEB_TOUCH_FONT_ASSETS=['OFL-NotoSansJP.txt','OFL-NotoSansSC.txt',...['sc','jp'].flatMap(locale=>
+  [600,700].map(weight=>'touch-'+locale+'-'+weight+'.ttf'))];
+
 // The same release as NativeJson.cmake. Only NativeTouch parses JSON.
 const digest='aaf127c04cb31c406e5b04a63f1ae89369fccde6d8fa7cdda1ed4f32dfc5de63';
 export function webTouchBuild(root, output) {
   const input=resolve(root,'src/input'), backend=resolve(root,'third_party/imgui/backends');
   const json=resolve(process.env.EAGLER_JSON_INCLUDE || resolve(output,'json-3.12.0'));
-  const fonts=resolve(root,'../native/assets/fonts');
-  const assets=['OFL-NotoSansJP.txt','OFL-NotoSansSC.txt',...['sc','jp'].flatMap(locale=>
-    [600,700].map(weight=>'touch-'+locale+'-'+weight+'.ttf'))];
+  const fonts=resolve(root,'..',WEB_TOUCH_FONT_DIR);
+  const assets=WEB_TOUCH_FONT_ASSETS;
   const parser=resolve(input,'NativeTouch.cpp');
   return {
     sources:[parser,resolve(input,'TouchPanels.cpp'),resolve(input,'WebTouch.cpp'),resolve(backend,'imgui_impl_opengl3.cpp')],

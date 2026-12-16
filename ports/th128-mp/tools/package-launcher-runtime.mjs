@@ -11,7 +11,7 @@ process.env.TH128_BROWSER_ONLY = '1';
 if (process.argv.length === 3 && process.argv[2] === '--print-inputs') {
   const owner = resolve(import.meta.dirname, '..');
   const normal = launcherRuntimeInputs();
-  const inputs = Object.fromEntries(Object.entries(normal.inputs).map(([path, digest]) => [(path.startsWith('common/') ? '../../' : '../th128/') + path, digest]));
+  const inputs = Object.fromEntries(Object.entries(normal.inputs).map(([path, digest]) => [path.startsWith('../') ? path : '../th128/' + path, digest]));
   const peer = '../../common/platform/web/netplay/BrowserPeerTransport.cpp';
   const files = execFileSync('git', ['ls-files', '-z', '--', 'native', 'runtime', 'site', 'transport'],
     {cwd: owner, encoding:'utf8'}).split('\0').filter(Boolean);

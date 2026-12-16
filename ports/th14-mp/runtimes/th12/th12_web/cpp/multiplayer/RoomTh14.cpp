@@ -33,6 +33,7 @@ bool RoomTh14::begin(const char* url,const char* spectator_id,u64 now){
 }
 bool RoomTh14::poll(u64 now){
 #ifdef TH14_NATIVE_ROOM
+    transport.SetAdaptiveRouteActive(!finished&&gate.CanStart());
     transport.Pump();
 #endif
     if(finished&&channel.Retiring())return channel.PumpRetirement(now);
@@ -177,6 +178,7 @@ bool RoomTh14::read_stage(const Netplay::SpectatorStageEvent& event,std::optiona
 }
 bool RoomTh14::receive(){
 #ifdef TH14_NATIVE_ROOM
+    transport.SetAdaptiveRouteActive(false);
     transport.Pump();
 #endif
     if(transport.Failed()||transport.Disconnected())return false;

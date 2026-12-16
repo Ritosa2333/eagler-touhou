@@ -223,7 +223,7 @@ export function buildMultiplayerRuntimeOptions(
     (requestedMode === 1 && !product.inputTiming) ||
     (requestedMode === 2 && !measuredTitle)
   )
-    throw new Error('该多人 Runtime 不支持 Adonis 时序');
+    throw new Error('该多人运行库不支持所选输入时序');
   if (
     !timingPolicy.rollback &&
     (adonisMode !== 1 || (input.predictionLimit !== undefined && input.predictionLimit !== 0))
@@ -235,7 +235,7 @@ export function buildMultiplayerRuntimeOptions(
       input.inputDelay! < 0 ||
       input.inputDelay! > timingPolicy.manualDelayLimit)
   )
-    throw new Error(`Adonis 输入延迟必须为 0–${timingPolicy.manualDelayLimit} 帧`);
+    throw new Error(`输入延迟必须为 0–${timingPolicy.manualDelayLimit} 帧`);
   return {
     netplayMode: 'lan',
     ...(policy?.versusRules?{netplayTh19Rules:[...(input.th19Rules??TH19_VERSUS_RULES)]}:{}),

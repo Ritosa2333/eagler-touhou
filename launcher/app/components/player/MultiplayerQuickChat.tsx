@@ -102,15 +102,16 @@ export function MultiplayerQuickChat({ model, iconUrl, decisions }: {
     }
   };
   useLayoutEffect(() => {
-    if (state.pickerOpen && context?.visible && !context.inRoom) picker.current?.focus({ preventScroll: true });
-  }, [state.pickerOpen, context?.visible, context?.inRoom]);
+    if (state.pickerOpen && context?.visible && !context.inRoom && !context.runtimeHud)
+      picker.current?.focus({ preventScroll: true });
+  }, [state.pickerOpen, context?.visible, context?.inRoom, context?.runtimeHud]);
 
   const isReduced = useCallback(() => {
     return !!(model.getSnapshot().context?.lessMotion || matchMedia('(prefers-reduced-motion: reduce)').matches);
   }, [model]);
   useLayoutEffect(() => {
     const element = root.current;
-    if (!element || context?.inRoom) return;
+    if (!element || context?.inRoom || context?.runtimeHud) return;
     const detach = model.setExpiryPresenter((entry: QuickChatEntry) => {
       const row = rows.current.get(entry.id);
       if (isReduced() || !model.getSnapshot().context?.visible || row?.parentElement !== log.current || row.hidden)

@@ -34,7 +34,9 @@ target_link_libraries(th12_runtime PRIVATE
 if(NOT EMSCRIPTEN AND NOT NINTENDO_SWITCH AND TH12_BUILD_SDL_HOST)
   target_compile_definitions(th12_runtime PUBLIC TH12_NATIVE_ROOM=1)
   target_link_libraries(th12_runtime PUBLIC eagler::native_peer_transport)
-  target_link_libraries(th12_sdl_host PRIVATE nlohmann_json::nlohmann_json)
+  target_sources(th12_sdl_host PRIVATE "${EAGLER_COMMON_ROOT}/platform/native/netplay/RoomHost.cpp")
+  target_link_libraries(th12_sdl_host PRIVATE nlohmann_json::nlohmann_json
+    eagler::native_room_services eagler::native_runtime)
 endif()
 if(TH12_ENABLE_THPRAC)
   set(TH12_IMGUI "${EAGLER_COMMON_ROOT}/third_party/imgui")
@@ -62,12 +64,31 @@ endif()
 if(TH12_BUILD_SDL_HOST AND NOT EMSCRIPTEN AND NOT NINTENDO_SWITCH)
   include("${EAGLER_COMMON_ROOT}/cmake/NativeRuntime.cmake")
   set_target_properties(touhou12 PROPERTIES OUTPUT_NAME "th12-mp" CXX_STANDARD 20)
+  include("${EAGLER_COMMON_ROOT}/cmake/RoomChat.cmake")
+  eagler_add_room_chat(th12_sdl_host)
+  set(imgui "${EAGLER_COMMON_ROOT}/third_party/imgui")
+  if(NOT TH12_ENABLE_THPRAC)
+    target_sources(th12_sdl_host PRIVATE "${imgui}/imgui.cpp" "${imgui}/imgui_draw.cpp"
+      "${imgui}/imgui_freetype.cpp" "${imgui}/imgui_tables.cpp" "${imgui}/imgui_widgets.cpp")
+  endif()
+  target_sources(th12_sdl_host PRIVATE "${EAGLER_COMMON_ROOT}/src/overlay/RoomHud.cpp"
+    "${EAGLER_COMMON_ROOT}/src/overlay/SdlImGuiOverlay.cpp" "${imgui}/backends/imgui_impl_opengl3.cpp")
+  target_include_directories(th12_sdl_host PRIVATE "${imgui}" "${imgui}/backends")
+  target_compile_definitions(th12_sdl_host PRIVATE IMGUI_DISABLE_WIN32_FUNCTIONS)
+  set_property(SOURCE "${imgui}/backends/imgui_impl_opengl3.cpp" "${EAGLER_COMMON_ROOT}/src/overlay/SdlImGuiOverlay.cpp"
+    APPEND PROPERTY COMPILE_DEFINITIONS "IMGUI_IMPL_OPENGL_LOADER_CUSTOM=\"GraphicsApi.hpp\"")
   eagler_configure_native_identity(touhou12 portable/sdl/DesktopRoom.cpp th12mp)
   set_property(TARGET touhou12 APPEND PROPERTY EAGLER_NATIVE_RUNTIME_FILES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/native-tables.bin")
   eagler_install_native_runtime(touhou12 FONTS)
 endif()
 include(CTest)
+if(TH12_BUILD_SDL_HOST AND BUILD_TESTING AND NOT EMSCRIPTEN AND NOT NINTENDO_SWITCH AND NOT CMAKE_CROSSCOMPILING
+    AND EXISTS "${EAGLER_COMMON_ROOT}/../tools/testing/launcher-room/LauncherRoomCheck.cmake")
+  include("${EAGLER_COMMON_ROOT}/../tools/testing/launcher-room/LauncherRoomCheck.cmake")
+  eagler_test_launcher_room(th12 portable/sdl/LauncherRoom.hpp src/multiplayer/SessionSetup.cpp
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/multiplayer.mjs")
+endif()
 if(BUILD_TESTING AND NOT EMSCRIPTEN)
   add_executable(th12_stage2_camera tests/native/stage2-camera.cpp)
   target_compile_features(th12_stage2_camera PRIVATE cxx_std_20)

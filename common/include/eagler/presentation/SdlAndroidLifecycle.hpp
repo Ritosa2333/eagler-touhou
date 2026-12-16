@@ -1,6 +1,5 @@
 #pragma once
 
-#ifdef __ANDROID__
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_log.h>
 #include <atomic>
@@ -17,6 +16,7 @@ public:
     ~SdlAndroidLifecycle() { Stop(); }
 
     bool Start() {
+        if (watching_) return true;
         watching_ = SDL_AddEventWatch(Watch, this);
         return watching_;
     }
@@ -24,6 +24,9 @@ public:
     void Stop() {
         if (watching_) SDL_RemoveEventWatch(Watch, this);
         watching_ = false;
+        // A replacement session must not inherit a pause or device loss.
+        pending_.store(0);
+        paused_ = false;
     }
 
     template<class Apply>
@@ -71,4 +74,3 @@ private:
 };
 
 }
-#endif

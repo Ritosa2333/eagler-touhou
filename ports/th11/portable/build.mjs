@@ -1,4 +1,4 @@
-import {printingRuntimeInputs, printRuntimeInputs, headerInputs, sdlRuntimeHeaders} from '../../../tools/build/runtime-inputs.mjs';
+import {printingRuntimeInputs, printRuntimeInputs, headerInputs, sdlRuntimeHeaders, addSharedHeaders, webObjectCacheKey} from '../../../tools/build/runtime-inputs.mjs';
 // Frozen-source SDL3/Emscripten build for the TH11 portable runtime.
 // Mirrors th10/th20 portable/build.mjs: compile cpp/game + cpp/sdl + the shared
 // Renderer, link a raw-exported ESM loader, and write an attested build.json.
@@ -37,13 +37,14 @@ const headers=sdlRuntimeHeaders(commonInclude,[...touch.inputs,
   resolve(commonInclude,'eagler/audio/DirectSoundGain.hpp'),
   resolve(commonInclude,'eagler/text/Cp932Table.hpp'),resolve(commonInclude,'eagler/text/RuntimeFontRaster.hpp'),
 ]);
+addSharedHeaders(headers, resolve(workspace,'../../common'));
 await printRuntimeInputs({workspace,root,sources:source,headers,flags:common});
 await touch.prepare();
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const headerHash=sha(headers.map(p=>p+sha(readFileSync(p))).join('\n'));
 const objects=resolve(out,'objects');if(!printingRuntimeInputs)mkdirSync(objects,{recursive:true});
 const settings=JSON.stringify([common,headerHash]);
-async function compile(file){const name=relative(workspace,file).replaceAll('\\','_').replaceAll('/','_').replaceAll(':','_').replaceAll('.','_'),object=resolve(objects,name+'.o'),key=sha(settings+sha(readFileSync(file)));if(existsSync(object)&&existsSync(object+'.key')&&readFileSync(object+'.key','utf8')===key)return object;await run([...common,...touch.compile(file),'-c',file,'-o',object]);writeFileSync(object+'.key',key);return object;}
+async function compile(file){const name=relative(workspace,file).replaceAll('\\','_').replaceAll('/','_').replaceAll(':','_').replaceAll('.','_'),object=resolve(objects,name+'.o'),key=sha(settings+sha(readFileSync(file)));if(existsSync(object)&&existsSync(object+'.key')&&readFileSync(object+'.key','utf8')===webObjectCacheKey(object, key, root))return object;await run([...common,...touch.compile(file),'-MMD','-MF',object + '.d','-MT','source','-c',file,'-o',object]);writeFileSync(object+'.key',webObjectCacheKey(object, key, root, true));return object;}
 console.log('Build th11 C++ / SDL3 / Emscripten');
 // Prepare SDK ports once, including when all game objects are already cached.
 await run([...common,'-x','c++','-fsyntax-only','-']);

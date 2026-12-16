@@ -230,6 +230,7 @@ jobs:
             launcher
             common
             docs
+            native/assets
             tools
             ports/th09/web/sdl-runtime
             ports/th128/site
@@ -293,6 +294,7 @@ jobs:
           sparse-checkout: |
             launcher
             common
+            native/assets/fonts
             ports/${{ matrix.game }}
             ports/${{ matrix.game }}-mp
             services/relay/src

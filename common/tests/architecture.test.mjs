@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync, globSync, readFileSync} from 'node:fs';
+import {posix} from 'node:path';
 import {initialStockSettings, validInitialStock} from '../contracts/initial-stock.mjs';
 import {PRODUCT_GAMES} from '../contracts/product-catalog.mjs';
 import {transportHeader} from '../tools/transport-profiles.mjs';
@@ -83,12 +84,38 @@ test('initial stock policy handles arbitrary ranges, partial settings and legacy
   assert.deepEqual(initialStockSettings(undefined, previous), {});
 });
 
-test('the portable core builds independently of host and transport bindings', () => {
-  const sources = globSync('core/netplay/*.cpp', {cwd:common});
-  assert.ok(sources.some(path => path.endsWith('NetplaySession.cpp')));
-  for (const path of sources) {
-    assert.doesNotMatch(read(path.replaceAll('\\','/')), /#include\s*[<"](?:emscripten|SDL3|rtc|enet|windows\.h|android|jni\.h|eagler\/netplay\/(?:Browser|Native|WebSocket))/i, path);
+// Follow the core's public headers too. Private platform adapters (such as
+// JournalMemory) own their conditional platform includes outside this graph.
+function checkPortableIncludes(sources, load) {
+  const pending = new Set(sources);
+  for (const path of pending) {
+    const source = load(path).replace(/\/\*[\s\S]*?\*\//g, ' ');
+    for (const [, opener, name] of source.matchAll(/^\s*#\s*include\s*([<"])([^">\r\n]+)[">]/gm)) {
+      assert.doesNotMatch(name, /^(?:emscripten|SDL3|rtc|enet|windows\.h|android|jni\.h)/i, path);
+      const header = name.startsWith('eagler/') ? posix.join('include', name)
+        : opener === '"' ? posix.join(posix.dirname(path), name) : '';
+      if (!header.startsWith('include/eagler/')) continue;
+      assert.doesNotMatch(header, /^include\/eagler\/netplay\/(?:Browser|Native|WebSocket)/i, path);
+      pending.add(header);
+    }
   }
+}
+
+test('the portable core rejects direct and transitive host dependencies', () => {
+  for (const dependency of ['# include "rtc/websocket.hpp"', '#include "NativeLobby.hpp"', '# include <windows.h>']) {
+    const files = {
+      'core.cpp': '#include <eagler/netplay/Api.hpp>',
+      'include/eagler/netplay/Api.hpp': '#include "Types.hpp"',
+      'include/eagler/netplay/Types.hpp': dependency,
+    };
+    assert.throws(() => checkPortableIncludes(['core.cpp'], path => files[path]), {code:'ERR_ASSERTION'});
+  }
+});
+
+test('the portable core builds independently of host and transport bindings', () => {
+  const sources = globSync('core/netplay/*.cpp', {cwd:common}).map(path => path.replaceAll('\\','/'));
+  assert.ok(sources.some(path => path.endsWith('NetplaySession.cpp')));
+  checkPortableIncludes(sources, read);
   assert.equal(existsSync(new URL('src/netplay/BrowserPeerTransport.cpp', common)),false);
   assert.doesNotMatch(read('CMakeLists.txt').match(/eagler_netplay_library\(netplay_core[^)]*\)/)[0], /[Tt]ransport|platform/);
 });

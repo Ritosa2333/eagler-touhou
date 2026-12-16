@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:touhouonline/features/game/data/desktop_game_session.dart';
 import 'package:touhouonline/features/game/data/game_preferences.dart';
@@ -92,6 +93,8 @@ void main() {
   });
 
   test('Packaged executables match the product and mode', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     for (final (id, mp, product, target) in [
       ('th08', false, 'th08', 'th08'),
       ('th09', false, 'th09mp', 'th09'),
@@ -99,6 +102,9 @@ void main() {
       ('th10', false, 'th10', 'th10'),
       ('th10', true, 'th10mp', 'th10-mp'),
       ('th11', false, 'th11', 'th11'),
+      ('th11', true, 'th11mp', 'th11-mp'),
+      ('th12', true, 'th12mp', 'th12-mp'),
+      ('th15', true, 'th15mp', 'th15-mp'),
     ]) {
       final profile = game(id).settings.runtime(mp)!;
       expect((profile.product, profile.target), (product, target));
@@ -121,9 +127,9 @@ void main() {
   });
 
   test('Desktop touch follows the device default until explicitly set', () {
-    for (final id in ['th08', 'th11', 'th12', 'th15']) {
+    for (final id in ['th08', 'th09', 'th10', 'th11', 'th12', 'th15']) {
       final title = game(id);
-      expect(title.settings.runtime(false)!.flags, contains('desktopTouch'));
+      expect(title.settings.runtime(false)!.supportsDesktopTouch, isTrue);
       for (final detected in [true, false]) {
         for (final manual in [null, true, false]) {
           final settings = GamePreferences.resolve(
@@ -138,10 +144,33 @@ void main() {
     }
   });
 
+  test('TH11, TH12 and TH15 rooms and replays are desktop only', () {
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    for (final id in ['th11', 'th12', 'th15']) {
+      final settings = game(id).settings;
+      for (final platform in [TargetPlatform.windows, TargetPlatform.linux]) {
+        debugDefaultTargetPlatformOverride = platform;
+        expect(settings.runtime(true)?.target, '$id-mp');
+        final replay = arguments(id, multiplayer: true, replay: 'dir/x.rpy');
+        expect(replay, containsAllInOrder([
+          '--replay',
+          Platform.isWindows ? r'dir\x.rpy' : 'dir/x.rpy',
+        ]));
+        expect(replay, isNot(contains('--launcher-room')));
+        expect(replay, isNot(contains('--paced')));
+        expect(replay.contains('--render-scale'), id == 'th15');
+        expect(replay.contains('--full-music'), id == 'th12');
+      }
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      expect(settings.runtime(true), isNull);
+      expect(settings.runtime(false)?.target, id);
+    }
+  });
+
   test('Desktop touch uses the packaged runtime capability', () {
     expect(
-      game('th10').settings.runtime(true)!.flags,
-      contains('desktopTouch'),
+      game('th10').settings.runtime(true)!.supportsDesktopTouch,
+      isTrue,
     );
     expect(
       arguments('th10', multiplayer: true),

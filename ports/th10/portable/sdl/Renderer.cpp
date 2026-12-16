@@ -390,7 +390,13 @@ bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);a
   if(present_trace)present_trace->display_metrics(timing.interval,timing.peak,timing.long_intervals,timing.samples,timing.last_present);
  }
  if(timing.direct)eagler::touch::SetDisplayTiming(false,false,false,0,0,0);
+ #endif
+ #endif
+ #ifdef EAGLER_NATIVE_TOUCH
  eagler::touch::Render(window);
+ #endif
+ #ifdef __ANDROID__
+ #ifdef EAGLER_NATIVE_TOUCH
  if(playerfront::requested)playerfront::paint(window,flip_present_y);
  #endif
  #endif

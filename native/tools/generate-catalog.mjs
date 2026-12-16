@@ -11,20 +11,28 @@ const [source] = process.argv.slice(2);
 if (!source) throw new Error('Usage: bun native/tools/generate-catalog.mjs <site-manifest.json>');
 const manifest=JSON.parse(await readFile(source,'utf8'));
 const androidCatalog=new URL('../../common/android/assets/android-runtimes.json',import.meta.url);
-const runtimes=Object.values(JSON.parse(await readFile(androidCatalog,'utf8')).runtimes);
+const runtimes=Object.entries(JSON.parse(await readFile(androidCatalog,'utf8')).runtimes);
+const desktopCatalog=new URL('../../common/contracts/desktop-runtimes.json',import.meta.url);
+const {desktopOnly,sharedFlags}=JSON.parse(await readFile(desktopCatalog,'utf8'));
 
 function launchProfiles(id) {
   const result={};
-  for (const runtime of runtimes.filter(item=>item.game===id)) {
+  for (const [key,runtime] of [...runtimes,...desktopOnly.map(runtime=>[null,runtime])]) {
+    if (runtime.game !== id) continue;
     const {target,room,launch}=runtime;
     const profile={
       product:room==='none'?id:id+'mp',
       target,
-      flags:Object.keys(launch).filter(key=>launch[key]===true),
+      ...(key == null && {desktopOnly:true}),
+      flags:Object.keys(launch).filter(flag=>launch[flag]===true),
+      ...(key != null && sharedFlags[key]?.length && {desktopFlags:sharedFlags[key]}),
       ...(launch.replay && {replayTiming:launch.replay.timing}),
     };
-    if (room!=='required') result.single=profile;
-    if (room!=='none') result.multiplayer=profile;
+    for (const mode of ['single','multiplayer']) {
+      if (mode==='single'?room==='required':room==='none') continue;
+      if (result[mode]) throw new Error(`Duplicate launch profile for ${id} ${mode}`);
+      result[mode]=profile;
+    }
   }
   return result;
 }

@@ -29,6 +29,15 @@ class LauncherReleasePolicy(unittest.TestCase):
                 self.assertTrue(any(source.is_relative_to(path) for path in release_paths),
                                 f"Release checkout omits frontend CI source: {source}")
 
+    def test_release_checks_out_launcher_assets_and_runtime_fonts(self):
+        workflow = self.workflow()
+        for job, required in (("frontend", "native/assets"), ("runtime", "native/assets/fonts")):
+            checkout = next(step for step in workflow["jobs"][job]["steps"]
+                            if step.get("uses", "").startswith("actions/checkout@"))
+            paths = [Path(path.strip()) for path in checkout["with"]["sparse-checkout"].splitlines() if path.strip()]
+            with self.subTest(job=job):
+                self.assertTrue(any(Path(required).is_relative_to(path) for path in paths))
+
     def test_first_publication_requires_import_identity_or_selected_hosted_metadata(self):
         jq = shutil.which("jq")
         if not jq:

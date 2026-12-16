@@ -5,6 +5,7 @@ import {mkdtemp, rm} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import {dirname, resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
+import {gameIdForProduct, PRODUCT_GAMES} from '../../../common/contracts/product-catalog.mjs';
 import {installMountedDom} from './mounted-dom-environment.mjs';
 import {installNativeTimeline} from './native-animation-environment.mjs';
 const project = fileURLToPath(new URL('../../', import.meta.url)), require = createRequire(resolve(project, 'package.json'));
@@ -527,6 +528,18 @@ for (const product of ['th02mp', 'th04mp']) test(`${product} challenge settings 
  assert.equal(n('#mpPc98InitialSpares').disabled,true);assert.equal(n('#mpPc98InitialBombs').disabled,true);
  assert.equal(n('#mpRoomChallengeToggle').getAttribute('aria-checked'),'true');
  await f.receive({challengeMode:false});assert.equal(n('#mpPc98InitialSpares').disabled,false);assert.equal(n('#mpPc98InitialBombs').disabled,false);
+ const sparesOptions = all('#mpPc98InitialSpares option').map(option => Number(option.value));
+ const bombsOptions = all('#mpPc98InitialBombs option').map(option => Number(option.value));
+ const stock = PRODUCT_GAMES[gameIdForProduct(product)].multiplayer.initialStock;
+ assert.deepEqual(sparesOptions, Array.from({length:stock.maxSpares + 1}, (_, value) => value));
+ assert.deepEqual(bombsOptions, Array.from({length:stock.maxBombs + 1}, (_, value) => value));
+ const bombs = n('#mpPc98InitialBombs');
+ const selected = bombs.value === '0' ? stock.maxBombs : 0;
+ await act(() => {
+   bombs.value = String(selected);
+   bombs.dispatchEvent(new env.window.Event('change', {bubbles:true}));
+ });
+ assert.equal(f.socket.sent.at(-1).initialBombs, selected);
 });
 
 test('Ready/start gates use synchronized occupied seats and check-game calls real preparation/runtime port', async () => {

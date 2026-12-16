@@ -20,6 +20,7 @@ bool event(const SDL_Event& event);
 bool frame(double seconds,bool continuation,FrameTiming* timing);
 bool needs_service();
 RoomFrame room_frame();
+bool room_can_start();
 bool open_room(const unsigned* words,unsigned size,const char* relay,const char* spectator,unsigned viewers);
 bool open_replay(const unsigned char* bytes,std::size_t size,const unsigned* build);
 bool leave_room();
@@ -30,6 +31,10 @@ void shutdown();
 extern "C" {
 int th15_initialize();
 void th15_render_scale(unsigned scale);
+void th15_music_enabled(unsigned enabled);
+void th15_always_hitbox(unsigned enabled);
+void th15_set_native_volume(int music,int effects,bool committed);
+void th15_touch(unsigned type,int id,float x,float y);
 void th15_loop_start();
 void th15_loop_stop();
 const char* th15_error();

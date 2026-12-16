@@ -62,6 +62,9 @@ enum GameToggle {
     thpracEnabled => !multiplayer && game.settings.features.contains('thprac'),
     th075NativeResolution => multiplayer && game.id == 'th075',
     multiplayerLocalPlayerVisibility => multiplayer,
+    touchEnabled || magnifierEnabled =>
+      defaultTargetPlatform == TargetPlatform.android ||
+          game.settings.runtime(multiplayer)?.supportsDesktopTouch != false,
     _ => true,
   };
 }

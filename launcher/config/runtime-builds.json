@@ -303,7 +303,10 @@
         "build": [
           "portable/build.mjs"
         ],
-        "practiceFlag": "--thprac"
+        "practiceFlag": "--thprac",
+        "workspaceInputs": [
+          "native/assets/fonts"
+        ]
       },
       "workspaceRepository": "th11",
       "variants": {

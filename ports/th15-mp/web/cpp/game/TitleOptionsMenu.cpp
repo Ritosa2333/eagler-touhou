@@ -28,9 +28,13 @@ bool TitleOptionsMenu::refresh(){
   for(i32 i=0;i<3;i++)if(!sprite(base+4+i,49+digits[i]))return false;
   if(!visibility(base,value>=100)||!visibility(base+1,value>=10)||!visibility(base+4,value>=100)||!visibility(base+5,value>=10))return false;
  }
+ displayed_music=settings.music_volume;
+ displayed_sound=settings.sound_volume;
  return true;
 }
 bool TitleOptionsMenu::update(u32 pressed,u32 repeated){
+ if((state.substate==1||state.substate==2)&&
+    (displayed_music!=settings.music_volume||displayed_sound!=settings.sound_volume)&&!refresh())return false;
  switch(state.substate){
  case 0:
   state.menu.count=5;state.menu.select(0);

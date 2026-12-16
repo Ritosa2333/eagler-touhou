@@ -55,9 +55,11 @@ node launcher/scripts/prepare-native-runtime.mjs package RECIPE.json PACKAGES
 PACKAGES/GENERATION/linux-x64/bin/th11-mp --content ASSETS --save PROFILE --room ROOM.json --frame-times frames.csv
 ```
 
-Windows 程序名为 `th11-mp.exe`，DLL 沿普通版的运行目录约定安装。Windows 与 Linux 均有 x86、x64、arm64 构建入口，Linux 另有 arm32。原生玩家在等待输入时保持自适应路径恢复，观战、录像和结算停用该行为。房间文件的 `relay` 为本局连接地址，`setup` 使用 Launcher 的会话参数生成函数。构建字来自[共用准备流程](../../../docs/adaptation/build.md#原生运行包准备)，启动时核对产品、目标和本机文件，并绑定正在运行的程序。房间会话生成函数使用准备结果的 `buildWords`，Ready、Start 与信令使用 `generation`。观战端同时提供 `spectator` 身份。
+Windows 程序名为 `th11-mp.exe`，DLL 沿普通版的运行目录约定安装。Windows 与 Linux 均有 x86、x64、arm64 构建入口，Linux 另有 arm32。原生玩家在等待输入时保持自适应路径恢复，观战、录像和结算停用该行为。启动时按[共用准备流程](../../../docs/adaptation/build.md#原生运行包准备)核对产品、目标和本机文件，并绑定正在运行的程序。会话使用准备结果的 `buildWords`，Ready、Start 与信令使用 `runtimeGeneration`。
 
-F7 保存确认录像，F9 返回标题，F5 重新读取房间文件并加入。观战使用 Space 暂停、左右键定位、End 返回直播。`--replay FILE` 播放同一声明集合保存的多人录像，默认按 60 Hz 播放，`--uncapped` 取消节拍等待，`--logic-only` 跳过逐帧绘制。`--always-hitbox` 常显判定点。省略 `--room` 和 `--replay` 时打开录像菜单。
+Flutter 桌面端从 `native-runtime/th11mp/` 查找准备好的运行包。大厅先单独调用 `--room-generation`，开局时以 `--launcher-room` 启动子进程，通过标准输入管道发送一行房间 JSON。游戏核对局号、座位或观战身份及运行包版本，准备好后接管房间。F9 退出本局并返回大厅。运行 `ctest -R th11-mp.launcher-room` 可以离线对比原生和 Web 的 22 个会话参数。
+
+独立启动时用 `--room FILE` 读取房间文件，字段包括本局地址 `relay`、会话参数 `setup` 和可选观战身份 `spectator`。F7 保存确认录像，F9 返回标题，F5 重新读取房间文件并加入。观战使用 Space 暂停、左右键定位、End 返回直播。`--replay FILE` 播放同一声明集合保存的多人录像，默认按 60 Hz 播放，`--uncapped` 取消节拍等待，`--logic-only` 跳过逐帧绘制。`--always-hitbox` 常显判定点。三个启动模式互斥，全部省略时打开录像菜单。
 
 `--frame-times` 将初始化和转场与实战分开，房间同时输出确认游标及一次 `TH11_ROOM_RESULTS` 结算边界。日志与录像的 `score` 使用内部计分单位，显示分数为其十倍。源码支持的能力和实际设备范围见[当前平台验收](../../../archive/native-platform-audit-20261130/README.md#th11-原生平台接入)；[既有 Windows 记录](../../../archive/th11-windows-native-20261128/README.md#windows-房间与观战)另存。
 

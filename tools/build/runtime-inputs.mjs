@@ -1,12 +1,13 @@
 import {existsSync, readFileSync, readdirSync} from 'node:fs';
 import {dirname, relative, resolve, sep} from 'node:path';
 import {createHash} from 'node:crypto';
+import {parseMakeDependencies} from './source-dependencies.mjs';
 
 export const printingRuntimeInputs = process.argv.includes('--print-inputs');
 export function headerInputs(...directories) {
   return directories.flatMap(directory => readdirSync(directory, {withFileTypes: true}).flatMap(entry => {
     const path = resolve(directory, entry.name);
-    return entry.isDirectory() ? headerInputs(path) : /\.(?:h|hpp|inc)$/.test(entry.name) ? [path] : [];
+    return entry.isDirectory() ? headerInputs(path) : /\.(?:h|hpp|inc|inl)$/.test(entry.name) ? [path] : [];
   }));
 }
 // Feed the same inventory to the object cache, build report and --print-inputs.
@@ -14,9 +15,35 @@ export function sdlRuntimeHeaders(commonInclude, files) {
   return [...new Set([
     ...files,
     ...headerInputs(resolve(commonInclude, 'eagler/input')),
+    ...headerInputs(resolve(commonInclude, 'eagler/audio')),
     resolve(commonInclude, '../browser/browser-gamepad-input.hpp'),
-    resolve(commonInclude, 'eagler/audio/WebSfx.hpp'),
   ])].sort();
+}
+
+// Keep SDK-free input reporting conservative. Actual compilation records its depfile.
+export function addSharedHeaders(inventory, common) {
+  const inputs = headerInputs(resolve(common, 'include'), resolve(common, 'platform'),
+    resolve(common, 'core'), resolve(common, 'src'), resolve(common, 'browser'));
+  const known = new Set(inventory);
+  for (const path of inputs) if (!known.has(path)) inventory.push(path);
+  return inventory.sort();
+}
+
+// Read the dependency list from the compiler that also produced the cached object.
+export function webObjectCacheKey(object, key, cwd, required = false) {
+  try {
+    const paths = parseMakeDependencies(readFileSync(object + '.d', 'utf8'));
+    if (!paths.length) throw Error('Empty compiler dependency list: ' + object);
+    const hash = createHash('sha256').update(key);
+    for (const path of paths) {
+      const digest = createHash('sha256').update(readFileSync(resolve(cwd, path))).digest();
+      hash.update(digest);
+    }
+    return hash.digest('hex');
+  } catch (error) {
+    if (!required && error.code === 'ENOENT') return null;
+    throw error;
+  }
 }
 
 // Private platform headers live outside the public include tree. Follow their

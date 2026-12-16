@@ -50,6 +50,6 @@ test('presentation diagnostics cannot be mixed into the multiplayer variant', ()
 test('multiplayer shell routes hosted keyboard messages through the shared browser owner', () => {
   const shell = readFileSync(resolve(root, 'web/sdl-runtime/shell.mjs'), 'utf8');
   assert.match(shell,
-    /case 'keyboard':if\(runtimeInputActive\(\)\)keyboard\.event\(message,!!message\.down,'hosted'\);return \{\};/);
+    /case 'keyboard':if\(runtimeInputActive\(\)&&!roomHud\?\.ownsKey\(message\)\)keyboard\.event\(message,!!message\.down,'hosted'\);return \{\};/);
   assert.doesNotMatch(shell, /\bruntimeKeyboardCode\s*\(/);
 });

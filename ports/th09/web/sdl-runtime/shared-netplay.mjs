@@ -276,7 +276,7 @@ export class SharedNetplay {
           this.acknowledged = this.active = true;
           globalThis.__eaglerNetplayCalibrationSuspended=false;
           globalThis.__eaglerNetplayLanActive = true;
-          this.onStatus(`对手已连接 · ${['Rollback', 'Adonis 无回滚', 'Adonis + Rollback'][this.adonisMode]} · D=${this.inputDelay}`);
+          this.onStatus(`对手已连接 · ${['回滚', '纯延迟（无回滚）', '延迟 + 回滚'][this.adonisMode]} · D=${this.inputDelay}`);
           this.core._th09_loop_pause(+document.hidden);
         }
       } else {this.pollSpectatorPackets();if(!this.connected)return;}

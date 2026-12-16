@@ -485,7 +485,7 @@
 | 架构说明 | [docs/architecture/native-platforms-details.md](architecture/native-platforms-details.md) | 原生多平台架构详解 |
 | 架构说明 | [docs/architecture/native-platforms.md](architecture/native-platforms.md) | 原生多平台架构 |
 | 架构说明 | [docs/architecture/netplay-routing.md](architecture/netplay-routing.md) | 联机自适应选路 |
-| 架构说明 | [docs/architecture/netplay.md](architecture/netplay.md) | 联机输入时序与 Adonis |
+| 架构说明 | [docs/architecture/netplay.md](architecture/netplay.md) | 联机输入时序与延迟校准 |
 | 架构说明 | [docs/architecture/rollback.md](architecture/rollback.md) | 回滚运行参考 |
 | 架构说明 | [docs/architecture/site-recovery.md](architecture/site-recovery.md) | 网页入口回退 |
 | 架构说明 | [docs/architecture/source-layout.md](architecture/source-layout.md) | 游戏源码目录 |

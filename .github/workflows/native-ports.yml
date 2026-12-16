@@ -18,6 +18,7 @@ on:
       - 'launcher/lib/release-manifest.mjs'
       - 'launcher/lib/file-identity.mjs'
       - 'tools/ports/check-native-entry.mjs'
+      - 'tools/testing/**'
       - 'ports/th08/**'
       - 'ports/th08-mp/**'
       - 'ports/th09/**'
@@ -48,7 +49,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          sparse-checkout: common
+          sparse-checkout: |
+            common
+            tools/testing
+            ports/th08-mp/web/cpp/sdl
+            ports/th08-mp/portable/input
+            ports/th11-mp/web/cpp/sdl
+            ports/th11-mp/portable/input
       - uses: actions/checkout@v7
         with:
           repository: paullouisageneau/libdatachannel
@@ -88,6 +95,40 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/rtc-sdk"
           cmake --build "$RUNNER_TEMP/runtime-test" --parallel 2
           ctest --test-dir "$RUNNER_TEMP/runtime-test" --no-tests=error --output-on-failure
+      - name: Repeat the device notification lifetime check
+        # The lifetime test crashed intermittently in 0.07-0.09s without a stack.
+        # Each run takes about 0.2s; the test prints the loaded SDL identity and
+        # the faulting stack, so a failure is reported with its module offsets.
+        shell: msys2 {0}
+        run: |
+          temp="$(cygpath -u "$RUNNER_TEMP")"
+          sample="$temp/runtime-test/installed/bin/sample.exe"
+          failures=0
+          for run in $(seq 1 200); do
+            if ! "$sample" > "$temp/hotplug-lifetime.log" 2>&1; then
+              failures=$((failures + 1))
+              echo "--- run $run failed"; cat "$temp/hotplug-lifetime.log"
+            elif [ "$run" -eq 1 ]; then
+              cat "$temp/hotplug-lifetime.log"
+            fi
+          done
+          echo "hotplug-lifetime: $failures of 200 runs failed"
+          if [ "$failures" -ne 0 ]; then
+            # Resolve the reported module offsets against the built images.
+            for image in "$temp/rtc-sdk/bin/SDL3.dll" "$sample"; do
+              echo "--- symbols of $image"
+              objdump -p "$image" | grep -E 'ImageBase'
+              nm -n "$image" | grep -E ' [tT] '
+            done
+          fi
+          test "$failures" -eq 0
+      - name: Build and exercise the shared host input
+        shell: msys2 {0}
+        run: |
+          cmake -S tools/testing/mp-host-input -B "$RUNNER_TEMP/host-input" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/rtc-sdk"
+          cmake --build "$RUNNER_TEMP/host-input" --parallel 2
+          ctest --test-dir "$RUNNER_TEMP/host-input" --no-tests=error --output-on-failure
       - name: Build patched SDK and check room TLS
         shell: msys2 {0}
         run: |
@@ -112,6 +153,41 @@ jobs:
             -R '^eagler-common\.native-stage-transport$'
           ctest --test-dir "$RUNNER_TEMP/room-tests" --no-tests=error --output-on-failure \
             -R '^eagler-common\.native-stage-transport\.tls$'
+  host-input:
+    name: Shared host input | Linux | ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    container: debian:trixie
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, runner: ubuntu-24.04, machine: x86_64 }
+          - { arch: arm64, runner: ubuntu-24.04-arm, machine: aarch64 }
+    steps:
+      - name: Install the toolchain, SDL development files and a virtual display
+        run: |
+          test "$(uname -m)" = '${{ matrix.machine }}'
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates cmake ninja-build g++ pkg-config \
+            libsdl3-dev xvfb xauth libgl1-mesa-dri libglx-mesa0
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            common/include
+            common/browser
+            tools/testing
+            ports/th08-mp/web/cpp/sdl
+            ports/th08-mp/portable/input
+            ports/th11-mp/web/cpp/sdl
+            ports/th11-mp/portable/input
+      - name: Build and exercise the shared host input
+        # The tests drive real SDL windows; the virtual display supplies them.
+        run: |
+          cmake -S tools/testing/mp-host-input -B "$RUNNER_TEMP/host-input" -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/host-input" --parallel 2
+          xvfb-run -a ctest --test-dir "$RUNNER_TEMP/host-input" --no-tests=error --output-on-failure
+
   linux:
     runs-on: ubuntu-latest
     container: debian:trixie
@@ -163,7 +239,6 @@ jobs:
           apt-get update
           case "$PORT" in
             th08*) set -- "libasound2-dev:$ARCH" ;;
-            th09) set -- nodejs ;;
             *) set -- ;;
           esac
           apt-get install -y --no-install-recommends git ca-certificates cmake ninja-build python3 qemu-user pkg-config dpkg-dev "$COMPILER" \
@@ -173,6 +248,7 @@ jobs:
           sparse-checkout: |
             common
             launcher/lib
+            tools/testing/launcher-room
             tools/ports/check-native-entry.mjs
             ports/th08/desktop
             ports/th10/tests
@@ -180,7 +256,7 @@ jobs:
             ports/${{ matrix.port }}
             ports/th17/tests/native
       - uses: actions/setup-node@v7
-        if: endsWith(matrix.port, '-mp')
+        if: endsWith(matrix.port, '-mp') || matrix.port == 'th09'
         with:
           node-version: '24.13.0'
           package-manager-cache: false
