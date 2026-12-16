@@ -270,6 +270,7 @@ int CStage::SeatValue(int seat,int field){
 unsigned int CStage::CoopChecksum(){
  SaveSeat();unsigned int hash=2166136261u;
  auto add=[&](int value){for(int n=0;n<4;n++){hash=(hash^static_cast<unsigned char>(value>>(n*8)))*16777619u;}};
+ for(int fifths:m_bossDamageFifths)add(fifths);
  add(int(coop::Run().random));add(int(coop::Run().random>>32));
  add(CGame::GVar().m_playStage);add(m_curFrame);add(m_curScore);add(m_curDream);add(m_totalNPointItem);add(m_curNGraze);add(m_playerPerformance);if(original::MotionEnabled())add(m_itemRankProgress);add(m_bPaused);add(m_bContinueScr);add(m_bInCharaBomb);add(m_bombOwner);
  for(int i=0;i<m_seatCount;i++){const auto& s=m_seats[i];add(s.stock.lives);add(s.stock.bombs);add(s.stock.ghost);add(s.stock.fraction);add(s.stock.overflow);add(s.stock.deaths);add(s.previous);add(s.current);add(s.rescue);add(s.rescueAge);add(s.rescueTarget);add(s.player->GetPower());add(int(s.player->m_curX*256));add(int(s.player->m_curY*256));}

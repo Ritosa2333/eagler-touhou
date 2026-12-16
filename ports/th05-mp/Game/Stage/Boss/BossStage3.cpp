@@ -285,7 +285,7 @@ void CBossStage3::StepPuppet()
 			m_pStage->MarkPlayerMiss();
 		if (m_shieldState!=3)
 		{
-			int dmg=m_pStage->GetDamageFromChara(m_puppet[i].curX,m_puppet[i].curY,20.0f*16.0f,20.0f*16.0f,false);
+			int dmg=m_pStage->GetDamageFromChara(m_puppet[i].curX,m_puppet[i].curY,20.0f*16.0f,20.0f*16.0f);
 			if (dmg==0)
 				m_puppet[i].bHitThisFrame=false;
 			else

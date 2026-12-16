@@ -1260,8 +1260,9 @@ void CStage::SetDream(int newDream)
 	m_curDream=newDream;
 }
 
-int CStage::GetDamageFromChara(float ctrX,float ctrY,float halfWidth,float halfHeight,bool isBoss)
+int CStage::GetDamageFromChara(float ctrX,float ctrY,float halfWidth,float halfHeight,DamageTarget target)
 {
+ const bool isBoss=target!=DamageTarget::Enemy;
  if(m_practiceSeekDamage){
   if(m_practiceSeekDamage==2)return 0;
   // Seeking Alice phases must not kill puppets: their delayed death takes
@@ -1269,7 +1270,7 @@ int CStage::GetDamageFromChara(float ctrX,float ctrY,float halfWidth,float halfH
   if(!isBoss&&dynamic_cast<CBossStage3*>(m_pBoss))return 0;
   const auto* selected=practice::SelectedSection(CGame::GVar().m_practiceConfig.stage,CGame::GVar().m_practiceConfig.warp,CGame::GVar().m_practiceConfig.section);
   if(selected&&selected->variant&&dynamic_cast<CBossStage4*>(m_pBoss)){
-   const bool first=ctrX==m_pBoss->m_curX&&ctrY==m_pBoss->m_curY;
+   const bool first=target==DamageTarget::Boss;
    if(first==(selected->variant==1))return 0;
   }
   return 100000;
@@ -1281,10 +1282,18 @@ int CStage::GetDamageFromChara(float ctrX,float ctrY,float halfWidth,float halfH
    damage+=AdjustDamageFromChara(d,isBoss);
   }
   BindSeat(seat);AddScore(damage);
-  if(!isBoss)return damage;
-  const int target=m_pBoss&&ctrX==m_pBoss->m_curX&&ctrY==m_pBoss->m_curY?0:1;
-  const int scale=m_seatCount==2?15:22,total=damage*10+m_bossDamageFraction[target];
-  m_bossDamageFraction[target]=total%scale;return total/scale;
+  if(!isBoss||!damage)return damage;
+  int living=0;
+  for(int i=0;i<m_seatCount;i++){
+   const auto& stock=m_seats[i].stock;
+   if(!stock.ghost&&!stock.offline)++living;
+  }
+  if(living<=1)return damage;
+  // TH04 keeps each target's fractional HP through deaths and rescues.
+  int& fifths=m_bossDamageFifths[static_cast<int>(target)];
+  const int scaled=damage*(living==2?3:2)+fifths;
+  fifths=scaled%5;
+  return scaled/5;
  }
 	int totalDmg=m_pCharaBullet->GetDamage(ctrX,ctrY,halfWidth,halfHeight,isBoss);
 	if (m_bInCharaBomb)

@@ -71,7 +71,7 @@ void CLargeBullet::Step()
 		if (m_pStage->TestPlayerCrash(m_bullet[i].curX,m_bullet[i].curY,8.0f*16.0f,8.0f*16.0f))
 			m_pStage->MarkPlayerMiss();
 
-		int dmg=m_pStage->GetDamageFromChara(m_bullet[i].curX,m_bullet[i].curY,8.0f*16.0f,8.0f*16.0f,false);
+		int dmg=m_pStage->GetDamageFromChara(m_bullet[i].curX,m_bullet[i].curY,8.0f*16.0f,8.0f*16.0f);
 		m_bullet[i].bHit=false;
 		if (dmg>0)
 		{

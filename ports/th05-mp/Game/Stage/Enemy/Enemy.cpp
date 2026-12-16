@@ -565,7 +565,7 @@ void CEnemy::Step()
 							m_pStage->m_homingEnemyX=m_enemy[i].curX;
 							m_pStage->m_homingEnemyY=m_enemy[i].curY;
 						}
-						int dmg=m_pStage->GetDamageFromChara(m_enemy[i].curX,m_enemy[i].curY,16.0f*16.0f,12.0f*16.0f,false);
+						int dmg=m_pStage->GetDamageFromChara(m_enemy[i].curX,m_enemy[i].curY,16.0f*16.0f,12.0f*16.0f);
        if(original::DemoActive())dmg&=255;
 						if (dmg>0)
 						{

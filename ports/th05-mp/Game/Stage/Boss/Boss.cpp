@@ -68,7 +68,7 @@ void CBoss::DrawHPGaugeAndExtStrEnemy(int fullHP)
 
 int CBoss::GetDmgAndTestCrash(float dmgAreaHalfWidth,float dmgAreaHalfHeight,int soundIdx)
 {
-	int dmg=m_pStage->GetDamageFromChara(m_curX,m_curY,dmgAreaHalfWidth,dmgAreaHalfHeight,true);
+	int dmg=m_pStage->GetDamageFromChara(m_curX,m_curY,dmgAreaHalfWidth,dmgAreaHalfHeight,CStage::DamageTarget::Boss);
 	if (dmg!=0)
 		m_pStage->m_bPlaySound[soundIdx]=true;
 

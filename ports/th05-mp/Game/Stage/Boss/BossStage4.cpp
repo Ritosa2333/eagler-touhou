@@ -48,7 +48,7 @@ void CBossStage4::Initialize()
 
 int CBossStage4::GetDmgAndTestCrash2(float dmgAreaHalfWidth,float dmgAreaHalfHeight,int soundIdx)
 {
-	int dmg=m_pStage->GetDamageFromChara(m_2curX,m_2curY,dmgAreaHalfWidth,dmgAreaHalfHeight,true);
+	int dmg=m_pStage->GetDamageFromChara(m_2curX,m_2curY,dmgAreaHalfWidth,dmgAreaHalfHeight,CStage::DamageTarget::SecondBoss);
 	if (dmg!=0)
 		m_pStage->m_bPlaySound[soundIdx]=true;
 

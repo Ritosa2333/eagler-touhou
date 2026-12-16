@@ -111,7 +111,8 @@ public:
  int TargetSeat(float x,float y) const;
  float AimAngle(float x,float y,bool originalAngle=false);
  void PersistCoop(){SaveCoop();}
- int m_bossDamageFraction[2]{};
+ enum class DamageTarget { Boss, SecondBoss, MidBoss, Enemy };
+ int m_bossDamageFifths[static_cast<int>(DamageTarget::Enemy)]{};
  void ChooseTarget(float x,float y);
  void RestoreTarget(int seat) {BindSeat(seat);}
  unsigned short CoopMenuInput();
@@ -334,7 +335,7 @@ protected:
 		return float(original::math::Speed(int(origSpeed),m_playerPerformance));
 	}
 public:
-	int GetDamageFromChara(float ctrX,float ctrY,float halfWidth,float halfHeight,bool isBoss);
+	int GetDamageFromChara(float ctrX,float ctrY,float halfWidth,float halfHeight,DamageTarget target=DamageTarget::Enemy);
 
 public:
 	__forceinline int GetDream() {return m_curDream;}

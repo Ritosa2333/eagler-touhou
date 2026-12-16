@@ -9,6 +9,30 @@ page.on('pageerror',e=>errors.push(e.message));
 try{
  await page.goto(site.url);await page.waitForFunction(()=>events.filter(e=>e.event==='ready').length===2);
  for(let seat=0;seat<2;seat++)for(const [command,payload] of [['configure',{music:'none',language:'ja',sharedResources:[{path:'/data/gothic.ttf',url:'/font'}],options:{}}],['prepare-room',{}]])assert.equal((await page.evaluate(({seat,command,payload})=>window.command(seat,command,payload),{seat,command,payload})).ok,true);
+ report.bossDamage=await page.evaluate(()=>{
+  const m=document.querySelector('iframe').contentWindow.Module;
+  const probe=(op,seat,value=0)=>m._th05_native_coop_probe(op,seat,value);
+  // Yuka has no character modifier against stage 4 bosses.
+  if(!m._th05_coop_start(3,0,1,927,3,3,3,0,0)||!m._th05_native_coop_stage(3,2))throw Error('twins');
+  if(!m._th05_tick(0))throw Error('twins spawn');
+  const score=()=>m._th05_coop_value(0,7),before=score();
+  const full=probe(40,1,100),points=score()-before;
+  const twins=[probe(40,1,2),probe(41,1,1)];
+  probe(1,0);
+  const pair=probe(40,1,100);
+  probe(1,2);
+  const solo=probe(40,1,100);
+  probe(2,1,5); // A team 1UP restores both ghosts.
+  const revived=probe(40,1,100),carry=probe(40,1,1);
+  if(!m._th05_native_coop_stage(3,1))throw Error('midboss');
+  if(!m._th05_tick(0))throw Error('midboss spawn');
+  const mid=[probe(42,0,100)];
+  probe(1,1);mid.push(probe(42,0,100));
+  probe(1,2);mid.push(probe(42,0,100));
+  return {full,points,twins,pair,solo,revived,carry,mid};
+ });
+ assert.deepEqual(report.bossDamage,{full:40,points:100,twins:[0,0],pair:60,solo:100,revived:40,carry:1,mid:[40,60,100]});
+ console.log('PASS boss damage',report.bossDamage);
  for(const count of [2,3])for(const characters of [[0,0,0],[1,2,3],[2,3,0],[3,1,2]])for(let ghost=0;ghost<count;ghost++){
   const row=await page.evaluate(({count,characters,ghost})=>{
    const modules=[...document.querySelectorAll('iframe')].map(f=>f.contentWindow.Module),frames=360,check=(v,label)=>{if(!v)throw Error(label);};
