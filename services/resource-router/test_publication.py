@@ -256,11 +256,10 @@ class PublicationTests(unittest.TestCase):
         self.assertTrue(result[0]['error'])
         self.assertEqual(p.read(config['report'])['uncovered'], [])
 
-    def test_cached_edge_faults_are_withdrawn_and_recover_without_full_downloads(self):
+    def edge_config(self):
         from contextlib import contextmanager
         import io
         from types import SimpleNamespace
-        self.authority['files']['/games/th07/th07.data']['original'] = False
         self.authority['catalogId'] = p.identity(self.authority['files'])
         p.atomic(self.catalog, self.authority)
         edge = dict(origin='https://edge.example', supportOnly=True, required=False,
@@ -269,14 +268,54 @@ class PublicationTests(unittest.TestCase):
                        state=str(self.root / 'primary-state.json'), output=str(self.root / 'primary-inventory.json'))
         config = dict(catalog=str(self.catalog), origins=self.config['origins'], report=str(self.root / 'routes.json'),
                       nodes=[edge, primary])
+
         @contextmanager
         def content(*args, **kwargs):
             yield SimpleNamespace(status=200, read=io.BytesIO(b'game').read)
+
         def inventory(source, *args):
             return self.authority['files'], source is primary, None
-        with patch.object(p, 'node_inventory', side_effect=inventory), patch.object(p, 'check_http') as probe:
-            with patch.object(p, 'request', side_effect=content):
-                p.routes(config)
+
+        for name, fn in [('node_inventory', inventory), ('request', content)]:
+            mock = patch.object(p, name, side_effect=fn)
+            mock.start()
+            self.addCleanup(mock.stop)
+        return config, edge, primary
+
+    def test_edge_original_games_are_explicit_and_do_not_displace_support_files(self):
+        data = '/games/th03/original/hash/th03.data'
+        music = '/games/th03/music/01.ogg'
+        support = '/games/th07/language/en.zip'
+        files = self.authority['files']
+        files.update({data: self.entry, music: self.entry, '/games/th030/other.data': self.entry,
+                      support: dict(self.entry, original=False)})
+        config, edge, primary = self.edge_config()
+        self.assertEqual(set(p.scoped_files(files, edge)), {support})
+        with self.assertRaises(ValueError):
+            p.scoped_files(files, dict(edge, originalGames=['../games']))
+        edge['originalGames'] = ['th03']
+        self.assertEqual(set(p.scoped_files(files, dict(edge, excludePrefixes=['/games/th03/music/']))),
+                         {data, support})
+
+        def outage(origin, path, *_):
+            if path == data:
+                raise ValueError('404')
+
+        edge['httpChecksPerRun'] = 3
+        with patch.object(p, 'check_http') as probe:
+            p.routes(config)
+            self.assertEqual(set(p.read(edge['output'])), {support, data, music})
+            self.assertEqual({call.args[1] for call in probe.call_args_list}, {support, data, music})
+            probe.side_effect = outage
+            p.routes(config)
+            self.assertEqual(set(p.read(edge['output'])), {support})
+            self.assertEqual(set(p.read(primary['output'])), set(files))
+
+    def test_cached_edge_faults_are_withdrawn_and_recover_without_full_downloads(self):
+        self.authority['files']['/games/th07/th07.data']['original'] = False
+        config, edge, primary = self.edge_config()
+        with patch.object(p, 'check_http') as probe:
+            p.routes(config)
             self.assertEqual(len(p.read(edge['output'])), 1)
             for failure in ('404', 'Missing CORS', 'Duplicate CORS', 'Invalid Range'):
                 with patch.object(p, 'request', side_effect=AssertionError('full download repeated')):

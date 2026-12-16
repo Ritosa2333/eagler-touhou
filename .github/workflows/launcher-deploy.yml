@@ -42,6 +42,7 @@ permissions:
   actions: read
 
 env:
+  TEST_ORIGIN_SHA256: "97f705edd177010fac1ee1605f4d208e9da69200b61005b3455db1b7af084997"
   LAUNCHER_PRODUCTION_ORIGIN: ${{ vars.LAUNCHER_PRODUCTION_ORIGIN }}
   LAUNCHER_GAME_RESOURCE_ORIGIN: ${{ vars.LAUNCHER_GAME_RESOURCE_ORIGIN }}
 
@@ -98,7 +99,7 @@ jobs:
           TEST_ORIGIN: ${{ vars.LAUNCHER_TEST_ORIGIN }}
         run: |
           umask 077
-          [[ "$TEST_ORIGIN" == https://test.touhouonline.com && -n "$TEST_DEPLOY_HOST" && "$DEPLOY_HOST" == "$TEST_DEPLOY_HOST" ]]
+          [[ "$(printf '%s' "$TEST_ORIGIN" | sha256sum | cut -d' ' -f1)" == "$TEST_ORIGIN_SHA256" && -n "$TEST_DEPLOY_HOST" && "$DEPLOY_HOST" == "$TEST_DEPLOY_HOST" ]]
           key="$RUNNER_TEMP/launcher-status-key"
           known="$RUNNER_TEMP/launcher-status-hosts"
           trap 'rm -f "$key" "$known"' EXIT
@@ -384,6 +385,7 @@ jobs:
         if: steps.runtime-cache.outputs.cache-hit != 'true'
         env:
           GAME: ${{ matrix.game }}
+          LAUNCHER_GAME_RESOURCE_ORIGIN: ${{ matrix.game == 'th03' && vars.LAUNCHER_TH03_RESOURCE_ORIGIN || vars.LAUNCHER_GAME_RESOURCE_ORIGIN }}
           PRODUCTION_BASE_RELEASE_ID: ${{ needs.plan.outputs.base_release }}
         run: |
           output="$RUNNER_TEMP/game"
@@ -529,7 +531,7 @@ jobs:
         run: |
           set -o pipefail
           umask 077
-          [[ "$TEST_ORIGIN" == https://test.touhouonline.com ]] || {
+          [[ "$(printf '%s' "$TEST_ORIGIN" | sha256sum | cut -d' ' -f1)" == "$TEST_ORIGIN_SHA256" ]] || {
             echo '::error::Automatic deployment is limited to the normal test site.'
             exit 1
           }
