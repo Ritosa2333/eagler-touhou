@@ -124,7 +124,7 @@ void pointer(int type,int id,float x,float y){
 void cancel_touch(){THPrac::Sdl::reset_input();if(runtime){runtime->motion.touch_cancel(touch_stage());runtime->motion.target(0,0,0);}touch.cancel_transient();}
 #ifdef EAGLER_NATIVE_TOUCH
 void sync_native_touch(){
-    const bool replay=runtime->app.in_game()&&runtime->app.game.playing_replay;
+    const bool replay=runtime->app.in_game()&&runtime->app.game.is_playing_replay();
     if(eagler::touch::SetGameState(replay,THPrac::Sdl::enabled,THPrac::TH08::practice_open()))cancel_touch();
     eagler::thprac::mobile::update(eagler::touch::PracticePanelsEnabled(),eagler::touch::PracticePanelsVisible());
     const auto controls=eagler::touch::Sample();

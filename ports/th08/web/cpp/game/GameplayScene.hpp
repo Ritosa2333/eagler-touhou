@@ -37,6 +37,7 @@ class GameplayScene:private BackgroundResources,private EnemyResources,private G
     GameplaySession& session;TextureStore& textures;AnmLibrary& library;AnmRenderer& renderer;GameplayPlatform& platform;
     Chain owned_chain;Chain& chain;AnmExecutor animations;
     ChainElement player_calc,player_high,player_low,ascii_calc,ascii_high,ascii_low,control_calc,control_draw,replay_calc,replay_after,record_calc,replay_bookkeeping;
+public:
     struct ControlActions:GameplayControlActions {
         GameplayScene& scene;explicit ControlActions(GameplayScene& s):scene(s){}
         bool replay_stage(i32 stage)override;
@@ -44,7 +45,9 @@ class GameplayScene:private BackgroundResources,private EnemyResources,private G
         void play_music(i32 slot,i32 song)override;void pause_audio()override;
         void sound(i32 index)override;void update_game_time()override;
         void capture_arcade()override;void demo_fade()override;
-    } control_actions{*this};
+    };
+private:
+    ControlActions control_actions{*this};
     struct Boundary {GameplayScene* scene=nullptr;i32 phase=0;ChainElement job;};
     Boundary boundaries[6];
     bool loaded=false,failed=false,playing_replay=false,recording_game=false;u32 owned_resources=0;GameplayLoad request;u16 previous_input=0;ReplayFrameState debug_frame;
@@ -116,6 +119,7 @@ public:
     ~GameplayScene();
     bool load_stage(const GameplayLoad&,bool initialize_values=false);void unload(bool keep_resources=false,bool release_resources=true);
     bool start(const GameplayLoad& wanted){return load_stage(wanted,true);}
+    bool is_playing_replay()const{return playing_replay;}
     bool load_replay(const u8* data,u32 size){if(loaded)return false;return playback.load(data,size)&&platform.load_motion(data,size);}
     bool update(u16 buttons,float rate=1,bool force_unit=false);bool draw();
     // Application-owned chains run the same jobs alongside the supervisor,
