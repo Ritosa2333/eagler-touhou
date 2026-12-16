@@ -742,16 +742,11 @@ void CStage::Draw()
     const bool reduce=CGame::GVar().m_reduceFlashes;
     if(m_bInCharaBomb){
         if(reduce){
-            // The original white fade covers either end of the cut-in.
-            // Ease the layer itself in and out instead of flashing the screen.
-            const int age=m_pChara->m_bombTimer;
-            const int end[]={128,80,64,160};
-            const int left=end[CGame::GVar().m_playChara]-age;
-            if(left>=0){
-                const int ramp=(std::min)(8,(std::min)(age,left+1));
+            const float opacity=display::BombOpacity(CGame::GVar().m_playChara,m_pChara->m_bombTimer);
+            if(opacity>0){
                 m_pStageRes->BeginBombLayer();
                 m_pChara->DrawBomb();
-                m_pStageRes->EndBombLayer(ramp/16.f);
+                m_pStageRes->EndBombLayer(opacity);
             }
         }else m_pChara->DrawBomb();
     }
@@ -789,10 +784,7 @@ void CStage::Draw()
 	CCommonFunctionGraphic::DrawRectangle(0,0,(float)m_playAreaUpperLeftX-1,479,0,0,0);
 	CCommonFunctionGraphic::DrawRectangle((float)m_playAreaUpperLeftX+384,0,639,479,0,0,0);
 
-    float fade=float(m_curScrFade);
-    if(reduce && fade>100 && !m_pDialogue->IsRunning())
-        fade=m_bInCharaBomb?100.f:100.f+(fade-100.f)*.2f;
-    PlayAreaFade(fade);
+    PlayAreaFade(display::StageFade(m_curScrFade,reduce,m_bInCharaBomb,m_pDialogue->IsRunning()));
 
 	m_pFloatingText->Draw();
 	m_pSummary->Draw();

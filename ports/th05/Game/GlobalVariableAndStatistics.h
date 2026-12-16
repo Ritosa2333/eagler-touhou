@@ -1,4 +1,5 @@
 #pragma once
+#include <eagler/th05/Display.hpp>
 #ifdef TH05_PORTABLE
 #define TH05_SAVE(name) "save/" name
 #elif defined(__EMSCRIPTEN__)
@@ -47,9 +48,9 @@ public:
 	void SaveConfig();
     enum HitboxMode { HitboxesOff, HitboxesSelf, HitboxesAll };
     int m_hitboxes=HitboxesOff;
-    bool m_smoothMotion=true;
-    bool m_stageIntro=false;
-    bool m_reduceFlashes=true;
+    bool m_smoothMotion=display::SmoothMotion;
+    bool m_stageIntro=display::StageIntro;
+    bool m_reduceFlashes=display::ReduceFlashes;
     int m_musicVolume=100, m_effectVolume=100;
     void SaveMenuVolume();
     void ApplyMenuVolume();

@@ -64,6 +64,8 @@ struct PracticeTests {
   if(op==36){Stage3FairyVolley(s);return 1;}
   if(op==37)return StageEnemyWaves(s,CGame::GVar().m_playStage);
   if(op==38)return s->m_itemRankProgress;
+  if(op==43)return s->m_bLogo;
+  if(op==44)return s->m_seats[seat].resources->m_bombFramebuffer!=0;
   if(op==39)return s->m_pEnemyBullet->GetClearBulletTimeLeft();
   s->BindSeat(seat);auto* p=s->m_pChara;
   if(op==40||op==41){

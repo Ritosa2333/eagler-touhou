@@ -12,6 +12,52 @@ try{
  for(const [command,payload] of [['configure',{music:'none',language:'ja',sharedResources:[{path:'/data/gothic.ttf',url:'/font'}],options:{}}],['prepare-room',{}]]){
   const result=await page.evaluate(({command,payload})=>window.command(0,command,payload),{command,payload});assert.equal(result.ok,true);
  }
+ for(const count of [2,3]){
+  const result=await page.evaluate(count=>{
+   const m=document.querySelector('iframe').contentWindow.Module,gl=m.canvas.getContext('webgl');
+   const probe=(op,seat=0,value=0)=>m._th05_native_coop_probe(op,seat,value);
+   const pixels=()=>{
+    m._th05_present();
+    const data=new Uint8Array(640*400*4);
+    gl.readPixels(0,0,640,400,gl.RGBA,gl.UNSIGNED_BYTE,data);
+    return new Uint32Array(data.buffer);
+   };
+   const start=()=>m._th05_coop_start(count,0,1,741,0,1,2,0,0);
+   if(!start()||probe(43))throw Error('unexpected stage intro');
+   const snapshot=m.HEAPU8.slice(m._th05_spectator_state(),m._th05_spectator_state()+m._th05_spectator_size());
+   for(let i=0;i<80;i++)m._th05_tick(0);
+   m._th05_coop_draw();
+   m._th05_coop_input(1,8,0,0,0);
+   m._th05_tick(0);m._th05_motion(0,0);m._th05_coop_draw();
+   const before=[m._th05_ticks(),m._th05_coop_checksum()],a=pixels();
+   if(!m._th05_motion(.5,1))throw Error('missing intermediate draw');
+   const b=pixels(),after=[m._th05_ticks(),m._th05_coop_checksum()];
+   let field=0,hud=0;
+   for(let i=0;i<a.length;i++)if(a[i]!==b[i]){
+    const x=i%640,y=Math.floor(i/640);
+    if(x>=32&&x<416&&y>=16&&y<384)field++;else hud++;
+   }
+   if(m._th05_motion(.5,1))throw Error('duplicate intermediate draw');
+   probe(14,1);probe(10,1);
+   for(let i=0;i<12;i++)m._th05_tick(0);
+   m._th05_coop_draw();m._th05_present();
+   const bombLayers=[probe(44,0),probe(44,1)];
+   const ptr=m._malloc(snapshot.length);
+   const intros=[];
+   for(const magic of [0x35535636,0x35535635]){
+    new DataView(snapshot.buffer).setUint32(0,magic,true);
+    m.HEAPU8.set(snapshot,ptr);
+    if(!m._th05_spectator_load(ptr,snapshot.length))throw Error('checkpoint restore');
+    intros.push(probe(43));
+   }
+   m._free(ptr);
+   if(!start()||probe(43))throw Error('unexpected intro on restart');
+   return {count,before,after,field,hud,bombLayers,intros};
+  },count);
+  assert.deepEqual(result.before,result.after);assert.ok(result.field>0);assert.equal(result.hud,0);
+  assert.deepEqual(result.bombLayers,[0,1]);assert.deepEqual(result.intros,[0,1]);
+  console.log('PASS multiplayer display',result);
+ }
  for(const count of [2,3])for(let character=0;character<4;character++)for(let owner=0;owner<count;owner++){
   const result=await page.evaluate(({count,character,owner})=>{
    const m=document.querySelector('iframe').contentWindow.Module,check=(v,s)=>{if(!v)throw Error(s);};

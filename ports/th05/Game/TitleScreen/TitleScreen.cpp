@@ -500,9 +500,9 @@ void CTitleScreen::ChangeOption(int delta,bool confirm)
         } else if (m_optionPage==Display) {
             o.alwaysHitbox=o.showHitbox=o.numericPower=o.numericDream=false;
             g.m_hitboxes=g.HitboxesOff;
-            g.m_smoothMotion=true;
-            g.m_stageIntro=false;
-            g.m_reduceFlashes=true;
+            g.m_smoothMotion=display::SmoothMotion;
+            g.m_stageIntro=display::StageIntro;
+            g.m_reduceFlashes=display::ReduceFlashes;
         } else g.m_musicVolume=g.m_effectVolume=100;
         break;
     case Back:

@@ -24,6 +24,7 @@ void CLargeBullet::AddBullet(float origX,float origY,int imgIdx,float angle, flo
 	for (int i=0;i<LARGE_BULLET_N_RECORD;i++)
 		if (m_bullet[i].flag==0)
 		{
+			web::graphics::Forget(&m_bullet[i]);
 			m_bullet[i].flag=1;
 			m_bullet[i].curX=origX;
 			m_bullet[i].curY=origY;
@@ -108,6 +109,7 @@ void CLargeBullet::Draw()
 	for (int i=0;i<LARGE_BULLET_N_RECORD;i++)
 		if (m_bullet[i].flag!=0)
 		{
+			web::graphics::Motion motion(&m_bullet[i],m_bullet[i].curX,m_bullet[i].curY);
 			int imgIdx=m_bullet[i].img;
 			if (imgIdx<220)
 			{

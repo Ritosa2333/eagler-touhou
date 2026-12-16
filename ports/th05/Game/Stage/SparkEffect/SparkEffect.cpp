@@ -103,7 +103,7 @@ void CSparkEffect::Step()
 
 void CSparkEffect::Draw()
 {
-	const float grazeOpacity=CGame::GVar().m_reduceFlashes ? 0.5f : 1.0f;
+	const float grazeOpacity=display::GrazeOpacity(CGame::GVar().m_reduceFlashes);
 	float color[3];
 	color[0]=m_pStage->m_pStageRes->m_palette[12*3]/255.0f;
 	color[1]=m_pStage->m_pStageRes->m_palette[12*3+1]/255.0f;

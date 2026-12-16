@@ -29,6 +29,7 @@ void CStage2BG::Initialize()
 
 void CStage2BG::RegenerateSprite(int recordIdx)
 {
+	web::graphics::Forget(&m_bgSprite[recordIdx]);
 	int idx=m_pStage->m_curFrame%4096;
 	if (idx<1000)
 	{
@@ -209,6 +210,7 @@ void CStage2BG::Draw()
 	for (int i=0;i<64;i++)
 		if (m_bgSprite[i].flag!=0)
 		{
+			web::graphics::Motion particle(&m_bgSprite[i],m_bgSprite[i].curX,m_bgSprite[i].curY);
 			int imgIdx=m_bgSprite[i].age/16;
 			if (imgIdx>=3)
 				imgIdx=3;

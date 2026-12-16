@@ -126,7 +126,7 @@ void CStage::GrazePlayers(float x,float y,unsigned char& mask){
   const auto& s=m_seats[i];auto* p=s.player;
   if(s.stock.ghost||s.stock.offline||p->m_nextLifeComeTimeLeft||(mask&(1<<i)))continue;
   if(std::abs(x-p->m_curX)<=352&&y>=p->m_curY-256&&y<=p->m_curY+320){
-   mask|=1<<i;m_pSparkEffect->AddEffect(x,y,32,2,false);
+   mask|=1<<i;m_pSparkEffect->AddEffect(x,y,32,2,false,CSparkEffect::Source::Graze);
    if(m_curNGraze<999){++m_curNGraze;AddScore(m_grazeBonus);}
   }
  }
@@ -270,7 +270,7 @@ int CStage::SeatValue(int seat,int field){
 unsigned int CStage::CoopChecksum(){
  SaveSeat();unsigned int hash=2166136261u;
  auto add=[&](int value){for(int n=0;n<4;n++){hash=(hash^static_cast<unsigned char>(value>>(n*8)))*16777619u;}};
- for(int fifths:m_bossDamageFifths)add(fifths);
+ for(int fifths:m_bossDamageFraction)add(fifths);
  add(int(coop::Run().random));add(int(coop::Run().random>>32));
  add(CGame::GVar().m_playStage);add(m_curFrame);add(m_curScore);add(m_curDream);add(m_totalNPointItem);add(m_curNGraze);add(m_playerPerformance);if(original::MotionEnabled())add(m_itemRankProgress);add(m_bPaused);add(m_bContinueScr);add(m_bInCharaBomb);add(m_bombOwner);
  for(int i=0;i<m_seatCount;i++){const auto& s=m_seats[i];add(s.stock.lives);add(s.stock.bombs);add(s.stock.ghost);add(s.stock.fraction);add(s.stock.overflow);add(s.stock.deaths);add(s.previous);add(s.current);add(s.rescue);add(s.rescueAge);add(s.rescueTarget);add(s.player->GetPower());add(int(s.player->m_curX*256));add(int(s.player->m_curY*256));}
@@ -291,13 +291,13 @@ float CStage::PlayerOpacity(int seat) const {
 }
 void CStage::DrawPlayers(int layer){
  const int saved=m_boundSeat;
- if(layer==0){if(m_bInCharaBomb){BindSeat(m_bombOwner);m_pChara->DrawBomb();}BindSeat(saved);return;}
  if(layer==1){
   for(int i=0;i<m_seatCount;i++){BindSeat(i);m_pStageRes->m_playerOpacity=PlayerOpacity(i);m_pCharaBullet->Draw();m_pStageRes->m_playerOpacity=1;}
  }else if(layer==2){
   // Keep the local body above teammates; enemy bullets and lasers follow all bodies.
   for(int i=0;i<m_seatCount;i++)if(m_seats[i].stock.ghost){
    BindSeat(i);m_pStageRes->m_playerOpacity=PlayerOpacity(i);
+   web::graphics::Motion ghost(m_pChara,m_pChara->m_curX,m_pChara->m_curY);
    m_pStageRes->DrawStageObjectImage(m_pStageRes->m_pCoopGhost,m_pChara->m_curX,m_pChara->m_curY);m_pStageRes->m_playerOpacity=1;
   }
   for(int n=0;n<m_seatCount;n++){
@@ -330,7 +330,10 @@ void CStage::DrawCoopStatistics(){
  for(int i=0;i<m_seatCount;i++){
   const auto& seat=m_seats[i];const auto* rgb=coop::ArtColor(coop::Run().characters[i],coop::Variant(i));const float color[]={rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f};const int y=168+i*32;
   char label[20];snprintf(label,sizeof(label),"%dP",i+1);
-  if(!m_bLogo)text(label,int(m_playAreaUpperLeftX+seat.player->m_curX/16)-4,int(m_playAreaUpperLeftY+seat.player->m_curY/16)-32,color[0],color[1],color[2],.5f);
+  if(!m_bLogo){
+   web::graphics::Motion tag(web::graphics::Follow(seat.player));
+   text(label,int(m_playAreaUpperLeftX+seat.player->m_curX/16)-4,int(m_playAreaUpperLeftY+seat.player->m_curY/16)-32,color[0],color[1],color[2],.5f);
+  }
   if(display.numericPower){
    // Compact two-line stocks. The type marker is the seat's actual recolored
    // shot texture, while P1/P2/P3 retain their independent seat colors.

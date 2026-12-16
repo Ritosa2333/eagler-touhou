@@ -10,13 +10,15 @@ struct Stock {
  bool ghost=false,offline=false;
 };
 struct Input { unsigned short buttons=0; float x=0,y=0; int motionMode=0; };
+// The new cooperative rules start immediately and scale damage by living seats.
+inline constexpr unsigned LiveParty=original::OriginalBombAndRage+1;
 struct Session {
  int count=1,local=0,characters[3]{0,1,2},seed=0,difficulty=1;
  int initialSpares=2,initialBombs=3;
  uint64_t random=0;
  Input input[3]{};
  Stock carry[3]{};
- unsigned int combatRevision=original::OriginalBombAndRage;
+ unsigned int combatRevision=LiveParty;
  bool continuing=false,finished=false,challenge=false,keepBulletsOnMiss=false,localVisibility=false;
 };
 inline constexpr int MenuLeft=123,MenuTop=178,MenuWidth=215,MenuRowHeight=35,MenuRowStep=39,MenuRows=3;

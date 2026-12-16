@@ -112,7 +112,7 @@ public:
  float AimAngle(float x,float y,bool originalAngle=false);
  void PersistCoop(){SaveCoop();}
  enum class DamageTarget { Boss, SecondBoss, MidBoss, Enemy };
- int m_bossDamageFifths[static_cast<int>(DamageTarget::Enemy)]{};
+ int m_bossDamageFraction[static_cast<int>(DamageTarget::Enemy)]{};
  void ChooseTarget(float x,float y);
  void RestoreTarget(int seat) {BindSeat(seat);}
  unsigned short CoopMenuInput();
@@ -221,6 +221,7 @@ public:
 protected:
 	bool m_bLogo;
 	int m_logoFrame;
+	void FinishLogo();
 	int StepLogo();
 	void DrawLogo();
 
@@ -308,6 +309,7 @@ public:
  CChara* BrowserPlayer() const {return m_pChara;}
  bool BrowserMenu() const {return m_bPaused||m_bContinueScr;}
  bool BrowserDialogue() const;
+ bool MotionAllowed() const;
 protected:
 	void DownloadVarFromGlobal();
 	void UploadVarToGlobal();

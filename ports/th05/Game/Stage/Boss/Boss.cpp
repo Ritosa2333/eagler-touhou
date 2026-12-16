@@ -290,19 +290,7 @@ void CBoss::Draw()
 					C2DImage *pImg=m_pStage->m_pStageRes->m_patternArray.GetImagePtr(3);
 					m_pStage->m_pStageRes->DrawStageObjectImage(pImg,drawX,drawY);
 				}
-				if (CGame::GVar().m_reduceFlashes)
-				{
-					// Stage applies its usual 20% white intensity. Fade once over the same 32 frames.
-					const int left=32-m_curPhaseFrame;
-					m_pStage->m_curScrFade=100+(left>0 ? left/2 : 0);
-				}
-				else if (m_curPhaseFrame/2<8)
-					m_pStage->m_curScrFade=m_curPhaseFrame/2%2*50+100;
-				else
-					if (m_curPhaseFrame/2<16)
-						m_pStage->m_curScrFade=196-m_curPhaseFrame/2*6;
-					else
-						m_pStage->m_curScrFade=100;
+				m_pStage->m_curScrFade=display::DefeatFade(m_curPhaseFrame,CGame::GVar().m_reduceFlashes);
 			}
 		}
 	}

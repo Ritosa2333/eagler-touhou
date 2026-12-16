@@ -411,7 +411,7 @@ void CChara::Step()
 				{
 				// One fading pulse instead of alternating white on the last four frames.
 				const int left=m_nextLifeComeTimeLeft;
-				m_pStage->m_curScrFade=100+(CGame::GVar().m_reduceFlashes ? left*5 : left%2*50);
+				m_pStage->m_curScrFade=display::RespawnFade(left,CGame::GVar().m_reduceFlashes);
 			}
 			if (m_nextLifeComeTimeLeft==0)
 			{
