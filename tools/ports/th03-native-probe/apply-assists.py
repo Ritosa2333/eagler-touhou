@@ -1025,6 +1025,13 @@ replace('include/th03/app/new_classic/replay/new_classic_replay.hpp',
 replace('src/app/main/main_process_driver_internal.hpp',
         'MainProcessDriver(const MainProcessDriver &) = delete;\n\tMainProcessDriver &operator=(const MainProcessDriver &) = delete;',
         'MainProcessDriver(const MainProcessDriver &) = default;\n\tMainProcessDriver &operator=(const MainProcessDriver &) = default;')
+replace('src/app/main/main_process_driver_internal.hpp',
+        'class MainProcessDriver final {\npublic:',
+        '''class MainProcessDriver final {
+public:
+	[[nodiscard]] bool th03_reads_player_controls() const noexcept {
+		return input_context_ == InputContext::gameplay && hold_samples_remaining_ == 0U;
+	}''')
 replace('src/app/main/main_process_driver.cpp',
         '#include "main/main_process_driver_internal.hpp"',
         '#include "main/main_process_driver_internal.hpp"\nextern "C" { extern int th03_semantic_speculative, th03_semantic_boundary; }')
@@ -1222,6 +1229,10 @@ extern "C" int th03_selection_index(int seat) {
  if(!document || !document->metadata)return -1;
  const auto paletted=document->metadata->paletted_character[static_cast<std::size_t>(seat)];
  return paletted>=1 && paletted<=18 ? (paletted-1)/2 : -1;
+}
+extern "C" int th03_semantic_reads_controls() {
+ auto *backend=th03_active_vs_backend;
+ return backend && backend->vs_driver && backend->vs_driver->th03_reads_player_controls();
 }
 extern "C" int th03_semantic_interstitial() {
  auto *backend=th03_active_vs_backend;

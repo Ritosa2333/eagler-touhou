@@ -289,6 +289,29 @@ test('stall buffers separate taps while chords, holds and focus loss stay immedi
  assert.equal(read(),0);
 });
 
+test('a short X during Warning survives rewind and reaches both lanes once on the first playable frame',()=>{
+ const packets=[],tape=[],tasks=[],slots=[];
+ let tick=0,batching=false;
+ const engine={HEAPU8:new Uint8Array(16),_th03_classic_scene:()=>9,_th03_classic_surrender_allowed:()=>1,
+  _th03_classic_paused:()=>0,_th03_classic_reads_controls:()=>tick>=2,
+  _th03_classic_capture:slot=>{slots[slot]=tick;return 1;},_th03_classic_restore:slot=>{tick=slots[slot];return 1;},
+  _th03_classic_defer_audio(){},_th03_classic_touch(){},_th03_classic_assist_pair(){},_th03_classic_speculative(){},
+  _th03_classic_step_pair:()=>{tick++;return 0;},_th03_classic_boundary:()=>0,_th03_semantic_replay_samples:()=>tick,
+  _th03_classic_audio_commands:()=>0,_th03_classic_audio_command_count:()=>0};
+ const channel={send:text=>packets.push([JSON.parse(text).input,batching]),
+  batchInputs(run){batching=true;try{return run();}finally{batching=false;}}};
+ const local=[16,0,4,8];
+ const match=createRollbackMatch({seat:0,channel,engine,now:()=>0,schedule:fn=>tasks.push(fn),
+  sample:()=>local.shift(),confirmedAudio:{push(){}},onError:error=>{throw error;},
+  onConfirmedInput:(_,inputs,meta)=>tape.push(meta.native.slice(0,2))});
+ for(let i=0;i<4;i++)match.tick();
+ assert.deepEqual(packets,[[16,false],[0,true],[4,true],[8,true]],'X is sent before the simulation batch');
+ channel.oninputbatch([0,16,8,0].map((input,frame)=>JSON.stringify({type:'native-rollback-input',frame,input})));
+ while(tasks.length)tasks.shift()();
+ assert.equal(match.rollbacks,1);
+ assert.deepEqual(tape,[[0,0],[0,0],[20,24],[8,0]]);
+});
+
 test('battle stalls do not queue a long history of stale local controls',()=>{
  const sent=[];let sampled=0;
  const engine={_th03_classic_scene:()=>9,_th03_classic_surrender_allowed:()=>1,_th03_classic_paused:()=>0,

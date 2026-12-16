@@ -5,7 +5,7 @@ export function managedInput({game, epoch, active, options}) {
   const held = new Set(), secondary = new Set(), localKeys = new Set(); let touch = {}, pulse = 0, menuPulse = 0, menuUntil = 0, keyPulse = 0, bomb = 0, escape = 0, point = null, motion = {x:0,y:0,active:false};
   const local2={KeyW:1,KeyS:2,KeyA:4,KeyD:8,KeyL:16,KeyK:32,ControlLeft:64,ControlRight:64,KeyJ:512};
   const directions = createRoomDirections();
-  let battle = false, pad = -1;
+  let battle = false, pad = -1, padBomb = false;
   function joystick() {
     return (touch.joystickX < 0 ? 4 : touch.joystickX > 0 ? 8 : 0) |
       (touch.joystickY < 0 ? 1 : touch.joystickY > 0 ? 2 : 0);
@@ -17,7 +17,10 @@ export function managedInput({game, epoch, active, options}) {
     directions.change(bits & 15);
   }
   function pollPad() {
+    const previous = pad;
     pad = globalThis.__eaglerGamepadInputBridge?.sample(0) ?? -1;
+    // A complete press can fit between two accepted frames during rollback.
+    if (battle && pad >= 0 && (pad & 2) && (previous < 0 || !(previous & 2))) padBomb = true;
     trackDirections();
   }
   let notificationPending=false;
@@ -28,14 +31,15 @@ export function managedInput({game, epoch, active, options}) {
     roomBattle(enabled) {
       if (battle !== enabled) {
         battle = enabled;
+        padBomb = false;
         directions.clear();
         keyPulse &= ~15;
       }
       if (battle) pollPad();
     },
     key(message) { if(message.down)localKeys.add(message.code);else localKeys.delete(message.code);keyboard.event(message, message.down, 'hosted');changed(); },
-    clear() { secondary.clear(); localKeys.clear();keyboard.clear(); directions.clear(); touch = {}; pulse = keyPulse = menuPulse = menuUntil = 0; point = null; motion = {x:0,y:0,active:false}; changed(); },
-    clearKeyboard() { localKeys.clear(); keyboard.clear(); held.clear(); directions.clear(); keyPulse = 0; changed(); },
+    clear() { padBomb = false; secondary.clear(); localKeys.clear();keyboard.clear(); directions.clear(); touch = {}; pulse = keyPulse = menuPulse = menuUntil = 0; point = null; motion = {x:0,y:0,active:false}; changed(); },
+    clearKeyboard() { padBomb = false; localKeys.clear(); keyboard.clear(); held.clear(); directions.clear(); keyPulse = 0; changed(); },
     cancelTouch() { directions.clear(); secondary.clear(); touch = {}; pulse = menuPulse = menuUntil = 0; point = null; motion = {x:0,y:0,active:false}; changed(); },
     localSecond() {let bits=0;for(const code of localKeys)bits|=local2[code]??0;return bits;},
     touch(message) {
@@ -73,6 +77,8 @@ export function managedInput({game, epoch, active, options}) {
       if (touchActive) bits |= joystick();
       // The Launcher binds one local device. The room seat only routes its input to the peer.
       if (!battle) pollPad();
+      if (padBomb && play) bits |= 16;
+      padBomb = false;
       if (pad >= 0) for (const [mask, out] of [[1,512],[2,16],[4,32],[8,128],[16,1],[32,2],[64,4],[128,8],[512,256],[1024,64]]) if (pad & mask) bits |= out;
       return battle && play ? (bits & ~15) | directions.sample() : bits;
     },

@@ -2,7 +2,7 @@ import {NativeRollback,NATIVE_INPUT_AHEAD,NATIVE_ROLLBACK_SLOTS} from './native-
 import {FireControl} from './fire-control.js';
 import {unpackTouch} from './touch-input.js';
 import {createVersusPause} from './native-versus-pause.mjs';
-import {versusSystemInput} from './native-versus-input.mjs';
+import {createRoomBombInput,versusSystemInput} from './native-versus-input.mjs';
 import {NativeChargeHistory,validChargeSample} from './native-charge-history.mjs';
 import {ownsShot,confirmedAudioCommands,synthesizeConfirmedAudio} from './native-confirmed-audio.mjs';
 import {createSelectionInputGate} from './native-selection-input-gate.mjs';
@@ -11,13 +11,14 @@ const RECOVERY_STEPS=4,RECOVERY_MS=5;
 const POSE_DELAY=4,POSE_UNITS=8;
 
 export function createRollbackMatch({seat,channel,engine,sample,options={},onFrame=()=>{},onConfirmedInput=()=>{},onShot,confirmedAudio,onError=()=>{},now=()=>performance.now(),schedule=callback=>setTimeout(callback,0)}){
+  const bomb = createRoomBombInput(engine);
   const fire=[new FireControl(),new FireControl()], pause=createVersusPause(), selectionGate=createSelectionInputGate(options.selection), outputs=new Map(),proofs=new Map(),remoteProofs=new Map();let running=true,lastProgress=now(),confirmedInput=[0,0];
   const metadata=()=>({scene:engine._th03_classic_scene(),round:engine._th03_semantic_round?.()??-1,serial:engine._th03_classic_match_serial?.()??0,characters:[0,1].map(i=>options.selection?.seats[i].result??engine._th03_selection_index?.(i)??-1),winner:engine._th03_classic_match_winner?.()??-1});
   const compare=frame=>{if(!proofs.has(frame)||!remoteProofs.has(frame))return;if(proofs.get(frame)!==remoteProofs.get(frame))throw Error(`双方游戏状态不同步（第 ${frame} 帧）`);proofs.delete(frame);remoteProofs.delete(frame);};
   const freeSlots=Array.from({length:NATIVE_ROLLBACK_SLOTS},(_,i)=>NATIVE_ROLLBACK_SLOTS-1-i);let captures=0,restores=0,correction=Infinity;
   let replayThrough=0,scheduled=false,paintTicks=0,paintStall,confirmationStall;
   const batchInputs=channel.batchInputs?.bind(channel)??(run=>run());
-  let peerCursor=-1;
+  let peerCursor=-1,bombHeld=false;
   engine._th03_classic_peer_seat?.(1-seat);
   let highWater=-1;
   const earlyShots=new Map();
@@ -33,21 +34,22 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
     return !((a!==undefined&&b!==undefined)&&((a|b)&128));
   };
   engine._th03_classic_defer_audio();
-  const snapshot=()=>{const slot=freeSlots.pop();if(slot===undefined)throw Error('原生回滚历史已满');if(!engine._th03_classic_capture(slot)){freeSlots.push(slot);return null;}captures++;return {slot,fire:fire.map(item=>({...item.state})),pause:pause.capture(),selectionGate:selectionGate.capture()};};
+  const snapshot=()=>{const slot=freeSlots.pop();if(slot===undefined)throw Error('原生回滚历史已满');if(!engine._th03_classic_capture(slot)){freeSlots.push(slot);return null;}captures++;return {slot,bomb:bomb.capture(),fire:fire.map(item=>({...item.state})),pause:pause.capture(),selectionGate:selectionGate.capture()};};
   const release=s=>{engine._th03_classic_release_visual?.(s.slot);freeSlots.push(s.slot);};
-  const restore=s=>{if(!engine._th03_classic_restore(s.slot))throw Error('原生回滚状态恢复失败');restores++;fire.forEach((item,i)=>item.state={...s.fire[i]});pause.restore(s.pause);selectionGate.restore(s.selectionGate);};
+  const restore=s=>{if(!engine._th03_classic_restore(s.slot))throw Error('原生回滚状态恢复失败');restores++;bomb.restore(s.bomb);fire.forEach((item,i)=>item.state={...s.fire[i]});pause.restore(s.pause);selectionGate.restore(s.selectionGate);};
   const sync=new NativeRollback({seat,send:text=>channel.send(text),canSpeculate:inputs=>pause.state.owner===null&&!(engine._th03_classic_scene()===9&&((inputs[0]|inputs[1])&(128|2048))),capture:snapshot,restore,release,onError,maxPrediction:NATIVE_ROLLBACK_SLOTS,canConfirm:frame=>frame<correction&&(!needsCharge(frame)||(localCharge.has(frame)&&!!remoteCharge.get(frame))),onCaptureUnavailable(frame){if(!supportsCharge||!needsCharge(frame))return false;chargeBoundaries.add(frame);channel.send(JSON.stringify({type:'native-charge-boundary',frame}));return true;},step(inputs,frame,speculative){
     // Scene transitions may consult the native music clock (e.g. WIN).
     if(!speculative&&engine._th03_classic_scene()!==9)confirmedAudio?.flush();
     const recordedInputs=[...inputs];
     const chargeFrame=needsCharge(frame);
     const menu=pause.advance(inputs,engine._th03_classic_scene(),engine._th03_classic_surrender_allowed());
-    if(menu.paused){peerCursor=-1;fire.forEach(f=>f.reset());outputs.set(frame,{lanes:[0,0],inputs:recordedInputs,replaySamples:engine._th03_semantic_replay_samples(),...metadata()});highWater=Math.max(highWater,frame);lastProgress=now();return;}
+    if(menu.paused){bomb.clear();peerCursor=-1;fire.forEach(f=>f.reset());outputs.set(frame,{lanes:[0,0],inputs:recordedInputs,replaySamples:engine._th03_semantic_replay_samples(),...metadata()});highWater=Math.max(highWater,frame);lastProgress=now();return;}
     if(menu.resumed){fire.forEach(f=>f.reset());if(menu.result>1)engine._th03_classic_surrender(menu.seat,menu.result===3);inputs=[0,0];}
     inputs=selectionGate.apply(engine._th03_classic_scene(),inputs,frame);
     inputs.forEach((value,seat)=>{const t=unpackTouch(value);engine._th03_classic_touch(seat,t.active,t.begin||false,t.unlimited,t.x,t.y);});
     const selecting=engine._th03_classic_scene()===3;
     const lanes=inputs.map((bits,index)=>(bits&31)|((selecting?fire[index].selection(!!(bits&512),!!(bits&32)):fire[index].sample(!!(bits&512),!!(bits&32),frame*1000/60,!(bits&1024)))?32:0));
+    bomb.apply(lanes);
     engine._th03_classic_assist_pair(options.focus!==false&&!!(inputs[0]&64),options.focus!==false&&!!(inputs[1]&64));
     const system=versusSystemInput(engine._th03_classic_scene(),inputs,lanes);
     const charge=((inputs[0]&32)?1:0)|((inputs[1]&32)?2:0);
@@ -162,7 +164,7 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
           if(remoteCharge.accept(msg.frame,msg.sample,sync.nextLocal)&&msg.frame<sync.frame)correction=Math.min(correction,msg.frame);
         }else {
           const frame=sync.acceptInput(msg);
-          if(frame!==undefined){correction=Math.min(correction,frame);boundary||=!!(msg.input&128);}
+          if(frame!==undefined){correction=Math.min(correction,frame);boundary||=!!(msg.input&(128|16));}
         }
       }
       if(!receivedInput)return;
@@ -184,7 +186,7 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
       for(let frame=sync.frame;frame<sync.nextLocal;frame++)yield sync.local.get(frame);
     },
     tick(){if(!running)return;if(now()-lastProgress>(sync.frame===0?45000:10000)){fail(Error('另一位玩家连接超时'));return;}
-    return batchInputs(forwardTick);
+    return forwardTick();
   },stop(){running=false;sync.close();confirmedAudio?.stop();earlyShots.clear();remoteCharge.clear();localCharge.clear();chargeBoundaries.clear();outputs.clear();proofs.clear();remoteProofs.clear();},get recovering(){return sync.frame<replayThrough;},get pacing(){return {paintTicks,paintStall,confirmationStall,recoveryFrames:Math.max(0,replayThrough-sync.frame),transport:channel.transportStats};},get predictionLimit(){return sync.maxPrediction;},get snapshotStats(){return {captures,restores};},get pause(){return pause;},get frame(){return sync.frame;},get confirmed(){return sync.confirmed;},get confirmedInput(){return confirmedInput;},get rollbacks(){return sync.rollbacks;},get running(){return running;}};
   function forwardTick(){
     paintTicks++;
@@ -193,7 +195,19 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
     const frontierOnly=recovering||(canPredict()&&engine._th03_classic_surrender_allowed());
     // Active controls stay at the frontier. During the round transition,
     // keep the exact-input pipeline full without fast-forwarding the display.
-    if(frontierOnly ? sync.nextLocal===frontier&&frontier-sync.confirmed<sync.maxPrediction : sync.nextLocal-sync.confirmed<NATIVE_INPUT_AHEAD)sync.enqueue(sample()+(options.rapid===false?1024:0));
+    const ready=frontierOnly ? sync.nextLocal===frontier&&frontier-sync.confirmed<sync.maxPrediction : sync.nextLocal-sync.confirmed<NATIVE_INPUT_AHEAD;
+    const input=ready ? sample()+(options.rapid===false?1024:0) : undefined;
+    // Send the X edge before any expensive resimulation. Held X and ordinary
+    // inputs share the usual packet with the charge sample.
+    const urgent=ready && !bombHeld && !!(input&16) && inBattleScene();
+    if(ready)bombHeld=!!(input&16);
+    if(urgent)sync.enqueue(input);
+    return batchInputs(()=>{
+      if(ready&&!urgent)sync.enqueue(input);
+      return advancePaint(recovering);
+    });
+  }
+  function advancePaint(recovering){
     // Finish a short trailing slice in time for this paint if possible.
     if(recovering)drain(4,5);
     // Send the fresh frontier input first; historical steps use stored inputs.

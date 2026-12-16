@@ -59,3 +59,32 @@ export function createRoomDirections() {
     },
   };
 }
+
+// Warning cut-ins and extra vsyncs take network ticks without reading player
+// actions. Keep one X per seat until the next gameplay tick, not until the
+// player has enough gauge. The native game still decides Bomb vs Hyper.
+export function createRoomBombInput(engine) {
+  let pending = 0;
+  return {
+    capture: () => pending,
+    restore(value) { pending = value; },
+    clear() { pending = 0; },
+    apply(lanes) {
+      const pressed = (lanes[0] & 16) | ((lanes[1] & 16) << 1);
+      if (!(pending | pressed)) return;
+      if (engine._th03_classic_scene() !== 9 || !engine._th03_classic_surrender_allowed()) {
+        pending = 0;
+        return;
+      }
+      pending |= pressed;
+      if (!engine._th03_classic_reads_controls()) {
+        lanes[0] &= ~16;
+        lanes[1] &= ~16;
+        return;
+      }
+      lanes[0] |= pending & 16;
+      lanes[1] |= (pending >> 1) & 16;
+      pending = 0;
+    },
+  };
+}
