@@ -26,6 +26,14 @@ test('first-frame callback follows a positive actual presentation after ready an
 test('exit clears one runtime only once even when abort and page cleanup overlap',()=>{
  let stops=0;const c=create();c.bindRuntime({keyboard(){},clearInput(){},exit(){stops++;}});c.finish();c.abort();c.abort();assert.equal(stops,1);assert.equal(c.signal.aborted,true);
 });
+test('the active runtime publishes and clears shared replay state through its launch owner',()=>{
+ const reports=[],c=create({onRuntimeInfo:value=>reports.push(value)});
+ const playing={playback:{kind:'replay',frame:42}};
+ c.bindRuntime({keyboard(){},clearInput(){},exit(){}});c.runtimeInfo(playing);
+ c.finish();c.runtimeInfo(playing);c.runtimeInfo({playback:null});
+ c.abort();c.runtimeInfo(playing);
+ assert.deepEqual(reports,[playing,{playback:null}]);
+});
 test('runtime diagnostics report actual presentation cost, cadence and output devices',()=>{
  const reports=[],renderers=[],gl={
   RENDERER:1,getExtension:()=>({UNMASKED_RENDERER_WEBGL:2}),getParameter:key=>key===2?'ANGLE Test GPU':'WebGL 2'

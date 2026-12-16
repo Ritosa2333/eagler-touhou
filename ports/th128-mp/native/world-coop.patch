@@ -134,11 +134,10 @@
              result.mutated = true;
 --- a/src/game/BulletManager.cpp
 +++ b/src/game/BulletManager.cpp
-@@ -67,27 +67,6 @@
-     ++birth.state.extensionIndex;
-     birth.extensionListEmpty = nextExtensionEmpty(birth.state);
-     return true;
--}
+@@ -86,26 +86,5 @@
+     birth.state.extensionIndex = consumed->nextExtensionIndex;
+     return startAcceleration(following);
+ }
 -
 -const Profile& Profile::iceShard() noexcept {
 -    static const Profile profile=[]{
@@ -159,7 +158,7 @@
 -        return shard;
 -    }();
 -    return profile;
- }
+-}
  
  bool Profile::load(const void* bytes, std::size_t size, std::string& error) {
 @@ -330,11 +309,10 @@
@@ -2852,10 +2851,11 @@
                      retireLocal(entity);return error_.empty();
                  }
              }
-@@ -667,9 +657,10 @@
+@@ -667,10 +657,11 @@
          }
      }
-     if(!phaseSwitched&&!advancePhase(entity))return false;
+     // The native post-damage query sees the phase registered by immediate ECL.
+     if(!advancePhase(entity))return false;
 -    // ECL529 updates bullets through +0x3fa0. The body-contact branch at
 -    // 0x4167ae uses a separate +0x3fac override, so ECL529 keeps the circle.
 -    if(enemyContactHost_&&!entity.state.root&&entity.state.active&&!(entity.state.flags&0x08008022u)){
@@ -4353,7 +4353,7 @@
              if(event.entry!=1||replayTerminal.messageDone||!replayTerminalIdentityReady(error)){if(error.empty())error="Replay terminal MSG0 order differs";return false;}
              replayTerminal.messageDone=true;
 @@ -3419,7 +3461,7 @@
-         if(event.opcode==11){if(grazeSounds.size()>=65536){error="message confirm sound journal budget";return false;}grazeSounds.push_back({0,0});}
+         if(event.playConfirmSound){if(grazeSounds.size()>=65536){error="message confirm sound journal budget";return false;}grazeSounds.push_back({0,0});}
          return true;
      },operationError))return 0;
 -    if(!world->setMessageHost([](int entry,std::string& error){return messages->start(entry,error);},[](std::string&)->std::optional<bool>{return messages->holdsEcl();},
@@ -4806,10 +4806,15 @@
                      const auto activated=perfectHost->status();
                      playerWindowControl.perfectCharge4b4d70=activated.charge;
                      playerWindowControl.mode3c=1;perfectModeOwned=true;
-@@ -4872,7 +4813,7 @@
+@@ -4872,11 +4813,8 @@
      }
      if(playerShotsConfigured){
          if(shotHitsConfigured&&!damageFields->tickUnit(operationError)){world->reportRuntimeFault(operationError);return 0;}
+-        // The original player update stops firing while the outgoing stage's
+-        // replacement session has no shooting owner (0x43bfda); existing shots still tick.
+-        const bool suspendFire=battleMessageActive()||(stageManager.flags5a04&8u)
+-            ||(stageTransitionConfigured&&stageTransition->state().begun);
++        const bool suspendFire=messagesConfigured&&messages->state().active;
 -        if(!deathbombActivatedThisTick&&playerHit->snapshot().gate.stateF78==1&&!playerHit->advanceNormalTimersUnit(operationError)){
 +        if(playerHit->snapshot().gate.stateF78==1&&!playerHit->advanceNormalTimersUnit(operationError)){
              world->reportRuntimeFault(operationError);return 0;
@@ -4976,17 +4981,18 @@
      if(perfectHudConfigured){
          for(const auto& node:bossHud->snapshots()){
              const auto& state=node.state;if(!state.visible||!(state.flags&2u)||state.deleteRequested)continue;
-@@ -5567,22 +5472,26 @@
+@@ -5567,22 +5472,27 @@
          }
      }
      const bool outgoingStage=stageTransitionConfigured&&stageTransition->state().begun;
--    if(playerConfigured){
+-    if(playerConfigured&&playerHit->snapshot().gate.stateF78!=2){
 -        const auto* state=playerHit->animationState();const auto* sprite=playerHit->spriteInfo();
 -        if(state&&sprite&&state->visible&&(state->flags&2U)&&!state->deleteRequested){
 -            const auto position=world->playerAimPosition();
 -            const auto outline=playerHit->powerOutline(grazeGlobals.powerRaw);
 +    if(playerConfigured)for(unsigned seat=0;seat<(coopActive()?coop->seats:1u);++seat){
 +        const auto& body=seat?coop->extra[seat-1]->body:*playerHit;
++        if(!coopActive()&&body.snapshot().gate.stateF78==2)continue;
 +        const auto* state=body.animationState();const auto* sprite=body.spriteInfo();
 +        if(!state||!sprite||!state->visible||!(state->flags&2U)||state->deleteRequested)continue;
 +        auto position=world->playerAimPosition();

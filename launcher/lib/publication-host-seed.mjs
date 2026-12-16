@@ -26,26 +26,19 @@ export function publishedTh16Languages(host, baseReleaseId) {
   }));
 }
 
-export function addPublishedTh128Languages(host) {
+export function addPublishedTh128Languages(host, packs = host.games.th128?.th128LanguagePacks) {
   const game = host.games.th128;
   if (!game || host.shared.resourceMode !== "external") {
     throw new Error("TH12.8 published languages require a TH12.8 entry on an External site");
   }
+  if (!packs?.normal?.ja) throw new Error("TH12.8 published languages require a configured Japanese base pack");
   return {
     ...host,
     games: {
       ...host.games,
       th128: {
         ...game,
-        th128LanguagePacks: {
-          ...game.th128LanguagePacks,
-          normal: {
-            ja: "games/th128/languages/268a47f24c1c151c/language.package.json",
-            ...game.th128LanguagePacks?.normal,
-            "lang_zh-hans": "games/th128/languages/90fbb4cc9708c0e3/language.package.json",
-            lang_en: "games/th128/languages/f568ab43cdf3dee3/language.package.json",
-          },
-        },
+        th128LanguagePacks: packs,
       },
     },
   };

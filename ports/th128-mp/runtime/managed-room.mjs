@@ -55,7 +55,7 @@ export function readTh128RoomOptions(options,identity){
     difficulty:options.netplayDifficulty,route:options.netplayDifficulty===4?'EX':'A',challengeMode:options.netplayChallengeMode??false,
     ...(options.netplayRandomCirnoPalette===true?{randomCirnoPalette:true,cirnoPaletteSet}:{}),
     freezeMotivationMultiplier:options.netplayFreezeMotivationMultiplier??1,
-    inputDelay,rollbackWindow:mode===0?limit:0,coreSHA256:identity.coreSHA256,resourceSHA256:identity.resourceSHA256}):createMultiplayerRules({schema:'th128-multiplayer-rules/1',matchId:`${room}-${run}`,epoch:1,mode:'parallel-stage',route:'A1-3',seed,
+    inputDelay,rollbackWindow:mode===0?limit:0,coreSHA256:identity.coreSHA256,resourceSHA256:identity.gameplayResourceSHA256??identity.resourceSHA256}):createMultiplayerRules({schema:'th128-multiplayer-rules/1',matchId:`${room}-${run}`,epoch:1,mode:'parallel-stage',route:'A1-3',seed,
     inputDelay,rollbackWindow:mode===0?limit:0,coreSHA256:identity?.coreSHA256,resourceSHA256:identity?.resourceSHA256});
   const ice=options.netplayIceServers??[],count=options.netplaySpectatorCount??0;
   if(!Array.isArray(ice)||ice.length>32||!int(count,0,128))throw invalid('Invalid TH128 room transport settings');
@@ -70,7 +70,7 @@ export function readTh128RoomOptions(options,identity){
 // Keep this bridge separate from the normal page. Neither configuring nor
 // reporting a title frame creates a network session; launch owns that boundary.
 export function mountManagedTh128Room({window,document,location,identity,verifyMounts,presentTitle,launchRoom,disposeResources,
-  configureLocal=()=>{}}){
+  configureLocal=()=>{},launchViewer,playback,hasLocalPlayback,files}){
   for(const method of [verifyMounts,presentTitle,launchRoom,disposeResources,configureLocal])
     if(typeof method!=='function')throw new TypeError('Incomplete TH128 multiplayer Launcher owner');
   const build=Object.freeze({...identity});
@@ -97,6 +97,10 @@ export function mountManagedTh128Room({window,document,location,identity,verifyM
     acceptLiveResources:()=>true,
     resources:rows=>verifyMounts(rows,session.signal),
     async launch({config,launchSerial,signal}){
+      if(config.options?.replayViewer===true&&launchViewer&&!room){
+        if(await launchViewer({config,signal})!==true)throw Error('The replay viewer did not present');
+        session.notePresented(true);return;
+      }
       if(!room||!localTitleConfig||!int(launchSerial,1,Number.MAX_SAFE_INTEGER)||active)throw invalid('No owned TH128 multiplayer room launch serial');
       const run={room,controller:new AbortController(),instance:null};active=run;
       const runSignal=AbortSignal.any([signal,run.controller.signal]);
@@ -119,7 +123,10 @@ export function mountManagedTh128Room({window,document,location,identity,verifyM
         throw Object.assign(new Error('No owned TH128 spectator playback'),{errno:'invalid-state'});
       return active.instance.spectatorPlayback(value);
     },
-    files({command}){
+    playback,hasLocalPlayback,
+    files(args){
+      if(files&&!active)return files(args);
+      const {command}=args;
       if(command!=='sync')throw Object.assign(new Error('TH128 multiplayer does not own single-player files'),{errno:'unsupported-command'});
       // The managed match is ephemeral; its normal-game recorder and save files
       // are never opened. A room return must not request a Package Store write.

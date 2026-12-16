@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {StageMusic} from '../site/runtime/sound.mjs';
+import {bindGameAudioMix,applyGameAudioMix} from '../site/runtime/game-audio-mix.mjs';
 
 function fakeParam() {
   const param = {value: 1, events: [],
@@ -44,6 +45,25 @@ function loadedMusic(context, master, name = 'a') {
   music.preloaded.set(name, {track, buffer});
   return music;
 }
+
+test('original music fade uses the DirectSound volume for each tick at 50%', () => {
+  const {context} = fakeContext();
+  const master = context.createGain();
+  const {bgm} = bindGameAudioMix(context, master, {musicVolume:50,effectsVolume:80}, {}, {originalBgm:true});
+  const music = loadedMusic(context, master);
+  music.start();
+  const {start,end} = music.fadeOutFrames(4);
+  const steps = music.output.gain.events.filter(([kind,,time]) => kind==='set'&&time>start);
+  assert.deepEqual(steps, [[1,-2188],[2,-3125],[3,-4063]].map(([tick,raw]) => ['set',10**((raw+1250)/2000),start+tick/60]));
+  assert.equal(music.source.stopTime,end);
+  context.currentTime=start+2/60;
+  applyGameAudioMix(master, {musicVolume:100,effectsVolume:80});
+  music.syncOutputVolume();
+  assert.equal(bgm.gain.value,1);
+  assert.deepEqual(music.output.gain.events.slice(-3), [
+    ['cancel',context.currentTime],['set',10**(-2500/2000),context.currentTime],['set',10**(-3750/2000),start+3/60],
+  ]);
+});
 
 test('original BGM fade-out uses a separate music gain, audio clock and lifecycle controls', () => {
   const {context, gains, sources} = fakeContext();

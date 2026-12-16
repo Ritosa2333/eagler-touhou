@@ -751,12 +751,13 @@ function th128MusicPackage(host) {
     files[id] = {source, target, sha256, bytes: body.length, revision: `${id}-music-test`};
     archive[source] = body;
   }
+  add('font', '/msgothic.ttc');add('unicode', '/unifont.otf');
   add('game-data', '/th128.dat');add('language-zh', '/__eagler/language/lang_zh-hans.zip');
-  const tracks = ['00', '01', '02', '05', '06', '07', '08', '09', '10', '11'];
+  const tracks = ['07', '00', '01', '02', '05', '06', '08', '09', '10', '11'];
   for (const id of tracks) add(`music-${id}`, `/music/th128_${id}.ogg`);
   archive['package.json'] = strToU8(JSON.stringify({schema: 'eagler-touhou/package/1', game: 'th128', revision: 'th128-music-test',
     runtimeRequirement: {protocol: host.protocol, target: 'th128', dataFile: 'game-data', dataLayout: host.games.th128.gameData.layout},
-    files, base: {files: ['game-data']}, components: {ogg: {type: 'ogg', files: tracks.map(id => `music-${id}`)},
+    files, base: {files: ['game-data', 'font', 'unicode']}, components: {ogg: {type: 'ogg', files: tracks.map(id => `music-${id}`)},
       language: {type: 'language', entries: [{id: 'lang_zh-hans', file: 'language-zh'}]}}}));
   return new NativeFile([zipSync(archive, {level: 0})], 'th128-test.zip', {type: 'application/zip'});
 }

@@ -15,7 +15,10 @@ test('two managed seats paint local selection only at the shared fence, restart,
     t.after(()=>{if(descriptor)Object.defineProperty(globalThis,name,descriptor);else delete globalThis[name];});
   }
   t.after(()=>life.abort());
-  const canvases=[{},{}],runs=await Promise.all([0,1].map(seat=>launchManagedRun({room:{role:'player',rules,seat},build,canvas:canvases[seat],signal:life.signal,
+  Object.assign(window,{innerWidth:1280,innerHeight:960});
+  const canvases=[0,1].map(()=>({getBoundingClientRect:()=>({left:0,top:0,width:1280,height:960})}));
+  const runs=await Promise.all([0,1].map(seat=>launchManagedRun({room:{role:'player',rules,seat},build,canvas:canvases[seat],signal:life.signal,
+    touchOptions:{touchEnabled:true,touchSensitivity:100,touchMovementMode:'touch'},
     async openReplaySave(bytes,{gameOver,signal}){
       assert.equal(gameOver,false);const tape=await readMultiplayerReplay(bytes,build);
       saveMenus[seat].push(tape);let done=false;
@@ -23,6 +26,7 @@ test('two managed seats paint local selection only at the shared fence, restart,
     },
     openPauseArt:async()=>({frame:state=>state&&{revision:1,records:[],...state},reset(){},close(){}}),
     view:{openWorld:async({epoch})=>({checkpoint(){return 0;},release(){},restore(){},close(){},step(row){inputs[seat].push(row);},
+      touchState:player=>({key:'battle',instance:epoch,kind:'game',x:player*128,y:51200,ready:true}),
       display(_s,frame,_rev,menu){displays[seat].push({epoch,frame,menu:menu??null});return true;}})},
     openPeer:async(_room,receive)=>({send(p){packets.push(p);queues[1-seat].push(p);},sendSpectator(){},close(){},async pump(){if(seat===1&&peerReturned){pollAfterReturn++;throw Error('RTC control channel closed after the host returned');}for(const p of queues[seat].splice(0))await receive(p,1-seat);return {route:'rtc'};}}),
     present:()=>true,onLocalResult:value=>results[seat].push(value),onReplay:bytes=>archives[seat].push(bytes),onError:e=>errors.push(e)})));
@@ -35,6 +39,16 @@ test('two managed seats paint local selection only at the shared fence, restart,
   function local(code,down,target){const e=new Event(down?'keydown':'keyup',{cancelable:true});for(const [k,v] of Object.entries({code,target,isTrusted:true,repeat:false}))Object.defineProperty(e,k,{value:v});window.dispatchEvent(e);return e.defaultPrevented;}
   try{
     await until(()=>last(0)?.frame>=2&&last(1)?.frame>=2,'ready');
+    runs[1].directTouch({type:'down',id:2,x:.5,y:.5});
+    runs[1].directTouch({type:'move',id:2,x:.53125,y:.484375});
+    runs[1].directTouch({type:'up',id:2,x:.53125,y:.484375});
+    await until(()=>inputs.every(rows=>rows.some(r=>r.inputs[1].motion)),'2P drag missing on a peer');
+    for(const rows of inputs){
+      const r=rows.find(r=>r.inputs[1].motion);
+      assert.deepEqual(r.inputs[1].motion,{mode:1,x:2688,y:50240});
+      assert.equal(r.inputs[1].held&240,0);
+      assert.equal(r.inputs[0].motion,undefined);
+    }
     assert.ok(local('Escape',true,canvases[0]));key(0,'Escape',true);paint();assert.equal(last(0).menu,null,'no private pause pending peer');
     await until(()=>last(0).menu&&last(1).menu,'confirmed pause did not reach either canvas');
     const frame=last(0).frame;assert.equal(last(1).frame,frame);key(0,'Escape',true,true);key(0,'Escape',false);
