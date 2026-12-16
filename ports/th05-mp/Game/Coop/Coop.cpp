@@ -322,10 +322,10 @@ void CStage::DrawCoopStatistics(){
  const auto& display=practice::Options();
  constexpr int left=432,right=592,width=right-left;
  const unsigned char high[]={0xd6,0xd7,0xd8,0xd9,0},score[]={0xd7,0xd8,0xd9,0};
- CTh5ExtFont::DrawExtString(high,4,480,48,1,1,0);
- CTh5ExtFont::DrawExtString(score,3,488,80,1,1,0);
- m_pStageRes->DrawNumber(448,64,m_drawHighScore*10,8,true,false,1,1,1);
- m_pStageRes->DrawNumber(448,96,m_drawScore*10,8,true,false,1,1,1);
+ CTh5ExtFont::DrawExtString(high,4,480,m_playAreaUpperLeftY,1,1,0);
+ CTh5ExtFont::DrawExtString(score,3,488,88,1,1,0);
+ m_pStageRes->DrawNumber(448,72,m_drawHighScore*10,8,true,false,1,1,1);
+ m_pStageRes->DrawNumber(448,104,m_drawScore*10,8,true,false,1,1,1);
 
  auto text=[](const char* label,int x,int y,float red,float green,float blue,float scale=1.f){
   CPC98Font::DrawString(const_cast<char*>(label),100,x,y,red,green,blue,1,true,scale);
@@ -344,7 +344,7 @@ void CStage::DrawCoopStatistics(){
   const auto& seat=m_seats[i];
   const auto* rgb=coop::ArtColor(coop::Run().characters[i],coop::Variant(i));
   const float r=rgb[0]/255.f,g=rgb[1]/255.f,b=rgb[2]/255.f;
-  const int y=m_seatCount==2?132+i*44:120+i*36;
+  const int y=m_seatCount==2?140+i*44:128+i*36;
   char label[20];
   if(!m_bLogo){
    web::graphics::Motion tag(web::graphics::Follow(seat.player));
@@ -379,19 +379,19 @@ void CStage::DrawCoopStatistics(){
 
  // Keep the team totals and enemy panel fixed when a third player joins.
  const unsigned char cumulative[]={0xed,0xee,0};
- CTh5ExtFont::DrawExtString(cumulative,2,left,228,0,1,1);
- m_pStageRes->DrawNumber(right-80,228,m_totalNPointItem,5,false,true,0,1,1);
- CTh5ExtFont::DrawExtChar(0xe6,left,246,1,1,0);
- m_pStageRes->DrawNumber(right-80,246,m_curNPointItem,5,false,true,1,1,1);
- CTh5ExtFont::DrawExtChar(0xe8,left,264,1,1,0);
- m_pStageRes->DrawNumber(right-80,264,m_curNGraze,5,false,true,1,1,1);
- CTh5ExtFont::DrawExtChar(0xe7,left,282,1,1,0);
- if(display.numericDream)m_pStageRes->DrawNumber(right-48,282,m_curDream,3,false,true,1,1,1);
+ CTh5ExtFont::DrawExtString(cumulative,2,left,234,0,1,1);
+ m_pStageRes->DrawNumber(right-80,234,m_totalNPointItem,5,false,true,0,1,1);
+ CTh5ExtFont::DrawExtChar(0xe6,left,252,1,1,0);
+ m_pStageRes->DrawNumber(right-80,252,m_curNPointItem,5,false,true,1,1,1);
+ CTh5ExtFont::DrawExtChar(0xe8,left,270,1,1,0);
+ m_pStageRes->DrawNumber(right-80,270,m_curNGraze,5,false,true,1,1,1);
+ CTh5ExtFont::DrawExtChar(0xe7,left,288,1,1,0);
+ if(display.numericDream)m_pStageRes->DrawNumber(right-48,288,m_curDream,3,false,true,1,1,1);
  else{
   const float dreamColors[][3]={{1,0,0},{1,0,0},{1,0,1},{1,0,1},{0,0,1},{0,0,1},{0,1,1},{1,1,0},{1,1,1}};
   const int dream=std::clamp(m_curDream,0,128);
   const auto* color=dreamColors[dream/16];
-  gauge(right-128,287,128,dream,color[0],color[1],color[2]);
+  gauge(right-128,293,128,dream,color[0],color[1],color[2]);
  }
 
  const bool fieldBar=display.eosdBar||display.ringBar;
@@ -399,10 +399,10 @@ void CStage::DrawCoopStatistics(){
  const auto bar=GetBossBarData();
  if(bar.present){
   const unsigned char enemy[]={0xea,0xeb,0xec,0};
-  CTh5ExtFont::DrawExtString(enemy,3,left,306,1,1,0);
+  CTh5ExtFont::DrawExtString(enemy,3,left,310,1,1,0);
   char value[24];
   snprintf(value,sizeof(value),"%d/%d",bar.number,bar.total);
-  text(value,left+56,306,0,1,1);
+  text(value,left+56,310,0,1,1);
   if(!fieldBar&&display.phaseTimeout){
    const auto timer=GetPhaseTimeout();
    if(timer.unit!=practice::PhaseTimeout::None){
@@ -410,33 +410,33 @@ void CStage::DrawCoopStatistics(){
     const bool frames=timer.unit==practice::PhaseTimeout::Ticks;
     snprintf(value,sizeof(value),"%s%d%s",timer.estimated?"~":"",timer.value,turns?"T":frames?"F":"");
     const float tint=timer.value<=(turns?5:frames?560:10)?.65f:1.f;
-    text(value,right-8*int(strlen(value)),306,1,tint,tint);
+    text(value,right-8*int(strlen(value)),310,1,tint,tint);
    }
   }
   // The field styles measure the current phase; the sidebar tracks the whole fight.
   const int hp=std::max(0,bar.hp);
   const int filled=(hp*width+bar.full-1)/bar.full;
   const int cut=bar.end*width/bar.full;
-  gauge(left,325,width,filled,0,.58f,1);
-  if(filled>cut)CCommonFunctionGraphic::DrawRectangle(left+cut,325,left+filled-1,330,0,1,1);
-  m_pStageRes->DrawHPPhaseMarkers(hp,bar.full,left,321,!m_pBoss,width);
+  gauge(left,329,width,filled,0,.58f,1);
+  if(filled>cut)CCommonFunctionGraphic::DrawRectangle(left+cut,329,left+filled-1,334,0,1,1);
+  m_pStageRes->DrawHPPhaseMarkers(hp,bar.full,left,325,!m_pBoss,width);
   const char* name=dynamic_cast<const CBossStage4Mai*>(m_pBoss)?"MAI":
                    dynamic_cast<const CBossStage4Yuki*>(m_pBoss)?"YUKI":"HP";
-  text(name,left,336,1,1,0);
+  text(name,left,339,1,1,0);
   snprintf(value,sizeof(value),"%d/%d",hp,bar.full);
-  text(value,right-8*int(strlen(value)),336,1,1,1);
+  text(value,right-8*int(strlen(value)),339,1,1,1);
   if(const auto* twins=dynamic_cast<const CBossStage4*>(m_pBoss)){
    constexpr int span=(width-12)/2;
    const auto target=[&](int x,const char* name,int life,float r,float g,float b){
-    text(name,x,357,r,g,b);
-    number(x+span,357,std::max(0,life));
+    text(name,x,358,r,g,b);
+    number(x+span,358,std::max(0,life));
     gauge(x,375,span,(life*span+bar.full/2-1)/(bar.full/2),r,g,b);
    };
    target(left,"MAI",twins->m_curHP,.5f,.85f,1);
    target(right-span,"YUKI",twins->m_2curHP,1,.55f,.4f);
   }else if(bar.active){
-   text(bar.end?"NEXT":"KO",left,357,.72f,.82f,.85f);
-   number(right,357,std::max(0,hp-bar.end),0,1,1);
+   text(bar.end?"NEXT":"KO",left,358,.72f,.82f,.85f);
+   number(right,358,std::max(0,hp-bar.end),0,1,1);
   }
  }
  // Use the original difficulty artwork and its native color table.
@@ -450,10 +450,10 @@ void CStage::DrawCoopStatistics(){
  const int difficulty=CGame::GVar().m_playDifficulty;
  const int letters[]={4,6,4,7,5};
  constexpr int centerX=(left+right)/2;
- CTh5ExtFont::DrawExtString(difficultyGlyphs[difficulty],letters[difficulty],centerX-8*letters[difficulty],394,
+ CTh5ExtFont::DrawExtString(difficultyGlyphs[difficulty],letters[difficulty],centerX-8*letters[difficulty],390,
   difficultyColors[difficulty][0],difficultyColors[difficulty][1],difficultyColors[difficulty][2]);
  char fps[24];snprintf(fps,sizeof(fps),"FPS: %.1f",CGame::s_pCurGame->m_fps);
- text(fps,centerX-4*int(strlen(fps)),414,.72f,.82f,.85f);
+ text(fps,centerX-4*int(strlen(fps)),410,.72f,.82f,.85f);
  if(!m_bPaused&&!m_bContinueScr)return;
  const int center=coop::MenuLeft+coop::MenuWidth/2;
  const unsigned char pause[]={0xf0,0xf1,0};
