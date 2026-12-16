@@ -5336,14 +5336,13 @@ async function present(timestamp){
       // Practice rates are scoped to the playable World. The original ending
       // runs its own 60 Hz media and durable-receipt sequence.
       const practiceWorld=!!state.stageSelection?.thprac&&!!state.thpracTools&&state.worldMode&&!state.endingHost&&!state.endingLoading&&!state.normalPostrun;
-      const timing=practiceWorld?thpracLogicClock.advance(timestamp,active,practiceLogicRate()):clock.advance(timestamp,active);presentationSteps=timing.steps;
+      const liveBattle=state.worldMode&&!state.replayPlayback&&!state.titleDemoRun&&!state.handoff&&!state.endingHost&&!state.normalPostrun;
+      const timing=practiceWorld?thpracLogicClock.advance(timestamp,active,practiceLogicRate(),liveBattle):clock.advance(timestamp,active,liveBattle);presentationSteps=timing.steps;
       highFramerateCatchup=timing.steps>1;
       if(highFramerateCatchup)resetHighFrameratePresentation();
-      // The title may await assets or saves across animation frames. Its clock
-      // has already re-anchored, so leave the menu available for the next input.
-      if(timing.stalled&&active&&(state.worldMode||state.titleDemoRun)&&!state.endingHost&&!state.normalPostrun){
-        pause();status('浏览器帧调度停顿，已暂停而不是跳过游戏逻辑帧。');
-      }
+      // A slow foreground frame is not an Escape request. The fixed clock has
+      // already discarded the wall-time gap; blur/visibility still own suspension.
+      if(timing.stalled)resetHighFrameratePresentation();
       for(let count=0;count<timing.steps&&state.active&&!state.paused&&!state.backgroundPaused&&!document.hidden;count++){
         const demoBefore=state.titleDemoRun;
         if(state.normalPostrun)await advanceNormalPostrun();else if(state.endingHost)await advanceOriginalEnding();else await advance();

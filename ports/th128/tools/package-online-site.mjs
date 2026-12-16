@@ -100,6 +100,7 @@ export const SITE_FILES = Object.freeze([
   'runtime/runtime-core.mjs',
   'runtime/web-input.mjs',
   'runtime/upstream-touch-input.mjs',
+  'runtime/touch-core.mjs',
   'runtime/full-touch.mjs',
   'runtime/standalone-player.mjs',
   'runtime/full-touch.css',

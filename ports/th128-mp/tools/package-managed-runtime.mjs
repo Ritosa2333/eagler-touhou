@@ -9,6 +9,7 @@ import {dirname,isAbsolute,join,relative,resolve,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseArgs} from 'node:util';
 import {matchesBuiltCore} from '../../th128/tools/build-runtime.mjs';
+import {buildTouch,touchInputs} from '../../th128/tools/build-touch.mjs';
 import {canonicalRuntimePayload,validateRuntimeGeneration} from '../../../launcher/src/contracts/runtime-generations.mts';
 
 const repo=resolve(dirname(fileURLToPath(import.meta.url)),'../../..');
@@ -32,6 +33,11 @@ function collect({coreSite,transportSite,coopSite,browser=false,parseModule=crea
     if(!['common/browser/local-replay.mjs','common/browser/keyboard-input-bridge.mjs'].includes(path)&&!/^(?:ports\/th128-mp\/(?:site|runtime)|ports\/th128\/site(?:\/runtime)?)\/[a-z0-9_.-]+\.mjs$/.test(path))
       throw new Error('Unsupported multiplayer Runtime dependency: '+path);
     if(payload.has(path))return;
+    if(path==='ports/th128/site/runtime/touch-core.mjs'){
+      for(const source of Object.values(touchInputs))inputs.add(source);
+      inputs.add(join(normal,'tools/build-touch.mjs'));
+      emit(path,readFileSync(buildTouch()));return;
+    }
     let bytes=file(repo,path==='ports/th128/site/runtime/standalone-player.mjs'?'ports/th128/tools/launcher-standalone-player.mjs':path);
     if(path==='ports/th128/site/runtime/sound.mjs')bytes=Buffer.from(projectCoopAudio(bytes.toString('utf8'),parseModule));
     if(browser && path==='ports/th128-mp/runtime/managed-program.mjs')bytes=Buffer.from(projectManagedProgramIndex(bytes.toString('utf8')));
