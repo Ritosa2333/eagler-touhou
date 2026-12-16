@@ -1,10 +1,12 @@
 #include "game/GameState.hpp"
 #include "wasm/Api.hpp"
+#include "imgui.h"
 #include <cstdio>
 #include <cstdlib>
 using namespace th12;
 static void check(bool ok,const char* why){if(!ok){std::fprintf(stderr,"%s\n",why);std::exit(1);}}
 int main(){
+  ImGui::CreateContext();
   th12_start(0,0,1,1234);th12_practice_enabled(1);th12_practice_tools(1);
   invuln=0;playerState=1;const int life=lives,energy=power,bomb=bombs;const auto randomBefore=th12::random;
   check(spellState.start({}),"Spell fixture failed to start");spellState.age=120;
@@ -26,5 +28,6 @@ int main(){
   check(!spellState.eligible(),"Second eligible contact retained capture eligibility");
   invuln=0;sound_system::queue.reset();th12_practice_replay(1);playerMissCollision();
   check(playerState==4&&(eventBits&32)&&th12_sound_events()==1,"Replay incorrectly applied live invulnerability tool");
+  ImGui::DestroyContext();
   std::puts("PASS purple invulnerability collision sound, six-tick gating, resources and replay isolation");
 }

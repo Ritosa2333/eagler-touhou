@@ -96,7 +96,7 @@ bool ApplicationState::restore_room_stage(const multiplayer::StageEntry& entry){
     reset_graphics();scene_effects.reset();
     run=std::make_unique<RunGameplay>(*this,animations,environment,environment.game_rng,visual,progress,
         records.game,records.spells,*this,&shared);
-    if(!run->load(entry.stage.stage,camera,&entry.stage,{},entry.deferred))return fail(run->error);
+    if(!run->load(entry.stage.stage,camera,&entry.stage,entry.deferred))return fail(run->error);
     for(u32 seat=1;seat<room_seats;++seat)
         if(!run->add_coop_player(room_loadouts[seat][0],room_loadouts[seat][1]))return fail(run->error);
     for(u32 seat=0;seat<room_seats;++seat){

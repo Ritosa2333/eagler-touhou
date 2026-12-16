@@ -11,13 +11,11 @@
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #endif
-#ifndef TH12_SDL_HOST
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_PNG
 #define STBI_NO_STDIO
 #define STBI_MAX_DIMENSIONS 8192
 #include "third_party/stb_image.h"
-#endif
 
 namespace THPrac::TH12 {
 bool THGuiCreate(int);

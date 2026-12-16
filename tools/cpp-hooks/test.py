@@ -73,6 +73,10 @@ void Stock::update() {
     record();
     totals[1] = count;
     switch (count) { case 2: left.units = count; break; }
+    struct Reset {
+        Stock& stock;
+        ~Reset() { stock.right.units = 0; }
+    };
     right.units = std::clamp(count, 0, 10);
 }
 """)

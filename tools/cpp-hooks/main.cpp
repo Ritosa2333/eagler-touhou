@@ -401,7 +401,9 @@ bool bindCallback(RewritePlan& w, ASTContext& ctx, const FunctionDecl& handler, 
                         hasIndex(ignoringParenImpCasts(integerLiteral(equals(index->getValue().getZExtValue())))));
                     assignment = expr(binaryOperator(hasOperatorName("="), hasLHS(lhs)));
                 }
-                for (const auto& h:match(findAll(assignment.bind("store")),*body,ctx)) {
+                // Local classes and lambdas can write the same field in a different function.
+                auto store = expr(assignment, forFunction(functionDecl(equalsNode(def))));
+                for (const auto& h:match(findAll(store.bind("store")),*body,ctx)) {
                     auto* write=h.getNodeAs<Stmt>("store");
                     auto* site=enclosingStatement(ctx,write);
                     // A guard must only skip the assignment, never its enclosing branch.

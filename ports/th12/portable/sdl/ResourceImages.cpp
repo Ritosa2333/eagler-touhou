@@ -2,7 +2,9 @@
 #ifdef TH12_NATIVE_THCRAP
 #include "WebLanguagePack.hpp"
 #endif
+#if !defined(TH12_ENABLE_THPRAC) || !TH12_ENABLE_THPRAC
 #define STB_IMAGE_IMPLEMENTATION
+#endif
 #define STBI_ONLY_PNG
 #define STBI_NO_STDIO
 #define STBI_MAX_DIMENSIONS 8192

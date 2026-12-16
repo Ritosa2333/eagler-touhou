@@ -62,11 +62,6 @@ if(EAGLER_BUILD_SDL_HOST)
         "${EAGLER_COMMON_ROOT}/include" "${imgui}")
     include("${EAGLER_COMMON_ROOT}/third_party/thprac/thprac/src/thprac/portable/thprac.cmake")
     eagler_practice(th08-mp th08_runtime th08)
-    if(MSVC)
-        target_compile_options(th08-mp PRIVATE /Zc:char8_t-)
-    else()
-        target_compile_options(th08-mp PRIVATE -fno-char8_t)
-    endif()
     target_link_libraries(th08-mp PRIVATE th08_runtime
         SDL3::SDL3 SDL3_ttf::SDL3_ttf "${freetype_target}"
         eagler::session_channel eagler::input_replay eagler::native_peer_transport nlohmann_json::nlohmann_json)
