@@ -48,6 +48,8 @@ public:
 	void SaveConfig();
     enum HitboxMode { HitboxesOff, HitboxesSelf, HitboxesAll };
     int m_hitboxes=HitboxesOff;
+    bool m_allStagesUnlocked=false;
+    void UnlockAllStages();
     bool m_smoothMotion=display::SmoothMotion;
     bool m_stageIntro=display::StageIntro;
     bool m_reduceFlashes=display::ReduceFlashes;

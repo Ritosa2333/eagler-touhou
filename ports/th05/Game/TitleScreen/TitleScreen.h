@@ -48,7 +48,7 @@ protected:
 	//menu vars
 	int m_mainMenuNItem;
 	int m_mainMenuCursorPosition;
-	bool m_bMainMenuItemEnabled[8];
+	bool m_bMainMenuItemEnabled[9];
 
 	int m_optionPage = 0;
 	int m_optionMenuCursorPosition;
@@ -57,7 +57,10 @@ protected:
  void DrawMenuText(const wchar_t* text, int x, int y, int align, bool active);
  std::map<std::wstring,C2DImage*> m_menuText;
 
-	int m_curMenu; // 0: title, 1: options
+	int m_curMenu; // 0: title, 1: options, 2: About
+    int m_squareEdges=0;
+    void DrawAbout();
+    void UnlockStages();
     bool m_bMenuOn;
 
 	unsigned short m_lastKeyState;

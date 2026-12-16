@@ -88,7 +88,7 @@ struct PracticeTests {
   g.m_replay.CloseStage(false);
   CTitleScreen title;title.Initialize(false,2,false);title.m_bMenuOn=true;title.m_curScrFade=100;title.m_bgFade=100;
   Check(ImmGetContext(game.m_gameWindow.m_hWnd)==NULL,"game window has no IME composition context");
-  Check(title.m_mainMenuNItem==8&&title.m_bMainMenuItemEnabled[2],"Practice Start is the third native title item");
+  Check(title.m_mainMenuNItem==9&&title.m_bMainMenuItemEnabled[2],"Practice Start is the third native title item");
   title.Draw();glFinish();Screenshot("practice-title.bmp");
 
   CScheme* flow=NULL;int flowID=0;

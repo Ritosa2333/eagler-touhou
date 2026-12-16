@@ -122,6 +122,7 @@ void CGlobalVariableAndStatistics::LoadConfig()
     if (language<0) language=GetPrivateProfileIntA("Display","Language",-1,file);
     if (language>=0 && language<4) locale::Select(language);
     m_hitboxes=practice::Config::Bound(GetPrivateProfileIntA("Display","Hitboxes",HitboxesOff,file),HitboxesOff,HitboxesAll);
+    m_allStagesUnlocked=GetPrivateProfileIntA("Progress","AllStages",0,file)!=0;
     m_smoothMotion=GetPrivateProfileIntA("Display","Smooth",display::SmoothMotion,file)!=0;
     m_reduceFlashes=GetPrivateProfileIntA("Display","ReduceFlashes",display::ReduceFlashes,file)!=0;
     m_stageIntro=GetPrivateProfileIntA("Display","StageIntro",display::StageIntro,file)!=0;
@@ -178,8 +179,16 @@ void CGlobalVariableAndStatistics::SaveConfig()
 	fclose(fp);
 }
 
+void CGlobalVariableAndStatistics::UnlockAllStages()
+{
+    m_allStagesUnlocked=true;
+    for(auto& playable:m_bExtraPlayable)playable=true;
+    WritePrivateProfileStringA("Progress","AllStages","1",TH05_SAVE("thprac-uth05.ini"));
+}
+
 bool CGlobalVariableAndStatistics::PracticeStageUnlocked(int stage) const
 {
+ if(m_allStagesUnlocked)return stage>=0 && stage<=6;
  return stage>=0 && stage<6 && m_playChara>=0 && m_playChara<4 &&
   m_playDifficulty>=0 && m_playDifficulty<4 &&
   (m_practiceUnlocked[m_playChara][m_playDifficulty] & (1<<stage))!=0;
@@ -237,7 +246,7 @@ void CGlobalVariableAndStatistics::Initialize()
 	LoadConfig();
 	LoadPracticeProgress();
 
-	memset(m_bExtraPlayable,0,sizeof(m_bExtraPlayable));
+	for(auto& playable:m_bExtraPlayable)playable=m_allStagesUnlocked;
 	for (int i=0;i<4;i++)
 		for (int j=0;j<4;j++)
 			if (m_bClear[i][j])

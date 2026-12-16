@@ -25,8 +25,13 @@ constexpr MenuPage pages[] = {
     {{Heading,Point,Hitboxes,Dream,Power,Smooth,StageIntro,Flashes,Reset,Back},10},
     {{Heading,Bgm,Effects,Reset,Back},5}
 };
-constexpr int MainStep=19;
-constexpr int mainY(int row) { return 264 + row * MainStep; }
+constexpr int MainStep=18;
+
+const char* AboutText(const char* ja,const char* en,const char* cn,const char* tw) {
+    const char* lines[]={ja,en,cn,tw};
+    return lines[locale::LanguageIndex(locale::GameLanguage())];
+}
+constexpr int mainY(int row) { return 256 + row * MainStep; }
 int optionY(const MenuPage& page, int row) {
     if (page.rows[row]==Reset) return 378;
     if (page.rows[row]==Back) return 398;
@@ -49,7 +54,8 @@ void Label(C2DImage* image,int x,int y,MenuColor color) {
 #define MAIN_MENU_HISCORE 4
 #define MAIN_MENU_MUSIC_ROOM 5
 #define MAIN_MENU_OPTION 6
-#define MAIN_MENU_QUIT 7
+#define MAIN_MENU_ABOUT 7
+#define MAIN_MENU_QUIT 8
 
 
 char mainMenuDesc[][100]={"",
@@ -79,7 +85,7 @@ char difficultyDesc[][100]={"難易度をやさしくします　     （初心者向け）　 ",
 
 CTitleScreen::CTitleScreen(void)
 {
-	m_mainMenuNItem=8;
+	m_mainMenuNItem=MAIN_MENU_QUIT+1;
 	m_pBGImage=NULL;
 	m_pMenuImgPractice=NULL;
 	m_pPracticeDescription=NULL;
@@ -262,7 +268,8 @@ int CTitleScreen::Step()
 void CTitleScreen::UpdateDemoIdle(unsigned short key)
 {
  if(!m_bMenuOn||m_bQuit)return;
- if(!key||key==12)++m_idleFrames;else m_idleFrames=0;
+ if(m_curMenu==2)m_idleFrames=0;
+ else if(!key||key==12)++m_idleFrames;else m_idleFrames=0;
  if(m_curMenu==0&&m_idleFrames>=640){m_bQuit=true;m_quitCode=key==12?TITLESCREEN_END_EXTRA_DEMO:TITLESCREEN_END_DEMO;}
 }
 void CTitleScreen::Draw()
@@ -289,6 +296,9 @@ void CTitleScreen::Draw()
 		case 1:
 			DrawOptionMenuItems();
 			break;
+        case 2:
+            DrawAbout();
+            break;
 		default:
 		    break;
 		}
@@ -331,7 +341,11 @@ void CTitleScreen::DrawMainMenuItems()
         } else if (i==MAIN_MENU_REPLAY) {
             if (m_pMenuImgReplay) Label(m_pMenuImgReplay,272,y,color);
         } else {
-            const int slot=10+i-(i>MAIN_MENU_PRACTICE)-(i>MAIN_MENU_REPLAY);
+            if(i==MAIN_MENU_ABOUT){
+                DrawMenuText(L"About",320,y,1,i==m_mainMenuCursorPosition);
+                continue;
+            }
+            const int slot=10+i-(i>MAIN_MENU_PRACTICE)-(i>MAIN_MENU_REPLAY)-(i>MAIN_MENU_ABOUT);
             Label(m_spriteArray.GetImagePtr(slot),272,y,color);
         }
     }
@@ -341,8 +355,11 @@ void CTitleScreen::DrawMainMenuItems()
             if(m_pPracticeDescription) m_pPracticeDescription->DrawColorScaled(624-m_pPracticeDescription->m_width,424,
                 m_globalPalette[27]/255.f,m_globalPalette[28]/255.f,m_globalPalette[29]/255.f);
         }
-	else if (m_mainMenuCursorPosition!=0)
-		DrawDescString(mainMenuDesc[m_mainMenuCursorPosition-(m_mainMenuCursorPosition>MAIN_MENU_PRACTICE ? 1 : 0)]);
+	else if (m_mainMenuCursorPosition==MAIN_MENU_ABOUT) {
+        const char* text=AboutText(u8"\u3053\u306e\u4f5c\u54c1\u306b\u3064\u3044\u3066","About this game",u8"\u5173\u4e8e\u672c\u4f5c",u8"\u95dc\u65bc\u672c\u4f5c");
+        locale::Print(text,624-locale::Pixels(text),424,m_globalPalette[27]/255.f,m_globalPalette[28]/255.f,m_globalPalette[29]/255.f,1);
+    } else if (m_mainMenuCursorPosition!=0)
+        DrawDescString(mainMenuDesc[m_mainMenuCursorPosition-(m_mainMenuCursorPosition>MAIN_MENU_PRACTICE)-(m_mainMenuCursorPosition>MAIN_MENU_ABOUT)]);
 	else
 		DrawDescString(startGameDesc[CGame::GVar().m_initDifficulty]);
 }
@@ -401,6 +418,53 @@ void CTitleScreen::DrawMainMenuCursor()
     const int y=mainY(m_mainMenuCursorPosition);
     m_spriteArray.GetImagePtr(35)->Draw(practice?224.f:256.f,float(y));
     m_spriteArray.GetImagePtr(36)->Draw(practice?384.f:352.f,float(y));
+}
+
+void CTitleScreen::UnlockStages()
+{
+    CGame::GVar().UnlockAllStages();
+    m_bMainMenuItemEnabled[MAIN_MENU_EXTRA_START]=true;
+    CGame::s_pCurGame->m_soundEffect.PlaySound(7);
+}
+
+void CTitleScreen::DrawAbout()
+{
+    const auto print=[](const std::string& text,int x,int y,MenuColor ink){
+        locale::Print(text,x+1,y+1,0,0,0);
+        locale::Print(text,x,y,ink.r,ink.g,ink.b);
+    };
+    const auto centered=[&](const std::string& text,int y,MenuColor ink){
+        print(text,320-locale::Pixels(text)/2,y,ink);
+    };
+    const auto credit=[&](const char* role,const char* name,int y){
+        print(role,304-locale::Pixels(role),y,normal);
+        print(name,336,y,{1.f,.96f,1.f});
+    };
+    CCommonFunctionGraphic::DrawRectangle(0,40,639,439,.08f,.025f,.14f,.26f);
+    CCommonFunctionGraphic::DrawRectangle(125,232,514,432,.08f,.025f,.14f,.88f);
+    CCommonFunctionGraphic::DrawRectangle(152,255,269,255,.8f,.48f,.78f);
+    CCommonFunctionGraphic::DrawRectangle(370,255,487,255,.8f,.48f,.78f);
+    centered("ABOUT",248,selected);
+    credit(AboutText(u8"\u539f\u4f5c","Original game",u8"\u539f\u4f5c",u8"\u539f\u4f5c"),"ZUN / ZUN Soft",278);
+    credit(AboutText(u8"\u9006\u30b3\u30f3\u30d1\u30a4\u30eb\u30fb\u79fb\u690d","Decompilation & port",u8"\u53cd\u7f16\u8bd1\u4e0e\u79fb\u690d",u8"\u53cd\u7de8\u8b6f\u8207\u79fb\u690d"),"ReC98 / uth05win",302);
+    credit(AboutText(u8"\u539f\u4f5c\u3068\u306e\u52d5\u4f5c\u691c\u8a3c","PC-98 verification",u8"\u539f\u7248\u884c\u4e3a\u6821\u9a8c",u8"\u539f\u7248\u884c\u70ba\u6821\u9a57"),"Goan114",326);
+    credit(AboutText(u8"\u6a5f\u80fd\u62e1\u5f35","Enhancements",u8"\u529f\u80fd\u589e\u5f3a",u8"\u529f\u80fd\u589e\u5f37"),"IxinorTyan",350);
+    if(CGame::GVar().m_allStagesUnlocked){
+        centered(AboutText(u8"\u5168\u30b9\u30c6\u30fc\u30b8\u89e3\u653e","All stages unlocked",u8"\u5168\u90e8\u5173\u5361\u5df2\u89e3\u9501",u8"\u5168\u90e8\u95dc\u5361\u5df2\u89e3\u9396"),378,selected);
+    }else if(m_squareEdges){
+        // Trace a square from its lower left corner, then confirm in the centre.
+        const auto edge=[](int x,int y,int right,int bottom){
+            CCommonFunctionGraphic::DrawRectangle(x,y,right,bottom,1.f,.91f,.43f);
+        };
+        edge(311,376,312,393);
+        if(m_squareEdges>=2)edge(311,376,328,377);
+        if(m_squareEdges>=3)edge(327,376,328,393);
+        if(m_squareEdges==4){
+            edge(311,392,328,393);
+            edge(318,383,321,386);
+        }
+    }
+    centered(AboutText(u8"\u623b\u308b","Back",u8"\u8fd4\u56de",u8"\u8fd4\u56de"),406,normal);
 }
 
 void CTitleScreen::DrawOptionMenuItems()
@@ -566,6 +630,10 @@ void CTitleScreen::ConfirmMain()
         m_optionPage=General;
         m_optionMenuCursorPosition=0;
         return;
+    case MAIN_MENU_ABOUT:
+        m_curMenu=2;
+        m_squareEdges=0;
+        return;
     case MAIN_MENU_QUIT: m_quitCode=TITLESCREEN_END_QUIT_GAME;break;
     case MAIN_MENU_REPLAY: m_quitCode=TITLESCREEN_END_CHOOSE_REPLAY;break;
     case MAIN_MENU_HISCORE: m_quitCode=TITLESCREEN_END_VIEW_HIGHSCORE;break;
@@ -576,7 +644,17 @@ void CTitleScreen::ConfirmMain()
 bool CTitleScreen::MenuClick(int x,int y)
 {
     if (!m_bMenuOn || m_bQuit || practice::AdvancedOpen()) return false;
-    if (!m_curMenu) {
+    if (m_curMenu==2) {
+        if((x>=248 && x<392 && y>=236 && y<272) || (m_squareEdges && x>=294 && x<346 && y>=366 && y<398)){
+            if(!CGame::GVar().m_allStagesUnlocked){
+                if(m_squareEdges==4)UnlockStages();
+                else ++m_squareEdges;
+            }
+        }else if(x>=240 && x<400 && y>=398 && y<434){
+            m_curMenu=0;
+            CGame::s_pCurGame->m_soundEffect.PlaySound(1);
+        }
+    } else if (!m_curMenu) {
         if (x<232 || x>=408 || y<mainY(0)-1 || y>=mainY(m_mainMenuNItem)-1) return false;
         const int row=(y-mainY(0)+1)/MainStep;
         if (!m_bMainMenuItemEnabled[row]) return true;
@@ -606,6 +684,27 @@ void CTitleScreen::ParseMenuKey(unsigned short key)
     m_lastKeyState=key;
     if (!m_bMenuOn || m_bQuit) return;
     const bool confirm=Input::ZPressed(key,last)||Input::EnterPressed(key,last);
+    if(m_curMenu==2){
+        const bool cancel=Input::ESCPressed(key,last) || Input::XPressed(key,last);
+        if(!cancel && !CGame::GVar().m_allStagesUnlocked){
+            const unsigned short arrows=(key & ~last) & 15;
+            if(arrows){
+                constexpr unsigned short clockwise[]={1,8,2,4}; // Up, Right, Down, Left
+                if(m_squareEdges<4 && arrows==clockwise[m_squareEdges])++m_squareEdges;
+                else m_squareEdges=int(arrows==clockwise[0]);
+                return;
+            }
+            if(confirm && m_squareEdges==4){
+                UnlockStages();
+                return;
+            }
+        }
+        if(confirm || cancel){
+            m_curMenu=0;
+            CGame::s_pCurGame->m_soundEffect.PlaySound(1);
+        }
+        return;
+    }
     const int step=int(Input::DownPressed(key,last))-int(Input::UpPressed(key,last));
     if (step) {
         if (m_curMenu) ChangeValue(&m_optionMenuCursorPosition,step,0,pages[m_optionPage].count-1);
