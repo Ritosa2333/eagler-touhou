@@ -175,3 +175,13 @@ test('TH128 freeze motivation is the same original multiplier for all players an
   assert.throws(()=>readTh128RoomOptions(options({player:0},{netplayFreezeMotivationMultiplier:2.5}),identity),/motivation/i);
   assert.throws(()=>readTh128RoomOptions(options({player:0},{netplayFreezeMotivationArea:2.5}),build),/motivation/i);
 });
+
+test('co-op preserves the Launcher restart capability for the native peer',()=>{
+  const build={...identity,gameplay:'same-stage-coop'};
+  const config=options();
+  assert.equal(readTh128RoomOptions(config,build).restartVote,false);
+  config.netplayUrl+='&restartVote=1';
+  const room=readTh128RoomOptions(config,build);
+  assert.equal(room.restartVote,true);
+  assert.equal(new URL(room.relayUrl).searchParams.get('restartVote'),'1');
+});

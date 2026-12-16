@@ -4134,6 +4134,15 @@ for (const game of ['th06','th03','th09']) for (const mobileDevice of [false,tru
  f.native[api.multiplayerConfigForProduct(product).peerTransportGlobal]={peers:new Map(),relay:{readyState:1}};
  await React.act(async()=>f.native.emit('first-frame'));
  await until(()=>session.getSnapshot().roomLaunchStage===null,'player first frame and gameplay path settled');
+ if(game==='th06'&&!mobileDevice&&nativeFullscreen){
+  const vote={id:'b5fb122b-6d20-4e6f-a43a-62d381ee52b5',status:'voting',accepted:[1],remainingMs:20_000};
+  await React.act(async()=>f.native.emit('runtime-info',{replayResult:{reason:'team-over',recording:true,saved:false}}));
+  await React.act(async()=>socket.message({type:'state',room:{...room,restartAvailable:true,restartVote:vote}}));
+  assert.ok(node('[data-room-replay-result]'));
+  assert.ok(node('.room-restart-vote-actions button'));
+  await React.act(async()=>socket.message({type:'state',room:{...room,restartAvailable:true}}));
+  await React.act(async()=>f.native.emit('runtime-info',{replayResult:null}));
+ }
  if(mobileDevice){
   const before=f.outbound.findLast(message=>message.command==='touch-controls')?.escapeSerial??0;
   await React.act(async()=>node('#touchEscape').dispatchEvent(new env.window.PointerEvent('pointerdown',{bubbles:true,cancelable:true,pointerType:'touch',pointerId:7})));

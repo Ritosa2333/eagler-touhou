@@ -3,7 +3,7 @@ const pauseRows=['resume','end','save','manual','restart'];
 const terminalRows=['end','save','manual','restart']; // no single-player Continue / 再挑战
 const accept=new Set(['KeyZ','Enter','KeyC','ControlLeft']);
 const menuKeys=new Set([...accept,'Escape','KeyX','KeyR','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight']);
-export function createCoopPauseMenu(request,sound=()=>{}){
+export function createCoopPauseMenu(request,sound=()=>{},requestRoomRestart=()=>false){
   const held=new Set(),captured=new Set();
   let phase=null,epoch=null,menu=null,requested=false,shortcut=false;
   const focus=(selection,confirm=false,yes=false,help=null)=>{
@@ -29,7 +29,13 @@ export function createCoopPauseMenu(request,sound=()=>{}){
     if(!menu&&!special&&!captured.has(code))return false;
     captured.add(code);
     if(!edge||requested)return true;
-    if(!menu){if(phase==='running'&&special){shortcut=code==='KeyR';send('pause');}return true;}
+    if(!menu){
+      if(phase==='running'&&special){
+        if(code==='KeyR'&&requestRoomRestart())return true;
+        shortcut=code==='KeyR';send('pause');
+      }
+      return true;
+    }
     const terminal=phase==='game-over',cancel=code==='KeyX'||code==='Escape';
     const delta=code==='ArrowUp'?-1:code==='ArrowDown'?1:0;
     if(menu.help){
@@ -47,9 +53,13 @@ export function createCoopPauseMenu(request,sound=()=>{}){
       else if(code==='KeyX'){sound(9);focus(menu.selection,menu.yes,false);}
       else if(accept.has(code)){sound(menu.yes?7:9);if(menu.yes)send(menu.selection);else focus(menu.selection);}
     }else if(cancel){if(!terminal){sound(7);send('resume');}}
-    else if(!terminal&&code==='KeyR'){sound(7);focus('restart',true);}
+    else if(code==='KeyR'){
+      if(requestRoomRestart())return true;
+      if(!terminal){sound(7);focus('restart',true);}
+    }
     else if(delta){const rows=terminal?terminalRows:pauseRows;focus(rows[(rows.indexOf(menu.selection)+rows.length+delta)%rows.length]);sound(10);}
     else if(accept.has(code)){
+      if(menu.selection==='restart'&&requestRoomRestart())return true;
       sound(7);
       if(menu.selection==='manual')focus('manual',false,false,Object.freeze({topic:0,page:false}));
       else if(terminal)send('terminal-'+menu.selection);

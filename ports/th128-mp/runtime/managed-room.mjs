@@ -64,7 +64,8 @@ export function readTh128RoomOptions(options,identity){
   const transport=Object.freeze({netplayIceServers:structuredClone(ice),netplaySpectatorCount:count,
     netplayAllowWebsocketFallback:options.netplayAllowWebsocketFallback===true,netplayPreferTurn:options.netplayPreferTurn===true,
     ...(choice===undefined?{}:{netplayRouteChoice:choice})});
-  return Object.freeze({role:spectator?'spectator':'player',seat,spectatorId,room,run,relayUrl:endpoint.href,rules,transport});
+  const restartVote=cooperative&&one('restartVote',true)==='1';
+  return Object.freeze({restartVote,role:spectator?'spectator':'player',seat,spectatorId,room,run,relayUrl:endpoint.href,rules,transport});
 }
 
 // Keep this bridge separate from the normal page. Neither configuring nor
