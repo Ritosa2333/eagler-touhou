@@ -12,6 +12,8 @@ on:
       - 'common/platform/**'
       - 'common/transport/**'
       - 'common/third_party/sdl3/**'
+      - 'common/third_party/thprac'
+      - 'tools/cpp-hooks/**'
       - 'common/tests/**'
       - 'common/third_party/libdatachannel/**'
       - 'launcher/lib/native-runtime-release.mjs'
@@ -174,11 +176,22 @@ jobs:
             common
             launcher/lib
             tools/ports/check-native-entry.mjs
+            tools/cpp-hooks
             ports/th08/desktop
             ports/th10/tests
             ports/th14/tests/native
             ports/${{ matrix.port }}
             ports/th17/tests/native
+      - name: Prepare host compiler and pinned practice sources
+        if: matrix.port != 'th09' && (!endsWith(matrix.port, '-mp') || matrix.port == 'th08-mp')
+        run: |
+          git -c safe.directory="$GITHUB_WORKSPACE" submodule update --init --depth 1 -- common/third_party/thprac
+          apt-get install -y --no-install-recommends clang-19 llvm-19-dev libclang-19-dev libclang-cpp19-dev
+          cmake -S tools/cpp-hooks -B "$RUNNER_TEMP/cpp-hooks" -G Ninja \
+            -DCMAKE_CXX_COMPILER=clang++-19 -DCPP_HOOKS_SDK=/usr/lib/llvm-19
+          cmake --build "$RUNNER_TEMP/cpp-hooks" --target cpp-hooks --parallel 2
+          echo "$RUNNER_TEMP/cpp-hooks" >> "$GITHUB_PATH"
+          echo "CLANG_RESOURCE_DIR=$(clang-19 -print-resource-dir)" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v7
         if: endsWith(matrix.port, '-mp')
         with:
@@ -237,7 +250,8 @@ jobs:
           case "$PORT" in
             th08*) set -- "-DCMAKE_PREFIX_PATH=$RUNNER_TEMP/rtmidi-sdk" "$@" ;;
           esac
-          cmake --preset ${{ matrix.preset }} -DCMAKE_CROSSCOMPILING_EMULATOR=${{ matrix.emulator }} "$@"
+          cmake --preset ${{ matrix.preset }} -DCMAKE_CROSSCOMPILING_EMULATOR=${{ matrix.emulator }} \
+            -DCMAKE_CXX_COMPILER_TARGET="$triplet" "$@"
           cmake --build --preset ${{ matrix.preset }} --parallel 2
           build="../../artifacts/native/$PORT/${{ matrix.preset }}"
           case "$PORT" in

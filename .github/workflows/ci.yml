@@ -171,6 +171,9 @@ jobs:
           ports/th05
           ports/th05-mp
           ports/th06
+          common/third_party/thprac
+    - name: Check out pinned practice manifests
+      run: git submodule update --init --depth 1 -- common/third_party/thprac
     - uses: actions/setup-node@v7
       with:
         node-version: 24
