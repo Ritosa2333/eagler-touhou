@@ -129,7 +129,7 @@ void main() {
   test('Desktop touch follows the device default until explicitly set', () {
     for (final id in ['th08', 'th09', 'th10', 'th11', 'th12', 'th15']) {
       final title = game(id);
-      expect(title.settings.runtime(false)!.flags, contains('desktopTouch'));
+      expect(title.settings.runtime(false)!.supportsDesktopTouch, isTrue);
       for (final detected in [true, false]) {
         for (final manual in [null, true, false]) {
           final settings = GamePreferences.resolve(
@@ -169,8 +169,8 @@ void main() {
 
   test('Desktop touch uses the packaged runtime capability', () {
     expect(
-      game('th10').settings.runtime(true)!.flags,
-      contains('desktopTouch'),
+      game('th10').settings.runtime(true)!.supportsDesktopTouch,
+      isTrue,
     );
     expect(
       arguments('th10', multiplayer: true),
