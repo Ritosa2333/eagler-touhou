@@ -42,16 +42,28 @@ bool ConsumeLife(int life){return !Enabled(InfiniteLives)||(options.noContinue&&
 bool TakeFastRetryRequest(){const bool value=retryRequest;retryRequest=false;return value;}
 bool TakeQuickIntro(){const bool value=quickIntro;quickIntro=false;return value;}
 void SetQuickIntro(){quickIntro=true;}
+void LoadDisplayOptions(){
+ auto& display=Options();
+ display.numericDream=GetPrivateProfileIntA("Advanced","numericDream",0,settingsFile)!=0;
+ display.numericPower=GetPrivateProfileIntA("Advanced","numericPower",0,settingsFile)!=0;
+ display.showHitbox=GetPrivateProfileIntA("Advanced","showHitbox",0,settingsFile)!=0;
+ display.alwaysHitbox=GetPrivateProfileIntA("Advanced","alwaysHitbox",0,settingsFile)!=0;
+}
+void SaveDisplayOptions(){
+ const auto& display=Options();
+ WritePrivateProfileStringA("Advanced","numericDream",display.numericDream?"1":"0",settingsFile);
+ WritePrivateProfileStringA("Advanced","numericPower",display.numericPower?"1":"0",settingsFile);
+ WritePrivateProfileStringA("Advanced","showHitbox",display.showHitbox?"1":"0",settingsFile);
+ WritePrivateProfileStringA("Advanced","alwaysHitbox",display.alwaysHitbox?"1":"0",settingsFile);
+}
 void LoadAdvancedOptions(){
- options=AdvancedOptions();options.phaseTimeoutAsTime=GetPrivateProfileIntA("Advanced","phaseTimeoutAsTime",0,settingsFile)!=0;options.fps=Config::Bound(GetPrivateProfileIntA("Advanced","FPS",56,settingsFile),1,6000);
+ options=AdvancedOptions();LoadDisplayOptions();options.phaseTimeoutAsTime=GetPrivateProfileIntA("Advanced","phaseTimeoutAsTime",0,settingsFile)!=0;options.fps=Config::Bound(GetPrivateProfileIntA("Advanced","FPS",56,settingsFile),1,6000);
  options.eosdBar=GetPrivateProfileIntA("Advanced","eosdBar",0,settingsFile)!=0;
  options.phaseStars=GetPrivateProfileIntA("Advanced","phaseStars",0,settingsFile)!=0;
  options.ringBar=GetPrivateProfileIntA("Advanced","ringBar",0,settingsFile)!=0;
  options.hpPhaseMarkers=GetPrivateProfileIntA("Advanced","hpPhaseMarkers",0,settingsFile)!=0;
  options.phaseTimeoutAsFrames=GetPrivateProfileIntA("Advanced","phaseTimeoutAsFrames",0,settingsFile)!=0;
  options.phaseTimeout=GetPrivateProfileIntA("Advanced","phaseTimeout",0,settingsFile)!=0;
- options.numericDream=GetPrivateProfileIntA("Advanced","numericDream",0,settingsFile)!=0;
- options.numericPower=GetPrivateProfileIntA("Advanced","numericPower",0,settingsFile)!=0;
  options.freeFPS=GetPrivateProfileIntA("Advanced","freeFPS",0,settingsFile)!=0;
  options.noContinue=GetPrivateProfileIntA("Advanced","noContinue",0,settingsFile)!=0;
  options.disableX=GetPrivateProfileIntA("Advanced","disableX",0,settingsFile)!=0;
@@ -61,20 +73,19 @@ void LoadAdvancedOptions(){
  options.showKeys=GetPrivateProfileIntA("Advanced","showKeys",0,settingsFile)!=0;
  options.lockTimer=GetPrivateProfileIntA("Advanced","lockTimer",0,settingsFile)!=0;
  options.fastRetry=GetPrivateProfileIntA("Advanced","fastRetry",0,settingsFile)!=0;
- options.showHitbox=GetPrivateProfileIntA("Advanced","showHitbox",0,settingsFile)!=0;options.alwaysHitbox=GetPrivateProfileIntA("Advanced","alwaysHitbox",0,settingsFile)!=0;fpsDraft=options.fps;
+ fpsDraft=options.fps;
  if(options.ringBar){options.eosdBar=false;options.hpPhaseMarkers=false;options.phaseStars=false;options.phaseTimeout=true;}
  else if(options.eosdBar){options.hpPhaseMarkers=false;options.phaseTimeout=true;}
  else options.phaseStars=false;
 }
 void SaveAdvancedOptions(){
+ SaveDisplayOptions();
  if(options.ringBar){options.eosdBar=false;options.hpPhaseMarkers=false;options.phaseStars=false;options.phaseTimeout=true;}
  else if(options.eosdBar){options.hpPhaseMarkers=false;options.phaseTimeout=true;}
  else options.phaseStars=false;
  WritePrivateProfileStringA("Advanced","eosdBar",options.eosdBar?"1":"0",settingsFile);
  WritePrivateProfileStringA("Advanced","phaseStars",options.phaseStars?"1":"0",settingsFile);
  WritePrivateProfileStringA("Advanced","ringBar",options.ringBar?"1":"0",settingsFile);
- WritePrivateProfileStringA("Advanced","numericDream",options.numericDream?"1":"0",settingsFile);
- WritePrivateProfileStringA("Advanced","numericPower",options.numericPower?"1":"0",settingsFile);
  WritePrivateProfileStringA("Advanced","phaseTimeoutAsTime",options.phaseTimeoutAsTime?"1":"0",settingsFile);
  WritePrivateProfileStringA("Advanced","phaseTimeoutAsFrames",options.phaseTimeoutAsFrames?"1":"0",settingsFile);
  WritePrivateProfileStringA("Advanced","phaseTimeout",options.phaseTimeout?"1":"0",settingsFile);
@@ -89,8 +100,6 @@ void SaveAdvancedOptions(){
  WritePrivateProfileStringA("Advanced","showKeys",options.showKeys?"1":"0",settingsFile);
  WritePrivateProfileStringA("Advanced","lockTimer",options.lockTimer?"1":"0",settingsFile);
  WritePrivateProfileStringA("Advanced","fastRetry",options.fastRetry?"1":"0",settingsFile);
- WritePrivateProfileStringA("Advanced","showHitbox",options.showHitbox?"1":"0",settingsFile);
- WritePrivateProfileStringA("Advanced","alwaysHitbox",options.alwaysHitbox?"1":"0",settingsFile);
 }
 void AdvancedKeyEvent(UINT message,WPARAM key,LPARAM data){
  if(original::DemoActive()||!Available())return;

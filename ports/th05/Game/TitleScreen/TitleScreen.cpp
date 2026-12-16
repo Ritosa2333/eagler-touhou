@@ -1,6 +1,8 @@
 #include <windows.h>
 #include ".\titlescreen.h"
 #include "../Game.h"
+#include "../Practice/Practice.h"
+#include "../../portable/Localization.hpp"
 #include "../MusicRoom/MusicRoom.h"
 #include "../../gameLib/PMDPlayer/PMDPlayer.h"
 #include "../../gameLib/CommonFunction/CommonFunctionMusicSE.h"
@@ -10,9 +12,32 @@
 
 namespace th5w{
 
-#define MENU_ITEM_COLOR_NORMAL 8
-#define MENU_ITEM_COLOR_HIGHLIGHTED 14
-#define MENU_ITEM_COLOR_DISABLED 2
+namespace {
+enum Page { General, Display, Sound, PageCount };
+enum Item { Heading, Rank, Lives, Bombs, Speed, Point, Dream, Power, Bgm, Effects, Reset, Back };
+struct MenuPage {
+    Item rows[7];
+    int count;
+};
+constexpr MenuPage pages[] = {
+    {{Heading,Rank,Lives,Bombs,Speed,Reset,Back},7},
+    {{Heading,Point,Dream,Power,Reset,Back},6},
+    {{Heading,Bgm,Effects,Reset,Back},5}
+};
+constexpr int MainStep=19;
+constexpr int mainY(int row) { return 264 + row * MainStep; }
+int optionY(const MenuPage& page, int row) {
+    if (page.rows[row]==Reset) return 378;
+    if (page.rows[row]==Back) return 398;
+    return 266 + row * 21;
+}
+struct MenuColor { float r,g,b; };
+constexpr MenuColor selected{1.f,1.f,.62f}, normal{1.f,.81f,.98f}, locked{.56f,.50f,.67f};
+void Label(C2DImage* image,int x,int y,MenuColor color) {
+    image->DrawColorScaled(float(x+1),float(y+1),0,0,0);
+    image->DrawColorScaled(float(x),float(y),color.r,color.g,color.b);
+}
+}
 
 #define MAIN_MENU_START 0
 #define MAIN_MENU_EXTRA_START 1
@@ -52,7 +77,6 @@ char difficultyDesc[][100]={"難易度をやさしくします　     （初心者向け）　 ",
 CTitleScreen::CTitleScreen(void)
 {
 	m_mainMenuNItem=8;
-	m_optionMenuNItem=8;
 	m_pBGImage=NULL;
 	m_pMenuImgPractice=NULL;
 	m_pPracticeDescription=NULL;
@@ -62,6 +86,7 @@ CTitleScreen::CTitleScreen(void)
 
 CTitleScreen::~CTitleScreen(void)
 {
+    for (auto& entry:m_menuText) entry.second->Destroy();
 	if(m_pPracticeDescription) m_pPracticeDescription->Destroy();
  for(auto* image:m_pSpeedDescription)if(image)image->Destroy();
 	if (m_pBGImage!=NULL)
@@ -149,8 +174,7 @@ void CTitleScreen::Initialize(bool bRollTama,int cursorInitialPos, bool bSwitchM
 			m_bMainMenuItemEnabled[1]=true;
 
 	m_optionMenuCursorPosition=0;
-	for (int i=0;i<m_optionMenuNItem;i++)
-		m_bOptionMenuItemEnabled[i]=true;
+	m_optionPage=General;
 
 	unsigned char pc[]={64,64,64};
 	CCommonFunctionGraphic::LoadBinaryImageFile(&m_pMenuImgPractice,pc,"practice.bmp");
@@ -260,7 +284,6 @@ void CTitleScreen::Draw()
 			break;
 		case 1:
 			DrawOptionMenuItems();
-			DrawOptionMenuCursor();
 			break;
 		default:
 		    break;
@@ -296,36 +319,18 @@ void CTitleScreen::DrawMainMenuItems()
 {
 	for (int i=0;i<m_mainMenuNItem;i++)
 	{
-		float menuItemColor[3];
-		int itemColorIdx;
-		if (i==m_mainMenuCursorPosition)
-			itemColorIdx=MENU_ITEM_COLOR_HIGHLIGHTED;
-		else
-			itemColorIdx=MENU_ITEM_COLOR_NORMAL;
-		if (m_bMainMenuItemEnabled[i]==false)
-			itemColorIdx=MENU_ITEM_COLOR_DISABLED;
-		menuItemColor[0]=m_globalPalette[itemColorIdx*3]/255.0f;
-		menuItemColor[1]=m_globalPalette[itemColorIdx*3+1]/255.0f;
-		menuItemColor[2]=m_globalPalette[itemColorIdx*3+2]/255.0f;
-		if (i==MAIN_MENU_PRACTICE)
-		{
-			// Reuse the menu's Practice bitmap and its original Start sprite.
-            if (m_pMenuImgPractice) m_pMenuImgPractice->DrawColorScaled(244.f,float(270+i*18),menuItemColor[0],menuItemColor[1],menuItemColor[2]);
-            m_spriteArray.GetImagePtr(10)->DrawColorScaled(313.f,float(270+i*18),menuItemColor[0],menuItemColor[1],menuItemColor[2]);
-		}
-		else if (i==MAIN_MENU_REPLAY)
-		{
-			if (m_pMenuImgReplay!=NULL)
-				m_pMenuImgReplay->DrawColorScaled((float)272,(float)270+i*18,menuItemColor[0],menuItemColor[1],menuItemColor[2]);
-		}
-		else
-		{
-			int idx=10+i-(i>MAIN_MENU_PRACTICE ? 1 : 0);
-			if (i>MAIN_MENU_REPLAY)
-				idx--;
-			m_spriteArray.GetImagePtr(idx)->DrawColorScaled((float)272,(float)270+i*18,menuItemColor[0],menuItemColor[1],menuItemColor[2]);
-		}
-	}
+        const MenuColor color=!m_bMainMenuItemEnabled[i]?locked:i==m_mainMenuCursorPosition?selected:normal;
+        const int y=mainY(i);
+        if (i==MAIN_MENU_PRACTICE) {
+            if (m_pMenuImgPractice) Label(m_pMenuImgPractice,244,y,color);
+            Label(m_spriteArray.GetImagePtr(10),313,y,color);
+        } else if (i==MAIN_MENU_REPLAY) {
+            if (m_pMenuImgReplay) Label(m_pMenuImgReplay,272,y,color);
+        } else {
+            const int slot=10+i-(i>MAIN_MENU_PRACTICE)-(i>MAIN_MENU_REPLAY);
+            Label(m_spriteArray.GetImagePtr(slot),272,y,color);
+        }
+    }
 
 	if (m_mainMenuCursorPosition==MAIN_MENU_PRACTICE)
 		{
@@ -338,11 +343,11 @@ void CTitleScreen::DrawMainMenuItems()
 		DrawDescString(startGameDesc[CGame::GVar().m_initDifficulty]);
 }
 
-// Fixed Chinese hints use Unicode, independent of the mod's legacy font encoding.
-static C2DImage* CreateChineseDescription(const wchar_t* text)
+// Render Unicode labels independently of the mod file encoding.
+static C2DImage* CreateDescription(const wchar_t* text, bool translate=true)
 {
 #ifdef __EMSCRIPTEN__
- return web::WideText(text);
+ return web::WideText(text,translate);
 #else
  const int length=int(wcslen(text)),width=length*16;
  HDC dc=CreateCompatibleDC(NULL);if(!dc)return NULL;
@@ -372,9 +377,9 @@ void CTitleScreen::CreatePracticeDescription()
 {
  if(m_pPracticeDescription)m_pPracticeDescription->Destroy();
  for(auto* image:m_pSpeedDescription)if(image)image->Destroy();
- m_pPracticeDescription=CreateChineseDescription(L"\u5f00\u59cb\u5355\u5173\u7ec3\u4e60");
- m_pSpeedDescription[0]=CreateChineseDescription(L"\u6162\u901f\u6a21\u5f0f\uff1a\u5f39\u91cf\u8f83\u591a\u65f6\u81ea\u52a8\u51cf\u901f\u3002");
- m_pSpeedDescription[1]=CreateChineseDescription(L"\u6807\u51c6\u6a21\u5f0f\uff1a\u4e0d\u989d\u5916\u8fdb\u884c\u5f39\u91cf\u51cf\u901f\u3002");
+ m_pPracticeDescription=CreateDescription(L"\u5f00\u59cb\u5355\u5173\u7ec3\u4e60");
+ m_pSpeedDescription[0]=CreateDescription(L"\u6162\u901f\u6a21\u5f0f\uff1a\u5f39\u91cf\u8f83\u591a\u65f6\u81ea\u52a8\u51cf\u901f\u3002");
+ m_pSpeedDescription[1]=CreateDescription(L"\u6807\u51c6\u6a21\u5f0f\uff1a\u4e0d\u989d\u5916\u8fdb\u884c\u5f39\u91cf\u51cf\u901f\u3002");
 }
 void CTitleScreen::DrawDescString(char *descStr)
 {
@@ -384,101 +389,110 @@ void CTitleScreen::DrawDescString(char *descStr)
 						  m_globalPalette[9*3]/255.0f,m_globalPalette[9*3+1]/255.0f,m_globalPalette[9*3+2]/255.0f);
 }
 
-void CTitleScreen::DrawOptionMenuItems()
+void CTitleScreen::DrawMenuText(const wchar_t* text,int x,int y,int align,bool active)
 {
-	for (int i=0;i<m_optionMenuNItem;i++)
-	{
-		float menuItemColor[3];
-		int itemColorIdx;
-		if (i==m_optionMenuCursorPosition)
-			itemColorIdx=MENU_ITEM_COLOR_HIGHLIGHTED;
-		else
-			itemColorIdx=MENU_ITEM_COLOR_NORMAL;
-		if (m_bOptionMenuItemEnabled[i]==false)
-			itemColorIdx=MENU_ITEM_COLOR_DISABLED;
-		menuItemColor[0]=m_globalPalette[itemColorIdx*3]/255.0f;
-		menuItemColor[1]=m_globalPalette[itemColorIdx*3+1]/255.0f;
-		menuItemColor[2]=m_globalPalette[itemColorIdx*3+2]/255.0f;
-		switch(i)
-		{
-		case 0:
-			m_spriteArray.GetImagePtr(16)->DrawColorScaled((float)224,(float)250+40,menuItemColor[0],menuItemColor[1],menuItemColor[2]);
-			{
-			int dif=CGame::GVar().m_initDifficulty;
-			m_spriteArray.GetImagePtr(21+dif)->DrawColorScaled((float)320,(float)250+40,menuItemColor[0],menuItemColor[1],menuItemColor[2]);
-			}
-			break;
-		case 1:
-			m_spriteArray.GetImagePtr(17)->DrawColorScaled((float)224,(float)266+40,menuItemColor[0],menuItemColor[1],menuItemColor[2]);
-			{
-			int life=CGame::GVar().m_nInitLife;
-			m_spriteArray.GetImagePtr(life)->DrawColorScaled((float)320,(float)266+40,menuItemColor[0],menuItemColor[1],menuItemColor[2]);
-			}
-			break;
-		case 2:
-			m_spriteArray.GetImagePtr(18)->DrawColorScaled((float)224,(float)282+40,menuItemColor[0],menuItemColor[1],menuItemColor[2]);
-			{
-			int bomb=CGame::GVar().m_nInitBomb;
-			m_spriteArray.GetImagePtr(bomb)->DrawColorScaled((float)320,(float)282+40,menuItemColor[0],menuItemColor[1],menuItemColor[2]);
-			}
-		    break;
-		case 3:
-			m_spriteArray.GetImagePtr(19)->DrawColorScaled((float)224,(float)298+40,menuItemColor[0],menuItemColor[1],menuItemColor[2]);
-			m_spriteArray.GetImagePtr(26)->DrawColorScaled((float)320,(float)298+40,menuItemColor[0],menuItemColor[1],menuItemColor[2]);
-		    break;
-		case 4:
-			m_spriteArray.GetImagePtr(20)->DrawColorScaled((float)224,(float)314+40,menuItemColor[0],menuItemColor[1],menuItemColor[2]);
-			m_spriteArray.GetImagePtr(30)->DrawColorScaled((float)320,(float)314+40,menuItemColor[0],menuItemColor[1],menuItemColor[2]);
-			break;
-		case 5:
-			m_spriteArray.GetImagePtr(CGame::GVar().m_turboMode?32:33)->DrawColorScaled((float)272,(float)330+40,menuItemColor[0],menuItemColor[1],menuItemColor[2]);
-			break;
-		case 6:
-			m_spriteArray.GetImagePtr(31)->DrawColorScaled((float)272,(float)346+40,menuItemColor[0],menuItemColor[1],menuItemColor[2]);
-		    break;
-		case 7:
-			m_spriteArray.GetImagePtr(15)->DrawColorScaled((float)272,(float)366+40,menuItemColor[0],menuItemColor[1],menuItemColor[2]);
-		    break;
-		default:
-		    break;
-		}
-	}
-
- // Do not use menudesc.txt's obsolete SlowMode-not-implemented hint or legacy encoding.
- if(m_optionMenuCursorPosition==5){
-  C2DImage* hint=m_pSpeedDescription[CGame::GVar().m_turboMode?1:0];
-  if(hint)hint->DrawColorScaled(float(624-hint->m_width),424,
-   m_globalPalette[27]/255.f,m_globalPalette[28]/255.f,m_globalPalette[29]/255.f);
- }
- else if(m_optionMenuCursorPosition!=0)
-  DrawDescString(optionMenuDesc[m_optionMenuCursorPosition]);
-	else
-		DrawDescString(difficultyDesc[CGame::GVar().m_initDifficulty]);
+    auto& image=m_menuText[text];
+    if (!image) image=CreateDescription(text,false);
+    Label(image,x-image->m_width*align/2,y,active?selected:normal);
 }
 
 void CTitleScreen::DrawMainMenuCursor()
 {
-	m_spriteArray.GetImagePtr(35)->Draw((float)(m_mainMenuCursorPosition==MAIN_MENU_PRACTICE?232:256),(float)270+m_mainMenuCursorPosition*18);
-	m_spriteArray.GetImagePtr(36)->Draw((float)(m_mainMenuCursorPosition==MAIN_MENU_PRACTICE?392:352),(float)270+m_mainMenuCursorPosition*18);
+    const bool practice=m_mainMenuCursorPosition==MAIN_MENU_PRACTICE;
+    const int y=mainY(m_mainMenuCursorPosition);
+    m_spriteArray.GetImagePtr(35)->Draw(practice?224.f:256.f,float(y));
+    m_spriteArray.GetImagePtr(36)->Draw(practice?384.f:352.f,float(y));
 }
 
-void CTitleScreen::DrawOptionMenuCursor()
+void CTitleScreen::DrawOptionMenuItems()
 {
-	int drawX=224;
-	if (m_optionMenuCursorPosition>=5)
-		drawX=256;
+    const auto& g=CGame::GVar();
+    const auto& o=practice::Options();
+    const auto& page=pages[m_optionPage];
+    const auto& lang=locale::PracticeLanguage();
+    const auto tr=[&](const wchar_t* cn,const wchar_t* ja,const wchar_t* en) {
+        return lang=="zh-CN"?cn:lang=="en-US"?en:ja;
+    };
+    const wchar_t* names[]={tr(L"\u5e38\u89c4",L"\u57fa\u672c",L"General"),tr(L"\u663e\u793a",L"\u8868\u793a",L"Display"),tr(L"\u58f0\u97f3",L"\u97f3\u58f0",L"Sound")};
+    const wchar_t* ranks[]={L"Easy",L"Normal",L"Hard",L"Lunatic"};
+    for (int row=0;row<page.count;++row) {
+        const int y=optionY(page,row);
+        const Item item=page.rows[row];
+        const bool active=row==m_optionMenuCursorPosition;
+        const bool centered=item==Heading||item==Reset||item==Back;
+        auto setting=[&](const wchar_t* name,const std::wstring& value) {
+            DrawMenuText(name,242,y,0,active);
+            DrawMenuText(value.c_str(),398,y,2,active);
+        };
+        switch (item) {
+        case Heading: DrawMenuText((std::wstring(L"< ")+names[m_optionPage]+L" >").c_str(),320,y,1,active);break;
+        case Rank: setting(tr(L"\u96be\u5ea6",L"\u96e3\u6613\u5ea6",L"Rank"),ranks[g.m_initDifficulty]);break;
+        case Lives: setting(tr(L"\u6b8b\u673a",L"\u6b8b\u6a5f",L"Player"),std::to_wstring(g.m_nInitLife));break;
+        case Bombs: setting(tr(L"\u70b8\u5f39",L"\u30dc\u30e0",L"Bomb"),std::to_wstring(g.m_nInitBomb));break;
+        case Speed: setting(tr(L"\u6e38\u620f\u901f\u5ea6",L"\u901f\u5ea6",L"Speed"),g.m_turboMode?tr(L"\u6807\u51c6",L"\u6a19\u6e96",L"Normal"):tr(L"\u6162\u901f",L"\u4f4e\u901f",L"Slow"));break;
+        case Point: setting(tr(L"\u5224\u5b9a\u70b9",L"\u5224\u5b9a\u70b9",L"Hitbox"),o.alwaysHitbox?tr(L"\u5e38\u663e",L"\u5e38\u6642",L"Always"):o.showHitbox?tr(L"\u4f4e\u901f",L"\u4f4e\u901f",L"Focus"):L"OFF");break;
+        case Dream: setting(tr(L"\u68a6\u69fd",L"\u5922\u30b2\u30fc\u30b8",L"Dream"),o.numericDream?tr(L"\u6570\u5b57",L"\u6570\u5024",L"Number"):tr(L"\u91cf\u8868",L"\u30b2\u30fc\u30b8",L"Gauge"));break;
+        case Power: setting(tr(L"\u706b\u529b",L"\u706b\u529b",L"Power"),o.numericPower?tr(L"\u6570\u5b57",L"\u6570\u5024",L"Number"):tr(L"\u91cf\u8868",L"\u30b2\u30fc\u30b8",L"Gauge"));break;
+        case Bgm: setting(tr(L"\u97f3\u4e50\u97f3\u91cf",L"\u97f3\u697d\u97f3\u91cf",L"Music"),std::to_wstring(g.m_musicVolume)+L"%");break;
+        case Effects: setting(tr(L"\u97f3\u6548\u97f3\u91cf",L"\u52b9\u679c\u97f3\u91cf",L"Effects"),std::to_wstring(g.m_effectVolume)+L"%");break;
+        case Reset: DrawMenuText(tr(L"\u91cd\u7f6e",L"\u521d\u671f\u5316",L"Reset"),320,y,1,active);break;
+        case Back: DrawMenuText(tr(L"\u8fd4\u56de",L"\u623b\u308b",L"Return"),320,y,1,active);break;
+        }
+        if (!active) continue;
+        m_spriteArray.GetImagePtr(35)->Draw(centered?240.f:204.f,float(y));
+        m_spriteArray.GetImagePtr(36)->Draw(centered?368.f:404.f,float(y));
+        if (item==Rank) DrawDescString(difficultyDesc[g.m_initDifficulty]);
+        if (item==Lives || item==Bombs) DrawDescString(optionMenuDesc[item-Lives+1]);
+        if (item==Speed) {
+            auto* hint=m_pSpeedDescription[g.m_turboMode?1:0];
+            if (hint) hint->DrawColorScaled(float(624-hint->m_width),424,1,1,1);
+        }
+    }
+}
 
-	int drawY=250+16*m_optionMenuCursorPosition+40;
-	if (m_optionMenuCursorPosition==7)
-		drawY+=4;
-
-	m_spriteArray.GetImagePtr(35)->Draw((float)drawX,(float)drawY);
-
-	if (m_optionMenuCursorPosition>=5)
-		drawX=352;
-	else
-		drawX=384;
-	m_spriteArray.GetImagePtr(36)->Draw((float)drawX,(float)drawY);
+void CTitleScreen::ChangeOption(int delta,bool confirm)
+{
+    auto& g=CGame::GVar();
+    auto& o=practice::Options();
+    const auto item=pages[m_optionPage].rows[m_optionMenuCursorPosition];
+    switch (item) {
+    case Heading:
+        ChangeValue(&m_optionPage,delta,0,PageCount-1);
+        break;
+    case Rank: ChangeValue(&g.m_initDifficulty,delta,0,3);break;
+    case Lives: ChangeValue(&g.m_nInitLife,delta,1,6);break;
+    case Bombs: ChangeValue(&g.m_nInitBomb,delta,0,3);break;
+    case Speed: g.m_turboMode=!g.m_turboMode;break;
+    case Point: {
+        int mode=o.alwaysHitbox?2:o.showHitbox?1:0;
+        ChangeValue(&mode,delta,0,2);
+        o.alwaysHitbox=mode==2;
+        o.showHitbox=mode==1;
+        break;
+    }
+    case Dream: o.numericDream=!o.numericDream;break;
+    case Power: o.numericPower=!o.numericPower;break;
+    case Bgm: g.m_musicVolume=practice::Config::Bound(g.m_musicVolume+5*delta,0,100);break;
+    case Effects: g.m_effectVolume=practice::Config::Bound(g.m_effectVolume+5*delta,0,100);break;
+    case Reset:
+        if (!confirm) return;
+        if (m_optionPage==General) {
+            g.m_initDifficulty=1;g.m_nInitLife=3;g.m_nInitBomb=3;g.m_turboMode=true;
+        } else if (m_optionPage==Display) {
+            o.alwaysHitbox=o.showHitbox=o.numericPower=o.numericDream=false;
+        } else g.m_musicVolume=g.m_effectVolume=100;
+        break;
+    case Back:
+        if (!confirm) return;
+        m_curMenu=0;
+        break;
+    }
+    if (item!=Heading && item!=Back) {
+        if (m_optionPage==General) g.SaveConfig();
+        if (m_optionPage==Display) practice::SaveDisplayOptions();
+        if (m_optionPage==Sound) g.SaveMenuVolume();
+    }
+    CGame::s_pCurGame->m_soundEffect.PlaySound(confirm?11:1);
 }
 
 void CTitleScreen::MoveCursorInMenu(int *cursorPos,int deltaPos,int nItem,bool *bItemMask)
@@ -500,205 +514,80 @@ void CTitleScreen::MoveCursorInMenu(int *cursorPos,int deltaPos,int nItem,bool *
 
 void CTitleScreen::ParseKeyEvent(){ParseMenuKey(CCommonFunctionInput::GetAllKeyState());}
 
-void CTitleScreen::ParseMenuKey(unsigned short curKeyState)
+void CTitleScreen::ConfirmMain()
 {
-	if (m_bMenuOn)
-	{
-		if (m_curMenu==0)
-		{
-			if (CCommonFunctionInput::UpPressed(curKeyState,m_lastKeyState))
-			{
-				MoveCursorInMenu(&m_mainMenuCursorPosition,-1,m_mainMenuNItem,m_bMainMenuItemEnabled);
-				CGame::s_pCurGame->m_soundEffect.PlaySound(1);
-				m_lastKeyState=curKeyState;
-				return;
-			}
-			if (CCommonFunctionInput::DownPressed(curKeyState,m_lastKeyState))
-			{
-				MoveCursorInMenu(&m_mainMenuCursorPosition,1,m_mainMenuNItem,m_bMainMenuItemEnabled);
-				CGame::s_pCurGame->m_soundEffect.PlaySound(1);
-				m_lastKeyState=curKeyState;
-				return;
-			}
-			if (CCommonFunctionInput::ZPressed(curKeyState,m_lastKeyState))
-			{
-				CGame::s_pCurGame->m_soundEffect.PlaySound(11);
-				switch(m_mainMenuCursorPosition)
-				{
-				case MAIN_MENU_START:
-					CGame::GVar().m_playDifficulty=CGame::GVar().m_initDifficulty;
-					CGame::GVar().m_playStage=0;
-					CGame::GVar().m_bPracticeMode=false;
-					CGame::GVar().m_bReplayMode=false;
-					m_bQuit=true;
-					m_quitCode=TITLESCREEN_END_START_GAME;
-					break;
-				case MAIN_MENU_PRACTICE:
-					CGame::GVar().m_playDifficulty=CGame::GVar().m_initDifficulty;
-					CGame::GVar().m_playStage=0;
-					CGame::GVar().m_bPracticeMode=true;
-					CGame::GVar().m_bReplayMode=false;
-					m_bQuit=true;
-					m_quitCode=TITLESCREEN_END_START_PRACTICE;
-					break;
-				case MAIN_MENU_EXTRA_START:
-					CGame::GVar().m_playDifficulty=4;
-					CGame::GVar().m_playStage=6;
-					CGame::GVar().m_bPracticeMode=false;
-					CGame::GVar().m_bReplayMode=false;
-					m_bQuit=true;
-					m_quitCode=TITLESCREEN_END_START_EXTRA;
-					break;
-				case MAIN_MENU_MUSIC_ROOM:
-					m_bQuit=true; m_quitCode=TITLESCREEN_END_MUSIC_ROOM; break;
-				case MAIN_MENU_OPTION:
-					m_curMenu=1;
-					m_optionMenuCursorPosition=0;
-				    break;
-				case MAIN_MENU_QUIT:
-					m_bQuit=true;
-					m_quitCode=TITLESCREEN_END_QUIT_GAME;
-				    break;
-				case MAIN_MENU_REPLAY:
-					m_bQuit=true;
-					m_quitCode=TITLESCREEN_END_CHOOSE_REPLAY;
-					break;
-				case MAIN_MENU_HISCORE:
-					m_bQuit=true;
-					m_quitCode=TITLESCREEN_END_VIEW_HIGHSCORE;
-					break;
-				}
-				m_lastKeyState=curKeyState;
-				return;
-			}
-			if (CCommonFunctionInput::ESCPressed(curKeyState,m_lastKeyState))
-			{
-				m_bQuit=true;
-				m_quitCode=TITLESCREEN_END_QUIT_GAME;
-				m_lastKeyState=curKeyState;
-				return;
-			}
-			m_lastKeyState=curKeyState;
-			return;
-		}
-		if (m_curMenu==1)
-		{
-			if (CCommonFunctionInput::UpPressed(curKeyState,m_lastKeyState))
-			{
-				MoveCursorInMenu(&m_optionMenuCursorPosition,-1,m_optionMenuNItem,m_bOptionMenuItemEnabled);
-				CGame::s_pCurGame->m_soundEffect.PlaySound(1);
-				m_lastKeyState=curKeyState;
-				return;
-			}
-			if (CCommonFunctionInput::DownPressed(curKeyState,m_lastKeyState))
-			{
-				MoveCursorInMenu(&m_optionMenuCursorPosition,1,m_optionMenuNItem,m_bOptionMenuItemEnabled);
-				CGame::s_pCurGame->m_soundEffect.PlaySound(1);
-				m_lastKeyState=curKeyState;
-				return;
-			}
-			if (CCommonFunctionInput::ZPressed(curKeyState,m_lastKeyState))
-			{
-				if (m_optionMenuCursorPosition!=m_optionMenuNItem-1)
-				{
-					switch(m_optionMenuCursorPosition)
-					{
-					case 0:
-						ChangeValue(&CGame::GVar().m_initDifficulty,1,0,3);
-						break;
-					case 1:
-						ChangeValue(&CGame::GVar().m_nInitLife,1,1,6);
-						break;
-					case 2:
-						ChangeValue(&CGame::GVar().m_nInitBomb,1,0,3);
-						break;
-     case 5:
-      CGame::GVar().m_turboMode=!CGame::GVar().m_turboMode;CGame::GVar().SaveConfig();
-      break;
-					}
-				}
-				else
-				{
-					CGame::s_pCurGame->m_soundEffect.PlaySound(11);
-					m_curMenu=0;
-				}
-				m_lastKeyState=curKeyState;
-				return;
-			}
-			if (CCommonFunctionInput::ESCPressed(curKeyState,m_lastKeyState))
-			{
-				m_curMenu=0;
-				m_lastKeyState=curKeyState;
-				return;
-			}
-			if (CCommonFunctionInput::LeftPressed(curKeyState,m_lastKeyState))
-			{
-				switch(m_optionMenuCursorPosition)
-				{
-				case 0:
-					ChangeValue(&CGame::GVar().m_initDifficulty,-1,0,3);
-					break;
-				case 1:
-					ChangeValue(&CGame::GVar().m_nInitLife,-1,1,6);
-					break;
-				case 2:
-					ChangeValue(&CGame::GVar().m_nInitBomb,-1,0,3);
-					break;
-    case 5:
-     CGame::GVar().m_turboMode=!CGame::GVar().m_turboMode;CGame::GVar().SaveConfig();
-     break;
-				}
-				m_lastKeyState=curKeyState;
-				return;
-			}
-			if (CCommonFunctionInput::RightPressed(curKeyState,m_lastKeyState))
-			{
-				switch(m_optionMenuCursorPosition)
-				{
-				case 0:
-					ChangeValue(&CGame::GVar().m_initDifficulty,1,0,3);
-					break;
-				case 1:
-					ChangeValue(&CGame::GVar().m_nInitLife,1,1,6);
-					break;
-				case 2:
-					ChangeValue(&CGame::GVar().m_nInitBomb,1,0,3);
-					break;
-    case 5:
-     CGame::GVar().m_turboMode=!CGame::GVar().m_turboMode;CGame::GVar().SaveConfig();
-     break;
-				}
-				m_lastKeyState=curKeyState;
-				return;
-			}
-			m_lastKeyState=curKeyState;
-			return;
-		}
-	}
-	m_lastKeyState=curKeyState;
+    CGame::s_pCurGame->m_soundEffect.PlaySound(11);
+    auto& g=CGame::GVar();
+    switch(m_mainMenuCursorPosition) {
+    case MAIN_MENU_START:
+    case MAIN_MENU_EXTRA_START:
+    case MAIN_MENU_PRACTICE: {
+        const bool extra=m_mainMenuCursorPosition==MAIN_MENU_EXTRA_START;
+        g.m_playDifficulty=extra?4:g.m_initDifficulty;
+        g.m_playStage=extra?6:0;
+        g.m_bPracticeMode=m_mainMenuCursorPosition==MAIN_MENU_PRACTICE;
+        g.m_bReplayMode=false;
+        m_quitCode=g.m_bPracticeMode?TITLESCREEN_END_START_PRACTICE:
+                   extra?TITLESCREEN_END_START_EXTRA:TITLESCREEN_END_START_GAME;
+        break;
+    }
+    case MAIN_MENU_MUSIC_ROOM: m_quitCode=TITLESCREEN_END_MUSIC_ROOM;break;
+    case MAIN_MENU_OPTION:
+        m_curMenu=1;
+        m_optionPage=General;
+        m_optionMenuCursorPosition=0;
+        return;
+    case MAIN_MENU_QUIT: m_quitCode=TITLESCREEN_END_QUIT_GAME;break;
+    case MAIN_MENU_REPLAY: m_quitCode=TITLESCREEN_END_CHOOSE_REPLAY;break;
+    case MAIN_MENU_HISCORE: m_quitCode=TITLESCREEN_END_VIEW_HIGHSCORE;break;
+    }
+    m_bQuit=true;
 }
 
+bool CTitleScreen::MenuClick(int x,int y)
+{
+    if (!m_bMenuOn || m_bQuit || practice::AdvancedOpen()) return false;
+    if (!m_curMenu) {
+        if (x<232 || x>=408 || y<mainY(0)-1 || y>=mainY(m_mainMenuNItem)-1) return false;
+        const int row=(y-mainY(0)+1)/MainStep;
+        if (!m_bMainMenuItemEnabled[row]) return true;
+        m_mainMenuCursorPosition=row;
+        ConfirmMain();
+    } else {
+        if (x<206 || x>=434) return false;
+        const auto& page=pages[m_optionPage];
+        int row=0;
+        for (;row<page.count;++row) {
+            const int top=optionY(page,row)-2;
+            if (y>=top && y<top+20) break;
+        }
+        if (row==page.count) return false;
+        m_optionMenuCursorPosition=row;
+        ChangeOption(x<320?-1:1,true);
+    }
+    m_idleFrames=0;
+    return true;
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+void CTitleScreen::ParseMenuKey(unsigned short key)
+{
+    using Input=CCommonFunctionInput;
+    const unsigned short last=m_lastKeyState;
+    m_lastKeyState=key;
+    if (!m_bMenuOn || m_bQuit) return;
+    const bool confirm=Input::ZPressed(key,last)||Input::EnterPressed(key,last);
+    const int step=int(Input::DownPressed(key,last))-int(Input::UpPressed(key,last));
+    if (step) {
+        if (m_curMenu) ChangeValue(&m_optionMenuCursorPosition,step,0,pages[m_optionPage].count-1);
+        else MoveCursorInMenu(&m_mainMenuCursorPosition,step,m_mainMenuNItem,m_bMainMenuItemEnabled);
+        CGame::s_pCurGame->m_soundEffect.PlaySound(1);
+    } else if (!m_curMenu) {
+        if (confirm) ConfirmMain();
+        else if (Input::ESCPressed(key,last)) {m_bQuit=true;m_quitCode=TITLESCREEN_END_QUIT_GAME;}
+    } else if (Input::ESCPressed(key,last)||Input::XPressed(key,last)) {
+        m_curMenu=0;
+        CGame::s_pCurGame->m_soundEffect.PlaySound(1);
+    } else if (confirm||Input::RightPressed(key,last)) ChangeOption(1,confirm);
+    else if (Input::LeftPressed(key,last)) ChangeOption(-1,false);
+}
+}

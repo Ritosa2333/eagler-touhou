@@ -78,7 +78,7 @@ namespace th5w { class C2DImage; namespace web {
 void TouchMotion(float& x,float& y,float speed);
 void SetKey(int key,bool down); void ClearKeys(); void SampleKeys(BYTE* scans); void SampleUIKeys();
 void BeginUI(); void EndUI(); void InitializeUI(); void ShutdownUI();
-C2DImage* WideText(const wchar_t* text);
+C2DImage* WideText(const wchar_t* text,bool translate=true);
 void MusicTrack(const char* name); void MusicAction(int action,double value=0);
 void MusicRoomTrack(const char* name,const char* label);
 void PlaySound(int index); void ReportError(const char* message);

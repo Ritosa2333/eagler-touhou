@@ -2,6 +2,8 @@
 #include "..\scheme.h"
 #include "../../gameLib/Graphic/2DImageArray.h"
 #include "TitleRollingTama.h"
+#include <map>
+#include <string>
 
 #define TITLESCREEN_END_QUIT_GAME 1
 #define TITLESCREEN_END_START_GAME 2
@@ -47,11 +49,14 @@ protected:
 	int m_mainMenuCursorPosition;
 	bool m_bMainMenuItemEnabled[8];
 
-	int m_optionMenuNItem;
+	int m_optionPage = 0;
 	int m_optionMenuCursorPosition;
-	bool m_bOptionMenuItemEnabled[8];
+	void ChangeOption(int delta, bool confirm);
+ void ConfirmMain();
+ void DrawMenuText(const wchar_t* text, int x, int y, int align, bool active);
+ std::map<std::wstring,C2DImage*> m_menuText;
 
-	int m_curMenu;			//1 for main menu, 1 for option menu
+	int m_curMenu; // 0: title, 1: options
     bool m_bMenuOn;
 
 	unsigned short m_lastKeyState;
@@ -64,13 +69,13 @@ public:
 	void Initialize(bool bRollTama,int cursorInitialPos=0, bool bSwitchMusic=true);
 	virtual int Step();
 	virtual void Draw();
+ bool MenuClick(int x,int y);
 
 protected:
 	void DrawBackground();
 	void DrawMainMenuItems();
 	void DrawOptionMenuItems();
 	void DrawMainMenuCursor();
-	void DrawOptionMenuCursor();
 	void OnRollTamaEnd();
 	void ParseKeyEvent();
  void ParseMenuKey(unsigned short curKeyState);

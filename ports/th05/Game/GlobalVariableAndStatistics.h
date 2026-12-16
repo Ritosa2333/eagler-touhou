@@ -43,6 +43,9 @@ public:
 	void LoadConfig();
 	void LoadProgramConfig();
 	void SaveConfig();
+    int m_musicVolume=100, m_effectVolume=100;
+    void SaveMenuVolume();
+    void ApplyMenuVolume();
 	void OnClear();
 	unsigned char m_practiceUnlocked[4][4];
 	void LoadPracticeProgress();

@@ -3,6 +3,7 @@
 #include "Practice/Practice.h"
 #include <string.h>
 #include <time.h>
+#include <string>
 #include <stdlib.h>
 #include <stdio.h>
 #include <direct.h>
@@ -90,8 +91,27 @@ void CGlobalVariableAndStatistics::LoadProgramConfig()
 	fclose(fp);
 }
 
+void CGlobalVariableAndStatistics::ApplyMenuVolume()
+{
+#ifdef __EMSCRIPTEN__
+    EM_ASM({Module.eaglerAudio.setLevels($0/100,$1/100);},m_musicVolume,m_effectVolume);
+#endif
+}
+
+void CGlobalVariableAndStatistics::SaveMenuVolume()
+{
+    const auto file=TH05_SAVE("thprac-uth05.ini");
+    WritePrivateProfileStringA("Sound","Music",std::to_string(m_musicVolume).c_str(),file);
+    WritePrivateProfileStringA("Sound","Effects",std::to_string(m_effectVolume).c_str(),file);
+    ApplyMenuVolume();
+}
+
 void CGlobalVariableAndStatistics::LoadConfig()
 {
+    const auto file=TH05_SAVE("thprac-uth05.ini");
+    m_musicVolume=practice::Config::Bound(GetPrivateProfileIntA("Sound","Music",100,file),0,100);
+    m_effectVolume=practice::Config::Bound(GetPrivateProfileIntA("Sound","Effects",100,file),0,100);
+    ApplyMenuVolume();
 	m_nInitLife=3;
 	m_nInitBomb=3;
 	m_initDifficulty=1;

@@ -62,6 +62,6 @@ bool CPC98Font::DrawString(char* text,int count,int x,int y,float r,float g,floa
 }
 bool CCommonFunctionGraphic::LoadBinaryImageFile(C2DImage** result,unsigned char transparent[3],const char* path){auto bitmap=web::ReadBitmap(path);if(!bitmap.width)return false;if(transparent)for(size_t i=0;i<bitmap.rgba.size();i+=4)if(!memcmp(bitmap.rgba.data()+i,transparent,3))bitmap.rgba[i+3]=0;auto* image=C2DImage::Create2DImage(bitmap.width,bitmap.height);memcpy(image->GetDataPointer(),bitmap.rgba.data(),bitmap.rgba.size());image->UploadToTexture();*result=image;return true;}
 namespace web {
-C2DImage* WideText(const wchar_t* text){if(!text||!*text)return nullptr;auto translated=locale::GameText(text);int size=translated.size(),width=0;for(auto c:translated)width+=c<128?8:16;auto* image=C2DImage::Create2DImage(width,16);th05_raster_text(translated.c_str(),size,12000,reinterpret_cast<intptr_t>(image->GetDataPointer()),image->m_width);image->UploadToTexture();return image;}
+C2DImage* WideText(const wchar_t* text,bool translate){if(!text||!*text)return nullptr;auto translated=translate?locale::GameText(text):std::wstring(text);int size=translated.size(),width=0;for(auto c:translated)width+=c<128?8:16;auto* image=C2DImage::Create2DImage(width,16);th05_raster_text(translated.c_str(),size,12000,reinterpret_cast<intptr_t>(image->GetDataPointer()),image->m_width);image->UploadToTexture();return image;}
 }
 }
