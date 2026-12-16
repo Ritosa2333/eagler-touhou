@@ -29,7 +29,7 @@ export class NativeRollback {
     if(frame-this.confirmed>=this.maxPrediction){this.stall='prediction-window';return false;}
     if(!this.local.has(frame)){this.stall='local-input';return false;}
     if(!this.remote.has(frame)&&!allowPrediction){this.stall='remote-input';return false;}
-    if(this.blocked&&this.confirmed<frame){this.stall='boundary';return false;}
+    if(this.blocked&&(this.confirmed<frame||!this.remote.has(frame)||!this.canConfirm(frame))){this.stall='boundary';return false;}
     const remote=this.remote.has(frame)?this.remote.get(frame):this.predict(frame);
     const predicted=!this.remote.has(frame), speculative=predicted||frame>this.confirmed||!this.canConfirm(frame);
     const pair=this.seat===0?[this.local.get(frame),remote]:[remote,this.local.get(frame)];
@@ -73,7 +73,7 @@ export class NativeRollback {
   }
   beginRewind(frame) {
     const snapshot=this.snapshots.get(frame);if(snapshot==null)throw Error('Rollback snapshot unavailable');
-    const end=this.frame;this.restore(snapshot,frame);this.frame=frame;this.rollbacks++;
+    const end=this.frame;this.restore(snapshot,frame);this.frame=frame;this.blocked=false;this.rollbacks++;
     for(const [key,saved] of this.snapshots)if(key>=frame){this.release(saved);this.snapshots.delete(key);}
     for(const key of [...this.used.keys()])if(key>=frame)this.used.delete(key);
     return end;

@@ -6,7 +6,7 @@ import {createRollbackMatch} from '../web/native-match-rollback.mjs';
 import {createSelectionInputGate} from '../web/native-selection-input-gate.mjs';
 import {roomDisplayLanguage} from '../../../common/contracts/th03/story-languages.mjs';
 import {createConfirmedDriver,createConfirmedReplica} from '../web/native-confirmed-driver.mjs';
-import {createRoomSelectionInput,versusSystemInput} from '../web/native-versus-input.mjs';
+import {createRoomDirections,createRoomSelectionInput,versusSystemInput} from '../web/native-versus-input.mjs';
 
 test('unpainted room selection cannot buffer confirmation from either seat',()=>{
  const p1=createRoomSelectionInput(),p2=createRoomSelectionInput();
@@ -273,6 +273,22 @@ test('selection accepts the valid input backlog after asymmetric delivery',()=>{
  assert.deepEqual(errors,[]);
  assert.equal(matches[0].confirmed,24);assert.deepEqual(frames[0],frames[1]);
 });
+test('stall buffers separate taps while chords, holds and focus loss stay immediate',()=>{
+ const input=createRoomDirections();
+ const press=(...states)=>states.forEach(bits=>input.change(bits));
+ const read=()=>input.sample();
+ press(4,0,8,0,8,0);
+ assert.deepEqual([read(),read(),read(),read()],[4,8,8,0]);
+ press(1,9);
+ assert.deepEqual([read(),read()],[9,9]);
+ press(1,0);
+ assert.equal(read(),0);
+ press(1,0,2,0,4,0,8,0);
+ assert.deepEqual([read(),read(),read(),read()],[2,4,8,0]);
+ press(4,0);input.clear();
+ assert.equal(read(),0);
+});
+
 test('battle stalls do not queue a long history of stale local controls',()=>{
  const sent=[];let sampled=0;
  const engine={_th03_classic_scene:()=>9,_th03_classic_surrender_allowed:()=>1,_th03_classic_paused:()=>0,

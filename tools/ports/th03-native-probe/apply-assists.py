@@ -573,6 +573,13 @@ replace('src/core/frame/player_movement.inl',
 replace('src/core/frame/player_movement.inl',
         '\t\tif(result == MoveResult::valid) {\n\t\t\tapply_velocity(player, velocity);',
         '\t\tif(result == MoveResult::valid) {\n\t\t\tif(focus) { velocity.x = exact::arithmetic_shift_right(velocity.x, 1U); velocity.y = exact::arithmetic_shift_right(velocity.y, 1U); }\n\t\t\tapply_velocity(player, velocity);')
+# A predicted lethal collision hides the player immediately and clears the
+# field on the following tick. Reject that first frame via the snapshot
+# boundary; the original collision runs unchanged once inputs are confirmed.
+replace('src/core/frame/player_collision.inl',
+        '\t\t\tplayer.lose_anim_time = 0x30U;',
+        '\t\t\tif(th03_semantic_speculative) th03_semantic_boundary = 1;\n'
+        '\t\t\tplayer.lose_anim_time = 0x30U;')
 replace('src/core/frame/player_collision.inl',
         'std::optional<std::int8_t> player_knockback_update(',
         '''// Only legacy recordings and spectator streams marked shortKnockback

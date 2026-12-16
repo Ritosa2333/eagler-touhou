@@ -123,3 +123,19 @@ test('snapshots are released on correction, confirmation and close',()=>{
  assert.deepEqual([...released].sort((a,b)=>a-b),captured);
  assert.equal(new Set(released).size,released.length,'each snapshot is released exactly once');
 });
+
+test('a rejected lethal prediction waits for real controls and charge, then commits exactly once',()=>{
+  const calls=[],commits=[];
+  let charge=false;
+  const net=new NativeRollback({seat:0,send(){},capture:()=>({}),restore(){},
+    canConfirm:()=>charge,step:([,peer],frame,speculative)=>{calls.push([peer,speculative]);return peer!==0;},
+    confirm:frame=>commits.push(frame)});
+  assert.equal(net.submit(0,true),false);
+  assert.equal(net.advance(true),false);
+  net.acceptInput({type:'native-rollback-input',frame:0,input:8});
+  assert.equal(net.advance(true),false);
+  charge=true;
+  assert.equal(net.advance(true),true);
+  assert.deepEqual(calls,[[0,true],[8,false]]);
+  assert.deepEqual(commits,[0]);
+});
