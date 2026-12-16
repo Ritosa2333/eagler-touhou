@@ -26,6 +26,7 @@ constexpr MenuPage pages[] = {
     {{Heading,Bgm,Effects,Reset,Back},5}
 };
 constexpr int MainStep=18;
+constexpr char UnlockCode[]="ALICE";
 
 const char* AboutText(const char* ja,const char* en,const char* cn,const char* tw) {
     const char* lines[]={ja,en,cn,tw};
@@ -95,6 +96,7 @@ CTitleScreen::CTitleScreen(void)
 
 CTitleScreen::~CTitleScreen(void)
 {
+    if(m_aboutArt)m_aboutArt->Destroy();
     for (auto& entry:m_menuText) entry.second->Destroy();
 	if(m_pPracticeDescription) m_pPracticeDescription->Destroy();
  for(auto* image:m_pSpeedDescription)if(image)image->Destroy();
@@ -284,7 +286,11 @@ void CTitleScreen::Draw()
 		return;
 	}
 
-	DrawBackground();
+    if(m_curMenu==2){
+        DrawAbout();
+        return;
+    }
+    DrawBackground();
 	if (m_bMenuOn)
 	{
 		switch(m_curMenu)
@@ -296,9 +302,6 @@ void CTitleScreen::Draw()
 		case 1:
 			DrawOptionMenuItems();
 			break;
-        case 2:
-            DrawAbout();
-            break;
 		default:
 		    break;
 		}
@@ -420,8 +423,11 @@ void CTitleScreen::DrawMainMenuCursor()
     m_spriteArray.GetImagePtr(36)->Draw(practice?384.f:352.f,float(y));
 }
 
-void CTitleScreen::UnlockStages()
+void CTitleScreen::AboutLetter(char letter)
 {
+    if(m_curMenu!=2 || CGame::GVar().m_allStagesUnlocked || practice::AdvancedOpen())return;
+    m_codeLetters=letter==UnlockCode[m_codeLetters] ? m_codeLetters+1 : int(letter==UnlockCode[0]);
+    if(UnlockCode[m_codeLetters])return;
     CGame::GVar().UnlockAllStages();
     m_bMainMenuItemEnabled[MAIN_MENU_EXTRA_START]=true;
     CGame::s_pCurGame->m_soundEffect.PlaySound(7);
@@ -429,42 +435,37 @@ void CTitleScreen::UnlockStages()
 
 void CTitleScreen::DrawAbout()
 {
-    const auto print=[](const std::string& text,int x,int y,MenuColor ink){
-        locale::Print(text,x+1,y+1,0,0,0);
-        locale::Print(text,x,y,ink.r,ink.g,ink.b);
-    };
-    const auto centered=[&](const std::string& text,int y,MenuColor ink){
-        print(text,320-locale::Pixels(text)/2,y,ink);
-    };
-    const auto credit=[&](const char* role,const char* name,int y){
-        print(role,304-locale::Pixels(role),y,normal);
-        print(name,336,y,{1.f,.96f,1.f});
-    };
-    CCommonFunctionGraphic::DrawRectangle(0,40,639,439,.08f,.025f,.14f,.26f);
-    CCommonFunctionGraphic::DrawRectangle(125,232,514,432,.08f,.025f,.14f,.88f);
-    CCommonFunctionGraphic::DrawRectangle(152,255,269,255,.8f,.48f,.78f);
-    CCommonFunctionGraphic::DrawRectangle(370,255,487,255,.8f,.48f,.78f);
-    centered("ABOUT",248,selected);
-    credit(AboutText(u8"\u539f\u4f5c","Original game",u8"\u539f\u4f5c",u8"\u539f\u4f5c"),"ZUN / ZUN Soft",278);
-    credit(AboutText(u8"\u9006\u30b3\u30f3\u30d1\u30a4\u30eb\u30fb\u79fb\u690d","Decompilation & port",u8"\u53cd\u7f16\u8bd1\u4e0e\u79fb\u690d",u8"\u53cd\u7de8\u8b6f\u8207\u79fb\u690d"),"ReC98 / uth05win",302);
-    credit(AboutText(u8"\u539f\u4f5c\u3068\u306e\u52d5\u4f5c\u691c\u8a3c","PC-98 verification",u8"\u539f\u7248\u884c\u4e3a\u6821\u9a8c",u8"\u539f\u7248\u884c\u70ba\u6821\u9a57"),"Goan114",326);
-    credit(AboutText(u8"\u6a5f\u80fd\u62e1\u5f35","Enhancements",u8"\u529f\u80fd\u589e\u5f3a",u8"\u529f\u80fd\u589e\u5f37"),"IxinorTyan",350);
-    if(CGame::GVar().m_allStagesUnlocked){
-        centered(AboutText(u8"\u5168\u30b9\u30c6\u30fc\u30b8\u89e3\u653e","All stages unlocked",u8"\u5168\u90e8\u5173\u5361\u5df2\u89e3\u9501",u8"\u5168\u90e8\u95dc\u5361\u5df2\u89e3\u9396"),378,selected);
-    }else if(m_squareEdges){
-        // Trace a square from its lower left corner, then confirm in the centre.
-        const auto edge=[](int x,int y,int right,int bottom){
-            CCommonFunctionGraphic::DrawRectangle(x,y,right,bottom,1.f,.91f,.43f);
-        };
-        edge(311,376,312,393);
-        if(m_squareEdges>=2)edge(311,376,328,377);
-        if(m_squareEdges>=3)edge(327,376,328,393);
-        if(m_squareEdges==4){
-            edge(311,392,328,393);
-            edge(318,383,321,386);
-        }
+    CCommonFunctionGraphic::DrawRectangle(0,40,639,439,.086f,.059f,.125f);
+    if(m_aboutArt){
+        glEnable(GL_SCISSOR_TEST);
+        glScissor(304,140,320,200);
+        m_aboutArt->Draw(304,140);
+        glDisable(GL_SCISSOR_TEST);
     }
-    centered(AboutText(u8"\u623b\u308b","Back",u8"\u8fd4\u56de",u8"\u8fd4\u56de"),406,normal);
+    const auto line=[](int y,const char* text,bool bright=false){
+        locale::Print(text,24,40+y,bright?1.f:.87f,bright?1.f:.79f,bright?1.f:.92f);
+    };
+    locale::Print("ABOUT",24,72,1,1,0,2);
+    line(64,AboutText(u8"\u672c\u4f5c\u306f\u6771\u65b9Project\u306e\u975e\u516c\u5f0f\u4e8c\u6b21\u5275\u4f5c\u3067\u3059\u3002","An unofficial Touhou Project fan work.",u8"\u672c\u4f5c\u662f\u4e1c\u65b9 Project \u7684\u975e\u5b98\u65b9\u4e8c\u6b21\u521b\u4f5c\u3002",u8"\u672c\u4f5c\u662f\u6771\u65b9 Project \u7684\u975e\u5b98\u65b9\u4e8c\u6b21\u5275\u4f5c\u3002"),true);
+    line(90,AboutText(u8"\u539f\u4f5c\uff1aZUN","Original game: ZUN",u8"\u539f\u4f5c\uff1aZUN",u8"\u539f\u4f5c\uff1aZUN"),true);
+    line(108,AboutText(u8"\u00a9 ZUN / \u4e0a\u6d77\u30a2\u30ea\u30b9\u5e7b\u6a02\u56e3",u8"\u00a9 ZUN / Team Shanghai Alice",u8"\u00a9 ZUN / \u4e0a\u6d77\u7231\u4e3d\u4e1d\u5e7b\u4e50\u56e2",u8"\u00a9 ZUN / \u4e0a\u6d77\u611b\u9e97\u7d72\u5e7b\u6a02\u5718"));
+    line(136,AboutText(u8"\u6b63\u898f\u306b\u5165\u624b\u3057\u305f\u539f\u4f5c\u3092","Please use a legally obtained",u8"\u8bf7\u4f7f\u7528\u5408\u6cd5\u53d6\u5f97\u7684\u539f\u4f5c\u3002",u8"\u8acb\u4f7f\u7528\u5408\u6cd5\u53d6\u5f97\u7684\u539f\u4f5c\u3002"));
+    line(154,AboutText(u8"\u3054\u4f7f\u7528\u304f\u3060\u3055\u3044\u3002\u539f\u4f5c\u306e\u7d20\u6750\u3092","copy of the game. Do not share",u8"\u672a\u7ecf\u6388\u6743\uff0c\u8bf7\u52ff\u8f6c\u8f7d\u6216",u8"\u672a\u7d93\u6388\u6b0a\uff0c\u8acb\u52ff\u8f49\u8f09\u6216"));
+    line(172,AboutText(u8"\u7121\u65ad\u3067\u518d\u914d\u5e03\u3057\u306a\u3044\u3067\u304f\u3060\u3055\u3044\u3002","its assets without permission.",u8"\u518d\u5206\u53d1\u539f\u4f5c\u8d44\u6e90\u3002",u8"\u518d\u6563\u5e03\u539f\u4f5c\u8cc7\u6e90\u3002"));
+    line(204,"ReC98 / uth05win",true);
+    line(222,AboutText(u8"\u9006\u30b3\u30f3\u30d1\u30a4\u30eb\u30fb\u79fb\u690d","Decompilation and port",u8"\u53cd\u7f16\u8bd1\u4e0e\u79fb\u690d",u8"\u53cd\u7de8\u8b6f\u8207\u79fb\u690d"));
+    line(248,"Goan114",true);
+    line(266,AboutText(u8"\u539f\u4f5c\u3068\u306e\u52d5\u4f5c\u691c\u8a3c","PC-98 behavior verification",u8"\u539f\u7248\u884c\u4e3a\u6821\u9a8c",u8"\u539f\u7248\u884c\u70ba\u6821\u9a57"));
+    line(292,"IxinorTyan",true);
+    line(310,AboutText(u8"\u6a5f\u80fd\u62e1\u5f35","Enhancements",u8"\u529f\u80fd\u589e\u5f3a",u8"\u529f\u80fd\u589e\u5f37"));
+    line(352,AboutText(u8"Esc\uff1a\u623b\u308b","Esc: Back",u8"Esc\uff1a\u8fd4\u56de",u8"Esc\uff1a\u8fd4\u56de"));
+    if(CGame::GVar().m_allStagesUnlocked){
+        locale::Print(AboutText(u8"\u5168\u30b9\u30c6\u30fc\u30b8\u89e3\u653e","All stages unlocked",u8"\u5168\u90e8\u5173\u5361\u5df2\u89e3\u9501",u8"\u5168\u90e8\u95dc\u5361\u5df2\u89e3\u9396"),24,416,1,.81f,.27f,1);
+    }else if(m_codeLetters){
+        std::string progress=UnlockCode;
+        for(size_t i=m_codeLetters;i<progress.size();++i)progress[i]='_';
+        locale::Print(progress,24,416,1,.81f,.27f,1);
+    }
 }
 
 void CTitleScreen::DrawOptionMenuItems()
@@ -632,7 +633,14 @@ void CTitleScreen::ConfirmMain()
         return;
     case MAIN_MENU_ABOUT:
         m_curMenu=2;
-        m_squareEdges=0;
+        m_codeLetters=0;
+        if(!m_aboutArt){
+            unsigned char palette[48];
+            // The upper-left 320x200 panel shows Alice with Reimu.
+            char name[]="EXED15.PI";
+            auto* pack=CGame::s_pCurGame->FindResource(name);
+            if(pack)CCommonFunctionGraphic::LoadPIFromDat(&m_aboutArt,palette,pack,name);
+        }
         return;
     case MAIN_MENU_QUIT: m_quitCode=TITLESCREEN_END_QUIT_GAME;break;
     case MAIN_MENU_REPLAY: m_quitCode=TITLESCREEN_END_CHOOSE_REPLAY;break;
@@ -645,12 +653,7 @@ bool CTitleScreen::MenuClick(int x,int y)
 {
     if (!m_bMenuOn || m_bQuit || practice::AdvancedOpen()) return false;
     if (m_curMenu==2) {
-        if((x>=248 && x<392 && y>=236 && y<272) || (m_squareEdges && x>=294 && x<346 && y>=366 && y<398)){
-            if(!CGame::GVar().m_allStagesUnlocked){
-                if(m_squareEdges==4)UnlockStages();
-                else ++m_squareEdges;
-            }
-        }else if(x>=240 && x<400 && y>=398 && y<434){
+        if(x>=12 && x<160 && y>=382 && y<414){
             m_curMenu=0;
             CGame::s_pCurGame->m_soundEffect.PlaySound(1);
         }
@@ -686,19 +689,6 @@ void CTitleScreen::ParseMenuKey(unsigned short key)
     const bool confirm=Input::ZPressed(key,last)||Input::EnterPressed(key,last);
     if(m_curMenu==2){
         const bool cancel=Input::ESCPressed(key,last) || Input::XPressed(key,last);
-        if(!cancel && !CGame::GVar().m_allStagesUnlocked){
-            const unsigned short arrows=(key & ~last) & 15;
-            if(arrows){
-                constexpr unsigned short clockwise[]={1,8,2,4}; // Up, Right, Down, Left
-                if(m_squareEdges<4 && arrows==clockwise[m_squareEdges])++m_squareEdges;
-                else m_squareEdges=int(arrows==clockwise[0]);
-                return;
-            }
-            if(confirm && m_squareEdges==4){
-                UnlockStages();
-                return;
-            }
-        }
         if(confirm || cancel){
             m_curMenu=0;
             CGame::s_pCurGame->m_soundEffect.PlaySound(1);

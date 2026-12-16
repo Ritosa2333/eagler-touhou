@@ -58,9 +58,9 @@ protected:
  std::map<std::wstring,C2DImage*> m_menuText;
 
 	int m_curMenu; // 0: title, 1: options, 2: About
-    int m_squareEdges=0;
+    C2DImage* m_aboutArt=nullptr;
+    int m_codeLetters=0;
     void DrawAbout();
-    void UnlockStages();
     bool m_bMenuOn;
 
 	unsigned short m_lastKeyState;
@@ -74,6 +74,7 @@ public:
 	virtual int Step();
 	virtual void Draw();
  bool MenuClick(int x,int y);
+ void AboutLetter(char letter);
 
 protected:
 	void DrawBackground();

@@ -2,6 +2,7 @@
 #include "Window.hpp"
 #include "Audio.hpp"
 #include "../Game/Game.h"
+#include "../Game/TitleScreen/TitleScreen.h"
 #include "../Game/Practice/Practice.h"
 #include "../gameLib/CommonFunction/CommonFunctionSystem.h"
 #include "../gameLib/Misc/md5.h"
@@ -49,6 +50,8 @@ void CCommonFunctionSystem::CreateConsoleWindow(){}
 bool CCommonFunctionSystem::GetFileMD5(unsigned char* result,const char* path){FILE* file=fopen(path,"rb");if(!file)return false;MD5_CTX state;MD5Init(&state);unsigned char bytes[8192];size_t n;while((n=fread(bytes,1,sizeof(bytes),file)))MD5Update(&state,bytes,n);fclose(file);MD5Final(result,&state);return true;}
 namespace web {
 void SetKey(int key,bool down){if(key<0||key>=256)return;bool repeated=down&&physical[key];physical[key]=down;
+ if(down&&!repeated&&key>='A'&&key<='Z'&&CGame::s_pCurGame&&CGame::s_pCurGame->m_curSchemeID==2)
+  static_cast<CTitleScreen*>(CGame::s_pCurGame->m_pCurScheme)->AboutLetter(char(key));
  if(ImGui::GetCurrentContext())ImGui::GetIO().KeysDown[key]=down;
  practice::WindowMessage(nullptr,down?WM_KEYDOWN:WM_KEYUP,key,repeated?(1L<<30):0);
 }
