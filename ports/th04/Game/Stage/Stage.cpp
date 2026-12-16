@@ -415,6 +415,9 @@ void CStage::Initialize()
 	m_curGameKeyState=0;
 	ApplyPracticeWarp();
 	const bool quickRetry=practice::TakeQuickIntro() && !g.m_bReplayMode;
+	// A held Escape belongs to the previous run until the player releases it.
+	if (quickRetry && CGame::s_pCurGame->m_input.GetKeyState(DIK_ESCAPE))
+		m_curGameKeyState=0x1000;
 	// All seats and spectators enter on the same tick, independent of local options.
 	if (m_bLogo && !original::DemoActive() && (m_playerCount>1 || !g.m_options.stageIntro || quickRetry)) {
 		m_bLogo=false;
@@ -1186,6 +1189,17 @@ int CStage::StepFrame(unsigned short liveInput)
   }
 
 		m_bCanPause=true;
+	}
+
+	// Accept the chord on the pause-entry tick as well as inside either pause menu.
+	if (m_playerCount==1 && !CGame::GVar().m_bReplayMode && !original::DemoActive() &&
+		!original::TraceReplayActive() && !m_bContinueScr && CGame::s_pCurGame->m_input.GetKeyState(DIK_R) &&
+		(m_bPaused || (CCommonFunctionInput::ESCPressed(liveInput,m_curGameKeyState) && Pause()))) {
+		PracticeResume();
+		SetQuit(STAGE_END_RESTART);
+		m_nQuitFrameLeft=0;
+		practice::SetQuickIntro();
+		return 0;
 	}
 
 	if (m_bPaused)
