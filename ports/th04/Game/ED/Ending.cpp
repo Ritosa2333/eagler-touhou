@@ -518,13 +518,9 @@ int CEnding::StepStaff()
 		const int transition=cue.pageChange?2*FadeFrames:last?FadeFrames:0;
 		if (m_staffAge==0) {
 			if (cue.in>=0) LoadStaffCard(cue.in);
-			// ReC98 th03/snd/delaymea.cpp:6-14: frame fallback only when BGM mode is Off.
-			if (CGame::GVar().m_bgmMode==0) {
-				if (++m_staffWait<cue.fallback) return 0;
-			} else {
-				const int measure=m_musicLoaded?CPMDPlayer::Measure():0;
-				if (measure<cue.measure) return 0;
-			}
+			// A host without a music clock uses the original BGM-off cue timing.
+			const int measure=m_musicLoaded?CPMDPlayer::Measure():-1;
+			if (measure<0 ? ++m_staffWait<cue.fallback : measure<cue.measure) return 0;
 		}
 		++m_staffAge;
 		if (cue.pageChange && m_staffAge==out+FadeFrames) {
@@ -600,8 +596,8 @@ int CEnding::Step()
 		m_textFade=0; m_textFadeFast=false; m_visibleText=m_revealText;
 	}
 	if (!m_waitFast && m_waitMeasure>=0) {
-		if (CGame::GVar().m_bgmMode!=0) {
-			const int measure=m_musicLoaded?CPMDPlayer::Measure():0;
+		const int measure=m_musicLoaded?CPMDPlayer::Measure():-1;
+		if (measure>=0) {
 			if (measure<m_waitMeasure) return 0;
 			m_wait=0;
 		}
