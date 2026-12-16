@@ -1,6 +1,6 @@
 import type {InstalledPackageGeneration, PackageDescriptor, PackageFileDeclaration} from '../contracts/package-read-models.mts';
 import type {readManagedRuntimeData, readManagedRuntimeResource} from './runtime-preparation.mts';
-import {sha256Hex} from './sha256.mts';
+import {sha256Hex} from './sha256.mjs';
 
 export const TH128_PACKAGE_VERSION = 'th128-dat-ogg/1';
 const layout = 'sha256-58cd45fe7cac9af281d9de993a527ccfbbe6f27b89bcd0ca98a7031333fce200';
