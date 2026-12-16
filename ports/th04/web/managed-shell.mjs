@@ -16,7 +16,7 @@ const canvas=document.querySelector('canvas'),fonts=new Map();
 const emit=msg=>parent.postMessage({protocol,game,epoch,...msg},location.origin);
 const fail=e=>{console.error(e);emit({event:'error',message:e.message,error:e.message});stop();};
 let m,assets,store,audio,options={},active=false,api,raf,serial,first,language;
-let levels=[1,1],panelRouter;
+let levels=[1,1],panelRouter,restartPressed=false;
 globalThis.Module={eaglerSetAudioLevels(music,effects){
     levels=[music,effects];
     audio?.setAudioLevels(music,effects);
@@ -30,6 +30,7 @@ function touchScene(){
 const input=managedInput({game,epoch,active:()=>active,options:()=>options,scene:touchScene,
     onKey(code,down){
         if(!active||mp||options.replayViewer)return;
+        if(code==='KeyR'&&down&&m._th05_scene()===4)restartPressed=true;
         if(code==='Backspace'||code==='F12')m._th05_key(code==='Backspace'?8:123,+down);
         if(down&&/^Key[A-Z]$/.test(code))m._th04_about_letter(code.charCodeAt(3));
     }
@@ -46,7 +47,7 @@ globalThis.__eaglerPC98Options=()=>options;
 function live(msg){
     switch(msg.command){
         case 'keyboard':input.key(msg);break;
-        case 'keyboard-clear':input.clearKeyboard();break;
+        case 'keyboard-clear':restartPressed=false;input.clearKeyboard();break;
         case 'touch-controls':input.touch(msg);break;
         case 'direct-touch':directTouch(msg);break;
         case 'touch-cancel':panelRouter?.cancel();input.cancelTouch();break;
@@ -109,10 +110,14 @@ function frame(now){
 }
 function solo(){
     const clock=new FrameClock();
+    restartPressed=false;
     panelRouter=createPointerRouter(m,{pointer:({original})=>input.pointer(original)});
     return {frame(now){
         clock.add(now);
         while(clock.consume(m._th05_frame_seconds())){
+            // Sample a short R tap on the same logic tick as Escape.
+            m._th05_key(82,+restartPressed);
+            restartPressed=false;
             tick(m,[sampleInput(input),0,0],true,clock.credit/m._th05_frame_seconds());
             if(!m._th05_alive()){exit();return 0;}
         }
