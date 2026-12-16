@@ -3,7 +3,6 @@
 #endif
 #include <eagler/wasm/Export.hpp>
 #include <eagler/presentation/Extrapolation.hpp>
-#include <eagler/thprac/PracticePointer.hpp>
 #include <eagler/input/BrowserGamepad.hpp>
 #ifdef TH_NATIVE_PLATFORM
 #include "PlatformHost.hpp"
@@ -166,21 +165,13 @@ int touch_stage(){
 void sync_touch_context(const touhou::input::TouchState& state){const int previous=touch.current_context();if(runtime&&previous!=state.context&&(previous==1||previous==2)&&state.context!=1&&state.context!=2)runtime->motion.touch_cancel(touch_stage());}
 // Ownership is acquired on pointer-down and retained through release, even
 // when the drag leaves an ImGui window. Other fingers remain game-owned.
-eagler::thprac::PracticePointer practice_pointers;
 void pointer(int type,int id,float x,float y){
     if(type<0||type>2||!std::isfinite(x)||!std::isfinite(y))return;
-    using Route=eagler::thprac::PracticePointer::TouchRoute;
-    if(type==0&&practice_pointers.route(1,id,false))THPrac::Sdl::reset_input();
-    const auto decision=practice_pointers.route_touch(unsigned(type),id,type==0&&THPrac::Sdl::enabled&&(THPrac::TH08::practice_open()||THPrac::Sdl::captures_pointer()),false,x*640.f,y*480.f);
-    if(decision.route==Route::Pending)return;
-    if(decision.route==Route::Tap){THPrac::Sdl::pointer_position(1,decision.x,decision.y);THPrac::Sdl::pointer_position(2,x*640.f,y*480.f);return;}
-    if(decision.route==Route::Ui){THPrac::Sdl::pointer_position(type==0?1:type==1?0:2,x*640.f,y*480.f);return;}
     const auto state=touch_state();sync_touch_context(state);const auto now=SDL_GetTicks();
     const auto forward=[&](int kind,float nx,float ny){if(runtime&&(state.context==1||state.context==2))runtime->motion.touch_event(touch_stage(),kind,id,nx,ny);touch.pointer(kind,id,nx,ny,now,state,runtime&&runtime->keyboard_state()[16]);};
-    if(decision.route==Route::BeginGame)forward(0,decision.x/640.f,decision.y/480.f);
-    forward(type,x,y);
+    THPrac::Sdl::route_touch(type,id,x,y,THPrac::Sdl::enabled&&THPrac::TH08::practice_open(),forward);
 }
-void cancel_touch(){practice_pointers.reset();THPrac::Sdl::reset_input();if(runtime){runtime->motion.touch_cancel(touch_stage());runtime->motion.target(0,0,0);}touch.cancel_transient();}
+void cancel_touch(){THPrac::Sdl::reset_input();if(runtime){runtime->motion.touch_cancel(touch_stage());runtime->motion.target(0,0,0);}touch.cancel_transient();}
 bool read_interpolation_ready(){
     if(!runtime||runtime->app.loading_game()||runtime->app.title.modal())return false;
     if(runtime->app.title.active())return true;

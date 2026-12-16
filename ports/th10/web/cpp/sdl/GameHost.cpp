@@ -100,9 +100,6 @@ struct Key {
 #include "../../../portable/input/KeyboardMap.inc"
 touhou::input::TouchController gestures;
 
-#ifdef THPRAC_PORTABLE
-static int ui_contact=-1;
-#endif
 touhou::input::TouchState touch_state(){touhou::input::TouchState s;if(!session||!session->app)return s;u32 raw[8];application_touch_state(session->app,raw);float values[5];std::memcpy(values,raw+3,20);
     s.context=raw[0];s.instance=raw[1];s.ready=raw[2];s.x=values[0];s.y=values[1];s.fast=values[2];s.slow=values[3];s.min_x=-184;s.max_x=184;s.min_y=32;s.max_y=432;return s;}
 World* touch_world(){return session&&session->app?session->app->world:nullptr;}
@@ -111,7 +108,6 @@ void cancel(bool native=true){if(auto* world=touch_world()){world->motion.touch_
     if(native)eagler::touch::Cancel();
 #endif
 #ifdef THPRAC_PORTABLE
-    ui_contact=-1;
     THPrac::Sdl::reset_input();
 #endif
 }
@@ -129,16 +125,14 @@ void touch(int type,int id,float x,float y){
 #ifdef EAGLER_NATIVE_TOUCH
     sync_native_touch();
 #endif
-#ifdef THPRAC_PORTABLE
-    if(THPrac::Sdl::enabled&&(ui_contact==id||ui_contact==-1)){
-        THPrac::Sdl::pointer_position(type==0?1:type==2?2:0,x*640.f,y*480.f);
-        if(!type&&(THPrac::TH10::practice_open()||THPrac::Sdl::captures_pointer()))ui_contact=id;
-        if(ui_contact==id){if(type==2)ui_contact=-1;return;}
-    }
-#endif
+    if(unsigned(type)>2||!std::isfinite(x)||!std::isfinite(y))return;
     const auto state=touch_state();sync_touch_context(state);const auto now=SDL_GetTicks();
     const auto forward=[&](int kind,float nx,float ny){if((state.context==1||state.context==2))if(auto* world=touch_world())world->motion.touch_event(world->state.game.stage,kind,id,nx,ny);gestures.pointer(kind,id,nx,ny,now,state,session&&session->input&&session->input->snapshot.virtual_keys[16]);};
+#ifdef THPRAC_PORTABLE
+    THPrac::Sdl::route_touch(type,id,x,y,THPrac::Sdl::enabled&&THPrac::TH10::practice_open(),forward);
+#else
     forward(type,x,y);
+#endif
 }
 }
 #ifdef __ANDROID__

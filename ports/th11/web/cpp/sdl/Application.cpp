@@ -473,15 +473,18 @@ void touch_event(int type,int id,float x,float y){
     sync_touch();
 #endif
     if(unsigned(type)>2||!std::isfinite(x)||!std::isfinite(y))return;
+    const auto forward=[&](int kind,float nx,float ny){gestures.pointer(kind,id,nx,ny,SDL_GetTicks(),touch_state(),false);};
 #ifdef THPRAC_PORTABLE
-    if(THPrac::Sdl::enabled){
-        THPrac::Sdl::pointer_position(type==0?1:type==2?2:0,x*640,y*480);
-        if(THPrac::Sdl::captures_pointer())return;
-    }
+    THPrac::Sdl::route_touch(type,id,x,y,THPrac::Sdl::enabled&&THPrac::TH11::practice_open(),forward);
+#else
+    forward(type,x,y);
 #endif
-    gestures.pointer(type,id,x,y,SDL_GetTicks(),touch_state(),false);
 }
 void cancel_touch(){
+#ifdef THPRAC_PORTABLE
+    THPrac::Sdl::touches.reset();
+    THPrac::Sdl::cancel_pointer();
+#endif
     gestures.cancel_transient();if(app.session.battle)app.session.battle->player_input.movement.touch_mode=0;
 }
 bool sample_and_tick(){
