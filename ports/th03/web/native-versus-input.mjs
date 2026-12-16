@@ -27,3 +27,64 @@ export function createRoomSelectionInput() {
     return bits & 256 ? (bits & ~256) | 512 : bits;
   };
 }
+
+// A stalled simulation cannot consume controls, but a tap can start and
+// finish between two ticks. Keep distinct presses, never a backlog of holds.
+export function createRoomDirections() {
+  const taps = [];
+  let held = 0, chord = false;
+  return {
+    change(next) {
+      if (next === held) return;
+      const pressed = next & ~held;
+      if (pressed) {
+        // A second key pressed while the first is still down is a diagonal.
+        if (chord && (next & held) === held) taps[taps.length - 1] = next;
+        else {
+          if (taps.length === 3) taps.shift();
+          taps.push(next);
+        }
+      }
+      chord = !!pressed;
+      held = next;
+    },
+    sample() {
+      if (taps.length <= 1) chord = false;
+      return taps.shift() ?? held;
+    },
+    clear() {
+      taps.length = 0;
+      held = 0;
+      chord = false;
+    },
+  };
+}
+
+// Warning cut-ins and extra vsyncs take network ticks without reading player
+// actions. Keep one X per seat until the next gameplay tick, not until the
+// player has enough gauge. The native game still decides Bomb vs Hyper.
+export function createRoomBombInput(engine) {
+  let pending = 0;
+  return {
+    capture: () => pending,
+    restore(value) { pending = value; },
+    clear() { pending = 0; },
+    apply(lanes) {
+      const pressed = (lanes[0] & 16) | ((lanes[1] & 16) << 1);
+      if (!(pending | pressed)) return;
+      if (engine._th03_classic_scene() !== 9 || !engine._th03_classic_surrender_allowed()) {
+        pending = 0;
+        return;
+      }
+      pending |= pressed;
+      if (!engine._th03_classic_reads_controls()) {
+        lanes[0] &= ~16;
+        lanes[1] &= ~16;
+        return;
+      }
+      lanes[0] |= pending & 16;
+      lanes[1] |= (pending >> 1) & 16;
+      pending = 0;
+    },
+  };
+}

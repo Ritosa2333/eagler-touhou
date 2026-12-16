@@ -294,4 +294,41 @@ const samePixels = (a, b, message) => assert.equal(Buffer.compare(a, b), 0, mess
     assert.equal(direct._th03_semantic_state_hash(), buffered._th03_semantic_state_hash());
   }
   console.log(`TH03 opponent presentation: verified ${changed} changed native images with byte-identical local playfield, state and replay`);
+  // Seed 42: standing still is lethal at tick 3705. Moving right seven
+  // ticks earlier dodges it, but the remote input is late.
+  const [live, exact] = await Promise.all([create(), create()]);
+  start(live, exact, null, 42);
+  for (let i = 0; i < 3698; ++i) {
+    clock += tickMs;
+    step(live, 0, 0); step(exact, 0, 0);
+  }
+  for (const engine of [live, exact]) assert.equal(engine._th03_classic_capture(15), 1);
+  for (let i = 0; i < 8; ++i) {
+    assert.equal(live._th03_classic_capture(0), 1);
+    const before = i === 7 && pixels(live, 256);
+    live._th03_classic_speculative(1, 0);
+    step(live, 0, 0);
+    live._th03_classic_speculative(0, 0);
+    assert.equal(live._th03_classic_boundary(), +(i === 7), 'reject only the lethal tick');
+    if (i === 7) {
+      assert.equal(live._th03_classic_restore(0), 1);
+      samePixels(pixels(live, 256), before, 'rejecting a fatal hit preserves the last live image');
+    }
+    live._th03_classic_release_visual(0);
+  }
+  for (const direction of [8, 0]) {
+    for (const engine of [live, exact]) assert.equal(engine._th03_classic_restore(15), 1);
+    for (let i = 0; i < 12; ++i) {
+      clock += tickMs;
+      live._th03_classic_speculative(0, +(i < 7));
+      step(live, direction, direction);
+      step(exact, direction, direction);
+      assert.equal(live._th03_classic_boundary(), 0);
+    }
+    assert.equal(live._th03_classic_surrender_allowed(), direction ? 1 : 0);
+    assert.equal(live._th03_semantic_state_hash(), exact._th03_semantic_state_hash());
+    assert.equal(live._th03_semantic_replay_samples(), exact._th03_semantic_replay_samples());
+    samePixels(pixels(live, 256), pixels(exact, 256), 'late dodge and confirmed death match direct play');
+  }
+  console.log('TH03 lethal prediction: preserved pre-hit pixels; late dodge and real death match direct play');
 })().catch(error => { console.error(error); process.exitCode = 1; });

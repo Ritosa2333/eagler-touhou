@@ -33,7 +33,7 @@ extern "C" { extern int th03_room_short_knockback; }
 extern "C" { extern int th03_semantic_speculative, th03_semantic_boundary, th03_match_winner, th03_assist_charge, th03_room_replay; extern unsigned th03_match_serial; }
 extern "C" { int th03_room_rank = -1; }
 static std::uint32_t th03_room_seed = 0;
-extern "C" { int th03_semantic_capture(int); int th03_semantic_restore(int, const th03::eagler_visual::Checkpoint *); }
+extern "C" { int th03_semantic_reads_controls(); int th03_semantic_capture(int); int th03_semantic_restore(int, const th03::eagler_visual::Checkpoint *); }
 extern "C" { extern int th03_charge_enabled, th03_charge_mode[2], th03_charge_input[2][4], th03_charge_output[2][4], th03_charge_reset[2], th03_charge_overflow; }
 extern "C" { extern int th03_capture_shot_owner, th03_shot_owner; }
 
@@ -361,6 +361,7 @@ void th03_classic_speculative(int value, int replaying) {
 	th03_semantic_speculative = value != 0;
 	replaying_visual = replaying != 0;
 }
+EMSCRIPTEN_KEEPALIVE int th03_classic_reads_controls() { return th03_semantic_reads_controls(); }
 int th03_classic_boundary() { return th03_semantic_boundary; }
 void* th03_classic_audio_commands() { return frame_commands.data(); }
 int th03_classic_audio_command_count() { return static_cast<int>(frame_command_count); }

@@ -573,10 +573,17 @@ replace('src/core/frame/player_movement.inl',
 replace('src/core/frame/player_movement.inl',
         '\t\tif(result == MoveResult::valid) {\n\t\t\tapply_velocity(player, velocity);',
         '\t\tif(result == MoveResult::valid) {\n\t\t\tif(focus) { velocity.x = exact::arithmetic_shift_right(velocity.x, 1U); velocity.y = exact::arithmetic_shift_right(velocity.y, 1U); }\n\t\t\tapply_velocity(player, velocity);')
+# A predicted lethal collision hides the player immediately and clears the
+# field on the following tick. Reject that first frame via the snapshot
+# boundary; the original collision runs unchanged once inputs are confirmed.
+replace('src/core/frame/player_collision.inl',
+        '\t\t\tplayer.lose_anim_time = 0x30U;',
+        '\t\t\tif(th03_semantic_speculative) th03_semantic_boundary = 1;\n'
+        '\t\t\tplayer.lose_anim_time = 0x30U;')
 replace('src/core/frame/player_collision.inl',
         'std::optional<std::int8_t> player_knockback_update(',
-        '''// Four forced-motion ticks retain the hit cue. The original timers
-// still govern invulnerability, charging and shot availability.
+        '''// Only legacy recordings and spectator streams marked shortKnockback
+// allow steering after four ticks. Live matches use the original timers.
 bool th03_can_steer_after_hit(const DeterministicState &state, std::uint8_t seat) noexcept
 {
 	const auto &player = state.players[seat];
@@ -1018,6 +1025,13 @@ replace('include/th03/app/new_classic/replay/new_classic_replay.hpp',
 replace('src/app/main/main_process_driver_internal.hpp',
         'MainProcessDriver(const MainProcessDriver &) = delete;\n\tMainProcessDriver &operator=(const MainProcessDriver &) = delete;',
         'MainProcessDriver(const MainProcessDriver &) = default;\n\tMainProcessDriver &operator=(const MainProcessDriver &) = default;')
+replace('src/app/main/main_process_driver_internal.hpp',
+        'class MainProcessDriver final {\npublic:',
+        '''class MainProcessDriver final {
+public:
+	[[nodiscard]] bool th03_reads_player_controls() const noexcept {
+		return input_context_ == InputContext::gameplay && hold_samples_remaining_ == 0U;
+	}''')
 replace('src/app/main/main_process_driver.cpp',
         '#include "main/main_process_driver_internal.hpp"',
         '#include "main/main_process_driver_internal.hpp"\nextern "C" { extern int th03_semantic_speculative, th03_semantic_boundary; }')
@@ -1215,6 +1229,10 @@ extern "C" int th03_selection_index(int seat) {
  if(!document || !document->metadata)return -1;
  const auto paletted=document->metadata->paletted_character[static_cast<std::size_t>(seat)];
  return paletted>=1 && paletted<=18 ? (paletted-1)/2 : -1;
+}
+extern "C" int th03_semantic_reads_controls() {
+ auto *backend=th03_active_vs_backend;
+ return backend && backend->vs_driver && backend->vs_driver->th03_reads_player_controls();
 }
 extern "C" int th03_semantic_interstitial() {
  auto *backend=th03_active_vs_backend;

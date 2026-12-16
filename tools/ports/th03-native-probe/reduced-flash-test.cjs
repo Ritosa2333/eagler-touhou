@@ -130,6 +130,41 @@ const pcm = module => {
   assert.ok(jumps(title[1])>=16, 'original long intro contains repeated bright flashes');
   assert.ok(jumps(title[0])<=2, 'reduced flash removes the repeating title strobe');
   console.log(`Solo title: ${jumps(title[1])} large brightness jumps narrowed to ${jumps(title[0])}`);
+  // With seed 42, both idle players take the same nonfatal hit. Locate its
+  // first knockback tick by movement, independent of selection/intro length.
+  for (const module of [reduced, full]) {
+    module._th03_classic_destroy();
+    module._th03_classic_room_seed(42);
+    assert.equal(module._th03_classic_create_versus(), 1);
+  }
+  for (let i = 0; i < 750 && !full._th03_classic_surrender_allowed(); i++) {
+    const confirm = i % 60 < 5 ? 32 : 0;
+    step(confirm, confirm);
+  }
+  assert.ok(full._th03_classic_surrender_allowed());
+  const startX = full._th03_classic_point_x();
+  for (let i = 0; i < 1200 && full._th03_classic_point_x() === startX; i++) step();
+  assert.notEqual(full._th03_classic_point_x(), startX, 'idle player was knocked back');
+  for (let tick = 1; tick <= 112; tick++) {
+    const original = pixels(full), filtered = pixels(reduced);
+    for (const [x, y] of [[full._th03_classic_point_x(), full._th03_classic_point_y()],
+                          [full._th03_classic_point_x2(), full._th03_classic_point_y2()]]) {
+      let glowPixels = 0;
+      for (let row = y - 14; row < y + 18; row++) {
+        const offset = (row * 640 + x - 14) * 4;
+        assert.ok(original.subarray(offset, offset + 128).equals(filtered.subarray(offset, offset + 128)),
+          'reduced flash changed the player sprite on hit tick ' + tick);
+        for (let col = x - 14; col < x + 18; col++) {
+          if (colorAt(original, col, row) === 0xffee9999) glowPixels++;
+        }
+      }
+      // Reimu's invincible cel replaces the black outlines every other page.
+      assert.equal(glowPixels > 250, tick < 110 && tick % 2 === 1, 'invincibility glow on tick ' + tick);
+    }
+    step();
+  }
+  console.log('Both seats retain the original post-hit glow and recovery timing with reduced flash');
+
   const cases = [
     ['Reimu', 0, 74, 88, 140],
     ['Mima', 1],

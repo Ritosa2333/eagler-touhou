@@ -130,7 +130,7 @@ function prepareShot(engine){
   return true;
  };
 }
-function stop(){selectionView=undefined;stopped=true;drawPause(null,null);roomLoad?.abort();roomLoad=undefined;spectatorSelection?.stop();spectatorSelection=undefined;spectatorGestures?.abort();spectatorGestures=undefined;bgm?.stop();bgm=undefined;replayPlayer?.stop();replayPlayer=undefined;roomRecorder?.stop();roomRecorder=undefined;clearInterval(reportTimer);publisher?.stop();publisher=undefined;viewer?.stop();viewer=undefined;clearInterval(timer);cancelAnimationFrame(animation);advance=undefined;match?.stop();match=undefined;recoveryTasks?.port1.close();recoveryTasks?.port2.close();recoveryTasks=undefined;transport?.close();transport=undefined;engine?._th03_classic_destroy();engine=drawnEngine=drawnCanvas=frameImage=frameBuffer=undefined;canvas()?.removeEventListener('pointerdown',clickMenu);canvas()?.removeEventListener('pointerdown',unlock);removeEventListener('keydown',unlock);delete globalThis.__eaglerPC98Input.menuPointer;void audio?.close();audio=effectsGain=undefined;audioTime=0;}
+function stop(){globalThis.__eaglerPC98Input?.roomBattle(false);selectionView=undefined;stopped=true;drawPause(null,null);roomLoad?.abort();roomLoad=undefined;spectatorSelection?.stop();spectatorSelection=undefined;spectatorGestures?.abort();spectatorGestures=undefined;bgm?.stop();bgm=undefined;replayPlayer?.stop();replayPlayer=undefined;roomRecorder?.stop();roomRecorder=undefined;clearInterval(reportTimer);publisher?.stop();publisher=undefined;viewer?.stop();viewer=undefined;clearInterval(timer);cancelAnimationFrame(animation);advance=undefined;match?.stop();match=undefined;recoveryTasks?.port1.close();recoveryTasks?.port2.close();recoveryTasks=undefined;transport?.close();transport=undefined;engine?._th03_classic_destroy();engine=drawnEngine=drawnCanvas=frameImage=frameBuffer=undefined;canvas()?.removeEventListener('pointerdown',clickMenu);canvas()?.removeEventListener('pointerdown',unlock);removeEventListener('keydown',unlock);delete globalThis.__eaglerPC98Input.menuPointer;void audio?.close();audio=effectsGain=undefined;audioTime=0;}
 function menuPointer(message){const state=match?.pause.state;if(!state||state.owner===null)return false;if(state.owner===localSeat&&message.type==='down'){const r=canvas().getBoundingClientRect(),scale=Math.min(r.width/640,r.height/400),x=(message.x*r.width-(r.width-640*scale)/2)/scale,y=(message.y*r.height-(r.height-400*scale)/2)/scale,left=16+localSeat*320,row=Math.floor((y-100)/46);if(x>=left&&x<left+288&&row>=0&&row<3&&(y-100)%46<40&&(row===0||state.allowed))menuChoice=row+1;}return true;}
 function clickMenu(event){unlock();if(event.pointerType==='touch')return;const r=canvas().getBoundingClientRect(),scale=Math.min(r.width/640,r.height/400),left=r.left+(r.width-640*scale)/2,top=r.top+(r.height-400*scale)/2;menuPointer({type:'down',x:(event.clientX-left)/(640*scale),y:(event.clientY-top)/(400*scale)});}
 const contentReads=new WeakMap();
@@ -242,7 +242,7 @@ async function startSpectator(options,music){bgm=roomMusic(options.musicSource,m
    const intro=!!(state&PC98_SELECTION_INTRO);
    if(previewStage){bootSelection(selectionEngine);previewClock=undefined;}
    previewView.state.preview(state);
-   if(selectionEngine._th03_classic_show_selection(state&0xfff)!==1){report(Error('观战选人状态无效'));return false;}
+   if(selectionEngine._th03_classic_show_selection(previewView.state.snapshot(true)&0xfff)!==1){report(Error('观战选人状态无效'));return false;}
    paintedSelection=state;previewStage=intro;paintSelection();
    previewClock??=nativeFrameClock(advanceSelection);
   }
@@ -318,7 +318,7 @@ export const managedAPI={
   transport.connect();
   const [native]=await Promise.all([prepareEngine(signal),inbox.opened]);signal.throwIfAborted();engine=native;
   bgm=roomMusic(options.musicSource,music);engine._th03_classic_external_music(1);
-  setRoomRules(engine,options.netplayDifficulty,options.netplaySeed);engine._th03_classic_room_hit_recovery(1);const result=engine._th03_classic_create_versus();if(result!==1)throw Error('原生游戏启动失败：'+result);if(typeof options.th03ReducedFlash==='boolean')engine._th03_classic_reduced_flash(+options.th03ReducedFlash);
+  setRoomRules(engine,options.netplayDifficulty,options.netplaySeed);engine._th03_classic_room_hit_recovery(0);const result=engine._th03_classic_create_versus();if(result!==1)throw Error('原生游戏启动失败：'+result);if(typeof options.th03ReducedFlash==='boolean')engine._th03_classic_reduced_flash(+options.th03ReducedFlash);
   bgm.setSource(nativeMusicSource(engine._th03_classic_music_source(),options.musicSource??'original'));
   bgm.setMasterVolume(engine._th03_classic_master_volume());bgm.setMusicVolume(engine._th03_classic_music_volume());
   engine._th03_classic_enable_live_selection();
@@ -356,7 +356,7 @@ export const managedAPI={
    const id=crypto.randomUUID().replaceAll('-','').slice(0,16),generation=spectatorGeneration++;
    const own=spectatorMatch={rows:[],end:false};
    const tape={get length(){return own.rows.length;},get end(){return own.end;},slice:(a,b)=>own.rows.slice(a,b),row:i=>own.rows[i]};
-   const header={game:'03',players:2,version:1,spectatorInputOnly:true,nativeMatch:true,match:id,initial:btoa(binary),shortKnockback:true,tickMs:1000*9328/526315,focus:options.netplayDisableFocus!==true,showHitboxes:roomHitboxes,...roomRules};
+   const header={game:'03',players:2,version:1,spectatorInputOnly:true,nativeMatch:true,match:id,initial:btoa(binary),shortKnockback:false,tickMs:1000*9328/526315,focus:options.netplayDisableFocus!==true,showHitboxes:roomHitboxes,...roomRules};
    publication=publication.then(()=>{
     if(stopped||signal.aborted||spectatorFailed)return;
     const socket=globalThis.__th03PeerTransport?.relay;if(socket?.readyState!==1)throw Error('观战上传连接未就绪');
@@ -404,7 +404,12 @@ export const managedAPI={
   document.querySelector('#cover').hidden=true;
   canvas().addEventListener('pointerdown',clickMenu);canvas().addEventListener('pointerdown',unlock);canvas().focus();
   addEventListener('keydown',unlock,{once:true});
-  advance=(rollback?nativePresentationClock:nativeFrameClock)(()=>{if(stopped)return;try{return match.tick();}catch(error){report(error);}});
+  const clock=(rollback?nativePresentationClock:nativeFrameClock)(()=>{if(stopped)return;try{return match.tick();}catch(error){report(error);}});
+  advance=now=>{
+   // Observe the pad even when rollback cannot enqueue another frame.
+   input.roomBattle(engine._th03_classic_scene()===9 && match.pause.state.owner===null && !!engine._th03_classic_surrender_allowed());
+   clock(now);
+  };
   timer=setInterval(()=>{if(document.hidden)advance?.(performance.now());},TH03_TICK_MS);
   animation=requestAnimationFrame(draw);
  },
