@@ -39,7 +39,7 @@ try{
    }
    for(const numeric of [0,1]){
     check(m._th05_native_coop_probe(29,0,numeric),'sidebar draw');
-    for(let seat=0;seat<3;seat++)markers.push({numeric,seat,expected:m._th05_native_coop_probe(30,seat,3)>>>0,actual:hash(pixels(numeric?472:464,168+seat*32,16,16))});
+    for(let seat=0;seat<3;seat++)markers.push({numeric,seat,expected:m._th05_native_coop_probe(30,seat,3)>>>0,actual:hash(pixels(456,120+seat*36,16,16))});
    }
    return {points,hidden,shots,markers};
   },character);

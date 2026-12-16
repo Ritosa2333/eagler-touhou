@@ -408,7 +408,7 @@ void CStageResource::DrawGauge(int curValue,int fullValue,int drawX,int drawY,fl
 }
 
 // Native phase boundaries plus discrete HP-triggered changes; no time/cycle thresholds.
-void CStageResource::DrawHPPhaseMarkers(int curHP,int fullHP,int drawX,int drawY,bool midBoss)
+void CStageResource::DrawHPPhaseMarkers(int curHP,int fullHP,int drawX,int drawY,bool midBoss,int width)
 {
  if(!practice::Options().hpPhaseMarkers||curHP<=0||fullHP<=0)return;
  const int* marks=NULL;int count=0;
@@ -437,9 +437,9 @@ void CStageResource::DrawHPPhaseMarkers(int curHP,int fullHP,int drawX,int drawY
    case 6:use(extra,8);break;
   }
  }
- const int filled=(curHP<fullHP?curHP:fullHP)*128/fullHP;
+ const int filled=(curHP<fullHP?curHP:fullHP)*width/fullHP;
  for(int i=0;i<count;i++){
-  const int pixel=marks[i]*128/fullHP;
+  const int pixel=marks[i]*width/fullHP;
   if(pixel<=0||pixel>=filled)continue;
   // ZUN.COM's gauge glyph occupies rows 4..11. Inclusive rectangle = one pixel wide.
   const float x=float(drawX+pixel);
