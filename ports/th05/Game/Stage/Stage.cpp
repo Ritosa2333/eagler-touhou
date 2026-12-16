@@ -646,6 +646,8 @@ int CStage::StepFrame(unsigned short liveInput)
 
 	if (m_pDialogue->Step()==0){TickBossBar();return 0;}
 
+	m_pChara->m_contacts.clear();
+	m_pChara->m_showContacts=CGame::GVar().m_hitboxes==CGlobalVariableAndStatistics::HitboxesAll;
 	original::Frame(m_pBackground->GetCurScrollSpeed()!=0,m_curScore);
 	m_curFrame++;
 

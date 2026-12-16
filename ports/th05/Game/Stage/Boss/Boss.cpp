@@ -71,7 +71,7 @@ int CBoss::GetDmgAndTestCrash(float dmgAreaHalfWidth,float dmgAreaHalfHeight,int
 	if (dmg!=0)
 		m_pStage->m_bPlaySound[soundIdx]=true;
 
-	if (m_pStage->m_pChara->TestCrash(m_curX,m_curY,16.0f*16.0f,16.0f*16.0f))
+	if (m_pStage->m_pChara->TestCrash(m_curX,m_curY,16.0f*16.0f,16.0f*16.0f,this))
 		m_pStage->m_pChara->m_bMiss=true;
 
 	return dmg;

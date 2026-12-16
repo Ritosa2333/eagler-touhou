@@ -281,7 +281,7 @@ void CBossStage3::StepPuppet()
 			else
 				m_puppet[i].shootAge++;
 		}
-		if (m_pStage->m_pChara->TestCrash(m_puppet[i].curX,m_puppet[i].curY,12.0f*16.0f,12.0f*16.0f))
+		if (m_pStage->m_pChara->TestCrash(m_puppet[i].curX,m_puppet[i].curY,12.0f*16.0f,12.0f*16.0f,&m_puppet[i]))
 			m_pStage->m_pChara->m_bMiss=true;
 		if (m_shieldState!=3)
 		{
@@ -718,7 +718,7 @@ void CBossStage3::StepShieldAndShoot()
 												56.0f*16.0f,4.0f*16.0f,false,true);
 	if (dmg>0)
 		m_pStage->m_bPlaySound[9]=true;
-	if (m_pStage->m_pChara->TestCrash(m_puppet[0].curX+64.0f*16.0f,m_puppet[0].curY,64.0f*16.0f,4.0f*16.0f))
+	if (m_pStage->m_pChara->TestCrash(m_puppet[0].curX+64.0f*16.0f,m_puppet[0].curY,64.0f*16.0f,4.0f*16.0f,&m_puppet[0]))
 		m_pStage->m_pChara->m_bMiss=true;
 	if (m_curPhaseFrame%16==0)
 		if (m_curPhaseFrame%256<160+m_curPhase/3*32)

@@ -127,7 +127,7 @@ void CKnifeBullet::Step()
 			}
 			continue;
 		}
-		if (m_pStage->m_pChara->TestCrash(m_bullet[i].curX,m_bullet[i].curY,7.0f*16.0f,7.0f*16.0f))
+		if (m_pStage->m_pChara->TestCrash(m_bullet[i].curX,m_bullet[i].curY,7.0f*16.0f,7.0f*16.0f,&m_bullet[i]))
 		{
 			m_pStage->m_pChara->m_bMiss=true;
 			m_bullet[i].flag=2;

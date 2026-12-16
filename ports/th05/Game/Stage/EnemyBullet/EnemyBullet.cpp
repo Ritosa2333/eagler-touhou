@@ -378,7 +378,7 @@ void CEnemyBullet::Shoot(ENEMY_SHOOT_INFO *shootInfo,bool bSpecialBullet,bool bA
 	if (shootInfo->shootOrigX<=m_clipXLow||shootInfo->shootOrigX>=m_clipXHigh||
 		shootInfo->shootOrigY<=m_clipYLow||shootInfo->shootOrigY>=m_clipYHigh)
 		return;
-	if (m_pStage->m_pChara->TestCrash(shootInfo->shootOrigX,shootInfo->shootOrigY,4.0f*16.0f,4.0f*16.0f))
+	if (m_pStage->m_pChara->TestCrash(shootInfo->shootOrigX,shootInfo->shootOrigY,CChara::BulletHitRadius*16,CChara::BulletHitRadius*16))
 	{
 		m_pStage->m_pChara->m_bMiss=true;
 	}
@@ -719,6 +719,9 @@ void CEnemyBullet::Step()
 					m_bullets[i].flag=2;						//outside play area, remove
 					continue;
 				}
+				// Both sprite and pellet centers share the player's +/-4px box.
+				if (!m_clearEnemyBulletTimeLeft && m_bullets[i].dieStageAndMoveType<4)
+					m_pStage->m_pChara->ShowContact(m_bullets[i].curX,m_bullets[i].curY,0,0,&m_bullets[i]);
 				if (m_clearEnemyBulletTimeLeft>0 || (nativeMotion&&m_pStage->m_pChara->m_invulnerableTimeLeft!=0))
 					continue;
 				float charaX=m_pStage->m_pChara->GetCurX();
@@ -742,7 +745,7 @@ void CEnemyBullet::Step()
 				else
 				{
 					//test crash with chara, the PC98 ver assumes only grazed bullets can crash chara
-					if (m_pStage->m_pChara->TestCrash(m_bullets[i].curX,m_bullets[i].curY,4.0f*16.0f,4.0f*16.0f))
+					if (m_pStage->m_pChara->TestCrash(m_bullets[i].curX,m_bullets[i].curY,CChara::BulletHitRadius*16,CChara::BulletHitRadius*16))
 					{
 						m_bullets[i].flag=2;
 						m_pStage->m_pChara->m_bMiss=true;

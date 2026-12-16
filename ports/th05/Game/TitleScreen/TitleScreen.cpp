@@ -14,14 +14,14 @@ namespace th5w{
 
 namespace {
 enum Page { General, Display, Sound, PageCount };
-enum Item { Heading, Rank, Lives, Bombs, Speed, Point, Dream, Power, Smooth, Bgm, Effects, Reset, Back };
+enum Item { Heading, Rank, Lives, Bombs, Speed, Point, Hitboxes, Dream, Power, Smooth, Bgm, Effects, Reset, Back };
 struct MenuPage {
-    Item rows[7];
+    Item rows[8];
     int count;
 };
 constexpr MenuPage pages[] = {
     {{Heading,Rank,Lives,Bombs,Speed,Reset,Back},7},
-    {{Heading,Point,Dream,Power,Smooth,Reset,Back},7},
+    {{Heading,Point,Hitboxes,Dream,Power,Smooth,Reset,Back},8},
     {{Heading,Bgm,Effects,Reset,Back},5}
 };
 constexpr int MainStep=19;
@@ -29,6 +29,7 @@ constexpr int mainY(int row) { return 264 + row * MainStep; }
 int optionY(const MenuPage& page, int row) {
     if (page.rows[row]==Reset) return 378;
     if (page.rows[row]==Back) return 398;
+    if (page.count==8) return 256 + row * 20;
     return 266 + row * 21;
 }
 struct MenuColor { float r,g,b; };
@@ -430,7 +431,13 @@ void CTitleScreen::DrawOptionMenuItems()
         case Lives: setting(tr(L"\u6b8b\u673a",L"\u6b8b\u6a5f",L"Player"),std::to_wstring(g.m_nInitLife));break;
         case Bombs: setting(tr(L"\u70b8\u5f39",L"\u30dc\u30e0",L"Bomb"),std::to_wstring(g.m_nInitBomb));break;
         case Speed: setting(tr(L"\u6e38\u620f\u901f\u5ea6",L"\u901f\u5ea6",L"Speed"),g.m_turboMode?tr(L"\u6807\u51c6",L"\u6a19\u6e96",L"Normal"):tr(L"\u6162\u901f",L"\u4f4e\u901f",L"Slow"));break;
-        case Point: setting(tr(L"\u5224\u5b9a\u70b9",L"\u5224\u5b9a\u70b9",L"Hitbox"),o.alwaysHitbox?tr(L"\u5e38\u663e",L"\u5e38\u6642",L"Always"):o.showHitbox?tr(L"\u4f4e\u901f",L"\u4f4e\u901f",L"Focus"):L"OFF");break;
+        case Point: setting(tr(L"\u5224\u5b9a\u70b9",L"\u5224\u5b9a\u70b9",L"Point"),o.alwaysHitbox?tr(L"\u5e38\u663e",L"\u5e38\u6642",L"Always"):o.showHitbox?tr(L"\u4f4e\u901f",L"\u4f4e\u901f",L"Focus"):L"OFF");break;
+        case Hitboxes:
+            setting(tr(L"\u78b0\u649e\u7bb1",L"\u5f53\u305f\u308a\u5224\u5b9a",L"Hitboxes"),
+                    g.m_hitboxes==g.HitboxesAll?tr(L"\u5168\u90e8",L"\u5168\u3066",L"All"):
+                    g.m_hitboxes==g.HitboxesSelf?tr(L"\u4ec5\u81ea\u673a",L"\u81ea\u6a5f",L"Self"):
+                    tr(L"\u5173\u95ed",L"\u30aa\u30d5",L"OFF"));
+            break;
         case Dream: setting(tr(L"\u68a6\u69fd",L"\u5922\u30b2\u30fc\u30b8",L"Dream"),o.numericDream?tr(L"\u6570\u5b57",L"\u6570\u5024",L"Number"):tr(L"\u91cf\u8868",L"\u30b2\u30fc\u30b8",L"Gauge"));break;
         case Power: setting(tr(L"\u706b\u529b",L"\u706b\u529b",L"Power"),o.numericPower?tr(L"\u6570\u5b57",L"\u6570\u5024",L"Number"):tr(L"\u91cf\u8868",L"\u30b2\u30fc\u30b8",L"Gauge"));break;
         case Smooth: setting(tr(L"\u5e73\u6ed1",L"\u6ed1\u3089\u304b",L"Smooth"),g.m_smoothMotion?L"ON":L"OFF");break;
@@ -473,6 +480,7 @@ void CTitleScreen::ChangeOption(int delta,bool confirm)
     }
     case Dream: o.numericDream=!o.numericDream;break;
     case Power: o.numericPower=!o.numericPower;break;
+    case Hitboxes: ChangeValue(&g.m_hitboxes,delta,g.HitboxesOff,g.HitboxesAll);break;
     case Smooth: g.m_smoothMotion=!g.m_smoothMotion;break;
     case Bgm: g.m_musicVolume=practice::Config::Bound(g.m_musicVolume+5*delta,0,100);break;
     case Effects: g.m_effectVolume=practice::Config::Bound(g.m_effectVolume+5*delta,0,100);break;
@@ -482,6 +490,7 @@ void CTitleScreen::ChangeOption(int delta,bool confirm)
             g.m_initDifficulty=1;g.m_nInitLife=3;g.m_nInitBomb=3;g.m_turboMode=true;
         } else if (m_optionPage==Display) {
             o.alwaysHitbox=o.showHitbox=o.numericPower=o.numericDream=false;
+            g.m_hitboxes=g.HitboxesOff;
             g.m_smoothMotion=true;
         } else g.m_musicVolume=g.m_effectVolume=100;
         break;
@@ -494,6 +503,7 @@ void CTitleScreen::ChangeOption(int delta,bool confirm)
         if (m_optionPage==General) g.SaveConfig();
         if (m_optionPage==Display) {
             practice::SaveDisplayOptions();
+            WritePrivateProfileStringA("Display","Hitboxes",std::to_string(g.m_hitboxes).c_str(),TH05_SAVE("thprac-uth05.ini"));
             WritePrivateProfileStringA("Display","Smooth",g.m_smoothMotion?"1":"0",TH05_SAVE("thprac-uth05.ini"));
         }
         if (m_optionPage==Sound) g.SaveMenuVolume();

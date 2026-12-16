@@ -73,7 +73,7 @@ void CLargeBullet::Step()
 			}
 			continue;
 		}
-		if (m_pStage->m_pChara->TestCrash(m_bullet[i].curX,m_bullet[i].curY,8.0f*16.0f,8.0f*16.0f))
+		if (m_pStage->m_pChara->TestCrash(m_bullet[i].curX,m_bullet[i].curY,8.0f*16.0f,8.0f*16.0f,&m_bullet[i]))
 			m_pStage->m_pChara->m_bMiss=true;
 
 		int dmg=m_pStage->GetDamageFromChara(m_bullet[i].curX,m_bullet[i].curY,8.0f*16.0f,8.0f*16.0f,false);

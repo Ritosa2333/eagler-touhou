@@ -25,7 +25,6 @@ CChara::CChara(void)
 	m_deltaY=0;
 	m_bDraw=true;
 
-	m_collisionAreaAlpha=0;
  m_missExplodeBaseAngle=0;m_missExplodeRadius=0;
 }
 
@@ -82,17 +81,6 @@ void CChara::MoveChara(unsigned short keyState)
 	{
 		deltaX*=0.5;
 		deltaY*=0.5;
-		if (m_collisionAreaAlpha<100)
-			m_collisionAreaAlpha+=15;
-		if (m_collisionAreaAlpha>100)
-			m_collisionAreaAlpha=100;
-	}
-	else
-	{
-		if (m_collisionAreaAlpha>0)
-			m_collisionAreaAlpha-=15;
-		if (m_collisionAreaAlpha<0)
-			m_collisionAreaAlpha=0;
 	}
 
 #ifdef __EMSCRIPTEN__
@@ -396,7 +384,6 @@ void CChara::Step()
 		m_nextLifeComeTimeLeft--;
 		if (m_nextLifeComeTimeLeft<=32)
 		{
-			m_collisionAreaAlpha=0;
 			if (m_nextLifeComeTimeLeft==32)
 			{
 				m_deltaX=0;m_deltaY=0;
@@ -493,26 +480,84 @@ void CChara::Draw()
 
 void CChara::DrawCollisionArea()
 {
-	if (m_bDraw==false)
-		return;
+	const auto& display=CGame::GVar();
+	const auto& settings=practice::Options();
+	const bool boxes=display.m_hitboxes!=display.HitboxesOff;
+	const bool point=settings.alwaysHitbox ||
+		(settings.showHitbox && CCommonFunctionInput::LShiftKey(m_pStage->GetCurKeyState()));
+	const bool visible=m_bDraw && (!m_nextLifeComeTimeLeft || m_nextLifeComeTimeLeft>32);
+	if (!(visible && (point || boxes)) && m_contacts.empty()) return;
 
-	const practice::AdvancedOptions& settings=practice::Options();
- if (!settings.alwaysHitbox && (!settings.showHitbox || !(m_pStage->GetCurKeyState()&64))) return;
- const int alpha=settings.alwaysHitbox?100:m_collisionAreaAlpha;
- if (alpha<=0) return;
-	//unlike PC98 ver, we draw the collision area
-	if (m_nextLifeComeTimeLeft==0||m_nextLifeComeTimeLeft>32)
-	{
-		web::graphics::Motion marker(web::graphics::Follow(this));
-		float drawX=floor(m_curX/16.0f)*16.0f;
-		float drawY=floor(m_curY/16.0f)*16.0f;
-		// Four native pixels centered on the player; display only.
-		m_pStage->m_pStageRes->DrawRectangle(drawX-16.0f,drawY-16.0f,32.0f,32.0f,1.0f,1.0f,1.0f,true,(float)alpha/100.0f);
+	const int left = m_pStage->m_playAreaUpperLeftX, top = m_pStage->m_playAreaUpperLeftY;
+	const auto& game = *CGame::s_pCurGame;
+	glPushAttrib(GL_ALL_ATTRIB_BITS);
+	glDisable(GL_TEXTURE_2D);
+	glDisable(GL_DEPTH_TEST);
+	glDisable(GL_BLEND);
+	glEnable(GL_SCISSOR_TEST);
+	glScissor(left, game.m_windowHeight - top - 368, 384, 368);
+	glMatrixMode(GL_PROJECTION);
+	glPushMatrix();
+	glLoadIdentity();
+	gluOrtho2D(-left, game.m_windowWidth - left, game.m_windowHeight - top, -top);
+	glMatrixMode(GL_MODELVIEW);
+	glPushMatrix();
+	glLoadIdentity();
+
+	const auto rect = [](int l, int t, int r, int b) {
+		glVertex2f(l, t); glVertex2f(r, t);
+		glVertex2f(r, b); glVertex2f(l, b);
+	};
+	const auto outline = [&](int l, int t, int r, int b) {
+		rect(l, t, r + 1, t + 1);
+		rect(l, b, r + 1, b + 1);
+		rect(l, t, l + 1, b + 1);
+		rect(r, t, r + 1, b + 1);
+	};
+	glBegin(GL_QUADS);
+	glColor4f(0,1,1,1);
+	for (const auto& contact:m_contacts) {
+		web::graphics::Motion motion(web::graphics::Follow(contact.slot));
+		const int l=int(floor((contact.x-contact.halfWidth)/16));
+		const int t=int(floor((contact.y-contact.halfHeight)/16));
+		if (contact.halfWidth==0) rect(l,t,l+1,t+1);
+		else outline(l,t,int(floor((contact.x+contact.halfWidth)/16)),int(floor((contact.y+contact.halfHeight)/16)));
 	}
+	web::graphics::Motion marker(web::graphics::Follow(this));
+	const int x=int(floor(m_curX/16)), y=int(floor(m_curY/16));
+	if (visible && boxes) {
+		outline(x-BulletHitRadius,y-BulletHitRadius,x+BulletHitRadius,y+BulletHitRadius);
+		if (!point) rect(x,y,x+1,y+1);
+	}
+	if (visible && point) {
+		static constexpr const char* shape[] = {
+			"   ###   ", " ##+++## ", " #+rrr+# ", "#+r...r+#", "#+r.W.r+#",
+			"#+r...r+#", " #+rrr+# ", " ##+++## ", "   ###   "
+		};
+		for (int row = 0; row < 9; ++row) {
+			for (int col = 0; col < 9; ++col) {
+				switch (shape[row][col]) {
+				case '#': glColor4f(40/255.f, 16/255.f, 32/255.f, 1); break;
+				case '+': glColor4f(183/255.f, 21/255.f, 61/255.f, 1); break;
+				case 'r': glColor4f(1, 105/255.f, 125/255.f, 1); break;
+				case '.': glColor4f(1, 217/255.f, 220/255.f, 1); break;
+				case 'W': glColor4f(1, 1, 1, 1); break;
+				default: continue;
+				}
+				rect(x + col - 4, y + row - 4, x + col - 3, y + row - 3);
+			}
+		}
+	}
+	glEnd();
+	glPopMatrix();
+	glMatrixMode(GL_PROJECTION);
+	glPopMatrix();
+	glPopAttrib();
 }
 
-bool CChara::TestCrash(float testX,float testY, float testHalfWidth,float testHalfHeight)
+bool CChara::TestCrash(float testX,float testY,float testHalfWidth,float testHalfHeight,const void* slot)
 {
+	if (slot) ShowContact(testX,testY,testHalfWidth,testHalfHeight,slot);
 	if(original::DemoActive())return testX>=m_curX-testHalfWidth&&testX<=m_curX+testHalfWidth&&testY>=m_curY-testHalfHeight&&testY<=m_curY+testHalfHeight;
 	if (testX>=m_curX-testHalfWidth&&testX<=m_curX+testHalfWidth)
 		if (testY>=m_curY-testHalfHeight&&testY<=m_curY+testHalfHeight)

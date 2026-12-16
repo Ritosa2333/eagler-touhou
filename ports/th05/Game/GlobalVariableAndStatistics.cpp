@@ -109,6 +109,7 @@ void CGlobalVariableAndStatistics::SaveMenuVolume()
 void CGlobalVariableAndStatistics::LoadConfig()
 {
     const auto file=TH05_SAVE("thprac-uth05.ini");
+    m_hitboxes=practice::Config::Bound(GetPrivateProfileIntA("Display","Hitboxes",HitboxesOff,file),HitboxesOff,HitboxesAll);
     m_smoothMotion=GetPrivateProfileIntA("Display","Smooth",1,file)!=0;
     m_musicVolume=practice::Config::Bound(GetPrivateProfileIntA("Sound","Music",100,file),0,100);
     m_effectVolume=practice::Config::Bound(GetPrivateProfileIntA("Sound","Effects",100,file),0,100);

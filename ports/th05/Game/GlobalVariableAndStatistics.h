@@ -43,6 +43,8 @@ public:
 	void LoadConfig();
 	void LoadProgramConfig();
 	void SaveConfig();
+    enum HitboxMode { HitboxesOff, HitboxesSelf, HitboxesAll };
+    int m_hitboxes=HitboxesOff;
     bool m_smoothMotion=true;
     int m_musicVolume=100, m_effectVolume=100;
     void SaveMenuVolume();
