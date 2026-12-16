@@ -231,6 +231,7 @@ jobs:
             common
             docs
             tools
+            native/assets
             ports/th09/web/sdl-runtime
             ports/th128/site
             ports/th143/web
