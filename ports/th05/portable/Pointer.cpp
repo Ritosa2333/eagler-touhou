@@ -29,7 +29,9 @@ EMSCRIPTEN_KEEPALIVE int th05_wheel(int direction){
  ImGui::GetIO().MouseWheel+=direction;
  return 1;
 }
+#ifdef __EMSCRIPTEN__
 EMSCRIPTEN_KEEPALIVE int th05_mobile_state(){using namespace eagler::thprac::mobile;poll();return int(enabled)|(int(visible)<<1)|(int(expanded[Cheats])<<2)|(int(expanded[Advanced])<<3)|(int(expanded[Information])<<4);}
+#endif
 EMSCRIPTEN_KEEPALIVE void th05_pointer_cancel(){pointers.reset();edges.clear();if(ImGui::GetCurrentContext())ImGui::GetIO().MouseDown[0]=false;}
 EMSCRIPTEN_KEEPALIVE int th05_pointer(int type,int id,double x,double y,int mouse){
  auto* game=th5w::CGame::s_pCurGame;
@@ -39,6 +41,7 @@ EMSCRIPTEN_KEEPALIVE int th05_pointer(int type,int id,double x,double y,int mous
  }
  if(!th5w::practice::Available()||!ImGui::GetCurrentContext()||type<0||type>2)return 0;
  if(mouse){auto& io=ImGui::GetIO();io.MousePos={float(x),float(y)};if(type!=1)Queue(x,y,type==0);return Hit(x,y);}
+ #ifdef __EMSCRIPTEN__
  const bool passive=th5w::practice::Available()&&eagler::thprac::mobile::passive_pointer(x,y);
  const auto decision=pointers.route_touch(type,id,Hit(x,y),passive,x,y);
  using Route=eagler::thprac::PracticePointer::TouchRoute;
@@ -46,6 +49,7 @@ EMSCRIPTEN_KEEPALIVE int th05_pointer(int type,int id,double x,double y,int mous
  if(decision.route==Route::Pending)return 2;
  if(decision.route==Route::BeginGame)return 3;
  if(decision.route==Route::Tap){Queue(decision.x,decision.y,true);Queue(x,y,false);return 4;}
+ #endif
  return 0;
 }
 }

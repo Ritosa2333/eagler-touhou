@@ -1,4 +1,4 @@
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
 #include "../../portable/Window.hpp"
 #else
 #pragma once

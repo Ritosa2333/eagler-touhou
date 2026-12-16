@@ -850,7 +850,7 @@ void CEnemyBullet::Draw()
             if (b.dieStageAndMoveType>=4)
                 res.DrawStageObjectImage(res.m_patternArray.GetImagePtr(b.imgIdx),b.curX,b.curY);
         } else if (b.bornStageAndGrazeFlag<=2) {
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
             if (web::graphics::Recording()) {
                 web::graphics::PelletShadow(m_dotBulletShadowColor);
                 res.DrawStageObjectImage(res.m_pImgDotBulletShadow,b.curX,b.curY);

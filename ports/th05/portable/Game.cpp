@@ -18,13 +18,13 @@ CGame* CGame::s_pCurGame=nullptr;
 CGame::CGame(){m_windowWidth=640;m_windowHeight=480;m_playArea={32,56,416,424};m_pCurScheme=nullptr;m_curSchemeID=0;m_fpsLimit=56;m_fps=0;m_fpsTimeIdx=0;m_thisFrameDuration=1.f/56;m_thisFrameLostTime=0;memset(m_fpsTimeArray,0,sizeof(m_fpsTimeArray));}
 CGame::~CGame(){}
 void CGame::SetVSYNC(bool){}
-// Browser presentation owns FPS; simulation catch-up must not inflate it.
+// Presentation owns FPS; simulation catch-up must not inflate it.
 void CGame::UpdateFPS(){}
 Cth5DatFile* CGame::FindResource(const char* name){for(auto* pack:{&m_modDat,&m_th5Dat1,&m_th5Dat2})if(pack->GetChildFileIndex(name)>=0)return pack;return nullptr;}
 void CGame::LoadModConfig(){int id=m_modDat.GetChildFileIndex("mod.ini");if(id<0)return;char line[1024];while(m_modDat.Childfgets(line,sizeof(line),id)){unsigned value;if(sscanf(line," TEXT_CODEPAGE = %u",&value)==1)GVar().m_textCodePage=value;if(sscanf(line," USE_SYSTEM_FONT = %u",&value)==1)GVar().m_bUseSystemFont=value!=0;}}
 bool CGame::Initialize(bool){
  m_globalVar.Initialize();
- if(!m_gameWindow.Create(false,640,480)){web::ReportError("WebGL initialization failed");return false;}
+ if(!m_gameWindow.Create(false,640,480)){web::ReportError("Graphics initialization failed");return false;}
  m_input.Initialize();
  struct Asset{const char* path;const char* hash;};
  const Asset assets[]={{"kaiki1.dat","cb6e2344aa93312c3cf40bf16f3a14f2"},{"kaiki2.dat","ca20e3f03946c173a02a62f37bacafd1"},{"zun.com","0005e6571252bed38d416799c0053c0b"}};

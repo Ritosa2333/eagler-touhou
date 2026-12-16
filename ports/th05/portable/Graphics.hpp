@@ -1,11 +1,28 @@
 #pragma once
 #include "Motion.hpp"
+#ifdef _WIN32
+#ifndef APIENTRY
+#define APIENTRY __stdcall
+#endif
+#ifndef WINGDIAPI
+#define WINGDIAPI __declspec(dllimport)
+#endif
+#endif
 #include <GL/gl.h>
+#ifndef GL_CLAMP_TO_EDGE
+#define GL_CLAMP_TO_EDGE 0x812F
+#endif
+#ifdef __EMSCRIPTEN__
 #include <GL/glu.h>
+#endif
 // The game uses a small immediate graphics vocabulary. Translate it to GLES2
 // and keep CPU texture copies for its palette and ending operations.
 namespace th5w::web::graphics {
 bool Initialize();
+GLuint CreateBombLayer(GLuint texture);
+void DeleteBombLayer(GLuint target);
+void BeginBombLayer(GLuint target,int left,int bottom);
+void EndBombLayer();
 void BeginFrame();int BeginOverlay();void Present();void Flush();
 GLuint MakeSpriteAtlas(const GLuint*,int);void SpriteAtlasEnabled(bool);
 void Clear(GLbitfield);void Scissor(GLint,GLint,GLsizei,GLsizei);

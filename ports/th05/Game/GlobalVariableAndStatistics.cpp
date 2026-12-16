@@ -15,8 +15,8 @@ namespace th5w{
 
 CGlobalVariableAndStatistics::CGlobalVariableAndStatistics(void)
 {
-	#ifdef __EMSCRIPTEN__
- strcpy(m_workingPath,"/savesth05/");
+	#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
+ strcpy(m_workingPath,TH05_SAVE(""));
 #else
  getcwd(m_workingPath,999);
 	if (m_workingPath[strlen(m_workingPath)-1]!='\\')
@@ -94,7 +94,9 @@ void CGlobalVariableAndStatistics::LoadProgramConfig()
 
 void CGlobalVariableAndStatistics::ApplyMenuVolume()
 {
-#ifdef __EMSCRIPTEN__
+#ifdef TH05_PORTABLE
+    desktop::SetLevels(m_musicVolume,m_effectVolume);
+#elif defined(__EMSCRIPTEN__)
     EM_ASM({Module.eaglerAudio.setLevels($0/100,$1/100);},m_musicVolume,m_effectVolume);
 #endif
 }
@@ -121,6 +123,7 @@ void CGlobalVariableAndStatistics::LoadConfig()
     if (language>=0 && language<4) locale::Select(language);
     m_hitboxes=practice::Config::Bound(GetPrivateProfileIntA("Display","Hitboxes",HitboxesOff,file),HitboxesOff,HitboxesAll);
     m_smoothMotion=GetPrivateProfileIntA("Display","Smooth",1,file)!=0;
+    m_reduceFlashes=GetPrivateProfileIntA("Display","ReduceFlashes",1,file)!=0;
     m_stageIntro=GetPrivateProfileIntA("Display","StageIntro",0,file)!=0;
     m_musicVolume=practice::Config::Bound(GetPrivateProfileIntA("Sound","Music",100,file),0,100);
     m_effectVolume=practice::Config::Bound(GetPrivateProfileIntA("Sound","Effects",100,file),0,100);

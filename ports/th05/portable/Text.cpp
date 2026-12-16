@@ -1,4 +1,4 @@
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
 #include "Platform.hpp"
 #include "Bitmap.hpp"
 #else
@@ -159,7 +159,7 @@ bool CPC98Font::DrawString(char* text,int count,int x,int y,float r,float g,floa
  auto* image=locale::Cached(bytes,int(bytes.size())*8,CGame::GVar().m_textCodePage,0);
  GLint w,h;glBindTexture(GL_TEXTURE_2D,image->GetTexID());glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_WIDTH,&w);glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_HEIGHT,&h);Quad(image->GetTexID(),image->m_width,16,x,upper?480-y-16*scale:y,0,0,float(image->m_width)/w,16.f/h,r,g,b,alpha,scale);return true;
 }
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
 bool CCommonFunctionGraphic::LoadBinaryImageFile(C2DImage** result,unsigned char transparent[3],const char* path){auto bitmap=web::ReadBitmap(path);if(!bitmap.width)return false;if(transparent)for(size_t i=0;i<bitmap.rgba.size();i+=4)if(!memcmp(bitmap.rgba.data()+i,transparent,3))bitmap.rgba[i+3]=0;auto* image=C2DImage::Create2DImage(bitmap.width,bitmap.height);memcpy(image->GetDataPointer(),bitmap.rgba.data(),bitmap.rgba.size());image->UploadToTexture();*result=image;return true;}
 #endif
 namespace web {

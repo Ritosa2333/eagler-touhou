@@ -1,5 +1,7 @@
 #pragma once
-#ifdef __EMSCRIPTEN__
+#ifdef TH05_PORTABLE
+#define TH05_SAVE(name) "save/" name
+#elif defined(__EMSCRIPTEN__)
 #define TH05_SAVE(name) "/savesth05/" name
 #else
 #define TH05_SAVE(name) name
@@ -47,6 +49,7 @@ public:
     int m_hitboxes=HitboxesOff;
     bool m_smoothMotion=true;
     bool m_stageIntro=false;
+    bool m_reduceFlashes=true;
     int m_musicVolume=100, m_effectVolume=100;
     void SaveMenuVolume();
     void ApplyMenuVolume();

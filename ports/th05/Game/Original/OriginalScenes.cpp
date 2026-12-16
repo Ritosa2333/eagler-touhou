@@ -70,7 +70,7 @@ void COriginalEnd::Text(const char* text,int x,int y,int color,bool bold,bool tr
  // The legacy Chinese mod changes the global code page to GBK. Original
  // MAINE strings remain CP932.
  std::string value=text;
-#ifndef __EMSCRIPTEN__
+#if !defined(__EMSCRIPTEN__) && !defined(TH05_PORTABLE)
  if(!translated&&CGame::GVar().m_bUseSystemFont&&CGame::GVar().m_textCodePage!=932){
   const int n=MultiByteToWideChar(932,0,text,-1,NULL,0);std::vector<wchar_t> wide(n);MultiByteToWideChar(932,0,text,-1,wide.data(),n);
   const int bytes=WideCharToMultiByte(CGame::GVar().m_textCodePage,0,wide.data(),-1,NULL,0,NULL,NULL);value.resize(bytes);WideCharToMultiByte(CGame::GVar().m_textCodePage,0,wide.data(),-1,&value[0],bytes,NULL,NULL);

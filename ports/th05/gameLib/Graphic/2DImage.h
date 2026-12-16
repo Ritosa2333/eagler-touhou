@@ -1,11 +1,11 @@
 #pragma once
 #include <stdio.h>
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
 #include "../../portable/Graphics.hpp"
 #else
 #include "include/glew.h"
 #endif
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
 #include "../../portable/Graphics.hpp"
 #else
 #include <gl/GL.h>

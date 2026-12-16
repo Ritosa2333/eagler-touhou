@@ -32,7 +32,7 @@ void IndexLabels(ImFontAtlas& fonts){
  for(const auto& r:fonts.CustomRects)
   if(r.Font && r.IsPacked()){
    pending.emplace(r.Y*fonts.TexWidth+r.X,r.GlyphID);
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
    // Counter the 480-to-400 UI projection only for glyphs, keeping 16 complete rows.
    auto& glyph=r.Font->Glyphs[r.Font->IndexLookup[r.GlyphID]];
    glyph.Y0=8-8*480.f/400;
@@ -69,7 +69,12 @@ void UploadLabels(ImDrawData& data,GLuint texture){
 }
 void BeginPointerFrame();
 static GLuint atlas=0;static double previous=0;
-void InitializeUI(){auto& io=ImGui::GetIO();io.DisplaySize=ImVec2(640,480);io.BackendPlatformName="uth05-browser";io.BackendRendererName="uth05-gles2";
+void InitializeUI(){auto& io=ImGui::GetIO();io.DisplaySize=ImVec2(640,480);
+#ifdef __EMSCRIPTEN__
+ io.BackendPlatformName="uth05-browser";io.BackendRendererName="uth05-gles2";
+#else
+ io.BackendPlatformName="uth05-sdl3";io.BackendRendererName="uth05-opengl";
+#endif
  const int map[]={VK_TAB,VK_LEFT,VK_RIGHT,VK_UP,VK_DOWN,VK_PRIOR,VK_NEXT,VK_HOME,VK_END,45,VK_DELETE,VK_BACK,VK_SPACE,VK_RETURN,VK_ESCAPE,13,'A','C','V','X','Y','Z'};
  for(int i=0;i<ImGuiKey_COUNT&&i<int(sizeof(map)/sizeof(map[0]));i++)io.KeyMap[i]=map[i];
  unsigned char* data;int w,h;io.Fonts->GetTexDataAsRGBA32(&data,&w,&h);glGenTextures(1,&atlas);glBindTexture(GL_TEXTURE_2D,atlas);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,data);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);io.Fonts->SetTexID((ImTextureID)(uintptr_t)atlas);previous=emscripten_get_now();

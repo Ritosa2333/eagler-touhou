@@ -13,7 +13,7 @@ CBackground::CBackground(CStage *pStage)
 
 CBackground::~CBackground(void)
 {
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
  if(m_tileAtlas)m_tileAtlas->Destroy();
 #endif
 	if (m_mapTileIdxArray)
@@ -45,7 +45,7 @@ void CBackground::Initialize()
 			}
 		}
 	}
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
  if(m_tileAtlas){m_tileAtlas->Destroy();m_tileAtlas=nullptr;}
  if(m_pStage->m_pStageRes->m_mpnArray.NImage()){
   m_tileAtlas=C2DImage::Create2DImage(256,256);auto* pixels=m_tileAtlas->GetDataPointer();
@@ -110,7 +110,7 @@ void CBackground::Draw()
 		ptr+=m_curPos/256*24;
 		yOff=m_curPos%256/16;
 	}
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
  if(m_tileAtlas){
   // Track world scroll in sixteenth pixels, before wrapping the tile ring.
   const auto scroll=m_bForceDraw?web::graphics::Offset{}:web::graphics::Track(&m_curPos,0,m_curPos,true);

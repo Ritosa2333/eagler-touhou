@@ -739,8 +739,22 @@ void CStage::Draw()
 	else
 		m_pBoss->DrawBackground();
 
-	if (m_bInCharaBomb)
-		m_pChara->DrawBomb();
+    const bool reduce=CGame::GVar().m_reduceFlashes;
+    if(m_bInCharaBomb){
+        if(reduce){
+            // The original white fade covers either end of the cut-in.
+            // Ease the layer itself in and out instead of flashing the screen.
+            const int age=m_pChara->m_bombTimer;
+            const int end[]={128,80,64,160};
+            const int left=end[CGame::GVar().m_playChara]-age;
+            if(left>=0){
+                const int ramp=(std::min)(8,(std::min)(age,left+1));
+                m_pStageRes->BeginBombLayer();
+                m_pChara->DrawBomb();
+                m_pStageRes->EndBombLayer(ramp/16.f);
+            }
+        }else m_pChara->DrawBomb();
+    }
 
 	if (m_pBoss)
 		m_pBoss->Draw();
@@ -775,7 +789,10 @@ void CStage::Draw()
 	CCommonFunctionGraphic::DrawRectangle(0,0,(float)m_playAreaUpperLeftX-1,479,0,0,0);
 	CCommonFunctionGraphic::DrawRectangle((float)m_playAreaUpperLeftX+384,0,639,479,0,0,0);
 
-	PlayAreaFade((float)m_curScrFade);
+    float fade=float(m_curScrFade);
+    if(reduce && fade>100 && !m_pDialogue->IsRunning())
+        fade=m_bInCharaBomb?100.f:100.f+(fade-100.f)*.2f;
+    PlayAreaFade(fade);
 
 	m_pFloatingText->Draw();
 	m_pSummary->Draw();
@@ -994,7 +1011,7 @@ void CStage::StepPause()
  m_lastMenuKeyState=m_curMenuKeyState;
  m_curMenuKeyState=CCommonFunctionInput::GetAllKeyState();
  if(practice::Available())return;
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
  // The launcher's existing restart shortcut is independent of the menu rows.
  if(CGame::s_pCurGame->m_input.GetKeyState(DIK_R))m_curMenuKeyState|=0x8000;
  if((m_curMenuKeyState&~m_lastMenuKeyState&0x8000)!=0){PracticeExit(3);return;}
@@ -1037,7 +1054,7 @@ bool CStage::Pause()
 	{
 		m_bPaused=true;
 		if(practice::Available())practice::FocusPause();
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
 		else if(CGame::s_pCurGame->m_input.GetKeyState(DIK_R))m_curMenuKeyState|=0x8000;
 #endif
 		m_pauseCursorPos=0;

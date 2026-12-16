@@ -15,8 +15,12 @@ class CStage;
 class CStageResource
 {
 public:
+    GLuint m_bombFramebuffer=0;
+    C2DImage* m_bombLayer=nullptr;
+    void BeginBombLayer();
+    void EndBombLayer(float opacity);
 	CStage *m_pStage;
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
  GLuint m_spriteAtlas=0;
  void RefreshSpriteAtlas();
 #endif

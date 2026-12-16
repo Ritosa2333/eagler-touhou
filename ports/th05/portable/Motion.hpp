@@ -1,7 +1,7 @@
 #pragma once
 namespace th5w::web::graphics {
 struct Offset { float x0=0, y0=0, x1=0, y1=0; };
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
 void BeginMotion(bool enabled);
 void EndMotion();
 bool MotionPhase(int phase,bool redraw);

@@ -61,19 +61,19 @@ struct Panel {
  ImVec2 At(int x,int y)const{return {origin.x+x,origin.y+y};}
  void Rect(int x,int y,int w,int h,ImU32 color)const{
   auto start=At(x,y),end=At(x+w,y+h);
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
   start.y=ScreenRow(start.y);
   end.y=std::max(ScreenRow(end.y),start.y+1.2f);
 #endif
   draw->AddRectFilled(start,end,color);
  }
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
  static float ScreenRow(float y){return int(y*5/6+0.5f)*1.2f;}
 #endif
  // Snap the whole icon once. Scaling nested rectangles separately can erase a border.
  void PixelRect(int x,int y,int w,int h,ImU32 color,int inset=0)const{
   auto p=At(x,y);
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
   p.y=ScreenRow(p.y);
   constexpr float row=1.2f;
 #else

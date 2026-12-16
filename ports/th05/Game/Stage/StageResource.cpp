@@ -34,7 +34,15 @@ CStageResource::CStageResource(CStage *pStage)
 
 CStageResource::~CStageResource(void)
 {
-#ifdef __EMSCRIPTEN__
+    if(m_bombFramebuffer){
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
+        web::graphics::DeleteBombLayer(m_bombFramebuffer);
+#else
+        glDeleteFramebuffersEXT(1,&m_bombFramebuffer);
+#endif
+        m_bombLayer->Destroy();
+    }
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
  if(m_spriteAtlas)glDeleteTextures(1,&m_spriteAtlas);
 #endif
 	SAFE_DELETE(m_pStageStd);
@@ -370,7 +378,7 @@ void CStageResource::InitImages()
 	CCommonFunctionGraphic::LoadCD2CDGFromDat(&m_pImgLogo,&CGame::s_pCurGame->m_th5Dat2,"EYE.CDG",0,m_palette);
 
 	InitSpecificImages();
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
  RefreshSpriteAtlas();
 #endif
 
@@ -527,7 +535,7 @@ void CStageResource::DrawLine(float gameCoordSrcX,float gameCoordSrcY,float game
 	glColor4f(colorR,colorG,colorB,1);
 	glDisable(GL_DEPTH_TEST);
 	glDisable(GL_BLEND);
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
  // WebGL implementations commonly expose only 1 px hardware lines. Submit the
  // laser body as filled geometry so its colored edge and white core keep width.
  if(width>1){
@@ -597,6 +605,46 @@ void CStageResource::DrawRectangle(float gameCoordX,float gameCoordY,float width
 										  colorR,colorG,colorB,alpha,bSolid);
 }
 
+// Draw the cut-in, mask and overlapping beams at their original opacity,
+// then blend the complete effect over the moving stage in a single pass.
+void CStageResource::BeginBombLayer()
+{
+    const int x=m_pStage->m_playAreaUpperLeftX;
+    const int bottom=CGame::s_pCurGame->m_windowHeight-m_pStage->m_playAreaUpperLeftY-368;
+    if(!m_bombLayer){
+        m_bombLayer=C2DImage::Create2DImage(384,368);
+        m_bombLayer->UploadToTexture();
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
+        m_bombFramebuffer=web::graphics::CreateBombLayer(m_bombLayer->GetTexID());
+#else
+        glGenFramebuffersEXT(1,&m_bombFramebuffer);
+        glBindFramebufferEXT(GL_FRAMEBUFFER_EXT,m_bombFramebuffer);
+        glFramebufferTexture2DEXT(GL_FRAMEBUFFER_EXT,GL_COLOR_ATTACHMENT0_EXT,GL_TEXTURE_2D,m_bombLayer->GetTexID(),0);
+#endif
+    }
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
+    web::graphics::BeginBombLayer(m_bombFramebuffer,x,bottom);
+#else
+    glPushAttrib(GL_VIEWPORT_BIT|GL_COLOR_BUFFER_BIT|GL_SCISSOR_BIT);
+    glBindFramebufferEXT(GL_FRAMEBUFFER_EXT,m_bombFramebuffer);
+    glViewport(-x,-bottom,CGame::s_pCurGame->m_windowWidth,CGame::s_pCurGame->m_windowHeight);
+    glDisable(GL_SCISSOR_TEST);
+    glClearColor(0,0,0,0);
+    glClear(GL_COLOR_BUFFER_BIT);
+#endif
+}
+
+void CStageResource::EndBombLayer(float opacity)
+{
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
+    web::graphics::EndBombLayer();
+#else
+    glBindFramebufferEXT(GL_FRAMEBUFFER_EXT,0);
+    glPopAttrib();
+#endif
+    m_bombLayer->Draw(float(m_pStage->m_playAreaUpperLeftX),float(m_pStage->m_playAreaUpperLeftY),opacity);
+}
+
 void CStageResource::DrawPlayAreaMask(unsigned char *pMask,float colorR,float colorG,float colorB)
 {
 	for (int i=0;i<23;i++)
@@ -638,7 +686,7 @@ void CStageResource::ClearPlayArea(float colorR,float colorG,float colorB)
 
 }
 
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
 void th5w::CStageResource::RefreshSpriteAtlas(){
  if(m_spriteAtlas){glDeleteTextures(1,&m_spriteAtlas);m_spriteAtlas=0;}
  std::vector<GLuint> sprites;

@@ -1,6 +1,135 @@
 #define TH05_GRAPHICS_IMPLEMENTATION
 #include "Graphics.hpp"
+#ifdef __EMSCRIPTEN__
 #include <GLES2/gl2.h>
+#else
+#include <GL/glext.h>
+#include "desktop_host.hpp"
+#include <string>
+#include <type_traits>
+#ifndef GL_CLAMP_TO_EDGE
+#define GL_CLAMP_TO_EDGE 0x812F
+#endif
+namespace {
+struct DesktopGl {
+ PFNGLCREATESHADERPROC CreateShader=nullptr;
+ PFNGLSHADERSOURCEPROC ShaderSource=nullptr;
+ PFNGLCOMPILESHADERPROC CompileShader=nullptr;
+ PFNGLGETSHADERIVPROC GetShaderiv=nullptr;
+ PFNGLGETSHADERINFOLOGPROC GetShaderInfoLog=nullptr;
+ PFNGLDELETESHADERPROC DeleteShader=nullptr;
+ PFNGLCREATEPROGRAMPROC CreateProgram=nullptr;
+ PFNGLATTACHSHADERPROC AttachShader=nullptr;
+ PFNGLBINDATTRIBLOCATIONPROC BindAttribLocation=nullptr;
+ PFNGLLINKPROGRAMPROC LinkProgram=nullptr;
+ PFNGLGETPROGRAMIVPROC GetProgramiv=nullptr;
+ PFNGLGETPROGRAMINFOLOGPROC GetProgramInfoLog=nullptr;
+ PFNGLGETUNIFORMLOCATIONPROC GetUniformLocation=nullptr;
+ PFNGLUSEPROGRAMPROC UseProgram=nullptr;
+ PFNGLUNIFORMMATRIX4FVPROC UniformMatrix4fv=nullptr;
+ PFNGLUNIFORM1IPROC Uniform1i=nullptr;
+ PFNGLUNIFORM4FVPROC Uniform4fv=nullptr;
+ PFNGLGENBUFFERSPROC GenBuffers=nullptr;
+ PFNGLBINDBUFFERPROC BindBuffer=nullptr;
+ PFNGLBUFFERDATAPROC BufferData=nullptr;
+ PFNGLENABLEVERTEXATTRIBARRAYPROC EnableVertexAttribArray=nullptr;
+ PFNGLDISABLEVERTEXATTRIBARRAYPROC DisableVertexAttribArray=nullptr;
+ PFNGLVERTEXATTRIB4FPROC VertexAttrib4f=nullptr;
+ PFNGLVERTEXATTRIBPOINTERPROC VertexAttribPointer=nullptr;
+ PFNGLACTIVETEXTUREPROC ActiveTexture=nullptr;
+ PFNGLDELETEFRAMEBUFFERSPROC DeleteFramebuffers=nullptr;
+ PFNGLGENFRAMEBUFFERSPROC GenFramebuffers=nullptr;
+ PFNGLBINDFRAMEBUFFERPROC BindFramebuffer=nullptr;
+ PFNGLFRAMEBUFFERTEXTURE2DPROC FramebufferTexture2D=nullptr;
+ PFNGLGENRENDERBUFFERSPROC GenRenderbuffers=nullptr;
+ PFNGLBINDRENDERBUFFERPROC BindRenderbuffer=nullptr;
+ PFNGLRENDERBUFFERSTORAGEPROC RenderbufferStorage=nullptr;
+ PFNGLFRAMEBUFFERRENDERBUFFERPROC FramebufferRenderbuffer=nullptr;
+ PFNGLCHECKFRAMEBUFFERSTATUSPROC CheckFramebufferStatus=nullptr;
+ bool Load(){
+  bool ok=true;
+  auto load=[&](auto& fn,const char* name){
+   fn=reinterpret_cast<std::decay_t<decltype(fn)>>(desktop::GetGLProcAddress(name));
+   if(!fn){
+    std::string msg=std::string("Missing required OpenGL entry point: ")+name;
+    desktop::ReportError(msg.c_str());
+    ok=false;
+   }
+  };
+  load(CreateShader,"glCreateShader");
+  load(ShaderSource,"glShaderSource");
+  load(CompileShader,"glCompileShader");
+  load(GetShaderiv,"glGetShaderiv");
+  load(GetShaderInfoLog,"glGetShaderInfoLog");
+  load(DeleteShader,"glDeleteShader");
+  load(CreateProgram,"glCreateProgram");
+  load(AttachShader,"glAttachShader");
+  load(BindAttribLocation,"glBindAttribLocation");
+  load(LinkProgram,"glLinkProgram");
+  load(GetProgramiv,"glGetProgramiv");
+  load(GetProgramInfoLog,"glGetProgramInfoLog");
+  load(GetUniformLocation,"glGetUniformLocation");
+  load(UseProgram,"glUseProgram");
+  load(UniformMatrix4fv,"glUniformMatrix4fv");
+  load(Uniform1i,"glUniform1i");
+  load(Uniform4fv,"glUniform4fv");
+  load(GenBuffers,"glGenBuffers");
+  load(BindBuffer,"glBindBuffer");
+  load(BufferData,"glBufferData");
+  load(EnableVertexAttribArray,"glEnableVertexAttribArray");
+  load(DisableVertexAttribArray,"glDisableVertexAttribArray");
+  load(VertexAttrib4f,"glVertexAttrib4f");
+  load(VertexAttribPointer,"glVertexAttribPointer");
+  load(ActiveTexture,"glActiveTexture");
+  load(DeleteFramebuffers,"glDeleteFramebuffers");
+  load(GenFramebuffers,"glGenFramebuffers");
+  load(BindFramebuffer,"glBindFramebuffer");
+  load(FramebufferTexture2D,"glFramebufferTexture2D");
+  load(GenRenderbuffers,"glGenRenderbuffers");
+  load(BindRenderbuffer,"glBindRenderbuffer");
+  load(RenderbufferStorage,"glRenderbufferStorage");
+  load(FramebufferRenderbuffer,"glFramebufferRenderbuffer");
+  load(CheckFramebufferStatus,"glCheckFramebufferStatus");
+  return ok;
+ }
+};
+DesktopGl dgl;
+}
+#define glCreateShader dgl.CreateShader
+#define glShaderSource dgl.ShaderSource
+#define glCompileShader dgl.CompileShader
+#define glGetShaderiv dgl.GetShaderiv
+#define glGetShaderInfoLog dgl.GetShaderInfoLog
+#define glDeleteShader dgl.DeleteShader
+#define glCreateProgram dgl.CreateProgram
+#define glAttachShader dgl.AttachShader
+#define glBindAttribLocation dgl.BindAttribLocation
+#define glLinkProgram dgl.LinkProgram
+#define glGetProgramiv dgl.GetProgramiv
+#define glGetProgramInfoLog dgl.GetProgramInfoLog
+#define glGetUniformLocation dgl.GetUniformLocation
+#define glUseProgram dgl.UseProgram
+#define glUniformMatrix4fv dgl.UniformMatrix4fv
+#define glUniform1i dgl.Uniform1i
+#define glUniform4fv dgl.Uniform4fv
+#define glGenBuffers dgl.GenBuffers
+#define glBindBuffer dgl.BindBuffer
+#define glBufferData dgl.BufferData
+#define glEnableVertexAttribArray dgl.EnableVertexAttribArray
+#define glDisableVertexAttribArray dgl.DisableVertexAttribArray
+#define glVertexAttrib4f dgl.VertexAttrib4f
+#define glVertexAttribPointer dgl.VertexAttribPointer
+#define glActiveTexture dgl.ActiveTexture
+#define glDeleteFramebuffers dgl.DeleteFramebuffers
+#define glGenFramebuffers dgl.GenFramebuffers
+#define glBindFramebuffer dgl.BindFramebuffer
+#define glFramebufferTexture2D dgl.FramebufferTexture2D
+#define glGenRenderbuffers dgl.GenRenderbuffers
+#define glBindRenderbuffer dgl.BindRenderbuffer
+#define glRenderbufferStorage dgl.RenderbufferStorage
+#define glFramebufferRenderbuffer dgl.FramebufferRenderbuffer
+#define glCheckFramebufferStatus dgl.CheckFramebufferStatus
+#endif
 #include <array>
 #include <cmath>
 #include <unordered_map>
@@ -26,7 +155,7 @@ static GLint transformUniform,textureUniform,stippleUniform,envUniform,maskUnifo
 static std::map<GLuint,Texture> textures;static std::vector<VertexData> vertices,triangles,batch;static State batchState;static GLenum batchMode=GL_TRIANGLES;static uint64_t drawCalls=0,submitted=0;
 static GLint snapUniform,phaseUniform,terrainUniform,pelletShadowUniform;
 static GLuint terrainTexture=0;
-static bool drawingTerrain=false;
+static bool drawingLayer=false;
 // A tick can consume hit flashes and advance draw-side state. Reuse its
 // batches on intermediate swaps instead of calling the scene a second time.
 struct RecordedDraw { State state; GLenum mode; GLuint vbo; GLsizei count; bool overlay; };
@@ -74,6 +203,10 @@ Motion::~Motion() { offset=saved; }
 static Matrix& Current(){return matrixMode==GL_PROJECTION?projection:model;}
 GLuint Shader(GLenum kind,const char* source){GLuint id=glCreateShader(kind);glShaderSource(id,1,&source,nullptr);glCompileShader(id);GLint ok=0;glGetShaderiv(id,GL_COMPILE_STATUS,&ok);if(!ok){char error[2048];glGetShaderInfoLog(id,sizeof(error),nullptr,error);throw std::runtime_error(error);}return id;}
 bool Initialize(){
+#ifndef __EMSCRIPTEN__
+ if(!dgl.Load())return false;
+#endif
+
  const char* vs=R"(
  attribute vec4 position, color, motion;
  attribute vec2 texcoord;
@@ -90,10 +223,12 @@ bool Initialize(){
     uv=texcoord; tint=color;
  })";
  const char* fs=R"(
+ #ifdef GL_ES
  #ifdef GL_FRAGMENT_PRECISION_HIGH
  precision highp float;
  #else
  precision mediump float;
+ #endif
  #endif
  uniform sampler2D image, maskImage;
  uniform vec4 pelletShadow;
@@ -163,7 +298,19 @@ int BeginOverlay(){
  glViewport(0,frameInset,640,480-2*frameInset);
  return frameInset;
 }
-void Present(){Flush();const auto oldProjection=projection,oldModel=model;const auto oldMode=matrixMode;PushAttrib(GL_ALL_ATTRIB_BITS);glBindFramebuffer(GL_FRAMEBUFFER,0);glViewport(0,0,640,400);Disable(GL_BLEND);Disable(GL_SCISSOR_TEST);Disable(GL_DEPTH_TEST);Disable(GL_POLYGON_STIPPLE);Enable(GL_TEXTURE_2D);BindTexture(GL_TEXTURE_2D,gameTexture);TexEnv(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_REPLACE);PolygonMode(GL_FRONT_AND_BACK,GL_FILL);ColorMask(1,1,1,1);MatrixMode(GL_PROJECTION);Identity();Ortho(0,640,frameInset,480-frameInset,-1,1);MatrixMode(GL_MODELVIEW);Identity();Color(1,1,1,1);Begin(GL_QUADS);TexCoord(0,0);Vertex(0,0);TexCoord(1,0);Vertex(640,0);TexCoord(1,1);Vertex(640,480);TexCoord(0,1);Vertex(0,480);End();Flush();projection=oldProjection;model=oldModel;matrixMode=oldMode;PopAttrib();}
+void Present(){Flush();const auto oldProjection=projection,oldModel=model;const auto oldMode=matrixMode;PushAttrib(GL_ALL_ATTRIB_BITS);glBindFramebuffer(GL_FRAMEBUFFER,0);
+#ifdef __EMSCRIPTEN__
+ glViewport(0,0,640,400);
+#else
+ int x,y,w,h;
+ desktop::Viewport(x,y,w,h);
+ glDisable(GL_SCISSOR_TEST);
+ glColorMask(1,1,1,1);
+ glClearColor(0,0,0,1);
+ glClear(GL_COLOR_BUFFER_BIT);
+ glViewport(x,y,w,h);
+#endif
+ Disable(GL_BLEND);Disable(GL_SCISSOR_TEST);Disable(GL_DEPTH_TEST);Disable(GL_POLYGON_STIPPLE);Enable(GL_TEXTURE_2D);BindTexture(GL_TEXTURE_2D,gameTexture);TexEnv(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_REPLACE);PolygonMode(GL_FRONT_AND_BACK,GL_FILL);ColorMask(1,1,1,1);MatrixMode(GL_PROJECTION);Identity();Ortho(0,640,frameInset,480-frameInset,-1,1);MatrixMode(GL_MODELVIEW);Identity();Color(1,1,1,1);Begin(GL_QUADS);TexCoord(0,0);Vertex(0,0);TexCoord(1,0);Vertex(640,0);TexCoord(1,1);Vertex(640,480);TexCoord(0,1);Vertex(0,480);End();Flush();projection=oldProjection;model=oldModel;matrixMode=oldMode;PopAttrib();}
 void Begin(GLenum value){primitive=value;vertices.clear();}
 void Vertex(float x,float y,float z){
  if(state.pelletShadow[3]){
@@ -226,7 +373,7 @@ void Flush(){
  if(batch.empty())return;
  const GLsizei count=GLsizei(batch.size());
  GLuint target=buffer;
- if(recording && !drawingTerrain){
+ if(recording && !drawingLayer){
     if(recorded==draws.size()){
         GLuint vbo;
         glGenBuffers(1,&vbo);
@@ -244,15 +391,44 @@ void PelletShadow(const float* rgb){
  if(rgb) state.pelletShadow={rgb[0],rgb[1],rgb[2],1};
  else state.pelletShadow={};
 }
+GLuint CreateBombLayer(GLuint texture) {
+ GLuint target;
+ glGenFramebuffers(1,&target);
+ glBindFramebuffer(GL_FRAMEBUFFER,target);
+ glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,texture,0);
+ glBindFramebuffer(GL_FRAMEBUFFER,gameFramebuffer);
+ return target;
+}
+void DeleteBombLayer(GLuint target) {
+ glDeleteFramebuffers(1,&target);
+}
+// Record the composite once per tick. Intermediate draws must not be
+// replayed onto the game framebuffer during motion interpolation.
+void BeginBombLayer(GLuint target, int left, int bottom) {
+ Flush();
+ drawingLayer=true;
+ glBindFramebuffer(GL_FRAMEBUFFER,target);
+ glViewport(-left,-bottom,640,480);
+ glDisable(GL_SCISSOR_TEST);
+ glColorMask(1,1,1,1);
+ glClearColor(0,0,0,0);
+ glClear(GL_COLOR_BUFFER_BIT);
+}
+void EndBombLayer() {
+ Flush();
+ glBindFramebuffer(GL_FRAMEBUFFER,gameFramebuffer);
+ glViewport(0,0,640,480);
+ drawingLayer=false;
+}
 // Compose the tile ring once per tick. Only its flattened quad needs to
 // survive for subsequent refreshes, before any effects or actors are drawn.
 void BeginTerrain() {
  Flush();
- drawingTerrain=true;
+ drawingLayer=true;
 }
 void EndTerrain(int left,int bottom,Offset scroll) {
  Flush();
- drawingTerrain=false;
+ drawingLayer=false;
  constexpr int width=384,height=400;
  if(!terrainTexture) {
     glGenTextures(1,&terrainTexture);

@@ -39,7 +39,7 @@ void CSelectReplayScreen::Initialize(bool bLoadMode,bool bSwitchMusic)
 {
 	//make sure replay sub directory exists
 	TCHAR subdir[1000];
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
  snprintf(subdir,sizeof(subdir),"%s%s/",CGame::GVar().m_workingPath,CGame::GVar().m_replaySubDir);
 #else
 	wsprintf(subdir,_T("%S%S/"),CGame::GVar().m_workingPath,

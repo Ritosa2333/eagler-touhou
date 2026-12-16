@@ -117,11 +117,7 @@ void RecordKey(int, uint32_t cur_key)
 }
 
 bool SaveKeyRecorded(){
-#if defined(__EMSCRIPTEN__)
- FILE* file=fopen("/savesth05/APS.csv","wb");
-#else
- FILE* file=fopen("APS.csv","wb");
-#endif
+ FILE* file=fopen(TH05_SAVE("APS.csv"),"wb");
  if(!file)return false;
  bool ok=fputs("frame,aps,up,down,left,right,Z,X,C,D,Ctrl,Shift\n",file)>=0;
  for(size_t j=0;j<g_recorded_aps.size()&&ok;j++){

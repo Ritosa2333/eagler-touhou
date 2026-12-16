@@ -1,7 +1,7 @@
 #pragma once
 #include "Localization.hpp"
 
-#ifndef __EMSCRIPTEN__
+#if !defined(__EMSCRIPTEN__) && !defined(TH05_PORTABLE)
 namespace th5w {
 class C2DImage;
 namespace web { C2DImage* WideText(const wchar_t*,bool translate=true); }
