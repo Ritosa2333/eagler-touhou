@@ -206,15 +206,6 @@ def apply_menu(replace):
     replace(menu, 'horizontal.right = true;\n\t\t\t\t\tif(!update_horizontal(',
             'horizontal.right = true;\n\t\t\t\t\thorizontal.ok = true;\n\t\t\t\t\tif(!update_horizontal(')
 
-    replace(menu, 'const auto y = choice_top(replay_patch_box_top, *line);',
-            '''const auto y = choice_top(replay_patch_box_top, *line);
-    if(color == 15U) {
-        for(int row = y; row < y + 15; ++row) {
-            for(int x = box_left + 2; x < box_left + box_option_width - 2; ++x) {
-                if(!raster_.plot({x, row}, 1U)) return false;
-            }
-        }
-    }''')
     # Clip the 16px font to each 15px line, including when a single value changes.
     replace(menu, 'return font.put_centered(raster, center_x, top, text, color);',
             '''return font.put_centered_clipped(raster, center_x, top, text, color,
@@ -226,15 +217,6 @@ def apply_menu(replace):
         }
     ) && font.put_centered_clipped(raster, center_x, top, text, color,
         {box_left + 2, top, static_cast<std::uint16_t>(box_option_width - 4), 15U});''')
-    replace(menu, '''if(!raster_.plot({x, y}, bare[offset])) {
-				return false;
-			}
-			if(((x + (y - replay_patch_box_top)) & 1) == 0 &&
-				!raster_.plot({x, y}, 3U))''',
-            '''const bool options = box_right == box_left + box_option_width;
-            const bool shade = ((x + y) & 1) == 0;
-            const auto background = options ? 4U : (shade ? 3U : bare[offset]);
-            if(!raster_.plot({x, y}, static_cast<present::Index4>(background)))''')
     replace(menu, 'return prepared_->japanese && present::graphics_text_put_8x16(\n\t\t\t\traster_, {box_option_value_center_x - 24, y},\n\t\t\t\t*prepared_->japanese, {.color = color}\n\t\t\t);',
             'value = "日本語"; break;')
     replace(menu, 'case ClassicOpOptionsChoice::hit_point: return translate',
