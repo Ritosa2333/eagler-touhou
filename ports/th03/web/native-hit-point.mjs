@@ -23,11 +23,13 @@ export function drawLogicFrame(ctx,frame){
  ctx.save();
  ctx.font='16px TH03Runtime';
  ctx.textAlign='center';
+ // Hearts occupy rows 16..31 of the native 640x400 HUD.
+ ctx.textBaseline='middle';
  ctx.lineWidth=2;
  ctx.strokeStyle='#000';
  ctx.fillStyle=phase<256?'#80ffff':'#ffcc55';
- ctx.strokeText(digits,320,54);
- ctx.fillText(digits,320,54);
+ ctx.strokeText(digits,320,24);
+ ctx.fillText(digits,320,24);
  ctx.restore();
 }
 

@@ -96,7 +96,7 @@ def apply_menu(replace):
             return translate("<  サウンド  >", "<  Audio  >", "<  声音  >", "<  聲音  >");
         case ClassicOpOptionsChoice::reset_page: return translate("初期設定に戻す", "Restore defaults", "恢复默认", "恢復預設");
         case ClassicOpOptionsChoice::hit_point: return translate("判定点", "Hit point", "判定点显示", "判定點顯示");
-        case ClassicOpOptionsChoice::fireball_clock: return translate("火球タイミング", "Fireball timing", "火球阶段显示", "火球階段顯示");
+        case ClassicOpOptionsChoice::fireball_clock: return translate("論理フレーム", "Frame clock", "逻辑帧时钟", "邏輯幀時鐘");
         case ClassicOpOptionsChoice::music_source: return translate("音楽音源", "Soundtrack", "音乐音源", "音樂音源");''')
     replace(menu, 'if(choice == ClassicOpOptionsChoice::quit ||',
             '''if(choice == ClassicOpOptionsChoice::page_title ||
