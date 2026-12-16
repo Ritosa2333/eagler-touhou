@@ -53,3 +53,47 @@ test('spectator keeps Random hidden, reveals the confirmed roll and waits for th
  viewer.selection.preview(state|PC98_SELECTION_INTRO);
  assert(viewer.native.every(s=>s[7]));
 });
+
+test('Z draws nine distinct characters per seat per cycle; X and manual picks leave the bags alone',()=>{
+ const host=player(0),peer=player(36);
+ const rolls=[[],[]],pure=[];
+ for(let n=0;n<90;n++){
+  const keys=[n%2?16:512,n%5===1?512:16];
+  const rows=[1,n%5===3?0:1];
+  for(const client of [host,peer]){
+   client.step(0,0,9);client.step();client.step(...rows);client.step(...keys);
+  }
+  assert.equal(host.selection.snapshot(),peer.selection.snapshot());
+  host.selection.seats.forEach((s,i)=>{
+   if(!rows[i])assert.equal(s.result,0);
+   else if(keys[i]===512)rolls[i].push(s.result);
+   else if(i===0)pure.push(s.result);
+  });
+ }
+ assert(pure.some((id,i)=>id===pure[i-1]),'X can immediately repeat');
+ for(const bag of rolls){
+  assert(bag.length>=18);
+  for(let i=0;i<bag.length;i+=9)assert.equal(new Set(bag.slice(i,i+9)).size,9);
+ }
+});
+
+test('spectator sees the chosen Random color even when a mirror switches the P2 palette',()=>{
+ for(const button of [512,16]){
+  const host=player(0),viewer=player(30);
+  let mirror=false;
+  for(let n=0;n<150&&!mirror;n++){
+   host.step(0,0,9);host.step();host.step(1,1);host.step(0,button);
+   const receive=()=>viewer.selection.preview(readPc98Selection(pc98SelectionPacket(host.selection.snapshot()).subarray(1)));
+   receive();
+   assert.equal(viewer.selection.seats[1].pure,button===16);
+   assert.equal(viewer.selection.seats[1].result,undefined);
+   host.step(button);receive();
+   const [a,b]=host.selection.seats;
+   mirror=a.result===b.result;
+   assert.equal(viewer.selection.seats[1].pure,button===16);
+   assert.equal(viewer.selection.snapshot(true),host.selection.snapshot(true));
+   if(mirror)assert.notEqual(a.alternate,b.alternate);
+  }
+  assert(mirror);
+ }
+});

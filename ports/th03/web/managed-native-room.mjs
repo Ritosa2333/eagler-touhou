@@ -242,7 +242,7 @@ async function startSpectator(options,music){bgm=roomMusic(options.musicSource,m
    const intro=!!(state&PC98_SELECTION_INTRO);
    if(previewStage){bootSelection(selectionEngine);previewClock=undefined;}
    previewView.state.preview(state);
-   if(selectionEngine._th03_classic_show_selection(state&0xfff)!==1){report(Error('观战选人状态无效'));return false;}
+   if(selectionEngine._th03_classic_show_selection(previewView.state.snapshot(true)&0xfff)!==1){report(Error('观战选人状态无效'));return false;}
    paintedSelection=state;previewStage=intro;paintSelection();
    previewClock??=nativeFrameClock(advanceSelection);
   }
