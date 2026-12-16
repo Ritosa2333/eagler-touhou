@@ -266,10 +266,10 @@ void CStage::Initialize()
 	m_lastGameKeyState=0;
 	m_curGameKeyState=0;
 	ApplyPracticeWarp();
- if(practice::TakeQuickIntro()&&!CGame::GVar().m_bReplayMode){
-  if(m_bLogo){char bgm[]="ST00.M2";bgm[3]=char('0'+CGame::GVar().m_playStage);CPMDPlayer::UnloadPMDData();CCommonFunctionMusicSE::LoadMusicToPMDFromDat(&CGame::s_pCurGame->m_th5Dat2,bgm);CPMDPlayer::SetVolume(100);CPMDPlayer::Play();}
-  m_bLogo=false;
- }
+ const auto& game=CGame::GVar();
+ const bool quickRetry=practice::TakeQuickIntro() && !game.m_bReplayMode;
+ if(m_bLogo && !original::DemoActive() && (!game.m_stageIntro || quickRetry))
+  FinishLogo();
  GetPhaseTimeout();
  CGame::GVar().OnStageEnter();
  TickBossBar();
@@ -570,18 +570,7 @@ int CStage::StepFrame(unsigned short liveInput)
 				CGame::s_pCurGame->m_fpsLimit=1000;
 		if (StepLogo()==0)
 			return 0;
-		m_bLogo=false;
-
-		if(!original::DemoActive()||original::Demo().number==5){
-		char bgmFileName[]="ST00.M2";
-		bgmFileName[3]=CGame::GVar().m_playStage+48;
-		CPMDPlayer::UnloadPMDData();
-		CCommonFunctionMusicSE::LoadMusicToPMDFromDat(&CGame::s_pCurGame->m_th5Dat2,bgmFileName);
-		CPMDPlayer::SetVolume(100);
-		CPMDPlayer::Play();
-  }
-
-		m_bCanPause=true;
+		FinishLogo();
 	}
 
 	if (m_bPaused)
@@ -963,6 +952,20 @@ void CStage::DrawContinue()
 		}
 		break;
 	}
+}
+
+void CStage::FinishLogo()
+{
+    m_bLogo=false;
+    m_bCanPause=true;
+    if(original::DemoActive() && original::Demo().number!=5)return;
+
+    char bgm[]="ST00.M2";
+    bgm[3]=char('0'+CGame::GVar().m_playStage);
+    CPMDPlayer::UnloadPMDData();
+    CCommonFunctionMusicSE::LoadMusicToPMDFromDat(&CGame::s_pCurGame->m_th5Dat2,bgm);
+    CPMDPlayer::SetVolume(100);
+    CPMDPlayer::Play();
 }
 
 int CStage::StepLogo()

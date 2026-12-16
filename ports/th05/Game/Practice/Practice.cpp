@@ -143,8 +143,11 @@ void DrawPause(CStage& stage){
   return;
  }
  const bool ready=++pauseAge>10&&pauseAction<0;
- panel::Panel box(panel::Surface::Score,92,156,264,156,ready);
- box.Heading(locale::Text(u8"\u7ec3\u4e60\u6a21\u5f0f"));
+ const auto& g=CGame::GVar();
+ const bool custom=g.m_bPracticeMode && g.m_practiceConfig.mode;
+ const int firstRow=custom?48:20;
+ panel::Panel box(panel::Surface::Score,92,custom?156:170,264,custom?156:128,ready);
+ if(custom)box.Heading(locale::Text(u8"\u7ec3\u4e60\u6a21\u5f0f"));
  if(ready){
   pauseIndex=panel::Navigate(pauseIndex,4);
   if(panel::Cancel())pauseAction=0;
@@ -153,7 +156,7 @@ void DrawPause(CStage& stage){
   else if(panel::Confirm())pauseAction=pauseIndex;
  }
  for(int i=0;i<4;++i){
-  const int y=48+i*25;
+  const int y=firstRow+i*25;
   if(panel::PointerMoved()&&box.Hover(6,y-3,252,25))pauseIndex=i;
   if(box.Row(y,pauseLabels[i],pauseIndex==i,25))pauseAction=i;
  }

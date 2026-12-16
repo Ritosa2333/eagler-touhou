@@ -46,6 +46,7 @@ public:
     enum HitboxMode { HitboxesOff, HitboxesSelf, HitboxesAll };
     int m_hitboxes=HitboxesOff;
     bool m_smoothMotion=true;
+    bool m_stageIntro=false;
     int m_musicVolume=100, m_effectVolume=100;
     void SaveMenuVolume();
     void ApplyMenuVolume();

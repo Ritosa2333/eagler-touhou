@@ -244,7 +244,7 @@ int Parameters(Config& p){
  const int height=footer+40;
  Panel box(Surface::Selection,266,(472-height)/2,364,height);
  box.Heading(StageName(p.stage).c_str());
- box.Text(340,13,Text(u8"\u7ec3\u4e60\u6a21\u5f0f"),normal,true);
+ if(p.mode)box.Text(340,13,Text(u8"\u7ec3\u4e60\u6a21\u5f0f"),normal,true);
  if(!ImGui::IsMouseDown(0))menu.drag=nullptr;
  const bool accept=!menu.editing;
  if(menu.focus<0||menu.focus>count)menu.focus=count;

@@ -176,6 +176,7 @@ public:
 protected:
 	bool m_bLogo;
 	int m_logoFrame;
+	void FinishLogo();
 	int StepLogo();
 	void DrawLogo();
 

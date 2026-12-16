@@ -121,6 +121,7 @@ void CGlobalVariableAndStatistics::LoadConfig()
     if (language>=0 && language<4) locale::Select(language);
     m_hitboxes=practice::Config::Bound(GetPrivateProfileIntA("Display","Hitboxes",HitboxesOff,file),HitboxesOff,HitboxesAll);
     m_smoothMotion=GetPrivateProfileIntA("Display","Smooth",1,file)!=0;
+    m_stageIntro=GetPrivateProfileIntA("Display","StageIntro",0,file)!=0;
     m_musicVolume=practice::Config::Bound(GetPrivateProfileIntA("Sound","Music",100,file),0,100);
     m_effectVolume=practice::Config::Bound(GetPrivateProfileIntA("Sound","Effects",100,file),0,100);
     ApplyMenuVolume();

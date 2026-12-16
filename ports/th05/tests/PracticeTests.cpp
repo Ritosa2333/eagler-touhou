@@ -252,7 +252,7 @@ struct PracticeTests {
    record->ChangePlayerPerformance(-100);record->ChangePlayerPerformance(100);
    Check(record->m_playerPerformance==expectedRank,"locked rank rejects increases and decreases");
    if(warp==1&&stage!=5){const int mid[]={2500,2750,5750,3900,4800,0,5800};Check(record->m_curFrame==mid[stage]-1,"midboss seek stops immediately before the native spawn frame");}
-   if(warp==1&&stage==5)Check(record->m_curFrame==-1&&record->m_bLogo&&record->m_pMidBoss==NULL,"sixth-stage missing midboss starts from the original beginning");
+   if(warp==1&&stage==5)Check(record->m_curFrame==-1&&record->m_bLogo==game.m_globalVar.m_stageIntro&&record->m_pMidBoss==NULL,"sixth-stage missing midboss starts from the original beginning");
    if(warp==2)Check(record->m_pBoss!=NULL&&!record->m_pDialogue->IsRunning(),"boss warp executes original dialogue resource loading and enters the real boss");
    if(warp==3)Check(record->m_curFrame==999,"frame warp begins at the selected timeline frame");
    Frame(*record);char shot[64];sprintf_s(shot,"custom-stage-%d-warp-%d.bmp",stage+1,warp);Screenshot(shot);
