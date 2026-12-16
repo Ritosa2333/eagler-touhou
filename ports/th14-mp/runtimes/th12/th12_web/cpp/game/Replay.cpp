@@ -78,10 +78,27 @@ void ReplayStageState::restore_position(PlayerMotionState& s)const{
 #endif
     s.focused=focused;s.weapon_mode=weapon;
 }
+#if PORT_TITLE == 14
+bool ReplayBeamRules::read(u32 tag,const u8* payload,u32 size){
+    if(tag==0x42343154){ // T14B
+        if(tagged||size!=8||dword(payload)!=1||dword(payload+4)>1)return false;
+        bounded=dword(payload+4)!=0;
+        tagged=true;
+    }else if(tag==0x52434552&&size%20==0&&size/20<=65536){ // RECR
+        // A recorded beam word must retain its exact bits, even when nonfinite.
+        journal=false;
+        for(u32 offset=0;offset<size;offset+=20){
+            const u32 stage=dword(payload+offset),fix=dword(payload+offset+16);
+            if(stage>=1&&stage<=7&&(fix&0xffff)<10&&(fix>>16)<=38){journal=true;break;}
+        }
+    }
+    return true;
+}
+#endif
 bool Replay::open(const u8* data,u32 size){
     bytes.clear();stages={};touches={};count=selected=cursor=touch_cursor=0;input={};failure.clear();metadata_only=false;
 #if PORT_TITLE == 14
-    callback_cursor=0;
+    callback_cursor=0;th14_beam_rules={};
 #endif
     auto fail=[&](const char* why){failure=why;return false;};
     // The replay magic and version are the title's, and every demo a title ships is the reading:
@@ -169,9 +186,6 @@ bool Replay::open(const u8* data,u32 size){
     if(offset!=unpacked)return fail("unexpected replay data after stages");
     // Optional browser continuous-motion data lives in a USER block, outside
     // the original encrypted payload. Ordinary original files need no block.
-#if PORT_TITLE == 14
-    bool th14_rules_seen=false;
-#endif
     for(u32 tail=0x24+packed;size-tail>=12;){
         if(dword(data+tail)!=0x52455355)break;
         const u32 length=dword(data+tail+4);if(length<12||length>size-tail)return fail("invalid replay USER block");
@@ -184,12 +198,8 @@ bool Replay::open(const u8* data,u32 size){
             }
         }
 #if PORT_TITLE == 14
-        if(dword(data+tail+8)==0x42343154){
-            if(th14_rules_seen||length!=20||dword(data+tail+12)!=1||dword(data+tail+16)>1)
-                return fail("invalid TH14 replay beam rules");
-            th14_beam_rules=u8(dword(data+tail+16));th14_rules_seen=true;
-        }
-
+        if(!th14_beam_rules.read(dword(data+tail+8),data+tail+12,length-12))
+            return fail("invalid TH14 replay beam rules");
 #endif
         tail+=length;
     }
