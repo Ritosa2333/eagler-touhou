@@ -181,7 +181,7 @@ void DrawTools(panel::Panel& box,bool compact){
  using namespace panel;
  if(compact){
   const bool grip=box.Hover(0,0,assistW,AssistY(12));
-  for(int i=0;i<2;++i)box.Rect(90,AssistY(4+3*i),28,1,grip?accent:line);
+  if(grip)box.Rect((assistW-24)/2,AssistY(6),24,1,IM_COL32(255,255,255,150));
   if(grip&&ImGui::IsMouseClicked(0)){
    assist.moving=true;
    assist.dx=box.MouseX();
@@ -210,9 +210,9 @@ void DrawTools(panel::Panel& box,bool compact){
   }
   const bool on=info?infoOpen:Enabled(Tool(i));
   if(compact){
-   char label[128];
-   sprintf_s(label,on?"[%s: %s]":" %s: %s",info?"Tab":keys[i],name);
-   box.Text(5,y,label,on?cyan:hover?accent:normal);
+   const ImU32 color=on?IM_COL32(127,255,157,255):hover?IM_COL32_WHITE:IM_COL32(230,230,230,255);
+   box.draw->AddText(box.At(7,y),color,info?"Tab":keys[i]);
+   box.draw->AddText(box.At(41,y),color,name);
    continue;
   }
   if(hover)box.Focus(y);

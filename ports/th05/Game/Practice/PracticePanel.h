@@ -51,9 +51,7 @@ struct Panel {
   if(type==Surface::Overlay){
    overlay=regions.back();
    enabled=ready;
-   Rect(0,0,w,h,IM_COL32(9,0,17,186));
-   Rect(0,0,w,1,line);
-   Rect(0,h-1,w,1,line);
+   Rect(0,0,w,h,IM_COL32(0,0,0,160));
   }else{
    Rect(3,4,w,h,IM_COL32(0,0,0,185));
    Rect(0,0,w,h,ink);
