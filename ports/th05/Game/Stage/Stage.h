@@ -255,6 +255,7 @@ public:
 
 public:
 	practice::PhaseTimeout GetPhaseTimeout() const;
+ practice::PhaseTimeout PhaseTiming() const;
  void DrawPracticeInfo();
  int LockTimerFrames() const {return m_lockTimer;}
  void RequestFastRetry();

@@ -371,12 +371,13 @@ void DrawRuntimeHUD(){
  if(options.lockTimer&&Enabled(LockTimeout)&&stage->LockTimerFrames()>0){
   char value[32];sprintf_s(value,"%.2f",stage->LockTimerFrames()/56.f);auto* draw=ImGui::GetForegroundDrawList();ImVec2 size=ImGui::CalcTextSize(value);draw->AddRectFilled(ImVec2(32,0),ImVec2(110,size.y),IM_COL32_WHITE);draw->AddText(ImVec2(110-size.x,0),IM_COL32_BLACK,value);
  }
- if(InGameInfoOpen()&&mobile::Show(mobile::Information,true))stage->DrawPracticeInfo();
- if(!options.showKeys)return;
+ const bool details=ShowInGameInfo();
+ if(details)stage->DrawPracticeInfo();
+ if(!details&&!options.showKeys)return;
  DrawKeys(stage->GetCurKeyState());
  char aps[32];
  sprintf_s(aps,"APS %d",CurrentKeyAPS());
- ImGui::GetForegroundDrawList()->AddText(ImVec2(586,24),panel::cyan,aps);
+ ImGui::GetForegroundDrawList()->AddText(ImVec2(632-ImGui::CalcTextSize(aps).x,24),panel::cyan,aps);
 
 }
 const char* AdvancedGlyphs(){

@@ -14,6 +14,7 @@ void Toggle(Tool tool);
 void ResetRun();
 bool Assisted();
 bool InGameInfoOpen();
+bool ShowInGameInfo();
 void MarkAssisted();
 unsigned int TimeoutLockRevision();
 bool AllowTimeout(bool expired);

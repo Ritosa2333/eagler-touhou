@@ -73,6 +73,13 @@ practice::BossBarData CStage::GetBossBarData() const {
   out.present=true;out.key=stage*1000+variant*100+i;out.hp=hp;
   out.start=phases[i].start;out.end=phases[i].end;out.enrage=phases[i].enrage;out.cut2=phases[i].cut2;
   out.remaining=count-i-1+extra;
+  // Stage 4 continues from the shared fight into one of two solo routes.
+  const int offset=(variant==2||variant==3)?1:0;
+  out.number=i+1+offset;
+  out.total=out.number+out.remaining;
+  out.active=phase==phases[i].phase;
+  out.full=phases[0].start;
+  for(int j=0;j<count-1;++j)out.boundaries[j]=phases[j].end;
   // The original stage-2 midboss keeps its HP on timeout, rather than clamping to 400.
   if(variant==4&&stage==1&&i==1&&hp>out.start)out.start=hp;
   break;

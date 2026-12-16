@@ -36,6 +36,9 @@ bool Enabled(Tool tool) { return available && tools[tool] && !Replay() && !prepa
 void Toggle(Tool tool) { if (available && !Replay()) { tools[tool] = !tools[tool]; if(tool==LockTimeout)++timeoutLockRevision; if (tools[tool]) MarkAssisted(); } }
 bool Assisted() { return assisted; }
 bool InGameInfoOpen(){return infoOpen;}
+bool ShowInGameInfo(){
+ return available && infoOpen && !original::DemoActive() && !AdvancedOpen() && mobile::Show(mobile::Information,true);
+}
 void MarkAssisted() {
  if (Replay()) return;
  assisted = true;

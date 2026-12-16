@@ -695,7 +695,7 @@ int CStage::StepFrame(unsigned short liveInput)
  m_pLaser->FinishFrame();
 	m_pTextOverlay->Step();
 	m_pFloatingText->Step();
- if(practice::Options().showKeys)practice::RecordKey(5,m_curGameKeyState);
+ if(practice::Options().showKeys||practice::ShowInGameInfo())practice::RecordKey(5,m_curGameKeyState);
  TickLockTimer();TickBossBar();
 
 	return 0;
@@ -1080,6 +1080,10 @@ void CStage::PlayAreaFade(float fadeScale)
 
 
 practice::PhaseTimeout CStage::GetPhaseTimeout() const {
+ return PhaseTiming().ForDisplay(practice::Options().phaseTimeoutAsTime,practice::Options().phaseTimeoutAsFrames);
+}
+
+practice::PhaseTimeout CStage::PhaseTiming() const {
  practice::PhaseTimeout timer;
  const int kind=m_pBoss?2:m_pMidBoss?1:0;
  const void* owner=m_pBoss?static_cast<const void*>(m_pBoss):static_cast<const void*>(m_pMidBoss);
@@ -1088,14 +1092,14 @@ practice::PhaseTimeout CStage::GetPhaseTimeout() const {
   if(m_pBoss)timer=m_pBoss->GetPhaseTimeout();
   else if(m_pMidBoss)timer=m_pMidBoss->GetPhaseTimeout();
  }
- if(!practice::Enabled(practice::LockTimeout)||timer.unit==practice::PhaseTimeout::None){m_timeoutOwner=nullptr;return timer.ForDisplay(practice::Options().phaseTimeoutAsTime,practice::Options().phaseTimeoutAsFrames);}
+ if(!practice::Enabled(practice::LockTimeout)||timer.unit==practice::PhaseTimeout::None){m_timeoutOwner=nullptr;return timer;}
  // Lock the complete display projection, not the actor's attack frame/RNG.
  // Each new stage, actor, phase or F6 activation gets its own snapshot.
  const unsigned int revision=practice::TimeoutLockRevision();
  if(owner!=m_timeoutOwner||kind!=m_timeoutKind||phase!=m_timeoutPhase||revision!=m_timeoutRevision){
   m_timeoutOwner=owner;m_timeoutKind=kind;m_timeoutPhase=phase;m_timeoutRevision=revision;m_timeoutSnapshot=timer;
  }
- return m_timeoutSnapshot.ForDisplay(practice::Options().phaseTimeoutAsTime,practice::Options().phaseTimeoutAsFrames);
+ return m_timeoutSnapshot;
 }
 
 void CStage::DrawStatistics()
@@ -1118,6 +1122,15 @@ void CStage::DrawStatistics()
    if(turns){const unsigned char turn[]={0xbd,0xbe,0xbb,0xb7,0};CTh5ExtFont::DrawExtString(turn,4,right-64,y,1,tint,tint);}
   }
  }
+	//draw fps
+	char str[20];
+	if (CGame::s_pCurGame->m_fps>100)
+        sprintf(str,"FPS:%.1lf",CGame::s_pCurGame->m_fps);
+	else
+		sprintf(str,"FPS: %.1lf",CGame::s_pCurGame->m_fps);
+	CPC98Font::DrawString(str,9,564,424,1,1,1);
+
+ if(practice::ShowInGameInfo())return;
 	//draw score and highscore
 	unsigned char extHiScore[]={0xd6,0xd7,0xd8,0xd9,0};
 	CTh5ExtFont::DrawExtString(extHiScore,100,0x3c*8,3*16+40,1,1,0);
@@ -1197,20 +1210,14 @@ void CStage::DrawStatistics()
 										 {0xae,0xc1,0xbd,0xbb,0xaa,2,2,0}};			//"EXTRA"
 	float color[][3]={{0,1,0},{0,1,1},{1,0,1},{1,0,0},{1,0,0}};
 	int dif=CGame::GVar().m_playDifficulty;
-	if(!practice::InGameInfoOpen())CTh5ExtFont::DrawExtString(difficultyExtStr[dif],100,0x39*8,0x17*16+40,color[dif][0],color[dif][1],color[dif][2]);
+	CTh5ExtFont::DrawExtString(difficultyExtStr[dif],100,0x39*8,0x17*16+40,color[dif][0],color[dif][1],color[dif][2]);
 
 	if (m_pMidBoss)
 		m_pMidBoss->DrawStatistics();
 	if (m_pBoss)
 		m_pBoss->DrawStatistics();
 
-	//draw fps
-	char str[20];
-	if (CGame::s_pCurGame->m_fps>100)
-        sprintf(str,"FPS:%.1lf",CGame::s_pCurGame->m_fps);
-	else
-		sprintf(str,"FPS: %.1lf",CGame::s_pCurGame->m_fps);
-	CPC98Font::DrawString(str,9,564,424,1,1,1);
+
 }
 
 int CStage::AdjustDamageFromChara(int origDmg, bool isBoss)

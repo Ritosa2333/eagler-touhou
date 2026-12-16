@@ -441,10 +441,13 @@ struct PracticeTests {
   int first=draw->VtxBuffer.Size;
   practice::DrawStatus();
   Check(draw->VtxBuffer.Size>first+4,"Tab draws the sidebar and counters");
+  bool header=false,stats=false;
   for(int i=first;i<draw->VtxBuffer.Size;++i){
    const auto p=draw->VtxBuffer[i].pos;
-   Check(p.x>=416&&p.x<=640&&p.y>=408&&p.y<=460,"Tab stays below the power gauge and above FPS");
+   header|=p.y<120;stats|=p.y>400;
+   Check(p.x>=416&&p.x<=640&&p.y>=0&&p.y<=460,"Tab details stay in the sidebar above FPS");
   }
+  Check(header&&stats,"Tab replaces the full score column");
   practice::EndFrame();
  }
  static void CountTabActions(CStage& stage,int misses,int bombs){
@@ -456,7 +459,7 @@ struct PracticeTests {
  static void TabInfo(CGame& game){
   practice::Options()=practice::AdvancedOptions();ResetTools();CStage* st=Stage(game);
   st->m_pTextOverlay->SetMode(TEXT_OVERLAY_NONE);CountTabActions(*st,2,3);
-  Check(!practice::InGameInfoOpen(),"Tab information is hidden by default");Key(game,VK_TAB);Check(practice::InGameInfoOpen(),"Tab opens the purple-style in-game information panel");
+  Check(!practice::InGameInfoOpen(),"Tab information is hidden by default");Key(game,VK_TAB);Check(practice::InGameInfoOpen(),"Tab opens the detailed sidebar");
   CheckTabCounts(*st,2,3);
   Check(!practice::panel::Hit(510,430),"passive Tab readout does not steal gameplay input");
   Key(game,VK_TAB,true);Check(practice::InGameInfoOpen()&&!ImGui::GetIO().KeysDown[VK_TAB],"holding Tab neither flickers the panel nor steals pause-menu focus");
