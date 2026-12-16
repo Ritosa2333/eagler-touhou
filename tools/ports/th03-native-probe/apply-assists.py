@@ -575,8 +575,8 @@ replace('src/core/frame/player_movement.inl',
         '\t\tif(result == MoveResult::valid) {\n\t\t\tif(focus) { velocity.x = exact::arithmetic_shift_right(velocity.x, 1U); velocity.y = exact::arithmetic_shift_right(velocity.y, 1U); }\n\t\t\tapply_velocity(player, velocity);')
 replace('src/core/frame/player_collision.inl',
         'std::optional<std::int8_t> player_knockback_update(',
-        '''// Four forced-motion ticks retain the hit cue. The original timers
-// still govern invulnerability, charging and shot availability.
+        '''// Only legacy recordings and spectator streams marked shortKnockback
+// allow steering after four ticks. Live matches use the original timers.
 bool th03_can_steer_after_hit(const DeterministicState &state, std::uint8_t seat) noexcept
 {
 	const auto &player = state.players[seat];

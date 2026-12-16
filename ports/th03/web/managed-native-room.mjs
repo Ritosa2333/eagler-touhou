@@ -318,7 +318,7 @@ export const managedAPI={
   transport.connect();
   const [native]=await Promise.all([prepareEngine(signal),inbox.opened]);signal.throwIfAborted();engine=native;
   bgm=roomMusic(options.musicSource,music);engine._th03_classic_external_music(1);
-  setRoomRules(engine,options.netplayDifficulty,options.netplaySeed);engine._th03_classic_room_hit_recovery(1);const result=engine._th03_classic_create_versus();if(result!==1)throw Error('原生游戏启动失败：'+result);if(typeof options.th03ReducedFlash==='boolean')engine._th03_classic_reduced_flash(+options.th03ReducedFlash);
+  setRoomRules(engine,options.netplayDifficulty,options.netplaySeed);engine._th03_classic_room_hit_recovery(0);const result=engine._th03_classic_create_versus();if(result!==1)throw Error('原生游戏启动失败：'+result);if(typeof options.th03ReducedFlash==='boolean')engine._th03_classic_reduced_flash(+options.th03ReducedFlash);
   bgm.setSource(nativeMusicSource(engine._th03_classic_music_source(),options.musicSource??'original'));
   bgm.setMasterVolume(engine._th03_classic_master_volume());bgm.setMusicVolume(engine._th03_classic_music_volume());
   engine._th03_classic_enable_live_selection();
@@ -356,7 +356,7 @@ export const managedAPI={
    const id=crypto.randomUUID().replaceAll('-','').slice(0,16),generation=spectatorGeneration++;
    const own=spectatorMatch={rows:[],end:false};
    const tape={get length(){return own.rows.length;},get end(){return own.end;},slice:(a,b)=>own.rows.slice(a,b),row:i=>own.rows[i]};
-   const header={game:'03',players:2,version:1,spectatorInputOnly:true,nativeMatch:true,match:id,initial:btoa(binary),shortKnockback:true,tickMs:1000*9328/526315,focus:options.netplayDisableFocus!==true,showHitboxes:roomHitboxes,...roomRules};
+   const header={game:'03',players:2,version:1,spectatorInputOnly:true,nativeMatch:true,match:id,initial:btoa(binary),shortKnockback:false,tickMs:1000*9328/526315,focus:options.netplayDisableFocus!==true,showHitboxes:roomHitboxes,...roomRules};
    publication=publication.then(()=>{
     if(stopped||signal.aborted||spectatorFailed)return;
     const socket=globalThis.__th03PeerTransport?.relay;if(socket?.readyState!==1)throw Error('观战上传连接未就绪');
