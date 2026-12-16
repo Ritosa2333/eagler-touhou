@@ -57,11 +57,11 @@ export function RoomGameSettings({state, service, hidden}: {state: RoomOwnerSnap
       {stock && <fieldset className="room-basic-fields">
         <SettingsSelect id={stockId+'InitialSpares'} label={t('room.th05InitialSpares')} value={room.initialSpares ?? stock.spares}
           disabled={stockDisabled} onChange={event => service.setRoomSettings({initialSpares:Number(event.target.value)})}>
-          {Array.from({length:stock.maxSpares+1},(_,value)=><option key={value} value={value}>{value}</option>)}
+          {Array.from({length:stock.maxSpares+1},(_,value)=>value).map(value=><option key={value} value={value}>{value}</option>)}
         </SettingsSelect>
         <SettingsSelect id={stockId+'InitialBombs'} label={t('room.th05InitialBombs')} value={room.initialBombs ?? stock.bombs}
           disabled={stockDisabled} onChange={event => service.setRoomSettings({initialBombs:Number(event.target.value)})}>
-          {Array.from({length:stock.maxBombs+1},(_,value)=><option key={value} value={value}>{value}</option>)}
+          {Array.from({length:stock.maxBombs+1},(_,value)=>value).map(value=><option key={value} value={value}>{value}</option>)}
         </SettingsSelect>
       </fieldset>}
       {config.versusRules && <Th19VersusSettings rules={room.th19Rules} disabled={disabled} onChange={th19Rules=>service.setRoomSettings({th19Rules})}/>}

@@ -165,7 +165,6 @@ jobs:
           apt-get update
           case "$PORT" in
             th08*) set -- "libasound2-dev:$ARCH" ;;
-            th09) set -- nodejs ;;
             *) set -- ;;
           esac
           apt-get install -y --no-install-recommends git ca-certificates cmake ninja-build python3 qemu-user pkg-config dpkg-dev "$COMPILER" \
@@ -193,7 +192,7 @@ jobs:
           echo "$RUNNER_TEMP/cpp-hooks" >> "$GITHUB_PATH"
           echo "CLANG_RESOURCE_DIR=$(clang-19 -print-resource-dir)" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v7
-        if: endsWith(matrix.port, '-mp')
+        if: endsWith(matrix.port, '-mp') || matrix.port == 'th09'
         with:
           node-version: '24.13.0'
           package-manager-cache: false
