@@ -24,7 +24,10 @@ namespace th15::multiplayer {
 auto BattleFrameState::battle_fields(GameBattle& b){return std::tie(b.initialized,b.input,b.session,b.spell,b.score,b.bomb_enemies,b.stage,b.spell_visuals,b.mp_options,b.mp_enabled,b.mp_rebinding,b.mp_contact_seat,b.mp_item_targets,b.mp_gift_targets,b.mp_fragments,b.error);}
 auto BattleFrameState::pilot_fields(MultiplayerPilot& p){return std::tie(p.owned_session,p.owned_life_piece_tier,p.keys,p.input,p.ghost,p.spell_startup_bomb,p.ghost_clock,p.ghost_random,p.ghost_dx,p.ghost_dy,p.life_hold,p.power_taps,p.power_gap,p.life_latched,p.graze_animations);}
 auto BattleFrameState::visual_fields(PlayerAnmHost& v){auto& h=v.hitbox_display;return std::tie(h.child_template,h.environment,h.random,h.previous,h.rate,h.child_active,v.previous_focus_display,v.focus_handle,v.barrier_handle,v.option_handles);}
-auto BattleFrameState::life_fields(PlayerLife& l){return std::tie(l.practice,l.state,l.base_bombs,l.age,l.invulnerability,l.last_death_position,l.error);}
+auto BattleFrameState::life_fields(PlayerLife& l){
+    return std::tuple_cat(std::tie(l.state),l.rollback_fields(),
+                          std::tie(l.age,l.invulnerability,l.last_death_position,l.error));
+}
 auto BattleFrameState::frame_fields(PlayerFrame& f){return std::tie(f.context,f.input_age,f.ready_age,f.shooting,f.bounds,f.collision,f.error);}
 auto BattleFrameState::shot_context_fields(PlayerShotContext& c){return std::tie(c.option_angles,c.laser_power,c.power,c.power_step,c.shoot_frame,c.enemy_scene,c.bomb_active,c.enemies,c.screen_origin,c.background_delta);}
 auto BattleFrameState::shot_fields(PlayerShots& s){return std::tie(s.shots,s.error,s.rate,s.reward_counters);}
@@ -118,7 +121,17 @@ bool BattleFrameState::capture(GameBattle& battle,const std::vector<AnmVm*>& ext
 bool BattleFrameState::restore(GameBattle& battle)const{
     error.clear();if(!saved_||!saved_->ready){error="No battle frame snapshot";return false;}const auto& s=*saved_;
     if(s.owner!=&battle||s.progress_owner!=battle.progress||s.record_owner!=battle.records||s.schedule_owner!=battle.active_schedule){error="Battle rollback crossed an owner barrier";return false;}
-    for(size_t seat=0;seat<s.players.size();++seat){if(s.present[seat]!=bool(battle.pilots[seat])){error="Pilot ownership changed inside correction window";return false;}if(!s.present[seat])continue;const auto& image=*s.players[seat];const auto& pilot=*battle.pilots[seat];if(image.pilot!=&pilot||image.owner!=pilot.player||image.bomb!=pilot.bomb||image.character!=pilot.character){error="Pilot factory crossed the correction window";return false;}}
+    for(size_t seat=0;seat<s.players.size();++seat){
+        if(s.present[seat]!=bool(battle.pilots[seat])){error="Pilot ownership changed inside correction window";return false;}
+        if(!s.present[seat])continue;
+        const auto& image=*s.players[seat];const auto& pilot=*battle.pilots[seat];
+        if(image.pilot!=&pilot||image.owner!=pilot.player||image.bomb!=pilot.bomb||image.character!=pilot.character){
+            error="Pilot factory crossed the correction window";return false;
+        }
+    }
+    if(!battle.enemies || !s.enemies.matches(*battle.enemies)){
+        error="Enemy owner changed inside correction window";return false;
+    }
     FrameState::detach(*battle.active_schedule);
     battle_fields(battle)=s.battle;spell_fields(battle.spell_card)=s.spell;
     // Window/raster changes belong to the presentation surface, not its past.

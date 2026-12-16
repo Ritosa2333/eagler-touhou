@@ -11,9 +11,6 @@
 #include <map>
 #include <vector>
 #include <string>
-#if TH_ENABLE_THPRAC
-struct ImDrawData;
-#endif
 
 // Semantic GLES renderer shared by the two games. Matrices and vertices stay
 // in C++; only resource decoding knows the original file format codes.
@@ -38,8 +35,7 @@ public:
     Statistics stats{};State state{};bool defer=false,flip_present_y=false;
     Renderer(int version,Resolve,void*);~Renderer();
     bool initialize();void flush();void discard();bool commit();
-#if TH_ENABLE_THPRAC
-    void render_imgui(const struct ::ImDrawData*,u32);
+#ifdef THPRAC_PORTABLE
     u32 create_imgui_texture(u32 width,u32 height,const u8* rgba);
     void release_imgui_texture(u32);
 #endif
@@ -64,9 +60,6 @@ private:
     GLuint vertex=0,currentProgram=0,boundTexture=~0u,readFramebuffer=~0u,drawFramebuffer=~0u;
     std::map<std::array<u32,6>,GLuint> layouts;GLuint currentLayout=0;
     GLuint resampleProgram=0,resampleVao=0,weightTexture=0;
-#if TH_ENABLE_THPRAC
-    GLuint imguiProgram=0,imguiVao=0,imguiVbo=0,imguiEbo=0,imguiFontTexture=0;GLint imguiProjMtx=-1,imguiTexture=-1;
-#endif
     Program generic{};bool warming=true,buildingGeneric=false;Program* program=nullptr;
     Stream vertices{},indices{},instances{};State batchState{};
     std::vector<u8> batchBytes,batchScratch,quad,worlds,pixels;Topology batchTopology=Topology::Triangles;bool batching=false,instancing=false;

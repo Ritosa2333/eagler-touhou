@@ -30,13 +30,8 @@ struct ApplicationState final:TitleScenePlatform,EndingScenePlatform,StageGamepl
  bool pump_checkpoint(u32 budget=131072);bool finish_checkpoint();
  Archive archive;std::vector<u8> archive_bytes;std::unordered_map<std::string,u32> archive_names;
  PlayerTouch touch;u32 controller_buttons=0;i32 numbered_chapter=0;
- PracticeState practice;
- PracticeMusic practice_music;
- bool suppress_practice_music(u32 caller,i32 id);
  bool request_music(u32 caller,i32 code,i32 value,const std::string& text);
  bool start_gameplay_music(i32 slot);
- bool practice_overlay_enabled()const override{return practice.enabled;}
- void practice_overlay_state(i32)override;i32 practice_overlay_action(i32&)override;
  // These original title counters live across destruction of the title owner.
  i32 title_demo_idle=0,title_demo_index=0,title_saved_difficulty=0,title_saved_replay_selection=0;
  void remember_title()noexcept{if(title){title_demo_idle=title->frame.demo_idle;title_demo_index=title->frame.demo_index;title_saved_difficulty=title->frame.saved_difficulty;title_saved_replay_selection=title->saved_replay_selection;}}

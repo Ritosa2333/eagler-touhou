@@ -1,10 +1,8 @@
 #include "StageGameplay.hpp"
-#include "PracticeSections.hpp"
 #if TH15_MULTIPLAYER
 #include "MultiplayerEconomy.hpp"
 #endif
 namespace th15 {
-u32 StageGameplay::practice_music_start_offset()noexcept{return assets.practice_effects.music_start_offset(assets.practice_active&&assets.practice.mode==1&&assets.practice.section==TH15_ST6_STARS);}
 struct StageGameplay::Services final:DialogueSceneServices,CheckpointSceneServices,HudFrameServices,StageSceneServices,MessageSceneServices {
  StageGameplay& g;explicit Services(StageGameplay& owner):g(owner){}
  bool queue_music_control(i32 kind,i32 value)override{return g.platform.queue_music_control(kind,value);}
@@ -105,7 +103,7 @@ bool StageGameplay::capture(i32 chapter){
  if(battle.mp_enabled){if(progress.chapter!=chapter)progress.run_clock=0;progress.chapter=chapter;progress.chapter_deaths=0;battle.enemy_world.current_chapter=chapter;
      battle.score.graze_chapter=0;battle.enemy_world.chapter_total=battle.enemy_world.chapter_defeated=0;return true;}
 #endif
- return checkpoint.capture(chapter,assets.practice_active?&assets.practice_effects:nullptr)||fail(checkpoint.error);
+ return checkpoint.capture(chapter)||fail(checkpoint.error);
 }
 bool StageGameplay::restore(){return checkpoint.restore()||fail(checkpoint.error);}
 bool StageGameplay::clear_dialogue_field(){return battle.bullet_scene->cancel_all(0)&&battle.laser_scene->cancel_all(0,false)&&battle.enemies->clear_field(false);}

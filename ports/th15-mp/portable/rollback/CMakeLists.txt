@@ -13,7 +13,7 @@ add_library(th15_rollback_game STATIC ${GAME_SOURCES}
     "${TITLE_ROOT}/web/cpp/multiplayer/ItemFrameState.cpp"
     "${TITLE_ROOT}/web/cpp/multiplayer/EnemyFrameState.cpp")
 target_compile_features(th15_rollback_game PUBLIC cxx_std_17)
-target_compile_definitions(th15_rollback_game PUBLIC TH15_MULTIPLAYER=1 TH_NATIVE_PLATFORM=1 TH_ENABLE_THPRAC=0)
+target_compile_definitions(th15_rollback_game PUBLIC TH15_MULTIPLAYER=1 TH_NATIVE_PLATFORM=1)
 target_include_directories(th15_rollback_game PUBLIC "${TITLE_ROOT}/web/cpp" "${EAGLER_COMMON_ROOT}/include")
 if(MSVC)
     target_compile_options(th15_rollback_game PUBLIC /utf-8 /fp:strict)

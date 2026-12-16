@@ -1,5 +1,4 @@
 #include "ApplicationState.hpp"
-#include "../game/PracticeSections.hpp"
 #include <cstdio>
 #include <ctime>
 #include <SDL3/SDL.h>
@@ -32,23 +31,13 @@ bool ApplicationState::enemy_death_callback(EnemyRuntime&){return true;}
 // Dialogue, Music Room and Player Data keep their own authored font slots.
 bool ApplicationState::spell_title(AnmVm& vm,const std::string& value){DialogueText request{0,value,8,0,0xffffffff};request.right_aligned=true;return text(vm,request);}
 bool ApplicationState::spell_sound(i32 id){return sound(id);}
-bool ApplicationState::suppress_practice_music(u32 caller,i32 id){
- if(!practice.enabled)return false;
- const bool hotkey=practice.cheat(PracticeBgm)&&practice.active&&practice.run.mode&&practice.run.section&&practice.run.section!=TH15_ST6_STARS;
- const u32 flags=scene()?scene()->battle.session.mode_flags:selection_player.mode_flags;
- // The source tests bit 1 here, NOT the Practice-entry flag 0x10.
- return practice_music.suppress(hotkey,(flags&1)!=0,caller,id);
-}
-bool ApplicationState::request_music(u32 caller,i32 code,i32 value,const std::string& text){return suppress_practice_music(caller,value)||audio_device.queue_music(code,value,text)||fail(audio_device.error);}
+bool ApplicationState::request_music(u32 caller,i32 code,i32 value,const std::string& text){return audio_device.queue_music(code,value,text)||fail(audio_device.error);}
 bool ApplicationState::start_gameplay_music(i32 slot){
- // 44d3e0 releases only with the native alternate-audio configuration bit.
- // Config starts at 4e79a4: 4e79cc is its +28 flag byte.
- if(practice.enabled&&(config.bytes[0x28]&0x10)&&!request_music(0x44d3ff,4,0,"dummy"))return false;
- return request_music(PracticeMusic::play_addr,2,slot,"dummy");
+ return request_music(0x44d413,2,slot,"dummy");
 }
 // MessageController already owns the helper's conditional release. Do not
 // duplicate that reset when its subsequent Play reaches the platform.
-bool ApplicationState::queue_music_control(i32 code,i32 value){return request_music(code==2?PracticeMusic::play_addr:0,code,value,code==5?"FadeOut":"dummy");}
+bool ApplicationState::queue_music_control(i32 code,i32 value){return request_music(code==2?0x44d413:0,code,value,code==5?"FadeOut":"dummy");}
 bool ApplicationState::unlock_music(i32 index){return records.unlock_music(index)||fail(records.error);}
 bool ApplicationState::complete_stage(){return scene()&&scene()->stage_completion&&scene()->stage_completion()||fail("Stage completion callback unavailable");}
 bool ApplicationState::begin_game_over(){return game_over();}
@@ -132,9 +121,9 @@ bool ApplicationState::save_records(){return save_settings();}
 bool ApplicationState::clear_session_links(){return true;}
 bool ApplicationState::reset_transition(){if(display->screen())display->screen()->replacement={};return true;}
 bool ApplicationState::disable_pause_callbacks(){if(pause)pause->disable();return true;}
-bool ApplicationState::queue_exit_music(i32 code){return request_music(PracticeMusic::stop_addr,code,0,"dummy");}
+bool ApplicationState::queue_exit_music(i32 code){return request_music(0x43cb40,code,0,"dummy");}
 bool ApplicationState::reset_audio_slots(){audio_device.effects.suspend();return true;}
-bool ApplicationState::suspend_music(){if(!suppress_practice_music(PracticeMusic::pause_addr,0))audio_device.pause_music(true);return true;}
+bool ApplicationState::suspend_music(){audio_device.pause_music(true);return true;}
 bool ApplicationState::finish_audio_requests(){return audio_device.finish_music_requests()||fail(audio_device.error);}
 bool ApplicationState::capture_background(StageGameplay&,AnmManager&,u32& handle,bool field){return display->capture(handle,!field)||fail(display->error);}
 bool ApplicationState::preserve_current_music(std::string& wave,double& position){return audio_device.current_music(wave,position)||fail(audio_device.error);}
@@ -150,7 +139,7 @@ bool ApplicationState::options_finished()const{return pause_manual&&pause_manual
 bool ApplicationState::close_options(){scheduler.remove(manual_update);if(pause_manual){for(auto handle:pause_manual->choices)animations.retire(handle);animations.retire(pause_manual->page);pause_manual.reset();pending_page=-1;}return true;}
 i32 ApplicationState::scene_destination()const{return current_destination;}
 bool ApplicationState::resume_looping_sounds(){audio_device.effects.resume();return true;}
-bool ApplicationState::resume_music(){if(!suppress_practice_music(PracticeMusic::resume_addr,0))audio_device.pause_music(false);return true;}
+bool ApplicationState::resume_music(){audio_device.pause_music(false);return true;}
 bool ApplicationState::resume_saved_music(const std::string& wave,double position){return music(wave)&&music_command(2)&&seek_stage_music(position);}
 bool ApplicationState::destination(PauseDestination value){pending_destination=i32(value);return true;}
 bool ApplicationState::screen_fade(i32 duration,i32 update,i32 draw,bool covering,bool full_screen){auto fade=std::make_unique<ScreenFade>(scheduler,renderer,graphics,environment,duration,update,draw,0,covering,full_screen);fade->context=[this](){return ScreenFadeContext{exiting,scene()!=nullptr,progress.scene_flags,progress.rate};};fades.push_back(std::move(fade));return true;}

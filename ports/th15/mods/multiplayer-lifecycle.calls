@@ -1,0 +1,1 @@
+displayed_bombs | th15::PlayerLife::advance_state | th15::PlayerLifeServices::bomb_hud bool (int, int) | 0 | host.bomb_hud(3, session.bomb_pieces)

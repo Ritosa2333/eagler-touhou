@@ -16,7 +16,7 @@ GameDraw::~GameDraw(){for(auto& c:callbacks)scheduler.remove(c.frame);
  renderer.multiplayer_hitbox_owners.clear();
 #endif
 }
-void GameDraw::prepare_frame()noexcept{background.rate=progress.rate;spell_context.character=progress.character;spell_context.subcharacter=progress.subcharacter;spell_context.mode_flags=scene.battle.session.mode_flags;const auto* p=scene.battle.enemy_world.practice;spell_context.disable_master_display=p&&p->enabled&&p->disable_master_display;
+void GameDraw::prepare_frame()noexcept{background.rate=progress.rate;spell_context.character=progress.character;spell_context.subcharacter=progress.subcharacter;spell_context.mode_flags=scene.battle.session.mode_flags;
 #if TH15_MULTIPLAYER
  if(scene.battle.mp_enabled)scene.battle.mp_prepare_presentation(renderer);
  renderer.multiplayer_hidden_pause.clear();

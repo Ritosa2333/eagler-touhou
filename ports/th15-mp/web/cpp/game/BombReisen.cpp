@@ -1,14 +1,5 @@
 #include "BombReisen.hpp"
 namespace th15 {
-bool BombReisen::practice_shields(i32 count){
-    if(context.session.challenge||count<1||count>3||barrier||context.session.bomb_state)return false;
-    // Purple MakeReisenShieldANM + 43c68c: no aura, stock decrement,
-    // spell invalidation or startup sound. Start beyond frame 30.
-    position=context.motion.position;if(!create(barrier,10))return false;
-    auto* root=context.animations.registry.find(barrier);if(!root)return false;
-    if(count<=2)for(auto* child:context.animations.registry.children(*root))if(child->source_script==11||(count==1&&child->source_script==12))if(!context.animations.registry.destroy_tree(*child))return false;
-    context.session.bomb_state=1;age.set(31);charges=count;return true;
-}
 bool BombReisen::create(u32& handle,i32 script){handle=context.animations.create(context.player_resource,script,-1,0,position);if(!handle){error=context.animations.error;return false;}context.animations.registry.find(handle)->visual.inherited_color=0;return true;}
 bool BombReisen::interrupt(u32 handle,i32 label){if(context.animations.interrupt(handle,label,false))return true;error=context.animations.error;return false;}
 void BombReisen::hitbox(float size)noexcept{context.header.hitbox=size;const float half=float(size*.5f);context.bounds.hit_half_size.x=context.bounds.hit_half_size.y=half;}

@@ -14,7 +14,6 @@ struct SessionRuntimeServices {
  virtual bool chapter_reward(bool boss)=0;virtual bool chapter_checkpoint(i32 chapter)=0;
  // The purple 43d0b5 hook skips reward code, not checkpoint creation. Called
  // at the branch itself, including chapter zero, to consume each one-shot.
- virtual bool skip_chapter_reward(){return false;}
  virtual bool update_overlays()=0;
 };
 class SessionRuntime {

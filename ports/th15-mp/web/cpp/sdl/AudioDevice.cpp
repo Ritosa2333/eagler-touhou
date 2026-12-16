@@ -133,7 +133,7 @@ bool AudioDevice::music(i32 index,bool initial){
  auto& a=*impl;if(!a.ready)return false;if(index<0){stop_music();return true;}const auto* track=a.layout.track(u32(index));if(!track){error="Music index outside TH15 table";return false;}if(!prepare_music(track->filename))return false;
  // Native 48b4eb -> 48c294 supplies an offset relative to this PCM track,
  // not a file offset or seconds. OGG decode keeps the same PCM frame layout.
- const u32 offset=initial&&initial_music_byte_offset?initial_music_byte_offset():0;
+ const u32 offset=0;
  if(!track->alignment||offset%track->alignment||offset>=track->loop_end){error="Practice music position outside original PCM layout";return false;}
  const MixerLock lock(a.stream);if(auto* previous=a.current())ma_sound_stop(&previous->sound);a.track=a.selected_track=index;a.fade=a.fade_total=0;a.music_paused=false;
  auto* voice=a.current();

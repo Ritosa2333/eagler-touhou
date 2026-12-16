@@ -1,6 +1,8 @@
 #pragma once
 #include "../game/AnmVm.hpp"
 #include <tuple>
+#include <type_traits>
+#include <utility>
 namespace th15::multiplayer::frame_values {
 template<class... T>auto copy(const std::tuple<T&...>& fields){return std::apply([](const auto&... v){return std::make_tuple(v...);},fields);}
 inline void copy_vm(AnmVm& to,const AnmVm& from){

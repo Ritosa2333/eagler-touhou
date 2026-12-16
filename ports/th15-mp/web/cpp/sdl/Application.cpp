@@ -121,7 +121,6 @@ bool ApplicationState::initialize(bool device){
  if(initialized)return fail("Application already initialized");if(!prepare_platform())return false;if(!loading_animations.resource(2)&&!prepare_loading())return false;
  audio_device.music_directory=paths::asset("music");
  if(!fonts.initialize()||!audio_device.initialize(*this,device))return fail(fonts.error.empty()?audio_device.error:fonts.error);
- audio_device.initial_music_byte_offset=[this](){return practice.enabled&&scene()?scene()->practice_music_start_offset():0u;};
  // Restart overlays draw their patterned fifth panel when the screen has alpha.
  // Derive this from the actual SDL surface, as the original format check does.
  environment.raster_scale=float(graphics.render_scale);
@@ -187,10 +186,7 @@ bool ApplicationState::begin_run(const std::array<ReplayStageSnapshot,3>* stream
  if(!save_settings())return false;remember_title();title.reset();ending.reset();release_run();scene_effects.reset();for(auto& callback:animation_updates)callback.enabled=false;
  replay=std::make_unique<SessionReplay>(config,environment.game_rng,visual);
  progress.stage=selected_stage;progress.starting_stage=selected_stage;progress.scene_flags=0;progress.restart_frames=0;progress.rate=1;
- practice.replay=progress.replay;
- if(!progress.replay&&practice.enabled&&practice.cheats)practice.assisted=true;
  run=std::make_unique<RunGameplay>(*this,animations,environment,environment.game_rng,visual,progress,*this,&scheduler,&shared);
- run->practice=&practice;
 #if TH15_MULTIPLAYER
  run->multiplayer=multiplayer;
 #endif

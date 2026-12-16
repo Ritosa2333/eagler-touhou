@@ -43,8 +43,11 @@ bool EnemyFrameState::capture(EnemyManager& manager){
     s.next_identifier=manager.next_identifier;s.rate=manager.rate;s.background_delta=manager.background_delta;s.error=manager.error;
     s.ready=true;return true;
 }
+bool EnemyFrameState::matches(const EnemyManager& manager)const{
+    return saved_ && saved_->ready && saved_->owner==&manager;
+}
 bool EnemyFrameState::restore(EnemyManager& manager)const{
-    error.clear();if(!saved_||!saved_->ready||saved_->owner!=&manager){error="Enemy rollback crossed its scene owner";return false;}
+    error.clear();if(!matches(manager)){error="Enemy rollback crossed its scene owner";return false;}
     const auto& s=*saved_;
     // Erase/restore here changes ownership only. Calling clear()/spawn() would
     // play cleanup, drops, initial ECL, animation allocation and RNG again.

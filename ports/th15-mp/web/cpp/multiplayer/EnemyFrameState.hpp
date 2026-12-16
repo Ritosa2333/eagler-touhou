@@ -11,6 +11,7 @@ public:
     EnemyFrameState& operator=(EnemyFrameState&&)noexcept;
     void discard()noexcept;
     bool capture(EnemyManager&);
+    bool matches(const EnemyManager&)const;
     bool restore(EnemyManager&)const;
     size_t size()const noexcept;
 };

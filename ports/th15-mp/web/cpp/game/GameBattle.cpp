@@ -328,7 +328,7 @@ i32 GameBattle::update_spell(){refresh_world();i32 active_bomb=session.bomb_stat
 #if TH15_MULTIPLAYER
  if(mp_enabled)active_bomb=mp_spell_startup_active()?1:0;
 #endif
- if(!spell_card.update({input.rate,player->motion.position.y,active_bomb,enemy_world.practice&&enemy_world.practice->cheat(PracticeTime)})){fail(spell_card.error);return 5;}return refresh_world()?1:5;}
+ if(!spell_card.update({input.rate,player->motion.position.y,active_bomb,false})){fail(spell_card.error);return 5;}return refresh_world()?1:5;}
 i32 GameBattle::update_bullets(){refresh_world();const auto mode=battle_bullet_frame(input.game_flags);if(mode==BulletFrameMode::Skipped)return 1;refresh_world();bullet_scene->manager.world_paused=mode==BulletFrameMode::VisualOnly;if(!bullet_scene->update()){fail(bullet_scene->error);return 5;}return error.empty()?1:5;}
 i32 GameBattle::update_items(){
 #if TH15_MULTIPLAYER

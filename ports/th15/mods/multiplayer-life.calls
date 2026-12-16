@@ -1,0 +1,2 @@
+hit_effect | th15::PlayerLife::hit | th15::EffectManager::create unsigned int (int, const th15::Vec3 &, float, unsigned char) | redirect | effects.create(29, motion.position)
+miss_effect | th15::PlayerLife::commit_death | th15::EffectManager::tracked unsigned int (int, const th15::Vec3 &, float, unsigned char) | redirect | effects.tracked(28, motion.position)

@@ -21,7 +21,7 @@ add_library(th15_runtime STATIC ${game_sources} ${multiplayer_sources})
 target_include_directories(th15_runtime PUBLIC "${cpp}/game" "${cpp}/multiplayer")
 target_compile_definitions(th15_runtime PUBLIC
     TH15_MULTIPLAYER=1 TH_NATIVE_PLATFORM=1 TH_ENABLE_THCRAP=1
-    TH_ENABLE_THPRAC=0 TH15_DEVELOPMENT_HARNESS=0 TH15_PRESENTATION_LAB=0
+    TH15_DEVELOPMENT_HARNESS=0 TH15_PRESENTATION_LAB=0
     NOMINMAX WIN32_LEAN_AND_MEAN)
 eagler_configure_native_compiler(th15_runtime)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang" AND NOT MSVC)

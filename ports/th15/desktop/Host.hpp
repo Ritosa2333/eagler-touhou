@@ -5,7 +5,11 @@
 
 namespace th15::desktop {
 inline bool practice_enabled = true;
+#ifdef THPRAC_PORTABLE
+inline int practice_locale = -1; // Use the fork configuration unless overridden by the launcher.
+#else
 inline int practice_locale = 0;
+#endif
 struct State {
     unsigned stage = 0, cursor = 0, expected = 0;
     std::uint64_t score = 0;

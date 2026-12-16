@@ -1,6 +1,5 @@
 #pragma once
 #include "SpellStatus.hpp"
-#include "PracticeConfig.hpp"
 #include "Types.hpp"
 #include "MotionState.hpp"
 #include "PositionInterpolation.hpp"
@@ -63,7 +62,6 @@ struct EnemyState {
     const std::string* check_interrupt(EnemyWorldState& world)noexcept;
 };
 struct EnemyWorldState {
-    const PracticeState* practice=nullptr;
     float* frame_rate=nullptr;float current_rate(float fallback)const noexcept{return frame_rate?*frame_rate:fallback;}
     std::function<Vec3(const Vec3&)> multiplayer_target;
     Vec3 player_position{};EnemyState* boss=nullptr;std::vector<EnemyState*> enemies;
