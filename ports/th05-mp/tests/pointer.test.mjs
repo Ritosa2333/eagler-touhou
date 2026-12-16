@@ -11,12 +11,12 @@ test('dialogue long press skips with Ctrl and releases without a menu back actio
  touch.pointer({type:'down',id:2,x:100,y:100});scene=4;touch.pointer({type:'move',id:2,x:120,y:100});touch.tick();assert.equal(moves.at(-1)[0],20);
 });
 test('hosted and local input agree at the edges of the visible canvas',()=>{
- for(const [width,height,top,h] of [[400,800,250,300],[1280,720,0,720],[640,480,0,480]]){
-  const rect={left:0,top,width,height:h};
+ for(const [width,height,left,top,w,h] of [[400,800,0,275,400,250],[1280,720,64,0,1152,720],[640,480,0,40,640,400]]){
+  const rect={left,top,width:w,height:h};
   for(const [x,y] of [[0,0],[.5,.5],[1,1]]){
-   const local=canvasPoint({x:x*width,y:top+y*h},rect);
+   const local=canvasPoint({x:left+x*w,y:top+y*h},rect);
    assert.deepEqual(local,{x:x*640,y:y*480});
-   assert.deepEqual(hostedPoint({x,y:(top+y*h)/height},rect,width,height),local);
+   assert.deepEqual(hostedPoint({x:(left+x*w)/width,y:(top+y*h)/height},rect,width,height),local);
   }
  }
 });
