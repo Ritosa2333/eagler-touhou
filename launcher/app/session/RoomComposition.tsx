@@ -57,10 +57,10 @@ export function RoomComposition({
   const localReplay = state.runtime?.runtimeInfo.playback as ReplayPlaybackState | undefined;
   const replayResult = state.runtime?.runtimeInfo.replayResult;
   const restartRoom = room.product && multiplayerConfigForProduct(room.product)?.gameplay === 'cooperative' && state.playerOpen && state.runtime?.launched && state.runtime.runtimeVariant === 'multiplayer' &&
-    !state.replayViewer && !state.th09NetworkOverlayOpen && !replayResult && !localReplay?.inGameReview ? room.room : null;
+    !state.replayViewer && !state.th09NetworkOverlayOpen && (!replayResult || replayResult.reason === 'team-over') && !localReplay?.inGameReview ? room.room : null;
   const canVote = room.connected && !room.launchBusy && restartRoom?.restartAvailable === true;
   const pause = useRoomPauseVote({runtime: session.getRuntime(), epoch: state.runtime?.epoch,
-    enabled: !!restartRoom && room.seat !== null && state.runtime?.firstFrame === true && !state.runtime.spectator,
+    enabled: !!restartRoom && !replayResult && room.seat !== null && state.runtime?.firstFrame === true && !state.runtime.spectator,
     canVote, serial: room.startSerial, requestVote: () => session.room.service.requestRestart()});
   const th075Score = room.product === 'th075mp' ? readTh075RoomScore(room.room?.seats) : undefined;
   const playback = localReplay?.inGameReview ? <RoomReplayTransport session={session} playback={localReplay}/> :

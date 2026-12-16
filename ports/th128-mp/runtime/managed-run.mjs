@@ -118,7 +118,12 @@ export async function launchManagedRun({room,view,build,signal,openPeer,present,
     }else if(terminal&&action==='terminal-restart'&&player)match.requestRestart();
     else if(terminal&&action==='terminal-save')startReplaySave(terminal,true);
     else if(terminal&&action.startsWith('terminal-'))onNativeResult(action.slice(9),terminal);
-  },id=>sounds?.menuCue(id)):null;
+  },id=>sounds?.menuCue(id),()=>{
+    if(!player)return true;
+    if(!room.restartVote)return false;
+    link.requestRoomRestart();
+    return true;
+  }):null;
   function syncPlayerAudio(state){
     if(!cooperative||!sounds)return;
     const phase=state.history.end||audioEpoch!==null&&state.epoch!==audioEpoch?'stopped':
@@ -256,7 +261,7 @@ export async function launchManagedRun({room,view,build,signal,openPeer,present,
     }
     function offer(){if(!offered){offered=true;match.announceStart();}}
     const createMatch=room.rules.mode==='same-stage-coop'?createCoopMatch:createPlayerMatch;
-    match=await createMatch({rules:room.rules,localPlayer:room.seat,allowedMask:heldMask,signal:live,
+    match=await createMatch({rules:room.rules,localPlayer:room.seat,restartVote:room.restartVote,allowedMask:heldMask,signal:live,
       onConfirmed(rules,_row,effects){
         if(!sounds)return;
         if(audioEpoch!==rules.epoch){
