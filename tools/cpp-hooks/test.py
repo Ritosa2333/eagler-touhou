@@ -106,8 +106,12 @@ int main() {
 """)
     for code in ["--count;", "count--;"]:
         source.write_text(source.read_text().replace("--count;", code))
-        run(*driver, extension, index, "--host", source, *flags)
-        run(*driver, source, bound, "--header", header, "--header", index, *flags)
+        run(*driver, extension, index, "--host", source, "--cxx", compiler,
+            "--depfile", work/"stock_index.d", *flags)
+        run(*driver, source, bound, "--header", header, "--header", index, "--cxx", compiler,
+            "--depfile", work/"stock_bound.d", *flags)
+        for dep in ("stock_index.d", "stock_bound.d"):
+            assert header.name in (work/dep).read_text()
         execute("inventory", bound, extension)
     source.write_text(source.read_text().replace("    count--;", "    count--; count--;"))
     run(*driver, source, bound, "--header", header, "--header", index, *flags,

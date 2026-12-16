@@ -250,8 +250,7 @@ jobs:
           case "$PORT" in
             th08*) set -- "-DCMAKE_PREFIX_PATH=$RUNNER_TEMP/rtmidi-sdk" "$@" ;;
           esac
-          cmake --preset ${{ matrix.preset }} -DCMAKE_CROSSCOMPILING_EMULATOR=${{ matrix.emulator }} \
-            -DCMAKE_CXX_COMPILER_TARGET="$triplet" "$@"
+          cmake --preset ${{ matrix.preset }} -DCMAKE_CROSSCOMPILING_EMULATOR=${{ matrix.emulator }} "$@"
           cmake --build --preset ${{ matrix.preset }} --parallel 2
           build="../../artifacts/native/$PORT/${{ matrix.preset }}"
           case "$PORT" in

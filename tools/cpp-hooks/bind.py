@@ -1,5 +1,6 @@
 """Compile annotated callbacks into a separate translation unit, never the game input."""
 import argparse
+from functools import lru_cache
 import os
 import re
 from pathlib import Path
@@ -8,12 +9,22 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 
-def system_headers(compiler):
+@lru_cache(maxsize=None)
+def compiler_environment(compiler):
     info = subprocess.run([compiler, "-v", "-E", "-x", "c++", "-"], input=b"",
                           capture_output=True, check=True, env={**os.environ, "LC_ALL": "C"})
+    target = None
+    headers = []
     for line in os.fsdecode(info.stderr).splitlines():
+        if line.startswith("Target: "):
+            target = line.split(":", 1)[1].strip()
         if line.startswith(" ") and Path(line.strip()).is_dir():
-            yield from ("-isystem", str(Path(line.strip()).resolve()))
+            path = Path(line.strip()).resolve()
+            # The AST runs in Clang. Use its own intrinsics, including when the
+            # target's libstdc++ is supplied by a Debian cross-compiler.
+            if not any(part in path.as_posix() for part in ("/lib/gcc/", "/lib/gcc-cross/")):
+                headers.extend(("-isystem", str(path)))
+    return target, headers
 
 
 def clang_options(tool, src, flags, compiler):
@@ -21,9 +32,11 @@ def clang_options(tool, src, flags, compiler):
     resource = os.environ.get("CLANG_RESOURCE_DIR")
     if not resource and len(resources)==1:
         resource = str(resources[0].parents[1])
-    includes = iter(system_headers(compiler))
-    host = [part for opt, path in zip(includes, includes) if "/lib/gcc/" not in Path(path).as_posix()
-            for part in (opt, path)]
+    target, host = compiler_environment(compiler)
+    # Keep target selection private to libclang. The dependency pass uses
+    # the target compiler itself and GCC does not accept Clang's --target.
+    if target and not any(arg in ("-target", "--target") or arg.startswith("--target=") for arg in flags):
+        flags = [*flags, "--target=" + target]
     options = ["-std=c++20", "-DCPP_HOOKS_WEAVING", "-Werror=ignored-attributes",
                "-I" + str(src.parent), "-I" + str(HERE), *flags, *host]
     if resource:
