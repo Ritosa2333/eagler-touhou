@@ -117,7 +117,12 @@ class LauncherReleasePolicy(unittest.TestCase):
         stage = workflow["jobs"]["test-site"]
         self.assertEqual(stage["environment"]["name"], "launcher-test")
         scripts = "\n".join(step.get("run", "") for step in stage["steps"])
-        self.assertIn('[[ "$TEST_ORIGIN" == https://test.touhouonline.com ]]', scripts)
+        self.assertEqual(workflow["env"]["TEST_ORIGIN_SHA256"],
+                         "97f705edd177010fac1ee1605f4d208e9da69200b61005b3455db1b7af084997")
+        guard = """[[ "$(printf '%s' "$TEST_ORIGIN" | sha256sum | cut -d' ' -f1)" == "$TEST_ORIGIN_SHA256" """
+        self.assertIn(guard + "]] || {", scripts)
+        probe = next(step for step in workflow["jobs"]["plan"]["steps"] if step.get("id") == "current")
+        self.assertIn(guard + '&& -n "$TEST_DEPLOY_HOST" && "$DEPLOY_HOST" == "$TEST_DEPLOY_HOST" ]]', probe["run"])
         self.assertIn('"stage-combined $REVISION $CI_RUN"', scripts)
         self.assertIn('verify-published-runtime.mjs', scripts)
         self.assertNotIn("production", workflow["jobs"]["report"]["needs"])

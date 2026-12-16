@@ -243,6 +243,17 @@ def local_file(config, path, entry):
     raise ValueError('No local mapping')
 
 
+def scoped_files(files, config):
+    games = config.get('originalGames', [])
+    if not isinstance(games, list) or not all(isinstance(g, str) and re.fullmatch(r'[a-z0-9_-]+', g) for g in games):
+        raise ValueError('Invalid originalGames')
+    allowed = tuple(f'/games/{game}/' for game in games)
+    excluded = tuple(config.get('excludePrefixes', []))
+    return {path: entry for path, entry in files.items()
+            if not path.startswith(excluded)
+            and (not config.get('supportOnly') or not entry['original'] or path.startswith(allowed))}
+
+
 def node(config):
     if config.get('catalogUrl'):
         with request(config['catalogUrl'], config['origins'][0]) as response:
@@ -257,9 +268,7 @@ def node(config):
     config_id = identity({'config': config, 'code': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                           'serverConfig': [hashlib.sha256(Path(p).read_bytes()).hexdigest() for p in config['serverConfig']]})
     proofs = previous.get('proofs', {}) if previous.get('configId') == config_id else {}
-    expected = {p: e for p, e in authority['files'].items()
-                if not (config.get('supportOnly') and e['original'])
-                and not any(p.startswith(prefix) for prefix in config.get('excludePrefixes', []))}
+    expected = scoped_files(authority['files'], config)
     if not config.get('origins') or not config.get('serverConfig'):
         raise ValueError('Configure browser origins and all resource server configuration files')
     scheduled = scheduled_checks(proofs, expected, config)
@@ -408,7 +417,8 @@ def routes(config):
         previous = read(state_file) if state_file.exists() else {}
         checked_config = identity({'node': source, 'origins': config['origins'], 'code': Path(__file__).read_text()})
         proofs = previous.get('proofs', {}) if previous.get('configId') == checked_config else {}
-        scheduled = scheduled_checks(proofs, authority['files'], source)
+        scope = scoped_files(authority['files'], source)
+        scheduled = scheduled_checks(proofs, scope, source)
         next_proofs = {}
         selected = {}
         checked = 0
@@ -417,10 +427,6 @@ def routes(config):
         def verify(item):
             path, entry = item
             actual = inventory.get(path)
-            if any(path.startswith(prefix) for prefix in source.get('excludePrefixes', [])):
-                return path, None, False, None, None
-            if source.get('supportOnly') and entry['original']:
-                return path, None, False, None, None
             expected = {key: entry[key] for key in ('bytes', 'sha256')}
             if not actual or any(actual.get(key) != value for key, value in expected.items()):
                 return path, None, False, None, None
@@ -460,7 +466,7 @@ def routes(config):
                 return path, None, True, str(error), {**proof, 'error': str(error), 'checkedAt': time.time()} if proof else None
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
-            for path, entry, changed, error, proof in executor.map(verify, authority['files'].items()):
+            for path, entry, changed, error, proof in executor.map(verify, scope.items()):
                 checked += changed
                 if proof:
                     next_proofs[path] = proof
@@ -473,16 +479,17 @@ def routes(config):
             if source.get('required', True):
                 raise RuntimeError('Node resource verification failed: ' + source['origin'])
             source_error = f'{len(errors)} resources failed public verification'
-            selected = {}
+            # An optional game's outage must not withdraw verified support files.
+            if source.get('supportOnly') and all(scope[path]['original'] for path in errors):
+                selected = {path: item for path, item in selected.items() if not scope[path]['original']}
+            else:
+                selected = {}
         if authority != read(config['catalog']):
             raise RuntimeError('Authority changed during inventory preparation')
         prepared.append((source, selected, state_file, checked_config, next_proofs))
         coverage.update(selected)
-        scope = {p for p, e in authority['files'].items()
-                 if not (source.get('supportOnly') and e['original'])
-                 and not any(p.startswith(prefix) for prefix in source.get('excludePrefixes', []))}
         results.append(dict(origin=source['origin'], resources=len(selected), checked=checked,
-                            missing=sorted(scope - selected.keys()), error=source_error))
+                            missing=sorted(scope.keys() - selected.keys()), error=source_error))
     uncovered = sorted(p for p in authority['files'] if not p.startswith('/runtime/') and p not in coverage)
     report = dict(catalogId=authority['catalogId'], nodes=results, uncovered=uncovered)
     if uncovered:
