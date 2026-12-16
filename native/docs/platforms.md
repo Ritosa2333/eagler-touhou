@@ -51,7 +51,7 @@ flutter build windows --release
 node tools/package-windows.mjs build/windows/x64/runner/Release build/windows/x64/TouhouOnline th12=F:/build/th12 th12mp=F:/build/th12-mp th15=F:/build/th15 th15mp=F:/build/th15-mp
 ```
 
-按需选择 `产品编号=构建目录`，输出目录须为新路径。工具读取启动器内的作品目录，安装每个目标的 `NativeRuntime` 组件，核对架构并为联机目标生成房间版本信息。分发整个输出目录。原版数据由玩家在启动器内导入。TH15 单人和联机的桌面窗口均可拖动边框调整尺寸，按 Alt+Enter 切换全屏。
+按需选择 `产品编号=构建目录`，输出目录须为新路径。工具读取启动器内的作品目录，安装每个目标的 `NativeRuntime` 组件，核对架构及已有的安装收据，并为联机目标生成房间版本信息。th09 单人与多人共用一个包，打包时 `th09=` 与 `th09mp=` 二选一。分发整个输出目录。原版数据由玩家在启动器内导入。TH15 单人和联机的桌面窗口均可拖动边框调整尺寸，按 Alt+Enter 切换全屏。
 
 Linux 除 Flutter 的 GTK、Clang、CMake、Ninja 与 pkg-config 开发环境外，当前插件还需要 libsecret 和 GStreamer 的开发库。运行时需要可用的系统钥匙串服务与相应音频库，发行版打包时应按插件当前手册核对。[安全存储](https://pub.dev/packages/flutter_secure_storage_linux) | [音频](https://pub.dev/packages/audioplayers_linux)
 

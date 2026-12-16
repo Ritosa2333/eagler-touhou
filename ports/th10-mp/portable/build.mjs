@@ -1,6 +1,6 @@
 import {commonInclude,commonThpracHeaders} from './common-root.mjs';
 import {sourceObjectPath} from '../../../tools/build/source-object.mjs';
-import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs, sdlRuntimeHeaders, addCompiledInputs} from '../../../tools/build/runtime-inputs.mjs';
+import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs, sdlRuntimeHeaders, addSharedHeaders, webObjectCacheKey} from '../../../tools/build/runtime-inputs.mjs';
 const builtAt=new Date().toISOString();
 import {spawn} from 'node:child_process';
 import {webRoomHudBuild} from '../../../common/tools/web-room-hud.mjs';
@@ -79,7 +79,7 @@ const headers=sdlRuntimeHeaders(commonInclude,[
   ...headerInputs(resolve(root,'cpp')).filter(path=>multiplayer||!relative(root,path).replaceAll('\\','/').startsWith('cpp/multiplayer/')),
   ...(multiplayer?headerInputs(commonInclude):[]),
 ]);
-addCompiledInputs(headers,[...sources.map(source=>resolve(root,source)),renderer,resolve(root,game==='th10'?'cpp/rebuild/third_party/softfloat.c':'cpp/third_party/softfloat.c')],flags,resolve(workspace,'../..'),embeddedInputs(sources,root).files);
+addSharedHeaders(headers, resolve(workspace,'../../common'));
 await printRuntimeInputs({workspace,root,sources:[...sources,renderer,resolve(root,game==='th10'?'cpp/rebuild/third_party/softfloat.c':'cpp/third_party/softfloat.c')],headers:[...headers,...roomHudInputs],flags});
 if(printPlan){console.log(JSON.stringify({game,profile,variant:multiplayer?'multiplayer':'normal',outputDirectory:out,flags,linkFlags,sources},null,2));process.exit(0);}
 const capturedInputs=new Map();
@@ -102,8 +102,8 @@ async function compile(source,c=false){
  if(multiplayer&&hud.sources.includes(source))inputs.update(hudKey);
  if(multiplayer&&source===resolve(hud.overlay,'RoomChat.cpp'))inputs.update(observed(hud.header));
  const key=inputs.digest('hex');
- if(existsSync(object)&&existsSync(object+'.key')&&readFileSync(object+'.key','utf8')===key)return object;
- await run([...(c?[...common,'-std=c11','-DSOFTFLOAT_FAST_INT64','-DINLINE_LEVEL=5']:flags),'-c',source,'-o',object]);writeFileSync(object+'.key',key);return object;
+ if(existsSync(object)&&existsSync(object+'.key')&&readFileSync(object+'.key','utf8')===webObjectCacheKey(object, key, root))return object;
+ await run([...(c?[...common,'-std=c11','-DSOFTFLOAT_FAST_INT64','-DINLINE_LEVEL=5']:flags),'-MMD','-MF',object + '.d','-MT','source','-c',source,'-o',object]);writeFileSync(object+'.key',webObjectCacheKey(object, key, root, true));return object;
 }
 console.log('Build '+game+' C++ / SDL3 / Emscripten');
 // Populate SDL's port cache once before parallel translation units use it.

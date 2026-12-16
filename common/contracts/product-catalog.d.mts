@@ -806,7 +806,7 @@ export declare const PRODUCT_GAMES: Readonly<{
             playerCounts: readonly [2, 3];
             difficulties: readonly string[];
             loadouts: readonly MultiplayerLoadoutConfig[];
-            peerTransportGlobal: "__th12PeerTransport"; nativeTag: "th12mp";
+            peerTransportGlobal: "__th12PeerTransport"; nativeUdp: true; nativeTag: "th12mp";
             spectator: true;
             titleRoomEntry: false;
         }>;
@@ -1020,7 +1020,7 @@ export declare const PRODUCT_GAMES: Readonly<{
                 character: number;
                 shot: 0;
             }>[];
-            peerTransportGlobal: "__th15PeerTransport"; chapterReward:true; nativeTag: "th15mp"; spectatorReplayPrefix: "th15mp";
+            peerTransportGlobal: "__th15PeerTransport"; chapterReward:true; nativeUdp: true; nativeTag: "th15mp"; spectatorReplayPrefix: "th15mp";
             spectator: true;
             titleRoomEntry: false;
         }>;
@@ -2001,7 +2001,7 @@ export declare function createLocalProductManifest(): {
                     character: number;
                     shot: 0;
                 }>[];
-                peerTransportGlobal: "__th15PeerTransport"; chapterReward:true; nativeTag: "th15mp"; spectatorReplayPrefix: "th15mp";
+                peerTransportGlobal: "__th15PeerTransport"; chapterReward:true; nativeUdp: true; nativeTag: "th15mp"; spectatorReplayPrefix: "th15mp";
                 spectator: true;
                 titleRoomEntry: false;
             }>;

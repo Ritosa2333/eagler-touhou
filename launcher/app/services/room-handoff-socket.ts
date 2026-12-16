@@ -3,16 +3,6 @@ import type {RoomSocket} from './multiplayer-room';
 type Owner = 'lobby' | 'game';
 type OpenSocket = (url: string) => RoomSocket;
 
-interface HandoffMessage {
-  type?: unknown;
-  ok?: unknown;
-  owner?: unknown;
-  serial?: unknown;
-  roomHandoff?: unknown;
-  ticket?: unknown;
-  expiresAt?: unknown;
-}
-
 interface Transfer {
   owner: Owner;
   serial: number;
@@ -59,10 +49,8 @@ export function roomHandoffSocket(initial: RoomSocket, address: string, openLobb
     });
     socket.addEventListener('message', event => {
       if (released) return;
-      let parsed: unknown;
-      try {parsed = JSON.parse(String(event.data));} catch {return;}
-      const row: HandoffMessage | undefined = parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-        ? parsed as HandoffMessage : undefined;
+      let row;
+      try {row = JSON.parse(String(event.data));} catch {return;}
       const next = transfer;
       if (socket === next?.candidate) {
         if (row?.type === 'room-handoff-result') {
@@ -86,7 +74,7 @@ export function roomHandoffSocket(initial: RoomSocket, address: string, openLobb
       if (row?.type === 'room-handoff-ready') {
         if (!next || next.candidate || row.owner !== next.owner || row.serial !== next.serial ||
             typeof row.ticket !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(row.ticket) ||
-            typeof row.expiresAt !== 'number' || !Number.isFinite(row.expiresAt) || row.expiresAt <= Date.now()) return;
+            !Number.isFinite(row.expiresAt) || row.expiresAt <= Date.now()) return;
         try {
           const url = new URL(address);
           const {room, lobby, member} = Object.fromEntries(url.searchParams);

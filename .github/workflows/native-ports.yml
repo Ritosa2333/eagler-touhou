@@ -248,6 +248,7 @@ jobs:
           sparse-checkout: |
             common
             launcher/lib
+            tools/testing/launcher-room
             tools/ports/check-native-entry.mjs
             ports/th08/desktop
             ports/th10/tests

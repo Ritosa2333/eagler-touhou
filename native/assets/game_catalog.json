@@ -460,7 +460,9 @@
             "limit60",
             "vsync",
             "pixelPerfect",
-            "oggFull",
+            "oggFull"
+          ],
+          "desktopFlags": [
             "desktopTouch"
           ],
           "replayTiming": "paced"
@@ -571,7 +573,9 @@
           "flags": [
             "hitbox",
             "vsync",
-            "pixelPerfect",
+            "pixelPerfect"
+          ],
+          "desktopFlags": [
             "desktopTouch"
           ],
           "replayTiming": "paced"
@@ -582,7 +586,9 @@
           "flags": [
             "hitbox",
             "vsync",
-            "pixelPerfect",
+            "pixelPerfect"
+          ],
+          "desktopFlags": [
             "desktopTouch"
           ],
           "replayTiming": "paced"
@@ -705,7 +711,9 @@
             "vsync",
             "pixelPerfect",
             "inputLatency",
-            "oggFull",
+            "oggFull"
+          ],
+          "desktopFlags": [
             "desktopTouch"
           ],
           "replayTiming": "uncapped"
@@ -718,7 +726,9 @@
             "limit60",
             "vsync",
             "pixelPerfect",
-            "oggFull",
+            "oggFull"
+          ],
+          "desktopFlags": [
             "desktopTouch"
           ],
           "replayTiming": "paced"
@@ -833,8 +843,10 @@
             "limit60",
             "vsync",
             "pixelPerfect",
-            "desktopTouch",
             "resourceComponents"
+          ],
+          "desktopFlags": [
+            "desktopTouch"
           ],
           "replayTiming": "uncapped"
         },
@@ -961,12 +973,14 @@
             "vsync",
             "pixelPerfect",
             "renderScale",
-            "desktopTouch",
             "resourceComponents",
             "nativeTables",
             "highRefresh",
             "fullMusic",
             "replayFileName"
+          ],
+          "desktopFlags": [
+            "desktopTouch"
           ],
           "replayTiming": "paced"
         },
@@ -1099,8 +1113,10 @@
             "vsync",
             "pixelPerfect",
             "renderScale",
-            "desktopTouch",
             "resourceComponents"
+          ],
+          "desktopFlags": [
+            "desktopTouch"
           ],
           "replayTiming": "paced"
         },

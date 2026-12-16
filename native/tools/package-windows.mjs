@@ -1,8 +1,9 @@
 import {execFileSync} from 'node:child_process';
 import {cp, lstat, mkdir, mkdtemp, open, readFile, realpath, rename, rm, stat} from 'node:fs/promises';
 import {dirname, isAbsolute, join, relative, resolve, sep} from 'node:path';
+import {createFileIdentityReader} from '../../launcher/lib/file-identity.mjs';
 import {fileURLToPath} from 'node:url';
-import {packageNativeRuntimes} from '../../launcher/lib/native-runtime-release.mjs';
+import {NATIVE_BUILD_FILE, NATIVE_BUILD_SCHEMA, packageNativeRuntimes} from '../../launcher/lib/native-runtime-release.mjs';
 
 async function windowsTarget(file) {
   const handle = await open(file, 'r');
@@ -39,12 +40,21 @@ export async function packageWindows(release, destination, inputs) {
   const target = await windowsTarget(join(release, 'touhouonline.exe'));
   await stat(join(release, 'data/app.so'));
   const catalog = JSON.parse(await readFile(join(release, 'data/flutter_assets/assets/game_catalog.json'), 'utf8'));
-  const profiles = catalog.flatMap(game => Object.values(game.settings?.nativeLaunch ?? {}));
+  const identify = createFileIdentityReader();
+  const profiles = new Map();
+  for (const game of catalog) {
+    const {single, multiplayer} = game.settings?.nativeLaunch ?? {};
+    for (const profile of [single, multiplayer]) {
+      if (profile) profiles.set(profile.product, profile);
+    }
+    if (single && multiplayer && single.product === multiplayer.product && single.target === multiplayer.target)
+      profiles.set(game.id, single);
+  }
   const products = new Map();
   for (const arg of inputs) {
     const split = arg.indexOf('=');
-    const product = arg.slice(0, split);
-    const profile = profiles.find(item => item?.product === product);
+    const profile = profiles.get(arg.slice(0, split));
+    const product = profile?.product;
     if (split < 1 || !arg.slice(split + 1) || !profile || !/^th\d+(mp)?$/.test(product) ||
         !/^th\d+(-mp)?$/.test(profile.target) || products.has(product))
       throw new Error('Invalid or duplicate Windows runtime: ' + arg);
@@ -80,12 +90,22 @@ export async function packageWindows(release, destination, inputs) {
       const executable = 'bin/' + entry + '.exe';
       if (await windowsTarget(join(root, executable)) !== target)
         throw new Error('Launcher and game architecture differ: ' + product);
+      const receiptPath = join(root, NATIVE_BUILD_FILE);
+      const receipt = await readFile(receiptPath, 'utf8').then(JSON.parse, error => {
+        if (mp || error.code !== 'ENOENT') throw error;
+        return null;
+      });
       if (mp) {
-        const receipt = JSON.parse(await readFile(join(root, 'native-build.json'), 'utf8'));
         const installManifest = join(build, 'install_manifest_NativeRuntime.txt');
         const [prepared] = await packageNativeRuntimes({product, sources:{native:receipt},
           packages:[{root, target, entry:executable, installManifest}]}, join(staging, 'prepared'));
         await rename(prepared.root, output);
+      } else if (receipt !== null) {
+        const actual = await identify(join(root, executable));
+        if (receipt.schema !== NATIVE_BUILD_SCHEMA || receipt.product !== product ||
+            receipt.target !== target || receipt.entry !== executable ||
+            receipt.bytes !== actual.bytes || receipt.sha256 !== actual.sha256)
+          throw new Error('Installed runtime identity differs from the launcher catalog: ' + product);
       }
     }
     await requireAbsent(destination);

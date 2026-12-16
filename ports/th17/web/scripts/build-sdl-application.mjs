@@ -1,4 +1,4 @@
-import {printingRuntimeInputs, printRuntimeInputs, headerInputs, addCompiledInputs} from '../../../../tools/build/runtime-inputs.mjs';
+import {printingRuntimeInputs, printRuntimeInputs, headerInputs, addSharedHeaders, webObjectCacheKey} from '../../../../tools/build/runtime-inputs.mjs';
 import {spawn} from 'node:child_process';
 import {readFileSync,readdirSync,mkdirSync,existsSync,writeFileSync,unlinkSync} from 'node:fs';
 import {resolve,relative} from 'node:path';
@@ -36,12 +36,12 @@ const files=dir=>readdirSync(resolve(root,dir),{withFileTypes:true}).flatMap(e=>
 const source=[...files('cpp/game'),...files('cpp/sdl'),...(release?[]:[resolve(root,'tests/sdl/application-exports.cpp')]),resolve(workspace,'portable/sdl/Renderer.cpp'),...(thprac?['imgui','imgui_draw','imgui_widgets','imgui_tables','imgui_freetype'].map(name=>resolve(imguiRoot,name+'.cpp')):[])];
 const headerFiles=dir=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?headerFiles(resolve(dir,e.name)):/\.(h|hpp|inc)$/.test(e.name)?[resolve(dir,e.name)]:[]);
 const headers=[...headerFiles(resolve(root,'cpp')),...headerFiles(resolve(workspace,'portable/sdl')),...headerFiles(resolve(workspace,'portable/input')),...headerInputs(resolve(commonRoot,'include/eagler/input'),resolve(commonRoot,'include/eagler/audio'),resolve(commonRoot,'browser'),resolve(commonRoot,'include/eagler/text'),resolve(commonRoot,'include/eagler/thprac')),...(thprac?headerFiles(imguiRoot):[])].sort();
-addCompiledInputs(headers,source,common,resolve(workspace,'../..'));
+addSharedHeaders(headers, resolve(workspace,'../../common'));
 await printRuntimeInputs({workspace,root,sources:source,headers,flags:common});
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const headerHash=sha(headers.map(p=>p+sha(readFileSync(p))).join('\n'));
 const settings=JSON.stringify([common,headerHash]);
-async function compile(file){const name=relative(workspace,file).replaceAll('\\','_').replaceAll('/','_'),object=resolve(objects,name+'.o'),key=sha(settings+sha(readFileSync(file)));if(existsSync(object)&&existsSync(object+'.key')&&readFileSync(object+'.key','utf8')===key)return object;await run([...common,'-c',file,'-o',object]);writeFileSync(object+'.key',key);return object;}
+async function compile(file){const name=relative(workspace,file).replaceAll('\\','_').replaceAll('/','_'),object=resolve(objects,name+'.o'),key=sha(settings+sha(readFileSync(file)));if(existsSync(object)&&existsSync(object+'.key')&&readFileSync(object+'.key','utf8')===webObjectCacheKey(object, key, root))return object;await run([...common,'-MMD','-MF',object + '.d','-MT','source','-c',file,'-o',object]);writeFileSync(object+'.key',webObjectCacheKey(object, key, root, true));return object;}
 await run([...common,'-x','c++','-fsyntax-only','-']);
 const objectsBuilt=[];let cursor=0;await Promise.all(Array.from({length:4},async()=>{while(cursor<source.length){const i=cursor++;objectsBuilt[i]=await compile(source[i]);}}));
 const loader=resolve(out,release?'th17.mjs':'th17-application.mjs');

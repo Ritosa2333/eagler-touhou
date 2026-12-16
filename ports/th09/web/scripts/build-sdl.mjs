@@ -1,4 +1,4 @@
-import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs, addCompiledInputs} from '../../../../tools/build/runtime-inputs.mjs';
+import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs, addSharedHeaders, webObjectCacheKey} from '../../../../tools/build/runtime-inputs.mjs';
 // TH09's authored C++ presentation harness; no original executable, address
 // dispatch, analysis candidates, CPU emulator or Windows ABI is linked.
 import {spawn} from 'node:child_process';
@@ -45,7 +45,7 @@ const headers=[
   resolve(root,'cpp/third_party/miniz/miniz.c'),
 ].sort();
 const embedded=embeddedInputs(source,root);
-addCompiledInputs(headers,source,common,resolve(workspace,'../..'),embedded.files);
+addSharedHeaders(headers, resolve(workspace,'../../common'));
 await printRuntimeInputs({workspace,root,sources:source,headers,flags:common});
 hud?.generate();
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex'),headerHash=createHash('sha256');for(const name of headers)headerHash.update(name).update(readFileSync(name));const settings=JSON.stringify([common,headerHash.digest('hex')]);
@@ -53,7 +53,7 @@ const sha=bytes=>createHash('sha256').update(bytes).digest('hex'),headerHash=cre
 // detects its target features; game logic and SDL ports keep their old flags.
 const audioSource=resolve(root,'cpp/sdl/AudioDevice.cpp');
 const sourceFlags=file=>audioSimd&&file===audioSource?['-msimd128']:[];
-async function compile(file){const flags=sourceFlags(file),name=relative(workspace,file).replaceAll('\\','_').replaceAll('/','_'),object=resolve(objects,name+'.o'),key=sha(settings+embedded.key(file)+(flags.length?JSON.stringify(flags):'')+sha(readFileSync(file)));if(existsSync(object)&&existsSync(object+'.key')&&readFileSync(object+'.key','utf8')===key)return object;await run([...common,...flags,'-c',file,'-o',object]);writeFileSync(object+'.key',key);return object;}
+async function compile(file){const flags=sourceFlags(file),name=relative(workspace,file).replaceAll('\\','_').replaceAll('/','_'),object=resolve(objects,name+'.o'),key=sha(settings+embedded.key(file)+(flags.length?JSON.stringify(flags):'')+sha(readFileSync(file)));if(existsSync(object)&&existsSync(object+'.key')&&readFileSync(object+'.key','utf8')===webObjectCacheKey(object, key, root))return object;await run([...common,...flags,'-MMD','-MF',object + '.d','-MT','source','-c',file,'-o',object]);writeFileSync(object+'.key',webObjectCacheKey(object, key, root, true));return object;}
 // The shared unit warms SDL's cached ports before independent compilations.
 const sharedPath=source.pop(),shared=await compile(sharedPath),outputs=new Array(source.length);let cursor=0,done=0;
 const requestedJobs=Number(process.env.TH09_BUILD_JOBS||process.env.TH_BUILD_JOBS||4);

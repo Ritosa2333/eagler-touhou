@@ -64,8 +64,7 @@ enum GameToggle {
     multiplayerLocalPlayerVisibility => multiplayer,
     touchEnabled || magnifierEnabled =>
       defaultTargetPlatform == TargetPlatform.android ||
-          game.settings.runtime(multiplayer)?.flags.contains('desktopTouch') !=
-              false,
+          game.settings.runtime(multiplayer)?.supportsDesktopTouch != false,
     _ => true,
   };
 }

@@ -89,8 +89,9 @@ eagler_configure_native_identity(th11-mp desktop/Main.cpp th11mp)
 
 eagler_install_native_runtime(th11-mp FONTS)
 
-if(BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)
-    include("${EAGLER_COMMON_ROOT}/cmake/LauncherRoomCheck.cmake")
+if(BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING
+    AND EXISTS "${EAGLER_COMMON_ROOT}/../tools/testing/launcher-room/LauncherRoomCheck.cmake")
+    include("${EAGLER_COMMON_ROOT}/../tools/testing/launcher-room/LauncherRoomCheck.cmake")
     set(modules "${CMAKE_CURRENT_BINARY_DIR}/launcher-check")
     configure_file(web/sdl-runtime/multiplayer.mjs "${modules}/multiplayer.mjs" COPYONLY)
     configure_file(portable/browser/multiplayer-replay.mjs "${modules}/multiplayer-replay.mjs" COPYONLY)

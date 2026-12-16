@@ -1,5 +1,5 @@
 import {webRoomHudBuild} from '../../../../common/tools/web-room-hud.mjs';
-import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs, addCompiledInputs} from '../../../../tools/build/runtime-inputs.mjs';
+import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs, addSharedHeaders, webObjectCacheKey} from '../../../../tools/build/runtime-inputs.mjs';
 import {spawn} from 'node:child_process';
 import {readFileSync,readdirSync,mkdirSync,existsSync,writeFileSync,unlinkSync} from 'node:fs';
 import {resolve,relative} from 'node:path';
@@ -45,13 +45,13 @@ const headerFiles=dir=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDire
 const headers=[...headerFiles(resolve(root,'cpp')),...headerFiles(resolve(workspace,'portable/sdl')),...headerFiles(resolve(workspace,'portable/input')),...headerInputs(resolve(commonRoot,'include/eagler/input'),resolve(commonRoot,'include/eagler/audio'),resolve(commonRoot,'browser'),resolve(commonRoot,'include/eagler/text'),resolve(commonRoot,'include/eagler/thprac')),...hud.inputs,...headerFiles(imguiRoot),...headerInputs(hud.overlay,resolve(commonRoot,'include/eagler/overlay'))].sort();
 if(multiplayer)headers.push(...headerInputs(resolve(commonRoot,'include/eagler/netplay')));
 const embedded=embeddedInputs(source,root);
-addCompiledInputs(headers,source,common,resolve(workspace,'../..'),embedded.files);
+addSharedHeaders(headers, resolve(workspace,'../../common'));
 await printRuntimeInputs({workspace,root,sources:source,headers,flags:common});
 hud.generate();
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const headerHash=sha(headers.map(p=>p+sha(readFileSync(p))).join('\n'));
 const settings=JSON.stringify([common,headerHash]);
-async function compile(file){const name=relative(workspace,file).replaceAll('\\','_').replaceAll('/','_'),object=resolve(objects,name+'.o'),key=sha(settings+embedded.key(file)+sha(readFileSync(file)));if(existsSync(object)&&existsSync(object+'.key')&&readFileSync(object+'.key','utf8')===key)return object;await run([...common,'-c',file,'-o',object]);writeFileSync(object+'.key',key);return object;}
+async function compile(file){const name=relative(workspace,file).replaceAll('\\','_').replaceAll('/','_'),object=resolve(objects,name+'.o'),key=sha(settings+embedded.key(file)+sha(readFileSync(file)));if(existsSync(object)&&existsSync(object+'.key')&&readFileSync(object+'.key','utf8')===webObjectCacheKey(object, key, root))return object;await run([...common,'-MMD','-MF',object + '.d','-MT','source','-c',file,'-o',object]);writeFileSync(object+'.key',webObjectCacheKey(object, key, root, true));return object;}
 await run([...common,'-x','c++','-fsyntax-only','-']);
 const buildJobs=Math.max(1,Math.min(16,Number.parseInt(process.env.TH_BUILD_JOBS||'4',10)||4));
 const objectsBuilt=[];let cursor=0;await Promise.all(Array.from({length:buildJobs},async()=>{while(cursor<source.length){const i=cursor++;objectsBuilt[i]=await compile(source[i]);}}));

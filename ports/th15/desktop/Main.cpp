@@ -1,8 +1,5 @@
 #include <eagler/io/OutputPath.hpp>
 #include <eagler/presentation/SdlSwapInterval.hpp>
-#ifndef __ANDROID__
-#include <eagler/presentation/SdlDesktopWindow.hpp>
-#endif
 #include "Host.hpp"
 #include "../web/cpp/sdl/RuntimePaths.hpp"
 
@@ -26,6 +23,21 @@
 #include <vector>
 
 namespace {
+#ifndef __ANDROID__
+bool handle_fullscreen_shortcut(const SDL_Event& event)
+{
+    if (event.type != SDL_EVENT_KEY_DOWN || event.key.key != SDLK_RETURN ||
+        !(event.key.mod & SDL_KMOD_ALT)) return false;
+    if (event.key.repeat) return true;
+    auto* window = SDL_GL_GetCurrentWindow();
+    if (!window) return false;
+    const bool fullscreen = SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN;
+    if (!SDL_SetWindowFullscreen(window, !fullscreen))
+        SDL_LogWarn(SDL_LOG_CATEGORY_VIDEO, "Cannot toggle fullscreen: %s", SDL_GetError());
+    return true;
+}
+#endif
+
 using namespace th15;
 bool quitting = false, title_requested = false;
 std::string dropped_replay;
@@ -300,7 +312,7 @@ int run(const Options& options) {
 namespace th15::desktop {
 bool event(const SDL_Event& event) {
 #ifndef __ANDROID__
-    if (eagler::presentation::HandleFullscreenShortcut(event)) return true;
+    if (handle_fullscreen_shortcut(event)) return true;
 #endif
     if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED || event.type == SDL_EVENT_QUIT) {
         quitting = true;

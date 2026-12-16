@@ -19,7 +19,6 @@ import 'package:touhouonline/features/lobby/domain/lobby_models.dart';
 import 'package:touhouonline/features/lobby/presentation/lobby_labels.dart';
 import 'package:touhouonline/features/lobby/presentation/lobby_selection.dart';
 import 'package:touhouonline/shared/domain/room_common.dart';
-import 'package:touhouonline/features/lobby/presentation/lobby_room_actions.dart';
 import 'package:touhouonline/features/lobby/presentation/lobby_room_card.dart';
 import 'package:touhouonline/features/network/presentation/network_check_dialog.dart';
 import 'package:touhouonline/features/room/presentation/room_options_fields.dart';
@@ -55,7 +54,6 @@ class _LobbyPageState extends State<LobbyPage> with WidgetsBindingObserver {
   bool _visible = false;
   bool _foreground = true;
   final _rows = ScrollController();
-  ({String room, String text})? _membershipResult;
 
   LobbyDirectory get _directory => widget.directory;
   BookState get _book => widget.book;
@@ -243,22 +241,14 @@ class _LobbyPageState extends State<LobbyPage> with WidgetsBindingObserver {
   }
 
   Future<void> _releaseMembership() async {
-    setState(() => _membershipResult = null);
     final result = await _directory.releaseMembership();
     if (!mounted) return;
     final strings = context.strings;
-    final text = switch (result) {
+    _notice(switch (result) {
       LobbyReleaseResult.released => strings.lobbyMembershipReleased,
       LobbyReleaseResult.changed => strings.lobbyMembershipChanged,
       LobbyReleaseResult.unconfirmed => strings.lobbyMembershipUnconfirmed,
-    };
-    final room = _directory.occupiedRoomCode;
-    if (room == null || result == LobbyReleaseResult.released) {
-      _notice(text);
-    } else {
-      // A snackbar would cover the release control on narrow large-text layouts.
-      setState(() => _membershipResult = (room: room, text: text));
-    }
+    });
   }
 
   Widget _panel({Key? key, required Widget child}) => Card.outlined(
@@ -302,12 +292,6 @@ class _LobbyPageState extends State<LobbyPage> with WidgetsBindingObserver {
                         : strings.lobbyMembershipUnsupported,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
-                  if (_membershipResult case (:final room, :final text)
-                      when room == code)
-                    Text(
-                      text,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
                 ],
               ),
             );
@@ -411,28 +395,6 @@ class _LobbyPageState extends State<LobbyPage> with WidgetsBindingObserver {
     return LayoutBuilder(
       builder: (context, box) {
         final inset = launcherContentInset(context);
-        final count = rooms.isEmpty
-            ? null
-            : !_directory.refreshing &&
-                      countsFullSelection &&
-                      _filter == LobbyRoomFilter.all &&
-                      _directory.total > rooms.length
-                  ? context.strings.roomCountPartial(
-                      rooms.length,
-                      _directory.total,
-                    )
-                  : context.strings.roomCount(rooms.length);
-        final chrome =
-            2 +
-            8 +
-            _roomFilterHeight +
-            4 +
-            LobbyRoomActions.height(
-              context,
-              compact: mobile,
-              width: box.maxWidth,
-              count: count,
-            );
         return Padding(
           padding: EdgeInsets.fromLTRB(inset, 16, inset, 16),
           child: Column(
@@ -443,7 +405,7 @@ class _LobbyPageState extends State<LobbyPage> with WidgetsBindingObserver {
               ConstrainedBox(
                 // Leave a room action and count visible when controls grow.
                 constraints: BoxConstraints(
-                  maxHeight: (box.maxHeight - 32 - 8 - chrome).clamp(
+                  maxHeight: (box.maxHeight - 32 - 8 - _roomPanelChrome).clamp(
                     0.0,
                     double.infinity,
                   ),
@@ -564,7 +526,7 @@ class _LobbyPageState extends State<LobbyPage> with WidgetsBindingObserver {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            LobbyTool(
+                            _Tool(
                               icon: Icons.refresh,
                               label: context.strings.refreshLobby,
                               compact: true,
@@ -654,15 +616,49 @@ class _LobbyPageState extends State<LobbyPage> with WidgetsBindingObserver {
                             ? _empty()
                             : const SizedBox.shrink(),
                       ),
-                      LobbyRoomActions(
-                        create: canEnter
-                            ? () => _openRoom(create: true)
-                            : null,
-                        join: canEnter
-                            ? () => _openRoom(create: false)
-                            : null,
-                        count: count,
-                        compact: mobile,
+                      Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            _Tool(
+                              icon: Icons.add,
+                              label: context.strings.createRoom,
+                              compact: mobile,
+                              filled: true,
+                              height: _roomActionHeight,
+                              horizontalPadding: 18,
+                              onPressed: canEnter
+                                  ? () => _openRoom(create: true)
+                                  : null,
+                            ),
+                            const SizedBox(width: 8),
+                            _Tool(
+                              icon: Icons.key_outlined,
+                              label: context.strings.roomByCode,
+                              compact: mobile,
+                              height: _roomActionHeight,
+                              horizontalPadding: 18,
+                              onPressed: canEnter
+                                  ? () => _openRoom(create: false)
+                                  : null,
+                            ),
+                            const Spacer(),
+                            if (rooms.isNotEmpty)
+                              Text(
+                                !_directory.refreshing &&
+                                        countsFullSelection &&
+                                        _filter == LobbyRoomFilter.all &&
+                                        _directory.total > rooms.length
+                                    ? context.strings.roomCountPartial(
+                                        rooms.length,
+                                        _directory.total,
+                                      )
+                                    : context.strings.roomCount(rooms.length),
+                                style: Theme.of(context).textTheme.labelSmall,
+                              ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -827,6 +823,90 @@ class MultiplayerBookSidebar extends StatelessWidget {
 }
 
 const _roomFilterHeight = 32.0;
+const _roomActionHeight = 36.0;
+const _roomPanelChrome =
+    2 + 8 + _roomFilterHeight + 4 + 4 + _roomActionHeight + 16;
+
+class _Tool extends StatelessWidget {
+  const _Tool({
+    required this.icon,
+    required this.label,
+    required this.compact,
+    required this.onPressed,
+    this.filled = false,
+    this.outlined = true,
+    this.selected = false,
+    this.horizontalPadding,
+    this.height = 44,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool compact;
+  final VoidCallback? onPressed;
+  final bool filled;
+  final bool outlined;
+  final bool selected;
+  final double? horizontalPadding;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final padding = horizontalPadding == null
+        ? null
+        : EdgeInsets.symmetric(horizontal: horizontalPadding!);
+    if (compact) {
+      final style = IconButton.styleFrom(
+        minimumSize: Size(height, height),
+        fixedSize: padding == null ? Size.square(height) : null,
+        padding: padding ?? (outlined ? null : EdgeInsets.zero),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.standard,
+        backgroundColor: selected ? colors.surfaceContainerHighest : null,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      );
+      final button = filled
+          ? IconButton.filled
+          : outlined
+          ? IconButton.outlined
+          : IconButton.new;
+      return button(
+        tooltip: label,
+        onPressed: onPressed,
+        style: style,
+        icon: Icon(icon),
+      );
+    }
+    final wide = padding == null
+        ? null
+        : ButtonStyle(
+            padding: WidgetStatePropertyAll(padding),
+            minimumSize: WidgetStatePropertyAll(Size(0, height)),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          );
+    return filled
+        ? FilledButton.icon(
+            onPressed: onPressed,
+            icon: Icon(icon),
+            label: Text(label),
+            style: wide,
+          )
+        : OutlinedButton.icon(
+            onPressed: onPressed,
+            icon: Icon(icon),
+            label: Text(label),
+            style: selected
+                ? OutlinedButton.styleFrom(
+                    backgroundColor: colors.surfaceContainerHighest,
+                    padding: padding,
+                    minimumSize: Size(0, height),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  )
+                : wide,
+          );
+  }
+}
 
 const _linkPadding = 12.0;
 const _browseBarHeight = 40.0;

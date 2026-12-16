@@ -1,4 +1,4 @@
-import {printRuntimeInputs, addCompiledInputs,headerInputs} from '../../../tools/build/runtime-inputs.mjs';
+import {printRuntimeInputs, addSharedHeaders, webObjectCacheKey,headerInputs} from '../../../tools/build/runtime-inputs.mjs';
 import {spawn} from 'node:child_process';
 import {existsSync,readFileSync,writeFileSync,readdirSync,mkdirSync,copyFileSync} from 'node:fs';
 import {resolve,relative,dirname} from 'node:path';
@@ -18,7 +18,7 @@ if(process.argv.includes('--print-inputs')){
  // their includes against the sources so a fresh checkout can report them.
  const printed=['-O2','-std=c++17','-ffp-contract=off','-DIMGUI_DISABLE_WIN32_FUNCTIONS','-DIMGUI_DISABLE_WIN32_DEFAULT_IME_FUNCTIONS',...(testBuild?['-DTH05_BROWSER_TESTS']:[]),'-I'+root,'-I'+resolve(root,'portable/shims'),'-I'+resolve(root,'third_party/imgui'),'-I'+resolve(common,'include'),'-I'+resolve(root,'portable'),'-include',resolve(root,'portable/Platform.hpp')];
  const headers=[...headerInputs(resolve(root,'Game'),resolve(root,'gameLib'),resolve(root,'portable'),resolve(root,'third_party/imgui')),resolve(common,'include/eagler/input/BrowserGamepad.hpp'),resolve(common,'browser/browser-gamepad-input.hpp'),resolve(common,'include/eagler/thprac/PracticeMobilePanels.hpp'),resolve(common,'include/eagler/thprac/PracticePointer.hpp')];
- addCompiledInputs(headers,sources,printed,repo);
+ addSharedHeaders(headers, common);
  await printRuntimeInputs({workspace:root,root,sources,headers,flags:printed});
 }
 const sdk=process.env.EMSDK??resolve(repo,'../th08/tools/emsdk');
@@ -33,12 +33,13 @@ await run(python,[resolve(root,'scripts/prepare-web-source.py'),'--out',stage]);
 const flags=[...(testBuild?['-DTH05_BROWSER_TESTS']:[]),'-O2','-g0','-std=c++17','-fexceptions','-fno-strict-aliasing','-ffp-contract=off','-Wno-writable-strings','-Wno-nontrivial-memcall','-Wno-microsoft-extra-qualification','-DIMGUI_DISABLE_WIN32_FUNCTIONS','-DIMGUI_DISABLE_WIN32_DEFAULT_IME_FUNCTIONS','-I'+stage,'-I'+resolve(stage,'portable/shims'),'-I'+resolve(stage,'third_party/imgui'),'-I'+resolve(common,'include'),'-include',resolve(stage,'portable/Platform.hpp')];
 const hash=data=>createHash('sha256').update(data).digest('hex');
 const sharedHeaders=[resolve(common,'include/eagler/input/BrowserGamepad.hpp'),resolve(common,'browser/browser-gamepad-input.hpp'),resolve(common,'include/eagler/thprac/PracticeMobilePanels.hpp'),resolve(common,'include/eagler/thprac/PracticePointer.hpp')];
+addSharedHeaders(sharedHeaders, common);
 const headers=[...walk(stage).filter(p=>/\.(h|hpp|inc)$/.test(p)),...sharedHeaders];const identity=hash(JSON.stringify(flags)+hash(readFileSync(compiler))+headers.map(p=>hash(readFileSync(p))).join(''));
 const inputs=[...sources,...sharedHeaders,...['Game','gameLib','portable','third_party/imgui'].flatMap(p=>walk(resolve(root,p))).filter(p=>/\.(h|hpp|inc)$/.test(p)),...walk(resolve(root,'web')),...walk(resolve(root,'resources')),...walk(resolve(root,'scripts')).filter(p=>/\.(mjs|py)$/.test(p))];
 if(process.argv.includes('--print-inputs-json')){console.log(JSON.stringify({sources:sources.map(p=>relative(root,p).replaceAll('\\','/')),headers:headers.map(p=>relative(root,p).replaceAll('\\','/')),flags}));process.exit(0);}
 const built=[];let cursor=0,complete=0;
 await Promise.all(Array.from({length:Math.max(1,Math.min(12,Number(process.env.TH_BUILD_JOBS)||4))},async()=>{while(cursor<sources.length){let i=cursor++;const rel=relative(root,sources[i]),source=resolve(stage,rel),object=resolve(objects,rel.replaceAll(/[\\/.]/g,'_')+'.o'),key=hash(identity+readFileSync(source));built[i]=object;
-if(!existsSync(object+'.key')||readFileSync(object+'.key','utf8')!==key){await run(python,[compiler,...flags,'-c',source,'-o',object]);writeFileSync(object+'.key',key);}if(++complete%25===0)console.log(`TH05: ${complete}/${sources.length} compiled`);}}));
+if(!existsSync(object)||!existsSync(object+'.key')||readFileSync(object+'.key','utf8')!==webObjectCacheKey(object, key, root)){await run(python,[compiler,...flags,'-MMD','-MF',object + '.d','-MT','source','-c',source,'-o',object]);writeFileSync(object+'.key',webObjectCacheKey(object, key, root, true));}if(++complete%25===0)console.log(`TH05: ${complete}/${sources.length} compiled`);}}));
 const exports=[...(testBuild?['th05_native_stage_matrix','th05_native_laser_probe','th05_native_stage_start','th05_native_background_probe','th05_native_pause_state','th05_native_draw_probe','th05_native_effect_probe','th05_native_demo_start','th05_native_demo_info']:[]),'malloc','free','th05_pointer','th05_pointer_cancel','th05_mobile_state','th05_tick','th05_display_fps','th05_graphics_stat','th05_initialize','th05_present','th05_replay_save','th05_replay_validate','th05_viewer','th05_input_scene','th05_draw','th05_language_configure','th05_codepage','th05_practice_label','th05_practice_configure','th05_practice_enabled','th05_practice_tool','th05_player_x','th05_player_y','th05_touch_motion','th05_replay_open','th05_replay_frame','th05_replay_stage','th05_step','th05_frame_seconds','th05_alive','th05_scene','th05_ticks','th05_key','th05_clear','th05_focus','th05_options','th05_mouse','th05_shutdown','th05_save'];
 await run(python,[compiler,...flags,...built,'--no-entry','-sDEFAULT_TO_CXX=1','-sDISABLE_EXCEPTION_CATCHING=0','-sMODULARIZE=1','-sEXPORT_ES6=1','-sENVIRONMENT=web','-sALLOW_MEMORY_GROWTH=1','-sINITIAL_MEMORY=67108864','-sSTACK_SIZE=2097152','-sMAX_WEBGL_VERSION=1','-sFILESYSTEM=1','-lidbfs.js','-sEXPORTED_FUNCTIONS='+exports.map(n=>'_'+n).join(','),'-sEXPORTED_RUNTIME_METHODS=FS,IDBFS,HEAPU8','-sASSERTIONS=1','-sEXIT_RUNTIME=0','-o',resolve(out,'th05.mjs')]);
 for(const path of walk(resolve(root,'web'))){const dest=resolve(out,relative(resolve(root,'web'),path));mkdirSync(dirname(dest),{recursive:true});copyFileSync(path,dest);}

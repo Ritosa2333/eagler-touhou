@@ -111,6 +111,7 @@ class NativeLaunchProfile {
     required this.target,
     required this.flags,
     this.desktopOnly = false,
+    this.desktopFlags = const {},
     this.replayTiming,
   });
 
@@ -120,6 +121,7 @@ class NativeLaunchProfile {
         target: data['target'] as String,
         flags: Set<String>.from(data['flags'] as List),
         desktopOnly: data['desktopOnly'] == true,
+        desktopFlags: Set<String>.from(data['desktopFlags'] as List? ?? []),
         replayTiming: data['replayTiming'] as String?,
       );
 
@@ -127,6 +129,11 @@ class NativeLaunchProfile {
   final String target;
   final Set<String> flags;
   final bool desktopOnly;
+  final Set<String> desktopFlags;
+
+  bool get supportsDesktopTouch =>
+      flags.contains('desktopTouch') || desktopFlags.contains('desktopTouch');
+
   final String? replayTiming;
 }
 

@@ -4,7 +4,7 @@ Flutter 启动器在同一 App 的 `:game` 进程运行游戏。进程按作品�
 
 默认 APK 构建 th10。可在作品列表中按需加入 th12 和 th15。五库合包示例为 `-PeaglerAndroidPorts=th08,th09,th10,th10mp,th11`。th10 单人和多人分别加载 `libth10.so`、`libth10mp.so`，沿用同一份 DATA。SDL、ImGui、C++ 运行库和触控在同包内共享。多人包共享房间、聊天、TLS 和传输依赖。
 
-接入作品时，在[运行库目录](assets/android-runtimes.json)登记目标、房间身份策略及原生入口支持的参数。Gradle、CMake 和安装后的宿主读取同一份目录。启动器按作品和单人或多人模式选库。离线看多人录像时传 `--replay`，联机时传 `--room-json` 并校验运行库身份。th10 沿用原触控会话目录，以便接收升级前未处理的偏好回执。
+接入作品时，在[运行库目录](assets/android-runtimes.json)登记目标、房间身份策略及原生入口支持的参数。Gradle、CMake 和安装后的宿主读取同一份目录。桌面安装目标和专用能力在[桌面清单](../contracts/desktop-runtimes.json)登记，Flutter 目录生成器合并两份声明。启动器按作品和单人或多人模式选库。离线看多人录像时传 `--replay`，联机时传 `--room-json` 并校验运行库身份。th10 沿用原触控会话目录，以便接收升级前未处理的偏好回执。
 
 th11、th12 和 th15 按组件导入资源。以 th11 为例，在详情页选择「导入」安装含原版 DAT、Ogg 曲目和语言包的 ZIP。已有 DAT 时可以单独导入 thcrap 语言包。下次启动时按「游戏语言」设置加载，选择日本語使用原版文本。
 

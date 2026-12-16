@@ -83,8 +83,9 @@ if(TH12_BUILD_SDL_HOST AND NOT EMSCRIPTEN AND NOT NINTENDO_SWITCH)
   eagler_install_native_runtime(touhou12 FONTS)
 endif()
 include(CTest)
-if(TH12_BUILD_SDL_HOST AND BUILD_TESTING AND NOT EMSCRIPTEN AND NOT NINTENDO_SWITCH AND NOT CMAKE_CROSSCOMPILING)
-  include("${EAGLER_COMMON_ROOT}/cmake/LauncherRoomCheck.cmake")
+if(TH12_BUILD_SDL_HOST AND BUILD_TESTING AND NOT EMSCRIPTEN AND NOT NINTENDO_SWITCH AND NOT CMAKE_CROSSCOMPILING
+    AND EXISTS "${EAGLER_COMMON_ROOT}/../tools/testing/launcher-room/LauncherRoomCheck.cmake")
+  include("${EAGLER_COMMON_ROOT}/../tools/testing/launcher-room/LauncherRoomCheck.cmake")
   eagler_test_launcher_room(th12 portable/sdl/LauncherRoom.hpp src/multiplayer/SessionSetup.cpp
     "${CMAKE_CURRENT_SOURCE_DIR}/src/multiplayer.mjs")
 endif()

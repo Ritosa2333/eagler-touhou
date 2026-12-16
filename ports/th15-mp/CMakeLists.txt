@@ -75,8 +75,9 @@ if(EAGLER_BUILD_SDL_HOST)
 endif()
 
 include(CTest)
-if(TARGET th15-mp AND BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)
-    include("${common}/cmake/LauncherRoomCheck.cmake")
+if(TARGET th15-mp AND BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING
+    AND EXISTS "${common}/../tools/testing/launcher-room/LauncherRoomCheck.cmake")
+    include("${common}/../tools/testing/launcher-room/LauncherRoomCheck.cmake")
     set(modules "${CMAKE_CURRENT_BINARY_DIR}/launcher-check")
     configure_file(web/sdl-runtime/multiplayer.mjs "${modules}/multiplayer.mjs" COPYONLY)
     configure_file("${common}/browser/adonis-calibration.mjs" "${modules}/adonis-calibration.mjs" COPYONLY)

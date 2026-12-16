@@ -8,15 +8,18 @@ import {fileURLToPath} from 'node:url';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const catalog = JSON.parse(readFileSync(join(root,'common/android/assets/android-runtimes.json')));
+const desktop = JSON.parse(readFileSync(join(root,'common/contracts/desktop-runtimes.json')));
 
 test('native launcher profiles match the installed runtime declarations', () => {
   const games = JSON.parse(readFileSync(join(root,'native/assets/game_catalog.json')));
   const expected = new Map();
-  for (const {game, room, launch, target} of Object.values(catalog.runtimes)) {
+  for (const [key, {game, room, launch, target}] of Object.entries(catalog.runtimes)) {
+    assert.equal(launch.desktopTouch, undefined);
     assert.ok(['none','optional','required'].includes(room));
     const profile = {
       product: room === 'none' ? game : game + 'mp', target,
       flags: Object.keys(launch).filter(key => launch[key] === true),
+      ...(desktop.sharedFlags[key]?.length && {desktopFlags: desktop.sharedFlags[key]}),
       ...(launch.replay && {replayTiming:launch.replay.timing}),
     };
     const profiles = expected.get(game) ?? {};
@@ -36,6 +39,10 @@ test('native launcher profiles match the installed runtime declarations', () => 
       assert.equal(profile.desktopOnly, true);
       assert.equal(profile.product, mode === 'multiplayer' ? id + 'mp' : id);
       assert.equal(profile.target, mode === 'multiplayer' ? id + '-mp' : id);
+      const definition = desktop.desktopOnly.find(runtime => runtime.target === profile.target);
+      assert.ok(definition, profile.target);
+      assert.deepEqual(profile.flags, Object.keys(definition.launch).filter(flag => definition.launch[flag] === true));
+      assert.equal(profile.replayTiming, definition.launch.replay?.timing);
       const cmake = readFileSync(join(root, 'ports', profile.target, 'CMakeLists.txt'), 'utf8');
       assert.match(cmake, /eagler_install_native_runtime\(/);
     }

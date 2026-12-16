@@ -11,31 +11,21 @@ const [source] = process.argv.slice(2);
 if (!source) throw new Error('Usage: bun native/tools/generate-catalog.mjs <site-manifest.json>');
 const manifest=JSON.parse(await readFile(source,'utf8'));
 const androidCatalog=new URL('../../common/android/assets/android-runtimes.json',import.meta.url);
-const runtimes=Object.values(JSON.parse(await readFile(androidCatalog,'utf8')).runtimes);
-// Desktop rooms can ship before the corresponding Android library.
-const desktopOnly=[
-  {game:'th11',target:'th11-mp',room:'required',launch:{
-    hitbox:true,limit60:true,vsync:true,resourceComponents:true,replay:{timing:'paced'},
-  }},
-  {game:'th12',target:'th12-mp',room:'required',launch:{
-    hitbox:true,limit60:true,vsync:true,pixelPerfect:true,
-    resourceComponents:true,nativeTables:true,highRefresh:true,fullMusic:true,replay:{timing:'paced'},
-  }},
-  {game:'th15',target:'th15-mp',room:'required',launch:{
-    hitbox:true,vsync:true,pixelPerfect:true,
-    renderScale:true,desktopTouch:true,resourceComponents:true,replay:{timing:'paced'},
-  }},
-];
+const runtimes=Object.entries(JSON.parse(await readFile(androidCatalog,'utf8')).runtimes);
+const desktopCatalog=new URL('../../common/contracts/desktop-runtimes.json',import.meta.url);
+const {desktopOnly,sharedFlags}=JSON.parse(await readFile(desktopCatalog,'utf8'));
 
 function launchProfiles(id) {
   const result={};
-  for (const runtime of [...runtimes,...desktopOnly].filter(item=>item.game===id)) {
+  for (const [key,runtime] of [...runtimes,...desktopOnly.map(runtime=>[null,runtime])]) {
+    if (runtime.game !== id) continue;
     const {target,room,launch}=runtime;
     const profile={
       product:room==='none'?id:id+'mp',
       target,
-      ...(desktopOnly.includes(runtime) && {desktopOnly:true}),
-      flags:Object.keys(launch).filter(key=>launch[key]===true),
+      ...(key == null && {desktopOnly:true}),
+      flags:Object.keys(launch).filter(flag=>launch[flag]===true),
+      ...(key != null && sharedFlags[key]?.length && {desktopFlags:sharedFlags[key]}),
       ...(launch.replay && {replayTiming:launch.replay.timing}),
     };
     for (const mode of ['single','multiplayer']) {

@@ -1,6 +1,6 @@
 import {webTouchBuild} from '../../../common/tools/web-touch.mjs';
 import {webRoomHudBuild} from '../../../common/tools/web-room-hud.mjs';
-import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs, addCompiledInputs} from '../../../tools/build/runtime-inputs.mjs';
+import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs, addSharedHeaders, webObjectCacheKey} from '../../../tools/build/runtime-inputs.mjs';
 // TH11 ordinary and multiplayer builds have separate objects, binaries and attestations.
 import {spawn, execFileSync} from 'node:child_process';
 import {readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync} from 'node:fs';
@@ -94,7 +94,7 @@ const sharedHeaders=['audio/WebSfx.hpp','audio/SdlStreamLock.hpp','audio/DirectS
   .map(name=>resolve(netplayRoot,'include/eagler',name));
 sharedHeaders.push(...touch.inputs);
 const printedHeaders=[...hudInputs,...sharedHeaders,...headerInputs(imgui,resolve(root,'cpp'),resolve(workspace,'portable/sdl'),resolve(workspace,'portable/input'))];
-addCompiledInputs(printedHeaders,source,flags,resolve(workspace,'../..'));
+addSharedHeaders(printedHeaders, resolve(workspace,'../../common'));
 await printRuntimeInputs({workspace,root,sources:source,headers:printedHeaders,flags});
 if (printPlan) {
   console.log(JSON.stringify({game: 'th11', profile, variant, outputDirectory: out,
@@ -130,7 +130,7 @@ const headers = [...hudInputs,...sharedHeaders,...headerFiles(resolve(root, 'cpp
   ...headerFiles(resolve(workspace, 'portable/input')),...headerFiles(resolve(netplayRoot,'include/eagler/thprac')), resolve(netplayRoot, 'include/eagler/input/DialogueGesture.hpp'),
   ...(multiplayer ? headerFiles(resolve(netplayRoot, 'include')) : [resolve(netplayRoot,'include/eagler/text/RuntimeFontRaster.hpp')])].sort();
 const embedded = embeddedInputs(source, root, readObserved);
-addCompiledInputs(headers,source,flags,resolve(workspace,'../..'),embedded.files);
+addSharedHeaders(headers, resolve(workspace,'../../common'));
 const headerHash = sha(headers.map(path => path + sha(readObserved(path))).join('\n'));
 readObserved(fileURLToPath(import.meta.url));
 readObserved(resolve(workspace, 'portable/response-file.mjs'));
@@ -161,9 +161,9 @@ const settings = JSON.stringify([flags, headerHash]);
 async function compile(file) {
   const name = relative(workspace, file).replaceAll('\\', '_').replaceAll('/', '_').replaceAll(':', '_').replaceAll('.', '_');
   const object = resolve(objects, name + '.o'), key = sha(settings + embedded.key(file) + sha(readObserved(file)));
-  if (existsSync(object) && existsSync(object + '.key') && readFileSync(object + '.key', 'utf8') === key) return object;
-  await run([...flags, ...touch.compile(file), '-c', file, '-o', object]);
-  writeFileSync(object + '.key', key);
+  if (existsSync(object) && existsSync(object + '.key') && readFileSync(object + '.key', 'utf8') === webObjectCacheKey(object, key, root)) return object;
+  await run([...flags, ...touch.compile(file), '-MMD','-MF',object + '.d','-MT','source','-c', file, '-o', object]);
+  writeFileSync(object + '.key', webObjectCacheKey(object, key, root, true));
   return object;
 }
 console.log('Build th11 C++ / SDL3 / Emscripten (' + variant + ')');

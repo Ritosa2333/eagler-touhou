@@ -143,6 +143,7 @@ if(_eagler_native_room_services)
         find_package(nlohmann_json CONFIG REQUIRED)
     endif()
     add_library(eagler_common_native_room_services STATIC
+        platform/native/netplay/LauncherRoom.cpp
         transport/websocket/NativeRoomSocket.cpp platform/native/netplay/NativeLobby.cpp)
     add_library(eagler::native_room_services ALIAS eagler_common_native_room_services)
     target_link_libraries(eagler_common_native_room_services

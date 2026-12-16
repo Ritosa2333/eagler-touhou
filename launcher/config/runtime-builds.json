@@ -305,12 +305,7 @@
         ],
         "practiceFlag": "--thprac",
         "workspaceInputs": [
-          "native/assets/fonts/OFL-NotoSansJP.txt",
-          "native/assets/fonts/OFL-NotoSansSC.txt",
-          "native/assets/fonts/touch-jp-600.ttf",
-          "native/assets/fonts/touch-jp-700.ttf",
-          "native/assets/fonts/touch-sc-600.ttf",
-          "native/assets/fonts/touch-sc-700.ttf"
+          "native/assets/fonts"
         ]
       },
       "workspaceRepository": "th11",

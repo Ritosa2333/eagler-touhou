@@ -74,7 +74,7 @@ void main() {
     for (final row in games) {
       final game = Game.fromJson(row as Map<String, dynamic>);
       expect(
-        game.settings.nativeLaunch.isNotEmpty,
+        [false, true].any((mode) => game.settings.runtime(mode) != null),
         runtimes.any((entry) => entry['game'] == game.id),
         reason: game.id,
       );

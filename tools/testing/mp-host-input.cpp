@@ -556,7 +556,9 @@ static void configure(const char* name, const char* value) {
 }
 
 int main(int argc, char** argv) {
-    CHECK(argc == 3);
+    CHECK(argc == 4);
+    const bool th08 = !std::strcmp(argv[3], "th08-mp");
+    CHECK(th08 || !std::strcmp(argv[3], "th11-mp"));
     const Mode* mode = nullptr;
     for (const auto& candidate : modes) if (!std::strcmp(argv[1], candidate.name)) mode = &candidate;
     CHECK(mode);
@@ -576,20 +578,23 @@ int main(int argc, char** argv) {
     CHECK(gl);
     const auto id = SDL_GetWindowID(game);
     const auto target = mode->from_z.z ? SDL_SCANCODE_Z : SDL_SCANCODE_X;
-    STAGE("th08-mp keyboard");
-    keyboard(id, *mode);
-    windows(id, host08::poll_input_events, host08::closing, target, true);
-    windows(id, host11::poll_input_events, host11::closing, target, false);
-    STAGE("th11-mp clear_inputs");
-    th11_reset(id, *mode);
-    STAGE("th11-mp controllers");
-    controllers_th11(id, *mode, early);
-    STAGE("th08-mp controllers");
-    controllers_th08(*mode, early);
-    CHECK(!host08::gamepad);
+    if (th08) {
+        STAGE("th08-mp keyboard");
+        keyboard(id, *mode);
+        windows(id, host08::poll_input_events, host08::closing, target, true);
+        STAGE("th08-mp controllers");
+        controllers_th08(*mode, early);
+        CHECK(!host08::gamepad);
+    } else {
+        windows(id, host11::poll_input_events, host11::closing, target, false);
+        STAGE("th11-mp clear_inputs");
+        th11_reset(id, *mode);
+        STAGE("th11-mp controllers");
+        controllers_th11(id, *mode, early);
+    }
     SDL_GL_DestroyContext(gl);
     SDL_DestroyWindow(game);
     SDL_Quit();
     CHECK(!SDL_WasInit(0));
-    std::printf("PASS th08-mp + th11-mp %s %s\n", argv[1], argv[2]);
+    std::printf("PASS %s %s %s\n", argv[3], argv[1], argv[2]);
 }
