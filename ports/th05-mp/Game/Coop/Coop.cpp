@@ -368,13 +368,13 @@ void CStage::DrawCoopStatistics(){
    snprintf(label,sizeof(label),"%d/5",seat.rescue);
    text(label,604,y+4,r,g,b,.5f);
   }
-  // TH04 uses one pixel per power point, with the count outside the fill.
+  // Reserve seven small glyphs so the gauge stays fixed through 128/128.
+  constexpr int powerLeft=left+20, powerWidth=right-powerLeft-6-7*6;
   const int power=seat.player->GetPower();
-  constexpr int powerLeft=436,powerRight=612;
-  seat.resources->m_patternArray.GetImagePtr(36+ITEM_POWER)->Draw(powerLeft-20,y+15);
-  gauge(powerLeft,y+20,128,power,r,g,b);
+  seat.resources->m_patternArray.GetImagePtr(36+ITEM_POWER)->Draw(left,y+15);
+  gauge(powerLeft,y+20,powerWidth,(power*powerWidth+64)/128,r,g,b);
   snprintf(label,sizeof(label),"%d/128",power);
-  text(label,powerRight-6*int(strlen(label)),y+17,.72f,.82f,.85f,.75f);
+  text(label,right-6*int(strlen(label)),y+17,.72f,.82f,.85f,.75f);
  }
 
  // Keep the team totals and enemy panel fixed when a third player joins.
