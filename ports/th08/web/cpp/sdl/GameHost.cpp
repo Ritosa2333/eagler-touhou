@@ -158,7 +158,7 @@ void poll(){if(!runtime)return;
     eagler::input::Keyboard().Handle(event);
     eagler::input::Gamepads().Handle(event);
 #endif
-    if(THPrac::Sdl::enabled)THPrac::Sdl::pointer_event(event);
+    if(THPrac::Sdl::enabled)THPrac::Sdl::pointer_event(event, THPrac::Sdl::FingerSource::Gestures);
     if(eagler::input::CancelsPointerInput(event))cancel_touch();
     if(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP)pointer(event.type==SDL_EVENT_FINGER_DOWN?0:event.type==SDL_EVENT_FINGER_MOTION?1:2,int(event.tfinger.fingerID),event.tfinger.x,event.tfinger.y);
     if(event.type==SDL_EVENT_GAMEPAD_ADDED)add_controller(event.gdevice.which);

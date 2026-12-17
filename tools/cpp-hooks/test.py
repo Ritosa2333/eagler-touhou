@@ -198,6 +198,65 @@ bool charge() { return false; }
     run(*listing, fail="missing direct fragment include")
 
 
+def check_checkout():
+    header, source, plugin, index, bound = (work / name for name in
+        ("checkout.hpp", "checkout.cpp", "discount.cpp", "discount.hpp", "bill.cpp"))
+    header.write_text("""#pragma once
+namespace store {
+inline bool enabled = false;
+struct Bill {
+    int total = 0, calls = 0;
+    int add(int price) { return total += price; }
+    int finish();
+};
+}
+""")
+    source.write_text("""#include "checkout.hpp"
+int store::Bill::finish() {
+    add(3);
+    if (total > 0) { add(5); }
+    return total + 1;
+}
+int main() {
+    store::Bill bill;
+    if (bill.finish()!=9 || bill.calls!=0) return 1;
+    store::enabled=true;
+    if (bill.finish()!=0 || bill.calls!=1 || bill.total!=16) return 2;
+    if (bill.finish()!=25 || bill.calls!=2) return 3;
+    bill.total=-10;
+    return bill.finish()!=-6 || bill.calls!=2;
+}
+""")
+    plugin.write_text("""#include "hooks.hpp"
+#include "checkout.hpp"
+namespace shop {
+MOD_HOOK(store::Bill::finish, CANCEL_AFTER_CALL, &store::Bill::add, 1, 2)
+std::optional<int> discount(store::Bill& self) {
+    ++self.calls;
+    if (self.total == 16) return 0;
+    return std::nullopt;
+}
+}
+""")
+    listing = [*driver, plugin, index, "--host", source, *flags]
+    weaving = [*driver, source, bound, "--header", header, "--header", index,
+               "--gate", "::store::enabled", *flags]
+    run(*listing)
+    run(*weaving)
+    execute("checkout", bound, plugin)
+    original = source.read_text()
+    for code, message in [("add(5); add(1);", "duplicate matching call"),
+                          ("", "missing matching call"),
+                          ("int price = add(5);", "needs a standalone call")]:
+        source.write_text(original.replace("add(5);", code))
+        run(*weaving, fail=message)
+    source.write_text(original)
+    plugin.write_text(plugin.read_text().replace("optional<int>", "optional<long>"))
+    run(*listing)
+    run(*weaving, fail="needs std::optional of the original return type")
+
+
+check_checkout()
 check_field_updates()
 check_fragments()
 

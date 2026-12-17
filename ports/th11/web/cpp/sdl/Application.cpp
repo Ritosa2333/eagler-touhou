@@ -499,8 +499,8 @@ bool sample_and_tick(){
 #endif
     SDL_Event event;while(SDL_PollEvent(&event)){
 #ifdef THPRAC_PORTABLE
-        if(THPrac::Sdl::enabled&&event.type!=SDL_EVENT_FINGER_DOWN&&event.type!=SDL_EVENT_FINGER_UP&&event.type!=SDL_EVENT_FINGER_MOTION)
-            THPrac::Sdl::pointer_event(event);
+        if(THPrac::Sdl::enabled)
+            THPrac::Sdl::pointer_event(event, THPrac::Sdl::FingerSource::Gestures);
 #endif
         if(!eagler::input::IsGameWindowEvent(event))continue;
 #ifndef __EMSCRIPTEN__

@@ -1,15 +1,55 @@
 // Development-only probes for scene lifecycle, drawing and controlled death regression.
 #include "../../cpp/sdl/ApplicationState.hpp"
+#include "../../cpp/game/GameInput.hpp"
+#include "../../../desktop/Host.hpp"
+#ifdef THPRAC_PORTABLE
+#include "thprac_games.h"
+#endif
 #include <memory>
 #include <emscripten.h>
 using namespace th15;
-namespace {bool presentation_test=false;std::unique_ptr<sdl::ApplicationState> app;std::string last_error,music_name;}
+namespace th15::sdl {
+void configure_launch();
+std::unique_ptr<ApplicationState>& test_application();
+GameInput& test_input();
+}
+namespace {bool presentation_test=false;auto& app=sdl::test_application();std::string last_error,music_name;}
 namespace {FrameCallback capture_marker; i32 capture_marker_x=0;}
 extern "C" {
 EMSCRIPTEN_KEEPALIVE void application_test_presentation_enable(unsigned enabled){presentation_test=enabled!=0;if(app)app->graphics.presentation.enabled=presentation_test;}
-i32 application_initialize(i32 device){if(!app)app=std::make_unique<sdl::ApplicationState>();app->graphics.presentation.enabled=presentation_test;if(!app->initialize(device!=0)){last_error=app->failure;app.reset();return 0;}return 1;}
+#ifdef THPRAC_PORTABLE
+EMSCRIPTEN_KEEPALIVE int application_overlay_ready(){
+ return desktop::practice_enabled && THPrac::g_gameGuiContext != nullptr;
+}
+EMSCRIPTEN_KEEPALIVE int application_test_replay_metadata(){
+ // An unaligned USER chain is legal. The PRAC payload, including its string
+ // terminator, is padded relative to the start of its own block.
+ for(const size_t length:{16371u,16372u}){
+  std::vector<uint8_t> bytes(37);
+  bytes[12]=37;
+  const std::string payload(length,'x');
+  const auto block=(length+16)&~size_t{3};
+  const auto limit=bytes.size()+block;
+  const auto original=bytes;
+  if(THPrac::ReplaySaveParam(bytes,payload,limit-1)||bytes!=original)return 0;
+  if(!THPrac::ReplaySaveParam(bytes,payload,limit)||bytes.size()!=limit)return 0;
+  std::string decoded;
+  if(!THPrac::ReplayLoadParam(bytes,decoded)||decoded!=payload)return 0;
+  decoded="unchanged";
+  bytes.back()=1;
+  if(THPrac::ReplayLoadParam(bytes,decoded)||decoded!="unchanged")return 0;
+  bytes.pop_back();
+  if(THPrac::ReplayLoadParam(bytes,decoded)||decoded!="unchanged")return 0;
+ }
+ return 1;
+}
+#endif
+i32 application_initialize(i32 device){sdl::configure_launch();if(!app)app=std::make_unique<sdl::ApplicationState>();app->graphics.presentation.enabled=presentation_test;if(!app->initialize(device!=0)){last_error=app->failure;desktop::shutdown();return 0;}return 1;}
 void application_render_scale(u32 scale){if(!app)app=std::make_unique<sdl::ApplicationState>();app->graphics.render_scale=scale>=2?2:1;}
-i32 application_step(u32 held,u32 pressed,u32 repeated,float fps,i32 focus){if(!app||!app->step(held,pressed,repeated,fps,focus!=0))return 0;if(presentation_test&&app->frames%8==0&&app->graphics.presentation.ready){const bool frozen=app->pause&&app->pause->state.screen!=PauseScreen::Inactive;if(!app->graphics.presentation.present(app->graphics.backend,.5f,frozen)||!app->graphics.presentation.present(app->graphics.backend,1,frozen))return 0;}return 1;}
+i32 application_step(u32 held,u32 pressed,u32 repeated,float fps,i32 focus){
+ auto& input=sdl::test_input();
+ input.update(held);input.pressed=pressed;input.repeated=repeated;
+ if(!app||!app->step(held,pressed,repeated,fps,focus!=0))return 0;if(presentation_test&&app->frames%8==0&&app->graphics.presentation.ready){const bool frozen=app->pause&&app->pause->state.screen!=PauseScreen::Inactive;if(!app->graphics.presentation.present(app->graphics.backend,.5f,frozen)||!app->graphics.presentation.present(app->graphics.backend,1,frozen))return 0;}return 1;}
 const char* application_error(){return app?app->failure.c_str():last_error.c_str();}
 const i32* application_state(){return app?app->projection():nullptr;}
 const i32* application_manual_state(){static std::array<i32,5> state;state={-1,-1,-1,-1,-1};if(app&&app->pause_manual){const auto& m=*app->pause_manual;state={m.mode,m.phase,m.age.current,m.menu.cursor,truncate_int(m.offset_x)};}return state.data();}
@@ -25,7 +65,7 @@ i32 application_test_game_over(){if(!app||!app->scene()||!app->pause)return 0;ap
 i32 application_test_death(){return app&&app->scene()&&app->scene()->battle.player->life.commit_death();}
 const i32* application_pause_state(){static std::array<i32,6> value;value.fill(-1);if(app&&app->pause){auto& p=app->pause->state;value={i32(p.screen),p.phase,p.menu.cursor,p.names.cursor,p.age.current,i32(app->audio_device.sound_playing(14))};}return value.data();}
 void application_test_finish_name(){if(app&&app->pause)app->pause->state.names.select(90);}
-void application_close(){if(app)app->scheduler.remove(capture_marker);app.reset();}
+void application_close(){if(app)app->scheduler.remove(capture_marker);desktop::shutdown();}
 }
 
 extern "C" const i32* application_checkpoint_state(){static std::array<i32,9> state{};state.fill(0);if(app&&app->scene()){const auto& c=app->scene()->checkpoint;const auto& s=c.state().state();state={c.ready()?1:0,s.stage,s.character,s.difficulty,s.chapter,s.stage_frame,s.chapter_deaths,i32(app->checkpoint_bytes.size()),i32(c.animation_count())};}return state.data();}

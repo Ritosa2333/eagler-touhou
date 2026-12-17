@@ -166,7 +166,7 @@ static void pump_native_events(Application* app){
 #endif
 #endif
 #ifdef THPRAC_PORTABLE
-        if(THPrac::Sdl::enabled)THPrac::Sdl::pointer_event(event);
+        if(THPrac::Sdl::enabled)THPrac::Sdl::pointer_event(event, THPrac::Sdl::FingerSource::Gestures);
 #endif
         if(eagler::input::CancelsPointerInput(event)){cancel(false);continue;}
         if(event.type==SDL_EVENT_GAMEPAD_ADDED)add_controller(event.gdevice.which);

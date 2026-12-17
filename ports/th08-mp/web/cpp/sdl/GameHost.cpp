@@ -19,6 +19,7 @@ void shutdown();
 }
 #include "../../../portable/input/TouchController.hpp"
 #include <SDL3/SDL.h>
+#include <eagler/input/SdlWindowInput.hpp>
 #include <memory>
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 #include <eagler/netplay/FrameBudget.hpp>
@@ -188,6 +189,7 @@ bool interpolation_ready(){
 #endif
 }
 void poll(){if(!runtime)return;SDL_Event event;while(SDL_PollEvent(&event)){
+    if(!eagler::input::IsGameWindowEvent(event))continue;
 #ifdef EAGLER_WEB_ROOM_HUD
     if(eagler::overlay::HandleRoomChatEvent(event))continue;
 #endif
@@ -220,8 +222,8 @@ void poll(){if(!runtime)return;SDL_Event event;while(SDL_PollEvent(&event)){
     if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat)
         for(auto& key:keyboard_map)if(key.native==event.key.scancode)key.pressed=true;
 #endif
-    if(THPrac::Sdl::enabled)THPrac::Sdl::pointer_event(event);
-    if(event.type==SDL_EVENT_FINGER_CANCELED)cancel_touch();
+    if(THPrac::Sdl::enabled)THPrac::Sdl::pointer_event(event, THPrac::Sdl::FingerSource::Gestures);
+    if(eagler::input::CancelsPointerInput(event))cancel_touch();
     if(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP)pointer(event.type==SDL_EVENT_FINGER_DOWN?0:event.type==SDL_EVENT_FINGER_MOTION?1:2,int(event.tfinger.fingerID),event.tfinger.x,event.tfinger.y);
     if(event.type==SDL_EVENT_GAMEPAD_ADDED&&!gamepad)gamepad=SDL_OpenGamepad(event.gdevice.which);
     if(event.type==SDL_EVENT_GAMEPAD_REMOVED&&gamepad&&SDL_GetGamepadID(gamepad)==event.gdevice.which){SDL_CloseGamepad(gamepad);gamepad=nullptr;}

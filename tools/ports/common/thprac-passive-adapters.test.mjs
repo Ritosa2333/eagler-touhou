@@ -24,12 +24,10 @@ struct Input{struct{int virtual_keys[256]{};}snapshot;};Input input_value;
 struct Session{App* state=&app_value;App* app=&app_value;Input* input=&input_value;} session_value;Session* session=&session_value;
 namespace th15::sdl{}
 ${body}
-void send(unsigned t,int id,float x,float y){
- ${overlay ? `${entry}(t,id,x,y);` : `THPrac::Sdl::route_touch(t,id,x,y,false,
-   [&](unsigned type,float px,float py){${entry}(type,id,px,py);});`}
-}
-void reset(){THPrac::Sdl::touches.reset();THPrac::Sdl::enabled=true;game.clear();ui.clear();popup=false;}
-void check(){
+void send(unsigned t,int id,float x,float y){${entry}(t,id,x,y);}
+void reset(){THPrac::Sdl::touches.reset();THPrac::Sdl::enabled=true;game.clear();ui.clear();popup=false;modal=false;}
+template<class Send>
+void check_panel(Send send){
  reset();THPrac::Sdl::enabled=false;
  send(0,1,.05f,.05f);send(1,1,.8f,.6f);send(2,1,.85f,.65f);
  assert(game.size()==3&&ui.empty()&&game[0].id==1&&game[2].type==2);
@@ -44,11 +42,29 @@ void check(){
  reset();send(0,1,.8f,.6f);THPrac::Sdl::touches.reset();
  send(0,1,.2f,.8f);send(2,1,.2f,.8f);assert(ui.empty()&&game.size()==2);
  std::puts("PASS ${name}: ${overlay?'host panel route':'shared panel route with original game sink'}");
- ${overlay?'':`
+}
+void check(){
+ ${overlay?`check_panel(send);
+ reset();modal=true;
+ send(0,1,.2f,.8f);send(2,1,.2f,.8f);
+ assert(game.empty()&&ui.size()==2);`:`
+ check_panel([](unsigned t,int id,float x,float y){
+   THPrac::Sdl::route_touch(t,id,x,y,modal,[&](unsigned type,float px,float py){send(type,id,px,py);});
+ });
  reset();popup=true;
- ${entry}(0,1,.8f,.6f);${entry}(1,1,.9f,.8f);${entry}(2,1,.9f,.8f);
+ send(0,1,.8f,.6f);send(1,1,.9f,.8f);send(2,1,.9f,.8f);
  assert(game.size()==3&&ui.empty());
+ reset();modal=true;
+ send(0,1,.05f,.05f);send(0,2,.2f,.8f);send(2,1,.05f,.05f);send(2,2,.2f,.8f);
+ assert(game.size()==4&&game[1].id==2&&game[2].id==1&&ui.empty());
  std::puts("PASS ${name}: unbound host forwards controls without UI ownership");`}
+ ${name==='route_th15'?`
+ reset();app_value.graphics.backend.flip_present_y=true;
+ send(0,1,.2f,.8f);send(2,1,.2f,.8f);
+ assert(game.size()==2&&ui.empty()&&std::abs(game[0].y-.2f)<.00001f);
+ send(0,2,.05f,.05f);send(2,2,.05f,.05f);
+ assert(game.size()==2&&ui.size()==2&&std::abs(ui[0].y-24.f)<.00001f);
+ app_value.graphics.backend.flip_present_y=false;`:''}
 }
 }
 `;}
@@ -63,11 +79,12 @@ test('SDL adapters preserve passive tracker drags and game-only ownership withou
 #define THPRAC_PORTABLE 1
 #define EMSCRIPTEN_KEEPALIVE
 struct Event{int type,id;float x,y;};std::vector<Event> game,ui;
-bool popup=false;
+bool popup=false,modal=false;
 namespace THPrac {
-namespace TH08{bool practice_open(){return false;}}
-namespace TH10{bool practice_open(){return false;}}
-namespace TH11{bool practice_open(){return false;}}
+namespace TH08{bool practice_open(){return modal;}}
+namespace TH10{bool practice_open(){return modal;}}
+namespace TH11{bool practice_open(){return modal;}}
+namespace TH15{bool practice_open(){return modal;}}
 namespace Sdl {
 PointerHit pointer_hit(float x,float y){
  if(popup||(x<200&&y<100))return PointerHit::Widget;
@@ -84,7 +101,7 @@ void cancel_pointer(){}
   const text=readFileSync(resolve(repo,'ports',game,'web/cpp/sdl',file),'utf8');
   const startText=type==='th08'?'void pointer(int type':type==='th10'?'void touch(int type':type==='th11'?'void touch_event(':'EMSCRIPTEN_KEEPALIVE void th15_touch(unsigned type';
   const a=text.indexOf(startText);assert.ok(a>=0,game);const open=text.indexOf('{',a);let level=1,b=open+1;while(level&&b<text.length){if(text[b]==='{')level++;else if(text[b]==='}')level--;b++;}assert.equal(level,0,game);
-  const name='route_'+game.replace('-','_');names.push(name);source+=fixture(name,text.slice(a,b),type==='th08'?'pointer':type==='th10'?'touch':type==='th11'?'touch_event':'th15_touch',['th08','th08-mp','th10','th11'].includes(game));
+  const name='route_'+game.replace('-','_');names.push(name);source+=fixture(name,text.slice(a,b),type==='th08'?'pointer':type==='th10'?'touch':type==='th11'?'touch_event':'th15_touch',['th08','th08-mp','th10','th11','th15'].includes(game));
  }
  source+='int main(){'+names.map(n=>n+'::check();').join('')+'}\n';
  writeFileSync(resolve(out,'adapters.cpp'),source);writeFileSync(resolve(out,'CMakeLists.txt'),`cmake_minimum_required(VERSION 3.20)\nproject(passive_adapters LANGUAGES CXX)\nadd_executable(adapters adapters.cpp)\ntarget_compile_features(adapters PRIVATE cxx_std_17)\nset_target_properties(adapters PROPERTIES RUNTIME_OUTPUT_DIRECTORY_RELEASE "\${CMAKE_BINARY_DIR}")\ntarget_include_directories(adapters PRIVATE "${resolve(repo,'common/third_party/thprac/thprac/src/thprac').replaceAll('\\','/')}" "${resolve(repo,'common/include').replaceAll('\\','/')}")\nif(MSVC)\ntarget_compile_options(adapters PRIVATE /UNDEBUG)\nelse()\ntarget_compile_options(adapters PRIVATE -UNDEBUG)\nendif()\n`);

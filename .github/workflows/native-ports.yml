@@ -181,6 +181,13 @@ jobs:
             ports/th14/tests/native
             ports/${{ matrix.port }}
             ports/th17/tests/native
+      - name: Check out TinyXML-2 for the host hook tests
+        if: matrix.port == 'th15' && matrix.preset == 'linux-x64'
+        uses: actions/checkout@v7
+        with:
+          repository: leethomason/tinyxml2
+          ref: 321ea883b7190d4e85cae5512a12e5eaa8f8731f
+          path: tinyxml2
       - name: Prepare host compiler and pinned practice sources
         if: matrix.port != 'th09' && (!endsWith(matrix.port, '-mp') || matrix.port == 'th08-mp')
         run: |
@@ -191,6 +198,11 @@ jobs:
           cmake --build "$RUNNER_TEMP/cpp-hooks" --target cpp-hooks --parallel 2
           echo "$RUNNER_TEMP/cpp-hooks" >> "$GITHUB_PATH"
           echo "CLANG_RESOURCE_DIR=$(clang-19 -print-resource-dir)" >> "$GITHUB_ENV"
+      - name: Exercise source binding and rejection cases on independent C++ projects
+        if: matrix.port == 'th15' && matrix.preset == 'linux-x64'
+        run: |
+          python3 -B tools/cpp-hooks/test.py "$RUNNER_TEMP/cpp-hooks/cpp-hooks" \
+            "$GITHUB_WORKSPACE/tinyxml2" "$RUNNER_TEMP/hook-tests" "$(command -v clang++-19)"
       - uses: actions/setup-node@v7
         if: endsWith(matrix.port, '-mp') || matrix.port == 'th09'
         with:

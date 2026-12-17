@@ -18,8 +18,12 @@
 #include <emscripten.h>
 #include <emscripten/html5.h>
 #else
-#include "../../../desktop/Host.hpp"
 #define EMSCRIPTEN_KEEPALIVE
+#endif
+#include "../../../desktop/Host.hpp"
+#ifdef THPRAC_PORTABLE
+#include "portable/sdl.hpp"
+namespace THPrac::TH15 { bool practice_open(); }
 #endif
 #include <algorithm>
 #include <cmath>
@@ -40,7 +44,26 @@ bool th15_browser_keyboard_owned() { return false; }
 void th15_browser_keyboard_reset(){eagler::input::Keyboard().Clear();}
 #endif
 namespace th15::sdl {
+#ifdef __EMSCRIPTEN__
+void configure_launch(){
+ desktop::practice_enabled=EM_ASM_INT({return Module.eaglerOptions?.thpracEnabled ? 1 : 0;});
+ desktop::practice_locale=EM_ASM_INT({
+  switch(Module.eaglerOptions?.thpracLocale){
+   case "zh-CN":case "chs":return 0;
+   case "en-US":case "en":return 1;
+   case "ja-JP":case "ja":return 2;
+   default:return -1;
+  }
+ });
+}
+#endif
 namespace {
+#ifdef __EMSCRIPTEN__
+double update_period(){
+ // Bind the period as a double value, independent of the constexpr field's cv-qualification.
+ return static_cast<double>(touhou::sdl::FrameCadence::interval);
+}
+#endif
 std::unique_ptr<ApplicationState> app;
 std::string last_error;
 struct Key {const char* code;const char* sdl;u32 scan,vk;bool hosted=false;SDL_Scancode native=SDL_SCANCODE_UNKNOWN;};
@@ -48,6 +71,12 @@ struct Key {const char* code;const char* sdl;u32 scan,vk;bool hosted=false;SDL_S
 touhou::input::TouchController gestures;
 touhou::sdl::FrameCadence cadence;
 void reset_gestures(){
+#ifdef THPRAC_PORTABLE
+ if(THPrac::Sdl::enabled){
+  THPrac::Sdl::touches.reset();
+  THPrac::Sdl::cancel_pointer();
+ }
+#endif
  gestures.reset();
 }
 touhou::sdl::PresentationCadence presentation;bool limit_presentation_60=false;
@@ -97,7 +126,7 @@ void clear_inputs(bool preserve_keyboard=false){
   controls={};
  }
 #ifdef __EMSCRIPTEN__
- EM_ASM({if(Module.eaglerControls)Module.eaglerControls.thpracKeyboardBits=0;});
+ if(!preserve_keyboard)EM_ASM({if(Module.eaglerControls)Module.eaglerControls.thpracKeyboardBits=0;});
 #endif
  SDL_ResetKeyboard();
  if(app){
@@ -140,7 +169,7 @@ u32 sample_controller(u32& buttons){
 void native_controls(){
  if(eagler::touch::SetGameState(app->progress.replay,false,false))reset_gestures();
  const auto native=eagler::touch::Sample();
- if(gestures.mode!=native.mode){gestures.reset();gestures.mode=native.mode;}
+ if(gestures.mode!=native.mode){reset_gestures();gestures.mode=native.mode;}
  gestures.enabled=native.enabled;gestures.unlimited=native.mode==1;
  gestures.sensitivity=native.sensitivity;gestures.two_finger=native.twoFinger;gestures.double_tap=native.doubleTap;
  gestures.controls(native.fire,native.focus,native.bomb,native.escape,native.joystickX,native.joystickY);
@@ -149,24 +178,29 @@ void native_pointer(int type,int id,float x,float y){
  native_controls();th15_touch(unsigned(type),id,x,y);
 }
 #endif
-void poll_events(){
- SDL_Event event;while(SDL_PollEvent(&event)){
+void process_event(const SDL_Event& event){
 #ifndef __EMSCRIPTEN__
-  if(!eagler::input::IsGameWindowEvent(event)||desktop::event(event))continue;
   eagler::input::Keyboard().Handle(event);
   eagler::input::Gamepads().Handle(event);
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
   if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)eagler::touch::Cancel();
-  if(eagler::touch::ProcessEvent(event,native_pointer))continue;
+  if(eagler::touch::ProcessEvent(event,native_pointer))return;
   if(event.type==SDL_EVENT_FINGER_CANCELED||event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED){
-   eagler::touch::Cancel();clear_inputs(true);continue;
+   eagler::touch::Cancel();clear_inputs(true);return;
   }
-  if(event.type==SDL_EVENT_KEY_DOWN&&event.key.key==SDLK_AC_BACK&&!event.key.repeat){android_back=true;continue;}
+  if(event.type==SDL_EVENT_KEY_DOWN&&event.key.key==SDLK_AC_BACK&&!event.key.repeat){android_back=true;return;}
 #endif
   if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){clear_inputs();lost_focus=!th15_host_has_focus();}
   else if(event.type==SDL_EVENT_JOYSTICK_ADDED)add_controller(event.jdevice.which);
   else if(event.type==SDL_EVENT_JOYSTICK_REMOVED&&controller&&SDL_GetJoystickID(controller)==event.jdevice.which){SDL_CloseJoystick(controller);controller=nullptr;int count=0;auto* ids=SDL_GetJoysticks(&count);for(int i=0;i<count;i++)add_controller(ids[i]);SDL_free(ids);}
+}
+void poll_events(){
+ SDL_Event event;while(SDL_PollEvent(&event)){
+#ifndef __EMSCRIPTEN__
+  if(!eagler::input::IsGameWindowEvent(event)||desktop::event(event))continue;
+#endif
+  process_event(event);
  }
 }
 bool sample_and_tick(){
@@ -181,8 +215,7 @@ bool sample_and_tick(){
  const int mappedPad=eagler::input::GameplayPad(eagler::input::BrowserGamepadState());eagler::input::ApplyGamepadVirtualKeys(keys,mappedPad);
 #ifdef EAGLER_NATIVE_TOUCH
  native_controls();keys[27]|=android_back;android_back=false;
- keys[27]|=eagler::touch::KeyDown(27);
- keys['R']|=eagler::touch::KeyDown('R');
+ for(int key=1;key<256;++key)keys[key]|=eagler::touch::KeyDown(key);
 #endif
  app->keyboard_state.format=2;for(u32 i=0;i<256;i++)app->keyboard_state.keys[i]=keys[i]?128:0;
  const auto sample=gestures.sample(touch_state(),SDL_GetTicks(),keys[16],keys[37]||keys[38]||keys[39]||keys[40]);
@@ -209,9 +242,42 @@ bool sample_and_tick(){
 }
 extern "C" {
 EMSCRIPTEN_KEEPALIVE int th15_draw_startup(unsigned frames){using namespace th15::sdl;return app&&!running&&app->render_loading(true,frames);}
-EMSCRIPTEN_KEEPALIVE int th15_prepare_loading(){using namespace th15::sdl;if(running)return 0;
- if(app)app->scheduler.remove(fps_drawing);app=std::make_unique<ApplicationState>();app->graphics.render_scale=render_scale;app->audio_device.music_enabled=music_enabled;return app->prepare_loading();}
-EMSCRIPTEN_KEEPALIVE int th15_initialize(){using namespace th15::sdl;if(running)return 1;clear_inputs();if(controller){SDL_CloseJoystick(controller);controller=nullptr;}if(!app||!app->platform_prepared||app->initialized){if(app)app->scheduler.remove(fps_drawing);app=std::make_unique<ApplicationState>();app->graphics.render_scale=render_scale;app->audio_device.music_enabled=music_enabled;}if(!app->initialize(true)){last_error=app->failure;app.reset();return 0;}fps_drawing.owner=nullptr;fps_drawing.enabled=true;fps_drawing.run=draw_frame_rate;if(app->scheduler.add(fps_drawing,th15::FramePass::Draw,72)<0){app->fail("Frame-rate draw callback registration failed");return 0;}reset_presentation_clock();for(auto& key:keyboard_map)key.native=SDL_GetScancodeFromName(key.sdl);initialize_controller();window_start=0;window_ticks=0;measured_fps=60;return 1;}
+static void create_application(){
+ using namespace th15::sdl;
+ if(app)th15::desktop::shutdown();
+#ifdef __EMSCRIPTEN__
+ configure_launch();
+#endif
+ app=std::make_unique<ApplicationState>();
+ app->graphics.render_scale=render_scale;
+ app->audio_device.music_enabled=music_enabled;
+}
+EMSCRIPTEN_KEEPALIVE int th15_prepare_loading(){
+ using namespace th15::sdl;
+ if(running)return 0;
+ create_application();
+ if(app->prepare_loading())return 1;
+ last_error=app->failure;
+ th15::desktop::shutdown();
+ return 0;
+}
+EMSCRIPTEN_KEEPALIVE int th15_initialize(){
+ using namespace th15::sdl;
+ if(running)return 1;
+ clear_inputs();
+ if(controller){SDL_CloseJoystick(controller);controller=nullptr;}
+ if(!app||!app->platform_prepared||app->initialized)create_application();
+ fps_drawing.owner=nullptr;fps_drawing.enabled=true;fps_drawing.run=draw_frame_rate;
+ if(!app->initialize(true)||app->scheduler.add(fps_drawing,th15::FramePass::Draw,72)<0){
+  last_error=app->failure.empty()?"Frame-rate draw callback registration failed":app->failure;
+  th15::desktop::shutdown();
+  return 0;
+ }
+ reset_presentation_clock();
+ for(auto& key:keyboard_map)key.native=SDL_GetScancodeFromName(key.sdl);
+ initialize_controller();window_start=0;window_ticks=0;measured_fps=60;
+ return 1;
+}
 EMSCRIPTEN_KEEPALIVE void th15_limit_presentation(unsigned enabled){using namespace th15::sdl;if(limit_presentation_60==(enabled!=0))return;limit_presentation_60=enabled!=0;presentation.reset();if(app){app->graphics.presentation.enabled=!limit_presentation_60;app->graphics.presentation.reset();}}
 EMSCRIPTEN_KEEPALIVE void th15_render_scale(unsigned scale){if(!th15::sdl::running)th15::sdl::render_scale=scale>=2?2:1;}
 EMSCRIPTEN_KEEPALIVE const char* th15_error(){using namespace th15::sdl;return app?app->failure.c_str():last_error.c_str();}
@@ -261,8 +327,12 @@ EMSCRIPTEN_KEEPALIVE void th15_loop_start(){
   // A freeze requested during startup must not strand the loading barrier.
   if(lab_frozen){cadence.reset();return EM_TRUE;}
 #endif
-  const double period=cadence.period;if(period!=cadence.period){cadence.period=period;cadence.reset();app->graphics.presentation.reset();}
-  const bool interpolate=std::abs(period-1./60.)<1e-12;
+  const double requested=update_period();
+  if(cadence.set_period(requested)){
+   presentation.reset();
+   app->graphics.presentation.reset();
+  }
+  const bool interpolate=std::abs(cadence.period-cadence.interval)<1e-12;
   if(!limit_presentation_60&&interpolate)presentation.advance(delta);else presentation.reset();app->graphics.presentation.enabled=presentation.high_refresh&&!limit_presentation_60&&interpolate;
 #if TH15_PRESENTATION_LAB
   // Keep independent original Draw endpoints even on a 60Hz display; extra
@@ -278,7 +348,7 @@ EMSCRIPTEN_KEEPALIVE void th15_loop_start(){
    // four consecutive full renders. Retain the short debt for the next RAF.
    if(i+1<ticks&&emscripten_get_now()-begin>=1000./60.){cadence.debt=std::min(.1,cadence.debt+(ticks-i-1)*cadence.period);break;}
   }
-  if(ok&&presentation.high_refresh&&!limit_presentation_60&&interpolate&&!app->pending_load&&!app->exiting){const bool frozen=app->pause&&app->pause->state.screen!=th15::PauseScreen::Inactive;const float alpha=eagler::presentation::ExtrapolationWeight(cadence.debt/cadence.period);if(app->graphics.presentation.present(app->graphics.backend,alpha,frozen))ThpracUi::render(*app);}
+  if(ok&&presentation.high_refresh&&!limit_presentation_60&&interpolate&&!app->pending_load&&!app->exiting){const bool frozen=app->pause&&app->pause->state.screen!=th15::PauseScreen::Inactive;const float alpha=eagler::presentation::ExtrapolationWeight(cadence.debt/cadence.period);app->graphics.presentation.present(app->graphics.backend,alpha,frozen);}
   const bool presented=app->graphics.backend.commit();app->graphics.backend.defer=false;app->audio_device.pump();
   count_presentation(ok&&presented,time);
   if(completed||presented)th15_browser_frame(ok?1:0,emscripten_get_now()-begin,completed);if(!ok)running=false;return running?EM_TRUE:EM_FALSE;
@@ -287,8 +357,15 @@ EMSCRIPTEN_KEEPALIVE void th15_loop_start(){
 }
 EMSCRIPTEN_KEEPALIVE void th15_touch(unsigned type,int id,float x,float y){
  using namespace th15::sdl;if(type>2||!std::isfinite(x)||!std::isfinite(y))return;
- const bool flip=app && app->graphics.backend.flip_present_y;
- gestures.pointer(type,id,x,flip?1-y:y,SDL_GetTicks(),touch_state(),false);
+ const auto forward=[&](unsigned event,float px,float py){
+  const bool flip=app && app->graphics.backend.flip_present_y;
+  gestures.pointer(event,id,px,flip?1-py:py,SDL_GetTicks(),touch_state(),false);
+ };
+#ifdef THPRAC_PORTABLE
+ THPrac::Sdl::route_touch(type,id,x,y,THPrac::Sdl::enabled && THPrac::TH15::practice_open(),forward);
+#else
+ forward(type,x,y);
+#endif
 }
 EMSCRIPTEN_KEEPALIVE void th15_always_hitbox(unsigned on){th15::presentation::always_hitbox=on!=0;}
 EMSCRIPTEN_KEEPALIVE void th15_touch_cancel(){using namespace th15::sdl;reset_gestures();
@@ -423,10 +500,15 @@ bool return_to_title() {
     return sdl::app->save_settings() && sdl::app->begin_title(0);
 }
 
+}
+#endif
+namespace th15::desktop {
 void shutdown() {
     using namespace sdl;
     th15_loop_stop();
+#ifndef __EMSCRIPTEN__
     eagler::input::CloseGamepads();
+#endif
     if (controller) {
         SDL_CloseJoystick(controller);
         controller=nullptr;
@@ -441,4 +523,35 @@ void shutdown() {
     app.reset();
 }
 }
+
+#ifdef __EMSCRIPTEN__
+extern "C" EMSCRIPTEN_KEEPALIVE void th15_shutdown(){th15::desktop::shutdown();}
+
+// The shell forwards events captured outside the game canvas. Use window
+// coordinates so native SDL and forwarded pointers share the viewport transform.
+extern "C" EMSCRIPTEN_KEEPALIVE void th15_pointer(unsigned type,float x,float y){
+ auto* window=SDL_GL_GetCurrentWindow();
+ if(!window||type>2||!std::isfinite(x)||!std::isfinite(y))return;
+ int width=0,height=0;
+ if(!SDL_GetWindowSize(window,&width,&height))return;
+ SDL_Event event{};
+ if(!type){
+  event.type=SDL_EVENT_MOUSE_MOTION;
+  event.motion.windowID=SDL_GetWindowID(window);
+  event.motion.x=x*width;event.motion.y=y*height;
+ }else{
+  event.type=type==1?SDL_EVENT_MOUSE_BUTTON_DOWN:SDL_EVENT_MOUSE_BUTTON_UP;
+  event.button.windowID=SDL_GetWindowID(window);
+  event.button.button=SDL_BUTTON_LEFT;
+  event.button.down=type==1;
+  event.button.x=x*width;event.button.y=y*height;
+ }
+ SDL_PushEvent(&event);
+}
+#if TH15_DEVELOPMENT_HARNESS
+namespace th15::sdl {
+std::unique_ptr<ApplicationState>& test_application(){return app;}
+GameInput& test_input(){return controls;}
+}
+#endif
 #endif

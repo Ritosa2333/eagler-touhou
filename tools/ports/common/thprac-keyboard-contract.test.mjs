@@ -95,3 +95,19 @@ test('the shared SDL backend filters window IDs before dispatch and cancels pend
     assert.ok(reset.includes(operation),operation);
   assert.match(source,/ActiveIdSource == ImGuiInputSource_Mouse\)\s*ImGui::ClearActiveID\(\);/);
 });
+
+test('gesture hosts dispatch a contact only once and retain SDL window cancellation',()=>{
+  const source=purple('portable/sdl.cpp');
+  assert.match(source,/case SDL_EVENT_FINGER_CANCELED:\s*\{\s*if \(source == FingerSource::Gestures\) return;/);
+  for(const title of ['th08','th08-mp','th10','th11']){
+    const host=read('ports/'+title+'/web/cpp/sdl/'+(title==='th11'?'Application':'GameHost')+'.cpp');
+    assert.match(host,/Sdl::pointer_event\(event,\s*THPrac::Sdl::FingerSource::Gestures\)/,title);
+    assert.match(host,/Sdl::route_touch\(/,title);
+    assert.match(host,/IsGameWindowEvent\(event\)/,title);
+  }
+  const poll=read('ports/th08-mp/web/cpp/sdl/GameHost.cpp').split('void poll()')[1];
+  const guard=poll.indexOf('!eagler::input::IsGameWindowEvent(event)');
+  assert.ok(guard>=0&&guard<poll.indexOf('HandleRoomChatEvent(event)'));
+  assert.match(poll,/CancelsPointerInput\(event\)\)cancel_touch\(\)/);
+  assert.match(purple('portable/th15/overlay.cpp'),/Sdl::pointer_event\(event, Sdl::FingerSource::Gestures\);\s*#else\s*Sdl::pointer_event\(event\);/);
+});

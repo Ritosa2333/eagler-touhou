@@ -337,13 +337,15 @@ bool bindCallback(RewritePlan& w, ASTContext& ctx, const FunctionDecl& handler, 
     if (overwrite && (isa<CXXConstructorDecl>(def) || isa<CXXDestructorDecl>(def) ||
         !ctx.hasSameType(handler.getReturnType(),def->getReturnType())))
         return reject("OVERWRITE needs the original return type and an ordinary function");
-    if (result) {
+    const bool cancelAfter = point=="CANCEL_AFTER_CALL";
+    if (result || cancelAfter) {
         auto* type=handler.getReturnType()->getAsCXXRecordDecl();
         auto* spec=dyn_cast_or_null<ClassTemplateSpecializationDecl>(type);
         if (!spec || !spec->isInStdNamespace() || spec->getNameAsString()!="optional" ||
             spec->getTemplateArgs().size()!=1 ||
             !ctx.hasSameType(spec->getTemplateArgs()[0].getAsType(),def->getReturnType()))
-            return reject("CANCEL_WITH needs std::optional of the original return type");
+            return reject(cancelAfter ? "CANCEL_AFTER_CALL needs std::optional of the original return type"
+                                      : "CANCEL_WITH needs std::optional of the original return type");
     }
     bool fallthrough = point == "FALLTHROUGH";
     bool head = point == "HEAD", tail = point == "TAIL", handled = point == "HANDLED_IF";
@@ -362,8 +364,8 @@ bool bindCallback(RewritePlan& w, ASTContext& ctx, const FunctionDecl& handler, 
         arity-=2;
         if (!slice.init(ctx,*def,args+arity)) return reject("invalid slice");
     }
-    bool after = nested || element || point == "AFTER_CALL" || point == "AFTER_STORE";
-    bool indexed = (point == "BEFORE_CALL" || point == "AFTER_CALL") && arity==5;
+    bool after = cancelAfter || nested || element || point == "AFTER_CALL" || point == "AFTER_STORE";
+    bool indexed = (cancelAfter || point == "BEFORE_CALL" || point == "AFTER_CALL") && arity==5;
     if (!(multi || head || result || overwrite || cancel || handled || tail || fallthrough || atCase || field || guard || require || store || arg || after || point == "BEFORE_CALL"))
         return reject("unknown injection point");
     if (arity != (head || result || overwrite || cancel || handled || tail || fallthrough ? 2u : indexed ? 5u : (arg || receiver || element || nested) ? 4u : 3u))
@@ -371,7 +373,7 @@ bool bindCallback(RewritePlan& w, ASTContext& ctx, const FunctionDecl& handler, 
     if (cancel && !def->getReturnType()->isVoidType()) return reject("CANCEL_IF needs void target");
     if ((handled || require) && !def->getReturnType()->isBooleanType())
         return reject("early return needs a bool target");
-    if (!arg && !result && !overwrite && ((handled || cancel || guard || require) ? !handler.getReturnType()->isBooleanType()
+    if (!arg && !result && !cancelAfter && !overwrite && ((handled || cancel || guard || require) ? !handler.getReturnType()->isBooleanType()
                                               : !handler.getReturnType()->isVoidType()))
         return reject("incorrect callback return type");
     std::string call = "::" + id + "(";
@@ -388,6 +390,10 @@ bool bindCallback(RewritePlan& w, ASTContext& ctx, const FunctionDecl& handler, 
     const auto invoke = (gate.empty() ? "" : "if (" + gate + ") ") + call + ");";
     const auto active = gate.empty() ? "" : gate + " && ";
     const auto bypass = gate.empty() ? "" : "!" + gate + " || ";
+    const auto returnIfSet = [&]() {
+        const auto text="{ auto cpp_hooks_result = "+call+"); if (cpp_hooks_result) return *cpp_hooks_result; }";
+        return gate.empty() ? text : "if ("+gate+") "+text;
+    };
     if (overwrite) {
         const auto code="return "+call+");";
         if (gate.empty())
@@ -395,8 +401,7 @@ bool bindCallback(RewritePlan& w, ASTContext& ctx, const FunctionDecl& handler, 
         else
             w.atEntry(body,"if ("+gate+") "+code);
     } else if (result) {
-        auto text="{ auto cpp_hooks_result = "+call+"); if (cpp_hooks_result) return *cpp_hooks_result; }";
-        w.atEntry(body,gate.empty() ? text : "if ("+gate+") "+text);
+        w.atEntry(body,returnIfSet());
     } else if (head || handled || cancel) {
         auto text = handled ? "if (" + active + call + ")) return true;" : invoke;
         if (cancel) text="if ("+active+call+")) return;";
@@ -562,13 +567,16 @@ bool bindCallback(RewritePlan& w, ASTContext& ctx, const FunctionDecl& handler, 
                 return true;
             }
             statementSite=enclosingStatement(ctx,site);
+            if (cancelAfter && (statementSite != site || site->getEndLoc().isMacroID()))
+                return reject("CANCEL_AFTER_CALL needs a standalone call");
             if (receiver && statementSite!=site) return reject("guard needs a standalone call");
         }
         if (!statementSite || statementSite->getBeginLoc().isMacroID())
             return reject("ambiguous statement boundary");
         auto selector=stmt(equalsNode(statementSite));
         if (after) {
-            w.add(id,makeRule(selector,insertAfter(statement(RootID),cat("\n    "+invoke))));
+            const auto text = cancelAfter ? returnIfSet() : invoke;
+            w.add(id,makeRule(selector,insertAfter(statement(RootID),cat("\n    "+text))));
         } else {
             std::string text=invoke+"\n    ";
             if (guard) {
