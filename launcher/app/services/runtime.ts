@@ -592,7 +592,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     try {
       if (packageRequested) return await provideTh128ManagedPackage({generation, epoch: token.id, checkCurrent: checkPackageOwner,
         readData: deps.readData, readResource: deps.readResource, cloudLanguage: th128Languages.get(token)});
-      const result = await deps.readData(generation, {preferBlob: (token.game === 'th14' || token.game === 'th075') && request.preferBlob === true});
+      const result = await deps.readData(generation, {preferBlob: (token.game === 'th14' || token.game === 'th075' || isGameId(token.game) && 'localArchive' in PRODUCT_GAMES[token.game].package) && request.preferBlob === true});
       if (isTh075Resources(generation)) {
         if (request.th075Resources !== 1) throw Error('Update the th075 Runtime to load independent resources');
         const resources = await openTh075ManagedResources(generation,{readData:async()=>result,readResource:deps.readResource,
