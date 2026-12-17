@@ -255,6 +255,33 @@ std::optional<int> discount(store::Bill& self) {
     run(*listing)
     run(*weaving, fail="needs std::optional of the original return type")
 
+    # A price adjustment must affect just one of two identical callees.
+    # Keep the original cancellation case and its rejection checks above.
+    source.write_text(original.split("int main()")[0] + """int main() {
+    store::Bill bill;
+    if (bill.finish() != 9 || bill.total != 8) return 1;
+    store::enabled = true;
+    return bill.finish() != 22 || bill.total != 21;
+}
+""")
+    modifier = """#include "hooks.hpp"
+#include "checkout.hpp"
+namespace shop {
+MOD_HOOK(store::Bill::finish, MODIFY_ARG, &store::Bill::add, 0, 1, 2)
+int double_price(int price) { return price * 2; }
+}
+"""
+    plugin.write_text(modifier)
+    run(*listing)
+    run(*weaving)
+    execute("price", bound, plugin)
+    for selector, error in [("0, 2, 2", "invalid call index or count"),
+                            ("0, 0, 1", "duplicate matching call"),
+                            ("0, 0, 3", "missing matching call")]:
+        plugin.write_text(modifier.replace("0, 1, 2", selector))
+        run(*listing)
+        run(*weaving, fail=error)
+
 
 check_checkout()
 check_field_updates()

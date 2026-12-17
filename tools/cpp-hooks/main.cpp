@@ -365,10 +365,11 @@ bool bindCallback(RewritePlan& w, ASTContext& ctx, const FunctionDecl& handler, 
         if (!slice.init(ctx,*def,args+arity)) return reject("invalid slice");
     }
     bool after = cancelAfter || nested || element || point == "AFTER_CALL" || point == "AFTER_STORE";
-    bool indexed = (cancelAfter || point == "BEFORE_CALL" || point == "AFTER_CALL") && arity==5;
+    const bool indexedArg = arg && arity == 6;
+    const bool indexed = indexedArg || ((cancelAfter || point == "BEFORE_CALL" || point == "AFTER_CALL") && arity == 5);
     if (!(multi || head || result || overwrite || cancel || handled || tail || fallthrough || atCase || field || guard || require || store || arg || after || point == "BEFORE_CALL"))
         return reject("unknown injection point");
-    if (arity != (head || result || overwrite || cancel || handled || tail || fallthrough ? 2u : indexed ? 5u : (arg || receiver || element || nested) ? 4u : 3u))
+    if (arity != (head || result || overwrite || cancel || handled || tail || fallthrough ? 2u : indexedArg ? 6u : indexed ? 5u : (arg || receiver || element || nested) ? 4u : 3u))
         return reject("incorrect selector arity");
     if (cancel && !def->getReturnType()->isVoidType()) return reject("CANCEL_IF needs void target");
     if ((handled || require) && !def->getReturnType()->isBooleanType())
@@ -496,7 +497,8 @@ bool bindCallback(RewritePlan& w, ASTContext& ctx, const FunctionDecl& handler, 
                     auto* n=dyn_cast<IntegerLiteral>(args[i]->IgnoreUnlessSpelledInSource());
                     return n && n->getValue().getActiveBits()<=31 ? n->getValue().getZExtValue() : ~0u;
                 };
-                index=number(3); expected=number(4);
+                index = number(arity - 2);
+                expected = number(arity - 1);
                 if (expected==~0u || index>=expected) return reject("invalid call index or count");
             }
             auto* recv=receiver ? dyn_cast_or_null<FieldDecl>(referenceTarget(args[3])) : nullptr;
