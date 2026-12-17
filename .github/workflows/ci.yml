@@ -252,6 +252,7 @@ jobs:
     - run: npm test
     - run: npm run build
     - run: npm run package -- artifacts/package
+    - run: python3 -m unittest discover -s deploy/turn-monitor -p 'test_*.py'
     - run: npm --prefix artifacts/package ci --omit=dev --ignore-scripts
     - run: node tests/test-netplay-relay-product-policy.mjs
       env:

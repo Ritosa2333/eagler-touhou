@@ -9,15 +9,24 @@ import time
 
 def health(node, paths):
     fresh = [p for p in paths if p['target'] == node and p.get('ageSeconds', 100000) < 900]
-    # Require corroboration before failing over. One source must have
-    # completed its normal consecutive-failure threshold.
+    # A working control path distinguishes one bad destination from a probe
+    # source that is losing traffic to every destination.
     bad_sources = {p['source'] for p in fresh if p.get('status') in ('observing', 'degraded')}
+    confirmed_good = any(p.get('status') == 'healthy' and p.get('complete')
+                         and p.get('lossPercent', 100) <= 1 and p.get('sendDropped') == 0
+                         and p.get('goodRounds', 0) >= 3 for p in fresh)
+    isolated_failure = any(
+        p.get('complete') and (p.get('lossPercent', 0) >= 5 or p.get('status') == 'degraded')
+        and any(control['source'] == p['source'] and control['target'] != node
+                and control.get('ageSeconds', 100000) < 900 and control.get('complete')
+                and control.get('status') == 'healthy' and control.get('lossPercent', 100) <= 1
+                and control.get('sendDropped') == 0 for control in paths)
+        for p in fresh if p['source'] in bad_sources)
+    if isolated_failure and not confirmed_good:
+        return 'degraded'
     if len(bad_sources) >= 2 and any(p.get('status') == 'degraded' for p in fresh):
         return 'degraded'
-    good = any(p.get('status') == 'healthy' and p.get('complete')
-               and p.get('lossPercent', 100) <= 1 and p.get('sendDropped') == 0
-               and p.get('goodRounds', 0) >= 3 for p in fresh)
-    if good and not bad_sources:
+    if confirmed_good and not bad_sources:
         return 'healthy'
     return 'unknown'
 

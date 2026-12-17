@@ -20,7 +20,7 @@ def export(config_path):
         backups = [
             {'urls': nodes[node]['urls'], 'sharedSecret': nodes[node]['secret']}
             for node in config['priority']
-            if node != selected and state['health'].get(node) not in ('degraded', 'saturated')
+            if node != selected and state['health'].get(node) == 'healthy'
         ]
         return dict(schema='eagler/turn-selection/1', selected=selected,
                     evaluatedAt=state['evaluatedAt'], switchedAt=state['switchedAt'],
