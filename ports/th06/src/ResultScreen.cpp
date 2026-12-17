@@ -921,7 +921,7 @@ i32 ResultScreen::HandleResultKeyboard()
         {
             sprite->pendingInterrupt = 2;
         }
-        std::strcpy(this->replayName, this->hscr.name);
+        std::memcpy(this->replayName, this->hscr.name, sizeof(this->replayName));
     }
     return 0;
 }
@@ -1229,7 +1229,9 @@ i32 ResultScreen::HandleReplaySaveKeyboard()
             else
             {
                 std::sprintf(replayPath, "./replay/th6_%.2d.rpy", this->replayNumber + 1);
-                ReplayManager::SaveReplay(replayPath, this->replayName);
+                char name[sizeof(this->replayName) + 1]{};
+                std::memcpy(name, this->replayName, sizeof(this->replayName));
+                ReplayManager::SaveReplay(replayPath, name);
                 this->frameTimer = 0;
                 this->resultScreenState = RESULT_SCREEN_STATE_EXITING;
                 sprite = &this->unk_40[0];
@@ -2316,7 +2318,7 @@ ChainCallbackResult ResultScreen::OnDraw(ResultScreen *resultScreen)
             }
             if (resultScreen->resultScreenState == RESULT_SCREEN_STATE_WRITING_REPLAY_NAME)
             {
-                g_AsciiManager.AddFormatText(&spritePos, "No.%.2d %8s %8s %7s %9d", row + 1, &resultScreen->replayName,
+                g_AsciiManager.AddFormatText(&spritePos, "No.%.2d %8.8s %8s %7s %9d", row + 1, resultScreen->replayName,
                                              resultScreen->defaultReplay.date,
                                              g_ShortCharacterList2[g_GameManager.CharacterShotType()],
                                              resultScreen->defaultReplay.score);

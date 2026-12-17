@@ -111,3 +111,24 @@ test('gesture hosts dispatch a contact only once and retain SDL window cancellat
   assert.match(poll,/CancelsPointerInput\(event\)\)cancel_touch\(\)/);
   assert.match(purple('portable/th15/overlay.cpp'),/Sdl::pointer_event\(event, Sdl::FingerSource::Gestures\);\s*#else\s*Sdl::pointer_event\(event\);/);
 });
+
+test('TH08 filters only a new offline sample between pause handling and recording',()=>{
+  const source=purple('thprac_th08.cpp');
+  const hook=source.split('void th08_unpause_prevent_desync(')[1].split('MOD_HOOK(')[0];
+  assert.match(source,/MOD_HOOK\(th08::GameplayScene::update_ascii, BEFORE_CALL, &th08::GameplayScene::synchronize\)/);
+  assert.match(source,/bool mutableGame\(\) \{ return playing\(\) && !replay && !online\(\);/);
+  for(const condition of ['!mutableGame()', 'self.playing_replay', 'menu.replay()', '!self.paused',
+                         'menu.pause_state', 'menu.supervisor_state != 2', '!self.dialogue.present()'])
+    assert.ok(hook.includes(condition),condition);
+  assert.match(hook,/if \(self.recording_game\) \{\s*self.recording.input.physical &= ~th08::Shoot;\s*\} else \{/);
+  assert.doesNotMatch(hook,/recording\.input\.(current|previous)/);
+  for(const title of ['th08','th08-mp']){
+    const root='ports/'+title+'/web/cpp/game/';
+    const scene=read(root+'GameplayScene.cpp');
+    assert.match(scene,/GameplayScene::update_ascii\(\)\{[^]*?menus\.update_pause\(\);[^]*?synchronize\(\);/);
+    assert.match(scene,/bind\(ascii_calc,1,false/);
+    assert.match(scene,/bind\(record_calc,17,false/);
+    assert.match(read(root+'Dialogue.hpp'),/state\.message>=0\|\|state\.message==-2/);
+    assert.match(read(root+'ReplayStream.cpp'),/state\.current=state\.physical/);
+  }
+});

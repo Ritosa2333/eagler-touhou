@@ -8,6 +8,78 @@
 #include <filesystem>
 
 namespace {
+static void test_auto_name()
+{
+    using namespace THPrac;
+    using namespace THPrac::TH06;
+    auto& options = g_adv_igi_options;
+    const auto saved = options;
+    ResultScreen screen;
+    std::memcpy(screen.hscr.name, "        ", 9);
+    std::strcpy(options.th06_autoname_name, "a~bcdefgh");
+    options.th06_autoname = false;
+    th06_autoName_score(screen);
+    assert(screen.cursor == 1 && screen.hscr.name[0] == ' ');
+    options.th06_autoname = true;
+    th06_autoName_score(screen);
+    assert(screen.cursor == 7 && !std::memcmp(screen.hscr.name, "a\xA5" "bcdefg", 9));
+    screen.cursor = 0;
+    screen.resultScreenState = RESULT_SCREEN_STATE_OVERWRITE_REPLAY_FILE;
+    screen.frameTimer = 0;
+    th06_autoName_rep(screen);
+    assert(screen.replayName[0] == 0 && screen.cursor == 0);
+    screen.resultScreenState = RESULT_SCREEN_STATE_WRITING_REPLAY_NAME;
+    std::strcpy(options.th06_autoname_name, "A~");
+    th06_autoName_rep(screen);
+    assert(screen.cursor == 1 && !std::memcmp(screen.replayName, "A\xA5      ", 8));
+    std::memcpy(screen.replayName, "manual  ", 8);
+    screen.frameTimer = 32;
+    th06_autoName_rep(screen);
+    assert(screen.cursor == 1);
+    screen.frameTimer = 0;
+    th06_autoName_rep(screen);
+    assert(screen.cursor == 5 && !std::memcmp(screen.replayName, "manual  ", 8));
+    options.th06_autoname_name[0] = 0;
+    std::memset(screen.replayName, ' ', 8);
+    th06_autoName_rep(screen);
+    assert(screen.cursor == 5 && !std::memcmp(screen.replayName, "        ", 8));
+    options = saved;
+}
+
+static void test_replay_padding()
+{
+    using namespace THPrac;
+    // A plain USER block may have an odd length. Only PRAC pads its string.
+    std::vector<uint8_t> chain(0x24 + 13);
+    std::memcpy(chain.data(), "t15r", 4);
+    chain[12] = 0x24;
+    std::memcpy(chain.data() + 0x24, "USER", 4);
+    chain[0x28] = 13;
+    for (size_t length = 1; length <= 4; ++length) {
+        auto bytes = chain;
+        const std::string text(length, 'x');
+        std::string result;
+        assert(ReplaySaveParam(bytes, text));
+        assert(ReplayLoadParam(bytes, result) && result == text);
+        bytes.back() = '!';
+        assert(!ReplayLoadParam(bytes, result) && result == text);
+    }
+    // The legacy checksum must be valid so this rejection tests the padding.
+    std::vector<uint8_t> legacy(256);
+    std::memcpy(legacy.data(), "T6RP", 4);
+    assert(ReplaySaveParam(legacy, "{}"));
+    legacy[259] = '!';
+    uint32_t checksum = 0x3f000318 + legacy[14];
+    uint8_t key = legacy[14];
+    for (size_t i = 15; i < legacy.size(); ++i) {
+        checksum += uint8_t(legacy[i] - key);
+        key += 7;
+    }
+    std::memcpy(legacy.data() + 8, &checksum, 4);
+    std::string result = "previous";
+    assert(!ReplayLoadParam(legacy, result) && result == "previous");
+}
+
 static void test_random() {
     using namespace THPrac::TH06;
     thPracParam.Reset();
@@ -156,6 +228,8 @@ static void test_save()
 int main()
 {
     assert(SDL_Init(0));
+    test_auto_name();
+    test_replay_padding();
     test_save();
     test_wall();
     test_random();
@@ -178,6 +252,7 @@ int main()
     auto foreign = header;
     assert(ReplaySaveParam(foreign, R"({"version":"2.3.0.3","game":"th07","mode":1,"stage":5})"));
     assert(!load(foreign));
+    assert(restored.mode == 1 && restored.stage == 6 && restored.life == 8 && restored.rank == 0);
     for (int stage = 0; stage < int(std::size(THGuiPrac::mChapterSetup)); ++stage) {
         auto& counts = THGuiPrac::mChapterSetup[stage];
         for (int i = 0; i <= counts[0] + counts[1]; ++i) {
@@ -199,6 +274,7 @@ int main()
                 file = header;
                 assert(ReplaySaveParam(file, preset.GetJson()));
                 assert(!load(file));
+                assert(restored.stage == stage && restored.section == 10000 + 100 * (stage + 1) + i && restored.life == 5);
             }
         }
     }
