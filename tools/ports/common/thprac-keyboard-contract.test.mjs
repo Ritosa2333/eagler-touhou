@@ -132,3 +132,36 @@ test('TH08 filters only a new offline sample between pause handling and recordin
     assert.match(read(root+'ReplayStream.cpp'),/state\.current=state\.physical/);
   }
 });
+
+test('TH12 and TH128 keep the first demo available after a long practice session',async()=>{
+  const {TitleScenes}=await import('../../../ports/th12/src/title-scenes.mjs');
+  const {OriginalTitleDemoClock}=await import('../../../ports/th128/site/runtime/original-title-scenes.mjs');
+  const title=new TitleScenes({practiceEnabled:true});
+  const source=read('ports/th128/site/play.mjs');
+  const begin=source.indexOf('const canDemo=');
+  const end=source.indexOf('\n}',begin);
+  assert.ok(begin>=0&&end>begin);
+  // Run the actual title dispatch with a ready, visible, advancing title.
+  // Use the original clock and collect requests instead of opening files.
+  const {runInNewContext}=await import('node:vm');
+  const module={_th128_frame:()=>1};
+  const state={module,active:true,pressed:new Set(),thpracUIEnabled:true};
+  const demos=[];
+  const tick=runInNewContext('(async()=>{'+source.slice(begin,end)+'\n})',{
+    state,owner:{module,prepared:true},frame:0,snapshot:{page:0,ready:1,transitioning:0},
+    menu:{},document:{hidden:false},practiceMenu:null,thpracToolsPanel:null,
+    isImportedResourceMode:()=>true,titleDemoClock:new OriginalTitleDemoClock(),
+    startTitleDemo:demo=>demos.push(demo.name),
+  });
+  const advance=async count=>{for(let i=0;i<count;i++){title.tick(0);await tick();}};
+  await advance(1801);
+  assert.equal(title.state.scene,'title');
+  assert.equal(demos.length,0);
+  state.thpracUIEnabled=title.practiceEnabled=false;
+  await advance(1799);
+  assert.equal(title.state.scene,'title');
+  assert.equal(demos.length,0);
+  await advance(1);
+  assert.equal(title.state.scene,'demo');
+  assert.deepEqual(demos,['demo0.rpy']);
+});

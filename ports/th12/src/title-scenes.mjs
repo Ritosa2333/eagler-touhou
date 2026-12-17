@@ -226,7 +226,7 @@ export class TitleScenes {
     // to Player16 / MSG25; they must never confirm or cancel a title menu here.
     if(s.scene==='playing'||s.scene==='ending')return this.state;
     if(s.scene==='title') {
-      this.idleFrames=(held&0xffff)?0:this.idleFrames+1;
+      this.idleFrames=this.practiceEnabled||(held&0xffff)?0:this.idleFrames+1;
       if(this.idleFrames>=1800){const id=DEMOS[this.demoIndex];this.demoIndex=(this.demoIndex+1)%DEMOS.length;this.enter('demo',0,{id,readyAt:0});this.emit('demo',{id});return this.state;}
     }
     if(!this.ready())return this.state;

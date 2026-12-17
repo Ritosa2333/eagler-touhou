@@ -2970,7 +2970,7 @@ async function advanceSerial(){
   const owner=originalMainController(),frame=owner.module._th128_frame();
   const snapshot=await owner.step();
   syncNativeMenuState();
-  const canDemo=!!snapshot&&!owner.disposed&&snapshot.page===0&&snapshot.ready===1&&snapshot.transitioning===0
+  const canDemo=!state.thpracUIEnabled&&!!snapshot&&!owner.disposed&&snapshot.page===0&&snapshot.ready===1&&snapshot.transitioning===0
     &&!snapshot.mainAction&&owner.prepared&&state.active&&!state.paused&&!state.worldMode&&!state.launcherExited
     &&!state.mainQuit&&!menu.launching&&!document.hidden&&!practiceMenu?.isOpen&&!thpracToolsPanel?.isOpen
     &&state.module===owner.module&&isImportedResourceMode()&&!state.titleDemoUnavailable;

@@ -55,6 +55,18 @@ test('Demo uses original reverse file order at1800 idle frames and Z/X/Esc/Enter
   frames(model,1800);assert.deepEqual(actions(model,'demo'),[{type:'demo',id:'demo0.rpy'}]);
 });
 
+test('practice blocks idle requests without consuming a demo slot',()=>{
+  const model=active({practiceEnabled:true});
+  frames(model,3601);
+  assert.equal(model.state.scene,'title');
+  assert.deepEqual(actions(model,'demo'),[]);
+  model.practiceEnabled=false;
+  frames(model,1799);
+  assert.deepEqual(actions(model,'demo'),[]);
+  model.tick(0);
+  assert.deepEqual(actions(model,'demo'),[{type:'demo',id:'demo2.rpy'}]);
+});
+
 test('idle title activity resets demo clock and Esc selects Quit before leaving',()=>{
   const model=active();frames(model,1500);model.tick(16);assert.equal(model.idleFrames,0);frames(model,1700);assert.equal(model.state.scene,'title');
   press(model,256);assert.equal(model.state.selection,7);press(model,256);frames(model,20);assert.equal(model.state.scene,'quit');
