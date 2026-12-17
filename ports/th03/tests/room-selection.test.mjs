@@ -97,3 +97,37 @@ test('spectator sees the chosen Random color even when a mirror switches the P2 
   assert(mirror);
  }
 });
+
+test('Random and the intro survive a relay restricted to the original 13 bits',()=>{
+ for(const [a,b] of [[1,1],[1,0],[0,1]])for(const key of [16,512]){
+  const host=player(0),viewer=player(30);
+  const send=(intro=0)=>{
+   const state=host.selection.spectatorSnapshot()|intro;
+   const packet=pc98SelectionPacket(state);
+   assert(packet[7]<=0x1f);
+   const received=readPc98Selection(packet.subarray(1));
+   assert.equal(received,state);
+   viewer.selection.preview(received);
+   return received;
+  };
+  host.step();host.step(a,b);send();
+  assert.deepEqual(viewer.native.map(s=>s[4]),[!!a,!!b]);
+  host.step(key);send();
+  assert.equal(viewer.selection.seats[0].pure,!!a&&key===16);
+  host.step(0,key);const hidden=send();
+  assert.equal(viewer.selection.seats[1].pure,!!b&&key===16);
+  for(let i=0;i<60;i++)viewer.selection.preview(hidden,true);
+  assert.deepEqual(viewer.native.map(s=>s[4]),[!!a,!!b],'delayed roll never shows a placeholder');
+  for(let i=0;i<24;i++)host.step();
+  const roll=send();
+  for(let i=0;i<14;i++)viewer.selection.preview(roll,true);
+  assert.deepEqual(viewer.native.map(s=>s.slice(1,5)),host.native.map(s=>s.slice(1,5)));
+  const intro=send(PC98_SELECTION_INTRO);
+  const late=player(0);
+  late.selection.preview(intro);
+  for(const client of [viewer,late]){
+   assert(client.native.every(s=>s[7]));
+   assert.deepEqual(client.native.map(s=>s.slice(1,5)),host.native.map(s=>s.slice(1,5)));
+  }
+ }
+});

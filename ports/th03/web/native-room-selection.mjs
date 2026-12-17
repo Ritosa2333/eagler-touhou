@@ -60,25 +60,47 @@ export function createRoomSelection(engine,seed,gaps){
    }else elapsed++;
    this.present(elapsed>=(random?REVEAL+HOLD:1));
   },
-  // The spectator receives the actual roll, never a locally generated one.
-  // For Random the palette bit on the wire identifies the pressed button.
-  // Mirror matches resolve the actual palette independently on both ends.
+  // Older relays accept only the original 13 bits. An unlocked cursor
+  // never uses the alternate palette, so reserve that combination for
+  // Random: 0 hovering, 1 locked with Z, 2 locked with X.
+  spectatorSnapshot(){
+   if(elapsed>=SQUEEZE)return this.snapshot(true)&0xfff;
+   return seats.reduce((bits,s,i)=>{
+    if(s.row===RANDOM){
+     const mark=s.locked?(s.pure?2:1):0;
+     return bits|(1024<<i)|(mark<<(4*i));
+    }
+    return bits|(s.row<<(4*i))|(s.locked<<(8+i))|(s.alternate<<(10+i));
+   },0);
+  },
+  // Also accept the extended snapshots sent by previous TH03 builds.
   snapshot(native=false){
    return seats.reduce((bits,s,i)=>bits | ((s.result??Math.max(0,s.row))<<(4*i)) |
     (s.locked<<(8+i)) | ((!native&&s.row===RANDOM?s.pure:s.alternate)<<(10+i)) | ((s.row===RANDOM)<<(13+i)),0);
   },
   preview(bits,advance=false){
-   const locked=(bits&0x300)===0x300;
-   elapsed=locked?(advance?elapsed+1:0):-1;
-   seats.forEach((s,i)=>{
-    const id=(bits>>(4*i))&15;
-    s.row=bits&(8192<<i)?RANDOM:id;
-    s.locked=!!(bits&(256<<i));
-    s.alternate=!!(bits&(1024<<i));
-    s.pure=s.row===RANDOM&&s.alternate;
-    s.result=locked?id:undefined;
-   });
-   if(locked)resolvePalettes();
+   const resolved=(bits&0x300)===0x300;
+   if(!advance){
+    const reveal=resolved&&seats.some(s=>s.mark);
+    seats.forEach((s,i)=>{
+     const id=(bits>>(4*i))&15;
+     const locked=!!(bits&(256<<i)),alternate=!!(bits&(1024<<i));
+     const mark=!locked&&alternate&&id<=2;
+     const extended=!!(bits&(8192<<i));
+     const rolling=resolved&&s.mark;
+     s.row=mark||extended||rolling?RANDOM:id;
+     s.locked=mark?id!==0:locked;
+     s.alternate=mark?id===2:alternate;
+     s.pure=rolling?s.pure:s.row===RANDOM&&s.alternate;
+     s.mark=mark;
+     s.result=resolved?id:undefined;
+    });
+    if(resolved)resolvePalettes();
+    elapsed=reveal?SQUEEZE:seats.every(s=>s.locked)?0:-1;
+   }else if(elapsed>=0){
+    // A late result must not reveal a placeholder portrait.
+    elapsed=resolved?elapsed+1:Math.min(SQUEEZE-1,elapsed+1);
+   }
    if(bits&4096)elapsed=REVEAL+HOLD;
    this.present(!!(bits&4096));
   },

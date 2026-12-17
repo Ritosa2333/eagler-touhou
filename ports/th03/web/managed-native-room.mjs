@@ -229,6 +229,8 @@ async function startSpectator(options,music){bgm=roomMusic(options.musicSource,m
   const state=shownSelection();
   if(viewer.paused){paintedSelection=undefined;previewClock=undefined;return false;}
   if(state===undefined){previewClock?.(performance.now());return paintedSelection!==undefined;}
+  // Prepare the next match during selection, including rematches.
+  if(!preload)preload=preloadMatch();
   if(!selectionEngine){
    selectionLoading??=prepareEngine(loadSignal).then(target=>{
     loadSignal.throwIfAborted();selectionEngine=target;bootSelection(target);
@@ -283,8 +285,12 @@ async function startSpectator(options,music){bgm=roomMusic(options.musicSource,m
    },stop(){native._th03_classic_destroy();if(engine===native){spectatorPaint?.();spectatorPause=undefined;engine=undefined;}}};
   },onHeader(header){run='pc98_03_'+header.match;revision=0;},onError:report});
  waitForMatch();
- let preload=prepareEngine(loadSignal);
- void preload.catch(error=>{if(!loadSignal.aborted)report(error);});
+ function preloadMatch(){
+  const ready=prepareEngine(loadSignal);
+  void ready.catch(error=>{if(!loadSignal.aborted)report(error);});
+  return ready;
+ }
+ let preload=preloadMatch();
  // Spectators interact with Launcher controls, not the gameplay input bridge.
  // Start with the join gesture's activation, and retry directly in a trusted
  // event on either document if the browser requires a fresh interaction.
