@@ -18,8 +18,46 @@ struct PracticeBuffers {
 
 static u32 site_crc(const u8* data,size_t size){u32 crc=~0u;for(size_t i=0;i<size;++i){crc^=data[i];for(int bit=0;bit<8;++bit)crc=(crc>>1)^(0xedb88320u&u32(-i32(crc&1)));}return ~crc;}
 
+static void practice_title_rows(){
+    AnmManager animations;
+    AnmResource title,variant,ascii;
+    auto scores=std::make_unique<ScoreFile>();
+    TitleMenu menu(animations,title,variant,ascii,*scores);
+    AsciiText text(ascii);
+    menu.screen=TitleScreen::Practice;
+    menu.substate=3;
+    Sdl::enabled=true;
+    menu.queue_ascii(text);
+    assert(text.requests.size()==6); // no GUI context yet
+    g_gameGuiContext=ImGui::CreateContext();
+    for(int character : {0,1}){
+        menu.selection.character=character;
+        menu.substate=0;
+        assert(!th11_disable_bg_1(menu,104));
+        assert(!th11_disable_bg_1(menu,106-character));
+        assert(th11_disable_bg_1(menu,105+character)==0u);
+        menu.substate=2;
+        menu.timer.current=10;
+        text.clear();
+        Sdl::enabled=false;
+        menu.queue_ascii(text);
+        assert(text.requests.size()==6);
+        text.clear();
+        Sdl::enabled=true;
+        menu.queue_ascii(text);
+        assert(text.requests.empty());
+    }
+    menu.screen=TitleScreen::Replays;
+    menu.queue_ascii(text);
+    assert(text.requests.size()==25);
+    Sdl::enabled=false;
+    ImGui::DestroyContext(g_gameGuiContext);
+    g_gameGuiContext=nullptr;
+}
+
 int main(int argc,char** argv){
     assert(argc==2);
+    practice_title_rows();
     std::ifstream input(argv[1],std::ios::binary);
     std::vector<u8> bytes((std::istreambuf_iterator<char>(input)),{});
     Archive archive;assert(archive.open(bytes.data(),u32(bytes.size())));
