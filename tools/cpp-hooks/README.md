@@ -59,6 +59,7 @@ Windows 将工具名改为 cpp-hooks.exe。仅对索引中命中的宿主文件�
 | BEFORE_CALL / AFTER_CALL | 调用语句前后，按源码位置从 0 编号，可指定序号和预期总数 |
 | BEFORE_STORE / AFTER_STORE / BEFORE_FIELD | 字段写入语句前后或读取字段的条件前 |
 | GUARD_STORE / GUARD_FIELD / GUARD_CALL / GUARD_RECEIVER | 用布尔回调限制语句或指定接收者的调用 |
+| GUARD_OUTER_FIELD, &类型::字段 | 只在函数体的直接子语句中定位唯一读取该字段的 if，保留其内部条件。拒绝零处、多处或带 else 的目标。|
 | GUARD_DECREMENT, &类型::字段 | 仅限制独立的内置前置或后置自减语句，跳过嵌在表达式内的自减 |
 | AFTER_MEMBER_STORE, &外层类型::成员, &内层类型::字段 | 仅在指定成员的内层字段被独立赋值后调用。要求唯一匹配 |
 | AFTER_ELEMENT_STORE, &类型::数组字段, 下标 | 在固定长度数组字段的独立赋值后执行，下标须为范围内的整数字面量，且恰有一处匹配 |

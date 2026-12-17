@@ -349,11 +349,13 @@ bool bindCallback(RewritePlan& w, ASTContext& ctx, const FunctionDecl& handler, 
     }
     bool fallthrough = point == "FALLTHROUGH";
     bool head = point == "HEAD", tail = point == "TAIL", handled = point == "HANDLED_IF";
-    bool atCase = point == "CASE" || point == "AFTER_CASE", field = point == "GUARD_FIELD" || point == "BEFORE_FIELD";
+    bool atCase = point == "CASE" || point == "AFTER_CASE";
+    bool outerField = point == "GUARD_OUTER_FIELD";
+    bool field = outerField || point == "GUARD_FIELD" || point == "BEFORE_FIELD";
     bool nested = point == "AFTER_MEMBER_STORE";
     bool decrement = point == "GUARD_DECREMENT", element = point == "AFTER_ELEMENT_STORE";
     bool guardStore = point == "GUARD_STORE" || decrement, receiver = point == "GUARD_RECEIVER";
-    bool guard = guardStore || receiver || point == "GUARD_FIELD" || point == "GUARD_CALL";
+    bool guard = guardStore || receiver || outerField || point == "GUARD_FIELD" || point == "GUARD_CALL";
     bool require = point == "REQUIRE_BEFORE_CALL";
     bool store = nested || element || guardStore || point == "BEFORE_STORE" || point == "AFTER_STORE", arg = point == "MODIFY_ARG";
     bool multi=point=="MODIFY_ARGS";
@@ -446,7 +448,10 @@ bool bindCallback(RewritePlan& w, ASTContext& ctx, const FunctionDecl& handler, 
             if (!f) return reject("expected a field");
             auto use = memberExpr(member(fieldDecl(equalsNode(f))));
             if (field) {
-                auto hits = match(findAll(ifStmt(hasCondition(expr(hasDescendant(use)))).bind("if")), *body,ctx);
+                auto branch=ifStmt(hasCondition(expr(hasDescendant(use))));
+                if (outerField)
+                    branch=ifStmt(branch,hasParent(compoundStmt(equalsNode(body))));
+                auto hits = match(findAll(branch.bind("if")), *body,ctx);
                 if (hits.size()!=1) return reject("expected one conditional reading that field");
                 statementSite=hits[0].getNodeAs<IfStmt>("if");
             } else {

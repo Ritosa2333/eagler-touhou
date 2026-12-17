@@ -13,6 +13,15 @@ namespace THPrac::TH07 { u16 th07_keys(u16); }
 void inputCases()
 {
     using namespace THPrac;
+    int messages = 0;
+    SilenceMidiChannels([&](int status, int controller, int data) {
+        assert(status == (0xb0 | (messages / 2)));
+        assert(controller == (messages % 2 ? 0x79 : 0x7b));
+        assert(data == 0);
+        ++messages;
+    });
+    assert(messages == 32);
+
     // The static binder places the feature gate outside the callback.
     auto filter = [](u16 buttons, bool enabled, bool replay) {
         Sdl::enabled = enabled;

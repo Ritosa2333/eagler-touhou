@@ -323,6 +323,58 @@ const char* first_label(const char* text) { return text[0] == '1' ? "3" : text; 
     run(*listing)
     run(*weaving, fail="argument transform must preserve type")
 
+    # Only the outer test gates the shipment. The nested stock check
+    # remains part of the original operation.
+    header.write_text("""#pragma once
+namespace store {
+inline bool enabled = false;
+struct Bill {
+    int units = 0, visits = 0;
+    bool hold = false;
+    void ship();
+};
+}
+""")
+    shipment = """#include "checkout.hpp"
+void store::Bill::ship() {
+    ++visits;
+    if (units > 0) {
+        --units;
+        if (units > 3) --units;
+    }
+}
+int main() {
+    store::Bill bill;
+    bill.units = 8;
+    bill.hold = true;
+    bill.ship();
+    if (bill.units != 6 || bill.visits != 1) return 1;
+    store::enabled = true;
+    bill.ship();
+    if (bill.units != 6 || bill.visits != 2) return 2;
+    bill.hold = false;
+    bill.ship();
+    return bill.units != 4 || bill.visits != 3;
+}
+"""
+    source.write_text(shipment)
+    plugin.write_text("""#include "hooks.hpp"
+#include "checkout.hpp"
+namespace shop {
+MOD_HOOK(store::Bill::ship, GUARD_OUTER_FIELD, &store::Bill::units)
+bool release(store::Bill& self) { return !self.hold; }
+}
+""")
+    run(*listing)
+    run(*weaving)
+    execute("shipment", bound, plugin)
+    for condition in ("if (visits > 0)", "if (units > 0) ++visits; if (units > 0)"):
+        source.write_text(shipment.replace("if (units > 0)", condition))
+        run(*weaving, fail="expected one conditional reading that field")
+    source.write_text(shipment.replace("if (units > 3) --units;\n    }",
+                                       "if (units > 3) --units;\n    } else ++visits;"))
+    run(*weaving, fail="guard needs a standalone if without else")
+
 
 check_checkout()
 check_field_updates()
