@@ -30,7 +30,16 @@ static void spellStart(int id,int duration,int textKey){spellDiscard();spellId=i
 }
 // Spell callback 00418920, priority31 (after Items29, before Front33).
 // Decay is per callback after CTimer300, including callbacks at DT=0.
-static void spellTick();
+static void spellTick(){if(!spellActive())return;
+ if(spellClock.current>299&&!(spellFlags&8))spellBonus=((spellBonus-(spellInitialBonus-spellInitialBonus/3)/(spellDuration-300))/10)*10;
+ spellClock.step();
+ if(spellClock.current>119){bool invert=spellFlags&0x100,near=spellFlags&4;
+  if(!near&&(!invert?status.py<96:status.py>352)){for(int k=0;k<3;k++)signal(spellRoots[k],3);spellFlags|=4;}
+  else if(near&&(!invert?status.py>128:status.py<320)){for(int k=0;k<3;k++)signal(spellRoots[k],2);spellFlags&=~4;}
+ }
+ if(primaryEnemy>=0&&enemies[primaryEnemy].alive){auto&e=enemies[primaryEnemy];spellX+=(e.x+e.rx-spellX)*.05000000074505806f;spellY+=(e.y+e.ry-spellY)*.05000000074505806f;}
+ if(spellRoots[3]>=0){vms[spellRoots[3]].offsetX=320+spellX;vms[spellRoots[3]].offsetY=16+spellY;}
+}
 // 0041e060 detaches the spell circle VM through its normal delete flag.
 static void spellHideCircle(){kill(spellRoots[3]);spellRoots[3]=-1;}
 

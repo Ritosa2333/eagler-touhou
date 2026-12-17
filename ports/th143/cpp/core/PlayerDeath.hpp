@@ -6,7 +6,12 @@ static void resetPlayerBody(){
  // Reinitialize original script0 and execute its full birth tick.
  kill(player);player=create(13,0,320+status.px,16+status.py,3);
 }
-static void playerDie();
+static void playerDie(){
+ if(status.phase==2)return;
+ if(!(skillPlayerFlags&4))soundRequest(2);
+ create(10,20,320+status.px,16+status.py);
+ status.phase=2;resetDeathClock();playerDeathInvulnerability.set(6);resetPlayerBody();
+}
 static bool playerDeathBeginTick(){
  // Native dispatch tests state before damage areas, body ANM and clock tail.
  if(deadStage==0&&deadGameClock.current>11){

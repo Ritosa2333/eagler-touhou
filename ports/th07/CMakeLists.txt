@@ -390,12 +390,17 @@ if(TH_ENABLE_THPRAC)
     include("${EAGLER_COMMON_ROOT}/third_party/thprac/thprac/src/thprac/portable/thprac.cmake")
     eagler_practice(${TH_EXEC_NAME} ${TH_EXEC_NAME} th07)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
-        set(PURPLE_SOURCE "${EAGLER_COMMON_ROOT}/third_party/thprac/thprac/src/thprac")
+        # Use the same bound units as the game. The regression entry point
+        # includes the plugin to inspect the original private section switch.
+        get_target_property(practice_sources ${TH_EXEC_NAME} SOURCES)
+        get_target_property(practice_libs ${TH_EXEC_NAME} LINK_LIBRARIES)
+        list(FILTER practice_sources EXCLUDE REGEX "(^|/)(main|thprac_th07)[.]cpp$")
         add_executable(th07-practice-replay EXCLUDE_FROM_ALL
             tests/th07-purple-ecl.cpp
-            "${PURPLE_SOURCE}/thprac_games.cpp"
-            "${PURPLE_SOURCE}/thprac_locale_def.cpp"
-            "${PURPLE_SOURCE}/thprac_version.cpp")
+            tests/th07-purple-menu.cpp
+            tests/th07-purple-input.cpp
+            ${practice_sources})
+        target_link_libraries(th07-practice-replay PRIVATE ${practice_libs})
         target_include_directories(th07-practice-replay PRIVATE
             $<TARGET_PROPERTY:${TH_EXEC_NAME},INCLUDE_DIRECTORIES>)
         target_compile_definitions(th07-practice-replay PRIVATE

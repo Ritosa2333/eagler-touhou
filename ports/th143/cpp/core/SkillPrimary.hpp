@@ -22,7 +22,7 @@ static void compactSkills(const VMIndexMap&map){for(int&n:skillRoots)n=remapInde
 static void skillPosition(int n,float x,float y){if(n>=0&&vms[n].alive){vms[n].offsetX=320+x;vms[n].offsetY=16+y;}}
 static void skillKillTree(int root){if(root<0)return;for(int n=root;n<used;n++)if(uiDescendant(n,root))kill(n);}
 static int skillSpawn(int script,float x,float y){return create(13,script,320+x,16+y);}
-static void skillConsume();
+static void skillConsume(){--ui.uses;}
 static void skillBegin(bool consume=true){skillSecondaryOnPrimaryBegin();++runItemUses;if(consume)skillConsume();skillMode=1;skillSetTimer();skillSetElapsed();skillHudSignal(11,6);skillHudSignal(7,6);skillHudSignal(11,59);}
 static void skillFinish(bool resetClock=false){skillMode=0;if(resetClock)skillSetTimer();if(ui.uses>0)skillHudSignal(11,60);}
 static float skillAimX(){return (skillPlayerFlags&0x100)?skillX:status.px;}

@@ -127,7 +127,79 @@ int main() {
         fail="expected in-bounds array index")
 
 
+def check_fragments():
+    header, source, outer, inner, plugin, index, bound = (
+        work / name for name in ("warehouse.hpp", "warehouse.cpp", "aisle.inc", "bin.inc",
+                                 "restock.cpp", "restock.hpp", "warehouse_bound.cpp"))
+    header.write_text("""#pragma once
+namespace storage {
+inline bool enabled = false;
+static void move(bool);
+}
+""")
+    outer.write_text('#pragma once\n#include "bin.inc"\n')
+    inner.write_text("""namespace storage {
+struct Bin { int level = 0; };
+static Bin bin;
+static int units = 4, visits = 0, fees = 0;
+static void move(bool charge) {
+    ++visits;
+    bin.level = 2;
+    --units;
+    if (charge) fees = fees + 1; else fees += 9;
+}
+}
+""")
+    source.write_text("""#include "warehouse.hpp"
+#include "aisle.inc"
+int main() {
+    using namespace storage;
+    move(true);
+    if (bin.level!=2 || visits!=1 || units!=3 || fees!=1) return 1;
+    enabled=true;
+    move(true);
+    if (bin.level!=7 || visits!=1 || units!=3 || fees!=1) return 2;
+    move(false);
+    return fees != 10;
+}
+""")
+    plugin.write_text("""#include "hooks.hpp"
+namespace app {
+MOD_HOOK(storage::move, MODIFY_ASSIGNMENT, "level", 1)
+int level(int value, bool charge) { return charge ? value+5 : value; }
+MOD_HOOK(storage::move, GUARD_WRITE, "visits", "++")
+bool visit() { return false; }
+MOD_HOOK(storage::move, GUARD_WRITE, "units", "--")
+bool sell() { return false; }
+MOD_HOOK(storage::move, GUARD_WRITE, "fees", "=")
+bool charge() { return false; }
+}
+""")
+    pieces = ["--fragment", outer, "--fragment", inner]
+    listing = [*driver, plugin, index, "--host", source, *pieces, *flags]
+    weaving = [*driver, source, bound, "--header", header, "--header", index,
+               "--gate", "::storage::enabled", *pieces, *flags]
+    initial = inner.read_text()
+    run(*listing)
+    run(*weaving)
+    execute("warehouse", bound, plugin)
+    if inner.read_text() != initial:
+        raise RuntimeError("fragment modified")
+    inner.write_text(initial.replace("--units;", "--units; --units;"))
+    run(*weaving, fail="expected one standalone update")
+    inner.write_text("#define SELL --units\n" + initial.replace("--units;", "SELL;"))
+    run(*weaving, fail="macro update")
+    inner.write_text(initial)
+    outer.write_text('#include "bin.inc"\n#include "bin.inc"\n')
+    run(*listing, fail="repeated or cyclic fragment")
+    outer.write_text('#include "aisle.inc"\n')
+    run(*listing, fail="repeated or cyclic fragment")
+    outer.write_text('')
+    run(*listing, fail="missing direct fragment include")
+
+
 check_field_updates()
+check_fragments()
 
 before = fingerprints()
 for name, defines in [("extended", ["-DTRANSFORM"]), ("basic", [])]:

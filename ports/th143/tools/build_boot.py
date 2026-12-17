@@ -85,11 +85,14 @@ target = ['--cxx', str(cxx), '--target=wasm32-unknown-emscripten', '--sysroot=' 
 # Let emcc install the port headers before Clang indexes the host and plugin.
 subprocess.run([str(cxx), '--use-port=sdl3', '-sUSE_FREETYPE=1', '-fsyntax-only', '-x', 'c++', '-'],
                cwd=root, env=env, input=b'', check=True)
+fragments = [arg for name in ('StageRuntime', 'StageSkills', 'SkillPrimary', 'SkillSecondary',
+                              'PlayerDeath', 'StageSpell', 'StageEntities')
+             for arg in ('--fragment', core / (name + '.hpp'))]
 index = build / 'source_hooks.hpp'
 bound = build / sources[0].name
-subprocess.run([*bind, plugin, index, '--host', sources[0], *target], cwd=root, env=env, check=True)
+subprocess.run([*bind, plugin, index, '--host', sources[0], *fragments, *target], cwd=root, env=env, check=True)
 subprocess.run([*bind, sources[0], bound, '--header', core / 'Thprac.hpp', '--header', index,
-                '--gate', '::THPrac::TH143::enabled', *target], cwd=root, env=env, check=True)
+                '--gate', '::THPrac::TH143::enabled', *fragments, *target], cwd=root, env=env, check=True)
 command = [sys.executable, str(compiler), bound, *sources[1:], *options, *flags,
            '-sEXPORTED_FUNCTIONS=' + ','.join('_' + x for x in exports), '-o', build / 'runtime.mjs']
 subprocess.run(command, cwd=root, env=env, check=True)

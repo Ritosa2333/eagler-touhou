@@ -13,7 +13,7 @@ node ports/th08/portable/build.mjs --th08 --print-inputs
 node ports/th08/portable/build.mjs --th08
 ```
 
-Web 构建需要 Emscripten。上面的第一条 Node 命令只列输入。完整构建会读取 `thprac/src/thprac/portable/sources.json`，通过 [共享 Web 构建脚本](../../tools/build/thprac.mjs) 替换清单中的编译单元。CMake 的 `eagler_practice` 读取同一清单。可用作品专属环境变量（如 `TH08_HOOK_BINDER`）覆盖工具路径。TH143 的 Python 引导程序使用 `TH143_HOOK_BINDER` 或 PATH 中的 `cpp-hooks`。
+Web 构建需要 Emscripten。上面的第一条 Node 命令只列输入。完整构建会读取 `thprac/src/thprac/portable/sources.json`，由子模块内的 `portable/thprac.mjs` 选择并绑定编译单元。[主仓入口](../../tools/build/thprac.mjs) 提供工具路径、依赖扫描和 Python 调用接口。CMake 的 `eagler_practice` 读取同一清单。可用作品专属环境变量（如 `TH08_HOOK_BINDER`）覆盖工具路径。TH143 的 Python 引导程序使用 `TH143_HOOK_BINDER` 或 PATH 中的 `cpp-hooks`。
 
 ## 2. 增加或调整挂点
 
@@ -38,6 +38,7 @@ SDL 宿主调用子模块的 `portable/sdl.hpp` 接口。输入采样、推进�
 
 ## 4. 小范围回归
 
+- TH07 在 Linux 上启用 `TH_ENABLE_THPRAC`，运行 `node ports/th07/tests/test-purple-portable.mjs <构建目录>`。同一目标使用游戏的绑定源和紫版控件，覆盖菜单、输入和 T7RP。设置 `TH07_RETAIL_DAT` 为本机零售版 DAT 路径并追加 `--retail`，要求从 PBG4 解出八关 ECL，逐区段比对补丁、时间轴与显示效果参数。未设置路径时默认明确跳过零售数据部分。仅查菜单时使用 `test-purple-menu.mjs`。
 - TH08 的 `node ports/th08/portable/check-th08-practice.mjs` 检查浏览器参数与打包接口。
 - 在 Linux 上安装 Clang 和 SDL3 后，设置 `TH08_BOUND` 指向原生构建的 `bound` 目录，运行 `node ports/th08/portable/check-th08-purple.mjs`。也可以在命令后指定 `config replay ecl`，这三项可直接从源码运行。非系统安装的 SDL3 可以通过 `SDL3_INCLUDE_DIR` 和 `LIBRARY_PATH` 指定。
 - TH16 的 Linux 原生构建启用 `BUILD_TESTING` 和 `TH16_THPRAC_SOURCE` 后，构建并运行 `th16-practice-selection`，覆盖四种季节和七个选关入口。

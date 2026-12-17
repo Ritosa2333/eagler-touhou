@@ -82,3 +82,16 @@ test('TH10, TH11 and TH15 navigate focused rows through the purple GUI controls'
   }
   assert.match(components,/ImGui::IsPopupOpen[\s\S]*?if \(!has_active_popup\)\s*ImGui::SetWindowFocus/);
 });
+
+test('the shared SDL backend filters window IDs before dispatch and cancels pending input',()=>{
+  const source=purple('portable/sdl.cpp');
+  const event=source.split('void pointer_event(')[1];
+  assert.ok(event.indexOf('!eagler::input::IsGameWindowEvent(event)') >= 0);
+  assert.ok(event.indexOf('!eagler::input::IsGameWindowEvent(event)') < event.indexOf('switch (event.type)'));
+  assert.match(event,/SDL_EVENT_WINDOW_FOCUS_LOST:[\s\S]*?SDL_EVENT_WILL_ENTER_BACKGROUND:\s*reset_input\(\);/);
+  assert.match(event,/SDL_EVENT_FINGER_CANCELED\)[\s\S]*?p.touch==t.touchID && p.finger==t.fingerID\) cancel_pointer\(\);/);
+  const reset=source.split('void reset_input()')[1].split('void cancel_pointer()')[0];
+  for (const operation of ['touches.reset()', 'cancel_pointer()', 'g_input_opt.reset()', 'io.KeysDown', 'io.InputQueueCharacters.clear()'])
+    assert.ok(reset.includes(operation),operation);
+  assert.match(source,/ActiveIdSource == ImGuiInputSource_Mouse\)\s*ImGui::ClearActiveID\(\);/);
+});

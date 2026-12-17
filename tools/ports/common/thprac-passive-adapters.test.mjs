@@ -8,6 +8,8 @@ import {execFileSync} from 'node:child_process';
 const repo=resolve(import.meta.dirname,'../../..');
 // Compile the actual platform routing functions. The seam replaces only SDL,
 // UI hit-testing and final pointer sinks; gesture ownership uses the real header.
+// For game-only sinks exercise the shared router separately, then call the
+// unmodified sink directly. Only bound hosts exercise the complete route.
 function fixture(name,body,entry,overlay){return `namespace ${name}{
 struct State{int context=1;};State touch_state(){return {};}
 void sync_touch_context(State){} unsigned SDL_GetTicks(){return 100;}
@@ -22,13 +24,16 @@ struct Input{struct{int virtual_keys[256]{};}snapshot;};Input input_value;
 struct Session{App* state=&app_value;App* app=&app_value;Input* input=&input_value;} session_value;Session* session=&session_value;
 namespace th15::sdl{}
 ${body}
-void send(unsigned t,int id,float x,float y){${entry}(t,id,x,y);}
-void reset(){THPrac::Sdl::touches.reset();THPrac::Sdl::enabled=${overlay};game.clear();ui.clear();popup=false;}
+void send(unsigned t,int id,float x,float y){
+ ${overlay ? `${entry}(t,id,x,y);` : `THPrac::Sdl::route_touch(t,id,x,y,false,
+   [&](unsigned type,float px,float py){${entry}(type,id,px,py);});`}
+}
+void reset(){THPrac::Sdl::touches.reset();THPrac::Sdl::enabled=true;game.clear();ui.clear();popup=false;}
 void check(){
  reset();THPrac::Sdl::enabled=false;
  send(0,1,.05f,.05f);send(1,1,.8f,.6f);send(2,1,.85f,.65f);
  assert(game.size()==3&&ui.empty()&&game[0].id==1&&game[2].type==2);
- ${overlay?` reset();send(0,1,.8f,.6f);assert(game.empty()&&ui.empty());send(1,1,.801f,.601f);assert(game.empty());
+ reset();send(0,1,.8f,.6f);assert(game.empty()&&ui.empty());send(1,1,.801f,.601f);assert(game.empty());
  send(1,1,.85f,.65f);assert(game.size()==2&&game[0].type==0&&game[1].type==1);assert(std::abs(game[0].x-.8f)<.00001f&&std::abs(game[0].y-.6f)<.00001f);send(2,1,.9f,.7f);assert(game.size()==3&&ui.empty());
  reset();send(0,1,.8f,.6f);send(2,1,.801f,.601f);assert(game.empty()&&ui.size()==2&&ui[0].type==1&&ui[1].type==2);
  reset();send(0,1,.2f,.8f);send(1,1,.8f,.6f);send(2,1,.85f,.65f);assert(game.size()==3&&ui.empty());
@@ -36,8 +41,12 @@ void check(){
  reset();popup=true;send(0,1,.8f,.6f);send(1,1,.9f,.8f);send(2,1,.9f,.8f);assert(game.empty()&&ui.size()==3);
  reset();send(0,1,.8f,.6f);send(0,2,.2f,.8f);send(1,2,.8f,.6f);send(2,1,.8f,.6f);send(2,2,.85f,.65f);assert(game.size()==3&&game[0].id==2&&game[2].id==2&&ui.size()==2);
  reset();send(0,1,.8f,.6f);send(0,1,.2f,.8f);send(1,1,.8f,.6f);assert(game.size()==2&&ui.empty());
- std::puts("PASS ${name}: passive drag/tap, original down, crossing, widgets, popup, second finger, replacement down");`:`
- reset();popup=true;send(0,1,.8f,.6f);send(1,1,.9f,.8f);send(2,1,.9f,.8f);
+ reset();send(0,1,.8f,.6f);THPrac::Sdl::touches.reset();
+ send(0,1,.2f,.8f);send(2,1,.2f,.8f);assert(ui.empty()&&game.size()==2);
+ std::puts("PASS ${name}: ${overlay?'host panel route':'shared panel route with original game sink'}");
+ ${overlay?'':`
+ reset();popup=true;
+ ${entry}(0,1,.8f,.6f);${entry}(1,1,.9f,.8f);${entry}(2,1,.9f,.8f);
  assert(game.size()==3&&ui.empty());
  std::puts("PASS ${name}: unbound host forwards controls without UI ownership");`}
 }

@@ -27,7 +27,7 @@ static void skillSecondaryHudInit(){
  if(skillSecondaryObject()){skillSecondaryHudCount=create(6,18,0,0,2);skillSecondaryHudUses=skillSecondaryUses;signalNow(skillSecondaryHudCount,7+skillSecondaryUses);}
 }
 static void skillSecondaryHudTick(){if(skillSecondaryHudCount>=0&&skillSecondaryHudUses!=skillSecondaryUses){skillSecondaryHudUses=skillSecondaryUses;signalNow(skillSecondaryHudCount,7+skillSecondaryUses);}}
-static void skillSecondaryBegin();
+static void skillSecondaryBegin(){++runItemUses;--skillSecondaryUses;skillSecondaryMode=1;skillSecondaryClock.set();skillSecondaryElapsedClock.set();skillHudSignal(12,6);skillHudSignal(8,6);skillHudSignal(12,59);}
 static void skillSecondaryFinish(bool resetClock=false){skillSecondaryMode=0;if(resetClock)skillSecondaryClock.set();if(skillSecondaryUses>0)skillHudSignal(12,60);}
 // 00457c70 / 00457d50: two fallback uses, max60/min45 including 15 exit ticks.
 static void skillSecondaryClothTick(bool edge,bool held){
