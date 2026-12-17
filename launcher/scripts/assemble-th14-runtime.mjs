@@ -56,7 +56,7 @@ const multiplayer=build.flags.includes('-DTH14_MULTIPLAYER=1');
 const variant=multiplayer?'multiplayer':'normal';
 const version = '1.00b-thp-' + build.sha256.slice(0, 12);
 manifest.version = version;
-const thprac = !multiplayer&&build.flags.includes('-DTH14_ENABLE_THPRAC=1');
+const thprac = !multiplayer&&build.flags.includes('-DTHPRAC_PORTABLE=1');
 if (thprac && (!replacements.has('shell.mjs') || !build.commonBindings?.['third_party/imgui/imgui.cpp']))
   throw Error('Missing TH14 ImGui build identity or host shell');
 const languages = build.flags.includes('-DTH_ENABLE_THCRAP=1');

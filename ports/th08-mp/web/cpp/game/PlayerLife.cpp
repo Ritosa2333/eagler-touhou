@@ -11,9 +11,6 @@ void PlayerLife::die(){
 #if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
     multiplayer::diagnostic::Scope trace("death.hit",multiplayer::diagnostic::Seat(&context));
 #endif
-    // th08_dissolve @ 0044abe9: count every entry into the deathbomb window,
-    // including hits later rescued by a deathbomb.
-    actions.dissolve();
     context.pause=0;actions.update_integrity();actions.effect(6,movement.position,16,0xffffffff);
     state.state=2;state.timer.set(0);actions.sound(4,movement.position.x);context.replay_flags|=0x200;
     if(!(context.game_flags&0x180)){
@@ -52,6 +49,8 @@ void PlayerLife::die(){
     actions.cancel_item_homing();
 }
 bool PlayerLife::resolve_death(const ShotProfile& profile){
+    auto& resources=actions;
+    const bool has_lives=context.lives>0;
 #if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
     multiplayer::diagnostic::Scope trace("death.resolve",multiplayer::diagnostic::Seat(&context));
 #endif
@@ -63,16 +62,16 @@ bool PlayerLife::resolve_death(const ShotProfile& profile){
             context.game_flags&=~0x400u;actions.reset_screen_color();animation.flag17=0;context.replay_flags|=4;context.miss_control=0;state.deathbomb=0;
             actions.fail_spell();actions.add_deaths(1);context.hud_flags=(context.hud_flags&~0xc00u)|0x800;
             actions.add_time_orbs(context.time_orbs>5000?-500:wrapping_sub(0,context.time_orbs)/10);
-            if(context.lives>0
+            if(has_lives
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
                 ||context.challenge_mode
 #endif
             ){
-                if(!(context.cheats&8)){if(context.power<=16)actions.set_power(0);else actions.add_power(-16);}
+                if(context.power<=16)resources.set_power(0);else resources.add_power(-16);
                 actions.item(2,movement.position,2);for(u32 i=0;i<5;++i)actions.item(0,movement.position,2);
                 if(context.bombs>0&&(context.character==2||context.character==8||context.character==9))actions.item(3,movement.position,2);
                 context.hud_flags=(context.hud_flags&~0x30u)|0x20;actions.cancel_item_homing();
-            }else {if(!(context.cheats&8))actions.set_power(0);for(u32 i=0;i<5;++i)actions.item(4,movement.position,2);context.hud_flags=(context.hud_flags&~0x30u)|0x20;}
+            }else {resources.set_power(0);for(u32 i=0;i<5;++i)actions.item(4,movement.position,2);context.hud_flags=(context.hud_flags&~0x30u)|0x20;}
             actions.subtract_rank(1600);
         }
     }else {
@@ -83,16 +82,15 @@ bool PlayerLife::resolve_death(const ShotProfile& profile){
         if(state.timer.current>=30){
             state.state=1;movement.position={Scalar::div(context.extent.x,2),Scalar::sub(context.extent.y,64),.2f};state.timer.set(0);animation.scale={3,3};
             actions.animation(((context.character<4&&!context.focused)||!(context.character&1))?0:5);
-            if(context.lives>0||(context.cheats&2)
+            if(has_lives
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
                 ||context.challenge_mode
 #endif
             ){
-                if(!(context.cheats&2)
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-                   &&!context.challenge_mode
+                if(!context.challenge_mode)
 #endif
-                )actions.add_lives(-1);
+                actions.add_lives(-1);
                 context.hud_flags=(context.hud_flags&~3u)|2;
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
                 // Every cooperative life uses this loadout's native stock minus one.

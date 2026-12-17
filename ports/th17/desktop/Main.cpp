@@ -1,5 +1,8 @@
 #include <eagler/io/OutputPath.hpp>
 #include "Host.hpp"
+#ifdef THPRAC_PORTABLE
+#include "portable/sdl.hpp"
+#endif
 #include "../web/cpp/sdl/RuntimePaths.hpp"
 
 #include <SDL3/SDL.h>
@@ -40,6 +43,19 @@ bool parse(Options& result, int argc, char** argv) {
         paths::gothic = std::string(windows) + "/Fonts/msgothic.ttc";
     for (int i = 1; i < argc; ++i) {
         const std::string_view option(argv[i]);
+#ifdef THPRAC_PORTABLE
+        if (option == "--thprac" || option == "--no-thprac") {
+            THPrac::Sdl::enabled = option == "--thprac";
+            continue;
+        }
+        if (option == "--thprac-locale") {
+            if (++i >= argc) return false;
+            const std::string_view language = argv[i];
+            THPrac::Sdl::locale = language == "chs" ? 0 : language == "en" ? 1 : language == "ja" ? 2 : -1;
+            if (THPrac::Sdl::locale < 0) return false;
+            continue;
+        }
+#endif
         if (option == "--uncapped") {
             result.uncapped = true;
             continue;
@@ -101,9 +117,8 @@ int run(const Options& options) {
         return 1;
     }
     th17_loop_start();
-    if (auto* window = SDL_GL_GetCurrentWindow()) SDL_SetWindowTitle(window, "th17 | Drop replay | F9 Title");
+    if (auto* window = SDL_GL_GetCurrentWindow()) SDL_SetWindowTitle(window, "th17 | Drop replay | Ctrl+F9 Title");
     const auto start = SDL_GetTicksNS();
-    constexpr std::uint64_t interval = 1000000000 / 60;
     auto next = start;
     bool started = false, completed = false, ok = true;
     unsigned last_stage = 0, steps = 0, next_progress = 6000;
@@ -133,6 +148,11 @@ int run(const Options& options) {
         if (!started || !options.uncapped || before.loading) {
             const auto now = SDL_GetTicksNS();
             if (now < next) SDL_DelayPrecise(next - now);
+            const std::uint64_t interval =
+#ifdef THPRAC_PORTABLE
+                THPrac::Sdl::enabled ? std::uint64_t(THPrac::Sdl::interval * 1e9) :
+#endif
+                1000000000 / 60;
             next = (now > next + interval ? now : next) + interval;
         }
         const auto began = SDL_GetTicksNS();
@@ -191,7 +211,11 @@ bool event(const SDL_Event& event) {
         dropped_replay = event.drop.data;
         return true;
     }
-    if (event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_F9 && !event.key.repeat) {
+    if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat &&
+#ifdef THPRAC_PORTABLE
+        (!THPrac::Sdl::enabled || (event.key.mod & SDL_KMOD_CTRL)) &&
+#endif
+        event.key.scancode == SDL_SCANCODE_F9) {
         title_requested = true;
         return true;
     }
@@ -203,7 +227,7 @@ static int app_main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     Options options;
     if (!parse(options, argc, argv)) {
-        std::fputs("th17 [--data-dir DIR] [--save-dir DIR] [--font TTC] [--font-map FILE] [--unifont FILE] "
+        std::fputs("th17 [--thprac|--no-thprac] [--thprac-locale chs|en|ja] [--data-dir DIR] [--save-dir DIR] [--font TTC] [--font-map FILE] [--unifont FILE] "
                    "[--render-scale 1|2] [--replay FILE [--stage N] [--uncapped] [--frame-times CSV]]\n", stderr);
         return 2;
     }

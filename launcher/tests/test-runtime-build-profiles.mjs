@@ -58,7 +58,6 @@ for (const game of cmakeGames) {
     thcrap: normalThcrap,
     thprac: normalThprac,
     assetRoot: `C:/fixture/${game}`,
-    runtimeExtension: normalThprac ? "C:/fixture/thprac.cmake" : "",
   });
   assert.equal(normal.features.thcrap, normalThcrap);
   assert.equal(normal.features.thprac, normalThprac);
@@ -79,7 +78,6 @@ for (const game of cmakeGames) {
       thcrap: multiplayerThcrap,
       thprac: multiplayerThprac,
       assetRoot: `C:/fixture/${game}`,
-      runtimeExtension: "",
     });
     assert.equal(multiplayer.features.thcrap, multiplayerThcrap);
     assert.equal(multiplayer.features.thprac, multiplayerThprac);
@@ -87,7 +85,6 @@ for (const game of cmakeGames) {
       const encoded = typeof value === "boolean" ? (value ? "ON" : "OFF") : value;
       assert(multiplayer.cmakeArguments.includes(`-D${key}=${encoded}`), `${game}: missing multiplayer CMake cache ${key}`);
     }
-    assert(multiplayer.cmakeArguments.includes("-DTH_RUNTIME_EXTENSION_CMAKE="));
   }
 }
 
@@ -114,4 +111,16 @@ console.log(JSON.stringify({
   prebuiltGames,
   variants: "validated",
 }));
+});
+
+test('CMake practice profiles require the plugin and bound game units', async () => {
+  const {hasPracticeBindings} = await import('../lib/runtime-build-profiles.mjs');
+  for (const game of ['th06','th07']) {
+    const units = ['GameManager','MainMenu','Player'].map(name => '/build/bound/'+name+'.cpp');
+    const commands = paths => JSON.stringify(paths.map(file => ({file, command: 'em++ -DTHPRAC_PORTABLE=1'})));
+    const plugin = '/common/third_party/thprac/thprac/src/thprac/thprac_'+game+'.cpp';
+    assert(hasPracticeBindings(game, commands([plugin,...units])));
+    assert(!hasPracticeBindings(game, commands([plugin,...units.slice(1)])));
+    assert(!hasPracticeBindings(game, commands(units)));
+  }
 });

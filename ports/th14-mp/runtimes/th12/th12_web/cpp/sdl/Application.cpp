@@ -23,7 +23,6 @@
 #include "AudioDevice.hpp"
 #include "FontDevice.hpp"
 #include "../game/Localization.hpp"
-#include "PracticeUiTh14.hpp"
 #include "../game/MusicCatalog.hpp"
 #include "../game/GameSession.hpp"
 #if defined(TH14_MULTIPLAYER)
@@ -306,8 +305,7 @@ struct Application:StageResourceEffects
         const auto& setup=room->setup;
         session.coop_seats=setup.seats;session.coop_viewer=setup.local;session.coop_loadouts=setup.loadouts;
         session.coop_challenge=setup.challenge;session.coop_keep_bullets_on_miss=setup.keep_bullets_on_miss;session.coop_observer=room->spectator||room->playback;
-        session.practice_enabled=false;
-        session.menu_selection={};session.practice_request={};
+        session.menu_selection={};
         room_clock=0;session.stage_load_clock=[this](){return room_clock;};
         auto& a=session.animations;
         // Native stack compatibility data must start identically on peers.
@@ -992,9 +990,6 @@ struct Application:StageResourceEffects
     bool stage_music_held()const{return kPortTitle!=14&&session.state.stage==6&&session.battle&&session.battle->frame<300&&!session.state.demo;}
     bool music_follows_pause()const{
 #if PORT_TITLE == 14
-#if defined(TH14_ENABLE_THPRAC)
-        if(PracticeUiTh14::keep_bgm())return false;
-#endif
         if(session.state.spell_practice_id>=0){
             // Retail448ef0 pauses music even for a forced replay exit.
             const auto* menu=session.pause_menu.get();
@@ -1010,11 +1005,7 @@ struct Application:StageResourceEffects
         // -3/-1 requests remain responsible for selecting a track.
         if(activation&&session.state.spell_practice_id>=0)return true;
 #endif
-        if(!audio.music(stage_music(stage
-#if PORT_TITLE == 14
-            ,activation&&session.practice_run.bgm()!=0
-#endif
-        ))){error=audio.error;return false;}
+        if(!audio.music(stage_music(stage))){error=audio.error;return false;}
         audio.pause_music(kPortTitle!=14&&stage==6);return true;
     }
     bool pause(){if(!session.pause())return false;
@@ -1036,9 +1027,6 @@ struct Application:StageResourceEffects
 #if PORT_TITLE == 14
     bool game_over_audio(bool replay){
         audio.pause_sounds(true);
-#if defined(TH14_ENABLE_THPRAC)
-        if(PracticeUiTh14::keep_bgm())return true;
-#endif
         if(replay){if(music_follows_pause())audio.pause_music(true);}
         else if(session.state.spell_practice_id<0){
             audio.save_music();audio.pause_music(false);
@@ -1053,9 +1041,6 @@ struct Application:StageResourceEffects
         auto* vm=session.animations.find(menu.background_animation);if(!vm||!vm->sprite||!vm->resource){error="Pause screenshot sprite missing";return false;}
         const auto& sprite=*vm->sprite;const u32 target=graphics.texture(*vm->resource,sprite.texture);renderer.flush();
         i32 from[]={32,16,416,464};u32 source=GraphicsDevice::screen;
-#if PORT_TITLE == 14 && defined(TH14_ENABLE_THPRAC)
-        source=graphics.capture_screen();
-#endif
 #if PORT_TITLE == 14
         const auto capture=th14_immediate_capture_source(session,float(session.config.render_width())/640.f);
         std::copy(capture.rectangle,capture.rectangle+4,from);
@@ -1123,9 +1108,6 @@ struct Application:StageResourceEffects
             case BattleEventKind::MusicResume:audio.pause_music(false);break;
             case BattleEventKind::MusicFade:
             case BattleEventKind::MusicStop:
-#if PORT_TITLE == 14 && defined(TH14_ENABLE_THPRAC)
-                if(PracticeUiTh14::keep_bgm())break;
-#endif
                 if(event.kind==BattleEventKind::MusicFade)audio.fade_music(i32(event.position.x*60.f));
                 else if(!audio.music(-1)){error=audio.error;return false;}
                 break;
@@ -2603,9 +2585,6 @@ struct Application:StageResourceEffects
             if(!present_this_update())return true;
             if(!session.draw(renderer,&frame_text)){error=session.error;return false;}
             th14_consume_deferred_captures(session.animations.deferred_captures,session,graphics,renderer);
-#if defined(TH14_ENABLE_THPRAC)
-            if(!PracticeUiTh14::draw(session,graphics)){error=graphics.error;return false;}
-#endif
             graphics.present();
             sample_frame_statistics();
             if(!session.sample_spell_clock(double(SDL_GetTicksNS())*1e-9)){error="Invalid spell timing state";return false;}
@@ -2736,9 +2715,6 @@ struct Application:StageResourceEffects
         if(!session.draw(renderer,show_frame_statistics?&frame_text:nullptr)){error=session.error;return false;}
 #if PORT_TITLE == 14
         th14_consume_deferred_captures(session.animations.deferred_captures,session,graphics,renderer);
-#if defined(TH14_ENABLE_THPRAC)
-        if(!PracticeUiTh14::draw(session,graphics)){error=graphics.error;return false;}
-#endif
 #endif
         graphics.present();
 #if PORT_TITLE == 14
@@ -2917,11 +2893,6 @@ void clear_inputs(){th11_reset_browser_keyboard();SDL_ResetKeyboard();for(auto& 
 #endif
 void touch_event(unsigned type,int id,float x,float y){
     if(!std::isfinite(x)||!std::isfinite(y))return;
-#if PORT_TITLE == 14 && defined(TH14_ENABLE_THPRAC)
-    float start_x=NAN,start_y=NAN;
-    if(PracticeUiTh14::pointer(type,id,x,y,&start_x,&start_y))return;
-    if(std::isfinite(start_x))gestures.pointer(0,id,start_x,start_y,SDL_GetTicks(),touch_state(),false);
-#endif
     gestures.pointer(type,id,x,y,SDL_GetTicks(),touch_state(),false);
 }
 void cancel_touch(){
@@ -2945,18 +2916,6 @@ void pump_platform_events(){
         if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat&&event.key.scancode!=SDL_SCANCODE_UNKNOWN)
             for(auto& key:keyboard_map)if(key.native==event.key.scancode)key.pending_press=true;
 #endif
-#if PORT_TITLE == 14 && defined(TH14_ENABLE_THPRAC)
-        if(app.session.practice_enabled){
-            int w=0,h=0;SDL_GetWindowSize(app.graphics.backend.native_window(),&w,&h);
-            if(w>0&&h>0){
-                if(event.type==SDL_EVENT_MOUSE_MOTION&&event.motion.which!=SDL_TOUCH_MOUSEID)
-                    PracticeUiTh14::mouse_motion(event.motion.x/w,event.motion.y/h);
-                if((event.type==SDL_EVENT_MOUSE_BUTTON_DOWN||event.type==SDL_EVENT_MOUSE_BUTTON_UP)
-                    &&event.button.which!=SDL_TOUCH_MOUSEID&&event.button.button==SDL_BUTTON_LEFT)
-                    PracticeUiTh14::pointer(event.type==SDL_EVENT_MOUSE_BUTTON_DOWN?0:2,-1,event.button.x/w,event.button.y/h);
-            }
-        }
-#endif
         // SDL owns gestures that start on the canvas; the browser bridge only
         // forwards gestures originating outside it, avoiding double delivery.
         if(event.type==SDL_EVENT_FINGER_CANCELED){cancel_touch();continue;}
@@ -2969,20 +2928,11 @@ void pump_platform_events(){
     }
 }
 bool sample_and_tick_once(){
-#if PORT_TITLE == 14 && defined(TH14_ENABLE_THPRAC)
-    PracticeUiTh14::sync_setup();
-#endif
     pump_platform_events();
 #if PORT_TITLE == 14
     // Hosted playback ignores live gameplay input, but must still consume
     // platform events for the practice UI, focus loss and host close.
     if(app.hosted_replay&&app.session.state.replay)return app.tick_once(0);
-#endif
-#if PORT_TITLE == 14 && defined(TH14_ENABLE_THPRAC)
-    const bool capture=PracticeUiTh14::captures();
-    if(capture!=app.session.practice_input_captured)cancel_touch();
-    app.session.practice_input_captured=capture;
-    if(app.session.practice_input_captured)return app.tick_once(0,false);
 #endif
     bool keys[256]{};std::array<u8,256> scans{};const auto* physical=th11_browser_keyboard()?nullptr:SDL_GetKeyboardState(nullptr);
 #if PORT_TITLE == 14
@@ -3006,9 +2956,6 @@ bool sample_and_tick_once(){
        (app.room->started||app.session.state.phase==GameSessionPhase::title))
         return app.run_room(held,sample.motion,sample.x,sample.y,(raw&256)!=0);
     if(app.room)return app.tick_once(0,false);
-#endif
-#if PORT_TITLE == 14 && defined(TH14_ENABLE_THPRAC)
-    PracticeUiTh14::sample_keys(held);
 #endif
     return app.tick_once(held,(raw&256)!=0);
 }
@@ -3051,26 +2998,6 @@ EMSCRIPTEN_KEEPALIVE int th14_replay_rate(double rate){
 EMSCRIPTEN_KEEPALIVE void th14_replay_close(){th11::sdl::app.close_hosted_replay();}
 #endif
 EMSCRIPTEN_KEEPALIVE int th11_save_scores(){return th11::sdl::app.save_scores();}
-#if PORT_TITLE == 14 && defined(TH14_ENABLE_THPRAC)
-EMSCRIPTEN_KEEPALIVE unsigned th14_practice_state(unsigned query,unsigned value){
-    auto& app=th11::sdl::app;
-    auto& s=app.session;
-    if(query==0){th11::sdl::PracticeUiTh14::configure(s,value!=0,value?int(value-1):2);return 1;}
-    if(query==1)return s.practice_tools;
-    if(query==2){if(s.practice_enabled&&!s.state.replay&&!s.state.demo)s.practice_tools=value&th11::practice_mask_th14;return s.practice_tools;}
-    if(query==3)return s.state.replay||s.state.demo?0:1;
-    if(query==5){th11::sdl::PracticeUiTh14::mobile(value&1,value&2);return 1;}
-    if(query==6)return s.economy.graze;
-    if(query==7)return s.economy.score_units;
-    if(query==8)return th11::sdl::PracticeUiTh14::captures();
-    if(query==9){th11::sdl::PracticeUiTh14::clear_input();return 1;}
-    if(query==10){th11::sdl::PracticeUiTh14::close();return 1;}
-    if(query==11)return s.pause_menu?unsigned(s.pause_menu->state):0;
-    return 0;
-}
-EMSCRIPTEN_KEEPALIVE int th14_practice_wheel(float delta){return th11::sdl::PracticeUiTh14::wheel(delta);}
-EMSCRIPTEN_KEEPALIVE int th14_practice_key(unsigned key,unsigned down){return th11::sdl::PracticeUiTh14::key(key,down!=0);}
-#endif
 EMSCRIPTEN_KEEPALIVE int th11_save_replay(unsigned slot,const char* name){return th11::sdl::app.save_replay(slot,name);}
 #if PORT_TITLE == 14
 EMSCRIPTEN_KEEPALIVE int th14_adopt_managed_archive(th11::u8* bytes,unsigned size){
@@ -3357,28 +3284,13 @@ EMSCRIPTEN_KEEPALIVE void th11_loop_start(){
         if(suspended){cadence.reset();
 #if PORT_TITLE == 14
             app.hosted_cadence.reset();
-#if defined(TH14_ENABLE_THPRAC)
-            // A paused viewer presents only the retained game image plus UI.
-            // Never tick or redraw GameSession here: draw may service loading.
-            if(app.hosted_replay&&app.session.state.replay&&app.session.practice_enabled){
-                pump_platform_events();
-                if(!app.graphics.restore_capture_screen()||!PracticeUiTh14::draw(app.session,app.graphics)){
-                    app.error=app.graphics.error;running=false;return EM_FALSE;
-                }
-                app.graphics.present();
-            }
-#endif
 #endif
             return EM_TRUE;}
 #if PORT_TITLE == 14
 #if PORT_TITLE == 14
         const bool viewer=app.hosted_replay&&app.session.state.replay&&app.session.state.phase==th11::GameSessionPhase::stage;
         if(!viewer)app.hosted_cadence.reset();
-#if defined(TH14_ENABLE_THPRAC)
-        const double speed=viewer?1.:PracticeUiTh14::speed_scale();
-#else
         const double speed=1.;
-#endif
         const bool practice_replay_speed=speed!=1.&&app.session.state.replay;
         const auto can_batch=[&]{
 #if defined(TH14_MULTIPLAYER)
@@ -3435,9 +3347,6 @@ EMSCRIPTEN_KEEPALIVE void th11_loop_start(){
 }
 EMSCRIPTEN_KEEPALIVE void th11_touch(unsigned type,int id,float x,float y){th11::sdl::touch_event(type,id,x,y);}
 EMSCRIPTEN_KEEPALIVE void th11_touch_cancel(){
-#if PORT_TITLE == 14 && defined(TH14_ENABLE_THPRAC)
-    th11::sdl::PracticeUiTh14::cancel_pointer();
-#endif
     th11::sdl::cancel_touch();
 }
 EMSCRIPTEN_KEEPALIVE void th11_touch_options(unsigned enabled,unsigned mode,float sensitivity,unsigned two_finger,unsigned double_tap){using namespace th11::sdl;gestures.enabled=enabled!=0;gestures.unlimited=mode==1;gestures.sensitivity=std::isfinite(sensitivity)?std::clamp(sensitivity,1.f,3.f):1;gestures.two_finger=two_finger!=0;gestures.double_tap=double_tap!=0;if(gestures.set_mode(mode<=3?int(mode):0))if(app.session.battle)app.session.battle->player_input.movement.touch_mode=0;if(!enabled)gestures.cancel();}

@@ -31,8 +31,7 @@ static void spellStart(int id,int duration,int textKey){spellDiscard();spellId=i
 // Spell callback 00418920, priority31 (after Items29, before Front33).
 // Decay is per callback after CTimer300, including callbacks at DT=0.
 static void spellTick(){if(!spellActive())return;
- // Purple 0041894d: skip bonus decay, without stopping spell animation.
- if(!thprac::timeLock()&&spellClock.current>299&&!(spellFlags&8))spellBonus=((spellBonus-(spellInitialBonus-spellInitialBonus/3)/(spellDuration-300))/10)*10;
+ if(spellClock.current>299&&!(spellFlags&8))spellBonus=((spellBonus-(spellInitialBonus-spellInitialBonus/3)/(spellDuration-300))/10)*10;
  spellClock.step();
  if(spellClock.current>119){bool invert=spellFlags&0x100,near=spellFlags&4;
   if(!near&&(!invert?status.py<96:status.py>352)){for(int k=0;k<3;k++)signal(spellRoots[k],3);spellFlags|=4;}

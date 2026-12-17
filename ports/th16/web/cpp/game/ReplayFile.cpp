@@ -40,7 +40,6 @@ bool ReplayFile::open_file(const char* path) {
 bool ReplayFile::open(const u8* bytes, u32 size) {
     error.clear();
     user.clear();
-    practice_metadata.clear();
     stages.clear();
     stage_count = 0;
     std::memset(name, 0, sizeof(name));
@@ -133,11 +132,6 @@ bool ReplayFile::open(const u8* bytes, u32 size) {
                 return false;
             }
             break;
-        }
-        if (length <= 2060 && std::memcmp(block + 8, "PRAC", 4) == 0) {
-            const auto* text = reinterpret_cast<const char*>(block + 12);
-            const auto* end = static_cast<const char*>(std::memchr(text, 0, length - 12));
-            if (end) practice_metadata.assign(text, end);
         }
         if (touch_block) {
             if (found_touches || length < kTouchHeaderSize || read_u32(block + 12) != kTouchVersion) {

@@ -10,7 +10,6 @@
     "-fno-exceptions",
     "-fno-rtti",
     "-DPORT_TITLE=14",
-    "-DTH14_ENABLE_THPRAC=1",
     "-DTH_NATIVE_PLATFORM=1",
     "-DTH11_DEVELOPMENT_HARNESS=0",
     "--use-port=sdl3",

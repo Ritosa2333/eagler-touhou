@@ -9,9 +9,6 @@
 #include <map>
 #include <string>
 #include <vector>
-#if TH_ENABLE_THPRAC
-struct ImDrawData;
-#endif
 
 namespace touhou::sdl {
 using u32 = uint32_t;
@@ -62,8 +59,7 @@ public:
     void discard();
     bool commit(bool repeat = false);
     bool pending_presentation() const { return pending != 0; }
-#if TH_ENABLE_THPRAC
-    void render_imgui(const struct ::ImDrawData*, u32);
+#ifdef THPRAC_PORTABLE
     u32 create_imgui_texture(u32 width, u32 height, const u8* rgba);
     void release_imgui_texture(u32);
 #endif
@@ -126,10 +122,6 @@ private:
     std::array<u32, 6> lastLayoutKey{};
     GLuint* lastLayout = nullptr;
     GLuint resampleProgram = 0, resampleVao = 0, weightTexture = 0;
-#if TH_ENABLE_THPRAC
-    GLuint imguiProgram = 0, imguiVao = 0, imguiVbo = 0, imguiEbo = 0, imguiFontTexture = 0;
-    GLint imguiProjMtx = -1, imguiTexture = -1;
-#endif
     Program generic{};
     bool warming = true, buildingGeneric = false;
     bool initialized = false;

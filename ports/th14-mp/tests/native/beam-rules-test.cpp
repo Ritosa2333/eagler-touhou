@@ -1,4 +1,5 @@
 #include "game/ShotManager.hpp"
+#include "game/Replay.hpp"
 #include "game/ShotDamageTh14.hpp"
 #include <cstdio>
 #include <cstring>
@@ -10,9 +11,12 @@ th11::u32 bits(float value){th11::u32 result;std::memcpy(&result,&value,4);retur
 float from_bits(th11::u32 value){float result;std::memcpy(&result,&value,4);return result;}
 void fallback(bool bounded,th11::u32 scratch,float previous,th11::u32 expected,bool journal=false){
     using namespace th11;
-    NativeStackTh14 stack;stack.scratch=scratch;stack.bounded_beam_fallback=bounded;
-    PurpleLaserTh14 laser;
-    if(journal){laser.mode=1;stack.practice_laser=&laser;}
+    ReplayBeamRules rules;
+    const u8 tag[8]={1,0,0,0,u8(bounded)};
+    const u8 record[20]={1};
+    check(rules.read(0x42343154,tag,sizeof tag),"beam rule tag rejected");
+    if(journal)check(rules.read(0x52434552,record,sizeof record),"beam journal rejected");
+    NativeStackTh14 stack;stack.scratch=scratch;stack.bounded_beam_fallback=rules.use_bounds();
     ShotState shot;shot.th14_beam_length=previous;shot.timer.current=shot.timer.previous=0;
     ShotPlayer player;player.th14_native_stack=&stack;
     Th14DamageArea area;area.size={0,8};Th14BeamHit result;
@@ -22,6 +26,12 @@ void fallback(bool bounded,th11::u32 scratch,float previous,th11::u32 expected,b
 }
 int main(){
     try{
+        th11::ReplayBeamRules rules;
+        const th11::u8 tag[8]={1,0,0,0,1},invalid[20]={8},valid[20]={7};
+        check(!rules.read(0x42343154,tag,7),"short tag accepted");
+        check(rules.read(0x52434552,invalid,20)&&!rules.journal,"invalid stage enabled journal");
+        check(rules.read(0x52434552,valid,20)&&rules.read(0x42343154,tag,8)&&!rules.use_bounds(),"journal order changed beam rule");
+        check(!rules.read(0x42343154,tag,8),"duplicate tag accepted");
         // Legacy retail fallback preserves the quiet NaN payload and finite overflow.
         fallback(false,0x7ffffffeu,24,0x7ffffffeu);
         fallback(false,0x7f7fffffu,24,0x7f7fffffu);

@@ -33,7 +33,7 @@ export function attachThprac(module,game,{clearInput=()=>{},onError=()=>{},hoste
  const fontPtr=module._malloc(fontData.byteLength);
  try{module.HEAPU8.set(fontData,fontPtr);if(!module._thprac_set_font(fontPtr,fontData.byteLength))throw Error('练习字体初始化失败');}finally{module._free(fontPtr);}
  const canvas=document.createElement('canvas');canvas.id='thprac-overlay';canvas.tabIndex=0;canvas.setAttribute('aria-label','紫 thprac 练习菜单');canvas.width=game.width;canvas.height=game.height;game.after(canvas);
- module._thprac_enable(1);const render=imguiRenderer(canvas,module);let last=0,previousDraws=0;
+ module._thprac_enable(1);if(!module._thprac_enabled())throw Error('练习菜单初始化失败');const render=imguiRenderer(canvas,module);let last=0,previousDraws=0;
  const vk=code=>({Backspace:8,Tab:9,Enter:13,NumpadEnter:13,ShiftLeft:16,ShiftRight:16,ControlLeft:17,ControlRight:17,AltLeft:18,AltRight:18,Escape:27,Space:32,PageUp:33,PageDown:34,End:35,Home:36,ArrowLeft:37,ArrowUp:38,ArrowRight:39,ArrowDown:40,Insert:45,Delete:46}[code]??(/^F\d+$/.test(code)?111+Number(code.slice(1)):/^Key[A-Z]$/.test(code)?code.charCodeAt(3):/^Digit\d$/.test(code)?code.charCodeAt(5):0));
  const hotkey=code=>['Backspace','F1','F2','F3','F12'].includes(code);
  const inputTarget=e=>e.target instanceof Element&&!!e.target.closest('input,select,button,textarea');

@@ -61,13 +61,12 @@ def main():
     common = args.common.resolve()
     imgui = common / 'third_party/imgui'
     shared = common / 'include'
-    if not (imgui / 'imgui.cpp').is_file() or not (shared / 'eagler/thprac/PracticeMobilePanels.hpp').is_file():
+    if not (imgui / 'imgui.cpp').is_file():
         parser.error('Pass --common pointing to the launcher common directory')
     sources += [imgui / name for name in ('imgui.cpp','imgui_draw.cpp','imgui_tables.cpp','imgui_widgets.cpp','imgui_freetype.cpp')]
     flags += ['-I' + str(imgui), '-I' + str(shared), '-DIMGUI_DISABLE_WIN32_FUNCTIONS']
     tracked = set(source for source in sources if source.is_relative_to(repo))
     common_files = [*sorted(imgui.glob('*.h')), *sorted(imgui.glob('*.inl')), *sorted(imgui.glob('*.cpp')),
-                    *sorted((shared / 'eagler/thprac').glob('Practice*')),
                     shared / 'eagler/wasm/Export.hpp', shared / 'eagler/input/DialogueGesture.hpp',
                     shared / 'eagler/input/BrowserGamepad.hpp',
                     common / 'browser/browser-gamepad-input.hpp',

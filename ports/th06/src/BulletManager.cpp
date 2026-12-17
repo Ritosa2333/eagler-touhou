@@ -9,7 +9,6 @@
 #include "Gui.hpp"
 #include "ItemManager.hpp"
 #include "Player.hpp"
-#include "PracticeRuntime.hpp"
 #include "Rng.hpp"
 #include "ZunColor.hpp"
 #include "ZunMath.hpp"
@@ -549,7 +548,6 @@ ZunResult BulletManager::SpawnBulletPattern(const EnemyBulletShooter *bulletProp
 
     // th06_sfx_fix is installed at 0x4145c6, the first body instruction of
     // this function. Keep the same one-shot boundary before any pattern work.
-    PracticeRuntime::ApplyPendingBossSectionSfxFix();
 
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     angle = GetClosestActivePlayer(&bulletProps->position)->AngleToPlayer(&bulletProps->position);

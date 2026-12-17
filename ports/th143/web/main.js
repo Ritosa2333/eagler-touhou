@@ -205,7 +205,7 @@ export const game={
  get module(){return runtime;},get options(){return hostOptions;},get launched(){return hostLaunched;},
  initializeFiles:()=>files.open(),
   installPracticeFont(bytes){practiceFont=bytes;},
-  configure(options,emit,music){hostOptions={...options,thpracEnabled:!!options.thpracEnabled&&!options.replayViewer,thpracLocale:'zh-CN'};hostEmit=emit;audio.configure({music,options:hostOptions});},
+  configure(options,emit,music){hostOptions={...options,thpracEnabled:!!options.thpracEnabled&&!options.replayViewer,thpracLocale:options.thpracLocale??'zh-CN'};hostEmit=emit;audio.configure({music,options:hostOptions});},
  launch(dataUrl){return booting??=boot(dataUrl).catch(error=>{running=false;throw error;});},
  key,clearInput,
  async sync(){await flushSave();await saveQueue;},

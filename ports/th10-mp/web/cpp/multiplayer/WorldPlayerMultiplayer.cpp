@@ -13,9 +13,6 @@
 #include "../game/PlayerFrame.hpp"
 #include "../game/PlayerOptions.hpp"
 #include "../game/PlayerResources.hpp"
-#ifdef TH_ENABLE_THPRAC
-#include "../game/PracticeRuntime.hpp"
-#endif
 #include <cstdlib>
 #include <cstring>
 #include <cmath>
@@ -203,9 +200,6 @@ struct Lifecycle final:PlayerLifecycleEnvironment {
             spell_animation_flags[i]=&spell.bonus_digits[kOptionIndices[i]].flags;
         death_sound_enabled=world.actors.session&&!(world.actors.session->session_flags&0x200);
         replay_mode=world.state.replay?world.state.replay->mode:0;
-#ifdef TH_ENABLE_THPRAC
-        practice=&world.state.practice;
-#endif
     }
     void play_death_sound() override{world.sound(4);}
     void update_lives(i32 lives) override{
@@ -287,9 +281,6 @@ struct Damage final:PlayerDamageEnvironment,PlayerCollisionEnvironment {
         economy=&pilot.game;
         default_rate=&world.engine.speed;
         dialogue_active=world.actors.gui&&world.actors.gui->dialogue;
-#ifdef TH_ENABLE_THPRAC
-        practice=&world.state.practice;
-#endif
     }
     void hit(Player& player) override{
         Lifecycle lifecycle(world,pilot);player.hit(lifecycle);
@@ -329,9 +320,6 @@ struct Frame final:PlayerFrameEnvironment {
         PlayerFrameEnvironment::lifecycle=&lifecycle_env;
         PlayerFrameEnvironment::movement=&movement_env;
         PlayerFrameEnvironment::shooting=&shooting_env;
-#ifdef TH_ENABLE_THPRAC
-        practice=&world.state.practice;
-#endif
     }
     void clear_bullets(bool force) override{
         if(!spirit)world.cancel_bullets(!force);
@@ -714,9 +702,6 @@ void World::activate_player(){
 i32 World::update_player(Player* player){
     auto* pilot=pilot_for(player);
     if(!pilot||!pilot->player)return 1;
-#ifdef TH_ENABLE_THPRAC
-    if(pilot->seat==local_player)update_practice(*this,state);
-#endif
     const bool spirit=player->state==3;
     pilot->presentation={player->position,player->state,true};
     if(pilot->seat==0)player_presentation={player->position,player->state,true};

@@ -63,7 +63,7 @@ bool WorldRollback::BeginRollbackFrame(Netplay::RollbackJournal& journal,WorldRo
         s.spell_records,s.clear_records);
     if(!economy_values(journal,s.economy,true))ok=false;
     auto& combat=static_cast<EnemyFrameWorld&>(b);
-    capture(combat.practice_time_lock,combat.player_state,combat.special_active,combat.spell_id,
+    capture(combat.player_state,combat.special_active,combat.spell_id,
         combat.player_flags,combat.spell_flags,combat.bomb_animation_flags,combat.special_ending,
         combat.target_locked,combat.target,combat.countdown_seconds,combat.countdown_hundredths,
         combat.spell_elapsed,combat.spell_bonus,combat.shared_spell_state,combat.camera_position);
@@ -78,18 +78,18 @@ bool WorldRollback::BeginRollbackFrame(Netplay::RollbackJournal& journal,WorldRo
     capture(e.random,e.rate,e.player_position,e.camera_delta,e.rank,e.difficulty,e.character,e.subtype,
         e.shared_integers,e.enemy_count,e.boss);
     auto& commands=b.enemy_commands;
-    capture(commands.practice_time_lock,commands.bosses,commands.manager_flags,commands.health_segments,
+    capture(commands.bosses,commands.manager_flags,commands.health_segments,
         commands.remaining_phases,commands.stage_section,commands.section_frame);
     capture(b.completion.mode,b.completion.state);
     auto& spell=b.spells;
     capture(spell.timer,spell.initial_bonus,spell.timeout,spell.frame_count,spell.circle_position,
         spell.name,spell.selection,spell.stage,spell.translation_rank,spell.replay,
-        spell.bomb_active,spell.practice_time_lock);
+        spell.bomb_active);
     auto& hud=b.hud;
     capture(hud.lives,hud.digits,hud.communication,hud.indicator,hud.elapsed,hud.previous_seconds,
         hud.score,hud.displayed_health,hud.target_health,hud.health,hud.frame_animation,hud.boss_name,
         hud.stars,hud.difficulty_intro,hud.difficulty_label,hud.bonus_digits,hud.spell_notice,
-        hud.item_notice,hud.spell_time_animation,hud.show_spell_time,hud.practice_skip_logo,hud.multiplayer);
+        hud.item_notice,hud.spell_time_animation,hud.show_spell_time,hud.multiplayer);
     auto& compositor=s.compositor;
     capture(compositor.copies,compositor.full_camera,compositor.play_camera,compositor.world_camera,
         compositor.region,compositor.clear_color);

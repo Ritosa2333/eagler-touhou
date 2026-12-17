@@ -14,7 +14,6 @@
 #include "GameManager.hpp"
 #include "GameWindow.hpp"
 #include "Gui.hpp"
-#include "PracticeRuntime.hpp"
 #include "ReplayExtension.hpp"
 #include "Rng.hpp"
 #include "ScreenEffect.hpp"
@@ -883,8 +882,6 @@ i32 UpdateMultiplayerDeath(Player *player)
             return 0;
         }
         --player->respawnTimer;
-        if (PracticeRuntime::OverlayAutoBomb())
-            g_CurFrameRawInput = TH_BUTTON_BOMB;
         if (player->respawnTimer == 0)
         {
             ReplayManager::RecordEventFlags(4);
@@ -897,13 +894,10 @@ i32 UpdateMultiplayerDeath(Player *player)
 
             if (GetPlayerLives(player->initParam) > 0 || MultiplayerGameplay::IsChallengeMode())
             {
-                if (!PracticeRuntime::OverlayInfinitePower())
-                {
-                    if (GetPlayerPower(player->initParam) <= 16)
-                        SetPlayerPower(player->initParam, 0);
-                    else
-                        AddPlayerPower(player->initParam, -16);
-                }
+                if (GetPlayerPower(player->initParam) <= 16)
+                    SetPlayerPower(player->initParam, 0);
+                else
+                    AddPlayerPower(player->initParam, -16);
                 g_ItemManager.SpawnItem(&player->pos, ITEM_POWER_BIG, 2);
                 for (i32 i = 0; i < 5; ++i)
                     g_ItemManager.SpawnItem(&player->pos, ITEM_POWER_SMALL, 2);
@@ -924,8 +918,7 @@ i32 UpdateMultiplayerDeath(Player *player)
             }
             else
             {
-                if (!PracticeRuntime::OverlayInfinitePower())
-                    SetPlayerPower(player->initParam, 0);
+                SetPlayerPower(player->initParam, 0);
                 for (i32 i = 0; i < 5; ++i)
                     g_ItemManager.SpawnItem(&player->pos, ITEM_FULL_POWER, 2);
                 g_Gui.powerDisplayUpdateFrames = 2;
@@ -1010,7 +1003,7 @@ i32 UpdateMultiplayerDeath(Player *player)
         return 0;
     }
 
-    if (!PracticeRuntime::OverlayInfiniteLives() && !MultiplayerGameplay::IsChallengeMode())
+    if (!MultiplayerGameplay::IsChallengeMode())
         AddPlayerLives(player->initParam, -1);
     g_Gui.lifeDisplayUpdateFrames = 2;
     SetPlayerBombs(player->initParam, GetPlayerInitialBombs(player->initParam));
@@ -1239,8 +1232,6 @@ Player *GetClosestActivePlayer(ZunVec3 *position)
         const f32 dx = player.pos.x - position->x;
         const f32 dy = player.pos.y - position->y;
         const f32 distance = dx * dx + dy * dy;
-        // Exact ties intentionally stay with the lower slot, matching the
-        // upstream multiplayer rule on every peer.
         if (!closest || distance < closestDistance)
         {
             closest = &player;
@@ -2515,10 +2506,8 @@ void Player::Die()
     g_EffectManager.SpawnSpecialEffect(12, &this->pos, 3, 1, 0xff4040ff);
 #endif
     g_EffectManager.SpawnEffect(6, &this->pos, 16, 0xffffffff, missOwner);
-    // Upstream THOverlay F1 (th07 mMuteki) patches only the immediate written
-    // by Player::Die at 0x43EE14: DEAD(2) -> INVULNERABLE(3). Keep all other
-    // hit feedback/timers exactly on the vanilla path.
-    this->playerState = PracticeRuntime::OverlayInvincible() ? PLAYER_STATE_INVULNERABLE : PLAYER_STATE_DEAD;
+    const i8 nextState = i8(PLAYER_STATE_DEAD);
+    this->playerState = nextState;
     this->invulnerabilityTimer = 0;
     g_SoundPlayer.PlaySoundByIdx(SOUND_PICHUN, 0);
 
@@ -3348,14 +3337,7 @@ void Player::UpdateBorderAndBombState()
         }
         else
         {
-            // THOverlay F6 does not call the bomb routine directly. Upstream
-            // patches the bomb test at 0x440B8E from g_CurFrameGameInput
-            // (0x4B9E50) to g_LastFrameRawInput (0x4B9E54). UpdateDeath below
-            // synthesizes Bomb into the current raw word, so it is consumed by
-            // this normal vanilla bomb path on the following tick.
-            const bool bombPressed = this->initParam == 0 && PracticeRuntime::OverlayAutoBomb()
-                                         ? ((g_LastFrameRawInput & TH_BUTTON_BOMB) != 0)
-                                         : IS_PRESSED_PLAYER(this, TH_BUTTON_BOMB);
+            const bool bombPressed = bool(IS_PRESSED_PLAYER(this, TH_BUTTON_BOMB));
             i32 bombsAvailable = (i32)g_GameManager.globals->bombsRemaining;
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
             if (MultiplayerGameplay::IsMultiplayer())
@@ -3380,15 +3362,12 @@ void Player::UpdateBorderAndBombState()
                 ReplayManager::RecordEventFlags(1);
                 g_GameManager.AddBombsUsed(1);
                 // THOverlay F3 patches the -1 immediate at 0x440BC7 to 0.
-                if (!PracticeRuntime::OverlayInfiniteBombs())
-                {
-#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-                    if (MultiplayerGameplay::IsMultiplayer())
-                        AddPlayerBombs(this->initParam, -1);
-                    else
+                #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+                if (MultiplayerGameplay::IsMultiplayer())
+                    AddPlayerBombs(this->initParam, -1);
+                else
 #endif
-                        g_GameManager.AddBombsRemaining(-1);
-                }
+                    g_GameManager.AddBombsRemaining(-1);
                 g_Gui.bombDisplayUpdateFrames = 2;
 #ifdef TH_ENABLE_NETPLAY
                 Netplay::Th07Rollback::TouchPlayerBombInfo(&this->bombInfo);
@@ -3449,13 +3428,6 @@ i32 Player::UpdateDeath()
             return 0;
         }
         this->respawnTimer--;
-        // Remaining F6 patches replace the vanilla respawnTimer load/sub/store
-        // at 0x440D2C..0x440D3D with a direct decrement plus
-        //   g_CurFrameRawInput = TH_BUTTON_BOMB (2).
-        // The next tick's patched bomb test above reads this through
-        // g_LastFrameRawInput, preserving the upstream one-tick ownership.
-        if (PracticeRuntime::OverlayAutoBomb())
-            g_CurFrameRawInput = TH_BUTTON_BOMB;
         if (this->respawnTimer == 0)
         {
             ReplayManager::RecordEventFlags(4);
@@ -3469,18 +3441,7 @@ i32 Player::UpdateDeath()
                 // changes the -16 immediate at 0x440DD3 to 0. Typed portable
                 // equivalent: preserve the entire death path but do not alter
                 // power while the option is active.
-                if (!PracticeRuntime::OverlayInfinitePower())
-                {
-                    if ((i32)g_GameManager.globals->currentPower <= 16)
-                    {
-                        g_GameManager.globals->currentPower = 0.0f;
-                        g_GameManager.RegenerateGameIntegrityCsum();
-                    }
-                    else
-                    {
-                        g_GameManager.AddCurrentPower(-16);
-                    }
-                }
+                LosePower(16);
                 g_ItemManager.SpawnItem(&this->pos, ITEM_POWER_BIG, 2);
                 g_ItemManager.SpawnItem(&this->pos, ITEM_POWER_SMALL, 2);
                 g_ItemManager.SpawnItem(&this->pos, ITEM_POWER_SMALL, 2);
@@ -3508,11 +3469,7 @@ i32 Player::UpdateDeath()
             }
             else
             {
-                if (!PracticeRuntime::OverlayInfinitePower())
-                {
-                    g_GameManager.globals->currentPower = 0.0f;
-                    g_GameManager.RegenerateGameIntegrityCsum();
-                }
+                LosePower(0);
                 g_ItemManager.SpawnItem(&this->pos, ITEM_FULL_POWER, 2);
                 g_ItemManager.SpawnItem(&this->pos, ITEM_FULL_POWER, 2);
                 g_ItemManager.SpawnItem(&this->pos, ITEM_FULL_POWER, 2);
@@ -3544,17 +3501,15 @@ i32 Player::UpdateDeath()
             this->playerSprite.scale.x = 3.0f;
             this->playerSprite.scale.y = 3.0f;
             g_AnmManager->SetAnmIdxAndExecuteScript(&this->playerSprite, ANM_SCRIPT_PLAYER_IDLE);
-            if ((i32)g_GameManager.globals->livesRemaining <= 0 &&
-                !PracticeRuntime::OverlayInfiniteLives())
+            const bool exhausted = (i32)g_GameManager.globals->livesRemaining <= 0;
+            if (exhausted)
             {
                 g_GameManager.isInRetryMenu = 1;
             }
             else
             {
                 // THOverlay F2 patches the -1 immediate at 0x44116B to 0.
-                PracticeRuntime::OnLifeDecrement();
-                if (!PracticeRuntime::OverlayInfiniteLives())
-                    g_GameManager.AddLivesRemaining(-1);
+                g_GameManager.AddLivesRemaining(-1);
                 g_Gui.lifeDisplayUpdateFrames = 2;
                 g_GameManager.SetBombsRemainingAndComputeCsum(g_Player.shooterData->initialBombs);
                 g_Gui.bombDisplayUpdateFrames = 2;
@@ -3954,10 +3909,6 @@ void Player::BreakBorder()
     this->invulnerabilityTimer = 40;
     this->borderInvulnerabilityTime = 40;
     g_GameManager.cherryPlus = g_GameManager.globals->cherryStart;
-    // Upstream th07_border_break @ 0x441DA4 is inside BreakBorder(), after
-    // the forced-break state transition and before the bomb-clear effect.
-    // Natural border expiration uses BreakBorderNaturally() and must not count.
-    PracticeRuntime::RecordBorderBreak();
     SpawnGrowingBomb(&this->pos, 32.0f, 16.0f, 50, 8);
     angle = -ZUN_PI;
     for (i = 0; i < 32; i++, angle += 0.19634955f)
@@ -4002,9 +3953,6 @@ void Player::UpdateUI()
 
 u32 Player::OnUpdate(Player *arg)
 {
-    // Native purple th07_record_key observes gameplay input at this owner,
-    // including Replay input. It must not run from a presentation-only frame.
-    if (arg == &g_Player) PracticeRuntime::RecordKeyInput(g_CurFrameGameInput);
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     if (MultiplayerGameplay::IsMultiplayer())
     {
@@ -4691,4 +4639,14 @@ ZunResult ShtData::LoadShtData(ShtData **data, const char *shtPath)
     free(rawFile);
     *data = parsed;
     return ZUN_SUCCESS;
+}
+
+void Player::LosePower(i32 amount)
+{
+    if (amount && (i32)g_GameManager.globals->currentPower > amount)
+        g_GameManager.AddCurrentPower(-amount);
+    else {
+        g_GameManager.globals->currentPower = 0.0f;
+        g_GameManager.RegenerateGameIntegrityCsum();
+    }
 }

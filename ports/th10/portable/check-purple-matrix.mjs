@@ -1,7 +1,7 @@
 import {spawn} from 'node:child_process';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
-import {sections} from '../web/sdl-runtime/practice-sections.mjs';
+import {sections} from './check-th10-practice.mjs';
 const root=resolve(import.meta.dirname,'..'),out=resolve(root,'web/artifacts/purple-check');
 const cases=sections.map(s=>s.id);[5,5,7,8,6,4,6].forEach((count,stage)=>{for(let part=1;part<=count;part++)cases.push(10000+(stage+1)*100+part);});
 const results=[];

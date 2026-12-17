@@ -58,6 +58,7 @@ struct MainMenu
     ZunResult DrawStartMenu();
     u32 OnUpdateOptionsMenu();
     ZunResult DrawReplayMenu() const;
+    bool SelectPracticeStage();
     ZunResult ChoosePracticeLevel() const;
     bool WeirdSecondInputCheck();
     void ColorMenuItem(AnmVm *, i32, i32, i32) const;

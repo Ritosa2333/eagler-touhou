@@ -47,6 +47,339 @@ def execute(name, *sources):
     return run(binary)
 
 
+def check_field_updates():
+    header = work/"stock.hpp"
+    source = work/"stock.cpp"
+    extension = work/"inventory.cpp"
+    index = work/"stock_hooks.hpp"
+    bound = work/"stock_bound.cpp"
+    header.write_text("""#pragma once
+struct Bin { int units = 0; };
+struct Stock {
+    Bin left, right;
+    int visit = 0;
+    void record() {}
+    int count = 3, totals[2] = {};
+    void update();
+};
+""")
+    source.write_text("""#include "stock.hpp"
+#include <algorithm>
+void Stock::update() {
+    if (count < 1) return;
+    totals[0] = count--;
+    --count;
+    if (count == 2) { int local = 9; record(); }
+    record();
+    totals[1] = count;
+    switch (count) { case 2: left.units = count; break; }
+    struct Reset {
+        Stock& stock;
+        ~Reset() { stock.right.units = 0; }
+    };
+    right.units = std::clamp(count, 0, 10);
+}
+""")
+    extension.write_text("""#include "hooks.hpp"
+#include "stock.hpp"
+#include <cassert>
+namespace inventory {
+MOD_HOOK(Stock::update, GUARD_DECREMENT, &Stock::count)
+bool spend() { return false; }
+MOD_HOOK(Stock::update, AFTER_ELEMENT_STORE, &Stock::totals, 1)
+void audit(Stock& self) { self.totals[1] *= 10; }
+MOD_HOOK(Stock::update, AFTER_MEMBER_STORE, &Stock::right, &Bin::units)
+void pack(Stock& self) { self.right.units *= 3; }
+MOD_HOOK(Stock::update, BEFORE_CALL, &Stock::record, 0, 2)
+void first(Stock& self, int local) { self.visit = local; }
+MOD_HOOK(Stock::update, AFTER_CASE, 2)
+void scale(Stock& self) { self.left.units *= 2; }
+MOD_HOOK(Stock::update, FALLTHROUGH)
+void close(Stock& self) { self.totals[0] += self.totals[1]; }
+}
+int main() {
+    Stock stock;
+    stock.update();
+    assert(stock.visit == 9);
+    assert(stock.count == 2 && stock.totals[0] == 23 && stock.totals[1] == 20);
+    assert(stock.left.units == 4 && stock.right.units == 6);
+    stock.count = 0;
+    stock.update();
+    assert(stock.totals[0] == 23);
+}
+""")
+    for code in ["--count;", "count--;"]:
+        source.write_text(source.read_text().replace("--count;", code))
+        run(*driver, extension, index, "--host", source, "--cxx", compiler,
+            "--depfile", work/"stock_index.d", *flags)
+        run(*driver, source, bound, "--header", header, "--header", index, "--cxx", compiler,
+            "--depfile", work/"stock_bound.d", *flags)
+        for dep in ("stock_index.d", "stock_bound.d"):
+            assert header.name in (work/dep).read_text()
+        execute("inventory", bound, extension)
+    source.write_text(source.read_text().replace("    count--;", "    count--; count--;"))
+    run(*driver, source, bound, "--header", header, "--header", index, *flags,
+        fail="expected one field assignment")
+    source.write_text(source.read_text().replace("    count--; count--;", "    count--;"))
+    extension.write_text(extension.read_text().replace("&Stock::totals, 1", "&Stock::totals, 2"))
+    run(*driver, extension, index, "--host", source, *flags)
+    run(*driver, source, bound, "--header", header, "--header", index, *flags,
+        fail="expected in-bounds array index")
+
+
+def check_fragments():
+    header, source, outer, inner, plugin, index, bound = (
+        work / name for name in ("warehouse.hpp", "warehouse.cpp", "aisle.inc", "bin.inc",
+                                 "restock.cpp", "restock.hpp", "warehouse_bound.cpp"))
+    header.write_text("""#pragma once
+namespace storage {
+inline bool enabled = false;
+static void move(bool);
+}
+""")
+    outer.write_text('#pragma once\n#include "bin.inc"\n')
+    inner.write_text("""namespace storage {
+struct Bin { int level = 0; };
+static Bin bin;
+static int units = 4, visits = 0, fees = 0;
+static void move(bool charge) {
+    ++visits;
+    bin.level = 2;
+    --units;
+    if (charge) fees = fees + 1; else fees += 9;
+}
+}
+""")
+    source.write_text("""#include "warehouse.hpp"
+#include "aisle.inc"
+int main() {
+    using namespace storage;
+    move(true);
+    if (bin.level!=2 || visits!=1 || units!=3 || fees!=1) return 1;
+    enabled=true;
+    move(true);
+    if (bin.level!=7 || visits!=1 || units!=3 || fees!=1) return 2;
+    move(false);
+    return fees != 10;
+}
+""")
+    plugin.write_text("""#include "hooks.hpp"
+namespace app {
+MOD_HOOK(storage::move, MODIFY_ASSIGNMENT, "level", 1)
+int level(int value, bool charge) { return charge ? value+5 : value; }
+MOD_HOOK(storage::move, GUARD_WRITE, "visits", "++")
+bool visit() { return false; }
+MOD_HOOK(storage::move, GUARD_WRITE, "units", "--")
+bool sell() { return false; }
+MOD_HOOK(storage::move, GUARD_WRITE, "fees", "=")
+bool charge() { return false; }
+}
+""")
+    pieces = ["--fragment", outer, "--fragment", inner]
+    listing = [*driver, plugin, index, "--host", source, *pieces, *flags]
+    weaving = [*driver, source, bound, "--header", header, "--header", index,
+               "--gate", "::storage::enabled", *pieces, *flags]
+    initial = inner.read_text()
+    run(*listing)
+    run(*weaving)
+    execute("warehouse", bound, plugin)
+    if inner.read_text() != initial:
+        raise RuntimeError("fragment modified")
+    inner.write_text(initial.replace("--units;", "--units; --units;"))
+    run(*weaving, fail="expected one standalone update")
+    inner.write_text("#define SELL --units\n" + initial.replace("--units;", "SELL;"))
+    run(*weaving, fail="macro update")
+    inner.write_text(initial)
+    outer.write_text('#include "bin.inc"\n#include "bin.inc"\n')
+    run(*listing, fail="repeated or cyclic fragment")
+    outer.write_text('#include "aisle.inc"\n')
+    run(*listing, fail="repeated or cyclic fragment")
+    outer.write_text('')
+    run(*listing, fail="missing direct fragment include")
+
+
+def check_checkout():
+    header, source, plugin, index, bound = (work / name for name in
+        ("checkout.hpp", "checkout.cpp", "discount.cpp", "discount.hpp", "bill.cpp"))
+    header.write_text("""#pragma once
+namespace store {
+inline bool enabled = false;
+struct Bill {
+    int total = 0, calls = 0;
+    int add(int price) { return total += price; }
+    int finish();
+};
+}
+""")
+    source.write_text("""#include "checkout.hpp"
+int store::Bill::finish() {
+    add(3);
+    if (total > 0) { add(5); }
+    return total + 1;
+}
+int main() {
+    store::Bill bill;
+    if (bill.finish()!=9 || bill.calls!=0) return 1;
+    store::enabled=true;
+    if (bill.finish()!=0 || bill.calls!=1 || bill.total!=16) return 2;
+    if (bill.finish()!=25 || bill.calls!=2) return 3;
+    bill.total=-10;
+    return bill.finish()!=-6 || bill.calls!=2;
+}
+""")
+    plugin.write_text("""#include "hooks.hpp"
+#include "checkout.hpp"
+namespace shop {
+MOD_HOOK(store::Bill::finish, CANCEL_AFTER_CALL, &store::Bill::add, 1, 2)
+std::optional<int> discount(store::Bill& self) {
+    ++self.calls;
+    if (self.total == 16) return 0;
+    return std::nullopt;
+}
+}
+""")
+    listing = [*driver, plugin, index, "--host", source, *flags]
+    weaving = [*driver, source, bound, "--header", header, "--header", index,
+               "--gate", "::store::enabled", *flags]
+    run(*listing)
+    run(*weaving)
+    execute("checkout", bound, plugin)
+    original = source.read_text()
+    for code, message in [("add(5); add(1);", "duplicate matching call"),
+                          ("", "missing matching call"),
+                          ("int price = add(5);", "needs a standalone call")]:
+        source.write_text(original.replace("add(5);", code))
+        run(*weaving, fail=message)
+    source.write_text(original)
+    plugin.write_text(plugin.read_text().replace("optional<int>", "optional<long>"))
+    run(*listing)
+    run(*weaving, fail="needs std::optional of the original return type")
+
+    # A price adjustment must affect just one of two identical callees.
+    # Keep the original cancellation case and its rejection checks above.
+    source.write_text(original.split("int main()")[0] + """int main() {
+    store::Bill bill;
+    if (bill.finish() != 9 || bill.total != 8) return 1;
+    store::enabled = true;
+    return bill.finish() != 22 || bill.total != 21;
+}
+""")
+    modifier = """#include "hooks.hpp"
+#include "checkout.hpp"
+namespace shop {
+MOD_HOOK(store::Bill::finish, MODIFY_ARG, &store::Bill::add, 0, 1, 2)
+int double_price(int price) { return price * 2; }
+}
+"""
+    plugin.write_text(modifier)
+    run(*listing)
+    run(*weaving)
+    execute("price", bound, plugin)
+    for selector, error in [("0, 2, 2", "invalid call index or count"),
+                            ("0, 0, 1", "duplicate matching call"),
+                            ("0, 0, 3", "missing matching call")]:
+        plugin.write_text(modifier.replace("0, 1, 2", selector))
+        run(*listing)
+        run(*weaving, fail=error)
+
+    # A string literal decays to the callee's pointer type. Check both
+    # invocations, including the unmodified one, and keep type errors fatal.
+    header.write_text("""#pragma once
+namespace store {
+inline bool enabled = false;
+struct Bill {
+    int code = 0;
+    void label(const char* text) { code = code * 10 + (text[0] - '0'); }
+    void receipt();
+};
+}
+""")
+    source.write_text("""#include "checkout.hpp"
+void store::Bill::receipt() {
+    label("1");
+    label("2");
+}
+int main() {
+    store::Bill bill;
+    bill.receipt();
+    if (bill.code != 12) return 1;
+    store::enabled = true;
+    bill.receipt();
+    return bill.code != 1232;
+}
+""")
+    label = """#include "hooks.hpp"
+#include "checkout.hpp"
+namespace shop {
+MOD_HOOK(store::Bill::receipt, MODIFY_ARG, &store::Bill::label, 0, 0, 2)
+const char* first_label(const char* text) { return text[0] == '1' ? "3" : text; }
+}
+"""
+    plugin.write_text(label)
+    run(*listing)
+    run(*weaving)
+    execute("receipt", bound, plugin)
+    plugin.write_text(label.replace("const char* first_label", "const void* first_label"))
+    run(*listing)
+    run(*weaving, fail="argument transform must preserve type")
+
+    # Only the outer test gates the shipment. The nested stock check
+    # remains part of the original operation.
+    header.write_text("""#pragma once
+namespace store {
+inline bool enabled = false;
+struct Bill {
+    int units = 0, visits = 0;
+    bool hold = false;
+    void ship();
+};
+}
+""")
+    shipment = """#include "checkout.hpp"
+void store::Bill::ship() {
+    ++visits;
+    if (units > 0) {
+        --units;
+        if (units > 3) --units;
+    }
+}
+int main() {
+    store::Bill bill;
+    bill.units = 8;
+    bill.hold = true;
+    bill.ship();
+    if (bill.units != 6 || bill.visits != 1) return 1;
+    store::enabled = true;
+    bill.ship();
+    if (bill.units != 6 || bill.visits != 2) return 2;
+    bill.hold = false;
+    bill.ship();
+    return bill.units != 4 || bill.visits != 3;
+}
+"""
+    source.write_text(shipment)
+    plugin.write_text("""#include "hooks.hpp"
+#include "checkout.hpp"
+namespace shop {
+MOD_HOOK(store::Bill::ship, GUARD_OUTER_FIELD, &store::Bill::units)
+bool release(store::Bill& self) { return !self.hold; }
+}
+""")
+    run(*listing)
+    run(*weaving)
+    execute("shipment", bound, plugin)
+    for condition in ("if (visits > 0)", "if (units > 0) ++visits; if (units > 0)"):
+        source.write_text(shipment.replace("if (units > 0)", condition))
+        run(*weaving, fail="expected one conditional reading that field")
+    source.write_text(shipment.replace("if (units > 3) --units;\n    }",
+                                       "if (units > 3) --units;\n    } else ++visits;"))
+    run(*weaving, fail="guard needs a standalone if without else")
+
+
+check_checkout()
+check_field_updates()
+check_fragments()
+
 before = fingerprints()
 for name, defines in [("extended", ["-DTRANSFORM"]), ("basic", [])]:
     source = instrument(name, [plugin], defines)

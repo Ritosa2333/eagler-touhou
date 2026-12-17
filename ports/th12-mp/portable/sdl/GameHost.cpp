@@ -63,7 +63,6 @@ const double* Game::host_state_values(){
     v[HostFast]=th12_player_speed(0);v[HostSlow]=th12_player_speed(1);
     v[HostPaused]=external_paused||(menus&&(menus->state.scene==MenuScene::Pause||menus->state.scene==MenuScene::PauseConfirm));
     v[HostCaptureSerial]=capture_serial;v[HostDrawCalls]=gpu.draws;v[HostVertices]=gpu.vertices;
-    v[HostPracticeVertices]=practice_ui.vertices();v[HostCapturing]=practice_ui.captures();
     v[HostTrack]=double(reinterpret_cast<uintptr_t>(host_track.c_str()));v[HostSeeking]=seek_target>=0;
     return v.data();
 }
@@ -98,7 +97,4 @@ bool Game::playback(int action,const char* path,int value){
     if(action==4&&value>=0&&value<=8000){external_rate=value?value/1000.:64;return true;}
     return false;
 }
-void Game::practice_key(int code,bool down){practice_ui.key(code,down);}
-int Game::practice_pointer(int type,int id,float x,float y,bool desktop){return practice_ui.pointer(type,id,x,y,desktop);}
-void Game::practice_wheel(float x,float y,float horizontal,float vertical){practice_ui.wheel(x,y,horizontal,vertical);}
 }

@@ -157,8 +157,7 @@ function Resolve-RuntimeBuildPlan(
     [string] $Variant,
     [bool] $Thcrap,
     [bool] $Thprac,
-    [string] $AssetRoot,
-    [AllowEmptyString()] [string] $RuntimeExtension
+    [string] $AssetRoot
 ) {
     $resolver = Join-Path $project 'scripts\resolve-runtime-build.mjs'
     $resolverArgs = @(
@@ -167,8 +166,7 @@ function Resolve-RuntimeBuildPlan(
         "--variant=$Variant",
         "--thcrap=$($Thcrap.ToString().ToLowerInvariant())",
         "--thprac=$($Thprac.ToString().ToLowerInvariant())",
-        "--asset-root=$AssetRoot",
-        "--runtime-extension=$RuntimeExtension"
+        "--asset-root=$AssetRoot"
     )
     $json = & node @resolverArgs
     if ($LASTEXITCODE -ne 0) { throw "$Game/$Variant Runtime build profile resolution failed: $LASTEXITCODE" }
@@ -353,10 +351,6 @@ if ($selectedPreloadGames.Count -gt 0 -and -not $runtimeReleasePath) {
     $cmake = Find-BuildTool $CMake 'CMake' 'Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe'
     $ninja = Find-BuildTool $Ninja 'Ninja' 'Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe'
 }
-$thpracPortableCMake = Get-EaglerWorkspacePath $workspaceLayout 'thprac' 'portable\cmake\AttachReallyportable.cmake'
-if (-not $runtimeReleasePath -and @($selectedPreloadGames | Where-Object { [bool]$featureSettings.games.$_.thprac }).Count -gt 0 -and -not (Test-Path -LiteralPath $thpracPortableCMake -PathType Leaf)) {
-    throw "Reallyportable thprac CMake adapter not found: $thpracPortableCMake"
-}
 
 if (-not (Test-Path -LiteralPath $temporaryRoot)) { New-Item -ItemType Directory -Path $temporaryRoot -Force | Out-Null }
 if (Test-Path -LiteralPath $stagingRoot) { Remove-Item -LiteralPath $stagingRoot -Recurse -Force }
@@ -490,8 +484,7 @@ foreach ($game in $buildPreloadGames) {
     }
     $thcrapEnabled = $downloadableLanguages.Count -gt 0
     $thpracEnabled = [bool]$featureEntry.thprac
-    $runtimeExtension = if ($thpracEnabled) { $thpracPortableCMake } else { '' }
-    $plan = Resolve-RuntimeBuildPlan $game 'normal' $thcrapEnabled $thpracEnabled $assetRoot $runtimeExtension
+    $plan = Resolve-RuntimeBuildPlan $game 'normal' $thcrapEnabled $thpracEnabled $assetRoot
     $source = Get-EaglerWorkspacePath $workspaceLayout $plan.workspaceRepository
     $configureArguments = @('-S', $source, '-B', $build, '-G', 'Ninja')
     if ($ninjaArgument) { $configureArguments += $ninjaArgument }
@@ -513,7 +506,7 @@ foreach ($game in $buildPreloadGames) {
     $downloadableLanguages = @($featureEntry.languages | Where-Object { $_ -ne 'ja' })
     $thcrapEnabled = $downloadableLanguages.Count -gt 0
     $assetRoot = if ($game -eq 'th06') { $th06Assets } else { $th07Assets }
-    $plan = Resolve-RuntimeBuildPlan $game 'multiplayer' $thcrapEnabled $false $assetRoot ''
+    $plan = Resolve-RuntimeBuildPlan $game 'multiplayer' $thcrapEnabled $false $assetRoot
     $source = Get-EaglerWorkspacePath $workspaceLayout $plan.workspaceRepository
     $configureArguments = @('-S', $source, '-B', $build, '-G', 'Ninja')
     if ($ninjaArgument) { $configureArguments += $ninjaArgument }

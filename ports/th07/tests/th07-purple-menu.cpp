@@ -1,24 +1,31 @@
-#include <cstdint>
-#include "PurpleHotkey.hpp"
-#include "PurplePlatform.hpp"
+#include "thprac_games.h"
+#include "thprac_launcher_tools.h"
 #include <imgui_internal.h>
 #include <cassert>
 #include <cstdio>
-static ThpracImGui::Locale fixtureLocale = ThpracImGui::Locale::ZhCN;
-ThpracImGui::Locale ThpracImGui::GetLocale() { return fixtureLocale; }
+#include <filesystem>
+#include <fstream>
+#include <string>
 
-int main()
+namespace THPrac {
+extern bool g_record_key_aps;
+extern std::vector<uint16_t> g_recorded_keys;
+extern uint32_t g_key_mask[];
+}
+
+void menuCases()
 {
-    ImGui::CreateContext();
+    using namespace THPrac;
     auto& io = ImGui::GetIO();
     io.DisplaySize = ImVec2(640, 480);
     io.DeltaTime = 1.0f / 60.0f;
     io.IniFilename = nullptr;
-    io.Fonts->AddFontDefault();
+    for (int locale = 0; locale < 3; ++locale) io.Fonts->AddFontDefault();
     unsigned char* pixels;
     int width, height;
     io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
-    bool status = false;
+    THPrac::Gui::LocaleSet(THPrac::Gui::LOCALE_EN_US);
+    THPrac::Gui::GuiHotKey hotkey("Enemy Invincible", "U", 'U');
     ImVec2 target;
     for (int frame = 0; frame < 12; ++frame)
     {
@@ -29,53 +36,57 @@ int main()
         ImGui::Begin("Mod Menu", nullptr, ImGuiWindowFlags_AlwaysAutoResize);
         const int colors = GImGui->ColorStack.Size;
         const int flags = GImGui->ItemFlagsStack.Size;
-        PracticeRuntime::DrawPurpleHotkey("U", "Enemy Invincible", status);
+        hotkey();
         assert(GImGui->ColorStack.Size == colors);
         assert(GImGui->ItemFlagsStack.Size == flags);
         const auto lo = ImGui::GetItemRectMin(), hi = ImGui::GetItemRectMax();
         target = ImVec2((lo.x + hi.x) * .5f, (lo.y + hi.y) * .5f);
         assert(hi.x > lo.x && hi.y > lo.y);
-        if (frame == 3) assert(status);
-        if (frame == 8) assert(!status);
+        if (frame == 3) assert(*hotkey);
+        if (frame == 8) assert(!*hotkey);
         ImGui::End();
         ImGui::Render();
         assert(ImGui::GetDrawData()->Valid);
     }
-    auto& monitor = PracticeRuntime::key_monitor;
-    PracticeRuntime::THGuiTestReactionTest reaction;
+    THGuiTestReactionTest reaction;
     for (int locale = 0; locale < 3; ++locale)
     {
         reaction.Reset();
         ImGui::NewFrame();
         ImGui::Begin("Reaction test");
-        fixtureLocale = static_cast<ThpracImGui::Locale>(locale);
+        THPrac::Gui::LocaleSet(static_cast<THPrac::Gui::locale_t>(locale));
         assert(reaction.GuiUpdate(true));
         ImGui::End();
         ImGui::Render();
         assert(ImGui::GetDrawData()->Valid);
     }
     std::puts("TH07 native reaction cold-open/reset/locales draw PASS");
-    monitor.g_record_key_aps = true;
-    monitor.record({0x4, 0x100}, 0);
-    monitor.record({0x4, 0x100}, 0x11);
-    assert(monitor.g_keys_down[eagler::thprac::Key_Up]);
-    assert(monitor.g_keys_down[eagler::thprac::Key_Z]);
-    assert(!monitor.g_key_mask[eagler::thprac::Key_C]);
-    assert(monitor.g_aps_cur == 2);
-    monitor.record({0x4, 0x100}, 0x11);
-    assert(monitor.g_aps_cur == 2);
-    monitor.record({0x4, 0x100}, 0);
-    assert(monitor.g_aps_cur == 4);
-    for (int tick = 0; tick < 62; ++tick) monitor.record({0x4, 0x100}, 0);
-    assert(monitor.g_aps_cur == 0 && monitor.keys_per_sec.size() == 60);
-    assert(monitor.csv().find("frame,aps,up,down,left,right,Z,X,C,D,Ctrl,Shift\n") == 0);
+    g_record_key_aps = true;
+    ClearKeyRecord();
+    RecordKey(7, 0);
+    RecordKey(7, 0x11);
+    assert(g_recorded_keys.back() == 0x11 && !g_key_mask[6]);
+    assert(GetKeyAPS().back() == 2);
+    RecordKey(7, 0x11);
+    assert(GetKeyAPS().back() == 2);
+    RecordKey(7, 0);
+    assert(GetKeyAPS().back() == 4);
+    for (int tick = 0; tick < 62; ++tick) RecordKey(7, 0);
+    assert(GetKeyAPS().back() == 0);
+    assert(!std::filesystem::exists("APS.csv"));
+    SaveKeyRecorded();
+    std::ifstream csv("APS.csv");
+    std::string row;
+    assert(std::getline(csv, row));
+    if (row.ends_with('\r')) row.pop_back();
+    assert(row == "frame,aps,up,down,left,right,Z,X,C,D,Ctrl,Shift");
+    assert(std::getline(csv, row) && std::getline(csv, row));
+    assert(row.starts_with("2,2,O,-,-,-,O,-,-,-,-,-"));
     ImGui::NewFrame();
-    PracticeRuntime::KeysHUD(7, ImVec2(1280, 0), ImVec2(833, 0), PracticeRuntime::KeyRectStyle{}, true, false);
+    KeysHUD(7, ImVec2(1280, 0), ImVec2(833, 0), KeyRectStyle{}, true, false);
     ImGui::Render();
     assert(ImGui::GetDrawData()->Valid && ImGui::GetDrawData()->TotalVtxCount > 0);
-    monitor.clear_record();
-    assert(monitor.g_recorded_keys.empty() && monitor.g_recorded_aps.empty());
-    ImGui::DestroyContext();
-    std::puts("TH07 native purple HUD: key mapping, 60-tick APS, CSV, actual ImGui draw PASS");
-    std::puts("TH07 native purple hotkey: cold open, click, toggle, reopen stacks PASS");
+    ClearKeyRecord();
+    assert(g_recorded_keys.empty() && GetKeyAPS().empty());
+    g_record_key_aps = false;
 }

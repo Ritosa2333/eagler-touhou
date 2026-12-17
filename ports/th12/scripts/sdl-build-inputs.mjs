@@ -1,3 +1,4 @@
+import {practiceBuild} from './practice-build.mjs';
 import {createHash} from 'node:crypto';
 import {readFileSync,readdirSync} from 'node:fs';
 import {relative,resolve} from 'node:path';
@@ -12,7 +13,10 @@ function walk(directory,pattern=compiled){
 }
 
 export function sdlBuildInputs(root,common=resolve(process.env.EAGLER_COMMON_ROOT??resolve(root,'../../common'))){
-  const files=[...walk(resolve(root,'portable/sdl')),...walk(resolve(root,'src')),
+  const plugin=process.env.TH_ENABLE_THPRAC==='0'||process.env.TH12_THPRAC==='0'?[]:[
+    ...practiceBuild(root,common).inputs,resolve(common,'third_party/thprac/thprac/src/thprac/portable/thprac.cmake'),
+    resolve(root,'scripts/practice-build.mjs')];
+  const files=[...plugin,...walk(resolve(root,'portable/sdl')),...walk(resolve(root,'src')),
     ...walk(resolve(common,'browser'),/\.(?:mjs|js)$/),...walk(resolve(common,'contracts'),/\.(?:mjs|js)$/),
     ...walk(resolve(common,'include')),...walk(resolve(common,'src')),...walk(resolve(common,'third_party/imgui')),
     resolve(root,'CMakeLists.txt'),resolve(root,'third_party/stb_vorbis/stb_vorbis.h'),

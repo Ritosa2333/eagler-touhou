@@ -17,9 +17,6 @@ struct PlayerFrameEnvironment {
     PlayerLifecycleEnvironment* lifecycle;
     PlayerMovementEnvironment* movement;
     PlayerShootingEnvironment* shooting;
-#ifdef TH_ENABLE_THPRAC
-    PracticeState* practice=nullptr;
-#endif
     virtual void clear_bullets(bool include_protected)=0;
     virtual void clear_lasers(bool include_protected)=0;
     virtual void cancel_bullet_circle(const Vec3& position,float radius,bool animated)=0;
@@ -30,4 +27,5 @@ struct PlayerFrameEnvironment {
     virtual void drop_power(const Vec3& position,i32 kind,float angle)=0;
     virtual void game_over(bool replay)=0;
 };
+void consume_bomb(Player& player,PlayerFrameEnvironment& env);
 }

@@ -25,7 +25,6 @@ const anmHeader = read("th07-eagler/src/AnmManager.hpp");
 const asciiManager = read("th07-eagler/src/AsciiManager.cpp");
 const controller = read("th07-eagler/src/Controller.cpp");
 const helper = read("th07-eagler/src/TextHelper.cpp");
-const thpracImGui = read("th07-eagler/src/ThpracImGui.cpp");
 const cmake = read("th07-eagler/CMakeLists.txt");
 const fileSystem = read("th07-eagler/src/FileSystem.cpp");
 const localization = read("th07-eagler/src/Localization.cpp");
@@ -59,13 +58,6 @@ requireText(cmake, "msgothic.ttc", "TH07 vanilla Ume Gothic resource");
 requireText(helper, 'Localization::Active() ? "unifont.otf" : "msgothic.ttc"', "TH07 vanilla/localized font split");
 if (helper.includes("NotoSans")) {
   throw new Error("TH07 must not introduce a Noto Sans game-text fallback");
-}
-const thpracFontBuilder = thpracImGui.slice(
-  thpracImGui.indexOf("bool BuildLocaleFont"),
-  thpracImGui.indexOf("bool BuildLocaleFont") + 1800);
-if (!thpracFontBuilder.includes('FileSystem::GetBasePath("unifont.otf")') ||
-    !thpracFontBuilder.includes("AddFontFromFileTTF") || thpracFontBuilder.includes("AddSystemFont")) {
-  throw new Error("TH07 thprac ImGui must load the same GNU Unifont OTF instead of a system-font candidate");
 }
 const originalGameError = read("th07/src/th07/GameErrorContext.cpp");
 const main = read("th07-eagler/src/main.cpp");

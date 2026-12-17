@@ -59,8 +59,8 @@ bool user_replay_name(const std::string& name) {
 }  // namespace
 
 Application::~Application() {
-#if TH_ENABLE_THPRAC
-    practice.shutdown();
+#ifdef THPRAC_PORTABLE
+    THPrac::Sdl::close_overlay();
 #endif
 }
 
@@ -96,8 +96,8 @@ void Application::sample_input() {
         gamepad = nullptr;
     }
     const bool accepts_gamepad =
-#if TH_ENABLE_THPRAC
-        practice.accepts_gamepad();
+#ifdef THPRAC_PORTABLE
+        !THPrac::Sdl::enabled || !THPrac::Sdl::captures_keyboard();
 #else
         true;
 #endif
@@ -119,6 +119,9 @@ void Application::sample_input() {
         if (SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_DPAD_LEFT)) held |= InputState::kLeft;
         if (SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT)) held |= InputState::kRight;
     }
+#endif
+#ifdef THPRAC_PORTABLE
+    if (THPrac::Sdl::enabled) THPrac::Sdl::filter_scancodes(keys);
 #endif
     const u32 physical = keyboard_input_bits(keys);
     const u32 pad = session.globals.pad_input_bits(buttons);
@@ -143,31 +146,11 @@ void Application::sample_input() {
                   i32(std::clamp(touch.x, state.min_x, state.max_x) * 128.f),
                   i32(std::clamp(touch.y, state.min_y, state.max_y) * 128.f)};
     }
-#if TH_ENABLE_THPRAC
-    practice.poll(*this, keys, held | pad | physical);
-    if (practice.captures_input()) {
+#ifdef THPRAC_PORTABLE
+    if (THPrac::Sdl::enabled && THPrac::Sdl::captures_keyboard()) {
         std::memset(keys, 0, sizeof(keys));
         held = buttons = 0;
         target = {};
-    } else if (session.globals.practice_tools && session.supervisor.current == SceneId::Game &&
-               (session.game.flags & GameManager::kMenuOpen) == 0) {
-        u8 vk[256]{};
-        vk['A'] = keys[0x1e];
-        vk['Z'] = (physical | held | pad) & InputState::kShot ? 0x80 : 0;
-        vk['X'] = (physical | held | pad) & InputState::kBomb ? 0x80 : 0;
-        vk['C'] = (physical | held | pad) & InputState::kRelease ? 0x80 : 0;
-        vk['D'] = keys[0x20]; vk['Q'] = keys[0x10]; vk['R'] = keys[0x13];
-        vk[27] = keys[0x01];
-        vk[160] = (physical | held | pad) & InputState::kSlow ? 0x80 : 0;
-        practice.input.apply(vk);
-        keys[0x2c] = keys[0x2d] = keys[0x2e] = keys[0x2a] = keys[0x36] = 0;
-        held = (held | pad) & ~(InputState::kShot | InputState::kBomb | InputState::kRelease | InputState::kSlow);
-        buttons = 0;
-        if (vk['Z']) held |= InputState::kShot;
-        if (vk['X']) held |= InputState::kBomb;
-        if (vk['C']) held |= InputState::kRelease | InputState::kSkip;
-        if (vk[160] || vk[161]) held |= InputState::kSlow;
-        practice.key_monitor.record({0x8, 0x200, 0xa00}, held | keyboard_input_bits(keys));
     }
 #endif
     std::memcpy(session.keyboard_state, keys, sizeof(keys));
@@ -188,16 +171,14 @@ void Application::sample_input() {
 void Application::set_hosted_key(const char* dom_code, bool down) {
     const i16 di = dom_code_to_di(dom_code);
     if (di >= 0) hosted_keys[di] = down ? 0x80 : 0;
-#if TH_ENABLE_THPRAC
-    practice.key(di, down);
-#endif
 }
 
 void Application::clear_hosted_keys() {
     std::memset(hosted_keys, 0, sizeof(hosted_keys));
     touch_controls.cancel();
-#if TH_ENABLE_THPRAC
-    practice.clear();
+#ifdef THPRAC_PORTABLE
+    if (THPrac::Sdl::enabled) THPrac::Sdl::reset_input();
+    practice_pointer = -1;
 #endif
 }
 
@@ -226,8 +207,16 @@ touhou::input::TouchState Application::touch_state() const {
 }
 
 void Application::touch_pointer(unsigned type, int id, float x, float y) {
-#if TH_ENABLE_THPRAC
-    if (practice.touch(type, id, x * 640.f, y * 480.f) || practice.captures_input()) return;
+#ifdef THPRAC_PORTABLE
+    if (THPrac::Sdl::enabled) {
+        if (type == 0 && practice_pointer < 0 && THPrac::Sdl::captures_pointer())
+            practice_pointer = id;
+        if (practice_pointer == id) {
+            THPrac::Sdl::pointer_position(type == 0 ? 1 : type == 2 ? 2 : 0, x * 640.f, y * 480.f);
+            if (type == 2) practice_pointer = -1;
+            return;
+        }
+    }
 #endif
     const bool slow = (keyboard_input_bits(hosted_keys) & InputState::kSlow) != 0;
     touch_controls.pointer(type, id, x, y, touch_time_ms(), touch_state(), slow);
@@ -261,9 +250,6 @@ bool Application::initialize(const char* archive_path, u32 render_scale, const c
     session.load_config();
     graphics.animations = &session.animations;
     if (!graphics.initialize(render_scale)) { failure = graphics.error; return false; }
-#if TH_ENABLE_THPRAC
-    if (!practice.initialize(*this)) return false;
-#endif
 
     session.attach_device(&graphics);
 #if defined(__EMSCRIPTEN__) || defined(TH16_HAS_SDL)
@@ -318,13 +304,7 @@ bool Application::step(FrameTiming* timing) {
         timing->audio = host_now_ns() - began;
         began = host_now_ns();
     }
-#if TH_ENABLE_THPRAC
-    practice.render(*this);
-#endif
     graphics.present();
-#if TH_ENABLE_THPRAC
-    practice.presented();
-#endif
     if (timing != nullptr) timing->present = host_now_ns() - began;
     ++frames;
     if (!graphics.error.empty()) failure = graphics.error;
@@ -334,8 +314,8 @@ bool Application::step(FrameTiming* timing) {
 bool Application::step_at(double wall_seconds, FrameTiming* timing) {
     if (!initialized) return false;
     u64 began = host_now_ns();
-#if TH_ENABLE_THPRAC
-    const u32 steps = clock.begin_frame(wall_seconds, practice.frames_per_second(session.game.mode == 1, session.host_input));
+#ifdef THPRAC_PORTABLE
+    const u32 steps = clock.begin_frame(wall_seconds, THPrac::Sdl::enabled ? 1.0 / THPrac::Sdl::interval : 60.0);
 #else
     const u32 steps = clock.begin_frame(wall_seconds);
 #endif
@@ -368,13 +348,7 @@ bool Application::step_at(double wall_seconds, FrameTiming* timing) {
         began = host_now_ns();
     }
     if (steps != 0) {
-#if TH_ENABLE_THPRAC
-        practice.render(*this);
-#endif
         graphics.present();
-#if TH_ENABLE_THPRAC
-        practice.presented();
-#endif
     }
     if (timing != nullptr) timing->present = host_now_ns() - began;
     ++frames;
@@ -384,6 +358,9 @@ bool Application::step_at(double wall_seconds, FrameTiming* timing) {
 
 #ifndef __EMSCRIPTEN__
 bool Application::handle_event(const SDL_Event& event) {
+#ifdef THPRAC_PORTABLE
+    if (THPrac::Sdl::enabled) THPrac::Sdl::pointer_event(event);
+#endif
     if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) return false;
     switch (event.type) {
     case SDL_EVENT_WINDOW_FOCUS_LOST:
@@ -412,7 +389,8 @@ bool Application::gameplay_active() const {
 void Application::import_replay(const char* path) {
     namespace fs = std::filesystem;
     const fs::path source = fs::u8path(path);
-    std::string name = source.filename().u8string();
+    const auto utf8 = source.filename().u8string();
+    std::string name(utf8.begin(), utf8.end());
     if (!user_replay_name(name)) {
         // 不合命名规则的文件按内容起名：同一文件重复拖入落在同一个槽
         std::ifstream file(source, std::ios::binary);

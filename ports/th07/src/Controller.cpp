@@ -1,7 +1,6 @@
 #include "EaglerOptions.hpp"
 #include "browser-gamepad-input.hpp"
 #include "Controller.hpp"
-#include "PracticeRuntime.hpp"
 #ifdef TH_ENABLE_NETPLAY
 #include <eagler/netplay/NetplayInput.hpp>
 #endif
@@ -236,11 +235,11 @@ u16 Controller::GetInput()
             buttons |= TH_BUTTON_UP;
     }
     buttons |= Touch::GetButtonBits();
-    buttons = PracticeRuntime::FilterGameplayInput(buttons);
+    const u16 sampled = buttons;
 #ifdef TH_ENABLE_NETPLAY
-    return Netplay::Input::ResolveLocal(buttons);
+    return Netplay::Input::ResolveLocal(sampled);
 #else
-    return buttons;
+    return sampled;
 #endif
 }
 

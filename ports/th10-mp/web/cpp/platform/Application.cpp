@@ -3,10 +3,6 @@
 #include "../game/HighRefresh.hpp"
 #include "../game/PresentationAudit.hpp"
 #include "Application.hpp"
-#ifdef TH_ENABLE_THPRAC
-#include "../sdl/ThpracUi.hpp"
-#include "Renderer.hpp"
-#endif
 #include <new>
 #include <cstdlib>
 #include <cstdio>
@@ -818,9 +814,6 @@ bool Application::presentation_draw(float alpha,bool interpolate,bool world_inte
 #endif
         auto& animations=*manager;animations.batch_quads=0;animations.vertex_write=animations.batch_start=animations.vertex_buffer;graphics_state=255;
         u32 fog=saved_fog;ApplicationLoop::disable_fog(value,fog,loop);engine.draw_all();engine.flush();engine.device.texture(nullptr);engine.device.end_scene();
-#ifdef TH_ENABLE_THPRAC
-        if(auto* renderer=touhou::sdl::current())ThpracUi::render(*this,*renderer);
-#endif
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
         if(multiplayer::live_motion::enabled)multiplayer::live_motion::SealDraw(*this);
 #endif
@@ -899,20 +892,6 @@ void AppScreens::destroy_screens(ApplicationState&){owner.shutdown();}
 void AppScreens::create_title(){auto& a=owner;if(!a.ensure_world())return;a.title=create<Title>(a.state,a.engine,*a.startup->shared,a.fonts,a.input,a.audio,*a.startup->scores,a.effects);if(a.title){a.title->startup=a.startup->value;a.title->results=&a.world->results_services();if(!a.title->initialize()){dispose(a.title);a.error=-1;}}else a.error=-1;a.sync_views();}
 void AppScreens::destroy_title(TitleMenu*){dispose(owner.title);owner.sync_views();}
 void AppScreens::create_game(i32 mode){auto& a=owner;if(!a.ensure_world())return;
-#ifdef TH_ENABLE_THPRAC
-    // th08 GameApplication::enter_game parity: when a game is entered from the
-    // title (screen 4), re-derive the live practice run for THIS launch from the
-    // launch flags instead of trusting the previous run. A normal launch has no
-    // practice flag, so active and the trainer cheats are cleared and a stale
-    // thprac run can never be applied to it; a practice launch/restart keeps
-    // them. Replay mode derives its run from the PRAC block in the replay.
-    if(a.value.previous_screen==4){
-        auto& p=a.state.practice;
-        p.cheats=0;p.assisted=false;p.replay=mode!=0;
-        p.input.reset();
-        p.active=p.enabled&&p.run.mode==1&&(p.replay||(a.state.game.flags&0x10)!=0);
-    }
-#endif
     a.world->new_game=a.value.new_game;
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     if(multiplayer::live_motion::enabled)multiplayer::live_motion::Invalidate(&a);

@@ -22,7 +22,9 @@
 #include "GameWindow.hpp"
 #include "Localization.hpp"
 #include "MainMenu.hpp"
-#include "PracticeRuntime.hpp"
+#ifdef TH_ENABLE_THPRAC
+#include "ThpracImGui.hpp"
+#endif
 #include "ReplayExtension.hpp"
 #include "ResultScreen.hpp"
 #include "Rng.hpp"
@@ -38,21 +40,10 @@
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 #include "multiplayer/GameplaySession.hpp"
 #endif
-#ifdef TH_ENABLE_THPRAC
-#include "ThpracImGui.hpp"
-#endif
 
 static i32 renderRes = RENDER_RESULT_KEEP_RUNNING;
 static bool g_AudioSuspendedByFocus = false;
 static bool g_ToggleFullscreenRequested = false;
-#ifdef TH_ENABLE_THPRAC
-static bool g_OpenThpracMenuForVisualTest = false;
-static bool g_ThpracMenuVisualTestDispatched = false;
-static bool g_AutoStartThpracVisualTest = false;
-static bool g_AutoPauseThpracVisualTest = false;
-static bool g_ThpracPauseVisualTestDispatched = false;
-static int g_ThpracVisualTestFrames = 0;
-#endif
 static bool g_OpenMusicRoomForVisualTest = false;
 static bool g_MusicRoomVisualTestDispatched = false;
 #ifdef TH_ENABLE_NETPLAY
@@ -106,9 +97,6 @@ static bool g_ThcrapAsciiFormatSelfTest = false;
 static bool g_ThcrapLayoutSelfTest = false;
 static bool g_ThcrapEndingSelfTest = false;
 #endif
-#endif
-#ifdef TH_ENABLE_THPRAC
-static bool g_ThpracReplaySelfTest = false;
 #endif
 
 static void SuspendAudioForInactiveWindow()
@@ -225,16 +213,6 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
             g_ThcrapEndingSelfTest = true;
 #endif
 #endif
-#ifdef TH_ENABLE_THPRAC
-        else if (std::strcmp(argv[index], "--thprac-menu") == 0)
-            g_OpenThpracMenuForVisualTest = true;
-        else if (std::strcmp(argv[index], "--thprac-run") == 0)
-            g_OpenThpracMenuForVisualTest = g_AutoStartThpracVisualTest = true;
-        else if (std::strcmp(argv[index], "--thprac-pause") == 0)
-            g_OpenThpracMenuForVisualTest = g_AutoStartThpracVisualTest = g_AutoPauseThpracVisualTest = true;
-        else if (std::strcmp(argv[index], "--thprac-replay-selftest") == 0)
-            g_ThpracReplaySelfTest = true;
-#endif
 
 #if defined(TH_DEV_TOOLS) && defined(__EMSCRIPTEN__)
     // Hosted/browser audit paths already communicate through eaglerOptions.
@@ -302,9 +280,6 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
     if (g_EndingViewerSelection >= 0)
         g_OpenEndingForVisualTest = true;
 #endif
-#ifdef TH_ENABLE_THPRAC
-    g_OpenThpracMenuForVisualTest = EM_ASM_INT({ return Module.eaglerOptions?.debugHarness === 'thprac-menu'; }) != 0;
-#endif
 #endif
 
 #if defined(TH_DEV_TOOLS) && defined(TH_ENABLE_THCRAP)
@@ -367,14 +342,6 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
     }
 #endif
 
-#ifdef TH_ENABLE_THPRAC
-    if (g_ThpracReplaySelfTest)
-    {
-        const bool passed = PracticeRuntime::DebugReplayMetadataRoundTrip("thprac-replay-selftest.rpy");
-        SDL_Log("th07 thprac replay metadata round-trip: %s", passed ? "PASS" : "FAIL");
-        return passed ? SDL_APP_SUCCESS : SDL_APP_FAILURE;
-    }
-#endif
 
     if (g_Supervisor.LoadConfig("th07.cfg") != ZUN_SUCCESS)
     {
@@ -759,29 +726,6 @@ SDL_AppResult SDL_AppIterate(void *appstate)
                 g_StageVisualTestIndex + 1);
     }
 #endif
-#ifdef TH_ENABLE_THPRAC
-    if (g_OpenThpracMenuForVisualTest && !g_ThpracMenuVisualTestDispatched &&
-        g_MainMenuForDebug && g_MainMenuForDebug->calcChain)
-    {
-        g_Supervisor.cfg.defaultDifficulty = 1;
-        g_GameManager.difficulty = 1;
-        g_GameManager.character = 0;
-        g_GameManager.shotType = 0;
-        g_GameManager.practice = 1;
-        g_MainMenuForDebug->SetMenuState(MENU_STATE_SELECT_PRACTICE_STAGE);
-        g_MainMenuForDebug->stateTimer = 0;
-        g_ThpracMenuVisualTestDispatched = true;
-    }
-    if (g_AutoStartThpracVisualTest && g_ThpracMenuVisualTestDispatched &&
-        ++g_ThpracVisualTestFrames == 30)
-        PracticeRuntime::DebugAcceptPracticeMenu();
-    if (g_AutoPauseThpracVisualTest && !g_ThpracPauseVisualTestDispatched &&
-        PracticeRuntime::Active() && g_Supervisor.curState == 2 && g_ThpracVisualTestFrames > 180)
-    {
-        g_GameManager.isInPauseMenu = 1;
-        g_ThpracPauseVisualTestDispatched = true;
-    }
-#endif
     if (g_ToggleFullscreenRequested)
     {
         // Do not change native window styles from inside SDL_AppEvent. SDL can
@@ -918,6 +862,9 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
 
 void SDL_AppQuit(void *appstate, SDL_AppResult result)
 {
+#ifdef TH_ENABLE_THPRAC
+    ThpracImGui::Shutdown();
+#endif
     if (g_GameManager.plst.base.magic != 0)
     {
         ResultScreen::RegisterChain(2);

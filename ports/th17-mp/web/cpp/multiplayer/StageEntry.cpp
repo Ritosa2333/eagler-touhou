@@ -23,7 +23,7 @@ template<class Codec> bool visit(Codec& c,StageEntry& e,u32 schema){
        !c.Array(roar.inventory)||!c.Array(roar.reserve)||!timer(c,roar.reward_age)||!timer(c,roar.countdown))return false;
     for(auto& p:e.pilots)
         if(!c.Values(p.extra_lives,p.life_pieces,p.deaths,p.enemy_deaths,p.enemy_chain,p.bomb_state,p.power,p.power_step,
-           p.bombs,p.bomb_pieces,p.initial_bombs,p.animal,p.replay_state,p.roaring_flags,p.bomb_available,p.roaring_breaks,p.practice_tools)||
+           p.bombs,p.bomb_pieces,p.initial_bombs,p.animal,p.replay_state,p.roaring_flags,p.bomb_available,p.roaring_breaks)||
            !timer(c,p.roaring_countdown))return false;
     for(auto& p:e.positions)if(!c.Values(p.x,p.y))return false;
     if(!c.Array(e.focus))return false;
@@ -96,7 +96,7 @@ bool ApplicationState::restore_room_stage(const multiplayer::StageEntry& entry){
     reset_graphics();scene_effects.reset();
     run=std::make_unique<RunGameplay>(*this,animations,environment,environment.game_rng,visual,progress,
         records.game,records.spells,*this,&shared);
-    if(!run->load(entry.stage.stage,camera,&entry.stage,{},entry.deferred))return fail(run->error);
+    if(!run->load(entry.stage.stage,camera,&entry.stage,entry.deferred))return fail(run->error);
     for(u32 seat=1;seat<room_seats;++seat)
         if(!run->add_coop_player(room_loadouts[seat][0],room_loadouts[seat][1]))return fail(run->error);
     for(u32 seat=0;seat<room_seats;++seat){

@@ -1,6 +1,5 @@
 #include "BrowserRuntime.hpp"
 #ifdef TH_NATIVE_PLATFORM
-#include "../sdl/ThpracUi.hpp"
 #include "Renderer.hpp"
 #endif
 #include "PlatformDevices.hpp"
@@ -87,25 +86,23 @@ bool BrowserRuntime::write(const char* p,const u8* b,u32 size){
     }
     if(discard_network_shutdown_writes||app.session.netplay.Spectator())return true;
 #endif
-    const auto name=path(p);std::vector<u8> extended;
-    // Upstream th08_save_replay appends the thprac 'USER'/'PRAC' block right
-    // after the vanilla file; the touch movement trailer stays last so .rpyx
-    // detection keeps working. Upstream saves whenever thPracParam.mode is set
-    // (advanced practice), with no assist/cheat gate, so assisted runs still
-    // carry their parameters. Original-mode runs carry no PRAC block, and a
-    // config that cannot be serialized simply saves a vanilla replay.
-    if(name.find("replay/")==0&&name.size()>4&&name.substr(name.size()-4)==".rpy"&&app.session.practice.active&&!app.session.practice.replay){
-        const auto tail=practice_replay_block(app.session.practice.run);
-        if(!tail.empty()){extended.assign(b,b+size);extended.insert(extended.end(),tail.begin(),tail.end());b=extended.data();size=extended.size();}
-    }
-    if(name.find("replay/")==0&&name.size()>4&&name.substr(name.size()-4)==".rpy"&&motion.used()&&!motion.playing){
-        const auto tail=motion.trailer(8);if(tail.empty())return false;
-        if(extended.empty())extended.assign(b,b+size);extended.insert(extended.end(),tail.begin(),tail.end());b=extended.data();size=extended.size();
-    }
+    const auto name=path(p);
+    if(name.starts_with("replay/")&&name.ends_with(".rpy"))return write_replay(p,{b,b+size});
+    return save_user_file(p,b,size);
+}
+bool BrowserRuntime::save_user_file(const char* p,const u8* b,u32 size){
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-    if(multiplayer_driver&&multiplayer_driver->Initialized()&&!app.session.netplay.Retired())return multiplayer_driver->Write(name,b,size);
+    if(multiplayer_driver&&multiplayer_driver->Initialized()&&!app.session.netplay.Retired())
+        return multiplayer_driver->Write(path(p),b,size);
 #endif
-    if(!put(p,b,size))return false;return file_device().save(p,b,size);
+    return put(p,b,size)&&file_device().save(p,b,size);
+}
+bool BrowserRuntime::write_replay(const char* p,std::vector<u8> bytes){
+    if(motion.used()&&!motion.playing){
+        const auto tail=motion.trailer(8);if(tail.empty())return false;
+        bytes.insert(bytes.end(),tail.begin(),tail.end());
+    }
+    return bytes.size()<=UINT32_MAX&&save_user_file(p,bytes.data(),u32(bytes.size()));
 }
 bool BrowserRuntime::player_motion(const PlayerMovementState& state,float speed,const FrameTiming& timing,float& x,float& y){
     const auto& g=app.game;if((g.globals.game_flags&516)!=4)return false;
@@ -150,16 +147,6 @@ u16 BrowserRuntime::poll_input(){
     }
 #endif
     const auto touch=u16(file_device().supplemental_input());u16 result=input.controller(InputController::keyboard(keys,false)|touch,pad,app.session.display_config);
-    auto& p=app.session.practice;
-    if(p.enabled&&!p.replay&&app.in_game()){
-#ifdef TH_NATIVE_PLATFORM
-        if(ThpracUi::captures_game_input())return result;
-#endif
-        u8 filtered[256]{};filtered[90]=(result&Shoot)?128:0;filtered[88]=(result&Bomb)?128:0;filtered[160]=filtered[161]=(result&Focus)?128:0;filtered[27]=(result&Menu)?128:0;filtered[82]=(result&Reset)?128:0;
-        p.input.apply(filtered);
-        result=u16((result&~(Shoot|Bomb|Focus|Menu|Reset))|(filtered[90]?Shoot:0)|(filtered[88]?Bomb:0)|((filtered[160]||filtered[161])?Focus:0)|(filtered[27]?Menu:0)|(filtered[82]?Reset:0));
-        if(p.input.disable_xkey||p.input.disable_zkey||p.input.disable_shiftkey||p.input.force_shiftkey||p.input.enable_fast_retry)p.assisted=true;
-    }
     return result;
 }
 void BrowserRuntime::Graphics::bind_texture(u32 h){graphics_device().texture(h);}
@@ -198,9 +185,6 @@ bool BrowserRuntime::present(){
     flush();
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     if(correction_present_suppressed){captured=false;finish_capture();return !capture_failed;}
-#endif
-#ifdef TH_NATIVE_PLATFORM
-    if(auto* renderer=touhou::sdl::current())ThpracUi::render(*this,*renderer);
 #endif
     if(presentation::render_only)return graphics_device().present(back)&&!capture_failed;
     captured=false;const bool presented=graphics_device().present(back);finish_capture();return presented&&!capture_failed;

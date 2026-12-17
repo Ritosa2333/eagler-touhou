@@ -55,9 +55,6 @@ bool GameBattle::initialize(i32 character,i32 subtype,i32 difficulty) {
     animations.camera_delta=compositor.world_camera.animation_delta;
     stage=std::make_unique<Stage>(animations,resources.stage->background,resources.core.text,compositor.clear_color,u16((resources.stage_number&1)+3));
     stage->active_camera=&compositor.world_camera;
-#ifdef TH_ENABLE_THPRAC
-    stage->practice_game_frame=&frame;stage->practice_replay_has_stage5=practice&&practice->enabled&&practice->fix_stage6_replay&&replaying&&practice_replay_has_stage5;
-#endif
     if(!stage->initialize(resources.stage->scene,resources.stage_number,compositor.world_camera)){last_error=-1008;error=stage->error;return false;}
     enemy_commands.stage=stage.get();
     spells.selection=character*3+subtype;spells.stage=resources.stage_number;spells.replay=replaying;
@@ -67,10 +64,6 @@ bool GameBattle::initialize(i32 character,i32 subtype,i32 difficulty) {
     bomb.reset();
     player=std::make_unique<PlayerFrame>(resources.core.shots[character*3+subtype],resources.core.players[character],resources.core.bullet,animations,economy,*this,7,6);
     player->input=player_input;
-#ifdef TH_ENABLE_THPRAC
-    player->practice=practice;
-    if(practice&&practice->active&&!replaying)player->motion.state.weapon_mode=practice->run.marisa_b_formation;
-#endif
     if(!player->initialize()){last_error=-601;error="player initialization";return false;}
     // On the first stage, 420390 calls 42fec0 before the first player tick.
     // Lifecycle 0 is the respawn entrance, not a new game's starting state.
@@ -81,9 +74,6 @@ bool GameBattle::initialize(i32 character,i32 subtype,i32 difficulty) {
     synchronize_player();
     if(!spawn_root()){last_error=-1001;error="stage main: ECL opcode "+std::to_string(enemies.script_error.opcode);return false;}
     countdown_seconds=-1;
-#ifdef TH_ENABLE_THPRAC
-    if(practice&&practice->active){const int section=practice->run.section;hud.practice_skip_logo=section&&(section<10000||section>=20000||section%100!=1);}
-#endif
     if(!hud.start_stage(resources.stage->logo,hud_input(),demo,true,completion.mode.control_mode,hud.score.continues)){error="HUD initialization";return false;}
     initialized=true;return true;
 }
@@ -120,9 +110,6 @@ bool GameBattle::next_stage(GameResources& source,u32 number){
     outgoing_stage=std::move(stage);
     stage=std::make_unique<Stage>(animations,resources.stage->background,resources.core.text,compositor.clear_color,u16((number&1)+3));
     stage->active_camera=&compositor.world_camera;
-#ifdef TH_ENABLE_THPRAC
-    stage->practice_game_frame=&frame;stage->practice_replay_has_stage5=practice&&practice->enabled&&practice->fix_stage6_replay&&replaying&&practice_replay_has_stage5;
-#endif
     if(!stage->initialize(resources.stage->scene,number,compositor.world_camera,false)){error=stage->error;return false;}
     enemy_commands.stage=stage.get();enemy_animations.resources[2]={&resources.stage->enemies,9};
     create_dialogue();spells.stage=number;
@@ -206,24 +193,12 @@ bool GameBattle::spawn_root() {
 bool GameBattle::update(const std::function<bool()>& sample_input) {
     if(!initialized||last_error)return false;
     events.clear();dialogue_text_requests.clear();
-#ifdef TH_ENABLE_THPRAC
-    if(practice)practice->lock_tick_seen=false;
-#endif
     // Native tick priorities: overlay ANM 8, game globals 10, stage 12, shake/fade 14,
     // player 16, Bomb 17, enemies 18, lasers 19, bullets 20, items 21, spell 22,
     // dialogue/HUD 24, normal ANM 26. ECL-created shakes first run next tick.
     if(!animations.update(true)){last_error=-1005;return false;}
     if(!stage_control()){last_error=-1009;return false;}
     const bool control_running=!transitioning||transition_started;
-#ifdef TH_ENABLE_THPRAC
-    practice_time_lock=practice&&practice->enabled&&!replaying&&(practice->cheats&8);
-    enemy_commands.practice_time_lock=spells.practice_time_lock=practice_time_lock;
-    practice_enemy_invincible=practice&&practice->enabled&&!replaying&&(practice->cheats&32);
-    enemy_commands.practice_boss_move_down=practice&&practice->enabled&&practice->force_boss_move_down;
-    enemy_commands.practice=practice;
-    if(practice&&practice->enabled){enemy_commands.practice_boss_move_down_range=practice->boss_move_down_range;if(!replaying&&(practice->force_boss_move_down||practice->lock_marisa_b||practice->all_clear_bonus))practice->assisted=true;}
-    completion.mode.all_clear_bonus=practice&&practice->enabled&&practice->all_clear_bonus;
-#endif
     // 420752: the stage-six introduction holds the music cursor for 300 ticks.
     if(control_running&&!demo&&resources.stage_number==6&&frame==300)events.push_back({BattleEventKind::MusicResume});
     if(control_running)hud.score.update(economy.score_units);
@@ -278,9 +253,6 @@ bool GameBattle::update(const std::function<bool()>& sample_input) {
     if(!animations.update(false)){last_error=-1005;return false;}
     hitbox_presentation.rate=animations.rate;
     if(!hitbox_presentation.update(true)||!hitbox_presentation.update(false))return false;
-#ifdef TH_ENABLE_THPRAC
-    if(practice&&practice->enabled&&practice->lock_tick_seen){++practice->lock_frames;practice->lock_tick_seen=false;}
-#endif
     if(control_running)++frame;
     // Both VM registries have now consumed resource retirement markers.
     if(transitioning&&stage_active&&!outgoing_stage){
@@ -316,11 +288,7 @@ bool GameBattle::draw(AnmRenderer& renderer,SceneDrawKind kind) {
         if(spell_flags&1){
             for(auto& vm:spell_backgrounds)if(renderer.draw(vm)==-2)return false;
             if(auto* title=animations.find(spell_titles[2])){
-#ifdef TH_ENABLE_THPRAC
-                return spells.queue_text(ascii,title->color,practice&&practice->enabled&&practice->disable_master_display);
-#else
                 return spells.queue_text(ascii,title->color);
-#endif
             }
             spell_titles[2]=0;
         }
@@ -352,9 +320,6 @@ bool GameBattle::project_spawn(Vec3 position,Vec3& projected){
 bool GameBattle::start_bomb(){
     if(!bomb||!bomb->supported())return unavailable("unreconstructed Bomb activation");
     const bool result=bomb->start()!=-2;
-#ifdef TH_ENABLE_THPRAC
-    if(result&&practice)++practice->tracker_bombs;
-#endif
     return result;
 }
 bool GameBattle::callback_spawn(const EnemyState& e,Vec3 p){EnemySpawn spawn;spawn.position=p;spawn.health=spawn.score=10;spawn.drop=-2;std::memcpy(spawn.integers,e.integers,48);return enemies.spawn("MBossCard2_at2",spawn)!=nullptr;}

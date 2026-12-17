@@ -34,7 +34,6 @@ struct HelpScreen;  // GameMenu.hpp：标题 Manual / 暂停 Manual 共用
 struct ScoreFile;
 class AsciiManager;
 class Localization;
-struct PracticeSelection;
 
 class TitleScene {
 public:
@@ -126,9 +125,6 @@ public:
     bool shot_extra_unlocked(i32 shot) const { return scores != nullptr && scores->shot_extra_unlocked(shot); }        // 0x44a800
     bool difficulty_cleared_by_all(i32 d) const { return scores != nullptr && scores->difficulty_cleared_by_all(d); } // 0x44a8e0
     const Localization* localization = nullptr;
-    std::function<bool(int, int)> open_practice;
-    void start_custom_practice(const PracticeSelection&);
-    void cancel_stage_practice();
     std::vector<TextIntoTextureRequest>* text_paints = nullptr;  // 0x46d990 名行入队
     // Player Data：机体沿用 +0x24 主光标（count 4，←→），难度 +0xfc（count 5，↑↓），
     // 翻页 +0x1d4（0 = 排名页，1.. = 该难度符卡每页 10 条）

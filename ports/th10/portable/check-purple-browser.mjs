@@ -62,7 +62,7 @@ try{
  assert.equal((await practiceStatus())[0],1,'practice tuning must reopen after touch cancellation');
  evidence.practiceTouch={widgetOwnership:true,twoFingerCancel:true,reentry:true};
  if(process.env.TH10_PRACTICE_SECTION){
-  const {sections}=await import('../web/sdl-runtime/practice-sections.mjs');const id=Number(process.env.TH10_PRACTICE_SECTION);const section=sections.find(s=>s.id===id),stage=section?.stage??Math.floor((id-10000)/100)-1;
+  const {sections}=await import('./check-th10-practice.mjs');const id=Number(process.env.TH10_PRACTICE_SECTION);const section=sections.find(s=>s.id===id),stage=section?.stage??Math.floor((id-10000)/100)-1;
   evidence.section=id;await frame.evaluate(({id,stage})=>{const r=window.__th10Runtime,words=[1,stage,0,id,1,0,0,0,9,100,10000,130,-1,0,1];const p=r.core.graphics_allocate(120);try{new Float64Array(r.core.memory.buffer,p,15).set(words);if(!r.core.practice_configure(r.app,p,15,true))throw Error('practice config rejected');}finally{r.core.graphics_free(p);}}, {id,stage});
  }
  if(evidence.section)await press('KeyZ');

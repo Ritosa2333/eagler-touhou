@@ -25,9 +25,9 @@ assert(app.includes('presentation_draw(eagler::presentation::ExtrapolationWeight
 assert(app.includes('limitPresentationTo60'),'60 Hz presentation kill switch missing');
 assert(app.includes('bool interpolation_ready()'),'screen/freeze whitelist missing');
 assert(app.includes('presentation_fps')&&app.includes('frame_statistics.label(shown)'),'the readout must follow presented frames, not logic ticks');
-assert(app.includes('th11::browser::ThpracUi::simulation_interval'),'thprac custom speed must disable interpolation');
+assert(app.includes('THPrac::Sdl::interval')&&app.includes('&&!custom_speed'),'thprac custom speed must disable interpolation');
 
-const loopStart=app.indexOf('static bool display_frame(double time){');
+const loopStart=app.indexOf('static bool display_frame(double time');
 const loopEnd=app.indexOf('void th11_loop_start(){');
 assert(loopStart>0&&loopEnd>loopStart,'loop body not found');
 const loop=app.slice(loopStart,loopEnd);
@@ -65,7 +65,7 @@ assert(session.includes('renderer.continuous=(pass.kind==SceneDrawKind::Animatio
 const stage=read('web/cpp/game/StageDraw.cpp');
 assert(stage.includes('const bool draw_only=high_refresh::render_only'),'stage draw purity gate missing');
 assert(stage.includes('state.effects_enabled&&!draw_only'),'effects_enabled must not advance on draw-only frames');
-assert(stage.includes('state.fade_timer.current>0&&!draw_only'),'stage fade timer must not advance on draw-only frames');
+assert(stage.includes('if(!draw_only)begin_fade_frame(fades)')&&stage.includes('if(!draw_only)end_fade_frame()'),'stage fade timer must not advance on draw-only frames');
 assert(stage.includes('display_camera(high_refresh::alpha)'),'stage camera must expose interpolated endpoints');
 assert(stage.includes('camera_discontinuous(previous_camera,state.camera)'),'camera rebases must snap presentation');
 assert(stage.includes('camera_discontinuity'),'authored hard camera sets must invalidate interpolation');

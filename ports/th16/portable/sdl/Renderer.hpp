@@ -9,9 +9,6 @@
 #include <map>
 #include <vector>
 #include <string>
-#if TH_ENABLE_THPRAC
-struct ImDrawData;
-#endif
 
 // Semantic GLES renderer shared by the two games. Matrices and vertices stay
 // in C++; only resource decoding knows the original file format codes.
@@ -48,11 +45,6 @@ public:
     // True while a newly presented surface awaits commit (a fresh frame, as
     // opposed to a repeated presentation of the last one).
     bool pending_presentation() const { return pending != 0; }
-#if TH_ENABLE_THPRAC
-    void render_imgui(const struct ::ImDrawData*,u32);
-    u32 create_imgui_texture(u32 width,u32 height,const u8* rgba);
-    void release_imgui_texture(u32);
-#endif
     PipelineState& pipeline() override { return state.pipeline; }
     void transform(MatrixKind,const void*);void viewport(const Viewport&);
     void draw(Topology primitive,u32 count,const void*,u32 stride,const void* indices=nullptr,IndexType indexFormat=IndexType::UInt16);
@@ -80,9 +72,6 @@ private:
     std::array<u32,10> lastProgramKey{};Program* lastProgram=nullptr;
     std::array<u32,6> lastLayoutKey{};GLuint* lastLayout=nullptr;
     GLuint resampleProgram=0,resampleVao=0,weightTexture=0;
-#if TH_ENABLE_THPRAC
-    GLuint imguiProgram=0,imguiVao=0,imguiVbo=0,imguiEbo=0,imguiFontTexture=0;GLint imguiProjMtx=-1,imguiTexture=-1;
-#endif
     Program generic{};bool warming=true,buildingGeneric=false;bool initialized=false;Program* program=nullptr;
     UnormBlendProfile unorm_blend_profile=UnormBlendProfile::NativeGles;u32 unorm_blend_target=0;
     Stream vertices{},indices{},instances{};State batchState{};

@@ -1,7 +1,4 @@
 #include "EclManager.hpp"
-#ifdef TH_ENABLE_THPRAC
-#include "PurpleRuntime.hpp"
-#endif
 #include "AnmManager.hpp"
 #include "EffectManager.hpp"
 #include "Enemy.hpp"
@@ -13,7 +10,6 @@
 #include "Gui.hpp"
 #include "Player.hpp"
 #include "Rng.hpp"
-#include "RuntimeExtension.hpp"
 #include "Stage.hpp"
 #include "utils.hpp"
 #ifdef TH_ENABLE_NETPLAY
@@ -58,13 +54,6 @@ ZunResult EclManager::Load(const char *eclPath)
         return ZUN_ERROR;
     }
 
-    if (!RuntimeExtension::OnEclLoaded(eclPath, (u8 *)this->eclFile, g_LastFileSize))
-    {
-        free((void *)this->eclFile);
-        this->eclFile = NULL;
-        g_GameErrorContext.Log(TH_ERR_ECLMANAGER_ENEMY_DATA_CORRUPT);
-        return ZUN_ERROR;
-    }
     this->timelinePtrs[0] = (EclTimelineInstr *)(((u8 *)this->eclFile) + this->eclFile->timelineOffsets[0]);
 
     this->subTable = (EclRawInstr **)malloc(sizeof(EclRawInstr *) * this->eclFile->subCount);
@@ -576,9 +565,6 @@ ZunResult EclManager::RunEcl(Enemy *enemy)
                 }
                 break;
             case ECL_OPCODE_BOSSSET:
-#ifdef TH_ENABLE_THPRAC
-                PracticeRuntime::Purple::ResetLockTimer();
-#endif
                 if (instruction->args.setInt >= 0)
                 {
                     Enemy *const previousBoss =
@@ -632,10 +618,6 @@ ZunResult EclManager::RunEcl(Enemy *enemy)
                 enemy->flags.movementEaseType = 0;
                 break;
             case ECL_OPCODE_MOVEPOSITIONTIMEDECELERATE:
-#ifdef TH_ENABLE_THPRAC
-                // Retail 0x40907F precedes MovePosTime, ease type 1 only.
-                PracticeRuntime::Purple::RememberWallBoss(enemy);
-#endif
                 EnemyEclInstr::MovePosTime(enemy, instruction);
                 enemy->flags.movementEaseType = 1;
                 break;
@@ -672,9 +654,6 @@ ZunResult EclManager::RunEcl(Enemy *enemy)
                 enemy->lowerMoveLimit.y = instruction->args.moveBoundSet.lowerMoveLimit.y;
                 enemy->upperMoveLimit.x = instruction->args.moveBoundSet.upperMoveLimit.x;
                 enemy->upperMoveLimit.y = instruction->args.moveBoundSet.upperMoveLimit.y;
-#ifdef TH_ENABLE_THPRAC
-                PracticeRuntime::Purple::SetBossBounds(enemy);
-#endif
                 enemy->flags.shouldClampPos = 1;
                 break;
             case ECL_OPCODE_MOVEBOUNDSDISABLE:
@@ -769,19 +748,12 @@ ZunResult EclManager::RunEcl(Enemy *enemy)
                 enemy->life = enemy->maxLife = instruction->args.setInt;
                 break;
             case ECL_OPCODE_SPELLCARDSTART:
-#ifdef TH_DEV_TOOLS
-                SDL_Log("TH06 thprac spell event: start id=%d frame=%d",
-                        static_cast<i32>(instruction->args.spellcardStart.spellcardId), g_GameManager.gameFrames);
-#endif
                 g_Gui.ShowSpellcard(instruction->args.spellcardStart.spellcardSprite,
                                     instruction->args.spellcardStart.spellcardId,
                                     instruction->args.spellcardStart.spellcardName);
                 g_EnemyManager.spellcardInfo.isCapturing = 1;
                 g_EnemyManager.spellcardInfo.isActive = 1;
                 g_EnemyManager.spellcardInfo.idx = instruction->args.spellcardStart.spellcardId;
-#ifdef TH_ENABLE_THPRAC
-                PracticeRuntime::Purple::SpellAttempt(g_EnemyManager.spellcardInfo.idx);
-#endif
                 g_EnemyManager.spellcardInfo.captureScore = g_SpellcardScore[g_EnemyManager.spellcardInfo.idx];
                 g_BulletManager.TurnAllBulletsIntoPoints();
                 g_Stage.spellcardState = RUNNING;
@@ -828,20 +800,12 @@ ZunResult EclManager::RunEcl(Enemy *enemy)
             case ECL_OPCODE_SPELLCARDEND:
                 if (g_EnemyManager.spellcardInfo.isActive != 0)
                 {
-#ifdef TH_DEV_TOOLS
-                    SDL_Log("TH06 thprac spell event: end id=%d frame=%d capturing=%d",
-                            g_EnemyManager.spellcardInfo.idx, g_GameManager.gameFrames,
-                            g_EnemyManager.spellcardInfo.isCapturing ? 1 : 0);
-#endif
                     g_Gui.EndEnemySpellcard();
                     if (g_EnemyManager.spellcardInfo.isActive == 1)
                     {
                         scoreIncrease = g_BulletManager.DespawnBullets(12800, 1);
                         if (g_EnemyManager.spellcardInfo.isCapturing)
                         {
-#ifdef TH_ENABLE_THPRAC
-                            PracticeRuntime::Purple::SpellCapture(g_EnemyManager.spellcardInfo.idx);
-#endif
                             local_80 = &g_GameManager.catk[g_EnemyManager.spellcardInfo.idx];
                             local_88 = g_EnemyManager.spellcardInfo.captureScore >= 500000
                                            ? 500000 / 10
@@ -877,9 +841,6 @@ ZunResult EclManager::RunEcl(Enemy *enemy)
                 enemy->lifeCallbackSub = instruction->args.setInt;
                 break;
             case ECL_OPCODE_TIMERCALLBACKTHRESHOLD:
-#ifdef TH_ENABLE_THPRAC
-                PracticeRuntime::Purple::ResetLockTimer();
-#endif
                 enemy->timerCallbackThreshold = instruction->args.setInt;
                 enemy->bossTimer.SetCurrent(0);
                 break;

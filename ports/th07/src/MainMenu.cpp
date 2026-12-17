@@ -18,7 +18,6 @@
 #include "Localization.hpp"
 #include "ReplayExtension.hpp"
 #include "ReplayManager.hpp"
-#include "PracticeRuntime.hpp"
 #include "ScreenEffect.hpp"
 #include "SoundPlayer.hpp"
 #include "Supervisor.hpp"
@@ -274,9 +273,6 @@ u32 MainMenu::OnUpdatePreInput()
         {
             this->demoFramesCount = 0;
         }
-        // The browser Runtime keeps the original title attract mode available.
-        // Upstream thprac patches this threshold to INT_MAX, but that global
-        // process patch is not part of the trainer UI/gameplay contract here.
         if (900 < this->demoFramesCount)
         {
             g_GameManager.demoIdx++;
@@ -1754,68 +1750,6 @@ u32 MainMenu::OnUpdateSelectPracticeStage()
 {
     i32 local_8;
 
-    if (PracticeRuntime::Enabled())
-    {
-        if (this->stateTimer == 0)
-        {
-            // The vanilla MENU_STATE_SELECT_PRACTICE_STAGE state owns this write at
-            // its stateTimer==0 boundary.  Our thprac branch intercepts before
-            // the vanilla block below, so preserve that original lifecycle
-            // side effect explicitly.  This matters after returning from a
-            // Practice run: MainMenu::AddedCallback clears
-            // g_GameManager.practice and remembers the route only in
-            // isPracticeMode; the stage-select state is what re-arms the live
-            // Practice owner for the next run.
-            g_GameManager.practice = 1;
-            PracticeRuntime::OpenPracticeMenu(g_Supervisor.cfg.defaultDifficulty,
-                                              g_GameManager.character * 2 + g_GameManager.shotType);
-
-            // The Practice shot-type selector transitions here with
-            // CHAIN_CALLBACK_RESULT_EXECUTE_AGAIN.  That means the Z press
-            // which selected the shot type is still the current raw input on
-            // this very same simulation tick.  Upstream THGuiPrac opens at
-            // the stage-select hook, but it must not consume the selector's
-            // confirmation as an immediate State(3) accept.  Give the newly
-            // opened trainer one real tick before polling its X/Z ownership.
-            this->idleFrames++;
-            this->inputDelayTimer++;
-            this->stateTimer++;
-            return CHAIN_CALLBACK_RESULT_CONTINUE;
-        }
-
-        switch (PracticeRuntime::PollPracticeMenu())
-        {
-        case PracticeRuntime::MenuResult::Waiting:
-            this->idleFrames++;
-            this->inputDelayTimer++;
-            this->stateTimer++;
-            return CHAIN_CALLBACK_RESULT_CONTINUE;
-        case PracticeRuntime::MenuResult::Accepted:
-            g_SoundPlayer.PlaySoundByIdx(SOUND_SELECT, 0);
-            g_GameManager.currentStage = PracticeRuntime::GetConfig().stage;
-            // Upstream th07_prac_menu_3 owns this state write after
-            // THGuiPrac::State(3): Extra and Phantasm are not allowed to
-            // inherit the normal menu difficulty.
-            if (g_GameManager.currentStage == 6)
-                g_GameManager.difficulty = 4;
-            else if (g_GameManager.currentStage == 7)
-                g_GameManager.difficulty = 5;
-            else
-                g_GameManager.difficulty = g_Supervisor.cfg.defaultDifficulty;
-            g_Supervisor.curState = 2;
-            g_GameManager.replay = 0;
-            g_Supervisor.StopAudio();
-            while (g_SoundPlayer.ProcessQueues())
-                ;
-            return CHAIN_CALLBACK_RESULT_CONTINUE_AND_REMOVE_JOB;
-        case PracticeRuntime::MenuResult::Cancelled:
-            g_SoundPlayer.PlaySoundByIdx(SOUND_BACK, 0);
-            this->cursor = g_GameManager.shotType;
-            SetMenuState(MENU_STATE_NORMAL_SELECT_SHOTTYPE);
-            return CHAIN_CALLBACK_RESULT_EXECUTE_AGAIN;
-        }
-    }
-
     switch (this->menuSubState)
     {
     case 0:
@@ -1946,8 +1880,6 @@ u32 MainMenu::OnUpdateSelectReplay()
     case 0:
         if (this->stateTimer == 0)
         {
-            // th07_rep_menu_1 / THGuiRep::State(1).
-            PracticeRuntime::ReplayMenuReset();
             if (this->prevMenuState != MENU_STATE_SELECT_REPLAY &&
                 g_AnmManager->LoadSurface(0, "data/title/select00.jpg") != ZUN_SUCCESS)
             {
@@ -2095,9 +2027,6 @@ u32 MainMenu::OnUpdateSelectReplay()
                                           g_LastFileSize);
             this->currentReplay =
                 ReplayManager::ValidateReplayData(this->currentReplay, g_LastFileSize);
-            // th07_rep_menu_2 / THGuiRep::State(2): inspect PRAC metadata but
-            // do not activate its parameters until playback is accepted.
-            PracticeRuntime::ReplayMenuCheck(this->replayFilenames[this->chosenReplay]);
             this->cursor = 0;
             while (!this->currentReplay->head.stageReplayDataOffsets[this->cursor])
             {
@@ -2177,8 +2106,6 @@ u32 MainMenu::OnUpdateSelectReplay()
         }
         if (WAS_PRESSED_RAW(TH_BUTTON_SELECTMENU))
         {
-            // th07_rep_menu_3 / THGuiRep::State(3).
-            PracticeRuntime::ReplayMenuActivate();
             g_GameManager.SetIsReplay(1);
             SDL_strlcpy(g_GameManager.replayFilename, this->replayFilenames[this->chosenReplay],
                         sizeof(g_GameManager.replayFilename));
@@ -2366,11 +2293,6 @@ i32 MainMenu::DrawReplayMenu()
 
 i32 MainMenu::DrawPracticeMenu()
 {
-    if (PracticeRuntime::Enabled())
-    {
-        PracticeRuntime::DrawPracticeMenu();
-        return 1;
-    }
     ZunVec3 local_1c;
     i32 local_10;
     i32 i;
@@ -2501,13 +2423,7 @@ u32 MainMenu::OnDraw(MainMenu *arg)
         arg->DrawReplayMenu();
         break;
     case MENU_STATE_SELECT_PRACTICE_STAGE:
-        // c4c945f2's original portable THGuiPrac ownership: build the ImGui
-        // practice window first, then skip the vanilla practice-stage VMs.
-        // Returning before DrawPracticeMenu() makes the trainer completely
-        // invisible while its update state machine continues to run.
         arg->DrawPracticeMenu();
-        if (PracticeRuntime::Enabled())
-            return CHAIN_CALLBACK_RESULT_CONTINUE;
         break;
     }
     local_c = arg->vms;

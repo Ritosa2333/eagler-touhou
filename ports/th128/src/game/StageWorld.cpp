@@ -2,7 +2,6 @@
 #include "EnemyBulletCallbackRules.hpp"
 #include "EnemyRandomMovement.hpp"
 #include "EnemyMotion327.hpp"
-#include "practice/Thprac128Section.hpp"
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -42,7 +41,11 @@ struct StageWorld::Entity : enemy::Motion327Owner {
 };
 
 StageWorld::StageWorld()=default;
-StageWorld::~StageWorld()=default;
+StageWorld::~StageWorld() { unloadSources(); }
+void StageWorld::unloadSources() {
+    sources_.clear();
+    bytes_=0;
+}
 const std::string& StageWorld::error() const {return error_.empty()?operationError_:error_;}
 bool StageWorld::faulted() const{return !error_.empty();}
 bool StageWorld::reportRuntimeFault(std::string error){return fail(std::move(error));}
@@ -79,20 +82,11 @@ bool StageWorld::fail(std::string message) {
     return false;
 }
 
-bool StageWorld::bindThpracTerminalDrain(std::function<bool(std::string&)> validator,std::string& error){
-    error.clear();constexpr std::array<unsigned,7> stages{3,5,8,10,13,15,16};
-    if(!activeThpracChapter_||!activeThpracChapter_->nonNormal||!started_||executing_||frame_!=0||!error_.empty()
-        ||thpracTerminalDrain_||stageTransitionOwner_||ordinaryTerminalDrain_.bound()||!validator
-        ||std::find(stages.begin(),stages.end(),activeThpracChapter_->stageId)==stages.end()){
-        error="practice terminal drain requires a fresh actual terminal practice owner";return false;
-    }
-    thpracTerminalDrain_=std::move(validator);return true;
-}
 bool StageWorld::bindReplayTerminalDrain(const record::OwnedReplayPlaybackInput& owner,unsigned generation,unsigned stage,unsigned rank,
         std::function<bool(std::string&)> validator,std::string& error){
     error.clear();constexpr std::array<unsigned,7> terminals{3,5,8,10,13,15,16};
-    if(!started_||executing_||frame_||!error_.empty()||activeThpracChapter_||stageTransitionOwner_
-        ||ordinaryTerminalDrain_.bound()||thpracTerminalDrain_||replayTerminalDrain_||!validator
+    if(!started_||executing_||frame_||!error_.empty()||stageTransitionOwner_
+        ||ordinaryTerminalDrain_.bound()||replayTerminalDrain_||!validator
         ||!generation||!owner.active()||owner.pending()||owner.consumed()||owner.generation()!=generation
         ||owner.stage()!=stage||owner.rank()!=rank||rank>4||(rank==4)!=(stage==16)
         ||std::find(terminals.begin(),terminals.end(),stage)==terminals.end()){
@@ -107,10 +101,6 @@ bool StageWorld::bindReplayTerminalDrain(const record::OwnedReplayPlaybackInput&
     };
     return true;
 }
-bool StageWorld::setThpracTimeLock(bool enabled,std::string& error){
-    error.clear();if(!started_||executing_||!error_.empty()||entityRetirementAttempted_){error="time lock requires an idle active World";return false;}
-    thpracTimeLock_=enabled;return true;
-}
 void StageWorld::reset() {
     if(executing_){fail("world reset is not reentrant");return;}
     if(geometryRemover_)for(auto& entity:entities_)if(entity->geometryActive){
@@ -119,8 +109,7 @@ void StageWorld::reset() {
         catch(...){fail("geometry reset retirement host threw");return;}
         entity->geometryActive=false;
     }
-    entities_.clear();animations_.clear();linked_=ecl::Program{};thpracTimeLock_=false;
-    thpracPreparedRoot_=ecl::Program{};thpracPreparedSources_.clear();pendingThpracChapter_.reset();activeThpracChapter_.reset();
+    entities_.clear();animations_.clear();linked_=ecl::Program{};
     error_.clear();operationError_.clear();frame_=spawnCount_=animationSerial_=0;nextId_=1;birthDepth_=0;
     started_=executing_=false;random_=Random{};spellStageDepth_=1;extraStage16Rank4SpellDomain_=false;
     entityRetirementAttempted_=entityRetirementCompleted_=bulletRetirementAttempted_=false;retiredEntityOwners_=0;
@@ -135,7 +124,7 @@ void StageWorld::reset() {
     enemyDeathHost_={};eclDropHost_={};eclRadiusCancellation_={};laserObjectCount_.reset();laserHost_=nullptr;additionalDropsSupported_=false;
     animationVisibilityHost_={};eclEffectHost_={};sceneControl_={};
     eclSoundSink_={};messageStart_={};messageGate_={};messageCancellation_={};
-    stageTransitionOwner_=nullptr;stageTransitionOwnerId_=stageTransitionOwnerProgress_=0;ordinaryTerminalDrain_.reset();thpracTerminalDrain_={};replayTerminalDrain_={};
+    stageTransitionOwner_=nullptr;stageTransitionOwnerId_=stageTransitionOwnerProgress_=0;ordinaryTerminalDrain_.reset();replayTerminalDrain_={};
 }
 
 const bullet::Manager& StageWorld::bullets() const {return bullets_;}
@@ -507,14 +496,13 @@ bool StageWorld::retireEntitiesForSession(std::string& error) {
     if(localHead_||localTail_){
         fail("entity retirement retained an intrusive list owner");executing_=false;error=error_;return false;
     }
-    entities_.clear();animations_.clear();linked_=ecl::Program{};sources_.clear();bytes_=0;
-    thpracPreparedRoot_=ecl::Program{};thpracPreparedSources_.clear();pendingThpracChapter_.reset();activeThpracChapter_.reset();
+    entities_.clear();animations_.clear();linked_=ecl::Program{};unloadSources();
     appearanceBounds_={};primaryAppearanceBounds_={};animationHost_={};animationRemover_={};
     geometryHost_={};geometryUpdater_={};geometryRemover_={};
     enemyContactHost_={};enemyDamageHost_={};enemyHitFeedbackHost_={};
     enemyDeathHost_={};eclDropHost_={};animationVisibilityHost_={};
     spellHost_={};eclEffectHost_={};eclSoundSink_={};messageStart_={};messageGate_={};
-    messageCancellation_={};eclRadiusCancellation_={};stageTransitionOwner_=nullptr;ordinaryTerminalDrain_.reset();thpracTerminalDrain_={};replayTerminalDrain_={};
+    messageCancellation_={};eclRadiusCancellation_={};stageTransitionOwner_=nullptr;ordinaryTerminalDrain_.reset();replayTerminalDrain_={};
     started_=false;executing_=false;entityRetirementCompleted_=true;return true;
 }
 
@@ -722,11 +710,7 @@ bool StageWorld::updateLocal(Entity& entity) {
             catch(...){return fail("original hit sound request owner threw");}
         }
     }
-    if(!thpracTimeLock_){
-        if(entity.state.phaseTimer.current==std::numeric_limits<std::int32_t>::max())return fail("native phase timer exceeded bounded integer clock");
-        entity.state.phaseTimer.previous=entity.state.phaseTimer.current;
-        ++entity.state.phaseTimer.current;entity.state.phaseTimer.fraction=float(double(entity.state.phaseTimer.fraction)+1.0);
-    }
+    if(!advancePhaseClock(entity))return false;
     if(entity.state.protection>0)--entity.state.protection;
     if(!entity.state.active) {
         if(entity.linked)retireLocal(entity);
@@ -735,17 +719,25 @@ bool StageWorld::updateLocal(Entity& entity) {
     return true;
 }
 
+bool StageWorld::advancePhaseClock(Entity& entity) {
+    if(entity.state.phaseTimer.current==std::numeric_limits<std::int32_t>::max())return fail("native phase timer exceeded bounded integer clock");
+    entity.state.phaseTimer.previous=entity.state.phaseTimer.current;
+    ++entity.state.phaseTimer.current;entity.state.phaseTimer.fraction=float(double(entity.state.phaseTimer.fraction)+1.0);
+    return true;
+}
+
+bool StageWorld::firstLocalPass() {
+    return updateLocal(*entities_.front());
+}
+
 bool StageWorld::enableLocalEnemyPasses(std::string& error) {
     error.clear();
     if(executing_||!started_||frame_!=0||spawnCount_!=0||entities_.size()!=1||!error_.empty()||localEnemyPasses_) {
         error="local enemy passes must be enabled once before the first world tick";return false;
     }
     localEnemyPasses_=true;instructionsThisTick_=0;
-    // Section overlays can spawn at time0. Install the real resource/player hosts before
-    // their first ECL pass; the first actual tick owns that pass and its RNG side effects.
-    if(activeThpracChapter_&&activeThpracChapter_->section){appendLocal(*entities_.front());return true;}
     executing_=true;
-    const bool success=updateLocal(*entities_.front());
+    const bool success=firstLocalPass();
     if(success)appendLocal(*entities_.front());
     executing_=false;
     if(!success)error=error_;
@@ -776,7 +768,7 @@ bool StageWorld::addBulletProfile(int type,const void* bytes,std::size_t size,st
 }
 
 bool StageWorld::load(const std::string& name,const void* bytes,std::size_t size,std::string& error) {
-    if(started_||executing_||entityRetirementAttempted_||pendingThpracChapter_||name.size()>200||name.empty()||name.find_first_of("/\\:")!=std::string::npos||name.find("..")!=std::string::npos) {
+    if(started_||executing_||entityRetirementAttempted_||name.size()>200||name.empty()||name.find_first_of("/\\:")!=std::string::npos||name.find("..")!=std::string::npos) {
         error="world resource loading requires reset and a flat resource name";
         return false;
     }
@@ -790,70 +782,18 @@ bool StageWorld::load(const std::string& name,const void* bytes,std::size_t size
     return true;
 }
 
-bool StageWorld::prepareThpracChapter(unsigned stageId,unsigned chapter,int difficulty,std::string& error) {
-    return prepareThpracChapter(stageId,chapter,difficulty,ThpracInitial{},error);
-}
-bool StageWorld::prepareThpracChapter(unsigned stageId,unsigned chapter,int difficulty,
-        const ThpracInitial& initial,std::string& error) {
-    error.clear();
-    if(started_||executing_||entityRetirementAttempted_||bulletRetirementAttempted_
-        ||faulted()||pendingThpracChapter_||activeThpracChapter_) {
-        error="TH128 thprac chapter requires a fresh healthy unconfigured World";return false;
-    }
-    if(initial.score<0||initial.score>9999999990LL
-        ||initial.motivation<0||initial.motivation>100000
-        ||initial.perfect_freeze<0||initial.perfect_freeze>30000
-        ||initial.ice_power<0||initial.ice_power>10000
-        ||initial.ice_area<0||initial.ice_area>3000) {
-        error="TH128 thprac initial resources are outside original bounds";return false;
-    }
-    auto canonical=initial;
-    canonical.score=canonical.score/10*10;
-    practice::ChapterPlan plan;
-    if(!practice::chapterPlan(stageId,chapter,plan,error))return false;
-    if(difficulty<0||difficulty>(stageId==16?4:3)||(stageId==16&&difficulty!=4)) {
-        error="TH128 thprac stage/rank mismatch";return false;
-    }
-    ecl::Program candidate;
-    if(!practice::prepareOwnedChapter(sources_,stageId,chapter,candidate,error))return false;
-    thpracPreparedRoot_=std::move(candidate);
-    pendingThpracChapter_=ThpracChapter{stageId,chapter,difficulty,true,canonical};
-    return true;
-}
-
-bool StageWorld::prepareThpracSection(unsigned stageId,unsigned section,unsigned phase,bool dialogue,
-        int difficulty,const ThpracInitial& initial,std::string& error){
-    error.clear();
-    if(started_||executing_||entityRetirementAttempted_||bulletRetirementAttempted_||faulted()
-        ||pendingThpracChapter_||activeThpracChapter_){error="TH128 section requires a fresh healthy World";return false;}
-    if(stageId<1||stageId>16||difficulty<0||difficulty>(stageId==16?4:3)||(stageId==16&&difficulty!=4)
-        ||initial.score<0||initial.score>9999999990LL||initial.motivation<0||initial.motivation>100000
-        ||initial.perfect_freeze<0||initial.perfect_freeze>30000||initial.ice_power<0||initial.ice_power>10000
-        ||initial.ice_area<0||initial.ice_area>3000){error="TH128 section initial fields or rank mismatch";return false;}
-    ecl::Program root;std::unordered_map<std::string,ecl::Program> providers;
-    if(!practice::prepareOwnedSection(sources_,stageId,section,phase,dialogue,root,providers,error))return false;
-    auto canonical=initial;canonical.score=canonical.score/10*10;
-    thpracPreparedRoot_=std::move(root);thpracPreparedSources_=std::move(providers);
-    pendingThpracChapter_=ThpracChapter{stageId,0,difficulty,true,canonical,section,phase,dialogue};return true;
-}
-
 bool StageWorld::start(const std::string& stage,int difficulty,std::uint16_t seed) {
     if(entityRetirementAttempted_){operationError_="retired entity manager cannot restart";return false;}
     if(executing_)return fail("world start is not reentrant");
-    if(activeThpracChapter_) {operationError_="active TH128 thprac World requires explicit reset";return false;}
-    if(pendingThpracChapter_) {
-        practice::ChapterPlan plan;std::string reason;
-        if(!practice::chapterPlan(pendingThpracChapter_->stageId,pendingThpracChapter_->section?1:pendingThpracChapter_->chapter,plan,reason)
-            ||stage!=plan.sourceName||difficulty!=pendingThpracChapter_->difficulty) {
-            operationError_="TH128 thprac start does not match its pending owner";return false;
-        }
-    }
-    const auto source=sources_.find(stage);
-    if(source==sources_.end()||difficulty<0||difficulty>4){operationError_="missing stage or invalid difficulty";return false;}
-    auto candidate=pendingThpracChapter_?thpracPreparedRoot_:source->second;
-    const auto practiceOwner=pendingThpracChapter_;
-    const auto& preparedSources=thpracPreparedSources_.empty()?sources_:thpracPreparedSources_;
-    std::vector<std::pair<std::string,ecl::Program>> providers(preparedSources.begin(),preparedSources.end());
+    return startWithSources(stage,difficulty,seed,sources_);
+}
+
+bool StageWorld::startWithSources(const std::string& stage,int difficulty,std::uint16_t seed,
+        const std::unordered_map<std::string,ecl::Program>& programs) {
+    const auto source=programs.find(stage);
+    if(source==programs.end()||difficulty<0||difficulty>4){operationError_="missing stage or invalid difficulty";return false;}
+    auto candidate=source->second;
+    std::vector<std::pair<std::string,ecl::Program>> providers(programs.begin(),programs.end());
     std::string error;
     if(!candidate.linkIncludes(providers,error)){operationError_=error;return false;}
     const auto* entry=candidate.find("main");
@@ -867,7 +807,6 @@ bool StageWorld::start(const std::string& stage,int difficulty,std::uint16_t see
     root.subroutine="main";
     started_=true;
     if(!create(root,true)||!error_.empty())return false;
-    activeThpracChapter_=practiceOwner;
     return true;
 }
 
@@ -1879,7 +1818,6 @@ bool StageWorld::tick() {
                 std::string reason;ready=ordinaryTerminalDrain_.ready(reason);
                 if(!ready&&!reason.empty())fail(reason);
             }
-            if(!ready&&activeThpracChapter_&&thpracTerminalDrain_){std::string reason;ready=thpracTerminalDrain_(reason);if(!ready&&!reason.empty())fail(reason);}
             if(!ready&&replayTerminalDrain_){std::string reason;ready=replayTerminalDrain_(reason);if(!ready&&!reason.empty())fail(reason);}
             if(!ready)fail("stage controller transition is not implemented");
         }

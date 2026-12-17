@@ -194,7 +194,6 @@ struct ResultScreen
     };
 
     static ZunResult RegisterChain(i32 unk);
-    static bool DebugThpracResultRoutingSelfTest();
 #ifdef TH_DEV_TOOLS
     static ZunResult DebugRegisterStatsAudit();
     static ZunResult DebugRegisterShotTypeAudit();

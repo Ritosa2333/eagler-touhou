@@ -10,9 +10,6 @@
 #include "ResourceImages.hpp"
 #include "game/GameState.hpp"
 #include "game/StageFlow.hpp"
-#include "game/Practice.hpp"
-#include "game/PracticeTools.hpp"
-#include "game/PracticeDamageSources.hpp"
 #include "wasm/Api.hpp"
 #include <algorithm>
 #include <chrono>
@@ -26,7 +23,6 @@
 #endif
 
 // Exported by core/wasm/Exports.cpp but not declared in Api.hpp.
-extern "C" const int32_t* th12_practice_input();
 
 namespace th12host {
 std::vector<MusicTrackInfo> prepared_music_comments();
@@ -48,7 +44,7 @@ void Game::shutdown(){
     flush_timing_reports();
     // Closing from the HOME menu mid-run keeps play time, unlocks and card history.
     if(menus)save_profile();
-    prefetch.reset();practice_ui.shutdown(gpu);scene->drop_text_cache();
+    prefetch.reset();scene->drop_text_cache();
     for(auto& b:banks.slots)if(b){Renderer::release(*b);b.reset();}
     ending.reset();title.reset();menus.reset();signature.reset();indicator.reset();retiring.clear();
     if(startup_credit.name)gpu.delete_texture(startup_credit.name);startup_credit={};
@@ -105,7 +101,6 @@ bool Game::boot(){
     if(!text.initialize())host::log("text: no Japanese font found; dialogue text is blank");
     host::log("text fonts: %s",text.font_names().c_str());
     if(!audio.initialize(archive,exe))host::log("audio: %s",audio.error.c_str());
-    practice_ui.initialize(gpu);
     profile.load(paths.save);
 #ifndef __EMSCRIPTEN__
     auto music=profile.bgm_volume(),effects=profile.se_volume();
@@ -196,16 +191,12 @@ void Game::begin(MenuRun run,std::shared_ptr<const Replay> replay){
     const i32 stage=playback?run.stage:run.mode==ModePractice?run.stage:run.mode==ModeExtra?7:1;
     const i32 difficulty=playback?replay->info.difficulty:run.mode==ModeExtra?4:run.difficulty;
     if(session&&!session->replay)save_profile();
-    if(run.mode!=ModePractice)custom_practice=false;
     prefetch.reset();
     phase=Phase::Loading;held_frame=false;show_indicator();audio.stop_effects();ending.reset();pending_result.reset();
     queue_stage(stage);
     after_jobs=[this,run,stage,difficulty,replay]{
         translation_context("st"+two(stage)+"_0"+std::to_string(run.character)+(run.shot?"b":"a")+".msg");
-        th12_practice_reset(0);th12_practice_replay(replay?1:0);
-        if(replay&&((replay->extension.practice&&(*replay->extension.practice)[1])||!replay->extension.damage.empty()||!replay->extension.tools.empty())&&!runtime_options.thprac){error="Enable THPrac to play this extended replay";return;}
-        th12_practice_damage_begin(replay?1:0,(replay?replay->info.practice:run.mode==ModePractice)?1:0,run.character,run.shot);
-        if(replay)for(const auto& [stage,data]:replay->extension.damage)if(th12_practice_damage_load(data.data(),int(data.size()))!=1){error=th12::practice::damage::lastError();return;}
+        if(replay&&((replay->extension.practice&&(*replay->extension.practice)[1])||!replay->extension.damage.empty()||!replay->extension.tools.empty())){error="Enable THPrac to play this extended replay";return;}
         if(!load_core_stage(stage))return;
         const auto words=profile.spell_history();
         if(th12_load_spell_history(words.data(),int(words.size()))!=1)host::log("spell history rejected");
@@ -214,12 +205,9 @@ void Game::begin(MenuRun run,std::shared_ptr<const Replay> replay){
             const ReplayStage* part=replay->stage(stage);if(!part||!start_replay_stage(*replay,*part,run.mode!=ModeDemo,false)){error="replay stage could not start";return;}
         }else{
             const u32 seed=fixed_seed>=0?u32(fixed_seed)&65535:u32(std::chrono::steady_clock::now().time_since_epoch().count())&65535;
-            const bool custom=run.mode==ModePractice&&custom_practice&&runtime_options.thprac;
-            const bool prepared=!custom||th12_practice_configure(practice_params.data(),int(practice_params.size()))==1;
-            const int started=prepared?(custom?th12_practice_start(run.character,run.shot,difficulty,int(seed)):th12_start_full_game(run.character,run.shot,difficulty,int(seed),run.mode==ModePractice?1:0)):0;
+            const int started=th12_start_full_game(run.character,run.shot,difficulty,int(seed),run.mode==ModePractice?1:0);
             if(started!=1){error="full game initialisation failed";return;}
             n.recorder=std::make_unique<ReplayRecorder>(run.character,run.shot,difficulty,run.mode==ModePractice,profile.config_bytes());
-            if(custom)n.practice_record=practice_params;
             profile.record_play_start(run.character,run.shot);
         }
         // The HUD's HI SCORE starts from the score file's best (Practice: that stage's).
@@ -239,17 +227,10 @@ void Game::begin(MenuRun run,std::shared_ptr<const Replay> replay){
 }
 // upstream startReplayStage: the stage header's 17 words and 21 spell times.
 bool Game::start_replay_stage(const Replay& replay,const ReplayStage& stage,bool flow,bool fade_in){
-    th12_practice_replay(1);
-    if(replay.extension.practice&&(*replay.extension.practice)[1]){
-        auto params=*replay.extension.practice;params[19]=1;
-        if(params[2]+1!=stage.number||th12_practice_configure(params.data(),int(params.size()))!=1||th12_practice_prepare_replay(replay.info.difficulty)!=1){error=th12::practice::lastError();return false;}
-    }
-    th12::practice::applyReplayToolState(replay.extension.tool_state(stage.number,0));
     std::array<i32,38> words{};const auto initial=stage.initial.words();
     std::copy(initial.begin(),initial.end(),words.begin());std::copy(stage.spell_times.begin(),stage.spell_times.end(),words.begin()+17);
     if(th12_start_replay(replay.info.character,replay.info.shot,replay.info.difficulty,stage.seed,words.data(),38)!=1)return false;
     if(flow)th12_replay_stage_flow(replay.info.practice?1:0,fade_in?1:0);
-    if(!th12::practice::damage::lastError().empty()&&!replay.extension.damage.empty()){error=th12::practice::damage::lastError();return false;}
     return true;
 }
 // The stage boundary the core recorded before the main routine's birth.
@@ -279,7 +260,6 @@ void Game::next_stage(){
     if(s.recorder)s.recorder->finish_stage();
     const i32 stage=stage_after();
     if(!stage){prefetch.reset();complete_run(true);return;}
-    if(s.replay&&th12_practice_damage_transition(s.stage,stage)!=1){error=th12::practice::damage::lastError();return;}
     if(prefetch&&prefetch->next.stage==stage){
         // Read during the clear: switch over now, like the original.
         const double t0=host::seconds();const bool waited=!prefetch->done;
@@ -360,7 +340,7 @@ MenuContext Game::result_data(bool clear){
     c.run=session->run;c.stage=session->stage;c.clear=clear;c.continues=session->replay?0:f.continueCount;
     c.can_continue=!session->replay&&th12::canContinueFullGame();
     c.can_save_replay=!session->replay&&session->recorder&&f.continueCount==0;
-    const bool assisted=th12::practice::assisted()||(session->recorder&&session->recorder->unlimited());
+    const bool assisted=false||(session->recorder&&session->recorder->unlimited());
     c.ranked=!session->replay&&f.continueCount==0&&!assisted;c.score_stored=th12_score_stored();c.timestamp=host::unix_time();c.slowdown=assisted?100:0;
 #ifdef TH12_MULTIPLAYER
     if(mp_playing){c.multiplayer=true;c.can_continue=false;c.can_save_replay=!mp_replay;c.ranked=!mp_replay&&!th12::multiplayer::session.network.ReadOnly();c.score_stored=th12::score;c.continues=0;}
@@ -444,8 +424,8 @@ void Game::save_replay(i32 slot,const std::string& name,const MenuContext& r){
 #endif
     if(!session||!session->recorder||slot<1||slot>25)return;
     std::map<i32,std::vector<i32>> damage;
-    for(int stage=2;stage<=6;++stage){const int count=th12_practice_damage_stage_words(stage);if(count){const auto* words=th12_practice_damage_stage(stage);damage[stage]={words,words+count};}}
-    auto params=session->practice_record;const bool assisted=th12::practice::assisted();
+    auto params=session->practice_record;
+    const bool assisted=false;
     if(assisted&&!params){params=std::array<i32,20>{1,0,session->stage-1,0,0,0,0,0,9,0,9,0,400,10000,0,0,0,0,0,0};}
     session->recorder->metadata(params,assisted,std::move(damage));
     const auto bytes=session->recorder->encode(name,r.timestamp,r.score_stored,r.continues,r.clear?8:r.stage,r.slowdown);
@@ -456,7 +436,7 @@ void Game::save_replay(i32 slot,const std::string& name,const MenuContext& r){
     profile.set_last_name(name);profile.save();menus->rescan_replays();
 }
 void Game::return_title(){
-    prefetch.reset();th12::practice::setReplay(false);
+    prefetch.reset();
     if(session&&session->run.mode!=ModeDemo)audio.stop_music();
     show_indicator();if(session&&!session->replay)save_profile();session.reset();ending.reset();pending_result.reset();audio.stop_effects();clear_keys();
     retire_indicator();
@@ -471,10 +451,8 @@ void Game::game_tick(u32 held,double now,u32 pulses){
         const auto recorded=s.replay->input(s.stage,s.cursor);
         if(!recorded||recorded->end()){next_stage();return;}
         held=recorded->held;pressed=recorded->pressed;
-        th12::practice::applyReplayToolState(s.replay->extension.tool_state(s.stage,s.cursor));
         const auto delta=s.replay->extension.delta(s.stage,s.cursor);mode=(delta[0]||delta[1])?4:0;x=delta[0];y=delta[1];++s.cursor;
     }
-    if(s.recorder)s.recorder->tools(th12::practice::replayToolState());
     const auto& flow=th12::fullGameFlow;
     s.hud_score.continues=s.replay?0:flow.continueCount;
     // Hold the award during the clear banner. Stage transitions copy the
@@ -485,7 +463,6 @@ void Game::game_tick(u32 held,double now,u32 pulses){
         s.hud_score.synchronize(th12_score_stored());
     th12_motion(mode,x,y);th12_tick(int(held),int(pressed));++s.hud_age;
     if(!s.replay){
-        const int32_t* resolved=th12_practice_input();held=u32(resolved[0]);pressed=u32(resolved[1]);
         if(s.recorder){
             s.recorder->push(held,pressed,s.previous&~held,std::clamp(fps_value>0?fps_value:60.f,0.f,60.f));
             const auto* motion=th12_motion_result();s.recorder->motion(motion[0],motion[1],motion[3]!=0);
@@ -590,7 +567,7 @@ u32 Game::map_buttons(const PadSample& pad)const{
 }
 
 double Game::logical_interval()const{
-    return runtime_options.thprac&&session&&!session->replay&&menus&&menus->state.scene==MenuScene::Playing&&!practice_ui.captures()?th12_practice_interval(0,0,0,0):1./60.;
+    return 1./60.;
 }
 bool Game::frame(const PadSample& pad,u32 ticks,double now,float alpha,bool draw_frame){
     const bool replay_control=session&&session->replay&&(external_paused||external_rate!=1||seek_target>=0||((map_buttons(pad)|pad.keyboard)&(InShot|InSkip|InFocus)));
@@ -626,14 +603,6 @@ bool Game::frame(const PadSample& pad,u32 ticks,double now,float alpha,bool draw
         multiplayer_frame(pad,ticks,now);ticks=0;
     }
 #endif
-    const int context=menus&&phase==Phase::Menu?(menus->state.scene==MenuScene::Practice?1:menus->state.scene==MenuScene::Playing?2:menus->state.scene==MenuScene::Pause||menus->state.scene==MenuScene::PauseConfirm?3:0):0;
-    if(ticks&&runtime_options.thprac){
-        const int action=practice_ui.tick(context,menus&&menus->ready(),session&&bool(session->replay),menus?menus->run.difficulty:1,ui,practice_params);
-        if(action==1&&context==1){custom_practice=true;MenuRun run=menus->run;run.mode=ModePractice;run.stage=practice_params[2]+1;if(run.stage==7)run.difficulty=4;menus->enter(MenuScene::Playing);begin(run);ticks=0;}
-        else if(action==2&&context==1){menus->enter(MenuScene::Shot,menus->run.shot);ticks=0;}
-        else if(action==3&&session){begin(session->run);ticks=0;}
-        if(practice_ui.captures()){if(context==1)for(u32 n=0;n<ticks;++n){menus->tick(0);title->tick(menus->state,*menus);}ticks=0;}
-    }
     if(session&&session->replay){
         if(external_paused)ticks=0;
         else if(external_rate!=1){rate_debt+=ticks*external_rate;ticks=u32(rate_debt);rate_debt-=ticks;}
@@ -710,12 +679,11 @@ bool Game::frame(const PadSample& pad,u32 ticks,double now,float alpha,bool draw
     // One capture per displayed frame; the sampler simulates any skipped ages.
     const bool in_game=session&&phase==Phase::Menu;
     game_fps=picture_counter.frame(now,session?session->stage:0,double(th12::frame)+(scene->continuous_motion()&&presentation_alpha<1?presentation_alpha:0),in_game&&menus->state.scene==MenuScene::Playing);
-    const bool hide_game=in_game&&menus->state.scene==MenuScene::Playing&&th12::practice::toolSettings().disable_master_display;
-    if(in_game&&!captured&&!hide_game){const double t0=host::seconds();
+    if(in_game&&!captured){const double t0=host::seconds();
         scene->capture({game_fps,session->hud_age,session->hud_score,session->run.mode==ModePractice||(session->replay&&session->replay->info.practice),
             th12::fullGameFlow.status==th12::FullGameStatus::StageClear,session->replay?session->replay->recorded_fps(session->stage,session->cursor):-1});
         captured=true;++capture_serial;const double t=host::seconds()-t0;timing[1]+=t;frame_timing[1]=t*1000;}
-    {const double t0=host::seconds();if(hide_game)gpu.begin({0,0,0,1});else draw();practice_ui.render(gpu);const double t=host::seconds()-t0;timing[2]+=t;frame_timing[2]=t*1000;}
+    {const double t0=host::seconds();draw();const double t=host::seconds()-t0;timing[2]+=t;frame_timing[2]=t*1000;}
     // Once a minute of play: average CPU time per frame and frame pacing for the log.
     const bool continued=timed_frame;timed_frame=in_game&&menus->state.scene==MenuScene::Playing;
     if(timed_frame){

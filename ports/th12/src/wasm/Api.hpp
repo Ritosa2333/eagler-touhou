@@ -3,6 +3,13 @@
 
 // C linkage is the browser/native boundary. All game objects remain typed C++.
 extern "C" {
+const int32_t* th12_practice_input();
+int th12_practice_assisted();
+int th12_practice_custom_speed();
+int th12_practice_ui_behavior();
+const char* th12_practice_error(int);
+void th12_practice_restore_tools(const int32_t*);
+void th12_practice_record_tools(int32_t*);
 void th12_practice_enabled(int);
 void th12_practice_reset(int);
 int th12_practice_configure(const int32_t*,int);

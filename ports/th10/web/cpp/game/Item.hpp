@@ -46,9 +46,6 @@ struct ItemFrameEnvironment : ItemEnvironment,EconomyEnvironment {
     const ItemRegion* pickup_region;
     const ItemRegion* slow_region;
     const ItemRegion* fast_region;
-#ifdef TH_ENABLE_THPRAC
-    virtual void point_collected(bool) {}
-#endif
     virtual void update_power_display(i32 whole,i32 fraction)=0;
     virtual void refresh_player_power()=0;
     virtual void popup(const Vec3& position,i32 value,u32 color)=0;
@@ -76,4 +73,5 @@ struct ItemManager {
 static_assert(offsetof(ItemManager,faith)==0x24eb4);
 static_assert(offsetof(ItemManager,faith_cursor)==0x21ceb8);
 #endif
+bool collect(Item& item,ItemFrameEnvironment& env);
 }

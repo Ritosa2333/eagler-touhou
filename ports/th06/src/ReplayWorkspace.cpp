@@ -5,7 +5,6 @@
 #include "GameManager.hpp"
 #include "GameWindow.hpp"
 #include "MainMenu.hpp"
-#include "PracticeRuntime.hpp"
 #include "Supervisor.hpp"
 #include "AnmManager.hpp"
 #include <eagler/replay/Workspace.hpp>
@@ -51,7 +50,6 @@ EMSCRIPTEN_KEEPALIVE int eagler_replay_open(const char* path,unsigned stage){
     GameManager::CutChain();ReplayManager::SaveReplay(nullptr,nullptr);
     if(g_MainMenu.chainCalc){g_Chain.Cut(g_MainMenu.chainCalc);g_MainMenu.chainCalc=nullptr;}
     ReplayExtension::LoadPlayback(raw.data(),raw.size());
-    PracticeRuntime::ReplayMenuReset();PracticeRuntime::ReplayMenuCheck(path);PracticeRuntime::ReplayMenuActivate();
     g_GameManager.demoMode=0;g_GameManager.demoFrames=0;g_GameManager.isInReplay=1;std::strcpy(reinterpret_cast<char*>(g_GameManager.replayFile),path);
     g_GameManager.character=h.shottypeChara/2;g_GameManager.shotType=h.shottypeChara%2;g_GameManager.difficulty=static_cast<Difficulty>(h.difficulty);
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY

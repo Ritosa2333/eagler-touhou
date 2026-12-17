@@ -128,7 +128,7 @@ export function MultiplayerQuickChat({ model, iconUrl, decisions }: {
       detach();
       before.current = null;
     };
-  }, [model, context?.inRoom, context?.runtimeHud, isReduced]);
+  }, [model, context?.inRoom, isReduced]);
   useLayoutEffect(() => {
     const element = log.current;
     if (!element) return;

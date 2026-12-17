@@ -12,6 +12,8 @@ on:
       - 'common/platform/**'
       - 'common/transport/**'
       - 'common/third_party/sdl3/**'
+      - 'common/third_party/thprac'
+      - 'tools/cpp-hooks/**'
       - 'common/tests/**'
       - 'common/third_party/libdatachannel/**'
       - 'launcher/lib/native-runtime-release.mjs'
@@ -114,7 +116,7 @@ jobs:
             -R '^eagler-common\.native-stage-transport\.tls$'
   linux:
     runs-on: ubuntu-latest
-    container: debian:trixie
+    container: mirror.gcr.io/library/debian:trixie
     strategy:
       fail-fast: false
       matrix:
@@ -163,7 +165,6 @@ jobs:
           apt-get update
           case "$PORT" in
             th08*) set -- "libasound2-dev:$ARCH" ;;
-            th09) set -- nodejs ;;
             *) set -- ;;
           esac
           apt-get install -y --no-install-recommends git ca-certificates cmake ninja-build python3 qemu-user pkg-config dpkg-dev "$COMPILER" \
@@ -174,13 +175,36 @@ jobs:
             common
             launcher/lib
             tools/ports/check-native-entry.mjs
+            tools/cpp-hooks
             ports/th08/desktop
             ports/th10/tests
             ports/th14/tests/native
             ports/${{ matrix.port }}
             ports/th17/tests/native
+      - name: Check out TinyXML-2 for the host hook tests
+        if: matrix.port == 'th15' && matrix.preset == 'linux-x64'
+        uses: actions/checkout@v7
+        with:
+          repository: leethomason/tinyxml2
+          ref: 321ea883b7190d4e85cae5512a12e5eaa8f8731f
+          path: tinyxml2
+      - name: Prepare host compiler and pinned practice sources
+        if: matrix.port != 'th09' && (!endsWith(matrix.port, '-mp') || matrix.port == 'th08-mp')
+        run: |
+          git -c safe.directory="$GITHUB_WORKSPACE" submodule update --init --depth 1 -- common/third_party/thprac
+          apt-get install -y --no-install-recommends clang-19 llvm-19-dev libclang-19-dev libclang-cpp19-dev
+          cmake -S tools/cpp-hooks -B "$RUNNER_TEMP/cpp-hooks" -G Ninja \
+            -DCMAKE_CXX_COMPILER=clang++-19 -DCPP_HOOKS_SDK=/usr/lib/llvm-19
+          cmake --build "$RUNNER_TEMP/cpp-hooks" --target cpp-hooks --parallel 2
+          echo "$RUNNER_TEMP/cpp-hooks" >> "$GITHUB_PATH"
+          echo "CLANG_RESOURCE_DIR=$(clang-19 -print-resource-dir)" >> "$GITHUB_ENV"
+      - name: Exercise source binding and rejection cases on independent C++ projects
+        if: matrix.port == 'th15' && matrix.preset == 'linux-x64'
+        run: |
+          python3 -B tools/cpp-hooks/test.py "$RUNNER_TEMP/cpp-hooks/cpp-hooks" \
+            "$GITHUB_WORKSPACE/tinyxml2" "$RUNNER_TEMP/hook-tests" "$(command -v clang++-19)"
       - uses: actions/setup-node@v7
-        if: endsWith(matrix.port, '-mp')
+        if: endsWith(matrix.port, '-mp') || matrix.port == 'th09'
         with:
           node-version: '24.13.0'
           package-manager-cache: false
@@ -288,7 +312,7 @@ jobs:
   core-linux:
     name: Game cores | Linux | ${{ matrix.preset }} | ${{ matrix.ports }}
     runs-on: ${{ matrix.runner }}
-    container: debian:trixie
+    container: mirror.gcr.io/library/debian:trixie
     timeout-minutes: 60
     strategy:
       fail-fast: false

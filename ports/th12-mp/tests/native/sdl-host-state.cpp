@@ -11,8 +11,6 @@
 #include <cstring>
 #include <regex>
 #include <filesystem>
-#include "game/Practice.hpp"
-#include "game/PracticeTools.hpp"
 #include "game/StageFlow.hpp"
 #include <chrono>
 #include <string>
@@ -73,7 +71,7 @@ void th12host::GameHostTest::practice_replay_flow(){
     game.menus->run=session.run;
     session.recorder=std::make_unique<ReplayRecorder>(0,0,1,true,std::array<u8,60>{});
     session.recorder->begin_stage(4,123,{});
-    session.recorder->tools({int(th12::practice::Invulnerable|th12::practice::InfiniteBombs),0,0x3f000000});session.recorder->push(1,1,0,60);
+    session.recorder->tools({(1|4),0,0x3f000000});session.recorder->push(1,1,0,60);
     th12::fullGameFlow.continueCount=0;
     game.complete_run(true);
     require(game.menus->state.scene==MenuScene::ResultMenu,"Practice clear result menu");
@@ -90,7 +88,7 @@ void th12host::GameHostTest::practice_replay_flow(){
     require(host::read_file((folder/"th12_01.rpy").string(),data,1024*1024),"Practice replay file written");
     require(parse_replay(data,replay,why),"Practice replay parses");
     require(replay.info.practice&&replay.stage(4)&&replay.input(4,1)->end(),"Practice identity, stage and end marker");
-    require(replay.extension.tool_state(4,0)[0]==int(th12::practice::Invulnerable|th12::practice::InfiniteBombs),"Saved practice retains auxiliary tools");
+    require(replay.extension.tool_state(4,0)[0]==(1|4),"Saved practice retains auxiliary tools");
     const auto previous_name=game.profile.last_name();
     game.menus=std::make_unique<TitleScenes>(game.profile,std::vector<MusicTrackInfo>{},(folder/"th12_01.rpy"/"invalid").string());
     MenuContext result;game.save_replay(1,"FAILED",result);

@@ -16,6 +16,7 @@ struct ReplayManager
     static ZunResult AddedCallbackDemo(ReplayManager *mgr);
     static ZunResult DeletedCallback(ReplayManager *mgr);
     static void StopRecording();
+    static bool FinishReplayFile(const char* path, bool playback, bool keepRecording);
     static void SaveReplay(const char *replay_path, char *param_2, bool keepRecording=false);
     static void ShareSpectatorReplay();
     static bool SetSpectatorReplay(const u8* bytes,unsigned size);

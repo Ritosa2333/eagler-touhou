@@ -281,13 +281,6 @@ int main(int argc, char** argv) {
         std::puts("damaged embedded demo used the disk fallback in the next slot");
 
         session = std::make_unique<GameSession>();
-        session->practice_enabled = true;
-        int stage_panel_opens = 0;
-        session->open_practice = [&](int, int spell) {
-            if (spell >= 0) return false;
-            ++stage_panel_opens;
-            return true;
-        };
         if (!session->open(bytes.data(), u32(bytes.size())) || !session->begin_boot() || !step(0, 330))
             return fail("practice title boot");
         for (int i = 0; session->title.cursor.index != 2 && i < 6; ++i)
@@ -297,19 +290,18 @@ int main(int argc, char** argv) {
             if (!step(InputState::kShot, 1) || !step(0, 36) || session->title.screen != next)
                 return fail("practice title selection flow");
         }
-        if (stage_panel_opens != 1 || session->game_live)
-            return fail("thprac requires an extra stage confirmation");
-        session->title.cancel_stage_practice();
-        if (!step(0, 20) || session->title.screen != TitleScene::kSeason)
-            return fail("thprac Back did not return to season selection");
-        if (!step(InputState::kShot, 1) || !step(0, 36) || stage_panel_opens != 2 || session->game_live)
-            return fail("thprac options did not reopen after season confirmation");
-        session->practice_selection.active = true;
-        session->practice_selection.stage = 2;
-        session->title.start_custom_practice(session->practice_selection);
-        if (!step(0, 2) || !session->game_live || session->globals.stage != 2)
-            return fail("practice stage did not come from the thprac options");
-        std::puts("thprac stage options open before stage confirmation and Back returns to the season");
+        if (session->game_live || !step(InputState::kBomb, 1) ||
+            !step(0, 20) || session->title.screen != TitleScene::kSeason)
+            return fail("stage selection Back did not return to season selection");
+        if (!step(InputState::kShot, 1) || !step(0, 36) || session->title.screen != TitleScene::kStage ||
+            session->game_live)
+            return fail("stage selection did not reopen after season confirmation");
+        const auto shot = session->globals.shot + session->globals.shot_aux;
+        session->scores.mark_practice_reached(shot, session->globals.difficulty, 2);
+        session->title.cursor.set(1);
+        if (!step(InputState::kShot, 1) || !step(0, 50) || !session->game_live || session->globals.stage != 2)
+            return fail("practice stage did not match the selected row");
+        std::puts("stage selection confirms the chosen row and Back returns to the season");
 
         const auto return_to_practice = [&]() {
             if (!step(0, 160) || !step(InputState::kEscape, 1) || !step(0, 55) ||
@@ -323,27 +315,18 @@ int main(int argc, char** argv) {
                    !session->game_live && session->supervisor.current == SceneId::Title &&
                    session->title.screen == TitleScene::kStage;
         };
-        if (!return_to_practice() || stage_panel_opens != 3)
-            return fail("stage practice did not return to its options");
-        session->title.cancel_stage_practice();
-        if (!step(0, 20) || !step(InputState::kRight, 1) || !step(InputState::kShot, 1) ||
-            !step(0, 36) || session->globals.season != 1 || stage_panel_opens != 4)
-            return fail("choose a different subseason for Extra practice");
-        const i32 selected_difficulty = session->globals.difficulty;
-        if (session->scores.extra_unlocked()) return fail("Extra practice regression requires a locked Extra");
-        session->practice_selection.active = true;
-        session->practice_selection.stage = 7;
-        session->title.start_custom_practice(session->practice_selection);
-        if (!step(0, 2) || !session->game_live || session->globals.stage != 7 ||
-            session->globals.difficulty != 4 || session->globals.season != 4)
-            return fail("Extra practice did not start");
-        if (!return_to_practice() || stage_panel_opens != 5 ||
-            session->globals.difficulty != selected_difficulty || session->globals.season != 1)
-            return fail("Extra practice did not restore the selected difficulty and subseason");
-        session->title.cancel_stage_practice();
-        if (!step(0, 20) || session->title.screen != TitleScene::kSeason || session->title.cursor.index != 1)
-            return fail("Extra practice options did not return to the selected subseason");
-        std::puts("thprac Extra practice returns with Extra locked and restores the selected difficulty and subseason");
+        if (!return_to_practice() || session->title.cursor.index != 1)
+            return fail("stage practice did not return to the selected stage");
+        if (!step(InputState::kBomb, 1) || !step(0, 20) || !step(InputState::kRight, 1) ||
+            !step(InputState::kShot, 1) || !step(0, 36) || session->globals.season != 1 ||
+            session->title.screen != TitleScene::kStage)
+            return fail("choose a different subseason for practice");
+        if (session->scores.extra_unlocked() || session->title.cursor.count != 6)
+            return fail("ordinary practice must keep Extra locked");
+        if (!step(InputState::kBomb, 1) || !step(0, 20) || session->title.screen != TitleScene::kSeason ||
+            session->title.cursor.index != 1)
+            return fail("practice did not restore the chosen subseason");
+        std::puts("stage practice keeps Extra locked and restores the chosen subseason");
         return 0;
     }
     if (command == "rng" && argc >= 4) {

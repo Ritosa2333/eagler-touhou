@@ -40,7 +40,6 @@ public:
     u32 frame_animation=0,boss_name=0,stars[10]{},difficulty_intro=0,difficulty_label=0;
     u32 bonus_digits[8]{},spell_notice=0,item_notice=0,spell_time_animation=0;
     bool show_spell_time=false;
-    bool practice_skip_logo=false;
 #ifdef TH11_MULTIPLAYER
     bool multiplayer=false;
 #endif

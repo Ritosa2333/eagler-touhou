@@ -3,9 +3,6 @@
 #include "World.hpp"
 #include "../game/GameObjectResources.hpp"
 #include "../game/HighRefresh.hpp"
-#ifdef TH_ENABLE_THPRAC
-#include "../game/PracticeGameplay.hpp"
-#endif
 #include <cstdlib>
 namespace th10::browser {
 namespace {
@@ -51,9 +48,6 @@ struct Items final:ItemFrameEnvironment,ItemDrawEnvironment {
 #else
     World& w;explicit Items(World& world):w(world){
         animation_file=w.actors.bullets->animation_file;animations=&w.engine;started_animations=&w.engine.manager.started_scripts;default_rate=&w.engine.speed;power=&w.state.game.power;economy=&w.state.game;
-#ifdef TH_ENABLE_THPRAC
-        practice=&w.state.practice;
-#endif
         auto& player=*w.actors.player;player_position=&player.position;player_state=&player.state;player_attraction_speed=&player.profile->item_attraction_speed;auto_collect=&w.actors.bomb->active;input_keys=reinterpret_cast<const u32*>(&w.input.player_profiles[0].input.current);
         pickup_region=reinterpret_cast<const ItemRegion*>(&player.pickup_bounds);slow_region=reinterpret_cast<const ItemRegion*>(&player.slow_pickup_bounds);fast_region=reinterpret_cast<const ItemRegion*>(&player.fast_pickup_bounds);
     }
@@ -81,9 +75,6 @@ struct Items final:ItemFrameEnvironment,ItemDrawEnvironment {
 #endif
     }
     void popup(const Vec3& p,i32 value,u32 color) override{w.popup(p,value,color);}
-#ifdef TH_ENABLE_THPRAC
-    void point_collected(bool yellow) override{practice_point_collected(w.state.practice,yellow);}
-#endif
     void play_sound(i32 id,float x) override{w.sound(id,x);}
     void bind_item_sprite(AnmVm& vm,i32 sprite) override{animation_file->bind_sprite(vm,sprite);}
     void draw_animation(AnmVm& vm) override{w.engine.draw(vm);}

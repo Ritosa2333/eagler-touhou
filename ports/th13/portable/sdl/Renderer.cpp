@@ -15,10 +15,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#if TH_ENABLE_THPRAC
-#include "imgui.h"
 #include <cstddef>
-#endif
 
 #ifdef __EMSCRIPTEN__
 // clang-format off
@@ -1079,7 +1076,6 @@ void Renderer::release(u32 id) {
     surfaces.erase(it);
     boundTexture = readFramebuffer = drawFramebuffer = ~0u;
 }
-#include "ImguiRenderer.inc"
 void Renderer::verify_framebuffer(u32 id) {
     if (!failure.empty()) return;
     const GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
@@ -1128,7 +1124,7 @@ bool Renderer::commit(bool repeat) {
     }
     return true;
 }
-#if TH_ENABLE_THPRAC
+#ifdef THPRAC_PORTABLE
 u32 Renderer::create_imgui_texture(u32 width, u32 height, const u8* rgba) {
     flush();
     GLuint texture = 0;

@@ -21,9 +21,6 @@ struct PlayerLifecycleEnvironment {
     bool keep_bullets_on_miss=false;
     bool challenge_mode=false;
 #endif
-#ifdef TH_ENABLE_THPRAC
-    PracticeState* practice=nullptr;
-#endif
     virtual void play_death_sound()=0;
     virtual void update_lives(i32 lives)=0;
     virtual void show_caution(const Vec3& position)=0;

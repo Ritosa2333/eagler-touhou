@@ -6,10 +6,10 @@ enum class GraphicsArithmetic { Simd, Scalar };
 // Simd is the original runtime's default; Scalar is its DisablePSGP option.
 struct GraphicsMath {
     static void arithmetic(GraphicsArithmetic path);
-    static void practice_rsqrt(bool enabled,char cpu);
     static void multiply(Matrix4& output, const Matrix4& first, const Matrix4& second);
     static void rotation(Matrix4& output, u32 axis, float radians);
     static void quaternion(Matrix4& output,const float* xyzw);
+    static float inverse_length(float square);
     static void normalize(Vec3& output, const Vec3& input);
     static void look_at(Matrix4& output, const Vec3& eye, const Vec3& target, const Vec3& up);
     static void perspective(Matrix4& output, float fov, float aspect, float near_plane, float far_plane);

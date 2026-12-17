@@ -1,14 +1,39 @@
-#include "PurpleInput.hpp"
+#include "thprac_games.h"
+#include "thprac_games_hooks.h"
+#include "portable/sdl.hpp"
+#include "Supervisor.hpp"
+#include "GameManager.hpp"
+#include <eagler/input/SdlWindowInput.hpp>
 #include <eagler/thprac/PracticeSpeed.hpp>
 #include <cassert>
 #include <cstdio>
 
-int main()
+namespace THPrac::TH07 { u16 th07_keys(u16); }
+
+void inputCases()
 {
+    using namespace THPrac;
+    int messages = 0;
+    SilenceMidiChannels([&](int status, int controller, int data) {
+        assert(status == (0xb0 | (messages / 2)));
+        assert(controller == (messages % 2 ? 0x79 : 0x7b));
+        assert(data == 0);
+        ++messages;
+    });
+    assert(messages == 32);
+
+    // The static binder places the feature gate outside the callback.
+    auto filter = [](u16 buttons, bool enabled, bool replay) {
+        Sdl::enabled = enabled;
+        g_GameManager.replay = replay;
+        return Sdl::enabled ? TH07::th07_keys(buttons) : buttons;
+    };
+    g_Supervisor.curState = 2;
+    auto& input = g_input_opt;
     // Every combination, including force-Shift overriding disable-Shift.
     for (unsigned options = 0; options < 32; ++options)
     {
-        PracticeRuntime::PurpleInput input;
+        input = {};
         input.disable_xkey = options & 1;
         input.disable_shiftkey = options & 2;
         input.disable_zkey = options & 4;
@@ -16,36 +41,59 @@ int main()
         input.disable_Ckey_at_same_time = options & 16;
         for (unsigned buttons = 0; buttons < 65536; ++buttons)
         {
-            assert(input.filter(buttons, false, false) == buttons);
-            assert(input.filter(buttons, true, true) == buttons);
-            auto result = input.filter(buttons, true, false);
+            assert(filter(buttons, false, false) == buttons);
+            assert(filter(buttons, true, true) == buttons);
+            auto result = filter(buttons, true, false);
             assert((result & ~7u) == (buttons & ~7u));
             assert(bool(result & 1) == (bool(buttons & 1) && !input.disable_zkey));
             assert(bool(result & 2) == (bool(buttons & 2) && !input.disable_xkey));
             assert(bool(result & 4) == (input.force_shiftkey || (bool(buttons & 4) && !input.disable_shiftkey)));
         }
-        std::uint8_t keys[256]{};
-        keys[67] = 0x80;
-        input.apply(keys);
-        assert(bool(keys[67]) == !(input.disable_xkey && input.disable_Ckey_at_same_time));
+        bool keys[256]{};
+        keys['C'] = true;
+        GetKeyboardState_Changed(keys);
+        assert(keys['C'] == !(input.disable_xkey && input.disable_Ckey_at_same_time));
     }
-    std::puts("TH07 purple input: 2097152 logical samples, OFF/replay passthrough, C/Shift precedence PASS");
-    PracticeRuntime::PurpleInput retry;
-    retry.enable_fast_retry = true;
-    retry.begin_retry(0);
-    assert(!retry.fast_retry_count_down);
-    retry.begin_retry(1);
+    input = {};
+    g_fast_re_opt.enable_fast_retry = true;
+    FastRetry(0);
+    assert(!g_fast_re_opt.fast_retry_count_down);
+    FastRetry(1);
     for (int tick = 15; tick > 0; --tick) {
-        assert(retry.filter(0, true, true) == 0);
-        assert(retry.filter(0, false, false) == 0);
-        const auto result = retry.filter(0, true, false);
+        assert(filter(0, true, true) == 0);
+        assert(filter(0, false, false) == 0);
+        const auto result = filter(0, true, false);
         assert(result & 8); // Escape
         assert(bool(result & 0x4000) == (tick == 1)); // TH07 R, not Q
         assert(!(result & 0x200));
-        retry.gui_tick();
+        GameUpdateInner(7);
     }
-    assert(retry.filter(0, true, false) == 0);
-    std::puts("TH07 purple fast retry: native 15-tick Escape/R, OFF/replay passthrough PASS");
+    assert(filter(0, true, false) == 0);
+    g_fast_re_opt = {};
+    Sdl::enabled = false;
+    // No GL context is current. A queued event from a destroyed window
+    // must not become a global event just because SDL cannot resolve it.
+    auto stale = [](const SDL_Event& event) {
+        assert(eagler::input::InputWindowID(event) == 73);
+        assert(!eagler::input::IsGameWindowEvent(event));
+    };
+    SDL_Event event{};
+    event.type = SDL_EVENT_KEY_DOWN;
+    event.key.windowID = 73;
+    stale(event);
+    event.type = SDL_EVENT_MOUSE_BUTTON_UP;
+    event.button.windowID = 73;
+    stale(event);
+    event.type = SDL_EVENT_FINGER_CANCELED;
+    event.tfinger.windowID = 73;
+    stale(event);
+    event.type = SDL_EVENT_WINDOW_FOCUS_LOST;
+    event.window.windowID = 73;
+    stale(event);
+    event.window.windowID = 0;
+    assert(eagler::input::IsGameWindowEvent(event));
+    assert(eagler::input::CancelsPointerInput(event));
+
     eagler::thprac::PracticeSpeed speed;
     assert(speed.interval(false, false, false, false) == 1.0 / 60.0);
     speed.fps = 120;

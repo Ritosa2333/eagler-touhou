@@ -170,7 +170,7 @@
 
 <!-- manual-verification -->
 
-练习页面复用公共 `PracticeNavigation.hpp`：上下选行、左右直接调整，Shift 加大数值步长；鼠标拖动、文本编辑与弹出列表保留控件输入所有权，确认键由练习开始流程处理。真实 ImGui 导航回归登记在 `common/tests/thprac-navigation-test.cpp`。
+普通版的练习菜单由子模块 `thprac/src/thprac/thprac_th11.cpp` 中的 `THGuiPrac` 处理。使用 `--thprac` 构建，工具和依赖设置见[共享接入说明](../../common/docs/thprac.md)。
 
 ### 2026-10-24 | 高刷新呈现与交付准入
 

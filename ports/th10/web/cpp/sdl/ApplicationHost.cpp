@@ -18,10 +18,8 @@
 #ifdef __ANDROID__
 extern "C" void sdl_poll_game_events(th10::browser::Application*);
 #endif
-#ifdef TH_ENABLE_THPRAC
-#include "ThpracUi.hpp"
-#include <eagler/thprac/PracticeSpeed.hpp>
-#include "../game/PracticeCadence.hpp"
+#ifdef THPRAC_PORTABLE
+#include "portable/sdl.hpp"
 #endif
 #include "../game/PresentationAudit.hpp"
 #include <algorithm>
@@ -51,12 +49,12 @@ double host_clock_ms(){
 #endif
 }
 th10::browser::Application* application=nullptr;
-#ifdef TH_ENABLE_THPRAC
-th10::PracticeCadence practice_cadence;
+#ifdef THPRAC_PORTABLE
+double speed_debt=0, previous_period=0;
 #endif
 void reset_practice_cadence(){
-#ifdef TH_ENABLE_THPRAC
-    practice_cadence.reset();
+#ifdef THPRAC_PORTABLE
+    speed_debt=0;
 #endif
 }
 unsigned loop_epoch=0;bool running=false,suspended=false,presentation_primed=false;double elapsed=0,last=-1,audio_remainder=0,callback_begin=0;touhou::sdl::FrameCadence cadence;touhou::sdl::PresentationCadence presentation;
@@ -133,16 +131,20 @@ bool frame(double timestamp,void* epoch){
     if(follow_swap)cadence.reset();
     const double simulation_delta=follow_swap?touhou::sdl::FrameCadence::interval:delta;
     unsigned ticks=cadence.advance(simulation_delta);int result=0;sdl_defer(1);
-#ifdef TH_ENABLE_THPRAC
-    const double period=th10::browser::ThpracUi::simulation_interval(*application);
-    if(period!=practice_cadence.period){practice_cadence.period=period;practice_cadence.reset();}
-    if(std::abs(period-1./60.)>1e-12){ticks=practice_cadence.advance(delta);presentation.reset();presentation_primed=false;}
-    else practice_cadence.reset();
+#ifdef THPRAC_PORTABLE
+    const double period=THPrac::Sdl::enabled?THPrac::Sdl::interval:1./60.;
+    if(period!=previous_period){previous_period=period;speed_debt=0;}
+    if(period>0&&std::abs(period-1./60.)>1e-12){
+        speed_debt=std::min(.1,speed_debt+std::clamp(delta,0.,.1));
+        ticks=std::min(1024u,unsigned(std::floor((speed_debt+1e-9)/period)));
+        speed_debt=std::max(0.,speed_debt-ticks*period);
+        presentation.reset();presentation_primed=false;
+    }else speed_debt=0;
 #endif
     const bool tick_due=ticks!=0;
 #ifdef __ANDROID__
     const bool local=playerfront::requested && application->value.screen==7
-        && !(application->state.game.flags&0x20) && !application->state.practice.replay
+        && !(application->state.game.flags&0x20) && !(application->state.replay&&application->state.replay->mode)
         && application->world && application->world->actors.session
         && !(application->world->actors.session->session_flags&0x74) && !application->world->motion.playing;
     if(tick_due||!limit60)playerfront::begin(local);

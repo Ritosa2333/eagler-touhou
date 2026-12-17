@@ -1087,12 +1087,17 @@ function bindThpracPointers() {
 function renderThpracUi() {
  const show=practiceMenu?.isOpen||thpracToolsPanel?.visible;
  if(!show&&!thpracVisible)return;
+ if(thpracUi&&thpracUi.core!==state.module){thpracUi.dispose();thpracUi=null;}
+ if(!state.module)return;
  if(!thpracUi&&!thpracUiPending&&!thpracUiFailed){
-  thpracUiPending=createThpracImGui(find('#thprac-imgui'),{signal:thpracUiInput.signal}).then(ui=>{thpracUi=ui;}).catch(reason=>{
+  const core=state.module, locale=()=>Math.max(0,['zh','en','ja'].indexOf(thpracSettings.locale));
+  thpracUiPending=createThpracImGui(find('#thprac-imgui'),core,locale,{signal:thpracUiInput.signal}).then(ui=>{
+   if(core===state.module)thpracUi=ui;else ui.dispose();
+  }).catch(reason=>{
    if(thpracUiInput.signal.aborted)return;
    thpracUiFailed=true;thpracToolsPanel?.close();practiceMenu?.close();
    console.error('TH128 ImGui initialization failed',reason);status(reason.message);
-  });
+  }).finally(()=>{thpracUiPending=null;});
  }
  if(!thpracUi)return;
  thpracVisible=!!show;
@@ -2965,7 +2970,7 @@ async function advanceSerial(){
   const owner=originalMainController(),frame=owner.module._th128_frame();
   const snapshot=await owner.step();
   syncNativeMenuState();
-  const canDemo=!!snapshot&&!owner.disposed&&snapshot.page===0&&snapshot.ready===1&&snapshot.transitioning===0
+  const canDemo=!state.thpracUIEnabled&&!!snapshot&&!owner.disposed&&snapshot.page===0&&snapshot.ready===1&&snapshot.transitioning===0
     &&!snapshot.mainAction&&owner.prepared&&state.active&&!state.paused&&!state.worldMode&&!state.launcherExited
     &&!state.mainQuit&&!menu.launching&&!document.hidden&&!practiceMenu?.isOpen&&!thpracToolsPanel?.isOpen
     &&state.module===owner.module&&isImportedResourceMode()&&!state.titleDemoUnavailable;

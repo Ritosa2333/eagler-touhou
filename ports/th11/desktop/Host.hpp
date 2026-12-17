@@ -3,6 +3,10 @@
 #include <filesystem>
 
 namespace th11::desktop {
+inline std::string utf8(const std::filesystem::path& path){
+    const auto bytes=path.u8string();
+    return {bytes.begin(),bytes.end()};
+}
 struct Options {
     std::filesystem::path content,save,archive,language,music_dir,replay,frame_times;
     std::filesystem::path touch_config;
@@ -16,5 +20,4 @@ struct Options {
 };
 const Options& options();
 int run();
-void write_practice_csv(const char*);
 }

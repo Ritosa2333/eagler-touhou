@@ -74,6 +74,10 @@ const u32* multiplayer_replay_gameplay_state(BrowserRuntime*);
 namespace th08::desktop {
 namespace {
 namespace fs=std::filesystem;
+std::string path_utf8(const fs::path& path){
+    const auto bytes=path.u8string();
+    return {reinterpret_cast<const char*>(bytes.data()),bytes.size()};
+}
 struct Options {
     fs::path content;
     fs::path archive;
@@ -268,7 +272,7 @@ bool initialize_paths(){
         if(!pref)return false;
         options.save=fs::u8path(pref.get());
     }
-    return SDL_CreateDirectory((options.save/"replay").u8string().c_str());
+    return SDL_CreateDirectory(path_utf8(options.save/"replay").c_str());
 }
 
 bool open_replay_trace(std::ofstream& trace){
@@ -347,7 +351,7 @@ bool write_frame_times(const std::vector<FrameMeasurement>& frames){
 #ifndef TH08_NATIVE_ROOM
 int run_replay(BrowserRuntime& runtime){
     size_t size=0;
-    std::unique_ptr<void,decltype(&SDL_free)> data(SDL_LoadFile(options.replay.u8string().c_str(),&size),SDL_free);
+    std::unique_ptr<void,decltype(&SDL_free)> data(SDL_LoadFile(path_utf8(options.replay).c_str(),&size),SDL_free);
     constexpr const char* name="replay/desktop.rpy";
     ReplayPlayback replay;
     if(!data||size>128*1024*1024||!replay.load(static_cast<const u8*>(data.get()),u32(size))
@@ -444,7 +448,7 @@ int run_replay(BrowserRuntime& runtime){
 #else
 bool prepare_replay(BrowserRuntime& runtime){
     size_t size=0;
-    std::unique_ptr<void,decltype(&SDL_free)> bytes(SDL_LoadFile(options.replay.u8string().c_str(),&size),SDL_free);
+    std::unique_ptr<void,decltype(&SDL_free)> bytes(SDL_LoadFile(path_utf8(options.replay).c_str(),&size),SDL_free);
     return bytes&&size<=64*1024*1024&&runtime.prepare_replay(static_cast<const u8*>(bytes.get()),u32(size),options.stage.value_or(0));
 }
 
@@ -584,12 +588,12 @@ void th08_frame_finished(int result,double){
     if(result){exit_code=result==2?1:0;request_stop();}
 }
 bool write_practice_file(const char* filename,const void* data,std::size_t size){
-    return SDL_SaveFile((options.save/filename).u8string().c_str(),data,size);
+    return SDL_SaveFile(path_utf8(options.save/filename).c_str(),data,size);
 }
 std::vector<char> read_practice_file(const char* filename){
     size_t size=0;
     std::unique_ptr<char,decltype(&SDL_free)> bytes(
-        static_cast<char*>(SDL_LoadFile((options.save/filename).u8string().c_str(),&size)),SDL_free);
+        static_cast<char*>(SDL_LoadFile(path_utf8(options.save/filename).c_str(),&size)),SDL_free);
     if(!bytes)return {};
     return {bytes.get(),bytes.get()+size};
 }
@@ -599,15 +603,15 @@ namespace th08 {
 std::string sdl_host_path(const char* path){
     const std::string_view name(path);
     if(name.empty()||name.front()!='/')return path;
-    if(name=="/game/th08.dat"&&!desktop::options.archive.empty())return desktop::options.archive.u8string();
+    if(name=="/game/th08.dat"&&!desktop::options.archive.empty())return desktop::path_utf8(desktop::options.archive);
 #ifdef TH08_NATIVE_ROOM
     constexpr std::string_view save_prefix="/savesth08-multiplayer/";
 #else
     constexpr std::string_view save_prefix="/savesth08/";
 #endif
     if(name.substr(0,save_prefix.size())==save_prefix)
-        return (desktop::options.save/std::filesystem::u8path(name.substr(save_prefix.size()))).u8string();
-    return (desktop::options.content/std::filesystem::u8path(name.substr(1))).u8string();
+        return desktop::path_utf8(desktop::options.save/std::filesystem::u8path(name.substr(save_prefix.size())));
+    return desktop::path_utf8(desktop::options.content/std::filesystem::u8path(name.substr(1)));
 }
 }
 

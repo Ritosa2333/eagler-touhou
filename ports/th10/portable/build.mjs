@@ -1,3 +1,4 @@
+import {practiceSources} from '../../../tools/build/thprac.mjs';
 import {sourceObjectPath} from '../../../tools/build/source-object.mjs';
 import {printingRuntimeInputs, printRuntimeInputs, headerInputs, sdlRuntimeHeaders} from '../../../tools/build/runtime-inputs.mjs';
 const builtAt=new Date().toISOString();
@@ -8,7 +9,7 @@ import {readFileSync,writeFileSync,readdirSync,mkdirSync,existsSync,statSync} fr
 import {resolve,dirname,relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
-import {commonInclude,commonThpracHeaders} from './common-root.mjs';
+import {commonRoot,commonInclude} from './common-root.mjs';
 const workspace=resolve(fileURLToPath(new URL('../',import.meta.url))),game='th10',root=resolve(workspace,'web'),presentationLab=process.argv.includes('--presentation-lab'),profile=presentationLab?'presentation-lab':'sdl3',out=resolve(root,process.env.TH10_OUTPUT??('artifacts/'+profile));if(!printingRuntimeInputs)mkdirSync(out,{recursive:true});
 const sdk=process.env.EMSDK??(existsSync(resolve(workspace,'tools/emsdk'))?resolve(workspace,'tools/emsdk'):resolve(workspace,'../toolchains/emsdk'));
 const emcc=[resolve(sdk,'install/emscripten/emcc.py'),resolve(sdk,'upstream/emscripten/emcc.py')].find(existsSync);
@@ -17,38 +18,39 @@ const env={...process.env,EM_CONFIG:process.env.EM_CONFIG??resolve(sdk,'.emscrip
 const python=process.env.TH_PYTHON??'python';
 const run=(args)=>new Promise((done,reject)=>{const p=spawn(python,[emcc,...compilerArguments(args,{compiler:emcc,output:out})],{cwd:root,env,windowsHide:true,stdio:['ignore','pipe','pipe']});let log='';p.stdout.on('data',x=>{log+=x;process.stdout.write(x);});p.stderr.on('data',x=>{log+=x;process.stderr.write(x);});p.on('error',reject);p.on('exit',code=>code?reject(Error('emcc failed '+code+'\n'+log)):done());});
 const thcrap=process.env.TH_ENABLE_THCRAP!=='0';
-// Phase A ships the ImGui/thprac infrastructure only. Phase D activates the
-// practice runtime/overlay call sites; without the flag every guarded call site
-// compiles out and the build is the vanilla baseline.
 const thprac=process.env.TH_ENABLE_THPRAC==='1'||process.argv.includes('--thprac');
+const practice=thprac?practiceSources({workspace,game,common:commonRoot}):null;
 const imgui=resolve(process.env.EAGLER_COMMON_ROOT??resolve(workspace,'../../common'),'third_party/imgui');
 const wasmExportHeader=resolve(imgui,'../../include/eagler/wasm/Export.hpp');
 const compilerHeader=resolve(imgui,'../../include/eagler/compiler/Intrinsics.hpp');
-const common=['-O2','-g0','-fno-strict-aliasing','-ffp-contract=off','-DTH_SDL3=1','-DTH_NATIVE_PLATFORM=1','-DIMGUI_DISABLE_WIN32_FUNCTIONS','--use-port=sdl3','--use-port=sdl3_ttf','-I'+resolve(workspace,'portable/sdl'),'-I'+imgui,...(thcrap?['-DTH_ENABLE_THCRAP=1']:[]),...(thprac?['-DTH_ENABLE_THPRAC=1']:[])];
+const common=['-O2','-g0','-fno-strict-aliasing','-ffp-contract=off','-DTH_SDL3=1','-DTH_NATIVE_PLATFORM=1','-DIMGUI_DISABLE_WIN32_FUNCTIONS','--use-port=sdl3','--use-port=sdl3_ttf','-I'+resolve(workspace,'portable/sdl'),'-I'+imgui,...(thcrap?['-DTH_ENABLE_THCRAP=1']:[])];
 common.push('-I'+commonInclude);
 if(presentationLab)common.push('-DTH_PRESENTATION_AUDIT=1');
 const excluded=new Set(game==='th10'?['LegacyBridge.cpp','LegacyCallbacks.cpp','Exports.cpp','Freestanding.cpp',thcrap?'LocalizationStub.cpp':'Localization.cpp']:['RuntimeExports.cpp']);
 const sources=readdirSync(resolve(root,'cpp/game')).filter(n=>n.endsWith('.cpp')&&!excluded.has(n)).map(n=>'cpp/game/'+n);
 sources.push(...readdirSync(resolve(root,'cpp/platform')).filter(n=>n.endsWith('.cpp')).map(n=>'cpp/platform/'+n));
 sources.push(...readdirSync(resolve(root,'cpp/sdl')).filter(n=>n.endsWith('.cpp')).map(n=>'cpp/sdl/'+n));
-sources.push(...['imgui.cpp','imgui_draw.cpp','imgui_freetype.cpp','imgui_tables.cpp','imgui_widgets.cpp'].map(n=>resolve(imgui,n)));
-// Phase C: the practice config/runtime and the thprac overlay. They compile
-// alongside Phase A's ImGui translation units (the generated .inc is textually
-// included by PracticeRuntime.cpp); the thprac flag below only advertises the
-// feature until Phase D wires the overlay into the game loop.
-for(const source of ['cpp/game/PracticeConfig.cpp','cpp/game/PracticeRuntime.cpp','cpp/sdl/ThpracUi.cpp'])
- if(!sources.includes(source))sources.push(source);
+if(practice)sources.push(...practice.sources);
+else sources.push(...['imgui.cpp','imgui_draw.cpp','imgui_freetype.cpp','imgui_tables.cpp','imgui_widgets.cpp'].map(n=>resolve(imgui,n)));
 const shared=resolve(workspace,'portable/sdl'),numeric=resolve(workspace,'portable/numeric'),input=resolve(workspace,'portable/input'),renderer=resolve(shared,'Renderer.cpp');
 const headers=sdlRuntimeHeaders(commonInclude,[
-  wasmExportHeader,compilerHeader,...commonThpracHeaders,
+  wasmExportHeader,compilerHeader,...(practice?.headers??[]),
   ...headerInputs(imgui,shared,numeric,input,resolve(root,'cpp')),
 ]);
 const hash=createHash('sha256');for(const path of headers)hash.update(path).update(readFileSync(path));
-const flags=[...common,'-std=c++17','-fno-exceptions','-fno-rtti'],prefix=JSON.stringify([flags,hash.digest('hex')]);
+const flags=[...common,...(practice?['-std=c++20',...practice.flags]:['-std=c++17','-fno-exceptions','-fno-rtti'])],prefix=JSON.stringify([flags,hash.digest('hex')]);
 await printRuntimeInputs({workspace,root,sources:[...sources,renderer,resolve(root,game==='th10'?'cpp/rebuild/third_party/softfloat.c':'cpp/third_party/softfloat.c')],headers,flags});
 const objects=resolve(out,'objects');if(!printingRuntimeInputs)mkdirSync(objects,{recursive:true});
-async function compile(source,c=false){const object=sourceObjectPath(objects,workspace,source),key=createHash('sha256').update(prefix).update(readFileSync(source)).digest('hex');if(existsSync(object)&&existsSync(object+'.key')&&readFileSync(object+'.key','utf8')===key)return object;
- await run([...(c?[...common,'-std=c11','-DSOFTFLOAT_FAST_INT64','-DINLINE_LEVEL=5']:flags),'-c',source,'-o',object]);writeFileSync(object+'.key',key);return object;
+const bound=practice?await practice.bind({out,emcc,env,python,flags,run,originals:[...sources.map(p=>resolve(root,p)),renderer]}):new Map();
+async function compile(original,c=false){
+ const source=bound.get(original)??original;
+ const extra=source===practice?.plugin?['-fno-access-control']:source!==original?['-I'+dirname(original)]:[];
+ const object=sourceObjectPath(objects,workspace,original);
+ const hash=createHash('sha256').update(prefix).update(JSON.stringify(extra)).update(readFileSync(source));
+ if(source!==original)hash.update(readFileSync(resolve(out,'bound/source_hooks.hpp')));
+ const key=hash.digest('hex');
+ if(existsSync(object)&&existsSync(object+'.key')&&readFileSync(object+'.key','utf8')===key)return object;
+ await run([...(c?[...common,'-std=c11','-DSOFTFLOAT_FAST_INT64','-DINLINE_LEVEL=5']:flags),...extra,'-c',source,'-o',object]);writeFileSync(object+'.key',key);return object;
 }
 console.log('Build '+game+' C++ / SDL3 / Emscripten');
 // Populate SDL's port cache once before parallel translation units use it.

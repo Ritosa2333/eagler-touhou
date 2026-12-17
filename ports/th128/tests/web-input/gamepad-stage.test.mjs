@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {bootPlay,functionSource} from './play-harness.mjs';
 import {installLauncherGamepadInput,mountStageGamepad} from '../../site/runtime/gamepad-input.mjs';
-import {thprac128Label} from '../../site/runtime/thprac128.mjs';
 import {practiceFixture,flush} from '../thprac128/imgui-fixture.mjs';
 
 function stageTick(e){
@@ -51,7 +50,7 @@ test('a Launcher remap is authoritative and a held confirm from the old scene ca
 
 for(const mode of [0,1])test(`native controller confirm leaves the route panel in a valid state (practice mode ${mode})`,async()=>{
  const fixture=practiceFixture();fixture.menu.open({route:true});
- fixture.render({[thprac128Label('TH_MODE','en')]:mode});
+ fixture.render({params:{mode}});
  assert.equal(fixture.menu.isOpen,true);
  const launched=[];
  const state={module:{_th128_title_sound_count:()=>0,_th128_title_main_action_ack:()=>1}};

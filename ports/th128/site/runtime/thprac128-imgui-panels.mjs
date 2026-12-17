@@ -1,11 +1,6 @@
 import {thprac128Label} from './thprac128.mjs';
 import {THPRAC128_SPEED, validateThprac128Speed} from './thprac128-tools.mjs';
 
-const toolLabels = {
-  zh: ['无敌', '锁残', '锁Bomb', '锁火力', '锁时', '自动B', '永续BGM'],
-  en: ['Invincible', 'Inf. Lives', 'Inf. Bombs', 'Inf. Power', 'Time Lock', 'Auto Bomb', 'Everlasting BGM'],
-  ja: ['無敵', '残機減らない', 'ボム減らない', '霊力減らない', '残り時間減らない', '自動喰らいボム', '永遠に続くBGM'],
-};
 const gameplayLabels = {
   zh: ['游戏进行', '禁用X键', '禁用X同时禁用C键', '禁用Z键', '禁用Shift键', '始终按住Shift键', '练习模式快速re', '打开按键显示', '显示APS(每秒按键数)'],
   en: ['Gameplay', 'Disable X key', 'Disable C key when X is disabled', 'Disable Z key', 'Disable Shift key', 'Hold Shift', 'Fast retry in practice', 'Open key monitor', 'Show APS'],
@@ -95,7 +90,7 @@ export function mountThprac128ToolsPanel({getOwner, getLocale, onOpen, onClose, 
     draftOwner = owner;
     appliedKey = key;
     ui.enabled(!!owner && !owner.playback, () => {
-      const next = ui.speed(current, reset, ['TH_FPS_ADJ','TH_FPS_FREE_ADJ','TH_FPS_RPY_SLOW','TH_FPS_RPY_FAST','TH_ADV_OPT_APPLY'].map(label));
+      const next = ui.speed(current, reset);
       if (next) apply(() => owner.setSpeed(validateThprac128Speed(next)));
     });
   }
@@ -150,12 +145,11 @@ export function mountThprac128ToolsPanel({getOwner, getLocale, onOpen, onClose, 
       const owner = getOwner(false), snapshot = owner?.snapshot();
       if (cheat || mobileVisible) ui.window(copy[0]+'###th128-cheat', 0, localeIndex, [10, 10, 0, 0], () => {
         ui.enabled(!!owner && !owner.playback, () => {
-          for (const [index, name] of toolLabels[language].entries()) {
-            const bit = 1 << index, set = Boolean(snapshot?.mask & bit);
-            if (ui.hotkey(`F${index+1}: ${name}`, set) !== set) apply(() => owner.setMask(owner.snapshot().mask ^ bit));
-          }
+          const mask = snapshot?.mask ?? 0;
+          const next = ui.tools(mask | (information ? 128 : 0));
+          if ((next & 127) !== mask) apply(() => owner.setMask(next & 127));
+          if (!!(next & 128) !== information) { information = !information; visibilityChanged(); }
         });
-        if (!mobile && ui.hotkey(`F8 / Tab: ${copy[13]}`, information) !== information) { information = !information; visibilityChanged(); }
       });
       if (advanced || mobileVisible) ui.window(label('TH_ADV_OPT')+'###th128-advanced', 1, localeIndex, [0, 0, 640, 480], () => {
         if (!mobile) { ui.text(label('TH_ADV_OPT')); ui.separator(); }
@@ -185,8 +179,7 @@ export function mountThprac128ToolsPanel({getOwner, getLocale, onOpen, onClose, 
       if ((information || mobileVisible) && !advanced && !ui.advancedExpanded()) {
         const status = getStatus();
         if (status) ui.window(copy[1]+'###th128-information', 2, localeIndex, [516, 226, 120, 0], () => {
-          ui.trackerRow('miss:', String(status.misses));
-          ui.trackerRow('bomb:', String(status.bombs));
+          ui.info(status.misses, status.bombs);
         });
         if (status && mobile) information = ui.informationExpanded();
       }

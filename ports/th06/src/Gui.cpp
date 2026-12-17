@@ -1,7 +1,4 @@
 #include "Gui.hpp"
-#ifdef TH_ENABLE_THPRAC
-#include "PurpleRuntime.hpp"
-#endif
 
 #if defined(TH_DEV_TOOLS) && defined(__EMSCRIPTEN__)
 #include <emscripten/emscripten.h>
@@ -25,7 +22,6 @@
 #include "GameWindow.hpp"
 #include "Localization.hpp"
 #include "Player.hpp"
-#include "PracticeRuntime.hpp"
 #include "SoundPlayer.hpp"
 #include "Stage.hpp"
 #include "TextHelper.hpp"
@@ -231,9 +227,6 @@ ChainCallbackResult Gui::OnUpdate(Gui *gui)
     // rate, so they are handled here instead. The refresh condition mirrors
     // the one that gates the HUD border rendering.
     if (
-#ifdef TH_ENABLE_THPRAC
-        PracticeRuntime::Purple::BackgroundFix() ||
-#endif
         (((g_Supervisor.cfg.opts >> GCOS_DISPLAY_MINIMUM_GRAPHICS) & 1) == 0 &&
          (gui->impl->vms[6].currentInstruction != NULL || g_Supervisor.unk198 != 0 ||
           g_Supervisor.RedrawWholeFrame())))
@@ -507,9 +500,6 @@ void Gui::ShowSpellcard(i32 spellcardSprite, i32 spellcardId, const char *spellc
 
 ZunResult Gui::ActualAddedCallback()
 {
-#ifdef TH_ENABLE_THPRAC
-    PracticeRuntime::Purple::ResetLockTimer();
-#endif
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     ResetSpellcardCountdownAudio();
 #endif
@@ -713,16 +703,8 @@ ZunResult Gui::ActualAddedCallback()
     this->impl->bombSpellcardName.fontHeight = 15;
     this->impl->enemySpellcardName.fontWidth = 15;
     this->impl->enemySpellcardName.fontHeight = 15;
-    // Upstream thprac's th06_title hook jumps from 0x41ae2c to 0x41af35,
-    // skipping this entire initialization block for custom section warps.
-    // GuiImpl was zeroed at the start of ActualAddedCallback(), so the exact
-    // portable equivalent is to perform no replacement writes here at all.
-    const bool suppressStageIntroTitles = PracticeRuntime::SuppressStageIntroTitles();
-#ifdef TH_DEV_TOOLS
-    if (suppressStageIntroTitles)
-        SDL_Log("TH06 thprac stage intro titles: suppressed");
-#endif
-    if (!suppressStageIntroTitles)
+    const bool showStageTitles = true;
+    if (showStageTitles)
     {
         g_AnmManager->SetAndExecuteScriptIdx(&this->impl->stageNameSprite, ANM_SCRIPT_TEXT_STAGE_NAME);
         g_AnmManager->SetAndExecuteScriptIdx(&this->impl->songNameSprite, ANM_SCRIPT_TEXT_SONG_NAME);
@@ -945,9 +927,6 @@ ZunResult GuiImpl::RunMsg()
             if (g_Supervisor.PlayMidiFile(this->msg.currentInstr->args.music) != ZUN_SUCCESS)
             {
                 g_Supervisor.PlayAudio(path);
-                // th06_bgm_play marks el_bgm_changed only when PlayAudio was
-                // called from GuiImpl::RunMsg's music opcode (return 0x418db4).
-                PracticeRuntime::NotifyBgmPlay(path);
             }
             break;
         }
@@ -988,16 +967,7 @@ ZunResult GuiImpl::RunMsg()
             break;
         case MSG_OPCODE_STAGEEND:
             g_GameManager.guiScore = g_GameManager.score;
-            // th06_preplay_2 @ 0x418ef9 is not primarily a score patch: the
-            // original instruction already copies score -> guiScore.  thprac
-            // jumps to 0x418f0e for a live advanced-practice run, bypassing
-            // the vanilla isInPracticeMode test.  This matters most for Extra:
-            // th06_prac_menu_enter deliberately clears isInPracticeMode there,
-            // but advanced Extra still must end through the Practice Result
-            // path. THGuiRep::mRepStatus is its own owner and becomes true in
-            // Replay State(3); do not substitute the broader isInReplay flag.
-            if (g_GameManager.isInPracticeMode ||
-                (PracticeRuntime::AdvancedActive() && !PracticeRuntime::ReplayPlaybackActive()))
+            if (const bool stagePractice = g_GameManager.isInPracticeMode != 0; stagePractice)
             {
                 g_GameManager.guiScore = g_GameManager.score;
                 g_Supervisor.curState = SUPERVISOR_STATE_RESULTSCREEN_FROMGAME;
@@ -1464,17 +1434,6 @@ void Gui::DrawGameScene()
         vm->pos.z = 0.0;
         g_AnmManager->DrawInterpNoRotation(vm);
         ZunVec3 textPos(80.0f, 16.0f, 0.0);
-#ifdef TH_ENABLE_THPRAC
-        const float thresholdRatio=PracticeRuntime::Purple::BossThresholdRatio(this->bossHealthBar2);
-        if(thresholdRatio>=0) {
-            AnmVm thresholdVm=*vm;
-              thresholdVm.scaleX=thresholdRatio*288.0f/14.0f;
-              thresholdVm.color=0xffffaaaa;
-              thresholdVm.prevScaleX=thresholdVm.scaleX;
-              thresholdVm.prevColor=thresholdVm.color;
-            g_AnmManager->DrawInterpNoRotation(&thresholdVm);
-        }
-#endif
         g_AsciiManager.SetColor(this->bossUIOpacity << 24 | 0xffff80);
         g_AsciiManager.AddFormatText(&textPos, "%d", this->eclSetLives);
         textPos = ZunVec3(384.0f, 16.0f, 0.0f);
@@ -1524,9 +1483,6 @@ void Gui::DrawGameScene()
 
     vm = &this->impl->vms[6];
     if (
-#ifdef TH_ENABLE_THPRAC
-        PracticeRuntime::Purple::BackgroundFix() ||
-#endif
         (((g_Supervisor.cfg.opts >> GCOS_DISPLAY_MINIMUM_GRAPHICS) & 1) == 0 &&
          (vm->currentInstruction != NULL || g_Supervisor.unk198 != 0 || g_Supervisor.RedrawWholeFrame())))
     {

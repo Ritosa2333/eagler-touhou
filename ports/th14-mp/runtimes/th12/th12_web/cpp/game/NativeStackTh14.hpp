@@ -1,7 +1,6 @@
 #pragma once
 #include <cstdint>
 #include <cstring>
-#include "PracticeLaserPurpleTh14.hpp"
 namespace th11 {
 // Explicit data for the reference Win32 call stack. These are virtual ABI
 // addresses, not pointers into Wasm memory or values derived from game RNG.
@@ -18,7 +17,6 @@ struct NativeStackTh14 {
     bool spawn_scratch_known=false;
     // Untagged retail replay uses native fallbacks; new recordings declare their rule.
     bool bounded_beam_fallback=true;
-    PurpleLaserTh14* practice_laser=nullptr;
     struct CounterScope {
         Word* counter;
         explicit CounterScope(Word* value)noexcept:counter(value){if(counter)++*counter;}

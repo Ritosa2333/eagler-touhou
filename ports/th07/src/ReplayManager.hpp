@@ -86,6 +86,7 @@ struct ReplayFile
 
 struct ReplayManager
 {
+    static bool FinishReplayFile(const char* path, bool playback, bool keepRecording);
     ReplayManager()
     {
     }

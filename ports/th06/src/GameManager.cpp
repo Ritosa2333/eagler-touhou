@@ -2,9 +2,6 @@
 #include "ReplayStageStart.hpp"
 #endif
 #include "GameManager.hpp"
-#ifdef TH_ENABLE_THPRAC
-#include "PurpleRuntime.hpp"
-#endif
 #include "AsciiManager.hpp"
 #include "BulletManager.hpp"
 #include "ChainPriorities.hpp"
@@ -14,8 +11,6 @@
 #include "Gui.hpp"
 #include "GameWindow.hpp"
 #include "Player.hpp"
-#include "PracticeRuntime.hpp"
-#include "RuntimeExtension.hpp"
 #include "ReplayExtension.hpp"
 #include "ReplayManager.hpp"
 #include "ResultScreen.hpp"
@@ -324,6 +319,12 @@ ZunResult GameManager::RegisterChain()
     return ZUN_SUCCESS;
 }
 
+void GameManager::PlayStageMusic()
+{
+    const i32 track = 0;
+    g_Supervisor.PlayAudio(g_Stage.stdData->songPaths[track]);
+}
+
 ZunResult GameManager::AddedCallback(GameManager *mgr)
 {
 
@@ -336,7 +337,6 @@ ZunResult GameManager::AddedCallback(GameManager *mgr)
     i32 padding[3];
 
     Touch::ResetRunUsage();
-    PracticeRuntime::RefreshFromHost();
     if (g_Supervisor.curState != SUPERVISOR_STATE_GAMEMANAGER_REINIT)
     {
         // A fresh run owns a fresh replay/touch stream. Practice restart can
@@ -347,14 +347,6 @@ ZunResult GameManager::AddedCallback(GameManager *mgr)
         Touch::ResetReplayTouch();
         ReplayExtension::ResetRecording();
     }
-    // Normal Replay-menu playback already executed THGuiRep::State(1/2/3)
-    // before the original isInReplay write. Do not parse the file a second
-    // time here and overwrite that candidate/state-machine semantics. Keep a
-    // direct-start fallback for developer/architectural entry paths that do
-    // not pass through MainMenu::ReplayHandling().
-    if (mgr->isInReplay && !PracticeRuntime::ReplayStartupCommitted())
-        PracticeRuntime::LoadReplayMetadata(reinterpret_cast<const char *>(mgr->replayFile));
-    PracticeRuntime::PrepareStart(*mgr);
     failedToLoadReplay = false;
     //    g_Supervisor.d3dDevice->ResourceManagerDiscardBytes(0);
     if (g_Supervisor.curState != SUPERVISOR_STATE_GAMEMANAGER_REINIT)
@@ -425,9 +417,6 @@ ZunResult GameManager::AddedCallback(GameManager *mgr)
         mgr->maxRank = g_DifficultyInfo[g_GameManager.difficulty].maxRank;
         mgr->deaths = 0;
         mgr->bombsUsed = 0;
-        // thprac th06_enter_game (0x41BDE8) zeroes its miss count on a new run
-        // only; stage changes come back here through REINIT and keep it.
-        PracticeRuntime::ResetTracker();
         mgr->spellcardsCaptured = 0;
     }
     else
@@ -440,7 +429,6 @@ ZunResult GameManager::AddedCallback(GameManager *mgr)
     mgr->grazeInStage = 0;
     mgr->isInGameMenu = 0;
     mgr->currentStage = mgr->currentStage + 1;
-    PracticeRuntime::ResetBgmTracking();
     if (g_GameManager.isInReplay == 0)
     {
         clrdIdx = g_GameManager.CharacterShotType();
@@ -477,14 +465,6 @@ ZunResult GameManager::AddedCallback(GameManager *mgr)
         {
             failedToLoadReplay = true;
         }
-        else
-        {
-            // ReplayManager::RegisterChain is the point where the replay
-            // header becomes authoritative for character/shot/difficulty.
-            // Re-publish those runtime-owned values before Stage/Enemy/ECL
-            // loading so section patches never use the previous Practice menu.
-            PracticeRuntime::SyncRuntimeDerivedSession();
-        }
         while (g_ExtraLivesScores[mgr->extraLives] <= mgr->guiScore)
         {
             mgr->extraLives++;
@@ -493,9 +473,6 @@ ZunResult GameManager::AddedCallback(GameManager *mgr)
         mgr->maxRank = g_DifficultyInfoForReplay[g_GameManager.difficulty].maxRank;
     }
     g_Rng.generationCount = 0;
-#ifdef TH_ENABLE_THPRAC
-    PracticeRuntime::Purple::PrepareSeed();
-#endif
     mgr->randomSeed = g_Rng.seed;
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     if (MultiplayerGameplay::IsMultiplayer() &&
@@ -604,35 +581,11 @@ ZunResult GameManager::AddedCallback(GameManager *mgr)
         ReplayManager::RegisterChain(0, "replay/th6_00.rpy");
     }
 
-    // th06_patch_main is installed at original address 0x41c17a. Verified
-    // against the Japanese i386 executable, that site is after ReplayManager
-    // registration and immediately before the initial-BGM play sequence.
-    // Keep trainer stats/section side effects at that exact lifecycle boundary
-    // instead of exposing them to the replay recorder too early.
-    PracticeRuntime::ApplyInitialState(*mgr, true);
-    // State(3)'s portable startup bridge is one-shot. The source-owned
-    // THGuiRep::mRepStatus remains sticky independently until Replay State(1).
-    PracticeRuntime::FinishReplayStartup();
-    RuntimeExtension::OnGameStarted(mgr);
-
     if (g_GameManager.demoMode == 0)
     {
         // Read boss battle, and store it for use when boss is started.
         g_Supervisor.ReadMidiFile(1, g_Stage.stdData->songPaths[1]);
-        // th06_patch_main uses THBGMTest() to start the boss theme when an
-        // advanced Practice section begins on a boss portion.
-        const char *initialBgm = g_Stage.stdData->songPaths[PracticeRuntime::InitialBgmIndex()];
-        if (!PracticeRuntime::PreserveBgmOnRestart())
-        {
-            g_Supervisor.PlayAudio(initialBgm);
-            PracticeRuntime::NotifyBgmPlay(initialBgm);
-        }
-        else
-        {
-            // Exact el_bgm_signal consumption: the previous audio stream is
-            // already alive, so skip the new run's redundant initial play.
-            PracticeRuntime::FinishBgmRestartPreservation();
-        }
+        mgr->PlayStageMusic();
     }
     mgr->isInRetryMenu = 0;
     mgr->isInMenu = 1;
@@ -642,9 +595,6 @@ ZunResult GameManager::AddedCallback(GameManager *mgr)
         g_Supervisor.unk1b8 = 0.0;
     }
     mgr->isTimeStopped = false;
-    // Original 0x41c1c1 clears score after th06_patch_main. guiScore keeps the
-    // configured practice score; the first normal OnUpdate restores score from
-    // guiScore, exactly as upstream. Do not suppress this vanilla transient.
     mgr->score = 0;
     mgr->isGameCompleted = 0;
     g_AsciiManager.InitializeVms();
@@ -658,13 +608,11 @@ ZunResult GameManager::AddedCallback(GameManager *mgr)
 
 ZunResult GameManager::DeletedCallback(GameManager *mgr)
 {
-#ifdef TH_ENABLE_THPRAC
-    PracticeRuntime::Purple::SaveStatistics();
-#endif
     i32 padding1, padding2, padding3;
 
     //    g_Supervisor.d3dDevice->ResourceManagerDiscardBytes(0);
-    if (!g_GameManager.demoMode && !PracticeRuntime::PreserveBgmOnRestart())
+    const bool stopMusic = !g_GameManager.demoMode;
+    if (stopMusic)
     {
         g_Supervisor.StopAudio();
     }

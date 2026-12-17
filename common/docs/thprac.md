@@ -1,47 +1,46 @@
-# 共用 thprac 工具
+# 在运行时接入 thprac
 
-`eagler::thprac` 提供输入、按键统计、速度控制和移动端面板组件。游戏保留自己的练习项目、ECL 修改、资源、Replay 和状态生命周期。
+练习窗口、选段、资源修改和录像参数由 [thprac 子模块](../third_party/thprac) 中对应作品的源码维护。主仓负责宿主、输入事件、字体和渲染。联机模式按 [运行时配方](../../launcher/config/runtime-builds.json) 决定是否编入练习功能。
 
-## 1. 接入
+## 1. 构建
 
-CMake 使用 `eagler::thprac`。脚本构建把 `common/include` 加入头文件搜索路径，并把所用头文件和 `.inc` 纳入构建缓存指纹。
-
-| 文件 | 接入位置 |
-| --- | --- |
-| [`PracticeInput.hpp`](../include/eagler/thprac/PracticeInput.hpp) | 逻辑输入、自动射击与禁用键顺序 |
-| [`PracticeKeyMonitor.hpp`](../include/eagler/thprac/PracticeKeyMonitor.hpp) | 会话拥有的按键统计、60 帧 APS 与 CSV |
-| [`PracticeNavigation.hpp`](../include/eagler/thprac/PracticeNavigation.hpp) | 练习页上下选行、左右直接调值、鼠标与键盘焦点交还 |
-| [`PracticeSpeed.hpp`](../include/eagler/thprac/PracticeSpeed.hpp) | 逻辑速度；显示插值仍由绘制层负责 |
-| [`PracticeKeyHud.inc`](../include/eagler/thprac/PracticeKeyHud.inc) | 绑定会话的 `key_monitor` |
-| [`PracticeReaction.inc`](../include/eagler/thprac/PracticeReaction.inc) | 提供平台时钟、频率、计数器与随机数 |
-| [`PracticeSpeed.inc`](../include/eagler/thprac/PracticeSpeed.inc) | 保留各作的重置标志和 UI 生命周期 |
-
-`.inc` 在 ImGui 和标准库头文件之后，包含进作品自己的 UI 命名空间。界面文字通过作品的 `label(practice_...)` 与启动器语言同步。
-
-## 2. 移动端面板
-
-启动器通过 `touch-controls` 传入 `thpracMobilePanelsEnabled`、`thpracMobilePanelsVisible`。用 [`PracticeMobilePanels.hpp`](../include/eagler/thprac/PracticeMobilePanels.hpp) 的 `show`、`begin` 包装原窗口；折叠时也配对 `ImGui::End`。
-
-一个移动端入口控制面板组，窗口初次打开与重新打开时折叠。统计、录像和玩法更新在可见性判断之外执行。`captures_advanced` 只在高级面板展开时捕获游戏输入。
-
-[`PracticePointer.hpp`](../include/eagler/thprac/PracticePointer.hpp) 在按下时决定手势归属；游戏拖动跨过面板标题仍归游戏。失焦、触摸取消和会话重置时清理手势。折叠标题由直接触摸操作，键盘与手柄继续遵守原窗口导航。
-
-## 3. 各作保留的差异
-
-TH08/10/11/12/15 使用抽取的紫版工具。TH06/07 保留自己的实现和构建开关。F12 项目、作弊、warp、catch-up 上限与回放标记在作品层维护；练习录像保留辅助元数据，播放时显示其使用条件。
-
-TH12 的 [原生 ImGui 接入](../../ports/th12/src/practice/INTEGRATION.md) 复用同一套 ImGui、FreeType 和共享工具。浏览器传递输入、字体及绘制数据，窗口内容由作品的 C++ 适配器生成。定制 ImGui 的 `BeginDisabled(condition)` 与 `EndDisabled(condition)` 使用同一个条件；顶点颜色遵循 `IMGUI_USE_BGRA_PACKED_COLOR`。
-
-## 4. 验证与更新
-
-TH10、TH11、TH15 的 SDL 练习页在输入就绪后、`ImGui::NewFrame` 前调用 `navigation::prepare`，使用对应控件包装，并在窗口内调用 `navigation::focus`。包装只作用于练习参数，弹出列表、拖动与文本编辑继续交给 ImGui。`eagler-common.thprac-navigation` 在真实 ImGui 中检查选行、步进、长按、边界、鼠标列表与焦点恢复。
-
-先运行 [common 测试](../README.md)，再运行受影响作品的输入、速度、面板及练习构建检查，最后填写[语言与练习适配项](../../docs/adaptation/localization.md)。移动端记录应包含面板展开、折叠和多指操作。
-
-在 `common/` 中检查抽取源：
+在主仓根目录初始化固定版本的子模块，再按照 [cpp-hooks 构建说明](../../tools/cpp-hooks/README.md) 编译绑定工具。工具需要在构建机器上运行。交叉编译时仍使用宿主工具，解析参数使用目标平台的宏、头文件和 sysroot。
 
 ```sh
-node tools/generate-purple-thprac.mjs /path/to/thprac-purple --check
+git submodule update --init --recursive common/third_party/thprac
+export THPRAC_HOOK_BINDER="$PWD/tools/cpp-hooks/build/cpp-hooks"
+node ports/th08/portable/build.mjs --th08 --print-inputs
+node ports/th08/portable/build.mjs --th08
 ```
 
-`--write` 更新公共抽取；作品生成器更新作品自己的 hook 与资源。保留 [Ack 的 MIT 许可](../include/eagler/thprac/THPRAC-LICENSE.txt)。
+Web 构建需要 Emscripten。上面的第一条 Node 命令只列输入。完整构建会读取 `thprac/src/thprac/portable/sources.json`，由子模块内的 `portable/thprac.mjs` 选择并绑定编译单元。[主仓入口](../../tools/build/thprac.mjs) 提供工具路径、依赖扫描和 Python 调用接口。CMake 的 `eagler_practice` 读取同一清单。可用作品专属环境变量（如 `TH08_HOOK_BINDER`）覆盖工具路径。TH143 的 Python 引导程序使用 `TH143_HOOK_BINDER` 或 PATH 中的 `cpp-hooks`。
+
+## 2. 增加或调整挂点
+
+以 TH08 为例，先查看 `thprac/src/thprac/thprac_th08.cpp` 中的 `THGuiPrac::State` 和 `THSectionPatch`。修改挂点时，用宿主函数名、操作和出现次数定位具体语句。在清单里把宿主编译单元映射到声明其类型的头文件。构建会生成 `bound/source_hooks.hpp` 和替代编译单元。确认目标只链接一份实现，特别留意普通版与联机版中同名函数的控制流差异。
+
+| 范围 | 对照位置 |
+| --- | --- |
+| TH06、TH07 | CMake 开关 `TH_ENABLE_THPRAC`，原有 T6RP、T7RP 尾块和校验 |
+| TH08 | `BrowserRuntime::write_replay` 先追加练习参数，再写入触控轨迹。联机房间启用时关闭本地练习 |
+| TH10、TH11、TH13、TH14、TH16、TH17 | 作品目录的 SDL 应用接收输入，子模块中的对应作品源管理菜单、关卡和录像 |
+| TH12 | [ImGui 绘制与内存字体](../../ports/th12/src/practice/INTEGRATION.md) |
+| TH128 | `src/practice/PracticeUi.cpp` 传递输入和绘制数据，`THGuiPractice` 负责练习选择 |
+| TH143 | `tools/build_boot.py` 绑定道具和场景，浏览器消费绘制数据 |
+| TH15 | 延用子模块中的 `portable/th15` 入口 |
+| TH05、THSSS | 保留各自的练习实现。当前子模块没有这两部作品的对应源码 |
+
+## 3. 输入和界面
+
+SDL 宿主调用子模块的 `portable/sdl.hpp` 接口。输入采样、推进游戏逻辑和绘制可以处在不同频率。每个逻辑帧只记录一次按键。失焦、触摸取消和会话重置时清理手势。
+
+移动端使用 [PracticeMobilePanels.hpp](../include/eagler/thprac/PracticeMobilePanels.hpp) 同步面板状态。使用 [PracticePointer.hpp](../include/eagler/thprac/PracticePointer.hpp) 的宿主在按下时决定手势归属，拖动跨过面板边界后保持原归属。使用 [PracticeNavigation.hpp](../include/eagler/thprac/PracticeNavigation.hpp) 的宿主在文本编辑和弹出列表期间将输入留给控件。
+
+## 4. 小范围回归
+
+- TH07 在 Linux 上启用 `TH_ENABLE_THPRAC`，运行 `node ports/th07/tests/test-purple-portable.mjs <构建目录>`。同一目标使用游戏的绑定源和紫版控件，覆盖菜单、输入和 T7RP。设置 `TH07_RETAIL_DAT` 为本机零售版 DAT 路径并追加 `--retail`，要求从 PBG4 解出八关 ECL，逐区段比对补丁、时间轴与显示效果参数。未设置路径时默认明确跳过零售数据部分。仅查菜单时使用 `test-purple-menu.mjs`。
+- TH08 的 `node ports/th08/portable/check-th08-practice.mjs` 检查浏览器参数与打包接口。
+- 在 Linux 上安装 Clang 和 SDL3 后，设置 `TH08_BOUND` 指向原生构建的 `bound` 目录，运行 `node ports/th08/portable/check-th08-purple.mjs`。也可以在命令后指定 `config replay ecl`，这三项可直接从源码运行。非系统安装的 SDL3 可以通过 `SDL3_INCLUDE_DIR` 和 `LIBRARY_PATH` 指定。
+- TH16 的 Linux 原生构建启用 `BUILD_TESTING` 和 `TH16_THPRAC_SOURCE` 后，构建并运行 `th16-practice-selection`，覆盖四种季节和七个选关入口。
+
+维护依赖时先推送子模块并确认可按提交号取得，再更新主仓指针。授权、提交顺序和适配依据见[替换手册](../../docs/adaptation/thprac.md)。沿用 [MIT 许可](../include/eagler/thprac/THPRAC-LICENSE.txt)。

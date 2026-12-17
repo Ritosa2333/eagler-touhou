@@ -1,5 +1,4 @@
 #pragma once
-#include "PracticeRuntime.hpp"
 
 #include "AnmIdx.hpp"
 #include "AnmVm.hpp"
@@ -258,11 +257,9 @@ struct Gui
     void ShowSpellcardBonus(i32 fmtArg);
     void UpdateGui();
 
-    void SetSpellcardSecondsRemaining(i32 seconds)
-    {
-        PracticeRuntime::TickLockTimer();
-        this->spellcardSecondsRemaining = seconds;
-    }
+    void SetSpellcardSecondsRemaining(i32 seconds);
+    static bool AllowStageClearBonus();
+    void StartStageText();
 
     void SetBossHealth(i32 idx, f32 eased, f32 health)
     {

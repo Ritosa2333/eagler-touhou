@@ -911,9 +911,6 @@ bool GameBattle::update(const std::function<bool()>& sample_input
     if(player_live&&player){
         player->spell={spell_flags,spell_elapsed,spell_bonus};
         if(before_player_update)before_player_update(*this);
-#if PORT_TITLE == 14
-        if(practice_key_sample)practice_key_sample(player_input.movement.held);
-#endif
         if(!player->update()){if(!last_error)last_error=-601;const std::string inner="player update failed: "+std::to_string(player->last_error)+" motion="+std::to_string(player->motion.last_error)+" shots="+std::to_string(player->shots.last_error)+" state="+std::to_string(player->state.life_state)+" timer="+std::to_string(player->state.state_timer.current);error=error.empty()?inner:inner+" ("+error+")";return false;}
         spell_flags=player->spell.flags;spell_bonus=player->spell.bonus;
     }
@@ -1453,9 +1450,6 @@ bool GameBattle::record_death() {events.push_back({BattleEventKind::Death});retu
 bool GameBattle::enemy_death() {
     // 0x431307 increments manager +0x10 and resets +0x18. This is a player
     // death counter visible to ECL, not the erase-all-enemies operation.
-#if PORT_TITLE == 14
-    ++pilot_economy(coop_actor).th14_practice_misses;
-#endif
     enemy_environment.shared_integers[0]=wrapping_add(enemy_environment.shared_integers[0],1);
     enemy_environment.shared_integers[2]=0;return true;
 }

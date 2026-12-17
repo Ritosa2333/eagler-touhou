@@ -14,14 +14,13 @@ function optionalBoolean(name) {
   throw new Error(`--${name} must be true/false or on/off`);
 }
 
-if (!args.game) throw new Error("usage: resolve-runtime-build.mjs --game=GAME [--variant=normal] [--thcrap=on|off] [--thprac=on|off] [--asset-root=PATH] [--runtime-extension=PATH]");
+if (!args.game) throw new Error("usage: resolve-runtime-build.mjs --game=GAME [--variant=normal] [--thcrap=on|off] [--thprac=on|off] [--asset-root=PATH]");
 const plan = await resolveRuntimeBuild({
   game: args.game,
   variant: args.variant || "normal",
   thcrap: optionalBoolean("thcrap"),
   thprac: optionalBoolean("thprac"),
   assetRoot: args["asset-root"] || null,
-  runtimeExtension: Object.hasOwn(args, "runtime-extension") ? args["runtime-extension"] : null,
 });
 process.stdout.write(`${JSON.stringify(plan)}\n`);
 

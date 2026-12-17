@@ -22,7 +22,6 @@
 #include "ItemManager.hpp"
 #include "Localization.hpp"
 #include "Player.hpp"
-#include "PracticeRuntime.hpp"
 #include "SoundPlayer.hpp"
 #include "Stage.hpp"
 #include "Supervisor.hpp"
@@ -246,11 +245,8 @@ u32 Gui::OnUpdate(Gui *arg)
     arg->UpdateGui();
     arg->impl->RunMsg();
     arg->frameCounter = arg->frameCounter + 1;
-    // th07_bgm_st6_1: direct advanced-section starts select/play their BGM in
-    // GameManager::AddedCallback, so the vanilla delayed Stage6 road start
-    // must not fire again at frame 300.
-    if (!PracticeRuntime::AdvancedSectionActive() &&
-        g_GameManager.currentStage == 6 && arg->frameCounter == 300)
+    const bool startMusic = g_GameManager.currentStage == 6 && arg->frameCounter == 300;
+    if (startMusic)
     {
         g_Supervisor.PlayLoadedAudio(0);
     }
@@ -332,7 +328,7 @@ u32 Gui::OnDraw(Gui *arg)
                                     arg->impl->clearCherryMax * 10);
         if (g_GameManager.currentStage >= 7 ||
             (g_GameManager.currentStage == 6 &&
-             (!g_GameManager.practice || PracticeRuntime::AdvancedAllClearBonus()) &&
+             AllowStageClearBonus() &&
              (!g_GameManager.replay || g_ReplayManager->data->stageReplayData[4] != NULL)))
         {
             stringPos.y = stringPos.y + 16.0f;
@@ -548,7 +544,6 @@ void Gui::ShowSpellcard(i32 spellcardSprite, const char *spellcardName)
 
 ZunResult Gui::ActualAddedCallback()
 {
-    PracticeRuntime::ResetLockTimer();
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     ResetSpellcardCountdownAudio();
 #endif
@@ -607,11 +602,6 @@ ZunResult Gui::ActualAddedCallback()
             break;
         }
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-        // Secondary player face ANMs are GUI-lifetime resources. Loading
-        // them from OnDraw during the stage-clear screen repeatedly released
-        // and rebound the same raw ANM data until LoadAnm observed corrupted
-        // string offsets. Match the upstream multiplayer ownership: load once
-        // when the GUI is first registered and preserve them across stages.
         if (MultiplayerGameplay::IsMultiplayer())
         {
             if (MultiplayerGameplay::GetPlayerCount() >= 2 &&
@@ -816,12 +806,7 @@ ZunResult Gui::ActualAddedCallback()
     g_AnmManager->SetAnmIdxAndExecuteScript(&this->impl->enemySpellcardPortrait, 1187);
     g_AnmManager->SetAnmIdxAndExecuteScript(&this->impl->bombSpellcardName, 1796);
     g_AnmManager->SetAnmIdxAndExecuteScript(&this->impl->enemySpellcardName, 1797);
-    // th07_disable_title @ 0x42956b skips this exact three-argument call
-    // (the hook compensates Esp by 0x0c) for custom section/frame starts.
-    // These five VMs own the stage/music-title presentation; skipping their
-    // initialization matches upstream without suppressing unrelated HUD VMs.
-    if (!PracticeRuntime::SuppressStageIntroTitles())
-        g_AnmManager->ExecuteVmsAnms(this->impl->stageTextVm, 2048, 5);
+    StartStageText();
     g_AnmManager->SetAnmIdxAndExecuteScript(&this->impl->bombSpellcardNameBg, 1);
     g_AnmManager->SetAnmIdxAndExecuteScript(&this->impl->enemySpellcardNameBg, 0);
     g_AnmManager->SetAnmIdxAndExecuteScript(&this->impl->spellcardBonusIndicator, 2);
@@ -1549,7 +1534,7 @@ void Gui::UpdateGui()
         scoreBonus += this->impl->clearCherryMax;
         if (g_GameManager.currentStage >= 7 ||
             (g_GameManager.currentStage == 6 &&
-             (!g_GameManager.practice || PracticeRuntime::AdvancedAllClearBonus()) &&
+             AllowStageClearBonus() &&
              (!g_GameManager.replay || g_ReplayManager->data->stageReplayData[4])))
         {
             scoreBonus += (i32)g_GameManager.globals->livesRemaining * 2000000;
@@ -1783,9 +1768,6 @@ void Gui::DrawGameScene()
         !g_Supervisor.cfg.disableItemDrawAroundPlayfield &&
         (this->grazeDisplayUpdateFrames || this->pointDisplayUpdateFrames))
     {
-        // The lower Graze/Point value area needs clearing without erasing the
-        // adjacent logo. Match the upstream half-width tile and publish the
-        // temporary scale to Eagler's interpolation state as well.
         g_AnmManager->Flush();
         rowBackgroundVm = this->impl->vms0[13];
         rowBackgroundVm.scale.x *= 0.5f;
@@ -2237,8 +2219,8 @@ void Gui::DrawStageElements()
         g_AnmManager->DrawNoRotation(&this->impl->spellcardBonusIndicator);
         remainingBonus = g_EnemyManager.spellcardInfo.captureScore +
                          g_EnemyManager.spellcardInfo.grazeBonusScore;
-        const bool fixSpellBonusDisplay = PracticeRuntime::AdvancedFixSpellBonusDisplay();
-        digitDivisor = fixSpellBonusDisplay ? 100000000 : 10000000;
+        const int bonusDigits = 8;
+        digitDivisor = bonusDigits == 9 ? 100000000 : 10000000;
         leadingZeroSkipped = 0;
         catk = &g_GameManager.catk[g_EnemyManager.spellcardInfo.spellcardIdx];
         if (!g_EnemyManager.spellcardInfo.isCapturing)
@@ -2247,9 +2229,9 @@ void Gui::DrawStageElements()
         }
         this->impl->captureBonusVm.pos = this->impl->spellcardBonusIndicator.pos;
         this->impl->captureBonusVm.pos.x -= 40.0f;
-        if (fixSpellBonusDisplay)
+        if (bonusDigits == 9)
             this->impl->captureBonusVm.pos.x -= 7.0f;
-        for (i = 0; i < (fixSpellBonusDisplay ? 9 : 8); i++)
+        for (i = 0; i < bonusDigits; i++)
         {
             digit = remainingBonus / digitDivisor;
             if (digit != 0)
@@ -2484,4 +2466,19 @@ void Gui::CutChain()
 {
     g_Chain.Cut(&g_GuiCalcChain);
     g_Chain.Cut(&g_GuiDrawChain);
+}
+
+bool Gui::AllowStageClearBonus()
+{
+    return !g_GameManager.practice;
+}
+
+void Gui::StartStageText()
+{
+    g_AnmManager->ExecuteVmsAnms(impl->stageTextVm, 2048, 5);
+}
+
+void Gui::SetSpellcardSecondsRemaining(i32 seconds)
+{
+    spellcardSecondsRemaining = seconds;
 }

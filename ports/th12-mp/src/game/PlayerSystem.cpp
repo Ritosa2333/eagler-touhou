@@ -6,8 +6,6 @@
 #include "GameState.hpp"
 #include "LaserWorld.hpp"
 #include "PlayerBounds.hpp"
-#include "Practice.hpp"
-#include "PracticeTools.hpp"
 
 namespace th12 {
 
@@ -39,15 +37,7 @@ void playerMissCollision() {
   if (pilot().invuln || pilot().playerState != 1)
     return;
   sound_system::queue.play(2, 0, false);
-  // 438370 precedes Purple's43837f patch: invulnerability prevents death,
-  // not the collision's loss of spell-capture eligibility.
   spellState.onMiss(pilot().playerBomb.active);
-  // Purple patches43837f to state1 and bypasses the death-effect birth,
-  // while retaining4384fd's miss sound and438546's six invulnerability ticks.
-  if (practice::tool(practice::Invulnerable)) {
-    pilot().invuln = 6;
-    return;
-  }
   pilot().playerState = 4;
   // 43839e..438498 creates79 then32 copies of80. Original ANM80's
   // first tick owns its four random samples; presentation never creates them.
@@ -1071,8 +1061,7 @@ void tickPlayer(int held, int pressed) {
        (pilot().playerState == 4 && pilot().playerStateTicks < multiplayer::deathbombFrames())) &&
       startPlayerBomb()) {
     syncBombAnimations();
-    practice::recordBomb();
-    if (!practice::tool(practice::InfiniteBombs)) --pilot().resources.bombs;
+    --pilot().resources.bombs;
     pilot().deathWindow = 0;
     pilot().playerState = 1;
     // 436d18 preserves a normal state's age; only436da8 deathbomb resets60.
@@ -1160,11 +1149,8 @@ void tickPlayer(int held, int pressed) {
       // Native436d61 commits a miss only after the deathbomb window expires.
       ++phasePlayerCounters[0];
       phasePlayerCounters[2] = 0;
-      practice::recordMiss();
       if(multiplayer::active && pilot().misses != 0xffffffffu) ++pilot().misses;
-      if ((!multiplayer::active || !multiplayer::options.challenge) &&
-          (!practice::tool(practice::InfiniteLives) ||
-           (practice::toolSettings().map_inf_life_to_no_continue && pilot().resources.lives>0))) --pilot().resources.lives;
+      if (!multiplayer::active || !multiplayer::options.challenge) --pilot().resources.lives;
       pilot().resources.addRank(-1024);
       pilot().playerState = 2;
       pilot().playerStateTicks = 0;
@@ -1178,9 +1164,7 @@ void tickPlayer(int held, int pressed) {
   }
   if (pilot().playerState == 2) {
     if (pilot().playerStateTicks == 3) {
-      const int powerBeforeLoss = pilot().resources.power;
       const auto plan = item_system::deathPowerDrops(pilot().resources, {pilot().px / 128.f, pilot().py / 128.f});
-      if (practice::tool(practice::InfinitePower)) pilot().resources.power = powerBeforeLoss;
       for (const auto& request : plan.spawns)
         itemManager.spawn(request);
       pilot().playerMotion.updateOptions(s, pilot().resources.power, pilot().px, pilot().py, focus, true);

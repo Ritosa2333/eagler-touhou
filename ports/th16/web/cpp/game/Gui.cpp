@@ -347,11 +347,6 @@ void Gui::stage_clear() {
         } else if (scores != nullptr) {
             scores->mark_practice_cleared(shot, globals->difficulty, globals->stage);
         }
-        if (mode == 1 && globals->practice_tools && globals->practice_tools->all_clear_bonus && globals->stage == 6) {
-            const i32 bonus = (globals->bombs + globals->lives * 5) * 1000000;
-            globals->add_score(bonus, [this]() { celebrate_extend(); });
-            clear_bonus += bonus;
-        }
         if (on_practice_result) on_practice_result();
         return;
     }

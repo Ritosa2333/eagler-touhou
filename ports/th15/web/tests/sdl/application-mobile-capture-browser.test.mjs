@@ -24,7 +24,7 @@ test('real stages 3/6 with THPrac preserve only the current moving marker',{
  ]);
  const fontNames=['cp932.bin'];
  for(const name of fontNames)paths.set('/fonts/'+name,resolve(fonts,name));
- const html='<canvas id="canvas" width="640" height="480"></canvas><script type="module">import create from "/module.mjs";import {installGpuDiagnostics} from "/gpu-diagnostics.mjs";const canvas=document.querySelector("canvas");const core=await create({canvas,eaglerOptions:{thpracEnabled:true,thpracLocale:"en"}});installGpuDiagnostics(core,canvas,{profile:"desktop-regression"});window.fixture=core;</script>';
+ const html='<canvas id="canvas" width="640" height="480"></canvas><script type="module">import create from "/module.mjs";import {installGpuDiagnostics} from "/gpu-diagnostics.mjs";const canvas=document.querySelector("canvas");const core=await create({canvas,eaglerOptions:{thpracEnabled:true,thpracLocale:"en-US"}});installGpuDiagnostics(core,canvas,{profile:"desktop-regression"});window.fixture=core;</script>';
  const server=createServer(async(req,res)=>{
   try{const path=new URL(req.url,'http://localhost').pathname;
    const bytes=path==='/'?html:paths.has(path)?await readFile(paths.get(path)):null;
@@ -49,9 +49,10 @@ test('real stages 3/6 with THPrac preserve only the current moving marker',{
     c._application_test_music_enabled(0);c._application_render_scale(scale);c._application_test_presentation_enable(highRefresh?1:0);
     th15GpuDiagnostics.configure({copies,flush:!!(flags&1),resetState:!!(flags&2)});
     if(!c._application_initialize(0))throw Error(decode(c._application_error()));
-    if(!c._application_practice_initialize())throw Error('THPrac initialization failed');
+    if(!c._application_overlay_ready())throw Error('THPrac initialization failed');
+    if(!c._application_test_replay_metadata())throw Error('THPrac USER/PRAC boundary regression');
     if(!c._application_test_capture_stage(stage))throw Error(decode(c._application_error()));
-    const p=c._application_practice_state()>>>2;if(c.HEAP32[p]!==1)throw Error('THPrac not enabled');
+    if(!c._application_overlay_ready())throw Error('THPrac not enabled');
    },{stage,scale,highRefresh,copies,flags,fontNames});
    const samples=[];
    for(let batch=0;batch<40;batch++){
@@ -60,7 +61,7 @@ test('real stages 3/6 with THPrac preserve only the current moving marker',{
      // Exercise real chapter banners and ImGui state, including menus never
      // explicitly opened by a player. Keep all original stage effects active.
      if(batch===4||batch===20)c._application_test_chapter_reward();
-     for(let i=0;i<180;i++){step();c._application_practice_frame();}
+     for(let i=0;i<180;i++)step();
      const s=Array.from(c.HEAP32.subarray(c._application_test_capture_state()>>>2,(c._application_test_capture_state()>>>2)+5));
      const pixels=c._application_pixels();let marker=0;
      for(let x=80;x<220;x++){const at=pixels+(s[1]*640+x)*4;

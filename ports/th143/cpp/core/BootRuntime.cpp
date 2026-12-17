@@ -11,7 +11,6 @@
 #include <emscripten/emscripten.h>
 #include "NativeTables.hpp"
 #include "GameTime.hpp"
-#include "Thprac.hpp"
 using u8=uint8_t;using u32=uint32_t;using i32=int32_t;
 static u32 rd(const u8*p){u32 x;std::memcpy(&x,p,4);return x;}
 static uint16_t r16(const u8*p){return p[0]|p[1]<<8;}
@@ -313,6 +312,7 @@ static void compactNotice(const VMIndexMap&map){notice::remap(map);}
 static void storyVMTick(int n){story::vmTick(n);}
 static int requestedStoryMode=0;
 #include "StageRuntime.hpp"
+
 extern "C" {
 EMSCRIPTEN_KEEPALIVE int boot_load(int slot,const u8*ptr,u32 size){
  if(slot<0||slot>=32||size<64)return 0;Bank bank;bank.bytes.assign(ptr,ptr+size);u32 base=0;int entry=0;

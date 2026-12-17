@@ -132,8 +132,6 @@ auto*g_AnmManager=&anm;
 int GetPlayerAnmScript(Player*,int v){return v;}
 float PlayerSpawnX(Player*){return 192;}
 int g_CurFrameInput=0,g_CurFrameRawInput=0;
-namespace PracticeRuntime {bool OverlayInfinitePower(){return false;}bool OverlayInfiniteLives(){return false;}
- bool OverlayAutoBomb(){return false;} void RecordTrackerMiss(){} }
 int GetMultiplayerRankPenalty(int amount){return amount;}
 struct BulletManager {int calls=0;ZunVec3 center;float radius=0;
  void ClearRescueBullets(const ZunVec3* p,float r){++calls;center=*p;radius=r;}

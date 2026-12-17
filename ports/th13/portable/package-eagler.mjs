@@ -32,7 +32,6 @@ const runtimeNames = [
   'runtime-assets.mjs',
   'context-attributes.mjs',
   'language-pack.mjs',
-  'practice-catalog.mjs',
 ];
 const names = [
   entry,

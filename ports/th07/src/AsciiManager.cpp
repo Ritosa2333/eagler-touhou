@@ -18,7 +18,6 @@
 #include "Gui.hpp"
 #include "Localization.hpp"
 #include "Player.hpp"
-#include "PracticeRuntime.hpp"
 #include "ResultScreen.hpp"
 #include "SoundPlayer.hpp"
 #include "Supervisor.hpp"
@@ -960,18 +959,13 @@ i32 PauseMenu::OnUpdate()
     case 4:
         if (this->numFrames >= 20)
         {
-            PracticeRuntime::FilterUnpauseInput();
             this->curState = 0;
             g_GameManager.isInPauseMenu = 0;
             for (i = 0; i < 10; i++)
             {
                 this->menuSprites[i].SetInvisible();
             }
-            // th07_bgm_st6_3: direct advanced-section starts already have a
-            // live BGM, so unlike vanilla Stage6's 300-frame intro delay they
-            // must always receive AUDIO_UNPAUSE here.
-            if (PracticeRuntime::AdvancedSectionActive() ||
-                g_GameManager.currentStage != 6 || g_Gui.frameCounter >= 300)
+            if (g_GameManager.StageMusicStarted())
             {
                 g_SoundPlayer.PushCommand(AUDIO_UNPAUSE, 0, (char *)"UnPause");
             }
@@ -1064,7 +1058,6 @@ i32 PauseMenu::OnUpdate()
     case PAUSE_MENU_STATE_RETURN_TO_MENU:
         if (this->numFrames >= 20)
         {
-            ResultScreen::SavePracticePauseExit();
             this->curState = PAUSE_MENU_STATE_INIT;
             g_GameManager.isInPauseMenu = 0;
             g_Supervisor.curState = SUPERVISOR_STATE_MAINMENU;
@@ -1078,7 +1071,6 @@ i32 PauseMenu::OnUpdate()
     case PAUSE_MENU_STATE_RESTART_STAGE:
         if (this->numFrames >= 20)
         {
-            ResultScreen::SavePracticePauseExit();
             this->curState = PAUSE_MENU_STATE_INIT;
             g_GameManager.isInPauseMenu = 0;
             g_Supervisor.curState = SUPERVISOR_STATE_RESTART_FROM_BEGINNING;

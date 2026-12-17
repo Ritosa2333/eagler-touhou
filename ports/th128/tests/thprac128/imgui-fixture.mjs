@@ -15,6 +15,13 @@ export function widgets(changes = {}) {
     text: text => fields.set(text, {value: text, enabled}),
     heading: (name, open = false) => put(name, open),
     button: name => put(name, false), checkbox: put,
+    practice(origin, difficulty, mode, focus, route) {
+      fields.set('native', {origin, difficulty, mode, focus, route});
+      return {origin: changes.origin ?? origin, difficulty: changes.difficulty ?? difficulty,
+        params: {stage: origin * 5, mode, ...changes.params}};
+    },
+    tools(mask) { return put('tools', mask); },
+    info(misses, bombs) { fields.set('counters', [misses, bombs]); },
     combo: (name, value, choices) => put(name, choices.some(x => x.value === value) ? value : choices[0]?.value ?? value, choices),
     number: (name, value, low, high, step, options) => put(name, value, {low, high, step, ...options}),
     input: put, busy: () => false,

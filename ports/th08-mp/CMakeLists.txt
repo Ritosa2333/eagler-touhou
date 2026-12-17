@@ -54,16 +54,15 @@ if(EAGLER_BUILD_SDL_HOST)
     add_executable(th08-mp
         "${desktop}/Main.cpp" "${desktop}/Midi.cpp"
         portable/sdl/Renderer.cpp
-        "${imgui}/imgui.cpp" "${imgui}/imgui_draw.cpp" "${imgui}/imgui_freetype.cpp"
-        "${imgui}/imgui_tables.cpp" "${imgui}/imgui_widgets.cpp"
         ${host_sources} ${host_multiplayer_sources})
     target_compile_features(th08-mp PRIVATE c_std_11 cxx_std_17)
     target_compile_definitions(th08-mp PRIVATE TH_SDL3=1 NOMINMAX WIN32_LEAN_AND_MEAN IMGUI_DISABLE_WIN32_FUNCTIONS)
     eagler_configure_native_compiler(th08-mp)
     target_include_directories(th08-mp PRIVATE "${desktop}" portable/sdl web/cpp/sdl web/cpp/multiplayer
         "${EAGLER_COMMON_ROOT}/include" "${imgui}")
-    # Retain every game object from the former executable.
-    target_link_libraries(th08-mp PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,th08_runtime>"
+    include("${EAGLER_COMMON_ROOT}/third_party/thprac/thprac/src/thprac/portable/thprac.cmake")
+    eagler_practice(th08-mp th08_runtime th08)
+    target_link_libraries(th08-mp PRIVATE th08_runtime
         SDL3::SDL3 SDL3_ttf::SDL3_ttf "${freetype_target}"
         eagler::session_channel eagler::input_replay eagler::native_peer_transport nlohmann_json::nlohmann_json)
     eagler_link_native_gles(th08-mp TH08_GLES)

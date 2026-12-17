@@ -400,7 +400,7 @@ extern "C" int th128_world_tick();
 extern "C" int th128_coop_bind(unsigned count,const void* shot,unsigned shotSize,const void* art,unsigned artSize,const void* iceArt,unsigned iceSize,const void* masks,unsigned maskSize,unsigned challenge,unsigned freezeMotivationMultiplierQuarters){
     operationError.clear();
     if(!validFreezeMotivationMultiplier(freezeMotivationMultiplierQuarters)){operationError="Invalid co-op freeze motivation rule";return 0;}
-    if(challenge>1||!world||coopActive()||world->frame()!=0||world->faulted()||world->thpracChapter()||normalRecord||debugRunTainted||
+    if(challenge>1||!world||coopActive()||world->frame()!=0||world->faulted()||normalRecord||debugRunTainted||
        !playerShotsConfigured||!shotHitsConfigured||!playerMotion||!playerFireConfigured||count<2||count>3||
        !th128::runtime::inputRange(iceArt,iceSize)||iceSize>8*1024*1024||maskSize!=1228||!th128::runtime::inputRange(masks,maskSize)||!th128::runtime::inputRange(shot,shotSize)||!th128::runtime::inputRange(art,artSize)||artSize>8*1024*1024||shotSize>4*1024*1024){operationError="Co-op bind requires a fresh unassisted stage and two or three seats";return 0;}
     auto owner=std::make_unique<CoopBattle>();owner->seats=count;owner->generation=worldGeneration;owner->challenge=challenge!=0;owner->freezeMotivationMultiplierQuarters=freezeMotivationMultiplierQuarters;

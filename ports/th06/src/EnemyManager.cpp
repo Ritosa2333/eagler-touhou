@@ -1,7 +1,4 @@
 #include "EnemyManager.hpp"
-#ifdef TH_ENABLE_THPRAC
-#include "PurpleRuntime.hpp"
-#endif
 #include "AnmManager.hpp"
 #include "BulletManager.hpp"
 #include "Chain.hpp"
@@ -11,7 +8,6 @@
 #include "GameWindow.hpp"
 #include "Gui.hpp"
 #include "Player.hpp"
-#include "PracticeRuntime.hpp"
 #include "Rng.hpp"
 #include "utils.hpp"
 #ifdef TH_ENABLE_NETPLAY
@@ -208,9 +204,6 @@ void EnemyManager::RunEclTimeline()
                 {
                     args1 = &this->timelineInstr->args;
                     tmpVec3 = *args1->Var1AsVec();
-#ifdef TH_ENABLE_THPRAC
-                    PracticeRuntime::Purple::BookEnd(unsigned(reinterpret_cast<const u8*>(this->timelineInstr)-reinterpret_cast<const u8*>(g_EclManager.eclFile)));
-#endif
                     this->SpawnEnemy(this->timelineInstr->arg0, &tmpVec3, args1->ushortVar1, args1->ushortVar2,
                                      args1->uintVar4);
                 }
@@ -257,9 +250,6 @@ void EnemyManager::RunEclTimeline()
                     {
                         pos1.z = g_Rng.GetRandomF32InRange(800.0f);
                     }
-#ifdef TH_ENABLE_THPRAC
-                    PracticeRuntime::Purple::BookStart(unsigned(reinterpret_cast<const u8*>(this->timelineInstr)-reinterpret_cast<const u8*>(g_EclManager.eclFile)),pos1.x,pos1.y);
-#endif
                     this->SpawnEnemy(this->timelineInstr->arg0, &pos1, args3->ushortVar1, args3->ushortVar2,args3->uintVar4);
                 }
                 break;
@@ -429,19 +419,11 @@ bool Enemy::HandleTimerCallback()
 
     if (this->flags.isBoss)
     {
-#ifdef TH_ENABLE_THPRAC
-        // Native 0x411F88 is the boss countdown assignment, not all enemy ticks.
-        PracticeRuntime::Purple::TickLockTimer();
-#endif
         g_Gui.SetSpellcardSeconds((this->timerCallbackThreshold - this->bossTimer.AsFrames()) / 60);
     }
 
     if (this->HasBossTimerFinished())
     {
-#ifdef TH_ENABLE_THPRAC
-        if(g_EnemyManager.spellcardInfo.isCapturing)
-            PracticeRuntime::Purple::SpellTimeout(g_EnemyManager.spellcardInfo.idx);
-#endif
         if (this->lifeCallbackThreshold > 0)
         {
             this->life = this->lifeCallbackThreshold;
@@ -791,10 +773,8 @@ ChainCallbackResult EnemyManager::OnUpdate(EnemyManager *mgr)
                                 damageOwnerId, static_cast<u32>(damage - damageAttributed));
                     }
 #endif
-#ifdef TH_ENABLE_THPRAC
-                    if (!PracticeRuntime::Purple::EnemyInvincible())
-#endif
-                        curEnemy->life -= damage;
+                    const i32 hitDamage = damage;
+                    curEnemy->life -= hitDamage;
                 }
 #ifndef TH_ENABLE_MULTIPLAYER_GAMEPLAY
                 if (g_Player.positionOfLastEnemyHit.y < curEnemy->position.y)
@@ -897,9 +877,6 @@ ChainCallbackResult EnemyManager::OnUpdate(EnemyManager *mgr)
             if (curEnemy->flags.isBoss != 0 && !g_Gui.HasCurrentMsgIdx())
             {
                 g_Gui.SetBossHealthBar(curEnemy->LifePercent());
-#ifdef TH_ENABLE_THPRAC
-                PracticeRuntime::Purple::CaptureBossLife(curEnemy);
-#endif
             }
             if (curEnemy->unk_e41 != 0)
             {
@@ -918,35 +895,13 @@ ChainCallbackResult EnemyManager::OnUpdate(EnemyManager *mgr)
             }
         }
         Enemy::UpdateEffects(curEnemy);
-        if (g_GameManager.isTimeStopped == 0 && !PracticeRuntime::OverlayTimeLock())
+        const bool timeRunning = g_GameManager.isTimeStopped == 0;
+        if (timeRunning)
         {
             curEnemy->bossTimer.Tick();
         }
     }
-    bool freezeTimeline = false;
-    if (PracticeRuntime::OverlayTimeLock())
-    {
-        // Upstream TH06 mTimeLock uses currentStage-1 here because gameplay
-        // increments GameManager::currentStage before the calc chain starts.
-        const u32 stageIndex = static_cast<u32>(g_GameManager.currentStage - 1);
-        if (stageIndex < 5 && stageIndex != 2)
-        {
-            static constexpr i32 midStart[5] = {2008, 2588, 0, 4132, 3374};
-            static constexpr i32 midLength[5] = {(24 + 24) * 60, 32 * 60, 0, 40 * 60, (40 + 30) * 60};
-            static constexpr i32 midExtraWait[5] = {4 * 60, 15 * 60, 0, 12 * 60, 5 * 60};
-            const bool bossExists = g_Gui.BossPresent();
-            const i32 curTime = mgr->timelineTime.current;
-            if (bossExists && curTime >= midStart[stageIndex] &&
-                curTime < midStart[stageIndex] + midLength[stageIndex])
-            {
-                freezeTimeline = true;
-                if (curTime < midStart[stageIndex] + midExtraWait[stageIndex])
-                    mgr->timelineTime.SetCurrent(midStart[stageIndex] + midExtraWait[stageIndex]);
-            }
-        }
-    }
-    if (!freezeTimeline)
-        mgr->timelineTime.Tick();
+    mgr->timelineTime.Tick();
     return CHAIN_CALLBACK_RESULT_CONTINUE;
 }
 

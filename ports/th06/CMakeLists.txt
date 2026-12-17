@@ -14,11 +14,10 @@ set(TH_GOTHIC_FONT_FILE "${EAGLER_COMMON_ROOT}/fonts/msgothic.ttc" CACHE FILEPAT
 option(TH_EXTERNAL_ASSETS "Do not bundle original game assets" ${EMSCRIPTEN})
 option(TH_DEV_TOOLS "Enable developer-only tools (e.g. F5 logic fast-forward). Keep OFF in release builds." OFF)
 option(TH_WEB_SHARED_FONT "Let the Web host install runtime fonts instead of embedding them" ${EMSCRIPTEN})
-option(TH_ENABLE_THPRAC "Build the archived thprac integration" OFF)
+option(TH_ENABLE_THPRAC "Bind thprac to the game sources" OFF)
 option(TH_ENABLE_THCRAP "Build the archived thcrap localization integration" OFF)
 option(TH_ENABLE_NETPLAY "Build the isolated TH06 rollback-netplay runtime" OFF)
 option(TH_ENABLE_MULTIPLAYER_GAMEPLAY "Build TH06 multiplayer gameplay without requiring a transport" OFF)
-set(THPRAC_IMGUI_ROOT "${EAGLER_COMMON_ROOT}/third_party/imgui" CACHE PATH "Dear ImGui 1.82 source used by the optional desktop thprac integration")
 set(TH_WEB_MUSIC "BASE" CACHE STRING "Bundled Web music payload: BASE, MIDI, WAV, or OGG")
 set_property(CACHE TH_WEB_MUSIC PROPERTY STRINGS BASE MIDI WAV OGG)
 set(TH06_ASSET_ROOT "${CMAKE_SOURCE_DIR}/assets" CACHE PATH "TH06 original asset directory")
@@ -38,7 +37,6 @@ set(TH06_SOURCES
     src/Chain.cpp
     src/Controller.cpp
     src/EclManager.cpp
-    src/RuntimeExtension.cpp
     src/EffectManager.cpp
     src/Ending.cpp
     src/EnemyEclInstr.cpp
@@ -78,24 +76,7 @@ set(TH06_SOURCES
 )
 
 if(TH_ENABLE_THPRAC)
-    list(APPEND TH06_SOURCES src/PracticeRuntime.cpp src/PurpleRuntime.cpp)
-    if(NOT EXISTS "${THPRAC_IMGUI_ROOT}/imgui.cpp" OR NOT EXISTS "${THPRAC_IMGUI_ROOT}/imgui.h")
-        message(FATAL_ERROR "TH_ENABLE_THPRAC requires Dear ImGui sources at ${THPRAC_IMGUI_ROOT}")
-    endif()
-    # Use the exact ImGui core shipped with the pinned thprac source.  The
-    # renderer/platform backends are intentionally implemented by Eagler so
-    # the game remains same-process and does not inherit the old Win32/DX9
-    # injection boundary.
-    list(APPEND TH06_SOURCES
-        src/ThpracImGui.cpp
-        "${THPRAC_IMGUI_ROOT}/imgui.cpp"
-        "${THPRAC_IMGUI_ROOT}/imgui_draw.cpp"
-        "${THPRAC_IMGUI_ROOT}/imgui_freetype.cpp"
-        "${THPRAC_IMGUI_ROOT}/imgui_tables.cpp"
-        "${THPRAC_IMGUI_ROOT}/imgui_widgets.cpp"
-    )
-else()
-    list(APPEND TH06_SOURCES src/PracticeRuntimeStub.cpp)
+    list(APPEND TH06_SOURCES src/ThpracImGui.cpp)
 endif()
 
 if(TH_ENABLE_THCRAP)
@@ -191,15 +172,6 @@ endif()
 if(TH_ENABLE_THPRAC)
     target_compile_definitions(${TH_EXEC_NAME} PRIVATE TH_ENABLE_THPRAC)
     eagler_common_link_thprac(${TH_EXEC_NAME})
-    if(MSVC)
-        target_compile_options(${TH_EXEC_NAME} PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:/FIcstdint>")
-    else()
-        target_compile_options(${TH_EXEC_NAME} PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include cstdint>")
-    endif()
-    target_compile_definitions(${TH_EXEC_NAME} PRIVATE
-        IMGUI_DISABLE_WIN32_FUNCTIONS
-    )
-    target_include_directories(${TH_EXEC_NAME} PRIVATE "${THPRAC_IMGUI_ROOT}")
 endif()
 if(TH_ENABLE_THCRAP)
     target_compile_definitions(${TH_EXEC_NAME} PRIVATE TH_ENABLE_THCRAP)
@@ -211,14 +183,6 @@ if(TH_ENABLE_NETPLAY)
     target_compile_definitions(${TH_EXEC_NAME} PRIVATE TH_ENABLE_NETPLAY)
 endif()
 
-set(TH_RUNTIME_EXTENSION_CMAKE "${CMAKE_CURRENT_SOURCE_DIR}/portable/AttachReallyportable.cmake" CACHE FILEPATH "Optional runtime extension CMake integration")
-if(TH_ENABLE_THPRAC AND TH_RUNTIME_EXTENSION_CMAKE)
-    include("${TH_RUNTIME_EXTENSION_CMAKE}")
-    thprac_portable_attach(${TH_EXEC_NAME} th06 "${CMAKE_CURRENT_SOURCE_DIR}/src")
-    if(EMSCRIPTEN)
-        target_link_options(${TH_EXEC_NAME} PRIVATE "-sDEFAULT_LIBRARY_FUNCS_TO_INCLUDE=['$stringToNewUTF8']")
-    endif()
-endif()
 
 if(TH_EXTERNAL_ASSETS)
     target_compile_definitions(${TH_EXEC_NAME} PRIVATE TH_EXTERNAL_ASSETS)
@@ -300,18 +264,6 @@ if(TH_USE_VENDORED_SDL)
     add_subdirectory(vendored/SDL_ttf EXCLUDE_FROM_ALL)
 endif()
 
-if(TH_ENABLE_THPRAC AND TH_USE_VENDORED_SDL)
-    if(NOT TARGET Freetype::Freetype)
-        message(FATAL_ERROR "TH_ENABLE_THPRAC requires the vendored Freetype target for ImGui's pinned FreeType atlas builder")
-    endif()
-    # The archived ImGui configuration enables its FreeType builder. SDL_ttf
-    # keeps that dependency private, so expose the same vendored target only
-    # to the optional thprac build.
-    target_include_directories(${TH_EXEC_NAME} PRIVATE
-        $<TARGET_PROPERTY:Freetype::Freetype,INTERFACE_INCLUDE_DIRECTORIES>
-    )
-    target_link_libraries(${TH_EXEC_NAME} PRIVATE Freetype::Freetype)
-endif()
 
 target_link_libraries(${TH_EXEC_NAME} PRIVATE SDL3::SDL3 SDL3_image::SDL3_image SDL3_ttf::SDL3_ttf)
 
@@ -391,4 +343,27 @@ elseif(APPLE)
 elseif(NOT EMSCRIPTEN)
     find_package(OpenGL COMPONENTS GLES3 REQUIRED)
     target_link_libraries(${TH_EXEC_NAME} PRIVATE OpenGL::GLES3)
+endif()
+
+if(TH_ENABLE_THPRAC)
+    include("${EAGLER_COMMON_ROOT}/third_party/thprac/thprac/src/thprac/portable/thprac.cmake")
+    eagler_practice(${TH_EXEC_NAME} ${TH_EXEC_NAME} th06)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+        # Use the same bound units as the game. The regression entry point
+        # includes the plugin to inspect the original private section switch.
+        get_target_property(practice_sources ${TH_EXEC_NAME} SOURCES)
+        get_target_property(practice_libs ${TH_EXEC_NAME} LINK_LIBRARIES)
+        list(FILTER practice_sources EXCLUDE REGEX "(^|/)(main|thprac_th06)[.]cpp$")
+        add_executable(th06-practice-replay EXCLUDE_FROM_ALL
+            scripts/check-purple-sections.cpp
+            ${practice_sources})
+        target_link_libraries(th06-practice-replay PRIVATE ${practice_libs})
+        target_include_directories(th06-practice-replay PRIVATE
+            $<TARGET_PROPERTY:${TH_EXEC_NAME},INCLUDE_DIRECTORIES>)
+        target_compile_definitions(th06-practice-replay PRIVATE
+            $<TARGET_PROPERTY:${TH_EXEC_NAME},COMPILE_DEFINITIONS>)
+        target_compile_features(th06-practice-replay PRIVATE cxx_std_20)
+        target_compile_options(th06-practice-replay PRIVATE -UNDEBUG -fno-access-control -ffunction-sections -fdata-sections)
+        target_link_options(th06-practice-replay PRIVATE -Wl,--gc-sections)
+    endif()
 endif()

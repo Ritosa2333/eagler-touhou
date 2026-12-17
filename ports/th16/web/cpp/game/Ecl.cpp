@@ -312,9 +312,9 @@ bool EclContext::select_routine(i32 id) noexcept {
     if (!program || id < 0 || u32(id) >= program->definitions.size()) { error = "ECL routine unavailable"; return false; }
     const auto& def = program->definitions[u32(id)];
     const auto& sub = program->subroutine(u32(id));
-    routine_start = def.file->practice_patched ? i32(sub.offset + 16) : 0;
-    code = def.file->bytes.data() + (def.file->practice_patched ? 0 : sub.offset + 16);
-    code_size = def.file->practice_patched ? u32(def.file->bytes.size()) : sub.size - 16;
+    routine_start = 0;
+    code = def.file->bytes.data() + sub.offset + 16;
+    code_size = sub.size - 16;
     routine = id;
     return true;
 }

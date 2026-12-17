@@ -1,8 +1,5 @@
 #include <eagler/gameplay/CooperativeRules.hpp>
 #include "Player.hpp"
-#ifdef TH_ENABLE_THPRAC
-#include "PurpleRuntime.hpp"
-#endif
 
 #include <algorithm>
 #include <cmath>
@@ -23,7 +20,6 @@
 #include "GameWindow.hpp"
 #include "Gui.hpp"
 #include "ItemManager.hpp"
-#include "PracticeRuntime.hpp"
 #include "ReplayExtension.hpp"
 #include "Rng.hpp"
 #include "ScreenEffect.hpp"
@@ -51,8 +47,7 @@ void EmitMissFeedback(Player *player)
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     if (MultiplayerGameplay::IsMultiplayer()) missOwner = player->initParam + 1;
 #endif
-    if (!PracticeRuntime::OverlayInvincible())
-        g_EffectManager.SpawnParticles(PARTICLE_EFFECT_UNK_12, &player->positionCenter, 1, COLOR_NEONBLUE, missOwner);
+    g_EffectManager.SpawnParticles(PARTICLE_EFFECT_UNK_12, &player->positionCenter, 1, COLOR_NEONBLUE, missOwner);
     g_EffectManager.SpawnParticles(PARTICLE_EFFECT_UNK_6, &player->positionCenter, 16, COLOR_WHITE, missOwner);
 #ifdef TH_ENABLE_NETPLAY
     if (Netplay::SideEffects::RecordCommittedMiss(player->initParam)) return;
@@ -1122,9 +1117,7 @@ ZunResult Player::AddedCallback(Player *p)
     p->characterData.diagonalMovementSpeedFocus = p->characterData.orthogonalMovementSpeedFocus / ZUN_SQRTF(2.0);
     p->fireBulletCallback = p->characterData.fireBulletCallback;
     p->fireBulletFocusCallback = p->characterData.fireBulletFocusCallback;
-    // Upstream th06_cancel_muteki replaces the vanilla SPAWNING assignment
-    // inside Player::AddedCallback for advanced Practice/Practice Replay.
-    p->playerState = PracticeRuntime::AdvancedActive() ? PLAYER_STATE_ALIVE : PLAYER_STATE_SPAWNING;
+    p->playerState = PLAYER_STATE_SPAWNING;
     p->invulnerabilityTimer.SetCurrent(120);
     p->orbState = ORB_HIDDEN;
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
@@ -1148,9 +1141,7 @@ ZunResult Player::AddedCallback(Player *p)
     }
     p->verticalMovementSpeedMultiplierDuringBomb = 1.0;
     p->horizontalMovementSpeedMultiplierDuringBomb = 1.0;
-    // th06_set_deathbomb_timer patches this exact vanilla 8 to 6 whenever
-    // thPracParam.mode is active.
-    p->respawnTimer = PracticeRuntime::AdvancedActive() ? 6 : 8;
+    p->respawnTimer = 8;
     return ZUN_SUCCESS;
 }
 
@@ -1190,9 +1181,6 @@ void Player::SyncRenderState(Player *p)
 
 ChainCallbackResult Player::OnUpdate(Player *p)
 {
-#ifdef TH_ENABLE_THPRAC
-    if (p == &g_Player) PracticeRuntime::Purple::RecordPlayerInput();
-#endif
     f32 scaleFactor1, scaleFactor2;
     i32 idx;
     ZunVec3 lastEnemyHit;
@@ -1205,11 +1193,7 @@ ChainCallbackResult Player::OnUpdate(Player *p)
         (PlayerUsedTouch(p) && !PlayerUsedTouchToBomb(p)) ? Touch::DEATHBOMB_TOLERANCE : 0;
 #else
     const i32 livesRemaining = g_GameManager.livesRemaining;
-    const bool canRespawn = livesRemaining > 0
-#ifdef TH_ENABLE_THPRAC
-        || PracticeRuntime::OverlayInfiniteLives()
-#endif
-        ;
+    const bool canRespawn = livesRemaining > 0;
     const i32 bombsRemaining = g_GameManager.bombsRemaining;
     const i32 minRequiredDeathbombTimer =
         (Touch::WasUsedThisRun() && !Touch::UsedTouchToBomb()) ? Touch::DEATHBOMB_TOLERANCE : 0;
@@ -1238,27 +1222,17 @@ ChainCallbackResult Player::OnUpdate(Player *p)
     }
     else
     {
-        // THOverlay F6 does not invoke the bomb routine directly.  Upstream
-        // patches 0x428989/0x4289B4 so the normal bomb path consumes the
-        // previous frame's Bomb bit while AutoBomb is active.  The DEAD path
-        // below synthesizes that bit into g_CurFrameInput, so it becomes
-        // g_LastFrameInput on the following fixed tick.
-        const bool bombPressed =
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-            (!multiplayer && PracticeRuntime::OverlayAutoBomb())
-                ? ((g_LastFrameInput & TH_BUTTON_BOMB) != 0)
-                : WAS_PRESSED_PLAYER(p, TH_BUTTON_BOMB);
+            const bool bombPressed = WAS_PRESSED_PLAYER(p, TH_BUTTON_BOMB);
 #else
-            PracticeRuntime::OverlayAutoBomb()
-                ? ((g_LastFrameInput & TH_BUTTON_BOMB) != 0)
-                : WAS_PRESSED(TH_BUTTON_BOMB);
+            const bool bombPressed = (g_CurFrameInput & TH_BUTTON_BOMB) != 0 &&
+                                     (g_LastFrameInput & TH_BUTTON_BOMB) == 0;
 #endif
         if (!g_Gui.HasCurrentMsgIdx() && p->respawnTimer != 0 && 0 < bombsRemaining &&
             bombPressed && p->bombInfo.calc != NULL &&
              (p->playerState != PLAYER_STATE_DEAD || p->respawnTimer > minRequiredDeathbombTimer))
         {
             g_GameManager.bombsUsed++;
-            if (!PracticeRuntime::OverlayInfiniteBombs())
             {
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
                 if (multiplayer)
@@ -1276,9 +1250,6 @@ ChainCallbackResult Player::OnUpdate(Player *p)
 #endif
             p->bombInfo.calc(p);
             g_EnemyManager.spellcardInfo.isCapturing = false;
-#ifdef TH_ENABLE_THPRAC
-            if (!PracticeRuntime::Purple::DisableRankDrop())
-#endif
             g_GameManager.DecreaseSubrank(
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
                 multiplayer ? GetMultiplayerRankPenalty(200) :
@@ -1292,17 +1263,6 @@ ChainCallbackResult Player::OnUpdate(Player *p)
         if (p->respawnTimer != 0)
         {
             p->respawnTimer--;
-            // Remaining F6 patches at 0x428A94/0x428A9D replace the vanilla
-            // load/sub/store with a direct decrement followed by
-            //     *(u16*)INPUT_ADDR = TH_BUTTON_BOMB;
-            // Preserve that one-tick input ownership exactly.  This is an
-            // assignment, not OR: upstream overwrites the current raw word.
-            if (
-#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-                !multiplayer &&
-#endif
-                PracticeRuntime::OverlayAutoBomb())
-                g_CurFrameInput = TH_BUTTON_BOMB;
             if (p->respawnTimer == 0)
             {
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
@@ -1322,7 +1282,6 @@ ChainCallbackResult Player::OnUpdate(Player *p)
                     g_ItemManager.SpawnItem(&p->positionCenter, ITEM_POWER_SMALL, 2);
                     g_ItemManager.SpawnItem(&p->positionCenter, ITEM_POWER_SMALL, 2);
                     g_ItemManager.SpawnItem(&p->positionCenter, ITEM_POWER_SMALL, 2);
-                    if (!PracticeRuntime::OverlayInfinitePower())
                     {
                         const i32 currentPower =
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
@@ -1358,7 +1317,6 @@ ChainCallbackResult Player::OnUpdate(Player *p)
                     g_ItemManager.SpawnItem(&p->positionCenter, ITEM_FULL_POWER, 2);
                     g_ItemManager.SpawnItem(&p->positionCenter, ITEM_FULL_POWER, 2);
                     g_ItemManager.SpawnItem(&p->positionCenter, ITEM_FULL_POWER, 2);
-                    if (!PracticeRuntime::OverlayInfinitePower())
                     {
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
                         if (multiplayer)
@@ -1377,9 +1335,6 @@ ChainCallbackResult Player::OnUpdate(Player *p)
 #endif
                         g_GameManager.extraLives = -1;
                 }
-#ifdef TH_ENABLE_THPRAC
-                if (!PracticeRuntime::Purple::DisableRankDrop())
-#endif
                 g_GameManager.DecreaseSubrank(
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
                     multiplayer ? GetMultiplayerRankPenalty(1600) :
@@ -1453,16 +1408,6 @@ ChainCallbackResult Player::OnUpdate(Player *p)
                 }
                 else
                 {
-                    // th06_track_miss is immediately before the stock
-                    // decrement, after the deathbomb window has expired.
-                    PracticeRuntime::RecordTrackerMiss();
-                    if (
-#ifdef TH_ENABLE_THPRAC
-                        !PracticeRuntime::Purple::PreserveLifeStock(livesRemaining)
-#else
-                        !PracticeRuntime::OverlayInfiniteLives()
-#endif
-                    )
                     {
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
                         if (multiplayer)
@@ -3077,9 +3022,6 @@ void Player::Die()
     int curLaserTimerIdx;
 
     g_EnemyManager.spellcardInfo.isCapturing = 0;
-#ifdef TH_ENABLE_THPRAC
-    PracticeRuntime::Purple::BookFailed();
-#endif
     // Upstream Muteki replaces the first death-particle call with stack
     // cleanup and changes the state immediate from DEAD(2) to
     // INVULNERABLE(3); the remaining hit feedback/sound/death counter stays.
@@ -3087,7 +3029,8 @@ void Player::Die()
     if (!MultiplayerGameplay::IsMultiplayer())
 #endif
         EmitMissFeedback(this);
-    this->playerState = PracticeRuntime::OverlayInvincible() ? PLAYER_STATE_INVULNERABLE : PLAYER_STATE_DEAD;
+    const auto nextState = PLAYER_STATE_DEAD;
+    this->playerState = nextState;
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     this->respawnTimer = (MultiplayerGameplay::IsMultiplayer() ? eagler::cooperative::DeathbombFrames(6) : 6) + (PlayerUsedTouch(this) ? Touch::DEATHBOMB_TOLERANCE : 0);
 #else

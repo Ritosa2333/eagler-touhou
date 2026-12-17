@@ -167,7 +167,7 @@ void GameBattle::capture_room_frame(FrameImageTh14& image,BulletManager::RoomSlo
         initial_control_activation);
     image.save(spells.timer,spells.initial_bonus,spells.timeout,spells.frame_count,spells.circle_position,
         spells.name,spells.selection,spells.stage,spells.replay,spells.bomb_active,
-        spells.run_flags,spells.show_full_capture_history);
+        spells.run_flags);
     if(dialogue)image.save(dialogue->text_pair_194,dialogue->th14_text_background,dialogue->th14_text_width,
         dialogue->th14_text_layout,dialogue->th14_line_widths,dialogue->th14_enemy_portraits,
         dialogue->state,dialogue->active,dialogue->last_opcode,dialogue->error,dialogue->end);
@@ -198,7 +198,7 @@ bool GameSession::can_predict_room()const{
 }
 
 void GameSession::capture_room_frame(FrameImageTh14& image,BulletManager::RoomSlots& bullets,ItemManager::RoomSlots& items){
-    image.save(state,game_input,last_held,last_pause,room_menu,error,shared_loading,spell_records,clear_records,purple_retry_misses,
+    image.save(state,game_input,last_held,last_pause,room_menu,error,shared_loading,spell_records,clear_records,
         scores.settings,scores.characters[state.character*2+state.subtype]);
     image.save(compositor.copies,compositor.full_camera,compositor.play_camera,compositor.world_camera,
         compositor.scaled_play_camera,compositor.region,compositor.clear_color,compositor.last_error);

@@ -1,4 +1,4 @@
-import {commonInclude,commonThpracHeaders} from './common-root.mjs';
+import {commonRoot,commonInclude} from './common-root.mjs';
 import {sourceObjectPath} from '../../../tools/build/source-object.mjs';
 import {embeddedInputs, printingRuntimeInputs, printRuntimeInputs, headerInputs, sdlRuntimeHeaders} from '../../../tools/build/runtime-inputs.mjs';
 const builtAt=new Date().toISOString();
@@ -37,14 +37,12 @@ const run=(args)=>new Promise((done,reject)=>{
  p.on('error',reject);p.on('exit',code=>code?reject(Error('emcc failed '+code+'\n'+log)):done());
 });
 const thcrap=process.env.TH_ENABLE_THCRAP!=='0';
-// Phase A ships the ImGui/thprac infrastructure only. Phase D activates the
-// practice runtime/overlay call sites; without the flag every guarded call site
-// compiles out and the build is the vanilla baseline.
 const thprac=process.env.TH_ENABLE_THPRAC==='1'||process.argv.includes('--thprac');
+if(thprac)throw Error('The TH10 practice host is built in ports/th10');
 const imgui=resolve(process.env.EAGLER_COMMON_ROOT??resolve(workspace,'../../common'),'third_party/imgui');
 const wasmExportHeader=resolve(imgui,'../../include/eagler/wasm/Export.hpp');
 const compilerHeader=resolve(imgui,'../../include/eagler/compiler/Intrinsics.hpp');
-const common=['-O2','-g0','-fno-strict-aliasing','-ffp-contract=off','-DTH_SDL3=1','-DTH_NATIVE_PLATFORM=1','-DIMGUI_DISABLE_WIN32_FUNCTIONS','--use-port=sdl3','--use-port=sdl3_ttf','-I'+resolve(workspace,'portable/sdl'),'-I'+imgui,...(thcrap?['-DTH_ENABLE_THCRAP=1']:[]),...(thprac?['-DTH_ENABLE_THPRAC=1']:[])];
+const common=['-O2','-g0','-fno-strict-aliasing','-ffp-contract=off','-DTH_SDL3=1','-DTH_NATIVE_PLATFORM=1','-DIMGUI_DISABLE_WIN32_FUNCTIONS','--use-port=sdl3','--use-port=sdl3_ttf','-I'+resolve(workspace,'portable/sdl'),'-I'+imgui,...(thcrap?['-DTH_ENABLE_THCRAP=1']:[])];
 common.push('-I'+commonInclude);
 if(presentationLab)common.push('-DTH_PRESENTATION_AUDIT=1');
 common.push('-I'+resolve(netplayRoot,'include'));
@@ -62,19 +60,13 @@ if(multiplayer){
  sources.push(...hud.sources);
 }
 sources.push(...hud.imguiSources);
-// Phase C: the practice config/runtime and the thprac overlay. They compile
-// alongside Phase A's ImGui translation units (the generated .inc is textually
-// included by PracticeRuntime.cpp); the thprac flag below only advertises the
-// feature until Phase D wires the overlay into the game loop.
-for(const source of ['cpp/game/PracticeConfig.cpp','cpp/game/PracticeRuntime.cpp','cpp/sdl/ThpracUi.cpp'])
- if(!sources.includes(source))sources.push(source);
 const shared=resolve(workspace,'portable/sdl'),numeric=resolve(workspace,'portable/numeric'),input=resolve(workspace,'portable/input'),renderer=resolve(shared,'Renderer.cpp');
 const flags=[...common,'-std=c++17','-fno-exceptions','-fno-rtti'],linkFlags=multiplayer?['-lwebsocket']:[];
 // Test fixture setup is linked only into a diagnostic binary in a separate
 // output directory. No fixture mutation exports enter the normal MP Runtime.
 if(fixtures)sources.push('../portable/multiplayer/FixtureExports.cpp');
 const headers=sdlRuntimeHeaders(commonInclude,[
-  wasmExportHeader,compilerHeader,...commonThpracHeaders,
+  wasmExportHeader,compilerHeader,
   ...headerInputs(imgui,shared,numeric,input),
   ...headerInputs(resolve(root,'cpp')).filter(path=>multiplayer||!relative(root,path).replaceAll('\\','/').startsWith('cpp/multiplayer/')),
   ...(multiplayer?headerInputs(commonInclude):[]),

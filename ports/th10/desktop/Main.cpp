@@ -32,6 +32,11 @@
 #include <string_view>
 #include <vector>
 
+static std::string path_utf8(const std::filesystem::path& path){
+    const auto utf8=path.u8string();
+    return {reinterpret_cast<const char*>(utf8.data()),utf8.size()};
+}
+
 using th10::u32;
 using th10::browser::Application;
 
@@ -155,14 +160,14 @@ bool initialize_paths(){
         options.save=fs::u8path(path);
         SDL_free(path);
     }
-    return SDL_CreateDirectory((options.save/(options.chinese?"chs":"jp")/"replay").u8string().c_str());
+    return SDL_CreateDirectory(path_utf8((options.save/(options.chinese?"chs":"jp")/"replay")).c_str());
 }
 
 void configure_egl(){
     SDL_SetHint(SDL_HINT_OPENGL_ES_DRIVER,"1");
     const char* base=SDL_GetBasePath();
     if(!base||SDL_GetHint(SDL_HINT_EGL_LIBRARY))return;
-    const auto library=(fs::u8path(base)/"libEGL.dll").u8string();
+    const auto library=path_utf8((fs::u8path(base)/"libEGL.dll"));
     SDL_PathInfo info{};
     if(SDL_GetPathInfo(library.c_str(),&info)&&info.type==SDL_PATHTYPE_FILE)
         SDL_SetHint(SDL_HINT_EGL_LIBRARY,library.c_str());
@@ -224,7 +229,7 @@ bool active_gameplay(const Application& app){
 int run_replay(Application& app){
 #ifdef EAGLER_NATIVE_TOUCH
     eagler::touch::SetReplayMode(true);
-    eagler::touch::SetGameState(true,app.state.practice.enabled,false);
+    eagler::touch::SetGameState(true,options.practice,false);
 #endif
     // The title loader waits on wall time, as it does in the browser.
     eagler::presentation::SdlPresentationPacer startup(SDL_GL_GetCurrentWindow(),true);
@@ -334,15 +339,15 @@ bool chinese_saves(){return options.chinese;}
 bool practice_enabled(){return options.practice;}
 int practice_locale(){return options.locale;}
 void write_practice_csv(const char* data){
-    const auto path=(options.save/"APS.csv").u8string();
+    const auto path=path_utf8((options.save/"APS.csv"));
     if(!SDL_SaveFile(path.c_str(),data,std::strlen(data)))SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",SDL_GetError());
 }
-std::string replay_source(const std::string& name){return name==replay_name?options.replay.u8string():std::string{};}
+std::string replay_source(const std::string& name){return name==replay_name?path_utf8(options.replay):std::string{};}
 }
 
 namespace th10 {
 std::string sdl_host_path(const char* path){
-    if(std::string_view(path)=="/game/th10.dat"&&!desktop::options.archive.empty())return desktop::options.archive.u8string();
+    if(std::string_view(path)=="/game/th10.dat"&&!desktop::options.archive.empty())return path_utf8(desktop::options.archive);
     const std::string_view name(path);
     if(name.empty()||name.front()!='/')return path;
     constexpr std::string_view prefix="/savesth10/";
@@ -353,7 +358,7 @@ std::string sdl_host_path(const char* path){
     // SDL file I/O reads bundled host fonts from APK assets by relative name.
     if(!save&&name.substr(0,7)=="/fonts/"&&!std::filesystem::exists(resolved))return std::string(name.substr(1));
 #endif
-    return resolved.u8string();
+    return path_utf8(resolved);
 }
 }
 
@@ -370,7 +375,7 @@ int main(int argc,char** argv){
 #endif
 #ifdef EAGLER_NATIVE_TOUCH
     initialize_android_touch(set_touch_volume);
-    if(!eagler::touch::Configure(options.touch_config.u8string().c_str()))return 2;
+    if(!eagler::touch::Configure(path_utf8(options.touch_config).c_str()))return 2;
 #endif
 #ifdef __ANDROID__
     playerfront::requested=options.player_front&&options.replay.empty()&&
@@ -420,7 +425,7 @@ int main(int argc,char** argv){
         touhou::sdl::current()->begin_present_trace(path.string());
     }
 #endif
-#ifdef TH_ENABLE_THPRAC
+#ifdef THPRAC_PORTABLE
     practice_enable(app,options.practice);
 #endif
     if(!options.replay.empty())exit_code=run_replay(*app);

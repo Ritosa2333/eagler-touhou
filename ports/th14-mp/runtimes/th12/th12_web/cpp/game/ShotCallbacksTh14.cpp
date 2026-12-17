@@ -106,14 +106,10 @@ bool shot_th14_beam_hit(ShotState& shot,ShotPlayer& player,Th14DamageArea& area,
         if(std::abs(y)>r||x<-r||(x<0&&x*x+y*y>r*r)){
             auto& stack=*player.th14_native_stack;
             u32 scratch=stack.beam_fallback_scratch();
-            if(stack.practice_laser)scratch=stack.practice_laser->access(scratch);
             const u32 bits=NativeStackTh14::fallback_bits(scratch);
             float fallback;std::memcpy(&fallback,&bits,4);
-            // Explicit thprac journals retain their recorded correction semantics.
-            // Ordinary mode uses the same bounded fallback as the normal Runtime.
-            const bool traced=stack.practice_laser&&stack.practice_laser->mode!=0;
             constexpr float maximum_length=512.f+18.f;
-            if(!traced&&stack.bounded_beam_fallback&&(!std::isfinite(fallback)||fallback>maximum_length))
+            if(stack.bounded_beam_fallback&&(!std::isfinite(fallback)||fallback>maximum_length))
                 fallback=std::isfinite(shot.th14_beam_length)?std::clamp(shot.th14_beam_length,0.f,maximum_length):0.f;
             shot.th14_beam_length=fallback;
         }else{

@@ -30,7 +30,7 @@ write(entry, readFileSync(resolve(shellRoot, entry), 'utf8').replace('<head>', '
 for (const name of runtimeNames) {
   const source = readFileSync(resolve(shellRoot, name));
   if (name === 'shell.mjs' && build.features?.thprac) {
-    const license = readFileSync(resolve(root, 'web/cpp/game/THPRAC-LICENSE.txt'), 'utf8');
+    const license = readFileSync(resolve(process.env.EAGLER_COMMON_ROOT ?? resolve(root, '../../common'), 'third_party/thprac/LICENCE'), 'utf8');
     write(name, source + '\n/* Purple thprac\n' + license + '*/\n');
   } else write(name, source);
 }

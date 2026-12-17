@@ -1,7 +1,4 @@
 #include "Replay.hpp"
-#if PORT_TITLE == 14
-#include "PracticeReplayPurpleTh14.hpp"
-#endif
 #include "PortTitle.hpp"
 #include "ShotFiles.hpp"
 #include "ResourceCrypt.hpp"
@@ -81,11 +78,27 @@ void ReplayStageState::restore_position(PlayerMotionState& s)const{
 #endif
     s.focused=focused;s.weapon_mode=weapon;
 }
+#if PORT_TITLE == 14
+bool ReplayBeamRules::read(u32 tag,const u8* payload,u32 size){
+    if(tag==0x42343154){ // T14B
+        if(tagged||size!=8||dword(payload)!=1||dword(payload+4)>1)return false;
+        bounded=dword(payload+4)!=0;
+        tagged=true;
+    }else if(tag==0x52434552&&size%20==0&&size/20<=65536){ // RECR
+        // A recorded beam word must retain its exact bits, even when nonfinite.
+        journal=false;
+        for(u32 offset=0;offset<size;offset+=20){
+            const u32 stage=dword(payload+offset),fix=dword(payload+offset+16);
+            if(stage>=1&&stage<=7&&(fix&0xffff)<10&&(fix>>16)<=38){journal=true;break;}
+        }
+    }
+    return true;
+}
+#endif
 bool Replay::open(const u8* data,u32 size){
     bytes.clear();stages={};touches={};count=selected=cursor=touch_cursor=0;input={};failure.clear();metadata_only=false;
 #if PORT_TITLE == 14
-    callback_cursor=0;th14_beam_rules=0;practice={};practice_events={};purple_laser_records.clear();bool practice_seen=false;
-    PracticeTh14 purple_practice;
+    callback_cursor=0;th14_beam_rules={};
 #endif
     auto fail=[&](const char* why){failure=why;return false;};
     // The replay magic and version are the title's, and every demo a title ships is the reading:
@@ -173,9 +186,6 @@ bool Replay::open(const u8* data,u32 size){
     if(offset!=unpacked)return fail("unexpected replay data after stages");
     // Optional browser continuous-motion data lives in a USER block, outside
     // the original encrypted payload. Ordinary original files need no block.
-#if PORT_TITLE == 14
-    bool th14_rules_seen=false;
-#endif
     for(u32 tail=0x24+packed;size-tail>=12;){
         if(dword(data+tail)!=0x52455355)break;
         const u32 length=dword(data+tail+4);if(length<12||length>size-tail)return fail("invalid replay USER block");
@@ -188,52 +198,11 @@ bool Replay::open(const u8* data,u32 size){
             }
         }
 #if PORT_TITLE == 14
-        // T14B rule selection is independent of explicit thprac laser journals.
-        if(dword(data+tail+8)==0x42343154){
-            if(th14_rules_seen||length!=20||dword(data+tail+12)!=1||dword(data+tail+16)>1)
-                return fail("invalid TH14 replay beam rules");
-            th14_beam_rules=u8(dword(data+tail+16));th14_rules_seen=true;
-        }
-        if((decoded[10]&3)&&dword(data+tail+8)==purple_practice_user&&length>12&&length<=4108){
-            const char* start=reinterpret_cast<const char*>(data+tail+12);
-            const auto* end=std::find(start,start+length-12,'\0');
-            int stage=1;while(stage<7&&!parsed[stage].number)++stage;
-            const i32 spell=decoded[10]&2?signed_bits(dword(decoded.data()+0x90)):-1;
-            if(parse_purple_practice({start,size_t(end-start)},stage,i32(dword(decoded.data()+selection+12)),spell,purple_practice)
-               &&!parsed[purple_practice.stage].number)purple_practice={};
-        }
-        if(dword(data+tail+8)==purple_laser_user){
-            purple_laser_records.clear();
-            if((length-12)%20==0&&(length-12)/20<=purple_laser_limit){
-                for(u32 at=12;at<length;at+=20){
-                    const auto* p=data+tail+at;
-                    PurpleLaserRecordTh14 r{dword(p),dword(p+4),dword(p+8),dword(p+12),dword(p+16)};
-                    if(r.stage>=1&&r.stage<=7&&(r.fix&0xffff)<10&&(r.fix>>16)<=38)purple_laser_records.push_back(r);
-                }
-                std::stable_sort(purple_laser_records.begin(),purple_laser_records.end());
-                const auto end=std::unique(purple_laser_records.begin(),purple_laser_records.end(),[](auto& a,auto& b){return a.key()==b.key();});
-                purple_laser_records.erase(end,purple_laser_records.end());
-            }
-        }
-        if(dword(data+tail+8)==0x14&&length>=16&&dword(data+tail+12)==0x34315250){
-            if(practice_seen||length<80||dword(data+tail+16)!=1)return fail("invalid TH14 practice replay header");
-            practice_seen=true;std::memcpy(&practice,data+tail+20,56);
-            const i32 spell=decoded[10]&2?signed_bits(dword(decoded.data()+0x90)):-1;
-            if(practice&&(!practice.valid(i32(dword(decoded.data()+selection+12)),spell)||!parsed[practice.stage].number))
-                return fail("invalid TH14 practice replay settings");
-            const u32 events=dword(data+tail+76);if(events!=(length-80)/12||(length-80)%12)return fail("invalid TH14 practice replay length");
-            for(u32 i=0;i<events;++i){const auto* p=data+tail+80+i*12;const u32 st=dword(p),frame=dword(p+4),tools=dword(p+8);
-                if(st<1||st>7||!parsed[st].number||frame>=parsed[st].frames||tools&~practice_mask_th14||
-                   (!practice_events[st].empty()&&frame<=practice_events[st].back().frame))return fail("invalid TH14 practice replay event");
-                practice_events[st].push_back({frame,tools});
-            }
-        }
+        if(!th14_beam_rules.read(dword(data+tail+8),data+tail+12,length-12))
+            return fail("invalid TH14 replay beam rules");
 #endif
         tail+=length;
     }
-#if PORT_TITLE == 14
-    if(!practice_seen)practice=purple_practice;
-#endif
     bytes.swap(decoded);stages=parsed;count=n;return true;
 }
 const ReplayStage* Replay::stage(u32 number)const{return number<stages.size()&&stages[number].number?&stages[number]:nullptr;}
@@ -247,9 +216,6 @@ void Replay::retain_metadata(){
     std::vector<u8> headers(bytes.begin(),bytes.begin()+kReplayFileHeader);
     for(auto& stage:stages)if(stage.number){const u32 offset=u32(headers.size());headers.insert(headers.end(),bytes.begin()+stage.offset,bytes.begin()+stage.offset+kReplayStageHeader);stage.offset=offset;}
     bytes.swap(headers);touches={};
-#if PORT_TITLE == 14
-    practice_events={};
-#endif
     selected=cursor=touch_cursor=0;input={};metadata_only=true;
 }
 bool Replay::select(u32 number){if(metadata_only||!stage(number))return false;selected=number;cursor=touch_cursor=0;

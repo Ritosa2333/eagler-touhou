@@ -39,11 +39,6 @@ void EnemyBullet::process_commands(BulletBehaviorEnvironment& env){
         case 0x1000:cancel_protection=command.arguments[2];break;
         case 0x2000:outside_delay=command.integer(2);break;
         case 0x4000:
-#ifdef TH_ENABLE_THPRAC
-            // 0x406e03: with "Real bullet sprites" on, jump to the loop
-            // increment so this embedded-animation setup is skipped.
-            if(env.real_bullet_sprite&&*env.real_bullet_sprite)break;
-#endif
             initialize_embedded_animation(*env.effect_file,animation,wrapping_add(env.sprite_scripts[command.integer(2)],command.integer(3)),*env.animations,env.manager->started_scripts);break;
         case 0x8000:active_features|=type;seek(modifiers[5],command.integer(2),env.default_rate);break;
         case 0x10000:cancel(env);break;

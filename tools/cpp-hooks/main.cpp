@@ -123,7 +123,8 @@ std::optional<bool> bindTransform(RewritePlan& plan, ASTContext& ctx, const Func
     const bool returns=point=="MODIFY_RETURN", before=point=="RETURN";
     const bool literal=point=="MODIFY_CONSTANT", local=point=="MODIFY_VARIABLE";
     const bool redirect=point=="REDIRECT_CALL";
-    if (!(returns || before || literal || local || redirect)) return {};
+    const bool assigned=point=="MODIFY_ASSIGNMENT";
+    if (!(returns || before || literal || local || redirect || assigned)) return {};
     auto id=hook.getQualifiedNameAsString();
     auto reject=[&](const char* msg){std::cerr<<id<<": "<<msg<<'\n';return false;};
     Slice slice;
@@ -171,6 +172,21 @@ std::optional<bool> bindTransform(RewritePlan& plan, ASTContext& ctx, const Func
         for (auto& site:match(integerLiteral(forCallable(functionDecl(equalsNode(&target)))).bind("lit"),ctx)) {
             auto* n=site.getNodeAs<IntegerLiteral>("lit");
             if (slice.includes(n,ctx) && n->getValue()==*wanted) values.push_back(n);
+        }
+    } else if (assigned) {
+        auto name=RewritePlan::literal(args[2]);
+        if (name.empty()) return reject("expected assignment target name");
+        for (auto& site:match(binaryOperator(hasOperatorName("="),
+                forCallable(functionDecl(equalsNode(&target)))).bind("write"),ctx)) {
+            auto* write=site.getNodeAs<BinaryOperator>("write");
+            auto* lhs=write->getLHS()->IgnoreParenImpCasts();
+            auto* field=dyn_cast<MemberExpr>(lhs);
+            auto* variable=dyn_cast<DeclRefExpr>(lhs);
+            const auto* decl=field ? field->getMemberDecl() : variable ? variable->getDecl() : nullptr;
+            if (!decl || decl->getNameAsString()!=name || !slice.includes(write,ctx)) continue;
+            if (lhs->getBeginLoc().isMacroID() || write->getOperatorLoc().isMacroID())
+                return reject("macro assignment");
+            values.push_back(write->getRHS()->IgnoreUnlessSpelledInSource());
         }
     } else if (local) {
         auto name=RewritePlan::literal(args[2]);
@@ -240,9 +256,21 @@ std::optional<bool> bindTransform(RewritePlan& plan, ASTContext& ctx, const Func
         if (value->getBeginLoc().isMacroID() || value->getEndLoc().isMacroID())
             return reject("macro expression");
         auto type=value->getType();
-        if (!redirect && (hook.getNumParams()!=1 || !ctx.hasSameType(hook.getReturnType(),type) ||
-            !ctx.hasSameType(hook.getParamDecl(0)->getType(),type))) return reject("transform must preserve type");
-        auto transform=cat("::"+id+"(",node(RootID),")");
+        if (hook.getNumParams()<1 || !ctx.hasSameType(hook.getReturnType(),type) ||
+            !ctx.hasSameType(hook.getParamDecl(0)->getType(),type)) return reject("transform must preserve type");
+        std::string captures;
+        for (unsigned i=1; i<hook.getNumParams(); ++i) {
+            auto* param=hook.getParamDecl(i);
+            if (!param->getIdentifier()) return reject("unnamed transform capture");
+            const ParmVarDecl* input=nullptr;
+            for (auto* arg:target.parameters())
+                if (arg->getIdentifier()==param->getIdentifier()) input=arg;
+            if (!input || !ctx.hasSameType(input->getType(),param->getType()) ||
+                !input->getType()->isScalarType() || input->getType().isVolatileQualified())
+                return reject("expected an exact scalar parameter capture");
+            captures+=", "+param->getNameAsString();
+        }
+        auto transform=cat("::"+id+"(",node(RootID),captures+")");
         if (!gate.empty()) transform=cat("(",gate," ? ",transform," : (",node(RootID),"))");
         plan.add(id+"#"+std::to_string(ordinal++),makeRule(expr(equalsNode(value)),changeTo(transform)));
     }
@@ -267,25 +295,69 @@ bool bindCallback(RewritePlan& w, ASTContext& ctx, const FunctionDecl& handler, 
     if (!body) return reject("expected function body");
     auto point = RewritePlan::literal(args[1]);
     if (auto handled=bindTransform(w,ctx,handler,*def,point,args,attr->args_size(),gate)) return *handled;
+    if (point=="GUARD_WRITE") {
+        if (attr->args_size()!=4 || handler.getNumParams() || !handler.getReturnType()->isBooleanType())
+            return reject("GUARD_WRITE expects a name, operator and bool() callback");
+        const auto name=RewritePlan::literal(args[2]), op=RewritePlan::literal(args[3]);
+        if (name.empty() || (op!="=" && op!="++" && op!="--"))
+            return reject("expected a named assignment, increment or decrement");
+        const Expr* site=nullptr;
+        auto writes=expr(anyOf(binaryOperator(hasOperatorName("=")),
+            unaryOperator(anyOf(hasOperatorName("++"),hasOperatorName("--")))),
+            forCallable(functionDecl(equalsNode(def))));
+        for (const auto& item:match(findAll(writes.bind("update")),*body,ctx)) {
+            const auto* update=item.getNodeAs<Expr>("update");
+            const auto* assign=dyn_cast<BinaryOperator>(update);
+            const auto* unary=dyn_cast<UnaryOperator>(update);
+            if (assign ? op!="=" : UnaryOperator::getOpcodeStr(unary->getOpcode())!=op) continue;
+            const auto* lhs=(assign ? assign->getLHS() : unary->getSubExpr())->IgnoreParenImpCasts();
+            const auto* field=dyn_cast<MemberExpr>(lhs);
+            const auto* variable=dyn_cast<DeclRefExpr>(lhs);
+            const auto* decl=field ? field->getMemberDecl() : variable ? variable->getDecl() : nullptr;
+            if (!decl || decl->getNameAsString()!=name) continue;
+            auto parents=ctx.getParents(*update);
+            auto* branch=parents.size()==1 ? parents[0].get<IfStmt>() : nullptr;
+            if (site || parents.size()!=1 || (!parents[0].get<CompoundStmt>() &&
+                (!branch || (branch->getThen()!=update && branch->getElse()!=update))))
+                return reject("expected one standalone update");
+            if (update->getBeginLoc().isMacroID() || update->getEndLoc().isMacroID() ||
+                (assign ? assign->getOperatorLoc() : unary->getOperatorLoc()).isMacroID())
+                return reject("macro update");
+            site=update;
+        }
+        if (!site) return reject("missing named update");
+        const auto allow=(gate.empty() ? "" : "!("+gate+") || ")+"::"+id+"()";
+        // An expression preserves the association of an unbraced else.
+        w.add(id,makeRule(expr(equalsNode(site)),changeTo(
+            cat("((", allow, ") ? (void)(",node(RootID),") : (void)0)"))));
+        return true;
+    }
     const bool cancel=point=="CANCEL_IF";
     const bool result=point=="CANCEL_WITH", overwrite=point=="OVERWRITE";
     if (overwrite && (isa<CXXConstructorDecl>(def) || isa<CXXDestructorDecl>(def) ||
         !ctx.hasSameType(handler.getReturnType(),def->getReturnType())))
         return reject("OVERWRITE needs the original return type and an ordinary function");
-    if (result) {
+    const bool cancelAfter = point=="CANCEL_AFTER_CALL";
+    if (result || cancelAfter) {
         auto* type=handler.getReturnType()->getAsCXXRecordDecl();
         auto* spec=dyn_cast_or_null<ClassTemplateSpecializationDecl>(type);
         if (!spec || !spec->isInStdNamespace() || spec->getNameAsString()!="optional" ||
             spec->getTemplateArgs().size()!=1 ||
             !ctx.hasSameType(spec->getTemplateArgs()[0].getAsType(),def->getReturnType()))
-            return reject("CANCEL_WITH needs std::optional of the original return type");
+            return reject(cancelAfter ? "CANCEL_AFTER_CALL needs std::optional of the original return type"
+                                      : "CANCEL_WITH needs std::optional of the original return type");
     }
+    bool fallthrough = point == "FALLTHROUGH";
     bool head = point == "HEAD", tail = point == "TAIL", handled = point == "HANDLED_IF";
-    bool atCase = point == "CASE", field = point == "GUARD_FIELD" || point == "BEFORE_FIELD";
-    bool guardStore = point == "GUARD_STORE", receiver = point == "GUARD_RECEIVER";
-    bool guard = guardStore || receiver || point == "GUARD_FIELD" || point == "GUARD_CALL";
+    bool atCase = point == "CASE" || point == "AFTER_CASE";
+    bool outerField = point == "GUARD_OUTER_FIELD";
+    bool field = outerField || point == "GUARD_FIELD" || point == "BEFORE_FIELD";
+    bool nested = point == "AFTER_MEMBER_STORE";
+    bool decrement = point == "GUARD_DECREMENT", element = point == "AFTER_ELEMENT_STORE";
+    bool guardStore = point == "GUARD_STORE" || decrement, receiver = point == "GUARD_RECEIVER";
+    bool guard = guardStore || receiver || outerField || point == "GUARD_FIELD" || point == "GUARD_CALL";
     bool require = point == "REQUIRE_BEFORE_CALL";
-    bool store = guardStore || point == "BEFORE_STORE" || point == "AFTER_STORE", arg = point == "MODIFY_ARG";
+    bool store = nested || element || guardStore || point == "BEFORE_STORE" || point == "AFTER_STORE", arg = point == "MODIFY_ARG";
     bool multi=point=="MODIFY_ARGS";
     Slice slice;
     unsigned arity=attr->args_size();
@@ -294,16 +366,17 @@ bool bindCallback(RewritePlan& w, ASTContext& ctx, const FunctionDecl& handler, 
         arity-=2;
         if (!slice.init(ctx,*def,args+arity)) return reject("invalid slice");
     }
-    bool after = point == "AFTER_CALL" || point == "AFTER_STORE";
-    bool indexed = (point == "BEFORE_CALL" || point == "AFTER_CALL") && arity==5;
-    if (!(multi || head || result || overwrite || cancel || handled || tail || atCase || field || guard || require || store || arg || after || point == "BEFORE_CALL"))
+    bool after = cancelAfter || nested || element || point == "AFTER_CALL" || point == "AFTER_STORE";
+    const bool indexedArg = arg && arity == 6;
+    const bool indexed = indexedArg || ((cancelAfter || point == "BEFORE_CALL" || point == "AFTER_CALL") && arity == 5);
+    if (!(multi || head || result || overwrite || cancel || handled || tail || fallthrough || atCase || field || guard || require || store || arg || after || point == "BEFORE_CALL"))
         return reject("unknown injection point");
-    if (arity != (head || result || overwrite || cancel || handled || tail ? 2u : indexed ? 5u : (arg || receiver) ? 4u : 3u))
+    if (arity != (head || result || overwrite || cancel || handled || tail || fallthrough ? 2u : indexedArg ? 6u : indexed ? 5u : (arg || receiver || element || nested) ? 4u : 3u))
         return reject("incorrect selector arity");
     if (cancel && !def->getReturnType()->isVoidType()) return reject("CANCEL_IF needs void target");
     if ((handled || require) && !def->getReturnType()->isBooleanType())
         return reject("early return needs a bool target");
-    if (!arg && !result && !overwrite && ((handled || cancel || guard || require) ? !handler.getReturnType()->isBooleanType()
+    if (!arg && !result && !cancelAfter && !overwrite && ((handled || cancel || guard || require) ? !handler.getReturnType()->isBooleanType()
                                               : !handler.getReturnType()->isVoidType()))
         return reject("incorrect callback return type");
     std::string call = "::" + id + "(";
@@ -320,6 +393,10 @@ bool bindCallback(RewritePlan& w, ASTContext& ctx, const FunctionDecl& handler, 
     const auto invoke = (gate.empty() ? "" : "if (" + gate + ") ") + call + ");";
     const auto active = gate.empty() ? "" : gate + " && ";
     const auto bypass = gate.empty() ? "" : "!" + gate + " || ";
+    const auto returnIfSet = [&]() {
+        const auto text="{ auto cpp_hooks_result = "+call+"); if (cpp_hooks_result) return *cpp_hooks_result; }";
+        return gate.empty() ? text : "if ("+gate+") "+text;
+    };
     if (overwrite) {
         const auto code="return "+call+");";
         if (gate.empty())
@@ -327,12 +404,17 @@ bool bindCallback(RewritePlan& w, ASTContext& ctx, const FunctionDecl& handler, 
         else
             w.atEntry(body,"if ("+gate+") "+code);
     } else if (result) {
-        auto text="{ auto cpp_hooks_result = "+call+"); if (cpp_hooks_result) return *cpp_hooks_result; }";
-        w.atEntry(body,gate.empty() ? text : "if ("+gate+") "+text);
+        w.atEntry(body,returnIfSet());
     } else if (head || handled || cancel) {
         auto text = handled ? "if (" + active + call + ")) return true;" : invoke;
         if (cancel) text="if ("+active+call+")) return;";
         w.atEntry(body,text);
+    } else if (fallthrough) {
+        if (!def->getReturnType()->isVoidType() || body->getRBracLoc().isMacroID() ||
+            (!body->body_empty() && isa<ReturnStmt>(body->body_back())))
+            return reject("expected a void function without a final return");
+        w.add(id,makeRule(compoundStmt(equalsNode(body)),
+            insertAfter(statements(RootID),cat("\n    "+invoke+"\n"))));
     } else if (tail) {
         const auto* last=body->body_empty() ? nullptr : dyn_cast<ReturnStmt>(body->body_back());
         if (!last || last->getBeginLoc().isMacroID()) return reject("expected final standalone return");
@@ -351,7 +433,12 @@ bool bindCallback(RewritePlan& w, ASTContext& ctx, const FunctionDecl& handler, 
             sub = branch->getSubStmt();
         }
         if (!sub) return reject("missing matching case");
-        w.add(id,makeRule(stmt(equalsNode(sub)),insertBefore(node(RootID),cat(" ",invoke+"\n        "))));
+        if (point == "AFTER_CASE") {
+            if (!isa<Expr>(sub)) return reject("expected expression statement after case");
+            w.add(id,makeRule(stmt(equalsNode(sub)),insertAfter(statement(RootID),cat("\n        "+invoke))));
+        } else {
+            w.add(id,makeRule(stmt(equalsNode(sub)),insertBefore(node(RootID),cat(" ",invoke+"\n        "))));
+        }
     } else {
         auto* anchor = referenceTarget(args[2]);
         if (!anchor) return reject("expected member or function pointer");
@@ -361,17 +448,44 @@ bool bindCallback(RewritePlan& w, ASTContext& ctx, const FunctionDecl& handler, 
             if (!f) return reject("expected a field");
             auto use = memberExpr(member(fieldDecl(equalsNode(f))));
             if (field) {
-                auto hits = match(findAll(ifStmt(hasCondition(expr(hasDescendant(use)))).bind("if")), *body,ctx);
+                auto branch=ifStmt(hasCondition(expr(hasDescendant(use))));
+                if (outerField)
+                    branch=ifStmt(branch,hasParent(compoundStmt(equalsNode(body))));
+                auto hits = match(findAll(branch.bind("if")), *body,ctx);
                 if (hits.size()!=1) return reject("expected one conditional reading that field");
                 statementSite=hits[0].getNodeAs<IfStmt>("if");
             } else {
                 auto assignment = expr(anyOf(binaryOperator(hasOperatorName("="),hasLHS(use)),
                     cxxOperatorCallExpr(hasOverloadedOperatorName("="),hasArgument(0,ignoringParenImpCasts(use)))));
-                for (const auto& h:match(findAll(assignment.bind("store")),*body,ctx)) {
+                if (decrement)
+                    assignment = expr(unaryOperator(hasOperatorName("--"), hasUnaryOperand(ignoringParenImpCasts(use))));
+                if (nested) {
+                    const auto* inner = dyn_cast_or_null<FieldDecl>(referenceTarget(args[3]));
+                    if (!inner) return reject("expected a member field");
+                    auto lhs = memberExpr(member(fieldDecl(equalsNode(inner))),
+                        hasObjectExpression(ignoringParenImpCasts(use)));
+                    assignment = expr(anyOf(binaryOperator(hasOperatorName("="), hasLHS(lhs)),
+                        cxxOperatorCallExpr(hasOverloadedOperatorName("="), hasArgument(0, ignoringParenImpCasts(lhs)))));
+                }
+                if (element) {
+                    auto* index = dyn_cast<IntegerLiteral>(args[3]->IgnoreUnlessSpelledInSource());
+                    auto* array = ctx.getAsConstantArrayType(f->getType());
+                    if (!index || !array || index->getValue().getActiveBits() > 31 ||
+                        array->getSize().ule(index->getValue().getZExtValue()))
+                        return reject("expected in-bounds array index");
+                    auto lhs = arraySubscriptExpr(hasBase(ignoringParenImpCasts(use)),
+                        hasIndex(ignoringParenImpCasts(integerLiteral(equals(index->getValue().getZExtValue())))));
+                    assignment = expr(binaryOperator(hasOperatorName("="), hasLHS(lhs)));
+                }
+                // Local classes and lambdas can write the same field in a different function.
+                auto store = expr(assignment, forFunction(functionDecl(equalsNode(def))));
+                for (const auto& h:match(findAll(store.bind("store")),*body,ctx)) {
                     auto* write=h.getNodeAs<Stmt>("store");
                     auto* site=enclosingStatement(ctx,write);
                     // A guard must only skip the assignment, never its enclosing branch.
-                    if (guardStore && site!=write) continue;
+                    auto* cleanup=dyn_cast_or_null<ExprWithCleanups>(site);
+                    const auto* standalone=cleanup ? cleanup->getSubExpr() : site;
+                    if ((guardStore || nested || element) && standalone!=write) continue;
                     if (!site || statementSite) return reject("expected one field assignment");
                     statementSite=site;
                 }
@@ -381,13 +495,15 @@ bool bindCallback(RewritePlan& w, ASTContext& ctx, const FunctionDecl& handler, 
             auto* fn = dyn_cast<FunctionDecl>(anchor);
             if (!fn) return reject("expected a callee");
             const CallExpr* site = nullptr;
-            unsigned index=0, expected=1, seen=0;
+            unsigned index=0, expected=1;
+            std::vector<const CallExpr*> calls;
             if (indexed) {
                 auto number=[&](unsigned i)->unsigned {
                     auto* n=dyn_cast<IntegerLiteral>(args[i]->IgnoreUnlessSpelledInSource());
                     return n && n->getValue().getActiveBits()<=31 ? n->getValue().getZExtValue() : ~0u;
                 };
-                index=number(3); expected=number(4);
+                index = number(arity - 2);
+                expected = number(arity - 1);
                 if (expected==~0u || index>=expected) return reject("invalid call index or count");
             }
             auto* recv=receiver ? dyn_cast_or_null<FieldDecl>(referenceTarget(args[3])) : nullptr;
@@ -403,10 +519,16 @@ bool bindCallback(RewritePlan& w, ASTContext& ctx, const FunctionDecl& handler, 
                     auto* obj=dyn_cast<MemberExpr>(member->getImplicitObjectArgument()->IgnoreParenImpCasts());
                     if (!obj || obj->getMemberDecl()!=recv) continue;
                 }
-                if (seen++==index) site=call;
+                calls.push_back(call);
             }
-            if (seen>expected) return reject("duplicate matching call");
-            if (!site || seen!=expected) return reject("missing matching call");
+            if (calls.size()>expected) return reject("duplicate matching call");
+            if (calls.size()!=expected) return reject("missing matching call");
+            // AST match traversal can visit outer statements before earlier nested calls.
+            auto& sm=ctx.getSourceManager();
+            llvm::sort(calls, [&](const auto* a, const auto* b) {
+                return sm.isBeforeInTranslationUnit(a->getBeginLoc(),b->getBeginLoc());
+            });
+            site=calls[index];
             if (multi) {
                 if ((isa<CXXMethodDecl>(fn) && !cast<CXXMethodDecl>(fn)->isStatic()) || fn->isVariadic() || !fn->getNumParams() ||
                     fn->getNumParams()!=handler.getNumParams() || site->getNumArgs()!=fn->getNumParams() ||
@@ -445,20 +567,30 @@ bool bindCallback(RewritePlan& w, ASTContext& ctx, const FunctionDecl& handler, 
                     !ctx.hasSameType(type,handler.getParamDecl(handler.getNumParams()-1)->getType()))
                     return reject("argument transform must preserve type");
                 auto* original=site->getArg(i)->IgnoreUnlessSpelledInSource();
-                auto transform = cat(call,node(RootID),")");
+                // The capture verifier deliberately strips implicit casts. Spell out
+                // the original literal's array decay without changing its pointee
+                // type or allowing any other conversion through the verifier.
+                auto* decay=dyn_cast<ImplicitCastExpr>(site->getArg(i)->IgnoreParens());
+                const bool literal=decay && decay->getCastKind()==CK_ArrayToPointerDecay &&
+                    isa<clang::StringLiteral>(decay->getSubExpr()->IgnoreParens());
+                auto transform = literal ? cat(call,"&(",node(RootID),")[0])")
+                                         : cat(call,node(RootID),")");
                 if (!gate.empty())
                     transform = cat("(",gate," ? ",transform," : (",node(RootID),"))");
                 w.add(id,makeRule(expr(equalsNode(original)),changeTo(transform)));
                 return true;
             }
             statementSite=enclosingStatement(ctx,site);
+            if (cancelAfter && (statementSite != site || site->getEndLoc().isMacroID()))
+                return reject("CANCEL_AFTER_CALL needs a standalone call");
             if (receiver && statementSite!=site) return reject("guard needs a standalone call");
         }
         if (!statementSite || statementSite->getBeginLoc().isMacroID())
             return reject("ambiguous statement boundary");
         auto selector=stmt(equalsNode(statementSite));
         if (after) {
-            w.add(id,makeRule(selector,insertAfter(statement(RootID),cat("\n    "+invoke))));
+            const auto text = cancelAfter ? returnIfSet() : invoke;
+            w.add(id,makeRule(selector,insertAfter(statement(RootID),cat("\n    "+text))));
         } else {
             std::string text=invoke+"\n    ";
             if (guard) {
@@ -492,7 +624,7 @@ bool weaveTyped(std::string source, const std::string& file, const std::vector<s
         auto point=RewritePlan::literal(attr->args_begin()[1]);
         unsigned count=1;
         if (point=="RETURN" || point=="MODIFY_RETURN" || point=="MODIFY_CONSTANT" ||
-            point=="MODIFY_VARIABLE" || point=="REDIRECT_CALL")
+            point=="MODIFY_VARIABLE" || point=="MODIFY_ASSIGNMENT" || point=="REDIRECT_CALL")
             count=cast<IntegerLiteral>(attr->args_begin()[point=="RETURN" || point=="MODIFY_RETURN" ? 2 : 3]->IgnoreUnlessSpelledInSource())->getValue().getZExtValue();
         if (!expected.emplace(fn.getQualifiedNameAsString(),count).second) return false;
     }

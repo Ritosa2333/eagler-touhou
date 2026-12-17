@@ -209,13 +209,13 @@ ports/th13/tools/container.sh python3 -m tools.oracle.probes --out-dir /work/art
 
 热点以带函数名的 harness 剖析为准：`portable/build-harness.mjs` 的链接参数加 `-g`，再用 `node --cpu-prof` 采样。计时一律用交替 A/B（基线与改动版交替构建运行三轮取中位数），因为同一台机器在不同时刻的绝对耗时相差可达一倍。保留一项改动的条件：三项回归摘要不变、门槛无新增失败、交替 A/B 有实测收益。首轮结果与剖面分布见 `archive/th13-performance-20261124/README.md`（WASI harness 回放计时，不含浏览器端帧时间）。
 
-### 网页 thprac
+### 单机 thprac
 
-在启动器开启单机 thprac 后，按 P 打开面板。可设置起始关卡、练习点、残机、灵击、灵力和灵界槽。支持阶段或对话选择的练习点会显示对应控件。设置用于下一次从标题开始的对局，关内重试沿用同一组参数。Extra 的练习点从标题的 Extra Start 进入。
+启动器开启 thprac 后，从标题的关卡练习进入。桌面端使用 `--thprac`，语言用 `--thprac-locale chs|en|ja`。关闭时仍使用原版关卡练习。关内按 Backspace 切换热键菜单。
 
-练习点使用 RUEEE/thprac 的 v1.00c ECL 补丁，生成入口为 `portable/generate-thprac.mjs`。运行时先载入并校验关卡及其包含文件，再对本局持有的 ECL 副本应用补丁。
+紫版源码位于 `common/third_party/thprac` 的 `thprac/src/thprac/thprac_th13.cpp`。原生版配置 CMake 时用 `TH13_HOOK_BINDER` 指向宿主工具 `cpp-hooks`，Web 版通过同名环境变量指定。两者使用 `portable/sources.json` 声明的同一批宿主单元。编译时生成的调用位于输出目录的 `bound` 中。桌面端可用 `-DTH13_THPRAC_SOURCE=OFF` 构建独立版本。
 
-thprac 对局使用关卡练习的结算流程，普通通关、最高分、符卡记录和游玩统计均不计入存档，也不生成普通录像。
+进入关卡时校验练习段所属关卡，再在本局载入的 ECL 文件上应用补丁。重试沿用练习参数。练习录像的附加数据由紫版 thprac 读写，普通录像的关卡数据仍由游戏读取。多人版不启用该插件。
 
 ## 同帧取像（golden 对拍）
 

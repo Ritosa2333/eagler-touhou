@@ -24,7 +24,7 @@ const presentationDiagnostics=process.env.TH11_DIAGNOSTICS==='1'||process.argv.i
 const diagnostic = lab||presentationDiagnostics||process.argv.includes('--diagnostic');
 const thprac = process.env.TH_ENABLE_THPRAC === '1' || process.argv.includes('--thprac');
 if(multiplayer&&lab)throw Error('Presentation Lab uses the ordinary diagnostic driver');
-if (multiplayer && thprac) throw Error('TH11 multiplayer and THPrac are separate runtime variants.');
+if (thprac) throw Error('TH11 multiplayer and THPrac are separate runtime variants.');
 const profile = lab?'presentation-lab':multiplayer?'multiplayer':presentationDiagnostics?'sdl3-diagnostics':'sdl3';
 const variant = multiplayer ? 'multiplayer' : 'normal';
 const out = process.env.TH11_OUTPUT
@@ -51,7 +51,6 @@ const flags = [
   '-fno-exceptions', '-fno-rtti', '-DTH_NATIVE_PLATFORM=1', '-DTH_ENABLE_THCRAP=1',
   '-DTH11_DEVELOPMENT_HARNESS=0', '-DIMGUI_DISABLE_WIN32_FUNCTIONS',
   '-I' + imgui, '-I' + resolve(root, 'cpp'),
-  ...(thprac ? ['-DTH_ENABLE_THPRAC=1'] : []),
   ...(presentationDiagnostics?['-DTH11_PRESENTATION_DIAGNOSTICS=1']:[]),
   ...(lab?['-DTH_PRESENTATION_AUDIT=1']:[]),
   '--use-port=sdl3', '--use-port=sdl3_ttf',
@@ -81,7 +80,6 @@ const exported = [
   '_th11_loop_start', '_th11_loop_stop', '_th11_loop_pause', '_th11_key', '_th11_keys_clear',
   '_th11_always_hitbox', '_th11_touch', '_th11_touch_cancel', '_th11_touch_options', '_th11_touch_controls', '_th11_touch_stick',
 ];
-if (thprac) exported.push('_th11_practice_configure');
 // MP entry points carry EMSCRIPTEN_KEEPALIVE in their owning translation units.
 const linkFlags = multiplayer ? ['-lwebsocket'] : [];
 // The Host deliberately calls named native exports directly. O3's default
@@ -125,7 +123,7 @@ const headerFiles = dir => readdirSync(dir, {withFileTypes: true}).flatMap(entry
     headerFiles(resolve(dir, entry.name))) :
     /\.(h|hpp|inc)$/.test(entry.name) ? [resolve(dir, entry.name)] : []);
 const headers = [...hudInputs,...sharedHeaders,...headerFiles(resolve(root, 'cpp')),...headerFiles(imgui), ...headerFiles(resolve(workspace, 'portable/sdl')),
-  ...headerFiles(resolve(workspace, 'portable/input')),...headerFiles(resolve(netplayRoot,'include/eagler/thprac')), resolve(netplayRoot, 'include/eagler/input/DialogueGesture.hpp'),
+  ...headerFiles(resolve(workspace, 'portable/input')),resolve(netplayRoot, 'include/eagler/input/DialogueGesture.hpp'),
   ...(multiplayer ? headerFiles(resolve(netplayRoot, 'include')) : [resolve(netplayRoot,'include/eagler/text/RuntimeFontRaster.hpp')])].sort();
 const headerHash = sha(headers.map(path => path + sha(readObserved(path))).join('\n'));
 readObserved(fileURLToPath(import.meta.url));

@@ -1,11 +1,8 @@
 // TH12 1.00b portable C++ runtime. See NOTICE.md for rights.
 #include "EnemyCallbacks.hpp"
 #include "GameState.hpp"
-#include "Practice.hpp"
-#include "PracticeTools.hpp"
 
 namespace th12 {
-void finishEnemyUpdate(Enemy& e);
 void synchronizeEnemyHitPresentation(Enemy& e) {
   // Actual4143b0..41457e affects only the live slot0 VM. A missing handle
   // does not advance the four-tick flash timer or issue a hit sound.
@@ -201,7 +198,8 @@ void finishEnemyUpdate(Enemy& e) {
     if (spellState.pendingBomb())
       damage /= 30;
     if (hurtQuery) {
-      if (!(e.flags & 0x10u) && !e.immunityTicks && !practice::tool(practice::EnemyInvulnerable)) {
+      const bool vulnerable = !(e.flags & 0x10u) && !e.immunityTicks;
+      if (vulnerable) {
         enemy_life::hurt(e.life, e.lifeRaw, e.lifeThreshold, e.lifeFlags, damage);
         eventBits |= 8;
       }
@@ -246,14 +244,12 @@ void finishEnemyUpdate(Enemy& e) {
   if (anm_logic::nativeInt(e.ageTime) != e.age) e.ageTime = float(e.age);
   // F5 removes only the normal-rate integer phase-age increment. Keep the
   // floating clock advancing, and retain the original slow-rate path.
-  const bool lockPhaseAge = gameSpeed == 1 && practice::tool(practice::TimeLock);
-  if(practice::enabled())practice::toolSettings().lock_frame_pending=true;
-  if (!lockPhaseAge && anm_logic::nativeInt(e.phaseAgeTime) != e.phaseAge)
+  if (anm_logic::nativeInt(e.phaseAgeTime) != e.phaseAge)
     e.phaseAgeTime = float(e.phaseAge);
   e.ageTime = float(double(e.ageTime) + gameSpeed);
   e.phaseAgeTime = float(double(e.phaseAgeTime) + gameSpeed);
   e.age = anm_logic::nativeInt(e.ageTime);
-  if (!lockPhaseAge) e.phaseAge = anm_logic::nativeInt(e.phaseAgeTime);
+  e.phaseAge = anm_logic::nativeInt(e.phaseAgeTime);
   ++e.animationAge;
 }
 bool enemyOutside(Enemy& e) {

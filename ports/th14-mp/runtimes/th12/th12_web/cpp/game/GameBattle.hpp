@@ -205,7 +205,6 @@ public:
     void (*before_player_update)(const GameBattle&)=nullptr;
 #if PORT_TITLE == 14
     // Observe effective game input only on an actual player update.
-    void (*practice_key_sample)(u32)=nullptr;
 #endif
 
     GameBattle(GameSessionResources&,AnmManager&,GameEconomy&,SpellRecords&,SceneCompositor&,ClearRecords&);
@@ -422,7 +421,6 @@ public:
     bool th14_damage_dialogue()const override{return dialogue&&dialogue->active;}
     bool th14_coop_damage_rules()const override{return coop_seats>1;}
     float th14_effective_knife_slowdown(const EnemyState&)const override;
-    u32 th14_practice_flags()const override{return economy.th14_practice_tools;}
 #endif
     bool th14_reimu_bomb_hit_effect(Vec3 p,float angle)override{
         return animations.create(resources.core.effect,58,8,0,false,false,&p,nullptr,nullptr,false,&angle)!=nullptr;
@@ -546,8 +544,6 @@ public:
     i32 item_th14_power(u32 seat,i32)const override{return pilot_economy(seat).power;}
     Th14ItemCombo& item_th14_combo_state()override{return economy.th14_combo;}
     bool item_th14_combo_settle()override{
-        const i32 count=economy.th14_combo.count;
-        if(count>=20)++economy.th14_practice_collections[std::min(count/10-2,4)];
         return item_rewards.th14_combo_settle(dialogue&&dialogue->active);
     }
     bool item_th14_combo_settle_seat(u32 seat)override;
@@ -601,11 +597,6 @@ public:
     bool bomb_stop_sound(i32 id)override{events.push_back({BattleEventKind::StopSound,id});return true;}
     bool bomb_cancel(Vec3,float,u32,bool)override;
     i32& bomb_count()override{return enemy_environment.shared_integers[1];}
-#if PORT_TITLE == 14
-    // shared_integers[1] is the ECL-visible bomb counter, which stage and boss
-    // scripts reset; the practice panel counts every Bomb of the run.
-    void bomb_used()override{++pilot_economy(coop_actor).th14_practice_bombs;}
-#endif
     bool bomb_background_color(u32 color)override{if(!stage)return false;stage->state.tint=color;return true;}
     bool bomb_refund_power()override{bool changed=false;return item_rewards.add_power(10,changed)&&power_changed();}
     bool bomb_cancel_beam(Vec3,bool)override;

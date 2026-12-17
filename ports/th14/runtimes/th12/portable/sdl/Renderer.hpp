@@ -11,9 +11,6 @@
 #if defined(TH_NATIVE_PLATFORM) && defined(PORT_TITLE) && PORT_TITLE == 14
 #include <memory>
 #endif
-#if defined(PORT_TITLE) && PORT_TITLE == 14 && defined(TH14_ENABLE_THPRAC)
-struct ImDrawData;
-#endif
 
 // Semantic GLES renderer shared by the two games. Matrices and vertices stay
 // in C++; only resource decoding knows the original file format codes.
@@ -36,9 +33,6 @@ public:
     Statistics stats{};State state{};bool defer=false;
     Renderer(int version,Resolve,void*);~Renderer();
     bool initialize();void flush();void discard();bool commit();
-#if defined(PORT_TITLE) && PORT_TITLE == 14 && defined(TH14_ENABLE_THPRAC)
-    void render_imgui(const ::ImDrawData*,u32);
-#endif
 #if defined(__EMSCRIPTEN__) && defined(PORT_TITLE) && PORT_TITLE == 14
     bool browser_draw_backpressured();
 #endif
@@ -89,10 +83,6 @@ private:
     GLuint vertex=0,currentProgram=0,boundTexture=~0u,readFramebuffer=~0u,drawFramebuffer=~0u;
     std::map<std::array<u32,6>,GLuint> layouts;GLuint currentLayout=0;
     GLuint resampleProgram=0,resampleVao=0,weightTexture=0;
-#if defined(PORT_TITLE) && PORT_TITLE == 14 && defined(TH14_ENABLE_THPRAC)
-    GLuint imguiProgram=0,imguiVao=0,imguiVbo=0,imguiEbo=0,imguiFontTexture=0;
-    GLint imguiProjMtx=-1,imguiTexture=-1;
-#endif
     Program generic{};bool warming=true,buildingGeneric=false,parallelStartupCompile=false;Program* program=nullptr;
 #ifdef TH14_ASYNC_GLES_STARTUP
     Program genericDepth{};

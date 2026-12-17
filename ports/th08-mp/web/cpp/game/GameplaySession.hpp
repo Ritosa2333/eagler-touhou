@@ -1,6 +1,5 @@
 #pragma once
 #include "GameGauge.hpp"
-#include "PracticeConfig.hpp"
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 #include "../multiplayer/PlayerResources.hpp"
 #include "../multiplayer/SessionSetup.hpp"
@@ -9,7 +8,6 @@
 namespace th08 {
 // Persistent game data shared by title, stage, results and replay owners.
 struct GameplaySession {
-    PracticeState practice;
     Rng random;GameGlobals numbers;GameConfiguration config,display_config;HighScore history;
     SpellRecord records[spell_count],previous_records[spell_count];ClearRecord clears[13];PracticeRecord practices[12];PlayRecord statistics;
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY

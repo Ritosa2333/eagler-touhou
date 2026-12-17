@@ -12,7 +12,7 @@ bool GameSession::begin_multiplayer(GameResources& data,const MultiplayerOptions
     if(!options.valid())return fail("Invalid TH11 multiplayer options");
     multiplayer_stream_pending=stream!=nullptr;if(stream)multiplayer_stream_entries=*stream;
     multiplayer_active=true;multiplayer_options=options;multiplayer_frame=0;multiplayer_pause_held={};multiplayer_menu_input={};
-    reset_state();title.reset();practice={};interactive=false;next_continues=0;
+    reset_state();title.reset();interactive=false;next_continues=0;
     // A negotiated restart or replay seek can rebuild from a paused session.
     // Native owners bind their clocks during begin(), so restore normal time
     // before constructing the new shared world, without changing ordinary runs.

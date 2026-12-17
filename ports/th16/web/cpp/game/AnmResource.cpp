@@ -4,7 +4,6 @@
 #include <cmath>
 #include <memory>
 
-#define STB_IMAGE_STATIC
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_PNG
 #define STBI_NO_STDIO

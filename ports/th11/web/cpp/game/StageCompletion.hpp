@@ -14,7 +14,6 @@ struct ClearRecords {
 struct StageCompletionMode {
     i32 stage=1,selection=0,control_mode=0,replay_mode=0;
     bool practice=false,replay_practice=false,force_title=false;
-    bool all_clear_bonus=false;
 };
 struct StageCompletionState {
     u32 hud_flags=0;
@@ -44,5 +43,6 @@ private:
     GameEconomy& economy;ClearRecords& records;StageCompletionEffects& effects;const float* rate;
     void request(StageExit exit){state.exit=exit;effects.request_stage_exit(exit);}
     void count_clear();
+    void award_final_bonus();
 };
 }

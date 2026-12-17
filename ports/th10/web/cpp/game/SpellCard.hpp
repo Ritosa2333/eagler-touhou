@@ -48,11 +48,6 @@ struct SpellEnvironment {
     UpdateChainEnvironment* callbacks;
     CallbackToken update_callback,background_callback,foreground_callback;
     u32* notification_animation;
-#ifdef TH_ENABLE_THPRAC
-    // F4 time lock (thprac_th10.cpp:525, PATCH_HK 0x408D93). When true the
-    // spell bonus decay block is skipped while `elapsed` still ticks.
-    virtual bool time_locked() const { return false; }
-#endif
     virtual SpellCard* allocate()=0;
     virtual void release_memory(void* memory)=0;
     virtual const Vec3& boss_position()=0;

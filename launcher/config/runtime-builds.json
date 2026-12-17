@@ -15,7 +15,7 @@
         "build": [
           "portable/build.mjs"
         ],
-        "commonInputs": ["third_party/imgui/imgui.h", "include/eagler/thprac/PracticeNavigation.hpp"]
+        "commonInputs": ["third_party/imgui/imgui.h", "third_party/thprac/thprac/src/thprac/portable/sources.json", "third_party/thprac/thprac/src/thprac/thprac_th16.cpp"]
       },
       "workspaceRepository": "th16",
       "variants": {
@@ -178,7 +178,13 @@
             "thcrap": true,
             "thprac": true
           },
-          "cache": {}
+          "cache": {},
+          "sourceBuild": {
+            "commonInputs": [
+              "third_party/thprac/thprac/src/thprac/portable/sources.json",
+              "third_party/thprac/thprac/src/thprac/thprac_th10.cpp"
+            ]
+          }
         },
         "multiplayer": {
           "workspaceRepository": "th10mp",
@@ -268,7 +274,8 @@
         "build": [
           "portable/build.mjs",
           "--th08"
-        ]
+        ],
+        "commonInputs": ["third_party/imgui/imgui.h", "third_party/thprac/thprac/src/thprac/portable/sources.json", "third_party/thprac/thprac/src/thprac/thprac_th08.cpp"]
       },
       "workspaceRepository": "th08",
       "variants": {
@@ -310,7 +317,9 @@
         "normal": {
           "sourceBuild": {
             "commonInputs": [
-              "include/eagler/text/RuntimeFontRaster.hpp"
+              "include/eagler/text/RuntimeFontRaster.hpp",
+              "third_party/thprac/thprac/src/thprac/portable/sources.json",
+              "third_party/thprac/thprac/src/thprac/thprac_th11.cpp"
             ]
           },
           "features": {
@@ -342,7 +351,7 @@
         "normal": {
           "features": {
             "thcrap": false,
-            "thprac": false
+            "thprac": true
           },
           "cache": {}
         },
@@ -423,9 +432,9 @@
           "scripts/build-eagler.mjs"
         ],
         "commonInputs": [
-          "include/eagler/thprac/PracticeSpeed.hpp",
-          "include/eagler/thprac/PracticeInput.hpp",
-          "include/eagler/thprac/PracticeKeyMonitor.hpp",
+          "third_party/imgui/imgui.h",
+          "third_party/thprac/thprac/src/thprac/portable/sources.json",
+          "third_party/thprac/thprac/src/thprac/thprac_th12.cpp",
           "include/eagler/thprac/PracticeMobilePanels.hpp",
           "include/eagler/thprac/PracticePointer.hpp"
         ]
@@ -513,7 +522,7 @@
       "workspaceRepository": "th17",
       "sourceBuild": {
         "kind": "node",
-        "commonInputs": ["tools/cp932.mjs"],
+        "commonInputs": ["tools/cp932.mjs", "third_party/thprac/thprac/src/thprac/portable/sources.json", "third_party/thprac/thprac/src/thprac/thprac_th17.cpp"],
         "build": [
           "web/scripts/build-sdl-application.mjs",
           "--release"
@@ -719,7 +728,9 @@
           "browser/keyboard-input-bridge.mjs",
           "browser/keyboard-owners.mjs",
           "browser/direct-input-bridge.mjs",
-          "browser/local-replay.mjs"
+          "browser/local-replay.mjs",
+          "third_party/imgui/imgui.cpp",
+          "third_party/thprac/thprac/src/thprac/thprac_th143.cpp"
         ]
       },
       "workspaceRepository": "th143",

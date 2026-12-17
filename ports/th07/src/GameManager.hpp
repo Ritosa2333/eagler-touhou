@@ -107,6 +107,8 @@ struct Rank
 
 struct GameManager
 {
+    void StartStageMusic();
+    bool StageMusicStarted() const;
     GameManager();
 
     void RegenerateGameIntegrityCsum()

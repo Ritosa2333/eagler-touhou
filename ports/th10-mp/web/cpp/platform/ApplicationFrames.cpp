@@ -6,10 +6,6 @@
 #include "../multiplayer/LiveMotionObservation.hpp"
 #include "../multiplayer/CallbackWorkTiming.hpp"
 #endif
-#ifdef TH_ENABLE_THPRAC
-#include "../sdl/ThpracUi.hpp"
-#include "Renderer.hpp"
-#endif
 #include <cstdlib>
 #include <cstring>
 namespace th10::browser {
@@ -109,9 +105,6 @@ void AppLoop::end_scene(void*){owner.engine.device.end_scene();}
 void AppLoop::present(){
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     if(owner.multiplayer_waiting)return;
-#endif
-#ifdef TH_ENABLE_THPRAC
-    if(auto* renderer=touhou::sdl::current())ThpracUi::render(owner,*renderer);
 #endif
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     if(owner.multiplayer_active()&&!owner.multiplayer_finalize_frame())return;

@@ -22,10 +22,9 @@ test('all16 actual stage and126 chapter identifiers retain upstream stage0-based
  let chapters=0;for(let stage=0;stage<16;stage++)for(let chapter=1;chapter<=counts[stage];chapter++){const code=10000+(stage+1)*100+chapter;assert.equal(create({stage,section:code},stage===15?4:1).params.section,code);chapters++;}
  assert.equal(chapters,126);assert.throws(()=>create({stage:0,section:10202}));assert.throws(()=>create({stage:15,section:11611},4));assert.throws(()=>create({stage:15},1));assert.throws(()=>create({stage:0},4));
 });
-test('fixed TH128 Boss groups and EX final phases select actual numeric IDs and locale labels',()=>{
- const choices=method('thprac128SectionChoices');assert.deepEqual(choices(0,2,'en').map(x=>x.value),[1,2,3]);assert.deepEqual(choices(0,3,'zh').map(x=>x.value),[4,5,6,7]);assert.deepEqual(choices(0,5,'ja').map(x=>x.value),[5,7]);assert.equal(choices(0,3,'ja')[0].label,'ボス 通常1');
+test('fixed TH128 Boss groups and EX final phases select actual numeric IDs',()=>{
  const catalog=JSON.parse(fs.readFileSync(new URL('../../docs/thprac128-fixed-section-catalog.json',import.meta.url))).sections;
- assert.equal(api.THPRAC128_SECTIONS.length,156);for(const row of catalog){const s=create({stage:row.stage-1,section:row.id},row.stage===16?4:1);assert.equal(s.params.section,row.id);}
+ assert.equal(catalog.length,156);for(const row of catalog){const s=create({stage:row.stage-1,section:row.id},row.stage===16?4:1);assert.equal(s.params.section,row.id);}
  for(let phase=0;phase<4;phase++)assert.equal(create({stage:15,section:156,phase},4).params.phase,phase);assert.throws(()=>create({section:5,phase:1}));assert.throws(()=>create({stage:15,section:156,phase:4},4));assert.throws(()=>create({stage:0,section:1,dlg:true}));
 });
 test('original mode resets to the original firststage and never creates a practice native payload',()=>{
@@ -68,8 +67,8 @@ test('disabled, unready, busy and in-progress runs gate actual practice launch',
 test('ImGui selection forwards Extra boss phase, dialogue and 64-bit resources', async () => {
   const h = practiceFixture();
   h.menu.open();
-  h.render({[label('TH128_START')]: 3, [label('TH_WARP')]: 5, [label('TH_SPELL')]: 156,
-    [label('TH_PHASE')]: 3, [label('TH_DLG')]: true, [label('TH_SCORE')]: 9999999990});
+  h.render({origin: 3, difficulty: 4,
+    params: {stage: 15, section: 156, phase: 3, dlg: false, score: 9999999990}});
   h.menu.keyDown(key('KeyZ'));
   const session = h.launches[0]?.session;
   assert.equal(session?.difficulty, 4);
@@ -79,13 +78,10 @@ test('ImGui selection forwards Extra boss phase, dialogue and 64-bit resources',
   assert.equal(session.params.score, 9999999990);
 });
 
-test('purple stage-portion controls use a chapter slider and pass the route-specific chapter ID', () => {
+test('native stage-portion controls pass the route-specific chapter ID', () => {
   const h = practiceFixture();
   h.menu.open();
-  const fields = h.render({[label('TH128_PATH')]: 1, [label('TH_STAGE')]: 1, [label('TH_WARP')]: 1, Chapter: 4});
-  assert.deepEqual(fields.get('Chapter').options, {low: 1, high: 7, step: 1, format: 'First Half #1'});
-  assert.equal(fields.has(label('TH_STAGE_PORTION')), false);
-  assert.equal(fields.get(label('TH_SCORE')).options.drag, true);
+  h.render({params: {stage: 3, section: 10404}});
   h.menu.keyDown(key('KeyZ'));
   assert.equal(h.launches[0].session.params.section, 10404);
 });

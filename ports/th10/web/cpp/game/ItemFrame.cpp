@@ -21,6 +21,7 @@ void attract(Item& item,ItemFrameEnvironment& env){
     if(number(item.attraction_speed)<number(12.0f))item.attraction_speed=Scalar::add(item.attraction_speed,.2f);
     if(*env.player_state==4){item.state=1;item.velocity.x=item.velocity.y=0;}
 }
+}
 bool collect(Item& item,ItemFrameEnvironment& env){
     auto& economy=*env.economy;bool full_power=false;
     switch(item.kind){
@@ -44,9 +45,6 @@ bool collect(Item& item,ItemFrameEnvironment& env){
                 color=0xffffffff;rank=1;
             }
         }
-#ifdef TH_ENABLE_THPRAC
-        env.point_collected(color==0xffffff00);
-#endif
         env.popup(item.position,points,color);economy.add_rank(rank);economy.add_score(points);economy.extend_faith_timer(100,env.default_rate);break;
     }
     case 3:{
@@ -66,7 +64,6 @@ bool collect(Item& item,ItemFrameEnvironment& env){
     case 9:env.popup(item.position,100,0xff00ff00);economy.add_item_value(100);economy.extend_faith_timer(60,env.default_rate);break;
     }
     item.state=0;env.play_sound(0x14,item.position.x);return full_power;
-}
 }
 // 0x41afd0: one item within the manager's ordered regular/faith pool traversal.
 ItemUpdate Item::update(ItemFrameEnvironment& env){

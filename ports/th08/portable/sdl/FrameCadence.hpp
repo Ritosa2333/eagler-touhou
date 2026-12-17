@@ -2,6 +2,12 @@
 #include <algorithm>
 #include <cmath>
 namespace touhou::sdl {
+struct VariableCadence {
+ double debt=0,period=1./60.;
+ void reset(){debt=0;}
+ unsigned advance(double seconds){debt=std::min(.1,debt+std::clamp(seconds,0.,.1));const auto ticks=std::min(1024u,unsigned(std::floor((debt+1e-9)/period)));debt=std::max(0.,debt-ticks*period);return ticks;}
+};
+
 // Match the original Touhou scheduler: a display callback may service at most
 // one 60 Hz game tick. If several deadlines elapsed while the host was late,
 // advance past those expired slots instead of replaying them as catch-up ticks.

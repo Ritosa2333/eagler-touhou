@@ -36,7 +36,6 @@ const runtimeNames = [
   'runtime-assets.mjs',
   'context-attributes.mjs',
   'language-pack.mjs',
-  'practice-catalog.mjs',
   ...(multiplayer ? ['multiplayer.mjs'] : []),
 ];
 const hudFiles = multiplayer ? roomHudFiles(resolve(root, '../../common')) : new Map();

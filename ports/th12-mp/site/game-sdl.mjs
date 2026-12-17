@@ -70,8 +70,7 @@ function key(code,down,source='host'){
   const held=[...keys.values()].includes(n);core?._th12_host_key(n,Number(held));
 }
 function clearKeyboard(){const codes=new Set(keys.values());keys.clear();input.clear();for(const code of codes)core?._th12_host_key(code,0);core?._th12_host_clear(0);}
-const pendingPracticePointers=new Map();
-function cancelTouch(){core?._eagler_room_hud_cancel_touch?.();pendingPracticePointers.clear();touch.cancel();core?._th12_host_controls(0,0,0,0);core?._th12_host_clear(1);}
+function cancelTouch(){core?._eagler_room_hud_cancel_touch?.();touch.cancel();core?._th12_host_controls(0,0,0,0);core?._th12_host_clear(1);}
 function stringAt(pointer){return core.UTF8ToString(pointer);}
 
 function beforeFrame(){
@@ -137,12 +136,7 @@ function practicePointer(message){
   if(!core)return false;
   const type=({down:0,move:1,up:2,cancel:3})[message.type]??3,id=message.id??0;
   if(roomHud?.active&&core._eagler_room_hud_touch(type,id,message.x/640,message.y/480))return true;
-  if(type===0)pendingPracticePointers.delete(id);
-  const route=core._th12_host_pointer(type,id,message.x,message.y,Number(message.pointerType==='mouse'));
-  if(route===2&&type===0)pendingPracticePointers.set(id,{...message});
-  if(route===3){const down=pendingPracticePointers.get(id);pendingPracticePointers.delete(id);if(down)touch.pointer(down,state);}
-  if(type>=2)pendingPracticePointers.delete(id);
-  return route===1||route===2;
+  return false;
 }
 function pointer(message){if(!practicePointer(message))touch.pointer(message,state);}
 function hostedPointer(message,normalized){return sdlPointerPosition(message,canvas.getBoundingClientRect(),{width:innerWidth,height:innerHeight},normalized);}
@@ -283,7 +277,7 @@ async function bootstrap(){
     const boundaryStore={list:()=>store.list(),read:path=>store.read(path),sync:()=>store.sync(),write:writeSave,remove:async path=>{await store.remove(path);if(core?.FS.analyzePath(path).exists)core.FS.unlink(path);oldFiles.delete(path);}};
     emit=installManagedShell({store:boundaryStore,running:()=>launched||launching,replayViewer:()=>!!options.replayViewer,configure,resources:installResources,launch,playback,prepareRoom,returnRoom,spectatorPlayback:message=>multiplayer.spectatorCommand(message),validateReplay:async bytes=>{await initializeNative();return multiplayer.inspect(bytes);},
       key:(code,down,message)=>{if(roomHud?.ownsKey(message))return;if(!input.key(message,down,message.inputSource==='physical'?'physical':'virtual',key))key(keyboardCode(message),down);},
-      clearKeyboard,cancelTouch,touch:message=>{touch.controls(message,state);core?._th12_host_mobile(Number(!!message.thpracMobilePanelsEnabled),Number(!!message.thpracMobilePanelsVisible));},pointer:message=>pointer(hostedPointer(message,true)),practicePointer:message=>practicePointer(hostedPointer({...message,pointerType:message.pointerType??'mouse'},false)),sync:syncRuntime},window,{announceReady:false});
+      clearKeyboard,cancelTouch,touch:message=>{touch.controls(message,state);},pointer:message=>pointer(hostedPointer(message,true)),practicePointer:message=>practicePointer(hostedPointer({...message,pointerType:message.pointerType??'mouse'},false)),sync:syncRuntime},window,{announceReady:false});
     await assets.prepare();emit.ready();
   }else{
     notice.textContent='按“开始”进入 SDL3 版本';
@@ -305,6 +299,5 @@ for(const type of ['pointerdown','pointermove','pointerup','pointercancel'])canv
   if(event.pointerType==='mouse')practicePointer(message);else pointer(message);
   event.preventDefault();
 });
-canvas.addEventListener('wheel',event=>{const rect=canvas.getBoundingClientRect();core?._th12_host_wheel((event.clientX-rect.left)*640/rect.width,(event.clientY-rect.top)*480/rect.height,-event.deltaX/100,-event.deltaY/100);event.preventDefault();},{passive:false});
 document.querySelector('#fullscreen').addEventListener('click',()=>canvas.requestFullscreen().catch(fail));
 bootstrap().catch(fail);

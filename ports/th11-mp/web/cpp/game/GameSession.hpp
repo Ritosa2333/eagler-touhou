@@ -78,7 +78,6 @@ public:
     bool always_hitbox=false;
     bool interactive=false;
     GameSessionState state;
-    PracticeState practice;
     std::string error;
 #ifdef TH11_MULTIPLAYER
     u32 replay_stage_seed()const noexcept{return recording_seed;}
@@ -105,7 +104,7 @@ public:
 
     void suppress_title_demo() noexcept { title_idle=0; }
     bool begin(GameResources& source, u32 stage=1, i32 character=0,
-               i32 subtype=0, i32 difficulty=1, bool demo=false, bool replay=false,bool practice=false,const PracticeConfig* parameters=nullptr);
+               i32 subtype=0, i32 difficulty=1, bool demo=false, bool replay=false,bool practice=false);
     bool open_title(GameResources&,bool first=false,TitleScreen screen=TitleScreen::Main);
     bool begin_replay(GameResources&,const u8*,u32,u32 stage=0,bool demo=false);
     // Diagnostic entry point: start one of the archive demos without the title

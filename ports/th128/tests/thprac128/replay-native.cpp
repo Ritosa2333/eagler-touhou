@@ -44,7 +44,7 @@ void feature(const std::string&home){
  th128::record::NativeRunReplay ordinary;bool rejected=false;try{ordinary.begin(3,1,34772,6,0,0,100000,100000,30000,800,0,51200);}catch(...){rejected=true;}check(rejected,"ordinary routefirst guard remains strict");
 }
 #endif
-int main(int argc,char**argv){try{check(argc==3,"owned resources and outputdir");const std::string home=argv[1];setup(home);check(world->thpracChapter().has_value()&&world->frame()==0&&debugRunTainted,"actual practice control readybeforeRED");
+int main(int argc,char**argv){try{check(argc==3,"owned resources and outputdir");const std::string home=argv[1];setup(home);check(THPrac::TH128::selection(*world).has_value()&&world->frame()==0&&debugRunTainted,"actual practice control readybeforeRED");
 #if defined(TH128_THPRAC_REPLAY_ABI)
  feature(home);
 #else

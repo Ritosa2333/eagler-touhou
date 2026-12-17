@@ -169,7 +169,6 @@ public:
     void preserve_presentation_from(RunScene& old);
     std::function<void(const GameInput&)> record_input;
     std::string battle_sht;
-    PracticeTarget practice_target;
     u32 input_held = 0, input_pressed = 0, input_repeated = 0;
     Timer age{0, 0, 0, 0, 0};
     std::string error;

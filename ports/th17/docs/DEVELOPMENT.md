@@ -71,14 +71,13 @@ TH17 普通版 Runtime 使用 `--thprac` 编入练习面板。启动前启用 th
 
 桌面用 Backspace 打开作弊菜单、F12 打开高级设置、Tab 切换状态信息。手机启用 thprac 触控键后，通过触控栏打开可折叠的 ImGui 面板。对话期间可继续拖动或用摇杆移动，轻点推进对话。高级设置提供键位和按键速率监视、反应测试、偶像恶魔阶段记录及咆哮录像修复。增强练习录像也记录 Boss 移动范围、灵体生成、分数上限和全通奖励设置。练习面板采用启动器语言和 Unifont。
 
-分段与阶段规则取自 [thprac purple](https://github.com/rueee/thprac/tree/master_2) 的 TH17 源码，运行时验证 1.00b ECL。更新生成文件时，在仓库根目录运行：
+分段、灵体和阶段规则由子模块的 `thprac/src/thprac/thprac_th17.cpp` 维护。运行时验证 1.00b ECL。按[共享构建说明](../../../common/docs/thprac.md)准备 `cpp-hooks`，在主仓根目录运行以下命令。
 
 ```sh
-node ports/th17/portable/generate-thprac.mjs /path/to/thprac_purple
-node ports/th17/portable/generate-thprac.mjs /path/to/thprac_purple --check
+node ports/th17/web/scripts/build-sdl-application.mjs --release --thprac
 ```
 
-练习录像保留原版 `t17r` 输入和阶段快照格式。Web 练习扩展记录起点、阶段、灵体和作弊键状态，导入时恢复这些设置。Runtime 也识别桌面 thprac 的 `USER/PRAC` 参数。
+练习录像保留原版 `t17r` 输入和阶段快照格式，紫版参数使用 `USER/PRAC` 扩展。读写入口是 `th17_rep_menu_2`、`th17_rep_menu_3` 和 `th17_rep_save`。
 
 ## 协议与存储
 

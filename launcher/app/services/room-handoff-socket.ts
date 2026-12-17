@@ -49,7 +49,7 @@ export function roomHandoffSocket(initial: RoomSocket, address: string, openLobb
     });
     socket.addEventListener('message', event => {
       if (released) return;
-      let row;
+      let row: Record<string, unknown>;
       try {row = JSON.parse(String(event.data));} catch {return;}
       const next = transfer;
       if (socket === next?.candidate) {
@@ -74,7 +74,7 @@ export function roomHandoffSocket(initial: RoomSocket, address: string, openLobb
       if (row?.type === 'room-handoff-ready') {
         if (!next || next.candidate || row.owner !== next.owner || row.serial !== next.serial ||
             typeof row.ticket !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(row.ticket) ||
-            !Number.isFinite(row.expiresAt) || row.expiresAt <= Date.now()) return;
+            typeof row.expiresAt !== 'number' || !Number.isFinite(row.expiresAt) || row.expiresAt <= Date.now()) return;
         try {
           const url = new URL(address);
           const {room, lobby, member} = Object.fromEntries(url.searchParams);

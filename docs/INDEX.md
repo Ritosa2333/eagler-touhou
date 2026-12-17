@@ -1,6 +1,6 @@
 # 文档总表
 
-共 960 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 957 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -167,7 +167,7 @@
 | 作品源码文档 | [ports/th12-mp/portable/sdl/README.md](../ports/th12-mp/portable/sdl/README.md) | TH12 SDL3 / GLES 共用应用 |
 | 作品源码文档 | [ports/th12-mp/src/audio/README.md](../ports/th12-mp/src/audio/README.md) | Streaming OGG music |
 | 作品源码文档 | [ports/th12-mp/src/practice/DAMAGE-SOURCES.md](../ports/th12-mp/src/practice/DAMAGE-SOURCES.md) | ReimuA damage-source compatibility |
-| 作品源码文档 | [ports/th12-mp/src/practice/INTEGRATION.md](../ports/th12-mp/src/practice/INTEGRATION.md) | TH12 Purple THPrac integration |
+| 作品源码文档 | [ports/th12-mp/src/practice/INTEGRATION.md](../ports/th12-mp/src/practice/INTEGRATION.md) | TH12 练习入口 |
 | 作品源码文档 | [ports/th12-mp/third_party/stb_vorbis/README.md](../ports/th12-mp/third_party/stb_vorbis/README.md) | stb_vorbis README |
 | 作品源码文档 | [ports/th12-mp/tools/frame-inspector/README.md](../ports/th12-mp/tools/frame-inspector/README.md) | TH12 原版逐帧检查 |
 | 作品源码文档 | [ports/th12-mp/tools/replay-verifier/README.md](../ports/th12-mp/tools/replay-verifier/README.md) | TH12 Replay verification |
@@ -187,7 +187,7 @@
 | 作品源码文档 | [ports/th12/portable/sdl/README.md](../ports/th12/portable/sdl/README.md) | TH12 SDL3 / GLES 共用应用 |
 | 作品源码文档 | [ports/th12/src/audio/README.md](../ports/th12/src/audio/README.md) | Streaming OGG music |
 | 作品源码文档 | [ports/th12/src/practice/DAMAGE-SOURCES.md](../ports/th12/src/practice/DAMAGE-SOURCES.md) | ReimuA damage-source compatibility |
-| 作品源码文档 | [ports/th12/src/practice/INTEGRATION.md](../ports/th12/src/practice/INTEGRATION.md) | TH12 Purple THPrac integration |
+| 作品源码文档 | [ports/th12/src/practice/INTEGRATION.md](../ports/th12/src/practice/INTEGRATION.md) | TH12 练习入口 |
 | 作品源码文档 | [ports/th12/third_party/stb_vorbis/README.md](../ports/th12/third_party/stb_vorbis/README.md) | stb_vorbis README |
 | 作品源码文档 | [ports/th12/tools/frame-inspector/README.md](../ports/th12/tools/frame-inspector/README.md) | TH12 原版逐帧检查 |
 | 作品源码文档 | [ports/th12/tools/replay-verifier/README.md](../ports/th12/tools/replay-verifier/README.md) | TH12 Replay verification |
@@ -417,9 +417,9 @@
 | 公共库 | [common/browser/README.md](../common/browser/README.md) | 浏览器共享模块 |
 | 公共库 | [common/contracts/README.md](../common/contracts/README.md) | 客户端与服务端契约 |
 | 公共库 | [common/docs/input-replay.md](../common/docs/input-replay.md) | 多人输入 Replay |
-| 公共库 | [common/docs/thprac.md](../common/docs/thprac.md) | 共用 thprac 工具 |
-| 公共库 | [common/fonts/README.md](../common/fonts/README.md) | 共享字体与字形 |
+| 公共库 | [common/docs/thprac.md](../common/docs/thprac.md) | 在运行时接入 thprac |
 | 公共库 | [common/families/pc98/pmd-player/pmd-core/README.md](../common/families/pc98/pmd-player/pmd-core/README.md) | pmd-core |
+| 公共库 | [common/fonts/README.md](../common/fonts/README.md) | 共享字体与字形 |
 | 公共库 | [common/testkit/presentation-lab/CONTRACT.md](../common/testkit/presentation-lab/CONTRACT.md) | Presentation Lab 接入契约 |
 | 公共库 | [common/testkit/presentation-lab/README.md](../common/testkit/presentation-lab/README.md) | Presentation Lab |
 | 公共库 | [common/testkit/replay-verifier/README.md](../common/testkit/replay-verifier/README.md) | Replay Verifier |
@@ -752,10 +752,10 @@
 | 许可证与声明 | [common/LICENSE](../common/LICENSE) | LICENSE |
 | 许可证与声明 | [common/android/sdl3/LICENSE.txt](../common/android/sdl3/LICENSE.txt) | LICENSE |
 | 许可证与声明 | [common/contracts/LICENSE](../common/contracts/LICENSE) | LICENSE |
-| 许可证与声明 | [common/fonts/OFL-Unifont.txt](../common/fonts/OFL-Unifont.txt) | OFL Unifont |
-| 许可证与声明 | [common/include/eagler/thprac/THPRAC-LICENSE.txt](../common/include/eagler/thprac/THPRAC-LICENSE.txt) | MIT License |
 | 许可证与声明 | [common/families/pc98/pmd-player/LICENSE](../common/families/pc98/pmd-player/LICENSE) | LICENSE |
 | 许可证与声明 | [common/families/pc98/pmd-player/NOTICE](../common/families/pc98/pmd-player/NOTICE) | NOTICE |
+| 许可证与声明 | [common/fonts/OFL-Unifont.txt](../common/fonts/OFL-Unifont.txt) | OFL Unifont |
+| 许可证与声明 | [common/include/eagler/thprac/THPRAC-LICENSE.txt](../common/include/eagler/thprac/THPRAC-LICENSE.txt) | MIT License |
 | 许可证与声明 | [common/third_party/curl/COPYING](../common/third_party/curl/COPYING) | COPYING |
 | 许可证与声明 | [common/third_party/imgui/LICENSE.txt](../common/third_party/imgui/LICENSE.txt) | The MIT License (MIT) |
 | 许可证与声明 | [common/third_party/lucide/LICENSE](../common/third_party/lucide/LICENSE) | LICENSE |
@@ -812,7 +812,6 @@
 | 许可证与声明 | [ports/th08-mp/web/assets/native/vendor/SpessaSynth.LICENSE](../ports/th08-mp/web/assets/native/vendor/SpessaSynth.LICENSE) | SpessaSynth |
 | 许可证与声明 | [ports/th08-mp/web/assets/native/vendor/stb-vorbis.LICENSE](../ports/th08-mp/web/assets/native/vendor/stb-vorbis.LICENSE) | stb vorbis |
 | 许可证与声明 | [ports/th08-mp/web/assets/vendor/th10-rebuilt.LICENSE](../ports/th08-mp/web/assets/vendor/th10-rebuilt.LICENSE) | th10 rebuilt |
-| 许可证与声明 | [ports/th08-mp/web/cpp/game/THPRAC-LICENSE.txt](../ports/th08-mp/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
 | 许可证与声明 | [ports/th08-mp/web/cpp/sdl/third_party/miniaudio.LICENSE](../ports/th08-mp/web/cpp/sdl/third_party/miniaudio.LICENSE) | miniaudio |
 | 许可证与声明 | [ports/th08-mp/web/reference/eagler-th07/LICENSE](../ports/th08-mp/web/reference/eagler-th07/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th08-mp/web/tools/Node.LICENSE](../ports/th08-mp/web/tools/Node.LICENSE) | Node |
@@ -820,7 +819,6 @@
 | 许可证与声明 | [ports/th08/web/assets/native/vendor/SpessaSynth.LICENSE](../ports/th08/web/assets/native/vendor/SpessaSynth.LICENSE) | SpessaSynth |
 | 许可证与声明 | [ports/th08/web/assets/native/vendor/stb-vorbis.LICENSE](../ports/th08/web/assets/native/vendor/stb-vorbis.LICENSE) | stb vorbis |
 | 许可证与声明 | [ports/th08/web/assets/vendor/th10-rebuilt.LICENSE](../ports/th08/web/assets/vendor/th10-rebuilt.LICENSE) | th10 rebuilt |
-| 许可证与声明 | [ports/th08/web/cpp/game/THPRAC-LICENSE.txt](../ports/th08/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
 | 许可证与声明 | [ports/th08/web/cpp/sdl/third_party/miniaudio.LICENSE](../ports/th08/web/cpp/sdl/third_party/miniaudio.LICENSE) | miniaudio |
 | 许可证与声明 | [ports/th08/web/reference/eagler-th07/LICENSE](../ports/th08/web/reference/eagler-th07/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th08/web/tools/Node.LICENSE](../ports/th08/web/tools/Node.LICENSE) | Node |
@@ -908,7 +906,6 @@
 | 许可证与声明 | [ports/th15/portable/sdl/third_party/miniaudio.LICENSE](../ports/th15/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
 | 许可证与声明 | [ports/th15/web/cpp/game/THPRAC-LICENSE.txt](../ports/th15/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
 | 许可证与声明 | [ports/th16/portable/sdl/third_party/miniaudio.LICENSE](../ports/th16/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
-| 许可证与声明 | [ports/th16/web/cpp/game/THPRAC-LICENSE.txt](../ports/th16/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
 | 许可证与声明 | [ports/th17-mp/LICENSE-launcher.txt](../ports/th17-mp/LICENSE-launcher.txt) | GNU GENERAL PUBLIC LICENSE |
 | 许可证与声明 | [ports/th17-mp/THIRD-PARTY-NOTICES.txt](../ports/th17-mp/THIRD-PARTY-NOTICES.txt) | Original game and assets: Team Shanghai Alice / ZUN. |
 | 许可证与声明 | [ports/th17-mp/portable/sdl/third_party/miniaudio.LICENSE](../ports/th17-mp/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |

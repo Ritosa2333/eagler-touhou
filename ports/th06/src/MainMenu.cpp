@@ -16,7 +16,6 @@
 #include "ReplayExtension.hpp"
 #include "Stage.hpp"
 #include "ReplayManager.hpp"
-#include "PracticeRuntime.hpp"
 #include "ResultScreen.hpp"
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 #include "multiplayer/GameplaySession.hpp"
@@ -841,107 +840,8 @@ ChainCallbackResult MainMenu::OnUpdate(MainMenu *menu)
         }
         break;
     case STATE_PRACTICE_LVL_SELECT:
-        if (PracticeRuntime::Enabled())
-        {
-            // TH06 increments stateTimer after the SHOT_SELECT transition,
-            // so the first real update of PRACTICE_LVL_SELECT observes 1.
-            // Upstream thprac opens THGuiPrac from the stage-selection entry
-            // hook itself; accepting only timer==0 misses that real entry and
-            // leaves the vanilla stage-selection state with no thprac window.
-            if (menu->stateTimer <= 1)
-                PracticeRuntime::OpenPracticeMenu(g_GameManager.difficulty, g_GameManager.CharacterShotType());
-            switch (PracticeRuntime::PollPracticeMenu())
-            {
-            case PracticeRuntime::MenuResult::Waiting:
-                break;
-            case PracticeRuntime::MenuResult::Accepted:
-                g_GameManager.currentStage = PracticeRuntime::GetConfig().stage;
-                g_GameManager.menuCursorBackup = g_GameManager.currentStage;
-                goto something;
-            case PracticeRuntime::MenuResult::Cancelled:
-                menu->gameState = STATE_SHOT_SELECT;
-                menu->stateTimer = 0;
-                for (i = 0; i < ARRAY_SIZE_SIGNED(menu->vm); i++)
-                    menu->vm[i].pendingInterrupt = 13;
-                menu->vm[81 + g_GameManager.difficulty].pendingInterrupt = 0;
-                vmList = &menu->vm[86];
-                for (i = 0; i < 2; i++, vmList += 2)
-                {
-                    if (i != g_GameManager.character)
-                    {
-                        vmList[0].pendingInterrupt = 0;
-                        vmList[1].pendingInterrupt = 0;
-                    }
-                }
-                vmList = &menu->vm[92];
-                for (i = 0; i < 2; i++, vmList += 2)
-                {
-                    if (i != g_GameManager.character)
-                    {
-                        vmList[0].pendingInterrupt = 0;
-                        vmList[1].pendingInterrupt = 0;
-                    }
-                }
-                menu->cursor = g_GameManager.shotType;
-                g_SoundPlayer.PlaySoundByIdx(SOUND_BACK);
-                break;
-            }
-            // The thprac menu replaces the vanilla stage list completely.
-            // Do not let the original stage cursor consume the same inputs.
-            break;
-        }
-        chosenStage = g_GameManager.clrd[g_GameManager.CharacterShotType()]
-                                  .difficultyClearedWithoutRetries[g_GameManager.difficulty] > 6
-                          ? 6
-                          : g_GameManager.clrd[g_GameManager.CharacterShotType()]
-                                .difficultyClearedWithoutRetries[g_GameManager.difficulty];
-        if (g_GameManager.difficulty == EASY && chosenStage == 6)
-        {
-            chosenStage = 5;
-        }
-        MoveCursor(menu, chosenStage);
-        if (30 > menu->stateTimer)
-        {
-            break;
-        }
-        if (WAS_PRESSED(TH_BUTTON_RETURNMENU))
-        {
-            menu->gameState = STATE_SHOT_SELECT;
-            menu->stateTimer = 0;
-            for (i = 0; i < ARRAY_SIZE_SIGNED(menu->vm); i++)
-            {
-                menu->vm[i].pendingInterrupt = 13;
-            }
-            vmList = &menu->vm[81 + g_GameManager.difficulty];
-            vmList->pendingInterrupt = 0;
-            vmList = &menu->vm[86];
-            for (i = 0; i < 2; i++, vmList += 2)
-            {
-                if (i != g_GameManager.character)
-                {
-                    vmList[0].pendingInterrupt = 0;
-                    vmList[1].pendingInterrupt = 0;
-                }
-            }
-            vmList = &menu->vm[92];
-            for (i = 0; i < 2; i++, vmList += 2)
-            {
-                if (i != g_GameManager.character)
-                {
-                    vmList[0].pendingInterrupt = 0;
-                    vmList[1].pendingInterrupt = 0;
-                }
-            }
-            menu->cursor = g_GameManager.shotType;
-            g_SoundPlayer.PlaySoundByIdx(SOUND_SELECT);
-            break;
-        }
-        else if (WAS_PRESSED(TH_BUTTON_SELECTMENU))
-        {
-            g_GameManager.currentStage = menu->cursor;
-            g_GameManager.menuCursorBackup = menu->cursor;
+        if (menu->SelectPracticeStage())
             goto something;
-        }
         break;
     case STATE_QUIT:
         if (60 <= menu->stateTimer)
@@ -1404,10 +1304,6 @@ i32 MainMenu::ReplayHandling()
     case STATE_REPLAY_LOAD:
         if (this->stateTimer == 60)
         {
-            // th06_rep_menu_1 @ 0x438262 is immediately before the original
-            // LoadReplayMenu(this) call. THGuiRep::State(1) resets live
-            // thPracParam/replay ownership at this exact Replay-menu entry.
-            PracticeRuntime::ReplayMenuReset();
             if (LoadReplayMenu(this))
             {
                 g_GameErrorContext.Log("japanese");
@@ -1531,11 +1427,6 @@ i32 MainMenu::ReplayHandling()
             this->chosenReplay = this->cursor;
             if (WAS_PRESSED(TH_BUTTON_SELECTMENU))
             {
-                // th06_rep_menu_2 @ 0x4385d5 is on the instruction that
-                // transitions gameState to STATE_REPLAY_SELECT. State(2)
-                // inspects this replay into the separate mRepParam candidate
-                // before the stage picker owns the menu.
-                PracticeRuntime::ReplayMenuCheck(this->replayFilePaths[this->chosenReplay]);
                 this->gameState = STATE_REPLAY_SELECT;
                 anmVm = &(this->vm[97]);
                 for (cur = 0; cur < 0x19; cur += 1, anmVm++)
@@ -1633,10 +1524,6 @@ i32 MainMenu::ReplayHandling()
         }
         if (WAS_PRESSED(TH_BUTTON_SELECTMENU) /*&& this->currentReplay[this->cursor].header->stageReplayDataOffsets*/)
         {
-            // th06_rep_menu_3 @ 0x438974 is exactly the original
-            // isInReplay=1 write. State(3) first marks THGuiRep replay
-            // ownership active and conditionally copies mRepParam live.
-            PracticeRuntime::ReplayMenuActivate();
             g_GameManager.isInReplay = 1;
             g_Supervisor.framerateMultiplier = 1.0;
             std::strcpy((char *)g_GameManager.replayFile, this->replayFilePaths[this->chosenReplay]);
@@ -2129,15 +2016,69 @@ u32 MainMenu::OnUpdateOptionsMenu()
     return 0;
 }
 
+bool MainMenu::SelectPracticeStage()
+{
+    i32 chosenStage, i;
+    AnmVm* vmList;
+    chosenStage = g_GameManager.clrd[g_GameManager.CharacterShotType()]
+                              .difficultyClearedWithoutRetries[g_GameManager.difficulty] > 6
+                      ? 6
+                      : g_GameManager.clrd[g_GameManager.CharacterShotType()]
+                            .difficultyClearedWithoutRetries[g_GameManager.difficulty];
+    if (g_GameManager.difficulty == EASY && chosenStage == 6)
+    {
+        chosenStage = 5;
+    }
+    MoveCursor(this, chosenStage);
+    if (30 > this->stateTimer)
+    {
+        return false;
+    }
+    if (WAS_PRESSED(TH_BUTTON_RETURNMENU))
+    {
+        this->gameState = STATE_SHOT_SELECT;
+        this->stateTimer = 0;
+        for (i = 0; i < ARRAY_SIZE_SIGNED(this->vm); i++)
+        {
+            this->vm[i].pendingInterrupt = 13;
+        }
+        vmList = &this->vm[81 + g_GameManager.difficulty];
+        vmList->pendingInterrupt = 0;
+        vmList = &this->vm[86];
+        for (i = 0; i < 2; i++, vmList += 2)
+        {
+            if (i != g_GameManager.character)
+            {
+                vmList[0].pendingInterrupt = 0;
+                vmList[1].pendingInterrupt = 0;
+            }
+        }
+        vmList = &this->vm[92];
+        for (i = 0; i < 2; i++, vmList += 2)
+        {
+            if (i != g_GameManager.character)
+            {
+                vmList[0].pendingInterrupt = 0;
+                vmList[1].pendingInterrupt = 0;
+            }
+        }
+        this->cursor = g_GameManager.shotType;
+        g_SoundPlayer.PlaySoundByIdx(SOUND_SELECT);
+        return false;
+    }
+    else if (WAS_PRESSED(TH_BUTTON_SELECTMENU))
+    {
+        g_GameManager.currentStage = this->cursor;
+        g_GameManager.menuCursorBackup = this->cursor;
+        return true;
+    }
+    return false;
+}
+
 ZunResult MainMenu::ChoosePracticeLevel() const
 {
     if (this->gameState == STATE_PRACTICE_LVL_SELECT)
     {
-        if (PracticeRuntime::Enabled())
-        {
-            PracticeRuntime::DrawPracticeMenu();
-            return ZUN_SUCCESS;
-        }
         ZunVec3 textPos(320.0, 200.0, 0.0);
         u32 color = (this->stateTimer < 30) ? this->stateTimer * 0xFF / 30 : 0xff;
         i32 charShotType = (g_GameManager.character << 1) + g_GameManager.shotType;

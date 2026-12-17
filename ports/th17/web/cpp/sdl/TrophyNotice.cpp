@@ -29,8 +29,8 @@ bool TrophyNotice::start(const TrophyEntry& entry){
         auto* locale=static_cast<char*>(SDL_LoadFile(paths::asset("thcrap/th17/runtime-language.txt").c_str(),&size));
         const bool chinese=locale&&std::string_view(locale,size)=="lang_zh-hans";
         SDL_free(locale);
-        line.bytes=chinese?u8"『"+entry.title+u8"』":"\""+entry.title+"\"";
-        suffix=chinese?u8"已获得成就":"Achievement unlocked";
+        line.bytes=chinese?"『"+entry.title+"』":"\""+entry.title+"\"";
+        suffix=chinese?"已获得成就":"Achievement unlocked";
     }else{
         line.bytes="\x81\x77"+entry.title+"\x81\x78";
     }

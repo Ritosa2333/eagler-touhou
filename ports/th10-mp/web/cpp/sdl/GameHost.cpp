@@ -1,10 +1,7 @@
 #include <eagler/compiler/Intrinsics.hpp>
 #include <eagler/wasm/Export.hpp>
-#include <eagler/thprac/PracticePointer.hpp>
 #include <eagler/input/BrowserGamepad.hpp>
 #include "../platform/Application.hpp"
-#include "ThpracUi.hpp"
-#include "../game/PracticeConfig.hpp"
 #include <SDL3/SDL.h>
 #if defined(TH_NATIVE_PLATFORM) || defined(EAGLER_WEB_ROOM_HUD)
 #include <eagler/overlay/RoomChat.hpp>
@@ -95,9 +92,6 @@ struct Key {
 };
 #include "../../../portable/input/KeyboardMap.inc"
 touhou::input::TouchController gestures;
-#ifdef TH_ENABLE_THPRAC
-eagler::thprac::PracticePointer practice_pointers;
-#endif
 touhou::input::TouchState touch_state(){touhou::input::TouchState s;if(!session||!session->app)return s;u32 raw[8];application_touch_state(session->app,raw);float values[5];std::memcpy(values,raw+3,20);
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     const auto epoch=session->app->touch_input_frontier.Epoch();
@@ -110,28 +104,13 @@ touhou::input::TouchState touch_state(){touhou::input::TouchState s;if(!session|
     s.context=raw[0];s.instance=raw[1];s.ready=raw[2];s.x=values[0];s.y=values[1];s.fast=values[2];s.slow=values[3];s.min_x=-184;s.max_x=184;s.min_y=32;s.max_y=432;return s;}
 World* touch_world(){return session&&session->app?session->app->world:nullptr;}
 void cancel(){if(auto* world=touch_world()){world->motion.touch_cancel(world->state.game.stage);world->motion.target(0,0,0);}gestures.cancel_transient();
-#ifdef TH_ENABLE_THPRAC
-    practice_pointers.reset();
-    ThpracUi::cancel_pointer();
-#endif
 }
 void key(InputSnapshot& s,u32 scan,u32 vk){s.scan_keys[scan]=128;s.virtual_keys[vk]=128;if(vk>=160&&vk<=165)s.virtual_keys[16+(vk-160)/2]=128;}
 void sync_touch_context(const touhou::input::TouchState& state){const int previous=gestures.current_context();if(previous!=state.context&&(previous==1||previous==2)&&state.context!=1&&state.context!=2)if(auto* world=touch_world())world->motion.touch_cancel(world->state.game.stage);}
 void touch(int type,int id,float x,float y){
-    bool begin=false;float begin_x=0,begin_y=0;
-#ifdef TH_ENABLE_THPRAC
-    using Route=eagler::thprac::PracticePointer::TouchRoute;
-    if(type==0&&practice_pointers.route(1,id,false))ThpracUi::cancel_pointer();
-    const auto decision=practice_pointers.route_touch(unsigned(type),id,type==0&&ThpracUi::captures_pointer(x*640.f,y*480.f),type==0&&ThpracUi::passive_pointer(x*640.f,y*480.f),x*640.f,y*480.f);
-    if(decision.route==Route::Pending)return;
-    if(decision.route==Route::Tap){ThpracUi::mouse(1,decision.x,decision.y);ThpracUi::mouse(2,x*640.f,y*480.f);return;}
-    if(decision.route==Route::Ui){ThpracUi::mouse(type==0?1:type==1?0:2,x*640.f,y*480.f);return;}
-    const bool flip=session&&session->state&&session->state->practice.enabled&&session->state->practice.flip_screen_y;
-    begin=decision.route==Route::BeginGame;begin_x=decision.x/640.f;begin_y=flip?1-decision.y/480.f:decision.y/480.f;if(flip)y=1-y;
-#endif
     const auto state=touch_state();sync_touch_context(state);const auto now=SDL_GetTicks();
     const auto forward=[&](int kind,float nx,float ny){if((state.context==1||state.context==2))if(auto* world=touch_world())world->motion.touch_event(world->state.game.stage,kind,id,nx,ny);gestures.pointer(kind,id,nx,ny,now,state,session&&session->input&&session->input->snapshot.virtual_keys[16]);};
-    if(begin)forward(0,begin_x,begin_y);forward(type,x,y);
+    forward(type,x,y);
 }
 }
 extern "C" {
@@ -164,9 +143,6 @@ EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
         if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)SDL_ResetKeyboard();
         eagler::input::Keyboard().Handle(event);
         eagler::input::Gamepads().Handle(event);
-#endif
-#ifdef TH_ENABLE_THPRAC
-        ThpracUi::process_event(event);
 #endif
         if(eagler::input::CancelsPointerInput(event)){cancel();continue;}
         if(event.type==SDL_EVENT_GAMEPAD_ADDED)add_controller(event.gdevice.which);
@@ -233,27 +209,6 @@ EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     }
 #endif
-#ifdef TH_ENABLE_THPRAC
-    ThpracUi::update_input(*app);
-    if(app->state.practice.enabled&&!app->state.practice.replay&&app->world&&app->world->actors.session&&!ThpracUi::captures_game_input()){
-        auto filtered=snapshot;
-        app->state.practice.input.apply(filtered.virtual_keys);
-        // Input filters run after physical and touch input have merged, before
-        // either legacy VK or DirectInput scan-code mapping reads the snapshot.
-        if(filtered.virtual_keys[160]||filtered.virtual_keys[161])filtered.virtual_keys[16]=128;
-        else filtered.virtual_keys[16]=0;
-        for(const int vk:{27,67,88,90,82,160,161})snapshot.virtual_keys[vk]=filtered.virtual_keys[vk];
-        snapshot.virtual_keys[16]=filtered.virtual_keys[16];
-        for(const auto& k:keyboard_map)if(k.vk==27||k.vk==67||k.vk==88||k.vk==90||k.vk==82||k.vk==160||k.vk==161)snapshot.scan_keys[k.scan]=filtered.virtual_keys[k.vk];
-        app->state.practice.input.gui_tick();
-        const auto& input=app->state.practice.input;
-        if(input.disable_xkey||input.disable_zkey||input.disable_shiftkey||input.force_shiftkey||input.enable_fast_retry)app->state.practice.assisted=true;
-    }
-    if(ThpracUi::captures_game_input()){
-        for(const int vk:{16,27,37,38,39,40,88,90,160,161})snapshot.virtual_keys[vk]=0;
-        for(const auto& k:keyboard_map)if(k.vk==27||k.vk==37||k.vk==38||k.vk==39||k.vk==40||k.vk==88||k.vk==90||k.vk==160||k.vk==161)snapshot.scan_keys[k.scan]=0;
-    }
-#endif
 }
 #ifdef __EMSCRIPTEN__
 #define EXPORT(name) EAGLER_WASM_EXPORT(name)
@@ -283,10 +238,6 @@ EXPORT("sdl_game_open") Application* sdl_game_open(u32 chinese,u32 seed){
     const u32 parameters[]{640,480,22,1,0,0,1,0,1,1,80,0,0,0};s.input=input_create();s.state=game_state_create(s.input,chinese);s.device=graphics_create(reinterpret_cast<const GraphicsPresentation*>(parameters),0x40);if(!s.device)return nullptr;
     s.animation=animation_engine_create(s.files,s.device,&s.random,&s.visual,&s.rate);s.fonts=fonts_create(s.device,&s.random,chinese);s.audio=audio_create(s.files);s.effects=effects_create(s.animation,&s.quitting,nullptr);
     s.app=application_create(s.files,s.input,s.state,s.animation,s.fonts,s.audio,s.effects);
-#ifdef TH_ENABLE_THPRAC
-    if(!s.app)return nullptr;
-    if(!ThpracUi::initialize()){session.reset();return nullptr;}
-#endif
     return s.app;
 }
 #ifdef EAGLER_NATIVE_TOUCH
@@ -312,12 +263,9 @@ void set_touch_volume(int music,int effects,bool committed){
 }
 #endif
 EXPORT("sdl_game_close") void sdl_game_close(){sdl_keys_clear();
-#ifdef TH_ENABLE_THPRAC
-    ThpracUi::shutdown();
-#endif
     close_controllers();session.reset();}
 EXPORT("sdl_key") void sdl_key(const char* code,u32 down){for(auto& k:keyboard_map)if(!std::strcmp(code,k.code)){k.hosted=down!=0;return;}}
-EXPORT("sdl_keys_clear") void sdl_keys_clear(){th10_reset_browser_keyboard();SDL_ResetKeyboard();for(auto& k:keyboard_map)k.hosted=false;if(session&&session->app){std::memset(&session->app->input.snapshot,0,sizeof(session->app->input.snapshot));session->app->state.practice.input.reset();}cancel();gestures.reset();}
+EXPORT("sdl_keys_clear") void sdl_keys_clear(){th10_reset_browser_keyboard();SDL_ResetKeyboard();for(auto& k:keyboard_map)k.hosted=false;if(session&&session->app){std::memset(&session->app->input.snapshot,0,sizeof(session->app->input.snapshot));}cancel();gestures.reset();}
 EXPORT("sdl_touch") void sdl_touch(u32 type,i32 id,float x,float y){
 #ifdef EAGLER_WEB_ROOM_HUD
     if(eagler::overlay::HandleBrowserRoomTouch(type,id,x,y))return;
@@ -328,31 +276,7 @@ EXPORT("sdl_touch_cancel") void sdl_touch_cancel(){cancel();
 #ifdef EAGLER_WEB_ROOM_HUD
     eagler::overlay::CancelBrowserRoomTouch();
 #endif
-#ifdef TH_ENABLE_THPRAC
-    ThpracUi::cancel_pointer();
-#endif
 }
-#ifdef TH_ENABLE_THPRAC
-EXPORT("sdl_thprac_mouse") void sdl_thprac_mouse(u32 type,float x,float y){ThpracUi::mouse(int(type),x,y);}
-EXPORT("practice_enable") void practice_enable(Application* app,bool enabled){
-    if(!app||(app->world&&app->world->actors.session))return;auto& p=app->state.practice;p.enabled=enabled;
-    if(!enabled)p.menu=p.accepted=p.active=false;
-}
-EXPORT("practice_status") const i32* practice_status(Application* app){static i32 out[7]{};if(!app)return out;const auto& p=app->state.practice;
-    out[0]=p.menu;out[1]=app->state.game.difficulty;out[2]=app->state.game.character;out[3]=p.active;out[4]=p.replay;out[5]=p.cheats;out[6]=p.assisted;return out;
-}
-EXPORT("practice_configure") bool practice_configure(Application* app,const double* words,u32 count,bool accept){
-    if(!app||!app->state.practice.enabled||(app->world&&app->world->actors.session))return false;auto& p=app->state.practice;PracticeConfig config;
-    if(!config.decode(words,count)||(accept&&!p.menu))return false;p.configured=config;
-    if(accept){p.run=config;p.accepted=true;}return true;
-}
-EXPORT("practice_cancel") void practice_cancel(Application* app){if(!app||!app->state.practice.menu)return;auto& p=app->state.practice;p.menu=p.accepted=false;
-    if(app->title&&app->title->value){app->title->value->menu.select(app->state.game.stage);app->title->value->set_screen(8,&app->engine.speed);}
-}
-EXPORT("practice_cheats") bool practice_cheats(Application* app,u32 mask){
-    if(!app||!(app->world&&app->world->actors.session)||!app->state.practice.enabled||app->state.practice.replay||mask>127)return false;auto& p=app->state.practice;p.cheats=mask;if(mask)p.assisted=true;return true;
-}
-#endif
 EXPORT("sdl_touch_options") void sdl_touch_options(u32 on,u32 free,float speed){gestures.enabled=on;gestures.unlimited=free;gestures.sensitivity=std::clamp(speed,1.f,3.f);if(!on)cancel();}
 EXPORT("sdl_touch_gestures") void sdl_touch_gestures(u32 two,u32 taps){gestures.two_finger=two;gestures.double_tap=taps;}
 EXPORT("sdl_touch_mode") void sdl_touch_mode(u32 mode){if(gestures.set_mode(static_cast<int>(mode))&&session&&session->app&&session->app->world)session->app->world->motion.target(0,0,0);}

@@ -64,6 +64,8 @@ struct SpellcardInfo
 
 struct Enemy
 {
+    void ApplyDamage(i32 amount);
+    bool CanSpawn();
     Enemy();
 
     void CheckBulletPlayerCollision(ZunVec3 *bulletCenter, ZunVec3 *bulletSize);

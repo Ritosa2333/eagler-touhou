@@ -234,12 +234,6 @@ case 'prepare-room':
  }
  return {presented:true};
 case 'resources':for(const r of m.resources||[])await resource(r);return {};
-case 'thprac-mouse':{
- if(!options.thpracEnabled||!['down','move','up'].includes(m.type)||![m.x,m.y].every(Number.isFinite))return {};
- const r=canvas.getBoundingClientRect(),scale=Math.min(r.width/640,r.height/480);
- if(scale>0)core._th17_thprac_mouse(m.type==='down'?1:m.type==='up'?2:0,(m.x-r.left-(r.width-640*scale)/2)/scale,(m.y-r.top-(r.height-480*scale)/2)/scale);
- return {};
-}
 case 'spectator-playback':return spectatorPlayback.command(m);
 case 'playback':
  if(!launched||!roomRuntime||options.replayViewer!==true)throw Error('请先打开多人录像管理器');
@@ -290,7 +284,6 @@ window.addEventListener('message',e=>{const m=e.data;if(e.source!==parent||e.ori
   return;
  }
  queue=queue.then(async()=>{if(await initialized===false)return;try{const result=await command(m);if(typeof m.request==='string')parent.postMessage({protocol,game,epoch,request:m.request,ok:true,...result},location.origin);}catch(e){if(typeof m.request==='string')parent.postMessage({protocol,game,epoch,request:m.request,ok:false,error:String(e),errno:e?.errno},location.origin);else fatal(e);}}).catch(fatal);});
-window.addEventListener('eagler-thprac-menu',e=>emit('thprac-menu',{open:!!e.detail?.open}));
 document.addEventListener('visibilitychange',()=>{if(launched||roomPreview){clearKeyboard();cancelCanvasPointers();core._th17_loop_pause(+document.hidden);if(document.hidden&&launched)try{void save().catch(fatal);}catch(e){fatal(e);}}});
 window.addEventListener('blur',()=>{clearKeyboard();cancelCanvasPointers();});
 // Keyboard events in the child realm do not bubble to the launcher. SDL's

@@ -8,9 +8,6 @@
 #if defined(TH_NATIVE_PLATFORM) && defined(PORT_TITLE) && PORT_TITLE == 14
 #include <eagler/presentation/Argb4444QuadCrop.hpp>
 #endif
-#if defined(PORT_TITLE) && PORT_TITLE == 14 && defined(TH14_ENABLE_THPRAC)
-#include "imgui.h"
-#endif
 #include "Shaders.hpp"
 #include "ResampleShader.hpp"
 #include "AlphaConversion.hpp"
@@ -210,13 +207,6 @@ Renderer::~Renderer(){discard();
 #ifdef TH14_ASYNC_GLES_STARTUP
  if(linkingProgram)glDeleteProgram(linkingProgram);
  if(genericDepth.id)glDeleteProgram(genericDepth.id);
-#endif
-#if defined(PORT_TITLE) && PORT_TITLE == 14 && defined(TH14_ENABLE_THPRAC)
- if(imguiProgram)glDeleteProgram(imguiProgram);
- if(imguiFontTexture)glDeleteTextures(1,&imguiFontTexture);
- if(imguiVao)glDeleteVertexArrays(1,&imguiVao);
- if(imguiVbo)glDeleteBuffers(1,&imguiVbo);
- if(imguiEbo)glDeleteBuffers(1,&imguiEbo);
 #endif
 #ifdef TH14_WEBGPU_BACKEND
  if(webGpu){delete webGpu;if(window)SDL_DestroyWindow(window);if(active==this)active=nullptr;SDL_Quit();return;}
@@ -923,9 +913,6 @@ if(!SDL_GL_SwapWindow(window)){
 // TH14 uses an implicitly presented WebGL canvas, so returning to its RAF
 // host after the blit is enough. Sleeping here can miss the next refresh.
 stats.presentations++;return true;}
-#if defined(PORT_TITLE) && PORT_TITLE == 14 && defined(TH14_ENABLE_THPRAC)
-#include "ImguiRendererTh14.inc"
-#endif
 }
 extern "C" {
 const touhou::sdl::Statistics* sdl_stats(){static touhou::sdl::Statistics zero{};return touhou::sdl::current()?&touhou::sdl::current()->stats:&zero;}

@@ -57,7 +57,6 @@ void ReplayRecording::reset() {
     pending_globals.clear();
     pending_new_game = false;
     error.clear();
-    practice_metadata.clear();
 }
 
 void ReplayRecording::begin_run(const GameGlobals& globals, i32 time32) {
@@ -218,11 +217,7 @@ bool ReplayRecording::encode(std::vector<u8>& out, const char* player_name, i32 
                   name8, score, double(slow_rate));
     append_user_block(user_blocks, 0, info);
     append_user_block(user_blocks, 1, "Comment placeholder");
-    if (!practice_metadata.empty()) {
-        const size_t offset = user_blocks.size();
-        append_user_block(user_blocks, 0, practice_metadata);
-        std::memcpy(user_blocks.data() + offset + 8, "PRAC", 4);
-    }
+
     if (!file.encode(out, user_blocks)) {
         error = file.error.empty() ? "encode failed" : file.error;
         return false;

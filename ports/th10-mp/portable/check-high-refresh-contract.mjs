@@ -26,17 +26,17 @@ const hud=read('web/cpp/platform/Hud.cpp');
 const cadenceRegion=host.slice(host.indexOf('double simulation_delta=delta;'),
  host.indexOf('const bool high=presentation.high_refresh'));
 assert(cadenceRegion,'Cadence source region is missing');
+const withoutHud=cadenceRegion.replace(/#if defined\(EAGLER_WEB_ROOM_HUD\) \|\| defined\(TH_NATIVE_PLATFORM\)\n[\s\S]*?#endif/g,'');
 const mpPattern=/#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY\n([\s\S]*?)#endif/g;
-const mpBlocks=[...cadenceRegion.matchAll(mpPattern)];
+const mpBlocks=[...withoutHud.matchAll(mpPattern)];
 assert(mpBlocks.length>0,'Multiplayer cadence guards are missing');
 for(const match of mpBlocks)assert.doesNotMatch(match[1],/^\s*#(?:if|elif|endif)/m);
-const ordinaryCadence=cadenceRegion.replace(mpPattern,(_,body)=>{
+const ordinaryCadence=withoutHud.replace(mpPattern,(_,body)=>{
  const alternatives=body.split(/^#else\n/m);
  assert(alternatives.length<=2);
  return alternatives[1]||'';
 });
 assert.match(ordinaryCadence,/unsigned offered=cadence\.advance\(simulation_delta\);/);
-assert.match(host,/practice_clock=!application->multiplayer_active\(\);/);
 assert.match(ordinaryCadence,/const bool tick_due=offered!=0;/);
 assert.match(ordinaryCadence,/while\(completed<offered&&!result\)/);
 assert.equal((ordinaryCadence.match(/\bwhile\s*\(/g)||[]).length,1);

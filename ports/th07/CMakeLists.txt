@@ -15,13 +15,12 @@ option(TH_EXTERNAL_ASSETS "Do not bundle assets (on platforms that bundle them) 
 option(TH_WEB_SHARED_FONT "Let the Web host install runtime fonts instead of embedding them" ${EMSCRIPTEN})
 option(TH_WEB_PROFILE_NAMES "Keep optimized Web function names for diagnostic CPU profiles" OFF)
 option(TH_WEB_SPEED_OPT "Use O3 and cross-file LTO for measured Web release builds (no fast-math)" OFF)
-option(TH_ENABLE_THPRAC "Build the archived thprac integration" OFF)
+option(TH_ENABLE_THPRAC "Bind thprac to the game sources" OFF)
 option(TH_ENABLE_THCRAP "Build the archived thcrap localization integration" OFF)
 option(TH_ENABLE_NETPLAY "Build the isolated TH07 rollback-netplay core" OFF)
 option(TH_ENABLE_MULTIPLAYER_GAMEPLAY "Build TH07 multiplayer gameplay without requiring a transport" OFF)
 option(TH_ITEM_COLLECTION_FIXTURES "Build native multiplayer item collection browser fixtures" OFF)
 option(TH_DEV_TOOLS "Enable developer-only tools such as F5 fast-forward" OFF)
-set(THPRAC_IMGUI_ROOT "${EAGLER_COMMON_ROOT}/third_party/imgui" CACHE PATH "Dear ImGui 1.82 source used by the desktop thprac integration")
 set(TH_WEB_MUSIC "BASE" CACHE STRING "Bundled Web music payload: BASE, MIDI, WAV, or OGG")
 set_property(CACHE TH_WEB_MUSIC PROPERTY STRINGS BASE MIDI WAV OGG)
 set(TH07_ASSET_ROOT "${CMAKE_SOURCE_DIR}/assets" CACHE PATH "TH07 original asset directory")
@@ -40,7 +39,6 @@ set(SOURCES
     src/Chain.cpp
     src/Controller.cpp
     src/EclManager.cpp
-    src/RuntimeExtension.cpp
     src/EffectManager.cpp
     src/Ending.cpp
     src/EnemyEclInstr.cpp
@@ -76,22 +74,8 @@ set(SOURCES
 )
 
 if(TH_ENABLE_THPRAC)
-    list(APPEND SOURCES src/PracticeRuntime.cpp)
-    if(NOT EXISTS "${THPRAC_IMGUI_ROOT}/imgui.cpp" OR NOT EXISTS "${THPRAC_IMGUI_ROOT}/imgui.h")
-        message(FATAL_ERROR "TH_ENABLE_THPRAC requires Dear ImGui sources at ${THPRAC_IMGUI_ROOT}")
-    endif()
-    list(APPEND SOURCES
-        src/ThpracImGui.cpp
-        "${THPRAC_IMGUI_ROOT}/imgui.cpp"
-        "${THPRAC_IMGUI_ROOT}/imgui_draw.cpp"
-        "${THPRAC_IMGUI_ROOT}/imgui_freetype.cpp"
-        "${THPRAC_IMGUI_ROOT}/imgui_tables.cpp"
-        "${THPRAC_IMGUI_ROOT}/imgui_widgets.cpp"
-    )
-else()
-    list(APPEND SOURCES src/PracticeRuntimeStub.cpp)
+    list(APPEND SOURCES src/ThpracImGui.cpp)
 endif()
-
 if(TH_ENABLE_THCRAP)
     list(APPEND SOURCES src/Localization.cpp)
 else()
@@ -182,15 +166,6 @@ if(TH_ENABLE_NETPLAY OR TH_ENABLE_MULTIPLAYER_GAMEPLAY)
 endif()
 if(TH_ENABLE_THPRAC)
     target_compile_definitions(${TH_EXEC_NAME} PRIVATE TH_ENABLE_THPRAC)
-    target_compile_definitions(${TH_EXEC_NAME} PRIVATE IMGUI_DISABLE_WIN32_FUNCTIONS)
-    target_include_directories(${TH_EXEC_NAME} PRIVATE "${THPRAC_IMGUI_ROOT}")
-    # Archived imgui_user.h needs intptr_t, including in extension sources.
-    # Supply its standard declaration without modifying archived THPrac code.
-    if(MSVC)
-        target_compile_options(${TH_EXEC_NAME} PRIVATE "/FIcstdint")
-    else()
-        target_compile_options(${TH_EXEC_NAME} PRIVATE "-include" "cstdint")
-    endif()
 endif()
 if(TH_ENABLE_THCRAP)
     target_compile_definitions(${TH_EXEC_NAME} PRIVATE TH_ENABLE_THCRAP)
@@ -203,19 +178,6 @@ if(TH_ENABLE_NETPLAY)
 endif()
 if(TH_DEV_TOOLS)
     target_compile_definitions(${TH_EXEC_NAME} PRIVATE TH_DEV_TOOLS)
-endif()
-
-# Optional, generic out-of-tree runtime extension. Ordinary builds leave this
-# empty and retain no dependency on the extension implementation.
-set(TH_RUNTIME_EXTENSION_CMAKE "${CMAKE_SOURCE_DIR}/portable/AttachReallyportable.cmake" CACHE FILEPATH "Optional runtime extension CMake integration; source-only TH07 adapter by default")
-if(TH_ENABLE_THPRAC AND TH_RUNTIME_EXTENSION_CMAKE)
-    include("${TH_RUNTIME_EXTENSION_CMAKE}")
-    thprac_portable_attach(${TH_EXEC_NAME} th07 "${CMAKE_CURRENT_SOURCE_DIR}/src")
-    if(EMSCRIPTEN)
-        # The adapter's EM_ASM returns a JSON string allocated by this helper.
-        # New SDKs do not infer that JavaScript dependency from EM_ASM text.
-        target_link_options(${TH_EXEC_NAME} PRIVATE "-sDEFAULT_LIBRARY_FUNCS_TO_INCLUDE=['$stringToNewUTF8']")
-    endif()
 endif()
 
 if(TH_EXTERNAL_ASSETS)
@@ -422,4 +384,29 @@ elseif(WIN32 AND NOT EMSCRIPTEN)
     )
 elseif(NOT EMSCRIPTEN AND NOT APPLE)
     target_link_libraries(${TH_EXEC_NAME} PRIVATE OpenGL::GLES3)
+endif()
+
+if(TH_ENABLE_THPRAC)
+    include("${EAGLER_COMMON_ROOT}/third_party/thprac/thprac/src/thprac/portable/thprac.cmake")
+    eagler_practice(${TH_EXEC_NAME} ${TH_EXEC_NAME} th07)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+        # Use the same bound units as the game. The regression entry point
+        # includes the plugin to inspect the original private section switch.
+        get_target_property(practice_sources ${TH_EXEC_NAME} SOURCES)
+        get_target_property(practice_libs ${TH_EXEC_NAME} LINK_LIBRARIES)
+        list(FILTER practice_sources EXCLUDE REGEX "(^|/)(main|thprac_th07)[.]cpp$")
+        add_executable(th07-practice-replay EXCLUDE_FROM_ALL
+            tests/th07-purple-ecl.cpp
+            tests/th07-purple-menu.cpp
+            tests/th07-purple-input.cpp
+            ${practice_sources})
+        target_link_libraries(th07-practice-replay PRIVATE ${practice_libs})
+        target_include_directories(th07-practice-replay PRIVATE
+            $<TARGET_PROPERTY:${TH_EXEC_NAME},INCLUDE_DIRECTORIES>)
+        target_compile_definitions(th07-practice-replay PRIVATE
+            $<TARGET_PROPERTY:${TH_EXEC_NAME},COMPILE_DEFINITIONS>)
+        target_compile_features(th07-practice-replay PRIVATE cxx_std_20)
+        target_compile_options(th07-practice-replay PRIVATE -UNDEBUG -fno-access-control -ffunction-sections -fdata-sections)
+        target_link_options(th07-practice-replay PRIVATE -Wl,--gc-sections)
+    endif()
 endif()

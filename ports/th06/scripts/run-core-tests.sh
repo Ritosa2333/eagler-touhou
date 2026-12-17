@@ -9,7 +9,7 @@ trap 'rm -rf "$OUT"' EXIT
 
 REPLAY_SOURCES=(
   tests/replay-input-test.cpp src/ReplayManager.cpp src/Gui.cpp src/ZunTimer.cpp
-  src/Chain.cpp src/LocalizationStub.cpp src/PracticeRuntimeStub.cpp
+  src/Chain.cpp src/LocalizationStub.cpp
 )
 for replay_variant in ordinary multiplayer; do
   replay_flags=()

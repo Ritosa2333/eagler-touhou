@@ -1,3 +1,4 @@
+import {practiceSources} from '../../../tools/build/thprac.mjs';
 import {sourceObjectPath} from '../../../tools/build/source-object.mjs';
 import {printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../tools/build/runtime-inputs.mjs';
 import {compilerArguments} from '../../../tools/build/compiler-arguments.mjs';
@@ -41,7 +42,8 @@ const common = ['-O3', '-flto=thin', '-g0', '-Wall', '-Wextra', '-fno-strict-ali
   '-DTH_SDL3=1', '-DTH_NATIVE_PLATFORM=1', '--use-port=sdl3', '--use-port=sdl3_ttf',
   '-I' + resolve(root, 'cpp'),
   '-I' + resolve(workspace, '../../common/include')];
-const flags = [...common, '-std=c++17', '-fno-exceptions', '-fno-rtti'];
+const practice = practiceSources({workspace, game, common: env.EAGLER_COMMON_ROOT});
+const flags = [...common, ...practice.flags, '-std=c++20', '-fexceptions', '-fsigned-char'];
 if (captureBuild) flags.push('-DTH13_DRAW_CAPTURE=1');
 
 const sources = [
@@ -49,9 +51,11 @@ const sources = [
   ...readdirSync(resolve(root, 'cpp/platform')).filter(n => n.endsWith('.cpp')).map(n => 'cpp/platform/' + n),
   ...readdirSync(resolve(root, 'cpp/sdl')).filter(n => n.endsWith('.cpp')).map(n => 'cpp/sdl/' + n),
   '../portable/sdl/Renderer.cpp',
+  ...practice.sources,
 ];
 
 const allHeaders = [
+  ...practice.headers,
   ...headerInputs(resolve(root, 'cpp'), resolve(workspace, 'portable/sdl'),
                   resolve(workspace, 'portable/input'),
                   resolve(workspace, '../../common/include/eagler/input')),
@@ -78,12 +82,16 @@ const prefix = JSON.stringify([flags, compilerIdentity,
 
 const objects = resolve(out, 'objects');
 if (!printingRuntimeInputs) mkdirSync(objects, {recursive: true});
-async function compile(source) {
-  const object = sourceObjectPath(objects, workspace, source);
-  const key = createHash('sha256').update(prefix).update(readFileSync(source)).digest('hex');
+const replacements = await practice.bind({out, emcc, env, python, flags, run,
+  originals: sources.map(file => resolve(root, file))});
+async function compile(original) {
+  const source = replacements.get(original) ?? original;
+  const local = original === practice.plugin ? ['-fno-access-control'] : [];
+  const object = sourceObjectPath(objects, workspace, original);
+  const key = createHash('sha256').update(prefix).update(JSON.stringify(local)).update(readFileSync(source)).digest('hex');
   if (existsSync(object) && statSync(object).size > 0 && existsSync(object + '.key') && readFileSync(object + '.key', 'utf8') === key) return object;
   invalidate([object, object + '.key']);
-  await run([...flags, '-c', source, '-o', object]);
+  await run([...flags, ...local, '-c', source, '-o', object]);
   if (!existsSync(object) || statSync(object).size === 0) throw Error('Missing fresh object: ' + object);
   writeFileSync(object + '.key', key);
   return object;

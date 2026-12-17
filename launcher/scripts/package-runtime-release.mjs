@@ -1,3 +1,4 @@
+import {hasPracticeBindings} from '../lib/runtime-build-profiles.mjs';
 import { writeRuntimeGeneration } from "../lib/runtime-generations.mjs";
 import { createHash, randomUUID } from "node:crypto";
 import { cp, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
@@ -135,7 +136,7 @@ for (const game of selectedGames) {
     runtime,
     ...(multiplayerRuntime ? { multiplayerRuntime } : {}),
     features: {
-      thprac: !!product.features.thprac && (directoryFeatures?.thprac === true || compile.includes("THPRAC_PORTABLE_ENABLED=1")),
+      thprac: !!product.features.thprac && (directoryFeatures?.thprac === true || hasPracticeBindings(game, compile)),
       languages: !!product.features.languages && (directoryFeatures?.languages === true || compile.includes("-DTH_ENABLE_THCRAP ")),
       focusHitbox: !!product.features.focusHitbox && (directoryFeatures?.focusHitbox === true || !!normalLayout?.files.some(([path]) => path === "/eagler-hitbox.png")),
     },

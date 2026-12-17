@@ -2,14 +2,12 @@
 #include "GameMath.hpp"
 #include "ReciprocalSqrtTable.hpp"
 #include <array>
-#include "PracticeRsqrtTables.hpp"
 #include <cmath>
 #include <initializer_list>
 
 namespace th08 {
 namespace {
 GraphicsArithmetic arithmetic_path=GraphicsArithmetic::Simd;
-bool practice_rsqrt_enabled=false;char practice_rsqrt_cpu='i';
 float from_bits(u32 bits) { float value; std::memcpy(&value,&bits,4); return value; }
 u32 to_bits(float value) { u32 bits; std::memcpy(&bits,&value,4); return bits; }
 void rotation_sine_cosine(float angle, float& sin, float& cos) {
@@ -178,7 +176,6 @@ bool GraphicsMath::translation_transform_for_test(Matrix4& output,const Vec3& po
 
 void GraphicsMath::arithmetic(GraphicsArithmetic path) { arithmetic_path=path; }
 GraphicsArithmetic GraphicsMath::arithmetic() noexcept { return arithmetic_path; }
-void GraphicsMath::practice_rsqrt(bool enabled,char cpu){practice_rsqrt_enabled=enabled;practice_rsqrt_cpu=cpu;if(enabled)PracticeRsqrtTables::initialize();}
 
 void GraphicsMath::multiply(Matrix4& output, const Matrix4& first, const Matrix4& second) {
     // D3DX's initialized scalar dispatch (0x486fd6) sums even and odd
@@ -209,6 +206,8 @@ void GraphicsMath::rotation(Matrix4& output, u32 axis, float radians) {
     output.m[a][b]=sin; output.m[b][a]=-sin;
 }
 
+float GraphicsMath::inverse_length(float square){return 1.0f/std::sqrt(square);}
+
 void GraphicsMath::normalize(Vec3& output, const Vec3& input) {
     const auto v=input;
     if (arithmetic_path==GraphicsArithmetic::Simd) {
@@ -216,9 +215,7 @@ void GraphicsMath::normalize(Vec3& output, const Vec3& input) {
         if (!(square>=0x1p-46f)) { output={}; return; }
         // RCP/RSQRT estimate seeds vary by processor. Preserve the reference
         // browser runtime's seed and the original single-precision refinement.
-        // Purple 0048D452 / 0048F032 intercept only the SIMD RSQRT seed;
-        // retain retail guards, refinement order and scalar dispatch unchanged.
-        const float seed=practice_rsqrt_enabled?PracticeRsqrtTables::lookup(square,practice_rsqrt_cpu):1.0f/std::sqrt(square);
+        const float seed=inverse_length(square);
         const float product=(square*seed)*seed;
         const float scale=(.5f*seed)*(3.0f-product);
         output={scale*v.x,scale*v.y,scale*v.z};

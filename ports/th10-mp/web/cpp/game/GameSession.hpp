@@ -7,13 +7,9 @@
 #include "EnemyManager.hpp"
 #include "GameProgression.hpp"
 namespace th10 {
-struct PracticeState;
 // Common first four words of the managers participating in the update chain.
 struct GameSystemCallbacks {u32 flags,state;UpdateChainEntry *update,*draw;};
 struct GameSessionEnvironment {
-#ifdef TH_ENABLE_THPRAC
-    const PracticeState* practice=nullptr;
-#endif
     GameEconomy* game;
     ScoreData** scores;
     Replay** replay;

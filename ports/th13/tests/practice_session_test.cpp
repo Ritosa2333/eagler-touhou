@@ -1,5 +1,5 @@
 #include "game/PostGameFlow.hpp"
-#include "game/PracticeSession.hpp"
+#include "PracticeReplay.hpp"
 #include <cstdlib>
 #include <iostream>
 namespace {
@@ -17,49 +17,42 @@ struct Results : th13::PostGamePlatform {
 }
 
 int main() {
-    using th13::PracticeRequest;
-    using th13::resolve_practice;
-    PracticeRequest disabled;
-    disabled.enabled = false;
-    disabled.section = 1;
-    const auto idle = resolve_practice(disabled, 1);
-    if (idle.applied || idle.stage != 1) return 1;
-    int boss = 0;
-    for (int id = 1; id <= th13::practice_section_count; ++id) {
-        if (th13::practice_sections[id].stage == 2 && th13::practice_sections[id].group == 2 &&
-            th13::practice_sections[id].index == 1)
-            boss = id;
-    }
-    if (!boss) return 2;
-    PracticeRequest enabled;
-    enabled.enabled = true;
-    enabled.section = boss;
-    enabled.life = 8;
-    enabled.bomb = 8;
-    enabled.power = 400;
-    const auto warped = resolve_practice(enabled, 1);
-    if (!warped.applied || warped.stage != 2 || warped.section != boss || warped.life != 8) return 3;
-    th13::SessionState session;
-    session.stage = 1;
-    if (!th13::records_practice_stage(session, false)) return 4;
-    const auto active = th13::begin_thprac(enabled, session, 1);
-    if (!active.applied || active.stage != 2 || active.bomb != 8 || active.power != 400 || enabled.enabled ||
-        session.practice_mode != 1 || (session.run_mode_flags & 0x30u) != 0x10u ||
-        th13::records_practice_stage(session, false))
-        return 5;
-
+    using namespace THPrac::TH13;
+    practice_test::Context context;
     th13::SessionState ordinary;
-    if (th13::begin_thprac(enabled, ordinary, 1).applied || !th13::records_practice_stage(ordinary, false)) return 6;
-
-    enabled = {true, boss, 8, 8, 400, 200};
-    th13::SessionState spell;
-    spell.run_mode_flags = 0x20u;
-    if (th13::begin_thprac(enabled, spell, 2).applied || !enabled.enabled || spell.practice_mode != 0 ||
-        spell.run_mode_flags != 0x20u)
-        return 7;
-
     th13::HudPlayerState player;
     th13::HudScoreState score;
+    th13_rep_menu_1();
+    th13_patch_main(ordinary, player, score);
+    if (ordinary.stage != 1 || player.extra_lives != 2 || !th13::records_practice_stage(ordinary, false)) return 1;
+    const auto boss = th_sections_cba[1][1][0];
+    if (boss != TH13_ST2_BOSS1) return 2;
+    th13::SessionState session;
+    session.stage = 2;
+    session.practice_mode = 1;
+    session.run_mode_flags = 0x10u;
+    if (!practice_test::load(2, boss)) return 3;
+    th13_patch_main(session, player, score);
+    if (session.stage != 2 || player.extra_lives != 8 || player.bombs != 8 || player.power != 400 ||
+        session.ending_points != 200 || th13::records_practice_stage(session, false)) return 4;
+    player = {};
+    th13_patch_main(session, player, score);
+    if (player.power != 400) return 5;
+    th13_param_reset();
+    player = {};
+    th13_patch_main(ordinary, player, score);
+    if (player.power != 100 || !th13::records_practice_stage(ordinary, false)) return 6;
+    th13::SessionState spell;
+    spell.run_mode_flags = 0x20u;
+    if (!practice_test::load(2, boss)) return 7;
+    th13_patch_main(spell, player, score);
+    if (player.power != 100 || spell.practice_mode != 0 || spell.run_mode_flags != 0x20u) return 7;
+    for (int invalid : {int(boss), 10999, -1}) {
+        if (!practice_test::load(1, invalid)) return 10;
+        th13_patch_main(session, player, score);
+        if (player.power != 100) return 11;
+    }
+
     session.stage = 6;
     Results practice_results;
     th13::PostGameFlow practice_flow(session, player, score, practice_results);

@@ -49,7 +49,7 @@ int main(int argc,char**argv){try{check(argc==3,"original assets and trace outpu
  check(th128_world_enable_message_front(front.data(),unsigned(front.size()))==1,th128_world_error());
  check(th128_world_enable_stage_transition(front.data(),unsigned(front.size()),saved.nextId,saved.nextProgress,0,0,1,0)==1,th128_world_error());
  check(th128_world_restore_stage_carry(token)==1,th128_world_error());check(th128_world_acknowledge_stage_transition(token)==1,th128_world_error());
- check(world->thpracChapter()&&world->thpracChapter()->stageId==unsigned(saved.nextId)&&debugRunTainted&&!normalRecord&&!normalReplay,"actualnextWorldprivatepracticeidentity");
+ check(THPrac::TH128::selection(*world)&&THPrac::TH128::selection(*world)->stageId==unsigned(saved.nextId)&&debugRunTainted&&!normalRecord&&!normalReplay,"actualnextWorldprivatepracticeidentity");
  check(scoreRaw==saved.scoreRaw&&motivationRaw==saved.motivationRaw&&grazeGlobals.powerRaw==saved.powerRaw&&grazeGlobals.grazeCount==saved.grazeCount&&cumulativeFrozenArea==saved.cumulativeFrozenArea&&playerWindowControl.perfectCharge4b4d70==saved.perfectCharge,"exactrealcarryresourcesretained");
  check(th128_world_records_restore(0,0)==0,"practicecarrycannotbecomeordinaryrecord");
  check(th128_world_prepare_thprac_carry(token)==0,"consumedcarrycannotprepareagain");for(unsigned step=0;step<3;++step){check(th128_world_input(0,0,0)==1,th128_world_error());const auto tick=th128_world_tick();check(tick==1,th128_world_error());++ticks;}

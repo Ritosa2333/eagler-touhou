@@ -63,28 +63,12 @@ bool ApplicationState::begin_transition(u32& animation) {
     return true;
 }
 
-void ApplicationState::set_practice(bool enabled, i32 section, i32 life, i32 bomb, i32 power, i32 trance,
-                                    PracticeTarget target) {
-    practice.enabled = enabled;
-    practice.section = section;
-    practice.life = life;
-    practice.bomb = bomb;
-    practice.power = power;
-    practice.trance = trance;
-    practice.target = target;
-}
-i32 ApplicationState::practice_stage() const {
-    if (practice.enabled) return th13::resolve_practice(practice, selected_stage).stage;
-    return active_practice.applied ? active_practice.stage : 0;
-}
-
 bool ApplicationState::start_game(i32 stage) {
-    active_practice = th13::begin_thprac(practice, progress, stage);
     return queue_run(stage);
 }
 
 bool ApplicationState::queue_run(i32 stage) {
-    selected_stage = active_practice.applied ? active_practice.stage : stage;
+    selected_stage = stage;
     selection_player = HudPlayerState{};
     selection_player.extra_lives = std::max(0, progress.configured_lives - 1);
     if ((progress.run_mode_flags & 0x30u) == 0x20u) {
@@ -101,12 +85,6 @@ bool ApplicationState::queue_run(i32 stage) {
     progress.life_piece_threshold_index = 0;
     progress.point_items = 0;
     trance_reset_fresh_entry(progress);
-    if (active_practice.applied) {
-        if (active_practice.life >= 0) selection_player.extra_lives = active_practice.life;
-        if (active_practice.bomb >= 0) selection_player.bombs = active_practice.bomb;
-        if (active_practice.power >= 0) selection_player.power = active_practice.power;
-        if (active_practice.trance >= 0) progress.ending_points = active_practice.trance;
-    }
     progress.run_mode_flags &= ~kTranceActiveFlag;
     progress.stage_clear_bonus = 0;
     progress.good_endings = 0;
