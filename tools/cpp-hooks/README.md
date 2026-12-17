@@ -70,6 +70,8 @@ Windows 将工具名改为 cpp-hooks.exe。仅对索引中命中的宿主文件�
 
 ## 区间与成员
 
+MODIFY_ARG 要求回调的末参、返回值和目标形参同型。原调用将字符串字面量的数组转换为指针时，生成的回调以首字符地址传参，仍按完整指针类型核对。关闭时保留原表达式。
+
 在 RETURN、MODIFY_RETURN、MODIFY_CONSTANT、MODIFY_VARIABLE、REDIRECT_CALL、MODIFY_ARG、MODIFY_ARGS、BEFORE_CALL 或 AFTER_CALL 的参数末尾加 `MOD_SLICE(A, B)`。A 和 B 是目标函数内各调用一次的函数名。按源码位置筛选 A 调用结束之后至 B 调用开始之前的匹配项，数量约束只统计区间内。成员重定向支持 this、简单对象和指针，要求显式实参且无副作用。
 
 用 `--members` 将类体片段插入生成头，可重复指定。示例 document.inc 如下。

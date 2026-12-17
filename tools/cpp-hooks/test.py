@@ -282,6 +282,47 @@ int double_price(int price) { return price * 2; }
         run(*listing)
         run(*weaving, fail=error)
 
+    # A string literal decays to the callee's pointer type. Check both
+    # invocations, including the unmodified one, and keep type errors fatal.
+    header.write_text("""#pragma once
+namespace store {
+inline bool enabled = false;
+struct Bill {
+    int code = 0;
+    void label(const char* text) { code = code * 10 + (text[0] - '0'); }
+    void receipt();
+};
+}
+""")
+    source.write_text("""#include "checkout.hpp"
+void store::Bill::receipt() {
+    label("1");
+    label("2");
+}
+int main() {
+    store::Bill bill;
+    bill.receipt();
+    if (bill.code != 12) return 1;
+    store::enabled = true;
+    bill.receipt();
+    return bill.code != 1232;
+}
+""")
+    label = """#include "hooks.hpp"
+#include "checkout.hpp"
+namespace shop {
+MOD_HOOK(store::Bill::receipt, MODIFY_ARG, &store::Bill::label, 0, 0, 2)
+const char* first_label(const char* text) { return text[0] == '1' ? "3" : text; }
+}
+"""
+    plugin.write_text(label)
+    run(*listing)
+    run(*weaving)
+    execute("receipt", bound, plugin)
+    plugin.write_text(label.replace("const char* first_label", "const void* first_label"))
+    run(*listing)
+    run(*weaving, fail="argument transform must preserve type")
+
 
 check_checkout()
 check_field_updates()

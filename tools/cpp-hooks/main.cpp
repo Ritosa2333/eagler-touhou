@@ -562,7 +562,14 @@ bool bindCallback(RewritePlan& w, ASTContext& ctx, const FunctionDecl& handler, 
                     !ctx.hasSameType(type,handler.getParamDecl(handler.getNumParams()-1)->getType()))
                     return reject("argument transform must preserve type");
                 auto* original=site->getArg(i)->IgnoreUnlessSpelledInSource();
-                auto transform = cat(call,node(RootID),")");
+                // The capture verifier deliberately strips implicit casts. Spell out
+                // the original literal's array decay without changing its pointee
+                // type or allowing any other conversion through the verifier.
+                auto* decay=dyn_cast<ImplicitCastExpr>(site->getArg(i)->IgnoreParens());
+                const bool literal=decay && decay->getCastKind()==CK_ArrayToPointerDecay &&
+                    isa<clang::StringLiteral>(decay->getSubExpr()->IgnoreParens());
+                auto transform = literal ? cat(call,"&(",node(RootID),")[0])")
+                                         : cat(call,node(RootID),")");
                 if (!gate.empty())
                     transform = cat("(",gate," ? ",transform," : (",node(RootID),"))");
                 w.add(id,makeRule(expr(equalsNode(original)),changeTo(transform)));
