@@ -108,6 +108,38 @@ void CDialogue::FinishScene()
 	m_refreshFrames=1;
 }
 
+// The localized archive may contain fewer glyphs than the catalog's
+// Japanese text. Measure only this box, without moving the VM cursor.
+// Unknown control sequences fall back to the catalog's reveal timing.
+int CDialogue::BoxGlyphCount(const unsigned char* p, const unsigned char* end)
+{
+	int count = 0;
+	while (p < end) {
+		const int c = *p++;
+		if (c == 0x1a) break;
+		if (Separator(c)) continue;
+		if (c != '\\') {
+			if (p == end) return 0;
+			++p; // The second byte can itself be a backslash.
+			++count;
+			continue;
+		}
+		if (p == end) return 0;
+		int op = *p++;
+		if (op >= 'A' && op <= 'Z') op += 'a' - 'A';
+		if (op == '$' || op == '#') break;
+		if (op == 'n') continue;
+		if (op == 'g' && p < end && *p == 'a') {
+			++p;
+			++count;
+		} else if (op != '=' && op != 'k' && op != 'g') {
+			return 0;
+		}
+		for (int n = 0; n < 3 && p < end && *p >= '0' && *p <= '9'; ++n) ++p;
+	}
+	return count;
+}
+
 int CDialogue::StepScript(bool fast)
 {
 	auto& resources=*m_pStage->m_pStageRes;
@@ -125,6 +157,7 @@ int CDialogue::StepScript(bool fast)
 				m_activeChara=c-'0';
 				m_inBox=true;
 				m_words[m_activeChara].clear();
+				m_boxGlyphs = locale::Japanese() ? 0 : BoxGlyphCount(m_pScript, m_scriptEnd);
 				m_boxKey[m_activeChara]=m_scriptKey+std::to_string(m_boxIndex++);
 				m_x=TEXT_X[m_activeChara];
 				m_y=BOX_Y[m_activeChara];
@@ -380,7 +413,11 @@ void CDialogue::DrawText()
 		if (words.empty()) continue;
 		int total=0;
 		if (auto* translated=locale::Line(m_boxKey[side],&total)) {
-			locale::Print(locale::Reveal(translated,int(words.size()),total),TEXT_X[side]+dx,BOX_Y[side]+dy,1,1,1);
+			const bool writing = m_inBox && side == m_activeChara;
+			const int glyphs = m_boxGlyphs > 0 ? m_boxGlyphs : total;
+			const auto line = writing ? locale::Reveal(translated, int(words.size()), glyphs)
+			                          : std::string(translated);
+			locale::Print(line,TEXT_X[side]+dx,BOX_Y[side]+dy,1,1,1);
 			continue;
 		}
 		for (const auto& glyph:words) {

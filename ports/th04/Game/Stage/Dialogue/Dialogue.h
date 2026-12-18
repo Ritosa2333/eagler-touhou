@@ -31,6 +31,8 @@ class CDialogue
 	std::vector<Glyph> m_words[2];
     std::string m_scriptKey,m_boxKey[2];
     int m_boxIndex=0;
+	int m_boxGlyphs=0;
+	static int BoxGlyphCount(const unsigned char* p, const unsigned char* end);
 	std::vector<LayerOp> m_layerOps;
 
 	void LoadScript(bool badEnding);

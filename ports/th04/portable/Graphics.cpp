@@ -241,6 +241,7 @@ bool Initialize(){
  varying vec4 tint;
  void main(){
     gl_Position=transform*position;
+    gl_PointSize=1.;
     vec2 shift=mix(motion.xy,motion.zw,float(phase)/256.);
     // Move sprites and their hit markers as a unit on the game pixel grid.
     if(!terrainLayer && spriteRows==0 && pelletShadow.a==0.) shift=floor(shift+.5);

@@ -158,11 +158,10 @@ bool CBossStageEx::AdvanceDamage()
 void CBossStageEx::ScoreBonus(int units)
 {
 	m_pStage->AddScore(static_cast<unsigned short>(units*1280));
-	const auto* color=m_pStage->m_pStageRes->m_palette+11*3;
 	for (int i=0;i<units;++i) {
 		const int x=std::clamp(int(m_curX)+original::Random()%2048-1024,0,px(384));
 		const int y=int(m_curY)+original::Random()%2048-1024;
-		m_pStage->m_pPopupNumber->AddNumber(float(x),float(y),12800,color[0]/255.f,color[1]/255.f,color[2]/255.f);
+		m_pStage->m_pPopupNumber->AddNumber(float(x),float(y),12800, CPopupNumber::Color::Yellow);
 	}
 	m_bTimeoutPhaseEnd=false;
 }

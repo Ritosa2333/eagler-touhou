@@ -381,6 +381,7 @@ public:
  bool BrowserDialogue() const;
 protected:
 	void DownloadVarFromGlobal();
+	void PrepareNextStage();
 	void UploadVarToGlobal();
 	void InitChara(int seat);
  void ApplyPracticeWarp();

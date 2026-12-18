@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <string>
 #include <unordered_map>
 #include <vector>
 #include "../../gameLib/Graphic/2DImageArray.h"
@@ -115,6 +116,13 @@ private:
 	int m_baseMpnTileCount=0;
 	std::unordered_map<unsigned short,int> m_customMapTiles;
 	std::vector<C2DImage*> m_dialoguePatterns;
+	// A portrait may outlive its CD2 slot after the dialogue's clear command.
+	struct Portrait {
+		std::string bank;
+		int cel;
+		std::array<unsigned char,48> palette;
+	};
+	std::unordered_map<C2DImage*,Portrait> m_portraits;
 	// Preserve the original BFNT indices. 0xff denotes a transparent pixel.
 	struct PatternColors {
 		std::vector<unsigned char> indices;

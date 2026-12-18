@@ -110,6 +110,8 @@ public:
 		int lives=0, bombs=0, power=1, overflow=0;
 		int misses=0;
 		bool halfPower=false;
+		unsigned short lastDirection=0;
+		unsigned char hitCounter=0,tailUsed=0;
 	};
 	CoopStock coopStock[3]{};
 	int m_nCurBomb;
@@ -152,6 +154,9 @@ public:
 	char m_replaySubDir[100];
 public:
 	void Initialize();
+	int m_pendingStage = -1;
+	CReplay::StageCarryState m_pendingCarry;
+	void RestoreReplayStageStart();
 	void OnBeginGame();
 public:
 	CGlobalVariableAndStatistics(void);

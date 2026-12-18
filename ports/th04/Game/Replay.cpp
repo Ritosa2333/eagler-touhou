@@ -58,6 +58,11 @@ bool CReplay::Reset()
 	return true;
 }
 
+bool CReplay::HasStage(int stage) const
+{
+ return stage>=0 && stage<7 && m_stageFlag[stage] && !m_keyState[stage].empty();
+}
+
 bool CReplay::HasRecordedStage() const
 {
 	for (int i=0;i<7;i++)
@@ -204,7 +209,9 @@ bool CReplay::SaveFile(const char *fileName)
    FAIL_CLOSE_RETURN(fwrite(&c.midbossExplodeAngle,1,1,fp)!=1)
    FAIL_CLOSE_RETURN(fwrite(&c.flags,1,1,fp)!=1)
    FAIL_CLOSE_RETURN(fwrite(&c.liveSeed,4,1,fp)!=1)
-   FAIL_CLOSE_RETURN(fwrite(&c.shotHitCounter,4,1,fp)!=1)
+   FAIL_CLOSE_RETURN(fwrite(&c.shotHitCounter,1,1,fp)!=1)
+   FAIL_CLOSE_RETURN(fwrite(&c.movement,1,1,fp)!=1)
+   FAIL_CLOSE_RETURN(fwrite(&c.scoreStep,2,1,fp)!=1)
    FAIL_CLOSE_RETURN(fwrite(&c.sparkRingOffset,4,1,fp)!=1)
    FAIL_CLOSE_RETURN(fwrite(&c.itemMissRankProgress,4,1,fp)!=1)
    FAIL_CLOSE_RETURN(fwrite(&c.extendsGained,4,1,fp)!=1)
@@ -340,11 +347,12 @@ bool CReplay::LoadFile(const char *fileName)
     auto& c=m_stageCarry[stage];
     FAIL_CLOSE_RETURN(fread(&c.valid,1,1,fp)!=1||fread(&c.bulletTemplateAngle,1,1,fp)!=1||
                       fread(&c.midbossExplodeAngle,1,1,fp)!=1||fread(&c.flags,1,1,fp)!=1||
-                      fread(&c.liveSeed,4,1,fp)!=1||fread(&c.shotHitCounter,4,1,fp)!=1||
+                      fread(&c.liveSeed,4,1,fp)!=1||fread(&c.shotHitCounter,1,1,fp)!=1||
+                      fread(&c.movement,1,1,fp)!=1||fread(&c.scoreStep,2,1,fp)!=1||
                       fread(&c.sparkRingOffset,4,1,fp)!=1||fread(&c.itemMissRankProgress,4,1,fp)!=1||
                       fread(&c.extendsGained,4,1,fp)!=1||fread(&c.homingX,4,1,fp)!=1||
                       fread(&c.homingY,4,1,fp)!=1||fread(&c.optionX,4,1,fp)!=1||fread(&c.optionY,4,1,fp)!=1)
-    FAIL_CLOSE_RETURN(c.valid>1||c.flags>7||!std::isfinite(c.homingX)||!std::isfinite(c.homingY)||!std::isfinite(c.optionX)||!std::isfinite(c.optionY))
+    FAIL_CLOSE_RETURN(c.valid>1||!c.ValidCounters()||!std::isfinite(c.homingX)||!std::isfinite(c.homingY)||!std::isfinite(c.optionX)||!std::isfinite(c.optionY))
    }
   }
   else{FAIL_CLOSE_RETURN(true)}

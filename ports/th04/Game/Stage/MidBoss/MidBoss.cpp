@@ -39,10 +39,7 @@ void CMidBoss::AddDefeatScoreAndPopupNumbers(int n1280)
 	{
 		float drawX=std::clamp(m_curX-64.0f*16.0f+(float)(original::Random()%2048),0.0f,384.0f*16.0f);
 		float drawY=m_curY-64.0f*16.0f+(float)(original::Random()%2048);
-		m_pStage->m_pPopupNumber->AddNumber(drawX,drawY,1280*10,
-											m_pStage->m_pStageRes->m_palette[11*3]/255.0f,
-											m_pStage->m_pStageRes->m_palette[11*3+1]/255.0f,
-											m_pStage->m_pStageRes->m_palette[11*3+2]/255.0f);
+		m_pStage->m_pPopupNumber->AddNumber(drawX,drawY,1280*10,CPopupNumber::Color::Yellow);
 	}
 }
 

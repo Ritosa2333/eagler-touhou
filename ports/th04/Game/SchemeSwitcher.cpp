@@ -237,7 +237,10 @@ bool CSchemeSwitcher::SwitchScheme(CScheme** ppOutNextScheme,int *pOutNextScheme
 				(CGame::GVar().m_playDifficulty==0 || CGame::GVar().m_nContinueUsed>0);
 			if (CGame::GVar().m_playStage<5 && !stage5BadEnd)
 			{
-				CGame::GVar().m_playStage++;
+				auto& game = CGame::GVar();
+				++game.m_playStage;
+				if (game.m_bReplayMode && game.m_replay.HasStage(game.m_playStage))
+					game.RestoreReplayStageStart();
 				CStage *pScheme=new CStage;
 				pScheme->Initialize();
 				*ppOutNextScheme=(CScheme*)pScheme;

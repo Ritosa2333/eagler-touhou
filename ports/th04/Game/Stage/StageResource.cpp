@@ -478,10 +478,17 @@ void CStageResource::LoadSpriteBank(const char* name,int first,int end)
 	const auto file=ReadMember(name);
 	const int count=(file.data && file.size>=16) ? int(file.data[10]) : 0;
 	const int loadEnd=first+count;
-	for (int slot=first;slot<loadEnd;slot++)
-		m_spriteArray.SetImage(slot,LoadSprite(name,slot-first,false));
-	for (int slot=loadEnd;slot<end;slot++)
-		m_spriteArray.SetImage(slot,nullptr);
+	for (int slot=first;slot<std::max(loadEnd,end);++slot) {
+		m_portraits.erase(m_spriteArray.LoadedImage(slot));
+		auto* image=slot<loadEnd ? LoadSprite(name,slot-first,false) : nullptr;
+		m_spriteArray.SetImage(slot,image);
+		if (image) {
+			auto& face=m_portraits[image];
+			face.bank=name;
+			face.cel=slot-first;
+			memcpy(face.palette.data(),m_palette,sizeof(m_palette));
+		}
+	}
 }
 
 // TH04 dialog.cpp:41-56,131 and master.lib/bfnt_palette_set.asm. A new
@@ -604,7 +611,10 @@ void CStageResource::ClearStagePatterns()
 
 void CStageResource::ReleaseDialoguePatterns()
 {
-	for (auto* image:m_dialoguePatterns) image->Destroy();
+	for (auto* image:m_dialoguePatterns) {
+		m_portraits.erase(image);
+		image->Destroy();
+	}
 	m_dialoguePatterns.clear();
 }
 
@@ -1282,6 +1292,26 @@ void CStageResource::DrawStageObjectImageRedMask(C2DImage *pImage,float gameCoor
 }
 void CStageResource::DrawDialogueFace(C2DImage* image,int x,int y)
 {
+	// CD2 stores bitplanes, not RGB. A dialogue fade can commit a new DAC
+	// after the bank was loaded (notably Yuuka's clothing in stages 5 and 6).
+	// Re-decode only a visible cel whose displayed palette has changed.
+	const auto it=m_portraits.find(image);
+	const auto* palette=DisplayPalette();
+	if (it!=m_portraits.end() && memcmp(it->second.palette.data(),palette,sizeof(m_palette))) {
+		auto& face=it->second;
+		const auto file=ReadMember(face.bank.c_str());
+		if (!file.data || file.size<16 || Word(file.data+2)!=image->m_width ||
+		    Word(file.data+4)!=image->m_height) return;
+		CCD2CDGFile decoder(file.data,file.size);
+		unsigned char rgb[48];
+		for (int i=0;i<48;++i) rgb[i]=Palette4To8(palette[i]>>4);
+		std::vector<unsigned char> rgba(size_t(image->m_width)*image->m_height*4);
+		if (decoder.ExtractImage(rgba.data(),face.cel,rgb,&image->m_planeBits)) {
+			glBindTexture(GL_TEXTURE_2D,image->GetTexID());
+			glTexSubImage2D(GL_TEXTURE_2D,0,0,0,image->m_width,image->m_height,GL_RGBA,GL_UNSIGNED_BYTE,rgba.data());
+			memcpy(face.palette.data(),palette,sizeof(m_palette));
+		}
+	}
 	image->Draw(float(x),float(y));
 	if (image->m_planeBits.empty()) return;
 	DrawStageObjectImagePlaneOR(image,
@@ -1314,11 +1344,12 @@ void CStageResource::DrawStageObjectImagePlaneOR(C2DImage *pImage,float gameCoor
 #endif
 	m_planeOrPixels.resize(size_t(rw)*size_t(rh)*4);
 	glReadPixels(x0,glY,rw,rh,GL_RGBA,GL_UNSIGNED_BYTE,m_planeOrPixels.data());
+	const auto* palette=DisplayPalette();
 	unsigned char pal[16][3];
 	for (int i=0;i<16;i++) {
-		pal[i][0]=Palette4To8(m_palette[i*3+0]>>4);
-		pal[i][1]=Palette4To8(m_palette[i*3+1]>>4);
-		pal[i][2]=Palette4To8(m_palette[i*3+2]>>4);
+		pal[i][0]=Palette4To8(palette[i*3+0]>>4);
+		pal[i][1]=Palette4To8(palette[i*3+1]>>4);
+		pal[i][2]=Palette4To8(palette[i*3+2]>>4);
 	}
 	for (int py=0;py<rh;py++) {
 		// OpenGL readback & C2DImage data are both bottom-up.

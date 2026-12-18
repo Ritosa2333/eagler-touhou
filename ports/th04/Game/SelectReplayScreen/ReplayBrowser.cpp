@@ -45,8 +45,7 @@ void CSelectReplayScreen::ReadCatalog()
         for (auto& c:entry.name) if (c<' ' || c>'~') c='?';
         entry.style=replay.m_playChara&1 ? "Marisa " : "Reimu ";
         entry.style+=replay.m_playShotType&1 ? "B" : "A";
-        constexpr const char* levels[]={"Easy","Normal","Hard","Lunatic","Extra"};
-        entry.difficulty=levels[replay.m_playDifficulty];
+        entry.difficulty=locale::DifficultyNames[replay.m_playDifficulty];
         const int column=replay.m_bPracticeMode ? 2 : replay.m_playDifficulty==4 ? 1 : 0;
         m_columns[column].entries.push_back(std::move(entry));
     }

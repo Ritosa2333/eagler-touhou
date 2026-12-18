@@ -467,7 +467,6 @@ void CTitleScreen::DrawOptionMenu()
     constexpr const char* languages[] = {"JP", "EN", "CN", "TW"};
     using locale::Text;
     const auto toggle = [](bool enabled) { return Text(enabled ? u8"\u5f00\u542f" : u8"\u5173\u95ed"); };
-    const char* ranks[]={Text(u8"\u7b80\u5355"),Text(u8"\u666e\u901a"),Text(u8"\u56f0\u96be"),Text(u8"\u75af\u72c2")};
     const char* music[]={Text(u8"\u5173\u95ed"),"FM26","FM86",Text(u8"\u5e7a\u4e50\u56e2")};
     const char* effects[]={Text(u8"\u5173\u95ed"),"FM",Text(u8"\u8702\u9e23\u5668")};
     for (int row = 0; row < int(page.rows.size()); ++row) {
@@ -495,7 +494,7 @@ void CTitleScreen::DrawOptionMenu()
         case PageTitle:
             localized(std::string("< ")+Text(page.name)+" >",320);
             break;
-        case Rank: setting(Text(u8"\u96be\u5ea6"),ranks[g.m_initDifficulty]); description=6+g.m_initDifficulty; break;
+        case Rank: setting(Text(u8"\u96be\u5ea6"),locale::DifficultyNames[g.m_initDifficulty]); description=6+g.m_initDifficulty; break;
         case Lives: setting(Text(u8"\u6b8b\u673a"),std::to_string(g.m_nInitLife)); description=10; break;
         case Bombs: setting(Text(u8"\u70b8\u5f39"),std::to_string(g.m_nInitBomb)); description=11; break;
         case BGM:
