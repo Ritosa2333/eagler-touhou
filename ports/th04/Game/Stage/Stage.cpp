@@ -50,16 +50,6 @@
 
 namespace th5w{
 namespace {
-// Native MAIN.EXE BSS state persists across sequential stages in one run.
-// The port creates a new CStage per level, so hand it over on normal stage clears.
-int shotHitCounterNextStage = -1;
-unsigned char carriedShotHitCounter = 0;
-int carriedSparkRingOffset = 0;
-bool carriedHomingExist = true;
-float carriedHomingX = 0.0f, carriedHomingY = 0.0f;
-bool carriedOptionValid = false;
-float carriedOptionX = 0.0f, carriedOptionY = 0.0f;
-bool carriedHiscorePopupShown = false;
 constexpr int kDreamScoreTable[8] = {0, 100, 200, 400, 600, 800, 1000, 1280};
 }
 
@@ -122,11 +112,55 @@ CStage::~CStage(void)
 	SAFE_DELETE(m_pStageRes);
 }
 
+void CStage::PrepareNextStage()
+{
+	auto& game = CGame::GVar();
+	game.m_pendingStage = -1;
+	if (m_quitCode != STAGE_END_CLEAR || game.m_playStage >= 5 || game.m_bPracticeMode ||
+	    original::DemoActive() || original::TraceReplayActive()) return;
+
+	const int next = game.m_playStage + 1;
+	auto& c = game.m_pendingCarry;
+	if (game.m_bReplayMode) {
+		if (game.m_replay.HasStage(next) && !game.m_replay.m_stageCarry[next].valid) {
+			// Pre-TCR4: the counter controls spark creation and randring consumption.
+			c = {};
+			c.shotHitCounter = m_pCharaBullet->m_originalHitCounter;
+			c.SetShotTailUsed(m_pCharaBullet->m_tailUsed);
+			game.m_pendingStage = next;
+		}
+		return;
+	}
+
+	c = {};
+	c.valid = 1;
+	c.liveSeed = original::Demo().seed;
+	c.bulletTemplateAngle = original::Demo().bulletTemplateAngle;
+	c.midbossExplodeAngle = game.m_midbossExplodeAngle;
+	c.shotHitCounter = m_pCharaBullet->m_originalHitCounter;
+	c.sparkRingOffset = m_pSparkEffect ? m_pSparkEffect->m_nativeRingOffset & ~15 : 0;
+	c.itemMissRankProgress = game.m_itemMissRankProgress;
+	c.extendsGained = game.m_extendsGained;
+	c.homingX = m_homingEnemyX;
+	c.homingY = m_homingEnemyY;
+	const bool optionValid = m_pChara && m_pChara->HasValidOptionPos();
+	if (optionValid) {
+		c.optionX = m_pChara->GetOptionX();
+		c.optionY = m_pChara->GetOptionY();
+	}
+	c.flags = (m_bHomingEnemyExist ? 1 : 0) | (optionValid ? 2 : 0) | (m_hiscorePopupShown ? 4 : 0);
+	c.SetShotTailUsed(m_pCharaBullet->m_tailUsed);
+	c.SetLastDirection(m_pChara->m_originalLastDirection);
+	c.scoreStep = static_cast<unsigned short>(m_drawScoreDelta);
+	game.m_pendingStage = next;
+}
+
 void CStage::UploadVarToGlobal()
 {
 	CGame::GVar().m_nCurLife=m_nCurLife;
 	for (int i=0; i<m_playerCount; ++i)
-		CGame::GVar().coopStock[i]={Lives(i),Bombs(i),Player(i)->GetPower(),Overflow(i),m_seats[i].misses,m_seats[i].halfPower};
+		CGame::GVar().coopStock[i]={Lives(i),Bombs(i),Player(i)->GetPower(),Overflow(i),m_seats[i].misses,m_seats[i].halfPower,
+			Player(i)->m_originalLastDirection,m_seats[i].shots->m_originalHitCounter,m_seats[i].shots->m_tailUsed};
 	CGame::GVar().m_nCurBomb=m_nCurBomb;
 	CGame::GVar().m_powerOverflowLevel=m_powerOverflowLevel;
 	CGame::GVar().m_curDream=m_curDream;
@@ -147,41 +181,20 @@ void CStage::DownloadVarFromGlobal()
 	//otherwise, replays may work incorrectly!
 	auto& g = CGame::GVar();
 	const int stage = g.m_playStage;
-	const bool sequentialStage = (shotHitCounterNextStage == stage &&
-		!g.m_bPracticeMode && !g.m_bReplayMode &&
-		!original::DemoActive() && !original::TraceReplayActive());
-	const bool replayCarried = (g.m_bReplayMode && stage >= 0 && stage < 7 && g.m_replay.m_stageCarry[stage].valid != 0);
-	if (sequentialStage) {
-		if (stage >= 0 && stage < 7) {
-			auto& dst = g.m_replay.m_stageCarry[stage];
-			dst = CReplay::StageCarryState();
-			dst.valid = 1;
-			dst.bulletTemplateAngle = original::Demo().bulletTemplateAngle;
-			dst.midbossExplodeAngle = g.m_midbossExplodeAngle;
-			dst.flags = static_cast<unsigned char>((carriedHomingExist ? 1 : 0) |
-				(carriedOptionValid ? 2 : 0) | (carriedHiscorePopupShown ? 4 : 0));
-			dst.liveSeed = original::Demo().seed;
-			dst.shotHitCounter = carriedShotHitCounter;
-			dst.sparkRingOffset = carriedSparkRingOffset & ~15;
-			dst.itemMissRankProgress = g.m_itemMissRankProgress;
-			dst.extendsGained = g.m_extendsGained;
-			dst.homingX = carriedHomingX;
-			dst.homingY = carriedHomingY;
-			dst.optionX = carriedOptionX;
-			dst.optionY = carriedOptionY;
-		}
-		original::RefillStageRngFromLivePrng();
-	} else if (replayCarried) {
-		const auto& c = g.m_replay.m_stageCarry[stage];
-		original::Demo().seed = c.liveSeed;
-		original::Demo().bulletTemplateAngle = c.bulletTemplateAngle;
-		g.m_itemMissRankProgress = c.itemMissRankProgress;
-		g.m_extendsGained = c.extendsGained;
-		g.m_midbossExplodeAngle = c.midbossExplodeAngle;
+	// Live runs and replays use the same snapshot. A legacy replay only
+	// inherits the shot counter, and retains the old per-stage RNG seed.
+	auto& carry = g.m_replay.m_stageCarry[stage];
+	if (!g.m_bReplayMode) {
+		carry = g.m_pendingStage == stage ? g.m_pendingCarry : CReplay::StageCarryState{};
+	}
+	if (carry.valid) {
+		original::Demo().seed = carry.liveSeed;
+		original::Demo().bulletTemplateAngle = carry.bulletTemplateAngle;
+		g.m_itemMissRankProgress = carry.itemMissRankProgress;
+		g.m_extendsGained = carry.extendsGained;
+		g.m_midbossExplodeAngle = carry.midbossExplodeAngle;
 		original::RefillStageRngFromLivePrng();
 	} else {
-		if (!g.m_bReplayMode && stage >= 0 && stage < 7)
-			g.m_replay.m_stageCarry[stage] = CReplay::StageCarryState();
 		original::ResetStageRng(g.m_randomSeed[stage]);
 	}
 	//printf("------------------\n");
@@ -329,12 +342,7 @@ void CStage::Initialize()
 	m_playerCount=(g.m_bReplayMode || original::DemoActive() || original::TraceReplayActive()) ? 1 : localPlayers;
 	m_pStageRes=new CStageResource(this);
 
-	const int curStage = CGame::GVar().m_playStage;
-	const bool carryingOver = (shotHitCounterNextStage == curStage &&
-		!CGame::GVar().m_bPracticeMode && !CGame::GVar().m_bReplayMode &&
-		!original::DemoActive() && !original::TraceReplayActive());
-	const bool replayCarried = (CGame::GVar().m_bReplayMode && curStage >= 0 && curStage < 7 &&
-		CGame::GVar().m_replay.m_stageCarry[curStage].valid != 0);
+	const auto& carry = g.m_replay.m_stageCarry[g.m_playStage];
 	if (m_playerCount>1) {
 		g.DisableReplaySave();
 		m_nCurLife=m_nLifeOnContinue=Challenge()?3:initialSpares+1;
@@ -346,7 +354,7 @@ void CStage::Initialize()
 			Lives(i)=m_nCurLife;
 			Bombs(i)=m_nCurBomb;
 		}
-		if (carryingOver && m_playerCount>1) {
+		if (carry.valid && m_playerCount>1) {
 			const auto& stock=g.coopStock[i];
 			Lives(i)=stock.lives;
 			Bombs(i)=stock.bombs;
@@ -355,42 +363,39 @@ void CStage::Initialize()
 			m_seats[i].misses=stock.misses;
 			Player(i)->m_power=stock.power;
 			Player(i)->SetPower(stock.power);
+			if (i) {
+				Player(i)->m_originalLastDirection=stock.lastDirection;
+				m_seats[i].shots->m_originalHitCounter=stock.hitCounter;
+				m_seats[i].shots->m_tailUsed=stock.tailUsed;
+			}
 			if (!Alive(i)) AwardLife(i);
 		}
 	}
 	m_pChara=Player(0);
 	m_pCharaBullet=m_seats[0].shots;
 	m_bomber=m_pChara;
-	if (carryingOver && carriedOptionValid)
-		m_pChara->SetCarriedOptionPos(carriedOptionX, carriedOptionY);
-	else if (replayCarried && (CGame::GVar().m_replay.m_stageCarry[curStage].flags & 2)) {
-		const auto& c = CGame::GVar().m_replay.m_stageCarry[curStage];
-		m_pChara->SetCarriedOptionPos(c.optionX, c.optionY);
+	if (carry.valid && (carry.flags & 2))
+		m_pChara->SetCarriedOptionPos(carry.optionX, carry.optionY);
+	if (carry.valid) {
+		m_pCharaBullet->m_originalHitCounter = static_cast<unsigned char>(carry.shotHitCounter);
+		m_pCharaBullet->m_tailUsed = carry.ShotTailUsed();
+		// MAIN.EXE keeps word_2598C and _score_delta_frame between stages.
+		m_pChara->m_originalLastDirection = carry.LastDirection();
+		m_drawScoreDelta = carry.scoreStep;
+		m_bHomingEnemyExist = (carry.flags & 1) != 0;
+		m_homingEnemyX = carry.homingX;
+		m_homingEnemyY = carry.homingY;
+		m_hiscorePopupShown = (carry.flags & 4) != 0;
+	} else if (g.m_bReplayMode && g.m_pendingStage == g.m_playStage) {
+		m_pCharaBullet->m_originalHitCounter = static_cast<unsigned char>(g.m_pendingCarry.shotHitCounter);
+		m_pCharaBullet->m_tailUsed = g.m_pendingCarry.ShotTailUsed();
 	}
-	if (carryingOver) {
-		m_pCharaBullet->m_originalHitCounter = carriedShotHitCounter;
-		m_bHomingEnemyExist = carriedHomingExist;
-		m_homingEnemyX = carriedHomingX;
-		m_homingEnemyY = carriedHomingY;
-		m_hiscorePopupShown = carriedHiscorePopupShown;
-	} else if (replayCarried) {
-		const auto& c = CGame::GVar().m_replay.m_stageCarry[curStage];
-		m_pCharaBullet->m_originalHitCounter = c.shotHitCounter;
-		m_bHomingEnemyExist = (c.flags & 1) != 0;
-		m_homingEnemyX = c.homingX;
-		m_homingEnemyY = c.homingY;
-		m_hiscorePopupShown = (c.flags & 4) != 0;
-	}
-	shotHitCounterNextStage = -1;
-	m_pEnemyBullet=new CEnemyBullet(this);
-	if (carryingOver) m_pEnemyBullet->SetTemplateAngle(original::Demo().bulletTemplateAngle);
-	else if (replayCarried) m_pEnemyBullet->SetTemplateAngle(CGame::GVar().m_replay.m_stageCarry[curStage].bulletTemplateAngle);
-	m_pGatherEffect=new CGatherEffect(this);
-	m_pSparkEffect=new CSparkEffect(this);
-	if (carryingOver)
-		m_pSparkEffect->m_nativeRingOffset = carriedSparkRingOffset & ~15;
-	else if (replayCarried)
-		m_pSparkEffect->m_nativeRingOffset = CGame::GVar().m_replay.m_stageCarry[curStage].sparkRingOffset & ~15;
+	g.m_pendingStage = -1;
+	m_pEnemyBullet = new CEnemyBullet(this);
+	if (carry.valid) m_pEnemyBullet->SetTemplateAngle(carry.bulletTemplateAngle);
+	m_pGatherEffect = new CGatherEffect(this);
+	m_pSparkEffect = new CSparkEffect(this);
+	if (carry.valid) m_pSparkEffect->m_nativeRingOffset = carry.sparkRingOffset & ~15;
 	m_pPopupNumber=new CPopupNumber(this);
 	m_pCircle=new CCircle(this);
 
@@ -543,6 +548,15 @@ void CStage::DumpTrace(bool initial) const {
             first ? "" : ",",slot,o.flag,o.age,o.curX,o.curY,o.velX,o.velY,o.imgIdx,o.damage);
    row += extra;
    first = false;
+  }
+  if (m_pCharaBullet->m_tailUsed) {
+    row += "],\"shot_tail\":[";
+    for (int i=0;i<m_pCharaBullet->m_tailUsed;++i) {
+      const auto& o=m_pCharaBullet->m_tail[i];
+      snprintf(extra,sizeof(extra),"%s[%d,%.9g,%.9g,%.9g,%.9g,%d,%d]",
+               i ? "," : "",i,o.curX,o.curY,o.velX,o.velY,o.imgIdx,o.damage);
+      row += extra;
+    }
   }
   row += "],\"items\":[";
   first = true;
@@ -946,7 +960,8 @@ void CStage::UpdateScoreExtend()
 	// ReC98 score_extend_update_and_render checks digits independently.
 	// Internal scores omit the displayed trailing zero.
 	const int millions=(m_drawScore/100000)%10;
-	const int tenMillions=(m_drawScore/1000000)%10;
+	// scoreupd.asm leaves the most significant byte unnormalized at 100M.
+	const int tenMillions=m_drawScore/1000000;
 	bool extend=false;
 	switch (m_extendsGained) {
 	case 0: extend=millions>=3; break;
@@ -1147,23 +1162,7 @@ int CStage::StepFrame(unsigned short liveInput)
 		if (CGame::GVar().m_bReplayMode)
 			if (m_quitCode!=STAGE_END_RESTART && (CGame::GVar().m_bPracticeMode || m_quitCode!=STAGE_END_CLEAR||CGame::GVar().m_playStage>=5))
 				m_quitCode=STAGE_END_REPLAY_END;
-		shotHitCounterNextStage = -1;
-		if (m_quitCode == STAGE_END_CLEAR && CGame::GVar().m_playStage < 5 &&
-			!CGame::GVar().m_bPracticeMode && !CGame::GVar().m_bReplayMode &&
-			!original::DemoActive() && !original::TraceReplayActive()) {
-			carriedShotHitCounter = m_pCharaBullet->m_originalHitCounter;
-			carriedSparkRingOffset = m_pSparkEffect ? m_pSparkEffect->m_nativeRingOffset : 0;
-			carriedHomingExist = m_bHomingEnemyExist;
-			carriedHomingX = m_homingEnemyX;
-			carriedHomingY = m_homingEnemyY;
-			carriedOptionValid = m_pChara && m_pChara->HasValidOptionPos();
-			if (carriedOptionValid) {
-				carriedOptionX = m_pChara->GetOptionX();
-				carriedOptionY = m_pChara->GetOptionY();
-			}
-			carriedHiscorePopupShown = m_hiscorePopupShown;
-			shotHitCounterNextStage = CGame::GVar().m_playStage + 1;
-		}
+		PrepareNextStage();
 		return m_quitCode;
 	}
 
@@ -1485,7 +1484,8 @@ void CStage::AwardLife(int seat)
 void CStage::TeamLife()
 {
 	if (Challenge()) return;
-	for (int i=0; i<m_playerCount; ++i) AwardLife(i);
+	if (m_playerCount==1) m_nCurLife=static_cast<unsigned char>(m_nCurLife+1);
+	else for (int i=0; i<m_playerCount; ++i) AwardLife(i);
 	if (m_playerCount>1) m_pEnemyBullet->SetClearBulletTimeLeft(20);
 	m_pFloatingText->SetTextType(FLOATING_TEXT_EXTEND);
 	m_bPlaySound[7]=true;
@@ -1496,6 +1496,7 @@ void CStage::TeamBomb()
 	if (Challenge()) return;
 	for (int i=0; i<m_playerCount; ++i)
 		if (Alive(i)) ++Bombs(i);
+	if (m_playerCount==1) m_nCurBomb=static_cast<unsigned char>(m_nCurBomb);
 }
 
 bool CStage::CollectPower(int seat,bool large,float x,float y)

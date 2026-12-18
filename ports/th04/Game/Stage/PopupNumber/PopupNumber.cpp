@@ -22,12 +22,11 @@ void CPopupNumber::Initialize()
 	m_yellowCursor=0;
 }
 
-void CPopupNumber::AddNumber(float origX,float origY,int number,float colorR,float colorG,float colorB,bool times2)
+void CPopupNumber::AddNumber(float origX,float origY,int number,Color color,bool times2)
 {
 	// ReC98 th04/main/pointnum/add.asm:8-56: 200 white + 200 yellow ring buffers.
-	const bool isYellow = (colorB < 0.5f);
 	int slot;
-	if (isYellow)
+	if (color==Color::Yellow)
 	{
 		slot = POPUP_NUMBER_WHITE_COUNT + m_yellowCursor;
 		m_yellowCursor = (m_yellowCursor + 1 >= POPUP_NUMBER_YELLOW_COUNT) ? 0 : (m_yellowCursor + 1);
@@ -58,9 +57,6 @@ void CPopupNumber::AddNumber(float origX,float origY,int number,float colorR,flo
 		p.nDigit=POPUP_NUMBER_MAX_DIGIT;
 	}
 	p.times2=times2;
-	p.color[0]=colorR;
-	p.color[1]=colorG;
-	p.color[2]=colorB;
 }
 
 void CPopupNumber::Step()
@@ -99,6 +95,9 @@ void CPopupNumber::Draw()
 	for (int n=0;n<m_visibleCount;n++)
 	{
 		const int i=m_visibleSlots[n];
+		// pointnum/render.asm switches palette index at the first yellow slot.
+		const auto* rgb=m_pStage->m_pStageRes->m_palette+(i<POPUP_NUMBER_WHITE_COUNT ? 15 : 11)*3;
+		const float red=rgb[0]/255.f, green=rgb[1]/255.f, blue=rgb[2]/255.f;
 		// ReC98 th04/main/pointnum/render.asm:43-72: truncate center to integer
 		// pixels and center the nDigit*8px string without +4px rightward bias.
 		web::graphics::Motion number(&m_numbers[i],m_numbers[i].curX,m_numbers[i].curY);
@@ -107,15 +106,15 @@ void CPopupNumber::Draw()
 		for (int j=0;j<m_numbers[i].nDigit;j++)
 			m_pStage->m_pStageRes->DrawStageObjectImageColorScaled(m_pStage->m_pStageRes->m_pImgNumber[m_numbers[i].digits[j]],
 													  baseX+(m_numbers[i].nDigit*4-j*8-4)*16,baseY,
-													  m_numbers[i].color[0], m_numbers[i].color[1], m_numbers[i].color[2]);
+													  red,green,blue);
 		if (m_numbers[i].times2)
 		{
 			m_pStage->m_pStageRes->DrawStageObjectImageColorScaled(m_pStage->m_pStageRes->m_pImgNumber[10],
 													  baseX+(m_numbers[i].nDigit*4+4)*16,baseY,
-													  m_numbers[i].color[0], m_numbers[i].color[1], m_numbers[i].color[2]);
+													  red,green,blue);
 			m_pStage->m_pStageRes->DrawStageObjectImageColorScaled(m_pStage->m_pStageRes->m_pImgNumber[11],
 													  baseX+(m_numbers[i].nDigit*4+12)*16,baseY,
-													  m_numbers[i].color[0], m_numbers[i].color[1], m_numbers[i].color[2]);
+													  red,green,blue);
 		}
 	}
 }

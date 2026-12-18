@@ -29,8 +29,7 @@ bool SetupStageAvailable(int stage){
  return stage>=0&&stage<=6&&(Available()||CGame::GVar().PracticeStageUnlocked(stage));
 }
 const char* DifficultyName(int level){
- static const char* const names[]={Text(u8"\u7b80\u5355"),Text(u8"\u666e\u901a"),Text(u8"\u56f0\u96be"),Text(u8"\u75af\u72c2"),"EXTRA"};
- return names[level];
+ return locale::DifficultyNames[level];
 }
 std::string StageName(int stage){
  if(stage==6)return "EXTRA";

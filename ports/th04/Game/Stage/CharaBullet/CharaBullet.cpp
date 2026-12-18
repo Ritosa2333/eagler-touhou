@@ -1,5 +1,6 @@
 #include "CharaBullet.h"
 #include "../Stage.h"
+#include "../Boss/BossStage6.h"
 #include "../Chara/Chara.h"
 #include "../EnemyBullet/EnemyBullet.h"
 #include "../SparkEffect/SparkEffect.h"
@@ -40,30 +41,79 @@ void CCharaBullet::Initialize()
 	m_pStage->m_homingEnemyX=0;
 	m_pStage->m_homingEnemyY=0;
 	for (auto& shot:m_bullets) shot={};
-	m_nextSlot=m_burstIndex=m_laserTime=m_laserStyle=m_ringCycle=0;
+	BeginVolley();
+	m_burstIndex=m_laserTime=m_laserStyle=m_ringCycle=0;
 	m_laserX=m_laserY=0;
 	m_clipXLow=m_clipYLow=-8*16;
 	m_clipXHigh=(384+8)*16;
 	m_clipYHigh=(368+8)*16;
 }
 
-CHARA_BULLET* CCharaBullet::Allocate(float x,float y,int pattern,int damage)
+CHARA_BULLET* CCharaBullet::AllocateTail()
 {
-	while (m_nextSlot<CHARA_BULLET_N_RECORD) {
-		auto& shot=m_bullets[m_nextSlot++];
-		if (shot.flag!=FREE) continue;
-		shot={};
-		web::graphics::Forget(&shot);
-		shot.flag=ALIVE;
-		shot.imgIdx=static_cast<unsigned char>(pattern);
-		shot.damage=static_cast<unsigned char>(damage);
-		shot.curX=shot.lastX=x;
-		shot.curY=shot.lastY=y;
-		shot.velY=-192;
-		shot.moveAngle=192;
-		return &shot;
+	// ReC98 th04/main/player/shots_add.asm:6-20. The pointer advances on
+	// every probe but only occupied records consume the 68-probe budget.
+	while (m_nextSlot-m_allocated<CHARA_BULLET_N_RECORD &&
+	       m_nextSlot<CHARA_BULLET_N_RECORD+TailSlots) {
+		const int i=m_nextSlot++-CHARA_BULLET_N_RECORD;
+		if (i>=6 && CGame::GVar().m_playStage==5 && m_pStage->m_pBoss) {
+			const auto& bg=*static_cast<CBossStage6*>(m_pStage->m_pBoss);
+			if (bg.m_shapes[(i-6)*3].x&255) continue;
+		} else if (i<m_tailUsed) continue;
+		if (i>=m_tailUsed) m_tailUsed=static_cast<unsigned char>(i+1);
+		if (i>=5) m_backgroundWrites|=1u<<i;
+		return &m_tail[i];
 	}
 	return nullptr;
+}
+
+void CCharaBullet::ApplyBackgroundWrites()
+{
+	const unsigned writes=m_backgroundWrites;
+	m_backgroundWrites=0;
+	if (CGame::GVar().m_playStage!=5 || !m_pStage->m_pBoss) return;
+	auto& bg=*static_cast<CBossStage6*>(m_pStage->m_pBoss);
+	// th04_main.asm:30375-30397. Offset 106 is the state byte. From
+	// offset 108 each shot overlaps three six-byte Yuuka background shapes.
+	// shots_add leaves the previous position and the last byte intact.
+	if (writes&(1u<<5)) bg.m_bgState=m_tail[5].damage;
+	for (int i=6;i<TailSlots;++i) {
+		if (!(writes&(1u<<i))) continue;
+		const auto& shot=m_tail[i];
+		auto* shape=&bg.m_shapes[(i-6)*3];
+		shape[0]={1,int(shot.curX),int(shot.curY)&255,(int(shot.curY)>>8)&255};
+		shape[1].angle=int(shot.velX)&255;
+		shape[1].speed=(int(shot.velX)>>8)&255;
+		shape[2].x=int(shot.velY);
+		shape[2].y=shot.imgIdx;
+		shape[2].angle=shot.damage;
+	}
+}
+
+CHARA_BULLET* CCharaBullet::Allocate(float x,float y,int pattern,int damage)
+{
+	CHARA_BULLET* shot=nullptr;
+	while (m_nextSlot<CHARA_BULLET_N_RECORD) {
+		auto& candidate=m_bullets[m_nextSlot++];
+		if (candidate.flag!=FREE) continue;
+		shot=&candidate;
+		web::graphics::Forget(shot);
+		break;
+	}
+	if (!shot) {
+		shot=AllocateTail();
+		if (!shot) return nullptr;
+	}
+	++m_allocated;
+	*shot={};
+	shot->flag=ALIVE;
+	shot->imgIdx=static_cast<unsigned char>(pattern);
+	shot->damage=static_cast<unsigned char>(damage);
+	shot->curX=shot->lastX=x;
+	shot->curY=shot->lastY=y;
+	shot->velY=-192;
+	shot->moveAngle=192;
+	return shot;
 }
 
 void CCharaBullet::SetAngle(CHARA_BULLET& shot,int angle,int speed)
@@ -76,7 +126,7 @@ void CCharaBullet::SetAngle(CHARA_BULLET& shot,int angle,int speed)
 void CCharaBullet::AddBullet(float x,float y,unsigned char pattern,unsigned char type,
 	float vx,float vy,float angle,unsigned char damage)
 {
-	m_nextSlot=0;
+	BeginVolley();
 	if (auto* shot=Allocate(x,y,pattern,damage)) {
 		shot->bulletType=type;
 		if (angle==ADD_CHARA_BULLET_IGNORE_MOVEANGLE) { shot->velX=vx; shot->velY=vy; }
@@ -89,7 +139,7 @@ bool CCharaBullet::UsesOriginalShots() const { return true; }
 void CCharaBullet::ShootOriginal(int character,int level,int timer,float x,float y)
 {
 	if (timer!=18 && timer!=12 && timer!=6) return;
-	m_nextSlot=0;
+	BeginVolley();
 	level=std::clamp(level,0,9);
 	const bool typeB=m_owner->Style()&1;
 	if (level<2) {
@@ -97,6 +147,7 @@ void CCharaBullet::ShootOriginal(int character,int level,int timer,float x,float
 		if (shot && level==1) SetAngle(*shot,-0x44+(original::Random()&7));
 	} else if (character==1) FireMarisa(level,typeB,x,y);
 	else FireReimu(level,typeB,timer,x,y);
+	if (m_backgroundWrites) ApplyBackgroundWrites();
 }
 
 void CCharaBullet::FireReimu(int level,bool typeB,int timer,float x,float y)
@@ -180,7 +231,7 @@ void CCharaBullet::FireMarisa(int level,bool typeB,float x,float y)
 	if (!typeB) {
 		const auto& spec=LASERS[level-2];
 		ShotLaserUpdate(spec.time,spec.style,x,y);
-		m_nextSlot=0;
+		BeginVolley();
 	} else {
 		const int damage=level<=4?6:level==9?4:5;
 		const auto missile=[&](int offset) {

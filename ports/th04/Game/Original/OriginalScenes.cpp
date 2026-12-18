@@ -91,11 +91,7 @@ void COriginalEnd::DrawVerdict(){
  for(int i=1;i<12;++i)Text(VerdictLabels[i],16,tops[i],15);
  const int rank=m_stats.stage==6?4:std::clamp(m_stats.difficulty,0,3);
  const auto* rgb=m_palette+14*3;
- if(locale::LanguageIndex(locale::GameLanguage())>=2){
-  const char* levels[]={u8"\u7b80\u5355",u8"\u666e\u901a",u8"\u56f0\u96be",u8"\u75af\u72c2",u8"\u989d\u5916"};
-  const auto* name=locale::Text(levels[rank]);
-  locale::Print(name,288-locale::Pixels(name),112,rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f,2);
- }else CTh5ExtFont::DrawExtString(VerdictDifficulties[rank],7,176,72+40,rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f);
+ CTh5ExtFont::DrawExtString(VerdictDifficulties[rank],7,176,72+40,rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f);
  // sub_B81D uses exactly eight cells (and suppresses even the units zero).
  // Its top BCD digit is binary on overflow, just like the resident score.
  unsigned char score[8];unsigned points=(std::max)(0,m_stats.finalScore);

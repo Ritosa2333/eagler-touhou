@@ -226,7 +226,7 @@ void CChara::CaughtItem(float itemX,float itemY,unsigned char itemType)
 									150,200,250,300,350,400,450,500,550,600,
 									650,700,750,800,850,900,950,1000,1050,1100,
 									1200,1250,1280};
-	int popupNumberColor=0;
+	auto color=CPopupNumber::Color::White;
 	int score;
 	switch(itemType)
 	{
@@ -241,7 +241,7 @@ void CChara::CaughtItem(float itemX,float itemY,unsigned char itemType)
 			if (m_pStage->Overflow(m_seat)>=42)
 			{
 				m_pStage->Overflow(m_seat)=42;
-				popupNumberColor=1;
+				color=CPopupNumber::Color::Yellow;
 			}
 			score=powerOverflowBonus[m_pStage->Overflow(m_seat)];
 			if (pulling) itemRank++;
@@ -249,7 +249,7 @@ void CChara::CaughtItem(float itemX,float itemY,unsigned char itemType)
 		break;
 	case ITEM_POINT:
 		{
-			popupNumberColor=highLine;
+			if (highLine) color=CPopupNumber::Color::Yellow;
 			itemRank+=(highLine?4:2)*(pulling?2:1);
 			score=(highLine?5120:3300-int(itemY)/2)+m_pStage->GetDreamScore();
 			m_pStage->m_totalNPointItem++;
@@ -273,7 +273,7 @@ void CChara::CaughtItem(float itemX,float itemY,unsigned char itemType)
 			if (m_pStage->Overflow(m_seat)>=42)
 			{
 				m_pStage->Overflow(m_seat)=42;
-				popupNumberColor=1;
+				color=CPopupNumber::Color::Yellow;
 				score=2560;
 			}
 			else
@@ -303,12 +303,8 @@ void CChara::CaughtItem(float itemX,float itemY,unsigned char itemType)
 	const int popupScore=score;
 	if (pulling) score*=2;
 	m_pStage->AddScore(score);
-	float color[3];
-	color[0]=m_pStage->m_pStageRes->m_palette[(15-popupNumberColor*4)*3]/255.0f;		//0 for white, 1 for yellow
-	color[1]=m_pStage->m_pStageRes->m_palette[(15-popupNumberColor*4)*3+1]/255.0f;
-	color[2]=m_pStage->m_pStageRes->m_palette[(15-popupNumberColor*4)*3+2]/255.0f;
 	// ReC98 th04_main.asm:25462-25485: bomb item-pull doubles _score_delta and sets _pointnum_times_2.
-	m_pStage->m_pPopupNumber->AddNumber(itemX,itemY,popupScore*10,color[0],color[1],color[2],pulling);
+	m_pStage->m_pPopupNumber->AddNumber(itemX,itemY,popupScore*10,color,pulling);
 	if (itemRank>=32)
 	{
 		itemRank-=32;

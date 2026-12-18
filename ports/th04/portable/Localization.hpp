@@ -5,6 +5,7 @@
 #include <cstring>
 #include <algorithm>
 namespace th5w { namespace locale {
+inline constexpr const char* DifficultyNames[]={"Easy","Normal","Hard","Lunatic","Extra"};
 struct Translation {const char *source,*english,*japanese,*traditional;};
 inline const Translation* Table(){static const Translation table[]={
 #include "LocalizationTable.inc"

@@ -15,7 +15,6 @@ typedef struct strPOPUP_NUMBER{
 	unsigned char nDigit;
 	unsigned char digits[POPUP_NUMBER_MAX_DIGIT];
 	bool times2;
-	float color[3];
 }POPUP_NUMBER;
 
 class CStage;
@@ -33,7 +32,8 @@ protected:
 	unsigned char m_yellowCursor;
 
 public:
-	void AddNumber(float origX,float origY,int number,float colorR,float colorG,float colorB,bool times2=false);
+	enum class Color { White, Yellow };
+	void AddNumber(float origX,float origY,int number,Color color,bool times2=false);
 	void Initialize();
 	void Step();
 	void Draw();

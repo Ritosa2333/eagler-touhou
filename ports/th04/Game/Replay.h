@@ -45,6 +45,7 @@ public:
  practice::Config m_practiceConfig;
 
 public:
+	bool HasStage(int stage) const;
 	unsigned char m_stageFlag[7];
 	int m_nCurLife[7];
 	int m_nCurBomb[7];
@@ -65,9 +66,20 @@ public:
   unsigned char valid=0;
   unsigned char bulletTemplateAngle=0;
   unsigned char midbossExplodeAngle=0;
-  unsigned char flags=0; // bit0=homingExist, bit1=optionValid, bit2=hiscorePopupShown
+  unsigned char flags=0; // bit0=homingExist, bit1=optionValid, bit2=hiscorePopupShown, bits3..6=occupied shot tail
+  unsigned char ShotTailUsed() const { return flags >> 3; }
+  void SetShotTailUsed(unsigned char count) { flags=static_cast<unsigned char>((flags&7)|(count<<3)); }
   unsigned int liveSeed=0;
-  int shotHitCounter=0;
+  // TCR4 previously wrote the native byte counter as a zero-extended
+  // little-endian int. Old files thus start with zero movement and speed.
+  unsigned char shotHitCounter=0;
+  unsigned char movement=0;
+  unsigned short scoreStep=0;
+  unsigned short LastDirection() const { return (movement&15)|((movement&240)<<4); }
+  void SetLastDirection(unsigned short keys) {
+   movement=static_cast<unsigned char>((keys&15)|((keys>>4)&240));
+  }
+  bool ValidCounters() const { return ShotTailUsed()<=10 && scoreStep<=6111; }
   int sparkRingOffset=0;
   int itemMissRankProgress=0;
   int extendsGained=0;

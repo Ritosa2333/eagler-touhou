@@ -89,14 +89,14 @@ void CCircle::DrawRing(float x,float y,float radius,float r,float g,float b)
 	gluOrtho2D(0,CGame::s_pCurGame->m_windowWidth,0,CGame::s_pCurGame->m_windowHeight);
 	glMatrixMode(GL_MODELVIEW); glPushMatrix(); glLoadIdentity();
 	glDisable(GL_TEXTURE_2D); glDisable(GL_BLEND); glDisable(GL_DEPTH_TEST);
-	glColor4f(r,g,b,1); glBegin(GL_QUADS);
+	glColor4f(r,g,b,1); glBegin(GL_POINTS);
 	// grcg_circle uses this integer recurrence, not a polygon whose
 	// tessellation and subpixel edges change with the OpenGL driver.
 	const auto dot=[&](int px,int py) {
 		if (px<0 || px>=384 || py<0 || py>=368) return;
 		const float sx=float(left+px), sy=float(bottom-py);
-		glVertex2f(sx,sy); glVertex2f(sx,sy-1);
-		glVertex2f(sx+1,sy-1); glVertex2f(sx+1,sy);
+		// Target the pixel center in the fixed-size game framebuffer.
+		glVertex2f(sx+0.5f,sy-0.5f);
 	};
 	const auto four=[&](int a,int c) {
 		// master.lib/grcg_circle.asm:167-172,227-229. The upper

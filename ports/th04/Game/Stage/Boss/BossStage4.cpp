@@ -944,12 +944,11 @@ void CBossStage4::StepMarisa()
 void CBossStage4::ScoreBonus(int units)
 {
 	constexpr int Unit = 1280;
-	const auto* c = m_pStage->m_pStageRes->m_palette + 11 * 3;
 	m_pStage->AddScore(Unit * units);
 	for (int i = 0; i < units; ++i) {
 		const float x = std::clamp(m_curX - Sp(64) + original::Random() % Sp(128), 0.f, float(Sp(384)));
 		const float y = m_curY - Sp(64) + original::Random() % Sp(128);
-		m_pStage->m_pPopupNumber->AddNumber(x, y, Unit * 10, c[0]/255.f, c[1]/255.f, c[2]/255.f);
+		m_pStage->m_pPopupNumber->AddNumber(x, y, Unit * 10, CPopupNumber::Color::Yellow);
 	}
 }
 

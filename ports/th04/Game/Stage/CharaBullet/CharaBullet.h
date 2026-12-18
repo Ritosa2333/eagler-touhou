@@ -50,7 +50,16 @@ protected:
 
 protected:
 	CHARA_BULLET m_bullets[CHARA_BULLET_N_RECORD];
-	int m_nextSlot=0,m_burstIndex=0;
+	// Even an 11-shot Reimu B volley needs one real slot before it can
+	// reach the ten records beyond the pool. Never update or draw those.
+	static constexpr int TailSlots=10;
+	CHARA_BULLET m_tail[TailSlots]{};
+	unsigned char m_tailUsed=0;
+	int m_nextSlot=0,m_allocated=0,m_burstIndex=0;
+	unsigned m_backgroundWrites=0;
+	CHARA_BULLET* AllocateTail();
+	void ApplyBackgroundWrites();
+	void BeginVolley() { m_nextSlot=m_allocated=0; }
 	int m_laserTime=0,m_laserStyle=0,m_ringCycle=0;
 	float m_laserX=0,m_laserY=0;
 	CHARA_BULLET* Allocate(float x,float y,int pattern,int damage);
