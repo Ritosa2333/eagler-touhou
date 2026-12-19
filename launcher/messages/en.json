@@ -491,6 +491,7 @@
   "room_visibility": "Room visibility",
   "roomName_label": "Room name",
   "roomName_limit": "Up to {count} characters",
+  "roomName_visibilityHint": "Friends only? Choose Unlisted",
   "roomName_save": "Save room name",
   "roomName_status_reviewing": "Under review",
   "roomName_status_saved": "Room name saved",

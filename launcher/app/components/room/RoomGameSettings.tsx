@@ -42,7 +42,7 @@ export function RoomGameSettings({state, service, hidden}: {state: RoomOwnerSnap
       </div>}
       {!inGameDifficulty && <RoomChoiceGroup title={<><span>{t('lobby.difficulty')}</span>{room.challengeMode && <span className="room-challenge-on">{t('room.challengeEnabled')}</span>}</>} name="difficulty" valueAttribute="data-mp-difficulty" choices={config.difficulties.map((label, index) => ({value:index,label,selected:room.difficulty === index,disabled}))} onSelect={difficulty => service.setRoomSettings({difficulty})}/>}
       {state.roomNames && !disabled ? <RoomNameSettings key={room.code+JSON.stringify(room.roomName)} name={room.roomName ?? null}
-        status={state.roomNameStatus} save={service.setRoomName}/>
+        isPublic={room.visibility === 'public'} status={state.roomNameStatus} save={service.setRoomName}/>
         : room.roomName && <div><span>{t('roomName.label')}: </span><bdi>{room.roomName}</bdi></div>}
     </section>
     <section className="room-settings-group">

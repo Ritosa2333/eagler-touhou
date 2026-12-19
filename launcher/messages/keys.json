@@ -1682,6 +1682,10 @@
       "count"
     ]
   },
+  "roomName.visibilityHint": {
+    "id": "roomName_visibilityHint",
+    "params": []
+  },
   "roomName.save": {
     "id": "roomName_save",
     "params": []

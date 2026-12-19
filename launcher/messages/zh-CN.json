@@ -491,6 +491,7 @@
   "room_visibility": "房间可见性",
   "roomName_label": "房间名",
   "roomName_limit": "最多 {count} 个字",
+  "roomName_visibilityHint": "只和朋友玩？请隐藏房间",
   "roomName_save": "保存房间名",
   "roomName_status_reviewing": "审核中",
   "roomName_status_saved": "房间名已保存",

@@ -491,6 +491,7 @@
   "room_visibility": "部屋の公開範囲",
   "roomName_label": "部屋名",
   "roomName_limit": "{count} 文字まで",
+  "roomName_visibilityHint": "友達だけなら「一覧に表示しない」",
   "roomName_save": "部屋名を保存",
   "roomName_status_reviewing": "審査中",
   "roomName_status_saved": "部屋名を保存しました",
