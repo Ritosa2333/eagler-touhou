@@ -27,11 +27,12 @@ function touchScene(){
     if(id===13)return 5;
     return id===0?4:0;
 }
+const practiceKeys={Backspace:8,Tab:9,KeyU:85,F1:112,F2:113,F3:114,F4:115,F5:116,F6:117,F7:118,F12:123};
 const input=managedInput({game,epoch,active:()=>active,options:()=>options,scene:touchScene,
     onKey(code,down){
         if(!active||mp||options.replayViewer)return;
         if(code==='KeyR'&&down&&m._th05_scene()===4)restartPressed=true;
-        if(code==='Backspace'||code==='F12')m._th05_key(code==='Backspace'?8:123,+down);
+        if(Object.hasOwn(practiceKeys,code))m._th05_key(practiceKeys[code],+down);
         if(down&&/^Key[A-Z]$/.test(code))m._th04_about_letter(code.charCodeAt(3));
     }
 });

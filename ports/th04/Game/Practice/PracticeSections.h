@@ -99,6 +99,13 @@ inline const Section* Sections(int stage,int warp,int& count){
 }
 inline const Section* SelectedSection(int stage,int warp,int section){int n=0;const Section* list=Sections(stage,warp,n);return section>0&&section<=n?list+section-1:0;}
 
+// Menu filtering must not renumber TPC5 sections. Stage 4 has one boss per route.
+inline bool SectionAvailable(int stage,int warp,int id,int route){
+ if(stage!=3||warp!=2||id==0)return true;
+ const auto* section=SelectedSection(stage,warp,id);
+ return section&&section->variant==route;
+}
+
 struct SectionHint {const char* text=nullptr;int values[4]={};};
 inline SectionHint AttackHint(int stage,int warp,const Section& section){
  if(warp!=2)return {};

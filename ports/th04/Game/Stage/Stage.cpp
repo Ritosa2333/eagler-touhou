@@ -864,8 +864,10 @@ void CStage::ApplyPracticeSection()
   if(p.stage==3&&m_pBoss)return static_cast<CBossStage4*>(m_pBoss)->m_reimu?1:0;
   return 0;
  };
- const int targetPhase=(p.warp==2&&p.stage==3&&m_pBoss&&variant()!=selected->variant)?2:selected->phase;
- const int targetVariant=(p.warp==2&&p.stage==3&&m_pBoss)?variant():selected->variant;
+ // Older recordings could request the opposite route and played its fallback opening.
+ const bool legacyRoute=game.m_bReplayMode&&p.warp==2&&p.stage==3&&variant()!=selected->variant;
+ const int targetPhase=legacyRoute?2:selected->phase;
+ const int targetVariant=legacyRoute?variant():selected->variant;
  const auto actualReady=[&](){return p.warp==1?m_pMidBoss&&m_pMidBoss->m_curPhase==targetPhase:m_pBoss&&variant()==targetVariant&&m_pBoss->m_curPhase==targetPhase;};
  const auto branchDialogue=[&](){return p.warp==2&&p.stage==6&&p.dialogue&&targetVariant==1&&variant()==0&&m_pDialogue->IsRunning();};
  const auto ready=[&](){return actualReady()||branchDialogue();};

@@ -7,6 +7,8 @@ namespace th5w::practice {
 // TPC5 is appended after the native input streams. Versions 1 and 2
 // contain a prefix; the remaining fields keep the defaults of a new run.
 inline bool WriteReplay(FILE* fp, const Config& setup, unsigned version) {
+    // Prefix-only versions cannot represent a complete current setup.
+    if (version<3 || version>Config::ReplayVersion) return false;
     const unsigned size = sizeof(setup);
     return std::fwrite("TPC5",1,4,fp)==4 &&
            std::fwrite(&version,4,1,fp)==1 &&
@@ -29,7 +31,7 @@ inline bool ReadReplay(FILE* fp, Config& setup, unsigned& rules, int difficulty,
     for (int stage=0;stage<7;++stage)
         if ((stages[stage]!=0)!=(stage==value.stage)) return false;
     setup=value;
-    if (version>=4) rules=version;
+    rules=version<3 ? 3 : version;
     return true;
 }
 }
