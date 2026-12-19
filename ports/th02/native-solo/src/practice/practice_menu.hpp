@@ -158,7 +158,6 @@ struct PracticeMenu {
     void seed_enter(){if(seed_editing())number_enter();}
     void seed_cancel(){if(seed_editing())number_cancel();}
     void select_stage(int stage){
-        if(stage==spec.stage)return;
         if(spec.stage!=practice_extra_stage)regular_rank=std::clamp(spec.rank,0,3);
         spec.stage=stage;
         spec.rank=stage==practice_extra_stage?4:regular_rank;
@@ -284,14 +283,7 @@ inline std::wstring practice_value(const PracticeMenu& menu, PracticeMenu::Row r
     if(row==R::Phase){
         if(raw=="NOT APPLICABLE")return tr(L"対象外",L"不适用",L"不適用");
         if(raw=="WHOLE BOSS")return tr(L"ボス最初から",L"完整首领战",L"完整頭目戰");
-        const auto phase=menu.spec.boss_phase;
-        constexpr std::array<LocalizedText,5> stones={{{L"内側の魔石",L"",L"内侧魔石",L"內側魔石"},{L"外側の魔石",L"",L"外侧魔石",L"外側魔石"},{L"北の魔石：開く",L"",L"北方魔石：开启",L"北方魔石：開啟"},{L"北の魔石：閉じる",L"",L"北方魔石：闭合",L"北方魔石：閉合"},{L"北の魔石：最終",L"",L"北方魔石：最终阶段",L"北方魔石：最終階段"}}};
-        constexpr std::array<LocalizedText,5> mima={{{L"第１攻撃",L"",L"第一轮攻击",L"第一輪攻擊"},{L"第２攻撃",L"",L"第二轮攻击",L"第二輪攻擊"},{L"第３攻撃",L"",L"第三轮攻击",L"第三輪攻擊"},{L"複合攻撃",L"",L"复合攻击",L"複合攻擊"},{L"最終形態",L"",L"最终形态",L"最終型態"}}};
-        if(menu.spec.stage==2)return stones.at(phase-1)(lang);
-        if(menu.spec.stage==3)return tr(L"ラウンド ",L"回合 ",L"回合 ")+std::to_wstring(phase);
-        if(menu.spec.stage==4)return mima.at(phase-1)(lang);
-        if(raw=="FINAL PHASE")return tr(L"最終段階",L"最终阶段",L"最終階段");
-        return tr(L"段階 ",L"阶段 ",L"階段 ")+std::to_wstring(phase);
+        if(menu.capabilities.phase_label)return menu.capabilities.phase_label(wide(raw),lang);
     }
     if(row==R::Power&&lang!=Language::Japanese&&menu.spec.power>=1&&menu.spec.power<=80)
         return std::to_wstring(menu.spec.power)+tr(L"",L" 等级 ",L" 等級 ")+std::to_wstring(power_levels.at(unsigned(menu.spec.power)>>2));

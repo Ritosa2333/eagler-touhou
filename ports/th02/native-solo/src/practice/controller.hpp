@@ -6,6 +6,11 @@
 
 namespace soew {
 struct PracticeController {
+    // An active drag points into this controller's own windows.
+    PracticeController()=default;
+    PracticeController(const PracticeController &)=delete;
+    PracticeController &operator=(const PracticeController &)=delete;
+
     PracticeMenu menu;
     PracticePanel panel;
     PracticeAssist assist;

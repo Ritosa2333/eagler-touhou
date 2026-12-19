@@ -1,4 +1,5 @@
 #pragma once
+#include "../contract/language.hpp"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -30,6 +31,7 @@ struct PracticeCapabilities {
     // Populate only from verified source metadata; IDs need not be contiguous.
     std::array<std::vector<Chapter>,practice_stage_count> chapters;
     std::array<std::vector<std::string>,practice_stage_count> boss_phases;
+    std::wstring (*phase_label)(std::wstring_view,Language)=nullptr;
     bool allows(int stage,PracticeSection section) const {
         if(stage<0||stage>=practice_stage_count||static_cast<int>(section)==4)return false;
         const auto &sections=allowed_sections[stage];

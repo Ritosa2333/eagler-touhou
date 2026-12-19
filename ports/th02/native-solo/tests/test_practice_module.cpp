@@ -3,6 +3,7 @@
 #include <iostream>
 #include <source_location>
 #include <cstdlib>
+#include <type_traits>
 
 // Deliberately no native scene, menu, decoder or replay includes.
 namespace alternate {
@@ -37,6 +38,7 @@ int main(){
             std::exit(1);
         }
     };
+    static_assert(!std::is_copy_constructible_v<PracticeController> && !std::is_move_constructible_v<PracticeController>);
     PracticeController practice;
     practice.menu.capabilities.allowed_sections[0]={PracticeSection::Chapter};
     practice.menu.capabilities.chapters[0]={{42,"CHAPTER 1"}};
@@ -47,6 +49,12 @@ int main(){
         practice.update(0,seed);
         return practice.update(key,seed);
     };
+    practice.menu.capabilities.allowed_sections[1]={PracticeSection::Chapter};
+    practice.menu.capabilities.chapters[1]={{42,"CHAPTER 1"}};
+    check(tap(PracticeMenu::confirm)==Command::Save);
+    check(practice.menu.spec.chapter_id==42);
+    check(tap(PracticeMenu::confirm)==Command::Start);
+    check(tap(PracticeMenu::cancel)==Command::None);
     check(tap(PracticeMenu::up)==Command::None);
     check(tap(PracticeMenu::confirm)==Command::Save);
     check(practice.menu.spec.chapter_id==42);

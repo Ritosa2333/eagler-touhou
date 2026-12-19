@@ -93,6 +93,16 @@ void test_model(){
     invalid=defaults;invalid.lives=6;check(!validate_practice(invalid,caps).empty());
     invalid=defaults;invalid.bombs=6;check(!validate_practice(invalid,caps).empty());
     invalid=defaults;invalid.respawn_bombs=4;check(!validate_practice(invalid,caps).empty());
+    for(int stage:{2,4}){
+        PracticeMenu menu;
+        menu.capabilities=practice_capabilities();
+        menu.spec.stage=stage;
+        menu.spec.boss_phase=5;
+        check(practice_value(menu,Row::Phase,Language::ChineseSimplified)==(stage==2?L"北方魔石：最终阶段":L"最终形态"));
+        menu.capabilities.boss_phases[stage].push_back("SIXTH");
+        menu.spec.boss_phase=6;
+        for(auto lang:PracticeToolsPanel::choices)check(practice_value(menu,Row::Phase,lang)==L"SIXTH");
+    }
     invalid=defaults;invalid.boss_phase=4;check(!validate_practice(invalid,caps).empty());
     invalid=defaults;invalid.boss_phase=1;invalid.dialogue=PracticeDialogue::Show;check(!validate_practice(invalid,caps).empty());
     invalid=defaults;invalid.boss_phase=1;invalid.section=PracticeSection::Midboss;check(!validate_practice(invalid,caps).empty());
