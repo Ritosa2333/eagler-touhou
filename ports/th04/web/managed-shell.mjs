@@ -18,9 +18,9 @@ const fail=e=>{console.error(e);emit({event:'error',message:e.message,error:e.me
 let m,assets,store,audio,options={},active=false,api,raf,serial,first,language;
 let levels=[1,1],panelRouter,leftShift=false;
 const menuTaps=new Set();
-let pendingDigits='';
+let pendingEdits='';
 function clearSoloKeys(){
-    pendingDigits='';
+    pendingEdits='';
     leftShift=false;
     menuTaps.clear();
 }
@@ -37,7 +37,7 @@ function touchScene(){
     return id===0?4:0;
 }
 const practiceKeys={
-    Backspace:8,Tab:9,PageUp:33,PageDown:34,ShiftLeft:160,ShiftRight:161,
+    Tab:9,PageUp:33,PageDown:34,ShiftLeft:160,ShiftRight:161,
     KeyA:65,KeyD:68,KeyF:70,KeyS:83,KeyU:85,
     F1:112,F2:113,F3:114,F4:115,F5:116,F6:117,F7:118,F12:123
 };
@@ -45,7 +45,8 @@ const input=managedInput({game,epoch,active:()=>active,options:()=>options,scene
     onKey(code,down){
         if(!active||mp||options.replayViewer)return;
         if(code==='ShiftLeft')leftShift=down;
-        if(down&&/^Digit[0-9]$/.test(code))pendingDigits+=code[5];
+        if(down&&code==='Backspace')pendingEdits+='\b';
+        if(down&&/^Digit[0-9]$/.test(code))pendingEdits+=code[5];
         if(down&&(code==='KeyR'||code==='KeyQ')&&m._th05_scene()===4)menuTaps.add(code.charCodeAt(3));
         if(Object.hasOwn(practiceKeys,code))m._th05_key(practiceKeys[code],+down);
         if(down&&/^Key[A-Z]$/.test(code))m._th04_about_letter(code.charCodeAt(3));
@@ -131,12 +132,12 @@ function solo(){
     return {frame(now){
         clock.add(now);
         while(clock.consume(m._th05_frame_seconds())){
-            // Deliver digits in typing order, including repeated taps between frames.
-            for(const digit of pendingDigits){
-                m._th05_key(digit.charCodeAt(0),1);
-                m._th05_key(digit.charCodeAt(0),0);
+            // Preserve edit order, including repeated taps between frames.
+            for(const edit of pendingEdits){
+                m._th05_key(edit.charCodeAt(0),1);
+                m._th05_key(edit.charCodeAt(0),0);
             }
-            pendingDigits='';
+            pendingEdits='';
             for(const key of menuTaps)m._th05_key(key,1);
             const word=sampleInput(input);
             tick(m,[word,0,0],true,clock.credit/m._th05_frame_seconds());
