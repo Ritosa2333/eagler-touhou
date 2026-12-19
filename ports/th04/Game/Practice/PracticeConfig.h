@@ -13,6 +13,23 @@ struct Config {
   if(stage==6)return selected->variant?selected->phase==2:section==1;
   return section==1;
  }
+ static constexpr unsigned KurumiIntroVersion=5;
+ static constexpr unsigned ReplayVersion=KurumiIntroVersion;
+ struct WarpTarget {
+  int frame;
+  bool kurumiIntro;
+ };
+ WarpTarget Target(unsigned version=ReplayVersion) const {
+  if(!mode||!warp)return {-1,false};
+  if(warp==1){
+   constexpr int midboss[]={3100,2600,1600,2800,-1,-1,5400};
+   return {midboss[stage],false};
+  }
+  // ST01.STD spawns Kurumi as its last enemy before the dialogue gate.
+  if(stage==1&&warp==2&&version>=KurumiIntroVersion&&(!section||(HasDialogue()&&dialogue)))
+   return {6830,true};
+  return {warp==3?frame:60000,false};
+ }
  static int Bound(int n,int lo,int hi){return n<lo?lo:n>hi?hi:n;}
  static int RankMin(int difficulty){const int v[]={4,11,20,22,16};return v[Bound(difficulty,0,4)];}
  static int RankMax(int difficulty){const int v[]={16,24,32,34,20};return v[Bound(difficulty,0,4)];}

@@ -1,14 +1,14 @@
-#include "../../portable/Localization.hpp"
-#include "../../portable/PracticeMobile.hpp"
+#include <portable/Localization.hpp>
+#include <portable/PracticeMobile.hpp>
 #include "Practice.h"
 #include "PracticePanel.h"
-#include "../Game.h"
-#include "../Stage/Stage.h"
-#include "../../third_party/imgui/imgui.h"
-#include "../../third_party/imgui/imgui_internal.h"
+#include "PracticeHost.h"
+#include <cstring>
+#include <imgui.h>
+#include <imgui_internal.h>
 #ifndef __EMSCRIPTEN__
-#include "../../third_party/imgui/backends/imgui_impl_win32.h"
-#include "../../third_party/imgui/backends/imgui_impl_opengl2.h"
+#include <backends/imgui_impl_win32.h>
+#include <backends/imgui_impl_opengl2.h>
 #include <cstdio>
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND,UINT,WPARAM,LPARAM);
 #endif
@@ -29,17 +29,17 @@ const char* labels[ToolCount] = {
  th5w::locale::Text(u8"\u65e0\u654c"), th5w::locale::Text(u8"\u9501\u6b8b/\u4e0d\u75ae"), th5w::locale::Text(u8"\u9501\u68a6\u70b9"), th5w::locale::Text(u8"\u9501Bomb"), th5w::locale::Text(u8"\u9501\u706b\u529b"), th5w::locale::Text(u8"\u9501\u65f6"), th5w::locale::Text(u8"\u81ea\u52a8B"), th5w::locale::Text(u8"\u654c\u4eba\u65e0\u654c")
 };
 const char* pauseLabels[] = {th5w::locale::Text(u8"\u7ee7\u7eed\u6e38\u620f"), th5w::locale::Text(u8"\u9000\u51fa\u6e38\u620f"), th5w::locale::Text(u8"\u4e0d\u5b58rep\u9000\u51fa\u6e38\u620f"), th5w::locale::Text(u8"\u91cd\u65b0\u5f00\u59cb")};
-bool Replay() { return CGame::s_pCurGame && (CGame::GVar().m_bReplayMode||original::DemoActive()); }
+bool Replay() { return host::Replay() || host::Demo(); }
 }
 bool Available(){return available;}
 bool UIReady(){return available&&initialized&&ImGui::GetCurrentContext()!=nullptr;}
-bool PracticeRun(){return CGame::s_pCurGame&&CGame::GVar().m_bPracticeMode&&!CGame::GVar().m_bReplayMode&&!original::DemoActive();}
+bool PracticeRun(){return host::Practice() && !Replay();}
 void Configure(bool value){available=value;if(!value){memset(tools,0,sizeof(tools));overlayOpen=infoOpen=assisted=false;if(initialized)SetAdvancedOpen(false);++timeoutLockRevision;}}
 void PreparingSection(bool value){preparingSection=value;}
 bool Enabled(Tool tool) { return available && tools[tool] && !Replay() && !preparingSection; }
 static void UseLiveTool() {
  MarkAssisted();
- if (CGame::s_pCurGame) CGame::GVar().DisableReplaySave();
+ host::DisableReplaySave();
 }
 void Toggle(Tool tool) {
  if (!available || Replay()) return;
@@ -147,12 +147,12 @@ void WindowMessage(HWND window,UINT message,WPARAM key,LPARAM data) {
  ImGui_ImplWin32_WndProcHandler(window,message,key,data);
 #endif
  AdvancedKeyEvent(message,key,data);
- if(message==WM_KEYDOWN&&key==VK_TAB&&CGame::s_pCurGame&&CGame::s_pCurGame->m_curSchemeID==4&&!AdvancedOpen()&&!ImGui::IsAnyItemActive()){
+ if(message==WM_KEYDOWN&&key==VK_TAB&&host::CurrentScene()==host::Scene::Stage&&!AdvancedOpen()&&!ImGui::IsAnyItemActive()){
   if(!(data&(1L<<30)))infoOpen=!infoOpen;
   ImGui::GetIO().KeysDown[VK_TAB]=false;
  }
  if (message==WM_KEYDOWN && !(data & (1L<<30))) {
-  if(CGame::s_pCurGame && CGame::s_pCurGame->m_curSchemeID==8 && (key==VK_F4 || key==VK_F5))return;
+  if(host::CurrentScene()==host::Scene::MusicRoom && (key==VK_F4 || key==VK_F5))return;
   if (key>=VK_F1 && key<=VK_F7) Toggle(Tool(key-VK_F1));
   else if (key=='U') Toggle(EnemyInvincible);
   else if (key==VK_BACK && !EditingSetupNumber() && !ImGui::IsAnyItemActive()) overlayOpen=!overlayOpen;
@@ -162,13 +162,9 @@ void WindowMessage(HWND window,UINT message,WPARAM key,LPARAM data) {
  }
 }
 void FocusPause(){pauseIndex=pauseAge=actionAge=0;pauseAction=-1;}
-void DrawPause(CStage& stage){
- if(stage.GetPauseOwner()!=CStage::PauseOwnerPractice||!UIReady()||!PracticeRun()||AdvancedOpen())return;
- if(pauseAction>=0&&++actionAge>=10){
-  if(pauseAction==0)stage.PracticeResume();
-  else stage.PracticeExit(pauseAction);
-  return;
- }
+int DrawPause(){
+ if(!UIReady()||!PracticeRun()||AdvancedOpen())return -1;
+ if(pauseAction>=0&&++actionAge>=10)return pauseAction;
  const bool ready=++pauseAge>10&&pauseAction<0;
  panel::Panel box(panel::Surface::Score,92,156,264,156,ready);
  box.Heading(locale::Text(u8"\u7ec3\u4e60\u6a21\u5f0f"));
@@ -184,6 +180,7 @@ void DrawPause(CStage& stage){
   if(panel::PointerMoved()&&box.Hover(6,y-3,252,25))pauseIndex=i;
   if(box.Row(y,pauseLabels[i],pauseIndex==i,25))pauseAction=i;
  }
+ return -1;
 }
 
 namespace {
@@ -250,7 +247,7 @@ void DrawTools(panel::Panel& box,bool compact){
  }
 }
 void DrawStatus() {
- if (!available || !initialized || !CGame::s_pCurGame || original::DemoActive()) return;
+ if (!available || !initialized || host::CurrentScene()==host::Scene::None || host::Demo()) return;
  if(AdvancedOpen()){assist.moving=false;DrawAdvanced();return;}
  DrawRuntimeHUD();
  if (!mobile::Show(mobile::Cheats,overlayOpen)) {assist.moving=false;DrawAdvanced();return;}

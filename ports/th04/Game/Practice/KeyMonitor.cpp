@@ -1,5 +1,5 @@
-#include "../Stage/Stage.h"
-#include "../Game.h"
+#include "PracticeHost.h"
+#include <portable/Graphics.hpp>
 // Ported from purple thprac thprac_igi_key_render.cpp.
 // Source revision: 17780056107a014e88d35fceb3ad86c121d94287.
 // APS recording uses the original CSV column order and a 56-frame window.
@@ -9,6 +9,8 @@
 
 #include <cstdio>
 namespace th5w { namespace practice {
+// Logical input in CSV order: arrows, Z, X, C, D, Ctrl, Shift.
+constexpr uint32_t masks[]={1,2,4,8,32,16,0,0,128,64};
 bool g_record_key_aps=false;
 std::vector<int> g_recorded_aps;
 std::vector<uint16_t> g_recorded_keys;//has 10 keys
@@ -18,8 +20,7 @@ int g_aps_cur = 0;
 // Draw in the same pixel grid as the game, independent of the ImGui viewport.
 void DrawKeys(unsigned short input)
 {
-    using Keys=CCommonFunctionInput;
-    const auto& game=*CGame::s_pCurGame;
+    const auto viewport=host::GameViewport();
     glPushAttrib(GL_ALL_ATTRIB_BITS);
     glDisable(GL_TEXTURE_2D);
     glDisable(GL_DEPTH_TEST);
@@ -27,7 +28,7 @@ void DrawKeys(unsigned short input)
     glMatrixMode(GL_PROJECTION);
     glPushMatrix();
     glLoadIdentity();
-    gluOrtho2D(0,game.m_windowWidth,game.m_windowHeight,0);
+    gluOrtho2D(0,viewport.width,viewport.height,0);
     glMatrixMode(GL_MODELVIEW);
     glPushMatrix();
     glLoadIdentity();
@@ -61,9 +62,9 @@ void DrawKeys(unsigned short input)
         for(int n=0;n<count;++n) for(int y=0;y<5;++y) for(int col=0;col<3;++col)
             if(labels[first+n][y]&(4>>col)) span(start+4*n+col,top+14+y);
     };
-    action(left,0,5,Keys::LShiftKey(input));
-    action(left+31,5,1,Keys::ZKey(input));
-    action(left+51,6,1,Keys::XKey(input));
+    action(left,0,5,input&masks[9]);
+    action(left+31,5,1,input&masks[4]);
+    action(left+51,6,1,input&masks[5]);
     const auto arrow=[&](int x,int y,int dx,int dy,bool down) {
         cap(x,y,17,down);
         for(int row=0;row<7;++row) {
@@ -72,10 +73,10 @@ void DrawKeys(unsigned short input)
                 span(x+8+dx*(3-row)-dy*col,y+7+dy*(3-row)+dx*col);
         }
     };
-    arrow(left+94,top,0,-1,Keys::UpKey(input));
-    arrow(left+74,top+19,-1,0,Keys::LeftKey(input));
-    arrow(left+94,top+19,0,1,Keys::DownKey(input));
-    arrow(left+114,top+19,1,0,Keys::RightKey(input));
+    arrow(left+94,top,0,-1,input&masks[0]);
+    arrow(left+74,top+19,-1,0,input&masks[2]);
+    arrow(left+94,top+19,0,1,input&masks[1]);
+    arrow(left+114,top+19,1,0,input&masks[3]);
     glEnd();
     glPopMatrix();
     glMatrixMode(GL_PROJECTION);
@@ -86,7 +87,6 @@ void DrawKeys(unsigned short input)
 void RecordKey(uint32_t cur_key)
 {
     // C and D are unbound in TH04.
-    constexpr uint32_t masks[]={1,2,4,8,32,16,0,0,128,64};
     uint32_t key_cur=0;
     for(int i=0;i<10;++i) if(cur_key&masks[i]) key_cur|=1u<<i;
     static std::deque<uint32_t> keys_per_sec; // 56 native simulation updates

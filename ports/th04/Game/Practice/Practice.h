@@ -3,7 +3,6 @@
 #include "PracticeConfig.h"
 #include "PracticeAdvanced.h"
 namespace th5w {
-class CStage;
 namespace practice {
 bool Available();
 bool UIReady();
@@ -28,7 +27,7 @@ void BeginFrame();
 void EndFrame(bool render=true);
 void WindowMessage(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 void FocusPause();
-void DrawPause(CStage& stage);
+int DrawPause(); // -1 = waiting, 0 = resume, 1..3 = exit/save, quit, restart
 void DrawStatus();
 bool EditingSetupNumber();
 void OpenSetup(int stage);
