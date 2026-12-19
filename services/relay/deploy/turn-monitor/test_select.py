@@ -25,6 +25,16 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(choose(['1145', '218'], '1145', rows)[1],
                          {'1145': 'unknown', '218': 'unknown'})
 
+    def test_degraded_source_cannot_veto_independently_healthy_backups(self):
+        priority = ['1145', 'main', '218', 'best']
+        paths = [path('main', node, 'degraded') for node in ('1145', '218', 'best')]
+        paths += [path('1145', 'main', 'degraded'), path('1145', '218'), path('1145', 'best')]
+        selected, states = choose(priority, 'main', paths, cooldown=True)
+        self.assertEqual(selected, '218')
+        self.assertEqual(states, {'1145': 'unknown', 'main': 'degraded', '218': 'healthy', 'best': 'healthy'})
+        paths[-2]['goodRounds'] = 2
+        self.assertEqual(choose(priority, 'main', paths)[0], 'best')
+
     def test_small_loss_without_repeated_failures_waits(self):
         failed = path('main', '1145', 'observing'); failed['lossPercent'] = 1.5
         self.assertEqual(choose(['1145', '218'], '1145', [failed, path('main', '218')])[1]['1145'], 'unknown')

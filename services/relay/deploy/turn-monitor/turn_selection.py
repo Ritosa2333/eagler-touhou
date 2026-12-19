@@ -33,6 +33,21 @@ def health(node, paths):
 
 def choose(priority, current, paths, cooldown=False, capacity=None):
     states = {node: health(node, paths) for node in priority}
+    # A degraded probe losing to every peer cannot veto an independent
+    # healthy path. Never promote a node based on that probe alone.
+    unreliable = set()
+    for source, state in states.items():
+        if state != 'degraded':
+            continue
+        peers = [p for p in paths if p['source'] == source and p.get('ageSeconds', 100000) < 900]
+        if len({p['target'] for p in peers}) >= 2 and all(
+                p.get('status') == 'degraded' for p in peers):
+            unreliable.add(source)
+    if unreliable:
+        independent = [p for p in paths if p['source'] not in unreliable]
+        for node in priority:
+            if states[node] == 'unknown' and health(node, independent) == 'healthy':
+                states[node] = 'healthy'
     for node, sample in (capacity or {}).items():
         if node in states and sample.get('overloaded'):
             states[node] = 'saturated'
