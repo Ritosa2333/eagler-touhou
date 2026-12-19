@@ -26,7 +26,9 @@ void CLaser::AddLaserFixed(int laserIdx,float srcX,float srcY,float color[3],flo
 {
 	if (m_laser[laserIdx].mode!=LASER_MODE_NONE)
 		return;
-	m_laser[laserIdx].mode=LASER_MODE_WAIT_TO_GROW;
+	web::graphics::Forget(&m_laser[laserIdx]);
+    web::graphics::Forget(&m_laser[laserIdx].lenUpper);
+    m_laser[laserIdx].mode=LASER_MODE_WAIT_TO_GROW;
 	m_laser[laserIdx].srcX=srcX;
 	m_laser[laserIdx].srcY=srcY;
 	m_laser[laserIdx].lenLower=16.0f*16.0f;
@@ -48,7 +50,9 @@ void CLaser::AddLaserShootOut(float srcX,float srcY,float color[3],float angle,i
 	for (int i=0;i<LASER_N_RECORD;i++)
 		if (m_laser[i].mode==LASER_MODE_NONE)
 		{
-			m_laser[i].mode=LASER_MODE_SHOOT_OUT;
+			web::graphics::Forget(&m_laser[i]);
+    web::graphics::Forget(&m_laser[i].lenUpper);
+    m_laser[i].mode=LASER_MODE_SHOOT_OUT;
 			m_laser[i].lenLower=16.0f*16.0f;
 			m_laser[i].lenUpper=16.0f*16.0f;
 			m_laser[i].age=0;
@@ -257,7 +261,9 @@ void CLaser::Draw()
 			float srcY=m_laser[i].srcY+(float)sin(m_laser[i].angle/256.0f*2*PI)*m_laser[i].lenLower;
 			float tarX=m_laser[i].srcX+(float)cos(m_laser[i].angle/256.0f*2*PI)*m_laser[i].lenUpper;
 			float tarY=m_laser[i].srcY+(float)sin(m_laser[i].angle/256.0f*2*PI)*m_laser[i].lenUpper;
-			float cRadius=m_laser[i].width;
+			web::graphics::Motion origin(&m_laser[i],srcX,srcY);
+            const auto tip=web::graphics::Track(&m_laser[i].lenUpper,tarX,tarY);
+            float cRadius=m_laser[i].width;
 			if (cRadius<2)
 				cRadius=2;
 			float tWidth=m_laser[i].width;
@@ -273,7 +279,7 @@ void CLaser::Draw()
 				{
 					m_pStage->m_pStageRes->DrawLine(srcX,srcY,tarX,tarY,
 									   m_laser[i].color[0],m_laser[i].color[1],m_laser[i].color[2],
-									   m_laser[i].width);
+									   m_laser[i].width,tip);
 				}
 				if (tWidth>=5)
 					tWidth-=4;
@@ -282,7 +288,7 @@ void CLaser::Draw()
 			}
 			if (m_laser[i].lenLower<=16.0f*16.0f)
 				m_pStage->m_pStageRes->DrawCircle(srcX,srcY,cRadius*16.0f,1,1,1,true);
-			m_pStage->m_pStageRes->DrawLine(srcX,srcY,tarX,tarY,1,1,1,tWidth);
+			m_pStage->m_pStageRes->DrawLine(srcX,srcY,tarX,tarY,1,1,1,tWidth,tip);
 		}
 		else
 		{
@@ -298,8 +304,10 @@ void CLaser::Draw()
 			float srcY_1=origY[1]+(float)sin(m_laser[i].angle/256.0f*2*PI)*m_laser[i].lenLower;
 			float tarX_1=origX[1]+(float)cos(m_laser[i].angle/256.0f*2*PI)*m_laser[i].lenUpper;
 			float tarY_1=origY[1]+(float)sin(m_laser[i].angle/256.0f*2*PI)*m_laser[i].lenUpper;
-			m_pStage->m_pStageRes->DrawLine(srcX_0,srcY_0,tarX_0,tarY_0,1,1,1,1);
-			m_pStage->m_pStageRes->DrawLine(srcX_1,srcY_1,tarX_1,tarY_1,1,1,1,1);
+			web::graphics::Motion origin(&m_laser[i],(srcX_0+srcX_1)/2,(srcY_0+srcY_1)/2);
+            const auto tip=web::graphics::Track(&m_laser[i].lenUpper,(tarX_0+tarX_1)/2,(tarY_0+tarY_1)/2);
+            m_pStage->m_pStageRes->DrawLine(srcX_0,srcY_0,tarX_0,tarY_0,1,1,1,1,tip);
+			m_pStage->m_pStageRes->DrawLine(srcX_1,srcY_1,tarX_1,tarY_1,1,1,1,1,tip);
 		}
 	}
 }

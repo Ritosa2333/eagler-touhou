@@ -13,14 +13,17 @@ export function decodeWave(context,bytes){
  return buffer;
 }
 export function createSfx(context,files){
+ const output=context.createGain();
+ output.connect(context.destination);
  const buffers=new Map(),active=new Map();let closed=false,played=0,restarted=0;
  for(let id=1;id<16;id++){const name=`s${String(id).padStart(2,'0')}.wav`,bytes=files.get(name);if(!bytes)throw Error('Missing original SE/'+name);buffers.set(id,decodeWave(context,bytes));}
  function stop(id){const source=active.get(id);if(source){active.delete(id);try{source.stop();}catch{}}}
  return {
-  trigger(id){if(closed||!buffers.has(id)||context.state!=='running')return;if(active.has(id)){restarted++;stop(id);}const source=context.createBufferSource();source.buffer=buffers.get(id);source.connect(context.destination);active.set(id,source);source.onended=()=>{source.disconnect();if(active.get(id)===source)active.delete(id);};source.start();played++;},
+  setLevel(value){output.gain.value=value;},
+  trigger(id){if(closed||!buffers.has(id)||context.state!=='running')return;if(active.has(id)){restarted++;stop(id);}const source=context.createBufferSource();source.buffer=buffers.get(id);source.connect(output);active.set(id,source);source.onended=()=>{source.disconnect();if(active.get(id)===source)active.delete(id);};source.start();played++;},
   pump(){},
   clear(){for(const id of [...active.keys()])stop(id);},
   info:()=>({backend:'uth05win-original-se',played,restarted,active:[...active.keys()]}),
-  close(){closed=true;for(const id of [...active.keys()])stop(id);buffers.clear();},
+  close(){closed=true;output.disconnect();for(const id of [...active.keys()])stop(id);buffers.clear();},
  };
 }

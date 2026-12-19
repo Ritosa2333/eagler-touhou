@@ -3,7 +3,7 @@
 #include "../../Game/Game.h"
 #include <math.h>
 #include <tchar.h>
-#ifndef __EMSCRIPTEN__
+#if !defined(__EMSCRIPTEN__) && !defined(TH05_PORTABLE)
 #include <atlimage.h>
 #endif
 
@@ -168,7 +168,7 @@ bool CCommonFunctionGraphic::LoadBFTAllPatternFromDat(C2DImageArray *pOutImgArra
 	return true;
 }
 
-#ifndef __EMSCRIPTEN__
+#if !defined(__EMSCRIPTEN__) && !defined(TH05_PORTABLE)
 bool CCommonFunctionGraphic::LoadBinaryImageFile(C2DImage **pRet,unsigned char transparentColor[3], const char *fileName)
 {
 	CImage img;

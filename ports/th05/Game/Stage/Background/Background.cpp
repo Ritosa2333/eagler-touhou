@@ -13,7 +13,7 @@ CBackground::CBackground(CStage *pStage)
 
 CBackground::~CBackground(void)
 {
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
  if(m_tileAtlas)m_tileAtlas->Destroy();
 #endif
 	if (m_mapTileIdxArray)
@@ -45,7 +45,7 @@ void CBackground::Initialize()
 			}
 		}
 	}
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
  if(m_tileAtlas){m_tileAtlas->Destroy();m_tileAtlas=nullptr;}
  if(m_pStage->m_pStageRes->m_mpnArray.NImage()){
   m_tileAtlas=C2DImage::Create2DImage(256,256);auto* pixels=m_tileAtlas->GetDataPointer();
@@ -110,8 +110,12 @@ void CBackground::Draw()
 		ptr+=m_curPos/256*24;
 		yOff=m_curPos%256/16;
 	}
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
  if(m_tileAtlas){
+  // Track world scroll in sixteenth pixels, before wrapping the tile ring.
+  const auto scroll=m_bForceDraw?web::graphics::Offset{}:web::graphics::Track(&m_curPos,0,m_curPos,true);
+  const bool smooth=scroll.y0!=0 || scroll.y1!=0;
+  if(smooth) web::graphics::BeginTerrain();
   glBindTexture(GL_TEXTURE_2D,m_tileAtlas->GetTexID());glBegin(GL_QUADS);
   for(int i=0;i<25;i++)for(int j=0;j<24;j++){
    const int tile=*ptr++;const float u=(tile%16)/16.f,v=(tile/16)/16.f;
@@ -121,7 +125,10 @@ void CBackground::Draw()
    glTexCoord2f(u,v);glVertex2f(x,y);glTexCoord2f(u+1/16.f,v);glVertex2f(x+16,y);
    glTexCoord2f(u+1/16.f,v+1/16.f);glVertex2f(x+16,y+16);glTexCoord2f(u,v+1/16.f);glVertex2f(x,y+16);
   }
-  glEnd();glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();return;
+  glEnd();
+  if(smooth) web::graphics::EndTerrain(m_pStage->m_playAreaUpperLeftX,
+    CGame::s_pCurGame->m_gameWindow.m_height-(m_pStage->m_playAreaUpperLeftY+384+yOff),scroll);
+  glPopMatrix();glMatrixMode(GL_PROJECTION);glPopMatrix();return;
  }
 #endif
 	for (int i=0;i<25;i++)

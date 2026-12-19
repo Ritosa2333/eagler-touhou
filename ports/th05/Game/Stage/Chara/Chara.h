@@ -3,6 +3,7 @@
 #include "../../Original/OriginalFeatures.h"
 #include "../../../gameLib/Graphic/2DImageArray.h"
 #include <math.h>
+#include <vector>
 #ifndef PI
 #define PI 3.1415926535897932384626433832795
 #endif
@@ -85,7 +86,10 @@ protected:
 	__forceinline void EnableDraw() {m_bDraw=true;}
 
 protected:
-	int m_collisionAreaAlpha;
+	// Keep the last simulated contacts while the stage is paused.
+	struct Contact { float x,y,halfWidth,halfHeight; const void* slot; };
+	std::vector<Contact> m_contacts;
+	bool m_showContacts=false;
 	void DrawCollisionArea();
 
 public:
@@ -94,7 +98,11 @@ public:
 	virtual void StepBomb();
 	virtual void DrawBomb();
 	virtual int GetBombDamage(float ctrX,float ctrY,float halfWidth,float halfHeight,bool isBoss);
-	virtual bool TestCrash(float testX,float testY, float testHalfWidth,float testHalfHeight);
+	static constexpr int BulletHitRadius=4;
+	void ShowContact(float x,float y,float halfWidth,float halfHeight,const void* slot=nullptr) {
+		if (m_showContacts) m_contacts.push_back({x,y,halfWidth,halfHeight,slot});
+	}
+	virtual bool TestCrash(float testX,float testY,float testHalfWidth,float testHalfHeight,const void* slot=nullptr);
 	__forceinline float AngleToChara(float srcX,float srcY,bool originalAngle=false)
 	{
 		if(originalAngle||original::DemoActive())return float(original::math::Angle(int(m_curY)-int(srcY),int(m_curX)-int(srcX)));

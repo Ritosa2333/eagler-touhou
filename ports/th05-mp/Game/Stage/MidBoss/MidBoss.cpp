@@ -24,7 +24,7 @@ void CMidBoss::Initialize()
 
 int CMidBoss::GetDamageAndPlaySoundWhenHit(float dmgAreaHalfWidth,float dmgAreaHalfHeight,int soundIdx)
 {
-	int dmg=m_pStage->GetDamageFromChara(m_curX,m_curY,dmgAreaHalfWidth,dmgAreaHalfHeight,true);
+	int dmg=m_pStage->GetDamageFromChara(m_curX,m_curY,dmgAreaHalfWidth,dmgAreaHalfHeight,CStage::DamageTarget::MidBoss);
 	if (dmg!=0)
 		m_pStage->m_bPlaySound[soundIdx]=true;
 

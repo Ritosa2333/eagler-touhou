@@ -68,7 +68,7 @@ void CBoss::DrawHPGaugeAndExtStrEnemy(int fullHP)
 
 int CBoss::GetDmgAndTestCrash(float dmgAreaHalfWidth,float dmgAreaHalfHeight,int soundIdx)
 {
-	int dmg=m_pStage->GetDamageFromChara(m_curX,m_curY,dmgAreaHalfWidth,dmgAreaHalfHeight,true);
+	int dmg=m_pStage->GetDamageFromChara(m_curX,m_curY,dmgAreaHalfWidth,dmgAreaHalfHeight,CStage::DamageTarget::Boss);
 	if (dmg!=0)
 		m_pStage->m_bPlaySound[soundIdx]=true;
 
@@ -277,6 +277,7 @@ void CBoss::Draw()
 {
 	if (m_bDrawBoss)
 	{
+		web::graphics::Motion body(this,m_curX,m_curY);
 		DrawBoss();
 		DrawExplodeEffect();
 		if (m_curPhase==0xfe)
@@ -290,13 +291,7 @@ void CBoss::Draw()
 					C2DImage *pImg=m_pStage->m_pStageRes->m_patternArray.GetImagePtr(3);
 					m_pStage->m_pStageRes->DrawStageObjectImage(pImg,drawX,drawY);
 				}
-				if (m_curPhaseFrame/2<8)
-					m_pStage->m_curScrFade=m_curPhaseFrame/2%2*50+100;
-				else
-					if (m_curPhaseFrame/2<16)
-						m_pStage->m_curScrFade=196-m_curPhaseFrame/2*6;
-					else
-						m_pStage->m_curScrFade=100;
+				m_pStage->m_curScrFade=display::DefeatFade(m_curPhaseFrame,CGame::GVar().m_reduceFlashes);
 			}
 		}
 	}

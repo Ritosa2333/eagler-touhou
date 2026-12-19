@@ -9,14 +9,25 @@
 #include <cstdarg>
 #include <unistd.h>
 #include <sys/stat.h>
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#else
+#ifdef _WIN32
+#include <direct.h>
+#endif
+#include "desktop_host.hpp"
+#define EMSCRIPTEN_KEEPALIVE
+inline double emscripten_get_now() { return desktop::NowMs(); }
+#endif
 using BYTE=unsigned char; using WORD=uint16_t; using DWORD=uint32_t;
 using UINT=unsigned; using BOOL=int; using HWND=void*; using HDC=void*;
 using HGLRC=void*; using WPARAM=uintptr_t; using LPARAM=intptr_t; using LRESULT=intptr_t;
 using TCHAR=char; using HANDLE=void*;
 struct RECT { int left,top,right,bottom; };
 struct LARGE_INTEGER { int64_t QuadPart; };
+#ifndef __forceinline
 #define __forceinline inline
+#endif
 #define CALLBACK
 #define WINAPI
 #define TRUE 1
@@ -64,21 +75,28 @@ struct LARGE_INTEGER { int64_t QuadPart; };
 inline DWORD GetTickCount(){return DWORD(emscripten_get_now());}
 inline DWORD GetFileAttributesA(const char* path){struct stat s;return stat(path,&s)?INVALID_FILE_ATTRIBUTES:0;}
 inline BOOL PathFileExists(const char* path){return GetFileAttributesA(path)!=INVALID_FILE_ATTRIBUTES;}
+#ifdef _WIN32
+#include <io.h>
+inline BOOL CreateDirectory(const char* path,void*){return mkdir(path)==0;}
+#else
 inline BOOL CreateDirectory(const char* path,void*){return mkdir(path,0777)==0;}
+#endif
 template<size_t N,typename... T> int sprintf_s(char (&out)[N],const char* f,T... args){return snprintf(out,N,f,args...);}
 template<size_t N> void strcpy_s(char (&out)[N],const char* value){snprintf(out,N,"%s",value);}
 template<size_t N> void strcat_s(char (&out)[N],const char* value){strncat(out,value,N-strlen(out)-1);}
 #define wsprintf sprintf
+#ifndef _WIN32
 #define _stricmp strcasecmp
 #define stricmp strcasecmp
 #define _isnan std::isnan
+#endif
 int GetPrivateProfileIntA(const char*,const char*,int,const char*);
 BOOL WritePrivateProfileStringA(const char*,const char*,const char*,const char*);
 namespace th5w { class C2DImage; namespace web {
 void TouchMotion(float& x,float& y,float speed);
 void SetKey(int key,bool down); void ClearKeys(); void SampleKeys(BYTE* scans); void SampleUIKeys();
 void BeginUI(); void EndUI(); void InitializeUI(); void ShutdownUI();
-C2DImage* WideText(const wchar_t* text);
+C2DImage* WideText(const wchar_t* text,bool translate=true);
 void MusicTrack(const char* name); void MusicAction(int action,double value=0);
 void MusicRoomTrack(const char* name,const char* label);
 void PlaySound(int index); void ReportError(const char* message);

@@ -1,4 +1,5 @@
 #pragma once
+#include <eagler/th05/Display.hpp>
 #ifdef __EMSCRIPTEN__
 #define TH05_SAVE(name) "/savesth05/" name
 #else
@@ -37,6 +38,9 @@ public:
 	int m_nInitLife;
 	int m_nInitBomb;
 	int m_initDifficulty;
+ bool m_smoothMotion=display::SmoothMotion;
+ bool m_reduceFlashes=display::ReduceFlashes;
+ bool m_stageIntro=display::StageIntro;
  bool m_turboMode; // Saved option: true = Turbo, false = native bullet-dependent Slow.
  bool m_runTurboMode; // Fixed for this run, restored from replay when playing back.
 

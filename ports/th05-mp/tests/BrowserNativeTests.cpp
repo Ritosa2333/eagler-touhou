@@ -64,8 +64,27 @@ struct PracticeTests {
   if(op==36){Stage3FairyVolley(s);return 1;}
   if(op==37)return StageEnemyWaves(s,CGame::GVar().m_playStage);
   if(op==38)return s->m_itemRankProgress;
+  if(op==43)return s->m_bLogo;
+  if(op==44)return s->m_seats[seat].resources->m_bombFramebuffer!=0;
   if(op==39)return s->m_pEnemyBullet->GetClearBulletTimeLeft();
   s->BindSeat(seat);auto* p=s->m_pChara;
+  if(op==40||op==41){
+   auto* boss=dynamic_cast<CBossStage4*>(s->m_pBoss);
+   if(!boss)return -1;
+   // Overlap both hitboxes to ensure each HP pool keeps its own remainder.
+   boss->m_2curX=boss->m_curX;boss->m_2curY=boss->m_curY;
+   s->m_pCharaBullet->AddBullet(boss->m_curX,boss->m_curY,20,CHARA_BULLET_TYPE_NORMAL,0,0,0,value);
+   int& hp=op==40?boss->m_curHP:boss->m_2curHP;
+   const int before=hp;
+   if(op==40)boss->GetDmgOnAndCrashChara();else boss->GetDmgOnAndCrashChara2();
+   s->BindSeat(0);return before-hp;
+  }
+  if(op==42){
+   auto* mid=s->m_pMidBoss;
+   s->m_pCharaBullet->AddBullet(mid->m_curX,mid->m_curY,20,CHARA_BULLET_TYPE_NORMAL,0,0,0,value);
+   const int damage=mid->GetDamageAndPlaySoundWhenHit(256,256,4);
+   s->BindSeat(0);return damage;
+  }
   if(op==32){
    auto* bullets=s->m_pEnemyBullet;bullets->Initialize();auto& bullet=bullets->m_bullets[ENEMY_BULLET_N_RECORD_DOT];
    bullet={};bullet.flag=1;bullet.imgIdx=100;bullet.curX=p->m_curX;bullet.curY=p->m_curY;bullets->m_imageEnd=ENEMY_BULLET_N_RECORD_DOT+1;

@@ -52,7 +52,7 @@ int CBossStage4::GetDmgAndTestCrash2(float dmgAreaHalfWidth,float dmgAreaHalfHei
 	if (dmg!=0)
 		m_pStage->m_bPlaySound[soundIdx]=true;
 
-	if (m_pStage->m_pChara->TestCrash(m_curX,m_curY,16.0f*16.0f,16.0f*16.0f))
+	if (m_pStage->m_pChara->TestCrash(m_curX,m_curY,16.0f*16.0f,16.0f*16.0f,this))
 		m_pStage->m_pChara->m_bMiss=true;
 
 	return dmg;
@@ -195,7 +195,7 @@ void CBossStage4::DeathSequenceVerStage4()
 			int idx=pPackFile->GetChildFileIndex(tx2File);
 			unsigned char *pContent=pPackFile->GetChildFileContentPointer(idx);
 			int offset=*(unsigned short *)(pContent+CGame::GVar().m_playChara*2);
-			m_pStage->m_pDialogue->SetDialogueScript(pContent+offset);
+			m_pStage->m_pDialogue->SetDialogueScript(pContent,offset,tx2File[4]-'0');
 			m_pStage->m_pDialogue->Run();
 			return;
 		}
@@ -871,18 +871,19 @@ void CBossStage4::DrawBossImage(int imgIdx,float x,float y,bool bHit)
 
 void CBossStage4::DrawBoss()
 {
-	if (m_curPhase==0xfe)
+    const auto second=web::graphics::Track(&m_2curX,m_2curX,m_2curY);
+    if (m_curPhase==0xfe)
 	{
 		if (m_whichDie==0)
 		{
 			C2DImage *pImg=m_pStage->m_pStageRes->m_patternArray.GetImagePtr(m_curImage);
 			m_pStage->m_pStageRes->DrawStageObjectImage(pImg,m_curX,m_curY);
-			DrawBossImage(m_2curImage+16,m_2curX,m_2curY,m_b2HitThisFrame);
+			{ web::graphics::Motion partner(second); DrawBossImage(m_2curImage+16,m_2curX,m_2curY,m_b2HitThisFrame); }
 		}
 		else
 		{
 			C2DImage *pImg=m_pStage->m_pStageRes->m_patternArray.GetImagePtr(m_2curImage);
-			m_pStage->m_pStageRes->DrawStageObjectImage(pImg,m_2curX,m_2curY);
+			{ web::graphics::Motion partner(second); m_pStage->m_pStageRes->DrawStageObjectImage(pImg,m_2curX,m_2curY); }
 			DrawBossImage(m_curImage,m_curX,m_curY,m_bHitThisFrame);
 		}
 	}
@@ -891,7 +892,7 @@ void CBossStage4::DrawBoss()
 		if(m_curPhase<=0xfd||m_whichDie==1)
 			DrawBossImage(m_curImage,m_curX,m_curY,m_bHitThisFrame);
 		if(m_curPhase<=0xfd||m_whichDie==0)
-			DrawBossImage(m_2curImage+16,m_2curX,m_2curY,m_b2HitThisFrame);
+			{ web::graphics::Motion partner(second); DrawBossImage(m_2curImage+16,m_2curX,m_2curY,m_b2HitThisFrame); }
 	}
 }
 

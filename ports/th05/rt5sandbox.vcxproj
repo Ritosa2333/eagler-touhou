@@ -51,6 +51,7 @@
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
+      <LanguageStandard>stdcpp17</LanguageStandard>
       <Optimization>Disabled</Optimization>
       <PreprocessorDefinitions>WIN32;_DEBUG;_CONSOLE;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <MinimalRebuild>true</MinimalRebuild>
@@ -74,6 +75,7 @@
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
     <ClCompile>
+      <LanguageStandard>stdcpp17</LanguageStandard>
       <PreprocessorDefinitions>WIN32;NDEBUG;_CONSOLE;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <PrecompiledHeader />
@@ -102,6 +104,7 @@
     <ClCompile Include="gameLib\Graphic\2DImageArray.cpp" />
     <ClCompile Include="gameLib\Graphic\GLContext.cpp" />
     <ClCompile Include="gameLib\Graphic\PC98Font.cpp" />
+    <ClCompile Include="portable\Text.cpp" />
     <ClCompile Include="gameLib\Graphic\Th5ExtFont.cpp" />
     <ClCompile Include="gameLib\Input\KeyInputDI.cpp" />
     <ClCompile Include="gameLib\Misc\md5.cpp" />
@@ -265,6 +268,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ClCompile Include="Game\PracticeHost.cpp" />
+    <ClCompile Include="Game\Practice\PracticeInfo.cpp" />
     <ClCompile Include="Game\Practice\Practice.cpp" />
     <ClCompile Include="Game\Practice\PracticeSetup.cpp" />
     <ClCompile Include="Game\Practice\PracticeAdvanced.cpp" />
@@ -277,6 +282,7 @@
     <ClCompile Include="third_party\imgui\imgui_tables.cpp" />
     <ClCompile Include="third_party\imgui\backends\imgui_impl_win32.cpp" />
     <ClCompile Include="third_party\imgui\backends\imgui_impl_opengl2.cpp" />
+    <ClInclude Include="Game\Practice\PracticeHost.h" />
     <ClInclude Include="Game\Practice\Practice.h" />
     <ClInclude Include="Game\Practice\PracticeConfig.h" />
     <ClInclude Include="Game\Practice\PracticeAdvanced.h" />

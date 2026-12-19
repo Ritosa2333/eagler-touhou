@@ -91,6 +91,7 @@ void CEnemy::AddEnemy(unsigned char enemyType,unsigned char subType,float enemyX
 void CEnemy::EnemyDie(ENEMY *pEnemy)
 {
 	if(pEnemy->flag==2)++original::Stats().enemiesKilled;else original::EnemyGone(true);
+	web::graphics::Forget(pEnemy);
 	pEnemy->flag=128;
 	pEnemy->nImage=1;
 	pEnemy->bTakeDamage=false;
@@ -565,7 +566,7 @@ void CEnemy::Step()
 							m_pStage->m_homingEnemyX=m_enemy[i].curX;
 							m_pStage->m_homingEnemyY=m_enemy[i].curY;
 						}
-						int dmg=m_pStage->GetDamageFromChara(m_enemy[i].curX,m_enemy[i].curY,16.0f*16.0f,12.0f*16.0f,false);
+						int dmg=m_pStage->GetDamageFromChara(m_enemy[i].curX,m_enemy[i].curY,16.0f*16.0f,12.0f*16.0f);
        if(original::DemoActive())dmg&=255;
 						if (dmg>0)
 						{
@@ -638,6 +639,7 @@ void CEnemy::Draw()
 		if (m_enemy[i].curY<=-16.0f*16.0f||m_enemy[i].curY>=384.0f*16.0f)
 			continue;
 
+		web::graphics::Motion enemy(&m_enemy[i],m_enemy[i].curX,m_enemy[i].curY);
 		unsigned char img=(m_enemy[i].age/m_enemy[i].imgChangeInterval);
 		if (m_enemy[i].nImage==0)
 			img=m_enemy[i].imgIdx;

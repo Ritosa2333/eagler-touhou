@@ -395,7 +395,7 @@ struct PracticeTests {
   for(int size: {52,92,100}){f=fopen("game.cfg","wb");fwrite(saved,1,size,f);fclose(f);g.m_turboMode=false;g.LoadConfig();Check(g.m_turboMode,"legacy or truncated config defaults to Turbo");}
   f=fopen("game.cfg","wb");fwrite(saved,1,101,f);fclose(f);g.LoadConfig();g.LoadPracticeProgress();unsigned char unlocked[16];memcpy(unlocked,g.m_practiceUnlocked,16);g.SaveConfig();
   unsigned char roundtrip[101];f=fopen("game.cfg","rb");Check(fread(roundtrip,1,101,f)==101,"speed setting retains full config");fclose(f);Check(!memcmp(saved,roundtrip,92)&&!memcmp(unlocked,g.m_practiceUnlocked,16),"speed config preserves clear flags, names and practice progress");
-  {CTitleScreen title;title.Initialize(false,0,false);title.m_bMenuOn=true;title.m_curMenu=1;title.m_optionMenuCursorPosition=5;title.m_curScrFade=title.m_bgFade=100;
+  {CTitleScreen title;title.Initialize(false,0,false);title.m_bMenuOn=true;title.m_curMenu=1;title.m_optionMenuCursorPosition=4;title.m_curScrFade=title.m_bgFade=100;
    for(unsigned short key: {32,4,8}){bool previous=g.m_turboMode;title.ParseMenuKey(0);title.ParseMenuKey(key);Check(g.m_turboMode!=previous,"Z, Left and Right toggle the native speed option");title.ParseMenuKey(key);Check(g.m_turboMode!=previous,"held input does not flicker speed mode");bool mode=g.m_turboMode;g.LoadConfig();Check(g.m_turboMode==mode,"menu toggle saves selected mode");}
    g.m_turboMode=true;title.Draw();glFinish();Screenshot("original-option-turbo.bmp");g.m_turboMode=false;title.Draw();glFinish();Screenshot("original-option-slow.bmp");
   }

@@ -378,7 +378,7 @@ void CEnemyBullet::Shoot(ENEMY_SHOOT_INFO *shootInfo,bool bSpecialBullet,bool bA
 	if (shootInfo->shootOrigX<=m_clipXLow||shootInfo->shootOrigX>=m_clipXHigh||
 		shootInfo->shootOrigY<=m_clipYLow||shootInfo->shootOrigY>=m_clipYHigh)
 		return;
-	if (m_pStage->m_pChara->TestCrash(shootInfo->shootOrigX,shootInfo->shootOrigY,4.0f*16.0f,4.0f*16.0f))
+	if (m_pStage->m_pChara->TestCrash(shootInfo->shootOrigX,shootInfo->shootOrigY,CChara::BulletHitRadius*16,CChara::BulletHitRadius*16))
 	{
 		m_pStage->m_pChara->m_bMiss=true;
 	}
@@ -441,6 +441,7 @@ void CEnemyBullet::Shoot(ENEMY_SHOOT_INFO *shootInfo,bool bSpecialBullet,bool bA
 	{
 		if (freeRecIdx[i]==-1)
 			break;
+		web::graphics::Forget(&m_bullets[freeRecIdx[i]]);
 		m_bullets[freeRecIdx[i]].flag=1;
 		m_bullets[freeRecIdx[i]].bornStageAndGrazeFlag=bornStage;
 		m_bullets[freeRecIdx[i]].curX=originalPattern?float(int(shootInfo->shootOrigX)):shootInfo->shootOrigX;
@@ -718,6 +719,9 @@ void CEnemyBullet::Step()
 					m_bullets[i].flag=2;						//outside play area, remove
 					continue;
 				}
+				// Both sprite and pellet centers share the player's +/-4px box.
+				if (!m_clearEnemyBulletTimeLeft && m_bullets[i].dieStageAndMoveType<4)
+					m_pStage->m_pChara->ShowContact(m_bullets[i].curX,m_bullets[i].curY,0,0,&m_bullets[i]);
 				if (m_clearEnemyBulletTimeLeft>0 || (nativeMotion&&m_pStage->m_pChara->m_invulnerableTimeLeft!=0))
 					continue;
 				float charaX=m_pStage->m_pChara->GetCurX();
@@ -729,7 +733,7 @@ void CEnemyBullet::Step()
 					if (nativeMotion?(m_bullets[i].curX>=charaX-256&&m_bullets[i].curX<=charaX+320):(m_bullets[i].curX>=charaX-352&&m_bullets[i].curX<=charaX+352))
 						if (nativeMotion?(m_bullets[i].curY>=charaY-352&&m_bullets[i].curY<=charaY+352):(m_bullets[i].curY>=charaY-256&&m_bullets[i].curY<=charaY+320))
 						{
-							m_pStage->m_pSparkEffect->AddEffect(m_bullets[i].curX,m_bullets[i].curY,32,2,false);
+							m_pStage->m_pSparkEffect->AddEffect(m_bullets[i].curX,m_bullets[i].curY,32,2,false,CSparkEffect::Source::Graze);
 							m_bullets[i].bornStageAndGrazeFlag=1;
 							if (m_pStage->m_curNGraze<999)
 							{
@@ -741,7 +745,7 @@ void CEnemyBullet::Step()
 				else
 				{
 					//test crash with chara, the PC98 ver assumes only grazed bullets can crash chara
-					if (m_pStage->m_pChara->TestCrash(m_bullets[i].curX,m_bullets[i].curY,4.0f*16.0f,4.0f*16.0f))
+					if (m_pStage->m_pChara->TestCrash(m_bullets[i].curX,m_bullets[i].curY,CChara::BulletHitRadius*16,CChara::BulletHitRadius*16))
 					{
 						m_bullets[i].flag=2;
 						m_pStage->m_pChara->m_bMiss=true;
@@ -805,6 +809,7 @@ void CEnemyBullet::Draw()
 		//   after the first Step() call (i.e. pos-=vel*8, see Step() for detail)
 		if (m_bullets[i].bornStageAndGrazeFlag==3)
 			continue;
+		web::graphics::Motion bullet(&m_bullets[i],m_bullets[i].curX,m_bullets[i].curY);
 		if (m_bullets[i].bornStageAndGrazeFlag>3)
 		{
 			unsigned char imgIdx;
@@ -835,37 +840,32 @@ void CEnemyBullet::Draw()
 		}
 	}
 
-	if (m_noEnemyBullet||m_clearEnemyBulletTimeLeft!=0)
-	{
-		for (int i=0;i<ENEMY_BULLET_N_RECORD_DOT;i++)
-			if (m_bullets[i].flag==1)
-				if (m_bullets[i].dieStageAndMoveType>=4)
-					m_pStage->m_pStageRes->DrawStageObjectImage(m_pStage->m_pStageRes->m_patternArray.GetImagePtr(m_bullets[i].imgIdx),
-												   m_bullets[i].curX,m_bullets[i].curY);
-
-	}
-	else
-	{
-		for (int i=0;i<ENEMY_BULLET_N_RECORD_DOT;i++)
-		{
-			if (m_bullets[i].flag!=1)
-				continue;
-			if (m_bullets[i].bornStageAndGrazeFlag<=2)
-			{
-				m_pStage->m_pStageRes->DrawStageObjectImage(m_pStage->m_pStageRes->m_pImgDotBullet,m_bullets[i].curX,m_bullets[i].curY);
-				m_pStage->m_pStageRes->DrawStageObjectImageColorScaled(m_pStage->m_pStageRes->m_pImgDotBulletShadow,m_bullets[i].curX,
-														  m_bullets[i].curY,m_dotBulletShadowColor[0],
-														  m_dotBulletShadowColor[1],m_dotBulletShadowColor[2]);
-			}
-			else
-				if (m_bullets[i].bornStageAndGrazeFlag>=4)
-				{
-					unsigned char imgIdx=147+m_bullets[i].bornStageAndGrazeFlag/4;
-					m_pStage->m_pStageRes->DrawStageObjectImage(m_pStage->m_pStageRes->m_patternArray.GetImagePtr(imgIdx),
-												   m_bullets[i].curX,m_bullets[i].curY);
-				}
-		}
-	}
+    const bool clearing=m_noEnemyBullet||m_clearEnemyBulletTimeLeft!=0;
+    auto& res=*m_pStage->m_pStageRes;
+    for (int i=0;i<ENEMY_BULLET_N_RECORD_DOT;++i) {
+        auto& b=m_bullets[i];
+        if (b.flag!=1 || (!clearing && b.bornStageAndGrazeFlag==3)) continue;
+        web::graphics::Motion bullet(&b,b.curX,b.curY);
+        if (clearing) {
+            if (b.dieStageAndMoveType>=4)
+                res.DrawStageObjectImage(res.m_patternArray.GetImagePtr(b.imgIdx),b.curX,b.curY);
+        } else if (b.bornStageAndGrazeFlag<=2) {
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
+            if (web::graphics::Recording()) {
+                web::graphics::PelletShadow(m_dotBulletShadowColor);
+                res.DrawStageObjectImage(res.m_pImgDotBulletShadow,b.curX,b.curY);
+                web::graphics::PelletShadow(nullptr);
+                continue;
+            }
+#endif
+            res.DrawStageObjectImage(res.m_pImgDotBullet,b.curX,b.curY);
+            res.DrawStageObjectImageColorScaled(res.m_pImgDotBulletShadow,b.curX,b.curY,
+                m_dotBulletShadowColor[0],m_dotBulletShadowColor[1],m_dotBulletShadowColor[2]);
+        } else if (b.bornStageAndGrazeFlag>=4) {
+            const int imgIdx=147+b.bornStageAndGrazeFlag/4;
+            res.DrawStageObjectImage(res.m_patternArray.GetImagePtr(imgIdx),b.curX,b.curY);
+        }
+    }
 }
 
 }

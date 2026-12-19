@@ -48,7 +48,7 @@ void CBossStage4::Initialize()
 
 int CBossStage4::GetDmgAndTestCrash2(float dmgAreaHalfWidth,float dmgAreaHalfHeight,int soundIdx)
 {
-	int dmg=m_pStage->GetDamageFromChara(m_2curX,m_2curY,dmgAreaHalfWidth,dmgAreaHalfHeight,true);
+	int dmg=m_pStage->GetDamageFromChara(m_2curX,m_2curY,dmgAreaHalfWidth,dmgAreaHalfHeight,CStage::DamageTarget::SecondBoss);
 	if (dmg!=0)
 		m_pStage->m_bPlaySound[soundIdx]=true;
 
@@ -871,18 +871,19 @@ void CBossStage4::DrawBossImage(int imgIdx,float x,float y,bool bHit)
 
 void CBossStage4::DrawBoss()
 {
-	if (m_curPhase==0xfe)
+    const auto second=web::graphics::Track(&m_2curX,m_2curX,m_2curY);
+    if (m_curPhase==0xfe)
 	{
 		if (m_whichDie==0)
 		{
 			C2DImage *pImg=m_pStage->m_pStageRes->m_patternArray.GetImagePtr(m_curImage);
 			m_pStage->m_pStageRes->DrawStageObjectImage(pImg,m_curX,m_curY);
-			DrawBossImage(m_2curImage+16,m_2curX,m_2curY,m_b2HitThisFrame);
+			{ web::graphics::Motion partner(second); DrawBossImage(m_2curImage+16,m_2curX,m_2curY,m_b2HitThisFrame); }
 		}
 		else
 		{
 			C2DImage *pImg=m_pStage->m_pStageRes->m_patternArray.GetImagePtr(m_2curImage);
-			m_pStage->m_pStageRes->DrawStageObjectImage(pImg,m_2curX,m_2curY);
+			{ web::graphics::Motion partner(second); m_pStage->m_pStageRes->DrawStageObjectImage(pImg,m_2curX,m_2curY); }
 			DrawBossImage(m_curImage,m_curX,m_curY,m_bHitThisFrame);
 		}
 	}
@@ -891,7 +892,7 @@ void CBossStage4::DrawBoss()
 		if(m_curPhase<=0xfd||m_whichDie==1)
 			DrawBossImage(m_curImage,m_curX,m_curY,m_bHitThisFrame);
 		if(m_curPhase<=0xfd||m_whichDie==0)
-			DrawBossImage(m_2curImage+16,m_2curX,m_2curY,m_b2HitThisFrame);
+			{ web::graphics::Motion partner(second); DrawBossImage(m_2curImage+16,m_2curX,m_2curY,m_b2HitThisFrame); }
 	}
 }
 

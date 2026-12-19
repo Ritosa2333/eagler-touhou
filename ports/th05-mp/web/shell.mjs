@@ -10,7 +10,7 @@ import {installManagedShell,protocol} from './managed.mjs';
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import {createDirectInputBridge} from './direct-input-bridge.mjs';
 import {createTouchInput,virtualKey} from './input.mjs';
-import {hostedPoint,createPointerRouter} from './pointer.mjs';
+import {canvasPoint,hostedPoint,createPointerRouter} from './pointer.mjs';
 import {createAudio} from './audio.mjs';
 import {createPlayback} from './playback.mjs';
 import {decodeMusicNotes} from './music-notes.mjs';
@@ -95,7 +95,15 @@ function frame(time){raf=0;if(closed||!launched)return;
    // even while a peer is late. Its action travels in the next owned input.
    audio.pump();
    const revision=netplay?.revision??0,fresh=revision!==presentation.worldRevision;
-   if(presentation.world(time,revision,module._th05_input_scene()===0,netplay?.recovering)){module._th05_coop_draw();module._th05_present();if(fresh)healthFrames++;}
+   const menu=module._th05_input_scene()===0,recovering=netplay?.recovering;
+   const phase=clock.credit*56;
+   if(presentation.world(time,revision,menu,recovering)){
+    module._th05_motion(steps===1?phase:1,0);
+    module._th05_coop_draw();module._th05_present();if(fresh)healthFrames++;
+   }else if(!menu&&!recovering&&module._th05_motion(phase,1)){
+    // Reuse the last draw without advancing the shared world or sampling input.
+    module._th05_present();
+   }
    if(time-lastHealth>=1000){emit('frame-health',{fps:healthFrames*1000/Math.max(1,time-lastHealth),maxGapMs:maxGap,frameMs:1000/56,scene:module._th05_scene(),ticks:module._th05_ticks(),confirmed:netplay?.confirmed??-1,inputDelay:netplay?.delay??0});lastHealth=time;healthFrames=0;maxGap=0;}
    if(steps&&!firstFrame){firstFrame=true;emit('first-frame',launchSerial===undefined?{}:{launchSerial});}
    raf=requestAnimationFrame(frame);return;
@@ -103,10 +111,16 @@ function frame(time){raf=0;if(closed||!launched)return;
   if(options.replayViewer&&!playback.advancing())clock.reset();
   else if(playback.active()&&playback.rate()===0){for(let n=0;n<32&&playback.advancing();n++){playback.tick();audio.pump();steps++;}}
   else while(clock.consume((multiplayer?1/56:module._th05_frame_seconds())/(playback.active()?playback.rate():1))){if(playback.active()){if(!playback.advancing())break;playback.tick();}else{const render=!clock.due(module._th05_frame_seconds());touch.tick(render);if(!module._th05_tick(+render))throw Error('TH05 game frame failed');}audio.pump();steps++;}
-  if(multiplayer&&steps)module._th05_coop_draw();
+  const replayRate=playback.active()?playback.rate():1;
+  const phase=clock.credit*56*replayRate;
+  if(multiplayer&&steps){
+   module._th05_motion(steps===1&&replayRate>0?phase:1,0);
+   module._th05_coop_draw();
+  }
   playback.update(time);
   if(!module._th05_alive()){void finish();return;}
-  if(presentation.fresh(time,options.limitPresentationTo60!==false,steps,module._th05_frame_seconds()/(playback.active()?playback.rate():1))){module._th05_present();healthFrames++;}
+  const extra=multiplayer&&!steps&&playback.advancing()&&replayRate>0&&module._th05_motion(phase,1);
+  if(extra||presentation.fresh(time,options.limitPresentationTo60!==false,steps,module._th05_frame_seconds()/replayRate)){module._th05_present();healthFrames++;}
   if((steps||options.replayViewer)&&!firstFrame){firstFrame=true;requestAnimationFrame(()=>{if(!closed)emit('first-frame',launchSerial===undefined?{}:{launchSerial});});}
   if(time-lastHealth>=1000){emit('frame-health',{fps:healthFrames*1000/Math.max(1,time-lastHealth),maxGapMs:maxGap,frameMs:module._th05_frame_seconds()*1000,scene:module._th05_scene(),ticks:module._th05_ticks()});emit('audio-health',audio.health());lastHealth=time;healthFrames=0;maxGap=0;}
   raf=requestAnimationFrame(frame);
@@ -147,7 +161,7 @@ const api={multiplayer,saveRoot:multiplayer?"/savesth05mp":SAVE_ROOT,running:()=
  async playback(message){if(!launched||!options.replayViewer)throw Error('Launch the Replay workspace first');return playback.command(message);},
  key(message){if(!closed&&!options.replayViewer&&!options.netplaySpectator)keyboard.event(message,message.down,'hosted');audio.resume();},clearKeyboard,cancelTouch,
  touch(message){if(!closed&&!options.replayViewer&&!options.netplaySpectator){audio.resume();touch.controls(message);module.eaglerControls={thpracMobilePanelsEnabled:options.thpracEnabled===true&&message.thpracMobilePanelsEnabled===true,thpracMobilePanelsVisible:message.thpracMobilePanelsVisible===true};}},
- pointer(message){if(!closed&&!options.replayViewer&&!options.netplaySpectator){audio.resume();const rect=canvas.getBoundingClientRect();pointers.pointer(hostedPoint(message,rect.width,rect.height));}},
+ pointer(message){if(!closed&&!options.replayViewer&&!options.netplaySpectator){audio.resume();const rect=canvas.getBoundingClientRect();pointers.pointer(hostedPoint(message,rect,innerWidth,innerHeight));}},
  practicePointer(message){if(!closed&&!options.replayViewer&&!options.netplaySpectator)pointers.pointer({...message,id:message.id??0},true);},
 };
 try{
@@ -172,7 +186,7 @@ try{
  },{capture:true});
  addEventListener('blur',clearAll);
  document.addEventListener('visibilitychange',()=>{if(closed)return;clearAll();clock.reset();presentation.reset();module._th05_focus(+!document.hidden);audio.visibility(document.hidden);if(document.hidden)unloadSync=sync().catch(error);});
- const pointer=event=>{const rect=canvas.getBoundingClientRect(),scale=Math.min(rect.width/640,rect.height/480),left=rect.left+(rect.width-640*scale)/2,top=rect.top+(rect.height-480*scale)/2;return {id:event.pointerId,x:(event.clientX-left)/scale,y:(event.clientY-top)/scale,type:event.type==='pointerdown'?'down':event.type==='pointermove'?'move':'up'};};
+ const pointer=event=>canvasPoint({id:event.pointerId,x:event.clientX,y:event.clientY,type:event.type==='pointerdown'?'down':event.type==='pointermove'?'move':'up'},canvas.getBoundingClientRect());
  for(const type of ['pointerdown','pointermove','pointerup','pointercancel'])canvas.addEventListener(type,event=>{const message=pointer(event);if(type==='pointerdown')canvas.setPointerCapture(event.pointerId);if(options.replayViewer||options.netplaySpectator)return;pointers.pointer(message,event.pointerType!=='touch'&&event.pointerType!=='pen');audio.resume();event.preventDefault();});
  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();fatal(Error('TH05 WebGL context lost'));});
  addEventListener('pagehide',()=>{if(closed){bridge.close();return;}netplay?.close();clearAll();cancelAnimationFrame(raf);clearInterval(saveTimer);module._th05_save();unloadSync=store.sync().catch(console.error);audio.close();bridge.close();closed=true;});

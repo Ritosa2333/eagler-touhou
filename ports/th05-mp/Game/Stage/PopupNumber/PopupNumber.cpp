@@ -24,6 +24,7 @@ void CPopupNumber::AddNumber(float origX,float origY,int number,float colorR,flo
 	for (int i=0;i<POPUP_NUMBER_N_RECORD;i++)
 		if (m_numbers[i].flag==0)
 		{
+			web::graphics::Forget(&m_numbers[i]);
 			m_numbers[i].flag=1;
 			m_numbers[i].age=0;
 			m_numbers[i].curX=origX;
@@ -73,6 +74,7 @@ void CPopupNumber::Draw()
 	{
 		if (m_numbers[i].flag==0)		//yes, the PC98 ver draws numbers with flag==2 as well
 			continue;
+		web::graphics::Motion motion(&m_numbers[i],m_numbers[i].curX,m_numbers[i].curY);
 		for (int j=0;j<m_numbers[i].nDigit;j++)
 			m_pStage->m_pStageRes->DrawStageObjectImageColorScaled(m_pStage->m_pStageRes->m_pImgNumber[m_numbers[i].digits[j]],
 													  m_numbers[i].curX+(m_numbers[i].nDigit*4-j*8)*16,m_numbers[i].curY,

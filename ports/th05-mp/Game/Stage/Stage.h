@@ -111,7 +111,8 @@ public:
  int TargetSeat(float x,float y) const;
  float AimAngle(float x,float y,bool originalAngle=false);
  void PersistCoop(){SaveCoop();}
- int m_bossDamageFraction[2]{};
+ enum class DamageTarget { Boss, SecondBoss, MidBoss, Enemy };
+ int m_bossDamageFraction[static_cast<int>(DamageTarget::Enemy)]{};
  void ChooseTarget(float x,float y);
  void RestoreTarget(int seat) {BindSeat(seat);}
  unsigned short CoopMenuInput();
@@ -220,6 +221,7 @@ public:
 protected:
 	bool m_bLogo;
 	int m_logoFrame;
+	void FinishLogo();
 	int StepLogo();
 	void DrawLogo();
 
@@ -307,6 +309,7 @@ public:
  CChara* BrowserPlayer() const {return m_pChara;}
  bool BrowserMenu() const {return m_bPaused||m_bContinueScr;}
  bool BrowserDialogue() const;
+ bool MotionAllowed() const;
 protected:
 	void DownloadVarFromGlobal();
 	void UploadVarToGlobal();
@@ -334,7 +337,7 @@ protected:
 		return float(original::math::Speed(int(origSpeed),m_playerPerformance));
 	}
 public:
-	int GetDamageFromChara(float ctrX,float ctrY,float halfWidth,float halfHeight,bool isBoss);
+	int GetDamageFromChara(float ctrX,float ctrY,float halfWidth,float halfHeight,DamageTarget target=DamageTarget::Enemy);
 
 public:
 	__forceinline int GetDream() {return m_curDream;}

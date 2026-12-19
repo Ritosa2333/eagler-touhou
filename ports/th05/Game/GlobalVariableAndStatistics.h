@@ -1,5 +1,8 @@
 #pragma once
-#ifdef __EMSCRIPTEN__
+#include <eagler/th05/Display.hpp>
+#ifdef TH05_PORTABLE
+#define TH05_SAVE(name) "save/" name
+#elif defined(__EMSCRIPTEN__)
 #define TH05_SAVE(name) "/savesth05/" name
 #else
 #define TH05_SAVE(name) name
@@ -43,6 +46,16 @@ public:
 	void LoadConfig();
 	void LoadProgramConfig();
 	void SaveConfig();
+    enum HitboxMode { HitboxesOff, HitboxesSelf, HitboxesAll };
+    int m_hitboxes=HitboxesOff;
+    bool m_allStagesUnlocked=false;
+    void UnlockAllStages();
+    bool m_smoothMotion=display::SmoothMotion;
+    bool m_stageIntro=display::StageIntro;
+    bool m_reduceFlashes=display::ReduceFlashes;
+    int m_musicVolume=100, m_effectVolume=100;
+    void SaveMenuVolume();
+    void ApplyMenuVolume();
 	void OnClear();
 	unsigned char m_practiceUnlocked[4][4];
 	void LoadPracticeProgress();

@@ -24,6 +24,7 @@ void CShinkiBullet::AddBullet(float origX,float origY,int imgIdx,float angle, fl
 	for (int i=0;i<SHINKI_BULLET_N_RECORD;i++)
 		if (m_bullet[i].flag==0)
 		{
+			web::graphics::Forget(&m_bullet[i]);
 			m_bullet[i].flag=1;
 			m_bullet[i].curX=origX;
 			m_bullet[i].curY=origY;
@@ -110,6 +111,7 @@ void CShinkiBullet::Draw()
 	for (int i=0;i<SHINKI_BULLET_N_RECORD;i++)
 		if (m_bullet[i].flag!=0)
 		{
+			web::graphics::Motion motion(&m_bullet[i],m_bullet[i].curX,m_bullet[i].curY);
 			if (m_bullet[i].flag==1)
 				m_pStage->m_pStageRes->DrawCircle(m_bullet[i].curX,m_bullet[i].curY,m_bullet[i].radius,1,1,1,true);
 			else

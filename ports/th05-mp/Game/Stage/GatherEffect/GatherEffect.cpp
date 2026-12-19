@@ -28,6 +28,7 @@ void CGatherEffect::AddEffect(float ctrX,float ctrY,float initR,float deltaAngle
 	for (int i=0;i<GATHER_EFFECT_N_RECORD;i++)
 		if (m_gather[i].flag==0)
 		{
+			web::graphics::Forget(&m_gather[i]);
 			m_gather[i].flag=1;
 			m_gather[i].shootInfo.bulletBornType=0xff;
 			m_gather[i].curX=ctrX;
@@ -103,6 +104,7 @@ void CGatherEffect::Draw()
 	{
 		if (m_gather[i].flag!=1)
 			continue;
+		web::graphics::Motion motion(&m_gather[i],m_gather[i].curX,m_gather[i].curY);
 		for (int j=0;j<m_gather[i].nDots;j++)
 		{
 			float angle=m_gather[i].baseAngle+j*256.0f/m_gather[i].nDots;

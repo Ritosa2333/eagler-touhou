@@ -1,5 +1,6 @@
 #include "../Game/Game.h"
 #include "../Game/Practice/Practice.h"
+#include "../Game/Practice/PracticePanel.h"
 #include "../Game/Practice/KeyMonitor.h"
 #include "../Game/Stage/Stage.h"
 #include "../Game/SchemeSwitcher.h"
@@ -87,7 +88,7 @@ struct PracticeTests {
   g.m_replay.CloseStage(false);
   CTitleScreen title;title.Initialize(false,2,false);title.m_bMenuOn=true;title.m_curScrFade=100;title.m_bgFade=100;
   Check(ImmGetContext(game.m_gameWindow.m_hWnd)==NULL,"game window has no IME composition context");
-  Check(title.m_mainMenuNItem==8&&title.m_bMainMenuItemEnabled[2],"Practice Start is the third native title item");
+  Check(title.m_mainMenuNItem==9&&title.m_bMainMenuItemEnabled[2],"Practice Start is the third native title item");
   title.Draw();glFinish();Screenshot("practice-title.bmp");
 
   CScheme* flow=NULL;int flowID=0;
@@ -199,9 +200,8 @@ struct PracticeTests {
   CSelectCharaScreen setup;setup.Initialize();setup.m_curScrFade=100;setup.m_bStageSelect=setup.m_bThpracSetup=true;setup.m_stageSelectAge=20;
   for(int i=0;i<12;i++){practice::BeginFrame();setup.Draw();practice::EndFrame();glFinish();}
   Screenshot("thprac-custom-menu.bmp");
-  ImGuiWindow* window=ImGui::FindWindowByName("TH05 Practice");
-  Check(window&&window->Size.x==330&&window->Size.y==430,"custom menu uses purple thprac's borderless ImGui layout");
-  Check(window->ScrollMax.y==0,"all custom fields fit without clipping");
+  Check(practice::panel::Hit(390,180)&&!practice::panel::Hit(120,180),"stage picker owns its rows but not the character portrait");
+  Check(!ImGui::GetIO().MouseDrawCursor,"practice leaves the pointer to the system");
   Check(ImGui::GetFont()->FindGlyphNoFallback(0x5e27)!=NULL,"frame glyph is present instead of falling back to a question mark");
   const auto setupKey=[&](int key){
    practice::WindowMessage(game.m_gameWindow.m_hWnd,WM_KEYDOWN,key,0);
@@ -209,21 +209,23 @@ struct PracticeTests {
    practice::WindowMessage(game.m_gameWindow.m_hWnd,WM_KEYUP,key,1L<<31);
    practice::BeginFrame();setup.Draw();practice::EndFrame();return action;
   };
-  ImGui::FocusWindow(window);ImGui::SetFocusID(window->GetID(u8"\u5173\u5361"),window);GImGui->NavDisableHighlight=false;
-  Check(setupKey(VK_RIGHT)==0&&menu.stage==1,"focused combo uses purple left/right adjustment without starting");
-  menu.stage=0;
-  Check(setupKey('Z')==1,"Z starts directly from a focused parameter without an invented button");
-  Check(!ImGui::IsPopupOpen(static_cast<const char*>(NULL),ImGuiPopupFlags_AnyPopupId),"Z does not also open the parameter combo");
-  Check(setupKey('X')==2,"X requests return directly from the practice menu");
+  Check(setupKey(VK_DOWN)==0&&setupKey('Z')==0&&menu.stage==1,"choose a stage before starting practice");
+  Check(practice::panel::Hit(280,240),"stage parameters replace the stage list");
+  Check(setupKey('X')==0,"back from parameters returns to the stage list");
+  setupKey(VK_UP);
+  Check(setupKey('Z')==0&&menu.stage==0,"the list retains the selected stage");
+  Check(setupKey('Z')==1,"confirm starts from the default Start row");
+  Check(setupKey('X')==0&&setupKey('X')==2,"back from the stage list returns to character selection");
   setup.m_setupAction=2;setup.Step();Check(setup.m_stageSelectClosing&&setup.m_stageSelectAge==8,"X begins the purple menu's fade-out");
   for(int i=0;i<8;i++)setup.Step();Check(!setup.m_bThpracSetup&&!setup.m_bQuit,"X returns to character selection after fade-out");
   setup.m_bThpracSetup=setup.m_bStageSelect=true;setup.m_stageSelectAge=30;
   practice::SetAdvancedOpen(true);Check(setupKey('Z')==0,"F12 prevents hidden practice parameters from consuming Z");practice::SetAdvancedOpen(false);
-  menu.stage=5;menu.warp=1;Check(practice::StartSetup(),"stage six midboss selection is a valid start-of-stage fallback");
+  setupKey(VK_UP);setupKey(VK_UP);setupKey('Z');
+  menu.warp=1;Check(menu.stage==5&&practice::StartSetup(),"stage six midboss selection is a valid start-of-stage fallback");
   setup.m_bThpracSetup=setup.m_bStageSelect=true;setup.m_stageSelectClosing=false;setup.m_stageSelectAge=30;
   practice::BeginFrame();setup.Draw();practice::EndFrame();Screenshot("thprac-stage6-no-mid.bmp");
   menu.mode=0;menu.stage=0;memset(g.m_practiceUnlocked,0,sizeof(g.m_practiceUnlocked));g.m_playChara=0;g.m_playDifficulty=1;
-  Check(!practice::StartSetup(),"normal mode still obeys native stage unlocks");
+  Check(practice::StartSetup()&&!g.m_practiceConfig.mode,"enabled practice starts without an unlock even with normal resources");
   // Locking never expands the native difficulty range, including fixed Extra.
   for(int difficulty=0;difficulty<5;difficulty++)for(int locked=0;locked<2;locked++){
    practice::Config p;p.mode=1;p.lockRank=locked;
@@ -250,7 +252,7 @@ struct PracticeTests {
    record->ChangePlayerPerformance(-100);record->ChangePlayerPerformance(100);
    Check(record->m_playerPerformance==expectedRank,"locked rank rejects increases and decreases");
    if(warp==1&&stage!=5){const int mid[]={2500,2750,5750,3900,4800,0,5800};Check(record->m_curFrame==mid[stage]-1,"midboss seek stops immediately before the native spawn frame");}
-   if(warp==1&&stage==5)Check(record->m_curFrame==-1&&record->m_bLogo&&record->m_pMidBoss==NULL,"sixth-stage missing midboss starts from the original beginning");
+   if(warp==1&&stage==5)Check(record->m_curFrame==-1&&record->m_bLogo==game.m_globalVar.m_stageIntro&&record->m_pMidBoss==NULL,"sixth-stage missing midboss starts from the original beginning");
    if(warp==2)Check(record->m_pBoss!=NULL&&!record->m_pDialogue->IsRunning(),"boss warp executes original dialogue resource loading and enters the real boss");
    if(warp==3)Check(record->m_curFrame==999,"frame warp begins at the selected timeline frame");
    Frame(*record);char shot[64];sprintf_s(shot,"custom-stage-%d-warp-%d.bmp",stage+1,warp);Screenshot(shot);
@@ -383,9 +385,9 @@ struct PracticeTests {
   for(int fixture=0;fixture<3;fixture++){
    menu=practice::Config();menu.mode=1;menu.stage=fixture==0?5:fixture==1?6:0;menu.warp=fixture==2?1:2;menu.section=fixture==0?6:fixture==1?9:1;menu.rage=fixture==0?2:0;menu.trigger=fixture==0?1:0;
    for(int frame=0;frame<3;frame++){practice::BeginFrame();practice::DrawSetup(30);practice::EndFrame();glFinish();}
-   ImGuiWindow* panel=ImGui::FindWindowByName("TH05 Practice");
-   Check(panel&&panel->Pos.y>=0&&panel->Pos.y+panel->Size.y<=480,"phase practice panel remains inside the game viewport");
-   Check(panel->ScrollMax.y==0,"stage, rage, trigger and custom resource controls fit together without scrolling");
+   Check(practice::panel::regions.size()==1,"phase settings use a single panel");
+   const auto& panel=practice::panel::regions.front();
+   Check(panel.y>=0&&panel.y+panel.h<=480&&panel.w==364,"phase settings and hints fit the game viewport");
    Check(ImGui::GetFont()->FindGlyphNoFallback(0x72c2)&&ImGui::GetFont()->FindGlyphNoFallback(0x76fe),"rage and shield labels have real glyphs");
    char shot[64];sprintf_s(shot,"phase-practice-options-%d.bmp",fixture);Screenshot(shot);
   }
@@ -422,7 +424,7 @@ struct PracticeTests {
   }
   g.m_bReplayMode=false;auto& dialogueMenu=practice::MenuConfig();dialogueMenu=practice::Config();dialogueMenu.mode=1;dialogueMenu.stage=3;dialogueMenu.warp=2;dialogueMenu.section=2;dialogueMenu.dialogue=1;
   for(int i=0;i<3;i++){practice::BeginFrame();practice::DrawSetup(30);practice::EndFrame();}
-  ImGuiWindow* panel=ImGui::FindWindowByName("TH05 Practice");Check(panel&&panel->ScrollMax.y==0,"dialogue toggle fits alongside first-phase practice parameters");Screenshot("practice-dialogue-options.bmp");
+  Check(practice::panel::Hit(280,240)&&practice::panel::regions.front().h<=480,"dialogue options stay inside the parameter panel");Screenshot("practice-dialogue-options.bmp");
   practice::Config invalid;invalid.mode=1;invalid.stage=5;invalid.warp=2;invalid.section=6;invalid.dialogue=1;invalid.Clamp(1);
   Check(!invalid.HasDialogue()&&!invalid.dialogue,"later boss phases never replay an unrelated opening dialogue");
   invalid.warp=1;invalid.section=1;invalid.dialogue=1;invalid.Clamp(1);Check(!invalid.dialogue,"midbosses without original dialogue expose no dialogue option");
@@ -433,13 +435,20 @@ struct PracticeTests {
   g.m_bReplayMode=g.m_bPracticeMode=false;g.m_initDifficulty=g.m_playDifficulty=1;
  }
  static void CheckTabCounts(CStage& stage,int misses,int bombs){
-  remove("tab-counts.log");practice::BeginFrame();stage.Draw();ImGui::LogToFile(-1,"tab-counts.log");practice::DrawStatus();
-  ImGui::LogFinish();practice::EndFrame();glFinish();char text[1024]={};FILE* log=fopen("tab-counts.log","rb");
-  Check(log!=NULL,"Tab text capture opens the production ImGui log");fread(text,1,sizeof(text)-1,log);fclose(log);std::istringstream rendered(text);
-  std::string token;int shownMiss=-1,shownBomb=-1;
-  while(rendered>>token){if(token=="miss:")rendered>>shownMiss;else if(token=="bomb:")rendered>>shownBomb;}
-  if(shownMiss!=misses||shownBomb!=bombs)fprintf(stderr,"TAB expected=%d/%d shown=%d/%d resident=%d/%d stage=%d/%d text=[%s]\n",misses,bombs,shownMiss,shownBomb,int(original::Stats().misses),int(original::Stats().bombs),stage.m_nMiss,stage.m_nBomb,rendered.str().c_str());
-  Check(shownMiss==misses&&shownBomb==bombs,"Tab renders whole-run Miss and Bomb counts through the production ImGui path");
+  Check(original::Stats().misses==misses&&original::Stats().bombs==bombs,"Tab uses whole-run counters");
+  practice::BeginFrame();stage.Draw();
+  auto* draw=ImGui::GetForegroundDrawList();
+  int first=draw->VtxBuffer.Size;
+  practice::DrawStatus();
+  Check(draw->VtxBuffer.Size>first+4,"Tab draws the sidebar and counters");
+  bool header=false,stats=false;
+  for(int i=first;i<draw->VtxBuffer.Size;++i){
+   const auto p=draw->VtxBuffer[i].pos;
+   header|=p.y<120;stats|=p.y>400;
+   Check(p.x>=416&&p.x<=640&&p.y>=0&&p.y<=460,"Tab details stay in the sidebar above FPS");
+  }
+  Check(header&&stats,"Tab replaces the full score column");
+  practice::EndFrame();
  }
  static void CountTabActions(CStage& stage,int misses,int bombs){
   auto& player=*stage.m_pChara;
@@ -450,15 +459,13 @@ struct PracticeTests {
  static void TabInfo(CGame& game){
   practice::Options()=practice::AdvancedOptions();ResetTools();CStage* st=Stage(game);
   st->m_pTextOverlay->SetMode(TEXT_OVERLAY_NONE);CountTabActions(*st,2,3);
-  Check(!practice::InGameInfoOpen(),"Tab information is hidden by default");Key(game,VK_TAB);Check(practice::InGameInfoOpen(),"Tab opens the purple-style in-game information panel");
-  CheckTabCounts(*st,2,3);ImGuiWindow* panel=ImGui::FindWindowByName("TH05 In-Game Info");
-  Check(panel&&panel->Pos.x==432&&panel->Pos.y==408&&panel->Size.x==192&&panel->Size.y==48,"Tab panel uses fixed native sidebar coordinates");
-  Check(panel->Pos.x>=st->m_playAreaUpperLeftX+384&&panel->Pos.y>=408&&panel->Pos.y+panel->Size.y<=460,"Tab panel avoids playfield, Power gauge and FPS");
-  Check((panel->Flags&ImGuiWindowFlags_NoInputs)==ImGuiWindowFlags_NoInputs&&(panel->Flags&ImGuiWindowFlags_NoMove),"Tab panel retains purple's non-interactive non-draggable behavior");
+  Check(!practice::InGameInfoOpen(),"Tab information is hidden by default");Key(game,VK_TAB);Check(practice::InGameInfoOpen(),"Tab opens the detailed sidebar");
+  CheckTabCounts(*st,2,3);
+  Check(!practice::panel::Hit(510,430),"passive Tab readout does not steal gameplay input");
   Key(game,VK_TAB,true);Check(practice::InGameInfoOpen()&&!ImGui::GetIO().KeysDown[VK_TAB],"holding Tab neither flickers the panel nor steals pause-menu focus");
   const int frame=st->m_curFrame;const size_t replay=CGame::GVar().m_replay.m_keyState[0].size();Frame(*st);Frame(*st);Check(st->m_curFrame==frame&&CGame::GVar().m_replay.m_keyState[0].size()==replay,"information drawing does not advance or record gameplay");
   practice::Options().showKeys=true;practice::RecordKey(5,32|64);Frame(*st);Screenshot("tab-info-and-keys.bmp");practice::Options().showKeys=false;
-  CGame::GVar().m_bReplayMode=true;Frame(*st);Check(panel->LastFrameActive==ImGui::GetFrameCount(),"Tab information remains available during native replay playback");CGame::GVar().m_bReplayMode=false;
+  CGame::GVar().m_bReplayMode=true;CheckTabCounts(*st,2,3);CGame::GVar().m_bReplayMode=false;
   practice::SetAdvancedOpen(true);Key(game,VK_TAB);Check(practice::InGameInfoOpen(),"Tab inside advanced settings does not toggle the gameplay panel");practice::SetAdvancedOpen(false);
   Key(game,VK_BACK);Frame(*st);Screenshot("tab-info-mod-menu.bmp");Key(game,VK_BACK);
   Key(game,VK_TAB);Check(!practice::InGameInfoOpen(),"Tab closes the information panel");Frame(*st);Screenshot("tab-info-closed.bmp");
@@ -744,22 +751,23 @@ struct PracticeTests {
   Key(game,VK_F12);Check(practice::AdvancedOpen(),"F12 opens advanced options");
   stage->StepFrame(32|8);Check(stage->m_curFrame==before&&g.m_replay.m_keyState[0].size()==keys,"F12 freezes gameplay without recording menu input");
   Frame(*stage);Screenshot("f12-gameplay.bmp");
-  ImGuiWindow* window=ImGui::FindWindowByName("TH05 Advanced Options");
-  Check(window&&window->Size.x==640&&window->Size.y==480&&(window->Flags&ImGuiWindowFlags_NoTitleBar),"advanced layout follows purple fullscreen borderless options");
+  Check(practice::panel::Hit(96,60)&&practice::panel::Hit(430,100)&&practice::panel::Hit(92,340),"F12 has tool, option and page controls");
   Key(game,VK_F12,true);Check(practice::AdvancedOpen(),"held F12 does not flicker the menu");
   stage->m_bPaused=true;practice::FocusPause();Key(game,'Z');Frame(*stage);Check(stage->m_bPaused,"F12 prevents hidden pause controls from resuming the game");stage->m_bPaused=false;
   const char* glyphs=practice::AdvancedGlyphs();int size=MultiByteToWideChar(CP_UTF8,0,glyphs,-1,NULL,0);std::vector<wchar_t> unicode(size);MultiByteToWideChar(CP_UTF8,0,glyphs,-1,unicode.data(),size);
   bool complete=true;for(auto ch:unicode)if(ch>=0x3000&&!ImGui::GetFont()->FindGlyphNoFallback(ch))complete=false;
   Check(complete,"all advanced labels have real glyphs instead of question marks");
-  ImGuiWindow* child=window->DC.ChildWindows[0];
-  const auto group=[&](const char* label,bool open){child->StateStorage.SetInt(child->GetID(label),open?1:0);};
-  group(u8"\u6e38\u620f\u8fdb\u884c",false);group(u8"\u6e38\u620f\u901f\u5ea6",true);Frame(*stage);Screenshot("f12-speed.bmp");
-  group(u8"\u6e38\u620f\u901f\u5ea6",false);group(u8"\u53cd\u5e94\u529b\u6d4b\u8bd5",true);
+  const auto pageKey=[&](int key){
+   practice::WindowMessage(game.m_gameWindow.m_hWnd,WM_KEYDOWN,key,0);Frame(*stage);
+   practice::WindowMessage(game.m_gameWindow.m_hWnd,WM_KEYUP,key,1L<<31);Frame(*stage);
+  };
+  pageKey(VK_NEXT);pageKey(VK_NEXT);Screenshot("f12-speed.bmp");
+  pageKey(VK_NEXT);pageKey(VK_UP);
   practice::Reaction().Reset();srand(77);const int expectedRandom=rand();srand(77);
   practice::WindowMessage(game.m_gameWindow.m_hWnd,WM_KEYDOWN,'Z',0);Frame(*stage);practice::WindowMessage(game.m_gameWindow.m_hWnd,WM_KEYUP,'Z',1L<<31);
   Check(rand()==expectedRandom,"reaction test's private random generator does not consume gameplay RNG");
   practice::Reaction().Reset();practice::Reaction().Start(-10000,1,true);Frame(*stage);Screenshot("f12-reaction.bmp");
-  group(u8"\u53cd\u5e94\u529b\u6d4b\u8bd5",false);group(u8"\u5173\u4e8ethprac",true);Frame(*stage);Screenshot("f12-about.bmp");
+  pageKey(VK_NEXT);Screenshot("f12-about.bmp");
   Key(game,VK_F12);Check(!practice::AdvancedOpen(),"F12 closes options");
   opts.disableX=opts.disableShift=opts.disableZ=true;
   Check(practice::FilterGameplayInput(16|32|64|8,false)==8,"disabled X, Z and Shift are removed from game input");
@@ -772,14 +780,14 @@ struct PracticeTests {
   stage->m_nCurLife=1;player.m_nextLifeComeTimeLeft=1;player.m_cannotControlTimeLeft=1;player.Step();Check(stage->m_nCurLife==1&&!stage->m_bContinueScr,"F2 no-continue retains the last life without Game Over");
   opts.noContinue=false;stage->m_nCurLife=3;player.m_nextLifeComeTimeLeft=1;player.m_cannotControlTimeLeft=1;player.Step();Check(stage->m_nCurLife==3,"unmapped F2 still locks all lives");ResetTools();
   opts.numericDream=opts.numericPower=true;Frame(*stage);Screenshot("f12-numeric-hud.bmp");opts.numericDream=opts.numericPower=false;
-  player.m_curX=3072;player.m_curY=5120;player.m_nextLifeComeTimeLeft=0;player.m_invulnerableTimeLeft=0;player.m_collisionAreaAlpha=0;
+  player.m_curX=3072;player.m_curY=5120;player.m_nextLifeComeTimeLeft=0;player.m_invulnerableTimeLeft=0;
   stage->m_pTextOverlay->SetMode(TEXT_OVERLAY_NONE);player.EnableDraw();
   std::vector<unsigned char> hidden(20*20*3),visible(20*20*3);const int x=stage->m_playAreaUpperLeftX+192-10,y=480-(stage->m_playAreaUpperLeftY+320)-10;
   Frame(*stage);glPixelStorei(GL_PACK_ALIGNMENT,1);glReadPixels(x,y,20,20,GL_RGB,GL_UNSIGNED_BYTE,hidden.data());
   opts.alwaysHitbox=true;Frame(*stage);glReadPixels(x,y,20,20,GL_RGB,GL_UNSIGNED_BYTE,visible.data());Check(hidden!=visible,"always-show hitbox adds pixels while unfocused");
   opts.showKeys=true;practice::RecordKey(5,stage->GetCurKeyState());Frame(*stage);Screenshot("f12-key-monitor-hitbox.bmp");Check(ImGui::FindWindowByName(u8"\u6309\u952e\u663e\u793a###TH05 Key Monitor")==NULL,"purple key HUD renders directly without a custom monitor window");practice::RecordKey(5,1|32|64);Frame(*stage);Screenshot("f12-purple-keys-pressed.bmp");
   opts.showKeys=opts.alwaysHitbox=false;
-  player.m_collisionAreaAlpha=100;stage->m_curGameKeyState=64;Frame(*stage);glReadPixels(x,y,20,20,GL_RGB,GL_UNSIGNED_BYTE,visible.data());Check(hidden==visible,"default PC98 display hides hitbox even at low speed");
+  stage->m_curGameKeyState=64;Frame(*stage);glReadPixels(x,y,20,20,GL_RGB,GL_UNSIGNED_BYTE,visible.data());Check(hidden==visible,"default PC98 display hides hitbox even at low speed");
   opts.showHitbox=true;Frame(*stage);glReadPixels(x,y,20,20,GL_RGB,GL_UNSIGNED_BYTE,visible.data());Check(hidden!=visible,"low-speed option shows hitbox during Shift");
   stage->m_curGameKeyState=0;Frame(*stage);glReadPixels(x,y,20,20,GL_RGB,GL_UNSIGNED_BYTE,visible.data());Check(hidden==visible,"low-speed option hides hitbox immediately after Shift release");
   practice::ResetRun();Frame(*stage);Check(!practice::Assisted(),"visual hitbox display preserves ordinary score and clear eligibility during rendering");opts.showHitbox=false;opts.alwaysHitbox=true;practice::ResetRun();Frame(*stage);Check(!practice::Assisted(),"always-visible hitbox also preserves ordinary score eligibility");opts.alwaysHitbox=false;practice::ResetRun();
@@ -788,7 +796,7 @@ struct PracticeTests {
   stage->StepFrame(1|32|64);Check(practice::GetKeyAPS().size()==1&&practice::GetKeyAPS().back()==3,"purple APS counts native key press edges once per simulation update");
   Frame(*stage);Frame(*stage);stage->m_bPaused=true;stage->StepFrame(0);Check(practice::GetKeyAPS().size()==1,"HUD rendering and pause do not duplicate recorded APS frames");stage->m_bPaused=false;
   stage->StepFrame(0);Check(practice::GetKeyAPS().size()==2&&practice::GetKeyAPS().back()==6,"purple APS counts release edges as well as press edges");
-  practice::SetAdvancedOpen(true);group(u8"\u5173\u4e8ethprac",false);group(u8"\u6e38\u620f\u8fdb\u884c",true);Frame(*stage);Screenshot("f12-purple-aps-options.bmp");practice::SetAdvancedOpen(false);
+  practice::SetAdvancedOpen(true);pageKey(VK_NEXT);pageKey(VK_NEXT);Screenshot("f12-aps-options.bmp");practice::SetAdvancedOpen(false);
   Check(practice::SaveKeyRecorded(),"purple APS recording exports to the sandbox game folder");
   FILE* csv=fopen("APS.csv","rb");char buffer[512]={};const size_t csvSize=csv?fread(buffer,1,sizeof(buffer)-1,csv):0;if(csv)fclose(csv);
   Check(csvSize>0&&strstr(buffer,"frame,aps,up,down,left,right,Z,X,C,D,Ctrl,Shift")&&strstr(buffer,"1,3,O,-,-,-,O,-,-,-,-,O"),"APS CSV preserves purple column order and native TH05 key mapping");
@@ -892,10 +900,9 @@ struct PracticeTests {
   CGame::GVar().m_bReplayMode=false;for(int i=0;i<practice::ToolCount;i++)Check(!practice::Enabled(practice::Tool(i)),"replay hotkeys do not arm future cheats");ResetTools();
   Check(s->Pause(),"Esc pause entry");for(int i=0;i<12;i++)Frame(*s);Screenshot();
   Check(s->m_bPaused,"upstream pause drawing does not advance gameplay");
-  ImGuiWindow* pause=ImGui::FindWindowByName("Pause Menu");
-  Check(pause&&pause->Pos.x==32&&pause->Pos.y==16&&pause->Size.x==384&&pause->Size.y==448,"THPauseMenu position and size match purple source");
-  Check(pause&&(pause->Flags&ImGuiWindowFlags_NoTitleBar),"upstream pause has no invented title bar");
-  const ImVec2 button(220,176);
+  Check(practice::panel::Hit(220,210)&&!practice::panel::Hit(440,210),"pause controls are confined to the playfield");
+  Check(!ImGui::GetIO().MouseDrawCursor,"pause uses the system cursor");
+  const ImVec2 button(220,210);
   ImGui::GetIO().MousePos=button;ImGui::GetIO().MouseDown[0]=true;
   ImGui::NewFrame();practice::DrawPause(*s);ImGui::Render();
   ImGui::GetIO().MousePos=button;ImGui::GetIO().MouseDown[0]=false;
@@ -927,11 +934,10 @@ struct PracticeTests {
   Check(s->m_bQuit&&s->m_quitCode==STAGE_END_PLAYER_QUIT,"Q uses Exit without replay saving");
   s->m_bQuit=false;s->m_bCanPause=true;
   Key(game,VK_BACK);Frame(*s);Frame(*s);Screenshot("overlay.bmp");
-  ImGuiWindow* overlay=ImGui::FindWindowByName("Mod Menu");
-  Check(overlay&&overlay->Pos.x==10&&overlay->Pos.y==10&&(overlay->Flags&ImGuiWindowFlags_NoNav),"THOverlay position and flags match purple source");
-  ImGui::GetIO().MousePos=ImVec2(35,24);ImGui::GetIO().MouseDown[0]=true;
+  Check(practice::panel::Hit(65,72)&&!practice::panel::Hit(380,72),"floating tools own just their visible panel");
+  ImGui::GetIO().MousePos=ImVec2(65,72);ImGui::GetIO().MouseDown[0]=true;
   ImGui::NewFrame();practice::DrawStatus();ImGui::Render();
-  ImGui::GetIO().MousePos=ImVec2(35,24);ImGui::GetIO().MouseDown[0]=false;
+  ImGui::GetIO().MousePos=ImVec2(65,72);ImGui::GetIO().MouseDown[0]=false;
   ImGui::NewFrame();practice::DrawStatus();ImGui::Render();
   Check(practice::Enabled(practice::Invincible),"upstream clickable text shares F1 state");
   Frame(*s);Screenshot("overlay-enabled.bmp");
