@@ -18,6 +18,7 @@ bool Demo() { return original::DemoActive(); }
 bool Replay() { return CGame::s_pCurGame && CGame::GVar().m_bReplayMode; }
 bool Practice() { return CGame::s_pCurGame && CGame::GVar().m_bPracticeMode; }
 void DisableReplaySave() { if (CGame::s_pCurGame) CGame::GVar().DisableReplaySave(); }
+int Stage4Variant() { return CGame::GVar().m_playChara == 1; }
 int DefaultDifficulty() { return CGame::GVar().m_initDifficulty; }
 bool StageUnlocked(int stage) { return CGame::GVar().PracticeStageUnlocked(stage); }
 

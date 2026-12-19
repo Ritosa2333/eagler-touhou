@@ -453,8 +453,10 @@ extern "C" int th04_launch_stage(int stage,int chara,int shot,int warpMode){
 }
 extern "C" EMSCRIPTEN_KEEPALIVE int th04_launch_practice(int stage,int chara,int shot,int warp,int section){
  if(!game||stage<0||stage>6)return 0;
+ if(!th5w::practice::SectionAvailable(stage,warp,section,chara&1))return 0;
  return Guard([&]{
   using namespace th5w;
+  CGame::GVar().m_replay.CloseStage();
   delete game->m_pCurScheme;game->m_pCurScheme=nullptr;
   auto& g=CGame::GVar();
   g.m_playChara=(chara&1);

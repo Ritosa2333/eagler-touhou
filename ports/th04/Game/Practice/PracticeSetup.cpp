@@ -94,6 +94,7 @@ struct Field {
  int* value;
  int lo,hi,step;
  std::vector<const char*> choices;
+ std::vector<int> ids; // Optional stable IDs for filtered choices.
 };
 std::vector<Field> Fields(Config& p,int difficulty,std::string& hint){
  std::vector<Field> rows;
@@ -115,8 +116,14 @@ std::vector<Field> Fields(Config& p,int difficulty,std::string& hint){
   if(!count)hint=Text(u8"\u4ece\u5173\u5361\u8d77\u59cb\u5904\u5f00\u59cb\uff08\u6ca1\u6709\u9053\u4e2d\uff09");
   else {
    std::vector<const char*> names={Text(u8"\u6b63\u5e38\u5f00\u59cb")};
-   for(int i=0;i<count;++i)names.push_back(sections[i].name);
+   std::vector<int> ids={0};
+   for(int i=0;i<count;++i){
+    if(!SectionAvailable(p.stage,p.warp,i+1,host::Stage4Variant()))continue;
+    names.push_back(sections[i].name);
+    ids.push_back(i+1);
+   }
    choice(Text(u8"\u9636\u6bb5"),p.section,std::move(names));
+   rows.back().ids=std::move(ids);
    if(auto s=SelectedSection(p.stage,p.warp,p.section)){
     const auto attack=AttackHint(p.stage,p.warp,*s);
     if(attack.text){
@@ -172,13 +179,15 @@ void DrawField(const Panel& box,Config& p,const Field& f,int y,int pitch,bool se
  const bool enter=accept&&selected&&Confirm();
  if(!f.choices.empty()){
   if(enter||click)delta=click&&box.MouseX()<226?-1:1;
+  int index=f.ids.empty()?value:int(std::find(f.ids.begin(),f.ids.end(),value)-f.ids.begin());
   if(delta){
-   value=(value+delta+f.hi+1)%(f.hi+1);
+   index=(index+delta+f.hi+1)%(f.hi+1);
+   value=f.ids.empty()?index:f.ids[index];
    if(&value==&p.warp)ResetPhase(p);
    if(&value==&p.section){p.rage=0;p.startHP=-1;}
    host::Sound(1);
   }
-  box.Text(338,y,f.choices[value],color,true);
+  box.Text(338,y,f.choices[index],color,true);
   if(selected)box.Mark(346,y);
   return;
  }
@@ -254,7 +263,9 @@ void OpenSetup(int stage){
  menu=MenuState{};
  static bool first=true;
  if(first){regularDifficulty=host::DefaultDifficulty();MenuConfig().mode=1;MenuConfig().stage=stage;first=false;}
- menu.stage=Config::Bound(MenuConfig().stage,0,SetupStageAvailable(6)?6:5);
+ auto& p=MenuConfig();
+ if(!SectionAvailable(p.stage,p.warp,p.section,host::Stage4Variant()))ResetPhase(p);
+ menu.stage=Config::Bound(p.stage,0,SetupStageAvailable(6)?6:5);
 }
 bool StartSetup(){
  Config p=MenuConfig();if(!Available()){const int stage=p.stage;p=Config();p.stage=stage;p.mode=0;}

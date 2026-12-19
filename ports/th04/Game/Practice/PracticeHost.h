@@ -13,6 +13,7 @@ bool Replay();
 bool Practice();
 void DisableReplaySave();
 int DefaultDifficulty();
+int Stage4Variant();
 bool StageUnlocked(int stage);
 void Start(const Config& setup, int difficulty);
 void Sound(int id);
