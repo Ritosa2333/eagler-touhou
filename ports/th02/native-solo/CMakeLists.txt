@@ -550,7 +550,7 @@ target_compile_features(soew-replay-session-tests PRIVATE cxx_std_23)
 target_include_directories(soew-replay-session-tests PRIVATE "${TH98}/include")
 if(MINGW)
     target_link_options(soew-replay-menu-tests PRIVATE -static)
-    target_link_options(soew-replay-session-tests PRIVATE -static)
+    target_link_options(soew-replay-session-tests PRIVATE -static -Wl,--stack,8388608)
 endif()
 add_test(NAME soew_replay_menu_contract COMMAND soew-replay-menu-tests)
 add_executable(soew-local-coop-tests tests/test_local_coop.cpp
