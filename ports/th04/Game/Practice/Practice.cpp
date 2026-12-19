@@ -153,6 +153,10 @@ void WindowMessage(HWND window,UINT message,WPARAM key,LPARAM data) {
  }
  if (message==WM_KEYDOWN && !(data & (1L<<30))) {
   if(host::CurrentScene()==host::Scene::MusicRoom && (key==VK_F4 || key==VK_F5))return;
+#if defined(TH04_PORTABLE)
+  // The portable backend sends key events without Win32 WM_CHAR.
+  if (key>='0' && key<='9' && EditingSetupNumber())ImGui::GetIO().AddInputCharacter(unsigned(key));
+#endif
   if (key>=VK_F1 && key<=VK_F7) Toggle(Tool(key-VK_F1));
   else if (key=='U') Toggle(EnemyInvincible);
   else if (key==VK_BACK && !EditingSetupNumber() && !ImGui::IsAnyItemActive()) overlayOpen=!overlayOpen;

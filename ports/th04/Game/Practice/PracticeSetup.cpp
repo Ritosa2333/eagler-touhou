@@ -161,8 +161,8 @@ std::vector<Field> Fields(Config& p,int difficulty,std::string& hint){
 void Edit(const Field& f){
  if(Cancel()){menu.editing=false;return;}
  if(ImGui::IsKeyPressed(VK_BACK)&&!menu.digits.empty())menu.digits.pop_back();
- for(int k='0';k<='9';++k)
-  if(ImGui::IsKeyPressed(k,false)&&menu.digits.size()<8)menu.digits+=char(k);
+ for(auto c:ImGui::GetIO().InputQueueCharacters)
+  if(c>='0'&&c<='9'&&menu.digits.size()<8)menu.digits+=char(c);
  if(Confirm()||ImGui::IsMouseClicked(0)){
   if(!menu.digits.empty())*f.value=Config::Bound(std::atoi(menu.digits.c_str()),f.lo,f.hi);
   menu.editing=false;

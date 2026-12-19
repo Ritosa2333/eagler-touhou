@@ -18,7 +18,9 @@ const fail=e=>{console.error(e);emit({event:'error',message:e.message,error:e.me
 let m,assets,store,audio,options={},active=false,api,raf,serial,first,language;
 let levels=[1,1],panelRouter,leftShift=false;
 const menuTaps=new Set();
+let pendingDigits='';
 function clearSoloKeys(){
+    pendingDigits='';
     leftShift=false;
     menuTaps.clear();
 }
@@ -43,7 +45,7 @@ const input=managedInput({game,epoch,active:()=>active,options:()=>options,scene
     onKey(code,down){
         if(!active||mp||options.replayViewer)return;
         if(code==='ShiftLeft')leftShift=down;
-        if(down&&/^Digit[0-9]$/.test(code))menuTaps.add(code.charCodeAt(5));
+        if(down&&/^Digit[0-9]$/.test(code))pendingDigits+=code[5];
         if(down&&(code==='KeyR'||code==='KeyQ')&&m._th05_scene()===4)menuTaps.add(code.charCodeAt(3));
         if(Object.hasOwn(practiceKeys,code))m._th05_key(practiceKeys[code],+down);
         if(down&&/^Key[A-Z]$/.test(code))m._th04_about_letter(code.charCodeAt(3));
@@ -129,7 +131,12 @@ function solo(){
     return {frame(now){
         clock.add(now);
         while(clock.consume(m._th05_frame_seconds())){
-            // ImGui samples these keys during the tick, even for a tap between frames.
+            // Deliver digits in typing order, including repeated taps between frames.
+            for(const digit of pendingDigits){
+                m._th05_key(digit.charCodeAt(0),1);
+                m._th05_key(digit.charCodeAt(0),0);
+            }
+            pendingDigits='';
             for(const key of menuTaps)m._th05_key(key,1);
             const word=sampleInput(input);
             tick(m,[word,0,0],true,clock.credit/m._th05_frame_seconds());
