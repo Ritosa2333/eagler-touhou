@@ -7,7 +7,7 @@
 #include "player_shots.hpp"
 #include "enemy_damage.hpp"
 #include "player_life.hpp"
-#include "practice_assist.hpp"
+#include "practice/assist_state.hpp"
 #include "spark_core.hpp"
 #include "item_core.hpp"
 #include "score_core.hpp"
@@ -67,7 +67,7 @@ struct EncounterScene:StageScene {
     }
     bool combat_enabled=false,survival_enabled=false;
     bool preparation_only=false,practice_mode=false,practice_completed=false,practice_show_dialogue=false;
-    PracticeAssist practice_assist;
+    PracticeAssistState practice_assist;
     bool preboss_ready=false;
     PlayerLife life;
     bool effects_enabled=false;

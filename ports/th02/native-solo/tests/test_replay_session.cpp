@@ -491,7 +491,7 @@ void practice_language_baseline(const fs::path &root){
         const auto scene=builder.release();
         // Pinned against the original staged JA/EN records, before the Chinese display path.
         check(scene->language==base&&practice_replay_start_digest(*scene)==expected);
-        PracticeSession session(spec,{},spec.seed);
+        PracticeSession session(spec,spec.seed);
         NativeReplayRecorder recorder(practice_replay_config(spec,1,true,false),{spec,scene->language,expected});
         for(unsigned i=0;i<64;++i){
             const auto event=practice_replay_tick(*scene,i%2?Shot|Left:UpRight,false,false);
@@ -530,7 +530,9 @@ void legacy_preboss_recordings(const fs::path &root){
         {13542507658745409156ull,10075870952893256635ull,12140497722179891201ull,1644551615u,1384779940u},
         {11442848197011069943ull,10392951549740298896ull,12123781029588344656ull,2839509199u,10700110u},
     };
-    const bool bilingual=has_locale_assets(root);
+    // Japanese records can also be staged flat. The English STAGE0.TXT has
+    // one trailing space after the 24 boxes (tools/stage_locale.py: check_text).
+    const bool japanese=fs::file_size(locale_asset(root,Language::Japanese,"STAGE0.TXT"))==24*80;
     for(int stage=0;stage<6;++stage)for(int random=0;random<2;++random){
         if(stage==5&&!fs::exists(root/"STAGE5.TXT"))continue;
         const auto &g=golden[stage*2+random];
@@ -541,7 +543,7 @@ void legacy_preboss_recordings(const fs::path &root){
         b[21]=b[22]=b[32]=1;b[24]=b[60]=b[96+12*stage]=96;b[40]='V';b[41]='4';b[48]=2;b[49]=b[54]=1;
         b[51]=b[55]=std::uint8_t(1u<<stage);le(64,g.terminal,8);le(100+12*stage,g.terminal,8);
         b[168]=1;b[169]=std::array<std::uint8_t,6>{46,51,56,61,62,72}[stage];b[171]=6;b[172]=80;b[173]=3;b[174]=1;b[175]=random;
-        le(184,bilingual?g.bilingual:g.flat,8);le(28,bilingual?g.bilingual_sum:g.flat_sum,4);
+        le(184,japanese?g.bilingual:g.flat,8);le(28,japanese?g.bilingual_sum:g.flat_sum,4);
         b.insert(b.end(),{0x78,0xda,0x63,0x60,0x61,0x61,0x60,0xc0,0xc0,0x1c,0x58,0x30,0x03,0x99,0x78,0xd4,0x7c,0x7c,0x18,0x00,0xee,0x2f,0x02,0x71});
         const auto run=native_replay_detail::decode(b);
         const auto row=native_replay_detail::listing(b);
@@ -561,7 +563,7 @@ void practice_recordings(const fs::path &root){
         PracticeBuilder builder(root,spec,{},seed,true);
         if(builder.status()!=PracticeBuilder::Status::Ready)throw std::runtime_error(builder.error());
         auto scene=builder.release();
-        PracticeSession session(spec,{},seed);
+        PracticeSession session(spec,seed);
         spec.seed=seed;
         const auto config=practice_replay_config(spec,1,true,false);
         NativeReplayRecorder recorder(config,{spec,Language::Japanese,practice_replay_start_digest(*scene),practice_start_rule(spec)});
