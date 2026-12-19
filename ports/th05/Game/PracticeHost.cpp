@@ -31,6 +31,7 @@ bool PracticeMode(){return CGame::GVar().m_bPracticeMode;}
 bool CustomPractice(){return PracticeMode()&&CGame::GVar().m_practiceConfig.mode;}
 int InitialDifficulty(){return CGame::GVar().m_initDifficulty;}
 bool StageUnlocked(int stage){return CGame::GVar().PracticeStageUnlocked(stage);}
+void ChooseLanguage(int language){locale::Choose(language);}
 void Play(Sound sound){CGame::s_pCurGame->m_soundEffect.PlaySound(sound==Sound::Move?1:11);}
 void BeginPractice(const Config& config,int difficulty){
  auto& game=CGame::GVar();

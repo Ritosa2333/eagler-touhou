@@ -695,7 +695,7 @@ int CStage::StepFrame(unsigned short liveInput)
  m_pLaser->FinishFrame();
 	m_pTextOverlay->Step();
 	m_pFloatingText->Step();
- if(practice::Options().showKeys||practice::ShowInGameInfo())practice::RecordKey(5,m_curGameKeyState);
+ if(practice::Available()&&!original::DemoActive())practice::RecordKey(5,m_curGameKeyState);
  TickLockTimer();TickBossBar();
 
 	return 0;

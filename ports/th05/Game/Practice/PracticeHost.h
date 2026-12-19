@@ -44,6 +44,7 @@ bool CustomPractice();
 int InitialDifficulty();
 bool StageUnlocked(int stage);
 enum class Sound { Move, Confirm };
+void ChooseLanguage(int language);
 void Play(Sound sound);
 void BeginPractice(const Config& config, int difficulty);
 

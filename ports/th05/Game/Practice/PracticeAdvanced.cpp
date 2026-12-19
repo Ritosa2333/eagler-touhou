@@ -312,9 +312,9 @@ void DrawAdvanced(){
  const int current=locale::LanguageIndex(locale::PracticeLanguage());
  for(int i=0;i<4;++i){
   const int index=(i+2)%4;
-  if(tabs.Row(43+i*26,locale::Names[index],index==current,26))locale::Choose(index);
+  if(tabs.Row(43+i*26,locale::Names[index],index==current,26))host::ChooseLanguage(index);
  }
- if(ImGui::IsKeyPressed('L'))locale::Choose((current+1)%4);
+ if(ImGui::IsKeyPressed('L'))host::ChooseLanguage((current+1)%4);
  tabs.Rule(146);
  tabs.Text(272,150,Text(u8"\u8fd4\u56de"),gold,true);
  if(tabs.Click(6,147,284,28)){SetAdvancedOpen(false);return;}
