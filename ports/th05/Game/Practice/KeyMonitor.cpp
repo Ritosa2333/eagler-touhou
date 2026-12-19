@@ -1,10 +1,8 @@
-#include "../Stage/Stage.h"
-#include "../Game.h"
 // Ported from purple thprac thprac_igi_key_render.cpp.
 // Source revision: 17780056107a014e88d35fceb3ad86c121d94287.
 // APS recording uses the original CSV column order and a 56-frame window.
 #include "KeyMonitor.h"
-#include "../../gameLib/Graphic/PC98Font.h"
+#include "PracticeHost.h"
 
 #include <deque>
 
@@ -15,43 +13,33 @@ std::vector<int> g_recorded_aps;
 std::vector<uint16_t> g_recorded_keys;//has 10 keys
 int g_aps_cur = 0;
 
+namespace {
+enum Key { Up, Down, Left, Right, Shot, Bomb, C, D, Ctrl, Shift };
+constexpr uint32_t masks[]={1,2,4,8,32,16,0,0,128,64};
+}
 // TH02 practice HUD layout, centered over the TH05 score panel.
 // Draw in the same pixel grid as the game, independent of the ImGui viewport.
 void DrawKeys(unsigned short input)
 {
-    using Keys=CCommonFunctionInput;
-    const auto& game=*CGame::s_pCurGame;
-    glPushAttrib(GL_ALL_ATTRIB_BITS);
-    glDisable(GL_TEXTURE_2D);
-    glDisable(GL_DEPTH_TEST);
-    glDisable(GL_BLEND);
-    glMatrixMode(GL_PROJECTION);
-    glPushMatrix();
-    glLoadIdentity();
-    gluOrtho2D(0,game.m_windowWidth,game.m_windowHeight,0);
-    glMatrixMode(GL_MODELVIEW);
-    glPushMatrix();
-    glLoadIdentity();
-    glBegin(GL_QUADS);
+    host::BeginKeys();
     const auto span=[](int x,int y,int w=1) {
-        glVertex2f(x,y); glVertex2f(x+w,y);
-        glVertex2f(x+w,y+1); glVertex2f(x,y+1);
+        host::KeySpan(x,y,w);
     };
     const auto cap=[&](int x,int y,int w,bool down) {
-        glColor3f(1,1,1);
+        host::KeyColor(1,1,1);
         for(int row=0;row<16;++row) {
             const int cut=(row==0 || row==15)?2:(row==1 || row==14)?1:0;
             span(x+cut,y+row,w-2*cut);
             if(down && row>0 && row<15) {
-                glColor3f(221/255.f,51/255.f,170/255.f);
+                host::KeyColor(221/255.f,51/255.f,170/255.f);
                 span(x+cut+1,y+row,w-2*cut-2);
-                glColor3f(1,1,1);
+                host::KeyColor(1,1,1);
             }
         }
-        if(!down) glColor3f(68/255.f,0,51/255.f);
+        if(!down) host::KeyColor(68/255.f,0,51/255.f);
     };
     constexpr int left=428,top=47;
-    const bool shift=Keys::LShiftKey(input),shot=Keys::ZKey(input),bomb=Keys::XKey(input);
+    const bool shift=(input&masks[Shift])!=0,shot=(input&masks[Shot])!=0,bomb=(input&masks[Bomb])!=0;
     cap(left,top+9,46,shift);
     cap(left+49,top+9,17,shot);
     cap(left+69,top+9,17,bomb);
@@ -63,19 +51,14 @@ void DrawKeys(unsigned short input)
                 span(x+8+dx*(3-row)-dy*col,y+7+dy*(3-row)+dx*col);
         }
     };
-    arrow(left+112,top,0,-1,Keys::UpKey(input));
-    arrow(left+92,top+19,-1,0,Keys::LeftKey(input));
-    arrow(left+112,top+19,0,1,Keys::DownKey(input));
-    arrow(left+132,top+19,1,0,Keys::RightKey(input));
-    glEnd();
-    glPopMatrix();
-    glMatrixMode(GL_PROJECTION);
-    glPopMatrix();
-    glPopAttrib();
-
+    arrow(left+112,top,0,-1,(input&masks[Up])!=0);
+    arrow(left+92,top+19,-1,0,(input&masks[Left])!=0);
+    arrow(left+112,top+19,0,1,(input&masks[Down])!=0);
+    arrow(left+132,top+19,1,0,(input&masks[Right])!=0);
+    host::EndKeys();
     // Key captions use the same runtime text renderer as the game.
     const auto caption=[](int x,char* text,bool down) {
-        CPC98Font::DrawString(text,5,x,top+9,down?1.f:68/255.f,down?1.f:0.f,down?1.f:51/255.f);
+        host::KeyCaption(x,top+9,text,down);
     };
     char shiftText[]="SHIFT",shotText[]="Z",bombText[]="X";
     caption(left+3,shiftText,shift);
@@ -86,7 +69,6 @@ void DrawKeys(unsigned short input)
 void RecordKey(int, uint32_t cur_key)
 {
     // C and D are unbound in TH05.
-    constexpr uint32_t masks[]={1,2,4,8,32,16,0,0,128,64};
     uint32_t key_cur=0;
     for(int i=0;i<10;++i) if(cur_key&masks[i]) key_cur|=1u<<i;
     static std::deque<uint32_t> keys_per_sec; // 56 native simulation updates
@@ -117,7 +99,7 @@ void RecordKey(int, uint32_t cur_key)
 }
 
 bool SaveKeyRecorded(){
- FILE* file=fopen(TH05_SAVE("APS.csv"),"wb");
+ FILE* file=fopen(host::apsFile,"wb");
  if(!file)return false;
  bool ok=fputs("frame,aps,up,down,left,right,Z,X,C,D,Ctrl,Shift\n",file)>=0;
  for(size_t j=0;j<g_recorded_aps.size()&&ok;j++){

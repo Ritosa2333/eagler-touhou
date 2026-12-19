@@ -11,8 +11,11 @@ execute_process(COMMAND "${Python3_EXECUTABLE}" scripts/prepare-web-source.py --
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" COMMAND_ERROR_IS_FATAL ANY)
 
 set(ENGINE)
+set(PRACTICE)
 foreach(src IN LISTS INPUTS)
-    if(src MATCHES "^(Game|gameLib|portable)/.*[.]cpp$" OR src MATCHES "^third_party/imgui/imgui(_draw|_tables|_widgets)?[.]cpp$")
+    if(src MATCHES "^Game/Practice/.*[.]cpp$")
+        list(APPEND PRACTICE "${STAGED_DIR}/${src}")
+    elseif(src MATCHES "^(Game|gameLib|portable)/.*[.]cpp$" OR src MATCHES "^third_party/imgui/imgui(_draw|_tables|_widgets)?[.]cpp$")
         list(APPEND ENGINE "${STAGED_DIR}/${src}")
     endif()
 endforeach()
@@ -30,12 +33,15 @@ set(EXCLUDED_REL
 foreach(src IN LISTS EXCLUDED_REL)
     list(REMOVE_ITEM ENGINE "${STAGED_DIR}/${src}")
 endforeach()
-add_library(engine STATIC ${ENGINE})
-target_include_directories(engine PRIVATE "${STAGED_DIR}" "${STAGED_DIR}/portable/shims"
-    "${STAGED_DIR}/third_party/imgui" desktop ../../common/include)
-target_compile_definitions(engine PRIVATE TH05_PORTABLE IMGUI_DISABLE_WIN32_FUNCTIONS IMGUI_DISABLE_WIN32_DEFAULT_IME_FUNCTIONS)
-target_compile_options(engine PRIVATE -O2 -fno-strict-aliasing -ffp-contract=off -Wno-write-strings
-    -include "${STAGED_DIR}/portable/Platform.hpp")
+add_library(th05_practice OBJECT ${PRACTICE})
+add_library(engine STATIC ${ENGINE} $<TARGET_OBJECTS:th05_practice>)
+foreach(target IN ITEMS th05_practice engine)
+    target_include_directories(${target} PRIVATE "${STAGED_DIR}" "${STAGED_DIR}/portable/shims"
+        "${STAGED_DIR}/third_party/imgui" desktop ../../common/include)
+    target_compile_definitions(${target} PRIVATE TH05_PORTABLE IMGUI_DISABLE_WIN32_FUNCTIONS IMGUI_DISABLE_WIN32_DEFAULT_IME_FUNCTIONS)
+    target_compile_options(${target} PRIVATE -O2 -fno-strict-aliasing -ffp-contract=off -Wno-write-strings
+        -include "${STAGED_DIR}/portable/Platform.hpp")
+endforeach()
 
 add_executable(uth05 WIN32 desktop/desktop_host.cpp desktop/audio_driver.cpp desktop/opna_chip.cpp desktop/pmd_synth.cpp)
 target_link_libraries(uth05 PRIVATE engine SDL3::SDL3 opengl32 gdi32)

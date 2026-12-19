@@ -1,6 +1,6 @@
 #include "../../portable/Localization.hpp"
 #pragma once
-#include "../Original/CombatThresholds.h"
+#include "PracticeHost.h"
 namespace th5w { namespace practice {
 struct Section {int phase,variant,startHP,endHP,rageCount,continuous;const char* name;};
 inline const Section* Sections(int stage,int warp,int& count){
@@ -116,10 +116,10 @@ inline const char* YumekoShotHint(int difficulty) {
 struct SectionHint {const char* text=nullptr;int values[4]={};};
 inline SectionHint AttackHint(int stage,int warp,const Section& section){
  if(warp!=2||section.variant)return {};
- if(stage==3&&section.phase==2)return {th5w::locale::Text(u8"\u5408\u8ba1 HP < %d / %d \u65f6\u5207\u6362\u72c2\u66b4\u3002"),{original::TwinFirstRageHP,original::TwinSecondRageHP}};
- if(stage==4&&section.phase==4)return {th5w::locale::Text(u8"HP < %d \u65f6\u8fdb\u5165\u72c2\u66b4\u3002"),{section.endHP+original::YumekoRedRageMargin}};
- if(stage==4&&section.phase==7)return {th5w::locale::Text(u8"HP < %d \u65f6\u8fdb\u5165\u72c2\u66b4\u3002"),{section.endHP+original::YumekoBlueRageMargin}};
- if(stage==5&&section.phase==10)return {th5w::locale::Text(u8"\u6fc0\u5149\uff1aHP \u2264 %d \u6216\u7b2c %d \u5e27\u8d77\u3002\u52a0\u901f\uff1aHP \u2264 %d \u6216\u7b2c %d \u5e27\u8d77\u3002"),{original::ShinkiLaserHP,original::ShinkiLaserFrame,original::ShinkiFastHP,original::ShinkiFastFrame}};
+ if(stage==3&&section.phase==2)return {th5w::locale::Text(u8"\u5408\u8ba1 HP < %d / %d \u65f6\u5207\u6362\u72c2\u66b4\u3002"),{host::thresholds.twinFirst,host::thresholds.twinSecond}};
+ if(stage==4&&section.phase==4)return {th5w::locale::Text(u8"HP < %d \u65f6\u8fdb\u5165\u72c2\u66b4\u3002"),{section.endHP+host::thresholds.yumekoRedMargin}};
+ if(stage==4&&section.phase==7)return {th5w::locale::Text(u8"HP < %d \u65f6\u8fdb\u5165\u72c2\u66b4\u3002"),{section.endHP+host::thresholds.yumekoBlueMargin}};
+ if(stage==5&&section.phase==10)return {th5w::locale::Text(u8"\u6fc0\u5149\uff1aHP \u2264 %d \u6216\u7b2c %d \u5e27\u8d77\u3002\u52a0\u901f\uff1aHP \u2264 %d \u6216\u7b2c %d \u5e27\u8d77\u3002"),{host::thresholds.shinkiLaserHP,host::thresholds.shinkiLaserFrame,host::thresholds.shinkiFastHP,host::thresholds.shinkiFastFrame}};
  if(stage==6&&section.phase==17)return {th5w::locale::Text(u8"\u5f39\u901f\u968f HP \u964d\u4f4e\u800c\u63d0\u9ad8\u3002")};
  return {};
 }

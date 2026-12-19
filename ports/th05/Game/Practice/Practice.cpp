@@ -3,17 +3,10 @@
 #include "Practice.h"
 #include "PracticePanel.h"
 #include <cstdio>
-#include "../Game.h"
-#include "../Stage/Stage.h"
+#include "PracticeHost.h"
+#include <cstring>
 #include "../../third_party/imgui/imgui.h"
 #include "../../third_party/imgui/imgui_internal.h"
-#if !defined(__EMSCRIPTEN__) && !defined(TH05_PORTABLE)
-#include "../../third_party/imgui/backends/imgui_impl_win32.h"
-#include "../../third_party/imgui/backends/imgui_impl_opengl2.h"
-#include <cstdio>
-extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND,UINT,WPARAM,LPARAM);
-#endif
-namespace th5w::web { void ReserveLabels(ImFontAtlas&,ImFontGlyphRangesBuilder&); }
 namespace th5w { namespace practice {
 namespace {
 bool available=true;
@@ -27,7 +20,7 @@ const char* labels[ToolCount] = {
  th5w::locale::Text(u8"\u65e0\u654c"), th5w::locale::Text(u8"\u9501\u6b8b/\u4e0d\u75ae"), th5w::locale::Text(u8"\u9501\u68a6\u70b9"), th5w::locale::Text(u8"\u9501Bomb"), th5w::locale::Text(u8"\u9501\u706b\u529b"), th5w::locale::Text(u8"\u9501\u65f6"), th5w::locale::Text(u8"\u81ea\u52a8B"), th5w::locale::Text(u8"\u654c\u4eba\u65e0\u654c")
 };
 const char* pauseLabels[] = {th5w::locale::Text(u8"\u7ee7\u7eed\u6e38\u620f"), th5w::locale::Text(u8"\u9000\u51fa\u6e38\u620f"), th5w::locale::Text(u8"\u4e0d\u5b58rep\u9000\u51fa\u6e38\u620f"), th5w::locale::Text(u8"\u91cd\u65b0\u5f00\u59cb")};
-bool Replay() { return CGame::s_pCurGame && (CGame::GVar().m_bReplayMode||original::DemoActive()); }
+bool Replay() { return host::HasGame() && (host::PlayingReplay()||host::DemoActive()); }
 }
 bool Available(){return available;}
 void Configure(bool value){available=value;if(!value){memset(tools,0,sizeof(tools));overlayOpen=infoOpen=assisted=false;if(initialized)SetAdvancedOpen(false);++timeoutLockRevision;}}
@@ -37,7 +30,7 @@ void Toggle(Tool tool) { if (available && !Replay()) { tools[tool] = !tools[tool
 bool Assisted() { return assisted; }
 bool InGameInfoOpen(){return infoOpen;}
 bool ShowInGameInfo(){
- return available && infoOpen && !original::DemoActive() && !AdvancedOpen() && mobile::Show(mobile::Information,true);
+ return available && infoOpen && !host::DemoActive() && !AdvancedOpen() && mobile::Show(mobile::Information,true);
 }
 void MarkAssisted() {
  if (Replay()) return;
@@ -76,55 +69,23 @@ bool Initialize(HWND window) {
   ranges.AddText(row->japanese);
   ranges.AddText(row->traditional);
  }
-#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
- ImFontConfig config;
- config.SizePixels=16;
- io.Fonts->AddFontDefault(&config);
- web::ReserveLabels(*io.Fonts,ranges);
-#else
- char font[MAX_PATH]; GetWindowsDirectoryA(font,MAX_PATH);
- strcat_s(font,"\\Fonts\\msyh.ttc");
- static ImVector<ImWchar> glyphRanges;
- ranges.BuildRanges(&glyphRanges);
- if (GetFileAttributesA(font)==INVALID_FILE_ATTRIBUTES || !io.Fonts->AddFontFromFileTTF(font,16,NULL,glyphRanges.Data)) io.Fonts->AddFontDefault();
-#endif
-#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
- web::InitializeUI();
-#else
- if (!ImGui_ImplWin32_Init(window)) { ImGui::DestroyContext(); return false; }
- if (!ImGui_ImplOpenGL2_Init()) { ImGui_ImplWin32_Shutdown(); ImGui::DestroyContext(); return false; }
-#endif
-
+ if(!host::InitUI(window,ranges))return false;
  LoadAdvancedOptions();initialized=true; return true;
 }
 void Shutdown() { if (!initialized) return; SaveAdvancedOptions();
-#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
- web::ShutdownUI();
-#else
- ImGui_ImplOpenGL2_Shutdown(); ImGui_ImplWin32_Shutdown();
-#endif
+ host::ShutdownUI();
  ImGui::DestroyContext(); initialized=false; }
 void BeginFrame() { if (!available||!initialized) return;
-#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
- web::BeginUI();
-#else
- ImGui_ImplOpenGL2_NewFrame(); ImGui_ImplWin32_NewFrame();
-#endif
+ host::BeginUI();
  ImGui::NewFrame(); panel::Begin(); }
 void EndFrame(bool render) { if (!available||!initialized) return; ImGui::Render();
-#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
- if(render)web::EndUI();
-#else
- ImGui_ImplOpenGL2_RenderDrawData(ImGui::GetDrawData());
-#endif
+ host::EndUI(render);
  }
 void WindowMessage(HWND window,UINT message,WPARAM key,LPARAM data) {
  if (!initialized || !available) return;
-#if !defined(__EMSCRIPTEN__) && !defined(TH05_PORTABLE)
- ImGui_ImplWin32_WndProcHandler(window,message,key,data);
-#endif
+ host::HandleMessage(window,message,key,data);
  AdvancedKeyEvent(message,key,data);
- if(message==WM_KEYDOWN&&key==VK_TAB&&CGame::s_pCurGame&&CGame::s_pCurGame->m_curSchemeID==4&&!AdvancedOpen()&&!ImGui::IsAnyItemActive()){
+ if(message==WM_KEYDOWN&&key==VK_TAB&&host::InStage()&&!AdvancedOpen()&&!ImGui::IsAnyItemActive()){
   if(!(data&(1L<<30)))infoOpen=!infoOpen;
   ImGui::GetIO().KeysDown[VK_TAB]=false;
  }
@@ -138,16 +99,11 @@ void WindowMessage(HWND window,UINT message,WPARAM key,LPARAM data) {
  }
 }
 void FocusPause(){pauseIndex=pauseAge=actionAge=0;pauseAction=-1;}
-void DrawPause(CStage& stage){
- if(!available||!initialized||AdvancedOpen())return;
- if(pauseAction>=0&&++actionAge>=10){
-  if(pauseAction==0)stage.PracticeResume();
-  else stage.PracticeExit(pauseAction);
-  return;
- }
+int DrawPauseMenu(){
+ if(!available||!initialized||AdvancedOpen())return -1;
+ if(pauseAction>=0&&++actionAge>=10)return pauseAction;
  const bool ready=++pauseAge>10&&pauseAction<0;
- const auto& g=CGame::GVar();
- const bool custom=g.m_bPracticeMode && g.m_practiceConfig.mode;
+ const bool custom=host::CustomPractice();
  const int firstRow=custom?48:20;
  panel::Panel box(panel::Surface::Score,92,custom?156:170,264,custom?156:128,ready);
  if(custom)box.Heading(locale::Text(u8"\u7ec3\u4e60\u6a21\u5f0f"));
@@ -163,6 +119,7 @@ void DrawPause(CStage& stage){
   if(panel::PointerMoved()&&box.Hover(6,y-3,252,25))pauseIndex=i;
   if(box.Row(y,pauseLabels[i],pauseIndex==i,25))pauseAction=i;
  }
+ return -1;
 }
 
 namespace {
@@ -234,8 +191,8 @@ void DrawTools(panel::Panel& box,bool compact){
  }
 }
 void DrawStatus() {
- if (!available || !initialized || !CGame::s_pCurGame || original::DemoActive()) return;
- if (CGame::s_pCurGame->m_curSchemeID==4 && !Replay())
+ if (!available || !initialized || !host::HasGame() || host::DemoActive()) return;
+ if (host::InStage() && !Replay())
   for (int i=0;i<ToolCount;i++) if (tools[i]) { MarkAssisted(); break; }
  if(AdvancedOpen()){assist.moving=false;DrawAdvanced();return;}
  DrawRuntimeHUD();

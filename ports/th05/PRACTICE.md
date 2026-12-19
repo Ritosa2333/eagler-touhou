@@ -100,6 +100,19 @@ F12 打开／关闭全屏 ImGui 高级选项，打开期间暂停游戏模拟与
 
 高级选项保存到 `thprac-uth05.ini`，不写入原游戏存档或录像参数。测试使用独立 sandbox，覆盖帧率、禁用键输入与录像隔离、不疮、判定点实际像素、锁时计时、快速重试和反应力测试。
 
+## 单机练习器的移植边界
+
+按[适配手册 §4](https://github.com/Ritosa2333/eagler-touhou/blob/562e42dc2d/docs/adaptation/thprac.md#4-全作入口清单)保留本项目已有的 uth05win 练习器。该版 fork 没有 TH05 的作品源文件。面板、热键及按键统计参考下文列出的紫版提交 `17780056107a014e88d35fceb3ad86c121d94287`；关卡参数、阶段表和本作界面沿用本仓库 TH05 实现。没有套用 TH15 挂点。多人版不启用这套练习器。
+
+更换游戏实现时，整体保留 `Game/Practice/`：
+
+1. `Practice.h` 是游戏调用入口。沿用初始化、窗口消息、每帧 BeginFrame → 当前场景菜单 → DrawStatus → EndFrame、退出清理的顺序。每次输入只分发一次。暂停可直接消费 `DrawPauseMenu()` 的结果，现有 `DrawPause(stage)` 负责转发给旧关卡。选关结果通过 `StartSetup()` 统一校验后交给宿主。
+2. 依照 `PracticeHost.h` 实现游戏侧接口。当前 `Game/PracticeHost.cpp` 连接场景、解锁、录像与 Demo 状态、开局、音效、存档路径、字体及绘制后端。攻击提示的阈值引用游戏实际使用的 `Original/CombatThresholds.h`。按键位序沿用 TH05：上下左右、X、Z、Shift、Ctrl 对应低八位。APS 以 56 次模拟更新为窗口，CSV 列序独立于输入位序。
+3. `ReadHud` 提供按键和锁时帧数；只有展开 Tab 时才调用 `ShowStageInfo`。当前 `Game/Stage/StagePracticeInfo.cpp` 从关卡构造当帧 `StageInfo`，交给 `DrawInfo`。分数是显示值，残机包含当前一命，倒计时是原生时间投影。双人 Boss 和人偶只传数值与活动标志。布局、四语言文案、按键面板及参数规则由练习器管理。
+4. 游戏侧继续执行关卡跳转、战斗、辅助效果、录像读写和重试；沿用 `Config` 和 TPC5 版本约定。移植时接回这些消费点及 ImGui、平台兼容层、`portable/Localization.hpp` 和翻译表、`portable/PracticeMobile.hpp` 及其公共头。模块可以单独编译，运行仍需要宿主和这些依赖。
+
+配置好桌面 CMake 工程后，`cmake --build <构建目录> --target th05_practice` 只编译练习器对象，`--target uth05` 将它们链接到游戏。Web 在此目录运行 `node scripts/build-eagler.mjs --practice-only` 仅编译练习器，去掉参数构建完整运行时。单独编译不能代替完整链接和进游戏验证。
+
 ## 构建
 
 需要 Visual Studio C++ Desktop、Windows 10 SDK 和 Python 3。ImGui v1.82 与 Win32／OpenGL2 backend 已固定在 `third_party/imgui`，许可证见该目录 `LICENSE.txt`。

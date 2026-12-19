@@ -1,6 +1,6 @@
 #include "Practice.h"
 #include "PracticePanel.h"
-#include "../Game.h"
+#include "PracticeHost.h"
 #include <cstdlib>
 #include <cstdio>
 #include <string>
@@ -22,11 +22,11 @@ struct MenuState {
 int regularDifficulty=-1;
 int Difficulty(const Config& p){
  if(p.stage==6)return 4;
- return regularDifficulty<0||!Available()?CGame::GVar().m_initDifficulty:regularDifficulty;
+ return regularDifficulty<0||!Available()?host::InitialDifficulty():regularDifficulty;
 }
 
 bool SetupStageAvailable(int stage){
- return stage>=0&&stage<=6&&(Available()||CGame::GVar().PracticeStageUnlocked(stage));
+ return stage>=0&&stage<=6&&(Available()||host::StageUnlocked(stage));
 }
 const char* DifficultyName(int level){
  static const char* const names[]={Text(u8"\u7b80\u5355"),Text(u8"\u666e\u901a"),Text(u8"\u56f0\u96be"),Text(u8"\u75af\u72c2"),"EXTRA"};
@@ -49,7 +49,7 @@ int SelectStage(Config& p,bool ready){
  if(ready&&Cancel())return 2;
  if(ready){
   const int next=Navigate(menu.stage,count);
-  if(next!=menu.stage)CGame::s_pCurGame->m_soundEffect.PlaySound(1);
+  if(next!=menu.stage)host::Play(host::Sound::Move);
   menu.stage=next;
  }
  if(PointerMoved()&&box.Hover(8,77,260,count*26))
@@ -61,7 +61,7 @@ int SelectStage(Config& p,bool ready){
   if(box.Click(184,39,84,32))direction=1;
   if(direction){
    regularDifficulty=(regularDifficulty+direction+4)%4;
-   CGame::s_pCurGame->m_soundEffect.PlaySound(1);
+   host::Play(host::Sound::Move);
   }
  }
  box.Text(16,47,Text(u8"\u96be\u5ea6"),active);
@@ -84,7 +84,7 @@ int SelectStage(Config& p,bool ready){
    p.stage=i;
    menu.stages=false;
    menu.focus=-1;
-   CGame::s_pCurGame->m_soundEffect.PlaySound(11);
+   host::Play(host::Sound::Confirm);
   }
  }
  box.Rule(264);
@@ -133,7 +133,7 @@ std::vector<Field> Fields(Config& p,int difficulty,std::string& hint){
     }
     if(const auto* bomb=BombHint(p.stage,p.warp,s->phase)){
      char text[256];
-     std::snprintf(text,sizeof(text),bomb,original::ExtraAliceBombTimer-1);
+     std::snprintf(text,sizeof(text),bomb,host::thresholds.aliceBombTimer-1);
      if(!hint.empty())hint+="  ";
      hint+=text;
     }
@@ -202,7 +202,7 @@ void DrawField(const Panel& box,Config& p,const Field& f,int y,int pitch,bool se
    }
    if(&value==&p.rage&&p.stage==0&&p.warp==1)
     p.startHP=p.rage?200:SelectedSection(p.stage,p.warp,p.section)->startHP;
-   CGame::s_pCurGame->m_soundEffect.PlaySound(1);
+   host::Play(host::Sound::Move);
   }
   box.Text(338,y,f.choices[value],color,true);
   return;
@@ -251,7 +251,7 @@ int Parameters(Config& p){
  if(menu.editing)Edit(fields[menu.focus]);
  else if(!menu.drag){
   int next=Navigate(menu.focus,count+1);
-  if(next!=menu.focus)CGame::s_pCurGame->m_soundEffect.PlaySound(1);
+  if(next!=menu.focus)host::Play(host::Sound::Move);
   menu.focus=next;
   if(PointerMoved()&&box.Hover(4,43,356,count*pitch))
    menu.focus=(int(ImGui::GetIO().MousePos.y-box.origin.y)-43)/pitch;
@@ -267,7 +267,7 @@ int Parameters(Config& p){
  if(accept&&(Cancel()||box.Click(220,footer+4,140,32))){
   menu.stages=true;
   menu.drag=nullptr;
-  CGame::s_pCurGame->m_soundEffect.PlaySound(1);
+  host::Play(host::Sound::Move);
  }else if(accept&&unlocked&&p.Valid(Difficulty(p))&&
           ((menu.focus==count&&Confirm())||box.Click(8,footer+4,180,32)))return 1;
  return 0;
@@ -278,19 +278,19 @@ bool EditingSetupNumber(){return menu.editing;}
 Config& MenuConfig(){static Config value;return value;}
 void OpenSetup(int stage){
  menu=MenuState{};
- regularDifficulty=CGame::GVar().m_initDifficulty;
+ regularDifficulty=host::InitialDifficulty();
  static bool first=true;
  if(first){MenuConfig().mode=1;MenuConfig().stage=stage;first=false;}
  menu.stage=Config::Bound(MenuConfig().stage,0,SetupStageAvailable(6)?6:5);
 }
 bool StartSetup(){
- auto& g=CGame::GVar();Config p=MenuConfig();if(!Available()){const int stage=p.stage;p=Config();p.stage=stage;p.mode=0;}
+ Config p=MenuConfig();if(!Available()){const int stage=p.stage;p=Config();p.stage=stage;p.mode=0;}
  const int difficulty=Difficulty(p);
  p.Clamp(difficulty);
  if(!p.Valid(difficulty))return false;
  if(!SetupStageAvailable(p.stage))return false;
- g.m_practiceConfig=p;g.m_playStage=p.stage;g.m_playDifficulty=difficulty;
- g.m_bPracticeMode=true;g.m_bReplayMode=false;g.OnBeginGame();return true;
+ host::BeginPractice(p,difficulty);
+ return true;
 }
 int DrawSetup(int age){
  if(!ImGui::GetCurrentContext()||AdvancedOpen())return 0;

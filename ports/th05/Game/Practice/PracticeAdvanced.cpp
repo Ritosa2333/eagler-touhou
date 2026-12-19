@@ -5,8 +5,9 @@
 #include "Practice.h"
 #include "PracticePanel.h"
 #include "KeyMonitor.h"
-#include "../Game.h"
-#include "../Stage/Stage.h"
+#include "PracticeHost.h"
+#include <cstring>
+#include <string>
 #include "../../third_party/imgui/imgui.h"
 #include "../../third_party/imgui/imgui_internal.h"
 #include <random>
@@ -15,7 +16,7 @@
 namespace th5w { namespace practice {
 namespace {
 AdvancedOptions options;int fpsDraft=56;bool open=false,retryRequest=false,quickIntro=false;
-const char* settingsFile=TH05_SAVE("thprac-uth05.ini");
+using host::settingsFile;
 const char* const CountdownLabel=th5w::locale::Text(u8"\u9636\u6bb5\u5269\u4f59\u65f6\u95f4/\u6b21\u6570\u663e\u793a");
 const char* const CountdownUnitsLabel=th5w::locale::Text(u8"\u8ba1\u65f6\u5355\u4f4d");
 const char* const NativeSecondsLabel=th5w::locale::Text(u8"\u539f\u901f\u79d2\u6570");
@@ -25,14 +26,14 @@ double ClockMs(){LARGE_INTEGER now,freq;QueryPerformanceCounter(&now);QueryPerfo
 double WaitMs(){static std::mt19937 random(GetTickCount());return std::uniform_int_distribution<int>(1200,3500)(random);}
 bool Shift(){const auto& io=ImGui::GetIO();return io.KeysDown[VK_SHIFT]||io.KeysDown[VK_LSHIFT]||io.KeysDown[VK_RSHIFT];}
 }
-AdvancedOptions& Options(){static AdvancedOptions native;return original::DemoActive()||!Available()?native:options;}
-bool AdvancedOpen(){return Available()&&mobile::CapturesAdvanced(open)&&!original::DemoActive();}
+AdvancedOptions& Options(){static AdvancedOptions native;return host::DemoActive()||!Available()?native:options;}
+bool AdvancedOpen(){return Available()&&mobile::CapturesAdvanced(open)&&!host::DemoActive();}
 void SetAdvancedOpen(bool value){open=value;
 #ifdef __EMSCRIPTEN__
  if(mobile::Enabled()){eagler::thprac::mobile::expanded[eagler::thprac::mobile::Advanced]=value;if(value)eagler::thprac::mobile::visible=true;}
 #endif
  if(value)fpsDraft=options.fps;if(!value){Reaction().Reset();SaveAdvancedOptions();}}
-float GameFPS(){return original::DemoActive()||!Available()?56.f:float(Config::Bound(options.fps,1,6000));}
+float GameFPS(){return host::DemoActive()||!Available()?56.f:float(Config::Bound(options.fps,1,6000));}
 unsigned short FilterGameplayInput(unsigned short raw,bool replay){
  if(replay||!Available())return raw;
  if(options.disableX)raw&=~16;if(options.disableZ)raw&=~32;if(options.disableShift)raw&=~64;if(options.forceShift)raw|=64;
@@ -102,16 +103,16 @@ void SaveAdvancedOptions(){
  WritePrivateProfileStringA("Advanced","fastRetry",options.fastRetry?"1":"0",settingsFile);
 }
 void AdvancedKeyEvent(UINT message,WPARAM key,LPARAM data){
- if(original::DemoActive()||!Available())return;
+ if(host::DemoActive()||!Available())return;
  if(message==WM_KILLFOCUS){retryRequest=false;return;}
  if(message!=WM_KEYDOWN||(data&(1L<<30)))return;
  if(key==VK_F12){SetAdvancedOpen(!open);return;}
- if(!Available()||open||!CGame::s_pCurGame||CGame::s_pCurGame->m_curSchemeID!=4||CGame::GVar().m_bReplayMode||!Shift()||ImGui::GetIO().WantTextInput)return;
+ if(!Available()||open||!host::InStage()||host::PlayingReplay()||!Shift()||ImGui::GetIO().WantTextInput)return;
  bool changed=false;
  if(key=='D'){options.disableX=!options.disableX;changed=true;}
  if(key=='A'){options.disableShift=!options.disableShift;changed=true;}
  if(key=='S'){options.disableZ=!options.disableZ;changed=true;}
- if(key=='F'&&options.fastRetry&&CGame::GVar().m_bPracticeMode)retryRequest=true;
+ if(key=='F'&&options.fastRetry&&host::PracticeMode())retryRequest=true;
  if(changed)SaveAdvancedOptions();
 }
 ReactionTest::ReactionTest(){Reset();}
@@ -366,15 +367,15 @@ void DrawAdvanced(){
  ui.Finish();
 }
 void DrawRuntimeHUD(){
- if(!Available()||AdvancedOpen()||!CGame::s_pCurGame||CGame::s_pCurGame->m_curSchemeID!=4||!CGame::s_pCurGame->m_pCurScheme)return;
- auto* stage=static_cast<CStage*>(CGame::s_pCurGame->m_pCurScheme);
- if(options.lockTimer&&Enabled(LockTimeout)&&stage->LockTimerFrames()>0){
-  char value[32];sprintf_s(value,"%.2f",stage->LockTimerFrames()/56.f);auto* draw=ImGui::GetForegroundDrawList();ImVec2 size=ImGui::CalcTextSize(value);draw->AddRectFilled(ImVec2(32,0),ImVec2(110,size.y),IM_COL32_WHITE);draw->AddText(ImVec2(110-size.x,0),IM_COL32_BLACK,value);
+ host::HudState hud;
+ if(!Available()||AdvancedOpen()||!host::ReadHud(hud))return;
+ if(options.lockTimer&&Enabled(LockTimeout)&&hud.lockFrames>0){
+  char value[32];sprintf_s(value,"%.2f",hud.lockFrames/56.f);auto* draw=ImGui::GetForegroundDrawList();ImVec2 size=ImGui::CalcTextSize(value);draw->AddRectFilled(ImVec2(32,0),ImVec2(110,size.y),IM_COL32_WHITE);draw->AddText(ImVec2(110-size.x,0),IM_COL32_BLACK,value);
  }
  const bool details=ShowInGameInfo();
- if(details)stage->DrawPracticeInfo();
+ if(details)host::ShowStageInfo();
  if(!details&&!options.showKeys)return;
- DrawKeys(stage->GetCurKeyState());
+ DrawKeys(hud.keys);
  char aps[32];
  sprintf_s(aps,"APS %d",CurrentKeyAPS());
  ImGui::GetForegroundDrawList()->AddText(ImVec2(632-ImGui::CalcTextSize(aps).x,24),panel::cyan,aps);
