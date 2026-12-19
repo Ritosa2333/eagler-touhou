@@ -1,3 +1,4 @@
+#include "practice/practice_assist.hpp"
 #include "replay_session.hpp"
 #include <iostream>
 #include <source_location>
@@ -185,7 +186,7 @@ int main(int argc,char **argv){
             PracticeBuilder initial(root,random,std::nullopt,first),next(root,random,std::nullopt,retry);
             check(initial.status()==PracticeBuilder::Status::Ready&&next.status()==PracticeBuilder::Status::Ready);
             check(initial.seed()==first&&next.seed()==retry&&initial.recipe()==random&&next.recipe()==random);
-            const PracticeSession attempt(next.recipe(),std::nullopt,next.seed());
+            const PracticeSession attempt(next.recipe(),next.seed());
             check(attempt.recipe==random&&attempt.seed()==retry);
             check(initial.scene()->runtime.random.bytes!=next.scene()->runtime.random.bytes);
             auto fixed=spec;fixed.seed=retry;
@@ -276,7 +277,7 @@ int main(int argc,char **argv){
             if(builder.status()!=soew::PracticeBuilder::Status::Ready)throw std::runtime_error(builder.error());
             auto scene=builder.release();
             check(scene->runtime.scroll.progress==58&&scene->runtime.dispatch.cursor>=17&&!scene->runtime.frame_prepared);
-            soew::PracticeSession chapter(spec,checkpoint);
+            soew::PracticeSession chapter(spec);
             for(unsigned i=0;i<10000&&scene->runtime.scroll.progress<112;++i){scene->life.invincibility=200;chapter.tick(*scene,0);}
             check(chapter.result()==soew::PracticeSession::Result::Running);
             check(scene->runtime.scroll.progress==112&&scene->runtime.scroll.pending_progress);
@@ -285,7 +286,7 @@ int main(int argc,char **argv){
             soew::PracticeCheckpoint preboss;preboss.end_at_preboss=true;
             spec.section=soew::PracticeSection::StageStart;spec.chapter_id=-1;
             auto held=build(root,spec,256);held->runtime.scroll.done=true;
-            soew::PracticeSession end(spec,preboss);end.tick(*held,0);
+            soew::PracticeSession end(spec);end.tick(*held,0);
             check(end.result()==soew::PracticeSession::Result::Running&&held->preboss_started&&held->dialogue.active());
             spec.section=soew::PracticeSection::Chapter;spec.chapter_id=0;
             soew::PracticeCheckpoint start;start.stage=0;start.chapter_id=0;start.progress=0;start.end_progress=58;

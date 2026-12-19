@@ -491,7 +491,7 @@ void practice_language_baseline(const fs::path &root){
         const auto scene=builder.release();
         // Pinned against the original staged JA/EN records, before the Chinese display path.
         check(scene->language==base&&practice_replay_start_digest(*scene)==expected);
-        PracticeSession session(spec,{},spec.seed);
+        PracticeSession session(spec,spec.seed);
         NativeReplayRecorder recorder(practice_replay_config(spec,1,true,false),{spec,scene->language,expected});
         for(unsigned i=0;i<64;++i){
             const auto event=practice_replay_tick(*scene,i%2?Shot|Left:UpRight,false,false);
@@ -561,7 +561,7 @@ void practice_recordings(const fs::path &root){
         PracticeBuilder builder(root,spec,{},seed,true);
         if(builder.status()!=PracticeBuilder::Status::Ready)throw std::runtime_error(builder.error());
         auto scene=builder.release();
-        PracticeSession session(spec,{},seed);
+        PracticeSession session(spec,seed);
         spec.seed=seed;
         const auto config=practice_replay_config(spec,1,true,false);
         NativeReplayRecorder recorder(config,{spec,Language::Japanese,practice_replay_start_digest(*scene),practice_start_rule(spec)});

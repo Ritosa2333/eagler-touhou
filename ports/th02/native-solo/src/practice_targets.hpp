@@ -1,7 +1,8 @@
 #pragma once
-#include "practice_menu.hpp"
+#include "practice/contract.hpp"
 #include "stage3_practice_evidence.hpp"
 #include <optional>
+#include <stdexcept>
 
 namespace soew {
 // Azinn OP/MAIN identities and direct scroll coordinates; published selections

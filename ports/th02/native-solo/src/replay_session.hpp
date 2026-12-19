@@ -263,7 +263,7 @@ public:
             if(!run.summary||!native_replay_detail::valid_practice_config(run.config,*run.practice))
                 throw std::runtime_error("Invalid Practice replay session");
             practice_=run.practice;
-            practice_session_.emplace(practice_->spec,std::nullopt,practice_->spec.seed);
+            practice_session_.emplace(practice_->spec,practice_->spec.seed);
         }
     }
     const std::optional<NativeReplaySummary> &summary()const{return summary_;}

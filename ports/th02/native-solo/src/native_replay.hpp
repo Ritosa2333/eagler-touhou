@@ -2,6 +2,7 @@
 #include "core_contract.hpp"
 #include "player_motion.hpp"
 #include "practice_targets.hpp"
+#include "contract/language.hpp"
 #include <algorithm>
 #include <array>
 #include <atomic>

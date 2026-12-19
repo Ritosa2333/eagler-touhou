@@ -38,19 +38,19 @@ struct RetryHostProbe {
     }
     void intro_finished(){if(waiting&&seen&&intro_expected)intro_end=Clock::now();}
     template<class Host> void presented(const Host &app){
-        if(!waiting||!seen||!app.practice_session||app.practice_visible||!app.stage_scene)return;
+        if(!waiting||!seen||!app.practice.session||app.practice.visible||!app.stage_scene)return;
         if(app.stage_intro.active()){
             if(intro_first_paint==Clock::time_point{})intro_first_paint=Clock::now();
             return;
         }
-        if(app.stage_entry_release||app.stage_scene->paused||!app.practice_session->samples())return;
+        if(app.stage_entry_release||app.stage_scene->paused||!app.practice.session->samples())return;
         if(first_paint==Clock::time_point{})first_paint=Clock::now();
         finish_sample();
     }
     template<class Host> void audio_pumped(const Host &app){
-        if(!waiting||!seen||mode==0||first_done!=Clock::time_point{}||!app.practice_session||!app.audio.active()||!app.audio.completed_frames())return;
+        if(!waiting||!seen||mode==0||first_done!=Clock::time_point{}||!app.practice.session||!app.audio.active()||!app.audio.completed_frames())return;
         if(app.audio.playback_generation()==prior_playback_generation||
-           app.audio.positioned_measure()!=soew::practice_music_measure(app.practice_session->recipe))return;
+           app.audio.positioned_measure()!=soew::practice_music_measure(app.practice.session->recipe))return;
         restored=app.audio.checkpoint_restored();
         first_done=Clock::now();
         finish_sample();
@@ -62,15 +62,15 @@ struct RetryHostProbe {
     }
     template<class Host> void step(HWND hwnd,Host &app){
         auto tap=[&](int k){SendMessageW(hwnd,WM_KEYDOWN,k,0);SendMessageW(hwnd,WM_KEYUP,k,0);};
-        if(!app.practice_session&&!app.practice_audio_load&&!app.practice_builder&&!app.practice_load){
-            if(count){app.failed=true;std::cerr<<"retry_host_failure=preparation "<<app.practice_menu.warning<<std::endl;DestroyWindow(hwnd);return;}
+        if(!app.practice.session&&!app.practice_audio_load&&!app.practice_builder&&!app.practice_load){
+            if(count){app.failed=true;std::cerr<<"retry_host_failure=preparation "<<app.practice.menu.warning<<std::endl;DestroyWindow(hwnd);return;}
             app.menu.music=mode;
             if(disable_intro)app.menu.stage_intro=false;
-            auto &m=app.practice_menu;m.spec=recipe();
-            app.practice_visible=true;m.selected=m.row_count()-2;m.allowed=true;
+            auto &m=app.practice.menu;m.spec=recipe();
+            app.practice.visible=true;m.selected=m.row_count()-2;m.allowed=true;
             start_sample(app);++count;tap(VK_RETURN);return;
         }
-        if(waiting||!app.practice_session||app.practice_load||app.practice_audio_load||app.practice_builder||app.stage_entry_release||app.stage_scene->paused||!app.practice_session->samples())return;
+        if(waiting||!app.practice.session||app.practice_load||app.practice_audio_load||app.practice_builder||app.stage_entry_release||app.stage_scene->paused||!app.practice.session->samples())return;
         if(iteration==sample_count){
             if(missed_budget){app.failed=true;std::cerr<<"retry_host_failure=checkpoint_or_budget\n";}
             DestroyWindow(hwnd);return;

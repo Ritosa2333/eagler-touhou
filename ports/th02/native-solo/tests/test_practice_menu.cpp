@@ -1,7 +1,6 @@
 #include "practice_targets.hpp"
-#include "practice_panel.hpp"
-#include "practice_assist.hpp"
-#include "practice_tools_panel.hpp"
+#include "practice_host.hpp"
+#include "frame_pacing.hpp"
 #include "stage3_practice_evidence.hpp"
 #include "practice_music.hpp"
 #include <iostream>
@@ -174,21 +173,21 @@ void test_panel(){
     const auto has=[&](F field){const auto fields=panel.fields(menu);return std::find(fields.begin(),fields.end(),field)!=fields.end();};
     const auto initial=menu.spec;
     native_tap(Menu::confirm);native_tap(Menu::confirm);
-    check(native.shot_screen&&native.shot_confirmed&&!panel.open_from_shot(menu,native));
+    check(native.shot_screen&&native.shot_confirmed&&!soew::open_practice_from_shot(panel,menu,native));
     native_tap(Menu::cancel);native.selected=Menu::practice_entry;
     check(native_tap(Menu::confirm)==Menu::practice_entry);
     native.begin_practice_shot_select(initial.shot);
-    check(native.practice_shot_select()&&!native.extra_mode&&native.shot==initial.shot&&!panel.open_from_shot(menu,native));
+    check(native.practice_shot_select()&&!native.extra_mode&&native.shot==initial.shot&&!soew::open_practice_from_shot(panel,menu,native));
     native_tap(Menu::right);check(native.shot==2&&menu.spec==initial);
     native_tap(Menu::confirm);
-    check(panel.open_from_shot(menu,native)&&panel.page==P::Stages&&panel.shot==2&&menu.spec==initial);
+    check(soew::open_practice_from_shot(panel,menu,native)&&panel.page==P::Stages&&panel.shot==2&&menu.spec==initial);
     check(!native.shot_screen&&!native.shot_confirmed&&panel.update(menu,M::confirm)==A::None&&panel.page==P::Stages);
     tap(M::up);tap(M::up);check(panel.stage_cursor==practice_extra_stage&&menu.spec==initial);
     check(tap(M::cancel)==A::Back&&menu.spec==initial);
     native.begin_practice_shot_select(panel.shot);
     native_tap(Menu::cancel);
     check(!native.shot_screen&&native.selected==Menu::practice_entry);
-    native.begin_practice_shot_select(panel.shot);native_tap(Menu::confirm);check(panel.open_from_shot(menu,native));
+    native.begin_practice_shot_select(panel.shot);native_tap(Menu::confirm);check(soew::open_practice_from_shot(panel,menu,native));
     tap(M::up);tap(M::up);tap(M::confirm);
     check(panel.page==P::Setup&&panel.focused(F::Start)&&menu.spec.shot==2&&menu.spec.stage==practice_extra_stage&&menu.spec.rank==4&&!has(F::Rank));
     check(has(F::Power)&&has(F::Lives)&&has(F::Bombs)&&has(F::SeedMode)&&has(F::Seed));
@@ -351,18 +350,18 @@ void test_floating_panels(){
     const int index=tools.row_at({346,130+T::pitch+4});
     check(tools.in_header({46,20})&&index==T::first_language+2);
     const auto row=tools.row(index);check(row.kind==K::Language&&row.index==2);
-    check(tools.apply_menu_row(native,row)&&native.language==L::ChineseSimplified);
+    check(soew::apply_practice_setting(native,row)&&native.language==L::ChineseSimplified);
     const auto hitboxes=tools.row(T::first_setting);
     const auto autofire=tools.row(T::first_setting+1);
     check(hitboxes.kind==K::Setting&&autofire.kind==K::Setting);
     check(tools.row_at({hitboxes.bounds.left+6,hitboxes.bounds.top+4})==T::first_setting);
-    check(tools.apply_menu_row(native,hitboxes,-1)&&native.hitboxes==HitboxMode::All);
-    check(tools.apply_menu_row(native,hitboxes)&&native.hitboxes==HitboxMode::Off);
-    check(tools.apply_menu_row(native,hitboxes)&&native.hitboxes==HitboxMode::Self);
-    check(tools.apply_menu_row(native,autofire)&&native.autofire&&!native.fast_autofire);
-    check(tools.apply_menu_row(native,autofire)&&native.autofire&&native.fast_autofire);
-    check(tools.apply_menu_row(native,autofire)&&!native.autofire);
-    check(tools.apply_menu_row(native,tools.row(T::first_language+3))&&native.language==L::ChineseTraditional);
+    check(soew::apply_practice_setting(native,hitboxes,-1)&&native.hitboxes==HitboxMode::All);
+    check(soew::apply_practice_setting(native,hitboxes)&&native.hitboxes==HitboxMode::Off);
+    check(soew::apply_practice_setting(native,hitboxes)&&native.hitboxes==HitboxMode::Self);
+    check(soew::apply_practice_setting(native,autofire)&&native.autofire&&!native.fast_autofire);
+    check(soew::apply_practice_setting(native,autofire)&&native.autofire&&native.fast_autofire);
+    check(soew::apply_practice_setting(native,autofire)&&!native.autofire);
+    check(soew::apply_practice_setting(native,tools.row(T::first_language+3))&&native.language==L::ChineseTraditional);
     check(!tools.toggle(true,true,Mode::Setup)&&tools.open);
     check(tools.toggle(true,false,Mode::Setup)&&!tools.open);
 
