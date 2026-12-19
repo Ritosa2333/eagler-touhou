@@ -1,14 +1,13 @@
-#include "../../portable/Localization.hpp"
-#include "../../portable/PracticeMobile.hpp"
+#include <portable/Localization.hpp>
+#include <portable/PracticeMobile.hpp>
 // Adapted from purple thprac THAdvOptWnd, GameFPSOpt, DisableKeyOpt,
 // KeyHUDOpt and THGuiTestReactionTest. Native TH05 runs at 56 FPS.
 #include "Practice.h"
 #include "PracticePanel.h"
 #include "KeyMonitor.h"
-#include "../Game.h"
-#include "../Stage/Stage.h"
-#include "../../third_party/imgui/imgui.h"
-#include "../../third_party/imgui/imgui_internal.h"
+#include "PracticeHost.h"
+#include <imgui.h>
+#include <imgui_internal.h>
 #include <random>
 #include <cmath>
 #include <cstring>
@@ -16,7 +15,11 @@
 namespace th5w { namespace practice {
 namespace {
 AdvancedOptions options;int fpsDraft=56;bool open=false,retryRequest=false,quickIntro=false;
-const char* settingsFile=TH05_SAVE("thprac-th04.ini");
+#if defined(__EMSCRIPTEN__)
+constexpr auto settingsFile="/savesth04/thprac-th04.ini";
+#else
+constexpr auto settingsFile="thprac-th04.ini";
+#endif
 const char* const CountdownLabel=th5w::locale::Text(u8"\u9636\u6bb5\u5269\u4f59\u65f6\u95f4/\u6b21\u6570\u663e\u793a");
 const char* const CountdownUnitsLabel=th5w::locale::Text(u8"\u8ba1\u65f6\u5355\u4f4d");
 const char* const NativeSecondsLabel=th5w::locale::Text(u8"\u539f\u901f\u79d2\u6570");
@@ -27,14 +30,14 @@ double WaitMs(){static std::mt19937 random(GetTickCount());return std::uniform_i
 bool Shift(){const auto& io=ImGui::GetIO();return io.KeysDown[VK_SHIFT]||io.KeysDown[VK_LSHIFT]||io.KeysDown[VK_RSHIFT];}
 
 }
-AdvancedOptions& Options(){static AdvancedOptions native;return original::DemoActive()||!Available()?native:options;}
-bool AdvancedOpen(){return Available()&&mobile::CapturesAdvanced(open)&&!original::DemoActive();}
+AdvancedOptions& Options(){static AdvancedOptions native;return host::Demo()||!Available()?native:options;}
+bool AdvancedOpen(){return Available()&&mobile::CapturesAdvanced(open)&&!host::Demo();}
 void SetAdvancedOpen(bool value){open=value;
 #if defined(__EMSCRIPTEN__)
  if(mobile::Enabled()){eagler::thprac::mobile::expanded[eagler::thprac::mobile::Advanced]=value;if(value)eagler::thprac::mobile::visible=true;}
 #endif
  if(value)fpsDraft=options.fps;if(!value){Reaction().Reset();SaveAdvancedOptions();}}
-float GameFPS(){return original::DemoActive()||!Available()?56.f:float(Config::Bound(options.fps,1,6000));}
+float GameFPS(){return host::Demo()||!Available()?56.f:float(Config::Bound(options.fps,1,6000));}
 unsigned short FilterGameplayInput(unsigned short raw,bool replay){
  if(replay||!Available())return raw;
  if(options.disableX)raw&=~16;if(options.disableZ)raw&=~32;if(options.disableShift)raw&=~64;if(options.forceShift)raw|=64;
@@ -94,16 +97,16 @@ void SaveAdvancedOptions(){
  WritePrivateProfileStringA("Advanced","alwaysHitbox",options.alwaysHitbox?"1":"0",settingsFile);
 }
 void AdvancedKeyEvent(UINT message,WPARAM key,LPARAM data){
- if(original::DemoActive()||!Available())return;
+ if(host::Demo()||!Available())return;
  if(message==WM_KILLFOCUS){retryRequest=false;return;}
  if(message!=WM_KEYDOWN||(data&(1L<<30)))return;
  if(key==VK_F12){SetAdvancedOpen(!open);return;}
- if(!Available()||open||!CGame::s_pCurGame||CGame::s_pCurGame->m_curSchemeID!=4||CGame::GVar().m_bReplayMode||!Shift()||ImGui::GetIO().WantTextInput)return;
+ if(!Available()||open||host::CurrentScene()!=host::Scene::Stage||host::Replay()||!Shift()||ImGui::GetIO().WantTextInput)return;
  bool changed=false;
  if(key=='D'){options.disableX=!options.disableX;changed=true;}
  if(key=='A'){options.disableShift=!options.disableShift;changed=true;}
  if(key=='S'){options.disableZ=!options.disableZ;changed=true;}
- if(key=='F'&&options.fastRetry&&CGame::GVar().m_bPracticeMode)retryRequest=true;
+ if(key=='F'&&options.fastRetry&&host::Practice())retryRequest=true;
  if(changed)SaveAdvancedOptions();
 }
 ReactionTest::ReactionTest(){Reset();}
@@ -199,7 +202,8 @@ void Gameplay(OptionsPage& ui){
  ui.Switch(Text(u8"\u706b\u529b\u72b6\u6001\u4ee5\u6570\u5b57\u663e\u793a"),options.numericPower);
  ui.Switch(Text(u8"\u542f\u7528\u9501\u65f6\u8ba1\u65f6"),options.lockTimer);
  ui.Switch(Text(u8"\u7ec3\u4e60\u6a21\u5f0f\u5feb\u901fre"),options.fastRetry,true,Text(u8"\u7ec3\u4e60\u4e2d Miss \u540e\u81ea\u52a8\u91cd\u8bd5\uff1bShift+F \u53ef\u624b\u52a8\u89e6\u53d1\u3002"));
- if(ui.Switch(Text(u8"\u4f4e\u901f\u65f6\u663e\u793a"),CGame::GVar().m_options.playerPoint)) CGame::GVar().SaveConfig();
+ bool focusPoint=host::FocusPoint();
+ if(ui.Switch(Text(u8"\u4f4e\u901f\u65f6\u663e\u793a"),focusPoint)) host::SetFocusPoint(focusPoint);
  ui.Switch(Text(u8"\u5e38\u9a7b\u5224\u5b9a\u70b9"),options.alwaysHitbox);
 }
 
@@ -304,10 +308,7 @@ void DrawAdvanced(){
  const char* names[]={u8"\u7b80\u4f53\u4e2d\u6587",u8"\u7e41\u9ad4\u4e2d\u6587",u8"\u65e5\u672c\u8a9e","English"};
  for(int i=0;i<4;++i)
   if(language.Row(46+i*32,names[i],locale::PracticeLanguage()==languages[i],32)){
-   auto& g=CGame::GVar();
-   g.m_options.language=locale::LanguageIndex(languages[i]);
-   locale::Select(g.m_options.language);
-   g.SaveConfig();
+   host::SelectLanguage(languages[i]);
   }
  Panel box(Surface::Score,318,12,314,456);
  box.Heading(Text(u8"\u9ad8\u7ea7\u9009\u9879"));
@@ -357,10 +358,11 @@ void DrawAdvanced(){
  ui.Finish();
 }
 void DrawRuntimeHUD(){
- if(!Available()||AdvancedOpen()||!CGame::s_pCurGame||CGame::s_pCurGame->m_curSchemeID!=4||!CGame::s_pCurGame->m_pCurScheme)return;
- auto* stage=static_cast<CStage*>(CGame::s_pCurGame->m_pCurScheme);
- if(options.lockTimer&&Enabled(LockTimeout)&&stage->LockTimerFrames()>0){
-  char value[32];sprintf_s(value,"%.2f",stage->LockTimerFrames()/56.f);auto* draw=ImGui::GetForegroundDrawList();ImVec2 size=ImGui::CalcTextSize(value);draw->AddRectFilled(ImVec2(32,0),ImVec2(110,size.y),IM_COL32_WHITE);draw->AddText(ImVec2(110-size.x,0),IM_COL32_BLACK,value);
+ if(!Available()||AdvancedOpen()||host::CurrentScene()!=host::Scene::Stage)return;
+ if(!options.lockTimer||!Enabled(LockTimeout))return;
+ const int frames=host::LockTimerFrames();
+ if(frames>0){
+  char value[32];sprintf_s(value,"%.2f",frames/56.f);auto* draw=ImGui::GetForegroundDrawList();ImVec2 size=ImGui::CalcTextSize(value);draw->AddRectFilled(ImVec2(32,0),ImVec2(110,size.y),IM_COL32_WHITE);draw->AddText(ImVec2(110-size.x,0),IM_COL32_BLACK,value);
  }
 }
 const char* AdvancedGlyphs(){

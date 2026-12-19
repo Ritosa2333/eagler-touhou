@@ -1,6 +1,6 @@
 #pragma once
-#include "../../third_party/imgui/imgui.h"
-#include "../../portable/Localization.hpp"
+#include <imgui.h>
+#include <portable/Localization.hpp>
 #include <algorithm>
 #include <vector>
 

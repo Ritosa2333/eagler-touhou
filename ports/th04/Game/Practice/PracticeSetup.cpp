@@ -1,7 +1,6 @@
 #include "Practice.h"
 #include "PracticePanel.h"
-#include "../Game.h"
-#include "../OP/ScreenSupport.h"
+#include "PracticeHost.h"
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -22,11 +21,11 @@ struct MenuState {
 int regularDifficulty=-1;
 int Difficulty(const Config& p){
  if(p.stage==6)return 4;
- return regularDifficulty<0||!Available()?CGame::GVar().m_initDifficulty:regularDifficulty;
+ return regularDifficulty<0||!Available()?host::DefaultDifficulty():regularDifficulty;
 }
 
 bool SetupStageAvailable(int stage){
- return stage>=0&&stage<=6&&(Available()||CGame::GVar().PracticeStageUnlocked(stage));
+ return stage>=0&&stage<=6&&(Available()||host::StageUnlocked(stage));
 }
 const char* DifficultyName(int level){
  return locale::DifficultyNames[level];
@@ -48,7 +47,7 @@ int SelectStage(Config& p,bool ready){
  if(ready&&Cancel())return 2;
  if(ready){
   const int next=Navigate(menu.stage,count);
-  if(next!=menu.stage)op::Sound(1);
+  if(next!=menu.stage)host::Sound(1);
   menu.stage=next;
  }
  if(PointerMoved()&&box.Hover(8,77,260,count*26))
@@ -60,7 +59,7 @@ int SelectStage(Config& p,bool ready){
   if(box.Click(184,39,84,32))direction=1;
   if(direction){
    regularDifficulty=(regularDifficulty+direction+4)%4;
-   op::Sound(1);
+   host::Sound(1);
   }
  }
  box.Text(16,47,Text(u8"\u96be\u5ea6"),active);
@@ -82,7 +81,7 @@ int SelectStage(Config& p,bool ready){
    p.stage=i;
    menu.stages=false;
    menu.focus=-1;
-   op::Sound(11);
+   host::Sound(11);
   }
  }
  box.Rect(16,264,244,1,line);
@@ -177,7 +176,7 @@ void DrawField(const Panel& box,Config& p,const Field& f,int y,int pitch,bool se
    value=(value+delta+f.hi+1)%(f.hi+1);
    if(&value==&p.warp)ResetPhase(p);
    if(&value==&p.section){p.rage=0;p.startHP=-1;}
-   op::Sound(1);
+   host::Sound(1);
   }
   box.Text(338,y,f.choices[value],color,true);
   if(selected)box.Mark(346,y);
@@ -226,7 +225,7 @@ int Parameters(Config& p){
  if(menu.editing)Edit(fields[menu.focus]);
  else if(!menu.drag){
   int next=Navigate(menu.focus,count+1);
-  if(next!=menu.focus)op::Sound(1);
+  if(next!=menu.focus)host::Sound(1);
   menu.focus=next;
   if(PointerMoved()&&box.Hover(4,43,356,count*pitch))
    menu.focus=(int(ImGui::GetIO().MousePos.y-box.origin.y)-43)/pitch;
@@ -242,7 +241,7 @@ int Parameters(Config& p){
  if(accept&&(Cancel()||box.Click(220,footer+4,140,32))){
   menu.stages=true;
   menu.drag=nullptr;
-  op::Sound(1);
+  host::Sound(1);
  }else if(accept&&unlocked&&p.Valid(Difficulty(p))&&
           ((menu.focus==count&&Confirm())||box.Click(8,footer+4,180,32)))return 1;
  return 0;
@@ -254,17 +253,17 @@ Config& MenuConfig(){static Config value;return value;}
 void OpenSetup(int stage){
  menu=MenuState{};
  static bool first=true;
- if(first){regularDifficulty=CGame::GVar().m_initDifficulty;MenuConfig().mode=1;MenuConfig().stage=stage;first=false;}
+ if(first){regularDifficulty=host::DefaultDifficulty();MenuConfig().mode=1;MenuConfig().stage=stage;first=false;}
  menu.stage=Config::Bound(MenuConfig().stage,0,SetupStageAvailable(6)?6:5);
 }
 bool StartSetup(){
- auto& g=CGame::GVar();Config p=MenuConfig();if(!Available()){const int stage=p.stage;p=Config();p.stage=stage;p.mode=0;}
+ Config p=MenuConfig();if(!Available()){const int stage=p.stage;p=Config();p.stage=stage;p.mode=0;}
  const int difficulty=Difficulty(p);
  p.Clamp(difficulty);
  if(!p.Valid(difficulty))return false;
  if(!SetupStageAvailable(p.stage))return false;
- g.m_practiceConfig=p;g.m_playStage=p.stage;g.m_playDifficulty=difficulty;
- g.m_bPracticeMode=true;g.m_bReplayMode=false;g.OnBeginGame();return true;
+ host::Start(p,difficulty);
+ return true;
 }
 int DrawSetup(int age){
  if(!ImGui::GetCurrentContext()||AdvancedOpen())return 0;

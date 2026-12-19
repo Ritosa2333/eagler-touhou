@@ -800,14 +800,13 @@ void CStage::DebugStatus(char* out, int cap) const
 
 void CStage::ApplyPracticeWarp()
 {
- const auto& p=CGame::GVar().m_practiceConfig;
- if(!CGame::GVar().m_bPracticeMode||!p.mode||!p.warp||((p.stage==4||p.stage==5)&&p.warp==1))return;
- const int midFrames[]={3100,2600,1600,2800,300000,300000,5400};
- // ST01.STD spawns Kurumi as its last enemy before the dialogue gate.
  const auto& game=CGame::GVar();
- m_kurumiIntro=p.stage==1 && p.warp==2 && (!p.section || (p.HasDialogue() && p.dialogue))
-     && (!game.m_bReplayMode || game.m_replay.m_practiceVersion>=CReplay::KurumiIntroVersion);
- const int target=m_kurumiIntro?6830:p.warp==1?midFrames[game.m_playStage]:p.warp==3?p.frame:60000;
+ const auto& p=game.m_practiceConfig;
+ if(!game.m_bPracticeMode)return;
+ const auto warp=p.Target(game.m_bReplayMode?game.m_replay.m_practiceVersion:practice::Config::ReplayVersion);
+ if(warp.frame<0)return;
+ m_kurumiIntro=warp.kurumiIntro;
+ const int target=warp.frame;
  // Do not run combat, collect items, change resources or record fake inputs.
  // Advance the original background scroll.
  for(int frame=m_kurumiIntro?0:1;frame<target;frame++){
@@ -2188,7 +2187,12 @@ void CStage::StepPause(unsigned short liveInput)
 void CStage::DrawPause()
 {
  if (!m_bPaused)return;
- if (m_pauseOwner==PauseOwnerPractice){practice::DrawPause(*this);return;}
+ if (m_pauseOwner==PauseOwnerPractice){
+  const int action=practice::DrawPause();
+  if(action==0)PracticeResume();
+  else if(action>0)PracticeExit(action);
+  return;
+ }
  if (m_pauseOwner!=PauseOwnerVanilla||m_vPausePhase==VPauseInitialRelease)return;
  const unsigned char extPause[]={0xf0,0xf1,0};
  const unsigned char extResume[]={0xf2,0xf3,0};
