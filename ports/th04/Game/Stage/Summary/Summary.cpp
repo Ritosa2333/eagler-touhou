@@ -113,8 +113,9 @@ CSummary::Snapshot CSummary::BuildSnapshot() const
 	snapshot.components[1]=m_pStage->m_pChara->GetPower()*5;
 	snapshot.components[2]=uint32_t(m_pStage->GetDreamScore());
 	snapshot.components[3]=uint16_t(m_pStage->m_curNGraze*5);
+	// MAIN:25118-25137 subtracts one life in AX, then zero-extends the word.
 	snapshot.components[4]=snapshot.allClear?uint16_t(
-		(std::max)(0,m_pStage->m_nCurLife-1)*(snapshot.extra?3000:1000)):0;
+		(m_pStage->m_nCurLife-1)*(snapshot.extra?3000:1000)):0;
 	snapshot.pointCount=uint8_t(m_pStage->m_curNPointItem);
 	uint32_t sum=0;
 	for (int i=0;i<5;++i) sum+=snapshot.components[i];
@@ -201,7 +202,7 @@ void CSummary::DrawSnapshot(const Snapshot& snapshot)
 	const unsigned char extCongratulation[]={0x5c,0x5d,0x5e,0x5f,0x60,0x61,0x62,0x63,0x64,0};
 	const bool all=snapshot.allClear;
 	if (!locale::Japanese()) {
-		const auto* heading=locale::Text(all?u8"\u5168\u5173\u901a\u5173":u8"\u8fc7\u5173\u5956\u52b1");
+		const auto* heading=locale::Text(all?u8"All Clear!":u8"Clear Bonus");
 		locale::Print(heading,224-locale::Pixels(heading)/2+offX,64+offY,1,1,1,2);
 	} else CTh5ExtFont::DrawExtString(all?extCongratulation:extClearBonus,100,(all?19:20)*8+offX,4*16+offY,1,1,1);
 	DrawRow(all?strAllClear:strStageBonus,all?6:7,snapshot.components[0]);

@@ -253,7 +253,7 @@ void CStage::DrawPracticeInfo() {
     Rule(104);
     Native(left,108,0xd6,4);
     Native(left,126,0xd7,3);
-    Right(right,108,to_string(m_drawHighScore*10));
+    Right(right,108,to_string(m_drawHighScore*10+m_drawHighScoreContinues));
     Right(right,126,to_string(m_drawScore*10+m_nContinueUsed),white,false);
     Rule(144);
     const int extra=DrawEnemyInfo(GetBossBarData(),true);

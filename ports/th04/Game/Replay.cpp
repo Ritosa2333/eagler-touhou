@@ -196,7 +196,8 @@ bool CReplay::SaveFile(const char *fileName)
  bool hasCarry=false;
  for(int i=0;i<7;i++) if(m_stageCarry[i].valid) hasCarry=true;
  if(hasCarry){
-  const unsigned int version=1;
+  unsigned int version=1;
+  for (const auto& carry:m_stageCarry) if (carry.NeedsV2()) version=2;
   FAIL_CLOSE_RETURN(fwrite("TCR4",1,4,fp)!=4)
   FAIL_CLOSE_RETURN(fwrite(&version,4,1,fp)!=1)
   for(int i=0;i<7;i++){
@@ -209,9 +210,13 @@ bool CReplay::SaveFile(const char *fileName)
    FAIL_CLOSE_RETURN(fwrite(&c.shotHitCounter,1,1,fp)!=1)
    FAIL_CLOSE_RETURN(fwrite(&c.movement,1,1,fp)!=1)
    FAIL_CLOSE_RETURN(fwrite(&c.scoreStep,2,1,fp)!=1)
-   FAIL_CLOSE_RETURN(fwrite(&c.sparkRingOffset,4,1,fp)!=1)
-   FAIL_CLOSE_RETURN(fwrite(&c.itemMissRankProgress,4,1,fp)!=1)
-   FAIL_CLOSE_RETURN(fwrite(&c.extendsGained,4,1,fp)!=1)
+   FAIL_CLOSE_RETURN(fwrite(&c.sparkRingOffset,2,1,fp)!=1)
+   FAIL_CLOSE_RETURN(fwrite(&c.misses,1,1,fp)!=1)
+   FAIL_CLOSE_RETURN(fwrite(&c.bombs,1,1,fp)!=1)
+   FAIL_CLOSE_RETURN(fwrite(&c.itemMissRankProgress,2,1,fp)!=1)
+   FAIL_CLOSE_RETURN(fwrite(&c.pendingLow,2,1,fp)!=1)
+   FAIL_CLOSE_RETURN(fwrite(&c.extendsGained,2,1,fp)!=1)
+   FAIL_CLOSE_RETURN(fwrite(&c.pendingHigh,2,1,fp)!=1)
    FAIL_CLOSE_RETURN(fwrite(&c.homingX,4,1,fp)!=1)
    FAIL_CLOSE_RETURN(fwrite(&c.homingY,4,1,fp)!=1)
    FAIL_CLOSE_RETURN(fwrite(&c.optionX,4,1,fp)!=1)
@@ -320,7 +325,7 @@ bool CReplay::LoadFile(const char *fileName)
     for(const auto progress:m_itemRankProgress)FAIL_CLOSE_RETURN(progress>=32)
    }
   }
-  else if(version!=1){FAIL_CLOSE_RETURN(true)}
+  else if(version!=1 && !(version==2 && !memcmp(sig,"TCR4",4))){FAIL_CLOSE_RETURN(true)}
   else if(!memcmp(sig,"TSP5",4)){unsigned int mode=0;FAIL_CLOSE_RETURN(seenSpeed||seenTouch||seenShot||seenCarry||fread(&mode,4,1,fp)!=1||mode>1) m_turboMode=mode!=0;seenSpeed=true;}
   else if(!memcmp(sig,"TCH5",4)){FAIL_CLOSE_RETURN(seenTouch||seenShot||seenCarry)seenTouch=true;
    for(int stage=0;stage<7;stage++){unsigned int count=0;FAIL_CLOSE_RETURN(fread(&count,4,1,fp)!=1||count>m_keyState[stage].size())
@@ -337,10 +342,11 @@ bool CReplay::LoadFile(const char *fileName)
                       fread(&c.midbossExplodeAngle,1,1,fp)!=1||fread(&c.flags,1,1,fp)!=1||
                       fread(&c.liveSeed,4,1,fp)!=1||fread(&c.shotHitCounter,1,1,fp)!=1||
                       fread(&c.movement,1,1,fp)!=1||fread(&c.scoreStep,2,1,fp)!=1||
-                      fread(&c.sparkRingOffset,4,1,fp)!=1||fread(&c.itemMissRankProgress,4,1,fp)!=1||
-                      fread(&c.extendsGained,4,1,fp)!=1||fread(&c.homingX,4,1,fp)!=1||
+                      fread(&c.sparkRingOffset,2,1,fp)!=1||fread(&c.misses,1,1,fp)!=1||fread(&c.bombs,1,1,fp)!=1||
+                      fread(&c.itemMissRankProgress,2,1,fp)!=1||fread(&c.pendingLow,2,1,fp)!=1||
+                      fread(&c.extendsGained,2,1,fp)!=1||fread(&c.pendingHigh,2,1,fp)!=1||fread(&c.homingX,4,1,fp)!=1||
                       fread(&c.homingY,4,1,fp)!=1||fread(&c.optionX,4,1,fp)!=1||fread(&c.optionY,4,1,fp)!=1)
-    FAIL_CLOSE_RETURN(c.valid>1||!c.ValidCounters()||!std::isfinite(c.homingX)||!std::isfinite(c.homingY)||!std::isfinite(c.optionX)||!std::isfinite(c.optionY))
+    FAIL_CLOSE_RETURN(!c.ValidScore(version,m_curScore[stage])||c.valid>1||!c.ValidCounters()||!std::isfinite(c.homingX)||!std::isfinite(c.homingY)||!std::isfinite(c.optionX)||!std::isfinite(c.optionY))
    }
   }
   else{FAIL_CLOSE_RETURN(true)}

@@ -180,16 +180,10 @@
     "無敵"
   ],
   [
-    "锁残/不疮",
-    "Lock lives / no Game Over",
-    "残機固定 / 保護",
-    "鎖殘/不瘡"
-  ],
-  [
-    "不疮",
-    "No Game Over",
+    "保留最后一命",
+    "Keep last life",
     "ゲームオーバー無効",
-    "不瘡"
+    "保留最後一命"
   ],
   [
     "锁梦点",
@@ -198,16 +192,16 @@
     "鎖夢點"
   ],
   [
-    "锁Bomb",
-    "Lock bombs",
+    "锁 Bomb",
+    "Lock Bomb",
     "ボム固定",
-    "鎖Bomb"
+    "鎖 Bomb"
   ],
   [
-    "锁火力",
+    "锁 Power",
     "Lock Power",
     "パワー固定",
-    "鎖火力"
+    "鎖 Power"
   ],
   [
     "锁时",
@@ -216,10 +210,10 @@
     "鎖時"
   ],
   [
-    "自动B",
-    "Auto bomb",
+    "自动 Bomb",
+    "Auto Bomb",
     "オートボム",
-    "自動B"
+    "自動 Bomb"
   ],
   [
     "敌人无敌",
@@ -244,18 +238,6 @@
     "Exit Without Saving",
     "保存せず終了",
     "不儲存並離開"
-  ],
-  [
-    "退出游戏",
-    "Save Replay and quit",
-    "リプレイ保存して終了",
-    "退出遊戲"
-  ],
-  [
-    "不存rep退出游戏",
-    "Quit without Replay",
-    "保存せずに終了",
-    "不存rep退出遊戲"
   ],
   [
     "重新开始",
@@ -306,22 +288,22 @@
     "無"
   ],
   [
-    "传送",
+    "起始位置",
     "Start at",
     "開始位置",
-    "傳送"
+    "起始位置"
   ],
   [
-    "道中Boss",
+    "道中 Boss",
     "Midboss",
     "中ボス",
-    "道中Boss"
+    "道中 Boss"
   ],
   [
-    "关底Boss",
+    "关底 Boss",
     "Boss",
     "ボス",
-    "關底Boss"
+    "關底 Boss"
   ],
   [
     "帧",
@@ -420,10 +402,10 @@
     "分數"
   ],
   [
-    "火力",
+    "Power",
     "Power",
     "パワー",
-    "火力"
+    "Power"
   ],
   [
     "擦弹",
@@ -450,10 +432,10 @@
     "夢點"
   ],
   [
-    "锁Rank",
+    "锁 Rank",
     "Lock Rank",
     "ランク固定",
-    "鎖Rank"
+    "鎖 Rank"
   ],
   [
     "参数无效",
@@ -462,16 +444,10 @@
     "參數無效"
   ],
   [
-    "实战进入该关卡后解锁练习",
+    "到达本面后解锁练习",
     "Reach this stage to unlock Practice",
     "本編で到達すると練習が解放されます",
-    "實戰進入該關卡後解鎖練習"
-  ],
-  [
-    "从关卡开始处开始（没有道中）",
-    "Start of stage (no midboss)",
-    "ステージ開始（中ボスなし）",
-    "從關卡開始處開始（沒有道中）"
+    "抵達此關後解鎖練習"
   ],
   [
     "高级选项",
@@ -564,28 +540,28 @@
     "啟用鎖時計時"
   ],
   [
-    "练习模式快速re",
-    "Practice fast retry",
+    "练习时自动重试",
+    "Auto-retry in Practice",
     "練習の高速リトライ",
-    "練習模式快速re"
+    "練習時自動重試"
   ],
   [
-    "将锁残修改为不疮",
-    "Protect last life (F2)",
-    "最後の残機を保護 (F2)",
-    "將鎖殘修改為不瘡"
+    "仅锁定最后一命",
+    "Protect last life",
+    "最後の残機を保護",
+    "僅鎖定最後一命"
   ],
   [
-    "梦槽状态以数字显示",
-    "Numeric Dream gauge",
+    "显示梦点数值",
+    "Show Dream value",
     "夢ゲージを数値表示",
-    "夢槽狀態以數字顯示"
+    "顯示夢點數值"
   ],
   [
-    "火力状态以数字显示",
-    "Numeric Power",
+    "显示 Power 数值",
+    "Show Power value",
     "パワーを数値表示",
-    "火力狀態以數字顯示"
+    "顯示 Power 數值"
   ],
   [
     "红魔乡式血条",
@@ -600,16 +576,16 @@
     "環形血條"
   ],
   [
-    "血条提示阶段",
+    "标记血条阶段",
     "Phase markers",
     "段階マーカー",
-    "血條提示階段"
+    "標記血條階段"
   ],
   [
-    "按星星显示阶段数",
+    "用星标显示阶段数",
     "Phase stars",
     "段階を星で表示",
-    "按星星顯示階段數"
+    "用星標顯示階段數"
   ],
   [
     "攻击循环显示",
@@ -702,16 +678,16 @@
     "等待紅色變綠時按下或鬆開方向鍵"
   ],
   [
-    "开始记录APS",
+    "开始记录 APS",
     "Record APS",
     "APS 記録開始",
-    "開始記錄APS"
+    "開始記錄 APS"
   ],
   [
-    "停止记录APS",
+    "停止记录 APS",
     "Stop recording APS",
     "APS 記録停止",
-    "停止記錄APS"
+    "停止記錄 APS"
   ],
   [
     "导出到游戏文件夹",
@@ -720,10 +696,10 @@
     "導出到遊戲資料夾"
   ],
   [
-    "关于thprac",
+    "关于 thprac",
     "About thprac",
     "thprac について",
-    "關于thprac"
+    "關於 thprac"
   ],
   [
     "显示许可信息",
@@ -738,22 +714,16 @@
     "隱藏許可資訊"
   ],
   [
-    "F2 开启时正常扣残机，最后一命后不再进入 Game Over。",
-    "F2 consumes lives normally and prevents Game Over after the last life.",
-    "F2 は残機を通常通り消費し、最後の残機の後もゲームオーバーにしません。",
-    "F2 開啟時正常扣殘機，最後一命後不再進入 Game Over。"
+    "开启锁残机后仍会扣除残机，但会保留最后一命。",
+    "With Lock lives on, you still lose lives until you reach your last one.",
+    "残機固定中も残機を通常通り消費し、最後の残機の後もゲームオーバーにしません。",
+    "開啟鎖殘機後仍會扣除殘機，但會保留最後一命。"
   ],
   [
-    "TH05 原速为 56 fps；此项调整游戏运行速度，音乐保持原速。",
-    "TH05 runs at 56 fps. This changes game speed while preserving music speed.",
-    "TH05 の標準速度は 56 fps です。ゲーム速度を変更し、音楽の速度は維持します。",
-    "TH05 原速為 56 fps；此項調整遊戲運行速度，音樂保持原速。"
-  ],
-  [
-    "练习中 Miss 后自动重试；Shift+F 可手动触发。",
+    "练习时 Miss 后自动重试，也可按 Shift+F 手动重试。",
     "Retry after a miss in Practice. Press Shift+F to retry manually.",
     "練習中のミスで自動リトライ。Shift+F で手動リトライ。",
-    "練習中 Miss 後自動重試；Shift+F 可手動觸發。"
+    "練習時 Miss 後自動重試，也可按 Shift+F 手動重試。"
   ],
   [
     "快捷键：Shift+D / Shift+A / Shift+S；本作没有绑定 C 键。",
@@ -762,10 +732,10 @@
     "快捷鍵：Shift+D / Shift+A / Shift+S；本作沒有綁定 C 鍵。"
   ],
   [
-    "强制低速优先于禁用低速。只影响游戏操作，不影响菜单或录像回放。",
-    "Forced focus takes priority. Key filters apply to gameplay, preserving menus and Replay.",
+    "强制低速优先于禁用低速。仅影响游戏操作，不影响菜单或录像回放。",
+    "Forced focus takes priority. Key settings do not affect menus or replays.",
     "低速固定が優先されます。キー設定はプレイ操作に適用し、メニューとリプレイは維持します。",
-    "強制低速優先于禁用低速。只影響遊戲操作，不影響菜單或錄影回放。"
+    "強制低速優先於停用低速。僅影響遊戲操作，不影響選單或錄影播放。"
   ],
   [
     "剩余秒数按原速 56 帧每秒换算。循环攻击也可显示轮数。受随机移动或跳帧影响的估算时间以 ~ 标记。",
@@ -777,7 +747,7 @@
     "界面与行为参考：Ack 的紫版 thprac，基于 touhouworldcup/thprac。原生游戏：th04-port；原版流程参考：ReC98。",
     "UI: Ack's purple thprac / touhouworldcup/thprac. Game: th04-port. Original flow research: ReC98.",
     "UI：Ack の紫版 thprac / touhouworldcup/thprac。ゲーム：th04-port。原作の解析：ReC98。",
-    "界面與行為參考：Ack 的紫版 thprac，基于 touhouworldcup/thprac。原生遊戲：th04-port；原版流程參考：ReC98。"
+    "界面與行為參考：Ack 的紫版 thprac，基於 touhouworldcup/thprac。原生遊戲：th04-port；原版流程參考：ReC98。"
   ],
   [
     "灵梦",
@@ -790,6 +760,30 @@
     "Marisa",
     "魔理沙",
     "魔理沙"
+  ],
+  [
+    "灵梦 A",
+    "Reimu A",
+    "霊夢 A",
+    "靈夢 A"
+  ],
+  [
+    "灵梦 B",
+    "Reimu B",
+    "霊夢 B",
+    "靈夢 B"
+  ],
+  [
+    "魔理沙 A",
+    "Marisa A",
+    "魔理沙 A",
+    "魔理沙 A"
+  ],
+  [
+    "魔理沙 B",
+    "Marisa B",
+    "魔理沙 B",
+    "魔理沙 B"
   ],
   [
     "魅魔",
@@ -841,7 +835,7 @@
   ],
   [
     "标准模式：不额外进行弹量减速。",
-    "Turbo: no extra bullet slowdown.",
+    "Normal: no extra slowdown in dense patterns.",
     "標準モード：弾数による減速なし。",
     "標準模式：不額外進行彈量減速。"
   ],
@@ -906,10 +900,10 @@
     "失誤次數"
   ],
   [
-    "炸弹使用次数",
+    "Bomb 使用次数",
     "Bombs used",
     "ボム使用回数",
-    "炸彈使用次數"
+    "Bomb 使用次數"
   ],
   [
     "游戏完成率",
@@ -930,10 +924,10 @@
     "道具回收率"
   ],
   [
-    "蓝点最高点率",
-    "Max point items",
+    "蓝点满分率",
+    "Max-value items",
     "最大得点率",
-    "藍點最高點率"
+    "藍點滿分率"
   ],
   [
     "气势",
@@ -1134,16 +1128,16 @@
     "目標：不續關通關吧"
   ],
   [
-    "目标：用炸弹活下去吧",
+    "目标：用 Bomb 活下去吧",
     "Use bombs to survive",
     "目標：ボムで生き残ろう",
-    "目標：用炸彈活下去吧"
+    "目標：用 Bomb 活下去吧"
   ],
   [
-    "目标：节约炸弹吧",
+    "目标：节省 Bomb 吧",
     "Save your bombs",
     "目標：ボムを節約しよう",
-    "目標：節約炸彈吧"
+    "目標：節省 Bomb 吧"
   ],
   [
     "目标：减少失误吧",
@@ -1176,40 +1170,40 @@
     "？？？？？？分"
   ],
   [
-    "第一关",
+    "Stage 1",
     "Stage 1",
     "第一面",
-    "第一關"
+    "Stage 1"
   ],
   [
-    "第二关",
+    "Stage 2",
     "Stage 2",
     "第二面",
-    "第二關"
+    "Stage 2"
   ],
   [
-    "第三关",
+    "Stage 3",
     "Stage 3",
     "第三面",
-    "第三關"
+    "Stage 3"
   ],
   [
-    "第四关",
+    "Stage 4",
     "Stage 4",
     "第四面",
-    "第四關"
+    "Stage 4"
   ],
   [
-    "第五关",
+    "Stage 5",
     "Stage 5",
     "第五面",
-    "第五關"
+    "Stage 5"
   ],
   [
-    "第六关",
+    "Stage 6",
     "Stage 6",
     "第六面",
-    "第六關"
+    "Stage 6"
   ],
   [
     "1 · 走位曲射",
@@ -1452,10 +1446,10 @@
     "原速幀數"
   ],
   [
-    "秒数按原速 56 帧每秒换算。轮数模式下，固定计时的阶段显示秒数。F6 冻结剩余量和时间触发的狂暴，血量仍可触发狂暴。估算值带 ~。",
-    "Seconds use the original 56 fps. In rounds mode, timed phases display seconds. F6 freezes the countdown and timed rage triggers. HP triggers stay active. Estimates carry a ~.",
-    "秒数は原速 56 fps で換算。ラウンド表示でも時間制の段階は秒数を表示。F6 で残り時間と時間による発狂を固定し、HP による発狂は有効。推定値には ~ を表示。",
-    "秒數按原速 56 幀每秒換算。輪數模式下，固定計時的階段顯示秒數。F6 凍結剩余量和時間觸發的狂暴，血量仍可觸發狂暴。估算值帶 ~。"
+    "秒数按原速 56 帧每秒换算。轮数模式下，固定计时的阶段显示秒数。锁时冻结剩余量和时间触发的狂暴，血量仍可触发狂暴。估算值带 ~。",
+    "Seconds use the original 56 fps. In rounds mode, timed phases display seconds. Timer lock freezes the countdown and timed rage triggers. HP triggers stay active. Estimates carry a ~.",
+    "秒数は原速 56 fps で換算。ラウンド表示でも時間制の段階は秒数を表示。タイマー固定で残り時間と時間による発狂を固定し、HP による発狂は有効。推定値には ~ を表示。",
+    "秒數按原速 56 幀每秒換算。輪數模式下，固定計時的階段顯示秒數。鎖時凍結剩餘量和時間觸發的狂暴，血量仍可觸發狂暴。估算值帶 ~。"
   ],
   [
     "选择关卡",
@@ -1464,10 +1458,10 @@
     "選擇關卡"
   ],
   [
-    "第%d关",
-    "STAGE %d",
+    "Stage %d",
+    "Stage %d",
     "ステージ %d",
-    "第%d關"
+    "Stage %d"
   ],
   [
     "开启",
@@ -1495,7 +1489,7 @@
   ],
   [
     "Bomb",
-    "Bombs",
+    "Bomb",
     "ボム",
     "Bomb"
   ],
@@ -1506,10 +1500,10 @@
     "練習工具"
   ],
   [
-    "从关卡起始处开始（没有道中）",
-    "Stage start (no midboss)",
+    "本面无道中 Boss，从头开始",
+    "No midboss. Start from the beginning.",
     "中ボスなし・最初から",
-    "從關卡起始處開始（沒有道中）"
+    "本面無道中 Boss，從頭開始"
   ],
   [
     "HP ≤ %d 时发弹密度提升。",
@@ -1578,10 +1572,10 @@
     "4 · 最終環彈"
   ],
   [
-    "埃莉 · 全阶段",
+    "艾丽 · 全阶段",
     "Elly / All phases",
     "エリー・全段階",
-    "埃莉 · 全階段"
+    "艾麗 · 全階段"
   ],
   [
     "魔理沙 · 全阶段",
@@ -1873,7 +1867,7 @@
   ],
   [
     "判定点",
-    "Hit Point",
+    "Hitbox marker",
     "自機判定",
     "判定點"
   ],
@@ -1902,20 +1896,20 @@
     "平滑"
   ],
   [
-    "Boss 信息",
-    "Boss Info",
-    "ボス情報",
-    "Boss 資訊"
-  ],
-  [
     "关卡开场",
     "Stage Intro",
     "面開始演出",
     "關卡開場"
   ],
   [
+    "Boss 信息",
+    "Boss Info",
+    "ボス情報",
+    "Boss 資訊"
+  ],
+  [
     "闪烁",
-    "Effects",
+    "Flashes",
     "点滅",
     "閃爍"
   ],
@@ -1941,25 +1935,25 @@
     "录像文件无效",
     "Invalid replay file",
     "リプレイが無効です",
-    "錄像檔案無效"
+    "錄影檔案無效"
   ],
   [
     "录像版本不符",
     "Replay version mismatch",
     "バージョンが違います",
-    "錄像版本不符"
+    "錄影版本不符"
   ],
   [
     "录像模组不符",
     "Replay mod mismatch",
     "使用MODが違います",
-    "錄像模組不符"
+    "錄影模組不符"
   ],
   [
     "录像保存失败",
     "Could not save replay",
     "リプレイ保存失敗",
-    "錄像儲存失敗"
+    "錄影儲存失敗"
   ],
   [
     "音乐播放失败",
@@ -1986,34 +1980,16 @@
     "最高分"
   ],
   [
-    "灵击",
-    "Bombs",
-    "霊撃",
-    "靈擊"
-  ],
-  [
-    "炸弹",
-    "Bombs",
-    "ボム",
-    "炸彈"
-  ],
-  [
     "蓝点",
     "Point",
     "点",
     "藍點"
   ],
   [
-    "灵力",
-    "Power",
-    "霊力",
-    "靈力"
-  ],
-  [
-    "积分榜",
+    "高分榜",
     "High Scores",
     "ハイスコア",
-    "積分榜"
+    "高分榜"
   ],
   [
     "得分登记",
@@ -2022,22 +1998,22 @@
     "得分登記"
   ],
   [
-    "过关奖励",
+    "Clear Bonus",
     "Clear Bonus",
     "クリアボーナス",
-    "過關獎勵"
+    "Clear Bonus"
   ],
   [
-    "全关通关",
+    "All Clear!",
     "All Clear!",
     "完全クリア",
-    "全關通關"
+    "All Clear!"
   ],
   [
-    "背景音乐",
-    "Music",
+    "BGM",
+    "BGM",
     "音楽",
-    "背景音樂"
+    "BGM"
   ],
   [
     "音效",
@@ -2046,10 +2022,10 @@
     "音效"
   ],
   [
-    "蜂鸣器",
+    "Beep",
     "Beep",
     "ビープ音",
-    "蜂鳴器"
+    "Beep"
   ],
   [
     "重置",

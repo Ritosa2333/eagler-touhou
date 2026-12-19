@@ -105,7 +105,7 @@ void CEnding::Initialize(int edType)
 	m_pictureFadeFast=m_textFadeFast=m_waitFast=m_shakeFast=false;
 	m_waitMeasure=-1; m_waitKey=m_clearAfterWait=false;
 	m_lastKey=CCommonFunctionInput::GetAllKeyState();
-	m_lastWaitKey=m_lastKey&static_cast<unsigned short>(~0x40);
+	m_lastWaitKey=m_lastKey&static_cast<unsigned short>(~0xc0);
 	if (edType!=0 && edType!=1) return; // Extra has no TH04 scripted ending.
 	const auto& gv=CGame::GVar();
 	const int character=gv.m_playChara&1, shot=gv.m_playShotType&1;
@@ -503,6 +503,13 @@ int CEnding::StartStaff()
 	return 0;
 }
 
+// A failed song load or unavailable device has no advancing measure.
+// Use the script's no-BGM delay in that case (th03/snd/delaymea.cpp).
+int CEnding::CurrentMeasure() const
+{
+	return (m_musicLoaded && CGame::GVar().m_bgmMode!=0) ? CPMDPlayer::Measure() : -1;
+}
+
 int CEnding::StepStaff()
 {
 	if (m_staffAge<0) {
@@ -519,7 +526,7 @@ int CEnding::StepStaff()
 		if (m_staffAge==0) {
 			if (cue.in>=0) LoadStaffCard(cue.in);
 			// A host without a music clock uses the original BGM-off cue timing.
-			const int measure=m_musicLoaded?CPMDPlayer::Measure():-1;
+			const int measure=CurrentMeasure();
 			if (measure<0 ? ++m_staffWait<cue.fallback : measure<cue.measure) return 0;
 		}
 		++m_staffAge;
@@ -553,8 +560,8 @@ int CEnding::Step()
 	if (m_scene==Scene::Done) return 1;
 	const auto keys=CCommonFunctionInput::GetAllKeyState();
 	// ReC98 cutscene.cpp:158,600,785 & input_s.asm:142-146:
-	// key_det excludes Left Shift (0x40); Shift must not confirm or block key release.
-	const unsigned short waitKeys=keys&static_cast<unsigned short>(~0x40);
+	// Shift and Ctrl are outside key_det and cannot confirm or block release.
+	const unsigned short waitKeys=keys&static_cast<unsigned short>(~0xc0);
 	const bool confirm=(waitKeys&~m_lastWaitKey)!=0;
 	// INPUT_CANCEL fast-forwards the script; it does not skip the staffroll.
 	m_fast=CCommonFunctionInput::ESCKey(keys);
@@ -596,7 +603,7 @@ int CEnding::Step()
 		m_textFade=0; m_textFadeFast=false; m_visibleText=m_revealText;
 	}
 	if (!m_waitFast && m_waitMeasure>=0) {
-		const int measure=m_musicLoaded?CPMDPlayer::Measure():-1;
+		const int measure=CurrentMeasure();
 		if (measure>=0) {
 			if (measure<m_waitMeasure) return 0;
 			m_wait=0;

@@ -988,8 +988,8 @@ void CBossStage4::StepDefeat()
 		m_curImage = 4;
 		m_deathExplodeCenterX = m_curX;
 		m_deathExplodeCenterY = m_curY;
+		m_pStage->m_pEnemyBullet->m_noEnemyBullet = m_bSuccessDefeat;
 		if (m_bSuccessDefeat) {
-			m_pStage->m_pEnemyBullet->m_noEnemyBullet = true;
 			ScoreBonus(40);
 		}
 		m_pStage->m_pLaser->ClearTh04ThickLasers();

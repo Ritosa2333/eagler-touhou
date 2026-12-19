@@ -31,9 +31,9 @@ const char* DifficultyName(int level){
  return locale::DifficultyNames[level];
 }
 std::string StageName(int stage){
- if(stage==6)return "EXTRA";
+ if(stage==6)return "Extra";
  char name[48];
- std::snprintf(name,sizeof(name),Text(u8"\u7b2c%d\u5173"),stage+1);
+ std::snprintf(name,sizeof(name),Text(u8"Stage %d"),stage+1);
  return name;
 }
 void ResetPhase(Config& p){
@@ -109,11 +109,11 @@ std::vector<Field> Fields(Config& p,int difficulty,std::string& hint){
   choice(Text(u8"\u96be\u5ea6"),regularDifficulty,{DifficultyName(0),DifficultyName(1),DifficultyName(2),DifficultyName(3)});
  if(Available())choice(Text(u8"\u6a21\u5f0f"),p.mode,{Text(u8"\u6b63\u5e38\u6a21\u5f0f"),Text(u8"\u81ea\u5b9a\u4e49\u6a21\u5f0f")});
  if(!p.mode)return rows;
- choice(Text(u8"\u4f20\u9001"),p.warp,{Text(u8"\u65e0"),Text(u8"\u9053\u4e2dBoss"),Text(u8"\u5173\u5e95Boss"),Text(u8"\u5e27")});
+ choice(Text(u8"\u8d77\u59cb\u4f4d\u7f6e"),p.warp,{Text(u8"\u65e0"),Text(u8"\u9053\u4e2d Boss"),Text(u8"\u5173\u5e95 Boss"),Text(u8"\u5e27")});
  if(p.warp==1||p.warp==2){
   int count=0;
   auto sections=Sections(p.stage,p.warp,count);
-  if(!count)hint=Text(u8"\u4ece\u5173\u5361\u8d77\u59cb\u5904\u5f00\u59cb\uff08\u6ca1\u6709\u9053\u4e2d\uff09");
+  if(!count)hint=Text(u8"\u672c\u9762\u65e0\u9053\u4e2d Boss\uff0c\u4ece\u5934\u5f00\u59cb");
   else {
    std::vector<const char*> names={Text(u8"\u6b63\u5e38\u5f00\u59cb")};
    std::vector<int> ids={0};
@@ -148,13 +148,13 @@ std::vector<Field> Fields(Config& p,int difficulty,std::string& hint){
  number(Text(u8"\u6b8b\u673a"),p.lives,0,8);
  number(Text(u8"Bomb"),p.bombs,0,8);
  number(Text(u8"\u5206\u6570"),p.score,0,99999990,10);
- number(Text(u8"\u706b\u529b"),p.power,1,128);
+ number(Text(u8"Power"),p.power,1,128);
  number(Text(u8"\u64e6\u5f39"),p.graze,0,999);
  number(Text(u8"\u7d2f\u8ba1\u84dd\u70b9"),p.totalPoints,0,99999);
  number(Text(u8"\u5355\u5173\u84dd\u70b9"),p.points,0,999);
  number(Text(u8"\u68a6\u70b9"),p.dream,0,7);
  number("Rank",p.rank,Config::RankMin(difficulty),Config::RankMax(difficulty));
- toggle(Text(u8"\u9501Rank"),p.lockRank);
+ toggle(Text(u8"\u9501 Rank"),p.lockRank);
  return rows;
 }
 
@@ -222,7 +222,7 @@ int Parameters(Config& p){
  auto fields=Fields(p,difficulty,hint);
  const int count=int(fields.size());
  const bool unlocked=SetupStageAvailable(p.stage);
- if(!unlocked)hint=Text(u8"\u5b9e\u6218\u8fdb\u5165\u8be5\u5173\u5361\u540e\u89e3\u9501\u7ec3\u4e60");
+ if(!unlocked)hint=Text(u8"\u5230\u8fbe\u672c\u9762\u540e\u89e3\u9501\u7ec3\u4e60");
  const int pitch=(count+int(!hint.empty())>15)?20:22;
  const int footer=48+count*pitch+(hint.empty()?0:22);
  const int height=footer+40;

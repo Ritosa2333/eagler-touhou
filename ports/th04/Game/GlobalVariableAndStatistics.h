@@ -57,7 +57,7 @@ public:
 	ExtraOptions m_options;
 	int m_bgmMode; // 0=off, 1=FM26 (.M26), 2=FM86 (.M86), 3=Akyu Vol. 1
 	int m_seMode;  // 0=off, 1=FM (MIKO.EFC), 2=beep
-	int m_activeSeMode=1; // Runtime SE mode (ReC98 TH04 Options OC_SE does not immediately reload).
+	int EffectVolume() const { return m_seMode ? m_options.effectVolume : 0; }
  bool m_turboMode; // Saved option: true = Turbo, false = native bullet-dependent Slow.
  bool m_runTurboMode; // Fixed for this run, restored from replay when playing back.
 
@@ -81,6 +81,7 @@ public:
 	//loaded from score file (TH04 GENSOU.SCR: 2 chars x 5 ranks x 10 rows)
 	unsigned char m_highScoreName[4][5][10][10];
 	int m_highScore[4][5][10];
+	unsigned char m_highScoreContinues[4][5][10]{}; // TH04 _score[0], below the 10-point units
 	unsigned char m_highScoreFlag[4][5][10];
 	void LoadHighScore();
 	bool SaveHighScore();

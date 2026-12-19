@@ -59,7 +59,7 @@ public:
 	vector<unsigned short> m_keyState[7];
  struct TouchSample { unsigned int frame; float x,y; };
  vector<TouchSample> m_touchMotion[7];
- // RPY-03: versioned deterministic cross-stage carryover state (chunk "TCR4" v1).
+ // RPY-03: versioned deterministic cross-stage carryover state (chunk "TCR4" v1/v2).
  struct StageCarryState {
   unsigned char valid=0;
   unsigned char bulletTemplateAngle=0;
@@ -78,9 +78,24 @@ public:
    movement=static_cast<unsigned char>((keys&15)|((keys>>4)&240));
   }
   bool ValidCounters() const { return ShotTailUsed()<=10 && scoreStep<=6111; }
-  int sparkRingOffset=0;
-  int itemMissRankProgress=0;
-  int extendsGained=0;
+  // The high bytes of the old 32-bit spark offset were always zero.
+  unsigned short sparkRingOffset=0;
+  unsigned char misses=0, bombs=0;
+  // TCR4 v2 stores the unpaid score in the zero high words of
+  // two counters. The stage header still stores the full earned score.
+  unsigned short itemMissRankProgress=0, pendingLow=0;
+  unsigned short extendsGained=0, pendingHigh=0;
+  unsigned int PendingScore() const { return pendingLow | (unsigned(pendingHigh)<<16); }
+  void SetPendingScore(unsigned int delta) {
+   pendingLow=static_cast<unsigned short>(delta);
+   pendingHigh=static_cast<unsigned short>(delta>>16);
+  }
+  bool NeedsV2() const { return PendingScore() || misses || bombs; }
+  bool ValidScore(unsigned version,int earned) const {
+   if (NeedsV2() && (version!=2 || !valid)) return false;
+   const auto pending=PendingScore();
+   return !pending || (earned>=0 && pending<=unsigned(earned));
+  }
   float homingX=0, homingY=0;
   float optionX=0, optionY=0;
  };

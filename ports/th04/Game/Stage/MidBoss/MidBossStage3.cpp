@@ -111,16 +111,16 @@ void CMidBossStage3::Attack()
 
 int CMidBossStage3::Step()
 {
+	// MAIN:10730 publishes the target even on the final reset callback.
+	m_pStage->m_bHomingEnemyExist = true;
+	m_pStage->m_homingEnemyX = m_curX;
+	m_pStage->m_homingEnemyY = m_curY;
 	if (m_curPhase > 1 && m_curPhase != 0xfe) {
 		m_pStage->m_pEnemy->m_noAddEnemy = false;
 		return 1;
 	}
 	++m_curPhaseFrame;
 	m_hit = false;
-	// ReC98 th04_main.asm:10727-10732: publish homing target before phase check (including defeat animation).
-	m_pStage->m_bHomingEnemyExist = true;
-	m_pStage->m_homingEnemyX = m_curX;
-	m_pStage->m_homingEnemyY = m_curY;
 	if (m_curPhase == 0xfe) {
 		const int done = DeathSequence();
 		StepHPGauge(0, HP);

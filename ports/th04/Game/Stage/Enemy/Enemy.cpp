@@ -459,7 +459,7 @@ void CEnemy::StepEnemyScript(ENEMY *pEnemy)
 			ptr+=2;
 			break;
 		case 0x25: // add bullet angle (2B)
-			pEnemy->shootInfo.shootAngle+=*(char *)(ptr+1);
+			pEnemy->shootInfo.shootAngle=static_cast<unsigned char>(int(pEnemy->shootInfo.shootAngle)+ptr[1]);
 			ptr+=2;
 			break;
 		case 0x26: // set bullet speed (2B)
@@ -467,7 +467,7 @@ void CEnemy::StepEnemyScript(ENEMY *pEnemy)
 			ptr+=2;
 			break;
 		case 0x27: // add bullet speed (2B)
-			pEnemy->shootInfo.bulletSpeed+=*(char *)(ptr+1);
+			pEnemy->shootInfo.bulletSpeed=static_cast<unsigned char>(int(pEnemy->shootInfo.bulletSpeed)+ptr[1]);
 			ptr+=2;
 			break;
 		case 0x28: // set bullet group (2B)

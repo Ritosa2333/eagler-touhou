@@ -14,8 +14,8 @@ class OpnaProcessor extends AudioWorkletProcessor {
         this.port.onmessage = ({ data }) => {
             if (data.bytes) {
                 input.set(data.bytes);
-                if (!api.opna_load(data.bank ? 1 : 0, data.bytes.length)) {
-                    this.port.postMessage({ error: data.bank ? 'MIKO.EFC rejected' : 'PMD song rejected' });
+                if (!api.opna_load(Number(data.bank), data.bytes.length)) {
+                    this.port.postMessage({ error: data.bank === 2 ? 'MIKO.EFS rejected' : data.bank ? 'MIKO.EFC rejected' : 'PMD song rejected' });
                 }
             } else {
                 api.opna_command(data.command, data.value);

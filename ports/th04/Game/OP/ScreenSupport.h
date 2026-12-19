@@ -26,8 +26,7 @@ inline bool Cancel(unsigned short key) { return Input::ESCKey(key); }
 
 inline void Sound(int id)
 {
-    if (CGame::GVar().m_activeSeMode != 0)
-        CGame::s_pCurGame->m_soundEffect.PlaySound(id);
+    CGame::s_pCurGame->m_soundEffect.PlaySound(id);
 }
 
 // NAME fades across the high-score black-out, OP1 black-in and key release.

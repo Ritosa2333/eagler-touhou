@@ -79,6 +79,9 @@ int CBoss::GetDmgOnAndCrashChara()
 {
 	m_acceptsDamage = true;
 	int dmg=GetDmgAndTestCrash(m_bossDmgAreaHalfWidth,m_bossDmgAreaHalfHeight,4);
+	// TH04 scores full hits but stores boss damage in a byte. Co-op sums multiple players.
+	if (m_pStage->PlayerCount()==1 && !m_pStage->m_practiceSeekDamage)
+		dmg=static_cast<unsigned char>(dmg);
 	if (dmg!=0)
 		m_bHitThisFrame=true;
 	else

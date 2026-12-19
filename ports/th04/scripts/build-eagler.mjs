@@ -16,7 +16,7 @@ const sharedHeaders=[resolve(common,'include/eagler/input/BrowserGamepad.hpp'),r
 const relPath=p=>relative(root,p).replaceAll('\\','/');
 const audioSources=['web_opna','opna_chip','pmd_synth'].map(name=>resolve(root,'desktop/'+name+'.cpp'));
 const allSources=[...sources,...audioSources].map(relPath);
-const nativeHeaders=['opna_chip.hpp','pmd_synth.hpp'].map(n=>resolve(root,'desktop',n));
+const nativeHeaders=['opna_chip.hpp','pmd_synth.hpp','efs_beeper.hpp'].map(n=>resolve(root,'desktop',n));
 if(process.argv.includes('--print-inputs')){
   const translationUnits=allSources.slice().sort();
   const names=[...translationUnits,...sharedHeaders.map(relPath),...nativeHeaders.map(relPath),
