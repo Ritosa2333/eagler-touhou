@@ -57,7 +57,23 @@ void RenderTiming(bool slow){
     if(stats.pendingFrame&&slow)++stats.slowFrames;
     stats.pendingFrame=false;
 }
-void EndStage(int stage,int score,bool clear,bool allMissed){stats.stage=stage;stats.finalScore=score*10;stats.highestScore=(std::max)(stats.highestScore,stats.finalScore);if(stage<6)stats.stageScores[stage]=stats.finalScore;const auto& g=CGame::GVar();const bool stage5End=clear&&stage==4&&(g.m_playDifficulty==0||g.m_nContinueUsed>0);if(allMissed && stage==5){stats.endSequence=2;stats.complete=true;}else if(clear&&(stage>=5||stage5End)){stats.endSequence=stage==6?1:((stage5End||g.m_nContinueUsed)?2:3);stats.complete=true;}}
+void EndStage(int stage,int score,bool clear,bool allMissed){
+ const auto& g=CGame::GVar();
+ stats.stage=stage;
+ // MAIN 3720-3729 copies all eight digits. MAINE 904-930 draws the
+ // continues digit on the verdict screen as well as on the ranking.
+ stats.finalScore=score*10+g.m_nContinueUsed;
+ stats.highestScore=(std::max)(stats.highestScore,stats.finalScore);
+ if(stage<6)stats.stageScores[stage]=stats.finalScore;
+ const bool stage5End=clear&&stage==4&&(g.m_playDifficulty==0||g.m_nContinueUsed>0);
+ if(allMissed && stage==5){
+  stats.endSequence=2;
+  stats.complete=true;
+ }else if(clear&&(stage>=5||stage5End)){
+  stats.endSequence=stage==6?1:((stage5End||g.m_nContinueUsed)?2:3);
+  stats.complete=true;
+ }
+}
 void ItemSpawned(){++stats.itemsSpawned;}void ItemCollected(bool point,bool maxPoint){++stats.itemsCollected;if(point)++stats.points;if(maxPoint)++stats.maxPoints;}
 void EnemyGone(bool killed){++stats.enemiesGone;if(killed)++stats.enemiesKilled;}void Miss(){++stats.misses;}void Bomb(){++stats.bombs;}
 Verdict Evaluate(const RunStats& s){

@@ -1,5 +1,5 @@
 // TH06-style presentation adapted from th06/src/Gui.cpp UpdateStageElements.
-// Game state remains owned by the native TH05 boss implementations.
+// Game state remains owned by the TH04 boss implementations.
 #include "Stage.h"
 #include "Boss/BossHealth.h"
 #include "../../gameLib/Graphic/PC98Font.h"

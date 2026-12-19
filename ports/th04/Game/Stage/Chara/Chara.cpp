@@ -182,7 +182,7 @@ void CChara::DropBomb()
 		// Later seats still decrement their timer on this tick.
 		timer=std::max(timer,m_bombInvulnerableTime+int(i>m_seat));
 	}
-	m_pStage->m_pEnemyBullet->SetClearBulletTimeLeft(m_bombClearEnemyBulletTime);
+	m_pStage->m_pEnemyBullet->ResetClearBulletTimeLeft(m_bombClearEnemyBulletTime);
 	m_pStage->m_bPlaySound[13]=true;
 	m_pStage->m_bInCharaBombForItem=true;
 	m_pStage->m_nBomb++;original::Bomb();
@@ -440,7 +440,7 @@ void CChara::Step()
 				{
 					if (!m_pStage->Challenge() && practice::ConsumeLife(lives)) --lives;
 					m_pStage->Bombs(m_seat)=m_pStage->m_nBombOnMiss;
-					if (!m_pStage->KeepBullets()) m_pStage->m_pEnemyBullet->SetClearBulletTimeLeft(32);
+					if (!m_pStage->KeepBullets()) m_pStage->m_pEnemyBullet->ResetClearBulletTimeLeft(32);
 				}
 			}
 		}

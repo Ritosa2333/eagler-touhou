@@ -61,6 +61,7 @@ class CEnding : public CScheme
 	int ReadNumberComma(int fallback=0);
 	void ReadFilename(char (&name)[64]);
 	void PlayMusic(char* stem);
+	int CurrentMeasure() const;
 	int Finish();
 	int StepScript();
 	void ClearText(bool restoreBoxBg=false);

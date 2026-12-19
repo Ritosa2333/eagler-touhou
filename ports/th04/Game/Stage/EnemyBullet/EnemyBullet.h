@@ -146,6 +146,9 @@ public:
 	void TuneEnemyShootInfo(ENEMY_SHOOT_INFO *pInfo);
 
 	__forceinline int GetClearBulletTimeLeft() {return m_clearEnemyBulletTimeLeft;}
+	// MAIN:6427,7357 overwrite the timer on Bomb and respawn.
+	// Full power and extends only raise it to a minimum.
+	void ResetClearBulletTimeLeft(int frames) { m_clearEnemyBulletTimeLeft=frames; }
 	__forceinline void SetClearBulletTimeLeft(int timeLeft)
 	{
 		if (m_clearEnemyBulletTimeLeft<timeLeft)

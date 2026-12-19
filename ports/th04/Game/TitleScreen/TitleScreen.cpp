@@ -406,8 +406,13 @@ void CTitleScreen::ChangeOption(int delta, bool confirm)
     case Lives: Cycle(g.m_nInitLife, delta, 1, 6); break;
     case Bombs: Cycle(g.m_nInitBomb, delta, 0, 2); break;
     case Speed: g.m_turboMode = !g.m_turboMode; break;
-    case BGM: Cycle(g.m_bgmMode, delta, 0, CPMDPlayer::AkyuAvailable()?3:2); g.m_activeSeMode = g.m_seMode; op::PlayCue("OP"); break;
-    case SE: Cycle(g.m_seMode, -delta, 0, 2); break;
+    case BGM: Cycle(g.m_bgmMode, delta, 0, CPMDPlayer::AkyuAvailable()?3:2); op::PlayCue("OP"); break;
+    case SE:
+        // Unlike TH04's OC_SE, apply and preview the choice without restarting BGM.
+        Cycle(g.m_seMode, -delta, 0, 2);
+        CPMDPlayer::SetEffectVolume(g.EffectVolume());
+        op::Sound(1);
+        break;
     case Language: Cycle(o.language, delta, 0, ExtraOptions::LanguageCount - 1); locale::Select(o.language); break;
     case PlayerPoint: o.playerPoint = !o.playerPoint; break;
     case Hitboxes: Cycle(o.hitboxes, delta, ExtraOptions::HitboxesOff, ExtraOptions::HitboxesAll); break;
@@ -419,7 +424,7 @@ void CTitleScreen::ChangeOption(int delta, bool confirm)
     case MusicVolume: o.musicVolume = std::clamp(o.musicVolume + 5 * delta, 0, 100); CPMDPlayer::SetVolume(100); break;
     case EffectVolume:
         o.effectVolume = std::clamp(o.effectVolume + 5 * delta, 0, 100);
-        CPMDPlayer::SetEffectVolume(o.effectVolume);
+        CPMDPlayer::SetEffectVolume(g.EffectVolume());
         break;
     case Reset:
         if (!confirm) break;
@@ -442,9 +447,9 @@ void CTitleScreen::ChangeOption(int delta, bool confirm)
             break;
         case 2:
             g.m_bgmMode = 2;
-            g.m_seMode = g.m_activeSeMode = 1;
+            g.m_seMode = 1;
             o.musicVolume = o.effectVolume = 100;
-            CPMDPlayer::SetEffectVolume(o.effectVolume);
+            CPMDPlayer::SetEffectVolume(g.EffectVolume());
             op::PlayCue("OP");
             break;
         }
@@ -468,7 +473,7 @@ void CTitleScreen::DrawOptionMenu()
     using locale::Text;
     const auto toggle = [](bool enabled) { return Text(enabled ? u8"\u5f00\u542f" : u8"\u5173\u95ed"); };
     const char* music[]={Text(u8"\u5173\u95ed"),"FM26","FM86",Text(u8"\u5e7a\u4e50\u56e2")};
-    const char* effects[]={Text(u8"\u5173\u95ed"),"FM",Text(u8"\u8702\u9e23\u5668")};
+    const char* effects[]={Text(u8"\u5173\u95ed"),"FM",Text(u8"Beep")};
     for (int row = 0; row < int(page.rows.size()); ++row) {
         const auto item = page.rows[row];
         const bool selected = row == m_optionCursor;
@@ -496,9 +501,9 @@ void CTitleScreen::DrawOptionMenu()
             break;
         case Rank: setting(Text(u8"\u96be\u5ea6"),locale::DifficultyNames[g.m_initDifficulty]); description=6+g.m_initDifficulty; break;
         case Lives: setting(Text(u8"\u6b8b\u673a"),std::to_string(g.m_nInitLife)); description=10; break;
-        case Bombs: setting(Text(u8"\u70b8\u5f39"),std::to_string(g.m_nInitBomb)); description=11; break;
+        case Bombs: setting(Text(u8"Bomb"),std::to_string(g.m_nInitBomb)); description=11; break;
         case BGM:
-            setting(Text(u8"\u80cc\u666f\u97f3\u4e50"),music[g.m_bgmMode]);
+            setting(Text(u8"BGM"),music[g.m_bgmMode]);
             if(g.m_bgmMode!=3) description=12+g.m_bgmMode;
             break;
         case SE: setting(Text(u8"\u97f3\u6548"),effects[g.m_seMode]); description=15+g.m_seMode; break;

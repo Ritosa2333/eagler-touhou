@@ -363,7 +363,7 @@ void CBossStage2::AttackCycle(bool repeated)
 				return;
 			}
 			auto b = Bullet(m_curX, m_curY, EST04_NWAY_ALLAROUND, 0, original::Random(), 16, 22);
-			b.pelletPatnum = m_pStage->m_pEnemyBullet->TemplatePatnum();
+			b.pelletPatnum = OutlinedBlue; // th04_main.asm:19371,19492
 			m_pStage->m_pEnemyBullet->TuneEnemyShootInfo(&b);
 			for (int i = 0; i < std::min(m_nModeChange, 5); ++i) {
 				m_pStage->m_pEnemyBullet->Shoot(&b, false, false);
@@ -533,8 +533,8 @@ void CBossStage2::Step()
 			for (int seat=0; seat<m_pStage->PlayerCount(); ++seat)
 				m_pStage->Player(seat)->m_invulnerableTimeLeft=255;
 			m_pStage->m_curScrFade = 150;
+			m_pStage->m_pEnemyBullet->m_noEnemyBullet = m_bSuccessDefeat;
 			if (m_bSuccessDefeat) {
-				m_pStage->m_pEnemyBullet->m_noEnemyBullet = true;
 				AddDefeatScoreAndPopupNumbers(20);
 			}
 			// ReC98 th04_main.asm:19691-19701: write final HUD HP bar on the transition frame into 0xfe.

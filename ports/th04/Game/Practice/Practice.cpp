@@ -26,9 +26,9 @@ int pauseIndex=0;
 int pauseAge = 0, pauseAction = -1, actionAge = 0;
 const char* keys[ToolCount] = {"F1", "F2", "F3", "F4", "F5", "F6", "F7", "U"};
 const char* labels[ToolCount] = {
- th5w::locale::Text(u8"\u65e0\u654c"), th5w::locale::Text(u8"\u9501\u6b8b/\u4e0d\u75ae"), th5w::locale::Text(u8"\u9501\u68a6\u70b9"), th5w::locale::Text(u8"\u9501Bomb"), th5w::locale::Text(u8"\u9501\u706b\u529b"), th5w::locale::Text(u8"\u9501\u65f6"), th5w::locale::Text(u8"\u81ea\u52a8B"), th5w::locale::Text(u8"\u654c\u4eba\u65e0\u654c")
+ th5w::locale::Text(u8"\u65e0\u654c"), th5w::locale::Text(u8"\u9501\u6b8b\u673a"), th5w::locale::Text(u8"\u9501\u68a6\u70b9"), th5w::locale::Text(u8"\u9501 Bomb"), th5w::locale::Text(u8"\u9501 Power"), th5w::locale::Text(u8"\u9501\u65f6"), th5w::locale::Text(u8"\u81ea\u52a8 Bomb"), th5w::locale::Text(u8"\u654c\u4eba\u65e0\u654c")
 };
-const char* pauseLabels[] = {th5w::locale::Text(u8"\u7ee7\u7eed\u6e38\u620f"), th5w::locale::Text(u8"\u9000\u51fa\u6e38\u620f"), th5w::locale::Text(u8"\u4e0d\u5b58rep\u9000\u51fa\u6e38\u620f"), th5w::locale::Text(u8"\u91cd\u65b0\u5f00\u59cb")};
+const char* pauseLabels[] = {th5w::locale::Text(u8"\u7ee7\u7eed\u6e38\u620f"), th5w::locale::Text(u8"\u4fdd\u5b58\u5f55\u50cf\u5e76\u9000\u51fa"), th5w::locale::Text(u8"\u4e0d\u4fdd\u5b58\u5e76\u9000\u51fa"), th5w::locale::Text(u8"\u91cd\u65b0\u5f00\u59cb")};
 bool Replay() { return host::Replay() || host::Demo(); }
 }
 bool Available(){return available;}
@@ -206,10 +206,10 @@ struct AssistPosition {
 const char* CompactLabel(int i){
  static const char* const shortNames[]={
   locale::Text(u8"\u65e0\u654c"),locale::Text(u8"\u9501\u6b8b\u673a"),locale::Text(u8"\u9501\u68a6\u70b9"),
-  locale::Text(u8"\u9501Bomb"),locale::Text(u8"\u9501\u706b\u529b"),locale::Text(u8"\u9501\u65f6"),
-  locale::Text(u8"\u81ea\u52a8B"),locale::Text(u8"\u654c\u4eba\u65e0\u654c"),locale::Text(u8"\u6e38\u620f\u4fe1\u606f")
+  locale::Text(u8"\u9501 Bomb"),locale::Text(u8"\u9501 Power"),locale::Text(u8"\u9501\u65f6"),
+  locale::Text(u8"\u81ea\u52a8 Bomb"),locale::Text(u8"\u654c\u4eba\u65e0\u654c"),locale::Text(u8"\u6e38\u620f\u4fe1\u606f")
  };
- return i==InfiniteLives&&Options().noContinue?locale::Text(u8"\u4e0d\u75ae"):shortNames[i];
+ return i==InfiniteLives&&Options().noContinue?locale::Text(u8"\u4fdd\u7559\u6700\u540e\u4e00\u547d"):shortNames[i];
 }
 }
 void DrawTools(panel::Panel& box,bool compact){
@@ -228,7 +228,7 @@ void DrawTools(panel::Panel& box,bool compact){
   const char* name=CompactLabel(i);
   if(!compact){
    name=info?locale::Text(u8"\u66f4\u591a\u6e38\u620f\u4fe1\u606f"):labels[i];
-   if(i==InfiniteLives&&Options().noContinue)name=locale::Text(u8"\u4e0d\u75ae");
+   if(i==InfiniteLives&&Options().noContinue)name=locale::Text(u8"\u4fdd\u7559\u6700\u540e\u4e00\u547d");
   }
   const int top=compact?AssistY(12+i*18):43+i*23;
   const int bottom=compact?AssistY(12+(i+1)*18):top+23;

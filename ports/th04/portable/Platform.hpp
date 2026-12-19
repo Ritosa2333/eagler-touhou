@@ -104,4 +104,4 @@ void PlaySound(int index); void ReportError(const char* message);
 
 #define MB_OK 0
 #define MB_ICONERROR 0
-inline int MessageBoxW(HWND,const wchar_t* text,const wchar_t*,unsigned){th5w::web::ReportError("TH05 scene resource initialization failed");return 0;}
+inline int MessageBoxW(HWND,const wchar_t* text,const wchar_t*,unsigned){th5w::web::ReportError("TH04 scene resource initialization failed");return 0;}

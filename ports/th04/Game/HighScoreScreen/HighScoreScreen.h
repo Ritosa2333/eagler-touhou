@@ -12,6 +12,7 @@ class CHighScoreScreen : public CScheme {
     static constexpr int Rows = 10;
     struct Entry {
         int score;
+        unsigned char continues;
         unsigned char name[10];
         unsigned char stage;
     };

@@ -131,13 +131,14 @@ void CMidBossStage2::Withdraw()
 
 int CMidBossStage2::Step()
 {
+	// MAIN:11627 publishes the target even on the final reset callback.
+	m_pStage->m_bHomingEnemyExist = true;
+	m_pStage->m_homingEnemyX = m_curX;
+	m_pStage->m_homingEnemyY = m_curY;
 	if (m_curPhase == 3) {
 		m_pStage->m_pEnemy->m_noAddEnemy = false;
 		return 1;
 	}
-	m_pStage->m_bHomingEnemyExist = true;
-	m_pStage->m_homingEnemyX = m_curX;
-	m_pStage->m_homingEnemyY = m_curY;
 	m_lastX = m_curX;
 	m_lastY = m_curY;
 	m_curX += m_velX;

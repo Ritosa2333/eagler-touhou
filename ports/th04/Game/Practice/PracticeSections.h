@@ -18,7 +18,7 @@ inline const Section* Sections(int stage,int warp,int& count){
   {5,0,hp.stage2[3],0,0,0,th5w::locale::Text(u8"4 \u00b7 \u6700\u7ec8\u73af\u5f39")},
  };
  static const Section b2[]={
-  {3,0,hp.stage3[0],0,0,1,th5w::locale::Text(u8"\u57c3\u8389 \u00b7 \u5168\u9636\u6bb5")},
+  {3,0,hp.stage3[0],0,0,1,th5w::locale::Text(u8"\u827e\u4e3d \u00b7 \u5168\u9636\u6bb5")},
  };
  static const Section b3[]={
   {2,0,hp.marisaHP,0,0,1,th5w::locale::Text(u8"\u9b54\u7406\u6c99 \u00b7 \u5168\u9636\u6bb5")},
@@ -118,5 +118,5 @@ inline const char* BombHint(int stage,int warp,int phase){
  (void)stage;(void)warp;(void)phase;
  return nullptr;
 }
-inline const char* SectionGlyphs(){return th5w::locale::Text(u8"\u6b63\u5e38\u5f00\u59cb\u9636\u6bb5\u72b6\u6001\u53d1\u72c2\u8fdb\u5165\u65b9\u5f0f\u51fb\u7834\u8d85\u65f6\u89e6\u53d1\u8840\u91cf\u8d77\u59cb\u57c3\u8389\u68a6\u6708\u5e7b\u6708\u7075\u68a6\u9b54\u7406\u6c99");}
+inline const char* SectionGlyphs(){return th5w::locale::Text(u8"\u6b63\u5e38\u5f00\u59cb\u9636\u6bb5\u72b6\u6001\u53d1\u72c2\u8fdb\u5165\u65b9\u5f0f\u51fb\u7834\u8d85\u65f6\u89e6\u53d1\u8840\u91cf\u8d77\u59cb\u827e\u4e3d\u68a6\u6708\u5e7b\u6708\u7075\u68a6\u9b54\u7406\u6c99");}
 } }

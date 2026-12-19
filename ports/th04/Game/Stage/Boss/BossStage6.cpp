@@ -561,8 +561,8 @@ void CBossStage6::Defeat()
 	for (int seat=0; seat<m_pStage->PlayerCount(); ++seat)
 		m_pStage->Player(seat)->m_invulnerableTimeLeft=255;
 	m_pStage->m_curScrFade = 150;
+	m_pStage->m_pEnemyBullet->m_noEnemyBullet = m_bSuccessDefeat;
 	if (m_bSuccessDefeat) {
-		m_pStage->m_pEnemyBullet->m_noEnemyBullet = true;
 		AddDefeatScoreAndPopupNumbers(70);
 	}
 }

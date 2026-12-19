@@ -340,6 +340,7 @@ protected:
 	int m_drawScore;
 	int m_drawScoreDelta;
 	int m_drawHighScore;
+	int m_drawHighScoreContinues=0;
 	bool m_hiscorePopupShown = false;
 
 protected:
