@@ -16,7 +16,7 @@ const canvas=document.querySelector('canvas'),fonts=new Map();
 const emit=msg=>parent.postMessage({protocol,game,epoch,...msg},location.origin);
 const fail=e=>{console.error(e);emit({event:'error',message:e.message,error:e.message});stop();};
 let m,assets,store,audio,options={},active=false,api,raf,serial,first,language;
-let levels=[1,1],panelRouter,restartPressed=false;
+let levels=[1,1],panelRouter,restartPressed=false,quitPressed=false;
 globalThis.Module={eaglerSetAudioLevels(music,effects){
     levels=[music,effects];
     audio?.setAudioLevels(music,effects);
@@ -27,11 +27,20 @@ function touchScene(){
     if(id===13)return 5;
     return id===0?4:0;
 }
-const practiceKeys={Backspace:8,Tab:9,KeyU:85,F1:112,F2:113,F3:114,F4:115,F5:116,F6:117,F7:118,F12:123};
+const practiceKeys={
+    Backspace:8,Tab:9,PageUp:33,PageDown:34,ShiftLeft:160,ShiftRight:161,
+    KeyA:65,KeyD:68,KeyF:70,KeyS:83,KeyU:85,
+    F1:112,F2:113,F3:114,F4:115,F5:116,F6:117,F7:118,F12:123
+};
 const input=managedInput({game,epoch,active:()=>active,options:()=>options,scene:touchScene,
     onKey(code,down){
         if(!active||mp||options.replayViewer)return;
-        if(code==='KeyR'&&down&&m._th05_scene()===4)restartPressed=true;
+        if(down&&m._th05_scene()===4){
+            if(code==='KeyR')restartPressed=true;
+            if(code==='KeyQ')quitPressed=true;
+        }
+        // Shift shortcuts run on keydown, before the next gameplay sample.
+        if(/^Digit[0-9]$/.test(code))m._th05_key(code.charCodeAt(5),+down);
         if(Object.hasOwn(practiceKeys,code))m._th05_key(practiceKeys[code],+down);
         if(down&&/^Key[A-Z]$/.test(code))m._th04_about_letter(code.charCodeAt(3));
     }
@@ -48,7 +57,7 @@ globalThis.__eaglerPC98Options=()=>options;
 function live(msg){
     switch(msg.command){
         case 'keyboard':input.key(msg);break;
-        case 'keyboard-clear':restartPressed=false;input.clearKeyboard();break;
+        case 'keyboard-clear':restartPressed=quitPressed=false;input.clearKeyboard();break;
         case 'touch-controls':input.touch(msg);break;
         case 'direct-touch':directTouch(msg);break;
         case 'touch-cancel':panelRouter?.cancel();input.cancelTouch();break;
@@ -111,14 +120,15 @@ function frame(now){
 }
 function solo(){
     const clock=new FrameClock();
-    restartPressed=false;
+    restartPressed=quitPressed=false;
     panelRouter=createPointerRouter(m,{pointer:({original})=>input.pointer(original)});
     return {frame(now){
         clock.add(now);
         while(clock.consume(m._th05_frame_seconds())){
-            // Sample a short R tap on the same logic tick as Escape.
+            // Keep short pause-menu taps until the next logic tick.
             m._th05_key(82,+restartPressed);
-            restartPressed=false;
+            m._th05_key(81,+quitPressed);
+            restartPressed=quitPressed=false;
             tick(m,[sampleInput(input),0,0],true,clock.credit/m._th05_frame_seconds());
             if(!m._th05_alive()){exit();return 0;}
         }
