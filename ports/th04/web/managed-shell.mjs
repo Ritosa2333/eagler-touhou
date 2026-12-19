@@ -16,7 +16,14 @@ const canvas=document.querySelector('canvas'),fonts=new Map();
 const emit=msg=>parent.postMessage({protocol,game,epoch,...msg},location.origin);
 const fail=e=>{console.error(e);emit({event:'error',message:e.message,error:e.message});stop();};
 let m,assets,store,audio,options={},active=false,api,raf,serial,first,language;
-let levels=[1,1],panelRouter,restartPressed=false,quitPressed=false;
+let levels=[1,1],panelRouter,leftShift=false;
+const menuTaps=new Set();
+function clearSoloKeys(){
+    leftShift=false;
+    menuTaps.clear();
+}
+addEventListener('blur',clearSoloKeys);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearSoloKeys();});
 globalThis.Module={eaglerSetAudioLevels(music,effects){
     levels=[music,effects];
     audio?.setAudioLevels(music,effects);
@@ -35,12 +42,9 @@ const practiceKeys={
 const input=managedInput({game,epoch,active:()=>active,options:()=>options,scene:touchScene,
     onKey(code,down){
         if(!active||mp||options.replayViewer)return;
-        if(down&&m._th05_scene()===4){
-            if(code==='KeyR')restartPressed=true;
-            if(code==='KeyQ')quitPressed=true;
-        }
-        // Shift shortcuts run on keydown, before the next gameplay sample.
-        if(/^Digit[0-9]$/.test(code))m._th05_key(code.charCodeAt(5),+down);
+        if(code==='ShiftLeft')leftShift=down;
+        if(down&&/^Digit[0-9]$/.test(code))menuTaps.add(code.charCodeAt(5));
+        if(down&&(code==='KeyR'||code==='KeyQ')&&m._th05_scene()===4)menuTaps.add(code.charCodeAt(3));
         if(Object.hasOwn(practiceKeys,code))m._th05_key(practiceKeys[code],+down);
         if(down&&/^Key[A-Z]$/.test(code))m._th04_about_letter(code.charCodeAt(3));
     }
@@ -57,7 +61,7 @@ globalThis.__eaglerPC98Options=()=>options;
 function live(msg){
     switch(msg.command){
         case 'keyboard':input.key(msg);break;
-        case 'keyboard-clear':restartPressed=quitPressed=false;input.clearKeyboard();break;
+        case 'keyboard-clear':clearSoloKeys();input.clearKeyboard();break;
         case 'touch-controls':input.touch(msg);break;
         case 'direct-touch':directTouch(msg);break;
         case 'touch-cancel':panelRouter?.cancel();input.cancelTouch();break;
@@ -120,16 +124,19 @@ function frame(now){
 }
 function solo(){
     const clock=new FrameClock();
-    restartPressed=quitPressed=false;
+    clearSoloKeys();
     panelRouter=createPointerRouter(m,{pointer:({original})=>input.pointer(original)});
     return {frame(now){
         clock.add(now);
         while(clock.consume(m._th05_frame_seconds())){
-            // Keep short pause-menu taps until the next logic tick.
-            m._th05_key(82,+restartPressed);
-            m._th05_key(81,+quitPressed);
-            restartPressed=quitPressed=false;
-            tick(m,[sampleInput(input),0,0],true,clock.credit/m._th05_frame_seconds());
+            // ImGui samples these keys during the tick, even for a tap between frames.
+            for(const key of menuTaps)m._th05_key(key,1);
+            const word=sampleInput(input);
+            tick(m,[word,0,0],true,clock.credit/m._th05_frame_seconds());
+            // Gameplay writes its focus bit to left Shift. Shortcuts need the held key.
+            if(!!(word&64)!==leftShift)m._th05_key(160,+leftShift);
+            for(const key of menuTaps)m._th05_key(key,0);
+            menuTaps.clear();
             if(!m._th05_alive()){exit();return 0;}
         }
         if(clock.steps||m._th05_motion(clock.credit/m._th05_frame_seconds(),1))m._th05_present();
