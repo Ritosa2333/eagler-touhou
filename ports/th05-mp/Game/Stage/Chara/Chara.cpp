@@ -179,7 +179,8 @@ void CChara::OnMissDropItem()
 			curPosArea=2;
 	float velX[3][5]={{0,12,24,36,48},{-24,-12,0,12,24},{0,-12,-24,-36,-48}};
 	float velY[3][5]={{-48,-56,-64,-72,-80},{-48,-56,-64,-56,-48},{-48,-56,-64,-72,-80}};
-	for (int i=0;i<5;i++)
+	const int count=original::SplitAndDropsEnabled()?m_pStage->m_pItem->FreeSlots():5;
+	for (int i=0;i<5 && i<count;i++)
 	{
 		unsigned char itemType;
 		if (i==bigPowerIdx)
@@ -374,7 +375,6 @@ void CChara::Step()
 		if (m_bMiss)
 		{
 			m_nextLifeComeTimeLeft=40;
-   m_pStage->RequestFastRetry();
 			m_bMiss=false;
 			m_invulnerableTimeLeft=192;
 			m_cannotControlTimeLeft=72;
@@ -433,6 +433,7 @@ void CChara::Step()
 					m_pStage->ChangePlayerPerformance(38-m_pStage->m_playerPerformance);
 				m_pStage->ChangePlayerPerformance(-4);
 				m_pStage->m_nMiss++;if(m_pStage->Cooperative())++m_pStage->m_seats[m_pStage->m_boundSeat].stock.deaths;original::Miss();
+				practice::OnMiss();
 			}
 			if (m_pStage->GetDream()<=2)
 				m_pStage->SetDream(1);

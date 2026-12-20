@@ -109,12 +109,15 @@ void CStage::StepPlayers(){
 void CStage::StepPlayerBomb(){
  if(!m_bInCharaBomb)return;const int saved=m_boundSeat;BindSeat(m_bombOwner);m_pChara->StepBomb();BindSeat(saved);
 }
+bool CStage::Seat::Vulnerable() const {
+ return !stock.ghost&&!stock.offline&&!player->GetNextLifeComeTimeLeft()&&!player->m_invulnerableTimeLeft;
+}
 bool CStage::TestPlayerCrash(float x,float y,float w,float h,int seats){
  if(!Cooperative())return m_pChara->TestCrash(x,y,w,h);
  m_hitSeats=0;
  for(int i=0;i<m_seatCount;i++){
   const auto& s=m_seats[i];const auto* p=s.player;
-  if((seats&(1<<i))&&!s.stock.ghost&&!s.stock.offline&&!p->m_nextLifeComeTimeLeft&&!p->m_invulnerableTimeLeft&&
+  if((seats&(1<<i))&&s.Vulnerable()&&
      std::abs(x-p->m_curX)<=w&&std::abs(y-p->m_curY)<=h)m_hitSeats|=1<<i;
  }
  return m_hitSeats!=0;

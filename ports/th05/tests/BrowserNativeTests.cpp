@@ -988,6 +988,7 @@ struct PracticeTests {
   if(!p.m_bMiss||p.m_contacts.size()!=34||p.m_contacts.back().fraction>.02f)
    throw std::runtime_error("Laser hit lost near-source contacts");
  }
+#include <eagler/th05/CombatChecks.inc>
  static int Matrix(){
   auto* game=CGame::s_pCurGame;if(!game)return 0;int checked=0;
   for(int character=0;character<4;character++)for(int stage=0;stage<7;stage++)for(int warp=0;warp<3;warp++){
@@ -1018,6 +1019,7 @@ struct PracticeTests {
    BossPatterns(static_cast<CStage*>(game->m_pCurScheme),stage);
   }
   ContactChecks();
+  CombatEdges();
   UpdatedPracticeStarts();
   return checked;
  }

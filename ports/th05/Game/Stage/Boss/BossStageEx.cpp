@@ -1008,6 +1008,11 @@ void CBossStageEx::StepFireWave()
 			auto& player=*m_pStage->m_pChara;
 			player.ShowContact(x-inset,y-inset,(right-left)/2-inset,128-inset);
 			const float px=player.GetCurX(),py=player.GetCurY();
+			if (original::SplitAndDropsEnabled()) {
+				if (py>=row*16 && py<(row+16)*16 && px>=left && px<right)
+					player.m_bMiss=true;
+				return;
+			}
 			if (py>=row*16 && py<=row*16+256-2*inset && (side?(inset?px>=left:px>left):px<right))
 				player.m_bMiss=true;
 		});
@@ -1017,6 +1022,8 @@ void CBossStageEx::DrawFireWave()
 {
 	for (int side=0;side<2;++side) if (m_bFireWave[side])
 		ForFireRows(m_fireWaveY[side],[&](float reach,int row) {
+			// Native fire rows are screen-relative; stage drawing adds the top margin.
+			if (original::ContactEnabled()) row-=16;
 			const float edge=side?384*16-reach:reach;
 			if (reach>=128)
 				m_pStage->m_pStageRes->DrawRectangle(side?edge+128:0,row*16,reach-128,256,1,1,1,true);

@@ -67,6 +67,9 @@ bool ContactEnabled(){return UsesCombatRevision(OriginalContact);}
 bool SequenceEnabled(){
  return UsesCombatRevision(OriginalSequence);
 }
+bool SplitAndDropsEnabled(){
+ return UsesCombatRevision(OriginalSplitAndDrops);
+}
 bool BombAndRageEnabled(){return UsesCombatRevision(OriginalBombAndRage);}
 DemoState& Demo(){return demo;}bool DemoActive(){return demo.active;}
 int IRandom(){if(!SequenceEnabled())return std::rand();demo.seed=demo.seed*0x015a4e35u+1;return int((demo.seed>>16)&32767);}

@@ -501,6 +501,8 @@ void CBossStage4Mai::Phase8()
 
 void CBossStage4Mai::Phase9ShootType1()
 {
+	if (m_curPhaseFrame==33 && original::SplitAndDropsEnabled())
+		m_largeBullet.SetRevengeCount(8);
 	if (m_curPhaseFrame<32)
 		return;
 	if (m_curPhaseFrame==32)
@@ -540,6 +542,8 @@ void CBossStage4Mai::Phase9ShootType1()
 
 void CBossStage4Mai::Phase9ShootType2()
 {
+	if (m_curPhaseFrame==33 && original::SplitAndDropsEnabled())
+		m_largeBullet.SetRevengeCount(6);
 	if (m_curPhaseFrame==16)
 	{
 		m_curImage=192;

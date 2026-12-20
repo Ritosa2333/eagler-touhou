@@ -1003,6 +1003,16 @@ void CBossStageEx::StepFireWave()
 		ForFireRows(m_fireWaveY[side],[&](float reach,int row) {
 			const float left=side?384*16-reach+(original::ContactEnabled()?16:0):0;
 			const float right=side?384*16:reach;
+			if (original::SplitAndDropsEnabled()) {
+				for (int i=0;i<m_pStage->PlayerCount();++i) {
+					if (m_pStage->Cooperative() && !m_pStage->m_seats[i].Vulnerable()) continue;
+					auto* p=m_pStage->Player(i);
+					const float px=p->GetCurX(),py=p->GetCurY();
+					if (py>=row*16 && py<(row+16)*16 && px>=left && px<right)
+						p->m_bMiss=true;
+				}
+				return;
+			}
 			const float x=(left+right)/2,y=row*16+128;
 			const float inset=original::ContactEnabled()?.5f:0;
 			if (m_pStage->TestPlayerCrash(x-inset,y-inset,(right-left)/2-inset,128-inset))
@@ -1014,6 +1024,8 @@ void CBossStageEx::DrawFireWave()
 {
 	for (int side=0;side<2;++side) if (m_bFireWave[side])
 		ForFireRows(m_fireWaveY[side],[&](float reach,int row) {
+			// Native fire rows are screen-relative; stage drawing adds the top margin.
+			if (original::ContactEnabled()) row-=16;
 			const float edge=side?384*16-reach:reach;
 			if (reach>=128)
 				m_pStage->m_pStageRes->DrawRectangle(side?edge+128:0,row*16,reach-128,256,1,1,1,true);

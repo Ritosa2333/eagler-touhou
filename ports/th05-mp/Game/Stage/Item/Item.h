@@ -53,6 +53,11 @@ protected:
 	void OnMissItem(unsigned char itemType);
 public:
 	void Initialize();
+	int FreeSlots() const {
+		int count=0;
+		for (const auto& item:m_item) if (!item.flag) ++count;
+		return count;
+	}
 	void AddItem(float itemX,float itemY,unsigned char itemType,float velX,float velY,bool bSplash=true,bool bConvertInBomb=true);
 	void Step();
 	void Draw();

@@ -79,6 +79,7 @@ friend struct PracticeTests;
  struct Seat {
   CChara* player=nullptr; CCharaBullet* shots=nullptr; CStageResource* resources=nullptr;
   coop::Stock stock;
+  bool Vulnerable() const;
   unsigned short previous=0,current=0;
   int rescue=0,rescueAge=0,rescueTarget=-1;
  };

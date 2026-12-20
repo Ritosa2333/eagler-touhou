@@ -4,6 +4,8 @@
 #include "../Game/Game.h"
 #include "../Game/Original/OriginalScenes.h"
 #include "../Game/Stage/Stage.h"
+#include "../Game/Stage/Boss/BossStage4Mai.h"
+#include "../Game/Stage/Item/Item.h"
 #include "../Game/Stage/Chara/Chara.h"
 #include "../Game/Stage/CharaBullet/CharaBullet.h"
 #include "../Game/Stage/EnemyBullet/EnemyBullet.h"
@@ -633,6 +635,7 @@ struct PracticeTests {
   options=previousOptions;
   if(!enabled)practice::Configure(false);
  }
+#include <eagler/th05/CombatChecks.inc>
  static int Matrix(){
   auto* game=CGame::s_pCurGame;if(!game)return 0;int checked=0;
   for(int character=0;character<4;character++)for(int stage=0;stage<7;stage++)for(int warp=0;warp<3;warp++){
@@ -647,6 +650,7 @@ struct PracticeTests {
    }
    checked++;
   }
+  CombatEdges();
   UpdatedPracticeStarts();
   return checked;
  }

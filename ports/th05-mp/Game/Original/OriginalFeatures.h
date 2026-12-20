@@ -2,8 +2,9 @@
 #include <cstdint>
 #include <vector>
 namespace th5w { class CStage; namespace original {
-enum CombatRevision : unsigned int { LegacyCombat, OriginalPlayerShots, OriginalBossGeometry, OriginalMotion, OriginalBombAndRage, OriginalContact, OriginalSequence };
+enum CombatRevision : unsigned int { LegacyCombat, OriginalPlayerShots, OriginalBossGeometry, OriginalMotion, OriginalBombAndRage, OriginalContact, OriginalSequence, OriginalSplitAndDrops };
 bool SequenceEnabled();
+bool SplitAndDropsEnabled();
 bool ContactEnabled();
 bool BossGeometryEnabled();
 bool MotionEnabled();

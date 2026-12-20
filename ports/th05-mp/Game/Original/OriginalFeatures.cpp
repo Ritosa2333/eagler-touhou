@@ -73,6 +73,10 @@ bool SequenceEnabled(){
  if(coop::Run().count>1)return coop::Run().combatRevision>=coop::SequenceRules;
  return UsesCombatRevision(OriginalSequence);
 }
+bool SplitAndDropsEnabled(){
+ if(coop::Run().count>1)return coop::Run().combatRevision>=coop::SplitAndDropRules;
+ return UsesCombatRevision(OriginalSplitAndDrops);
+}
 bool BombAndRageEnabled(){return UsesCombatRevision(OriginalBombAndRage);}
 DemoState& Demo(){return demo;}bool DemoActive(){return demo.active;}
 int IRandom(){if(!SequenceEnabled()){if(coop::Run().count>1){auto& seed=coop::Run().random;seed=6364136223846793005ULL*seed+1;return int(seed>>33);}return std::rand();}demo.seed=demo.seed*0x015a4e35u+1;return int((demo.seed>>16)&32767);}

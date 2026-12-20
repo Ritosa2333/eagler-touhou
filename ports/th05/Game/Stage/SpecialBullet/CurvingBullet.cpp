@@ -130,15 +130,18 @@ void CCurvingBullet::Step()
 
 void CCurvingBullet::Draw()
 {
-	for (int i=0;i<CURVING_BULLET_N_RECORD;i++)
+	const bool native=original::BombAndRageEnabled();
+	for (auto& b:m_bullet)
 	{
-		if (m_bullet[i].flag==0)
-			continue;
-		for (int j=0;j<16;j++) {
-            web::graphics::Motion segment(&m_bullet[i].nodeX[j],m_bullet[i].nodeX[j],m_bullet[i].nodeY[j]);
-			m_pStage->m_pStageRes->DrawCircle(m_bullet[i].nodeX[j],m_bullet[i].nodeY[j],10.0f*16.0f,
-								 m_bullet[i].color[0],m_bullet[i].color[1],m_bullet[i].color[2],true);
-        }
+		if (!b.flag) continue;
+		auto circle=[&](int slot,float x,float y) {
+			web::graphics::Motion segment(&b.nodeX[slot],x,y);
+			m_pStage->m_pStageRes->DrawCircle(x,y,10*16,b.color[0],b.color[1],b.color[2],true);
+		};
+		for (int j=15;j>0;j-=native?2:1)
+			circle(j,b.nodeX[j],b.nodeY[j]);
+		if (native) circle(0,b.demoHeadX,b.demoHeadY);
+		else circle(0,b.nodeX[0],b.nodeY[0]);
 	}
 }
 

@@ -78,10 +78,10 @@ try{
   const size=host._th05_spectator_size();
   const legacy=host.HEAPU8.slice(host._th05_spectator_state(),host._th05_spectator_state()+size);
   const header=new DataView(legacy.buffer);
-  if(header.getUint32(0,true)!==0x35535638)throw Error('Current combat rules were not recorded');
+  if(header.getUint32(0,true)!==0x35535639)throw Error('Current combat rules were not recorded');
   const ptr=viewer._malloc(size);
   try{
-   for(const revision of [0x35535637,0x35535636,0x35535635,0x35535634,0x35535633,0x35535632,0x35535631]){
+   for(const revision of [0x35535638,0x35535637,0x35535636,0x35535635,0x35535634,0x35535633,0x35535632,0x35535631]){
     const legacySize=revision>=0x35535634?size:size-4;
     header.setUint32(0,revision,true);
     viewer.HEAPU8.set(legacy.subarray(0,legacySize),ptr);

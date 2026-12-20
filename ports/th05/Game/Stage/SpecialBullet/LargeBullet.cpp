@@ -46,6 +46,13 @@ void CLargeBullet::AddBullet(float origX,float origY,int imgIdx,float angle, flo
 		}
 }
 
+void CLargeBullet::SetRevengeCount(unsigned char count)
+{
+	for (auto& b:m_bullet)
+		if (b.flag==1 && b.bSplit && b.shootInfo.shootType==EST13_RANDOM_BASE_SPEED_32)
+			b.shootInfo.nWay=count;
+}
+
 void CLargeBullet::Step()
 {
 	for (int i=0;i<LARGE_BULLET_N_RECORD;i++)
