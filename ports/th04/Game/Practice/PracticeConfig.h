@@ -14,7 +14,8 @@ struct Config {
   return section==1;
  }
  static constexpr unsigned KurumiIntroVersion=5;
- static constexpr unsigned ReplayVersion=KurumiIntroVersion;
+ // v6 includes frame zero in background pre-roll and honors Extra practice Bomb refills.
+ static constexpr unsigned ReplayVersion=6;
  struct WarpTarget {
   int frame;
   bool kurumiIntro;

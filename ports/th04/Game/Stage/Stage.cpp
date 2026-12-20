@@ -232,7 +232,9 @@ void CStage::DownloadVarFromGlobal()
 	if (CGame::GVar().m_playDifficulty==4)
 	{
 		m_nLifeOnContinue=3;
-		m_nBombOnMiss=2; // TH04 Extra: 2 bombs
+		// Older practice recordings always refilled two bombs on Extra.
+		if (!g.m_bPracticeMode || (g.m_bReplayMode && g.m_replay.m_practiceVersion<6))
+			m_nBombOnMiss=2;
 	}
 
 	//curPower is given to m_pChara in InitChara
@@ -819,16 +821,19 @@ void CStage::ApplyPracticeWarp()
  const auto& game=CGame::GVar();
  const auto& p=game.m_practiceConfig;
  if(!game.m_bPracticeMode)return;
- const auto warp=p.Target(game.m_bReplayMode?game.m_replay.m_practiceVersion:practice::Config::ReplayVersion);
+ const auto version=game.m_replay.m_practiceVersion;
+ const auto warp=p.Target(version);
  if(warp.frame<0)return;
  m_kurumiIntro=warp.kurumiIntro;
  const int target=warp.frame;
  // Do not run combat, collect items, change resources or record fake inputs.
- // Advance the original background scroll.
- for(int frame=m_kurumiIntro?0:1;frame<target;frame++){
+ // The first playable frame consumes the previous frame's scroll delta.
+ // Before TPC5 v6 only Kurumi's intro included frame zero.
+ const int first=(version>=6 || m_kurumiIntro) ? 0 : 1;
+ for(int frame=first;frame<target;frame++){
   m_curFrame=frame;
   if(m_pBackground->GetCurScrollSpeed()!=0)m_pBackground->Step();
-  if(p.warp==2&&m_pBackground->GetCurScrollSpeed()==0){m_curFrame=frame-1;break;}
+  if(p.warp==2&&m_pBackground->GetCurScrollSpeed()==0){m_curFrame-=first;break;}
  }
  if(p.warp!=2)m_curFrame=target-1;
  // Skip expired enemy-table records; leaving the cursor at stage start would
@@ -1116,8 +1121,10 @@ int CStage::StepFrame(unsigned short liveInput)
  if (m_sePendingPostPresent) { UpdateSound(); m_sePendingPostPresent = false; }
  original::BeginTimingFrame();
  if(practice::AdvancedOpen())return 0;
-	CGame::s_pCurGame->m_fpsLimit=practice::GameFPS();
-	CGame::s_pCurGame->SetVSYNC(practice::GameFPS()==56&&CGame::GVar().m_runTurboMode);
+	const float fps=practice::GameFPS();
+	if (fps!=56) practice::MarkAssisted();
+	CGame::s_pCurGame->m_fpsLimit=fps;
+	CGame::s_pCurGame->SetVSYNC(fps==56 && CGame::GVar().m_runTurboMode);
  if(practice::TakeFastRetryRequest())RequestFastRetry();
  if(m_fastRetryCountdown>0){
   if(--m_fastRetryCountdown==0){PracticeResume();SetQuit(STAGE_END_RESTART);m_nQuitFrameLeft=0;practice::SetQuickIntro();}
@@ -1897,8 +1904,7 @@ void CStage::CommitContinueAccept()
 	// record "CONTINUE" high score if Turbo, reset power/dream/lives/bombs,
 	// increment continues_used, reset score AND score_extends_gained to 0.
 	auto& g=CGame::GVar();
-	if (g.m_runTurboMode && !g.m_bPracticeMode && !g.m_bReplayMode &&
-		!original::DemoActive() && !original::TraceReplayActive())
+	if (g.m_runTurboMode && g.CanRecordProgress())
 	{
 		const int ch=g.m_playChara & 1;
 		const int rk=std::clamp(g.m_playDifficulty,0,4);

@@ -9,6 +9,8 @@
 #include "gameLib/th5DatFile/CD2CDG/CD2CDGFile.h"
 #include "Game/Original/OriginalFeatures.h"
 #include <cassert>
+#include <array>
+#include "Game/Stage/Background/Background.h"
 #include <memory>
 #include <cstdio>
 #include "Game/TitleScreen/TitleScreen.h"
@@ -32,6 +34,48 @@ extern "C" void th05_key(int,int);
 
 namespace th5w {
 struct PracticeTests {
+ static void checkPracticeWarp(CGlobalVariableAndStatistics& v) {
+    // Compare a normal stage start to the first playable tick after a frame warp.
+    auto sample=[&](int target, bool warp) {
+        v.m_bPracticeMode=true;
+        v.m_playStage=4;
+        v.m_playDifficulty=1;
+        auto& p=v.m_practiceConfig;
+        p=practice::Config();
+        p.stage=v.m_playStage;
+        p.mode=1;
+        p.warp=warp?3:0;
+        p.frame=target;
+        v.OnBeginGame();
+        auto stage=std::make_unique<CStage>();
+        stage->Initialize();
+        stage->m_bLogo=false;
+        if (!warp) for(int i=0;i<target;++i) stage->StepFrame(0);
+        assert(stage->m_curFrame==target-1);
+        unsigned char follow[]={0x0b,1};
+        ENEMY enemy{};
+        enemy.curX=enemy.curY=1600;
+        enemy.pScript=follow;
+        stage->m_pEnemy->StepEnemyScript(&enemy);
+        stage->StepFrame(0);
+        const auto& bg=*stage->m_pBackground;
+        v.m_replay.CloseStage();
+        return std::array<int,5>{bg.m_stage5StarY[0]>>4,bg.m_stage5StarY[1]>>4,
+            bg.m_stage5StarY[2]>>4,bg.m_scrollFraction,int(enemy.curY)-1600};
+    };
+    for(int target:{0,1,2,5,60}) {
+        const auto normal=sample(target,false);
+        const auto jumped=sample(target,true);
+        assert(normal==jumped);
+        if(target==1) {
+            assert(normal[0]==328 && normal[1]==48 && normal[2]==198);
+            assert(normal[3]==9 && normal[4]>0);
+        }
+    }
+    v.m_practiceConfig=practice::Config();
+    v.m_bPracticeMode=false;
+    puts("stage 5 frame warp: stars, scroll fraction and enemy movement verified");
+ }
  static void test(){
     CGame g; CGame::s_pCurGame=&g; g.m_globalVar.m_playStage=0;
     CStage s;
@@ -98,6 +142,7 @@ struct PracticeTests {
     g.Run();
     assert(g.m_pCurScheme);
     auto &v=g.m_globalVar;
+    checkPracticeWarp(v);
     v.m_playStage=3;
     v.m_playChara=v.m_playShotType=0;
     v.m_playDifficulty=1;

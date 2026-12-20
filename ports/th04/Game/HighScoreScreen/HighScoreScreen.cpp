@@ -1,5 +1,4 @@
 #include "HighScoreScreen.h"
-#include "../Practice/Practice.h"
 #include "../../gameLib/Graphic/Th5ExtFont.h"
 
 namespace th5w {
@@ -52,7 +51,7 @@ void CHighScoreScreen::Initialize(bool bViewMode, bool clearFlag)
     m_fade = m_quitCode = m_age = m_repeat = 0;
     m_entryRow = m_namePosition = m_charX = m_charY = 0;
     m_rank = std::clamp(bViewMode ? g.m_initDifficulty : g.m_playStage == 6 ? 4 : g.m_playDifficulty, 0, 4);
-    m_storeHighScore = !g.m_bDebugSession && !practice::Assisted() && !g.m_bPracticeMode && !g.m_bReplayMode && !original::DemoActive();
+    m_storeHighScore = g.CanRecordProgress();
     for (int chara = 0; chara < 2; ++chara) {
         for (int rank = 0; rank < 5; ++rank) {
             for (int row = 0; row < Rows; ++row) {
@@ -69,7 +68,7 @@ void CHighScoreScreen::Initialize(bool bViewMode, bool clearFlag)
         auto& entries = m_table[m_entryChara][m_rank];
         const auto points = std::int64_t(g.m_curScore) * 10 + g.m_nContinueUsed;
         if ((!g.m_runTurboMode && m_rank != 4) ||
-            (practice::Assisted() && !clearFlag) || points == 0 || points < Points(entries[Rows - 1])) {
+            !m_storeHighScore || points == 0 || points < Points(entries[Rows - 1])) {
             m_entryRow = -1;
         } else {
             // Equal scores enter above the existing row (sub_C3B2).

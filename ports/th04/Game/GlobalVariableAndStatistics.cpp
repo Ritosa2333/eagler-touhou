@@ -342,10 +342,16 @@ bool CGlobalVariableAndStatistics::SavePracticeProgress()
 {
  return SaveConfig();
 }
+bool CGlobalVariableAndStatistics::CanRecordProgress() const
+{
+	return !m_bDebugSession && !m_bReplayMode && !m_bPracticeMode && !practice::Assisted() &&
+		!original::DemoActive() && !original::TraceReplayActive();
+}
+
 void CGlobalVariableAndStatistics::OnStageEnter()
 {
  const int style = PlayStyleIndex();
- if(m_bDebugSession || original::DemoActive() || m_bReplayMode || m_bPracticeMode || practice::Assisted() || m_playDifficulty<0 || m_playDifficulty>=4 ||
+ if(!CanRecordProgress() || m_playDifficulty<0 || m_playDifficulty>=4 ||
   style<0 || style>=4 || m_playStage<0 || m_playStage>=6) return;
  for(int i=0;i<practice::ToolCount;i++) if(practice::Enabled(practice::Tool(i))) return;
  m_practiceUnlocked[style][m_playDifficulty]|=1<<m_playStage;
@@ -354,7 +360,7 @@ void CGlobalVariableAndStatistics::OnStageEnter()
 
 void CGlobalVariableAndStatistics::OnClear()
 {
-	if (m_bDebugSession || original::DemoActive() || m_bReplayMode || practice::Assisted() || m_bPracticeMode || m_nContinueUsed!=0) return;
+	if (!CanRecordProgress() || m_nContinueUsed!=0) return;
 	const int style = PlayStyleIndex();
 	m_bClear[style][m_playDifficulty]=true;
 	if (m_playDifficulty>=0 && m_playDifficulty<5)
@@ -574,7 +580,8 @@ void CGlobalVariableAndStatistics::OnBeginGame()
  m_extendsGained=0;
  m_itemMissRankProgress=0;
  m_midbossExplodeAngle=0;
- m_runTurboMode=m_bReplayMode?m_replay.m_turboMode:m_turboMode;
+	// MAIN:569-579 forces Turbo for a new Extra run. Old recordings keep their speed.
+	m_runTurboMode=m_bReplayMode ? m_replay.m_turboMode : (m_playDifficulty==4 || m_turboMode);
 	//for replay mode
 	if (m_bReplayMode)
 	{
