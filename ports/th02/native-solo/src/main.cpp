@@ -1863,7 +1863,7 @@ void return_to_title(App &app){
     stop_gameplay_bgm(app);app.stage_scene.reset();app.ending_player.reset();app.ending_surface.reset();
     app.pending_score.reset();app.score_review=App::ScoreReview::None;app.score_release=false;app.run_pause_menu=false;
     app.recorder.reset();app.replay_playback.reset();app.replay_cursor=0;app.replay_session.reset();app.replay_seek.reset();
-    app.practice.session.reset();app.practice.result=app.practice.escape=false;app.practice_bgm_measure=0;
+    app.practice.leave(true);app.practice_bgm_measure=0;
     app.replay_pending.reset();app.replay_confirm.reset();app.replay_menu={};
     if(app.replay_menu_restore){app.menu=*app.replay_menu_restore;app.replay_menu_restore.reset();}
     app.z_input.clear();app.menu.shot_confirmed=false;app.menu.shot_screen=false;app.menu.extra_mode=false;app.menu.allowed=false;app.menu_visible=true;
@@ -2435,6 +2435,9 @@ void test_live_assist_host(){
     check(app.run_assisted&&app.stage_scene->practice_assist.tools==0);
     open_terminal_score_review(app,score);
     check(!app.pending_score&&app.score_review==App::ScoreReview::Terminal);
+    app.practice.assist.toggle(soew::PracticeTool::Invincible);
+    return_to_title(app);
+    check(!app.practice.assist.enabled(soew::PracticeTool::Invincible));
 }
 void finish_score_flow(App &app,soew::ReplaySaveOrigin origin){
     app.score_review=App::ScoreReview::None;app.pending_score.reset();

@@ -135,7 +135,8 @@ F1–F7 / U: invincibility, infinite lives, lock dynamic rank, infinite bombs,
 keep power on a miss, prevent boss timeouts, auto-bomb, and enemy invincibility.
 Tab toggles extra game info, including a key display above HiScore during live
 play and replay playback. The direction, Shift, Z and X indicators turn purple
-for active inputs and white otherwise. Tools start off and stay set across retries.
+for active inputs and white otherwise. Battle assists stay set across retries
+and turn off when you leave the run for the practice menu or title screen.
 A run that uses a battle assist cannot save a replay, submit a score, or record
 a clear unlock, even if the assist is turned off later. Opening the overlay or
 toggling extra info does not affect any of these. Replay playback is unchanged.

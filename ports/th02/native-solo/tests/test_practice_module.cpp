@@ -72,9 +72,12 @@ int main(){
     session.tick(scene,Right);
     check(session.result()==PracticeSession::Result::Success&&session.samples()==2);
     check(scene.input==Left&&scene.finishes==1);
+    practice.assist.toggle(PracticeTool::Invincible);
     practice.enter(recipe,18);
+    check(practice.assist.enabled(PracticeTool::Invincible));
     check(practice.session->seed()==18&&!practice.session->samples()&&practice.menu.spec==recipe);
     practice.leave(false);
+    check(!practice.assist.enabled(PracticeTool::Invincible));
     check(!practice.session&&practice.visible&&practice.panel.page==PracticePanel::Page::Setup);
     check(tap(PracticeMenu::cancel)==Command::None);
     check(tap(PracticeMenu::cancel)==Command::ReturnToShot&&!practice.visible);

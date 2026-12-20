@@ -61,6 +61,7 @@ struct PracticeController {
     }
     void leave(bool title){
         session.reset();
+        assist.tools=0;
         result=escape=false;
         visible=!title;
         if(visible)panel.open(menu,PracticePanel::Page::Setup);
