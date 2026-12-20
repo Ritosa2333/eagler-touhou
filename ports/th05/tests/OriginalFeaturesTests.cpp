@@ -408,9 +408,15 @@ struct PracticeTests {
   for(int difficulty=0;difficulty<5;difficulty++)for(int parity=0;parity<2;parity++)for(int delta=-1;delta<=1;delta++){
    BeginTimingFrame();BulletSlowdown(42+difficulty*8+delta,parity,difficulty);Check(FrameDelay()==(delta>=0&&!parity?2:1),"native difficulty threshold and even-frame Slow timing");
   }
+  BeginTimingFrame();Frame(true,0);BossSlowdown();RenderTiming(false);
+  Check(FrameDelay()==2&&Stats().slowFrames==0,"boss animation waits twice without penalizing the verdict");
   BeginTimingFrame();BulletSlowdown(400,0,1);Frame(true,0);RenderTiming(false);Check(Stats().slowFrames==1,"intentional Slow delay contributes to original slowdown rate");RenderTiming(true);Check(Stats().slowFrames==1,"one frame contributes at most once to slowdown statistics");
   BeginTimingFrame();Check(FrameDelay()==1,"fresh frame clears Slow delay");Frame(true,0);RenderTiming(true);Check(Stats().slowFrames==2,"CPU slowdown is counted independently");
   BeginTimingFrame();BulletSlowdown(400,0,1);Frame(true,0);RenderTiming(true);Check(Stats().slowFrames==3,"CPU and intentional slowdown are not double counted");
+  BeginTimingFrame();Frame(true,0);BulletSlowdown(400,0,1);BossSlowdown();RenderTiming(false);
+  Check(Stats().slowFrames==4,"boss animation preserves bullet slowdown on the same frame");
+  BeginTimingFrame();Frame(true,0);BossSlowdown();RenderTiming(true);
+  Check(Stats().slowFrames==5,"an overrun during boss animation still counts");
   {CStage* stage=new CStage;stage->Initialize();stage->m_curFrame=2;auto* bullets=stage->m_pEnemyBullet;
    memset(bullets->m_bullets,0,sizeof(bullets->m_bullets));for(int i=0;i<50;i++){auto& b=bullets->m_bullets[i];b.flag=1;b.bornStageAndGrazeFlag=19;b.curX=-1000;b.curY=-1000;}
    BeginTimingFrame();bullets->Step();Check(FrameDelay()==2&&bullets->m_bullets[0].flag==2,"native count includes spawn clouds removed during this same update");
