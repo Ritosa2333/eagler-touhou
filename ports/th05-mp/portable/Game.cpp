@@ -54,7 +54,19 @@ EMSCRIPTEN_KEEPALIVE int th05_motion(double fraction,int redraw){
  ++renderVersion;
  return 1;
 }
-EMSCRIPTEN_KEEPALIVE int th05_tick(int render){if(!game||failed||!game->m_pCurScheme)return 0;return Guard([render]{using namespace th5w;if(render){web::graphics::BeginFrame();practice::BeginFrame();}original::BeginTimingFrame();lastStep=practice::AdvancedOpen()?0:game->m_pCurScheme->Step();if(render){game->m_pCurScheme->Draw();practice::DrawStatus();practice::EndFrame();++renderVersion;}original::RenderTiming(false);++ticks;++logicVersion;
+EMSCRIPTEN_KEEPALIVE int th05_tick(int render){
+ if(!game||failed||!game->m_pCurScheme)return 0;
+ return Guard([render]{
+ using namespace th5w;
+ // Rollback and spectator checkpoints must not depend on one peer's clock.
+ const bool measure=coop::Run().count==1 && !game->m_globalVar.m_bReplayMode && !original::DemoActive();
+ const double start=measure?emscripten_get_now():0;
+ if(render){web::graphics::BeginFrame();practice::BeginFrame();}
+ original::BeginTimingFrame();
+ lastStep=practice::AdvancedOpen()?0:game->m_pCurScheme->Step();
+ if(render){game->m_pCurScheme->Draw();practice::DrawStatus();practice::EndFrame();++renderVersion;}
+ original::RenderTiming(measure && emscripten_get_now()-start>=original::FrameDelay()*1000./56.423);
+ ++ticks;++logicVersion;
  if(lastStep&&coop::Run().count>1&&game->m_curSchemeID==4){
   auto& run=coop::Run();auto& g=CGame::GVar();static_cast<CStage*>(game->m_pCurScheme)->PersistCoop();
   if((lastStep==STAGE_END_CLEAR&&g.m_playStage<5)||lastStep==STAGE_END_RESTART){

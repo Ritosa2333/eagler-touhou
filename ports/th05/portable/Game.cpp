@@ -56,6 +56,8 @@ EMSCRIPTEN_KEEPALIVE int th05_tick(int render){
  if(!game||failed||!game->m_pCurScheme)return 0;
  return Guard([render]{
  using namespace th5w;
+ const bool measure=!game->m_globalVar.m_bReplayMode && !original::DemoActive();
+ const double start=measure?emscripten_get_now():0;
  if(render){web::graphics::BeginFrame();practice::BeginFrame();}
  original::BeginTimingFrame();
  lastStep=practice::AdvancedOpen()?0:game->m_pCurScheme->Step();
@@ -70,7 +72,7 @@ EMSCRIPTEN_KEEPALIVE int th05_tick(int render){
     ++renderVersion;
  }
  web::graphics::EndMotion();
- original::RenderTiming(false);
+ original::RenderTiming(measure && emscripten_get_now()-start>=original::FrameDelay()*1000./56.423);
  ++ticks;
  if(lastStep){CScheme* next=nullptr;int id=0;if(CSchemeSwitcher::SwitchScheme(&next,&id,game->m_curSchemeID,lastStep)){delete game->m_pCurScheme;game->m_pCurScheme=next;game->m_curSchemeID=id;}}});}
 EMSCRIPTEN_KEEPALIVE int th05_step(){return th05_tick(1);}
