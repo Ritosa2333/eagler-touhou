@@ -86,6 +86,27 @@ void test_assists(const std::filesystem::path &root){
     PracticeSpec spec;spec.stage=0;spec.section=PracticeSection::Boss;spec.power=52;
     spec.lives=0;spec.bombs=0;spec.dynamic_rank=3;
     const auto scenario=[&]{return build(root,spec,256);};
+    const auto switch_f2=[&](int lives,bool enabled,int toggle_frame){
+        auto recipe=spec;recipe.lives=lives;recipe.bombs=recipe.respawn_bombs=3;
+        auto s=build(root,recipe,256);
+        if(enabled)s->practice_assist.toggle(Tool::Lives);
+        s->life.register_hit();
+        for(int frame=1;frame<=44&&!s->life.game_over;++frame){
+            if(frame==toggle_frame)s->practice_assist.toggle(Tool::Lives);
+            s->tick(0);
+        }
+        return s->life;
+    };
+    const auto lost=switch_f2(0,true,24);
+    check(lost.game_over&&lost.lives==0&&lost.bombs==3);
+    for(int frame:{25,42,43,44}){
+        const auto saved=switch_f2(0,true,frame);
+        check(!saved.game_over&&saved.lives==0&&saved.bombs==5);
+    }
+    const auto kept=switch_f2(1,true,25);
+    check(kept.lives==1&&kept.bombs==3);
+    const auto spent=switch_f2(1,false,25);
+    check(spent.lives==0&&spent.bombs==5);
     {
         auto s=scenario();s->practice_assist.toggle(Tool::Invincible);s->life.register_hit();
         s->tick(0);check(!s->life.miss_active&&s->life.invincibility&&s->life.stage_misses==0);
