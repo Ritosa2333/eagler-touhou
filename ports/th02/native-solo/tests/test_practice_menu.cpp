@@ -436,11 +436,64 @@ void test_advanced(){
     reaction.release=false;reaction.progress=true;reaction.begin(11000,2000);reaction.observe(12500,true);
     check(reaction.state==R::Result&&reaction.last==-500&&reaction.total==1050);
 }
+void test_saved_targets(const std::filesystem::path &root){
+    using namespace soew;
+    using M=PracticeMenu;
+    using F=PracticePanel::Field;
+    using C=PracticeController::Command;
+    for(const auto json:{
+        R"({"version":1,"section":1,"chapter_id":42,"seed":0})",
+        R"({"version":4,"boss_phase":6})",
+        R"({"version":5,"stage":4,"section":2})",
+        R"({"version":4,"stage":5,"section":4,"rank":4})"}){
+        PracticeController c;
+        c.store.emplace(root);
+        const auto path=c.store->path;
+        put(path,json);
+        c.menu.capabilities=practice_capabilities();
+        const auto original=c.menu.spec=c.store->load();
+        c.panel.open(c.menu);
+        const auto tap=[&](unsigned key){
+            const auto seed=[](){return 17u;};
+            c.update(0,seed);
+            return c.update(key,seed);
+        };
+        check(tap(M::confirm)==C::None&&!c.menu.warning.empty()&&c.menu.spec==original);
+        check(tap(M::confirm)==C::None);
+        check(tap(M::cancel)==C::None&&tap(M::cancel)==C::ReturnToShot);
+        check(read(path)==json&&PracticeStore(root).load()==original);
+        c.panel.open(c.menu);
+        c.panel.shot=2;
+        check(tap(M::confirm)==C::None);
+        c.menu.set_number(M::Row::Power,79);
+        check(!c.save()&&read(path)==json);
+        c.panel.focus=original.section==PracticeSection::Chapter?F::Chapter:original.boss_phase?F::Phase:F::Section;
+        check(tap(M::right)==C::Save&&c.menu.warning.empty());
+        check(c.save()&&PracticeStore(root).load()==c.menu.spec&&read(path).find("\"version\": 5")!=std::string::npos);
+        c.panel.focus=F::Start;
+        check(tap(M::confirm)==C::Start);
+    }
+    for(int id:{2,50}){
+        PracticeController c;
+        c.store.emplace(root);
+        const auto json=R"({"version":1,"section":1,"chapter_id":)"+std::to_string(id)+"}";
+        put(c.store->path,json);
+        c.menu.capabilities=practice_capabilities();
+        c.menu.spec=c.store->load();
+        c.panel.open(c.menu);
+        auto seed=[](){return 17u;};
+        c.update(0,seed);
+        check(c.update(M::confirm,seed)==C::None&&c.menu.spec.chapter_id==id&&read(c.store->path)==json);
+        c.update(0,seed);
+        check(c.update(M::confirm,seed)==C::Start);
+    }
+}
 void test_store(const std::filesystem::path &root){
     using namespace soew;
     const auto fixture=root/("practice-menu-contract-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     if(std::filesystem::exists(fixture))throw std::runtime_error("Practice fixture already exists; supply a fresh isolated test root");
     std::filesystem::create_directories(fixture);
+    test_saved_targets(fixture/"saved-targets");
     PracticeStore fresh(fixture/"new-config");check(fresh.path==fixture/"new-config"/"user"/"soew-practice.json");
     check(!std::filesystem::exists(fresh.path));check(fresh.load()==PracticeSpec{}&&fresh.writable);
     check(fresh.save(PracticeSpec{})&&std::filesystem::exists(fresh.path));check(PracticeStore(fixture/"new-config").load()==PracticeSpec{});

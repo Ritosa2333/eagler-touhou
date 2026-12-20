@@ -510,7 +510,7 @@ void practice_language_baseline(const fs::path &root){
     }
 }
 
-void legacy_preboss_recordings(const fs::path &root){
+void legacy_preboss_recordings(const fs::path &root,bool has_extra){
     // Captured by the unmodified v4 writer, 96 ticks Left/Right/idle. Each pair
     // is the fixed seed 1234, then the already-resolved random seed 0x9876abcd.
     // Store the common wire bytes just once; never ask the current builder or
@@ -533,8 +533,9 @@ void legacy_preboss_recordings(const fs::path &root){
     // Japanese records can also be staged flat. The English STAGE0.TXT has
     // one trailing space after the 24 boxes (tools/stage_locale.py: check_text).
     const bool japanese=fs::file_size(locale_asset(root,Language::Japanese,"STAGE0.TXT"))==24*80;
+    unsigned passed=0,skipped=0;
     for(int stage=0;stage<6;++stage)for(int random=0;random<2;++random){
-        if(stage==5&&!fs::exists(root/"STAGE5.TXT"))continue;
+        if(stage==5&&!has_extra){++skipped;continue;}
         const auto &g=golden[stage*2+random];
         native_replay_detail::Bytes b(192,0);
         const auto le=[&](int at,std::uint64_t v,int n){for(int i=0;i<n;++i)b[at+i]=std::uint8_t(v>>(8*i));};
@@ -554,7 +555,9 @@ void legacy_preboss_recordings(const fs::path &root){
         finished(ordinary,run);
         auto accelerated=load_practice_replay_scene(root,run);
         check_fast_parity(*accelerated,run,ordinary,replay_state_digest(*restored),no_fixture);
+        ++passed;
     }
+    std::cout<<"legacy_preboss_recordings: executed="<<passed<<" skipped="<<skipped<<" failures=0\n";
 }
 
 void practice_recordings(const fs::path &root){
@@ -1475,7 +1478,8 @@ int main(int argc,char **argv){
         replay_intro_speed(root);
         host_timing_preserves_replay(root);
         practice_language_baseline(root);
-        legacy_preboss_recordings(root);
+        const bool has_extra=fs::exists(locale_asset(root,Language::Japanese,"STAGE5.TXT"));
+        legacy_preboss_recordings(root,has_extra);
         pause_and_menu_return(root);
         protection_display_is_read_only(root);
         practice_recordings(root);
@@ -1485,7 +1489,7 @@ int main(int argc,char **argv){
         campaign_clear(root);
         protected_clear(root,false);
         protected_clear(root,false,true);
-        if(fs::exists(root/"STAGE5.TXT")){protected_clear(root,true);extra_loss(root);}
+        if(has_extra){protected_clear(root,true);extra_loss(root);}
         else std::cout<<"Extra fixture skipped: staged STAGE5.TXT not present\n";
         std::cout<<"replay_session_checks="<<checks<<" failures=0\n";
         return 0;

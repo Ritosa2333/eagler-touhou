@@ -19,10 +19,12 @@ struct PracticeStore {
     std::filesystem::path path;
     PracticeSpec saved;
     bool writable=true;
+    bool removed_section=false;
+    bool has_saved_target()const{return exists&&writable;}
     std::string warning;
     explicit PracticeStore(std::filesystem::path root):path(std::move(root)/"user"/"soew-practice.json"){}
     PracticeSpec load(int defaultRespawn=3){
-        warning.clear();writable=true;loaded=true;exists=false;migrate=false;PracticeSpec out;
+        warning.clear();writable=true;loaded=true;exists=false;migrate=false;removed_section=false;PracticeSpec out;
         out.respawn_bombs=std::clamp(defaultRespawn,0,3);const auto defaults=out;
         try{
             exists=std::filesystem::exists(path);
@@ -51,7 +53,7 @@ struct PracticeStore {
             };
             integer("stage",out.stage,0,expanded?practice_extra_stage:2);
             int section=static_cast<int>(out.section);integer("section",section,0,expanded?static_cast<int>(PracticeSection::Midboss2):3);
-            if(section==4){out.section=PracticeSection::StageStart;migrate=true;}
+            if(section==4){out.section=PracticeSection::StageStart;migrate=true;removed_section=true;}
             else out.section=static_cast<PracticeSection>(section);
             const bool extra=out.stage==practice_extra_stage;
             if(extra)out.rank=4;
@@ -97,7 +99,7 @@ struct PracticeStore {
             {std::ofstream file(temp,std::ios::binary|std::ios::trunc);if(!file)throw std::runtime_error("Cannot create temporary practice config");file<<data;file.flush();if(!file)throw std::runtime_error("Cannot flush practice config");file.close();if(!file)throw std::runtime_error("Cannot close practice config");}
             std::filesystem::rename(temp,path);
 #endif
-            saved=value;exists=true;migrate=false;warning.clear();return true;
+            saved=value;exists=true;migrate=false;removed_section=false;warning.clear();return true;
         }catch(const std::exception &e){if(!temp.empty()){std::error_code ignored;std::filesystem::remove(temp,ignored);}warning=e.what();return false;}
     }
 private:

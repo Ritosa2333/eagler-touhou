@@ -99,7 +99,7 @@ struct PracticePanel {
         if(menu.slider_value(recipe_row(focus)))return p.x>=value_left(focus)?unsigned(PracticeMenu::confirm):0u;
         return p.x<500?PracticeMenu::left:PracticeMenu::right;
     }
-    PracticeMenu::Action update(PracticeMenu &menu,unsigned input){
+    PracticeMenu::Action update(PracticeMenu &menu,unsigned input,bool keep_target=false){
         using A=PracticeMenu::Action;using F=Field;using M=PracticeMenu;
         if(!input||!menu.allowed||menu.number_editing())return menu.update(input);
         if(page==Page::Stages){
@@ -107,7 +107,11 @@ struct PracticePanel {
             if(input&M::cancel)return A::Back;
             if(input&M::up)stage_cursor=practice_ring(stage_cursor,-1,practice_stage_count);
             if(input&M::down)stage_cursor=practice_ring(stage_cursor,1,practice_stage_count);
-            if(input&M::confirm){menu.spec.shot=shot;menu.select_stage(stage_cursor);show(Page::Setup);focus=F::Start;}
+            if(input&M::confirm){
+                menu.spec.shot=shot;
+                if(!keep_target||stage_cursor!=menu.spec.stage)menu.select_stage(stage_cursor);
+                show(Page::Setup);focus=F::Start;
+            }
             return A::None;
         }
         if(input&M::cancel){show(Page::Stages);menu.allowed=false;return A::None;}

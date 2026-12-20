@@ -290,6 +290,8 @@ inline std::wstring practice_value(const PracticeMenu& menu, PracticeMenu::Row r
     return wide(raw);
 }
 inline std::wstring practice_warning(std::string_view message, Language lang) {
+    if(message=="Chapter unavailable"||message=="Boss phase unavailable"||message=="Target not implemented")
+        return localized(lang,L"開始地点を選び直してください",L"Unavailable. Choose another target.",L"起点不可用，请重新选择",L"起點不可用，請重新選擇");
     if(lang==Language::English)return {message.begin(),message.end()};
     const auto tr=[&](const wchar_t* ja,const wchar_t* hans,const wchar_t* hant){return localized(lang,ja,L"",hans,hant);};
     if(message=="Number out of range")return tr(L"数値が範囲外です",L"数值超出范围",L"數值超出範圍");
