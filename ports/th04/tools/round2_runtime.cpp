@@ -64,6 +64,47 @@ struct PracticeTests {
         assert(s->m_nMiss==0 && s->m_playerPerformance==16);
         v.m_replay.CloseStage();
     }
+    // All seats press X. Only valid deathbombs spend stock, with a single field effect.
+    for(int count:{2,3}) for(int victims=1;victims<(1<<count);++victims) {
+        CStage::localPlayers=count;
+        v.OnBeginGame();
+        auto s=std::make_unique<CStage>();
+        s->Initialize();
+        for(int i=0;i<count;++i) if(victims&(1<<i)) {
+            auto* p=s->Player(i);
+            p->m_nextLifeComeTimeLeft=33;
+            p->m_cannotControlTimeLeft=65;
+            s->SetInputAge(i,3);
+        }
+        for(int t=0;t<3;++t) s->StepFrame(0);
+        for(int i=0;i<count;++i) CStage::localInput[i]=16;
+        s->StepFrame(16);
+        assert(s->m_nBomb==1 && (victims&(1<<s->m_bomber->m_seat)));
+        for(int i=0;i<count;++i) {
+            CStage::localInput[i]=0;
+            assert(s->Bombs(i)==((victims&(1<<i))?2:3));
+            assert(!s->Player(i)->m_nextLifeComeTimeLeft && !s->Player(i)->m_cannotControlTimeLeft);
+        }
+        assert(!s->m_nMiss);
+        v.m_replay.CloseStage();
+    }
+    // During catch-up P1's sample is too late, P2's is still on time.
+    CStage::localPlayers=2;
+    v.OnBeginGame();
+    auto s=std::make_unique<CStage>();
+    s->Initialize();
+    for(int i:{0,1}) {
+        s->Player(i)->m_nextLifeComeTimeLeft=33;
+        s->SetInputAge(i,3);
+    }
+    for(int t=0;t<3;++t) s->StepFrame(0);
+    s->SetInputAge(0,2);
+    CStage::localInput[1]=16;
+    s->StepFrame(16);
+    CStage::localInput[1]=0;
+    assert(s->Player(0)->m_nextLifeComeTimeLeft==32 && s->Bombs(0)==3);
+    assert(s->Player(1)->m_nextLifeComeTimeLeft==0 && s->Bombs(1)==2);
+    v.m_replay.CloseStage();
     CStage::localPlayers=1;
  }
  static void checkExtraLock(CGlobalVariableAndStatistics& v) {

@@ -1592,10 +1592,22 @@ void CStage::StepPlayers()
 		p->m_bCharaCanShoot=m_pChara->m_bCharaCanShoot;
 		if (m_playerCount>1 && Alive(i) && p->m_invulnerableTimeLeft>0) --p->m_invulnerableTimeLeft;
 	}
-	// A team Bomb protects every seat before any pending hit becomes a death.
-	if (m_playerCount>1)
-		for (int i=0; i<m_playerCount; ++i)
-			if (Alive(i)) Player(i)->CheckBombInput();
+	if (m_playerCount>1) {
+		// Collect before starting the shared effect, which blocks further requests.
+		CChara* normal=nullptr;
+		CChara* deathbombs[3];
+		int count=0;
+		for (int i=0; i<m_playerCount; ++i) {
+			auto* p=Player(i);
+			if (!Alive(i) || !p->RequestsBomb()) continue;
+			if (p->m_nextLifeComeTimeLeft) deathbombs[count++]=p;
+			else if (!normal) normal=p;
+		}
+		// Each deathbomb pays for its own save. Only one Bomb runs on the field.
+		for (int i=1; i<count; ++i) deathbombs[i]->SpendBomb();
+		auto* bomber=count ? deathbombs[0] : normal;
+		if (bomber) bomber->DropBomb();
+	}
 	for (int i=0; i<m_playerCount; ++i) {
 		if (Alive(i)) Player(i)->Step();
 		m_seats[i].shots->Step();

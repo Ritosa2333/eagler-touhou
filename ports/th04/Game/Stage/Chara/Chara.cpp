@@ -160,25 +160,26 @@ void CChara::ClearBullets(int frames)
 	else bullets->SetClearBulletTimeLeft(frames);
 }
 
+bool CChara::CanBomb() const
+{
+	return !m_pStage->Challenge() && !m_pStage->m_bInCharaBomb && !m_bBombDisabled &&
+		(m_nextLifeComeTimeLeft==0 || m_nextLifeComeTimeLeft>32) &&
+		(m_pStage->Bombs(m_seat)>0 || practice::Enabled(practice::InfiniteBombs));
+}
+
+void CChara::SpendBomb()
+{
+	if (m_nextLifeComeTimeLeft) {
+		m_nextLifeComeTimeLeft=0;
+		m_cannotControlTimeLeft=0; // Original player_bomb also clears byte_2CEBD.
+		m_bMiss=false;
+	}
+	if (!practice::Enabled(practice::InfiniteBombs)) --m_pStage->Bombs(m_seat);
+}
+
 void CChara::DropBomb()
 {
-	if (m_pStage->Challenge()) return;
-	if (m_pStage->m_bInCharaBomb)
-		return;
-	if (m_pStage->Bombs(m_seat)<=0 && !practice::Enabled(practice::InfiniteBombs))
-		return;
-	if (m_bBombDisabled)
-		return;
-	if (m_nextLifeComeTimeLeft!=0)
-		if (m_nextLifeComeTimeLeft<=32)
-			return;
-		else
-		{										//bomb on death
-			m_nextLifeComeTimeLeft=0;
-			m_cannotControlTimeLeft=0; // Original player_bomb also clears byte_2CEBD.
-			m_bMiss=false;
-		}
-	if (!practice::Enabled(practice::InfiniteBombs)) --m_pStage->Bombs(m_seat);
+	SpendBomb();
 	m_pStage->m_bInCharaBomb=true;
 	m_pStage->m_bomber=this;
 	m_bombTimer=0;
@@ -319,14 +320,13 @@ void CChara::CaughtItem(float itemX,float itemY,unsigned char itemType)
 	}
 }
 
-void CChara::CheckBombInput()
+bool CChara::RequestsBomb() const
 {
 	// At 33 the eighth and last deathbomb input is due. Compare the
 	// sender's sample tick, even if their queue shrank during catch-up.
 	const auto& seat=m_pStage->m_seats[m_seat];
-	if (CCommonFunctionInput::XKey(m_keys) &&
-	    (m_nextLifeComeTimeLeft!=33 || seat.deathbombWait<=seat.inputAge))
-		DropBomb();
+	return CCommonFunctionInput::XKey(m_keys) && CanBomb() &&
+		(m_nextLifeComeTimeLeft!=33 || seat.deathbombWait<=seat.inputAge);
 }
 
 void CChara::Step()
@@ -341,7 +341,7 @@ void CChara::Step()
    m_bMiss=false;
    m_invulnerableTimeLeft=6;
    m_pStage->m_bPlaySound[2]=true;
-  } else if (practice::Enabled(practice::AutoBomb)) {
+  } else if (practice::Enabled(practice::AutoBomb) && CanBomb()) {
    DropBomb();
   }
  }
@@ -391,7 +391,7 @@ void CChara::Step()
 	m_optionY=m_curY-m_deltaY;
 	m_optionValid=true;
 	auto& seat=m_pStage->m_seats[m_seat];
-	if (m_pStage->PlayerCount()==1) CheckBombInput();
+	if (m_pStage->PlayerCount()==1 && RequestsBomb()) DropBomb();
 	if (m_nextLifeComeTimeLeft==33 && seat.deathbombWait<seat.inputAge &&
 	    m_pStage->Bombs(m_seat)>0 && !m_bBombDisabled && !m_pStage->Challenge() && !m_pStage->m_bInCharaBomb)
 	{
