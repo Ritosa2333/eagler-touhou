@@ -108,8 +108,10 @@ protected:
 
 protected:
 	void MoveChara(unsigned short keyState);
+	bool CanBomb() const;
+	bool RequestsBomb() const;
+	void SpendBomb();
 	void DropBomb();
-	void CheckBombInput();
 	void ClearBullets(int frames);
 	void DecreaseDreamInBomb();
 	void OnMissDropItem();
