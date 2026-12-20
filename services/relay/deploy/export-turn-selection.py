@@ -17,11 +17,14 @@ def export(config_path):
         preferred = nodes[selected]
         if active != {'urls': preferred['urls'], 'sharedSecret': preferred['secret']}:
             raise ValueError('Selection and active configuration differ')
+        priority = state.get('priority', config['priority'])
+        if set(priority) != set(config['priority']):
+            priority = config['priority']
         backups = [
             {'urls': nodes[node]['urls'], 'sharedSecret': nodes[node]['secret']}
-            for node in config['priority']
+            for node in priority
             if node != selected and state['health'].get(node) == 'healthy'
-        ]
+        ][:3]
         return dict(schema='eagler/turn-selection/1', selected=selected,
                     evaluatedAt=state['evaluatedAt'], switchedAt=state['switchedAt'],
                     health=state['health'], backups=backups, **active)
