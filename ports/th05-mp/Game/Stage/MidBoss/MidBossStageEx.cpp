@@ -169,7 +169,7 @@ int CMidBossStageEx::Move(int frameIdx)
 
 void CMidBossStageEx::Phase0()
 {
-	GetDamageAndPlaySoundWhenHit(24.0f*16.0f,24.0f*16.0f,10);
+	GetDamageAndPlaySoundWhenHit(24.0f*16.0f,24.0f*16.0f,10,false);
 	m_movingAngle=64;
 	if (Move(m_curPhaseFrame)!=0)
 	{

@@ -378,6 +378,7 @@ void CEnemyBullet::Shoot(ENEMY_SHOOT_INFO *shootInfo,bool bSpecialBullet,bool bA
 	if (shootInfo->shootOrigX<=m_clipXLow||shootInfo->shootOrigX>=m_clipXHigh||
 		shootInfo->shootOrigY<=m_clipYLow||shootInfo->shootOrigY>=m_clipYHigh)
 		return;
+	m_pStage->m_pChara->ShowContact(shootInfo->shootOrigX,shootInfo->shootOrigY,0,0);
 	if (m_pStage->m_pChara->TestCrash(shootInfo->shootOrigX,shootInfo->shootOrigY,CChara::BulletHitRadius*16,CChara::BulletHitRadius*16))
 	{
 		m_pStage->m_pChara->m_bMiss=true;

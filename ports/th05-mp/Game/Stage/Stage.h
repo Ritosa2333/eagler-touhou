@@ -99,10 +99,10 @@ public:
  unsigned int CoopChecksum();
  bool RollbackPredictable() const;
  void CaptureRollback(coop::CaptureSink& sink);
- bool TestPlayerCrash(float x,float y,float w,float h);
+ bool TestPlayerCrash(float x,float y,float w,float h,int seats=-1);
  void MarkPlayerMiss();
  void MakeGhost();
- void TeamLife(); void TeamBomb();
+ void TeamLife(bool clear=true); void TeamBomb();
  bool SharePower(float x,float y,unsigned char type);
  bool CollectItem(float x,float y,unsigned char type);
  void GrazePlayers(float x,float y,unsigned char& mask);
@@ -337,7 +337,7 @@ protected:
 		return float(original::math::Speed(int(origSpeed),m_playerPerformance));
 	}
 public:
-	int GetDamageFromChara(float ctrX,float ctrY,float halfWidth,float halfHeight,DamageTarget target=DamageTarget::Enemy);
+	int GetDamageFromChara(float ctrX,float ctrY,float halfWidth,float halfHeight,DamageTarget target=DamageTarget::Enemy,bool apply=true);
 
 public:
 	__forceinline int GetDream() {return m_curDream;}

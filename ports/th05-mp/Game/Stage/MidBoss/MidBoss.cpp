@@ -22,9 +22,9 @@ void CMidBoss::Initialize()
 {
 }
 
-int CMidBoss::GetDamageAndPlaySoundWhenHit(float dmgAreaHalfWidth,float dmgAreaHalfHeight,int soundIdx)
+int CMidBoss::GetDamageAndPlaySoundWhenHit(float dmgAreaHalfWidth,float dmgAreaHalfHeight,int soundIdx,bool apply)
 {
-	int dmg=m_pStage->GetDamageFromChara(m_curX,m_curY,dmgAreaHalfWidth,dmgAreaHalfHeight,CStage::DamageTarget::MidBoss);
+	int dmg=m_pStage->GetDamageFromChara(m_curX,m_curY,dmgAreaHalfWidth,dmgAreaHalfHeight,CStage::DamageTarget::MidBoss,apply);
 	if (dmg!=0)
 		m_pStage->m_bPlaySound[soundIdx]=true;
 

@@ -961,6 +961,33 @@ struct PracticeTests {
   options=previousOptions;
   if(!enabled)practice::Configure(false);
  }
+ static void ContactChecks(){
+  Start(6,2);
+  auto* stage=static_cast<CStage*>(CGame::s_pCurGame->m_pCurScheme);
+  auto* boss=dynamic_cast<CBossStageEx*>(stage->m_pBoss);
+  if(!boss)throw std::runtime_error("Extra boss missing");
+  auto& p=*stage->m_pChara;
+  p.m_showContacts=true;
+  auto wave=[&](int side,int x,int y,bool hit){
+   boss->m_bFireWave[side]=true;boss->m_bFireWave[1-side]=false;
+   boss->m_fireWaveY[side]=316;
+   p.m_curX=x*16;p.m_curY=y*16;p.m_bMiss=false;p.m_contacts.clear();
+   boss->StepFireWave();
+   bool marked=false;
+   for(const auto& c:p.m_contacts)
+    if(std::abs(c.x-p.m_curX)<=c.halfWidth&&std::abs(c.y-p.m_curY)<=c.halfHeight)marked=true;
+   if(p.m_bMiss!=hit||marked!=hit)throw std::runtime_error("Extra fire wall hit or overlay boundary");
+  };
+  wave(0,89,264,true);wave(0,90,264,false);
+  wave(1,294,264,false);wave(1,295,264,true);
+  wave(0,89,271,true);wave(0,89,272,false);
+  auto& lasers=*stage->m_pLaser;
+  float color[]={1,1,1};lasers.AddLaserFixed(0,20*16,80*16,color,8,0);
+  p.m_curX=266*16;p.m_curY=80*16;p.m_bMiss=false;p.m_contacts.clear();
+  lasers.TestCrash(0);
+  if(!p.m_bMiss||p.m_contacts.size()!=34||p.m_contacts.back().fraction>.02f)
+   throw std::runtime_error("Laser hit lost near-source contacts");
+ }
  static int Matrix(){
   auto* game=CGame::s_pCurGame;if(!game)return 0;int checked=0;
   for(int character=0;character<4;character++)for(int stage=0;stage<7;stage++)for(int warp=0;warp<3;warp++){
@@ -990,6 +1017,7 @@ struct PracticeTests {
    if(!Start(stage,2))throw std::runtime_error("Could not start TH05 stage");
    BossPatterns(static_cast<CStage*>(game->m_pCurScheme),stage);
   }
+  ContactChecks();
   UpdatedPracticeStarts();
   return checked;
  }

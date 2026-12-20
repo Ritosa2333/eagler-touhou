@@ -32,8 +32,8 @@ void CLargeBullet::AddBullet(float origX,float origY,int imgIdx,float angle, flo
 			m_bullet[i].flag=1;
 			m_bullet[i].curX=origX;
 			m_bullet[i].curY=origY;
-			m_bullet[i].velX=(float)cos(angle/256.0f*2*PI)*speed1;
-			m_bullet[i].velY=(float)sin(angle/256.0f*2*PI)*speed1;
+			m_bullet[i].velX=original::ContactEnabled()?original::math::X(int(angle),int(speed1)):(float)cos(angle/256.0f*2*PI)*speed1;
+			m_bullet[i].velY=original::ContactEnabled()?original::math::Y(int(angle),int(speed1)):(float)sin(angle/256.0f*2*PI)*speed1;
 			m_bullet[i].angle=angle;
 			m_bullet[i].speed=speed;
 			m_bullet[i].img=imgIdx;
@@ -93,8 +93,8 @@ void CLargeBullet::Step()
 				m_bullet[i].flag++;
 				m_bullet[i].age=0;
 				m_bullet[i].img=224;
-				m_bullet[i].velX/=4.0f;
-				m_bullet[i].velY/=4.0f;
+				m_bullet[i].velX=original::ContactEnabled()?int(m_bullet[i].velX)/4:m_bullet[i].velX/4.f;
+				m_bullet[i].velY=original::ContactEnabled()?int(m_bullet[i].velY)/4:m_bullet[i].velY/4.f;
 				m_pStage->AddScore(550);
 				if (m_bullet[i].bSplit&&m_bullet[i].curY<=240.0f*16.0f)
 				{

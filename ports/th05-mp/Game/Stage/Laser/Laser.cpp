@@ -118,7 +118,8 @@ void CLaser::TestCrash(int laserIdx)
    const int testX=int(laser.srcX)+original::math::X(int(laser.angle),length);
    const int testY=int(laser.srcY)+original::math::Y(int(laser.angle),length);
    if(cooperative){
-    if(m_pStage->TestPlayerCrash(testX,testY,96,96))m_pStage->MarkPlayerMiss();
+    const float inset=original::ContactEnabled()?.5f:0;
+    if(m_pStage->TestPlayerCrash(testX+inset,testY+inset,96-inset,96-inset))m_pStage->MarkPlayerMiss();
    }else if(testX>=x-96&&testX<x+96&&testY>=y-96&&testY<y+96){
     m_pStage->MarkPlayerMiss();
     return;

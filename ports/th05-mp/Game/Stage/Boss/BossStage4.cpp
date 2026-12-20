@@ -46,9 +46,9 @@ void CBossStage4::Initialize()
 	m_curvingBullet.Initialize();
 }
 
-int CBossStage4::GetDmgAndTestCrash2(float dmgAreaHalfWidth,float dmgAreaHalfHeight,int soundIdx)
+int CBossStage4::GetDmgAndTestCrash2(float dmgAreaHalfWidth,float dmgAreaHalfHeight,int soundIdx,bool apply)
 {
-	int dmg=m_pStage->GetDamageFromChara(m_2curX,m_2curY,dmgAreaHalfWidth,dmgAreaHalfHeight,CStage::DamageTarget::SecondBoss);
+	int dmg=m_pStage->GetDamageFromChara(m_2curX,m_2curY,dmgAreaHalfWidth,dmgAreaHalfHeight,CStage::DamageTarget::SecondBoss,apply);
 	if (dmg!=0)
 		m_pStage->m_bPlaySound[soundIdx]=true;
 
@@ -60,7 +60,7 @@ int CBossStage4::GetDmgAndTestCrash2(float dmgAreaHalfWidth,float dmgAreaHalfHei
 
 void CBossStage4::GetDmgOffAndCrashChara2()
 {
-	GetDmgAndTestCrash2(m_bossDmgAreaHalfWidth,m_bossDmgAreaHalfHeight,10);
+	GetDmgAndTestCrash2(m_bossDmgAreaHalfWidth,m_bossDmgAreaHalfHeight,10,false);
 }
 
 int CBossStage4::GetDmgOnAndCrashChara2()
@@ -218,6 +218,11 @@ void CBossStage4::DeathSequenceVerStage4()
 			pPart2=p;
 			m_pStage->m_pTextOverlay->SetMode(TEXT_OVERLAY_DRAW_STAGE_NAME_BGM_NAME,NULL,m_pStage->m_pStageRes->m_stage4BossPart2BGMNames[1]);
 		}
+		// The solo phase starts a new HP pool for either survivor.
+		if (original::ContactEnabled()) {
+			m_pStage->m_bossDamageFraction[int(CStage::DamageTarget::Boss)]=0;
+			m_pStage->m_bossDamageFraction[int(CStage::DamageTarget::SecondBoss)]=0;
+		}
 		pPart2->Initialize();
 		pPart2->Step();
 		m_pStage->m_pBoss=pPart2;
@@ -369,7 +374,7 @@ int CBossStage4::MaiShootType1()
 	{
 		float color[]={m_pStage->m_pStageRes->m_palette[8*3]/255.0f,m_pStage->m_pStageRes->m_palette[8*3+1]/255.0f,
 					   m_pStage->m_pStageRes->m_palette[8*3+2]/255.0f};
-		float angle=m_pStage->AimAngle(m_curX,m_curY);
+		float angle=m_pStage->AimAngle(m_curX,m_curY,original::ContactEnabled());
 		m_pStage->m_pLaser->AddLaserFixed(0,m_curX,m_curY,color,8,angle);
 	}
 	if (m_curPhaseFrame==80)
@@ -378,7 +383,7 @@ int CBossStage4::MaiShootType1()
 		// MAIN.EXE sub_1A775: every 4 frames inside [80,144), every 8 frames outside.
 		if (!((m_curPhaseFrame<80||m_curPhaseFrame>=144)&&m_curPhaseFrame%8!=0))
 		{
-			int deltaAngle=(int)(m_pStage->m_pLaser->LaserAngle(0)-m_pStage->AimAngle(m_curX,m_curY));
+			int deltaAngle=(int)(m_pStage->m_pLaser->LaserAngle(0)-m_pStage->AimAngle(m_curX,m_curY,original::ContactEnabled()));
 			while(deltaAngle<0)
 				deltaAngle+=256;
 			while(deltaAngle>=256)

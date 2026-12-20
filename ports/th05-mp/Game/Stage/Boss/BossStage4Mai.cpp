@@ -252,9 +252,10 @@ void CBossStage4Mai::Phase5ShootType3()
 		si.bulletSpeed=32;
 		m_pStage->m_pEnemyBullet->TuneEnemyShootInfo(&si);
 		float angle=(float)(128-cycleFrame/16*12);
-		m_largeBullet.AddBullet(m_curX,m_curY,212,angle,48,24,true,&si);
-		m_largeBullet.AddBullet(m_curX,m_curY,212,angle-16,48,24,true,&si);
-		m_largeBullet.AddBullet(m_curX,m_curY,212,angle+16,48,24,true,&si);
+		for (int i=0;i<3;++i) {
+			const int offset=original::ContactEnabled()?1-i:(i==2?1:-i);
+			m_largeBullet.AddBullet(m_curX,m_curY,212,angle+offset*16,48,24,true,&si);
+		}
 	}
 }
 
@@ -270,9 +271,13 @@ void CBossStage4Mai::Phase5Shoot()
 				   m_pStage->m_pStageRes->m_palette[8*3+2]/255.0f};
 		float angle=(float)(original::Random()%256);
 		for (int i=0;i<nLaser;i++)
-			m_pStage->m_pLaser->AddLaserFixed(i,m_curX,m_curY,c,8,angle+i*256.0f/nLaser);
+			m_pStage->m_pLaser->AddLaserFixed(i,m_curX,m_curY,c,8,angle+(original::ContactEnabled()?i*256/nLaser:i*256.0f/nLaser));
 		m_phase5LaserAngleSpeed=1;
 		m_phase5LaserRotationDir=1;
+		if (original::ContactEnabled()) {
+			m_phase5LaserRemainder=0;
+			return;
+		}
 	}
 	int cycleFrame=(m_curPhaseFrame-32)%256;
 	for (int i=0;i<nLaser;i++)
@@ -326,8 +331,14 @@ void CBossStage4Mai::Phase5Shoot()
 		if (m_curPhaseFrame>=544&&cycleFrame<=96)
 			RandomWalk(cycleFrame-32);
 	}
+	float step=m_phase5LaserAngleSpeed/16.0f;
+	if (original::ContactEnabled()) {
+		m_phase5LaserRemainder+=int(m_phase5LaserAngleSpeed);
+		step=float(m_phase5LaserRemainder/16);
+		m_phase5LaserRemainder%=16;
+	}
 	for (int i=0;i<nLaser;i++)
-		m_pStage->m_pLaser->LaserAngle(i)+=m_phase5LaserAngleSpeed*m_phase5LaserRotationDir/16.0f;
+		m_pStage->m_pLaser->LaserAngle(i)+=step*m_phase5LaserRotationDir;
 }
 
 void CBossStage4Mai::Phase5()
@@ -388,9 +399,10 @@ void CBossStage4Mai::Phase7ShootType1()
 			si.nWay=3;
 			si.bulletSpeed=32;
 			float angle=m_pStage->AimAngle(m_curX,m_curY);
-			m_largeBullet.AddBullet(m_curX,m_curY,212,angle,48,24,true,&si);
-			m_largeBullet.AddBullet(m_curX,m_curY,212,angle-32,48,24,true,&si);
-			m_largeBullet.AddBullet(m_curX,m_curY,212,angle+32,48,24,true,&si);
+			for (int i=0;i<3;++i) {
+				const int offset=original::ContactEnabled()?1-i:(i==2?1:-i);
+				m_largeBullet.AddBullet(m_curX,m_curY,212,angle+offset*32,48,24,true,&si);
+			}
 		}
 	}
 
@@ -511,6 +523,10 @@ void CBossStage4Mai::Phase9ShootType1()
 			angle=(float)(128-(m_curPhaseFrame-32)/4*4);
 		else
 			angle=(float)((m_curPhaseFrame-32)/4*4);
+		if (original::ContactEnabled()) {
+			angle+=m_nModeChange/2%2==1?4:-4;
+			m_pStage->m_bPlaySound[3]=true;
+		}
 		m_largeBullet.AddBullet(m_curX,m_curY,212,angle,28,6,true,&si);
 	}
 
@@ -530,10 +546,15 @@ void CBossStage4Mai::Phase9ShootType2()
 		float deltaAngle=(float)(16+original::Random()%16);
 		float c[]={m_pStage->m_pStageRes->m_palette[8*3]/255.0f,m_pStage->m_pStageRes->m_palette[8*3+1]/255.0f,
 				   m_pStage->m_pStageRes->m_palette[8*3+2]/255.0f};
-		m_pStage->m_pLaser->AddLaserFixed(0,m_curX,m_curY,c,8,64.0f-deltaAngle/2.0f,32,90);
-		m_pStage->m_pLaser->AddLaserFixed(1,m_curX,m_curY,c,8,64.0f-deltaAngle/2.0f*3.0f,32,90);
-		m_pStage->m_pLaser->AddLaserFixed(2,m_curX,m_curY,c,8,64.0f+deltaAngle/2.0f,32,90);
-		m_pStage->m_pLaser->AddLaserFixed(3,m_curX,m_curY,c,8,64.0f+deltaAngle/2.0f*3.0f,32,90);
+		if (original::ContactEnabled()) {
+			const int step=int(deltaAngle),first=64-step-step/2;
+			for(int i=0;i<4;++i)m_pStage->m_pLaser->AddLaserFixed(i,m_curX,m_curY,c,8,first+i*step,32,90);
+		} else {
+			m_pStage->m_pLaser->AddLaserFixed(0,m_curX,m_curY,c,8,64.0f-deltaAngle/2.0f,32,90);
+			m_pStage->m_pLaser->AddLaserFixed(1,m_curX,m_curY,c,8,64.0f-deltaAngle/2.0f*3.0f,32,90);
+			m_pStage->m_pLaser->AddLaserFixed(2,m_curX,m_curY,c,8,64.0f+deltaAngle/2.0f,32,90);
+			m_pStage->m_pLaser->AddLaserFixed(3,m_curX,m_curY,c,8,64.0f+deltaAngle/2.0f*3.0f,32,90);
+		}
 	}
 	if (m_curPhaseFrame<=32)
 		return;
@@ -647,7 +668,8 @@ void CBossStage4Mai::Step()
 		DeathSequence(70);
 		return;
 	}
-	m_largeBullet.Step();
+	if (original::ContactEnabled() && m_curPhase==0xfd && m_curPhaseFrame==0)m_largeBullet.Initialize();
+	else m_largeBullet.Step();
 	StepHPGauge(m_curHP,7800);
 }
 

@@ -636,7 +636,7 @@ int CStage::StepFrame(unsigned short liveInput)
 	if (m_pDialogue->Step()==0){TickBossBar();return 0;}
 
 	m_pChara->m_contacts.clear();
-	m_pChara->m_showContacts=CGame::GVar().m_hitboxes==CGlobalVariableAndStatistics::HitboxesAll;
+	m_pChara->m_showContacts=!original::DemoActive()&&CGame::GVar().m_hitboxes==CGlobalVariableAndStatistics::HitboxesAll;
 	original::Frame(m_pBackground->GetCurScrollSpeed()!=0,m_curScore);
 	m_curFrame++;
 
@@ -1288,7 +1288,7 @@ int CStage::GetDamageFromChara(float ctrX,float ctrY,float halfWidth,float halfH
 	totalDmg=AdjustDamageFromChara(totalDmg,isBoss);
 	if (practice::Enabled(practice::EnemyInvincible)) totalDmg=0;
 	AddScore(totalDmg);
-	return totalDmg;//*10;
+	return isBoss&&original::ContactEnabled()?totalDmg&255:totalDmg;
 }
 
 }

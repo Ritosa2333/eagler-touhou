@@ -68,12 +68,16 @@ struct PracticeTests {
   if(op==44)return s->m_seats[seat].resources->m_bombFramebuffer!=0;
   if(op==39)return s->m_pEnemyBullet->GetClearBulletTimeLeft();
   s->BindSeat(seat);auto* p=s->m_pChara;
-  if(op==40||op==41){
+  if(op==40||op==41||op==45){
    auto* boss=dynamic_cast<CBossStage4*>(s->m_pBoss);
    if(!boss)return -1;
    // Overlap both hitboxes to ensure each HP pool keeps its own remainder.
    boss->m_2curX=boss->m_curX;boss->m_2curY=boss->m_curY;
    s->m_pCharaBullet->AddBullet(boss->m_curX,boss->m_curY,20,CHARA_BULLET_TYPE_NORMAL,0,0,0,value);
+   if(op==45){
+    boss->GetDmgOffAndCrashChara();
+    s->BindSeat(0);return s->m_bossDamageFraction[int(CStage::DamageTarget::Boss)];
+   }
    int& hp=op==40?boss->m_curHP:boss->m_2curHP;
    const int before=hp;
    if(op==40)boss->GetDmgOnAndCrashChara();else boss->GetDmgOnAndCrashChara2();

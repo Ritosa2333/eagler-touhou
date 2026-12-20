@@ -197,9 +197,14 @@ void CChara::CaughtItem(float itemX,float itemY,unsigned char itemType)
  const bool nativeRank=original::MotionEnabled();
  int& itemRank=nativeRank?m_pStage->m_itemRankProgress:m_getPointItemPerformance;
  if(m_pStage->Cooperative()) {
-  if(itemType==ITEM_1UP){m_pStage->TeamLife();return;}
-  if(itemType==ITEM_BOMB){m_pStage->TeamBomb();return;}
-  if(m_pStage->SharePower(itemX,itemY,itemType))return;
+  if(!original::ContactEnabled()||coop::Run().challenge){
+   if(itemType==ITEM_1UP){m_pStage->TeamLife();return;}
+   if(itemType==ITEM_BOMB){m_pStage->TeamBomb();return;}
+  }
+  if(m_pStage->SharePower(itemX,itemY,itemType)){
+   if(original::ContactEnabled())original::ItemCollected(false,false);
+   return;
+  }
  }
  original::ItemCollected(itemType==ITEM_POINT,itemType==ITEM_POINT&&(m_pStage->GetDream()>=128||itemY-m_pStage->GetDream()*24-896<=0));
 	const int powerOverflowBonus[]={1,1,2,3,4,5,6,7,8,9,
@@ -313,12 +318,14 @@ void CChara::CaughtItem(float itemX,float itemY,unsigned char itemType)
 		}
 	    break;
 	case ITEM_BOMB:
-		m_pStage->m_nCurBomb++;
+		if(m_pStage->Cooperative())m_pStage->TeamBomb();
+		else m_pStage->m_nCurBomb++;
 		score=100;
 		break;
 	case ITEM_1UP:													//no clear enemy bullet here, same as PC98 ver
 		m_pStage->ChangePlayerPerformance(3);
-		m_pStage->m_nCurLife++;										//no clamp to 99 here, which is the same as PC98 ver
+		if(m_pStage->Cooperative())m_pStage->TeamLife(false);
+		else m_pStage->m_nCurLife++;										//no clamp to 99 here, which is the same as PC98 ver
 		m_pStage->m_bPlaySound[7]=1;
 		m_pStage->m_pFloatingText->SetTextType(FLOATING_TEXT_EXTEND);
 		score=100;
@@ -430,7 +437,7 @@ void CChara::Step()
 			if (m_pStage->GetDream()<=2)
 				m_pStage->SetDream(1);
 			else
-				if ((original::DemoActive()?(!m_pStage->m_pBoss||m_pStage->m_pBoss->GetCurPhase()==0):m_pStage->m_bInBossBattle)||m_pStage->m_curFrame%2!=0)
+				if ((original::ContactEnabled()?(!m_pStage->m_pBoss||m_pStage->m_pBoss->GetCurPhase()==0):m_pStage->m_bInBossBattle)||m_pStage->m_curFrame%2!=0)
 					m_pStage->SetDream(m_pStage->GetDream()-2);
 			m_missExplodeRadius+=7.0f*16.0f;
 			m_missExplodeBaseAngle+=8.0f;

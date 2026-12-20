@@ -66,9 +66,9 @@ void CBoss::DrawHPGaugeAndExtStrEnemy(int fullHP)
 	}
 }
 
-int CBoss::GetDmgAndTestCrash(float dmgAreaHalfWidth,float dmgAreaHalfHeight,int soundIdx)
+int CBoss::GetDmgAndTestCrash(float dmgAreaHalfWidth,float dmgAreaHalfHeight,int soundIdx,bool apply)
 {
-	int dmg=m_pStage->GetDamageFromChara(m_curX,m_curY,dmgAreaHalfWidth,dmgAreaHalfHeight,CStage::DamageTarget::Boss);
+	int dmg=m_pStage->GetDamageFromChara(m_curX,m_curY,dmgAreaHalfWidth,dmgAreaHalfHeight,CStage::DamageTarget::Boss,apply);
 	if (dmg!=0)
 		m_pStage->m_bPlaySound[soundIdx]=true;
 
@@ -80,7 +80,7 @@ int CBoss::GetDmgAndTestCrash(float dmgAreaHalfWidth,float dmgAreaHalfHeight,int
 
 void CBoss::GetDmgOffAndCrashChara()
 {
-	GetDmgAndTestCrash(m_bossDmgAreaHalfWidth,m_bossDmgAreaHalfHeight,10);
+	GetDmgAndTestCrash(m_bossDmgAreaHalfWidth,m_bossDmgAreaHalfHeight,10,false);
 	m_bHitThisFrame=false;
 	m_HPLostThisFrame=0;
 }

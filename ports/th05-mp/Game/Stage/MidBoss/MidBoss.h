@@ -30,7 +30,7 @@ protected:
 	float m_velX,m_velY;
 
 protected:
-	int GetDamageAndPlaySoundWhenHit(float dmgAreaHalfWidth,float dmgAreaHalfHeight,int soundIdx);
+	int GetDamageAndPlaySoundWhenHit(float dmgAreaHalfWidth,float dmgAreaHalfHeight,int soundIdx,bool apply=true);
 	void AddDefeatScoreAndPopupNumbers(int n1280);
 	int DeathSequence();
 

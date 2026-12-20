@@ -109,12 +109,12 @@ void CStage::StepPlayers(){
 void CStage::StepPlayerBomb(){
  if(!m_bInCharaBomb)return;const int saved=m_boundSeat;BindSeat(m_bombOwner);m_pChara->StepBomb();BindSeat(saved);
 }
-bool CStage::TestPlayerCrash(float x,float y,float w,float h){
+bool CStage::TestPlayerCrash(float x,float y,float w,float h,int seats){
  if(!Cooperative())return m_pChara->TestCrash(x,y,w,h);
  m_hitSeats=0;
  for(int i=0;i<m_seatCount;i++){
   const auto& s=m_seats[i];const auto* p=s.player;
-  if(!s.stock.ghost&&!s.stock.offline&&!p->m_nextLifeComeTimeLeft&&!p->m_invulnerableTimeLeft&&
+  if((seats&(1<<i))&&!s.stock.ghost&&!s.stock.offline&&!p->m_nextLifeComeTimeLeft&&!p->m_invulnerableTimeLeft&&
      std::abs(x-p->m_curX)<=w&&std::abs(y-p->m_curY)<=h)m_hitSeats|=1<<i;
  }
  return m_hitSeats!=0;
@@ -125,10 +125,13 @@ void CStage::MarkPlayerMiss(){
  m_hitSeats=0;
 }
 void CStage::GrazePlayers(float x,float y,unsigned char& mask){
+ const bool native=original::ContactEnabled();
  for(int i=0;i<m_seatCount;i++){
   const auto& s=m_seats[i];auto* p=s.player;
   if(s.stock.ghost||s.stock.offline||p->m_nextLifeComeTimeLeft||(mask&(1<<i)))continue;
-  if(std::abs(x-p->m_curX)<=352&&y>=p->m_curY-256&&y<=p->m_curY+320){
+  if(native&&p->m_invulnerableTimeLeft)continue;
+  const float dx=x-p->m_curX,dy=y-p->m_curY;
+  if(native?(dx>=-256&&dx<=320&&std::abs(dy)<=352):(std::abs(dx)<=352&&dy>=-256&&dy<=320)){
    mask|=1<<i;m_pSparkEffect->AddEffect(x,y,32,2,false,CSparkEffect::Source::Graze);
    if(m_curNGraze<999){++m_curNGraze;AddScore(m_grazeBonus);}
   }
@@ -195,13 +198,15 @@ void CStage::ReviveSeat(int seat,int bombs){
  m_pChara->m_nextLifeComeTimeLeft=0;m_pChara->m_cannotControlTimeLeft=0;m_pChara->m_deltaX=m_pChara->m_deltaY=0;
  m_pChara->m_invulnerableTimeLeft=192;SaveSeat();BindSeat(saved);
 }
-void CStage::TeamLife(){
+void CStage::TeamLife(bool clear){
  if(coop::Run().challenge)return;
  const int saved=m_boundSeat;
  for(int i=0;i<m_seatCount;i++){if(m_seats[i].stock.offline)continue;BindSeat(i);
   if(m_seats[i].stock.ghost)ReviveSeat(i,1);else m_nCurLife=std::min(99,m_nCurLife+1);
  }
- BindSeat(saved);m_pEnemyBullet->SetClearBulletTimeLeft(20);m_bPlaySound[7]=true;
+ BindSeat(saved);
+ if(clear)m_pEnemyBullet->SetClearBulletTimeLeft(20);
+ m_bPlaySound[7]=true;
 }
 void CStage::TeamBomb(){
  if(coop::Run().challenge)return;
@@ -369,10 +374,12 @@ void CStage::DrawCoopStatistics(){
    text(label,604,y+4,r,g,b,.5f);
   }
   // Reserve seven small glyphs so the gauge stays fixed through 128/128.
-  constexpr int powerLeft=left+20, powerWidth=right-powerLeft-6-7*6;
+  constexpr int powerLeft=left+20;
+  const int powerWidth=right-powerLeft-(display.numericPower?6+7*6:0);
   const int power=seat.player->GetPower();
   seat.resources->m_patternArray.GetImagePtr(36+ITEM_POWER)->Draw(left,y+15);
   gauge(powerLeft,y+20,powerWidth,(power*powerWidth+64)/128,r,g,b);
+  if(!display.numericPower)continue;
   snprintf(label,sizeof(label),"%d/128",power);
   text(label,right-6*int(strlen(label)),y+17,.72f,.82f,.85f,.75f);
  }

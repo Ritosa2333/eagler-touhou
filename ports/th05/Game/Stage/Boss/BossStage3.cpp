@@ -281,7 +281,8 @@ void CBossStage3::StepPuppet()
 			else
 				m_puppet[i].shootAge++;
 		}
-		if (m_pStage->m_pChara->TestCrash(m_puppet[i].curX,m_puppet[i].curY,12.0f*16.0f,12.0f*16.0f,&m_puppet[i]))
+		const float inset=original::ContactEnabled()?.5f:0;
+		if (m_pStage->m_pChara->TestCrash(m_puppet[i].curX+inset,m_puppet[i].curY+inset,192-inset,192-inset,&m_puppet[i]))
 			m_pStage->m_pChara->m_bMiss=true;
 		if (m_shieldState!=3)
 		{
@@ -715,10 +716,11 @@ void CBossStage3::StepShieldAndShoot()
 		return;
 	}
 	int dmg=m_pStage->m_pCharaBullet->GetDamage(m_puppet[0].curX+64.0f*16.0f,m_puppet[0].curY,
-												56.0f*16.0f,4.0f*16.0f,false,true);
+												56*16,original::ContactEnabled()?8*16:4*16,false,true);
 	if (dmg>0)
 		m_pStage->m_bPlaySound[9]=true;
-	if (m_pStage->m_pChara->TestCrash(m_puppet[0].curX+64.0f*16.0f,m_puppet[0].curY,64.0f*16.0f,4.0f*16.0f,&m_puppet[0]))
+	const float inset=original::ContactEnabled()?.5f:0;
+	if (m_pStage->m_pChara->TestCrash(m_puppet[0].curX+64*16-inset,m_puppet[0].curY+inset,64*16-inset,4*16-inset,&m_puppet[0]))
 		m_pStage->m_pChara->m_bMiss=true;
 	if (m_curPhaseFrame%16==0)
 		if (m_curPhaseFrame%256<160+m_curPhase/3*32)
@@ -751,7 +753,7 @@ void CBossStage3::Phase5_8_11()
 	m_puppet[1].mode=-2;
 	StepShieldAndShoot();
 	GetDmgOnAndCrashChara();
-	if (m_curPhaseFrame>=600)
+	if (practice::AllowTimeout(m_curPhaseFrame>=600))
 	{
 		AddDefeatScoreAndPopupNumbers(5);
 		AddExplodeEffect(1,m_curX,m_curY);
@@ -814,8 +816,7 @@ void CBossStage3::Phase14()
 	m_puppet[0].tarY=128.0f*16.0f;
 	m_puppet[1].tarX=320.0f*16.0f;
 	m_puppet[1].tarY=128.0f*16.0f;
-	m_puppet[0].life=500;
-	m_puppet[1].life=500;
+	if (!original::ContactEnabled())m_puppet[0].life=m_puppet[1].life=500;
 	m_puppet[0].mode=4;
 	m_puppet[1].mode=4;
 	Phase14Shoot();

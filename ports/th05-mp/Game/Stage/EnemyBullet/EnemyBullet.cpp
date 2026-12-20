@@ -729,8 +729,9 @@ void CEnemyBullet::Step()
 				if (m_clearEnemyBulletTimeLeft>0 || (nativeMotion&&!m_pStage->Cooperative()&&m_pStage->m_pChara->m_invulnerableTimeLeft!=0))
 					continue;
  if(m_pStage->Cooperative()) {
+  const int eligible=original::ContactEnabled()?m_bullets[i].coopGrazeMask:-1;
   m_pStage->GrazePlayers(m_bullets[i].curX,m_bullets[i].curY,m_bullets[i].coopGrazeMask);
-  if(m_pStage->TestPlayerCrash(m_bullets[i].curX,m_bullets[i].curY,64,64)){m_pStage->MarkPlayerMiss();m_bullets[i].flag=2;}
+  if(m_pStage->TestPlayerCrash(m_bullets[i].curX,m_bullets[i].curY,64,64,eligible)){m_pStage->MarkPlayerMiss();m_bullets[i].flag=2;}
   continue;
  }
 				float charaX=m_pStage->m_pChara->GetCurX();

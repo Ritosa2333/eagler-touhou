@@ -403,7 +403,7 @@ void CChara::Step()
 			if (m_pStage->GetDream()<=2)
 				m_pStage->SetDream(1);
 			else
-				if ((original::DemoActive()?(!m_pStage->m_pBoss||m_pStage->m_pBoss->GetCurPhase()==0):m_pStage->m_bInBossBattle)||m_pStage->m_curFrame%2!=0)
+				if ((original::ContactEnabled()?(!m_pStage->m_pBoss||m_pStage->m_pBoss->GetCurPhase()==0):m_pStage->m_bInBossBattle)||m_pStage->m_curFrame%2!=0)
 					m_pStage->SetDream(m_pStage->GetDream()-2);
 			m_missExplodeRadius+=7.0f*16.0f;
 			m_missExplodeBaseAngle+=8.0f;
@@ -484,6 +484,7 @@ void CChara::Draw()
 
 void CChara::DrawCollisionArea()
 {
+	if (original::DemoActive()) return;
 	const auto& display=CGame::GVar();
 	const auto& settings=practice::Options();
 	const bool boxes=display.m_hitboxes!=display.HitboxesOff;
@@ -521,7 +522,13 @@ void CChara::DrawCollisionArea()
 	glBegin(GL_QUADS);
 	glColor4f(0,1,1,1);
 	for (const auto& contact:m_contacts) {
-		web::graphics::Motion motion(web::graphics::Follow(contact.slot));
+		auto shift=web::graphics::Follow(contact.slot);
+		if (contact.tip) {
+			const auto tip=web::graphics::Follow(contact.tip);
+			shift.x0+=(tip.x0-shift.x0)*contact.fraction;
+			shift.y0+=(tip.y0-shift.y0)*contact.fraction;
+		}
+		web::graphics::Motion motion(shift);
 		const int l=int(floor((contact.x-contact.halfWidth)/16));
 		const int t=int(floor((contact.y-contact.halfHeight)/16));
 		if (contact.halfWidth==0) rect(l,t,l+1,t+1);

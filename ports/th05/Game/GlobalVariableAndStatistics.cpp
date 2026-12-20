@@ -306,7 +306,7 @@ void CGlobalVariableAndStatistics::SaveHighScore()
 void CGlobalVariableAndStatistics::OnBeginGame()
 {
 	practice::ResetRun();
- m_runTurboMode=m_bReplayMode?m_replay.m_turboMode:m_turboMode;
+ m_runTurboMode=m_bReplayMode?m_replay.m_turboMode:(m_playStage==6||m_turboMode);
 	//for replay mode
 	if (m_bReplayMode)
 	{

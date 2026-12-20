@@ -1286,7 +1286,7 @@ void CStage::SetDream(int newDream)
 	m_curDream=newDream;
 }
 
-int CStage::GetDamageFromChara(float ctrX,float ctrY,float halfWidth,float halfHeight,DamageTarget target)
+int CStage::GetDamageFromChara(float ctrX,float ctrY,float halfWidth,float halfHeight,DamageTarget target,bool apply)
 {
  const bool isBoss=target!=DamageTarget::Enemy;
  if(m_practiceSeekDamage){
@@ -1315,6 +1315,10 @@ int CStage::GetDamageFromChara(float ctrX,float ctrY,float halfWidth,float halfH
    m_bossDamageFraction[slot]=total%scale;
    return total/scale;
   }
+  if(original::ContactEnabled()){
+   damage&=255;
+   if(!apply||!damage)return damage;
+  }
   int living=0;
   for(int i=0;i<m_seatCount;i++){
    const auto& stock=m_seats[i].stock;
@@ -1333,7 +1337,7 @@ int CStage::GetDamageFromChara(float ctrX,float ctrY,float halfWidth,float halfH
 	totalDmg=AdjustDamageFromChara(totalDmg,isBoss);
 	if (practice::Enabled(practice::EnemyInvincible)) totalDmg=0;
 	AddScore(totalDmg);
-	return totalDmg;//*10;
+	return isBoss&&original::ContactEnabled()?totalDmg&255:totalDmg;
 }
 
 }

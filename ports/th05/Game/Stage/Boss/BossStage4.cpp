@@ -369,7 +369,7 @@ int CBossStage4::MaiShootType1()
 	{
 		float color[]={m_pStage->m_pStageRes->m_palette[8*3]/255.0f,m_pStage->m_pStageRes->m_palette[8*3+1]/255.0f,
 					   m_pStage->m_pStageRes->m_palette[8*3+2]/255.0f};
-		float angle=m_pStage->m_pChara->AngleToChara(m_curX,m_curY);
+		float angle=m_pStage->m_pChara->AngleToChara(m_curX,m_curY,original::ContactEnabled());
 		m_pStage->m_pLaser->AddLaserFixed(0,m_curX,m_curY,color,8,angle);
 	}
 	if (m_curPhaseFrame==80)
@@ -378,7 +378,7 @@ int CBossStage4::MaiShootType1()
 		// MAIN.EXE sub_1A775: every 4 frames inside [80,144), every 8 frames outside.
 		if (!((m_curPhaseFrame<80||m_curPhaseFrame>=144)&&m_curPhaseFrame%8!=0))
 		{
-			int deltaAngle=(int)(m_pStage->m_pLaser->LaserAngle(0)-m_pStage->m_pChara->AngleToChara(m_curX,m_curY));
+			int deltaAngle=(int)(m_pStage->m_pLaser->LaserAngle(0)-m_pStage->m_pChara->AngleToChara(m_curX,m_curY,original::ContactEnabled()));
 			while(deltaAngle<0)
 				deltaAngle+=256;
 			while(deltaAngle>=256)

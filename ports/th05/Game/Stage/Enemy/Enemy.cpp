@@ -102,8 +102,8 @@ void CEnemy::EnemyDie(ENEMY *pEnemy)
 	{
 		unsigned char dropItemType=pEnemy->dropItemType;
 		// Native items_add converts random drops before consulting the drop table.
-		if(original::DemoActive()&&m_pStage->m_bInCharaBombForItem&&dropItemType==0xff)dropItemType=ITEM_POWER;
-		if(!original::DemoActive()||dropItemType==0xff)m_enemyDropTableIdx++;
+		if(original::ContactEnabled()&&m_pStage->m_bInCharaBombForItem&&dropItemType==0xff)dropItemType=ITEM_POWER;
+		if(!original::ContactEnabled()||dropItemType==0xff)m_enemyDropTableIdx++;
 		if (dropItemType==0xff)
 		{
 			if (m_enemyDropTableIdx%2==0)
@@ -546,8 +546,8 @@ void CEnemy::Step()
 		StepEnemyScript(&m_enemy[i]);
   if(m_enemy[i].flag==2)original::EnemyGone(false);
 		//printf("\t%d %f %f %f %f\n",i,m_enemy[i].curX,m_enemy[i].curY,m_enemy[i].velX,m_enemy[i].velY);
-		if (m_enemy[i].bCrashChara)
-			if (m_pStage->m_pChara->TestCrash(m_enemy[i].curX,m_enemy[i].curY,12.0f*16.0f,12.0f*16.0f,&m_enemy[i]) && (!original::DemoActive()||(m_enemy[i].curX<m_pStage->m_pChara->GetCurX()+192&&m_enemy[i].curY<m_pStage->m_pChara->GetCurY()+192)))
+		const float inset=original::ContactEnabled()?.5f:0;
+		if (m_enemy[i].bCrashChara && m_pStage->m_pChara->TestCrash(m_enemy[i].curX+inset,m_enemy[i].curY+inset,192-inset,192-inset,&m_enemy[i]))
 			{
 				m_pStage->m_pChara->m_bMiss=true;
 				EnemyDie(&m_enemy[i]);
@@ -557,7 +557,7 @@ void CEnemy::Step()
 			if (m_enemy[i].life!=0xffff)			//life of 0xffff for not targetable and invulnerable
 				if (m_enemy[i].curX>=-16.0f*16.0f&&m_enemy[i].curX<=400.0f*16.0f)
 					if (m_enemy[i].curY>=-16.0f*16.0f&&m_enemy[i].curY<=384.0f*16.0f)
-      if(!original::DemoActive()||(m_enemy[i].curX<400*16&&m_enemy[i].curY<368*16))
+      if(!original::ContactEnabled()||(m_enemy[i].curX<400*16&&m_enemy[i].curY<368*16))
 					{
 						nAliveEnemy++;
 						if (m_pStage->m_bHomingEnemyExist==false||m_pStage->m_homingEnemyY<m_enemy[i].curY)
@@ -567,7 +567,7 @@ void CEnemy::Step()
 							m_pStage->m_homingEnemyY=m_enemy[i].curY;
 						}
 						int dmg=m_pStage->GetDamageFromChara(m_enemy[i].curX,m_enemy[i].curY,16.0f*16.0f,12.0f*16.0f,false);
-       if(original::DemoActive())dmg&=255;
+       if(original::ContactEnabled())dmg&=255;
 						if (dmg>0)
 						{
 							if (m_enemy[i].life==0xfffe)

@@ -17,6 +17,7 @@ try{
   if(!m._th05_tick(0))throw Error('twins spawn');
   const score=()=>m._th05_coop_value(0,7),before=score();
   const full=probe(40,1,100),points=score()-before;
+  if(probe(45,1,11)!==0)throw Error('Invulnerable boss banked fractional damage');
   const twins=[probe(40,1,2),probe(41,1,1)];
   probe(1,0);
   const pair=probe(40,1,100);

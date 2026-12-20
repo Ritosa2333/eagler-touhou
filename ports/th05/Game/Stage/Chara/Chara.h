@@ -87,7 +87,7 @@ protected:
 
 protected:
 	// Keep the last simulated contacts while the stage is paused.
-	struct Contact { float x,y,halfWidth,halfHeight; const void* slot; };
+	struct Contact { float x,y,halfWidth,halfHeight; const void* slot; const void* tip; float fraction; };
 	std::vector<Contact> m_contacts;
 	bool m_showContacts=false;
 	void DrawCollisionArea();
@@ -99,8 +99,8 @@ public:
 	virtual void DrawBomb();
 	virtual int GetBombDamage(float ctrX,float ctrY,float halfWidth,float halfHeight,bool isBoss);
 	static constexpr int BulletHitRadius=4;
-	void ShowContact(float x,float y,float halfWidth,float halfHeight,const void* slot=nullptr) {
-		if (m_showContacts) m_contacts.push_back({x,y,halfWidth,halfHeight,slot});
+	void ShowContact(float x,float y,float halfWidth,float halfHeight,const void* slot=nullptr,const void* tip=nullptr,float fraction=0) {
+		if (m_showContacts) m_contacts.push_back({x,y,halfWidth,halfHeight,slot,tip,fraction});
 	}
 	virtual bool TestCrash(float testX,float testY,float testHalfWidth,float testHalfHeight,const void* slot=nullptr);
 	__forceinline float AngleToChara(float srcX,float srcY,bool originalAngle=false)
