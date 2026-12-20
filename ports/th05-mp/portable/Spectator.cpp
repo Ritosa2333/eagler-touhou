@@ -24,7 +24,7 @@ constexpr int LegacyStageMagic=0x35535631;
 void Wire(Codec& c,State& s){
  int magic=LegacyStageMagic+int(s.run.combatRevision);
  c.Value(magic);
- if(magic<LegacyStageMagic||magic>LegacyStageMagic+int(th5w::coop::ContactRules))throw std::runtime_error("Unsupported TH05 stage state");
+ if(magic<LegacyStageMagic||magic>LegacyStageMagic+int(th5w::coop::SequenceRules))throw std::runtime_error("Unsupported TH05 stage state");
  s.run.combatRevision=unsigned(magic-LegacyStageMagic);
  c.Value(s.run.count);c.Value(s.stage);c.Value(s.run.seed);c.Value(s.run.difficulty);c.Value(s.run.initialSpares);c.Value(s.run.initialBombs);for(auto& n:s.run.characters)c.Value(n);int challengeRules=int(s.run.challenge)+2*int(s.run.keepBulletsOnMiss);c.Value(challengeRules);
  if(challengeRules<0||challengeRules>3||challengeRules==2)throw std::runtime_error("Invalid TH05 challenge rules");

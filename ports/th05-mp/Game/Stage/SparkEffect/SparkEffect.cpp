@@ -22,7 +22,7 @@ CSparkEffect::~CSparkEffect(void)
 void CSparkEffect::Initialize()
 {
 	memset(m_spark,0,sizeof(m_spark));m_nativeRingOffset=0;
- if(original::DemoActive())for(int i=0;i<96;i++){const int angle=original::IRandom()&255;if(i<64)m_spark[i].angle=float(angle);}
+ if(original::SequenceEnabled())for(int i=0;i<96;i++){const int angle=original::IRandom()&255;if(i<64)m_spark[i].angle=float(angle);}
 	m_clipXLow=-64;
 	m_clipXHigh=6208;
 	m_clipYLow=-64;
@@ -31,7 +31,7 @@ void CSparkEffect::Initialize()
 
 void CSparkEffect::AddEffect(float origX,float origY,float baseSpeed,int nTrail,bool isExplode,Source source)
 {
-	if(original::DemoActive()){
+	if(original::SequenceEnabled()){
   if(origX<0||origX>384*16||origY<0||origY>368*16)return;
   for(int i=0;i<nTrail;i++){
    auto& p=m_spark[m_nativeRingOffset];m_nativeRingOffset=(m_nativeRingOffset+1)%64;if(p.flag)continue;
@@ -77,6 +77,7 @@ void CSparkEffect::AddEffect(float origX,float origY,float baseSpeed,int nTrail,
 
 void CSparkEffect::Step()
 {
+	const bool native=original::SequenceEnabled();
 	for (int i=0;i<SPARK_EFFECT_N_RECORD;i++)
 	{
 		if (m_spark[i].flag!=1)
@@ -88,8 +89,9 @@ void CSparkEffect::Step()
 		m_spark[i].lastY=m_spark[i].curY;
 		m_spark[i].curX+=m_spark[i].velX;
 		m_spark[i].curY+=m_spark[i].velY;
-		if (m_spark[i].curX<=m_clipXLow||m_spark[i].curX>=m_clipXHigh
-			||m_spark[i].curY<=m_clipYLow||m_spark[i].curY>=m_clipYHigh)
+		const float x=m_spark[i].curX, y=m_spark[i].curY;
+		const bool below=native ? (x<m_clipXLow||y<m_clipYLow) : (x<=m_clipXLow||y<=m_clipYLow);
+		if (below||x>=m_clipXHigh||y>=m_clipYHigh)
 		{
 			m_spark[i].flag=2;
 			continue;

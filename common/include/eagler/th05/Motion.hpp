@@ -6,6 +6,7 @@ void BeginMotion(bool enabled);
 void EndMotion();
 bool MotionPhase(int phase,bool redraw);
 bool Recording();
+void PlayfieldShake(int x,int y);
 void BeginTerrain();
 void EndTerrain(int left,int bottom,Offset scroll);
 void PelletShadow(const float* rgb);
@@ -20,6 +21,7 @@ public:
     ~Motion();
 };
 #else
+inline void PlayfieldShake(int,int){}
 inline void Forget(const void*){}
 inline Offset Track(const void*,float,float){return {};}
 inline Offset Follow(const void*){return {};}

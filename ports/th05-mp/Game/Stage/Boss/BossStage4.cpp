@@ -170,13 +170,14 @@ void CBossStage4::DeathSequenceVerStage4()
 	}
 	if (m_curPhase==0xfe)
 	{
-		if (m_curPhaseFrame%16==0)
+		const bool native=original::SequenceEnabled();
+		if (native) original::BossSlowdown();
+		const int interval=native?8:16;
+		if (m_curPhaseFrame%interval==0)
 		{
-			if (m_whichDie==0)
-				m_curImage++;
-			else
-				m_2curImage++;
-			if (m_curPhaseFrame>=128)
+			int& image=m_whichDie==0?m_curImage:m_2curImage;
+			++image;
+			if (m_curPhaseFrame>=8*interval)
 			{
 				m_curPhase++;
 				m_curPhaseFrame=0;

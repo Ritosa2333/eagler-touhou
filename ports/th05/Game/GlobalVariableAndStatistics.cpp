@@ -338,7 +338,7 @@ void CGlobalVariableAndStatistics::OnBeginGame()
   m_replay.m_turboMode=m_runTurboMode;
 		srand((unsigned int)time(NULL));
 		for (int i=0;i<7;i++)
-			m_randomSeed[i]=original::Random()*32768+original::Random();
+			m_randomSeed[i]=(std::rand()&32767)*32768+(std::rand()&32767);
 		m_replay.m_nInitLife=m_nInitLife;
 		m_replay.m_nInitBomb=m_nInitBomb;
 		m_replay.m_playDifficulty=m_playDifficulty;

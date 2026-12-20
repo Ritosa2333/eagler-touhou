@@ -38,7 +38,7 @@ void CEnemy::Initialize()
 {
 	memset(m_enemy,0,sizeof(m_enemy));
 	m_pEnemyTableReadPtr=m_pStage->m_pStageRes->m_pStageStd->m_pEnemyTable;
-	m_enemyDropTableIdx=original::DemoActive()?original::Demo().itemDropIndex:original::Random()%16;
+	m_enemyDropTableIdx=original::SequenceEnabled()?original::Demo().itemDropIndex:original::Random()%16;
 	m_noAddEnemy=false;
 }
 

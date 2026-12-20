@@ -148,7 +148,7 @@ void CChara::DecreaseDreamInBomb()
 void CChara::OnMissDropItem()
 {
 	int bigPowerIdx=original::Random()%5;
- if(original::DemoActive()){while(original::Random()%5==bigPowerIdx){}}
+ if(original::SequenceEnabled()){while(original::Random()%5==bigPowerIdx){}}
 	int curPosArea;
 	if (m_curX<128.0f*16.0f)
 		curPosArea=0;
@@ -389,7 +389,7 @@ void CChara::Step()
 				m_deltaX=0;m_deltaY=0;
 				m_pStage->m_powerOverflowLevel=0;
 				m_missExplodeRadius=0.0f;
-				if(!original::DemoActive())m_missExplodeBaseAngle=(float)(original::Random()%256);
+				if(!original::SequenceEnabled())m_missExplodeBaseAngle=(float)(original::Random()%256);
 				OnMissDropItem();
 				int powerDec=m_power/4;
 				if (powerDec>16) powerDec=16;

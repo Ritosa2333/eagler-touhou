@@ -125,14 +125,13 @@ void CStage::UploadVarToGlobal()
 
 void CStage::DownloadVarFromGlobal()
 {
-	//make sure that after creation of CStage, no original::Random() calls before this statement,
-	//otherwise, replays may work incorrectly!
-	srand(CGame::GVar().m_randomSeed[CGame::GVar().m_playStage]);
- if(Cooperative()||coop::Run().count>1)coop::Run().random=uint64_t(CGame::GVar().m_randomSeed[CGame::GVar().m_playStage])-1;
- original::ResetDemoSeed();
-	//printf("------------------\n");
-	//printf("%d\n",CGame::GVar().m_randomSeed[CGame::GVar().m_playStage]);
-	//printf("------------------\n");
+	const auto seed=CGame::GVar().m_randomSeed[CGame::GVar().m_playStage];
+	if (original::SequenceEnabled())
+		original::ResetStageRandom(seed);
+	else if (coop::Run().count>1)
+		coop::Run().random=uint64_t(seed)-1;
+	else
+		srand(seed);
 	m_nCurLife=CGame::GVar().m_nCurLife;
 	m_nCurBomb=CGame::GVar().m_nCurBomb;
 	m_powerOverflowLevel=CGame::GVar().m_powerOverflowLevel;
@@ -744,6 +743,10 @@ void CStage::Draw()
 	glClearColor(0,0,0,1);
 	glClear(GL_COLOR_BUFFER_BIT);
 
+	const bool shake=m_pBoss && m_pBoss->GetCurPhase()==0xfe &&
+		m_pBoss->GetCurPhaseFrame()>0 && m_pBoss->GetCurPhaseFrame()<12 && original::SequenceEnabled();
+	if (shake) web::graphics::PlayfieldShake((m_curFrame&1)?4:-4,(m_curFrame&2)?4:-4);
+
 	if (m_pBoss==NULL)
 	{
 		m_pBackground->Draw();
@@ -794,6 +797,7 @@ void CStage::Draw()
 	m_pTextOverlay->Draw();
 	m_pDialogue->Draw();
 
+	if (shake) web::graphics::PlayfieldShake(0,0);
 	//cut pixels drawn outside play area
 	CCommonFunctionGraphic::DrawRectangle(0,0,639,(float)m_playAreaUpperLeftY-1,0,0,0);
 	CCommonFunctionGraphic::DrawRectangle(0,(float)m_playAreaUpperLeftY+368,639,479,0,0,0);

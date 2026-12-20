@@ -173,7 +173,7 @@ void CBoss::DropItem()
 		setIdx=1;
 	int itemSet[2][5]={{ITEM_POWER,ITEM_POWER,ITEM_BIGPOWER,ITEM_POWER,ITEM_POWER},
 					   {ITEM_POINT,ITEM_POINT,ITEM_POINT,ITEM_POINT,ITEM_POINT}};
- if(original::DemoActive()){
+ if(original::SequenceEnabled()){
   for(int i=0;i<5;i++){
    const float x=m_curX-64*16+(original::Random()&2047);
    const float y=m_curY-64*16+(original::Random()&2047);
@@ -329,7 +329,9 @@ void CBoss::DeathSequence(int n1000)
 	}
 	if (m_curPhase==0xfe)
 	{
-		if (m_curPhaseFrame%(original::DemoActive()?8:16)==0)
+		const bool native=original::SequenceEnabled();
+		if (native) original::BossSlowdown();
+		if (m_curPhaseFrame%(native?8:16)==0)
 		{
 			m_curImage++;
 			if (m_curImage>=12)

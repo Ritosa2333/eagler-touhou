@@ -91,11 +91,11 @@ void CItem::Step()
 		{
 			m_item[i].bLastFrameInBomb=true;
    const int seat=m_pStage->BoundSeat();m_pStage->ChooseTarget(m_item[i].curX,m_item[i].curY);
-			float angle=m_pStage->AimAngle(m_item[i].curX,m_item[i].curY);
+			const bool native=original::SequenceEnabled();
+			const float angle=m_pStage->AimAngle(m_item[i].curX,m_item[i].curY,native);
    m_pStage->RestoreTarget(seat);
-			m_item[i].velX=(float)cos(angle/256.0f*2*PI)*160;
-			m_item[i].velY=(float)sin(angle/256.0f*2*PI)*160;
-   if(original::DemoActive()){m_item[i].velX=float(original::math::X(int(angle),160));m_item[i].velY=float(original::math::Y(int(angle),160));}
+			m_item[i].velX=native?float(original::math::X(int(angle),160)):float(cos(angle/256.0f*2*PI))*160;
+			m_item[i].velY=native?float(original::math::Y(int(angle),160)):float(sin(angle/256.0f*2*PI))*160;
 		}
 		else
 		{

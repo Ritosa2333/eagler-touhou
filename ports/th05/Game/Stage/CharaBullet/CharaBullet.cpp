@@ -275,7 +275,7 @@ int CCharaBullet::GetDamage(float ctrX,float ctrY,float halfWidth,float halfHeig
 					if (actualDamage==0)
 						actualDamage=1;
 					totalDamage+=actualDamage;
-					if (original::DemoActive()?(++m_originalHitCounter&1):(nHit%2==1))
+					if (original::SequenceEnabled()?(++m_originalHitCounter&1):(nHit%2==1))
 						m_pStage->m_pSparkEffect->AddEffect(m_bullets[i].curX,m_bullets[i].curY,128,1,false);
 					if (bReflectAndAddScore)
 					{

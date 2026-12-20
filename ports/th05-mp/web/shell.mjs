@@ -90,13 +90,17 @@ function frame(time){raf=0;if(closed||!launched)return;
   const gap=clock.add(time);maxGap=Math.max(maxGap,gap);
   let steps=0;
   if(multiplayer&&!options.replayViewer){
-   while(clock.due(1/56)&&netplay?.advance()){clock.consume(1/56);audio.pump();steps++;}
+   let period=module._th05_frame_seconds();
+   while(clock.due(period)&&netplay?.advance()){
+    clock.consume(period);audio.pump();steps++;
+    period=module._th05_frame_seconds();
+   }
    // Draw UI independently of confirmation waits so a short tap is captured
    // even while a peer is late. Its action travels in the next owned input.
    audio.pump();
    const revision=netplay?.revision??0,fresh=revision!==presentation.worldRevision;
    const menu=module._th05_input_scene()===0,recovering=netplay?.recovering;
-   const phase=clock.credit*56;
+   const phase=clock.credit/period;
    if(presentation.world(time,revision,menu,recovering)){
     module._th05_motion(steps===1?phase:1,0);
     module._th05_coop_draw();module._th05_present();if(fresh)healthFrames++;
@@ -104,15 +108,15 @@ function frame(time){raf=0;if(closed||!launched)return;
     // Reuse the last draw without advancing the shared world or sampling input.
     module._th05_present();
    }
-   if(time-lastHealth>=1000){emit('frame-health',{fps:healthFrames*1000/Math.max(1,time-lastHealth),maxGapMs:maxGap,frameMs:1000/56,scene:module._th05_scene(),ticks:module._th05_ticks(),confirmed:netplay?.confirmed??-1,inputDelay:netplay?.delay??0});lastHealth=time;healthFrames=0;maxGap=0;}
+   if(time-lastHealth>=1000){emit('frame-health',{fps:healthFrames*1000/Math.max(1,time-lastHealth),maxGapMs:maxGap,frameMs:period*1000,scene:module._th05_scene(),ticks:module._th05_ticks(),confirmed:netplay?.confirmed??-1,inputDelay:netplay?.delay??0});lastHealth=time;healthFrames=0;maxGap=0;}
    if(steps&&!firstFrame){firstFrame=true;emit('first-frame',launchSerial===undefined?{}:{launchSerial});}
    raf=requestAnimationFrame(frame);return;
   }
   if(options.replayViewer&&!playback.advancing())clock.reset();
   else if(playback.active()&&playback.rate()===0){for(let n=0;n<32&&playback.advancing();n++){playback.tick();audio.pump();steps++;}}
-  else while(clock.consume((multiplayer?1/56:module._th05_frame_seconds())/(playback.active()?playback.rate():1))){if(playback.active()){if(!playback.advancing())break;playback.tick();}else{const render=!clock.due(module._th05_frame_seconds());touch.tick(render);if(!module._th05_tick(+render))throw Error('TH05 game frame failed');}audio.pump();steps++;}
+  else while(clock.consume(module._th05_frame_seconds()/(playback.active()?playback.rate():1))){if(playback.active()){if(!playback.advancing())break;playback.tick();}else{const render=!clock.due(module._th05_frame_seconds());touch.tick(render);if(!module._th05_tick(+render))throw Error('TH05 game frame failed');}audio.pump();steps++;}
   const replayRate=playback.active()?playback.rate():1;
-  const phase=clock.credit*56*replayRate;
+  const phase=clock.credit*replayRate/module._th05_frame_seconds();
   if(multiplayer&&steps){
    module._th05_motion(steps===1&&replayRate>0?phase:1,0);
    module._th05_coop_draw();

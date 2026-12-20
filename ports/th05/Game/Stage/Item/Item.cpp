@@ -90,10 +90,10 @@ void CItem::Step()
 		if (m_pStage->m_bInCharaBombForItem)
 		{
 			m_item[i].bLastFrameInBomb=true;
-			float angle=m_pStage->m_pChara->AngleToChara(m_item[i].curX,m_item[i].curY);
-			m_item[i].velX=(float)cos(angle/256.0f*2*PI)*160;
-			m_item[i].velY=(float)sin(angle/256.0f*2*PI)*160;
-   if(original::DemoActive()){m_item[i].velX=float(original::math::X(int(angle),160));m_item[i].velY=float(original::math::Y(int(angle),160));}
+			const bool native=original::SequenceEnabled();
+			const float angle=m_pStage->m_pChara->AngleToChara(m_item[i].curX,m_item[i].curY,native);
+			m_item[i].velX=native?float(original::math::X(int(angle),160)):float(cos(angle/256.0f*2*PI))*160;
+			m_item[i].velY=native?float(original::math::Y(int(angle),160)):float(sin(angle/256.0f*2*PI))*160;
 		}
 		else
 		{

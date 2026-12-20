@@ -19,6 +19,7 @@ float PatternOffsetY(float angle,float radius){
 RunStats& Stats(){return stats;}
 void BeginTimingFrame(){frameDelay=1;}
 int FrameDelay(){return frameDelay;}
+void BossSlowdown(){frameDelay=2;}
 void BulletSlowdown(int bullets,int frame,int difficulty){
  // ReC98 th04/main/bullet/update.cpp (GAME=5): rank means selected difficulty.
  // Its second, higher-threshold else-if is unreachable in the original.
@@ -62,28 +63,37 @@ bool UsesCombatRevision(CombatRevision revision){
 bool BossGeometryEnabled(){return UsesCombatRevision(OriginalBossGeometry);}
 bool MotionEnabled(){return UsesCombatRevision(OriginalMotion);}
 bool ContactEnabled(){return UsesCombatRevision(OriginalContact);}
+bool SequenceEnabled(){
+ return UsesCombatRevision(OriginalSequence);
+}
 bool BombAndRageEnabled(){return UsesCombatRevision(OriginalBombAndRage);}
 DemoState& Demo(){return demo;}bool DemoActive(){return demo.active;}
-int IRandom(){if(!demo.active)return std::rand();demo.seed=demo.seed*0x015a4e35u+1;return int((demo.seed>>16)&32767);}
+int IRandom(){if(!SequenceEnabled())return std::rand();demo.seed=demo.seed*0x015a4e35u+1;return int((demo.seed>>16)&32767);}
 #ifdef TH05_BROWSER_TESTS
 bool auditRandom=false;
 #endif
 int Random(){
 #ifdef TH05_BROWSER_TESTS
- if(!demo.active&&!auditRandom)return std::rand();
+ if(!SequenceEnabled()&&!auditRandom)return std::rand();
 #else
- if(!demo.active)return std::rand();
+ if(!SequenceEnabled())return std::rand();
 #endif
  // randring1 and randring2 share one byte cursor. The word read at 255
  // includes the cursor byte itself, before INC wraps it back to zero.
  const unsigned int i=demo.ringIndex;const int value=demo.ring[i]|((i==255?demo.ringIndex:demo.ring[i+1])<<8);++demo.ringIndex;return value;
 }
-void ResetDemoSeed(){if(demo.active){demo.bulletTemplateAngle=0;demo.seed=318;for(int i=255;i>=0;i--)demo.ring[i]=static_cast<unsigned char>(IRandom());demo.ringIndex=0;demo.itemDropIndex=static_cast<unsigned char>(IRandom()&15);}}
+void ResetStageRandom(uint32_t seed){
+ demo.bulletTemplateAngle=0;
+ demo.seed=seed;
+ for(int i=255;i>=0;i--)demo.ring[i]=static_cast<unsigned char>(IRandom());
+ demo.ringIndex=0;
+ demo.itemDropIndex=static_cast<unsigned char>(IRandom()&15);
+}
 void StopDemo(bool reset){demo.active=false;demo.data.clear();demo.index=0;demo.extraPart2=false;if(reset)demo.number=0;}
 bool StartDemo(bool extra){
  auto& g=CGame::GVar();if(extra){for(int i=0;i<4;i++)if(!g.m_bExtraPlayable[i]){demo.number=0;return false;}}demo.number=extra?5:demo.number%4+1;demo.frames=extra?20000:5000;demo.extraPart2=false;demo.index=0;ReadDemo(demo.number-1);if(demo.data.size()!=size_t(demo.frames*2)){StopDemo();return false;}
  const int chars[]={0,1,2,3,2},stages[]={3,1,2,4,6};g.m_bReplayMode=g.m_bPracticeMode=false;g.m_playChara=chars[demo.number-1];g.m_playStage=stages[demo.number-1];g.m_playDifficulty=extra?4:3;demo.active=true;g.OnBeginGame();
- g.m_nCurLife=3;g.m_nCurBomb=3;g.m_nBombOnMiss=3;g.m_curPower=extra?1:128;g.m_curDream=1;g.m_curScore=g.m_totalNPointItem=0;g.m_playerPerformance=extra?32:48;if(extra)g.m_playerPerformanceUpperBound=36;g.m_randomSeed[g.m_playStage]=318;g.m_nContinueLimit=0;g.m_bCanSaveReplay=false;ResetDemoSeed();return true;
+ g.m_nCurLife=3;g.m_nCurBomb=3;g.m_nBombOnMiss=3;g.m_curPower=extra?1:128;g.m_curDream=1;g.m_curScore=g.m_totalNPointItem=0;g.m_playerPerformance=extra?32:48;if(extra)g.m_playerPerformanceUpperBound=36;g.m_randomSeed[g.m_playStage]=318;g.m_nContinueLimit=0;g.m_bCanSaveReplay=false;ResetStageRandom(318);return true;
 }
 bool DemoInput(unsigned short live,unsigned short& input){
  if(!demo.active)return false;if((live&~(15|64|128))||(!demo.extraPart2&&demo.number<=4&&demo.index>=4996)||demo.index>=demo.frames)return false;

@@ -10,7 +10,7 @@ CMidBoss::CMidBoss(void)
 	m_curPhase=0;
 	m_curPhaseFrame=0;
 	m_lastDrawnHP=0;
-	m_explodeAngle=original::DemoActive()?0.0f:(float)(original::Random()%256);	//PC98 does does not initialize this var, but it doens't matter much
+	m_explodeAngle=original::SequenceEnabled()?0.0f:(float)(original::Random()%256);	//PC98 does does not initialize this var, but it doens't matter much
 }
 
 CMidBoss::~CMidBoss(void)

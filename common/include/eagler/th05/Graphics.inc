@@ -165,6 +165,8 @@ static bool overlay=false;
 static bool recording=false, moving=false, reusable=false;
 static int phase=256;
 static Offset offset;
+static float shakeX=0,shakeY=0;
+void PlayfieldShake(int x,int y){shakeX=x/320.f;shakeY=-y/240.f;}
 struct Sample { unsigned frame=0; float x=0,y=0; Offset delta; };
 static std::unordered_map<const void*,Sample> samples;
 static unsigned frame=0;
@@ -350,6 +352,7 @@ void End(){
  const Matrix transform=Multiply(projection,model);
  for(auto point:triangles){if(region){point.u=(region->x+point.u*region->width)/atlasSize;point.v=(region->y+point.v*region->height)/atlasSize;}const float x=point.x,y=point.y,z=point.z;
   point.x=transform[0]*x+transform[4]*y+transform[8]*z+transform[12];point.y=transform[1]*x+transform[5]*y+transform[9]*z+transform[13];
+  if(!drawingLayer){point.x+=shakeX*point.w;point.y+=shakeY*point.w;}
   point.z=transform[2]*x+transform[6]*y+transform[10]*z+transform[14];point.w=transform[3]*x+transform[7]*y+transform[11]*z+transform[15];batch.push_back(point);
   if(point.motion.x0!=point.motion.x1 || point.motion.y0!=point.motion.y1) moving=true;
  }
