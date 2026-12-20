@@ -58,6 +58,7 @@ unsigned int HitCount(){return hits;}
 void ResetRun() {
  hits=0;
  assisted = false;
+ if(GameFPS()!=56) MarkAssisted();
  for(bool active:tools) if(active) { UseLiveTool(); break; }
 }
 unsigned int TimeoutLockRevision(){return timeoutLockRevision;}

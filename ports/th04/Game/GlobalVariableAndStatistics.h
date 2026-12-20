@@ -71,6 +71,7 @@ public:
 	void LoadConfig();
 	void LoadProgramConfig();
 	bool SaveConfig();
+	bool CanRecordProgress() const;
 	void OnClear();
 	unsigned char m_practiceUnlocked[4][4];
 	void LoadPracticeProgress();
