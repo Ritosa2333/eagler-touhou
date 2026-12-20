@@ -1802,10 +1802,10 @@ void launch_stage(App &app,int id,bool stage4_trial=false){
     const auto language=app.confirmed_coop?soew::Language::Japanese:soew::simulation_language(app.menu.language);
     if(app.story_seed&&!app.replay_playback&&!app.local_coop&&!app.confirmed_coop&&id==0&&!stage4_trial&&!extra){
         config.seed=*app.story_seed;
-        config.rules_revision=soew::stock_boss_rules_revision;
+        config.rules_revision=soew::stock_battle_rules_revision;
         config.english=language==soew::Language::English;
     }else if(extra&&!app.replay_playback&&!app.local_coop&&!app.confirmed_coop&&!app.extra_trial){
-        config.rules_revision=soew::stock_boss_rules_revision;
+        config.rules_revision=soew::stock_battle_rules_revision;
         config.english=language==soew::Language::English;
     }
     app.stage_scene=soew::load_replay_scene(app.assets_root,config,language);

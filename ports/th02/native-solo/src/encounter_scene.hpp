@@ -58,6 +58,7 @@ struct EncounterScene:StageScene {
     unsigned rendered_page=0;
     bool reduced_effects=false;
     bool stock_boss_timing=false;
+    bool stock_battle=false;
     bool preboss_score_pending=false,mima_frame_suspended=false;
     CoopPointerMotion solo_pointer;
     bool always_focus_point=false;
@@ -261,7 +262,7 @@ struct EncounterScene:StageScene {
     void publish_gameplay_score(){
         unsigned stock=coop?0u:life.lives,bomb_stock=life.bombs;
         const auto before=score_core.extends;
-        score_core.update(stock,bomb_stock);
+        score_core.update(stock,bomb_stock,stock_battle&&reduced_effects);
         if(coop){if(before!=score_core.extends)coop_life_award();}
         else{life.lives=std::uint8_t(stock);life.bombs=std::uint8_t(bomb_stock);}
         lives=life.lives;bombs=life.bombs;if(run_over())score_core.commit();
@@ -472,6 +473,7 @@ public:
         life.positions={PlayerLife::Point{},PlayerLife::Point{}};
         life.current=life.draw=life.positions[0];life.pattern=0;
         player=PlayerMotion(player.shot);clear_bullets(runtime.page);
+        if(stock_battle){life.stage_misses=0;clear_shots();}
         if(bomb.active)bomb.finish();
         if(coop){
             for(unsigned i=0;i<seat_count();++i){
@@ -508,6 +510,8 @@ public:
         next.reduced_effects=reduced_effects;next.set_hitbox_mode(hitbox_mode_);next.always_focus_point=always_focus_point;
         next.local_player_guide=local_player_guide;
         next.stock_boss_timing=stock_boss_timing;
+        next.stock_battle=stock_battle;
+        if(stock_battle)next.bullet_core.easy_skip=bullet_core.easy_skip;
         next.continues_used=continues_used;next.highest_run_score=highest_run_score;
         next.run_start_lives=run_start_lives;next.run_start_bombs=run_start_bombs;next.resident_frame=resident_frame;
         if(story_weather){
@@ -520,7 +524,7 @@ public:
         next.score_core=score_core;next.score_core.stage_extend_init();next.observed_extend_sounds=next.score_core.sound8;
         next.pickups.power=pickups.power;next.pickups.overflow=pickups.overflow;next.pickups.collect_skill=pickups.collect_skill;next.pickups.item_skill=pickups.item_skill;
         next.items.item_skill=items.item_skill;next.items.drop_cycle=items.drop_cycle;next.items.cycle=items.cycle;next.items.bigpower_override=items.bigpower_override;
-        if(effects_enabled){IRand rng(resident_frame);next.sparks.initialize(rng,false);next.runtime.random.fill(rng);next.items.initialize(next.runtime.random);next.effects_enabled=true;}
+        if(effects_enabled){IRand rng(resident_frame);next.sparks.initialize(rng,stock_battle&&reduced_effects);next.runtime.random.fill(rng);next.items.initialize(next.runtime.random);next.effects_enabled=true;}
         if(bomb_enabled){next.enable_bombing();next.bomb.total_used=bomb.total_used;next.bomb.activations=bomb.activations;}
         if(coop){
             next.enable_coop(coop->config);
@@ -647,7 +651,7 @@ public:
         // Reproducible development init: IRand seeds64 spark defaults BEFORE
         // filling ring; item init then consumes one ring byte. Other original
         // initialization users/clock seed are NOT yet modeled, no parity claim.
-        IRand rng(seed);sparks.initialize(rng,false);runtime.random.fill(rng);items.initialize(runtime.random);effects_enabled=true;
+        IRand rng(seed);sparks.initialize(rng,stock_battle&&reduced_effects);runtime.random.fill(rng);items.initialize(runtime.random);effects_enabled=true;
     }
     bool assist(PracticeTool tool)const{return !preparation_only&&practice_assist.enabled(tool);}
     bool start_solo_bomb(){

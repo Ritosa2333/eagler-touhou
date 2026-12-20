@@ -203,6 +203,34 @@ void rika_clear_fixture(EncounterScene &s){
     s.dialogue.phase=StageDialogue::Phase::Complete;s.dialogue.current=s.dialogue.pre_count;
     s.score_core.score=4400;s.score_core.delta=13;s.pickups.points_collected=7;
 }
+void battle_rules(const fs::path &root){
+    for(auto revision:{stock_boss_rules_revision,stock_battle_rules_revision})for(bool reduced:{false,true}){
+        NativeReplayConfig config;
+        config.rank=0;config.rules_revision=revision;config.reduced=reduced;
+        auto scene=std::make_unique<EncounterScene>(load_replay_scene(root,config));
+        const bool current=revision==stock_battle_rules_revision;
+        const bool fast=current&&reduced;
+        const auto sparks=[&]{
+            check(scene->sparks.max_age==(fast?24u:48u));
+            check(std::ranges::count(scene->sparks.slots,true,&SparkCore::Spark::default_sprite)==(fast?8:32));
+        };
+        sparks();
+        scene->bullet_core.easy_skip=119;
+        scene->transition.phase=StageTransition::Phase::Ready;
+        *scene=scene->next_stage();
+        check(scene->bullet_core.easy_skip==(current?119:0));
+        sparks();
+        scene->score_core.score=99000;scene->score_core.delta=3200;
+        scene->publish_gameplay_score();
+        check(scene->score_core.score==(fast?102111u:99100u)&&scene->life.lives==(fast?3:2));
+        scene->life.stage_misses=3;scene->life.total_misses=5;
+        for(auto &shot:scene->shots.slots)shot.flag=1;
+        scene->continue_choice=EncounterScene::ContinueChoice::Choose;
+        scene->update_continue(OK,false);
+        check(scene->continues_used==1&&scene->life.total_misses==5&&scene->life.stage_misses==(current?0:3));
+        check(std::ranges::count(scene->shots.slots,1,&PlayerShots::Slot::flag)==(current?0:38));
+    }
+}
 void story_weather_replay(const fs::path &root,std::uint8_t revision){
     NativeReplayConfig config;
     config.rules_revision=revision;
@@ -233,7 +261,7 @@ void story_weather_replay(const fs::path &root,std::uint8_t revision){
             check(live->story_weather->slots==slots&&!live->story_weather->lightning_frame);
         }
     }
-    check(advanced&&live->stage==1&&live->stock_boss_timing==(revision==stock_boss_rules_revision));
+    check(advanced&&live->stage==1&&live->stock_boss_timing==(revision!=story_weather_rules_revision));
     for(unsigned i=0;i<StageTransition::fade_frames+6;++i)capture.tick(*live,Shot);
     const auto start=live->player.x;
     const auto pointer=pointer_active|pointer_begin|(48ull<<16);
@@ -1436,6 +1464,8 @@ int main(int argc,char **argv){
         if(argc==3&&std::string_view(argv[2])=="--story-weather"){
             story_weather_replay(root,story_weather_rules_revision);
             story_weather_replay(root,stock_boss_rules_revision);
+            story_weather_replay(root,stock_battle_rules_revision);
+            battle_rules(root);
             stage_boundary(root);
             std::cout<<"story_weather_replay_checks="<<checks<<" failures=0\n";
             return 0;

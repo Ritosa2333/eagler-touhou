@@ -28,6 +28,7 @@
 namespace soew {
 inline constexpr std::uint8_t legacy_rules_revision=1,story_weather_rules_revision=0x80;
 inline constexpr std::uint8_t stock_boss_rules_revision=0x81;
+inline constexpr std::uint8_t stock_battle_rules_revision=0x82;
 
 struct NativeReplayConfig {
     std::uint32_t seed=1234;
@@ -112,7 +113,7 @@ inline bool valid_config(const NativeReplayConfig &v,bool practice=false){
     const bool rules=v.rules_revision==legacy_rules_revision?!v.english:
         !practice&&!v.stage4_trial&&!v.stage5_trial&&
         ((v.rules_revision==story_weather_rules_revision&&story)||
-         (v.rules_revision==stock_boss_rules_revision&&(story||extra)));
+         ((v.rules_revision==stock_boss_rules_revision||v.rules_revision==stock_battle_rules_revision)&&(story||extra)));
     return rules&&v.stage>=0&&v.stage<=5&&v.shot>=0&&v.shot<=2&&v.rank>=0&&v.rank<=4&&
         v.lives>=0&&v.lives<=(practice?5:4)&&v.bombs>=0&&v.bombs<=(practice?5:3)&&v.music>=0&&v.music<=2&&
         (!v.stage4_trial||v.stage==3)&&(!v.stage5_trial||v.stage==4)&&
@@ -307,7 +308,7 @@ inline NativeReplay decode(const Bytes &bytes,bool include_events=true,std::uint
         throw std::runtime_error("Invalid native replay header");
     const auto revision=v2?bytes[54]:legacy_rules_revision;
     if(revision!=legacy_rules_revision&&
-       (file_version!=current_version||(revision!=story_weather_rules_revision&&revision!=stock_boss_rules_revision)))
+       (file_version!=current_version||(revision!=story_weather_rules_revision&&revision!=stock_boss_rules_revision&&revision!=stock_battle_rules_revision)))
         throw std::runtime_error("Unsupported native replay rules revision");
     const auto allowed_flags=launch_bits|(revision!=legacy_rules_revision?english_launch_bit:0);
     if(flags&~std::uint64_t(allowed_flags))throw std::runtime_error("Invalid native replay header");
