@@ -126,7 +126,8 @@ bool CReplay::SaveFile(const char *fileName)
 		return false;
 
 	FAIL_CLOSE_RETURN(fwrite("RPY ",1,4,fp)!=4)
-	const int replayVersion=CGame::GVar().m_gameVersion+(m_practiceConfig.mode?1:0);
+	const bool practiceChunk=m_bPracticeMode && (m_practiceConfig.mode || m_practiceVersion>=6);
+	const int replayVersion=CGame::GVar().m_gameVersion+(practiceChunk?1:0);
 	FAIL_CLOSE_RETURN(fwrite(&replayVersion,4,1,fp)!=1)
 	FAIL_CLOSE_RETURN(fwrite(CGame::GVar().m_modMD5,1,16,fp)!=16)
 
@@ -160,7 +161,7 @@ bool CReplay::SaveFile(const char *fileName)
 			FAIL_CLOSE_RETURN(fwrite(&nkey,4,1,fp)!=1)
 			FAIL_CLOSE_RETURN(fwrite(m_keyState[i].data(),2,nkey,fp)!=nkey)
 		}
- if(m_practiceConfig.mode){
+ if(practiceChunk){
   FAIL_CLOSE_RETURN(!practice::WriteReplay(fp,m_practiceConfig,m_practiceVersion))
  }
  // Record the combat rules so replay playback and seeking
