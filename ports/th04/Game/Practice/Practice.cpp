@@ -43,6 +43,7 @@ static void UseLiveTool() {
 }
 void Toggle(Tool tool) {
  if (!available || Replay()) return;
+ if (tool==LockTimeout && host::FixedMidbossTimeline()) return;
  tools[tool] = !tools[tool];
  if(tool==LockTimeout) ++timeoutLockRevision;
  if(tools[tool]) UseLiveTool();
@@ -239,7 +240,9 @@ void DrawTools(panel::Panel& box,bool compact){
    if(info)infoOpen=!infoOpen;
    else Toggle(Tool(i));
   }
-  const bool on=info?infoOpen:Enabled(Tool(i));
+  const bool fixed=i==LockTimeout && host::FixedMidbossTimeline();
+  if(fixed)name=locale::Text(u8"\u4e0d\u53ef\u9501\u65f6");
+  const bool on=info?infoOpen:!fixed && Enabled(Tool(i));
   if(compact){
    char label[128];
    sprintf_s(label,on?"[%s: %s]":" %s: %s",info?"Tab":keys[i],name);

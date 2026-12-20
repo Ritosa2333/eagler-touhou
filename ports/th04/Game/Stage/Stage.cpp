@@ -1590,7 +1590,14 @@ void CStage::StepPlayers()
 		p->m_bBombDisabled=m_pChara->m_bBombDisabled;
 		p->m_bCharaCanMove=m_pChara->m_bCharaCanMove;
 		p->m_bCharaCanShoot=m_pChara->m_bCharaCanShoot;
-		if (Alive(i)) p->Step();
+		if (m_playerCount>1 && Alive(i) && p->m_invulnerableTimeLeft>0) --p->m_invulnerableTimeLeft;
+	}
+	// A team Bomb protects every seat before any pending hit becomes a death.
+	if (m_playerCount>1)
+		for (int i=0; i<m_playerCount; ++i)
+			if (Alive(i)) Player(i)->CheckBombInput();
+	for (int i=0; i<m_playerCount; ++i) {
+		if (Alive(i)) Player(i)->Step();
 		m_seats[i].shots->Step();
 	}
 	if (m_playerCount>1 && !Challenge() && !m_bContinueScr) StepRescue();
@@ -2276,6 +2283,12 @@ void CStage::PlayAreaFade(float fadeScale)
 }
 
 
+bool CStage::FixedMidbossTimeline() const {
+ // Stage 4 must rearm at 5600. Extra is a scripted flight with one-time drops.
+ const int stage=CGame::GVar().m_playStage;
+ return !m_pBoss && m_pMidBoss && m_pMidBoss->m_curPhase<0xfd && (stage==3 || stage==6);
+}
+
 practice::PhaseTimeout CStage::GetPhaseTimeout(bool nativeUnits) const {
  practice::PhaseTimeout timer;
  const int kind=m_pBoss?2:m_pMidBoss?1:0;
@@ -2288,7 +2301,7 @@ practice::PhaseTimeout CStage::GetPhaseTimeout(bool nativeUnits) const {
  const auto project=[nativeUnits](practice::PhaseTimeout t){
   return nativeUnits?t:t.ForDisplay(practice::Options().phaseTimeoutAsTime,practice::Options().phaseTimeoutAsFrames);
  };
- if(!practice::Enabled(practice::LockTimeout)||timer.unit==practice::PhaseTimeout::None){m_timeoutOwner=nullptr;return project(timer);}
+ if(!practice::Enabled(practice::LockTimeout)||timer.unit==practice::PhaseTimeout::None||FixedMidbossTimeline()){m_timeoutOwner=nullptr;return project(timer);}
  // Lock the complete display projection, not the actor's attack frame/RNG.
  // Each new stage, actor, phase or F6 activation gets its own snapshot.
  const unsigned int revision=practice::TimeoutLockRevision();

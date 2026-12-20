@@ -152,6 +152,14 @@ void CChara::MoveChara(unsigned short keyState)
 	if (m_curY>m_moveAreaYHigh) m_curY=m_moveAreaYHigh;
 }
 
+void CChara::ClearBullets(int frames)
+{
+	// Single-player overwrites the native timer. Co-op shares the longest clear.
+	auto* bullets=m_pStage->m_pEnemyBullet;
+	if (m_pStage->PlayerCount()==1) bullets->ResetClearBulletTimeLeft(frames);
+	else bullets->SetClearBulletTimeLeft(frames);
+}
+
 void CChara::DropBomb()
 {
 	if (m_pStage->Challenge()) return;
@@ -179,10 +187,9 @@ void CChara::DropBomb()
 	for (int i=0; i<m_pStage->PlayerCount(); ++i) {
 		if (i==m_seat || !m_pStage->Alive(i)) continue;
 		auto& timer=m_pStage->Player(i)->m_invulnerableTimeLeft;
-		// Later seats still decrement their timer on this tick.
-		timer=std::max(timer,m_bombInvulnerableTime+int(i>m_seat));
+		timer=std::max(timer,m_bombInvulnerableTime);
 	}
-	m_pStage->m_pEnemyBullet->ResetClearBulletTimeLeft(m_bombClearEnemyBulletTime);
+	ClearBullets(m_bombClearEnemyBulletTime);
 	m_pStage->m_bPlaySound[13]=true;
 	m_pStage->m_bInCharaBombForItem=true;
 	m_pStage->m_nBomb++;original::Bomb();
@@ -312,9 +319,19 @@ void CChara::CaughtItem(float itemX,float itemY,unsigned char itemType)
 	}
 }
 
+void CChara::CheckBombInput()
+{
+	// At 33 the eighth and last deathbomb input is due. Compare the
+	// sender's sample tick, even if their queue shrank during catch-up.
+	const auto& seat=m_pStage->m_seats[m_seat];
+	if (CCommonFunctionInput::XKey(m_keys) &&
+	    (m_nextLifeComeTimeLeft!=33 || seat.deathbombWait<=seat.inputAge))
+		DropBomb();
+}
+
 void CChara::Step()
 {
-	if (m_invulnerableTimeLeft>0) --m_invulnerableTimeLeft;
+	if (m_pStage->PlayerCount()==1 && m_invulnerableTimeLeft>0) --m_invulnerableTimeLeft;
  // Collision is reported by the previous enemy/bullet callbacks.
  // Resolve the tool before the native death sequence consumes that collision.
  if (m_bMiss && m_invulnerableTimeLeft==0 && m_nextLifeComeTimeLeft==0) {
@@ -374,11 +391,7 @@ void CChara::Step()
 	m_optionY=m_curY-m_deltaY;
 	m_optionValid=true;
 	auto& seat=m_pStage->m_seats[m_seat];
-	// At 33 the eighth and last deathbomb input is due. Compare the
-	// sender's sample tick, even if their queue shrank during catch-up.
-	if (CCommonFunctionInput::XKey(m_keys) &&
-	    (m_nextLifeComeTimeLeft!=33 || seat.deathbombWait<=seat.inputAge))
-		DropBomb();
+	if (m_pStage->PlayerCount()==1) CheckBombInput();
 	if (m_nextLifeComeTimeLeft==33 && seat.deathbombWait<seat.inputAge &&
 	    m_pStage->Bombs(m_seat)>0 && !m_bBombDisabled && !m_pStage->Challenge() && !m_pStage->m_bInCharaBomb)
 	{
@@ -440,7 +453,7 @@ void CChara::Step()
 				{
 					if (!m_pStage->Challenge() && practice::ConsumeLife(lives)) --lives;
 					m_pStage->Bombs(m_seat)=m_pStage->m_nBombOnMiss;
-					if (!m_pStage->KeepBullets()) m_pStage->m_pEnemyBullet->ResetClearBulletTimeLeft(32);
+					if (!m_pStage->KeepBullets()) ClearBullets(32);
 				}
 			}
 		}

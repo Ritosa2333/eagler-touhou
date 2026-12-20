@@ -20,6 +20,7 @@ void Sound(int id);
 bool FocusPoint();
 void SetFocusPoint(bool enabled);
 void SelectLanguage(const char* language);
+bool FixedMidbossTimeline();
 int LockTimerFrames();
 struct Viewport { int width, height; };
 Viewport GameViewport();

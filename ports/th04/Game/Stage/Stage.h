@@ -367,7 +367,8 @@ public:
 	practice::PhaseTimeout GetPhaseTimeout(bool nativeUnits=false) const;
 	int DrawEnemyInfo(const practice::BossBarData& bar, bool detailed);
  void DrawPracticeInfo();
- int LockTimerFrames() const {return m_lockTimer;}
+ bool FixedMidbossTimeline() const;
+ int LockTimerFrames() const {return FixedMidbossTimeline()?0:m_lockTimer;}
  void RequestFastRetry();
  void PracticeResume() { m_bPaused=false; m_pauseOwner=PauseOwnerNone; }
 	void PracticeExit(int action) { SetQuit(action==3 ? STAGE_END_RESTART : action==1 ? STAGE_END_SAVE_EXIT : STAGE_END_PLAYER_QUIT); PracticeResume(); }

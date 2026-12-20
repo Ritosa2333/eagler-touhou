@@ -514,7 +514,7 @@ void CBossStage2::Step()
 		}
 		++m_curPhaseFrame;
 		if (GetDmgOnAndCrashChara() || practice::AllowTimeout(m_curPhaseFrame >= 700))
-			BeginDefeat(m_curPhaseFrame < 600);
+			BeginDefeat(practice::BeforeTimeout(m_curPhaseFrame < 600));
 		break;
 	case 6:
 		StepRays();

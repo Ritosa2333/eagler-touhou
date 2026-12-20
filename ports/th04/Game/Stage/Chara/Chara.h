@@ -109,6 +109,8 @@ protected:
 protected:
 	void MoveChara(unsigned short keyState);
 	void DropBomb();
+	void CheckBombInput();
+	void ClearBullets(int frames);
 	void DecreaseDreamInBomb();
 	void OnMissDropItem();
 

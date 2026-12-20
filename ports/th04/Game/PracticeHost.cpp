@@ -46,6 +46,9 @@ void SelectLanguage(const char* language) {
     game.SaveConfig();
 }
 
+bool FixedMidbossTimeline() {
+    return CurrentScene()==Scene::Stage && static_cast<CStage*>(CGame::s_pCurGame->m_pCurScheme)->FixedMidbossTimeline();
+}
 int LockTimerFrames() {
     return static_cast<CStage*>(CGame::s_pCurGame->m_pCurScheme)->LockTimerFrames();
 }

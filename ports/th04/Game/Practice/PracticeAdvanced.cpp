@@ -24,7 +24,7 @@ const char* const CountdownLabel=th5w::locale::Text(u8"\u9636\u6bb5\u5269\u4f59\
 const char* const CountdownUnitsLabel=th5w::locale::Text(u8"\u8ba1\u65f6\u5355\u4f4d");
 const char* const NativeSecondsLabel=th5w::locale::Text(u8"\u539f\u901f\u79d2\u6570");
 const char* const NativeFramesLabel=th5w::locale::Text(u8"\u539f\u901f\u5e27\u6570");
-const char* const CountdownHelp=th5w::locale::Text(u8"\u79d2\u6570\u6309\u539f\u901f 56 \u5e27\u6bcf\u79d2\u6362\u7b97\u3002\u8f6e\u6570\u6a21\u5f0f\u4e0b\uff0c\u56fa\u5b9a\u8ba1\u65f6\u7684\u9636\u6bb5\u663e\u793a\u79d2\u6570\u3002\u9501\u65f6\u51bb\u7ed3\u5269\u4f59\u91cf\u548c\u65f6\u95f4\u89e6\u53d1\u7684\u72c2\u66b4\uff0c\u8840\u91cf\u4ecd\u53ef\u89e6\u53d1\u72c2\u66b4\u3002\u4f30\u7b97\u503c\u5e26 ~\u3002");
+const char* const CountdownHelp=th5w::locale::Text(u8"\u539f\u901f\u4e3a 56 \u5e27/\u79d2\u3002\u9501\u65f6\u51bb\u7ed3\u5012\u8ba1\u65f6\u548c\u65f6\u95f4\u72c2\u66b4\uff0c\u8840\u91cf\u89e6\u53d1\u4ecd\u6709\u6548\u3002\u56db\u9762\u548c Extra \u9053\u4e2d Boss \u6309\u56fa\u5b9a\u811a\u672c\u8ba1\u65f6\uff0c\u4e0d\u53ef\u9501\u65f6\u3002~ \u8868\u793a\u4f30\u7b97\u3002");
 double ClockMs(){LARGE_INTEGER now,freq;QueryPerformanceCounter(&now);QueryPerformanceFrequency(&freq);return double(now.QuadPart)*1000.0/double(freq.QuadPart);}
 double WaitMs(){static std::mt19937 random(GetTickCount());return std::uniform_int_distribution<int>(1200,3500)(random);}
 bool Shift(){const auto& io=ImGui::GetIO();return io.KeysDown[VK_SHIFT]||io.KeysDown[VK_LSHIFT]||io.KeysDown[VK_RSHIFT];}

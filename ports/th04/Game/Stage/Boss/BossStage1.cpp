@@ -512,7 +512,7 @@ void CBossStage1::Phase4()
 	}
 	if (hitEnd || timedOut)
 	{
-		m_bSuccessDefeat = (m_curPhaseFrame <= 600);
+		m_bSuccessDefeat = practice::BeforeTimeout(m_curPhaseFrame <= 600);
 		m_deathExplodeCenterX = m_curX;
 		m_deathExplodeCenterY = m_curY;
 		AddExplodeEffect(3, m_curX, m_curY); // ET_HORIZONTAL
