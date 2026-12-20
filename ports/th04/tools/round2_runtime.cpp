@@ -29,11 +29,138 @@ extern "C" void th05_key(int,int);
 #include "Game/Stage/Boss/BossStage4.h"
 #include "Game/Stage/EnemyBullet/EnemyBullet.h"
 #include "Game/Stage/Boss/BossStage6.h"
+#include "Game/Stage/Boss/BossStageEx.h"
+#include "Game/Stage/MidBoss/MidBoss.h"
 #include "Game/Stage/StageResource.h"
 #include "portable/Graphics.hpp"
 
 namespace th5w {
 struct PracticeTests {
+ static void checkCoopBomb(CGlobalVariableAndStatistics& v) {
+    v.m_playChara=v.m_playShotType=v.m_playStage=0;
+    v.m_playDifficulty=1;
+    v.m_bPracticeMode=v.m_bReplayMode=false;
+    for (int count:{2,3}) for (int bomber=0;bomber<count;++bomber) for (bool respawn:{false,true}) {
+        CStage::localPlayers=count;
+        v.OnBeginGame();
+        v.m_randomSeed[0]=318;
+        auto s=std::make_unique<CStage>();
+        s->Initialize();
+        s->m_bLogo=false;
+        const int other=(bomber+1)%count;
+        auto* p=s->Player(other);
+        p->SetPower(64);
+        p->m_invulnerableTimeLeft=0;
+        p->m_bMiss=!respawn;
+        p->m_nextLifeComeTimeLeft=respawn?1:0;
+        for(int t=0;t<=39;++t) {
+            CStage::localInput[bomber]=t==0?16:0;
+            s->StepFrame(CStage::localInput[0]);
+            assert(s->Bombs(bomber)==2);
+            assert(s->m_pEnemyBullet->GetClearBulletTimeLeft()==191-t);
+            assert(p->m_nextLifeComeTimeLeft==0 && p->m_invulnerableTimeLeft==255-t);
+        }
+        assert(s->Lives(other)==(respawn?2:3) && p->GetPower()==64);
+        assert(s->m_nMiss==0 && s->m_playerPerformance==16);
+        v.m_replay.CloseStage();
+    }
+    CStage::localPlayers=1;
+ }
+ static void checkExtraLock(CGlobalVariableAndStatistics& v) {
+    v.m_playStage=6;
+    v.m_playDifficulty=4;
+    v.OnBeginGame();
+    auto s=std::make_unique<CStage>();
+    s->Initialize();
+    s->m_bLogo=false;
+    s->m_curFrame=4000;
+    auto* b=new CBossStageEx;
+    s->m_pBoss=b;
+    b->m_pStage=s.get();
+    b->Initialize();
+    const auto toggleLock=[](){practice::Toggle(practice::LockTimeout);};
+    for(bool gen:{false,true}) {
+        b->m_gengetsu=gen;
+        b->m_curPhase=2;
+        b->m_nModeChange=gen?17:31;
+        assert(!b->TimedRage());
+        toggleLock();
+        assert(s->GetPhaseTimeout(true).cycles==5);
+        ++b->m_nModeChange;
+        assert(!b->TimedRage());
+        toggleLock();
+        assert(b->TimedRage());
+        b->m_curPhase=gen?8:6;
+        b->m_curHP=1000;
+        b->m_curPhaseEndHP=0;
+        const auto volley=[&](){
+            memset(s->m_pEnemyBullet->m_bullets,0,sizeof(s->m_pEnemyBullet->m_bullets));
+            b->Step();
+            int n=0;
+            for(auto& shot:s->m_pEnemyBullet->m_bullets) n+=shot.flag==1;
+            return n;
+        };
+        b->m_curPhaseFrame=gen?3000:2999;
+        assert(!b->TimedRage());
+        b->m_curPhaseFrame=2999;
+        toggleLock();
+        assert(s->GetPhaseTimeout(true).frames==(gen?2001:1001));
+        b->m_curPhaseFrame=gen?3001:3000;
+        assert(volley()==(gen?22:20));
+        toggleLock();
+        assert(volley()==(gen?32:52));
+        for(bool locked:{false,true}) {
+            b->m_curPhase=gen?8:6;
+            b->m_curHP=1;
+            b->m_curImage=128;
+            b->m_curPhaseFrame=2999;
+            if(locked){toggleLock();s->GetPhaseTimeout(true);}
+            b->m_curPhaseFrame=(gen?5000:4000)+(locked?1:-1);
+            auto& shot=s->m_pCharaBullet->m_bullets[0];
+            shot.inHitSnapshot=true;shot.damage=10;shot.curX=b->m_curX;shot.curY=b->m_curY;
+            b->Step();
+            assert(b->m_curHP==-9 && b->m_bSuccessDefeat==locked);
+            const int score=s->m_curScore;
+            for(int i=0;i<32;i++) b->Step();
+            assert(bool(s->m_pEnemyBullet->m_noEnemyBullet)==locked);
+            assert((s->m_curScore>score)==locked);
+            if(locked)toggleLock();
+        }
+        s->m_pEnemyBullet->m_noEnemyBullet=false;
+        s->m_pCharaBullet->m_bullets[0]={};
+        b->m_curPhaseFrame=0;
+    }
+    v.m_replay.CloseStage();
+ }
+ static void checkFixedMidboss(CGlobalVariableAndStatistics& v) {
+    for(int stage:{3,6}) {
+        v.m_playStage=stage;
+        v.m_playDifficulty=stage==6?4:1;
+        v.OnBeginGame();
+        auto s=std::make_unique<CStage>();
+        s->Initialize();
+        s->m_bLogo=false;
+        practice::Toggle(practice::LockTimeout);
+        const int last=stage==3?7685:7993;
+        for(int f=stage==3?2800:5400;f<=last;++f) {
+            s->m_curFrame=f;
+            s->CheckMidBoss();
+            auto* m=s->m_pMidBoss;
+            assert(m);
+            if(stage==3 && f==5600) assert(m->m_curPhase==0);
+            const auto timer=s->GetPhaseTimeout(true);
+            const bool retreat=stage==3 && (f==4884 || f==7684);
+            const bool nextPhase=stage==6 && (f==5719 || f==7957);
+            if(retreat || nextPhase) assert(timer.frames==1);
+            const int done=m->Step();
+            if(retreat) assert(m->m_curPhase==255);
+            if(nextPhase) assert(m->m_curPhase==(f==5719?1:6));
+            assert(done==(f==last));
+        }
+        practice::Toggle(practice::LockTimeout);
+        v.m_replay.CloseStage();
+    }
+ }
  static void checkPracticeWarp(CGlobalVariableAndStatistics& v) {
     // Compare a normal stage start to the first playable tick after a frame warp.
     auto sample=[&](int target, bool warp) {
@@ -143,6 +270,9 @@ struct PracticeTests {
     assert(g.m_pCurScheme);
     auto &v=g.m_globalVar;
     checkPracticeWarp(v);
+    checkCoopBomb(v);
+    checkExtraLock(v);
+    checkFixedMidboss(v);
     v.m_playStage=3;
     v.m_playChara=v.m_playShotType=0;
     v.m_playDifficulty=1;

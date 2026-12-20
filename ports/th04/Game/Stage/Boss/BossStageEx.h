@@ -46,6 +46,7 @@ class CBossStageEx : public CBoss
 	int GengetsuPose();
 	void GengetsuPattern();
 	void GengetsuFinal();
+	bool TimedRage() const;
 	void TimeoutRings();
 	void DrawCel(int pat,float left,float top,bool wave,bool flash,float scale=1);
 

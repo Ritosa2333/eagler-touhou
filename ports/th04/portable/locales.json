@@ -210,6 +210,12 @@
     "鎖時"
   ],
   [
+    "不可锁时",
+    "Fixed timer",
+    "固定不可",
+    "不可鎖時"
+  ],
+  [
     "自动 Bomb",
     "Auto Bomb",
     "オートボム",
@@ -1446,10 +1452,10 @@
     "原速幀數"
   ],
   [
-    "秒数按原速 56 帧每秒换算。轮数模式下，固定计时的阶段显示秒数。锁时冻结剩余量和时间触发的狂暴，血量仍可触发狂暴。估算值带 ~。",
-    "Seconds use the original 56 fps. In rounds mode, timed phases display seconds. Timer lock freezes the countdown and timed rage triggers. HP triggers stay active. Estimates carry a ~.",
-    "秒数は原速 56 fps で換算。ラウンド表示でも時間制の段階は秒数を表示。タイマー固定で残り時間と時間による発狂を固定し、HP による発狂は有効。推定値には ~ を表示。",
-    "秒數按原速 56 幀每秒換算。輪數模式下，固定計時的階段顯示秒數。鎖時凍結剩餘量和時間觸發的狂暴，血量仍可觸發狂暴。估算值帶 ~。"
+    "原速为 56 帧/秒。锁时冻结倒计时和时间狂暴，血量触发仍有效。四面和 Extra 道中 Boss 按固定脚本计时，不可锁时。~ 表示估算。",
+    "56 frames per second. Timer lock freezes the countdown and timed rage, not HP triggers. Stage 4 and Extra midbosses use fixed timers. ~ marks estimates.",
+    "原速は56 fps。タイマー固定中もHPによる発狂は有効です。4面とExtraの中ボスは固定不可。~ は推定値です。",
+    "原速為 56 幀/秒。鎖時凍結倒數和時間狂暴，血量觸發仍有效。四面和 Extra 道中 Boss 按固定腳本計時，不可鎖時。~ 表示估算。"
   ],
   [
     "选择关卡",

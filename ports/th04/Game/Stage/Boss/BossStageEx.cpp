@@ -379,6 +379,16 @@ void CBossStageEx::MugetsuPattern()
 	}
 }
 
+bool CBossStageEx::TimedRage() const
+{
+	// F6 freezes the phase budget, not the attack animation. Both loop
+	// attacks enrage with four cycles left; the final attacks differ by one tick.
+	const auto timer=practice::Enabled(practice::LockTimeout)
+		? m_pStage->GetPhaseTimeout(true) : GetPhaseTimeout();
+	if (timer.cycles>=0) return timer.cycles<=4;
+	return m_gengetsu ? timer.frames<2000 : timer.frames<=1000;
+}
+
 void CBossStageEx::TimeoutRings()
 {
 	// ReC98 mugetsu_18655 (L18034-18046) / gengetsu_2023B (L28992-29009):
@@ -432,7 +442,7 @@ void CBossStageEx::StepMugetsu()
 			m_curMode=(++m_nModeChange)&7;
 			m_curPhaseFrame=0;
 		}
-		if (m_nModeChange>=32 && m_curMode>=0 && m_curPhaseFrame>24) TimeoutRings();
+		if (m_curMode>=0 && m_curPhaseFrame>24 && TimedRage()) TimeoutRings();
 		const bool timeout=practice::AllowTimeout(m_nModeChange>=36);
 		const bool hit=!timeout && AdvanceDamage();
 		if (hit || timeout) {
@@ -473,9 +483,9 @@ void CBossStageEx::StepMugetsu()
 			Shoot(Ring,4,-2*m_angle,48+f/256,BlueDirectional);
 			m_angle=(m_angle+(f%1024<512?3:-3))&255;
 		}
-		if (f>=3000) TimeoutRings();
+		if (TimedRage()) TimeoutRings();
 		if (AdvanceDamage() || practice::AllowTimeout(m_curPhaseFrame>=4000))
-			StartDefeat(m_curHP<=0 && m_curPhaseFrame<4000);
+			StartDefeat(m_curHP<=0 && practice::BeforeTimeout(m_curPhaseFrame<4000));
 		break;
 	default: StepDefeat(); break;
 	}
@@ -678,8 +688,8 @@ void CBossStageEx::GengetsuPattern()
 
 void CBossStageEx::GengetsuFinal()
 {
-	const int f=m_curPhaseFrame, sf=m_pStage->GetCurFrameCount();
-	if (f>3000) { // gengetsu_20195: random-origin timeout barrage
+	const int sf=m_pStage->GetCurFrameCount();
+	if (TimedRage()) { // gengetsu_20195: random-origin timeout barrage
 		m_curImage=(sf&1)?134:130;
 		if (sf&3) return;
 		const int pat=Rand(1)?0:BlueBall; // Inherits the previous cluster's patnum.
@@ -741,7 +751,7 @@ void CBossStageEx::StepGengetsu()
 				m_curPhaseFrame=0;
 			}
 		}
-		if (m_nModeChange>=18 && m_curMode>=0) TimeoutRings();
+		if (m_curMode>=0 && TimedRage()) TimeoutRings();
 		const bool timeout=practice::AllowTimeout(m_nModeChange>=22);
 		const bool hit=!timeout && AdvanceDamage();
 		if (hit || timeout) {
@@ -781,7 +791,7 @@ void CBossStageEx::StepGengetsu()
 	case 8:
 		GengetsuFinal();
 		if (AdvanceDamage() || practice::AllowTimeout(m_curPhaseFrame>=5000))
-			StartDefeat(m_curHP<=0 && m_curPhaseFrame<5000);
+			StartDefeat(m_curHP<=0 && practice::BeforeTimeout(m_curPhaseFrame<5000));
 		break;
 	default: StepDefeat(); break;
 	}
