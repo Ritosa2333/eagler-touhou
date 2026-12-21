@@ -7,7 +7,7 @@ import {SpectatorScore} from './SpectatorMatchScore';
 import {spectatorStageBounds} from '../../../src/launcher/spectator-playback.mts';
 import './spectator-playback.css';
 
-const clock = (frame: number) => `${Math.floor(frame / 3600)}:${String(Math.floor(frame / 60) % 60).padStart(2, '0')}`;
+const clock = (frame: number) => `${Math.floor(frame / 3360)}:${String(Math.floor(frame / 56) % 60).padStart(2, '0')}`;
 const presentations = new WeakMap<BrowserSession, {epoch: number | null; expanded: boolean}>();
 
 /** Cooperative reports/actions adapt to the same view used by TH09's native
@@ -91,7 +91,7 @@ export function SpectatorPlayback({session, score, minutes, names, compact = fal
       liveDisabled: state.following && !state.paused && !state.seeking && state.position >= liveEdge,
       summaryText: versus ? undefined : currentNode ? labelFor(currentNode) : t('spectator.controls'),
       durationText: minutes === undefined ? `${clock(position - min)} / ${clock(edge - min)}` : t('th09.elapsed', {minutes}),
-      statusText: t(statusKey), lagText: t('spectator.lag', {seconds: Math.ceil(Math.max(0, state.received - state.position) / 60)}),
+      statusText: t(statusKey), lagText: t('spectator.lag', {seconds: Math.ceil(Math.max(0, state.received - state.position) / 56)}),
       marks: nodes.map(node => ({id: String(node.id), frame: node.frame, kind: node.kind,
         label: labelFor(node), current: node.id === currentNode?.id})),
     });
