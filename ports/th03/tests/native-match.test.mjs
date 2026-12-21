@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createNativeMatch} from '../web/native-match.mjs';
 import {createVersusPause} from '../web/native-versus-pause.mjs';
 import {createRollbackMatch} from '../web/native-match-rollback.mjs';
+import {packTouch} from '../web/touch-input.js';
 import {createSelectionInputGate} from '../web/native-selection-input-gate.mjs';
 import {roomDisplayLanguage} from '../../../common/contracts/th03/story-languages.mjs';
 import {createConfirmedDriver,createConfirmedReplica} from '../web/native-confirmed-driver.mjs';
@@ -310,6 +311,19 @@ test('a short X during Warning survives rewind and reaches both lanes once on th
  while(tasks.length)tasks.shift()();
  assert.equal(match.rollbacks,1);
  assert.deepEqual(tape,[[0,0],[0,0],[20,24],[8,0]]);
+});
+
+test('disabled focus sends no input change while preserving packed touch movement',()=>{
+ const motion={active:true,begin:true,unlimited:true,x:-37,y:19};
+ for(const focus of [false,true]){
+  const sent=[];
+  const engine={_th03_classic_scene:()=>9,_th03_classic_surrender_allowed:()=>1,_th03_classic_paused:()=>0,
+   _th03_classic_defer_audio(){},_th03_classic_capture:()=>0};
+  const match=createRollbackMatch({seat:0,channel:{send:text=>sent.push(JSON.parse(text).input)},engine,
+   options:{focus},sample:()=>packTouch(512|64|4,motion)});
+  match.tick();
+  assert.deepEqual(sent,[packTouch(512|4|(focus?64:0),motion)]);
+ }
 });
 
 test('battle stalls do not queue a long history of stale local controls',()=>{

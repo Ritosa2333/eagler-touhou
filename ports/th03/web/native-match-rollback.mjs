@@ -196,7 +196,9 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
     // Active controls stay at the frontier. During the round transition,
     // keep the exact-input pipeline full without fast-forwarding the display.
     const ready=frontierOnly ? sync.nextLocal===frontier&&frontier-sync.confirmed<sync.maxPrediction : sync.nextLocal-sync.confirmed<NATIVE_INPUT_AHEAD;
-    const input=ready ? sample()+(options.rapid===false?1024:0) : undefined;
+    let input=ready ? sample()+(options.rapid===false?1024:0) : undefined;
+    // Disabled focus must not trigger a rewind. Subtract to preserve touch bits above bit 31.
+    if(ready&&options.focus===false)input-=input&64;
     // Send the X edge before any expensive resimulation. Held X and ordinary
     // inputs share the usual packet with the charge sample.
     const urgent=ready && !bombHeld && !!(input&16) && inBattleScene();
