@@ -63,11 +63,11 @@ function soloInfo(m,path,bytes){
     for(let id=0;id<7;id++)if(bytes[53+id]){
         const frames=view.getUint32(offset,true);
         offset+=4+frames*2;
-        if(mask&(1<<id))stages.push({id,label:label(id),frames,score:view.getUint32(284+id*4,true)});
+        if(mask&(1<<id))stages.push({id,label:label(id),frames,score:view.getUint32(284+id*4,true)*10});
     }
     const name=new TextDecoder('shift_jis').decode(bytes.subarray(24,32)).split('\0')[0].trim();
     return {name,timestamp:view.getUint32(32,true),difficulty:view.getUint32(44,true),
-        character:view.getUint32(48,true),stages};
+        character:view.getUint32(48,true),shot:m.ccall("th04_replay_shot","number",["string"],["/savesth04/"+path]),stages};
 }
 
 export function viewer({m,store,mp,audio,emit,fail}){

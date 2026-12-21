@@ -293,9 +293,15 @@ EMSCRIPTEN_KEEPALIVE int th05_save(){if(!game)return 0;if(game->m_globalVar.m_bD
 extern "C" {
 EMSCRIPTEN_KEEPALIVE double th05_player_x(){if(game&&game->m_curSchemeID==4){auto* p=static_cast<th5w::CStage*>(game->m_pCurScheme)->BrowserPlayer();if(p)return 32+p->GetCurX()/16;}return 224;}
 EMSCRIPTEN_KEEPALIVE double th05_player_y(){if(game&&game->m_curSchemeID==4){auto* p=static_cast<th5w::CStage*>(game->m_pCurScheme)->BrowserPlayer();if(p)return 56+p->GetCurY()/16;}return 376;}
-EMSCRIPTEN_KEEPALIVE int th05_replay_open(const char* path,int stage){if(!game||stage<0||stage>6)return 0;return Guard([&]{using namespace th5w;CReplay candidate;if(!candidate.LoadFile(path)||!candidate.m_stageFlag[stage]||candidate.m_keyState[stage].empty())throw std::runtime_error("Invalid TH04 Replay");delete game->m_pCurScheme;game->m_pCurScheme=nullptr;auto& g=CGame::GVar();g.m_replay.CloseStage();g.m_replay=std::move(candidate);g.m_bReplayMode=true;g.m_playStage=stage;g.OnBeginGame();auto* next=new CStage;game->m_pCurScheme=next;game->m_curSchemeID=4;next->Initialize();});}
+EMSCRIPTEN_KEEPALIVE int th05_replay_open(const char* path,int stage){if(!game||stage<0||stage>6)return 0;return Guard([&]{using namespace th5w;original::StopDemo();CReplay candidate;if(!candidate.LoadFile(path)||!candidate.m_stageFlag[stage]||candidate.m_keyState[stage].empty())throw std::runtime_error("Invalid TH04 Replay");delete game->m_pCurScheme;game->m_pCurScheme=nullptr;auto& g=CGame::GVar();g.m_replay.CloseStage();g.m_replay=std::move(candidate);g.m_bReplayMode=true;g.m_playStage=stage;g.OnBeginGame();auto* next=new CStage;game->m_pCurScheme=next;game->m_curSchemeID=4;next->Initialize();});}
 EMSCRIPTEN_KEEPALIVE int th05_replay_frame(){return game?game->m_globalVar.m_replay.ReadFrame():0;}
 EMSCRIPTEN_KEEPALIVE int th05_replay_stage(){return game?game->m_globalVar.m_replay.ReadStage():-1;}
+EMSCRIPTEN_KEEPALIVE int th04_replay_shot(const char* path){
+ if(!game)return -1;
+ th5w::CReplay replay;
+ if(!replay.LoadFile(path))return -1;
+ return replay.m_playShotType&1;
+}
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE void th05_practice_configure(int enabled){th5w::practice::Configure(enabled!=0);if(game&&enabled)Guard([]{th5w::practice::Initialize(nullptr);});}
@@ -318,6 +324,8 @@ extern "C" EMSCRIPTEN_KEEPALIVE int th05_replay_save(const char* path){
   th5w::web::ReportError("Cannot save replay: this run is not eligible for recording");
   return 0;
  }
+ if(game->m_curSchemeID==4)
+  static_cast<th5w::CStage*>(game->m_pCurScheme)->UploadReplaySnapshot();
  auto snapshot=g.m_replay;
  snapshot.CloseStage(false);
  if(!snapshot.HasRecordedStage()){
@@ -512,12 +520,19 @@ extern "C" void th04_debug_status(char* out,int cap){
 #ifdef __EMSCRIPTEN__
 // Inspect with the native parser before replacing the active scene.
 extern "C" EMSCRIPTEN_KEEPALIVE int th04_replay_mask(const char* path) {
- if (!game) return 0;
+ std::unique_ptr<th5w::CGame> probe;
+	th5w::CGame* previous=th5w::CGame::s_pCurGame;
+ if (!game) {
+  probe=std::make_unique<th5w::CGame>();
+  th5w::CGame::s_pCurGame=probe.get();
+  probe->m_globalVar.m_gameVersion=1;
+ }
  th5w::CReplay replay;
- if (!replay.LoadFile(path)) return 0;
+ if (!replay.LoadFile(path, !probe)) { if(probe)th5w::CGame::s_pCurGame=previous; return 0; }
  int mask=0;
  for (int i=0;i<7;++i)
   if (replay.m_stageFlag[i] && !replay.m_keyState[i].empty()) mask |= 1<<i;
+ if(probe)th5w::CGame::s_pCurGame=previous;
  return mask;
 }
 #endif

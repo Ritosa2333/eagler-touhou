@@ -53,7 +53,7 @@ export function createLocalSpectator({game,options,createReplica,validateHeader,
       if(!catching)budget=Math.max(0,budget-count);
       if(owner===replica&&target!==null&&owner.frame>=target){target=null;paused=!following;}
       if(orderedLive&&count&&following&&!catching&&(delayed||available-owner.frame<=normalDelay+30))liveEstablished=true;
-      if(count&&owner===replica&&(!catching||performance.now()-lastPresent>=150)){await owner.present();lastPresent=performance.now();}
+      if(count&&owner===replica&&((target!==null&&owner.frame>=target)||!catching||performance.now()-lastPresent>=150)){await owner.present();lastPresent=performance.now();}
       // Include simulation, worker messaging and presentation in the tick budget.
       // Sleeping another fixed 8 ms after that work caps even fast viewers well
       // below the game's rate; retain one presentation per simulated frame.

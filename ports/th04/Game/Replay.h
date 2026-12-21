@@ -120,7 +120,7 @@ public:
 	bool GetNextData(unsigned short *pOut);
 	bool PutNextdata(unsigned short data);
 public:
-	bool LoadFile(const char *fileName);
+	bool LoadFile(const char *fileName, bool verifyRuntime=true);
 	bool SaveFile(const char *fileName);
 
 public:

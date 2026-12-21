@@ -114,8 +114,9 @@ CSummary::Snapshot CSummary::BuildSnapshot() const
 	snapshot.components[2]=uint32_t(m_pStage->GetDreamScore());
 	snapshot.components[3]=uint16_t(m_pStage->m_curNGraze*5);
 	// MAIN:25118-25137 subtracts one life in AX, then zero-extends the word.
+	const int remainingLives=std::max(0,m_pStage->m_nCurLife-1);
 	snapshot.components[4]=snapshot.allClear?uint16_t(
-		(m_pStage->m_nCurLife-1)*(snapshot.extra?3000:1000)):0;
+		remainingLives*(snapshot.extra?3000:1000)):0;
 	snapshot.pointCount=uint8_t(m_pStage->m_curNPointItem);
 	uint32_t sum=0;
 	for (int i=0;i<5;++i) sum+=snapshot.components[i];

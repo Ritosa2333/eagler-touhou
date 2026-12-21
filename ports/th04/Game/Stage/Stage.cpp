@@ -1412,6 +1412,18 @@ unsigned CStage::CoopHash() const
 		add(p->m_bMiss); add(p->m_invulnerableTimeLeft); add(p->m_nextLifeComeTimeLeft);
 		add(seat.deathbombWait);
 		add(seat.rescue.presses); add(seat.misses); add(seat.damage);
+		const auto hashShot=[&](const CHARA_BULLET& b) {
+			add(b.flag); add(b.age); point(b.curX,b.curY); point(b.lastX,b.lastY);
+			point(b.velX,b.velY); add(b.imgIdx); add(b.bulletType); add(b.damage);
+			add(unsigned(b.moveAngle*256)); add(b.inHitSnapshot); add(b.laserSide);
+		};
+		for (const auto& b:seat.shots->m_bullets) hashShot(b);
+		for (const auto& b:seat.shots->m_tail) hashShot(b);
+		add(seat.shots->m_tailUsed); add(seat.shots->m_nextSlot);
+		add(seat.shots->m_allocated); add(seat.shots->m_burstIndex);
+		add(seat.shots->m_backgroundWrites); add(seat.shots->m_laserTime);
+		point(seat.shots->m_laserX,seat.shots->m_laserY); add(seat.shots->m_laserStyle);
+		add(p==m_bomber); add(p->m_bombTimer);
 	}
 	for (const auto& e:m_pEnemy->m_enemy) {
 		add(e.flag);
@@ -1585,6 +1597,7 @@ void CStage::StepPlayers()
 {
 	for (int i=0; i<m_playerCount; ++i) {
 		auto* p=Player(i);
+		m_seats[i].deathbombRequest=false;
 		m_seats[i].previousKeys=p->m_keys;
 		p->m_keys=i ? localInput[i] : m_curGameKeyState;
 		p->m_bBombDisabled=m_pChara->m_bBombDisabled;
@@ -1593,24 +1606,47 @@ void CStage::StepPlayers()
 		if (m_playerCount>1 && Alive(i) && p->m_invulnerableTimeLeft>0) --p->m_invulnerableTimeLeft;
 	}
 	if (m_playerCount>1) {
-		// Collect before starting the shared effect, which blocks further requests.
+		// Existing deathbomb windows are resolved before the player update. A
+		// newly latched miss is resolved inside CChara::Step, then committed in
+		// the second pass below.
 		CChara* normal=nullptr;
-		CChara* deathbombs[3];
+		CChara* deathbombs[3]{};
 		int count=0;
 		for (int i=0; i<m_playerCount; ++i) {
 			auto* p=Player(i);
 			if (!Alive(i) || !p->RequestsBomb()) continue;
-			if (p->m_nextLifeComeTimeLeft) deathbombs[count++]=p;
+			if (p->m_bMiss || p->m_nextLifeComeTimeLeft) {
+				m_seats[i].deathbombRequest=true;
+				deathbombs[count++]=p;
+			}
 			else if (!normal) normal=p;
 		}
-		// Each deathbomb pays for its own save. Only one Bomb runs on the field.
-		for (int i=1; i<count; ++i) deathbombs[i]->SpendBomb();
-		auto* bomber=count ? deathbombs[0] : normal;
-		if (bomber) bomber->DropBomb();
+		if (count) {
+			if (m_bInCharaBomb) {
+				for (int i=0;i<count;++i) deathbombs[i]->SpendBomb();
+			} else {
+				for (int i=1;i<count;++i) deathbombs[i]->SpendBomb();
+				deathbombs[0]->DropBomb();
+			}
+		} else if (normal) normal->DropBomb();
 	}
 	for (int i=0; i<m_playerCount; ++i) {
 		if (Alive(i)) Player(i)->Step();
 		m_seats[i].shots->Step();
+	}
+	if (m_playerCount>1) {
+		CChara* deathbombs[3]{};
+		int count=0;
+		for (int i=0; i<m_playerCount; ++i)
+			if (m_seats[i].deathbombRequest) deathbombs[count++]=Player(i);
+		if (count) {
+			if (m_bInCharaBomb) {
+				for (int i=0;i<count;++i) deathbombs[i]->SpendBomb();
+			} else {
+				for (int i=1;i<count;++i) deathbombs[i]->SpendBomb();
+				deathbombs[0]->DropBomb();
+			}
+		}
 	}
 	if (m_playerCount>1 && !Challenge() && !m_bContinueScr) StepRescue();
 }
@@ -1672,7 +1708,12 @@ int CStage::FinishFrame()
 	// ReC98 th04_main.asm:403-432: defer snd_se_update until PostPresent (after Draw + swap).
 	m_sePendingPostPresent=true;
 	// TH04 main:434-476 tests the incremented frame before score extends.
-	const int perfInterval=(m_nCurLife>=10)?1000:(6000-m_nCurLife*500);
+	int performanceLives=m_nCurLife;
+	if (m_playerCount>1) {
+		performanceLives=0;
+		for (int i=0;i<m_playerCount;++i) if (Alive(i)) performanceLives+=Lives(i);
+	}
+	const int perfInterval=(performanceLives>=10)?1000:(6000-performanceLives*500);
 	if (((m_curFrame+1)&0xffff)%perfInterval==0) ChangePlayerPerformance(1);
 	// ReC98 th04_main.asm:432-476: score_update_and_render runs at the end of each frame body.
 	StepScore();
@@ -2513,6 +2554,7 @@ int CStage::HitBossPart(float x, float y, float halfWidth, float halfHeight)
 {
 	int total=0;
 	for (int i=0; i<m_playerCount; ++i) {
+		if (!Alive(i)) continue;
 		auto& seat=m_seats[i];
 		const int damage=seat.shots->HittestAndClear(x,y,halfWidth,halfHeight,CCharaBullet::Target::BossPart);
 		seat.damage+=damage;
@@ -2528,6 +2570,7 @@ int CStage::GetDamageFromChara(float ctrX,float ctrY,float halfWidth,float halfH
  }
 	int totalDmg=0;
 	for (int i=0; i<m_playerCount; ++i) {
+		if (!Alive(i)) continue;
 		auto& seat=m_seats[i];
 		const int damage=seat.shots->GetDamage(ctrX,ctrY,halfWidth,halfHeight,isBoss);
 		seat.damage+=damage;

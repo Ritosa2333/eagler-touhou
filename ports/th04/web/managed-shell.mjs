@@ -38,7 +38,10 @@ function touchScene(){
 }
 const practiceKeys={
     Tab:9,PageUp:33,PageDown:34,ShiftLeft:160,ShiftRight:161,
-    KeyA:65,KeyD:68,KeyF:70,KeyS:83,KeyU:85,
+    Space:32,ControlLeft:17,ControlRight:17,
+    KeyA:65,KeyD:68,KeyF:70,KeyS:83,KeyU:85,KeyJ:74,KeyK:75,
+    KeyR:82,KeyQ:81,KeyX:88,KeyZ:90,
+    Numpad1:97,Numpad3:99,Numpad7:103,Numpad9:105,
     F1:112,F2:113,F3:114,F4:115,F5:116,F6:117,F7:118,F12:123
 };
 const input=managedInput({game,epoch,active:()=>active,options:()=>options,scene:touchScene,

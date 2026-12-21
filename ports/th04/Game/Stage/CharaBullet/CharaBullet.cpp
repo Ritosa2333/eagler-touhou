@@ -388,7 +388,7 @@ int CCharaBullet::HittestAndClear(float x,float y,float halfW,float halfH,Target
 		}
 		ConvertToHitRecord(i);
 	}
-	if (m_pStage->m_bInCharaBomb) {
+	if (m_pStage->m_bInCharaBomb && m_owner==m_pStage->m_bomber) {
 		if (!(frame&3)) damage+=5;
 		if (target==Target::Boss) damage>>=2;
 	}

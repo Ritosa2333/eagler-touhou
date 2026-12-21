@@ -244,7 +244,7 @@ bool CReplay::SaveFile(const char *fileName)
 #undef FAIL_CLOSE_RETURN
 }
 
-bool CReplay::LoadFile(const char *fileName)
+bool CReplay::LoadFile(const char *fileName, bool verifyRuntime)
 {
  for(int stage=0;stage<7;stage++){m_keyState[stage].clear();m_touchMotion[stage].clear();m_stageCarry[stage]=StageCarryState();}
  m_playShotType=0;
@@ -264,10 +264,14 @@ bool CReplay::LoadFile(const char *fileName)
 	FAIL_CLOSE_RETURN((*(int*)buf)!=(*(int*)sig))
 	FAIL_CLOSE_RETURN(fread(buf,1,4,fp)!=4)
 	const int replayVersion=*(int*)buf;
-	FAIL_CLOSE_RETURN(replayVersion!=CGame::GVar().m_gameVersion&&replayVersion!=CGame::GVar().m_gameVersion+1)
+	if (verifyRuntime)
+		FAIL_CLOSE_RETURN(replayVersion!=CGame::GVar().m_gameVersion&&replayVersion!=CGame::GVar().m_gameVersion+1)
+	else
+		FAIL_CLOSE_RETURN(replayVersion<1 || replayVersion>2)
 	FAIL_CLOSE_RETURN(fread(buf,1,16,fp)!=16)
-	for (int i=0;i<16;i++)
-		FAIL_CLOSE_RETURN(buf[i]!=CGame::GVar().m_modMD5[i])
+	if (verifyRuntime)
+		for (int i=0;i<16;i++)
+			FAIL_CLOSE_RETURN(buf[i]!=CGame::GVar().m_modMD5[i])
 
 	FAIL_CLOSE_RETURN(fread(&m_playerName,1,8,fp)!=8)
 	FAIL_CLOSE_RETURN(fread(&m_saveTime,4,1,fp)!=1)
