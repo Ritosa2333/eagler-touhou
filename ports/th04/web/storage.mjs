@@ -4,7 +4,7 @@ export const SAVE_ROOT = '/savesth04';
 export function userPath(value) {
     if (typeof value !== 'string' || value.length > 240) throw Error('Invalid user path');
     const path = value.startsWith(SAVE_ROOT + '/') ? value.slice(SAVE_ROOT.length + 1) : value;
-    if (!/^(?:APS\.csv|th04_game\.cfg|th04_score\.dat|thprac-th04\.ini|practice-progress\.dat|replay\/(?:[A-Za-z0-9_-]+\/)?[A-Za-z0-9_.-]+\.rpy)$/.test(path))
+    if (!/^(?:APS\.csv|th04_game\.cfg|th04_score\.dat|thprac-th04\.ini|practice-progress\.dat|replay\/(?:[^/\\:]+\/)?[^/\\:]+\.rpy)$/i.test(path) || path.includes('..'))
         throw Error('Invalid TH04 user path');
     return path;
 }

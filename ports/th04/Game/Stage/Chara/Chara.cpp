@@ -325,7 +325,11 @@ bool CChara::RequestsBomb() const
 	// At 33 the eighth and last deathbomb input is due. Compare the
 	// sender's sample tick, even if their queue shrank during catch-up.
 	const auto& seat=m_pStage->m_seats[m_seat];
-	return CCommonFunctionInput::XKey(m_keys) && CanBomb() &&
+	if (!CCommonFunctionInput::XKey(m_keys) || m_pStage->Challenge() || m_pStage->m_bInCharaBomb || m_bBombDisabled ||
+		m_pStage->Bombs(m_seat)<=0 && !practice::Enabled(practice::InfiniteBombs)) return false;
+	if (m_nextLifeComeTimeLeft==0)
+		return !m_pStage->m_bInCharaBomb;
+	return m_nextLifeComeTimeLeft>32 &&
 		(m_nextLifeComeTimeLeft!=33 || seat.deathbombWait<=seat.inputAge);
 }
 
@@ -363,13 +367,20 @@ void CChara::Step()
 			m_deltaY=0;
 		}
 	}
-	if (m_cannotControlTimeLeft!=0)
+	// Multiplayer keeps the deathbomb request until every seat has finished
+	// collision resolution.  A pending deathbomb also consumes this frame
+	// before movement and shooting, as in ReC98 player_update.
+	if (m_pStage->PlayerCount()>1 && RequestsBomb() && m_nextLifeComeTimeLeft!=0) {
+		auto& pending=m_pStage->m_seats[m_seat];
+		pending.deathbombRequest=true;
+	}
+	if (!m_pStage->m_seats[m_seat].deathbombRequest && m_cannotControlTimeLeft!=0)
 	{
 		m_lastX=m_curX;m_lastY=m_curY;
 		m_curX+=m_deltaX;m_curY+=m_deltaY;
 		m_cannotControlTimeLeft--;
 	}
-	else
+	else if (!m_pStage->m_seats[m_seat].deathbombRequest)
 	{
 		MoveChara(m_keys);
 		if (!m_optionValid) {

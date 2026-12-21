@@ -163,6 +163,7 @@ protected:
 		int bombs=0, overflow=0;
 		int misses=0;
 		int inputAge=0, deathbombWait=0;
+		bool deathbombRequest=false;
 		bool halfPower=false;
 		unsigned short previousKeys=0;
 		struct Rescue { int presses=0, age=0, target=-1; } rescue;
@@ -377,6 +378,7 @@ public:
 	void DebugStatus(char* out, int cap) const;
  void ApplyTraceStart();
  void DumpTrace(bool initial=false) const;
+	void UploadReplaySnapshot() { UploadVarToGlobal(); }
  CChara* BrowserPlayer() const {return m_pChara;}
  bool MotionAllowed() const;
  bool BrowserMenu() const {return m_bPaused||m_bContinueScr;}

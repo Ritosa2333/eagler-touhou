@@ -42,6 +42,7 @@ export function createLocalReplay({inspect,open,step,state,relocate,canRelocate=
       // Adapters may defer only the window swap, while keeping every native
       // Calc/Draw and capture operation. Publish the latest complete frame.
       if(count&&!shown)present();
+      if(count&&target!==null&&current.frame>=target)present();
       if(!unlimited)credit=Math.max(0,credit-count);
       if(target!==null&&!current.preparing&&(current.frame>=target||current.ended)){target=null;last=null;credit=0;report();}
       syncAudio();
