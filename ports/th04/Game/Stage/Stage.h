@@ -164,6 +164,7 @@ protected:
 		int misses=0;
 		int inputAge=0, deathbombWait=0;
 		bool deathbombRequest=false;
+		bool deathbombCommitted=false;
 		bool halfPower=false;
 		unsigned short previousKeys=0;
 		struct Rescue { int presses=0, age=0, target=-1; } rescue;
