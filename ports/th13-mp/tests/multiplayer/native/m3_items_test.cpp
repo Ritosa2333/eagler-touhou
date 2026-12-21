@@ -614,6 +614,52 @@ TEST(personal_power_routing) {
     }
 }
 
+// docs/RULES.md R-I7, R-T4
+TEST(spirit_tracks_second_seat_through_trance_exit) {
+    Fixture dual;
+    CHECK(dual.init());
+    if (current_failed()) return;
+    dual.enable(2, {0, 0, 0});
+    if (current_failed()) return;
+
+    auto& battle = dual.battle;
+    GameInput left;
+    for (int frame = 0; frame < 36; ++frame) {
+        left.update(0x40);
+        CHECK(battle.step(left));
+    }
+    dual.progress.ending_points = kTranceMax;
+    battle.seat_inputs[1].update(0x800);
+    CHECK(battle.step(dual.idle));
+    CHECK(trance_active(dual.progress));
+    battle.seat_inputs[1].update(0);
+    for (int frame = 0; frame < kTranceMax - 2; ++frame)
+        CHECK(battle.step(dual.idle));
+    CHECK_EQ(dual.progress.ending_points, 2);
+
+    auto& items = battle.item_manager;
+    items.spawn_value_item(1, 100.0f, 400.0f, 0.0f, 0.5f);
+    const Spirit* spirit = nullptr;
+    for (const auto& candidate : items.spirits()) if (candidate.alive) spirit = &candidate;
+    CHECK(spirit != nullptr);
+    if (!spirit) return;
+    CHECK(battle.step(dual.idle));
+    CHECK(trance_active(dual.progress));
+    CHECK_EQ(spirit->tracking_seat, 1);
+
+    constexpr int exit_step = 1, pickup_step = 26;
+    CHECK(battle.step(dual.idle));
+    CHECK(!trance_active(dual.progress));
+    CHECK_EQ(spirit->tracking_seat, 1);
+    CHECK_EQ(dual.progress.ending_points, 0);
+    for (int step = exit_step + 1; step < pickup_step; ++step) {
+        CHECK(battle.step(dual.idle));
+        CHECK_EQ(dual.progress.ending_points, 0);
+    }
+    CHECK(battle.step(dual.idle));
+    CHECK_EQ(dual.progress.ending_points, 2);
+}
+
 TEST(resource_all_types_caps) {
     Fixture f; CHECK(f.init()); f.enable(3, {0, 1, 3});
     auto& manager=f.battle.item_manager;

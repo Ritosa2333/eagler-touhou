@@ -12,13 +12,13 @@ flags="-O2 -Wall -Wextra"
 out_dir="$port_dir/tests/items/build"
 mkdir -p "$out_dir"
 
-sources=(eagler-touhou/ports/th13/web/cpp/game/*.cpp)
+sources=("$port_dir"/web/cpp/game/*.cpp "$port_dir/web/cpp/multiplayer/StageEntry.cpp")
 
 status=0
 for suite in "$script_dir"/items_*_test.cpp; do
   name="$(basename "$suite" .cpp)"
   g++ -std=c++17 $flags -fno-exceptions -fno-rtti -ffp-contract=off \
-    -Ieagler-touhou/ports/th13/web/cpp \
+    -DTH13_MULTIPLAYER=1 -I"$port_dir/web/cpp" -I"$port_dir/../../common/include" \
     "${sources[@]}" "$suite" \
     -o "$out_dir/$name" || status=1
 done
