@@ -403,4 +403,45 @@ const samePixels = (a, b, message) => assert.equal(Buffer.compare(a, b), 0, mess
     samePixels(pixels(live, 256), pixels(exact, 256), 'late dodge and confirmed death match direct play');
   }
   console.log('TH03 lethal prediction: preserved pre-hit pixels; late dodge and real death match direct play');
+
+  // Seed 512, Lunatic: same P1 bullet Warning with 2 vs 27 active
+  // enemy/fireball explosions. Both routes use only normal player inputs.
+  const battle = await create();
+  assert.equal(battle._th03_classic_room_rank(3), 1);
+  initialize(battle, 512);
+  for (let i = 0; i < 750 && !battle._th03_classic_surrender_allowed(); ++i) {
+    const confirm = i % 60 < 5 ? 32 : 0;
+    step(battle, confirm, confirm);
+  }
+  assert.equal(battle._th03_classic_capture(15), 1);
+  for (const [period, cut] of [[96, 2189], [24, 2133]]) {
+    assert.equal(battle._th03_classic_restore(15), 1);
+    function advance(f) {
+      const rapid = f % 4 === 0;
+      const left = f % period < period / 2 ? 4 : 8;
+      const right = (f + (period === 96 ? 31 : 0)) % period < period / 2 ? 8 : 4;
+      const hold = period === 24 && f % 360 < 125;
+      const holdP2 = period === 96 && f % 290 < 165;
+      step(battle, left | (rapid || hold ? 32 : 0), right | (rapid || hold || holdP2 ? 32 : 0));
+    }
+    for (let f = 0; f <= cut + 27; ++f) {
+      const offset = f - cut;
+      if (offset === -6 || offset === 22) assert.equal(battle._th03_classic_capture(0), 1);
+      advance(f);
+      if (offset < -6) continue;
+      assert.equal(battle._th03_semantic_interstitial(), +(offset >= 0 && offset < 27));
+      if (offset !== -1 && offset !== 27) continue;
+      const state = battle._th03_semantic_state_hash(), samples = battle._th03_semantic_replay_samples();
+      const image = pixels(battle, 128);
+      assert.equal(battle._th03_classic_restore(0), 1);
+      battle._th03_classic_speculative(1, 1);
+      for (let tick = f - 5; tick <= f; ++tick) advance(tick);
+      battle._th03_classic_speculative(0, 0);
+      assert.equal(battle._th03_semantic_state_hash(), state);
+      assert.equal(battle._th03_semantic_replay_samples(), samples);
+      samePixels(pixels(battle, 128), image, 'six-tick Warning correction at ' + f);
+      battle._th03_classic_release_visual(0);
+    }
+  }
+  console.log('TH03 light and dense chains: Warning entry and exit survive six-tick rewinds');
 })().catch(error => { console.error(error); process.exitCode = 1; });
