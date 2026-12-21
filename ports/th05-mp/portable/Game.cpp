@@ -64,6 +64,7 @@ EMSCRIPTEN_KEEPALIVE int th05_tick(int render){
  if(render){web::graphics::BeginFrame();practice::BeginFrame();}
  original::BeginTimingFrame();
  lastStep=practice::AdvancedOpen()?0:game->m_pCurScheme->Step();
+ web::ClearTouchMotion();
  if(render){game->m_pCurScheme->Draw();practice::DrawStatus();practice::EndFrame();++renderVersion;}
  original::RenderTiming(measure && emscripten_get_now()-start>=original::FrameDelay()*1000./56.423);
  ++ticks;++logicVersion;

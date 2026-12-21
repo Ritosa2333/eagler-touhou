@@ -871,7 +871,14 @@ struct PracticeTests {
   Key(game,VK_F7);p.m_bMiss=true;p.Step();Check(s->m_bInCharaBomb&&s->m_nCurBomb==1&&p.m_nextLifeComeTimeLeft==0&&s->m_nMiss==0,"F7 collision uses native Bomb before death");ResetTools();s->m_bInCharaBomb=false;
   p.m_invulnerableTimeLeft=0;p.m_nextLifeComeTimeLeft=33;p.m_cannotControlTimeLeft=1;p.m_bMiss=false;p.SetPower(100);s->m_nCurLife=1;
   Key(game,VK_F2);Key(game,VK_F5);p.Step();Check(p.m_power==100,"F5 preserves Miss firepower");
-  p.m_nextLifeComeTimeLeft=1;p.Step();Check(s->m_nCurLife==1&&!s->m_bContinueScr,"F2 last life revives without game over");ResetTools();
+  Key(game,VK_F2);
+  const bool reduced=CGame::GVar().m_reduceFlashes;
+  for(bool reduce:{false,true}){
+   CGame::GVar().m_reduceFlashes=reduce;p.m_nextLifeComeTimeLeft=4;
+   for(int i=0;i<3;++i){p.Step();Check(s->m_curScrFade==100,"last life does not flash during its final respawn frames");}
+  }
+  CGame::GVar().m_reduceFlashes=reduced;
+  Key(game,VK_F2);p.m_nextLifeComeTimeLeft=1;p.Step();Check(s->m_nCurLife==1&&!s->m_bContinueScr,"F2 last life revives without game over");ResetTools();
   s->SetDream(64);Key(game,VK_F3);Check(practice::Enabled(practice::LockDream),"F3 toggles Dream lock");
   s->SetDream(1);Check(s->GetDream()==64,"Dream lock prevents Miss and Bomb dream loss");
   s->SetDream(128);Check(s->GetDream()==64,"Dream lock also preserves current value against item gains");

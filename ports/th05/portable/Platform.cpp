@@ -55,8 +55,9 @@ void SetKey(int key,bool down){if(key<0||key>=256)return;bool repeated=down&&phy
  if(ImGui::GetCurrentContext())ImGui::GetIO().KeysDown[key]=down;
  practice::WindowMessage(nullptr,down?WM_KEYDOWN:WM_KEYUP,key,repeated?(1L<<30):0);
 }
-void TouchMotion(float& x,float& y,float speed){x=float(touchX);y=float(touchY);touchX=touchY=0;const float length=sqrtf(x*x+y*y);if(!touchUnlimited&&length>speed){x*=speed/length;y*=speed/length;}}
-void ClearKeys(){touchX=touchY=0;memset(physical,0,sizeof(physical));practice::WindowMessage(nullptr,WM_KILLFOCUS,0,0);}
+void ClearTouchMotion(){touchX=touchY=0;}
+void TouchMotion(float& x,float& y,float speed){x=float(touchX);y=float(touchY);ClearTouchMotion();const float length=sqrtf(x*x+y*y);if(!touchUnlimited&&length>speed){x*=speed/length;y*=speed/length;}}
+void ClearKeys(){ClearTouchMotion();memset(physical,0,sizeof(physical));practice::WindowMessage(nullptr,WM_KILLFOCUS,0,0);}
 namespace {
 void ReadKeys(BYTE* keys){memset(keys,0,256);if(replayViewer)return;for(int i=0;i<256;i++)keys[i]=physical[i]?128:0;
 #ifdef __EMSCRIPTEN__

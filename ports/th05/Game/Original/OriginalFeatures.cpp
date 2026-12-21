@@ -67,6 +67,9 @@ bool ContactEnabled(){return UsesCombatRevision(OriginalContact);}
 bool SequenceEnabled(){
  return UsesCombatRevision(OriginalSequence);
 }
+bool TargetingEnabled(){
+ return UsesCombatRevision(OriginalTargeting);
+}
 bool SplitAndDropsEnabled(){
  return UsesCombatRevision(OriginalSplitAndDrops);
 }

@@ -61,6 +61,7 @@ EMSCRIPTEN_KEEPALIVE int th05_tick(int render){
  if(render){web::graphics::BeginFrame();practice::BeginFrame();}
  original::BeginTimingFrame();
  lastStep=practice::AdvancedOpen()?0:game->m_pCurScheme->Step();
+ web::ClearTouchMotion();
  const auto* stage=game->m_curSchemeID==4?static_cast<CStage*>(game->m_pCurScheme):nullptr;
  // Never interpolate across a skipped draw, scene change or frozen menu.
  web::graphics::BeginMotion(render && stage && !lastStep && game->m_globalVar.m_smoothMotion &&

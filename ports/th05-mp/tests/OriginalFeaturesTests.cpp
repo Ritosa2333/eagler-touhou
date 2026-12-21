@@ -234,6 +234,7 @@ struct PracticeTests {
  static void NativeBeam(CGame& game){using namespace original;StopDemo(true);Check(StartDemo()&&StartDemo()&&Demo().number==2,"beam fixture selects Marisa Demo");
   CStage* stage=new CStage;stage->Initialize();auto* player=stage->m_pChara;
   stage->m_curFrame=1;player->m_bombTimer=16;player->m_curX=2000;player->m_curY=3000;
+  Check(player->GetBombDamage(2000,99,128,100,false)==0&&player->GetBombDamage(2000,100,128,100,false)==22,"native Marisa beam excludes targets whose top is above the stage");
   Check(player->GetBombDamage(2000,3100,128,100,false)==22,"native Marisa beam includes target top edge above its center");
   Check(player->GetBombDamage(2000,3101,128,100,false)==0,"native Marisa beam excludes target one subpixel below player");
   Check(player->GetBombDamage(2128,3100,128,100,true)==22&&player->GetBombDamage(2129,3100,128,100,true)==0,"native Marisa beam includes horizontal hitbox edge");

@@ -386,7 +386,7 @@ int CBossStage4::MaiShootType1()
 				deltaAngle-=256;
 			if (deltaAngle!=0)
 			{
-				if (deltaAngle>=128)
+				if (deltaAngle>128 || (deltaAngle==128&&!original::TargetingEnabled()))
 					m_pStage->m_pLaser->LaserAngle(0)+=1;
 				else
 					m_pStage->m_pLaser->LaserAngle(0)-=1;
@@ -833,7 +833,7 @@ void CBossStage4::Step()
 	m_pStage->m_bHomingEnemyExist=true;
 	m_pStage->m_homingEnemyX=m_curX;
 	m_pStage->m_homingEnemyY=m_curY;
-	if (m_2curY>m_curY)
+	if (m_2curY>m_curY || (m_2curY==m_curY&&original::TargetingEnabled()))
 	{
 		m_pStage->m_homingEnemyX=m_2curX;
 		m_pStage->m_homingEnemyY=m_2curY;

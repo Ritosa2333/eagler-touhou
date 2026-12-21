@@ -73,6 +73,10 @@ bool SequenceEnabled(){
  if(coop::Run().count>1)return coop::Run().combatRevision>=coop::SequenceRules;
  return UsesCombatRevision(OriginalSequence);
 }
+bool TargetingEnabled(){
+ if(coop::Run().count>1)return coop::Run().combatRevision>=coop::TargetingRules;
+ return UsesCombatRevision(OriginalTargeting);
+}
 bool SplitAndDropsEnabled(){
  if(coop::Run().count>1)return coop::Run().combatRevision>=coop::SplitAndDropRules;
  return UsesCombatRevision(OriginalSplitAndDrops);

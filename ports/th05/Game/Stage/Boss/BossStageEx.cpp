@@ -1024,9 +1024,8 @@ void CBossStageEx::DrawFireWave()
 		ForFireRows(m_fireWaveY[side],[&](float reach,int row) {
 			// Native fire rows are screen-relative; stage drawing adds the top margin.
 			if (original::ContactEnabled()) row-=16;
-			const float edge=side?384*16-reach:reach;
-			if (reach>=128)
-				m_pStage->m_pStageRes->DrawRectangle(side?edge+128:0,row*16,reach-128,256,1,1,1,true);
+			const float edge=side?384*16-reach-128:reach+128;
+			m_pStage->m_pStageRes->DrawRectangle(side?384*16-reach:0,row*16,reach,256,1,1,1,true);
 			auto* image=m_pStage->m_pStageRes->m_patternArray.GetImagePtr(168+side);
 			m_pStage->m_pStageRes->DrawStageObjectImage(image,edge,row*16+128);
 		});

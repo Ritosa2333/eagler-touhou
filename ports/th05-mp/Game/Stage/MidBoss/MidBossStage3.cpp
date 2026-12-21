@@ -78,7 +78,7 @@ void CMidBossStage3::FadeOutAndIn()
 		{
 			m_curImage=219;
 			m_curY+=12.0f*16.0f;
-			m_curX=m_pStage->m_pChara->GetCurX();
+			m_curX=(original::TargetingEnabled()?m_pStage->Player(m_pStage->TargetSeat(m_curX,m_curY)):m_pStage->m_pChara)->GetCurX();
 			if (m_curX<64.0f*16.0f) m_curX=64.0f*16.0f;
 			if (m_curX>320.0f*16.0f) m_curX=320.0f*16.0f;
 			m_bPhase1FadingIn=true;

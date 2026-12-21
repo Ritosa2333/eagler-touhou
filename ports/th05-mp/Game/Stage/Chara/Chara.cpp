@@ -340,11 +340,7 @@ void CChara::CaughtItem(float itemX,float itemY,unsigned char itemType)
 		break;
 	}
 	m_pStage->AddScore(score);
-	float color[3];
-	color[0]=m_pStage->m_pStageRes->m_palette[(15-popupNumberColor*4)*3]/255.0f;		//0 for white, 1 for yellow
-	color[1]=m_pStage->m_pStageRes->m_palette[(15-popupNumberColor*4)*3+1]/255.0f;
-	color[2]=m_pStage->m_pStageRes->m_palette[(15-popupNumberColor*4)*3+2]/255.0f;
-	m_pStage->m_pPopupNumber->AddNumber(itemX,itemY,score*10,color[0],color[1],color[2]);
+	m_pStage->m_pPopupNumber->AddNumber(itemX,itemY,score*10,popupNumberColor!=0);
 	if (itemRank>=32)
 	{
 		itemRank-=32;
@@ -410,7 +406,8 @@ void CChara::Step()
 			m_charaShootTimer--;
 		}
 	}
-	if (original::BombAndRageEnabled()?CCommonFunctionInput::XKey(m_pStage->m_curGameKeyState):CCommonFunctionInput::XPressed(m_pStage->m_curGameKeyState,m_pStage->m_lastGameKeyState))
+	if ((!m_pStage->Cooperative()||!original::TargetingEnabled())&&
+		(original::BombAndRageEnabled()?CCommonFunctionInput::XKey(m_pStage->m_curGameKeyState):CCommonFunctionInput::XPressed(m_pStage->m_curGameKeyState,m_pStage->m_lastGameKeyState)))
 		DropBomb();
 	if (m_nextLifeComeTimeLeft!=0)
 	{
@@ -442,7 +439,7 @@ void CChara::Step()
 					m_pStage->SetDream(m_pStage->GetDream()-2);
 			m_missExplodeRadius+=7.0f*16.0f;
 			m_missExplodeBaseAngle+=8.0f;
-			if (m_nextLifeComeTimeLeft<4 && !m_pStage->Cooperative())
+			if (m_nextLifeComeTimeLeft<4 && !m_pStage->Cooperative() && (m_pStage->m_nCurLife>1 || coop::Run().challenge || practice::Enabled(practice::InfiniteLives)))
 				m_pStage->m_curScrFade=100+m_nextLifeComeTimeLeft%2*50;
 			if (m_nextLifeComeTimeLeft==0)
 			{
@@ -492,9 +489,10 @@ void CChara::Draw()
 			m_pStage->m_pStageRes->DrawStageObjectImageWhiteMask(m_pStage->m_pStageRes->m_patternArray.GetImagePtr(imgIdx),m_curX,m_curY);
 		if (m_powerLevel>=2)
 		{
-			web::graphics::Motion options(interpolate?web::graphics::Track(&m_powerLevel,m_lastX,m_lastY):web::graphics::Offset{});
-			m_pStage->m_pStageRes->DrawStageObjectImage(m_pStage->m_pStageRes->m_patternArray.GetImagePtr(26),m_lastX-24.0f*16.0f,m_lastY);
-			m_pStage->m_pStageRes->DrawStageObjectImage(m_pStage->m_pStageRes->m_patternArray.GetImagePtr(26),m_lastX+24.0f*16.0f,m_lastY);
+			const float optionX=m_curX-m_deltaX,optionY=m_curY-m_deltaY;
+			web::graphics::Motion options(interpolate?web::graphics::Track(&m_powerLevel,optionX,optionY):web::graphics::Offset{});
+			m_pStage->m_pStageRes->DrawStageObjectImage(m_pStage->m_pStageRes->m_patternArray.GetImagePtr(26),optionX-24.0f*16.0f,optionY);
+			m_pStage->m_pStageRes->DrawStageObjectImage(m_pStage->m_pStageRes->m_patternArray.GetImagePtr(26),optionX+24.0f*16.0f,optionY);
 		}
 	}
 	else

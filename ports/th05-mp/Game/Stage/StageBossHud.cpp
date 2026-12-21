@@ -89,7 +89,8 @@ practice::BossBarData CStage::GetBossBarData() const {
 void CStage::TickBossBar(){
  if(practice::Options().ringBar){
   m_bossBar=practice::BossBarAnimation();
-  for(int i=0;i<2;i++)m_bossRings[i].Step(GetBossRingData(i),m_pChara->m_curX/16.f,m_pChara->m_curY/16.f);
+  const auto* local=Player(coop::Run().local);
+  for(int i=0;i<2;i++)m_bossRings[i].Step(GetBossRingData(i),local->m_curX/16.f,local->m_curY/16.f);
   return;
  }
  m_bossRings[0]=m_bossRings[1]=practice::BossRingAnimation();

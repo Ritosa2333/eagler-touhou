@@ -1,5 +1,6 @@
 #include <eagler/netplay/RoomRestartVote.hpp>
 #include "Coop.h"
+#include "../../gameLib/CommonFunction/CommonFunctionInput.h"
 #include "../Stage/Stage.h"
 #include "../Stage/Chara/Chara.h"
 #include "../Stage/Boss/Boss.h"
@@ -56,7 +57,7 @@ void CStage::SaveSeat(){
  if(!Cooperative())return;
  auto& s=m_seats[m_boundSeat];
  s.stock.lives=m_nCurLife;s.stock.bombs=m_nCurBomb;s.stock.overflow=m_powerOverflowLevel;
- s.stock.power=m_pChara->GetPower();s.current=m_curGameKeyState;s.previous=m_lastGameKeyState;
+ s.stock.power=m_pChara->GetPower();
 }
 void CStage::BindSeat(int seat){
  if(!Cooperative()||seat==m_boundSeat)return;
@@ -93,6 +94,16 @@ void CStage::SaveCoop(){
  coop::Run().continuing=true;
 }
 void CStage::StepPlayers(){
+ // Resolve a team bomb before any seat consumes the previous frame's hit.
+ if(original::TargetingEnabled()&&!m_bInCharaBomb){
+  for(int i=0;i<m_seatCount&&!m_bInCharaBomb;i++){
+   const auto& stock=m_seats[i].stock;
+   if(stock.ghost||stock.offline||!CCommonFunctionInput::XKey(coop::Run().input[i].buttons))continue;
+   BindSeat(i);m_pChara->DropBomb();
+   // All players decrement their timer once in Step() below.
+   if(m_bInCharaBomb)ProtectPlayers(m_pChara->m_bombInvulnerableTime+1);
+  }
+ }
  for(int i=0;i<m_seatCount;i++){
   BindSeat(i);auto& s=m_seats[i];s.previous=s.current;s.current=coop::Run().input[i].buttons;
   m_lastGameKeyState=s.previous;m_curGameKeyState=s.current;
@@ -153,6 +164,7 @@ void CStage::DisablePlayerBombs(){
  for(int i=0;i<m_seatCount;i++)m_seats[i].player->m_bBombDisabled=true;
 }
 int CStage::TargetSeat(float x,float y) const {
+ if(!Cooperative())return 0;
  int best=0;float distance=std::numeric_limits<float>::max();
  for(int i=0;i<m_seatCount;i++){
   const auto& s=m_seats[i];if(s.stock.ghost||s.stock.offline||s.player->m_nextLifeComeTimeLeft)continue;
@@ -285,7 +297,7 @@ unsigned int CStage::CoopChecksum(){
  if(original::SequenceEnabled()){add(int(original::Demo().seed));add(original::Demo().ringIndex);}
  else {add(int(coop::Run().random));add(int(coop::Run().random>>32));}
  add(CGame::GVar().m_playStage);add(m_curFrame);add(m_curScore);add(m_curDream);add(m_totalNPointItem);add(m_curNGraze);add(m_playerPerformance);if(original::MotionEnabled())add(m_itemRankProgress);add(m_bPaused);add(m_bContinueScr);add(m_bInCharaBomb);add(m_bombOwner);
- for(int i=0;i<m_seatCount;i++){const auto& s=m_seats[i];add(s.stock.lives);add(s.stock.bombs);add(s.stock.ghost);add(s.stock.fraction);add(s.stock.overflow);add(s.stock.deaths);add(s.previous);add(s.current);add(s.rescue);add(s.rescueAge);add(s.rescueTarget);add(s.player->GetPower());add(int(s.player->m_curX*256));add(int(s.player->m_curY*256));}
+ for(int i=0;i<m_seatCount;i++){const auto& s=m_seats[i];add(s.stock.lives);add(s.stock.bombs);add(s.stock.ghost);add(s.stock.fraction);add(s.stock.overflow);add(s.stock.deaths);add(s.previous);add(s.current);add(s.rescue);add(s.rescueAge);add(s.rescueTarget);add(s.player->GetPower());add(s.player->m_invulnerableTimeLeft);add(int(s.player->m_curX*256));add(int(s.player->m_curY*256));}
  for(const auto& laser:m_pLaser->m_laser){add(laser.mode);if(laser.mode){add(int(laser.srcX*256));add(int(laser.srcY*256));add(int(laser.angle*256));add(int(laser.width*256));add(int(laser.lenLower*256));add(int(laser.lenUpper*256));add(laser.age);}}
  for(const auto& enemy:m_pEnemy->m_enemy){add(enemy.flag);if(enemy.flag){add(enemy.age);add(enemy.life);add(int(enemy.curX*256));add(int(enemy.curY*256));add(int(enemy.curSpeed*256));add(int(enemy.curAngle*256));}}
  for(int i=0;i<m_seatCount;i++)for(const auto& shot:m_seats[i].shots->m_bullets){add(shot.flag);if(shot.flag){add(shot.age);add(shot.damage);add(int(shot.curX*256));add(int(shot.curY*256));add(int(shot.velX*256));add(int(shot.velY*256));}}
@@ -361,7 +373,8 @@ void CStage::DrawCoopStatistics(){
    text(label,int(m_playAreaUpperLeftX+seat.player->m_curX/16)-4,int(m_playAreaUpperLeftY+seat.player->m_curY/16)-32,r,g,b,.5f);
   }
   snprintf(label,sizeof(label),"P%d",i+1);
-  text(label,left,y,r,g,b);
+  const float seatColor[][3]={{0,1,1},{1,1,0},{0,1,0}};
+  text(label,left,y,seatColor[i][0],seatColor[i][1],seatColor[i][2]);
   seat.resources->m_patternArray.GetImagePtr(20)->Draw(left+24,y);
   if(seat.stock.ghost)text(seat.stock.offline?"OFFLINE":"GHOST",488,y,.72f,.82f,.85f);
   else if(coop::Run().challenge){

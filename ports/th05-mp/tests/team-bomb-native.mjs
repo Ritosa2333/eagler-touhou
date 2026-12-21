@@ -12,6 +12,25 @@ try{
  for(const [command,payload] of [['configure',{music:'none',language:'ja',sharedResources:[{path:'/data/gothic.ttf',url:'/font'}],options:{}}],['prepare-room',{}]]){
   const result=await page.evaluate(({command,payload})=>window.command(0,command,payload),{command,payload});assert.equal(result.ok,true);
  }
+ const rescue=await page.evaluate(()=>{
+  const m=document.querySelector('iframe').contentWindow.Module;
+  return [false,true].map(draw=>{
+   m._th05_coop_start(2,0,1,741,0,0,0,0,0);m._th05_native_coop_stage(0,0);
+   const tick=(a=0,b=0)=>{m._th05_coop_input(0,a,0,0,0);m._th05_coop_input(1,b,0,0,0);m._th05_tick(0);};
+   for(let i=0;i<120;i++)tick();
+   for(let i=0;i<2;i++)m._th05_native_coop_probe(4,i,(160+i*29)*16);
+   for(let i=0;i<4;i++){tick(64);tick();}
+   tick(0,4096|64);
+   if(!m._th05_native_pause_state())throw Error('guest pause');
+   if(draw)m._th05_coop_draw();
+   for(let i=0;i<10;i++)tick();
+   for(let i=0;i<6;i++)tick(0,4096);
+   if(m._th05_native_pause_state())throw Error('held guest Esc paused again');
+   tick(64);
+   return [m._th05_coop_value(0,0),m._th05_coop_value(1,0),m._th05_coop_checksum()];
+  });
+ });
+ assert.deepEqual(rescue[0].slice(0,2),[2,4]);assert.deepEqual(rescue[0],rescue[1]);
  for(const count of [2,3]){
   const result=await page.evaluate(count=>{
    const m=document.querySelector('iframe').contentWindow.Module,gl=m.canvas.getContext('webgl');
@@ -65,6 +84,16 @@ try{
    const chars=Array.from({length:3},(_,i)=>(character+i-owner+4)%4);
    const start=challenge=>{check(m._th05_coop_start(count,0,1,741,...chars,challenge,0),'start');check(m._th05_native_coop_stage(0,0),'stage');for(let seat=0;seat<count;seat++){p(14,seat);p(6,seat,0);p(7,seat,3);}};
    const tick=()=>{for(let seat=0;seat<count;seat++)m._th05_coop_input(seat,0,0,0,0);check(m._th05_tick(0),'tick');};
+   start(0);
+   for(let seat=0;seat<count;seat++){
+    p(8,seat);check(field(seat,2),'pending hit');
+    m._th05_coop_input(seat,seat===owner?16:0,0,0,0);
+   }
+   check(m._th05_tick(0),'team bomb input');
+   for(let seat=0;seat<count;seat++){
+    check(!field(seat,1)&&!field(seat,2),'team bomb saves every seat');
+    check(field(seat,0)===field(owner,3),'full protection on the casting frame');
+   }
    start(0);const keeper=(owner+1)%count;p(6,keeper,999);p(7,owner,0);p(10,owner);
    check(!field(owner,4),'empty Bomb must not activate');for(let seat=0;seat<count;seat++)check(field(seat,0)===(seat===keeper?999:0),'empty Bomb must not protect');
    p(7,owner,3);const duration=field(owner,3);p(10,owner);check(field(owner,4)&&field(owner,5)===owner,'real caster');

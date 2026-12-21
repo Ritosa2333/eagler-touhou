@@ -72,7 +72,7 @@ void CEnemy::AddEnemy(unsigned char enemyType,unsigned char subType,float enemyX
 			m_enemy[i].canLeave=0;
 			m_enemy[i].nImage=1;
 			m_enemy[i].imgChangeInterval=4;
-			//m_enemy[i].idx30=0;
+			m_enemy[i].animationCel=0;
 			m_enemy[i].bTakeDamage=false;
 			m_enemy[i].bCrashChara=false;
 			m_enemy[i].autoShootTimer=original::Random()%256;
@@ -90,7 +90,7 @@ void CEnemy::AddEnemy(unsigned char enemyType,unsigned char subType,float enemyX
 
 void CEnemy::EnemyDie(ENEMY *pEnemy)
 {
-	if(pEnemy->flag==2)++original::Stats().enemiesKilled;else original::EnemyGone(true);
+	original::EnemyGone(true);
 	web::graphics::Forget(pEnemy);
 	pEnemy->flag=128;
 	pEnemy->nImage=1;
@@ -544,7 +544,6 @@ void CEnemy::Step()
 			continue;
 		}
 		StepEnemyScript(&m_enemy[i]);
-  if(m_enemy[i].flag==2)original::EnemyGone(false);
 		//printf("\t%d %f %f %f %f\n",i,m_enemy[i].curX,m_enemy[i].curY,m_enemy[i].velX,m_enemy[i].velY);
 		const float inset=original::ContactEnabled()?.5f:0;
 		if (m_enemy[i].bCrashChara && m_pStage->m_pChara->TestCrash(m_enemy[i].curX+inset,m_enemy[i].curY+inset,192-inset,192-inset,&m_enemy[i]))
@@ -606,6 +605,11 @@ void CEnemy::Step()
 					}
 		}
 		m_enemy[i].age++;
+		// Retail advances the cel only when the previous Y passes the render gate.
+		auto& e=m_enemy[i];
+		if (e.flag==1 && e.lastY>-256 && e.lastY<384*16 && e.nImage>1 &&
+			(e.age&255)%e.imgChangeInterval==0 && ++e.animationCel>=e.nImage)
+			e.animationCel=0;
 	}
 
 	//printf("%d\n",nAliveEnemy);
@@ -638,11 +642,7 @@ void CEnemy::Draw()
 			continue;
 
 		web::graphics::Motion enemy(&m_enemy[i],m_enemy[i].curX,m_enemy[i].curY);
-		unsigned char img=(m_enemy[i].age/m_enemy[i].imgChangeInterval);
-		if (m_enemy[i].nImage==0)
-			img=m_enemy[i].imgIdx;
-		else
-			img=m_enemy[i].imgIdx+img%m_enemy[i].nImage;
+		const unsigned char img=m_enemy[i].imgIdx+(m_enemy[i].nImage>1?m_enemy[i].animationCel:0);
 		if (m_enemy[i].hitThisFrame==false)
 			m_pStage->m_pStageRes->DrawStageObjectImage(m_pStage->m_pStageRes->m_patternArray.GetImagePtr(img),m_enemy[i].curX,m_enemy[i].curY);
 		else

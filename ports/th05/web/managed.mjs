@@ -8,7 +8,7 @@ export function runtimeOptions(value={}){
  for(const key of bools)if(value[key]!==undefined&&typeof value[key]!=='boolean')throw Error('Invalid '+key);
  if(value.touchSensitivity!==undefined&&(!Number.isFinite(value.touchSensitivity)||value.touchSensitivity<100||value.touchSensitivity>300))throw Error('Invalid touch sensitivity');
  for(const [key,choices] of [['touchMovementMode',['touch','touch-unlimited','joystick','joystick-free']],['touchFocusMode',['two-finger','hold-button','toggle-button']],['oggDecodeMode',['stream','full']],['musicSource',['original','akyu']],['thpracLocale',['ja-JP','en-US','zh-CN','zh-TW']]])if(value[key]!==undefined&&!choices.includes(value[key]))throw Error('Invalid '+key);
- if(value.replayPath!==undefined&&!userPath(value.replayPath).endsWith('.rpy'))throw Error('Invalid Replay path');
+ if(value.replayPath!==undefined&&!/\.rpy$/i.test(userPath(value.replayPath)))throw Error('Invalid Replay path');
  if(value.debugHarness!=null)throw Error('Diagnostic harness requires a diagnostic build');
  return {touchSensitivity:150,touchMovementMode:'touch',touchFocusMode:'two-finger',oggDecodeMode:'stream',...value,limitPresentationTo60:true};
 }

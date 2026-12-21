@@ -118,7 +118,7 @@ function normalizedPathSet(paths: Iterable<string>, sharedExtensionSlot = false)
 export function isSafeReplayArchivePath(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 && value.length <= 240 &&
     !value.includes("\\") && !value.startsWith("/") &&
-    !value.split("/").some(part => !part || part === "." || part === "..");
+    !value.split("/").some(part => !part || part === "." || part === ".." || /[\x00-\x1f]/.test(part));
 }
 
 export function isReplayFilePath(path: unknown): path is string {

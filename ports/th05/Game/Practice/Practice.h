@@ -23,6 +23,7 @@ void Shutdown();
 void BeginFrame();
 void EndFrame(bool render=true);
 void WindowMessage(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
+void SetupNumberKey(WPARAM key);
 void FocusPause();
 int DrawPauseMenu(); // -1 pending, 0 resume, 1 save and exit, 2 quit, 3 retry
 template<class Stage> void DrawPause(Stage& stage){

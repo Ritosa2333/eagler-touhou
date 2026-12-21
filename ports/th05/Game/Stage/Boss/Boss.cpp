@@ -106,10 +106,7 @@ void CBoss::AddDefeatScoreAndPopupNumbers(int n1000)
 	{
 		float drawX=m_curX-64.0f*16.0f+(float)(original::Random()%2048);
 		float drawY=m_curY-64.0f*16.0f+(float)(original::Random()%2048);
-		m_pStage->m_pPopupNumber->AddNumber(drawX,drawY,1000*10,
-											m_pStage->m_pStageRes->m_palette[11*3]/255.0f,
-											m_pStage->m_pStageRes->m_palette[11*3+1]/255.0f,
-											m_pStage->m_pStageRes->m_palette[11*3+2]/255.0f);
+		m_pStage->m_pPopupNumber->AddNumber(drawX,drawY,1000*10,true);
 	}
 	m_bTimeoutPhaseEnd=false;				//it is not a good way to set this flag here, however, PC98 ver does so
 }

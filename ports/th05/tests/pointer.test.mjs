@@ -10,6 +10,11 @@ test('dialogue long press skips with Ctrl and releases without a menu back actio
  touch.pointer({type:'up',id:1,x:100,y:100});touch.tick();assert.deepEqual(keys,[['ControlLeft',true],['ControlLeft',false]]);
  touch.pointer({type:'down',id:2,x:100,y:100});scene=4;touch.pointer({type:'move',id:2,x:120,y:100});touch.tick();assert.equal(moves.at(-1)[0],20);
 });
+test('releasing the last gameplay touch clears its pending movement',()=>{
+ const moves=[];const touch=createTouchInput({send(){},position:()=>({x:200,y:300}),options:()=>({touchEnabled:true,touchMovementMode:'touch',touchSensitivity:100}),move:(...point)=>moves.push(point),scene:()=>4});
+ touch.pointer({type:'down',id:1,x:100,y:100});touch.pointer({type:'move',id:1,x:150,y:100});touch.tick();
+ touch.pointer({type:'up',id:1,x:150,y:100});assert.deepEqual(moves.at(-1),[0,0,false]);touch.tick();assert.deepEqual(moves.at(-1),[0,0,false]);
+});
 test('hosted and local input agree at the edges of the visible canvas',()=>{
  for(const [width,height,left,top,w,h] of [[400,800,0,275,400,250],[1280,720,64,0,1152,720],[640,480,0,40,640,400]]){
   const rect={left,top,width:w,height:h};

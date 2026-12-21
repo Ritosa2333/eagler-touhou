@@ -123,6 +123,8 @@ for (const safe of ["replay/th6_01.rpy", "nested/th6_01.rpy", "notes.txt"]) {
 for (const unsafe of ["", "/absolute.rpy", "../escape.rpy", "a/../b.rpy", "a\\b.rpy", "a//b.rpy"]) {
   assert.equal(isSafeReplayArchivePath(unsafe), false, unsafe);
 }
+assert.equal(isSafeReplayArchivePath("Easy runs/replay10.rpy"), true);
+assert.equal(isSafeReplayArchivePath("replay/\u0001bad.rpy"), false);
 
 assert.equal(isValidReplayName("th6", "th6_01.rpy"), true);
 assert.equal(isValidReplayName("th6", "TH6_ud00AF.RPYX"), true);

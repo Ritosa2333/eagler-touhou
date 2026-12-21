@@ -744,12 +744,14 @@ void CBossStage6::Phase9_10()
 		Phase10Shoot(originY);
 	if (practice::BeforeTimeout(m_curPhaseFrame<original::ShinkiWingEndFrame))
 	{
+		const int damageFractionBeforeHit=m_pStage->m_bossDamageFraction[static_cast<int>(CStage::DamageTarget::Boss)];
 		int res=GetDmgOnAndCrashChara();
 		if (m_pStage->m_bInCharaBomb)
 		{
 			res=0;
 			m_curHP+=m_HPLostThisFrame;
-			if (original::BombAndRageEnabled())
+			if (original::TargetingEnabled())m_pStage->m_bossDamageFraction[static_cast<int>(CStage::DamageTarget::Boss)]=damageFractionBeforeHit;
+			if (original::BombAndRageEnabled()&&!practice::Enabled(practice::EnemyInvincible))
 				m_curHP--;
 		}
 		if (res!=0)

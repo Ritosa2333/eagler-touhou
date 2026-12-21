@@ -90,6 +90,7 @@ void WindowMessage(HWND window,UINT message,WPARAM key,LPARAM data) {
   ImGui::GetIO().KeysDown[VK_TAB]=false;
  }
  if (message==WM_KEYDOWN && !(data & (1L<<30))) {
+  SetupNumberKey(key);
   if (key>=VK_F1 && key<=VK_F7) Toggle(Tool(key-VK_F1));
   else if (key=='U') Toggle(EnemyInvincible);
   else if (key==VK_BACK && !EditingSetupNumber() && !AdvancedOpen()) overlayOpen=!overlayOpen;

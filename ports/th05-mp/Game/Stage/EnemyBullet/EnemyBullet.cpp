@@ -331,9 +331,7 @@ unsigned char CEnemyBullet::AdjustBulletImageBasedOnAngle(unsigned char curImgId
 				baseIdx=116;
 	if (curImgIdx>=180)
 		baseIdx=curImgIdx;
-    int discreteAngle=(((int)(angle+4-0.001))%256+256)%256;		//PC98 ver uses (angle+3)
-																//as we use float here, 4-inf is preferred
-																//4 or 4+inf will cause a different result with PC98 ver
+	int discreteAngle=(int(angle)+3)&255;
 	if (baseIdx<84)
 		discreteAngle%=128;
 	return baseIdx+discreteAngle/8;
@@ -467,6 +465,7 @@ void CEnemyBullet::Shoot(ENEMY_SHOOT_INFO *shootInfo,bool bSpecialBullet,bool bA
 			m_bullets[freeRecIdx[i]].delta=72.0f-shootInfo->bulletSpeed;
 		}
 		m_bullets[freeRecIdx[i]].age=0;
+		m_bullets[freeRecIdx[i]].pendingDot=startRec==0 && bornStage==0;
 		m_bullets[freeRecIdx[i]].bulletType=shootInfo->shootType;
 		m_bullets[freeRecIdx[i]].fixedPoint=originalPattern;
 	}
@@ -624,6 +623,7 @@ void CEnemyBullet::Step()
 				m_bullets[i].flag=0;
 				continue;
 			}
+			m_bullets[i].pendingDot=false;
 			nAvailBullet++;
 			if (m_clearEnemyBulletTimeLeft!=0)						//is clearing all bullets
 			{
@@ -783,10 +783,7 @@ void CEnemyBullet::Step()
 				m_bullets[i].lastY=m_bullets[i].curY;
 				int curBonus=(3*nAvailBullet*nAvailBullet-nAvailBullet)/2+1;
 				if (curBonus>maxSingleBonus) curBonus=maxSingleBonus;
-				m_pStage->m_pPopupNumber->AddNumber(m_bullets[i].curX,m_bullets[i].curY,curBonus*10,
-													m_pStage->m_pStageRes->m_palette[15*3]/255.0f,
-													m_pStage->m_pStageRes->m_palette[15*3+1]/255.0f,
-													m_pStage->m_pStageRes->m_palette[15*3+2]/255.0f);
+				m_pStage->m_pPopupNumber->AddNumber(m_bullets[i].curX,m_bullets[i].curY,curBonus*10);
 				totalBonus+=curBonus;
 				m_bullets[i].flag=2;
 				if (nAvailBullet%4==0&&m_bDropPointItemOnBonus)
@@ -859,7 +856,7 @@ void CEnemyBullet::Draw()
     auto& res=*m_pStage->m_pStageRes;
     for (int i=0;i<m_dotEnd;++i) {
         auto& b=m_bullets[i];
-        if (b.flag!=1 || (!clearing && b.bornStageAndGrazeFlag==3)) continue;
+        if (b.flag!=1 || b.pendingDot || (!clearing && b.bornStageAndGrazeFlag==3)) continue;
         web::graphics::Motion bullet(&b,b.curX,b.curY);
         if (clearing) {
             if (b.dieStageAndMoveType>=4)

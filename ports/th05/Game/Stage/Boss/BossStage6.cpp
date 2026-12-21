@@ -749,7 +749,7 @@ void CBossStage6::Phase9_10()
 		{
 			res=0;
 			m_curHP+=m_HPLostThisFrame;
-			if (original::BombAndRageEnabled())
+			if (original::BombAndRageEnabled()&&!practice::Enabled(practice::EnemyInvincible))
 				m_curHP--;
 		}
 		if (res!=0)

@@ -262,6 +262,7 @@ void CStage::Initialize()
 
 	CGame::s_pCurGame->m_fpsLimit=56;
 
+	m_curMenuKeyState=m_lastMenuKeyState=0;
 	m_lastGameKeyState=0;
 	m_curGameKeyState=0;
 	ApplyPracticeWarp();
@@ -592,15 +593,12 @@ int CStage::StepFrame(unsigned short liveInput)
   m_lastGameKeyState=m_curGameKeyState;if(!original::DemoInput(liveInput,m_curGameKeyState)){SetQuit(STAGE_END_PLAYER_QUIT);return 0;}
  }else if (CGame::GVar().m_bReplayMode==false)
  {
-  m_lastGameKeyState=m_curGameKeyState;
+  m_lastMenuKeyState=m_curMenuKeyState;
+		m_curMenuKeyState=liveInput;
+		if (CCommonFunctionInput::ESCPressed(m_curMenuKeyState,m_lastMenuKeyState)&&Pause())
+			return 0;
+		m_lastGameKeyState=m_curGameKeyState;
 		m_curGameKeyState=liveInput;
-		m_lastMenuKeyState=m_lastGameKeyState;
-		m_curMenuKeyState=m_curGameKeyState;
-		if (CCommonFunctionInput::ESCPressed(m_curMenuKeyState,m_lastMenuKeyState))
-		{
-			if (Pause())
-				return 0;
-		}
 	}
 	else
 	{
