@@ -297,9 +297,8 @@ EMSCRIPTEN_KEEPALIVE int th05_replay_open(const char* path,int stage){if(!game||
 EMSCRIPTEN_KEEPALIVE int th05_replay_frame(){return game?game->m_globalVar.m_replay.ReadFrame():0;}
 EMSCRIPTEN_KEEPALIVE int th05_replay_stage(){return game?game->m_globalVar.m_replay.ReadStage():-1;}
 EMSCRIPTEN_KEEPALIVE int th04_replay_shot(const char* path){
- if(!game)return -1;
  th5w::CReplay replay;
- if(!replay.LoadFile(path))return -1;
+ if(!replay.LoadFile(path,game!=nullptr))return -1;
  return replay.m_playShotType&1;
 }
 }
@@ -341,7 +340,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE int th05_replay_save(const char* path){
 
 extern "C" EMSCRIPTEN_KEEPALIVE int th05_codepage(){return game?game->m_globalVar.m_textCodePage:0;}
 
-extern "C" EMSCRIPTEN_KEEPALIVE int th05_replay_validate(const char* path){if(!game)return 0;th5w::CReplay parsed;return parsed.LoadFile(path);}
+extern "C" EMSCRIPTEN_KEEPALIVE int th05_replay_validate(const char* path){th5w::CReplay parsed;return parsed.LoadFile(path,game!=nullptr);}
 extern "C" EMSCRIPTEN_KEEPALIVE int th05_draw(){if(!game||!game->m_pCurScheme)return 0;return Guard([]{th5w::web::graphics::BeginFrame();game->m_pCurScheme->Draw();++renderVersion;});}
 
 extern "C" EMSCRIPTEN_KEEPALIVE int th05_input_scene(){if(th5w::original::DemoActive())return 14;if(game&&game->m_curSchemeID==4){auto* stage=static_cast<th5w::CStage*>(game->m_pCurScheme);if(stage->BrowserMenu())return 0;if(stage->BrowserDialogue())return 13;}return game?game->m_curSchemeID:0;}
@@ -520,19 +519,11 @@ extern "C" void th04_debug_status(char* out,int cap){
 #ifdef __EMSCRIPTEN__
 // Inspect with the native parser before replacing the active scene.
 extern "C" EMSCRIPTEN_KEEPALIVE int th04_replay_mask(const char* path) {
- std::unique_ptr<th5w::CGame> probe;
-	th5w::CGame* previous=th5w::CGame::s_pCurGame;
- if (!game) {
-  probe=std::make_unique<th5w::CGame>();
-  th5w::CGame::s_pCurGame=probe.get();
-  probe->m_globalVar.m_gameVersion=1;
- }
  th5w::CReplay replay;
- if (!replay.LoadFile(path, !probe)) { if(probe)th5w::CGame::s_pCurGame=previous; return 0; }
+ if (!replay.LoadFile(path, game!=nullptr)) return 0;
  int mask=0;
  for (int i=0;i<7;++i)
   if (replay.m_stageFlag[i] && !replay.m_keyState[i].empty()) mask |= 1<<i;
- if(probe)th5w::CGame::s_pCurGame=previous;
  return mask;
 }
 #endif

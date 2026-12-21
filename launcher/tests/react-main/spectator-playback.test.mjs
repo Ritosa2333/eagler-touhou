@@ -83,6 +83,16 @@ test('TH03 spectator timeline displays the room match score',async()=>{
  assert.equal(container.querySelector('.spectator-score-value').textContent,'<2 : 1>');
  await render([2,2]);assert.equal(container.querySelector('.spectator-score-value').textContent,'<2 : 2>');
 });
+test('TH04 spectator duration and lag use the native 56 Hz clock',async()=>{
+ const f=await fixture('zh-CN');
+ await f.update(report({min:0,position:121,edge:179,received:179,target:121,nodes:[],paused:true,seeking:false,following:false}),{...owner,game:"th04"});
+ const panel=f.container.querySelector('.spectator-timeline');
+ assert.equal(panel.querySelector('[id$="MatchDuration"]').textContent,'0:02 / 0:03');
+ assert.equal(panel.querySelector('[id$="EdgeTime"]').textContent,'0:03');
+ assert.ok(panel.textContent.includes('落后 2 秒'));
+ await f.update(report({min:0,position:121,edge:179,received:179,target:121,nodes:[],paused:true,seeking:false}),{...owner,epoch:4});
+ assert.equal(f.container.querySelector('[id$="MatchDuration"]').textContent,'0:02 / 0:02');
+});
 for(const locale of ['zh-CN','en'])test(locale+': cooperative data and commands use the shared TH09 view',async()=>{
  const f=await fixture(locale);assert.equal(f.container.textContent,'');await f.update(report());
  const panel=f.container.querySelector('section.spectator-timeline');assert.ok(panel);

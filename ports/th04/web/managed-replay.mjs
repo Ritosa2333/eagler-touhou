@@ -103,7 +103,7 @@ export function viewer({m,store,mp,audio,emit,fail}){
                 throw Error('TH04 录像校验失败');
             if(render)m._th05_present();
         },
-        present:()=>m._th05_present(),
+        present(){if(frame===0)m._th05_draw();m._th05_present();},
         deferPresentation:()=>true,
         audioState:state=>{
             const next=state.paused||state.hidden||state.seeking||state.ended;

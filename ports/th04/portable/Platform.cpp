@@ -131,7 +131,7 @@ void SampleKeys(BYTE* scans){BYTE keys[256];ReadKeys(keys);
  scans[DIK_F5]=keys[VK_F5];
  scans[DIK_NUMPAD7]=keys[103];scans[DIK_NUMPAD9]=keys[105];
  scans[DIK_NUMPAD1]=keys[97];scans[DIK_NUMPAD3]=keys[99];
- scans[DIK_UP]=keys[VK_UP];scans[DIK_DOWN]=keys[VK_DOWN];scans[DIK_LEFT]=keys[VK_LEFT];scans[DIK_RIGHT]=keys[VK_RIGHT];scans[DIK_Z]=keys['Z']|keys[VK_SPACE];scans[DIK_X]=keys['X'];scans[DIK_LSHIFT]=keys[VK_SHIFT]|keys[VK_LSHIFT]|keys[VK_RSHIFT];scans[DIK_LCONTROL]=keys[VK_CONTROL]|keys[VK_LCONTROL]|keys[VK_RCONTROL];scans[DIK_ESCAPE]=keys[VK_ESCAPE];scans[DIK_RETURN]=keys[VK_RETURN];scans[DIK_Q]=keys['Q'];scans[DIK_R]=keys['R'];scans[DIK_P]=keys['P'];
+ scans[DIK_UP]=keys[VK_UP];scans[DIK_DOWN]=keys[VK_DOWN];scans[DIK_LEFT]=keys[VK_LEFT];scans[DIK_RIGHT]=keys[VK_RIGHT];scans[DIK_Z]=keys['Z']|keys['J']|keys[VK_SPACE];scans[DIK_X]=keys['X']|keys['K'];scans[DIK_LSHIFT]=keys[VK_SHIFT]|keys[VK_LSHIFT]|keys[VK_RSHIFT];scans[DIK_LCONTROL]=keys[VK_CONTROL]|keys[VK_LCONTROL]|keys[VK_RCONTROL];scans[DIK_ESCAPE]=keys[VK_ESCAPE];scans[DIK_RETURN]=keys[VK_RETURN];scans[DIK_Q]=keys['Q'];scans[DIK_R]=keys['R'];scans[DIK_P]=keys['P'];
 }
 void MusicTrack(const char* name){
 #ifdef __EMSCRIPTEN__

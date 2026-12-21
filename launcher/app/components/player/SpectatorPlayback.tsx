@@ -7,7 +7,6 @@ import {SpectatorScore} from './SpectatorMatchScore';
 import {spectatorStageBounds} from '../../../src/launcher/spectator-playback.mts';
 import './spectator-playback.css';
 
-const clock = (frame: number) => `${Math.floor(frame / 3360)}:${String(Math.floor(frame / 56) % 60).padStart(2, '0')}`;
 const presentations = new WeakMap<BrowserSession, {epoch: number | null; expanded: boolean}>();
 
 /** Cooperative reports/actions adapt to the same view used by TH09's native
@@ -35,6 +34,7 @@ export function SpectatorPlayback({session, score, minutes, names, compact = fal
   useLayoutEffect(() => {
     if (!state || !host.current) {retireView(); return;}
     const runtime = session.getSnapshot().runtime;
+    const fps = runtime?.game === 'th04' ? 56 : 60;
     const epoch = runtime?.epoch ?? null;
     const stageBounds = runtime?.game === 'th14' ? spectatorStageBounds(state) : null;
     if (view.current && viewEpoch.current !== epoch) retireView();
@@ -85,13 +85,13 @@ export function SpectatorPlayback({session, score, minutes, names, compact = fal
     const statusKey = state.seeking ? 'spectator.seeking' : paused ? 'spectator.paused'
       : state.ended && state.position >= state.edge ? 'spectator.ended' : state.following ? 'spectator.live'
         : position >= state.edge ? 'spectator.waiting' : 'spectator.playing';
-    view.current.update({key: keyFor(state), min, position, edge,
+    view.current.update({fps, key: keyFor(state), min, position, edge,
       received: state.received, target: stageBounds ? Math.max(min, Math.min(edge, state.target)) : state.target,
       paused, seeking: state.seeking, following: state.following, ended: state.ended, timeOrigin: min,
       liveDisabled: state.following && !state.paused && !state.seeking && state.position >= liveEdge,
       summaryText: versus ? undefined : currentNode ? labelFor(currentNode) : t('spectator.controls'),
-      durationText: minutes === undefined ? `${clock(position - min)} / ${clock(edge - min)}` : t('th09.elapsed', {minutes}),
-      statusText: t(statusKey), lagText: t('spectator.lag', {seconds: Math.ceil(Math.max(0, state.received - state.position) / 56)}),
+      durationText: minutes === undefined ? undefined : t('th09.elapsed', {minutes}),
+      statusText: t(statusKey), lagText: t('spectator.lag', {seconds: Math.ceil(Math.max(0, state.received - state.position) / fps)}),
       marks: nodes.map(node => ({id: String(node.id), frame: node.frame, kind: node.kind,
         label: labelFor(node), current: node.id === currentNode?.id})),
     });

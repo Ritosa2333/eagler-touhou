@@ -205,7 +205,7 @@ async function command(msg){
             if(msg.command==='read')return {bytes:Array.from(files.read(msg.path))};
             if(msg.command==='write'){
                 const bytes=new Uint8Array(msg.bytes);
-                if(!mp&&msg.path.endsWith('.rpy')){
+                if(!mp&&/\.rpy$/i.test(msg.path)){
                     m.FS.writeFile('/tmp/check.rpy',bytes);
                     try{
                         if(!m.ccall('th04_replay_mask','number',['string'],['/tmp/check.rpy']))throw Error('TH04 录像无效');

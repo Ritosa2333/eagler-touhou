@@ -1,0 +1,233 @@
+"""Run after build-eagler.mjs with Chrome and Playwright."""
+from functools import partial
+from contextlib import ExitStack
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+from playwright.sync_api import sync_playwright
+
+class Site(SimpleHTTPRequestHandler):
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, '.mjs': 'text/javascript'}
+    def log_message(self, *args):
+        pass
+
+root=Path(__file__).resolve().parents[1]
+with ThreadingHTTPServer(('127.0.0.1',0),partial(Site,directory=root)) as server, sync_playwright() as pw, ExitStack() as cleanup:
+    thread=Thread(target=server.serve_forever,daemon=True)
+    thread.start()
+    cleanup.callback(thread.join)
+    cleanup.callback(server.shutdown)
+    browser=pw.chromium.launch(channel='chrome',args=['--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required'])
+    url=f'http://127.0.0.1:{server.server_port}/build-eagler/th04.html?runtimeEpoch=1'
+    def launch(standalone=False):
+        page=browser.new_page()
+        def expose(route):
+            response=route.fetch()
+            body=response.text().replace('requestAnimationFrame(frame)','(window.advance=frame,0)').replace('if(mp&&!options.replayViewer){','window.m=m; if(mp&&!options.replayViewer){',1)
+            route.fulfill(response=response,body=body)
+        page.route('**/managed-shell.mjs',expose)
+        page.on('console',lambda msg: print(msg.text[:180],flush=True) if msg.type=='log' else None)
+        page.add_init_script("""window.__eaglerPrepareManagedRuntimeDataV1=async()=>({buffer:await (await fetch('../content/th04.data')).arrayBuffer()});
+        let id=0;
+        window.rpc=(command,args={})=>new Promise((resolve,reject)=>{
+          const request=++id;
+          function receive({data}){if(data.request!==request||data.command)return;
+            removeEventListener('message',receive);data.ok?resolve(data):reject(Error(data.error));}
+          addEventListener('message',receive);
+          postMessage({game:'th04',epoch:1,protocol:'eagler-touhou/1',command,request,...args},location.origin);
+        });
+        addEventListener('message',e=>{if(e.data?.event==='ready')window.ready=true});
+        window.tick=n=>{while(n--)if(!m._th05_tick(0))throw Error('tick')};
+        window.file=(op,path,...args)=>m.ccall('th05_replay_'+op,'number',['string',...args.map(()=> 'number')],[path,...args]);
+        window.expect=(ok,msg)=>{if(!ok)throw Error(msg)};
+        """)
+        if standalone:
+            page.route('**/clock.mjs',lambda route: route.fulfill(response=(r:=route.fetch()),body=r.text().replace('requestAnimationFrame(frame)','0')))
+            page.goto(url.split('build-eagler')[0]+'artifacts/runtime/th04.html?debug=1')
+            page.set_input_files('#files',[str(root/'resources'/name) for name in ('東方幻想.郷','幻想郷ED.DAT')])
+            page.click('#start',timeout=5000)
+            page.wait_for_function('window.th04',timeout=5000)
+            page.evaluate('window.m=th04.m')
+            return page
+        page.goto(url)
+        page.wait_for_function('window.ready')
+        page.evaluate("rpc('configure',{options:{}})")
+        return page
+    page=launch()
+    data=page.evaluate("""async()=>{
+        await rpc('launch');
+        const {start}=await import('./managed-room.mjs');
+        start(m,[1,1,2,2,0,318,3,0,0],0);
+        const path='/savesth04/replay/sample.rpy';
+        m._th05_key(90,1);
+        const samples=[];
+        for(const n of [8,700,1400,1500]){
+            for(let i=0;i<2000&&m._th04_local_state(0,12)<n-1;i++)tick(1);
+            expect(file('save',path),'save');
+            const bytes=m.FS.readFile(path),view=new DataView(bytes.buffer);
+            console.log('record '+[n,view.getUint32(340,true),view.getUint32(284,true)*10]);
+            expect(view.getUint32(340,true)===n&&(!samples.length||view.getUint32(284,true)>0),'snapshot');
+            samples.push(Array.from(bytes));
+        }
+        return samples;
+    }""")
+    page.close()
+    page=launch()
+    page.evaluate("""async data=>{
+        await rpc('list');
+        const paths=['replay/REPLAY07.RPY','replay/练习/replay09.rpy','replay/Easy runs/replay10.rpy'];
+        for(const path of paths){
+            let rejected=false;
+            try{await rpc('write',{path,bytes:data[0].slice(0,342)})}catch{rejected=true}
+            expect(rejected,'invalid replay accepted '+path);
+            await rpc('write',{path,bytes:data[0]});
+            expect(file('validate','/savesth04/'+path),'cold validate');
+            expect(JSON.stringify((await rpc('read',{path})).bytes)===JSON.stringify(data[0]),'readback');
+        }
+        const list=await rpc('list');
+        expect(paths.every(path=>list.files.some(f=>f.path===path)),'listing');
+        await rpc('launch');
+        const {viewer}=await import('./managed-replay.mjs');
+        const store={read:p=>m.FS.readFile('/savesth04/'+p)};
+        const api=viewer({m,store,mp:false,audio:{focus(){}},emit(){},fail:e=>{throw e}});
+        for(const bytes of data){
+            const path=paths[1];
+            await rpc('write',{path,bytes});
+            const {description:d}=await api.playback({action:'inspect',path});
+            const score=new DataView(new Uint8Array(bytes).buffer).getUint32(284,true)*10;
+            expect(d.character===1&&d.shot===1&&d.stages[0].score===score,'metadata '+JSON.stringify(d));
+        }
+        for(const score of [8150,28480]){
+            const bytes=new Uint8Array(data[2]);
+            new DataView(bytes.buffer).setUint32(284,score/10,true);
+            await rpc('write',{path:paths[0],bytes:Array.from(bytes)});
+            const {description:d}=await api.playback({action:'inspect',path:paths[0]});
+            expect(d.shot===1&&d.stages[0].score===score,'score scale');
+        }
+        api.stop();
+        const path='/savesth04/replay/demo.rpy';
+        m.FS.writeFile(path,new Uint8Array(data[1]));
+        const play=()=>{
+          expect(file('open',path,0),'open');
+          const states=[];
+          for(let n=0;n<550;n++){
+            tick(1);
+            if(n===249||n===549)states.push([m._th05_input_scene(),m._th05_replay_frame(),m._th04_local_state(0,2)]);
+          }
+          return states;
+        };
+
+        for(let i=0;i<4000&&m._th05_input_scene()!==14;i++)tick(1);
+        expect(m._th05_input_scene()===14,'demo '+m._th05_input_scene());
+        const after=play(),normal=play();
+        console.log('demo '+JSON.stringify([after,normal]));
+        expect(JSON.stringify(after)===JSON.stringify(normal)&&after[1][0]===4&&after[0][1]===250&&after[1][1]===550,'demo takeover');
+    }""",data)
+    page.close()
+    for standalone in (False,True):
+        page=launch(standalone)
+        page.evaluate("""async standalone=>{
+            if(!standalone)await rpc('launch');
+            document.querySelector('canvas').focus();
+            let now=performance.now();
+            if(!standalone)advance(now);
+            const steps=n=>{
+                if(standalone)return tick(n);
+                const end=m._th05_ticks()+n;
+                for(let i=0;i<6*n+50&&m._th05_ticks()<end;i++)advance(now+=5);
+                expect(m._th05_ticks()===end,'clock');
+            };
+            const press=async(code,keyCode,down)=>{
+                if(standalone)window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code,keyCode,bubbles:true}));
+                else await rpc('keyboard',{code,keyCode,down});
+            };
+            const tap=async(code,key)=>{await press(code,key,true);steps(2);await press(code,key,false);steps(9)};
+            await tap('KeyZ',90);steps(280);
+            await tap('ArrowUp',38);await tap('ArrowUp',38);await tap('KeyZ',90);
+            for(const c of 'BADAPPLE')await tap('Key'+c,c.charCodeAt(0));
+            m._th05_save();
+            const cfg=m.FS.readFile('/savesth04/th04_game.cfg');
+            expect(cfg.at(-2)===1,'unlock '+standalone);
+            await tap('Escape',27);await tap('KeyR',82);steps(60);
+            expect(m._th05_scene()===6,'R scene '+m._th05_scene());
+            expect(m._th04_launch_room(1,318,0,0,0),'start');
+            for(let i=0;i<300&&m._th04_local_state(0,12)<0;i++)tick(1);
+            const masks=[];
+            for(const [code,key] of [['Space',32],['Numpad7',103],['ControlLeft',17],['KeyJ',74],['KeyK',75]]){
+                await press(code,key,true);steps(1);await press(code,key,false);steps(1);
+            }
+            const path='/savesth04/replay/key.rpy';
+            expect(file('save',path),'keys save');
+            const bytes=m.FS.readFile(path),view=new DataView(bytes.buffer);
+            for(let i=1;i<=9;i+=2)masks.push(view.getUint16(344+i*2,true));
+            console.log('keys '+[standalone,...masks]);
+            expect(masks.join()==='32,256,128,32,16','masks');
+        }""",standalone)
+        page.close()
+    page=launch()
+    page.evaluate("""async()=>{
+        await rpc('launch');
+        const {start,roomTick,validateHeader,validateRow}=await import('./managed-room.mjs');
+        const {viewer,encode}=await import('./managed-replay.mjs');
+        const {createLocalSpectator}=await import('./pc98-local-spectator.mjs');
+        const header={game:'04',version:3,players:2,tickMs:1000/56,spectatorInputOnly:true,rules:[2,1,2,2,0,318,0,0,0]};
+        const rows=Array.from({length:179},(_,i)=>[i>=90?8:0,0,0]);
+        const canvas=document.querySelector('canvas');
+        const image=()=>canvas.toDataURL();
+        const x=()=>m._th04_local_state(0,0);
+        let error,state,shown;
+        const fail=e=>{error=e};
+        const wait=async done=>{
+            for(let i=0;i<500&&!done();i++){
+                if(error)throw error;
+                await new Promise(r=>setTimeout(r,5));
+            }
+            expect(done(),'seek timeout');
+        };
+        const reference={};
+        start(m,header.rules,-1);
+        m._th05_draw();m._th05_present();reference[0]=image();
+        for(let i=1;i<=121;i++){
+            roomTick(m,rows[i-1]);
+            if(i>=119){m._th05_present();reference[i]=image()}
+        }
+        expect(reference[0]!==reference[120]&&reference[120]!==reference[121],'distinct frames');
+        const bytes=encode(header,rows,[0]);
+        const api=viewer({m,store:{read:()=>bytes},mp:true,audio:{focus(){}},emit:e=>{
+            state=e.playback;
+            if(state.paused&&!state.seeking)shown=image();
+        },fail});
+        await api.playback({action:'open',path:'mp.rpy'});
+        await api.playback({action:'pause'});
+        for(const frame of [120,0]){
+            await api.playback({action:'seek',value:frame});
+            await wait(()=>!state.seeking);
+            const before=shown;
+            console.log('replay '+[frame,state.frame,x(),before===reference[frame]]);
+            expect(state.frame===frame&&x()===(frame?280:160)&&before===reference[frame],'replay frame');
+        }
+        api.stop();
+        let channel,last;
+        const watch=createLocalSpectator({game:'04',options:{netplayUrl:'ws://localhost/?room=test&run=1'},
+            stable:JSON.stringify,validateHeader,validateRow,onError:fail,joinLive:false,
+            channelFactory:()=>channel={postMessage({viewer,first}){
+                queueMicrotask(()=>channel.onmessage({data:{type:'slice',viewer,first,header,available:rows.length,rows:rows.slice(first,first+60)}}));
+            },close(){}},
+            createReplica(h,{onFrame}){
+                start(m,h.rules,-1);
+                let frame=0;
+                return {get frame(){return frame},advance(row){roomTick(m,row);frame++},
+                    present(){m._th05_present();last=[frame,x(),image()];onFrame(canvas)},stop(){}};
+            }});
+        watch.pause(true);
+        await wait(()=>watch.received===179&&watch.frames);
+        for(const frame of [119,120,121]){
+            watch.seek(frame);
+            await wait(()=>!watch.seeking);
+            console.log('watch '+[frame,last[0],last[1],last[2]===reference[frame]]);
+            expect(last[0]===frame&&last[1]===160+4*(frame-90)&&last[2]===reference[frame],'watch frame');
+        }
+        watch.stop();
+    }""")
+    page.close()
+    browser.close()

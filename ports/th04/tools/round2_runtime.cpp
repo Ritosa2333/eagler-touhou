@@ -4,6 +4,7 @@
 #include "portable/Platform.hpp"
 #include "Game/Game.h"
 #include "Game/Stage/Stage.h"
+#include "Game/Stage/Summary/Summary.h"
 #include "Game/Stage/Chara/Chara.h"
 #include "Game/Practice/Practice.h"
 #include "gameLib/th5DatFile/CD2CDG/CD2CDGFile.h"
@@ -106,6 +107,125 @@ struct PracticeTests {
     assert(s->Player(1)->m_nextLifeComeTimeLeft==0 && s->Bombs(1)==2);
     v.m_replay.CloseStage();
     CStage::localPlayers=1;
+ }
+ static void checkCombat(CGlobalVariableAndStatistics& v) {
+    auto begin=[&](int seats,int stage=0,int rank=1,int chara=1) {
+        CStage::localPlayers=seats;
+        v.m_playStage=stage;
+        v.m_playDifficulty=rank;
+        v.m_playChara=chara;
+        v.m_playShotType=0;
+        v.OnBeginGame();
+        v.m_randomSeed[stage]=stage==5?320:318;
+        auto s=std::make_unique<CStage>();
+        s->Initialize();
+        s->m_bLogo=false;
+        return s;
+    };
+    for(int seats:{1,2,3}) for(bool impact:{false,true}) {
+        auto s=begin(seats);
+        auto* p=s->Player(0);
+        auto* shots=s->m_pCharaBullet;
+        p->m_invulnerableTimeLeft=0;
+        if(impact) {
+            p->SetPower(128);
+            shots->m_laserTime=191;
+            p->m_bMiss=true;
+        } else {
+            p->m_nextLifeComeTimeLeft=33;
+            p->m_cannotControlTimeLeft=65;
+        }
+        const auto x=p->GetCurX();
+        const int stock=s->Bombs(0);
+        s->m_curFrame=0;
+        s->StepFrame(8|32|16);
+        assert(s->Bombs(0)==stock-1 && !p->m_nextLifeComeTimeLeft);
+        assert(p->GetCurX()==x && !p->m_charaShootTimer);
+        if(impact) {
+            assert(shots->m_laserTime==32);
+            assert(s->GetDamageFromChara(x,1000,1024,64,false)==0);
+        }
+        v.m_replay.CloseStage();
+    }
+    for(int seats:{1,2,3}) {
+        auto s=begin(seats,0,3);
+        int live=seats==1?0:1;
+        for(int i=0;i<seats;i++) if(i!=live)s->Lives(i)=0;
+        s->Player(live)->DropBomb();
+        s->m_curFrame=1524;
+        for(int j=0;j<13;j++)assert(s->GetDamageFromChara(100,100,8,8,false)==5);
+        for(int i=0;i<seats;i++)assert(s->PlayerDamage(i)==(i==live?65:0));
+        assert(s->GetDamageFromChara(100,100,8,8,true)==1);
+        v.m_replay.CloseStage();
+    }
+    {
+        auto s=begin(2,5);
+        s->Lives(0)=0;s->Lives(1)=1;
+        s->m_nLifeOnContinue=5;
+        s->m_curNPointItem=64;
+        s->m_curNGraze=88;
+        s->m_dreamScore=0;
+        for(int i:{0,1})s->Player(i)->SetPower(21);
+        s->m_pBoss=new CBossStage6;
+        s->m_pBoss->m_bSuccessDefeat=true;
+        int score=s->m_curScore;
+        s->m_pSummary->CaptureSnapshot();
+        const auto& snap=s->m_pSummary->m_snapshot;
+        assert(!snap.components[4] && snap.bonus==49440 && s->m_curScore-score==49440);
+        v.m_replay.CloseStage();
+    }
+    v.m_playChara=0;
+    CStage::initialSpares=3;
+    CStage::initialBombs=2;
+    {
+        auto s=begin(3,0,3,0);
+        for(int i=0;i<1524;i++)s->StepFrame(0);
+        int score=s->m_curScore;
+        auto& e=s->m_pEnemy->m_enemy[12];
+        int hp=e.life;
+        CStage::localInput[1]=16;
+        s->StepFrame(0);
+        CStage::localInput[1]=0;
+        assert(!s->Alive(0) && s->Alive(1) && !s->Alive(2));
+        assert(s->PlayerDamage(0)==0 && s->PlayerDamage(1)==65 && s->PlayerDamage(2)==0);
+        assert(hp==32 && e.life==27 && s->m_curScore-score==305);
+        v.m_replay.CloseStage();
+    }
+    CStage::initialSpares=0;
+    for(int live:{0,1}) {
+        auto s=begin(2,0,1,0);
+        for(int i:{0,1})s->Player(i)->m_curX=192*16;
+        s->Player(live)->m_invulnerableTimeLeft=10000;
+        for(int i=0;i<=5831;i++){
+            s->StepFrame(0);
+            if(i==5498)assert(s->m_playerPerformance==12);
+            if(i==5499)assert(s->m_playerPerformance==13);
+        }
+        assert(s->Alive(live) && !s->Alive(1-live));
+        bool found=false;
+        for(const auto& b:s->m_pEnemyBullet->m_bullets)
+            if(b.flag==1 && b.age<2 && b.curAngle==102 && b.curSpeed==29)found=true;
+        assert(found);
+        v.m_replay.CloseStage();
+    }
+    CStage::initialSpares=2;
+    CStage::initialBombs=3;
+    unsigned noShot=0;
+    for(int shot:{0,1}){
+        auto s=begin(3,0,1,0);
+        for(int i=0;i<480;i++){
+            CStage::localInput[1]=i==478&&shot?32:0;
+            s->StepFrame(0);
+        }
+        int n=0;
+        for(auto& b:s->m_seats[1].shots->m_bullets)n+=b.flag==1;
+        assert(n==shot);
+        if(!shot)noShot=s->CoopHash();
+        else assert(noShot!=s->CoopHash());
+        v.m_replay.CloseStage();
+    }
+    CStage::localPlayers=1;
+    puts("deathbomb control, laser, single-owner damage and zero-spare clear verified");
  }
  static void checkExtraLock(CGlobalVariableAndStatistics& v) {
     v.m_playStage=6;
@@ -250,11 +370,11 @@ struct PracticeTests {
     {
         CPopupNumber numbers(&s);
         numbers.Step();
-        numbers.AddNumber(512,512,100,1,1,1);
+        numbers.AddNumber(512,512,100,CPopupNumber::Color::White,true);
         assert(numbers.m_visibleCount==0);
         numbers.Step();
         assert(numbers.m_visibleCount==1 && numbers.m_visibleSlots[0]==0);
-        numbers.AddNumber(512,512,100,1,1,0);
+        numbers.AddNumber(512,512,100,CPopupNumber::Color::Yellow,false);
         assert(numbers.m_visibleCount==1);
         numbers.Step();
         assert(numbers.m_visibleCount==2 && numbers.m_visibleSlots[1]==200);
@@ -312,6 +432,7 @@ struct PracticeTests {
     auto &v=g.m_globalVar;
     checkPracticeWarp(v);
     checkCoopBomb(v);
+    checkCombat(v);
     checkExtraLock(v);
     checkFixedMidboss(v);
     v.m_playStage=3;
@@ -826,10 +947,10 @@ struct PracticeTests {
         player.m_bMiss=true;
         player.Step();
         assert(practice::HitCount()==1 && original::Stats().misses==0);
-        if(mode==1)scene->m_curGameKeyState=16;
+        if(mode==1)player.m_keys=16;
         player.m_bMiss=true;
         player.Step();
-        scene->m_curGameKeyState=0;
+        player.m_keys=0;
         for(int i=0;i<40;++i)player.Step();
         assert(practice::HitCount()==1 && original::Stats().misses==(mode==0));
         assert(scene->m_nCurLife==lives-(mode==0));
