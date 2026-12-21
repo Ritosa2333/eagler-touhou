@@ -31,6 +31,12 @@ test('cooperative core with the current ordinary sources', async t => {
     run(compiler, [...flags, '-fsyntax-only', 'src/runtime/WorldExports.cpp', 'src/game/PerfectHud.cpp'], stage);
   });
   await t.test('ordinary random vectors', () => check('random', [join(normal, 'tests/native/random.cpp')]));
+  await t.test('ordinary enemy movement vectors', () => check('enemy', [
+    join(normal, 'tests/native/enemy-rules.cpp'), 'src/game/EnemyRules.cpp']));
+  await t.test('ordinary freeze accounting vectors', () => check('area', [
+    join(normal, 'tests/native/freeze-accounting.cpp'), 'src/game/FreezeAccounting.cpp']));
+  await t.test('cooperative hit window and freeze cap', () => check('player', [
+    join(import.meta.dirname, 'coop-player-rules.cpp'), 'src/game/PlayerHitRules.cpp', 'src/game/FreezeRules.cpp']));
   await t.test('cooperative boss thresholds', () => check('boss', [join(import.meta.dirname, 'coop-boss-health.cpp')]));
   await t.test('ice upgrades drops once on death and on phase change', () => {
     const game = ['StageWorld', 'EnemyRandomMovement', 'EnemyRules', 'EnemyPhaseRules', 'EnemyDropRules',
