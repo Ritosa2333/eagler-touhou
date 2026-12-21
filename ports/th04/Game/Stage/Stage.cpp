@@ -1410,7 +1410,7 @@ unsigned CStage::CoopHash() const
 		point(p->m_touchX,p->m_touchY);
 		add(i?seat.lives:m_nCurLife); add(i?seat.bombs:m_nCurBomb);
 		add(p->m_bMiss); add(p->m_invulnerableTimeLeft); add(p->m_nextLifeComeTimeLeft);
-		add(seat.deathbombWait);
+		add(seat.deathbombWait); add(seat.deathbombRequest); add(seat.deathbombCommitted);
 		add(seat.rescue.presses); add(seat.misses); add(seat.damage);
 		const auto hashShot=[&](const CHARA_BULLET& b) {
 			add(b.flag); add(b.age); point(b.curX,b.curY); point(b.lastX,b.lastY);
@@ -1598,6 +1598,7 @@ void CStage::StepPlayers()
 	for (int i=0; i<m_playerCount; ++i) {
 		auto* p=Player(i);
 		m_seats[i].deathbombRequest=false;
+		m_seats[i].deathbombCommitted=false;
 		m_seats[i].previousKeys=p->m_keys;
 		p->m_keys=i ? localInput[i] : m_curGameKeyState;
 		p->m_bBombDisabled=m_pChara->m_bBombDisabled;
@@ -1623,10 +1624,17 @@ void CStage::StepPlayers()
 		}
 		if (count) {
 			if (m_bInCharaBomb) {
-				for (int i=0;i<count;++i) deathbombs[i]->SpendBomb();
+				for (int i=0;i<count;++i) {
+					deathbombs[i]->SpendBomb();
+					m_seats[deathbombs[i]->m_seat].deathbombCommitted=true;
+				}
 			} else {
-				for (int i=1;i<count;++i) deathbombs[i]->SpendBomb();
+				for (int i=1;i<count;++i) {
+					deathbombs[i]->SpendBomb();
+					m_seats[deathbombs[i]->m_seat].deathbombCommitted=true;
+				}
 				deathbombs[0]->DropBomb();
+				m_seats[deathbombs[0]->m_seat].deathbombCommitted=true;
 			}
 		} else if (normal) normal->DropBomb();
 	}
@@ -1638,13 +1646,20 @@ void CStage::StepPlayers()
 		CChara* deathbombs[3]{};
 		int count=0;
 		for (int i=0; i<m_playerCount; ++i)
-			if (m_seats[i].deathbombRequest) deathbombs[count++]=Player(i);
+			if (m_seats[i].deathbombRequest && !m_seats[i].deathbombCommitted) deathbombs[count++]=Player(i);
 		if (count) {
 			if (m_bInCharaBomb) {
-				for (int i=0;i<count;++i) deathbombs[i]->SpendBomb();
+				for (int i=0;i<count;++i) {
+					deathbombs[i]->SpendBomb();
+					m_seats[deathbombs[i]->m_seat].deathbombCommitted=true;
+				}
 			} else {
-				for (int i=1;i<count;++i) deathbombs[i]->SpendBomb();
+				for (int i=1;i<count;++i) {
+					deathbombs[i]->SpendBomb();
+					m_seats[deathbombs[i]->m_seat].deathbombCommitted=true;
+				}
 				deathbombs[0]->DropBomb();
+				m_seats[deathbombs[0]->m_seat].deathbombCommitted=true;
 			}
 		}
 	}
