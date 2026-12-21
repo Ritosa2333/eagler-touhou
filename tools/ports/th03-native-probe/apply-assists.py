@@ -935,6 +935,26 @@ replace('src/app/runtime/host_surface.cpp', '''	for(std::size_t y = 0U; y < sour
 		}
 	}''')
 
+# The collision map is 52,992 adjacent 0/1 bytes on Wasm. Keep the exact
+# snapshot layout, but check capacity once instead of once per cell.
+replace('src/core/rollback_snapshot.cpp', '#include <concepts>', '#include <bit>\n#include <concepts>')
+replace('src/core/rollback_snapshot.cpp', '\t\t\treturn one(value.raw());',
+        '''			return one(value.raw());
+		} else if constexpr(std::same_as<Type, decltype(detail::DeterministicState::collision_map)>) {
+			static_assert(sizeof(Type) == detail::player_count * detail::collmap_width * detail::collmap_height);
+			static_assert(std::bit_cast<std::uint8_t>(false) == 0 && std::bit_cast<std::uint8_t>(true) == 1);
+			return derived().raw(std::as_bytes(std::span{value}));''')
+replace('src/core/rollback_snapshot.cpp', '\tByteWriter(std::span<std::byte> bytes, std::size_t offset) noexcept :',
+        '''	bool raw(std::span<const std::byte> bytes) noexcept
+	{
+		if(offset_ + bytes.size() > bytes_.size()) return false;
+		std::ranges::copy(bytes, bytes_.data() + offset_);
+		offset_ += bytes.size();
+		return true;
+	}
+
+	ByteWriter(std::span<std::byte> bytes, std::size_t offset) noexcept :''')
+
 # Prototype a local-only semantic snapshot boundary for an active VS process.
 # Network and audio-device state are deliberately outside this snapshot.
 # The visual snapshots belong to this runtime and never cross the network. Use

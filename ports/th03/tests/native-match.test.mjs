@@ -415,4 +415,14 @@ for(const surrender of [0,1])test(`a scheduled correction preserves the paint ti
  peerFrames.length=0;stepTime=0;
  for(let i=0;i<5;i++)match.tick();
  assert.deepEqual(peerFrames,[[9,40],[10,48],[11,56],[12,64],[13,64]],'the display never reads an unconfirmed pose');
+ // A slow paint yields, but a fast one can finish the remaining five ticks.
+ for(let i=0;i<6;i++)match.tick();
+ channel.onmessage({data:JSON.stringify({type:'native-rollback-input',frame:9,input:8})});
+ tasks.shift()();
+ assert.equal(match.pacing.recoveryFrames,7);
+ stepTime=3;match.tick();
+ assert.equal(match.pacing.recoveryFrames,5,'paint still respects the recovery time budget');
+ stepTime=0.5;match.tick();
+ assert.equal(match.frame,21,'finish recovery and present the queued live tick');
+ assert.equal(events.filter(value=>value===20).length,1,'sample the queued input only once');
 });

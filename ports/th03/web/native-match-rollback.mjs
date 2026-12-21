@@ -120,8 +120,8 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
       if(running)try{drain();}catch(error){fail(error);}
     });
   }
-  function drain(maxSteps=RECOVERY_STEPS,maxMs=RECOVERY_MS){
-    const deadline=now()+maxMs;let steps=0;
+  function drain(maxSteps=RECOVERY_STEPS){
+    const deadline=now()+RECOVERY_MS;let steps=0;
     const spent=()=>steps>=maxSteps||(steps>0&&now()>=deadline);
     if(correction!==Infinity){
       const frame=correction;correction=Infinity;
@@ -210,8 +210,8 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
     });
   }
   function advancePaint(recovering){
-    // Finish a short trailing slice in time for this paint if possible.
-    if(recovering)drain(4,5);
+    // Use the remaining time budget before paint, even if more than one background slice fits.
+    if(recovering)drain(sync.maxPrediction);
     // Send the fresh frontier input first; historical steps use stored inputs.
     // An already queued recovery does not take away the paint's forward tick.
     // The correction barrier above keeps this speculative tick out of the tape.
