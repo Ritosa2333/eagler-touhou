@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import {cp, mkdtemp, rm} from 'node:fs/promises';
+import {mkdtemp, readFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import test from 'node:test';
+import {describeCoreInputs} from '../../th128/tools/build-runtime.mjs';
+import {normal, patchPath, project, readSources} from '../tools/coop-source.mjs';
 
-const normal = resolve(import.meta.dirname, '../../th128');
 const native = resolve(import.meta.dirname, '../native');
 const compiler = process.env.CXX || 'g++';
 
@@ -15,21 +16,19 @@ function run(command, args, cwd) {
 }
 
 test('cooperative core with the current ordinary sources', async t => {
-  const stage = await mkdtemp(join(tmpdir(), 'th128-overlay-'));
-  t.after(() => rm(stage, {recursive: true, force: true}));
-  await cp(join(normal, 'src'), join(stage, 'src'), {recursive: true});
-  run('git', ['-c', 'core.autocrlf=false', 'apply', '--ignore-space-change', '--whitespace=nowarn',
-    join(native, 'world-coop.patch')], stage);
+  const output = await mkdtemp(join(tmpdir(), 'th128-overlay-'));
+  t.after(() => rm(output, {recursive: true, force: true}));
+  const stage = process.env.TH128_MP_EDIT || output;
+  if (stage === output) project(stage, readSources(normal), await readFile(patchPath));
   const flags = ['-std=c++20', '-ffp-contract=off', '-Isrc', '-I' + native, '-I' + join(normal, 'tests')];
+  const compiled = new Set();
   function check(name, files) {
-    const exe = join(stage, name + (process.platform === 'win32' ? '.exe' : ''));
+    for (const file of files) compiled.add(file);
+    const exe = join(output, name + (process.platform === 'win32' ? '.exe' : ''));
     run(compiler, [...flags, ...files, '-o', exe], stage);
     run(exe, [], stage);
   }
 
-  await t.test('runtime and HUD compile', () => {
-    run(compiler, [...flags, '-fsyntax-only', 'src/runtime/WorldExports.cpp', 'src/game/PerfectHud.cpp'], stage);
-  });
   await t.test('ordinary random vectors', () => check('random', [join(normal, 'tests/native/random.cpp')]));
   await t.test('ordinary enemy movement vectors', () => check('enemy', [
     join(normal, 'tests/native/enemy-rules.cpp'), 'src/game/EnemyRules.cpp']));
@@ -45,5 +44,10 @@ test('cooperative core with the current ordinary sources', async t => {
       'RouteHandoffRules', 'StageControl', 'StageSessionIdentity'];
     check('drops', [join(import.meta.dirname, 'coop-stage-drops.cpp'), ...game.map(file => 'src/game/' + file + '.cpp'),
       'src/ecl/EclProgram.cpp', 'src/ecl/EclVm.cpp', 'src/animation/AnmLogic.cpp', 'src/animation/AnmScene.cpp']);
+  });
+  const units = process.env.TH128_MP_EDIT ? describeCoreInputs().translationUnits :
+    ['src/runtime/WorldExports.cpp', 'src/game/PerfectHud.cpp'];
+  await t.test('compile remaining native sources', () => {
+    run(compiler, [...flags, '-fsyntax-only', ...units.filter(file => !compiled.has(file))], stage);
   });
 });
