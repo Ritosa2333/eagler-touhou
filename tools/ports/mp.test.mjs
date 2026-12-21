@@ -130,6 +130,18 @@ test('a conflicting ordinary change opens as current code and must be resolved b
   assert.equal(readFileSync(file, 'utf8'), newer);
 });
 
+test('an edit near the end of a header leaves earlier hunks readable as the same patch', t => {
+  const {work, patch, run} = checkout(t);
+  const path = 'src/game/IceHost.hpp';
+  const first = () => readFileSync(patch, 'utf8').split('--- a/' + path)[1].split(/^@@ /m, 2)[1];
+  run('edit');
+  const earlier = first();
+  assert.ok(earlier.includes('LaserTarget'));
+  appendFileSync(join(work, path), '\n// last line\n');
+  run('save');
+  assert.equal(first(), earlier);
+});
+
 test('an unrelated edit keeps all existing file sections byte-for-byte', t => {
   const {work, patch, run} = checkout(t);
   run('edit');

@@ -58,6 +58,14 @@ export function changedFiles(ordinary, edited) {
   return changed.sort();
 }
 
+export function patchSections(text) {
+  return new Map(text.split(/(?=^--- a\/src\/)/m).filter(Boolean).map(part => {
+    const header = /^--- a\/(src\/[^\r\n]+)\r?\n\+\+\+ b\/\1\r?\n/.exec(part);
+    if (!header) throw Error('只支持对 src 下同名文件的修改');
+    return [header[1], part];
+  }));
+}
+
 export function project(root, ordinary, patch, {resolveConflicts = false} = {}) {
   writeSources(root, ordinary);
   const input = patch.toString('utf8').replaceAll('\r\n', '\n');

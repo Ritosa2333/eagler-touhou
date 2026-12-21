@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {basename, dirname, isAbsolute, join, relative, resolve, sep} from 'node:path';
 import {parseArgs} from 'node:util';
 import {describeCoreInputs} from '../../ports/th128/tools/build-runtime.mjs';
-import {changedFiles, gitFiles, hashes, multiplayer, normal, patchPath, project, readSources, sha,
+import {changedFiles, gitFiles, hashes, multiplayer, normal, patchPath, patchSections, project, readSources, sha,
   writeSources} from '../../ports/th128-mp/tools/coop-source.mjs';
 
 const repo = realpathSync(resolve(import.meta.dirname, '../..'));
@@ -64,17 +64,9 @@ function open(work, current, marker) {
   reportConflicts(rejected);
 }
 
-function sections(text) {
-  return new Map(text.split(/(?=^--- a\/src\/)/m).filter(Boolean).map(part => {
-    const header = /^--- a\/(src\/[^\r\n]+)\r?\n\+\+\+ b\/\1\r?\n/.exec(part);
-    if (!header) throw Error('只支持对 src 下同名文件的修改');
-    return [header[1], part];
-  }));
-}
-
 function difference(tmp, current, edited, changed, stamp) {
   const {files: ordinary, patch} = current;
-  const previous = sections(patch.toString('utf8'));
+  const previous = patchSections(patch.toString('utf8'));
   const paths = changed.filter(path => !previous.has(path) || stamp.saved?.[path] !== sha(edited[path]));
   for (const path of previous.keys()) {
     if (!changed.includes(path)) previous.delete(path);
@@ -86,8 +78,10 @@ function difference(tmp, current, edited, changed, stamp) {
   const {stdout} = gitFiles(tmp, ['diff', '--no-index', '--no-prefix', '--no-color', '--no-renames',
     '--no-ext-diff', '--no-textconv', '--diff-algorithm=myers', '--unified=3', '--inter-hunk-context=0',
     '--', 'a/src', 'b/src'], undefined, [1]);
-  const body = stdout.toString('utf8').replace(/^(?:diff --git |index )[^\n]*\n/gm, '');
-  for (const [path, part] of sections(body)) {
+  const body = stdout.toString('utf8')
+    .replace(/^(?:diff --git |index )[^\n]*\n/gm, '')
+    .replace(/^(@@ -[\d,]+ \+[\d,]+ @@) [^\r\n]*/gm, '$1');
+  for (const [path, part] of patchSections(body)) {
     previous.set(path, patch.includes('\r\n') ? part.replaceAll('\n', '\r\n') : part);
   }
   return Buffer.from([...previous.values()].join(''));

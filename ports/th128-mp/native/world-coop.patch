@@ -185,16 +185,15 @@
          std::optional<bullet::BulletVisuals::Visual> visual;
          std::list<std::uint32_t>::iterator bucketLink,globalLink;
      };
-@@ -72,7 +76,7 @@
-     struct Activation {std::uint64_t animation=0;int elapsed=0;bool active=false;};
+@@ -73,6 +77,7 @@
      std::array<Activation,2> activations_{};
      std::uint64_t charge_=0;
--    bool configured_=false,executing_=false,perfectBatch_=false,perfectPending_=false;
-+    bool configured_=false,executing_=false,perfectBatch_=false,perfectPending_=false,laserBrokeSeed_=false;
+     bool configured_=false,executing_=false,perfectBatch_=false,perfectPending_=false;
++    bool laserBrokeSeed_=false;
      std::string failure_;
      bool fail(std::string reason,std::string& error);
      bool checked(std::string& error);
-@@ -86,6 +90,7 @@
+@@ -86,6 +91,7 @@
      bool breakFromLasers(std::span<const laser::LineSnapshot> lasers,bullet::Position player,std::string& error);
      void release(std::uint32_t index);
      bool shatter(std::uint64_t animation,std::string& error);
