@@ -31,6 +31,8 @@ export function bindInput(m, canvas) {
     const keypad = {Numpad1:97,Numpad3:99,Numpad7:103,Numpad9:105};
     const code = e => keypad[e.code] ?? (e.code === 'ShiftLeft' ? 160 : e.code === 'ShiftRight' ? 161 : e.keyCode);
     function key(e) {
+        if (document.activeElement === canvas && !e.altKey && !e.metaKey && !e.repeat &&
+            e.type === 'keydown' && /^Key[A-Z]$/.test(e.code)) m._th04_about_letter(e.code.charCodeAt(3));
         for (const [seat,layout] of layouts.entries()) {
             const bit = layout[e.code];
             if (!bit || e.altKey || e.metaKey || document.activeElement !== canvas) continue;
@@ -43,7 +45,7 @@ export function bindInput(m, canvas) {
         const k = code(e);
         if ((e.metaKey || e.altKey || (e.ctrlKey && k===82)) && !held.has(k)) return;
         if (document.activeElement !== canvas && !held.has(k)) return;
-        if (![8,9,13,16,17,27,32,33,34,35,36,37,38,39,40,45,46,65,68,70,81,82,83,85,88,90,97,99,103,105,160,161].includes(k)
+        if (![8,9,13,16,17,27,32,33,34,35,36,37,38,39,40,45,46,65,68,70,74,75,81,82,83,85,88,90,97,99,103,105,160,161].includes(k)
             && !(k >= 112 && k <= 118) && k !== 123 && !(k >= 48 && k <= 57)) return;
         e.preventDefault();
         if (e.repeat) return;

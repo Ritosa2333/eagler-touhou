@@ -4,7 +4,7 @@ export const SAVE_ROOT = '/savesth04';
 export function userPath(value) {
     if (typeof value !== 'string' || value.length > 240) throw Error('Invalid user path');
     const path = value.startsWith(SAVE_ROOT + '/') ? value.slice(SAVE_ROOT.length + 1) : value;
-    if (!/^(?:APS\.csv|th04_game\.cfg|th04_score\.dat|thprac-th04\.ini|practice-progress\.dat|replay\/(?:[^/\\:]+\/)?[^/\\:]+\.rpy)$/i.test(path) || path.includes('..'))
+    if (!/^(?:APS\.csv|th04_game\.cfg|th04_score\.dat|thprac-th04\.ini|practice-progress\.dat|replay\/(?:[^/\\:]+\/)?[^/\\:]+\.rpy)$/i.test(path) || path.split('/').some(part=>part==='.'||part==='..'))
         throw Error('Invalid TH04 user path');
     return path;
 }
@@ -13,7 +13,7 @@ export function validateUserFile(path, bytes) {
     path = userPath(path);
     if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > 32 * 1024 * 1024)
         throw Error('Invalid user file bytes');
-    if (path.endsWith('.rpy') && (bytes.length < 340 || String.fromCharCode(...bytes.subarray(0, 4)) !== 'RPY '))
+    if (/\.rpy$/i.test(path) && (bytes.length < 340 || String.fromCharCode(...bytes.subarray(0, 4)) !== 'RPY '))
         throw Error('Invalid TH04 replay');
     if (path === 'th04_game.cfg' && (bytes.length < 52 || bytes.length > 4096))
         throw Error('Invalid TH04 configuration');
@@ -42,7 +42,7 @@ export function createStore(module, players=1, validateReplay) {
     const fs = module.FS;
     function physical(path) {
         if(players===1)return SAVE_ROOT+'/'+userPath(path);
-        if(!/^replay\/(?:[^/\\:]+\/)?th04mp_(?:\d{2}|ud[a-z0-9]{4})\.rpy$/i.test(path)||path.includes('..'))throw Error('TH04 录像路径无效');
+        if(!/^replay\/(?:[^/\\:]+\/)?th04mp_(?:\d{2}|ud[a-z0-9]{4})\.rpy$/i.test(path)||path.split('/').some(part=>part==='.'||part==='..'))throw Error('TH04 录像路径无效');
         return '/savesth04mp/'+path;
     }
     let pending = Promise.resolve();

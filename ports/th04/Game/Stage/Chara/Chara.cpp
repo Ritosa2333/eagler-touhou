@@ -325,11 +325,7 @@ bool CChara::RequestsBomb() const
 	// At 33 the eighth and last deathbomb input is due. Compare the
 	// sender's sample tick, even if their queue shrank during catch-up.
 	const auto& seat=m_pStage->m_seats[m_seat];
-	if (!CCommonFunctionInput::XKey(m_keys) || m_pStage->Challenge() || m_pStage->m_bInCharaBomb || m_bBombDisabled ||
-		m_pStage->Bombs(m_seat)<=0 && !practice::Enabled(practice::InfiniteBombs)) return false;
-	if (m_nextLifeComeTimeLeft==0)
-		return !m_pStage->m_bInCharaBomb;
-	return m_nextLifeComeTimeLeft>32 &&
+	return CCommonFunctionInput::XKey(m_keys) && CanBomb() &&
 		(m_nextLifeComeTimeLeft!=33 || seat.deathbombWait<=seat.inputAge);
 }
 

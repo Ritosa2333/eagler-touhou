@@ -264,14 +264,11 @@ bool CReplay::LoadFile(const char *fileName, bool verifyRuntime)
 	FAIL_CLOSE_RETURN((*(int*)buf)!=(*(int*)sig))
 	FAIL_CLOSE_RETURN(fread(buf,1,4,fp)!=4)
 	const int replayVersion=*(int*)buf;
-	if (verifyRuntime)
-		FAIL_CLOSE_RETURN(replayVersion!=CGame::GVar().m_gameVersion&&replayVersion!=CGame::GVar().m_gameVersion+1)
-	else
-		FAIL_CLOSE_RETURN(replayVersion<1 || replayVersion>2)
+	const int baseVersion=verifyRuntime ? CGame::GVar().m_gameVersion : 1;
+	FAIL_CLOSE_RETURN(replayVersion!=baseVersion && replayVersion!=baseVersion+1)
 	FAIL_CLOSE_RETURN(fread(buf,1,16,fp)!=16)
-	if (verifyRuntime)
-		for (int i=0;i<16;i++)
-			FAIL_CLOSE_RETURN(buf[i]!=CGame::GVar().m_modMD5[i])
+	for (int i=0;i<16;i++)
+		FAIL_CLOSE_RETURN(buf[i]!=(verifyRuntime ? CGame::GVar().m_modMD5[i] : 0))
 
 	FAIL_CLOSE_RETURN(fread(&m_playerName,1,8,fp)!=8)
 	FAIL_CLOSE_RETURN(fread(&m_saveTime,4,1,fp)!=1)
@@ -314,7 +311,7 @@ bool CReplay::LoadFile(const char *fileName, bool verifyRuntime)
 		}
 	}
 	FAIL_CLOSE_RETURN(!anyStage)
- if(replayVersion!=CGame::GVar().m_gameVersion){
+ if(replayVersion!=baseVersion){
   FAIL_CLOSE_RETURN(!m_bPracticeMode||!practice::ReadReplay(fp,m_practiceConfig,m_practiceVersion,m_playDifficulty,m_stageFlag))
  }
  for(auto& motion:m_touchMotion)motion.clear();

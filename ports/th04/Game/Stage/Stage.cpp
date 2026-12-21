@@ -1616,7 +1616,10 @@ void CStage::StepPlayers()
 		for (int i=0; i<m_playerCount; ++i) {
 			auto* p=Player(i);
 			if (!Alive(i) || !p->RequestsBomb()) continue;
-			if (p->m_bMiss || p->m_nextLifeComeTimeLeft) {
+			const bool hit=p->m_bMiss && !p->m_invulnerableTimeLeft;
+			if (hit || p->m_nextLifeComeTimeLeft) {
+				// The shared invulnerability will consume the collision before Step().
+				if (hit) m_seats[i].shots->ClampLaserOnMiss();
 				m_seats[i].deathbombRequest=true;
 				deathbombs[count++]=p;
 			}
