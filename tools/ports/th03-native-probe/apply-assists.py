@@ -886,6 +886,12 @@ replace('src/present/main_rollback.cpp',
         '\twarning_gauge.nonblocking_interstitial_frames_ = state.warning_nonblocking_frames;\n\twarning_gauge.nonblocking_interstitial_player_mask_ = state.warning_nonblocking_mask;')
 
 # Warning cut-ins can be predicted because presenter and round state are saved.
+# A deferred palette write can stay pending for all 27 Warning samples.
+# The raster saves both palettes and the presenter saves the dirty latch.
+replace('src/present/main_rollback.cpp', 'palette.baseline_ready_ && !palette.dirty_ &&',
+        'palette.baseline_ready_ && (!palette.dirty_ || warning_gauge.interstitial_active_) &&')
+replace('src/present/main_rollback.cpp', '!state.palette_baseline_ready || state.palette_dirty ||',
+        '!state.palette_baseline_ready || (state.palette_dirty && !state.warning_interstitial_active) ||')
 replace('src/present/main_rollback.cpp', '\t\tstate.warning_interstitial_active ||\n', '')
 replace('src/present/main_rollback.cpp', '\t\tstate.hud_late_state_pending ||\n', '')
 for condition in ('!warning_gauge.interstitial_active_', '!hud_result.hud_late_state_pending_',

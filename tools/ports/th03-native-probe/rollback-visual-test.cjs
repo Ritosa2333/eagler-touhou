@@ -425,8 +425,14 @@ const samePixels = (a, b, message) => assert.equal(Buffer.compare(a, b), 0, mess
       step(battle, left | (rapid || hold ? 32 : 0), right | (rapid || hold || holdP2 ? 32 : 0));
     }
     for (let f = 0; f <= cut + 27; ++f) {
-      const offset = f - cut;
-      if (offset === -6 || offset === 22) assert.equal(battle._th03_classic_capture(0), 1);
+      // The earlier P2 Warning interrupts a pending palette write. A failed
+      // capture here forces both peers to wait for input on every held tick.
+      const offset = f - (period === 24 && f <= 2078 + 27 ? 2078 : cut);
+      if (offset === -6 || (offset >= 1 && offset <= 27)) {
+        const slot = offset === -6 || offset === 22 ? 0 : 1;
+        assert.equal(battle._th03_classic_capture(slot), 1, 'Warning snapshot before tick ' + f);
+        if (slot === 1) battle._th03_classic_release_visual(slot);
+      }
       advance(f);
       if (offset < -6) continue;
       assert.equal(battle._th03_semantic_interstitial(), +(offset >= 0 && offset < 27));
