@@ -166,6 +166,8 @@ void MainBombsPresenter::eagler_compose_bomb(
             '#include "th03/present/main_warning_gauge.hpp"\n' + include)
     replace(warning, '!mrs_put_8(', '!eagler_visual::portrait(', count=2)
     disable_warning_flashes(replace, warning)
+    replace(warning, '\tnext_interstitial_sample_++;',
+            '\teagler_visual::held_warning = eagler_options::reduced_flash;\n\tnext_interstitial_sample_++;')
     replace('src/present/cels.cpp', '\tconst auto current = raster.pixel(raster.access_page(), destination);',
             '\tif(!clear && color == 0U) return true;\n'
             '\tconst auto current = raster.pixel(raster.access_page(), destination);')

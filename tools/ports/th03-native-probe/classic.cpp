@@ -42,6 +42,8 @@ std::unique_ptr<th03::app::ClassicRunner> runner;
 std::unique_ptr<th03::app::ClassicAudioSession> audio;
 std::vector<th03::present::ComposedPixel> pixels(th03::present::graphics_page_pixels);
 std::array<std::uint32_t, th03::present::graphics_page_pixels> rgba{};
+bool full_frame_ready = false;
+bool legacy_charge = false;
 std::vector<th03::audio::PmdCanonicalStereoSample> samples;
 std::vector<th03::audio::PmdCanonicalStereoSample> shot_samples;
 std::vector<std::byte> replay_bytes;
@@ -114,6 +116,7 @@ int drain() {
 }
 extern "C" {
 EMSCRIPTEN_KEEPALIVE void th03_classic_reduced_flash(int enabled) {
+	full_frame_ready = false;
 	th03::eagler_options::reduced_flash = enabled != 0;
     if(runner) runner->set_reduced_flash(enabled != 0);
 }
@@ -142,6 +145,8 @@ int th03_classic_create_mode(bool versus,const th03::GameInit* checkpoint=nullpt
 	th03::peer_poses::select(-1);
 	hosts = {};
 	th03::eagler_visual::reset();
+	full_frame_ready = false;
+	legacy_charge = false;
 	replaying_visual = false;
 	silent_audio = false;
 	th03_capture_shot_owner = 0;
@@ -223,6 +228,7 @@ int th03_classic_create_mode(bool versus,const th03::GameInit* checkpoint=nullpt
 int th03_classic_create() { return th03_classic_create_mode(false); }
 int th03_classic_create_versus() { return th03_classic_create_mode(true); }
 EMSCRIPTEN_KEEPALIVE void th03_classic_live_navigation() { th03_live_navigation = true; }
+EMSCRIPTEN_KEEPALIVE void th03_classic_legacy_charge() { legacy_charge = true; }
 EMSCRIPTEN_KEEPALIVE bool th03_classic_preview_row(unsigned seat, unsigned row, int x, int y) {
 	return scene == 3 && th03_preview_row(seat, row, x, y);
 }
@@ -249,10 +255,15 @@ int th03_classic_step_pair(std::uint16_t input, std::uint16_t second, std::uint1
 	sample.tick_index = tick++;
 	sample.deadline_ns = tick * 17723000U;
 	sample.input = {.p1 = input, .p2 = second, .system = system, .charge_mask = static_cast<std::uint8_t>(charge & 3U)};
-	th03_assist_charge = charge & 3U;
+	// Live Shift holds the native shot key. Only old recordings clamped
+	// the shot gate before DD5C and began charging without the first shot.
+	th03_assist_charge = legacy_charge ? charge & 3U : 0;
 	const auto previous_seen = th03_assist_seen;
 	const auto previous_publication = th03::eagler_visual::publication;
+	th03::eagler_visual::held_warning = false;
 	auto result = runner->consume(sample, audio->status());
+	full_frame_ready = full_frame_ready && th03::eagler_visual::held_warning &&
+		scene == 9 && !th03_netplay_paused;
 	if(th03_charge_overflow) return -32;
 	if(!result) return -100 - static_cast<int>(result.error().code);
 	scene = static_cast<int>(result->pixel_oracle_identity.scene);
@@ -301,11 +312,13 @@ EMSCRIPTEN_KEEPALIVE int th03_classic_peer_shown() {
 }
 EMSCRIPTEN_KEEPALIVE const std::byte* th03_classic_present(int phase) {
 	if(!runner) return nullptr;
+	const auto bytes = std::as_writable_bytes(std::span{rgba});
+	if(full_frame_ready && phase == 256) return bytes.data();
 	auto surface = runner->compose_shown_surface(std::span<th03::present::ComposedPixel, th03::present::graphics_page_pixels>(pixels.data(), pixels.size()));
 	if(!surface) return nullptr;
 	canvas_rgba(*surface);
-	const auto bytes = std::as_writable_bytes(std::span{rgba});
 	th03::eagler_visual::render(*surface, bytes, std::clamp(phase, 0, 256));
+	full_frame_ready = scene == 9 && phase == 256 && !th03_netplay_paused;
 	return bytes.data();
 }
 const std::byte* th03_classic_pixels() { return th03_classic_present(256); }
@@ -385,6 +398,7 @@ int th03_classic_restore(int slot) {
 	if(slot<0||slot>=16)return 0;
 	const auto &s=hosts[static_cast<std::size_t>(slot)];
 	if(!th03_semantic_restore(slot, &s.compositor))return 0;
+	full_frame_ready = false;
 	th03_assist_focus=s.focus[0];th03_assist_focus_p2=s.focus[1];th03_assist_x=s.x[0];th03_assist_y=s.y[0];th03_assist_x2=s.x[1];th03_assist_y2=s.y[1];
 	for(int i=0;i<2;i++){th03_touch_active[i]=s.touch_active[i];th03_touch_unlimited[i]=s.touch_unlimited[i];th03_touch_x[i]=s.touch_x[i];th03_touch_y[i]=s.touch_y[i];}
 	th03_surrender_request=s.surrender_request;th03_surrender_allowed=s.surrender_allowed;th03_logic_frame=s.logic_frame;th03_assist_seen=s.seen;point_age=s.age;return 1;

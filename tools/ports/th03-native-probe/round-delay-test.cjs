@@ -22,7 +22,8 @@ async function copy(m,dir,dst){for(const e of await readdir(dir,{withFileTypes:t
  const queues=[[],[]], channels=[{},{}], errors=[],played=[[],[]],confirmedInputs=[[],[]],blockedCaptures=[0,0],interstitialCaptures=[0,0],interstitialRestores=[0,0];let hostTick=0,audibleBattleFrames=0,battleEffectCommands=0;
  modules.slice(0,2).forEach((m,i)=>{const restore=m._th03_classic_restore;m._th03_classic_restore=slot=>{if(m._th03_semantic_interstitial())interstitialRestores[i]++;return restore(slot);};const capture=m._th03_classic_capture;m._th03_classic_capture=slot=>{const result=capture(slot);if(!result&&hostTick>700)blockedCaptures[i]++;if(result&&m._th03_semantic_interstitial()){interstitialCaptures[i]++;}return result;};});
  channels.forEach((ch,i)=>ch.send=message=>{const type=JSON.parse(message).type,extra=process.env.TH03_REORDER_CHARGE==='1'&&type==='native-charge'?(hostTick%3===0?3:0):0;queues[1-i].push({message,due:hostTick+(hostTick>700?(process.env.TH03_BOTH_DELAY?Number(process.env.TH03_BOTH_DELAY):(i===1?3:0)):0)+extra});});
- const matches=channels.map((channel,seat)=>createRollbackMatch({seat,channel,engine:modules[seat],sample:()=>{const bits=hostTick<500?0:hostTick<650?(hostTick%60<5?512:0):((hostTick%600<180)?32:512);const active=hostTick>=800&&hostTick<900;return packTouch(bits,{active,begin:hostTick===800,x:active?(seat?-16:16):0,y:active?8:0});},onConfirmedInput:(frame,inputs,metadata)=>confirmedInputs[seat].push([frame,...inputs,metadata.replaySamples,metadata.charge]),onFrame:(frame,pcm,commands)=>{if(frame>1500&&pcm.some(v=>v!==0))audibleBattleFrames++;if(frame>1500&&commands)for(let i=0;i<commands.length;i+=4)if(commands[i]===8||commands[i]===9)battleEffectCommands++;let hash=2166136261;for(const value of pcm)hash=Math.imul(hash^value,16777619);played[seat].push([frame,pcm.length,hash>>>0]);},onError:e=>errors.push(e),now:()=>hostTick*5}));
+ const scheduled=[];
+ const matches=channels.map((channel,seat)=>createRollbackMatch({seat,channel,schedule:callback=>scheduled.push(callback),engine:modules[seat],sample:()=>{const bits=hostTick<500?0:hostTick<650?(hostTick%60<5?512:0):((hostTick%600<180)?32:512);const active=hostTick>=800&&hostTick<900;return packTouch(bits,{active,begin:hostTick===800,x:active?(seat?-16:16):0,y:active?8:0});},onConfirmedInput:(frame,inputs,metadata)=>confirmedInputs[seat].push([frame,...inputs,metadata.replaySamples,metadata.charge]),onFrame:(frame,pcm,commands)=>{if(frame>1500&&pcm.some(v=>v!==0))audibleBattleFrames++;if(frame>1500&&commands)for(let i=0;i<commands.length;i+=4)if(commands[i]===8||commands[i]===9)battleEffectCommands++;let hash=2166136261;for(const value of pcm)hash=Math.imul(hash^value,16777619);played[seat].push([frame,pcm.length,hash>>>0]);},onError:e=>errors.push(e),now:()=>hostTick*5}));
  for(hostTick=0;hostTick<Number(process.env.TH03_TEST_TICKS||18000);hostTick++){
   matches.forEach(m=>m.tick());
   for(let i=0;i<2;i++){
@@ -35,6 +36,8 @@ async function copy(m,dir,dst){for(const e of await readdir(dir,{withFileTypes:t
    }
    if(batch.length)channels[i].oninputbatch(batch);
   }
+  // Run deferred corrections between virtual display ticks; the synchronous loop never yields to timers.
+  while(scheduled.length)scheduled.shift()();
   if(errors.length)throw errors[0];
   if(hostTick%1000===0)console.log("progress",hostTick,matches.map(m=>[m.frame,m.confirmed,m.rollbacks]),modules[0]._th03_semantic_round());
   while(spectator.frame<confirmedInputs[0].length){const row=confirmedInputs[0][spectator.frame];

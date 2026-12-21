@@ -61,6 +61,78 @@ const samePixels = (a, b, message) => assert.equal(Buffer.compare(a, b), 0, mess
     assert.ok(left._th03_classic_surrender_allowed() && right._th03_classic_surrender_allowed());
   }
   start(straight, corrected, reference);
+  // DD5C/DD7B: Shift is a held shot, including the three released ticks
+  // needed before another volley. Old recordings bypassed the opener.
+  for (const m of [straight, corrected]) {
+    assert.equal(m._th03_classic_capture(0), 1);
+    m._th03_classic_charge_enable(1);
+  }
+  for (const seat of [0, 1]) {
+    const shots = [];
+    for (let i = 0; i < 32; ++i) {
+      const held = i === 8 || i === 11 || i >= 15;
+      const lanes = [0, 0];
+      if (held) lanes[seat] = 32;
+      step(straight, ...lanes);
+      assert.equal(corrected._th03_classic_step_pair(...lanes, lanes[seat], held ? 1 << seat : 0), 0);
+      assert.equal(corrected._th03_semantic_state_hash(), straight._th03_semantic_state_hash());
+      const ptr = corrected._th03_classic_audio_commands();
+      for (let j = 0; j < corrected._th03_classic_audio_command_count(); ++j) {
+        const at = ptr + 4 * j;
+        if (corrected.HEAPU8[at] === 8 && corrected.HEAPU8[at + 2] === 1) shots.push(i);
+      }
+      if (i === 15) assert.equal(corrected._th03_classic_charge_get(seat, 0), 0);
+      if (i === 16) assert.ok(corrected._th03_classic_charge_get(seat, 0) > 0);
+    }
+    assert.deepEqual(shots, [8, 15]);
+    for (const m of [straight, corrected]) assert.equal(m._th03_classic_restore(0), 1);
+  }
+  for (const m of [straight, corrected]) {
+    m._th03_classic_release_visual(0);
+    m._th03_classic_charge_enable(0);
+  }
+  console.log('TH03 Shift: both seats match held Z, including opener and release spacing');
+  // Seed 42: stationary rapid fire triggers a point-based boss declaration.
+  // Compare the held image to a fresh composition after a rewind, then
+  // verify the original palette alternation with reduced flash disabled.
+  for (const m of [straight, corrected]) assert.equal(m._th03_classic_capture(0), 1);
+  for (let i = 0; i <= 1020; ++i) {
+    const fire = i % 4 === 0 ? 32 : 0;
+    step(straight, fire, fire);
+    step(corrected, fire, fire);
+  }
+  const heldFrame = straight._th03_classic_logic_frame();
+  const still = pixels(straight, 256);
+  corrected._th03_classic_reduced_flash(0);
+  let previous;
+  for (let i = 0; i < 27; ++i) {
+    assert.equal(straight._th03_semantic_interstitial(), 1);
+    assert.equal(straight._th03_classic_logic_frame(), heldFrame);
+    samePixels(pixels(straight, 256), still, 'static Warning with reduced flash');
+    if (i === 13) {
+      assert.equal(straight._th03_classic_capture(1), 1);
+      step(straight, 4, 8);
+      pixels(straight, 128);
+      assert.equal(straight._th03_classic_restore(1), 1);
+      straight._th03_classic_release_visual(1);
+      samePixels(pixels(straight, 256), still, 'Warning rebuilt after rewind');
+    }
+    const flashing = pixels(corrected, 256);
+    if (i > 1) assert.ok(!previous.equals(flashing), 'stock Warning alternates tones');
+    previous = flashing;
+    step(straight, 0, 0);
+    step(corrected, 0, 0);
+    assert.equal(straight._th03_semantic_state_hash(), corrected._th03_semantic_state_hash());
+  }
+  assert.equal(straight._th03_semantic_interstitial(), 0);
+  assert.equal(straight._th03_classic_logic_frame(), heldFrame + 1);
+  assert.ok(!pixels(straight, 256).equals(still));
+  corrected._th03_classic_reduced_flash(1);
+  for (const m of [straight, corrected]) {
+    assert.equal(m._th03_classic_restore(0), 1);
+    m._th03_classic_release_visual(0);
+  }
+  console.log('TH03 chain Warning: 27 held samples, stock tones, rollback and first live frame');
   assert.ok(straight._th03_classic_surrender_allowed() && corrected._th03_classic_surrender_allowed());
   const controls = frame => [
     (frame % 60 < 30 ? 36 : 40) | (frame === 160 ? 16 : 0),

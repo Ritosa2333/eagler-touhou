@@ -61,6 +61,8 @@ inline std::shared_ptr<const Frame> shown;
 inline std::vector<std::shared_ptr<Frame>> frame_pool;
 inline bool recording = false;
 inline unsigned publication = 0;
+// Set only by an intermediate stock Warning sample that changes no pixels.
+inline bool held_warning = false;
 
 inline bool active(const Raster &raster, Page page) noexcept
 {
