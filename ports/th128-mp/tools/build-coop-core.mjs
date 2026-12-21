@@ -19,7 +19,7 @@ const patches=await Promise.all(patchFiles.map(async file=>(await readFile(file,
 const overlayText=patches.join('\n');
 // Every projected header can affect common translation units and their cache keys.
 const projections=[...new Set([...overlayText.matchAll(/^--- a\/(src\/[^\n]+)$/gm)].map(x=>x[1]))];
-if(!projections.includes('src/runtime/WorldExports.cpp')||!projections.includes('src/game/LaserWholeLineEffectsOwner.hpp'))throw Error('Invalid cooperative native projection');
+if(!projections.includes('src/runtime/WorldExports.cpp'))throw Error('Invalid cooperative native projection');
 const headerPatch=overlayText.split(/(?=^--- a\/src\/)/m).filter(s=>/^--- a\/[^\n]+\.hpp\n/.test(s)).join('');
 const salt=sha(JSON.stringify([version,shared,headers,headerPatch]));await mkdir(out,{recursive:true});const objects=join(out,'objects');await mkdir(objects,{recursive:true});
 const stage=await mkdtemp(join(out,'compile-')),patchedUnits=projections.filter(file=>file.endsWith('.cpp'));const exists=async p=>!!(await stat(p).catch(()=>null))?.isFile();
