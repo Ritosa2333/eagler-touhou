@@ -28,6 +28,16 @@ jobs:
       with:
         node-version: 24
     - run: node tools/ports/sync.mjs status th12 --all
+    - run: node --test tools/ports/sync.test.mjs tools/ports/mp.test.mjs
+    - name: Review multiplayer impact
+      run: |
+        node tools/ports/sync.mjs review all --base "$EAGLER_CI_BASE" > "$RUNNER_TEMP/mp-review.txt"
+        cat "$RUNNER_TEMP/mp-review.txt"
+        echo '### 多人影响 | 前 100 行，完整列表见 Review multiplayer impact' >> "$GITHUB_STEP_SUMMARY"
+        echo >> "$GITHUB_STEP_SUMMARY"
+        sed -n '1,100s/^/    /p' "$RUNNER_TEMP/mp-review.txt" >> "$GITHUB_STEP_SUMMARY"
+      env:
+        EAGLER_CI_BASE: ${{ github.event.pull_request.base.sha || (github.event.created && 'refs/remotes/origin/main') || github.event.before || github.sha }}
   scope:
     runs-on: ubuntu-latest
     outputs:

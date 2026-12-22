@@ -1,13 +1,20 @@
 #include "CoopPhysics.hpp"
 #include "CoopReplaySave.inc"
+extern "C" {
+static bool cancelRespawnProjectiles(std::string&);
+}
 // Included only by the co-op translation unit after the ordinary native owners are defined.
 // P1 is the original character owner. Additional seats have independent original ANM and SHT
 // hosts. All seats query the SAME StageWorld enemy; only StageWorld may write its life or kill it.
 namespace {
 struct CoopSeat {
     th128::player::PlayerHitHost body;
-    th128::playershot::PlayerShotHost shots;
+    th128::playershot::PlayerShotHost shots{&battlePrimaryAnimations};
     th128::player::RawPosition raw{};
+    th128::bullet::Position position() const {
+        const auto pixel=th128::player::toPixels(raw);
+        return {pixel.horizontal,pixel.vertical,0};
+    }
     th128::player::Input input{};
     th128::player::TouchMotion motion{};
     std::unique_ptr<th128::player::FocusIndicator> focus;
@@ -16,7 +23,7 @@ struct CoopSeat {
     th128::player::respawn::ControlState respawn{};
     unsigned deaths=0,respawns=0;int grazes=0;
     th128::perfect::Host perfect;
-    th128::ice::Host ice;
+    th128::ice::Host ice{&battlePrimaryAnimations};
     th128::player::fire::Host fire;
     int motivation=0,motivationNotice=0,icePower=10000,charge=0;
 };
@@ -57,7 +64,7 @@ struct CoopBattle {
 };
 std::unique_ptr<CoopBattle> coop;
 th128::ice::Services coopIceServices;
-th128::perfect::Services coopPerfectServices;
+th128::perfect::Services (*makeSeatPerfectServices)(th128::ice::Host*,CoopSeat*)=nullptr;
 constexpr unsigned CoopBasicKeys=th128::player::BombKey|th128::player::ShootFreezeKey|th128::player::RapidKey|th128::player::FocusKey|th128::player::LeftKey|
     th128::player::RightKey|th128::player::UpKey|th128::player::DownKey;
 bool coopActive(){return coop&&coop->generation==worldGeneration;}
@@ -207,34 +214,41 @@ bool settleCoopArea(unsigned seat,th128::ice::Completion c,bool perfect,std::str
     else return reward.show(error);
     return true;
 }
-bool coopEntryCancel(const th128::player::death::Position&,int,float,std::string&);
-bool canRequestPerfect(const th128::player::Input& input){
-    constexpr auto key=th128::perfect::XKeyBit;
-    if(!coopActive())return (input.holding&key)!=0;
-    return coop->perfectCaster<0&&(input.pressed&key);
+extern "C" {
+static bool coopEntryCancel(const th128::player::death::Position&,int,float,std::string&);
+}
+unsigned coopPerfectKeys(const th128::player::Input& input){
+    return !coop->challenge&&coop->perfectCaster<0 ? input.pressed&th128::perfect::XKeyBit : 0;
 }
 bool tryCoopPerfect(unsigned index,CoopSeat& seat,bool& activated,std::string& error){
     if(coop->challenge)return true;const auto status=seat.perfect.status();if(status.failed){error="Faulted co-op Perfect owner";return false;}
-    if(status.active)return true;if(status.charge!=seat.charge&&!seat.perfect.setCharge(seat.charge,error))return false;
-    if(!canRequestPerfect(seat.input)||seat.charge<th128::perfect::CostRaw)return true;
-    const auto snap=seat.body.snapshot();const bool saving=snap.gate.stateF78==4&&snap.stateTimer.current<16&&snap.heldTimer.current<=0;
-    if(snap.gate.stateF78!=1&&!saving)return true;const auto amount=world->laserObjectCount();const auto frozen=seat.ice.statistics();
-    if(!amount||frozen.busy||frozen.objects||(*amount&&(saving||stageIdForEcl(worldStartedName)!=16||!laserLines->healthy()||laserLines->selector3Snapshots().size()!=*amount)))return true;
+    if(!seat.perfect.canActivate())return true;
+    if(status.charge!=seat.charge&&!seat.perfect.setCharge(seat.charge,error))return false;
+    if(!coopPerfectKeys(seat.input)||seat.charge<th128::perfect::CostRaw)return true;
+    const auto snap=seat.body.snapshot();
+    const bool saving=snap.gate.stateF78==4;
+    const auto amount=world->laserObjectCount();
+    if(!amount){error="missing co-op laser count";return false;}
     th128::perfect::Context c;c.perfectCharge=seat.charge;const auto p=th128::player::toPixels(seat.raw);c.x=p.horizontal;c.y=p.vertical;c.radius=playerProfileRadius;
     c.keys=seat.input.holding;c.xPressed=bool(seat.input.pressed&2u);c.systemPresent=true;c.playerState=snap.gate.stateF78;
     c.mode=saving?th128::perfect::Mode::DeathbombWindow:th128::perfect::Mode::Normal;c.lasers=*amount?th128::perfect::LaserContext::Populated:th128::perfect::LaserContext::Empty;c.laserCount=int(*amount);
-    std::string why;activated=saving?seat.perfect.activatePracticeDeathbomb(c,why):seat.perfect.activate(c,why);
+    std::string why;activated=saving?seat.perfect.activateDeathbomb(c,why):seat.perfect.activate(c,why);
     if(!activated){if(seat.perfect.status().failed){error=why;return false;}return true;}
-    if(saving&&!seat.body.commitPracticeDeathbomb(error))return false;
     coop->perfectCaster=int(index);
     seat.charge=seat.perfect.status().charge;return coopSound(46,p.horizontal,error)&&coopSound(51,p.horizontal,error);
 }
 unsigned livingSeats(){unsigned live=0;for(unsigned i=0;i<coop->seats;i++)if(!coop->retired[i])++live;return live;}
-bool advanceCoopBody(unsigned index,CoopSeat& seat,bool& focused,std::string& error){
+bool advanceCoopBody(unsigned index,CoopSeat& seat,bool& focused,bool& activated,std::string& error){
     using namespace th128::player;auto& body=seat.body;auto snapshot=body.snapshot();const auto gate=snapshot.gate.stateF78;
     const auto p=toPixels(seat.raw);const death::Position old{p.horizontal,p.vertical,0};
     if(gate==4){
-        if(snapshot.stateTimer.current<16)return body.advanceWindowUnit({true,0,seat.charge,0},error);
+        if(snapshot.stateTimer.current<th128::coopphysics::HitWindowTicks){
+            return body.advanceWindowUnit({true,0,seat.charge,coopPerfectKeys(seat.input)},error,
+                [&](std::string& reason)->std::optional<bool>{
+                    if(!tryCoopPerfect(index,seat,activated,reason))return std::nullopt;
+                    return activated;
+                });
+        }
         const auto spell=world->phaseSpellContext();DeathContext ctx{{seat.motivation,seat.motivationNotice},seat.charge,{deathAwardSelector,0},
             {spell?spell->flags:snapshot.tail.flags7c,spell?spell->age:snapshot.tail.counter28,spell?std::bit_cast<int>(spell->value80):snapshot.tail.value80,itemScalar},
             {snapshot.tailControl.present,snapshot.tailControl.mode3c},{}};
@@ -261,33 +275,42 @@ bool advanceCoopBody(unsigned index,CoopSeat& seat,bool& focused,std::string& er
     }
     if(gate==0){const auto entry=body.entryUnit([&](int t,float r,std::string& why){return coopEntryCancel(seat.deathPosition,t,r,why);},error);
         if(!entry)return false;seat.raw=*entry;if(body.snapshot().gate.stateF78!=1)return body.stepProtection(1,error)&&body.advanceAnimationUnit(error)&&body.advanceEntryTimersUnit(error);}
+    if(gate==1&&snapshot.stateTimer.current<30&&!cancelRespawnProjectiles(error))return false;
     if(!body.stepProtection(1,error))return false;
-    const auto move=body.moveUnit(seat.raw,seat.input,{true,true,body.focusCounter(),body.snapshot().heldTimer.current},error,seat.motion);
+    const auto skill=seat.perfect.status();
+    const bool halfSpeed=skill.active&&skill.phase<th128::perfect::NativeOverridePhase;
+    const auto move=body.moveUnit(seat.raw,seat.input,{true,true,body.focusCounter(),body.snapshot().heldTimer.current},error,seat.motion,halfSpeed);
     if(!move||!body.advanceNormalTimersUnit(error))return false;seat.raw=move->position;focused=move->focused;return true;
 }
-bool advanceCoopSeats(std::string& error){
+bool advanceCoopSeats(bool inDialogue,bool suspendFire,std::string& error){
     if(!coopActive())return true;
     // P1's native action has already run. Guests try in ascending seat order.
     if(coop->perfectCaster<0&&perfectHost->status().active)coop->perfectCaster=0;
     for(unsigned i=1;i<coop->seats;i++){
         auto& seat=*coop->extra[i-1];
         bool activated=false,focused=false;
-        if(seat.body.snapshot().gate.stateF78==4&&!tryCoopPerfect(i,seat,activated,error))return false;
-        if(!advanceCoopBody(i,seat,focused,error)||!seat.fields.tickUnit(error)||(!activated&&!tryCoopPerfect(i,seat,activated,error)))return false;
-        if(!activated&&!seat.perfect.tick(false,error))return false;
+        if(!advanceCoopBody(i,seat,focused,activated,error)||!seat.fields.tickUnit(error))return false;
+        if(!activated&&!inDialogue&&seat.body.snapshot().gate.stateF78==1&&!tryCoopPerfect(i,seat,activated,error))return false;
         const auto spell=seat.perfect.status();const int mode=spell.active&&spell.phase<th128::perfect::NativeLaserPhase?1:0;
         const auto pos=th128::player::toPixels(seat.raw);
         if(seat.focus&&!seat.focus->update(focused&&seat.body.snapshot().gate.stateF78==1,pos.horizontal,pos.vertical,0,error))return false;
         const auto sound=[&](int op,int id,std::string& why){if(grazeSounds.size()>=65536){why="Co-op sound journal full";return false;}grazeSounds.push_back({id,pos.horizontal,op});return true;};
-        if(messagesConfigured&&messages->state().active){if(!seat.fire.suspend(sound,error))return false;}
+        if(suspendFire){
+            if(!seat.fire.suspend(sound,error))return false;
+        }
         else if(!seat.fire.heldTimer(seat.body.snapshot().heldTimer,error)||!seat.fire.tick(seat.body.snapshot().gate.stateF78,seat.input,seat.ice.statistics().busy,mode,seat.icePower,
             [&](int count,std::string& why){return seat.shots.emitCycle(cumulativeFrozenArea,shotDifficulty,count,{pos.horizontal,pos.vertical,.1f},why);},sound,
             [&](int power,std::string& why){return seat.ice.activate(power,{pos.horizontal,pos.vertical,0},why);},error))return false;
         if(!seat.body.setHeldTimer(seat.fire.state().held,error)||!seat.ice.charge(seat.fire.state().held.current,{pos.horizontal,pos.vertical,0},error))return false;
+        if(!seat.shots.tickUnit(error)||!seat.perfect.freezePendingBullets(error))return false;
+        // Every seat must observe bullets left by earlier conversions.
+        const bool hasIce=seat.ice.hasObjects();
+        const auto beams=hasIce?laserLines->snapshots():std::vector<th128::laser::LineSnapshot>{};
+        const auto bullets=hasIce?world->bullets().snapshots():std::vector<th128::bullet::Birth>{};
         coop->expiringSeat=i;
-        // Refresh the *one* shared bullet inventory after every seat's conversions.
-        const bool iced=seat.ice.tick(world->bullets().snapshots(),error);coop->expiringSeat=0;if(!iced)return false;
-        if(!seat.shots.tickUnit(error))return false;
+        const bool iced=seat.ice.tick(bullets,beams,{pos.horizontal,pos.vertical,0},error);
+        coop->expiringSeat=0;
+        if(!iced||(!activated&&!seat.perfect.tick(false,error)))return false;
     }
     int spellMode=playerWindowControl.mode3c;for(unsigned i=1;i<coop->seats;i++){const auto st=coop->extra[i-1]->perfect.status();if(st.active&&st.phase<th128::perfect::NativeLaserPhase)spellMode=1;}
     world->setPhaseSpellPlayerMode(spellMode);return true;
@@ -295,7 +318,7 @@ bool advanceCoopSeats(std::string& error){
 bool finishCoopAnimations(std::string& error){
     if(coopActive())for(unsigned i=1;i<coop->seats;i++){
         auto& seat=*coop->extra[i-1];
-        if(!seat.shots.tickAnimationsUnit(error)||!seat.ice.tickAnimations(error)||!seat.body.tickLaserEffects(error)||
+        if(!seat.ice.tickAnimations(error)||!seat.body.tickLaserEffects(error)||
            (seat.focus&&!seat.focus->tick(error)))return false;
     }
     return true;
@@ -402,7 +425,7 @@ extern "C" int th128_coop_bind(unsigned count,const void* shot,unsigned shotSize
     operationError.clear();
     if(!validFreezeMotivationMultiplier(freezeMotivationMultiplierQuarters)){operationError="Invalid co-op freeze motivation rule";return 0;}
     if(challenge>1||!world||coopActive()||world->frame()!=0||world->faulted()||world->thpracChapter()||normalRecord||debugRunTainted||
-       !playerShotsConfigured||!shotHitsConfigured||!playerMotion||!playerFireConfigured||count<2||count>3||
+       !playerShotsConfigured||!shotHitsConfigured||!playerMotion||!playerFireConfigured||!perfectConfigured||!makeSeatPerfectServices||count<2||count>3||
        !th128::runtime::inputRange(iceArt,iceSize)||iceSize>8*1024*1024||maskSize!=1228||!th128::runtime::inputRange(masks,maskSize)||!th128::runtime::inputRange(shot,shotSize)||!th128::runtime::inputRange(art,artSize)||artSize>8*1024*1024||shotSize>4*1024*1024){operationError="Co-op bind requires a fresh unassisted stage and two or three seats";return 0;}
     auto owner=std::make_unique<CoopBattle>();owner->seats=count;owner->generation=worldGeneration;owner->challenge=challenge!=0;owner->freezeMotivationMultiplierQuarters=freezeMotivationMultiplierQuarters;
     const auto spawnX=[&](unsigned i){return (2*int(i)-int(count-1))*16*th128::player::RawUnitsPerPixel;};
@@ -411,7 +434,7 @@ extern "C" int th128_coop_bind(unsigned count,const void* shot,unsigned shotSize
         owner->extra[i-1]=std::make_unique<CoopSeat>();auto& s=*owner->extra[i-1];s.raw={spawnX(i),playerRaw.vertical};s.motivation=motivationRaw;
         s.respawn=respawnControl;
         if(focusIndicatorConfigured){
-            s.focus=std::make_unique<th128::player::FocusIndicator>();
+            s.focus=std::make_unique<th128::player::FocusIndicator>(&battlePrimaryAnimations);
             if(!s.focus->configure(bulletVisuals->registry(),operationError))return 0;
         }
         if(!s.fields.configure(std::vector<th128::damagefield::Image>(th128::damagefield::Capacity),0,operationError))return 0;
@@ -428,20 +451,9 @@ extern "C" int th128_coop_bind(unsigned count,const void* shot,unsigned shotSize
         services.perfectComplete=[i](auto c,std::string& err){return settleCoopArea(i,c,true,err);};
         if(!s.ice.configure({static_cast<const std::uint8_t*>(iceArt),iceSize},{static_cast<const std::uint8_t*>(masks),maskSize},*bulletVisuals,std::move(services),operationError)||
            !s.fire.configure(-1,start.heldTimer,operationError))return 0;
-        auto perfect=coopPerfectServices;
-        perfect.protect=[&s](int ticks,std::string& e){
-            const auto p=th128::player::toPixels(s.raw);
-            if(ticks!=th128::perfect::PhaseFreezeProtectionTicks&&!perfectHud->beginFreezeShade(320+p.horizontal,16+p.vertical,e))return false;
-            return s.body.extendCoopPerfectProtection(ticks,e);};
-        perfect.freezeBullets=[&s](const th128::perfect::BulletRequest&,th128::perfect::BulletResult& out,std::string& e){th128::ice::PerfectFreezeResult result;
-            if(!s.ice.freezePerfect(world->bullets().snapshots(),result,e)||!result.completed)return false;
-            perfectHud->releaseFreezeShade();
-            out={result.frozen,0,result.skipped,true};if(!coopSound(47,th128::player::toPixels(s.raw).horizontal,e)||!coopSound(69,0,e))return false;
-            if(grazeSounds.size()>=65536){e="Perfect co-op sound journal full";return false;}grazeSounds.push_back({51,0,1});return true;};
-        perfect.shatterIce=[&s](std::string& e){return s.ice.shatterPerfect(e);};
         th128::perfect::Context ctx;ctx.perfectCharge=s.charge;ctx.radius=playerProfileRadius;ctx.x=float(s.raw.horizontal)/128;ctx.y=float(s.raw.vertical)/128;
         ctx.systemPresent=true;ctx.playerState=1;ctx.mode=th128::perfect::Mode::Normal;ctx.lasers=th128::perfect::LaserContext::Empty;
-        if(!s.perfect.loadNativeEffect({static_cast<const std::uint8_t*>(iceArt),iceSize},operationError)||!s.perfect.configure(ctx,std::move(perfect),operationError))return 0;
+        if(!s.perfect.loadNativeEffect({static_cast<const std::uint8_t*>(iceArt),iceSize},operationError)||!s.perfect.configure(ctx,makeSeatPerfectServices(&s.ice,&s),operationError))return 0;
         s.shots.setImpactHost([&s](std::string& error){
             if(!coopHitMotivation(error))return false;
             s.icePower=th128::freeze::addPowerRaw(s.icePower,100);return true;});
@@ -624,11 +636,11 @@ bool coopBeamContact(th128::laser::LineSnapshot& line,std::string& error){
     for(unsigned i=0;i<coop->seats;i++){
         auto& body=i?coop->extra[i-1]->body:*playerHit;if(body.snapshot().gate.stateF78!=1)continue;
         const auto p=player::toPixels(i?coop->extra[i-1]->raw:playerRaw);const bullet::Position pos{p.horizontal,p.vertical,0};
-        const auto decision=laser::classifyOverlap(line,{pos,playerProfileRadius*.5f,playerProfileRadius*.5f,body.snapshot().gate,playerHitControl});
+        const auto decision=laser::classifyOverlap(line,{pos,playerProfileRadius*.5f,playerProfileRadius*.5f,body.snapshot().gate,currentPlayerHitControl()});
         if(!decision){error="Invalid cooperative laser collision geometry";return false;}
         if(*decision==laser::CollisionKind::Graze){if(!i){if(line.grazeClock%3==0&&!applyGrazeAt({pos.x,pos.y,pos.z},error))return false;++line.grazeClock;}
             else{auto& a=*coop->extra[i-1];if(line.age%3==0){graze::Globals g{a.grazes,a.icePower};if(!applyOwnedGraze(g,{pos.x,pos.y,pos.z},error))return false;a.grazes=g.grazeCount;a.icePower=g.powerRaw;}}}
-        else if(*decision==laser::CollisionKind::HitCallRequired){const auto hit=body.confirmedOverlap({pos.x,pos.y,pos.z},playerHitControl,error);if(!hit||*hit!=1)return false;
+        else if(*decision==laser::CollisionKind::HitCallRequired){const auto hit=body.confirmedOverlap({pos.x,pos.y,pos.z},currentPlayerHitControl(),error);if(!hit||*hit!=1)return false;
             const float d=float((double(pos.x)-line.source.x)*std::cos(line.angle)+(double(pos.y)-line.source.y)*std::sin(line.angle));
             if(d<along){along=d;cut=i;at=pos;}}
     }

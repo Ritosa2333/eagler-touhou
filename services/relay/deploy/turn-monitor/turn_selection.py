@@ -33,6 +33,21 @@ def health(node, paths):
 
 def choose(priority, current, paths, cooldown=False, capacity=None):
     states = {node: health(node, paths) for node in priority}
+    # A degraded probe losing to every peer cannot veto an independent
+    # healthy path. Never promote a node based on that probe alone.
+    unreliable = set()
+    for source, state in states.items():
+        if state != 'degraded':
+            continue
+        peers = [p for p in paths if p['source'] == source and p.get('ageSeconds', 100000) < 900]
+        if len({p['target'] for p in peers}) >= 2 and all(
+                p.get('status') == 'degraded' for p in peers):
+            unreliable.add(source)
+    if unreliable:
+        independent = [p for p in paths if p['source'] not in unreliable]
+        for node in priority:
+            if states[node] == 'unknown' and health(node, independent) == 'healthy':
+                states[node] = 'healthy'
     for node, sample in (capacity or {}).items():
         if node in states and sample.get('overloaded'):
             states[node] = 'saturated'
@@ -46,6 +61,16 @@ def choose(priority, current, paths, cooldown=False, capacity=None):
         if states[node] == 'healthy':
             return node, states
     return current, states
+
+
+def daily_priority(config, now):
+    priority = list(config['priority'])
+    rotation = config.get('dailyRotation')
+    if rotation and priority[:2] == rotation['nodes'] and len(priority) >= 2:
+        today = datetime.datetime.fromtimestamp(now, datetime.timezone(datetime.timedelta(hours=8))).date()
+        if (today - datetime.date.fromisoformat(rotation['startDate'])).days % 2:
+            priority[:2] = reversed(priority[:2])
+    return priority
 
 
 def main(config_path):
@@ -73,12 +98,14 @@ def select(config):
         except (OSError, ValueError):
             # Keep an established overload latch when telemetry is unavailable.
             capacity = state.get('capacity', {})
-    selected, states = choose(config['priority'], state['selected'], matrix['paths'],
-                              time.time() - state['switchedAt'] < 600, capacity)
+    now = time.time()
+    priority = daily_priority(config, now)
+    cooldown = state.get('priority', priority) == priority and now - state['switchedAt'] < 600
+    selected, states = choose(priority, state['selected'], matrix['paths'], cooldown, capacity)
     if selected != state['selected']:
         state['selected'] = selected
         state['switchedAt'] = time.time()
-    state.update(evaluatedAt=time.time(), health=states, capacity=capacity)
+    state.update(evaluatedAt=now, priority=priority, health=states, capacity=capacity)
     node = next(node for node in config['nodes'] if node['id'] == selected)
     value = {'urls': node['urls'], 'sharedSecret': node['secret']}
     active = pathlib.Path(config['activeConfig'])

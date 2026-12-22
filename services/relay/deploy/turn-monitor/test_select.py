@@ -4,7 +4,8 @@ import json
 import pathlib
 import runpy
 import tempfile
-from turn_selection import choose
+import datetime
+from turn_selection import choose, daily_priority
 
 
 def path(source, target, status='healthy', rounds=3):
@@ -13,6 +14,23 @@ def path(source, target, status='healthy', rounds=3):
 
 
 class SelectionTests(unittest.TestCase):
+    def test_daily_rotation_and_fallback(self):
+        order = ['ali', '1145', 'main', '218', 'best']
+        config = {'priority': order, 'dailyRotation': {'nodes': order[:2], 'startDate': '2026-12-20'}}
+        midnight = datetime.datetime.fromisoformat('2026-12-20T16:00:00+00:00').timestamp()
+        self.assertEqual(daily_priority(config, midnight - 1), order)
+        tomorrow = daily_priority(config, midnight)
+        self.assertEqual(tomorrow, ['1145', 'ali', 'main', '218', 'best'])
+        self.assertEqual(daily_priority(config, midnight + 86400), order)
+        paths = [path('probe', node) for node in order]
+        self.assertEqual(choose(tomorrow, 'ali', paths)[0], '1145')
+        paths[1] = path('probe', '1145', 'degraded')
+        self.assertEqual(choose(tomorrow, '1145', paths, cooldown=True)[0], 'ali')
+        paths[0] = path('probe', 'ali', 'degraded')
+        self.assertEqual(choose(tomorrow, 'ali', paths)[0], 'main')
+        config['priority'] = order[1:]
+        self.assertEqual(daily_priority(config, midnight), order[1:])
+
     def test_severe_loss_with_healthy_control_switches_without_missing_source(self):
         failed = path('main', '1145', 'observing'); failed['lossPercent'] = 15.777778
         selected, states = choose(['1145', '218', 'main'], '1145',
@@ -24,6 +42,16 @@ class SelectionTests(unittest.TestCase):
         rows = [path('main', '1145', 'observing'), path('main', '218', 'observing')]
         self.assertEqual(choose(['1145', '218'], '1145', rows)[1],
                          {'1145': 'unknown', '218': 'unknown'})
+
+    def test_degraded_source_cannot_veto_independently_healthy_backups(self):
+        priority = ['1145', 'main', '218', 'best']
+        paths = [path('main', node, 'degraded') for node in ('1145', '218', 'best')]
+        paths += [path('1145', 'main', 'degraded'), path('1145', '218'), path('1145', 'best')]
+        selected, states = choose(priority, 'main', paths, cooldown=True)
+        self.assertEqual(selected, '218')
+        self.assertEqual(states, {'1145': 'unknown', 'main': 'degraded', '218': 'healthy', 'best': 'healthy'})
+        paths[-2]['goodRounds'] = 2
+        self.assertEqual(choose(priority, 'main', paths)[0], 'best')
 
     def test_small_loss_without_repeated_failures_waits(self):
         failed = path('main', '1145', 'observing'); failed['lossPercent'] = 1.5
@@ -76,10 +104,10 @@ class PublicationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)
             nodes = {name: {'id': name, 'urls': ['turn:' + name + '.example:3478?transport=udp'], 'secret': 'fixture'}
-                     for name in ['218', 'best', '1145', 'main']}
+                     for name in ['218', 'best', '1145', 'main', 'ali']}
             config = {'nodes': list(nodes.values()), 'priority': list(nodes),
                       'selectionState': str(root / 'state.json'), 'activeConfig': str(root / 'active.json')}
-            health = {'218': 'healthy', 'best': 'healthy', '1145': 'degraded', 'main': 'unknown'}
+            health = {'218': 'healthy', 'best': 'healthy', '1145': 'degraded', 'main': 'unknown', 'ali': 'unknown'}
             (root / 'state.json').write_text(json.dumps(dict(selected='218', evaluatedAt=1, switchedAt=1, health=health)))
             (root / 'active.json').write_text(json.dumps({'urls': nodes['218']['urls'], 'sharedSecret': 'fixture'}))
             (root / 'config.json').write_text(json.dumps(config))
@@ -89,3 +117,10 @@ class PublicationTests(unittest.TestCase):
             (root / 'local.json').write_text(json.dumps(local))
             actual = backups(exported, {'nodes': nodes, 'backupFile': str(root / 'local.json')}, nodes['218']['urls'])
             self.assertEqual([n['urls'] for n in actual], [nodes['best']['urls']])
+
+            order = ['1145', 'ali', 'main', '218', 'best']
+            state = dict(selected='218', evaluatedAt=2, switchedAt=1, priority=order,
+                         health={node: 'healthy' for node in nodes})
+            (root / 'state.json').write_text(json.dumps(state))
+            exported = export(root / 'config.json')
+            self.assertEqual([n['urls'] for n in exported['backups']], [nodes[k]['urls'] for k in order[:3]])
