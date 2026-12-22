@@ -1,5 +1,6 @@
 import {openConfirmedTimeline,historyRules,historySchemas,historyWire} from './confirmed-history.mjs';
 import {TH128_COOP_FRAME_LIMIT} from './coop-rules.mjs';
+import {packInput} from './coop-input.mjs';
 
 export const TH128_SPECTATOR_MARKER=0x48;
 const checkpointSchema=1,parallelFrameLimit=108000,headerBytes=32,stateLimit=4096;
@@ -51,7 +52,14 @@ export async function createTh128SpectatorEncoder(inputHeader,build){
     const packet=new Uint8Array(24+12*rules.players),wire=view(packet);
     packet.set([0x45,TH128_SPECTATOR_MARKER,0x4e,0x50,4,3,rules.players,0]);
     wire.setBigUint64(8,BigInt('0x'+session),true);wire.setUint32(16,nextFrame,true);wire.setUint32(20,scope.abi,true);
-    pair.forEach((held,i)=>wire.setUint16(24+12*i,held,true));
+    pair.forEach((held,i)=>{
+      const at=24+12*i,motion=row.inputs[i].motion;
+      wire.setUint16(at,held,true);
+      if(motion===undefined)return;
+      if(scope.abi!==2||nextFrame<rules.inputDelay)throw Error('Unexpected spectator movement');
+      packInput(held,motion);
+      wire.setUint8(at+2,motion.mode);wire.setFloat32(at+4,motion.x,true);wire.setFloat32(at+8,motion.y,true);
+    });
     previous=pair;nextFrame++;return upload(packet);
   }
   function finish(reason){
@@ -115,7 +123,12 @@ export function createTh128SpectatorDecoder({build,matchId,expectedRules}){
       bytes[4]!==4||bytes[5]!==3||data.getUint32(20,true)!==abi(rules))throw new Error('Invalid TH128 spectator input identity');
     const frame=data.getUint32(16,true);
     if(frame!==timeline.status().nextFrame||frame>=frameLimit(abi(rules)))throw new Error('Expected a contiguous spectator input');
-        const held=Array.from({length:rules.players},(_,i)=>{const at=24+12*i;if(bytes.subarray(at+2,at+12).some(Boolean))throw new Error('Unexpected TH128 spectator movement payload');return data.getUint16(at,true);});
+    const held=Array.from({length:rules.players},(_,i)=>{
+      const at=24+12*i,keys=data.getUint16(at,true),mode=bytes[at+2];
+      if(!bytes.subarray(at+2,at+12).some(Boolean))return packInput(keys);
+      if(!mode||abi(rules)!==2||bytes[at+3])throw new Error('Unexpected TH128 spectator movement payload');
+      return packInput(keys,{mode,x:data.getFloat32(at+4,true),y:data.getFloat32(at+8,true)});
+    });
     timeline.accept({schema:historySchemas(rules).chunk,...scope(),fromFrame:frame,frames:[held]});
 return 'frame';
   }

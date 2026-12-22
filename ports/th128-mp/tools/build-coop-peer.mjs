@@ -2,8 +2,8 @@
 import {createHash} from 'node:crypto';import {spawnSync} from 'node:child_process';import {join,resolve,dirname,relative,isAbsolute} from 'node:path';
 import {existsSync,readFileSync,realpathSync,mkdirSync,mkdtempSync,copyFileSync,writeFileSync} from 'node:fs';import {fileURLToPath} from 'node:url';
 const mp=resolve(import.meta.dirname,'..'),repo=resolve(mp,'../..'),unit='common/src/netplay/BrowserPeerTransport.cpp';
-const sources=[unit,'common/include/eagler/netplay/BrowserPeerTransport.hpp','common/include/eagler/netplay/PeerTransport.hpp','ports/th128-mp/transport/include/netplay/NetplayTransportConfig.hpp','ports/th128-mp/transport/peer.cpp','ports/th128-mp/transport/coop-rtc-sender.patch'];
-const api='malloc free th128_mp_open th128_mp_open_coop th128_mp_close th128_mp_state th128_mp_mode th128_mp_error th128_mp_buffered th128_mp_send th128_mp_poll th128_mp_spectator_begin th128_mp_spectator_send'.split(' ');
+const sources=[unit,'common/include/eagler/netplay/BrowserPeerTransport.hpp','common/include/eagler/netplay/PeerTransport.hpp','common/include/eagler/netplay/RoomRestartVote.hpp','ports/th128-mp/transport/include/netplay/NetplayTransportConfig.hpp','ports/th128-mp/transport/peer.cpp','ports/th128-mp/transport/coop-rtc-sender.patch'];
+const api='malloc free th128_mp_open th128_mp_open_coop th128_mp_request_restart th128_mp_close th128_mp_state th128_mp_mode th128_mp_error th128_mp_buffered th128_mp_send th128_mp_poll th128_mp_spectator_begin th128_mp_spectator_send'.split(' ');
 const flags=['--no-entry','-std=c++20','-O2','-DTH128_COOP_PEER=1','-sMODULARIZE=1','-sEXPORT_ES6=1','-sENVIRONMENT=web','-sFILESYSTEM=0','-sINITIAL_MEMORY=16777216','-sSTACK_SIZE=524288','-sEXPORTED_FUNCTIONS='+JSON.stringify(api.map(n=>'_'+n)),'-sEXPORTED_RUNTIME_METHODS=["HEAPU8","UTF8ToString"]'];
 const sha=x=>createHash('sha256').update(x).digest('hex'),pin=data=>({bytes:data.length,sha256:sha(data)});
 const names=['author-peer.mjs','author-peer.wasm'];const id=(input,artifacts)=>sha(JSON.stringify([input,...names.map(n=>[n,artifacts[n].bytes,artifacts[n].sha256])]));

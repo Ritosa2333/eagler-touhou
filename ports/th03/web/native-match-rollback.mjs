@@ -90,7 +90,7 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
       for(let at=0;at<commands.length;at+=4)if(ownsShot(commands,at,seat)&&onShot(frame))earlyShots.set(frame,1+(earlyShots.get(frame)??0));
     }
     highWater=Math.max(highWater,frame);
-    outputs.set(frame,{commands,proof,lanes,native:[...lanes,system,charge],appliedInputs:[...inputs],surrender:menu.resumed&&menu.result>1?[menu.seat,menu.result===3]:undefined,inputs:recordedInputs,needsCharge:chargeFrame,chargePair,replaySamples:engine._th03_semantic_replay_samples(),selection:selecting?(options.selection?.snapshot()??engine._th03_classic_selection_state?.()):undefined,...metadata()});
+    outputs.set(frame,{commands,proof,lanes,native:[...lanes,system,charge],appliedInputs:[...inputs],surrender:menu.resumed&&menu.result>1?[menu.seat,menu.result===3]:undefined,inputs:recordedInputs,needsCharge:chargeFrame,chargePair,replaySamples:engine._th03_semantic_replay_samples(),selection:selecting?(options.selection?.spectatorSnapshot()??engine._th03_classic_selection_state?.()):undefined,...metadata()});
     lastProgress=now();
   },confirm(frame){
     const output=outputs.get(frame);outputs.delete(frame);

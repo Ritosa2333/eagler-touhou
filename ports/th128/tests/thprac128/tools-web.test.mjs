@@ -2,6 +2,13 @@ import {mountThprac128ToolsPanel} from '../../site/runtime/thprac128-imgui-panel
 import test from'node:test';import assert from'node:assert/strict';import fs from'node:fs';
 import{FrameStepper}from'../../site/runtime/timing.mjs';import{StageMusic,nativeReplayToFile}from'../../site/runtime/sound.mjs';import{attachThprac128Replay,readThprac128Replay}from'../../site/runtime/thprac128-replay.mjs';import{createThprac128Session}from'../../site/runtime/thprac128.mjs';import{functionSource}from'../web-input/play-harness.mjs';
 const url=new URL('../../site/runtime/thprac128-tools.mjs',import.meta.url),api=fs.existsSync(url)?await import(url):{};const need=n=>{assert.equal(typeof api[n],'function','actual TH128 tools '+n+' consumer missing');return api[n];};
+test('live normal-speed practice follows the battle clock through hitches and suspension',()=>{
+ const Clock=need('Thprac128LogicClock'),practice=new Clock(),live=new FrameStepper();
+ for(const stamp of [0,249,266,283,300,317,334,700,1000,1300,1317,1617,1917,2217,2234]){
+  const active=stamp!==1617;
+  assert.deepEqual(practice.advance(stamp,active,60,true),live.advance(stamp,active,true));
+ }
+});
 test('normal-speed practice spreads a late display over several callbacks without losing logic ticks',()=>{
  const Clock=need('Thprac128LogicClock'),clock=new Clock();
  clock.advance(0,true,60);

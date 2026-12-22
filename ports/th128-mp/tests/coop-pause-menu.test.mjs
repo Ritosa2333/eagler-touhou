@@ -56,3 +56,13 @@ test('plays author menu sounds locally once, after pause and on each accepted ed
  assert.deepEqual(sounds,[14,10,7,10,9,9,7]);assert.deepEqual(actions,['pause','resume']);
  sync('ended','team-over');tap('Escape');tap('ArrowDown');tap('Enter');assert.deepEqual(sounds.slice(7),[10,7]);
 });
+
+test('team-over retry goes to the room, including repeated attempts after rejection',()=>{
+  let votes=0;
+  const menu=createCoopPauseMenu(assert.fail,undefined,()=>{votes++;return true;});
+  menu.sync({phase:'ended',result:'team-over',epoch:1,startup:{canStart:true}});
+  for(const code of ['ArrowUp','Enter','KeyR']){
+    menu.key({code,down:true});menu.key({code,down:true,repeat:true});menu.key({code,down:false});
+  }
+  assert.equal(votes,2);assert.equal(menu.status().confirm,false);
+});

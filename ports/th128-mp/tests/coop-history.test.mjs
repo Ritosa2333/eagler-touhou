@@ -17,6 +17,21 @@ for(const players of [2,3])test(`sealed ${players}-seat cooperation replay and n
  const mismatch=createTh128SpectatorDecoder({build,matchId,expectedRules:makeCoopRules({...old.rules,challengeMode:false})});mismatch.announce(wire.announce());await assert.rejects(mismatch.accept(head));
 });
 
+test('one installed build opens legacy and gameplay-identified recordings', async () => {
+ const gameplayResourceSHA256='c'.repeat(64),installed={...build,gameplayResourceSHA256};
+ const rules={schema:'th128-coop/1',mode:'same-stage-coop',matchId,epoch:1,players:2,route:'A',difficulty:1,
+  challengeMode:false,inputDelay:0,rollbackWindow:2,seed:482,coreSHA256:build.coreSHA256};
+ for(const resourceSHA256 of [build.resourceSHA256,gameplayResourceSHA256]){
+  const history=await createConfirmedHistory({rules:makeCoopRules({...rules,resourceSHA256}),allowedMask:763});
+  history.append({frame:0,inputs:[0,1].map(player=>({player,held:0,pressed:0,released:0,predicted:false}))});
+  history.seal('completed');
+  const bytes=history.replayBytes();
+  assert.equal((await readMultiplayerReplay(bytes,installed)).header.rules.resourceSHA256,resourceSHA256);
+  await assert.rejects(readMultiplayerReplay(bytes,{...installed,coreSHA256:'d'.repeat(64)}),/build or resource mismatch/);
+  await assert.rejects(readMultiplayerReplay(bytes,{coreSHA256:build.coreSHA256,resourceSHA256:'d'.repeat(64)}),/build or resource mismatch/);
+ }
+});
+
 test('replays can use the previous soundtrack-inclusive resource hash without allowing it in a live timeline',async()=>{
  const rules=makeCoopRules({schema:'th128-coop/1',mode:'same-stage-coop',matchId,epoch:1,players:3,route:'A',difficulty:1,
   challengeMode:false,inputDelay:0,rollbackWindow:2,seed:482,...build});

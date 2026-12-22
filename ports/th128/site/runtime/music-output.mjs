@@ -1,11 +1,12 @@
 import {getPageLaunchContext} from './page-launch-context.mjs';
-import {localPlayerLaunch} from './local-player-settings.mjs';
 import {musicMixDestination} from './game-audio-mix.mjs';
 // Session BGM output policy; SFX and original native timing stay independent.
 const mutedDestinations=new WeakMap();
 const selectedModes=new WeakMap();
+let localMode='ogg';
+export function configureLocalMusic(mode){localMode=mode??'ogg';}
 function selectedMode(){
- const owner=getPageLaunchContext();if(!owner)return localPlayerLaunch()?.music??'ogg';
+ const owner=getPageLaunchContext();if(!owner)return localMode;
  if(!selectedModes.has(owner))selectedModes.set(owner,owner.config.music??'ogg');
  return selectedModes.get(owner);
 }

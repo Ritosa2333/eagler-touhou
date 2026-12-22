@@ -1,28 +1,7 @@
 // The Launcher exposes the same semantic gamepad port to all directory players.
-const schema='eagler-touhou/gamepad-input/1';
 const mappedCodes=['KeyZ','KeyX','ShiftLeft','Escape','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',null,'KeyZ','KeyC','KeyR'];
 const directionCodes=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
 const edgeOnly=new Set(['KeyZ','KeyX','Escape','KeyR']);
-
-export function installLauncherGamepadInput({target,protocol,game,epoch,origin,isReady}){
-  let live=true;
-  const mapper=()=>{
-    const value=target.__eaglerGamepadMapping;
-    return value?.schema===schema&&value.protocol===protocol&&value.game===game&&value.epoch===epoch&&value.origin===origin
-      &&['enabled','sample','clear'].every(method=>typeof value[method]==='function')?value:null;
-  };
-  const bridge=Object.freeze({schema,protocol,game,epoch,origin,
-    owned:()=>live&&mapper()?.enabled()===true,
-    sample(seat){
-      if(!live)return 0;
-      const owner=mapper();if(!owner||owner.enabled()!==true)return -1;
-      if(!isReady()){owner.clear();return 0;}
-      const bits=owner.sample(seat);return Number.isInteger(bits)&&bits>=0&&bits<=4095?bits:0;
-    }
-  });
-  target.__eaglerGamepadInputBridge=bridge;
-  return ()=>{live=false;if(target.__eaglerGamepadInputBridge===bridge)delete target.__eaglerGamepadInputBridge;};
-}
 
 export function readBrowserGamepad(navigator){
   try{return Array.from(navigator?.getGamepads?.()??[]).find(pad=>pad?.connected&&!/keyboard|\bkb\b/i.test(pad.id??''))??null;}

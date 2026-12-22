@@ -25,6 +25,7 @@
     "ports:status": "node tools/ports/check.mjs --write-status",
     "ports:runtime": "node tools/ports/runtime-browser.mjs",
     "ports:rooms": "node tools/ports/room-browser.mjs",
+    "mp": "node tools/ports/mp.mjs",
     "ports:mp": "node tools/ports/mp-browser.mjs",
     "ports:history": "python tools/ports/project-history.py --repo .",
     "ports:audit": "python tools/ports/audit-history.py --repo .",

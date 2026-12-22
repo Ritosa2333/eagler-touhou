@@ -1,6 +1,35 @@
 # 普通版与多人版同步
 
-每对独立源码目录拥有自己的同步基线和历史。普通版持续演进，多人版通过三方合并吸收对应修改，并保留联机专属实现。同步关系来自 `launcher/config/workspace.json`，th05、th08、th10、th11、th12、th13、th14、th15、th17 和 th075 分别管理（th13-mp 为仓内派生，登记见 [migration/th13mp-derivation-20261108.md](../migration/th13mp-derivation-20261108.md)）。
+普通版是共同规则的依据。普通版更新时，审查者核对受影响的多人路径。把仍有必要的席位、联机和玩法差异留在多人目录。各作的路径、来源提交与处理记录见 [port-sync.json](port-sync.json)。
+
+## 审查这次改动
+
+CI 的 Source history 会列出普通版变化和多人补丁变化。摘要显示前 100 行，完整列表在 Review multiplayer impact 步骤。也可在仓库根目录按两个已提交的版本复查。
+
+```sh
+node tools/ports/sync.mjs review all --base HEAD^
+node tools/ports/sync.mjs review th128 --base eed07926a7 --from 5ac681221d
+node tools/ports/sync.mjs review th128 --watch core
+```
+
+显式指定 `--base` 会比较两次提交，终点默认是 `HEAD`。省略 `--base` 会按该作或指定目录的接收基线列出普通版后续变更。用 `status` 另查未提交的修改。审查命令不会合并文件或推进基线。
+
+| 报告信号 | 审查者接下来做什么 |
+|---|---|
+| 与旧单人全文相同 | 找出能区分新旧结果的输入。例如旧版 th128 合作补丁覆盖了单人修正的随机角度舍入。撤掉旧实现并在多人目标重测 |
+| 旧单人行或新增行不同 | 对照报告标注的修改前或修改后行号。工具按去除首尾空白的整行比较，列出第一个线索。多人按施放者选择冻结中心有明确用途 |
+| 多人文件未改、两边仍不同或没有同名文件 | 查实际编译路径和其他调用者。例如 th13 转向改动还要核对各席速度和多人状态摘要 |
+| 直接沿用或同名文件内容相同 | 核对编译选项、相邻头文件和后续结算。用真正的多人入口验证第二席也得到共同修复 |
+
+### th128 的多人补丁
+
+`core` 监控普通版 `src`。构建和审查都先展开普通源码，再应用 `native/world-coop.patch`。按[多人编辑指南](../../ports/th128-mp/README.md#修改多人-c-源码)改展开的 C++。解决冲突时，从当前普通版出发保留多人需要的部分。不要新建 `ports/th128-mp/src`，构建不会读取它。
+
+多人修正提交后，维护者使用 `node tools/ports/sync.mjs record th128 --watch core --from <普通版提交> --note "<多人处理和验证依据>"`。记录中的路径是核对过的普通源码。其他目录继续按整作基线跟踪，运行 `node tools/ports/sync.mjs status th128 --all` 查看。
+
+### 保留完整目录的作品
+
+th05、th08、th10、th11、th12、th13、th14、th15、th17 和 th075 分别维护多人源码。th13-mp 为仓内派生，见[来源登记](../migration/th13mp-derivation-20261108.md)。
 
 ## 下一次提交与同步
 

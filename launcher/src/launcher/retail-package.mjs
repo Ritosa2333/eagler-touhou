@@ -10,6 +10,24 @@ const MiB = 1024 * 1024;
 const supported = new Set(['th06', 'th07', 'th075', 'th08', 'th09', 'th10', 'th11', 'th12', 'th128', 'th13', 'th14', 'th143', 'th15', 'th16', 'th17', 'th19', 'th20']);
 const encoder = new TextEncoder();
 
+function retailPcmWave(pcm) {
+  const header = new Uint8Array(44);
+  header.set(encoder.encode('RIFF'), 0);
+  header.set(encoder.encode('WAVEfmt '), 8);
+  header.set(encoder.encode('data'), 36);
+  const view = new DataView(header.buffer);
+  view.setUint32(4, pcm.size + 36, true);
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 2, true);
+  view.setUint32(24, 44100, true);
+  view.setUint32(28, 176400, true);
+  view.setUint16(32, 4, true);
+  view.setUint16(34, 16, true);
+  view.setUint32(40, pcm.size, true);
+  return new Blob([header, pcm], {type: 'audio/wav'});
+}
+
 export function supportsRetailImport(game) {
   return supported.has(game);
 }
@@ -266,9 +284,17 @@ export async function createRetailPackage({game, expected, inputs, fontTargets =
   const tracks = th13?.musicParts ??
     (packedTracks.length ? packedTracks : PRODUCT_CONTENT[game].music.ogg.files.map(name => ({name})));
   const mount = product.package.musicMounts.ogg;
+  const retainPcm = game === 'th128' && !!bgm;
+  if (retainPcm && (tracks.length !== PRODUCT_CONTENT.th128.music.ogg.files.length ||
+      tracks.some(track => !PRODUCT_CONTENT.th128.music.ogg.files.includes(track.name))))
+    throw Error('Invalid TH12.8 original soundtrack tracks');
   const planned = [];
   for (const track of tracks) {
     const name = track.name;
+    if (retainPcm) {
+      planned.push(track);
+      continue;
+    }
     const ogg = track.ogg ?? (game === 'th128' ? await read(`music/ogg/${name}`, 64 * MiB) : null) ??
       await read(`bgm-ogg/${name}`, 64 * MiB) ?? await read(`music/${name}`, 64 * MiB) ??
       await read(`bgm/${name}`, 64 * MiB) ?? await read(name, 64 * MiB);
@@ -282,7 +308,7 @@ export async function createRetailPackage({game, expected, inputs, fontTargets =
     const rank = name => startup.includes(name) ? startup.indexOf(name) : startup.length;
     return rank(a.name) - rank(b.name);
   });
-  const progressive = game !== 'th13' && typeof onPackage === 'function';
+  const progressive = game !== 'th13' && !retainPcm && typeof onPackage === 'function';
   const importId = () => globalThis.crypto?.randomUUID?.().replaceAll('-', '') || `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
   const revision = progressive ? `retail-${importId()}` : null;
   if (progressive) for (const [index, {name}] of planned.entries()) {
@@ -297,7 +323,7 @@ export async function createRetailPackage({game, expected, inputs, fontTargets =
       runtimeRequirement: {protocol: HOST_PROTOCOL, target: game, dataFile: product.package.dataFileId, dataLayout: layout,
         ...(game === 'th075' ? {th075Resources:1} : {}),
         ...(product.dataProvider === 'original-files' ? {dataFiles: [...base.filter(id => /\.dat$/i.test(files[id].target)),...supplemental]} : {}),
-        ...(game === 'th128' ? {retailVorbis: 1} : {})},
+        ...(retainPcm ? {retailPcm: 1} : game === 'th128' ? {retailVorbis: 1} : {})},
       files, base: {files: base}, components: {
         ...(resources075.length?{resources:{type:'resource',files:resources075}}:{}),
         ...(supplemental.length?{'extra-resources':{type:'resource',files:supplemental}}:{}),
@@ -321,6 +347,14 @@ export async function createRetailPackage({game, expected, inputs, fontTargets =
   for (const [index, track] of planned.entries()) {
     signal?.throwIfAborted();
     const {name, ogg, wav, pcm} = track;
+    if (retainPcm) {
+      const file = name.replace(/\.ogg$/, '.wav');
+      const id = 'ogg:' + name;
+      await addFile(`${mount}/${file}`, retailPcmWave(bgm.slice(track.offset, track.offset + track.length)), music, id);
+      files[id].source = 'games/th128/music/' + file;
+      onDataProgress?.({completed: index + 1, total: planned.length});
+      continue;
+    }
     let converted = ogg;
     if (!converted && (wav || pcm || bgm)) {
       onTrack?.({name, completed: index, total: planned.length});
@@ -341,10 +375,13 @@ export async function createRetailPackage({game, expected, inputs, fontTargets =
   }
 
   const result = descriptor(revision ?? await retailRevision(files));
+  let resolved = result;
   if (edition) {
-    const withLanguage = await replaceTh128RetailLanguage(result, edition);
-    payloads.set(withLanguage.components.language.entries[0].file, edition.blob);
-    return {descriptor: withLanguage, payloads};
+    resolved = await replaceTh128RetailLanguage(result, edition);
+    payloads.set(resolved.components.language.entries[0].file, edition.blob);
   }
-  return {descriptor: result, payloads};
+  const packageData = {descriptor: resolved, payloads};
+  // Publish the complete PCM soundtrack in one Store generation.
+  if (retainPcm) await onPackage?.(packageData, {name: '', completed: planned.length, total: planned.length});
+  return packageData;
 }

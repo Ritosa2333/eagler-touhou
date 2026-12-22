@@ -12,7 +12,7 @@ import {mountManagedTh128Room} from '../runtime/managed-room.mjs';
 import {createMultiplayerRules} from '../../th128/site/runtime/multiplayer-rules.mjs';
 import {createConfirmedHistory} from '../runtime/confirmed-history.mjs';
 import {makeTh128ReplayFile} from '../runtime/replay-file.mjs';
-import {createManagedReplayMenu} from '../runtime/managed-replay-menu.mjs';
+import {createManagedTh128Replay} from '../runtime/managed-replay-menu.mjs';
 import {managedSceneStep} from '../runtime/managed-view.mjs';
 import {parseStd,StageBackground} from '../../th128/site/runtime/renderer.mjs';
 
@@ -131,8 +131,11 @@ export async function verifyManagedStage({archivePath,program,programPaths,compa
     await command('player','configure',configure({player:0}));await command('start-player','launch',{launchSerial:51});
     assert.equal((await command('return-player','return-room')).presented,true);assert.equal(play,null);
     if(exerciseReplay){
-      let views=0,restores=0,backgroundTicks=0;const matched=new Set();
-      replayMenu=createManagedReplayMenu({build:owner.build,signal,
+      let views=0,restores=0,backgroundTicks=0,playback=null,timestamp=0,draw=null;const matched=new Set();
+      const stepAt=time=>{timestamp=time;const next=draw;draw=null;next(time);};
+      replayMenu=createManagedTh128Replay({build:owner.build,signal,
+        readFile:()=>replayFile,onState:state=>{playback=state;},onError:error=>{throw error;},
+        clock:{raf(fn){draw=fn;return 1;},cancel(){draw=null;},defer(fn){draw=fn;return 1;},cancelDeferred(){draw=null;},now:()=>timestamp,hidden:()=>false},
         async openWorld(wire,childSignal){
           const pair=await preview.openPair(createMultiplayerRules(wire),childSignal);
           try{
@@ -143,17 +146,16 @@ export async function verifyManagedStage({archivePath,program,programPaths,compa
         },
         render({engine,background},seat,frame){views++;assert.ok([0,1].includes(seat));assert.equal(background.frame,frame);
           if(checkpoints.has(frame)){assert.deepEqual(nativeReceipt(engine),reference.get(frame));matched.add(frame);}},
-        async restoreTitle(){restores++;assert.equal(title.status().ready,1);assert.ok(title.draws().length>0);return true;}});
-      assert.equal(await replayMenu.open(replayFile),false);replayMenu.enableTitle();assert.equal(await replayMenu.open(replayFile),true);
-      await replayMenu.act('play');replayMenu.advance(0);replayMenu.advance(1000/30);
-      assert.equal(replayMenu.status().playback.frame,2);await replayMenu.act('seat',1);
-      let timestamp=1000/30;
-      if(total===4){await replayMenu.act('seek',4);replayMenu.advance(timestamp+=1000/60);}
-      else for(let frame=3;frame<=total;frame++)replayMenu.advance(timestamp+=1000/60);
-      assert.equal(replayMenu.status().playback.phase,'ended');
-      await replayMenu.act('seek',1);replayMenu.advance(timestamp+=1000/60);assert.equal(replayMenu.status().playback.frame,1);
-      assert.equal(await replayMenu.returnToTitle(),true);assert.equal(replayMenu.status().playback,null);assert.equal(restores,1);
-      replayMenu.suspend();assert.equal(await replayMenu.open(replayFile),false);
+      });
+      const open={action:'open',path:'replay/'+replayFile.name};
+      assert.throws(()=>replayMenu.command(open),/not ready/);replayMenu.start();await replayMenu.command(open);
+      stepAt(0);stepAt(1000/30);
+      await replayMenu.command({action:'perspective',value:1});assert.equal(playback.frame,2);
+      for(let frame=3;frame<=total;frame++)stepAt(timestamp+1000/60);
+      await replayMenu.command({action:'pause'});assert.equal(playback.ended,true);
+      await replayMenu.command({action:'seek',value:1});stepAt(timestamp+1000/60);assert.equal(playback.frame,1);
+      replayMenu.close();assert.equal(playback,null);assert.throws(()=>replayMenu.command(open),/not ready/);
+      assert.equal(title.status().ready,1);assert.ok(title.draws().length>0);restores++;
       assert.deepEqual([...matched].sort((a,b)=>a-b),[...checkpoints]);
       await onReplayFixture(replayFile,owner.build);
       replayProof={file:replayFile.name,sha256:sha(new Uint8Array(await replayFile.arrayBuffer())),frames:total,views,restores,backgroundTicks,

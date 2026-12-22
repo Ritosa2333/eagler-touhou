@@ -174,6 +174,8 @@ try{
  }
  const invalid=await page.evaluate(()=>command('read',{path:'../score.dat'}));assert.equal(invalid.ok,false);
  if(process.env.TH05_BROWSER_TESTS==='1'){
+  // The combat matrix exercises practice-only options, including fast retry.
+  frame=await launch(true);
   report.nativeStageCases=await frame.evaluate(()=>{
    const onError=Module.eaglerError;
    let failure;

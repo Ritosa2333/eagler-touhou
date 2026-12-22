@@ -486,10 +486,13 @@ export function createAdaptivePeerRoute(options) {
         }
         if (path.measuring) return true;
         if (data?.byteLength) path.lastTrafficAt = now();
-        if (kind === 'control' && supported) {
+        if (kind === 'control') {
             const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) :
                 ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : null;
-            if (bytes?.length >= 8 && bytes[0] === 69 && bytes[1] === 84 && bytes[2] === 82 && bytes[3] === 49) {
+            // The remote may already have received our Hello while its own
+            // is still pending. Keep its framed control on this layer.
+            if (bytes?.length >= 4 && bytes[0] === 69 && bytes[1] === 84 && bytes[2] === 82 && bytes[3] === 49) {
+                if (!options.enabled || bytes.length <= 8) return true;
                 const id = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(4, true);
                 if (!id || id > receivedSequence + policy.maxControlMessages || bytes.length > policy.maxControlBytes) return true;
                 if (id > receivedSequence && !receivedControl.has(id)) {

@@ -49,3 +49,28 @@ test('demo attenuates the existing title music bus without touching the effects 
   release();assert.equal(bgm.gain.value,.72);
   bgm.gain.value=.4;release();assert.equal(bgm.gain.value,.4);
 });
+
+test('boot signature holds for 180 drawn frames before the title can take over', async () => {
+  const frames=new Map(), signal=new AbortController().signal, binds=[], drawOwners=[];
+  let serial=0,draws=0;
+  const window={requestAnimationFrame(fn){const id=++serial;frames.set(id,fn);return id;},cancelAnimationFrame(id){frames.delete(id);}};
+  const document={hidden:false,addEventListener(){},removeEventListener(){}};
+  const module={HEAPU8:new Uint8Array(160),UTF8ToString:()=>'',_th128_error:()=>0,_th128_reset(){},_th128_tick:()=>1,
+    _th128_bind(bank,script){binds.push([bank,script]);return 1;},
+    _th128_draw_count(){drawOwners.push(binds.slice());return 0;},_th128_draw_ptr:()=>0,_th128_draw_stride:()=>160};
+  const owner=titleScenes.showOriginalStartup({module,renderer:{render(){draws++;}},document,window,signal});
+  try{
+    let ready=false;
+    owner.ready.then(()=>{ready=true;});
+    const present=tick=>{const [id,fn]=frames.entries().next().value;frames.delete(id);fn(tick*1000/30);};
+    present(0);
+    for(let tick=1;tick<=179;tick++)present(tick);
+    assert.deepEqual(drawOwners.slice(0,2),[[[26,0]],[[26,0],[11,22]]]);
+    assert.equal(draws,179);
+    await Promise.resolve();
+    assert.equal(ready,false,'multiple logic steps must not count as separate displayed frames');
+    present(180);
+    await owner.ready;
+    assert.equal(draws,180);
+  }finally{owner.close();}
+});

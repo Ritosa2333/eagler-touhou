@@ -29,6 +29,11 @@ test('only the isolated import Host disables online resource discovery without a
   assert.throws(()=>projectLocalOnlineDiscovery('export async function readOnlineDeployment(){}'),/Unrecognized/);
 });
 
+test('the local browser projection preserves the shared Launcher package adapter',async()=>{
+  const source=await readFile(new URL('../../th128/tools/launcher-local-resources.mjs',import.meta.url),'utf8');
+  assert.equal(projectLocalOnlineDiscovery(source),source);
+});
+
 test('packed managed program index has the same owned URL and a statically verifiable path',async()=>{
   const source=await readFile(new URL('../runtime/managed-program.mjs',import.meta.url),'utf8');
   const projected=projectManagedProgramIndex(source);

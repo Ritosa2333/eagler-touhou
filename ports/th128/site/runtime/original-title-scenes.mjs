@@ -25,6 +25,8 @@ export class OriginalTitleDemoClock {
 
 export const originalStartupSignatureBank=26;
 const asciiBank=11,frontBank=5,loadingKey=0x684;
+// Retail 1.00a 0x4452ac waits for 180 calls to the boot draw callback (0x4335c0).
+const originalStartupDraws=180;
 const coreError=module=>module.UTF8ToString(module._th128_error());
 function drawRecords(module){
   const count=module._th128_draw_count(),failure=coreError(module);
@@ -44,10 +46,19 @@ function bindOriginalLoadingScene(module,signature,x=480,y=392){
   module._th128_reset();
   if(coreError(module))throw new Error(coreError(module));
   if(signature)bind(module,originalStartupSignatureBank,0,0x683);
-  bind(module,asciiBank,22,loadingKey);
+  else bind(module,asciiBank,22,loadingKey);
+  let startupBadgePending=signature;
   return {
     step:()=>step(module),
-    draws:()=>drawRecords(module).map(record=>record.bank===asciiBank?{...record,x:record.x+x,y:record.y+y}:record),
+    draws(){
+      const records=drawRecords(module);
+      // Retail registers ASCII S22 on the draw after the opening signature.
+      if(startupBadgePending){
+        bind(module,asciiBank,22,loadingKey);
+        startupBadgePending=false;
+      }
+      return records.map(record=>record.bank===asciiBank?{...record,x:record.x+x,y:record.y+y}:record);
+    },
   };
 }
 export const bindOriginalStartupScene=module=>bindOriginalLoadingScene(module,true);
@@ -56,7 +67,7 @@ export const bindOriginalTransitionScene=(module,x,y)=>bindOriginalLoadingScene(
 function showOriginalLoading({module,renderer,document,window,signal,onPresent},signature){
   signal.throwIfAborted();
   const scene=bindOriginalLoadingScene(module,signature),clock=new FrameStepper();
-  let id=null,closed=false,frames=0,settle,fail;
+  let id=null,closed=false,frames=0,presentations=0,settle,fail;
   const ready=new Promise((resolve,reject)=>{settle=resolve;fail=reject;});
   // The load may fail before it gets to await ready.
   ready.catch(()=>{});
@@ -78,7 +89,7 @@ function showOriginalLoading({module,renderer,document,window,signal,onPresent},
         if(steps){
           // Direct render, no 640×480 menu raster or blit.
           renderer.render(scene.draws());onPresent?.(frames);
-          if(frames>=24)settle();
+          if(signature?++presentations>=originalStartupDraws:frames>=24)settle();
         }
       }
       id=window.requestAnimationFrame(present);

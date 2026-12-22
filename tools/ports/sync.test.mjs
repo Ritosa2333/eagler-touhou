@@ -41,6 +41,106 @@ function fixture(t) {
   git('add', 'ports/th10'); git('commit', '-qm', 'source');
   return {cwd, git, write, base};
 }
+test('review distinguishes a missing update from an identical file and leaves both trees alone', async t => {
+  const {cwd, write, git, base} = fixture(t);
+  const lines = [];
+  t.mock.method(console, 'log', message => lines.push(message));
+  const state = readFileSync(resolve(cwd, 'docs/adaptation/port-sync.json'), 'utf8');
+  const before = git('status', '--short');
+  await main(['review', 'all', '--base', base], cwd);
+  assert.match(lines.join('\n'), /多人文件未改.*value\.cpp/);
+  assert.equal(git('status', '--short'), before);
+  assert.equal(readFileSync(resolve(cwd, 'docs/adaptation/port-sync.json'), 'utf8'), state);
+  const incoming = git('show', 'HEAD:ports/th10/value.cpp');
+  write('ports/th10-mp/value.cpp', incoming + '\n');
+  git('add', 'ports/th10-mp');
+  git('commit', '-qm', 'take ordinary change');
+  lines.length = 0;
+  await main(['review', 'th10', '--base', base], cwd);
+  assert.match(lines.join('\n'), /同名文件内容相同.*value\.cpp/);
+});
+
+function overlayFixture(t) {
+  const {cwd, git, write} = fixture(t);
+  const config = 'docs/adaptation/port-sync.json';
+  const state = JSON.parse(readFileSync(resolve(cwd, config), 'utf8'));
+  const pair = state.pairs.th10;
+  pair.patch = 'native/world-coop.patch';
+  mkdirSync(resolve(cwd, pair.normal, 'src'));
+  mkdirSync(resolve(cwd, pair.multiplayer, 'native'));
+  write(config, JSON.stringify(state));
+  const patch = pair.multiplayer + '/' + pair.patch;
+  const header = '--- a/src/logic.cpp\n+++ b/src/logic.cpp\n';
+  write('ports/th10/src/logic.cpp', 'int base = 1;\nint seats = 1;\n');
+  write('ports/th10/src/other.cpp', 'int other = 1;\n');
+  write(patch, header + '@@ -1,2 +1,2 @@\n int base = 1;\n-int seats = 1;\n+int seats = 2;\n');
+  git('add', '.');
+  git('commit', '-qm', 'base and seat difference');
+  const base = git('rev-parse', 'HEAD');
+  write('ports/th10/src/logic.cpp', 'int base = 2;\nint seats = 1;\n');
+  write('ports/th10/src/other.cpp', 'int other = 2;\n');
+  git('add', 'ports/th10');
+  git('commit', '-qm', 'change both ordinary rules');
+  return {cwd, git, write, base, pair, patch, header};
+}
+
+test('an applicable patch can keep an old ordinary rule beside a new multiplayer rule', async t => {
+  const {cwd, git, write, base, patch, header} = overlayFixture(t);
+  const lines = [];
+  t.mock.method(console, 'log', message => lines.push(message));
+  write(patch, header + '@@ -1,2 +1,2 @@\n-int base = 2;\n-int seats = 1;\n+int base = 1;\n+int seats = 3;\n');
+  git('add', patch);
+  git('commit', '-qm', 'cleanly revert the ordinary rule');
+  const target = git('rev-parse', 'HEAD');
+  write(patch, 'uncommitted content');
+  await main(['review', 'th10', '--base', base, '--from', target], cwd);
+  assert.match(lines.join('\n'), /旧单人行.*src\/logic\.cpp.*L1/);
+  assert.match(lines.join('\n'), /直接沿用.*src\/other\.cpp/);
+  assert.equal(readFileSync(resolve(cwd, patch), 'utf8'), 'uncommitted content');
+  main(['watch', 'th10', '--name', 'core', '--path', 'src', '--base', base], cwd);
+  main(['record', 'th10', '--watch', 'core', '--from', 'HEAD^', '--note', 'Review fixture'], cwd);
+  lines.length = 0;
+  await main(['review', 'th10', '--watch', 'core'], cwd);
+  assert.doesNotMatch(lines.join('\n'), /src\/logic\.cpp/);
+});
+
+test('a scope review points out additions that disappear without restoring an old line', async t => {
+  const {cwd, write, git, base, header, patch} = overlayFixture(t);
+  main(['watch', 'th10', '--name', 'game', '--path', 'src', '--base', base], cwd);
+  const lines = [];
+  t.mock.method(console, 'log', message => lines.push(message));
+  write('ports/th10/src/logic.cpp', 'int base = 1;\nint added = 1;\nint seats = 1;\n');
+  write('ports/th10/value.cpp', 'outside\n');
+  write(patch, header + '@@ -1,3 +1,2 @@\n int base = 1;\n-int added = 1;\n-int seats = 1;\n+int seats = 3;\n');
+  git('add', 'ports');
+  git('commit', '-qm', 'drop a new ordinary rule');
+  await main(['review', 'th10', '--watch', 'game'], cwd);
+  assert.match(lines.join('\n'), /新增行.*src\/logic\.cpp.*L2/);
+  assert.doesNotMatch(lines.join('\n'), /value\.cpp/);
+});
+
+test('removing a multiplayer override is visible even if the ordinary file did not change', async t => {
+  const {cwd, write, git, base, patch} = overlayFixture(t);
+  const lines = [];
+  t.mock.method(console, 'log', message => lines.push(message));
+  write('ports/th10/src/logic.cpp', 'int base = 1;\nint seats = 1;\n');
+  write('ports/th10/src/other.cpp', 'int other = 1;\n');
+  write(patch, '');
+  git('add', 'ports');
+  git('commit', '-qm', 'use the ordinary file');
+  await main(['review', 'th10', '--base', base], cwd);
+  assert.match(lines.join('\n'), /撤去.*src\/logic\.cpp/);
+  assert.doesNotMatch(lines.join('\n'), /other\.cpp/);
+});
+
+test('a rejected patch cannot pass review or cause merge to create a second source directory', async t => {
+  const {cwd, pair, base} = overlayFixture(t);
+  await assert.rejects(async () => main(['review', 'th10', '--base', base], cwd), /logic\.cpp/);
+  assert.throws(() => plan(cwd, {...pair, base}, 'HEAD'), /mp.*edit/);
+  const record = plan(cwd, {...pair, base}, 'HEAD', true);
+  assert.deepEqual(record.entries.map(row => row.path), ['ports/th10/src/logic.cpp', 'ports/th10/src/other.cpp']);
+});
+
 test('merge preview is read-only; apply records history without staging or committing', t => {
   const {cwd, git} = fixture(t);
   const stateFile = resolve(cwd, 'docs/adaptation/port-sync.json');

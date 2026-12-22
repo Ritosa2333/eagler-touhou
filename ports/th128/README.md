@@ -47,6 +47,12 @@
 - `docs/research/`：历史研究说明，其当时进度不替代本页当前状态。
 - `licenses/`：保留的第三方许可文本。
 
+### 原生触控
+
+单机和同场合作共用 `portable/input/TouchController.cpp`。网页将触点转换到 640×480 画布，原生模块处理拖动、灵敏度、双指低速、双击技能、对话与菜单手势。设备状态独立于战场快照，回滚只重算已采样的输入。
+
+Launcher 打包时自动构建触控模块。直接运行源码页、制作静态站或运行输入测试前，在仓库根目录激活 Emscripten 4.0.22 并执行 `node ports/th128/tools/build-touch.mjs`，生成 `site/runtime/touch-core.mjs`。该文件包含编译后的 Wasm，不提交到 Git。
+
 当前 Git 源码快照不随提交附带原作 EXE/DAT、完整游戏贴图与音乐、录像、个人存档、浏览器用户数据、工具链及生成的 WASM。最终网页交付仍包括匹配的 JS/WASM Runtime，以及同 TH12 导入规范的游戏资源 ZIP 和解压目录；参考 TH12 的资源 ZIP 本身不带运行核心。详见 [资源包交付要求](docs/IMPORT_PACKAGE.md) 与 [构建说明](docs/BUILD.md)。
 
 ## 开发与验证

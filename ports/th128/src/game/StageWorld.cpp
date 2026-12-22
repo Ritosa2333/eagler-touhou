@@ -666,7 +666,8 @@ bool StageWorld::updateLocal(Entity& entity) {
             entity.state.flags|=0x400000u;
         }
     }
-    if(!phaseSwitched&&!advancePhase(entity))return false;
+    // The native post-damage query sees the phase registered by immediate ECL.
+    if(!advancePhase(entity))return false;
     // ECL529 updates bullets through +0x3fa0. The body-contact branch at
     // 0x4167ae uses a separate +0x3fac override, so ECL529 keeps the circle.
     if(enemyContactHost_&&!entity.state.root&&entity.state.active&&!(entity.state.flags&0x08008022u)){
@@ -709,7 +710,7 @@ bool StageWorld::updateLocal(Entity& entity) {
     if(enemyHitFeedbackHost_){
         enemy::HitFeedbackInput input;input.soundOverride=entity.state.hitSoundOverride;input.counter=entity.state.hitFeedbackCounter;
         input.enemyFlags=entity.state.flags;input.auxiliaryFlags=entity.state.hitFeedbackAuxiliaryFlags;
-        input.lifeWord500c=std::bit_cast<std::int32_t>(entity.state.lifeWords[3]);input.phaseClock=entity.state.phaseTimer.current;
+        input.phaseRemaining=entity.state.phaseRemaining;input.phaseClock=entity.state.phaseTimer.current;
         if(phaseSpell_)input.phaseFlags=phaseSpell_->flags;
         std::string reason;std::optional<enemy::HitFeedbackPlan> feedback;
         try{feedback=enemyHitFeedbackHost_(entity.state,input,reason);}
@@ -888,7 +889,8 @@ StageWorld::Entity* StageWorld::create(const enemy::SpawnRequest& request,bool r
     state.life=request.life;state.score=request.score;state.drop=request.drop;
     state.drops.words[0]=request.drop;
     state.lifeWords={std::uint32_t(request.life),std::uint32_t(request.life),0,0,0,0};
-    state.deathSound=3+int((state.id-2u)&1u);
+    // 0x415185 uses the original enemy identity, including the root allocation.
+    state.deathSound=3+int(state.originalIdentifier&1u);
     state.animation.fill(-1);state.animationBanks.fill(-1);
     entity->absolute=request.position;
     entity->variables=request.inheritedWords;

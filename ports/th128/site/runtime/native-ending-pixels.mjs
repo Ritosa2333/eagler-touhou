@@ -65,7 +65,9 @@ export function endingTextCommands(message, variant) {
                 key = (key + step) & 255;
                 step = (step + 16) & 255;
             }
-            lines.push({slot, color, text: decodeText(decoded, encoding)});
+            // thcrap's empty left-alignment tab has no visible text.
+            const text = decodeText(decoded, encoding).replace(/^<l\$>/, '');
+            lines.push({slot, color, text});
             slot = (slot + 1) % 5;
         }
         offset += size;

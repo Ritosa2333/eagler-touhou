@@ -9,12 +9,20 @@ const padButtons=[[0,1],[1,2],[2,512],[4,8]];
 export function createSeatInput({allowedMask,controllerIndex=0}){
   if(!Number.isInteger(allowedMask)||allowedMask<0||allowedMask>nativeMask||(allowedMask&~nativeMask)||
      !Number.isInteger(controllerIndex)||controllerIndex<0||controllerIndex>15)throw new RangeError('Invalid TH128 seat input policy');
-  const keys=new Set(),contacts=new Map(),edges=new Map();
+  const sources=new Map(),contacts=new Map(),edges=new Map();
+  const heldByAnySource=code=>[...sources.values()].some(keys=>keys.has(code));
   let releasedDirections=0;
-  function key(code,pressed){
+  function key(code,pressed,source='native'){
     if(!Object.hasOwn(TH128_HELD,code)||!(TH128_HELD[code]&allowedMask))return false;
-    if(pressed){if(!keys.has(code))edges.set(code,false);keys.add(code);}
-    else{keys.delete(code);if(edges.has(code))edges.set(code,true);}
+    const keys=sources.get(source);
+    if(pressed){
+      if(!heldByAnySource(code))edges.set(code,false);
+      if(keys)keys.add(code);else sources.set(source,new Set([code]));
+    }else{
+      keys?.delete(code);
+      if(keys?.size===0)sources.delete(source);
+      if(edges.has(code)&&!heldByAnySource(code))edges.set(code,true);
+    }
     return true;
   }
   function touch(id,bits){
@@ -34,9 +42,9 @@ export function createSeatInput({allowedMask,controllerIndex=0}){
   function clearTouch(){contacts.clear();releasedDirections=0;}
   function read(pads=[]){
     let held=releasedDirections;releasedDirections=0;
-    for(const [code,released] of edges)if(released||keys.has(code))held|=TH128_HELD[code];
+    for(const [code,released] of edges)if(released)held|=TH128_HELD[code];
     edges.clear();
-    for(const code of keys)held|=TH128_HELD[code];
+    for(const keys of sources.values())for(const code of keys)held|=TH128_HELD[code];
     for(const contact of contacts.values()){held|=contact.bits;contact.sampled=true;}
     const pad=Array.from(pads).find(p=>p?.connected&&p.mapping==='standard'&&p.index===controllerIndex);
     if(pad){
@@ -48,13 +56,13 @@ export function createSeatInput({allowedMask,controllerIndex=0}){
   // The clock discards the gap. Keep at most one unsampled edge per mapping
   // until the next logical sample (or blur, hide or epoch change), but discard
   // held movement. A real keyup may complete that edge after the gap.
-  function presentationStall(){keys.clear();clearTouch();}
+  function presentationStall(){sources.clear();clearTouch();}
   function focusLost(){
     presentationStall();
     // A completed arrow still belongs to the seat that accepted it. Do not
     // preserve bombs, live holds or contacts when focus changes documents.
     for(const [code,released] of edges)if(!released||!(TH128_HELD[code]&directionMask))edges.delete(code);
   }
-  function clear(){keys.clear();clearTouch();edges.clear();}
+  function clear(){sources.clear();clearTouch();edges.clear();}
   return Object.freeze({key,touch,finishTouch,clearTouch,read,presentationStall,focusLost,clear});
 }

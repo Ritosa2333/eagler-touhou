@@ -79,7 +79,7 @@ def turn_backups(value, config, primary_urls):
         candidates = [*candidates, *local]
     health = value.get('health', {})
     blocked_urls = {url for key, node in config['nodes'].items()
-                    if key != value['selected'] and health.get(key) in ('degraded', 'saturated')
+                    if key != value['selected'] and key in health and health[key] != 'healthy'
                     for url in node['urls']}
     seen = set(primary_urls) | blocked_urls
     backups = []

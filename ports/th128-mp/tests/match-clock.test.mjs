@@ -3,6 +3,17 @@ import {test} from 'node:test';
 import {createMatchClock} from '../runtime/match-clock.mjs';
 
 const step=1000/60;
+test('live co-op can progress through repeated foreground stalls without bypassing waiting-input',()=>{
+  let ready=false,calls=0;
+  const clock=createMatchClock({liveCoop:true,stepFrame(){calls++;return {advanced:ready,reason:ready?null:'waiting-input'};}});
+  clock.advance(0,true);clock.advance(300,true);assert.equal(calls,0);
+  assert.equal(clock.advance(600,true).reason,'waiting-input');
+  ready=true;assert.equal(clock.input().advanced,1);
+  assert.equal(clock.advance(900,true).advanced,1);
+  clock.advance(1200,false);assert.equal(clock.advance(1500,true).advanced,0);
+  assert.equal(clock.advance(1800,true).advanced,0);
+  assert.equal(clock.advance(1817,true).advanced,1);
+});
 test('clock keeps sixty logical ticks on high refresh and discards background or paused time',()=>{
   const options=[],clock=createMatchClock({stepFrame:request=>{options.push(request);return {advanced:true};}});
   for(let i=0;i<=240;i++)clock.advance(i*step/2,true);

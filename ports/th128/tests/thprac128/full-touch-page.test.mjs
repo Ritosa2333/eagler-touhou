@@ -20,8 +20,9 @@ test('a fresh touch layout uses limited direct motion while an explicit unlimite
 test('hosted TH128 owns no on-canvas controls but still consumes parent direct movement and keyboard',()=>{
  const e=fixture({},true,true);
  try{
-  assert.equal(e.input.layer.parentElement,null,'managed play must not mount an in-game duplicate controller');
+  assert.equal(e.input.layer,null,'managed play must not mount an in-game duplicate controller');
   assert.equal(e.node('touchDirectSurface'),undefined,'only the parent captures touch');
+  assert.equal(e.input.configureTouch({touchEnabled:true}).touchEnabled,true);
   e.input.touchControls({fireEnabled:true,focusEnabled:false,bombSerial:0,escapeSerial:0,joystickX:0,joystickY:0});
   e.input.directTouch({id:-1000000,type:'down',x:.5,y:.5});
   e.input.directTouch({id:-1000000,type:'move',x:.54,y:.5});
@@ -53,26 +54,31 @@ test('hosted direct touch has equal sensitivity across the visible portrait and 
   }finally{e.input.dispose();}
  }
 });
-test('hosted TH128 lets practice controls receive touch and still confirms from the game canvas',()=>{
+test('hosted TH128 accepts practice and menu contacts from the shared player without mounting a second touch surface',()=>{
  const captured=[];
  const e=fixture({},true,true,(type,id,x)=>{
   if(type==='down'&&x>=320)return false;
   if(type!=='down'&&!captured.some(event=>event.id===id))return false;
   captured.push({type,id,x});return true;
- }),surface=e.document.documentElement;
+ });
  e.setContext({key:'route',kind:'menu',ready:false});
- const tap=(id,clientX)=>{
-  const down={type:'pointerdown',pointerType:'touch',pointerId:id,clientX,clientY:440,target:e.canvas,preventDefault(){this.defaultPrevented=true;}};
-  surface.dispatchEvent(down);
-  surface.dispatchEvent({...down,type:'pointerup'});
+ const tap=(id,x)=>{
+  e.input.directTouch({type:'down',id,x,y:.5});
+  e.input.directTouch({type:'up',id,x,y:.5});
   e.input.sampleTouch();
-  return down.defaultPrevented===true;
  };
  try{
-  assert.equal(tap(1,500),true);
+  const surface=e.document.documentElement;
+  const down=e.emit(surface,'pointerdown',1,700,440);
+  e.emit(surface,'pointerup',1,700,440);
+  e.input.sampleTouch();
+  assert.equal(down.defaultPrevented,undefined);
+  assert.equal(e.keys.has('KeyZ'),false);
+  assert.equal(e.node('touchWindowsRoot'),undefined);
+  tap(-1000000,.4);
   assert.deepEqual(captured.map(({type})=>type),['down','up']);
   assert.equal(e.keys.has('KeyZ'),false);
-  assert.equal(tap(2,700),true);
+  tap(-1000001,.6);
   assert.equal(e.keys.has('KeyZ'),true);
  }finally{e.input.dispose();}
 });
