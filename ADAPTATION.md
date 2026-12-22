@@ -180,11 +180,11 @@ WASI32 的多人规则兼容检查使用内存通道运行原生 NetplayRuntime�
 
 给命回滚检查使用真实席位按键边沿，覆盖第五次低速按下迟到七帧后的重新演算。恢复同时核对给命进度、双方生命、幽灵状态和输入归属，见 `portable/check-multiplayer-rules.mjs --suite cooperative-rollback`。
 
-2026-10-25 multiplayer：共同菜单、局末本地结算、旁观原生保存与三人挑战恢复通过，见[多人生命周期记录](../../docs/adaptation/multiplayer-lifecycle-20261025.md)。
+2026-10-25 multiplayer：共同菜单、局末本地结算、旁观原生保存与三人挑战恢复通过，见[多人生命周期记录](../../archive/multiplayer-lifecycle-20261025/multiplayer-lifecycle-20261025.md)。
 
 按检查编号附[验证记录](../../docs/adaptation/record-template.md)，写明源码身份、模式、环境、操作与结果。自动更新保留本节内容。
 
-本轮桌面协议、输入、文件持久化与实际 MP 房间结果见[逐作运行记录](../../docs/adaptation/desktop-20261018.md)。按作品、模式和分项读取通过、失败及待复验结果，原始报告身份见同页机器记录。
+2026-10-18 的 Web 桌面协议、输入、文件持久化与多人房间验证见[逐作运行记录](../../archive/desktop-20261018/desktop-20261018.md)。各模式的结果与构建身份见同页机器记录。
 
 ### 神德练习延迟 | PRACTICE-08、PRACTICE-05
 
