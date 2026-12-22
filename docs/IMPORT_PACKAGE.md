@@ -61,4 +61,4 @@ th128-import-<revision>/
 
 这些是新的包与环境验收；不为打包重复已通过的六条主线及 EX CPU 全流程。
 
-实施顺序见 [导入包实施计划](superpowers/plans/2026-11-16-import-package.md)。
+2026-11-16 的导入流程设计见[原实施计划](../../../archive/th128-port-20261116/2026-11-16-import-package.md)。
