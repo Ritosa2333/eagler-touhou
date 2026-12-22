@@ -176,7 +176,7 @@
 
 2026-10-28 multiplayer：高刷使用当前帧外推，最多向前一个逻辑帧；原始逻辑与回放沿用 60 Hz 更新。构建、原生检查和 Presentation Lab 的验证范围见[外推记录](../../archive/motion-extrapolation-153-20261028/README.md)。
 
-2026-10-25 multiplayer：共同菜单、局末本地结算、旁观原生保存与三人挑战恢复通过，见[多人生命周期记录](../../docs/adaptation/multiplayer-lifecycle-20261025.md)。
+2026-10-25 multiplayer：共同菜单、局末本地结算、旁观原生保存与三人挑战恢复通过，见[多人生命周期记录](../../archive/multiplayer-lifecycle-20261025/multiplayer-lifecycle-20261025.md)。
 
 ### 2026-10-24 | 关卡交接与录像准入
 
@@ -188,11 +188,11 @@ MP 规则版本 21 接入普通版关卡交接，并统一存活席位的换关�
 
 ### 2026-10-20：检查点树与存档备份
 
-同步普通版检查点的显式栈读写；共用文件服务导出 score 与现有 autosave。验证范围见[Issue #113 运行记录](../../docs/adaptation/th15-pointdevice-issue113-20261020.md)，六面原生冷启动验证针对普通版。
+同步普通版检查点的显式栈读写；共用文件服务导出 score 与现有 autosave。验证范围见[Issue #113 运行记录](../../archive/th15-pointdevice-issue113-20261020/th15-pointdevice-issue113-20261020.md)，六面原生冷启动验证针对普通版。
 
 按检查编号附[验证记录](../../docs/adaptation/record-template.md)，写明源码身份、模式、环境、操作与结果。自动更新保留本节内容。
 
-本轮桌面协议、输入、文件持久化与实际 MP 房间结果见[逐作运行记录](../../docs/adaptation/desktop-20261018.md)。按作品、模式和分项读取通过、失败及待复验结果，原始报告身份见同页机器记录。
+2026-10-18 的 Web 桌面协议、输入、文件持久化与多人房间验证见[逐作运行记录](../../archive/desktop-20261018/desktop-20261018.md)。各模式的结果与构建身份见同页机器记录。
 
 ### 2026-10-28 | 回滚换面输入节奏
 
