@@ -4,6 +4,7 @@ import {StageMusic,OwnedNativeTitleRecordStore,OwnedReplayStore,originalReplayPr
 import {decodeReplay} from './replay.mjs';
 import {OwnedLastNameFieldStore} from './last-name-field.mjs';
 import {orderDrawLayers} from './draw.mjs';
+import {readDrawPacket} from './world-presentation.mjs';
 async function sha(bytes){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(v=>v.toString(16).padStart(2,'0')).join('');}
 export class NormalMenuProfileConsumer{
     constructor({module,generation,profiles,names,receipts,isCurrent,practice=false}){
@@ -297,9 +298,17 @@ export class NormalPostrunController{
             if(!this.profileConsumer)throw new Error('Ordinary complete menu profile/name owner unavailable');
             await this.profileConsumer.commit();this.current();
             await this.replayConsumer.commit();this.current();
-            const frame=JSON.parse(this.module.UTF8ToString(this.module._th128_world_normal_postrun_present(this.generation)));
-            if(frame.generation!==this.generation||frame.serial!==serial||!Array.isArray(frame.draws))throw new Error('Ordinary postrun native presentation identity rejected');
-            this.lastDraws=orderDrawLayers(frame.draws);return this.state();
+            let draws;
+            if(typeof this.module._th128_world_normal_postrun_draw_packet==='function'){
+                const pointer=this.module._th128_world_normal_postrun_draw_packet(this.generation);
+                if(!pointer)throw new Error(this.module.UTF8ToString(this.module._th128_world_error())||'Ordinary postrun draw packet rejected');
+                draws=readDrawPacket(this.module,pointer,{rawNumbers:true});
+            }else{
+                const frame=JSON.parse(this.module.UTF8ToString(this.module._th128_world_normal_postrun_present(this.generation)));
+                if(frame.generation!==this.generation||frame.serial!==serial||!Array.isArray(frame.draws))throw new Error('Ordinary postrun native presentation identity rejected');
+                draws=frame.draws;
+            }
+            this.lastDraws=orderDrawLayers(draws);return this.state();
         }catch(error){this.phase='failed';throw error;}finally{this.busy=false;}
     }
     async finishMain(){

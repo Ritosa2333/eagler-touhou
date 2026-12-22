@@ -1682,6 +1682,10 @@
       "count"
     ]
   },
+  "roomName.visibilityHint": {
+    "id": "roomName_visibilityHint",
+    "params": []
+  },
   "roomName.save": {
     "id": "roomName_save",
     "params": []
@@ -6780,6 +6784,26 @@
   },
   "replay.ui.speed": {
     "id": "replay_ui_speed",
+    "params": []
+  },
+  "replay.resultEnded": {
+    "id": "replay_resultEnded",
+    "params": []
+  },
+  "replay.resultTimeLimit": {
+    "id": "replay_resultTimeLimit",
+    "params": []
+  },
+  "replay.resultCleared": {
+    "id": "replay_resultCleared",
+    "params": []
+  },
+  "replay.resultTeamOver": {
+    "id": "replay_resultTeamOver",
+    "params": []
+  },
+  "replay.ui.perspective": {
+    "id": "replay_ui_perspective",
     "params": []
   },
   "replay.ui.fullSpeed": {

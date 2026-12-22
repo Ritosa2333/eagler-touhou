@@ -3,9 +3,20 @@ const saveRoot=multiplayer=>root.slice(0,-1)+(multiplayer?'mp':'');
 export function userPath(value) {
   if (typeof value !== 'string') throw Error('用户文件路径无效');
   const path = value.replace(/^\/savesth03(?:mp)?\//,'');
-  if (!['YUME.NEM','YUME.CFG','PODD.CFG'].includes(path) && !(/^replay\/[A-Za-z0-9_(). -]+\.th03r$/i.test(path) && !path.includes('..') && path.length <= 207)) throw Error('不允许访问此文件');
+  if (!['YUME.NEM','YUME.NEW.NEM','YUME.CFG','PODD.CFG'].includes(path) && !(/^replay\/[A-Za-z0-9_(). -]+\.th03r$/i.test(path) && !path.includes('..') && path.length <= 207)) throw Error('不允许访问此文件');
   return path;
 }
+export function captureNativeFiles(fs,names,memory){
+  const files=[];
+  for(const name of names){
+    try{
+      const bytes=fs.readFile('/user/'+name).slice(),old=memory.get(name);
+      if(bytes.length&&(!old||bytes.length!==old.length||bytes.some((value,index)=>value!==old[index])))files.push([name,bytes]);
+    }catch(error){if(error?.code!=='ENOENT'&&error?.errno!==44)throw error;}
+  }
+  return files;
+}
+export function persistNativeFiles(files,store){return Promise.all(files.map(([name,bytes])=>store.write(name,bytes)));}
 function openUserDatabase(databaseRoot) {
   const prefix=databaseRoot+'/';
   return new Promise((resolve, reject) => {

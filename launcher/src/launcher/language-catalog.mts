@@ -144,6 +144,11 @@ export function selectLanguageEntry(entries: readonly LanguageCatalogEntry[], re
   return entries.find(entry => entry.id === requestedId) || entries[0] || null;
 }
 
+// An explicit null from the selectable catalog needs no separate language archive.
+export function languageIncludedWithData(entry: LanguageCatalogEntry | undefined) {
+  return entry?.pack === null && !entry.packageObjectId;
+}
+
 export function resolveLanguagePackSource(entry: LanguageCatalogEntry | null, baseUrl: string): LanguagePackSource | null {
   if (!entry) return null;
   if (entry.packageObjectId) {

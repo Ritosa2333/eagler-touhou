@@ -4,7 +4,9 @@ from shutil import copyfile
 import sys
 from apply_ui_text import apply_ui_text
 from apply_match_text import apply_match_text
+from apply_runtime_font import apply_runtime_font
 from apply_native_options import apply_native_options
+from apply_web_menu import apply_menu
 from apply_visual_effects import apply_visual_effects
 
 root = Path(sys.argv[1])
@@ -18,6 +20,31 @@ def replace(path, old, new, count=1):
 
 # Native story selection. Chinese uses the original Japanese scene operations.
 copyfile(Path(__file__).with_name('story-text.hpp'), root / 'include/th03/eagler_story_text.hpp')
+copyfile(Path(__file__).with_name('runtime-font.hpp'), root / 'include/th03/eagler_runtime_font.hpp')
+unicode_source = 'src/app/new_classic/content/new_classic_unicode.cpp'
+replace(unicode_source, '#include <algorithm>',
+        '#include "th03/eagler_runtime_font.hpp"\n\n#include <algorithm>')
+replace(unicode_source, '''	const auto found = std::ranges::lower_bound(
+		glyphs_, scalar, {}, &NewClassicUnicodeGlyph::scalar
+	);
+	return found != glyphs_.end() && found->scalar == scalar ?
+		std::optional{*found} : std::nullopt;''',
+        '	return th03::eagler_font::font.glyph(scalar);')
+replace(unicode_source, 'return glyphs_.size();',
+        'return th03::eagler_font::font.open() ? 1U : 0U;')
+menu_assets = root / 'src/app/new_classic/content/new_classic_assets.cpp'
+menu_source = menu_assets.read_text(encoding='utf-8')
+old_font_start = menu_source.index('\t\t{\n\t\t\tconst auto unicode_path =')
+old_font_end = menu_source.index('\t\t{\n\t\t\tauto character_select', old_font_start)
+old_font = menu_source[old_font_start:old_font_end]
+replace('src/app/new_classic/content/new_classic_assets.cpp', old_font,
+        '''		if(!result.menu_font.has_unicode_font()) {
+			return std::unexpected(error(NewClassicAssetsErrorCode::unicode_font_shape));
+		}
+''')
+replace('src/app/new_classic/content/new_classic_assets.cpp',
+        'constexpr std::string_view unicode_font_filename = "T3UFN001.BIN";\n', '')
+apply_runtime_font(root, replace)
 replace('include/th03/app/classic/persistence/classic_config.hpp',
         '\tspanish_test,', '\tspanish_test,\n\tchinese_simplified,\n\tchinese_traditional,')
 replace('include/th03/app/classic/persistence/classic_config.hpp',
@@ -28,6 +55,42 @@ replace('include/th03/app/classic/persistence/classic_config.hpp',
         'static_cast<std::uint8_t>(ClassicLanguage::chinese_traditional);')
 apply_ui_text(root, replace)
 apply_match_text(root, replace)
+
+title_scene = 'src/app/classic/op/classic_op_scene.cpp'
+# This page already uses the same stock labels for all four game languages.
+# Restore their artwork independently of the language used inside the game.
+replace(title_scene, 'shadow, clip\n', 'shadow, clip, true\n')
+replace(title_scene, 'text(replay_patch_menu_labels[row]),\n\t\t\t\tcolor',
+        'text(replay_patch_menu_labels[row]),\n\t\t\t\tcolor, true')
+
+# Room selection keeps the native curves, CDG portraits, stats and cursors.
+# The web driver supplies the two seats on confirmed ticks only.
+copyfile(Path(__file__).with_name('room-selection.hpp'), root / 'include/th03/room_selection.hpp')
+selection = 'src/app/classic/op/classic_op_selection.cpp'
+replace(selection, 'namespace th03::app {', '#include "th03/room_selection.hpp"\nnamespace th03::app {')
+replace(selection, 'const auto left = static_cast<std::int32_t>((player == 0U) ? 240 : 368);',
+        'const auto left = room_selection::active ? room_selection::seats[player].x : ((player == 0U) ? 240 : 368);')
+replace(selection, 'const auto top = static_cast<std::int32_t>(128 + (selection_[player] * 20U));',
+        'const auto top = room_selection::active ? room_selection::seats[player].y : static_cast<int>(128 + selection_[player] * 20);')
+replace(selection, 'bool ClassicOpCharacterSelection::draw_portrait(std::size_t player) noexcept\n{',
+        'bool ClassicOpCharacterSelection::draw_portrait(std::size_t player) noexcept\n{\n'
+        '    if(room_selection::active && room_selection::seats[player].hide_portrait) return true;')
+replace(selection, 'return draw_names() && draw_extra(0U)', 'return (room_selection::active || (th03_fast_room_selection && mode_ == ClassicOpSelectionMode::vs_1p_2p) || draw_names()) && draw_extra(0U)')
+replace(selection, 'sampled_input_ = input;\n\t\tresume_point_ = ResumePoint::after_players;',
+        '''if(room_selection::active) {
+            if(room_selection::ready) {
+                if(!finish_selected()) return std::unexpected(selection_error(ClassicOpSelectionErrorCode::draw_failed));
+            } else {
+                frame_wait_remaining_ = 1U;
+                phase_ = ClassicOpSelectionPhase::frame_wait;
+            }
+            return tick(ClassicOpSelectionBoundary::input_poll, true, true, false, resident_changed_this_advance_);
+        }
+        sampled_input_ = input;
+        resume_point_ = ResumePoint::after_players;''')
+replace(selection, 'if(confirmed_[0U] && confirmed_[1U]) {\n\t\t++fade_counter_;',
+        'if(!room_selection::active && confirmed_[0U] && confirmed_[1U]) {\n\t\t++fade_counter_;')
+replace(selection, 'if(delay_elapsed_ >= target) {', 'if(room_selection::active || delay_elapsed_ >= target) {')
 
 # PODD.CFG v9 uses the formerly reserved high nibble at byte 19 for Chinese.
 # Keep v8 output for the upstream languages and leave YUME.CFG unchanged.
@@ -253,6 +316,152 @@ replace('src/app/main/main_process.cpp', '''		if(const auto effect = feedback_sc
 		}
 		th03_shot_owner = 0;''')
 
+# Navigation belongs in the frame that accepts it, not the following
+# three-VBlank selection frame. Preserve confirmation, exit and page timing
+# so replay inputs are still sampled at the same points.
+selection = 'src/app/classic/op/classic_op_selection.cpp'
+replace(selection, 'namespace th03::app {',
+        'extern "C" { bool th03_fast_room_selection = false, th03_live_navigation = false; }\n\nnamespace th03::app {')
+replace(selection, '''		delay_elapsed_ = 1U;
+		phase_ = ClassicOpSelectionPhase::initial_delay;''', '''		if(th03_fast_room_selection && mode_ == ClassicOpSelectionMode::vs_1p_2p) {
+			// Publish the opening page before the first input poll.
+			if(!draw_frame() || !publish_frame()) {
+				fail();
+				return std::unexpected(selection_error(
+					ClassicOpSelectionErrorCode::draw_failed
+				));
+			}
+			return tick(ClassicOpSelectionBoundary::vsync, true, false, true, true);
+		}
+		delay_elapsed_ = 1U;
+		phase_ = ClassicOpSelectionPhase::initial_delay;''')
+replace('src/app/classic/op/classic_op_selection_internal.hpp',
+        '\t[[nodiscard]] std::array<bool, 2U> confirmed() const noexcept;',
+        '\t[[nodiscard]] std::array<bool, 2U> confirmed() const noexcept;\n'
+        '\t[[nodiscard]] int th03_selection_state() const noexcept;\n'
+        '\tbool th03_render_selection(unsigned state) noexcept;\n'
+        '\tbool th03_preview_row(unsigned seat, unsigned row, int x, int y) noexcept;\n'
+        '\tbool redraw_selection(bool both_pages) noexcept;\n'
+        '\tstd::array<std::uint16_t, 2> last_direction_{};')
+replace(selection, 'ClassicOpSelectionInput ClassicOpSelectionTestAccess::normalize_input(', '''int ClassicOpCharacterSelection::th03_selection_state() const noexcept
+{
+	if(th03_fast_room_selection && phase_ == ClassicOpSelectionPhase::initial_blank) return -1;
+	return selection_[0] | (selection_[1] << 4) |
+		(confirmed_[0] << 8) | (confirmed_[1] << 9) |
+		((palette_[0] == MainPaletteVariant::second) << 10) |
+		((palette_[1] == MainPaletteVariant::second) << 11);
+}
+
+bool ClassicOpCharacterSelection::th03_render_selection(unsigned state) noexcept
+{
+	if(state > 0x1fffU || (state & 15U) >= available_character_count_ ||
+		((state >> 4U) & 15U) >= available_character_count_) return false;
+	for(unsigned seat = 0; seat < 2; ++seat) {
+		selection_[seat] = (state >> (seat * 4)) & 15U;
+		confirmed_[seat] = (state & (256U << seat)) != 0;
+		palette_[seat] = (state & (1024U << seat)) ? MainPaletteVariant::second : MainPaletteVariant::first;
+		resident_.paletted_character[seat] = static_cast<std::int8_t>(paletted_value(selection_[seat], palette_[seat]));
+	}
+	if(confirmed_[0] && confirmed_[1]) {
+		// Follow the selector's normal fade, or start at the splash if
+		// the viewer joined after the host had already left selection.
+		fade_counter_ = (state & 0x1000U) ? 33U : 0U;
+	}
+	// Redraw the hidden page with this snapshot before the next page flip.
+	phase_ = ClassicOpSelectionPhase::draw_and_input;
+	raster_.set_palette_tone(100);
+	raster_.apply_pending_palette();
+	const auto access = raster_.access_page();
+	const auto drawn = raster_.set_access_page(raster_.shown_page()) && draw_frame();
+	return raster_.set_access_page(access) && drawn;
+}
+
+ClassicOpSelectionInput ClassicOpSelectionTestAccess::normalize_input(''')
+# Refresh the cursor and portrait without ticking curves, RNG or confirmation.
+replace(selection, 'bool ClassicOpCharacterSelection::draw_frame() noexcept', '''
+bool ClassicOpCharacterSelection::redraw_selection(bool both_pages) noexcept
+{
+    const auto access = raster_.access_page();
+    const auto cycle = carry_.curve_cycle;
+    bool ok = raster_.set_access_page(raster_.shown_page()) && draw_frame();
+    carry_.curve_cycle = cycle;
+    ok = raster_.set_access_page(access) && ok;
+    if(ok && both_pages && access != raster_.shown_page()) ok = draw_frame();
+    carry_.curve_cycle = cycle;
+    return ok;
+}
+
+bool ClassicOpCharacterSelection::th03_preview_row(unsigned seat, unsigned row, int x, int y) noexcept
+{
+    if(!room_selection::active || seat >= 2 || row >= available_character_count_) return false;
+    const auto original = selection_[seat];
+    const auto saved = room_selection::seats[seat];
+    selection_[seat] = static_cast<std::uint8_t>(row);
+    room_selection::seats[seat].x = x;
+    room_selection::seats[seat].y = y;
+    room_selection::seats[seat].hide_portrait = y == 108;
+    const bool ok = redraw_selection(false);
+    room_selection::seats[seat] = saved;
+    selection_[seat] = original;
+    return ok;
+}
+
+bool ClassicOpCharacterSelection::draw_frame() noexcept''')
+# Solo records per-tick navigation only in new recordings. Keep the original
+# input cadence for old tapes, page flips, confirmation, and the CPU handoff.
+replace(selection, '''	page_flipped_this_advance_ = false;
+	switch(phase_) {''','''	page_flipped_this_advance_ = false;
+    if(th03_live_navigation && !practice_resume_release_lock_ &&
+       (phase_ == ClassicOpSelectionPhase::draw_and_input || phase_ == ClassicOpSelectionPhase::frame_wait)) {
+        const auto before = selection_;
+        for(std::size_t p = 0; p < 2; ++p) {
+            auto &word = mode_ == ClassicOpSelectionMode::vs_1p_2p ?
+                (p == 0 ? input.player_one : input.player_two) : input.single_player;
+            if(mode_ != ClassicOpSelectionMode::vs_1p_2p && p != active_player_) continue;
+            const auto direction = word & (input_up | input_down);
+            const auto edge = direction & ~last_direction_[p];
+            last_direction_[p] = static_cast<std::uint16_t>(direction);
+            if(!confirmed_[p] && !carry_.input_locked[p]) {
+                if(edge & input_up) selection_[p] = ring_selection_up(selection_[p], available_character_count_);
+                if(edge & input_down) selection_[p] = ring_selection_down(selection_[p], available_character_count_);
+            }
+            word &= ~(input_up | input_down);
+        }
+        if(selection_ != before && !redraw_selection(phase_ == ClassicOpSelectionPhase::frame_wait))
+            return std::unexpected(selection_error(ClassicOpSelectionErrorCode::draw_failed));
+    }
+	switch(phase_) {''')
+replace(selection, '''	case ClassicOpSelectionPhase::draw_and_input:
+		if(!draw_frame()) {''', '''	case ClassicOpSelectionPhase::draw_and_input: {
+		if(room_selection::active) {
+            for(std::size_t i = 0; i < 2; ++i) {
+                const auto &seat = room_selection::seats[i];
+                selection_[i] = seat.character;
+                confirmed_[i] = seat.locked;
+                palette_[i] = seat.alternate ? MainPaletteVariant::second : MainPaletteVariant::first;
+                if(room_selection::ready)
+                    resident_.paletted_character[i] = static_cast<std::int8_t>(paletted_value(selection_[i], palette_[i]));
+            }
+        }
+		const auto buttons = input.single_player | input.player_one | input.player_two;
+		const bool navigation = (buttons & (input_up | input_down)) != 0U &&
+			(buttons & (input_shot | input_bomb | input_cancel)) == 0U &&
+			fade_counter_ <= 32U;
+		if(!navigation && !draw_frame()) {''')
+replace(selection, '		if(!process_sample()) {',
+        '		if(!process_sample() || (navigation && !draw_frame())) {')
+replace(selection, '''	case ClassicOpSelectionPhase::confirm_white_in:
+		if(!confirmation_vsync()) {''', '''	}
+	case ClassicOpSelectionPhase::confirm_white_in:
+		if(!confirmation_vsync()) {''')
+
+# PMD's song-driven SSG percussion writes its envelope straight to the chip,
+# outside the music volume path. Mute that output on the timing-only music
+# carrier without changing its sequencing or the separate FM game effects.
+pmd_driver = 'third_party/98fmplayer/fmdriver/fmdriver_pmd.c'
+replace(pmd_driver, '  work->opna_writereg(work, 0x0a, ssgeff->env_level);',
+        '  work->opna_writereg(work, 0x0a, pmd->user_music_percent ? ssgeff->env_level : 0);')
+
 # In silent spectator catch-up, keep PMD timers (including scene music
 # waits) running, without synthesizing and resampling inaudible waveforms.
 replace('src/audio/pmd_opna.cpp', '''	void render_one(PmdOpnaStereoSample &sample) noexcept
@@ -298,6 +507,12 @@ replace(classic_audio, 'ClassicAudioStatus ClassicAudioSession::status() const n
 
 ClassicAudioStatus ClassicAudioSession::status() const noexcept''')
 
+# fireball_add() uses this counter before the frame footer increments it.
+# The result banner reuses it as an animation timer.
+replace('src/core/frame.cpp', 'state.round_frame++;',
+        '''th03_logic_frame = state.defeat_flag == DefeatFlag::none
+        ? static_cast<int>(state.round_or_result_frame) : -1;
+    state.round_frame++;''')
 replace('src/core/frame.cpp', 'namespace th03::detail {', '''extern "C" {
 int th03_assist_focus = 0;
 int th03_assist_focus_p2 = 0;
@@ -310,9 +525,11 @@ int th03_assist_y = -1;
 int th03_assist_x2 = -1;
 int th03_assist_y2 = -1;
 unsigned th03_assist_seen = 0;
+int th03_logic_frame = -1;
 int th03_netplay_paused = 0;
 int th03_surrender_request = 0;
 int th03_surrender_allowed = 0;
+int th03_room_short_knockback = 0;
 int th03_semantic_speculative = 0;
 int th03_semantic_boundary = 0;
 int th03_assist_charge = 0;
@@ -356,6 +573,39 @@ replace('src/core/frame/player_movement.inl',
 replace('src/core/frame/player_movement.inl',
         '\t\tif(result == MoveResult::valid) {\n\t\t\tapply_velocity(player, velocity);',
         '\t\tif(result == MoveResult::valid) {\n\t\t\tif(focus) { velocity.x = exact::arithmetic_shift_right(velocity.x, 1U); velocity.y = exact::arithmetic_shift_right(velocity.y, 1U); }\n\t\t\tapply_velocity(player, velocity);')
+# A predicted lethal collision hides the player immediately and clears the
+# field on the following tick. Reject that first frame via the snapshot
+# boundary; the original collision runs unchanged once inputs are confirmed.
+replace('src/core/frame/player_collision.inl',
+        '\t\t\tplayer.lose_anim_time = 0x30U;',
+        '\t\t\tif(th03_semantic_speculative) th03_semantic_boundary = 1;\n'
+        '\t\t\tplayer.lose_anim_time = 0x30U;')
+replace('src/core/frame/player_collision.inl',
+        'std::optional<std::int8_t> player_knockback_update(',
+        '''// Only legacy recordings and spectator streams marked shortKnockback
+// allow steering after four ticks. Live matches use the original timers.
+bool th03_can_steer_after_hit(const DeterministicState &state, std::uint8_t seat) noexcept
+{
+	const auto &player = state.players[seat];
+	return th03_room_short_knockback && state.game_mode == game_mode_vs_1p_2p &&
+		player.is_cpu == 0U && player.knockback_active &&
+		player.knockback_time <= knockback_frames - 4U;
+}
+
+std::optional<std::int8_t> player_knockback_update(''')
+replace('src/core/frame/player_collision.inl',
+        '\tif(player.knockback_time > 0x20U) {',
+        '\tif(player.knockback_time > 0x20U && !th03_can_steer_after_hit(state, player_id)) {')
+replace('src/core/frame/player_collision.inl',
+        '''	if(player.move_lock_time != 0U) {
+		player.move_lock_time--;
+	} else {
+		final_velocity_x_write = move_human(player, live_input);''',
+        '''	const bool movement_locked = player.move_lock_time != 0U &&
+		!th03_can_steer_after_hit(state, player_id);
+	if(player.move_lock_time != 0U) player.move_lock_time--;
+	if(!movement_locked) {
+		final_velocity_x_write = move_human(player, live_input);''')
 replace('src/core/frame/player_collision.inl',
         '\t\tfinal_velocity_x_write = move_human(player, live_input);',
         '''\t\tconst bool assist = state.players[player_id].is_cpu == 0U &&
@@ -593,35 +843,6 @@ replace('src/app/classic/op/classic_op_session_backend.cpp',
 \t\t\tresident.key_mode = static_cast<std::uint8_t>(config.key_mode);
 \t\t\tauto direct = ClassicOpTitleMenuScene::direct_vs_reentry(''')
 
-# Browser builds have no desktop folder, key-remapping or device services.
-# Keep the native control options that work in the browser.
-replace(options_scene,
-        '''constexpr std::array<ClassicOpOptionsChoice, 6U> input_choices{{
-	ClassicOpOptionsChoice::key_mode,
-	ClassicOpOptionsChoice::key_config,
-	ClassicOpOptionsChoice::joy_config,
-	ClassicOpOptionsChoice::device_assignment,
-	ClassicOpOptionsChoice::input_test,
-	ClassicOpOptionsChoice::return_page,
-}};''',
-        '''constexpr std::array<ClassicOpOptionsChoice, 2U> input_choices{{
-	ClassicOpOptionsChoice::key_mode,
-	ClassicOpOptionsChoice::return_page,
-}};''')
-for size in (6, 7):
-    name = 'system_choices' if size == 6 else 'system_update_choices'
-    replace(options_scene,
-            f'constexpr std::array<ClassicOpOptionsChoice, {size}U> {name}{{{{\n' +
-            '''\tClassicOpOptionsChoice::switch_classic,\n\tClassicOpOptionsChoice::data_storage,
-	ClassicOpOptionsChoice::online_privacy,
-	ClassicOpOptionsChoice::credits,
-	ClassicOpOptionsChoice::diagnostics,
-''',
-            f'constexpr std::array<ClassicOpOptionsChoice, {size - 3}U> {name}{{{{\n' +
-            '''\tClassicOpOptionsChoice::online_privacy,
-	ClassicOpOptionsChoice::credits,
-''')
-
 # OP owns the story route but MAIN owns its gameplay presentation and input.
 story_backend = 'src/app/classic/classic_story_session_backend.cpp'
 replace(story_backend, 'namespace th03::app {',
@@ -757,6 +978,11 @@ replace('include/th03/app/main/main_process.hpp',
 replace('src/app/main/main_process.cpp',
         'bool MainProcess::rollback_boundary_available() const noexcept',
         'std::unique_ptr<present::MainRoundPresenter> MainProcess::th03_capture_round() const { return std::make_unique<present::MainRoundPresenter>(*impl_->round); }\nvoid MainProcess::th03_restore_round(const present::MainRoundPresenter &round) { *impl_->round = round; }\nbool MainProcess::rollback_boundary_available() const noexcept')
+# The web snapshot copies the entire round presenter, including the result
+# summary. The driver still stops speculation before committing a terminal.
+replace('src/present/main_rollback.cpp',
+        '\t\t!round.last_result_state_.has_value() &&\n',
+        '')
 replace('include/th03/app/new_classic/replay/new_classic_replay.hpp',
         '\t[[nodiscard]] bool recording() const noexcept;',
         '''	struct Th03ReplayRollbackCheckpoint {
@@ -799,6 +1025,13 @@ replace('include/th03/app/new_classic/replay/new_classic_replay.hpp',
 replace('src/app/main/main_process_driver_internal.hpp',
         'MainProcessDriver(const MainProcessDriver &) = delete;\n\tMainProcessDriver &operator=(const MainProcessDriver &) = delete;',
         'MainProcessDriver(const MainProcessDriver &) = default;\n\tMainProcessDriver &operator=(const MainProcessDriver &) = default;')
+replace('src/app/main/main_process_driver_internal.hpp',
+        'class MainProcessDriver final {\npublic:',
+        '''class MainProcessDriver final {
+public:
+	[[nodiscard]] bool th03_reads_player_controls() const noexcept {
+		return input_context_ == InputContext::gameplay && hold_samples_remaining_ == 0U;
+	}''')
 replace('src/app/main/main_process_driver.cpp',
         '#include "main/main_process_driver_internal.hpp"',
         '#include "main/main_process_driver_internal.hpp"\nextern "C" { extern int th03_semantic_speculative, th03_semantic_boundary; }')
@@ -818,7 +1051,16 @@ replace('src/app/main/main_process.cpp',
 \tth03_semantic_boundary = boundary;''')
 replace('src/app/main/main_process_driver.cpp',
         "\tconst bool deferred = operations_.deferred_frame_pending &&\n\t\toperations_.deferred_frame_pending(operations_.context);",
-        "\tif(th03_semantic_speculative && stepped->status != StepStatus::running && (stepped->status != StepStatus::phase_transition || context_before == InputContext::pause || (operations_.deferred_frame_pending && operations_.deferred_frame_pending(operations_.context)))) { th03_semantic_boundary = 1; return MainProcessDriverTick{}; }\n\tconst bool deferred = operations_.deferred_frame_pending &&\n\t\toperations_.deferred_frame_pending(operations_.context);")
+        '''\tconst bool deferred = operations_.deferred_frame_pending &&
+\t\toperations_.deferred_frame_pending(operations_.context);
+\t// A repeat round stays in the same MAIN process. Its simulation, round
+\t// presenter, driver and replay split are all part of the rollback image.
+\tconst bool reversible_transition = !deferred && context_before != InputContext::pause &&
+\t\t(stepped->status == StepStatus::phase_transition || stepped->status == StepStatus::round_transition);
+\tif(th03_semantic_speculative && stepped->status != StepStatus::running && !reversible_transition) {
+\t\tth03_semantic_boundary = 1;
+\t\treturn MainProcessDriverTick{};
+\t}''')
 replace('src/app/classic/op/classic_op_session_backend.cpp',
         'struct ClassicOpSessionBackend final {',
         'extern "C" { int th03_match_winner = -1, th03_room_replay = 0; unsigned th03_match_serial = 0; }\nstruct ClassicOpSessionBackend final {')
@@ -877,11 +1119,47 @@ struct ClassicOpSessionBackend final {''')
 replace('src/app/classic/op/classic_op_session_backend.cpp',
         'start_selection(\n\t\tClassicOpSelectionMode mode\n\t)\n\t{',
         'start_selection(\n\t\tClassicOpSelectionMode mode\n\t)\n\t{\n\t\tth03_active_vs_backend = this;')
-# The web port exposes the complete character roster in every mode without
-# modifying a player's stored scores or unlock progress.
 replace('src/app/classic/op/classic_op_session_backend.cpp',
-        '\t\tauto available = available_character_count();',
-        '\t\tstd::expected<std::uint8_t, ClassicOpSessionError> available = std::uint8_t{9U};')
+        '''\t[[nodiscard]] std::expected<std::uint8_t, ClassicOpSessionError>
+\tavailable_character_count()
+\t{
+\t\tif(replay_recorder) {
+\t\t\tauto loaded = load_new_classic_score_store(
+\t\t\t\tnew_classic_score_path, score_path
+\t\t\t);
+\t\t\tif(!loaded) {
+\t\t\t\treturn std::unexpected(new_score_error(std::move(loaded.error())));
+\t\t\t}
+\t\t\treturn static_cast<std::uint8_t>(
+\t\t\t\tloaded->document.extra_unlocked ? 9U : 7U
+\t\t\t);
+\t\t}
+\t\tauto loaded = load_classic_score_store(score_path);
+\t\tif(!loaded) {
+\t\t\treturn std::unexpected(score_error(std::move(loaded.error())));
+\t\t}
+\t\tfor(const auto &board : loaded->document.boards) {
+\t\t\tif(board.cleared == ClassicScoreCleared::cleared) {
+\t\t\t\treturn std::uint8_t{9U};
+\t\t\t}
+\t\t}
+\t\treturn std::uint8_t{7U};
+\t}''',
+        '''\t[[nodiscard]] std::expected<std::uint8_t, ClassicOpSessionError>
+\tavailable_character_count()
+\t{
+\t\tauto score_file = new_classic_score_path;
+\t\tif(score_file.empty()) {
+\t\t\tscore_file = score_path.parent_path() / "YUME.NEW.NEM";
+\t\t}
+\t\tauto loaded = load_new_classic_score_store(score_file, score_path);
+\t\tif(!loaded) {
+\t\t\treturn std::unexpected(new_score_error(std::move(loaded.error())));
+\t\t}
+\t\treturn static_cast<std::uint8_t>(
+\t\t\tloaded->document.extra_unlocked ? 9U : 7U
+\t\t);
+\t}''')
 replace('src/app/classic/op/classic_op_session_backend.cpp',
         '\t\tconst auto input_context = vs_driver->input_context();\n\t\tconst auto normalized = detail::normalize_vs_cpu_main_input(',
         '\t\tth03_active_vs_backend = this;\n\t\tconst auto input_context = vs_driver->input_context();\n\t\tconst auto normalized = detail::normalize_vs_cpu_main_input(')
@@ -931,6 +1209,18 @@ extern "C" int th03_semantic_restore(int slot, const eagler_visual::Checkpoint *
 	*backend->vs_driver = *saved.driver;
 	return 1;
 }
+extern "C" int th03_read_selection() {
+ auto *backend=th03_active_vs_backend;
+ return backend && backend->selection ? backend->selection->th03_selection_state() : -1;
+}
+extern "C" bool th03_preview_row(unsigned seat, unsigned row, int x, int y) {
+ auto *backend=th03_active_vs_backend;
+ return backend && backend->selection && backend->selection->th03_preview_row(seat, row, x, y);
+}
+extern "C" bool th03_render_selection(unsigned state) {
+ auto *backend=th03_active_vs_backend;
+ return backend && backend->selection && backend->selection->th03_render_selection(state);
+}
 extern "C" int th03_selection_index(int seat) {
  auto *backend=th03_active_vs_backend;
  if(!backend || seat<0 || seat>=2)return -1;
@@ -939,6 +1229,10 @@ extern "C" int th03_selection_index(int seat) {
  if(!document || !document->metadata)return -1;
  const auto paletted=document->metadata->paletted_character[static_cast<std::size_t>(seat)];
  return paletted>=1 && paletted<=18 ? (paletted-1)/2 : -1;
+}
+extern "C" int th03_semantic_reads_controls() {
+ auto *backend=th03_active_vs_backend;
+ return backend && backend->vs_driver && backend->vs_driver->th03_reads_player_controls();
 }
 extern "C" int th03_semantic_interstitial() {
  auto *backend=th03_active_vs_backend;
@@ -970,3 +1264,5 @@ if backend_text.count('\t\tvs_process.reset();') != 3:
     raise SystemExit('Unexpected VS process retirement sites')
 backend_path.write_text(backend_text.replace('\t\tvs_process.reset();',
     '\t\tth03_active_vs_backend = selection ? this : nullptr;\n\t\tvs_process.reset();'), encoding='utf-8', newline='\n')
+
+apply_menu(replace)

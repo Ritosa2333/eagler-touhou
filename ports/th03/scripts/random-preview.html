@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TH03 · Random</title>
+<style>
+body{margin:0;height:100dvh;background:#000;display:grid;place-items:center}
+canvas{width:min(100vw,160dvh);height:auto;image-rendering:pixelated}
+</style>
+<canvas width="640" height="400"></canvas>
+<link rel="icon" href="data:,">
+<script src="/native-classic.js"></script>
+<script type="module">
+import {ManagedContent, installNativeFont, readNativeAsset} from './managed-data.mjs';
+import {storyLanguages} from './story-languages.mjs';
+import {nativeFrameClock} from './native-frame-clock.mjs';
+import {prepareRoomSelection} from './native-room-selection.mjs';
+
+const locale = new URLSearchParams(location.search).get('lang') || 'zh-CN';
+const lang = storyLanguages.find(l => l.locale === locale || l.id === locale);
+document.documentElement.lang = lang.locale;
+const canvas = document.querySelector('canvas');
+const ctx = canvas.getContext('2d', {alpha:false});
+const [game, content] = await Promise.all([
+  createTh03Classic({locateFile:name => '/native-' + name}),
+  fetch('/th03.data').then(r => r.arrayBuffer()).then(bytes => ManagedContent.open(bytes)),
+]);
+const fs = game.FS;
+fs.mkdirTree('/user/REPLAY');
+const prefix = 'native-th03/';
+for (const path of content.files.keys()) {
+  if (!path.startsWith(prefix)) continue;
+  const dest = '/content/' + path.slice(prefix.length);
+  fs.mkdirTree(dest.slice(0, dest.lastIndexOf('/')));
+  fs.writeFile(dest, await readNativeAsset(content, path));
+}
+await installNativeFont(fs);
+game._th03_classic_story_language(lang.native);
+game._th03_classic_external_music(1);
+if (game._th03_classic_create_versus() !== 1) throw Error('versus');
+game._th03_classic_enable_live_selection();
+const view = prepareRoomSelection(game, crypto.getRandomValues(new Uint32Array(1))[0], lang.locale);
+const controls = [['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyX','KeyZ'],
+                  ['KeyW','KeyS','KeyA','KeyD','KeyK','KeyJ']];
+const held = new Set();
+addEventListener('keydown', e => held.add(e.code));
+addEventListener('keyup', e => held.delete(e.code));
+addEventListener('blur', () => held.clear());
+const read = keys => keys.reduce((bits,key,i) => bits | (held.has(key) ? 1 << i : 0), 0);
+let tick = 0, selecting = false;
+const advance = nativeFrameClock(() => {
+  const inputs = controls.map(read);
+  if (game._th03_classic_scene() === 3) {
+    if (!selecting) view.state.reset();
+    selecting = true;
+    view.state.step(inputs, tick);
+    inputs.fill(0);
+  } else selecting = false;
+  if (game._th03_classic_step_pair(inputs[0], inputs[1], inputs[0] | inputs[1], 0) !== 0) throw Error('step');
+  tick++;
+});
+function frame(now) {
+  advance(now);
+  const ptr = game._th03_classic_pixels();
+  ctx.putImageData(new ImageData(new Uint8ClampedArray(game.HEAPU8.buffer, ptr, 640*400*4), 640, 400), 0, 0);
+  const scene = game._th03_classic_scene();
+  if (scene === 3) view.draw(ctx);
+  canvas.dataset.phase = scene === 9 ? 'battle' : scene !== 3 ? 'stage'
+    : view.state.elapsed < 0 ? 'select' : view.state.seats.every(s => s.open === 1) ? 'reveal' : 'drawing';
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</html>

@@ -1,3 +1,4 @@
+import {configureLocalMusic} from './music-output.mjs';
 import {touchOptions,TOUCH_OPTIONS_KEY} from './touch-options.mjs';
 import {readInputBindings} from './local-input-bindings.mjs';
 const KEY='th128-local-player-settings-v1';
@@ -23,5 +24,9 @@ export function writeLocalPlayerSettings(window,values){
  return settings;
 }
 let bootstrap=null;
-export function configureLocalPlayerLaunch(settings){if(bootstrap)throw Error('Already configured local runtime');bootstrap=Object.freeze({...settings,touch:Object.freeze({...settings.touch})});}
+export function configureLocalPlayerLaunch(settings){
+ if(bootstrap)throw Error('Already configured local runtime');
+ bootstrap=Object.freeze({...settings,touch:Object.freeze({...settings.touch})});
+ configureLocalMusic(bootstrap.music);
+}
 export function localPlayerLaunch(){return bootstrap;}

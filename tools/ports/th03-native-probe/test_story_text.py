@@ -16,6 +16,14 @@ class Font:
 
 
 class StoryLayoutTests(unittest.TestCase):
+    def test_old_wiki_cache_does_not_put_ending_markers_in_dialogue(self):
+        self.assertEqual(story.clean("要回去了。\njaw\n''ＥＮＤ''\nzhw\n''END''"), "要回去了。")
+
+    def test_cell_matching_counts_a_halfwidth_pair_as_one_cell(self):
+        row = story.Row(["AB", "。"], 0, 2, "AB。")
+        self.assertEqual(story.slots_for_script([row], {0: [(0, 0), (0, 0)]})[0],
+                         [story.Slot(0, 2, 1)])
+
     def test_keep_explicit_lines_and_final_exclamation(self):
         explicit = ["还有一个对手。", "只剩最后一场！", "一决胜负吧！"]
         self.assertEqual(story.layout_lines(explicit, [story.Slot(0, 10, 10)] * 3, Font(), {}), explicit)

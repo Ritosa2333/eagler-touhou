@@ -128,6 +128,13 @@ test('only adjacent equal texture blend and fog draws merge in stable triangle o
  // The initial depth clear explicitly enables writes, before the first group.
  assert.deepEqual(calls.depth,[true,true,false,true,true]);
 });
+test('a multiply layer writes depth before a later additive beam',()=>{
+ const {renderer,calls}=glHarness();
+ const [ground,shade]=tiles();
+ const rows=[ground,{...shade,blend:2},{...ground,blend:1}];
+ renderer.drawBackground({geometry:()=>rows});
+ assert.deepEqual(calls.depth,[true,true,true,false,true]);
+});
 test('different fog colours are never merged into one draw',()=>{
  const {renderer,calls}=glHarness(),rows=tiles();rows[1].fog[0]=7;renderer.drawBackground({geometry:()=>rows});
  assert.deepEqual(calls.draws,[{start:0,count:6,texture:'A'},{start:6,count:6,texture:'A'}]);

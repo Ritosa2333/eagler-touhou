@@ -50,6 +50,10 @@ export function openAuthorPeerLink({module,room,onMessage,signal}){
     ensure();if(route==='connecting'||call('state')!==1)throw new Error('Author gameplay route is not ready');
     if(call('buffered')>bufferedLimit)throw new Error('Author transport send budget was exhausted');
   }
+  function requestRoomRestart(){
+    ensure();
+    return cooperative&&call('request_restart')===1;
+  }
   function send(value){
     writable();const bytes=codec.encode(JSON.stringify(value));
     if(bytes.length>packetBytes)throw new Error('Author TH128 gameplay packet exceeds its limit');
@@ -101,5 +105,5 @@ export function openAuthorPeerLink({module,room,onMessage,signal}){
     }catch(error){close();throw error;}
     finally{pumping=false;}
   }
-  return Object.freeze({send,sendSpectator,pump,status,close});
+  return Object.freeze({send,sendSpectator,requestRoomRestart,pump,status,close});
 }

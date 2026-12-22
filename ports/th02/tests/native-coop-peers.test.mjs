@@ -107,6 +107,24 @@ test('the relay may deliver an input before the hello without advancing the worl
     assert.deepEqual(p.errors,[[],[]]);
 });
 
+test('rollback keeps the retrace phase across short waits and bounds catch-up after a stall',async()=>{
+    const module=await WebAssembly.compile(await readFile(new URL('../../../common/pc98/rollback-core.wasm',import.meta.url)));
+    const p=pair({delay:0,module}),clocks=p.runs.map(()=>new ConfirmedRoomClock(10));
+    const tick=now=>clocks.forEach((clock,i)=>clock.frame(now,p.runs[i]));
+    for(let t=0;t<60;t+=10)tick(t);
+    tick(61);tick(65);
+    assert.deepEqual(p.samples,[6,6]);
+    p.flush();tick(68);tick(70);
+    assert.deepEqual(p.samples,[8,8],'the tick due at 70 ms was not pushed back by the late row');
+    for(let t=80;t<=300;t+=10)tick(t);
+    assert.deepEqual(p.samples,[12,12]);
+    p.flush();tick(301);tick(302);
+    assert.deepEqual(p.samples,[14,14],'only one extra tick after a long stall');
+    assert.deepEqual(p.errors,[[],[]]);
+    assert.deepEqual(p.tapes[0],p.tapes[1]);
+    p.runs.forEach(run=>run.close());
+});
+
 test('a late row stalls without dropping or resampling input, and later rows may arrive first',()=>{
     const p=pair(),[host,guest]=p.runs;
     for(let i=0;i<3;++i){assert(host.capture());assert(guest.capture());assert(host.advance());assert(guest.advance());}

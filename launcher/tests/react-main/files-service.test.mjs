@@ -155,6 +155,22 @@ test('TH15 save ZIP rejects traversal and case-duplicate slots before writing an
   const f=fixture();await assert.rejects(f.actions.importFile('save',new File([zipSync(entries)],'bad.zip'),'th15'),error);assert.equal(f.events.some(e=>e.startsWith('write:')),false);
  }
 });
+test('TH128 imports nested Replay archives into flat slots across retries and duplicate imports', async () => {
+  const {zipSync}=await import('fflate');
+  for (const [product, name, duplicate] of [
+    ['th128','th128_ud014c.rpy','th128_00.rpy'],
+    ['th128mp','recorded-match.th128mp','th128mp_ud0000.th128mp'],
+  ]) {
+    const {actions,stored}=fixture();
+    const archive=entries=>new File([zipSync(entries)],'backup.zip');
+    await assert.rejects(actions.importFile('replay',archive({['../'+name]:Uint8Array.of(7)}),product),/file.zipUnsafePath/);
+    assert.equal(stored.size,0);
+    const backup=archive({['replay/backup/'+name]:Uint8Array.of(8,9)});
+    await actions.importFile('replay',backup,product);
+    await actions.importFile('replay',backup,product);
+    assert.deepEqual([...stored],[['replay/'+name,[8,9]],['replay/'+duplicate,[8,9]]]);
+  }
+});
 test('TH09 match archive exports matchup folders and restores names from its ZIP', async () => {
   const f = fixture(), match = {schema:'eagler-touhou/th09-match-replay/1',names:['xxx','abdjfal'],startedAt:1792029600000,frames:7200,winner:1};
   f.stored.set('replay/xxx vs abdjfal/th9_ud0000.rpy', [84,57,82]); f.storedMatches.set('replay/xxx vs abdjfal/th9_ud0000.rpy',match);

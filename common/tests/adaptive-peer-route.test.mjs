@@ -19,6 +19,8 @@ function fixture(config = {}) {
         send(data) {
             if (this.readyState !== 'open') throw Error('closed');
             if (blockNetwork || dropTurn && this.path === 'turn') return;
+            if (config.missingHelloFrom === this.seat && typeof data === 'string' && data.startsWith('etr1:') &&
+                JSON.parse(data.slice(5)).kind === 'hello') return;
             const payload = typeof data === 'string' ? data : data.slice().buffer;
             if (dropCommit && typeof data === 'string' && data.startsWith('etr1:') &&
                 JSON.parse(data.slice(5)).kind === 'commit' && droppedCommit++ === 0) return;
@@ -127,6 +129,15 @@ function fixture(config = {}) {
         dropTurn(value) { dropTurn = value; },
         close() { for (const route of routes) route.close(); },
     };
+}
+
+{
+    const f = fixture({missingHelloFrom: 0});
+    await f.advance(100);
+    assert(f.routes[0].send(Uint8Array.of(7, 8), true));
+    await f.advance(100);
+    assert.deepEqual(f.deliveries[1], [[7, 8]], 'the receive side owns the transport envelope even before its Hello arrives');
+    f.close();
 }
 
 for (const onDemandTurn of [false,true]) for (const choice of ['confirm','outage','expire']) {

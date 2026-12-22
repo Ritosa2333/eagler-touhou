@@ -87,7 +87,14 @@ inline EnemyPathResult run_enemy_path(EnemySlots::Slot &s,std::span<const std::u
         case 4:s.word(xy,static_cast<std::uint16_t>(byte(1)*8));s.word(xy+2,static_cast<std::uint16_t>(byte(2)*8));break;
         case 5:case 6:{const auto draw=rng.next16();const auto position=static_cast<std::uint16_t>(draw%(byte(2)*8)+byte(1)*8);s.word(xy+(op==5?0:2),position);s.word(xy+(op==5?2:0),static_cast<std::uint16_t>(byte(3)*8));if(op==5)s.word(0x18,enemy_s16(position)<208?1:0);break;}
         case 8:move(enemy_s8(static_cast<unsigned>(int(byte(2))*(s.word(0x18)==0?-1:1))),enemy_s8(byte(3)));timed=true;break;
-        case 9:{const int dx=enemy_s16(unsigned(context.player_x+24)-s.word(xy)),dy=enemy_s16(unsigned(context.player_y+16)-s.word(xy+2));if(dx==-32768||dy==-32768){result.reason="unsupported original atan extreme";return result;}auto vector=enemy_vector(enemy_atan2(dy,dx),fullbyte(2));move(vector[0],vector[1]);timed=true;break;}
+        case 9:{
+            const auto [px,py]=context.effects&&context.effects->chase_target
+                ?context.effects->chase_target(enemy_s16(s.word(xy)),enemy_s16(s.word(xy+2)))
+                :std::pair{context.player_x,context.player_y};
+            const int dx=enemy_s16(unsigned(px+24)-s.word(xy)),dy=enemy_s16(unsigned(py+16)-s.word(xy+2));
+            if(dx==-32768||dy==-32768){result.reason="unsupported original atan extreme";return result;}
+            auto vector=enemy_vector(enemy_atan2(dy,dx),fullbyte(2));move(vector[0],vector[1]);timed=true;break;
+        }
         case 10:add(xy,enemy_s8(s.raw[0x1c]));add(xy+2,enemy_s8(s.raw[0x1d]));timed=true;break;
         case 11:{const auto angle=fullbyte(3)+(s.word(0x16)&255);add(0x16,(fullbyte(2)==0?-1:1)*int(fullbyte(4)));auto vector=enemy_vector(angle,fullbyte(5));move(vector[0],vector[1]);timed=true;break;}
         case 0x10:s.raw[0xe]=2;result.status=EnemyPathResult::Ended;return result;

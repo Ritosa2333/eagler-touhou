@@ -1,3 +1,5 @@
+import {PC98_INITIAL_STOCK,defaultPc98Bombs,isPc98StockProduct} from './pc98-initial-stock.mjs';
+
 const relayRoleParams = Object.freeze([
   "room",
   "run",
@@ -82,7 +84,10 @@ export function buildMultiplayerLobbyRelayUrl(
     if(product === 'th09mp' && reworkPoFV === true)url.searchParams.set('reworkPoFV','1');
     if(product === 'th09mp')url.searchParams.set('disableLocalChargePriority',disableLocalChargePriority!==false?'1':'0');
     if(product === 'th01mp')url.searchParams.set('ballCount',String(ballCount ?? 2));
-    if(product === 'th02mp'||product === 'th04mp'){url.searchParams.set('initialSpares',String(initialSpares??2));url.searchParams.set('initialBombs',String(initialBombs??2));}
+    if(isPc98StockProduct(product)){
+      url.searchParams.set('initialSpares',String(initialSpares??PC98_INITIAL_STOCK.spares));
+      url.searchParams.set('initialBombs',String(initialBombs??defaultPc98Bombs(product,difficulty)));
+    }
     if(product === 'th02mp'||product === 'th03mp')url.searchParams.set('disableFocus',product === 'th03mp' ? (disableFocus!==false?'1':'0') : (disableFocus===true?'1':'0'));
     if(product === 'th02mp' && rapidFire === false)url.searchParams.set('rapidFire','0');
     if(product === 'th03mp')url.searchParams.set('showHitboxes',showHitboxes===true?'1':'0');

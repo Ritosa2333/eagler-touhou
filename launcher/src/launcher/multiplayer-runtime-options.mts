@@ -1,5 +1,5 @@
 import {validTh128FreezeMotivationMultiplier,type Th128FreezeMotivationMultiplier} from './th128-freeze-motivation.mjs';
-import {PC98_INITIAL_STOCK,isPc98StockProduct,validPc98InitialSpares,validPc98InitialBombs} from './pc98-initial-stock.mjs';
+import {PC98_INITIAL_STOCK,defaultPc98Bombs,isPc98StockProduct,validPc98InitialSpares,validPc98InitialBombs} from './pc98-initial-stock.mjs';
 import {TH19_VERSUS_RULES,validTh19VersusRules} from './th19-versus-rules.mjs';
 import {TH05_INITIAL_STOCK,validTh05InitialSpares,validTh05InitialBombs} from './th05-initial-stock.mjs';
 import {
@@ -239,7 +239,10 @@ export function buildMultiplayerRuntimeOptions(
   return {
     netplayMode: 'lan',
     ...(roomProduct==='th19mp'?{netplayTh19Rules:[...(input.th19Rules??TH19_VERSUS_RULES)]}:{}),
-    ...((roomProduct==='th05mp'||isPc98StockProduct(roomProduct))?{netplayInitialSpares:input.initialSpares??(isPc98StockProduct(roomProduct)?PC98_INITIAL_STOCK:TH05_INITIAL_STOCK).spares,netplayInitialBombs:input.initialBombs??(isPc98StockProduct(roomProduct)?PC98_INITIAL_STOCK:TH05_INITIAL_STOCK).bombs}:{}),
+    ...((roomProduct==='th05mp'||isPc98StockProduct(roomProduct))?{
+      netplayInitialSpares:input.initialSpares??(roomProduct==='th05mp'?TH05_INITIAL_STOCK:PC98_INITIAL_STOCK).spares,
+      netplayInitialBombs:input.initialBombs??(roomProduct==='th05mp'?TH05_INITIAL_STOCK.bombs:defaultPc98Bombs(roomProduct,difficulty)),
+    }:{}),
     ...(product.inGameSelection || roomProduct === 'th075mp' ? { netplayInGameSelection: true } : {}),
     ...(roomProduct === "th15mp"
       ? {

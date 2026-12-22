@@ -17,6 +17,9 @@ const practiceReplayCoreHistory=[
  '54e8c73cabdadd627ffd90d0f7566fc8682caf5be0fd7c917d0bb459430f96d9',
  'ee582188cf319c996c17d4abc45bd1cb9efd6dea55fb151337b945e690b9dfce',
  'a6eeec124b0102d0d25c2b2088f17fef039fdc332626fc92822569911cf72e50',
+ 'afe9b6741268411d13a64b8c06a829dcd6a8c0099bbc8c5619d82720e8a04030',
+ '9ffa91c25578c12195aecf885b3822c4535c041e3b9cf10a2610c5611015a40f',
+ '7a33f655310ebdc912b61b953dbdaf35afa22ccf09a14290c7660a1dd8a1f1a4',
 ];
 export function practiceReplayCompatibility(recorded,current,{legacyLaserIce=false,equivalentCoreSHA256=null}={}){
  const previous=identity(recorded),runtime=identity(current);

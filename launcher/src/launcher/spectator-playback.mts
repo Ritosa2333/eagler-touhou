@@ -11,6 +11,7 @@ export interface SpectatorPlaybackState {
   version: 1;
   run: string;
   revision: number;
+  tickMs?: number;
   min: number;
   position: number;
   received: number;
@@ -40,6 +41,7 @@ export function parseSpectatorPlayback(value: unknown): Readonly<SpectatorPlayba
       !['paused', 'seeking', 'following', 'ended'].every(key => typeof value[key] === 'boolean') ||
       !Array.isArray(value.nodes) || value.nodes.length > 512) return null;
   const state = value as unknown as SpectatorPlaybackState;
+  if (state.tickMs !== undefined && (!Number.isFinite(state.tickMs) || state.tickMs <= 0)) return null;
   if (state.min > state.position || state.position > state.received || state.min > state.edge ||
       state.edge > state.received || state.target < state.min || state.target > state.received) return null;
   const ids = new Set<number>(); let lastFrame = state.min;
@@ -56,6 +58,7 @@ export function parseSpectatorPlayback(value: unknown): Readonly<SpectatorPlayba
       ...(raw.label === undefined ? {} : {label: raw.label})}) as SpectatorNode);
   }
   return Object.freeze({version: 1, run: state.run, revision: state.revision, min: state.min,
+    ...(state.tickMs === undefined ? {} : {tickMs: state.tickMs}),
     position: state.position, received: state.received, edge: state.edge, target: state.target,
     paused: state.paused, seeking: state.seeking, following: state.following, ended: state.ended, nodes: Object.freeze(nodes)});
 }

@@ -29,7 +29,7 @@ struct OriginalIdentityState {
 enum class VisibilityEffect { None, Hide, Show };
 
 struct HitFeedbackInput {
-    std::int32_t soundOverride=-1,counter=0,lifeWord500c=0,phaseClock=0;
+    std::int32_t soundOverride=-1,counter=0,phaseRemaining=0,phaseClock=0;
     std::uint32_t enemyFlags=0,auxiliaryFlags=0;
     std::optional<std::uint32_t> phaseFlags;
     bool primaryPresent=false;

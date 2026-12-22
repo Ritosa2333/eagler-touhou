@@ -1,8 +1,27 @@
 import {test} from 'vitest';
 import assert from "node:assert/strict";
-import { createPublicationHostSeed,createImportOnlyGameEntry } from "../lib/publication-host-seed.mjs";
+import { createPublicationHostSeed, createImportOnlyGameEntry, publishedTh16Languages } from "../lib/publication-host-seed.mjs";
 import { PRODUCT_CONTENT } from "../lib/content-definition.mjs";
 import { normalizeProductSelection } from "../lib/product-selection.mjs";
+
+test("only migrate the Japanese-only external th16 release on the official sites", () => {
+  const game = {
+    package: {descriptor: "th16.package.json", revision: "673939f668c30d7e"},
+    languages: [], languageOptions: [{id: "ja", title: "日本語", pack: null}],
+  };
+  const host = {shared: {resourceMode: "external"}, games: {th16: game}};
+  const site = "sha256-39244c220d1d93428fc4adcc3a6b48a22242a8b18570671244e89de254b9674d";
+  const packs = publishedTh16Languages(host, site);
+  assert.deepEqual(packs.map(item => item.id), ["lang_en", "lang_zh-hans"]);
+  assert.deepEqual(publishedTh16Languages(host, "sha256-5ef8b4626dca967cff294417351f8ab8dceefa566b30b042b53104b7dd536da3"), packs);
+  assert.deepEqual(publishedTh16Languages(host, "sha256-other"), []);
+  assert.deepEqual(publishedTh16Languages({...host, shared: {resourceMode: "hosted"}}, site), []);
+  game.languages = packs;
+  assert.deepEqual(publishedTh16Languages(host, site), []);
+  game.languages = [];
+  game.package.revision = "0000000000000000";
+  assert.deepEqual(publishedTh16Languages(host, site), []);
+});
 
 test("publication host seed", async () => {
 /** L0 release/dev isolation contract.

@@ -9,15 +9,55 @@
 
 namespace th128::bullet {
 
-bool initializeBirthExtension1048576(Birth& birth, anm::State& primary, Position player,
+bool initializeBirthExtensions(Birth& birth, anm::State& primary, Position player,
     const std::function<bool(int, std::string&)>& sound, std::string& error) {
     error.clear();
+    const auto startAcceleration = [&](const ExtensionRaw& record) {
+        if (record.type == 8) {
+            const auto initialized = initializeExtension8(record);
+            if (!initialized) {
+                error = "birth type8 initialization rejected";
+                return false;
+            }
+            birth.extension8 = *initialized;
+        } else {
+            const auto initialized = initializeExtension4(record, birth.angle, birth.state.position, player);
+            if (!initialized) {
+                error = "birth type4 initialization rejected";
+                return false;
+            }
+            birth.extension4 = *initialized;
+        }
+        birth.state.activeExtensions |= std::uint32_t(record.type);
+        if (birth.state.extensionIndex != 0 && birth.state.transformSound >= 0) {
+            try {
+                if (!sound || !sound(birth.state.transformSound, error) || !error.empty()) {
+                    if (error.empty()) error = "birth acceleration sound owner rejected";
+                    birth.extensionFailure = error;
+                    return false;
+                }
+            } catch (...) {
+                error = "birth acceleration sound owner threw";
+                birth.extensionFailure = error;
+                return false;
+            }
+        }
+        ++birth.state.extensionIndex;
+        birth.extensionListEmpty = nextExtensionEmpty(birth.state);
+        return true;
+    };
     // 4099df dispatches ETEX after binding the primary VM, even while its birth IRQ is showing.
     if (birth.state.motionState == 2) {
         while (!birth.extensionListEmpty) {
             const auto index = birth.state.extensionIndex;
             const auto& record = index == 0 ? birth.state.extension0 : birth.state.laterExtensions.at(index - 1);
-            if (record.type != 0x100000 || (record.control == 0 && (birth.state.activeExtensions & ~0x100u))) break;
+            if ((record.control == 0 && (birth.state.activeExtensions & ~0x100u))
+                || (std::uint32_t(record.type) & birth.state.activeExtensions)) break;
+            if (record.type == 4 || record.type == 8) {
+                if (!startAcceleration(record)) return false;
+                continue;
+            }
+            if (record.type != 0x100000) break;
             const auto result = consumeExtension1048576(record, index, primary.flags, error);
             if (!result) return false;
             primary.flags = result->flags;
@@ -41,32 +81,10 @@ bool initializeBirthExtension1048576(Birth& birth, anm::State& primary, Position
     }
     const auto consumed = consumeExtension1048576(first, 0, primary.flags, error);
     if (!consumed) return false;
-    const auto initialized = initializeExtension4(following, birth.angle, birth.state.position, player);
-    if (!initialized) {
-        error = "initial1048576 following4 initialization rejected";
-        return false;
-    }
     primary.flags = consumed->flags;
     primary.blend = (primary.flags >> 5) & 7;
     birth.state.extensionIndex = consumed->nextExtensionIndex;
-    birth.extension4 = *initialized;
-    birth.state.activeExtensions |= 4u;
-    if (birth.state.transformSound >= 0) {
-        try {
-            if (!sound || !sound(birth.state.transformSound, error) || !error.empty()) {
-                if (error.empty()) error = "initial1048576 following4 sound owner rejected";
-                birth.extensionFailure = error;
-                return false;
-            }
-        } catch (...) {
-            error = "initial1048576 following4 sound owner threw";
-            birth.extensionFailure = error;
-            return false;
-        }
-    }
-    ++birth.state.extensionIndex;
-    birth.extensionListEmpty = nextExtensionEmpty(birth.state);
-    return true;
+    return startAcceleration(following);
 }
 
 const Profile& Profile::iceShard() noexcept {

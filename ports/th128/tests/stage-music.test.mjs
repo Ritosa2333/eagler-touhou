@@ -5,7 +5,7 @@ const track={name:'th128_00.wav',file:'music/th128_00.wav',channels:2,sampleRate
 function fixture(){
  const nodes=[];
  const context={currentTime:0,createGain:()=>({gain:{value:1,cancelScheduledValues(){},setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){},disconnect(){}}),decodeAudioData:async()=>({duration:track.loopEnd}),createBufferSource:()=>{
-  const node={connect:()=>{},disconnect:()=>{node.disconnected=true;},start:()=>{node.started=true;},stop:()=>{node.stopped=true;}};
+  const node={connect:()=>{},disconnect:()=>{node.disconnected=true;},start:(when=0)=>{node.started=true;node.startedAt=when;},stop:()=>{node.stopped=true;}};
   nodes.push(node);return node;
  }};return {context,nodes};
 }
@@ -47,7 +47,12 @@ test('authored MSG19 switches to a preloaded original Boss track without a secon
  const music=new audio.StageMusic(context,{});
  try{
   await music.load([track,boss],'http://127.0.0.1/assets/',(base,relative)=>new URL(relative,base).href,{tracks:['th128_00.wav','th128_02.wav']});
-  music.start();music.switchTo('th128_02.wav');assert.equal(nodes[0].stopped,true);assert.equal(nodes[1].started,true);
+  music.start();
+  assert.equal(nodes[0].startedAt,0);
+  context.currentTime=3;
+  music.switchTo('th128_02.wav',{fromDialogue:true});
+  assert.equal(nodes[0].stopped,true);
+  assert.equal(nodes[1].startedAt,3+4/60);
   assert.equal(music.snapshot().track,'th128_02.wav');assert.equal(requests.length,2);music.switchTo('th128_02.wav');assert.equal(nodes.length,2);
   assert.throws(()=>music.switchTo('th128_06.wav'),/preload|track/i);
  }finally{globalThis.fetch=oldFetch;music.dispose();}

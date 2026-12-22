@@ -39,6 +39,7 @@
 /site/runtime/core.js
 *.wasm
 site/runtime/thprac-ui-core.mjs
+site/runtime/touch-core.mjs
 *.o
 *.obj
 *.pdb

@@ -98,6 +98,37 @@ struct SpriteClip {
     }
 };
 
+// A filtered bitmap spreads more along the fractional axis. Sample the
+// pellet radially instead, keeping the original 52 lit pixels' area.
+inline void blit_round_pellet(std::span<std::uint32_t> pixels,RenderPoint at,std::uint32_t color){
+    static constexpr auto coverage=[]{
+        std::array<unsigned short,26*64> table{};
+        constexpr double radius_sq=52.0/3.141592653589793;
+        for(unsigned i=0;i<table.size();++i){
+            // Smooth the edge over roughly one pixel on either side.
+            const double t=std::clamp(0.5+(radius_sq-i/64.0)/18.0,0.0,1.0);
+            table[i]=static_cast<unsigned short>(256*t*t*(3-2*t)+0.5);
+        }
+        return table;
+    }();
+    const int left=RenderPoint::floor(at.x),top=RenderPoint::floor(at.y);
+    const int cx=at.x+7*128,cy=at.y+7*128;
+    constexpr SpriteClip clip;
+    constexpr unsigned rb=0xff00ff,g=0x00ff00;
+    for(int y=std::max(top-1,clip.top);y<std::min(top+10,clip.bottom);++y){
+        const int dy=y*256-cy;
+        for(int x=std::max(left-1,clip.left);x<std::min(left+10,clip.right);++x){
+            const int dx=x*256-cx;
+            const unsigned d=(dx*dx+dy*dy+512)>>10;
+            if(d>=coverage.size())continue;
+            const unsigned a=coverage[d];
+            auto &dst=pixels[y*640+x];
+            dst=((((color&rb)*a+(dst&rb)*(256-a))>>8)&rb)|
+                ((((color&g)*a+(dst&g)*(256-a))>>8)&g);
+        }
+    }
+}
+
 // Logical pools can retire a slot before its last texels leave the playfield.
 // Keep only the outgoing artwork, independent of slot reuse and collisions.
 class SpriteDepartures {

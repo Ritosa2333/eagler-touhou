@@ -68,7 +68,7 @@ struct Birth {
     bool updateExecuting=false;
 };
 
-bool initializeBirthExtension1048576(Birth& birth, anm::State& primary, Position player,
+bool initializeBirthExtensions(Birth& birth, anm::State& primary, Position player,
     const std::function<bool(int, std::string&)>& sound, std::string& error);
 
 struct CallbackSnapshot {

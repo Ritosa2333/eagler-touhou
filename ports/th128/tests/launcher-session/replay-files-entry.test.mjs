@@ -17,10 +17,10 @@ async function setup({idb=createReplayIDB(),holdRuntime=false}={}){
  const document={...env.win.document,querySelector:()=>main,createElement:()=>loader,body:{prepend(){}}},provider={dispose(){},fetch:async()=>new Response(JSON.stringify({variants:{zh:{}}}))};
  let context;const runtime={keyboard(){},clearInput(){},exit(){}};class ResourceStore{close(){}}
  const text=source.replace(/^import .*;\r?\n/gm,'').replace("await import('./play.mjs')","await importPlay()");
- const run=new Function('document','globalThis','location','window','addEventListener','DatPackageArchiveStore','installDatPackage','reopenDatPackage','installResourceFetchProvider','readOnlineDeployment','loadOnlineResources','mountLauncherSession','createPageLaunchContext','installPageLaunchContext','bindManagedDatProvider','createReplayFileBridge','importPlay','return(async()=>{'+text+'})();');
+ const run=new Function('document','globalThis','location','window','addEventListener','DatPackageArchiveStore','installDatPackage','reopenDatPackage','installResourceFetchProvider','readOnlineDeployment','loadOnlineResources','mountLauncherSession','createPageLaunchContext','installPageLaunchContext','bindManagedDatProvider','createReplayFileBridge','importPlay','standalonePlayer','return(async()=>{'+text+'})();');
  const makeBridge=options=>{assert.equal(typeof bridge.createReplayFileBridge,'function','Replay current entry bridge missing');return bridge.createReplayFileBridge({...options,indexedDB:idb});};
  await run(document,{indexedDB:idb},env.win.location,env.win,(t,f)=>handlers[t]=f,ResourceStore,async()=>provider,async()=>provider,()=>{},async()=>null,async()=>({provider,cached:true}),mountLauncherSession,
- options=>{context=createPageLaunchContext(options);return context;},()=>{},async()=>null,makeBridge,async()=>{calls.imports++;if(!holdRuntime){context.bindRuntime(runtime);context.finish();}});
+ options=>{context=createPageLaunchContext(options);return context;},()=>{},async()=>null,makeBridge,async()=>{calls.imports++;if(!holdRuntime){context.bindRuntime(runtime);context.finish();}},{});
  return{...env,idb,calls,handlers,get context(){return context;},runtime};
 }
 const response=(e,id)=>e.messages.find(row=>row.data.request===id)?.data;

@@ -32,6 +32,7 @@ struct Group {
 	int dx, dy;
 	Blend blend;
 	int left, right;
+	int pellet_origin = -1;
 };
 struct Frame {
 	std::shared_ptr<std::array<Index4, area>> base;
@@ -183,6 +184,18 @@ public:
 		if(!eagler_options::smooth_motion || !active(raster, raster.access_page())) return;
 		const auto id = key(kind, slot);
 		drawing.poses.insert_or_assign(id, Pose{position, type, age});
+		const int side = position.x < width / 2 ? 0 : width / 2;
+		const bool background = kind == Kind::background;
+		group_ = {drawing.writes.size(), 0, 0, 0, Blend::opaque,
+			background ? 0 : side, background ? width : side + width / 2};
+		// Keep the same silhouette even on a spawn or a stationary tick.
+		// Transfer pellets use a different, hollow native mask.
+		if(kind == Kind::bullet && (type & 255U) == 1U &&
+			position.x >= side && position.x + 8 <= side + width / 2 &&
+			position.y >= 0 && position.y + 4 <= height) {
+			group_.pellet_origin = position.y * width + position.x;
+			capture_ = true;
+		}
 		if(!interpolate || !shown || (kind == Kind::shot &&
 			std::find(drawing.respawned.begin(), drawing.respawned.end(), id) != drawing.respawned.end())) return;
 		const auto previous = shown->poses.find(id);
@@ -196,11 +209,9 @@ public:
 		// Skip interpolation at the hardware wrap and retain field clipping
 		// on foreground sprites. The background can use the whole width.
 		if(position.x < 0 || position.x >= width || p.position.x < 0 || p.position.x >= width) return;
-		const int side = position.x < width / 2 ? 0 : width / 2;
-		const bool background = kind == Kind::background;
 		if(!background && (p.position.x < width / 2) != (side == 0)) return;
-		group_ = {drawing.writes.size(), 0, dx, dy, Blend::opaque,
-			background ? 0 : side, background ? width : side + width / 2};
+		group_.dx = dx;
+		group_.dy = dy;
 		capture_ = true;
 	}
 
@@ -232,8 +243,15 @@ inline bool portrait(Raster &raster, std::int32_t x, std::uint16_t y,
 
 struct Color { int r, g, b; };
 struct Sample { int r = 0, g = 0, b = 0, a = 0; };
-inline std::array<Color, area> plate;
-inline std::array<Color, area> flash_backdrop;
+// Most native rows are doubled. Only smooth pellets need independent
+// coverage for the two output scanlines. Keep both in draw order.
+struct Scanlines {
+	Color upper, lower;
+	void fill(Color color) { upper = lower = color; }
+	Color at(int y) const { return y & 1 ? lower : upper; }
+};
+inline std::array<Scanlines, area> plate;
+inline std::array<Scanlines, area> flash_backdrop;
 inline std::array<Sample, area> coverage;
 inline std::vector<std::size_t> touched;
 
@@ -256,7 +274,7 @@ inline void move(const Frame &frame, const Group &group, int sx, int sy,
 		const int x = offset % width, y = offset / width + dy;
 		// The original sprite can occasionally have a pixel outside the play
 		// field (source hardware wrapping); don't move that pixel across it.
-		if(x < group.left || x >= group.right) { plate[static_cast<std::size_t>(offset)] = color; continue; }
+		if(x < group.left || x >= group.right) { plate[static_cast<std::size_t>(offset)].fill(color); continue; }
 		for(int yy = 0; yy < 2; ++yy) {
 			if(y + yy < 0 || y + yy >= height) continue;
 			const int wy = yy ? fy : 256 - fy;
@@ -278,11 +296,41 @@ inline void move(const Frame &frame, const Group &group, int sx, int sy,
 		const auto c = coverage[p];
 		auto &dst = plate[p];
 		const int keep = 65536 - c.a;
-		dst = {(c.r + keep * dst.r + 32768) >> 16, (c.g + keep * dst.g + 32768) >> 16,
-			(c.b + keep * dst.b + 32768) >> 16};
+		const auto over = [&](Color base) {
+			return Color{(c.r + keep * base.r + 32768) >> 16, (c.g + keep * base.g + 32768) >> 16,
+				(c.b + keep * base.b + 32768) >> 16};
+		};
+		dst = {over(dst.upper), over(dst.lower)};
 		coverage[p] = {};
 	}
 	touched.clear();
+}
+
+// TH04's radial filter, evaluated in display pixels. The TH03 mask is
+// 4+8+8+4 dots with doubled scanlines, so its displayed area is 48.
+inline void draw_pellet(const Group &group, int phase, Color color)
+{
+	const float shift = static_cast<float>(256 - phase) / 256.0f;
+	const float cx = static_cast<float>(group.pellet_origin % width + 4) + static_cast<float>(group.dx) * shift;
+	const float cy = static_cast<float>((group.pellet_origin / width + 2) * 2) + static_cast<float>(2 * group.dy) * shift;
+	const int left = std::max(group.left, static_cast<int>(cx) - 5);
+	const int right = std::min(group.right, static_cast<int>(cx) + 6);
+	const int top = std::max(0, static_cast<int>(cy) - 5);
+	const int bottom = std::min(height * 2, static_cast<int>(cy) + 6);
+	for(int y = top; y < bottom; ++y) {
+		const float dy = static_cast<float>(y) + 0.5f - cy;
+		for(int x = left; x < right; ++x) {
+			const float dx = static_cast<float>(x) + 0.5f - cx;
+			const float d = 48.0f / 3.14159265f - (dx * dx + dy * dy);
+			if(d <= -9.0f) continue;
+			const float t = std::min(1.0f, (d + 9.0f) / 18.0f);
+			const int a = static_cast<int>(256.0f * t * t * (3.0f - 2.0f * t) + 0.5f);
+			auto &pair = plate[static_cast<std::size_t>((y / 2) * width + x)];
+			auto &dst = y & 1 ? pair.lower : pair.upper;
+			const auto over = [a](int base, int src) { return (base * (256 - a) + src * a + 128) >> 8; };
+			dst = {over(dst.r, color.r), over(dst.g, color.g), over(dst.b, color.b)};
+		}
+	}
 }
 
 inline constexpr int flash_opacity = 2; // tenths
@@ -324,20 +372,23 @@ inline void render_palette(const SourceSurface &surface, std::span<std::byte> ou
 inline void compose_plate(const Frame &frame, const std::array<Color, 16> &palette,
 	bool smooth, int phase, bool include_flash)
 {
-	for(std::size_t i = 0; i < area; ++i) plate[i] = palette[(*frame.base)[i]];
+	for(std::size_t i = 0; i < area; ++i) plate[i].fill(palette[(*frame.base)[i]]);
 	const auto draw = [&](std::size_t first, std::size_t end, bool translucent) {
 		for(auto i = first; i < end; ++i) {
 			const auto op = frame.writes[i];
 			const auto color = palette[op & 15];
 			auto &dst = plate[op >> 4];
-			dst = translucent ? mix(dst, color, 8) : color;
+			if(translucent) dst = {mix(dst.upper, color, 8), mix(dst.lower, color, 8)};
+			else dst.fill(color);
 		}
 	};
 	std::size_t at = 0;
 	for(const auto &group : frame.groups) {
 		draw(at, group.first, false);
 		if(group.blend != Blend::flash || include_flash) {
-			if(smooth && group.blend == Blend::opaque)
+			if(smooth && group.pellet_origin >= 0)
+				draw_pellet(group, phase, palette[frame.writes[group.first] & 15]);
+			else if(smooth && group.blend == Blend::opaque)
 				move(frame, group, group.dx * (256 - phase), group.dy * (256 - phase), palette);
 			else draw(group.first, group.end, group.blend == Blend::portrait);
 		}
@@ -411,9 +462,9 @@ inline void render(const SourceSurface &surface, std::span<std::byte> output, in
 			const auto i = screen + column;
 			if(surface.pixels[i].layer != ComposedPixelLayer::graphics) continue;
 			const auto index = surface.pixels[i].value;
-			const auto fx = frame ? plate[raw + column] : palette[index];
+			const auto fx = frame ? plate[raw + column].at(y) : palette[index];
 			const auto composed = flash ?
-				mix(frame ? flash_backdrop[raw + column] : backdrop[index], fx, flash_opacity) : fx;
+				mix(frame ? flash_backdrop[raw + column].at(y) : backdrop[index], fx, flash_opacity) : fx;
 			output[i * 4] = static_cast<std::byte>(composed.r);
 			output[i * 4 + 1] = static_cast<std::byte>(composed.g);
 			output[i * 4 + 2] = static_cast<std::byte>(composed.b);

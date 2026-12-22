@@ -1,6 +1,6 @@
 import {competitionForProduct} from '../../../common/contracts/competition.mjs';
 import {TH19_VERSUS_RULES,validTh19VersusRules} from '../../../common/contracts/th19-versus-rules.mjs';
-import {PC98_INITIAL_STOCK,validPc98InitialSpares,validPc98InitialBombs} from '../../../common/contracts/pc98-initial-stock.mjs';
+import {PC98_INITIAL_STOCK,defaultPc98Bombs,pc98BombsForDifficulty,validPc98InitialSpares,validPc98InitialBombs} from '../../../common/contracts/pc98-initial-stock.mjs';
 const pc98StockRoom=id=>/^th0[24]mp-/.test(id);
 const TH075_SPECTATOR_CONTROL = Buffer.from([69, 80, 84, 83, 1]);
 import {Th19SpectatorHistory} from './th19-spectator.mjs';
@@ -60,6 +60,7 @@ import {
 import { isSpectatorFrameForRoom } from './spectator-frame.mjs';
 import { COOPERATIVE_SPECTATOR_MARKERS, SpectatorStageRelay } from './spectator-stages.mjs';
 import {isPc98SpectatorRoom,Pc98SpectatorRelay} from './pc98-spectator.mjs';
+import {readPc98Selection} from '../../../common/contracts/pc98-selection.mjs';
 import {SPECTATOR_REPLAY_LIMITS, SpectatorReplayTransfer} from './spectator-replay.mjs';
 import { playerStats, acceptMatchStats, acceptTh03MatchStats, bindDuel, reconcileDuel } from './competition-room-stats.mjs';
 import { acceptTh19MatchStats } from './th19-room-stats.mjs';
@@ -812,7 +813,7 @@ function beginCooperativeSpectatorSession(roomId, runId, room, run, message) {
     return message.session === previous.session && message.seed === previous.seed;
   if (message.generation !== (previous ? previous.generation + 1 : 0) || previous?.session === message.session) return false;
   run.spectatorSession = {type: 'spectator-session', session: message.session, seed: message.seed, generation: message.generation,...(match?{match:true}:{})};
-  if(match)run.spectatorPc98=null;
+  if(match){run.spectatorPc98=null;run.spectatorSelection=null;}
   run.spectatorNativeReplay = new SpectatorReplayTransfer(message.session);
   run.spectatorStages = null; run.spectatorStageTiming = null;
   run.spectatorHistory = []; run.spectatorHistoryBytes = 0;
@@ -821,6 +822,7 @@ function beginCooperativeSpectatorSession(roomId, runId, room, run, message) {
   if (run.spectatorGraceTimer) clearTimeout(run.spectatorGraceTimer);
   run.spectatorGraceTimer = null;
   for (const socket of run.spectatorClients.values()) {
+    if(match)socket.spectatorSelectionOnly=false;
     if(match&&socket.spectatorReplaying&&!socket.spectatorSnapshotPending){
       (socket.spectatorQueuedPc98??=[]).push({metadata:run.spectatorSession});
       continue;
@@ -833,6 +835,27 @@ function beginCooperativeSpectatorSession(roomId, runId, room, run, message) {
   broadcastLobby(room); roomDirectory.changed();
   console.log(`SPECTATOR SESSION room=${roomId} run=${runId} generation=${message.generation}`);
   return true;
+}
+
+function admitPc98LobbySpectators(room,runId,run,includeAdmitted){
+  if(!run.spectatorAdmissionOpen||room.lobby.phase==='lobby'||String(room.lobby.startSerial)!==runId)return;
+  for(const id of room.lobby.spectators.keys()){
+    const lobby=room.lobbyClients.get(id);if(!lobby||run.spectatorClients.has(id)||!includeAdmitted&&run.admittedSpectators.has(id))continue;
+    run.admittedSpectators.add(id);run.memberIds.set(id,roomDirectory.memberIdFor(room.id,id));
+    sendLobby(lobby,{type:'spectator-start',serial:room.lobby.startSerial,room:lobbySnapshot(room)});
+  }
+}
+
+function acceptPc98Selection(room,runId,run,state){
+  if(run.ended||run.spectatorStopped||run.spectatorSelection?.state===state)return;
+  const first=!run.spectatorSelection;
+  run.spectatorSelection={type:'pc98-selection',state};
+  for(const viewer of run.spectatorClients.values())sendSignal(viewer,run.spectatorSelection);
+  if(!first)return;
+  run.spectatorTimeline=true;run.spectatorAdmissionOpen=true;
+  if(run.spectatorGraceTimer){clearTimeout(run.spectatorGraceTimer);run.spectatorGraceTimer=null;}
+  admitPc98LobbySpectators(room,runId,run,true);
+  broadcastLobby(room);roomDirectory.changed();
 }
 
 function acceptCooperativeSpectatorPayload(roomId, runId, room, run, payload) {
@@ -1645,7 +1668,7 @@ const restartCountdownMs = 3_000;
 const restartResultMs = 5_000;
 
 function restartSeats(room, run) {
-  if (!room.multiplayer || room.lobby.phase !== 'running' || !run || run.ended ||
+  if (!room.multiplayer || room.id.startsWith('th03mp-') || room.lobby.phase !== 'running' || !run || run.ended ||
       run.returnedLobbyClients.size || run.releasedPlayers?.size || run.disconnectedPlayers?.size) return null;
   const seats = room.lobby.seats.slice(0, room.lobby.playerCount);
   if (seats.length !== run.lobbyClientIds?.length || seats.some((seat, player) =>
@@ -2048,7 +2071,6 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       room.lobby.rapidFire=initialPolicy?.rapidFire!==false;
     }
     if(room.id.startsWith('th01mp-') && [1,2,3,4,6,8,9].includes(initialPolicy?.ballCount))room.lobby.ballCount=initialPolicy.ballCount;
-    if(pc98StockRoom(room.id)&&validPc98InitialSpares(initialPolicy?.initialSpares)&&validPc98InitialBombs(initialPolicy?.initialBombs)){room.lobby.initialSpares=initialPolicy.initialSpares;room.lobby.initialBombs=initialPolicy.initialBombs;}
     const modesSupported = room.multiplayer?.gameplay === 'cooperative' && room.multiplayer.challengeMode !== false;
     room.lobby.challengeMode = modesSupported && initialPolicy?.challengeMode === true;
     room.lobby.challengeKeepBullets = room.lobby.challengeMode && room.multiplayer.challengeKeepBullets === true && initialPolicy?.challengeKeepBullets === true;
@@ -2062,6 +2084,11 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     const difficultyMax = Math.max(0, (room.multiplayer?.difficulties?.length ?? 6) - 1);
     if (Number.isInteger(initialPolicy?.difficulty))
       room.lobby.difficulty = Math.max(0, Math.min(difficultyMax, initialPolicy.difficulty));
+    if(pc98StockRoom(room.id)){
+      if(validPc98InitialSpares(initialPolicy?.initialSpares))room.lobby.initialSpares=initialPolicy.initialSpares;
+      room.lobby.initialBombs=validPc98InitialBombs(initialPolicy?.initialBombs)
+        ?initialPolicy.initialBombs:defaultPc98Bombs(room.id.split('-')[0],room.lobby.difficulty);
+    }
   }
   const pendingDisconnect = room.lobbyDisconnectTimers.get(clientId);
   if (pendingDisconnect) {
@@ -2079,7 +2106,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
   sendLobby(socket, {
     type: 'state',
     room: lobbySnapshot(room),
-    roomDirectory: { version: 1, controlModes: true, runtimeVersions: true, runReturn: true, restartVote: true, globalRoomCodes: !!code },
+    roomDirectory: { version: 1, controlModes: true, runtimeVersions: true, runReturn: true, restartVote: !room.id.startsWith('th03mp-'), globalRoomCodes: !!code },
     roomActions: 1,
     roomNames: !!nicknameService,
     accountChallenge: socket.accountChallenge,
@@ -2741,7 +2768,9 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       const difficultyMax = Math.max(0, (room.multiplayer?.difficulties?.length ?? 6) - 1);
       const difficulty = Math.max(0, Math.min(difficultyMax, Number(message.difficulty) || 0));
       if(message.initialSpares!==undefined&&!(room.id.startsWith('th05mp-')?validTh05InitialSpares(message.initialSpares):pc98StockRoom(room.id)&&validPc98InitialSpares(message.initialSpares))||message.initialBombs!==undefined&&!(room.id.startsWith('th05mp-')?validTh05InitialBombs(message.initialBombs):pc98StockRoom(room.id)&&validPc98InitialBombs(message.initialBombs))){sendLobby(socket,{type:'error',error:'invalid TH05 initial stocks'});return;}
-      const initialSpares=message.initialSpares??room.lobby.initialSpares,initialBombs=message.initialBombs??room.lobby.initialBombs;
+      const initialSpares=message.initialSpares??room.lobby.initialSpares;
+      const initialBombs=message.initialBombs??(pc98StockRoom(room.id)
+        ?pc98BombsForDifficulty(room.id.split('-')[0],difficulty,room.lobby):room.lobby.initialBombs);
       if (
         message.chapterThreshold !== undefined &&
         (!room.th15 || !validTh15ChapterThreshold(message.chapterThreshold))
@@ -3032,9 +3061,14 @@ function handleSpectatorConnection(socket, roomId, runId, spectatorId, playerCou
   }
   run.claimedSpectators.add(spectatorId);
   run.spectatorClients.set(spectatorId, socket);
-  if (run.spectatorSession) sendSignal(socket, run.spectatorSession);
-  sendSpectatorReplayFile(socket,run);
-  if (run.spectatorTimeline) {
+  const inSelection=!!run.spectatorSelection;
+  socket.spectatorSelectionOnly=inSelection;
+  if(inSelection)sendSignal(socket,run.spectatorSelection);
+  else{
+    if (run.spectatorSession) sendSignal(socket, run.spectatorSession);
+    sendSpectatorReplayFile(socket,run);
+  }
+  if (run.spectatorTimeline&&!inSelection) {
     // Ordered bounded replay, then live delivery. Live packets remain in the
     // same retained tape until the replay cursor catches its append frontier.
     socket.spectatorReplaying = true;
@@ -3104,7 +3138,7 @@ function handleSpectatorConnection(socket, roomId, runId, spectatorId, playerCou
       socket.spectatorReplayTimer = setTimeout(replay, 0);
     };
     replay();
-  } else
+  } else if(!inSelection)
     for (const payload of run.spectatorHistory) {
       if (!sendSpectatorPayload(socket, payload, roomId, runId, spectatorId)) break;
     }
@@ -3258,7 +3292,7 @@ server.on('connection', (socket, request) => {
   // A spectator who stayed in the lobby can join after the initial grace
   // window once the confirmed PC-98 stream is available.
   const lateSpectator=url.searchParams.get('spectator');
-  if(lateSpectator&&existingRun?.spectatorPc98&&existingRun.spectatorAdmissionOpen&&
+  if(lateSpectator&&(existingRun?.spectatorPc98||existingRun?.spectatorSelection)&&existingRun.spectatorAdmissionOpen&&
     existingRoom.lobby.spectators.has(lateSpectator)&&existingRoom.lobbyClients.has(lateSpectator)&&
     memberId&&roomDirectory.memberIdFor(roomId,lateSpectator)===memberId){
     existingRun.admittedSpectators.add(lateSpectator);existingRun.memberIds.set(lateSpectator,memberId);
@@ -3418,6 +3452,10 @@ server.on('connection', (socket, request) => {
       if (run.spectatorStopped) return;
       if (player !== 0 || run.clients.get(player) !== socket) return;
       const payload = incoming.subarray(1);
+      if(roomId.startsWith('th03mp-')){
+        const state=readPc98Selection(payload);
+        if(state!==null){acceptPc98Selection(room,runId,run,state);return;}
+      }
       if (acceptCooperativeSpectatorPayload(roomId, runId, room, run, payload)) return;
       if (acceptTh075SpectatorPayload(roomId, runId, room, run, payload)) return;
       if(pc98Lane&&payload.length>=4&&payload[0]===0x50&&payload[1]===0x39&&payload[2]===0x38&&payload[3]===0x53){
@@ -3429,9 +3467,10 @@ server.on('connection', (socket, request) => {
           }
           const first=!run.spectatorPc98,stream=run.spectatorPc98||new Pc98SpectatorRelay(run.playerCount,{matchInitializers:/^th0[234]mp-/.test(roomId)}),kind=stream.accept(payload);
           if(run.spectatorGraceTimer){clearTimeout(run.spectatorGraceTimer);run.spectatorGraceTimer=null;}
-          run.spectatorPc98=stream;run.spectatorTimeline=true;run.spectatorAdmissionOpen=!stream.ended&&!stream.pendingMatch;run.spectatorComplete=stream.ended;
+          run.spectatorPc98=stream;run.spectatorTimeline=true;run.spectatorAdmissionOpen=!!run.spectatorSelection||!stream.ended&&!stream.pendingMatch;run.spectatorComplete=stream.ended;
           run.spectatorHistory=stream.history;run.spectatorHistoryBytes=stream.bytes;run.onSpectatorAvailabilityChange=()=>roomDirectory.changed();
           for(const [id,target] of run.spectatorClients){
+            if(target.spectatorSelectionOnly)continue;
             if(target.spectatorReplaying){
               if(target.spectatorSnapshotPending)continue;
               target.spectatorQueuedPc98Bytes=(target.spectatorQueuedPc98Bytes||0)+payload.length;
@@ -3443,12 +3482,7 @@ server.on('connection', (socket, request) => {
             if(sendSpectatorPayload(target,payload,roomId,runId,id)&&first)sendSpectatorPayload(target,stream.bootstrap(),roomId,runId,id);
           }
           if(first||kind===3||kind===6||kind===7){broadcastLobby(room);roomDirectory.changed();}
-          if((first||kind===6)&&run.spectatorAdmissionOpen&&room.lobby.phase!=='lobby'&&String(room.lobby.startSerial)===runId)for(const id of room.lobby.spectators.keys()){
-            const lobby=room.lobbyClients.get(id);if(!lobby||run.spectatorClients.has(id))continue;
-            if(!first&&run.admittedSpectators.has(id))continue;
-            run.admittedSpectators.add(id);run.memberIds.set(id,roomDirectory.memberIdFor(roomId,id));
-            sendLobby(lobby,{type:'spectator-start',serial:room.lobby.startSerial,room:lobbySnapshot(room)});
-          }
+          if(first||kind===6)admitPc98LobbySpectators(room,runId,run,first);
         }catch(error){console.log(`PC98 SPECTATOR STOP room=${roomId} run=${runId} ${error.message}`);stopSpectatorStream(run);delete run.spectatorPc98;}
         return;
       }

@@ -3,9 +3,9 @@ import {coopWire,makeCoopRules,coopFingerprint,TH128_COOP_FRAME_LIMIT} from './c
 import {createConfirmedHistory} from './confirmed-history.mjs';
 import {createCoopLockstep} from './coop-lockstep.mjs';
 const barrier='th128-coop-barrier/2';
-// R is a shared restart request; peers acknowledge the same last frame, without asking
-// each human to vote or manufacturing remote inputs for a machine which is behind.
-export async function createCoopMatch({rules,localPlayer,allowedMask,openEngine,send,signal,onConfirmed=()=>{}}){
+// In voting rooms only a new Launcher run may restart the match. The frame
+// barrier still handles a shared exit and restarts in standalone sessions.
+export async function createCoopMatch({rules,localPlayer,allowedMask,openEngine,send,signal,restartVote=false,onConfirmed=()=>{}}){
  const n=rules.players,owner=new AbortController(),live=signal?AbortSignal.any([signal,owner.signal]):owner.signal;
  let current,restart=null,closed=false,error=null,previous=null;
  function check(){live.throwIfAborted();if(closed)throw Error('Closed co-op room');if(error)throw error;}
@@ -38,7 +38,7 @@ export async function createCoopMatch({rules,localPlayer,allowedMask,openEngine,
   old.round.close();current.round.announce();for(const [seat,msg] of b.early)current.round.receive(msg,seat);
  }
  function flush(){check();current.round.flush();if(!restart)current.pause.progress();progress();return status();}
- function requestRestart(){check();if(current.tape.status().end&&current.result.reason!=='team-over')return false;if(!current.round.status().ready)throw Error('Wait for all co-op seats');freeze();progress();return true;}
+ function requestRestart(){check();if(restartVote)return false;if(current.tape.status().end&&current.result.reason!=='team-over')return false;if(!current.round.status().ready)throw Error('Wait for all co-op seats');freeze();progress();return true;}
  function requestFinish(){check();if(restart||current.tape.status().end||!current.pause.paused())return false;freeze('left');progress();return true;}
  function receive(msg,from){check();if(!Number.isInteger(from)||from<0||from>=n||from===localPlayer||msg?.seat!==from)throw Error('Wrong room packet sender');
   if(msg.schema===PAUSE_WIRE){if(!current.round.status().ready)throw Error('Pause before cooperative ready');if(!restart)current.pause.receive(msg,from);return flush();}
@@ -47,6 +47,7 @@ export async function createCoopMatch({rules,localPlayer,allowedMask,openEngine,
     current.round.receive(msg,from);return flush();}
   if(!current.round.status().ready||msg.epoch!==current.r.epoch||msg.key!==current.key||!['fence','prepared'].includes(msg.phase)||!Number.isInteger(msg.frame)||msg.frame<0||msg.frame>TH128_COOP_FRAME_LIMIT)throw Error('Invalid co-op restart barrier');
   if(!['restart','left'].includes(msg.action))throw Error('Invalid cooperative barrier action');
+  if(restartVote&&msg.action==='restart')return status();
   // A seat can reach the final frame while a peer's restart/exit fence is in flight.
   if(current.tape.status().end&&current.result.reason!=='time-limit'&&(current.result.reason!=='team-over'||msg.action!=='restart'))return status();
   if(!restart&&msg.phase!=='fence')throw Error('Unexpected cooperative ready');freeze(msg.action);const b=restart;

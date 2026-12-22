@@ -16,6 +16,16 @@ function pause(rows){
   _th128_world_pause_tick:(held,pressed)=>{rows.push([held,pressed]);return 1;},_th128_world_pause_commit:()=>1};
  return new OriginalPauseController({module,releaseInput:no,consumeSound:no,audio:{enter:no,leave:no,suspend:no},onResume:no,onTitle:no,onRestart:no});
 }
+test('the shared replay play button queues Escape until the native pause menu accepts input',async()=>{
+ const rows=[],controller=pause(rows),menu={active:true,kind:2,ready:false};
+ controller.module._th128_world_pause_state=()=>JSON.stringify(menu);
+ await controller.open();
+ controller.requestReplayResume();
+ await controller.step();
+ menu.ready=true;
+ await controller.step();await controller.step();
+ assert.deepEqual(rows,[[0,0],[0,0x100],[0,0]]);
+});
 for(const [name,make] of [['title / options',title],['pause / Replay save',pause]]){
  test(`${name} passes the native confirm bit for C and left Ctrl`,async()=>{
   const rows=[],controller=make(rows);await controller.open?.();

@@ -81,16 +81,19 @@ export async function openManagedTh128StageResources({window=globalThis.window,d
       return packageBytes(directory+'runtime/'+name);
     }
     const byMusic=new Map();
-    need(Array.isArray(manifest.music)&&manifest.music.length===10,'Managed TH128 stage requires ten OGG tracks');
+    const retailPcm=descriptor.runtimeRequirement.retailPcm===1;
+    need(Array.isArray(manifest.music)&&manifest.music.length===10,'Managed TH128 stage requires ten music tracks');
     for(const row of manifest.music){
-      const id=/^th128_(\d\d)\.wav$/.exec(row?.name)?.[1],target=`/music/th128_${id}.ogg`;
+      const id=/^th128_(\d\d)\.wav$/.exec(row?.name)?.[1];
+      const target=retailPcm?`/music/th128_${id}.wav`:`/music/th128_${id}.ogg`;
+      const path=retailPcm?target.slice(1):`music/ogg/th128_${id}.ogg`;
       const declared=Object.values(descriptor.files).find(file=>file.target===target);
-      need(id&&row.file===`music/ogg/th128_${id}.ogg`&&(!declared?.sha256||row.sha256===declared.sha256&&row.bytes===declared.bytes)&&
-        allowed.has(directory+row.file)&&!byMusic.has(row.name),'Managed OGG track receipt differs');
+      need(id&&row.file===path&&(!declared?.sha256||row.sha256===declared.sha256&&row.bytes===declared.bytes)&&
+        allowed.has(directory+row.file)&&!byMusic.has(row.name),'Managed music track receipt differs');
       byMusic.set(row.name,Object.freeze({...row}));
     }
     async function music(name){
-      check();const row=byMusic.get(name);need(row,'Unknown managed TH128 OGG track');return packageBytes(directory+row.file);
+      check();const row=byMusic.get(name);need(row,'Unknown managed TH128 music track');return packageBytes(directory+row.file);
     }
     async function masks(){
       const record=JSON.parse(decoder.decode(await readAnimationFile('ice-masks.json')));
@@ -144,15 +147,24 @@ export async function openManagedTh128StageResources({window=globalThis.window,d
       check();if(!cache.has(key))cache.set(key,asset(key));
       const value=await cache.get(key);check();return value.slice();
     }
-    const bundle={schema:'th128-managed-stage/1',program:reviewKeys.map(key=>[key,pinned[key].bytes,pinned[key].sha256]),package:receipts};
+    const programReceipts=reviewKeys.map(key=>[key,pinned[key].bytes,pinned[key].sha256]);
+    const bundle={schema:'th128-managed-stage/1',program:programReceipts,package:receipts};
     const resourceHash=rows=>sha(utf8.encode(JSON.stringify({...bundle,package:rows})));
-    // Optional sound can arrive at different times or be encoded locally by each seat.
     const resourceSHA256=await resourceHash(receipts.filter(([id])=>!musicIds.has(id)));
-    const identity=Object.freeze({generation,...(coop?{gameplay:'same-stage-coop'}:{}),
-      coreSHA256:(coop?pinned.coopWasm:pinned.wasm).sha256,resourceSHA256});
-    const build=Object.freeze({...identity,legacyResourceSHA256:musicIds.size?await resourceHash(receipts):resourceSHA256});
-    check();return Object.freeze({identity,build,revision:provider.revision,dataReceipt:owner.dataReceipt,
-      base:new URL(directory,page).href,raw,read,music,endingManifest:manifest.nativeEndingAssets,musicTracks:Object.freeze([...byMusic.values()]),close,
+    const build={generation,coreSHA256:(coop?pinned.coopWasm:pinned.wasm).sha256,resourceSHA256};
+    if(coop){
+      // The prepared language archive can supply scripts as well as artwork. OGG tracks and shared fonts are local.
+      const gameplayFiles=[owner.dataReceipt.fileId,descriptor.components.language.entries[0].file].map(id=>{
+        const {target,bytes,sha256}=descriptor.files[id];return [target,bytes,sha256];
+      });
+      const gameplayBundle={schema:'th128-managed-gameplay/1',program:programReceipts,package:gameplayFiles};
+      build.gameplay='same-stage-coop';
+      build.gameplayResourceSHA256=await sha(utf8.encode(JSON.stringify(gameplayBundle)));
+    }
+    const identity=Object.freeze(build);
+    const compatibleBuild=Object.freeze({...identity,legacyResourceSHA256:musicIds.size?await resourceHash(receipts):resourceSHA256});
+    check();return Object.freeze({identity,build:compatibleBuild,revision:provider.revision,dataReceipt:owner.dataReceipt,
+      base:new URL(directory,page).href,targets:provider.targets,raw,read,music,endingManifest:manifest.nativeEndingAssets,musicTracks:Object.freeze([...byMusic.values()]),close,
       async fetch(input,init){
         check();const palette=coop&&cirnoPalettes.find(asset=>asset.url===input);
         if(!palette){const response=await provider.fetch(input,init);check();return response;}

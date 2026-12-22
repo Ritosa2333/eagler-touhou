@@ -9,7 +9,7 @@
 
 namespace th128::message {
 struct Input {std::uint32_t holding=0,pressed=0,released=0;};
-struct Event {int opcode=0,entry=0,time=0;std::vector<std::uint8_t> bytes;std::array<int,2> integers{};std::array<float,2> floats{};};
+struct Event {int opcode=0,entry=0,time=0;std::vector<std::uint8_t> bytes;std::array<int,2> integers{};std::array<float,2> floats{};bool playConfirmSound=false;};
 struct State {
     bool active=false,eclReleased=true,waiting=false,skipEnabled=false,pressSeen=false;
     int entry=-1,clock=0,waitRemaining=0,speaker=0,font=4,heldShoot=0,heldRapid=0;

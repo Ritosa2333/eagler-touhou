@@ -128,7 +128,6 @@ class Menu {
         while(selected_<0)selected_+=choiceCount_;
     }
     void beginName(std::uint64_t timestamp){
-        if(!scene_.find(24))bind(0,24);
         bind(24,111);bind(24,132+int(context_.route));bind(24,141+int(context_.rank));
         bind(24,97);interrupt(24,97,3);
         const record::NativeScoreRowContext row{context_.route,context_.rank,context_.score,

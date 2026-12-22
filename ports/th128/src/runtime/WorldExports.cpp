@@ -1295,6 +1295,22 @@ std::vector<std::array<double,39>> worldPacketRows;
 // the text encoding for the original distortion strips and boss/spell rings.
 std::vector<std::array<double,7>> worldPacketVertices;
 std::array<double,10> worldPacketHeader{};
+struct WorldPacketCapture {
+    WorldPacketCapture() {
+        worldPacketCapturing = true;
+        worldPacketRows.clear();
+        worldPacketVertices.clear();
+    }
+    ~WorldPacketCapture() { worldPacketCapturing = false; }
+};
+
+const void* worldPacket(std::string_view text) {
+    worldPacketHeader = {double(0x54483131u), 2, double(worldPacketRows.size()), 39,
+        double(reinterpret_cast<std::uintptr_t>(worldPacketRows.data())),
+        double(reinterpret_cast<std::uintptr_t>(text.data())), double(text.size()), 0,
+        double(reinterpret_cast<std::uintptr_t>(worldPacketVertices.data())), double(worldPacketVertices.size())};
+    return worldPacketHeader.data();
+}
 template<class Vertices>
 unsigned appendWorldPacketVertices(const Vertices& vertices){
     if(vertices.size()>65536-worldPacketVertices.size())throw std::runtime_error("World draw packet vertex budget exceeded");
@@ -3086,7 +3102,7 @@ int th128_world_enable_bullets(const void* profile,std::uint32_t profileSize,con
                 info.spriteRemap[index]=*mapped;
             }
             auto visual=visualRuntime->create(info,error,[&birth](th128::bullet::BulletVisuals::Visual& visual,std::string& reason){
-                    return th128::bullet::initializeBirthExtension1048576(birth,visual.primary.control(),world->playerAimPosition(),
+                    return th128::bullet::initializeBirthExtensions(birth,visual.primary.control(),world->playerAimPosition(),
                         [](int identifier,std::string& failure){
                             if(grazeSounds.size()>=65536){failure="extension sound journal budget";return false;}
                             grazeSounds.push_back({identifier,0});return true;
@@ -3416,7 +3432,7 @@ int th128_world_enable_messages(const void* data,unsigned size,const void* text,
             stageTransitionError=error;return false;
         }
         if(event.opcode==19)++messageMusicSerial;
-        if(event.opcode==11){if(grazeSounds.size()>=65536){error="message confirm sound journal budget";return false;}grazeSounds.push_back({0,0});}
+        if(event.playConfirmSound){if(grazeSounds.size()>=65536){error="message confirm sound journal budget";return false;}grazeSounds.push_back({0,0});}
         return true;
     },operationError))return 0;
     if(!world->setMessageHost([](int entry,std::string& error){return messages->start(entry,error);},[](std::string&)->std::optional<bool>{return messages->holdsEcl();},
@@ -3937,6 +3953,7 @@ int th128_world_enable_spells(const void* bullet,unsigned bulletSize,const void*
     if(!world->setSpellHost([](const th128::SpellEvent& event,std::string& error){
         if(event.retireFollowEffect)return spellVisuals->retireFollowEffect(error);
         if(event.starting){
+            if(grazeSounds.size()>=65536){error="spell declaration sound journal budget";return false;}
             std::array<bool,3> medals{};
             try{
                 if(normalRecord)medals=normalRecord->spellMedals(event.state.id);
@@ -3953,6 +3970,8 @@ int th128_world_enable_spells(const void* bullet,unsigned bulletSize,const void*
                 try{normalRecord->beginSpell(event.state.id,event.title);}
                 catch(const std::exception& failure){error=failure.what();return false;}
             }
+            // Original 40dffc queues the centered spell declaration sound.
+            grazeSounds.push_back({34,0});
             return true;
         }
         if(!spellVisuals->finish(error))return false;
@@ -4872,6 +4891,10 @@ int th128_world_tick(){
     }
     if(playerShotsConfigured){
         if(shotHitsConfigured&&!damageFields->tickUnit(operationError)){world->reportRuntimeFault(operationError);return 0;}
+        // The original player update stops firing while the outgoing stage's
+        // replacement session has no shooting owner (0x43bfda); existing shots still tick.
+        const bool suspendFire=battleMessageActive()||(stageManager.flags5a04&8u)
+            ||(stageTransitionConfigured&&stageTransition->state().begun);
         if(!deathbombActivatedThisTick&&playerHit->snapshot().gate.stateF78==1&&!playerHit->advanceNormalTimersUnit(operationError)){
             world->reportRuntimeFault(operationError);return 0;
         }
@@ -4879,10 +4902,10 @@ int th128_world_tick(){
             if(perfectBatchOwned&&iceHost->statistics().objects==0){
                 perfectBatchOwned=false;perfectZDenied.clear();
             }
-            if(messagesConfigured&&messages->state().active){
+            if(suspendFire){
                 if(!playerFire->suspend([](int operation,int identifier,std::string& error){
                     if(grazeSounds.size()>=65536){error="dialogue fire sound journal budget";return false;}
-                    grazeSounds.push_back({identifier,world->playerAimPosition().x,operation});return true;
+                    grazeSounds.push_back({identifier,0.f,operation});return true;
                 },operationError)||!playerHit->setHeldTimer(playerFire->state().held,operationError)){world->reportRuntimeFault(operationError);return 0;}
             }else{
             if(!playerFire->heldTimer(playerHit->snapshot().heldTimer,operationError)
@@ -4892,7 +4915,8 @@ int th128_world_tick(){
                     grazeGlobals.powerRaw,[](int count,std::string& error){const auto position=world->playerAimPosition();
                         return playerShots->emitCycle(cumulativeFrozenArea,shotDifficulty,count,{position.x,position.y,.1f},error);},
                     [](int operation,int identifier,std::string& error){if(grazeSounds.size()>=65536){error="fire sound journal budget";return false;}
-                        grazeSounds.push_back({identifier,world->playerAimPosition().x,operation});return true;},
+                        // The original queues centered cues before the separate live pan update.
+                        grazeSounds.push_back({identifier,operation==2?world->playerAimPosition().x:0.f,operation});return true;},
                     [](int power,std::string& error){const auto position=world->playerAimPosition();return iceHost->activate(power,{position.x,position.y,position.z},error);},
                     operationError,
                     [](int,std::string& reason){
@@ -4910,7 +4934,9 @@ int th128_world_tick(){
             if(!iceHost->charge(playerHit->snapshot().heldTimer.current,{chargePosition.x,chargePosition.y,chargePosition.z},operationError)){
                 world->reportRuntimeFault(operationError);return 0;
             }
-        }else if(rapidShotConfigured&&playerHit->snapshot().gate.stateF78==1&&!(messagesConfigured&&messages->state().active)){
+        }else if(rapidShotConfigured&&suspendFire){
+            rapidShotCount=-1;
+        }else if(rapidShotConfigured&&playerHit->snapshot().gate.stateF78==1){
             if(rapidShotCount<0&&th128::player::startsShotCycle(playerInput,rapidShotCount))rapidShotCount=0;
             if(rapidShotCount>=0){
                 const auto position=world->playerAimPosition();
@@ -5567,7 +5593,7 @@ const char* th128_world_bullet_draws() {
         }
     }
     const bool outgoingStage=stageTransitionConfigured&&stageTransition->state().begun;
-    if(playerConfigured){
+    if(playerConfigured&&playerHit->snapshot().gate.stateF78!=2){
         const auto* state=playerHit->animationState();const auto* sprite=playerHit->spriteInfo();
         if(state&&sprite&&state->visible&&(state->flags&2U)&&!state->deleteRequested){
             const auto position=world->playerAimPosition();
@@ -5892,16 +5918,11 @@ const char* th128_world_debug_record_presentation(unsigned epoch) {
 
 const void* th128_world_draw_packet(){
     if(worldPacketCapturing){presentationError="World draw packet reentered";return nullptr;}
-    struct Guard{Guard(){worldPacketCapturing=true;}~Guard(){worldPacketCapturing=false;}} guard;
-    worldPacketRows.clear();worldPacketVertices.clear();worldPacketHeader.fill(0);
+    const WorldPacketCapture capture;
     try{
         th128_world_bullet_draws();
         if(!presentationError.empty())return nullptr;
-        worldPacketHeader={double(0x54483131u),2,double(worldPacketRows.size()),39,
-            double(reinterpret_cast<std::uintptr_t>(worldPacketRows.data())),
-            double(reinterpret_cast<std::uintptr_t>(bulletDraws.data())),double(bulletDraws.size()),0,
-            double(reinterpret_cast<std::uintptr_t>(worldPacketVertices.data())),double(worldPacketVertices.size())};
-        return worldPacketHeader.data();
+        return worldPacket(bulletDraws);
     }catch(const std::exception& failure){presentationError=failure.what();return nullptr;}
 }
 const char* th128_world_bullet_draw_error(){return presentationError.c_str();}
@@ -6300,16 +6321,48 @@ int th128_world_normal_postrun_media_ack(unsigned generation,unsigned serial,uns
         normalPostrun.media->acknowledge(generation,serial,count,digest);return 1;
     }catch(const std::exception& failure){operationError=failure.what();return 0;}
 }
-const char* th128_world_normal_postrun_present(unsigned generation){
-    operationError.clear();normalPostrun.text.clear();
-    if(!normalPostrun.menu||normalPostrun.failed||generation!=normalPostrun.generation||generation!=worldGeneration
-        ||!normalPostrun.media->empty()||normalPostrun.receipt.pending()||normalPostrun.menu->ordinaryReplaySavePending()||!normalPostrun.awaitingPresent){operationError="ordinary postrun presentation owner rejected";return normalPostrun.text.c_str();}
-    std::ostringstream out;out<<"{\"generation\":"<<generation<<",\"serial\":"<<normalPostrun.serial<<",\"draws\":[";bool comma=false;
+static bool writeNormalPostrunDraws(unsigned generation, std::ostream& out) {
+    operationError.clear();
+    if(!normalPostrun.menu||!normalPostrun.media||normalPostrun.failed||generation!=normalPostrun.generation||generation!=worldGeneration
+        ||!normalPostrun.media->empty()||normalPostrun.receipt.pending()||normalPostrun.menu->ordinaryReplaySavePending()||!normalPostrun.awaitingPresent){
+        operationError="ordinary postrun presentation owner rejected";
+        return false;
+    }
+    bool comma=false;
     if(!normalPostrun.menu->drawNative([&](unsigned id,int bank,const th128::anm::State& state,const th128::anm::SpriteInfo& sprite,float x,float y,float z){
         return writeVisualRecord(out,comma,0x61000000u+id,bank,state,sprite,x,y,z);
-    })){operationError="ordinary postrun actual draw owner rejected";normalPostrun.text.clear();return normalPostrun.text.c_str();}
+    })){
+        operationError="ordinary postrun actual draw owner rejected";
+        return false;
+    }
+    normalPostrun.awaitingPresent=false;
+    return true;
+}
+
+const char* th128_world_normal_postrun_present(unsigned generation){
+    normalPostrun.text.clear();
+    std::ostringstream out;
+    out<<"{\"generation\":"<<generation<<",\"serial\":"<<normalPostrun.serial<<",\"draws\":[";
+    if(!writeNormalPostrunDraws(generation,out))return normalPostrun.text.c_str();
     out<<"],\"menu\":"<<normalPostrun.menu->snapshot()<<'}';
-    normalPostrun.text=out.str();normalPostrun.awaitingPresent=false;return normalPostrun.text.c_str();
+    normalPostrun.text=out.str();
+    return normalPostrun.text.c_str();
+}
+
+const void* th128_world_normal_postrun_draw_packet(unsigned generation){
+    if(worldPacketCapturing){operationError="Postrun draw packet reentered";return nullptr;}
+    const WorldPacketCapture capture;
+    std::ostringstream references;
+    references<<'[';
+    try{
+        if(!writeNormalPostrunDraws(generation,references))return nullptr;
+        references<<']';
+        normalPostrun.text=references.str();
+        return worldPacket(normalPostrun.text);
+    }catch(const std::exception& failure){
+        operationError=failure.what();
+        return nullptr;
+    }
 }
 int th128_world_normal_postrun_main_prepare(unsigned generation){
     operationError.clear();if(worldTickExecuting||!world||!ownedBattle.retired()||!normalPostrun.menu||!normalPostrun.media||normalPostrun.failed

@@ -28,6 +28,16 @@ jobs:
       with:
         node-version: 24
     - run: node tools/ports/sync.mjs status th12 --all
+    - run: node --test tools/ports/sync.test.mjs tools/ports/mp.test.mjs
+    - name: Review multiplayer impact
+      run: |
+        node tools/ports/sync.mjs review all --base "$EAGLER_CI_BASE" > "$RUNNER_TEMP/mp-review.txt"
+        cat "$RUNNER_TEMP/mp-review.txt"
+        echo '### 多人影响 | 前 100 行，完整列表见 Review multiplayer impact' >> "$GITHUB_STEP_SUMMARY"
+        echo >> "$GITHUB_STEP_SUMMARY"
+        sed -n '1,100s/^/    /p' "$RUNNER_TEMP/mp-review.txt" >> "$GITHUB_STEP_SUMMARY"
+      env:
+        EAGLER_CI_BASE: ${{ github.event.pull_request.base.sha || (github.event.created && 'refs/remotes/origin/main') || github.event.before || github.sha }}
   scope:
     runs-on: ubuntu-latest
     outputs:
@@ -126,7 +136,7 @@ jobs:
         tests/react-main/refresh-react-artifact.test.mjs
         -t 'first import publication|empty obsolete|obsolete Runtime files|fake Runtime archive|extra file inside|byte drift'
     - name: Verify font resource publication
-      run: node --test tests/test-th075-resource-parameters.mjs tests/test-package-identity-repair.mjs
+      run: node --test tests/test-th075-resource-parameters.mjs tests/test-package-identity-repair.mjs tests/th03-resource-migration.test.mjs
     defaults:
       run:
         working-directory: launcher
@@ -252,6 +262,7 @@ jobs:
     - run: npm test
     - run: npm run build
     - run: npm run package -- artifacts/package
+    - run: python3 -m unittest discover -s deploy/turn-monitor -p 'test_*.py'
     - run: npm --prefix artifacts/package ci --omit=dev --ignore-scripts
     - run: node tests/test-netplay-relay-product-policy.mjs
       env:

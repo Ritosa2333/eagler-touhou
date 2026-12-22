@@ -21,13 +21,14 @@ function open(c,bytes){const at=c._malloc(bytes.length);try{c.HEAPU8.set(bytes,a
     assert.equal(live._th03_classic_step_pair(a,b,select?a:0,0),0);
     const sample=live._th03_semantic_replay_samples();
     if(!started&&sample===1&&before===0){init=header(live);started=true;}
-    if(started)rows.push({a,b,system:select?a:0,position:position(live),hash:live._th03_semantic_state_hash()>>>0});
+    if(started)rows.push({a,b,system:select?a:0,position:position(live),logicFrame:live._th03_classic_logic_frame(),hash:live._th03_semantic_state_hash()>>>0});
     if(started&&rows.length>=240)break;
    }
    assert(init&&rows.length===240);open(viewer,init);assert.equal(viewer._th03_classic_scene(),9,'replica enters battle directly');
    for(let i=0;i<rows.length;i++){
     const row=rows[i];assert.equal(viewer._th03_classic_step_pair(row.a,row.b,row.system,0),0);
     assert.deepEqual(position(viewer),row.position,'match '+match+' position at '+i);
+    assert.equal(viewer._th03_classic_logic_frame(),row.logicFrame,'match replay logic frame at '+i);
     assert.equal(viewer._th03_semantic_state_hash()>>>0,row.hash,'match '+match+' full state at '+i);
    }
    results.push({match:match+1,headerBytes:init.length,compared:rows.length});

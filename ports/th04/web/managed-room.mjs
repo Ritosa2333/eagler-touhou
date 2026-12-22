@@ -257,7 +257,7 @@ export function watchRoom({m,options,canvas,emit,fail}){
         }
     });
     function report(){
-        emit({event:'runtime-info',spectatorPlayback:{version:1,run,revision:++revision,min:viewer.min,
+        emit({event:'runtime-info',spectatorPlayback:{version:1,run,revision:++revision,min:viewer.min,tickMs,
             position:viewer.frame,received:viewer.received,edge:viewer.received,target:viewer.target,
             paused:viewer.paused,seeking:viewer.seeking,following:viewer.following,ended:viewer.ended,nodes:viewer.nodes}});
     }

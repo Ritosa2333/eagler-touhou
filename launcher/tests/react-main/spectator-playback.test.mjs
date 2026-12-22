@@ -61,6 +61,20 @@ async function fixture(locale='zh-CN'){
  await render();
  return {model,calls,container,session,render,async update(value,context=owner){runtime=context;await React.act(async()=>model.update(context,value));},async click(selector){await React.act(async()=>container.querySelector(selector).click());}};
 }
+test('TH02 uses the native tick for elapsed time, lag and seek previews',async()=>{
+ const f=await fixture('en');
+ await f.update(report({min:0,position:565,edge:1130,received:1130,target:565,seeking:false,
+  tickMs:9328*1000/526315,nodes:[]}),{...owner,game:'th02'});
+ const panel=f.container.querySelector('.spectator-timeline');
+ assert.equal(panel.querySelector('[id$="CurrentTime"]').textContent,'0:10');
+ assert.equal(panel.querySelector('[id$="EdgeTime"]').textContent,'0:20');
+ assert.ok(panel.textContent.includes('0:10 / 0:20'));
+ assert.ok(panel.textContent.includes(views.translate('en','spectator.lag',{seconds:11})));
+ const range=panel.querySelector('input');
+ range.value='283';range.dispatchEvent(new env.window.Event('input',{bubbles:true}));
+ assert.equal(range.getAttribute('aria-valuetext'),'0:05');
+});
+
 test('mobile fullscreen keeps the cooperative summary and opens the same playback controls on demand',async()=>{
  const f=await fixture('en');await f.update(report());
  await f.render(true);
@@ -85,7 +99,7 @@ test('TH03 spectator timeline displays the room match score',async()=>{
 });
 test('TH04 spectator duration and lag use the native 56 Hz clock',async()=>{
  const f=await fixture('zh-CN');
- await f.update(report({min:0,position:121,edge:179,received:179,target:121,nodes:[],paused:true,seeking:false,following:false}),{...owner,game:"th04"});
+ await f.update(report({min:0,position:121,edge:179,received:179,tickMs:1000/56,target:121,nodes:[],paused:true,seeking:false,following:false}),{...owner,game:"th04"});
  const panel=f.container.querySelector('.spectator-timeline');
  assert.equal(panel.querySelector('[id$="MatchDuration"]').textContent,'0:02 / 0:03');
  assert.equal(panel.querySelector('[id$="EdgeTime"]').textContent,'0:03');

@@ -4,6 +4,7 @@ import {useLocale} from '../../i18n';
 import type {keyboardActionCodes} from '../../../src/launcher/keyboard-preferences.mts';
 export type InputAction=keyof typeof keyboardActionCodes;
 export const inputActionOrder:readonly InputAction[]=['up','down','left','right','shoot','bomb','focus','action','pause','confirm','skip','restart'];
+export const th03Actions:readonly InputAction[]=['up','down','left','right','shoot','bomb','focus','action','pause','confirm'];
 export const inputActionNames={shoot:'input.action.shoot',bomb:'input.action.bomb',focus:'input.action.focus',pause:'input.action.pause',up:'input.action.up',down:'input.action.down',left:'input.action.left',right:'input.action.right',skip:'input.action.skip',confirm:'input.action.confirm',action:'input.action.action',restart:'input.action.restart'} as const;
 
 /** Keyboard and controller use the same familiar action/binding table. */

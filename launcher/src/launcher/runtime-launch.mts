@@ -1,6 +1,6 @@
 import {
   RUNTIME_MANIFEST_FILE, RUNTIME_CAPABILITIES, RUNTIME_PREPARE, RUNTIME_PROGRESS, RUNTIME_IMPORT, RUNTIME_CACHE_PROTOCOL,
-  RUNTIME_CACHE_MAX_PREVIOUS, canonicalRuntimePayload, findRuntimeGroup,
+  RUNTIME_CACHE_MAX_PREVIOUS, canonicalRuntimePayload, findRuntimeGroup, supportsRuntimeData,
   runtimeGenerationBase, runtimeGenerationEntry, validateRuntimeManifest, parseRuntimeGenerationPath,
   parseRuntimeDownloadProgress, type RuntimeDownloadProgress, type RuntimeManifest,
 } from "../contracts/runtime-generations.mjs";
@@ -134,7 +134,8 @@ export async function prepareRuntimeLaunch(runtime: string, {
   }, 0, 'no-cache').catch(() => null);
   const workerTask = Promise.resolve(worker === undefined ? runtimeProgramWorker(base.href) : worker);
   const target = await bounded(workerTask, 5000, null);
-  const requestedRoot = parseRuntimeGenerationPath(path)?.root || path.slice(0, path.lastIndexOf('/') + 1);
+  const pinned = parseRuntimeGenerationPath(path);
+  const requestedRoot = pinned?.root || path.slice(0, path.lastIndexOf('/') + 1);
   const reportProgress: LaunchOptions['onProgress'] = onProgress ? progress => {
     if (progress.path === RUNTIME_MANIFEST_FILE || parseRuntimeGenerationPath(progress.path)?.root === requestedRoot) onProgress(progress);
   } : undefined;
@@ -142,10 +143,15 @@ export async function prepareRuntimeLaunch(runtime: string, {
     if (!result?.ok || result.protocol !== RUNTIME_CACHE_PROTOCOL || typeof result.entry !== 'string' || typeof result.generation !== 'string') return null;
     const selected = new URL(result.entry, base);
     const identity = parseRuntimeGenerationPath(selected.pathname.slice(base.pathname.length));
-    const requestedRoot = parseRuntimeGenerationPath(path)?.root || (manifest && findRuntimeGroup(manifest, path)?.root) || path.slice(0, path.lastIndexOf('/') + 1);
     if (selected.origin !== base.origin || !selected.pathname.startsWith(base.pathname) ||
         !identity || identity.generation !== result.generation || identity.root !== requestedRoot ||
         !identity.file.endsWith('.html') || exclude.includes(result.generation)) throw new Error('Invalid Runtime preparation response');
+    // A previous worker may still be controlling the tab during an upgrade.
+    if (result.dataCompatible !== true && pinned?.generation !== identity.generation) {
+      const group = manifest && findRuntimeGroup(manifest, path);
+      const descriptor = group && [group.current, ...group.previous].find(item => item.generation === identity.generation);
+      if (!supportsRuntimeData(requestedRoot, descriptor ?? undefined)) return null;
+    }
     selected.search = requested.search;selected.searchParams.delete('v');selected.hash = requested.hash;
     return {url:selected.href, generation:result.generation, cached:result.cached === true};
   }
@@ -186,7 +192,7 @@ export async function prepareRuntimeLaunch(runtime: string, {
   if (!group) throw new Error("Runtime is unavailable online and no complete offline copy was prepared");
   let lastError: unknown;
   for (const descriptor of requireCurrent ? [group.current] : [group.current, ...group.previous]) {
-    if (exclude.includes(descriptor.generation)) continue;
+    if (exclude.includes(descriptor.generation) || !supportsRuntimeData(group.root, descriptor)) continue;
     try {
       const actual = await digest(new TextEncoder().encode(canonicalRuntimePayload(descriptor.entry, descriptor.files)).buffer);
       if (actual !== descriptor.generation) throw new Error("Runtime generation identity mismatch");

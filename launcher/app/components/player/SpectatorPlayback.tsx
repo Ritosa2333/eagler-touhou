@@ -2,7 +2,7 @@ import {useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore} fr
 import {createPortal} from 'react-dom';
 import type {BrowserSession} from '../../session/browser-session';
 import {useLocale} from '../../i18n';
-import {createSpectatorTimelineView} from '../../shared/spectator-timeline-view.mjs';
+import {createSpectatorTimelineView, spectatorClock} from '../../shared/spectator-timeline-view.mjs';
 import {SpectatorScore} from './SpectatorMatchScore';
 import {spectatorStageBounds} from '../../../src/launcher/spectator-playback.mts';
 import './spectator-playback.css';
@@ -34,7 +34,6 @@ export function SpectatorPlayback({session, score, minutes, names, compact = fal
   useLayoutEffect(() => {
     if (!state || !host.current) {retireView(); return;}
     const runtime = session.getSnapshot().runtime;
-    const fps = runtime?.game === 'th04' ? 56 : 60;
     const epoch = runtime?.epoch ?? null;
     const stageBounds = runtime?.game === 'th14' ? spectatorStageBounds(state) : null;
     if (view.current && viewEpoch.current !== epoch) retireView();
@@ -82,16 +81,19 @@ export function SpectatorPlayback({session, score, minutes, names, compact = fal
     const paused = state.paused && !state.seeking;
     let currentNode: typeof state.nodes[number] | undefined;
     for (const node of nodes) if (node.frame <= position && node.frame <= edge) currentNode = node;
+    const round = runtime?.game === 'th03' && currentNode?.kind === 'round' ? currentNode.stage : undefined;
+    const tickMs = state.tickMs ?? 1000 / 60;
+    const durationText = minutes === undefined ? `${spectatorClock(position - min, tickMs)} / ${spectatorClock(edge - min, tickMs)}` : t('th09.elapsed', {minutes});
     const statusKey = state.seeking ? 'spectator.seeking' : paused ? 'spectator.paused'
       : state.ended && state.position >= state.edge ? 'spectator.ended' : state.following ? 'spectator.live'
         : position >= state.edge ? 'spectator.waiting' : 'spectator.playing';
-    view.current.update({fps, key: keyFor(state), min, position, edge,
+    view.current.update({key: keyFor(state), min, position, edge, tickMs,
       received: state.received, target: stageBounds ? Math.max(min, Math.min(edge, state.target)) : state.target,
       paused, seeking: state.seeking, following: state.following, ended: state.ended, timeOrigin: min,
       liveDisabled: state.following && !state.paused && !state.seeking && state.position >= liveEdge,
       summaryText: versus ? undefined : currentNode ? labelFor(currentNode) : t('spectator.controls'),
-      durationText: minutes === undefined ? undefined : t('th09.elapsed', {minutes}),
-      statusText: t(statusKey), lagText: t('spectator.lag', {seconds: Math.ceil(Math.max(0, state.received - state.position) / fps)}),
+      durationText: round === undefined ? durationText : `${durationText} · ${t('spectator.roundNode', {number:round})}`,
+      statusText: t(statusKey), lagText: t('spectator.lag', {seconds: Math.ceil(Math.max(0, state.received - state.position) * tickMs / 1000)}),
       marks: nodes.map(node => ({id: String(node.id), frame: node.frame, kind: node.kind,
         label: labelFor(node), current: node.id === currentNode?.id})),
     });

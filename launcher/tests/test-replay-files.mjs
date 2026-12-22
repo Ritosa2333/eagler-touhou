@@ -57,6 +57,10 @@ assert.equal(allocateReplayName("th075", [], "recorded match.rep"), "recorded_ma
 assert.equal(allocateReplayName("th075", ["replay/replay000.rep"], "replay000.rep"), "th075_ud0000.rep");
 assert.equal(allocateReplayName("th6", [], "replay000.rep"), null);
 assert.equal(allocateReplayName("th075", [], "th6_01.rpy"), null);
+assert.equal(allocateReplayName('th128mp', [], 'recorded-match.th128mp'), 'recorded-match.th128mp');
+assert.equal(allocateReplayName('th128mp', ['replay/recorded-match.th128mp'], 'recorded-match.th128mp'), 'th128mp_ud0000.th128mp');
+assert.equal(allocateReplayName('th128mp', [], 'th128_ud014c.rpy'), null);
+assert.deepEqual(planReplayArchiveImport('th128mp', ['recorded-match.th128mp', 'th128_ud014c.rpy'], []).entries.map(row => row.targetPath), ['replay/recorded-match.th128mp']);
 assert.equal(isReplayFilePath("replay/th6_01.rpy"), true);
 assert.equal(isReplayFilePath("replay/th7_ud00af.rpyx"), true);
 assert.equal(isReplayFilePath("replay/th6_01.rpy.thprac.json"), false);

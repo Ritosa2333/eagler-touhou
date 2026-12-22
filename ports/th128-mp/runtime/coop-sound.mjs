@@ -1,4 +1,5 @@
 import {GameSoundQueue,StageMusic} from '../../th128/site/runtime/sound.mjs';
+import {createGameAudioOutput} from '../../th128/site/runtime/game-audio-mix.mjs';
 import {safeAssetUrl} from '../../th128/site/inspector.mjs';
 
 const menuIds=new Set([7,9,10,14,18]);
@@ -8,15 +9,20 @@ const boundSounds=(bindings,ids)=>({...bindings,sounds:Object.fromEntries(Object
 // separate context. The frozen AudioBufferSource is resumed, not restarted.
 // Neither output context participates in simulation, rollback or room readiness.
 export async function openCoopSound({resources,signal,events=globalThis.window,eventTargets=events?[events]:[],createContext=()=>new AudioContext(),
-  makeQueue=(ctx,gain)=>new GameSoundQueue(ctx,gain),musicEnabled=false,stageEnabled=true,makeMusic=(ctx,gain)=>new StageMusic(ctx,gain)}){
+  makeQueue=(ctx,gain)=>new GameSoundQueue(ctx,gain),musicEnabled=false,stageEnabled=true,makeMusic=(ctx,gain)=>new StageMusic(ctx,gain),
+  audioLevels=()=>({music:1,effects:1})}){
   signal.throwIfAborted();
-  const owner=new AbortController(),ctx=createContext(),gain=ctx.createGain(),queue=makeQueue(ctx,gain);
+  const owner=new AbortController(),ctx=createContext(),gain=ctx.createGain(),musicGain=ctx.createGain(),queue=makeQueue(ctx,gain);
   let closed=false,stages=null,music=null,ending=null,endingActive=false,phase='playing';
   let menuCtx,menuGain,menuQueue,menuResume=null,queuedCue=null;
   function close(){
     if(closed)return;closed=true;signal.removeEventListener('abort',close);owner.abort();queuedCue=null;
     try{ending?.dispose();music?.dispose();queue.dispose();menuQueue?.dispose();}
-    finally{gain.disconnect();menuGain?.disconnect();for(const lane of [ctx,menuCtx])if(lane&&lane.state!=='closed')void lane.close().catch(()=>{});}
+    finally{gain.disconnect();musicGain.disconnect();menuGain?.disconnect();for(const lane of [ctx,menuCtx])if(lane&&lane.state!=='closed')void lane.close().catch(()=>{});}
+  }
+  function setAudioLevels({music,effects}){
+    if(closed)return;
+    musicGain.gain.value=music;gain.gain.value=effects;menuGain.gain.value=effects;
   }
   const gameWanted=()=>phase==='playing'||endingActive;
   const resumeGame=()=>{if(!closed&&ctx.state!=='closed')void ctx.resume().catch(()=>{});};
@@ -42,7 +48,9 @@ export async function openCoopSound({resources,signal,events=globalThis.window,e
   try{
     signal.addEventListener('abort',close,{once:true});
     menuCtx=createContext();menuGain=menuCtx.createGain();menuQueue=makeQueue(menuCtx,menuGain);
-    gain.connect(ctx.destination);menuGain.connect(menuCtx.destination);
+    const output=await createGameAudioOutput(ctx);signal.throwIfAborted();
+    gain.connect(output);musicGain.connect(output);menuGain.connect(menuCtx.destination);
+    setAudioLevels(audioLevels());
     // Browser autoplay may awaken a previously pending resume after the room
     // paused. The room phase still owns the final disposition of the clock.
     ctx.addEventListener?.('statechange',()=>{if(ctx.state==='running'&&!gameWanted())suspendGame();},{signal:owner.signal});
@@ -52,7 +60,7 @@ export async function openCoopSound({resources,signal,events=globalThis.window,e
       menuQueue.load(boundSounds(bindings,menuIds),resources.base,safeAssetUrl,{signal})]);
     signal.throwIfAborted();
     if(musicEnabled&&stageEnabled){
-      music=makeMusic(ctx,gain);const catalog=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await resources.read('atlas')));
+      music=makeMusic(ctx,musicGain);const catalog=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await resources.read('atlas')));
       stages=new Map(catalog.stages.map(s=>[s.id,s.music]));
       await music.load(resources.musicTracks,resources.base,safeAssetUrl,{signal,tracks:[...new Set([...stages.values()].flat())]});
       signal.throwIfAborted();
@@ -84,7 +92,7 @@ export async function openCoopSound({resources,signal,events=globalThis.window,e
     if(closed)return;
     endingActive=true;resumeGame();
     if(!musicEnabled||ending)return;
-    ending=makeMusic(ctx,gain);
+    ending=makeMusic(ctx,musicGain);
     await ending.load(resources.musicTracks,resources.base,safeAssetUrl,{signal,tracks:['th128_09.wav']});signal.throwIfAborted();
   }
   function endingMusic(command){if(closed||!endingActive||!ending)return;if(command.operation===8){music?.stopSource();ending.start();}else ending.fadeOutFrames(command.durationFrames);}
@@ -95,9 +103,9 @@ export async function openCoopSound({resources,signal,events=globalThis.window,e
   }
   function commit(batch,effects){
     if(closed||phase==='stopped')return;
-    if(effects?.musicTrack&&music){const [stage,index]=effects.musicTrack,name=stages.get(stage)?.[index];if(!name)throw Error('Confirmed track is not in the original catalog');music.switchTo(name);}
+    if(effects?.musicTrack&&music){const [stage,index]=effects.musicTrack,name=stages.get(stage)?.[index];if(!name)throw Error('Confirmed track is not in the original catalog');music.switchTo(name,{fromDialogue:index===1});}
     if(effects?.musicFade!=null&&music)music.fadeOutFrames(effects.musicFade);
     if(phase==='playing')emit(queue,ctx,batch);
   }
-  return Object.freeze({prepareEnding,endingMusic,endingSounds,finishEnding,commit,setBattlePhase,menuCue,close});
+  return Object.freeze({prepareEnding,endingMusic,endingSounds,finishEnding,commit,setBattlePhase,menuCue,setAudioLevels,close});
 }

@@ -20,6 +20,7 @@ export function InputSettings({
   keyboard,
   gamepad,
   th09Local,
+  th03=false,
   th19=false,
   th075=false,
   defaultOpen=false,
@@ -27,6 +28,7 @@ export function InputSettings({
   keyboard?: KeyboardPreferences;
   gamepad?: GamepadMappingModel;
   th09Local?: Th09LocalInput;
+  th03?:boolean;
   th19?:boolean;
   th075?:boolean;
   defaultOpen?:boolean;
@@ -160,9 +162,9 @@ export function InputSettings({
                         ) : (
                           <>
                             {device === 'keyboard' && keyboard && (
-                              <KeyboardSettings model={keyboard} active={editing} th19={th19} th075={th075} />
+                              <KeyboardSettings model={keyboard} active={editing} th03={th03} th19={th19} th075={th075} />
                             )}
-                            {device === 'gamepad' && gamepad && <GamepadSettings model={gamepad} active={editing} th19={th19} th075={th075} />}
+                            {device === 'gamepad' && gamepad && <GamepadSettings model={gamepad} active={editing} th03={th03} th19={th19} th075={th075} />}
                           </>
                         )}
                       </div>

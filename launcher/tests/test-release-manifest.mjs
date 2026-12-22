@@ -96,13 +96,15 @@ test("publication digests invalidate on same-size edits and atomic replacement",
 
 test("frontend reuse excludes every file the overlay can replace", () => {
   const source = join(tmpdir(), "verified-base"), candidate = join(tmpdir(), "frontend-candidate");
-  const paths = ["assets/old.js", "assets/new.js", "assets/donation.webp", "host-manifest.json",
-    "runtime/th08/th08.html", "runtime/th08/" + "a".repeat(64) + "/shell.mjs", "native/game.zip"];
+  const changed = ["assets/old.js", "assets/new.js", "assets/donation.webp", "host-manifest.json",
+    "release-catalog.json", "th16.package.json", "runtime/th08/th08.html"];
+  const unchanged = ["runtime/th08/" + "a".repeat(64) + "/shell.mjs", "native/game.zip"];
+  const paths = [...changed, ...unchanged];
   const release = {files: paths.map(path => ({path, bytes: 10, sha256: "b".repeat(64)}))};
   const identities = frontendReuseIdentities(release,
     [{packageFiles: ["assets/old.js"]}, {packageFiles: ["assets/new.js"]}], [source, candidate]);
   for (const root of [source, candidate]) {
-    for (const path of paths.slice(0, 5)) assert.equal(identities.has(join(root, path)), false, path);
-    for (const path of paths.slice(5)) assert.deepEqual(identities.get(join(root, path)), {bytes: 10, sha256: "b".repeat(64)});
+    for (const path of changed) assert.equal(identities.has(join(root, path)), false, path);
+    for (const path of unchanged) assert.deepEqual(identities.get(join(root, path)), {bytes: 10, sha256: "b".repeat(64)});
   }
 });

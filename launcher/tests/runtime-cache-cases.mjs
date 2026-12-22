@@ -47,6 +47,7 @@ function harness(groupRoot=root) {
     const files={"game.html":`<script type="module" src="shell.mjs"></script>${version}`,
       "shell.mjs":`shell ${version}`,"glue.mjs":`glue ${version}`,"game.wasm":`wasm ${version}`,"worker.mjs":`worker ${version}`};
     if(version!=="a")files["new-helper.mjs"]=`helper ${version}`;
+    if(version==="runtime-fonts") Object.assign(files,{"fonts/game.otf":"font","fonts/cp932.bin":"encoding"});
     const identities=Object.entries(files).map(([path,body])=>({path,bytes:Buffer.byteLength(body),sha256:sha(body)}));
     const descriptor={generation:runtimeGenerationId("game.html",identities),entry:"game.html",files:identities};
     const base=runtimeGenerationBase(root,descriptor.generation);
@@ -58,7 +59,7 @@ function harness(groupRoot=root) {
     return descriptor;
   }
   const a=publish("a"),first=structuredClone(state.catalog);
-  function worker(embedded=first,fetchTimeoutMs=10){
+  function worker(embedded=first,fetchTimeoutMs=10,legacy=false){
     const context=vm.createContext({self:{clients:{async matchAll(){return [...clients.values()]}}},
       caches,crypto:webcrypto,URL,Request,Response,Headers,Uint8Array,Uint32Array,TextEncoder,
       AbortController,setTimeout,clearTimeout,console,
@@ -88,6 +89,7 @@ function harness(groupRoot=root) {
       },
     });
     vm.runInContext(source,context);
+    if(legacy) vm.runInContext('EaglerRuntimeGenerations = {...EaglerRuntimeGenerations, supportsRuntimeData: () => true}',context);
     return context.createRuntimeCache({scopeUrl,catalog:embedded,fetchTimeoutMs});
   }
   async function launch(sw,id,options={}){
@@ -103,6 +105,19 @@ function harness(groupRoot=root) {
     return sw.handle({request});
   }
   return{stores,clients,requests,cacheModes,state,publish,worker,launch,resource,scopeUrl,caches,a};
+}
+for(const groupRoot of ['runtime/th03/','runtime/th03/multiplayer/']){
+  const game=harness(groupRoot);
+  await game.launch(game.worker(undefined,100,true),'before-migration');
+  const current=game.publish('runtime-fonts'), sw=game.worker(game.state.catalog,100);
+  const entry=runtimeGenerationEntry(groupRoot,current);
+  await assert.rejects(sw.prepareLaunch(entry,{localOnly:true}),/No complete local/);
+  game.state.corrupt=true;
+  await assert.rejects(sw.prepareLaunch(entry),'failed download must not restore the FONT.ROM engine');
+  game.state.corrupt=false;
+  assert.equal((await sw.prepareLaunch(entry)).generation,current.generation);
+  game.state.outage=true;
+  assert.equal((await sw.prepareLaunch(entry,{localOnly:true})).generation,current.generation);
 }
 const streaming=harness(); streaming.state.streaming=true;
 const streamed=await streaming.launch(streaming.worker(undefined,100),"streaming");

@@ -1,4 +1,5 @@
 #include <eagler/netplay/BrowserPeerTransport.hpp>
+#include <eagler/netplay/RoomRestartVote.hpp>
 
 #include <cstdint>
 #include <cstring>
@@ -32,6 +33,11 @@ int th128_mp_open_coop(const char *url, int localPlayer, int players)
     if (!peer.Connect(url, static_cast<std::uint8_t>(localPlayer), static_cast<std::uint8_t>(players), localPlayer == 0)) return 0;
     seat = localPlayer;
     return 1;
+}
+
+int th128_mp_request_restart()
+{
+    return seat >= 0 && Netplay::RequestRoomRestart();
 }
 #endif
 
