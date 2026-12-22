@@ -24,7 +24,7 @@ node ports/th11/portable/presentation-lab/serve.mjs
 - Demo／Replay 巡检按连续逻辑端点与 alpha 序列定位异常，保存构建身份和采样完整性。
 - 负控开关改变观察字段，用于验证分析器能识别重复绘制差异。
 
-构建、CPU 契约、实际浏览器场景和完整状态拥有者验收承担各自的论证职责。2026-10-24 的运行证据见[验收记录](../../../../archive/th11-display-high-refresh-20261024/2026-10-24-display-high-refresh.md)，巡检参数见[CAMPAIGN](CAMPAIGN.md)。
+构建、CPU 契约、实际浏览器场景和完整状态拥有者验收承担各自的论证职责。2026-10-24 的运行证据见[验收记录](https://github.com/Ritosa2333/eagler-touhou/blob/f321e7dbfc40874b7f9ebc4cc7d438480c6b4b4e/archive/th11-display-high-refresh-20261024/2026-10-24-display-high-refresh.md)，巡检参数见[CAMPAIGN](CAMPAIGN.md)。
 
 ## 生产交付
 

@@ -174,7 +174,7 @@
 
 ### 2026-10-24 | 高刷新呈现与交付准入
 
-普通版与 Lab 完整构建、三种宿主配置编译、ANM／节奏／相机 CPU 契约和 24 项位移及打包回归通过。真实 Demo 0 完成 300 tick 与 10 个采样窗口。生产包核对实际 WASM 导出并在写入前拒绝诊断构建。源码身份、运行范围与复现入口见[高刷新验收记录](../../archive/th11-display-high-refresh-20261024/2026-10-24-display-high-refresh.md)。
+普通版与 Lab 完整构建、三种宿主配置编译、ANM／节奏／相机 CPU 契约和 24 项位移及打包回归通过。真实 Demo 0 完成 300 tick 与 10 个采样窗口。生产包核对实际 WASM 导出并在写入前拒绝诊断构建。源码身份、运行范围与复现入口见[高刷新验收记录](https://github.com/Ritosa2333/eagler-touhou/blob/f321e7dbfc40874b7f9ebc4cc7d438480c6b4b4e/archive/th11-display-high-refresh-20261024/2026-10-24-display-high-refresh.md)。
 
 
 ## 运行验收记录
@@ -183,6 +183,6 @@
 
 按检查编号附[验证记录](../../docs/adaptation/record-template.md)，写明源码身份、模式、环境、操作与结果。自动更新保留本节内容。
 
-2026-10-18 的 Web 桌面协议、输入、文件持久化与多人房间验证见[逐作运行记录](../../archive/desktop-20261018/desktop-20261018.md)。各模式的结果与构建身份见同页机器记录。
+2026-10-18 的 Web 桌面协议、输入、文件持久化与多人房间验证见[逐作运行记录](../../archive/desktop-20261018/desktop-20261018.md)。分项结果与原始报告哈希见同页机器记录。
 
 TOUCH-09、AUDIO-07 的组件与接线结果见[全作核对记录](../../archive/shared-input-audio-20261030/README.md)。按作品、模式读取检查范围及实际 Runtime 结果。
