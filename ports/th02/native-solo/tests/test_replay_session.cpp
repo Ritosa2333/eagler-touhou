@@ -203,6 +203,34 @@ void rika_clear_fixture(EncounterScene &s){
     s.dialogue.phase=StageDialogue::Phase::Complete;s.dialogue.current=s.dialogue.pre_count;
     s.score_core.score=4400;s.score_core.delta=13;s.pickups.points_collected=7;
 }
+void battle_rules(const fs::path &root){
+    for(auto revision:{stock_boss_rules_revision,stock_battle_rules_revision})for(bool reduced:{false,true}){
+        NativeReplayConfig config;
+        config.rank=0;config.rules_revision=revision;config.reduced=reduced;
+        auto scene=std::make_unique<EncounterScene>(load_replay_scene(root,config));
+        const bool current=revision==stock_battle_rules_revision;
+        const bool fast=current&&reduced;
+        const auto sparks=[&]{
+            check(scene->sparks.max_age==(fast?24u:48u));
+            check(std::ranges::count(scene->sparks.slots,true,&SparkCore::Spark::default_sprite)==(fast?8:32));
+        };
+        sparks();
+        scene->bullet_core.easy_skip=119;
+        scene->transition.phase=StageTransition::Phase::Ready;
+        *scene=scene->next_stage();
+        check(scene->bullet_core.easy_skip==(current?119:0));
+        sparks();
+        scene->score_core.score=99000;scene->score_core.delta=3200;
+        scene->publish_gameplay_score();
+        check(scene->score_core.score==(fast?102111u:99100u)&&scene->life.lives==(fast?3:2));
+        scene->life.stage_misses=3;scene->life.total_misses=5;
+        for(auto &shot:scene->shots.slots)shot.flag=1;
+        scene->continue_choice=EncounterScene::ContinueChoice::Choose;
+        scene->update_continue(OK,false);
+        check(scene->continues_used==1&&scene->life.total_misses==5&&scene->life.stage_misses==(current?0:3));
+        check(std::ranges::count(scene->shots.slots,1,&PlayerShots::Slot::flag)==(current?0:38));
+    }
+}
 void story_weather_replay(const fs::path &root,std::uint8_t revision){
     NativeReplayConfig config;
     config.rules_revision=revision;
@@ -233,7 +261,7 @@ void story_weather_replay(const fs::path &root,std::uint8_t revision){
             check(live->story_weather->slots==slots&&!live->story_weather->lightning_frame);
         }
     }
-    check(advanced&&live->stage==1&&live->stock_boss_timing==(revision==stock_boss_rules_revision));
+    check(advanced&&live->stage==1&&live->stock_boss_timing==(revision!=story_weather_rules_revision));
     for(unsigned i=0;i<StageTransition::fade_frames+6;++i)capture.tick(*live,Shot);
     const auto start=live->player.x;
     const auto pointer=pointer_active|pointer_begin|(48ull<<16);
@@ -491,7 +519,7 @@ void practice_language_baseline(const fs::path &root){
         const auto scene=builder.release();
         // Pinned against the original staged JA/EN records, before the Chinese display path.
         check(scene->language==base&&practice_replay_start_digest(*scene)==expected);
-        PracticeSession session(spec,{},spec.seed);
+        PracticeSession session(spec,spec.seed);
         NativeReplayRecorder recorder(practice_replay_config(spec,1,true,false),{spec,scene->language,expected});
         for(unsigned i=0;i<64;++i){
             const auto event=practice_replay_tick(*scene,i%2?Shot|Left:UpRight,false,false);
@@ -510,7 +538,7 @@ void practice_language_baseline(const fs::path &root){
     }
 }
 
-void legacy_preboss_recordings(const fs::path &root){
+void legacy_preboss_recordings(const fs::path &root,bool has_extra){
     // Captured by the unmodified v4 writer, 96 ticks Left/Right/idle. Each pair
     // is the fixed seed 1234, then the already-resolved random seed 0x9876abcd.
     // Store the common wire bytes just once; never ask the current builder or
@@ -530,9 +558,12 @@ void legacy_preboss_recordings(const fs::path &root){
         {13542507658745409156ull,10075870952893256635ull,12140497722179891201ull,1644551615u,1384779940u},
         {11442848197011069943ull,10392951549740298896ull,12123781029588344656ull,2839509199u,10700110u},
     };
-    const bool bilingual=has_locale_assets(root);
+    // Japanese records can also be staged flat. The English STAGE0.TXT has
+    // one trailing space after the 24 boxes (tools/stage_locale.py: check_text).
+    const bool japanese=fs::file_size(locale_asset(root,Language::Japanese,"STAGE0.TXT"))==24*80;
+    unsigned passed=0,skipped=0;
     for(int stage=0;stage<6;++stage)for(int random=0;random<2;++random){
-        if(stage==5&&!fs::exists(root/"STAGE5.TXT"))continue;
+        if(stage==5&&!has_extra){++skipped;continue;}
         const auto &g=golden[stage*2+random];
         native_replay_detail::Bytes b(192,0);
         const auto le=[&](int at,std::uint64_t v,int n){for(int i=0;i<n;++i)b[at+i]=std::uint8_t(v>>(8*i));};
@@ -541,7 +572,7 @@ void legacy_preboss_recordings(const fs::path &root){
         b[21]=b[22]=b[32]=1;b[24]=b[60]=b[96+12*stage]=96;b[40]='V';b[41]='4';b[48]=2;b[49]=b[54]=1;
         b[51]=b[55]=std::uint8_t(1u<<stage);le(64,g.terminal,8);le(100+12*stage,g.terminal,8);
         b[168]=1;b[169]=std::array<std::uint8_t,6>{46,51,56,61,62,72}[stage];b[171]=6;b[172]=80;b[173]=3;b[174]=1;b[175]=random;
-        le(184,bilingual?g.bilingual:g.flat,8);le(28,bilingual?g.bilingual_sum:g.flat_sum,4);
+        le(184,japanese?g.bilingual:g.flat,8);le(28,japanese?g.bilingual_sum:g.flat_sum,4);
         b.insert(b.end(),{0x78,0xda,0x63,0x60,0x61,0x61,0x60,0xc0,0xc0,0x1c,0x58,0x30,0x03,0x99,0x78,0xd4,0x7c,0x7c,0x18,0x00,0xee,0x2f,0x02,0x71});
         const auto run=native_replay_detail::decode(b);
         const auto row=native_replay_detail::listing(b);
@@ -552,7 +583,9 @@ void legacy_preboss_recordings(const fs::path &root){
         finished(ordinary,run);
         auto accelerated=load_practice_replay_scene(root,run);
         check_fast_parity(*accelerated,run,ordinary,replay_state_digest(*restored),no_fixture);
+        ++passed;
     }
+    std::cout<<"legacy_preboss_recordings: executed="<<passed<<" skipped="<<skipped<<" failures=0\n";
 }
 
 void practice_recordings(const fs::path &root){
@@ -561,7 +594,7 @@ void practice_recordings(const fs::path &root){
         PracticeBuilder builder(root,spec,{},seed,true);
         if(builder.status()!=PracticeBuilder::Status::Ready)throw std::runtime_error(builder.error());
         auto scene=builder.release();
-        PracticeSession session(spec,{},seed);
+        PracticeSession session(spec,seed);
         spec.seed=seed;
         const auto config=practice_replay_config(spec,1,true,false);
         NativeReplayRecorder recorder(config,{spec,Language::Japanese,practice_replay_start_digest(*scene),practice_start_rule(spec)});
@@ -1431,6 +1464,8 @@ int main(int argc,char **argv){
         if(argc==3&&std::string_view(argv[2])=="--story-weather"){
             story_weather_replay(root,story_weather_rules_revision);
             story_weather_replay(root,stock_boss_rules_revision);
+            story_weather_replay(root,stock_battle_rules_revision);
+            battle_rules(root);
             stage_boundary(root);
             std::cout<<"story_weather_replay_checks="<<checks<<" failures=0\n";
             return 0;
@@ -1473,7 +1508,8 @@ int main(int argc,char **argv){
         replay_intro_speed(root);
         host_timing_preserves_replay(root);
         practice_language_baseline(root);
-        legacy_preboss_recordings(root);
+        const bool has_extra=fs::exists(locale_asset(root,Language::Japanese,"STAGE5.TXT"));
+        legacy_preboss_recordings(root,has_extra);
         pause_and_menu_return(root);
         protection_display_is_read_only(root);
         practice_recordings(root);
@@ -1483,7 +1519,7 @@ int main(int argc,char **argv){
         campaign_clear(root);
         protected_clear(root,false);
         protected_clear(root,false,true);
-        if(fs::exists(root/"STAGE5.TXT")){protected_clear(root,true);extra_loss(root);}
+        if(has_extra){protected_clear(root,true);extra_loss(root);}
         else std::cout<<"Extra fixture skipped: staged STAGE5.TXT not present\n";
         std::cout<<"replay_session_checks="<<checks<<" failures=0\n";
         return 0;

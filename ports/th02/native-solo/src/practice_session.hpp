@@ -1,22 +1,12 @@
 #pragma once
 #include "encounter_scene.hpp"
 #include "practice_targets.hpp"
+#include "practice/session.hpp"
 #include <memory>
 #include <optional>
 #include <utility>
 
 namespace soew {
-// Resolve an attempt once before dispatching scene preparation. The stored
-// recipe remains unchanged so a retry can select again using the same mode.
-template<class Generator>
-std::uint32_t choose_practice_seed(const PracticeSpec &recipe,std::optional<std::uint32_t> prior_seed,Generator &&generate){
-    if(recipe.seed_mode!=PracticeSeedMode::Random)return recipe.seed;
-    const auto candidate=static_cast<std::uint32_t>(std::forward<Generator>(generate)());
-    // Scene seeding uses the low byte of IRand's output (state bits 16..23).
-    // Seeds differing only in the high byte would repeat the same random ring.
-    constexpr std::uint32_t effective_mask=0x00ffffffu;
-    return prior_seed&&((candidate^*prior_seed)&effective_mask)==0?candidate^1u:candidate;
-}
 class PracticeBuilder {
 public:
     enum class Status { Preparing, Ready, Failed, Cancelled };
@@ -280,45 +270,26 @@ private:
     }
 };
 
-class PracticeSession {
-public:
-    enum class Result { Running, Success, Failure };
-    PracticeSpec recipe;
-    explicit PracticeSession(PracticeSpec spec,std::optional<PracticeCheckpoint> =std::nullopt,
-                             std::optional<std::uint32_t> concrete_seed=std::nullopt)
-        :recipe(spec),seed_(spec.seed_mode==PracticeSeedMode::Random?concrete_seed.value_or(spec.seed):spec.seed){}
-    std::uint32_t seed()const{return seed_;}
-    std::uint32_t samples()const{return samples_;}
-    Result result()const{return result_;}
-    const std::string &error()const{return error_;}
-    bool simulation_error()const{return result_==Result::Failure&&!normal_loss_;}
-    void tick(EncounterScene &s,std::uint16_t input,bool group_key=false,bool dialogue_fast_forward=false,std::uint64_t pointer=0){
-        if(result_!=Result::Running||s.paused)return;
-        ++samples_;
+struct EncounterPractice {
+    EncounterScene &s;
+    bool paused()const{return s.paused;}
+    void begin_frame(PracticeDialogue dialogue){
         s.practice_mode=true;
-        s.practice_show_dialogue=recipe.dialogue==PracticeDialogue::Show;
-        if(failed(s)){stop(s,Result::Failure);return;}
-        if(completed(s)){stop(s,Result::Success);return;}
-        try{
-            if(!s.practice_show_dialogue&&s.mima_enabled&&s.mima.event==MimaCore::Event::Form1Defeated){
-                // This is an inter-form scene, not an ending. The native phase
-                // handoff remains intact, without the original dialogue score grant.
-                MimaCore::Hooks hooks;hooks.random8=[&]{return unsigned(s.runtime.random.next8());};
-                if(!s.mima.resolve_form1(hooks,0).enter_form2)throw std::runtime_error("Mima practice form handoff failed");
-                s.clear_shots();s.mima_tone=100;s.mima_draws.clear();s.dialogue_snapshot.clear();
-                return;
-            }
-            s.tick(input,group_key,dialogue_fast_forward,pointer);
-        }catch(const std::exception &e){error_=e.what();stop(s,Result::Failure);return;}
-        if(failed(s)){stop(s,Result::Failure);return;}
-        if(completed(s))stop(s,Result::Success);
+        s.practice_show_dialogue=dialogue==PracticeDialogue::Show;
     }
-private:
-    std::uint32_t seed_,samples_=0;
-    Result result_=Result::Running;
-    bool normal_loss_=false;
-    std::string error_;
-    bool failed(const EncounterScene &s){
+    bool advance(std::uint16_t input,bool group_key,bool dialogue_fast_forward,std::uint64_t pointer){
+        if(!s.practice_show_dialogue&&s.mima_enabled&&s.mima.event==MimaCore::Event::Form1Defeated){
+            // This is an inter-form scene, not an ending. The native phase
+            // handoff remains intact, without the original dialogue score grant.
+            MimaCore::Hooks hooks;hooks.random8=[&]{return unsigned(s.runtime.random.next8());};
+            if(!s.mima.resolve_form1(hooks,0).enter_form2)throw std::runtime_error("Mima practice form handoff failed");
+            s.clear_shots();s.mima_tone=100;s.mima_draws.clear();s.dialogue_snapshot.clear();
+            return false;
+        }
+        s.tick(input,group_key,dialogue_fast_forward,pointer);
+        return true;
+    }
+    bool failed(std::string &error_,bool &normal_loss_)const{
         if(s.runtime.blocked)error_="Unsupported enemy path";
         else if(s.weapon_blocked)error_="Unsupported weapon";
         else if(!s.transition_error.empty())error_=s.transition_error;
@@ -327,12 +298,13 @@ private:
         else if(s.life.game_over){normal_loss_=true;error_="Game over";}
         return !error_.empty();
     }
-    bool completed(const EncounterScene &s)const{
+    bool completed()const{
         return s.practice_completed||(!s.practice_show_dialogue&&(
             (s.rika_enabled&&s.rika.done)||(s.meira_enabled&&s.meira.done)||
             (s.stones_enabled&&s.stones.done())||(s.marisa_enabled&&s.marisa.cleared)||
             (s.mima_enabled&&s.mima.event==MimaCore::Event::FinalDefeated)||(s.sigma_enabled&&s.sigma.done)));
     }
-    void stop(EncounterScene &s,Result result){result_=result;s.practice_completed=true;s.sound.current=255;s.sound.frame=0;}
+    void finish(){s.practice_completed=true;s.sound.current=255;s.sound.frame=0;}
 };
+inline EncounterPractice practice_adapter(EncounterScene &scene){return {scene};}
 }

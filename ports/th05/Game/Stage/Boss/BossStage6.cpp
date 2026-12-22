@@ -749,7 +749,7 @@ void CBossStage6::Phase9_10()
 		{
 			res=0;
 			m_curHP+=m_HPLostThisFrame;
-			if (original::BombAndRageEnabled())
+			if (original::BombAndRageEnabled()&&!practice::Enabled(practice::EnemyInvincible))
 				m_curHP--;
 		}
 		if (res!=0)
@@ -960,6 +960,7 @@ void CBossStage6::StepBGTypeA()
 	}
 	if (m_bgTypeATimer<64&&m_curPhaseFrame%4==0)
 	{
+		web::graphics::Forget(&m_bgParticle[m_bgTypeATimer]);
 		m_bgParticle[m_bgTypeATimer].bFlag=true;
 		m_bgParticle[m_bgTypeATimer].curX=192.0f*16.0f;
 		m_bgParticle[m_bgTypeATimer].curY=184.0f*16.0f;
@@ -1016,6 +1017,7 @@ void CBossStage6::StepBGTypeB()
 		m_lineSet[0].customVar=m_lineSet[1].customVar=0;
 		for (int i=0;i<64;i++)
 		{
+			web::graphics::Forget(&m_bgParticle[i]);
 			m_bgParticle[i].bFlag=true;
 			m_bgParticle[i].curX=(float)(original::Random()%(384*16));
 			m_bgParticle[i].curY=(float)(original::Random()%(384*16));
@@ -1172,6 +1174,7 @@ void CBossStage6::DrawBGParticles()
 	{
 		if (m_bgParticle[i].bFlag==false)
 			continue;
+		web::graphics::Motion particle(&m_bgParticle[i],m_bgParticle[i].curX,m_bgParticle[i].curY);
 		int imgIdx=m_bgParticle[i].imgIdx;
 		if (imgIdx==0)
 		{

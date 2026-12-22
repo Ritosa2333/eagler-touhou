@@ -54,7 +54,7 @@ protected:
 protected:
 	void GetDmgOffAndCrashChara2();
 	int GetDmgOnAndCrashChara2();
-	int GetDmgAndTestCrash2(float dmgAreaHalfWidth,float dmgAreaHalfHeight,int soundIdx);
+	int GetDmgAndTestCrash2(float dmgAreaHalfWidth,float dmgAreaHalfHeight,int soundIdx,bool apply=true);
 	void DrawBossImage(int imgIdx,float x,float y,bool bHit);
 
 	float m_2randomWalkMovingAngle;

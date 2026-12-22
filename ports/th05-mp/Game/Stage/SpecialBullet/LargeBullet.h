@@ -33,6 +33,7 @@ public:
 	void Initialize();
 	void AddBullet(float origX,float origY,int imgIdx,float angle, float speed,
 				   int life,bool bSplit,ENEMY_SHOOT_INFO *shootInfo);
+	void SetRevengeCount(unsigned char count);
 	void Step();
 	void Draw();
 

@@ -97,7 +97,7 @@ Recorded record(HWND hwnd,App &app,bool intro,bool practice) {
         PracticeBuilder builder(app.assets_root,spec,{},spec.seed,true);
         verify(builder.status()==PracticeBuilder::Status::Ready);
         app.stage_scene.emplace(std::move(*builder.release()));
-        app.practice_session.emplace(spec,PracticeCheckpoint{},spec.seed);
+        app.practice.session.emplace(spec,spec.seed);
         auto config=practice_replay_config(spec,app.menu.music,true,app.menu.autofire);
         app.recorder.emplace(config,NativeReplayPractice{spec,app.stage_scene->language,practice_replay_start_digest(*app.stage_scene)});
         arm_stage_intro(app,true);
@@ -115,10 +115,10 @@ Recorded record(HWND hwnd,App &app,bool intro,bool practice) {
         verify(app.recorder.has_value()&&app.recorder->replay().events.size()==i+1);
     }
     verify(app.recorder->replay().events.front().input==0);
-    auto summary=practice?practice_replay_summary(*app.stage_scene,*app.practice_session):app.replay_session->stop(*app.stage_scene);
+    auto summary=practice?practice_replay_summary(*app.stage_scene,*app.practice.session):app.replay_session->stop(*app.stage_scene);
     verify(app.recorder->finalize(summary));
     result.run=app.recorder->replay();
-    app.stage_scene.reset();app.practice_session.reset();app.recorder.reset();app.replay_session.reset();
+    app.stage_scene.reset();app.practice.session.reset();app.recorder.reset();app.replay_session.reset();
     return result;
 }
 void playback(HWND hwnd,App &app,const Recorded &recorded,bool intro,unsigned version) {

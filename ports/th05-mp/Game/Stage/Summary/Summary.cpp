@@ -116,6 +116,18 @@ void CSummary::StepNormalSummary()
 	}
 }
 
+int CSummary::LifeBonus() const
+{
+	if (m_pStage->Cooperative()&&original::TargetingEnabled()) {
+		for (int i=0;i<m_pStage->PlayerCount();++i) {
+			const auto& stock=m_pStage->m_seats[i].stock;
+			if (!stock.ghost&&!stock.offline) return (stock.lives-1)*1000;
+		}
+		return 0;
+	}
+	return (m_pStage->m_nCurLife-1)*1000;
+}
+
 void CSummary::StepEndGameSummary()
 {
 	if (m_curFrame==0)
@@ -123,7 +135,7 @@ void CSummary::StepEndGameSummary()
 		int totalScore=1000;
 		totalScore+=m_pStage->GetDream()*10;
 		totalScore+=m_pStage->m_curNGraze*5;
-		totalScore+=(m_pStage->m_nCurLife-1)*1000;
+		totalScore+=LifeBonus();
 		totalScore*=m_pStage->m_curNPointItem;
 
 		bool bNoMiss=(m_pStage->m_nMiss==0);
@@ -296,9 +308,9 @@ void CSummary::DrawEndGameSummary()
 	m_pStage->m_pStageRes->DrawNumber(0x22*8+offX,0x0a*16+offY,m_pStage->m_curNGraze*5*10,8,
 						 false,true,1,1,1);
 	totalScore+=m_pStage->m_curNGraze*5;
-	m_pStage->m_pStageRes->DrawNumber(0x22*8+offX,0x0c*16+offY,(m_pStage->m_nCurLife-1)*1000*10,8,
+	m_pStage->m_pStageRes->DrawNumber(0x22*8+offX,0x0c*16+offY,LifeBonus()*10,8,
 						 false,true,1,1,1);
-	totalScore+=(m_pStage->m_nCurLife-1)*1000;
+	totalScore+=LifeBonus();
 	m_pStage->m_pStageRes->DrawNumber(0x28*8+offX,0x0e*16+offY,m_pStage->m_curNPointItem,5,
 						 false,true,1,1,1);
 	totalScore*=m_pStage->m_curNPointItem;

@@ -1,4 +1,5 @@
 #pragma once
+#include "contract/controls.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <deque>
@@ -7,7 +8,7 @@
 namespace soew {
 // ReC98 th02_main.asm loc_BEE0 waits one counted retrace at full speed.
 // Nominal PC-9801 24 kHz mode: 21,052,600 / (8 * 106 * 440) Hz.
-inline constexpr unsigned pc98_refresh_num=526315,pc98_refresh_den=9328;
+
 inline constexpr std::uint64_t pc98_ms_phase=1000ull*pc98_refresh_den;
 constexpr std::uint64_t pc98_elapsed_ms(unsigned retraces){
     return (retraces*pc98_ms_phase+pc98_refresh_num-1)/pc98_refresh_num;

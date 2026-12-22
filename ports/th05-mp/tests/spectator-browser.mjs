@@ -38,15 +38,16 @@ try{
  const config=await page.evaluate(({count,opts})=>command(count,'configure',{music:'none',language:'ja',sharedResources:[{path:'/data/gothic.ttf',url:'/font'}],options:opts}),{count,opts});assert.equal(config.ok,true,JSON.stringify(config));
  const started=await page.evaluate(count=>command(count,'launch',{launchSerial:1}),count);assert.equal(started.ok,true,JSON.stringify(started));
  await page.waitForFunction(count=>{const windows=[...document.querySelectorAll('iframe')].map(f=>f.contentWindow),viewer=windows[count];return viewer.__eaglerNetplayFrame>360&&viewer.__eaglerNetplayFrame>=windows[0].__eaglerNetplayFrame-16;},count,{timeout:30000});
- report.spectator=await page.evaluate(count=>{const windows=[...document.querySelectorAll('iframe')].map(f=>f.contentWindow),viewer=windows[count],f=Math.floor((viewer.__eaglerNetplayFrame-8)/120)*120;return {receiveSocketOpen:viewer.__th05PeerTransport.relay.readyState===1,receiveOnly:viewer.__th05PeerTransport.peers.size===0,frame:viewer.__eaglerNetplayFrame,hostFrame:windows[0].__eaglerNetplayFrame,checkedFrame:f,hostHash:windows[0].Module._th05_net_hash(f),viewerHash:viewer.__th05SpectatorHashes.get(f),stock:Array.from({length:count},(_,s)=>viewer.Module._th05_coop_value(s,0))};},count);assert.ok(report.spectator.receiveSocketOpen);assert.ok(report.spectator.receiveOnly);assert.ok(report.spectator.hostHash);assert.equal(report.spectator.viewerHash,report.spectator.hostHash,JSON.stringify(report.spectator));
+ report.spectator=await page.evaluate(count=>{const windows=[...document.querySelectorAll('iframe')].map(f=>f.contentWindow),viewer=windows[count],f=Math.floor((viewer.__eaglerNetplayFrame-8)/120)*120;return {receiveSocketOpen:viewer.__th05PeerTransport.relay.readyState===1,receiveOnly:viewer.__th05PeerTransport.peers.size===0,frame:viewer.__eaglerNetplayFrame,hostFrame:windows[0].__eaglerNetplayFrame,checkedFrame:f,hostHash:windows[0].Module._th05_net_hash(f),hostHash240:windows[0].Module._th05_net_hash(240),viewerHash:viewer.__th05SpectatorHashes.get(f),stock:Array.from({length:count},(_,s)=>viewer.Module._th05_coop_value(s,0))};},count);assert.ok(report.spectator.receiveSocketOpen);assert.ok(report.spectator.receiveOnly);assert.ok(report.spectator.hostHash);assert.equal(report.spectator.viewerHash,report.spectator.hostHash,JSON.stringify(report.spectator));
  const viewerReport=()=>page.evaluate(count=>events.findLast(e=>e.epoch===7+count&&e.spectatorPlayback)?.spectatorPlayback,count);
  const control=async(action,frame)=>{const state=await viewerReport();const result=await page.evaluate(({count,run,action,frame})=>command(count,'spectator-playback',{run,action,frame}),{count,run:state.run,action,frame});assert.equal(result.ok,true,JSON.stringify(result));};
  await control('pause');const paused=await viewerReport();await page.waitForTimeout(200);const still=await viewerReport();assert.equal(still.position,paused.position);assert.ok(still.received>paused.received);
  // Read-only input is checked while paused, where any mutation is visible.
  const checksum=()=>page.evaluate(count=>document.querySelectorAll('iframe')[count].contentWindow.Module._th05_coop_checksum(),count);
  const beforeInput=await checksum();await page.evaluate(count=>command(count,'keyboard',{code:'ArrowRight',down:true}),count);await page.waitForTimeout(100);await page.evaluate(count=>command(count,'keyboard',{code:'ArrowRight',down:false}),count);assert.equal(await checksum(),beforeInput);
+ assert.ok(report.spectator.hostHash240);
  await control('seek',240);await page.waitForFunction(count=>{const s=events.findLast(e=>e.epoch===7+count&&e.spectatorPlayback)?.spectatorPlayback;return s?.position===240&&!s.seeking;},count);
- assert.equal(await checksum(),report.spectator.hostHash,'Local seek reconstructs the confirmed native world');
+ assert.equal(await checksum(),report.spectator.hostHash240,'Local seek reconstructs the confirmed native world');
  await control('seek',0);await page.waitForFunction(count=>{const s=events.findLast(e=>e.epoch===7+count&&e.spectatorPlayback)?.spectatorPlayback;return s?.position===0&&!s.seeking;},count);
  await control('play');await page.waitForFunction(count=>events.findLast(e=>e.epoch===7+count&&e.spectatorPlayback)?.spectatorPlayback.position>=20,count);
  await control('live');await page.waitForFunction(count=>{const s=events.findLast(e=>e.epoch===7+count&&e.spectatorPlayback)?.spectatorPlayback;return s?.following&&!s.seeking&&s.received-s.position<16;},count,{timeout:30000});
@@ -78,11 +79,11 @@ try{
   const size=host._th05_spectator_size();
   const legacy=host.HEAPU8.slice(host._th05_spectator_state(),host._th05_spectator_state()+size);
   const header=new DataView(legacy.buffer);
-  if(header.getUint32(0,true)!==0x35535635)throw Error('Current combat rules were not recorded');
+  if(header.getUint32(0,true)!==0x3553563a)throw Error('Current combat rules were not recorded');
   const ptr=viewer._malloc(size);
   try{
-   for(const revision of [0x35535634,0x35535633,0x35535632,0x35535631]){
-    const legacySize=revision===0x35535634?size:size-4;
+   for(const revision of [0x35535639,0x35535638,0x35535637,0x35535636,0x35535635,0x35535634,0x35535633,0x35535632,0x35535631]){
+    const legacySize=revision>=0x35535634?size:size-4;
     header.setUint32(0,revision,true);
     viewer.HEAPU8.set(legacy.subarray(0,legacySize),ptr);
     if(!viewer._th05_spectator_load(ptr,legacySize))throw Error('Legacy stage checkpoint rejected');

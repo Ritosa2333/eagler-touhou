@@ -74,7 +74,7 @@ protected:
 	void DrawHPGaugeAndExtStrEnemy(int fullHP);
 	void GetDmgOffAndCrashChara();
 	int GetDmgOnAndCrashChara();
-	int GetDmgAndTestCrash(float dmgAreaHalfWidth,float dmgAreaHalfHeight,int soundIdx);
+	int GetDmgAndTestCrash(float dmgAreaHalfWidth,float dmgAreaHalfHeight,int soundIdx,bool apply=true);
 	void AddDefeatScoreAndPopupNumbers(int n1000);
 	void EndPhase(int nextPhaseEndHP,int explodeEffectIdx);
 	void DropItem();

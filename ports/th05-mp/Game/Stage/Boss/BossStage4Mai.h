@@ -17,6 +17,7 @@ protected:
 
 protected:
 	bool m_bDrawLargeBullet;
+	int m_phase5LaserRemainder=0;
 	float m_phase5LaserAngleSpeed;
 	float m_phase5LaserRotationDir;
 	CLargeBullet m_largeBullet;

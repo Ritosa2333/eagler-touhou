@@ -19,7 +19,7 @@ for(const [name,md5] of Object.entries(hashes)){
  if(!actual&&name.endsWith('.dat'))for(const candidate of await readdir(original)){if(!/\.dat$/i.test(candidate))continue;const bytes=await readFile(join(original,candidate));if(createHash('md5').update(bytes).digest('hex')===md5){actual=candidate;break;}}
  if(!actual)throw Error('Missing original TH05 resource: '+name);const bytes=await readFile(join(original,actual));if(createHash('md5').update(bytes).digest('hex')!==md5)throw Error('Original game resource digest mismatch: '+name);files.set(name,bytes);originals.set(name,join(original,actual));
 }
-for(const name of ['anex86.bmp','practice.bmp','replay.bmp','chs.dat','music.dat','music-font.bmp']){const bytes=await find(resources,name)??await find(original,name);if(bytes)files.set(name,bytes);}
+for(const name of ['practice.bmp','replay.bmp','chs.dat','music.dat']){const bytes=await find(resources,name)??await find(original,name);if(bytes)files.set(name,bytes);}
 const audio=resolve(args['pr-audio']??fileURLToPath(new URL('../artifacts/pr143-audio',import.meta.url)));
 try{await stat(join(audio,'source.json'));}catch{
  const imported=spawnSync(process.execPath,[fileURLToPath(new URL('./import-pr143-audio.mjs',import.meta.url)),'--output='+audio],{stdio:'inherit',windowsHide:true});if(imported.error)throw imported.error;if(imported.status)throw Error('PR #143 audio import failed');

@@ -1,4 +1,5 @@
 #pragma once
+#include "../../portable/Motion.hpp"
 #include "../../gameLib/Graphic/2DImageArray.h"
 #include "../../gameLib/CommonFunction/CommonFunctionGraphic.h"
 #include "../../gameLib/CommonFunction/CommonFunctionMusicSE.h"
@@ -14,8 +15,12 @@ class CStage;
 class CStageResource
 {
 public:
+    GLuint m_bombFramebuffer=0;
+    C2DImage* m_bombLayer=nullptr;
+    void BeginBombLayer();
+    void EndBombLayer(float opacity);
 	CStage *m_pStage;
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
  GLuint m_spriteAtlas=0;
  void RefreshSpriteAtlas();
 #endif
@@ -62,13 +67,13 @@ public:
 					float colorR,float colorG,float colorB);
 	void DrawStageObjectImage(C2DImage *pImage,float gameCoordX,float gameCoordY);
 	void DrawStageObjectImageColorScaled(C2DImage *pImage,float gameCoordX,float gameCoordY,
-										 float colorR,float colorG,float colorB);
+										 float colorR,float colorG,float colorB,float opacity=1.0f);
 	void DrawStageObjectImageWhiteMask(C2DImage *pImage,float gameCoordX,float gameCoordY);
 	void ClearPlayArea(float colorR,float colorG,float colorB);
 	void DrawCircle(float gameCoordX,float gameCoordY,float radius,
 					float colorR,float colorG,float colorB,bool bSolid,float alpha=1.0f);
 	void DrawLine(float gameCoordSrcX,float gameCoordSrcY,float gameCoordTarX,float gameCoordTarY,
-				  float colorR,float colorG,float colorB,float width);
+				  float colorR,float colorG,float colorB,float width,web::graphics::Offset tip={});
 	void DrawRectangle(float gameCoordX,float gameCoordY,float width,float height,
 					   float colorR,float colorG,float colorB,bool bSolid,float alpha=1.0f);
 	void DrawPoint(float gameCoordX,float gameCoordY,float colorR,float colorG,float colorB);

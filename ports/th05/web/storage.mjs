@@ -3,14 +3,14 @@ export const SAVE_ROOT='/savesth05';
 export function userPath(value){
  if(typeof value!=='string'||value.length>240||/[\\\x00-\x1f]/.test(value))throw Error('Invalid user path');
  const path=value.startsWith(SAVE_ROOT+'/')?value.slice(SAVE_ROOT.length+1):value;
- if(!/^(?:APS\.csv|score\.dat|game\.cfg|thprac-uth05\.ini|practice-progress\.dat|replay\/(?:[A-Za-z0-9_-]+\/)?[A-Za-z0-9_.-]+\.rpy)$/.test(path)||path.split('/').some(p=>!p||p==='.'||p==='..'))throw Error('Invalid user path');
+ if(!/^(?:APS\.csv|score\.dat|game\.cfg|thprac-uth05\.ini|practice-progress\.dat|replay\/(?:[^/]+\/)?[^/]+\.[rR][pP][yY])$/.test(path)||path.split('/').some(p=>!p||p==='.'||p==='..'))throw Error('Invalid user path');
  return path;
 }
 // Reject truncated streams, invalid dimensions and unbounded stage allocations
 // before native replay loading; the C++ reader checks the run's mod identity.
 export function validateUserFile(path,bytes){
  path=userPath(path);if(!(bytes instanceof Uint8Array)||!bytes.length||bytes.length>32*1024*1024)throw Error('Invalid user file bytes');
- if(path.endsWith('.rpy')){
+ if(/\.rpy$/i.test(path)){
   inspectReplay(bytes);
  }else if(path==='game.cfg'&&(bytes.length<52||bytes.length>4096))throw Error('Invalid TH05 configuration');
  else if(path==='score.dat'&&bytes.length!==1500)throw Error('Invalid TH05 score file');

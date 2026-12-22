@@ -2,7 +2,11 @@
 #include <cstdint>
 #include <vector>
 namespace th5w { class CStage; namespace original {
-enum CombatRevision : unsigned int { LegacyCombat, OriginalPlayerShots, OriginalBossGeometry, OriginalMotion, OriginalBombAndRage };
+enum CombatRevision : unsigned int { LegacyCombat, OriginalPlayerShots, OriginalBossGeometry, OriginalMotion, OriginalBombAndRage, OriginalContact, OriginalSequence, OriginalSplitAndDrops, OriginalTargeting };
+bool SequenceEnabled();
+bool TargetingEnabled();
+bool SplitAndDropsEnabled();
+bool ContactEnabled();
 bool BossGeometryEnabled();
 bool MotionEnabled();
 bool BombAndRageEnabled();
@@ -21,14 +25,14 @@ struct Verdict {
 };
 RunStats& Stats();Verdict Evaluate(const RunStats&);
 // One simulation tick may consume two native VSync intervals in Slow mode.
-void BeginTimingFrame();void BulletSlowdown(int bullets,int frame,int difficulty);int FrameDelay();
+void BeginTimingFrame();void BossSlowdown();void BulletSlowdown(int bullets,int frame,int difficulty);int FrameDelay();
 void BeginRun();void Frame(bool stageScrolling,int score);void PausedFrame();void RenderTiming(bool slow);void EndStage(int stage,int score,bool clear);
 void ItemSpawned();void ItemCollected(bool point,bool maxPoint);void EnemyGone(bool killed);void Miss();void Bomb();
 struct DemoState {
  bool active,extraPart2;int number,index,frames;uint32_t seed;unsigned char ring[256],ringIndex,itemDropIndex,bulletTemplateAngle;std::vector<unsigned char> data;
  DemoState():active(false),extraPart2(false),number(0),index(0),frames(5000),seed(318),ring{},ringIndex(0),itemDropIndex(0),bulletTemplateAngle(0){}
 };
-DemoState& Demo();bool DemoActive();bool StartDemo(bool extra=false);void StopDemo(bool resetSequence=false);bool DemoInput(unsigned short live,unsigned short& input);void DemoDialogueEnded();void ResetDemoSeed();int Random();
+DemoState& Demo();bool DemoActive();bool StartDemo(bool extra=false);void StopDemo(bool resetSequence=false);bool DemoInput(unsigned short live,unsigned short& input);void DemoDialogueEnded();void ResetStageRandom(uint32_t seed);int Random();
 #ifdef TH05_BROWSER_TESTS
 void AuditSpecialShot(int kind,int speed);
 #endif

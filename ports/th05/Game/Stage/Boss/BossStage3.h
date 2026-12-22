@@ -19,6 +19,7 @@ typedef struct strPUPPET{
 
 class CBossStage3 : public CBoss
 {
+friend class CStage;
 protected:
 	int m_shieldState;
 	int m_shieldImg;

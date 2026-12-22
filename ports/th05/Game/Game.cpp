@@ -213,45 +213,7 @@ bool CGame::Initialize(bool showWindow)
 			LoadModConfig();
 		}
 
-	//load anex86 font
-	if (GVar().m_bUseSystemFont==false&&th5w::CPC98Font::LoadAnex86BMP("anex86.bmp")==false)
-	{
-		MessageBox(m_gameWindow.m_hWnd,_T("anex86.bmp not found. Using system font instead."),NULL,MB_OK|MB_APPLMODAL|MB_ICONWARNING);
-		GVar().m_bUseSystemFont=true;
-	}
-
-	//create and select system font
-	if (GVar().m_bUseSystemFont)
-	{
-		HFONT hFont,hOldFont;
-		HDC hDC=wglGetCurrentDC();
-		glDisable(GL_TEXTURE_2D);
-		hFont = CreateFont(	-16,							// Height Of Font
-							0,								// Width Of Font
-							0,								// Angle Of Escapement
-							0,								// Orientation Angle
-							0,								// Font Weight
-							FALSE,							// Italic
-							FALSE,							// Underline
-							FALSE,							// Strikeout
-							CGame::GVar().m_fontCharset,	// Character Set Identifier
-							OUT_DEFAULT_PRECIS,				// Output Precision
-							CLIP_DEFAULT_PRECIS,			// Clipping Precision
-							DEFAULT_QUALITY,				// Output Quality
-							FF_DONTCARE|FIXED_PITCH,		// Family And Pitch
-							NULL);							// Font Name
-		if (hFont==NULL)
-		{
-			TCHAR msgText[1000];
-			wsprintf(msgText,
-					 _T("Could not find a font in your system that supports the charset required: %d."),
-					 CGame::GVar().m_fontCharset);
-			MessageBox(m_gameWindow.m_hWnd,msgText,NULL,MB_OK|MB_APPLMODAL|MB_ICONSTOP);
-			return false;
-		}
-		hOldFont=(HFONT)SelectObject(hDC,hFont);
-		CPC98Font::CreateTextureForCommonChar();
-	}
+	GVar().m_bUseSystemFont=true;
 
 	//disable screen saver
 	SystemParametersInfo(SPI_SETSCREENSAVEACTIVE,FALSE,NULL,0);
@@ -441,7 +403,6 @@ void CGame::OnGameEnd()
 	practice::Shutdown();
 	m_globalVar.SaveConfig();
 	CPC98Font::FinalizeCache();
-	CPC98Font::DestroyTextureForCommonChar();
 	//enable screen saver
 	SystemParametersInfo(SPI_SETSCREENSAVEACTIVE,TRUE,NULL,0);
 	m_gameWindow.Destroy();

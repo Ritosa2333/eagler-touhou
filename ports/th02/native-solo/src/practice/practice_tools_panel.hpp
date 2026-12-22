@@ -1,5 +1,4 @@
 #pragma once
-#include "menu.hpp"
 #include "practice_advanced.hpp"
 #include "practice_assist.hpp"
 
@@ -10,13 +9,13 @@ struct PracticeToolsPanel {
     struct Row {Kind kind;int index;PracticeBounds bounds;};
 
     static constexpr std::array choices={Language::Japanese,Language::English,Language::ChineseSimplified,Language::ChineseTraditional};
-    static constexpr std::array settings={Menu::Option::Hitboxes,Menu::Option::Autofire};
+    static constexpr int setting_count=2;
     static constexpr LocalizedText title{L"練習ツール",L"Practice Tools",L"练习工具",L"練習工具"};
     static constexpr int pitch=18,rows_y=48,left_count=16;
     static constexpr PracticeBounds base{8,8,632,392};
     static constexpr PracticeSlider speed_track{348,497},trials_track{462,559};
     static constexpr int speed_row=left_count,retry_row=left_count-1,first_language=speed_row+3;
-    static constexpr int first_setting=first_language+int(choices.size()),reaction_row=first_setting+int(settings.size()),count=reaction_row+4;
+    static constexpr int first_setting=first_language+int(choices.size()),reaction_row=first_setting+setting_count,count=reaction_row+4;
 
     PracticeWindow window;
     Mode mode=Mode::Setup;
@@ -52,12 +51,6 @@ struct PracticeToolsPanel {
         const int y=246+(i-reaction_row)*pitch;
         constexpr std::array kinds={Kind::ReactionMode,Kind::ReactionProgress,Kind::Trials,Kind::ReactionStart};
         return {kinds[i-reaction_row],0,{340,y,611,y+pitch}};
-    }
-    bool apply_menu_row(Menu &menu,Row item,int delta=1)const{
-        if(item.kind==Kind::Language)menu.set_option(Menu::Option::Language,static_cast<int>(choices[item.index]));
-        else if(item.kind==Kind::Setting)menu.adjust_option(settings[item.index],delta);
-        else return false;
-        return true;
     }
     bool available_row(int i)const{
         return (i!=retry_row||mode==Mode::Practice)&&(!reaction.active()||i<reaction_row);

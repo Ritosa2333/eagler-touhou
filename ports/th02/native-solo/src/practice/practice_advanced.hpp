@@ -1,7 +1,7 @@
 #pragma once
-#include "core_contract.hpp"
-#include "frame_pacing.hpp"
-#include "locale.hpp"
+#include "../contract/controls.hpp"
+#include "../contract/language.hpp"
+#include <algorithm>
 #include <array>
 
 namespace soew {

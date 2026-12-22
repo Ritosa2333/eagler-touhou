@@ -132,7 +132,7 @@ try {
     await pixels(()=>Math.abs(parseFloat(document.querySelector('canvas').style.getPropertyValue('--aspect'))-4/3)<0.001);
     await touchCanvas(page,frame,185,112,0,180);
     await touchCanvas(page,frame,185,210);
-    await frame.waitForFunction(()=>/Z \/ Enter: confirm +X \/ Esc: back/i.test(document.title),{timeout:5000});
+    await frame.waitForFunction(()=>/Z \/ Enter[:：](?:決定|确认|確認| confirm)\s+X \/ Esc[:：](?:戻る|返回| back)/i.test(document.title),{timeout:5000});
     await wait(700);
     await touchCanvas(page,frame,185,210);
     const stageRow=index=>frame.waitForFunction(index=>{

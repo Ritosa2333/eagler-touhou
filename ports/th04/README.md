@@ -15,6 +15,8 @@ Neither the repository nor the Windows package includes the original game data. 
 - `東方幻想.郷`
 - `幻想郷ED.DAT`
 
+For a local web build, pass `--assets=/path/to/GENSO` to `node scripts/build-eagler.mjs` or put both files in the ignored `resources/` directory. With neither input the build produces only the runtime.
+
 You can also include `MIKO.CFG` and `GENSOU.SCR` to import the original settings and high scores.
 
 ### Windows

@@ -29,6 +29,7 @@ void CKnifeBullet::AddBullet(float origX,float origY,float angle,float speed, in
 #ifdef TH05_BROWSER_TESTS
 	original::AuditSpecialShot(1,int(speed1));
 #endif
+			web::graphics::Forget(&m_bullet[i]);
 			m_bullet[i].flag=1;
 			m_bullet[i].curX=origX;
 			m_bullet[i].curY=origY;
@@ -126,7 +127,7 @@ void CKnifeBullet::Step()
 			}
 			continue;
 		}
-		if (m_pStage->m_pChara->TestCrash(m_bullet[i].curX,m_bullet[i].curY,7.0f*16.0f,7.0f*16.0f))
+		if (m_pStage->m_pChara->TestCrash(m_bullet[i].curX,m_bullet[i].curY,7.0f*16.0f,7.0f*16.0f,&m_bullet[i]))
 		{
 			m_pStage->m_pChara->m_bMiss=true;
 			m_bullet[i].flag=2;
@@ -139,6 +140,7 @@ void CKnifeBullet::Draw()
 	for (int i=0;i<KNIFE_BULLET_N_RECORD;i++)
 		if (m_bullet[i].flag!=0)
 		{
+			web::graphics::Motion motion(&m_bullet[i],m_bullet[i].curX,m_bullet[i].curY);
 			C2DImage *pImg=m_pStage->m_pStageRes->m_patternArray.GetImagePtr(m_bullet[i].img);
 			m_pStage->m_pStageRes->DrawStageObjectImage(pImg,m_bullet[i].curX,m_bullet[i].curY);
 		}

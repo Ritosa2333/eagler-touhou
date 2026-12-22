@@ -46,9 +46,9 @@ void CBossStage4::Initialize()
 	m_curvingBullet.Initialize();
 }
 
-int CBossStage4::GetDmgAndTestCrash2(float dmgAreaHalfWidth,float dmgAreaHalfHeight,int soundIdx)
+int CBossStage4::GetDmgAndTestCrash2(float dmgAreaHalfWidth,float dmgAreaHalfHeight,int soundIdx,bool apply)
 {
-	int dmg=m_pStage->GetDamageFromChara(m_2curX,m_2curY,dmgAreaHalfWidth,dmgAreaHalfHeight,true);
+	int dmg=m_pStage->GetDamageFromChara(m_2curX,m_2curY,dmgAreaHalfWidth,dmgAreaHalfHeight,CStage::DamageTarget::SecondBoss,apply);
 	if (dmg!=0)
 		m_pStage->m_bPlaySound[soundIdx]=true;
 
@@ -60,7 +60,7 @@ int CBossStage4::GetDmgAndTestCrash2(float dmgAreaHalfWidth,float dmgAreaHalfHei
 
 void CBossStage4::GetDmgOffAndCrashChara2()
 {
-	GetDmgAndTestCrash2(m_bossDmgAreaHalfWidth,m_bossDmgAreaHalfHeight,10);
+	GetDmgAndTestCrash2(m_bossDmgAreaHalfWidth,m_bossDmgAreaHalfHeight,10,false);
 }
 
 int CBossStage4::GetDmgOnAndCrashChara2()
@@ -170,13 +170,14 @@ void CBossStage4::DeathSequenceVerStage4()
 	}
 	if (m_curPhase==0xfe)
 	{
-		if (m_curPhaseFrame%16==0)
+		const bool native=original::SequenceEnabled();
+		if (native) original::BossSlowdown();
+		const int interval=native?8:16;
+		if (m_curPhaseFrame%interval==0)
 		{
-			if (m_whichDie==0)
-				m_curImage++;
-			else
-				m_2curImage++;
-			if (m_curPhaseFrame>=128)
+			int& image=m_whichDie==0?m_curImage:m_2curImage;
+			++image;
+			if (m_curPhaseFrame>=8*interval)
 			{
 				m_curPhase++;
 				m_curPhaseFrame=0;
@@ -217,6 +218,11 @@ void CBossStage4::DeathSequenceVerStage4()
 			p->SetStage(m_pStage);
 			pPart2=p;
 			m_pStage->m_pTextOverlay->SetMode(TEXT_OVERLAY_DRAW_STAGE_NAME_BGM_NAME,NULL,m_pStage->m_pStageRes->m_stage4BossPart2BGMNames[1]);
+		}
+		// The solo phase starts a new HP pool for either survivor.
+		if (original::ContactEnabled()) {
+			m_pStage->m_bossDamageFraction[int(CStage::DamageTarget::Boss)]=0;
+			m_pStage->m_bossDamageFraction[int(CStage::DamageTarget::SecondBoss)]=0;
 		}
 		pPart2->Initialize();
 		pPart2->Step();
@@ -369,7 +375,7 @@ int CBossStage4::MaiShootType1()
 	{
 		float color[]={m_pStage->m_pStageRes->m_palette[8*3]/255.0f,m_pStage->m_pStageRes->m_palette[8*3+1]/255.0f,
 					   m_pStage->m_pStageRes->m_palette[8*3+2]/255.0f};
-		float angle=m_pStage->AimAngle(m_curX,m_curY);
+		float angle=m_pStage->AimAngle(m_curX,m_curY,original::ContactEnabled());
 		m_pStage->m_pLaser->AddLaserFixed(0,m_curX,m_curY,color,8,angle);
 	}
 	if (m_curPhaseFrame==80)
@@ -378,14 +384,14 @@ int CBossStage4::MaiShootType1()
 		// MAIN.EXE sub_1A775: every 4 frames inside [80,144), every 8 frames outside.
 		if (!((m_curPhaseFrame<80||m_curPhaseFrame>=144)&&m_curPhaseFrame%8!=0))
 		{
-			int deltaAngle=(int)(m_pStage->m_pLaser->LaserAngle(0)-m_pStage->AimAngle(m_curX,m_curY));
+			int deltaAngle=(int)(m_pStage->m_pLaser->LaserAngle(0)-m_pStage->AimAngle(m_curX,m_curY,original::ContactEnabled()));
 			while(deltaAngle<0)
 				deltaAngle+=256;
 			while(deltaAngle>=256)
 				deltaAngle-=256;
 			if (deltaAngle!=0)
 			{
-				if (deltaAngle>=128)
+				if (deltaAngle>128 || (deltaAngle==128&&!original::TargetingEnabled()))
 					m_pStage->m_pLaser->LaserAngle(0)+=1;
 				else
 					m_pStage->m_pLaser->LaserAngle(0)-=1;
@@ -832,7 +838,7 @@ void CBossStage4::Step()
 	m_pStage->m_bHomingEnemyExist=true;
 	m_pStage->m_homingEnemyX=m_curX;
 	m_pStage->m_homingEnemyY=m_curY;
-	if (m_2curY>m_curY)
+	if (m_2curY>m_curY || (m_2curY==m_curY&&original::TargetingEnabled()))
 	{
 		m_pStage->m_homingEnemyX=m_2curX;
 		m_pStage->m_homingEnemyY=m_2curY;
@@ -871,18 +877,19 @@ void CBossStage4::DrawBossImage(int imgIdx,float x,float y,bool bHit)
 
 void CBossStage4::DrawBoss()
 {
-	if (m_curPhase==0xfe)
+    const auto second=web::graphics::Track(&m_2curX,m_2curX,m_2curY);
+    if (m_curPhase==0xfe)
 	{
 		if (m_whichDie==0)
 		{
 			C2DImage *pImg=m_pStage->m_pStageRes->m_patternArray.GetImagePtr(m_curImage);
 			m_pStage->m_pStageRes->DrawStageObjectImage(pImg,m_curX,m_curY);
-			DrawBossImage(m_2curImage+16,m_2curX,m_2curY,m_b2HitThisFrame);
+			{ web::graphics::Motion partner(second); DrawBossImage(m_2curImage+16,m_2curX,m_2curY,m_b2HitThisFrame); }
 		}
 		else
 		{
 			C2DImage *pImg=m_pStage->m_pStageRes->m_patternArray.GetImagePtr(m_2curImage);
-			m_pStage->m_pStageRes->DrawStageObjectImage(pImg,m_2curX,m_2curY);
+			{ web::graphics::Motion partner(second); m_pStage->m_pStageRes->DrawStageObjectImage(pImg,m_2curX,m_2curY); }
 			DrawBossImage(m_curImage,m_curX,m_curY,m_bHitThisFrame);
 		}
 	}
@@ -891,7 +898,7 @@ void CBossStage4::DrawBoss()
 		if(m_curPhase<=0xfd||m_whichDie==1)
 			DrawBossImage(m_curImage,m_curX,m_curY,m_bHitThisFrame);
 		if(m_curPhase<=0xfd||m_whichDie==0)
-			DrawBossImage(m_2curImage+16,m_2curX,m_2curY,m_b2HitThisFrame);
+			{ web::graphics::Motion partner(second); DrawBossImage(m_2curImage+16,m_2curX,m_2curY,m_b2HitThisFrame); }
 	}
 }
 

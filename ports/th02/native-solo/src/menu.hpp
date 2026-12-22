@@ -247,7 +247,7 @@ void draw_menu_text(std::vector<std::uint32_t> &pixels,const th03::assets::BfntS
         }
     }
 }
-inline constexpr std::array<std::string_view,4> rank_names={"  EASY "," NORMAL","  HARD ","LUNATIC"};
+
 namespace soew::text {
 inline constexpr LocalizedText options_controls{L"上下：移動　左右：変更　Tab：列切替　Z：実行　Esc：戻る",L"Up/Down: move  Left/Right: change  Tab: column  Z: act  Esc: back",L"上下：选择  左右：修改  Tab：换列  Z：确认  Esc：返回",L"上下：選擇  左右：修改  Tab：換欄  Z：確認  Esc：返回"},
     options_music_hint{L"音源を変えると現在の曲を新しい音源で再生します",L"Changing the source restarts the current track",L"切换音源后会从头播放当前曲目",L"切換音源後會從頭播放目前曲目"},
@@ -307,7 +307,7 @@ inline void draw_menu(std::vector<std::uint32_t> &pixels, const th03::assets::Bf
         draw_label(pixels,font,labels[i],x+4,y+4,0);
     }
     draw_label(pixels,font,"RANK",212,372,0);
-    draw_label(pixels,font,rank_names[menu.rank],308,372,0);
+    draw_label(pixels,font,soew::rank_names[menu.rank],308,372,0);
     draw_title_credit(pixels,font);
     for(int i=0;i<static_cast<int>(labels.size());++i) {
         const int x=320-static_cast<int>(labels[i].size())*8,y=Menu::title_top+i*Menu::title_pitch;
@@ -315,7 +315,7 @@ inline void draw_menu(std::vector<std::uint32_t> &pixels, const th03::assets::Bf
         draw_label(pixels,font,labels[i],x,y,color);
     }
     draw_label(pixels,font,"RANK",208,368,0x00ff00);
-    draw_label(pixels,font,rank_names[menu.rank],304,368,0x00ff00);
+    draw_label(pixels,font,soew::rank_names[menu.rank],304,368,0x00ff00);
 }
 inline unsigned test_menu() {
     unsigned checks=0;

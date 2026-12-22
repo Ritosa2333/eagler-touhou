@@ -89,8 +89,7 @@ int CSelectCharaScreen::Step()
    m_lastKeyState=state;return 0;
   }
   ++m_stageSelectAge;
-  // The browser two-finger gesture sends Esc, like the original menu.
-  if(m_setupAction==2||(m_stageSelectAge>=10&&CCommonFunctionInput::ESCPressed(state,m_lastKeyState))){m_stageSelectClosing=true;m_stageSelectAge=8;m_setupAction=0;}
+  if(m_setupAction==2){m_stageSelectClosing=true;m_stageSelectAge=8;m_setupAction=0;}
   else if(m_setupAction==1&&practice::StartSetup()){
    m_bThpracSetup=m_bStageSelect=false;
    m_bQuit=true;m_quitCode=SELECTCHARASCREEN_END_SELECTED_CHARA;
@@ -138,7 +137,7 @@ void CSelectCharaScreen::Draw()
 		}
 	}
 
-	if(m_bThpracSetup)m_setupAction=practice::DrawSetup(m_stageSelectAge);
+	if(m_bThpracSetup){if(!m_stageSelectClosing)m_setupAction=practice::DrawSetup(m_stageSelectAge);}
  else if (m_bStageSelect) DrawStageSelect();
 	CCommonFunctionGraphic::ScreenFade((float)m_curScrFade);
 }

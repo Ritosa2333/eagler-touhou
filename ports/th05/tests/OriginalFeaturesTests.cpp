@@ -115,7 +115,11 @@ struct PracticeTests {
  static void DemoData(CGame& game){using namespace original;auto& g=game.m_globalVar;StopDemo(true);bool extras[4];memcpy(extras,g.m_bExtraPlayable,4);memset(g.m_bExtraPlayable,0,4);Check(!StartDemo(true)&&!DemoActive(),"hidden Extra requires all four original unlock flags");
   for(int number=1;number<=4;number++){Check(StartDemo()&&Demo().number==number,"original normal Demo sequence rotates through four characters");uint32_t seed=318;Demo().seed=318;for(int i=0;i<16;i++){seed=seed*0x015a4e35u+1;Check(IRandom()==int((seed>>16)&32767),"Demo uses original IRand LCG");}const auto bytes=Demo().data;unsigned short input=0;for(int i=0;i<4996;i++){Check(DemoInput(15|64|128,input),"movement, slow and skip do not cancel Demo");Check(input==(bytes[i]|(bytes[5000+i]?64:0)),"original input and shift planes decode byte-for-byte");}Check(!DemoInput(0,input),"normal Demo ends before original 5000-byte buffer limit");Check(!g.m_bCanSaveReplay,"Demo cannot save replay");const auto oldClear=g.m_bClear[g.m_playChara][g.m_playDifficulty];g.OnClear();Check(g.m_bClear[g.m_playChara][g.m_playDifficulty]==oldClear,"Demo cannot set clear flags");StopDemo();}
   memset(g.m_bExtraPlayable,1,4);Check(StartDemo(true)&&Demo().number==5&&Demo().data.size()==40000,"hidden Extra loads its original first part");const auto seed=Demo().seed;DemoDialogueEnded();Check(Demo().extraPart2&&Demo().index==0&&Demo().data.size()==40000&&Demo().seed==seed,"Extra pre-boss dialogue swaps REC without reseeding");unsigned short input;Check(!DemoInput(32,input)&&!DemoInput(4096,input),"native shot and cancel terminate Demo");StopDemo(true);memcpy(g.m_bExtraPlayable,extras,4);
-  srand(123);int expected=rand();srand(123);Check(Random()==expected,"ordinary games preserve their existing CRT RNG");
+  const auto revision=g.m_replay.m_combatRevision;
+  g.m_bReplayMode=true;g.m_replay.m_combatRevision=OriginalContact;
+  srand(123);int expected=rand();srand(123);Check(Random()==expected,"older replays keep the CRT RNG");
+  g.m_bReplayMode=false;g.m_replay.m_combatRevision=revision;ResetStageRandom(318);
+  Check(Random()==55368&&Demo().itemDropIndex==8,"live stages use the native ring and independent drop index");
  }
  static int YellowOverlayPixels(){
   std::vector<unsigned char> pixels(640*480*3);glReadPixels(0,0,640,480,GL_RGB,GL_UNSIGNED_BYTE,pixels.data());int count=0;
@@ -174,7 +178,7 @@ struct PracticeTests {
   delete stage;StopDemo(true);
  }
  static void NativeMechanics(CGame& game){using namespace original;StopDemo(true);Check(StartDemo(),"native mechanic fixture starts Demo");
-  ResetDemoSeed();Check(Demo().seed==0x5b18a0d7u&&Demo().itemDropIndex==8,"seed 318 reverse fill has native post-fill state");
+  ResetStageRandom(318);Check(Demo().seed==0x5b18a0d7u&&Demo().itemDropIndex==8,"seed 318 reverse fill has native post-fill state");
   const unsigned char head[]={72,216,182,230,77,2,109,212};Check(!memcmp(Demo().ring,head,sizeof(head)),"native reverse ring fill matches reference bytes");
   Check(Random()==55368&&Demo().ringIndex==1,"native word RNG reads before increment");Demo().ringIndex=254;
   Check(Random()==11638&&Random()==65325&&Demo().ringIndex==0&&Random()==55368,"native RNG wraps with cursor byte as the last word high byte");
@@ -185,7 +189,7 @@ struct PracticeTests {
   CStage* stage=new CStage;stage->Initialize();auto* player=stage->m_pChara;auto* bullets=stage->m_pCharaBullet;
   bullets->ShootOriginal(2,0,18,3072,4000);int count=0;for(int i=0;i<64;i++)count+=bullets->m_bullets[i].flag!=0;
   Check(count==1&&!bullets->m_bullets[0].flag&&bullets->m_bullets[1].damage==10&&bullets->m_bullets[1].velY==-192,"native basic shot skips slot zero and uses exact damage and velocity");
-  bullets->Initialize();ResetDemoSeed();bullets->ShootOriginal(2,1,18,3072,4000);
+  bullets->Initialize();ResetStageRandom(318);bullets->ShootOriginal(2,1,18,3072,4000);
   Check(Demo().ringIndex==1&&bullets->m_bullets[1].moveAngle==188&&bullets->m_bullets[1].velX==-19&&bullets->m_bullets[1].velY==-192,"native random basic shot uses one ring draw and masterlib vector");
   auto* enemyBullets=stage->m_pEnemyBullet;auto& b=enemyBullets->m_bullets[0];
   b.specialMoveType=EBMT03_SPEED_UP;b.curAngle=0;b.curSpeed=128;b.specialMoveVar=129;
@@ -204,14 +208,14 @@ struct PracticeTests {
    Check(stage->GetDream()==(phase?124:120),"native dream drains every other frame in phase zero, every fourth in later boss phases");
   }
   delete stage;StopDemo(true);Check(StartDemo()&&StartDemo()&&StartDemo(),"Mima bomb fixture selects original third Demo");stage=new CStage;stage->Initialize();player=stage->m_pChara;
-  ResetDemoSeed();stage->SetDream(128);player->m_bombTimer=0;for(int i=0;i<16;i++)player->StepBomb();
+  ResetStageRandom(318);stage->SetDream(128);player->m_bombTimer=0;for(int i=0;i<16;i++)player->StepBomb();
   Check(Demo().ringIndex==4&&player->m_bombTimer==16&&stage->GetDream()==120,"Mima native bomb frames zero through twelve consume four ring draws");
   delete stage;StopDemo(true);
  }
  static void NativeEnemies(CGame& game){using namespace original;StopDemo(true);Check(StartDemo(),"enemy fixture starts native Demo");
   CStage* stage=new CStage;stage->Initialize();auto* enemies=stage->m_pEnemy;auto* player=stage->m_pChara;
   unsigned char table[]={1,0,1,0,0x70,0x3e,0x70,0x3e,0xfe,0,0,0,0};
-  stage->m_curFrame=1;ResetDemoSeed();enemies->m_pEnemyTableReadPtr=table;enemies->m_noAddEnemy=true;
+  stage->m_curFrame=1;ResetStageRandom(318);enemies->m_pEnemyTableReadPtr=table;enemies->m_noAddEnemy=true;
   enemies->StepEnemyTable();Check(Demo().ringIndex==0&&enemies->m_pEnemyTableReadPtr==table+11,"midboss skips random enemy coordinates while advancing STD");
   enemies->m_noAddEnemy=false;for(int i=0;i<ENEMY_N_RECORD;i++)enemies->m_enemy[i].flag=1;
   enemies->m_pEnemyTableReadPtr=table;enemies->StepEnemyTable();Check(Demo().ringIndex==0,"full enemy pool does not consume spawn RNG");
@@ -230,6 +234,7 @@ struct PracticeTests {
  static void NativeBeam(CGame& game){using namespace original;StopDemo(true);Check(StartDemo()&&StartDemo()&&Demo().number==2,"beam fixture selects Marisa Demo");
   CStage* stage=new CStage;stage->Initialize();auto* player=stage->m_pChara;
   stage->m_curFrame=1;player->m_bombTimer=16;player->m_curX=2000;player->m_curY=3000;
+  Check(player->GetBombDamage(2000,99,128,100,false)==0&&player->GetBombDamage(2000,100,128,100,false)==22,"native Marisa beam excludes targets whose top is above the stage");
   Check(player->GetBombDamage(2000,3100,128,100,false)==22,"native Marisa beam includes target top edge above its center");
   Check(player->GetBombDamage(2000,3101,128,100,false)==0,"native Marisa beam excludes target one subpixel below player");
   Check(player->GetBombDamage(2128,3100,128,100,true)==22&&player->GetBombDamage(2129,3100,128,100,true)==0,"native Marisa beam includes horizontal hitbox edge");
@@ -239,10 +244,10 @@ struct PracticeTests {
  static void NativeBossMechanics(CGame& game){using namespace original;StopDemo(true);Check(StartDemo(),"boss fixture starts native Demo");
   CStage* stage=new CStage;stage->Initialize();CBossStageEx boss;boss.m_pStage=stage;boss.Initialize();
   boss.m_curX=250*16;boss.m_curY=64*16;boss.m_imgGoLeft=186;boss.m_imgGoRight=184;boss.m_imgStay=180;
-  ResetDemoSeed();boss.RandomWalk(0);Check(Demo().ringIndex==1&&boss.m_curX==4000+math::X(112,64)&&boss.m_curY==1024+math::Y(112,64),"native right-side flystep keeps masked angles and integer vectors");
+  ResetStageRandom(318);boss.RandomWalk(0);Check(Demo().ringIndex==1&&boss.m_curX==4000+math::X(112,64)&&boss.m_curY==1024+math::Y(112,64),"native right-side flystep keeps masked angles and integer vectors");
   boss.m_curX=boss.m_curY=100;boss.MoveTo(85,85);Check(boss.m_curX==97&&boss.m_curY==93,"native return movement uses signed truncation and different X/Y divisors");
-  boss.m_curX=3000;boss.m_curY=1200;int positions[5][2];ResetDemoSeed();for(int i=0;i<5;i++){positions[i][0]=3000-1024+(Random()&2047);positions[i][1]=1200-1024+(Random()&2047);}
-  ResetDemoSeed();boss.DropItem();for(int i=0;i<5;i++)Check(stage->m_pItem->m_item[i].curX==positions[i][0]&&stage->m_pItem->m_item[i].curY==positions[i][1],"native boss drop draws X before Y independently of argument evaluation order");
+  boss.m_curX=3000;boss.m_curY=1200;int positions[5][2];ResetStageRandom(318);for(int i=0;i<5;i++){positions[i][0]=3000-1024+(Random()&2047);positions[i][1]=1200-1024+(Random()&2047);}
+  ResetStageRandom(318);boss.DropItem();for(int i=0;i<5;i++)Check(stage->m_pItem->m_item[i].curX==positions[i][0]&&stage->m_pItem->m_item[i].curY==positions[i][1],"native boss drop draws X before Y independently of argument evaluation order");
   boss.m_curPhaseFrame=64;boss.m_demoPatternState=200;Demo().bulletTemplateAngle=17;Demo().ringIndex=0;
   boss.Phase6ShootType2();Check(boss.m_demoPatternState==57&&Demo().bulletTemplateAngle==20&&Demo().ringIndex==0,"native ring direction shares a byte with aimed attacks, with no random initial angle");
   boss.m_bFireWave[0]=false;boss.m_bFireWave[1]=true;boss.m_fireWaveY[1]=588;stage->m_pChara->m_bMiss=false;boss.StepFireWave();Check(!boss.m_bFireWave[1],"native firewave ends at screen row 608");
@@ -395,7 +400,7 @@ struct PracticeTests {
   for(int size: {52,92,100}){f=fopen("game.cfg","wb");fwrite(saved,1,size,f);fclose(f);g.m_turboMode=false;g.LoadConfig();Check(g.m_turboMode,"legacy or truncated config defaults to Turbo");}
   f=fopen("game.cfg","wb");fwrite(saved,1,101,f);fclose(f);g.LoadConfig();g.LoadPracticeProgress();unsigned char unlocked[16];memcpy(unlocked,g.m_practiceUnlocked,16);g.SaveConfig();
   unsigned char roundtrip[101];f=fopen("game.cfg","rb");Check(fread(roundtrip,1,101,f)==101,"speed setting retains full config");fclose(f);Check(!memcmp(saved,roundtrip,92)&&!memcmp(unlocked,g.m_practiceUnlocked,16),"speed config preserves clear flags, names and practice progress");
-  {CTitleScreen title;title.Initialize(false,0,false);title.m_bMenuOn=true;title.m_curMenu=1;title.m_optionMenuCursorPosition=5;title.m_curScrFade=title.m_bgFade=100;
+  {CTitleScreen title;title.Initialize(false,0,false);title.m_bMenuOn=true;title.m_curMenu=1;title.m_optionMenuCursorPosition=4;title.m_curScrFade=title.m_bgFade=100;
    for(unsigned short key: {32,4,8}){bool previous=g.m_turboMode;title.ParseMenuKey(0);title.ParseMenuKey(key);Check(g.m_turboMode!=previous,"Z, Left and Right toggle the native speed option");title.ParseMenuKey(key);Check(g.m_turboMode!=previous,"held input does not flicker speed mode");bool mode=g.m_turboMode;g.LoadConfig();Check(g.m_turboMode==mode,"menu toggle saves selected mode");}
    g.m_turboMode=true;title.Draw();glFinish();Screenshot("original-option-turbo.bmp");g.m_turboMode=false;title.Draw();glFinish();Screenshot("original-option-slow.bmp");
   }
@@ -404,9 +409,15 @@ struct PracticeTests {
   for(int difficulty=0;difficulty<5;difficulty++)for(int parity=0;parity<2;parity++)for(int delta=-1;delta<=1;delta++){
    BeginTimingFrame();BulletSlowdown(42+difficulty*8+delta,parity,difficulty);Check(FrameDelay()==(delta>=0&&!parity?2:1),"native difficulty threshold and even-frame Slow timing");
   }
+  BeginTimingFrame();Frame(true,0);BossSlowdown();RenderTiming(false);
+  Check(FrameDelay()==2&&Stats().slowFrames==0,"boss animation waits twice without penalizing the verdict");
   BeginTimingFrame();BulletSlowdown(400,0,1);Frame(true,0);RenderTiming(false);Check(Stats().slowFrames==1,"intentional Slow delay contributes to original slowdown rate");RenderTiming(true);Check(Stats().slowFrames==1,"one frame contributes at most once to slowdown statistics");
   BeginTimingFrame();Check(FrameDelay()==1,"fresh frame clears Slow delay");Frame(true,0);RenderTiming(true);Check(Stats().slowFrames==2,"CPU slowdown is counted independently");
   BeginTimingFrame();BulletSlowdown(400,0,1);Frame(true,0);RenderTiming(true);Check(Stats().slowFrames==3,"CPU and intentional slowdown are not double counted");
+  BeginTimingFrame();Frame(true,0);BulletSlowdown(400,0,1);BossSlowdown();RenderTiming(false);
+  Check(Stats().slowFrames==4,"boss animation preserves bullet slowdown on the same frame");
+  BeginTimingFrame();Frame(true,0);BossSlowdown();RenderTiming(true);
+  Check(Stats().slowFrames==5,"an overrun during boss animation still counts");
   {CStage* stage=new CStage;stage->Initialize();stage->m_curFrame=2;auto* bullets=stage->m_pEnemyBullet;
    memset(bullets->m_bullets,0,sizeof(bullets->m_bullets));for(int i=0;i<50;i++){auto& b=bullets->m_bullets[i];b.flag=1;b.bornStageAndGrazeFlag=19;b.curX=-1000;b.curY=-1000;}
    BeginTimingFrame();bullets->Step();Check(FrameDelay()==2&&bullets->m_bullets[0].flag==2,"native count includes spawn clouds removed during this same update");

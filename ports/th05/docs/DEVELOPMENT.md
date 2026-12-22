@@ -43,7 +43,7 @@ python scripts/prepare-music-room-audio.py --archive=/path/to/music.dat --dll=/p
 
 ## 手机输入
 
-启动器的 `direct-touch` 坐标按 iframe 比例转换为 640×480 游戏坐标，并扣除横竖屏的黑边。`touch-controls` 驱动移动、低速、射击和原生练习面板；在触控布局设置中开启 thprac 按键后，点击“作弊和高级设置”进入与桌面共用的 C++ 工具。
+浏览器将 uth05win 的第 40 至 439 行显示在 640×400 画布中。录像选择页保留全部 480 行。启动器的 `direct-touch` 和本地指针按画布边界换算，练习面板使用 640×480 逻辑坐标，游戏拖动按 640×400 计算。`touch-controls` 驱动移动、低速、射击和原生练习面板；在触控布局设置中开启 thprac 按键后，点击“作弊和高级设置”进入与桌面共用的 C++ 工具。
 
 `PracticeMobilePanels.hpp` 提供作弊、高级设置和信息折叠面板，`PracticePointer.hpp` 在按下时确定 UI／游戏归属。信息区内开始的拖动可继续交给自机，原生按钮点击不会移动自机。对话支持单击确认、长按跳过；触控回放记录实际位移。
 

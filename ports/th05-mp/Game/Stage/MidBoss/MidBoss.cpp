@@ -11,7 +11,7 @@ CMidBoss::CMidBoss(void)
 	m_curPhase=0;
 	m_curPhaseFrame=0;
 	m_lastDrawnHP=0;
-	m_explodeAngle=original::DemoActive()?0.0f:(float)(original::Random()%256);	//PC98 does does not initialize this var, but it doens't matter much
+	m_explodeAngle=original::SequenceEnabled()?0.0f:(float)(original::Random()%256);	//PC98 does does not initialize this var, but it doens't matter much
 }
 
 CMidBoss::~CMidBoss(void)
@@ -22,9 +22,9 @@ void CMidBoss::Initialize()
 {
 }
 
-int CMidBoss::GetDamageAndPlaySoundWhenHit(float dmgAreaHalfWidth,float dmgAreaHalfHeight,int soundIdx)
+int CMidBoss::GetDamageAndPlaySoundWhenHit(float dmgAreaHalfWidth,float dmgAreaHalfHeight,int soundIdx,bool apply)
 {
-	int dmg=m_pStage->GetDamageFromChara(m_curX,m_curY,dmgAreaHalfWidth,dmgAreaHalfHeight,true);
+	int dmg=m_pStage->GetDamageFromChara(m_curX,m_curY,dmgAreaHalfWidth,dmgAreaHalfHeight,CStage::DamageTarget::MidBoss,apply);
 	if (dmg!=0)
 		m_pStage->m_bPlaySound[soundIdx]=true;
 
@@ -38,10 +38,7 @@ void CMidBoss::AddDefeatScoreAndPopupNumbers(int n1280)
 	{
 		float drawX=m_curX-64.0f*16.0f+(float)(original::Random()%2048);
 		float drawY=m_curY-64.0f*16.0f+(float)(original::Random()%2048);
-		m_pStage->m_pPopupNumber->AddNumber(drawX,drawY,1280*10,
-											m_pStage->m_pStageRes->m_palette[11*3]/255.0f,
-											m_pStage->m_pStageRes->m_palette[11*3+1]/255.0f,
-											m_pStage->m_pStageRes->m_palette[11*3+2]/255.0f);
+		m_pStage->m_pPopupNumber->AddNumber(drawX,drawY,1280*10,true);
 	}
 }
 

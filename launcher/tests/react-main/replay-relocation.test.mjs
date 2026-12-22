@@ -32,6 +32,17 @@ test('older packages restore the same stage, frame, pause and rate through exist
   assert.deepEqual(f.calls, [['playback', {action: 'pause'}], ['playback', {action: 'open', path: 'replay/b.rpy', stage: 3}],
     ['playback', {action: 'seek', value: 456}], ['playback', {action: 'pause'}], ['playback', {action: 'rate', value: 2}]]);
 });
+test('TH05 and TH05 MP retain the current stage when renaming a paused replay', async () => {
+  for (const product of ['th05', 'th05mp']) {
+    const f = fixture(false);
+    f.state.game = 'th05';
+    f.state.runtimeVariant = product === 'th05mp' ? 'multiplayer' : 'normal';
+    f.state.runtimeInfo.playback = {kind: 'replay', path: 'replay/a.rpy', stage: 2, frame: 60, paused: true};
+    await relocateReplayPlayback(f.runtime, product, 7, 'replay/a.rpy', 'replay/b.rpy');
+    assert.deepEqual(f.calls.slice(1, 4), [['playback', {action: 'open', path: 'replay/b.rpy', stage: 2}],
+      ['playback', {action: 'seek', value: 60}], ['playback', {action: 'pause'}]]);
+  }
+});
 test('another file and idle players receive no relocation command', async () => {
   const f = fixture(); await relocateReplayPlayback(f.runtime, 'th10', 7, 'replay/other.rpy', 'replay/b.rpy');
   f.state.launched = false; await relocateReplayPlayback(f.runtime, 'th10', 7, 'replay/a.rpy', 'replay/b.rpy');

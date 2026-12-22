@@ -48,12 +48,11 @@
 #include "confirmed_coop.hpp"
 #include "shot_input.hpp"
 #include "settings.hpp"
-#include "practice_menu.hpp"
-#include "practice_panel.hpp"
-#include "practice_tools_panel.hpp"
 #include <tuple>
 #include "practice_session.hpp"
 #include "practice_targets.hpp"
+#include "practice_host.hpp"
+#include "practice/tools_view.hpp"
 #include "practice_music.hpp"
 #include <random>
 #include <future>
@@ -399,12 +398,6 @@ void dim_practice_overlay(Frame &frame,soew::PracticeBounds b,unsigned shift=1){
         auto &pixel=frame.pixels[y*frame.w+x];pixel=(pixel&(shift==1?0xfefefeu:0xfcfcfcu))>>shift;
     }
 }
-constexpr std::array<std::wstring_view,soew::PracticeAssist::rows> practice_tool_keys={L"F1",L"F2",L"F3",L"F4",L"F5",L"F6",L"F7",L"U",L"Tab"};
-std::wstring practice_tool_label(int row,bool on,soew::Language lang){
-    std::wstring label=on?L"[":L" ";label+=practice_tool_keys[row];label+=L": ";
-    label+=soew::practice_tool_labels[row](lang);if(on)label+=L"]";
-    return label;
-}
 void draw_practice_assist(Frame &frame,const soew::PracticeAssist &assist,soew::Language lang){
     using A=soew::PracticeAssist;
     constexpr int height=A::rows*A::pitch;
@@ -415,7 +408,7 @@ void draw_practice_assist(Frame &frame,const soew::PracticeAssist &assist,soew::
         std::fill(text.pixels.begin(),text.pixels.end(),0u);
         for(int i=0;i<A::rows;++i){
             const bool on=assist.active_row(i);
-            display_text(text,practice_tool_label(i,on,lang),5,i*A::pitch+1,on?0x66ff88:0xffffff,lang,A::width-10);
+            display_text(text,soew::practice_tool_label(i,on,lang),5,i*A::pitch+1,on?0x66ff88:0xffffff,lang,A::width-10);
         }
         last=state;
     }
@@ -619,7 +612,7 @@ Frame score_frame(const soew::Scores &scores,int rank,const th03::assets::BfntSh
         display_text(frame,rank==4?soew::text::extra(lang):soew::text::difficulty.at(rank)(lang),320,32,0x00ff00,lang);
     }else{
         draw_label(frame.pixels,font,"HISCORE",176,32,0x00ff00);
-        draw_label(frame.pixels,font,rank==4?" EXTRA ":rank_names.at(rank),320,32,0x00ff00);
+        draw_label(frame.pixels,font,rank==4?" EXTRA ":soew::rank_names.at(rank),320,32,0x00ff00);
     }
     display_text(frame,tr(L"順位",L"Rank",L"名次",L"名次"),64,64,0x00ff00,lang);
     display_text(frame,tr(L"名前",L"Name",L"名字",L"名字"),104,64,0x00ff00,lang);
@@ -1080,18 +1073,13 @@ struct App {
     unsigned game_over_frame=0,review_rank=0;
     bool score_review_armed=false,score_release=false,death_presented=false;
     soew::ShotInput z_input;
-    soew::PracticeMenu practice_menu;
-    soew::PracticePanel practice_panel;
-    soew::PracticeAssist practice_assist;
-    soew::PracticeToolsPanel practice_tools;
-    soew::PracticeDrag practice_drag;
+    soew::PracticeController practice;
     std::uint16_t hud_input=0;
     unsigned fast_retry_left=0;
     bool skip_retry_intro=false;
     soew::EncounterInfoKind lock_timer_kind=soew::EncounterInfoKind::None;
     unsigned lock_timer_phase=0,lock_timer_frames=0;
     bool run_assisted=false;
-    std::optional<soew::PracticeStore> practice_store;
     std::optional<soew::PracticeBuilder> practice_builder;
     std::optional<std::future<soew::PracticeBuilder>> practice_load;
     bool practice_retry=false,practice_retry_release=false,last_paint_practice=false;
@@ -1100,9 +1088,7 @@ struct App {
     bool practice_load_cancelled=false;
     std::shared_ptr<std::atomic_bool> practice_audio_cancel;
     unsigned practice_bgm_measure=0;
-    std::optional<soew::PracticeSession> practice_session;
-    bool practice_visible=false,practice_result=false,practice_escape=false;
-    int practice_choice=0,pause_choice=0;
+    int pause_choice=0;
     fs::path replay_dir;
     std::optional<soew::NativeReplayRecorder> recorder;
     std::optional<soew::LocalCoopConfig> local_coop;
@@ -1249,7 +1235,6 @@ struct App {
     LONG_PTR windowed_style=0;
     soew::DialogueHold dialogue_hold;
     soew::MimaDialogueTap mima_dialogue_tap;
-    std::optional<std::uint32_t> last_practice_seed;
     bool smoke = false;
     bool async_practice_test=false,async_exit_test=false;
     int async_practice_step=0;
@@ -1264,7 +1249,7 @@ struct App {
 using HostPerf=soew::HostPerf;
 HostPerf::Phase host_perf_phase(const App &app,bool enabled){
     using P=HostPerf::Phase;
-    if(!enabled||app.practice_tools.open)return P::Paused;
+    if(!enabled||app.practice.tools.open)return P::Paused;
     if(app.practice_builder||app.practice_load||app.practice_audio_load||app.replay_seek)return P::Loading;
     if(app.ending_player)return P::Ending;
     if(app.opening.active){
@@ -1273,7 +1258,7 @@ HostPerf::Phase host_perf_phase(const App &app,bool enabled){
     }
     if(!app.stage_scene)return app.menu_visible?P::Title:P::Other;
     const auto &s=*app.stage_scene;
-    if(s.paused||app.replay_menu.active()||app.practice_result)return P::Paused;
+    if(s.paused||app.replay_menu.active()||app.practice.result)return P::Paused;
     if(app.stage_intro.active())return P::Loading;
     if(s.stage==3){
         if(s.marisa_enabled)return P::Stage4Marisa;
@@ -1381,7 +1366,7 @@ Frame zunsoft_frame(const ZunSoftAssets &assets,const soew::ZunSoftOpening &anim
     }
     return output;
 }
-void save_settings(App &app){if(!app.settings_enabled||!app.settings||app.replay_playback)return;if(!app.settings->save(soew::Settings::from(app.menu,app.practice_tools.options))){app.settings_warning=app.settings->warning;std::cerr<<"Settings not saved: "<<app.settings_warning<<'\n';}else app.settings_warning=app.settings->warning;}
+void save_settings(App &app){if(!app.settings_enabled||!app.settings||app.replay_playback)return;if(!app.settings->save(soew::Settings::from(app.menu,app.practice.tools.options))){app.settings_warning=app.settings->warning;std::cerr<<"Settings not saved: "<<app.settings_warning<<'\n';}else app.settings_warning=app.settings->warning;}
 template<class F> auto prepare_on_host(F work){
 #ifdef __EMSCRIPTEN__
     std::promise<decltype(work())> ready;
@@ -1457,7 +1442,7 @@ bool live_assist_controls(const App &app){
         !app.stage_scene->life.game_over&&!app.stage_scene->continue_prompt()&&!app.stage_scene->extra_settlement.terminal()&&
         !app.stage_scene->extra_settlement.showing_bonus()&&!app.stage_scene->stage5_result&&
         !app.stage_intro.active()&&!app.ending_player&&app.score_review==App::ScoreReview::None&&!app.score_release&&
-        !app.run_pause_menu&&!app.practice_result&&!app.practice_escape&&!app.practice_visible&&
+        !app.run_pause_menu&&!app.practice.result&&!app.practice.escape&&!app.practice.visible&&
         !app.practice_builder&&!app.practice_load&&!app.practice_audio_load&&!app.replay_menu.active();
 }
 #ifdef __EMSCRIPTEN__
@@ -1471,8 +1456,8 @@ struct DialoguePaintState {
 std::optional<DialoguePaintState> static_dialogue_paint(const App &app){
     const auto &s=app.stage_scene;
     if(!s||s->paused||s->mima_delay||app.stage_intro.active()||app.page_transition.active()||
-       app.run_pause_menu||app.practice_escape||app.practice_tools.open||app.practice_assist.open||
-       (app.replay_playback?app.menu.show_more_info:app.practice_assist.info)||app.lock_timer_frames||
+       app.run_pause_menu||app.practice.escape||app.practice.tools.open||app.practice.assist.open||
+       (app.replay_playback?app.menu.show_more_info:app.practice.assist.info)||app.lock_timer_frames||
        app.replay_menu.active())return std::nullopt;
     const auto &d=s->dialogue;
     if(d.phase!=soew::StageDialogue::Phase::Text&&d.phase!=soew::StageDialogue::Phase::KeyDelay)return std::nullopt;
@@ -1485,27 +1470,27 @@ bool practice_tools_available(const App &app){
     const bool title=app.menu_visible&&!app.stage_scene&&!app.opening.active&&!app.zunsoft.active()&&
         !app.menu.music_room&&!app.scores_visible&&!app.ending_player&&!app.replay_playback&&
         app.score_review==App::ScoreReview::None&&!app.score_release&&!title_demo_active(app);
-    return title||app.practice_visible||app.menu.practice_shot_select()||live_assist_controls(app);
+    return title||app.practice.visible||app.menu.practice_shot_select()||live_assist_controls(app);
 }
 soew::PracticeToolsPanel::Mode practice_tools_mode(const App &app){
     using M=soew::PracticeToolsPanel::Mode;
-    return live_assist_controls(app)?(app.practice_session?M::Practice:M::Live):M::Setup;
+    return live_assist_controls(app)?(app.practice.session?M::Practice:M::Live):M::Setup;
 }
 void apply_live_assists(App &app){
-    app.stage_scene->practice_assist.tools=app.practice_assist.tools;
-    app.stage_scene->practice_assist.protect_last=app.practice_tools.options.enabled(soew::PracticeAdvanced::LastLife);
-    const auto &advanced=app.practice_tools.options;
+    app.stage_scene->practice_assist.tools=app.practice.assist.tools;
+    app.stage_scene->practice_assist.protect_last=app.practice.tools.options.enabled(soew::PracticeAdvanced::LastLife);
+    const auto &advanced=app.practice.tools.options;
     if(advanced.rate_num()!=advanced.rate_den()||advanced.changes_input())
         app.run_assisted=true;
-    if(app.practice_assist.tools){
+    if(app.practice.assist.tools){
         // Replay events carry inputs, not live simulation modifiers.
         app.run_assisted=true;
         app.recorder.reset();
     }
 }
 void update_practice_lock_timer(App &app){
-    const auto &options=app.practice_tools.options;
-    const auto key=options.enabled(soew::PracticeAdvanced::LockTimer)&&app.practice_assist.enabled(soew::PracticeTool::Timeout)?
+    const auto &options=app.practice.tools.options;
+    const auto key=options.enabled(soew::PracticeAdvanced::LockTimer)&&app.practice.assist.enabled(soew::PracticeTool::Timeout)?
         soew::encounter_info(*app.stage_scene):soew::EncounterInfo{};
     if(!key.active||key.dying||key.pending)app.lock_timer_frames=0;
     else if(key.kind!=app.lock_timer_kind||key.phase!=app.lock_timer_phase)app.lock_timer_frames=1;
@@ -1519,7 +1504,7 @@ bool title_demo_idle_screen(const App &app){
     return app.menu_visible&&!app.opening.active&&!app.menu.options&&!app.menu.music_room&&!app.menu.shot_screen&&
         !app.page_transition.active()&&!app.about_visible&&
         !app.stage_scene&&!app.ending_player&&!app.scores_visible&&app.score_review==App::ScoreReview::None&&!app.score_release&&
-        !app.practice_visible&&!app.practice_tools.open&&!app.practice_builder&&!app.practice_load&&!app.practice_audio_load&&
+        !app.practice.visible&&!app.practice.tools.open&&!app.practice_builder&&!app.practice_load&&!app.practice_audio_load&&
         !app.replay_menu.active()&&!app.replay_seek&&!app.gameplay_audio_load;
 }
 TitleDemoHost::Run no_title_demo_scene(const soew::TitleDemoSpec &){throw std::logic_error("Title demo loaded out of order");}
@@ -1732,7 +1717,7 @@ void sync_gameplay_bgm(App &app,bool foreground){
     const int wanted=scene_music_track(s);
     if(wanted>=6&&wanted!=13&&wanted!=s.stage+1&&!app.stage_scene->transition.boss_music_frame)
         app.stage_scene->transition.boss_music_frame=s.ticks;
-    const bool pause=app.stage_intro.active()||app.practice_tools.open||app.fast_retry_left||soew::gameplay_music_paused(foreground,s.paused,s.run_over(),s.stage2_preview_boundary||s.stage3_preview_boundary||(s.rika_enabled&&s.rika.done&&!s.transitions_enabled));
+    const bool pause=app.stage_intro.active()||app.practice.tools.open||app.fast_retry_left||soew::gameplay_music_paused(foreground,s.paused,s.run_over(),s.stage2_preview_boundary||s.stage3_preview_boundary||(s.rika_enabled&&s.rika.done&&!s.transitions_enabled));
     if(app.smoke){
         if(app.gameplay_audio_attempted!=wanted){app.gameplay_audio_attempted=wanted;start_preview(app,wanted,false,app.practice_bgm_measure);app.practice_bgm_measure=0;if(app.audio.active())++app.gameplay_audio_starts;}
     }else{
@@ -1790,7 +1775,7 @@ void inherit_story_resident(App &app){
 }
 void launch_stage(App &app,int id,bool stage4_trial=false){
     app.death_presented=false;app.score_review=App::ScoreReview::None;app.pending_score.reset();
-    if(!app.stage_scene)app.practice_assist.info=app.menu.show_more_info;
+    if(!app.stage_scene)app.practice.assist.info=app.menu.show_more_info;
     app.run_assisted=false;
     app.hud_input=0;
     app.fast_retry_left=app.lock_timer_frames=0;
@@ -1817,10 +1802,10 @@ void launch_stage(App &app,int id,bool stage4_trial=false){
     const auto language=app.confirmed_coop?soew::Language::Japanese:soew::simulation_language(app.menu.language);
     if(app.story_seed&&!app.replay_playback&&!app.local_coop&&!app.confirmed_coop&&id==0&&!stage4_trial&&!extra){
         config.seed=*app.story_seed;
-        config.rules_revision=soew::stock_boss_rules_revision;
+        config.rules_revision=soew::stock_battle_rules_revision;
         config.english=language==soew::Language::English;
     }else if(extra&&!app.replay_playback&&!app.local_coop&&!app.confirmed_coop&&!app.extra_trial){
-        config.rules_revision=soew::stock_boss_rules_revision;
+        config.rules_revision=soew::stock_battle_rules_revision;
         config.english=language==soew::Language::English;
     }
     app.stage_scene=soew::load_replay_scene(app.assets_root,config,language);
@@ -1878,7 +1863,7 @@ void return_to_title(App &app){
     stop_gameplay_bgm(app);app.stage_scene.reset();app.ending_player.reset();app.ending_surface.reset();
     app.pending_score.reset();app.score_review=App::ScoreReview::None;app.score_release=false;app.run_pause_menu=false;
     app.recorder.reset();app.replay_playback.reset();app.replay_cursor=0;app.replay_session.reset();app.replay_seek.reset();
-    app.practice_session.reset();app.practice_result=app.practice_escape=false;app.practice_bgm_measure=0;
+    app.practice.leave(true);app.practice_bgm_measure=0;
     app.replay_pending.reset();app.replay_confirm.reset();app.replay_menu={};
     if(app.replay_menu_restore){app.menu=*app.replay_menu_restore;app.replay_menu_restore.reset();}
     app.z_input.clear();app.menu.shot_confirmed=false;app.menu.shot_screen=false;app.menu.extra_mode=false;app.menu.allowed=false;app.menu_visible=true;
@@ -1897,7 +1882,7 @@ void publish_replay(App &app,soew::NativeReplay replay,std::unique_ptr<soew::Enc
     app.stage_scene->always_focus_point=app.browser_always_hitbox;
 #endif
     app.run_entry_stage=app.stage_scene->stage;app.run_entry_stage4_trial=run.config.stage4_trial;app.run_pause_menu=false;
-    app.recorder.reset();app.practice_session.reset();app.practice_visible=app.practice_result=app.practice_escape=false;
+    app.recorder.reset();app.practice.session.reset();app.practice.visible=app.practice.result=app.practice.escape=false;
     app.z_input.clear();app.dialogue_hold.clear();app.mima_dialogue_tap.reset((GetAsyncKeyState('Z')&0x8000)!=0);
     app.stage_entry_release=true;app.stage_clock.reset(host_ms());app.scroll_phase=soew::scroll_subpixels;app.motion_before.stage=-1;
     app.stage_scene->sound.enabled=app.menu.music!=0&&(run.practice||!app.effect_bank.empty());
@@ -1981,8 +1966,8 @@ bool begin_replay_save(App &app,soew::ReplaySaveOrigin origin){
         auto recorder=*app.recorder;
         if(!recorder.replay().summary){
             if(!app.stage_scene)return false;
-            if(app.practice_session){
-                if(!recorder.finalize(soew::practice_replay_summary(*app.stage_scene,*app.practice_session)))
+            if(app.practice.session){
+                if(!recorder.finalize(soew::practice_replay_summary(*app.stage_scene,*app.practice.session)))
                     throw std::runtime_error("Incomplete Practice replay");
             }else{
                 if(!app.replay_session)return false;
@@ -2074,7 +2059,7 @@ void handle_replay_menu(App &app,unsigned input){
             app.replay_menu.complete_write(true);return_to_title(app);app.notice=app.tr(L"リプレイを保存しました：",L"Replay saved: ",L"录像已保存：",L"錄影已儲存：")+file;
         }else if(action.action==Action::Back||action.action==Action::Discard){
             app.replay_pending.reset();app.replay_confirm.reset();app.menu.allowed=false;
-            if(app.practice_session)app.practice_menu.allowed=false;
+            if(app.practice.session)app.practice.menu.allowed=false;
             else if(prior!=Screen::Browse&&origin!=soew::ReplaySaveOrigin::Pause)return_to_title(app);
         }
     }catch(const std::exception &e){
@@ -2087,14 +2072,14 @@ void handle_replay_menu(App &app,unsigned input){
 Frame practice_frame(const App &app){
     auto frame=app.frames[2];
     auto native=app.menu;
-    native.begin_practice_shot_select(app.practice_panel.shot);
+    native.begin_practice_shot_select(app.practice.panel.shot);
     compose_shots(frame,app.portraits,native,app.selected_color,app.unselected_color);
     const auto lang=app.menu.language;
     using T=soew::PracticeText;
     const bool loading=!app.practice_load_cancelled&&(app.practice_load||app.practice_audio_load||app.practice_builder);
     struct TextRun {std::wstring value;RECT bounds;std::uint32_t color;T style;bool right;};
     std::vector<TextRun> runs;
-    soew::draw_practice_panel(frame.pixels,app.practice_panel,app.practice_menu,lang,loading,
+    soew::draw_practice_panel(frame.pixels,app.practice.panel,app.practice.menu,lang,loading,
         app.selected_color,app.unselected_color,
         [&](int l,int t,int r,int b,std::uint32_t color){
             shot_box(frame,l,t,r,b,color);draw_practice_grip(frame,{l,t,r,b},app.unselected_color);
@@ -2145,124 +2130,22 @@ Frame practice_frame(const App &app){
     return frame;
 }
 void draw_practice_tools(Frame &frame,const App &app){
-    using P=soew::PracticeToolsPanel;using K=P::Kind;
-    const auto &panel=app.practice_tools;
-    const auto &options=panel.options;
-    const auto &reaction=panel.reaction;
-    const auto b=panel.window.bounds(P::base);
+    const auto &panel=app.practice.tools;
+    const auto b=panel.window.bounds(panel.base);
     const auto lang=app.menu.language;
     dim_practice_overlay(frame,b,2);
     draw_practice_grip(frame,b,app.unselected_color);
-    const auto tr=[&](const wchar_t *ja,const wchar_t *en,const wchar_t *hans,const wchar_t *hant){return soew::localized(lang,ja,en,hans,hant);};
-    const auto rect=[&](int l,int t,int r,int bottom,std::uint32_t color){
-        const auto box=panel.window.bounds({l,t,r,bottom});
-        for(int y=box.top;y<box.bottom;++y)std::fill_n(frame.pixels.begin()+y*frame.w+box.left,box.right-box.left,color);
-    };
-    const auto print=[&](std::wstring_view label,int x,int y,std::uint32_t color,soew::Language language,int width=250){
-        display_text(frame,label,x+panel.window.offset.x,y+panel.window.offset.y,color,language,width);
-    };
-    const auto heading=[&](std::wstring_view label,int x,int y){print(label,x,y,app.selected_color,lang);};
-    const auto slider=[&](int i,int y,int value,int limit,bool selected){
-        const auto track=panel.track(i);
-        const int x=track.position(value,1,limit);
-        const auto color=selected?app.selected_color:app.unselected_color;
-        rect(track.left-2,y+8,track.right+3,y+11,0x4c4653);
-        rect(track.left-2,y+8,x+1,y+11,0x797180);
-        rect(x-2,y+5,x+3,y+14,color);
-    };
-    heading(P::title(lang),29,21);
-    heading(tr(L"ゲーム速度",L"Game speed",L"游戏速度",L"遊戲速度"),340,28);
-    heading(soew::text::option_labels[unsigned(Menu::Option::Language)](lang),340,111);
-    heading(tr(L"反応速度テスト",L"Reaction test",L"反应测试",L"反應測試"),340,227);
-    for(int i=0;i<P::count;++i){
-        if(!panel.available_row(i))continue;
-        const auto row=panel.row(i);
-        const auto [x,y,right,bottom]=row.bounds;
-        const bool selected=i==panel.focus;
-        if(selected)rect(x-8,y+4,x-6,y+13,app.selected_color);
-        std::wstring label;
-        auto color=0xffffffu;
-        auto row_lang=lang;
-        int text_x=x;
-        const auto mark=[&](bool on){if(on)color=0x66ff88;return on?L"[+] ":L"[ ] ";};
-        switch(row.kind){
-        case K::Tool:{
-            const bool on=app.practice_assist.active_row(row.index);
-            label=practice_tool_label(row.index,on,lang);
-            if(on)color=0x66ff88;
-            break;
-        }
-        case K::Option:
-            label=mark(options.enabled(soew::PracticeAdvanced::Option(row.index)));
-            label+=soew::practice_advanced_labels[row.index](lang);break;
-        case K::Retry:
-            label=L"R: ";label+=soew::text::restart(lang);
-            break;
-        case K::Speed:{
-            slider(i,y,panel.speed_draft,panel.speed_max(),selected);text_x=506;
-            const auto fps=options.free_fps?unsigned(panel.speed_draft):options.preset_to_fps(unsigned(panel.speed_draft));
-            constexpr std::array fractions={L".00",L".25",L".50",L".75"};
-            if(!options.free_fps)label=L"x"+std::to_wstring(panel.speed_draft/4)+fractions[panel.speed_draft%4]+L" ";
-            label+=std::to_wstring(fps)+L" fps";break;
-        }
-        case K::FreeSpeed:
-            label=mark(options.free_fps);label+=tr(L"フレームレート指定",L"Custom FPS",L"自定义帧率",L"自訂幀率");break;
-        case K::Apply:
-            label=tr(L"適用",L"Apply",L"应用",L"套用");
-            color=panel.speed_dirty()?app.selected_color:app.unselected_color;break;
-        case K::Language:{
-            const auto choice=P::choices[row.index];
-            label=soew::text::language_names[unsigned(choice)];
-            row_lang=choice;
-            if(choice==lang)color=0x66ff88;
-            break;
-        }
-        case K::Setting:{
-            const auto setting=P::settings[row.index];
-            const auto value=soew::text::option_value(lang,setting,app.menu.option_value(setting));
-            const int value_width=display_text_width(value,lang);
-            print(value,right-value_width,y+1,selected?app.selected_color:color,lang,value_width);
-            label=setting==Menu::Option::Hitboxes?tr(L"判定表示",L"Show Hitboxes",L"显示判定区",L"顯示判定區"):
-                tr(L"連射速度",L"Autofire Rate",L"连射速度",L"連射速度");
-            break;
-        }
-        case K::ReactionMode:
-            label=reaction.release?tr(L"方向キーを離す",L"Release an arrow key",L"松开方向键",L"放開方向鍵"):
-                tr(L"方向キーを押す",L"Press an arrow key",L"按下方向键",L"按下方向鍵");break;
-        case K::ReactionProgress:
-            label=mark(reaction.progress);label+=tr(L"待ち時間を表示",L"Show wait progress",L"显示等待进度",L"顯示等待進度");break;
-        case K::Trials:
-            slider(i,y,reaction.trials,20,selected);
-            print(std::to_wstring(reaction.trials),568,y+1,color,lang);
-            label=tr(L"試行回数",L"Trials",L"测试次数",L"測試次數");break;
-        case K::ReactionStart:
-            label=tr(L"テスト開始",L"Start test",L"开始测试",L"開始測試");break;
-        }
-        print(label,text_x,y+1,color,row_lang,right-text_x);
-    }
-    using R=soew::PracticeReaction;
-    if(reaction.active()){
-        const bool ready=reaction.state==R::Ready,hold=reaction.state==R::WaitHold;
-        rect(340,258,606,310,ready?0x268044:hold?0x8c712e:0x993333);
-        print(hold?tr(L"方向キーを押し続ける",L"Hold an arrow key",L"按住方向键",L"按住方向鍵"):
-            ready?(reaction.release?tr(L"離す",L"Release",L"松开",L"放開"):tr(L"押す",L"Press",L"按下",L"按下")):
-            tr(L"緑になるまで待つ",L"Wait for green",L"等待变绿",L"等待變綠"),352,276,0xffffff,lang);
-        if(reaction.progress&&!hold){
-            const auto elapsed=std::min(panel.reaction_now-reaction.start,reaction.delay);
-            rect(340,314,606,318,0x4c4653);
-            rect(340,314,340+int(266*elapsed/reaction.delay),318,app.selected_color);
-        }
-    }else if(reaction.state==R::Early){
-        print(tr(L"早すぎます",L"Too early",L"太早了",L"太早了"),340,323,0xff9999,lang);
-    }else if(reaction.count){
-        const auto milliseconds=[](std::int64_t us){
-            const auto ms=us/1000;
-            return std::wstring(us<0&&ms==0?L"-":L"")+std::to_wstring(ms)+L" ms";
-        };
-        print(std::to_wstring(reaction.count)+L"/"+std::to_wstring(reaction.trials)+L"  "+milliseconds(reaction.last),340,323,0xffffff,lang);
-        if(reaction.count>=reaction.trials)
-            print(tr(L"平均 ",L"Average ",L"平均 ",L"平均 ")+milliseconds(reaction.total/reaction.count),340,342,0xffffff,lang);
-    }
+    soew::draw_practice_tools_panel(frame.pixels,frame.w,panel,app.practice.assist,lang,
+        app.selected_color,app.unselected_color,soew::text::option_labels[unsigned(Menu::Option::Language)](lang),
+        soew::text::language_names,
+        [&](std::wstring_view label,int x,int y,std::uint32_t color,soew::Language language,int width){
+            display_text(frame,label,x,y,color,language,width);
+        },
+        [](std::wstring_view label,soew::Language language){return display_text_width(label,language);},
+        [&](int index){
+            const auto setting=soew::practice_settings[index];
+            return soew::text::option_value(lang,setting,app.menu.option_value(setting));
+        });
 }
 void compose_music_room(App &app){
     const bool audio=app.audio.active();
@@ -2493,19 +2376,19 @@ void test_live_assist_host(){
     app.menu.begin_practice_shot_select(1);
     check(practice_tools_available(app)&&practice_tools_mode(app)==soew::PracticeToolsPanel::Mode::Setup);
     app.menu.shot_screen=false;
-    app.practice_visible=true;
+    app.practice.visible=true;
     check(practice_tools_available(app));
     app.practice_load.emplace();
     check(!practice_tools_available(app));
     app.practice_load.reset();
-    app.practice_visible=false;
+    app.practice.visible=false;
     app.stage_scene.emplace();
     check(live_assist_controls(app)&&practice_tools_available(app)&&practice_tools_mode(app)==soew::PracticeToolsPanel::Mode::Live);
     using P=soew::PracticeToolsPanel;
-    app.practice_session.emplace(soew::PracticeSpec{});
+    app.practice.session.emplace(soew::PracticeSpec{});
     check(practice_tools_mode(app)==P::Mode::Practice);
-    app.practice_session.reset();
-    check(app.practice_tools.toggle(true,false,P::Mode::Practice));
+    app.practice.session.reset();
+    check(app.practice.tools.toggle(true,false,P::Mode::Practice));
     app.menu.language=soew::Language::English;
     constexpr std::uint32_t backdrop=0xc0a080;
     Frame overlay{640,400,std::vector<std::uint32_t>(640*400,backdrop)};
@@ -2515,15 +2398,15 @@ void test_live_assist_host(){
     check(pixel(P::base.left-1,P::base.top)==backdrop);
     check(pixel(P::base.left,P::base.top)==0x302820);
     check(pixel(speed_knob,P::rows_y+8)==app.unselected_color);
-    app.practice_tools.focus=P::speed_row;
-    check(app.practice_tools.adjust(1));
+    app.practice.tools.focus=P::speed_row;
+    check(app.practice.tools.adjust(1));
     std::fill(overlay.pixels.begin(),overlay.pixels.end(),backdrop);
     draw_practice_tools(overlay,app);
     check(pixel(speed_knob,P::rows_y+8)==0x797180);
     check(pixel(P::speed_track.position(5,1,12),P::rows_y+8)==app.selected_color);
-    check(app.practice_tools.toggle(true,false,P::Mode::Practice));
-    check(!app.practice_tools.open&&app.practice_tools.options.speed==5);
-    app.practice_tools.options={};
+    check(app.practice.tools.toggle(true,false,P::Mode::Practice));
+    check(!app.practice.tools.open&&app.practice.tools.options.speed==5);
+    app.practice.tools.options={};
     app.stage_scene->paused=true;
     check(!live_assist_controls(app)&&!practice_tools_available(app));
     app.stage_scene->paused=false;
@@ -2532,8 +2415,8 @@ void test_live_assist_host(){
     app.replay_playback.reset();
     app.recorder.emplace();
     check(app.recorder->tick(0,false));
-    app.practice_assist.open=true;
-    app.practice_assist.toggle_row(soew::PracticeAssist::tool_rows);
+    app.practice.assist.open=true;
+    app.practice.assist.toggle_row(soew::PracticeAssist::tool_rows);
     apply_live_assists(app);
     check(!app.run_assisted&&app.recorder->can_save());
     app.native_scores.emplace(fs::current_path());
@@ -2541,17 +2424,20 @@ void test_live_assist_host(){
     open_terminal_score_review(app,score);
     check(app.pending_score.has_value()&&!live_assist_controls(app)&&!practice_tools_available(app));
     app.score_review=App::ScoreReview::None;
-    app.practice_assist.toggle(soew::PracticeTool::Invincible);
+    app.practice.assist.toggle(soew::PracticeTool::Invincible);
     apply_live_assists(app);
     check(app.run_assisted&&!app.recorder&&app.stage_scene->practice_assist.enabled(soew::PracticeTool::Invincible));
     app.stage_scene.emplace(); // The next stage has a new scene.
     apply_live_assists(app);
     check(app.stage_scene->practice_assist.enabled(soew::PracticeTool::Invincible));
-    app.practice_assist.toggle(soew::PracticeTool::Invincible);
+    app.practice.assist.toggle(soew::PracticeTool::Invincible);
     apply_live_assists(app);
     check(app.run_assisted&&app.stage_scene->practice_assist.tools==0);
     open_terminal_score_review(app,score);
     check(!app.pending_score&&app.score_review==App::ScoreReview::Terminal);
+    app.practice.assist.toggle(soew::PracticeTool::Invincible);
+    return_to_title(app);
+    check(!app.practice.assist.enabled(soew::PracticeTool::Invincible));
 }
 void finish_score_flow(App &app,soew::ReplaySaveOrigin origin){
     app.score_review=App::ScoreReview::None;app.pending_score.reset();
@@ -2567,7 +2453,7 @@ void release_score_controls(App &app){
     app.stage_clock.reset(host_ms());app.z_input.clear();
 }
 bool intercept_live_game_over(App &app,soew::ReplayStepStatus status){
-    if(app.local_coop||app.replay_playback||app.practice_session)return false;
+    if(app.local_coop||app.replay_playback||app.practice.session)return false;
     const auto &s=*app.stage_scene;
     if(!s.life.game_over&&!s.extra_settlement.terminal()){app.death_presented=false;return false;}
     if(s.stage5_result||s.extra_settlement.phase==soew::ExtraSettlement::Phase::Clear)return false;
@@ -2660,7 +2546,7 @@ void start_stage5_ending(App &app){
         throw std::runtime_error("Unknown ending song");
     };
     hooks.register_score=[&app,entry](const soew::EndingVerdict &){
-        if(!app.local_coop&&!app.replay_playback&&!app.practice_session&&!entry.continues_used)open_terminal_score_review(app,entry);
+        if(!app.local_coop&&!app.replay_playback&&!app.practice.session&&!entry.continues_used)open_terminal_score_review(app,entry);
     };
     app.staff_song_started=false;
     app.staff_music_poll=0;
@@ -2682,26 +2568,26 @@ void apply_next_stage(App &app){
     catch(const std::exception &e){app.stage_scene->transition_error=e.what();std::cerr<<"Stage transition failed: "<<e.what()<<'\n';app.notice=app.tr(L"ステージを切り替えられませんでした。直前の画面を保持しています",L"Stage transition failed; previous scene retained",L"无法切换关卡，已保留原场景",L"無法切換關卡，已保留原場景");}
 }
 bool practice_keys_released(){for(int key:{VK_UP,VK_DOWN,VK_LEFT,VK_RIGHT,VK_NUMPAD8,VK_NUMPAD2,VK_NUMPAD4,VK_NUMPAD6,VK_NUMPAD1,VK_NUMPAD3,VK_NUMPAD7,VK_NUMPAD9,int('Z'),int('X'),VK_SPACE,VK_RETURN,VK_ESCAPE,VK_PRIOR,VK_NEXT,int('R'),int('Q')})if(GetAsyncKeyState(key)&0x8000)return false;return true;}
-void reset_practice_to_menu(App &app,const std::string &warning){app.practice_retry=app.practice_retry_release=false;stop_gameplay_bgm(app);app.stage_scene.reset();app.recorder.reset();app.practice_session.reset();app.practice_builder.reset();app.practice_result=app.practice_escape=false;app.practice_visible=true;app.practice_choice=0;app.practice_panel.open(app.practice_menu,soew::PracticePanel::Page::Setup);app.practice_menu.allowed=false;app.practice_menu.warning=warning;app.z_input.clear();app.stage_clock.reset(host_ms());app.menu.shot_screen=false;app.menu_visible=true;app.notice=soew::practice_warning(warning,app.menu.language);}
-void save_practice(App &app){if(app.practice_store&&!app.practice_store->save(app.practice_menu.spec)){app.practice_menu.warning=app.practice_store->warning;app.notice=app.tr(L"練習設定を保存できませんでした",L"Practice settings could not be saved",L"无法保存练习设置",L"無法儲存練習設定");}}
+void reset_practice_to_menu(App &app,const std::string &warning){app.practice_retry=app.practice_retry_release=false;stop_gameplay_bgm(app);app.stage_scene.reset();app.recorder.reset();app.practice_builder.reset();app.practice.reject(warning);app.z_input.clear();app.stage_clock.reset(host_ms());app.menu.shot_screen=false;app.menu_visible=true;app.notice=soew::practice_warning(warning,app.menu.language);}
+void save_practice(App &app){if(!app.practice.save()){app.notice=app.tr(L"練習設定を保存できませんでした",L"Practice settings could not be saved",L"无法保存练习设置",L"無法儲存練習設定");}}
 void begin_practice(App &app,const soew::PracticeSpec &spec,bool fast_retry=false){
     app.practice_started=host_ms();
-    if(app.practice_load||app.practice_builder||app.practice_audio_load){app.practice_menu.warning="Previous request is still cancelling";return;}
-    const bool retry=app.stage_scene&&app.practice_session;
+    if(app.practice_load||app.practice_builder||app.practice_audio_load){app.practice.menu.warning="Previous request is still cancelling";return;}
+    const bool retry=app.stage_scene&&app.practice.session;
     const auto root=app.assets_root;const auto recipe=spec;const bool reduced=app.menu.reduced;const auto language=soew::simulation_language(app.menu.language);app.practice_load_cancelled=false;
     std::uint32_t seed=0;
-    try{seed=soew::choose_practice_seed(recipe,app.last_practice_seed,[]{return std::random_device{}();});}
-    catch(const std::exception &e){app.practice_menu.warning=e.what();app.notice=soew::practice_warning(e.what(),app.menu.language);return;}
+    try{seed=soew::choose_practice_seed(recipe,app.practice.last_seed,[]{return std::random_device{}();});}
+    catch(const std::exception &e){app.practice.menu.warning=e.what();app.notice=soew::practice_warning(e.what(),app.menu.language);return;}
     app.dialogue_hold.clear();app.mima_dialogue_tap.reset((GetAsyncKeyState('Z')&0x8000)!=0);
     try{
         if(app.smoke)app.practice_builder.emplace(root,recipe,soew::practice_checkpoint(recipe),seed,reduced,language);
         else app.practice_load.emplace(prepare_on_host([root,recipe,seed,reduced,language](){return soew::PracticeBuilder(root,recipe,soew::practice_checkpoint(recipe),seed,reduced,language);}));
-    }catch(const std::exception&e){app.practice_menu.warning=e.what();app.notice=soew::practice_warning(e.what(),app.menu.language);return;}
+    }catch(const std::exception&e){app.practice.menu.warning=e.what();app.notice=soew::practice_warning(e.what(),app.menu.language);return;}
     // The request now owns its seed and worker. Only accepted attempts replace the recording.
     app.recorder.reset();app.recording_timing={};cancel_gameplay_audio(app);app.gameplay_audio_attempted=-1;
     app.practice_audio_started=false;app.practice_bgm_measure=0;app.practice_retry=retry;
     app.fast_retry_left=0;app.skip_retry_intro=fast_retry;app.lock_timer_frames=0;
-    if(!retry){app.practice_visible=true;app.practice_result=app.practice_escape=false;app.practice_choice=0;app.practice_assist.info=app.menu.show_more_info;}
+    if(!retry){app.practice.visible=true;app.practice.result=app.practice.escape=false;app.practice.choice=0;app.practice.assist.info=app.menu.show_more_info;}
     app.z_input.clear();
     if(app.stage_scene)app.stage_scene->paused=true;
     if(app.audio.active())app.audio.pause(true);
@@ -2751,7 +2637,7 @@ void advance_practice(App &app,bool at_page_cut=false){
     const bool replace_output=prepared_audio&&app.audio.active();
     if(!replace_output)stop_gameplay_bgm(app);
     app.practice_retry_release=app.practice_retry&&!app.smoke;app.practice_retry=false;app.last_paint_practice=false;
-    app.stage_scene.emplace(std::move(*next));app.practice_session.emplace(recipe,soew::practice_checkpoint(recipe),seed);app.practice_builder.reset();app.practice_result=app.practice_escape=false;app.practice_visible=false;
+    app.stage_scene.emplace(std::move(*next));app.practice.enter(recipe,seed);app.practice_builder.reset();
 #ifdef __EMSCRIPTEN__
     app.stage_scene->always_focus_point=app.browser_always_hitbox;
 #endif
@@ -2770,7 +2656,7 @@ void advance_practice(App &app,bool at_page_cut=false){
         const auto config=soew::practice_replay_config(recorded,app.menu.replay_music(),app.menu.reduced,app.menu.autofire);
         app.recorder.emplace(config,soew::NativeReplayPractice{recorded,app.stage_scene->language,soew::practice_replay_start_digest(*app.stage_scene),soew::practice_start_rule(recorded)});
     }
-    app.last_practice_seed=seed;
+    app.practice.last_seed=seed;
     if(app.retry_probe.waiting){
         app.retry_probe.ready=RetryHostProbe::Clock::now();
         app.retry_probe.intro_expected=app.stage_intro.active();
@@ -2783,29 +2669,26 @@ void advance_practice(App &app,bool at_page_cut=false){
             app.tr(L" | R：同じシードで再挑戦",L" | R: retry same seed",L" | R：用相同种子重试",L" | R：用相同種子重試"))+
         app.tr(L" | Esc：メニュー",L" | Esc: menu",L" | Esc：菜单",L" | Esc：選單");
 }
-void leave_practice(App &app,bool title){app.practice_retry_release=app.last_paint_practice=false;stop_gameplay_bgm(app);app.stage_scene.reset();app.recorder.reset();app.practice_session.reset();app.practice_builder.reset();app.practice_result=app.practice_escape=false;app.practice_visible=!title;if(!title)app.practice_panel.open(app.practice_menu,soew::PracticePanel::Page::Setup);app.practice_menu.allowed=false;app.menu.selected=6;app.menu.allowed=false;app.menu.shot_screen=false;app.z_input.clear();app.menu_visible=true;start_preview(app,0);}
+void leave_practice(App &app,bool title){app.practice_retry_release=app.last_paint_practice=false;stop_gameplay_bgm(app);app.stage_scene.reset();app.recorder.reset();app.practice_builder.reset();app.practice.leave(title);app.menu.selected=6;app.menu.allowed=false;app.menu.shot_screen=false;app.z_input.clear();app.menu_visible=true;start_preview(app,0);}
 void update_practice_panel(App &app,unsigned input){
-    using A=soew::PracticeMenu::Action;
-    auto &m=app.practice_menu;
-    auto &panel=app.practice_panel;
-    const auto before=m.spec;
-    const auto action=panel.update(m,input);
-    if(action==A::Start)begin_practice(app,m.spec);
-    else if(action==A::Back){app.practice_visible=false;app.menu.begin_practice_shot_select(panel.shot);}
-    else if(action==A::NewSeed){m.spec.seed=std::random_device{}();save_practice(app);}
-    else if(m.spec!=before)save_practice(app);
+    using Command=soew::PracticeController::Command;
+    switch(app.practice.update(input,[]{return std::random_device{}();})){
+    case Command::Start:begin_practice(app,app.practice.menu.spec);break;
+    case Command::ReturnToShot:app.menu.begin_practice_shot_select(app.practice.panel.shot);break;
+    case Command::Save:save_practice(app);break;
+    case Command::None:break;
+    }
 }
-bool practice_pointer_captured(const App &app){return app.practice_drag.window||app.practice_panel.slider_drag||app.practice_tools.slider_drag;}
+bool practice_pointer_captured(const App &app){return app.practice.captured();}
 void clear_practice_capture(App &app){
-    app.practice_drag.end();app.practice_tools.slider_drag.reset();
-    if(app.practice_panel.end_slider(app.practice_menu))save_practice(app);
+    if(app.practice.release_pointer())save_practice(app);
 }
 void end_practice_drag(HWND hwnd,App &app){
     clear_practice_capture(app);
     if(GetCapture()==hwnd)ReleaseCapture();
 }
 void start_practice_drag(HWND hwnd,App &app,soew::PracticeWindow &window,soew::PracticeBounds base,soew::PracticePoint point,int shadow=0){
-    app.practice_drag.begin(window,base,point,shadow);
+    app.practice.drag.begin(window,base,point,shadow);
     SetCapture(hwnd);
 }
 soew::PracticePoint message_point(LPARAM l){return {static_cast<short>(LOWORD(l)),static_cast<short>(HIWORD(l))};}
@@ -2823,30 +2706,30 @@ void practice_tools_boundary(HWND hwnd,App &app){
         app.z_input.clear();app.dialogue_hold.clear();
         app.mima_dialogue_tap.reset((GetAsyncKeyState('Z')&0x8000)!=0);
         app.stage_entry_release=true;
-        if(app.practice_tools.open&&!app.audio.pause(true))audio_error(app);
+        if(app.practice.tools.open&&!app.audio.pause(true))audio_error(app);
     }
     InvalidateRect(hwnd,nullptr,FALSE);
 }
 void caption(HWND hwnd,const App &app);
 void activate_practice_tool_row(HWND hwnd,App &app,int index,int delta=1){
     using P=soew::PracticeToolsPanel;using K=P::Kind;
-    auto &panel=app.practice_tools;
+    auto &panel=app.practice.tools;
     if(!panel.available_row(index))return;
     panel.focus=index;
     const auto row=panel.row(index);
     switch(row.kind){
-    case K::Tool:app.practice_assist.toggle_row(row.index);break;
+    case K::Tool:app.practice.assist.toggle_row(row.index);break;
     case K::Option:panel.options.toggle(soew::PracticeAdvanced::Option(row.index));save_settings(app);break;
     case K::Retry:
         if(panel.close())save_settings(app);
         practice_tools_boundary(hwnd,app);
-        begin_practice(app,app.practice_session->recipe);break;
+        begin_practice(app,app.practice.session->recipe);break;
     case K::FreeSpeed:panel.toggle_free_speed();save_settings(app);break;
     case K::Speed:
     case K::Apply:panel.apply_speed();save_settings(app);break;
     case K::Language:
     case K::Setting:
-        panel.apply_menu_row(app.menu,row,delta);
+        soew::apply_practice_setting(app.menu,row,delta);
         if(app.stage_scene)app.stage_scene->set_hitbox_mode(app.menu.hitboxes);
         save_settings(app);caption(hwnd,app);break;
     case K::ReactionMode:panel.reaction.release=!panel.reaction.release;panel.reaction.reset_series();break;
@@ -2954,15 +2837,15 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
         if(message==WM_SYSKEYUP||(title_demo_active(*app)&&!title_demo_plain_key(w)))break;
         if(title_demo_active(*app))return 0;
         if(app->stage_scene&&app->stage_intro.active())return 0;
-        if(app->practice_tools.open)return 0;
+        if(app->practice.tools.open)return 0;
         if(w=='Z'){app->dialogue_hold.clear();app->mima_dialogue_tap.event(live_mima_tap_dialogue(*app),false);}
         if(app->replay_menu.active()&&(app->smoke||practice_keys_released()))app->replay_menu.update(0,app->replay_catalog);
         if(app->stage_scene&&w=='Z')app->z_input.event(false,shot_mode(*app));
         // Synthetic test messages cannot change GetAsyncKeyState.
-        if(app->smoke) {app->menu.update(0);app->practice_menu.update(0);return 0;}
+        if(app->smoke) {app->menu.update(0);app->practice.menu.update(0);return 0;}
         // Rearm only after all relevant physical keys have been released.
         if(!(GetAsyncKeyState(VK_LEFT)&0x8000) && !(GetAsyncKeyState(VK_RIGHT)&0x8000) && !(GetAsyncKeyState(VK_NUMPAD4)&0x8000) && !(GetAsyncKeyState(VK_NUMPAD6)&0x8000) && !(GetAsyncKeyState(VK_NUMPAD8)&0x8000) && !(GetAsyncKeyState(VK_NUMPAD2)&0x8000) && !(GetAsyncKeyState(VK_UP)&0x8000) && !(GetAsyncKeyState(VK_DOWN)&0x8000) && !(GetAsyncKeyState('Z')&0x8000) && !(GetAsyncKeyState(VK_SPACE)&0x8000) && !(GetAsyncKeyState('X')&0x8000) && !(GetAsyncKeyState(VK_RETURN)&0x8000) && !(GetAsyncKeyState(VK_ESCAPE)&0x8000) && (!app->menu.options||!(GetAsyncKeyState(VK_TAB)&0x8000))) app->menu.update(0);
-        if(practice_keys_released())app->practice_menu.update(0);
+        if(practice_keys_released())app->practice.menu.update(0);
         return 0;
     case WM_KILLFOCUS:
         if(app->confirmed_coop){app->focused=false;return 0;}
@@ -2981,11 +2864,11 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
         }
         app->z_input.clear();
         if(!app->audio.pause(true))audio_error(*app);
-        app->focused=false;app->clock.reset(host_ms());app->score_clock.reset(host_ms());app->menu.allowed=false;app->practice_menu.allowed=false;return 0;
+        app->focused=false;app->clock.reset(host_ms());app->score_clock.reset(host_ms());app->menu.allowed=false;app->practice.menu.allowed=false;return 0;
     case WM_SETFOCUS:
         app->mima_dialogue_tap.reset((GetAsyncKeyState('Z')&0x8000)!=0);
         if(app->title_demo)app->title_demo->clock.reset(host_ms());
-        app->focused=true;app->clock.reset(host_ms());app->score_clock.reset(host_ms());app->menu.allowed=false;app->practice_menu.allowed=false;app->z_input.clear();return 0;
+        app->focused=true;app->clock.reset(host_ms());app->score_clock.reset(host_ms());app->menu.allowed=false;app->practice.menu.allowed=false;app->z_input.clear();return 0;
     case WM_ENTERSIZEMOVE:
         app->recording_timing.boundary();
         if(app->title_demo){title_demo_activity(*app);app->title_demo->clock.reset(host_ms());}
@@ -3004,17 +2887,17 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
         if(title_demo_keydown(hwnd,*app,w,repeat))return 0;
         if(title_demo_active(*app))break;
         if(w==VK_F12){
-            const bool commit=app->practice_tools.open&&app->practice_tools.speed_dirty();
-            if(app->practice_tools.toggle(practice_tools_available(*app),repeat,practice_tools_mode(*app))){
+            const bool commit=app->practice.tools.open&&app->practice.tools.speed_dirty();
+            if(app->practice.tools.toggle(practice_tools_available(*app),repeat,practice_tools_mode(*app))){
                 if(commit)save_settings(*app);
                 practice_tools_boundary(hwnd,*app);
             }
             return 0;
         }
         if(!repeat&&practice_pointer_captured(*app))end_practice_drag(hwnd,*app);
-        if(app->practice_tools.open){
+        if(app->practice.tools.open){
             using P=soew::PracticeToolsPanel;
-            auto &panel=app->practice_tools;
+            auto &panel=app->practice.tools;
             if(w==VK_ESCAPE||w=='X'){
                 if(!repeat){if(panel.close())save_settings(*app);practice_tools_boundary(hwnd,*app);}
             }else if(panel.reaction.active())return 0;
@@ -3084,10 +2967,10 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
         if(app->practice_audio_load&&!app->practice_load_cancelled){if(w==VK_ESCAPE&&!repeat){app->practice_load_cancelled=true;if(app->practice_audio_cancel)app->practice_audio_cancel->store(true,std::memory_order_relaxed);reset_practice_to_menu(*app,"Practice entry cancelled");}return 0;}
         if(app->practice_load&&!app->practice_load_cancelled){if(w==VK_ESCAPE&&!repeat){app->practice_load_cancelled=true;reset_practice_to_menu(*app,"Practice entry cancelled");}return 0;}
         if(app->practice_builder){if(w==VK_ESCAPE&&!repeat){app->practice_builder->cancel();reset_practice_to_menu(*app,"Practice preparation cancelled");}InvalidateRect(hwnd,nullptr,FALSE);return 0;}
-        if(app->practice_visible){
+        if(app->practice.visible){
             if(repeat)return 0;
-            auto &m=app->practice_menu;
-            auto &panel=app->practice_panel;
+            auto &m=app->practice.menu;
+            auto &panel=app->practice.panel;
             const bool plain_digit=!(GetKeyState(VK_CONTROL)&0x8000)&&!(GetKeyState(VK_MENU)&0x8000);
             const int digit=!plain_digit?-1:w>=VK_NUMPAD0&&w<=VK_NUMPAD9?int(w-VK_NUMPAD0):
                 !(GetKeyState(VK_SHIFT)&0x8000)&&w>='0'&&w<='9'?int(w-'0'):-1;
@@ -3109,15 +2992,15 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
             }caption(hwnd,*app);InvalidateRect(hwnd,nullptr,FALSE);return 0;
         }
         if(live_assist_controls(*app)){
-            auto &assist=app->practice_assist;
-            auto &advanced=app->practice_tools.options;
+            auto &assist=app->practice.assist;
+            auto &advanced=app->practice.tools.options;
             using O=soew::PracticeAdvanced;
             if(!repeat&&(GetKeyState(VK_SHIFT)&0x8000)){
                 if(w=='D'||w=='A'||w=='S'){
                     advanced.toggle(w=='D'?O::DisableBomb:w=='A'?O::DisableFocus:O::DisableShot);
                     save_settings(*app);InvalidateRect(hwnd,nullptr,FALSE);return 0;
                 }
-                if(w=='F'&&app->practice_session&&advanced.enabled(O::FastRetry)){
+                if(w=='F'&&app->practice.session&&advanced.enabled(O::FastRetry)){
                     if(!app->fast_retry_left)app->fast_retry_left=O::retry_frames;
                     return 0;
                 }
@@ -3132,34 +3015,34 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
             if(!repeat){app->menu.show_more_info=!app->menu.show_more_info;InvalidateRect(hwnd,nullptr,FALSE);}
             return 0;
         }
-        if(app->stage_scene&&app->practice_session){
-            if(!repeat&&w=='R'){begin_practice(*app,app->practice_session->recipe);InvalidateRect(hwnd,nullptr,FALSE);return 0;}
-            if(!repeat&&w=='Q'&&(app->practice_escape||app->practice_result)){
+        if(app->stage_scene&&app->practice.session){
+            if(!repeat&&w=='R'){begin_practice(*app,app->practice.session->recipe);InvalidateRect(hwnd,nullptr,FALSE);return 0;}
+            if(!repeat&&w=='Q'&&(app->practice.escape||app->practice.result)){
                 transition_page(*app,[app]{leave_practice(*app,false);});caption(hwnd,*app);InvalidateRect(hwnd,nullptr,FALSE);return 0;
             }
-            if(app->practice_escape){
-                if(!repeat&&app->practice_menu.allowed){
+            if(app->practice.escape){
+                if(!repeat&&app->practice.menu.allowed){
                     if(w==VK_UP||w==VK_NUMPAD8)app->pause_choice=Menu::ring(app->pause_choice,-1,4);
                     else if(w==VK_DOWN||w==VK_NUMPAD2)app->pause_choice=Menu::ring(app->pause_choice,1,4);
                     const int action=(w==VK_ESCAPE||w=='P'||w=='X')?0:(w==VK_RETURN||w=='Z')?app->pause_choice:-1;
-                    if(action==0){app->practice_escape=false;app->stage_scene->paused=false;app->stage_entry_release=true;app->stage_clock.reset(host_ms());app->z_input.clear();}
-                    if(action==1)begin_practice(*app,app->practice_session->recipe);
+                    if(action==0){app->practice.escape=false;app->stage_scene->paused=false;app->stage_entry_release=true;app->stage_clock.reset(host_ms());app->z_input.clear();}
+                    if(action==1)begin_practice(*app,app->practice.session->recipe);
                     if(action==2)begin_replay_save(*app,soew::ReplaySaveOrigin::Pause);
                     if(action==3)transition_page(*app,[app]{leave_practice(*app,false);});
                 }
                 caption(hwnd,*app);InvalidateRect(hwnd,nullptr,FALSE);return 0;
             }
-            if(app->practice_result){
-                if(!repeat&&app->practice_menu.allowed){app->practice_menu.allowed=false;
-                    if(w==VK_UP)app->practice_choice=Menu::ring(app->practice_choice,-1,4);else if(w==VK_DOWN)app->practice_choice=Menu::ring(app->practice_choice,1,4);
+            if(app->practice.result){
+                if(!repeat&&app->practice.menu.allowed){app->practice.menu.allowed=false;
+                    if(w==VK_UP)app->practice.choice=Menu::ring(app->practice.choice,-1,4);else if(w==VK_DOWN)app->practice.choice=Menu::ring(app->practice.choice,1,4);
                     else if(w==VK_RETURN||w=='Z'){
-                        if(app->practice_choice==0)begin_practice(*app,app->practice_session->recipe);
-                        else if(app->practice_choice==1)begin_replay_save(*app,soew::ReplaySaveOrigin::PracticeResult);
-                        else transition_page(*app,[app]{leave_practice(*app,app->practice_choice==3);});
+                        if(app->practice.choice==0)begin_practice(*app,app->practice.session->recipe);
+                        else if(app->practice.choice==1)begin_replay_save(*app,soew::ReplaySaveOrigin::PracticeResult);
+                        else transition_page(*app,[app]{leave_practice(*app,app->practice.choice==3);});
                     }
                 }InvalidateRect(hwnd,nullptr,FALSE);return 0;
             }
-            if(w==VK_ESCAPE&&!repeat){app->practice_escape=true;app->pause_choice=0;app->practice_choice=0;app->practice_menu.allowed=false;app->stage_scene->paused=true;app->z_input.clear();app->audio.pause(true);InvalidateRect(hwnd,nullptr,FALSE);return 0;}
+            if(w==VK_ESCAPE&&!repeat){app->practice.escape=true;app->pause_choice=0;app->practice.choice=0;app->practice.menu.allowed=false;app->stage_scene->paused=true;app->z_input.clear();app->audio.pause(true);InvalidateRect(hwnd,nullptr,FALSE);return 0;}
         }
         if(app->ending_player){
             if(w=='S')app->staff_skip.press(staff_skip_available(hwnd,*app),staff_skip_modified(),repeat,std::uint32_t(host_ms()));
@@ -3192,7 +3075,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                 app->recording_timing.boundary();
                 if(app->stage_scene&&app->gameplay_audio_enabled)sync_gameplay_bgm(*app,app->smoke||(app->focused&&GetForegroundWindow()==hwnd&&!app->minimized&&!app->resizing));
             }else if(!repeat&&w==VK_ESCAPE&&(app->stage_scene->continue_prompt()||(!app->replay_playback&&app->stage_scene->run_over()&&!app->stage_scene->paused))){
-                if(!app->replay_playback&&!app->practice_session&&app->stage_scene->continue_choice==soew::EncounterScene::ContinueChoice::Choose){
+                if(!app->replay_playback&&!app->practice.session&&app->stage_scene->continue_choice==soew::EncounterScene::ContinueChoice::Choose){
                     const auto step=app->replay_session->cancel_continue(*app->stage_scene);
                     if(app->recorder&&!app->recorder->record(step.event))app->recorder.reset();
                     finalize_replay(*app);
@@ -3339,13 +3222,13 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                 if(was_options&&soew::Settings::from(app->menu)!=previous_settings)save_settings(*app);
                 if(fullscreen_failed)app->settings_warning="Could not switch fullscreen mode";
                 if(was_shots&&was_allowed&&(input&Menu::confirm)&&app->menu.shot_confirmed){
-                    if(app->practice_panel.open_from_shot(app->practice_menu,app->menu))app->practice_visible=true;
+                    if(soew::open_practice_from_shot(app->practice.panel,app->practice.menu,app->menu))app->practice.visible=true;
                     else transition_page(*app,[app]{launch_selected_stage(*app);});
                 }
                 if(was_music&&music&&was_allowed&&(input&Menu::confirm)){app->music_comment_scroll=0;start_preview(*app,app->menu.music_selected);}
                 if(was_options&&was_allowed&&(previous_settings.music!=app->menu.music||reset_options))start_preview(*app,app->loaded_track);
                 else if(was_options&&previous_settings.audio_levels!=app->menu.audio_levels)update_audio_levels(*app);
-                if(action==Menu::practice_entry)transition_page(*app,[app,page_notice]{app->menu.begin_practice_shot_select(app->practice_menu.spec.shot);page_notice();});
+                if(action==Menu::practice_entry)transition_page(*app,[app,page_notice]{app->menu.begin_practice_shot_select(app->practice.menu.spec.shot);page_notice();});
                 if(action==7)transition_page(*app,[app]{open_replay_browser(*app);});
                 if(action==Menu::about_entry)transition_page(*app,[app]{app->about_visible=true;app->about_letters=0;app->notice.clear();});
                 if(action==5) { DestroyWindow(hwnd); return 0; }
@@ -3354,7 +3237,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                     app->score_animation.reset();app->score_clock.reset(host_ms());
                     app->notice=app->tr(L"移植版のローカルハイスコア",L"Local high scores",L"本地最高分",L"本機最高分");
                 });
-                if(action<0&&!app->stage_scene&&!app->practice_visible&&!app->page_transition.active())page_notice();
+                if(action<0&&!app->stage_scene&&!app->practice.visible&&!app->page_transition.active())page_notice();
             }
         } else if(w==VK_ESCAPE) {DestroyWindow(hwnd);return 0;}
         caption(hwnd, *app); InvalidateRect(hwnd, nullptr, FALSE); return 0;
@@ -3378,19 +3261,19 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
     case WM_MOUSEMOVE:
         if(practice_pointer_captured(*app)){
             if(const auto point=practice_mouse(hwnd,*app,message_point(l),true)){
-                if(app->practice_panel.slider_drag)app->practice_panel.move_slider(app->practice_menu,*point);
-                else if(app->practice_tools.slider_drag)app->practice_tools.move_slider(*point);
-                else app->practice_drag.move(*point);
+                if(app->practice.panel.slider_drag)app->practice.panel.move_slider(app->practice.menu,*point);
+                else if(app->practice.tools.slider_drag)app->practice.tools.move_slider(*point);
+                else app->practice.drag.move(*point);
             }
             InvalidateRect(hwnd,nullptr,FALSE);return 0;
         }
         break;
     case WM_LBUTTONUP:
         if(practice_pointer_captured(*app)){
-            if(app->practice_panel.slider_drag)
-                if(const auto point=practice_mouse(hwnd,*app,message_point(l),true))app->practice_panel.move_slider(app->practice_menu,*point);
-            if(app->practice_tools.slider_drag)
-                if(const auto point=practice_mouse(hwnd,*app,message_point(l),true))app->practice_tools.move_slider(*point);
+            if(app->practice.panel.slider_drag)
+                if(const auto point=practice_mouse(hwnd,*app,message_point(l),true))app->practice.panel.move_slider(app->practice.menu,*point);
+            if(app->practice.tools.slider_drag)
+                if(const auto point=practice_mouse(hwnd,*app,message_point(l),true))app->practice.tools.move_slider(*point);
             end_practice_drag(hwnd,*app);InvalidateRect(hwnd,nullptr,FALSE);return 0;
         }
         break;
@@ -3402,7 +3285,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
         break;
     case WM_LBUTTONDOWN:
         if(const auto point=practice_mouse(hwnd,*app,message_point(l))){
-            auto &tools=app->practice_tools;
+            auto &tools=app->practice.tools;
             if(tools.open){
                 if(tools.in_header(*point))start_practice_drag(hwnd,*app,tools.window,tools.base,*point);
                 else if(const int row=tools.row_at(*point);row>=0){
@@ -3411,17 +3294,17 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                 }
                 InvalidateRect(hwnd,nullptr,FALSE);return 0;
             }
-            if(app->practice_visible&&practice_tools_available(*app)){
-                auto &panel=app->practice_panel;
+            if(app->practice.visible&&practice_tools_available(*app)){
+                auto &panel=app->practice.panel;
                 if(panel.in_header(*point))start_practice_drag(hwnd,*app,panel.window,panel.base(),*point,panel.shadow);
-                else if(panel.begin_slider(app->practice_menu,*point))SetCapture(hwnd);
-                else if(const auto input=panel.point(app->practice_menu,*point)){
-                    app->practice_menu.update(0);
+                else if(panel.begin_slider(app->practice.menu,*point))SetCapture(hwnd);
+                else if(const auto input=panel.point(app->practice.menu,*point)){
+                    app->practice.menu.update(0);
                     update_practice_panel(*app,input);caption(hwnd,*app);
                 }
                 InvalidateRect(hwnd,nullptr,FALSE);return 0;
             }
-            auto &assist=app->practice_assist;
+            auto &assist=app->practice.assist;
             if(assist.open&&live_assist_controls(*app)){
                 if(assist.in_header(*point)){start_practice_drag(hwnd,*app,assist.window,assist.base,*point);return 0;}
                 if(const int row=assist.row_at(*point);row>=0){assist.toggle_row(row);InvalidateRect(hwnd,nullptr,FALSE);return 0;}
@@ -3433,7 +3316,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
         break;
     case WM_MOUSEWHEEL:
         if(app->menu.music_room){scroll_music_comment(hwnd,*app,static_cast<short>(HIWORD(w))>0?-3:3);return 0;}
-        if(app->practice_tools.open)return 0;
+        if(app->practice.tools.open)return 0;
         title_demo_activity(*app);
         break;
     case WM_DPICHANGED: {
@@ -3545,9 +3428,9 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                 (app->stage_intro.showing_eye()||phase==Phase::LoadWait||phase==Phase::Ready);
             if(show_stage_intro)soew::StageIntro::paint(app->composed.pixels,app->stage_intro_art->pixels);
             else{
-                app->stage_scene->render(app->composed.pixels,!app->practice_result,app->menu.smooth_background,app->scroll_phase,
+                app->stage_scene->render(app->composed.pixels,!app->practice.result,app->menu.smooth_background,app->scroll_phase,
                     &app->motion_before,app->motion_stride,app->coop_view_seat);
-                if(!app->stage_intro.revealing()&&app->menu.hitboxes!=soew::HitboxMode::Off&&!app->practice_result&&!app->replay_menu.active())app->stage_scene->render_hitboxes(app->composed.pixels);
+                if(!app->stage_intro.revealing()&&app->menu.hitboxes!=soew::HitboxMode::Off&&!app->practice.result&&!app->replay_menu.active())app->stage_scene->render_hitboxes(app->composed.pixels);
                 if(app->stage_intro.revealing())compose_curtain(app->composed,app->font,true,app->stage_intro.reveal_frame());
                 else{
                     compose_dialogue_text(app->composed,*app->stage_scene,lang,app->story_translation(),app->wiki_english_story);
@@ -3598,25 +3481,25 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                     layout::draw_power_gauge(pixels,scene.seat_pickups(i).power,power_y,ink);
                 }
             }
-            const bool show_details=!app->local_coop&&(app->replay_playback?app->menu.show_more_info:app->practice_assist.info);
+            const bool show_details=!app->local_coop&&(app->replay_playback?app->menu.show_more_info:app->practice.assist.info);
             if(!app->stage_intro.active()&&!show_stage_intro){
                 if(const auto &scene=*app->stage_scene;scene.coop){
                     namespace layout=soew::coop_hud;
                     draw_info_panel(app->composed,scene,std::nullopt,
                         {layout::encounter_top(scene.seat_count()),layout::bottom,false},lang);
                 }else
-                    draw_debug_info(app->composed,*app->stage_scene,app->practice_session,show_details,
+                    draw_debug_info(app->composed,*app->stage_scene,app->practice.session,show_details,
                         app->replay_playback?soew::gameplay_display_language(lang,app->stage_scene->language):lang);
-                if(show_details&&!app->practice_tools.open)
+                if(show_details&&!app->practice.tools.open)
                     soew::practice_keys::draw(app->composed.pixels,app->hud_input);
             }
-            if(!app->replay_playback&&!app->practice_tools.open&&!app->stage_scene->paused&&app->lock_timer_frames){
+            if(!app->replay_playback&&!app->practice.tools.open&&!app->stage_scene->paused&&app->lock_timer_frames){
                 const auto centis=app->lock_timer_frames*100ull*soew::pc98_refresh_den/soew::pc98_refresh_num;
                 const auto text=std::to_wstring(centis/100)+L"."+(centis%100<10?L"0":L"")+std::to_wstring(centis%100)+L" s";
                 dim_practice_overlay(app->composed,{32,16,120,34});
                 display_text(app->composed,text,35,17,0xffffff,lang,83);
             }
-            if(app->run_pause_menu||app->practice_escape||(app->confirmed_coop&&app->confirmed_coop->paused)){
+            if(app->run_pause_menu||app->practice.escape||(app->confirmed_coop&&app->confirmed_coop->paused)){
                 const auto ml=lang;
                 const auto menu_text=[&](const wchar_t *ja,const wchar_t *en,const wchar_t *hans,const wchar_t *hant){return soew::localized(ml,ja,en,hans,hant);};
                 const auto center=[&](std::wstring_view text,int y,std::uint32_t color){display_text(app->composed,text,224-display_text_width(text,ml)/2,y,color,ml);};
@@ -3683,24 +3566,24 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
             compose_native_board(app->composed,app->font,entries,app->review_rank,lang,false,
                 app->score_review==App::ScoreReview::BeforeContinue,app->pending_score?&*app->pending_score:nullptr,app->score_signature);
         }
-        if(app->practice_visible)app->composed=practice_frame(*app);
-        if(app->practice_session&&app->stage_scene&&!app->practice_visible&&app->practice_result){
+        if(app->practice.visible)app->composed=practice_frame(*app);
+        if(app->practice.session&&app->stage_scene&&!app->practice.visible&&app->practice.result){
             for(int y=112;y<302;++y)std::fill_n(app->composed.pixels.begin()+y*640+48,352,0x111111);
             using PracticeResult=soew::PracticeSession::Result;
             const auto draw=[&](std::wstring_view value,int x,int y,std::uint32_t color,int width){display_text(app->composed,value,x,y,color,lang,width);};
-            const auto result=app->practice_session->simulation_error()?tr(L"練習中断：エラー",L"Practice Stopped: Error",L"练习中断：出错",L"練習中斷：發生錯誤"):
-                app->practice_session->result()==PracticeResult::Success?tr(L"練習クリア",L"Practice Clear",L"练习通关",L"練習通關"):tr(L"練習ゲームオーバー",L"Practice Game Over",L"练习失败",L"練習失敗");
+            const auto result=app->practice.session->simulation_error()?tr(L"練習中断：エラー",L"Practice Stopped: Error",L"练习中断：出错",L"練習中斷：發生錯誤"):
+                app->practice.session->result()==PracticeResult::Success?tr(L"練習クリア",L"Practice Clear",L"练习通关",L"練習通關"):tr(L"練習ゲームオーバー",L"Practice Game Over",L"练习失败",L"練習失敗");
             draw(result,80,128,0xffffff,304);
-            const bool random=app->practice_session->recipe.seed_mode==soew::PracticeSeedMode::Random;
+            const bool random=app->practice.session->recipe.seed_mode==soew::PracticeSeedMode::Random;
             const wchar_t *items[]={random?tr(L"R　新しいシードで再挑戦",L"R  Retry with new seed",L"R  用新种子重试",L"R  用新種子重試"):tr(L"R　同じシードで再挑戦",L"R  Retry same seed",L"R  用相同种子重试",L"R  用相同種子重試"),words::save_replay(lang),tr(L"Q　練習メニュー",L"Q  Practice Menu",L"Q  练习菜单",L"Q  練習選單"),tr(L"タイトルへ戻る",L"Return to Title",L"返回标题画面",L"返回標題畫面")};
             for(int i=0;i<4;++i){
                 const bool disabled=i==1&&!can_save_replay(*app);
-                draw(items[i],80,164+i*32,disabled?0x777777:app->practice_choice==i?0xffff00:0xaaaaaa,304);
+                draw(items[i],80,164+i*32,disabled?0x777777:app->practice.choice==i?0xffff00:0xaaaaaa,304);
             }
         }
-        if(app->practice_assist.open&&!app->practice_tools.open&&live_assist_controls(*app))
-            draw_practice_assist(app->composed,app->practice_assist,lang);
-        if(app->practice_tools.open)draw_practice_tools(app->composed,*app);
+        if(app->practice.assist.open&&!app->practice.tools.open&&live_assist_controls(*app))
+            draw_practice_assist(app->composed,app->practice.assist,lang);
+        if(app->practice.tools.open)draw_practice_tools(app->composed,*app);
         if(app->replay_menu.active())compose_replay_menu(*app);
         }
         }
@@ -3731,7 +3614,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
             }
             {const HostPerf::Span span(app->host_perf.get(),HostPerf::Metric::PresentCommit);app->presenter.commit(dc);}
             if(app->host_perf)app->host_perf->submitted();
-            app->last_paint_practice=app->practice_session&&!app->practice_visible;app->retry_probe.presented(*app);
+            app->last_paint_practice=app->practice.session&&!app->practice.visible;app->retry_probe.presented(*app);
         }
         ++app->paints;
         }catch(const std::exception &error){
@@ -3747,17 +3630,17 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
             auto fail=[&](const char *reason){std::cerr<<"async_practice_failure="<<reason<<" step="<<app->async_practice_step<<" elapsed_ms="<<now-app->async_practice_started<<'\n';app->failed=true;DestroyWindow(hwnd);};
             if(now-app->async_practice_started>120000){fail("timeout");return 0;}
             if(app->retry_probe.mode>=0){app->retry_probe.step(hwnd,*app);return 0;}
-            auto start=[&](int music){app->menu.music=music;app->practice_visible=true;app->practice_panel.open(app->practice_menu,soew::PracticePanel::Page::Setup);app->practice_menu.allowed=true;app->async_practice_phase_started=now;SendMessageW(hwnd,WM_KEYDOWN,VK_RETURN,0);SendMessageW(hwnd,WM_KEYUP,VK_RETURN,0);};
+            auto start=[&](int music){app->menu.music=music;app->practice.visible=true;app->practice.panel.open(app->practice.menu,soew::PracticePanel::Page::Setup);app->practice.menu.allowed=true;app->async_practice_phase_started=now;SendMessageW(hwnd,WM_KEYDOWN,VK_RETURN,0);SendMessageW(hwnd,WM_KEYUP,VK_RETURN,0);};
             auto log=[&](const char *label){std::cout<<"async_practice="<<label<<" elapsed_ms="<<now-app->async_practice_phase_started<<" total_ms="<<now-app->async_practice_started<<'\n';};
             switch(app->async_practice_step){
             case 0:
                 app->menu.reduced=true;
-                app->practice_menu.spec=soew::PracticeSpec{};app->practice_menu.spec.stage=1;app->practice_menu.spec.section=soew::PracticeSection::Chapter;app->practice_menu.spec.chapter_id=50;
-                if(!soew::validate_practice(app->practice_menu.spec,app->practice_menu.capabilities).empty()){fail("invalid chapter 50");break;}
+                app->practice.menu.spec=soew::PracticeSpec{};app->practice.menu.spec.stage=1;app->practice.menu.spec.section=soew::PracticeSection::Chapter;app->practice.menu.spec.chapter_id=50;
+                if(!soew::validate_practice(app->practice.menu.spec,app->practice.menu.capabilities).empty()){fail("invalid chapter 50");break;}
                 start(1);if(!app->practice_load){fail("scene future not started");break;}SendMessageW(hwnd,WM_KEYDOWN,VK_ESCAPE,0);if(!app->practice_load_cancelled){fail("scene cancellation not recorded");break;}log("scene_cancel_requested");app->async_practice_step=1;break;
             case 1:
                 if(app->practice_load||app->practice_audio_load)break;
-                if(app->stage_scene||app->practice_session||app->practice_builder||app->practice_load_cancelled){fail("cancelled scene published");break;}
+                if(app->stage_scene||app->practice.session||app->practice_builder||app->practice_load_cancelled){fail("cancelled scene published");break;}
                 log("scene_cancel_drained");start(1);if(!app->practice_load){fail("restart scene future missing");break;}app->async_practice_step=2;break;
             case 2:
                 if(app->practice_audio_load&&app->async_exit_test){std::cout<<"async_exit=destroy_during_audio\n";DestroyWindow(hwnd);break;}
@@ -3766,13 +3649,13 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                 break;
             case 3:
                 if(app->practice_load||app->practice_audio_load)break;
-                if(app->stage_scene||app->practice_session||app->practice_builder||app->practice_load_cancelled){fail("cancelled audio published");break;}
+                if(app->stage_scene||app->practice.session||app->practice_builder||app->practice_load_cancelled){fail("cancelled audio published");break;}
                 log("audio_cancel_drained");start(1);if(!app->practice_load){fail("FM scene future missing");break;}app->async_practice_step=4;break;
             case 4: case 5:
-                if(app->stage_scene&&app->practice_session){
+                if(app->stage_scene&&app->practice.session){
                     const int music=app->async_practice_step==4?1:2;
-                    const auto measure=soew::practice_music_measure(app->practice_session->recipe);
-                    if(app->practice_session->recipe.stage!=1||app->practice_session->recipe.chapter_id!=50||!app->stage_scene->reduced_effects||!app->audio.active()||app->midi_mode!=(music==2)||app->audio.requested_measure()!=measure||app->audio.positioned_measure()!=measure){fail("published scene or audio mismatch");break;}
+                    const auto measure=soew::practice_music_measure(app->practice.session->recipe);
+                    if(app->practice.session->recipe.stage!=1||app->practice.session->recipe.chapter_id!=50||!app->stage_scene->reduced_effects||!app->audio.active()||app->midi_mode!=(music==2)||app->audio.requested_measure()!=measure||app->audio.positioned_measure()!=measure){fail("published scene or audio mismatch");break;}
                     log(music==1?"fm_measure_90":"midi_measure_90");
                     if(music==1){leave_practice(*app,false);start(2);if(!app->practice_load){fail("MIDI scene future missing");break;}app->async_practice_step=5;}
                     else {app->stage_scene->meira_appearance=false;app->stage_scene->meira_enabled=false;app->stage_scene->preboss_started=false;app->stage_scene->rika_enabled=false;app->gameplay_audio_attempted=-1;sync_gameplay_bgm(*app,true);if(!app->gameplay_audio_load){fail("gameplay audio future missing");break;}app->async_practice_step=6;}
@@ -3785,18 +3668,18 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
             case 7:
                 sync_gameplay_bgm(*app,false);if(app->gameplay_audio_load)break;
                 if(app->playing_track!=7||!app->audio.paused()){fail("boss audio publication mismatch");break;}
-                log("gameplay_stage_to_boss");leave_practice(*app,false);app->practice_menu.spec.chapter_id=0;app->practice_menu.spec.seed_mode=soew::PracticeSeedMode::Fixed;start(0);app->async_practice_step=8;break;
+                log("gameplay_stage_to_boss");leave_practice(*app,false);app->practice.menu.spec.chapter_id=0;app->practice.menu.spec.seed_mode=soew::PracticeSeedMode::Fixed;start(0);app->async_practice_step=8;break;
             case 8: case 11:{
-                if(!app->practice_session)break;
+                if(!app->practice.session)break;
                 const bool random=app->async_practice_step==11;
                 if(!app->recorder){fail("recording not created");break;}
-                app->retry_start_hash=app->recorder->replay().practice->start_hash;app->retry_prior_seed=app->practice_session->seed();
+                app->retry_start_hash=app->recorder->replay().practice->start_hash;app->retry_prior_seed=app->practice.session->seed();
                 app->retry_prior_starts=app->gameplay_audio_starts;
                 SendMessageW(hwnd,WM_KEYDOWN,VK_ESCAPE,0);InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);
-                const auto pause_pixels=app->composed.pixels;const auto ticks=app->practice_session->samples();
+                const auto pause_pixels=app->composed.pixels;const auto ticks=app->practice.session->samples();
                 SendMessageW(hwnd,WM_KEYDOWN,'R',0);SendMessageW(hwnd,WM_KEYDOWN,'R',1LL<<30);SendMessageW(hwnd,WM_KEYDOWN,'R',0);
                 InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);
-                if(!app->practice_retry||app->practice_visible||!app->practice_load||app->recorder||app->composed.pixels!=pause_pixels||app->practice_session->samples()!=ticks){fail("retry did not hold previous frame and recording boundary");break;}
+                if(!app->practice_retry||app->practice.visible||!app->practice_load||app->recorder||app->composed.pixels!=pause_pixels||app->practice.session->samples()!=ticks){fail("retry did not hold previous frame and recording boundary");break;}
                 SendMessageW(hwnd,WM_KILLFOCUS,0,0);app->async_practice_step=random?12:9;break;
             }
             case 9: case 12:
@@ -3807,15 +3690,15 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
             case 10: case 13:{
                 if(app->practice_retry)break;
                 const bool random=app->async_practice_step==13;
-                if(!app->recorder||!app->practice_session||!app->recorder->replay().events.empty()||app->practice_session->samples()||app->gameplay_audio_starts!=app->retry_prior_starts+1||app->practice_escape||app->practice_visible){fail("retry published with samples or wrong count");break;}
-                if(random?(((app->practice_session->seed()^app->retry_prior_seed)&0xffffffu)==0):(app->recorder->replay().practice->start_hash!=app->retry_start_hash||app->practice_session->seed()!=app->retry_prior_seed)){fail("retry seed or starting digest mismatch");break;}
-                if(!random){leave_practice(*app,false);app->practice_menu.spec.seed_mode=soew::PracticeSeedMode::Random;start(0);app->async_practice_step=11;}
+                if(!app->recorder||!app->practice.session||!app->recorder->replay().events.empty()||app->practice.session->samples()||app->gameplay_audio_starts!=app->retry_prior_starts+1||app->practice.escape||app->practice.visible){fail("retry published with samples or wrong count");break;}
+                if(random?(((app->practice.session->seed()^app->retry_prior_seed)&0xffffffu)==0):(app->recorder->replay().practice->start_hash!=app->retry_start_hash||app->practice.session->seed()!=app->retry_prior_seed)){fail("retry seed or starting digest mismatch");break;}
+                if(!random){leave_practice(*app,false);app->practice.menu.spec.seed_mode=soew::PracticeSeedMode::Random;start(0);app->async_practice_step=11;}
                 else{SendMessageW(hwnd,WM_KEYDOWN,'R',0);SendMessageW(hwnd,WM_KEYDOWN,VK_ESCAPE,0);app->async_practice_step=14;}
                 break;
             }
             case 14:
                 if(app->practice_load||app->practice_audio_load)break;
-                if(!app->practice_visible||app->practice_retry||app->recorder||app->stage_scene||app->practice_session){fail("cancelled retry published");break;}
+                if(!app->practice.visible||app->practice_retry||app->recorder||app->stage_scene||app->practice.session){fail("cancelled retry published");break;}
                 log("retry_pause_pixels_focus_fixed_random_cancel");DestroyWindow(hwnd);break;
             }
             return 0;
@@ -3833,7 +3716,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
             }
 #endif
             if(!app->stage_scene||!app->gameplay_audio_enabled||app->practice_builder||app->practice_load||app->practice_audio_load)drain_gameplay_audio(*app);
-            if(app->focused&&GetForegroundWindow()==hwnd&&practice_keys_released())app->practice_menu.update(0);
+            if(app->focused&&GetForegroundWindow()==hwnd&&practice_keys_released())app->practice.menu.update(0);
             const bool enabled=(app->timed_test || app->retry_probe.mode>=0 || app->score_timed_test || (app->focused&&GetForegroundWindow()==hwnd))&&!app->minimized&&!app->resizing; // timed test controls activity; normal runs require real foreground
             if(app->host_perf){app->host_perf->timer(host_perf_phase(*app,enabled));host_perf_resources(*app);}
             const bool replay_menu_active=app->replay_menu.active();
@@ -3866,9 +3749,9 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                 if(steps)InvalidateRect(hwnd,nullptr,FALSE);
                 return 0;
             }
-            if(app->practice_tools.open){
+            if(app->practice.tools.open){
                 app->stage_clock.advance(now,false);
-                auto &panel=app->practice_tools;
+                auto &panel=app->practice.tools;
                 if(enabled&&panel.reaction.active()){
                     const bool arrows=(GetAsyncKeyState(VK_UP)|GetAsyncKeyState(VK_DOWN)|GetAsyncKeyState(VK_LEFT)|GetAsyncKeyState(VK_RIGHT))&0x8000;
                     panel.reaction_now=host_us();panel.reaction.observe(panel.reaction_now,arrows);
@@ -3941,7 +3824,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                 }
                 const bool coop=app->local_coop.has_value();
                 const auto pace=coop?1u:app->stage_scene->presentation_slowdown();
-                const auto &advanced=app->practice_tools.options;
+                const auto &advanced=app->practice.tools.options;
                 const bool custom_speed=!coop&&!app->replay_playback;
                 const unsigned speed_num=custom_speed?advanced.rate_num():1;
                 const unsigned speed_den=custom_speed?advanced.rate_den():1;
@@ -3957,9 +3840,9 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                 }else base_steps=app->stage_clock.advance(now,stage_active,pace,(timing_active||app->host_perf)?&timing:nullptr,speed_num,speed_den);
                 if(app->display_frames_active&&stage_active)
                     app->scroll_phase=soew::display_subframe(app->scroll_phase,app->presentation_phase(pace,speed_num,speed_den),base_steps);
-                if(app->fast_retry_left&&app->practice_session&&!app->replay_playback){
+                if(app->fast_retry_left&&app->practice.session&&!app->replay_playback){
                     app->fast_retry_left-=std::min(app->fast_retry_left,base_steps);
-                    if(!app->fast_retry_left)begin_practice(*app,app->practice_session->recipe,true);
+                    if(!app->fast_retry_left)begin_practice(*app,app->practice.session->recipe,true);
                     return 0;
                 }
                 app->recording_timing.observe(timing_active,timing);
@@ -4043,25 +3926,25 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
 #endif
                         app->hud_input=gameplay?input:0;
                         if(!app->local_coop)apply_live_assists(*app);
-                        if(app->practice_session){
+                        if(app->practice.session){
                             const auto event=soew::practice_replay_tick(*app->stage_scene,input,group,fast,pointer);
-                            const auto samples=app->practice_session->samples();
-                            app->practice_session->tick(*app->stage_scene,event.input,event.dialogue_group,event.dialogue_fast_forward,event.pointer);
-                            const bool consumed=app->practice_session->samples()!=samples;
+                            const auto samples=app->practice.session->samples();
+                            app->practice.session->tick(*app->stage_scene,event.input,event.dialogue_group,event.dialogue_fast_forward,event.pointer);
+                            const bool consumed=app->practice.session->samples()!=samples;
                             logic_frames+=consumed;
                             if(app->recorder&&consumed&&!app->recorder->record(event))app->recorder.reset();
                             if(advanced.enabled(soew::PracticeAdvanced::FastRetry)&&app->stage_scene->life.total_misses!=prior_misses){
                                 app->fast_retry_left=soew::PracticeAdvanced::retry_frames;
                                 InvalidateRect(hwnd,nullptr,FALSE);break;
                             }
-                            if(app->practice_session->result()!=soew::PracticeSession::Result::Running){
-                                if(app->practice_session->simulation_error()){
+                            if(app->practice.session->result()!=soew::PracticeSession::Result::Running){
+                                if(app->practice.session->simulation_error()){
                                     app->recorder.reset();
-                                    std::cerr<<"Practice simulation stopped: "<<app->practice_session->error()<<'\n';
+                                    std::cerr<<"Practice simulation stopped: "<<app->practice.session->error()<<'\n';
                                     app->notice=app->tr(L"シミュレーションのエラーで練習を停止しました",L"Practice stopped: simulation error",L"模拟出错，练习已停止",L"模擬發生錯誤，練習已停止");
                                 }
                                 if(app->stage_scene->boss_terminal_frame()){InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);}
-                                app->practice_result=true;app->practice_menu.allowed=false;app->practice_choice=0;app->stage_scene->paused=true;app->audio.pause(true);break;
+                                app->practice.result=true;app->practice.menu.allowed=false;app->practice.choice=0;app->stage_scene->paused=true;app->audio.pause(true);break;
                             }
                         }else{
                             auto event=soew::normalize_replay_tick(input,group,fast);event.pointer=pointer;
@@ -4293,13 +4176,13 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
             using Tools=soew::PracticeToolsPanel;
             const auto initial_hitboxes=app->menu.hitboxes;
             const auto initial_autofire=app->menu.option_value(Option::Autofire);
-            option_key(VK_F12);app->check(app->practice_tools.open);
-            app->practice_tools.focus=Tools::first_setting;
+            option_key(VK_F12);app->check(app->practice.tools.open);
+            app->practice.tools.focus=Tools::first_setting;
             option_key(VK_RIGHT);
             app->check(app->menu.hitboxes==static_cast<Hitboxes>(Menu::ring(static_cast<int>(initial_hitboxes),1,3)));
             option_key(VK_DOWN);option_key(VK_RETURN);
             app->check(app->menu.option_value(Option::Autofire)==Menu::ring(initial_autofire,1,3));
-            option_key(VK_F12);app->check(!app->practice_tools.open&&app->menu.option()==Option::Hitboxes);
+            option_key(VK_F12);app->check(!app->practice.tools.open&&app->menu.option()==Option::Hitboxes);
             option_key(VK_LEFT);app->check(app->menu.hitboxes==initial_hitboxes);
             for(int i=0;i<4;++i)option_key(VK_DOWN);
             app->check(app->menu.option()==Option::Focus&&app->menu.focus_enabled);
@@ -4314,8 +4197,8 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
             InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);
             auto initial_options=app->frames[0];compose_options(initial_options,app->font,app->menu,app->settings_warning);
             const int target_language=Menu::ring(static_cast<int>(initial_language),1,4);
-            option_key(VK_F12);app->check(app->practice_tools.open);
-            app->practice_tools.focus=Tools::first_language+target_language;
+            option_key(VK_F12);app->check(app->practice.tools.open);
+            app->practice.tools.focus=Tools::first_language+target_language;
             option_key(VK_RETURN);option_key(VK_F12);
             InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);
             auto translated_options=app->frames[0];compose_options(translated_options,app->font,app->menu,app->settings_warning);
@@ -4680,7 +4563,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                     if(i%32==0){InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);}
                 }
                 app->check(app->ending_player->finished()&&extra_card==win&&app->score_review==App::ScoreReview::Terminal&&app->review_rank==4&&!app->pending_score);
-                app->check(!app->native_scores&&!app->settings_enabled&&!app->practice_store);
+                app->check(!app->native_scores&&!app->settings_enabled&&!app->practice.store);
                 InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);
                 app->score_review_armed=true;SendMessageW(hwnd,WM_KEYDOWN,win?VK_RETURN:VK_ESCAPE,0);
                 app->check(!app->ending_player&&!app->pending_score&&app->score_review==App::ScoreReview::None&&app->loaded_track==0&&app->playing_track==(mode==0?-1:0));
@@ -4690,39 +4573,39 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
             app->menu.shot_screen=false;app->menu.music_room=true;app->menu.options=false;
             for(unsigned i=0;i<40;++i){app->menu.update(0);SendMessageW(hwnd,WM_KEYDOWN,i%2?VK_UP:VK_DOWN,0);UpdateWindow(hwnd);app->check(app->composed.pixels.size()==640*400);SendMessageW(hwnd,WM_KEYUP,i%2?VK_UP:VK_DOWN,0);}
             app->menu.music_room=false;app->menu.options=false;app->menu.selected=Menu::practice_entry;app->menu.allowed=true;
-            SendMessageW(hwnd,WM_KEYDOWN,VK_RETURN,0);app->check(app->menu.practice_shot_select()&&!app->practice_visible);
+            SendMessageW(hwnd,WM_KEYDOWN,VK_RETURN,0);app->check(app->menu.practice_shot_select()&&!app->practice.visible);
             SendMessageW(hwnd,WM_KEYUP,VK_RETURN,0);SendMessageW(hwnd,WM_KEYDOWN,VK_RETURN,0);
-            app->check(app->practice_visible&&!app->menu.shot_screen&&!app->stage_scene);
+            app->check(app->practice.visible&&!app->menu.shot_screen&&!app->stage_scene);
             InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);
             if(!app->evidence_dir.empty())dump(practice_frame(*app),app->evidence_dir/"practice-menu.bmp");
-            app->practice_menu.spec=soew::PracticeSpec{};app->practice_menu.spec.dynamic_rank=-6;begin_practice(*app,app->practice_menu.spec);for(unsigned step=0;step<250&&app->practice_builder;++step)advance_practice(*app);app->check(app->stage_scene&&app->practice_session&&app->stage_scene->meira_enabled&&app->playing_track==7);InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);
-            app->check(app->stage_scene->life.playperf==app->practice_session->recipe.dynamic_rank&&app->stage_scene->bullet_core.playperf==app->practice_session->recipe.dynamic_rank);
+            app->practice.menu.spec=soew::PracticeSpec{};app->practice.menu.spec.dynamic_rank=-6;begin_practice(*app,app->practice.menu.spec);for(unsigned step=0;step<250&&app->practice_builder;++step)advance_practice(*app);app->check(app->stage_scene&&app->practice.session&&app->stage_scene->meira_enabled&&app->playing_track==7);InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);
+            app->check(app->stage_scene->life.playperf==app->practice.session->recipe.dynamic_rank&&app->stage_scene->bullet_core.playperf==app->practice.session->recipe.dynamic_rank);
             app->check(app->stage_scene->ticks==0);
             const auto dump_practice_info=[&](bool details,const char* filename){
                 if(app->evidence_dir.empty())return;
                 Frame proof{640,400,std::vector<std::uint32_t>(640*400)};
                 app->stage_scene->render(proof.pixels);
-                draw_debug_info(proof,*app->stage_scene,app->practice_session,details,app->menu.language);
+                draw_debug_info(proof,*app->stage_scene,app->practice.session,details,app->menu.language);
                 dump(proof,app->evidence_dir/filename);
             };
             app->menu.show_more_info=true;InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);app->check(app->composed.w==640);dump_practice_info(true,"hud-more-info.bmp");
             app->menu.show_more_info=false;InvalidateRect(hwnd,nullptr,FALSE);UpdateWindow(hwnd);app->check(app->composed.w==640);dump_practice_info(false,"hud-practice-boss-only.bmp");
             const auto practice_tick=app->stage_scene->ticks;SendMessageW(hwnd,WM_KEYDOWN,'R',0);app->check(app->practice_builder.has_value());for(unsigned step=0;step<250&&app->practice_builder;++step)advance_practice(*app);app->check(app->stage_scene->ticks==practice_tick);
-            SendMessageW(hwnd,WM_KEYUP,'R',0);SendMessageW(hwnd,WM_KEYDOWN,VK_ESCAPE,0);app->check(app->practice_escape&&app->stage_scene->paused);SendMessageW(hwnd,WM_KEYUP,VK_ESCAPE,0);SendMessageW(hwnd,WM_KEYDOWN,VK_ESCAPE,0);app->check(!app->practice_escape&&!app->stage_scene->paused);
-            app->stage_scene->meira.done=true;app->practice_session->tick(*app->stage_scene,0);app->check(app->practice_session->result()==soew::PracticeSession::Result::Success&&!app->stage_scene->dialogue.postboss);leave_practice(*app,false);app->check(app->practice_visible&&!app->stage_scene);
-            auto random_recipe=app->practice_menu.spec;random_recipe.seed_mode=soew::PracticeSeedMode::Random;
+            SendMessageW(hwnd,WM_KEYUP,'R',0);SendMessageW(hwnd,WM_KEYDOWN,VK_ESCAPE,0);app->check(app->practice.escape&&app->stage_scene->paused);SendMessageW(hwnd,WM_KEYUP,VK_ESCAPE,0);SendMessageW(hwnd,WM_KEYDOWN,VK_ESCAPE,0);app->check(!app->practice.escape&&!app->stage_scene->paused);
+            app->stage_scene->meira.done=true;app->practice.session->tick(*app->stage_scene,0);app->check(app->practice.session->result()==soew::PracticeSession::Result::Success&&!app->stage_scene->dialogue.postboss);leave_practice(*app,false);app->check(app->practice.visible&&!app->stage_scene);
+            auto random_recipe=app->practice.menu.spec;random_recipe.seed_mode=soew::PracticeSeedMode::Random;
             begin_practice(*app,random_recipe);for(unsigned step=0;step<250&&app->practice_builder;++step)advance_practice(*app);
-            if(!app->practice_session)throw std::runtime_error("Random Practice failed to launch");
-            const auto random_seed=app->practice_session->seed();
+            if(!app->practice.session)throw std::runtime_error("Random Practice failed to launch");
+            const auto random_seed=app->practice.session->seed();
             SendMessageW(hwnd,WM_KEYDOWN,VK_ESCAPE,0);SendMessageW(hwnd,WM_KEYUP,VK_ESCAPE,0);
             SendMessageW(hwnd,WM_KEYDOWN,'R',0);SendMessageW(hwnd,WM_KEYUP,'R',0);
             for(unsigned step=0;step<250&&app->practice_builder;++step)advance_practice(*app);
-            app->check(app->practice_session&&app->practice_session->recipe==random_recipe&&((app->practice_session->seed()^random_seed)&0x00ffffffu)!=0);
+            app->check(app->practice.session&&app->practice.session->recipe==random_recipe&&((app->practice.session->seed()^random_seed)&0x00ffffffu)!=0);
             leave_practice(*app,false);
-            begin_practice(*app,app->practice_menu.spec);SendMessageW(hwnd,WM_KEYDOWN,VK_ESCAPE,0);app->check(!app->practice_builder&&!app->stage_scene&&!app->practice_session&&app->practice_visible);
-            app->practice_menu.allowed=false;SendMessageW(hwnd,WM_KEYDOWN,'A',0);app->check(!app->practice_menu.allowed);
-            app->practice_menu.allowed=true;SendMessageW(hwnd,WM_KILLFOCUS,0,0);app->check(!app->practice_menu.allowed);SendMessageW(hwnd,WM_SETFOCUS,0,0);app->check(!app->practice_menu.allowed);
-            auto bad=app->practice_menu.spec;bad.stage=8;begin_practice(*app,bad);advance_practice(*app);app->check(app->practice_visible&&!app->stage_scene&&!app->practice_session&&!app->practice_menu.warning.empty());app->practice_visible=false;
+            begin_practice(*app,app->practice.menu.spec);SendMessageW(hwnd,WM_KEYDOWN,VK_ESCAPE,0);app->check(!app->practice_builder&&!app->stage_scene&&!app->practice.session&&app->practice.visible);
+            app->practice.menu.allowed=false;SendMessageW(hwnd,WM_KEYDOWN,'A',0);app->check(!app->practice.menu.allowed);
+            app->practice.menu.allowed=true;SendMessageW(hwnd,WM_KILLFOCUS,0,0);app->check(!app->practice.menu.allowed);SendMessageW(hwnd,WM_SETFOCUS,0,0);app->check(!app->practice.menu.allowed);
+            auto bad=app->practice.menu.spec;bad.stage=8;begin_practice(*app,bad);advance_practice(*app);app->check(app->practice.visible&&!app->stage_scene&&!app->practice.session&&!app->practice.menu.warning.empty());app->practice.visible=false;
             if(!app->evidence_dir.empty()){
                 const auto replay_dir=app->evidence_dir/"rep";
                 app->replay_dir=replay_dir;launch_stage(*app,0);
@@ -4790,7 +4673,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
 }
 bool locked_display_active(HWND hwnd,const App &app){
     if(app.smoke||app.timed_test||app.score_timed_test||app.async_practice_test||app.retry_probe.mode>=0||
-       !app.focused||app.minimized||app.resizing||app.practice_tools.open||GetForegroundWindow()!=hwnd)return false;
+       !app.focused||app.minimized||app.resizing||app.practice.tools.open||GetForegroundWindow()!=hwnd)return false;
     if(app.stage_scene)return !app.stage_intro.active()&&!app.ending_player&&!app.replay_menu.active()&&
         !app.practice_retry&&!app.score_release&&app.score_review==App::ScoreReview::None&&
         (app.local_coop?!app.stage_scene->paused:app.stage_scene->motion_active());
@@ -4922,15 +4805,15 @@ extern "C" EMSCRIPTEN_KEEPALIVE int soew_full_input_scene(int x,int y){
         return context==Context::Gameplay?1:context==Context::Continue?0:4;
     }
     const soew::PracticePoint point{x,y};
-    if(a.practice_tools.open)return 2;
-    if(a.practice_visible){
-        const auto &panel=a.practice_panel;
+    if(a.practice.tools.open)return 2;
+    if(a.practice.visible){
+        const auto &panel=a.practice.panel;
         if(!panel.window.bounds(panel.base()).contains(point))return 0;
-        return panel.in_header(point)||panel.slider_at(a.practice_menu,point)?2:3;
+        return panel.in_header(point)||panel.slider_at(a.practice.menu,point)?2:3;
     }
-    if(a.practice_assist.open&&live_assist_controls(a)&&
-        (a.practice_assist.in_header(point)||a.practice_assist.row_at(point)>=0))return 2;
-    if(!a.stage_scene||a.run_pause_menu||a.practice_escape||a.practice_result||a.replay_menu.active())return 0;
+    if(a.practice.assist.open&&live_assist_controls(a)&&
+        (a.practice.assist.in_header(point)||a.practice.assist.row_at(point)>=0))return 2;
+    if(!a.stage_scene||a.run_pause_menu||a.practice.escape||a.practice.result||a.replay_menu.active())return 0;
     const auto context=soew::replay_tick_context(*a.stage_scene);
     if(context==Context::Continue)return 0;
     if(a.stage_scene->paused||a.replay_playback||a.stage_entry_release||a.stage_intro.active()||a.ending_player)return 4;
@@ -5301,7 +5184,7 @@ int wmain(int argc, wchar_t **argv) {
         if(!evidence_dir.empty()&&(!smoke||!fs::is_directory(evidence_dir)))throw std::runtime_error("Smoke evidence requires existing isolated directory");
         app.retry_probe=retry_probe;
         app.retry_probe.require_checkpoint=require_retry_checkpoint;app.retry_probe.force_exact=force_exact_retry;
-        app.practice_menu.capabilities=soew::practice_capabilities();
+        app.practice.menu.capabilities=soew::practice_capabilities();
         app.replay_dir=explicit_settings_dir?settings_dir.parent_path()/"rep":install_dir/"rep";
 #ifdef __EMSCRIPTEN__
         app.menu.akyu_available=fs::exists(assets/"akyu.pack");
@@ -5323,11 +5206,11 @@ int wmain(int argc, wchar_t **argv) {
 #endif
         if(app.settings_enabled){
             app.settings.emplace(settings_dir/"soew-settings.json");
-            const auto settings=app.settings->load();settings.apply(app.menu);app.practice_tools.options=settings.practice_advanced;
+            const auto settings=app.settings->load();settings.apply(app.menu);app.practice.tools.options=settings.practice_advanced;
             std::ifstream replay_preferences(settings_dir/"replay-options.txt",std::ios::binary);
             char option[5]{};replay_preferences.read(option,sizeof(option));
             if(replay_preferences.gcount()==4&&std::string_view(option,4)=="off\n")app.replay_recording=false;
-            app.practice_store.emplace(settings_dir.parent_path());app.practice_store->path=settings_dir/"soew-practice.json";app.practice_menu.spec=app.practice_store->load(app.menu.bombs);
+            app.practice.store.emplace(settings_dir.parent_path());app.practice.store->path=settings_dir/"soew-practice.json";app.practice.menu.spec=app.practice.store->load(app.menu.bombs);
             app.settings_warning=app.settings->warning;
             if(!app.settings_warning.empty())std::cerr<<"Settings warning: "<<app.settings_warning<<'\n';
         }
@@ -5379,16 +5262,16 @@ int wmain(int argc, wchar_t **argv) {
         if(app.scores){const auto status=soew::clear_status(*app.scores);app.menu.unlocked=status.unlocked;app.menu.cleared_main=status.main;app.menu.cleared_extra=status.extra;std::cout<<"extra_unlocked="<<status.unlocked<<" main_clears="<<status.main[0]<<status.main[1]<<status.main[2]<<" extra_clears="<<status.extra[0]<<status.extra[1]<<status.extra[2]<<'\n';}
         if(practice_shots_dump){
             auto frame=app.frames[2];
-            app.menu.begin_practice_shot_select(app.practice_menu.spec.shot);
+            app.menu.begin_practice_shot_select(app.practice.menu.spec.shot);
             compose_shots(frame,app.portraits,app.menu,app.selected_color,app.unselected_color);
             dump(frame,dump_path);
             return 0;
         }
         if(practice_dump){
-            app.practice_panel.open(app.practice_menu,*practice_dump);
+            app.practice.panel.open(app.practice.menu,*practice_dump);
             auto frame=practice_frame(app);
             if(practice_tools_dump){
-                app.practice_tools.toggle(true,false,*practice_tools_dump);
+                app.practice.tools.toggle(true,false,*practice_tools_dump);
                 draw_practice_tools(frame,app);
             }
             dump(frame,dump_path);
@@ -5460,9 +5343,9 @@ int wmain(int argc, wchar_t **argv) {
                 const auto &s=*app.stage_scene;
                 soew::HudState hud;hud.set_scores(s.score_core.score,s.continues_used,0);hud.lives=s.life.lives;hud.bombs=s.life.bombs;hud.power=int(s.pickups.power);hud.difficulty=s.rank;
                 soew::draw_original_hud(frame.pixels,app.font,hud);
-                app.practice_assist.toggle(soew::PracticeTool::Invincible);app.practice_assist.toggle(soew::PracticeTool::AutoBomb);app.practice_assist.info=true;
-                draw_practice_assist(frame,app.practice_assist,app.menu.language);
-                draw_debug_info(frame,s,app.practice_session,true,app.menu.language);
+                app.practice.assist.toggle(soew::PracticeTool::Invincible);app.practice.assist.toggle(soew::PracticeTool::AutoBomb);app.practice.assist.info=true;
+                draw_practice_assist(frame,app.practice.assist,app.menu.language);
+                draw_debug_info(frame,s,app.practice.session,true,app.menu.language);
                 const auto input=(stage_dump_fire?soew::Shot:0)|(stage_dump_bomb&&stage_dump_ticks==1?soew::Bomb:0);
                 soew::practice_keys::draw(frame.pixels,static_cast<std::uint16_t>(input));
             }

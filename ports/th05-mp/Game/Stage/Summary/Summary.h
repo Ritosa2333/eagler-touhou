@@ -22,6 +22,7 @@ public:
 
 protected:
 	void StepNormalSummary();
+	int LifeBonus() const;
 	void StepEndGameSummary();
 	void DrawNormalSummary();
 	void DrawEndGameSummary();

@@ -1,3 +1,4 @@
+#include "../../portable/GameText.hpp"
 // Windows adapter for ReC98 b6ba5b0a th02/op/m_music.cpp (GAME=5),
 // th05/shiftjis/music.hpp and th05/op/piano_c.cpp. Resource files stay original.
 #include "MusicRoom.h"
@@ -12,9 +13,9 @@
 #include <cmath>
 #include <cstdio>
 namespace th5w {
-CMusicRoom::CMusicRoom():m_background(NULL),m_polygonBackground(NULL),m_font(0),m_game(4),m_selection(0),m_playing(0),m_top(0),m_age(0),m_repeat(0),m_fade(0),m_commentAge(0),m_quit(false),m_ready(false),m_playFailed(false),m_lastKey(0) {}
-CMusicRoom::~CMusicRoom(){if(m_background)m_background->Destroy();if(m_polygonBackground)m_polygonBackground->Destroy();if(m_font)glDeleteTextures(1,&m_font);}
-bool CMusicRoom::Available(){return GetFileAttributesA("music.dat")!=INVALID_FILE_ATTRIBUTES && GetFileAttributesA("music-font.bmp")!=INVALID_FILE_ATTRIBUTES;}
+CMusicRoom::CMusicRoom():m_background(NULL),m_polygonBackground(NULL),m_game(4),m_selection(0),m_playing(0),m_top(0),m_age(0),m_repeat(0),m_fade(0),m_commentAge(0),m_quit(false),m_ready(false),m_playFailed(false),m_lastKey(0) {}
+CMusicRoom::~CMusicRoom(){if(m_background)m_background->Destroy();if(m_polygonBackground)m_polygonBackground->Destroy();}
+bool CMusicRoom::Available(){return GetFileAttributesA("music.dat")!=INVALID_FILE_ATTRIBUTES;}
 bool CMusicRoom::Initialize(){
  if(!Available()||!m_music.LoadFile("music.dat"))return false;
  for(int g=0;g<5;g++) {
@@ -33,8 +34,7 @@ bool CMusicRoom::Initialize(){
  CPIFile pi(dat.GetChildFileContentPointer(piID),dat.GetChildFileLength(piID));
  m_polygonBackground=C2DImage::Create2DImage(pi.GetWidth(),pi.GetHeight());
  if(!m_polygonBackground||!pi.ExtractImageAndPalette(m_polygonBackground->GetDataPointer(),NULL,NULL,255,1)||!m_polygonBackground->UploadToTexture())return false;
- m_font=CPC98Font::LoadAuxiliaryAtlas("music-font.bmp",true);
- if(!m_background||!m_font)return false;
+ if(!m_background)return false;
  // Keep display-only randomness independent of the gameplay RNG.
  unsigned int seed=0x5a17;auto random=[&](){seed=seed*1664525+1013904223;return (seed>>16)&65535;};
  for(auto& p:m_polygons){p.x=float(random()%640);p.y=float(random()%400);p.vx=float(4-(int(random())&7));if(!p.vx)p.vx=1;p.vy=float(2+(random()&3));p.angle=random()&255;p.turn=4-(random()&7);if(!p.turn)p.turn=4;}
@@ -83,7 +83,7 @@ int CMusicRoom::Step(){
  for(auto& p:m_polygons){p.x+=p.vx;p.y+=p.vy;p.angle=(p.angle+p.turn)&255;if(p.x<=0||p.x>=639)p.vx=-p.vx;if(p.y>=500){p.y=-100;p.x=float((m_age*37)%640);}}
  return 0;
 }
-void CMusicRoom::Text(std::string text,int x,int y,int color,float alpha){if(text.empty()||text[0]==';')return;CPC98Font::DrawStringFromAtlas(m_font,&text[0],int(text.size()),x,y+40,m_palette[color*3]/255.f,m_palette[color*3+1]/255.f,m_palette[color*3+2]/255.f,alpha);}
+void CMusicRoom::Text(std::string text,int x,int y,int color,float alpha){if(text.empty()||text[0]==';')return;CPC98Font::DrawString(&text[0],int(text.size()),x,y+40,m_palette[color*3]/255.f,m_palette[color*3+1]/255.f,m_palette[color*3+2]/255.f,alpha);}
 void CMusicRoom::DrawPolygons(){
  glEnable(GL_TEXTURE_2D);glBindTexture(GL_TEXTURE_2D,m_polygonBackground->GetTexID());glTexEnvf(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);glDisable(GL_DEPTH_TEST);glDisable(GL_BLEND);
  glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadIdentity();glOrtho(0,640,480,0,-1,1);glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();
@@ -122,15 +122,24 @@ void CMusicRoom::DrawPianos(){
 void CMusicRoom::Draw(){
  glClearColor(0,0,0,1);glClear(GL_COLOR_BUFFER_BIT);if(!m_ready)return;
  m_background->Draw(0,40);DrawPolygons();DrawPianos();
- Text(musicGameLabels[m_game],12,32,3);Text("             ------ \x81\xaa ------       ",12,80,5);Text("             ------ \x81\xab ------       ",12,288,5);
+ const auto label=[&](const std::string& text,int x,int y,int color,float alpha=1.f){
+  locale::Print(text,x,y+40,m_palette[color*3]/255.f,m_palette[color*3+1]/255.f,m_palette[color*3+2]/255.f,0,alpha);
+ };
+ const auto id=std::to_string(m_game);
+ label(locale::Line("G"+id),12,32,3);
+ Text("             ------ \x81\xaa ------       ",12,80,5);Text("             ------ \x81\xab ------       ",12,288,5);
  for(int row=0;row<12;row++){
   const int track=m_top+row;if(track>musicTrackCounts[m_game])break;
-  std::string title=musicChoices[m_game][track];
-  Text(title,12,96+row*16,track==m_playing?3:5);
+  std::string title=track==musicTrackCounts[m_game]?locale::Line("return"):
+   std::to_string(track+1)+". "+locale::Line("T"+id+"-"+std::to_string(track));
+  label(title,16,96+row*16,track==m_playing?3:5);
   if(track==m_selection){const float y=float(96+40+row*16);for(int edge=0;edge<2;edge++)CCommonFunctionGraphic::DrawRectangle(12,y+edge*15,300,y+edge*15,m_palette[15]/255.f,m_palette[16]/255.f,m_palette[17]/255.f);CCommonFunctionGraphic::DrawRectangle(12,y,12,y+15,m_palette[15]/255.f,m_palette[16]/255.f,m_palette[17]/255.f);CCommonFunctionGraphic::DrawRectangle(300,y,300,y+15,m_palette[15]/255.f,m_palette[16]/255.f,m_palette[17]/255.f);}
  }
- const float alpha=(std::min)(1.f,m_commentAge/12.f);Text(m_comment[0],320,32,7,alpha);for(int i=1;i<10;i++)Text(m_comment[i],320,180+(i-1)*16,7,alpha);
- if(m_playFailed)Text("Music playback failed",12,320,7);
+ const float alpha=(std::min)(1.f,m_commentAge/12.f);
+ const auto track=id+"-"+std::to_string(m_playing);
+ label(locale::Line("T"+track),320,32,7,alpha);
+ label(locale::Line("M"+track),320,180,7,alpha);
+ if(m_playFailed)label(locale::Line("failed"),12,320,7);
  CCommonFunctionGraphic::ScreenFade(float(m_fade));
 }
 }

@@ -7,6 +7,11 @@ export function createAudio(module,emit,environment=globalThis){
  const sampleNotes=module.eaglerMusicNotes??(()=>null);
  let mode='none',decodeMode='stream',musicSource='original',context,sfx,element,source,gain,elementURL,loopTimer;
  let selected='',track='',generation=0,volume=1,rate=1,paused=false,hidden=false,gated=false,closed=false,position=0,startedAt=0,currentDefinition;
+ let musicLevel=1;
+ function applyMusicLevel(){
+  if(element)element.volume=volume*musicLevel;
+  if(gain)gain.gain.value=volume*musicLevel;
+ }
  let roomTitle=null,roomPaused=false,mediaSession;
  const cache=new Map(),missing=new Set();
  const read=path=>{try{return module.FS.readFile(path);}catch{return null;}};
@@ -62,9 +67,9 @@ export function createAudio(module,emit,environment=globalThis){
   if(serial!==generation||closed)return;
   if(decodeMode==='full'&&!inRoom){
    const audio=await buffer(def.path);if(serial!==generation||closed||hidden||gated||paused)return;
-   source=ctx().createBufferSource();source.buffer=audio;source.loop=true;source.loopStart=def.fullLoop?0:def.loopStart;source.loopEnd=def.fullLoop?audio.duration:Math.min(def.loopEnd,audio.duration);source.playbackRate.value=rate;gain=ctx().createGain();gain.gain.value=volume;source.connect(gain).connect(ctx().destination);startedAt=ctx().currentTime;source.start(0,Math.min(position,audio.duration));void ctx().resume().catch(report);
+   source=ctx().createBufferSource();source.buffer=audio;source.loop=true;source.loopStart=def.fullLoop?0:def.loopStart;source.loopEnd=def.fullLoop?audio.duration:Math.min(def.loopEnd,audio.duration);source.playbackRate.value=rate;gain=ctx().createGain();gain.gain.value=volume*musicLevel;source.connect(gain).connect(ctx().destination);startedAt=ctx().currentTime;source.start(0,Math.min(position,audio.duration));void ctx().resume().catch(report);
   }else{
-   elementURL=URL.createObjectURL(new Blob([bytes],{type:'audio/ogg; codecs=opus'}));element=new environment.Audio(elementURL);element.preload='auto';element.volume=volume;element.playbackRate=rate;element.currentTime=position;
+   elementURL=URL.createObjectURL(new Blob([bytes],{type:'audio/ogg; codecs=opus'}));element=new environment.Audio(elementURL);element.preload='auto';element.volume=volume*musicLevel;element.playbackRate=rate;element.currentTime=position;
    // Keep looping even when the browser suspends the JavaScript loop timer.
    element.loop=inRoom||!!def.fullLoop;
    const item=element;const failure=error=>{if(item===element&&serial===generation&&!closed&&!paused&&(!hidden||inRoom)&&!gated)report(error);};const loop=()=>{if(item===element&&def.loopEnd>def.loopStart&&element.currentTime>=def.loopEnd)element.currentTime=def.loopStart+(element.currentTime-def.loopEnd);};
@@ -84,6 +89,7 @@ export function createAudio(module,emit,environment=globalThis){
  return {
   piano:()=>notes()?.notes??Array(8).fill(255),measure:()=>notes()?.measure??-1,
   initialize,
+  setLevels(music,effects){musicLevel=music;applyMusicLevel();sfx?.setLevel(effects);},
   async configure(music,options){stop();mode=music;decodeMode=options.oggDecodeMode;musicSource=options.musicSource??'original';await initialize();},
   select(name,title=null){
    selected=name;
@@ -99,7 +105,7 @@ export function createAudio(module,emit,environment=globalThis){
    else if(action===1){paused=roomPaused=false;void play(true).catch(report);}
    else if(action===2||action===3)setPaused(action===2);
    else if(action===4){position=musicTime();if(context)startedAt=context.currentTime;rate=Math.max(.1,Math.min(8,value));if(element)element.playbackRate=rate;if(source)source.playbackRate.value=rate;}
-   else if(action===5){volume=Math.max(0,Math.min(1,value));if(element)element.volume=volume;if(gain)gain.gain.value=volume;}
+   else if(action===5){volume=Math.max(0,Math.min(1,value));applyMusicLevel();}
   },
   sound(index){if(!closed&&!hidden&&!gated)sfx?.trigger(index);},
   pump(){sfx?.pump();},

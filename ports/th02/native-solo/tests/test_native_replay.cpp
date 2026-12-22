@@ -341,7 +341,7 @@ int main(int argc,char **argv){
         const auto bytes_v2=encode(run,v2_version);
         fixed_v2_layout(run,bytes_v2);
         v3_payload_cases(run,bytes_v2);
-        for(const auto revision:{story_weather_rules_revision,stock_boss_rules_revision}){
+        for(const auto revision:{story_weather_rules_revision,stock_boss_rules_revision,stock_battle_rules_revision}){
             auto story=repeated_run(run,64);
             story.config.rules_revision=revision;
             story.config.english=true;
@@ -363,6 +363,8 @@ int main(int argc,char **argv){
             extra.summary->stage_scores={};extra.summary->stage_checks={};
             extra.summary->stage_scores[5]=extra.summary->final_score;
             extra.summary->stage_checks[5]=NativeReplayBoundary{extra.summary->ticks,extra.summary->state_hash};
+            check(decode(encode(extra))==extra);
+            extra.config.rules_revision=stock_battle_rules_revision;
             check(decode(encode(extra))==extra);
             extra.config.rules_revision=story_weather_rules_revision;
             check_rejected([&]{encode(extra);});
