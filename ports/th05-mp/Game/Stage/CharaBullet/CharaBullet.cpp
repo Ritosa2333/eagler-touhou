@@ -51,6 +51,7 @@ void CCharaBullet::AddBullet(float bulletX, float bulletY, unsigned char imgIdx,
 	for (int i=0,capacity=Capacity();i<capacity;i++)
 		if (m_bullets[i].flag==0)
 		{
+			web::graphics::Forget(&m_bullets[i]);
 			m_bullets[i].flag=1;
 			m_bullets[i].age=0;
 			m_bullets[i].bulletType=bulletType;
@@ -100,6 +101,7 @@ void CCharaBullet::ShootOriginal(int character,int level,int timer,float x,float
   const auto& src=slots[i];
   auto& dst=m_bullets[i];
   if(!src.flag||dst.flag)continue;
+  web::graphics::Forget(&dst);
   dst.flag=1;
   dst.age=src.age;
   dst.curX=dst.lastX=float(src.pos.cur.x.v);
@@ -216,17 +218,21 @@ void CCharaBullet::StepHitBullets()
 void CCharaBullet::DrawBullets()
 {
 	for (int i=0,capacity=Capacity();i<capacity;i++)
-		if (m_bullets[i].flag==1)
+		if (m_bullets[i].flag==1) {
+            web::graphics::Motion motion(&m_bullets[i],m_bullets[i].curX,m_bullets[i].curY);
 			m_pStage->m_pStageRes->DrawStageObjectImage(m_pStage->m_pStageRes->m_patternArray.GetImagePtr(m_bullets[i].imgIdx+m_bullets[i].age%2),
 										   m_bullets[i].curX,m_bullets[i].curY);
+        }
 }
 
 void CCharaBullet::DrawHitBullets()
 {
 	for (int i=0;i<HIT_CHARA_BULLET_N_RECORD;i++)
-		if (m_hitBullets[i].age>0&&m_hitBullets[i].age<13)
+		if (m_hitBullets[i].age>0&&m_hitBullets[i].age<13) {
+            web::graphics::Motion motion(&m_hitBullets[i],m_hitBullets[i].curX,m_hitBullets[i].curY);
 			m_pStage->m_pStageRes->DrawStageObjectImage(m_pStage->m_pStageRes->m_patternArray.GetImagePtr(m_hitBullets[i].imgIdx),
 										   m_hitBullets[i].curX,m_hitBullets[i].curY);
+        }
 }
 
 void CCharaBullet::ConvertToHitRecord(int bulletRecordIdx)
@@ -235,6 +241,7 @@ void CCharaBullet::ConvertToHitRecord(int bulletRecordIdx)
 	for (int i=0;i<HIT_CHARA_BULLET_N_RECORD;i++)
 		if (m_hitBullets[i].age==0)
 		{
+			web::graphics::Forget(&m_hitBullets[i]);
 			m_hitBullets[i].age=1;
 			m_hitBullets[i].imgIdx=m_bullets[bulletRecordIdx].imgIdx==20?28:32;
 			m_hitBullets[i].curX=m_bullets[bulletRecordIdx].curX;
@@ -269,7 +276,7 @@ int CCharaBullet::GetDamage(float ctrX,float ctrY,float halfWidth,float halfHeig
 					if (actualDamage==0)
 						actualDamage=1;
 					totalDamage+=actualDamage;
-					if (original::DemoActive()?(++m_originalHitCounter&1):(nHit%2==1))
+					if (original::SequenceEnabled()?(++m_originalHitCounter&1):(nHit%2==1))
 						m_pStage->m_pSparkEffect->AddEffect(m_bullets[i].curX,m_bullets[i].curY,128,1,false);
 					if (bReflectAndAddScore)
 					{

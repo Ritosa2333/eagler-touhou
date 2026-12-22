@@ -1,3 +1,4 @@
+#include "practice/practice_assist.hpp"
 #include "replay_session.hpp"
 #include <iostream>
 #include <source_location>
@@ -85,6 +86,27 @@ void test_assists(const std::filesystem::path &root){
     PracticeSpec spec;spec.stage=0;spec.section=PracticeSection::Boss;spec.power=52;
     spec.lives=0;spec.bombs=0;spec.dynamic_rank=3;
     const auto scenario=[&]{return build(root,spec,256);};
+    const auto switch_f2=[&](int lives,bool enabled,int toggle_frame){
+        auto recipe=spec;recipe.lives=lives;recipe.bombs=recipe.respawn_bombs=3;
+        auto s=build(root,recipe,256);
+        if(enabled)s->practice_assist.toggle(Tool::Lives);
+        s->life.register_hit();
+        for(int frame=1;frame<=44&&!s->life.game_over;++frame){
+            if(frame==toggle_frame)s->practice_assist.toggle(Tool::Lives);
+            s->tick(0);
+        }
+        return s->life;
+    };
+    const auto lost=switch_f2(0,true,24);
+    check(lost.game_over&&lost.lives==0&&lost.bombs==3);
+    for(int frame:{25,42,43,44}){
+        const auto saved=switch_f2(0,true,frame);
+        check(!saved.game_over&&saved.lives==0&&saved.bombs==5);
+    }
+    const auto kept=switch_f2(1,true,25);
+    check(kept.lives==1&&kept.bombs==3);
+    const auto spent=switch_f2(1,false,25);
+    check(spent.lives==0&&spent.bombs==5);
     {
         auto s=scenario();s->practice_assist.toggle(Tool::Invincible);s->life.register_hit();
         s->tick(0);check(!s->life.miss_active&&s->life.invincibility&&s->life.stage_misses==0);
@@ -185,7 +207,7 @@ int main(int argc,char **argv){
             PracticeBuilder initial(root,random,std::nullopt,first),next(root,random,std::nullopt,retry);
             check(initial.status()==PracticeBuilder::Status::Ready&&next.status()==PracticeBuilder::Status::Ready);
             check(initial.seed()==first&&next.seed()==retry&&initial.recipe()==random&&next.recipe()==random);
-            const PracticeSession attempt(next.recipe(),std::nullopt,next.seed());
+            const PracticeSession attempt(next.recipe(),next.seed());
             check(attempt.recipe==random&&attempt.seed()==retry);
             check(initial.scene()->runtime.random.bytes!=next.scene()->runtime.random.bytes);
             auto fixed=spec;fixed.seed=retry;
@@ -276,7 +298,7 @@ int main(int argc,char **argv){
             if(builder.status()!=soew::PracticeBuilder::Status::Ready)throw std::runtime_error(builder.error());
             auto scene=builder.release();
             check(scene->runtime.scroll.progress==58&&scene->runtime.dispatch.cursor>=17&&!scene->runtime.frame_prepared);
-            soew::PracticeSession chapter(spec,checkpoint);
+            soew::PracticeSession chapter(spec);
             for(unsigned i=0;i<10000&&scene->runtime.scroll.progress<112;++i){scene->life.invincibility=200;chapter.tick(*scene,0);}
             check(chapter.result()==soew::PracticeSession::Result::Running);
             check(scene->runtime.scroll.progress==112&&scene->runtime.scroll.pending_progress);
@@ -285,7 +307,7 @@ int main(int argc,char **argv){
             soew::PracticeCheckpoint preboss;preboss.end_at_preboss=true;
             spec.section=soew::PracticeSection::StageStart;spec.chapter_id=-1;
             auto held=build(root,spec,256);held->runtime.scroll.done=true;
-            soew::PracticeSession end(spec,preboss);end.tick(*held,0);
+            soew::PracticeSession end(spec);end.tick(*held,0);
             check(end.result()==soew::PracticeSession::Result::Running&&held->preboss_started&&held->dialogue.active());
             spec.section=soew::PracticeSection::Chapter;spec.chapter_id=0;
             soew::PracticeCheckpoint start;start.stage=0;start.chapter_id=0;start.progress=0;start.end_progress=58;

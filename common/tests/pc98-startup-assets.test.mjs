@@ -1,33 +1,42 @@
-import test from 'node:test';
+import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createHash,webcrypto} from 'node:crypto';
-if(!globalThis.crypto)globalThis.crypto=webcrypto;
-for(const game of ['04'])test(`TH${game} startup asset cache rejects corrupted bytes and isolates callers`,async()=>{
-  const {assetBytes}=await import(`../../ports/th${game}/web/preload-cache.js`);
-  const original=globalThis.fetch,good=new TextEncoder().encode('verified startup bytes '+game),bad=good.slice();bad[0]^=1;
-  const hash=createHash('sha256').update(good).digest('hex');let corrupted=true,calls=0;
-  globalThis.fetch=async()=>{calls++;return new Response(corrupted?bad:good);};
-  try{
-    const path=`https://startup-test.invalid/th${game}/verified.bin`;
-    await assert.rejects(assetBytes(path,{hash,size:good.length}),/校验失败/);
-    corrupted=false;const first=await assetBytes(path,{hash,size:good.length});first[0]^=1;
-    assert.deepEqual(await assetBytes(path,{hash,size:good.length}),good);
-    assert.equal(calls,2);
-  }finally{globalThis.fetch=original;}
+import {REQUIRED, encodeContent, decodeContent} from '../../ports/th04/web/data.mjs';
+
+// A PF directory with a single one-byte member. No retail assets are needed.
+function archive(marker) {
+    const bytes = new Uint8Array(49);
+    bytes[0] = 32;
+    const entry = bytes.subarray(16, 48);
+    entry[0] = 1;
+    entry.set(new TextEncoder().encode(marker), 3);
+    entry[16] = 1;
+    entry[20] = 48;
+    let key = 0;
+    for (const [index, value] of entry.entries()) {
+        entry[index] = value ^ key;
+        key = (key - value) & 255;
+    }
+    return bytes;
+}
+
+test('th04 requires distinct gameplay and ending archives', async () => {
+    const game = [REQUIRED[0], archive('ST00.BB')];
+    await assert.rejects(encodeContent([game]), /Missing TH04 content/);
+    await assert.rejects(encodeContent([game, game]), /Duplicate asset/);
+    await assert.rejects(encodeContent([game, [REQUIRED[1], game[1]]]), /格式不正确/);
 });
 
-for(const game of ['04'])test(`TH${game} hands verified disk bytes to the game worker and rejects corrupt handoffs`,async()=>{
-  const {gzipSync}=await import('node:zlib');
-  const base=`../../ports/th${game}/web/preload-cache.js`;
-  const parent=await import(`${base}?parent-test`),worker=await import(`${base}?worker-test`);
-  const originalFetch=globalThis.fetch,originalContent=globalThis.__eaglerPC98Content,originalShared=globalThis.__eaglerPC98StartupAssets;
-  const plain=new TextEncoder().encode('disk contents '+game),hash=createHash('sha256').update(plain).digest('hex');let requests=0;
-  globalThis.__eaglerPC98Content={};globalThis.fetch=async()=>{requests++;return new Response(gzipSync(plain));};
-  try{
-    const path=`https://startup-test.invalid/${game}/th04-coop-jp.hdi.gz`,opts={hash,size:plain.length,gzip:true};
-    await parent.assetBytes(path,opts);const handoff=parent.takeManagedStartupAssets();assert.equal(handoff.length,1);assert.equal(parent.takeManagedStartupAssets().length,0);
-    globalThis.__eaglerPC98StartupAssets=new Map(handoff);assert.deepEqual(await worker.assetBytes(path,opts),plain);assert.equal(requests,1,'worker should reuse the verified decompressed disk');
-    const broken=await import(`${base}?broken-test`);const damaged=plain.slice();damaged[0]^=1;globalThis.__eaglerPC98StartupAssets=new Map([[handoff[0][0],damaged]]);
-    assert.deepEqual(await broken.assetBytes(path,opts),plain);assert.equal(requests,2,'corrupt handoff must be discarded and reloaded');
-  }finally{globalThis.fetch=originalFetch;globalThis.__eaglerPC98Content=originalContent;globalThis.__eaglerPC98StartupAssets=originalShared;}
+test('th04 native import verifies both archives and isolates loaded bytes', async () => {
+    const files = new Map([[REQUIRED[0], archive('ST00.BB')], [REQUIRED[1], archive('_ED000.TXT')]]);
+    const data = await encodeContent(files);
+    const loaded = await decodeContent(data);
+    assert.deepEqual(loaded, files);
+    loaded.get(REQUIRED[0]).fill(0);
+    assert.deepEqual(await decodeContent(data), files);
+    await assert.rejects(decodeContent(data.slice(0, -1)));
+    for (const offset of [data.length - 50, data.length - 1]) {
+        const corrupt = data.slice();
+        corrupt[offset] ^= 1;
+        await assert.rejects(decodeContent(corrupt), /Invalid TH04 content/);
+    }
 });

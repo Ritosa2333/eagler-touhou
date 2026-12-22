@@ -2,7 +2,7 @@ const MAGIC = 0x35504d52; // RMP5
 const VERSION = 1;
 const LEGACY_STATE_BYTES = 360;
 const RANK_STATE_MAGIC = 0x35535634;
-const CURRENT_STATE_MAGIC = 0x35535635;
+const CURRENT_STATE_MAGIC = 0x3553563a;
 const hasRankState = magic => magic >= RANK_STATE_MAGIC && magic <= CURRENT_STATE_MAGIC;
 const checkpointSize = magic => hasRankState(magic) ? LEGACY_STATE_BYTES + 4 : LEGACY_STATE_BYTES;
 const INPUT_BYTES = 12;

@@ -15,6 +15,8 @@
 - `東方幻想.郷`
 - `幻想郷ED.DAT`
 
+在本地构建网页版时，可运行 `node scripts/build-eagler.mjs --assets=/path/to/GENSO`，也可把两个文件放到 Git 忽略的 `resources/` 目录。未提供资源时只构建运行时。
+
 如果想导入原版设置和高分榜，也可以一并放入 `MIKO.CFG` 和 `GENSOU.SCR`。
 
 ### Windows

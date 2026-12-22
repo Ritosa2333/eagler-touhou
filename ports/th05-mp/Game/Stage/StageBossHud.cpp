@@ -73,6 +73,12 @@ practice::BossBarData CStage::GetBossBarData() const {
   out.present=true;out.key=stage*1000+variant*100+i;out.hp=hp;
   out.start=phases[i].start;out.end=phases[i].end;out.enrage=phases[i].enrage;out.cut2=phases[i].cut2;
   out.remaining=count-i-1+extra;
+  // Stage 4 continues from the shared fight into one of two solo routes.
+  const int offset=(variant==2||variant==3)?1:0;
+  out.number=i+1+offset;
+  out.total=out.number+out.remaining;
+  out.active=phase==phases[i].phase;
+  out.full=phases[0].start;
   // The original stage-2 midboss keeps its HP on timeout, rather than clamping to 400.
   if(variant==4&&stage==1&&i==1&&hp>out.start)out.start=hp;
   break;
@@ -83,7 +89,8 @@ practice::BossBarData CStage::GetBossBarData() const {
 void CStage::TickBossBar(){
  if(practice::Options().ringBar){
   m_bossBar=practice::BossBarAnimation();
-  for(int i=0;i<2;i++)m_bossRings[i].Step(GetBossRingData(i),m_pChara->m_curX/16.f,m_pChara->m_curY/16.f);
+  const auto* local=Player(coop::Run().local);
+  for(int i=0;i<2;i++)m_bossRings[i].Step(GetBossRingData(i),local->m_curX/16.f,local->m_curY/16.f);
   return;
  }
  m_bossRings[0]=m_bossRings[1]=practice::BossRingAnimation();
@@ -171,6 +178,7 @@ void CStage::DrawBossRings(){
  glMatrixMode(GL_MODELVIEW);glPushMatrix();glLoadIdentity();
  for(const auto& ring:m_bossRings){
   const auto& data=ring.data;if(!data.present)continue;
+  web::graphics::Motion arc(&ring,data.x*16,data.y*16);
   const float x=m_playAreaUpperLeftX+data.x,y=CGame::s_pCurGame->m_gameWindow.m_height-1-(m_playAreaUpperLeftY+data.y),alpha=ring.dimmed?.25f:1.f;
   // TH15: 112 HUD pixels / 2 = 56 game pixels. The marker starts at the top,
   // then rotates counter-clockwise by fraction * 2pi (GameHudFrame).

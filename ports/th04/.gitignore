@@ -39,12 +39,10 @@ APS.csv
 *.png
 *.log
 
-# Local game copies and saves; keep the two Eagler build inputs.
+# Original game files and local saves
 GENSO/
 東方幻想.郷
 幻想郷ED.DAT
-!/resources/東方幻想.郷
-!/resources/幻想郷ED.DAT
 MIKO.CFG
 GENSOU.SCR
 DEMO[1-4].REC

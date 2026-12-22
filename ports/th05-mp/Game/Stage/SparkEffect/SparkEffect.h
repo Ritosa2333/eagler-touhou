@@ -7,6 +7,7 @@ namespace th5w{
 typedef struct strSPARK_EFFECT{
 	unsigned char flag;
 	unsigned char age;
+	bool graze;
 	float curX,curY;
 	float lastX,lastY;
 	float velX,velY;
@@ -30,7 +31,8 @@ protected:
  int m_nativeRingOffset;
 
 public:
-	void AddEffect(float origX,float origY,float baseSpeed,int nTrail,bool isExplode);
+	enum class Source { Normal, Graze };
+	void AddEffect(float origX,float origY,float baseSpeed,int nTrail,bool isExplode,Source source=Source::Normal);
 	void Initialize();
 	void Step();
 	void Draw();

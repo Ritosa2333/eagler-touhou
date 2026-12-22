@@ -1,8 +1,12 @@
 #include <eagler/netplay/RoomRestartVote.hpp>
 #include "Coop.h"
+#include "../../gameLib/CommonFunction/CommonFunctionInput.h"
 #include "../Stage/Stage.h"
 #include "../Stage/Chara/Chara.h"
 #include "../Stage/Boss/Boss.h"
+#include "../Stage/Boss/BossStage4.h"
+#include "../Stage/Boss/BossStage4Mai.h"
+#include "../Stage/Boss/BossStage4Yuki.h"
 #include "../Stage/MidBoss/MidBoss.h"
 #include "../Stage/CharaBullet/CharaBullet.h"
 #include "../Stage/EnemyBullet/EnemyBullet.h"
@@ -53,7 +57,7 @@ void CStage::SaveSeat(){
  if(!Cooperative())return;
  auto& s=m_seats[m_boundSeat];
  s.stock.lives=m_nCurLife;s.stock.bombs=m_nCurBomb;s.stock.overflow=m_powerOverflowLevel;
- s.stock.power=m_pChara->GetPower();s.current=m_curGameKeyState;s.previous=m_lastGameKeyState;
+ s.stock.power=m_pChara->GetPower();
 }
 void CStage::BindSeat(int seat){
  if(!Cooperative()||seat==m_boundSeat)return;
@@ -90,6 +94,16 @@ void CStage::SaveCoop(){
  coop::Run().continuing=true;
 }
 void CStage::StepPlayers(){
+ // Resolve a team bomb before any seat consumes the previous frame's hit.
+ if(original::TargetingEnabled()&&!m_bInCharaBomb){
+  for(int i=0;i<m_seatCount&&!m_bInCharaBomb;i++){
+   const auto& stock=m_seats[i].stock;
+   if(stock.ghost||stock.offline||!CCommonFunctionInput::XKey(coop::Run().input[i].buttons))continue;
+   BindSeat(i);m_pChara->DropBomb();
+   // All players decrement their timer once in Step() below.
+   if(m_bInCharaBomb)ProtectPlayers(m_pChara->m_bombInvulnerableTime+1);
+  }
+ }
  for(int i=0;i<m_seatCount;i++){
   BindSeat(i);auto& s=m_seats[i];s.previous=s.current;s.current=coop::Run().input[i].buttons;
   m_lastGameKeyState=s.previous;m_curGameKeyState=s.current;
@@ -106,12 +120,15 @@ void CStage::StepPlayers(){
 void CStage::StepPlayerBomb(){
  if(!m_bInCharaBomb)return;const int saved=m_boundSeat;BindSeat(m_bombOwner);m_pChara->StepBomb();BindSeat(saved);
 }
-bool CStage::TestPlayerCrash(float x,float y,float w,float h){
+bool CStage::Seat::Vulnerable() const {
+ return !stock.ghost&&!stock.offline&&!player->GetNextLifeComeTimeLeft()&&!player->m_invulnerableTimeLeft;
+}
+bool CStage::TestPlayerCrash(float x,float y,float w,float h,int seats){
  if(!Cooperative())return m_pChara->TestCrash(x,y,w,h);
  m_hitSeats=0;
  for(int i=0;i<m_seatCount;i++){
   const auto& s=m_seats[i];const auto* p=s.player;
-  if(!s.stock.ghost&&!s.stock.offline&&!p->m_nextLifeComeTimeLeft&&!p->m_invulnerableTimeLeft&&
+  if((seats&(1<<i))&&s.Vulnerable()&&
      std::abs(x-p->m_curX)<=w&&std::abs(y-p->m_curY)<=h)m_hitSeats|=1<<i;
  }
  return m_hitSeats!=0;
@@ -122,11 +139,14 @@ void CStage::MarkPlayerMiss(){
  m_hitSeats=0;
 }
 void CStage::GrazePlayers(float x,float y,unsigned char& mask){
+ const bool native=original::ContactEnabled();
  for(int i=0;i<m_seatCount;i++){
   const auto& s=m_seats[i];auto* p=s.player;
   if(s.stock.ghost||s.stock.offline||p->m_nextLifeComeTimeLeft||(mask&(1<<i)))continue;
-  if(std::abs(x-p->m_curX)<=352&&y>=p->m_curY-256&&y<=p->m_curY+320){
-   mask|=1<<i;m_pSparkEffect->AddEffect(x,y,32,2,false);
+  if(native&&p->m_invulnerableTimeLeft)continue;
+  const float dx=x-p->m_curX,dy=y-p->m_curY;
+  if(native?(dx>=-256&&dx<=320&&std::abs(dy)<=352):(std::abs(dx)<=352&&dy>=-256&&dy<=320)){
+   mask|=1<<i;m_pSparkEffect->AddEffect(x,y,32,2,false,CSparkEffect::Source::Graze);
    if(m_curNGraze<999){++m_curNGraze;AddScore(m_grazeBonus);}
   }
  }
@@ -144,6 +164,7 @@ void CStage::DisablePlayerBombs(){
  for(int i=0;i<m_seatCount;i++)m_seats[i].player->m_bBombDisabled=true;
 }
 int CStage::TargetSeat(float x,float y) const {
+ if(!Cooperative())return 0;
  int best=0;float distance=std::numeric_limits<float>::max();
  for(int i=0;i<m_seatCount;i++){
   const auto& s=m_seats[i];if(s.stock.ghost||s.stock.offline||s.player->m_nextLifeComeTimeLeft)continue;
@@ -192,13 +213,15 @@ void CStage::ReviveSeat(int seat,int bombs){
  m_pChara->m_nextLifeComeTimeLeft=0;m_pChara->m_cannotControlTimeLeft=0;m_pChara->m_deltaX=m_pChara->m_deltaY=0;
  m_pChara->m_invulnerableTimeLeft=192;SaveSeat();BindSeat(saved);
 }
-void CStage::TeamLife(){
+void CStage::TeamLife(bool clear){
  if(coop::Run().challenge)return;
  const int saved=m_boundSeat;
  for(int i=0;i<m_seatCount;i++){if(m_seats[i].stock.offline)continue;BindSeat(i);
   if(m_seats[i].stock.ghost)ReviveSeat(i,1);else m_nCurLife=std::min(99,m_nCurLife+1);
  }
- BindSeat(saved);m_pEnemyBullet->SetClearBulletTimeLeft(20);m_bPlaySound[7]=true;
+ BindSeat(saved);
+ if(clear)m_pEnemyBullet->SetClearBulletTimeLeft(20);
+ m_bPlaySound[7]=true;
 }
 void CStage::TeamBomb(){
  if(coop::Run().challenge)return;
@@ -270,9 +293,11 @@ int CStage::SeatValue(int seat,int field){
 unsigned int CStage::CoopChecksum(){
  SaveSeat();unsigned int hash=2166136261u;
  auto add=[&](int value){for(int n=0;n<4;n++){hash=(hash^static_cast<unsigned char>(value>>(n*8)))*16777619u;}};
- add(int(coop::Run().random));add(int(coop::Run().random>>32));
+ for(int fifths:m_bossDamageFraction)add(fifths);
+ if(original::SequenceEnabled()){add(int(original::Demo().seed));add(original::Demo().ringIndex);}
+ else {add(int(coop::Run().random));add(int(coop::Run().random>>32));}
  add(CGame::GVar().m_playStage);add(m_curFrame);add(m_curScore);add(m_curDream);add(m_totalNPointItem);add(m_curNGraze);add(m_playerPerformance);if(original::MotionEnabled())add(m_itemRankProgress);add(m_bPaused);add(m_bContinueScr);add(m_bInCharaBomb);add(m_bombOwner);
- for(int i=0;i<m_seatCount;i++){const auto& s=m_seats[i];add(s.stock.lives);add(s.stock.bombs);add(s.stock.ghost);add(s.stock.fraction);add(s.stock.overflow);add(s.stock.deaths);add(s.previous);add(s.current);add(s.rescue);add(s.rescueAge);add(s.rescueTarget);add(s.player->GetPower());add(int(s.player->m_curX*256));add(int(s.player->m_curY*256));}
+ for(int i=0;i<m_seatCount;i++){const auto& s=m_seats[i];add(s.stock.lives);add(s.stock.bombs);add(s.stock.ghost);add(s.stock.fraction);add(s.stock.overflow);add(s.stock.deaths);add(s.previous);add(s.current);add(s.rescue);add(s.rescueAge);add(s.rescueTarget);add(s.player->GetPower());add(s.player->m_invulnerableTimeLeft);add(int(s.player->m_curX*256));add(int(s.player->m_curY*256));}
  for(const auto& laser:m_pLaser->m_laser){add(laser.mode);if(laser.mode){add(int(laser.srcX*256));add(int(laser.srcY*256));add(int(laser.angle*256));add(int(laser.width*256));add(int(laser.lenLower*256));add(int(laser.lenUpper*256));add(laser.age);}}
  for(const auto& enemy:m_pEnemy->m_enemy){add(enemy.flag);if(enemy.flag){add(enemy.age);add(enemy.life);add(int(enemy.curX*256));add(int(enemy.curY*256));add(int(enemy.curSpeed*256));add(int(enemy.curAngle*256));}}
  for(int i=0;i<m_seatCount;i++)for(const auto& shot:m_seats[i].shots->m_bullets){add(shot.flag);if(shot.flag){add(shot.age);add(shot.damage);add(int(shot.curX*256));add(int(shot.curY*256));add(int(shot.velX*256));add(int(shot.velY*256));}}
@@ -290,13 +315,13 @@ float CStage::PlayerOpacity(int seat) const {
 }
 void CStage::DrawPlayers(int layer){
  const int saved=m_boundSeat;
- if(layer==0){if(m_bInCharaBomb){BindSeat(m_bombOwner);m_pChara->DrawBomb();}BindSeat(saved);return;}
  if(layer==1){
   for(int i=0;i<m_seatCount;i++){BindSeat(i);m_pStageRes->m_playerOpacity=PlayerOpacity(i);m_pCharaBullet->Draw();m_pStageRes->m_playerOpacity=1;}
  }else if(layer==2){
   // Keep the local body above teammates; enemy bullets and lasers follow all bodies.
   for(int i=0;i<m_seatCount;i++)if(m_seats[i].stock.ghost){
    BindSeat(i);m_pStageRes->m_playerOpacity=PlayerOpacity(i);
+   web::graphics::Motion ghost(m_pChara,m_pChara->m_curX,m_pChara->m_curY);
    m_pStageRes->DrawStageObjectImage(m_pStageRes->m_pCoopGhost,m_pChara->m_curX,m_pChara->m_curY);m_pStageRes->m_playerOpacity=1;
   }
   for(int n=0;n<m_seatCount;n++){
@@ -314,77 +339,128 @@ void CStage::DrawPlayers(int layer){
  BindSeat(saved);
 }
 void CStage::DrawCoopStatistics(){
- // PR #143 uses the original 128-pixel sidebar, not an application window.
- // Coordinates retain the original 640x400 image with uth05win's 40-pixel inset.
- SaveSeat();const auto& display=practice::Options();
+ SaveSeat();
+ const auto& display=practice::Options();
+ constexpr int left=432,right=592,width=right-left;
  const unsigned char high[]={0xd6,0xd7,0xd8,0xd9,0},score[]={0xd7,0xd8,0xd9,0};
- CTh5ExtFont::DrawExtString(high,4,480,88,1,1,0);
- CTh5ExtFont::DrawExtString(score,3,496,120,1,1,0);
- m_pStageRes->DrawNumber(448,104,m_drawHighScore*10,8,true,false,1,1,1);
- m_pStageRes->DrawNumber(448,136,m_drawScore*10,8,true,false,1,1,1);
+ CTh5ExtFont::DrawExtString(high,4,480,m_playAreaUpperLeftY,1,1,0);
+ CTh5ExtFont::DrawExtString(score,3,488,88,1,1,0);
+ m_pStageRes->DrawNumber(448,72,m_drawHighScore*10,8,true,false,1,1,1);
+ m_pStageRes->DrawNumber(448,104,m_drawScore*10,8,true,false,1,1,1);
 
  auto text=[](const char* label,int x,int y,float red,float green,float blue,float scale=1.f){
   CPC98Font::DrawString(const_cast<char*>(label),100,x,y,red,green,blue,1,true,scale);
  };
+ auto number=[&](int x,int y,int n,float r=1,float g=1,float b=1){
+  char value[16];
+  snprintf(value,sizeof(value),"%d",n);
+  text(value,x-8*int(strlen(value)),y,r,g,b);
+ };
+ auto gauge=[](int x,int y,int w,int fill,float r,float g,float b){
+  CCommonFunctionGraphic::DrawRectangle(x,y-1,x+w-1,y+6,.23f,.26f,.3f);
+  CCommonFunctionGraphic::DrawRectangle(x,y,x+w-1,y+5,.085f,.11f,.14f);
+  if(fill>0)CCommonFunctionGraphic::DrawRectangle(x,y,x+fill-1,y+5,r,g,b);
+ };
  for(int i=0;i<m_seatCount;i++){
-  const auto& seat=m_seats[i];const auto* rgb=coop::ArtColor(coop::Run().characters[i],coop::Variant(i));const float color[]={rgb[0]/255.f,rgb[1]/255.f,rgb[2]/255.f};const int y=168+i*32;
-  char label[20];snprintf(label,sizeof(label),"%dP",i+1);
-  if(!m_bLogo)text(label,int(m_playAreaUpperLeftX+seat.player->m_curX/16)-4,int(m_playAreaUpperLeftY+seat.player->m_curY/16)-32,color[0],color[1],color[2],.5f);
-  if(display.numericPower){
-   // Compact two-line stocks. The type marker is the seat's actual recolored
-   // shot texture, while P1/P2/P3 retain their independent seat colors.
-   const float seatColors[][3]={{0,1,1},{1,1,0},{0,1,0}};
-   snprintf(label,sizeof(label),"P%d",i+1);text(label,448,y,seatColors[i][0],seatColors[i][1],seatColors[i][2]);
-   seat.resources->m_patternArray.GetImagePtr(20)->Draw(472,y);
-   seat.resources->m_patternArray.GetImagePtr(36+ITEM_POWER)->Draw(448,y+16);
-   snprintf(label,sizeof(label),"%3d/128",seat.player->GetPower());text(label,472,y+16,1,1,1);
-   if(seat.stock.ghost)text(seat.stock.offline?"OFFLINE":"GHOST",496,y,.5f,.6f,.8f);
-   else{
-    if(coop::Run().challenge){text("MISS",504,y,1,1,1);snprintf(label,sizeof(label),"%02d",seat.stock.deaths);}
-    else{seat.resources->m_patternArray.GetImagePtr(36+ITEM_1UP)->Draw(528,y);snprintf(label,sizeof(label),"%02d",std::max(0,seat.stock.lives-1));}
-    text(label,544,y,1,1,1);
-    seat.resources->m_patternArray.GetImagePtr(36+ITEM_BOMB)->Draw(528,y+16);
-    snprintf(label,sizeof(label),"%02d",seat.stock.bombs);text(label,544,y+16,1,1,1);
-   }
+  const auto& seat=m_seats[i];
+  const auto* rgb=coop::ArtColor(coop::Run().characters[i],coop::Variant(i));
+  const float r=rgb[0]/255.f,g=rgb[1]/255.f,b=rgb[2]/255.f;
+  const int y=m_seatCount==2?140+i*44:128+i*36;
+  char label[20];
+  if(!m_bLogo){
+   web::graphics::Motion tag(web::graphics::Follow(seat.player));
+   snprintf(label,sizeof(label),"%dP",i+1);
+   text(label,int(m_playAreaUpperLeftX+seat.player->m_curX/16)-4,int(m_playAreaUpperLeftY+seat.player->m_curY/16)-32,r,g,b,.5f);
+  }
+  snprintf(label,sizeof(label),"P%d",i+1);
+  const float seatColor[][3]={{0,1,1},{1,1,0},{0,1,0}};
+  text(label,left,y,seatColor[i][0],seatColor[i][1],seatColor[i][2]);
+  seat.resources->m_patternArray.GetImagePtr(20)->Draw(left+24,y);
+  if(seat.stock.ghost)text(seat.stock.offline?"OFFLINE":"GHOST",488,y,.72f,.82f,.85f);
+  else if(coop::Run().challenge){
+   text("MISS",488,y,r,g,b);
+   number(right,y,seat.stock.deaths);
   }else{
-  text(label,448,y,color[0],color[1],color[2]);
-  seat.resources->m_patternArray.GetImagePtr(20)->Draw(464,y);
-  if(seat.stock.ghost){text(seat.stock.offline?"OFFLINE":"GHOST",480,y,.5f,.6f,.8f);}
-  else if(coop::Run().challenge){text("MISS",480,y,1,1,1);m_pStageRes->DrawNumber(544,y,seat.stock.deaths,2,false,true,1,1,1);}
-  else{
-   CTh5ExtFont::DrawExtChar(0xd4,480,y,1,1,1);
-   m_pStageRes->DrawNumber(496,y,std::max(0,seat.stock.lives-1),2,false,true,1,1,1);
-   CTh5ExtFont::DrawExtChar(0xd3,528,y,1,1,1);
-   m_pStageRes->DrawNumber(544,y,seat.stock.bombs,2,false,true,1,1,1);
+   CTh5ExtFont::DrawExtChar(0xd4,488,y,1,1,1);
+   number(532,y,std::max(0,seat.stock.lives-1));
+   CTh5ExtFont::DrawExtChar(0xd3,548,y,1,1,1);
+   number(right,y,seat.stock.bombs);
   }
-  m_pStageRes->DrawGauge(seat.player->GetPower(),128,448,y+16,color[0],color[1],color[2]);
+  if(seat.rescue){
+   snprintf(label,sizeof(label),"%d/5",seat.rescue);
+   text(label,604,y+4,r,g,b,.5f);
   }
-  if(seat.rescue){snprintf(label,sizeof(label),"%d/5",seat.rescue);text(label,576,y,color[0],color[1],color[2],.5f);}
+  // Reserve seven small glyphs so the gauge stays fixed through 128/128.
+  constexpr int powerLeft=left+20;
+  const int powerWidth=right-powerLeft-(display.numericPower?6+7*6:0);
+  const int power=seat.player->GetPower();
+  seat.resources->m_patternArray.GetImagePtr(36+ITEM_POWER)->Draw(left,y+15);
+  gauge(powerLeft,y+20,powerWidth,(power*powerWidth+64)/128,r,g,b);
+  if(!display.numericPower)continue;
+  snprintf(label,sizeof(label),"%d/128",power);
+  text(label,right-6*int(strlen(label)),y+17,.72f,.82f,.85f,.75f);
  }
+
+ // Keep the team totals and enemy panel fixed when a third player joins.
  const unsigned char cumulative[]={0xed,0xee,0};
- CTh5ExtFont::DrawExtString(cumulative,2,456,280,0,1,1);
- CTh5ExtFont::DrawExtChar(0xe6,464,296,1,1,0);
- CTh5ExtFont::DrawExtChar(0xe8,464,328,1,1,0);
- m_pStageRes->DrawNumber(496,280,m_totalNPointItem,5,false,true,0,1,1);
- m_pStageRes->DrawNumber(496,296,m_curNPointItem,5,false,true,1,1,1);
- m_pStageRes->DrawNumber(496,328,m_curNGraze,5,false,true,1,1,1);
- if(display.numericDream){CTh5ExtFont::DrawExtChar(0xe7,464,352,1,1,0);m_pStageRes->DrawNumber(528,352,m_curDream,3,false,true,1,1,1);}
+ CTh5ExtFont::DrawExtString(cumulative,2,left,234,0,1,1);
+ m_pStageRes->DrawNumber(right-80,234,m_totalNPointItem,5,false,true,0,1,1);
+ CTh5ExtFont::DrawExtChar(0xe6,left,252,1,1,0);
+ m_pStageRes->DrawNumber(right-80,252,m_curNPointItem,5,false,true,1,1,1);
+ CTh5ExtFont::DrawExtChar(0xe8,left,270,1,1,0);
+ m_pStageRes->DrawNumber(right-80,270,m_curNGraze,5,false,true,1,1,1);
+ CTh5ExtFont::DrawExtChar(0xe7,left,288,1,1,0);
+ if(display.numericDream)m_pStageRes->DrawNumber(right-48,288,m_curDream,3,false,true,1,1,1);
  else{
-  CTh5ExtFont::DrawExtChar(0xe7,504,344,1,1,0);
   const float dreamColors[][3]={{1,0,0},{1,0,0},{1,0,1},{1,0,1},{0,0,1},{0,0,1},{0,1,1},{1,1,0},{1,1,1}};
-  const auto* color=dreamColors[std::min(128,std::max(0,m_curDream))/16];
-  m_pStageRes->DrawGauge(m_curDream,128,448,360,color[0],color[1],color[2]);
+  const int dream=std::clamp(m_curDream,0,128);
+  const auto* color=dreamColors[dream/16];
+  gauge(right-128,293,128,dream,color[0],color[1],color[2]);
  }
- if(display.eosdBar||display.ringBar)DrawBossBar();
- else{
-  // Move the original Enemy caption and total HP bar below the co-op stocks.
-  if(m_pMidBoss)m_pMidBoss->DrawStatistics();if(m_pBoss)m_pBoss->DrawStatistics();
-  if(display.phaseTimeout&&!BrowserDialogue()){
-   const auto timer=GetPhaseTimeout();if(timer.unit!=practice::PhaseTimeout::None){
+
+ const bool fieldBar=display.eosdBar||display.ringBar;
+ if(fieldBar)DrawBossBar();
+ const auto bar=GetBossBarData();
+ if(bar.present){
+  const unsigned char enemy[]={0xea,0xeb,0xec,0};
+  CTh5ExtFont::DrawExtString(enemy,3,left,310,1,1,0);
+  char value[24];
+  snprintf(value,sizeof(value),"%d/%d",bar.number,bar.total);
+  text(value,left+56,310,0,1,1);
+  if(!fieldBar&&display.phaseTimeout){
+   const auto timer=GetPhaseTimeout();
+   if(timer.unit!=practice::PhaseTimeout::None){
     const bool turns=timer.unit==practice::PhaseTimeout::Turns;
-    char value[20];snprintf(value,sizeof(value),"%s%d%s",timer.estimated?"~":"",timer.value,turns?"T":"");
-    text(value,m_playAreaUpperLeftX+320,m_playAreaUpperLeftY+8,1,timer.value<=(turns?5:10)?.65f:1,timer.value<=(turns?5:10)?.65f:1);
+    const bool frames=timer.unit==practice::PhaseTimeout::Ticks;
+    snprintf(value,sizeof(value),"%s%d%s",timer.estimated?"~":"",timer.value,turns?"T":frames?"F":"");
+    const float tint=timer.value<=(turns?5:frames?560:10)?.65f:1.f;
+    text(value,right-8*int(strlen(value)),310,1,tint,tint);
    }
+  }
+  // The field styles measure the current phase; the sidebar tracks the whole fight.
+  const int hp=std::max(0,bar.hp);
+  const int filled=(hp*width+bar.full-1)/bar.full;
+  const int cut=bar.end*width/bar.full;
+  gauge(left,329,width,filled,0,.58f,1);
+  if(filled>cut)CCommonFunctionGraphic::DrawRectangle(left+cut,329,left+filled-1,334,0,1,1);
+  m_pStageRes->DrawHPPhaseMarkers(hp,bar.full,left,325,!m_pBoss,width);
+  const char* name=dynamic_cast<const CBossStage4Mai*>(m_pBoss)?"MAI":
+                   dynamic_cast<const CBossStage4Yuki*>(m_pBoss)?"YUKI":"HP";
+  text(name,left,339,1,1,0);
+  snprintf(value,sizeof(value),"%d/%d",hp,bar.full);
+  text(value,right-8*int(strlen(value)),339,1,1,1);
+  if(const auto* twins=dynamic_cast<const CBossStage4*>(m_pBoss)){
+   constexpr int span=(width-12)/2;
+   const auto target=[&](int x,const char* name,int life,float r,float g,float b){
+    text(name,x,358,r,g,b);
+    number(x+span,358,std::max(0,life));
+    gauge(x,375,span,(life*span+bar.full/2-1)/(bar.full/2),r,g,b);
+   };
+   target(left,"MAI",twins->m_curHP,.5f,.85f,1);
+   target(right-span,"YUKI",twins->m_2curHP,1,.55f,.4f);
+  }else if(bar.active){
+   text(bar.end?"NEXT":"KO",left,358,.72f,.82f,.85f);
+   number(right,358,std::max(0,hp-bar.end),0,1,1);
   }
  }
  // Use the original difficulty artwork and its native color table.
@@ -396,9 +472,12 @@ void CStage::DrawCoopStatistics(){
   {0xae,0xc1,0xbd,0xbb,0xaa,2,2,0}};
  const float difficultyColors[][3]={{0,1,0},{0,1,1},{1,0,1},{1,0,0},{1,0,0}};
  const int difficulty=CGame::GVar().m_playDifficulty;
- CTh5ExtFont::DrawExtString(difficultyGlyphs[difficulty],100,456,408,
+ const int letters[]={4,6,4,7,5};
+ constexpr int centerX=(left+right)/2;
+ CTh5ExtFont::DrawExtString(difficultyGlyphs[difficulty],letters[difficulty],centerX-8*letters[difficulty],390,
   difficultyColors[difficulty][0],difficultyColors[difficulty][1],difficultyColors[difficulty][2]);
- char fps[24];snprintf(fps,sizeof(fps),"FPS: %.1f",CGame::s_pCurGame->m_fps);text(fps,564,460,1,1,1);
+ char fps[24];snprintf(fps,sizeof(fps),"FPS: %.1f",CGame::s_pCurGame->m_fps);
+ text(fps,centerX-4*int(strlen(fps)),410,.72f,.82f,.85f);
  if(!m_bPaused&&!m_bContinueScr)return;
  const int center=coop::MenuLeft+coop::MenuWidth/2;
  const unsigned char pause[]={0xf0,0xf1,0};

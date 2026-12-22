@@ -31,7 +31,7 @@ void CMidBossStage2::Phase0()
 	m_lastY=m_curY;
 	m_curX+=m_velX;
 	m_curY+=m_velY;
-	GetDamageAndPlaySoundWhenHit(24.0f*16.0f,24.0f*16.0f,10);
+	GetDamageAndPlaySoundWhenHit(24.0f*16.0f,24.0f*16.0f,10,false);
 	if (m_curPhaseFrame>=256)
 	{
 		m_curPhase++;

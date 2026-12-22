@@ -15,6 +15,7 @@ const char* AdvancedGlyphs();
 unsigned short FilterGameplayInput(unsigned short raw,bool replay);
 bool ConsumeLife(int currentLife);
 float GameFPS();
+void OnMiss();
 bool TakeFastRetryRequest();bool TakeQuickIntro();void SetQuickIntro();
 struct ReactionTest {
  enum State { Idle,WaitHold,Waiting,Ready,TooEarly,Result };

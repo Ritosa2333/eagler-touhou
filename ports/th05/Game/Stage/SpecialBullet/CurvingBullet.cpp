@@ -26,6 +26,7 @@ void CCurvingBullet::AddBullet(float origX,float origY,float angle, float speed,
 #ifdef TH05_BROWSER_TESTS
 	original::AuditSpecialShot(4,int(speed));
 #endif
+			for (auto& x:m_bullet[i].nodeX) web::graphics::Forget(&x);
 			m_bullet[i].flag=1;
 			m_bullet[i].angle=angle;
 			m_bullet[i].speed=speed;
@@ -58,11 +59,13 @@ void CCurvingBullet::Step()
    const int px=int(m_pStage->m_pChara->GetCurX()),py=int(m_pStage->m_pChara->GetCurY());
    for(int j=15;j>0;j--){
     b.nodeX[j]=b.nodeX[j-1];b.nodeY[j]=b.nodeY[j-1];
+    m_pStage->m_pChara->ShowContact(b.nodeX[j],b.nodeY[j],96,96,&b.nodeX[j]);
     if(abs(int(b.nodeX[j])-px)<=96&&abs(int(b.nodeY[j])-py)<=96)m_pStage->m_pChara->m_bMiss=true;
    }
    b.nodeX[0]=float(b.demoHeadX);b.nodeY[0]=float(b.demoHeadY);
    if(b.nodeX[15]<=-16*16||b.nodeX[15]>=400*16||b.nodeY[15]<=-16*16||b.nodeY[15]>=384*16){b.flag=0;continue;}
    b.demoHeadX=int16_t(b.demoHeadX+int(b.velX));b.demoHeadY=int16_t(b.demoHeadY+int(b.velY));
+   m_pStage->m_pChara->ShowContact(b.demoHeadX,b.demoHeadY,128,128,&b.nodeX[0]);
    if(abs(b.demoHeadX-px)<=128&&abs(b.demoHeadY-py)<=128)m_pStage->m_pChara->m_bMiss=true;
    if(b.mode==1){b.speed=float(uint8_t(int(b.speed)-1));if(b.speed<=4)b.mode=2;}
    else b.speed=float(uint8_t(int(b.speed)+(m_pStage->m_curFrame&1)+1));
@@ -83,7 +86,7 @@ void CCurvingBullet::Step()
 		{
 			m_bullet[i].nodeX[j]=m_bullet[i].nodeX[j-1];
 			m_bullet[i].nodeY[j]=m_bullet[i].nodeY[j-1];
-			if (m_pStage->m_pChara->TestCrash(m_bullet[i].nodeX[j],m_bullet[i].nodeY[j],6.0f*16.0f,6.0f*16.0f))
+			if (m_pStage->m_pChara->TestCrash(m_bullet[i].nodeX[j],m_bullet[i].nodeY[j],6.0f*16.0f,6.0f*16.0f,&m_bullet[i].nodeX[j]))
 				m_pStage->m_pChara->m_bMiss=true;
 		}
 		if (m_bullet[i].nodeX[15]<=-16.0f*16.0f||m_bullet[i].nodeX[15]>=400.0f*16.0f
@@ -94,7 +97,7 @@ void CCurvingBullet::Step()
 		}
 		m_bullet[i].nodeX[0]+=m_bullet[i].velX;
 		m_bullet[i].nodeY[0]+=m_bullet[i].velY;
-		if (m_pStage->m_pChara->TestCrash(m_bullet[i].nodeX[0],m_bullet[i].nodeY[0],8.0f*16.0f,8.0f*16.0f))
+		if (m_pStage->m_pChara->TestCrash(m_bullet[i].nodeX[0],m_bullet[i].nodeY[0],8.0f*16.0f,8.0f*16.0f,&m_bullet[i].nodeX[0]))
 			m_pStage->m_pChara->m_bMiss=true;
 
 		if (m_bullet[i].mode==1)
@@ -127,13 +130,18 @@ void CCurvingBullet::Step()
 
 void CCurvingBullet::Draw()
 {
-	for (int i=0;i<CURVING_BULLET_N_RECORD;i++)
+	const bool native=original::BombAndRageEnabled();
+	for (auto& b:m_bullet)
 	{
-		if (m_bullet[i].flag==0)
-			continue;
-		for (int j=0;j<16;j++)
-			m_pStage->m_pStageRes->DrawCircle(m_bullet[i].nodeX[j],m_bullet[i].nodeY[j],10.0f*16.0f,
-								 m_bullet[i].color[0],m_bullet[i].color[1],m_bullet[i].color[2],true);
+		if (!b.flag) continue;
+		auto circle=[&](int slot,float x,float y) {
+			web::graphics::Motion segment(&b.nodeX[slot],x,y);
+			m_pStage->m_pStageRes->DrawCircle(x,y,10*16,b.color[0],b.color[1],b.color[2],true);
+		};
+		for (int j=15;j>0;j-=native?2:1)
+			circle(j,b.nodeX[j],b.nodeY[j]);
+		if (native) circle(0,b.demoHeadX,b.demoHeadY);
+		else circle(0,b.nodeX[0],b.nodeY[0]);
 	}
 }
 

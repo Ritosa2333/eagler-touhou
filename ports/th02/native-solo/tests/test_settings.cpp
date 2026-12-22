@@ -1,6 +1,6 @@
 #include "settings.hpp"
 #include "japanese.hpp"
-#include "practice_tools_panel.hpp"
+#include "practice_host.hpp"
 #include "../web/platform/sha256.hpp"
 #include <iostream>
 
@@ -53,7 +53,7 @@ int main(int argc,char**argv){try{
     key(Menu::down);check(m.option()==O::Hitboxes);key(Menu::left);check(m.hitboxes==soew::HitboxMode::All);
     using T=soew::PracticeToolsPanel;
     const T tools;
-    check(tools.apply_menu_row(m,tools.row(T::first_setting))&&m.option_value(m.option())==0);
+    check(soew::apply_practice_setting(m,tools.row(T::first_setting))&&m.option_value(m.option())==0);
     key(Menu::left);check(m.hitboxes==soew::HitboxMode::All);
     key(Menu::down);key(Menu::down);check(m.option()==O::StageIntro&&!m.stage_intro);
     key(Menu::right);check(m.stage_intro);
@@ -65,7 +65,7 @@ int main(int argc,char**argv){try{
     key(Menu::left);check(!m.focus_enabled);
     check(m.live_input(buttons)==(soew::Right|soew::Shot));
     key(Menu::tab);check(m.option()==O::Autofire);
-    check(tools.apply_menu_row(m,tools.row(T::first_setting+1),-1)&&m.option_value(m.option())==1);
+    check(soew::apply_practice_setting(m,tools.row(T::first_setting+1),-1)&&m.option_value(m.option())==1);
     key(Menu::right);check(m.autofire&&m.fast_autofire);
     key(Menu::left);check(m.autofire&&!m.fast_autofire);
     check(a.save(soew::Settings::from(m)));

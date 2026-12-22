@@ -47,6 +47,7 @@ int CMidBossStageEx::ShootType1()
 		shootInfo.shootType=EST04_NWAY_ALLAROUND;
 		shootInfo.bulletSpeed=8;
 		shootInfo.bulletImg=47;
+		if(original::TargetingEnabled())m_shootType1Angle=m_pStage->m_pEnemyBullet->TemplateAngle();
 		if(original::BossGeometryEnabled())m_shootType1Angle=float((int(m_shootType1Angle)+int(m_shootType1DeltaAngle))&255);
 		shootInfo.shootAngle=m_shootType1Angle;
 		if(!original::BossGeometryEnabled())m_shootType1Angle+=m_shootType1DeltaAngle;
@@ -68,7 +69,7 @@ int CMidBossStageEx::ShootType2()
 		shootInfo.shootType=EST13_RANDOM_BASE_SPEED_32;
 		shootInfo.bulletSpeed=16;
 		shootInfo.nWay=12;
-		if(original::BossGeometryEnabled())shootInfo.shootAngle=m_shootType1Angle;
+		if(original::BossGeometryEnabled())shootInfo.shootAngle=original::TargetingEnabled()?m_pStage->m_pEnemyBullet->TemplateAngle():m_shootType1Angle;
 		shootInfo.nWayUnitAngle=10;				//no need to set here, kept just to follow PC98 ver
 		shootInfo.bulletImg=0;
 		m_pStage->m_pEnemyBullet->Shoot(&shootInfo);
@@ -169,7 +170,7 @@ int CMidBossStageEx::Move(int frameIdx)
 
 void CMidBossStageEx::Phase0()
 {
-	GetDamageAndPlaySoundWhenHit(24.0f*16.0f,24.0f*16.0f,10);
+	GetDamageAndPlaySoundWhenHit(24.0f*16.0f,24.0f*16.0f,10,false);
 	m_movingAngle=64;
 	if (Move(m_curPhaseFrame)!=0)
 	{

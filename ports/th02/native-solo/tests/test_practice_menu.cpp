@@ -1,7 +1,6 @@
 #include "practice_targets.hpp"
-#include "practice_panel.hpp"
-#include "practice_assist.hpp"
-#include "practice_tools_panel.hpp"
+#include "practice_host.hpp"
+#include "frame_pacing.hpp"
 #include "stage3_practice_evidence.hpp"
 #include "practice_music.hpp"
 #include <iostream>
@@ -94,6 +93,16 @@ void test_model(){
     invalid=defaults;invalid.lives=6;check(!validate_practice(invalid,caps).empty());
     invalid=defaults;invalid.bombs=6;check(!validate_practice(invalid,caps).empty());
     invalid=defaults;invalid.respawn_bombs=4;check(!validate_practice(invalid,caps).empty());
+    for(int stage:{2,4}){
+        PracticeMenu menu;
+        menu.capabilities=practice_capabilities();
+        menu.spec.stage=stage;
+        menu.spec.boss_phase=5;
+        check(practice_value(menu,Row::Phase,Language::ChineseSimplified)==(stage==2?L"北方魔石：最终阶段":L"最终形态"));
+        menu.capabilities.boss_phases[stage].push_back("SIXTH");
+        menu.spec.boss_phase=6;
+        for(auto lang:PracticeToolsPanel::choices)check(practice_value(menu,Row::Phase,lang)==L"SIXTH");
+    }
     invalid=defaults;invalid.boss_phase=4;check(!validate_practice(invalid,caps).empty());
     invalid=defaults;invalid.boss_phase=1;invalid.dialogue=PracticeDialogue::Show;check(!validate_practice(invalid,caps).empty());
     invalid=defaults;invalid.boss_phase=1;invalid.section=PracticeSection::Midboss;check(!validate_practice(invalid,caps).empty());
@@ -174,21 +183,21 @@ void test_panel(){
     const auto has=[&](F field){const auto fields=panel.fields(menu);return std::find(fields.begin(),fields.end(),field)!=fields.end();};
     const auto initial=menu.spec;
     native_tap(Menu::confirm);native_tap(Menu::confirm);
-    check(native.shot_screen&&native.shot_confirmed&&!panel.open_from_shot(menu,native));
+    check(native.shot_screen&&native.shot_confirmed&&!soew::open_practice_from_shot(panel,menu,native));
     native_tap(Menu::cancel);native.selected=Menu::practice_entry;
     check(native_tap(Menu::confirm)==Menu::practice_entry);
     native.begin_practice_shot_select(initial.shot);
-    check(native.practice_shot_select()&&!native.extra_mode&&native.shot==initial.shot&&!panel.open_from_shot(menu,native));
+    check(native.practice_shot_select()&&!native.extra_mode&&native.shot==initial.shot&&!soew::open_practice_from_shot(panel,menu,native));
     native_tap(Menu::right);check(native.shot==2&&menu.spec==initial);
     native_tap(Menu::confirm);
-    check(panel.open_from_shot(menu,native)&&panel.page==P::Stages&&panel.shot==2&&menu.spec==initial);
+    check(soew::open_practice_from_shot(panel,menu,native)&&panel.page==P::Stages&&panel.shot==2&&menu.spec==initial);
     check(!native.shot_screen&&!native.shot_confirmed&&panel.update(menu,M::confirm)==A::None&&panel.page==P::Stages);
     tap(M::up);tap(M::up);check(panel.stage_cursor==practice_extra_stage&&menu.spec==initial);
     check(tap(M::cancel)==A::Back&&menu.spec==initial);
     native.begin_practice_shot_select(panel.shot);
     native_tap(Menu::cancel);
     check(!native.shot_screen&&native.selected==Menu::practice_entry);
-    native.begin_practice_shot_select(panel.shot);native_tap(Menu::confirm);check(panel.open_from_shot(menu,native));
+    native.begin_practice_shot_select(panel.shot);native_tap(Menu::confirm);check(soew::open_practice_from_shot(panel,menu,native));
     tap(M::up);tap(M::up);tap(M::confirm);
     check(panel.page==P::Setup&&panel.focused(F::Start)&&menu.spec.shot==2&&menu.spec.stage==practice_extra_stage&&menu.spec.rank==4&&!has(F::Rank));
     check(has(F::Power)&&has(F::Lives)&&has(F::Bombs)&&has(F::SeedMode)&&has(F::Seed));
@@ -351,18 +360,18 @@ void test_floating_panels(){
     const int index=tools.row_at({346,130+T::pitch+4});
     check(tools.in_header({46,20})&&index==T::first_language+2);
     const auto row=tools.row(index);check(row.kind==K::Language&&row.index==2);
-    check(tools.apply_menu_row(native,row)&&native.language==L::ChineseSimplified);
+    check(soew::apply_practice_setting(native,row)&&native.language==L::ChineseSimplified);
     const auto hitboxes=tools.row(T::first_setting);
     const auto autofire=tools.row(T::first_setting+1);
     check(hitboxes.kind==K::Setting&&autofire.kind==K::Setting);
     check(tools.row_at({hitboxes.bounds.left+6,hitboxes.bounds.top+4})==T::first_setting);
-    check(tools.apply_menu_row(native,hitboxes,-1)&&native.hitboxes==HitboxMode::All);
-    check(tools.apply_menu_row(native,hitboxes)&&native.hitboxes==HitboxMode::Off);
-    check(tools.apply_menu_row(native,hitboxes)&&native.hitboxes==HitboxMode::Self);
-    check(tools.apply_menu_row(native,autofire)&&native.autofire&&!native.fast_autofire);
-    check(tools.apply_menu_row(native,autofire)&&native.autofire&&native.fast_autofire);
-    check(tools.apply_menu_row(native,autofire)&&!native.autofire);
-    check(tools.apply_menu_row(native,tools.row(T::first_language+3))&&native.language==L::ChineseTraditional);
+    check(soew::apply_practice_setting(native,hitboxes,-1)&&native.hitboxes==HitboxMode::All);
+    check(soew::apply_practice_setting(native,hitboxes)&&native.hitboxes==HitboxMode::Off);
+    check(soew::apply_practice_setting(native,hitboxes)&&native.hitboxes==HitboxMode::Self);
+    check(soew::apply_practice_setting(native,autofire)&&native.autofire&&!native.fast_autofire);
+    check(soew::apply_practice_setting(native,autofire)&&native.autofire&&native.fast_autofire);
+    check(soew::apply_practice_setting(native,autofire)&&!native.autofire);
+    check(soew::apply_practice_setting(native,tools.row(T::first_language+3))&&native.language==L::ChineseTraditional);
     check(!tools.toggle(true,true,Mode::Setup)&&tools.open);
     check(tools.toggle(true,false,Mode::Setup)&&!tools.open);
 
@@ -427,11 +436,64 @@ void test_advanced(){
     reaction.release=false;reaction.progress=true;reaction.begin(11000,2000);reaction.observe(12500,true);
     check(reaction.state==R::Result&&reaction.last==-500&&reaction.total==1050);
 }
+void test_saved_targets(const std::filesystem::path &root){
+    using namespace soew;
+    using M=PracticeMenu;
+    using F=PracticePanel::Field;
+    using C=PracticeController::Command;
+    for(const auto json:{
+        R"({"version":1,"section":1,"chapter_id":42,"seed":0})",
+        R"({"version":4,"boss_phase":6})",
+        R"({"version":5,"stage":4,"section":2})",
+        R"({"version":4,"stage":5,"section":4,"rank":4})"}){
+        PracticeController c;
+        c.store.emplace(root);
+        const auto path=c.store->path;
+        put(path,json);
+        c.menu.capabilities=practice_capabilities();
+        const auto original=c.menu.spec=c.store->load();
+        c.panel.open(c.menu);
+        const auto tap=[&](unsigned key){
+            const auto seed=[](){return 17u;};
+            c.update(0,seed);
+            return c.update(key,seed);
+        };
+        check(tap(M::confirm)==C::None&&!c.menu.warning.empty()&&c.menu.spec==original);
+        check(tap(M::confirm)==C::None);
+        check(tap(M::cancel)==C::None&&tap(M::cancel)==C::ReturnToShot);
+        check(read(path)==json&&PracticeStore(root).load()==original);
+        c.panel.open(c.menu);
+        c.panel.shot=2;
+        check(tap(M::confirm)==C::None);
+        c.menu.set_number(M::Row::Power,79);
+        check(!c.save()&&read(path)==json);
+        c.panel.focus=original.section==PracticeSection::Chapter?F::Chapter:original.boss_phase?F::Phase:F::Section;
+        check(tap(M::right)==C::Save&&c.menu.warning.empty());
+        check(c.save()&&PracticeStore(root).load()==c.menu.spec&&read(path).find("\"version\": 5")!=std::string::npos);
+        c.panel.focus=F::Start;
+        check(tap(M::confirm)==C::Start);
+    }
+    for(int id:{2,50}){
+        PracticeController c;
+        c.store.emplace(root);
+        const auto json=R"({"version":1,"section":1,"chapter_id":)"+std::to_string(id)+"}";
+        put(c.store->path,json);
+        c.menu.capabilities=practice_capabilities();
+        c.menu.spec=c.store->load();
+        c.panel.open(c.menu);
+        auto seed=[](){return 17u;};
+        c.update(0,seed);
+        check(c.update(M::confirm,seed)==C::None&&c.menu.spec.chapter_id==id&&read(c.store->path)==json);
+        c.update(0,seed);
+        check(c.update(M::confirm,seed)==C::Start);
+    }
+}
 void test_store(const std::filesystem::path &root){
     using namespace soew;
     const auto fixture=root/("practice-menu-contract-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     if(std::filesystem::exists(fixture))throw std::runtime_error("Practice fixture already exists; supply a fresh isolated test root");
     std::filesystem::create_directories(fixture);
+    test_saved_targets(fixture/"saved-targets");
     PracticeStore fresh(fixture/"new-config");check(fresh.path==fixture/"new-config"/"user"/"soew-practice.json");
     check(!std::filesystem::exists(fresh.path));check(fresh.load()==PracticeSpec{}&&fresh.writable);
     check(fresh.save(PracticeSpec{})&&std::filesystem::exists(fresh.path));check(PracticeStore(fixture/"new-config").load()==PracticeSpec{});

@@ -1,17 +1,14 @@
 #pragma once
-#include "locale.hpp"
+#include "assist_state.hpp"
+#include "../contract/language.hpp"
 #include "practice_window.hpp"
 #include <array>
 #include <cstdint>
 
 namespace soew {
-enum class PracticeTool : unsigned { Invincible, Lives, Rank, Bombs, Power, Timeout, AutoBomb, EnemyInvincible };
-struct PracticeAssist {
-    std::uint8_t tools=0;
-    bool open=false,info=false,protect_last=false;
+struct PracticeAssist : PracticeAssistState {
+    bool open=false,info=false;
     PracticeWindow window;
-    bool enabled(PracticeTool tool)const{return (tools&(1u<<unsigned(tool)))!=0;}
-    void toggle(PracticeTool tool){tools^=std::uint8_t(1u<<unsigned(tool));}
     static constexpr int left=40,top=24,width=208,pitch=18,tool_rows=8,rows=tool_rows+1;
     static constexpr int header=12;
     static constexpr PracticeBounds base{left,top-header,left+width,top+rows*pitch};

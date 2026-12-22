@@ -28,11 +28,12 @@ void CLargeBullet::AddBullet(float origX,float origY,int imgIdx,float angle, flo
 #ifdef TH05_BROWSER_TESTS
 	original::AuditSpecialShot(2,int(speed1));
 #endif
+			web::graphics::Forget(&m_bullet[i]);
 			m_bullet[i].flag=1;
 			m_bullet[i].curX=origX;
 			m_bullet[i].curY=origY;
-			m_bullet[i].velX=(float)cos(angle/256.0f*2*PI)*speed1;
-			m_bullet[i].velY=(float)sin(angle/256.0f*2*PI)*speed1;
+			m_bullet[i].velX=original::ContactEnabled()?original::math::X(int(angle),int(speed1)):(float)cos(angle/256.0f*2*PI)*speed1;
+			m_bullet[i].velY=original::ContactEnabled()?original::math::Y(int(angle),int(speed1)):(float)sin(angle/256.0f*2*PI)*speed1;
 			m_bullet[i].angle=angle;
 			m_bullet[i].speed=speed;
 			m_bullet[i].img=imgIdx;
@@ -43,6 +44,13 @@ void CLargeBullet::AddBullet(float origX,float origY,int imgIdx,float angle, flo
 				memcpy(&m_bullet[i].shootInfo,shootInfo,sizeof(ENEMY_SHOOT_INFO));
 			break;
 		}
+}
+
+void CLargeBullet::SetRevengeCount(unsigned char count)
+{
+	for (auto& b:m_bullet)
+		if (b.flag==1 && b.bSplit && b.shootInfo.shootType==EST13_RANDOM_BASE_SPEED_32)
+			b.shootInfo.nWay=count;
 }
 
 void CLargeBullet::Step()
@@ -72,7 +80,7 @@ void CLargeBullet::Step()
 			}
 			continue;
 		}
-		if (m_pStage->m_pChara->TestCrash(m_bullet[i].curX,m_bullet[i].curY,8.0f*16.0f,8.0f*16.0f))
+		if (m_pStage->m_pChara->TestCrash(m_bullet[i].curX,m_bullet[i].curY,8.0f*16.0f,8.0f*16.0f,&m_bullet[i]))
 			m_pStage->m_pChara->m_bMiss=true;
 
 		int dmg=m_pStage->GetDamageFromChara(m_bullet[i].curX,m_bullet[i].curY,8.0f*16.0f,8.0f*16.0f,false);
@@ -92,8 +100,8 @@ void CLargeBullet::Step()
 				m_bullet[i].flag++;
 				m_bullet[i].age=0;
 				m_bullet[i].img=224;
-				m_bullet[i].velX/=4.0f;
-				m_bullet[i].velY/=4.0f;
+				m_bullet[i].velX=original::ContactEnabled()?int(m_bullet[i].velX)/4:m_bullet[i].velX/4.f;
+				m_bullet[i].velY=original::ContactEnabled()?int(m_bullet[i].velY)/4:m_bullet[i].velY/4.f;
 				m_pStage->AddScore(550);
 				if (m_bullet[i].bSplit&&m_bullet[i].curY<=240.0f*16.0f)
 				{
@@ -112,6 +120,7 @@ void CLargeBullet::Draw()
 	for (int i=0;i<LARGE_BULLET_N_RECORD;i++)
 		if (m_bullet[i].flag!=0)
 		{
+			web::graphics::Motion motion(&m_bullet[i],m_bullet[i].curX,m_bullet[i].curY);
 			int imgIdx=m_bullet[i].img;
 			if (imgIdx<220)
 			{

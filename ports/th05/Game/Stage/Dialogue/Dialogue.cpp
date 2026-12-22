@@ -1,3 +1,4 @@
+#include "../../../portable/GameText.hpp"
 #include ".\dialogue.h"
 #include "../Stage.h"
 #include "../../Game.h"
@@ -31,7 +32,7 @@ void CDialogue::Initialize()
 	int idx=pPackFile->GetChildFileIndex(tx2File);
 	unsigned char *pContent=pPackFile->GetChildFileContentPointer(idx);
 	int offset=*(unsigned short *)(pContent+CGame::GVar().m_playChara*2);
-	SetDialogueScript(pContent+offset);
+	SetDialogueScript(pContent,offset,tx2File[4]-'0');
 }
 
 int CDialogue::StepScript()
@@ -56,7 +57,7 @@ int CDialogue::StepScript()
 			CCommonFunctionGraphic::LoadBFTAllPatternFromDat(&m_pStage->m_pStageRes->m_patternArray,NULL,
 															 &CGame::s_pCurGame->m_th5Dat2,(char *)(m_pScript+1),
 															 0,m_pStage->m_pStageRes->m_palette);
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
  m_pStage->m_pStageRes->RefreshSpriteAtlas();
 #endif
 			m_pScript+=2+(int)strlen((char *)(m_pScript+1));
@@ -77,7 +78,7 @@ int CDialogue::StepScript()
 			}
 			else
 				m_pStage->m_pStageRes->m_patternArray.UnloadRange(180);
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
  m_pStage->m_pStageRes->RefreshSpriteAtlas();
 #endif
 			m_pScript++;
@@ -252,6 +253,14 @@ void CDialogue::Draw()
 		unsigned char *ptr=m_words[i];
 		int drawX=(i==0?20:6)*8-32+m_pStage->m_playAreaUpperLeftX;
 		int drawY=(i==0?20:12)*16-16+m_pStage->m_playAreaUpperLeftY;
+        if(!locale::Japanese()){
+            const std::string key="D"+std::to_string(m_scriptId)+"-"+std::to_string(ptr-m_scriptBase);
+            int length;
+            if(const auto* text=locale::Line(key,&length)){
+                locale::Print(locale::Reveal(text,nCharLeft,length),drawX,drawY,color[0],color[1],color[2]);
+                continue;
+            }
+        }
 		while (nCharLeft>0)
 		{
 			if (ptr[0]==255)

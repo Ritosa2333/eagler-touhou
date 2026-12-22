@@ -1,33 +1,43 @@
-#include "../../portable/Localization.hpp"
-#include "../../portable/PracticeMobile.hpp"
-// Layout/content ported from purple thprac TH10InGameInfo (revision 17780056).
-// Compact spacing replaces the difficulty row without covering Power or FPS.
 #include "Stage.h"
 #include "../Game.h"
-#include "../Practice/Practice.h"
-#include "../../third_party/imgui/imgui.h"
-#include <cstdio>
+#include "../Practice/PracticeHost.h"
+#include "Chara/Chara.h"
+#include "Boss/BossStage3.h"
+#include "Boss/BossStage4.h"
 
 namespace th5w {
 void CStage::DrawPracticeInfo(){
- const int flags=ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoScrollWithMouse|
-  ImGuiWindowFlags_NoTitleBar|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoMove|
-  ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoInputs|
-  ImGuiWindowFlags_NoFocusOnAppearing|ImGuiWindowFlags_NoNav;
- ImGui::SetNextWindowPos(ImVec2(432,mobile::Enabled()?340:408),ImGuiCond_Always);
- ImGui::SetNextWindowSize(ImVec2(192,mobile::Enabled()?120:48),ImGuiCond_Always);
- ImGui::SetNextWindowBgAlpha(.9f);
- ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,ImVec2(8,0));
- ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,ImVec2(8,0));
- if(!mobile::Begin(mobile::Information,"TH05 In-Game Info###th05-information",flags)){ImGui::End();ImGui::PopStyleVar(2);return;}
- const char* difficulty[]={"Easy","Normal","Hard","Lunatic","Extra"};
- const char* character[]={th5w::locale::Text(u8"\u7075\u68a6"),th5w::locale::Text(u8"\u9b54\u7406\u6c99"),th5w::locale::Text(u8"\u9b45\u9b54"),th5w::locale::Text(u8"\u5e7d\u9999")};
- char heading[80];sprintf_s(heading,"%s (%s)",difficulty[practice::Config::Bound(CGame::GVar().m_playDifficulty,0,4)],character[practice::Config::Bound(CGame::GVar().m_playChara,0,3)]);
- ImGui::SetCursorPosX((ImGui::GetWindowSize().x-ImGui::CalcTextSize(heading).x)*.5f);
- ImGui::TextUnformatted(heading);
- ImGui::Columns(2);
- ImGui::TextUnformatted("miss:");ImGui::NextColumn();ImGui::Text("%8d",original::Stats().misses);ImGui::NextColumn();
- ImGui::TextUnformatted("bomb:");ImGui::NextColumn();ImGui::Text("%8d",original::Stats().bombs);
- ImGui::Columns(1);ImGui::End();ImGui::PopStyleVar(2);
+ const auto& game=CGame::GVar();
+ practice::StageInfo info{};
+ info.character=game.m_playChara;
+ info.difficulty=game.m_playDifficulty;
+ info.stage=game.m_playStage;
+ info.frame=m_curFrame;
+ info.highScore=m_drawHighScore*10;
+ info.score=m_drawScore*10+m_nContinueUsed;
+ info.lives=m_nCurLife;
+ info.bombs=m_nCurBomb;
+ info.power=m_pChara->GetPower();
+ info.dream=m_curDream;
+ info.points=m_curNPointItem;
+ info.totalPoints=m_totalNPointItem;
+ info.graze=m_curNGraze;
+ info.misses=original::Stats().misses;
+ info.bombsUsed=original::Stats().bombs;
+ info.bar=GetBossBarData();
+ info.timer=PhaseTiming();
+ if(info.bar.present){
+  if(const auto* twins=dynamic_cast<const CBossStage4*>(m_pBoss)){
+   info.twins=true;
+   info.maiHP=twins->m_curHP;
+   info.yukiHP=twins->m_2curHP;
+  }else if(const auto* alice=dynamic_cast<const CBossStage3*>(m_pBoss)){
+   for(int i=0;i<2;++i){
+    const auto& doll=alice->m_puppet[i];
+    if(doll.flag==1)info.dolls[i]={true,doll.life};
+   }
+  }
+ }
+ practice::DrawInfo(info);
 }
 }

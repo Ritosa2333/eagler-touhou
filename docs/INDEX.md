@@ -1,6 +1,6 @@
 # 文档总表
 
-共 901 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 904 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -109,6 +109,7 @@
 | 作品源码文档 | [ports/th02/native-solo/PC98-FIDELITY.md](../ports/th02/native-solo/PC98-FIDELITY.md) | TH02 原作还原清单 |
 | 作品源码文档 | [ports/th02/native-solo/README.md](../ports/th02/native-solo/README.md) | SoEW Native — 東方封魔録 for Windows and the Web |
 | 作品源码文档 | [ports/th02/native-solo/WEB.md](../ports/th02/native-solo/WEB.md) | SoEW Native Web：完整单人版 |
+| 作品源码文档 | [ports/th02/native-solo/src/practice/README.md](../ports/th02/native-solo/src/practice/README.md) | TH02 练习器接入 |
 | 作品源码文档 | [ports/th03/README-UPSTREAM.md](../ports/th03/README-UPSTREAM.md) | TH03《东方梦时空》· DOSBox-X 性能版 |
 | 作品源码文档 | [ports/th03/ROLLBACK.md](../ports/th03/ROLLBACK.md) | TH03 原生联机回滚 |
 | 作品源码文档 | [ports/th04/Game/Practice/README.md](../ports/th04/Game/Practice/README.md) | TH04 练习器接入 |
@@ -142,6 +143,7 @@
 | 作品源码文档 | [ports/th05/PRACTICE.md](../ports/th05/PRACTICE.md) | uth05win Practice 工具 |
 | 作品源码文档 | [ports/th05/README-UPSTREAM.md](../ports/th05/README-UPSTREAM.md) | 这是被vibe coding魔改的uth05win |
 | 作品源码文档 | [ports/th05/docs/DEVELOPMENT.md](../ports/th05/docs/DEVELOPMENT.md) | TH05 开发指南 |
+| 作品源码文档 | [ports/th05/docs/localization.md](../ports/th05/docs/localization.md) | TH05 多语言与字体 |
 | 作品源码文档 | [ports/th06/docs/DEVELOPMENT.md](../ports/th06/docs/DEVELOPMENT.md) | TH06 开发指南 |
 | 作品源码文档 | [ports/th06/docs/records/2026-10-26-spectator-browser.md](../ports/th06/docs/records/2026-10-26-spectator-browser.md) | 合作旁观状态验收 |
 | 作品源码文档 | [ports/th07/docs/DEVELOPMENT.md](../ports/th07/docs/DEVELOPMENT.md) | TH07 开发指南 |
@@ -770,6 +772,7 @@
 | 许可证与声明 | [ports/th05-mp/LICENSE](../ports/th05-mp/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th05-mp/third_party/imgui/LICENSE.txt](../ports/th05-mp/third_party/imgui/LICENSE.txt) | The MIT License (MIT) |
 | 许可证与声明 | [ports/th05/LICENSE](../ports/th05/LICENSE) | LICENSE |
+| 许可证与声明 | [ports/th05/desktop/NOTICE.txt](../ports/th05/desktop/NOTICE.txt) | Windows host, GL loader, dynamic GDI glyphs and audio adapted from the TH04 desktop port. |
 | 许可证与声明 | [ports/th05/third_party/imgui/LICENSE.txt](../ports/th05/third_party/imgui/LICENSE.txt) | The MIT License (MIT) |
 | 许可证与声明 | [ports/th06/LICENSE](../ports/th06/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th06/portable/THPRAC-LICENSE.txt](../ports/th06/portable/THPRAC-LICENSE.txt) | MIT License |

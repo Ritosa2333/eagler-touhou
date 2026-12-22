@@ -1,4 +1,5 @@
 import {mkdir,readFile,writeFile,copyFile} from 'node:fs/promises';
+import {existsSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {createHash} from 'node:crypto';
 import {REQUIRED,encodeContent} from '../web/data.mjs';
@@ -31,8 +32,9 @@ const manifest=Buffer.from(JSON.stringify({game:'th04',protocol:'eagler-touhou/1
 await writeFile(resolve(out,'manifest.json'),manifest);
 files['manifest.json']={bytes:manifest.length,sha256:sha(manifest)};
 await writeFile(resolve(out,'runtime-files.json'),JSON.stringify({schema:'eagler-touhou/runtime-directory/1',files},null,2));
-if(!arg('runtime-output')){
-    const entries=await Promise.all(REQUIRED.map(async name=>[name,await readFile(resolve(root,'resources',name))]));
+if(!arg('runtime-output') && (arg('assets') || existsSync(resolve(root,'resources')))){
+    const source=arg('assets') ? resolve(arg('assets')) : resolve(root,'resources');
+    const entries=await Promise.all(REQUIRED.map(async name=>[name,await readFile(resolve(source,name))]));
     await mkdir(resolve(root,'content'),{recursive:true});
     await writeFile(resolve(root,'content/th04.data'),await encodeContent(entries));
 }

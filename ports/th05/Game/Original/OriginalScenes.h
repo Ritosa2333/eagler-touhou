@@ -22,7 +22,6 @@ private:
  original::RunStats m_stats;
  original::Verdict m_verdict;
  C2DImage* m_background;
- GLuint m_font;
  C2DImageArray m_cards,m_sprites;
  unsigned char m_palette[48];
  std::map<std::wstring,C2DImage*> m_chineseText;

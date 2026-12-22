@@ -66,9 +66,9 @@ void CBoss::DrawHPGaugeAndExtStrEnemy(int fullHP)
 	}
 }
 
-int CBoss::GetDmgAndTestCrash(float dmgAreaHalfWidth,float dmgAreaHalfHeight,int soundIdx)
+int CBoss::GetDmgAndTestCrash(float dmgAreaHalfWidth,float dmgAreaHalfHeight,int soundIdx,bool apply)
 {
-	int dmg=m_pStage->GetDamageFromChara(m_curX,m_curY,dmgAreaHalfWidth,dmgAreaHalfHeight,true);
+	int dmg=m_pStage->GetDamageFromChara(m_curX,m_curY,dmgAreaHalfWidth,dmgAreaHalfHeight,CStage::DamageTarget::Boss,apply);
 	if (dmg!=0)
 		m_pStage->m_bPlaySound[soundIdx]=true;
 
@@ -80,7 +80,7 @@ int CBoss::GetDmgAndTestCrash(float dmgAreaHalfWidth,float dmgAreaHalfHeight,int
 
 void CBoss::GetDmgOffAndCrashChara()
 {
-	GetDmgAndTestCrash(m_bossDmgAreaHalfWidth,m_bossDmgAreaHalfHeight,10);
+	GetDmgAndTestCrash(m_bossDmgAreaHalfWidth,m_bossDmgAreaHalfHeight,10,false);
 	m_bHitThisFrame=false;
 	m_HPLostThisFrame=0;
 }
@@ -107,10 +107,7 @@ void CBoss::AddDefeatScoreAndPopupNumbers(int n1000)
 	{
 		float drawX=m_curX-64.0f*16.0f+(float)(original::Random()%2048);
 		float drawY=m_curY-64.0f*16.0f+(float)(original::Random()%2048);
-		m_pStage->m_pPopupNumber->AddNumber(drawX,drawY,1000*10,
-											m_pStage->m_pStageRes->m_palette[11*3]/255.0f,
-											m_pStage->m_pStageRes->m_palette[11*3+1]/255.0f,
-											m_pStage->m_pStageRes->m_palette[11*3+2]/255.0f);
+		m_pStage->m_pPopupNumber->AddNumber(drawX,drawY,1000*10,true);
 	}
 	m_bTimeoutPhaseEnd=false;				//it is not a good way to set this flag here, however, PC98 ver does so
 }
@@ -174,7 +171,7 @@ void CBoss::DropItem()
 		setIdx=1;
 	int itemSet[2][5]={{ITEM_POWER,ITEM_POWER,ITEM_BIGPOWER,ITEM_POWER,ITEM_POWER},
 					   {ITEM_POINT,ITEM_POINT,ITEM_POINT,ITEM_POINT,ITEM_POINT}};
- if(original::DemoActive()){
+ if(original::SequenceEnabled()){
   for(int i=0;i<5;i++){
    const float x=m_curX-64*16+(original::Random()&2047);
    const float y=m_curY-64*16+(original::Random()&2047);
@@ -277,6 +274,7 @@ void CBoss::Draw()
 {
 	if (m_bDrawBoss)
 	{
+		web::graphics::Motion body(this,m_curX,m_curY);
 		DrawBoss();
 		DrawExplodeEffect();
 		if (m_curPhase==0xfe)
@@ -290,13 +288,7 @@ void CBoss::Draw()
 					C2DImage *pImg=m_pStage->m_pStageRes->m_patternArray.GetImagePtr(3);
 					m_pStage->m_pStageRes->DrawStageObjectImage(pImg,drawX,drawY);
 				}
-				if (m_curPhaseFrame/2<8)
-					m_pStage->m_curScrFade=m_curPhaseFrame/2%2*50+100;
-				else
-					if (m_curPhaseFrame/2<16)
-						m_pStage->m_curScrFade=196-m_curPhaseFrame/2*6;
-					else
-						m_pStage->m_curScrFade=100;
+				m_pStage->m_curScrFade=display::DefeatFade(m_curPhaseFrame,CGame::GVar().m_reduceFlashes);
 			}
 		}
 	}
@@ -335,7 +327,9 @@ void CBoss::DeathSequence(int n1000)
 	}
 	if (m_curPhase==0xfe)
 	{
-		if (m_curPhaseFrame%(original::DemoActive()?8:16)==0)
+		const bool native=original::SequenceEnabled();
+		if (native) original::BossSlowdown();
+		if (m_curPhaseFrame%(native?8:16)==0)
 		{
 			m_curImage++;
 			if (m_curImage>=12)

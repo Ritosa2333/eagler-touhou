@@ -38,7 +38,7 @@ void CEnemy::Initialize()
 {
 	memset(m_enemy,0,sizeof(m_enemy));
 	m_pEnemyTableReadPtr=m_pStage->m_pStageRes->m_pStageStd->m_pEnemyTable;
-	m_enemyDropTableIdx=original::DemoActive()?original::Demo().itemDropIndex:original::Random()%16;
+	m_enemyDropTableIdx=original::SequenceEnabled()?original::Demo().itemDropIndex:original::Random()%16;
 	m_noAddEnemy=false;
 }
 
@@ -72,7 +72,7 @@ void CEnemy::AddEnemy(unsigned char enemyType,unsigned char subType,float enemyX
 			m_enemy[i].canLeave=0;
 			m_enemy[i].nImage=1;
 			m_enemy[i].imgChangeInterval=4;
-			//m_enemy[i].idx30=0;
+			m_enemy[i].animationCel=0;
 			m_enemy[i].bTakeDamage=false;
 			m_enemy[i].bCrashChara=false;
 			m_enemy[i].autoShootTimer=original::Random()%256;
@@ -90,7 +90,8 @@ void CEnemy::AddEnemy(unsigned char enemyType,unsigned char subType,float enemyX
 
 void CEnemy::EnemyDie(ENEMY *pEnemy)
 {
-	if(pEnemy->flag==2)++original::Stats().enemiesKilled;else original::EnemyGone(true);
+	original::EnemyGone(true);
+	web::graphics::Forget(pEnemy);
 	pEnemy->flag=128;
 	pEnemy->nImage=1;
 	pEnemy->bTakeDamage=false;
@@ -101,8 +102,8 @@ void CEnemy::EnemyDie(ENEMY *pEnemy)
 	{
 		unsigned char dropItemType=pEnemy->dropItemType;
 		// Native items_add converts random drops before consulting the drop table.
-		if(original::DemoActive()&&m_pStage->m_bInCharaBombForItem&&dropItemType==0xff)dropItemType=ITEM_POWER;
-		if(!original::DemoActive()||dropItemType==0xff)m_enemyDropTableIdx++;
+		if(original::ContactEnabled()&&m_pStage->m_bInCharaBombForItem&&dropItemType==0xff)dropItemType=ITEM_POWER;
+		if(!original::ContactEnabled()||dropItemType==0xff)m_enemyDropTableIdx++;
 		if (dropItemType==0xff)
 		{
 			if (m_enemyDropTableIdx%2==0)
@@ -517,6 +518,21 @@ void CEnemy::StepEnemyScript(ENEMY *pEnemy)
 #undef VANISH_AND_RETURN
 }
 
+bool CEnemy::CanAutoShoot(const ENEMY& enemy) const
+{
+	if (m_pStage->Cooperative()&&!original::TargetingEnabled())
+		return !m_pStage->TestPlayerCrash(enemy.curX,enemy.curY,48*16,48*16);
+	for (int i=0;i<m_pStage->PlayerCount();++i)
+	{
+		const auto& stock=m_pStage->m_seats[i].stock;
+		if (stock.ghost||stock.offline) continue;
+		auto* player=m_pStage->Player(i);
+		const int dx=int(enemy.curX-player->GetCurX()),dy=int(enemy.curY-player->GetCurY());
+		if (dx>=-48*16&&dx<48*16&&dy>=-48*16&&dy<48*16) return false;
+	}
+	return true;
+}
+
 void CEnemy::Step()
 {
 	m_pStage->m_bHomingEnemyExist=false;
@@ -543,10 +559,9 @@ void CEnemy::Step()
 			continue;
 		}
 		StepEnemyScript(&m_enemy[i]);
-  if(m_enemy[i].flag==2)original::EnemyGone(false);
 		//printf("\t%d %f %f %f %f\n",i,m_enemy[i].curX,m_enemy[i].curY,m_enemy[i].velX,m_enemy[i].velY);
-		if (m_enemy[i].bCrashChara)
-			if (m_pStage->TestPlayerCrash(m_enemy[i].curX,m_enemy[i].curY,12.0f*16.0f,12.0f*16.0f) && (!original::DemoActive()||(m_enemy[i].curX<m_pStage->m_pChara->GetCurX()+192&&m_enemy[i].curY<m_pStage->m_pChara->GetCurY()+192)))
+		const float inset=original::ContactEnabled()?.5f:0;
+		if (m_enemy[i].bCrashChara && m_pStage->TestPlayerCrash(m_enemy[i].curX+inset,m_enemy[i].curY+inset,192-inset,192-inset))
 			{
 				m_pStage->MarkPlayerMiss();
 				EnemyDie(&m_enemy[i]);
@@ -556,7 +571,7 @@ void CEnemy::Step()
 			if (m_enemy[i].life!=0xffff)			//life of 0xffff for not targetable and invulnerable
 				if (m_enemy[i].curX>=-16.0f*16.0f&&m_enemy[i].curX<=400.0f*16.0f)
 					if (m_enemy[i].curY>=-16.0f*16.0f&&m_enemy[i].curY<=384.0f*16.0f)
-      if(!original::DemoActive()||(m_enemy[i].curX<400*16&&m_enemy[i].curY<368*16))
+      if(!original::ContactEnabled()||(m_enemy[i].curX<400*16&&m_enemy[i].curY<368*16))
 					{
 						nAliveEnemy++;
 						if (m_pStage->m_bHomingEnemyExist==false||m_pStage->m_homingEnemyY<m_enemy[i].curY)
@@ -565,8 +580,8 @@ void CEnemy::Step()
 							m_pStage->m_homingEnemyX=m_enemy[i].curX;
 							m_pStage->m_homingEnemyY=m_enemy[i].curY;
 						}
-						int dmg=m_pStage->GetDamageFromChara(m_enemy[i].curX,m_enemy[i].curY,16.0f*16.0f,12.0f*16.0f,false);
-       if(original::DemoActive())dmg&=255;
+						int dmg=m_pStage->GetDamageFromChara(m_enemy[i].curX,m_enemy[i].curY,16.0f*16.0f,12.0f*16.0f);
+       if(original::ContactEnabled())dmg&=255;
 						if (dmg>0)
 						{
 							if (m_enemy[i].life==0xfffe)
@@ -591,11 +606,7 @@ void CEnemy::Step()
 			m_enemy[i].autoShootTimer++;
 			if (m_enemy[i].autoShootTimer>=m_enemy[i].autoShootInterval)
 				if (m_enemy[i].curY<304.f*16.0f)
-					// Autofire is blocked inside the original half-open 96x96 safe box.
-					if (m_pStage->Cooperative() ?
-						!m_pStage->TestPlayerCrash(m_enemy[i].curX,m_enemy[i].curY,48.0f*16.0f,48.0f*16.0f) :
-						(static_cast<unsigned short>(int(m_enemy[i].curX-m_pStage->m_pChara->GetCurX())+48*16)>=96*16 ||
-						 static_cast<unsigned short>(int(m_enemy[i].curY-m_pStage->m_pChara->GetCurY())+48*16)>=96*16))
+					if (CanAutoShoot(m_enemy[i]))
 					{
 						m_enemy[i].autoShootTimer=0;
 						ENEMY_SHOOT_INFO shootInfo;
@@ -607,6 +618,11 @@ void CEnemy::Step()
 					}
 		}
 		m_enemy[i].age++;
+		// Retail advances the cel only when the previous Y passes the render gate.
+		auto& e=m_enemy[i];
+		if (e.flag==1 && e.lastY>-256 && e.lastY<384*16 && e.nImage>1 &&
+			(e.age&255)%e.imgChangeInterval==0 && ++e.animationCel>=e.nImage)
+			e.animationCel=0;
 	}
 
 	//printf("%d\n",nAliveEnemy);
@@ -638,11 +654,8 @@ void CEnemy::Draw()
 		if (m_enemy[i].curY<=-16.0f*16.0f||m_enemy[i].curY>=384.0f*16.0f)
 			continue;
 
-		unsigned char img=(m_enemy[i].age/m_enemy[i].imgChangeInterval);
-		if (m_enemy[i].nImage==0)
-			img=m_enemy[i].imgIdx;
-		else
-			img=m_enemy[i].imgIdx+img%m_enemy[i].nImage;
+		web::graphics::Motion enemy(&m_enemy[i],m_enemy[i].curX,m_enemy[i].curY);
+		const unsigned char img=m_enemy[i].imgIdx+(m_enemy[i].nImage>1?m_enemy[i].animationCel:0);
 		if (m_enemy[i].hitThisFrame==false)
 			m_pStage->m_pStageRes->DrawStageObjectImage(m_pStage->m_pStageRes->m_patternArray.GetImagePtr(img),m_enemy[i].curX,m_enemy[i].curY);
 		else
