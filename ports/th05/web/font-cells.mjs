@@ -6,7 +6,26 @@ export function cellWidth(cp) {
 
 // Same cell origin and coverage threshold as TH02 native-solo.
 export async function fontCells(fonts = new Map()) {
-    await installRuntimeFonts(fonts);
+    const menuFace = new FontFace('Mystic Menu', `url("${new URL('./fonts/mystic-menu.woff2', import.meta.url)}")`);
+    await Promise.all([installRuntimeFonts(fonts), menuFace.load()]);
+    document.fonts.add(menuFace);
+    const labels = document.createElement('canvas');
+    labels.width = 160;
+    labels.height = 16;
+    const menu = labels.getContext('2d', {willReadFrequently:true});
+    menu.font = '16px "Mystic Menu"';
+    function menuLabel(text, pixels) {
+        if (!/^[A-Za-z0-9 <>%]+$/.test(text)) return 0;
+        const width = Math.round(menu.measureText(text).width);
+        if (!pixels) return width;
+        menu.clearRect(0, 0, width, 16);
+        menu.fillText(text, 0, 14);
+        const data = menu.getImageData(0, 0, width, 16).data;
+        for (let y = 0; y < 16; ++y)
+            for (let x = 0; x < width; ++x)
+                pixels[(15-y)*width+x] = data[(y*width+x)*4+3] >= 96 ? 0xffffffff : 0x00ffffff;
+        return width;
+    }
     const surface = document.createElement('canvas');
     surface.width = surface.height = 16;
     const ctx = surface.getContext('2d', {willReadFrequently:true});
@@ -46,5 +65,5 @@ export async function fontCells(fonts = new Map()) {
             x += advance;
         }
     }
-    return {glyph, raster};
+    return {glyph, raster, menuLabel};
 }

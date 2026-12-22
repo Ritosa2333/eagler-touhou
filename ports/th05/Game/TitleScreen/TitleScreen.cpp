@@ -345,7 +345,7 @@ void CTitleScreen::DrawMainMenuItems()
             if (m_pMenuImgReplay) Label(m_pMenuImgReplay,272,y,color);
         } else {
             if(i==MAIN_MENU_ABOUT){
-                DrawMenuText(L"About",320,y,1,i==m_mainMenuCursorPosition);
+                DrawMenuText(L"About",320,y+1,1,i==m_mainMenuCursorPosition);
                 continue;
             }
             const int slot=10+i-(i>MAIN_MENU_PRACTICE)-(i>MAIN_MENU_REPLAY)-(i>MAIN_MENU_ABOUT);
@@ -411,7 +411,7 @@ void CTitleScreen::DrawDescString(char *descStr)
 void CTitleScreen::DrawMenuText(const wchar_t* text,int x,int y,int align,bool active)
 {
     auto& image=m_menuText[text];
-    if (!image) image=CreateDescription(text,false);
+    if (!image) image=web::MenuText(text);
     Label(image,x-image->m_width*align/2,y,active?selected:normal);
 }
 

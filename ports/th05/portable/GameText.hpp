@@ -7,6 +7,7 @@ class C2DImage;
 namespace web { C2DImage* WideText(const wchar_t*,bool translate=true); }
 }
 #endif
+namespace th5w { namespace web { C2DImage* MenuText(const wchar_t* text); } }
 namespace th5w { namespace locale {
 inline bool Japanese(){return LanguageIndex(GameLanguage())==0;}
 inline std::string Key(const char* bytes){
