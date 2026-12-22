@@ -121,7 +121,12 @@ function isPublishedRuntime(entry) {
 }
 function resourcePolicy(product, content, published) {
   if (!product) return null;
-  const {testOnly, buildOptIn, scoreLoadouts, musicRuntime, multiplayer, ...policy} = product;
+  const {testOnly, buildOptIn, scoreLoadouts, practiceUI, practiceTouchHelp, musicRuntime, multiplayer, ...policy} = product;
+  // Replay inspection timing affects the browser, not the installed replay format.
+  if (policy.replay) {
+    const {inspectOnDemand, ...format} = policy.replay;
+    policy.replay = format;
+  }
   // Moving a layout from the content declaration into the catalog does not
   // change the installed DATA when both revisions agree with the live site.
   if (content?.dataLayout && content.dataLayout === published?.gameData?.layout) {

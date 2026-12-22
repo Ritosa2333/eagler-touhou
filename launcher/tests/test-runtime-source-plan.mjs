@@ -133,6 +133,7 @@ test("release planning separates publication changes from game compilation", asy
     }}));
     await put("launcher/config/workspace.json", JSON.stringify({repositories: {port: "ports/th08", alignment: "ports/th10", classic:"ports/th03"}}));
     const product = {features: {languages: false}, runtime: './runtime/th08/th08.html',
+      replay: {extensions: ['rpy']},
       multiplayerRuntime: './runtime/th08/multiplayer/th08.html',
       multiplayer: {inputTiming: {rollbackLimit: 0, rollbackDefault: false}},
       musicRuntime: {localOggConfigureMode: 'runtime-selection', requiresCompleteOgg: true},
@@ -197,6 +198,11 @@ test("release planning separates publication changes from game compilation", asy
     product.multiplayer.inputTiming = {rollbackLimit: 6, sendPredictionLimit: 6, rollbackDefault: true};
     await putProduct();
     assert.deepEqual(plan(commit()).updates, [], 'enabling rollback reuses the installed game files');
+    product.practiceUI = 'browser';
+    product.practiceTouchHelp = 'help.practice';
+    product.replay.inspectOnDemand = true;
+    await putProduct();
+    assert.deepEqual(plan(commit()).updates, [], 'practice UI and lazy replay inspection reuse installed files');
     product.package.musicMounts.ogg = '/bgm';
     await putProduct();
     assert.deepEqual(plan(commit()).updates.map(({game, rebuild, resources}) => ({game, rebuild, resources})),
