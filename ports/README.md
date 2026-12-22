@@ -2,7 +2,7 @@
 
 每个源码目录都有开发指南和适配表。先按模式选择目录，再执行本作命令。
 
-修改普通版时，适用改动进入 MP 同步范围。日常代码在开发分支正常提交；同步维护者从对应 MP 目录历史合并普通版，再保留祖先写回总仓库。包含历史同步的 PR 使用合并提交。提交方式见[贡献指南](../CONTRIBUTING.md#普通版与-mp-怎么提交)，同步步骤见[下一次提交与同步](../docs/adaptation/port-sync.md#下一次提交与同步)。
+[普通版与 MP 怎么提交](../CONTRIBUTING.md#普通版与-mp-怎么提交) | [接收普通版修复](../docs/adaptation/port-sync.md#下一次提交与同步)
 
 | 游戏 | 普通版 | MP | 适配检查 |
 | --- | --- | --- | --- |
@@ -29,10 +29,10 @@
 | th20 | [开发](th20/README.md) | — | [普通版实验适配](th20/ADAPTATION.md) |
 | thsss | [开发](thsss/README.md) | — | [普通版](thsss/ADAPTATION.md) |
 
-从仓库根目录增加需要的源码：
+以 th10 为例，在仓库根目录检出两版源码。
 
 ```sh
 node tools/workspace.mjs select th10 --variant=both
 ```
 
-[贡献指南](../CONTRIBUTING.md) · [适配流程](../docs/adaptation/README.md) · [全系列作品进度](../docs/TOUHOU_PROGRESS.md)
+[适配流程](../docs/adaptation/README.md) | [全系列作品进度](../docs/TOUHOU_PROGRESS.md)
