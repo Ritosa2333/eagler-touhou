@@ -39,6 +39,6 @@ node ports/th11/portable/presentation-lab/campaign.mjs --replay D:/replays/th11_
 
 ## 验证
 
-[2026-10-24 验收记录](../../docs/records/2026-10-24-display-high-refresh.md)登记当前源码上的构建、24 项准入与位移回归、三种 SDL 宿主编译配置及浏览器 Demo 巡检。
+[2026-10-24 验收记录](../../../../archive/th11-display-high-refresh-20261024/2026-10-24-display-high-refresh.md)登记当时源码上的构建、24 项准入与位移回归、三种 SDL 宿主编译配置及浏览器 Demo 巡检。
 
 ANM 字段、对象身份与 CPU 提交几何负责定位帧间位移问题。GPU 像素、声音、存档与网络状态分别使用对应专项验收。
