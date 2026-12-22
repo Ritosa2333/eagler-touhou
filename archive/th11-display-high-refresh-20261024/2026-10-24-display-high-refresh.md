@@ -27,7 +27,7 @@ node ports/th11/portable/check-presentation.mjs
 node --test ports/th11/portable/production-build.test.mjs ports/th11/portable/presentation-lab/flicker.test.mjs
 ```
 
-构建与素材参数见[开发指南](../DEVELOPMENT.md)，实际场景采样见[巡检入口](../../portable/presentation-lab/CAMPAIGN.md)。本地构建回执位于 `artifacts/validation/source-builds/th11-normal.json`。
+构建与素材参数见[开发指南](../../ports/th11/docs/DEVELOPMENT.md)，实际场景采样见[巡检入口](../../ports/th11/portable/presentation-lab/CAMPAIGN.md)。本地构建回执位于 `artifacts/validation/source-builds/th11-normal.json`。
 
 ## 呈现与证据
 

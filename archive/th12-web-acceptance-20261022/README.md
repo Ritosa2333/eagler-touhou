@@ -84,7 +84,7 @@
 
 - UI：手机高级状态信息按完整窗口高度贴底，折叠与展开均保留5逻辑像素边距；触控复用TH15的只读面板点击／滑动分流，补发原始按下坐标。
 - FLOW：不参与排行的Story及Extra通关也展示Score Ranking，保留成绩写入规则及后续Replay／结果菜单。
-- CHECK：[验证入口与行为边界](../../docs/adaptation/th12-mobile-information-20261020.md)。
+- CHECK：[验证入口与行为边界](../th12-mobile-information-20261020/th12-mobile-information-20261020.md)。
 
 ### 2026-10-22：第一关开场收点线
 

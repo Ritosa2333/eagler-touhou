@@ -1,6 +1,6 @@
 # 原生启动器架构提案
 
-状态：P0–P4 已完成；现行结构与规则见 [`architecture.md`](architecture.md)，本提案作为已完成的迁移记录保留。后续（2026-12-02）：启动器主题与控件已收进 `shared/ui`，`prism_ui` 依赖和 `launcher_prism` 已删除；文中 prism 路径只记录当时的迁移状态。范围：`native/lib`。目标：让三万余行 Flutter 代码按功能可定位、按层可测试，人和 agent 共用同一套边界。
+状态：P0–P4 已完成；现行结构与规则见 [`architecture.md`](../../native/docs/architecture.md)，本提案作为已完成的迁移记录保留。后续（2026-12-02）：启动器主题与控件已收进 `shared/ui`，`prism_ui` 依赖和 `launcher_prism` 已删除；文中 prism 路径只记录当时的迁移状态。范围：`native/lib`。目标：让三万余行 Flutter 代码按功能可定位、按层可测试，人和 agent 共用同一套边界。
 
 实施记录（2026-11-30）：P0 落地——`main.dart` 缩为启动入口，拆出 `app/bootstrap.dart`、`app/app.dart`、`app/providers.dart`，建 `core/network/dio_client.dart`，接入 `ProviderScope`。P1 落地——`AccountApi` 内部改用 Dio，公开方法与会话 cookie 行为不变。
 
@@ -41,7 +41,7 @@ Riverpod 不直接提高帧率；它让状态边界可表达，便于用 `select
 
 ## 现状
 
-迁移前：`lib/` 平铺约 160 个 Dart 文件、三万余行，17 个 `ChangeNotifier`，多处各自创建 `HttpClient`/`WebSocket`，15 个文件直接使用 `SharedPreferences`。迁移后的目录、分层与规则见 [`architecture.md`](architecture.md)：`app/`、`core/`、`shared/` 与七个 feature 各有明确职责，`main.dart` 22 行，存储与网络客户端各有唯一入口，规则由 `test/architecture_test.dart` 执行。
+迁移前：`lib/` 平铺约 160 个 Dart 文件、三万余行，17 个 `ChangeNotifier`，多处各自创建 `HttpClient`/`WebSocket`，15 个文件直接使用 `SharedPreferences`。迁移后的目录、分层与规则见 [`architecture.md`](../../native/docs/architecture.md)：`app/`、`core/`、`shared/` 与七个 feature 各有明确职责，`main.dart` 22 行，存储与网络客户端各有唯一入口，规则由 `test/architecture_test.dart` 执行。
 
 ## 目标结构
 
@@ -178,4 +178,4 @@ Riverpod + Repository 是覆盖全部页面、且只增加一层概念的最小�
 
 ## 下一步
 
-本提案的迁移范围已完成。后续纵切（房间页与大厅页读取 sealed 状态、controller 注册 Riverpod provider、根目录页面归位、`BookCategory` 去 Flutter 依赖、400 行登记表清空）记录在 [`architecture.md`](architecture.md) 的“后续”，沿同一套结构与规则测试推进。
+本提案的迁移范围已完成。后续纵切（房间页与大厅页读取 sealed 状态、controller 注册 Riverpod provider、根目录页面归位、`BookCategory` 去 Flutter 依赖、400 行登记表清空）记录在 [`architecture.md`](../../native/docs/architecture.md) 的“后续”，沿同一套结构与规则测试推进。

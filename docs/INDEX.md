@@ -13,28 +13,19 @@
 | 文档总表 | [docs/INDEX.md](INDEX.md) | 文档总表 |
 | 适配指南 | [docs/adaptation/README.md](adaptation/README.md) | 接入启动器 |
 | 适配指南 | [docs/adaptation/build.md](adaptation/build.md) | 源码与构建 |
-| 适配指南 | [docs/adaptation/desktop-20261018.md](adaptation/desktop-20261018.md) | 桌面逐作运行记录 |
 | 适配指南 | [docs/adaptation/input.md](adaptation/input.md) | 键盘、手柄与触控 |
 | 适配指南 | [docs/adaptation/localization.md](adaptation/localization.md) | 语言与练习 |
 | 适配指南 | [docs/adaptation/maintenance.md](adaptation/maintenance.md) | 维护已有作品 |
-| 适配指南 | [docs/adaptation/multiplayer-lifecycle-20261025.md](adaptation/multiplayer-lifecycle-20261025.md) | 合作多人生命周期 ｜ 2026-10-25 |
 | 适配指南 | [docs/adaptation/multiplayer.md](adaptation/multiplayer.md) | 多人接入与规则 |
 | 适配指南 | [docs/adaptation/port-sync.md](adaptation/port-sync.md) | 普通版与多人版同步 |
 | 适配指南 | [docs/adaptation/presentation.md](adaptation/presentation.md) | 画面与声音 |
 | 适配指南 | [docs/adaptation/reconstruction.md](adaptation/reconstruction.md) | 重建原作行为与底层移植 |
 | 适配指南 | [docs/adaptation/record-template.md](adaptation/record-template.md) | 验证记录模板 |
-| 适配指南 | [docs/adaptation/room-start-20261019.md](adaptation/room-start-20261019.md) | 房间预加载与首帧确认 ｜ 2026-10-19 |
 | 适配指南 | [docs/adaptation/runtime.md](adaptation/runtime.md) | 启动与资源 |
 | 适配指南 | [docs/adaptation/storage.md](adaptation/storage.md) | 存档与 Replay |
 | 适配指南 | [docs/adaptation/th05-presentation.md](adaptation/th05-presentation.md) | TH05 判定点与多人配色 |
 | 适配指南 | [docs/adaptation/th05-spectators.md](adaptation/th05-spectators.md) | TH05 合作观战 |
-| 适配指南 | [docs/adaptation/th07-border-dialogue-20261019.md](adaptation/th07-border-dialogue-20261019.md) | th07 共享结界与对话 ｜ 2026-10-19 |
-| 适配指南 | [docs/adaptation/th11-spell-time-20261019.md](adaptation/th11-spell-time-20261019.md) | th11 多人符卡结算计时 ｜ 2026-10-19 |
-| 适配指南 | [docs/adaptation/th12-dense-bomb-performance-20261023.md](adaptation/th12-dense-bomb-performance-20261023.md) | TH12 密集弹幕与 Bomb 展示管线 |
-| 适配指南 | [docs/adaptation/th12-mobile-collision-performance-20261023.md](adaptation/th12-mobile-collision-performance-20261023.md) | TH12 手机低速、判定点及无敌收符修复 |
-| 适配指南 | [docs/adaptation/th12-mobile-information-20261020.md](adaptation/th12-mobile-information-20261020.md) | 星莲船手机信息面板与通关排行 |
 | 适配指南 | [docs/adaptation/th14.md](adaptation/th14.md) | th14 网站接入 |
-| 适配指南 | [docs/adaptation/th15-pointdevice-issue113-20261020.md](adaptation/th15-pointdevice-issue113-20261020.md) | TH15 无欠检查点与完整存档导出 |
 | 适配指南 | [docs/adaptation/validation.md](adaptation/validation.md) | 验证与交付 |
 | 作品入口 | [ports/README.md](../ports/README.md) | 选择游戏 |
 | 作品入口 | [ports/th01/README.md](../ports/th01/README.md) | TH01 主项目适配 |
@@ -125,7 +116,6 @@
 | 作品源码文档 | [ports/th05/README-UPSTREAM.md](../ports/th05/README-UPSTREAM.md) | 这是被vibe coding魔改的uth05win |
 | 作品源码文档 | [ports/th05/docs/DEVELOPMENT.md](../ports/th05/docs/DEVELOPMENT.md) | TH05 开发指南 |
 | 作品源码文档 | [ports/th06/docs/DEVELOPMENT.md](../ports/th06/docs/DEVELOPMENT.md) | TH06 开发指南 |
-| 作品源码文档 | [ports/th06/docs/records/2026-10-26-spectator-browser.md](../ports/th06/docs/records/2026-10-26-spectator-browser.md) | 合作旁观状态验收 |
 | 作品源码文档 | [ports/th07/docs/DEVELOPMENT.md](../ports/th07/docs/DEVELOPMENT.md) | TH07 开发指南 |
 | 作品源码文档 | [ports/th07/vendored/README.md](../ports/th07/vendored/README.md) | 第三方构建依赖 |
 | 作品源码文档 | [ports/th075-mp/docs/DEVELOPMENT.md](../ports/th075-mp/docs/DEVELOPMENT.md) | 萃梦想多人版开发 |
@@ -134,19 +124,14 @@
 | 作品源码文档 | [ports/th08/docs/DEVELOPMENT.md](../ports/th08/docs/DEVELOPMENT.md) | TH08 开发指南 |
 | 作品源码文档 | [ports/th09/docs/DEVELOPMENT.md](../ports/th09/docs/DEVELOPMENT.md) | th09 开发指南 |
 | 作品源码文档 | [ports/th09/docs/NETPLAY-STOPS.md](../ports/th09/docs/NETPLAY-STOPS.md) | th09 联机技能停顿 |
-| 作品源码文档 | [ports/th09/docs/records/2026-10-26-room-options.md](../ports/th09/docs/records/2026-10-26-room-options.md) | 房间原生选项操作 |
 | 作品源码文档 | [ports/th09/web/cpp/third_party/miniz/README.md](../ports/th09/web/cpp/third_party/miniz/README.md) | miniz README |
 | 作品源码文档 | [ports/th09/web/reference/MIT-TH08-codec.txt](../ports/th09/web/reference/MIT-TH08-codec.txt) | MIT License |
 | 作品源码文档 | [ports/th10-mp/docs/DEVELOPMENT.md](../ports/th10-mp/docs/DEVELOPMENT.md) | th10 多人版开发指南 |
 | 作品源码文档 | [ports/th10/docs/DEVELOPMENT.md](../ports/th10/docs/DEVELOPMENT.md) | th10 开发指南 |
 | 作品源码文档 | [ports/th11-mp/docs/DEVELOPMENT.md](../ports/th11-mp/docs/DEVELOPMENT.md) | th11 多人版开发指南 |
-| 作品源码文档 | [ports/th11-mp/docs/records/2026-10-24-display-high-refresh.md](../ports/th11-mp/docs/records/2026-10-24-display-high-refresh.md) | th11 高刷新呈现 ｜ 2026-10-24 |
-| 作品源码文档 | [ports/th11-mp/docs/records/2026-10-25-spectator-stage6.md](../ports/th11-mp/docs/records/2026-10-25-spectator-stage6.md) | 第六关多人 Replay 一致性 |
-| 作品源码文档 | [ports/th11-mp/docs/records/2026-11-23-hud-panel-static-composition.md](../ports/th11-mp/docs/records/2026-11-23-hud-panel-static-composition.md) | th11 多人版右侧 HUD 面板静止合成 ｜ 2026-11-23 |
 | 作品源码文档 | [ports/th11-mp/portable/presentation-lab/CAMPAIGN.md](../ports/th11-mp/portable/presentation-lab/CAMPAIGN.md) | th11 帧间位移巡检 |
 | 作品源码文档 | [ports/th11-mp/portable/presentation-lab/README.md](../ports/th11-mp/portable/presentation-lab/README.md) | th11 Presentation Lab |
 | 作品源码文档 | [ports/th11/docs/DEVELOPMENT.md](../ports/th11/docs/DEVELOPMENT.md) | th11 开发指南 |
-| 作品源码文档 | [ports/th11/docs/records/2026-10-24-display-high-refresh.md](../ports/th11/docs/records/2026-10-24-display-high-refresh.md) | th11 高刷新呈现 ｜ 2026-10-24 |
 | 作品源码文档 | [ports/th11/portable/presentation-lab/CAMPAIGN.md](../ports/th11/portable/presentation-lab/CAMPAIGN.md) | th11 帧间位移巡检 |
 | 作品源码文档 | [ports/th11/portable/presentation-lab/README.md](../ports/th11/portable/presentation-lab/README.md) | th11 Presentation Lab |
 | 作品源码文档 | [ports/th12-mp/decompiled/README.md](../ports/th12-mp/decompiled/README.md) | TH12 1.00b 反编译索引 |
@@ -241,7 +226,6 @@
 | 作品源码文档 | [ports/th128/docs/WEB_DELIVERY.md](../ports/th128/docs/WEB_DELIVERY.md) | TH128 网页交付 · DAT + OGG |
 | 作品源码文档 | [ports/th128/docs/WEB_FUNCTIONAL_SCOPE.md](../ports/th128/docs/WEB_FUNCTIONAL_SCOPE.md) | Web阶段有限功能范围（2026-11-17） |
 | 作品源码文档 | [ports/th128/docs/WEB_INPUT.md](../ports/th128/docs/WEB_INPUT.md) | Web 触控与输入归属 |
-| 作品源码文档 | [ports/th128/docs/dsh-validation-20261116.md](../ports/th128/docs/dsh-validation-20261116.md) | DSH 首轮交付复核（2026-11-16） |
 | 作品源码文档 | [ports/th128/docs/native-continued-carry612.md](../ports/th128/docs/native-continued-carry612.md) | 终局关续关身份修复（611–615） |
 | 作品源码文档 | [ports/th128/docs/native-ecl428630-633.md](../ports/th128/docs/native-ecl428630-633.md) | ECL 428 分派修复与 private103（630–633） |
 | 作品源码文档 | [ports/th128/docs/native-held-sound646-651.md](../ports/th128/docs/native-held-sound646-651.md) | 受击蓄力声音停止请求（646–651） |
@@ -258,7 +242,6 @@
 | 作品源码文档 | [ports/th128/docs/port-menu-audio609.md](../ports/th128/docs/port-menu-audio609.md) | 暂停音频资源交接（603–610） |
 | 作品源码文档 | [ports/th128/docs/port-pause-callback619.md](../ports/th128/docs/port-pause-callback619.md) | 暂停回调的会话归属保护（618–620） |
 | 作品源码文档 | [ports/th128/docs/port-pause-owner600.md](../ports/th128/docs/port-pause-owner600.md) | 暂停控制器的异步退出保护（599–602） |
-| 作品源码文档 | [ports/th128/docs/port-terminal-owner-20261116.md](../ports/th128/docs/port-terminal-owner-20261116.md) | EX 终局存储等待后的身份复核（2026-11-16） |
 | 作品源码文档 | [ports/th128/docs/postcomet-parent718.md](../ports/th128/docs/postcomet-parent718.md) | 小彗星后非符：原始父对象与移动上下文复核 |
 | 作品源码文档 | [ports/th128/docs/research/2026-10-29-shot-integration-review.md](../ports/th128/docs/research/2026-10-29-shot-integration-review.md) | Main-Thread Shot Integration Review |
 | 作品源码文档 | [ports/th128/docs/research/2026-10-30-main-thread-geometry-movement-review.md](../ports/th128/docs/research/2026-10-30-main-thread-geometry-movement-review.md) | Main-thread review: geometry and Boss movement |
@@ -309,7 +292,6 @@
 | 作品源码文档 | [ports/th128/docs/spell-flag-prefix634.md](../ports/th128/docs/spell-flag-prefix634.md) | 符卡初始化标志核对（634） |
 | 作品源码文档 | [ports/th128/docs/spell-hud-v6.md](../ports/th128/docs/spell-hud-v6.md) | 原版符卡 Bonus / Medal 显示修复 |
 | 作品源码文档 | [ports/th128/docs/startup-name695-697.md](../ports/th128/docs/startup-name695-697.md) | 启动回归：成绩存在、录像姓名尚未保存 |
-| 作品源码文档 | [ports/th128/docs/superpowers/plans/2026-11-16-import-package.md](../ports/th128/docs/superpowers/plans/2026-11-16-import-package.md) | TH128 Import Package Implementation Plan |
 | 作品源码文档 | [ports/th128/tests/continued-carry/README.md](../ports/th128/tests/continued-carry/README.md) | Continued carry candidate evidence |
 | 作品源码文档 | [ports/th128/tests/gameover-continue/README.md](../ports/th128/tests/gameover-continue/README.md) | Natural GameOver / Continue branch |
 | 作品源码文档 | [ports/th128/tests/held-window-sound/README.md](../ports/th128/tests/held-window-sound/README.md) | 受击蓄力停止请求测试 |
@@ -417,8 +399,8 @@
 | 公共库 | [common/contracts/README.md](../common/contracts/README.md) | 客户端与服务端契约 |
 | 公共库 | [common/docs/input-replay.md](../common/docs/input-replay.md) | 多人输入 Replay |
 | 公共库 | [common/docs/thprac.md](../common/docs/thprac.md) | 共用 thprac 工具 |
-| 公共库 | [common/fonts/README.md](../common/fonts/README.md) | 共享字体与字形 |
 | 公共库 | [common/families/pc98/pmd-player/pmd-core/README.md](../common/families/pc98/pmd-player/pmd-core/README.md) | pmd-core |
+| 公共库 | [common/fonts/README.md](../common/fonts/README.md) | 共享字体与字形 |
 | 公共库 | [common/testkit/presentation-lab/CONTRACT.md](../common/testkit/presentation-lab/CONTRACT.md) | Presentation Lab 接入契约 |
 | 公共库 | [common/testkit/presentation-lab/README.md](../common/testkit/presentation-lab/README.md) | Presentation Lab |
 | 公共库 | [common/testkit/replay-verifier/README.md](../common/testkit/replay-verifier/README.md) | Replay Verifier |
@@ -522,6 +504,7 @@
 | 历史记录 | [archive/android-unsynchronized-20261208/README.md](../archive/android-unsynchronized-20261208/README.md) | Android 非同步实验归档 |
 | 历史记录 | [archive/android-unsynchronized-20261208/windows-latency.md](../archive/android-unsynchronized-20261208/windows-latency.md) | Windows 低延迟口径与参考 |
 | 历史记录 | [archive/common-native-20261212/README.md](../archive/common-native-20261212/README.md) | 共用层验证记录（2026-12-12） |
+| 历史记录 | [archive/desktop-20261018/desktop-20261018.md](../archive/desktop-20261018/desktop-20261018.md) | 桌面逐作运行记录 |
 | 历史记录 | [archive/download-policy-20261201/README.md](../archive/download-policy-20261201/README.md) | 下载提示与入口策略校验 |
 | 历史记录 | [archive/game-install-recovery-20261204/README.md](../archive/game-install-recovery-20261204/README.md) | 安装与下载失败恢复 |
 | 历史记录 | [archive/hk-mirror-relay-20261028/deployment.md](../archive/hk-mirror-relay-20261028/deployment.md) | 香港镜像与统一 Relay 入口 ｜ 2026-10-28 |
@@ -529,14 +512,17 @@
 | 历史记录 | [archive/main-thprac-th08-test-th12-20261028/README.md](../archive/main-thprac-th08-test-th12-20261028/README.md) | 主站 THPrac／TH08 与测试站 TH12 多人发布 |
 | 历史记录 | [archive/motion-extrapolation-153-20261028/README.md](../archive/motion-extrapolation-153-20261028/README.md) | #153 高刷外推与 Presentation Lab |
 | 历史记录 | [archive/motion-extrapolation-integration-20261031/README.md](../archive/motion-extrapolation-integration-20261031/README.md) | 高刷当前帧外推 |
+| 历史记录 | [archive/multiplayer-lifecycle-20261025/multiplayer-lifecycle-20261025.md](../archive/multiplayer-lifecycle-20261025/multiplayer-lifecycle-20261025.md) | 合作多人生命周期 ｜ 2026-10-25 |
 | 历史记录 | [archive/multiplayer-replay-background-clock-20261030/README.md](../archive/multiplayer-replay-background-clock-20261030/README.md) | 多人章节回放背景时钟 |
 | 历史记录 | [archive/native-group-th13-th14-th16-th17-20261204/README.md](../archive/native-group-th13-th14-th16-th17-20261204/README.md) | th13 / th14 / th16 / th17 原生多平台验收记录 |
+| 历史记录 | [archive/native-launcher-architecture-20261202/architecture-proposal.md](../archive/native-launcher-architecture-20261202/architecture-proposal.md) | 原生启动器架构提案 |
 | 历史记录 | [archive/native-platform-audit-20261130/README.md](../archive/native-platform-audit-20261130/README.md) | 原生多平台架构审查 |
 | 历史记录 | [archive/native-remote-review-20261213/README.md](../archive/native-remote-review-20261213/README.md) | 原生分支 237 文件复核与 Windows 启动验收 |
 | 历史记录 | [archive/netplay-seats-20261202/README.md](../archive/netplay-seats-20261202/README.md) | 1P、2P 与跨网建连 ｜ 2026-12-02 |
 | 历史记录 | [archive/relay-entry-20261027/deployment.md](../archive/relay-entry-20261027/deployment.md) | Relay 入口自动切换发布 |
 | 历史记录 | [archive/relay-session-identity-20261028/README.md](../archive/relay-session-identity-20261028/README.md) | 多入口会话匹配 |
 | 历史记录 | [archive/rollback-zero-delay-th12-performance-20261028/README.md](../archive/rollback-zero-delay-th12-performance-20261028/README.md) | 回滚零输入延迟与 TH12 采集开销 |
+| 历史记录 | [archive/room-start-20261019/room-start-20261019.md](../archive/room-start-20261019/room-start-20261019.md) | 房间预加载与首帧确认 ｜ 2026-10-19 |
 | 历史记录 | [archive/shared-competition-20261204/README.md](../archive/shared-competition-20261204/README.md) | 共用评分与 th075 回放验收 |
 | 历史记录 | [archive/shared-input-audio-20261030/README.md](../archive/shared-input-audio-20261030/README.md) | 全作触点与音效核对 ｜ 2026-10-30 |
 | 历史记录 | [archive/site-recovery-20261028/README.md](../archive/site-recovery-20261028/README.md) | 网页入口回退发布 |
@@ -562,7 +548,9 @@
 | 历史记录 | [archive/th05-team-bomb-20261102/README.md](../archive/th05-team-bomb-20261102/README.md) | TH05 多人雷保护与弹幕图层验收 |
 | 历史记录 | [archive/th05-test-deployment-20261101/README.md](../archive/th05-test-deployment-20261101/README.md) | TH05 原生测试站发布 |
 | 历史记录 | [archive/th06-miss-feedback-20261031/README.md](../archive/th06-miss-feedback-20261031/README.md) | TH06 多人 Miss 与符卡呈现 |
+| 历史记录 | [archive/th06-spectator-browser-20261026/2026-10-26-spectator-browser.md](../archive/th06-spectator-browser-20261026/2026-10-26-spectator-browser.md) | 合作旁观状态验收 |
 | 历史记录 | [archive/th06-th08-multiplayer-bugs-20261028/README.md](../archive/th06-th08-multiplayer-bugs-20261028/README.md) | TH06／TH08 多人索敌与 Last Spell 修复验证 |
+| 历史记录 | [archive/th07-border-dialogue-20261019/th07-border-dialogue-20261019.md](../archive/th07-border-dialogue-20261019/th07-border-dialogue-20261019.md) | th07 共享结界与对话 ｜ 2026-10-19 |
 | 历史记录 | [archive/th075-first-spectator-20261208/README.md](../archive/th075-first-spectator-20261208/README.md) | th075 首局旁观验收 |
 | 历史记录 | [archive/th075-resource-preparation-20261204/README.md](../archive/th075-resource-preparation-20261204/README.md) | th075 联机资源准备验收 |
 | 历史记录 | [archive/th075-runtime-fonts-20261204/README.md](../archive/th075-runtime-fonts-20261204/README.md) | th075 按需字体渲染验收 |
@@ -571,19 +559,28 @@
 | 历史记录 | [archive/th08-mp-extra-performance-20261030/README.md](../archive/th08-mp-extra-performance-20261030/README.md) | TH08 多人消弹性能与 ECL 目标选择 |
 | 历史记录 | [archive/th08-mp-steady-performance-20261030/README.md](../archive/th08-mp-steady-performance-20261030/README.md) | TH08 多人常态弹幕性能 |
 | 历史记录 | [archive/th08-windows-native-20261128/README.md](../archive/th08-windows-native-20261128/README.md) | th08 Windows x64 ｜ 回放与联机 |
+| 历史记录 | [archive/th09-room-options-20261026/2026-10-26-room-options.md](../archive/th09-room-options-20261026/2026-10-26-room-options.md) | 房间原生选项操作 |
 | 历史记录 | [archive/th09-windows-native-20261128/README.md](../archive/th09-windows-native-20261128/README.md) | th09 Windows x64 ｜ 回放与联机 |
 | 历史记录 | [archive/th10-platform-pacing-20261208/README.md](../archive/th10-platform-pacing-20261208/README.md) | th10 平台呈现验收 |
 | 历史记录 | [archive/th10-windows-native-20261128/README.md](../archive/th10-windows-native-20261128/README.md) | th10 Windows x86 ｜ 原版回放 |
+| 历史记录 | [archive/th11-display-high-refresh-20261024/2026-10-24-display-high-refresh.md](../archive/th11-display-high-refresh-20261024/2026-10-24-display-high-refresh.md) | th11 高刷新呈现 ｜ 2026-10-24 |
+| 历史记录 | [archive/th11-mp-display-high-refresh-20261024/2026-10-24-display-high-refresh.md](../archive/th11-mp-display-high-refresh-20261024/2026-10-24-display-high-refresh.md) | th11 高刷新呈现 ｜ 2026-10-24 |
+| 历史记录 | [archive/th11-mp-hud-panel-static-composition-20261123/2026-11-23-hud-panel-static-composition.md](../archive/th11-mp-hud-panel-static-composition-20261123/2026-11-23-hud-panel-static-composition.md) | th11 多人版右侧 HUD 面板静止合成 ｜ 2026-11-23 |
+| 历史记录 | [archive/th11-mp-spectator-stage6-20261025/2026-10-25-spectator-stage6.md](../archive/th11-mp-spectator-stage6-20261025/2026-10-25-spectator-stage6.md) | 第六关多人 Replay 一致性 |
+| 历史记录 | [archive/th11-spell-time-20261019/th11-spell-time-20261019.md](../archive/th11-spell-time-20261019/th11-spell-time-20261019.md) | th11 多人符卡结算计时 ｜ 2026-10-19 |
 | 历史记录 | [archive/th11-windows-native-20261128/README.md](../archive/th11-windows-native-20261128/README.md) | th11 Windows x86 ｜ 原版回放 |
 | 历史记录 | [archive/th12-autosave-host-state-20261030/README.md](../archive/th12-autosave-host-state-20261030/README.md) | 星莲船录像保存与逐帧状态读取 |
 | 历史记录 | [archive/th12-combined-optimizations-20261030/README.md](../archive/th12-combined-optimizations-20261030/README.md) | TH12 综合性能优化 |
 | 历史记录 | [archive/th12-complete-sdl-20261029/README.md](../archive/th12-complete-sdl-20261029/README.md) | TH12 普通版与多人版完整 SDL 入口 |
+| 历史记录 | [archive/th12-dense-bomb-performance-20261023/th12-dense-bomb-performance-20261023.md](../archive/th12-dense-bomb-performance-20261023/th12-dense-bomb-performance-20261023.md) | TH12 密集弹幕与 Bomb 展示管线 |
 | 历史记录 | [archive/th12-green-ufo-warning-20261028/README.md](../archive/th12-green-ufo-warning-20261028/README.md) | Extra 绿 UFO 激光预告线 |
 | 历史记录 | [archive/th12-hud-sampling-20261029/README.md](../archive/th12-hud-sampling-20261029/README.md) | TH12 静态 HUD 采样优化 |
 | 历史记录 | [archive/th12-hud-sampling-20261029/deployment/README.md](../archive/th12-hud-sampling-20261029/deployment/README.md) | TH12 主站性能更新部署 |
 | 历史记录 | [archive/th12-maintenance-20261025/th12-history-rebuild-20261025.md](../archive/th12-maintenance-20261025/th12-history-rebuild-20261025.md) | TH12 未合入历史重建 |
 | 历史记录 | [archive/th12-maintenance-20261025/th12-switch-fixes-20261025.md](../archive/th12-maintenance-20261025/th12-switch-fixes-20261025.md) | TH12 Switch 修复适配 |
 | 历史记录 | [archive/th12-maintenance-20261026/th12mp-stage-ending-20261026.md](../archive/th12-maintenance-20261026/th12mp-stage-ending-20261026.md) | TH12 多人结局与换面 |
+| 历史记录 | [archive/th12-mobile-collision-performance-20261023/th12-mobile-collision-performance-20261023.md](../archive/th12-mobile-collision-performance-20261023/th12-mobile-collision-performance-20261023.md) | TH12 手机低速、判定点及无敌收符修复 |
+| 历史记录 | [archive/th12-mobile-information-20261020/th12-mobile-information-20261020.md](../archive/th12-mobile-information-20261020/th12-mobile-information-20261020.md) | 星莲船手机信息面板与通关排行 |
 | 历史记录 | [archive/th12-mp-laser-checkpoints-20261030/README.md](../archive/th12-mp-laser-checkpoints-20261030/README.md) | TH12 多人激光回滚存储复用 |
 | 历史记录 | [archive/th12-mp-rollback-storage-20261030/README.md](../archive/th12-mp-rollback-storage-20261030/README.md) | TH12 多人回滚存储复用 |
 | 历史记录 | [archive/th12-multiplayer-20261028/README.md](../archive/th12-multiplayer-20261028/README.md) | th12 多人接收 ｜ 2026-10-28 |
@@ -612,6 +609,9 @@
 | 历史记录 | [archive/th12-web-adaptation-20261020/README.md](../archive/th12-web-adaptation-20261020/README.md) | th12 旧网页前端接入记录 |
 | 历史记录 | [archive/th12-windows-native-20261128/README.md](../archive/th12-windows-native-20261128/README.md) | th12 Windows x64 ｜ 回放与联机 |
 | 历史记录 | [archive/th128-launcher-review-20261121/README.md](../archive/th128-launcher-review-20261121/README.md) | TH128 单机 Launcher 预览验收 · 2026-11-21 |
+| 历史记录 | [archive/th128-port-20261116/2026-11-16-import-package.md](../archive/th128-port-20261116/2026-11-16-import-package.md) | TH128 Import Package Implementation Plan |
+| 历史记录 | [archive/th128-port-20261116/dsh-validation-20261116.md](../archive/th128-port-20261116/dsh-validation-20261116.md) | DSH 首轮交付复核（2026-11-16） |
+| 历史记录 | [archive/th128-port-20261116/port-terminal-owner-20261116.md](../archive/th128-port-20261116/port-terminal-owner-20261116.md) | EX 终局存储等待后的身份复核（2026-11-16） |
 | 历史记录 | [archive/th12mp-public-20261028/README.md](../archive/th12mp-public-20261028/README.md) | 星莲船正式发布 |
 | 历史记录 | [archive/th12mp-public-20261028/cn129.md](../archive/th12mp-public-20261028/cn129.md) | 原主站入口同步 |
 | 历史记录 | [archive/th13-address-snapshot-20261124/README.md](../archive/th13-address-snapshot-20261124/README.md) | th13 原版地址核查快照（2026-11-24） |
@@ -634,6 +634,7 @@
 | 历史记录 | [archive/th15-main-rollback-20261028/README.md](../archive/th15-main-rollback-20261028/README.md) | TH15 多人回滚主站发布 |
 | 历史记录 | [archive/th15-mp-memory-20261105/README.md](../archive/th15-mp-memory-20261105/README.md) | TH15 多人回滚快照内存 |
 | 历史记录 | [archive/th15-mp-rtt-pause-20261105/README.md](../archive/th15-mp-rtt-pause-20261105/README.md) | TH15 多人高延迟帧节奏 |
+| 历史记录 | [archive/th15-pointdevice-issue113-20261020/th15-pointdevice-issue113-20261020.md](../archive/th15-pointdevice-issue113-20261020/th15-pointdevice-issue113-20261020.md) | TH15 无欠检查点与完整存档导出 |
 | 历史记录 | [archive/th15-rollback-20261026/th15-capture-index-20261026.md](../archive/th15-rollback-20261026/th15-capture-index-20261026.md) | TH15 多人快照：连续捕获索引 |
 | 历史记录 | [archive/th15-rollback-20261026/th15-multiplayer-shield-boss-20261026.md](../archive/th15-rollback-20261026/th15-multiplayer-shield-boss-20261026.md) | TH15 多人兔机护盾与 Boss 伤害 |
 | 历史记录 | [archive/th15-rollback-20261026/th15-multiplayer-stress-20261026.md](../archive/th15-rollback-20261026/th15-multiplayer-stress-20261026.md) | TH15 多人压力验证 |
@@ -750,10 +751,10 @@
 | 许可证与声明 | [common/LICENSE](../common/LICENSE) | LICENSE |
 | 许可证与声明 | [common/android/sdl3/LICENSE.txt](../common/android/sdl3/LICENSE.txt) | LICENSE |
 | 许可证与声明 | [common/contracts/LICENSE](../common/contracts/LICENSE) | LICENSE |
-| 许可证与声明 | [common/fonts/OFL-Unifont.txt](../common/fonts/OFL-Unifont.txt) | OFL Unifont |
-| 许可证与声明 | [common/include/eagler/thprac/THPRAC-LICENSE.txt](../common/include/eagler/thprac/THPRAC-LICENSE.txt) | MIT License |
 | 许可证与声明 | [common/families/pc98/pmd-player/LICENSE](../common/families/pc98/pmd-player/LICENSE) | LICENSE |
 | 许可证与声明 | [common/families/pc98/pmd-player/NOTICE](../common/families/pc98/pmd-player/NOTICE) | NOTICE |
+| 许可证与声明 | [common/fonts/OFL-Unifont.txt](../common/fonts/OFL-Unifont.txt) | OFL Unifont |
+| 许可证与声明 | [common/include/eagler/thprac/THPRAC-LICENSE.txt](../common/include/eagler/thprac/THPRAC-LICENSE.txt) | MIT License |
 | 许可证与声明 | [common/third_party/curl/COPYING](../common/third_party/curl/COPYING) | COPYING |
 | 许可证与声明 | [common/third_party/imgui/LICENSE.txt](../common/third_party/imgui/LICENSE.txt) | The MIT License (MIT) |
 | 许可证与声明 | [common/third_party/lucide/LICENSE](../common/third_party/lucide/LICENSE) | LICENSE |
@@ -948,7 +949,6 @@
 | 其他说明 | [native/docs/acceptance.md](../native/docs/acceptance.md) | 迁移验收 |
 | 其他说明 | [native/docs/account.md](../native/docs/account.md) | 账号统一使用正式站网页 |
 | 其他说明 | [native/docs/appearance.md](../native/docs/appearance.md) | 主题与背景 |
-| 其他说明 | [native/docs/architecture-proposal.md](../native/docs/architecture-proposal.md) | 原生启动器架构提案 |
 | 其他说明 | [native/docs/architecture.md](../native/docs/architecture.md) | 原生启动器架构 |
 | 其他说明 | [native/docs/baseline.md](../native/docs/baseline.md) | 网页启动器迁移基准 |
 | 其他说明 | [native/docs/cloud-saves.md](../native/docs/cloud-saves.md) | 云存档 |

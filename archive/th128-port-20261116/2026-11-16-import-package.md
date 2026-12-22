@@ -8,7 +8,7 @@
 
 **Tech Stack:** Existing Node.js tooling and JS host, current immutable C++/WASM core, upstream launcher Package Store.
 
-**Spec:** [Import package requirements](../../IMPORT_PACKAGE.md).
+**Spec:** [Import package requirements](../../ports/th128/docs/IMPORT_PACKAGE.md).
 
 **Priority:** Active stage3 delivery. The user has confirmed the accepted six-normal-route and EX full functional flows as the restoration/port completion baseline. Additional compatibility and device work stays in a separate backlog; it must not delay Runtime/ZIP/extracted-folder delivery.
 

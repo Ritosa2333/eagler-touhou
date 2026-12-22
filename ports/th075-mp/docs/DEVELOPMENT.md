@@ -50,7 +50,7 @@ node ports/th075/portable/prepare-resources.mjs --original=/private/th075 --musi
 
 房间标题可使用本地键盘、手柄和触控进入 Options 并调整设置。原生采样保留方向与选项操作，标题中的开始对局和退出由房间接管。`launcher/tests/browser/test-room-options.mjs` 通过托管按键进入选项，再用聚焦后的物理按键调整设置，保存原生场景号和各阶段画面；通过 `ROOM_OPTIONS_INPUTS` 提供各作的 `runtime`、`data` 路径，通过 `ROOM_OPTIONS_GAMES=th075` 选择本作。
 
-八作菜单检查与调整设置后的双端开局见[房间原生选项操作](../../th09/docs/records/2026-10-26-room-options.md)。双端驱动增加 `ROOM_PREVIEW_OPTIONS=1`，分别进入原生选项、调整一端设置，再比较正式对局的同帧状态与实例复用。
+八作菜单检查与调整设置后的双端开局见[房间原生选项操作](../../../archive/th09-room-options-20261026/2026-10-26-room-options.md)。双端驱动增加 `ROOM_PREVIEW_OPTIONS=1`，分别进入原生选项、调整一端设置，再比较正式对局的同帧状态与实例复用。
 
 历史验收按原始哈希核验，目录映射与普通版共用。原生协议、双端浏览器、手机设备和公网长时间对局按场景分别记录输入与结果。
 

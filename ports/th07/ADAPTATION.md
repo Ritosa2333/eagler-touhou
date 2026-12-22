@@ -174,15 +174,15 @@
 
 2026-10-28 normal／multiplayer：高刷使用当前帧外推，最多向前一个逻辑帧；原始逻辑与回放沿用 60 Hz 更新。构建、原生检查和 Presentation Lab 的验证范围见[外推记录](../../archive/motion-extrapolation-153-20261028/README.md)。
 
-2026-10-25 multiplayer：共同菜单、局末本地结算、旁观原生保存与三人挑战恢复通过，见[多人生命周期记录](../../docs/adaptation/multiplayer-lifecycle-20261025.md)。
+2026-10-25 multiplayer：共同菜单、局末本地结算、旁观原生保存与三人挑战恢复通过，见[多人生命周期记录](../../archive/multiplayer-lifecycle-20261025/multiplayer-lifecycle-20261025.md)。
 
-2026-10-19 multiplayer：修复对话与共享结界同帧开启造成重复结算及待开启状态残留，2P/3P 生产函数级回归见[共享结界记录](../../docs/adaptation/th07-border-dialogue-20261019.md)。Gameplay ABI 13、Netplay ABI 14。
+2026-10-19 multiplayer：修复对话与共享结界同帧开启造成重复结算及待开启状态残留，2P/3P 生产函数级回归见[共享结界记录](../../archive/th07-border-dialogue-20261019/th07-border-dialogue-20261019.md)。Gameplay ABI 13、Netplay ABI 14。
 
-2026-10-19 multiplayer：房间预览转正式开局补发实际呈现确认，双实例首帧、输入桥和同步检查通过，见[房间开局修复记录](../../docs/adaptation/room-start-20261019.md)。
+2026-10-19 multiplayer：房间预览转正式开局补发实际呈现确认，双实例首帧、输入桥和同步检查通过，见[房间开局修复记录](../../archive/room-start-20261019/room-start-20261019.md)。
 
 按检查编号附[验证记录](../../docs/adaptation/record-template.md)，写明源码身份、模式、环境、操作与结果。自动更新保留本节内容。
 
-本轮桌面协议、输入、文件持久化与实际 MP 房间结果见[逐作运行记录](../../docs/adaptation/desktop-20261018.md)。按作品、模式和分项读取通过、失败及待复验结果，原始报告身份见同页机器记录。
+2026-10-18 的 Web 桌面协议、输入、文件持久化与多人房间验证见[逐作运行记录](../../archive/desktop-20261018/desktop-20261018.md)。各模式的结果与构建身份见同页机器记录。
 ### 数值编辑与反应测试输入
 
 练习菜单、暂停页和高级工具使用公共数值键盘。反应测试继续接收本作游戏逻辑按键，物理键盘采样后由 `ApplyGameInput()` 提供方向与射击状态，保留手柄和触屏操作。
