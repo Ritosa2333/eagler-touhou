@@ -65,6 +65,7 @@ typedef struct strENEMY_BULLET{
 	float totalDistanceTravelled;
 	unsigned char specialMoveVar;			//this field is new, PC98 ver uses a global var to store it
 	bool fixedPoint;
+	bool pendingDot;
 }ENEMY_BULLET;
 
 typedef struct strENEMY_SHOOT_INFO{

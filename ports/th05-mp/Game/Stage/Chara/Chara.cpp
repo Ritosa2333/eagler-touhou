@@ -168,7 +168,7 @@ void CChara::DecreaseDreamInBomb()
 void CChara::OnMissDropItem()
 {
 	int bigPowerIdx=original::Random()%5;
- if(original::DemoActive()){while(original::Random()%5==bigPowerIdx){}}
+ if(original::SequenceEnabled()){while(original::Random()%5==bigPowerIdx){}}
 	int curPosArea;
 	if (m_curX<128.0f*16.0f)
 		curPosArea=0;
@@ -179,7 +179,8 @@ void CChara::OnMissDropItem()
 			curPosArea=2;
 	float velX[3][5]={{0,12,24,36,48},{-24,-12,0,12,24},{0,-12,-24,-36,-48}};
 	float velY[3][5]={{-48,-56,-64,-72,-80},{-48,-56,-64,-56,-48},{-48,-56,-64,-72,-80}};
-	for (int i=0;i<5;i++)
+	const int count=original::SplitAndDropsEnabled()?m_pStage->m_pItem->FreeSlots():5;
+	for (int i=0;i<5 && i<count;i++)
 	{
 		unsigned char itemType;
 		if (i==bigPowerIdx)
@@ -197,9 +198,14 @@ void CChara::CaughtItem(float itemX,float itemY,unsigned char itemType)
  const bool nativeRank=original::MotionEnabled();
  int& itemRank=nativeRank?m_pStage->m_itemRankProgress:m_getPointItemPerformance;
  if(m_pStage->Cooperative()) {
-  if(itemType==ITEM_1UP){m_pStage->TeamLife();return;}
-  if(itemType==ITEM_BOMB){m_pStage->TeamBomb();return;}
-  if(m_pStage->SharePower(itemX,itemY,itemType))return;
+  if(!original::ContactEnabled()||coop::Run().challenge){
+   if(itemType==ITEM_1UP){m_pStage->TeamLife();return;}
+   if(itemType==ITEM_BOMB){m_pStage->TeamBomb();return;}
+  }
+  if(m_pStage->SharePower(itemX,itemY,itemType)){
+   if(original::ContactEnabled())original::ItemCollected(false,false);
+   return;
+  }
  }
  original::ItemCollected(itemType==ITEM_POINT,itemType==ITEM_POINT&&(m_pStage->GetDream()>=128||itemY-m_pStage->GetDream()*24-896<=0));
 	const int powerOverflowBonus[]={1,1,2,3,4,5,6,7,8,9,
@@ -313,12 +319,14 @@ void CChara::CaughtItem(float itemX,float itemY,unsigned char itemType)
 		}
 	    break;
 	case ITEM_BOMB:
-		m_pStage->m_nCurBomb++;
+		if(m_pStage->Cooperative())m_pStage->TeamBomb();
+		else m_pStage->m_nCurBomb++;
 		score=100;
 		break;
 	case ITEM_1UP:													//no clear enemy bullet here, same as PC98 ver
 		m_pStage->ChangePlayerPerformance(3);
-		m_pStage->m_nCurLife++;										//no clamp to 99 here, which is the same as PC98 ver
+		if(m_pStage->Cooperative())m_pStage->TeamLife(false);
+		else m_pStage->m_nCurLife++;										//no clamp to 99 here, which is the same as PC98 ver
 		m_pStage->m_bPlaySound[7]=1;
 		m_pStage->m_pFloatingText->SetTextType(FLOATING_TEXT_EXTEND);
 		score=100;
@@ -332,11 +340,7 @@ void CChara::CaughtItem(float itemX,float itemY,unsigned char itemType)
 		break;
 	}
 	m_pStage->AddScore(score);
-	float color[3];
-	color[0]=m_pStage->m_pStageRes->m_palette[(15-popupNumberColor*4)*3]/255.0f;		//0 for white, 1 for yellow
-	color[1]=m_pStage->m_pStageRes->m_palette[(15-popupNumberColor*4)*3+1]/255.0f;
-	color[2]=m_pStage->m_pStageRes->m_palette[(15-popupNumberColor*4)*3+2]/255.0f;
-	m_pStage->m_pPopupNumber->AddNumber(itemX,itemY,score*10,color[0],color[1],color[2]);
+	m_pStage->m_pPopupNumber->AddNumber(itemX,itemY,score*10,popupNumberColor!=0);
 	if (itemRank>=32)
 	{
 		itemRank-=32;
@@ -367,7 +371,6 @@ void CChara::Step()
 		if (m_bMiss)
 		{
 			m_nextLifeComeTimeLeft=40;
-   m_pStage->RequestFastRetry();
 			m_bMiss=false;
 			m_invulnerableTimeLeft=192;
 			m_cannotControlTimeLeft=72;
@@ -403,7 +406,8 @@ void CChara::Step()
 			m_charaShootTimer--;
 		}
 	}
-	if (original::BombAndRageEnabled()?CCommonFunctionInput::XKey(m_pStage->m_curGameKeyState):CCommonFunctionInput::XPressed(m_pStage->m_curGameKeyState,m_pStage->m_lastGameKeyState))
+	if ((!m_pStage->Cooperative()||!original::TargetingEnabled())&&
+		(original::BombAndRageEnabled()?CCommonFunctionInput::XKey(m_pStage->m_curGameKeyState):CCommonFunctionInput::XPressed(m_pStage->m_curGameKeyState,m_pStage->m_lastGameKeyState)))
 		DropBomb();
 	if (m_nextLifeComeTimeLeft!=0)
 	{
@@ -416,7 +420,7 @@ void CChara::Step()
 				m_deltaX=0;m_deltaY=0;
 				m_pStage->m_powerOverflowLevel=0;
 				m_missExplodeRadius=0.0f;
-				if(!original::DemoActive())m_missExplodeBaseAngle=(float)(original::Random()%256);
+				if(!original::SequenceEnabled())m_missExplodeBaseAngle=(float)(original::Random()%256);
 				OnMissDropItem();
 				int powerDec=m_power/4;
 				if (powerDec>16) powerDec=16;
@@ -426,15 +430,16 @@ void CChara::Step()
 					m_pStage->ChangePlayerPerformance(38-m_pStage->m_playerPerformance);
 				m_pStage->ChangePlayerPerformance(-4);
 				m_pStage->m_nMiss++;if(m_pStage->Cooperative())++m_pStage->m_seats[m_pStage->m_boundSeat].stock.deaths;original::Miss();
+				practice::OnMiss();
 			}
 			if (m_pStage->GetDream()<=2)
 				m_pStage->SetDream(1);
 			else
-				if ((original::DemoActive()?(!m_pStage->m_pBoss||m_pStage->m_pBoss->GetCurPhase()==0):m_pStage->m_bInBossBattle)||m_pStage->m_curFrame%2!=0)
+				if ((original::ContactEnabled()?(!m_pStage->m_pBoss||m_pStage->m_pBoss->GetCurPhase()==0):m_pStage->m_bInBossBattle)||m_pStage->m_curFrame%2!=0)
 					m_pStage->SetDream(m_pStage->GetDream()-2);
 			m_missExplodeRadius+=7.0f*16.0f;
 			m_missExplodeBaseAngle+=8.0f;
-			if (m_nextLifeComeTimeLeft<4 && !m_pStage->Cooperative())
+			if (m_nextLifeComeTimeLeft<4 && !m_pStage->Cooperative() && (m_pStage->m_nCurLife>1 || coop::Run().challenge || practice::Enabled(practice::InfiniteLives)))
 				m_pStage->m_curScrFade=100+m_nextLifeComeTimeLeft%2*50;
 			if (m_nextLifeComeTimeLeft==0)
 			{
@@ -468,6 +473,10 @@ void CChara::Draw()
 
 	if (m_nextLifeComeTimeLeft==0||m_nextLifeComeTimeLeft>32)
 	{
+		// Local input and the hit marker use this tick immediately, as in TH04.
+        const bool interpolate=CGame::GVar().m_bReplayMode || original::DemoActive() ||
+            (m_pStage->Cooperative() && m_pStage->BoundSeat()!=coop::Run().local);
+        web::graphics::Motion body(interpolate?web::graphics::Track(this,m_curX,m_curY):web::graphics::Offset{});
 		int imgIdx=0;
 		if (m_deltaX>0)
 			imgIdx=2;
@@ -480,8 +489,10 @@ void CChara::Draw()
 			m_pStage->m_pStageRes->DrawStageObjectImageWhiteMask(m_pStage->m_pStageRes->m_patternArray.GetImagePtr(imgIdx),m_curX,m_curY);
 		if (m_powerLevel>=2)
 		{
-			m_pStage->m_pStageRes->DrawStageObjectImage(m_pStage->m_pStageRes->m_patternArray.GetImagePtr(26),m_lastX-24.0f*16.0f,m_lastY);
-			m_pStage->m_pStageRes->DrawStageObjectImage(m_pStage->m_pStageRes->m_patternArray.GetImagePtr(26),m_lastX+24.0f*16.0f,m_lastY);
+			const float optionX=m_curX-m_deltaX,optionY=m_curY-m_deltaY;
+			web::graphics::Motion options(interpolate?web::graphics::Track(&m_powerLevel,optionX,optionY):web::graphics::Offset{});
+			m_pStage->m_pStageRes->DrawStageObjectImage(m_pStage->m_pStageRes->m_patternArray.GetImagePtr(26),optionX-24.0f*16.0f,optionY);
+			m_pStage->m_pStageRes->DrawStageObjectImage(m_pStage->m_pStageRes->m_patternArray.GetImagePtr(26),optionX+24.0f*16.0f,optionY);
 		}
 	}
 	else
@@ -514,6 +525,7 @@ void CChara::DrawCollisionArea()
 	//unlike PC98 ver, we draw the collision area
 	if (m_nextLifeComeTimeLeft==0||m_nextLifeComeTimeLeft>32)
 	{
+		web::graphics::Motion marker(web::graphics::Follow(this));
 		float drawX=floor(m_curX/16.0f)*16.0f;
 		float drawY=floor(m_curY/16.0f)*16.0f;
 		// Four native pixels centered on the player; display only.

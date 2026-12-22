@@ -1,3 +1,4 @@
+import {fontCells} from './font-cells.mjs';
 import {FrameClock,PresentationClock} from './clock.mjs';
 import createModule from './th05.mjs';
 import {decodeContent,digest} from './data.mjs';
@@ -6,7 +7,7 @@ import {installManagedShell,protocol} from './managed.mjs';
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import {createDirectInputBridge} from './direct-input-bridge.mjs';
 import {createTouchInput,virtualKey} from './input.mjs';
-import {hostedPoint,createPointerRouter} from './pointer.mjs';
+import {canvasPoint,hostedPoint,createPointerRouter} from './pointer.mjs';
 import {createAudio} from './audio.mjs';
 import {createPlayback} from './playback.mjs';
 import {decodeMusicNotes} from './music-notes.mjs';
@@ -62,12 +63,29 @@ function frame(time){raf=0;if(closed||!launched)return;
   if(document.hidden){clock.reset();presentation.reset();raf=requestAnimationFrame(frame);return;}
   const gap=clock.add(time);maxGap=Math.max(maxGap,gap);
   let steps=0;
-  if(options.replayViewer&&!playback.advancing())clock.reset();
-  else if(playback.active()&&playback.rate()===0){for(let n=0;n<32&&playback.advancing();n++){playback.tick();audio.pump();steps++;}}
-  else while(clock.consume(module._th05_frame_seconds()/(playback.active()?playback.rate():1))){if(playback.active()){if(!playback.advancing())break;playback.tick();}else{const render=!clock.due(module._th05_frame_seconds());touch.tick(render);if(!module._th05_tick(+render))throw Error('TH05 game frame failed');}audio.pump();steps++;}
+  const rate=playback.active()?playback.rate():1;
+  const advancing=!options.replayViewer||playback.advancing();
+  if(!advancing)clock.reset();
+  else if(rate===0){
+   module._th05_motion(1,0);
+   for(let n=0;n<32&&playback.advancing();n++){playback.tick();audio.pump();steps++;}
+  }else while(clock.consume(module._th05_frame_seconds()/rate)){
+   if(playback.active()&&!playback.advancing())break;
+   const period=module._th05_frame_seconds()/rate;
+   module._th05_motion(clock.credit/period,0);
+   if(playback.active())playback.tick();
+   else{
+    const render=!clock.due(period);
+    touch.tick(render);
+    if(!module._th05_tick(+render))throw Error('TH05 game frame failed');
+   }
+   audio.pump();steps++;
+  }
   playback.update(time);
   if(!module._th05_alive()){void finish();return;}
-  if(presentation.fresh(time,options.limitPresentationTo60!==false,steps,module._th05_frame_seconds()/(playback.active()?playback.rate():1))){module._th05_present();healthFrames++;}
+  const period=module._th05_frame_seconds()/(rate||1);
+  const extra=!steps&&advancing&&rate>0&&module._th05_motion(clock.credit/period,1);
+  if(extra||presentation.fresh(time,options.limitPresentationTo60!==false,steps,period)){module._th05_present();healthFrames++;}
   if((steps||options.replayViewer)&&!firstFrame){firstFrame=true;requestAnimationFrame(()=>{if(!closed)emit('first-frame',launchSerial===undefined?{}:{launchSerial});});}
   if(time-lastHealth>=1000){emit('frame-health',{fps:healthFrames*1000/Math.max(1,time-lastHealth),maxGapMs:maxGap,frameMs:module._th05_frame_seconds()*1000,scene:module._th05_scene(),ticks:module._th05_ticks()});emit('audio-health',audio.health());lastHealth=time;healthFrames=0;maxGap=0;}
   raf=requestAnimationFrame(frame);
@@ -76,17 +94,24 @@ function frame(time){raf=0;if(closed||!launched)return;
 const api={running:()=>launched,viewer:()=>options.replayViewer===true,resources,languagePack,
  get store(){return store;},sync,
  async configure(value){options=value.options;music=value.music;language=value.language;
-  if(language!=='ja'&&!module.FS.analyzePath('/data/chs.dat').exists)throw Error('Install the TH05 translation before launch');
-  const fs=module.FS;fs.writeFile('/data/config.ini',new TextEncoder().encode(language==='ja'?'':'MOD_FILE = chs.dat\n'));
-  const fonts=language==='lang_zh-hans'||options.thpracLocale==='zh-CN'?['/unifont.otf','/data/gothic.ttf','/msgothic.ttc']:['/data/gothic.ttf','/msgothic.ttc','/unifont.otf'];
-  const font=fonts.find(path=>fs.analyzePath(path).exists);if(font){if(font!=='/data/gothic.ttf'){if(fs.analyzePath('/data/gothic.ttf').exists)fs.unlink('/data/gothic.ttf');fs.symlink(font,'/data/gothic.ttf');}try{const face=new FontFace('TH05GameFont',fs.readFile(font).buffer);await face.load();document.fonts.add(face);}catch(reason){throw Error('TH05 shared font could not be loaded: '+reason.message);}}
+  const fs=module.FS,fonts=new Map();
+  for(const path of ['/msgothic.ttc','/unifont.otf'])if(fs.analyzePath(path).exists)fonts.set(path,new Blob([fs.readFile(path)]));
+  if(!fonts.has('/msgothic.ttc')&&fs.analyzePath('/data/gothic.ttf').exists)fonts.set('/msgothic.ttc',new Blob([fs.readFile('/data/gothic.ttf')]));
+  module.eaglerFontCells=await fontCells(fonts);
+  const mod=language==='lang_zh-hans'&&fs.analyzePath('/data/chs.dat').exists;
+  fs.writeFile('/data/config.ini',new TextEncoder().encode(mod?'MOD_FILE = chs.dat\n':''));
   await audio.configure(music,options);configured=true;
  },
- async launch(message){if(!configured||closed)throw Error('Runtime cannot launch');clearAll();cstring(language,game=>cstring(options.thpracLocale??(language==='ja'?'ja-JP':'zh-CN'),locale=>module._th05_language_configure(game,locale)));module._th05_viewer(+!!options.replayViewer);module._th05_practice_configure(+(options.thpracEnabled===true&&!options.replayViewer));if(!module._th05_initialize())throw Error('TH05 initialization failed');module._th05_options(+(options.alwaysHitbox===true),+(options.focusHitboxEnabled===true));if(options.replayPath)openReplay(options.replayPath);launched=true;launchSerial=message.launchSerial;clock.reset();clock.credit=1/56;presentation.reset();lastHealth=performance.now();emit('runtime-info',{renderer:'C++ / WebGL GLES2',architecture:'uth05win-native-cpp',version:'1.0.0',protocol});raf=requestAnimationFrame(frame);saveTimer=setInterval(()=>{unloadSync=sync().catch(error);},3000);},
+ async launch(message){if(!configured||closed)throw Error('Runtime cannot launch');clearAll();
+  const lang=query.get('lang'),override=['ja-JP','en-US','zh-CN','zh-TW'].includes(lang);
+  const gameLanguage=override?lang:language==='ja'&&options.thpracEnabled&&options.thpracLocale?options.thpracLocale:language;
+  const practice=override?lang:options.thpracLocale??(language==='ja'?'ja-JP':language);
+  cstring(gameLanguage,game=>cstring(practice,locale=>module._th05_language_configure(game,locale,+override)));
+  module._th05_viewer(+!!options.replayViewer);module._th05_practice_configure(+(options.thpracEnabled===true&&!options.replayViewer));if(!module._th05_initialize())throw Error('TH05 initialization failed');module._th05_options(+(options.alwaysHitbox===true),+(options.focusHitboxEnabled===true));if(options.replayPath)openReplay(options.replayPath);launched=true;launchSerial=message.launchSerial;clock.reset();clock.credit=1/56;presentation.reset();lastHealth=performance.now();emit('runtime-info',{renderer:'C++ / WebGL GLES2',architecture:'uth05win-native-cpp',version:'1.0.0',protocol});raf=requestAnimationFrame(frame);saveTimer=setInterval(()=>{unloadSync=sync().catch(error);},3000);},
  async playback(message){if(!launched||!options.replayViewer)throw Error('Launch the Replay workspace first');return playback.command(message);},
  key(message){if(!closed&&!options.replayViewer)keyboard.event(message,message.down,'hosted');audio.resume();},clearKeyboard,cancelTouch,
  touch(message){if(!closed&&!options.replayViewer){audio.resume();touch.controls(message);module.eaglerControls={thpracMobilePanelsEnabled:options.thpracEnabled===true&&message.thpracMobilePanelsEnabled===true,thpracMobilePanelsVisible:message.thpracMobilePanelsVisible===true};}},
- pointer(message){if(!closed&&!options.replayViewer){audio.resume();const rect=canvas.getBoundingClientRect();pointers.pointer(hostedPoint(message,rect.width,rect.height));}},
+ pointer(message){if(!closed&&!options.replayViewer){audio.resume();const rect=canvas.getBoundingClientRect();pointers.pointer(hostedPoint(message,rect,innerWidth,innerHeight));}},
  practicePointer(message){if(!closed&&!options.replayViewer)pointers.pointer({...message,id:message.id??0},true);},
 };
 try{
@@ -110,7 +135,10 @@ try{
  },{capture:true});
  addEventListener('blur',clearAll);
  document.addEventListener('visibilitychange',()=>{if(closed)return;clearAll();clock.reset();presentation.reset();module._th05_focus(+!document.hidden);audio.visibility(document.hidden);if(document.hidden)unloadSync=sync().catch(error);});
- const pointer=event=>{const rect=canvas.getBoundingClientRect(),scale=Math.min(rect.width/640,rect.height/480),left=rect.left+(rect.width-640*scale)/2,top=rect.top+(rect.height-480*scale)/2;return {id:event.pointerId,x:(event.clientX-left)/scale,y:(event.clientY-top)/scale,type:event.type==='pointerdown'?'down':event.type==='pointermove'?'move':'up'};};
+ canvas.addEventListener('wheel',event=>{
+  if(keyboardReady()&&module._th05_wheel(-Math.sign(event.deltaY)))event.preventDefault();
+ },{passive:false});
+ const pointer=event=>canvasPoint({id:event.pointerId,x:event.clientX,y:event.clientY,type:event.type==='pointerdown'?'down':event.type==='pointermove'?'move':'up'},canvas.getBoundingClientRect());
  for(const type of ['pointerdown','pointermove','pointerup','pointercancel'])canvas.addEventListener(type,event=>{const message=pointer(event);if(type==='pointerdown')canvas.setPointerCapture(event.pointerId);if(closed||options.replayViewer)return;pointers.pointer(message,event.pointerType!=='touch'&&event.pointerType!=='pen');audio.resume();event.preventDefault();});
  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();fatal(Error('TH05 WebGL context lost'));});
  addEventListener('pagehide',()=>{if(closed){bridge.close();return;}clearAll();cancelAnimationFrame(raf);clearInterval(saveTimer);module._th05_save();unloadSync=store.sync().catch(console.error);audio.close();bridge.close();closed=true;});

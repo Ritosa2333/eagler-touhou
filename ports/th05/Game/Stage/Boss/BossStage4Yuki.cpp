@@ -26,6 +26,7 @@ void CBossStage4Yuki::Initialize()
 
 	m_largeBullet.m_pStage=m_pStage;
 	m_largeBullet.Initialize();
+	m_phase9ShootType1Angle=0;
 }
 
 void CBossStage4Yuki::Phase0()
@@ -259,7 +260,8 @@ void CBossStage4Yuki::Phase5ShootType2()
 		m_pStage->m_pEnemyBullet->Shoot(&si);
 		m_pStage->m_bPlaySound[15]=true;
 
-		float angle=m_pStage->m_pChara->AngleToChara(m_curX,m_curY);
+		float angle=m_pStage->m_pChara->AngleToChara(m_curX,m_curY,original::ContactEnabled());
+		if (original::ContactEnabled())m_phase9ShootType1Angle=angle+24;
 		m_largeBullet.AddBullet(m_curX,m_curY,216,angle,64,0,false,NULL);
 		m_largeBullet.AddBullet(m_curX,m_curY,216,angle-12.0f,64,0,false,NULL);
 		m_largeBullet.AddBullet(m_curX,m_curY,216,angle-24.0f,64,0,false,NULL);
@@ -386,7 +388,7 @@ void CBossStage4Yuki::Phase9ShootType1()
 	if (m_curPhaseFrame==32)
 	{
 		m_pStage->m_bPlaySound[15]=true;
-		m_phase9ShootType1Angle=(float)(original::Random()%256);
+		if (!original::ContactEnabled())m_phase9ShootType1Angle=(float)(original::Random()%256);
 	}
 	if (m_curPhaseFrame%4==0)
 	{
@@ -536,7 +538,8 @@ void CBossStage4Yuki::Step()
 		DeathSequence(50);
 		break;
 	}
-	m_largeBullet.Step();
+	if (original::ContactEnabled() && m_curPhase==0xfd && m_curPhaseFrame==0)m_largeBullet.Initialize();
+	else m_largeBullet.Step();
 	StepHPGauge(m_curHP,7900);
 }
 

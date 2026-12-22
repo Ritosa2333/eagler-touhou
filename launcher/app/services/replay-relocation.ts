@@ -24,7 +24,7 @@ export async function relocateReplayPlayback(runtime: RuntimeService, product: P
   // Older Runtime packages use their existing playback commands. Keep their
   // selected stage, position and controls while reopening the new path.
   await send({action: 'pause'});
-  const stage = typeof playback.startStage === 'number' ? playback.startStage : undefined;
+  const stage = typeof playback.startStage === 'number' ? playback.startStage : typeof playback.stage === 'number' ? playback.stage : undefined;
   await send({action: 'open', path: target, ...(stage !== undefined ? {stage} : {})}, target);
   if (typeof playback.frame === 'number' && playback.frame > 0) await send({action: 'seek', value: playback.frame});
   if (playback.paused || playback.ended) await send({action: 'pause'});

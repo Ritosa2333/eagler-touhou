@@ -93,6 +93,8 @@ void CStage::CaptureRollback(coop::CaptureSink& sink){
  }
 #undef ACTOR
  sink.Object(&coop::Run());sink.Object(&original::Stats());
+ // The ring bytes are fixed for the stage. Only the two cursors advance.
+ sink.Object(&original::Demo().seed);sink.Object(&original::Demo().ringIndex);
  auto& global=CGame::GVar();
  // CReplay owns vectors; cooperative recording is handled by confirmed inputs,
  // and never included in a raw byte checkpoint.

@@ -125,14 +125,13 @@ void CStage::UploadVarToGlobal()
 
 void CStage::DownloadVarFromGlobal()
 {
-	//make sure that after creation of CStage, no original::Random() calls before this statement,
-	//otherwise, replays may work incorrectly!
-	srand(CGame::GVar().m_randomSeed[CGame::GVar().m_playStage]);
- if(Cooperative()||coop::Run().count>1)coop::Run().random=uint64_t(CGame::GVar().m_randomSeed[CGame::GVar().m_playStage])-1;
- original::ResetDemoSeed();
-	//printf("------------------\n");
-	//printf("%d\n",CGame::GVar().m_randomSeed[CGame::GVar().m_playStage]);
-	//printf("------------------\n");
+	const auto seed=CGame::GVar().m_randomSeed[CGame::GVar().m_playStage];
+	if (original::SequenceEnabled())
+		original::ResetStageRandom(seed);
+	else if (coop::Run().count>1)
+		coop::Run().random=uint64_t(seed)-1;
+	else
+		srand(seed);
 	m_nCurLife=CGame::GVar().m_nCurLife;
 	m_nCurBomb=CGame::GVar().m_nCurBomb;
 	m_powerOverflowLevel=CGame::GVar().m_powerOverflowLevel;
@@ -277,13 +276,16 @@ void CStage::Initialize()
 
 	CGame::s_pCurGame->m_fpsLimit=56;
 
+	m_curMenuKeyState=m_lastMenuKeyState=0;
 	m_lastGameKeyState=0;
 	m_curGameKeyState=0;
 	ApplyPracticeWarp();
- if(practice::TakeQuickIntro()&&!CGame::GVar().m_bReplayMode){
-  if(m_bLogo){char bgm[]="ST00.M2";bgm[3]=char('0'+CGame::GVar().m_playStage);CPMDPlayer::UnloadPMDData();CCommonFunctionMusicSE::LoadMusicToPMDFromDat(&CGame::s_pCurGame->m_th5Dat2,bgm);CPMDPlayer::SetVolume(100);CPMDPlayer::Play();}
-  m_bLogo=false;
- }
+ const auto& game=CGame::GVar();
+ const bool quickRetry=practice::TakeQuickIntro() && !game.m_bReplayMode;
+ // Older multiplayer recordings include the logo frames in their input stream.
+ const bool recordedIntro=coop::Run().count>1 && coop::Run().combatRevision<coop::LiveParty;
+ if(m_bLogo && !original::DemoActive() && !recordedIntro && (!game.m_stageIntro || quickRetry))
+  FinishLogo();
  GetPhaseTimeout();
  CGame::GVar().OnStageEnter();
  InitCoop();
@@ -586,18 +588,7 @@ int CStage::StepFrame(unsigned short liveInput)
 				CGame::s_pCurGame->m_fpsLimit=1000;
 		if (StepLogo()==0)
 			return 0;
-		m_bLogo=false;
-
-		if(!original::DemoActive()||original::Demo().number==5){
-		char bgmFileName[]="ST00.M2";
-		bgmFileName[3]=CGame::GVar().m_playStage+48;
-		CPMDPlayer::UnloadPMDData();
-		CCommonFunctionMusicSE::LoadMusicToPMDFromDat(&CGame::s_pCurGame->m_th5Dat2,bgmFileName);
-		CPMDPlayer::SetVolume(100);
-		CPMDPlayer::Play();
-  }
-
-		m_bCanPause=true;
+		FinishLogo();
 	}
 
 	if (m_bPaused)
@@ -620,15 +611,12 @@ int CStage::StepFrame(unsigned short liveInput)
   m_lastGameKeyState=m_curGameKeyState;if(!original::DemoInput(liveInput,m_curGameKeyState)){SetQuit(STAGE_END_PLAYER_QUIT);return 0;}
  }else if (CGame::GVar().m_bReplayMode==false)
  {
-  m_lastGameKeyState=m_curGameKeyState;
+  m_lastMenuKeyState=Cooperative()?m_coopLastMenu:m_curMenuKeyState;
+		m_curMenuKeyState=liveInput;
+		if (CCommonFunctionInput::ESCPressed(m_curMenuKeyState,m_lastMenuKeyState)&&Pause())
+			return 0;
+		m_lastGameKeyState=m_curGameKeyState;
 		m_curGameKeyState=liveInput;
-		m_lastMenuKeyState=m_lastGameKeyState;
-		m_curMenuKeyState=m_curGameKeyState;
-		if (CCommonFunctionInput::ESCPressed(m_curMenuKeyState,m_lastMenuKeyState))
-		{
-			if (Pause())
-				return 0;
-		}
 	}
 	else
 	{
@@ -736,6 +724,12 @@ void CStage::TickLockTimer(){
  m_lockKind=kind;m_lockPhase=phase;
 }
 
+bool CStage::MotionAllowed() const
+{
+    return !m_bLogo && !BrowserMenu() && !BrowserDialogue() && !m_bQuit &&
+           !m_pSummary->m_bRunning && (!m_pBoss || m_pBoss->GetCurPhase()<0xff);
+}
+
 void CStage::Draw()
 {
 	if (m_bLogo)
@@ -747,6 +741,10 @@ void CStage::Draw()
 	glClearColor(0,0,0,1);
 	glClear(GL_COLOR_BUFFER_BIT);
 
+	const bool shake=m_pBoss && m_pBoss->GetCurPhase()==0xfe &&
+		m_pBoss->GetCurPhaseFrame()>0 && m_pBoss->GetCurPhaseFrame()<12 && original::SequenceEnabled();
+	if (shake) web::graphics::PlayfieldShake((m_curFrame&1)?4:-4,(m_curFrame&2)?4:-4);
+
 	if (m_pBoss==NULL)
 	{
 		m_pBackground->Draw();
@@ -756,12 +754,27 @@ void CStage::Draw()
 	else
 		m_pBoss->DrawBackground();
 
-	if(Cooperative())DrawPlayers(0);else if(m_bInCharaBomb)m_pChara->DrawBomb();
+    const bool reduce=CGame::GVar().m_reduceFlashes;
+    if(m_bInCharaBomb){
+        const int saved=m_boundSeat;
+        if(Cooperative())BindSeat(m_bombOwner);
+        if(reduce){
+            const float opacity=display::BombOpacity(CGame::GVar().m_playChara,m_pChara->m_bombTimer);
+            if(opacity>0){
+                m_pStageRes->BeginBombLayer();
+                m_pChara->DrawBomb();
+                m_pStageRes->EndBombLayer(opacity);
+            }
+        }else m_pChara->DrawBomb();
+        if(Cooperative())BindSeat(saved);
+    }
 
 	if (m_pBoss)
 		m_pBoss->Draw();
-	if (m_pMidBoss)
-		m_pMidBoss->Draw();
+	if (m_pMidBoss) {
+        web::graphics::Motion mid(m_pMidBoss,m_pMidBoss->m_curX,m_pMidBoss->m_curY);
+        m_pMidBoss->Draw();
+    }
 	m_pEnemy->Draw();
 
  // Keep health rings above large boss sprites (including Shinki wings),
@@ -782,6 +795,7 @@ void CStage::Draw()
 	m_pTextOverlay->Draw();
 	m_pDialogue->Draw();
 
+	if (shake) web::graphics::PlayfieldShake(0,0);
 	//cut pixels drawn outside play area
 	CCommonFunctionGraphic::DrawRectangle(0,0,639,(float)m_playAreaUpperLeftY-1,0,0,0);
 	CCommonFunctionGraphic::DrawRectangle(0,(float)m_playAreaUpperLeftY+368,639,479,0,0,0);
@@ -791,9 +805,9 @@ void CStage::Draw()
 	int playAreaFade=m_curScrFade;
 	if(Cooperative()){
 		const int respawn=m_seats[coop::Run().local].player->m_nextLifeComeTimeLeft;
-		if(respawn>0&&respawn<4)playAreaFade=std::max(playAreaFade,100+respawn%2*50);
+		if(respawn>0&&respawn<4)playAreaFade=std::max(playAreaFade,display::RespawnFade(respawn,reduce));
 	}
-	PlayAreaFade(float(playAreaFade));
+    PlayAreaFade(display::StageFade(playAreaFade,reduce,m_bInCharaBomb,m_pDialogue->IsRunning()));
 
 	m_pFloatingText->Draw();
 	m_pSummary->Draw();
@@ -974,6 +988,20 @@ void CStage::DrawContinue()
 	}
 }
 
+void CStage::FinishLogo()
+{
+    m_bLogo=false;
+    m_bCanPause=true;
+    if(original::DemoActive() && original::Demo().number!=5)return;
+
+    char bgm[]="ST00.M2";
+    bgm[3]=char('0'+CGame::GVar().m_playStage);
+    CPMDPlayer::UnloadPMDData();
+    CCommonFunctionMusicSE::LoadMusicToPMDFromDat(&CGame::s_pCurGame->m_th5Dat2,bgm);
+    CPMDPlayer::SetVolume(100);
+    CPMDPlayer::Play();
+}
+
 int CStage::StepLogo()
 {
 	m_logoFrame++;
@@ -1001,7 +1029,7 @@ void CStage::StepPause()
  m_lastMenuKeyState=m_curMenuKeyState;
  m_curMenuKeyState=CCommonFunctionInput::GetAllKeyState();
  if(practice::Available())return;
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
  // The launcher's existing restart shortcut is independent of the menu rows.
  if(CGame::s_pCurGame->m_input.GetKeyState(DIK_R))m_curMenuKeyState|=0x8000;
  if((m_curMenuKeyState&~m_lastMenuKeyState&0x8000)!=0){PracticeExit(3);return;}
@@ -1045,7 +1073,7 @@ bool CStage::Pause()
 		m_bPaused=true;
   if(Cooperative()){m_pauseSelection=0;for(int i=0;i<m_seatCount;i++)m_pauseHeld[i]=coop::Run().input[i].buttons;}
 		if(practice::Available())practice::FocusPause();
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
 		else if(CGame::s_pCurGame->m_input.GetKeyState(DIK_R))m_curMenuKeyState|=0x8000;
 #endif
 		m_pauseCursorPos=0;
@@ -1201,7 +1229,7 @@ void CStage::DrawStatistics()
         sprintf(str,"FPS:%.1lf",CGame::s_pCurGame->m_fps);
 	else
 		sprintf(str,"FPS: %.1lf",CGame::s_pCurGame->m_fps);
-	CPC98Font::DrawString(str,9,564,460,1,1,1);
+	CPC98Font::DrawString(str,9,564,424,1,1,1);
 }
 
 int CStage::AdjustDamageFromChara(int origDmg, bool isBoss)
@@ -1260,8 +1288,9 @@ void CStage::SetDream(int newDream)
 	m_curDream=newDream;
 }
 
-int CStage::GetDamageFromChara(float ctrX,float ctrY,float halfWidth,float halfHeight,bool isBoss)
+int CStage::GetDamageFromChara(float ctrX,float ctrY,float halfWidth,float halfHeight,DamageTarget target,bool apply)
 {
+ const bool isBoss=target!=DamageTarget::Enemy;
  if(m_practiceSeekDamage){
   if(m_practiceSeekDamage==2)return 0;
   // Seeking Alice phases must not kill puppets: their delayed death takes
@@ -1269,7 +1298,7 @@ int CStage::GetDamageFromChara(float ctrX,float ctrY,float halfWidth,float halfH
   if(!isBoss&&dynamic_cast<CBossStage3*>(m_pBoss))return 0;
   const auto* selected=practice::SelectedSection(CGame::GVar().m_practiceConfig.stage,CGame::GVar().m_practiceConfig.warp,CGame::GVar().m_practiceConfig.section);
   if(selected&&selected->variant&&dynamic_cast<CBossStage4*>(m_pBoss)){
-   const bool first=ctrX==m_pBoss->m_curX&&ctrY==m_pBoss->m_curY;
+   const bool first=target==DamageTarget::Boss;
    if(first==(selected->variant==1))return 0;
   }
   return 100000;
@@ -1281,10 +1310,28 @@ int CStage::GetDamageFromChara(float ctrX,float ctrY,float halfWidth,float halfH
    damage+=AdjustDamageFromChara(d,isBoss);
   }
   BindSeat(seat);AddScore(damage);
-  if(!isBoss)return damage;
-  const int target=m_pBoss&&ctrX==m_pBoss->m_curX&&ctrY==m_pBoss->m_curY?0:1;
-  const int scale=m_seatCount==2?15:22,total=damage*10+m_bossDamageFraction[target];
-  m_bossDamageFraction[target]=total%scale;return total/scale;
+  if(!isBoss||!damage)return damage;
+  if(coop::Run().combatRevision<coop::LiveParty){
+   const int slot=m_pBoss&&ctrX==m_pBoss->m_curX&&ctrY==m_pBoss->m_curY?0:1;
+   const int scale=m_seatCount==2?15:22,total=damage*10+m_bossDamageFraction[slot];
+   m_bossDamageFraction[slot]=total%scale;
+   return total/scale;
+  }
+  if(original::ContactEnabled()){
+   damage&=255;
+   if(!apply||!damage)return damage;
+  }
+  int living=0;
+  for(int i=0;i<m_seatCount;i++){
+   const auto& stock=m_seats[i].stock;
+   if(!stock.ghost&&!stock.offline)++living;
+  }
+  if(living<=1)return damage;
+  // TH04 keeps each target's fractional HP through deaths and rescues.
+  int& fifths=m_bossDamageFraction[static_cast<int>(target)];
+  const int scaled=damage*(living==2?3:2)+fifths;
+  fifths=scaled%5;
+  return scaled/5;
  }
 	int totalDmg=m_pCharaBullet->GetDamage(ctrX,ctrY,halfWidth,halfHeight,isBoss);
 	if (m_bInCharaBomb)
@@ -1292,7 +1339,7 @@ int CStage::GetDamageFromChara(float ctrX,float ctrY,float halfWidth,float halfH
 	totalDmg=AdjustDamageFromChara(totalDmg,isBoss);
 	if (practice::Enabled(practice::EnemyInvincible)) totalDmg=0;
 	AddScore(totalDmg);
-	return totalDmg;//*10;
+	return isBoss&&original::ContactEnabled()?totalDmg&255:totalDmg;
 }
 
 }

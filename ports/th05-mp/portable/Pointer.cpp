@@ -36,7 +36,7 @@ EMSCRIPTEN_KEEPALIVE int th05_mobile_state(){using namespace eagler::thprac::mob
 EMSCRIPTEN_KEEPALIVE void th05_pointer_cancel(){pointers.reset();edges.clear();coopMenuRow=-1;if(ImGui::GetCurrentContext())ImGui::GetIO().MouseDown[0]=false;}
 EMSCRIPTEN_KEEPALIVE int th05_pointer(int type,int id,double x,double y,int mouse){
  if(type<0||type>2)return 0;
- const int row=CoopMenuRow(x,y);
+ const int row=CoopMenuRow(x,40+y*400/480);
  if(type==0&&row>=0){coopMenuPointer=id;coopMenuRow=row;return 1;}
  if(type!=0&&coopMenuRow>=0&&id==coopMenuPointer){
   if(type==2){

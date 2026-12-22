@@ -1,10 +1,10 @@
 #pragma once
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
 #include "../../portable/Graphics.hpp"
 #else
 #include "../Graphic/include/glew.h"
 #endif
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(TH05_PORTABLE)
 #include "../../portable/Graphics.hpp"
 #else
 #include <gl/gl.h>

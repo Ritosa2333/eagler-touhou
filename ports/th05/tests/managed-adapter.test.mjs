@@ -18,6 +18,7 @@ test('managed protocol: authenticate source, origin and navigation epoch; ordere
 test('managed protocol: atomic content identity and file traversal boundaries',async()=>{
  const bytes=await encodeContent(new Map([['kaiki1.dat',new Uint8Array([1])],['kaiki2.dat',new Uint8Array([2])],['zun.com',new Uint8Array([3])],...Array.from({length:15},(_,i)=>[`se/s${String(i+1).padStart(2,'0')}.wav`,new Uint8Array([4])])]));assert.equal((await decodeContent(bytes.buffer)).size,18);bytes[bytes.length-1]^=1;await assert.rejects(decodeContent(bytes.buffer),/digest/);
  for(const path of ['../score.dat','/savesth06/score.dat','replay/../score.dat','replay/../../a.rpy','replay\\a.rpy','/data/kaiki1.dat','replay/a/b/c.rpy'])assert.throws(()=>userPath(path));assert.equal(userPath('/savesth05/replay/archive/replay00.rpy'),'replay/archive/replay00.rpy');
+ for(const path of ['replay/REPLAY07.RPY','replay/练习/replay09.rpy','replay/Easy runs/replay10.rpy'])assert.equal(userPath(path),path);
  const api=mock(),handle=commandHandler(api);await handle({command:'write',path:'score.dat',bytes:Array(1500).fill(0)});assert.equal((await handle({command:'read',path:'score.dat'})).bytes.length,1500);await assert.rejects(handle({command:'write',path:'score.dat',bytes:[0]}),/score/);await handle({command:'remove',path:'score.dat'});assert.deepEqual((await handle({command:'list'})).files,[]);
 });
 test('managed practice: one binary forwards disabled/enabled and independent interface language',async()=>{
@@ -47,5 +48,5 @@ test('managed protocol: malformed input and launch ordering return failures',asy
 });
 test('managed Replay: validate the native frame stream and touch journal',()=>{
  const bytes=new Uint8Array(340+4+4+8+28+12),view=new DataView(bytes.buffer);bytes.set(new TextEncoder().encode('RPY '));view.setInt32(4,1,true);view.setInt32(36,3,true);view.setInt32(40,3,true);view.setInt32(44,1,true);bytes[53]=1;view.setInt32(340,2,true);let at=348;bytes.set(new TextEncoder().encode('TCH5'),at);view.setUint32(at+4,1,true);at+=8;view.setUint32(at,1,true);at+=4;view.setUint32(at,1,true);view.setFloat32(at+4,16,true);view.setFloat32(at+8,-32,true);
- assert.equal(inspectReplay(bytes).touch,true);validateUserFile('replay/replay00.rpy',bytes);view.setFloat32(at+8,Infinity,true);assert.throws(()=>inspectReplay(bytes),/touch motion/);assert.throws(()=>inspectReplay(bytes.subarray(0,344)),/Truncated/);
+ assert.equal(inspectReplay(bytes).touch,true);validateUserFile('replay/replay00.rpy',bytes);view.setFloat32(at+8,Infinity,true);assert.throws(()=>inspectReplay(bytes),/touch motion/);assert.throws(()=>validateUserFile('replay/REPLAY07.RPY',bytes),/touch motion/);assert.throws(()=>inspectReplay(bytes.subarray(0,344)),/Truncated/);
 });

@@ -3,8 +3,7 @@
 namespace th5w{
 
 #define POPUP_NUMBER_MAX_DIGIT 6
-#define POPUP_NUMBER_N_RECORD 280	//PC98 ver uses 200 records for white and 80 records for yellow,
-									//here we just limit the total number but not each
+#define POPUP_NUMBER_N_RECORD 280
 typedef struct strPOPUP_NUMBER{
 	unsigned char flag;
 	unsigned char age;
@@ -25,9 +24,11 @@ friend class CStage;
 protected:
 	CStage *m_pStage;
 	POPUP_NUMBER m_numbers[POPUP_NUMBER_N_RECORD];
+	unsigned short m_whiteNext;
+	unsigned short m_yellowNext;
 
 public:
-	void AddNumber(float origX,float origY,int number,float colorR,float colorG,float colorB);
+	void AddNumber(float origX,float origY,int number,bool yellow=false);
 	void Initialize();
 	void Step();
 	void Draw();

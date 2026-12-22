@@ -616,7 +616,7 @@ int CBossStageEx::Phase16Shoot()
 				m_phase16Var4--;
 				if (m_phase16Var4==0)
 				{
-					m_phase16ShootOrigX=m_pStage->m_pChara->GetCurX();
+					m_phase16ShootOrigX=(original::TargetingEnabled()?m_pStage->Player(m_pStage->TargetSeat(m_curX,m_curY)):m_pStage->m_pChara)->GetCurX();
 					return 1;
 				}
 			}
@@ -970,6 +970,26 @@ void CBossStageEx::StepBackground()
 		m_lineSeq.angle[0]-=1;
 }
 
+// MAIN.EXE tests the player's integer pixel against a 16px screen row.
+// The right wall excludes the pixel at its boundary.
+template<class Row> static void ForFireRows(int waveY,Row emit)
+{
+	if (!original::ContactEnabled()) {
+		for (int mid=waveY/16*16+8;mid>=waveY-256;mid-=16) {
+			if (mid>waveY)continue;
+			const float reach=float(sin((waveY-mid)/512.0*2*PI))*128*16-256;
+			if (reach>=0)emit(reach,mid-8);
+		}
+		return;
+	}
+	const int bottom=waveY+16;
+	int angle=(bottom&15)/2;
+	for (int row=bottom&~15;row>=16 && angle<128;row-=16,angle+=8) {
+		const int reach=original::math::Y(angle,128)-16;
+		if (row<384 && reach>0)emit(reach*16,row);
+	}
+}
+
 void CBossStageEx::StepFireWave()
 {
 	for (int i=0;i<2;i++)
@@ -979,87 +999,38 @@ void CBossStageEx::StepFireWave()
 			if (m_fireWaveY[i]>=592)
 				m_bFireWave[i]=false;
 		}
- if(original::DemoActive()){
-  // The retail renderer tests 16-pixel rows in screen coordinates, with
-  // master.lib integer sine/polar arithmetic. Keep collision in Step().
-  const int x=int(m_pStage->m_pChara->GetCurX())/16,y=int(m_pStage->m_pChara->GetCurY())/16;
-  for(int i=0;i<2;i++)if(m_bFireWave[i]){
-   const int bottom=m_fireWaveY[i]+16;int angle=(bottom&15)/2;
-   for(int row=bottom&~15;row>=16&&angle<128;row-=16,angle+=8){
-    if(row>=384||y<row||y>=row+16)continue;
-    const int width=original::math::Y(angle,128);
-    if((i==0&&x<width-16)||(i==1&&x>400-width))m_pStage->MarkPlayerMiss();
-   }
-  }
-  return;
- }
-	for (int i=0;i<2;i++)
-	{
-		if (m_bFireWave[i]==false)
-			continue;
-		for (int cur=m_fireWaveY[i]/16*16+8;cur>=m_fireWaveY[i]-256;cur-=16)
-		{
-			if (cur>m_fireWaveY[i])
-				continue;
-			float len=(float)sin((m_fireWaveY[i]-cur)/512.0*2*PI)*128.0f*16.0f-16.0f*16.0f;
-			if (len<0) continue;
-			float yL=(float)(cur-8.0f)*16.0f;
-			float yH=(float)(cur+8.0f)*16.0f;
-   if(m_pStage->Cooperative()){
-    const float x=i==0?len/2:384.f*16-len/2;
-    if(m_pStage->TestPlayerCrash(x,(yL+yH)/2,len/2,(yH-yL)/2))m_pStage->MarkPlayerMiss();
-    continue;
-   }
-			float cX=m_pStage->m_pChara->GetCurX();
-			float cY=m_pStage->m_pChara->GetCurY();
-			if (cY>=yL&&cY<=yH)
-			{
-				if (i==0)
-				{
-					if (cX<len)
-						m_pStage->MarkPlayerMiss();
+	for (int side=0;side<2;++side) if (m_bFireWave[side])
+		ForFireRows(m_fireWaveY[side],[&](float reach,int row) {
+			const float left=side?384*16-reach+(original::ContactEnabled()?16:0):0;
+			const float right=side?384*16:reach;
+			if (original::SplitAndDropsEnabled()) {
+				for (int i=0;i<m_pStage->PlayerCount();++i) {
+					if (m_pStage->Cooperative() && !m_pStage->m_seats[i].Vulnerable()) continue;
+					auto* p=m_pStage->Player(i);
+					const float px=p->GetCurX(),py=p->GetCurY();
+					if (py>=row*16 && py<(row+16)*16 && px>=left && px<right)
+						p->m_bMiss=true;
 				}
-				else
-				{
-					if (cX>384.0f*16.0f-len)
-						m_pStage->MarkPlayerMiss();
-				}
+				return;
 			}
-		}
-	}
+			const float x=(left+right)/2,y=row*16+128;
+			const float inset=original::ContactEnabled()?.5f:0;
+			if (m_pStage->TestPlayerCrash(x-inset,y-inset,(right-left)/2-inset,128-inset))
+				m_pStage->MarkPlayerMiss();
+		});
 }
 
 void CBossStageEx::DrawFireWave()
 {
-	for (int i=0;i<2;i++)
-	{
-		if (m_bFireWave[i]==false)
-			continue;
-		for (int cur=m_fireWaveY[i]/16*16+8;cur>=m_fireWaveY[i]-256;cur-=16)
-		{
-			if (cur>m_fireWaveY[i])
-				continue;
-			float len=(float)sin((m_fireWaveY[i]-cur)/512.0*2*PI)*128.0f*16.0f-16.0f*16.0f;
-			if (len<0) continue;
-			float yL=(float)(cur-8.0f)*16.0f;
-			float yH=(float)(cur+8.0f)*16.0f;
-			if (len>=8.0f*16.0f)
-				if (i==0)
-					m_pStage->m_pStageRes->DrawRectangle(0,yL,len-8.0f*16.0f,16.0f*16.0f,1,1,1,true);
-				else
-					m_pStage->m_pStageRes->DrawRectangle(384.0f*16.0f-(len-8.0f*16.0f),yL,len-8.0f*16.0f,16.0f*16.0f,1,1,1,true);
-			if (i==0)
-			{
-				C2DImage *pImg=m_pStage->m_pStageRes->m_patternArray.GetImagePtr(168);
-				m_pStage->m_pStageRes->DrawStageObjectImage(pImg,len,yL+8.0f*16.0f);
-			}
-			else
-			{
-				C2DImage *pImg=m_pStage->m_pStageRes->m_patternArray.GetImagePtr(169);
-				m_pStage->m_pStageRes->DrawStageObjectImage(pImg,384.0f*16.0f-len,yL+8.0f*16.0f);
-			}
-		}
-	}
+	for (int side=0;side<2;++side) if (m_bFireWave[side])
+		ForFireRows(m_fireWaveY[side],[&](float reach,int row) {
+			// Native fire rows are screen-relative; stage drawing adds the top margin.
+			if (original::ContactEnabled()) row-=16;
+			const float edge=side?384*16-reach-128:reach+128;
+			m_pStage->m_pStageRes->DrawRectangle(side?384*16-reach:0,row*16,reach,256,1,1,1,true);
+			auto* image=m_pStage->m_pStageRes->m_patternArray.GetImagePtr(168+side);
+			m_pStage->m_pStageRes->DrawStageObjectImage(image,edge,row*16+128);
+		});
 }
 
 void CBossStageEx::DrawSet(float radius,float angle,unsigned char colorIdx)

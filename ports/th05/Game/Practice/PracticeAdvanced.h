@@ -7,6 +7,7 @@ struct AdvancedOptions {
  AdvancedOptions():fps(56),freeFPS(false),noContinue(false),disableX(false),disableShift(false),disableZ(false),forceShift(false),showKeys(false),lockTimer(false),fastRetry(false),showHitbox(false),alwaysHitbox(false),numericDream(false),numericPower(false),phaseTimeout(false),phaseTimeoutAsTime(false),phaseTimeoutAsFrames(false),hpPhaseMarkers(false),eosdBar(false),phaseStars(false),ringBar(false){}
 };
 AdvancedOptions& Options();
+void LoadDisplayOptions();void SaveDisplayOptions();
 void LoadAdvancedOptions();void SaveAdvancedOptions();
 bool AdvancedOpen();void SetAdvancedOpen(bool open);
 void AdvancedKeyEvent(UINT message,WPARAM key,LPARAM data);
@@ -15,6 +16,7 @@ const char* AdvancedGlyphs();
 unsigned short FilterGameplayInput(unsigned short raw,bool replay);
 bool ConsumeLife(int currentLife);
 float GameFPS();
+void OnMiss();
 bool TakeFastRetryRequest();bool TakeQuickIntro();void SetQuickIntro();
 struct ReactionTest {
  enum State { Idle,WaitHold,Waiting,Ready,TooEarly,Result };

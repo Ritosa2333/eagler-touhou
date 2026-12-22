@@ -2,6 +2,8 @@
 #include "..\scheme.h"
 #include "../../gameLib/Graphic/2DImageArray.h"
 #include "TitleRollingTama.h"
+#include <map>
+#include <string>
 
 #define TITLESCREEN_END_QUIT_GAME 1
 #define TITLESCREEN_END_START_GAME 2
@@ -24,7 +26,8 @@ protected:
 
 	C2DImage *m_pPracticeDescription;
  C2DImage* m_pSpeedDescription[2];
-	void CreatePracticeDescription();
+	std::string m_descriptionLanguage;
+    void CreatePracticeDescription();
 	C2DImage *m_pMenuImgPractice;
 	C2DImage *m_pMenuImgReplay;
 	th5w::C2DImageArray m_spriteArray;
@@ -45,13 +48,19 @@ protected:
 	//menu vars
 	int m_mainMenuNItem;
 	int m_mainMenuCursorPosition;
-	bool m_bMainMenuItemEnabled[8];
+	bool m_bMainMenuItemEnabled[9];
 
-	int m_optionMenuNItem;
+	int m_optionPage = 0;
 	int m_optionMenuCursorPosition;
-	bool m_bOptionMenuItemEnabled[8];
+	void ChangeOption(int delta, bool confirm);
+ void ConfirmMain();
+ void DrawMenuText(const wchar_t* text, int x, int y, int align, bool active);
+ std::map<std::wstring,C2DImage*> m_menuText;
 
-	int m_curMenu;			//1 for main menu, 1 for option menu
+	int m_curMenu; // 0: title, 1: options, 2: About
+    C2DImage* m_aboutArt=nullptr;
+    int m_codeLetters=0;
+    void DrawAbout();
     bool m_bMenuOn;
 
 	unsigned short m_lastKeyState;
@@ -64,13 +73,14 @@ public:
 	void Initialize(bool bRollTama,int cursorInitialPos=0, bool bSwitchMusic=true);
 	virtual int Step();
 	virtual void Draw();
+ bool MenuClick(int x,int y);
+ void AboutLetter(char letter);
 
 protected:
 	void DrawBackground();
 	void DrawMainMenuItems();
 	void DrawOptionMenuItems();
 	void DrawMainMenuCursor();
-	void DrawOptionMenuCursor();
 	void OnRollTamaEnd();
 	void ParseKeyEvent();
  void ParseMenuKey(unsigned short curKeyState);
