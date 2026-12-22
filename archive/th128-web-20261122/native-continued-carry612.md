@@ -16,7 +16,7 @@
 
 ## 交付状态
 
-修复已合入本仓库的`src/runtime/WorldExports.cpp`，原生清单与614实际构建的全部226个源文件一致。独立源码审阅已完成；[原补丁](pending-native/continued-carry612.patch)作为100到101的历史差异保留，不应再次应用到当前源码。
+修复已合入本仓库的`src/runtime/WorldExports.cpp`，原生清单与614实际构建的全部226个源文件一致。独立源码审阅已完成；[原补丁](../../ports/th128/docs/pending-native/continued-carry612.patch)作为100到101的历史差异保留，不应再次应用到当前源码。
 
 [构建及实际接口验证记录](native-core101-614-615.json)包含101的产物摘要；`build/private101.rsp`记录对应编译参数。运行产物仅存于私有验收目录，未发布到现有公开网站。
 

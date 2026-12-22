@@ -36,3 +36,4 @@
 - [DSH 首轮交付复核（2026-11-16）](th128-port-20261116/dsh-validation-20261116.md)
 - [EX 终局存储等待后的身份复核（2026-11-16）](th128-port-20261116/port-terminal-owner-20261116.md)
 - [TH15 无欠检查点与完整存档导出](th15-pointdevice-issue113-20261020/th15-pointdevice-issue113-20261020.md)
+- [th128 早期 Web 交付、练习与回归记录 | 2026-11-22](th128-web-20261122/README.md)

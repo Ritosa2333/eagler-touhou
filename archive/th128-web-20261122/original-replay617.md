@@ -16,4 +16,4 @@ MAIN在运行前另纠正了状态断言：normalRecord始终是一个诊断对�
 
 两次运行分别固定61项输入、完整清单和Windows命令，通过sourcecheck后使用独立MAIN准入、一次性标记及共享ROOT。首次原始失败、stdout/stderr和退出码保持；ROOT均已释放。输入录像只读，没有修改血量、干劲、RNG、输入历史或使用辅助继续播放来取得通过结果。
 
-[摘要和摘要值](original-replay617-evidence.json)记录实际范围；[已执行的测试源](../tests/original-replay-compatibility/run.mjs)与617输入逐字节一致。原作资源、用户录像和完整运行输出不随源码仓库分发。下一项应是初始化/资源转换与生产调用的精确比较，以及原版回放时序和RNG来源核对；先定位差异，再安排有明确目的的新编号诊断，保留616/617。
+[摘要和摘要值](original-replay617-evidence.json)记录实际范围；[已执行的测试源](../../ports/th128/tests/original-replay-compatibility/run.mjs)与617输入逐字节一致。原作资源、用户录像和完整运行输出不随源码仓库分发。下一项应是初始化/资源转换与生产调用的精确比较，以及原版回放时序和RNG来源核对；先定位差异，再安排有明确目的的新编号诊断，保留616/617。
