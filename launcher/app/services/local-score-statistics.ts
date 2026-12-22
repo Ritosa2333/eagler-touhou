@@ -2,17 +2,18 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import type {GameId} from '../../src/contracts/product-catalog.mts';
 import type {SaveProgress} from './cloud-saves';
 
-type LocalStatistics = {progress: SaveProgress[]; playtimeSeconds: number | null; playCount: number};
+type LocalStatistics = {progress: SaveProgress[]; playtimeSeconds: number | null; playCount: number | null};
 type LocalResult = {status: 'loading'} | {status: 'ready'; data: LocalStatistics | null} | {status: 'error'};
-type LocalGame = 'th128' | 'th14' | 'th143' | 'th16' | 'th17';
+type LocalGame = 'th04' | 'th128' | 'th14' | 'th143' | 'th16' | 'th17';
 function readLocalStatistics(game: LocalGame, language: string) {
+  if (game === 'th04') return import('./th04-clear-records').then(module => module.readTh04Records());
   if (game === 'th143') return import('../../../ports/th143/web/launcher-statistics.mjs').then(module => module.readNativeLauncherStatistics());
   if (game === 'th128') return import('../../../ports/th128/site/runtime/title-records.mjs').then(module => module.readNativeLauncherStatistics());
   return import('./windows-clear-records').then(module => module.readWindowsClearRecords(game, language));
 }
 
 export function useLocalScoreStatistics(game: GameId | undefined, runtimeLaunched: boolean, gameLanguage: string) {
-  const localGame = game === 'th128' || game === 'th14' || game === 'th143' || game === 'th16' || game === 'th17' ? game : undefined;
+  const localGame = game === 'th04' || game === 'th128' || game === 'th14' || game === 'th143' || game === 'th16' || game === 'th17' ? game : undefined;
   const language = localGame === 'th16' ? gameLanguage : 'ja';
   const [localResult, setLocal] = useState<{game: LocalGame; language: string; result: LocalResult}>();
   const refreshLocal = useRef<(() => void) | undefined>(undefined);

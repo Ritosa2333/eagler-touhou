@@ -51,7 +51,7 @@ export const PRODUCT_CONTENT = Object.freeze({
   th01: pc98PreparedContent("th01", 14, "scripts/prepare-th01-content.mjs", "sha256-3b51bdd9400868145f321cd9e62eedf2846d5a164e023f61c987a4cfa4ea169e"),
   th02: pc98PreparedContent("th02", 15, "scripts/prepare-th02-content.mjs", PRODUCT_GAMES.th02.dataLayout),
   th03: pc98PreparedContent("th03", 21, "scripts/prepare-th03-content.mjs", PRODUCT_GAMES.th03.dataLayout),
-  th04: pc98PreparedContent("th04", 22, "scripts/prepare-th04-content.mjs"),
+  th04: pc98PreparedContent("th04", 22, "scripts/prepare-th04-content.mjs", PRODUCT_GAMES.th04.dataLayout),
   th05: Object.freeze({
     original: Object.freeze({files: Object.freeze(["kaiki1.dat", "kaiki2.dat", "zun.com"]), preparedAlternative: TH05_PREPARED_CONTENT}),
     dataLayout: TH05_DATA_LAYOUT,

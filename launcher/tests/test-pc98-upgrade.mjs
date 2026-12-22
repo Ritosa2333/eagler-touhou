@@ -10,7 +10,7 @@ import {PRODUCT_CONTENT} from '../lib/content-definition.mjs';
 import {DATA_LAYOUT_SPEC as th01Layout} from '../../ports/th01/web/managed-data.mjs';
 import {DATA_LAYOUT_SPEC as th02Layout} from '../../ports/th02/web/managed-data.mjs';
 import {DATA_LAYOUT_SPEC as th03Layout} from '../../ports/th03/web/managed-data.mjs';
-import {DATA_LAYOUT_SPEC as th04Layout} from '../../ports/th04/web/managed-data.mjs';
+import {DATA_LAYOUT_SPEC as th04Layout} from '../../ports/th04/web/data.mjs';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const legacy = 'sha256-967f66a7de83b3e5580afa2bc0db41aac8b8c41ec90eb4b6767286570d76a579';

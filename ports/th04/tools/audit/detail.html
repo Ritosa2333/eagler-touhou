@@ -1,0 +1,84 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TH04 · 绘制对照</title>
+<style>
+*{box-sizing:border-box}body{margin:30px auto 60px;max-width:1240px;padding:0 18px;background:#10151b;color:#e8eef5;font:15px/1.6 system-ui;font-variant-numeric:tabular-nums}
+a,b{color:#75e1cf}a{text-decoration:none}h1{font-size:25px;margin:0}header,nav,.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+p,small,th{color:#b4c5d4}button,input,select{background:#223345;color:white;border:1px solid #40546c;padding:7px 10px;border-radius:4px;font:inherit}
+input{width:110px}button,select,a{cursor:pointer}button:hover,a:hover{color:#ffc490}nav{position:sticky;top:0;background:#10151bf5;z-index:2;padding:14px 0}
+section{margin:12px 0;border:1px solid #32404f;border-radius:6px;padding:14px;overflow:auto}
+table{width:100%;text-align:left;border-collapse:collapse;white-space:nowrap}td,th{padding:4px 9px;border-bottom:1px solid #2e3843}th{font-weight:500}
+tr.bad,.bad{color:#ffbe86}i{display:inline-block;width:14px;height:14px;vertical-align:middle;margin-right:7px;border:1px solid #687789}summary{cursor:pointer}
+#seek{width:100%;accent-color:#66cfc0}#pos{font-size:20px}pre{white-space:pre-wrap;overflow-wrap:anywhere}#top{display:grid;grid-template-columns:1fr 1fr;gap:12px}#top section{min-width:0}
+@media(max-width:840px){#top{grid-template-columns:1fr}nav{position:static}select{max-width:100%}}
+</style>
+<header><h1 id="title"></h1><a id="source" href="summary.json">校验记录与统计</a></header>
+<p>点击项目的首差帧，或选择项目后跳转。只统计有可比数据的帧。“不同”包含取整与暂未提交等观察结果，不能相加，也不直接代表错误。</p>
+<div id="stats" style="overflow:auto"></div>
+<p id="residual"></p><p id="verification" class="bad"></p>
+<nav><select id="filter"></select><button id="prev">上处差异</button><button id="next">下处差异</button>
+<input type="number" id="frame" min="0" aria-label="帧号"><button id="go">跳转</button><a id="video" target="_blank">打开同帧画面对照 ↗</a></nav>
+<input type="range" min="0" id="seek" aria-label="逐帧">
+<div class="row"><b id="pos"></b><span id="status"></span></div>
+<p class="bad" id="flags"></p>
+<div id="top"><section><b>输出颜色 · 每通道 4 位</b><div id="palette"></div>
+<small>原版取显卡寄存器，Windows 按绘制用调色板和亮度推算。已解码纹理、文字与最终像素可能另有差异。</small></section>
+<section><b>同帧检查点 · 亮度</b><div id="steps"></div><p id="calls"></p><div id="pairs"></div>
+<small>颜色对取自实际录像，列出本帧出现最多的四种替换。仅抽取色阶不同、含预警线或全屏差异达一万像素的帧。</small></section></div>
+<section><b>敌方粗激光 · 两个槽</b><div id="beams"></div><small>原点为 1/16 像素，半径为像素。空闲槽不比较残值。</small></section>
+<section><b>Boss 前景与预警线</b><div id="objects"></div><p id="note"></p><div id="raster"></div>
+<small>顺序按各端实际调用。位置已去掉 Windows 上下各 40 像素的边框。图案按左上角比较，波形列依次为幅度、相位、波长。实际像素列只接受相邻三列中恰有一列超过半段高度同色且与两侧不同的线。</small></section>
+<section id="bg"><b>六面背景 · 56 个图形</b><p id="control"></p><div id="shapes"></div></section>
+<details><summary>本帧全部对照数据</summary><pre id="raw"></pre></details>
+<p>← / → 逐帧。状态与绘制差异可以同时出现。空白或未覆盖项不能视作相同。原始调用及参数保存在采集目录，逐帧解析见 frames.jsonl。</p>
+<script src="data.js"></script><script>
+const $=id=>document.getElementById(id),N=info.frames,K=Object.keys(info.labels).filter(k=>info.compared[k]);
+const fmt=x=>x==null?'—':Array.isArray(x)?x.join(' '):String(x);
+const table=(head,rows)=>'<table><thead><tr>'+head.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(([bad,...r])=>'<tr class="'+(bad?'bad':'')+'">'+r.map(x=>'<td>'+fmt(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+$('title').textContent='TH04　'+(info.stage===7?'Extra':'六面')+'　绘制与状态对照 · '+N.toLocaleString()+' 帧';
+$('stats').innerHTML=table(['检查项目','可比帧','不同帧','首差帧'],K.map(k=>[!!info.different[k],info.labels[k],info.compared[k],info.different[k]||0,info.first[k]==null?'—':'<a href="#'+info.first[k]+'" data-kind="'+k+'">#'+info.first[k]+'</a>']));
+$('filter').add(new Option('全部观察项','')); K.forEach(k=>$('filter').add(new Option(info.labels[k],k)));
+const unmatched=([px,flags])=>px>0&&flags.length===0;
+const rest=info.timeline.flatMap((row,i)=>unmatched(row)?[i]:[]);
+if(rest.length){
+ const peak=rest.reduce((a,b)=>info.timeline[b][0]>info.timeline[a][0]?b:a);
+ $('filter').add(new Option('仅画面不同，未命中观察项','residual'));
+ $('residual').innerHTML='另有 '+rest.length.toLocaleString()+' 帧画面不同，未命中以上观察项。最大差异在 <a data-kind="residual" href="#'+peak+'">#'+peak+'</a>，共 '+info.timeline[peak][0].toLocaleString()+' 像素。';
+}
+if(!info.retail_byte_match['oracle.bin'])$('verification').textContent='原版内存快照与复跑基线有差异，已单独核对映射字段。';
+for(const id of ['stats','residual'])$(id).onclick=e=>{if(e.target.dataset.kind)$('filter').value=e.target.dataset.kind};
+const color=x=>'<i style="background:#'+x+'"></i>'+x;
+let current=-1,target=0,chunk=-1,cache;
+function render(d){
+ current=d.f;$('frame').value=$('seek').value=current;
+ $('pos').textContent='#'+current+'　全屏差异 '+d.rgb4.toLocaleString()+' px';
+ $('status').textContent='原版阶段 '+d.phase.join(' / ')+'　Bomb '+(d.bomb?d.bomb_frame:'关闭')+'　Boss 角度 '+d.angle+'　残留伤害 '+d.hit;
+ $('video').href=info.link+'#'+current+',7,0';
+ $('flags').textContent=info.timeline[current][1].map(k=>info.labels[k]).join('　·　')||(d.rgb4?'画面不同，未命中观察项。可打开同帧画面对照继续排查。':'本帧已检查项目无差异');
+ const [a,b,pred]=d.palette, col=s=>s.match(/.../g), soft=s=>col(s.replace(/(.)./g,'$1'));
+ const r=col(a.at(-1)[4]), w=col(pred), sr=soft(a.at(-1)[3]), sw=soft(b.at(-1)[2]);
+ $('palette').innerHTML=table(['编号','原版表','Windows 表','显卡','Windows 推算'],r.map((v,i)=>[v!==w[i]||sr[i]!==sw[i],i,...[sr[i],sw[i],v,w[i]].map(color)]));
+ $('steps').innerHTML=table(['采样点','原版','Windows','原版待提交'],['循环开始','Boss 更新前','Boss 更新后','Bomb 前','Bomb 后','前景后','提交前','翻页'].map((label,i)=>{let l=a.find(t=>t[0]===i+1),v=b.find(t=>t[0]===i+1);return [v&&v[1]!==l[1],label,l[1],v?.[1],l[2]]}));
+ $('calls').textContent='palette_show 调用 '+a.filter(t=>t[0]===9).length+' 次。原版普通 / Bomb 背景入口 '+d.bgrender.map(v=>v.toString(16)).join(' / ');
+ $('pairs').innerHTML=d.pairs?table(['原版像素','Windows 像素','数量'],d.pairs.map(([x,y,c])=>[false,color(x),color(y),c])):'';
+ const rows=[];for(let s=0;s<2;s++)for(let j=0;j<2;j++){let v=d.laser[j][s];if(v)rows.push([d.checks.beam,s,j?'Windows':'原版',...v])}
+ $('beams').innerHTML=rows.length?table(['槽','来源','状态','X','Y','计时','线时长','保持','色号','最大半径','半径','增速'],rows):'两端均无活动粗激光';
+ const fmtSprite=([pat,x,y,m,z])=>pat+' @ '+x+','+y+' / '+['普通','乘色','蒙版','平面','波形','缩放'][m]+' ×'+z;
+ const paired=(key,title,conv=fmt)=>Array.from({length:Math.max(...d[key].map(v=>v.length))},(_,i)=>{const [l,r]=d[key].map(v=>v[i]===undefined?'—':conv(v[i]));return [l!==r,title+' '+i,l,r]});
+ $('objects').innerHTML=table(['序号','原版','Windows'],[...paired('sprite','图案',fmtSprite),...paired('wave','波形'),...paired('line','线'),...paired('bb','蒙版')]);
+ $('note').textContent=d.unpaired?'梦月击破使用 super_large_put，未配对，未计为缺失。':d.checks.fraction?'Windows 提交了小数坐标。整数部分相同不能保证光栅化像素一致。':'';
+ $('raster').innerHTML=d.observed?table(['提交 X','原版实际 X','Windows 实际 X'],d.observed.map(([x,u,v])=>[u!=null&&v!=null&&u!==v,x,u,v])):'';
+ $('bg').hidden=!d.bg;
+ if(d.bg){const [l,r,s,t,g,h]=d.bg;$('control').textContent='状态 / 时钟 / 图案 / 速度　原版 '+fmt(l)+'　Windows '+fmt(r.slice(0,4))+'　绘制提交 '+g.length+' / '+h.length;
+ $('shapes').innerHTML=table(['槽','原版 X Y 角度 速度','Windows','原版图案 X Y','Windows'],s.map((v,i)=>[fmt(v)!==fmt(t[i])||fmt(g[i])!==fmt(h[i]),i,v,t[i],g[i],h[i]]))}
+ if(d.extend){const [prev,now,pellets]=d.extend;$('note').textContent='加命同帧。帧末消弹计时 '+prev[2]+' → '+now[2]+'。活跃小弹 '+pellets.length+'，其中按图案和中心匹配到 Windows 提交 '+pellets.filter(r=>r[4]).length+'。原版消弹前的绘制分支需结合反汇编和实际画面验证。'}
+ $('raw').textContent=JSON.stringify(d,null,2);
+}
+function accept(n,data){if(n===Math.floor(target/64)){cache=data;chunk=n;render(cache[target%64])}}
+function load(){target=Math.min(N-1,Math.max(0,parseInt(location.hash.slice(1))||0));const n=Math.floor(target/64);
+ if(n===chunk)return render(cache[target%64]);const s=document.createElement('script');s.src=n+'.js';s.onload=()=>s.remove();s.onerror=()=>$('pos').textContent='加载失败 '+n;document.head.appendChild(s)}
+function go(f){location.hash=String(Math.max(0,Math.min(N-1,Number(f)||0)))}
+function search(dir){for(let j=1;j<=N;j++){const i=(current+dir*j+N)%N,flags=info.timeline[i][1];const key=$('filter').value;if(key==='residual'?unmatched(info.timeline[i]):key?flags.includes(key):flags.length)return go(i)}$('flags').textContent='此项未检出差异'}
+$('frame').max=$('seek').max=N-1;$('go').onclick=()=>go($('frame').value);$('seek').onchange=e=>go(e.target.value);
+$('prev').onclick=()=>search(-1);$('next').onclick=()=>search(1);onhashchange=load;
+onkeydown=e=>{if(e.target.matches('input,select'))return;if(e.key==='ArrowLeft')go(current-1);if(e.key==='ArrowRight')go(current+1)};load();
+</script></html>

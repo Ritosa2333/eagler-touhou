@@ -1,7 +1,7 @@
 import {PRODUCT_GAMES} from '../../src/contracts/product-catalog.mts';
 import {DEFAULT_GAME_OPTIONS} from '../../src/launcher/game-preferences.mts';
 import {postHostedKey, postTouchControls, postTouchCancel, type HostedKeySpec, type TouchControlsSnapshot} from '../../src/launcher/touch-runtime-protocol.mts';
-import {createFunctionKeyOwner, functionKeySpec, th03ChargeKeySpec, th19ChargeKeySpec, th128FreezeKeySpec} from '../../src/launcher/touch-function-key.mts';
+import {createFunctionKeyOwner, functionKeySpec, nativePracticeKeyGames, th03ChargeKeySpec, th19ChargeKeySpec, th128FreezeKeySpec} from '../../src/launcher/touch-function-key.mts';
 import type {SettingsSnapshot} from '../models/game-settings';
 import type {RuntimeService, RuntimeMidiEventContext} from './runtime';
 import {bindPlayerDirectTouch, type TouchZoomPort} from './player-direct-touch';
@@ -196,13 +196,15 @@ export function createPlayerTouch(options: PlayerTouchOptions) {
   }
   function pulseThprac(name: string | undefined) {
     const current = settings();
-    const nativePracticeKey = current?.gameId === 'th02' && !current.multiplayer && (name === 'Backspace' || name === 'F12');
-    if (!name || !Object.hasOwn(thpracKeys, name) || !allowed() || !(nativePracticeKey || current?.options.thpracTouchControlsEnabled)) return;
+    if (!current || !name || !Object.hasOwn(thpracKeys, name) || !allowed()) return;
+    if (nativePracticeKeyGames.has(current.gameId)) {
+      if (current.multiplayer || (name !== 'Backspace' && name !== 'F12')) return;
+    } else if (!current.options.thpracTouchControlsEnabled) return;
     pulse(thpracKeys[name]);
   }
   function toggleMobileThpracPanels() {
     const current = settings();
-    if (current?.gameId === 'th02') {pulseThprac('Backspace'); return;}
+    if (current && nativePracticeKeyGames.has(current.gameId)) {pulseThprac('Backspace'); return;}
     if (!allowed() || thpracPracticeOpen || !current?.options.thpracTouchControlsEnabled) return;
     if (current.gameId === 'th128' && !current.multiplayer) {
       if (!current.options.thpracEnabled) return;

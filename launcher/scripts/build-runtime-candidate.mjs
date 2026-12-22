@@ -52,6 +52,12 @@ function run(command, args, extraEnvironment = {}) {
 const product = PRODUCT_GAMES[game];
 const variants = product.multiplayerRuntime && product.multiplayerRuntime !== product.runtime ? ['normal', 'multiplayer'] : ['normal'];
 const builds = Object.fromEntries(variants.map(variant => [variant, resolve(output, variant)]));
+function gameResourceOrigin() {
+  const origin = process.env.LAUNCHER_GAME_RESOURCE_ORIGIN;
+  if (!origin) throw new Error('LAUNCHER_GAME_RESOURCE_ORIGIN is required for game resource downloads');
+  return origin;
+}
+
 function download(path, {origin = process.env.LAUNCHER_PRODUCTION_ORIGIN, maxBytes = 64 * 1024 * 1024} = {}) {
   const production = new URL(origin);
   if (production.protocol !== 'https:' || production.href !== `${production.origin}/`) {
@@ -87,7 +93,7 @@ const templateFonts = game === 'th08' || game === 'th09' ? ['fonts/cp932.bin', '
   : game === 'th10' ? ['fonts/blend.bin', 'fonts/codepages.bin']
   : game === 'th11' || game === 'th15' ? ['fonts/cp932.bin'] : [];
 let baselineRelease;
-if (recipe || game === 'th14' || /^th0[1-4]$/.test(game) || templateFonts.length > 0) {
+if (recipe || game === 'th14' || /^th0[1-3]$/.test(game) || templateFonts.length > 0) {
   const release = verifyBase();
   baselineRelease = release;
   templates = publishedManifest(release, 'runtime-manifest.json');
@@ -166,7 +172,11 @@ if (recipe === 'crash-reporter') {
   run('cmake', ['--build', native, '--target', 'soew-full', '--parallel', String(jobs)]);
   run(node, [resolve(port, 'scripts/build-eagler.mjs'), '--native-build=' + native, '--runtime-output=' + builds.normal]);
   await cp(builds.normal, builds.multiplayer, {recursive: true});
-} else if (/^th0[134]$/.test(game)) {
+} else if (game === 'th04') {
+  run(node, [source('normal', 'scripts/build-eagler.mjs'), '--runtime-output=' + builds.normal],
+    {EMSDK: sdk, TH04_OUTPUT: resolve(output, 'native-core')});
+  await cp(builds.normal, builds.multiplayer, {recursive: true});
+} else if (/^th0[13]$/.test(game)) {
   const site = publishedManifest(baselineRelease, 'site-manifest.json');
   const descriptor = publishedManifest(baselineRelease, site.games[game].package.descriptor);
   const {assets, content} = await preparePc98CandidateInputs({root, game, directory: output, descriptor,
@@ -185,7 +195,7 @@ if (recipe === 'crash-reporter') {
         assertIdentity(bytes, item, item.source);
         return bytes;
       }
-      const bytes = download(item.source, {origin: process.env.LAUNCHER_GAME_RESOURCE_ORIGIN || 'https://touhouonline.com/',
+      const bytes = download(item.source, {origin: gameResourceOrigin(),
         maxBytes: 512 * 1024 * 1024});
       assertIdentity(bytes, item, item.source);
       await mkdir(dirname(cached), {recursive: true});
@@ -199,7 +209,7 @@ if (recipe === 'crash-reporter') {
     const font = resolve(output, 'unifont.otf');
     const {sharedRuntimeFontPath} = await import('../../common/contracts/runtime-fonts.mjs');
     const fontBytes = process.env.TH03_NATIVE_FONT ? await readFile(process.env.TH03_NATIVE_FONT)
-      : download('shared/unifont.otf', {origin: process.env.LAUNCHER_GAME_RESOURCE_ORIGIN || 'https://touhouonline.com/'});
+      : download('shared/unifont.otf', {origin: gameResourceOrigin()});
     if (sharedRuntimeFontPath(identity(fontBytes).sha256) !== '/unifont.otf') throw Error('TH03 shared Unifont identity mismatch');
     await writeFile(font, fontBytes);
     await cp(uiSource, ui, {recursive:true});

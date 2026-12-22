@@ -7,7 +7,6 @@ import {restoreDiskBlocks} from './pc98-disk-blocks.mjs';
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const diskNames = Object.freeze({
   th03: ['disks/3-cn.hdi.gz', 'disks/3-jp.hdi.gz'],
-  th04: ['th04-coop-jp.hdi.gz', 'th04-coop.hdi.gz', 'th04-solo-jp.hdi.gz', 'th04-solo.hdi.gz'],
 });
 
 // Build Package components only from a verified, matching DATA generation.
