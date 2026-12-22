@@ -82,7 +82,14 @@ void CStage::InitCoop(){
  CGame::GVar().m_playChara=run.characters[0];
  for(int i=0;i<m_seatCount;i++){
   BindSeat(i);auto& s=m_seats[i];coop::ApplyArt(*s.resources,run.characters[i],coop::Variant(i));
-  if(run.continuing){s.stock=run.carry[i];m_nCurLife=s.stock.lives;m_nCurBomb=s.stock.bombs;m_powerOverflowLevel=s.stock.overflow;m_pChara->m_power=s.stock.power;m_pChara->SetPower(s.stock.power);}
+  if(run.continuing){
+   s.stock=run.carry[i];
+   if(run.combatRevision>=coop::StageRevivalRules&&s.stock.ghost&&!s.stock.offline){
+    s.stock.ghost=false;s.stock.lives=1;s.stock.bombs=run.initialBombs;
+   }
+   m_nCurLife=s.stock.lives;m_nCurBomb=s.stock.bombs;m_powerOverflowLevel=s.stock.overflow;
+   m_pChara->m_power=s.stock.power;m_pChara->SetPower(s.stock.power);
+  }
   m_pChara->m_curX=(192+(i*2-(m_seatCount-1))*32)*16.f;
   m_pChara->m_lastX=m_pChara->m_curX;m_pChara->m_lastY=m_pChara->m_curY;
   m_pChara->m_bDraw=!s.stock.ghost;

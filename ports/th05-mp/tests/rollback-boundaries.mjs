@@ -62,7 +62,7 @@ try {
    check(head===frames&&corrected._th05_net_confirmed()===frames-1,'drain');
    check((corrected._th05_coop_checksum()>>>0)===expected.at(-1),'final checksum');
    const stock=Array.from({length:3},(_,seat)=>[0,1,2,3,10].map(field=>corrected._th05_coop_value(seat,field)));
-   if(kind.startsWith('ghost-stage5')||kind.startsWith('ghost-heap-stage5')){const ghost=Number(kind.at(-1));check(stock[ghost][0]===0&&stock[ghost][3]===1,'ghost stock must survive stage transition');}
+   if(kind.startsWith('ghost-stage5')||kind.startsWith('ghost-heap-stage5')){const ghost=Number(kind.at(-1));check(stock[ghost][0]===1&&stock[ghost][3]===0,'ghost must revive on stage transition');}
    if(kind==='death-last')check(stock[2][0]===0&&stock[2][3]===1,'final life becomes a ghost');
    if(kind==='death-all')check(stock.every(s=>s[0]===0&&s[3]===1),'all final lives become ghosts');
    const stage=corrected._th05_native_coop_probe(26,0,0);

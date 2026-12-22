@@ -57,6 +57,7 @@ test('team initial stocks follow PR spare-life and Bomb bounds',()=>{
 
 for(const count of [2,3])test(`${count} native seats confirm identical inputs with delayed and reordered packets`,async()=>{
  const endpoints=new Map(),pending=[],errors=[],logs=Array.from({length:count},()=>[]),sessions=[];
+ const delayedChecks=[];
  let serial=0;
  function factory(opts,roles){
   const local=opts.netplayPlayer,channels=new Map();
@@ -67,7 +68,17 @@ for(const count of [2,3])test(`${count} native seats confirm identical inputs wi
  function flush(){
   // Control remains reliable and ordered; input packets take different paths.
   const batch=pending.splice(0);batch.sort((a,b)=>a.fast&&b.fast?b.order-a.order:a.order-b.order);
-  for(const packet of batch)endpoints.get(packet.to).get(packet.from).onmessage({data:packet.text});
+  for(const packet of batch){
+   const channel=endpoints.get(packet.to).get(packet.from),message=JSON.parse(packet.text);
+   if(packet.to===0&&message.type==='check'){
+    // An isolated mismatch per peer must not combine into a room failure.
+    if(message.frame===120*packet.from)message.hash++;
+    if(count===3&&packet.from===1&&message.frame>=360){
+     message.hash++;delayedChecks.push(()=>channel.onmessage({data:JSON.stringify(message)}));continue;
+    }
+   }
+   channel.onmessage({data:JSON.stringify(message)});
+  }
  }
  for(let local=0;local<count;local++){
   let sample=0,inputs=[],frame=0;const ledger=Array.from({length:count},()=>new Map());
@@ -89,6 +100,12 @@ for(const count of [2,3])test(`${count} native seats confirm identical inputs wi
   }
   assert.deepEqual(errors,[]);assert.ok(sessions.every(s=>s.frame===500));for(const log of logs)assert.deepEqual(log,logs[0]);
   assert.ok(logs[0].some(row=>row[0][1]!==row[1][1]),'seats retain independent touch motion');assert.ok(logs[0].some(row=>row[0][3]>=2),'absolute touch modes survive transport');
-  const end=sessions[0].end();assert.ok(end instanceof Promise);assert.equal(sessions[0].end(),end);await end;
+  if(count===3){
+   const [at360,at480]=delayedChecks;
+   at480();at480();assert.deepEqual(errors,[],'duplicate checks count once');
+   at360();assert.equal(errors.length,1);assert.match(errors[0].message,/state diverged.*P2/);
+  }else{
+   const end=sessions[0].end();assert.ok(end instanceof Promise);assert.equal(sessions[0].end(),end);await end;
+  }
  }finally{clearInterval(timer);sessions.forEach(s=>s.close());}
 });

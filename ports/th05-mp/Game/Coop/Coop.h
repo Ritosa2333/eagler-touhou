@@ -16,13 +16,14 @@ inline constexpr unsigned ContactRules=LiveParty+1;
 inline constexpr unsigned SequenceRules=ContactRules+1;
 inline constexpr unsigned SplitAndDropRules=SequenceRules+1;
 inline constexpr unsigned TargetingRules=SplitAndDropRules+1;
+inline constexpr unsigned StageRevivalRules=TargetingRules+1;
 struct Session {
  int count=1,local=0,characters[3]{0,1,2},seed=0,difficulty=1;
  int initialSpares=2,initialBombs=3;
  uint64_t random=0;
  Input input[3]{};
  Stock carry[3]{};
- unsigned int combatRevision=TargetingRules;
+ unsigned int combatRevision=StageRevivalRules;
  bool continuing=false,finished=false,challenge=false,keepBulletsOnMiss=false,localVisibility=false;
 };
 inline constexpr int MenuLeft=123,MenuTop=178,MenuWidth=215,MenuRowHeight=35,MenuRowStep=39,MenuRows=3;

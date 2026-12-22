@@ -70,6 +70,7 @@ try{
    }
    if(host._th05_native_coop_probe(38,0,0)!==progress)throw Error('Dream items did not share Rank progress');
    check();
+   if(stage===2)host._th05_native_coop_probe(1,1,0);
    const before=host._th05_spectator_serial();host._th05_native_coop_probe(12,0,0);
    let ticks=0;while(host._th05_spectator_serial()===before&&ticks++<240)host._th05_tick(0);
    if(host._th05_spectator_serial()===before)throw Error('Stage did not transition');load();check();
@@ -79,14 +80,16 @@ try{
   const size=host._th05_spectator_size();
   const legacy=host.HEAPU8.slice(host._th05_spectator_state(),host._th05_spectator_state()+size);
   const header=new DataView(legacy.buffer);
-  if(header.getUint32(0,true)!==0x3553563a)throw Error('Current combat rules were not recorded');
+  if(header.getUint32(0,true)!==0x3553563b)throw Error('Current combat rules were not recorded');
   const ptr=viewer._malloc(size);
   try{
-   for(const revision of [0x35535639,0x35535638,0x35535637,0x35535636,0x35535635,0x35535634,0x35535633,0x35535632,0x35535631]){
+   if(viewer._th05_coop_value(1,3)!==0||viewer._th05_coop_value(1,0)!==1)throw Error('Viewer missed stage revival');
+   for(const revision of [0x3553563a,0x35535639,0x35535638,0x35535637,0x35535636,0x35535635,0x35535634,0x35535633,0x35535632,0x35535631]){
     const legacySize=revision>=0x35535634?size:size-4;
     header.setUint32(0,revision,true);
     viewer.HEAPU8.set(legacy.subarray(0,legacySize),ptr);
     if(!viewer._th05_spectator_load(ptr,legacySize))throw Error('Legacy stage checkpoint rejected');
+    if(viewer._th05_coop_value(1,3)!==1)throw Error('Legacy ghost was revived');
     const magic=new DataView(viewer.HEAPU8.buffer).getUint32(viewer._th05_spectator_state(),true);
     if(magic!==revision)throw Error('Legacy combat rules were not retained');
    }
