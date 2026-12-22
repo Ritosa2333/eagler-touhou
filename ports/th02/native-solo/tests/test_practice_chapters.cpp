@@ -73,7 +73,7 @@ int main(int argc,char **argv){
             const auto prepared_spawns=s->runtime.spawns;
             bool crossed_boundary=false,saw_dialogue=false,saw_live_enemy=false;
             const auto boss_bound=[&]{return s->rika_enabled||s->meira_enabled||s->stones_enabled||s->marisa_enabled||s->mima_enabled||s->sigma_enabled;};
-            soew::PracticeSession session(spec,point);
+            soew::PracticeSession session(spec);
             for(unsigned i=0;i<50000&&!boss_bound();++i){
                 s->life.invincibility=200;
                 std::uint16_t input=0;bool group_key=false;
