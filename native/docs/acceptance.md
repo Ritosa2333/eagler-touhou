@@ -86,7 +86,7 @@ Windows 的悬停、详情、切栏、排序、滚动和弹层使用同一 SDK �
 macOS、Linux 和 iOS 已补齐官方启动工程与应用配置，当前处于源文件检查阶段，未编译验收。各平台的系统能力、最低系统版本、构建命令及设备缺口见[平台清单](platforms.md)。
 
 - Windows x64 Release 预览包已通过进程启动和实际页面走查。系统文件选择器已完成 th06 DATA 导入、取消及返回验证，安装文件与发布清单哈希一致。更新包已从真实系统选择器验证取消后按空格重新打开。th09 存档、单个录像和录像 ZIP 经实际系统对话框导出，大小与 SHA-256 均一致。[文件往返](game.md#windows-存档与录像往返) Windows 目前使用 Skia 兼容路径，首帧白屏的触发条件仍待稳定复现。[兼容说明](../README.md)记录了重新启用默认渲染器前的复验项。
-- Android 当前交付目标为 arm64 与 x64。th10 普通版已通过 arm64 Release 安装、资源导入、游戏启动与横竖屏切换，触控和编辑器按 Web 实际布局验收。分项状态见[原生架构](../../docs/architecture/native-platforms-details.md#触控布局与运行时输入)。早期 0.1.0 多 ABI 预览包作为历史记录。
+- Android 当前交付目标为 arm64 与 x64。th10 普通版已通过 arm64 Release 安装、资源导入、游戏启动与横竖屏切换，触控和编辑器按 Web 实际布局验收。分项状态见[2026 年 12 月触控验证](../../archive/native-platform-audit-20261130/native-platforms-details.md#触控布局与运行时输入)。早期 0.1.0 多 ABI 预览包作为历史记录。
 
 Windows 自动化批量填字在搜索框未生效，普通按键可输入并检索。现象与已知的[工具合成快捷键兼容问题](https://github.com/openai/codex/issues/43575)相符，目前未验证本次运行中的底层键码。中文输入法及实体键盘快捷键仍须人工复验。
 

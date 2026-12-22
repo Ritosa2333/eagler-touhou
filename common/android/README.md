@@ -50,4 +50,4 @@ th10、th11、th12 和 th15 右下角可查看显示间隔、最近 3 秒峰值�
 
 th10 启用 `frameTimes` 或 `--frame-times FILE` 时，额外写入 `FILE.present.csv`，记录同一单调时钟下的回调起点、交换调用、GPU 完成、合成锁存和显示扫描开始时间。后者依赖 `EGL_ANDROID_get_frame_timestamps`，不支持、未返回及查询失败分别记录。采集到 120 秒、30,000 次交换或进入后台时停止，由后台线程写出，正常关闭时补写；普通启动不采集。交换阻塞计入回调墙钟耗时，可用交换起止时间单独识别。其他 GL 调用也可能等待缓冲或 GPU，扣除交换调用不等于实际 CPU／GPU 执行耗时。历史 CSV 的 `pacing_wait_ns` 列沿用，当前直接 SDL 交换时为 `0`。回调到显示的差值是软件代理量，不能作为触摸到发光的延迟。[历史采样格式](../../archive/android-cadence-20261207/README.md)
 
-实际验收与限制见[原生架构](../../docs/architecture/native-platforms-details.md#触控布局与运行时输入)。
+实际验收与限制见[2026 年 12 月触控验证](../../archive/native-platform-audit-20261130/native-platforms-details.md#触控布局与运行时输入)。

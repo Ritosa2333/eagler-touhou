@@ -342,8 +342,7 @@
 | 开发工具 | [tools/ci/README.md](../tools/ci/README.md) | CI 来源资产清单 |
 | 开发工具 | [tools/ports/README.md](../tools/ports/README.md) | 各作源码检查 |
 | 架构说明 | [docs/architecture/competition.md](architecture/competition.md) | 对战资料与评分 |
-| 架构说明 | [docs/architecture/native-platforms-details.md](architecture/native-platforms-details.md) | 原生多平台架构详解 |
-| 架构说明 | [docs/architecture/native-platforms.md](architecture/native-platforms.md) | 原生多平台架构 |
+| 架构说明 | [docs/architecture/native-platforms.md](architecture/native-platforms.md) | 多平台宿主与交付 |
 | 架构说明 | [docs/architecture/netplay-routing.md](architecture/netplay-routing.md) | 联机自适应选路 |
 | 架构说明 | [docs/architecture/netplay.md](architecture/netplay.md) | 联机输入时序与 Adonis |
 | 架构说明 | [docs/architecture/rollback.md](architecture/rollback.md) | 回滚运行参考 |
@@ -395,6 +394,7 @@
 | 历史记录 | [archive/native-group-th13-th14-th16-th17-20261204/README.md](../archive/native-group-th13-th14-th16-th17-20261204/README.md) | th13 / th14 / th16 / th17 原生多平台验收记录 |
 | 历史记录 | [archive/native-launcher-architecture-20261202/architecture-proposal.md](../archive/native-launcher-architecture-20261202/architecture-proposal.md) | 原生启动器架构提案 |
 | 历史记录 | [archive/native-platform-audit-20261130/README.md](../archive/native-platform-audit-20261130/README.md) | 原生多平台架构审查 |
+| 历史记录 | [archive/native-platform-audit-20261130/native-platforms-details.md](../archive/native-platform-audit-20261130/native-platforms-details.md) | 原生平台架构与验证记录 ｜ 2026 年 12 月 14 日 |
 | 历史记录 | [archive/native-remote-review-20261213/README.md](../archive/native-remote-review-20261213/README.md) | 原生分支 237 文件复核与 Windows 启动验收 |
 | 历史记录 | [archive/netplay-seats-20261202/README.md](../archive/netplay-seats-20261202/README.md) | 1P、2P 与跨网建连 ｜ 2026-12-02 |
 | 历史记录 | [archive/relay-entry-20261027/deployment.md](../archive/relay-entry-20261027/deployment.md) | Relay 入口自动切换发布 |

@@ -57,7 +57,7 @@
 
 ## Windows 原生验收
 
-平台接入的当前问题、处理顺序和验证范围见[原生多平台架构](../architecture/native-platforms.md)。每轮验收更新对应问题与带构建身份的证据。
+按[多平台验收范围](../architecture/native-platforms.md#推进与验收)选择样本。在[对应作品的适配记录](../../ports/README.md)登记问题和带构建身份的证据。
 
 启动实际 CMake 产物，确认[交换间隔](presentation.md#原生画面提交)、游戏画面和音频。用含非 ASCII 字符的资源、录像与存档路径启动并重开，检查按键与手柄，失焦后核对按下的输入已释放。需要分发时按 [BUILD-03／04](build.md#build-03) 核对实际装载的依赖。
 

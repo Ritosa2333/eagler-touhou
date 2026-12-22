@@ -2,7 +2,7 @@
 
 启动器共用 `lib/main.dart`、账号、导航与作品目录。当前游戏宿主覆盖 Windows、Linux 和 Android。其他平台仅列工程准备情况。
 
-桌面程序从启动器旁的 `native-runtime/<产品>/bin` 载入，联机包另核对房间版本。Android 从同一 App 的独立进程加载，默认包只含 th10。五库测试包包含 th08、th09、th10、th10mp、th11，构建结果与公开发布分开记录。[验收明细](../../docs/architecture/native-platforms-details.md)
+桌面程序从启动器旁的 `native-runtime/<产品>/bin` 载入，联机包另核对房间版本。Android 从同一 App 的独立进程加载，默认包只含 th10。五库测试包包含 th08、th09、th10、th10mp、th11，构建结果与公开发布分开记录。[2026 年 12 月验收明细](../../archive/native-platform-audit-20261130/native-platforms-details.md)
 
 桌面房间传输目标在安装时提供 `bin/native-room.json`，由运行包文件清单校验。`webRtc: false` 表示玩家只能加入两席原生 UDP 对局。启动器在准备、席位变动和开局时核对玩家，冲突时撤销准备并保留座位。观战独立走观战流。旧包未声明时由宿主协商并检查。变更构建开关后需重新安装和封包，同步更新启动器。不能根据作品编号或是否带有 WebRTC 动态库判断游戏传输能力。
 
