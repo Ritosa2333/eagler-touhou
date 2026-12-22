@@ -124,7 +124,7 @@ C:/packages/th09/bin/th09.exe --replay C:/replays/demo.rpy --uncapped --frame-ti
 
 房间开局前可使用本地键盘、手柄和触控进入原生 Options 与按键设置。预览持续运行原生标题和输入采样，开始对局由房间统一接管。`launcher/tests/browser/test-room-options.mjs` 检查真实菜单操作，输入配置通过 `ROOM_OPTIONS_INPUTS` 指定各作的 Runtime 与 DATA；结果包含标题、选项、调整后和返回时的画面及原生菜单状态。
 
-八作菜单检查与调整设置后的双端开局见[房间原生选项操作](../../../archive/th09-room-options-20261026/2026-10-26-room-options.md)。`ROOM_PREVIEW_OPTIONS=1 node tests/browser/test-room-title-preload.mjs th09 0` 从 `launcher/` 运行，比较不同本地选项与标题等待时长下的同帧对局状态，并检查开局复用已加载实例。
+八作菜单检查与调整设置后的双端开局见[房间原生选项操作](https://github.com/Ritosa2333/eagler-touhou/blob/f321e7dbfc40874b7f9ebc4cc7d438480c6b4b4e/archive/th09-room-options-20261026/2026-10-26-room-options.md)。`ROOM_PREVIEW_OPTIONS=1 node tests/browser/test-room-title-preload.mjs th09 0` 从 `launcher/` 运行，比较不同本地选项与标题等待时长下的同帧对局状态，并检查开局复用已加载实例。
 
 联机诊断同时展示 RTT、波动、输入停顿、当前缺少的远端输入帧与累计修复发送数。输入缺帧和修复活动帮助识别延迟平稳时的输入交付问题，回滚及重模拟计数展示本地恢复工作量。
 

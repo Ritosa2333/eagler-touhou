@@ -31,4 +31,4 @@ npm --prefix launcher run dev:workspace
 
 私有观测构建通过 `private-spectator.json` 登记原生起始关、受保护席位、来源对象和 WASM 身份。驱动按实际接收关头选择音乐与比较范围，并记录各席位的死亡、复活和幽灵状态。
 
-具体场景与结果见[合作旁观状态验收](../../../archive/th06-spectator-browser-20261026/2026-10-26-spectator-browser.md)。
+具体场景与结果见[合作旁观状态验收](https://github.com/Ritosa2333/eagler-touhou/blob/f321e7dbfc40874b7f9ebc4cc7d438480c6b4b4e/archive/th06-spectator-browser-20261026/2026-10-26-spectator-browser.md)。
