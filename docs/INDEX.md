@@ -1,6 +1,6 @@
 # 文档总表
 
-共 948 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 940 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -240,14 +240,6 @@
 | 作品源码文档 | [ports/th13/docs/release-packaging.md](../ports/th13/docs/release-packaging.md) | th13 网页版发布打包排除清单（Pre-Release，2026-11-05） |
 | 作品源码文档 | [ports/th13/tools/replay-verifier/README.md](../ports/th13/tools/replay-verifier/README.md) | replay-verifier |
 | 作品源码文档 | [ports/th13/web/sdl-runtime/build-badge.txt](../ports/th13/web/sdl-runtime/build-badge.txt) | cea70e4f |
-| 作品源码文档 | [ports/th14-mp/docs/porting/TH14_ANM_VM_ORACLE.md](../ports/th14-mp/docs/porting/TH14_ANM_VM_ORACLE.md) | TH14 ANM VM 原版对照 |
-| 作品源码文档 | [ports/th14-mp/docs/porting/TH14_BROWSER_PERFORMANCE.md](../ports/th14-mp/docs/porting/TH14_BROWSER_PERFORMANCE.md) | TH14 browser frame pacing |
-| 作品源码文档 | [ports/th14-mp/docs/porting/TH14_TEXTURE_DISPLAY_ORACLE.md](../ports/th14-mp/docs/porting/TH14_TEXTURE_DISPLAY_ORACLE.md) | TH14 texture sizes |
-| 作品源码文档 | [ports/th14-mp/docs/porting/TH14_UI_ORACLE.md](../ports/th14-mp/docs/porting/TH14_UI_ORACLE.md) | TH14 界面 Oracle |
-| 作品源码文档 | [ports/th14/docs/porting/TH14_ANM_VM_ORACLE.md](../ports/th14/docs/porting/TH14_ANM_VM_ORACLE.md) | TH14 ANM VM 原版对照 |
-| 作品源码文档 | [ports/th14/docs/porting/TH14_BROWSER_PERFORMANCE.md](../ports/th14/docs/porting/TH14_BROWSER_PERFORMANCE.md) | TH14 browser frame pacing |
-| 作品源码文档 | [ports/th14/docs/porting/TH14_TEXTURE_DISPLAY_ORACLE.md](../ports/th14/docs/porting/TH14_TEXTURE_DISPLAY_ORACLE.md) | TH14 texture sizes |
-| 作品源码文档 | [ports/th14/docs/porting/TH14_UI_ORACLE.md](../ports/th14/docs/porting/TH14_UI_ORACLE.md) | TH14 界面 Oracle |
 | 作品源码文档 | [ports/th15-mp/docs/DEVELOPMENT.md](../ports/th15-mp/docs/DEVELOPMENT.md) | th15 多人版开发指南 |
 | 作品源码文档 | [ports/th15-mp/web/docs/mobile-gpu-diagnostics.md](../ports/th15-mp/web/docs/mobile-gpu-diagnostics.md) | th15 移动端 GPU 诊断 |
 | 作品源码文档 | [ports/th15/docs/DEVELOPMENT.md](../ports/th15/docs/DEVELOPMENT.md) | TH15 开发指南 |
