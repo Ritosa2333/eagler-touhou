@@ -52,6 +52,12 @@ function run(command, args, extraEnvironment = {}) {
 const product = PRODUCT_GAMES[game];
 const variants = product.multiplayerRuntime && product.multiplayerRuntime !== product.runtime ? ['normal', 'multiplayer'] : ['normal'];
 const builds = Object.fromEntries(variants.map(variant => [variant, resolve(output, variant)]));
+function gameResourceOrigin() {
+  const origin = process.env.LAUNCHER_GAME_RESOURCE_ORIGIN;
+  if (!origin) throw new Error('LAUNCHER_GAME_RESOURCE_ORIGIN is required for game resource downloads');
+  return origin;
+}
+
 function download(path, {origin = process.env.LAUNCHER_PRODUCTION_ORIGIN, maxBytes = 64 * 1024 * 1024} = {}) {
   const production = new URL(origin);
   if (production.protocol !== 'https:' || production.href !== `${production.origin}/`) {
@@ -189,7 +195,7 @@ if (recipe === 'crash-reporter') {
         assertIdentity(bytes, item, item.source);
         return bytes;
       }
-      const bytes = download(item.source, {origin: process.env.LAUNCHER_GAME_RESOURCE_ORIGIN || 'https://touhouonline.com/',
+      const bytes = download(item.source, {origin: gameResourceOrigin(),
         maxBytes: 512 * 1024 * 1024});
       assertIdentity(bytes, item, item.source);
       await mkdir(dirname(cached), {recursive: true});
@@ -200,6 +206,12 @@ if (recipe === 'crash-reporter') {
   if (game === 'th03') {
     const native = resolve(output, 'native-core'), ui = resolve(output, 'native-ui');
     const nativeContent = resolve(output, 'native-content'), uiSource = resolve(assets, 'native-th03/PODDUI');
+    const font = resolve(output, 'unifont.otf');
+    const {sharedRuntimeFontPath} = await import('../../common/contracts/runtime-fonts.mjs');
+    const fontBytes = process.env.TH03_NATIVE_FONT ? await readFile(process.env.TH03_NATIVE_FONT)
+      : download('shared/unifont.otf', {origin: gameResourceOrigin()});
+    if (sharedRuntimeFontPath(identity(fontBytes).sha256) !== '/unifont.otf') throw Error('TH03 shared Unifont identity mismatch');
+    await writeFile(font, fontBytes);
     await cp(uiSource, ui, {recursive:true});
     await cp(resolve(assets, 'native-th03'), nativeContent, {recursive:true, filter: path => !path.startsWith(uiSource)});
     const upstream = resolve(output, 'th98port');
@@ -216,9 +228,9 @@ if (recipe === 'crash-reporter') {
     run(process.platform === 'win32' ? 'pwsh.exe' : 'pwsh', ['-NoProfile', '-File',
       resolve(root, 'tools/ports/th03-native-probe/build-visual.ps1'), '-Source', upstream, '-Emsdk', sdk,
       '-Cmake', executable('cmake'), '-Ninja', executable('ninja'), '-Build', native,
-      '-Content', nativeContent, '-Ui', ui, '-Chrome', await findChromiumExecutable(), '-Jobs', String(jobs)]);
+      '-Content', nativeContent, '-Ui', ui, '-Font', font, '-Chrome', await findChromiumExecutable(), '-Jobs', String(jobs)]);
     run(node, [resolve(port, 'scripts/build-eagler.mjs'), '--native-build=' + native,
-      '--native-content=' + nativeContent, '--native-ui=' + ui, '--output-root=' + output]);
+      '--native-content=' + nativeContent, '--native-ui=' + ui, '--native-font=' + font, '--output-root=' + output]);
     await cp(resolve(output, 'build-eagler'), builds.normal, {recursive: true});
   } else {
     run(node, [resolve(port, 'scripts/build-eagler.mjs'), '--assets=' + assets, '--output-root=' + output, '--skip-optional-music'],

@@ -1,4 +1,5 @@
 import {musicOutput,musicOutputEnabled} from './music-output.mjs';
+import {battleMusicVolume,originalVolumeRaw} from './game-audio-mix.mjs';
 import {OriginalEndingBridge,originalEndingRequest} from './native-ending-bridge-v6.mjs';
 export {originalEndingRequest};
 async function sha256(bytes){
@@ -385,13 +386,13 @@ export async function createEndingBrowserHost({module,renderer,resources,readAss
         },
         async tickAndCommit(state){
             if(closed||!source||!isCurrent())throw new Error('Original ending PCM tick owner is unavailable');
-            let gainValue=1;
-            if(stopped)gainValue=0;
-            else if(fadeDuration){
+            let fadeRaw=0;
+            if(!stopped&&fadeDuration){
                 fadeRemaining=Math.max(0,fadeRemaining-1);
-                if(fadeRemaining===0){stopped=true;gainValue=0;}
-                else gainValue=10**(Math.trunc(fadeRemaining*5000/fadeDuration-5000)/2000);
+                if(fadeRemaining===0)stopped=true;
+                else fadeRaw=Math.trunc(fadeRemaining*5000/fadeDuration-5000);
             }
+            const gainValue=stopped?0:10**(fadeRaw/2000);
             const bytes=new Uint8Array(735*4),view=new DataView(bytes.buffer);
             for(let frame=0;frame<735;frame++){
                 if(cursor>=pcm.frames)cursor=pcm.loopStart;
@@ -399,7 +400,10 @@ export async function createEndingBrowserHost({module,renderer,resources,readAss
                     Math.round(pcm.view.getInt16(pcm.offset+cursor*4+channel*2,true)*gainValue))),true);
                 cursor++;
             }
-            lastPCM=bytes;output.gain.setValueAtTime(gainValue,audio.currentTime);
+            const volume=battleMusicVolume(audio,gain);
+            const outputGain=stopped||volume===null?gainValue:
+                10**((originalVolumeRaw('bgm',volume,fadeRaw)-originalVolumeRaw('bgm',volume))/2000);
+            lastPCM=bytes;output.gain.setValueAtTime(outputGain,audio.currentTime);
             if(stopped&&presentAudio&&!deviceStopIssued){source.stop();deviceStopIssued=true;}
             return receipts.commit('pcm/'+(++ticks),{domain:'original-ending-pcm',generation:state.generation,index:state.index,
                 logicalTick:ticks,actualPCMFrameCursor:cursor,fadeRemaining,fadeDuration,stopped,originalFrames:735,

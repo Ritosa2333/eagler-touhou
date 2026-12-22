@@ -1,4 +1,5 @@
 import {playFull} from './native/full.mjs';
+import {PC98_INITIAL_STOCK,defaultPc98Bombs} from './pc98-initial-stock.mjs';
 import {createManagedTransport} from './native/network/managed-transport.mjs';
 import {ConfirmedRoomClock,createConfirmedPeerRun} from './native-coop-peers.mjs';
 import {decodeReplay,encodeReplay,tickMs,validateHeader,validateRow} from './coop-replay.mjs';
@@ -18,7 +19,7 @@ function roomCanvas(host){
 }
 const roomRules=(options,language)=>[
     options.netplayPlayerCount,options.netplayDifficulty===4?5:0,Math.min(options.netplayDifficulty,3),
-    options.netplayInitialSpares??2,options.netplayInitialBombs??3,
+    options.netplayInitialSpares??PC98_INITIAL_STOCK.spares,options.netplayInitialBombs??defaultPc98Bombs('th02mp',options.netplayDifficulty),
     ...roles.map((_,i)=>options.netplayLoadouts[i]?.shot??0),
     options.netplaySeed>>>0,(options.netplayDisableFocus?0:1)|(options.netplayRapidFire===false?0:2)|
         (options.netplayDisableCheatMovement?4:0)|(options.netplayChallengeMode?8:0)|
@@ -82,6 +83,14 @@ export function createNativeRoom({input,emit,audioLevels,files}){
                 ending=player.confirmed.ending();
                 if(!ending)exit();
             }
+            function advance(){
+                if(!peer?.ready||ended)return;
+                clock.frame(performance.now(),peer);
+                if(peer.finished){
+                    ended=true;publisher?.kick();
+                    void finish().catch(fail);
+                }
+            }
             canvas=roomCanvas(document.querySelector('#game'));
             player=await playFull(canvas,undefined,{
                 hosted:true,audioLevels,settings:nativeSettings({options,music,language}),confirmedCoop:{rules,seat,music:nativeMusic(music,options)},
@@ -96,12 +105,7 @@ export function createNativeRoom({input,emit,audioLevels,files}){
                         buttons=next;
                         return;
                     }
-                    if(!peer?.ready||ended)return;
-                    clock.frame(performance.now(),peer);
-                    if(peer.finished){
-                        ended=true;publisher?.kick();
-                        void finish().catch(fail);
-                    }
+                    advance();
                 },
             });
             if(closed){player.stop();return;}
@@ -117,6 +121,11 @@ export function createNativeRoom({input,emit,audioLevels,files}){
                 players:count,slot:seat,limit,held:0x41f,directions:15,directionFrames:2,
             })}:null;
             peer=createConfirmedPeerRun({count,seat,delay,identity,transport,world:player.confirmed,rollback,fail,
+                // Background timers can run at 1 Hz. Incoming rows still wake
+                // the room clock; elapsed time, not packet count, drives ticks.
+                onInput(){
+                    if(document.hidden||clock.stepDue>=tickMs)advance();
+                },
                 sample(){
                     const bits=input.sample();
                     const buttons=(bits&15)|((bits&16)<<1)|((bits&32)>>1)|((bits&64)<<4)|((bits&128)>>1)|((bits&256)>>1);
@@ -203,11 +212,11 @@ export function createNativeReplay({files,preview,emit,audioLevels}){
 export function createNativeRoomSpectator(emit,audioLevels){
     let player,viewer,canvas,channel,timer,run,revision=0;
     const status={peers:new Map(),get relay(){return channel.relay;}};
-    const muted=()=>viewer.paused||!viewer.following||viewer.catching||viewer.seeking;
+    const muted=()=>viewer.paused||viewer.catching||viewer.seeking;
     function report(){
         const position=viewer.frame,received=viewer.received;
         player?.pausePlayback(muted());
-        emit({event:'runtime-info',spectatorPlayback:{version:1,run,revision:++revision,min:viewer.min,position,received,
+        emit({event:'runtime-info',spectatorPlayback:{version:1,run,revision:++revision,min:viewer.min,position,received,tickMs,
             edge:received,target:viewer.target,paused:viewer.paused,seeking:viewer.seeking,following:viewer.following,ended:viewer.ended,nodes:viewer.nodes}});
     }
     function stop(){
@@ -220,7 +229,7 @@ export function createNativeRoomSpectator(emit,audioLevels){
             run='pc98_02_'+new URL(options.netplayUrl).searchParams.get('run');
             canvas=roomCanvas(document.querySelector('#game'));
             const onError=error=>{stop();emit({event:'error',message:error.message});};
-            viewer=createLocalSpectator({game:'02',options,smoothPresentation:true,stable:JSON.stringify,validateHeader,
+            viewer=createLocalSpectator({game:'02',options,smoothPresentation:true,bufferedLive:true,stable:JSON.stringify,validateHeader,
                 validateRow,
                 channelFactory(){channel=createPc98SpectatorChannel(options,onError);globalThis.__th02PeerTransport=status;return channel;},
                 async createReplica(header,{onFrame}){
@@ -235,7 +244,7 @@ export function createNativeRoomSpectator(emit,audioLevels){
                 },onError});
             timer=setInterval(report,200);
         },
-        health(){return {frames:viewer?.frames??0,gameFrame:viewer?.frame??0,audio:player?.health().audio??{state:'loading'}};},
+        health(){return {frames:viewer?.frames??0,gameFrame:viewer?.frames??0,audio:player?.health().audio??{state:'loading'}};},
         setAudioLevels:(music,effects)=>player?.setAudioLevels(music,effects),
         playback(message){
             if(message.run!==run)throw Error('观战对局已改变');

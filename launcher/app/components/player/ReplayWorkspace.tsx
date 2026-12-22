@@ -10,13 +10,15 @@ import {useSurfaceLayerState} from '../../navigation/surface-layer';
 import {groupReplayFolders} from '../../models/replays';
 import {isTh09ReplayDirectory} from '../../../src/launcher/th09-replay-match.mts';
 import {isReplayImportFileName} from '../../../src/launcher/replay-files.mts';
+import {replayFilePolicy} from '../../../src/launcher/replay-storage-policy.mts';
+import {th03ReplayLabel} from '../../../src/launcher/th03-replay-label.mts';
 import {th09CharacterLoadout} from '../../../src/launcher/th09-room-stats.mjs';
 import {FullscreenIcons} from './utility-icons';
 import {MainSelect} from '../launcher/MainSelect';
 import {BookProductMenu} from '../launcher/BookDirectoryGames';
 import {PlayerStage} from './PlayerSurface';
 import {ReplayFileMenu} from './ReplayFileMenu';
-import {ReplayTransport, type ReplayTransportState} from './ReplayTransport';
+import {ReplayTransport, type ReplayControlAction, type ReplayTransportState} from './ReplayTransport';
 import {ReplayFileRow} from './ReplayFileRow';
 import {CompetitionReplayArchive} from './CompetitionReplayArchive';
 import {useLocale} from '../../i18n';
@@ -28,12 +30,14 @@ import type {UiMessageKey} from '../../../src/launcher/i18n.mts';
 export interface ReplayPlaybackState extends ReplayTransportState {
   kind: 'replay'; difficulty: number; left: number; right: number; stage: number;
   description?: ReplayDescription;
+  inGameReview?: boolean;
 }
 
 /** Composes around the permanent game iframe. File selection never remounts it. */
 export function ReplayWorkspace({session, products = []}: {session: BrowserSession; products?: readonly ProductId[]}) {
-  const {t} = useLocale();
+  const {t,locale} = useLocale();
   const characterName = (id: number, side: number) => {
+    if (game === 'th03') return Number.isInteger(id) && id >= 0 && id < 9 ? t(`multiplayer.character.th03_${id}` as UiMessageKey) : `P${side + 1}`;
     const loadout = th09CharacterLoadout(id);
     return loadout ? t(loadout.labelKey as UiMessageKey) : `P${side + 1}`;
   };
@@ -43,8 +47,10 @@ export function ReplayWorkspace({session, products = []}: {session: BrowserSessi
   const app = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getSnapshot);
   const files = useSyncExternalStore(model.subscribe, model.getSnapshot, model.getSnapshot);
   const open = navigation.infoDialogOpen('replayDialog') && files.open;
-  const game = files.productId ? gameIdForProduct(files.productId) : 'th09', versus = game === 'th09';
+  const game = files.productId ? gameIdForProduct(files.productId) : 'th09', versus = game === 'th09' || files.productId === 'th03mp';
+  const displayName = (name: string) => game === 'th03' ? th03ReplayLabel(name, t('replay.ui.heading'), locale) : name;
   const fileOnly = game === 'hsob';
+  const supportsMove = !fileOnly && files.productId !== null && !replayFilePolicy(files.productId).flatReplayDirectory;
   const title = PRODUCT_GAMES[game].title;
   const multiplayer = files.productId !== null && isMultiplayerProductId(files.productId);
   const choices = useMemo(() => products.filter(product => isMultiplayerProductId(product) === multiplayer), [products, multiplayer]);
@@ -76,7 +82,7 @@ export function ReplayWorkspace({session, products = []}: {session: BrowserSessi
     catch (error) {report(error);}
     finally {setBusy(false);}
   }
-  async function control(action: 'pause'|'play'|'seek'|'rate', value?: number) {
+  async function control(action: ReplayControlAction, value?: number) {
     setError(''); try {await session.getRuntime()!.send('playback', {action, ...(value !== undefined ? {value} : {})});} catch (error) {report(error);}
   }
   const importFile = async (file: File) => {
@@ -118,10 +124,10 @@ export function ReplayWorkspace({session, products = []}: {session: BrowserSessi
       <div className="replay-workspace-idle" data-ui-surface="game">{icon('player-play')}<p>{versus ? t('replay.ui.choosePlay') : t('replay.ui.chooseStage')}</p><small>{t('replay.ui.browseWhileLoading')}</small></div>, viewport)}
     {!fileOnly && viewport && createPortal(<UiButton variant="icon" type="button" className="replay-fullscreen replay-fullscreen-exit replay-button" aria-label={t('replay.ui.exitFullscreen')} onClick={() => {void session.togglePlayerFullscreen();}} data-fullscreen="true"><FullscreenIcons/></UiButton>, viewport)}
     {!fileOnly && stage && createPortal(<div className="replay-stage-controls">
-    <ReplayTransport playback={playback} fps={files.productId === 'th02mp' ? 526315 / 9328 : files.productId === 'th04' || files.productId === 'th04mp' || files.productId === 'th05mp' ? 56 : 60} busy={busy} fullscreen={session.nativeTouch.isFullscreen()} speedId="replaySpeedSelect" onControl={(action, value) => {void control(action, value);}} onToggleFullscreen={() => {void session.togglePlayerFullscreen();}}/>
+    <ReplayTransport playback={playback} fps={game === 'th03' || files.productId === 'th02mp' ? 526315 / 9328 : game === 'th04' || files.productId === 'th05mp' ? 56 : 60} busy={busy} fullscreen={session.nativeTouch.isFullscreen()} speedId="replaySpeedSelect" onControl={(action, value) => {void control(action, value);}} onToggleFullscreen={() => {void session.togglePlayerFullscreen();}}/>
     <section className="replay-current" aria-label={t('replay.ui.info')}>
-      <h2 title={archive?.name ?? playback?.path}>{archive?.name ?? (playback?.path.split('/').pop() || (files.phase === 'loading' ? t('replay.ui.reading') : t('replay.ui.chooseOne')))}</h2>
-      <p>{playback ? <><span>{PRODUCT_GAMES[game].title}</span><span>{['Easy','Normal','Hard','Lunatic','Extra'][playback.difficulty] ?? ''}</span>{versus ? <span>{characterName(playback.left, 0)} vs {characterName(playback.right, 1)}</span> : <span>{playback.description?.name} | {playback.description?.stages.find(item => item.id === playback.stage)?.label ?? t('replay.ui.stageNumber',{stage:playback.stage})}</span>}</> : t('replay.ui.chooseToPlay')}</p>
+      <h2 title={archive?.name ?? playback?.path}>{archive?.name ?? (playback?.path ? displayName(playback.path.split('/').pop() || playback.path) : files.phase === 'loading' ? t('replay.ui.reading') : t('replay.ui.chooseOne'))}</h2>
+      <p>{playback ? <><span>{PRODUCT_GAMES[game].title}</span><span>{['Easy','Normal','Hard','Lunatic','Extra'][playback.difficulty] ?? ''}</span>{versus ? <span>{characterName(playback.left, 0)} vs {characterName(playback.right, 1)}</span> : game !== 'th03' && <span>{playback.description?.name} | {playback.description?.stages.find(item => item.id === playback.stage)?.label ?? t('replay.ui.stageNumber',{stage:playback.stage})}</span>}</> : t('replay.ui.chooseToPlay')}</p>
       {error && <p className="replay-workspace-error" role="alert">{errorText(error,t)}</p>}
     </section>
     </div>, stage)}
@@ -129,7 +135,7 @@ export function ReplayWorkspace({session, products = []}: {session: BrowserSessi
     <aside className="replay-file-browser" data-file-only={fileOnly || undefined} aria-label={t('replay.ui.files')} onDragOver={event => {if (!busy && event.dataTransfer.types.includes('Files')) event.preventDefault();}} onDrop={event => {event.preventDefault(); if (busy || files.phase !== 'ready') return; const list = [...event.dataTransfer.files]; if (list.length !== 1) {report(Error('请每次导入一个文件')); return;} void importFile(list[0]).catch(report);}}>
       <header><h2>{t('replay.ui.heading')}</h2><UiButton type="button" className="replay-button" disabled={busy || files.phase !== 'ready'} onClick={() => {setBusy(true); setError(''); void session.chooseReplayFile(files.productId!).catch(report).finally(() => setBusy(false));}}>{icon('replay-upload-simple')}<span>{t('replay.ui.import')}</span></UiButton></header>
       <nav className="replay-breadcrumb" aria-label={t('replay.ui.location')}>{icon('replay-folder')}<UiButton variant="quiet" size="sm" type="button" onClick={() => {if (folder) setFolder(null); else setMoving(null);}}>{t('replay.ui.all')}</UiButton>{folder && <span title={folder.slice(7)}>/ {folder.slice(7)}</span>}</nav>
-      {moving && <form className="replay-workspace-move" onSubmit={event => {event.preventDefault();setBusy(true); void model.move(moving, destination === 'new' ? `replay/${newFolder.trim()}` : destination).then(ok => {if (ok) setMoving(null);}).finally(() => setBusy(false));}}>
+      {supportsMove && moving && <form className="replay-workspace-move" onSubmit={event => {event.preventDefault();setBusy(true); void model.move(moving, destination === 'new' ? `replay/${newFolder.trim()}` : destination).then(ok => {if (ok) setMoving(null);}).finally(() => setBusy(false));}}>
         <strong title={moving}>{t('replay.ui.moving',{name:moving.split('/').pop()})}</strong><MainSelect id="replayMoveSelect" className="option-select" aria-label={t('replay.ui.moveTo')} value={destination} onChange={event => setDestination(event.target.value)}><option value="replay">{t('replay.ui.all')}</option>{folders.map(item => <option key={item.key} value={item.key}>{item.name}</option>)}<option value="new">{t('replay.ui.newFolder')}</option></MainSelect>
         {destination === 'new' && <Input aria-label={t('replay.ui.folderName')} maxLength={128} value={newFolder} onChange={event => setNewFolder(event.target.value)}/>}
         <div><UiButton type="button" className="replay-button" onClick={() => setMoving(null)}>{t('replay.ui.cancel')}</UiButton><UiButton variant="primary" type="submit" className="replay-button" disabled={busy || !isTh09ReplayDirectory(destination === 'new' ? `replay/${newFolder.trim()}` : destination)}>{t('replay.ui.move')}</UiButton></div>
@@ -138,19 +144,19 @@ export function ReplayWorkspace({session, products = []}: {session: BrowserSessi
         onScroll={event => {if (files.phase === 'ready') scrollPositions.current.set(scrollKey, event.currentTarget.scrollTop);}}>
         {files.phase === 'loading' ? <div className="replay-workspace-empty" role="status"><LoadingActivity assetUrl={assetUrl} status={t('replay.ui.loading')} context="solo" compact/></div> : files.phase === 'error' ? <div className="replay-workspace-empty"><p>{t('replay.ui.failed')}</p><UiButton type="button" onClick={() => {void model.refresh().catch(report);}}>{t('replay.ui.retry')}</UiButton></div> : <>
           {!folder && folders.map(item => <div className="replay-workspace-file replay-workspace-folder" key={item.key}><UiButton variant="unstyled" type="button" data-replay-folder={item.key} onClick={() => {setFolder(item.key);}}>{icon('replay-folder')}<strong title={item.name}>{item.name}</strong><small>{t('replay.ui.count',{count:item.rows.length})}</small></UiButton><ReplayFileMenu disabled={busy} label={t('replay.ui.manageFolder',{name:item.name})} actions={[{label: t('replay.ui.download'), run: () => {void model.downloadFolder(item.key);}}]}/></div>)}
-          {rows.map(row => <ReplayFileRow key={row.path} path={row.path} name={row.name} size={row.size} versus={versus} selected={playback?.path === row.path} expanded={expanded === row.path} busy={busy}
+          {rows.map(row => <ReplayFileRow key={row.path} path={row.path} name={displayName(row.name)} size={row.size} versus={versus} selected={playback?.path === row.path} expanded={expanded === row.path} busy={busy}
             onOpen={fileOnly ? undefined : () => {setError(''); if (versus) {setBusy(true); void model.watch(row.path).finally(() => setBusy(false));} else {setExpanded(current => current === row.path ? null : row.path); void model.inspect(row.path);}}}
-            metadata={!versus && files.descriptions[row.path] ? <ReplaySummary description={files.descriptions[row.path]!} game={game}/> : <small title={row.replayMatch?.startedAt ? t('replay.ui.matchStarted') : t('replay.ui.modified')}>{timestamp(row.replayMatch?.startedAt || row.modifiedAt)}</small>}
+            metadata={!versus && files.descriptions[row.path] && game !== 'th03' ? <ReplaySummary description={files.descriptions[row.path]!} game={game}/> : <small title={row.replayMatch?.startedAt ? t('replay.ui.matchStarted') : t('replay.ui.modified')}>{timestamp(row.replayMatch?.startedAt || row.modifiedAt)}</small>}
             actions={[
               {label: t('replay.ui.download'), run: () => {void model.download(row.path);}},
               ...(files.productId === 'th14' ? [{label: t('replay.th14BeamCopy'), run: () => {setBusy(true); void model.downloadBeamCompatibilityCopy(row.path).finally(() => setBusy(false));}}] : []),
               ...(!fileOnly ? [
-                {label: t('replay.ui.move'), run: () => {setMoving(row.path); setDestination('replay'); setNewFolder('');}},
+                ...(supportsMove ? [{label: t('replay.ui.move'), run: () => {setMoving(row.path); setDestination('replay'); setNewFolder('');}}] : []),
                 {label: t('replay.ui.rename'), run: () => {void model.rename(row.path);}},
               ] : []),
               {label: t('replay.ui.delete'), destructive: true, run: () => {void model.remove(row.path);}},
             ]}>
-            {!versus && expanded === row.path && <section className="replay-stage-list" aria-label={t('replay.ui.details',{name:row.name})}>
+            {!versus && expanded === row.path && <section className="replay-stage-list" aria-label={t('replay.ui.details',{name:displayName(row.name)})}>
               {files.descriptions[row.path] ? <>
                 <ReplayMetadata description={files.descriptions[row.path]!} game={game}/>
                 <div className="replay-stage-heading"><span>{t('replay.ui.stage')}</span><span>{t('replay.ui.lastScore')}</span></div>

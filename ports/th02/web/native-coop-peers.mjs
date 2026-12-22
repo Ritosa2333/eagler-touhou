@@ -15,7 +15,7 @@ const maxPlayoutLead = 12;
 const captureReserve = maxPlayoutLead + 2;
 const stablePlayoutFrames = 120;
 
-export function createConfirmedPeerRun({count,seat,delay,identity,transport,world,sample,fail,rollback=null,validateInput=validCoopInput,checkpoint=()=>{},confirmed=()=>{}}){
+export function createConfirmedPeerRun({count,seat,delay,identity,transport,world,sample,fail,rollback=null,onInput,validateInput=validCoopInput,checkpoint=()=>{},confirmed=()=>{}}){
     if (![2,3].includes(count) || !integer(seat,0,count-1) || !integer(delay,0,9)) throw Error('Invalid TH02 peer run');
     const runIdentity = JSON.stringify([TH02_NATIVE_COOP_PROTOCOL,count,delay,identity,rollback?.limit??0]);
     const rows = Array.from({length:count},()=>new Map(Array.from({length:delay},(_,i)=>[i,0])));
@@ -75,7 +75,10 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
             }
             // The relay can deliver an input ahead of its hello. Nothing in
             // rows is applied until every peer has confirmed the same run.
-            if(message.type==='input')insert(remote,message.frame,message.mask);
+            if(message.type==='input'){
+                insert(remote,message.frame,message.mask);
+                onInput?.();
+            }
             else if(message.type==='check')check(remote,message.frame,message.hash);
             else throw Error('Invalid TH02 peer message');
         });
@@ -190,7 +193,9 @@ export class ConfirmedRoomClock {
                 const batch=!ticks&&this.stepDue>=2*period&&peer.canBatch;
                 if((peer.captured===peer.frame&&!peer.capture())||!peer.advance(false,!batch)){
                     ++this.waits;
-                    this.stepDue=period;
+                    // Keep short waits on the original retrace timeline. Bound
+                    // recovery after a long outage to one extra tick.
+                    this.stepDue=Math.min(this.stepDue,2*period);
                     break;
                 }
                 this.stepDue-=period;

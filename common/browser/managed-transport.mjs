@@ -10,7 +10,7 @@ export function createManagedTransport(options, roles, fail, game, environment =
   if (!['ws:','wss:'].includes(base.protocol) || !base.searchParams.get('member') || !base.searchParams.get('run')) throw Error('缺少主项目房间会话');
   base.searchParams.set('player', String(local)); base.searchParams.set('players', String(count));
   let data, signal, route = null, closed = false, rtcFailed = false, rtcReported = false;
-  let earlyBytes = 0, timeout;
+  let earlyBytes = 0, timeout, signalRetry;
   let endTask,endResolve,endReject,endTimer,endGrace,localEnded=false;
   const endSeen=new Set(),endAck=new Set();
   let abortTask,abortResolve,abortTimer;
@@ -23,7 +23,7 @@ export function createManagedTransport(options, roles, fail, game, environment =
   const guard = fn => (...args) => { if (!closed) try { const result = fn(...args); result?.catch?.(fatal); } catch (error) { fatal(error); } };
   const control = message => { if (!closed && signal?.readyState === 1) signal.send(JSON.stringify(message)); };
   function close() {
-    if (closed) return; closed = true;status.disconnected=true;clearTimeout(timeout);
+    if (closed) return; closed = true;status.disconnected=true;clearTimeout(timeout);clearTimeout(signalRetry);
     clearTimeout(endTimer);clearTimeout(endGrace);endReject?.(Error('本局网络在结束确认前关闭'));endReject=null;
     clearTimeout(abortTimer);abortResolve?.();
     for (const peer of peers.values()) {
@@ -164,6 +164,38 @@ export function createManagedTransport(options, roles, fail, game, environment =
     peers.set(id,peer);
   }
   const status={peers,disconnected:false,failed:false,error:'',get relay(){return data;},get rtcReadySent(){return rtcReported;}};
+  function connectSignal() {
+    const url = new URL(base); url.searchParams.set('signal','1');
+    signal = new environment.WebSocket(url);
+    signal.onerror = fallback;
+    signal.onclose = event => {
+      // Once the route is live, signaling carries negotiation, not player input.
+      const replaced = event.code === 1000 && event.reason === 'signaling reconnected';
+      if (!route || replaced || event.code === 1008 || event.code >= 4000) {
+        fatal(Error(event.reason || '本局网络连接已关闭'));
+        return;
+      }
+      signalRetry = setTimeout(connectSignal,1000);
+    };
+    signal.onmessage = guard(event => {
+      const message = JSON.parse(event.data);
+      if (message.type === 'peers') {
+        if (!route) return setupRtc(message).catch(fallback);
+        return;
+      }
+      if (message.type === 'peer-join') { const peer=peers.get(message.player); if (peer && local<peer.id) offer(peer); return; }
+      if (message.type === 'route') return selected(message.mode);
+      if (message.type === 'error') throw Error(message.error);
+      if (message.type === 'signal') {
+        const peer = peers.get(message.from); if (!peer || !peer.pc || route === 'relay') return;
+        peer.chain = peer.chain.then(async () => {
+          if (closed || route === 'relay') return;
+          if (message.description) await description(peer,message.description);
+          if (message.candidate) { if (peer.pc.remoteDescription) await peer.pc.addIceCandidate(message.candidate); else peer.candidates.push(message.candidate); }
+        }).catch(fallback);
+      }
+    });
+  }
   return {status,
     beginSpectatorSession(message){if(data?.readyState!==1)throw Error('Spectator upload socket unavailable');data.send(JSON.stringify(message));},
     sendSpectator(payload){if(data?.readyState!==1||data.bufferedAmount>512*1024)throw Error('Spectator upload is behind');const bytes=new Uint8Array(payload.length+1);bytes[0]=0xe8;bytes.set(payload,1);data.send(bytes);},
@@ -172,8 +204,7 @@ export function createManagedTransport(options, roles, fail, game, environment =
     connect() {
       if (data || closed) throw Error('重复连接');
       data = new environment.WebSocket(base); data.binaryType = 'arraybuffer';
-      const signalUrl = new URL(base); signalUrl.searchParams.set('signal','1');
-      signal = new environment.WebSocket(signalUrl);
+      connectSignal();
       data.onmessage = guard(event => {
         if (typeof event.data === 'string') { const message=JSON.parse(event.data); if (message.type==='route') selected(message.mode); else if(message.type==='error') throw Error(message.error); return; }
         const packet = new Uint8Array(event.data), peer = peers.get(packet[1]);
@@ -183,22 +214,8 @@ export function createManagedTransport(options, roles, fail, game, environment =
         if(route==='rtc'){abortControl(peer,text);return;}
         deliver(peer,text);
       });
-      signal.onmessage = guard(event => {
-        const message = JSON.parse(event.data);
-        if (message.type === 'peers') return setupRtc(message).catch(fallback);
-        if (message.type === 'peer-join') { const peer=peers.get(message.player); if (peer && local<peer.id) offer(peer); return; }
-        if (message.type === 'route') return selected(message.mode);
-        if (message.type === 'error') throw Error(message.error);
-        if (message.type === 'signal') {
-          const peer = peers.get(message.from); if (!peer || !peer.pc || route === 'relay') return;
-          peer.chain = peer.chain.then(async () => {
-            if (closed || route === 'relay') return;
-            if (message.description) await description(peer,message.description);
-            if (message.candidate) { if (peer.pc.remoteDescription) await peer.pc.addIceCandidate(message.candidate); else peer.candidates.push(message.candidate); }
-          }).catch(fallback);
-        }
-      });
-      for (const socket of [data,signal]) { socket.onerror=() => { if (!route) fallback(); }; socket.onclose=() => { if (!closed && (route !== 'rtc' || socket === signal)) fatal(Error('本局网络连接已关闭')); }; }
+      data.onerror = fallback;
+      data.onclose = () => { if (route !== 'rtc') fatal(Error('本局网络连接已关闭')); };
       timeout=setTimeout(() => fatal(Error('等待主项目网络路由超时')),45000);
     }, close, finish, abort,
   };

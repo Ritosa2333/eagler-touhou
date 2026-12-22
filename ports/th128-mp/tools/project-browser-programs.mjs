@@ -39,8 +39,12 @@ export function projectEmscriptenWebLoader(source){
 export function projectLocalOnlineDiscovery(source){
   const exports=parseModule(source).body.filter(node=>node.type==='ExportNamedDeclaration'&&
     node.declaration?.type==='FunctionDeclaration'&&node.declaration.id.name==='readOnlineDeployment');
-  const body=exports[0]?.declaration.body;
-  if(exports.length!==1||!source.slice(body.start,body.end).includes("new URL('deployment.json',pageURL)"))
+  if(exports.length!==1)throw new Error('Unrecognized TH128 optional online deployment discovery');
+  const body=exports[0].declaration.body;
+  const [statement]=body.body;
+  if(body.body.length===1&&statement.type==='ReturnStatement'&&statement.argument?.type==='Literal'&&statement.argument.value===null)
+    return source;
+  if(!source.slice(body.start,body.end).includes("new URL('deployment.json',pageURL)"))
     throw new Error('Unrecognized TH128 optional online deployment discovery');
   // Local import mode has no deployment archive. Match the existing 404 case,
   // preserving cancellation and leaving the managed Package path untouched.

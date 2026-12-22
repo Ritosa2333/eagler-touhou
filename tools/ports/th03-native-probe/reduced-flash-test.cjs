@@ -37,6 +37,19 @@ const pixels = module => {
   return Buffer.from(module.HEAPU8.buffer, pointer, 640 * 400 * 4);
 };
 const colorAt = (rgba, x, y) => rgba.readUInt32LE((y * 640 + x) * 4);
+function selectionCursorRow(module, seat) {
+  const rgba = pixels(module), left = seat === 0 ? 240 : 368;
+  for (let y = 128; y < 320; y++) {
+    let count = 0;
+    for (let x = left; x < left + 32; x++) {
+      const offset = (y * 640 + x) * 4;
+      const r = rgba[offset], g = rgba[offset + 1], b = rgba[offset + 2];
+      if (seat === 0 ? r === 255 && g === 0 && b === 0 : r === 187 && g === 187 && b === 255) count++;
+    }
+    if (count >= 5) return Math.floor((y - 128) / 20);
+  }
+  return -1;
+}
 const blend = (base, effect, tenths) => [0, 8, 16].reduce((color, shift) => {
   const a = (base >>> shift) & 255, b = (effect >>> shift) & 255;
   return color + (Math.round((a * (10 - tenths) + b * tenths) / 10) << shift);
@@ -117,6 +130,41 @@ const pcm = module => {
   assert.ok(jumps(title[1])>=16, 'original long intro contains repeated bright flashes');
   assert.ok(jumps(title[0])<=2, 'reduced flash removes the repeating title strobe');
   console.log(`Solo title: ${jumps(title[1])} large brightness jumps narrowed to ${jumps(title[0])}`);
+  // With seed 42, both idle players take the same nonfatal hit. Locate its
+  // first knockback tick by movement, independent of selection/intro length.
+  for (const module of [reduced, full]) {
+    module._th03_classic_destroy();
+    module._th03_classic_room_seed(42);
+    assert.equal(module._th03_classic_create_versus(), 1);
+  }
+  for (let i = 0; i < 750 && !full._th03_classic_surrender_allowed(); i++) {
+    const confirm = i % 60 < 5 ? 32 : 0;
+    step(confirm, confirm);
+  }
+  assert.ok(full._th03_classic_surrender_allowed());
+  const startX = full._th03_classic_point_x();
+  for (let i = 0; i < 1200 && full._th03_classic_point_x() === startX; i++) step();
+  assert.notEqual(full._th03_classic_point_x(), startX, 'idle player was knocked back');
+  for (let tick = 1; tick <= 112; tick++) {
+    const original = pixels(full), filtered = pixels(reduced);
+    for (const [x, y] of [[full._th03_classic_point_x(), full._th03_classic_point_y()],
+                          [full._th03_classic_point_x2(), full._th03_classic_point_y2()]]) {
+      let glowPixels = 0;
+      for (let row = y - 14; row < y + 18; row++) {
+        const offset = (row * 640 + x - 14) * 4;
+        assert.ok(original.subarray(offset, offset + 128).equals(filtered.subarray(offset, offset + 128)),
+          'reduced flash changed the player sprite on hit tick ' + tick);
+        for (let col = x - 14; col < x + 18; col++) {
+          if (colorAt(original, col, row) === 0xffee9999) glowPixels++;
+        }
+      }
+      // Reimu's invincible cel replaces the black outlines every other page.
+      assert.equal(glowPixels > 250, tick < 110 && tick % 2 === 1, 'invincibility glow on tick ' + tick);
+    }
+    step();
+  }
+  console.log('Both seats retain the original post-hit glow and recovery timing with reduced flash');
+
   const cases = [
     ['Reimu', 0, 74, 88, 140],
     ['Mima', 1],
@@ -144,6 +192,20 @@ const pcm = module => {
     }
     assert.equal(reduced._th03_selection_index(0), slot, name + ' is selected');
     if (name === 'Reimu') {
+      for (const seat of [0, 1]) {
+        assert.equal(selectionCursorRow(reduced, seat), 0, 'cursor starts on Reimu');
+        for (let frame = 0; frame < 6 && reduced._th03_selection_index(seat) === 0; frame++) {
+          step(seat === 0 ? 2 : 0, seat === 1 ? 2 : 0);
+        }
+        assert.equal(reduced._th03_selection_index(seat), 1, 'direction is accepted');
+        for (let frame = 0; frame < 3; frame++) step();
+        assert.equal(selectionCursorRow(reduced, seat), 1, 'accepted direction paints on the next page flip');
+        for (let frame = 0; frame < 8; frame++) step();
+        for (let frame = 0; frame < 6; frame++) step(seat === 0 ? 1 : 0, seat === 1 ? 1 : 0);
+        for (let frame = 0; frame < 8; frame++) step();
+        assert.equal(selectionCursorRow(reduced, seat), 0, 'cursor returns to Reimu');
+      }
+      console.log('Versus selection: both cursors update on the next page flip');
       for (const seat of [0, 1]) {
         const x = 0, y = 399;
         const base = colorAt(pixels(full), x, y);

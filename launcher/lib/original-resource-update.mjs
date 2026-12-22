@@ -8,13 +8,15 @@ import {createHash} from 'node:crypto';
 export function assertOriginalResourceUpdate({game, previous, next, before, descriptor, runtime, inventory, sharedFonts}) {
   const content = PRODUCT_CONTENT[game];
   const oldLayout = previous.gameData.layout;
-  const eligible = game === 'th02'
+  const eligible = game === 'th03' ? before.runtimeRequirement.dataLayout === content.dataLayout && oldLayout === content.dataLayout
+    : game === 'th02'
     ? oldLayout === 'sha256-967f66a7de83b3e5580afa2bc0db41aac8b8c41ec90eb4b6767286570d76a579' &&
       before.runtimeRequirement.dataLayout === oldLayout && before.files[before.runtimeRequirement.dataFile]?.target === '/th02.data'
     : ['th06','th07'].includes(game) && isLegacyPreloadPackage({descriptor:before});
   if (!eligible || before.game !== game || !runtime ||
       runtime.dataLayout !== content.dataLayout || descriptor.game !== game) throw Error('Invalid original resource migration: ' + game);
-  const retained = entry => Object.fromEntries(Object.entries(entry).filter(([key]) => !['gameData','package'].includes(key)));
+  const retained = entry => Object.fromEntries(Object.entries(entry).filter(([key]) => !['gameData','package',...(game==='th03'?['languageOptions']:[])].includes(key)));
+  if(game==='th03' && !isDeepStrictEqual(next.languageOptions,[{id:'ja',title:'日本語',pack:null},{id:'lang_en',title:'English',pack:null}])) throw Error('Unexpected th03 language migration');
   if (!isDeepStrictEqual(retained(previous), retained(next))) throw Error('Unrelated game metadata changed: ' + game);
   validatePackageDescriptor(descriptor);
   const revision = createHash('sha256').update(canonicalPackagePayload(descriptor)).digest('hex').slice(0,16);

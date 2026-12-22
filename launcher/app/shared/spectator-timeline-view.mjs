@@ -5,7 +5,7 @@
  * @typedef {'pause'|'play'|'seek'|'live'} SpectatorTimelineAction
  * @typedef {'match'|'round'|'stage'|'boss'} SpectatorTimelineMarkKind
  * @typedef {{id:string|number,frame:number,kind:SpectatorTimelineMarkKind,label?:string,active?:boolean,disabled?:boolean,current?:boolean}} SpectatorTimelineMark
- * @typedef {{key:string,min:number,position:number,edge:number,received:number,target?:number,paused:boolean,seeking:boolean,following:boolean,ended:boolean,marks:readonly SpectatorTimelineMark[],fps?:number,timeOrigin?:number,statusText?:string,lagText?:string,durationText?:string,summaryText?:string,liveDisabled?:boolean}} SpectatorTimelineModel
+ * @typedef {{key:string,min:number,position:number,edge:number,received:number,target?:number,paused:boolean,seeking:boolean,following:boolean,ended:boolean,marks:readonly SpectatorTimelineMark[],timeOrigin?:number,tickMs?:number,statusText?:string,lagText?:string,durationText?:string,summaryText?:string,liveDisabled?:boolean}} SpectatorTimelineModel
  * @typedef {{controls?:string,summary?:string,expand?:string,collapse?:string,progress?:string,nodes?:string,pause?:string,play?:string,live?:string,error?:string}} SpectatorTimelineLabels
  * @typedef {{toggle?:string,pause?:string,play?:string,live?:string}} SpectatorTimelineIcons
  * @typedef {{document?:Document,mount?:Element,idPrefix?:string,expanded?:boolean,onAction?:(action:SpectatorTimelineAction,frame?:number,key?:string)=>unknown,labels?:SpectatorTimelineLabels,icons?:SpectatorTimelineIcons}} SpectatorTimelineOptions
@@ -108,9 +108,10 @@ export function retainSpectatorTimelineStyles(ownerDocument) {
   };
 }
 
-function formatTime(frame, fps) {
+export function spectatorClock(frame, tickMs = 1000 / 60) {
   const value = Math.max(0, Number.isFinite(frame) ? frame : 0);
-  return `${Math.floor(value / (60 * fps))}:${String(Math.floor(value / fps) % 60).padStart(2, '0')}`;
+  const seconds = Math.floor(value * tickMs / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
 function finiteFrame(value, fallback = 0) {
@@ -235,8 +236,8 @@ export function createSpectatorTimelineView(options = {}) {
     if (Object.hasOwn(icons, 'live')) setIcon(liveIcon, icons.live);
   }
 
-  const clock = frame => formatTime(frame, model?.fps ?? 60);
   function timeOrigin() { return finiteFrame(model?.timeOrigin, 0); }
+  function clock(frame) { return spectatorClock(frame, model?.tickMs); }
   function rangeBounds(value = model) {
     if (!value) return {min: 0, max: 0, edge: 0};
     const min = finiteFrame(value.min);
@@ -316,9 +317,9 @@ export function createSpectatorTimelineView(options = {}) {
     const displayPosition = Math.max(bounds.min, Math.min(bounds.max, positionValue));
     const displayTimeOrigin = editing ? dragTimeOrigin : timeOrigin();
     const elapsed = clock(displayPosition - displayTimeOrigin);
-    const durationValue = model.durationText ?? (model.fps ? elapsed + ' / ' : '') + clock(bounds.edge - displayTimeOrigin);
+    const durationValue = typeof model.durationText === 'string' ? model.durationText : clock(bounds.edge - displayTimeOrigin);
     if (typeof model.summaryText === 'string') summary.textContent = model.summaryText;
-    if (model.fps || typeof model.durationText === 'string' || !duration.textContent) duration.textContent = durationValue;
+    if (typeof model.durationText === 'string' || !duration.textContent) duration.textContent = durationValue;
     setLabel(status, model.statusText || '');
     setLabel(lag, model.lagText || '');
     cursorTime.textContent = elapsed;

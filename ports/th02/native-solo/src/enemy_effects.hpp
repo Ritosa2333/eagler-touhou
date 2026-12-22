@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <functional>
+#include <utility>
 namespace soew {
 struct EnemyBulletRequest {
     enum Kind {Pellet,Bullet16} kind=Pellet;
@@ -16,5 +17,6 @@ struct EnemyEffectSink {
     std::function<bool(const EnemyBulletRequest&)> bullet;
     std::function<bool(unsigned)> sound;
     std::function<bool(const EnemyTileRequest&)> tile;
+    std::function<std::pair<int,int>(int,int)> chase_target;
 };
 }

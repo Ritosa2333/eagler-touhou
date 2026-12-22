@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fit paired TH03 dialogue to original VM glyph cells, for local preview."""
+"""Fit UTF-8 TH03 dialogue to original VM cells; emit text, never glyphs."""
 
 import argparse
 from collections import defaultdict
@@ -12,8 +12,6 @@ import re
 import struct
 import subprocess
 import unicodedata
-
-from PIL import Image, ImageDraw, ImageFont
 
 
 CHARACTERS = ("reimu", "mima", "marisa", "ellen", "kotohime", "kana",
@@ -43,6 +41,7 @@ def load(path):
 
 def clean(text):
     text = TAGS.sub("", NOTES.sub("", text))
+    text = re.sub(r"(?m)^jaw\s*\n[^\n]*\nzhw\s*\n[^\n]*", "", text)
     text = re.sub(r"^\s*BGM\s*[:：].*$", "", text, flags=re.M | re.I)
     text = re.sub(r"\{\{[旧舊]作表情\|[^{}]*\}\}", "", text)
     text = re.sub(r"\{\{卡娜\}\}", "卡娜", text)
@@ -75,6 +74,8 @@ class Row:
     start: int
     end: int
     text: str
+    x: int = 0
+    y: int = 0
 
 
 def script_rows(script, messages):
@@ -91,7 +92,7 @@ def script_rows(script, messages):
                 rows[-1].end += 1
                 rows[-1].text += cell
             else:
-                rows.append(Row([cell], offset, offset + 1, cell))
+                rows.append(Row([cell], offset, offset + 1, cell, x, y))
             previous = x, y
             offset += 1
             x += 16
@@ -206,7 +207,7 @@ def slots_for_script(rows, matches):
                     start += 1
             end = groups[j + 1][1][0] if j + 1 < len(groups) else len(row.cells)
             if start < end:
-                slots[group].append(Slot(row.start + start, row.start + end, len(positions)))
+                slots[group].append(Slot(row.start + start, row.start + end, len(set(positions))))
             start = end
     return slots
 
@@ -232,34 +233,19 @@ def word_boundaries(texts, locale):
     return dict(zip(texts, map(set, json.loads(output.stdout)), strict=True))
 
 
-class BitmapFont:
+class FontMetrics:
     def __init__(self, path):
         from fontTools.ttLib import TTFont
         with TTFont(path, fontNumber=0, lazy=True) as font:
-            self.characters = set(font.getBestCmap())
-        self.font = ImageFont.truetype(path, 16)
+            units = font["head"].unitsPerEm
+            self.advances = {
+                chr(code): max(1, min(16, (font["hmtx"][name][0] * 16 + units // 2) // units))
+                for code, name in font.getBestCmap().items()
+            }
 
     @lru_cache(maxsize=8192)
     def width(self, text):
-        return self.font.getlength(text)
-
-    def draw(self, text, cells):
-        width = cells * 16
-        for char in text:
-            if ord(char) not in self.characters:
-                raise ValueError(f"missing glyph U+{ord(char):04X}: {char}")
-        left, top, right, bottom = self.font.getbbox(text)
-        canvas = Image.new("L", (max(width, right - min(0, left) + 1), max(16, bottom - top)))
-        if text:
-            ImageDraw.Draw(canvas).text((-min(0, left), (canvas.height - (bottom - top)) // 2 - top),
-                                       text, font=self.font, fill=255)
-        if canvas.size != (width, 16):
-            canvas = canvas.resize((width, 16), Image.Resampling.LANCZOS)
-        pixels = canvas.load()
-        for start in range(0, width, 16):
-            rows = [sum(1 << (15 - x) for x in range(16) if pixels[start + x, y] >= 96)
-                    for y in range(16)]
-            yield struct.pack("<16H", *rows)
+        return sum(self.advances[char] for char in text)
 
 
 def allowed_break(text, end, words):
@@ -322,27 +308,35 @@ def layout_lines(lines, slots, font, boundaries, caption=False):
     return wrap(text, slots, font, words, preferred)
 
 
-def bitmap_script(script, messages, lines, locale, font, author, edits, boundaries):
+def text_script(script, messages, lines, locale, font, author, edits, boundaries):
     rows = script_rows(script, messages)
     groups = dialogue_groups(lines, locale)
     matches, source_count, reference_count = match_script(rows, groups)
     slots = slots_for_script(rows, matches)
     result = [None] * rows[-1].end
+    spans = []
     draft = []
 
-    def draw(text, slot):
+    def place(text, slot, center=False):
         key = f"{script['id']}.cells.{slot.start:05}.{slot.end:05}"
         text = edits.pop(key, text)
         author[key] = text
+        if center and text:
+            inset = max(0, ((slot.end - slot.start) * 16 - font.width(text)) // (2 * font.width(" ")))
+            text = " " * inset + text
         count = slot.end - slot.start
         if font.width(text) > 1.28 * 16 * count:
-            draft.append({"id": key, "compressed": text, "cells": count})
-        result[slot.start:slot.end] = font.draw(text, count)
+            row = next(row for row in rows if row.start <= slot.start < row.end)
+            draft.append({"id": key, "compressed": text, "original": "".join(
+                row.cells[slot.start - row.start:slot.end - row.start]),
+                "x": row.x + (slot.start - row.start) * 16, "y": row.y, "cells": count})
+        spans.append((slot.start, count, text))
+        result[slot.start:slot.end] = [True] * count
 
     for row in rows:
         match = speaker(row.text)
         if match:
-            draw(localized_speaker(match, locale), Slot(row.start, row.start + speaker_cells(row), 1))
+            place(localized_speaker(match, locale), Slot(row.start, row.start + speaker_cells(row), 1))
     for i, (ja, zh, caption) in enumerate(groups):
         if not slots[i]:
             if normalize(ja):
@@ -350,7 +344,7 @@ def bitmap_script(script, messages, lines, locale, font, author, edits, boundari
             continue
         lines = [part.strip() for part in clean(zh).splitlines() if part.strip()]
         for fragment, slot in zip(layout_lines(lines, slots[i], font, boundaries, caption), slots[i], strict=True):
-            draw(fragment, slot)
+            place(fragment, slot, caption)
     for row in rows:
         start = speaker_cells(row)
         tail = "".join(row.cells[start:])
@@ -359,12 +353,12 @@ def bitmap_script(script, messages, lines, locale, font, author, edits, boundari
         if tail.strip() in labels and all(cell is None for cell in result[row.start + start:row.end]):
             while row.cells[start].isspace():
                 start += 1
-            draw(labels[tail.strip()], Slot(row.start + start, row.end, 1))
+            place(labels[tail.strip()], Slot(row.start + start, row.end, 1))
         if any(cell is None and normalize(source)
                for cell, source in zip(result[row.start + start:row.end], row.cells[start:], strict=True)):
             draft.append({"sourceRowNotFullyMapped": row.text})
 
-    return result, {"id": script["id"], "matched": sum(map(len, matches.values())),
+    return (len(result), sorted(spans)), {"id": script["id"], "matched": sum(map(len, matches.values())),
                     "original": source_count, "reference": reference_count, "review": draft}
 
 
@@ -379,7 +373,7 @@ def quote_lines(section, locale):
     return parts
 
 
-def bitmap_quotes(collected, messages, locale, font, author, edits, boundaries):
+def text_quotes(collected, messages, locale, font, author, edits, boundaries):
     pages = {(p["character"], p["mode"]): p for p in collected["wiki"]["references"]}
     entries = []
     review = []
@@ -416,20 +410,25 @@ def bitmap_quotes(collected, messages, locale, font, author, edits, boundaries):
                 key = f"win.quote.{i:02}.{block * 3 + row:02}"
                 text = edits.pop(key, parts.pop(0) if text.strip() else "")
                 author[key] = text
-                entries.append(b"".join(font.draw(text, 29)))
+                if font.width(text) > 464:
+                    review.append({"id": key, "compressed": text, "cells": 29})
+                entries.append(text)
     return entries, review
 
 
 def write_pack(path, locale, scripts, quotes):
-    # 28 directory entries in authenticated MainCutsceneScript order,
-    # followed by optional 16x16 bitmaps and 9*11*3 fixed 29-cell quote rows.
-    result = bytearray(struct.pack("<8sBBH", b"T3SB0001", 1 if locale == "zh-CN" else 2, len(scripts), len(quotes)))
-    for source_hash, cells in scripts:
-        result.extend(struct.pack("<QI", source_hash, len(cells)))
-    for _, cells in scripts:
-        for cell in cells:
-            result.extend(b"\x01" + cell if cell is not None else b"\x00" * 33)
-    result.extend(b"".join(quotes))
+    # FNV-1a source identities, VM cell ranges, and UTF-8 byte strings.
+    result = bytearray(struct.pack("<8sBBH", b"T3ST0001", 1 if locale == "zh-CN" else 2, len(scripts), len(quotes)))
+    for source_hash, (count, spans) in scripts:
+        result.extend(struct.pack("<QHH", source_hash, count, len(spans)))
+        for start, cells, text in spans:
+            encoded = text.encode("utf-8")
+            result.extend(struct.pack("<HHH", start, cells, len(encoded)))
+            result.extend(encoded)
+    for quote in quotes:
+        encoded = quote.encode("utf-8")
+        result.extend(struct.pack("<H", len(encoded)))
+        result.extend(encoded)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(result)
 
@@ -449,7 +448,7 @@ def main():
     catalogs = args.th98port / "localization"
     schema = load(catalogs / "cutscene-text-ja-JP-schema.json")
     messages = load(catalogs / "cutscene-text-ja-JP.json")["messages"]
-    font = BitmapFont(args.font)
+    font = FontMetrics(args.font)
     scripts, review = [], []
     author, edits = {}, load(args.edits) if args.edits else {}
     texts = [flatten(zh) for section in sections.values() for _, zh, _ in dialogue_groups(section["lines"], args.locale)]
@@ -460,17 +459,21 @@ def main():
                  for prefix in ["", *prefixes])
     boundaries = word_boundaries(texts, args.locale)
     for script in schema["scripts"]:
-        cells, report = bitmap_script(script, messages, sections[script["id"]]["lines"], args.locale, font, author, edits, boundaries)
+        cells, report = text_script(script, messages, sections[script["id"]]["lines"], args.locale, font, author, edits, boundaries)
         scripts.append((int(script["source_fnv1a64"], 16), cells))
         review.append(report)
-    quotes, quote_review = bitmap_quotes(collected, load(catalogs / "game-text-ja-JP.json")["messages"], args.locale, font, author, edits, boundaries)
+    quotes, quote_review = text_quotes(collected, load(catalogs / "game-text-ja-JP.json")["messages"], args.locale, font, author, edits, boundaries)
     if edits:
         raise ValueError(f"Unrecognized author IDs: {', '.join(edits)}")
     write_pack(args.out, args.locale, scripts, quotes)
     args.out.with_suffix(".author.json").write_text(json.dumps(
         author, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     args.out.with_suffix(".review.json").write_text(json.dumps(
-        {"cutscenes": review, "quotes": quote_review}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        {"source": {"name": collected["wiki"]["name"], "license": collected["wiki"]["license"],
+                    "pages": [{k: page[k] for k in ("title", "revision", "url")}
+                              for page in collected["wiki"]["references"]]},
+         "locale": args.locale,
+         "cutscenes": review, "quotes": quote_review}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"{args.locale}: {len(scripts)} cutscenes, {len(quotes) // 3} quote blocks; "
           f"{sum(len(r['review']) for r in review)} cutscene and {len(quote_review)} quote review items")
 

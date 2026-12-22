@@ -5,7 +5,7 @@ assertReactFrontendEnvironment();
 import {writeLegacySiteManifestAlias} from '../compat/site-manifest.mjs';
 import { HOST_RUNTIME_FEATURE_IDS, PRODUCT_GAMES } from "../lib/contracts/product-catalog.mjs";
 import { PRODUCT_CONTENT } from "../lib/content-definition.mjs";
-import { addPublishedTh128Languages, createImportOnlyGameEntry } from "../lib/publication-host-seed.mjs";
+import { addPublishedTh128Languages, createImportOnlyGameEntry, publishedTh16Languages } from "../lib/publication-host-seed.mjs";
 import { createHash, randomUUID } from "node:crypto";
 import { constants as fsConstants } from "node:fs";
 import { copyFile, cp, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
@@ -45,12 +45,13 @@ const runtimeOption = values.find(value => value.startsWith("--runtime-release="
 const resourcesOption = values.find(value => value.startsWith("--game-resources="));
 const externalInventoryOption = values.find(value => value.startsWith("--external-resource-inventory="));
 const publishTh128Languages = values.includes("--publish-th128-languages");
+const th128LanguagePacksOption = values.find(value => value.startsWith("--th128-language-packs="));
 const th128OriginalPackage = values.find(value => value.startsWith("--th128-original-package="));
 const rootValue = values.find(value => !value.startsWith("--"));
 if (!rootValue || values.some(value => value !== rootValue && value !== "--frontend" && value !== "--enable-app-shell" &&
     value !== "--publish-th128-languages" &&
-    ![siteUrlOption, artworkOption, sharedOption, runtimeOption, resourcesOption, externalInventoryOption, verifiedBaseOption, th128OriginalPackage].includes(value))) {
-  throw new Error("usage: node scripts/refresh-deployment-app-shell.mjs <deployment-root> [--frontend] [--enable-app-shell] [--site-url=https://example.com/] [--artwork-dir=<path>] [--shared-overrides=<json>] [--runtime-release=<path>] [--game-resources=<path>] [--external-resource-inventory=<json>] [--publish-th128-languages] [--th128-original-package=<json>]");
+    ![siteUrlOption, artworkOption, sharedOption, runtimeOption, resourcesOption, externalInventoryOption, verifiedBaseOption, th128LanguagePacksOption, th128OriginalPackage].includes(value))) {
+  throw new Error("usage: node scripts/refresh-deployment-app-shell.mjs <deployment-root> [--frontend] [--enable-app-shell] [--site-url=https://example.com/] [--artwork-dir=<path>] [--shared-overrides=<json>] [--runtime-release=<path>] [--game-resources=<path>] [--external-resource-inventory=<json>] [--publish-th128-languages] [--th128-language-packs=<json>] [--th128-original-package=<json>]");
 }
 if (enableAppShell && (!refreshFrontend || !siteUrlOption)) throw new Error("--enable-app-shell requires --frontend and an explicit --site-url");
 const root = resolve(rootValue);
@@ -258,7 +259,7 @@ if (runtimeOption) {
       throw new Error("New game resources require Hosted metadata for an External site");
     }
     for (const [game, entry] of Object.entries(additions.games)) {
-      if (['th02','th06','th07'].includes(game) && Object.hasOwn(hostManifest.games,game) && Object.hasOwn(runtimeRelease.games,game)) {
+      if (['th02','th03','th06','th07'].includes(game) && Object.hasOwn(hostManifest.games,game) && Object.hasOwn(runtimeRelease.games,game)) {
         if (!externalInventoryOption) throw Error('Original resource migration requires verified inventory');
         const {assertOriginalResourceUpdate} = await import('../lib/original-resource-update.mjs');
         const previous=hostManifest.games[game];
@@ -429,7 +430,12 @@ if (runtimeOption) {
 
 const th128Compatibility = hostManifest.games.th128?.offlineCompatibility;
 if (th128Compatibility) th128Compatibility.requiredShared = [...PRODUCT_GAMES.th128.requiredShared];
-if (publishTh128Languages || th128OriginalPackage) hostManifest = validateSiteManifest(addPublishedTh128Languages(hostManifest));
+if (publishTh128Languages || th128LanguagePacksOption) {
+  const packs = th128LanguagePacksOption
+    ? JSON.parse(await readFile(resolve(th128LanguagePacksOption.slice("--th128-language-packs=".length)), "utf8"))
+    : undefined;
+  hostManifest = validateSiteManifest(addPublishedTh128Languages(hostManifest, packs));
+}
 if (th128OriginalPackage) {
   const { RELEASE_CATALOG_FILE, validateReleaseCatalog } = await import("../lib/contracts/release-catalog.mjs");
   const { validatePackageDescriptor } = await import("../package/package-descriptor.mjs");
@@ -451,6 +457,41 @@ if (th128OriginalPackage) {
   await writeFile(resolve(appRoot, published.descriptor), bytes);
   await writeFile(catalogPath, `${JSON.stringify(validateReleaseCatalog(catalog), null, 2)}\n`);
   hostManifest = validateSiteManifest(hostManifest);
+}
+
+const th16Languages = refreshFrontend ? publishedTh16Languages(hostManifest, previousRelease.releaseId) : [];
+if (th16Languages.length) {
+  const { RELEASE_CATALOG_FILE, validateReleaseCatalog } = await import("../lib/contracts/release-catalog.mjs");
+  const { canonicalPackagePayload, validatePackageDescriptor } = await import("../package/package-descriptor.mjs");
+  const { assertLanguagePublicationConsistency } = await import("../lib/language-publication-contract.mjs");
+  const host = hostManifest.games.th16;
+  const catalogPath = resolve(appRoot, RELEASE_CATALOG_FILE);
+  const catalog = validateReleaseCatalog(JSON.parse(await readFile(catalogPath, "utf8")));
+  const path = resolve(appRoot, host.package.descriptor);
+  const descriptor = validatePackageDescriptor(JSON.parse(await readFile(path, "utf8")));
+  const revision = () => createHash("sha256").update(canonicalPackagePayload(descriptor)).digest("hex").slice(0, 16);
+  if (descriptor.game !== "th16" || descriptor.revision !== host.package.revision ||
+      revision() !== descriptor.revision || descriptor.components.language ||
+      descriptor.files[descriptor.runtimeRequirement.dataFile].sha256 !== host.gameData.sha256 ||
+      !isDeepStrictEqual(catalog.games.th16, host.package)) throw new Error("th16: unexpected base package");
+  const entries = th16Languages.map(({id, title, pack}) => {
+    const file = `language:${id}`;
+    descriptor.files[file] = {
+      source: pack.url, target: `/__eagler/language/${id}.zip`,
+      revision: pack.sha256.slice(0, 16), bytes: pack.bytes, sha256: pack.sha256,
+    };
+    return {id, title, file};
+  });
+  descriptor.components.language = {type: "language", entries};
+  descriptor.revision = revision();
+  host.languages = th16Languages;
+  host.languageOptions.push(...th16Languages);
+  host.package.revision = descriptor.revision;
+  catalog.games.th16 = host.package;
+  assertLanguagePublicationConsistency("th16", host, descriptor);
+  hostManifest = validateSiteManifest(hostManifest);
+  await writeFile(path, `${JSON.stringify(validatePackageDescriptor(descriptor), null, 2)}\n`);
+  await writeFile(catalogPath, `${JSON.stringify(validateReleaseCatalog(catalog), null, 2)}\n`);
 }
 
 if (refreshFrontend) delete hostManifest.shared.originMigration;
@@ -599,8 +640,9 @@ try {
 
   if (reactTarget) {
     if (selectedFiles && !isDeepStrictEqual(selectedFiles, await artifactIdentities(selectedArtifact))) throw new Error("React frontend artifact changed during refresh");
+    // Runtime files can be reused, but a changed language catalog needs full site verification.
     await run(process.execPath, [resolve(project, "scripts/verify-server-build.mjs"), appRoot,
-      ...(reuseRuntime ? [`--verified-runtime-base=${root}`] : [])], {capture: true});
+      ...(reuseRuntime && !th16Languages.length ? [`--verified-runtime-base=${root}`] : [])], {capture: true});
     if (!isDeepStrictEqual(originalFiles, await inventoryTree(root, {sidecars: true}))) throw new Error("deployment changed while preparing refresh");
     await renamePublicationDirectory(root, backup);
     try {await renamePublicationDirectory(candidate, root);}

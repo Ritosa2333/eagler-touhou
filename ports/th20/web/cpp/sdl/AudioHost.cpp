@@ -16,6 +16,7 @@
 #define MINIAUDIO_IMPLEMENTATION
 #include "../../../portable/sdl/third_party/miniaudio.h"
 #include "../platform/Audio.hpp"
+#include <eagler/audio/SdlPlaybackQueue.hpp>
 #include <eagler/audio/WebSfx.hpp>
 namespace web_sfx = eagler::audio::web_sfx;
 #include <SDL3/SDL.h>
@@ -36,9 +37,9 @@ std::uint32_t word32(const std::uint8_t* p) { std::uint32_t v; std::memcpy(&v, p
 
 struct Host {
     ma_engine engine{};
-    SDL_AudioStream* stream = nullptr;
-    bool ready = false, paused = false, refilling = true, primed = false;
-    static constexpr int chunk = 1024, low = 2048, high = 3072;
+    eagler::audio::SdlPlaybackQueue playback;
+    bool ready = false, paused = false, primed = false;
+    static constexpr int chunk = 1024;
     std::uint64_t clock_ms = 1000;
     std::map<std::uint32_t, bool> events;
     std::uint32_t next_event = 1;
@@ -223,16 +224,15 @@ bool Device::initialize(std::uint32_t, std::uint32_t rate, std::uint32_t) {
     // short gain ramp to the game's own fades.
     cfg.defaultVolumeSmoothTimeInPCMFrames = 0;
     if (ma_engine_init(&cfg, &host.engine) != MA_SUCCESS) { host.error = 1; return false; }
-    // SDL Emscripten doubles this request to a 2048-frame output block.
-    SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "1024");
-    SDL_AudioSpec spec{SDL_AUDIO_F32, 2, static_cast<int>(std::min<std::uint32_t>(rate, 44100u))};
-    if (SDL_InitSubSystem(SDL_INIT_AUDIO))
-        host.stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
-    if (!host.stream) { ma_engine_uninit(&host.engine); host.error = 2; return false; }
+    if (!host.playback.open(static_cast<int>(std::min<std::uint32_t>(rate, 44100u)))) {
+        ma_engine_uninit(&host.engine);
+        host.error = 2;
+        return false;
+    }
     host.ready = true;
     host.paused = false;
     web_sfx::suspend(false);
-    SDL_ResumeAudioStreamDevice(host.stream);
+    host.playback.set_paused(false);
     return true;
 }
 
@@ -327,38 +327,31 @@ std::uint32_t render_frames(float* out, std::uint32_t count) {
 
 void pump() {
     if (!host.ready || host.paused) return;
-    int queued = std::max(0, SDL_GetAudioStreamQueued(host.stream)) / 8;
-    host.min_queued = std::min(host.min_queued, std::uint32_t(queued));
-    if (host.primed && queued == 0) ++host.empty_checks;
-    if (!host.refilling && queued < Host::low) host.refilling = true;
-    if (!host.refilling) return;
-    if (queued >= Host::high) { host.refilling = false; host.primed = true; return; }
-    for (int block = 0; block < (Host::high + Host::chunk - 1) / Host::chunk && queued < Host::high; ++block) {
-        float pcm[Host::chunk * 2]{};
-        const int frames = std::min(Host::chunk, Host::high - queued);
-        if (render_frames(pcm, frames) != frames) { host.error = 3; return; }
+    const auto result = host.playback.pump([](float* pcm, int frames) {
+        if (render_frames(pcm, frames) != frames) return false;
         double energy = 0;
         for (int i = 0; i < frames * 2; ++i) { auto& sample = pcm[i]; sample = std::clamp(sample, -1.f, 1.f); energy += double(sample) * sample; }
         host.rms = std::sqrt(energy / (frames * 2));
-        if (!SDL_PutAudioStreamData(host.stream, pcm, frames * 8)) { host.error = 4; return; }
-        ++host.pumps;
-        host.mixed_frames += frames;
-        queued += frames;
-    }
-    if (queued >= Host::high) { host.refilling = false; host.primed = true; }
+        return true;
+    });
+    host.min_queued = std::min(host.min_queued, std::uint32_t(result.queued_before));
+    if (host.primed && result.queued_before == 0) ++host.empty_checks;
+    host.pumps += result.blocks;
+    host.mixed_frames += result.frames;
+    using Status = eagler::audio::SdlPlaybackQueue::Status;
+    if (result.status == Status::filled) host.primed = true;
+    if (result.status == Status::mix_failed) host.error = 3;
+    if (result.status == Status::submit_failed) host.error = 4;
 }
 
 void pause(bool paused) {
     web_sfx::suspend(paused);
-    if (!host.stream) { host.paused = paused; return; }
     if (host.paused == paused) return;
     host.paused = paused;
-    if (paused) SDL_PauseAudioStreamDevice(host.stream);
-    else SDL_ResumeAudioStreamDevice(host.stream);
+    host.playback.set_paused(paused);
 }
 void shutdown() {
-    if (host.stream) SDL_DestroyAudioStream(host.stream);
-    host.stream = nullptr;
+    host.playback.close();
     if (host.ready) ma_engine_uninit(&host.engine);
     host.ready = false;
 }
@@ -369,7 +362,7 @@ const Statistics& statistics() {
     out.events = std::uint32_t(host.events.size());
     out.pumps = host.pumps;
     out.mixed_frames = host.mixed_frames;
-    out.queued_frames = host.stream ? std::uint32_t(std::max(0, SDL_GetAudioStreamQueued(host.stream)) / 8) : 0;
+    out.queued_frames = host.playback.queued_frames();
     out.empty_checks = host.empty_checks;
     out.min_queued = host.min_queued;
     out.error = host.error;

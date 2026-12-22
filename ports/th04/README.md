@@ -1,6 +1,6 @@
 # th04-port
 
-English | [简体中文](README_zh.md)
+English | [简体中文](README_zh.md) | [Adaptation](ADAPTATION.md)
 
 A port of *東方幻想郷 〜 Lotus Land Story* (TH04) for Windows and web browsers.
 

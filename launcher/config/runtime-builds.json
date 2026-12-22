@@ -684,7 +684,11 @@
         "build": [
           "scripts/build-eagler.mjs"
         ],
-        "commonMarker": "browser/directory-keyboard.mjs"
+        "commonMarker": "browser/directory-keyboard.mjs",
+        "commonInputs": [
+          "formats/th03-content.mjs",
+          "formats/th03-content.d.mts"
+        ]
       }
     },
     "thsss": {

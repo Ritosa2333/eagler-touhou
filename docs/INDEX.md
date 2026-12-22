@@ -1,6 +1,6 @@
 # 文档总表
 
-共 878 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 901 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -40,7 +40,7 @@
 | 作品入口 | [ports/th01/README.md](../ports/th01/README.md) | TH01 主项目适配 |
 | 作品入口 | [ports/th02/README.md](../ports/th02/README.md) | TH02 东方封魔录 · SoEW Native |
 | 作品入口 | [ports/th03/README.md](../ports/th03/README.md) | TH03 原生网页版本 |
-| 作品入口 | [ports/th04/README.md](../ports/th04/README.md) | TH04 主项目接入 |
+| 作品入口 | [ports/th04/README.md](../ports/th04/README.md) | th04-port |
 | 作品入口 | [ports/th05-mp/README.md](../ports/th05-mp/README.md) | 東方怪綺談 · 原生多人版 |
 | 作品入口 | [ports/th05/README.md](../ports/th05/README.md) | 東方怪綺談 · uth05win for Eagler |
 | 作品入口 | [ports/th06/README.md](../ports/th06/README.md) | 東方紅魔郷 TH06 |
@@ -111,12 +111,30 @@
 | 作品源码文档 | [ports/th02/native-solo/WEB.md](../ports/th02/native-solo/WEB.md) | SoEW Native Web：完整单人版 |
 | 作品源码文档 | [ports/th03/README-UPSTREAM.md](../ports/th03/README-UPSTREAM.md) | TH03《东方梦时空》· DOSBox-X 性能版 |
 | 作品源码文档 | [ports/th03/ROLLBACK.md](../ports/th03/ROLLBACK.md) | TH03 原生联机回滚 |
-| 作品源码文档 | [ports/th04/DOSBox-PC98核心优化与五部作品迁移指南.md](../ports/th04/DOSBox-PC98核心优化与五部作品迁移指南.md) | DOSBox-PC98 核心优化与五部作品迁移指南 |
-| 作品源码文档 | [ports/th04/LAN-试玩说明.md](../ports/th04/LAN-试玩说明.md) | 局域网双人／三人试玩：输入同步版 |
-| 作品源码文档 | [ports/th04/README-RELAY.md](../ports/th04/README-RELAY.md) | TH04 Relay 临时部署说明 |
-| 作品源码文档 | [ports/th04/README-UPSTREAM.md](../ports/th04/README-UPSTREAM.md) | TH04《东方幻想乡》· DOSBox-X 单机与合作版 |
-| 作品源码文档 | [ports/th04/TH04-PRACTICE-WEB.md](../ports/th04/TH04-PRACTICE-WEB.md) | TH04 网页单人练习工具 |
-| 作品源码文档 | [ports/th04/联机同时操作卡顿优化记录.md](../ports/th04/联机同时操作卡顿优化记录.md) | 联机同时操作卡顿优化记录 |
+| 作品源码文档 | [ports/th04/Game/Practice/README.md](../ports/th04/Game/Practice/README.md) | TH04 练习器接入 |
+| 作品源码文档 | [ports/th04/README_zh.md](../ports/th04/README_zh.md) | th04-port |
+| 作品源码文档 | [ports/th04/docs/TH05_TO_TH04_DELTA.md](../ports/th04/docs/TH05_TO_TH04_DELTA.md) | TH05 → TH04 triangulation delta |
+| 作品源码文档 | [ports/th04/docs/localization.md](../ports/th04/docs/localization.md) | TH04 多语言 |
+| 作品源码文档 | [ports/th04/docs/rec98-audit-combat.md](../ports/th04/docs/rec98-audit-combat.md) | TH04 修复副本复核 · 敌弹、激光、杂兵与特效 |
+| 作品源码文档 | [ports/th04/docs/rec98-audit-enemy-bullets.md](../ports/th04/docs/rec98-audit-enemy-bullets.md) | TH04 敌弹审计 · Codex |
+| 作品源码文档 | [ports/th04/docs/rec98-audit-remainder-batch19.md](../ports/th04/docs/rec98-audit-remainder-batch19.md) | TH04 Windows 移植 · Batch 19 后剩余项逐函数复核 |
+| 作品源码文档 | [ports/th04/docs/rec98-audit-replay-practice.md](../ports/th04/docs/rec98-audit-replay-practice.md) | TH04 续审 · RPY 回放、练习与进度隔离 |
+| 作品源码文档 | [ports/th04/docs/rec98-audit-round2.md](../ports/th04/docs/rec98-audit-round2.md) | TH04 第一轮 fixed 条目复核 |
+| 作品源码文档 | [ports/th04/docs/rec98-audit-status.md](../ports/th04/docs/rec98-audit-status.md) | ReC98 TH04 审计修复状态账本（与 GPT 审计清单同步） |
+| 作品源码文档 | [ports/th04/docs/rec98-audit-windows-host.md](../ports/th04/docs/rec98-audit-windows-host.md) | TH04 移植续审 · Windows 宿主、适配层与音频 |
+| 作品源码文档 | [ports/th04/docs/web.md](../ports/th04/docs/web.md) | TH04 浏览器版 |
+| 作品源码文档 | [ports/th04/tools/README_recorder.md](../ports/th04/tools/README_recorder.md) | DOSBox-X TH04 live recorder (Windows, Python 3.10+) |
+| 作品源码文档 | [ports/th04/tools/README_side_by_side.md](../ports/th04/tools/README_side_by_side.md) | TH04 双窗实时对照 / Live side-by-side comparison |
+| 作品源码文档 | [ports/th04/tools/README_trace.md](../ports/th04/tools/README_trace.md) | th04-port trace replay and differential tooling |
+| 作品源码文档 | [ports/th04/tools/audit/README.md](../ports/th04/tools/audit/README.md) | TH04 Windows 原版自动对照 |
+| 作品源码文档 | [ports/th04/tools/audit/detail-analysis.md](../ports/th04/tools/audit/detail-analysis.md) | 六面与 Extra 的帧内状态和绘制对照 |
+| 作品源码文档 | [ports/th04/tools/audit/fix-results-r10.md](../ports/th04/tools/audit/fix-results-r10.md) | R10 · Windows 逻辑复核与暂停、对白重绘 |
+| 作品源码文档 | [ports/th04/tools/audit/fix-results-r5.md](../ports/th04/tools/audit/fix-results-r5.md) | 七条固定路线的画面对照 · 2026-12-13 |
+| 作品源码文档 | [ports/th04/tools/audit/fix-results-r6.md](../ports/th04/tools/audit/fix-results-r6.md) | 四面双路线逐项复测 · 2026-12-13 |
+| 作品源码文档 | [ports/th04/tools/audit/fix-results-r7.md](../ports/th04/tools/audit/fix-results-r7.md) | Windows 二面、三面与共用提示复测 · 2026-12-13 |
+| 作品源码文档 | [ports/th04/tools/audit/fix-results-r8.md](../ports/th04/tools/audit/fix-results-r8.md) | Windows 文字层与扫描时序 · 2026-12-13 |
+| 作品源码文档 | [ports/th04/tools/audit/fix-results-r9.md](../ports/th04/tools/audit/fix-results-r9.md) | R9 五面、六面击破画面与扫描时序 |
+| 作品源码文档 | [ports/th04/tools/audit/fix-results.md](../ports/th04/tools/audit/fix-results.md) | 六面与 Extra 逐项修复复测 · 2026-12-13 |
 | 作品源码文档 | [ports/th05-mp/PRACTICE.md](../ports/th05-mp/PRACTICE.md) | uth05win Practice 工具 |
 | 作品源码文档 | [ports/th05-mp/README-UPSTREAM.md](../ports/th05-mp/README-UPSTREAM.md) | 这是被vibe coding魔改的uth05win |
 | 作品源码文档 | [ports/th05-mp/docs/DEVELOPMENT.md](../ports/th05-mp/docs/DEVELOPMENT.md) | TH05 多人版开发指南 |
@@ -495,6 +513,7 @@
 | 迁移记录 | [docs/migration/th02-eagler-20261025.md](migration/th02-eagler-20261025.md) | TH02 来源子树与主项目适配 |
 | 迁移记录 | [docs/migration/th03-eagler-20261025.md](migration/th03-eagler-20261025.md) | TH03 来源子树与主项目适配 |
 | 迁移记录 | [docs/migration/th04-eagler-20261025.md](migration/th04-eagler-20261025.md) | TH04 来源子树与主项目适配 |
+| 迁移记录 | [docs/migration/th04-native.md](migration/th04-native.md) | TH04 原生版与本机合作 |
 | 迁移记录 | [docs/migration/th12-subtree-20261024.md](migration/th12-subtree-20261024.md) | th12 子树继承 ｜ 上游同源历史 |
 | 迁移记录 | [docs/migration/th13-subtree-20261028.md](migration/th13-subtree-20261028.md) | th13 独立源码与子树维护 |
 | 迁移记录 | [docs/migration/th13mp-derivation-20261108.md](migration/th13mp-derivation-20261108.md) | th13-mp 目录来源登记（仓内派生） |
@@ -518,8 +537,10 @@
 | 历史记录 | [archive/shared-competition-20261204/README.md](../archive/shared-competition-20261204/README.md) | 共用评分与 th075 回放验收 |
 | 历史记录 | [archive/shared-input-audio-20261030/README.md](../archive/shared-input-audio-20261030/README.md) | 全作触点与音效核对 ｜ 2026-10-30 |
 | 历史记录 | [archive/site-recovery-20261028/README.md](../archive/site-recovery-20261028/README.md) | 网页入口回退发布 |
+| 历史记录 | [archive/th03-netplay-pacing-20261209/README.md](../archive/th03-netplay-pacing-20261209/README.md) | TH03 双端联机帧节奏 |
 | 历史记录 | [archive/th03-result-timing-20261207/README.md](../archive/th03-result-timing-20261207/README.md) | th03 胜负报告时机 |
 | 历史记录 | [archive/th03-room-options-20261207/README.md](../archive/th03-room-options-20261207/README.md) | th03 房间等待设置验证 |
+| 历史记录 | [archive/th03-spectator-replay-20261209/README.md](../archive/th03-spectator-replay-20261209/README.md) | TH03 选人观战、胜利演出与独立录像 |
 | 历史记录 | [archive/th05-battle-20261102/README.md](../archive/th05-battle-20261102/README.md) | TH05 多人战斗与双 Boss 转场 |
 | 历史记录 | [archive/th05-boss-demo-20261101/README.md](../archive/th05-boss-demo-20261101/README.md) | TH05 Boss 小图合批与待机演示 |
 | 历史记录 | [archive/th05-dialogue-20261102/README.md](../archive/th05-dialogue-20261102/README.md) | TH05 多人对话与切面同步 |
@@ -739,11 +760,13 @@
 | 许可证与声明 | [ports/th02/native-solo/LICENSE](../ports/th02/native-solo/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th02/native-solo/LICENSE-MIT-ORIGINAL](../ports/th02/native-solo/LICENSE-MIT-ORIGINAL) | LICENSE MIT ORIGINAL |
 | 许可证与声明 | [ports/th02/native-solo/NOTICE](../ports/th02/native-solo/NOTICE) | NOTICE |
-| 许可证与声明 | [ports/th04/web/room-ui-assets/LICENSE.txt](../ports/th04/web/room-ui-assets/LICENSE.txt) | MIT License |
-| 许可证与声明 | [ports/th04/web/vendor/dosbox-x/LICENSE](../ports/th04/web/vendor/dosbox-x/LICENSE) | LICENSE |
-| 许可证与声明 | [ports/th04/web/vendor/dosbox-x/NOTICE.md](../ports/th04/web/vendor/dosbox-x/NOTICE.md) | DOSBox-X / js-dos runtime for TH04 |
-| 许可证与声明 | [ports/th04/web/vendor/np2/LICENSE](../ports/th04/web/vendor/np2/LICENSE) | LICENSE |
-| 许可证与声明 | [ports/th04/web/vendor/np2/NOTICE.md](../ports/th04/web/vendor/np2/NOTICE.md) | Upstream components |
+| 许可证与声明 | [ports/th04/LICENSE](../ports/th04/LICENSE) | LICENSE |
+| 许可证与声明 | [ports/th04/THIRD_PARTY_NOTICES.txt](../ports/th04/THIRD_PARTY_NOTICES.txt) | THIRD-PARTY SOFTWARE NOTICES AND LICENSES |
+| 许可证与声明 | [ports/th04/third_party/eagler-common/LICENSE](../ports/th04/third_party/eagler-common/LICENSE) | LICENSE |
+| 许可证与声明 | [ports/th04/third_party/imgui/LICENSE.txt](../ports/th04/third_party/imgui/LICENSE.txt) | The MIT License (MIT) |
+| 许可证与声明 | [ports/th04/third_party/licenses/PMD-AGPL-3.0.txt](../ports/th04/third_party/licenses/PMD-AGPL-3.0.txt) | GNU AFFERO GENERAL PUBLIC LICENSE |
+| 许可证与声明 | [ports/th04/third_party/licenses/SDL3.txt](../ports/th04/third_party/licenses/SDL3.txt) | SDL3 |
+| 许可证与声明 | [ports/th04/third_party/licenses/winpthreads.txt](../ports/th04/third_party/licenses/winpthreads.txt) | /* |
 | 许可证与声明 | [ports/th05-mp/LICENSE](../ports/th05-mp/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th05-mp/third_party/imgui/LICENSE.txt](../ports/th05-mp/third_party/imgui/LICENSE.txt) | The MIT License (MIT) |
 | 许可证与声明 | [ports/th05/LICENSE](../ports/th05/LICENSE) | LICENSE |
@@ -873,7 +896,7 @@
 | 许可证与声明 | [services/relay/LICENSE](../services/relay/LICENSE) | LICENSE |
 | 许可证与声明 | [services/telemetry/LICENSE](../services/telemetry/LICENSE) | LICENSE |
 | 许可证与声明 | [services/turn/LICENSE](../services/turn/LICENSE) | LICENSE |
-| 协作约定 | [AGENTS.md](../AGENTS.md) | 作品适配必须复用共享界面 |
+| 协作约定 | [AGENTS.md](../AGENTS.md) | 开发与 PR 审查 |
 | 协作约定 | [launcher/tools/maintainer/operator-delivery/payload/AGENTS.md](../launcher/tools/maintainer/operator-delivery/payload/AGENTS.md) | 部署代理约定 |
 | 协作约定 | [ports/th13-mp/AGENTS.md](../ports/th13-mp/AGENTS.md) | th13-mp 端口局部入口 |
 | 协作约定 | [ports/th13/AGENTS.md](../ports/th13/AGENTS.md) | th13 端口局部入口 |

@@ -2,7 +2,7 @@
 // Pass --practice-seed for the fixed-seed input flow.
 // Pass --boss-gauge to reach the default boss directly in solo Practice.
 // Pass --marisa-clock to check the Stage 4 boss countdown and orb notice.
-// Pass --about to check the disclaimer on the About page.
+// Pass --about to check the About page and Extra access, with --touch to check suppression.
 // Pass --focus-setting to exercise the saved Slow Movement option in Story.
 // Pass --logic-fps to check the solo logic counter while playing and paused.
 // Pass --rapid-taps to check repeated playfield taps during gameplay.
@@ -102,6 +102,12 @@ try {
   }
   await openTh02();
   assert.equal(await page.$('#th02LocalCoop'),null,'the single-player page has no local co-op entry');
+  await page.locator('#launch').click();
+  const install='.game-install-dialog [data-install-action=download]:not(:disabled)';
+  await page.waitForSelector(install,{visible:true});
+  await page.evaluate(()=>document.querySelector('.game-install-dialog .install-resource-music [aria-checked="true"]')?.click());
+  await page.click(install);
+  await page.waitForSelector('.game-install-dialog',{hidden:true});
   const frame=await launchSoew();
   assert.equal(clearStates[0],'extra_unlocked=0 main_clears=000 extra_clears=000','clean browser profile starts without imported progress');
   const events=()=>page.evaluate(()=>window.runtimeEvents);
@@ -215,16 +221,51 @@ try {
     await press('ArrowUp'); // Story → Quit → About.
     await press('ArrowUp');
     await press('Enter');
-    await frame.waitForFunction(()=>{
+    const onAbout=()=>{
       const c=document.querySelector('canvas'),ctx=c.getContext('2d');
       const sx=c.width/640,sy=c.height/400;
-      const hasText=(y,color)=>{
-        const line=ctx.getImageData(Math.round(32*sx),Math.round(y*sy),Math.round(160*sx),Math.round(16*sy)).data;
+      const hasText=(y,color,x=32)=>{
+        const line=ctx.getImageData(Math.round(x*sx),Math.round(y*sy),Math.round(160*sx),Math.round(16*sy)).data;
         return line.some((v,i)=>i%4===0&&(v<<16|line[i+1]<<8|line[i+2])===color);
       };
       return [72,96,204,248].every(y=>hasText(y,0xffffff))&&
-        [114,140,158,176].every(y=>hasText(y,0xdfc9e9));
-    },{timeout:5000});
+        [114,140,158,176].every(y=>hasText(y,0xdfc9e9))&&hasText(350,0xdfc9e9,448);
+    };
+    await frame.waitForFunction(onAbout,{timeout:5000});
+    await wait(350);
+    for(const key of 'riqka')await press(key);
+    await wait(1050);
+    assert(await frame.evaluate(onAbout),'wrong name stays on About');
+    for(const key of 'rika')await press(key);
+    await wait(1050);
+    if(touch){
+      assert(await frame.evaluate(onAbout),'touch mode ignores the name');
+      console.log('PASS TH02 touch mode ignores RIKA');
+    }else{
+      const enterExtra=async game=>{
+        await press('Enter');
+        await game.waitForFunction(()=>{
+          if(!/ショット選択|choose shot|选择机体|選擇機體/u.test(document.title))return false;
+          const c=document.querySelector('canvas'),sx=c.width/640,sy=c.height/400;
+          // Only Extra shows the fixed resources note above the shot choices.
+          const line=c.getContext('2d').getImageData(32*sx,56*sy,360*sx,32*sy).data;
+          return line.some((v,i)=>i%4===0&&v===255&&line[i+1]===255&&line[i+2]===255);
+        },{timeout:5000});
+        await wait(700);
+        await press('Enter');
+        await game.waitForFunction(()=>/一時停止|Esc: Pause|暂停菜单|暫停選單/u.test(document.title),{timeout:10000});
+      };
+      await enterExtra(frame);
+      await openTh02();
+      const reopened=await launchSoew();
+      assert.deepEqual(clearStates,[clearStates[0],clearStates[0]],'the pass does not grant any clears');
+      await openStoryShots(reopened);
+      await press('Escape');
+      await wait(1050);
+      await press('ArrowDown');
+      await enterExtra(reopened);
+      console.log('PASS TH02 RIKA selects Extra and persists without granting clears');
+    }
   } else if(practiceSeed||bossGauge) {
     await press('Escape'); // Story shot select → title.
     await wait(1050);

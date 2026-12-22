@@ -21,12 +21,13 @@ inline StageBackground::Palette shot_palette(StageBackground::Palette palette,un
     }
     return palette;
 }
-// TH05's view-only curve: 20% up close, rising to roughly 50% farther away.
+// Match TH05's ProximityAlpha before converting to the 0..256 blend scale.
 inline unsigned view_opacity(bool local,bool ghost,int dx,int dy){
     unsigned alpha=ghost?80:255;
     if(!local){
         const auto distance=std::sqrt(float(dx*dx+dy*dy));
-        const auto teammate=distance>=100.f?128u:std::min(128u,51u+unsigned(std::max(0.f,distance-50.f)*204.f/50.f));
+        const auto progress=(std::max(50.f,distance)-50.f)/50.f;
+        const auto teammate=std::min(128u,51u+unsigned(progress*(255-51)));
         alpha=std::min(alpha,teammate);
     }
     return (alpha*256+127)/255;

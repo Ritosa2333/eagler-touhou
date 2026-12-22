@@ -3,8 +3,9 @@ import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 const source=fs.readFileSync(process.env.TH128_PLAY_SOURCE??new URL('../site/play.mjs',import.meta.url),'utf8');
-const body=['ensureOriginalTitleAudio','finishNormalPostrunMain','advanceNormalPostrun'].map(name=>{
- const start=source.indexOf('async function '+name+'(');assert(start>=0,'Missing production function '+name);
+const body=['applyTitleAudioLevels','ensureOriginalTitleAudio','finishNormalPostrunMain','advanceNormalPostrun'].map(name=>{
+ const keyword=name==='applyTitleAudioLevels'?'function ':'async function ';
+ const start=source.indexOf(keyword+name+'(');assert(start>=0,'Missing production function '+name);
  return source.slice(start,source.indexOf('\n}',start)+2);
 }).join('\n');
 function environment(){

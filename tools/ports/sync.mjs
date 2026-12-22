@@ -68,6 +68,11 @@ export function plan(cwd, pair, from, manual = false) {
     if (!manual && !['A', 'M', 'D'].includes(status)) throw Error(`需要人工处理的文件类型：${status} ${path}`);
     if (!path.startsWith(pair.normal + '/')) throw Error('源目录不匹配');
     const suffix = path.slice(pair.normal.length + 1);
+    if (pair.patch && suffix.startsWith('src/')) {
+      if (!manual) throw Error('源码由补丁展开，请用 npm run mp -- edit ' + pair.normal.split('/').at(-1));
+      entries.push({path});
+      continue;
+    }
     const destination = pair.multiplayer + '/' + suffix;
     if (manual) { entries.push({path: destination}); continue; }
     const absolute = resolve(cwd, destination);
@@ -94,6 +99,19 @@ export function main(args = process.argv.slice(2), cwd = root) {
   const option = name => { const index = rest.indexOf(name); return index < 0 ? undefined : rest[index + 1]; };
   const path = resolve(cwd, statePath);
   const state = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {schema: 'eagler-touhou/port-sync/1', pairs: {}};
+  if (command === 'review') {
+    if (!game || (game !== 'all' && !state.pairs[game])) throw Error('请选择已登记的作品或 all');
+    const pair = state.pairs[game], watchName = option('--watch');
+    const watch = pair?.watches?.[watchName];
+    if (watchName && !watch) throw Error('请选择已登记的作品及其监控目录');
+    const ref = option('--base') ?? watch?.base ?? pair?.base;
+    if (!ref) throw Error('审查所有作品需要 --base <commit>');
+    const pairs = game === 'all' ? state.pairs : {[game]: {...pair, paths: watch?.paths}};
+    const base = commit(cwd, ref), from = commit(cwd, option('--from') ?? 'HEAD');
+    const includePatchChanges = Boolean(option('--base'));
+    return import('./mp-review.mjs').then(({review}) =>
+      console.log(review(cwd, pairs, {base, from, includePatchChanges})));
+  }
   const save = () => writeFileSync(path, JSON.stringify(state, null, 2) + '\n');
   const layout = JSON.parse(readFileSync(resolve(cwd, 'launcher/config/workspace.json'), 'utf8')).repositories;
   if (command === 'init') {
@@ -137,6 +155,7 @@ export function main(args = process.argv.slice(2), cwd = root) {
       if (pair.origin) console.log(`原仓库 | normal ${pair.origin.normalCommit.slice(0, 12)} | MP ${pair.origin.multiplayerCommit.slice(0, 12)} | 共同祖先 ${pair.origin.mergeBases.map(ref => ref.slice(0, 12)).join(', ') || '无，分别保留原历史'}`);
       const scopes = watch ? [[watchName, watch]] : rest.includes('--all') ? [] : Object.entries(pair.watches ?? {});
       if (!scopes.length) scopes.push(['all', pair]);
+      else if (pair.patch && !watch) console.log('使用 status ' + title + ' --all 查看监控范围外的路径。');
       for (const [name, entry] of scopes) {
         ancestor(cwd, entry.base, 'HEAD');
         const paths = entry.paths?.map(path => `${pair.normal}/${path}`) ?? [pair.normal];
@@ -155,7 +174,7 @@ export function main(args = process.argv.slice(2), cwd = root) {
       console.log(text(cwd, ['diff', progress.base, from, '--', ...paths]));
       continue;
     }
-    if (!['merge', 'record'].includes(command) || !game) throw Error('命令：init/watch/status/diff/log/merge/record <game>');
+    if (!['merge', 'record'].includes(command) || !game) throw Error('命令：init/watch/status/diff/log/review/merge/record <game>');
     if (pair.watches && !watch && !rest.includes('--all')) throw Error('请选择 --watch <name>；同步整个目录显式使用 --all');
     const note = option('--note');
     if ((rest.includes('--apply') || command === 'record') && !note) throw Error('登记同步需要 --note 记录多人版的处理');
@@ -190,5 +209,5 @@ export function main(args = process.argv.slice(2), cwd = root) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  try { main(); } catch (error) { console.error(error.message); process.exitCode = 1; }
+  try { await main(); } catch (error) { console.error(error.message); process.exitCode = 1; }
 }

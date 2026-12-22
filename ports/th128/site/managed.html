@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>妖精大戦争</title>
+  <link rel="stylesheet" href="./play.css">
+  <script type="module" src="./import-entry.mjs"></script>
+</head>
+<body>
+  <main hidden>
+    <section class="screen">
+      <div id="gameViewport" class="game-viewport">
+        <canvas id="game" width="1280" height="960" tabindex="0" aria-label="妖精大战争"></canvas>
+        <canvas id="thprac-imgui" width="640" height="480" aria-label="Purple thprac" hidden></canvas>
+        <div id="runtime-overlay" class="runtime-overlay" role="status" hidden>
+          <strong id="runtime-overlay-title"></strong>
+          <p id="runtime-overlay-frame"></p>
+          <p id="runtime-overlay-message"></p>
+        </div>
+      </div>
+    </section>
+    <p id="status" role="status" hidden></p>
+  </main>
+  <pre id="error" role="alert" hidden></pre>
+</body>
+</html>

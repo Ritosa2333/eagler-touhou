@@ -740,9 +740,10 @@ void animated_backgrounds(const fs::path &root){
                     check(std::equal(sharp.begin()+at(174,y),sharp.begin()+at(274,y),smooth.begin()+at(174,y)));
             }
         // Full palette, fade out, hold invisible, fade in, full palette.
-        for(auto [position,value]:std::array<std::pair<unsigned,unsigned>,7>{{
+        constexpr std::array<std::pair<unsigned,unsigned>,7> phases{{
             {160,0x808080},{204,0x404040},{216,0},{256,0},{352,0},{372,0x404040},{400,0x808080}
-        }}){
+        }};
+        for(auto [position,value]:phases){
             s.scroll.display_pixels=position;
             s.rendered_page=0;s.render(sharp);
             s.rendered_page=1;s.render(next);
@@ -751,7 +752,17 @@ void animated_backgrounds(const fs::path &root){
             s.render(next,true,true,128);
             check(std::abs(int(next[at(176,160)]&255)-int(value&255))<=6);
         }
-        s.reduced_effects=true;s.render(sharp);check(sharp[at(176,160)]==0);
+        // Reduced effects retain the same gradual fade for players and spectators.
+        s.reduced_effects=true;
+        s.enable_coop({3,3,1,2,3,{0,0,0}});
+        for(auto [position,value]:phases){
+            s.scroll.display_pixels=position;
+            for(auto seat:std::array<std::optional<unsigned>,4>{std::nullopt,0u,1u,2u}){
+                s.render(smooth,true,true,motion_subpixels,nullptr,1,seat);
+                check(smooth[at(176,160)]==value);
+            }
+        }
+        s.runtime.scroll.done=true;s.render(sharp);check(sharp[at(176,160)]==0);
     }
     {
         auto s=EncounterScene::load(root,3,0,1,2,3);
@@ -761,8 +772,8 @@ void animated_backgrounds(const fs::path &root){
             {160,false},{4700,true},{4858,false},{5072,true}
         }}){
             s.scroll.display_pixels=position;
-            s.reduced_effects=false;s.render(sharp);
-            s.reduced_effects=true;s.render(next);
+            s.runtime.scroll.done=false;s.render(sharp);
+            s.runtime.scroll.done=true;s.render(next);
             check((sharp!=next)==visible);
             if(visible){
                 const auto orange=0xff9900u;
@@ -774,8 +785,8 @@ void animated_backgrounds(const fs::path &root){
         for(unsigned position:{4700u,4810u,4858u,4976u,5072u}){
             s.scroll.display_pixels=position;
             for(unsigned phase:{0u,64u,128u,192u,motion_subpixels}){
-                s.reduced_effects=false;s.render(smooth,true,true,phase);
-                s.reduced_effects=true;s.render(next,true,true,phase);
+                s.runtime.scroll.done=false;s.render(smooth,true,true,phase);
+                s.runtime.scroll.done=true;s.render(next,true,true,phase);
                 unsigned lit=0;
                 for(int y=150;y<252;++y)for(int x=174;x<274;++x)
                     if(smooth[at(x,y)]!=next[at(x,y)]){
@@ -855,6 +866,36 @@ void boss_backgrounds(const fs::path &root){
             s->render(sharp);s->render(smooth,true,true,128,&previous);
             check(sharp[at(64,64)]==0x342044&&smooth[at(64,64)]==0x1e1026);
             check(replay_state_digest(*s)==before);
+
+            // Beam returns from y=92 to y=272 in one tick. Check actual sprite
+            // placement with and without a full motion snapshot (netplay).
+            MimaCore::Hooks hooks;hooks.random8=[](){return 1u;};
+            s->mima.start_practice_phase(1,hooks);
+            s->mima.phase_frame=169;
+            for(auto &color:s->background.palette)color={255,255,255};
+            s->tick(0);s->tick(0);
+            check(s->mima.top==92);
+            s->capture_motion(previous);s->tick(0);
+            check(s->mima.top==272);
+            s->mima_draws.clear();
+            const auto state=replay_state_digest(*s);
+            s->render(sharp,false,false,128,&previous);
+            const auto first_row=[&](const auto &pixels){
+                for(int y=16;y<320;++y)for(int x=s->mima.left;x<s->mima.left+144;++x)
+                    if(pixels[at(x,y)]==0xffffff)return y;
+                return -1;
+            };
+            const auto bottom=first_row(sharp);
+            check(bottom>=272);
+            for(auto phase:{0u,64u,128u,192u,256u}){
+                s->render(smooth,false,true,phase,&previous);
+                check(first_row(smooth)==bottom-180+int(phase/64)*45);
+                s->render(smooth,false,true,phase);
+                check(first_row(smooth)==bottom-180+int(phase/64)*45);
+            }
+            check(s->mima.top==272&&replay_state_digest(*s)==state);
+            s->mima.phase_frame=198;s->tick(0);
+            check(!s->mima.beam_from_y);
         }else{
             s->background.palette[4]={255,0,255};
             s->tick(0);
@@ -1084,8 +1125,22 @@ void interpolated_gameplay(const fs::path &root){
     check(at(old,160,200)==0xffffff&&at(mid,160,200)==0x7f7f7f&&at(mid,160,201)==0x7f7f7f&&at(current,160,201)==0xffffff);
     check(at(old,220,200)==0x7f7f7f&&at(mid,220,200)==0x3f3f3f&&at(mid,221,200)==0x3f3f3f);
     check(at(current,221,200)==0x7f7f7f&&at(sharp,221,200)==0x7f7f7f&&at(mid,240,200)==0xffffff);
-    check(at(old,282,200)==0xffffff&&at(mid,282,200)==0x7f7f7f&&at(current,282,200)==0);
-    check(current==sharp&&digest==replay_state_digest(scene));
+    check(at(sharp,282,200)==0&&at(sharp,282,201)==0xffffff);
+    for(unsigned phase=0;phase<=256;phase+=16){
+        scene.render(mid,true,true,phase,&prev);
+        double light=0,cy=0,xx=0,yy=0;
+        for(int y=199;y<=209;++y)for(int x=279;x<=288;++x){
+            const auto v=at(mid,x,y)&255;
+            const double dx=x-283.5,dy=y-203.5-phase/256.0;
+            light+=v;cy+=v*dy;xx+=v*dx*dx;yy+=v*dy*dy;
+        }
+        check(std::abs(light-52*255)<52&&std::abs(cy)<light*0.03);
+        check(std::abs(xx-yy)<xx*0.01);
+    }
+    check(digest==replay_state_digest(scene));
+    bullet.flag=0;
+    scene.render(current,true,true,256,&prev);scene.render(sharp,true,false,128,&prev);
+    check(current==sharp);
     // Replacing an item in the same slot must not animate it from the old item.
     item.age=1;item.top[0]=240*16;
     scene.render(mid,true,true,0,&prev);
