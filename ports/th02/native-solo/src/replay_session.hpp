@@ -10,12 +10,14 @@ namespace soew {
 // All run-affecting launch options live here. The host attaches audio output
 // and owns rendering, keyboard synthesis, focus, and fixed-clock scheduling.
 inline EncounterScene load_replay_scene(const std::filesystem::path &root,const NativeReplayConfig &c,Language language=Language::Japanese){
-    const bool stock_boss_timing=c.rules_revision==stock_boss_rules_revision;
+    const bool stock_battle=c.rules_revision==stock_battle_rules_revision;
+    const bool stock_boss_timing=stock_battle||c.rules_revision==stock_boss_rules_revision;
     const bool story_weather=c.rules_revision==story_weather_rules_revision||(stock_boss_timing&&!c.extra);
     if(story_weather||stock_boss_timing)language=c.english?Language::English:Language::Japanese;
     auto s=EncounterScene::load(root,c.stage,c.shot,c.rank,c.lives,c.bombs,language);
     if(story_weather)s.story_weather.emplace();
     s.stock_boss_timing=stock_boss_timing;
+    s.stock_battle=stock_battle;
     if(c.extra)s.enable_extra();
     if(c.stage4_trial){
         if(c.stage!=3)throw std::runtime_error("Stage 4 trial requires Stage 4");
@@ -136,6 +138,7 @@ inline std::uint64_t replay_state_digest(const EncounterScene &s){
     }
     if(s.stock_boss_timing)
         h.fields(stock_boss_rules_revision,s.language,s.reduced_effects,s.preboss_score_pending,s.mima_frame_suspended,s.stones.stock_sweep_limit);
+    if(s.stock_battle)h.fields(stock_battle_rules_revision);
     return h.value;
 }
 
@@ -263,7 +266,7 @@ public:
             if(!run.summary||!native_replay_detail::valid_practice_config(run.config,*run.practice))
                 throw std::runtime_error("Invalid Practice replay session");
             practice_=run.practice;
-            practice_session_.emplace(practice_->spec,std::nullopt,practice_->spec.seed);
+            practice_session_.emplace(practice_->spec,practice_->spec.seed);
         }
     }
     const std::optional<NativeReplaySummary> &summary()const{return summary_;}

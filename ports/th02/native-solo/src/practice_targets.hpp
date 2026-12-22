@@ -1,7 +1,8 @@
 #pragma once
-#include "practice_menu.hpp"
+#include "practice/contract.hpp"
 #include "stage3_practice_evidence.hpp"
 #include <optional>
+#include <stdexcept>
 
 namespace soew {
 // Azinn OP/MAIN identities and direct scroll coordinates; published selections
@@ -56,6 +57,25 @@ inline const auto practice_chapters=[] {
 
 inline PracticeCapabilities practice_capabilities(){
     PracticeCapabilities c;
+    c.phase_label=[](std::wstring_view name,Language lang)->std::wstring{
+        static constexpr LocalizedText phases[]={
+            {L"内側の魔石",L"INNER STONES",L"内侧魔石",L"內側魔石"},
+            {L"外側の魔石",L"OUTER STONES",L"外侧魔石",L"外側魔石"},
+            {L"北の魔石：開く",L"NORTH OPENING",L"北方魔石：开启",L"北方魔石：開啟"},
+            {L"北の魔石：閉じる",L"NORTH CLOSED",L"北方魔石：闭合",L"北方魔石：閉合"},
+            {L"北の魔石：最終",L"NORTH FINAL",L"北方魔石：最终阶段",L"北方魔石：最終階段"},
+            {L"第１攻撃",L"FIRST",L"第一轮攻击",L"第一輪攻擊"},
+            {L"第２攻撃",L"SECOND",L"第二轮攻击",L"第二輪攻擊"},
+            {L"第３攻撃",L"THIRD",L"第三轮攻击",L"第三輪攻擊"},
+            {L"複合攻撃",L"MIXED",L"复合攻击",L"複合攻擊"},
+            {L"最終形態",L"FINAL FORM",L"最终形态",L"最終型態"},
+            {L"最終段階",L"FINAL PHASE",L"最终阶段",L"最終階段"},
+        };
+        for(const auto &phase:phases)if(name==phase.en)return phase(lang);
+        if(name.starts_with(L"ROUND "))return localized(lang,L"ラウンド ",L"ROUND ",L"回合 ",L"回合 ")+std::wstring(name.substr(6));
+        if(name.starts_with(L"PHASE "))return localized(lang,L"段階 ",L"PHASE ",L"阶段 ",L"階段 ")+std::wstring(name.substr(6));
+        return std::wstring(name);
+    };
     for(int stage=0;stage<practice_stage_count;++stage){
         c.allowed_sections[stage]={PracticeSection::StageStart,PracticeSection::Chapter,PracticeSection::Midboss,PracticeSection::Boss};
         if(stage==3)c.allowed_sections[stage].insert(c.allowed_sections[stage].end()-1,PracticeSection::Midboss2);

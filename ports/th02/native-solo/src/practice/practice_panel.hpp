@@ -30,13 +30,6 @@ struct PracticePanel {
         show(target);stage_cursor=menu.spec.stage;shot=menu.spec.shot;
         focus=Field::Start;
     }
-    bool open_from_shot(PracticeMenu &menu,Menu &native){
-        if(!native.practice_shot_select()||!native.shot_confirmed)return false;
-        open(menu);shot=native.shot;
-        native.shot_screen=native.shot_confirmed=false;
-        menu.allowed=false;
-        return true;
-    }
     static Row recipe_row(Field f){
         constexpr std::array rows={Row::Section,Row::Chapter,Row::Phase,Row::Rank,
             Row::DynamicRank,Row::Power,Row::Lives,Row::Bombs,Row::RespawnBombs,Row::Dialogue,
@@ -106,22 +99,26 @@ struct PracticePanel {
         if(menu.slider_value(recipe_row(focus)))return p.x>=value_left(focus)?unsigned(PracticeMenu::confirm):0u;
         return p.x<500?PracticeMenu::left:PracticeMenu::right;
     }
-    PracticeMenu::Action update(PracticeMenu &menu,unsigned input){
+    PracticeMenu::Action update(PracticeMenu &menu,unsigned input,bool keep_target=false){
         using A=PracticeMenu::Action;using F=Field;using M=PracticeMenu;
         if(!input||!menu.allowed||menu.number_editing())return menu.update(input);
         if(page==Page::Stages){
             menu.allowed=false;
             if(input&M::cancel)return A::Back;
-            if(input&M::up)stage_cursor=Menu::ring(stage_cursor,-1,practice_stage_count);
-            if(input&M::down)stage_cursor=Menu::ring(stage_cursor,1,practice_stage_count);
-            if(input&M::confirm){menu.spec.shot=shot;menu.select_stage(stage_cursor);show(Page::Setup);focus=F::Start;}
+            if(input&M::up)stage_cursor=practice_ring(stage_cursor,-1,practice_stage_count);
+            if(input&M::down)stage_cursor=practice_ring(stage_cursor,1,practice_stage_count);
+            if(input&M::confirm){
+                menu.spec.shot=shot;
+                if(!keep_target||stage_cursor!=menu.spec.stage)menu.select_stage(stage_cursor);
+                show(Page::Setup);focus=F::Start;
+            }
             return A::None;
         }
         if(input&M::cancel){show(Page::Stages);menu.allowed=false;return A::None;}
         if(input&(M::up|M::down)){
             const auto visible=fields(menu);
             const auto at=std::find(visible.begin(),visible.end(),focus)-visible.begin();
-            focus=visible[Menu::ring(int(at),(input&M::up)?-1:1,int(visible.size()))];
+            focus=visible[practice_ring(int(at),(input&M::up)?-1:1,int(visible.size()))];
             menu.allowed=false;return A::None;
         }
         if(input&(M::left|M::right)){

@@ -15,6 +15,7 @@ struct PlayerLife {
     std::optional<unsigned> pattern;
     std::uint8_t invincibility=0,miss_frame=0,lives=2,bombs=3,start_bombs=3,power=1;
     bool hit=false,miss_active=false,bomb_invincible=false,game_over=false;
+    bool consume_life_on_respawn=false;
     int playperf=0;
     int respawn_x=208;
     static int playperf_max(unsigned difficulty){return difficulty==0?4:16;}
@@ -48,11 +49,14 @@ struct PlayerLife {
         else if(miss_frame==24){
             invincibility=220;if(!lock_rank){playperf=playperf>2?0:playperf-2;if(playperf<-6)playperf=-6;}
             sparks(back,32);
+            // Frame 24 decides this miss; F2 can change before respawn on frame 43.
+            consume_life_on_respawn=lives>0&&(!infinite_lives||protect_last);
             if(lives==0&&!infinite_lives){miss_frame=0;effects.push_back({MissItems,positions[back].x,positions[back].y,0,0,true});game_over=true;hit=false;}
             else{if(!keep_power){power=1;effects.push_back({PowerChanged,0,0,1});}effects.push_back({MissItems,positions[back].x,positions[back].y,0,0,false});}
         }else if(miss_frame<43)positions[back].y+=4;
         else if(miss_frame==43){
-            if(!infinite_lives||(protect_last&&lives>0)){--lives;effects.push_back({LivesChanged,0,0,lives});}bombs=static_cast<std::uint8_t>(start_bombs+(lives==0?2:0));effects.push_back({BombsChanged,0,0,bombs});sparks(back,16);
+            if(consume_life_on_respawn){--lives;effects.push_back({LivesChanged,0,0,lives});}
+            bombs=static_cast<std::uint8_t>(start_bombs+(lives==0?2:0));effects.push_back({BombsChanged,0,0,bombs});sparks(back,16);
             positions[0]=positions[1]={respawn_x,366};
         }else if(miss_frame<68){positions[back].y-=2;draw=positions[back];pattern=0;}
         else{miss_frame=0;miss_active=false;hit=false;}
