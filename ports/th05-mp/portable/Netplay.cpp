@@ -1,6 +1,7 @@
 #include "../Game/Coop/Rollback.h"
 #include "../Game/Stage/Stage.h"
 #include "../Game/Game.h"
+#include <eagler/netplay/ConfirmedInputClock.hpp>
 #include <eagler/netplay/NetplayCore.hpp>
 #include <eagler/netplay/RollbackJournal.hpp>
 #include <eagler/netplay/RollbackReplayBudget.hpp>
@@ -17,6 +18,7 @@ extern "C" unsigned th05_coop_checksum();
 namespace th5w { namespace coop {
 namespace {
 Netplay::RollbackCore core;
+Netplay::ConfirmedInputClock captureClock;
 Netplay::RollbackJournal journal;
 constexpr int MaxPredictionFrames=8;
 unsigned nextFrame=0,frontier=0,rollbacks=0,resimulated=0,predicted=0,lastBytes=0,worldRevision=0;
@@ -100,7 +102,13 @@ EMSCRIPTEN_KEEPALIVE int th05_net_reset(int delay,int limit){
  Netplay::RollbackJournalConfig storage;storage.maxFrames=10;storage.maxBytesPerFrame=1024*1024;storage.maxBlocksPerFrame=64;storage.coalesceRestore=true;storage.fastBulkCopy=true;
  if(!core.Reset(config)||!journal.Reset(storage))return 0;
  for(int frame=0;frame<delay;frame++)for(int seat=0;seat<Run().count;seat++)if(seat!=Run().local)core.SubmitRemoteInput(seat,frame,{});
- active=true;return 1;
+ captureClock.Reset();active=true;return 1;
+}
+// After stage clear the ending cannot be rolled back. Keep sending new
+// samples while waiting for exact inputs, without queuing combat or pause.
+EMSCRIPTEN_KEEPALIVE int th05_net_can_capture(unsigned capture){
+ using namespace th5w::coop;
+ return captureClock.CanCapture(capture,frontier,!Stage(),emscripten_get_now()*1000);
 }
 EMSCRIPTEN_KEEPALIVE int th05_net_input(int seat,unsigned frame,int buttons,float x,float y,int motionMode){
  using namespace th5w::coop;
@@ -109,7 +117,12 @@ EMSCRIPTEN_KEEPALIVE int th05_net_input(int seat,unsigned frame,int buttons,floa
  // Relative touch samples are once-only deltas; absolute field targets can be
  // retained by prediction. Neither path reads a device during historical ticks.
  in.analogMode=motionMode>=2?Netplay::AnalogMode::DirectTouch:Netplay::AnalogMode::DirectTouchDelta;
- if(seat==Run().local){if(frame<unsigned(core.LocalFrameForCapture(0)))return 0;return core.ScheduleLocalInput(frame-core.LocalFrameForCapture(0),in);}
+ if(seat==Run().local){
+  const auto delay=core.LocalFrameForCapture(0);
+  if(frame<delay||!core.ScheduleLocalInput(frame-delay,in))return 0;
+  captureClock.Captured(emscripten_get_now()*1000,2);
+  return 1;
+ }
  auto result=core.SubmitRemoteInput(seat,frame,in);
  return result!=Netplay::RemoteInputResult::ConflictingConfirmedInput&&result!=Netplay::RemoteInputResult::TooOld&&result!=Netplay::RemoteInputResult::InvalidPlayer;
 }

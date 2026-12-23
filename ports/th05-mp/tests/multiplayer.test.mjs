@@ -84,6 +84,7 @@ for(const count of [2,3])test(`${count} native seats confirm identical inputs wi
   let sample=0,inputs=[],frame=0;const ledger=Array.from({length:count},()=>new Map());
   const module={
    _th05_net_reset(delay){for(let f=0;f<delay;f++)for(const lane of ledger)lane.set(f,[0,0,0,0]);return 1;},
+   _th05_net_can_capture:capture=>capture===frame,
    _th05_net_input(seat,f,...input){ledger[seat].set(f,input);return 1;},
    _th05_net_advance(){if(ledger.some(lane=>!lane.has(frame)))return 0;logs[local].push(ledger.map(lane=>lane.get(frame)));++frame;return 1;},
    _th05_net_confirmed:()=>frame-1,_th05_net_stat:()=>0,_th05_net_hash:()=>42,_th05_net_close(){},

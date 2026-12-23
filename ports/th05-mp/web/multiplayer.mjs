@@ -40,7 +40,7 @@ export function createMultiplayer(options,{module,sample,saveReplay,emit=()=>{},
   if(!recorder)return;
   try{action(recorder);}catch(error){recorder=null;emit('runtime-info',{replaySaveError:error.message});}
  }
- let transport,started=false,closed=false,ending=false,frame=0,delay=0,lastProgress=now(),lastWarning=0,proposalTimer,deadline,probeTimer,resolveStart,rejectStart,endTask,nextCheck=120;
+ let transport,started=false,closed=false,ending=false,frame=0,capture=0,delay=0,lastProgress=now(),lastWarning=0,proposalTimer,deadline,probeTimer,resolveStart,rejectStart,endTask,nextCheck=120;
  const startTask=new Promise((resolve,reject)=>{resolveStart=resolve;rejectStart=reject;});
  // A rejection can precede the caller awaiting start (e.g. early transport
  // failure); retain it without generating an unhandled rejection.
@@ -150,8 +150,9 @@ export function createMultiplayer(options,{module,sample,saveReplay,emit=()=>{},
   start(){deadline=setTimer(()=>fatal(Error('TH05 multiplayer start timed out')),45000);transport.connect();return startTask;},
   advance(){
    if(!started||closed||ending)return false;
-   const future=frame+delay;
-   if(!rows[local].has(future)){
+   if(module._th05_net_can_capture(capture)){
+    const future=capture+delay;
+    ++capture;
     const raw=sample(),input=[raw[0]&65535,...raw.slice(1,3).map(v=>Math.round(Math.max(-8192,Math.min(8192,v))*256)/256),integer(raw[3],0,3)?raw[3]:0];
     rows[local].set(future,input);if(!module._th05_net_input(local,future,...input))throw Error('TH05 local capture rejected');broadcast({type:'input',frame:future,input});
    }
