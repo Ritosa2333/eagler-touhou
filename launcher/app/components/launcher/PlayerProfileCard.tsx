@@ -1,3 +1,4 @@
+import {accountAssetUrl} from '../../navigation/addresses';
 import {CompetitionContext} from '../../models/competition-context';
 import {competitionCharacterName,competitiveGames,type CompetitiveGame} from '../../models/competitive-games';
 import {PRODUCT_GAMES} from '../../../src/contracts/product-catalog.mts';
@@ -56,7 +57,7 @@ function useRatingSummary(game:CompetitiveGame,username: string | undefined, ena
   return enabled && result?.game===game && result?.username === username ? result?.summary : undefined;
 }
 
-export function PlayerProfileCard({username,name,avatar,highResolutionAvatar,cover:banner,showRating=true,showTotal=true,boardRating,ratingCard}: {
+export function PlayerProfileCard({username,name,avatar:thumbnail,highResolutionAvatar:fullSize,cover:banner,showRating=true,showTotal=true,boardRating,ratingCard}: {
   username?: string; name: string; avatar?: string; highResolutionAvatar?: string; cover?: string; showRating?: boolean;
   showTotal?: boolean; boardRating?: BoardRating; ratingCard?: RatingCard | null;
 }) {
@@ -72,6 +73,8 @@ export function PlayerProfileCard({username,name,avatar,highResolutionAvatar,cov
     ?? details?.characters ?? favorites ?? [] : [];
   const total = showRating && showTotal ? ratingCard?.rating ?? (scores ? boardRating?.rating : details?.total) : undefined;
   const number = new Intl.NumberFormat(locale);
+  const avatar = thumbnail && accountAssetUrl(thumbnail);
+  const highResolutionAvatar = fullSize && accountAssetUrl(fullSize);
   const [decodedAvatar, setDecodedAvatar] = useState<string>();
   useEffect(() => {
     if (!highResolutionAvatar || highResolutionAvatar === avatar) return;

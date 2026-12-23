@@ -1,9 +1,10 @@
+import {authoredSourcesPlugin} from '../../lib/authored-source-resolution.mjs';
 import {synchronizedMainAuthority} from './source-text.mjs';
 /** Independent pinned-main component/service regression. SYNTHETIC DOM + MEMORY
  * ROUTER ONLY: not production-host wiring, browser top layer, CSS, relay or runtime QA. */
 import {test, beforeAll as before, afterAll as after, afterEach, vi} from 'vitest';
 import assert from 'node:assert/strict';
-import {existsSync, readFileSync} from 'node:fs';
+import {readFileSync} from 'node:fs';
 import {mkdtemp, rm} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {createRequire} from 'node:module';
@@ -50,9 +51,8 @@ before(async () => {
     export {MemoryRouter} from 'react-router';
   `}, bundle: true, platform: 'node', format: 'esm', jsx: 'automatic', loader: {'.png': 'dataurl', '.webp': 'dataurl', '.jpg': 'dataurl', '.svg': 'dataurl'}, outfile: resolve(work, 'actual-bundle.mjs'), logLevel: 'silent',
     define: {'import.meta.env': JSON.stringify({VITE_ACCOUNTS_ENABLED:'false'})},
-    plugins: [{name: 'installed-deps-original-mts', setup(ctx) {
+    plugins: [authoredSourcesPlugin(project), {name: 'installed-deps', setup(ctx) {
       ctx.onResolve({filter: /^[^./]/}, args => ({path: args.path, external: true}));
-      ctx.onResolve({filter: /^\.\.?\/.*\.mjs$/}, args => {const path = resolve(dirname(args.importer), args.path).replace(/\.mjs$/, '.mts'); if (existsSync(path)) return {path};});
     }}]};
   await build(buildOptions);
   owners = await import(pathToFileURL(resolve(work, 'actual-bundle.mjs')));
@@ -80,9 +80,9 @@ function manifest({games = ['th06', 'th07', 'th08', 'th09', 'th10'], relay = tru
         schema: 'eagler-touhou/offline-game-pack/1',
         runtimeCompatibility: {protocol: 'eagler-touhou/1', dataLayout: `sha256-${hash}`, versionSource: 'offline-pack'},
         requiredShared: owners.PRODUCT_GAMES[id].requiredShared,
-        languages: {source: 'offline-pack', baseline: id === 'th128' ? ['lang_zh-hans'] : ['ja']},
+        languages: {source: 'offline-pack', baseline: owners.PRODUCT_GAMES[id].localLanguageOptions?.map(option => option.id) ?? ['ja']},
       }} : {}),
-      ...(id === 'th128' ? {languageOptions: [{id:'lang_zh-hans',pack:null}],languages:[]} : {}),
+      ...(owners.PRODUCT_GAMES[id].localLanguageOptions ? {languageOptions: owners.PRODUCT_GAMES[id].localLanguageOptions.map(({id,pack}) => ({id,pack})),languages:[]} : {}),
     }]))};
 }
 class Socket {

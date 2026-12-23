@@ -1,3 +1,4 @@
+import {accountAssetUrl} from '../../navigation/addresses';
 import {useEffect, useState} from 'react';
 import {useHref} from 'react-router';
 import './profile-cover.css';
@@ -12,7 +13,8 @@ export function ProfileCover(props: CoverProps) {
   return <CoverImage key={props.src} {...props} backgroundUrl={backgroundUrl}/>;
 }
 
-function CoverImage({src: requestedSource, className, responsive, backgroundUrl}: CoverProps & {backgroundUrl: string}) {
+function CoverImage({src: source, className, responsive, backgroundUrl}: CoverProps & {backgroundUrl: string}) {
+  const requestedSource = source && accountAssetUrl(source);
   const [wide, setWide] = useState(false);
   const [load, setLoad] = useState<'initial' | 'waiting' | 'retry' | 'failed'>('initial');
   useEffect(() => {

@@ -1,22 +1,88 @@
-import {useContext, useState, type ComponentPropsWithoutRef} from 'react';
+import {accountAssetUrl} from '../../navigation/addresses';
+import {useContext, useEffect, useState, type ComponentPropsWithoutRef} from 'react';
 import type {RoomAccountProfile} from '../../../src/launcher/room-account-profile.mts';
 import {withUiLanguage} from '../../../src/launcher/i18n.mts';
 import {useLocale} from '../../i18n';
 import {accountsEnabled} from '../../release-features';
 import {RatingCardsContext} from '../../services/ratings';
 import {PlayerAvatarCard} from '../launcher/PlayerProfileCard';
+import {roomAvatarDataUrl} from '../../services/profile-image';
 import './participant-avatar.css';
+
+const pending = new Map<string, Promise<string>>();
+const prefix = 'room-avatar-v1:';
+
+function cachedAvatar(key: string) {
+  try {
+    const entry = JSON.parse(localStorage.getItem(key) || 'null');
+    if (typeof entry?.url === 'string' && typeof entry.data === 'string' &&
+        /^data:image\/(webp|jpeg);base64,/.test(entry.data)) return entry as {url:string; data:string};
+  } catch {}
+}
+
+function loadAvatar(url: string) {
+  let task = pending.get(url);
+  if (!task) {
+    task = fetch(url, {credentials:'omit', cache:'force-cache', signal:AbortSignal.timeout(15000)})
+      .then(async response => {
+        if (!response.ok) throw new Error('Avatar unavailable');
+        const data = await roomAvatarDataUrl(await response.blob());
+        const image = new Image();
+        image.src = data;
+        await image.decode();
+        return data;
+      }).finally(() => pending.delete(url));
+    pending.set(url, task);
+  }
+  return task;
+}
+
+function SeatImage({url, username, children}: {url:string; username:string; children:React.ReactNode}) {
+  const key = prefix + username;
+  const [saved, setSaved] = useState(() => cachedAvatar(key));
+  const native = typeof Image === 'undefined' || !Image.prototype.decode || !AbortSignal.timeout;
+  useEffect(() => {
+    if (!url) {
+      try {localStorage.removeItem(key);} catch {}
+      setSaved(undefined);
+      return;
+    }
+    if (native || saved?.url === url) return;
+    let active = true;
+    const refresh = () => {
+      void loadAvatar(url).then(data => {
+        if (!active) return;
+        const entry = {url, data};
+        setSaved(entry);
+        try {
+          const keys = Object.keys(localStorage).filter(name => name.startsWith(prefix));
+          if (keys.length >= 128 && !keys.includes(key)) localStorage.removeItem(keys[0]!);
+          localStorage.setItem(key, JSON.stringify(entry));
+        } catch {}
+      }).catch(() => {});
+    };
+    refresh();
+    window.addEventListener('online', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      active = false;
+      window.removeEventListener('online', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [key, url, saved?.url, native]);
+  const src = native ? url : saved?.data;
+  return url && src ? <img className="participant-avatar-image" crossOrigin="anonymous" src={src} alt=""
+    width={64} height={64}/> : <>{children}</>;
+}
 
 export function ParticipantAvatar({
   profile, name, className, children, role, navigateOnClick, ...props
 }: ComponentPropsWithoutRef<'span'> & {profile?: RoomAccountProfile; name: string; navigateOnClick?: boolean}) {
   const {locale, t} = useLocale();
   const cards = useContext(RatingCardsContext);
-  const [failed, setFailed] = useState('');
-  const [loaded, setLoaded] = useState('');
   if (!accountsEnabled || !profile) return <span className={className} role={role} {...props}>{children}</span>;
   const username = encodeURIComponent(profile.username);
-  const url = profile.avatar ? '/api/v1/profiles/' + username + '/avatar/' + profile.avatar : '';
+  const url = profile.avatar ? accountAssetUrl('/api/v1/profiles/' + username + '/avatar/' + profile.avatar) : '';
   const label = t('room.viewProfile', {name: name || profile.username});
   const description = props['aria-label'] ? label + ' | ' + props['aria-label'] : label;
   const ratingCard = cards && (cards[profile.username.toLowerCase()] ?? null);
@@ -25,8 +91,6 @@ export function ParticipantAvatar({
   <a {...props} className={className ? className + ' participant-avatar' : 'participant-avatar'} data-registered="true"
     href={withUiLanguage('/u/' + username, locale)} target="_blank" rel="noopener"
     aria-label={description} title={label}>
-    {(!url || failed === url || loaded !== url) && children}
-    {url && failed !== url && <img className="participant-avatar-image" src={url} alt="" loading="lazy" decoding="async"
-      width={64} height={64} onLoad={() => setLoaded(url)} onError={() => setFailed(url)}/>}
+    <SeatImage key={username} username={username} url={url}>{children}</SeatImage>
   </a></PlayerAvatarCard>;
 }
