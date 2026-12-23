@@ -17,6 +17,7 @@ export interface LibraryProduct {
   hidden?: boolean;
   presentation?: {positionPercent: number; artBrightness: number; artSaturation: number; glowBrightness: number; glowSaturation: number};
   sourceRepository?: string;
+  portCredit?: Readonly<{project: string; url: string; notice: string}>;
 }
 
 export function isPc98Product(product: Pick<LibraryProduct, 'number'>): boolean {
@@ -82,6 +83,7 @@ export function createLibraryProducts(ids: readonly ProductId[], assetUrl: (path
       href: hrefForProduct(id),
       presentation: 'cardPresentation' in game ? game.cardPresentation : undefined,
       sourceRepository: 'sourceRepository' in support ? support.sourceRepository : undefined,
+      portCredit: 'portCredit' in support ? support.portCredit : undefined,
     };
   });
 }
