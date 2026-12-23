@@ -68,7 +68,6 @@ TH03_ZH(credit_project, "东方梦时空改编项目", "東方夢時空改編計
 TH03_ZH(credit_patch, "录像补丁 v0.4.18：Christian Azinn", "錄影補丁 v0.4.18：Christian Azinn")
 TH03_ZH(credits_original, "原作：ZUN", "原作：ZUN")
 TH03_ZH(credits_project, "PoDD Arrange Project", "PoDD Arrange Project")
-TH03_ZH(credits_patch, "移植作者：Christian Azinn", "移植作者：Christian Azinn")
 TH03_ZH(credits_research, "基于 ReC98 的研究", "基於 ReC98 的研究")
 TH03_ZH(input_command_restore_defaults, "恢复默认", "還原預設")
 TH03_ZH(input_command_apply_return, "应用并返回", "套用並返回")

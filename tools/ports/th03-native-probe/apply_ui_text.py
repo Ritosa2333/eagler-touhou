@@ -55,28 +55,28 @@ def apply_ui_text(root, replace):
 				NewClassicMessageId::credit_patch
 			), 0U
 		)) {''', '''			present::graphics_width - (box_left + box_option_width), box_height)) {''')
-    for locale, original, portAuthor in (
-        ('en-US', 'Replay Patch by', 'Port author: Christian Azinn'),
-        ('ja-JP', 'Replay Patch', '移植作者：Christian Azinn'),
-    ):
-        replace(f'localization/{locale}.json', f'"credits.patch": "{original}"',
-                f'"credits.patch": "{portAuthor}"')
-    replace(options, 'constexpr std::array<NewClassicMessageId, 6U> credit_messages{{',
-            'constexpr std::array<NewClassicMessageId, 4U> credit_messages{{')
-    replace(options, '''	NewClassicMessageId::credits_patch_author,
+    # About reads the compiled catalog, not the localization JSON files.
+    replace(options, '''constexpr std::array<NewClassicMessageId, 6U> credit_messages{{
+	NewClassicMessageId::credits_project,
+	NewClassicMessageId::credits_original,
+	NewClassicMessageId::credits_patch,
+	NewClassicMessageId::credits_patch_author,
 	NewClassicMessageId::credits_port,
+	NewClassicMessageId::credits_research,
+}};
 ''', '')
-    replace(options, '''	return true;
-}
-
-bool ClassicOpOptionsScene::draw_patch_online_identity_status''', '''	return put_patch_option_centered(
-		patch_assets_->menu_font, raster_, box_option_center_x,
-		choice_top(replay_patch_box_top, static_cast<std::uint8_t>(credit_messages.size())),
-		"IxinorTyan优化与补充", 0U
-	);
-}
-
-bool ClassicOpOptionsScene::draw_patch_online_identity_status''')
+    replace(options, '''	for(std::size_t index = 0U; index < credit_messages.size(); ++index) {
+		const auto text = messages.text(credit_messages[index]);''',
+            '''	const std::array<std::string_view, 6U> credit_messages{{
+		messages.text(NewClassicMessageId::credits_project),
+		messages.text(NewClassicMessageId::credits_original),
+		"th98port © Christian Azinn",
+		"All Rights Reserved",
+		messages.text(NewClassicMessageId::credits_research),
+		"Web: IxinorTyan",
+	}};
+	for(std::size_t index = 0U; index < credit_messages.size(); ++index) {
+		const auto text = credit_messages[index];''')
 
     for scene, count in (('key_config', 4), ('joy_config', 3), ('device', 3)):
         replace(f'src/app/new_classic/input/new_classic_{scene}_scene.cpp',
