@@ -203,6 +203,10 @@ test("release planning separates publication changes from game compilation", asy
     product.replay.inspectOnDemand = true;
     await putProduct();
     assert.deepEqual(plan(commit()).updates, [], 'practice UI and lazy replay inspection reuse installed files');
+    product.support = {portCredit: {project: 'th98port', url: 'https://example.org/', notice: 'Credit'},
+      sourceRepository: 'https://example.org/source', credit: 'Author', adaptationNotice: 'Port'};
+    await putProduct();
+    assert.deepEqual(plan(commit()).updates, [], 'game detail credits do not migrate installed files');
     product.package.musicMounts.ogg = '/bgm';
     await putProduct();
     assert.deepEqual(plan(commit()).updates.map(({game, rebuild, resources}) => ({game, rebuild, resources})),

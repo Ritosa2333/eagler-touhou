@@ -121,7 +121,12 @@ function isPublishedRuntime(entry) {
 }
 function resourcePolicy(product, content, published) {
   if (!product) return null;
-  const {testOnly, buildOptIn, scoreLoadouts, practiceUI, practiceTouchHelp, musicRuntime, multiplayer, ...policy} = product;
+  const {testOnly, buildOptIn, scoreLoadouts, practiceUI, practiceTouchHelp, support, musicRuntime, multiplayer, ...policy} = product;
+  // Credits and links are displayed on the game detail page.
+  if (support) {
+    const {portCredit, credit, adaptationNotice, sourceRepository, ...capabilities} = support;
+    if (Object.keys(capabilities).length) policy.support = capabilities;
+  }
   // Replay inspection timing affects the browser, not the installed replay format.
   if (policy.replay) {
     const {inspectOnDemand, ...format} = policy.replay;
