@@ -4,8 +4,7 @@ import json
 import pathlib
 import runpy
 import tempfile
-import datetime
-from turn_selection import choose, daily_priority
+from turn_selection import choose
 
 
 def path(source, target, status='healthy', rounds=3):
@@ -14,22 +13,12 @@ def path(source, target, status='healthy', rounds=3):
 
 
 class SelectionTests(unittest.TestCase):
-    def test_daily_rotation_and_fallback(self):
-        order = ['ali', '1145', 'main', '218', 'best']
-        config = {'priority': order, 'dailyRotation': {'nodes': order[:2], 'startDate': '2026-12-20'}}
-        midnight = datetime.datetime.fromisoformat('2026-12-20T16:00:00+00:00').timestamp()
-        self.assertEqual(daily_priority(config, midnight - 1), order)
-        tomorrow = daily_priority(config, midnight)
-        self.assertEqual(tomorrow, ['1145', 'ali', 'main', '218', 'best'])
-        self.assertEqual(daily_priority(config, midnight + 86400), order)
+    def test_fixed_priority_and_fallback(self):
+        order = ['turnmid', 'turnali1', '1145', 'main', '218']
         paths = [path('probe', node) for node in order]
-        self.assertEqual(choose(tomorrow, 'ali', paths)[0], '1145')
-        paths[1] = path('probe', '1145', 'degraded')
-        self.assertEqual(choose(tomorrow, '1145', paths, cooldown=True)[0], 'ali')
-        paths[0] = path('probe', 'ali', 'degraded')
-        self.assertEqual(choose(tomorrow, 'ali', paths)[0], 'main')
-        config['priority'] = order[1:]
-        self.assertEqual(daily_priority(config, midnight), order[1:])
+        for index, expected in enumerate(order):
+            self.assertEqual(choose(order, '218', paths)[0], expected)
+            paths[index] = path('probe', expected, 'degraded')
 
     def test_severe_loss_with_healthy_control_switches_without_missing_source(self):
         failed = path('main', '1145', 'observing'); failed['lossPercent'] = 15.777778

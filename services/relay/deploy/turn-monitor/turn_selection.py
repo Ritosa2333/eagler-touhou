@@ -63,16 +63,6 @@ def choose(priority, current, paths, cooldown=False, capacity=None):
     return current, states
 
 
-def daily_priority(config, now):
-    priority = list(config['priority'])
-    rotation = config.get('dailyRotation')
-    if rotation and priority[:2] == rotation['nodes'] and len(priority) >= 2:
-        today = datetime.datetime.fromtimestamp(now, datetime.timezone(datetime.timedelta(hours=8))).date()
-        if (today - datetime.date.fromisoformat(rotation['startDate'])).days % 2:
-            priority[:2] = reversed(priority[:2])
-    return priority
-
-
 def main(config_path):
     import fcntl
 
@@ -99,7 +89,7 @@ def select(config):
             # Keep an established overload latch when telemetry is unavailable.
             capacity = state.get('capacity', {})
     now = time.time()
-    priority = daily_priority(config, now)
+    priority = config['priority']
     cooldown = state.get('priority', priority) == priority and now - state['switchedAt'] < 600
     selected, states = choose(priority, state['selected'], matrix['paths'], cooldown, capacity)
     if selected != state['selected']:
