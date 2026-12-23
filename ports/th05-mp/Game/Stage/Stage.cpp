@@ -615,7 +615,10 @@ int CStage::StepFrame(unsigned short liveInput)
 		m_curMenuKeyState=liveInput;
 		if (CCommonFunctionInput::ESCPressed(m_curMenuKeyState,m_lastMenuKeyState)&&Pause())
 			return 0;
-		m_lastGameKeyState=m_curGameKeyState;
+		// Drawing teammates rebinds the seat keys between ticks. Dialogue uses
+		// the team's previous input, independent of how often each client draws.
+		m_lastGameKeyState=Cooperative()&&coop::Run().combatRevision>=coop::StageRevivalRules
+			?m_coopLastMenu:m_curGameKeyState;
 		m_curGameKeyState=liveInput;
 	}
 	else

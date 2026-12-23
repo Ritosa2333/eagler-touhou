@@ -1,6 +1,7 @@
 #include "OriginalScenes.h"
 #include "OriginalText.h"
 #include "../Game.h"
+#include "../Coop/Coop.h"
 #include "../../gameLib/CommonFunction/CommonFunctionGraphic.h"
 #include "../../gameLib/CommonFunction/CommonFunctionMusicSE.h"
 #include "../../gameLib/CommonFunction/CommonFunctionInput.h"
@@ -52,11 +53,12 @@ void COriginalEnd::Tick(unsigned short keys){
  ++m_age;
  if(!m_fadeOut){
   if(m_mode==Staff){
-   const int music=CPMDPlayer::Measure();
+   // Peers can mute or buffer music independently. Use the frame clock in co-op.
+   const int music=coop::Run().count>1?-1:CPMDPlayer::Measure();
    m_measure=m_testMeasure>=0?m_testMeasure:music<0?m_age/22:music;
    StaffTick(keys);
   }else if(m_mode==AllCast){
-   CastClock(CPMDPlayer::Measure());
+   CastClock(coop::Run().count>1?-1:CPMDPlayer::Measure());
    CastTick(keys);
   }else{
    if(!keys)m_released=true;

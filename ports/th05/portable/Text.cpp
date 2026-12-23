@@ -35,6 +35,25 @@ static void th05_raster_text(const void* ptr,int size,int codepage,intptr_t out,
  raster_cells(ptr,size,codepage,out,width,chinese,false,fontSize);
 }
 namespace th5w { namespace web {
+#ifdef __EMSCRIPTEN__
+EM_JS(int, menu_label, (const wchar_t* text, unsigned char* pixels), {
+ let label="";
+ for(let i=text>>2;HEAPU32[i];++i)label+=String.fromCodePoint(HEAPU32[i]);
+ return Module.eaglerFontCells.menuLabel(label, pixels ? HEAPU32.subarray(pixels>>2) : null);
+});
+#endif
+C2DImage* MenuText(const wchar_t* text){
+#ifdef __EMSCRIPTEN__
+ const int width=menu_label(text,nullptr);
+ if(width){
+  auto* image=C2DImage::Create2DImage(width,16);
+  menu_label(text,image->GetDataPointer());
+  image->UploadToTexture();
+  return image;
+ }
+#endif
+ return WideText(text,false);
+}
 int CellWidth(unsigned c){return c<128 || (c>=0xff61 && c<=0xff9f) ? 8 : 16;}
 void RasterPracticeGlyph(unsigned codepoint,unsigned char* rgba){
  const auto& lang=locale::PracticeLanguage();
