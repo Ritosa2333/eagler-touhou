@@ -178,3 +178,4 @@
 
 - MP-06／07／09／11、REPLAY-03／04：见[选人观战、胜利演出与独立录像](../../archive/th03-spectator-replay-20261209/README.md)的本地双人＋观众验收。
 - MP-04／12／14：见[双端联机帧节奏](../../archive/th03-netplay-pacing-20261209/README.md)的确认帧、上屏节奏和连接路线测量。
+- INPUT-01、REPLAY-03／04、MP-04／14：见[宣言与蓄力回归](../../archive/th03-warning-20261222/README.md)。普通版与 MP 共用核心的 Shift 首发、宣言 27 帧和回滚重演一致；MP 本地双端复测未再出现逐帧等待。

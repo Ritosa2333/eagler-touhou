@@ -166,11 +166,62 @@ void MainBombsPresenter::eagler_compose_bomb(
             '#include "th03/present/main_warning_gauge.hpp"\n' + include)
     replace(warning, '!mrs_put_8(', '!eagler_visual::portrait(', count=2)
     disable_warning_flashes(replace, warning)
+    replace(warning, '\tnext_interstitial_sample_++;',
+            '\teagler_visual::held_warning = eagler_options::reduced_flash;\n\tnext_interstitial_sample_++;')
     replace('src/present/cels.cpp', '\tconst auto current = raster.pixel(raster.access_page(), destination);',
             '\tif(!clear && color == 0U) return true;\n'
+            '\tif(clear) return raster.plot(destination, color);\n'
             '\tconst auto current = raster.pixel(raster.access_page(), destination);')
+    # MRS applies the color planes to the whole 32-pixel group, even
+    # outside individual alpha bits. Skip only completely empty groups.
+    replace('src/present/cels.cpp', '\t\t\t\tany_alpha = any_alpha || cel_bit(*image.cel.alpha, image.cel, x, y);\n\t\t\t}',
+            '\t\t\t\tany_alpha = any_alpha || cel_bit(*image.cel.alpha, image.cel, x, y);\n\t\t\t}\n'
+            '\t\t\tif(!any_alpha) continue;')
+    replace('src/present/cels.cpp', 'any_alpha ? cel_color(image.cel, x, y) : 0U',
+            'cel_color(image.cel, x, y)')
 
     raster_cpp = 'src/present/raster.cpp'
+    # Both explosion families use the ordinary unstriped SPRITE16 path.
+    # Read each alpha byte once and emit its set bits in original X order.
+    replace('include/th03/present/raster.hpp', '\t[[nodiscard]] bool plot(Point point, Index4 color) noexcept;',
+            '''	[[nodiscard]] bool plot(Point point, Index4 color) noexcept;
+	void blit_sprite_rows(BitSource mask, std::size_t source, std::size_t destination,
+		std::size_t width, int rows) noexcept;''')
+    replace(raster_cpp, '#include "th03/present/raster.hpp"', '#include <bit>\n#include "th03/present/raster.hpp"')
+    replace(raster_cpp, 'bool Raster::plot(Point point, Index4 color) noexcept {',
+            '''void Raster::blit_sprite_rows(BitSource mask, std::size_t source, std::size_t destination,
+	std::size_t width, int rows) noexcept
+{
+	auto &pixels = pages_[static_cast<std::size_t>(access_page_)];
+	const bool record = eagler_visual::active(*this, access_page_);
+	for(int y = 0; y < rows; ++y, source += graphics_width, destination += graphics_width) {
+		for(std::size_t x = 0; x < width; x += 8) {
+			unsigned bits = mask.bits[(source + x) / 8];
+			while(bits) {
+				const auto bit = 8U - static_cast<unsigned>(std::bit_width(bits));
+				bits ^= 0x80U >> bit;
+				const auto offset = destination + x + bit;
+				const auto color = pixels[eagler_visual::area + source + x + bit];
+				pixels[offset] = color;
+				if(record) eagler_visual::drawing.writes.push_back(
+					static_cast<std::uint32_t>(offset << 4) | color);
+			}
+		}
+	}
+}
+
+bool Raster::plot(Point point, Index4 color) noexcept {''')
+    replace('src/present/sprite16.cpp', '\tfor(std::int32_t y = 0; y < draw_height; ++y) {',
+            '''	if(style.write_mask == 0xFFFFU && !style.monochrome_color &&
+		style.overlap == Sprite16Overlap::clear && horizontal.left >= 0 &&
+		horizontal.left + horizontal.width <= graphics_width) {
+		raster.blit_sprite_rows(*positive, source_top * graphics_width + source_left,
+			static_cast<std::size_t>(raw_top * graphics_width + horizontal.left),
+			horizontal.width, draw_height);
+		return true;
+	}
+
+	for(std::int32_t y = 0; y < draw_height; ++y) {''')
     planar = 'src/present/planar.cpp'
     for path in (raster_cpp, planar):
         replace(path, '#include "th03/present/raster.hpp"',
