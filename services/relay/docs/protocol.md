@@ -66,6 +66,12 @@ th075 使用独立的 `EPTM` 时序记录与 `EPNP` 全席位已确认输入，�
 
 ## 服务端处理
 
+启用 `EAGLER_NETPLAY_RTC_MESH=1` 时，双人和三人浏览器房间可在信令地址加 `rtcMesh=1`。所有玩家都选择自动、都声明支持且至少一个 TURN 节点可用时，Relay 等人到齐再下发 `peers.rtcMesh=true`。手动指定线路、原生端和旧客户端沿用原有流程。
+
+这一局的 `iceServers` 只含 STUN，`meshServers` 按健康配置顺序列出各 TURN 节点，每个节点一项，各席位单独领取凭据。同局重连保留节点顺序，下一局重新读取。主连接仍用 `signal`，额外连接用 `{type:"rtc-mesh",to,data}`。Relay 将 `to` 换成已认证席位的 `from`，只转给本局目标玩家。控制消息小于 1 KiB。`data.kind="signal"` 时 `serial` 为正整数，只能带一份 SDP 或 ICE 候选。
+
+所有席位上报 `rtc-ready` 后，Relay 广播 `route` 进入 RTC 对局。玩家之间继续通过 `rtc-mesh` 交换选路信息，Relay 不再启动旧的双人测速流程。
+
 已配置 Swarm TURN 的房间在快照中发布 `swarmAvailable`。有玩家选择 Swarm 时，开局快照发布 `swarmSelected`，信令下发常规 STUN 和 Swarm TURN 地址与短期凭据。`peers.turnMode = "swarm"` 指示 TURN 池代理原样转发候选。直连与 NAT4 预测仍可用，本局的 TURN 候选仅由 Swarm 提供。
 
 `relay-preference.worker` 可指定 Swarm 节点。手选节点在同一席位变更机体后继续生效，直到玩家改选或节点离线。`automatic: true` 上报本机测速结果，用于未手选可用节点的 Swarm 玩家。

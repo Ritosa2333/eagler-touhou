@@ -1,3 +1,4 @@
+import {managedMeshFiles, packManagedMesh} from '../../../common/browser/pack-managed-mesh.mjs';
 import {printRuntimeInputs,headerInputs} from '../../../tools/build/runtime-inputs.mjs';
 import {spawn} from 'node:child_process';
 import {existsSync,readFileSync,writeFileSync,readdirSync,mkdirSync,copyFileSync} from 'node:fs';
@@ -15,8 +16,9 @@ const sources=['Game','gameLib','portable'].flatMap(p=>walk(resolve(root,p))).fi
 sources.push(...['NetplayCore.cpp','NetplayProtocol.cpp','RollbackJournal.cpp'].map(name=>resolve(common,'src/netplay',name)));
 if(testBuild)sources.push(resolve(root,'tests/BrowserNativeTests.cpp'));
 sources.push(...['imgui.cpp','imgui_draw.cpp','imgui_tables.cpp','imgui_widgets.cpp'].map(p=>resolve(root,'third_party/imgui',p)));
+const meshInputs=[...managedMeshFiles,'pack-managed-mesh.mjs'].map(name=>resolve(common,'browser',name));
 const displayHeaders=headerInputs(resolve(common,'include/eagler/th05'));
-if(process.argv.includes('--print-inputs'))await printRuntimeInputs({workspace:root,root,sources,headers:[...displayHeaders,...headerInputs(resolve(common,'include/eagler/netplay')),...headerInputs(resolve(root,'Game'),resolve(root,'gameLib'),resolve(root,'portable'),resolve(root,'third_party/imgui')),resolve(common,'include/eagler/input/BrowserGamepad.hpp'),resolve(common,'browser/browser-gamepad-input.hpp'),resolve(common,'include/eagler/thprac/PracticeMobilePanels.hpp'),resolve(common,'include/eagler/thprac/PracticePointer.hpp')],flags:['-O2','-std=c++17','-ffp-contract=off','-DIMGUI_DISABLE_WIN32_FUNCTIONS']});
+if(process.argv.includes('--print-inputs'))await printRuntimeInputs({workspace:root,root,sources,headers:[...meshInputs,...displayHeaders,...headerInputs(resolve(common,'include/eagler/netplay')),...headerInputs(resolve(root,'Game'),resolve(root,'gameLib'),resolve(root,'portable'),resolve(root,'third_party/imgui')),resolve(common,'include/eagler/input/BrowserGamepad.hpp'),resolve(common,'browser/browser-gamepad-input.hpp'),resolve(common,'include/eagler/thprac/PracticeMobilePanels.hpp'),resolve(common,'include/eagler/thprac/PracticePointer.hpp')],flags:['-O2','-std=c++17','-ffp-contract=off','-DIMGUI_DISABLE_WIN32_FUNCTIONS']});
 const sdk=process.env.EMSDK??resolve(repo,'../th08/tools/emsdk');
 const compiler=['upstream/emscripten/emcc.py','install/emscripten/emcc.py'].map(p=>resolve(sdk,p)).find(existsSync);
 if(!compiler)throw Error('Set EMSDK to an installed Emscripten SDK');
@@ -32,7 +34,7 @@ const hash=data=>createHash('sha256').update(data).digest('hex');
 const netplayHeaders=walk(resolve(common,'include/eagler/netplay')).filter(p=>/\.hpp$/.test(p));
 const sharedHeaders=[...displayHeaders,...netplayHeaders,resolve(common,'include/eagler/input/BrowserGamepad.hpp'),resolve(common,'browser/browser-gamepad-input.hpp'),resolve(common,'include/eagler/thprac/PracticeMobilePanels.hpp'),resolve(common,'include/eagler/thprac/PracticePointer.hpp')];
 const headers=[...walk(stage).filter(p=>/\.(h|hpp|inc)$/.test(p)),...sharedHeaders];const identity=hash(JSON.stringify(flags)+hash(readFileSync(compiler))+headers.map(p=>hash(readFileSync(p))).join(''));
-const inputs=[...sources,...sharedHeaders,...['Game','gameLib','portable','third_party/imgui'].flatMap(p=>walk(resolve(root,p))).filter(p=>/\.(h|hpp|inc)$/.test(p)),...walk(resolve(root,'web')),...walk(resolve(root,'resources')),...walk(resolve(root,'scripts')).filter(p=>/\.(mjs|py)$/.test(p))];
+const inputs=[...meshInputs,...sources,...sharedHeaders,...['Game','gameLib','portable','third_party/imgui'].flatMap(p=>walk(resolve(root,p))).filter(p=>/\.(h|hpp|inc)$/.test(p)),...walk(resolve(root,'web')),...walk(resolve(root,'resources')),...walk(resolve(root,'scripts')).filter(p=>/\.(mjs|py)$/.test(p))];
 if(process.argv.includes('--print-inputs-json')){console.log(JSON.stringify({sources:sources.map(p=>relative(root,p).replaceAll('\\','/')),headers:headers.map(p=>relative(root,p).replaceAll('\\','/')),flags}));process.exit(0);}
 const built=[];let cursor=0,complete=0;
 await Promise.all(Array.from({length:Math.max(1,Math.min(12,Number(process.env.TH_BUILD_JOBS)||4))},async()=>{while(cursor<sources.length){let i=cursor++;const rel=relative(root,sources[i]),source=sources[i].startsWith(common)?sources[i]:resolve(stage,rel),object=resolve(objects,rel.replaceAll(/[\\/.]/g,'_')+'.o'),key=hash(identity+readFileSync(source));built[i]=object;
@@ -41,10 +43,11 @@ const exports=['th05_spectator_serial','th05_spectator_state','th05_spectator_si
 await run(python,[compiler,...flags,...built,...(testBuild?['--profiling-funcs']:[]),'--no-entry','-sDEFAULT_TO_CXX=1','-sDISABLE_EXCEPTION_CATCHING=0','-sMODULARIZE=1','-sEXPORT_ES6=1','-sENVIRONMENT=web','-sALLOW_MEMORY_GROWTH=1','-sINITIAL_MEMORY=67108864','-sSTACK_SIZE=2097152','-sMAX_WEBGL_VERSION=1','-sFILESYSTEM=1','-lidbfs.js','-sEXPORTED_FUNCTIONS='+exports.map(n=>'_'+n).join(','),'-sEXPORTED_RUNTIME_METHODS=FS,IDBFS,HEAPU8','-sASSERTIONS=1','-sEXIT_RUNTIME=0','-o',resolve(out,'th05.mjs')]);
 for(const path of walk(resolve(root,'web'))){const dest=resolve(out,relative(resolve(root,'web'),path));mkdirSync(dirname(dest),{recursive:true});copyFileSync(path,dest);}
 for(const name of ['directory-keyboard.mjs','keyboard-owners.mjs','keyboard-input-bridge.mjs','direct-input-bridge.mjs'])copyFileSync(resolve(common,'browser',name),resolve(out,name));
+packManagedMesh(out,common);
 const inventory=Object.fromEntries(inputs.map(p=>[relative(root,p).replaceAll('\\','/'),hash(readFileSync(p))]));
 writeFileSync(resolve(out,'build.json'),JSON.stringify({game:'th05',kind:'uth05win-cpp-gles2',protocol:'eagler-touhou/1',builtAt:new Date().toISOString(),diagnostic:testBuild,variant:multiplayerBuild?'multiplayer':'normal',features:{thprac:!multiplayerBuild,languages:true,focusHitbox:true},sources:sources.map(p=>relative(root,p).replaceAll('\\','/')),sourceFiles:inventory,sha256:hash(readFileSync(resolve(out,'th05.wasm')))},null,2)+'\n');
 console.log('Built '+resolve(out,'th05.html'));
 
-const runtimeNames=[...walk(resolve(root,'web')).map(p=>relative(resolve(root,'web'),p).replaceAll('\\','/')),'th05.mjs','th05.wasm','directory-keyboard.mjs','keyboard-owners.mjs','keyboard-input-bridge.mjs','direct-input-bridge.mjs','manifest.json'];
+const runtimeNames=[...managedMeshFiles,...walk(resolve(root,'web')).map(p=>relative(resolve(root,'web'),p).replaceAll('\\','/')),'th05.mjs','th05.wasm','directory-keyboard.mjs','keyboard-owners.mjs','keyboard-input-bridge.mjs','direct-input-bridge.mjs','manifest.json'];
 writeFileSync(resolve(out,'manifest.json'),JSON.stringify({game:'th05',protocol:'eagler-touhou/1',version:'1.0.0',architecture:'uth05win-native-cpp',variant:multiplayerBuild?'multiplayer':'normal',features:{thprac:!multiplayerBuild,languages:true,focusHitbox:true}},null,2)+'\n');
 writeFileSync(resolve(out,'runtime-files.json'),JSON.stringify({schema:'eagler-touhou/runtime-directory/1',files:Object.fromEntries(runtimeNames.map(name=>{const b=readFileSync(resolve(out,name));return [name,{bytes:b.length,sha256:hash(b)}];}))},null,2)+'\n');

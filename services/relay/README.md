@@ -36,6 +36,7 @@ npm run package -- /absolute/path/to/new-relay-package
 | `EAGLER_NETPLAY_TURN_URLS` | 空 | 可选 TURN 地址；需配置共享密钥或静态凭据 |
 | `EAGLER_NETPLAY_TURN_SHARED_SECRET` | 空 | 与 coturn 共用的短期凭据密钥 |
 | `EAGLER_NETPLAY_TURN_CONFIG_FILE` | 空 | 动态 TURN JSON 路径；统一更新房间测速、游戏信令与网络诊断 |
+| `EAGLER_NETPLAY_RTC_MESH` | 未启用 | 测试站设为 `1`，允许双人和三人浏览器房间按玩家对自动选路。请让 Relay 直接读取完整的健康 TURN 节点配置 |
 | `EAGLER_NETPLAY_SWARM_TURN_URLS` | 空 | 标准 Swarm TURN 地址，配置后房间提供 Swarm 选项 |
 | `EAGLER_NETPLAY_SWARM_TURN_SHARED_SECRET` | 空 | 与 Swarm TURN 网关共用的短期凭据密钥 |
 | `SWARM_ACCESS_TOKEN` | 空 | 为支持本地 Swarm 的双人原生对局分配中继端口。凭据由 Relay 读取 |

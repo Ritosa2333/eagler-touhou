@@ -6,11 +6,14 @@ export function createAdaptivePeerRoute(options) {
     const now = options.now || (() => globalThis.performance?.now?.() ?? Date.now());
     const later = options.later || setTimeout, cancel = options.cancel || clearTimeout;
     const controller = options.localPlayer < options.peerId;
-    const primary = options.primary;
+    const {primary, mesh} = options;
     const pendingControl = new Map(), receivedControl = new Map();
     let active = primary, backup = null, previous = null, previousUntil = 0;
     let planned = null, retained = null, standbySerial = 0, lastSlowReport = -Infinity;
-    let started = false, closed = false, supported = false, helloSent = false;
+    // Mesh is negotiated before connecting. The first control needs a sequence
+    // even if its path goes away before the peer's hello gets through.
+    let started = false, closed = false, supported = !!mesh && !!options.enabled, helloSent = false;
+    let meshSelected = false;
     let peerSwitching = true;
     let directRetry = false, pairedQuality = false, verificationTicket = 0;
     let timer = null, lastTick = 0, quietUntil = 0, retryAt = 0, generation = 0;
@@ -96,6 +99,10 @@ export function createAdaptivePeerRoute(options) {
             try { path.controlDc.send(packet); replayQueue.shift(); } catch { break; }
         }
     }
+    function flushControl() {
+        if (ackPending) ackPending = !sendMessage(active, {kind: 'ack', sequence: receivedSequence});
+        replay(active);
+    }
     function stats(path, time, since = time - policy.windowMs, count = 128) {
         const samples = path.samples.filter(s => s.at >= since && time - s.at >= policy.probeTimeoutMs).slice(-count);
         const rtts = samples.filter(s => s.rtt != null).map(s => s.rtt).sort((a, b) => a - b);
@@ -147,7 +154,7 @@ export function createAdaptivePeerRoute(options) {
         });
     }
     async function ensureBackup() {
-        if (startup || onDemandTurn() || !controller || !started || !supported || !switching() || !alive() || backup || planned || now() < retryAt) return;
+        if (mesh || startup || onDemandTurn() || !controller || !started || !supported || !switching() || !alive() || backup || planned || now() < retryAt) return;
         const route = primary.path === 'direct' ? 'turn' : primary.path === 'turn' && directRetry ? 'direct' : null;
         if (!route) return;
         const servers = backupServers(route);
@@ -225,7 +232,7 @@ export function createAdaptivePeerRoute(options) {
         }
     }
     async function relayStandby(message) {
-        if (!started || (!startup && !surveyEnabled()) || !alive()) return;
+        if (mesh || !started || (!startup && !surveyEnabled()) || !alive()) return;
         const {serial, phase, route, iceServers} = message;
         if (!Number.isSafeInteger(serial) || serial <= 0 || serial > 0xffffffff) return;
         if (message.type === 'rtc-standby-signal') {
@@ -304,9 +311,13 @@ export function createAdaptivePeerRoute(options) {
     }
     function select(path, id) {
         if (!ready(path) || id < epoch) return false;
-        if (active !== path) {
-            previous = active;
-            previousUntil = now() + 5000;
+        const initial = mesh && !meshSelected;
+        if (initial || active !== path) {
+            if (initial) meshSelected = true;
+            else {
+                previous = active;
+                previousUntil = now() + 5000;
+            }
             active = path;
             switchedAt = now();
             options.selected(path);
@@ -329,7 +340,16 @@ export function createAdaptivePeerRoute(options) {
         offered = null;
         return true;
     }
+    function retryCommit(time) {
+        if (!proposal?.committed) return;
+        if (time - proposal.at > 7000) options.failed('RTC route commit confirmation exhausted');
+        else if (time - proposal.lastSent >= 250) {
+            sendMessage(proposal.path, {kind: 'commit', epoch: proposal.id, generation: wireGeneration(proposal.path)});
+            proposal.lastSent = time;
+        }
+    }
     function confirmOffer() {
+        if (mesh) return alive() && mesh.confirm();
         if (!offerReady() || proposal || offered.confirmed) return false;
         if (controller) return beginHandoff(offered.path, offered.ticket);
         if (!sendMessage(offered.path, {kind:'route-confirm', ticket:offered.ticket, epoch, generation:wireGeneration(offered.path)})) return false;
@@ -354,6 +374,7 @@ export function createAdaptivePeerRoute(options) {
         } else if (force) verification.force = true;
     }
     function recover() {
+        if (mesh) return alive() && mesh.recover();
         if (!started || !supported || !switching() || !eligible()) return false;
         let surveying = surveyEnabled() && ((planned && planned !== active) || options.surveyPending?.());
         if (!ready(otherPath()) && !surveying) {
@@ -384,10 +405,12 @@ export function createAdaptivePeerRoute(options) {
     }
     function receive(path, kind, data) {
         if (!alive() || path.closed) return true;
+        if (mesh?.intercept(path, kind, data)) return true;
         if (typeof data === 'string') {
             if (!data.startsWith(prefix) || data.length > 24576) return true;
             let m; try { m = JSON.parse(data.slice(prefix.length)); } catch { return true; }
             if (!m || typeof m !== 'object' || Array.isArray(m)) return true;
+            if (mesh && !['hello', 'ack', 'switch', 'accept', 'commit', 'committed'].includes(m.kind)) return true;
             if (startup && kind === 'input' && Number.isSafeInteger(m.id) && m.id > 0) {
                 if (m.kind === 'startup-ping') {
                     try { path.inputDc.send(prefix + JSON.stringify({kind:'startup-pong', id:m.id})); } catch {}
@@ -399,12 +422,12 @@ export function createAdaptivePeerRoute(options) {
                     return true;
                 }
             }
-            if (m.kind === 'hello' && (path === primary || path === active || startup && path === planned) && kind === 'control') {
+            if (m.kind === 'hello' && (mesh || path === primary || path === active || startup && path === planned) && kind === 'control') {
                 supported = m.enabled === true && options.enabled;
                 peerSwitching = m.switching !== false;
                 directRetry = supported && m.directRetry === true && options.directRetry !== false;
                 pairedQuality = supported && m.pairedQuality === true && options.pairedQuality !== false;
-                manualSwitch = pairedQuality && options.manualSwitch === true && m.manualSwitch === true;
+                manualSwitch = !mesh && pairedQuality && options.manualSwitch === true && m.manualSwitch === true;
                 if (!helloSent) hello();
                 ensureBackup().catch(() => {});
             } else if (supported && switching() && !onDemandTurn() && ['description', 'candidate'].includes(m.kind) && path === primary && kind === 'control') {
@@ -457,23 +480,27 @@ export function createAdaptivePeerRoute(options) {
                     finishRecovery(path);
                 } else if (m.kind === 'switch' && switching() && !controller && Number.isSafeInteger(m.epoch) && m.epoch === epoch + 1 &&
                     m.generation === wireGeneration(path) && m.path === pathName(path)) {
-                    if (!ready(path) || !eligible() || (proposal && proposal.path !== path)) return true;
+                    if (!ready(path) || (mesh ? !meshSelected : !eligible()) || (proposal && proposal.path !== path)) return true;
                     if (m.offerTicket !== undefined && (!offerReady() || offered.path !== path || m.offerTicket !== offered.ticket)) return true;
-                    proposal = {id: m.epoch, path, at: now()};
+                    // A mesh controller can abandon a candidate before commit.
+                    // Accepts on different channels can arrive in either order.
+                    if (mesh) path.acceptedEpoch = m.epoch;
+                    else proposal = {id: m.epoch, path, at: now()};
                     offered = null;
                     sendMessage(path, {kind: 'accept', epoch: m.epoch, generation: wireGeneration(path)});
-                } else if (m.kind === 'accept' && controller && proposal && m.epoch === proposal.id &&
+                } else if (m.kind === 'accept' && controller && proposal && !proposal.committed && m.epoch === proposal.id &&
                     m.generation === wireGeneration(path) && path === proposal.path && ready(path)) {
                     // Commit travels on the new reliable channel before any
                     // replayed controls. Receiver ordering spans both paths.
                     if (sendMessage(path, {kind: 'commit', epoch: proposal.id, generation: wireGeneration(path)})) {
-                        select(path, proposal.id);
                         proposal.committed = true; proposal.lastSent = now(); verification = null;
+                        select(path, proposal.id);
                     }
-                } else if (m.kind === 'commit' && !controller && proposal && m.epoch === proposal.id &&
-                    m.generation === wireGeneration(path) && path === proposal.path) {
-                    select(path, proposal.id);
-                    sendMessage(path, {kind: 'committed', epoch: proposal.id, generation: wireGeneration(path)});
+                } else if (m.kind === 'commit' && !controller && m.generation === wireGeneration(path) &&
+                    (mesh ? m.epoch === epoch + 1 && path.acceptedEpoch === m.epoch :
+                        proposal && m.epoch === proposal.id && path === proposal.path)) {
+                    if (!select(path, m.epoch)) return true;
+                    sendMessage(path, {kind: 'committed', epoch, generation: wireGeneration(path)});
                     proposal = null; verification = null;
                 } else if (m.kind === 'commit' && !controller && m.epoch === epoch && m.generation === wireGeneration(path) && path === active) {
                     sendMessage(path, {kind: 'committed', epoch, generation: wireGeneration(path)});
@@ -501,7 +528,7 @@ export function createAdaptivePeerRoute(options) {
                     while (receivedControl.has(receivedSequence + 1)) {
                         const payload = receivedControl.get(++receivedSequence);
                         receivedControl.delete(receivedSequence); receivedBytes -= payload.length + 8;
-                        options.receive(payload);
+                        options.receive(payload, kind);
                     }
                 }
                 ackPending = !sendMessage(path, {kind: 'ack', sequence: receivedSequence});
@@ -511,7 +538,7 @@ export function createAdaptivePeerRoute(options) {
         if (path !== active && !(path === previous && now() <= previousUntil)) return true;
         // Existing game input/repair packets retain their native frame/session
         // identity. The native SessionChannel already owns their deduplication.
-        options.receive(data);
+        options.receive(data, kind);
         return true;
     }
     function suspend() {
@@ -532,7 +559,7 @@ export function createAdaptivePeerRoute(options) {
         for (const path of paths()) path.samples.length = 0;
     }
     function hello() {
-        if (!open(active.controlDc) || helloSent) return;
+        if ((mesh && !meshSelected) || !open(active.controlDc) || helloSent) return;
         helloSent = sendMessage(active, {kind: 'hello', enabled: !!options.enabled, switching: options.allowSwitching !== false,
             directRetry: options.directRetry !== false, pairedQuality: options.pairedQuality !== false,
             ...(options.manualSwitch && {manualSwitch:true})});
@@ -587,8 +614,7 @@ export function createAdaptivePeerRoute(options) {
                 if (retired === retained) retained = null;
                 if (retired === primary) startupPrimaryUntil = 0;
             }
-            if (ackPending) ackPending = !sendMessage(active, {kind: 'ack', sequence: receivedSequence});
-            replay(active);
+            flushControl();
             ensureBackup().catch(() => {});
             if (backup && !ready(backup) && time - backup.createdAt > 15000) discardBackup();
             if (planned && planned !== active && proposal?.path !== planned && time - planned.createdAt > 15000) {
@@ -667,20 +693,40 @@ export function createAdaptivePeerRoute(options) {
                 }
                 if (verification && time - verification.since > policy.verificationMs) { verification = null; verifyAfter = time + 10000; }
             }
-            if (proposal?.committed) {
-                if (time - proposal.at > 7000) options.failed('RTC route commit confirmation exhausted');
-                else if (time - proposal.lastSent >= 250) {
-                    sendMessage(proposal.path, {kind: 'commit', epoch: proposal.id, generation: wireGeneration(proposal.path)});
-                    proposal.lastSent = time;
-                }
-            } else if (controller && proposal && time - proposal.at > 3000) { proposal = null; verification = null; verifyAfter = time + 10000; }
+            if (proposal?.committed) retryCommit(time);
+            else if (controller && proposal && time - proposal.at > 3000) { proposal = null; verification = null; verifyAfter = time + 10000; }
             if (recoveryUntil && time > recoveryUntil) { recoveryUntil = 0; options.failed('RTC route recovery exhausted'); }
         }
         options.onRouteStatus?.();
         timer = later(tick, verification || measuring() ? policy.verificationIntervalMs : policy.primaryIntervalMs);
     }
     return {
+        ...(mesh && {
+            attachCandidate: initialize,
+            deliver: receive,
+            selectInitial(path) {
+                if (!alive() || meshSelected || !select(path, 0)) return false;
+                hello();
+                return true;
+            },
+            handoff(path) {
+                return controller && meshSelected && alive() && supported && switching() && beginHandoff(path);
+            },
+            cancelBeforeCommit(path) {
+                if (!controller || !alive() || !proposal || proposal.path !== path || proposal.committed) return false;
+                proposal = null;
+                return true;
+            },
+            retryCommit() {
+                if (!alive() || !meshSelected) return false;
+                hello();
+                flushControl();
+                retryCommit(now());
+                return true;
+            },
+        }),
         beginStartup() {
+            if (mesh) return;
             startup = true;
             // The relay starts every survey with serial 1. A later run may reuse
             // this peer, so the previous run's dedupe marker must not swallow it.
@@ -710,7 +756,7 @@ export function createAdaptivePeerRoute(options) {
             return true;
         },
         start() {
-            if (started || closed) return;
+            if (mesh || started || closed) return;
             started = true; lastTick = now(); hello();
             timer = later(tick, policy.primaryIntervalMs);
             ensureBackup().catch(() => {});
@@ -719,6 +765,7 @@ export function createAdaptivePeerRoute(options) {
         receivePrimary(kind, data) { return receive(primary, kind, data); },
         relayStandby,
         routeSwitchStatus() {
+            if (mesh) return alive() ? mesh.status() : null;
             if (!manualSwitch) return null;
             if (proposal || offered?.confirmed && offerReady()) return {switching:true};
             return offerReady() ? {from:offerRoute(active), to:offerRoute(offered.path),
@@ -730,6 +777,7 @@ export function createAdaptivePeerRoute(options) {
             return route === 'direct' ? null : route === 'turn' ? 'turn' : 'swarm';
         },
         canSend(control, size = 0) {
+            if (mesh && (!meshSelected || closed || active.closed)) return false;
             return open(control ? active.controlDc : active.inputDc) && (!control ||
                 (!replayQueue.length && active.controlDc.bufferedAmount <= 32768)) && (!control || !supported ||
                 (pendingControl.size < policy.maxControlMessages && pendingBytes + size + 8 <= policy.maxControlBytes));
@@ -750,16 +798,19 @@ export function createAdaptivePeerRoute(options) {
                 }
                 return true;
             }
-            try { dc.send(payload); return true; } catch { return false; }
+            try { dc.send(payload); } catch { return false; }
+            if (!control) mesh?.sent?.(active);
+            return true;
         },
         recover,
-        recovering: () => recoveryUntil > 0,
+        recovering: () => mesh ? alive() && !!mesh.recovering?.() : recoveryUntil > 0,
         snapshot: () => ({selected: pathName(active), epoch, generation, supported,
             pendingControl: pendingControl.size, pendingBytes, receivedBytes, standbyReady: ready(backup),
             primary: stats(primary, now()), turn: backup ? stats(backup, now()) : null}),
         close() {
             if (closed) return;
             closed = true;
+            mesh?.close();
             if (timer != null) cancel(timer);
             for (const path of paths()) if (path !== primary) closePath(path);
             pendingControl.clear(); receivedControl.clear();

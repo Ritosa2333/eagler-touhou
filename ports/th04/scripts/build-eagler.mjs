@@ -1,3 +1,4 @@
+import {packManagedMesh} from '../../../common/browser/pack-managed-mesh.mjs';
 import {printPC98Inputs} from '../../../tools/build/pc98-inputs.mjs';
 import {exportPC98Disks} from '../../../tools/build/pc98-disks.mjs';
 import {adaptPC98Practice} from '../../../common/browser/adapt-pc98-practice.mjs';
@@ -148,6 +149,7 @@ await writeFile(resolve(output,'netplay/room.js'),await readFile(resolve(output,
 await patch('netplay/runtime.html',text=>replaceOnce(text,'<script>','<script type="module">\nimport "../managed-child.mjs";','managed child resources'));
 await copyFile(resolve(repo,'launcher/lib/pc98-disk-blocks.mjs'),resolve(output,'pc98-disk-blocks.mjs'));runtime.push('pc98-disk-blocks.mjs');
 for(const name of await files(resolve(port,'web'))) if(/^managed-[^/]+\.(?:mjs|js)$/.test(name)&&!name.endsWith('-api.js')) { await copyFile(resolve(port,'web',name),resolve(output,name)); runtime.push(name); }
+runtime.push(...packManagedMesh(output));
 for(const [source,target] of [['rollback-client.mjs','pc98-rollback-client.mjs'],['rollback-core.wasm','rollback-core.wasm']]){await copyFile(resolve(repo,'common/pc98',source),resolve(output,target));runtime.push(target);}
 await patch('replay/profile.js',text=>replaceOnce(text,"'../netplay/runtime.json'","'../netplay/runtime.json','../pc98-rollback-client.mjs','../rollback-core.wasm'",'shared rollback replay identity'));
 {const path=resolve(output,'netplay/runtime.json'),version=JSON.parse(await readFile(path,'utf8'));version.rollback_queue_sha256=createHash('sha256').update(Buffer.concat(await Promise.all(['netplay/rollback-queue.js','pc98-rollback-client.mjs','rollback-core.wasm'].map(name=>readFile(resolve(output,name)))))).digest('hex');await writeFile(path,JSON.stringify(version,null,2)+'\n');}

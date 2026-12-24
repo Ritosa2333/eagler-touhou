@@ -32,14 +32,19 @@ const shared = paths.filter(path => sourcePath(path) && (
   (path.startsWith("common/") && !catalogPaths.has(path) && path !== crashReporter && !th03ContractPath(path)) ||
   /^(?:tools\/build\/|launcher\/(?:lib\/runtime-source-plan\.mjs|scripts\/build-runtime\.mjs))/.test(path)
 ));
-// Every multiplayer Runtime compiles or embeds the shared netplay transport.
-// Some ports pull it through globbed native sources, so reference tracing alone
-// misses them; netplay changes must invalidate every declared multiplayer build.
-const netplaySharedChanged = paths.some(path => sourcePath(path) && (
+// Native source globs can hide these dependencies from reference tracing.
+// th19 uses its own PeerSocket, but still inherits common session changes.
+const browserPeerInputs = new Set([
+  "common/src/netplay/BrowserPeerTransport.cpp",
+  "common/browser/adaptive-peer-route.mjs",
+  "common/browser/mesh-peer-route.mjs",
+  "common/browser/peer-route-hud.mjs",
+  "common/tools/sync-adaptive-peer-route.mjs",
+]);
+const browserPeerChanged = paths.some(path => browserPeerInputs.has(path));
+const netplaySharedChanged = paths.some(path => sourcePath(path) && !browserPeerInputs.has(path) && (
   path.startsWith("common/src/netplay/") ||
-  path.startsWith("common/include/eagler/netplay/") ||
-  path === "common/browser/adaptive-peer-route.mjs" ||
-  path === "common/tools/sync-adaptive-peer-route.mjs"
+  path.startsWith("common/include/eagler/netplay/")
 ));
 // Follow shared source references in batches, including transitive headers and
 // browser helpers. Unreferenced publication validators do not rebuild games.
@@ -219,7 +224,7 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
     "launcher/lib/runtime-release.mjs", "launcher/scripts/package-runtime-release.mjs",
   ].includes(path)));
   const reporterChanged = crashReporterGames.has(game) && paths.includes(crashReporter);
-  const netplayRebuild = netplaySharedChanged && !!product.multiplayerRuntime;
+  const netplayRebuild = !!product.multiplayerRuntime && (netplaySharedChanged || (browserPeerChanged && game !== "th19"));
   const nativeInputsChanged = nativeTh03Changed || ownerMoved || gameConfigChanged || contractChanged || buildDefaultsChanged || sharedRebuild || runtimeAssemblyChanged || netplayRebuild;
   const rebuild = ownerChanges.length > 0 || nativeInputsChanged || reporterChanged || game === hostedGame;
   const languageChanged = product.features?.languages === true && languageBuilderChanged;

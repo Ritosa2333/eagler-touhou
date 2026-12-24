@@ -45,6 +45,7 @@ import {
   createBoundedRelaySender,
   relayGameplayPayload,
   normalizeRelaySignal,
+  normalizeMeshData,
   restrictInitialIce,
   clearSpectatorHistory,
   stopSpectatorStream,
@@ -231,6 +232,7 @@ const rtcTimeoutMs = Math.max(
   ) || 4500,
 );
 const allowGameplayRelayFallback = process.env.EAGLER_NETPLAY_GAMEPLAY_RELAY_FALLBACK === '1';
+const rtcMeshEnabled = process.env.EAGLER_NETPLAY_RTC_MESH === '1';
 const stunUrls = envValue(
   'EAGLER_NETPLAY_STUN_URLS',
   ['TH07_STUN_URLS'],
@@ -443,7 +445,7 @@ const lobbyBroadcaster = createRoomBroadcaster({
   coalesceMs: lobbyStateCoalesceMs,
 });
 
-function iceServersFor(roomId, runId, player, swarm = false, swarmWorker, stun = stunUrls, includeBackups = true) {
+function iceServersFor(roomId, runId, player, swarm = false, swarmWorker, stun = stunUrls, {includeBackups = true, turn} = {}) {
   const servers = [];
   if (stun.length) servers.push({ urls: stun });
   const expires = Math.floor(Date.now() / 1000) + turnTtlSeconds;
@@ -453,7 +455,7 @@ function iceServersFor(roomId, runId, player, swarm = false, swarmWorker, stun =
     const credential = createHmac('sha1', swarmTurnSecret).update(username).digest('base64');
     return [...servers, {urls: swarmTurnUrls, username, credential}];
   }
-  const activeTurn = readTurnConfig();
+  const activeTurn = turn ?? readTurnConfig();
   for (const node of [activeTurn, ...(includeBackups ? activeTurn.backups ?? [] : [])]) {
     if (!node.urls.length) continue;
     if (node.sharedSecret) {
@@ -1048,7 +1050,7 @@ function maybeStartRouteTimer(roomId, runId, room, run) {
   clearTimeout(run.routeTimer);
   run.routeTimerWaitingForSignaling = waitingForSignaling;
   const timeout = waitingForSignaling ? Math.max(15000, rtcTimeoutMs) :
-    run.swarmDirectPlayer != null ? Math.max(12000, rtcTimeoutMs) :
+    run.meshServers || run.swarmDirectPlayer != null ? Math.max(12000, rtcTimeoutMs) :
     run.nat4 ? Math.max(7500, rtcTimeoutMs) : rtcTimeoutMs;
   run.routeTimer = setTimeout(() => {
     run.routeTimer = null;
@@ -1080,7 +1082,7 @@ function maybeResolveRoute(roomId, runId, room, run) {
 }
 
 function startRtcRouteSelection(roomId, runId, room, run) {
-  if (run.route || run.rtcStartup || run.initialIceRoute ||
+  if (run.route || run.rtcStartup || run.initialIceRoute || run.meshServers ||
       (!run.onDemandTurn && !run.swarm && !run.rtcReplacementAllowed) || run.signalClients.size !== 2 ||
       run.playerCount !== 2 || [...run.signalClients.values()].some(peer => !peer.rtcStartup)) return;
   if (!run.onDemandTurn && !iceServersFor(roomId, runId + '-startup', 0, false, undefined, []).length) return;
@@ -1257,7 +1259,31 @@ function handleSwarmSurvey(roomId, runId, run, player, socket, message) {
 }
 
 function canSurveyRoutes(run) {
-  return run.adaptiveTurn || run.adaptiveSwarmWorkers?.length > 0;
+  return !run.meshServers && (run.adaptiveTurn || run.adaptiveSwarmWorkers?.length > 0);
+}
+
+function negotiateAutoRoute(run, roomId, runId) {
+  if (!run.lobbyClientIds || run.route || run.initialIceRoute || run.signalClients.size !== run.playerCount) return;
+  const peers = [...run.signalClients.values()];
+  if (peers.some(peer => peer.peersAnnounced)) return;
+  if (run.meshEligible && peers.every(peer => peer.rtcMesh)) {
+    if (run.manualSwarm) return;
+    // Serial numbers refer to the same node at both ends, even across a pool reload.
+    const turn = readTurnConfig();
+    const servers = run.lobbyClientIds.map((_, seat) => iceServersFor(roomId, runId, seat, false, undefined, [], {turn}));
+    if (servers[0].length) {
+      run.meshServers = servers;
+      run.keepStartupPrimary = true;
+    }
+  }
+  if (!run.meshServers) {
+    if (!run.adaptiveTurn || !peers.every(peer => peer.onDemandTurn)) return;
+    run.onDemandTurn = true;
+  }
+  run.turnMode = undefined;
+  run.swarm = false;
+  run.swarmDirectPlayer = undefined;
+  run.surveyInitialSwarm = false;
 }
 
 async function handleSignalConnection(socket, roomId, runId, player, playerCount) {
@@ -1276,21 +1302,17 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
     socket.close(1008, 'player count mismatch');
     return;
   }
+  if (run.meshServers && !socket.rtcMesh) {
+    socket.close(1008, 'signaling mode mismatch');
+    return;
+  }
   run.playerCount = playerCount;
   const previous = run.signalClients.get(player);
   if (previous && previous !== socket && previous.readyState === WebSocket.OPEN)
     previous.close(1000, 'signaling reconnected');
   run.signalClients.set(player, socket);
   if (run.lobbyClientIds) applyInitialIceChoice(run);
-  if (run.lobbyClientIds && !run.route && !run.initialIceRoute &&
-      run.adaptiveTurn && run.signalClients.size === 2 &&
-      [...run.signalClients.values()].every(peer => peer.onDemandTurn && !peer.peersAnnounced)) {
-    run.onDemandTurn = true;
-    run.turnMode = undefined;
-    run.swarm = false;
-    run.swarmDirectPlayer = undefined;
-    run.surveyInitialSwarm = false;
-  }
+  negotiateAutoRoute(run, roomId, runId);
   clearTimeout(run.signalReconnectTimer);
   run.signalReconnectTimer = null;
   function forwardSignal(from, signal) {
@@ -1310,7 +1332,7 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
   }
   const waitForOtherChoice = run.lobbyClientIds && !run.initialIceRoute && !run.route &&
       run.signalClients.size < playerCount &&
-      [...run.signalClients.values()].every(peer => (peer.hasInitialIceChoice || peer.onDemandTurn) && !peer.peersAnnounced);
+      [...run.signalClients.values()].every(peer => (peer.hasInitialIceChoice || peer.onDemandTurn || peer.rtcMesh) && !peer.peersAnnounced);
   const acceptSignal = createRelayMessageGate({
     maxBytes: RELAY_LIMITS.controlBytes,
     messagesPerSecond: 120,
@@ -1331,6 +1353,16 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
     }
     if (!validRelayControlMessage(message)) {
       socket.close(1008, 'invalid signaling message');
+      return;
+    }
+    if (message.type === 'rtc-mesh') {
+      if (!run.meshServers || run.ended || run.rtcGeneration || (run.route && run.route !== 'rtc') ||
+          run.signalClients.get(player) !== socket || !Number.isInteger(message.to) || message.to === player ||
+          run.releasedPlayers?.has(player) || run.releasedPlayers?.has(message.to)) return;
+      const target = run.signalClients.get(message.to);
+      if (!target) return;
+      const payload = normalizeMeshData(message.data, data.byteLength);
+      if (payload) sendSignal(target, {type:'rtc-mesh', from:player, data:payload});
       return;
     }
     if (run.rtcStartup && run.signalClients.get(player) === socket) {
@@ -1538,7 +1570,7 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
       const stun = relayOnly ? [] : observeStun ? nat4Observers : stunUrls;
       const grant = run.swarm ? target.initialSwarmGrant : undefined;
       const unavailableSwarm = run.initialIceRoute === 'swarm' && !swarmAvailable;
-      const directPrimary = run.onDemandTurn && !run.turnMode;
+      const directPrimary = !!run.meshServers || (run.onDemandTurn && !run.turnMode);
       const iceServers = grant || directPrimary || run.initialIceRoute === 'direct' || unavailableSwarm
         ? (stun.length ? [{urls:stun}] : [])
         : iceServersFor(roomId, runId, seat, run.swarm, run.swarmWorkers?.[seat], stun);
@@ -1548,6 +1580,7 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
         peers: [...run.signalClients.keys()].filter(peer => peer !== seat),
         route: run.route,
         iceServers,
+        ...(run.meshServers ? {rtcMesh:true, meshServers:run.meshServers[seat]} : {}),
         ...(directPrimary ? {turnMode:'direct'} : run.turnMode ? {turnMode:run.turnMode} : {}),
         ...(run.onDemandTurn ? {onDemandTurn:true} : {}),
         ...(relayOnly ? {initialIceRelayOnly:true} : {}),
@@ -1600,6 +1633,8 @@ function startLobbyRun(room, activeSeats, runtimeGeneration, restartFrom) {
   run.lobbyClientIds = activeSeats.map((entry) => entry.clientId);
   const seatedClients = new Set(activeSeats.map((entry) => entry.clientId));
   run.playerCount = room.lobby.playerCount;
+  run.meshEligible = rtcMeshEnabled && [2, 3].includes(run.playerCount) && !activeSeats.some(seat => seat.nativeRuntime);
+  run.manualSwarm = activeSeats.some(seat => seat.swarmOverride === true);
   run.rtcReplacementAllowed = activeSeats.length === 2 && activeSeats.some(seat => seat.nativeRuntime);
   run.adaptiveTurn = run.playerCount === 2 && iceServersFor(roomId, String(room.lobby.startSerial), 0, false, undefined, []).length > 0;
   run.runtimeGeneration = runtimeGeneration;
@@ -2113,7 +2148,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     ...(listenTogether ? { listenTogether: 2 } : {}),
     roomProbe: {
       swarmPings: swarmAvailable,
-      iceServers: iceServersFor(roomId, 'lobby-probe', 0, false, undefined, stunUrls, false),
+      iceServers: iceServersFor(roomId, 'lobby-probe', 0, false, undefined, stunUrls, {includeBackups:false}),
       swarm: swarmProbeWorkers(room).map(node => ({
         id: node.id,
         iceServers: iceServersFor(roomId, 'lobby-swarm', 0, true, node.id, []),
@@ -3285,6 +3320,7 @@ server.on('connection', (socket, request) => {
   }
   const existingRoom = rooms.get(roomId);
   const existingRun = existingRoom?.runs.get(runId);
+  const player = Number(url.searchParams.get('player') || '-1');
   if (existingRun?.runtimeGeneration && url.searchParams.get('runtimeGeneration') !== existingRun.runtimeGeneration) {
     socket.close(1008, 'runtime version mismatch');
     return;
@@ -3304,7 +3340,7 @@ server.on('connection', (socket, request) => {
   ) {
     const clientId =
       url.searchParams.get('spectator') ||
-      existingRun?.lobbyClientIds?.[Number(url.searchParams.get('player'))];
+      existingRun?.lobbyClientIds?.[player];
     if (
       !memberId ||
       !clientId ||
@@ -3335,7 +3371,6 @@ server.on('connection', (socket, request) => {
     handleSpectatorConnection(socket, roomId, runId, spectator, spectatorPlayerCount);
     return;
   }
-  const player = Number.parseInt(url.searchParams.get('player') || '-1', 10);
   const playerCount = Number.parseInt(url.searchParams.get('players') || String(defaultCount), 10);
   const signaling = url.searchParams.get('signal') === '1';
   if (
@@ -3356,6 +3391,7 @@ server.on('connection', (socket, request) => {
     const iceChoice = url.searchParams.get('rtcRoute');
     socket.hasInitialIceChoice = ['auto','direct','swarm','turn'].includes(iceChoice);
     socket.initialIceChoice = socket.hasInitialIceChoice ? iceChoice : 'auto';
+    socket.rtcMesh = rtcMeshEnabled && (iceChoice == null || iceChoice === 'auto') && url.searchParams.get('rtcMesh') === '1';
     socket.onDemandTurn = socket.rtcStartup && socket.initialIceChoice === 'auto' && url.searchParams.get('rtcTurnOnDemand') === '1';
     void handleSignalConnection(socket, roomId, runId, player, playerCount).catch(() => socket.close(1011, 'signaling unavailable'));
     return;
