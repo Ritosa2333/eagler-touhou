@@ -44,11 +44,11 @@
                  if (peerId === this.localPlayer || this.peers.has(peerId) || typeof RTCPeerConnection !== 'function') return;
                  if (this.preparedRtc && this.preparedRtc.iceServers !== this.iceServers) this.closePreparedRtc();
                  const pc = this.preparedRtc?.pc ?? new RTCPeerConnection({iceServers: this.iceServers,
-@@ -1331,6 +1338,7 @@
+@@ -1814,6 +1821,7 @@
+                     pendingCandidates: [], recoveryTimer: null, restartWatchdog: null,
                      restartInFlight: false, restartAttempts: 0, recoveryPending: false,
                      lastReceivedAt: Date.now(), lastInputSentAt: 0, restartObservedAt: 0
                  };
 +                Object.defineProperty(peer, 'coopSeat', {value: peerId});
                  this.peers.set(peerId, peer);
                  peer.primary = {pc: peer.pc, inputDc: null, controlDc: null, path: null};
-                 peer.adaptive = createAdaptivePeerRoute({
