@@ -27,7 +27,7 @@ const releaseToLaunch = new DOMException('Release installation for launch', 'Abo
 /** Percent tracks all declared package bytes; readiness still belongs to the commit. */
 export function gameDownloadProgress({task, totals, received}: DownloadSnapshot) {
   const language = task?.kind === 'language';
-  const total = (language ? task.total : totals?.totalBytes ?? task?.total) || null;
+  const total = (language || !totals ? task?.total : totals.totalBytes) || null;
   const loaded = total === null ? received : Math.min(total, (language ? 0 : totals?.completedBytes ?? 0) + received);
   const elapsed = task ? task.updatedAt - task.startedAt : 0;
   const speed = task?.phase === 'receiving' && elapsed > 0 && task.loaded > 0 ? task.loaded * 1000 / elapsed : null;
