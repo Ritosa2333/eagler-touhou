@@ -38,7 +38,7 @@ HEADERS = ('/*\n  Strict-Transport-Security: max-age=31536000\n  Cache-Control: 
            '  Access-Control-Allow-Headers: Range, If-Range, If-None-Match\n'
            '  Access-Control-Expose-Headers: Content-Length, Content-Range, Accept-Ranges, ETag\n'
            '  X-Content-Type-Options: nosniff\n')
-REDIRECTS = '/ /index.html 200\n/lobby /index.html 200\n/lobby/ /index.html 200\n/uptime /uptime/index.html 200\n/uptime/ /uptime/index.html 200\n/u/site.webmanifest /site.webmanifest 200\n/u/:username /profile-entry.html 200\n/u/:username/ /profile-entry.html 200\n'
+REDIRECTS = '/ /index.html 200\n/lobby /index.html 200\n/lobby/ /index.html 200\n/u/site.webmanifest /site.webmanifest 200\n/u/:username /profile-entry.html 200\n/u/:username/ /profile-entry.html 200\n'
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
@@ -409,8 +409,6 @@ def verify_edge(config, files, catalog=None):
         if not url.scheme and not url.netloc and pathlib.PurePosixPath(url.path).suffix in ('.js', '.mjs', '.css'):
             dependencies.add('/' + str(pathlib.PurePosixPath(url.path)).lstrip('/'))
     checks += sorted(dependencies)
-    if '/uptime/index.html' in files:
-        checks += ['/uptime/index.html', '/uptime/']
     profile_probe = '/u/account-routing-probe'
     if '/profile-entry.html' in files:
         checks.append(profile_probe)
@@ -419,7 +417,7 @@ def verify_edge(config, files, catalog=None):
     checks += sorted(path for path in files if path.startswith('/runtime/') and path.endswith('.wasm'))
     expected = {}
     for path in checks:
-        source_path = {'/uptime/': '/uptime/index.html', profile_probe: '/profile-entry.html'}.get(path, path)
+        source_path = {profile_probe: '/profile-entry.html'}.get(path, path)
         if source_path not in files:
             raise RuntimeError('Missing shell dependency: ' + source_path)
         expected_hash = hashlib.sha256()

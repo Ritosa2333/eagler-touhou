@@ -20,7 +20,7 @@ import {readReactAppShellDeployment} from './services/app-shell-deployment';
 function localStorageOrNull() {try {return window.localStorage;} catch {return null;}}
 
 /** Read-only site pages share controls and preferences, without creating a game session. */
-export function StandalonePageShell({children, titleKey = 'nav.serviceStatus', mainClassName = 'uptime-page'}: {children: ReactNode; titleKey?: UiMessageKey; mainClassName?: string}) {
+export function StandalonePageShell({children, titleKey, mainClassName}: {children: ReactNode; titleKey: UiMessageKey; mainClassName: string}) {
   return <LocaleProvider locale={useDocumentUiLocale()}><StandaloneShell titleKey={titleKey} mainClassName={mainClassName}>{children}</StandaloneShell></LocaleProvider>;
 }
 

@@ -188,7 +188,7 @@ test('Settings retains site actions, settings and information without duplicatin
  const privacy=n('#mastheadMenuPanel a[href="privacy.html?lang=en"]');
  assert.equal(privacy.closest('[role="group"]').getAttribute('aria-label'),owners.translate('en','nav.aboutSite'));
  assert.equal(privacy.textContent.trim(),owners.translate('en','nav.privacyPolicy'));
- const status=n('#mastheadMenuPanel a[href="uptime/?lang=en"]');
+ const status=n('#mastheadMenuPanel a[href="https://status.touhouonline.com/?lang=en"]');
  assert.equal(status.textContent,owners.translate('en','nav.serviceStatus'));
  assert.equal(status.closest('[role="group"]').getAttribute('aria-label'),owners.translate('en','nav.site'));
  assert.equal(n('.book-menu-donation').closest('[role="group"]'),status.closest('[role="group"]'));

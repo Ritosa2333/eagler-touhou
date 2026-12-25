@@ -39,7 +39,6 @@ export const REACT_DOCUMENTS = Object.freeze([
   ...[multiplayerGuidePath(), ...MULTIPLAYER_GUIDE_TOPICS.map(multiplayerGuidePath)].map(path => ({
     path, file: `${path.slice(1)}/index.html`,
   })),
-  {path: '/uptime/', file: 'uptime/index.html'},
 ].map(document => Object.freeze(document)));
 export const REACT_DOCUMENT_FILES = Object.freeze(REACT_DOCUMENTS.map(document => document.file));
 export const REACT_PRERENDER_PATHS = Object.freeze(REACT_DOCUMENTS.filter(document => document.path !== '/').map(document => document.path));

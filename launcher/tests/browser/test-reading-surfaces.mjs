@@ -64,7 +64,6 @@ try {
     ['?section=messages', ['.message-center'], '.message-center .message-empty'],
     ['?section=home', ['.launcher-home'], '.launcher-home h1'],
     ['u/surface-fixture', ['.profile-identity','.profile-aside','.profile-game-data-card'], '.profile-bio'],
-    ['uptime', ['.uptime-page'], '.uptime-heading'],
   ];
   for (const width of [1440, 390]) {
     if (width === 390) await page.evaluate(() => localStorage.setItem('eagler.book.theme', JSON.stringify('light')));
@@ -108,5 +107,5 @@ try {
     assert.ok(await page.evaluate(() => scrollY > 0), `long announcements scroll naturally at ${width}px`);
     responses['/api/v1/announcements'].items = [announcement];
   }
-  console.log('PASS: announcements, messages, home, public profile and uptime use the shared reading surface on desktop/mobile');
+  console.log('PASS: announcements, messages, home and public profile use the shared reading surface on desktop/mobile');
 } finally {await browser.close();}

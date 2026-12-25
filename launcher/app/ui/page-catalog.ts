@@ -483,28 +483,6 @@ export const catalogPages: readonly CatalogPage[] = [
       },
     ],
   },
-  {
-    id: 'status',
-    name: '服务运行状态',
-    area: '支持',
-    href: './uptime/',
-    views: ['24 小时', '7 天', '90 天'],
-    regions: [
-      region(
-        'history',
-        '历史与服务',
-        ['range', '时间范围与服务分组', '24 小时、7 天、90 天、空列表'],
-        ['service', '状态、历史条与指标', '正常、异常、未知、读取失败'],
-        ['retry', '刷新与重试', '读取中、超时、失败重试、后台暂停'],
-      ),
-      region(
-        'navigation',
-        '站点导航',
-        ['tools', '徽标、主题与帮助', '亮色、暗色、窄屏、语言'],
-        ['return', '跨页返回', '切范围保留列表、回到启动器'],
-      ),
-    ],
-  },
 ];
 export function catalogAnchor(page: string, region?: string, part?: string, state?: number): string {
   return ['page', page, region, part, state === undefined ? undefined : `state-${state}`].filter(Boolean).join('-');

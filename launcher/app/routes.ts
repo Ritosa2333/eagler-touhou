@@ -15,8 +15,6 @@ export default [
   route('multiplayer.html', 'routes/help.tsx', {id:'help-multiplayer'}),
   route(MULTIPLAYER_GUIDE_PATH.slice(1), 'routes/help.tsx', {id:'multiplayer-guide'}),
   route(`${MULTIPLAYER_GUIDE_PATH.slice(1)}/:topic`, 'routes/help.tsx', {id:'multiplayer-guide-topic'}),
-  route('uptime', 'routes/uptime.tsx', {id: 'uptime'}),
-  route('uptime/index.html', 'routes/uptime.tsx', {id: 'uptime-index'}),
   route('index.html', 'routes/surface.tsx', {id: 'library-html'}),
   route('en.html', 'routes/surface.tsx', {id: 'library-en'}),
   route('ja.html', 'routes/surface.tsx', {id: 'library-ja'}),

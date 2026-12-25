@@ -1,6 +1,7 @@
 import {assertReactFrontendEnvironment} from '../../compat/frontend-environment.mjs';
 /** Publication source/artifact contracts only. No server, browser or deployment. */
 import {test} from 'vitest';
+import {ensureContractsBuild} from '../../lib/contracts-build.mjs';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {cp, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile} from 'node:fs/promises';
@@ -346,12 +347,20 @@ test('on-demand encoder is published without App Shell precaching', async () => 
   });
 });
 
+async function copyOperatorReader(operator) {
+  const files = ['react-frontend-artifact.mjs', 'frontend-static-manifest.mjs', 'multiplayer-guide.mjs',
+    'site-brand.mjs', 'react-app-shell-deployment.mjs', 'private-frontend-assets.mjs', 'ranking-portraits.mjs',
+    'contracts/competition.mjs', 'contracts/load-compiled-contract.mjs'];
+  for (const file of files) await cp(resolve('lib', file), resolve(operator, 'lib', file));
+  const {contractsDirectory} = await ensureContractsBuild();
+  await cp(contractsDirectory, resolve(operator, 'assets/contracts'), {recursive: true});
+}
+
 test('packaged artifact reader uses operator parsers without compiler or React dependencies', async () => {
   await fixture(async ({work, directory}) => {
     const operator = resolve(work, 'operator');
-    for (const file of ['react-frontend-artifact.mjs', 'browser-module-graph.mjs', 'frontend-static-manifest.mjs', 'multiplayer-guide.mjs', 'site-brand.mjs', 'react-app-shell-deployment.mjs', 'private-frontend-assets.mjs']) {
-      await mkdir(resolve(operator, 'lib'), {recursive: true}); await cp(resolve('lib', file), resolve(operator, 'lib', file));
-    }
+    await copyOperatorReader(operator);
+    await cp(resolve('lib/browser-module-graph.mjs'), resolve(operator, 'lib/browser-module-graph.mjs'));
     await mkdir(resolve(operator, 'node_modules'), {recursive: true});
     // Worktree dependencies may be junctions into the shared install. Copy the
     // resolved package directory so the temporary operator bundle stays portable.
@@ -366,8 +375,8 @@ test('packaged artifact reader uses operator parsers without compiler or React d
 
 test('operator selector loads before any npm dependencies are installed', async () => {
   await fixture(async ({work}) => {
-    const operator = resolve(work, 'before-install'); await mkdir(resolve(operator, 'lib'), {recursive: true});
-    for (const file of ['react-frontend-artifact.mjs', 'frontend-static-manifest.mjs', 'multiplayer-guide.mjs', 'site-brand.mjs', 'react-app-shell-deployment.mjs', 'private-frontend-assets.mjs']) await cp(resolve('lib', file), resolve(operator, 'lib', file));
+    const operator = resolve(work, 'before-install');
+    await copyOperatorReader(operator);
     const script = `import {reactFrontendArtifactDirectory} from './lib/react-frontend-artifact.mjs'; console.log(JSON.stringify({selection:"react", root:reactFrontendArtifactDirectory({project:process.cwd(),environment:{}})}));`;
     const result = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', script], {cwd: operator, encoding: 'utf8'}));
     assert.deepEqual(result, {selection: 'react', root: operator});
