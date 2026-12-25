@@ -1,3 +1,4 @@
+import {PRODUCT_GAMES} from '../../../src/contracts/product-catalog.mts';
 import {useEffect, useId, useRef, useState, useSyncExternalStore} from 'react';
 import {AlertTriangle, CircleAlert, Download, Upload, PackageOpen, Type, Music2, Languages, CircleCheck, FolderInput, LoaderCircle, Trash2} from 'lucide-react';
 import {useNavigationType} from 'react-router';
@@ -116,6 +117,10 @@ export function GameInstallDialog({session,job,onClose,management=false,room=fal
     const unit=resource.bytes>=1048576?'MiB':'KiB';
     return <small>{new Intl.NumberFormat(locale,{maximumFractionDigits:1}).format(resource.bytes/(unit==='MiB'?1048576:1024))} {unit}</small>;
   }
+  const format=PRODUCT_GAMES[job.game].package;
+  const localArchive='localArchive' in format ? format.localArchive : undefined;
+  const optionalLanguages=!!localArchive && !!plan?.dataReady && plan.languages.some(entry=>entry.downloadable);
+  const languageSelected=plan?.languages.some(entry=>entry.downloadable && languages.includes(entry.id));
   const musicMissing=!!plan && !converting && !plan.music.ready && !plan.music.downloadable;
   const showMusicWarning=!!plan && !converting && (!plan.music.ready || !music);
   const blocked=!!plan?.required.some(resource=>!resource.ready && !resource.downloadable);
@@ -145,7 +150,7 @@ export function GameInstallDialog({session,job,onClose,management=false,room=fal
       if (next.required.every(resource=>resource.ready) && (room || session.completeInstallation(job))) onClose();
     } catch(error) {if (!signal.aborted && !lifetime?.aborted) {
       if (error instanceof Error && error.name==='RetailArchivePasswordError') {setLockedFiles(files);setError(t(password?'package.archiveWrongPassword':'package.originalPassword'));}
-      else {setLockedFiles(null);setError(preparationErrorText(error));}
+      else {setLockedFiles(null);setError(preparationErrorText(error) || String(error));}
     }}
     finally {
       if (importer.current === attempt) importer.current = null;
@@ -181,10 +186,10 @@ export function GameInstallDialog({session,job,onClose,management=false,room=fal
             })}
           </ul>
         </section>
-        <section aria-labelledby={`${id}-optional`}>
+        {(!localArchive || optionalLanguages) && <section aria-labelledby={`${id}-optional`}>
           <h3 id={`${id}-optional`}>{t('installResources.optional')}</h3>
           <ul className="install-resource-list">
-            <li className="install-resource-music" data-ready={plan.music.ready} data-converting={converting}>
+            {!localArchive && <li className="install-resource-music" data-ready={plan.music.ready} data-converting={converting}>
               <Check id={`${id}-music`} aria-labelledby={`${id}-music-title`} checked={music} disabled={busy} onCheckedChange={setMusic}/>
               <span className="install-resource-art"><Music2 className="install-resource-icon" aria-hidden="true"/>{removeButton(plan.music)}</span>
               <div className="install-resource-name">
@@ -198,7 +203,7 @@ export function GameInstallDialog({session,job,onClose,management=false,room=fal
               </div>
               {resourceStatus(plan.music)}
               {showMusicWarning && musicProgress?.error && <p role="alert"><AlertTriangle aria-hidden="true"/>{musicProgress.error}</p>}
-            </li>
+            </li>}
             {plan.languages.map(resource=><li key={resource.id} data-ready={resource.ready}>
               <Check id={`${id}-${resource.id}`} aria-labelledby={`${id}-${resource.id}-title`} checked={languages.includes(resource.id)} disabled={busy} onCheckedChange={checked=>{
                 setLanguages(value=>checked?[...value,resource.id]:value.filter(id=>id!==resource.id));
@@ -210,7 +215,7 @@ export function GameInstallDialog({session,job,onClose,management=false,room=fal
               {resourceStatus(resource)}
             </li>)}
           </ul>
-        </section>
+        </section>}
       </>}
       {(planError || error || reason) && <p className="install-resource-error" role="alert">{planError || error || reason}</p>}
       {planError && !plan && <Button variant="quiet" onClick={()=>{setPlanError('');refreshPlan.current?.();void session.metadata.initialize().catch(session.reportError);}}>{t('action.retry')}</Button>}
@@ -221,21 +226,21 @@ export function GameInstallDialog({session,job,onClose,management=false,room=fal
           <Button variant="quiet" onClick={()=>importer.current?.abort()}>{t('action.cancel')}</Button></div>
         <Progress aria-label={importLabel} value={importTotal && imported !== undefined ? Math.min(100, imported / importTotal * 100) : null}/>
       </div> : <p role="status">{t('player.loading')}</p>)}
-      <input ref={picker} type="file" multiple hidden accept={typeof navigator === 'undefined' ? undefined : gameDataFileAccept(navigator)}
+      <input ref={picker} type="file" multiple={!localArchive} hidden accept={localArchive ? ".zip" : typeof navigator === 'undefined' ? undefined : gameDataFileAccept(navigator)}
         onChange={event=>{const files=Array.from(event.target.files??[]);event.target.value='';void importSelection(files);}}/>
       <footer>
-        <DialogDescription className="install-import-hint"><CircleAlert aria-hidden="true"/>{blocked ? t('installResources.missingRequired') : !plan?.dataReady && originalFiles.length ? originalFiles.join(' / ') : t('installResources.multiSelect')}</DialogDescription>
+        <DialogDescription className="install-import-hint"><CircleAlert aria-hidden="true"/>{localArchive ? localArchive : blocked ? t('installResources.missingRequired') : !plan?.dataReady && originalFiles.length ? originalFiles.join(' / ') : t('installResources.multiSelect')}</DialogDescription>
         <div className="install-resource-actions">
-        {acquisitionUrl ? <Button asChild variant="quiet"><a href={acquisitionUrl} target="_blank" rel="noopener noreferrer">{t('installResources.acquire')}</a></Button>
-          : <Button variant="quiet" disabled title={t('package.fallbackLinkUnavailable')}>{t('installResources.acquire')}</Button>}
+        {!localArchive && (acquisitionUrl ? <Button asChild variant="quiet"><a href={acquisitionUrl} target="_blank" rel="noopener noreferrer">{t('installResources.acquire')}</a></Button>
+          : <Button variant="quiet" disabled title={t('package.fallbackLinkUnavailable')}>{t('installResources.acquire')}</Button>)}
         <Button data-install-action="import" variant={blocked?'primary':'action'} disabled={busy || !!lockedFiles && !password} onClick={()=>{if(lockedFiles)void importSelection(lockedFiles);else picker.current?.click();}}><Upload aria-hidden="true"/>{t('action.import')}</Button>
-        {!blocked && <Button data-install-action="download" variant="primary" disabled={busy || !plan} onClick={()=>{
+        {(!localArchive || optionalLanguages) && !blocked && <Button data-install-action="download" variant="primary" disabled={busy || !plan || (!!localArchive && !languageSelected)} onClick={()=>{
           if (!plan) return;
           const withMusic=music && !musicMissing;
-          const selection={music:withMusic,languages:languages.filter(id=>plan.languages.some(entry=>entry.id===id))};
+          const selection={music:localArchive?undefined:withMusic,languages:languages.filter(id=>plan.languages.some(entry=>entry.id===id))};
           if (!session.enqueueInstallation(job,selection)) {setError(t('localResources.downloadActive'));return;}
-          preferences(withMusic);
-          if (musicMissing) session.feedback.toast(t('installResources.musicMissing'),6000);
+          if (!localArchive) preferences(withMusic);
+          if (!localArchive && musicMissing) session.feedback.toast(t('installResources.musicMissing'),6000);
           onClose();
         }}><Download aria-hidden="true"/>{t('action.download')}</Button>}
         </div>

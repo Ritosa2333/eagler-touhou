@@ -12,13 +12,21 @@ const INITIAL_HASH = new Uint32Array([
   0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19,
 ]);
 
-export function sha256HexSync(input) {
+// Reuse the same SHA-256 compression for large Blob slices. Chunk boundaries
+// are full blocks, and only the final chunk receives the original bit length.
+function finishHash(input,length,h) {
   const total = Math.ceil((input.length + 9) / 64) * 64;
   const padded = new Uint8Array(total); padded.set(input); padded[input.length] = 0x80;
-  const dv = new DataView(padded.buffer); const bitLength = input.length * 8;
+  const dv = new DataView(padded.buffer); const bitLength = length * 8;
   dv.setUint32(total - 8, Math.floor(bitLength / 0x100000000), false);
   dv.setUint32(total - 4, bitLength >>> 0, false);
-  const h = new Uint32Array(INITIAL_HASH); const w = new Uint32Array(64);
+  updateBlocks(dv,h);
+  return Array.from(h, v => v.toString(16).padStart(8,"0")).join("");
+}
+
+function updateBlocks(dv,h) {
+  const total=dv.byteLength;
+  const w = new Uint32Array(64);
   const ror = (x,n) => (x >>> n) | (x << (32-n));
   for (let offset=0; offset<total; offset+=64) {
     for (let i=0;i<16;i++) w[i]=dv.getUint32(offset+i*4,false);
@@ -27,10 +35,24 @@ export function sha256HexSync(input) {
     for (let i=0;i<64;i++) { const s1=ror(e,6)^ror(e,11)^ror(e,25); const ch=(e&f)^(~e&g); const t1=(hh+s1+ch+SHA256_K[i]+w[i])>>>0; const s0=ror(a,2)^ror(a,13)^ror(a,22); const maj=(a&b)^(a&c)^(b&c); const t2=(s0+maj)>>>0; hh=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0; }
     h[0]=(h[0]+a)>>>0;h[1]=(h[1]+b)>>>0;h[2]=(h[2]+c)>>>0;h[3]=(h[3]+d)>>>0;h[4]=(h[4]+e)>>>0;h[5]=(h[5]+f)>>>0;h[6]=(h[6]+g)>>>0;h[7]=(h[7]+hh)>>>0;
   }
-  return Array.from(h, v => v.toString(16).padStart(8,"0")).join("");
+}
+
+export function sha256HexSync(input) {
+  return finishHash(input,input.length,new Uint32Array(INITIAL_HASH));
+}
+
+async function digestLargeBlob(blob){
+  const h=new Uint32Array(INITIAL_HASH),step=4*1024*1024;
+  let at=0;
+  while(at+step<blob.size){
+    updateBlocks(new DataView(await blob.slice(at,at+step).arrayBuffer()),h);
+    at+=step;
+  }
+  return finishHash(new Uint8Array(await blob.slice(at).arrayBuffer()),blob.size,h);
 }
 
 export async function sha256Hex(value, digestProvider = globalThis.crypto?.subtle ?? null) {
+  if(value instanceof Blob && value.size>128*1024*1024)return digestLargeBlob(value);
   const bytes = value instanceof Uint8Array ? value : value instanceof ArrayBuffer ? new Uint8Array(value) : ArrayBuffer.isView(value) ? new Uint8Array(value.buffer, value.byteOffset, value.byteLength) : new Uint8Array(await value.arrayBuffer());
   if (typeof digestProvider?.digest === "function") {
     const digest = await digestProvider.digest("SHA-256", bytes);
