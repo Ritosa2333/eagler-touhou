@@ -225,19 +225,19 @@ export async function start(config) {
     const healthy = Date.now() - state.updated < 90000 ? state.nodes.filter(node => node.paths.has(path)) : [];
     const bucket = Math.floor(Date.now() / 300000);
     const primary = healthy.filter(node => !node.emergency);
-    const eligible = primary.length ? primary : healthy;
     const key = `${request.headers['x-resource-client'] || request.socket.remoteAddress}:${bucket}`;
-    const node = chooseNode(eligible, key);
-    const url = new URL(target, 'https://resource.invalid');
     if (discover) {
+      const url = new URL(target, 'https://resource.invalid');
       const sources = [...rankNodes(primary, key), ...rankNodes(healthy.filter(item => item.emergency), key)]
         .map(item => item.origin + url.pathname + url.search);
       const file = state.inventory.get(path);
       response.setHeader('Content-Type', 'application/json');
       response.writeHead(sources.length ? 200 : 503);
-      response.end(JSON.stringify({schema: 'eagler-touhou/resource-routes/1', path, bytes: file.bytes, sha256: file.sha256, sources}));
+      response.end(JSON.stringify({schema: 'eagler-touhou/resource-routes/1', path, bytes: file.bytes, sha256: file.sha256,
+        sources, primaryCount: primary.length}));
       return;
     }
+    const node = chooseNode(primary.length ? primary : healthy, key);
     if (!node) { response.writeHead(503, { 'Retry-After': '15' }); response.end(); return; }
     response.writeHead(307, { Location: node.origin + request.url }); response.end();
   });
