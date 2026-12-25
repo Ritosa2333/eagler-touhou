@@ -34,18 +34,25 @@ Relay 配置 `NICKNAME_BRIDGE_SECRET` 后，将游客昵称与房间名审核交
 
 ## TURN
 
-TURN 独立于 Relay 部署，配置生成见 [`services/turn/`](../../turn/README.md)。Relay 与 coturn 的 `EAGLER_NETPLAY_TURN_SHARED_SECRET` 必须一致。
+coturn 的配置生成见 [services/turn](../../turn/README.md)。静态部署可在 Relay 设置与 coturn 匹配的 `EAGLER_NETPLAY_TURN_URLS` 和 `EAGLER_NETPLAY_TURN_SHARED_SECRET`。
 
-设置 `EAGLER_NETPLAY_TURN_CONFIG_FILE` 后，Relay 按请求读取动态配置，每秒最多读取一次。JSON 将节点地址和对应密钥一起发布：
+### 动态下发
+
+1. 监控端在 `selection-config.json` 的 `nodes` 登记稳定的 `id`、`urls`、`secret` 和可选的 `region`。将 `enabled` 设为 `false` 可暂停节点。迁移时先把旧 `priority` 中未列出的节点标为停用，再移除 `priority` 和 `activeConfig`。
+2. 采集和容量服务运行 `turn-monitor/turn_selection.py`，在同一把锁下更新判定结果。两端同步器和导出器须配套升级到 `eagler/turn-selection/2`。同步器校验时效、本地地址白名单和 TLS 目标，只给该目标附加桥接地址。空池不下发 TLS 地址。删除旧同步配置的 `backupFile`。
+3. Relay 的 `EAGLER_NETPLAY_TURN_CONFIG_FILE` 指向同步器写入的私有文件。每秒最多重读一次，读取失败保留上次有效配置，首次读取前使用静态配置。文件放在静态站点之外，只授予服务用户读取权限。最多 16 KiB、4 个节点，每个节点 1–8 个地址。下例中的密钥由同步器填入，浏览器只收到短期凭据。
 
 ```json
-{"urls":["turn:turn.example.com:3478?transport=udp","turn:turn.example.com:3478?transport=tcp"],"sharedSecret":"SAME_AS_COTURN"}
+{"nodes":[{"urls":["turn:turn.example.com:3478?transport=udp"],"sharedSecret":"SAME_AS_COTURN"}]}
 ```
 
-配置文件放在静态站点之外，授予 Relay 运行用户读取权限，并用临时文件加原子替换发布。文件最多 16 KiB，包含 1–8 个 `turn:` 或 `turns:` 地址和非空共享密钥。初始配置来自环境变量；动态配置通过校验后整体生效，读取失败或内容无效时继续使用上一份有效配置。短期凭据始终由对应节点的密钥签发，浏览器收到地址、短期用户名和凭据。
+`{"nodes":[]}` 明确撤回所有普通 TURN，仍可直连。房间预检从当前池抽样一台。Mesh 开局按局打乱全部候选顺序，所有席位共用同一份快照。更新不会重排进行中对局的线路编号。代理仅处理境外补充服务，不能追加本地旧节点。
 
-房间测速的 `state.roomProbe.iceServers`、游戏信令的 `peers.iceServers` 和网络诊断的 `diagnostic-ready.iceServers` 共用当前配置。节点切换作用于后续下发，已建立的连接继续使用原节点。独立发布包包含同一读取逻辑；`npm test` 验证源码与发布包三个入口的配置和密钥同步切换。
+### 健康判定和状态
 
-按 `priority` 固定顺序选择健康节点，保留故障降级和恢复冷却。每次最多下发一个首选和三个健康备用，其余节点按顺序递补。
+- `healthy` 和 `unknown` 都参加选路。`degraded` 和容量监控判定的 `saturated` 暂停下发。TLS 默认目标仅用于桥接。
+- 忽略停用节点和满 15 分钟的线路样本。矩阵超过 180 秒时暂停发布。无异常来源且有连续三轮正常记录才确认健康。
+- 同一探测端有正常对照、目标丢包达到 5% 或持续劣化、且无其他来源确认健康时撤回目标。至少两端报告异常且一端已判劣化时也撤回。
+- 如果一个探测端测到另一端异常，同时测到后者报错的至少两个目标连续三轮正常，本次忽略后者的探测结论。保留原始样本和其他来源对它的判定，每轮重新评估。
 
-监控选择器在同一来源到其他节点正常、目标丢包达到 5% 或连续异常时撤回目标，不依赖全部探测源在线。来源到所有节点都异常时继续按多源证据判断。备用节点须有连续三轮正常记录；`unknown`、严重异常和过载节点不下发。运营配置的 `priority` 同时决定可参与的节点，暂停节点从该列表撤下，修复并验收后再加入。
+`selectionState` 同目录的 `turn-status.json` 是不含凭据的状态快照，格式为 `eagler/turn-status/1`。`updatedAt` 为矩阵时间，`evaluatedAt` 为判定时间（Unix 秒）。`nodes` 给出 ID、显示名、健康、下发资格、探测可信度和可用的负载值。缺测为 `null`。`paths` 保留每条线路收发包数、丢包、延迟和抖动。汇总历史按 `source`、`target`、`sampledAt` 去重。过期快照不能作为当前状态。

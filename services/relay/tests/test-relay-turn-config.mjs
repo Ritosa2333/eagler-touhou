@@ -89,7 +89,7 @@ for (const packaged of [false, true]) test(`${packaged ? 'packaged' : 'source'} 
     const guestSignal = connect({room, run: String(started.serial), player: '1', players: '2', signal: '1', member: 'turn_guest_member'});
     await guestSignal.wait(m => m.type === 'peers');
 
-    async function check(urls, secret, backups = []) {
+    async function check(nodes) {
       const lobby = connect({room, lobby: 'turn_probe_client', member: 'turn_probe_member'});
       const state = await lobby.wait(m => m.type === 'state');
       const signal = connect({room, run: String(started.serial), player: '0', players: '2', signal: '1', member: 'turn_host_member'});
@@ -98,20 +98,17 @@ for (const packaged of [false, true]) test(`${packaged ? 'packaged' : 'source'} 
       const ready = await diagnostic.wait(m => m.type === 'diagnostic-ready');
       const pong = await send(diagnostic, {type: 'diagnostic-ping', nonce: 'turn-config-test'}, m => m.type === 'diagnostic-pong');
       assert.equal(pong.nonce, 'turn-config-test');
-      for (const [servers, expectedBackups] of [[state.roomProbe.iceServers, []], [peers.iceServers, backups], [ready.iceServers, backups]]) {
-        assert.equal(servers.length, 1 + expectedBackups.length);
-        for (const [index, backup] of expectedBackups.entries()) {
-          const entry = servers[index + 1];
-          assert.deepEqual(entry.urls, backup.urls);
-          assert.equal(entry.credential, createHmac('sha1', backup.sharedSecret).update(entry.username).digest('base64'));
-          assert.equal('sharedSecret' in entry, false);
+      for (const servers of [state.roomProbe.iceServers, peers.iceServers, ready.iceServers]) {
+        if (servers === state.roomProbe.iceServers) assert.equal(servers.length, Math.min(1, nodes.length));
+        else assert.deepEqual(servers.map(s => s.urls), nodes.map(n => n.urls));
+        for (const turn of servers) {
+          const node = nodes.find(n => n.urls[0] === turn.urls[0]);
+          assert.deepEqual(turn.urls, node.urls);
+          assert.equal(turn.credential, createHmac('sha1', node.sharedSecret).update(turn.username).digest('base64'));
+          assert.equal('sharedSecret' in turn, false);
+          const expiry = Number(turn.username.split(':')[0]);
+          assert.ok(expiry > Date.now() / 1000 && expiry <= Date.now() / 1000 + 3600);
         }
-        const turn = servers[0];
-        assert.deepEqual(turn.urls, urls);
-        assert.equal(turn.credential, createHmac('sha1', secret).update(turn.username).digest('base64'));
-        assert.equal('sharedSecret' in turn, false);
-        const expiry = Number(turn.username.split(':')[0]);
-        assert.ok(expiry > Date.now() / 1000 && expiry <= Date.now() / 1000 + 3600);
       }
       await Promise.all([close(lobby), close(signal), close(diagnostic)]);
       assert.equal(child.exitCode, null, 'configuration changes preserve the Relay process');
@@ -122,20 +119,22 @@ for (const packaged of [false, true]) test(`${packaged ? 'packaged' : 'source'} 
       await rename(temporary, config);
       await delay(1100);
     }
-    await check(['turn:fallback.example:3478'], 'fallback-secret');
-    await publish({urls: ['turn:first.example:3478?transport=udp'], sharedSecret: 'first-secret'});
-    await check(['turn:first.example:3478?transport=udp'], 'first-secret');
-    const urls = ['turn:second.example:3478?transport=udp', 'turns:second.example:5349'];
-    const backups = [{urls: ['turn:backup.example:3478'], sharedSecret: 'separate-key'}];
-    await publish({urls, sharedSecret: 'second-secret', backups});
-    await check(urls, 'second-secret', backups);
-    await publish({urls: ['https://invalid.example'], sharedSecret: 'invalid-secret'});
-    await check(urls, 'second-secret', backups);
+    const first = {urls:['turn:first.example:3478?transport=udp'], sharedSecret:'first-secret'};
+    const second = {urls:['turn:second.example:3478?transport=udp', 'turns:second.example:5349'], sharedSecret:'second-secret'};
+    await check([{urls:['turn:fallback.example:3478'], sharedSecret:'fallback-secret'}]);
+    await publish(first);
+    await check([first]);
+    await publish({nodes:[second, first]});
+    await check([second, first]);
+    await publish({nodes:[{urls:['https://invalid.example'], sharedSecret:'invalid-secret'}]});
+    await check([second, first]);
     await rm(config);
     await delay(1100);
-    await check(urls, 'second-secret', backups);
-    await publish({urls, sharedSecret: 'second-secret'});
-    await check(urls, 'second-secret');
+    await check([second, first]);
+    await publish({nodes:[]});
+    await check([]);
+    await publish({nodes:[second]});
+    await check([second]);
   } finally {
     for (const socket of sockets) if (socket.readyState < WebSocket.CLOSING) socket.terminate();
     if (child && child.exitCode === null) {const exited = once(child, 'exit'); child.kill(); await exited;}

@@ -1,110 +1,134 @@
 #!/usr/bin/env python3
-"""Publish one preferred healthy TURN for new allocations."""
+"""Evaluate TURN eligibility and publish a credential-free status snapshot."""
 import datetime
+import ipaddress
 import json
 import pathlib
 import sys
 import time
 
 
-def health(node, paths):
-    fresh = [p for p in paths if p['target'] == node and p.get('ageSeconds', 100000) < 900]
-    # A working control path distinguishes one bad destination from a probe
-    # source that is losing traffic to every destination.
-    bad_sources = {p['source'] for p in fresh if p.get('status') in ('observing', 'degraded')}
-    confirmed_good = any(p.get('status') == 'healthy' and p.get('complete')
-                         and p.get('lossPercent', 100) <= 1 and p.get('sendDropped') == 0
-                         and p.get('goodRounds', 0) >= 3 for p in fresh)
-    isolated_failure = any(
-        p.get('complete') and (p.get('lossPercent', 0) >= 5 or p.get('status') == 'degraded')
-        and any(control['source'] == p['source'] and control['target'] != node
-                and control.get('ageSeconds', 100000) < 900 and control.get('complete')
-                and control.get('status') == 'healthy' and control.get('lossPercent', 100) <= 1
-                and control.get('sendDropped') == 0 for control in paths)
-        for p in fresh if p['source'] in bad_sources)
-    if isolated_failure and not confirmed_good:
+def normal(row):
+    return (row['status'] == 'healthy' and row['complete'] and row['lossPercent'] <= 1
+            and row['sendDropped'] == 0)
+
+
+def good(row):
+    return normal(row) and row['goodRounds'] >= 3
+
+
+def bad(row):
+    return row['status'] in ('observing', 'degraded')
+
+
+def suspect_probes(rows):
+    # A single witness must see both the suspect and at least two working
+    # destinations that contradict it. Reciprocal loss alone is ambiguous.
+    failures, controls = {}, {}
+    for row in rows:
+        if bad(row):
+            failures.setdefault(row['source'], set()).add(row['target'])
+        elif good(row):
+            controls.setdefault(row['source'], set()).add(row['target'])
+    return {source for witness, targets in failures.items() for source in targets
+            if len(failures.get(source, set()) & controls.get(witness, set())) >= 2}
+
+
+def health(node, rows):
+    samples = [p for p in rows if p['target'] == node]
+    failures = [p for p in samples if bad(p)]
+    if len({p['source'] for p in failures}) >= 2 and any(p['status'] == 'degraded' for p in failures):
         return 'degraded'
-    if len(bad_sources) >= 2 and any(p.get('status') == 'degraded' for p in fresh):
-        return 'degraded'
-    if confirmed_good and not bad_sources:
-        return 'healthy'
+    if any(good(p) for p in samples):
+        return 'unknown' if failures else 'healthy'
+    # Only attribute a single-source failure to the destination if the same
+    # probe can reach a different active node.
+    for p in failures:
+        if (p['status'] == 'degraded' or (p['complete'] and p['lossPercent'] >= 5)) and any(
+                q['source'] == p['source'] and q['target'] != node and normal(q) for q in rows):
+            return 'degraded'
     return 'unknown'
 
 
-def choose(priority, current, paths, cooldown=False, capacity=None):
-    states = {node: health(node, paths) for node in priority}
-    # A degraded probe losing to every peer cannot veto an independent
-    # healthy path. Never promote a node based on that probe alone.
-    unreliable = set()
-    for source, state in states.items():
-        if state != 'degraded':
+def evaluate(nodes, paths, capacity, current_tls):
+    fresh = [p for p in paths if p['source'] in nodes and p['target'] in nodes and p['source'] != p['target']
+             and 0 <= p['ageSeconds'] < 900 and p['status'] != 'stale']
+    suspect = suspect_probes(fresh)
+    trusted = [p for p in fresh if p['source'] not in suspect]
+    states = {node: 'saturated' if capacity.get(node, {}).get('overloaded') else health(node, trusted)
+              for node in nodes}
+    eligible = sorted(node for node in nodes if states[node] in ('healthy', 'unknown'))
+    # Only the TLS bridge needs a single target. Avoid reloads at equal health.
+    tls = min(eligible, key=lambda n: (states[n] != 'healthy', n != current_tls), default=None)
+    return dict(health=states, eligible=eligible, tlsDefault=tls, suspectProbes=sorted(suspect))
+
+
+def status(nodes, matrix, state):
+    reports = {r['source']: r for r in matrix['reports']}
+    missing = {error['source'] for error in matrix.get('collectionErrors', [])}
+    metadata = []
+    for key, node in nodes.items():
+        label = key
+        if node.get('region'):
+            host = node['urls'][0].split(':')[1]
+            label = node['region'] + ' ' + str(ipaddress.IPv4Address(host)).split('.')[0]
+        probe = reports.get(key)
+        trust = None
+        if key in missing:
+            trust = 'missing'
+        elif probe:
+            age = (datetime.datetime.fromisoformat(matrix['updatedAt'])
+                   - datetime.datetime.fromisoformat(probe['timestamp'])).total_seconds()
+            trust = ('stale' if not 0 <= age < 900 else
+                     'suspect' if key in state['suspectProbes'] else 'trusted')
+        load = state['capacity'].get(key, {})
+        metadata.append(dict(id=key, label=label, health=state['health'][key],
+                             eligible=key in state['eligible'], probe=trust,
+                             egressMbps=load.get('egressMbps'), utilization=load.get('utilization'),
+                             capacityUpdatedAt=load.get('updatedAt')))
+    paths = []
+    for row in matrix['paths']:
+        if row['source'] not in nodes or row['target'] not in nodes or row['source'] == row['target']:
             continue
-        peers = [p for p in paths if p['source'] == source and p.get('ageSeconds', 100000) < 900]
-        if len({p['target'] for p in peers}) >= 2 and all(
-                p.get('status') == 'degraded' for p in peers):
-            unreliable.add(source)
-    if unreliable:
-        independent = [p for p in paths if p['source'] not in unreliable]
-        for node in priority:
-            if states[node] == 'unknown' and health(node, independent) == 'healthy':
-                states[node] = 'healthy'
-    for node, sample in (capacity or {}).items():
-        if node in states and sample.get('overloaded'):
-            states[node] = 'saturated'
-    if current not in states:
-        current = priority[0]
-    if cooldown and states[current] not in ('degraded', 'saturated'):
-        return current, states
-    for node in priority:
-        if node == current and states[node] not in ('degraded', 'saturated'):
-            return current, states
-        if states[node] == 'healthy':
-            return node, states
-    return current, states
-
-
-def main(config_path):
-    import fcntl
-
-    config = json.loads(pathlib.Path(config_path).read_text())
-    with pathlib.Path(config['selectionState'] + '.lock').open('a') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        select(config)
+        item = {k: row.get(k) for k in (
+            'source', 'target', 'ageSeconds', 'complete', 'sent', 'received', 'lost',
+            'lossPercent', 'sendDropped', 'averageDelayMs', 'averageJitterMs', 'status')}
+        if not 0 <= row['ageSeconds'] < 900:
+            item['status'] = 'stale'
+        paths.append(dict(item, sampledAt=reports[row['source']]['timestamp']))
+    return dict(schema='eagler/turn-status/1', updatedAt=matrix['updatedAt'],
+                evaluatedAt=state['evaluatedAt'], nodes=metadata, paths=paths)
 
 
 def select(config):
     from monitor import atomic_json
 
     matrix = json.loads(pathlib.Path(config['summary']).read_text())
+    now = time.time()
     updated = datetime.datetime.fromisoformat(matrix['updatedAt']).timestamp()
-    if time.time() - updated > 180:
-        raise RuntimeError('Quality matrix is stale; retain current TURN')
+    if not -30 <= now - updated <= 180:
+        raise RuntimeError('Quality matrix is stale; retain current TURN pool')
     state_path = pathlib.Path(config['selectionState'])
-    state = json.loads(state_path.read_text()) if state_path.exists() else {'selected': config['priority'][0], 'switchedAt': 0}
+    old = json.loads(state_path.read_text()) if state_path.exists() else {}
     capacity = {}
     if config.get('capacityState'):
         try:
             capacity = json.loads(pathlib.Path(config['capacityState']).read_text())
         except (OSError, ValueError):
-            # Keep an established overload latch when telemetry is unavailable.
-            capacity = state.get('capacity', {})
-    now = time.time()
-    priority = config['priority']
-    cooldown = state.get('priority', priority) == priority and now - state['switchedAt'] < 600
-    selected, states = choose(priority, state['selected'], matrix['paths'], cooldown, capacity)
-    if selected != state['selected']:
-        state['selected'] = selected
-        state['switchedAt'] = time.time()
-    state.update(evaluatedAt=now, priority=priority, health=states, capacity=capacity)
-    node = next(node for node in config['nodes'] if node['id'] == selected)
-    value = {'urls': node['urls'], 'sharedSecret': node['secret']}
-    active = pathlib.Path(config['activeConfig'])
-    if not active.exists() or json.loads(active.read_text()) != value:
-        atomic_json(active, value)
-        active.chmod(0o600)
+            capacity = old.get('capacity', {})
+    nodes = {n['id']: n for n in config['nodes'] if n.get('enabled', True)}
+    state = evaluate(nodes, matrix['paths'], capacity, old.get('tlsDefault'))
+    state.update(evaluatedAt=now, capacity={k: v for k, v in capacity.items() if k in nodes})
+    snapshot = status(nodes, matrix, state)
     atomic_json(state_path, state)
-    print(json.dumps({'selected': selected, 'health': states}))
+    atomic_json(state_path.with_name('turn-status.json'), snapshot)
+    print(json.dumps({k: v for k, v in state.items() if k != 'capacity'}))
 
 
 if __name__ == '__main__':
-    main(sys.argv[1])
+    import fcntl
+
+    config = json.loads(pathlib.Path(sys.argv[1]).read_text())
+    with pathlib.Path(config['selectionState'] + '.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        select(config)

@@ -18,7 +18,7 @@ import {
   defaultTh15ChapterThreshold,
 } from "../../../common/contracts/th15-chapter-reward.mjs";
 import { quickChatPhrase } from '../../../common/contracts/multiplayer-quick-chat.mjs';
-import { createHmac, randomUUID } from 'node:crypto';
+import { createHmac, randomInt, randomUUID } from 'node:crypto';
 import {createServer} from 'node:http';
 import {createNetEasePlaylistHandler} from './netease-playlist.mjs';
 import { createTurnConfigReader } from './turn-config.mjs';
@@ -445,7 +445,7 @@ const lobbyBroadcaster = createRoomBroadcaster({
   coalesceMs: lobbyStateCoalesceMs,
 });
 
-function iceServersFor(roomId, runId, player, swarm = false, swarmWorker, stun = stunUrls, {includeBackups = true, turn} = {}) {
+function iceServersFor(roomId, runId, player, swarm = false, swarmWorker, stun = stunUrls, turn) {
   const servers = [];
   if (stun.length) servers.push({ urls: stun });
   const expires = Math.floor(Date.now() / 1000) + turnTtlSeconds;
@@ -455,8 +455,7 @@ function iceServersFor(roomId, runId, player, swarm = false, swarmWorker, stun =
     const credential = createHmac('sha1', swarmTurnSecret).update(username).digest('base64');
     return [...servers, {urls: swarmTurnUrls, username, credential}];
   }
-  const activeTurn = turn ?? readTurnConfig();
-  for (const node of [activeTurn, ...(includeBackups ? activeTurn.backups ?? [] : [])]) {
+  for (const node of turn ?? readTurnConfig()) {
     if (!node.urls.length) continue;
     if (node.sharedSecret) {
       const credential = createHmac('sha1', node.sharedSecret).update(username).digest('base64');
@@ -1269,8 +1268,13 @@ function negotiateAutoRoute(run, roomId, runId) {
   if (run.meshEligible && peers.every(peer => peer.rtcMesh)) {
     if (run.manualSwarm) return;
     // Serial numbers refer to the same node at both ends, even across a pool reload.
-    const turn = readTurnConfig();
-    const servers = run.lobbyClientIds.map((_, seat) => iceServersFor(roomId, runId, seat, false, undefined, [], {turn}));
+    // Shuffle once per run so tied scores and standby refills have no fixed favourite.
+    const turn = [...readTurnConfig()];
+    for (let i = turn.length - 1; i > 0; i--) {
+      const j = randomInt(i + 1);
+      [turn[i], turn[j]] = [turn[j], turn[i]];
+    }
+    const servers = run.lobbyClientIds.map((_, seat) => iceServersFor(roomId, runId, seat, false, undefined, [], turn));
     if (servers[0].length) {
       run.meshServers = servers;
       run.keepStartupPrimary = true;
@@ -1612,8 +1616,7 @@ function publicRoomProfile(room, clientId) {
 }
 
 function startupRoutes() {
-  const turn = readTurnConfig();
-  const ordinaryTurn = [turn, ...(turn.backups ?? [])].some(node =>
+  const ordinaryTurn = readTurnConfig().some(node =>
     node.urls.length && (node.sharedSecret || turnUsername && turnCredential));
   return ['auto', 'direct', ...(ordinaryTurn ? ['turn'] : []), ...(swarmAvailable ? ['swarm'] : [])];
 }
@@ -2138,6 +2141,10 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
   console.log(`LOBBY JOIN room=${roomId} client=${clientId} peers=${room.lobbyClients.size}`);
   const routeProbes = new Map();
   socket.routeProbes = routeProbes;
+  // The lobby measures one TURN lane. Sample once per room to bound allocations.
+  const pool = readTurnConfig();
+  room.probeSeed ??= Math.random();
+  const sample = pool[Math.floor(room.probeSeed * pool.length)];
   sendLobby(socket, {
     type: 'state',
     room: lobbySnapshot(room),
@@ -2148,7 +2155,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     ...(listenTogether ? { listenTogether: 2 } : {}),
     roomProbe: {
       swarmPings: swarmAvailable,
-      iceServers: iceServersFor(roomId, 'lobby-probe', 0, false, undefined, stunUrls, {includeBackups:false}),
+      iceServers: iceServersFor(roomId, 'lobby-probe', 0, false, undefined, stunUrls, sample ? [sample] : []),
       swarm: swarmProbeWorkers(room).map(node => ({
         id: node.id,
         iceServers: iceServersFor(roomId, 'lobby-swarm', 0, true, node.id, []),

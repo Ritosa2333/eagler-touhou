@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Apply a private TURN selection to the TLS bridge and Relay configuration."""
-import fcntl
 import hashlib
 import json
 import os
@@ -32,22 +31,37 @@ def encoded(value):
 
 
 def validate(value, config, now):
-    if value.get('schema') != 'eagler/turn-selection/1':
+    if value.get('schema') != 'eagler/turn-selection/2':
         raise ValueError('Unknown TURN selection schema')
-    node = config['nodes'].get(value.get('selected'))
-    if not node:
-        raise ValueError('Unknown selected node')
-    age = now - float(value['evaluatedAt'])
-    if not -30 <= age <= config.get('maxAgeSeconds', 180):
+    if not -30 <= now - value['evaluatedAt'] <= config.get('maxAgeSeconds', 180):
         raise ValueError('TURN selection is stale')
-    if value.get('urls') != node['urls']:
-        raise ValueError('Selected node and TURN URLs differ')
-    secret = value.get('sharedSecret')
-    if not isinstance(secret, str) or not 1 <= len(secret) <= 4096:
-        raise ValueError('Invalid TURN credential configuration')
-    if config.get('requireTlsTarget') and value.get('tlsTarget') != node['target']:
+    nodes = value['nodes']
+    if not isinstance(nodes, list) or len(nodes) > 4:
+        raise ValueError('Invalid TURN pool size')
+    seen = set()
+    active = []
+    target = None
+    for entry in nodes:
+        key = entry['id']
+        allowed = config['nodes'].get(key)
+        if not allowed or entry['urls'] != allowed['urls']:
+            raise ValueError('Unexpected TURN node or addresses')
+        urls = list(entry['urls'])
+        if key == value['tlsDefault']:
+            target = allowed['target']
+            urls.append(config['tlsUrl'])
+        secret = entry['sharedSecret']
+        if (not 1 <= len(urls) <= 8 or seen.intersection(urls)
+                or any(not re.fullmatch(r'turns?:[^\s]+', url) for url in urls)
+                or not isinstance(secret, str) or not 1 <= len(secret) <= 4096):
+            raise ValueError('Invalid TURN pool entry')
+        seen.update(urls)
+        active.append(dict(urls=urls, sharedSecret=secret))
+    if (nodes and not target) or (not nodes and value['tlsDefault'] is not None):
+        raise ValueError('TLS default must belong to the pool')
+    if config.get('requireTlsTarget') and value.get('tlsTarget') != target:
         raise ValueError('TLS target has not been published with selection')
-    return node
+    return target, {'nodes': active}
 
 
 def fetch(config):
@@ -63,62 +77,22 @@ def fetch(config):
     return json.loads(data)
 
 
-def turn_backups(value, config, primary_urls):
-    candidates = value.get('backups', [])
-    if not isinstance(candidates, list):
-        raise ValueError('Invalid exported TURN pool')
-    allowed = {tuple(node['urls']) for node in config['nodes'].values()}
-    if any(not isinstance(node, dict) or not isinstance(node.get('urls'), list)
-           or not all(isinstance(url, str) for url in node['urls'])
-           or tuple(node['urls']) not in allowed for node in candidates):
-        raise ValueError('Unexpected TURN node in exported pool')
-    if config.get('backupFile'):
-        local = json.loads(pathlib.Path(config['backupFile']).read_bytes())
-        if not isinstance(local, list):
-            raise ValueError('Invalid local TURN pool')
-        candidates = [*candidates, *local]
-    health = value.get('health', {})
-    blocked_urls = {url for key, node in config['nodes'].items()
-                    if key != value['selected'] and key in health and health[key] != 'healthy'
-                    for url in node['urls']}
-    seen = set(primary_urls) | blocked_urls
-    backups = []
-    for node in candidates:
-        urls = node.get('urls') if isinstance(node, dict) else None
-        secret = node.get('sharedSecret') if isinstance(node, dict) else None
-        if (not isinstance(urls, list) or not 1 <= len(urls) <= 8
-                or any(not isinstance(url, str) or not re.fullmatch(r'turns?:[^\s]+', url) for url in urls)
-                or not isinstance(secret, str) or not 1 <= len(secret) <= 4096):
-            raise ValueError('Invalid TURN pool entry')
-        new_urls = [url for url in dict.fromkeys(urls) if url not in seen]
-        if new_urls:
-            backups.append({'urls': new_urls, 'sharedSecret': secret})
-            seen.update(new_urls)
-    if len(backups) > 3:
-        raise ValueError('TURN pool exceeds relay capacity')
-    return backups
-
-
 def apply(value, config, run=subprocess.run, clock=time.time):
     now = clock()
-    node = validate(value, config, now)
+    target, active = validate(value, config, now)
     active_path = pathlib.Path(config['activeConfig'])
     previous = json.loads(active_path.read_text()) if active_path.exists() else None
-    active = {'urls': [*value['urls'], config['tlsUrl']], 'sharedSecret': value['sharedSecret']}
-    backups = turn_backups(value, config, active['urls'])
-    if backups:
-        active['backups'] = backups
     state_path = pathlib.Path(config['stateFile'])
     state = json.loads(state_path.read_text()) if state_path.exists() else {}
     if value['evaluatedAt'] < state.get('evaluatedAt', 0):
         raise ValueError('TURN selection moved backwards')
     bridge = config.get('tlsBridge')
     bridge_changed = False
-    if bridge:
+    if bridge and target:
         path = pathlib.Path(bridge['config'])
         before = path.read_bytes()
         text, count = re.subn(r'(?m)^\s*proxy_pass [^\r\n]+;$',
-                              '        proxy_pass ' + node['target'] + ';', before.decode())
+                              '        proxy_pass ' + target + ';', before.decode())
         if count != 1:
             raise ValueError('Expected exactly one TURN TLS target')
         if text.encode() != before:
@@ -133,28 +107,29 @@ def apply(value, config, run=subprocess.run, clock=time.time):
     if previous != active:
         atomic(active_path, encoded(active))
     if config.get('exportFile'):
-        exported = {**value, 'tlsTarget': node['target']}
+        import fcntl
+        exported = {**value, 'tlsTarget': target}
         # Share the publication lock with the static site exporter.
         with open(config['exportLock'], 'a') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             atomic(config['exportFile'], encoded(exported))
-    state = {'selected': value['selected'], 'evaluatedAt': value['evaluatedAt'],
-             'lastSuccess': now, 'tlsTarget': node['target'],
+    state = {'tlsDefault': value['tlsDefault'], 'evaluatedAt': value['evaluatedAt'],
+             'lastSuccess': now, 'tlsTarget': target,
              'configurationHash': hashlib.sha256(encoded(active)).hexdigest()}
     atomic(state_path, encoded(state))
-    return {'selected': value['selected'], 'ageSeconds': round(now - value['evaluatedAt'], 1),
+    return {'poolSize': len(value['nodes']), 'ageSeconds': round(now - value['evaluatedAt'], 1),
             'configurationChanged': previous != active, 'tlsReloaded': bridge_changed}
 
 
 def main():
+    import fcntl
     config = json.loads(pathlib.Path(sys.argv[1]).read_text())
     with open(config['lockFile'], 'a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         value = fetch(config)
         if '--validate-only' in sys.argv:
             validate(value, config, time.time())
-            turn_backups(value, config, [*value['urls'], config['tlsUrl']])
-            print(json.dumps({'selected': value['selected'], 'valid': True}))
+            print(json.dumps({'tlsDefault': value['tlsDefault'], 'valid': True}))
         else:
             print(json.dumps(apply(value, config)))
 

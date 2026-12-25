@@ -18,7 +18,7 @@ const nodes = ['a', 'b', 'c', 'd'].map(name => ({
 async function startRelay(t, enabled) {
   const temp = await mkdtemp(join(tmpdir(), 'eagler-rtc-mesh-'));
   const config = join(temp, 'turn.json');
-  const publish = ([primary, ...backups]) => writeFile(config, JSON.stringify({...primary, backups}));
+  const publish = nodes => writeFile(config, JSON.stringify({nodes}));
   await publish(nodes);
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(EAGLER_NETPLAY_|TH07_)/.test(key)));
   const relay = spawn(process.execPath, ['src/netplay-relay.mjs'], {
@@ -94,12 +94,14 @@ for (const players of [2, 3]) test(players + ' browser seats negotiate all TURN 
     assert.deepEqual(peer.iceServers, [{urls:[stun]}]);
     assert.equal(peer.adaptiveSwarm, undefined);
     assert.equal(peer.onDemandTurn, undefined);
-    assert.deepEqual(peer.meshServers.map(s => s.urls), nodes.map(s => s.urls));
-    for (const [index, server] of peer.meshServers.entries()) {
+    assert.deepEqual(peer.meshServers.map(s => s.urls), peers[0].meshServers.map(s => s.urls));
+    assert.deepEqual(peer.meshServers.map(s => s.urls).sort(), nodes.map(s => s.urls).sort());
+    for (const server of peer.meshServers) {
+      const node = nodes.find(n => n.urls[0] === server.urls[0]);
       const {username} = server;
       assert.ok(username.endsWith('-p' + seat));
-      const credential = createHmac('sha1', nodes[index].sharedSecret).update(username).digest('base64');
-      assert.deepEqual(server, {urls:nodes[index].urls, username, credential});
+      const credential = createHmac('sha1', node.sharedSecret).update(username).digest('base64');
+      assert.deepEqual(server, {urls:node.urls, username, credential});
     }
   }
   const from = players - 1, sender = clients[from], recipient = clients[0];
@@ -141,9 +143,19 @@ for (const players of [2, 3]) test(players + ' browser seats negotiate all TURN 
   const rejoined = signal(0);
   assert.deepEqual((await rejoined.wait(m => m.type === 'peers')).meshServers, peers[0].meshServers);
   const next = await start('th07mp-7211', players);
-  for (const peer of next.peers) assert.deepEqual(peer.meshServers.map(s => s.urls), nodes.slice(1).map(s => s.urls));
+  for (const peer of next.peers) assert.deepEqual(peer.meshServers.map(s => s.urls).sort(), nodes.slice(1).map(s => s.urls).sort());
   next.clients[0].send({type:'rtc-failed'});
   await next.clients[1].wait(m => m.type === 'route' && m.mode === 'failed');
+});
+
+for (const players of [2, 3]) test(players + ' browser seats retain direct ICE with the whole TURN pool withdrawn', async t => {
+  const {start, publish} = await startRelay(t, true);
+  await publish([]);
+  const direct = await start('th07mp-7311', players);
+  for (const peer of direct.peers) {
+    assert.equal(peer.meshServers, undefined);
+    assert.deepEqual(peer.iceServers, [{urls:[stun]}]);
+  }
 });
 
 for (const enabled of [false, true]) test(enabled ? 'mixed browsers and manual modes retain old signaling' : 'mesh requires server opt-in', async t => {

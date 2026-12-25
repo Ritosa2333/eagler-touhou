@@ -1,115 +1,156 @@
-import unittest
-import importlib.util
 import json
 import pathlib
 import runpy
 import tempfile
-from turn_selection import choose
+import unittest
+from unittest.mock import Mock
+
+from turn_selection import evaluate, status
 
 
-def path(source, target, status='healthy', rounds=3):
-    return dict(source=source, target=target, status=status, goodRounds=rounds if status == 'healthy' else 0,
-                ageSeconds=30, complete=True, lossPercent=0 if status == 'healthy' else 10, sendDropped=0)
+DEPLOY = pathlib.Path(__file__).resolve().parent.parent
+publish = runpy.run_path(str(DEPLOY / 'export-turn-selection.py'))['publication']
+apply = runpy.run_path(str(DEPLOY / 'sync-turn-selection.py'))['apply']
+NODES = ['main', '1145', '218', 'turnali1']
+
+
+def path(source, target, loss=0, rounds=3, **fields):
+    failed = loss > 1
+    row = dict(source=source, target=target, goodRounds=0 if failed else rounds,
+               status=('degraded' if rounds >= 3 else 'observing') if failed else 'healthy',
+               ageSeconds=30, complete=True, lossPercent=loss, sendDropped=0)
+    return {**row, **fields}
+
+
+def incident():
+    # 2026-12-25 20:35 UTC+8, two real 3600-packet reports.
+    return [path('main', '1145', 2.027778, 2), path('main', '218'), path('main', 'turnali1'),
+            path('1145', 'main', 2.5, 2), path('1145', '218', 2.027778),
+            path('1145', 'turnali1', 1.972222)]
+
+
+def decide(rows, tls='1145', capacity=None):
+    return evaluate(NODES, rows, capacity or {}, tls)
 
 
 class SelectionTests(unittest.TestCase):
-    def test_fixed_priority_and_fallback(self):
-        order = ['turnmid', 'turnali1', '1145', 'main', '218']
-        paths = [path('probe', node) for node in order]
-        for index, expected in enumerate(order):
-            self.assertEqual(choose(order, '218', paths)[0], expected)
-            paths[index] = path('probe', expected, 'degraded')
+    def test_correlated_probe_loss_is_not_destination_loss(self):
+        state = decide(incident())
+        self.assertEqual(state['suspectProbes'], ['1145'])
+        self.assertEqual(state['health'], dict(zip(NODES, ['unknown', 'unknown', 'healthy', 'healthy'])))
+        self.assertCountEqual(state['eligible'], NODES)
+        self.assertIn(state['tlsDefault'], ['218', 'turnali1'])
+        self.assertEqual(decide(incident(), 'turnali1')['tlsDefault'], 'turnali1')
 
-    def test_severe_loss_with_healthy_control_switches_without_missing_source(self):
-        failed = path('main', '1145', 'observing'); failed['lossPercent'] = 15.777778
-        selected, states = choose(['1145', '218', 'main'], '1145',
-                                  [failed, path('main', '218')], cooldown=True)
-        self.assertEqual(states['1145'], 'degraded')
-        self.assertEqual(selected, '218')
+    def test_probe_is_still_evaluated_and_can_recover(self):
+        rows = incident()
+        rows[0] = path('main', '1145', 5, 1)
+        state = decide(rows)
+        self.assertEqual(state['health']['1145'], 'degraded')
+        self.assertNotIn('1145', state['eligible'])
+        rows[0] = path('main', '1145')
+        recovered = decide(rows)
+        self.assertEqual(recovered['suspectProbes'], [])
+        self.assertEqual(recovered['health']['218'], 'unknown')
+        self.assertEqual(recovered['health']['1145'], 'healthy')
 
-    def test_source_wide_failure_does_not_blame_all_destinations(self):
-        rows = [path('main', '1145', 'observing'), path('main', '218', 'observing')]
-        self.assertEqual(choose(['1145', '218'], '1145', rows)[1],
-                         {'1145': 'unknown', '218': 'unknown'})
+    def test_proof_requires_two_independent_fresh_controls(self):
+        for replacement in [path('main', '218', ageSeconds=900), path('main', 'retired'),
+                            path('main', 'turnali1'), path('main', '218', rounds=2),
+                            path('main', '218', sendDropped=1)]:
+            rows = incident()
+            rows[1] = replacement
+            self.assertEqual(decide(rows)['suspectProbes'], [])
+        rows = incident()
+        rows[0] = path('main', '1145', ageSeconds=999)
+        self.assertEqual(decide(rows)['suspectProbes'], [])
 
-    def test_degraded_source_cannot_veto_independently_healthy_backups(self):
-        priority = ['1145', 'main', '218', 'best']
-        paths = [path('main', node, 'degraded') for node in ('1145', '218', 'best')]
-        paths += [path('1145', 'main', 'degraded'), path('1145', '218'), path('1145', 'best')]
-        selected, states = choose(priority, 'main', paths, cooldown=True)
-        self.assertEqual(selected, '218')
-        self.assertEqual(states, {'1145': 'unknown', 'main': 'degraded', '218': 'healthy', 'best': 'healthy'})
-        paths[-2]['goodRounds'] = 2
-        self.assertEqual(choose(priority, 'main', paths)[0], 'best')
+    def test_unknown_and_tls_do_not_affect_membership(self):
+        rows = [path('main', '1145', 1.5, 2), path('main', '218', rounds=2)]
+        for tls in NODES:
+            state = decide(rows, tls)
+            self.assertEqual(state['health'], dict.fromkeys(NODES, 'unknown'))
+            self.assertCountEqual(state['eligible'], NODES)
 
-    def test_small_loss_without_repeated_failures_waits(self):
-        failed = path('main', '1145', 'observing'); failed['lossPercent'] = 1.5
-        self.assertEqual(choose(['1145', '218'], '1145', [failed, path('main', '218')])[1]['1145'], 'unknown')
+    def test_single_source_with_control_and_confirmed_outages(self):
+        bad = path('main', '1145', 15.777778, 1)
+        self.assertEqual(decide([bad, path('main', 'retired')])['health']['1145'], 'unknown')
+        state = decide([bad, path('main', '218', rounds=1)])
+        self.assertNotIn('1145', state['eligible'])
+        self.assertNotEqual(state['tlsDefault'], '1145')
+        self.assertEqual(decide([path('main', '1145', 2), path('main', '218')])['health']['1145'], 'degraded')
+        rows = [path('main', '218', 2), path('1145', '218', 2, 1)]
+        self.assertEqual(decide(rows)['health']['218'], 'degraded')
 
-    def test_recovered_node_requires_three_good_rounds(self):
-        self.assertEqual(choose(['1145', '218'], '218', [path('main', '1145', rounds=1), path('main', '218')])[0], '218')
-        self.assertEqual(choose(['1145', '218'], '218', [path('main', '1145'), path('main', '218')])[0], '1145')
-
-    def test_one_bad_source_does_not_remove_best(self):
-        selected, _ = choose(['best', '1145', 'main'], 'best', [path('main', 'best', 'degraded'), path('1145', 'best')])
-        self.assertEqual(selected, 'best')
-
-    def test_confirmed_failure_selects_backup_and_recovers(self):
-        paths = [path('main', 'best', 'degraded'), path('1145', 'best', 'degraded'), path('best', '1145')]
-        self.assertEqual(choose(['best', '1145', 'main'], 'best', paths)[0], '1145')
-        paths = [path('main', 'best'), path('1145', 'best'), path('best', '1145')]
-        self.assertEqual(choose(['best', '1145', 'main'], '1145', paths)[0], 'best')
-
-    def test_correlated_failures_switch_even_during_cooldown(self):
-        paths = [path('main', 'best', 'observing'), path('1145', 'best', 'degraded'),
-                 path('main', '1145')]
-        selected, states = choose(['best', '1145', 'main'], 'best', paths, cooldown=True)
-        self.assertEqual(selected, '1145')
-        self.assertEqual(states['best'], 'degraded')
-
-    def test_recovery_waits_for_contradictory_probe(self):
-        paths = [path('main', 'best'), path('1145', 'best', 'degraded'), path('main', '1145')]
-        selected, states = choose(['best', '1145', 'main'], '1145', paths)
-        self.assertEqual(selected, '1145')
-        self.assertEqual(states['best'], 'unknown')
-
-    def test_stale_data_and_cooldown_hold_current(self):
-        self.assertEqual(choose(['best', '1145', 'main'], '1145', [path('main', 'best')], cooldown=True)[0], '1145')
-        value = path('main', 'best'); value['ageSeconds'] = 1000
-        self.assertEqual(choose(['best', '1145', 'main'], '1145', [value])[0], '1145')
-
-    def test_main_is_last_healthy_fallback_even_during_cooldown(self):
-        paths = [path('main', 'best', 'degraded'), path('1145', 'best', 'degraded'),
-                 path('main', '1145', 'degraded'), path('best', '1145', 'degraded'), path('best', 'main')]
-        self.assertEqual(choose(['best', '1145', 'main'], '1145', paths, cooldown=True)[0], 'main')
+    def test_capacity_has_no_exemptions(self):
+        state = decide(incident(), capacity={n: {'overloaded': True} for n in NODES})
+        self.assertEqual(state['health'], dict.fromkeys(NODES, 'saturated'))
+        self.assertEqual(state['eligible'], [])
+        self.assertIsNone(state['tlsDefault'])
 
 
-@unittest.skipUnless(importlib.util.find_spec('fcntl'), 'Linux publication locking')
 class PublicationTests(unittest.TestCase):
-    def test_export_and_local_backup_cannot_reintroduce_unhealthy_node(self):
-        deploy = pathlib.Path(__file__).resolve().parent.parent
-        export = runpy.run_path(str(deploy / 'export-turn-selection.py'))['export']
-        backups = runpy.run_path(str(deploy / 'sync-turn-selection.py'))['turn_backups']
-        with tempfile.TemporaryDirectory() as directory:
-            root = pathlib.Path(directory)
-            nodes = {name: {'id': name, 'urls': ['turn:' + name + '.example:3478?transport=udp'], 'secret': 'fixture'}
-                     for name in ['218', 'best', '1145', 'main', 'ali']}
-            config = {'nodes': list(nodes.values()), 'priority': list(nodes),
-                      'selectionState': str(root / 'state.json'), 'activeConfig': str(root / 'active.json')}
-            health = {'218': 'healthy', 'best': 'healthy', '1145': 'degraded', 'main': 'unknown', 'ali': 'unknown'}
-            (root / 'state.json').write_text(json.dumps(dict(selected='218', evaluatedAt=1, switchedAt=1, health=health)))
-            (root / 'active.json').write_text(json.dumps({'urls': nodes['218']['urls'], 'sharedSecret': 'fixture'}))
-            (root / 'config.json').write_text(json.dumps(config))
-            exported = export(root / 'config.json')
-            self.assertEqual([n['urls'] for n in exported['backups']], [nodes['best']['urls']])
-            local = [{'urls': n['urls'], 'sharedSecret': 'fixture'} for n in nodes.values()]
-            (root / 'local.json').write_text(json.dumps(local))
-            actual = backups(exported, {'nodes': nodes, 'backupFile': str(root / 'local.json')}, nodes['218']['urls'])
-            self.assertEqual([n['urls'] for n in actual], [nodes['best']['urls']])
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        root = pathlib.Path(directory.name)
+        self.nodes = {key: dict(id=key, region='Test', urls=[f'turn:192.0.2.{i}:3478'],
+                                target=f'192.0.2.{i}:3478', secret='private-' + key)
+                      for i, key in enumerate(NODES, 1)}
+        self.config = dict(nodes=list(self.nodes.values()))
+        self.active = root / 'active.json'
+        self.bridge = root / 'nginx.conf'
+        self.initial = b'        proxy_pass 192.0.2.1:3478;\n'
+        self.bridge.write_bytes(self.initial)
+        self.sync = dict(nodes=self.nodes, activeConfig=self.active, stateFile=root / 'state.json',
+                         tlsUrl='turns:bridge.example:443', tlsBridge=dict(config=self.bridge, unit='test'),
+                         backupFile=root / 'retired.json')
+        self.run = Mock()
 
-            order = ['1145', 'ali', 'main', '218', 'best']
-            state = dict(selected='218', evaluatedAt=2, switchedAt=1, priority=order,
-                         health={node: 'healthy' for node in nodes})
-            (root / 'state.json').write_text(json.dumps(state))
-            exported = export(root / 'config.json')
-            self.assertEqual([n['urls'] for n in exported['backups']], [nodes[k]['urls'] for k in order[:3]])
+    def export(self, state, now=100):
+        return publish(self.config, dict(state, evaluatedAt=now))
+
+    def test_private_sync_and_withdrawal(self):
+        selected = decide(incident(), 'turnali1', {'main': {'overloaded': True}})
+        value = self.export(selected)
+        apply(value, self.sync, self.run, lambda: 100)
+        pool = json.loads(self.active.read_text())['nodes']
+        self.assertCountEqual([n['sharedSecret'] for n in pool], ['private-' + k for k in NODES[1:]])
+        self.assertEqual([n['sharedSecret'] for n in pool if len(n['urls']) == 2], ['private-turnali1'])
+        self.assertIn('192.0.2.4', self.bridge.read_text())
+        none = decide([], capacity={k: dict(overloaded=True) for k in NODES})
+        apply(self.export(none, 101), self.sync, self.run, lambda: 101)
+        self.assertEqual(json.loads(self.active.read_text()), {'nodes': []})
+        self.run.assert_called_once()
+        with self.assertRaises(ValueError):
+            apply(value, self.sync, self.run, lambda: 102)
+        self.assertEqual(json.loads(self.active.read_text()), {'nodes': []})
+
+    def test_invalid_pool_and_tls_rollback(self):
+        good = self.export(decide(incident()))
+        for value in [dict(good, evaluatedAt=-100), dict(good, tlsDefault='retired'),
+                      dict(good, nodes=[good['nodes'][0]] * 2),
+                      dict(good, nodes=[dict(good['nodes'][0], urls=['turn:foreign:3478'])])]:
+            with self.assertRaises(ValueError):
+                apply(value, self.sync, self.run, lambda: 100)
+        self.run.assert_not_called()
+        self.run.side_effect = [RuntimeError(), None]
+        with self.assertRaises(RuntimeError):
+            apply(good, self.sync, self.run, lambda: 100)
+        self.assertEqual(self.bridge.read_bytes(), self.initial)
+        self.assertFalse(self.active.exists())
+
+    def test_status_includes_raw_observations_without_private_data(self):
+        stamp = '2026-12-25T12:35:00+00:00'
+        rows = incident() + [path('main', 'retired')]
+        rows[0].update(evidence='/private/sample', sent=3600, received=3527, lost=73)
+        matrix = dict(updatedAt=stamp, paths=rows,
+                      reports=[dict(source=s, timestamp=stamp) for s in ['1145', 'main']])
+        result = status(self.nodes, matrix, dict(decide(rows), capacity={}, evaluatedAt=100))
+        self.assertEqual(result['nodes'][1]['probe'], 'suspect')
+        self.assertEqual(result['nodes'][1]['label'], 'Test 192')
+        self.assertEqual(len(result['paths']), 6)
+        self.assertEqual(result['paths'][0]['lost'], 73)
+        self.assertEqual(result['paths'][0]['sampledAt'], stamp)
+        for private in ['private', '192.0.2.', 'tlsDefault', 'retired', 'evidence']:
+            self.assertNotIn(private, json.dumps(result))
