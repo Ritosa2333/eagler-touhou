@@ -1,6 +1,6 @@
 type Progress = (loaded: number, total: number, url: string) => void;
 type Fetch = typeof globalThis.fetch;
-type Routes = {sources: string[]; bytes?: number};
+type Routes = {sources: string[]; primary?: Set<string>; bytes?: number};
 type Policy = {unsupported: Set<string>; preferred: Map<string, string>; failed: Map<string, number>};
 export type DownloadAttempt = {stage: 'routes' | 'download'; host: string; reason: string};
 export class ResourceDownloadError extends Error {
@@ -37,7 +37,7 @@ export const resourcePath = (url: URL) => /^\/(?:games|shared|language)\//.test(
  * complete-file integrity and publication. Policy is shared by a session's fetch. */
 export function createResourceDownloader({fetchImpl = globalThis.fetch, idleMs = 4_000,
   routeTimeoutMs = 2_500, slowWindowMs = 3_000, minimumRate = 100 * 1024,
-  probeBytes = 64 * 1024, probeWindowMs = 1_000, hedgeDelayMs = 400, cooldownMs = 60_000}:
+  probeBytes = 64 * 1024, probeWindowMs = 1_000, hedgeDelayMs, cooldownMs = 60_000}:
   {fetchImpl?: Fetch; idleMs?: number; routeTimeoutMs?: number; slowWindowMs?: number; minimumRate?: number;
     probeBytes?: number; probeWindowMs?: number; hedgeDelayMs?: number; cooldownMs?: number} = {}) {
   let policy = policies.get(fetchImpl);
@@ -57,14 +57,17 @@ export function createResourceDownloader({fetchImpl = globalThis.fetch, idleMs =
       if (value.schema !== 'eagler-touhou/resource-routes/1' || value.path !== url.pathname ||
           !Number.isSafeInteger(value.bytes) || value.bytes < 0 || !/^[a-f0-9]{64}$/.test(value.sha256) ||
           !Array.isArray(value.sources) || !value.sources.length || value.sources.length > 8) throw new Error('Invalid resource routes');
+      const primaryCount = value.primaryCount === undefined ? value.sources.length : value.primaryCount;
+      if (!Number.isInteger(primaryCount) || primaryCount < 0 || primaryCount > value.sources.length) throw new Error('Invalid primary count');
       const sources: string[] = [];
       for (const source of value.sources) {
+        if (typeof source !== 'string') throw new Error('Invalid resource node');
         const next = new URL(source);
         if ((next.protocol !== 'https:' && next.origin !== url.origin) || next.username || next.password ||
             next.hash || next.pathname !== url.pathname || next.searchParams.toString() !== url.searchParams.toString()) throw new Error('Invalid resource node');
-        if (!sources.includes(next.href)) sources.push(next.href);
+        sources.push(next.href);
       }
-      return {bytes: value.bytes, sources};
+      return {bytes: value.bytes, sources: [...new Set(sources)], primary: new Set(sources.slice(0, primaryCount))};
     } finally {
       if (response.body && !response.body.locked) void response.body.cancel().catch(() => {});
     }
@@ -98,7 +101,7 @@ export function createResourceDownloader({fetchImpl = globalThis.fetch, idleMs =
       const message = error instanceof Error ? error.message : '';
       if (message === 'HTTP 401' || message === 'HTTP 403') throw new ResourceDownloadError(attempts, error);
       if (['HTTP 404', 'HTTP 405', 'Not a routing endpoint'].includes(message)) {
-        unsupported.add(url.origin);
+        if (message !== 'HTTP 404') unsupported.add(url.origin);
         attempts.length = 0;
         return {sources: []};
       }
@@ -137,16 +140,21 @@ export function createResourceDownloader({fetchImpl = globalThis.fetch, idleMs =
     const sources = route.sources.length ? route.sources : [url.href];
     const exhausted = new Set<string>(), compared = new Set<string>();
     const origin = (source: string) => new URL(source).origin;
+    const primary = (source: string) => route.primary?.has(source) ?? true;
+    const cooling = (source: string) => (failed.get(origin(source)) ?? 0) > Date.now();
     const fail = (source: string, reason: unknown, actual = source) => {
       if (!exhausted.has(source)) console.warn('[EAGLER|下载节点异常]', {node:origin(source), path:url.pathname,
         reason:reason instanceof Error ? reason.name : String(reason)});
-      attempts.push({stage: 'download', host: new URL(actual).host, reason: failureReason(reason)});
-      exhausted.add(source); failed.set(origin(source), Date.now() + cooldownMs);
+      const failure = failureReason(reason);
+      attempts.push({stage: 'download', host: new URL(actual).host, reason: failure});
+      exhausted.add(source);
+      if (failure === 'HTTP 404') return;
+      failed.set(origin(source), Date.now() + cooldownMs);
       if (preferred.get(url.origin) === origin(source)) preferred.delete(url.origin);
     };
     const candidates = () => sources.filter(source => !exhausted.has(source)).sort((a, b) => {
-      const cooling = (source: string) => (failed.get(origin(source)) ?? 0) > Date.now() ? 1 : 0;
-      return cooling(a) - cooling(b) || Number(origin(b) === preferred.get(url.origin)) - Number(origin(a) === preferred.get(url.origin));
+      return Number(cooling(a)) - Number(cooling(b)) || Number(primary(b)) - Number(primary(a)) ||
+        Number(origin(b) === preferred.get(url.origin)) - Number(origin(a) === preferred.get(url.origin));
     });
     let chunks: BlobPart[] = [], loaded = 0, lastError: unknown;
 
@@ -211,51 +219,61 @@ export function createResourceDownloader({fetchImpl = globalThis.fetch, idleMs =
     }
     type Transfer = Awaited<ReturnType<typeof open>>;
 
-    // At most two requests. Cold nodes deliver a bounded prefix; a known-good
-    // node starts its full response and gets a delayed hedge.
     async function select(forced?: string): Promise<Transfer> {
       const queue = candidates();
       if (!queue.length) throw lastError ?? new Error('No resource nodes available');
       if (forced) {const i = queue.indexOf(forced); if (i >= 0) queue.unshift(...queue.splice(i, 1));}
-      const warm = forced !== undefined || origin(queue[0]) === preferred.get(url.origin) || !resumable || queue.length === 1;
+      const race = resumable && !forced && queue.length > 1 && primary(queue[0]) && primary(queue[1]) &&
+        !cooling(queue[1]) && origin(queue[0]) !== preferred.get(url.origin);
       return new Promise((resolve, reject) => {
-        let settled = false, running = 0, timer: ReturnType<typeof setTimeout> | undefined;
-        const controllers = new Set<AbortController>();
+        let settled = false, timer: ReturnType<typeof setTimeout> | undefined;
+        const started = performance.now();
+        const running = new Map<AbortController, Transfer | undefined>();
         const cancel = () => finish(undefined, aborted(signal!));
         const finish = (winner?: Transfer, error?: unknown) => {
           if (settled) return; settled = true; clearTimeout(timer); signal?.removeEventListener('abort', cancel);
-          for (const controller of controllers) controller.abort();
+          for (const controller of running.keys()) controller.abort();
           if (winner) resolve(winner); else reject(error);
         };
         const launch = () => {
-          if (settled || running >= 2) return;
-          if (running && queue[0] && (failed.get(origin(queue[0])) ?? 0) > Date.now()) return;
-          const source = queue.shift();
-          if (!source) {if (!running) finish(undefined, lastError ?? new Error('No resource nodes available')); return;}
-          const controller = new AbortController(); controllers.add(controller); running++;
-          const limit = resumable && (!warm || running > 1) && route.bytes! > 0 ? probeBytes : undefined;
+          if (settled || running.size >= 2) return;
+          clearTimeout(timer);
+          const source = queue[0];
+          if (!source) {if (!running.size) finish(undefined, lastError ?? new Error('No resource nodes available')); return;}
+          const racingPeer = race && primary(source);
+          if (running.size && cooling(source)) return;
+          if (running.size && !racingPeer) {
+            if ([...running.values()].some(transfer => transfer?.received)) return;
+            const delay = hedgeDelayMs ?? (primary(source) ? 400 : 1_000);
+            const remaining = started + delay - performance.now();
+            if (remaining > 0) {timer = setTimeout(launch, Math.ceil(remaining)); return;}
+          }
+          queue.shift();
+          const controller = new AbortController(); running.set(controller, undefined);
+          const limit = resumable && (racingPeer || running.size > 1) && route.bytes! > 0 ? probeBytes : undefined;
           void (async () => {
             let transfer: Transfer | undefined;
             try {
               const began = performance.now();
               transfer = await open(source, resumable ? loaded : 0, limit, controller);
+              running.set(controller, transfer);
               do {
                 const chunk = await transfer.read();
                 if (chunk?.byteLength) transfer.seed.push(chunk as Uint8Array<ArrayBuffer>);
               } while (!transfer.ended && (transfer.received === 0 || (limit !== undefined &&
                 transfer.received < Math.min(limit, route.bytes! - loaded) && performance.now() - began < probeWindowMs)));
               if (settled) {transfer.close(); return;}
-              controllers.delete(controller); finish(transfer);
+              running.delete(controller); finish(transfer);
             } catch (error) {
               transfer?.close();
-              if (!settled) {lastError = error; fail(source, error); running--; controllers.delete(controller); launch();}
+              if (!settled) {lastError = error; fail(source, error); running.delete(controller); launch();}
             }
           })();
+          if (running.size < 2 && queue.length) launch();
         };
         signal?.addEventListener('abort', cancel, {once: true});
         if (signal?.aborted) {cancel(); return;}
         launch();
-        if (!settled) {if (warm) timer = setTimeout(launch, hedgeDelayMs); else launch();}
       });
     }
 
@@ -284,8 +302,8 @@ export function createResourceDownloader({fetchImpl = globalThis.fetch, idleMs =
         if (resumable && slowWindowMs > 0) slow = setInterval(() => {
           const now = performance.now(), rate = (loaded - sampledBytes) * 1000 / (now - sampledAt);
           sampledAt = now; sampledBytes = loaded;
-          if (comparison || rate >= minimumRate || route.bytes! - loaded <= probeBytes) return;
-          const source = candidates().find(source => source !== active!.source && !compared.has(source) && (failed.get(origin(source)) ?? 0) <= Date.now());
+          if (comparison || rate <= 0 || rate >= minimumRate || route.bytes! - loaded <= probeBytes) return;
+          const source = candidates().find(source => source !== active!.source && !compared.has(source) && !cooling(source));
           if (!source) return;
           compared.add(source);
           const controller = new AbortController(); comparison = controller;
