@@ -12,7 +12,7 @@ import {joinRoom,watchRoom,tick,sampleInput} from './managed-room.mjs';
 
 const protocol='eagler-touhou/1',game='th04',q=new URL(location.href).searchParams;
 const epoch=Number(q.get('runtimeEpoch')),mp=q.get('runtimeVariant')==='multiplayer';
-const session={game,generation:q.get('gameGeneration'),epoch};
+const generation=q.get('gameGeneration');
 const canvas=document.querySelector('canvas'),fonts=new Map();
 const emit=msg=>parent.postMessage({protocol,game,epoch,...msg},location.origin);
 const fail=e=>{console.error(e);emit({event:'error',message:e.message,error:e.message});stop();};
@@ -186,7 +186,7 @@ async function command(msg){
             }
             if(m)stop();
             const readTrack=musicMode===3 && typeof parent.__eaglerReadRuntimeMusicV1==='function'
-                ? (id,signal)=>parent.__eaglerReadRuntimeMusicV1({...session,path:'/bgm/akyu/'+id+'.ogg',signal}) : null;
+                ? (id,signal)=>parent.__eaglerReadRuntimeMusicV1({game,generation,epoch,path:'/bgm/akyu/'+id+'.ogg',signal}) : null;
             audio=await createAudio({separateEffects:mp,readTrack});
             audio.setAudioLevels(...levels);
             await prepare();
@@ -234,7 +234,7 @@ addEventListener('message',e=>{
 });
 addEventListener('pagehide',stop);
 try{
-    const data=await parent.__eaglerPrepareManagedRuntimeDataV1(session);
+    const data=await parent.__eaglerPrepareManagedRuntimeDataV1({game,generation,epoch});
     assets=await decodeContent(data.buffer);
     emit({event:'ready',saveRoot:mp?'/savesth04mp':'/savesth04',roomPreview:mp});
 }catch(e){fail(e);}
