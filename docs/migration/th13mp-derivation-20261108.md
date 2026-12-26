@@ -23,12 +23,11 @@
   [port-sync.md](../adaptation/port-sync.md)；MP 专属实现沿自身历史保留。
 - 通用修复先落 SP 再 sync 进 MP；`portable/sdl` 共享后端与 th15 的漂移红线
   同样适用于本目录。
-- MP 规则真值：[ports/th13-mp/docs/RULES.md](../../ports/th13-mp/docs/RULES.md)；
-  阶段工单：[ports/th13-mp/docs/MP-DEVELOPMENT.md](../../ports/th13-mp/docs/MP-DEVELOPMENT.md)。
+- [当时的合作规则](../../archive/th13-coop-20261226/RULES.md)和[阶段工单](../../archive/th13-coop-20261226/MP-DEVELOPMENT.md)保留原编号，供核对旧版机制和验收条件。当前验证见[多人开发指南](../../ports/th13-mp/docs/DEVELOPMENT.md#多人验证)。
 - 2026-10-28 登记中「本次不建立 MP 目录」的边界自此由本登记更新：MP 目录为
   仓内派生，SP 目录继续独立维护。
 
 ## 产品身份
 
 - th13 保持 `testOnly` 与 `buildOptIn`，普通版和多人版入口已在[产品目录](../../common/contracts/product-catalog.mjs)与[构建配置](../../launcher/config/runtime-builds.json)登记。
-- 存储根 `/savesth13mp` 和录像前缀 `th13mp_XX.rpy` 沿 RULES/MP-DEVELOPMENT 维护。
+- 旧版多人存储目录和录像命名见[当时的开发记录](../../archive/th13-coop-20261226/MP-DEVELOPMENT.md)。

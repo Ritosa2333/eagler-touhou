@@ -17,7 +17,7 @@ evidence. Unit-test success alone is not closure.
 | H12 | Music Room text is severely mojibaked | H12 | Closed | The shared Music Room text rendering is covered by the single-player closure evidence. |
 | H13 | In-game BGM title is absent at the lower right, including stage opening and Boss BGM switches | H13 | Closed | The multiplayer WebGL runtime displays the original Stage 1 BGM title texture and the Boss BGM title after the track switch. |
 
-The [single-player closure record](../../../th13/docs/plans/feedback-closure-todo.md)
+The [single-player closure record](feedback-closure-todo.md)
 covers the shared engine and the original v1.00c reference. The multiplayer
 validation also covered paired replay simulation, two-seat relay and WebRTC
 play, repeated Miss restart, and a spectator entering, seeking and returning

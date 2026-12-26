@@ -29,7 +29,7 @@ launcher 正式接入经真实房间验收（rtc×2 / relay×2 / relay×3 全 PA
   ＋表现/幽灵/生命周期（M5）：`StageBattle` 席位域、所有权语义；
   native case `m2.*–m5.*`。
 - 结构化快照（M6）：WorldState capture/restore/digest（覆盖缺口见
-  [../ADAPTATION.md](../ADAPTATION.md) 已知缺口 2/3）。
+  [当时的适配记录](https://github.com/Ritosa2333/eagler-touhou/blob/3ec9c1bf7b08490a33f5de586bac73880ff28d01/ports/th13-mp/ADAPTATION.md) 已知缺口 2/3）。
 - 确认输入联机（M7）：`common/` BrowserPeerTransport（RTC mesh vs relay 竞速、
   frame0 屏障）、SessionChannel；relay 服务 `services/relay/src/netplay-relay.mjs`。
 - 12 帧回滚（M8）：RollbackCore 预测/纠正、P4 环槽 checkpoint、音频恰播一次

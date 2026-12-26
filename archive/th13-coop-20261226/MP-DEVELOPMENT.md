@@ -5,7 +5,7 @@
 `common/include/eagler/netplay/`（RollbackCore/SessionChannel/BrowserPeerTransport/
 ConfirmedInputClock/旁观协议族）、`ports/th12-mp/src/multiplayer/`（Session/WorldState/
 InputLanes/NetplayRuntime/SessionSetup）与 `ports/th12-mp/docs/ROLLBACK_CADENCE.md`
-（12 帧纠正 + 1 新帧预算）。SP 构建与工具入口见同目录 [DEVELOPMENT.md](DEVELOPMENT.md)。
+（12 帧纠正 + 1 新帧预算）。SP 构建与工具入口见同目录 [DEVELOPMENT.md](https://github.com/Ritosa2333/eagler-touhou/blob/ef16d244171253eed5dcb45958779d59ddc687fe/ports/th13-mp/docs/DEVELOPMENT.md)。
 
 ## 目录与身份
 
@@ -112,7 +112,7 @@ InputLanes/NetplayRuntime/SessionSetup）与 `ports/th12-mp/docs/ROLLBACK_CADENC
 
 浏览器验收的延迟注入与锁步判定由用例的注入参数决定，与机器负载和路由竞速无关。调速器
 介入的节奏单独记录，并在停等帧断言上报出。逐拍数据与两棵树的对照见
-[th13-mp-lockstep-determinism-20261125](../../../archive/th13-mp-lockstep-determinism-20261125/README.md)。
+[th13-mp-lockstep-determinism-20261125](../th13-mp-lockstep-determinism-20261125/README.md)。
 
 **延迟注入**（`m8.rollback_one_three_twelve`、`m8.audio_bgm_once`）：
 

@@ -122,27 +122,6 @@ ports/th13/tools/container.sh --mp bash -lc 'node tools/format.mjs --check'   # 
 
 排版后的产物与排版前逐字节相同：两个端口的网页 wasm、JS 胶水层与 WASI harness 的 sha256 全部不变。全量排版提交登记在仓库根的 `.git-blame-ignore-revs`，执行 `git config blame.ignoreRevsFile .git-blame-ignore-revs` 后 `git blame` 自动跳过它们。
 
-## 源码不写注释
-
-两个端口的源码、脚本、测试、页面与配置文件都不带注释：`//`、`/* */`、`#`、`<!-- -->` 和 Python docstring 一律不出现。原本写在注释里的信息各有去处：
-
-| 内容 | 去处 |
-| --- | --- |
-| 原版地址与行为依据 | 提交说明；[fidelity-map.md](fidelity-map.md) |
-| 契约与不变量 | 断言它的测试 |
-| 用法与流程 | 本目录 `docs/` |
-| 排版保护 | `// clang-format off` / `on` 是给排版器的指令，保留 |
-
-`tools/no-comments.mjs` 按语言取注释区间：C/C++/Java 与 CSS 用词法状态机，字符串、字符字面量与原始字符串字面量都识别；JS 与 HTML 内联脚本用 acorn；shell 识别引号、`$()`、`${}` 与 heredoc；Python 用 tokenize 与 ast，docstring 一并删除。范围是 git 已跟踪的文件，生成文件（`*.gen.hpp`、`MsgPlayerCp932.hpp` 等）与 `third_party/` 不在内。多人版 `shell.mjs` 的 `// BEGIN GENERATED SPECTATOR PLAYBACK` 到 `// END GENERATED SPECTATOR PLAYBACK` 是与 `common/browser/spectator-playback.mjs` 逐字节一致的副本，原样保留。
-
-```sh
-ports/th13/tools/container.sh bash -lc 'node tools/no-comments.mjs'          # 普通版：检查，发现注释即非零退出
-ports/th13/tools/container.sh bash -lc 'node tools/no-comments.mjs --strip'  # 普通版：删除
-ports/th13/tools/container.sh --mp bash -lc 'node tools/no-comments.mjs'     # 多人版
-```
-
-`tests/no-comments.test.mjs` 把规则纳入门槛。全量删除的两个提交登记在仓库根的 `.git-blame-ignore-revs`，`git blame` 自动跳过它们。
-
 ## 测试
 
 ```sh
@@ -167,7 +146,7 @@ ports/th13/tools/gate.sh --browser  # 追加浏览器套件（th13-shot 镜像�
 
 ### 回归摘要门禁
 
-重构类改动以逐位不变的回归摘要证明行为不变：harness 在整段录像上每 60 帧采样一次状态池、事件流与绘制清单的滚动 FNV-1a 摘要，与 `tools/replay-verifier/golden/` 的金标逐行比对，报出首个分歧的录像、关卡与帧。
+检查重构是否改变了样本中的状态、事件或绘制时，harness 在整段录像上每 60 帧采样一次状态池、事件流与绘制清单的滚动 FNV-1a 摘要，与 `tools/replay-verifier/golden/` 的金标逐行比对，报出首个分歧的录像、关卡与帧。
 
 ```sh
 node portable/build-harness.mjs
@@ -218,6 +197,8 @@ ports/th13/tools/container.sh python3 -m tools.oracle.probes --out-dir /work/art
 thprac 对局使用关卡练习的结算流程，普通通关、最高分、符卡记录和游玩统计均不计入存档，也不生成普通录像。
 
 ## 同帧取像（golden 对拍）
+
+对照同一帧的最终画布时，保留独立采集的原版图像。两次回放相同只能说明这次回放可重复。缺原版参考图时，记录未核实的帧。
 
 ```sh
 # 工作区根：th13-shot 镜像内驱动（先 node portable/build.mjs 出产物）
