@@ -5,9 +5,10 @@ import {resolve,join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
-import {targets,root} from './inputs.mjs';
-const selected=process.env.EAGLER_PORT_CHECK_GAMES?JSON.parse(process.env.EAGLER_PORT_CHECK_GAMES):null;
-const directories=[...new Set(targets().filter(target=>!selected||selected.includes(target.game)).map(target=>target.directory))];
+import {root} from './inputs.mjs';
+import {selectedSources} from './shared-checks.mjs';
+const sources=selectedSources('held-touch-continuity');
+const directories=[...new Set(sources.map(target=>target.directory))];
 function native(directory, fixture, includes, sources=[], prepare=()=>{}) {
  const temp=mkdtempSync(join(tmpdir(),'eagler-held-touch-'));
  try{
@@ -30,7 +31,7 @@ function deltaFunctions(source) {
  return ['GetPlayerDelta','SetPlayerDelta','TakePlayerDelta','ConsumePlayerDelta']
   .map(name=>functionSource(source,new RegExp('(?:bool|void) Touch::'+name+'\\('))).join('\n');
 }
-for(const directory of directories.filter(directory => !["ports/th01","ports/th02","ports/th03","ports/th04"].includes(directory))){
+for(const directory of directories){
  if(directory==='ports/th128-mp'){
   test(directory+' held contact is sampled on consecutive synchronized frames until release',async()=>{
    const {createSeatInput,TH128_HELD}=await import(pathToFileURL(resolve(root,directory,'runtime/seat-input.mjs')));
@@ -57,7 +58,7 @@ for(const directory of directories.filter(directory => !["ports/th01","ports/th0
  const native05=resolve(root,directory,'web/input.mjs');
  const families=[header,module,legacy,fighter,native05].filter(existsSync);
  assert.equal(families.length,1,`${directory}: register exactly one production input architecture`);
- const variants=targets().filter(target=>target.directory===directory).map(target=>target.variant).join('|');
+ const variants=sources.filter(target=>target.directory===directory).map(target=>target.variant).join('|');
  if(existsSync(native05))test(directory+' held pointer resumes after native player relocation',async()=>{
   const {createTouchInput}=await import(pathToFileURL(native05));
   for(const mode of ['touch','touch-unlimited']){

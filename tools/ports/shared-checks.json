@@ -3,6 +3,7 @@
   "gates": [
     {
       "id": "held-touch-continuity",
+      "scope": "directory",
       "excludeGames": ["th01", "th02", "th03", "th04", "thsss"],
       "level": "module",
       "complete": false,
@@ -11,6 +12,7 @@
     },
     {
       "id": "immediate-sfx-routing",
+      "scope": "target",
       "excludeGames": ["th01", "th02", "th03", "th04", "thsss"],
       "level": "source-contract",
       "complete": false,
@@ -19,6 +21,7 @@
     },
     {
       "id": "package-store",
+      "scope": "launcher",
       "level": "module",
       "runner": "vitest",
       "project": "repository",
@@ -27,6 +30,7 @@
     },
     {
       "id": "launcher-input-owners",
+      "scope": "launcher",
       "level": "module",
       "runner": "vitest",
       "project": "unit",
@@ -35,6 +39,7 @@
     },
     {
       "id": "shared-touch-controls",
+      "scope": "launcher",
       "level": "module",
       "runner": "vitest",
       "project": "unit",
@@ -43,6 +48,7 @@
     },
     {
       "id": "normal-presentation",
+      "scope": "target",
       "excludeGames": ["th01", "th02", "th03", "th04", "th05"],
       "level": "source-contract",
       "runner": "vitest",
@@ -53,6 +59,7 @@
     },
     {
       "id": "preload-replay-storage",
+      "scope": "directory",
       "level": "module",
       "runner": "vitest",
       "project": "workspace",
@@ -62,6 +69,7 @@
     },
     {
       "id": "th05-normal-presentation",
+      "scope": "target",
       "level": "module",
       "games": ["th05"],
       "variants": ["normal"],

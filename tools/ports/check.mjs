@@ -2,6 +2,7 @@
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {resolve, relative, delimiter} from 'node:path';
 import {spawnSync, execFileSync} from 'node:child_process';
+import {checkRuns} from './shared-checks.mjs';
 import {PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
 import {targets, root, inspectInputs, sourceDependencies, sourceIdentity, slash} from './inputs.mjs';
 import {checkRuntimeSource, runtimeSourceFiles} from './runtime-contracts.mjs';
@@ -10,7 +11,6 @@ import {STATUS_SCHEMA, checkStates, retainedVerification, validateStatusReport, 
 import {adaptationMarkdown, preserveManualEvidence, portDefinitions, notApplicable} from '../docs/new-adaptation.mjs';
 
 const spec = JSON.parse(readFileSync(resolve(root, 'docs/adaptation/checklist.json'), 'utf8'));
-const sharedPlan = JSON.parse(readFileSync(resolve(root, 'tools/ports/shared-checks.json'), 'utf8'));
 const ownSources = ['tools/ports/check.mjs','tools/ports/inputs.mjs','tools/ports/runtime-contracts.mjs',
   'tools/ports/status.mjs','tools/ports/shared-checks.json','tools/build/runtime-inputs.mjs',
   'docs/adaptation/checklist.json','tools/docs/new-adaptation.mjs',
@@ -52,8 +52,8 @@ export function sharedCheckInvocation(gate, {bunExecutable} = {}) {
   };
 }
 
-function commandCheck(gate, output, games) {
-  const {id,files,checks,level,complete=true}=gate;
+function commandCheck({gate, label, env}, output) {
+  const {complete=true}=gate;
   const logs = [];
   let code = 0;
   let invocation;
@@ -67,14 +67,14 @@ function commandCheck(gate, output, games) {
   for (const command of invocations) {
     if (!command) continue;
     const result = spawnSync(command.executable, command.args, {cwd:resolve(root,'launcher'), encoding:'utf8',
-      env:{...process.env,EAGLER_PORT_CHECK_GAMES:JSON.stringify(games)},
+      env:{...process.env,...env},
       windowsHide:true, maxBuffer:16*1024*1024, timeout:180000});
     logs.push(`${command.executable} ${command.args.join(' ')}\n${result.stdout ?? ''}${result.stderr ?? ''}${result.error?.message ?? ''}`);
     if (result.error || result.status !== 0) code = 1;
   }
-  writeFileSync(resolve(output, `${id}.log`), logs.join('\n'), 'utf8');
-  return {id, checks, level, files, complete, status:code ? 'failed' : 'passed',
-    ...(code ? {error:`Executable checks failed; see ${id}.log`} : {})};
+  writeFileSync(resolve(output, label + '.log'), logs.join('\n'), 'utf8');
+  return {status:code ? 'failed' : 'passed', complete,
+    ...(code ? {error:'Executable checks failed; see ' + label + '.log'} : {})};
 }
 
 function evidenceSources(target) {
@@ -138,12 +138,15 @@ async function main(args) {
   const preparation=spawnSync(process.execPath,[resolve(root,'launcher/scripts/build-launcher.mjs'),'--force'],
     {cwd:resolve(root,'launcher'),encoding:'utf8',windowsHide:true,maxBuffer:16*1024*1024,timeout:180000});
   writeFileSync(resolve(options.output,'launcher-build.log'),`${preparation.stdout ?? ''}${preparation.stderr ?? ''}${preparation.error?.message ?? ''}`);
-  if (preparation.error || preparation.status!==0) throw new Error('Launcher module build failed; see launcher-build.log');
+  const launcherFailed = preparation.error || preparation.status !== 0;
   const previous = readStatusReport(root);
-  const games = [...new Set(selected.map(target=>target.game))];
-  const shared = sharedPlan.gates.filter(gate=>selected.some(target=>
-    !gate.excludeGames?.includes(target.game) && (!gate.games || gate.games.includes(target.game)) && (!gate.variants || gate.variants.includes(target.variant))))
-    .map(gate => ({...gate, ...commandCheck(gate, options.output, games)}));
+  const shared = new Map(selected.map(target => [target, []]));
+  for (const run of checkRuns(selected)) {
+    const result = launcherFailed && run.gate.scope === 'launcher'
+      ? {status:'failed', complete:false, error:'Not run because the launcher build failed; see launcher-build.log'}
+      : commandCheck(run, options.output);
+    for (const target of run.targets) shared.get(target).push({...run.gate, ...result});
+  }
   const records = [];
   for (const target of selected) {
     const label = `${target.game}-${target.variant}`;
@@ -159,8 +162,7 @@ async function main(args) {
       const gates = [{id:'source-inputs', status:issues.length ? 'failed':'passed', level:'source-inputs', complete:true,
         checks:['BUILD-01'], files:[target.directory], ...(issues.length ? {error:issues.join('\n')}: {})},
         ...checkRuntimeSource({...target, product:PRODUCT_GAMES[target.game], nativeFiles, root}),
-        ...shared.filter(gate => !gate.excludeGames?.includes(target.game) && (!gate.games || gate.games.includes(target.game)) &&
-          (!gate.variants || gate.variants.includes(target.variant)))];
+        ...shared.get(target)];
       const identity = sourceIdentity(files,{game:target.game,variant:target.variant,
         features:target.definition.features,selection:input.selection,dependencies,
         compilerFlags:input.compilerFlags.map(flag=>flag.replaceAll('\\','/').replaceAll(slash(root),'<repo>'))});
@@ -185,6 +187,7 @@ async function main(args) {
   const validation = validateStatusReport(report,{expectedTargets:options.game ? selected:targets(), allowedTargets:targets(),
     checkIds:new Set(spec.checks.map(check=>check.id))});
   writeFileSync(resolve(options.output,'report.json'),JSON.stringify(report,null,2)+'\n');
+  if (launcherFailed) throw new Error('Launcher module build failed; see launcher-build.log');
   if (options.writeStatus) {
     writeFileSync(resolve(root,'docs/adaptation/status.json'),JSON.stringify(report,null,2)+'\n');
     for (const port of portDefinitions()) {
