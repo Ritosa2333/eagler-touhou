@@ -906,6 +906,7 @@
 | 协作约定 | [ports/th13/AGENTS.md](../ports/th13/AGENTS.md) | th13 端口局部入口 |
 | 协作约定 | [ports/th16/AGENTS.md](../ports/th16/AGENTS.md) | th16 端口局部入口 |
 | 协作约定 | [ports/thsss/AGENTS.md](../ports/thsss/AGENTS.md) | Agent rules |
+| 协作约定 | [services/AGENTS.md](../services/AGENTS.md) | 运维脚本命名与检查 |
 | CI 与协作模板 | [.github/PULL_REQUEST_TEMPLATE.md](../.github/PULL_REQUEST_TEMPLATE.md) | 改动 |
 | 项目文档 | [docs/README.md](README.md) | 开发与验收 |
 | 项目文档 | [docs/TOUHOU_PROGRESS.md](TOUHOU_PROGRESS.md) | TOUHOU_PROGRESS |
