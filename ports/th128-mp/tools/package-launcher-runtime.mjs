@@ -10,8 +10,7 @@ import {packageLauncherMultiplayerRuntime} from './package-managed-runtime.mjs';
 process.env.TH128_BROWSER_ONLY = '1';
 if (process.argv.length === 3 && process.argv[2] === '--print-inputs') {
   const owner = resolve(import.meta.dirname, '..');
-  const normal = launcherRuntimeInputs();
-  const inputs = Object.fromEntries(Object.entries(normal.inputs).map(([path, digest]) => [(path.startsWith('common/') ? '../../' : '../th128/') + path, digest]));
+  const {schema, inputs, translationUnits} = launcherRuntimeInputs(owner);
   const peer = '../../common/platform/web/netplay/BrowserPeerTransport.cpp';
   const files = execFileSync('git', ['ls-files', '-z', '--', 'native', 'runtime', 'site', 'transport'],
     {cwd: owner, encoding:'utf8'}).split('\0').filter(Boolean);
@@ -21,8 +20,8 @@ if (process.argv.length === 3 && process.argv[2] === '--print-inputs') {
       'package-managed-runtime','project-browser-programs','project-coop-audio'].map(tool => 'tools/' + tool + '.mjs')]) {
     inputs[path] = createHash('sha256').update(await readFile(resolve(owner,path))).digest('hex');
   }
-  const translationUnits = [...normal.translationUnits.map(path => '../th128/' + path), peer, 'transport/peer.cpp'];
-  console.log(JSON.stringify({schema:normal.schema, inputs, translationUnits,
+  translationUnits.push(peer, 'transport/peer.cpp');
+  console.log(JSON.stringify({schema, inputs, translationUnits,
     compilerFlags:['-std=c++20','-O2','-fno-fast-math','-ffp-contract=off','-sENVIRONMENT=web']}));
   process.exit(0);
 }

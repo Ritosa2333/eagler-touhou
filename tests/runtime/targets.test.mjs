@@ -6,6 +6,7 @@ import {selectedPaths} from '../../tools/workspace.mjs';
 import {runtimeTestTargets, roomRuntimeTargets, buildRuntimeTestTargets, selectRuntimeInputs, resultCoverage, runtimeTargetKey, identifyRuntimeInputs} from '../../tools/ports/runtime-targets.mjs';
 import {createHash} from 'node:crypto';
 import {mkdtemp, writeFile, readFile, rm} from 'node:fs/promises';
+import {readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {resolve, join, relative} from 'node:path';
 import {spawnSync} from 'node:child_process';
@@ -44,10 +45,15 @@ for (const [game, product] of Object.entries(PRODUCT_GAMES)) {
 for (const target of sources) {
   test(`sparse checkout covers build inputs for ${runtimeTargetKey(target)}`, () => {
     const paths = selectedPaths(target.game, target.variant);
-    const {inputFiles} = inspectInputs(target);
+    const {inputFiles, inputs} = inspectInputs(target);
+    assert.ok(inputFiles.length);
     const missing = inputFiles.map(file => slash(relative(root, file)))
       .filter(file => !paths.some(directory => file.startsWith(directory + '/')));
     assert.deepEqual(missing, []);
+    for (const [name, receipt] of Object.entries(inputs ?? {})) {
+      const data = readFileSync(resolve(root, target.directory, name));
+      assert.equal(createHash('sha256').update(data).digest('hex'), receipt.sha256 ?? receipt, name);
+    }
   });
 }
 
