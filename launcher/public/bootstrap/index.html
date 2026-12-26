@@ -75,7 +75,7 @@
     if (reasons.length) {
       var platform = mobile ? "mobile" : "desktop";
       var huawei = /HUAWEI|HONOR|HarmonyOS|HMSCore/i.test(ua) ? "&huawei=1" : "";
-      location.replace("compatibility.html?reasons=" + encodeURIComponent(reasons.join(",")) + "&platform=" + platform + huawei);
+      location.replace("__APP_BASE__compatibility.html?reasons=" + encodeURIComponent(reasons.join(",")) + "&platform=" + platform + huawei);
     }
   }());
   </script></head><body><div id="eaglerPreload" role="status" aria-label="正在加载 EAGLER TOUHOU" data-i18n-aria-label="preload.aria">
@@ -108,7 +108,8 @@
       setTimeout(function () { if (preload.isConnected) preload.remove(); }, 240);
     }
     function waitForCriticalVisuals() {
-      var sources = ["assets/launcher-background.webp"];
+      var sources = document.documentElement.hasAttribute("data-ui-app") && document.documentElement.hasAttribute("data-ui-home")
+        ? [] : ["__APP_BASE__assets/launcher-background.webp"];
       var cards = document.querySelectorAll(".game-shelf .game:not([hidden]) .card-art-image");
       for (var i = 0; i < cards.length; i++) {
         var card = cards[i].closest(".game");

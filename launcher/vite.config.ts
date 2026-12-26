@@ -65,4 +65,4 @@ export default defineConfig({base: deployment.mountPath,
       try {res.setHeader('Content-Type', 'application/json');res.setHeader('Cache-Control', 'no-store');res.end(readFileSync(resolve(sourceRoot, uiSiteManifest)));}
       catch (error) {next(error);}
     });
-  }}, originalBootstrap(), mainAssets(), authoredSources(), reactRouter()], publicDir: false});
+  }}, originalBootstrap(deployment.mountPath), mainAssets(), authoredSources(), reactRouter()], publicDir: false});

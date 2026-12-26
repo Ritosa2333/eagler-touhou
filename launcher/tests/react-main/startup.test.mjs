@@ -1,7 +1,8 @@
 /** Main head/bootstrap and app9770+ / lobby69–105 policy. Synthetic only. */
 import {test, beforeAll as before, afterAll as after, afterEach} from 'vitest';
 import assert from 'node:assert/strict';
-import {mkdir, mkdtemp, rm, readFile} from 'node:fs/promises';
+import {mkdir, mkdtemp, rm} from 'node:fs/promises';
+import {runInNewContext} from 'node:vm';
 import {existsSync} from 'node:fs';
 import {resolve, dirname} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
@@ -40,16 +41,39 @@ function fixture({path = '/', shown = false, continueVisit = true, warning = nul
     timeout(delay) {clock += delay; for (const [id, entry] of [...timers]) if (entry.delay === delay) {timers.delete(id); entry.fn();}},
   }; active.push(f); return f;
 }
-test('original boot script/CSS/preload are exact substrings, retaining diagnostic text and deadlines', async () => {
-  const sources = readOriginalBootstrap();
-  for (const [kind, filename] of [['library', 'index.html'], ['lobby', 'lobby.html']]) {
-    const original = await readFile(resolve(root,'public','bootstrap',filename), 'utf8');
-    for (const field of ['script', 'compatibility', 'css', 'preload']) assert.ok(original.includes(sources[kind][field]));
-  }
-  assert.match(sources.library.compatibility, /var supportedChromium/);
-  assert.match(sources.library.compatibility, /compat=continue/);
-  assert.match(sources.library.script, /12000/); assert.match(sources.library.script, /EAGLER-BOOT\/1/);
-  assert.match(sources.lobby.script, /25000/); assert.match(sources.lobby.preload, /大厅暂时未能加载。/);
+test('a stalled launcher offers diagnostics and a working reload', () => {
+  const {library} = readOriginalBootstrap('/games/');
+  const {document, window} = env;
+  document.body.innerHTML = library.preload;
+  const timers = new Map();
+  let reloads = 0;
+  runInNewContext(library.script, {
+    document, navigator: window.navigator, window: new window.EventTarget(),
+    location: {reload() {reloads++;}}, setTimeout: (fn, delay) => timers.set(delay, fn),
+  });
+  assert.equal(document.querySelector('[role=alert]'), null);
+  timers.get(12000)();
+  const alert = document.querySelector('[role=alert]');
+  assert.match(alert.querySelector('pre').textContent, /^EAGLER-BOOT\/1\n[\s\S]*kind=watchdog/);
+  const reload = [...alert.querySelectorAll('button')].find(button => button.textContent === '重新加载');
+  reload.click();
+  assert.equal(reloads, 1);
+});
+test('a stalled lobby reveals recovery actions only while loading', () => {
+  const {lobby} = readOriginalBootstrap('/games/');
+  const {document, window} = env;
+  const timers = new Map();
+  document.body.innerHTML = `<style>${lobby.css}</style>${lobby.preload}<script id="lobbyModule"></script>`;
+  document.documentElement.dataset.lobbyBoot = 'loading';
+  runInNewContext(lobby.script, {document, setTimeout: (fn, delay) => timers.set(delay, fn)});
+  const actions = document.querySelector('.lobby-preload-failure');
+  assert.equal(window.getComputedStyle(actions).display, 'none');
+  timers.get(25000)();
+  assert.notEqual(window.getComputedStyle(actions).display, 'none');
+  assert.match(actions.textContent, /大厅暂时未能加载。/);
+  delete document.documentElement.dataset.lobbyBoot;
+  document.querySelector('#lobbyModule').dispatchEvent(new window.Event('error'));
+  assert.equal(window.getComputedStyle(actions).display, 'none');
 });
 test('StrictMode attach-cleanup-attach starts one actual ready and warning→first-use sequence', async () => {
   const f = fixture(); f.owner.attach(f.ports)(); f.owner.attach(f.ports); await tick();

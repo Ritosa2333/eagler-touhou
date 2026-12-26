@@ -176,8 +176,19 @@ test('actual root/nested builds publish shared initial cards and route-specific 
       assert.equal(document.body.classList.contains('lobby-page'), lobby);
       assert.equal(document.documentElement.dataset.originalEntry, lobby ? 'lobby' : 'library');
       assert.equal(document.documentElement.getAttribute('data-lobby-boot'), lobby ? 'loading' : null);
-      if (lobby) {assert.equal(document.querySelectorAll('.game').length, 0); assert.ok(document.querySelector('noscript').textContent.includes('联机大厅需要启用 JavaScript'));}
-      else if (entry === 'profile.html') {assert.ok(document.querySelector('main.player-profile')); assert.equal(document.querySelector('.book-library'), null);}
+      if (lobby) {
+        assert.equal(document.querySelectorAll('.game').length, 0);
+        assert.ok(document.querySelector('noscript').textContent.includes('联机大厅需要启用 JavaScript'));
+        const home = new URL(mountPath, 'https://site.test');
+        const short = new URL('lobby/?game=th09mp&x=a%20b&x=%2f%2F', home);
+        const actions = [...document.querySelectorAll('.lobby-preload-failure a')];
+        for (const [key, target] of [['lobby.reload', short], ['lobby.back', home]]) {
+          const label = api.translate('zh-CN', key);
+          const action = actions.find(link => link.textContent.trim() === label);
+          assert.ok(action, label);
+          assert.equal(new URL(action.getAttribute('href'), short).href, target.href, label);
+        }
+      } else if (entry === 'profile.html') {assert.ok(document.querySelector('main.player-profile')); assert.equal(document.querySelector('.book-library'), null);}
       else assert.deepEqual(bookContract(document), expectedBookContract());
       assert.equal(document.querySelector('iframe'), null); assertUniqueIds(document);
     }

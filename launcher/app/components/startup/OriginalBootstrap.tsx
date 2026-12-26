@@ -19,11 +19,7 @@ import loadingVignettesCss from '../../ui/loading-vignettes.css?inline';
 
 // ES5 dispatch only: the original compatibility gate must precede the modern
 // bundle. Static SPA fallback HTML serves both original document contexts.
-const backgroundWait = 'var sources = ["assets/launcher-background.webp"];';
-if (!original.library.script.includes(backgroundWait)) throw new Error('Original launcher bootstrap background wait anchor changed');
-const libraryScript = original.library.script.replace(backgroundWait,
-  'var sources = document.documentElement.hasAttribute("data-ui-app") && document.documentElement.hasAttribute("data-ui-home") ? [] : ["assets/launcher-background.webp"];');
-const dispatch = (base: string) => `(function(){var lobby=${LOBBY_PATH}.test(location.pathname.slice(${base.replace(/\/$/, '').length}));document.documentElement.setAttribute('data-original-entry',lobby?'lobby':'library');if(lobby){document.documentElement.setAttribute('data-lobby-boot','loading');}else{${original.library.compatibility}\n${libraryScript}\n}}());`;
+const dispatch = (base: string) => `(function(){var lobby=${LOBBY_PATH}.test(location.pathname.slice(${base.replace(/\/$/, '').length}));document.documentElement.setAttribute('data-original-entry',lobby?'lobby':'library');if(lobby){document.documentElement.setAttribute('data-lobby-boot','loading');}else{${original.library.compatibility}\n${original.library.script}\n}}());`;
 const tail = `(function(){var module=document.querySelector('script[type="module"][data-eagler-entry]');if(module)module.id='lobbyModule';if(document.documentElement.getAttribute('data-original-entry')==='lobby'){${original.lobby.script}\n}}());`;
 // One authored loading presentation for both document entries and warm routes.
 // Keep the lobby's failure carrier, while deriving its motion from Launcher.
@@ -94,7 +90,7 @@ export function OriginalBootstrapHead() {
   const title = page ? sitePageTitle(translate(locale, page)) : translate(locale, 'site.documentTitle');
   const description = translate(locale, 'site.description');
   return <>
-    <script>{dispatch(base).replace('"assets/launcher-background.webp"', JSON.stringify(base + 'assets/launcher-background.webp'))}</script>
+    <script>{dispatch(base)}</script>
     <style>{original.library.css + '\n' + original.lobby.css + '\n' + sharedLobbyPreloadCss +
       '\nhtml[data-original-entry="lobby"] #eaglerPreload,html:not([data-original-entry="lobby"]) #lobbyPreload{display:none}'}</style>
     <style>{loadingActivityCss + '\n' + loadingSceneCss + '\n' + loadingVignettesCss}</style>

@@ -4,15 +4,12 @@ import {STATIC_FRONTEND_PACKAGE_FILES, STATIC_APP_SHELL_FILES} from "../lib/fron
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { runInNewContext } from "node:vm";
+import {readOriginalBootstrap} from "../scripts/ui-rewrite/original-bootstrap.ts";
 
 test("browser compatibility gate", async () => {
 const root = resolve(import.meta.dirname, "..");
-const index = readFileSync(resolve(root, "public/bootstrap/index.html"), "utf8");
 const guide = readFileSync(resolve(root, "public/compatibility.html"), "utf8");
-const scripts = [...index.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)];
-assert.ok(scripts.length >= 2, "compatibility gate and boot script should both be inline");
-const gate = scripts[0][1];
-assert.ok(index.indexOf(scripts[0][0]) >= 0, "compatibility gate must be present in bootstrap source");
+const gate = readOriginalBootstrap("/games/").library.compatibility;
 assert.doesNotMatch(gate, /\bconst\b|\blet\b|=>|\?\.|Object\.hasOwn|URLSearchParams/, "gate must work in old browsers");
 assert.ok(STATIC_FRONTEND_PACKAGE_FILES.includes("compatibility.html"), "compatibility page must ship");
 assert.ok(STATIC_APP_SHELL_FILES.includes("compatibility.html"), "compatibility page must be precached");
@@ -63,7 +60,9 @@ for (const [label, scenario, expected, probes] of cases) {
   if (expected === null) assert.equal(got.redirects.length, 0, label);
   else {
     assert.equal(got.redirects.length, 1, label);
-    assert.match(got.redirects[0], new RegExp(`^compatibility\\.html\\?reasons=${expected}&platform=`), label);
+    const target = new URL(got.redirects[0], "https://launcher.test/games/u/alice");
+    assert.equal(target.origin + target.pathname, "https://launcher.test/games/compatibility.html", label);
+    assert.ok(target.search.startsWith(`?reasons=${expected}&platform=`), label);
     if (label === "old Huawei phone") assert.match(got.redirects[0], /&platform=mobile&huawei=1$/);
   }
 }

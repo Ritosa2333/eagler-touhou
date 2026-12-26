@@ -6,12 +6,10 @@ type Node = DefaultTreeAdapterMap['node'];
 type Element = DefaultTreeAdapterMap['element'];
 const moduleId = 'virtual:original-bootstrap';
 const resolvedId = '\0' + moduleId;
-/** Extract trusted, current-main bootstrap assets byte-for-byte. Never infer
- * emergency UI text or duplicate it into a newly authored React implementation. */
-export function readOriginalBootstrap() {
+export function readOriginalBootstrap(mountPath = '/') {
   function fromFile(name: string) {
     const file = fileURLToPath(new URL(`../../public/bootstrap/${name}`, import.meta.url));
-    const source = readFileSync(file, 'utf8');
+    const source = readFileSync(file, 'utf8').replaceAll('__APP_BASE__', mountPath);
     const root = parse(source, {sourceCodeLocationInfo: true});
     const elements: Element[] = [];
     function visit(node: Node) {
@@ -39,7 +37,7 @@ export function readOriginalBootstrap() {
   }
   return {library: fromFile('index.html'), lobby: fromFile('lobby.html'), theme: readFileSync(fileURLToPath(new URL('../../app/ui/tokens.css', import.meta.url)), 'utf8')};
 }
-export function originalBootstrap(): Plugin {
+export function originalBootstrap(mountPath: string): Plugin {
   return {name: 'current-main-bootstrap',
     resolveId(id) {if (id === moduleId) return resolvedId;},
     load(id) {
@@ -47,7 +45,7 @@ export function originalBootstrap(): Plugin {
       this.addWatchFile(fileURLToPath(new URL('../../public/bootstrap/index.html', import.meta.url)));
       this.addWatchFile(fileURLToPath(new URL('../../public/bootstrap/lobby.html', import.meta.url)));
       this.addWatchFile(fileURLToPath(new URL('../../app/ui/tokens.css', import.meta.url)));
-      return `export const originalBootstrap = ${JSON.stringify(readOriginalBootstrap())};`;
+      return `export const originalBootstrap = ${JSON.stringify(readOriginalBootstrap(mountPath))};`;
     },
   };
 }
