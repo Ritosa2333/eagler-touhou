@@ -77,7 +77,7 @@ before(async () => {
     export {PRODUCT_GAMES, multiplayerConfigForProduct} from './src/contracts/product-catalog.mts';
     export {encodeRoomInvite} from './src/launcher/room-invite.mts';
     export {validateReleaseCatalog} from './src/contracts/release-catalog.mts';
-    export {readCurrentPackageGeneration} from './package/package-store.mjs';
+    export {putPackageObject, readCurrentPackageGeneration, verifyPackageObject} from './package/package-store.mjs';
     export {parsePackageZip} from './package/package-zip.mjs';
     export {installParsedPackageZip} from './package/package-installer.mjs';
     export {resolveRoomInvite} from './src/launcher/route-state.mts';
@@ -1499,14 +1499,16 @@ function fixtureDataLayout(game) {
 }
 
 function importPackageFile(game = 'th06', gameVersion) {
-  const data = new Uint8Array([1, 2, 3]), hash = createHash('sha256').update(data).digest('hex');
   const dataTarget=api.PRODUCT_GAMES[game].package.dataTarget,dataSource=dataTarget.slice(1);
+  // Identical fixture bytes would collapse DATA and both fonts into one cached object.
+  const payloads = {[dataSource]: new Uint8Array([1, 2, 3]), 'msgothic.ttc': strToU8('ttcf'), 'unifont.otf': strToU8('OTTO')};
   const files = Object.fromEntries([['game-data', dataSource, dataTarget], ['font', 'msgothic.ttc', '/msgothic.ttc'], ['unicode', 'unifont.otf', '/unifont.otf']]
-    .map(([id, source, target]) => [id, {source, target, revision: `${id}-r1`, bytes: data.length, sha256: hash}]));
+    .map(([id, source, target]) => [id, {source, target, revision: `${id}-r1`, bytes: payloads[source].length,
+      sha256: createHash('sha256').update(payloads[source]).digest('hex')}]));
   const descriptor = {schema: 'eagler-touhou/package/1', game, gameVersion, revision: 'synthetic-import-r1',
     runtimeRequirement: {protocol: 'eagler-touhou/1', target: game, dataFile: 'game-data', dataLayout: fixtureDataLayout(game)},
     files, base: {files: ['game-data', 'font', 'unicode']}, components: {}};
-  const archive = zipSync({'package.json': strToU8(JSON.stringify(descriptor)), [dataSource]: data, 'msgothic.ttc': data, 'unifont.otf': data}, {level: 0});
+  const archive = zipSync({'package.json': strToU8(JSON.stringify(descriptor)), ...payloads}, {level: 0});
   return new NativeFile([archive], `${game}.zip`, {type: 'application/zip'});
 }
 
@@ -1522,6 +1524,16 @@ test('th04 importing the same DATA again preserves installed fonts and rejects c
     assert.deepEqual((await current()).files, installed.files);
     await assert.rejects(acquisition.importFiles(game, [file([1, 2, 4])]));
     assert.deepEqual((await current()).files, installed.files);
+    const hash = installed.descriptor.files['game-data'].sha256;
+    await api.putPackageObject(new Uint8Array([1, 2, 4]), {objectId: installed.files['game-data'].objectId});
+    assert.equal(await api.verifyPackageObject(installed.files['game-data'].objectId, 3, hash), false);
+    await acquisition.importFiles(game, [file([1, 2, 3])]);
+    const repaired = await current();
+    assert.deepEqual(repaired.descriptor, installed.descriptor);
+    assert.equal(await api.verifyPackageObject(repaired.files['game-data'].objectId, 3, hash), true);
+    for (const id of ['font', 'unicode']) assert.deepEqual(repaired.files[id], installed.files[id]);
+    const startup = await acquisition.acquire({productId: game, music: 'none', language: 'ja'});
+    for (const id of ['font', 'unicode']) assert.deepEqual(startup.generation.files[id], installed.files[id]);
   });
 });
 
