@@ -83,7 +83,9 @@ Linux 工作流另构建、安装完整 SDL 宿主并检查命令行入口，覆
 
 ### Windows 运行目录
 
-本轮 17 个 Windows 原生候选共用 `NativeRuntime` 安装组件，需要 CMake 3.27 及以上。配置时用 `EAGLER_NATIVE_GLES_RUNTIME_DIR` 指向同一发行版、同一目标架构的 `libEGL.dll`、`libGLESv2.dll` 所在目录。构建后安装到全新目录，例如：
+先查目标作品的 `CMakeLists.txt` 是否调用 [`eagler_install_native_runtime`](../../common/cmake/NativeRuntime.cmake)，再核对本次配置是否构建了 SDL 程序。[Windows 核心检查](../../.github/workflows/native-ports.yml)会传入 `-DEAGLER_BUILD_SDL_HOST=OFF`，通过它无法确认运行包能启动。
+
+使用 CMake 3.27 及以上版本。配置时用 `EAGLER_NATIVE_GLES_RUNTIME_DIR` 指向同一发行版、同一目标架构的 `libEGL.dll`、`libGLESv2.dll` 所在目录。构建后安装到全新目录，例如：
 
 ```powershell
 cmake -S ports/th13 -B C:/build/th13 -DEAGLER_NATIVE_GLES_RUNTIME_DIR=C:/sdk/angle/bin/x64
