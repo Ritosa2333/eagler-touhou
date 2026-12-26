@@ -15,10 +15,18 @@ const drivers = resolve(import.meta.dirname, '../../tools/ports');
 const {pairs} = JSON.parse(await readFile(new URL('../../docs/adaptation/port-sync.json', import.meta.url), 'utf8'));
 const tests = await runtimeTestTargets();
 const sources = targets();
+const enabled = game => !PRODUCT_GAMES[game]?.buildOptIn || Object.hasOwn(builds.games, game);
+
+test('source selection covers every registered game directory', () => {
+  const directories = Object.entries(layout.repositories)
+    .filter(([name, path]) => path.startsWith('ports/') && enabled(name))
+    .map(([, path]) => path);
+  assert.deepEqual(new Set(tests.map(row => row.directory)), new Set(directories));
+});
 
 for (const [game, product] of Object.entries(PRODUCT_GAMES)) {
   const entry = builds.games[game];
-  if (product.buildOptIn && !entry) continue;
+  if (!enabled(game)) continue;
   for (const variant of product.multiplayerRuntime ? ['normal', 'multiplayer'] : ['normal']) {
     test(`source selection for ${game}/${variant}`, () => {
       const directory = pairs[game]?.[variant] ?? layout.repositories[game];

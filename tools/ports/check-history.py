@@ -225,6 +225,7 @@ def verify(repo, head="HEAD", base=None, jobs=1, *, changed_only=False, subtree=
         if subtree not in exports:
             raise RuntimeError(f"Unregistered Git subtree: {subtree}")
         exports = {subtree}
+    directories = repo.directories(head)
     if base and set(base) != {"0"}:
         base = repo.git("rev-parse", "--verify", f"{base}^{{commit}}")
         base_imports = repo.document(base, "docs/migration/import-sources.json")["imports"]
@@ -250,7 +251,7 @@ def verify(repo, head="HEAD", base=None, jobs=1, *, changed_only=False, subtree=
             trailers = repo.git("log", "--format=%B", "--grep=^git-subtree-dir:", f"{base}..{head}", "--")
             exports.update(line.removeprefix("git-subtree-dir: ").strip()
                            for line in trailers.splitlines() if line.startswith("git-subtree-dir: "))
-        added = repo.directories(head) - repo.directories(base)
+        added = directories - repo.directories(base)
         known = {entry["target"].replace("runtimes/", "ports/", 1)
                  for entry in base_imports if entry["target"] != "launcher"}
         known.update(record["destination"] for record in records)
@@ -262,6 +263,10 @@ def verify(repo, head="HEAD", base=None, jobs=1, *, changed_only=False, subtree=
         missing = sorted(added - known)
         if missing:
             raise RuntimeError("New port directories need retained source history: " + ", ".join(missing))
+
+    unregistered = sorted(directories - set(workspace.values()))
+    if unregistered:
+        raise RuntimeError("Unregistered port directories: " + ", ".join(unregistered))
 
     def check_subtree(record):
         directory = record["destination"]
