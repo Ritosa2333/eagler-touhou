@@ -1,36 +1,30 @@
 // Browser-facing Request semantics, independent of the server runtime's defaults.
 import {Request} from 'undici/index.js';
-import {test} from 'vitest';
+import {it} from 'vitest';
 import { readFile } from "node:fs/promises";
 import { webcrypto } from "node:crypto";
 import vm from "node:vm";
 import assert from "node:assert/strict";
-import { PRODUCT_GAMES } from "../lib/contracts/product-catalog.mjs";
+import {resolve} from 'node:path';
+import {cmakeShell, root} from '../../tools/ports/inputs.mjs';
+import {selectedDirectories} from '../../tools/ports/shared-checks.mjs';
 import { RUNTIME_CONFIGURE_LEGACY_MUSIC_MODES } from "../lib/contracts/runtime-protocol.mjs";
-import { workspacePath } from "../lib/workspace-layout.mjs";
 
-test("shell protocol", async () => {
-const cases = [
-  { game: "th06", shell: process.env.EAGLER_TEST_TH06_SHELL || workspacePath("th06", "resources", "shell.html"), packs: {
+const music = {
+  th06: {
     wav: [{ url: "http://test.local/music.wav", path: "/bgm/th06_01.wav" }],
     ogg: [{ url: "http://test.local/music.ogg", path: "/bgm/th06_01.ogg" }]
-  } },
-  { game: "th07", shell: process.env.EAGLER_TEST_TH07_SHELL || workspacePath("th07", "resources", "shell.html"), packs: {
+  },
+  th07: {
     wav: [{ url: "http://test.local/thbgm.dat", path: "/thbgm.dat" }],
     ogg: [{ url: "http://test.local/music.ogg", path: "/bgm-ogg/th07_01.ogg" }]
-  } }
-];
+  }
+};
 
-const preloadGames = Object.entries(PRODUCT_GAMES)
-  .filter(([, product]) => product.dataProvider === "emscripten-preload")
-  .map(([game]) => game)
-  .sort();
-assert.deepEqual(cases.map(test => test.game).sort(), preloadGames,
-  "preload shell execution cases must be updated when a formal emscripten-preload adapter is registered");
-
-for (const test of cases) {
+it.each(selectedDirectories("web-shell-protocol"))("$game shell protocol", async test => {
+  const shell = resolve(root, test.directory, cmakeShell(test.directory));
   const runtimeEpoch = 23;
-  const html = await readFile(test.shell, "utf8");
+  const html = await readFile(shell, "utf8");
   const source = html.match(/<script>\s*([\s\S]*?)<\/script>/)?.[1];
   if (!source) throw new Error(`${test.game}: inline shell script missing`);
   const listeners = new Map();
@@ -52,7 +46,7 @@ for (const test of cases) {
   let releaseBackground;
   const backgroundGate = new Promise(resolve => { releaseBackground = resolve; });
   const context = {
-    console, URL, URLSearchParams, Uint8Array, TextDecoder, Request, Response, AbortController, setTimeout, clearTimeout, performance, crypto: webcrypto,
+    console, Blob, Image: class { async decode() {} }, URL, URLSearchParams, Uint8Array, TextDecoder, Request, Response, AbortController, setTimeout, clearTimeout, performance, crypto: webcrypto,
     innerWidth: 640, innerHeight: 480,
     navigator: { userAgent: "Desktop Test Browser", maxTouchPoints: 0, userAgentData: { mobile: false } },
     location: { search: `?hosted=1&runtimeEpoch=${runtimeEpoch}&asset=${encodeURIComponent(localDataVersion)}&oggAsset=${encodeURIComponent(localOggVersion)}`, origin: "http://test.local",
@@ -75,6 +69,15 @@ for (const test of cases) {
         clientHeight: 852,
         style: { setProperty(name, value) { rootStyles.set(name, value); } }
       },
+      createElement() {
+        return {
+          getContext: () => ({
+            scale() {}, drawImage() {}, fillText() {},
+            getImageData: () => ({ data: Uint8Array.of(0) })
+          }),
+          toBlob: done => done(new Blob([Uint8Array.of(0)]))
+        };
+      },
       getElementById(id) { return id === "canvas" ? canvas : status; },
       addEventListener(type, listener) { documentListeners.set(type, listener); }
     },
@@ -93,7 +96,7 @@ for (const test of cases) {
     addEventListener(type, listener) { listeners.set(type, listener); }
   };
   context.window = context;
-  vm.runInNewContext(source, context, { filename: test.shell });
+  vm.runInNewContext(source, context, { filename: shell });
   {
     const before = nativeFetches.length;
     const localResponse = await context.fetch(`http://test.local/${test.game}.data?v=runtime-code-version`);
@@ -122,47 +125,9 @@ for (const test of cases) {
       rootStyles.get("--touhou-canvas-height") !== "450px") {
     throw new Error(`${test.game}: narrow/tall ordinary-window canvas did not contain to 600x450`);
   }
-  if (typeof context.EaglerTouhouGameExited !== "function") throw new Error(`${test.game}: exit bridge missing`);
-  await context.EaglerTouhouGameExited(1);
-  if (!replies.some(reply => reply.event === "exit" && reply.status === "success")) {
-    throw new Error(`${test.game}: successful game exit was not forwarded`);
-  }
-  context.__eaglerNetplayFailed = true;
-  context.__eaglerNetplayError = "spectator stream stopped; players continue";
-  await context.EaglerTouhouGameExited(1);
-  assert.equal(replies.at(-1).event, "exit");
-  assert.equal(replies.at(-1).status, "failure", "native failure overrides normal application return");
-  assert.equal(replies.at(-1).error, context.__eaglerNetplayError, "exit preserves the native failure reason");
-  context.__eaglerNetplayError = "";
-  await context.EaglerTouhouGameExited(1);
-  assert.equal(replies.at(-1).error, "Multiplayer connection failed");
-  context.__eaglerNetplayFailed = false;
-  if (typeof context.EaglerTouhouFirstFrame !== "function") throw new Error(`${test.game}: first-frame bridge missing`);
-  context.EaglerTouhouFirstFrame();
-  if (!replies.some(reply => reply.event === "first-frame")) {
-    throw new Error(`${test.game}: first rendered frame was not forwarded`);
-  }
-  if (!replies.some(reply => reply.event === "runtime-info" && typeof reply.renderer === "string")) {
-    throw new Error(`${test.game}: renderer diagnostics were not forwarded with the first frame`);
-  }
-  context.EaglerTouhouFrameHealth(119.4, 23.5);
-  if (!replies.some(reply => reply.event === "frame-health" && reply.fps === 119.4 && reply.maxGapMs === 23.5)) {
-    throw new Error(`${test.game}: presentation health was not forwarded`);
-  }
-  context.EaglerTouhouAudioHealth(57.0, 31.0, true);
-  if (!replies.some(reply => reply.event === "audio-health" && reply.queuedMs === 57.0 &&
-      reply.minQueuedMs === 31.0 && reply.robust === true && reply.backend === "script" && reply.underruns === 0)) {
-    throw new Error(`${test.game}: audio queue health was not forwarded`);
-  }
   const rawMessage = listeners.get("message");
   if (!rawMessage) throw new Error(`${test.game}: message listener missing`);
   const message = event => rawMessage({ ...event, data: { epoch: runtimeEpoch, ...event.data } });
-  const beforeStaleEpoch = replies.length;
-  await rawMessage({ origin: context.location.origin, source: parent, data: {
-    protocol: "eagler-touhou/1", game: test.game, epoch: runtimeEpoch - 1,
-    command: "keyboard-clear", request: "stale-epoch"
-  } });
-  assert.equal(replies.length, beforeStaleEpoch, `${test.game}: stale navigation epoch command must be ignored`);
   const auxDown = [];
   const auxMotion = [];
   const auxUp = [];
@@ -175,13 +140,18 @@ for (const test of cases) {
   context.Module._TouhouAuxTouchCancelAll = () => { auxCancelAll++; };
   context.Module._TouhouThpracMouseEvent = (type, x, y) => thpracMouse.push({ type, x, y });
   context.Module._TouhouWebSetAudioActive = active => audioActive.push(active);
+  let starts = 0;
+  context.Module.callMain = () => { starts++; };
+  context.Module.eaglerBuiltAt = "2026-12-01T00:00:00Z";
+  context.Module.onRuntimeInitialized();
+  assert.ok(replies.some(reply => reply.event === "ready" && reply.epoch === runtimeEpoch));
   const sharedResources = [
     { url: "http://test.local/msgothic.ttc", path: "/msgothic.ttc" },
     { url: "http://test.local/unifont.otf", path: "/unifont.otf" },
   ];
   const runtimeResources = [{ url: "http://test.local/translation.bin", path: `/thcrap/${test.game}/translation.bin`, size: 1 }];
   for (const mode of [...RUNTIME_CONFIGURE_LEGACY_MUSIC_MODES, "ogg"]) {
-    const resources = test.packs[mode];
+    const resources = music[test.game][mode];
     await message({ origin: context.location.origin, source: parent, data: {
       protocol: "eagler-touhou/1", game: test.game, command: "configure", request: mode, music: mode, resources, sharedResources, runtimeResources,
       options: { thpracEnabled: true, limitPresentationTo60: true, touchEnabled: true, touchMovementMode: "touch-unlimited", doubleTapBombEnabled: true, alwaysHitbox: true, multiplayerLocalPlayerVisibility: true, focusHitboxEnabled: true, oggDecodeMode: mode === "ogg" ? "full" : "stream" }
@@ -217,37 +187,58 @@ for (const test of cases) {
   if (context.Module.eaglerOptions.focusHitboxEnabled !== (test.game === "th06")) {
     throw new Error(`${test.game}: legacy TH06-named focus-hitbox alias escaped its compatibility boundary`);
   }
+  const mount = test.game === "th06" ? "/bgm" : "/bgm-ogg";
+  const suffix = test.game === "th06" ? "th06" : "th07";
+  const progressive = [1, 2, 3].map(index => ({
+    url: `http://test.local/${index === 3 ? "background" : `priority-${index}`}.ogg`,
+    path: `${mount}/${suffix}_0${index}.ogg`, size: 1
+  }));
+  delayBackground = true;
+  const configureProgressive = message({ origin: context.location.origin, source: parent, data: {
+    protocol: "eagler-touhou/1", game: test.game, command: "configure", request: "progressive",
+    music: "ogg", resources: progressive, sharedResources
+  } });
+  const completedBeforeBackground = await Promise.race([
+    configureProgressive.then(() => true), new Promise(resolve => setTimeout(() => resolve(false), 100))
+  ]);
+  if (!completedBeforeBackground || !files.has(progressive[0].path) || !files.has(progressive[1].path) ||
+      files.has(progressive[2].path)) {
+    throw new Error(`${test.game}: OGG launch did not wait for exactly the first two tracks`);
+  }
+  releaseBackground(); await configureProgressive; await new Promise(resolve => setTimeout(resolve, 0));
+  if (!files.has(progressive[2].path)) throw new Error(`${test.game}: background OGG did not finish`);
+  delayBackground = false;
+  await message({ origin: context.location.origin, source: parent, data: {
+    protocol: "eagler-touhou/1", game: test.game, command: "configure", request: "midi", music: "midi", resources: [], sharedResources
+  } });
+  assert.deepEqual([...files.keys()].sort(), ["/msgothic.ttc", "/unifont.otf"]);
+  assert.equal(context.Module.touhouMusicMode, "midi");
+  await message({ origin: context.location.origin, source: parent, data: {
+    protocol: "eagler-touhou/1", game: test.game, command: "configure", request: "none", music: "none", resources: [], sharedResources,
+    options: { oggDecodeMode: "stream" }
+  } });
+  if (context.Module.touhouMusicMode !== "none") throw new Error(`${test.game}: no-BGM mode was not installed`);
   {
-    const keyMessage = (request, down, code, key, keyCode) => message({
-      origin: context.location.origin, source: parent, data: {
-        protocol: "eagler-touhou/1", game: test.game, command: "keyboard", request,
-        down, code, key, keyCode, location: 0
-      }
-    });
-    await keyMessage("thprac-backspace-down", true, "Backspace", "Backspace", 8);
-    if (context.Module.eaglerControls.thpracKeyboardBits !== 1) throw new Error(`${test.game}: Backspace did not enter thprac browser bitset`);
-    await keyMessage("thprac-backspace-up", false, "Backspace", "Backspace", 8);
-    if (context.Module.eaglerControls.thpracKeyboardBits !== 0) throw new Error(`${test.game}: Backspace did not leave thprac browser bitset`);
-    await keyMessage("thprac-f7-down", true, "F7", "F7", 118);
-    if (context.Module.eaglerControls.thpracKeyboardBits !== (1 << 7)) throw new Error(`${test.game}: F7 did not enter thprac browser bitset`);
-    await keyMessage("thprac-f7-up", false, "F7", "F7", 118);
-    if (context.Module.eaglerControls.thpracKeyboardBits !== 0) throw new Error(`${test.game}: F7 did not leave thprac browser bitset`);
-    const beforeCancel = auxCancelAll;
+    const netplayLoadouts = test.game === "th06"
+      ? [{ character: 0, shot: 0 }, { character: 1, shot: 1 }, { character: 0, shot: 1 }]
+      : [{ character: 0, shot: 0 }, { character: 1, shot: 1 }, { character: 2, shot: 0 }];
     await message({ origin: context.location.origin, source: parent, data: {
-      protocol: "eagler-touhou/1", game: test.game, command: "touch-cancel", request: "touch-cancel"
+      protocol: "eagler-touhou/1", game: test.game, command: "configure", request: "lan-options",
+      music: "none", resources: [], sharedResources,
+      options: {
+        netplayMode: "lan", netplayUrl: "ws://127.0.0.1:18142/?room=contract&player=1",
+        netplayPlayer: 1, netplayPlayerCount: 3, netplaySeed: 19005,
+        netplayDifficulty: 4, netplayLoadouts, netplayPreferTurn: true,
+      },
     } });
-    if (auxCancelAll !== beforeCancel + 1 || !replies.some(reply => reply.request === "touch-cancel" && reply.ok)) {
-      throw new Error(`${test.game}: touch-cancel did not clear gameplay touch ownership`);
-    }
-    for (const [type, expected] of [["move", 0], ["down", 1], ["up", 2]]) {
-      await message({ origin: context.location.origin, source: parent, data: {
-        protocol: "eagler-touhou/1", game: test.game, command: "thprac-mouse",
-        type, x: 123.5, y: 234.5
-      } });
-      if (thpracMouse.at(-1)?.type !== expected || Math.abs(thpracMouse.at(-1)?.x - 37.6) > 1e-6 ||
-          Math.abs(thpracMouse.at(-1)?.y - 295.2) > 1e-6) {
-        throw new Error(`${test.game}: thprac mouse ${type} did not reach the native SDL/ImGui bridge in 640x480 game coordinates`);
-      }
+    if (context.Module.eaglerOptions.netplayMode !== "lan" ||
+        context.Module.eaglerOptions.netplayUrl !== "ws://127.0.0.1:18142/?room=contract&player=1" ||
+        context.Module.eaglerOptions.netplayPlayer !== 1 || context.Module.eaglerOptions.netplayPlayerCount !== 3 ||
+        context.Module.eaglerOptions.netplaySeed !== 19005 ||
+        context.Module.eaglerOptions.netplayDifficulty !== 4 ||
+        context.Module.eaglerOptions.netplayPreferTurn !== true ||
+        JSON.stringify(context.Module.eaglerOptions.netplayLoadouts) !== JSON.stringify(netplayLoadouts)) {
+      throw new Error(`${test.game}: production LAN options were not installed`);
     }
   }
   {
@@ -276,10 +267,75 @@ for (const test of cases) {
       runtimePack: { url: "http://test.local/lang_en.zip", language: "lang_en", runtimeVersion: "0123456789abcdef",
         bytes: 3, sha256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", manifest: packManifest,
         files: [{ path: `/thcrap/${test.game}/test.bin`, bytes: packBytes }] },
-      options: { thpracEnabled: false, touchEnabled: true, unlimitedTouch: true, touchBombZoneEnabled: true, alwaysHitbox: true, focusHitboxEnabled: test.game === "th06" }
+      options: { thpracEnabled: true, touchEnabled: true, unlimitedTouch: true, touchBombZoneEnabled: true, alwaysHitbox: true, focusHitboxEnabled: test.game === "th06" }
     } });
     if (!files.has(`/thcrap/${test.game}/test.bin`) || !replies.some(reply => reply.request === "static-pack-valid" && reply.ok)) {
       throw new Error(`${test.game}: valid static language pack was not installed`);
+    }
+  }
+  const launch = {
+    protocol: "eagler-touhou/1", game: test.game, command: "launch", request: "start", launchSerial: 17
+  };
+  await message({ origin: context.location.origin, source: parent, data: {...launch, epoch: runtimeEpoch - 1} });
+  assert.equal(starts, 0);
+  await message({ origin: context.location.origin, source: parent, data: launch });
+  assert.equal(starts, 1);
+  assert.ok(replies.some(reply => reply.request === launch.request && reply.ok));
+  if (typeof context.EaglerTouhouFirstFrame !== "function") throw new Error(`${test.game}: first-frame bridge missing`);
+  context.EaglerTouhouFirstFrame();
+  if (!replies.some(reply => reply.event === "first-frame" && reply.launchSerial === launch.launchSerial)) {
+    throw new Error(`${test.game}: first rendered frame was not forwarded`);
+  }
+  if (!replies.some(reply => reply.event === "runtime-info" && typeof reply.renderer === "string")) {
+    throw new Error(`${test.game}: renderer diagnostics were not forwarded with the first frame`);
+  }
+  context.EaglerTouhouFrameHealth(119.4, 23.5);
+  if (!replies.some(reply => reply.event === "frame-health" && reply.fps === 119.4 && reply.maxGapMs === 23.5)) {
+    throw new Error(`${test.game}: presentation health was not forwarded`);
+  }
+  context.EaglerTouhouAudioHealth(57.0, 31.0, true);
+  if (!replies.some(reply => reply.event === "audio-health" && reply.queuedMs === 57.0 &&
+      reply.minQueuedMs === 31.0 && reply.robust === true && reply.backend === "script" && reply.underruns === 0)) {
+    throw new Error(`${test.game}: audio queue health was not forwarded`);
+  }
+  {
+    const keyMessage = (request, down, code, key, keyCode) => message({
+      origin: context.location.origin, source: parent, data: {
+        protocol: "eagler-touhou/1", game: test.game, command: "keyboard", request,
+        down, code, key, keyCode, location: 0
+      }
+    });
+    await keyMessage("thprac-backspace-down", true, "Backspace", "Backspace", 8);
+    if (context.Module.eaglerControls.thpracKeyboardBits !== 1) throw new Error(`${test.game}: Backspace did not enter thprac browser bitset`);
+    const beforeStaleEpoch = replies.length;
+    await rawMessage({ origin: context.location.origin, source: parent, data: {
+      protocol: "eagler-touhou/1", game: test.game, epoch: runtimeEpoch - 1,
+      command: "keyboard-clear", request: "stale-epoch"
+    } });
+    assert.equal(replies.length, beforeStaleEpoch, `${test.game}: stale navigation epoch command must be ignored`);
+    assert.equal(context.Module.eaglerControls.thpracKeyboardBits, 1);
+    await keyMessage("thprac-backspace-up", false, "Backspace", "Backspace", 8);
+    if (context.Module.eaglerControls.thpracKeyboardBits !== 0) throw new Error(`${test.game}: Backspace did not leave thprac browser bitset`);
+    await keyMessage("thprac-f7-down", true, "F7", "F7", 118);
+    if (context.Module.eaglerControls.thpracKeyboardBits !== (1 << 7)) throw new Error(`${test.game}: F7 did not enter thprac browser bitset`);
+    await keyMessage("thprac-f7-up", false, "F7", "F7", 118);
+    if (context.Module.eaglerControls.thpracKeyboardBits !== 0) throw new Error(`${test.game}: F7 did not leave thprac browser bitset`);
+    const beforeCancel = auxCancelAll;
+    await message({ origin: context.location.origin, source: parent, data: {
+      protocol: "eagler-touhou/1", game: test.game, command: "touch-cancel", request: "touch-cancel"
+    } });
+    if (auxCancelAll !== beforeCancel + 1 || !replies.some(reply => reply.request === "touch-cancel" && reply.ok)) {
+      throw new Error(`${test.game}: touch-cancel did not clear gameplay touch ownership`);
+    }
+    for (const [type, expected] of [["move", 0], ["down", 1], ["up", 2]]) {
+      await message({ origin: context.location.origin, source: parent, data: {
+        protocol: "eagler-touhou/1", game: test.game, command: "thprac-mouse",
+        type, x: 123.5, y: 234.5
+      } });
+      if (thpracMouse.at(-1)?.type !== expected || Math.abs(thpracMouse.at(-1)?.x - 37.6) > 1e-6 ||
+          Math.abs(thpracMouse.at(-1)?.y - 295.2) > 1e-6) {
+        throw new Error(`${test.game}: thprac mouse ${type} did not reach the native SDL/ImGui bridge in 640x480 game coordinates`);
+      }
     }
   }
   await message({ origin: context.location.origin, source: parent, data: {
@@ -467,64 +523,20 @@ for (const test of cases) {
       bridgedUp?.id !== -1000001 || Math.abs(bridgedUp.x - 0.75) > 1e-6 || Math.abs(bridgedUp.y - (130 / 300)) > 1e-6) {
     throw new Error(`${test.game}: hosted direct-touch bridge did not map host viewport coordinates into Runtime canvas coordinates`);
   }
-  const mount = test.game === "th06" ? "/bgm" : "/bgm-ogg";
-  const suffix = test.game === "th06" ? "th06" : "th07";
-  const progressive = [1, 2, 3].map(index => ({
-    url: `http://test.local/${index === 3 ? "background" : `priority-${index}`}.ogg`,
-    path: `${mount}/${suffix}_0${index}.ogg`, size: 1
-  }));
-  delayBackground = true;
-  const configureProgressive = message({ origin: context.location.origin, source: parent, data: {
-    protocol: "eagler-touhou/1", game: test.game, command: "configure", request: "progressive",
-    music: "ogg", resources: progressive, sharedResources
-  } });
-  const completedBeforeBackground = await Promise.race([
-    configureProgressive.then(() => true), new Promise(resolve => setTimeout(() => resolve(false), 100))
-  ]);
-  if (!completedBeforeBackground || !files.has(progressive[0].path) || !files.has(progressive[1].path) ||
-      files.has(progressive[2].path)) {
-    throw new Error(`${test.game}: OGG launch did not wait for exactly the first two tracks`);
+  assert.deepEqual(replies.filter(reply => reply.request && !reply.ok).map(reply => reply.request), ["static-pack"]);
+  if (typeof context.EaglerTouhouGameExited !== "function") throw new Error(`${test.game}: exit bridge missing`);
+  await context.EaglerTouhouGameExited(1);
+  if (!replies.some(reply => reply.event === "exit" && reply.status === "success")) {
+    throw new Error(`${test.game}: successful game exit was not forwarded`);
   }
-  releaseBackground(); await configureProgressive; await new Promise(resolve => setTimeout(resolve, 0));
-  if (!files.has(progressive[2].path)) throw new Error(`${test.game}: background OGG did not finish`);
-  delayBackground = false;
-  await message({ origin: context.location.origin, source: parent, data: {
-    protocol: "eagler-touhou/1", game: test.game, command: "configure", request: "midi", music: "midi", resources: [], sharedResources
-  } });
-    if (context.Module.touhouMusicMode !== "midi" || files.size !== 2 ||
-        !files.has("/msgothic.ttc") || !files.has("/unifont.otf") ||
-      replies.filter(reply => reply.request && reply.request !== "static-pack").some(reply => !reply.ok)) {
-    throw new Error(`${test.game}: MIDI reconfiguration failed`);
-  }
-  await message({ origin: context.location.origin, source: parent, data: {
-    protocol: "eagler-touhou/1", game: test.game, command: "configure", request: "none", music: "none", resources: [], sharedResources,
-    options: { oggDecodeMode: "stream" }
-  } });
-  if (context.Module.touhouMusicMode !== "none") throw new Error(`${test.game}: no-BGM mode was not installed`);
-  {
-    const netplayLoadouts = test.game === "th06"
-      ? [{ character: 0, shot: 0 }, { character: 1, shot: 1 }, { character: 0, shot: 1 }]
-      : [{ character: 0, shot: 0 }, { character: 1, shot: 1 }, { character: 2, shot: 0 }];
-    await message({ origin: context.location.origin, source: parent, data: {
-      protocol: "eagler-touhou/1", game: test.game, command: "configure", request: "lan-options",
-      music: "none", resources: [], sharedResources,
-      options: {
-        netplayMode: "lan", netplayUrl: "ws://127.0.0.1:18142/?room=contract&player=1",
-        netplayPlayer: 1, netplayPlayerCount: 3, netplaySeed: 19005,
-        netplayDifficulty: 4, netplayLoadouts, netplayPreferTurn: true,
-      },
-    } });
-    if (context.Module.eaglerOptions.netplayMode !== "lan" ||
-        context.Module.eaglerOptions.netplayUrl !== "ws://127.0.0.1:18142/?room=contract&player=1" ||
-        context.Module.eaglerOptions.netplayPlayer !== 1 || context.Module.eaglerOptions.netplayPlayerCount !== 3 ||
-        context.Module.eaglerOptions.netplaySeed !== 19005 ||
-        context.Module.eaglerOptions.netplayDifficulty !== 4 ||
-        context.Module.eaglerOptions.netplayPreferTurn !== true ||
-        JSON.stringify(context.Module.eaglerOptions.netplayLoadouts) !== JSON.stringify(netplayLoadouts)) {
-      throw new Error(`${test.game}: production LAN options were not installed`);
-    }
-  }
-}
-
-console.log(JSON.stringify({ shells: cases.length, configure: ["midi", "ogg-stream", "ogg-full", "none"], legacyConfigureMusic: RUNTIME_CONFIGURE_LEGACY_MUSIC_MODES, letterbox: "full-touch", touchReleaseSafety: "canvas+lostcapture+visibility", protocol: "eagler-touhou/1" }));
+  context.__eaglerNetplayFailed = true;
+  context.__eaglerNetplayError = "spectator stream stopped; players continue";
+  await context.EaglerTouhouGameExited(1);
+  assert.equal(replies.at(-1).event, "exit");
+  assert.equal(replies.at(-1).status, "failure", "native failure overrides normal application return");
+  assert.equal(replies.at(-1).error, context.__eaglerNetplayError, "exit preserves the native failure reason");
+  context.__eaglerNetplayError = "";
+  await context.EaglerTouhouGameExited(1);
+  assert.equal(replies.at(-1).error, "Multiplayer connection failed");
+  context.__eaglerNetplayFailed = false;
 });

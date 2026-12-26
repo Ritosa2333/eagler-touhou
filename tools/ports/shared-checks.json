@@ -58,6 +58,16 @@
       "files": ["launcher/tests/test-presentation-contract-coverage.mjs"]
     },
     {
+      "id": "web-shell-protocol",
+      "scope": "directory",
+      "level": "module",
+      "runner": "vitest",
+      "project": "workspace",
+      "games": ["th06", "th07"],
+      "checks": [],
+      "files": ["launcher/tests/test-shell-protocol.mjs"]
+    },
+    {
       "id": "sdl-web-audio",
       "scope": "directory",
       "level": "module",
