@@ -63,6 +63,8 @@ F7 保存确认录像，F9 返回标题，F5 重新读取房间文件并加入�
 
 ## 源码与验证
 
+[普通版帧间位移巡检](../../../common/testkit/presentation-lab/README.md#th11-帧间位移巡检)只覆盖普通版。核对联机画面时，先确认运行的是多人构建，再检查缺输入、纠正和恢复后的画面。
+
 游戏逻辑与多人 ABI 位于 [`web/cpp/`](../web/cpp/)；跨平台多人模块位于 [`portable/multiplayer/`](../portable/multiplayer/)；浏览器入口和 C++ 测试位于 [`web/tests/`](../web/tests/)。原版路径见 [`target.json`](../web/target.json)。
 
 | 验证类别 | 先准备的输入 | 命令与产物 |

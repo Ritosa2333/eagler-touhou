@@ -63,6 +63,8 @@ cmake --install build/th11-switch --prefix PACKAGE --component NativeRuntime
 
 ## 源码与验证
 
+帧间位移见[普通版帧间位移巡检](../../../common/testkit/presentation-lab/README.md#th11-帧间位移巡检)。
+
 游戏和 SDL 宿主位于 [`web/cpp/`](../web/cpp/)；共享渲染、输入和多人代码位于 [`portable/`](../portable/)。原版路径见 [`target.json`](../web/target.json)。
 
 | 验证类别 | 先准备的输入 | 命令与产物 |
