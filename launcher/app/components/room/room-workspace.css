@@ -29,7 +29,7 @@
 #player.room-workspace #mpRoomView.room-workspace-view{display:contents!important}
 body:has(#player.room-workspace) .mp-settings-room-drawer{z-index:230}
 body:has(#player.room-workspace) .settings-room-backdrop{z-index:229}
-body:has(#player.room-workspace) :is(.ui-kit-select-content,.ui-menu)[data-ui-surface="room-settings"]{--ui-layer-popup:231}
+body:has(#player.room-workspace) .ui-positioner:has(> [data-ui-surface="room-settings"]){--ui-layer-popup:231}
 .mp-settings-room-header{display:contents}
 #player.room-workspace [hidden][hidden]{display:none!important}
 #player.room-workspace .player-stage{grid-column:1;grid-row:2/5;display:flex;flex-direction:column;min-width:0;min-height:0;gap:12px;padding:0;border:0;background:none}
@@ -310,11 +310,11 @@ body:has(#player.room-workspace) :is(.ui-kit-select-content,.ui-menu)[data-ui-su
 .room-chat-history-slider .ui-kit-slider-track{flex:none;width:4px;height:100%}
 .room-chat-history-slider .ui-kit-slider-range{width:100%;height:auto}
 .room-chat-history-slider .ui-kit-slider-thumb::before{inset:-8px -9px}
-.room-chat-desktop-history .room-chat-history-slider .ui-kit-slider-range {transition:top 220ms cubic-bezier(.22,.7,.2,1)}
-.room-chat-desktop-history .room-chat-history-slider>span:has(>.ui-kit-slider-thumb) {transition:bottom 220ms cubic-bezier(.22,.7,.2,1)}
-.room-chat-desktop-history .room-chat-history-slider[data-dragging] :is(.ui-kit-slider-range,span:has(>.ui-kit-slider-thumb)) {transition:none}
-@media(prefers-reduced-motion:reduce) {.room-chat-desktop-history .room-chat-history-slider :is(.ui-kit-slider-range,span:has(>.ui-kit-slider-thumb)) {transition:none}}
-.less-motion .room-chat-desktop-history .room-chat-history-slider :is(.ui-kit-slider-range,span:has(>.ui-kit-slider-thumb)) {transition:none}
+.room-chat-desktop-history .room-chat-history-slider .ui-kit-slider-range {transition:height 220ms cubic-bezier(.22,.7,.2,1)}
+.room-chat-desktop-history .room-chat-history-slider .ui-kit-slider-thumb {transition:bottom 220ms cubic-bezier(.22,.7,.2,1)}
+.room-chat-desktop-history .room-chat-history-slider[data-dragging] :is(.ui-kit-slider-range,.ui-kit-slider-thumb) {transition:none}
+@media(prefers-reduced-motion:reduce) {.room-chat-desktop-history .room-chat-history-slider :is(.ui-kit-slider-range,.ui-kit-slider-thumb) {transition:none}}
+.less-motion .room-chat-desktop-history .room-chat-history-slider :is(.ui-kit-slider-range,.ui-kit-slider-thumb) {transition:none}
 #mpRoomView .mp-panel-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 16px}
 #mpRoomView .mp-panel-head h3{margin:0;color:var(--kit-foreground);font:600 16px/1.4 var(--kit-font)}
 #mpRoomView .mp-name-editor{display:grid;gap:6px;margin:0 0 16px;font-size:12px;color:var(--kit-muted-foreground)}

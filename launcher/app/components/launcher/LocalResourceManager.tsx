@@ -31,7 +31,7 @@ export function LocalResourceManager({session,job,onClose}:{session:BrowserSessi
   useEffect(()=>{if(page==='files')void fileAction('list');},[page,fileAction]);
   if(page==='game')return <GameInstallDialog session={session} job={job} management onBack={()=>setPage('home')} onClose={onClose}/>;
   return <Dialog open onOpenChange={open=>{if(!open&&!busy)onClose();}}>
-    <DialogContent className="local-resource-manager" showClose={!busy} onCloseAutoFocus={event=>{event.preventDefault();document.getElementById('gamePackageImport')?.focus({preventScroll:true});}}>
+    <DialogContent className="local-resource-manager" showClose={!busy} finalFocus={() => document.getElementById('gamePackageImport')}>
       {page==='home'?<DialogTitle>{t('localResources.title')}</DialogTitle>:<DialogHeading disabled={busy} onBack={()=>setPage('home')} backLabel={t('localResources.title')}>{t('localResources.files')}</DialogHeading>}
       <DialogDescription className="sr-only">{t('localResources.title')}</DialogDescription>
       {page==='home'?<SettingsGroup>

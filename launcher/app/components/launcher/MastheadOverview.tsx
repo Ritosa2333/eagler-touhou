@@ -78,37 +78,45 @@ export function MastheadOverview({host, developerSettings, open, onOpenChange, t
     }
   }
   function overviewLinks(links: readonly MastheadSiteLink[]) {
-    return links.map(({href, icon, label, external, policy}) => <Button key={href} asChild variant="ghost" size="row" className="settings-navigation-row">
-      <a href={href} data-policy={policy} target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined}
-        onClick={follow}><SettingsRowContent icon={icon}>{label}</SettingsRowContent></a>
+    return links.map(({href, icon, label, external, policy}) => <Button key={href} variant="ghost" size="row" className="settings-navigation-row"
+      render={<a href={href} data-policy={policy} target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined}
+        onClick={follow}/>}>
+      <SettingsRowContent icon={icon}>{label}</SettingsRowContent>
     </Button>);
   }
-  return <Dialog open={open} onOpenChange={next => {
+  return <Dialog open={open} onOpenChange={(next, details) => {
+    if (details.reason === 'escape-key' && panel) {
+      details.cancel();
+      setPanel(null);
+      return;
+    }
+    const target = details.event.target;
+    if (details.reason === 'outside-press' && (!open || (target instanceof Element && target.closest('#mastheadMenuToggle')))) {
+      details.cancel();
+      return;
+    }
     if (next) {
       actionAfterClose.current = null;
       returnPanel.current = undefined;
       setPanel(null);
     }
     onOpenChange(next);
+  }} onOpenChangeComplete={visible => {
+    if (visible) return;
+    const action = actionAfterClose.current;
+    actionAfterClose.current = null;
+    // Closing the drawer pops its history entry. Resolve the action on the
+    // committed parent so a routed dialog cannot copy the retired drawer.
+    if (action) queueMicrotask(() => currentHost.current[action]?.());
   }}>
-    <MastheadTooltip label={t('nav.settings')}><DialogTrigger asChild>{trigger}</DialogTrigger></MastheadTooltip>
-    <DialogContent ref={content} id="mastheadMenuPanel" className="masthead-overview" overlayClassName="masthead-overview-overlay" aria-describedby={undefined} showClose={false}
-      onEscapeKeyDown={event => {if (panel) {event.preventDefault(); setPanel(null);}}}
-      onInteractOutside={event => {
-        if (!open || (event.target instanceof Element && event.target.closest('#mastheadMenuToggle'))) event.preventDefault();
-      }} onCloseAutoFocus={() => {
-      const action = actionAfterClose.current;
-      actionAfterClose.current = null;
-      // Closing the drawer pops its history entry. Resolve the action on the
-      // committed parent so a routed dialog cannot copy the retired drawer.
-      if (action) queueMicrotask(() => currentHost.current[action]?.());
-    }}>
+    <MastheadTooltip label={t('nav.settings')}><DialogTrigger render={trigger}/></MastheadTooltip>
+    <DialogContent ref={content} id="mastheadMenuPanel" className="masthead-overview" overlayClassName="masthead-overview-overlay" aria-describedby={undefined} showClose={false}>
       <header className="masthead-overview-heading">
         {panel ? <div className="masthead-overview-subheading">
           <Button ref={back} type="button" variant="ghost" size="icon" aria-label={t('action.back')} onClick={() => setPanel(null)}><ArrowLeft aria-hidden="true"/></Button>
           <DialogTitle>{title}</DialogTitle>
         </div> : <><DialogTitle className="sr-only">{title}</DialogTitle><LauncherWordmark/></>}
-        <DialogClose asChild><Button variant="ghost" size="icon" aria-label={t('action.close')}><X aria-hidden="true"/></Button></DialogClose>
+        <DialogClose render={<Button variant="ghost" size="icon" aria-label={t('action.close')}><X aria-hidden="true"/></Button>}/>
       </header>
       <div ref={panelMotion} className="masthead-overview-scroll" key={panel ?? 'main'}>
         {panel === 'language' ? <SettingsGroup>
@@ -121,10 +129,9 @@ export function MastheadOverview({host, developerSettings, open, onOpenChange, t
           {accountsEnabled && <LauncherAccountRow compact identity={identity} assetUrl={host.assetUrl}/>}
           {installsLink && <div className="masthead-overview-group">
             <SettingsGroup>
-              <Button asChild variant="ghost" size="row" className="settings-navigation-row">
-                <PageLink href={installsLink.href} {...(host.nativeLinks ? {onClick:follow} : {replace:true, rememberEntry:true})}>
-                  <SettingsRowContent icon={installsLink.icon}>{installsLink.label}</SettingsRowContent>
-                </PageLink>
+              <Button variant="ghost" size="row" className="settings-navigation-row"
+                render={<PageLink href={installsLink.href} {...(host.nativeLinks ? {onClick:follow} : {replace:true, rememberEntry:true})}/>}>
+                <SettingsRowContent icon={installsLink.icon}>{installsLink.label}</SettingsRowContent>
               </Button>
             </SettingsGroup>
           </div>}

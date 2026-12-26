@@ -44,9 +44,9 @@ try {
   }, screenshot);
   assert.deepEqual(sideColors, [[32,62,128,255],[32,62,128,255]], 'old transparent covers fill both sides of the profile banner');
   const actions = [
-    ['#mastheadHelpToggle','#mastheadHelpPanel[data-state="open"]'],
-    ['#mastheadMenuToggle','#mastheadMenuPanel[data-state="open"]'],
-    ['.book-theme-toggle','.custom-background-dialog[data-state="open"]'],
+    ['#mastheadHelpToggle','#mastheadHelpPanel[data-open]'],
+    ['#mastheadMenuToggle','#mastheadMenuPanel[data-open]'],
+    ['.book-theme-toggle','.custom-background-dialog[data-open]'],
     ['.book-top-donation','#donationDialog[open]'],
   ];
   for (const [trigger, panel] of actions) {

@@ -118,7 +118,7 @@ try {
   await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
   await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
   await page.goto(roomUrl);
-  const drawer = '#mastheadMenuPanel[data-state="open"]';
+  const drawer = '#mastheadMenuPanel[data-open]';
   const developerEntry = drawer + ' [data-overview-panel="developer"]';
   const mobileBeta = drawer + ' [role="switch"][aria-label="测试版功能"]';
   const diagnostics = drawer + ' [role="switch"][aria-label="显示调试信息"]';

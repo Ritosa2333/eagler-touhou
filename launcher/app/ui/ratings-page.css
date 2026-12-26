@@ -29,7 +29,7 @@
   font-size: 13px;
   font-weight: 400;
 }
-.rating-tools :is(.rating-filter-trigger, .mizuki-select-trigger):is(:hover, [data-state='open']) { background: var(--kit-accent); }
+.rating-tools :is(.rating-filter-trigger, .mizuki-select-trigger):is(:hover, [data-popup-open]) { background: var(--kit-accent); }
 .rating-tools .rating-search {
   flex: 0 1 11rem;
   padding-inline: 10px 2px;

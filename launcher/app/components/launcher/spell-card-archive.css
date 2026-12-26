@@ -6,7 +6,7 @@
 .spell-archive > header small {font-size:11px;font-weight:550;color:var(--kit-muted-foreground)}
 .spell-view-switch {display:inline-flex;gap:2px;margin-inline-start:auto;padding:2px;border:1px solid var(--kit-border);border-radius:7px;background:var(--kit-card)}
 .spell-view-switch [data-slot="choice-item"] {min-height:24px;padding:2px 7px;border-radius:4px;font-size:11px;font-weight:550}
-.spell-view-switch [data-state="on"] {background:color-mix(in srgb,var(--kit-brand) 16%,var(--kit-card));color:var(--kit-brand);font-weight:650}
+.spell-view-switch [data-pressed] {background:color-mix(in srgb,var(--kit-brand) 16%,var(--kit-card));color:var(--kit-brand);font-weight:650}
 .spell-map-scroll,.spell-list {border:1px solid var(--kit-border);border-radius:9px;overflow:auto;scrollbar-width:thin}
 .spell-map-scroll {container-type:inline-size}
 .spell-map {
@@ -64,15 +64,15 @@
   .spell-map .spell-tile > span {display:none}
 }
 .spell-number {font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:11px;font-weight:500;white-space:nowrap}
-.spell-tooltip[data-state] {
+.spell-tooltip[data-side] {
   z-index:var(--ui-layer-popup);display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;align-items:baseline;gap:10px;
-  width:max-content;min-width:0;max-width:min(calc(100vw - 24px),var(--radix-popover-content-available-width,var(--radix-tooltip-content-available-width,100vw)));
+  width:max-content;min-width:0;max-width:min(calc(100vw - 24px),var(--available-width,100vw));
   margin:0;padding:8px 11px;border:1px solid var(--kit-border);border-radius:7px;
   background:var(--kit-popover);color:var(--kit-popover-foreground);font:450 13px/1.44 var(--kit-font);
 }
 .spell-tooltip > [lang="ja"] {font-family:'Noto Sans JP Variable',var(--kit-font);overflow-wrap:anywhere}
 .spell-tooltip > strong {font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
-.spell-tooltip[data-state][data-capture="captured"] {color:color-mix(in srgb,var(--kit-brand) var(--capture-intensity),var(--kit-popover-foreground))}
+.spell-tooltip[data-side][data-capture="captured"] {color:color-mix(in srgb,var(--kit-brand) var(--capture-intensity),var(--kit-popover-foreground))}
 .spell-list li > span:nth-child(2) {min-inline-size:0}
 .spell-list {display:grid;gap:6px;border:0;border-radius:0}
 .spell-list-column-head {

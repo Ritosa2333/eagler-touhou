@@ -24,7 +24,12 @@ export const catalogColors = [
   ['muted', '弱背景'],
   ['muted-foreground', '次要文字'],
   ['border', '内容边界'],
-  ['brand', '品牌'],
+  ['brand', '樱色强调'],
+  ['gold', '金色装饰'],
+  ['ring', '键盘焦点'],
+  ['success', '成功'],
+  ['warning', '提醒'],
+  ['accent', '当前选择'],
   ['destructive', '危险操作'],
 ] as const;
 
@@ -41,12 +46,12 @@ export const catalogBoundaries = [
   },
   {
     name: '弹窗载体',
-    decision: '普通界面优先 Radix',
-    detail: '游戏全屏和保存退出仍涉及原生顶层窗口。迁移前验证焦点、菜单宿主、关闭和返回协议。',
+    decision: '普通弹窗使用 Base UI',
+    detail: '游戏全屏和保存退出通过原生顶层窗口管理焦点、菜单宿主和返回操作。',
   },
   {
     name: '滑块提交',
-    decision: '已选 Radix 滑块',
+    decision: 'Base UI 滑块',
     detail: '触控灵敏度拖动预览，松手保存。录像松手才跳转，取消手势撤销预览。',
   },
   {

@@ -36,7 +36,7 @@ function RoomFilterOptions({rooms, value, onChange}: RoomFilterProps) {
       const count = option === null ? counts[key].total : counts[key].options.get(option) ?? 0;
       return <ActionMenuCheckboxItem key={option ?? 'all'} checked={checked} showIndicator={false}
         className="book-room-filter-option" data-room-facet={key} data-room-value={option ?? 'all'}
-        onSelect={event => event.preventDefault()} onCheckedChange={() => onChange({...value, [key]: next})}>
+        onCheckedChange={() => onChange({...value, [key]: next})}>
         <span className="book-room-filter-box" aria-hidden="true">{checked && <Check />}</span>
         <span>{option === null ? allLabel : text(option)}</span>
         <span className="book-room-filter-count">{count}</span>

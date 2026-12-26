@@ -366,8 +366,8 @@ async function tick() {await React.act(async () => {await new Promise(resolve =>
 async function until(predicate, message, timeoutMs = 2500) {const deadline = Date.now() + timeoutMs; while (!predicate() && Date.now() < deadline) await tick(); assert.ok(predicate(), `${message}; evidence=${JSON.stringify({url: currentUrl(), playerOpen: playerOpen(), routerState: mounted.router.state.location.state, order: mounted.order, fetches: mounted.fetches.map(x => x.url), status: env.document.querySelector('#status')?.textContent, startup: api.getTestSession()?.startupError.getSnapshot(), runtime: api.getTestSession()?.getRuntime()?.getSnapshot(), roomPreparation: api.getTestSession()?.room.service.getSnapshot().preparation, body: env.document.body.textContent.slice(-1600)})}`);}
 async function click(selector) {await React.act(async () => {
   const element = node(selector);
-  if (element.getAttribute('role') === 'tab' || (element.getAttribute('aria-haspopup') === 'menu' && element.hasAttribute('data-state'))) {
-    element.dispatchEvent(new env.window.KeyboardEvent('keydown', {key: element.getAttribute('role') === 'tab' ? 'Enter' : 'ArrowDown', bubbles:true}));
+  if (element.getAttribute('aria-haspopup') === 'menu') {
+    element.dispatchEvent(new env.window.KeyboardEvent('keydown', {key: 'ArrowDown', bubbles:true}));
   } else element.click();
 }); await tick();}
 async function openGameSettingsGroup(id) {
@@ -924,14 +924,14 @@ for (const choice of ['ogg-full', 'none']) test(`TH128 startup consults installe
 });
 
 test('actual BrowserLauncher: in-game settings show volume and exit waits for a native save', async () => {
-  const f = await mountBrowser();
+  const f = await mountBrowser({seedPackages: ['th06']});
   await start();
   await until(() => api.getTestSession()?.getRuntime()?.getSnapshot().launched === true, 'game is running');
   f.syncMode = 'hold';
   const previous = currentUrl(), gameDocument = f.native.document;
   await click('.touch-utility-row .game-settings-toggle');
   await until(() => !!env.document.querySelector('.game-settings-popover'), 'in-game settings opened');
-  assert.equal(env.document.querySelectorAll('.game-settings-popover [role="slider"]').length, 2);
+  assert.equal(env.document.querySelectorAll('.game-settings-popover input[type="range"]').length, 2);
   await click('.game-settings-exit');
   await until(() => f.pendingSync.length === 1, 'the exit action starts the normal native save');
   assert.equal(playerOpen(), true);
@@ -2480,8 +2480,8 @@ test('actual BrowserLauncher: the game strip supports single and multiple filter
   await until(() => new URL(currentUrl(), env.window.location.href).searchParams.get('games') === 'th06mp', 'first checkbox creates an explicit filter');
   await click('[data-lobby-toggle="th07mp"]');
   await until(() => new URL(currentUrl(), env.window.location.href).searchParams.get('games') === 'th06mp,th07mp', 'second checkbox adds to the multi-filter');
-  assert.equal((node('[data-lobby-toggle="th06mp"]').getAttribute('data-state') === 'checked'), true);
-  assert.equal((node('[data-lobby-toggle="th07mp"]').getAttribute('data-state') === 'checked'), true);
+  assert.ok(node('[data-lobby-toggle="th06mp"]').hasAttribute('data-checked'));
+  assert.ok(node('[data-lobby-toggle="th07mp"]').hasAttribute('data-checked'));
   await click('[data-lobby-icon="th07mp"]');
   await until(() => new URL(currentUrl(), env.window.location.href).searchParams.get('games') === 'th07mp', 'main action selects only that work');
   assert.equal(node('[data-lobby-toggle="th06mp"]').getAttribute('aria-checked'), 'false');

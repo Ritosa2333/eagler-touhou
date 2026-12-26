@@ -51,9 +51,9 @@ export function GameInstallShortcut({downloads, assetUrl, onImport}: InstallProp
     {importJob && <p className="game-install-slow" role="status">{t('downloadTasks.slow')}{' '}
       <Button variant="link" className="inline h-auto p-0 align-baseline text-[13px] font-normal leading-[inherit] underline underline-offset-[3px]" onClick={() => onImport(importJob)}>{t('downloadTasks.importGame')}</Button>
     </p>}
-    <Button asChild className="game-install-shortcut h-auto rounded-full bg-transparent p-0 text-foreground hover:bg-transparent" variant="ghost" size="lg">
-    <AppLink href={launcherSectionHref(assetUrl(localeHome(locale)), 'installs')} rememberEntry
-      title={t('downloadTasks.title')} aria-label={`${PRODUCT_GAMES[job.game].title} | ${progress} | ${rate}`}>
+    <Button className="game-install-shortcut h-auto rounded-full bg-transparent p-0 text-foreground hover:bg-transparent" variant="ghost" size="lg"
+      render={<AppLink href={launcherSectionHref(assetUrl(localeHome(locale)), 'installs')} rememberEntry
+        title={t('downloadTasks.title')} aria-label={`${PRODUCT_GAMES[job.game].title} | ${progress} | ${rate}`}/>}>
       <span className="game-install-orb-stack" aria-hidden="true">
         {pending.map(({game}, index) => <img key={game} className="game-install-queued-orb"
           style={{'--queue-index': Math.min(index + 1, 2)} as CSSProperties} src={bookGameArtwork(game)} alt=""/>)}
@@ -66,8 +66,7 @@ export function GameInstallShortcut({downloads, assetUrl, onImport}: InstallProp
         </span>
         {pending.length > 0 && <span className="game-install-count">+{pending.length}</span>}
       </span>
-    </AppLink>
-  </Button>
+    </Button>
   </div>;
 }
 

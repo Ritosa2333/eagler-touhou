@@ -786,7 +786,8 @@
 .book-favorite.ui-kit-button[aria-pressed="true"] {
   color: var(--kit-warning);
 }
-.book-view-switch .ui-kit-choice[data-state="on"] {
+.book-compact-categories .book-category-choice[data-pressed],
+.book-view-switch .ui-kit-choice[data-pressed] {
   background: var(--kit-accent);
   box-shadow: none;
 }

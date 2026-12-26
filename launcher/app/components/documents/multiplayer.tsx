@@ -8,7 +8,7 @@ import { COOP_GUIDE_GAMES, VERSUS_GUIDE_GAMES, multiplayerGuidePath, multiplayer
 import { withUiLanguage } from '../../../src/launcher/i18n.mts';
 import { useLocale, type UiMessageKey } from '../../i18n';
 import { Button } from '../../ui/button';
-import { ActionMenu, ActionMenuGroup, ActionMenuItem, ActionMenuLabel } from '../../ui/action-menu';
+import { ActionMenu, ActionMenuGroup, ActionMenuLink, ActionMenuLabel } from '../../ui/action-menu';
 
 export type GuideTopic = NonNullable<ReturnType<typeof multiplayerGuideTopic>>;
 
@@ -43,11 +43,11 @@ export function multiplayerGuideTree(t: Translate): Folder {
 export function MultiplayerGuidePicker({topic}: {topic: GuideTopic}) {
   const {locale, t} = useLocale(), {start, groups} = guidePages(t);
   const current = multiplayerGuidePath(topic);
-  const link = (page: Item) => <ActionMenuItem key={page.url} asChild>
+  const link = (page: Item) => <ActionMenuLink key={page.url} render={
     <Link to={withUiLanguage(page.url, locale)} aria-current={current === page.url ? 'page' : undefined}>
       {page.name}{current === page.url && <Check className="ms-auto" aria-hidden="true"/>}
     </Link>
-  </ActionMenuItem>;
+  }/>;
   return <div className="documentation-guide-picker">
     <ActionMenu variant="selection" label={t('document.multiplayer.navigation')} trigger={<Button variant="outline" size="icon" aria-label={t('document.multiplayer.navigation')}>
       <ChevronDown aria-hidden="true"/>

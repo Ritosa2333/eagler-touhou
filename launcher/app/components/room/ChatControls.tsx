@@ -136,7 +136,7 @@ function RoomQuickPicker({model, enabled, openOnClick, compact, locale}: {
   return <ActionMenu label={t('room.quickChat')} openOnClick={openOnClick} open={open} onOpenChange={setOpen} side="top" align="start" minimumWidth={260}
     className="room-action-menu room-quick-chat-picker quick-picker-menu"
     trigger={<Button variant={compact ? 'outline' : 'secondary'} size={compact ? 'default' : 'lg'}
-      className={compact ? undefined : 'room-quick-chat-trigger h-12 w-full justify-between gap-3 data-[state=open]:bg-accent'}
+      className={compact ? undefined : 'room-quick-chat-trigger h-12 w-full justify-between gap-3 data-popup-open:bg-accent'}
       title={t('room.quickChat')} aria-label={t('room.quickChat')} aria-keyshortcuts="Alt" disabled={!enabled}>
       {compact ? <Zap aria-hidden="true"/> : <>{t('room.quickChat')}<ChevronUp className="room-quick-chat-chevron" aria-hidden="true"/></>}
     </Button>}>
@@ -152,9 +152,9 @@ function RoomQuickPicker({model, enabled, openOnClick, compact, locale}: {
       const phrase = quickChatPhrase(id);
       if (!phrase) return null;
       // biome-ignore lint/suspicious/noArrayIndexKey: favorites may repeat and slots have fixed positions.
-      return <ActionMenuItem key={`${id}-${index}`} data-phrase={id} onSelect={event => {
-        if (view === 'slots') {event.preventDefault(); setSlot(index); switchView('choose');}
-        else if (view === 'choose') {event.preventDefault(); model.setSlot(slot, id); switchView('slots');}
+      return <ActionMenuItem key={`${id}-${index}`} data-phrase={id} closeOnClick={view === 'favorites' || view === 'all'} onClick={() => {
+        if (view === 'slots') {setSlot(index); switchView('choose');}
+        else if (view === 'choose') {model.setSlot(slot, id); switchView('slots');}
       }} onAction={view === 'favorites' || view === 'all' ? () => {model.sendPhrase(id); switchView('favorites');} : undefined}>
         {(view === 'favorites' || view === 'slots') && <kbd>{index + 1}</kbd>}{text(phrase)}
       </ActionMenuItem>;
@@ -297,7 +297,6 @@ const ChatMuteMenu = memo(function ChatMuteMenu({ model, compact, openOnClick }:
           key={clientId}
           checked={state.muted.includes(clientId)}
           onCheckedChange={() => model.toggleMember(clientId)}
-          onSelect={(event) => event.preventDefault()}
         >
           {label}
         </ActionMenuCheckboxItem>

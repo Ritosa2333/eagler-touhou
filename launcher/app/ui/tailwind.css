@@ -21,7 +21,7 @@
   --color-accent:var(--kit-accent);--color-accent-foreground:var(--kit-foreground);
   --color-destructive:var(--kit-destructive);--color-destructive-foreground:var(--kit-destructive-foreground);--color-border:var(--kit-border);
   --color-input:var(--kit-input);--color-ring:var(--kit-ring);--font-sans:var(--kit-font);
-  --radius-sm:4px;--radius-md:6px;--radius-lg:8px;--radius-xl:12px;
+  --radius-sm:calc(var(--kit-radius) - 4px);--radius-md:calc(var(--kit-radius) - 2px);--radius-lg:var(--kit-radius);--radius-xl:calc(var(--kit-radius) + 4px);
 }
 .ui-kit-choice {transition:background-color var(--ui-micro-duration) var(--ui-micro-easing),color var(--ui-micro-duration) var(--ui-micro-easing),box-shadow var(--ui-micro-duration) var(--ui-micro-easing)}
 @media(prefers-reduced-motion:reduce) {.ui-kit-choice {transition:none}}
@@ -32,5 +32,5 @@
   .ui-kit-button,.ui-kit-choice,.ui-kit-select-trigger {cursor:pointer;line-height:1.4;touch-action:manipulation}
   .ui-kit-input-group:has(:disabled) {opacity:.5}
   .ui-kit-input-group .ui-kit-input:focus {border:0;outline:none;box-shadow:none}
-  .ui-kit-select-content {max-height:var(--radix-select-content-available-height)}
+  .ui-kit-select-content {max-height:var(--available-height)}
 }

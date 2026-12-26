@@ -8,7 +8,7 @@
   .profile-game-data-switch img {display:block;object-fit:cover;border-radius:4px}
   .profile-game-data-body > .profile-loading-panel {margin:0;background:transparent}
 }
-.profile-game-data-switch [data-state="on"] {
+.profile-game-data-switch [data-pressed] {
   background:color-mix(in srgb,var(--kit-brand) 16%,var(--kit-card));
   color:var(--kit-brand);
 }

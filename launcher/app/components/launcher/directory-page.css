@@ -11,7 +11,7 @@
   .book-directory .lobby-actions .lobby-button {min-width:0;min-height:44px;white-space:nowrap}
   .book-directory .lobby-actions .lobby-button:not(.lobby-primary) {background:var(--kit-card);border-color:var(--kit-border);color:var(--kit-foreground)}
   .book-directory .lobby-actions .lobby-button:not(.lobby-primary):not(:disabled):hover {background:var(--kit-accent)}
-  .book-room-filter-popup {width:min(540px,var(--radix-dropdown-menu-content-available-width));box-sizing:border-box}
+  .book-room-filter-popup {width:min(540px,var(--available-width));box-sizing:border-box}
   .book-room-filter-groups {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
   .book-room-filter-column {min-width:0;padding:3px 8px 6px}
   .book-room-filter-column + .book-room-filter-column {border-inline-start:1px solid var(--kit-border)}
@@ -20,7 +20,7 @@
   .book-room-filter-option.ui-list-popup-item {gap:6px;padding-inline:6px}
   .book-room-filter-box {display:grid;place-items:center;flex:none;width:14px;height:14px;border:1px solid var(--kit-control-border);border-radius:3px}
   .book-room-filter-box svg {width:12px;height:12px}
-  .book-room-filter-option[data-state='checked'] .book-room-filter-box {background:var(--kit-primary);border-color:var(--kit-primary);color:var(--kit-primary-foreground)}
+  .book-room-filter-option[data-checked] .book-room-filter-box {background:var(--kit-primary);border-color:var(--kit-primary);color:var(--kit-primary-foreground)}
   .book-room-filter-count {margin-inline-start:auto;color:var(--kit-muted-foreground);font-size:12px;font-variant-numeric:tabular-nums}
   .book-directory .lobby-list-surface {position:relative;display:flex;flex-direction:column;min-width:0;min-height:280px;border:1px solid var(--book-border);border-radius:8px;background:var(--book-panel-surface);overflow:hidden}
   .book-directory .lobby-refresh[data-loading='true'] svg {animation:lobby-refresh-loading 1.1s linear infinite}
@@ -57,11 +57,11 @@
   .book-lobby-check[data-checked='true'] svg {opacity:1;transform:scale(1);stroke-dashoffset:0}
   .book-lobby-favorite {display:flex;align-items:center;justify-content:center;min-height:44px;margin:0;padding:0;border:0;background:transparent;color:var(--kit-muted-foreground)}
   .book-lobby-favorite svg {width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linejoin:round}
-  .book-lobby-favorite:is([aria-pressed='true'],[data-state='checked']) {color:var(--kit-warning)}
-  .book-lobby-favorite:is([aria-pressed='true'],[data-state='checked']) svg {fill:currentColor}
+  .book-lobby-favorite:is([aria-pressed='true'],[data-checked]) {color:var(--kit-warning)}
+  .book-lobby-favorite:is([aria-pressed='true'],[data-checked]) svg {fill:currentColor}
   .book-lobby-picker {
     --ui-selection-max-height:560px;
-    width:min(400px,var(--radix-dropdown-menu-content-available-width,calc(100vw - 24px)));
+    width:min(400px,var(--available-width,calc(100vw - 24px)));
     overscroll-behavior:contain;
     scrollbar-gutter:stable;
   }
@@ -101,7 +101,7 @@
     .book-directory .lobby-actions .lobby-refresh {width:44px;flex:0 0 44px}
   }
   @media(max-width:540px) {
-    .book-room-filter-popup {width:min(354px,var(--radix-dropdown-menu-content-available-width))}
+    .book-room-filter-popup {width:min(354px,var(--available-width))}
     .book-room-filter-groups {grid-template-columns:repeat(2,minmax(0,1fr))}
     .book-room-filter-column {padding-inline:4px}
     .book-room-filter-status-mode {grid-column:1 / -1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-block-end:1px solid var(--kit-border)}

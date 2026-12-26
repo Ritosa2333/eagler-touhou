@@ -212,9 +212,22 @@ function fixture() {
     model,
   };
 }
+async function pressMenuButton(target) {
+  await React.act(async () => {
+    const options = {pointerType: 'mouse', button: 0, bubbles: true, cancelable: true};
+    target.dispatchEvent(new env.window.PointerEvent('pointerdown', options));
+    target.dispatchEvent(new env.window.MouseEvent('mousedown', options));
+    target.focus();
+    target.dispatchEvent(new env.window.PointerEvent('pointerup', options));
+    target.dispatchEvent(new env.window.MouseEvent('mouseup', options));
+    target.click();
+    await new Promise(resolve => env.window.requestAnimationFrame(resolve));
+  });
+}
+
 async function chooseRoomPhrase(calls) {
   await act(() => query('.room-quick-chat-picker [data-phrase="1"]').click());
-  // Radix restores focus in the next task before running a queued menu action.
+  // A queued menu action runs after focus returns to the trigger.
   await React.act(async () => {
     await vi.waitFor(() => assert.equal(calls.at(-1)?.[0], 'send'), {timeout: 1000, interval: 1});
   });
@@ -364,8 +377,7 @@ test('guest room UI keeps quick chat and shared history; registered chat can sen
   assert.equal(calls.filter(([kind])=>kind==='voice').length,0,'free chat never plays quick-chat voice');
 
   const muteTrigger=query('#mpRoomChat .room-chat-mute-trigger');
-  const mutePointer=new env.window.PointerEvent('pointerdown',{button:0,bubbles:true,cancelable:true});
-  await act(()=>muteTrigger.dispatchEvent(mutePointer));
+  await pressMenuButton(muteTrigger);
   await React.act(async()=>vi.waitFor(()=>assert.ok(env.document.querySelector('[role="menuitemcheckbox"]')),{timeout:1000,interval:1}));
   const memberOption=[...env.document.querySelectorAll('[role="menuitemcheckbox"]')].find(item=>item.textContent.includes('P2'));
   assert.ok(memberOption);
@@ -404,7 +416,7 @@ test('guest room UI keeps quick chat and shared history; registered chat can sen
   assert.ok(ownRow);assert.equal(ownRow.querySelector('button[aria-label="Message actions"]'),null,'own messages cannot be muted or reported');
   assert.equal(actions[0].getAttribute('data-variant'),'ghost');
   assert.ok(actions[0].classList.contains('text-inherit'));
-  await act(()=>actions[0].dispatchEvent(new env.window.PointerEvent('pointerdown',{button:0,bubbles:true,cancelable:true})));
+  await pressMenuButton(actions[0]);
   await React.act(async()=>vi.waitFor(()=>assert.ok(env.document.querySelector('[role="menuitem"]')),{timeout:1000,interval:1}));
   const reportMenu=query('[role="menu"]');
   assert.ok(reportMenu.classList.contains('room-chat-message-menu'));
@@ -451,7 +463,7 @@ test('guest gameplay chat opens numbered quick phrases and keeps the shared mute
   const sentBeforeMute=calls.filter(([kind])=>kind==='send');
   await act(()=>quickTrigger.click());
   const muteTrigger=query('.mp-quick-chat .room-chat-mute-trigger');
-  await act(()=>muteTrigger.dispatchEvent(new env.window.PointerEvent('pointerdown',{button:0,bubbles:true,cancelable:true})));
+  await pressMenuButton(muteTrigger);
   const mutedMember=query('[role="menuitemcheckbox"]');
   assert.match(mutedMember.textContent,/P2/);
   assert.equal(mutedMember.getAttribute('aria-checked'),'false');
@@ -982,7 +994,7 @@ test('actual RoomSession routes valid socket chat into React and UI sends throug
     await act(()=>socket.message({type:'chat-history',throughId:52,entries:[free(51,'account-2','remote123456',1,'B','duplicate'),free(52,'account-2','remote123456',1,'B','history')]}));
     assert.deepEqual(session.quickChat.getSnapshot().entries.filter(entry=>entry.messageId).map(entry=>entry.messageId),[51,52]);
     const reportButton=query('#mpRoomChat .room-chat-entry button[aria-label="Message actions"]');
-    await act(()=>reportButton.dispatchEvent(new env.window.PointerEvent('pointerdown',{button:0,bubbles:true,cancelable:true})));
+    await pressMenuButton(reportButton);
     await React.act(async()=>vi.waitFor(()=>assert.ok(env.document.querySelector('[role="menuitem"]')),{timeout:1000,interval:1}));
     const reportItem=[...env.document.querySelectorAll('[role="menuitem"]')].find(item=>item.textContent.includes('Report'));
     assert.ok(reportItem);

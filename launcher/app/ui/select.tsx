@@ -1,19 +1,5 @@
-import {
-  createContext,
-  forwardRef,
-  useCallback,
-  useContext,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ComponentPropsWithoutRef,
-  type ForwardedRef,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type MouseEvent as ReactMouseEvent,
-  type PointerEvent as ReactPointerEvent,
-  type RefObject,
-} from 'react';
-import { Select as Primitive } from 'radix-ui';
+import { createContext, forwardRef, useCallback, useContext, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { Select as Primitive } from '@base-ui/react/select';
 import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 import { uiPortalHost } from './portal';
 import { cn } from './utils';
@@ -24,8 +10,6 @@ type SelectContextValue = {
   trigger: RefObject<HTMLButtonElement | null>;
   host?: HTMLElement;
   surface?: string;
-  open: boolean;
-  setOpen(open: boolean): void;
 };
 
 const SelectContext = createContext<SelectContextValue | null>(null);
@@ -43,67 +27,27 @@ function useSelectContext() {
   return context;
 }
 
-function assignRef<T>(ref: ForwardedRef<T> | undefined, value: T | null) {
-  if (typeof ref === 'function') ref(value);
-  else if (ref) ref.current = value;
-}
+type SelectProps = Omit<Primitive.Root.Props<string>, 'onValueChange' | 'actionsRef'> & {
+  onValueChange?(value: string): void;
+};
 
-function mergeRefs<T>(...refs: Array<ForwardedRef<T> | undefined>) {
-  return (value: T | null) => {
-    for (const ref of refs) assignRef(ref, value);
-  };
-}
-
-function runAfterConsumer<E extends { defaultPrevented: boolean }>(
-  consumer: ((event: E) => void) | undefined,
-  behavior: (event: E) => void,
-) {
-  return (event: E) => {
-    consumer?.(event);
-    if (!event.defaultPrevented) behavior(event);
-  };
-}
-
-/** A single Radix select implementation shared by native form adapters and UI-kit fields. */
-export function Select({
-  open: openProp,
-  defaultOpen,
-  onOpenChange,
-  disabled,
-  children,
-  ...props
-}: ComponentPropsWithoutRef<typeof Primitive.Root>) {
+/** Native form adapters and UI-kit fields share the same Base UI select. */
+export function Select({ open: openProp, defaultOpen, onOpenChange, onValueChange, disabled, ...props }: SelectProps) {
   const trigger = useRef<HTMLButtonElement>(null);
+  const actions = useRef<Primitive.Root.Actions>(null);
   const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen ?? false);
+  const open = openProp ?? uncontrolledOpen;
   const [host, setHost] = useState<HTMLElement>();
   const [surface, setSurface] = useState<string>();
-  const controlled = openProp !== undefined;
-  const open = controlled ? openProp : uncontrolledOpen;
-  const openRef = useRef(open);
-  const controlledRef = useRef(controlled);
-  const onOpenChangeRef = useRef(onOpenChange);
-  const suppressRetargetedClick = useRef(false);
-  openRef.current = open;
-  controlledRef.current = controlled;
-  onOpenChangeRef.current = onOpenChange;
+  const close = useCallback(() => actions.current?.close(), []);
 
-  const setOpen = useCallback((next: boolean) => {
-    if (openRef.current === next) return;
-    if (next) {
-      closeSelectMenus(closeRef.current);
-      const anchor = trigger.current;
-      setHost(uiPortalHost(anchor));
-      setSurface(anchor?.closest('[data-ui-surface]')?.getAttribute('data-ui-surface') ?? undefined);
-    }
-    if (!controlledRef.current) {
-      setUncontrolledOpen(next);
-      openRef.current = next;
-    }
-    onOpenChangeRef.current?.(next);
-  }, []);
-  const close = useCallback(() => setOpen(false), [setOpen]);
-  const closeRef = useRef(close);
-  closeRef.current = close;
+  useLayoutEffect(() => {
+    if (!open) return;
+    closeSelectMenus(close);
+    const anchor = trigger.current;
+    setHost(uiPortalHost(anchor));
+    setSurface(anchor?.closest<HTMLElement>('[data-ui-surface]')?.dataset.uiSurface);
+  }, [open, close]);
 
   useLayoutEffect(() => {
     if (disabled) return;
@@ -119,143 +63,133 @@ export function Select({
 
   useLayoutEffect(() => {
     if (disabled) return;
+    // A tap can start on the backdrop and send compatibility mouse events
+    // to the newly exposed trigger. Base UI activates on mousedown.
+    let suppressRetargetedClick = false;
     const closeFromRetargetedTouch = (event: PointerEvent) => {
-      // A stale marker belongs to the previous pointer sequence. Clear it before
-      // deciding whether this new touch needs the compatibility-click guard.
-      suppressRetargetedClick.current = false;
-      if (!openRef.current || event.pointerType !== 'touch' || event.button !== 0 || event.ctrlKey) return;
-      const target = event.target;
-      if (target instanceof Node && trigger.current?.contains(target)) return;
-      const bounds = trigger.current?.getBoundingClientRect();
+      suppressRetargetedClick = false;
+      const anchor = trigger.current;
+      if (event.pointerType !== 'touch' || event.button !== 0 || event.ctrlKey || anchor?.getAttribute('aria-expanded') !== 'true') return;
+      if (event.target instanceof Node && anchor.contains(event.target)) return;
+      const bounds = anchor.getBoundingClientRect();
       if (
-        !bounds ||
         event.clientX < bounds.left ||
         event.clientX > bounds.right ||
         event.clientY < bounds.top ||
         event.clientY > bounds.bottom
       ) return;
-      suppressRetargetedClick.current = true;
+      suppressRetargetedClick = true;
       event.preventDefault();
       close();
     };
     const consumeRetargetedClick = (event: MouseEvent) => {
-      if (!suppressRetargetedClick.current || event.detail === 0) return;
-      suppressRetargetedClick.current = false;
-      const target = event.target;
-      if (!(target instanceof Node) || !trigger.current?.contains(target)) return;
+      if (!suppressRetargetedClick || event.detail === 0) return;
+      if (event.type === 'click') suppressRetargetedClick = false;
+      if (!(event.target instanceof Node) || !trigger.current?.contains(event.target)) return;
       event.preventDefault();
       event.stopPropagation();
-      close();
-      trigger.current?.focus();
+      trigger.current.focus();
     };
     document.addEventListener('pointerdown', closeFromRetargetedTouch, true);
+    document.addEventListener('mousedown', consumeRetargetedClick, true);
     document.addEventListener('click', consumeRetargetedClick, true);
     return () => {
       document.removeEventListener('pointerdown', closeFromRetargetedTouch, true);
+      document.removeEventListener('mousedown', consumeRetargetedClick, true);
       document.removeEventListener('click', consumeRetargetedClick, true);
     };
   }, [close, disabled]);
 
-  const context: SelectContextValue = { trigger, host, surface, open, setOpen };
   return (
-    <SelectContext.Provider value={context}>
-      <Primitive.Root {...props} disabled={disabled} open={open} onOpenChange={setOpen}>
-        {children}
-      </Primitive.Root>
+    <SelectContext.Provider value={{ trigger, host, surface }}>
+      <Primitive.Root<string>
+        {...props}
+        actionsRef={actions}
+        disabled={disabled}
+        open={open}
+        onOpenChange={(next, details) => {
+          onOpenChange?.(next, details);
+          if (openProp === undefined && !details.isCanceled) setUncontrolledOpen(next);
+        }}
+        onValueChange={value => {
+          if (value !== null) onValueChange?.(value);
+        }}
+      />
     </SelectContext.Provider>
   );
 }
 
 export const SelectValue = Primitive.Value;
 
-export const SelectTrigger = forwardRef<HTMLButtonElement, ComponentPropsWithoutRef<typeof Primitive.Trigger>>(
-  function SelectTrigger({ children, className, onPointerDown, onPointerCancel, onClick, onKeyDown, ...props }, forwardedRef) {
-    const { trigger, open, setOpen } = useSelectContext();
-    const triggerActivation = useRef({ pointerSequence: false, closeOnClick: false });
-    const handlePointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
-      triggerActivation.current = {
-        pointerSequence: true,
-        closeOnClick: open && event.button === 0 && !event.ctrlKey,
-      };
-      if (triggerActivation.current.closeOnClick) {
-        event.preventDefault();
-        setOpen(false);
-      }
-    };
-    const handlePointerCancel = () => {
-      triggerActivation.current = { pointerSequence: false, closeOnClick: false };
-    };
-    const handleClick = (event: ReactMouseEvent<HTMLButtonElement>) => {
-      const activation = triggerActivation.current;
-      if (activation.closeOnClick || (open && !activation.pointerSequence)) {
-        triggerActivation.current = { pointerSequence: false, closeOnClick: false };
-        event.preventDefault();
-        if (!activation.closeOnClick) setOpen(false);
-        trigger.current?.focus();
-      } else if (activation.pointerSequence) {
-        triggerActivation.current = { pointerSequence: false, closeOnClick: false };
-      }
-    };
-    const handleKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
-      triggerActivation.current = { pointerSequence: false, closeOnClick: false };
-      if (open && (event.key === 'Enter' || event.key === ' ')) {
-        event.preventDefault();
-        setOpen(false);
-        trigger.current?.focus();
-      }
-    };
+type WithClassName<Props> = Omit<Props, 'className'> & { className?: string };
+
+export const SelectTrigger = forwardRef<HTMLButtonElement, WithClassName<Primitive.Trigger.Props>>(
+  function SelectTrigger({ children, className, ...props }, forwardedRef) {
+    const { trigger } = useSelectContext();
+    const attach = useCallback((button: HTMLButtonElement | null) => {
+      trigger.current = button;
+      if (typeof forwardedRef === 'function') return forwardedRef(button);
+      if (forwardedRef) forwardedRef.current = button;
+    }, [forwardedRef, trigger]);
 
     return (
       <Primitive.Trigger
         {...props}
-        ref={mergeRefs(forwardedRef, trigger)}
+        ref={attach}
         data-slot="select-trigger"
         className={cn('ui-select-trigger ui-kit-select-trigger', className)}
-        onPointerDown={runAfterConsumer(onPointerDown, handlePointerDown)}
-        onPointerCancel={runAfterConsumer(onPointerCancel, handlePointerCancel)}
-        onClick={runAfterConsumer(onClick, handleClick)}
-        onKeyDown={runAfterConsumer(onKeyDown, handleKeyDown)}
       >
         {children}
-        <Primitive.Icon asChild>
-          <ChevronDown aria-hidden="true" />
-        </Primitive.Icon>
+        <ChevronDown aria-hidden="true" />
       </Primitive.Trigger>
     );
   },
 );
 
-type SelectContentProps = ComponentPropsWithoutRef<typeof Primitive.Content> & { 'data-ui-surface'?: string };
+type SelectContentProps = WithClassName<Primitive.Popup.Props>
+  & Pick<Primitive.Positioner.Props, 'side' | 'align' | 'sideOffset' | 'alignOffset' | 'collisionPadding'>
+  & { 'data-ui-surface'?: string };
 
 export const SelectContent = forwardRef<HTMLDivElement, SelectContentProps>(
-  function SelectContent({ children, className, 'data-ui-surface': dataUiSurface, ...props }, forwardedRef) {
+  function SelectContent({
+    children, className, side = 'bottom', align = 'start', sideOffset = 6, alignOffset, collisionPadding = 12,
+    'data-ui-surface': dataUiSurface, ...props
+  }, ref) {
     const { host, surface } = useSelectContext();
     return (
-      <Primitive.Portal container={host}>
-        <Primitive.Content
-          {...props}
-          ref={forwardedRef}
-          position="popper"
-          sideOffset={6}
-          collisionPadding={12}
-          data-slot="select-content"
-          data-ui-surface={dataUiSurface ?? surface}
-          className={cn('ui-select-content ui-kit-select-content ui-dropdown-motion', className)}
+      <Primitive.Portal container={host} data-slot="select-portal">
+        <Primitive.Positioner
+          data-slot="select-positioner"
+          className="ui-positioner"
+          alignItemWithTrigger={false}
+          side={side}
+          align={align}
+          sideOffset={sideOffset}
+          alignOffset={alignOffset}
+          collisionPadding={collisionPadding}
         >
-          <Primitive.ScrollUpButton className="ui-select-scroll">
-            <ChevronUp aria-hidden="true" />
-          </Primitive.ScrollUpButton>
-          <Primitive.Viewport className="ui-select-viewport">{children}</Primitive.Viewport>
-          <Primitive.ScrollDownButton className="ui-select-scroll">
-            <ChevronDown aria-hidden="true" />
-          </Primitive.ScrollDownButton>
-        </Primitive.Content>
+          <Primitive.Popup
+            {...props}
+            ref={ref}
+            data-slot="select-content"
+            data-ui-surface={dataUiSurface ?? surface}
+            className={cn('ui-select-content ui-kit-select-content ui-dropdown-motion', className)}
+          >
+            <Primitive.ScrollUpArrow className="ui-select-scroll inset-x-0 top-0 z-10 bg-popover">
+              <ChevronUp aria-hidden="true" />
+            </Primitive.ScrollUpArrow>
+            <Primitive.List className="ui-select-viewport" data-ui-surface={dataUiSurface ?? surface}>{children}</Primitive.List>
+            <Primitive.ScrollDownArrow className="ui-select-scroll inset-x-0 bottom-0 z-10 bg-popover">
+              <ChevronDown aria-hidden="true" />
+            </Primitive.ScrollDownArrow>
+          </Primitive.Popup>
+        </Primitive.Positioner>
       </Primitive.Portal>
     );
   },
 );
 
-export const SelectItem = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<typeof Primitive.Item>>(
+export const SelectItem = forwardRef<HTMLElement, WithClassName<Primitive.Item.Props>>(
   function SelectItem({ children, className, ...props }, ref) {
     return (
       <Primitive.Item

@@ -1,6 +1,6 @@
 import { Button as UiButton } from '../../ui/button';
 import { Keyboard, Gamepad2, ChevronRight, X } from 'lucide-react';
-import { Collapsible } from 'radix-ui';
+import { Collapsible } from '@base-ui/react/collapsible';
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '../../ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../ui/tabs';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
@@ -60,122 +60,109 @@ export function InputSettings({
   const label = (value: 'keyboard' | 'gamepad') =>
     value === 'keyboard' ? t('input.text.keyboard_51') : t('input.text.gamepad_52');
   return (
-    <Collapsible.Root open={open} onOpenChange={setOpen} asChild>
-      <section className="options-group input-settings" data-open={open}>
-        <Collapsible.Trigger asChild>
-          <OptionsGroupHeading icon={Keyboard} className="input-settings-heading" aria-controls={id}>
-            {title}
-          </OptionsGroupHeading>
-        </Collapsible.Trigger>
-        <Collapsible.Content forceMount asChild>
-          <div id={id} className="input-settings-collapse" inert={!open} aria-hidden={!open}>
-            <div className="input-settings-content">
-              <div className="input-settings-entries">
-                {choices.map((value) => (
+    <Collapsible.Root open={open} onOpenChange={setOpen} render={<section />} className="options-group input-settings" data-open={open || undefined}>
+      <Collapsible.Trigger render={<OptionsGroupHeading icon={Keyboard} className="input-settings-heading" />} aria-controls={id}>
+        {title}
+      </Collapsible.Trigger>
+      <Collapsible.Panel keepMounted id={id} className="input-settings-collapse" inert={!open} aria-hidden={!open}>
+        <div className="input-settings-content">
+          <div className="input-settings-entries">
+            {choices.map((value) => (
+              <UiButton
+                variant="ghost"
+                size="row"
+                className="input-settings-entry settings-entry"
+                type="button"
+                key={value}
+                onClick={(event) => edit(value, event.currentTarget)}
+                aria-haspopup="dialog"
+              >
+                {value === 'keyboard' ? <Keyboard aria-hidden="true" /> : <Gamepad2 aria-hidden="true" />}
+                <span>{label(value)}</span>
+                <ChevronRight aria-hidden="true" />
+              </UiButton>
+            ))}
+          </div>
+        </div>
+      </Collapsible.Panel>
+      <Dialog open={editing} onOpenChange={(open, details) => {
+        if (details.reason === 'escape-key' && capture.current) {
+          details.cancel();
+          capture.current();
+          return;
+        }
+        setEditing(open);
+      }}>
+        <DialogContent
+          className="input-settings-dialog settings-ui"
+          showClose={false}
+          portalAnchor={trigger.current}
+          aria-labelledby={id + '-title'}
+          aria-describedby={undefined}
+          finalFocus={trigger}
+        >
+          <InputCapture.Provider value={capture}>
+            <Tabs value={device} onValueChange={(value) => setDevice(value as 'keyboard' | 'gamepad')} className="input-settings-body">
+              <header>
+                <DialogTitle id={id + '-title'}>{title}</DialogTitle>
+                <DialogClose render={
                   <UiButton
                     variant="ghost"
-                    size="row"
-                    className="input-settings-entry settings-entry"
+                    size="icon"
                     type="button"
-                    key={value}
-                    onClick={(event) => edit(value, event.currentTarget)}
-                    aria-haspopup="dialog"
+                    className="input-dialog-close"
+                    aria-label={t('input.text.close_input_settings')}
                   >
-                    {value === 'keyboard' ? <Keyboard aria-hidden="true" /> : <Gamepad2 aria-hidden="true" />}
-                    <span>{label(value)}</span>
-                    <ChevronRight aria-hidden="true" />
+                    <X aria-hidden="true" />
                   </UiButton>
-                ))}
-              </div>
-            </div>
-          </div>
-        </Collapsible.Content>
-        <Dialog open={editing} onOpenChange={setEditing}>
-          <DialogContent
-            className="input-settings-dialog settings-ui"
-            showClose={false}
-            portalAnchor={trigger.current}
-            aria-labelledby={id + '-title'}
-            aria-describedby={undefined}
-            onEscapeKeyDown={(event) => {
-              if (capture.current) {
-                event.preventDefault();
-                capture.current();
-              }
-            }}
-            onCloseAutoFocus={(event) => {
-              event.preventDefault();
-              trigger.current?.focus({ preventScroll: true });
-            }}
-          >
-            <InputCapture.Provider value={capture}>
-              <Tabs value={device} onValueChange={(value) => setDevice(value as 'keyboard' | 'gamepad')} asChild>
-                <div className="input-settings-body">
-                  <header>
-                    <DialogTitle id={id + '-title'}>{title}</DialogTitle>
-                    <DialogClose asChild>
-                      <UiButton
-                        variant="ghost"
-                        size="icon"
-                        type="button"
-                        className="input-dialog-close"
-                        aria-label={t('input.text.close_input_settings')}
-                      >
-                        <X aria-hidden="true" />
-                      </UiButton>
-                    </DialogClose>
-                  </header>
-                  {th09Local && gamepad && (
-                    <div className="input-context-toolbar">
-                      <label htmlFor={id + '-scope'}>{t('input.text.control_context')}</label>
-                      <MainSelect
-                        id={id + '-scope'}
-                        aria-label={t('input.text.control_context')}
-                        className="option-select"
-                        value={scope}
-                        onChange={(e) => setScope(e.target.value === 'local' ? 'local' : 'general')}
-                      >
-                        <option value="general">{t('input.text.single_player_online')}</option>
-                        <option value="local">{t('input.text.local_two_player')}</option>
-                      </MainSelect>
-                    </div>
-                  )}
-                  {scope === 'general' && (
-                    <TabsList className="input-device-tabs" aria-label={t('input.text.input_device')}>
-                      {choices.map((value) => (
-                        <TabsTrigger id={id + '-' + value} value={value} key={value}>
-                          {label(value)}
-                        </TabsTrigger>
-                      ))}
-                    </TabsList>
-                  )}
-                  <div ref={scroll} className="input-dialog-scroll">
-                    <TabsContent
-                      value={device}
-                      id={id + '-panel'}
-                      aria-labelledby={scope === 'general' ? id + '-' + device : undefined}
-                      asChild
-                    >
-                      <div className="input-device-panel" key={scope + device}>
-                        {scope === 'local' && th09Local && gamepad ? (
-                          <Th09LocalInputSettings model={th09Local} gamepad={gamepad} active={editing} />
-                        ) : (
-                          <>
-                            {device === 'keyboard' && keyboard && (
-                              <KeyboardSettings model={keyboard} active={editing} th03={th03} th19={th19} th075={th075} />
-                            )}
-                            {device === 'gamepad' && gamepad && <GamepadSettings model={gamepad} active={editing} th03={th03} th19={th19} th075={th075} />}
-                          </>
-                        )}
-                      </div>
-                    </TabsContent>
-                  </div>
+                }/>
+              </header>
+              {th09Local && gamepad && (
+                <div className="input-context-toolbar">
+                  <label htmlFor={id + '-scope'}>{t('input.text.control_context')}</label>
+                  <MainSelect
+                    id={id + '-scope'}
+                    aria-label={t('input.text.control_context')}
+                    className="option-select"
+                    value={scope}
+                    onChange={(e) => setScope(e.target.value === 'local' ? 'local' : 'general')}
+                  >
+                    <option value="general">{t('input.text.single_player_online')}</option>
+                    <option value="local">{t('input.text.local_two_player')}</option>
+                  </MainSelect>
                 </div>
-              </Tabs>
-            </InputCapture.Provider>
-          </DialogContent>
-        </Dialog>
-      </section>
+              )}
+              {scope === 'general' && (
+                <TabsList className="input-device-tabs" aria-label={t('input.text.input_device')}>
+                  {choices.map((value) => (
+                    <TabsTrigger id={id + '-' + value} value={value} key={value}>
+                      {label(value)}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              )}
+              <div ref={scroll} className="input-dialog-scroll">
+                <TabsContent
+                  value={device}
+                  className="input-device-panel"
+                  key={scope + device}
+                >
+                  {scope === 'local' && th09Local && gamepad ? (
+                    <Th09LocalInputSettings model={th09Local} gamepad={gamepad} active={editing} />
+                  ) : (
+                    <>
+                      {device === 'keyboard' && keyboard && (
+                        <KeyboardSettings model={keyboard} active={editing} th03={th03} th19={th19} th075={th075} />
+                      )}
+                      {device === 'gamepad' && gamepad && <GamepadSettings model={gamepad} active={editing} th03={th03} th19={th19} th075={th075} />}
+                    </>
+                  )}
+                </TabsContent>
+              </div>
+            </Tabs>
+          </InputCapture.Provider>
+        </DialogContent>
+      </Dialog>
     </Collapsible.Root>
   );
 }

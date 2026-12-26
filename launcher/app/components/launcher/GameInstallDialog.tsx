@@ -161,7 +161,7 @@ export function GameInstallDialog({session,job,onClose,management=false,room=fal
   const importTotal = importProgress?.presentation?.total ?? importProgress?.total;
   return <Dialog open onOpenChange={open=>{if (!open && !busy) onClose();}}>
     <DialogContent className="game-install-dialog" showClose={!busy}
-      onCloseAutoFocus={event=>{event.preventDefault();document.getElementById(room?'mpLeaveRoom':'launch')?.focus({preventScroll:true});}}>
+      finalFocus={() => document.getElementById(room?'mpLeaveRoom':'launch')}>
       {onBack?<DialogHeading onBack={onBack} disabled={busy} backLabel={t('localResources.title')}>{t('localResources.game')}</DialogHeading>
         :<DialogTitle>{t(management?'localResources.game':'installResources.title')}</DialogTitle>}
       <ConfirmationDialog open={!!removeTarget} idPrefix="removeLocalResource" title={removeTarget?.title??''} message={t('localResources.removeConfirm')}
@@ -226,7 +226,7 @@ export function GameInstallDialog({session,job,onClose,management=false,room=fal
       <footer>
         <DialogDescription className="install-import-hint"><CircleAlert aria-hidden="true"/>{blocked ? t('installResources.missingRequired') : !plan?.dataReady && originalFiles.length ? originalFiles.join(' / ') : t('installResources.multiSelect')}</DialogDescription>
         <div className="install-resource-actions">
-        {acquisitionUrl ? <Button asChild variant="quiet"><a href={acquisitionUrl} target="_blank" rel="noopener noreferrer">{t('installResources.acquire')}</a></Button>
+        {acquisitionUrl ? <Button variant="quiet" render={<a href={acquisitionUrl} target="_blank" rel="noopener noreferrer"/>}>{t('installResources.acquire')}</Button>
           : <Button variant="quiet" disabled title={t('package.fallbackLinkUnavailable')}>{t('installResources.acquire')}</Button>}
         <Button data-install-action="import" variant={blocked?'primary':'action'} disabled={busy || !!lockedFiles && !password} onClick={()=>{if(lockedFiles)void importSelection(lockedFiles);else picker.current?.click();}}><Upload aria-hidden="true"/>{t('action.import')}</Button>
         {!blocked && <Button data-install-action="download" variant="primary" disabled={busy || !plan} onClick={()=>{

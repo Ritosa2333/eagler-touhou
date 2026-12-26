@@ -85,7 +85,7 @@ export function BookGameStatistics({game, view}: {game: GameId; view?: Statistic
     const login = new URL(withUiLanguage('/login.html', locale), 'https://launcher.invalid');
     login.searchParams.set('next', pathname + search + hash);
     status = <div className="book-game-stats-message">
-      <Button asChild variant="outline" size="sm"><AppLink href={login.pathname + login.search} rememberEntry>{t('account.login')}</AppLink></Button>
+      <Button variant="outline" size="sm" render={<AppLink href={login.pathname + login.search} rememberEntry/>}>{t('account.login')}</Button>
     </div>;
   }
   if (view?.status === 'error') status = <div className="book-game-stats-message">

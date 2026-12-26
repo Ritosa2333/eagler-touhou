@@ -15,7 +15,8 @@
 | `marked@18.0.12` | [marked.js.org](https://marked.js.org/) | MIT | 将 FAQ、首次使用说明和多人指南 Markdown 构建为静态 HTML；属于构建依赖，不在 Launcher 运行时加载。 |
 | `fs-native-extensions@1.5.3` | [holepunchto/fs-native-extensions](https://github.com/holepunchto/fs-native-extensions) | Apache-2.0 | 构建任务的操作系统文件锁，不在浏览器加载。 |
 | Tailwind CSS、CVA、clsx、tailwind-merge | [Tailwind](https://github.com/tailwindlabs/tailwindcss)、[CVA](https://github.com/joe-bell/cva)、[clsx](https://github.com/lukeed/clsx)、[tailwind-merge](https://github.com/dcastil/tailwind-merge) | MIT | 通用 UI 的样式生成、组件变体与类名组合，版本由锁文件固定。 |
-| shadcn/ui | [官方 Radix 源码](https://github.com/shadcn-ui/ui/tree/b8d7baa15b1dca5716f13153e63795fc3d741f6b/apps/v4/registry/bases/radix)、[Skeleton](https://github.com/shadcn-ui/ui/blob/main/apps/v4/registry/new-york-v4/ui/skeleton.tsx) | MIT | 本地 UI 组件的组合、变体与部件设计参考，以及图片加载的 Skeleton 占位。 |
+| shadcn/ui | [Base UI 组件](https://ui.shadcn.com/docs/components/base/button) | MIT | 本地 UI 组件的组合、变体、部件与加载占位。 |
+| Base UI | [React 组件](https://base-ui.com/react/overview/quick-start) | MIT | 菜单、弹窗、选择、焦点、键盘与表单交互。 |
 | Fumadocs Core / UI | [fuma-nama/fumadocs](https://github.com/fuma-nama/fumadocs) | MIT | 文档布局、目录与正文排版。文档和应用内说明共享阅读样式，版本由锁文件固定。 |
 
 重新生成随包 JavaScript：

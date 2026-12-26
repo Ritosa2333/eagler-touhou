@@ -60,5 +60,8 @@ html[data-book-theme='light'] {
   --ui-font:var(--kit-font);
   --ui-layer-touch-editor:40;--ui-layer-floating:40;--ui-layer-overlay:100;--ui-layer-dialog:101;--ui-layer-popup:110;--ui-layer-transient:300;
   --book-overlay:color-mix(in srgb,var(--kit-background) 94%,transparent);
-  --book-shadow:0 8px 28px #0002;
+  --kit-radius:8px;
+  --kit-popover-foreground:var(--kit-foreground);
+  --kit-shadow:0 8px 28px #0002;
+  --book-shadow:var(--kit-shadow);
 }

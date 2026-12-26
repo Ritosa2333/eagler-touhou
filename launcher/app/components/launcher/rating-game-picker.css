@@ -12,7 +12,7 @@
 
 .rating-game-menu {
   width: max-content;
-  max-width: var(--radix-dropdown-menu-content-available-width, calc(100vw - 24px));
+  max-width: var(--available-width, calc(100vw - 24px));
 }
 
 .rating-game-strip {
@@ -46,7 +46,7 @@
   border: 1px solid transparent;
 }
 
-.rating-game-tile[data-state='checked'] {
+.rating-game-tile[data-checked] {
   border-color: var(--book-border);
   background: var(--book-accent-soft);
 }

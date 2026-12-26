@@ -218,12 +218,11 @@ export function BookLibrary({ products, openedProduct, onSelect, onActivate, int
   return (
     <div className={`book-library book-view-${view}`} data-ui-kit="home">
       {!compact && <BookGameRail label={t('library.categories')} interactive={interactive}
-        footer={<Button asChild variant="ghost" size="row" className="book-sidebar-footer-link">
-          <AppLink href={launcherSectionHref(homeHref, 'installs')} rememberEntry>
-            <Download aria-hidden="true"/>
-            <span>{t('downloadTasks.pageTitle')}</span>
-            {installProgress}
-          </AppLink>
+        footer={<Button variant="ghost" size="row" className="book-sidebar-footer-link"
+          render={<AppLink href={launcherSectionHref(homeHref, 'installs')} rememberEntry/>}>
+          <Download aria-hidden="true"/>
+          <span>{t('downloadTasks.pageTitle')}</span>
+          {installProgress}
         </Button>}
         search={{query, inputRef:input, id:'librarySearch', controls:showDetail ? undefined : 'bookGameGrid',
           onChange:next => {
@@ -323,13 +322,14 @@ export function BookLibrary({ products, openedProduct, onSelect, onActivate, int
               </ChoiceGroup>
               <Select
                 value={sort}
+                items={sortOptions}
                 onValueChange={(value) => {
                   animateLibraryChange(() => setSort(value), {reorder: true});
                 }}
                 disabled={!interactive}
               >
                 <SelectTrigger className="book-sort" aria-label={t('library.sort')}>
-                  <SelectValue>{sortOptions.find((option) => option.value === sort)?.label}</SelectValue>
+                  <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   {sortOptions.map((option) => (

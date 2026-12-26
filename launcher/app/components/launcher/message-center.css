@@ -3,12 +3,12 @@
   .masthead-inbox-action > small {position:absolute;inset:4px 3px auto auto;color:var(--kit-brand);font-size:10px;line-height:1}
   .masthead-inbox-action > small {font-weight:700}
   .masthead-inbox-action[data-unread="true"]::after {content:"";position:absolute;inset:auto 10px 3px;height:2px;border-radius:2px;background:var(--kit-brand)}
-  .masthead-inbox-action[data-state="open"] {background:var(--kit-accent)}
+  .masthead-inbox-action[data-popup-open] {background:var(--kit-accent)}
   .masthead-inbox-panel {
-    z-index:var(--ui-layer-popup);width:min(392px,calc(100vw - 24px));max-height:var(--radix-popover-content-available-height);
+    z-index:var(--ui-layer-popup);width:min(392px,calc(100vw - 24px));max-height:var(--available-height);
     overflow:auto;overscroll-behavior:contain;padding:12px 16px 16px;border:1px solid var(--kit-border);
     border-radius:10px;background:var(--kit-popover);color:var(--kit-popover-foreground);box-shadow:var(--ui-window-shadow);
-    transform-origin:var(--radix-popover-content-transform-origin);
+    transform-origin:var(--transform-origin);
   }
   .masthead-inbox-panel > header {display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
   .masthead-inbox-panel > header > strong {font-size:16px;font-weight:700}

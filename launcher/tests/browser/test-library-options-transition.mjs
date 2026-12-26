@@ -63,7 +63,7 @@ try {
     async function openOverview() {
       await page.waitForFunction(() => getComputedStyle(document.body).pointerEvents !== 'none');
       await click('#mastheadMenuToggle');
-      await page.waitForSelector('#mastheadMenuPanel[data-state="open"]', {visible:true});
+      await page.waitForSelector('#mastheadMenuPanel[data-open]', {visible:true});
     }
     if (compact) {
       const url = page.url();

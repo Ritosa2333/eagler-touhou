@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
+import {authoredSourcesPlugin} from '../react-main/authored-sources.mjs';
 import puppeteer from 'puppeteer-core';
 import {findChromiumExecutable} from '../../lib/chromium-executable.mjs';
 
@@ -15,7 +16,7 @@ const model={getSnapshot:()=>state,subscribe:fn=>{listeners.add(fn);return()=>li
 window.addMessage=()=>{const id=state.entries.length;state={...state,entries:[...state.entries,{id,clientId:'other',name:'Player',phrase:{zh:'消息 '+id,en:'Message '+id}}]};listeners.forEach(fn=>fn());};
 createRoot(document.getElementById('root')).render(<LocaleProvider locale="zh-CN"><div id="mpRoomView" className="room-workspace-view"><div className="room-workspace-chat"><RoomQuickChat model={model} part="log" mobile={innerWidth<760}/></div></div></LocaleProvider>);
 `;
-const result=await build({stdin:{contents:entry,loader:'tsx',resolveDir:process.cwd()},bundle:true,format:'iife',jsx:'automatic',write:false,define:{'import.meta.env':'{}'},loader:{'.webp':'dataurl'},outdir:'.cache/room-chat-test'});
+const result=await build({stdin:{contents:entry,loader:'tsx',resolveDir:process.cwd()},bundle:true,format:'iife',jsx:'automatic',write:false,define:{'import.meta.env':'{}'},plugins:[authoredSourcesPlugin(process.cwd())],outdir:'.cache/room-chat-test'});
 const js=result.outputFiles.find(file=>file.path.endsWith('.js')).text;
 const css=result.outputFiles.find(file=>file.path.endsWith('.css')).text;
 const browser=await puppeteer.launch({headless:true,executablePath:await findChromiumExecutable()});
@@ -26,20 +27,20 @@ try {
  for(let i=0;i<30;i++){await page.evaluate(()=>window.addMessage()); await page.waitForFunction(count=>document.querySelector('.mp-room-chat-log').children.length===count,{},i+1);}
  await page.waitForFunction(()=>{const log=document.querySelector('.mp-room-chat-log');return log.scrollHeight>log.clientHeight && log.scrollHeight-log.clientHeight-log.scrollTop<2;});
  assert.equal(await page.$eval('.mp-room-chat-log',node=>getComputedStyle(node).scrollbarWidth),'none','native scrollbar is hidden beside the custom slider');
- assert.equal(await page.$eval('.room-chat-desktop-history [role=slider]', node=>node.getAttribute('aria-valuenow')),'0','slider starts at bottom on latest messages');
- assert.match(await page.$eval('.room-chat-desktop-history .ui-kit-slider-range', node=>getComputedStyle(node).transitionProperty),/top/,'range animates position changes');
- assert.match(await page.$eval('.room-chat-desktop-history [role=slider]', node=>getComputedStyle(node.parentElement).transitionProperty),/bottom/,'thumb follows the animated range');
+ assert.equal(await page.$eval('.room-chat-desktop-history input[type=range]', node=>node.value),'0','slider starts at bottom on latest messages');
+ assert.match(await page.$eval('.room-chat-desktop-history .ui-kit-slider-range', node=>getComputedStyle(node).transitionProperty),/height/,'range animates position changes');
+ assert.match(await page.$eval('.room-chat-desktop-history input[type=range]', node=>getComputedStyle(node.parentElement).transitionProperty),/bottom/,'thumb follows the animated range');
  const track=await page.$eval('.room-chat-desktop-history .ui-kit-slider-track', node=>node.getBoundingClientRect().toJSON());
  await page.mouse.move(track.x+track.width/2,track.y+30); await page.mouse.down();
- await page.waitForFunction(()=>document.querySelector('.room-chat-desktop-history .ui-kit-slider-range').getAnimations().some(animation=>animation.transitionProperty==='top'));
+ await page.waitForFunction(()=>document.querySelector('.room-chat-desktop-history .ui-kit-slider-range').getAnimations().some(animation=>animation.transitionProperty==='height'));
  await page.mouse.up();
- await page.focus('.room-chat-desktop-history [role=slider]'); await page.keyboard.press('Home');
+ await page.focus('.room-chat-desktop-history input[type=range]'); await page.keyboard.press('Home');
  await page.waitForFunction(()=>{const log=document.querySelector('.mp-room-chat-log');return log.scrollHeight-log.clientHeight-log.scrollTop<2;});
  await page.waitForFunction(()=>document.querySelector('.room-chat-desktop-history .ui-kit-slider-range').getAnimations().length===0);
- const thumb=await page.$eval('.room-chat-desktop-history [role=slider]', node=>node.getBoundingClientRect().toJSON());
+ const thumb=await page.$eval('.room-chat-desktop-history .ui-kit-slider-thumb', node=>node.getBoundingClientRect().toJSON());
  await page.mouse.move(thumb.x+thumb.width/2,thumb.y+thumb.height/2); await page.mouse.down(); await page.mouse.move(thumb.x+thumb.width/2,thumb.y-100,{steps:8}); await page.mouse.up();
  await page.waitForFunction(()=>{const log=document.querySelector('.mp-room-chat-log');return log.scrollTop<log.scrollHeight-log.clientHeight-10;});
- await page.focus('.room-chat-desktop-history [role=slider]'); await page.keyboard.press('Home');
+ await page.focus('.room-chat-desktop-history input[type=range]'); await page.keyboard.press('Home');
  await page.keyboard.press('End');
  await page.waitForFunction(()=>document.querySelector('.mp-room-chat-log').scrollTop===0);
  await page.waitForFunction(()=>document.querySelector('.room-chat-desktop-history .ui-kit-slider-range').getBoundingClientRect().height>20);
@@ -72,7 +73,7 @@ try {
  assert(beforeSwipe>0,'mobile starts at the latest message with older messages offscreen');
  await mobile.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
  assert.equal(await mobile.$eval('.room-chat-history-viewport',node=>node.scrollTop),beforeSwipe,'swiping the mobile chat viewport does not scroll it');
- await mobile.focus('.room-chat-history [role=slider]');
+ await mobile.focus('.room-chat-history input[type=range]');
  await mobile.keyboard.press('Home');
  await mobile.waitForFunction(()=>document.querySelector('.room-chat-history-viewport').scrollTop===0);
  assert.equal(await mobile.$eval('.room-chat-history-viewport',node=>getComputedStyle(node).scrollbarWidth),'none','mobile uses only its custom slider');

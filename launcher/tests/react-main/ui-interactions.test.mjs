@@ -1,4 +1,4 @@
-/** Mounted Radix behavior. Pixel layout and real device input are checked separately. */
+/** Mounted Base UI behavior. Pixel layout and real device input are checked separately. */
 import {test, beforeAll as before, afterAll as after, afterEach} from 'vitest';
 import assert from 'node:assert/strict';
 import {mkdtemp, readFile, rm} from 'node:fs/promises';
@@ -6,6 +6,7 @@ import {parse} from '@babel/parser';
 import {resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
+import {authoredSourcesPlugin} from './authored-sources.mjs';
 import {installMountedDom, uiContractAttributes} from './mounted-dom-environment.mjs';
 
 const project = fileURLToPath(new URL('../../', import.meta.url));
@@ -46,20 +47,20 @@ test('shared progress exposes labelled zero, fractional, completed and indetermi
   const progress=node('[role="progressbar"]');
   assert.equal(progress.getAttribute('aria-label'),'Resource download');
   assert.equal(progress.hasAttribute('aria-valuenow'),false);
-  assert.equal(progress.dataset.state,'indeterminate');
-  for(const [value,max,expected,state] of [[0,129,0,'loading'],[64.5,129,64.5,'loading'],[200,129,129,'complete']]) {
+  assert.ok(progress.hasAttribute('data-indeterminate'));
+  for(const [value,max,expected,state] of [[0,129,0,'progressing'],[64.5,129,64.5,'progressing'],[200,129,129,'complete']]) {
     await act(()=>root.render(React.createElement(api.Progress,{'aria-label':'Resource download',value,max})));
     assert.equal(node('[role="progressbar"]'),progress);
     assert.equal(progress.getAttribute('aria-valuemin'),'0');
     assert.equal(progress.getAttribute('aria-valuemax'),String(max));
     assert.equal(progress.getAttribute('aria-valuenow'),String(expected));
-    assert.equal(progress.dataset.state,state);
+    assert.ok(progress.hasAttribute('data-' + state));
     if(value===64.5) assert.equal(progress.getAttribute('aria-valuetext'),'50%');
   }
   await act(()=>root.render(React.createElement(api.Progress,{'aria-label':'Resource download',value:Infinity,max:0})));
   assert.equal(progress.getAttribute('aria-valuemax'),'100');
   assert.equal(progress.hasAttribute('aria-valuenow'),false);
-  assert.equal(progress.dataset.state,'indeterminate');
+  assert.ok(progress.hasAttribute('data-indeterminate'));
 });
 
 test('shared text controls preserve labels, refs, native form validation and submitted values', async () => {
@@ -120,18 +121,18 @@ before(async () => {
     export {createGamepadMappingModel} from './src/launcher/gamepad-mapping.mts';
     export function MenuFixture({select}) {
       return <div data-ui-surface="game"><ActionMenu label="File actions" trigger={<Button>Manage replay</Button>}>
-        <ActionMenuItem onSelect={()=>select('download')}>Download</ActionMenuItem>
-        <ActionMenuItem disabled onSelect={()=>select('blocked')}>Unavailable</ActionMenuItem>
-        <ActionMenuItem destructive onSelect={()=>select('delete')}>Delete</ActionMenuItem>
+        <ActionMenuItem onClick={()=>select('download')}>Download</ActionMenuItem>
+        <ActionMenuItem disabled onClick={()=>select('blocked')}>Unavailable</ActionMenuItem>
+        <ActionMenuItem destructive onClick={()=>select('delete')}>Delete</ActionMenuItem>
       </ActionMenu></div>;
     }
     export function InputFixture() {
       const [keyboard]=useState(()=>createKeyboardPreferences(null));
-      return <LocaleProvider locale="en"><InputSettings keyboard={keyboard}/></LocaleProvider>;
+      return <LocaleProvider locale="en"><InputSettings keyboard={keyboard} defaultOpen/></LocaleProvider>;
     }
     export function InputDevicesFixture(){
       const [models]=useState(()=>{const storage={getItem:()=>null,setItem(){}};return{keyboard:createKeyboardPreferences(storage),gamepad:gamepadModel({storage,getGamepads:()=>[]}),th09Local:createTh09LocalInput(storage)};});
-      return <LocaleProvider locale="en"><InputSettings {...models}/></LocaleProvider>;
+      return <LocaleProvider locale="en"><InputSettings {...models} defaultOpen/></LocaleProvider>;
     }
     export function DecisionFixture() {
       const [open,setOpen]=useState(false);
@@ -143,7 +144,7 @@ before(async () => {
       const selected=useStoreSelector(store,value=>({label:value[field]}),shallowEqual);
       onRender();return <output>{selected.label}</output>;
     }
-  `}, outfile, bundle:true, platform:'node', format:'esm', packages:'external', jsx:'automatic', loader:{'.css':'empty'}, logLevel:'silent'});
+  `}, outfile, bundle:true, platform:'node', format:'esm', packages:'external', jsx:'automatic', loader:{'.css':'empty'}, plugins:[authoredSourcesPlugin(project)], logLevel:'silent'});
   api = await import(pathToFileURL(outfile).href);
 });
 afterEach(async () => {
@@ -197,6 +198,11 @@ test('file menus share keyboard navigation, disabled gates, Escape and focus ret
   const trigger = node('button'); await act(() => trigger.focus()); await key(trigger, 'ArrowDown');
   const menu = node('[role="menu"]'); assert.equal(menu.dataset.uiSurface, 'game');
   assert.equal(env.document.activeElement.textContent, 'Download');
+  await key(env.document.activeElement, 'ArrowDown');
+  assert.equal(env.document.activeElement.textContent, 'Unavailable');
+  assert.equal(env.document.activeElement.getAttribute('aria-disabled'), 'true');
+  await key(env.document.activeElement, 'Enter');
+  assert.deepEqual(calls, []);
   await key(env.document.activeElement, 'ArrowDown'); assert.equal(env.document.activeElement.textContent, 'Delete');
   await key(env.document.activeElement, 'Enter'); assert.deepEqual(calls, ['delete']);
   assert.equal(env.document.querySelector('[role="menu"]'), null); assert.equal(env.document.activeElement, trigger);
@@ -269,7 +275,11 @@ test('switching device and local control context reveals the new panel from its 
   await mount(api.InputDevicesFixture);await act(()=>node('.input-settings-entry').click());
   const scroll=node('.input-dialog-scroll');scroll.scrollTop=240;
   const tab=[...env.document.querySelectorAll('.input-device-tabs [role=tab]')].find(e=>e.textContent==='Gamepad');
-  await key(tab,'Enter');assert.equal(tab.getAttribute('aria-selected'),'true');assert.equal(scroll.scrollTop,0);
+  const first=node('.input-device-tabs [aria-selected=true]');
+  await act(()=>first.focus());
+  await key(first,'ArrowRight');assert.equal(tab.getAttribute('aria-selected'),'true');assert.equal(scroll.scrollTop,0);
+  assert.equal(tab.getAttribute('aria-controls'),node('.input-device-panel').id);
+  assert.equal(node('.input-device-panel').getAttribute('aria-labelledby'),tab.id);
   scroll.scrollTop=180;await act(()=>node('.input-context-toolbar .ui-select-trigger').click());
   const local=[...env.document.querySelectorAll('[role=option]')].find(e=>e.textContent==='Local two-player');
   await act(()=>local.click());assert.equal(scroll.scrollTop,0);
@@ -282,9 +292,9 @@ test('gamepad threshold uses percent input and persists the device fraction with
   const model = api.createGamepadMappingModel({storage,getGamepads:()=>[pad]}); model.refresh();
   const device = model.getSnapshot().devices[0].key; model.select(0,device);
   await mount(api.GamepadFixture, {model});
-  await key(node('[role="slider"]'), 'End'); assert.equal(model.getSnapshot().profiles[device].threshold,.9);
-  await key(node('[role="slider"]'), 'Home'); assert.equal(model.getSnapshot().profiles[device].threshold,.1);
-  await key(node('[role="slider"]'), 'ArrowRight'); assert.equal(model.getSnapshot().profiles[device].threshold,.11);
+  await key(node('input[type="range"]'), 'End'); assert.equal(model.getSnapshot().profiles[device].threshold,.9);
+  await key(node('input[type="range"]'), 'Home'); assert.equal(model.getSnapshot().profiles[device].threshold,.1);
+  await key(node('input[type="range"]'), 'ArrowRight'); assert.equal(model.getSnapshot().profiles[device].threshold,.11);
   const restored = api.createGamepadMappingModel({storage,getGamepads:()=>[pad]}); restored.refresh();
   assert.equal(restored.getSnapshot().profiles[device].threshold,.11);
 });

@@ -9,6 +9,7 @@ import {loadingSceneOptions, type LoadingSceneId} from './loading-scene';
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from './select';
 
 const choices = [...loadingSceneOptions, {id:'random', label:'随机'}] as const;
+const sceneItems = choices.map(({id, label}) => ({value: id, label}));
 
 export default function LoadingActivityPreview() {
   const [attempt, setAttempt] = useState(0);
@@ -26,7 +27,7 @@ export default function LoadingActivityPreview() {
         <Button variant="outline" size="icon" aria-label="上一个场景" data-preview-step="previous" onClick={() => step(-1)}>
           <ChevronLeft aria-hidden="true"/>
         </Button>
-        <Select value={scene} onValueChange={value => {
+        <Select items={sceneItems} value={scene} onValueChange={value => {
           const selected = choices.find(option => option.id === value);
           if (selected) setScene(selected.id);
         }}>

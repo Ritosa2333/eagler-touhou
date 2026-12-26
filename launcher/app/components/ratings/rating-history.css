@@ -50,7 +50,7 @@
 .rating-history-current span {line-height:1.25}
 .rating-history-series {display:flex;gap:3px;padding:3px;border-radius:7px;background:var(--kit-card)}
 .rating-history-series > button {padding:4px 8px;font-size:12px;font-weight:500;white-space:nowrap}
-.rating-history-series > button[data-state='on'] {color:var(--kit-brand);background:var(--rating-history-selection)}
+.rating-history-series > button[data-pressed] {color:var(--kit-brand);background:var(--rating-history-selection)}
 .rating-history-current strong,.rating-history-comparison-character strong {font-size:var(--rating-history-stat-size);line-height:1.05;font-weight:400}
 @container (max-width:380px) {
   .rating-history .rating-history-series > button {padding-inline:6px;font-size:12px}

@@ -1,18 +1,18 @@
 @keyframes ui-dropdown-open {from {opacity:0;transform:translateY(calc(-1 * var(--ui-micro-offset)))} to {opacity:1;transform:translateY(0)}}
 @keyframes ui-dropdown-close {from {opacity:1;transform:translateY(0)} to {opacity:0;transform:translateY(calc(-1 * var(--ui-micro-nudge)))}}
-.ui-dropdown-motion {transform-origin:var(--radix-dropdown-menu-content-transform-origin,var(--radix-select-content-transform-origin,top right))}
-.ui-dropdown-motion[data-state='open'] {animation:ui-dropdown-open var(--ui-surface-duration) var(--ui-micro-easing) both}
-.ui-dropdown-motion[data-state='closed'] {animation:ui-dropdown-close var(--ui-feedback-duration) ease-in both;pointer-events:none}
-@media(prefers-reduced-motion:reduce) {.ui-dropdown-motion[data-state] {animation:none}}
-.less-motion .ui-dropdown-motion[data-state],.less-motion .ui-select-exit-motion[data-state='closed'] {animation:none}
+.ui-dropdown-motion {transform-origin:var(--transform-origin,top right)}
+.ui-dropdown-motion[data-open] {animation:ui-dropdown-open var(--ui-surface-duration) var(--ui-micro-easing) both}
+.ui-dropdown-motion[data-closed] {animation:ui-dropdown-close var(--ui-feedback-duration) ease-in both;pointer-events:none}
+@media(prefers-reduced-motion:reduce) {.ui-dropdown-motion:is([data-open],[data-closed]) {animation:none}}
+.less-motion .ui-dropdown-motion:is([data-open],[data-closed]) {animation:none}
 
-.ui-hint-motion[data-state="open"],.ui-hint-motion[data-state$="-open"] {
+.ui-hint-motion[data-open] {
   animation:ui-enter var(--ui-surface-duration) var(--ui-surface-easing) both;
 }
-.ui-hint-motion[data-state="closed"] {animation:ui-hint-leave var(--ui-window-exit-duration) ease-in both;pointer-events:none}
+.ui-hint-motion[data-closed] {animation:ui-hint-leave var(--ui-window-exit-duration) ease-in both;pointer-events:none}
 @keyframes ui-hint-leave {from {opacity:1} to {opacity:0}}
-.less-motion .ui-hint-motion[data-state] {animation:none}
-@media(prefers-reduced-motion:reduce) {.ui-hint-motion[data-state] {animation:none}}
+.less-motion .ui-hint-motion:is([data-open],[data-closed]) {animation:none}
+@media(prefers-reduced-motion:reduce) {.ui-hint-motion:is([data-open],[data-closed]) {animation:none}}
 
 .ui-list-popup-item:any-link {color:inherit;text-decoration:none}
 .ui-menu-item,.ui-select-item,.ui-list-popup-item {transition:background-color var(--ui-feedback-duration) var(--ui-feedback-easing),color var(--ui-feedback-duration) var(--ui-feedback-easing),translate var(--ui-micro-duration) var(--ui-micro-easing)}

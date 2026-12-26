@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { DropdownMenu, Tooltip } from 'radix-ui';
-import { GitHubLogoIcon } from '@radix-ui/react-icons';
+import { Menu as DropdownMenu } from '@base-ui/react/menu';
+import { Tooltip } from '@base-ui/react/tooltip';
+import { siGithub } from 'simple-icons';
 import {
   Languages,
   ChevronLeft,
@@ -21,7 +22,7 @@ import {
   UsersRound,
 } from 'lucide-react';
 import { Button } from '../../ui/button';
-import { ActionMenu, ActionMenuItem } from '../../ui/action-menu';
+import { ActionMenu, ActionMenuItem, ActionMenuLink } from '../../ui/action-menu';
 import { useLocale } from '../../i18n';
 import { useCompactNavigation } from '../../navigation/navigation-motion';
 import { useSurfaceLayerState } from '../../navigation/surface-layer';
@@ -134,7 +135,7 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
     if(developerOpen)
       content.current?.querySelector<HTMLElement>('#runtimeDiagnosticsToggle')?.focus();
     else if (languagesOpen)
-      content.current?.querySelector<HTMLElement>('[role="menuitemradio"][data-state="checked"]')?.focus();
+      content.current?.querySelector<HTMLElement>('[role="menuitemradio"][data-checked]')?.focus();
     else if(returnToDeveloper.current){
       returnToDeveloper.current=false;
       content.current?.querySelector<HTMLElement>('.masthead-developer-trigger')?.focus();
@@ -158,16 +159,14 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
   const statusLink: MastheadSiteLink = {href: withUiLanguage(SERVICE_STATUS_URL, locale), external: true, icon: <ActivityLogIcon aria-hidden="true"/>, label: t('nav.serviceStatus')};
   const aboutLinks: MastheadSiteLink[] = [
     {href: props.aboutHref, icon: <InfoCircledIcon/>, label: t('nav.siteInfo')},
-    {href: 'https://github.com/YomotsuHisami/eagler-touhou', icon: <GitHubLogoIcon/>, label: 'GitHub', external: true},
+    {href: 'https://github.com/YomotsuHisami/eagler-touhou', icon: <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" stroke="none" d={siGithub.path}/></svg>, label: 'GitHub', external: true},
     ...(props.migrationHref ? [{href: props.migrationHref, icon: <ReaderIcon/>, label: t('nav.oldSiteMigration'), policy: props.migrationPolicyKnown ? 'host-manifest-origin-migration-policy/1' : undefined}] : []),
     {href: withUiLanguage(props.assetUrl('terms.html'), locale), icon: <FileText aria-hidden="true"/>, label: t('document.terms')},
     {href: withUiLanguage(props.assetUrl('privacy.html'), locale), icon: <ShieldCheck aria-hidden="true"/>, label: t('nav.privacyPolicy')},
   ];
-  const menuLinks = (links: readonly MastheadSiteLink[]) => links.map(({href, icon, label, external, policy}) => <ActionMenuItem key={href} asChild>
-    <a href={href} data-policy={policy} target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined}>
-      {icon}{label}
-    </a>
-  </ActionMenuItem>);
+  const menuLinks = (links: readonly MastheadSiteLink[]) => links.map(({href, icon, label, external, policy}) => <ActionMenuLink key={href} href={href} data-policy={policy} target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined}>
+    {icon}{label}
+  </ActionMenuLink>);
   const menuTrigger = <Button variant="ghost" size="icon" className="masthead-action masthead-text-action masthead-menu-toggle"
     id="mastheadMenuToggle" aria-label={t(compact ? 'nav.settings' : 'nav.more')} disabled={!interactive}>
     <NavigationIcon name="menu"/><span className="masthead-action-label">{t('nav.more')}</span>
@@ -208,7 +207,7 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
           <span>{t('nav.lobby')}</span>
         </Link>
       </nav>
-      <Tooltip.Provider delayDuration={0} disableHoverableContent>
+      <Tooltip.Provider delay={0}>
       <nav className="masthead-links" aria-label={t('nav.siteInfo')}>
         <a
           className="masthead-link"
@@ -247,19 +246,18 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
         }} open={interactive && overviewOpen} onOpenChange={setOverviewOpen} trigger={menuTrigger} installsLink={installsLink} statusLink={statusLink} aboutLinks={aboutLinks} themeSurfaces={themeSurfaces}/> : <ActionMenu
           trigger={menuTrigger} label={t('nav.more')} open={interactive && menuOpen}
           align="start" sideOffset={8} minimumWidth={220} className="masthead-menu-panel"
-          onOpenChange={(open) => {
+          onOpenChange={(open, details) => {
+            if (details?.reason === 'escape-key' && (languagesOpen || developerOpen)) {
+              details.cancel();
+              backToMenu();
+              return;
+            }
             if (open) {
               setLanguagesOpen(false);
               setDeveloperOpen(false);
             }
             onMenuOpenChange(open);
           }} content={{ref:content, id:'mastheadMenuPanel','aria-labelledby':'mastheadMenuToggle',
-              onEscapeKeyDown: event => {
-                if (languagesOpen||developerOpen) {
-                  event.preventDefault();
-                  backToMenu();
-                }
-              },
               onKeyDown: event => {
                 if ((languagesOpen||developerOpen) && event.key === 'ArrowLeft') {
                   event.preventDefault();
@@ -268,27 +266,24 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
               },
             }}>
               {developerOpen ? <>
-                <DropdownMenu.Item className="ui-menu-item" onSelect={event=>{event.preventDefault();backToMenu();}}>
+                <DropdownMenu.Item className="ui-menu-item" closeOnClick={false} onClick={backToMenu}>
                   <ChevronLeft aria-hidden="true"/>{t('developer.options')}
                 </DropdownMenu.Item>
                 <DropdownMenu.Separator className="ui-menu-separator"/>
-                <DropdownMenu.CheckboxItem className="ui-menu-item" id="runtimeDiagnosticsToggle"
+                <DropdownMenu.CheckboxItem closeOnClick className="ui-menu-item" id="runtimeDiagnosticsToggle"
                   checked={props.diagnosticsEnabled} onCheckedChange={props.onToggleDiagnostics}>
-                  <ActivityLogIcon/>{t('diagnostics.toggle')}<DropdownMenu.ItemIndicator><CheckIcon/></DropdownMenu.ItemIndicator>
+                  <ActivityLogIcon/>{t('diagnostics.toggle')}<DropdownMenu.CheckboxItemIndicator><CheckIcon/></DropdownMenu.CheckboxItemIndicator>
                 </DropdownMenu.CheckboxItem>
-                <DropdownMenu.CheckboxItem className="ui-menu-item" id="betaFeaturesToggle" checked={testFeatures}
+                <DropdownMenu.CheckboxItem closeOnClick className="ui-menu-item" id="betaFeaturesToggle" checked={testFeatures}
                   onCheckedChange={toggleTestFeatures}>
-                  <FlaskConical/>{t('developer.betaFeatures')}<DropdownMenu.ItemIndicator><CheckIcon/></DropdownMenu.ItemIndicator>
+                  <FlaskConical/>{t('developer.betaFeatures')}<DropdownMenu.CheckboxItemIndicator><CheckIcon/></DropdownMenu.CheckboxItemIndicator>
                 </DropdownMenu.CheckboxItem>
               </> : languagesOpen ? (
                 <>
                   <DropdownMenu.Item
                     className="ui-menu-item"
                     aria-label={`${t('action.back')} | ${t('ui.language')}`}
-                    onSelect={(event) => {
-                      event.preventDefault();
-                      backToMenu();
-                    }}
+                    closeOnClick={false} onClick={backToMenu}
                   >
                     <ChevronLeft aria-hidden="true" />
                     {t('ui.language')}
@@ -307,33 +302,33 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
                     }}
                   >
                     {UI_LOCALES.map((value) => (
-                      <DropdownMenu.RadioItem key={value} className="ui-menu-item" value={value}>
+                      <DropdownMenu.RadioItem closeOnClick key={value} className="ui-menu-item" value={value}>
                         {t(UI_LOCALE_LABELS[value])}
-                        <DropdownMenu.ItemIndicator>
+                        <DropdownMenu.RadioItemIndicator>
                           <CheckIcon />
-                        </DropdownMenu.ItemIndicator>
+                        </DropdownMenu.RadioItemIndicator>
                       </DropdownMenu.RadioItem>
                     ))}
                   </DropdownMenu.RadioGroup>
                 </>
               ) : (
                 <>
-                  {desktopInstallsLink && <DropdownMenu.Item asChild>
-                    <Link className="ui-menu-item" href={desktopInstallsLink.href} {...(props.nativeLinks ? {} : {rememberEntry:true})}>
+                  {desktopInstallsLink && <ActionMenuLink render={
+                    <Link href={desktopInstallsLink.href} {...(props.nativeLinks ? {} : {rememberEntry:true})}>
                       {desktopInstallsLink.icon}{desktopInstallsLink.label}
                     </Link>
-                  </DropdownMenu.Item>}
+                  }/>}
                   {variant === 'lobby' && props.onReplay && <>
                     <ActionMenuItem id="watchReplayButton" onAction={props.onReplay}><PlaySquare aria-hidden="true"/>{t('lobby.watchReplay')}</ActionMenuItem>
                     <DropdownMenu.Separator className="ui-menu-separator" />
                   </>}
                   <DropdownMenu.Group aria-label={t('nav.site')}>
-                    <DropdownMenu.Label className="masthead-menu-heading">{t('nav.site')}</DropdownMenu.Label>
+                    <DropdownMenu.GroupLabel className="masthead-menu-heading">{t('nav.site')}</DropdownMenu.GroupLabel>
                     {props.onCommunity && <ActionMenuItem id="communityOpen" onAction={props.onCommunity}>
                       <UsersRound aria-hidden="true"/>{t('nav.community')}
                     </ActionMenuItem>}
                     {props.donationAvailable !== false && (
-                      <DropdownMenu.Item className="ui-menu-item book-menu-donation" onSelect={props.onDonation}>
+                      <DropdownMenu.Item className="ui-menu-item book-menu-donation" onClick={props.onDonation}>
                         <HeartIcon aria-hidden="true" />
                         {t('nav.donate')}
                       </DropdownMenu.Item>
@@ -342,8 +337,8 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
                   </DropdownMenu.Group>
                   <DropdownMenu.Separator className="ui-menu-separator" />
                   <DropdownMenu.Group aria-label={t('nav.settings')}>
-                    <DropdownMenu.Label className="masthead-menu-heading">{t('nav.settings')}</DropdownMenu.Label>
-                    <DropdownMenu.CheckboxItem
+                    <DropdownMenu.GroupLabel className="masthead-menu-heading">{t('nav.settings')}</DropdownMenu.GroupLabel>
+                    <DropdownMenu.CheckboxItem closeOnClick
                       className="ui-menu-item"
                       id={variant === 'lobby' ? 'lobbyLessMotion' : 'lessMotionToggle'}
                       checked={props.lessMotion}
@@ -351,16 +346,13 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
                     >
                       <ActivityLogIcon />
                       {t('nav.lessMotion')}
-                      <DropdownMenu.ItemIndicator>
+                      <DropdownMenu.CheckboxItemIndicator>
                         <CheckIcon />
-                      </DropdownMenu.ItemIndicator>
+                      </DropdownMenu.CheckboxItemIndicator>
                     </DropdownMenu.CheckboxItem>
                     <DropdownMenu.Item
                       className="ui-menu-item masthead-language-trigger"
-                      onSelect={(event) => {
-                        event.preventDefault();
-                        setLanguagesOpen(true);
-                      }}
+                      closeOnClick={false} onClick={() => setLanguagesOpen(true)}
                       onKeyDown={(event) => {
                         if (event.key === 'ArrowRight') {
                           event.preventDefault();
@@ -374,14 +366,14 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
                       <ChevronRight aria-hidden="true" />
                     </DropdownMenu.Item>
                     <DropdownMenu.Item className="ui-menu-item masthead-developer-trigger"
-                      onSelect={event=>{event.preventDefault();setDeveloperOpen(true);}}
+                      closeOnClick={false} onClick={()=>setDeveloperOpen(true)}
                       onKeyDown={event=>{if(event.key==='ArrowRight'){event.preventDefault();setDeveloperOpen(true);}}}>
                       <Code aria-hidden="true"/>{t('developer.options')}<ChevronRight aria-hidden="true"/>
                     </DropdownMenu.Item>
                   </DropdownMenu.Group>
                   <DropdownMenu.Separator className="ui-menu-separator" />
                   <DropdownMenu.Group aria-label={t('nav.aboutSite')}>
-                    <DropdownMenu.Label className="masthead-menu-heading">{t('nav.aboutSite')}</DropdownMenu.Label>
+                    <DropdownMenu.GroupLabel className="masthead-menu-heading">{t('nav.aboutSite')}</DropdownMenu.GroupLabel>
                     {menuLinks(aboutLinks)}
                   </DropdownMenu.Group>
                 </>

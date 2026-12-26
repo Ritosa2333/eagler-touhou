@@ -135,8 +135,8 @@ async function mountRoom(f, extra = {}, options = {}) {
 }
 const click = (selector, scope) => act(() => {
   const node = n(selector, scope);
-  if (node.getAttribute('role') === 'tab' || node.getAttribute('aria-haspopup') === 'menu') {
-    node.dispatchEvent(new env.window.KeyboardEvent('keydown', {key: node.getAttribute('role') === 'tab' ? 'Enter' : 'ArrowDown', bubbles:true}));
+  if (node.getAttribute('aria-haspopup') === 'menu') {
+    node.dispatchEvent(new env.window.KeyboardEvent('keydown', {key: 'ArrowDown', bubbles:true}));
   } else node.click();
 });
 test('TH09 new rooms use original charging, let the host enable local priority, and lock it during play', async () => {
@@ -1166,7 +1166,7 @@ test('Music seek stays at the released target through old ticks, then follows th
   const model={getSnapshot:()=>state,subscribe:fn=>{listeners.add(fn);return()=>listeners.delete(fn);},seek:seconds=>{seeks.push(seconds);if(accepted){state={...state,seekTarget:seconds};for(const listener of listeners)listener();}return accepted;}};
   const publish=patch=>act(()=>{state={...state,...patch};for(const listener of listeners)listener();});
   await mount(owners.RoomMusicStrip,{model,open:false,onOpen() {}});
-  const thumb=()=>n('.room-music-progress [role="slider"]');
+  const thumb=()=>n('.room-music-progress input[type="range"]');
   const key=value=>act(()=>thumb().dispatchEvent(new env.window.KeyboardEvent('keydown',{key:value,bubbles:true,cancelable:true})));
   await key('Home');
   assert.deepEqual(seeks,[0]);assert.equal(thumb().getAttribute('aria-valuenow'),'0');
