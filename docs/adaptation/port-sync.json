@@ -666,6 +666,32 @@
               "note": "两侧改为共享字体的 Unicode 按需渲染，普通版和房间预览的中英文菜单、剧情已验证"
             }
           ]
+        },
+        "battle-input": {
+          "paths": [
+            "web/cpp/game/RoundRules.cpp",
+            "web/reference/release-acceptance.json",
+            "tests/eagler/animation-presentation.cpp",
+            "web/cpp/sdl/BrowserRuntime.cpp",
+            "web/sdl-runtime/shell.mjs"
+          ],
+          "base": "968aa10c3804445d55d2a1f8827bf234c62302df",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "31ccf487d58d6eff035b4197e15e83cfef596bd0",
+              "source": "968aa10c3804445d55d2a1f8827bf234c62302df",
+              "targetHead": "968aa10c3804445d55d2a1f8827bf234c62302df",
+              "paths": [
+                "ports/th075-mp/tests/eagler/animation-presentation.cpp",
+                "ports/th075-mp/web/cpp/game/RoundRules.cpp",
+                "ports/th075-mp/web/cpp/sdl/BrowserRuntime.cpp",
+                "ports/th075-mp/web/reference/release-acceptance.json",
+                "ports/th075-mp/web/sdl-runtime/shell.mjs"
+              ],
+              "note": "故事模式同时倒地修复已同步并分别验证。本机双人改键和故事测试归普通版，受身条使用多人版的本地显示设置。"
+            }
+          ]
         }
       }
     },
