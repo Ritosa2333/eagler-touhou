@@ -1264,6 +1264,28 @@
               "note": "多人版同步高清数字图集与小号数字坐标，沿用联机帧保护。"
             }
           ]
+        },
+        "practice-result": {
+          "paths": [
+            "portable/generate-thprac.mjs",
+            "web/cpp/sdl/PracticeAbResult.inc",
+            "portable/check-th15-thprac-browser.mjs"
+          ],
+          "base": "f8e9737b7de22dbc3d6832c03c96ef9d63184ed0",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "d1c1f1f8230da307a9f060af9c505388d1af02a1",
+              "source": "f8e9737b7de22dbc3d6832c03c96ef9d63184ed0",
+              "targetHead": "7b073463e5d740368f8f7654e328991bf93d7177",
+              "paths": [
+                "ports/th15-mp/portable/check-th15-thprac-browser.mjs",
+                "ports/th15-mp/portable/generate-thprac.mjs",
+                "ports/th15-mp/web/cpp/sdl/PracticeAbResult.inc"
+              ],
+              "note": "底力测试结算独立于练习工具面板显示。普通版与多人版同步生成器、结果绘制和浏览器回归。"
+            }
+          ]
         }
       }
     },
