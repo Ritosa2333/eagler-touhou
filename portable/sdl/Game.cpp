@@ -12,6 +12,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <utility>
 #ifdef TH12_MULTIPLAYER
 #include "multiplayer/Session.hpp"
 #ifdef __EMSCRIPTEN__
@@ -102,6 +103,7 @@ bool Game::boot(){
 }
 // Upstream clearKeys: no input carries over a scene change as a new press.
 void Game::clear_keys(){
+    pending_bomb=0;
     if(menus)menus->clear_keys(previous_ui);if(session)session->previous=previous_ui&0x2ff;
 }
 void Game::save_profile(){
@@ -568,6 +570,7 @@ bool Game::frame(const PadSample& pad,u32 ticks,double now,float alpha,bool draw
         }
     }
     const u32 ui=capturing?0:(map_buttons(pad)|pad.keyboard);
+    const u32 bomb=ticks?std::exchange(pending_bomb,0u):0;
     if(!pending_replay.empty()&&menus&&phase==Phase::Menu){
         auto file=std::move(pending_replay);pending_replay.clear();menus->enter(MenuScene::Playing);play_replay(file,pending_replay_stage,false);
     }
@@ -629,7 +632,8 @@ bool Game::frame(const PadSample& pad,u32 ticks,double now,float alpha,bool draw
         if(acted){blocked=menus->blocks_session();actions();if(phase==Phase::Loading||quit)break;}
 #ifndef TH12_MULTIPLAYER
         if(!blocked&&(menus->state.scene==MenuScene::Playing||menus->state.scene==MenuScene::Demo)&&session&&phase==Phase::Menu){
-            {const double t0=host::seconds();game_tick(ui&0x2ff&~u32(InPause),now,n==0?pad.pressed&0x2ff&~u32(InPause):0);const double t=host::seconds()-t0;timing[0]+=t;frame_timing[0]+=t*1000;++game_ticks;}
+            const u32 held=(ui|(n==0?bomb:0))&0x2ff&~u32(InPause);
+            {const double t0=host::seconds();game_tick(held,now,n==0?pad.pressed&0x2ff&~u32(InPause):0);const double t=host::seconds()-t0;timing[0]+=t;frame_timing[0]+=t*1000;++game_ticks;}
             handle_flow();captured=false;if(menus->has_actions()){actions();break;}
             if(phase==Phase::Loading)break;
         }
