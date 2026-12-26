@@ -14,7 +14,11 @@ void RoundRules::detect_knockout(RoundFighterState& a,RoundFighterState& b,GameM
                 if(replayMode==1&&b.combat.spellPhase<b.cardIds.size()){const u8 id=b.cardIds[b.combat.spellPhase];if(id<storyCards.size()){auto& record=storyCards[id];if(a.perfectSpell)record.perfect=true;record.captures=narrow(i32(record.captures)+1);if(record.maximumScore<b.combat.spellValue)record.maximumScore=b.combat.spellValue;}}
                 awardedSpellTime=increment_wrapped(awardedSpellTime,b.combat.spellFrames);a.score=increment_wrapped(a.score,b.combat.spellValue);if(highScore<u32(a.score))highScore=u32(a.score);bonusTimer=120;bonusValue=b.combat.spellValue;b.combat.spellValue=0;
             }
-            if(a.combat.spellTimer>0)a.combat.spellExtent=0;end_spells(a,b);b.combat.spellPhase=u8(b.combat.spellPhase-1);b.transitionReady=false;b.combat.maximumHealth=0;a.perfectSpell=true;if(a.combat.health<1)a.combat.health=1;
+            if(a.combat.spellTimer>0)a.combat.spellExtent=0;end_spells(a,b);b.combat.spellPhase=u8(b.combat.spellPhase-1);b.transitionReady=false;b.combat.maximumHealth=0;a.perfectSpell=true;
+            if(a.combat.health<1){
+                a.combat.health=1;
+                if(a.combat.maximumHealth<1)a.combat.maximumHealth=1;
+            }
             if(i8(b.combat.spellPhase)<1){phase=BattlePhase::StoryStageKnockout;countdown=180;freezeFrames=60;}
             else{phase=BattlePhase::StoryRecovery;countdown=147;const u32 current=b.combat.spellPhase;if(current<b.phaseMaximum.size()&&current+1<b.phaseKinds.size()&&b.phaseKinds[current+1]==0){b.combat.health=b.combat.maximumHealth=b.phaseMaximum[current];b.combat.spellFrames=0;}}
         }else if(a.combat.health<1){
