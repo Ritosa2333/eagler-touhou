@@ -1387,6 +1387,7 @@
   "touch_movement_touch": "Drag movement (original speed)",
   "touch_movement_unlimited": "Drag movement (unlimited speed)",
   "touch_movement_joystick": "Joystick",
+  "touch_movement_directionPad": "8-way directional pad",
   "touch_movement_joystickFree": "Free-direction movement (joystick)",
   "touch_focusMethod": "Focus method",
   "touch_focus_hold": "Button (hold to focus)",

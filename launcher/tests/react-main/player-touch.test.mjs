@@ -252,6 +252,50 @@ test('fighter stick releases outside the joystick when pointer capture fails', a
   f.edit(true);
   assert.equal(f.sent.at(-1).joystickX, 0);
 });
+
+test('th075 direction pad slides through eight marked sectors and clears on release or cancellation', async () => {
+  const f = fixture({game: 'th075', movement: 'joystick'});
+  const sectors = Array.from({length: 8}, (_, direction) => {
+    const sector = env.document.createElement('span');
+    sector.setAttribute('data-joystick-direction', String(direction)); f.elements.joystick.append(sector); return sector;
+  });
+  const expected = [[32767,0],[23170,23170],[0,32767],[-23170,23170],[-32767,0],[-23170,-23170],[0,-32767],[23170,-23170]];
+  const active = () => sectors.flatMap((sector, i) => sector.classList.contains('is-active') ? [i] : []);
+  f.pointer('joystick', 'pointerdown', {clientX: 59, clientY: 50});
+  await wait(25); assert.deepEqual([f.sent.at(-1).joystickX, f.sent.at(-1).joystickY, active()], [0, 0, []]);
+  for (const [degrees, sector] of [[22, 0], [23, 1]]) {
+    const angle = degrees * Math.PI / 180;
+    f.pointer('joystick', 'pointermove', {clientX: 50 + 20 * Math.cos(angle), clientY: 50 + 20 * Math.sin(angle)});
+    await wait(25); assert.deepEqual(active(), [sector]);
+  }
+  for (let i = 0; i < 8; i++) {
+    const angle = i * Math.PI / 4;
+    f.pointer('joystick', 'pointermove', {clientX: 50 + 30 * Math.cos(angle), clientY: 50 + 30 * Math.sin(angle)});
+    await wait(25);
+    assert.deepEqual([f.sent.at(-1).joystickX, f.sent.at(-1).joystickY], expected[i]);
+    assert.deepEqual(active(), [i]);
+  }
+  f.pointer('joystick', 'pointerup');
+  assert.deepEqual([f.sent.at(-1).joystickX, f.sent.at(-1).joystickY, active()], [0, 0, []]);
+  f.pointer('joystick', 'pointerdown', {clientX: 80, clientY: 50});
+  f.pointer('joystick', 'pointercancel'); await wait(25);
+  assert.deepEqual([f.sent.at(-1).joystickX, f.sent.at(-1).joystickY, active()], [0, 0, []]);
+  f.pointer('joystick', 'pointerdown', {clientX: 80, clientY: 50});
+  env.window.dispatchEvent(new env.window.Event('blur')); await wait(25);
+  assert.deepEqual([f.sent.at(-1).joystickX, f.sent.at(-1).joystickY, active()], [0, 0, []]);
+});
+
+test('free th075 and ordinary joysticks preserve smooth analog movement', async () => {
+  for (const [game, movement] of [['th075', 'joystick-free'], ['th06', 'joystick']]) {
+    const f = fixture({game, movement});
+    f.pointer('joystick', 'pointerdown', {clientX: 67, clientY: 56}); await wait(25);
+    const {joystickX: x, joystickY: y} = f.sent.at(-1);
+    assert.ok(x > 0 && x < 32767 && y > 0 && y < x, `${game} ${movement}: ${x}, ${y}`);
+    assert.notEqual(x, y);
+    f.pointer('joystick', 'pointerup');
+    assert.deepEqual([f.sent.at(-1).joystickX, f.sent.at(-1).joystickY], [0, 0]);
+  }
+});
 test('TH15 U pulse keeps original key identity and stale epoch timer cannot release into replacement', async () => {
   const f = fixture({game: 'th15'}); f.touch.pulseThprac('U'); f.epoch(2); await wait(80);
   assert.deepEqual(f.sent.filter(x => x.command === 'keyboard').map(x => [x.code, x.down, x.epoch]), [['KeyU', true, 1]]);

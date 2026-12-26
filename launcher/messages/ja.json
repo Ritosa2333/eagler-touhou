@@ -1387,6 +1387,7 @@
   "touch_movement_touch": "ドラッグ移動（原作の移動速度）",
   "touch_movement_unlimited": "ドラッグ移動（速度制限なし）",
   "touch_movement_joystick": "スティック",
+  "touch_movement_directionPad": "8方向キー",
   "touch_movement_joystickFree": "全方向移動（スティック）",
   "touch_focusMethod": "低速移動の方式",
   "touch_focus_hold": "ボタン（押している間）",

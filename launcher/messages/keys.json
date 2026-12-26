@@ -5570,6 +5570,10 @@
     "id": "touch_movement_joystick",
     "params": []
   },
+  "touch.movement.directionPad": {
+    "id": "touch_movement_directionPad",
+    "params": []
+  },
   "touch.movement.joystickFree": {
     "id": "touch_movement_joystickFree",
     "params": []

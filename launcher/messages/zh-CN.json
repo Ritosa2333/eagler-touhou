@@ -1387,6 +1387,7 @@
   "touch_movement_touch": "拖动移动（原版移速）",
   "touch_movement_unlimited": "拖动移动（不限速）",
   "touch_movement_joystick": "摇杆",
+  "touch_movement_directionPad": "八向方向键",
   "touch_movement_joystickFree": "不限向移动（摇杆）",
   "touch_focusMethod": "低速方法",
   "touch_focus_hold": "按钮（按住时低速）",

@@ -5,7 +5,7 @@ import {createFunctionKeyOwner, functionKeySpec, th03ChargeKeySpec, th19ChargeKe
 import type {SettingsSnapshot} from '../models/game-settings';
 import type {RuntimeService, RuntimeMidiEventContext} from './runtime';
 import {bindPlayerDirectTouch, type TouchZoomPort} from './player-direct-touch';
-import {bindPlayerJoystick} from './player-joystick';
+import {bindPlayerJoystick, usesTh075DirectionPad} from './player-joystick';
 
 export interface PlayerTouchElements {
   frame: HTMLElement; directSurface: HTMLElement; fire: HTMLElement; focus: HTMLElement;
@@ -96,6 +96,7 @@ export function createPlayerTouch(options: PlayerTouchOptions) {
   const direct = bindPlayerDirectTouch({surface: el.directSurface, frame: el.frame, ios, zoom: options.zoom, context, allowed});
   const joystick = bindPlayerJoystick({element: el.joystick, knob: el.joystickKnob, allowed,
     movement: () => settings()?.options.touchMovementMode ?? DEFAULT_GAME_OPTIONS.touchMovementMode,
+    directionPad: () => usesTh075DirectionPad(settings()?.gameId, settings()?.options.touchMovementMode ?? DEFAULT_GAME_OPTIONS.touchMovementMode),
     axes(x, y) {controls.joystickX = x; controls.joystickY = y;}, schedule: queueControls, flush: syncControls});
   function refocus() {if (!(ios && direct.hasPointers())) options.refocus();}
   const ordinaryFunctionOwner = createFunctionKeyOwner(down => {functionDown = down; publish(); key(functionKeySpec, down);});
