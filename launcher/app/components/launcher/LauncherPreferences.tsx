@@ -46,10 +46,10 @@ export function LauncherPreferences({settings, profileHref}: {settings: Launcher
       <BookThemeToggle row inlineChoices/>
     </SettingsDisclosure>
     {profileHref && <SettingsDisclosure title={t('profile.settings')} icon={ShieldCheck}>
-      <Button variant="ghost" size="row" className="settings-navigation-row" asChild><AppLink href={profileHref + '#edit'} rememberEntry state={{settingsFromHome: true}}>
+      <Button variant="ghost" size="row" className="settings-navigation-row" asChild><AppLink to={profileHref + '#edit'} rememberEntry state={{settingsFromHome: true}}>
         <SettingsRowContent>{t('profile.personalSettings')}</SettingsRowContent>
       </AppLink></Button>
-      <Button variant="ghost" size="row" className="settings-navigation-row" asChild><AppLink href={profileHref + '#security'} rememberEntry state={{settingsFromHome: true}}>
+      <Button variant="ghost" size="row" className="settings-navigation-row" asChild><AppLink to={profileHref + '#security'} rememberEntry state={{settingsFromHome: true}}>
         <SettingsRowContent>{t('profile.security')}</SettingsRowContent>
       </AppLink></Button>
       <AccountSignOut/>

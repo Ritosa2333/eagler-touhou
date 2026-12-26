@@ -105,7 +105,7 @@ export function SocialSection({username, tab}: {username: string; tab: SocialTab
   const rows = state.data?.[tab === 'following' ? 'followingUsers' : tab] ?? [];
   const ready = !state.loading && !state.error && state.data;
   return <section className="profile-panel profile-social-page" aria-busy={state.loading}>
-    <AppLink className="profile-social-back" href={location.pathname + socialSearch(location.search)} replace returnToEntry>
+    <AppLink className="profile-social-back" to={location.pathname + socialSearch(location.search)} replace returnToEntry>
       <ArrowLeft aria-hidden="true" />{t('action.back')}
     </AppLink>
     <header className="profile-social-heading">
@@ -131,11 +131,11 @@ function SocialUserRow({user, search, searchResult}: {user: SocialUser; search: 
   const href = '/u/' + encodeURIComponent(user.username) + socialSearch(search);
   const avatar = <span ref={avatarElement} className="profile-social-avatar"><AccountAvatar key={user.username} loading="lazy"
     src={profile?.media?.avatar || profile?.details?.avatar} fallback={<UserRound strokeWidth={1.5}/>}/></span>;
-  if (searchResult) return <AppLink className="profile-social-user" href={href} rememberEntry>
+  if (searchResult) return <AppLink className="profile-social-user" to={href} rememberEntry>
     {avatar}<div><strong>{user.nickname}</strong><small>@{user.username}</small></div>
   </AppLink>;
   return <div className="profile-social-user">
-    {avatar}<div><AppLink href={href} rememberEntry><strong>{user.nickname}</strong></AppLink>
+    {avatar}<div><AppLink to={href} rememberEntry><strong>{user.nickname}</strong></AppLink>
       <IdentityMetadata username={user.username} country={user.country || profile?.regionCode || profile?.countryCode}/>
     </div>
   </div>;
@@ -210,7 +210,7 @@ export function SocialCounts({username, href, compact = false}: {username: strin
     ['friends', data.friendCount, 'profile.tab.friends'],
   ] as const;
   return <div className={compact ? 'profile-social-counts' : 'launcher-social-counts'}>
-    {(compact ? counts.slice(0, 2) : counts).map(([tab, count, label]) => <AppLink key={tab} href={socialListHref(href ?? location.pathname + location.search, tab)} rememberEntry>
+    {(compact ? counts.slice(0, 2) : counts).map(([tab, count, label]) => <AppLink key={tab} to={socialListHref(href ?? location.pathname + location.search, tab)} rememberEntry>
       <strong>{count == null ? '—' : numbers.format(count)}</strong><span>{t(label)}</span>
     </AppLink>)}
   </div>;
@@ -253,9 +253,9 @@ export function GameFriends({username, game}: {username: string; game: GameId}) 
   return <aside className="game-detail-friends" aria-labelledby="game-detail-friends-title" aria-busy={pending}>
     <h2 id="game-detail-friends-title">{t('profile.tab.friends')}</h2>
     {!pending && (current?.players.length ? <ul className="game-detail-friends-list">{current.players.map(player => <li key={player.username}>
-      <AppLink className="game-detail-friends-link" href={withUiLanguage('/u/' + encodeURIComponent(player.username), locale)} rememberEntry>{player.nickname}</AppLink>
+      <AppLink className="game-detail-friends-link" to={withUiLanguage('/u/' + encodeURIComponent(player.username), locale)} rememberEntry>{player.nickname}</AppLink>
     </li>)}</ul> : <p>{t(state.error || current?.failed ? 'profile.social.loadFailed' : 'game.friendsNoVisible')}</p>)}
-    <BookButton variant="quiet" size="sm" asChild><AppLink className="game-detail-friends-link" href={href} rememberEntry>
+    <BookButton variant="quiet" size="sm" asChild><AppLink className="game-detail-friends-link" to={href} rememberEntry>
       <UsersRound aria-hidden="true"/>{t('game.viewFriends')}
     </AppLink></BookButton>
   </aside>;
@@ -269,7 +269,7 @@ export function SocialFollowControl({username}: {username: string}) {
   const following = state.data?.following;
   if (state.loading && !state.data) return null;
   if (following === null) return <BookButton variant="action" size="sm" asChild>
-    <AppLink href={withUiLanguage('/login.html?next=' + encodeURIComponent('/u/' + username), locale)} rememberEntry>{t('profile.followSignIn')}</AppLink>
+    <AppLink to={withUiLanguage('/login.html?next=' + encodeURIComponent('/u/' + username), locale)} rememberEntry>{t('profile.followSignIn')}</AppLink>
   </BookButton>;
   async function toggle() {
     if (pending || following === undefined) return;

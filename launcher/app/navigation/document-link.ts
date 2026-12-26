@@ -21,7 +21,7 @@ export function useDocumentLink(href: string, {
   const address = new URL(href, new URL(useHref(currentPath), launcherOrigin));
   const fallback = routerDestination(address.href, new URL(routerBase, address.origin).href);
   const standalone = isStandalonePage(location.pathname);
-  const reload = reloadDocument || standalone !== isStandalonePage(address.pathname);
+  const reload = reloadDocument || standalone !== isStandalonePage(new URL(fallback, launcherOrigin).pathname);
   const entry = returnToEntry && !reload ? location.state?.launcherEntryHref : undefined;
   const remembered = typeof entry === 'string';
   const to = remembered ? entry : fallback;

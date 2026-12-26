@@ -54,7 +54,7 @@ export function AccountSettings({initialProfile, initialDisplay, reviewPending, 
   const address = (hash:string) => ({pathname:location.pathname,search:location.search,hash});
   const panelLink = {state: location.state, replace: true};
   return <main className="account-settings" data-detail={detail} aria-label={t('profile.settings')}>
-    <AppLink className="account-settings-back" href={fromHome ? launcherHomeHref : location.pathname + location.search} replace returnToEntry>
+    <AppLink className="account-settings-back" to={fromHome ? launcherHomeHref : location.pathname + location.search} replace returnToEntry>
       <ChevronLeft aria-hidden="true"/>{t(fromHome ? 'launcher.home' : location.state?.launcherEntryHref ? 'action.back' : 'profile.pageTitle')}
     </AppLink>
     <aside className="account-settings-nav">

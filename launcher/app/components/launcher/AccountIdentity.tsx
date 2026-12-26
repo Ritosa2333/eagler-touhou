@@ -51,12 +51,12 @@ export function LauncherAccountRow({identity, assetUrl, compact = false, onNavig
   if (!user) return <div className="launcher-account-row">
     <span className="launcher-account-placeholder"><UserRound aria-hidden="true"/></span>
     <span className="launcher-account-sign-in">
-      <AppLink href={loginHref} replace={compact} rememberEntry onClick={onNavigate}>{t('account.login')}</AppLink>
+      <AppLink to={loginHref} replace={compact} rememberEntry onClick={onNavigate}>{t('account.login')}</AppLink>
       <span aria-hidden="true">/</span>
-      <AppLink href={registerHref} replace={compact} rememberEntry onClick={onNavigate}>{t('account.register')}</AppLink>
+      <AppLink to={registerHref} replace={compact} rememberEntry onClick={onNavigate}>{t('account.register')}</AppLink>
     </span>
   </div>;
-  return <AppLink className="launcher-account-row launcher-account-link" href={withUiLanguage('/u/' + encodeURIComponent(user.username), locale)}
+  return <AppLink className="launcher-account-row launcher-account-link" to={withUiLanguage('/u/' + encodeURIComponent(user.username), locale)}
     replace={compact} rememberEntry onClick={onNavigate}>
     <AccountAvatar src={avatar} assetUrl={assetUrl}/>
     <span className="launcher-account-name"><strong>{nickname}</strong><IdentityMetadata username={user.username} country={country}/></span>

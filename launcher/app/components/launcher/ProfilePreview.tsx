@@ -148,10 +148,10 @@ function ProfileBody({remote,owner,panel,viewer,viewerLoading,readLocalSaves,clo
     onSave={(next,visibility) => {if (remote.reviewPending === undefined) setLegacySaved({source:remote,profile:next,display:visibility});}}/></Suspense>;
   const actionButtons = owner ? <>
     <Button variant="outline" size="sm" asChild>
-      <AppLink href={profileHref + '#game-settings'} rememberEntry><CloudCheck aria-hidden="true"/>{t('cloudSave.title')}</AppLink>
+      <AppLink to={profileHref + '#game-settings'} rememberEntry><CloudCheck aria-hidden="true"/>{t('cloudSave.title')}</AppLink>
     </Button>
     <BookButton variant="action" size="sm" asChild>
-      <AppLink href={profileHref + '#edit'} rememberEntry><Pencil aria-hidden="true"/>{t('profile.edit')}</AppLink>
+      <AppLink to={profileHref + '#edit'} rememberEntry><Pencil aria-hidden="true"/>{t('profile.edit')}</AppLink>
     </BookButton>
   </> : !characterPreview && !viewerLoading ? <>
     {viewer && <Button variant="outline" size="sm" asChild>
@@ -167,7 +167,7 @@ function ProfileBody({remote,owner,panel,viewer,viewerLoading,readLocalSaves,clo
         {visitor ? <UiButton variant="unstyled" type="button" className="profile-avatar" disabled>
           <AccountAvatar src={local ? profile.avatar : remote.media?.avatar || profile.avatar} alt={t('profile.avatar.alt')}/>
         </UiButton> : <UiButton variant="unstyled" asChild className="profile-avatar">
-          <AppLink href={profileHref + '#edit'} rememberEntry aria-label={t('profile.avatar.change')}>
+          <AppLink to={profileHref + '#edit'} rememberEntry aria-label={t('profile.avatar.change')}>
             <AccountAvatar src={local ? profile.avatar : remote.media?.avatar || profile.avatar} alt={t('profile.avatar.alt')}/>
           </AppLink>
         </UiButton>}

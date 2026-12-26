@@ -79,7 +79,13 @@ beforeEach(()=>{globalThis.__profileSnapshots=new Map();globalThis.__profileAcco
 afterEach(async()=>{delete globalThis.__profileAccountRequest;if(root)await React.act(async()=>root.unmount());root=null;env.document.body.replaceChildren();env.window.localStorage.clear();assert.deepEqual(env.errors.splice(0),[]);});
 afterAll(async()=>{env?.close();if(work)await rm(work,{recursive:true,force:true});});
 function HistoryProbe(){moveHistory=owners.useNavigate();return null;}
-async function mount(Component=owners.ProfilePage,props={},initialEntries=['/profile.html?lang=en']){const container=env.document.createElement('div');env.document.body.append(container);root=createRoot(container);await React.act(async()=>root.render(React.createElement(owners.MemoryRouter,{initialEntries},React.createElement(owners.LocaleProvider,{locale:'en'},React.createElement(Component,props),React.createElement(HistoryProbe)))));}
+async function mount(Component=owners.ProfilePage,props={},initialEntries=['/profile.html?lang=en'],basename='/'){
+  const container=env.document.createElement('div');
+  env.document.body.append(container);
+  root=createRoot(container);
+  await React.act(async()=>root.render(React.createElement(owners.MemoryRouter,{initialEntries,basename},
+    React.createElement(owners.LocaleProvider,{locale:'en'},React.createElement(Component,props),React.createElement(HistoryProbe)))));
+}
 async function mountCloudSync(initialEntries=['/u/player?lang=en']){const container=env.document.createElement('div');env.document.body.append(container);root=createRoot(container);await React.act(async()=>root.render(React.createElement(owners.MemoryRouter,{initialEntries},React.createElement(owners.LocaleProvider,{locale:'en'},React.createElement(React.Fragment,null,React.createElement(owners.ProfilePage),React.createElement(owners.CloudSaves)),React.createElement(HistoryProbe)))));}
 async function waitForProfile(predicate){await React.act(async()=>{for(let attempt=0;attempt<80&&!predicate();attempt++)await new Promise(resolve=>setTimeout(resolve,2));});assert.ok(predicate(),'profile requests did not settle');}
 
@@ -225,6 +231,31 @@ test('profile overview and game data are visible without section navigation',asy
   await React.act(async()=>env.document.querySelector('.profile-social-back').click());
   await waitForProfile(()=>!!env.document.querySelector('.profile-page-banner'));
 
+});
+
+for(const basename of ['/play','/u']) test(`profile links stay under ${basename} when editing and returning from another player`,async()=>{
+  await mount(owners.ProfilePage,{},[basename+'/profile.html?lang=en'],basename);
+  const find=selector=>env.document.querySelector(selector);
+  const edit='.profile-action-buttons a[href$="#edit"]';
+  await waitForProfile(()=>find(edit));
+  assert.equal(find(edit).getAttribute('href'),basename+'/u/player?lang=en#edit');
+  assert.equal(find('.profile-page-back').getAttribute('href'),basename+'/en.html');
+  await React.act(async()=>find(edit).click());
+  await waitForProfile(()=>find('#settings-bio'));
+  await React.act(async()=>find('.account-settings-back').click());
+  const followers='.profile-social-counts a[href*="social=followers"]';
+  await waitForProfile(()=>find(followers));
+  await React.act(async()=>find(followers).click());
+  const visitor='.profile-social-users a';
+  await waitForProfile(()=>find(visitor));
+  assert.equal(find(visitor).getAttribute('href'),basename+'/u/marisa?lang=en');
+  await React.act(async()=>find(visitor).click());
+  await waitForProfile(()=>find('.profile-action-buttons a[href*="to=marisa"]'));
+  assert.equal(find(edit),null);
+  assert.equal(find('.profile-page-back').getAttribute('href'),basename+'/u/player?lang=en&social=followers');
+  await React.act(async()=>find('.profile-page-back').click());
+  await waitForProfile(()=>find(visitor));
+  assert.equal(find(visitor).textContent,'Marisa');
 });
 
 test('legacy profile deep links and history navigation preserve game data',async()=>{

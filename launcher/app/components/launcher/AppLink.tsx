@@ -1,13 +1,14 @@
-import {Link, type LinkProps} from 'react-router';
+import {Link, useHref, type LinkProps} from 'react-router';
 import {useDocumentLink} from '../../navigation/document-link';
 
-/** Known launcher document links share the Router's fixed page parent records. */
-export function AppLink({href, state, replace, rememberEntry, returnToEntry, reloadDocument, onClick, ...props}: Omit<LinkProps, 'to'> & {
-  href: string;
+type AppLinkTarget = {to: string; href?: never} | {href: string; to?: never};
+
+export function AppLink({href, to, state, replace, rememberEntry, returnToEntry, reloadDocument, onClick, ...props}: Omit<LinkProps, 'to'> & AppLinkTarget & {
   rememberEntry?: boolean;
   returnToEntry?: boolean;
 }) {
-  const link = useDocumentLink(href, {state, replace, rememberEntry, returnToEntry, reloadDocument});
+  const routeHref = useHref(to ?? '/');
+  const link = useDocumentLink(href ?? routeHref, {state, replace, rememberEntry, returnToEntry, reloadDocument});
   return (
     <Link
       {...props}
