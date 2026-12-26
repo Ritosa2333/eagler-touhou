@@ -1534,6 +1534,14 @@ test('th04 importing the same DATA again preserves installed fonts and rejects c
     for (const id of ['font', 'unicode']) assert.deepEqual(repaired.files[id], installed.files[id]);
     const startup = await acquisition.acquire({productId: game, music: 'none', language: 'ja'});
     for (const id of ['font', 'unicode']) assert.deepEqual(startup.generation.files[id], installed.files[id]);
+    const {generation} = startup;
+    await api.putPackageObject(new Uint8Array([1, 2, 4]), {objectId: generation.files['game-data'].objectId});
+    await api.putPackageObject(strToU8('bad!'), {objectId: generation.files.font.objectId});
+    await acquisition.importFiles(game, [file([1, 2, 3])]);
+    const partial = await current();
+    assert.equal(await api.verifyPackageObject(partial.files['game-data'].objectId, 3, hash), true);
+    assert.equal(partial.files.font, undefined);
+    assert.deepEqual(partial.files.unicode, installed.files.unicode);
   });
 });
 

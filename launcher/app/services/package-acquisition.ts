@@ -209,17 +209,20 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       runtimeRequirement: {protocol: HOST_PROTOCOL, target: game, dataFile: 'game-data', dataLayout: data.layout},
       files, base: {files: ['game-data']}, components: ids.length ? {ogg: {type: 'ogg', files: ids}} : {}};
   }
-  // Native DATA and fonts are independent. Rebuilding a DATA-only descriptor
-  // must not evict verified fonts or copy a legacy disk layout.
+  async function verifiedNativeFile(current: InstalledPackageGeneration, id: string, signal?: AbortSignal) {
+    checkPreparationAbort(signal);
+    const file = current.descriptor.files[id], ref = current.files[id]?.objectId;
+    if (!ref || !file?.bytes || !file.sha256) return false;
+    return verifyPackageObject(ref, file.bytes, file.sha256);
+  }
+  // Development descriptors declare only DATA and the optional album.
   async function retainNativeFonts(descriptor: PackageDescriptor, current: InstalledPackageGeneration | null, signal?: AbortSignal) {
     if (!current || incompatiblePC98(current.game, current.descriptor)) return;
     const before = descriptor.base.files.length;
     for (const id of current.descriptor.base.files) {
-      const file = current.descriptor.files[id], ref = current.files[id]?.objectId;
-      if (!ref || !file?.bytes || !file.sha256 || id in descriptor.files ||
-          (file.target !== '/msgothic.ttc' && file.target !== '/unifont.otf')) continue;
-      checkPreparationAbort(signal);
-      if (!await verifyPackageObject(ref, file.bytes, file.sha256)) continue;
+      const file = current.descriptor.files[id];
+      if (id in descriptor.files || (file.target !== '/msgothic.ttc' && file.target !== '/unifont.otf')) continue;
+      if (!await verifiedNativeFile(current, id, signal)) continue;
       descriptor.files[id] = file;
       descriptor.base.files.push(id);
     }
@@ -842,7 +845,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       if (!rawDataImportHashMatches(data, hash)) throw new Error(t('package.rawDataHashMismatch', {game: label}));
       let descriptor: PackageDescriptor = {...createRawDataImportPackageDescriptor(game, data, hash), gameVersion: version};
       const id = descriptor.runtimeRequirement!.dataFile;
-      let desiredFileIds = [id];
+      const desiredFileIds = [id];
       let expectedGenerationId: string | undefined;
       if (isNativePC98(game)) {
         const {generation, installation} = await readCurrent(game, {gameVersion: version});
@@ -855,8 +858,12 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
           // Repair only DATA in the matching publication. A raw revision would
           // trigger a fresh update on launch, discarding local supplements.
           if (installed.sha256) {
-            descriptor = generation.descriptor;
-            desiredFileIds = [...new Set([id, ...Object.keys(generation.files)])];
+            descriptor = structuredClone(generation.descriptor);
+            // The file picker supplies fonts separately, after this transaction.
+            for (const key of Object.keys(generation.files)) {
+              if (key !== id && await verifiedNativeFile(generation, key, signal)) desiredFileIds.push(key);
+            }
+            descriptor.base.files = descriptor.base.files.filter(key => desiredFileIds.includes(key));
             expectedGenerationId = generation.id;
           }
         }
