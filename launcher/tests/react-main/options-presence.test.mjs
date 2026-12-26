@@ -182,11 +182,11 @@ for(const context of ['library','lobby'])for(const device of ['desktop','mobile'
   const {clock,observed}=await mount({entry:home+'?game=th06',mobile:device==='mobile',coarse:device==='coarse'});
   const panel=node('.tools'),card=node(':is(.game.selected,.book-game-link[aria-current="page"])'),focus=watchFocus(card);
   await React.act(async()=>{panel.querySelector('.ui-select-trigger').click();});
-  assert.ok(node('.ui-select-content'));
+  assert.ok(node('.ui-select-content[data-open]'));
   await navigate(home);
   assert.equal(mounted.router.state.location.search,'');assertOpen('th06',true);assert.equal(hasBodyClass('library-tools-closing'),true);
   assert.equal(node('.tools'),panel);assert.equal(observed.at(-1).closing,true);
-  assert.equal(env.document.querySelector('.ui-select-content'),null);assert.deepEqual(focus,[]);
+  assert.equal(env.document.querySelectorAll('.ui-select-content[data-open]').length,0);assert.deepEqual(focus,[]);
   if(context==='lobby')assert.equal(node('#lobbyOptionsDialog').open,true);
   await clock.advance(10000);assertOpen('th06',true);assert.deepEqual(focus,[]);
   await finishOptions();assertClosed();assert.equal(node('.tools'),panel);

@@ -39,8 +39,8 @@ export function PlayerCardPopover({trigger, label, navigateOnClick, children}: {
     timer.current = setTimeout(()=>setCard(card=>card?.mode === 'hover' ? undefined : card),220);
   };
   useEffect(()=>()=>clearTimeout(timer.current),[]);
-  return <Popover open={!!card} onOpenChange={open=>{if (!open) close();}}>
-    <PopoverTrigger asChild>{cloneElement(trigger,{
+  return <Popover open={!!card} onOpenChange={(open, details)=>{if (!open && details.reason !== 'trigger-press') close();}}>
+    <PopoverTrigger nativeButton={trigger.type === 'button'} render={cloneElement(trigger,{
       onPointerEnter(event) {
         if (event.pointerType !== 'mouse') return;
         clear();
@@ -60,11 +60,11 @@ export function PlayerCardPopover({trigger, label, navigateOnClick, children}: {
         if (card?.mode === 'click') close();
         else setCard(card ? {...card, mode:'click'} : openCard(event.currentTarget, 'click'));
       },
-    })}</PopoverTrigger>
+    })}/>
     <PopoverContent className="player-profile-popover" aria-label={label}
       side={card?.side} sideOffset={sideOffset} collisionPadding={collisionPadding} style={{maxHeight:card?.maxHeight}}
-      onOpenAutoFocus={event=>event.preventDefault()}
-      onCloseAutoFocus={event=>{if (document.activeElement instanceof HTMLElement && !document.activeElement.closest('.player-profile-popover')) event.preventDefault();}} onPointerEnter={clear} onPointerLeave={leave}>
+      initialFocus={false}
+      finalFocus={() => !!document.activeElement?.closest('.player-profile-popover')} onPointerEnter={clear} onPointerLeave={leave}>
       {children}
     </PopoverContent>
   </Popover>;

@@ -161,7 +161,7 @@
 /* Reserve the height of five standard two-line avatar/name/message entries. */
 .mp-quick-chat .mp-quick-chat-log {line-height:1.5;max-height:min(calc(7.5em + 120px),calc(100dvh - var(--mp-chat-lift,10px) - 70px))}
 
-.quick-picker-menu {max-height:min(520px, var(--radix-dropdown-menu-content-available-height));overflow-y:auto;overscroll-behavior:contain}
+.quick-picker-menu {max-height:min(520px, var(--available-height));overflow-y:auto;overscroll-behavior:contain}
 .quick-picker-toolbar,.quick-picker-pages {display:flex;align-items:center;gap:4px}
 .quick-picker-toolbar {padding:4px;position:sticky;top:0;z-index:1;background:var(--kit-popover)}
 .quick-picker-settings,.quick-picker-pages {margin-inline-start:auto}

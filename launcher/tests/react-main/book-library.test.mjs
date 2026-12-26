@@ -16,7 +16,7 @@ before(async () => {
   const outfile = resolve(work, 'views.mjs');
   await build({absWorkingDir: project, stdin: {resolveDir: project, loader: 'tsx', contents: `
     export {MemoryRouter} from 'react-router';
-    export {Tooltip} from 'radix-ui';
+    export {Tooltip} from '@base-ui/react/tooltip';
     export {BookLibrary} from './app/components/launcher/BookLibrary.tsx';
     export {LibraryAnnouncements} from './app/components/launcher/LibraryAnnouncements.tsx';
     export {BookDirectoryGames} from './app/components/launcher/BookDirectoryGames.tsx';

@@ -1,4 +1,4 @@
-import {Collapsible} from 'radix-ui';
+import {Collapsible} from '@base-ui/react/collapsible';
 import {ChevronDown, type LucideIcon} from 'lucide-react';
 import {Button, type ButtonProps} from '../../ui/button';
 import {forwardRef, type ReactNode} from 'react';
@@ -25,9 +25,9 @@ export interface OptionsGroupProps {
 /** The settings model owns disclosure state; content stays mounted for refs. */
 export function OptionsGroup({id, title, icon, open, onOpenChange, animated = false, bodyClassName, children}: OptionsGroupProps) {
   return <Collapsible.Root className="options-group" id={id} open={open} onOpenChange={onOpenChange}>
-    <Collapsible.Trigger asChild><OptionsGroupHeading icon={icon}>{title}</OptionsGroupHeading></Collapsible.Trigger>
-    {animated ? <Collapsible.Content className="settings-disclosure-content" inert={!open}>
+    <Collapsible.Trigger render={<OptionsGroupHeading icon={icon}/>}>{title}</Collapsible.Trigger>
+    {animated ? <Collapsible.Panel className="settings-disclosure-content" inert={!open}>
       <div className={bodyClassName}>{children}</div>
-    </Collapsible.Content> : <Collapsible.Content forceMount hidden={!open} className={bodyClassName}>{children}</Collapsible.Content>}
+    </Collapsible.Panel> : <Collapsible.Panel keepMounted hidden={!open} className={bodyClassName}>{children}</Collapsible.Panel>}
   </Collapsible.Root>;
 }

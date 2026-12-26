@@ -563,7 +563,10 @@ for (const locale of ['zh-CN', 'en']) for (const mode of ['create', 'join']) tes
   for (const select of all('#roomDialog select.custom-select-native')) assert.equal(select.nextElementSibling.getAttribute('aria-label'), select.getAttribute('aria-label'));
   assert.equal(n('#gameSelect').value, 'th06mp'); assert.equal(n('#capacitySelect').value, '2'); assert.equal(n('#difficultySelect').value, '1');
   assert.equal(n('#roomCodeInput').required, mode === 'join'); if (mode === 'join') assert.equal(env.document.activeElement, n('#roomCodeInput'));
-  assert.equal(all('#roomDialog input, #roomDialog select.custom-select-native').length, 6, 'No extra room-policy fields');
+  // Each Base UI combobox also exposes an unnamed input for browser autofill.
+  const fields = all('#roomDialog input, #roomDialog select.custom-select-native')
+    .filter(field => !field.matches('.ui-select input[aria-hidden="true"]:not([name])'));
+  assert.equal(fields.length, 6, 'No extra room-policy fields');
 });
 test('Dialog retains code/visibility/cheat fields while each open/game change resets capacity and difficulty', async () => {
   const f = await fixture().live(); const {m} = await mountDialog(f);

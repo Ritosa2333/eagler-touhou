@@ -14,13 +14,13 @@ export function FieldHelp({id, label, children, action, option}: {
   return <>
     <span id={id} className="sr-only">{children}</span>
     <Popover>
-      <PopoverTrigger asChild>
+      <PopoverTrigger render={
         <Button variant="ghost" size="icon-sm" className="size-6 pointer-coarse:size-8" aria-label={name}
           aria-describedby={id} title={option ? children : undefined}>
           <Icon aria-hidden="true"/>
         </Button>
-      </PopoverTrigger>
-      <PopoverContent aria-label={label ?? name} className="ui-field-help ui-hint-motion" onOpenAutoFocus={action ? undefined : event => event.preventDefault()}>
+      }/>
+      <PopoverContent aria-label={label ?? name} className="ui-field-help ui-hint-motion" initialFocus={action ? undefined : false}>
         {children}
         {action && <div className="ui-field-help-action">{action}</div>}
       </PopoverContent>

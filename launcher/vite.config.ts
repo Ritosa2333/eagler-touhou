@@ -46,6 +46,7 @@ function layoutWatch(): Plugin {
   return {name:'local-layout-watch',configureServer:install,configurePreviewServer:install};
 }
 export default defineConfig({base: deployment.mountPath,
+  resolve: {alias: {'@': resolve(sourceRoot, 'app')}},
   ssr:{noExternal:['fumadocs-core','@fumadocs/base-ui']},
   optimizeDeps:{exclude:['fumadocs-core','@fumadocs/base-ui']},
   // Generated fixtures are not authored UI inputs. Watching them also holds

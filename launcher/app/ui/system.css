@@ -1,16 +1,10 @@
 @layer foundation;
-@import "@radix-ui/colors/gray.css";
-@import "@radix-ui/colors/gray-dark.css";
-@import "@radix-ui/colors/crimson.css";
-@import "@radix-ui/colors/crimson-dark.css";
-@import "@radix-ui/colors/red.css";
-@import "@radix-ui/colors/red-dark.css";
 
 :root {
   --ui-bg: var(--book-bg);
   --ui-panel: var(--book-surface);
   --ui-raised: var(--book-raised);
-  --ui-hover: color-mix(in srgb, var(--book-raised) 90%, var(--book-ink));
+  --ui-hover: var(--kit-accent);
   --ui-border: var(--book-border);
   --ui-border-hover: color-mix(in srgb, var(--book-ink) 30%, var(--book-border));
   --ui-text: var(--book-ink);
@@ -19,8 +13,8 @@
   --ui-accent-text: var(--book-accent);
   --ui-accent-soft: var(--book-accent-soft);
   --ui-on-accent: var(--book-on-accent);
-  --ui-danger: var(--red-11);
-  --ui-radius: 7px;
+  --ui-danger: var(--kit-destructive);
+  --ui-radius: var(--kit-radius);
   --ui-feedback-duration: 140ms;
   --ui-feedback-easing: cubic-bezier(0.2, 0, 0, 1);
   --ui-micro-nudge: .75px;
@@ -113,8 +107,8 @@
   .ui-button[data-ui-variant="danger"],
   .ui-button[data-danger],
   .decision-dialog[data-tone="danger"] .decision-confirm {
-    background: var(--red-3);
-    border-color: var(--red-6);
+    background: color-mix(in srgb, var(--ui-danger) 12%, var(--ui-panel));
+    border-color: color-mix(in srgb, var(--ui-danger) 38%, var(--ui-panel));
     color: var(--ui-danger);
   }
   .ui-button[data-ui-variant="quiet"],
@@ -149,7 +143,7 @@
     height: 16px;
   }
 
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]),
+  input:not([aria-hidden="true"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]),
   textarea,
   select:not(.custom-select-native) {
     min-height: 36px;
@@ -202,7 +196,7 @@
   border-color: var(--ui-accent);
   color: var(--ui-accent-text);
 }
-.ui-button[data-ui-variant="tab"]:is([aria-current="page"], [data-state="active"]) {
+.ui-button[data-ui-variant="tab"]:is([aria-current="page"], [data-active]) {
   border-color: transparent;
   border-bottom-color: var(--ui-accent);
   background: transparent;
@@ -229,7 +223,7 @@
   position: absolute;
   inset: -13px;
 }
-.ui-checkbox[data-state="checked"] {
+.ui-checkbox[data-checked] {
   background: var(--ui-accent);
   border-color: var(--ui-accent);
 }
@@ -266,7 +260,7 @@
   background: var(--kit-input);
   transition: background-color var(--ui-feedback-duration) var(--ui-feedback-easing);
 }
-.ui-switch[data-state="checked"]::before {
+.ui-switch[data-checked]::before {
   background: var(--kit-primary);
   border-color: var(--kit-primary);
 }
@@ -283,12 +277,12 @@
   transform: translateX(0);
   transition: transform var(--ui-feedback-duration) var(--ui-feedback-easing);
 }
-.ui-switch[data-state="checked"] .ui-switch-thumb {
+.ui-switch[data-checked] .ui-switch-thumb {
   background: var(--kit-primary-foreground);
   transform: translateX(14px);
 }
-.ui-switch:disabled,
-.ui-checkbox:disabled {
+.ui-switch[data-disabled],
+.ui-checkbox[data-disabled] {
   opacity: 0.45;
   cursor: default;
 }
@@ -348,19 +342,22 @@
   flex: none;
   color: var(--ui-muted);
 }
+.ui-positioner {
+  z-index: var(--ui-layer-popup);
+}
 .ui-select-content,
 .ui-menu {
   z-index: var(--ui-layer-popup);
   max-width: calc(100vw - 24px);
-  max-height: min(360px, var(--radix-select-content-available-height, 70vh));
-  min-width: var(--radix-select-trigger-width, 160px);
+  max-height: min(360px, var(--available-height, 70vh));
+  min-width: min(var(--anchor-width, 160px), var(--available-width, 100vw));
   padding: 4px;
   overflow: auto;
   border: 1px solid var(--ui-border);
   border-radius: 6px;
-  background: var(--ui-panel);
+  background: var(--kit-popover);
   color: var(--ui-text);
-  box-shadow: 0 6px 20px #0002;
+  box-shadow: var(--kit-shadow);
   font: 13px / 1.5 var(--kit-font);
   animation: ui-enter var(--ui-surface-duration) var(--ui-surface-easing);
 }
@@ -371,6 +368,8 @@
   animation: none;
 }
 .ui-select-viewport {
+  overflow-y: auto;
+  overscroll-behavior: contain;
   min-height: 0;
   flex: 1;
 }
@@ -387,12 +386,19 @@
   cursor: default;
   user-select: none;
 }
+.ui-select-item {
+  position: relative;
+  padding-inline-end: 32px;
+}
 .ui-select-item[data-highlighted],
 .ui-menu-item[data-highlighted] {
   background: var(--ui-hover);
 }
-.ui-select-item[data-state="checked"] {
-  color: var(--ui-text);
+.ui-select-item[data-selected],
+.ui-select-item[data-selected] svg,
+.ui-list-popup-item[data-checked] {
+  color: var(--ui-accent-text);
+  font-weight: 600;
 }
 .ui-select-item[data-disabled],
 .ui-menu-item[data-disabled] {
@@ -412,7 +418,7 @@
   inset: auto;
   width: auto;
   transform: none;
-  transform-origin: var(--radix-dropdown-menu-content-transform-origin);
+  transform-origin: var(--transform-origin);
 }
 @layer components {
   .ui-tabs-list {
@@ -441,9 +447,9 @@
     cursor: pointer;
     touch-action: manipulation;
   }
-  .ui-tabs-trigger[data-state="active"] {
+  .ui-tabs-trigger[data-active] {
     border-bottom-color: var(--ui-accent);
-    color: var(--ui-text);
+    color: var(--ui-accent-text);
   }
   .ui-tabs-trigger:disabled {
     opacity: 0.45;
@@ -539,12 +545,12 @@
   inset: auto;
   width: max-content;
   min-width: 220px;
-  max-height: min(520px, var(--radix-dropdown-menu-content-available-height, 80dvh));
+  max-height: min(520px, var(--available-height, 80dvh));
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
   transform: none;
-  transform-origin: var(--radix-dropdown-menu-content-transform-origin);
+  transform-origin: var(--transform-origin);
 }
 .ui-menu-item {
   justify-content: flex-start;
@@ -583,16 +589,6 @@
 html[data-ui-app] {
   scrollbar-gutter: stable;
 }
-/* Radix keeps focus and touch scrolling inside its layers. The root gutter
-   already reserves the scrollbar, so body compensation would shrink the page. */
-@supports (scrollbar-gutter: stable) {
-  html body[data-scroll-locked] {
-    margin-right: 0 !important;
-  }
-}
-html body[data-scroll-locked] {
-  position: static !important;
-}
 @layer components {
   .book-navigation-icon {
     width: 20px;
@@ -601,7 +597,7 @@ html body[data-scroll-locked] {
     stroke: currentColor;
   }
 }
-.ui-menu-item svg.lucide {
+.ui-menu-item svg.lucide, .ui-menu-item svg.book-navigation-icon {
   fill: none;
   stroke: currentColor;
 }
@@ -622,7 +618,7 @@ html body[data-scroll-locked] {
 .profile-display-options label:last-child {
   border-bottom: 0;
 }
-.profile-display-options label:has([data-state="checked"]) {
+.profile-display-options label:has([data-checked]) {
   background: var(--book-surface);
 }
 @media (max-width: 780px), (pointer: coarse) {

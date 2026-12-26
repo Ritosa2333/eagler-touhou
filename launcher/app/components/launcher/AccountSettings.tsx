@@ -395,7 +395,7 @@ function CloseAccount({username}: {username: string}) {
   return <section className="settings-section"><Dialog open={open} onOpenChange={next=>{
     if (!busy) {setPassword('');setError(undefined);setOpen(next);}
   }}>
-    <DialogTrigger asChild><Button variant="destructive">{t('account.closeAccount')}</Button></DialogTrigger>
+    <DialogTrigger render={<Button variant="destructive">{t('account.closeAccount')}</Button>}/>
     <DialogContent>
       <DialogTitle>{t('account.closeAccount')}</DialogTitle>
       <DialogDescription>{t('account.closeConsequences')}</DialogDescription>

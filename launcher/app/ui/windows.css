@@ -755,7 +755,7 @@
     color: var(--kit-foreground);
     font-size: 13px;
   }
-  .player-profile .profile-display-options label:has([data-state="checked"]) {
+  .player-profile .profile-display-options label:has([data-checked]) {
     background: var(--kit-card);
   }
   @media (max-width: 780px), (pointer: coarse) {

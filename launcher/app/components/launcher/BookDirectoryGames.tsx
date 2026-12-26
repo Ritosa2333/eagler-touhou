@@ -1,4 +1,4 @@
-import {Checkbox} from 'radix-ui';
+import {Checkbox} from '@base-ui/react/checkbox';
 import {Check,Disc3,Gamepad2,LayoutGrid,List,Monitor,Shapes,Star,Swords} from 'lucide-react';
 import {useEffect,useMemo,useState,type ReactElement,type ReactNode} from 'react';
 import {ActionMenu,ActionMenuItem,ActionMenuCheckboxItem,ActionMenuRadioGroup,ActionMenuRadioItem} from '../../ui/action-menu';
@@ -119,14 +119,14 @@ export function BookDirectoryGames({products,selectedProduct,viewingProduct,prod
   const allCopy=<><span className="book-lobby-cover" aria-hidden="true"><LayoutGrid/></span><span className="book-lobby-copy"><span className="book-lobby-name"><strong>{t('directory.allGames')}</strong></span></span></>;
   const choices=<>
     <div className="book-lobby-menu-row" role="presentation" data-selected={!selected.length}>
-      <ActionMenuItem className="book-lobby-menu-choice book-lobby-menu-all" disabled={!interactive} onSelect={reset}>{allCopy}</ActionMenuItem>
+      <ActionMenuItem className="book-lobby-menu-choice book-lobby-menu-all" disabled={!interactive} onClick={reset}>{allCopy}</ActionMenuItem>
       <span aria-hidden="true"/>
     </div>
     {menuGroups.map(group=><BookMultiplayerMenuGroup key={group.id} group={group.id} data-lobby-category={group.id}>
       {group.products.map(product=><div key={product.id} className="book-lobby-menu-row" role="presentation" data-lobby-product={product.id} data-selected={selected.includes(product.id)}>
-      <ActionMenuCheckboxItem className="book-lobby-menu-check" showIndicator={false} aria-label={t('directory.filterGame',{game:product.title})} checked={selected.includes(product.id)} disabled={!interactive} onCheckedChange={checked=>toggle(product.id,checked===true)} onSelect={event=>event.preventDefault()}>{checkmark(selected.includes(product.id))}</ActionMenuCheckboxItem>
-      <ActionMenuItem className="book-lobby-menu-choice book-rail-game" aria-label={t('directory.viewGame',{game:product.title})} disabled={!interactive} onSelect={()=>selectOnly(product.id)}><BookRailGameIdentity product={product}/></ActionMenuItem>
-      <ActionMenuCheckboxItem className="book-lobby-favorite w-11 min-h-11 justify-center p-0" showIndicator={false} aria-label={t('directory.favoriteGame',{game:product.title})} checked={favorites.includes(product.id)} disabled={!interactive} onCheckedChange={()=>favorite(product.id)} onSelect={event=>{event.preventDefault();if(event.currentTarget instanceof HTMLElement) impressFavorite(event.currentTarget);}}><Star aria-hidden="true"/></ActionMenuCheckboxItem>
+      <ActionMenuCheckboxItem className="book-lobby-menu-check" showIndicator={false} aria-label={t('directory.filterGame',{game:product.title})} checked={selected.includes(product.id)} disabled={!interactive} onCheckedChange={checked=>toggle(product.id,checked===true)}>{checkmark(selected.includes(product.id))}</ActionMenuCheckboxItem>
+      <ActionMenuItem className="book-lobby-menu-choice book-rail-game" aria-label={t('directory.viewGame',{game:product.title})} disabled={!interactive} onClick={()=>selectOnly(product.id)}><BookRailGameIdentity product={product}/></ActionMenuItem>
+      <ActionMenuCheckboxItem className="book-lobby-favorite w-11 min-h-11 justify-center p-0" showIndicator={false} aria-label={t('directory.favoriteGame',{game:product.title})} checked={favorites.includes(product.id)} disabled={!interactive} onCheckedChange={()=>favorite(product.id)} onClick={event=>impressFavorite(event.currentTarget)}><Star aria-hidden="true"/></ActionMenuCheckboxItem>
     </div>)}</BookMultiplayerMenuGroup>)}
   </>;
   const gameBar = <nav className="book-lobby-games lobby-library" aria-label={t('directory.gameFilter')}>
@@ -135,7 +135,7 @@ export function BookDirectoryGames({products,selectedProduct,viewingProduct,prod
       trigger={<BookButton variant="action" size="icon" className="book-lobby-picker-trigger size-[var(--lobby-game-size)]" disabled={!interactive} aria-label={t('directory.games')}><List aria-hidden="true"/></BookButton>}>{choices}</ActionMenu>
     <div ref={stripMotion.ref} className="book-lobby-icon-strip" id="lobbyGameRail"><BookButton variant="choice" size="icon" type="button" className="book-lobby-icon book-lobby-all" aria-label={t('directory.allGames')} aria-pressed={!selected.length} disabled={!interactive} onClick={reset}><LayoutGrid aria-hidden="true"/></BookButton>{groups.flatMap(group=>group.products).map(product=><div key={product.id} className="book-lobby-tile" data-selected={selected.includes(product.id)}>
       <BookButton variant="choice" size="icon" type="button" className="book-lobby-icon" title={product.title} aria-label={t('directory.viewGame',{game:product.title})} aria-pressed={selected.includes(product.id)} data-lobby-icon={product.id} disabled={!interactive} onClick={()=>selectOnly(product.id)}><ProductCover product={product}/><span className="book-lobby-short" aria-hidden="true">{product.shortTitle}</span></BookButton>
-      <Checkbox.Root asChild checked={selected.includes(product.id)} disabled={!interactive} onCheckedChange={checked=>toggle(product.id,checked===true)}><BookButton variant="choice" className="book-lobby-tile-toggle" data-lobby-toggle={product.id} aria-label={t('directory.filterGame',{game:product.title})}>{checkmark(selected.includes(product.id))}</BookButton></Checkbox.Root>
+      <Checkbox.Root nativeButton render={<BookButton variant="choice"/>} checked={selected.includes(product.id)} disabled={!interactive} onCheckedChange={checked=>toggle(product.id,checked)} className="book-lobby-tile-toggle" data-lobby-toggle={product.id} aria-label={t('directory.filterGame',{game:product.title})}>{checkmark(selected.includes(product.id))}</Checkbox.Root>
     </div>)}</div>
   </nav>;
   return <>
@@ -146,10 +146,10 @@ export function BookDirectoryGames({products,selectedProduct,viewingProduct,prod
         label:t('directory.viewGame',{game:product.title}), selected:selected.includes(product.id),
         roomCount:roomCounts?.get(product.id),
         onClick:() => selectOnly(product.id),
-        selection:<Checkbox.Root asChild checked={selected.includes(product.id)} disabled={!interactive}
-          onCheckedChange={checked=>toggle(product.id,checked===true)}>
-          <BookButton variant="choice" type="button" className="book-lobby-sidebar-check"
-            aria-label={t('directory.filterGame',{game:product.title})}>{checkmark(selected.includes(product.id))}</BookButton>
+        selection:<Checkbox.Root nativeButton render={<BookButton variant="choice"/>} checked={selected.includes(product.id)} disabled={!interactive}
+          onCheckedChange={checked=>toggle(product.id,checked)} className="book-lobby-sidebar-check"
+          aria-label={t('directory.filterGame',{game:product.title})}>
+          {checkmark(selected.includes(product.id))}
         </Checkbox.Root>,
       })}/>
     {renderContent ? renderContent(gameBar) : gameBar}

@@ -22,7 +22,8 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { Tabs, Tooltip } from 'radix-ui';
+import { Tooltip } from '@base-ui/react/tooltip';
+import { Tabs, TabsList, TabsContent, TabsTrigger } from '../ui/tabs';
 import { lazy, Suspense, type ReactNode, useEffect, useState } from 'react';
 import { useHref, useLocation } from 'react-router';
 import { ConfirmationDialog } from '../components/ConfirmationDialog';
@@ -158,7 +159,7 @@ function Catalog() {
               </a>}
             </div>
           </div>
-          <Section id="foundations" description="用语义颜色区分表面、操作和状态。更换主题时，组件一起变化。">
+          <Section id="foundations" description="夜色用靛蓝衬托封面，日间用暖白铺底。樱色标记当前操作，金色点缀作品编号，错误和提醒各有独立的色彩。">
             <div className="catalog-swatches">
               {catalogColors.map(([token, name]) => (
                 <div key={token}>
@@ -229,16 +230,15 @@ function Catalog() {
               </ButtonGroup>
               <Tooltip.Provider>
                 <Tooltip.Root>
-                  <Tooltip.Trigger asChild>
+                  <Tooltip.Trigger render={
                     <Button variant="ghost" size="icon" aria-label="游戏设置">
                       <Settings2 aria-hidden="true" />
                     </Button>
-                  </Tooltip.Trigger>
+                  } />
                   <Tooltip.Portal>
-                    <Tooltip.Content className="catalog-tooltip" sideOffset={6}>
-                      游戏设置
-                      <Tooltip.Arrow />
-                    </Tooltip.Content>
+                    <Tooltip.Positioner className="ui-positioner" sideOffset={6}>
+                      <Tooltip.Popup className="catalog-tooltip">游戏设置</Tooltip.Popup>
+                    </Tooltip.Positioner>
                   </Tooltip.Portal>
                 </Tooltip.Root>
               </Tooltip.Provider>
@@ -246,22 +246,22 @@ function Catalog() {
             <div className="catalog-pair">
               <div className="catalog-demo">
                 <h3>栏目页签</h3>
-                <Tabs.Root defaultValue="profile">
-                  <Tabs.List className="ui-tabs-list" aria-label="资料栏目">
-                    <Tabs.Trigger className="ui-tabs-trigger" value="profile">
+                <Tabs defaultValue="profile">
+                  <TabsList aria-label="资料栏目">
+                    <TabsTrigger value="profile">
                       资料
-                    </Tabs.Trigger>
-                    <Tabs.Trigger className="ui-tabs-trigger" value="privacy">
+                    </TabsTrigger>
+                    <TabsTrigger value="privacy">
                       隐私
-                    </Tabs.Trigger>
-                  </Tabs.List>
-                  <Tabs.Content className="catalog-tab-panel" value="profile">
+                    </TabsTrigger>
+                  </TabsList>
+                  <TabsContent className="catalog-tab-panel" value="profile">
                     编辑昵称、简介与头像。
-                  </Tabs.Content>
-                  <Tabs.Content className="catalog-tab-panel" value="privacy">
+                  </TabsContent>
+                  <TabsContent className="catalog-tab-panel" value="privacy">
                     选择访客可见的内容。
-                  </Tabs.Content>
-                </Tabs.Root>
+                  </TabsContent>
+                </Tabs>
               </div>
               <ViewChoices />
             </div>
@@ -319,7 +319,7 @@ function Catalog() {
             <LauncherEntryGuide />
           </Section>
           <Section id="announcements" description="公告是站点顶栏的固定入口。绿点表示有未读；弹窗展示最近三条，标题和日期同行，正文另起一段。">
-            <Tooltip.Provider delayDuration={0} disableHoverableContent>
+            <Tooltip.Provider delay={0}>
               <LibraryAnnouncements
                 persistRead={false}
                 entries={[
@@ -363,8 +363,8 @@ function Catalog() {
                 shadcn 组件与组合
                 <ArrowUpRight aria-hidden="true" />
               </a>
-              <a href="https://www.radix-ui.com/primitives/docs/overview/introduction" target="_blank" rel="noreferrer">
-                Radix 交互基础
+              <a href="https://base-ui.com/react/overview/quick-start" target="_blank" rel="noreferrer">
+                Base UI 交互基础
                 <ArrowUpRight aria-hidden="true" />
               </a>
             </div>
@@ -383,7 +383,7 @@ function Catalog() {
             </div>
           </Section>
           <footer>
-            演示复用应用的按钮、字段、选择、设置分组、房间菜单、确认窗口与录像进度条。普通 Radix 弹窗是迁移样板。
+            演示复用应用的按钮、字段、选择、设置分组、房间菜单、确认窗口与录像进度条。普通弹窗使用 Base UI 管理键盘焦点。
           </footer>
         </main>
       </div>
@@ -623,9 +623,7 @@ function OverlayExamples({ announce }: { announce(message: string): void }) {
           <h3>普通编辑弹窗</h3>
           <p>一次完成一个任务，关闭后回到触发点。</p>
           <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>
-              <Button variant="outline">打开资料示例</Button>
-            </DialogTrigger>
+            <DialogTrigger render={<Button variant="outline">打开资料示例</Button>} />
             <DialogContent>
               <DialogTitle>编辑资料</DialogTitle>
               <DialogDescription>更改仅用于本页演示。</DialogDescription>
@@ -648,9 +646,7 @@ function OverlayExamples({ announce }: { announce(message: string): void }) {
                   </InputGroup>
                 </Field>
                 <div className="catalog-row catalog-dialog-actions">
-                  <DialogClose asChild>
-                    <Button variant="outline">取消</Button>
-                  </DialogClose>
+                  <DialogClose render={<Button variant="outline">取消</Button>} />
                   <Button type="submit">保存</Button>
                 </div>
               </form>

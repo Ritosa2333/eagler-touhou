@@ -87,6 +87,8 @@ export function uiContractAttributes(element) {
     !(control && attribute.name === 'class') &&
     !(recipe && ['data-slot','data-variant','data-size'].includes(attribute.name)) &&
     !(button && attribute.name === 'type' && attribute.value === 'button' && !element.closest('form') && !element.hasAttribute('form')) &&
+    // A native button already participates in the tab order at index zero.
+    !(button && attribute.name === 'tabindex' && attribute.value === '0') &&
     !(button && attribute.name === 'type' && attribute.value === 'submit'))
     .map(attribute => ({name: attribute.name, value: attribute.name === 'class'
       ? attribute.value.split(/\s+/).filter(name => !['ui-button','ui-control'].includes(name) && !/^ui-badge(?:-|$)/.test(name)).join(' ')

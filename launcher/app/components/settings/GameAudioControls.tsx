@@ -58,10 +58,10 @@ export function GameSettingsPopover({ model, preferences, exit }: {
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot, model.getSnapshot);
   const label = t('settings.title');
   return <Popover>
-    <PopoverTrigger asChild>
+    <PopoverTrigger render={
       <Button variant="unstyled" type="button"
         className="game-settings-toggle" aria-label={label} title={label}><PlayerSettingsIcon /></Button>
-    </PopoverTrigger>
+    }/>
     <PopoverContent align="end" aria-label={label} className="game-settings-popover">
       {state?.gameId === 'th03' && <OptionRow className="item" label={t('settings.reduceFlash')} control={
         <OptionSwitch id="playerReducedFlashToggle" label={t('settings.reduceFlash')} checked={state.options.th03ReducedFlash}
@@ -70,11 +70,11 @@ export function GameSettingsPopover({ model, preferences, exit }: {
       <GameAudioFields model={model} />
       {preferences && <QuickChatVolumeField preferences={preferences}/>}
       {exit && <div className="game-settings-actions">
-        <PopoverClose asChild>
+        <PopoverClose render={
           <Button variant="quiet" size="sm" type="button" className="game-settings-exit" onClick={exit.onSelect}>
             <PlayerExitIcon />{exit.label}
           </Button>
-        </PopoverClose>
+        }/>
       </div>}
     </PopoverContent>
   </Popover>;

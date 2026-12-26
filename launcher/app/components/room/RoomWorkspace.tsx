@@ -113,21 +113,19 @@ export function RoomWorkspace(props: RoomViewProps) {
           <UiButton size="lg" className="mp-room-code mp-room-top-action" id="mpCopyRoomCode" type="button" aria-label={t('multiplayer.copyRoomCode')} onClick={()=>{void props.onCopyRoomCode(room.code);}}><span className="mp-room-code-label">{t('multiplayer.roomCode')}</span><strong id="mpRoomCode">{room.code}</strong>{icon('room-copy')}</UiButton>
           <UiButton size="lg" className="mp-room-top-action" id="mpSettingsRoomDrawerToggle" type="button" aria-label={t('settings.title')} aria-expanded={props.settingsOpen} aria-controls="mpSettingsRoomDrawer" disabled={locked} onClick={props.onOpenSettings}>{icon('room-gear-six')}<span>{t('room.gameSettingsGroup')}</span></UiButton></div>
       </header>
-      <div className="room-workspace-column"><Tabs value={tab} onValueChange={value=>setTab(value as 'chat'|'game')} asChild><aside className="room-workspace-sidebar"><div className="room-workspace-tab-bar"><TabsList asChild><div className="room-workspace-tabs" role="tablist" aria-label={t('multiplayer.gameSettings')}>
+      <div className="room-workspace-column"><Tabs value={tab} onValueChange={value=>setTab(value as 'chat'|'game')} render={<aside/>} className="room-workspace-sidebar"><div className="room-workspace-tab-bar"><TabsList className="room-workspace-tabs" aria-label={t('multiplayer.gameSettings')}>
         {(['chat','game'] as const).map(name=><TabsTrigger key={name} value={name} id={`roomWorkspaceTab-${name}`} aria-controls={`roomWorkspacePanel-${name}`}>{t(name==='chat'?'chat.title':'multiplayer.gameSettings')}</TabsTrigger>)}
-      </div></TabsList>
+      </TabsList>
         {props.music && <RoomMusicToggle model={props.music} open={musicOpen} onToggle={()=>setMusicOpen(open=>!open)}/>}
       </div><div className="room-workspace-panels">
-        <TabsContent value="chat" forceMount asChild>
-          <div className="room-workspace-chat" id="roomWorkspacePanel-chat" role="tabpanel" aria-labelledby="roomWorkspaceTab-chat" hidden={tab!=='chat'}>
-            {props.quickChat && <>
-              <RoomQuickChat model={props.quickChat} part="log" mobile={narrow} decisions={props.decisions}/>
-              <RoomQuickChat model={props.quickChat} part="actions" mobile={narrow}/>
-            </>}
-          </div>
+        <TabsContent value="chat" keepMounted className="room-workspace-chat" id="roomWorkspacePanel-chat" aria-labelledby="roomWorkspaceTab-chat" hidden={tab!=='chat'}>
+          {props.quickChat && <>
+            <RoomQuickChat model={props.quickChat} part="log" mobile={narrow} decisions={props.decisions}/>
+            <RoomQuickChat model={props.quickChat} part="actions" mobile={narrow}/>
+          </>}
         </TabsContent>
-        <TabsContent value="game" forceMount asChild><div id="roomWorkspacePanel-game" role="tabpanel" aria-labelledby="roomWorkspaceTab-game" hidden={tab!=='game'}><fieldset disabled={locked}><RoomGameSettings state={state} service={service} hidden={false}/></fieldset><UiButton variant="quiet" size="sm" id="mpRoomGuideOpen" asChild><a href={props.guideHref} target="_blank" rel="noopener noreferrer">{t('multiplayerGuide.action')}</a></UiButton></div></TabsContent>
-      </div></aside></Tabs>
+        <TabsContent value="game" keepMounted id="roomWorkspacePanel-game" aria-labelledby="roomWorkspaceTab-game" hidden={tab!=='game'}><fieldset disabled={locked}><RoomGameSettings state={state} service={service} hidden={false}/></fieldset><UiButton variant="quiet" size="sm" id="mpRoomGuideOpen" render={<a href={props.guideHref} target="_blank" rel="noopener noreferrer"/>}>{t('multiplayerGuide.action')}</UiButton></TabsContent>
+      </div></Tabs>
       <div className="room-workspace-playback-host" ref={setPlaybackHost}/>
       {props.music && musicOpen && <RoomMusicStrip model={props.music} open={props.panel?.kind==='music'} onOpen={(element,tab,keyboard)=>{
         focusMusicSearch.current = tab === 'search' && keyboard;

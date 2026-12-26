@@ -1,6 +1,6 @@
 import {useLayoutEffect} from 'react';
 
-/** One appearance source for Radix colors, portals, and the document shell. */
+/** One appearance source for component colors, portals, and the document shell. */
 export function UiTheme() {
   useLayoutEffect(() => {
     const root = document.documentElement;

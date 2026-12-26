@@ -75,11 +75,12 @@ export function BookGameRail<Id extends string>({label, className, groups, searc
                   return <li key={product.id} data-lobby-rail-product={action.selection ? product.id : undefined}>
                     {action.selection}
                     {action.href
-                      ? <Button asChild variant="ghost" className="book-rail-game"><a ref={action.anchorRef} href={action.href}
-                          data-book-sidebar-product={product.id} aria-current={action.selected ? 'page' : undefined}
-                          title={product.title} onClick={interactive ? action.onClick : undefined}>
+                      ? <Button variant="ghost" className="book-rail-game"
+                          render={<a ref={action.anchorRef} href={action.href}
+                            data-book-sidebar-product={product.id} aria-current={action.selected ? 'page' : undefined}
+                            title={product.title} onClick={interactive ? action.onClick : undefined}/>}>
                           <BookRailGameIdentity product={product}/>
-                        </a></Button>
+                        </Button>
                       : <Button variant="ghost" className="book-rail-game" aria-label={action.label} aria-description={countLabel}
                           aria-pressed={action.selected} disabled={!interactive} onClick={action.onClick}>
                           <BookRailGameIdentity product={product}/>

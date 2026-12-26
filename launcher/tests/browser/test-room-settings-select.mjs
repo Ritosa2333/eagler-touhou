@@ -41,7 +41,7 @@ createRoot(document.getElementById('root')).render(<App/>);
 `;
 const {outputFiles}=await build({absWorkingDir:project,stdin:{contents:fixture,loader:'tsx',resolveDir:project},
   bundle:true,format:'esm',jsx:'automatic',write:false,outdir:'.cache/room-settings-select',
-  external:['/assets/*','assets/*'],plugins:[authoredSourcesPlugin(project)]});
+  external:['/assets/*','assets/*'],loader:{'.webp':'dataurl'},plugins:[authoredSourcesPlugin(project)]});
 const routes=new Map([
   ['/', ['text/html; charset=utf-8','<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/fixture.css"><div id="root"></div><script type="module" src="/fixture.js"></script>']],
   ...outputFiles.map(file=>[file.path.endsWith('.js')?'/fixture.js':'/fixture.css',[file.path.endsWith('.js')?'text/javascript':'text/css',file.contents]]),
@@ -66,7 +66,7 @@ try {
     const fields=game==='th17mp'?[['mpRenderResolution','1'],['mpLanguageSelect','zh-CN']]:[['mpLanguageSelect','zh-CN']];
     for(const [id,value] of fields){
       await activate('#'+id+'-trigger');
-      const option=`[data-slot="select-content"] [role="option"][data-value="${value}"]`;
+      const option=`[data-slot="select-content"][data-open] [role="option"][data-value="${value}"]`;
       const item=await page.waitForSelector(option,{visible:true,timeout:3000}).catch(()=>null);
       assert(item,`${game} ${id} popup must open from a pointer click`);
       const hit=await page.$eval(option,item=>{

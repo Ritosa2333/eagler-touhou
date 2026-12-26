@@ -78,9 +78,7 @@ export function TransferPanel({ model, onSkipInstall, onCancelInstall, preparing
           aria-label={state.title}
           value={state.indeterminate ? null : Number.parseFloat(state.barWidth) || 0}
         >
-          <ProgressIndicator asChild>
-            <i id="transferBar" style={state.indeterminate ? undefined : { width: state.barWidth }} />
-          </ProgressIndicator>
+          <ProgressIndicator render={<i />} id="transferBar" style={state.indeterminate ? undefined : { width: state.barWidth }} />
         </Progress>
         <div className="transfer-meta">
           <span id="transferSpeed">{state.speedText}</span>

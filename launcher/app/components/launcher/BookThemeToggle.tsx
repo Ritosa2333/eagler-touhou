@@ -29,7 +29,7 @@ function applyTheme(value: 'light' | 'dark', animate: boolean) {
     pendingTheme = undefined;
   };
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.body.classList.contains('less-motion');
-  if (!animate || reduced || typeof document.startViewTransition !== 'function') {
+  if (!animate || document.hidden || reduced || typeof document.startViewTransition !== 'function') {
     root.classList.remove('ui-theme-changing');
     commit();
     return;
@@ -37,10 +37,13 @@ function applyTheme(value: 'light' | 'dark', animate: boolean) {
   root.classList.add('ui-theme-changing');
   themeTransitionTimer = window.setTimeout(() => {
     if (serial !== themeChangeSerial) return;
+    if (document.hidden) {commit(); root.classList.remove('ui-theme-changing'); return;}
     let transition: ViewTransition;
     try {transition = document.startViewTransition(commit);}
     catch {commit(); root.classList.remove('ui-theme-changing'); return;}
     themeTransition = transition;
+    // Switching tabs or choosing another theme can skip the animation after capture starts.
+    void transition.ready.catch(() => {});
     void transition.finished.finally(() => {
       if (serial === themeChangeSerial) {root.classList.remove('ui-theme-changing'); themeTransition = undefined;}
     }).catch(() => {});

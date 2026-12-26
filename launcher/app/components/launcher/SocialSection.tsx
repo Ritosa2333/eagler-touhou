@@ -152,10 +152,10 @@ function PlayerSearch() {
       {replace: true, state: location.state, preventScrollReset: true});
   }
   return <Dialog open={term !== null} onOpenChange={open => show(open ? '' : null)}>
-    <DialogTrigger asChild><BookButton variant="action" size="sm" className="profile-player-search-trigger" type="button"
+    <DialogTrigger render={<BookButton variant="action" size="sm" className="profile-player-search-trigger" type="button"
       aria-label={t('profile.playerSearch.title')}>
       <Search aria-hidden="true"/><span>{t('profile.playerSearch.title')}</span>
-    </BookButton></DialogTrigger>
+    </BookButton>}/>
     <DialogContent className="profile-player-search" aria-describedby={undefined}>
       <DialogTitle>{t('profile.playerSearch.title')}</DialogTitle>
       {term !== null && <PlayerSearchForm term={term} search={location.search} onSearch={show}/>}
@@ -255,9 +255,9 @@ export function GameFriends({username, game}: {username: string; game: GameId}) 
     {!pending && (current?.players.length ? <ul className="game-detail-friends-list">{current.players.map(player => <li key={player.username}>
       <AppLink className="game-detail-friends-link" href={withUiLanguage('/u/' + encodeURIComponent(player.username), locale)} rememberEntry>{player.nickname}</AppLink>
     </li>)}</ul> : <p>{t(state.error || current?.failed ? 'profile.social.loadFailed' : 'game.friendsNoVisible')}</p>)}
-    <BookButton variant="quiet" size="sm" asChild><AppLink className="game-detail-friends-link" href={href} rememberEntry>
+    <BookButton variant="quiet" size="sm" render={<AppLink className="game-detail-friends-link" href={href} rememberEntry/>}>
       <UsersRound aria-hidden="true"/>{t('game.viewFriends')}
-    </AppLink></BookButton>
+    </BookButton>
   </aside>;
 }
 
@@ -268,8 +268,9 @@ export function SocialFollowControl({username}: {username: string}) {
   const [error, setError] = useState('');
   const following = state.data?.following;
   if (state.loading && !state.data) return null;
-  if (following === null) return <BookButton variant="action" size="sm" asChild>
-    <AppLink href={withUiLanguage('/login.html?next=' + encodeURIComponent('/u/' + username), locale)} rememberEntry>{t('profile.followSignIn')}</AppLink>
+  if (following === null) return <BookButton variant="action" size="sm"
+    render={<AppLink href={withUiLanguage('/login.html?next=' + encodeURIComponent('/u/' + username), locale)} rememberEntry/>}>
+    {t('profile.followSignIn')}
   </BookButton>;
   async function toggle() {
     if (pending || following === undefined) return;

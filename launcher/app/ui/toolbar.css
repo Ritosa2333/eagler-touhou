@@ -47,4 +47,14 @@
 
 @media (max-width: 780px), (pointer: coarse) {
   .ui-toolbar { --toolbar-height: 44px; }
+  .ui-toolbar > [data-toolbar-segments] {
+    padding: 0;
+    gap: 0;
+    border-width: 0;
+    box-shadow: inset 0 0 0 1px var(--kit-border);
+  }
+  .ui-toolbar > [data-toolbar-segments] > button {
+    block-size: var(--toolbar-height);
+    border-radius: 7px;
+  }
 }

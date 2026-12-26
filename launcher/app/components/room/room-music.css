@@ -192,7 +192,7 @@
   .room-music-library > .ui-tabs-list { flex: none; justify-content: flex-start; gap: 24px; padding: 0; border-bottom: 1px solid var(--kit-border); }
   .room-music-library > .ui-tabs-list .ui-tabs-trigger { display: flex; align-items: center; gap: 7px; padding: 0 2px 12px; min-height: 40px; }
   .room-music-count { color: var(--kit-muted-foreground); font-size: 11px; font-variant-numeric: tabular-nums; }
-  .room-music-library-content[data-state="active"] { display: flex; flex: 1; flex-direction: column; gap: 14px; padding-top: 16px; min-height: 0; }
+  .room-music-library-content:not([hidden]) { display: flex; flex: 1; flex-direction: column; gap: 14px; padding-top: 16px; min-height: 0; }
   .room-music-search { display: grid; gap: 8px; flex: none; }
   .room-music-search .ui-kit-input-group { gap: 8px; padding-right: 2px; border-radius: 10px; background: var(--kit-muted); }
   .room-music-search input { font-size: 14px; }

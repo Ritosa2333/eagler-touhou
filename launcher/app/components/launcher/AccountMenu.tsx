@@ -1,5 +1,6 @@
 import {useState} from 'react';
-import {DropdownMenu} from 'radix-ui';
+import {Menu} from '@base-ui/react/menu';
+import {DropdownMenuContent} from '../../ui/action-menu';
 import {Button} from '../../ui/button';
 import {AccountAvatar} from './AccountAvatar';
 import {NavigationIcon} from './NavigationIcon';
@@ -51,26 +52,25 @@ export function AccountMenu({interactive,assetUrl}:{interactive:boolean;assetUrl
   if (!user) {
     const label=t('account.login');
     return <>
-      <Button asChild variant="ghost" size="lg" className="masthead-action account-login-link gap-1.5 px-2">
-        <AppLink href={loginHref} rememberEntry aria-label={label}>
-          <NavigationIcon name="profile"/>
-          <span>{label}</span>
-        </AppLink>
+      <Button variant="ghost" size="lg" className="masthead-action account-login-link gap-1.5 px-2"
+        render={<AppLink href={loginHref} rememberEntry aria-label={label}/>}>
+        <NavigationIcon name="profile"/>
+        <span>{label}</span>
       </Button>
     </>;
   }
   const avatarView = <AccountAvatar src={avatar} assetUrl={assetUrl}/>;
   const profile=withUiLanguage('/u/'+encodeURIComponent(user.username),locale);
-  return <DropdownMenu.Root open={open} onOpenChange={setOpen}><MastheadTooltip label={t('account.actions')}><DropdownMenu.Trigger asChild><Button variant="ghost" size="icon" className="masthead-action masthead-account-entry" aria-label={t('account.actions')+' '+nickname}>
+  return <Menu.Root open={open} onOpenChange={setOpen}><MastheadTooltip label={t('account.actions')}><Menu.Trigger render={<Button variant="ghost" size="icon" className="masthead-action masthead-account-entry" aria-label={t('account.actions')+' '+nickname}>
     {avatarView}<span>{nickname}</span><ChevronDown aria-hidden="true"/>
-  </Button></DropdownMenu.Trigger></MastheadTooltip><DropdownMenu.Portal container={uiPortalHost()}>
-    <DropdownMenu.Content align="end" sideOffset={8} className="ui-menu account-menu-panel ui-dropdown-motion">
-      <DropdownMenu.Label className="account-menu-identity">{avatarView}<span><strong>{nickname}</strong><IdentityMetadata username={user.username} country={country}/></span></DropdownMenu.Label>
-      <DropdownMenu.Item asChild><AppLink className="ui-menu-item" href={profile} rememberEntry><House aria-hidden="true"/>{t('profile.pageTitle')}</AppLink></DropdownMenu.Item>
-      <DropdownMenu.Item asChild><AppLink className="ui-menu-item" href={profile+'#edit'} rememberEntry><Pencil aria-hidden="true"/>{t('profile.edit')}</AppLink></DropdownMenu.Item>
-      <DropdownMenu.Item asChild><AppLink className="ui-menu-item" href={profile+'#settings'} rememberEntry><ShieldCheck aria-hidden="true"/>{t('profile.settings')}</AppLink></DropdownMenu.Item>
-      <DropdownMenu.Separator className="ui-menu-separator"/>
-      <DropdownMenu.Item className="ui-menu-item" disabled={busy} onSelect={()=>{void logout();}}><LogOut aria-hidden="true"/>{t('account.signOut')}</DropdownMenu.Item>
+  </Button>}/></MastheadTooltip>
+    <DropdownMenuContent container={uiPortalHost()} sideOffset={8} className="ui-menu account-menu-panel">
+      <div className="account-menu-identity">{avatarView}<span><strong>{nickname}</strong><IdentityMetadata username={user.username} country={country}/></span></div>
+      <Menu.LinkItem closeOnClick render={<AppLink className="ui-menu-item" href={profile} rememberEntry><House aria-hidden="true"/>{t('profile.pageTitle')}</AppLink>}/>
+      <Menu.LinkItem closeOnClick render={<AppLink className="ui-menu-item" href={profile+'#edit'} rememberEntry><Pencil aria-hidden="true"/>{t('profile.edit')}</AppLink>}/>
+      <Menu.LinkItem closeOnClick render={<AppLink className="ui-menu-item" href={profile+'#settings'} rememberEntry><ShieldCheck aria-hidden="true"/>{t('profile.settings')}</AppLink>}/>
+      <Menu.Separator className="ui-menu-separator"/>
+      <Menu.Item className="ui-menu-item" disabled={busy} onClick={()=>{void logout();}}><LogOut aria-hidden="true"/>{t('account.signOut')}</Menu.Item>
       {failed && <span role="alert">{t('account.requestFailed')}</span>}
-    </DropdownMenu.Content></DropdownMenu.Portal></DropdownMenu.Root>;
+    </DropdownMenuContent></Menu.Root>;
 }

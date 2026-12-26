@@ -165,7 +165,7 @@ async function click(selector) {await React.act(async () => {node(selector).clic
 // Main lobby retains the embedded options document while its native carrier
 // closes; only an open carrier makes those controls a visible options surface.
 function visibleOptions() {
-  // Radix may restore an absent aria-hidden attribute. It is visible too.
+  // A restored panel may omit aria-hidden.
   const panel = env.document.querySelector('.tools[data-state="open"]:not([inert])');
   const carrier = panel?.closest('dialog.lobby-options-host');
   return !!panel && (!carrier || carrier.open);
@@ -458,13 +458,13 @@ test('synthetic mounted StrictMode: touch movement applies without warnings acro
     const trigger = wrapper.querySelector('.mizuki-select-trigger'), before = select.value;
     const next = ['touch', 'joystick-free', 'touch-unlimited'][cycle];
     await React.act(async () => {trigger.click();});
-    const menu = node('.ui-select-content');
+    const menu = node('.ui-select-content[data-open]');
     await React.act(async () => {menu.querySelector(`[data-value="${next}"]`).click();}); await tick();
     assert.equal(node('#decisionDialog').open, false);
     assert.notEqual(select.value, before); assert.equal(select.value, next);
     assert.equal(mounted.host.settings.getSnapshot().options.touchMovementMode, next);
     assert.equal(JSON.parse(mounted.storage.getItem('eagler-touhou-touch-options-v1')).touchMovementMode, next);
-    assert.equal(env.document.querySelectorAll('.ui-select-content').length, 0);
+    assert.equal(env.document.querySelectorAll('.ui-select-content[data-open]').length, 0);
     assert.equal(mounted.host.touchLayout.getSnapshot().dirty, false, `Movement setting preserves layout geometry in cycle ${cycle}`);
     await click('#touchLayoutExit'); await until(() => !hasEditor() && hasOptions('th06'), 'StrictMode editor Exit retains parent');
     assert.equal(env.document.querySelector('#touchMovementMode'), null);

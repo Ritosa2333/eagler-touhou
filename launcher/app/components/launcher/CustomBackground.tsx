@@ -2,6 +2,8 @@ import {useEffect, useId, useRef, useState, type PointerEvent} from 'react';
 import {Dialog, DialogContent, DialogTitle} from '../../ui/dialog';
 import {Button} from '../../ui/button';
 import {ChoiceGroup, ChoiceItem} from '../../ui/choice-group';
+import {Slider} from '../../ui/slider';
+import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '../../ui/select';
 import {Sun, Moon} from 'lucide-react';
 import {useLocale} from '../../i18n';
 import {SettingsField} from '../settings/SettingsGroup';
@@ -76,7 +78,7 @@ export function BackgroundController() {
   },[]);
   return null;
 }
-const themeChoiceClass = 'gap-1 px-2 py-0 text-xs hover:bg-transparent data-[state=on]:bg-transparent [&_svg]:size-3.5';
+const themeChoiceClass = 'gap-1 px-2 py-0 text-xs hover:bg-transparent data-pressed:bg-transparent [&_svg]:size-3.5';
 
 export function BaseThemeChoices({dark,onThemeChange}:{dark:boolean;onThemeChange(value:'light'|'dark'):void}) {
   const {locale} = useLocale();
@@ -119,10 +121,12 @@ export function BackgroundSettings({open,onOpenChange,dark,onThemeChange,surface
   async function choose(file:File|undefined){if(!file)return; try{if(!file.type.startsWith('image/')||file.size>10*1024*1024)throw Error(); const bitmap=await createImageBitmap(file);bitmap.close();await imageStore('readwrite',file);setHasImage(true);setError(false);setValue('mode','image');announceImage();}catch{setError(true);} finally {if(input.current)input.current.value='';}}
   async function remove(){try{await imageStore('readwrite',null);setHasImage(false);setError(false);announceImage();}catch{setError(true);}}
   const mode = values.mode === 'image' && !hasImage ? 'plain' : values.mode;
-  const renderOpacity = (key: BackgroundSurface | 'shade') => <label key={key}>
-    {labels[key]}<output>{values[key]}%</output>
-    <input name={key} aria-label={labels[key]} type="range" min="0" max="100" value={values[key]} onChange={e=>setValue(key,Number(e.currentTarget.value))}/>
-  </label>;
+  const fits = [{value:'cover', label:labels.cover}, {value:'contain', label:labels.contain}];
+  const renderOpacity = (key: BackgroundSurface | 'shade') => <div className="background-opacity" key={key}>
+    <span>{labels[key]}</span><output>{values[key]}%</output>
+    <Slider name={key} aria-label={labels[key]} aria-valuetext={values[key] + '%'} value={values[key]}
+      onValueChange={value=>setValue(key,value)}/>
+  </div>;
   return <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent ref={dialog} className="custom-background-dialog" overlayClassName="custom-background-overlay" aria-describedby={undefined} style={{translate:`${offset.x}px ${offset.y}px`}}>
       <div className="custom-background-drag-handle" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={endDrag}>
@@ -142,11 +146,13 @@ export function BackgroundSettings({open,onOpenChange,dark,onThemeChange,surface
         <Button type="button" onClick={()=>input.current?.click()}>{hasImage?labels.change:labels.choose}</Button>
         {hasImage&&<Button type="button" variant="secondary" onClick={()=>void remove()}>{labels.remove}</Button>}
       </div>
-      {mode==='image'&&<label>{labels.fit}
-        <select name="background-fit" value={values.fit} onChange={e=>setValue('fit',e.currentTarget.value as 'cover'|'contain')}>
-          <option value="cover">{labels.cover}</option><option value="contain">{labels.contain}</option>
-        </select>
-      </label>}
+      {mode==='image'&&<div className="background-fit">
+        <span>{labels.fit}</span>
+        <Select name="background-fit" value={values.fit} items={fits} onValueChange={value=>{if(value==='cover'||value==='contain')setValue('fit',value);}}>
+          <SelectTrigger aria-label={labels.fit}><SelectValue/></SelectTrigger>
+          <SelectContent>{fits.map(({value,label})=><SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent>
+        </Select>
+      </div>}
       {mode!=='plain'&&renderOpacity('shade')}
       <h3>{labels.opacity}</h3>
       {surfaces.map(renderOpacity)}

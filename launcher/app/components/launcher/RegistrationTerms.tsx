@@ -31,14 +31,7 @@ export function RegistrationTerms({accepted, disabled, onChange}: {
     </label>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="account-terms-dialog" aria-describedby={undefined}
-        onOpenAutoFocus={event => {
-          event.preventDefault();
-          readingPane.current?.focus({preventScroll: true});
-        }}
-        onCloseAutoFocus={event => {
-          event.preventDefault();
-          checkbox.current?.focus({preventScroll: true});
-        }}>
+        initialFocus={readingPane} finalFocus={checkbox}>
         <DialogTitle>{t('document.terms')}</DialogTitle>
         <section className="account-terms-reading ui-document ui-document--fumadocs prose" lang={locale}
           aria-label={t('document.terms')} ref={readingPane}
@@ -46,7 +39,7 @@ export function RegistrationTerms({accepted, disabled, onChange}: {
           tabIndex={0}>
           {renderHelpContent(t('content.terms'), new URL('https://eagler.invalid/terms.html'), locale)}
           <div className="account-terms-actions">
-            <DialogClose asChild><Button variant="outline">{t('action.cancel')}</Button></DialogClose>
+            <DialogClose render={<Button variant="outline">{t('action.cancel')}</Button>}/>
             <Button onClick={() => {
               onChange(true);
               setOpen(false);

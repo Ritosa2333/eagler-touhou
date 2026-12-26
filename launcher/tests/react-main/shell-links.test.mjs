@@ -97,7 +97,7 @@ test('the shared Help menu puts feedback first, then help documents',async()=>{
 test('Lobby launcher back keeps original anchor and uses Router, standalone docs remain native',async()=>{await mount(el(Masthead));assert.equal(n('#launcherLink').getAttribute('href'),'/en.html');await openMenu('#mastheadHelpToggle','#mastheadHelpPanel');assert.equal(n('a[href="faq.html"]').getAttribute('data-discover'),null);await click('#launcherLink');assert.equal(n('#address').textContent,'/en.html');});
 async function openMenu(toggle, panel) {await React.act(async()=>{const trigger=n(toggle);trigger.focus();trigger.dispatchEvent(new env.window.KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}));});await vi.waitFor(async()=>{await React.act(async()=>{await new Promise(resolve=>env.window.requestAnimationFrame(resolve));});assert.ok(env.document.querySelector(panel));});}
 const openMasthead=()=>openMenu('#mastheadMenuToggle','#mastheadMenuPanel');
-test('Radix masthead menu opens by keyboard and Escape restores its trigger',async()=>{
+test('Base UI masthead menu opens by keyboard and Escape restores its trigger',async()=>{
  await mount(el(Masthead));await openMasthead();assert.equal(n('#mastheadMenuPanel').getAttribute('role'),'menu');
  await React.act(async()=>n('#mastheadMenuPanel').dispatchEvent(new env.window.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true})));
  assert.equal(n('#mastheadMenuToggle').getAttribute('aria-expanded'),'false');await vi.waitFor(async()=>{await React.act(async()=>{await new Promise(resolve=>env.window.requestAnimationFrame(resolve));});assert.equal(env.document.activeElement.id,'mastheadMenuToggle');});
@@ -111,7 +111,7 @@ test('language list supports keyboard entry and dispatches the selected locale',
  await mount(el(Masthead));await openMasthead();await openLanguages();const language=n('.masthead-menu-language');assert.equal(language.getAttribute('aria-label'),owners.translate('en','ui.language'));
  const options=[...env.document.querySelectorAll('[role=menuitemradio]')];assert.equal(options.length,3);assert.deepEqual(options.map(item=>item.textContent),['简体中文','English','日本語']);assert.equal(options.find(item=>item.getAttribute('aria-checked')==='true').textContent,'English');
  const selected=[];n('#uiLanguageSelect').addEventListener('change',event=>selected.push(event.target.value));
- await React.act(async()=>options.find(item=>item.getAttribute('data-state')!=='checked').click());assert.deepEqual(selected,['zh-CN']);
+ await React.act(async()=>options.find(item=>item.getAttribute('aria-checked')==='false').click());assert.deepEqual(selected,['zh-CN']);
  await vi.waitFor(async()=>{await React.act(async()=>{await new Promise(resolve=>env.window.requestAnimationFrame(resolve));});assert.equal(env.document.querySelector('#mastheadMenuPanel'),null);assert.equal(env.document.activeElement.id,'mastheadMenuToggle');});await openMasthead();await openLanguages();await React.act(async()=>[...env.document.querySelectorAll('[role=menuitemradio]')].find(item=>item.textContent==='日本語').click());assert.deepEqual(selected,['zh-CN','ja']);
 });
 

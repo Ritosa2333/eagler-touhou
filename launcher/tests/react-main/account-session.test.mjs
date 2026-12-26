@@ -35,7 +35,7 @@ beforeAll(async()=>{
     export {AccountSignOut} from './app/components/launcher/AccountMenu.tsx';
     export {LocaleProvider,translate} from './app/i18n.tsx';
     export {MemoryRouter} from 'react-router';
-    export {Tooltip} from 'radix-ui';
+    export {Tooltip} from '@base-ui/react/tooltip';
   `},bundle:true,platform:'node',format:'esm',jsx:'automatic',packages:'external',
     define:{'import.meta.env':JSON.stringify({VITE_ACCOUNTS_ENABLED:'true'})},
     outfile:resolve(work,'owners.mjs'),plugins:[authoredSourcesPlugin(project)],logLevel:'silent'});
@@ -167,6 +167,7 @@ test('a failed sign-out leaves the account menu open with its error',async()=>{
   await React.act(async()=>{
     const trigger=page.querySelector('button.masthead-account-entry');
     trigger.dispatchEvent(new env.window.PointerEvent('pointerdown',{bubbles:true,button:0,pointerType:'mouse'}));
+    trigger.dispatchEvent(new env.window.MouseEvent('mousedown',{bubbles:true,button:0}));
     trigger.dispatchEvent(new env.window.PointerEvent('pointerup',{bubbles:true,button:0,pointerType:'mouse'}));
     trigger.click();
   });

@@ -49,7 +49,7 @@ try {
   await masthead.setViewport({width:1440,height:900});
   await masthead.focus('#mastheadHelpToggle');
   await masthead.keyboard.press('ArrowDown');
-  const helpPanel = '#mastheadHelpPanel[data-state="open"]';
+  const helpPanel = '#mastheadHelpPanel[data-open]';
   await masthead.waitForSelector(helpPanel, {visible:true});
   const readHelpItems = page => page.$$eval(helpPanel + ' [role="menuitem"]', items => items.map(item => {
     if (!(item instanceof HTMLAnchorElement)) return item.id;
@@ -61,7 +61,7 @@ try {
   await masthead.keyboard.press('Escape');
   await masthead.waitForFunction(() => document.activeElement.id === 'mastheadHelpToggle');
   await masthead.click('#mastheadMenuToggle[aria-label="その他"]');
-  await masthead.waitForSelector('#mastheadMenuPanel[data-state="open"][data-align="start"]',{visible:true});
+  await masthead.waitForSelector('#mastheadMenuPanel[data-open][data-align="start"]',{visible:true});
   assert.ok(await masthead.$eval('#mastheadMenuPanel', menu => {
     const trigger = document.querySelector('#mastheadMenuToggle').getBoundingClientRect();
     const popup = menu.getBoundingClientRect();
@@ -101,7 +101,7 @@ try {
     await checkCommunityDialog(page, '社区', ['反馈 QQ 群', '闲聊 QQ 群']);
     await page.goBack();
     await page.waitForSelector(communityDialog,{hidden:true});
-    assert.equal(await page.$('#mastheadMenuPanel[data-state="open"]'), null);
+    assert.equal(await page.$('#mastheadMenuPanel[data-open]'), null);
     await page.close();
   }
   for (const path of ['lobby.html', 'about.html']) {

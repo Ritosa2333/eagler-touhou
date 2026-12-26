@@ -79,7 +79,7 @@ try {
   assert.notEqual(toolbarFills.dark, toolbarFills.light);
   const openFilters = async (columns) => {
     await page.click('.book-room-filter-trigger');
-    const popup = await page.waitForSelector('.book-room-filter-popup[data-state="open"]', {visible:true});
+    const popup = await page.waitForSelector('.book-room-filter-popup[data-open]', {visible:true});
     await popup.evaluate(element => Promise.allSettled(element.getAnimations().map(animation => animation.finished)));
     assert.equal(await popup.$eval('.book-room-filter-groups', el => getComputedStyle(el).gridTemplateColumns.split(' ').length), columns);
     assert.ok(await popup.evaluate(el => el.getBoundingClientRect().left >= 0 && el.getBoundingClientRect().right <= innerWidth));

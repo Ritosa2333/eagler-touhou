@@ -1,5 +1,5 @@
 import {ArrowUpRight} from 'lucide-react';
-import {siDiscord, siQq} from 'simple-icons/icons';
+import {siDiscord, siQq} from 'simple-icons';
 import {useLocale} from '../../i18n';
 import {Button} from '../../ui/button';
 import {SettingsGroup} from '../settings/SettingsGroup';
@@ -17,11 +17,10 @@ export function CommunityDialog(props: MainDialogProps) {
     title={t('nav.community')} closeLabel={t('action.close')} presentation={informationalDialogPresentation.standard}>
     <div className="community-links">
       <SettingsGroup>{links.map(({href, label, icon}) =>
-        <Button key={href} asChild variant="ghost" size="row" className="settings-navigation-row">
-          <a href={href} target="_blank" rel="noopener noreferrer">
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={icon}/></svg>
-            <span>{label}</span><ArrowUpRight className="community-link-arrow" aria-hidden="true"/>
-          </a>
+        <Button key={href} variant="ghost" size="row" className="settings-navigation-row"
+          render={<a href={href} target="_blank" rel="noopener noreferrer"/>}>
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={icon}/></svg>
+          <span>{label}</span><ArrowUpRight className="community-link-arrow" aria-hidden="true"/>
         </Button>
       )}</SettingsGroup>
     </div>

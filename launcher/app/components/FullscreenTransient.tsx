@@ -3,7 +3,7 @@ import {createPortal} from 'react-dom';
 import './fullscreen-transient.css';
 /** Main's transient-overlay host rule, with a stable React portal target so
  * native dialog state/focus survives fullscreen changes without remounting. */
-export function FullscreenTransient({children, anchor}: {children: ReactNode; anchor?: HTMLElement | null}) {
+export function useTransientHost(anchor?: HTMLElement | null) {
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     const element = document.createElement('div');
@@ -23,5 +23,10 @@ export function FullscreenTransient({children, anchor}: {children: ReactNode; an
     sync(); document.addEventListener('fullscreenchange', sync); document.addEventListener('webkitfullscreenchange', sync);
     return () => {document.removeEventListener('fullscreenchange', sync); document.removeEventListener('webkitfullscreenchange', sync); host.remove();};
   }, [host, anchor]);
+  return host;
+}
+
+export function FullscreenTransient({children, anchor}: {children: ReactNode; anchor?: HTMLElement | null}) {
+  const host = useTransientHost(anchor);
   return host ? createPortal(children, host) : null;
 }

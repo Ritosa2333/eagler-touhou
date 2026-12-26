@@ -1,4 +1,4 @@
-import {Popover} from 'radix-ui';
+import {Popover} from '@base-ui/react/popover';
 import {Mail, Megaphone} from 'lucide-react';
 import {useLocale} from '../../i18n';
 import {feedbackInboxEnabled} from '../../release-features';
@@ -38,31 +38,33 @@ export function MastheadInbox({compact, interactive, homeHref, assetUrl, nativeL
       const contents = <><Icon aria-hidden="true"/>{count > 0 && <small aria-hidden="true">{count}</small>}</>;
       const accessible = count ? `${label} (${count})` : label;
       return compact || !interactive
-        ? <Button key={id} asChild className="masthead-action masthead-inbox-action" variant="ghost" size={compact ? 'icon' : 'icon-sm'}>
-          <Link href={href} {...entryLink} aria-label={accessible} data-unread={count > 0}>{contents}</Link>
+        ? <Button key={id} className="masthead-action masthead-inbox-action" variant="ghost" size={compact ? 'icon' : 'icon-sm'}
+          render={<Link href={href} {...entryLink} aria-label={accessible} data-unread={count > 0}/>}>
+          {contents}
         </Button>
         : <Popover.Root key={id} onOpenChange={open => {
           if (open && id === 'messages' && (replies ?? 0) > 0) void markFeedbackRepliesRead().catch(() => {});
         }}>
-          <MastheadTooltip label={label}><Popover.Trigger asChild>
+          <MastheadTooltip label={label}><Popover.Trigger render={
             <Button variant="ghost" size={compact ? 'icon' : 'icon-sm'} className="masthead-action masthead-inbox-action"
               aria-label={accessible} data-unread={count > 0}>{contents}</Button>
-          </Popover.Trigger></MastheadTooltip>
+          }/></MastheadTooltip>
           <Popover.Portal container={uiPortalHost()}>
-            <Popover.Content className="masthead-inbox-panel ui-dropdown-motion" aria-label={heading} align="end" sideOffset={7} collisionPadding={12}
-              onOpenAutoFocus={event => event.preventDefault()}>
-              <header><strong>{heading}</strong><Popover.Close asChild>
-                <Link href={href} {...entryLink} className="masthead-inbox-all">{t('messages.viewAll')}</Link>
-              </Popover.Close></header>
-              {id === 'announcements' ? <AnnouncementTimeline recent assetUrl={assetUrl} published={published}/> : <>
-                <p className="masthead-inbox-empty">{messages === undefined ? t('messages.viewInbox') : t('messages.unread', {count: messages})}</p>
-                {feedbackInboxEnabled && <Popover.Close asChild>
-                  <Link href={launcherSectionHref(homeHref, 'replies')} {...entryLink} className="masthead-inbox-all masthead-replies-link">
-                    {t('feedback.replies')}{(replies ?? 0) > 0 && <small>{t('messages.unread', {count: replies ?? 0})}</small>}
-                  </Link>
-                </Popover.Close>}
-              </>}
-            </Popover.Content>
+            <Popover.Positioner className="ui-positioner" align="end" sideOffset={7} collisionPadding={12}>
+              <Popover.Popup className="masthead-inbox-panel ui-dropdown-motion" aria-label={heading} initialFocus={false}>
+                <header><strong>{heading}</strong><Popover.Close nativeButton={false} render={
+                  <Link href={href} {...entryLink} className="masthead-inbox-all">{t('messages.viewAll')}</Link>
+                }/></header>
+                {id === 'announcements' ? <AnnouncementTimeline recent assetUrl={assetUrl} published={published}/> : <>
+                  <p className="masthead-inbox-empty">{messages === undefined ? t('messages.viewInbox') : t('messages.unread', {count: messages})}</p>
+                  {feedbackInboxEnabled && <Popover.Close nativeButton={false} render={
+                    <Link href={launcherSectionHref(homeHref, 'replies')} {...entryLink} className="masthead-inbox-all masthead-replies-link">
+                      {t('feedback.replies')}{(replies ?? 0) > 0 && <small>{t('messages.unread', {count: replies ?? 0})}</small>}
+                    </Link>
+                  }/>}
+                </>}
+              </Popover.Popup>
+            </Popover.Positioner>
           </Popover.Portal>
         </Popover.Root>;
     })}

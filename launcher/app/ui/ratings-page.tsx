@@ -316,12 +316,12 @@ function RatingBoard({onGameChange,rows, updatedAt, defaultMinimum, character, o
         </Button>
       </InputGroup>
       <Popover>
-        <PopoverTrigger asChild>
+        <PopoverTrigger render={
           <Button className="rating-filter-trigger" variant="outline" size="sm" data-filtered={filtered || undefined}
             aria-label={filtered ? t('th09.boardFilterOn') : t('th09.boardFilter')}>
             <SlidersHorizontal aria-hidden="true" />{t('th09.boardFilter')}
           </Button>
-        </PopoverTrigger>
+        }/>
         <PopoverContent className="rating-controls" align="end" aria-label={t('th09.boardFilter')}>
           <Field>
             <FieldLabel htmlFor="rating-minimum">{t('th09.boardMinimum')}</FieldLabel>
@@ -358,7 +358,7 @@ function RatingBoard({onGameChange,rows, updatedAt, defaultMinimum, character, o
           </Button>}
         </th>)}<th className="rating-mobile-cell" scope="col">
           <ActionMenu label={t('th09.boardSort')} trigger={<Button variant="ghost" size="icon" aria-label={t('th09.boardSort')}><ArrowDownUp aria-hidden="true" /></Button>}>
-            {columns.filter(item => item.sortable !== false).map(item => <ActionMenuItem key={item.key} onSelect={() => sortBy(item)}>
+            {columns.filter(item => item.sortable !== false).map(item => <ActionMenuItem key={item.key} onClick={() => sortBy(item)}>
               {item.key === 'position' ? t('th09.rank') : columnTitle(item)}{sortDirection(item)}
             </ActionMenuItem>)}
           </ActionMenu>

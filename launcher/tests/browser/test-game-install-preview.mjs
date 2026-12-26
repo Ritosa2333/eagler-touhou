@@ -73,7 +73,7 @@ try {
   const idleSize = await size();
   await page.locator('#launch').click();
   await page.waitForFunction(() => {
-    const progress = document.querySelector('#launch .launch-action-progress[data-state="indeterminate"]');
+    const progress = document.querySelector('#launch .launch-action-progress[data-indeterminate]');
     const fill = progress?.firstElementChild;
     return fill && getComputedStyle(fill).animationName === 'ui-progress-sweep' &&
       getComputedStyle(fill).backgroundImage.startsWith('linear-gradient');

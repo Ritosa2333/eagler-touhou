@@ -2,7 +2,7 @@ import { Button as UiButton } from '../../ui/button';
 import { ButtonGroup } from '../../ui/button-group';
 import { Field, FieldContent, FieldGroup } from '../../ui/field';
 import { PopoverClose } from '../../ui/popover';
-import { Collapsible } from 'radix-ui';
+import { Collapsible } from '@base-ui/react/collapsible';
 import { Download, Upload, FileText, FolderOpen, Trash2, ChevronRight, Hand, Monitor, SlidersHorizontal, Volume2 } from 'lucide-react';
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { PRODUCT_GAMES, productFeatureAvailable } from '../../../src/contracts/product-catalog.mts';
@@ -121,20 +121,20 @@ export function SettingsBody({
   // Its stable sibling key lets React move the same controls across the file,
   // display and advanced groups while preserving focus and local owners.
   const touch = (
-    <Collapsible.Root key="touch-options" asChild open={mobileOpen} onOpenChange={open => setDisclosure('touch', open)}><section
+    <Collapsible.Root key="touch-options" render={<section/>} open={mobileOpen} onOpenChange={open => setDisclosure('touch', open)}
       className={`item mobile-options options-group${mobileOpen ? ' open' : ''}`}
       id={id('mobileOptions')}
     >
-      <Collapsible.Trigger asChild><OptionsGroupHeading icon={Hand}
+      <Collapsible.Trigger render={<OptionsGroupHeading icon={Hand}/>}
         className="mobile-options-head"
         id={id('mobileOptionsToggle')}
         aria-controls={id('mobileOptionsBody')}
       >
         {t('options.touch')}
-      </OptionsGroupHeading></Collapsible.Trigger>
-      <Collapsible.Content id={id('mobileOptionsBody')} inert={!mobileOpen}
+      </Collapsible.Trigger>
+      <Collapsible.Panel id={id('mobileOptionsBody')} inert={!mobileOpen}
         className={gamePage ? 'settings-disclosure-content' : undefined}
-        {...(gamePage ? {} : {forceMount: true as const, hidden: !mobileOpen})}>
+        keepMounted={!gamePage} hidden={gamePage ? undefined : !mobileOpen}>
       <FieldGroup className="mobile-options-body">
         <OptionRow
           className="mobile-option"
@@ -190,8 +190,8 @@ export function SettingsBody({
           <ChevronRight className="settings-row-chevron" aria-hidden="true" />
         </UiButton>
       </FieldGroup>
-      </Collapsible.Content>
-    </section></Collapsible.Root>
+      </Collapsible.Panel>
+    </Collapsible.Root>
   );
   const files = (
       <OptionsGroup
@@ -250,7 +250,7 @@ export function SettingsBody({
           label={t('settings.frameLimit')}
           hint={t('settings.frameLimitHint')}
           hintAction={
-            <PopoverClose asChild>
+            <PopoverClose render={
               <UiButton
                 variant="link"
                 size="sm"
@@ -261,7 +261,7 @@ export function SettingsBody({
               >
                 {t('settings.appleNotice')}
               </UiButton>
-            </PopoverClose>
+            }/>
           }
           hintId={id('frameLimitHint')}
           control={

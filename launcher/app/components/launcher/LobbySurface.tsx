@@ -77,11 +77,10 @@ export function LobbySurface({
       <span>{t('networkCheck.action')}</span>
       <span aria-hidden="true">›</span>
     </BookButton>
-    {accountsEnabled && <BookButton variant="quiet" size="sm" asChild
-      className="lobby-support-link h-9 px-0 max-[780px]:h-11">
-      <a href={withUiLanguage(rankingsHref, locale)}>
-        <span>{t('th09.ratingBoard')}</span><span aria-hidden="true">›</span>
-      </a>
+    {accountsEnabled && <BookButton variant="quiet" size="sm"
+      className="lobby-support-link h-9 px-0 max-[780px]:h-11"
+      render={<a href={withUiLanguage(rankingsHref, locale)}/>}>
+      <span>{t('th09.ratingBoard')}</span><span aria-hidden="true">›</span>
     </BookButton>}
   </nav>;
   return (

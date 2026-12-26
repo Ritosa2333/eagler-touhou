@@ -53,7 +53,7 @@ export default function ProfileImageCropDialog({open,file,kind,onConfirm,onClose
   const thumbnailReady = kind === 'cover' || (preview?.area === area && !!preview?.image);
   const thumbnailFailed = kind === 'avatar' && preview && preview.area === area && !preview.image;
   const zoomTo=(value:number)=>setZoom(Math.max(1,Math.min(4,value)));
-  return <Dialog open={open} onOpenChange={next=>{if(!next)onClose();}}><DialogContent className="profile-image-crop-dialog" onCloseAutoFocus={()=>{if(!open)onClosed();}}>
+  return <Dialog open={open} onOpenChange={next=>{if(!next)onClose();}} onOpenChangeComplete={visible=>{if(!visible)onClosed();}}><DialogContent className="profile-image-crop-dialog">
     <DialogTitle>{t(kind==='avatar'?'profile.image.cropAvatar':'profile.image.cropCover')}</DialogTitle>
     <DialogDescription>{t('profile.image.cropHint')}</DialogDescription>
     <div className="profile-image-crop-stage" data-kind={kind}>

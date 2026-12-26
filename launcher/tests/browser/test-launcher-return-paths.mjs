@@ -793,7 +793,7 @@ try {
           await wait('.account-terms-dialog',true);
           assert.equal(await page.evaluate(()=>history.state.key),registrationKey);
           assert.equal(await page.$eval('#account-username',input=>input.value),'back_test','terms Back preserves the registration draft');
-          assert.equal(await page.$eval('#registration-terms',checkbox=>checkbox.getAttribute('data-state')),close==='agree'?'checked':'unchecked');
+          assert.equal(await page.$eval('#registration-terms',checkbox=>checkbox.getAttribute('aria-checked')),close==='agree'?'true':'false');
         }
         await tap('.account-switch');
         await tap('.account-forgot');

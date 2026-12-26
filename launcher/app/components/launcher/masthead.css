@@ -194,7 +194,7 @@
     gap: 8px;
     padding-inline: 8px;
   }
-  .masthead-menu-language .ui-menu-item[data-state="checked"] {
+  .masthead-menu-language .ui-menu-item[data-checked] {
     background: var(--kit-accent);
     color: var(--kit-foreground);
   }
@@ -260,7 +260,9 @@
 @media (hover:hover) and (pointer:fine) {
   .book-masthead .book-main-nav :is(a,button),
   .book-masthead :is(.masthead-action:not(.masthead-menu-toggle),.masthead-link) {
-    transition:background-color 320ms ease, color 320ms ease, border-color 320ms ease;
+    transition-property: background-color, color, border-color;
+    transition-duration: var(--ui-feedback-duration);
+    transition-timing-function: var(--ui-feedback-easing);
   }
   .book-masthead .book-main-nav :is(a,button):not(:disabled):hover::after {transform:scaleX(1)}
 }
@@ -307,21 +309,21 @@
   background:var(--kit-card);
   box-shadow:var(--ui-window-shadow);
 }
-.ui-kit-dialog.masthead-overview[data-state] {opacity:1;transform:none;transition:none}
-.ui-kit-dialog.masthead-overview[data-state="open"] {animation:masthead-overview-slide 250ms ease both}
-.ui-kit-dialog.masthead-overview[data-state="closed"] {transform:translate3d(-100%,0,0);animation:masthead-overview-slide-out 250ms ease both}
-.ui-kit-dialog-overlay.masthead-overview-overlay[data-state] {transition:none}
-.ui-kit-dialog-overlay.masthead-overview-overlay[data-state="open"] {animation:masthead-overview-fade 250ms ease both}
-.ui-kit-dialog-overlay.masthead-overview-overlay[data-state="closed"] {animation:masthead-overview-fade-out 250ms ease both}
+.ui-kit-dialog.masthead-overview:is([data-open],[data-closed]) {opacity:1;transform:none;transition:none}
+.ui-kit-dialog.masthead-overview[data-open] {animation:masthead-overview-slide 250ms ease both}
+.ui-kit-dialog.masthead-overview[data-closed] {transform:translate3d(-100%,0,0);animation:masthead-overview-slide-out 250ms ease both}
+.ui-kit-dialog-overlay.masthead-overview-overlay:is([data-open],[data-closed]) {transition:none}
+.ui-kit-dialog-overlay.masthead-overview-overlay[data-open] {animation:masthead-overview-fade 250ms ease both}
+.ui-kit-dialog-overlay.masthead-overview-overlay[data-closed] {animation:masthead-overview-fade-out 250ms ease both}
 @keyframes masthead-overview-slide {from {transform:translate3d(-100%,0,0)} to {transform:translate3d(0,0,0)}}
 @keyframes masthead-overview-slide-out {from {transform:translate3d(0,0,0)} to {transform:translate3d(-100%,0,0)}}
 @keyframes masthead-overview-fade {from {opacity:0} to {opacity:1}}
 @keyframes masthead-overview-fade-out {from {opacity:1} to {opacity:0}}
-.less-motion :is(.ui-kit-dialog.masthead-overview,.ui-kit-dialog-overlay.masthead-overview-overlay)[data-state] {animation:none}
+.less-motion :is(.ui-kit-dialog.masthead-overview,.ui-kit-dialog-overlay.masthead-overview-overlay):is([data-open],[data-closed]) {animation:none}
 @media(prefers-reduced-motion:reduce) {
-  :is(.ui-kit-dialog.masthead-overview,.ui-kit-dialog-overlay.masthead-overview-overlay)[data-state] {animation:none}
+  :is(.ui-kit-dialog.masthead-overview,.ui-kit-dialog-overlay.masthead-overview-overlay):is([data-open],[data-closed]) {animation:none}
 }
-:is(.masthead-overview,.masthead-overview-overlay)[data-state="closed"] {pointer-events:none!important}
+:is(.masthead-overview,.masthead-overview-overlay)[data-closed] {pointer-events:none!important}
 .masthead-overview-heading {
   display:flex;align-items:center;justify-content:space-between;
   min-height:calc(68px + var(--ui-safe-top));padding:var(--ui-safe-top) max(10px,var(--ui-safe-right)) 0 max(16px,var(--ui-safe-left))

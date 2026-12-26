@@ -96,10 +96,9 @@ export function PlayerProfileCard({username,name,avatar:thumbnail,highResolution
           <img crossOrigin="anonymous" className="player-profile-card-avatar-detail" src={decodedAvatar} alt=""/>}
       </div>
       <div className="player-profile-card-name"><h3>{name}</h3>{username && <span>@{username}</span>}</div>
-      {username && <Button variant="ghost" size="sm" className="player-profile-card-home" asChild>
-        <a href={withUiLanguage('/u/'+encodeURIComponent(username),locale)} target="_blank" rel="noopener">
-          {t('profile.openHome')}<ArrowUpRight aria-hidden="true"/>
-        </a>
+      {username && <Button variant="ghost" size="sm" className="player-profile-card-home"
+        render={<a href={withUiLanguage('/u/'+encodeURIComponent(username),locale)} target="_blank" rel="noopener"/>}>
+        {t('profile.openHome')}<ArrowUpRight aria-hidden="true"/>
       </Button>}
     </header>
     {(total !== undefined || characterScores.length > 0) && <div className="player-profile-card-body">

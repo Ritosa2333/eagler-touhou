@@ -38,7 +38,7 @@
     background:var(--launch-meter-track, color-mix(in srgb, var(--kit-primary) 88%, var(--kit-primary-foreground)));
   }
   .launch-action-progress .ui-progress-indicator {border-radius:0;}
-  .launch-action-progress[data-state="indeterminate"] {
+  .launch-action-progress[data-indeterminate] {
     --ui-progress-fill:linear-gradient(90deg, transparent, var(--launch-meter-fill, var(--kit-success)), transparent);
   }
 }

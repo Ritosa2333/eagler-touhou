@@ -51,10 +51,9 @@ export function RoomPersonal({state, service, network, assetUrl, th09NetworkOver
   return <div className="mp-room-body" data-room-panel="personal" hidden={hidden}>
     {member ? <div className="room-personal-account">
       <strong>{memberName}</strong>
-      <UiButton asChild variant="action" size="sm">
-        <a href={withUiLanguage('/u/' + encodeURIComponent(member.username) + '#edit', locale)} target="_blank" rel="noopener">
-          {t('room.editAccountNickname')}
-        </a>
+      <UiButton variant="action" size="sm"
+        render={<a href={withUiLanguage('/u/' + encodeURIComponent(member.username) + '#edit', locale)} target="_blank" rel="noopener"/>}>
+        {t('room.editAccountNickname')}
       </UiButton>
     </div> : moderated ? <div className="mp-nickname-editor" data-status={state.nickname!.status}>
       {editor}

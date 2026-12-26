@@ -93,7 +93,7 @@ try {
       await page.waitForSelector(trigger, {visible: true});
       assert.equal(await page.$(installPage), null, 'adding a task stays on its game detail');
       await startedFile('th06-data');
-      await page.waitForSelector('#launch [data-state="indeterminate"]');
+      await page.waitForSelector('#launch [data-indeterminate]');
       await page.locator(trigger).click();
       await page.waitForSelector(`${installPage} [data-download-active="th06"] [role="progressbar"]`, {visible:true});
       await page.waitForSelector(`${installPage} [data-loading-context="install"][data-compact] [data-loading-scene]`, {visible:true});
