@@ -21,7 +21,7 @@ before(async () => {
   work = await mkdtemp(resolve(project, '.cache/navigation-policy-'));
   const file = resolve(work, 'policy.mjs');
   await build({absWorkingDir: project, stdin: {resolveDir: project, loader: 'ts', contents: `
-    export {readPageHistory, nextPageHistory, parentDistance, initialPageChain} from './app/navigation/page-history.ts';
+    export {readPageHistory, nextPageHistory, parentDistance} from './app/navigation/page-history.ts';
     export {launcherBaseUrl, routerDestination, isLauncherHomePath} from './app/navigation/addresses.ts';
     export {SurfaceNavigationProvider, useSurfaceNavigation, preserveSameRoomDirectoryOrigin} from './app/navigation/surface-navigation.tsx';
     export {roomRouteHistoryOperation, returnToRoomHistoryOperation, resolveRoomInvite} from './src/launcher/route-state.mts';
@@ -91,6 +91,19 @@ for (const [path, destination] of [
   assert.equal(href(), '/play' + destination);
   assert.equal(mounted.router.state.historyAction, 'REPLACE');
   assert.equal(state().unrelated, 7);
+});
+
+for (const [path, context, page] of [
+  ['/u/lobby', 'library', 'profile'],
+  ['/u/login.html', 'library', 'profile'],
+  ['/lobby', 'lobby', 'directory'],
+  ['/login.html', 'library', 'account'],
+]) test(`mounted address opens its own page before returning home: ${path}`, async () => {
+  const {navigation} = await mount('/u' + path, '/u');
+  assert.equal(navigation.context, context);
+  assert.equal(owner.readPageHistory(state()).page, page);
+  await settle(() => mounted.router.navigate(-1));
+  assert.equal(href(), '/u/en.html');
 });
 
 test('directory product normalization preserves locale, opaque query bytes, hash and history state', async () => {
@@ -958,12 +971,13 @@ for (const running of [false, true]) test(`Replay returns to its options parent 
   assert.equal(mounted.router.state.historyAction, 'POP', 'options returns to its real page parent after the Replay carrier is retired');
 });
 
- test('public profile back returns to the launcher root rather than the u directory',()=>{
-  for(const mount of ['', '/nested'])for(const tail of ['reimu','reimu/','%E9%AD%94%E7%90%86%E6%B2%99']){
-   const path=mount+'/u/'+tail;
-   assert.equal(owner.launcherBaseUrl('https://example.invalid'+path), 'https://example.invalid'+mount+'/');
-   const chain=owner.initialPageChain({pathname:path,search:'?lang=en',hash:'#profile-records'},null,'en');
-   assert.equal(chain[0].pathname,mount+'/en.html');
-   assert.equal(chain.at(-1).pathname,path);
-  }
- });
+for (const mountPath of ['', '/nested']) for (const tail of ['reimu', 'reimu/', '%E9%AD%94%E7%90%86%E6%B2%99']) {
+  const path = mountPath + '/u/' + tail;
+  test(`public profile Back returns to the launcher root from ${path}`, async () => {
+    assert.equal(owner.launcherBaseUrl('https://example.invalid' + path), 'https://example.invalid' + mountPath + '/');
+    await mount({pathname: path, search: '?lang=en', hash: '#profile-records'}, mountPath || '/');
+    assert.equal(href(), path + '?lang=en#profile-records');
+    await settle(() => mounted.router.navigate(-1));
+    assert.equal(href(), mountPath + '/en.html#profile-records');
+  });
+}

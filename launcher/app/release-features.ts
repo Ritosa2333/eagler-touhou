@@ -1,3 +1,4 @@
+import {accountRoute} from './navigation/addresses';
 import {uiReviewEnabled as resolveUiReviewEnabled} from '../lib/frontend-static-manifest.mjs';
 
 /** Resolve build-time feature gates with production-safe defaults. */
@@ -24,8 +25,8 @@ export function resolveReleaseFeatures(environment: ReleaseFeatureEnvironment) {
     accountsEnabled,
     listenTogetherEnabled: environment.VITE_LISTEN_TOGETHER_ENABLED !== 'false',
     isPreviewOnlyPage(pathname: string) {
-      const previewPage = /\/ui-review\.html\/?$/.test(pathname);
-      const accountPage = /^(?:\/(?:login|profile|ratings)\.html|\/u\/[^/]+)\/?$/.test(pathname);
+      const previewPage = /^\/ui-review\.html\/?$/.test(pathname);
+      const accountPage = accountRoute(pathname) !== null || /^\/ratings\.html\/?$/.test(pathname);
       return (previewPage && !uiReviewEnabled) || (accountPage && !accountsEnabled);
     },
   };

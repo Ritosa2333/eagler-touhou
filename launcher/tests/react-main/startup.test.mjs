@@ -101,9 +101,13 @@ test('rapid SPA navigation never clones a loading cue or restarts cold boot', as
   assert.equal(f.events.filter(event => event === 'ready').length, 1);
 });
 
-test('standalone profile route skips automatic launcher notices', async () => {
-  const f = fixture({path: '/profile.html'}); f.owner.attach(f.ports); await tick();
+for (const path of ['/profile.html', '/login.html']) test(`${path} skips automatic launcher notices`, async () => {
+  const f = fixture({path}); f.owner.attach(f.ports); await tick();
   assert.deepEqual(f.events, ['ready']);
+});
+for (const name of ['alice', 'login.html', 'profile.html']) test(`/u/${name} shows the same first-use notice`, async () => {
+  const f = fixture({path: '/u/' + name}); f.owner.attach(f.ports); await tick();
+  assert.deepEqual(f.events, ['ready', 'warning', 'warning-current:true', 'first-use']);
 });
 test('first-use is shown once; no duplicate initialization after completed binding', async () => {
   const f = fixture({shown: true}); const detach = f.owner.attach(f.ports); await tick(); detach(); f.owner.attach(f.ports); await tick();

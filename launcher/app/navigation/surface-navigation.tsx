@@ -11,7 +11,7 @@ import {resolveRoomInvite, normalizeRoomCode, clearRoomUrlParams, roomRouteHisto
 import {encodeRoomInvite, ROOM_INVITE_KEY} from '../../src/launcher/room-invite.mts';
 import {localeHome, uiLocaleSearch, type UiLocale} from '../../src/launcher/i18n.mts';
 import {updateSearchParameters} from '../../src/launcher/url-query.mts';
-import {isLauncherHomePath} from './addresses';
+import {isLauncherHomePath, LOBBY_PATH} from './addresses';
 import {navigateSurfaceLayer, SurfaceLayersContext, type LayerEntry, type LayerValue} from './surface-layer';
 import {UnsavedChangesContext, type UnsavedChangesGuard} from './unsaved-changes';
 const noDecisionSubscription = () => () => {};
@@ -36,7 +36,7 @@ export function readSurface(location: Pick<Location, 'pathname' | 'search'>): Su
   const params = new URLSearchParams(location.search);
   const game = params.get('game') || '';
   const productId = isProductId(game) ? game : null;
-  const context = /\/(?:lobby|lobby\.html)\/?$/.test(location.pathname) ? 'lobby' : 'library';
+  const context = LOBBY_PATH.test(location.pathname) ? 'lobby' : 'library';
   const invite = context === 'library' ? resolveRoomInvite(new URL(location.pathname + location.search, 'https://launcher.invalid')) : null;
   const roomCode = invite ? normalizeRoomCode(invite.r) : '';
   if (invite && roomCode) return {productId: isMultiplayerProductId(invite.g) ? invite.g : DEFAULT_MULTIPLAYER_PRODUCT_ID, context, surface: 'room', roomCode, fromDirectory: invite.f === true};
@@ -829,7 +829,7 @@ export function SurfaceNavigationProvider({dirty, isEditing, onDiscard, decision
   function setLocaleAddress(locale: UiLocale) {
     const home = isLauncherHomePath(location.pathname);
     const pathname = home ? new URL(localeHome(locale), 'https://launcher.invalid').pathname
-      : location.pathname.replace(/^\/lobby(?:\.html)?\/?$/, '/lobby.html');
+      : LOBBY_PATH.test(location.pathname) ? '/lobby.html' : location.pathname;
     const next = {pathname, search: uiLocaleSearch(location.search, locale, !home), hash: location.hash};
     const state = plainState(location.state);
     // main keeps history.state through locale replacement. Our href checks are

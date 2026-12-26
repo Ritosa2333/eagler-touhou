@@ -145,7 +145,7 @@ export function createStartupController(options: StartupOptions) {
         if (doc.documentElement.getAttribute('data-original-entry') !== 'lobby') ports.boot.ready();
       }
       if (ports.context === 'lobby' && !hotEntry) void revealLobby(id, ports).catch(error => {if (current(id)) ports.onError(error);});
-      const accountDocument = /\/(?:profile|login)\.html\/?$/.test(new URL(ports.url).pathname);
+      const accountDocument = /^\/(?:profile|login)\.html\/?$/.test(new URL(ports.url).pathname);
       if (!accountDocument && !noticesCompleted.has(ports.context)) void notices(id, ports).then(() => {if (current(id)) noticesCompleted.add(ports.context);}).catch(error => {if (current(id)) ports.onError(error);});
     });
     return () => {if (active?.id === id) {active = null; generation++; clearScheduled();}};

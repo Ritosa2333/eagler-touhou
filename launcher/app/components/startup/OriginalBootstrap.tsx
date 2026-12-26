@@ -9,7 +9,7 @@ import {UI_LOCALES} from '../../../src/launcher/i18n.mts';
 import {translate} from '../../i18n';
 import {LESS_MOTION_STORAGE_KEY} from '../../models/site-preferences';
 import {sitePageTitle, useDocumentUiLocale} from '../../navigation/document-locale';
-import {isLauncherHomePath} from '../../navigation/addresses';
+import {accountRoute, isLauncherHomePath, LOBBY_PATH} from '../../navigation/addresses';
 import {launcherSection} from '../launcher/launcher-sections';
 import {chooseLoadingIndex, LoadingActivityContent, loadingTips, startLoadingTipRotation, prepareLoadingActivity} from '../../ui/loading-activity';
 import {LoadingScene, loadingSceneOptions, repeatStingerDelay} from '../../ui/loading-scene';
@@ -23,7 +23,7 @@ const backgroundWait = 'var sources = ["assets/launcher-background.webp"];';
 if (!original.library.script.includes(backgroundWait)) throw new Error('Original launcher bootstrap background wait anchor changed');
 const libraryScript = original.library.script.replace(backgroundWait,
   'var sources = document.documentElement.hasAttribute("data-ui-app") && document.documentElement.hasAttribute("data-ui-home") ? [] : ["assets/launcher-background.webp"];');
-const dispatch = `(function(){var lobby=/\\/(?:lobby|lobby\\.html)\\/?$/.test(location.pathname);document.documentElement.setAttribute('data-original-entry',lobby?'lobby':'library');if(lobby){document.documentElement.setAttribute('data-lobby-boot','loading');}else{${original.library.compatibility}\n${libraryScript}\n}}());`;
+const dispatch = (base: string) => `(function(){var lobby=${LOBBY_PATH}.test(location.pathname.slice(${base.replace(/\/$/, '').length}));document.documentElement.setAttribute('data-original-entry',lobby?'lobby':'library');if(lobby){document.documentElement.setAttribute('data-lobby-boot','loading');}else{${original.library.compatibility}\n${libraryScript}\n}}());`;
 const tail = `(function(){var module=document.querySelector('script[type="module"][data-eagler-entry]');if(module)module.id='lobbyModule';if(document.documentElement.getAttribute('data-original-entry')==='lobby'){${original.lobby.script}\n}}());`;
 // One authored loading presentation for both document entries and warm routes.
 // Keep the lobby's failure carrier, while deriving its motion from Launcher.
@@ -82,20 +82,19 @@ export function OriginalBootstrapHead() {
   const {pathname, search} = useLocation();
   const base = useHref('/');
   const locale = useDocumentUiLocale();
-  const lobby = /\/(?:lobby|lobby\.html)\/?$/.test(pathname);
-  const account = /\/login\.html\/?$/.test(pathname);
-  const profile = /^(?:\/profile\.html|\/u\/[^/]+)\/?$/.test(pathname);
+  const lobby = LOBBY_PATH.test(pathname);
+  const route = accountRoute(pathname);
   const home = isLauncherHomePath(pathname);
   const section = launcherSection({pathname, search});
   const sectionTitle = section === 'installs' ? 'downloadTasks.pageTitle' : section === 'announcements' ? 'announcements.title'
     : section === 'messages' ? 'messages.private' : section === 'replies' ? 'feedback.replies' : null;
-  const mode = account ? new URLSearchParams(search).get('mode') : null;
-  const page = account ? mode === 'register' ? 'account.register' : mode === 'reset' ? 'account.forgotPassword' : 'account.login'
-    : lobby ? 'lobby.title' : profile ? 'profile.pageTitle' : sectionTitle;
+  const mode = route === 'account' ? new URLSearchParams(search).get('mode') : null;
+  const page = route === 'account' ? mode === 'register' ? 'account.register' : mode === 'reset' ? 'account.forgotPassword' : 'account.login'
+    : lobby ? 'lobby.title' : route === 'profile' ? 'profile.pageTitle' : sectionTitle;
   const title = page ? sitePageTitle(translate(locale, page)) : translate(locale, 'site.documentTitle');
   const description = translate(locale, 'site.description');
   return <>
-    <script>{dispatch.replace('"assets/launcher-background.webp"', JSON.stringify(base + 'assets/launcher-background.webp'))}</script>
+    <script>{dispatch(base).replace('"assets/launcher-background.webp"', JSON.stringify(base + 'assets/launcher-background.webp'))}</script>
     <style>{original.library.css + '\n' + original.lobby.css + '\n' + sharedLobbyPreloadCss +
       '\nhtml[data-original-entry="lobby"] #eaglerPreload,html:not([data-original-entry="lobby"]) #lobbyPreload{display:none}'}</style>
     <style>{loadingActivityCss + '\n' + loadingSceneCss + '\n' + loadingVignettesCss}</style>

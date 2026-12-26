@@ -37,7 +37,7 @@ import {StartupError} from './components/feedback/StartupError';
 import {InitialLauncher} from './components/startup/InitialLauncher';
 import {Feedback} from './components/feedback/Feedback';
 import {useSurfaceNavigation} from './navigation/surface-navigation';
-import {isLauncherHomePath, launcherBaseUrl, routerDestination} from './navigation/addresses';
+import {isLauncherHomePath, routerDestination} from './navigation/addresses';
 import {useLocale} from './i18n';
 import {gameDownloadProgress} from './models/game-downloads';
 import {recordBookLaunch} from './components/launcher/book-preferences';
@@ -52,7 +52,7 @@ export function BrowserLauncher() {
   const initialPathname = useRef(entryLocation.pathname);
   const [session, setSession] = useState<BrowserSession | null>(null);
   useEffect(() => {
-    const owner = createBrowserSession({document, window, baseUrl: launcherBaseUrl(window.location.href, initialPathname.current), appShellDeployment: readReactAppShellDeployment(document, window.location)}); setSession(owner);
+    const owner = createBrowserSession({document, window, entryPath: initialPathname.current, appShellDeployment: readReactAppShellDeployment(document, window.location)}); setSession(owner);
     return () => {void owner.dispose();};
   }, []);
   return session ? <BrowserWorkspace session={session}/> : <InitialLauncher/>;

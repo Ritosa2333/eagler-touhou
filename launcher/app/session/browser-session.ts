@@ -71,7 +71,8 @@ import {createReplayStorageReader} from '../services/replay-storage';
 import {accountRequest} from '../services/account-client';
 import type {ReplayEntry, WatchMatchReplay} from '../models/competition-replay-archive';
 import {errorText} from '../services/error-text';
-import {launcherBaseUrl} from '../navigation/addresses';
+import {launcherBaseUrl, LOBBY_PATH} from '../navigation/addresses';
+import {launcherHomeLocale} from '../navigation/initial-ui-locale';
 import {testFeaturesEnabled} from '../../src/launcher/test-features.mts';
 import type {SettingsActions} from '../components/settings/types';
 import type {InformationDialogId, HostSelection, SurfaceContext, Surface} from '../navigation/surface-navigation';
@@ -133,8 +134,9 @@ export interface BrowserSessionSnapshot {
 }
 /** One document owner. Construction is browser-only and intentionally separate
  * from React render. The permanent iframe is attached once by its callback ref. */
-export function createBrowserSession({document, window, baseUrl: configuredBaseUrl, appShellDeployment}: {document: Document; window: Window; baseUrl?: string; appShellDeployment?: AppShellOptions['deployment']}) {
-  const baseUrl = configuredBaseUrl ?? launcherBaseUrl(window.location.href);
+export function createBrowserSession({document, window, entryPath, appShellDeployment}: {document: Document; window: Window; entryPath: string; appShellDeployment?: AppShellOptions['deployment']}) {
+  const baseUrl = launcherBaseUrl(window.location.href, entryPath);
+  const directoryEntry = LOBBY_PATH.test(entryPath);
   const entryUrl = new URL(window.location.href);
   const testBuild = testFeaturesEnabled(window) || entryUrl.searchParams.has('test');
   let storage: Storage | null = null;
@@ -154,7 +156,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
   const preferTouchSettings = () => mobile || primaryTouchPointer.matches;
   const audio = 'AudioContext' in window || 'webkitAudioContext' in window;
   const listeners = new Set<() => void>();
-  let snapshot: BrowserSessionSnapshot = Object.freeze({locale: detectUiLocale(), runtime: null, playerOpen: false, touchHelpOpen: false, activity: 0, metadataRevision: 0, startupError: null, roomLaunchStage: null, replayViewer: false, th09NetworkOverlayOpen: false, bootTouchPreview: null, bootTouchPreviewImage: undefined});
+  let snapshot: BrowserSessionSnapshot = Object.freeze({locale: detectUiLocale(launcherHomeLocale(entryPath)), runtime: null, playerOpen: false, touchHelpOpen: false, activity: 0, metadataRevision: 0, startupError: null, roomLaunchStage: null, replayViewer: false, th09NetworkOverlayOpen: false, bootTouchPreview: null, bootTouchPreviewImage: undefined});
   let helpSeen = false; try {helpSeen = storage?.getItem('eagler-touch-help-seen-v8') === '1';} catch {}
   let externalInputConfirmed = false;
   try {externalInputConfirmed = storage?.getItem('eagler-external-input-confirmed-v1') === '1';} catch {}
@@ -325,7 +327,6 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     webAudioAvailable: audio, webMidiAvailable: 'requestMIDIAccess' in window.navigator, mobile: preferTouchSettings(), locale: () => snapshot.locale,
     testBuild});
   function settingsContext(product: ProductId, locale: string) {const room = roomSession?.service.getSnapshot(); return {...metadata.settingsContext(product, locale), mobile: preferTouchSettings(), forbidUnlimitedMovement: !!room?.room?.disableCheatMovement && room.seat != null};}
-  const directoryEntry = /\/lobby(?:\.html)?\/?$/.test(entryUrl.pathname);
   const rawInitialProduct = directoryEntry ? null : routedProductFromUrl(entryUrl, new Set(PRODUCT_IDS));
   const initialProduct = rawInitialProduct && productEnabledForBuild(rawInitialProduct, testBuild) ? rawInitialProduct : DEFAULT_PRODUCT_ID;
   settings.hydrate(settingsContext(DEFAULT_PRODUCT_ID, snapshot.locale));
@@ -447,7 +448,12 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
   });
   const networkDiagnostics = createNetworkDiagnosticsModel({ translate: stringTranslate,
     createRelaySocket: url => relayRouting.createSocket(url),
-    getRelayUrl: () => {const host = /\/lobby(?:\.html)?\/?$/.test(window.location.pathname) ? directory.getSnapshot().siteManifest : metadata.getSnapshot().siteManifest; const relay = host?.shared.netplayRelay; return relay ? buildMultiplayerDiagnosticRelayUrl(relayRouting.resolve(relay)) : '';},
+    getRelayUrl: () => {
+      const lobby = navigation?.context ? navigation.context === 'lobby' : directoryEntry;
+      const host = lobby ? directory.getSnapshot().siteManifest : metadata.getSnapshot().siteManifest;
+      const relay = host?.shared.netplayRelay;
+      return relay ? buildMultiplayerDiagnosticRelayUrl(relayRouting.resolve(relay)) : '';
+    },
     getFallbackIceServers: () => [{urls: ['stun:stun.cloudflare.com:3478']}]});
   const nativeTouch = createTouchNativePorts({document, screen: window.screen, mobile, translate: t});
   const playerGestureTypes = ['contextmenu', 'selectstart', 'dragstart', 'gesturestart', 'gesturechange', 'gestureend'];

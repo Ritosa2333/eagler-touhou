@@ -1,4 +1,5 @@
 import type {CloudSaveSync} from './services/cloud-save-sync';
+import { accountRoute } from './navigation/addresses';
 import { useLocation } from 'react-router';
 import { bookArtwork } from './components/launcher/book-artwork';
 import {
@@ -165,9 +166,10 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
     if (showHome) setHomeVisited(true);
   }, [showHome]);
   const primary = primaryLauncherView(location);
-  const accountPage = accountsEnabled && /\/login\.html\/?$/.test(pathname);
-  const profilePage = accountsEnabled && /^(?:\/profile\.html|\/u\/[^/]+)\/?$/.test(pathname);
-  const page = section ?? (accountPage ? 'account' : profilePage ? 'profile' : navigation.context);
+  const route = accountsEnabled ? accountRoute(pathname) : null;
+  const accountPage = route === 'account';
+  const profilePage = route === 'profile';
+  const page = section ?? route ?? navigation.context;
   const compact = useCompactNavigation();
   const pageSurface = usePageEntrance(accountPage || profilePage ? pathname : page, {
     reduced: host.lessMotion === true,

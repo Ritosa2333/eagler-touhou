@@ -3,6 +3,14 @@ export function isLauncherHomePath(pathname: string): boolean {
   return /^\/(?:(?:index|en|ja)\.html\/?)?$/.test(pathname);
 }
 
+export const LOBBY_PATH = /^\/lobby(?:\.html)?\/?$/;
+
+export function accountRoute(pathname: string): 'account' | 'profile' | null {
+  if (/^\/login\.html\/?$/.test(pathname)) return 'account';
+  if (/^(?:\/profile\.html|\/u\/[^/]+)\/?$/.test(pathname)) return 'profile';
+  return null;
+}
+
 export function launcherBaseUrl(address: string, routerPathname?: string): string {
   const url = new URL(address);
   if (routerPathname && url.pathname.endsWith(routerPathname)) {

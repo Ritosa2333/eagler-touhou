@@ -45,7 +45,6 @@ export function withUiLanguage(href: string, locale: UiLocale): string {
 }
 
 let currentLocale: UiLocale = "zh-CN";
-let bound = false;
 
 function safeStorage(): Storage | null { try { return globalThis.localStorage; } catch { return null; } }
 export function isUiLocale(value: unknown): value is UiLocale {
@@ -70,23 +69,14 @@ export function isUiMessageKey(value: unknown): value is UiMessageKey {
   return typeof value === "string" && entryKeys.has(value as UiMessageKey);
 }
 export function resolveUiLocale(value: unknown): UiLocale { return /^ja(?:-|$)/i.test(String(value || "")) ? 'ja' : /^zh(?:-|$)/i.test(String(value || "")) ? "zh-CN" : "en"; }
-export function detectUiLocale(): UiLocale {
-  // A published document owns its language. Browser preferences must not turn
-  // the same crawlable URL into a different language after hydration.
-  if (typeof location !== 'undefined') {
-    const explicit = new URLSearchParams(location.search).get('lang');
-    if (isUiLocale(explicit)) return explicit;
-    if (/\/(?:en|ja)\.html\/?$/.test(location.pathname)) return localeFromPath(location.pathname);
-    if (/\/(?:lobby(?:\.html)?|profile\.html|login\.html)\/?$/.test(location.pathname)) {
-      const saved = readUiLocalePreference(globalThis.document, safeStorage());
-      if (saved) return saved;
-    }
-  }
-  const documentLocale = globalThis.document?.documentElement?.dataset.uiLocale;
-  if (isUiLocale(documentLocale)) return documentLocale;
+export function detectUiLocale(homeLocale: UiLocale | null): UiLocale {
+  const explicit = new URLSearchParams(globalThis.location?.search).get('lang');
+  if (isUiLocale(explicit)) return explicit;
+  if (homeLocale === 'en' || homeLocale === 'ja') return homeLocale;
   const saved = readUiLocalePreference(globalThis.document, safeStorage());
-  if (saved) return saved;
-  return "zh-CN";
+  if (homeLocale === null && saved) return saved;
+  const documentLocale = globalThis.document?.documentElement?.dataset.uiLocale;
+  return isUiLocale(documentLocale) ? documentLocale : saved ?? 'zh-CN';
 }
 export function getUiLocale(): UiLocale { return currentLocale; }
 export function t(key: UiMessageKey, params: UiMessageParams = {}): string {
@@ -141,15 +131,6 @@ export function setUiLocale(value: unknown, { persist = true, notify = true }: {
     }
   }
   if (notify && typeof window !== "undefined") window.dispatchEvent(new CustomEvent("eagler-ui-locale-change", { detail: { locale: currentLocale } }));
-  return currentLocale;
-}
-export function initUiLocale(): UiLocale {
-  setUiLocale(detectUiLocale(), { persist: false, notify: false });
-  const select = document.querySelector<HTMLSelectElement>("#uiLanguageSelect");
-  if (select && !bound) {
-    bound = true;
-    select.addEventListener("change", () => setUiLocale(select.value));
-  }
   return currentLocale;
 }
 export function validateUiCatalogs(): UiMessageKey[] {

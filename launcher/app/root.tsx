@@ -28,7 +28,7 @@ import './ui/scrollbars.css';
 import { UiTheme } from './ui/theme';
 import { BackgroundController } from './components/launcher/CustomBackground';
 import { UiScrollbars } from './ui/scrollbars';
-import { isLauncherHomePath } from './navigation/addresses';
+import { isLauncherHomePath, LOBBY_PATH } from './navigation/addresses';
 import UptimeRoute from './routes/uptime';
 import {StandalonePageLoading} from './standalone-pages';
 import { helpDocumentAtPath, isStandalonePage, isTh09RatingPage } from './components/documents/catalog';
@@ -42,7 +42,7 @@ const RatingsRoute = lazy(() => import('./routes/th09-ratings'));
 
 // Inline layers share the page position. A full page restores its own history entry.
 const pageScrollKey = (location: PageLocation & {key: string}) => {
-  if (localLayerOwnsPageScroll(location) || /\/profile\.html\/?$/.test(location.pathname)) return location.key;
+  if (localLayerOwnsPageScroll(location) || /^\/profile\.html\/?$/.test(location.pathname)) return location.key;
   if (/^\/u\/[^/]+\/?$/.test(location.pathname)) {
     if (profileSettingsPanel(location.hash)) return location.pathname + ':settings';
     if (new URLSearchParams(location.search).has('social') || location.hash === '#profile-friends')
@@ -56,11 +56,11 @@ const pageScrollKey = (location: PageLocation & {key: string}) => {
 export function Layout({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const previewOnly = isPreviewOnlyPage(pathname);
-  const review = !previewOnly && (/\/ui-review\.html\/?$/.test(pathname) || isStandalonePage(pathname));
+  const review = !previewOnly && (/^\/ui-review\.html\/?$/.test(pathname) || isStandalonePage(pathname));
   const home = previewOnly || isLauncherHomePath(pathname);
   const locale = useDocumentUiLocale();
   const tabIcon = useHref('/assets/favicon.ico');
-  const lobby = /\/(?:lobby|lobby\.html)\/?$/.test(pathname);
+  const lobby = LOBBY_PATH.test(pathname);
   // Original boot owns removal. Keep this initial prop constant so later SPA
   // route renders cannot reintroduce the document's retired loading gate.
   const initialLobby = useRef(lobby).current;
@@ -132,7 +132,7 @@ export default function App() {
     if (previewOnly) navigate({ pathname: '/', search: location.search }, { replace: true });
   }, [location.search, navigate, previewOnly]);
   if (previewOnly) return <InitialLauncher />;
-  const review = /\/ui-review\.html\/?$/.test(pathname) || isStandalonePage(pathname);
+  const review = /^\/ui-review\.html\/?$/.test(pathname) || isStandalonePage(pathname);
   return review ? (
     <Outlet />
   ) : (

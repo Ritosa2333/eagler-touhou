@@ -28,6 +28,7 @@ import { useSurfaceLayerState } from '../../navigation/surface-layer';
 import { AppLink } from './AppLink';
 import { BookThemeToggle } from './BookThemeToggle';
 import type { BackgroundSurface } from './CustomBackground';
+import { accountRoute } from '../../navigation/addresses';
 import { isTh09RatingPage } from '../documents/catalog';
 import { MastheadOverview, type MastheadSiteLink } from './MastheadOverview';
 import { useLocation } from 'react-router';
@@ -72,7 +73,7 @@ export interface LauncherMastheadProps {
 export function LauncherMasthead(props: LauncherMastheadProps) {
   const { t, locale } = useLocale();
   const { pathname } = useLocation();
-  const profileOpen = /^(?:\/(?:profile|login)\.html|\/u\/[^/]+)\/?$/.test(pathname);
+  const profileOpen = accountRoute(pathname) !== null;
   const { variant, menuOpen, onMenuOpenChange, interactive = true } = props;
   const themeSurfaces: readonly BackgroundSurface[] | undefined = variant === 'help'
     ? isTh09RatingPage(pathname) ? ['navigation', 'panel'] : ['navigation']

@@ -1,6 +1,11 @@
-import {isUiLocale, localeHome, readUiLocalePreference, withUiLanguage} from '../../src/launcher/i18n.mts';
+import {isLauncherHomePath} from './addresses';
+import {isUiLocale, localeFromPath, localeHome, readUiLocalePreference, withUiLanguage} from '../../src/launcher/i18n.mts';
 
 export const legacyRegionalLocaleKey = 'eagler-touhou-region-locale-v1';
+
+export function launcherHomeLocale(pathname: string) {
+  return isLauncherHomePath(pathname) ? localeFromPath(pathname) : null;
+}
 
 interface InitialLocaleOptions {
   href: string;
@@ -18,12 +23,13 @@ export function initialUiLocaleAddress({href, base, storage, document, reload = 
   if (isUiLocale(address.searchParams.get('lang')) || route === 'ui-review.html') return;
 
   const locale = readUiLocalePreference(document, storage);
-  if (route === 'en.html' || route === 'ja.html') {
+  const home = launcherHomeLocale('/' + route);
+  if (home === 'en' || home === 'ja') {
     // Old builds navigated to the regional language document even for a plain entry.
     // A fresh localized link and a saved manual language still take precedence.
     if (reload && !locale) {
       try {
-        if (storage?.getItem(legacyRegionalLocaleKey) === route.slice(0, 2)) {
+        if (storage?.getItem(legacyRegionalLocaleKey) === home) {
           const target = new URL(mount);
           target.search = address.search;
           target.hash = address.hash;
@@ -34,7 +40,7 @@ export function initialUiLocaleAddress({href, base, storage, document, reload = 
     return;
   }
   if (!locale || locale === 'zh-CN') return;
-  if (!route || route === 'index.html') {
+  if (home === 'zh-CN') {
     return new URL(localeHome(locale) + address.search + address.hash, mount);
   }
   return new URL(withUiLanguage(address.href, locale));

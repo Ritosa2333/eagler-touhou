@@ -1,5 +1,5 @@
 import {useLocation} from 'react-router';
-import {isLauncherHomePath} from '../../navigation/addresses';
+import {isLauncherHomePath, LOBBY_PATH} from '../../navigation/addresses';
 import {feedbackInboxEnabled} from '../../release-features';
 
 export type MessageSection = 'announcements' | 'messages' | 'replies';
@@ -19,7 +19,7 @@ export function launcherSection({pathname, search}: {pathname: string; search: s
 export function primaryLauncherView(location: {pathname: string; search: string}) {
   const params = new URLSearchParams(location.search);
   if (params.has('r')) return null;
-  if (/^\/lobby(?:\.html)?\/?$/.test(location.pathname)) return 'lobby';
+  if (LOBBY_PATH.test(location.pathname)) return 'lobby';
   if (!isLauncherHomePath(location.pathname) || params.has('game')) return null;
   return launcherSection(location) ?? 'library';
 }

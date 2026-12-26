@@ -32,7 +32,7 @@ before(async()=>{
 afterEach(async()=>{if(root)await React.act(async()=>root.unmount());root=null;env.document.body.replaceChildren();assert.deepEqual(env.errors.splice(0),[]);});
 after(async()=>{env?.close();if(buildDirectory)await rm(buildDirectory,{recursive:true,force:true});});
 const el=(name,props,...children)=>React.createElement(name,props,...children);
-for(const path of ['/about.html','/faq.html','/guide.html','/multiplayer.html'])for(const locale of ['en','ja'])test(`static ${path} hydrates before applying query locale ${locale}`,async()=>{
+for(const path of ['/about.html','/faq.html','/guide.html','/multiplayer.html','/u/ja.html'])for(const locale of ['en','ja'])test(`static ${path} hydrates before applying query locale ${locale}`,async()=>{
  function Locale(){return el('output',{id:'hydrated-locale'},owners.useDocumentUiLocale());}
  const container=env.document.createElement('div');env.document.body.append(container);
  container.innerHTML=renderToString(el(owners.MemoryRouter,{initialEntries:[path]},el(Locale)));

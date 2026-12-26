@@ -1,6 +1,6 @@
 import {isProductId, isMultiplayerProductId, type ProductId} from '../../src/contracts/product-catalog.mts';
-import {launcherBaseUrl} from './addresses';
-import {isUiLocale, localeFromPath, localeHome, uiLocaleSearch} from '../../src/launcher/i18n.mts';
+import {accountRoute, LOBBY_PATH} from './addresses';
+import {localeHome, uiLocaleSearch, type UiLocale} from '../../src/launcher/i18n.mts';
 import {resolveRoomInvite, normalizeRoomCode, launcherHomeHistoryOperation, PLAYER_HISTORY_KEY, MP_ROOM_HISTORY_KEY, MP_PANEL_HISTORY_KEY, MP_SETTINGS_HISTORY_KEY} from '../../src/launcher/route-state.mts';
 
 export type Page = 'launcher' | 'account' | 'profile' | 'directory' | 'single-options' | 'multi-options' | 'room';
@@ -40,26 +40,25 @@ export function readPageHistory(state: unknown): PageHistory | null {
   return record;
 }
 export function pageOf(location: PageLocation): Page {
-  if (/\/login\.html\/?$/.test(location.pathname)) return 'account';
-  if (/\/(?:profile\.html|u\/[^/]+)\/?$/.test(location.pathname)) return 'profile';
+  const account = accountRoute(location.pathname);
+  if (account) return account;
   const state = object(location.state), options = object(state.launcherSurfaceEntry);
   if (state.launcherClosedPlayerSelection) return 'launcher';
-  if (/\/(?:lobby|lobby\.html)\/?$/.test(location.pathname)) return options.surface === 'options' ? 'multi-options' : 'directory';
+  if (LOBBY_PATH.test(location.pathname)) return options.surface === 'options' ? 'multi-options' : 'directory';
   if (normalizeRoomCode(resolveRoomInvite(new URL(location.pathname + location.search, 'https://launcher.invalid'))?.r)) return 'room';
   const game = new URLSearchParams(location.search).get('game');
   return game && isProductId(game) ? isMultiplayerProductId(game) ? 'multi-options' : 'single-options' : 'launcher';
 }
-export function pageAddress(location: PageLocation, page: Page, product?: ProductId | null, locale?: string): PageLocation {
+export function pageAddress(location: PageLocation, page: Page, product: ProductId | null, locale: UiLocale): PageLocation {
   const home = new URL(launcherHomeHistoryOperation({currentUrl: new URL(location.pathname + location.search + location.hash, 'https://launcher.invalid'), currentState: {}}).url);
-  const language = isUiLocale(locale) ? locale : localeFromPath(location.pathname);
-  home.pathname = new URL(localeHome(language), launcherBaseUrl(home.href)).pathname;
+  home.pathname = new URL(localeHome(locale), home.origin).pathname;
   if (page === 'account') home.pathname = new URL('login.html', home).pathname;
   if (page === 'profile') home.pathname = new URL('profile.html', home).pathname;
   if (page === 'directory') {
     home.pathname = new URL('lobby.html', home).pathname;
     if (product && isMultiplayerProductId(product)) home.searchParams.set('game', product);
   }
-  return {pathname: home.pathname, search: uiLocaleSearch(home.search, language, ['account', 'profile', 'directory'].includes(page)), hash: home.hash};
+  return {pathname: home.pathname, search: uiLocaleSearch(home.search, locale, ['account', 'profile', 'directory'].includes(page)), hash: home.hash};
 }
 /** Only positions are retained, not a second route stack or inferred entry sources. */
 export function nextPageHistory(current: PageHistory | null, page: Page, replace: boolean): PageHistory {
@@ -76,7 +75,7 @@ export function parentDistance(current: PageHistory | null): number | null {
   const parent = PAGE_PARENTS[current.page], position = parent && current.ancestors[parent];
   return typeof position === 'number' && position < current.position ? position - current.position : null;
 }
-export function initialPageChain(location: PageLocation, product?: ProductId | null, locale?: string): Array<PageLocation & {state: Record<string, unknown>}> {
+export function initialPageChain(location: PageLocation, product: ProductId | null, locale: UiLocale): Array<PageLocation & {state: Record<string, unknown>}> {
   const leaf = pageOf(location), pages: Page[] = leaf === 'launcher' ? [leaf]
     : leaf === 'account' || leaf === 'profile' || leaf === 'directory' || leaf === 'single-options' ? ['launcher', leaf] : ['launcher', 'directory', leaf];
   const parentState = {...object(location.state)};

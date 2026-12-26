@@ -13,11 +13,12 @@ import { LobbyRoomTools } from '../directory/LobbyRoomTools';
 import {
   UI_LOCALES,
   UI_LOCALE_LABELS,
-  localeFromPath,
   localeHome,
   withUiLanguage,
   type UiLocale,
 } from '../../../src/launcher/i18n.mts';
+import { accountRoute, LOBBY_PATH } from '../../navigation/addresses';
+import { launcherHomeLocale } from '../../navigation/initial-ui-locale';
 import { accountsEnabled } from '../../release-features';
 import { TH09_RATINGS_DOCUMENT } from '../../../lib/frontend-static-manifest.mjs';
 
@@ -36,14 +37,14 @@ const products = createLibraryProducts(PRODUCT_IDS, assetUrl, (id) => `?game=${i
  * session. No storage, network, settings owner or Runtime exists in this phase. */
 export function InitialLauncher() {
   const { pathname } = useLocation();
-  const lobby = /\/(?:lobby|lobby\.html)\/?$/.test(pathname);
-  const locale = localeFromPath(pathname);
+  const route = accountsEnabled ? accountRoute(pathname) : null;
+  const locale = launcherHomeLocale(pathname) ?? 'zh-CN';
   return (
     <LocaleProvider locale={locale}>
       <InitialSurface
-        account={accountsEnabled && /\/login\.html\/?$/.test(pathname)}
-        lobby={lobby}
-        profile={accountsEnabled && /^(?:\/profile\.html|\/u\/[^/]+)\/?$/.test(pathname)}
+        account={route === 'account'}
+        lobby={LOBBY_PATH.test(pathname)}
+        profile={route === 'profile'}
       />
     </LocaleProvider>
   );
