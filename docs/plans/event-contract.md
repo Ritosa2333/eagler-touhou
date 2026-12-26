@@ -241,7 +241,7 @@ mgr 敌机数上限（+0xC4=99999）不构成窗口内约束。
    > **窗长语义（2026-10-23 修订）**：回放窗终点 = 「Boss 第一非符帧 +300」
    > 早退或输入耗尽，二者取先——非固定 10662。10662 是旧弹型口径（3 发×12/
    > 4 帧）下的 udSr01 实测值；自机弹改 .sht 原版语义（2×24/3 帧 + 卫星，
-   > `docs/plans/replay-twin-divergence.md` §3）后 Boss 击破提前，同回放
+   > [原版自机发射对照](https://github.com/Ritosa2333/eagler-touhou/blob/ef16d244171253eed5dcb45958779d59ddc687fe/ports/th13/docs/plans/replay-twin-divergence.md#L79)）后 Boss 击破提前，同回放
    > 窗 = **5883 帧/6764 事件**（nonspell 5583+300）。比对裁决只认
    > `first_divergence_frame=none`，不锚定绝对帧数。
 

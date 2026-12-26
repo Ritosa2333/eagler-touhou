@@ -239,5 +239,5 @@ manager(`DAT_004dc688`) 常备当前设备语义，**Present 边界一次快照�
 7. 阶段状态 `(0,0x18,2)/(0,0xb,0)`（`0045e1e0.c:35-36`）等个别 TSS 值未逐一命名（0xb=11?），不影响主链。
 
 ## 9. 与既有资产的关系
-- 事件流 oracle（stage1_oracle.py/stage1_compare.py）的 RESULT 帧语义可继续沿用：把 H1 快照 + H3 顶点批 + 纹理表序列化成"语义绘制清单"（纹理(槽,entry) / 变换 / 顶点 / 混合 / 层序=提交序），与移植侧同构导出逐帧比对——即 AGENTS.md「渲染语义对齐」的原版侧采集端。
+- 事件流 oracle（stage1_oracle.py/stage1_compare.py）的 RESULT 帧语义可继续沿用：把 H1 快照 + H3 顶点批 + 纹理表序列化成"语义绘制清单"（纹理(槽,entry) / 变换 / 顶点 / 混合 / 层序=提交序），与移植侧同构导出逐帧比对。
 - ANM 数据侧（sprite/script 名、UV）已在 anm-pipeline.md 全量实证，捕获清单只需 (槽, sprite id, matrix, color, blend) 五元组 + 动态纹理事件。
