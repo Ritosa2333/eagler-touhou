@@ -44,15 +44,16 @@ function launcherSource(name) {
  return name === 'runtime/online-resources.mjs' ? 'tools/launcher-local-resources.mjs' : 'site/' + name;
 }
 
-export function launcherRuntimeInputs() {
+export function launcherRuntimeInputs(owner = root) {
+ const pathFor = file => relative(owner, resolve(root, file)).split(sep).join('/');
  const {translationUnits,compilerFlags,sourceFiles}=describeCoreInputs();
  const front=JSON.parse(decoder.decode(read(root,'tools/launcher-runtime-files.json')));
  const paths=['tools/build-runtime.mjs','tools/build-practice-ui.mjs','tools/package-launcher-runtime.mjs','tools/launcher-runtime-files.json',
    'tools/sound-identity-library.js', ...front.map(launcherSource), ...legal.values()];
- const inputs={...sourceFiles};
- for(const name of paths)inputs[name]=sha(read(root,name));
- for(const [name,file] of Object.entries(practiceUiInputs()))inputs[name]=sha(readFileSync(file));
- return {schema:'eagler-touhou/runtime-inputs/1',translationUnits,compilerFlags,inputs};
+ const inputs=Object.fromEntries(Object.entries(sourceFiles).map(([name,digest])=>[pathFor(name),digest]));
+ for(const name of paths)inputs[pathFor(name)]=sha(read(root,name));
+ for(const file of practiceUiInputs())inputs[pathFor(file)]=sha(readFileSync(file));
+ return {schema:'eagler-touhou/runtime-inputs/1',translationUnits:translationUnits.map(pathFor),compilerFlags,inputs};
 }
 
 /** Validate build receipts and artifact bytes before writing a Launcher package. */

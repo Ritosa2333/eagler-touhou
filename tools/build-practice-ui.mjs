@@ -10,11 +10,11 @@ const sources = ['imgui.cpp', 'imgui_draw.cpp', 'imgui_widgets.cpp', 'imgui_tabl
 const practice = 'src/practice/PracticeUi.cpp';
 
 export function practiceUiInputs() {
-  const inputs = {[practice]: join(root, practice)};
+  const inputs = [join(root, practice)];
   for (const file of [...sources, ...readdirSync(imgui).filter(name => /\.(?:h|inl)$/.test(name))])
-    inputs['common/third_party/imgui/'+file] = join(imgui, file);
+    inputs.push(join(imgui, file));
   for (const file of ['PracticeMobilePanels.hpp','PracticeNavigation.hpp','PracticeSpeed.hpp','PracticeSpeed.inc','PracticeKeyMonitor.hpp','PracticeKeyHud.inc'])
-    inputs['common/include/eagler/thprac/'+file] = join(common, 'include/eagler/thprac', file);
+    inputs.push(join(common, 'include/eagler/thprac', file));
   return inputs;
 }
 
