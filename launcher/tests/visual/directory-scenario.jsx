@@ -16,6 +16,7 @@ import '../../app/components/room/room-presentation.css';
 import '../../app/ui/system.css';
 import '../../app/ui/scrollbars.css';
 import '../../app/ui/tailwind.css';
+import '../../app/components/launcher/book-library.css';
 
 // Actual directory owner, room rows and form. Only the manifest and transport
 // are in memory; no relay request, membership or game launch can occur.
@@ -42,7 +43,7 @@ function Scenario(){
   useEffect(()=>{document.body.classList.add('lobby-page','less-motion');void model.start();return()=>{model.dispose();document.body.classList.remove('lobby-page');};},[model]);
   useEffect(()=>{document.documentElement.dataset.bookTheme=theme;document.documentElement.className=theme;},[theme]);
   return <LocaleProvider locale="zh-CN"><MemoryRouter><header className="book-masthead" hidden aria-hidden="true"/>
-    <LobbyDirectoryView service={model.service} assetUrl={assetUrl} masthead={null} products={products} interactive
+    <LobbyDirectoryView service={model.service} assetUrl={assetUrl} masthead={null} rankingsHref="/ratings.html" products={products} interactive
       onSelect={model.select} onActivate={model.select} onNetwork={null}
       onOpenForm={mode=>{if(model.service.prepareForm(mode))setFormOpen(true);}}/>
     <DirectoryRoomDialog service={model.service} assetUrl={assetUrl} open={formOpen} onCloseRequest={()=>setFormOpen(false)}/>

@@ -3,6 +3,8 @@ import {createRoot} from 'react-dom/client';
 import {MemoryRouter} from 'react-router';
 import {LocaleProvider, translate} from '../../app/i18n';
 import {RoomWorkspace} from '../../app/components/room/RoomWorkspace';
+import {useWorkspaceLayout} from '../../app/components/player/workspace-layout';
+import {useWorkspaceViewport} from '../../app/components/player/use-workspace-viewport';
 import {RoomSettingsDrawer} from '../../app/components/room/RoomSettingsDrawer';
 import {MultiplayerSettingsControls} from '../../app/components/room/MultiplayerSettingsControls';
 import {OptionsPanel} from '../../app/components/launcher/OptionsPanel';
@@ -19,6 +21,8 @@ import {createMultiplayerIdentityStore, multiplayerDisplayNameStorageKey} from '
 import {createMultiplayerRoomSessionStore} from '../../src/launcher/multiplayer-room-session.mts';
 import {createMultiplayerPreferenceStore} from '../../src/launcher/multiplayer-preferences.mts';
 import '../../app/ui/foundation.css';
+import '../../app/components/launcher/lobby-options.css';
+import '../../app/components/launcher/shared-options.css';
 import '../../app/components/launcher/book-ui.css';
 import '../../app/components/launcher/book-surfaces.css';
 import '../../app/components/room/room-light.css';
@@ -77,6 +81,8 @@ function fixture() {
 }
 function Scenario() {
   const [model] = useState(fixture), [host,setHost] = useState(null), [stage,setStage] = useState(null), [panel,setPanel] = useState(null), [theme,setTheme] = useState('light');
+  const layout=useWorkspaceLayout('room');
+  useWorkspaceViewport(stage,true);
   const [settingsOpen,setSettingsOpen]=useState(false),[settingsClosing,setSettingsClosing]=useState(false);
   useEffect(()=>{
     document.body.classList.add('mp-room-active');
@@ -97,7 +103,9 @@ function Scenario() {
     <aside style={{position:'fixed',zIndex:1000,bottom:0,left:0,right:0,background:'var(--book-surface)',color:'var(--book-ink)',padding:'6px 12px',font:'12px sans-serif',display:'flex',gap:12,alignItems:'center'}}>
       <span>本地界面示例 | 无网络、无游戏运行</span><button onClick={()=>setTheme(theme==='light'?'dark':'light')}>{theme==='light'?'深色':'亮色'}</button>
     </aside>
-    <section ref={setHost} id="player" className="player active room-workspace" style={{bottom:32,height:'calc(100dvh - 32px)'}}><div ref={setStage} className="player-stage"><div id="gameViewport" className="game-viewport" style={{aspectRatio:'4/3'}}/></div></section>
+    <section ref={setHost} id="player" className="player open room-workspace" data-launcher-document=""
+      data-workspace-compact={layout.compact || undefined} data-workspace-short-landscape={layout.shortLandscape || undefined}
+      style={{bottom:32,height:'calc(100dvh - 32px)'}}><div ref={setStage} className="player-stage"><div id="gameViewport" className="game-viewport"/></div></section>
     <RoomWorkspace service={model.service} network={model.network} workspaceHost={host} workspaceStage={stage}
       context={{launched:false,th09NetworkOverlayOpen:false,launchStage:null,touchEnabled:false,touchMovementMode:'joystick'}} assetUrl={model.assetUrl} quickChat={model.quickChat}
       panel={panel} onOpenPanel={(kind,peerId)=>setPanel({kind,peerId})} onClosePanel={()=>setPanel(null)} onLeave={()=>{}} onCopyRoomCode={()=>{}} onGuide={()=>{}} onOpenSettings={()=>setSettingsOpen(true)} settingsOpen={settingsOpen} settingsClosing={settingsClosing}/>

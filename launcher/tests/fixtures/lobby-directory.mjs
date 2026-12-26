@@ -6,9 +6,11 @@ export function createLobbyDirectoryFixture(now = Date.now()) {
   const manifest = {
     schema: 'eagler-touhou/site-manifest/1', protocol: 'eagler-touhou/1', profile: 'visual-directory',
     shared: {resourceMode: 'hosted', testBuild: true, vanillaFont: 'font.ttf', unicodeFont: 'font.otf', netplayRelay: 'wss://directory.visual.invalid/netplay'},
-    games: Object.fromEntries(Object.entries(PRODUCT_GAMES).map(([id, product]) => [id, {
+    // Only publish multiplayer builds, excluding the separately pinned TH128 preview.
+    games: Object.fromEntries(Object.entries(PRODUCT_GAMES).filter(([id, product]) =>
+      'multiplayerRuntime' in product && id !== 'th128').map(([id, product]) => [id, {
       runtime: `visual-fixture-runtime/${id}.html`,
-      ...('multiplayerRuntime' in product ? {multiplayerRuntime: `visual-fixture-runtime/${id}-mp.html`} : {}),
+      multiplayerRuntime: `visual-fixture-runtime/${id}-mp.html`,
       gameData: {path: product.package.dataTarget.slice(1), bytes: 1, sha256: digest, version: `sha256-${digest}`, layout: `sha256-${digest}`},
       music: {midi: {files: []}},
     }])),
