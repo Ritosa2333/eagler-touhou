@@ -11,6 +11,7 @@ import {resolveRoomInvite, normalizeRoomCode, clearRoomUrlParams, roomRouteHisto
 import {encodeRoomInvite, ROOM_INVITE_KEY} from '../../src/launcher/room-invite.mts';
 import {localeHome, uiLocaleSearch, type UiLocale} from '../../src/launcher/i18n.mts';
 import {updateSearchParameters} from '../../src/launcher/url-query.mts';
+import {isLauncherHomePath} from './addresses';
 import {navigateSurfaceLayer, SurfaceLayersContext, type LayerEntry, type LayerValue} from './surface-layer';
 import {UnsavedChangesContext, type UnsavedChangesGuard} from './unsaved-changes';
 const noDecisionSubscription = () => () => {};
@@ -826,10 +827,10 @@ export function SurfaceNavigationProvider({dirty, isEditing, onDiscard, decision
     }});
   }
   function setLocaleAddress(locale: UiLocale) {
-    const base = new URL(href(location), 'https://launcher.invalid');
-    const shared = /\/(?:login|profile)\.html\/?$/.test(location.pathname) || address.context === 'lobby';
-    const destination = new URL(/\/login\.html\/?$/.test(location.pathname) ? 'login.html' : /\/profile\.html\/?$/.test(location.pathname) ? 'profile.html' : address.context === 'lobby' ? 'lobby.html' : localeHome(locale), base);
-    const next = {pathname: destination.pathname, search: uiLocaleSearch(location.search, locale, shared), hash: location.hash};
+    const home = isLauncherHomePath(location.pathname);
+    const pathname = home ? new URL(localeHome(locale), 'https://launcher.invalid').pathname
+      : location.pathname.replace(/^\/lobby(?:\.html)?\/?$/, '/lobby.html');
+    const next = {pathname, search: uiLocaleSearch(location.search, locale, !home), hash: location.hash};
     const state = plainState(location.state);
     // main keeps history.state through locale replacement. Our href checks are
     // provenance validation, so rebase only the current entry's known owners.

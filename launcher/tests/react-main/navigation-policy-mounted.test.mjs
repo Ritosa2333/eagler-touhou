@@ -48,7 +48,7 @@ async function settle(action = () => {}) {
   await React.act(async () => {action(); await new Promise(resolve => setTimeout(resolve, 5));});
 }
 function href() {const {pathname, search, hash} = mounted.router.state.location; return pathname + search + hash;}
-async function mount(initial = {pathname: '/', search: '?keep=a%20b', hash: '#original', state: {unrelated: 7}}) {
+async function mount(initial = {pathname: '/', search: '?keep=a%20b', hash: '#original', state: {unrelated: 7}}, basename = '/') {
   const controls = {navigation: null, setEditing: null, setDirty: null, setPlayer: null, setTitle: null, discardCount: 0, closeCount: 0, closeResult: true, leaveCount: 0, available: () => true, routeSelections: []};
   function Probe({editing, endEditing}) {
     const navigation = owner.useSurfaceNavigation(); controls.navigation = navigation;
@@ -66,7 +66,7 @@ async function mount(initial = {pathname: '/', search: '?keep=a%20b', hash: '#or
       requestRuntimeClose: async () => {controls.closeCount++; const result = await controls.closeResult; if (result) {setPlayer(false); setTitle(false);} return result;},
     }, React.createElement(Probe, {editing, endEditing: setEditing})));
   }
-  const router = createMemoryRouter([{path: '*', element: React.createElement(Harness)}], {initialEntries: [initial]});
+  const router = createMemoryRouter([{path: '*', element: React.createElement(Harness)}], {initialEntries: [initial], basename});
   const element = env.document.createElement('div'); env.document.body.append(element);
   const root = createRoot(element); mounted = {root, router, controls};
   await settle(() => root.render(React.createElement(RouterProvider, {router})));
@@ -78,6 +78,19 @@ const decisionOpen = () => env.document.getElementById('decisionDialog').open;
 test('all localized home documents share notice and gesture ownership', () => {
   for (const path of ['/', '/index.html', '/en.html', '/ja.html', '/index.html/', '/en.html/', '/ja.html/']) assert.equal(owner.isLauncherHomePath(path), true, path);
   for (const path of ['/profile.html', '/login.html', '/lobby.html', '/ui-review.html', '/unknown']) assert.equal(owner.isLauncherHomePath(path), false, path);
+});
+
+for (const [path, destination] of [
+  ['/u/alice', '/u/alice?keep=a%20b&keep=%2f%2F&lang=ja#edit'],
+  ['/u/lobby', '/u/lobby?keep=a%20b&keep=%2f%2F&lang=ja#edit'],
+  ['/lobby/', '/lobby.html?keep=a%20b&keep=%2f%2F&lang=ja#edit'],
+  ['/en.html/', '/ja.html?keep=a%20b&keep=%2f%2F#edit'],
+]) test(`locale switch keeps the current page under its mount: ${path}`, async () => {
+  const controls = await mount({pathname: '/play' + path, search: '?lang=en&keep=a%20b&keep=%2f%2F', hash: '#edit', state: {unrelated: 7}}, '/play');
+  await settle(() => controls.navigation.setLocaleAddress('ja'));
+  assert.equal(href(), '/play' + destination);
+  assert.equal(mounted.router.state.historyAction, 'REPLACE');
+  assert.equal(state().unrelated, 7);
 });
 
 test('directory product normalization preserves locale, opaque query bytes, hash and history state', async () => {
