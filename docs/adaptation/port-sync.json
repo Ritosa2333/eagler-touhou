@@ -2056,6 +2056,35 @@
               "note": "单人和多人同步窗口缓冲尺寸固定与退出全屏恢复。单人浏览器回归覆盖窗口尺寸调整。"
             }
           ]
+        },
+        "keyboard-bomb": {
+          "paths": [
+            "portable/sdl/Application.cpp",
+            "portable/sdl/Game.cpp",
+            "portable/sdl/Game.hpp",
+            "site/game-sdl.mjs",
+            "scripts/check-sdl-browser.mjs",
+            "tests/sdl-boundary.test.mjs"
+          ],
+          "base": "8092cd056b81990197a6cc593d6f44e430237685",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "1da6aa072e60b6308c6f340ef72f15fbfe929ea1",
+              "source": "8092cd056b81990197a6cc593d6f44e430237685",
+              "targetHead": "42b30f3e300f5b2dcc6cfe83b9e39201e73e8d84",
+              "paths": [
+                "ports/th12-mp/portable/sdl/Application.cpp",
+                "ports/th12-mp/portable/sdl/Game.cpp",
+                "ports/th12-mp/portable/sdl/Game.hpp",
+                "ports/th12-mp/portable/sdl/Multiplayer.cpp",
+                "ports/th12-mp/scripts/check-sdl-multiplayer-browser.mjs",
+                "ports/th12-mp/site/game-sdl.mjs",
+                "ports/th12-mp/tests/sdl-boundary.test.mjs"
+              ],
+              "note": "两版均接收帧间短按，失焦后忽略无首按的重复事件。多人版在采集本地输入后清除待处理的放弹按键，双人和三人浏览器回归覆盖延迟与回滚。"
+            }
+          ]
         }
       }
     },
