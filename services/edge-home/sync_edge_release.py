@@ -58,8 +58,9 @@ def fingerprint(source, tools):
          'release-catalog.json', 'deployment.json', 'release-manifest.json')]})
     identity = [(str(p.relative_to(source)), digest(p.read_bytes())) for p in paths]
     tool_files = {*tools.glob('*.mjs')}
-    if (tools / 'sync.py').exists():
-        tool_files.add(tools / 'sync.py')
+    program = tools / pathlib.Path(__file__).name
+    if program.exists():
+        tool_files.add(program)
     identity += [(p.name, digest(p.read_bytes())) for p in sorted(tool_files)]
     return digest(json.dumps([str(source), identity]).encode())
 

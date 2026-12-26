@@ -6,4 +6,4 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 StateDirectory=eagler-turn-selection
-ExecStart=/usr/bin/python3 /opt/eagler-turn-selection/sync-turn-selection.py /etc/eagler-turn-monitor/selection-sync.json
+ExecStart=/usr/bin/python3 /opt/eagler-turn-selection/sync_turn_selection.py /etc/eagler-turn-monitor/selection-sync.json

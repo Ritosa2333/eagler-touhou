@@ -5,7 +5,7 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/opt/eagler-edge-sync/venv/bin/python /opt/eagler-edge-sync/sync.py /etc/eagler-edge-sync/config.json
+ExecStart=/opt/eagler-edge-sync/venv/bin/python /opt/eagler-edge-sync/sync_edge_release.py /etc/eagler-edge-sync/config.json
 UMask=0077
 NoNewPrivileges=true
 PrivateTmp=true

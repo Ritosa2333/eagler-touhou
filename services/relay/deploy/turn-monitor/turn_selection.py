@@ -101,7 +101,7 @@ def status(nodes, matrix, state):
 
 
 def select(config):
-    from monitor import atomic_json
+    from turn_probe import atomic_json
 
     matrix = json.loads(pathlib.Path(config['summary']).read_text())
     now = time.time()

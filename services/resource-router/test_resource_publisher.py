@@ -6,7 +6,7 @@ import threading
 import unittest
 from unittest.mock import patch
 
-spec = importlib.util.spec_from_file_location('publication', Path(__file__).with_name('publication.py'))
+spec = importlib.util.spec_from_file_location('publication', Path(__file__).with_name('resource_publisher.py'))
 p = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(p)
 

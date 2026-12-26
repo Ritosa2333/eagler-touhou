@@ -11,7 +11,7 @@ import types
 if sys.platform == 'win32':
     sys.modules.setdefault('fcntl', types.ModuleType('fcntl'))
 
-import sync
+import sync_edge_release as sync
 
 
 class SyncTests(unittest.TestCase):

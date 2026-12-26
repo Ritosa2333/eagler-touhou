@@ -9,8 +9,8 @@ from turn_selection import evaluate, status
 
 
 DEPLOY = pathlib.Path(__file__).resolve().parent.parent
-publish = runpy.run_path(str(DEPLOY / 'export-turn-selection.py'))['publication']
-apply = runpy.run_path(str(DEPLOY / 'sync-turn-selection.py'))['apply']
+publish = runpy.run_path(str(DEPLOY / 'export_turn_selection.py'))['publication']
+apply = runpy.run_path(str(DEPLOY / 'sync_turn_selection.py'))['apply']
 NODES = ['main', '1145', '218', 'turnali1']
 
 

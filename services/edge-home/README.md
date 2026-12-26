@@ -9,7 +9,7 @@
 ```sh
 python3 -m venv /opt/eagler-edge-sync/venv
 /opt/eagler-edge-sync/venv/bin/pip install -r services/edge-home/requirements.txt
-/opt/eagler-edge-sync/venv/bin/python services/edge-home/sync.py /etc/eagler-edge-sync/config.json
+/opt/eagler-edge-sync/venv/bin/python services/edge-home/sync_edge_release.py /etc/eagler-edge-sync/config.json
 ```
 
 `source` 指向已导出的权威发布目录，`stateDirectory` 保存同步锁和 `published.json`。`resourceOrigins` 与可选的 `localResourceSources` 提供文件来源，下载后核对长度和 SHA-256。`maxStorageBytes` 限制对象存储容量；凭据和私有配置不进入发布目录。
@@ -46,7 +46,7 @@ Cloudflare API 使用支持 HTTP/2 的 HTTPX 客户端。直连不稳定时，�
 
 ```sh
 node --test services/edge-home/test-worker.mjs services/edge-home/test-resource-gateway.mjs
-python3 -m unittest discover -s services/edge-home -p 'test_sync.py'
+python3 -m unittest discover -s services/edge-home -p 'test_sync_edge_release.py'
 ```
 
 测试使用临时目录、模拟资源桶和发布 API，覆盖数据限制、字体与语言资源、内容身份、流式上传和校验失败回退。实际 Cloudflare 发布、外部出口与游戏启动按上述发布流程另行验收。Windows 可运行纯逻辑测试，生产文件锁仍在 Linux 上验收。
