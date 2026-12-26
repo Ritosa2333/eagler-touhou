@@ -1,6 +1,6 @@
 # 联机输入时序与 Adonis
 
-Adonis 在实际游戏输入通道上测量 RTT，协商输入延迟 `D` 与预测预算 `P`，并在运行期保持 60 Hz 逻辑帧。产品入口与适配总览见[适配文档](../adaptation/README.md)，回滚所有权见[回滚运行参考](rollback.md)。
+开局前先确认两件事。玩家输入走哪条[通道](../../services/relay/docs/protocol.md#玩家输入通道)？各席位同意把本次按键放在哪一帧执行？本页说明当前的时序协商。重算与输出见[回滚运行参考](rollback.md)。
 
 旧 Adonis 操作说明保留为基线 `991e7cdf9060252e022eba25431254c6a0ce73e9` 的历史材料：[Adonis adaptation playbook](https://github.com/Ritosa2333/eagler-touhou/blob/991e7cdf9060252e022eba25431254c6a0ce73e9/launcher/docs/playbooks/adonis-adaptation.md)。本页按当前源码记录参数和负责模块。
 
@@ -12,31 +12,31 @@ Adonis 在实际游戏输入通道上测量 RTT，协商输入延迟 `D` 与预�
 | Launcher 选项 | [`multiplayer-runtime-options.mts`](../../launcher/src/launcher/multiplayer-runtime-options.mts)、`multiplayer-lobby-snapshot.mts` | 校验房间选项并把 mode、手动/自动 D、预测 reserve、产品预测上限传给 Runtime。 |
 | 实际测量与协商 | [`AdonisStartup`](../../common/include/eagler/netplay/AdonisStartup.hpp)、[`AdonisConnection`](../../common/include/eagler/netplay/AdonisConnection.hpp) | 通过既有 `PeerTransport` 在逻辑帧 0 前测量、合并各链路结果并提交共同选择。 |
 | 运行期网络 | [`SessionChannel`](../../common/include/eagler/netplay/SessionChannel.hpp)、[`AdonisPhase`](../../common/include/eagler/netplay/AdonisTiming.hpp) | 发送输入/维修包；可选地计算帧节奏校正建议。 |
-| 标题帧推进 | 标题自己的 `NetplayRuntime`、Session/Driver 和 World journal | 完成资源加载、帧零准入、输入采样、预测或等待、恢复及输出提交。 |
+| 游戏推进 | 各作的会话、帧驱动与状态记录 | 加载资源，确定何时开始第 0 帧，采样输入，决定预测或等待，恢复状态并提交输出。 |
 
-Launcher 房间回报和 UI 状态展示测量结果；Native Runtime 在本地同一输入通道上验证、协商和固定运行参数。Replay/观战流收到的已确认逻辑帧按其协议时序播放，不重复应用玩家输入延迟。
+启动器展示协商结果。采用公共 Adonis 的游戏在实际输入通道上测量，开局前固定输入延迟 `D` 和允许的预测领先量 `P`。
 
 房间分别按 `rollbackLimit`、`measuredStartup` 显示回滚开关和开局延迟测量选项。启用回滚后，房间收起手动延迟设置。
 
-大厅网络检测中的 TURN 延迟是单个客户端到 TURN 服务的往返估计，通过同浏览器双端中转回环的实际 DataChannel 回显折算。游戏右下角延迟读取当前玩家间 ICE 候选对的完整往返时间；双方经同一 TURN 节点中转时，完整往返约为双方到节点的往返时间之和。
+网页大厅网络检测中的 TURN 延迟是单个客户端到 TURN 服务的往返估计，通过同浏览器双端中转回环的实际 DataChannel 回显折算。使用 WebRTC 时，游戏右下角延迟读取当前玩家间 ICE 候选对的完整往返时间；双方经同一 TURN 节点中转时，完整往返约为双方到节点的往返时间之和。
 
-TURN 检测两端并行收集中继候选，通过 Trickle ICE 及时交换地址，在可用候选对打开 DataChannel 后立即测量。部分端口响应较慢时，已打通的路径即可给出结果。检测验证所选候选对两端均为 relay，并以实际回显计时；建立阶段共用 36 秒上限，结束后释放候选监听、通道和两端连接。该检测适用于全部多人作品。
+TURN 检测两端并行收集中继候选，通过 Trickle ICE 及时交换地址，在可用候选对打开 DataChannel 后立即测量。部分端口响应较慢时，已打通的路径即可给出结果。检测验证所选候选对两端均为 relay，并以实际回显计时；建立阶段共用 36 秒上限，结束后释放候选监听、通道和两端连接。这项网页检测不测原生 UDP 对局。
 
-## 区域入口与代理联机
+## Relay 入口自动切换
 
-主站按实际出口的地理位置识别中国大陆、香港、澳门、台湾，使用包含运营商 Geofeed 的 IPv4、IPv6 地址表。中国地区使用 VPS 页面与 TURN，国际文档导航交由 CF 节点执行地区策略。站点清单、Service Worker 和资源发现接口保留本站地址，使已经打开的页面在网络切换后继续读取同源配置。
+[站点清单](../../launcher/src/contracts/site-manifest.mts)用 `shared.netplayRelay` 指定首选入口，`shared.netplayRelayFallbacks` 最多列三个备用入口。这些地址应转发到同一个房间服务。备用入口能绕开一条失效的网络路径，无法接管另一个服务进程的房间状态。
 
-日本来源的在线 HTTP 与大厅 WebSocket 在入口拒绝。Service Worker 保留本地离线页面，在线大厅准入由实际网络请求和 WebSocket 握手决定。
+[网页启动器](../../launcher/app/session/browser-session.ts)让大厅目录、等待室和连接检测共用[选路记录](../../launcher/src/launcher/relay-entry-routing.mts)。建立连接失败或超过默认的两秒时，按顺序尝试下一入口，保留原查询中的房间、局次和成员身份。当前页面优先复用上次成功的入口。游戏启动时读取已选地址。
 
-VPS TURN 同时提供原有 UDP、TCP 候选和 `turns:relay.touhouonline.com:8443?transport=tcp` 加密备用入口。TLS 入口把连接转交既有 TURN，复用短期身份、配额和中继分配；代理线路可通过实际 relay 候选对完成大厅检测。证书更新后自动 reload TLS 入口，原 TURN 与 Relay 持续运行。中国地区的这条备用路径使用 VPS，CF TURN 的预算与停用监控独立执行。
+已连通后断线，交给相应的重连流程。应用拒绝连接时保留拒绝原因。切换入口不会重发已发出的消息。[入口测试](../../launcher/tests/react-main/relay-entry-routing.test.mjs)覆盖超时、迟到事件、取消和身份传递。
 
-TURN 节点由既有质量与容量监控统一选择。选择结果通过受限 SSH 只读导出，独立于网页发布同步到 TLS 入口和实际承载房间的 Relay；两段同步各每 15 秒检查一次。TLS 上游先完成 reload，再发布对应节点的短期凭据配置，Relay 在新连接读取配置时生效。已有连接继续使用已经建立的中继分配。
+### 部署时怎么核对
 
-同步校验节点白名单、配置时效和 TLS 上游对应关系，原子更新私有配置，并记录所选节点、评估时间与最近成功时间。失效或不一致的发布保留当前配置并使同步任务报错。整站镜像不再写入 TURN 配置。部署与隔离切换检查见 [TURN 选择同步记录](../../archive/turn-fallback-20261028/README.md)，其验证范围为选择发布链、双端浏览器实际中继和服务进程连续性，适用于全部多人作品。
+- 先区分网页入口、房间入口和游戏输入通道。能离线打开网页只说明本地资源还在。在线准入要分别核对实际 HTTP 请求和 WebSocket 握手。
+- 更换代理时先转发到既有房间，验证不同入口的玩家和观众能进入同一局。按[部署说明](../../services/relay/deploy/README.md)核对代理来源与客户端配额，再测试旧客户端重连。
+- 测试站与正式站的切换见[发布流程](../../launcher/docs/RELEASE.md)。镜像同步、TURN 配置和房间进程的更新各有自己的生效时间。更换站点目录后，仍要验证既有对局能继续、新局能建立。
 
-旧站的站点清单与 Host 清单统一使用 `relay.touhouonline.com`，旧 WebSocket 地址也转发至同一 Relay，兼容已有缓存的客户端。旧代理覆盖客户端 IP 请求头，新入口只信任该旧代理的精确地址，再向内部 Relay 覆盖转发真实地址。两个入口共用房间与按客户端 IP 划分的配额，离开房间后释放对应配额。
-
-同一 Relay 的多个入口共用对局身份。th08、th10、th11、th12、th15 按作品、房间和开局局次计算原生会话 ID，玩家与旁观者即使选择不同域名、端口或代理路径，也能进入同一局。连接继续使用各自选定的入口，种子、席位、玩法和运行包版本分别执行原有准入校验。
+2026 年 10 月的[备用入口](../../archive/relay-entry-20261027/deployment.md)、[镜像切换](../../archive/hk-mirror-relay-20261028/deployment.md)和 [TURN 同步](../../archive/turn-fallback-20261028/README.md)保留了当时的配置和验证结果。[旧版区域说明](https://github.com/Ritosa2333/eagler-touhou/blob/ef16d244171253eed5dcb45958779d59ddc687fe/docs/architecture/netplay.md#区域入口与代理联机)用于追溯。当前域名、区域准入和节点选择以实际部署配置为准。
 
 ### 信令与对局的连接生命周期
 
@@ -44,11 +44,11 @@ TURN 节点由既有质量与容量监控统一选择。选择结果通过受限
 
 房间服务保存大厅、席位、开局与旁观状态。进程替换需要重新建立这些连接，正在建连的会话按新状态重试；旁观历史由所属进程管理。发布房间服务时，分别核对已连接对局、开局、返回房间和旁观，TURN 进程沿自己的生命周期运行。
 
-## 房间手动丢包测试
+## 网页房间手动丢包测试
 
-运行期公共传输通过当前路径和 TURN 备用路径的端到端回显比较质量，保留游戏会话并协调双方换路。测量启动阶段沿用同一实际通道，开局后启用质量选路。组件、消息边界、成本与验证入口见[联机自适应选路](netplay-routing.md)。
+房间里的检测只反映当次探测。开局时使用的链路、打到一半切换的链路都可能与它不同。WebRTC 路径的实测和切换条件见[联机自适应选路](netplay-routing.md)。
 
-在房间中点击自己的玩家卡片，打开个人状态面板后选择「测试丢包率」。一次操作分别测量与房内其他玩家的直连和 TURN 路径，展示「你 → 对方」和「对方 → 你」的本次消息丢失比例，适用于全部多人作品。
+在房间中点击自己的玩家卡片，打开个人状态面板后选择「测试丢包率」。一次操作分别测量与房内其他玩家的直连和 TURN 路径，展示「你 → 对方」和「对方 → 你」的本次消息丢失比例。
 
 [`room-network.mts`](../../launcher/src/launcher/room-network.mts) 复用房间的独立 ICE 探测连接。直连连接只配置 STUN，TURN 连接强制 relay，测试结果按路径分开保留。[`room-packet-loss.mts`](../../launcher/src/launcher/room-packet-loss.mts) 使用可靠通道协调测试、交换收发摘要，使用 `ordered:false, maxRetransmits:0` 的专用通道发送 300 个 96 字节消息，间隔 16 ms。末尾保留 1 秒接收窗，再以唯一序号计数计算两个方向的比例；重复包不增加接收数，接收窗内的乱序正常计入。
 
@@ -58,7 +58,7 @@ TURN 节点由既有质量与容量监控统一选择。选择结果通过受限
 
 ### 优先使用 TURN
 
-同一个人面板提供「优先使用 TURN」开关。选择按本机保存，所有多人作品共用，默认关闭；下一次开局建立连接时生效。每名玩家独立选择，任一方启用即可让与其相连的游戏链路经过 TURN。
+同一个人面板提供「优先使用 TURN」开关。选择按本机保存，网页多人作品共用，默认关闭；下一次开局建立连接时生效。每名玩家独立选择，该偏好只影响使用相应 WebRTC 路径的连接。
 
 Launcher 将本机偏好通过 `netplayPreferTurn` 传给 Runtime。公共 `BrowserPeerTransport` 在启用时使用 `iceTransportPolicy: 'relay'`，让游戏输入与可靠控制通道共同走 TURN；连接恢复继续沿用这项策略。游戏 WebSocket 回退由产品和服务端的显式开关共同控制，默认使用 RTC。关闭本机 TURN 偏好后，由浏览器在直连与 TURN 候选中选择路径。
 
@@ -77,7 +77,14 @@ Launcher 将本机偏好通过 `netplayPreferTurn` 传给 Runtime。公共 `Brow
 
 ## 启动时序
 
-Adonis 用于声明 `inputTiming.measuredStartup` 的产品。准备顺序如下：
+[产品目录](../../common/contracts/product-catalog.mjs)中的 `measuredStartup` 表示房间可以选择实测，具体测量方法要看游戏入口。
+
+- **公共 Adonis** 在 60 Hz 下按最差链路的第 95 百分位往返时间估算单程延迟。下文的协商步骤和公式适用于这条路径。
+- **th05 网页多人** 由[游戏循环](../../ports/th05-mp/web/shell.mjs)按 56 Hz 推进。[开局协商](../../ports/th05-mp/web/multiplayer.mjs)按各端观测到的最长往返时间折算整帧，向上取整后再加一帧，自动纯延迟最多九帧。房主取各端建议的最大值。
+
+例如每次往返都是 40 毫秒，自动纯延迟下，公共算法排入两帧，th05 排入四帧。两者连所取的网络时间都不同。排查时要核对实际传入游戏的延迟值。
+
+### 公共 Adonis 协商
 
 1. 标题建立会话 ID、玩家席位、seed、游戏 ABI 和传输；加载游戏资源并构造即将运行的标题世界。
 2. Runtime 将 `worldReady=true` 交给 `AdonisConnection::Pump()`。世界就绪后开始 Startup；`SessionGate` 与首帧真实输入共同控制帧 0 的开始。
@@ -97,61 +104,53 @@ RTT 表示探针往返时间，两端时间戳来自同一本地时钟。假设�
 
 ## `D` 与 `P` 的计算
 
-当前 [`AdonisStartup::Choose()`](../../common/include/eagler/netplay/AdonisStartup.hpp) 由最差链路的 p95 计算完整 RTT 预算 `B`：
+当前 [`AdonisStartup::Choose()`](../../common/include/eagler/netplay/AdonisStartup.hpp) 由最差链路的 p95 计算单程帧预算 `B`：
 
 ```text
 B = max(1, ceil(floor(worst_p95_RTT_us / 2) * 60 / 1_000_000))
 ```
 
-60 Hz 下每帧 16.67 ms。`D` 是本地采样到逻辑帧之间排入的输入帧数；`P` 是允许的预测领先帧数，二者是不同预算。自动选项的结果：
+在 60 Hz 下，每帧约 16.67 毫秒。`D` 决定本地按键延后几帧生效，`P` 决定最多可以领先已收到的输入几帧。
 
 | 模式 | `P` | `D` | 解释 |
 | --- | ---: | ---: | --- |
 | 纯延迟 `mode=1` | 0 | `B` | 所有席位需要该帧真实输入后再推进。 |
-| 混合 `mode=2` | `min(reserve, B-1)` | `B-P` | `reserve` 为 1 或 2；将最多两帧 RTT 预算用作预测领先，自动 D 至少保留一帧。 |
+| 混合 `mode=2` | `min(reserve, B-1)` | `B-P` | `reserve` 为 1 或 2；将最多两帧 帧预算用作预测领先，自动 D 至少保留一帧。 |
 
 手动请求 `D` 时，Runtime 保留用户输入的 D（产品当前允许范围内，通常 0–9）。纯延迟的 `P=0`；混合模式的 `P=min(reserve, B)`，reserve 为 1 或 2。手动 D 不因预测 reserve 被改写。
 
-自动纯延迟使用 `D=B`。自动 D 超出产品可用范围时，启动报告所需预算与产品范围。会话期间 D、P 保持固定，运行期校正作用于外层帧的墙钟节奏。
+自动 D 超出产品可用范围时，启动报告所需预算与产品范围。会话期间 D、P 保持固定，运行期校正作用于外层帧的墙钟节奏。
 
 ## 运行期节奏校正
 
 [`AdonisPhase`](../../common/include/eagler/netplay/AdonisTiming.hpp) 在每端记录“某帧何时到达”和“该逻辑帧何时到期”，每 16 个逻辑帧汇总一次每个远端的等待和领先时间。统计使用同一台设备的单调时钟，网络重传和重模拟不重写第一次到达/到期时间。
 
-当本端确实等待远端时，校正值以窗口平均等待时间减去已协商的 P 允许量；若无等待，再用双方的领先差做小幅校正。单次建议最多 8 ms，按标题允许方式从新到的墙钟时间中扣除。各逻辑帧按固定 `1/60` 秒步长依次执行。
+当本端确实等待远端时，校正值以窗口平均等待时间减去已协商的 P 允许量；若无等待，再用双方的领先差做小幅校正。单次建议最多 8 ms，按游戏允许的方式从新到的墙钟时间中扣除。校正不改变逻辑步长。
 
 接线分别位于 [`SessionChannel::Pump()`](../../common/core/netplay/SessionChannel.cpp) 的阶段样本收发和标题外层帧日程：TH08 `NetworkFrameSchedule`、TH09 `RollbackSession::PacedElapsedMs()`、TH10 `NetplayRuntime::PacedElapsedSeconds()`、TH11 `NetplayRuntime::PacedElapsed()`。标题选择何时消费建议值；`SessionChannel` 不模拟游戏帧。
 
-th08/09/10/11 的混合/纯延迟模式可交换 AdonisPhase 信息；th15 在纯延迟和混合模式启用 AdonisPhase，混合模式采用协商的预测量。直接回滚使用零帧输入延迟与十二帧预测窗口。
+th08、th09、th10、th11、th15 的纯延迟和混合模式可交换 `AdonisPhase` 信息。直接回滚、纯延迟与混合模式的预测范围分别核对。
 
 ## 输入捕获与帧零
 
 - 设备采样在逻辑层有一个所有者。新采样被安排到 `captureFrame + D`；重传、修复、纠正和 Replay 重放复用已保存的帧值。
 - 纯延迟模式使用 `CoreConfig::allowPrediction=false`。`PrepareFrame()` 等待该帧全部席位的实际输入后推进；历史窗负责保存输入和确认记录。
-- Hybrid 的 P 是对网络输入前沿的允许距离，不会缩短标题的最大回滚历史。动作边沿仍按标题 `predictableButtons` 策略决定是否预测。
+- 混合模式的 `P` 限制可以比已收到的输入领先多少帧，游戏仍保留完整回滚历史。哪些按键边沿允许预测取决于 `predictableButtons`。
 - 帧零的会话/世界启动输入要求真实一致。Adonis 不预测世界初始化数据；每个 Runtime 在测量提交前保持逻辑模拟关闭。
 - 网络传输泵、ACK、重传和音频泵独立于逻辑帧推进。输入帧因确认等待而阻塞时，只重试已到期的那个逻辑帧。
 - th15 使用公共 `PendingFrameSchedule` 保存到期更新。收包可以唤醒重试和历史纠正；呈现后的续算只消费已经积累的时钟额度。历史纠正复用已采样输入，最后一帧提交完整画面。
 - 玩家输入延迟只应用于玩家实时采样。Replay 和观战数据已经是确认后的逻辑帧；播放端以其帧号推进，不再额外排入 D。
 - 音频、文件写入和观战发布按帧确认顺序提交，状态恢复由独立模块管理。纯延迟模式也采用这一提交顺序。
 
-## 产品声明与标题差异
+## 房间选项与游戏历史
 
-产品目录定义可选功能；各作 C++ 分别实现 history、预测算法和存档 owner。两层配置对应如下：
+[`multiplayerInputTimingPolicy()`](../../common/contracts/product-catalog.mjs)解释房间选项。检查回滚上限时，先分清三个数。
 
-| 产品 | 产品目录输入时序 | 标题帧策略 | 可见实现差异 |
-| --- | --- | --- | --- |
-| TH08MP | `rollbackLimit=8`、`sendPredictionLimit=8`、实测启动 | `NetplayRuntime` 使用 8 帧回滚 core；`WorldJournal` 捕获游戏状态 | 2–3 人；Adonis 在世界准备后经 `NetworkConnection` 启动。 |
-| TH09MP | `rollbackLimit=8`、实测启动、手动延迟到 9；2 人 | `RollbackSession::History=8`；Rollback、Delay、Hybrid 共用标题输入核心 | 自有 `Application.cpp` 恢复/Present 调度和菜单生命周期输入边界。 |
-| TH10MP | `rollbackLimit=12`、实测启动；目录未显式设置 `sendPredictionLimit` | `NetplayRuntime.cpp` 设置 `CoreConfig::maxRollbackFrames=12` | 公共策略读取缺省发送预测上限 8；标题 C++ 状态窗为 12，两者字段含义和 owner 不同。 |
-| TH11MP | `rollbackLimit=12`、`sendPredictionLimit=12`、实测启动、手动延迟到 9 | `SessionSetup::MaxRollbackFrames=12`；Mode 0/2 可预测，Mode 1 精确输入 | 定时启动支持 2–3 人；直接回滚 Mode 0 可不运行测量，Mode 1/2 使用校准。 |
-| th15 MP | `rollbackLimit=12`、`sendPredictionLimit=12`、实测启动、手动延迟到 9 | 默认直接回滚；Mode 0/2 允许预测，Mode 1 使用精确输入 | 零帧输入延迟、收包唤醒与呈现后续算；暂停、对话和场景工厂使用真实输入边界。 |
+- `rollbackLimit` 表示产品声明的回滚范围。
+- `sendPredictionLimit` 约束房间允许配置的发送预测上限。缺省值由上述函数解释。
+- 游戏实际保留多少帧，取决于[回滚配置与状态记录](rollback.md#各作如何恢复状态)。不要从启动器显示的值推断历史长度。
 
-产品时序声明见 [`product-catalog.mjs`](../../common/contracts/product-catalog.mjs)；统一解释函数 `multiplayerInputTimingPolicy()` 的缺省预测上限为 8。TH10 当前目录未显式写 `sendPredictionLimit`，但标题 C++ `CoreConfig.maxRollbackFrames` 设为 12。审阅具体调度上限时要分别追踪 UI/Relay 产品值与 Native Runtime frame admission 字段。
-
-TH06/TH07 使用各自的时序策略。默认 UI 配方读取实际房间配置中的所选值，产品上限用于选项校验。
-
-测量启动只接受 Adonis Delay `mode=1` 或 Hybrid `mode=2`。th08/09/10 可选择不启用 Adonis 的直接回滚路径；th11、th15 的 Mode 0 直接启动回滚，Mode 1/2 使用实测启动。
+开局直接回滚时可以跳过测量。调查选择了哪种模式，要同时看房间选项、游戏收到的参数和测量提交记录。
 
 ## 调试启动问题
 
@@ -171,43 +170,15 @@ Adonis 状态依次经历 `WaitingPeer`、`Measuring`、`Negotiating`、`Committ
 
 TH09 使用单独的 [`th09_startup_info`](../../ports/th09/web/cpp/sdl/Application.cpp) 导出，27 个 `u32` 词的 schema 为 3，包含其两人本地/对端摘要、Selected D/P 和重试状态。阅读或改动浏览器状态解析时，按标题实际导出布局核对字段数和 schema。
 
-## TH08 与 TH09 的实用经验
+## 两种接入方式
 
-### TH08
+### th08
 
-TH08 已把 `AdonisConnection` 放在现有标题输入 transport 之上，`NetworkConnection` 先完成测量，再配置共同 delay/prediction 并进入 `SessionChannel`。`RollbackDriver` 只在稳定游戏世界允许纠正，独立维护本地捕获前沿；确认输出从该标题自己的 Journal、音频和 Replay 队列排出。
+th08 由 `NetworkConnection` 在世界就绪后启动 `AdonisConnection`，共同参数生效后再进入 `SessionChannel`。
 
-TH08 的历史 Update 基准中，Bullet job 占约 88–91%，活动区域索引据此集中优化该路径。活动取消区域缓存只在 Item 更新后至 Bullet/Laser 更新前有效，正向与重模拟每帧重建；对象顺序、活动检查、命中计数、精确几何和特殊边界回退保持一致。历史候选基准详见固定 SHA 下的 [TH08 复用实验](https://github.com/Ritosa2333/eagler-touhou/blob/991e7cdf9060252e022eba25431254c6a0ce73e9/launcher/docs/playbooks/rollback/th08-mp-base-update-reuse-2026-09-27.md)。测量构建、输入和设备条件见该记录。
+### th09
 
-### TH09
-
-TH09 复用公共 `AdonisStartup` 和 `SessionChannel`，由标题 `RollbackSession::BeginMeasured()` 与 `PumpStartup()` 管理提交后切入。普通网络等待记录一个待重试的到期帧；下一显示机会只重试该帧，墙钟欠账不随等待增长。恢复复用已到期的帧，新本地输入保持原采样节奏。
-
-TH09 的恢复与输出调度：恢复放在 Present 后分批执行；`RecoverySchedule` ticket 和 loop epoch 让暂停/停止取消旧回调；输入在 `Capture()` 一次采样并由重模拟复用；确认音频、Replay 和观战帧由独立发布前沿保留。报告中的旧浏览器/网络条件记录保存在 [固定基线回滚 Playbook](https://github.com/Ritosa2333/eagler-touhou/blob/991e7cdf9060252e022eba25431254c6a0ce73e9/launcher/docs/playbooks/rollback.md#th09-input-scheduling-and-post-present-recovery-2026-10-16)。
-
-## Relay 入口自动切换
-
-站点通过 `shared.netplayRelay` 指定首选入口，通过
-`shared.netplayRelayFallbacks` 提供最多三个有序备用入口。所有入口反代到同一个
-Relay 进程，共享房间、玩家席位和运行会话。网页在连接失败或建立连接超时后
-依次尝试备用入口，并在当前页面生命周期内复用成功入口。
-
-大厅目录、房间连接与连接检测共用选路状态。游戏启动时读取已选择的入口，
-房间号、运行编号和玩家身份通过原查询参数传递。连接超时预算为每个入口
-2 秒，用于限制无响应入口的等待时间；它不是线路质量评分。
-
-已建立连接的关闭事件交给原有房间重连流程处理，不重放已发送消息。
-应用层拒绝沿用原关闭原因。入口代理统一执行地域访问策略，并覆盖真实客户端
-地址。备用入口负责绕过客户端到首选入口的网络故障，房间服务仍由同一个
-Relay 进程承载。
-
-网站镜像复用同一发布代。镜像节点按文件摘要验证上游发布，完成后原子切换
-站点目录；Runtime、Service Worker 与资源清单随同发布。公开首页采用单一
-DNS 入口，镜像同步与客户端选路分别配置，房间始终由一个 Relay 承载。
-首页首次连接的备用路径由 DNS 或边缘入口承接；页面内的 WS 备用入口在页面
-加载后生效。迁移时，新入口先转发既有房间，
-待正在进行的对局结束后再切换房间进程，并保留原入口的转发能力。
-各层代理只信任精确上游地址，继续覆盖客户端地址和执行地域准入。
+th09 复用 `AdonisStartup` 和 `SessionChannel`。`RollbackSession::BeginMeasured()` 和 `PumpStartup()` 负责把已提交的参数交给游戏。两作的状态恢复、实测与历史记录见[回滚案例](rollback.md#th08-与-th09-的可复用经验)。
 
 ## 故障定位
 

@@ -1,8 +1,21 @@
 # Relay 客户端协议
 
-Relay 使用 WebSocket 提供房间目录、等待室、WebRTC 信令和旁观服务。玩家之间的游戏输入走 WebRTC，直连与 TURN 均通过同一套信令建立。产品 ID、房间规则、时序策略、快捷聊天 ID 和昵称规则由 [`common/contracts/`](../../../common/contracts/README.md) 定义。
+Relay 用 WebSocket 管理房间目录、等待室、信令和旁观。玩家输入走哪条链路取决于参与者、作品能力和协商结果。产品与房间规则见 [common/contracts](../../../common/contracts/README.md)。
 
-WebRTC 建立失败时，服务向两端发送 `{"type":"route","mode":"failed"}` 并结束本局，等待室恢复到可重新准备的状态。WebSocket 游戏数据回退需要服务端 `EAGLER_NETPLAY_GAMEPLAY_RELAY_FALLBACK=1` 与客户端 `netplayAllowWebsocketFallback=true` 同时启用；默认对局不使用该路径。旁观上传继续使用独立的 WebSocket 连接。
+## 玩家输入通道
+
+[房间服务](../src/netplay-relay.mjs)在开局时按实际玩家席位选路。旁观者不占玩家席。
+
+| 开局条件 | 尝试的路径 | 无法建立时 |
+| --- | --- | --- |
+| 两个席位都报告 `nativeRuntime`，且[产品](../../../common/contracts/product-catalog.mjs)启用 `nativeUdp` | 双端信令均须声明 `nativeUdp=1`。先尝试 UDP 直连，协调端不可用或直连失败时申请 Swarm UDP 中继 | 能力缺失或中继失败时报告失败，不切换到 WebRTC |
+| 其他房间，包括原生与网页混合、三人局 | 通过信令建立 WebRTC，ICE 可选直连或 TURN | 无可用兼容通道时发送 `{"type":"route","mode":"failed"}`，回到等待室 |
+
+在第一种房间里，[原生客户端](../../../common/platform/native/netplay/NativeRoomTransport.cpp)须和对方确认同一种路径。两端都报 `udpSwitch=1` 才开放局中选路。[双人选路测试](../tests/test-native-room-routing.mjs)覆盖直连、转中继和两端报告不一致。
+
+WebSocket 对战回退只适用于允许回退的 WebRTC 建连失败。指定了初始 ICE 路径时不回退。其他情况下，部署开启 `EAGLER_NETPLAY_GAMEPLAY_RELAY_FALLBACK=1` 或产品声明 `allowRelayFallback` 即有服务端许可，还要等玩家数据连接到齐。大厅快照 `gameplayRelayFallback` 只报告部署开关。
+
+[公共浏览器桥](../../../common/platform/web/netplay/peer-signaling.mjs)还要求 `netplayAllowWebsocketFallback=true`。[th05 目前的连接器](../../../ports/th05-mp/web/managed-transport.mjs)直接接受服务端选择。换用公共桥时要验证产品单独许可的房间也能收到第一帧输入。
 
 ## 连接入口
 
@@ -56,13 +69,11 @@ Relay 通过 `roomDirectory.restartVote: true` 声明支持推把投票。启动
 
 ## 萃梦想旁观
 
-th075 使用独立的 `EPTM` 时序记录与 `EPNP` 全席位已确认输入，由原生对局入口重放。Relay 按本作身份校验两人输入和实测时序，并与合作作品的分关协议分别处理。
+th075 复用[分关协议的对战入口](../../../docs/architecture/spectator.md#th075-对战局起点)，另用 `EPTM` 携带实测时序。Relay 按本作身份校验两人的确认输入和时序。
 
 ## 合作作品旁观
 
-`E?SV/2` 携带原生 Replay 关头、关卡与 Boss 导航节点、结束事件和首次追赶目标。关头携带作品版本号，大小上限为 4096 字节。Relay 保存最新关头与其后连续的全席位已确认输入，按原始顺序为新旁观者分发，并在关卡切换后整体替换历史前缀。
-
-客户端与 Relay 共同校验产品、人数、会话、ABI、事件序号和输入帧连续性。慢旁观者使用独立的发送队列与容量边界。数据格式、原生 Replay 入口和播放控制见[流式 Replay 旁观](../../../docs/architecture/spectator-replay.md)。
+Relay 按作品、人数、会话、ABI、事件序号和输入帧连续性校验上传。换关前先判断能否从新关头独立恢复，详见[分关与整局历史](../../../docs/architecture/spectator.md#分关与整局历史)。慢观众有独立的发送队列和容量限制。
 
 合作旁观的完整录像由 P1 原生 Replay 编码器生成，通过 `0xe9` 二进制信封传输。20 字节头依次包含标记、版本 1、扩展录像标志、保留字节、64 位局次、32 位总长度和 32 位偏移，数值使用小端序。每片最多 32768 字节，文件最多 8 MiB。Relay 按当前 P1 连接和局次接收连续分片，完成后分发给观众，重连观众可取得同一份文件。文件缓存随换局更新，发送窗口为 15 秒。协议定义见 [spectator-replay.mjs](../../../common/contracts/spectator-replay.mjs)。
 
@@ -84,7 +95,7 @@ th075 使用独立的 `EPTM` 时序记录与 `EPNP` 全席位已确认输入，�
 
 浏览器端的 RTC 数据通道关闭且没有可用备用路径时，已协商重建的对局请求替换连接，其他对局提示玩家回房。选用 WebSocket 传输游戏数据时，游戏连接断开也会结束本局。
 
-th09 按当前局保存完整 Replay 前缀，原生开局头到达时释放上一局历史。包含两人本地蓄力样本的输入记录为 126 字节，20 分钟对局约占 9.1 MB；服务端为每场前缀提供 16 MiB 的内存预算。旁观发送分批推进。历史预算耗尽时保留已接入直播的旁观连接，暂停新加入，下一局自动重新开放。
+th09 分批发送当前局的历史。[时间线与缓冲](../../../docs/architecture/spectator.md#th09-坐标和观众生命周期)说明超限时哪些观众还能继续。
 
 - `common/contracts/` 是静态产品和协议规则的唯一来源；Relay 不依赖 Launcher UI。
 - `Origin` 与客户端自报的昵称或 ID 不作为身份凭据。服务端按成员、角色、来源地址和消息类型检查连接。

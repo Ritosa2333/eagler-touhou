@@ -21,7 +21,7 @@ EAGLER_NETPLAY_RELAY_HOST=127.0.0.1 EAGLER_NETPLAY_RELAY_PORT=18142 npm start
 npm run package -- /absolute/path/to/new-relay-package
 ```
 
-发布包包含 Relay、昵称 Worker、锁定的生产依赖和部署样例；进入发布目录后运行 `npm ci --omit=dev` 与 `npm start`。
+发布包包含服务程序、昵称 Worker、生产依赖锁定文件与[部署说明](deploy/README.md)。发布包根目录下的 `npm start` 启动打包后的 Relay。
 
 ## 常用配置
 
@@ -42,8 +42,7 @@ npm run package -- /absolute/path/to/new-relay-package
 | `EAGLER_NETPLAY_NAT4_PORT_STEPS` | 空 | 已实测的 IPv4 端口步长，格式为逗号分隔的 `IPv4=步长`。`0` 表示同一 UDP socket 对不同目标使用同一公网端口 |
 | `EAGLER_NETPLAY_NAT4_OBSERVERS` | 空 | 双人原生对局专用的三个 STUN URL。支持上报 STUN 来源的客户端可用同一 ICE socket 推断固定或递增的公网端口。其他房间使用 `EAGLER_NETPLAY_STUN_URLS` |
 
-完整客户端入口见[协议参考](docs/protocol.md)，反向代理与运行配置见[部署说明](deploy/README.md)。测试源码位于 [`tests/`](tests/)，服务许可见 [`LICENSE`](LICENSE)。
-
+玩家输入如何选路，见[客户端协议](docs/protocol.md#玩家输入通道)。代理和端口见[部署说明](deploy/README.md)。浏览器需要 TURN 中继时，另看 [TURN 配置工具](../turn/README.md)。测试见 [tests](tests/)，服务许可见 [LICENSE](LICENSE)。
 
 启用状态端口后，`GET /status` 返回 `checkedAt` 和按产品汇总的 `products`，每作包含 `rooms`、`waiting`、`playing`、`players`、`spectators`。产品范围随公共目录更新，源码与独立发布包共用实现，供状态页采集。响应只包含聚合计数，不含房号、昵称或客户端地址。统计在线入座者与旁观者，不统计未入座访客和独立传输连接，因此不能据此判断服务可安全重启。
 

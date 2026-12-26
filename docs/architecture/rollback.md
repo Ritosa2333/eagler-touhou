@@ -97,19 +97,19 @@
 
 TH09 输出环按“最旧未发布帧”保留空间，标题驱动同时管理纠正前沿和输出提交游标，供音频、Replay 与观战按序发布。细节见固定基线报告的 [TH09 确认输出保留记录](https://github.com/Ritosa2333/eagler-touhou/blob/991e7cdf9060252e022eba25431254c6a0ce73e9/launcher/docs/playbooks/rollback.md#th09-confirmed-output-retention-issue-89-2026-10-16)。
 
-## 标题差异
+## 各作如何恢复状态
 
-下表是源码配置和实现边界对照；当前验证状态由[适配总览](../adaptation/README.md)维护。
+下面选取几种不同的恢复路径。对照[房间选项与历史长度](netplay.md#房间选项与游戏历史)，再看[适配总览](../adaptation/README.md)中的验证范围。
 
-| 标题 | 输入/回滚实现 | 关键差异 |
+| 作品 | 输入与回滚 | 恢复时要检查什么 |
 | --- | --- | --- |
-| TH08MP | [`NetplayRuntime`](../../ports/th08-mp/web/cpp/multiplayer/NetplayRuntime.cpp) 的 core 历史为 8 帧；`WorldJournal` 按世界、敌人、池和资源组合捕获；音频/文件单独暂存。 | 物理捕获前沿与纠正模拟前沿分离；帧驱动只在可恢复的世界图内开放预测，重模拟时复用输入。 |
-| TH09MP | [`RollbackSession`](../../ports/th09/web/cpp/multiplayer/RollbackSession.hpp) `History=8`，仅 2 人；DirectTouch 表示绝对场地目标。 | `Application.cpp` 在 Present 后安排异步恢复，并由 `RecoverySchedule` ticket/loop epoch 取消过期回调。短缺输入不再通过放慢本地采样节奏解决。 |
-| TH10MP | [`core_config`](../../ports/th10-mp/web/cpp/multiplayer/NetplayRuntime.cpp) 设置 `maxRollbackFrames=12`；[`RollbackState`](../../ports/th10-mp/web/cpp/multiplayer/RollbackState.cpp) 包含稀疏对象池捕获和多个 typed slot owner。 | 产品目录 `rollbackLimit=12`；其未设置 `sendPredictionLimit`，公共策略函数回退到 8。C++ 核心历史窗为 12，发送预测上限为 8；修改时分别核对这两个字段。 |
-| TH11MP | [`SessionSetup::MaxRollbackFrames=12`](../../ports/th11-mp/web/cpp/multiplayer/SessionSetup.hpp)；世界、阶段、敌人和 ANM 各自有日志。 | 固定的提交水位与阶段租约参与资源退休；`WorldRollback::CanCapture()` 会拒绝暂停状态及暂停菜单拥有期间的捕获。 |
-| th15 MP | [`NetplayRuntime`](../../ports/th15-mp/web/cpp/multiplayer/NetplayRuntime.cpp) 按房间时序选择精确输入或十二帧预测；`AppFrameState`、`StageFrameState` 与 `BattleFrameState` 恢复应用及游戏世界。 | 产品目录 `rollbackLimit=12`，默认启用回滚；暂停、对话和场景工厂在真实输入边界执行，副作用沿确认前沿提交。 |
+| th08 | [`NetplayRuntime`](../../ports/th08-mp/web/cpp/multiplayer/NetplayRuntime.cpp) 的 core 历史为 8 帧；`WorldJournal` 按世界、敌人、池和资源组合捕获；音频/文件单独暂存。 | 物理捕获前沿与纠正模拟前沿分离；帧驱动只在可恢复的世界图内开放预测，重模拟时复用输入。 |
+| th09 | [`RollbackSession`](../../ports/th09/web/cpp/multiplayer/RollbackSession.hpp) `History=8`，仅 2 人；DirectTouch 表示绝对场地目标。 | `Application.cpp` 在 Present 后安排异步恢复，并由 `RecoverySchedule` ticket/loop epoch 取消过期回调。短缺输入不再通过放慢本地采样节奏解决。 |
+| th10 | [`core_config`](../../ports/th10-mp/web/cpp/multiplayer/NetplayRuntime.cpp) 设置 `maxRollbackFrames=12`；[`RollbackState`](../../ports/th10-mp/web/cpp/multiplayer/RollbackState.cpp) 包含稀疏对象池捕获和按类型管理的状态槽。 | 产品没有显式设置 `sendPredictionLimit`，房间策略取默认的 8 帧。检查时分别核对这两项。 |
+| th11 | [`SessionSetup::MaxRollbackFrames=12`](../../ports/th11-mp/web/cpp/multiplayer/SessionSetup.hpp)；世界、阶段、敌人和 ANM 各自有日志。 | 固定的提交水位与阶段租约参与资源退休；`WorldRollback::CanCapture()` 会拒绝暂停状态及暂停菜单拥有期间的捕获。 |
+| th15 | [`NetplayRuntime`](../../ports/th15-mp/web/cpp/multiplayer/NetplayRuntime.cpp) 按房间时序选择精确输入或十二帧预测；`AppFrameState`、`StageFrameState` 与 `BattleFrameState` 恢复应用及游戏世界。 | 暂停、对话和场景工厂在真实输入边界执行，副作用沿确认前沿提交。 |
 
-## TH08 与 TH09 的可复用经验
+## th08 与 th09 的可复用经验
 
 ### TH08：先分离普通更新成本，再优化回滚
 

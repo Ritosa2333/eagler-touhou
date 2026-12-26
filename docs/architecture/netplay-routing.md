@@ -1,6 +1,6 @@
 # 联机自适应选路
 
-本文描述 WebRTC 房间的选路。已启用原生 UDP 的双原生双人房按[原生联机与浏览器互通](native-platforms.md#原生联机与浏览器互通)选择直连或中继。
+先查[房间实际选择的输入通道](../../services/relay/docs/protocol.md#玩家输入通道)。本文说明使用 WebRTC 时如何选路。全原生双人房还可能走[原生 UDP](native-platforms.md#原生联机与浏览器互通)。
 
 公共 `BrowserPeerTransport` 在同一玩家会话下比较当前路径和 TURN 备用路径。游戏继续使用既有输入、确认和维修协议，路径切换保留原生帧号、会话身份与已采样输入。
 
@@ -27,11 +27,11 @@ node launcher/tests/test-peer-runtime-update.mjs
 
 ## 路径与兼容
 
-在这类房间中，WebRTC 建立失败后默认返回等待室。启用旧 WebSocket 对战兼容时，服务端设置 `EAGLER_NETPLAY_GAMEPLAY_RELAY_FALLBACK=1`，客户端同时设置 `netplayAllowWebsocketFallback=true`。房间、信令与旁观继续由 Relay 承载。生命周期测试对兼容场景显式开启回退，默认关闭场景由服务端专项检查覆盖。
+WebRTC 建连失败后，只有[满足兼容条件](../../services/relay/docs/protocol.md#玩家输入通道)的房间能改用 WebSocket 传游戏输入。TURN 仍走 WebRTC。
 
 双方运行包均支持按需 TURN 时，普通自动双人房先用 STUN 建立直连。直连质量达标便开局。开局试探满 500 ms 仍未选定线路，或直连提前失败时，信令服务下发当时的 TURN 池，建立一条强制中继的候选连接。玩家进入房间时的网络诊断使用首选自建 TURN。
 
-公共传输由较小席位创建数据通道并发送 SDP offer。在双方都使用完整 ICE 的新连接中，发起端担任控制方，负责候选提名，双方都会做连通性检查。换座同时交换协商角色，并改变候选收集与信令的先后顺序。[RFC 8445 §6.1.1](https://www.rfc-editor.org/rfc/rfc8445.html#section-6.1.1)
+公共传输由较小席位创建数据通道并发送 SDP offer。在双方都使用完整 ICE 的新连接中，发起端担任控制方，负责候选提名，双方都会做连通性检查。换座同时交换协商角色，并改变候选收集与信令的先后顺序。[RFC 8445 `6.1.1](https://www.rfc-editor.org/rfc/rfc8445.html#section-6.1.1)
 
 同版 Chrome 的受控实验中，开放网关与严格网关配对时，两端轮流坐 1P 均能直连。将开放端改为限制入站后，双方换座均未打通。席位分配沿用房间选择，开局选路依据实际通道探测。[公网与受控 NAT 的换座记录](../../archive/netplay-seats-20261202/README.md)
 
@@ -100,9 +100,9 @@ python common/tests/adaptive-peer-route-browser.py --turn-origin https://your-la
 
 浏览器脚本从诊断接口取得短期 TURN 凭据，在本机两个独立 frame 中执行生产 `EM_JS` 传输。房间信令由隔离 fixture 提供，初始路径使用真实直连，备用路径使用指定站点的实际 TURN。测试只丢弃直连输入通道的发送，并暂存一条可靠控制消息，以验证新路径重发与旧路径迟到去重。`--output` 可保存不含凭据的 JSON 结果。
 
-### TH12 与 TH15 多人接入
+### th12 与 th15 多人接入
 
-TH12 和 TH15 多人 Runtime 通过 `eagler::netplay` 使用同一套 `BrowserPeerTransport`，选路直接嵌入运行脚本。游戏标签分别为 `th12` 和 `th15`，双人建立一组路径，三人对每个对端分别建立路径；各组路径独立探测、协商与释放。
+th12 和 th15 多人 Runtime 通过 `eagler::netplay` 使用同一套 `BrowserPeerTransport`，选路直接嵌入运行脚本。游戏标签分别为 `th12` 和 `th15`，双人建立一组路径，三人对每个对端分别建立路径；各组路径独立探测、协商与释放。
 
 ```sh
 python common/tests/adaptive-peer-route-browser.py --turn-origin https://your-launcher.example --game th12 --output th12-route.json
@@ -111,9 +111,7 @@ python common/tests/adaptive-peer-route-browser.py --turn-origin https://your-la
 
 这两个入口验证两作标签对应的真实直连、TURN 切换和可靠控制顺序。`browser-peer-turn-preference.test.mjs` 同时覆盖两作双人、三人配置及显式固定 TURN。
 
-已有多人运行包可使用 `launcher/scripts/update-peer-runtime.mjs` 更新四个同签名浏览器绑定：TH12 的目标为 `core.mjs`，TH15 为 `th15.mjs`。工具校验绑定参数，保留 WASM 和其余脚本内容，并输出源文件与更新结果的 SHA-256 记录。正式发布时同步重建运行包清单与代际身份。完整源码构建继续使用两作的多人构建入口。
-
-两作各自的多人开发分支承载此次公共传输接入。原生回滚窗口、输入身份和规则版本沿用各作当前实现。
+更新已有包时，th12 的目标脚本是 `core.mjs`，th15 是 `th15.mjs`。按[浏览器桥更新步骤](#运行包浏览器桥更新)检查签名，再重建运行包清单与代际身份。
 
 ### 实际游戏换路
 
