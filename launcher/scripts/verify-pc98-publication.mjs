@@ -33,7 +33,7 @@ async function verifyLobby() {
   }
   const code = (await Promise.all(assets.map(async url => (await get(url)).text()))).join('\n');
   const missing = ['mpTh01BallCount','mpPc98InitialSpares','mpPc98InitialBombs','mpTh03ShowHitboxes',
-    'mpTh03DisableFocus','th03FocusToggle','pc98-room-touch-active'].filter(id => !code.includes(id));
+    'mpTh03DisableFocus','th03FocusHitboxToggle','room-touch-surface-change'].filter(id => !code.includes(id));
   assert(!missing.length, 'lobby.html references a frontend without: ' + missing.join(', '));
   console.log('Lobby references the PC-98 settings and room touch surface');
 }
