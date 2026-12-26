@@ -65,27 +65,37 @@ afterEach(async () => {
   env.document.body.replaceChildren(); assert.deepEqual(env.errors.splice(0), []);
 });
 after(async () => {env?.close(); if (work) await rm(work, {recursive: true, force: true});});
-function initialMarkup(path) {return renderToStaticMarkup(el(MemoryRouter, {initialEntries: [path]}, el(api.BrowserLauncher)));}
-for (const path of ['/', '/index.html', '/en.html', '/ja.html', '/nested/', '/nested/en.html', '/nested/ja.html', '/?game=th20&test=1']) {
+function initialDocument(path, basename) {
+  return parse(renderToStaticMarkup(el(MemoryRouter, {basename, initialEntries: [path]}, el(api.BrowserLauncher))));
+}
+for (const [path, locale, basename = '/'] of [
+  ['/', 'zh-CN'], ['/index.html', 'zh-CN'], ['/en.html', 'en'], ['/ja.html', 'ja'],
+  ['/nested/', 'zh-CN', '/nested/'], ['/nested/en.html', 'en', '/nested/'], ['/nested/ja.html', 'ja', '/nested/'],
+  ['/?game=th20&test=1', 'zh-CN'],
+]) {
   test(`actual BrowserLauncher server render publishes only supported default book cards: ${path}`, () => {
-    const document = parse(initialMarkup(path)), locale = path.includes('ja.html') ? 'ja' : path.includes('en.html') ? 'en' : 'zh-CN';
+    const document = initialDocument(path, basename);
     assert.deepEqual(bookContract(document), expectedBookContract());
-    assert.equal(document.querySelector('.book-game-link[data-game=th17]'), null, 'test-only products stay out of the production SSR catalog');
+    for (const [game, metadata] of Object.entries(api.PRODUCT_GAMES)) {
+      if (metadata.testOnly) assert.equal(document.querySelector(`.book-game-link[data-game="${game}"]`), null, `${game} is test-only`);
+    }
     for (const game of ['th08', 'th10', 'th15', 'th11']) assert.ok(document.querySelector(`.book-game-link[data-game=${game}]`));
-    assert.equal(document.querySelector('.book-game-link[data-game=th20]'), null);
     assert.equal(document.querySelector('[data-book-category=doujin] small').textContent, '0');
     assert.equal(document.querySelectorAll('.book-recent-link').length, 0);
     assert.equal(document.querySelector('#uiLanguageSelect').value, locale);
     assert.equal(document.querySelector('.site-footer'), null);
-    assert.equal(document.querySelector('.book-lobby-link').getAttribute('href'), `lobby.html?lang=${locale}`);
+    const lobby = document.querySelector('.book-lobby-link').getAttribute('href');
+    assert.equal(new URL(lobby, `https://site.test${path}`).href, `https://site.test${basename}lobby.html?lang=${locale}`);
     assert.equal(document.querySelector('#originMigrationOpen').hidden, true);
     assert.equal(document.querySelector('iframe'), null);
     assert.equal(document.querySelector('dialog[open]'), null);
     assertUniqueIds(document);
   });
 }
-for (const path of ['/lobby.html', '/lobby', '/nested/lobby.html?game=th09mp']) test(`original empty lobby boot presentation: ${path}`, () => {
-  const document = parse(initialMarkup(path));
+for (const [path, basename = '/'] of [
+  ['/lobby.html'], ['/lobby'], ['/nested/lobby.html?game=th09mp', '/nested/'],
+]) test(`original empty lobby boot presentation: ${path}`, () => {
+  const document = initialDocument(path, basename);
   assert.equal(document.querySelector('.lobby-main').hasAttribute('inert'), true);
   assert.equal(document.querySelectorAll('#lobbyGameRail [data-lobby-product]').length, 0);
   assert.equal(document.querySelector('#lobbyGameRail .book-lobby-all').getAttribute('aria-pressed'), 'true');
