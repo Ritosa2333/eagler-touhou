@@ -143,7 +143,7 @@ before(async () => {
       ` : `
         import {readCurrentPackageGeneration as readCurrent, readPackageObject} from './package/package-store.mjs';
         export {readPackageObject};
-          export {packageObjectMatches, reuseVerifiedPackageObjects, garbageCollectPackageStore} from './package/package-store.mjs';
+        export {packageObjectMatches, verifyPackageObject, reuseVerifiedPackageObjects, garbageCollectPackageStore} from './package/package-store.mjs';
         let gate; export function setPackageReadGate(value) {gate = value;}
         export function readCurrentPackageGeneration(game) {const wait = gate?.(game); return wait ? Promise.resolve(wait).then(() => readCurrent(game)) : readCurrent(game);}
       `}));
@@ -1509,6 +1509,21 @@ function importPackageFile(game = 'th06', gameVersion) {
   const archive = zipSync({'package.json': strToU8(JSON.stringify(descriptor)), [dataSource]: data, 'msgothic.ttc': data, 'unifont.otf': data}, {level: 0});
   return new NativeFile([archive], `${game}.zip`, {type: 'application/zip'});
 }
+
+test('th04 importing the same DATA again preserves installed fonts and rejects changed bytes', async () => {
+  const game = 'th04';
+  await mountBrowser({initial: '/?game=th04', host: developmentAcquisitionHost([game]), seedPackages: [game]});
+  const {acquisition} = api.getTestSession();
+  const current = async () => (await acquisition.readCurrent(game)).generation;
+  const file = bytes => new NativeFile([new Uint8Array(bytes)], 'th04.data');
+  await React.act(async () => {
+    const installed = await current();
+    await acquisition.importFiles(game, [file([1, 2, 3])]);
+    assert.deepEqual((await current()).files, installed.files);
+    await assert.rejects(acquisition.importFiles(game, [file([1, 2, 4])]));
+    assert.deepEqual((await current()).files, installed.files);
+  });
+});
 
 test('actual BrowserLauncher: downloads and add-ons lists local visual packs and shares game version preferences', async () => {
   await mountBrowser({initial: '/en.html', host: subsetHost(['th06', 'th07', 'th08']), seedPackages: ['th08']});

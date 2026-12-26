@@ -8,7 +8,7 @@ import {PACKAGE_DESCRIPTOR_SCHEMA} from '../../package/package-descriptor.mjs';
 import {fetchPublishedPackage, installPublishedPackage, repairInstalledPackage} from '../../package/package-launcher.mjs';
 import {fetchPackageFile, installPackageFromAcquisition, installParsedPackageZip, type PackageInstallTotalsListener} from '../../package/package-installer.mjs';
 import {parsePackageZip} from '../../package/package-zip.mjs';
-import {readCurrentPackageGeneration, readPackageObject, packageObjectMatches, reuseVerifiedPackageObjects,garbageCollectPackageStore} from '../../package/package-store.mjs';
+import {readCurrentPackageGeneration, readPackageObject, packageObjectMatches, verifyPackageObject, reuseVerifiedPackageObjects, garbageCollectPackageStore} from '../../package/package-store.mjs';
 import {adaptLegacyGamePackToPackage} from '../../compat/legacy-package-adapter.mjs';
 import {isLegacyPreloadPackage, readPreloadOriginalFiles, splitPreloadPackage} from '../../compat/preload-original-files.mjs';
 import {legacyPreloadPath} from '../../src/contracts/legacy-preload.mts';
@@ -821,8 +821,17 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       const bytes = await file.arrayBuffer(), hash = await deps.hash(new Uint8Array(bytes)); checkPreparationAbort(signal);
       if (!rawDataImportHashMatches(data, hash)) throw new Error(t('package.rawDataHashMismatch', {game: label}));
       const descriptor = {...createRawDataImportPackageDescriptor(game, data, hash), gameVersion: version}, id = descriptor.runtimeRequirement!.dataFile;
+      if (isNativePC98(game)) {
+        const {generation, installation} = await readCurrent(game, {gameVersion: version});
+        const ref = generation?.files[id]?.objectId;
+        if (generation && installation && ref && !incompatiblePC98(game, generation.descriptor) &&
+            generation.descriptor.runtimeRequirement?.dataFile === id && generation.descriptor.files[id]?.target === policy.dataTarget &&
+            await verifyPackageObject(ref, data.bytes, hash)) {
+          return done({generation, installation});
+        }
+      }
       progress(request, 'package.installingRawData', {game: label});
-      return done(await deps.installAcquired({descriptor, desiredFileIds: [id], source: 'local', reuseCurrent: false,
+      return done(await deps.installAcquired({descriptor, desiredFileIds: [id], source: 'local', reuseCurrent: false, signal,
         acquire: async fileId => {checkPreparationAbort(signal); return fileId === id ? bytes : null;},
         onProgress: value => progress(request, 'package.installingRawDataProgress', {game: label, ...value})}));
     }
