@@ -40,13 +40,12 @@ compilation and runtime source fingerprints.
 
 ## Rebuild and source generation
 
-`npm run build:eagler` builds the C++ core, Vorbis decoder and code-only Runtime
-in sequence, with `TH12_THPRAC=1` unless explicitly overridden. Select the pinned
-common checkout with `EAGLER_COMMON_ROOT` when using a local workspace. The core
-maps that flag to `TH12_ENABLE_THPRAC=1`. `TH12_THPRAC=0 npm run build` on a POSIX
-shell, or setting the equivalent PowerShell environment variable, builds the
-ordinary core without the common/UI dependency. Runtime configuration cannot
-enable THPrac in a core built without it.
+For the single-player SDL build, run `npm run build:eagler`. The build enables
+THPrac by default. Set either `TH_ENABLE_THPRAC` or `TH12_THPRAC` to `0`
+to disable it. The multiplayer SDL build disables THPrac.
+
+The legacy `npm run build` command includes the practice UI only when
+`TH12_THPRAC=1`. A runtime setting cannot enable a tool omitted at build time.
 
 Regenerate or check the purple UI catalog from the supplied source tree:
 
