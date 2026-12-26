@@ -80,6 +80,8 @@ Windows 直接链接 GLES 函数的 15 个入口在 SDL 初始化前共用 `Sele
 
 本地运行 `npm --prefix launcher run test:room-music-audio:browser`，用合成音频验证房间歌曲出声时游戏 BGM 归零、音效幅度不变，以及暂停后从当前游标按最新音量恢复。
 
+**暂停后切到后台再返回。** 观察暂停菜单继续绘制时，世界、录像与音频事件是否保持原状。恢复输出要沿用原曲进度、暂停和淡入淡出状态。另试一次切曲，确认旧曲停下，新曲能读入、解码并播放。听到重叠或旧曲重播均需查明原因。
+
 ## 源码入口
 
 [呈现行为定义](../../launcher/src/contracts/adapter-capabilities.mts) · [声音输出](../../common/include/eagler/audio/WebSfx.hpp)

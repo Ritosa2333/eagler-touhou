@@ -7,7 +7,7 @@
 | 内容 | Owner |
 | --- | --- |
 | 游戏内容与语言准备声明 | [`lib/content-definition.mjs`](../lib/content-definition.mjs)：`hostPreparation.languagePack` |
-| thprac 产品能力 | [`integrations/thprac.mjs`](thprac.mjs) 与 Product Catalog |
+| 练习功能是否开放 | [产品声明、实际包与启动入口](../docs/GAME_ADAPTER_CONTRACT.md) |
 | 语言选项清单 | Site Manifest `languageOptions`；类型和校验在 [`src/contracts/site-manifest.mts`](../src/contracts/site-manifest.mts) |
 | Runtime 发布能力证明 | [`scripts/package-runtime-release.mjs`](../scripts/package-runtime-release.mjs) |
 | 语言安装与选择 | [`src/launcher/language-catalog.mts`](../src/launcher/language-catalog.mts) |
@@ -51,9 +51,9 @@ Runtime 自己物化练习配置并持有运行中的练习状态。`Module.eagl
 ### 状态与 Replay
 
 - 练习阶段、帧、资源、分数、Rank、重开/重试和 Replay 同步由 Runtime 负责，并跟随原生 Practice 生命周期。
-- 已支持的练习参数直接写入原 Replay 的 `PRAC` trailer；没有 `.rpy.thprac.json` 旁车文件格式。
+- 已支持的练习参数写入原录像的 `PRAC` 尾部，不另建 `.rpy.thprac.json`。保存后重播，核对练习参数。
 - TH06 Runtime 可导出 `_EaglerThpracSaveReplaySlot(slot)`，其中 `slot` 为 `1–99`；Host 调用后负责同步 IDBFS。
-- 对外显示的练习能力以 [`integrations/thprac.mjs`](thprac.mjs) 对该产品的声明为准。未移植的上游功能不因启用 thprac 而自动可用。
+- [参数转换工具](thprac.mjs)只列出它能处理的会话格式。th128 的菜单直接读取启动配置。确认一项具体功能时，用实际游戏选择练习点，并核对进关结果。
 
 ## 验证
 
@@ -63,4 +63,4 @@ npm run test:thcrap-static-pack
 npm run test:runtime-protocol
 ```
 
-开发编译服务由 `npm start` 启动。发布前用 `npm run adapter:inspect` 核对产品声明与 Runtime Release；语言安装和资源回退见 `npm run test:language-fallback:browser`。
+用 `npm start` 运行开发编译服务。运行 `npm run test:language-fallback:browser` 检查语言安装和资源回退。

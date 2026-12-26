@@ -1,8 +1,8 @@
-# Game Adapter 契约入口
+# 网页游戏接入与能力核对
 
-新 Runtime 的流程见 [适配开发指南](../../docs/adaptation/build.md)。本页定位声明、协议字段与代码 owner；机器契约以源码为准。
+新作先看[接入流程](../../docs/adaptation/README.md)。排查某项功能时，先确定作品、普通或多人模式，再核对这次交付的程序。
 
-## 契约来源
+## 去哪里查
 
 | 内容 | Owner |
 | --- | --- |
@@ -12,8 +12,18 @@
 | 原始内容与 Host 准备方式 | [`content-definition.mjs`](../lib/content-definition.mjs) |
 | DATA provider | [`runtime-data-provider.mjs`](../lib/runtime-data-provider.mjs) |
 | Runtime Release 清单 | [`package-runtime-release.mjs`](../scripts/package-runtime-release.mjs) |
-| thprac / 语言接入 | [`integrations/thprac.mjs`](../integrations/thprac.mjs)、[Runtime 集成契约](../integrations/RUNTIME_CONTRACT.md) |
+| 练习与语言 | [启动参数与游戏接收](../integrations/RUNTIME_CONTRACT.md) |
 | 旁观协议 | [`spectator.md`](../../docs/architecture/spectator.md) |
+
+## 如何核对一项能力
+
+1. 在仓库根目录运行 `npm --prefix launcher run adapter:inspect -- --game=th13`。参数用作品编号。看 `obligations.required` 和 `optionalProfiles`，区分所有作品的要求与本作声明的功能。其中 `active` 只反映目录声明。
+2. 在 `launcher` 下运行 `node scripts/verify-runtime-release.mjs <解包目录>`。核对这次交付的模式、文件和功能开关。再查看站点实际开放的选项。
+3. 从该入口开局。以练习为例，验证普通版能否选择练习点并进入对应场景。再从多人入口确认没有带入单人的练习参数。
+
+报告的 `verification` 说明去哪里找检查。确认检查选中了这个程序，核对实际输入和输出。格式转换工具和旧包兼容说明位于 `nonObligations`，只在目标用到它们时复核。
+
+复验操作见[输入与判定点](../../docs/adaptation/input.md)、[暂停与音频](../../docs/adaptation/presentation.md)和[多人游戏](../../docs/adaptation/multiplayer.md)。
 
 ## 产品声明
 
@@ -85,4 +95,3 @@ Host 等待就绪或首帧超过期限时，使用 `RuntimeWaitTimeoutError` 的
 - [Runtime 协议](../../docs/adaptation/runtime.md)
 - [输入与触控](../../docs/adaptation/input.md)
 - [数据保存](../../docs/adaptation/storage.md)
-- [能力义务](ADAPTER_CAPABILITIES.md)

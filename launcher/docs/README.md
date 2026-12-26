@@ -9,7 +9,7 @@
 | 界面语言与消息编译 | [三语指南](paraglide-i18n.md) |
 | 前端工具、测试分组与安装校验 | [检查与测试](frontend-tooling.md) |
 | 新游戏适配 | [适配流程](../../docs/adaptation/README.md) |
-| Runtime 消息与能力 | [接口](GAME_ADAPTER_CONTRACT.md)、[能力分类](ADAPTER_CAPABILITIES.md)、[交互行为](ADAPTER_BEHAVIOR_INVARIANTS.md) |
+| 游戏消息与能力核对 | [声明、交付与实际行为](GAME_ADAPTER_CONTRACT.md) |
 | 语言和练习 | [集成接口](../integrations/RUNTIME_CONTRACT.md) |
 | 存档验证 | [测试指南](RUNTIME_STORAGE_TESTING.md) |
 | 部署自己的站点 | [自行托管](SELF_HOSTING.md)、[配置参考](SELF_HOSTING_REFERENCE.md)、[独立资源站](EXTERNAL_RESOURCE_MODE.md) |

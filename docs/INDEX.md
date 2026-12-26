@@ -1,6 +1,6 @@
 # 文档总表
 
-共 935 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 933 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -279,13 +279,11 @@
 | Launcher | [launcher/content/TERMS_OF_SERVICE.ja.md](../launcher/content/TERMS_OF_SERVICE.ja.md) | 利用規約 |
 | Launcher | [launcher/content/TERMS_OF_SERVICE.md](../launcher/content/TERMS_OF_SERVICE.md) | Terms of Service |
 | Launcher | [launcher/content/TERMS_OF_SERVICE.zh-CN.md](../launcher/content/TERMS_OF_SERVICE.zh-CN.md) | 服务条款 |
-| Launcher | [launcher/docs/ADAPTER_BEHAVIOR_INVARIANTS.md](../launcher/docs/ADAPTER_BEHAVIOR_INVARIANTS.md) | Adapter 行为不变量 |
-| Launcher | [launcher/docs/ADAPTER_CAPABILITIES.md](../launcher/docs/ADAPTER_CAPABILITIES.md) | Adapter 能力参考 |
 | Launcher | [launcher/docs/ARCHITECTURE.md](../launcher/docs/ARCHITECTURE.md) | 启动器结构与职责 |
 | Launcher | [launcher/docs/DEVELOPMENT.md](../launcher/docs/DEVELOPMENT.md) | 前端与一个游戏的本地联调 |
 | Launcher | [launcher/docs/EXTERNAL_RESOURCE_MODE.md](../launcher/docs/EXTERNAL_RESOURCE_MODE.md) | 外置资源模式 |
 | Launcher | [launcher/docs/FAQ.md](../launcher/docs/FAQ.md) | 常见问题 |
-| Launcher | [launcher/docs/GAME_ADAPTER_CONTRACT.md](../launcher/docs/GAME_ADAPTER_CONTRACT.md) | Game Adapter 契约入口 |
+| Launcher | [launcher/docs/GAME_ADAPTER_CONTRACT.md](../launcher/docs/GAME_ADAPTER_CONTRACT.md) | 网页游戏接入与能力核对 |
 | Launcher | [launcher/docs/PWA.md](../launcher/docs/PWA.md) | 安装与离线使用 |
 | Launcher | [launcher/docs/README.md](../launcher/docs/README.md) | 启动器文档 |
 | Launcher | [launcher/docs/RELEASE.md](../launcher/docs/RELEASE.md) | 正式站点部署 |

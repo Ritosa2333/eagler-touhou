@@ -13,7 +13,7 @@ npm --prefix launcher run adapter:inspect -- --game=th10
 node tools/docs/new-adaptation.mjs --game=th10
 ```
 
-把 `th10` 换成目标作品。基线必需项逐项验收。启动器已有的界面使用共用实现，逐作检查接线。语言包、thprac、MIDI、多人等义务按实际启用的能力和构建决定。[能力定义](../../launcher/docs/ADAPTER_CAPABILITIES.md)
+把 `th10` 换成目标作品。基线必需项逐项验收。启动器已有的界面使用共用实现，逐作检查接线。语言包、thprac、MIDI、多人等义务按实际启用的能力和构建决定。[能力定义](../../launcher/docs/GAME_ADAPTER_CONTRACT.md)
 
 ## 先跑一个完整的启动流程
 
