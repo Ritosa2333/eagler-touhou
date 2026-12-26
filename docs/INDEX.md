@@ -209,12 +209,6 @@
 | 作品源码文档 | [ports/th13-mp/docs/release-packaging.md](../ports/th13-mp/docs/release-packaging.md) | th13 网页版发布打包排除清单（Pre-Release，2026-11-05） |
 | 作品源码文档 | [ports/th13-mp/tools/replay-verifier/README.md](../ports/th13-mp/tools/replay-verifier/README.md) | replay-verifier |
 | 作品源码文档 | [ports/th13-mp/web/sdl-runtime/build-badge.txt](../ports/th13-mp/web/sdl-runtime/build-badge.txt) | cea70e4f |
-| 作品源码文档 | [ports/th13/archive/th13-dialogue-filter-20261105/README.md](../ports/th13/archive/th13-dialogue-filter-20261105/README.md) | 神灵庙对话文字缩放 |
-| 作品源码文档 | [ports/th13/archive/th13-performance-investigation-20261105/README.md](../ports/th13/archive/th13-performance-investigation-20261105/README.md) | 神灵庙绘制开销与补帧放大试验 |
-| 作品源码文档 | [ports/th13/archive/th13-seiga-timer-retirement-20261105/README.md](../ports/th13/archive/th13-seiga-timer-retirement-20261105/README.md) | 神灵庙青娥退场倒计时清理 |
-| 作品源码文档 | [ports/th13/archive/th13-spell-name-alignment-20261105/README.md](../ports/th13/archive/th13-spell-name-alignment-20261105/README.md) | 神灵庙符卡名右对齐 |
-| 作品源码文档 | [ports/th13/archive/th13-spell-ring-follow-20261105/README.md](../ports/th13/archive/th13-spell-ring-follow-20261105/README.md) | 神灵庙符卡环跟随 |
-| 作品源码文档 | [ports/th13/archive/th13-trance-decimal-anchor-20261105/README.md](../ports/th13/archive/th13-trance-decimal-anchor-20261105/README.md) | 神灵庙灵界倒计时小数点定位 |
 | 作品源码文档 | [ports/th13/docs/ASSETS.md](../ports/th13/docs/ASSETS.md) | th13 资源格式清单 |
 | 作品源码文档 | [ports/th13/docs/DECOMP.md](../ports/th13/docs/DECOMP.md) | th13 反编译函数地图 |
 | 作品源码文档 | [ports/th13/docs/DEVELOPMENT.md](../ports/th13/docs/DEVELOPMENT.md) | th13 开发指南 |
@@ -727,6 +721,24 @@
 | 历史记录 | [docs/history/port-sync-audit.md](history/port-sync-audit.md) | 普通版与 MP 提交对账 |
 | 历史记录 | [docs/history/th12-audio-20261024.md](history/th12-audio-20261024.md) | th12 菜单音效 ｜ Edge A/B ｜ 2026-10-24 |
 | 历史记录 | [docs/history/th12-performance-20261024.md](history/th12-performance-20261024.md) | th12 性能测量 ｜ 2026-10-24 |
+| 历史记录 | [native/archive/performance-20261128/report.md](../native/archive/performance-20261128/report.md) | Windows 启动器性能验收 ｜ 2026-11-28 |
+| 历史记录 | [native/archive/performance-audit-20261128/report.md](../native/archive/performance-audit-20261128/report.md) | 启动器性能开销排查 ｜ 2026-11-28 |
+| 历史记录 | [native/archive/web-only/README.md](../native/archive/web-only/README.md) | 已归档 ｜ 不再维护 |
+| 历史记录 | [native/archive/web-only/assets/documents/privacy.en.md](../native/archive/web-only/assets/documents/privacy.en.md) | Privacy Policy |
+| 历史记录 | [native/archive/web-only/assets/documents/privacy.ja.md](../native/archive/web-only/assets/documents/privacy.ja.md) | プライバシーポリシー |
+| 历史记录 | [native/archive/web-only/assets/documents/privacy.zh-CN.md](../native/archive/web-only/assets/documents/privacy.zh-CN.md) | 隐私条款 |
+| 历史记录 | [native/archive/web-only/assets/documents/terms.en.md](../native/archive/web-only/assets/documents/terms.en.md) | Terms of Service |
+| 历史记录 | [native/archive/web-only/assets/documents/terms.ja.md](../native/archive/web-only/assets/documents/terms.ja.md) | 利用規約 |
+| 历史记录 | [native/archive/web-only/assets/documents/terms.zh-CN.md](../native/archive/web-only/assets/documents/terms.zh-CN.md) | 服务条款 |
+| 历史记录 | [native/archive/web-only/docs/account.md](../native/archive/web-only/docs/account.md) | 历史规格 ｜ 已停止原生维护 |
+| 历史记录 | [native/archive/web-only/docs/profile.md](../native/archive/web-only/docs/profile.md) | 历史规格 ｜ 已停止原生维护 |
+| 历史记录 | [native/archive/web-only/docs/site-content.md](../native/archive/web-only/docs/site-content.md) | 已归档 ｜ 不再维护 |
+| 历史记录 | [ports/th13/archive/th13-dialogue-filter-20261105/README.md](../ports/th13/archive/th13-dialogue-filter-20261105/README.md) | 神灵庙对话文字缩放 |
+| 历史记录 | [ports/th13/archive/th13-performance-investigation-20261105/README.md](../ports/th13/archive/th13-performance-investigation-20261105/README.md) | 神灵庙绘制开销与补帧放大试验 |
+| 历史记录 | [ports/th13/archive/th13-seiga-timer-retirement-20261105/README.md](../ports/th13/archive/th13-seiga-timer-retirement-20261105/README.md) | 神灵庙青娥退场倒计时清理 |
+| 历史记录 | [ports/th13/archive/th13-spell-name-alignment-20261105/README.md](../ports/th13/archive/th13-spell-name-alignment-20261105/README.md) | 神灵庙符卡名右对齐 |
+| 历史记录 | [ports/th13/archive/th13-spell-ring-follow-20261105/README.md](../ports/th13/archive/th13-spell-ring-follow-20261105/README.md) | 神灵庙符卡环跟随 |
+| 历史记录 | [ports/th13/archive/th13-trance-decimal-anchor-20261105/README.md](../ports/th13/archive/th13-trance-decimal-anchor-20261105/README.md) | 神灵庙灵界倒计时小数点定位 |
 | 历史记录 | [ports/th15-mp/web/CHANGELOG.txt](../ports/th15-mp/web/CHANGELOG.txt) | [2026-10-05] 绀珠传 WEB 1.0.3 |
 | 历史记录 | [ports/th15/web/CHANGELOG.txt](../ports/th15/web/CHANGELOG.txt) | [2026-10-05] 绀珠传 WEB 1.0.3 |
 | 许可证与声明 | [archive/th17-development-20261030/THIRD-PARTY-NOTICES.txt](../archive/th17-development-20261030/THIRD-PARTY-NOTICES.txt) | Original game and assets: Team Shanghai Alice / ZUN. |
@@ -915,18 +927,6 @@
 | 项目文档 | [docs/pc98-server-build.md](pc98-server-build.md) | TH01–TH04 服务器构建 |
 | 项目文档 | [docs/th075-thcrap.md](th075-thcrap.md) | th075 语言资源准备 |
 | 其他说明 | [native/README.md](../native/README.md) | 东方 Online Flutter 启动器 |
-| 其他说明 | [native/archive/performance-20261128/report.md](../native/archive/performance-20261128/report.md) | Windows 启动器性能验收 ｜ 2026-11-28 |
-| 其他说明 | [native/archive/performance-audit-20261128/report.md](../native/archive/performance-audit-20261128/report.md) | 启动器性能开销排查 ｜ 2026-11-28 |
-| 其他说明 | [native/archive/web-only/README.md](../native/archive/web-only/README.md) | 已归档 ｜ 不再维护 |
-| 其他说明 | [native/archive/web-only/assets/documents/privacy.en.md](../native/archive/web-only/assets/documents/privacy.en.md) | Privacy Policy |
-| 其他说明 | [native/archive/web-only/assets/documents/privacy.ja.md](../native/archive/web-only/assets/documents/privacy.ja.md) | プライバシーポリシー |
-| 其他说明 | [native/archive/web-only/assets/documents/privacy.zh-CN.md](../native/archive/web-only/assets/documents/privacy.zh-CN.md) | 隐私条款 |
-| 其他说明 | [native/archive/web-only/assets/documents/terms.en.md](../native/archive/web-only/assets/documents/terms.en.md) | Terms of Service |
-| 其他说明 | [native/archive/web-only/assets/documents/terms.ja.md](../native/archive/web-only/assets/documents/terms.ja.md) | 利用規約 |
-| 其他说明 | [native/archive/web-only/assets/documents/terms.zh-CN.md](../native/archive/web-only/assets/documents/terms.zh-CN.md) | 服务条款 |
-| 其他说明 | [native/archive/web-only/docs/account.md](../native/archive/web-only/docs/account.md) | 历史规格 ｜ 已停止原生维护 |
-| 其他说明 | [native/archive/web-only/docs/profile.md](../native/archive/web-only/docs/profile.md) | 历史规格 ｜ 已停止原生维护 |
-| 其他说明 | [native/archive/web-only/docs/site-content.md](../native/archive/web-only/docs/site-content.md) | 已归档 ｜ 不再维护 |
 | 其他说明 | [native/assets/fonts/README.md](../native/assets/fonts/README.md) | 触控字体 |
 | 其他说明 | [native/docs/acceptance.md](../native/docs/acceptance.md) | 迁移验收 |
 | 其他说明 | [native/docs/account.md](../native/docs/account.md) | 账号统一使用正式站网页 |

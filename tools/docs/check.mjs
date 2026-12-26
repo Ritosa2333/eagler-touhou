@@ -665,10 +665,10 @@ export function documentCategory(path) {
   const name = path.split('/').at(-1) ?? path;
   if (LICENSE_TEXT_NAME.test(name) || /(?:^|\/)licen[sc]es?\//i.test(path) || /^(?:AUTHORS|ACKNOWLEDGEMENTS?)(?:\.|$)/i.test(name)) return '许可证与声明';
   if (/^AGENTS\.md$/i.test(name)) return '协作约定';
-  if (/^CHANGELOG\.txt$/i.test(name)) return '历史记录';
+  if (path.split('/').includes('archive') || /^CHANGELOG\.txt$/i.test(name)) return '历史记录';
   if (path === INDEX_PATH) return '文档总表';
   if (path.startsWith('docs/adaptation/')) return '适配指南';
-  if (path.startsWith('docs/history/') || path.startsWith('archive/')) return '历史记录';
+  if (path.startsWith('docs/history/')) return '历史记录';
   if (path.startsWith('docs/migration/')) return '迁移记录';
   if (path.startsWith('docs/architecture/')) return '架构说明';
   if (path.startsWith('ports/') && name.toUpperCase() === 'ADAPTATION.MD') return '作品适配表';
@@ -726,6 +726,8 @@ export function validateDocumentIndex(content, expectedPaths) {
     if (cells.length !== 3) issues.push(`docs/INDEX.md ${match[1]} 表格列数应为 3，实际为 ${cells.length}。`);
     const path = match[1];
     if (!cells[0] || !cells[2]) issues.push(`docs/INDEX.md ${path} 缺少类别或标题。`);
+    const category = documentCategory(path);
+    if (cells[0] !== category) issues.push(`docs/INDEX.md ${path} 应归入“${category}”，运行 npm run docs:index 更新。`);
     listed.push(path);
   }
   if (!foundHeader) issues.push('docs/INDEX.md 缺少“类别 | 路径 | 标题”表头。');

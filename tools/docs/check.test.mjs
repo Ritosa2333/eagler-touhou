@@ -160,6 +160,21 @@ test('index writes require every document to be readable from the worktree or Gi
   ]), /ports\/th09\/README\.md/);
 });
 
+test('archive directories identify historical records without hiding license notices', () => {
+  const path = 'ports/th13/archive/th13-dialogue-filter-20261105/README.md';
+  assert.equal(documentCategory(path), '历史记录');
+  assert.equal(documentCategory('native/archive/web-only/docs/site-content.md'), '历史记录');
+  assert.equal(documentCategory('native/archive/web-only/LICENSE.txt'), '许可证与声明');
+  assert.equal(documentCategory('ports/th13/docs/archive-format.md'), '作品源码文档');
+});
+
+test('the index rejects an archived report listed as current documentation', () => {
+  const path = 'native/archive/performance-20261128/report.md';
+  const stale = renderDocumentIndex([{path, title: '性能验收', category: '其他说明'}]);
+  const issues = validateDocumentIndex(stale, new Set([path]));
+  assert.ok(issues.some(issue => issue.includes(path)));
+});
+
 test('license notices are indexed while numeric dumps are excluded', () => {
   for (const path of [
     'common/include/eagler/thprac/THPRAC-LICENSE.txt',
