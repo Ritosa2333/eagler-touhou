@@ -3,23 +3,35 @@ import {test} from 'node:test';
 import {selectedPortGames} from '../../launcher/tests/support/port-selection.mjs';
 import {STATUS_SCHEMA,checkStates,retainedVerification,validateStatusReport} from './status.mjs';
 import {builds,targets,dependencyRevision,sourceIdentity,inspectInputs} from './inputs.mjs';
-import {mkdtempSync,writeFileSync,rmSync,readFileSync} from 'node:fs';
+import {existsSync,mkdtempSync,writeFileSync,rmSync,readFileSync} from 'node:fs';
 import {runtimeTestTargets, runtimeTargetKey} from './runtime-targets.mjs';
 import {tmpdir} from 'node:os';
 import {resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {sharedCheckInvocation, missingTestFiles} from './check.mjs';
+import {sharedCheckInvocation} from './check.mjs';
+import {missingTests} from '../../launcher/scripts/test-selected.mjs';
 
 const repoRoot=fileURLToPath(new URL('../../',import.meta.url));
 
 test('each selected Vitest file needs a passing case from this run', () => {
-  const files = ['tests/a.mjs', 'tests/b.mjs'];
+  const files = ['tests/a.mjs', 'tests/b.mjs'].map(file => resolve(repoRoot, file));
   const result = (name, status) => ({name: resolve(repoRoot, name), assertionResults: [{status}]});
   const first = result(files[0], 'passed');
-  assert.deepEqual(missingTestFiles(files, [first, first]), [files[1]]);
-  assert.deepEqual(missingTestFiles(files, [first, result('other/b.mjs', 'passed')]), [files[1]]);
-  assert.deepEqual(missingTestFiles(files, [first, result(files[1], 'pending')]), [files[1]]);
-  assert.deepEqual(missingTestFiles(files, [result(files[1], 'passed'), first]), []);
+  assert.deepEqual(missingTests(files, [first, first]), [files[1]]);
+  assert.deepEqual(missingTests(files, [first, result('other/b.mjs', 'passed')]), [files[1]]);
+  assert.deepEqual(missingTests(files, [first, result(files[1], 'pending')]), [files[1]]);
+  assert.deepEqual(missingTests(files, [result(files[1], 'passed'), first]), []);
+});
+
+test('each requested scenario has to run even when a sibling passes', () => {
+  const file = resolve(repoRoot, 'tests/room.mjs');
+  const results = [{name:file, assertionResults:[
+    {fullName:'room install', status:'passed'},
+    {fullName:'room reload', status:'pending'},
+  ]}];
+  assert.deepEqual(missingTests([file], results, ['install', 'reload', 'return']), ['reload', 'return']);
+  assert.deepEqual(missingTests([file], results, ['install']), []);
+  assert.deepEqual(missingTests([file], results, ['room']), ['room']);
 });
 
 test('shared port checks use their declared Vitest project or native Node runner',()=>{
@@ -33,12 +45,11 @@ test('shared port checks use their declared Vitest project or native Node runner
       assert.ok(['repository','unit','workspace'].includes(gate.project),`${gate.id} must declare a test project`);
       const command=sharedCheckInvocation(gate,{bunExecutable:'bun-test'});
       assert.equal(command.executable,'bun-test');
-      const prefix=gate.project==='workspace'
-        ? ['--bun','run','vitest','run','--config','vitest.workspace.config.ts','--project','workspace']
-        : ['--bun','run','vitest','run','--project',gate.project];
-      assert.deepEqual(command.args.slice(0,prefix.length),prefix);
-      assert.deepEqual(command.args.slice(prefix.length).map(file=>resolve(repoRoot,'launcher',file)),
-        gate.files.map(file=>resolve(repoRoot,file)));
+      const [script, project, ...files] = command.args;
+      assert.ok(existsSync(resolve(repoRoot,'launcher',script)));
+      assert.equal(project, gate.project);
+      assert.deepEqual(files.map(file => resolve(repoRoot, 'launcher', file)),
+        gate.files.map(file => resolve(repoRoot, file)));
     }else{
       assert.ok(imports.every(source=>/from\s+['"]node:test['"]/.test(source)),`${gate.id} is not a native node:test gate`);
       assert.equal(gate.runner,undefined,`${gate.id} should continue using Node`);

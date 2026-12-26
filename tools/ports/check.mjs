@@ -12,7 +12,7 @@ import {adaptationMarkdown, preserveManualEvidence, portDefinitions, notApplicab
 
 const spec = JSON.parse(readFileSync(resolve(root, 'docs/adaptation/checklist.json'), 'utf8'));
 const ownSources = ['tools/ports/check.mjs','tools/ports/inputs.mjs','tools/ports/runtime-contracts.mjs',
-  'tools/ports/status.mjs','tools/ports/shared-checks.json','tools/build/runtime-inputs.mjs',
+  'launcher/scripts/test-selected.mjs','tools/ports/status.mjs','tools/ports/shared-checks.json','tools/build/runtime-inputs.mjs',
   'docs/adaptation/checklist.json','tools/docs/new-adaptation.mjs',
   'launcher/config/runtime-builds.json','launcher/config/workspace.json','launcher/src/contracts/runtime-protocol.mts',
   'common/contracts/product-catalog.mjs'].map(name => resolve(root, name));
@@ -43,33 +43,20 @@ export function sharedCheckInvocation(gate, {bunExecutable} = {}) {
   const bun = bunExecutable ?? bunExecutableOnPath();
   if (!bun) throw new Error(`Bun ${readFileSync(resolve(root,'launcher/.bun-version'),'utf8').trim()} is required for shared Vitest checks.`);
   const launcher = resolve(root,'launcher');
-  const args = gate.project === 'workspace'
-    ? ['--bun','run','vitest','run','--config','vitest.workspace.config.ts','--project','workspace']
-    : ['--bun','run','vitest','run','--project',gate.project];
   return {
     executable:bun,
-    args:[...args,...gate.files.map(file=>relative(launcher,resolve(root,file)).replaceAll('\\','/'))],
+    args:['scripts/test-selected.mjs', gate.project, ...gate.files.map(file => slash(relative(launcher, resolve(root, file))))],
   };
-}
-
-export function missingTestFiles(files, testResults) {
-  const passed = new Set(testResults
-    .filter(file => file.assertionResults.some(test => test.status === 'passed'))
-    .map(file => resolve(file.name)));
-  return files.filter(file => !passed.has(resolve(root, file)));
 }
 
 function commandCheck({gate, label, env}, output) {
   const {complete=true}=gate;
   const logs = [];
   let code = 0;
-  const report = gate.runner === 'vitest' ? resolve(output, label + '.vitest.json') : null;
   const commands = [];
   try {
     const {executable, args} = sharedCheckInvocation(gate);
-    if (report) {
-      writeFileSync(report, '');
-      args.push('--reporter=default', '--reporter=json', '--outputFile.json=' + slash(report));
+    if (gate.runner) {
       commands.push({executable, args});
     } else {
       for (const file of args) commands.push({executable, args:[file]});
@@ -84,18 +71,6 @@ function commandCheck({gate, label, env}, output) {
       windowsHide:true, maxBuffer:16*1024*1024, timeout:180000});
     logs.push(`${command.executable} ${command.args.join(' ')}\n${result.stdout ?? ''}${result.stderr ?? ''}${result.error?.message ?? ''}`);
     if (result.error || result.status !== 0) code = 1;
-  }
-  if (report && code === 0) {
-    try {
-      const missing = missingTestFiles(gate.files, JSON.parse(readFileSync(report, 'utf8')).testResults);
-      if (missing.length) {
-        logs.push('No passing test in: ' + missing.join(', '));
-        code = 1;
-      }
-    } catch (error) {
-      logs.push('Invalid Vitest report: ' + error.message);
-      code = 1;
-    }
   }
   writeFileSync(resolve(output, label + '.log'), logs.join('\n'), 'utf8');
   return {status:code ? 'failed' : 'passed', complete,

@@ -79,7 +79,7 @@ jobs:
     - run: bun run i18n:check
     - run: bun run typecheck
     - run: >-
-        bun --bun run vitest run --project unit
+        bun scripts/test-selected.mjs unit
         tests/react-main/startup.test.mjs
         tests/react-main/player-keyboard.test.mjs
         tests/react-main/cloud-save-sync.test.mjs
@@ -91,36 +91,46 @@ jobs:
         tests/react-main/book-library.test.mjs
     - name: Verify th16 practice capability
       run: >-
-        bun --bun run vitest run --project unit tests/react-main/metadata-service.test.mjs
+        bun scripts/test-selected.mjs unit tests/react-main/metadata-service.test.mjs
         -t 'th16 restores the built-in practice option'
     - name: Verify room installation lifecycle
       run: >-
-        bun --bun run vitest run --project unit tests/react-main/browser-session-mounted.test.mjs
-        -t 'first room acknowledgement|importing after directory Create|room installation keeps visible|joining a room with no game|room settings reload overlay|iPhone game import'
+        bun scripts/test-selected.mjs unit tests/react-main/browser-session-mounted.test.mjs
+        -t 'first room acknowledgement'
+        -t 'importing after directory Create'
+        -t 'room installation keeps visible'
+        -t 'joining a room with no game'
+        -t 'room settings reload overlay'
+        -t 'iPhone game import'
     - name: Verify installation policy and metadata revalidation
       run: >-
-        bun --bun run vitest run --project repository --maxWorkers=1
+        bun scripts/test-selected.mjs repository
         tests/test-app-shell-worker-update-status.mjs
         tests/test-retail-package.mjs
         tests/test-thcrap-static-pack.mjs
         tests/test-runtime-release.mjs
     - name: Verify Runtime manifest publication
       run: >-
-        bun --bun run vitest run --project repository --maxWorkers=1
+        bun scripts/test-selected.mjs repository
         tests/test-runtime-generations.mjs -t 'th09 normal and multiplayer publish'
     - name: Verify release change planning
       run: >-
-        bun --bun run vitest run --project repository --maxWorkers=1
+        bun scripts/test-selected.mjs repository
         tests/test-runtime-source-plan.mjs
     - name: Verify compiled maintainer contracts
       run: >-
-        bun --bun run vitest run --project build --maxWorkers=1 --no-file-parallelism
+        bun scripts/test-selected.mjs build
         tests/react-main/contracts-build.test.mjs
     - name: Verify immutable Runtime refresh
       run: >-
-        bun --bun run vitest run --project build --maxWorkers=1 --no-file-parallelism
+        bun scripts/test-selected.mjs build
         tests/react-main/refresh-react-artifact.test.mjs
-        -t 'first import publication|empty obsolete|obsolete Runtime files|fake Runtime archive|extra file inside|byte drift'
+        -t 'first import publication'
+        -t 'empty obsolete'
+        -t 'obsolete Runtime files'
+        -t 'fake Runtime archive'
+        -t 'extra file inside'
+        -t 'byte drift'
     - name: Verify font resource publication
       run: node --test tests/test-th075-resource-parameters.mjs tests/test-package-identity-repair.mjs
     defaults:
