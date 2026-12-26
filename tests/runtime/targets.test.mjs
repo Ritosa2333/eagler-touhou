@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {runtimeTestTargets, roomRuntimeTargets, buildRuntimeTestTargets, selectRuntimeInputs, resultCoverage, runtimeTargetKey, identifyRuntimeInputs} from './runtime-targets.mjs';
+import {PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
+import {builds, layout, targets} from '../../tools/ports/inputs.mjs';
+import {runtimeTestTargets, roomRuntimeTargets, buildRuntimeTestTargets, selectRuntimeInputs, resultCoverage, runtimeTargetKey, identifyRuntimeInputs} from '../../tools/ports/runtime-targets.mjs';
 import {createHash} from 'node:crypto';
 import {mkdtemp, writeFile, readFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -9,10 +11,28 @@ import {spawnSync} from 'node:child_process';
 
 const input = target => ({...target, id: runtimeTargetKey(target).replace('/', '-'), runtime: '/runtime', entry: 'game.html', data: '/private/data'});
 
-test('catalog selection covers separate MP owners, shared owners and th12', async () => {
-  const all = await runtimeTestTargets();
-  assert.equal(all.find(row => row.game === 'th12' && row.variant === 'multiplayer').directory, 'ports/th12-mp');
-  assert.equal(all.find(row => row.game === 'th06' && row.variant === 'multiplayer').directory, 'ports/th06');
+const drivers = resolve(import.meta.dirname, '../../tools/ports');
+const {pairs} = JSON.parse(await readFile(new URL('../../docs/adaptation/port-sync.json', import.meta.url), 'utf8'));
+const tests = await runtimeTestTargets();
+const sources = targets();
+
+for (const [game, product] of Object.entries(PRODUCT_GAMES)) {
+  const entry = builds.games[game];
+  if (product.buildOptIn && !entry) continue;
+  for (const variant of product.multiplayerRuntime ? ['normal', 'multiplayer'] : ['normal']) {
+    test(`source selection for ${game}/${variant}`, () => {
+      const directory = pairs[game]?.[variant] ?? layout.repositories[game];
+      const selected = rows => rows.filter(row => row.game === game && row.variant === variant).map(row => row.directory);
+      const recipe = entry.variants[variant].sourceBuild ?? entry.sourceBuild;
+      assert.deepEqual(
+        {tests: selected(tests), builds: selected(sources)},
+        {tests: [directory], builds: recipe ? [directory] : []},
+      );
+    });
+  }
+}
+
+test('catalog selection filters cooperative games and rejects invalid requests', async () => {
   const cooperative = await runtimeTestTargets({variant: 'multiplayer', gameplay: 'cooperative'});
   assert.ok(cooperative.some(row => row.game === 'th12'));
   assert.ok(cooperative.every(row => row.variant === 'multiplayer' && row.gameplay === 'cooperative'));
@@ -85,7 +105,7 @@ test('browser drivers fail before launch on invalid selections and replace stale
     for (const driver of ['runtime-browser.mjs', 'mp-browser.mjs']) {
       for (const extra of [['--lifecyle'], []]) {
         await writeFile(file, JSON.stringify({status: 'passed', passed: true}));
-        const child = spawnSync(process.execPath, [resolve(import.meta.dirname, driver), `--output=${output}`, `--manifest=${manifest}`, '--game=th12', ...extra],
+        const child = spawnSync(process.execPath, [resolve(drivers, driver), `--output=${output}`, `--manifest=${manifest}`, '--game=th12', ...extra],
           {encoding: 'utf8', timeout: 15000, windowsHide: true});
         assert.equal(child.error, undefined); assert.notEqual(child.status, 0);
         const report = JSON.parse(await readFile(file, 'utf8'));
@@ -99,7 +119,7 @@ test('browser drivers fail before launch on invalid selections and replace stale
       [['--game=th09', '--game=th09'], /Duplicate option/i],
     ]) {
       await writeFile(file, JSON.stringify({status: 'passed', passed: true}));
-      const child = spawnSync(process.execPath, [resolve(import.meta.dirname, 'room-browser.mjs'), `--output=${output}`,
+      const child = spawnSync(process.execPath, [resolve(drivers, 'room-browser.mjs'), `--output=${output}`,
         '--url=http://127.0.0.1:1/', ...args], {encoding: 'utf8', timeout: 15000, windowsHide: true});
       assert.equal(child.error, undefined); assert.notEqual(child.status, 0);
       const report = JSON.parse(await readFile(file, 'utf8'));
