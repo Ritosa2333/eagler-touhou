@@ -27,7 +27,8 @@ test('shared port checks use their declared Vitest project or native Node runner
         ? ['--bun','run','vitest','run','--config','vitest.workspace.config.ts','--project','workspace']
         : ['--bun','run','vitest','run','--project',gate.project];
       assert.deepEqual(command.args.slice(0,prefix.length),prefix);
-      assert.deepEqual(command.args.slice(prefix.length),gate.files.map(file=>file.slice('launcher/'.length)));
+      assert.deepEqual(command.args.slice(prefix.length).map(file=>resolve(repoRoot,'launcher',file)),
+        gate.files.map(file=>resolve(repoRoot,file)));
     }else{
       assert.ok(imports.every(source=>/from\s+['"]node:test['"]/.test(source)),`${gate.id} is not a native node:test gate`);
       assert.equal(gate.runner,undefined,`${gate.id} should continue using Node`);

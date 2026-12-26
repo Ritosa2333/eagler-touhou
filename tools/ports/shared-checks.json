@@ -58,6 +58,17 @@
       "files": ["launcher/tests/test-presentation-contract-coverage.mjs"]
     },
     {
+      "id": "sdl-web-audio",
+      "scope": "directory",
+      "level": "module",
+      "runner": "vitest",
+      "project": "workspace",
+      "buildKind": "cmake",
+      "complete": false,
+      "checks": ["AUDIO-07"],
+      "files": ["tests/runtime/sdl-playback.vitest.mjs"]
+    },
+    {
       "id": "preload-replay-storage",
       "scope": "directory",
       "level": "module",

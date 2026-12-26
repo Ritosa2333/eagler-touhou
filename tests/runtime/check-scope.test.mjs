@@ -39,6 +39,18 @@ test('a shared replay directory runs once and only for the selected game', () =>
   assert.deepEqual(selectedDirectories(run.gate.id, run.env), [{game:'th06', directory:'ports/th06'}]);
 });
 
+test('SDL playback runs for each Web CMake source, independently of resource packaging', () => {
+  const audio = checkRuns(targets()).filter(run => run.gate.id === 'sdl-web-audio');
+  for (const game of ['th06', 'th07']) {
+    const applicable = audio.filter(run => run.targets.some(target => target.game === game));
+    assert.equal(applicable.length, 1);
+    const [run] = applicable;
+    assert.deepEqual(keys(run.targets), [game + '/multiplayer', game + '/normal']);
+    assert.deepEqual(keys(selectedSources(run.gate.id, run.env)), keys(run.targets));
+  }
+  assert.throws(() => selectedSources('sdl-web-audio', {EAGLER_PORT_CHECK_GAMES:'["th12"]'}));
+});
+
 test('asking for one mode never runs the other mode under its name', () => {
   for (const target of sample) {
     const runs = checkRuns([target]);

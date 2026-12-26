@@ -3,7 +3,8 @@ import {targets} from './inputs.mjs';
 
 const {gates} = JSON.parse(readFileSync(new URL('./shared-checks.json', import.meta.url), 'utf8'));
 
-function applies(gate, {game, variant}) {
+function applies(gate, {game, variant, recipe}) {
+  if (gate.buildKind && gate.buildKind !== recipe.kind) return false;
   return !gate.excludeGames?.includes(game) && (!gate.games || gate.games.includes(game)) &&
     (!gate.variants || gate.variants.includes(variant));
 }
