@@ -1,6 +1,6 @@
 # 文档总表
 
-共 936 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 935 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -617,6 +617,7 @@
 | 历史记录 | [archive/th15-rollback-latency-performance-20261031/README.md](../archive/th15-rollback-latency-performance-20261031/README.md) | TH15 多人回滚快照与本机呈现 |
 | 历史记录 | [archive/th15-rollback-performance-20261105/README.md](../archive/th15-rollback-performance-20261105/README.md) | th15 MP 回滚性能 |
 | 历史记录 | [archive/th15-stage-transition-rollback-20261028/README.md](../archive/th15-stage-transition-rollback-20261028/README.md) | TH15 多人回滚换面输入节奏 |
+| 历史记录 | [archive/th15-web-20261005/CHANGELOG.txt](../archive/th15-web-20261005/CHANGELOG.txt) | [2026-10-05] 绀珠传 WEB 1.0.3 |
 | 历史记录 | [archive/th15-windows-native-20261128/README.md](../archive/th15-windows-native-20261128/README.md) | th15 Windows x86 ｜ 回放与联机 |
 | 历史记录 | [archive/th16-delivery-20261123/README.md](../archive/th16-delivery-20261123/README.md) | TH16 构建、性能与逐帧验收 |
 | 历史记录 | [archive/th16-delivery-20261123/build-outputs.txt](../archive/th16-delivery-20261123/build-outputs.txt) | 3f9502c4d00588ecb2bda3bae43bbb888c77164f10467ba9be247f3f05072367 2827674 web/artifacts/sdl3/th16-sdl.wasm |
@@ -735,8 +736,6 @@
 | 历史记录 | [ports/th13/archive/th13-spell-name-alignment-20261105/README.md](../ports/th13/archive/th13-spell-name-alignment-20261105/README.md) | 神灵庙符卡名右对齐 |
 | 历史记录 | [ports/th13/archive/th13-spell-ring-follow-20261105/README.md](../ports/th13/archive/th13-spell-ring-follow-20261105/README.md) | 神灵庙符卡环跟随 |
 | 历史记录 | [ports/th13/archive/th13-trance-decimal-anchor-20261105/README.md](../ports/th13/archive/th13-trance-decimal-anchor-20261105/README.md) | 神灵庙灵界倒计时小数点定位 |
-| 历史记录 | [ports/th15-mp/web/CHANGELOG.txt](../ports/th15-mp/web/CHANGELOG.txt) | [2026-10-05] 绀珠传 WEB 1.0.3 |
-| 历史记录 | [ports/th15/web/CHANGELOG.txt](../ports/th15/web/CHANGELOG.txt) | [2026-10-05] 绀珠传 WEB 1.0.3 |
 | 许可证与声明 | [archive/th17-development-20261030/THIRD-PARTY-NOTICES.txt](../archive/th17-development-20261030/THIRD-PARTY-NOTICES.txt) | Original game and assets: Team Shanghai Alice / ZUN. |
 | 许可证与声明 | [common/LICENSE](../common/LICENSE) | LICENSE |
 | 许可证与声明 | [common/android/sdl3/LICENSE.txt](../common/android/sdl3/LICENSE.txt) | LICENSE |

@@ -4,6 +4,8 @@
 
 当前架构、开发指南和适配状态见[项目文档](../docs/README.md)。归档规则见[贡献指南](../CONTRIBUTING.md)。
 
+- [th08 回滚实验记录](th08-mp-rollback-20261012/docs/multiplayer/rollback-journal-evidence.json)与[未采用的补丁](th08-mp-rollback-20261012/docs/multiplayer/rollback-journal-rejected-replay-retention.patch) | 2026-10-12
+- [th15 网页更新记录 | 2026-10-05](th15-web-20261005/CHANGELOG.txt)
 - [th15 回滚实验与压力验证 | 2026-10-26](th15-rollback-20261026/th15-rollback-experiment-20261026.md)
 
 - [th12 跨关、动画与绘制验证 | 2026-10-25](th12-maintenance-20261025/th12-switch-fixes-20261025.md)
