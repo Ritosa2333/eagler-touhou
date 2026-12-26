@@ -144,7 +144,7 @@ jobs:
     - run: python3 -B tools/ci/test_launcher_release_policy.py
     - run: npm run docs:check
     - run: node --test tools/docs/check.test.mjs tools/docs/render-touhou-progress.test.mjs services/edge-home/test-worker.mjs services/edge-home/test-resource-gateway.mjs launcher/tests/test-release-notes-input.mjs
-    - run: node --test tests/runtime/*.test.mjs
+    - run: node --test tests/runtime/*.test.mjs tests/practice/*.test.mjs
     - run: node --test common/tests/runtime-font-policy-test.mjs common/tests/architecture.test.mjs launcher/lib/shared-contract-sources.test.mjs
     - name: Check game and relay integration with common
       run: |
