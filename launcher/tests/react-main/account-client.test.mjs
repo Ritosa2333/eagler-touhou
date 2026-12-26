@@ -297,8 +297,24 @@ it('keeps reads, writes and profile media on direct regardless of route headers'
   const image = '/api/v1/profiles/alice/avatar/0123456789abcdef';
   expect(accountAssetUrl(image)).toBe(direct+image);
   expect(accountAssetUrl(direct+image)).toBe(direct+image);
-  vi.stubGlobal('location', {origin:'https://test.touhouonline.com'});
+  vi.stubGlobal('location', {origin:'https://self-host.example'});
   expect(accountAssetUrl(image)).toBe(image);
+});
+
+it('keeps the test site on its own direct API for readiness, sessions, writes and media', async () => {
+  vi.stubEnv('VITE_ACCOUNT_DIRECT_ORIGIN', direct);
+  const origin = 'https://direct-api.test.touhouonline.com';
+  const fetcher = vi.fn(async () => Response.json({ready:true}));
+  const {accountRequest} = await loadAccountClient(fetcher);
+  vi.stubGlobal('location', {origin:'https://test.touhouonline.com'});
+  const {accountAssetUrl} = await import('../../app/navigation/addresses');
+  await accountRequest('auth/get-session');
+  await accountRequest('auth/sign-out', {});
+  expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+    origin+'/api/ready', origin+'/api/auth/get-session', origin+'/api/auth/sign-out'
+  ]);
+  expect(accountAssetUrl('/api/v1/profiles/alice/avatar/0123456789abcdef'))
+    .toBe(origin+'/api/v1/profiles/alice/avatar/0123456789abcdef');
 });
 
 it('never falls back to a proxy when direct is unavailable', async () => {

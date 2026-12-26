@@ -27,8 +27,9 @@ export function accountOrigin() {
   const site = globalThis.location?.origin;
   if (!directOrigin || !site?.startsWith('https://')) return '';
   if (directOrigin === 'https://direct-api.' + site.slice('https://'.length)) return directOrigin;
-  return directOrigin === 'https://direct-api.touhouonline.com' &&
-    (site === 'https://ritosa.cyou' || site === 'https://cn-site.touhouonline.com:8443') ? directOrigin : '';
+  if (directOrigin !== 'https://direct-api.touhouonline.com') return '';
+  if (site === 'https://test.touhouonline.com') return 'https://direct-api.test.touhouonline.com';
+  return site === 'https://ritosa.cyou' || site === 'https://cn-site.touhouonline.com:8443' ? directOrigin : '';
 }
 
 export function accountAssetUrl(path: string) {
