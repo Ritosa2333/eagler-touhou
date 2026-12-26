@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {useHref} from 'react-router';
 import {DropdownMenu} from 'radix-ui';
 import {Button} from '../../ui/button';
 import {AccountAvatar} from './AccountAvatar';
@@ -17,12 +18,13 @@ import {SettingsRowContent} from '../settings/SettingsGroup';
 
 function useSignOut(onFailure?:()=>void) {
   const {locale}=useLocale(),confirmDiscard=useConfirmDiscardChanges();
+  const homeHref = useHref('/' + localeHome(locale).replace(/^\.\//, ''));
   const [failed,setFailed]=useState(false),[busy,setBusy]=useState(false);
   async function logout() {
     if(busy)return;
     setFailed(false);setBusy(true);
     if(!await confirmDiscard()){setBusy(false);return;}
-    try{await accountRequest('auth/sign-out',{});notifyAccountChange();location.replace(new URL(localeHome(locale),location.origin+'/').href);}
+    try{await accountRequest('auth/sign-out',{});notifyAccountChange();location.replace(homeHref);}
     catch{setFailed(true);setBusy(false);onFailure?.();}
   }
   return{logout,busy,failed};

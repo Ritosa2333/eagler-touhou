@@ -6,7 +6,7 @@ import {FormCallout} from '../../ui/form-callout';
 import {FieldHelp} from '../../ui/field-help';
 import {AccountFormLoading, AccountPageFrame} from './AccountPageLoading';
 import {BookButton} from './BookButton';
-import {useEffect, useLayoutEffect, useRef, useState, type FormEvent} from 'react';
+import {useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent} from 'react';
 import {PasswordField} from './PasswordField';
 import {PasswordResetForm} from './PasswordResetForm';
 import {useHref, useLocation, useNavigate, useSearchParams} from 'react-router';
@@ -23,17 +23,19 @@ export function AccountPage(props: {artworkSrc?:string}) {
   const {t, locale} = useLocale(), {state,retry} = useAccountSession();
   const [search] = useSearchParams();
   const resetFormVisible = state.status === 'guest' && search.get('mode') === 'reset';
-  useEffect(() => {if (state.status === 'member') location.replace(loginDestination());}, [state.status]);
+  const base = useHref('/');
+  const redirect = useCallback(() => location.replace(loginDestination(base)), [base]);
+  useEffect(() => {if (state.status === 'member') redirect();}, [state.status, redirect]);
   return <AccountPageFrame artworkSrc={props.artworkSrc} busy={state.status === 'loading'}>
       {!resetFormVisible && <div className="account-toolbar">
         <LauncherBack href={localeHome(locale)} className="launcher-mobile-back" replace returnToEntry/>
       </div>}
-      {state.status === 'guest' ? <AccountForm/> : state.status === 'error' ?
+      {state.status === 'guest' ? <AccountForm onSuccess={redirect}/> : state.status === 'error' ?
         <div className="account-content"><BookButton variant="action" className="account-submit" onClick={retry}>{t('account.requestFailed')}</BookButton></div> :
         <AccountFormLoading/>}
   </AccountPageFrame>;
 }
-function AccountForm() {
+function AccountForm({onSuccess}: {onSuccess: () => void}) {
   const {locale, t} = useLocale();
   const privacyHref = useHref('/privacy.html');
   const [search, setSearch] = useSearchParams();
@@ -157,7 +159,7 @@ function AccountForm() {
       else if (identity.includes('@')) await accountRequest('auth/sign-in/email', {email: identity.trim(), password: loginPassword});
       else await accountRequest('auth/sign-in/username', {username: identity.trim(), password: loginPassword});
       notifyAccountChange();
-      window.location.replace(loginDestination());
+      onSuccess();
     } catch (cause) {
       const expired = cause instanceof AccountRequestError && cause.status === 410;
       setRegistrationExpired(registering && expired);

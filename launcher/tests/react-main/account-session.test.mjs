@@ -32,11 +32,12 @@ beforeAll(async()=>{
   await build({absWorkingDir:project,stdin:{resolveDir:project,loader:'ts',contents:`
     export {useAccountSession,notifyAccountChange} from './app/services/account-session.ts';
     export {AccountMenu} from './app/components/launcher/AccountMenu.tsx';
+    export {AccountPage} from './app/components/launcher/AccountPage.tsx';
     export {AccountSignOut} from './app/components/launcher/AccountMenu.tsx';
     export {LocaleProvider,translate} from './app/i18n.tsx';
     export {MemoryRouter} from 'react-router';
     export {Tooltip} from 'radix-ui';
-  `},bundle:true,platform:'node',format:'esm',jsx:'automatic',packages:'external',
+  `},bundle:true,platform:'node',format:'esm',jsx:'automatic',packages:'external',loader:{'.webp':'dataurl'},
     define:{'import.meta.env':JSON.stringify({VITE_ACCOUNTS_ENABLED:'true'})},
     outfile:resolve(work,'owners.mjs'),plugins:[authoredSourcesPlugin(project)],logLevel:'silent'});
   owners=await import(pathToFileURL(resolve(work,'owners.mjs')).href);
@@ -78,16 +79,16 @@ async function waitFor(predicate,message){
 }
 function probe(name){return env.document.querySelector(`[data-session-probe="${name}"]`)?.textContent;}
 
-test('home sign-out works without the desktop account menu and can retry a failed request',async()=>{
+for(const basename of ['', '/play']) test(`home sign-out under ${basename || '/'} can retry a failed request without the desktop menu`,async()=>{
   let attempts=0;const navigations=[],replace=globalThis.location.replace;
   globalThis.location.replace=url=>navigations.push(url);
   globalThis.__accountRequest=async path=>{if(path==='auth/sign-out'){if(++attempts===1)throw Error('offline');return {};}if(path==='auth/get-session')return null;return {};};
   const container=env.document.createElement('div');env.document.body.append(container);root=createRoot(container);
   try{
-    await React.act(async()=>root.render(React.createElement(owners.MemoryRouter,null,React.createElement(owners.LocaleProvider,{locale:'en'},React.createElement(owners.AccountSignOut)))));
+    await React.act(async()=>root.render(React.createElement(owners.MemoryRouter,{basename,initialEntries:[basename+'/']},React.createElement(owners.LocaleProvider,{locale:'en'},React.createElement(owners.AccountSignOut)))));
     const button=container.querySelector('button');assert.match(button.textContent,/sign out/i);
     await React.act(async()=>button.click());assert.equal(attempts,1);assert.equal(button.disabled,false);assert.ok(container.querySelector('[role=alert]'));assert.deepEqual(navigations,[]);
-    await React.act(async()=>button.click());assert.equal(attempts,2);assert.equal(navigations.length,1);assert.equal(new URL(navigations[0]).pathname,'/en.html');
+    await React.act(async()=>button.click());assert.equal(attempts,2);assert.equal(navigations.length,1);assert.equal(new URL(navigations[0],env.window.location.href).pathname,basename+'/en.html');
   }finally{globalThis.location.replace=replace;}
 });
 
@@ -176,4 +177,27 @@ test('a failed sign-out leaves the account menu open with its error',async()=>{
   await waitFor(()=>!!env.document.querySelector('[role="alert"]'),'the failed sign-out is reported');
   assert.ok(env.document.querySelector('.account-menu-panel'),'the menu remains open so the error is visible');
   assert.match(env.document.querySelector('.account-menu-panel')?.textContent??'',/Alice profile/);
+});
+
+for(const [basename,search,expected] of [
+  ['/play','?mode=register&x=a%20b&lang=en&x=%2f%2F','/play/profile.html?x=a%20b&lang=en&x=%2f%2F'],
+  ['/u','?next='+encodeURIComponent('/u/alice?x=a%20b&x=%2f%2F#edit'),'/u/u/alice?x=a%20b&x=%2f%2F#edit'],
+  ['/play','?next=%2Flogin.html&lang=ja','/play/profile.html?lang=ja'],
+  ['/play','?next=%2F%2Fexample.invalid','/play/profile.html'],
+]) test(`signed-in login entry returns inside the launcher: ${expected}`,async()=>{
+  const entry=basename+'/login.html'+search;
+  const here=new URL(entry,env.window.location.origin);
+  const location=globalThis.location;
+  const navigations=[];
+  globalThis.__accountRequest=async path=>path==='auth/get-session'?{user:{username:'alice',name:'Alice'}}:null;
+  const container=env.document.createElement('div');
+  env.document.body.append(container);
+  root=createRoot(container);
+  try{
+    Object.defineProperty(globalThis,'location',{configurable:true,value:{href:here.href,origin:here.origin,replace:url=>navigations.push(new URL(url,here).href)}});
+    await React.act(async()=>root.render(React.createElement(owners.MemoryRouter,{basename,initialEntries:[entry]},
+      React.createElement(owners.LocaleProvider,{locale:'en'},React.createElement(owners.AccountPage)))));
+    await waitFor(()=>navigations.length>0,'signed-in players return to the page they came from');
+    assert.deepEqual(navigations,[new URL(expected,here).href]);
+  }finally{Object.defineProperty(globalThis,'location',{configurable:true,value:location});}
 });

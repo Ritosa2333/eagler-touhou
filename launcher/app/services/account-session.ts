@@ -1,4 +1,5 @@
 import {useSyncExternalStore} from 'react';
+import {updateSearchParameters} from '../../src/launcher/url-query.mts';
 import {AccountRequestError, accountRequest, cancelAccountRequests} from './account-client';
 
 type Identity = {username: string; name: string};
@@ -127,13 +128,21 @@ export function notifyRoomProfileChange() {
   try { localStorage.setItem(roomProfileChangeKey, crypto.randomUUID()); } catch {}
 }
 
-export function loginDestination() {
+export function loginDestination(routerBase: string) {
+  const mount = routerBase.replace(/\/$/, '');
   const url = new URL(location.href);
   const next = url.searchParams.get('next');
-  if (next?.startsWith('/') && !next.startsWith('//')) {
-    const target = new URL(next,url);
-    if (target.origin === url.origin && !/^\/login\.html\/?$/.test(target.pathname)) return target.href;
+  url.pathname = mount + '/profile.html';
+  url.search = updateSearchParameters(url.search, {next: null, mode: null});
+  url.hash = '';
+  if (!next?.startsWith('/') || next.startsWith('//')) return url.href;
+  let target: URL;
+  try {
+    target = new URL(next, url);
+  } catch {
+    return url.href;
   }
-  url.pathname = '/profile.html'; url.searchParams.delete('next');url.searchParams.delete('mode');url.hash = '';
-  return url.href;
+  if (target.origin !== url.origin || /^\/login\.html\/?$/.test(target.pathname)) return url.href;
+  target.pathname = mount + target.pathname;
+  return target.href;
 }
