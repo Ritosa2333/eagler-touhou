@@ -38,7 +38,6 @@ HEADERS = ('/*\n  Strict-Transport-Security: max-age=31536000\n  Cache-Control: 
            '  Access-Control-Allow-Headers: Range, If-Range, If-None-Match\n'
            '  Access-Control-Expose-Headers: Content-Length, Content-Range, Accept-Ranges, ETag\n'
            '  X-Content-Type-Options: nosniff\n')
-REDIRECTS = '/ /index.html 200\n/lobby /index.html 200\n/lobby/ /index.html 200\n/uptime /uptime/index.html 200\n/uptime/ /uptime/index.html 200\n/u/site.webmanifest /site.webmanifest 200\n/u/:username /profile-entry.html 200\n/u/:username/ /profile-entry.html 200\n'
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
@@ -62,6 +61,15 @@ def fingerprint(source, tools):
         tool_files.add(tools / 'sync.py')
     identity += [(p.name, digest(p.read_bytes())) for p in sorted(tool_files)]
     return digest(json.dumps([str(source), identity]).encode())
+
+
+def asset_redirects(files):
+    lobby = '/lobby.html' if '/lobby.html' in files else '/index.html'
+    return ('/ /index.html 200\n'
+            f'/lobby {lobby} 200\n/lobby/ {lobby} 200\n'
+            '/uptime /uptime/index.html 200\n/uptime/ /uptime/index.html 200\n'
+            '/u/site.webmanifest /site.webmanifest 200\n'
+            '/u/:username /profile-entry.html 200\n/u/:username/ /profile-entry.html 200\n')
 
 
 def static_files(source, *, file_backed=False):
@@ -323,6 +331,8 @@ def verify_public_contract(files, catalog, public_host, blocked=()):
     manifest = json.loads(b''.join(asset_chunks(files['/runtime-manifest.json'])))
     checks = [('/', '/index.html', True), ('/site-manifest.json', '/site-manifest.json', False),
               ('/runtime-manifest.json', '/runtime-manifest.json', False)]
+    if '/lobby.html' in files:
+        checks.extend((path, '/lobby.html', True) for path in ('/lobby', '/lobby/'))
     for group in manifest['groups']:
         generation = group['current']
         prefix = '/' + group['root'] + generation['generation'] + '/'
@@ -634,7 +644,7 @@ def sync(config):
                          {'type': 'plain_text', 'name': 'RESOURCE_ENABLED', 'text': 'true'},
                          {'type': 'plain_text', 'name': 'RESOURCE_LIMIT_MODE', 'text': 'workers-free'}],
             'assets': {'jwt': completion, 'config': {'html_handling': 'none',
-                'not_found_handling': 'none', '_headers': HEADERS, '_redirects': REDIRECTS}}}
+                'not_found_handling': 'none', '_headers': HEADERS, '_redirects': asset_redirects(files)}}}
         entry = ('import { createEdgeHandler } from "./worker.mjs";\nexport default createEdgeHandler(' +
                  json.dumps(catalog, separators=(',', ':')) + ', ' + json.dumps(sorted(blocked)) + ');\n').encode()
         parts = [('metadata', json.dumps(metadata).encode(), 'application/json', None),

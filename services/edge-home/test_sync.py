@@ -38,6 +38,29 @@ class SyncTests(unittest.TestCase):
                 sync.verify_public_contract(files, {}, 'public.example.invalid', blocked={'/game.dat'})
         self.assertEqual(attempts['/game.dat'],3)
 
+    def test_short_lobby_routes_use_the_available_document(self):
+        for files, target in (({}, '/index.html'), ({'/lobby.html': b'lobby'}, '/lobby.html')):
+            rules = [line.split() for line in sync.asset_redirects(files).splitlines()]
+            for path in ('/lobby', '/lobby/'):
+                self.assertIn([path, target, '200'], rules)
+
+    def test_public_contract_rejects_the_library_at_either_lobby_address(self):
+        files = {'/index.html': b'library', '/lobby.html': b'lobby',
+                 '/site-manifest.json': b'{"games":{}}', '/runtime-manifest.json': b'{"groups":[]}'}
+        routes = {'/': '/index.html', '/lobby': '/lobby.html', '/lobby/': '/lobby.html'}
+
+        def open_request(request, **kwargs):
+            path = sync.urllib.parse.urlsplit(request.full_url).path
+            response = io.BytesIO(files[routes.get(path, path)])
+            response.headers = {'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp'}
+            return response
+
+        with patch.object(sync.OPENER, 'open', side_effect=open_request):
+            sync.verify_public_contract(files, {}, 'public.example.invalid')
+            for path in ('/lobby', '/lobby/'):
+                with patch.dict(routes, {path: '/index.html'}), self.assertRaises(RuntimeError):
+                    sync.verify_public_contract(files, {}, 'public.example.invalid')
+
     def test_offline_shell_uses_transformed_policy_and_a_distinct_cache_generation(self):
         old = 'a' * 20
         entries = [{'url': path, 'revision': 'b' * 64} for path in ('index.html', './', 'site-manifest.json', 'host-manifest.json')]
