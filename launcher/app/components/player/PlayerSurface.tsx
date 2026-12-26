@@ -12,7 +12,7 @@ import './touch-corner.css';
 export const PlayerStage = createContext<HTMLDivElement | null>(null);
 /** Main's one direct player/iframe. It is never keyed by route or product, and
  * touch editing only composes its workbench into this already existing stage. */
-export function PlayerSurface({open, editing, replayWorkspace = false, roomWorkspace = false, roomGameplayKeyboard = false,
+export function PlayerSurface({open, editing, replayWorkspace = false, roomWorkspace = false, roomGameplayKeyboard = !roomWorkspace,
   gameplayTouchOpacity, gameplayTouchJoystick, preview = false, previewImage, onElement, onFrame, children}: {
   open: boolean; editing: boolean; replayWorkspace?: boolean; roomWorkspace?: boolean; roomGameplayKeyboard?: boolean; preview?: boolean; previewImage?: string; onElement: RefCallback<HTMLElement>;
   gameplayTouchOpacity?: number; gameplayTouchJoystick?: boolean;
@@ -28,8 +28,7 @@ export function PlayerSurface({open, editing, replayWorkspace = false, roomWorks
   }, [stage, replayWorkspace]);
   useLayoutEffect(() => {
     const frame = stage?.querySelector('iframe');
-    // The room UI owns native focus during preview and spectating.
-    if (!roomWorkspace || roomGameplayKeyboard || !frame) return;
+    if (roomGameplayKeyboard || !frame) return;
     let current: Window | null = null;
     const block = (event: KeyboardEvent) => {
       if (!event.isTrusted) return;
@@ -47,7 +46,7 @@ export function PlayerSurface({open, editing, replayWorkspace = false, roomWorks
     };
     frame.addEventListener('load', bind); bind();
     return () => {frame.removeEventListener('load', bind); unbind();};
-  }, [stage, roomWorkspace, roomGameplayKeyboard]);
+  }, [stage, roomGameplayKeyboard]);
   const gameplayTouch = gameplayTouchOpacity !== undefined;
   const style = {
     ...(previewImage && {'--touch-preview-image': previewImage}),

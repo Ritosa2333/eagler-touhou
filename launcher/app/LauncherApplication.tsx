@@ -197,6 +197,7 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
   const roomOpen =
     navigation.roomCode !== null && navigation.productId !== null && isMultiplayerProductId(navigation.productId);
   const roomWorkspace = roomOpen && host.roomWorkspace === true && navigation.surface !== 'touch';
+  const expandedRoomTitle = roomOpen && host.roomPlayerExpanded && !host.runtimeLaunched && navigation.productId === 'th12mp';
   const catalog = host.catalogProducts ?? host.products;
   const optionsOpen = !roomOpen && navigation.hasSelection;
   const retainedProduct = useRef<ProductId | undefined>(host.products[0]?.id);
@@ -462,7 +463,7 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
       )}
       <PlayerSurface
         roomWorkspace={roomWorkspace}
-        roomGameplayKeyboard={host.roomGameplayKeyboard}
+        roomGameplayKeyboard={roomWorkspace || expandedRoomTitle ? host.roomGameplayKeyboard : undefined}
         gameplayTouchOpacity={navigation.surface === 'touch' || host.replayWorkspace
           ? undefined : host.gameplayTouchOpacity}
         gameplayTouchJoystick={host.gameplayTouchJoystick}

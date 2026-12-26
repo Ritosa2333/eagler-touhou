@@ -557,6 +557,22 @@ for(const resourceMode of ['hosted','external'])for(const kind of ['room-preload
   assert.deepEqual(r.retained,[{game:'th075',id:initial.id}]);
 });
 
+test('th075 recovery markers follow local multiplayer preferences only', () => {
+  const {model, snapshot} = settingsFixture({productId: 'th075mp'});
+  function options(productId) {
+    model.hydrate({...snapshot.context, productId});
+    const multiplayer = productId === 'th075mp' ? {kind: 'room-preload'} : undefined;
+    return api.gameRuntimeOptions({productId, settings: model.getSnapshot(), multiplayer}, 'ja', 'none', null);
+  }
+  assert.equal(options('th075mp').th075RecoveryMarkers, false);
+  model.setOption('th075RecoveryMarkers', true);
+  assert.equal(options('th075mp').th075RecoveryMarkers, true);
+  assert.equal(options('th075').th075RecoveryMarkers, undefined);
+  assert.equal(options('th075mp').th075RecoveryMarkers, true);
+  model.setOption('th075RecoveryMarkers', false);
+  assert.equal(options('th075mp').th075RecoveryMarkers, false);
+});
+
 test('TH075 native resolution is opt-in and scoped to multiplayer', () => {
   const state = settingsFixture({productId: 'th075mp'});
   const optionsFor = (settings, multiplayer) =>

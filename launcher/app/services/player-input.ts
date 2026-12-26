@@ -5,7 +5,7 @@ import {
   type TouchLayoutProfile,
 } from '../../src/launcher/touch-layout-model.mts';
 import { effectiveControlScale, effectivePlacement } from '../components/settings/touch-layout-geometry';
-import { createPlayerTouch } from './player-touch';
+import { createPlayerTouch, type PlayerTouch } from './player-touch';
 import { createPlayerKeyboard } from './player-keyboard';
 import { createPlayerGamepad } from './player-gamepad';
 import type { BrowserSession } from '../session/browser-session';
@@ -192,7 +192,6 @@ export function bindPlayerInput({
   const toggle = element('gameZoomToggle'),
     directSurface = element('touchDirectSurface'),
     safe = element('touchLayoutSafeZone');
-  const android = /\bAndroid\b/i.test(window.navigator.userAgent);
   const ios =
     /iPad|iPhone|iPod/i.test(window.navigator.userAgent) ||
     (/Macintosh/i.test(window.navigator.userAgent) && window.navigator.maxTouchPoints > 1);
@@ -251,37 +250,7 @@ export function bindPlayerInput({
       thpracKeys: [...player.querySelectorAll<HTMLElement>('[data-thprac-key]')],
     },
   });
-  const keyboard = createPlayerKeyboard({
-    runtime,
-    window,
-    document,
-    frame,
-    preferences: session.keyboardPreferences,
-    th19Preferences: session.th19Keyboard,
-    th075Preferences: session.th075Keyboard,
-    th09Local: session.th09LocalInput,
-    playerOpen: () => session.getSnapshot().playerOpen,
-    roomPauseShortcut: (event,down) => !window.dispatchEvent(new CustomEvent('eagler-room-pause-shortcut',
-      {cancelable:true,detail:{event,down}})),
-    android,
-    ...chatKeyboardPort(session),
-    releaseHeldTouchFire: touch.releaseHeldTouchFire,
-    cancelTouchFunction: touch.cancelTouchFunction,
-    isPlayerFullscreen: session.nativeTouch.isFullscreen,
-    toggleFullscreen: () => {
-      void session.togglePlayerFullscreen();
-    },
-  });
-  const gamepad = createPlayerGamepad({
-    runtime,
-    model: session.gamepad,
-    th075Model: session.th075Gamepad,
-    th19Model: session.th19Gamepad,
-    th09Local: session.th09LocalInput,
-    window,
-    document,
-    playerOpen: () => session.getSnapshot().playerOpen && !editing(),
-  });
+  const {keyboard, gamepad} = bindPlayerDevices(session, window, document, touch);
   let currentNative: ReturnType<typeof runtime.getMidiEventContext> = null,
     startedEpoch: number | null = null,
     requestedEpoch: number | null = null;
@@ -405,4 +374,44 @@ export function bindPlayerInput({
       toggle.removeEventListener('click', reset);
     },
   };
+}
+
+export function roomTitleInput(session: BrowserSession) {
+  const {runtime, playerOpen, replayViewer} = session.getSnapshot();
+  const room = session.room.service.getSnapshot();
+  return !playerOpen && !replayViewer && runtime?.game === 'th12' && runtime.runtimeVariant === 'multiplayer' &&
+    runtime.roomPreview === true && runtime.phase === 'prepared' && !runtime.spectator &&
+    room.product === 'th12mp' && room.connected && room.room?.phase === 'lobby' && !room.launchBusy &&
+    room.seat != null && !room.spectatorRequested;
+}
+
+export function bindPlayerDevices(session: BrowserSession, window: Window, document: Document, touch?: PlayerTouch) {
+  const runtime = session.getRuntime();
+  const frame = document.getElementById('gameFrame') as HTMLIFrameElement | null;
+  if (!runtime || !frame) throw Error('Runtime frame must be attached before input');
+  const playerOpen = touch ? () => session.getSnapshot().playerOpen : () => roomTitleInput(session);
+  const keyboard = createPlayerKeyboard({
+    runtime, window, document, frame, playerOpen,
+    preferences: session.keyboardPreferences,
+    th19Preferences: session.th19Keyboard,
+    th075Preferences: session.th075Keyboard,
+    localInputs: session.localInputs,
+    roomPauseShortcut: (event,down) => !window.dispatchEvent(new CustomEvent('eagler-room-pause-shortcut',
+      {cancelable:true,detail:{event,down}})),
+    android: /\bAndroid\b/i.test(window.navigator.userAgent),
+    ...chatKeyboardPort(session),
+    releaseHeldTouchFire: () => touch?.releaseHeldTouchFire(),
+    cancelTouchFunction: () => touch?.cancelTouchFunction(),
+    isPlayerFullscreen: session.nativeTouch.isFullscreen,
+    toggleFullscreen: () => { void session.togglePlayerFullscreen(); },
+  });
+  const gamepad = createPlayerGamepad({
+    runtime, window, document,
+    model: session.gamepad,
+    th075Model: session.th075Gamepad,
+    th19Model: session.th19Gamepad,
+    localInputs: session.localInputs,
+    playerOpen: () => playerOpen() && !session.touchLayout.getSnapshot().isEditing,
+  });
+  return {keyboard, gamepad};
 }

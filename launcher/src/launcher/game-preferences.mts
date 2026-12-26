@@ -26,6 +26,7 @@ export interface GameOptions {
   th03ReducedFlash: boolean;
   renderScale: 1 | 2 | null;
   th075NativeResolution: boolean;
+  th075RecoveryMarkers: boolean;
   thpracEnabled: boolean;
   thpracTouchControlsEnabled: boolean;
   magnifierEnabled: boolean;
@@ -58,6 +59,7 @@ export const DEFAULT_GAME_OPTIONS: Readonly<GameOptions> = Object.freeze({
   th03ReducedFlash: true,
   renderScale: null,
   th075NativeResolution: false,
+  th075RecoveryMarkers: false,
   thpracEnabled: false,
   thpracTouchControlsEnabled: false,
   magnifierEnabled: false,
@@ -287,6 +289,7 @@ export function normalizeStoredGamePreferences(
     faithBarEnabled: booleanOption(rawOptions, "faithBarEnabled", DEFAULT_GAME_OPTIONS.faithBarEnabled),
     frameLimit60Enabled: booleanOption(rawOptions, "frameLimit60Enabled", DEFAULT_GAME_OPTIONS.frameLimit60Enabled),
     th075NativeResolution: booleanOption(rawOptions, "th075NativeResolution", DEFAULT_GAME_OPTIONS.th075NativeResolution),
+    th075RecoveryMarkers: booleanOption(rawOptions, "th075RecoveryMarkers", DEFAULT_GAME_OPTIONS.th075RecoveryMarkers),
     pixelPerfectEnabled: booleanOption(rawOptions, "pixelPerfectEnabled", DEFAULT_GAME_OPTIONS.pixelPerfectEnabled),
     bgmVolume: normalizeGameVolume(rawOptions?.bgmVolume),
     sfxVolume: normalizeGameVolume(rawOptions?.sfxVolume),

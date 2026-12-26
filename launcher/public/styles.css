@@ -1102,6 +1102,14 @@ body.mp-room-active #mpRoomView.mp-room-view{animation:mp-room-surface-in .18s c
 .player.touch-enabled #touchJoystick.native-joystick .touch-joystick-knob{width:48px;height:48px;border:0;background:#3a3e37;box-shadow:0 4px 12px rgba(0,0,0,.48),inset 0 0 0 1px rgba(255,255,255,.09);}
 .player.touch-enabled #touchJoystick.native-joystick.active .touch-joystick-knob{border-color:transparent;background:#a53a47;box-shadow:0 4px 14px rgba(0,0,0,.5),0 0 0 5px rgba(217,77,85,.12);}
 @media(max-width:760px){.player.touch-enabled:not(.touch-layout-custom) #touchJoystick.native-joystick{left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));width:112px;height:112px;}.player.touch-enabled #touchJoystick.native-joystick .touch-joystick-knob{width:44px;height:44px;}}
+.player #touchJoystick.direction-pad .touch-joystick-ring{display:none}
+.touch-direction-pad{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.touch-direction-pad [data-joystick-direction]>path{fill:rgba(255,255,255,.09);stroke:rgba(235,228,218,.24);stroke-width:.7}
+.touch-direction-pad [data-joystick-direction] svg{color:var(--tc-text,#ede6f0)}
+.touch-direction-pad [data-joystick-direction].is-active>path{fill:#a53a47;stroke:#ff9ca2}
+.touch-direction-pad [data-joystick-direction].is-active svg{color:#fff}
+.player.touch-enabled #touchJoystick.direction-pad .touch-joystick-knob,
+.player.touch-enabled #touchJoystick.direction-pad.active .touch-joystick-knob{width:24%;height:24%;background:#3a3e37;border:0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
 
 #mpRoomView .mp-nickname-editor{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-bottom:24px}
 #mpRoomView .mp-nickname-editor .mp-name-editor{min-width:0;margin-bottom:0!important}

@@ -71,7 +71,7 @@ function App() {
     for (const listener of listeners) listener();
   };
   return <main data-playing={playing}>
-    <PlayerSurface open editing={false} roomWorkspace roomGameplayKeyboard={playing}
+    <PlayerSurface open editing={false} roomWorkspace={game !== 'th12'} roomGameplayKeyboard={playing}
       onElement={ignore} onFrame={setup}/>
   </main>;
 }
@@ -96,7 +96,7 @@ await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 let browser;
 try {
   browser = await puppeteer.launch({headless: true, executablePath: await findChromiumExecutable()});
-  for (const [game, expected] of [['th075',['Th075Action0','Th075Action4']], ['th14',['ArrowLeft','KeyZ']]]) {
+  for (const [game, expected] of [['th075',['Th075Action0','Th075Action4']], ['th14',['ArrowLeft','KeyZ']], ['th12',['ArrowLeft','KeyZ']]]) {
     const page = await browser.newPage();
     await page.goto(`http://127.0.0.1:${server.address().port}/?game=${game}`);
     await page.waitForFunction(() => window.fixtureReady);
@@ -120,7 +120,7 @@ try {
     assert.equal(await page.evaluate(() => nativeKeyEvents), 4, game + ' spectator guard');
     await page.close();
   }
-  console.log('PASS TH075 and TH14 remapped keypad input in the focused room iframe');
+  console.log('PASS remapped keypad input in embedded and expanded room frames');
 } finally {
   await browser?.close();
   server.close();

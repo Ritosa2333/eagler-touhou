@@ -81,6 +81,7 @@ export function SettingsBody({
         | 'thpracEnabled'
         | 'multiplayerLocalPlayerVisibility'
         | 'th075NativeResolution'
+        | 'th075RecoveryMarkers'
         | 'pixelPerfectEnabled',
     ) =>
     () =>
@@ -305,6 +306,23 @@ export function SettingsBody({
             }
           />
         )}
+        {context.productId === 'th075mp' && (
+          <OptionRow
+            className={item('option-frame-limit')}
+            label={t('settings.th075RecoveryMarkers')}
+            hint={t('settings.th075RecoveryMarkersHint')}
+            hintId={id('recoveryMarkersHint')}
+            control={
+              <OptionSwitch
+                id={id('recoveryMarkersToggle')}
+                describedBy={id('recoveryMarkersHint')}
+                label={t('settings.th075RecoveryMarkers')}
+                checked={options.th075RecoveryMarkers}
+                onChange={switchOption('th075RecoveryMarkers')}
+              />
+            }
+          />
+        )}
         <div id={id('languageOption')} hidden={!multiplayer && context.languages.length <= 1}>
           <SettingsSelect
             id={id('languageSelect')}
@@ -398,7 +416,7 @@ export function SettingsBody({
           th03={state.gameId === 'th03'}
           th19={state.gameId === 'th19'}
           th075={state.gameId === 'th075'}
-          th09Local={state.gameId === 'th09' && !multiplayer ? actions.th09Local : undefined}
+          localInput={multiplayer ? undefined : actions.localInputs?.[state.gameId]}
         />
       )}
       {gamePage && touch}

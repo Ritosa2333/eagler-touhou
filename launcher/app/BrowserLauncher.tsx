@@ -7,6 +7,7 @@ import {gameIdForProduct, isMultiplayerProductId, PRODUCT_IDS, type ProductId} f
 import {descriptorGameVersion} from '../package/game-version.mjs';
 import {touchMovementUsesJoystick} from '../src/launcher/game-preferences.mts';
 import {playerUsesGameInput} from './models/player-mode';
+import {roomTitleInput} from './services/player-input';
 import {multiplayerGuidePath} from '../lib/multiplayer-guide.mjs';
 import {buildMultiplayerDiagnosticRelayUrl} from '../src/launcher/multiplayer-relay-url.mts';
 import {generateMultiplayerRoomCode} from '../src/launcher/multiplayer-identity.mts';
@@ -59,7 +60,7 @@ export function BrowserLauncher() {
 }
 const workspaceView = (state: BrowserSessionSnapshot, session: BrowserSession) => ({
   locale: state.locale, playerOpen: state.playerOpen, runtimeLaunched: state.runtime?.launched,
-  roomGameplayKeyboard: state.runtime?.launched === true && state.runtime.runtimeVariant === 'multiplayer' &&
+  roomGameplayKeyboard: roomTitleInput(session) || state.runtime?.launched === true && state.runtime.runtimeVariant === 'multiplayer' &&
     !state.runtime.spectator && !state.replayViewer && !state.th09NetworkOverlayOpen,
   bootTouchPreview: state.bootTouchPreview, bootTouchPreviewImage: state.bootTouchPreviewImage,
   roomPlayerExpanded: state.roomPlayerExpanded, th09NetworkOverlayOpen: state.th09NetworkOverlayOpen,

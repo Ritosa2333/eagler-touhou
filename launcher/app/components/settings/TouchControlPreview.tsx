@@ -5,11 +5,29 @@ import {functionKeyGames} from '../../../src/launcher/touch-function-key.mts';
 import type {PlayerTouchSnapshot} from '../../services/player-touch';
 import type {SettingsSnapshot} from '../../models/game-settings';
 import {useLocale} from '../../i18n';
+import {ChevronRight} from 'lucide-react';
+import {JOYSTICK_DIRECTIONS, usesTh075DirectionPad} from '../../services/player-joystick';
 const Resize = () => <span className="touch-layout-resize-handle" aria-hidden="true">↘</span>;
+function padPoint(angle: number, radius: number) {
+  return [50 + Math.cos(angle) * radius, 50 + Math.sin(angle) * radius];
+}
+function DirectionPad() {
+  return <svg className="touch-direction-pad" viewBox="0 0 100 100" aria-hidden="true">
+    {JOYSTICK_DIRECTIONS.map(direction => {
+      const angle = direction * Math.PI / 4, start = angle - Math.PI / 8 + .025, end = angle + Math.PI / 8 - .025;
+      const a = padPoint(start, 47), b = padPoint(end, 47), c = padPoint(end, 15), d = padPoint(start, 15), p = padPoint(angle, 33);
+      const path = `M ${a} A 47 47 0 0 1 ${b} L ${c} A 15 15 0 0 0 ${d} Z`;
+      return <g key={direction} data-joystick-direction={direction}>
+        <path d={path}/><g transform={`translate(${p[0]} ${p[1]}) rotate(${direction * 45})`}><ChevronRight x={-8} y={-8} width={16} height={16} strokeWidth={2.5}/></g>
+      </g>;
+    })}
+  </svg>;
+}
 /** Authored touch geometry/labels. Editor controls select/move; they never send
  * live Runtime input. All native input ownership stays with the Runtime host. */
 export function TouchControlPreview({settings, live, spectator = false, fireEnabled = true, editing = false, hideBomb = false}: {settings: SettingsSnapshot; live?: PlayerTouchSnapshot; spectator?: boolean; fireEnabled?: boolean; editing?: boolean; hideBomb?: boolean}) {
   const {t} = useLocale(), {options} = settings, game = PRODUCT_GAMES[settings.gameId];
+  const directionPad = usesTh075DirectionPad(settings.gameId, options.touchMovementMode);
   const th01Slide = settings.gameId === 'th01';
   const th19Charge = settings.gameId === 'th19';
   const th03Charge = settings.gameId === 'th03';
@@ -37,7 +55,7 @@ export function TouchControlPreview({settings, live, spectator = false, fireEnab
       <UiButton variant="unstyled" className="touch-bomb" id="touchBomb" data-touch-layout-control="bomb" type="button" hidden={hideBomb}><span className="touch-icon">{th19Charge?'C':'B'}</span><strong>BOMB</strong><Resize/></UiButton>
       </>}
     </nav>
-    <div className={`touch-joystick${actions ? " native-joystick" : ""}`} id="touchJoystick" data-touch-layout-control="joystick" aria-label={t('touch.joystickAria')} role="application" hidden={!(touchMovementUsesJoystick(options.touchMovementMode) && touchSurfaceVisible)}><div className="touch-joystick-base"><i className="touch-joystick-ring" aria-hidden="true"/><b className="touch-joystick-knob" id="touchJoystickKnob" aria-hidden="true"/></div><Resize/></div>
+    <div className={`touch-joystick${actions ? " native-joystick" : ""}${directionPad ? ' direction-pad' : ''}`} id="touchJoystick" data-touch-layout-control="joystick" aria-label={t(directionPad ? 'touch.movement.directionPad' : 'touch.joystickAria')} role="application" hidden={!(touchMovementUsesJoystick(options.touchMovementMode) && touchSurfaceVisible)}><div className="touch-joystick-base"><i className="touch-joystick-ring" aria-hidden="true"/>{directionPad && <DirectionPad/>}<b className="touch-joystick-knob" id="touchJoystickKnob" aria-hidden="true"/></div><Resize/></div>
     <UiButton variant="unstyled" className="touch-escape" id="touchEscape" data-touch-layout-control="escape" type="button" aria-label={t('touch.escapeAria')} title={t('touch.escapeTitle')}>ESC<Resize/></UiButton>
     <UiButton variant="unstyled" className="touch-restart" id="touchRestart" data-touch-layout-control="restart" type="button" aria-label="R" title={t('touch.restartTitle')} hidden={!options.restartButtonEnabled}>R<Resize/></UiButton>
     <UiButton variant="unstyled" className="touch-thprac-tab" id="touchThpracTab" data-touch-layout-control="thpracTab" data-thprac-key="Tab" type="button" hidden><strong>Tab</strong><small>Tracker</small><Resize/></UiButton>

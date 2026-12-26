@@ -2755,8 +2755,10 @@ int RunCalcChain()
     }
     if (!g_Initialized && g_SpectatorRunRetired)
     {
-        // Result/Ending/MainMenu remain usable locally, but this Runtime's
-        // one-shot spectator admission may not start another netplay session.
+#ifdef __EMSCRIPTEN__
+        if (!g_SpectatorMode && g_MainMenu.chainCalc)
+            EM_ASM({ Module.eaglerRoomMenu?.(); });
+#endif
         g_LastTickAdvanced = true;
         return g_Chain.RunCalcChain();
     }

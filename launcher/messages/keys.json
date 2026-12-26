@@ -3103,6 +3103,14 @@
     "id": "settings_localPlayerVisibilityHint",
     "params": []
   },
+  "settings.th075RecoveryMarkers": {
+    "id": "settings_th075RecoveryMarkers",
+    "params": []
+  },
+  "settings.th075RecoveryMarkersHint": {
+    "id": "settings_th075RecoveryMarkersHint",
+    "params": []
+  },
   "settings.th075NativeResolution": {
     "id": "settings_th075NativeResolution",
     "params": []
@@ -5560,6 +5568,10 @@
   },
   "touch.movement.joystick": {
     "id": "touch_movement_joystick",
+    "params": []
+  },
+  "touch.movement.directionPad": {
+    "id": "touch_movement_directionPad",
     "params": []
   },
   "touch.movement.joystickFree": {

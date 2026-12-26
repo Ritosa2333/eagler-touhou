@@ -7,6 +7,8 @@ import { multiplayerConfigForProduct, PRODUCT_GAMES } from '../../../src/contrac
 import type { BrowserSession } from '../../session/browser-session';
 import {
   bindPlayerInput,
+  bindPlayerDevices,
+  roomTitleInput,
   bindSpectatorChatKeyboard,
   bindPlayerLayoutUpdates,
   applySavedPlayerTouchLayout,
@@ -108,6 +110,15 @@ export function PlayerControls({
   const spectatorTimeline = state.runtime?.launched && room.spectatorRequested && room.room?.spectatorTimeline === true;
   const mode = session.getPlayerMode(),
     spectating = mode === 'spectator';
+  const titleInput = !replayWorkspace && navigation.surface !== 'touch' && roomTitleInput(session);
+  useLayoutEffect(() => {
+    if (!titleInput) return;
+    const {keyboard, gamepad} = bindPlayerDevices(session, window, document);
+    return () => {
+      gamepad.dispose();
+      keyboard.dispose();
+    };
+  }, [session, titleInput]);
   const narrow = useCompactNavigation();
   const compactSpectator = state.playerOpen && spectating && !roomWorkspace && !replayWorkspace &&
     (state.roomPlayerExpanded === true || session.isPlayerFullscreen()) && (session.mobile || narrow);
