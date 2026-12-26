@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {targets} from '../../tools/ports/inputs.mjs';
-import {checkRuns, selectedSources} from '../../tools/ports/shared-checks.mjs';
+import {checkRuns, selectedDirectories, selectedSources} from '../../tools/ports/shared-checks.mjs';
 
 const sample = targets().filter(({game}) => ['th05', 'th06', 'th12'].includes(game));
 const runs = checkRuns(sample);
@@ -31,6 +31,12 @@ test('check each sound build separately, each touch source once and the launcher
     ['th05/multiplayer'], ['th05/normal'], ['th06/multiplayer', 'th06/normal'], ['th12/multiplayer'], ['th12/normal'],
   ]);
   assert.deepEqual(select('package-store').map(run => keys(run.targets)), [keys(sample)]);
+});
+
+test('a shared replay directory runs once and only for the selected game', () => {
+  const [run] = select('preload-replay-storage');
+  assert.deepEqual(keys(run.targets), ['th06/multiplayer', 'th06/normal']);
+  assert.deepEqual(selectedDirectories(run.gate.id, run.env), [{game:'th06', directory:'ports/th06'}]);
 });
 
 test('asking for one mode never runs the other mode under its name', () => {

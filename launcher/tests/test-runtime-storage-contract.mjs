@@ -1,40 +1,15 @@
 // Browser-facing Request semantics, independent of the server runtime's defaults.
 import {Request} from 'undici/index.js';
 import {test} from 'vitest';
-import {selectedPortGames} from './support/port-selection.mjs';
+import {selectedDirectories} from '../../tools/ports/shared-checks.mjs';
+import {cmakeShell, root} from '../../tools/ports/inputs.mjs';
+import {resolve} from 'node:path';
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import { PRODUCT_GAMES, HOST_PROTOCOL } from "../lib/contracts/product-catalog.mjs";
-import { workspacePath } from "../lib/workspace-layout.mjs";
 
-test("runtime storage contract", async () => {
-/**
- * L3/module: execute the actual inline preload shell scripts with mocked DOM/FS.
- * Preconditions: source shells; no game assets or browser required.
- * Mutations: isolated VM filesystem, deferred restore/persist callbacks.
- * Invariant: restore fails closed; command replies wait for persistence.
- * Proves: shell callback/protocol ordering, path validation, exact bytes.
- * Does NOT prove: real IDBFS/browser persistence, WASM or gameplay.
- */
-
-
-
-
-
-
-const shells = {
-  th06: workspacePath("th06", "resources", "shell.html"),
-  th07: workspacePath("th07", "resources", "shell.html"),
-};
-const preloadGames = Object.entries(PRODUCT_GAMES)
-  .filter(([, product]) => product.dataProvider === "emscripten-preload")
-  .map(([game]) => game)
-  .sort();
-assert.deepEqual(Object.keys(shells).sort(), preloadGames,
-  "preload Runtime storage verification must be updated when a formal emscripten-preload adapter is registered");
-
-function harness(source, game) {
+function harness(source, game, shell) {
   const epoch = 19;
   const listeners = new Map(), timers = new Map(), dependencies = new Set();
   const replies = [], pending = [], files = new Map();
@@ -68,18 +43,19 @@ function harness(source, game) {
     IDBFS:{},addRunDependency:name=>dependencies.add(name),removeRunDependency:name=>dependencies.delete(name),
   };
   context.window=context;
-  vm.runInNewContext(source,context,{filename:shells[game]});
+  vm.runInNewContext(source,context,{filename:shell});
   return {context,replies,pending,timers,dependencies,files,saveMount,
     send: (command, payload={}) => listeners.get("message")({origin:context.location.origin,source:parent,
       data:{protocol:HOST_PROTOCOL,game,epoch,command,request:`test-${replies.length}`, ...payload}})};
 }
 
-for (const [game, shell] of Object.entries(shells).filter(([game]) => selectedPortGames(preloadGames).includes(game))) {
+test.each(selectedDirectories('preload-replay-storage'))('$game waits for storage restore and persistence', async ({game, directory}) => {
+  const shell = resolve(root, directory, cmakeShell(directory));
   const html=await readFile(shell,"utf8");
   const source=html.match(/<script>\s*([\s\S]*?)<\/script>/)?.[1];
   assert.ok(source,`${game}: inline source`);
   for (const outcome of ["success","failure","timeout"]) {
-    const h=harness(source,game);
+    const h=harness(source,game,shell);
     h.context.Module.preRun.forEach(fn=>fn());
     assert.equal(h.dependencies.size,1,`${game}: restore holds run dependency`);
     assert.equal(h.pending.length,1);
@@ -94,7 +70,7 @@ for (const [game, shell] of Object.entries(shells).filter(([game]) => selectedPo
     assert.equal(h.saveMount.idbPersistState,outcome==="success"?0:"restore",`${game}: autoPersist release follows restore success`);
     if(outcome!=="success") assert.ok(h.replies.some(m=>m.event==="error"),`${game}: failure visible to host`);
   }
-  const h=harness(source,game);
+  const h=harness(source,game,shell);
   const payload=[0,1,127,128,255];
   const before=h.replies.length;
   const writing=h.send("write",{path:"contract.dat",bytes:payload});
@@ -120,6 +96,4 @@ for (const [game, shell] of Object.entries(shells).filter(([game]) => selectedPo
     assert.equal(h.replies.at(-1).ok,false,`${game}: reject ${JSON.stringify(path)}`);
   }
   assert.equal(h.files.size,0,`${game}: invalid writes must not mutate storage`);
-  console.log(`${game}: Runtime Storage L3/module PASS`);
-}
 });

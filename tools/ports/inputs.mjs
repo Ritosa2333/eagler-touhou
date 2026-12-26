@@ -42,6 +42,13 @@ export function targets({game, variant = 'both'} = {}) {
   return result;
 }
 
+export function cmakeShell(directory) {
+  const cmake = readFileSync(resolve(root, directory, 'CMakeLists.txt'), 'utf8');
+  const shells = [...cmake.matchAll(/^[ \t]*"?--shell-file"?\s+"\$\{CMAKE_SOURCE_DIR\}\/([^"]+)"/gm)];
+  if (shells.length !== 1) throw new Error(directory + ': expected one declared --shell-file');
+  return shells[0][1];
+}
+
 function headers(directory) {
   return readdirSync(directory, {withFileTypes:true}).flatMap(entry => {
     const path = resolve(directory, entry.name);

@@ -5,7 +5,7 @@ import {spawnSync, execFileSync} from 'node:child_process';
 import {checkRuns} from './shared-checks.mjs';
 import {PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
 import {targets, root, inspectInputs, sourceDependencies, sourceIdentity, slash} from './inputs.mjs';
-import {checkRuntimeSource, runtimeSourceFiles} from './runtime-contracts.mjs';
+import {checkRuntimeSource, runtimeSources} from './runtime-contracts.mjs';
 import {nodeHostExecutable} from '../../launcher/lib/node-runtime.mjs';
 import {STATUS_SCHEMA, checkStates, retainedVerification, validateStatusReport, readStatusReport} from './status.mjs';
 import {adaptationMarkdown, preserveManualEvidence, portDefinitions, notApplicable} from '../docs/new-adaptation.mjs';
@@ -157,11 +157,12 @@ async function main(args) {
       const issues = validatePortLayout(target.directory, input.inputFiles);
       const owner = resolve(root,target.directory);
       const nativeFiles = input.translationUnits.map(name => resolve(owner,name));
-      const files = [...input.inputFiles, ...runtimeSourceFiles(target.game, PRODUCT_GAMES[target.game], target.variant).map(name=>resolve(owner,name)),
+      const runtime = runtimeSources(target);
+      const files = [...input.inputFiles, ...runtime.files.map(name=>resolve(owner,name)),
         resolve(owner,target.recipe.kind === 'cmake' ? 'CMakeLists.txt' : target.recipe.build[0]), ...evidenceSources(target)];
       const gates = [{id:'source-inputs', status:issues.length ? 'failed':'passed', level:'source-inputs', complete:true,
         checks:['BUILD-01'], files:[target.directory], ...(issues.length ? {error:issues.join('\n')}: {})},
-        ...checkRuntimeSource({...target, product:PRODUCT_GAMES[target.game], nativeFiles, root}),
+        ...checkRuntimeSource({...target, product:PRODUCT_GAMES[target.game], nativeFiles, root, runtime}),
         ...shared.get(target)];
       const identity = sourceIdentity(files,{game:target.game,variant:target.variant,
         features:target.definition.features,selection:input.selection,dependencies,

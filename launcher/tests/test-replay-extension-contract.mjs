@@ -1,10 +1,9 @@
 import {test} from 'vitest';
-import {selectedPortGames} from './support/port-selection.mjs';
+import {selectedDirectories} from '../../tools/ports/shared-checks.mjs';
+import {root} from '../../tools/ports/inputs.mjs';
+import {resolve} from 'node:path';
 import fs from "node:fs";
-import { workspacePath } from "../lib/workspace-layout.mjs";
 
-test("replay extension contract", async () => {
-const read = rel => { const [repository, ...segments] = rel.split("/"); return fs.readFileSync(workspacePath(repository.replace(/-eagler$/, ""), ...segments), "utf8").replaceAll("\r\n", "\n"); };
 const requireText = (source, needle, label) => {
   if (!source.includes(needle)) throw new Error(`missing ${label}: ${needle}`);
 };
@@ -12,16 +11,17 @@ const requireMatch = (source, pattern, label) => {
   if (!pattern.test(source)) throw new Error(`missing ${label}: ${pattern}`);
 };
 
-for (const game of selectedPortGames(["th06", "th07"])) {
-  const extensionHeader = read(`${game}-eagler/src/ReplayExtension.hpp`);
-  const extension = read(`${game}-eagler/src/ReplayExtension.cpp`);
-  const replay = read(`${game}-eagler/src/ReplayManager.cpp`);
-  const player = read(`${game}-eagler/src/Player.cpp`);
-  const gameWindow = read(`${game}-eagler/src/GameWindow.cpp`);
-  const practice = read(`${game}-eagler/src/PracticeRuntime.cpp`);
-  const touch = read(`${game}-eagler/src/Touch.cpp`);
-  const menu = read(`${game}-eagler/src/MainMenu.cpp`);
-  const result = read(`${game}-eagler/src/ResultScreen.cpp`);
+test.each(selectedDirectories('preload-replay-storage'))('$game replay extension contract', ({game, directory}) => {
+  const read = name => fs.readFileSync(resolve(root, directory, 'src', name), 'utf8').replaceAll('\r\n', '\n');
+  const extensionHeader = read('ReplayExtension.hpp');
+  const extension = read('ReplayExtension.cpp');
+  const replay = read('ReplayManager.cpp');
+  const player = read('Player.cpp');
+  const gameWindow = read('GameWindow.cpp');
+  const practice = read('PracticeRuntime.cpp');
+  const touch = read('Touch.cpp');
+  const menu = read('MainMenu.cpp');
+  const result = read('ResultScreen.cpp');
 
   requireText(extensionHeader, "namespace ReplayExtension", `${game} isolated replay extension namespace`);
   requireText(extension, 'std::memcmp(bytes + size - 4, "EAGX", 4)', `${game} EAGX trailer identity`);
@@ -118,37 +118,36 @@ for (const game of selectedPortGames(["th06", "th07"])) {
 
   if (result.includes("numRetries != 0 || Touch::WasUsedThisRun()"))
     throw new Error(`${game}: touch use must not globally disable replay saving now that extended movement is replayable`);
-}
 
-const th07Replay = read("th07-eagler/src/ReplayManager.cpp");
-const th07Extension = read("th07-eagler/src/ReplayExtension.cpp");
-const th07Player = read("th07-eagler/src/Player.cpp");
-const th06Replay = read("th06-eagler/src/ReplayManager.cpp");
-const th06BoundaryCapture = th06Replay.indexOf("mgr->replayFileSize = ReplayGameplayDataSize");
-const th06Validate = th06Replay.indexOf("ValidateReplayData(mgr->replayData->header, fileSize)");
-if (th06BoundaryCapture < 0 || th06Validate < 0 || th06BoundaryCapture > th06Validate) {
-  throw new Error("th06: ReplayX base replay boundary must be cached before vanilla validation deobfuscates the file in place");
-}
-requireText(th06Replay, "u32 nextOffset = mgr->replayFileSize;", "th06 playback input bounds use the cached pre-deobfuscation replay boundary");
-const th06PostValidate = th06Replay.slice(th06Validate);
-if (th06PostValidate.includes("ReplayGameplayDataSize(reinterpret_cast<const u8 *>(mgr->replayData->header)")) {
-  throw new Error("th06: deobfuscated ReplayX bytes must never be rescanned to rediscover the base replay boundary");
-}
-const rewriteStart = th07Replay.indexOf("void ReplayManager::SaveReplay2(const char *filename)");
-if (rewriteStart < 0) throw new Error("th07: SaveReplay2 rewrite boundary missing");
-const rewrite = th07Replay.slice(rewriteStart);
-requireText(rewrite, "if (Touch::UsedCheatMovementThisRun())", "th07 SaveReplay2 preserves the forced 100% slowdown marker after actual unlimited movement on special replay rewrites");
-requireText(rewrite, "replayCopy.data.slowdownRate = 100.0f;", "th07 SaveReplay2 writes the forced 100% slowdown marker");
-const pracPos = rewrite.indexOf("PracticeRuntime::SaveReplayMetadata(filename);");
-const eagxPos = rewrite.indexOf("ReplayExtension::AppendPlayback(filename);");
-if (pracPos < 0 || eagxPos < 0 || pracPos > eagxPos) {
-  throw new Error("th07: special replay rewrite must restore PRAC first and EAGX second without either parser owning the other");
-}
-requireText(th07Extension, "if (g_PlaybackVersion != VERSION)", "th07 SaveReplay2 rejects non-final ReplayX identity");
-requireText(th07Extension, "return AppendInputEvents(path, g_PlaybackInputs", "th07 SaveReplay2 rewrites only final ReplayX layout");
+  if (game === "th06") {
+    const boundaryCapture = replay.indexOf("mgr->replayFileSize = ReplayGameplayDataSize");
+    const validate = replay.indexOf("ValidateReplayData(mgr->replayData->header, fileSize)");
+    if (boundaryCapture < 0 || validate < 0 || boundaryCapture > validate) {
+      throw new Error("th06: ReplayX base replay boundary must be cached before vanilla validation deobfuscates the file in place");
+    }
+    requireText(replay, "u32 nextOffset = mgr->replayFileSize;", "th06 playback input bounds use the cached pre-deobfuscation replay boundary");
+    const postValidate = replay.slice(validate);
+    if (postValidate.includes("ReplayGameplayDataSize(reinterpret_cast<const u8 *>(mgr->replayData->header)")) {
+      throw new Error("th06: deobfuscated ReplayX bytes must never be rescanned to rediscover the base replay boundary");
+    }
+  }
+  if (game === "th07") {
+    const rewriteStart = replay.indexOf("void ReplayManager::SaveReplay2(const char *filename)");
+    if (rewriteStart < 0) throw new Error("th07: SaveReplay2 rewrite boundary missing");
+    const rewrite = replay.slice(rewriteStart);
+    requireText(rewrite, "if (Touch::UsedCheatMovementThisRun())", "th07 SaveReplay2 preserves the forced 100% slowdown marker after actual unlimited movement on special replay rewrites");
+    requireText(rewrite, "replayCopy.data.slowdownRate = 100.0f;", "th07 SaveReplay2 writes the forced 100% slowdown marker");
+    const pracPos = rewrite.indexOf("PracticeRuntime::SaveReplayMetadata(filename);");
+    const eagxPos = rewrite.indexOf("ReplayExtension::AppendPlayback(filename);");
+    if (pracPos < 0 || eagxPos < 0 || pracPos > eagxPos) {
+      throw new Error("th07: special replay rewrite must restore PRAC first and EAGX second without either parser owning the other");
+    }
+    requireText(extension, "if (g_PlaybackVersion != VERSION)", "th07 SaveReplay2 rejects non-final ReplayX identity");
+    requireText(extension, "return AppendInputEvents(path, g_PlaybackInputs", "th07 SaveReplay2 rewrites only final ReplayX layout");
+  }
+});
 
-const host = fs.readFileSync(new URL("../app/services/files.ts", import.meta.url), "utf8");
-if (host.includes('"EAGX"')) throw new Error("host file manager must not parse the game-owned EAGX format");
-
-console.log("TH06/TH07 ReplayExtension contract: PASS");
+test("host file manager leaves EAGX parsing to the game", () => {
+  const host = fs.readFileSync(new URL("../app/services/files.ts", import.meta.url), "utf8");
+  if (host.includes('"EAGX"')) throw new Error("host file manager must not parse the game-owned EAGX format");
 });

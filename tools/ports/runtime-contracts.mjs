@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {cmakeShell} from './inputs.mjs';
 import {readFileSync} from 'node:fs';
 import {resolve, relative} from 'node:path';
 import {createRequire} from 'node:module';
@@ -10,12 +11,17 @@ import {RUNTIME_PROTOCOL_COMMANDS, RUNTIME_PROTOCOL_COMMAND_BEHAVIOR, RUNTIME_PR
 const require = createRequire(new URL('../../launcher/package.json', import.meta.url));
 const {parse} = require('acorn');
 
-export function runtimeSourceFiles(game, product, variant) {
+export function runtimeSources(target) {
+  return target.recipe.kind === 'cmake'
+    ? {inline: true, files: [cmakeShell(target.directory)]}
+    : {inline: false, files: runtimeModules(target)};
+}
+
+function runtimeModules({game, variant}) {
   if (game === 'th143') return ['web/shell.mjs', 'web/main.js', 'web/host-motion.mjs'];
   if (['th01', 'th02', 'th03', 'th04'].includes(game)) return ['web/managed-shell.mjs', 'web/managed-input.mjs'];
   if (game === 'th05') return ['web/managed.mjs','web/shell.mjs','web/input.mjs'];
   if (game === 'th12') return ['src/managed-shell.mjs', 'src/managed-input.mjs', 'site/game-sdl.mjs'];
-  if (product.runtimeFileLayout !== 'directory') return ['resources/shell.html'];
   if (game === 'th09') return ['web/sdl-runtime/managed.mjs'];
   if (game === 'th128' && variant === 'multiplayer') return ['site/managed-entry.mjs', 'runtime/managed-room.mjs', 'runtime/seat-input.mjs', 'runtime/managed-run.mjs', 'runtime/managed-spectator-playback.mjs'];
   if (game === 'th128') return ['site/import-entry.mjs','site/play.mjs','site/runtime/launcher-session.mjs',
@@ -38,8 +44,8 @@ function result(id, checks, files, operation, {complete = true} = {}) {
 }
 
 /** Each source owner is checked separately, including separate MP owners. */
-export function checkRuntimeSource({game, variant, product, directory, nativeFiles, root}) {
-  const files = runtimeSourceFiles(game, product, variant);
+export function checkRuntimeSource({game, variant, product, directory, nativeFiles, root, runtime}) {
+  const {files, inline} = runtime;
   const read = name => readFileSync(resolve(root, directory, name), 'utf8').replaceAll('\r\n', '\n');
   const source = files.map(read).join('\n');
   const nativeBodies = nativeFiles.map(path => ({path, text:readFileSync(path, 'utf8')}));
@@ -164,7 +170,7 @@ export function checkRuntimeSource({game, variant, product, directory, nativeFil
     }
   }));
   records.push(result('touch-sensitivity', ['TOUCH-14'], protocolFiles, () => {
-    if (product.runtimeFileLayout === 'directory') {
+    if (!inline) {
       assert.ok(source.includes(`Math.max(${TOUCH_SENSITIVITY_MIN},Math.min(${TOUCH_SENSITIVITY_MAX},`));
       assert.match(source, new RegExp(`(?:sensitivity|touchSensitivity)>=${TOUCH_SENSITIVITY_MIN}&&[\\w.]+<=${TOUCH_SENSITIVITY_MAX}`));
     } else {
@@ -220,7 +226,7 @@ export function checkRuntimeSource({game, variant, product, directory, nativeFil
       assert.match(native, /SDL_GetGamepadAxis/, 'Compiled native source must read normalized gamepad axes');
     }
   }));
-  if (product.runtimeFileLayout === 'directory' && (game === 'th17' || product.features.focusHitbox !== false)) {
+  if (!inline && (game === 'th17' || product.features.focusHitbox !== false)) {
     const file = `web/sdl-runtime/${game === 'th09' ? 'managed.mjs' : 'shell.mjs'}`;
     records.push(result('always-hitbox-abi', ['RUNTIME-06'], [file], () => {
       const text = read(file);

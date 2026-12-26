@@ -45,3 +45,8 @@ export function selectedSources(id, env = process.env) {
   if (!sources.length) throw new Error('No applicable source for ' + id);
   return sources;
 }
+
+export function selectedDirectories(id, env) {
+  const groups = Map.groupBy(selectedSources(id, env), target => target.directory);
+  return Array.from(groups, ([directory, [target]]) => ({directory, game: target.game}));
+}
