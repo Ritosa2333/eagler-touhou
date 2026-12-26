@@ -63,9 +63,8 @@
       "level": "module",
       "runner": "vitest",
       "project": "workspace",
-      "buildKind": "cmake",
-      "complete": false,
-      "checks": ["AUDIO-07"],
+      "games": ["th06", "th07"],
+      "checks": [],
       "files": ["tests/runtime/sdl-playback.vitest.mjs"]
     },
     {

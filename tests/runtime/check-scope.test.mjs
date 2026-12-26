@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {targets} from '../../tools/ports/inputs.mjs';
+import {STATUS_SCHEMA, checkStates, validateStatusReport} from '../../tools/ports/status.mjs';
 import {checkRuns, selectedDirectories, selectedSources} from '../../tools/ports/shared-checks.mjs';
 
 const sample = targets().filter(({game}) => ['th05', 'th06', 'th12'].includes(game));
@@ -39,7 +40,15 @@ test('a shared replay directory runs once and only for the selected game', () =>
   assert.deepEqual(selectedDirectories(run.gate.id, run.env), [{game:'th06', directory:'ports/th06'}]);
 });
 
-test('SDL playback runs for each Web CMake source, independently of resource packaging', () => {
+test('playback checks follow the two bundled SDL samples across build changes', () => {
+  const switched = targets().filter(({game}) => ['th06', 'th08', 'th09'].includes(game)).map(target => ({
+    ...target, recipe: {...target.recipe, kind: target.recipe.kind === 'cmake' ? 'node' : 'cmake'},
+  }));
+  const selected = checkRuns(switched).filter(({gate}) => gate.id === 'sdl-web-audio');
+  assert.deepEqual(selected.map(run => keys(run.targets)), [['th06/multiplayer', 'th06/normal']]);
+});
+
+test('playback checks each selected SDL source once', () => {
   const audio = checkRuns(targets()).filter(run => run.gate.id === 'sdl-web-audio');
   for (const game of ['th06', 'th07']) {
     const applicable = audio.filter(run => run.targets.some(target => target.game === game));
@@ -49,6 +58,21 @@ test('SDL playback runs for each Web CMake source, independently of resource pac
     assert.deepEqual(keys(selectedSources(run.gate.id, run.env)), keys(run.targets));
   }
   assert.throws(() => selectedSources('sdl-web-audio', {EAGLER_PORT_CHECK_GAMES:'["th12"]'}));
+});
+
+test('a broken SDL channel fails the module without changing the immediate sound result', () => {
+  const [run] = select('sdl-web-audio');
+  const [target] = run.targets;
+  const routing = select('immediate-sfx-routing').find(item => item.targets.includes(target));
+  const passed = {...routing.gate, status: 'passed'};
+  const failed = {...run.gate, status: 'failed', error: 'left and right swapped'};
+  const state = gates => checkStates({port: target, variant: target.variant,
+    checks: [{id: 'AUDIO-07'}], gates, notApplicableFor: () => null});
+  assert.deepEqual(state([passed, failed]), state([passed]));
+  const report = {schema: STATUS_SCHEMA, targets: [
+    {...target, sourceDigest: 'a'.repeat(64), gates: [passed, failed]},
+  ]};
+  assert.deepEqual(validateStatusReport(report, {expectedTargets: [target]}), []);
 });
 
 test('asking for one mode never runs the other mode under its name', () => {

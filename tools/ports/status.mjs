@@ -44,7 +44,7 @@ export function validateStatusReport(report, {expectedTargets = [], allowedTarge
       if (!gate.id || gateIds.has(gate.id)) issues.push(`${key} 检查编号缺失或重复：${gate.id}`);
       gateIds.add(gate.id);
       if (!['passed','failed'].includes(gate.status)) issues.push(`${key}/${gate.id} 检查状态无效`);
-      if (!Array.isArray(gate.checks) || !gate.checks.length) issues.push(`${key}/${gate.id} 没有适配编号`);
+      if (!Array.isArray(gate.checks) || (gate.level !== 'module' && !gate.checks.length)) issues.push(`${key}/${gate.id} 没有适配编号`);
       else if (checkIds && gate.checks.some(id=>!checkIds.has(id))) issues.push(`${key}/${gate.id} 引用未登记适配编号`);
       if (!sourceChecks.has(gate.level) && !verificationLevels.has(gate.level)) issues.push(`${key}/${gate.id} 缺少检查范围`);
       if (verificationLevels.has(gate.level) && ((gate.status==='passed' && !/^[a-f0-9]{64}$/.test(gate.evidence?.sha256 ?? '')) ||

@@ -129,6 +129,9 @@ test('reports reject invented targets, duplicate gates and nonexistent acceptanc
     {id:'native',checks:['INPUT-04'],level:'source-contract',status:'passed'}]};
   const check=targets=>validateStatusReport({schema:STATUS_SCHEMA,targets},{expectedTargets:[target],checkIds:new Set(['INPUT-04'])});
   assert.deepEqual(check([target]),[]);
+  for (const checks of [[], undefined]) {
+    assert.ok(check([{...target,gates:[{...target.gates[0],checks}]}]).some(issue=>issue.includes('没有适配编号')));
+  }
   assert.ok(check([{...target,game:'th99'}]).some(issue=>issue.includes('未登记')));
   assert.ok(check([{...target,gates:[...target.gates,...target.gates]}]).some(issue=>issue.includes('重复')));
   assert.ok(check([{...target,gates:[{...target.gates[0],checks:['INPUT-99']}]}]).some(issue=>issue.includes('未登记适配')));
