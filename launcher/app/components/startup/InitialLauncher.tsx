@@ -50,10 +50,14 @@ export function InitialLauncher() {
   );
 }
 
+function useInitialHref() {
+  const base = useHref('/').replace(/\/$/, '');
+  return (path: string) => `${base}/${path.replace(/^\.\//, '')}`;
+}
+
 function InitialSurface({ lobby, profile, account }: { lobby: boolean; profile: boolean; account: boolean }) {
   const { locale, t } = useLocale();
-  const base = useHref('/');
-  const mastheadUrl = (path: string) => `${base.replace(/\/$/,'')}/${path.replace(/^\.\//,'')}`;
+  const mastheadUrl = useInitialHref();
   const masthead = (
     <LauncherMasthead
       interactive={false}
@@ -104,7 +108,7 @@ function InitialSurface({ lobby, profile, account }: { lobby: boolean; profile: 
       interactive={false}
       onSelect={inactive}
       onActivate={inactive}
-      rankingsHref={base + TH09_RATINGS_DOCUMENT.file}
+      rankingsHref={mastheadUrl(TH09_RATINGS_DOCUMENT.file)}
       onNetwork={inactive}
       roomTools={<LobbyRoomTools disabled />}
       roomList={null}
@@ -130,23 +134,26 @@ function InitialSurface({ lobby, profile, account }: { lobby: boolean; profile: 
 /** Static help remains readable when scripting is unavailable. */
 export function OriginalNoscript({ lobby, locale = 'zh-CN' }: { lobby: boolean; locale?: UiLocale }) {
   const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
-  const helpHref = (path: string) => (locale === 'zh-CN' ? path : withUiLanguage(path, locale));
-  return lobby ? (
+  const href = useInitialHref();
+  const helpHref = (path: string) => href(locale === 'zh-CN' ? path : withUiLanguage(path, locale));
+  return (
     <noscript>
-      <style>{'#lobbyPreload{display:none}'}</style>
-      <p>
-        {t('startup.noScriptLobby')}
-        <a href={localeHome(locale)}>{t('startup.noScriptHome')}</a>
-      </p>
-    </noscript>
-  ) : (
-    <noscript>
+      <style>{`
+        #eaglerPreload,#lobbyPreload,main[aria-busy="true"]{display:none!important}
+        .noscript-message{margin:0;padding:16px;background:var(--kit-card);color:var(--kit-foreground);text-align:center}
+        .noscript-message a{display:inline-block;color:inherit;text-decoration:underline}
+      `}</style>
       <p className="noscript-message">
-        {t('startup.noScriptLauncher')}
-        <a href={helpHref('faq.html')}>{t('nav.faq')}</a>
-        {t('startup.noScriptAnd')}
-        <a href={helpHref('about.html')}>{t('startup.noScriptAbout')}</a>
-        {t('startup.noScriptEnd')}
+        {lobby ? <>
+          {t('startup.noScriptLobby')}
+          <a href={href(localeHome(locale))}>{t('startup.noScriptHome')}</a>
+        </> : <>
+          {t('startup.noScriptLauncher')}
+          <a href={helpHref('faq.html')}>{t('nav.faq')}</a>
+          {t('startup.noScriptAnd')}
+          <a href={helpHref('about.html')}>{t('startup.noScriptAbout')}</a>
+          {t('startup.noScriptEnd')}
+        </>}
       </p>
     </noscript>
   );

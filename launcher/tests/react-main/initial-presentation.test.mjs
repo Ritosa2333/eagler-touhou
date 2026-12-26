@@ -10,6 +10,7 @@ import {runInNewContext} from 'node:vm';
 import {build} from 'esbuild';
 import {authoredSourcesPlugin} from './authored-sources.mjs';
 import {installMountedDom} from './mounted-dom-environment.mjs';
+import {JSDOM} from 'jsdom';
 
 const project = fileURLToPath(new URL('../../', import.meta.url));
 const pinnedMain = 'edee9633e5e3ee79cd2e1aa334f84f6caf755090';
@@ -113,11 +114,6 @@ for (const [path, basename = '/'] of [
   assert.equal(document.querySelector('.site-footer'), null); assert.ok(document.querySelector('.book-brand'));
   assert.equal(document.querySelector('iframe'), null); assertUniqueIds(document);
 });
-for (const lobby of [false, true]) test(`exact original ${lobby ? 'lobby' : 'library'} noscript copy`, () => {
-  const output = renderToStaticMarkup(el(api.OriginalNoscript, {lobby}));
-  const original = [...pinned(`public/${lobby ? 'lobby' : 'index'}.html`).matchAll(/<noscript>([\s\S]*?)<\/noscript>/g)].at(-1)[0];
-  assert.equal(output, original);
-});
 test('initial presentation starts no rail observers/RAF and removes its document handlers on replacement', async () => {
   const activeClicks = new Set(), add = env.document.addEventListener, remove = env.document.removeEventListener;
   const previousObserver = globalThis.ResizeObserver, previousFrame = globalThis.requestAnimationFrame;
@@ -168,29 +164,53 @@ test('actual root/nested builds publish shared initial cards and route-specific 
     execFileSync(process.execPath, ['node_modules/@react-router/dev/bin.cjs', 'build'], {cwd: project,
       env: {...process.env, VITE_ACCOUNTS_ENABLED: 'true', EAGLER_REACT_BUILD_DIRECTORY: output, EAGLER_REACT_MOUNT_PATH: mountPath, EAGLER_REACT_APP_SHELL: 'disabled', EAGLER_REACT_APP_SHELL_ORIGIN: ''},
       stdio: 'pipe', timeout: 120000});
-    for (const entry of ['index.html', 'en.html', 'lobby.html', 'profile.html']) {
-      const document = parse(await readFile(resolve(output, 'client', entry), 'utf8')), lobby = entry === 'lobby.html';
-      assert.equal(document.querySelector('.site-footer'), null);
-      assert.equal(document.documentElement.dataset.bookTheme, 'dark');
-      assert.equal(document.documentElement.lang, entry === 'en.html' ? 'en' : 'zh-CN');
-      assert.equal(document.body.classList.contains('lobby-page'), lobby);
-      assert.equal(document.documentElement.dataset.originalEntry, lobby ? 'lobby' : 'library');
-      assert.equal(document.documentElement.getAttribute('data-lobby-boot'), lobby ? 'loading' : null);
-      if (lobby) {
-        assert.equal(document.querySelectorAll('.game').length, 0);
-        assert.ok(document.querySelector('noscript').textContent.includes('联机大厅需要启用 JavaScript'));
-        const home = new URL(mountPath, 'https://site.test');
-        const short = new URL('lobby/?game=th09mp&x=a%20b&x=%2f%2F', home);
-        const actions = [...document.querySelectorAll('.lobby-preload-failure a')];
-        for (const [key, target] of [['lobby.reload', short], ['lobby.back', home]]) {
-          const label = api.translate('zh-CN', key);
-          const action = actions.find(link => link.textContent.trim() === label);
-          assert.ok(action, label);
-          assert.equal(new URL(action.getAttribute('href'), short).href, target.href, label);
+    const home = new URL(mountPath, 'https://site.test');
+    for (const [file, path, locale = 'zh-CN'] of [
+      ['index.html', ''], ['en.html', 'en.html', 'en'], ['ja.html', 'ja.html', 'ja'],
+      ['profile.html', 'profile.html'], ['profile-entry.html', 'u/lobby'], ['profile-entry.html', 'u/alice/'],
+      ['login.html', 'login.html'], ['lobby.html', 'lobby/?game=th09mp&x=a%20b&x=%2f%2F'],
+    ]) {
+      const address = new URL(path, home);
+      const {window} = new JSDOM(await readFile(resolve(output, 'client', file), 'utf8'), {url: address.href});
+      try {
+        const {document} = window, lobby = file === 'lobby.html';
+        assert.equal(document.querySelector('.site-footer'), null);
+        assert.equal(document.documentElement.dataset.bookTheme, 'dark');
+        assert.equal(document.documentElement.lang, locale);
+        assert.equal(document.body.classList.contains('lobby-page'), lobby);
+        assert.equal(document.documentElement.dataset.originalEntry, lobby ? 'lobby' : 'library');
+        assert.equal(document.documentElement.getAttribute('data-lobby-boot'), lobby ? 'loading' : null);
+        const message = api.translate(locale, lobby ? 'startup.noScriptLobby' : 'startup.noScriptLauncher');
+        assert.ok(document.querySelector('noscript').textContent.includes(message.trim()), address.href);
+        for (const pending of document.querySelectorAll('#eaglerPreload,#lobbyPreload,main[aria-busy=true]')) {
+          assert.equal(window.getComputedStyle(pending).display, 'none', address.href);
         }
-      } else if (entry === 'profile.html') {assert.ok(document.querySelector('main.player-profile')); assert.equal(document.querySelector('.book-library'), null);}
-      else assert.deepEqual(bookContract(document), expectedBookContract());
-      assert.equal(document.querySelector('iframe'), null); assertUniqueIds(document);
+        function checkLink(selector, key, expected) {
+          const label = api.translate(locale, key);
+          const link = [...document.querySelectorAll(selector)].find(node => node.textContent.trim() === label);
+          assert.ok(link, label);
+          assert.equal(link.href, expected, label);
+        }
+        if (lobby) {
+          assert.equal(document.querySelectorAll('.game').length, 0);
+          checkLink('noscript a', 'startup.noScriptHome', home.href);
+          checkLink('.lobby-preload-failure a', 'lobby.reload', address.href);
+          checkLink('.lobby-preload-failure a', 'lobby.back', home.href);
+        } else {
+          const search = locale === 'zh-CN' ? '' : '?lang=' + locale;
+          checkLink('noscript a', 'nav.faq', home.href + 'faq.html' + search);
+          checkLink('noscript a', 'startup.noScriptAbout', home.href + 'about.html' + search);
+          if (file === 'profile.html' || file === 'profile-entry.html') {
+            assert.ok(document.querySelector('main.player-profile'));
+            assert.equal(document.querySelector('.book-library'), null);
+          } else if (file === 'login.html') assert.ok(document.querySelector('main.account-page'));
+          else assert.deepEqual(bookContract(document), expectedBookContract());
+        }
+        assert.equal(document.querySelector('iframe'), null);
+        assertUniqueIds(document);
+      } finally {
+        window.close();
+      }
     }
   }
 });
