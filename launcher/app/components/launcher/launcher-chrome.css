@@ -23,7 +23,7 @@
   .book-masthead .book-main-nav {align-items:center;gap:2px}
   .book-masthead .book-main-nav :is(a,button) {min-width:74px;min-height:32px;padding:0 10px;border:0;border-radius:5px;font-size:14px;font-weight:500}
   .book-masthead .book-main-nav .book-navigation-icon {width:17px;height:17px}
-  .book-masthead .book-main-nav :is([aria-current="page"],[aria-pressed="true"]) {background:var(--kit-accent);font-weight:650}
+  .book-masthead .book-main-nav :is([aria-current="page"],[aria-pressed="true"]) {background:var(--kit-accent);color:var(--kit-brand);font-weight:650}
   .book-masthead .book-main-nav :is(a,button)::after {inset:auto calc(50% - 11px) 0;height:2px;border-radius:2px;background:var(--kit-brand)}
   .masthead-trailing {grid-area:1 / 3;justify-self:end;display:flex;align-items:center;gap:6px;min-width:0}
   .book-masthead .masthead-account-entry {gap:6px;width:auto;min-height:0;height:32px;padding:0 5px;max-width:144px;font-size:14px;font-weight:600}

@@ -24,7 +24,7 @@
     position: absolute;
     inset: 0;
     z-index: -1;
-    background: linear-gradient(145deg, #17131c38, #151520d1);
+    background: linear-gradient(145deg, #17131c38, #15152bde);
     pointer-events: none;
   }
   .game-detail-identity {
@@ -50,7 +50,7 @@
     font: 700 var(--game-title-size, 19px) / 1.25 var(--kit-font-work);
     overflow-wrap: anywhere;
   }
-  .game-detail-title .book-work-number { color: var(--game-hero-muted, var(--kit-muted-foreground)); font: 400 var(--game-number-size, 11px)/1.4 var(--kit-font-latin); }
+  .game-detail-title .book-work-number { text-transform: uppercase; letter-spacing: .06em; color: #ffdfbd; font: 400 var(--game-number-size, 11px)/1.4 var(--kit-font-latin); }
   .game-detail-description > p {
     margin: 3px 0 0;
     font: 400 var(--game-subtitle-size, 12px)/1.45 var(--kit-font-latin);
@@ -77,7 +77,8 @@
   :is(.tools[data-options-panel] .game-settings-page, .book-game-detail-settings) .options-group { padding: 0; }
 }
 
-.game-detail-hero .ui-kit-button.launch:not(.launch-secondary) { --launch-meter-track: #bdc9bf; --launch-meter-fill: #6fbb81; background: #95c796; color: #132c1c; font-weight: 700; }
+.game-detail-hero .ui-kit-button.launch:not(.launch-secondary) { --launch-meter-track: #f8d6dd; --launch-meter-fill: #f493ac; background: #ffacc0; color: #381328; font-weight: 700; }
+.game-detail-hero .ui-kit-button.launch:not(.launch-secondary):hover:not(:disabled) { background: #ffcad5; }
 .game-detail-hero .ui-kit-button[data-variant="outline"] { background: #14131f42; border-color: #fff5; color: inherit; }
 .game-detail-hero .ui-kit-button[data-variant="outline"]:hover { background: #ffffff26; }
 .game-detail-hero .game-detail-favorite[aria-pressed="true"] { color: #f5d278; }

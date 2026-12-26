@@ -56,7 +56,11 @@
 | 菜单与弹窗 | [Select](../app/ui/select.tsx)、[ActionMenu](../app/ui/action-menu.tsx)、[Dialog](../app/ui/dialog.tsx)、[Popover](../app/ui/popover.tsx) | Portal 进入当前全屏或原生窗口，Positioner 管理可用空间和层级，Popup 管理内容与焦点 |
 | 连续数值 | [Slider](../app/ui/slider.tsx)、[Progress](../app/ui/progress.tsx) | 拖动即时预览，松手提交。进度条按已知进度和等待状态切换呈现 |
 
-## 2. 组件参考
+## 2. 设计语言
+
+书库用[月夜鸟居](../app/assets/shrine-dusk.webp)连接作品标题和封面。标题旁的阴阳玉标记当前作品数量，英文副标题与金色编号方便玩家在不同语言间识别作品。桌面端让山景延伸到侧栏，手机端将排序工具放到题图外，保留触控空间。
+
+[主题变量](../app/ui/tokens.css)覆盖深浅两套配色。夜色以靛蓝分隔画布与卡面，日间以暖白与淡樱区分层次。樱色强调选中与焦点，橙红提示风险，绿色标记成功。标题使用明朝体与宋体，操作和长文保留站内无衬线字体。装饰放在标题与卡面，设置面板使用实色背景。
 
 组件参考 [shadcn/ui Base UI](https://ui.shadcn.com/docs/components/base/button) 与 [Base UI](https://base-ui.com/react/overview/quick-start)。[早期源码研究](../../archive/shadcn-ui-20261030/README.md)记录 2026-10-30 固定版本的控件目录和桌面、手机布局观察。
 

@@ -16,7 +16,7 @@
 }
 
 .site-bottom-navigation .site-navigation-link[aria-current="page"] {
-  color: var(--kit-foreground);
+  color: var(--kit-brand);
   font-weight: 600;
 }
 

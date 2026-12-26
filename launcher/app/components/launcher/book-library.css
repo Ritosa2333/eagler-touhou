@@ -52,6 +52,7 @@
     padding: 18px var(--book-sidebar-inline-inset) var(--book-sidebar-bottom-inset);
     border-inline-end: 1px solid var(--kit-border);
     background: var(--book-category-surface);
+    background-image: linear-gradient(165deg, color-mix(in srgb, var(--kit-brand) 5%, transparent), transparent 42%);
   }
   .book-search-slot {
     margin-bottom: 12px;
@@ -103,7 +104,12 @@
     overflow: clip;
   }
   .book-category[data-selected="true"] > .book-category-row {
-    background: var(--kit-secondary);
+    background: var(--kit-accent);
+    box-shadow: inset 3px 0 var(--kit-brand);
+  }
+  .book-category[data-selected="true"] > .book-category-row small {
+    color: var(--kit-brand);
+    font-weight: 650;
   }
   .book-category-fold {
     --ui-disclosure-duration: 240ms;
@@ -113,8 +119,9 @@
   .book-category-games {
     display: grid;
     gap: 1px;
-    margin: 3px 0 6px 18px;
-    padding: 0;
+    margin: 4px 0 6px 18px;
+    padding: 0 0 0 6px;
+    border-inline-start: 1px solid var(--kit-border);
     list-style: none;
   }
   .book-category-games > li {
@@ -173,16 +180,18 @@
     }
   }
   .book-content {
+    --library-gutter: clamp(20px, 3.9vw, 56px);
     min-width: 0;
     container-type: inline-size;
-    padding: 13px clamp(20px, 3.9vw, 56px) 0;
+    padding: 0 var(--library-gutter) 24px;
   }
   .book-content[data-work-detail] {
     padding: 0;
     overflow-x: clip;
   }
   .book-recent {
-    margin: 0 0 38px;
+    margin: 0 0 20px;
+    padding-top: 18px;
   }
   .book-recent-games {
     display: flex;
@@ -208,8 +217,8 @@
     color: var(--kit-foreground);
     text-decoration: none;
     transition:
-      background-color 320ms ease,
-      border-color 320ms ease;
+      background-color var(--ui-feedback-duration) var(--ui-feedback-easing),
+      border-color var(--ui-feedback-duration) var(--ui-feedback-easing);
   }
   .book-recent-link:is(:hover, :focus-visible) {
     border-color: var(--kit-border);
@@ -255,27 +264,70 @@
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 8px 16px;
-    margin-bottom: 12px;
+    position: relative;
+    isolation: isolate;
+    min-height: clamp(116px, 10.5vw, 176px);
+    padding-block: 18px;
+    margin-bottom: 22px;
+  }
+  .book-view-header::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0 calc(-1 * var(--library-gutter));
+    background:
+      linear-gradient(90deg, #0e1028cc, transparent 38% 62%, #0e10288c),
+      url("../../assets/shrine-dusk.webp") center 42% / cover no-repeat #1d2345;
+    box-shadow: inset 0 -1px #f8d6b044;
   }
   .book-tools { margin-inline-start: auto; }
   .book-current {
     display: flex;
-    align-items: baseline;
-    gap: 10px;
-    flex: none;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    max-width: 100%;
+    color: #fffaf2;
+    text-shadow: 0 2px 8px #100b24;
   }
   .book-section-heading {
     margin: 0;
-    font: 650 20px / 1.3 var(--kit-font);
-    letter-spacing: -0.025em;
+    font: 700 clamp(23px, 2.1vw, 34px) / 1.3 var(--kit-font-work);
+    letter-spacing: .065em;
   }
   .book-recent > .book-section-heading {
     margin-block-end: 14px;
   }
   .book-current > span {
-    color: var(--kit-muted-foreground);
-    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #ffdfbd;
+    font-size: 13px;
+    letter-spacing: .09em;
     white-space: nowrap;
+  }
+  .book-current > span::before {
+    content: "";
+    inline-size: 17px;
+    block-size: 17px;
+    background: url("./yin-yang.svg") center / contain no-repeat;
+  }
+  .book-current > span::after {
+    content: "";
+    width: 60px;
+    height: 10px;
+    background:
+      radial-gradient(circle at 3px 7px, currentColor 2.5px, transparent 3px),
+      radial-gradient(circle at 14px 4px, currentColor 2px, transparent 2.5px),
+      radial-gradient(circle at 24px 3px, currentColor 1.5px, transparent 2px),
+      radial-gradient(circle at 33px 4px, currentColor 1px, transparent 1.5px),
+      radial-gradient(circle at 41px 7px, currentColor 1px, transparent 1.5px);
+    filter: drop-shadow(0 0 3px #ffb184);
+  }
+  @container (max-width: 740px) {
+    .book-view-header { flex-direction: column; align-items: start; padding-block: 12px; }
+    .book-tools { margin-inline-start: 0; }
   }
   .book-compact-categories {
     display: none;
@@ -303,15 +355,17 @@
     gap: 20px var(--book-grid-column-gap);
   }
   .book-card {
-    --book-card-radius: 9px;
+    --book-card-radius: calc(var(--kit-radius) + 3px);
     position: relative;
     min-width: 0;
     overflow: hidden;
     border: 1px solid var(--kit-border);
     border-radius: var(--book-card-radius);
     background: var(--book-card-surface);
+    box-shadow: 0 3px 8px #0e0a2210;
     transition:
       transform var(--ui-micro-duration) var(--ui-micro-easing),
+      border-color var(--ui-micro-duration) var(--ui-micro-easing),
       box-shadow var(--ui-micro-duration) var(--ui-micro-easing);
   }
   @media (pointer: coarse) {
@@ -363,7 +417,8 @@
   .book-identity strong {
     overflow: hidden;
     color: var(--kit-foreground);
-    font: 600 14px / 1.4 var(--kit-font);
+    font: 700 16px / 1.4 var(--kit-font-work);
+    letter-spacing: .025em;
     white-space: nowrap;
     text-overflow: ellipsis;
   }
@@ -376,6 +431,13 @@
   }
   .book-view-covers .book-card .book-identity {
     overflow: hidden;
+    background: linear-gradient(115deg, transparent 56%, color-mix(in srgb, var(--kit-brand) 6%, transparent));
+  }
+  .book-card .book-work-number {
+    color: var(--kit-gold);
+    font-variant-numeric: tabular-nums;
+    text-transform: uppercase;
+    letter-spacing: .045em;
   }
   .book-cover-fallback {
     display: flex;
@@ -571,24 +633,33 @@
       clip-path: inset(50%);
       white-space: nowrap;
     }
-    .book-section-heading {
-      font-size: 17px;
-    }
     .book-view-header {
       align-items: start;
       flex-direction: column;
-      gap: 8px;
-      margin-bottom: 8px;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding-block: 0;
     }
+    .book-view-header::before { display: none; }
     .book-view-header > .book-tools {
       width: 100%;
     }
-    .book-current > span {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
+    .book-current {
+      width: 100%;
+      min-height: clamp(88px, 21vw, 132px);
+      justify-content: center;
+      padding: 12px 16px;
+      gap: 4px;
+      border-radius: var(--kit-radius);
+      background:
+        linear-gradient(90deg, #0e1028d9, transparent 68%),
+        url("../../assets/shrine-dusk.webp") 12% 42% / 140% auto no-repeat #1d2345;
+    }
+    .book-current > span { font-size: 11px; }
+    .book-current > span::before { width: 14px; height: 14px; }
+    .book-section-heading { font-size: 21px; }
+    .book-recent > .book-section-heading {
+      padding-inline-start: 16px;
     }
     .book-view-header .book-sort {
       flex: 1;
@@ -623,11 +694,13 @@
       padding-inline: 10px 44px;
     }
     .book-view-covers .book-card .book-title-line {
-      align-items: baseline;
-      gap: 4px;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 1px;
     }
     .book-view-covers .book-card .book-identity strong {
-      font-size: 15px;
+      max-width: 100%;
+      font-size: clamp(13px, 3.8vw, 15px);
       font-weight: 500;
     }
     .book-view-covers .book-card .book-work-number {
@@ -759,6 +832,10 @@
     height: 44px;
     color: var(--kit-muted-foreground);
   }
+  .book-card .book-favorite.ui-kit-button > svg {
+    width: 22px;
+    height: 22px;
+  }
   .book-view-covers .book-card .book-favorite:before {
     content: none;
   }
@@ -786,9 +863,13 @@
 .book-favorite.ui-kit-button[aria-pressed="true"] {
   color: var(--kit-warning);
 }
+.book-category-row .book-category-choice.ui-kit-button[aria-pressed="true"] {color:var(--kit-brand);font-weight:650}
+
 .book-compact-categories .book-category-choice[data-pressed],
 .book-view-switch .ui-kit-choice[data-pressed] {
   background: var(--kit-accent);
+  color: var(--kit-brand);
+  font-weight: 650;
   box-shadow: none;
 }
 .book-category-row {
@@ -915,8 +996,9 @@
 @media (hover: hover) and (pointer: fine) {
   .book-card:hover {
     z-index: 1;
-    transform: translateY(calc(-1 * var(--ui-micro-nudge)));
-    box-shadow: 0 8px 22px #00000024;
+    transform: translateY(-3px);
+    border-color: var(--kit-brand);
+    box-shadow: var(--kit-shadow);
   }
 }
 .book-card:has(.book-game-link:focus-visible) {
