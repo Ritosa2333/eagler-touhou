@@ -10,7 +10,7 @@ import {PRODUCT_CONTENT} from '../lib/content-definition.mjs';
 import {DATA_LAYOUT_SPEC as th01Layout} from '../../ports/th01/web/managed-data.mjs';
 import {DATA_LAYOUT_SPEC as th02Layout} from '../../ports/th02/web/managed-data.mjs';
 import {DATA_LAYOUT_SPEC as th03Layout} from '../../ports/th03/web/managed-data.mjs';
-import {DATA_LAYOUT_SPEC as th04Layout} from '../../ports/th04/web/managed-data.mjs';
+import {DATA_LAYOUT_SPEC as th04Layout} from '../../ports/th04/web/data.mjs';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const legacy = 'sha256-967f66a7de83b3e5580afa2bc0db41aac8b8c41ec90eb4b6767286570d76a579';
@@ -71,9 +71,15 @@ for (const [game,oldLayout] of priorLayouts) test(`${game} ${oldLayout===legacy?
       const snapshot={siteManifest:{shared:{resourceMode:'hosted'},games:{[game]:{gameData:{layout,sha256:newData.sha256,bytes:newData.bytes}}}},releaseCatalog:catalog};
       let loaded=false;
       const acquisition=createPackageAcquisition({baseUrl:'https://example.test/',translate:key=>key,fetchImpl,
-        metadata:{getSnapshot:()=>loaded?snapshot:{siteManifest:null,releaseCatalog:null},initialize:async()=>{loaded=true;},refreshInstalled:async()=>{}},
+        metadata:{getSnapshot:()=>loaded?snapshot:{siteManifest:null,releaseCatalog:null},initialize:async()=>{if(failure==='metadata')throw Error('offline');loaded=true;},refreshInstalled:async()=>{}},
         dependencies:{repairInstalled:async current=>current.generation},testBuild:true});
-      for(const mode of ['offline','layout','descriptor','corrupt',...(oldLayout===legacy&&['th02','th03'].includes(game)?['native-layout-with-disks']:[])]){
+      if (old.components['pc98-manifest']) {
+        requested.length=0; failure='metadata';
+        await assert.rejects(acquisition.acquire({productId:game,music:'none',language:'ja'}), /package.incompatibleUpdateUnavailable/);
+        assert.deepEqual(requested,[]);
+        assert.equal((await readCurrentPackageGeneration(game)).generation.id,initial.generation.id);
+      }
+      for(const mode of ['offline','layout','descriptor','corrupt',...(old.components['pc98-manifest']?['native-layout-with-disks']:[])]){
         requested.length=0; failure=mode;
         await assert.rejects(acquisition.acquire({productId:game,music:'none',language:'ja'}));
         assert.equal((await readCurrentPackageGeneration(game)).generation.id,initial.generation.id, `${game} ${mode}: keeps previous installation`);

@@ -198,6 +198,19 @@ test('capture grows a bounded lead through a missing row and preserves ordered i
     assert(p.runs.every(run=>run.captured===run.frame));
 });
 
+test('adaptive start waits for real inputs and drains excess startup latency',()=>{
+    const p=pair(),clocks=p.runs.map(()=>new ConfirmedRoomClock(18,{adaptive:true}));
+    for(let i=0;i<100;++i){
+        if(i>=10)p.flush();
+        clocks.forEach((clock,seat)=>clock.frame(i*18,p.runs[seat]));
+        if(i<10)assert(p.frames.every(frames=>!frames.length));
+    }
+    assert.deepEqual(p.errors,[[],[]]);
+    assert.deepEqual(p.frames[0],p.frames[1]);
+    assert.deepEqual(p.frames[0][3],[1,1,0]);
+    assert(clocks.every(clock=>clock.waits===0&&clock.playoutLead<=2));
+});
+
 test('a late browser callback pays off its retrace debt without an unbounded batch',()=>{
     const p=pair(),clocks=p.runs.map(()=>new ConfirmedRoomClock(10));
     const tick=now=>{

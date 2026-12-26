@@ -5,11 +5,10 @@ import {normalizeGameVersion,descriptorGameVersion} from "../../package/game-ver
 import {validateReleaseCatalog} from "../../release-catalog.mjs";
 import type {GameVersion} from "../../src/contracts/package-read-models.mts";
 import {PACKAGE_DESCRIPTOR_SCHEMA} from '../../package/package-descriptor.mjs';
-import {pc98RequiredBlockFiles} from '../../package/pc98-block-selection.mjs';
 import {fetchPublishedPackage, installPublishedPackage, repairInstalledPackage} from '../../package/package-launcher.mjs';
 import {fetchPackageFile, installPackageFromAcquisition, installParsedPackageZip, type PackageInstallTotalsListener} from '../../package/package-installer.mjs';
 import {parsePackageZip} from '../../package/package-zip.mjs';
-import {readCurrentPackageGeneration, readPackageObject, packageObjectMatches, reuseVerifiedPackageObjects,garbageCollectPackageStore} from '../../package/package-store.mjs';
+import {readCurrentPackageGeneration, readPackageObject, packageObjectMatches, verifyPackageObject, reuseVerifiedPackageObjects, garbageCollectPackageStore} from '../../package/package-store.mjs';
 import {adaptLegacyGamePackToPackage} from '../../compat/legacy-package-adapter.mjs';
 import {isLegacyPreloadPackage, readPreloadOriginalFiles, splitPreloadPackage} from '../../compat/preload-original-files.mjs';
 import {legacyPreloadPath} from '../../src/contracts/legacy-preload.mts';
@@ -114,8 +113,8 @@ export function checkPreparationAbort(signal?: AbortSignal): void {
 }
 export const preparationErrorText = (error: unknown) => error instanceof Error ? error.message : String(error);
 const isOgg = (music: MusicMode) => music === 'ogg-stream' || music === 'ogg-full' || music === 'ogg-akyu';
-const isPC98 = (game: GameId) => game === 'th01' || game === 'th02' || game === 'th03' || game === 'th04';
-const isNativePC98 = (game: GameId): game is 'th02'|'th03' => game === 'th02' || game === 'th03';
+const isNativePC98 = (game: GameId) => game === 'th02' || game === 'th03' || game === 'th04';
+const isPC98 = (game: GameId) => game === 'th01' || isNativePC98(game);
 const incompatiblePC98 = (game: GameId, descriptor: PackageDescriptor) => isNativePC98(game) &&
   (descriptor.runtimeRequirement?.dataLayout !== PRODUCT_GAMES[game].dataLayout || !!descriptor.components?.['pc98-manifest']);
 function requiredShared(game: GameId) {const product = PRODUCT_GAMES[game]; return 'requiredShared' in product ? product.requiredShared : [];}
@@ -210,22 +209,45 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       runtimeRequirement: {protocol: HOST_PROTOCOL, target: game, dataFile: 'game-data', dataLayout: data.layout},
       files, base: {files: ['game-data']}, components: ids.length ? {ogg: {type: 'ogg', files: ids}} : {}};
   }
+  async function verifiedNativeFile(current: InstalledPackageGeneration, id: string, signal?: AbortSignal) {
+    checkPreparationAbort(signal);
+    const file = current.descriptor.files[id], ref = current.files[id]?.objectId;
+    if (!ref || !file?.bytes || !file.sha256) return false;
+    return verifyPackageObject(ref, file.bytes, file.sha256);
+  }
+  // Development descriptors declare only DATA and the optional album.
+  async function retainNativeFonts(descriptor: PackageDescriptor, current: InstalledPackageGeneration | null, signal?: AbortSignal) {
+    if (!current || incompatiblePC98(current.game, current.descriptor)) return;
+    const before = descriptor.base.files.length;
+    for (const id of current.descriptor.base.files) {
+      const file = current.descriptor.files[id];
+      if (id in descriptor.files || (file.target !== '/msgothic.ttc' && file.target !== '/unifont.otf')) continue;
+      if (!await verifiedNativeFile(current, id, signal)) continue;
+      descriptor.files[id] = file;
+      descriptor.base.files.push(id);
+    }
+    return descriptor.base.files.length > before ? current.id : undefined;
+  }
   async function installDevelopment(game: GameId, host: SiteManifest, request: AcquisitionRequest): Promise<InstalledPackageResult | null> {
     if (PRODUCT_GAMES[game].dataProvider !== 'retail-memory') return null;
     const descriptor = developmentDescriptor(game, host), hosted = host.games[game];
     if (!descriptor || !hosted?.gameData.source) return null;
     const policy = PRODUCT_GAMES[game].musicRuntime;
     const eagerOgg = !('onDemandOgg' in policy && policy.onDemandOgg) &&
-      (['th01','th02','th03','th04'].includes(game) ? request.music === 'ogg-akyu' : isOgg(request.music));
+      (isPC98(game) ? request.music === 'ogg-akyu' : isOgg(request.music));
     checkPreparationAbort(request.signal);
     try {
       request.onAcquisitionActivity?.(true);
       progress(request, 'package.installingResources');
-      const result = await deps.installAcquired({descriptor, source: 'remote', signal: request.signal,
+      const expectedGenerationId = isNativePC98(game)
+        ? await retainNativeFonts(descriptor, (await readCurrent(game, {gameVersion: request.gameVersion})).generation, request.signal)
+        : undefined;
+      const result = await deps.installAcquired({descriptor, source: 'remote', signal: request.signal, expectedGenerationId,
         onTotals: request.onPackageTotals,
-        desiredFileIds: ['game-data', ...(eagerOgg ? runtimeOggFileIds(descriptor, request.productId) : [])],
+        desiredFileIds: [...descriptor.base.files, ...(eagerOgg ? runtimeOggFileIds(descriptor, request.productId) : [])],
         acquire: async (id, declaration) => {
           checkPreparationAbort(request.signal);
+          if (id !== 'game-data' && descriptor.base.files.includes(id)) return null;
           const source = id === 'game-data' ? hosted.gameData.source! : `${typeof hosted.music.ogg?.base === 'string' ? hosted.music.ogg.base : ''}${declaration.source}`;
           const response = await getPackageFetch(game, request)(new URL(source, baseUrl), {cache: 'no-store', signal: request.signal});
           if (!response.ok) throw new Error(`${source}: HTTP ${response.status}`);
@@ -379,11 +401,8 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       if (!needsNativeData && !pc98Update) installed = await repair(installed, request);
       if (isPC98(game)) {
         const generation = installed.generation!;
-        const diskFiles = !needsNativeData && !pc98Update && game !== 'th01' && !isNativePC98(game) && generation.descriptor.components?.['pc98-manifest']
-          ? pc98RequiredBlockFiles(generation.descriptor, {game, language: request.language, multiplayer: isMultiplayerProductId(request.productId), replay: request.replay}) : [];
-        const missingDisk = diskFiles.some(id => !generation.files[id]?.objectId);
         const legacyTh01 = game === 'th01' && generation.descriptor.runtimeRequirement?.dataLayout === 'sha256-967f66a7de83b3e5580afa2bc0db41aac8b8c41ec90eb4b6767286570d76a579';
-        if ((missingDisk && !metadataSnapshot.releaseCatalog) || (legacyTh01 && !metadataSnapshot.siteManifest)) {
+        if (legacyTh01 && !metadataSnapshot.siteManifest) {
           try {await metadata.initialize();} catch {checkPreparationAbort(request.signal);}
           metadataSnapshot = metadata.getSnapshot();
         }
@@ -392,7 +411,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
         const incompatible = !isLegacyPreloadPackage(generation) && !!hostedLayout && !!installedLayout && hostedLayout !== installedLayout;
         const published = originalResourcesRequireImport(metadataSnapshot.siteManifest, game)
           ? undefined : metadataSnapshot.releaseCatalog?.games[game];
-        if (needsNativeData || incompatible || pc98Update || (missingDisk && published && published.revision !== generation.descriptor.revision)) {
+        if (needsNativeData || incompatible || pc98Update) {
           if (!published) throw new GameDataAcquisitionError(t('package.incompatibleUpdateUnavailable'));
           request.onAcquisitionActivity?.(true);
           try {
@@ -824,9 +843,34 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       progress(request, 'package.validatingRawData', {game: label});
       const bytes = await file.arrayBuffer(), hash = await deps.hash(new Uint8Array(bytes)); checkPreparationAbort(signal);
       if (!rawDataImportHashMatches(data, hash)) throw new Error(t('package.rawDataHashMismatch', {game: label}));
-      const descriptor = {...createRawDataImportPackageDescriptor(game, data, hash), gameVersion: version}, id = descriptor.runtimeRequirement!.dataFile;
+      let descriptor: PackageDescriptor = {...createRawDataImportPackageDescriptor(game, data, hash), gameVersion: version};
+      const id = descriptor.runtimeRequirement!.dataFile;
+      const desiredFileIds = [id];
+      let expectedGenerationId: string | undefined;
+      if (isNativePC98(game)) {
+        const {generation, installation} = await readCurrent(game, {gameVersion: version});
+        const ref = generation?.files[id]?.objectId, installed = generation?.descriptor.files[id];
+        descriptor.files[id].sha256 = hash;
+        if (generation && installation && !incompatiblePC98(game, generation.descriptor) &&
+            generation.descriptor.runtimeRequirement?.dataFile === id && installed?.target === policy.dataTarget &&
+            installed.bytes === data.bytes && (!installed.sha256 || rawDataImportHashMatches(data, installed.sha256))) {
+          if (ref && await verifyPackageObject(ref, data.bytes, hash)) return done({generation, installation});
+          // Repair only DATA in the matching publication. A raw revision would
+          // trigger a fresh update on launch, discarding local supplements.
+          if (installed.sha256) {
+            descriptor = structuredClone(generation.descriptor);
+            // The file picker supplies fonts separately, after this transaction.
+            for (const key of Object.keys(generation.files)) {
+              if (key !== id && await verifiedNativeFile(generation, key, signal)) desiredFileIds.push(key);
+            }
+            descriptor.base.files = descriptor.base.files.filter(key => desiredFileIds.includes(key));
+            expectedGenerationId = generation.id;
+          }
+        }
+      }
       progress(request, 'package.installingRawData', {game: label});
-      return done(await deps.installAcquired({descriptor, desiredFileIds: [id], source: 'local', reuseCurrent: false,
+      return done(await deps.installAcquired({descriptor, desiredFileIds, source: 'local',
+        reuseCurrent: expectedGenerationId !== undefined, expectedGenerationId, signal,
         acquire: async fileId => {checkPreparationAbort(signal); return fileId === id ? bytes : null;},
         onProgress: value => progress(request, 'package.installingRawDataProgress', {game: label, ...value})}));
     }

@@ -30,6 +30,7 @@ before(async () => {
   const outfile = resolve(work, 'actual-owners.mjs');
   await build({absWorkingDir: project, stdin: {resolveDir: project, loader: 'ts', contents: `
     export {createPackageAcquisition} from './app/services/package-acquisition.ts';
+    export {createGameInstallation} from './app/services/game-installation.ts';
     export {prepareGame, prepareGameCheck, prepareFilePlan, prepareRoomResourcePlan, gameRuntimeOptions} from './app/services/game-preparation.ts';
     export {packageResourceIds, ensureOggStartup, ensureRequiredSharedResources, sharedResources} from './app/services/game-resources.ts';
     export {validatePackageDescriptor} from './package/package-descriptor.mjs';
@@ -447,8 +448,7 @@ test('TH02 loads both runtime fonts even in Japanese so in-game language changes
 for(const game of ['th01','th02','th03','th04']) test(`${game} original mode mounts cached tracks only when the game can switch to Akyu`,async()=>{
   const current=generation({ogg:['track-1','track-2','track-3','track-4']});
   current.game=current.descriptor.game=game;current.descriptor.runtimeRequirement.target=game;
-  if(game==='th03')current.descriptor.runtimeRequirement.dataLayout='sha256-03621c9e4f8978c2763875c137938265dc3bc93b2457d6274028af95e72a7d3e';
-  if(game==='th02')current.descriptor.runtimeRequirement.dataLayout=api.PRODUCT_GAMES.th02.dataLayout;
+  if(api.PRODUCT_GAMES[game].dataLayout) current.descriptor.runtimeRequirement.dataLayout=api.PRODUCT_GAMES[game].dataLayout;
   current.descriptor.files['game-data'].target=`/${game}.data`;
   const f=acquisitionFixture({current,testBuild:true}),r=runtimeFixture();
   const state=settingsFixture({productId:game,music:'ogg-stream'});
@@ -475,10 +475,23 @@ test('background update follows the generation committed during ready preparatio
   assert.equal(seen.generation.id,'ready-resources');
 });
 
+test('th04 offers the original soundtrack on first install even if no album is hosted', async()=>{
+  const game='th04', declared=host().games.th06;
+  const siteManifest=api.validateSiteManifest({...host(),profile:'web-development',games:{[game]:{
+    ...declared,runtime:api.PRODUCT_GAMES[game].runtime,music:{midi:{files:[],supported:false}},
+    gameData:{...declared.gameData,path:'th04.data',source:'development/th04.data',layout:api.PRODUCT_GAMES[game].dataLayout},
+  }}});
+  const acquisition={getMetadata:()=>({siteManifest,releaseCatalog:null}),getPublication:async()=>({catalog:null}),
+    readCurrent:async()=>({generation:null})};
+  const plan=await api.createGameInstallation({acquisition,baseUrl,translate:t}).plan(game,'original');
+  assert.equal(plan.music.ready,false);
+  assert.equal(plan.music.downloadable,true);
+});
+
 for (const game of ['th01','th02','th03','th04']) test(`${game} album files are acquired only when selected`,async()=>{
   const declared=host().games.th06;
   const development=api.validateSiteManifest({...host(),profile:'web-development',shared:{...host().shared,testBuild:true},games:{[game]:{
-    ...declared,runtime:api.PRODUCT_GAMES[game].runtime,gameData:{...declared.gameData,path:`${game}.data`,source:`development/${game}.data`,...(['th02','th03'].includes(game)?{layout:api.PRODUCT_GAMES[game].dataLayout}:{})},
+    ...declared,runtime:api.PRODUCT_GAMES[game].runtime,gameData:{...declared.gameData,path:`${game}.data`,source:`development/${game}.data`,...(api.PRODUCT_GAMES[game].dataLayout?{layout:api.PRODUCT_GAMES[game].dataLayout}:{})},
     music:{midi:{files:[],supported:false},ogg:{base:'music/',mount:'/bgm/akyu',files:['01.ogg'],sizes:[bytes.length],sha256:[hash],version:`sha256-${hash}`}}
   }}});
   for(const music of ['ogg-stream','none','ogg-akyu']){

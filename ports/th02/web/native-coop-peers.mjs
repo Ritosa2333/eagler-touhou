@@ -15,7 +15,7 @@ const maxPlayoutLead = 12;
 const captureReserve = maxPlayoutLead + 2;
 const stablePlayoutFrames = 120;
 
-export function createConfirmedPeerRun({count,seat,delay,identity,transport,world,sample,fail,rollback=null,onInput,checkpoint=()=>{},confirmed=()=>{}}){
+export function createConfirmedPeerRun({count,seat,delay,identity,transport,world,sample,fail,rollback=null,onInput,validateInput=validCoopInput,checkpoint=()=>{},confirmed=()=>{}}){
     if (![2,3].includes(count) || !integer(seat,0,count-1) || !integer(delay,0,9)) throw Error('Invalid TH02 peer run');
     const runIdentity = JSON.stringify([TH02_NATIVE_COOP_PROTOCOL,count,delay,identity,rollback?.limit??0]);
     const rows = Array.from({length:count},()=>new Map(Array.from({length:delay},(_,i)=>[i,0])));
@@ -23,7 +23,7 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
     const hashes = new Map();
     let frame=0, settled=0, corrections=0, nextCapture=delay, closed=false, finished=false;
     const core=rollback?.core, digests=new Map();
-    if(core&&(!integer(rollback.limit,1,6)||delay!==0))throw Error('Invalid TH02 rollback settings');
+    if(core&&(!integer(rollback.limit,1,12)||delay!==0))throw Error('Invalid TH02 rollback settings');
     const ready = () => !closed && peers.every(peer=>peer.hello);
     const broadcast = message => {
         const text = JSON.stringify(message);
@@ -41,7 +41,7 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
         catch(error) {close();fail(error);}
     };
     function insert(owner,at,mask){
-        if(!integer(at,Math.max(settled,delay),frame+maxAhead) || !validCoopInput(mask))
+        if(!integer(at,Math.max(settled,delay),frame+maxAhead) || !validateInput(mask))
             throw Error('TH02 input stream is out of sequence');
         const old=rows[owner].get(at);
         if(old!==undefined&&old!==mask)throw Error('Conflicting TH02 seat input');
@@ -100,15 +100,15 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
             }
         }
     }
-    function simulate(){
+    function simulate(render=true){
         const speculative=settled<frame||!complete(frame);
-        if(speculative&&(!core||frame-settled>=rollback.limit))return false;
+        if(speculative&&(!core||frame-settled>=rollback.limit||world.canPredict?.()===false))return false;
         const decision=core?.prepare(frame);
         if(core&&!decision)return false;
         // Never repeat a touch displacement. Only held buttons are predictable.
         const masks=rows.map((row,i)=>row.get(frame)??decision[i].buttons);
         while(masks.length<3)masks.push(0);
-        finished=world.step(frame,masks,speculative);
+        finished=world.step(frame,masks,speculative,render);
         core?.commit(frame);
         ++frame;
         if(frame%hashInterval===0)digests.set(frame,world.hash());
@@ -127,7 +127,7 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
             ++corrections;
         }
         settle();
-        while(frame<end&&!finished)if(!simulate())throw Error('TH02 correction stalled');
+        while(frame<end&&!finished)if(!simulate(!world.headlessReplay))throw Error('TH02 correction stalled');
     }
     return {
         start:guard(()=>transport.connect()),
@@ -135,15 +135,15 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
         capture:guard(()=>{
             if(!ready()||finished)return false;
             if(core ? nextCapture!==frame||frame-settled>=rollback.limit : nextCapture>frame+delay+captureReserve)return false;
-            const future=nextCapture++,mask=sample();
+            const future=nextCapture++,mask=sample(future-frame);
             insert(seat,future,mask);
             broadcast({type:'input',frame:future,mask});
             return true;
         }),
-        advance:guard((keepBufferedFrame=false)=>{
+        advance:guard((keepBufferedFrame=false,render=true)=>{
             if(!ready()||finished)return false;
             if(keepBufferedFrame&&!complete(frame+1))return false;
-            return simulate();
+            return simulate(render);
         }),
         buffered(frames){
             for(let at=frame;at<frame+frames;++at)if(rows.some(row=>!row.has(at)))return false;
@@ -152,8 +152,10 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
         close,
         get ready(){return ready();},
         get frame(){return frame;},
+        delay,
         get captured(){return nextCapture-delay;},
         get rollback(){return !!core;},
+        get canBatch(){return world.headlessReplay && frame-settled+1<rollback.limit && world.canPredict();},
         get confirmedFrame(){return settled;},
         get corrections(){return corrections;},
         get finished(){return finished&&settled===frame;},
@@ -164,8 +166,10 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
 // the playout margin, keep the newly built lead instead of spending it on
 // catch-up and hitting the same network wait again.
 export class ConfirmedRoomClock {
-    constructor(period){
+    constructor(period,{adaptive=false}={}){
         this.period=period;
+        this.adaptive=adaptive;
+        this.primed=!adaptive;
         this.last=undefined;
         this.captureDue=0;
         this.stepDue=0;
@@ -179,13 +183,15 @@ export class ConfirmedRoomClock {
         const period=this.period;
         const elapsed=this.last===undefined?period:now-this.last;
         this.last=now;
-        const delta=elapsed>=4*period?period:elapsed;
-        this.stepDue=Math.min(this.stepDue+delta,4*period);
+        const horizon=(this.adaptive?maxPlayoutLead:4)*period;
+        const delta=elapsed>=horizon?period:elapsed;
+        this.stepDue=Math.min(this.stepDue+delta,horizon);
         // D0 samples immediately before simulation. At the prediction ceiling
         // stop both clocks together, never queue local rows for later playback.
         if(peer.rollback){
             for(let ticks=0;ticks<2&&this.stepDue>=period&&!peer.finished;++ticks){
-                if((peer.captured===peer.frame&&!peer.capture())||!peer.advance()){
+                const batch=!ticks&&this.stepDue>=2*period&&peer.canBatch;
+                if((peer.captured===peer.frame&&!peer.capture())||!peer.advance(false,!batch)){
                     ++this.waits;
                     // Keep short waits on the original retrace timeline. Bound
                     // recovery after a long outage to one extra tick.
@@ -197,7 +203,7 @@ export class ConfirmedRoomClock {
             }
             return;
         }
-        this.captureDue=Math.min(this.captureDue+delta,4*period);
+        this.captureDue=Math.min(this.captureDue+delta,horizon);
         for(let ticks=0;ticks<2&&this.captureDue>=period;++ticks){
             this.captureDue-=period;
             if(!peer.capture()){
@@ -205,9 +211,19 @@ export class ConfirmedRoomClock {
                 break;
             }
         }
+        // Count captures until the slowest seat's first real input. The
+        // initial neutral rows already cover part of that one-way delay.
+        if(!this.primed){
+            if(!peer.buffered(peer.delay+1))return;
+            this.playoutLead=Math.min(maxPlayoutLead,Math.max(0,peer.captured-peer.delay+1));
+            this.stepDue=period;
+            this.primed=true;
+        }
         let stepped=0;
         while(stepped<2&&this.stepDue>=period&&peer.frame+this.playoutLead<peer.captured&&!peer.finished){
-            if(!peer.advance()){
+            const catchup=this.adaptive&&!stepped&&this.stepDue>=2*period&&
+                peer.frame+this.playoutLead+1<peer.captured&&peer.buffered(2);
+            if(!peer.advance(false,!catchup)){
                 ++this.waits;
                 this.playoutLead=Math.min(maxPlayoutLead,peer.captured-peer.frame+1);
                 this.stableFrames=0;
@@ -222,7 +238,10 @@ export class ConfirmedRoomClock {
         if(stepped>1)++this.catchups;
         if(stepped&&this.playoutLead){
             // Trim one tick only after a sustained surplus of confirmed input.
-            this.stableFrames=peer.buffered(3)?this.stableFrames+stepped:0;
+            // Reduce a large surplus quickly after startup or a transient
+            // spike. Near the jitter margin keep the longer stability window.
+            const credit=this.adaptive&&peer.buffered(5)?10:1;
+            this.stableFrames=peer.buffered(3)?this.stableFrames+stepped*credit:0;
             if(this.stableFrames>=stablePlayoutFrames){--this.playoutLead;this.stableFrames=0;}
         }
     }

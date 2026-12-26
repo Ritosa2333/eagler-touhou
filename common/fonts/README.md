@@ -16,4 +16,4 @@
 
 Runtime 发布、语言包生成和浏览器语言包校验共用 [`runtime-fonts.mjs`](../contracts/runtime-fonts.mjs)，拒绝字形位图库。CI 的 [`资源检查`](../tests/runtime-font-policy-test.mjs) 配合 Runtime 与语言包生产／消费测试验证限制。字体变更还需在网页实际检查共享字体加载、原文及翻译显示。
 
-Unifont 15.1.05 的共享 `unifont.otf` 为 5,105,508 字节，SHA-256：`7b62b50acbb186689dc30c446ce4367b87d79489e9907b83255f9fbe0dcfb9e1`。语言包引用与共享文件字节一致的字体，其他合法字体随包提供字体文件和授权。
+Unifont 15.1.05 的共享 `unifont.otf` 为 5,105,508 字节，SHA-256：`7b62b50acbb186689dc30c446ce4367b87d79489e9907b83255f9fbe0dcfb9e1`。授权见 [OFL-Unifont.txt](../../launcher/public/assets/fonts/OFL-Unifont.txt)。语言包引用与共享文件字节一致的字体，其他合法字体随包提供字体文件和授权。
