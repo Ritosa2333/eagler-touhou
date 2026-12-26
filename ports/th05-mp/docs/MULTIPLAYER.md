@@ -1,4 +1,4 @@
-# TH05 原生合作模式
+# th05 合作模式与构建
 
 两人、三人合作在 `ports/th05-mp` 独立维护，基于 uth05win 原生 C++ 关卡编译为 WebAssembly／WebGL。启动器负责房间、选人、准备和资源安装，Runtime 负责共享世界与逐帧输入。
 
@@ -47,19 +47,26 @@
 
 每 120 帧交换已纠正、连续确认的游戏状态校验，覆盖随机数、团队与各席资源、敌人、自机射弹、激光及 Boss；超出预测窗口时等待真实输入。
 
-直连／中继传输和双通道输入修复沿用 [PR #143](https://github.com/Ritosa2333/eagler-touhou/pull/143) 的 `managed-transport.mjs` 与 `input-transport.js`，来源提交为 `659e65658d4cd1bcfee1670f4c5cc63d79d2819f`。中继从已认证连接添加席位来源，客户端不能用载荷选择发送者。公网开局固定 Runtime generation；本机 `ws://127.0.0.1` 开发服务可使用源码构建入口。
+直连／中继传输和双通道输入修复沿用 [PR #143](https://github.com/Ritosa2333/eagler-touhou/pull/143) 的 `managed-transport.mjs` 与 `input-transport.mjs`，来源提交为 `659e65658d4cd1bcfee1670f4c5cc63d79d2819f`。中继从已认证连接添加席位来源，客户端不能用载荷选择发送者。公网开局固定 Runtime generation；本机 `ws://127.0.0.1` 开发服务可使用源码构建入口。
 
 滑动触控同步目标坐标，在执行帧由原生自机计算实际位移；限速模式继续按机体速度截断。摇杆同步速度。这样排入延迟队列的滑动不会重复补偿过去的位置。
 
 单人录像保留原生格式和 `/savesth05`。多人录像保存到 `/savesth05mp/replay`，使用 `th05mp_udNNNN.rpy`。回房或结束时，每个玩家将已确认的输入和各关开场状态写入本地录像。重开时另存一份，预测帧不进入录像。
 
-在 TH05 多人入口打开 Replay 工作区，可导入、下载和选关播放，支持暂停、重播、变速和按帧定位。回放在本地从关卡开场状态重建世界，定位过程中静音，时间轴按 56 Hz 计时。录像使用带版本的开场状态和输入格式，可以在另一浏览器的 TH05 多人工作区导入。
+在 th05 多人入口打开 Replay 工作区，可导入、下载和选关播放，支持暂停、重播、变速和按帧定位。回放在本地从关卡开场状态重建世界，定位过程中静音，时间轴按 56 Hz 计时。录像使用带版本的开场状态和输入格式，可以在另一浏览器的 th05 多人工作区导入。
 
 ## 构建与验证
+
+从仓库根目录运行。使用启动器构建时选 `node launcher/scripts/build-runtime.mjs --game=th05 --variant=multiplayer --emsdk=/path/to/emsdk`。单独构建时设置 `EMSDK` 后用下列命令。正式包在 `ports/th05-mp/artifacts/runtime/`，测试包在 `ports/th05-mp/artifacts/test-runtime/`。
+
+多人开局关闭 thprac。要核对触控，测试移动、射击、暂停和设置中的多人显示选项。练习面板仅供普通版使用。
+
+[浏览器测试](../tests/multiplayer-fixture.mjs)默认读取普通版 `ports/th05/artifacts/` 中的 `content/th05.data` 和 `languages/language/lang_zh-hans.zip`。资源制备见主仓 `ports/th05/docs/DEVELOPMENT.md`。`TH05_TEST_ASSETS` 可指定这两个子目录的共同根目录，`TH05_TEST_FONT` 指定字体，`TH05_TEST_RUNTIME` 指定测试程序。
 
 ```powershell
 node ports/th05-mp/scripts/build-eagler.mjs
 node --test ports/th05-mp/tests/*.test.mjs
+npm run ports:check -- --game=th05 --variant=multiplayer
 $env:TH05_BROWSER_TESTS='1'
 node ports/th05-mp/scripts/build-eagler.mjs
 node ports/th05-mp/tests/multiplayer-native.mjs
@@ -74,3 +81,5 @@ node ports/th05-mp/tests/multiplayer-browser.mjs
 ```
 
 单人 `ports/th05` 与多人 `ports/th05-mp` 各自编译、维护和导出历史。`launcher/config/workspace.json`、Runtime 构建配置与 `docs/adaptation/port-sync.json` 登记目录和同步基线；`project-history.py --game th05` 刷新两侧投影与 MP 的普通版上游。
+
+本作的[导入记录](https://github.com/Ritosa2333/eagler-touhou/blob/ef16d244171253eed5dcb45958779d59ddc687fe/docs/migration/th05mp-eagler-20261101.json)和[上游工作区清单](../source-import.json)保留了源码来源。

@@ -41,10 +41,14 @@ node launcher/scripts/serve.mjs 8130
 
 第二条命令只适合本机访问：公网客户端需要能够访问的 Relay 地址和 HTTPS/WSS。Relay 的生产配置及代理说明见 [Relay 文档](../services/relay/README.md)。自托管可按 `--games` 选择单作或多作，输入检查与 Host 组装使用同一份名单，见[自托管文档](../launcher/docs/SELF_HOSTING.md)。官方站点的完整候选另按[发布文档](../launcher/docs/RELEASE.md)核对产品目录和在线作品范围。
 
-房间选项和触控入口来自启动器 React 构建。更新游戏 Runtime 时一并发布对应的前端产物；资源大小和 SHA-256 由 Host 打包生成。发布后可对实际站点核对大厅引用的前端版本、四作的 Package 指针、布局及下载字节：
+## 核对发布结果
+
+下面的命令只适用于同时发布 th01 到 th04 的站点。它核对大厅引用的脚本文件名，并逐作检查包指针、数据布局和下载内容。
 
 ```sh
 node launcher/scripts/verify-pc98-publication.mjs <站点URL> launcher/.cache/build/ui-rewrite/client/lobby.html
 ```
+
+大厅检查还会搜索旧控件名。缺少某个名字时，先到房间实际修改选项。以 th02、th04 为例，改变备用命和炸弹数，核对另一席收到的数值和开局库存。局内触控要在游戏中另验。
 
 模拟延迟与抖动通过本地测试 Relay 的进程环境设置，生产 Relay 保持默认零延迟、零抖动。

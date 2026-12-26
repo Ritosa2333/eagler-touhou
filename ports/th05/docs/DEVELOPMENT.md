@@ -41,9 +41,17 @@ python scripts/prepare-music-room-audio.py --archive=/path/to/music.dat --dll=/p
 
 同一渲染工具还记录 107 首原始 PMD 曲目的钢琴按键与小节时间。运行 `python scripts/prepare-music-notes.py --archive=/path/to/music.dat --dll=/path/to/PMDWin.dll --renderer=/path/to/render-music-room.exe --output=artifacts/music-room-audio`，然后以 `--music-notes=DIR` 交给内容制备脚本。`music-notes.bin.gz` 随 DATA 安装，浏览器按 Ogg 的播放时间查询显示；离线制备的工具不进入游戏运行时。专辑音源使用其自身音频，原始 PMD 的音符记录用于原版音源。
 
+## 练习入口
+
+网页普通版在启动前打开 thprac。进入 Practice Start，选好角色，再配置关卡与初始资源。录像工作区启动时关闭练习工具。
+
+- 键盘可用 Backspace 开关工具菜单，F1 至 F7 和 U 切换工具。实战时 Tab 开关信息面板，F12 打开高级菜单。
+- 手机先在触控布局中启用 thprac 按键，再点「作弊和高级设置」。触控和键盘操作同一套工具。
+- [Windows 原工程记录](https://github.com/Ritosa2333/eagler-touhou/blob/ef16d244171253eed5dcb45958779d59ddc687fe/ports/th05/PRACTICE.md)保存上游 ImGui 操作、演示对照和旧版验证条件。里面的本机目录和分支只对应当时的开发环境。
+
 ## 手机输入
 
-启动器的 `direct-touch` 坐标按 iframe 比例转换为 640×480 游戏坐标，并扣除横竖屏的黑边。`touch-controls` 驱动移动、低速、射击和原生练习面板；在触控布局设置中开启 thprac 按键后，点击“作弊和高级设置”进入与桌面共用的 C++ 工具。
+启动器的 `direct-touch` 坐标按 iframe 比例转换为 640×480 游戏坐标，并扣除横竖屏的黑边。`touch-controls` 驱动移动、低速、射击和原生练习面板。
 
 `PracticeMobilePanels.hpp` 提供作弊、高级设置和信息折叠面板，`PracticePointer.hpp` 在按下时确定 UI／游戏归属。信息区内开始的拖动可继续交给自机，原生按钮点击不会移动自机。对话支持单击确认、长按跳过；触控回放记录实际位移。
 
@@ -53,7 +61,7 @@ python scripts/prepare-music-room-audio.py --archive=/path/to/music.dat --dll=/p
 
 `web/managed.mjs` 验证 `eagler-touhou/1`、同源父窗口和 `runtimeEpoch`，串行处理命令并回应请求。DATA 由父窗口的 managed provider 供应，文件操作进入 `/savesth05` 的 IDBFS。
 
-原版与 thprac 共用程序。启动器的 `thpracEnabled` 决定练习 UI、工具和热键是否启用。游戏语言为 `ja`／`lang_zh-hans`；练习界面通过 `thpracLocale` 选择 `ja-JP`／`en-US`／`zh-CN`。`musicSource` 为 `original`／`akyu`，`oggDecodeMode` 为 `stream`／`full`，`music: none` 保留音效。
+游戏语言为 `ja`／`lang_zh-hans`；练习界面通过 `thpracLocale` 选择 `ja-JP`／`en-US`／`zh-CN`。`musicSource` 为 `original`／`akyu`，`oggDecodeMode` 为 `stream`／`full`，`music: none` 保留音效。
 
 游戏按原生场景的 56／26 Hz 等节奏推进。独立 FBO 呈现保留逻辑帧；产品目录暂不声明画面插值能力。
 
@@ -92,4 +100,4 @@ node ports/th05/tests/browser.mjs --pc98-patterns ports/th05/artifacts/pc98-patt
 
 默认比较 Lunatic 与 Extra 的七关杂鱼、道中 Boss、关底 Boss 和四面双子两个单独存活分支；可用 `--difficulty 1 --rank 36` 改测 Normal。检查每帧新增弹数、各弹的初始速度，以及道中滚动量。测试固定玩家位置与 Rank、隔离普通弹存量，并对齐 Boss 每帧开火前的随机游标；不替代完整实战录像和弹道生命周期验证。
 
-来源父链见 [迁移登记](../../../docs/migration/th05-eagler-20261101.json)，上游工作区改动清单见 [source-import.json](../source-import.json)。
+来源父链见 [迁移登记](https://github.com/Ritosa2333/eagler-touhou/blob/ef16d244171253eed5dcb45958779d59ddc687fe/docs/migration/th05-eagler-20261101.json)，上游工作区改动清单见 [source-import.json](../source-import.json)。

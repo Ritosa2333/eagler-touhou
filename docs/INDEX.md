@@ -31,9 +31,9 @@
 | 作品入口 | [ports/th01/README.md](../ports/th01/README.md) | TH01 主项目适配 |
 | 作品入口 | [ports/th02/README.md](../ports/th02/README.md) | TH02 东方封魔录 · SoEW Native |
 | 作品入口 | [ports/th03/README.md](../ports/th03/README.md) | TH03 原生网页版本 |
-| 作品入口 | [ports/th04/README.md](../ports/th04/README.md) | TH04 主项目接入 |
-| 作品入口 | [ports/th05-mp/README.md](../ports/th05-mp/README.md) | 東方怪綺談 · 原生多人版 |
-| 作品入口 | [ports/th05/README.md](../ports/th05/README.md) | 東方怪綺談 · uth05win for Eagler |
+| 作品入口 | [ports/th04/README.md](../ports/th04/README.md) | th04 ｜ 从主启动器进入 |
+| 作品入口 | [ports/th05-mp/README.md](../ports/th05-mp/README.md) | 東方怪綺談 ｜ 原生多人版 |
+| 作品入口 | [ports/th05/README.md](../ports/th05/README.md) | 東方怪綺談 ｜ uth05win for Eagler |
 | 作品入口 | [ports/th06/README.md](../ports/th06/README.md) | 東方紅魔郷 TH06 |
 | 作品入口 | [ports/th07/README.md](../ports/th07/README.md) | 東方妖々夢 TH07 |
 | 作品入口 | [ports/th075-mp/README.md](../ports/th075-mp/README.md) | 東方萃夢想 MP |
@@ -102,17 +102,10 @@
 | 作品源码文档 | [ports/th02/native-solo/WEB.md](../ports/th02/native-solo/WEB.md) | SoEW Native Web：完整单人版 |
 | 作品源码文档 | [ports/th03/README-UPSTREAM.md](../ports/th03/README-UPSTREAM.md) | TH03《东方梦时空》· DOSBox-X 性能版 |
 | 作品源码文档 | [ports/th03/ROLLBACK.md](../ports/th03/ROLLBACK.md) | TH03 原生联机回滚 |
-| 作品源码文档 | [ports/th04/DOSBox-PC98核心优化与五部作品迁移指南.md](../ports/th04/DOSBox-PC98核心优化与五部作品迁移指南.md) | DOSBox-PC98 核心优化与五部作品迁移指南 |
-| 作品源码文档 | [ports/th04/LAN-试玩说明.md](../ports/th04/LAN-试玩说明.md) | 局域网双人／三人试玩：输入同步版 |
-| 作品源码文档 | [ports/th04/README-RELAY.md](../ports/th04/README-RELAY.md) | TH04 Relay 临时部署说明 |
-| 作品源码文档 | [ports/th04/README-UPSTREAM.md](../ports/th04/README-UPSTREAM.md) | TH04《东方幻想乡》· DOSBox-X 单机与合作版 |
-| 作品源码文档 | [ports/th04/TH04-PRACTICE-WEB.md](../ports/th04/TH04-PRACTICE-WEB.md) | TH04 网页单人练习工具 |
-| 作品源码文档 | [ports/th04/联机同时操作卡顿优化记录.md](../ports/th04/联机同时操作卡顿优化记录.md) | 联机同时操作卡顿优化记录 |
-| 作品源码文档 | [ports/th05-mp/PRACTICE.md](../ports/th05-mp/PRACTICE.md) | uth05win Practice 工具 |
+| 作品源码文档 | [ports/th04/LAN-试玩说明.md](../ports/th04/LAN-试玩说明.md) | th04 ｜ 局域网试玩 |
+| 作品源码文档 | [ports/th04/README-UPSTREAM.md](../ports/th04/README-UPSTREAM.md) | th04 ｜ 独立试玩 |
 | 作品源码文档 | [ports/th05-mp/README-UPSTREAM.md](../ports/th05-mp/README-UPSTREAM.md) | 这是被vibe coding魔改的uth05win |
-| 作品源码文档 | [ports/th05-mp/docs/DEVELOPMENT.md](../ports/th05-mp/docs/DEVELOPMENT.md) | TH05 多人版开发指南 |
-| 作品源码文档 | [ports/th05-mp/docs/MULTIPLAYER.md](../ports/th05-mp/docs/MULTIPLAYER.md) | TH05 原生合作模式 |
-| 作品源码文档 | [ports/th05/PRACTICE.md](../ports/th05/PRACTICE.md) | uth05win Practice 工具 |
+| 作品源码文档 | [ports/th05-mp/docs/MULTIPLAYER.md](../ports/th05-mp/docs/MULTIPLAYER.md) | th05 合作模式与构建 |
 | 作品源码文档 | [ports/th05/README-UPSTREAM.md](../ports/th05/README-UPSTREAM.md) | 这是被vibe coding魔改的uth05win |
 | 作品源码文档 | [ports/th05/docs/DEVELOPMENT.md](../ports/th05/docs/DEVELOPMENT.md) | TH05 开发指南 |
 | 作品源码文档 | [ports/th06/docs/DEVELOPMENT.md](../ports/th06/docs/DEVELOPMENT.md) | TH06 开发指南 |
@@ -385,6 +378,12 @@
 | 历史记录 | [archive/site-recovery-20261028/README.md](../archive/site-recovery-20261028/README.md) | 网页入口回退发布 |
 | 历史记录 | [archive/th03-result-timing-20261207/README.md](../archive/th03-result-timing-20261207/README.md) | th03 胜负报告时机 |
 | 历史记录 | [archive/th03-room-options-20261207/README.md](../archive/th03-room-options-20261207/README.md) | th03 房间等待设置验证 |
+| 历史记录 | [archive/th04-standalone-20261223/DOSBox-PC98核心优化与五部作品迁移指南.md](../archive/th04-standalone-20261223/DOSBox-PC98核心优化与五部作品迁移指南.md) | DOSBox-PC98 核心优化与五部作品迁移指南 |
+| 历史记录 | [archive/th04-standalone-20261223/LAN-试玩说明.md](../archive/th04-standalone-20261223/LAN-试玩说明.md) | 局域网双人／三人试玩：输入同步版 |
+| 历史记录 | [archive/th04-standalone-20261223/README-RELAY.md](../archive/th04-standalone-20261223/README-RELAY.md) | TH04 Relay 临时部署说明 |
+| 历史记录 | [archive/th04-standalone-20261223/README.md](../archive/th04-standalone-20261223/README.md) | TH04《东方幻想乡》· DOSBox-X 单机与合作版 |
+| 历史记录 | [archive/th04-standalone-20261223/TH04-PRACTICE-WEB.md](../archive/th04-standalone-20261223/TH04-PRACTICE-WEB.md) | TH04 网页单人练习工具 |
+| 历史记录 | [archive/th04-standalone-20261223/联机同时操作卡顿优化记录.md](../archive/th04-standalone-20261223/联机同时操作卡顿优化记录.md) | 联机同时操作卡顿优化记录 |
 | 历史记录 | [archive/th05-battle-20261102/README.md](../archive/th05-battle-20261102/README.md) | TH05 多人战斗与双 Boss 转场 |
 | 历史记录 | [archive/th05-boss-demo-20261101/README.md](../archive/th05-boss-demo-20261101/README.md) | TH05 Boss 小图合批与待机演示 |
 | 历史记录 | [archive/th05-dialogue-20261102/README.md](../archive/th05-dialogue-20261102/README.md) | TH05 多人对话与切面同步 |
@@ -398,6 +397,7 @@
 | 历史记录 | [archive/th05-native-eagler-20261101/README.md](../archive/th05-native-eagler-20261101/README.md) | TH05 原生 Eagler 验收 |
 | 历史记录 | [archive/th05-pen-20261102/README.md](../archive/th05-pen-20261102/README.md) | TH05 数位笔输入 |
 | 历史记录 | [archive/th05-pixels-20261102/README.md](../archive/th05-pixels-20261102/README.md) | TH05 四像素判定点与多人配色验收 |
+| 历史记录 | [archive/th05-practice-20261223/PRACTICE.md](../archive/th05-practice-20261223/PRACTICE.md) | uth05win Practice 工具 |
 | 历史记录 | [archive/th05-render-input-20261101/README.md](../archive/th05-render-input-20261101/README.md) | TH05 渲染、冷启动输入与简体显示 |
 | 历史记录 | [archive/th05-rollback-20261102/README.md](../archive/th05-rollback-20261102/README.md) | TH05 原生多人回滚 |
 | 历史记录 | [archive/th05-room-stock-20261102/README.md](../archive/th05-room-stock-20261102/README.md) | TH05 资源侧栏与房间设置 |
