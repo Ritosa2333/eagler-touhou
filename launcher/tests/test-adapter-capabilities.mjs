@@ -172,42 +172,13 @@ const titleSpecificRuntimeAssetParameters = [...workspaceRuntimeBuilder.matchAll
 assert.deepEqual(titleSpecificRuntimeAssetParameters, ["Th06AssetDirectory", "Th07AssetDirectory"],
   "title-specific workspace Runtime asset parameters are frozen compatibility aliases; new games must use GameAssetDirectories");
 
-const repositoryGates = new Set(REPOSITORY_NODE_TESTS);
-const workspaceGates = new Set(WORKSPACE_NODE_TESTS);
-const relayGates = new Set(RELAY_NODE_TESTS);
-const matchesPattern = (path, pattern) => new RegExp('^' + pattern.split('*')
-  .map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[^/]*') + '$').test(path);
-const frontendUnitGates = FRONTEND_TEST_PATTERNS.unit;
 for (const item of REQUIRED_ADAPTER_CAPABILITIES) {
   assert.equal(item.declaration, undefined, `${item.id}: required capability must not become a product opt-out`);
-  assert.ok(Array.isArray(item.verification) && item.verification.length > 0, `${item.id}: required capability needs named verification ownership`);
-  for (const gate of item.verification) {
-    const separator = gate.indexOf(":");
-    assert.ok(separator > 0, `${item.id}: malformed verification gate ${gate}`);
-    const scope = gate.slice(0, separator), name = gate.slice(separator + 1);
-    assert.ok(["repository", "workspace", "unit", "relay", "runtime", "browser"].includes(scope), `${item.id}: unknown verification scope ${scope}`);
-    if (scope === "repository") assert.ok(repositoryGates.has(name), `${item.id}: repository gate is not scheduled: ${name}`);
-    if (scope === "workspace") assert.ok(workspaceGates.has(name), `${item.id}: workspace gate is not scheduled: ${name}`);
-    if (scope === "unit") assert.ok(frontendUnitGates.some(pattern => matchesPattern(name, pattern)), `${item.id}: frontend unit gate is not scheduled: ${name}`);
-    if (scope === "relay") assert.ok(relayGates.has(name), `${item.id}: standalone relay gate is not scheduled: ${name}`);
-  }
 }
 for (const item of OPTIONAL_PRODUCT_CAPABILITIES) {
   assert.equal(typeof item.declaration, "string");
   assert.match(item.declaration, /^[A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*)*$/,
     `${item.id}: optional capability declaration must be a directly inspectable product-catalog path`);
-  assert.ok(Array.isArray(item.verification) && item.verification.length > 0,
-    `${item.id}: optional capability needs named verification ownership`);
-  for (const gate of item.verification) {
-    const separator = gate.indexOf(":");
-    assert.ok(separator > 0, `${item.id}: malformed verification gate ${gate}`);
-    const scope = gate.slice(0, separator), name = gate.slice(separator + 1);
-    assert.ok(["repository", "workspace", "unit", "relay", "runtime", "browser"].includes(scope), `${item.id}: unknown verification scope ${scope}`);
-    if (scope === "repository") assert.ok(repositoryGates.has(name), `${item.id}: repository gate is not scheduled: ${name}`);
-    if (scope === "workspace") assert.ok(workspaceGates.has(name), `${item.id}: workspace gate is not scheduled: ${name}`);
-    if (scope === "unit") assert.ok(frontendUnitGates.some(pattern => matchesPattern(name, pattern)), `${item.id}: frontend unit gate is not scheduled: ${name}`);
-    if (scope === "relay") assert.ok(relayGates.has(name), `${item.id}: standalone relay gate is not scheduled: ${name}`);
-  }
 }
 assert.deepEqual(
   OPTIONAL_PRODUCT_CAPABILITIES
@@ -271,15 +242,26 @@ assert.ok(launcherHtml.includes('focusHitbox'),
   "focus-hitbox UI must be named by capability rather than by the title that first implemented it");
 assert.ok(!launcherHtml.includes("option-th06") && !launcherCss.includes(".option-th06"),
   "optional product UI must not encode a title-specific capability class");
+});
 
-console.log(JSON.stringify({
-  adapterCapabilities: "PASS",
-  required: REQUIRED_ADAPTER_CAPABILITIES.length,
-  inherited: INHERITED_LAUNCHER_CAPABILITIES.length,
-  profileRequired: PROFILE_REQUIRED_CAPABILITIES.length,
-  optional: OPTIONAL_PRODUCT_CAPABILITIES.length,
-  implementationDetails: IMPLEMENTATION_DETAILS.length,
-  formatAdapters: FORMAT_ADAPTERS.length,
-  compatibility: COMPATIBILITY_ADAPTERS.length,
-}));
+test("adapter verification targets are scheduled", () => {
+  const repositoryGates = new Set(REPOSITORY_NODE_TESTS);
+  const workspaceGates = new Set(WORKSPACE_NODE_TESTS);
+  const relayGates = new Set(RELAY_NODE_TESTS);
+  const matchesPattern = (path, pattern) => new RegExp('^' + pattern.split('*')
+    .map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[^/]*') + '$').test(path);
+  const frontendUnitGates = FRONTEND_TEST_PATTERNS.unit;
+  for (const item of [...REQUIRED_ADAPTER_CAPABILITIES, ...OPTIONAL_PRODUCT_CAPABILITIES]) {
+    assert.ok(Array.isArray(item.verification) && item.verification.length > 0, `${item.id}: capability needs named verification ownership`);
+    for (const gate of item.verification) {
+      const separator = gate.indexOf(":");
+      assert.ok(separator > 0, `${item.id}: malformed verification gate ${gate}`);
+      const scope = gate.slice(0, separator), name = gate.slice(separator + 1);
+      assert.ok(["repository", "workspace", "unit", "relay", "runtime", "browser"].includes(scope), `${item.id}: unknown verification scope ${scope}`);
+      if (scope === "repository") assert.ok(repositoryGates.has(name), `${item.id}: repository gate is not scheduled: ${name}`);
+      if (scope === "workspace") assert.ok(workspaceGates.has(name), `${item.id}: workspace gate is not scheduled: ${name}`);
+      if (scope === "unit") assert.ok(frontendUnitGates.some(pattern => matchesPattern(name, pattern)), `${item.id}: frontend unit gate is not scheduled: ${name}`);
+      if (scope === "relay") assert.ok(relayGates.has(name), `${item.id}: standalone relay gate is not scheduled: ${name}`);
+    }
+  }
 });

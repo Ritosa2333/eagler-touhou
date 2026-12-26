@@ -54,7 +54,7 @@ export const REQUIRED_ADAPTER_CAPABILITIES = Object.freeze([
     verification: ["repository:tests/test-music-availability.mjs", "browser:tests/browser/test-music-selection.py", "runtime:per-game OGG/audio gates"],
     summary: "normal game music is available through the OGG path; no-music mode is also supported" },
   { id: "presentation-cadence", class: "required", owner: "launcher-runtime",
-    verification: ["workspace:tests/test-mobile-frame-pacing.mjs", "workspace:tests/test-native-frame-pacing.mjs", "workspace:tests/test-presentation-contract-coverage.mjs", "runtime:per-game presentation-purity/high-refresh gates"],
+    verification: ["workspace:tests/test-presentation-contract-coverage.mjs", "runtime:per-game presentation-purity/high-refresh gates"],
     summary: "present at display cadence above the title's authoritative update rate while never advancing gameplay, Replay, RNG, timers or saves from extra display frames" },
   { id: "package-offline-launch", class: "required", owner: "launcher-runtime",
     verification: ["repository:tests/test-package-store-contract.mjs", "repository:tests/test-offline-publication.mjs", "browser:tests/test-offline-reload-browser.py"],

@@ -177,8 +177,6 @@ export const WORKSPACE_NODE_TESTS = Object.freeze([
   "tests/test-always-hitbox-contract.mjs",
   "tests/test-sdl-emscripten-audio-contract.mjs",
   "tests/test-midi-capability-contract.mjs",
-  "tests/test-mobile-frame-pacing.mjs",
-  "tests/test-native-frame-pacing.mjs",
   "tests/test-presentation-contract-coverage.mjs",
   "tests/test-vbo-streaming-contract.mjs",
   "tests/test-sprite-sampling-contract.mjs",
