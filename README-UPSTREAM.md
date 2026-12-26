@@ -75,7 +75,7 @@ New features in this ported version:
  * 部分选项
 
 The current fork restores Staff Roll, All Cast and player performance evaluation using the original game data.
-See [PRACTICE.md](PRACTICE.md) for controls, verification and Demo compatibility details.
+See [PRACTICE.md](https://github.com/Ritosa2333/eagler-touhou/blob/ef16d244171253eed5dcb45958779d59ddc687fe/ports/th05/PRACTICE.md) for controls, verification and Demo compatibility details.
 
 Features still requiring verification or implementation:
  * original-frame validation of Demo battle simulation (original inputs and source-based compatibility are implemented; native misses and bombs are allowed)
