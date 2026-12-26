@@ -1312,6 +1312,28 @@
               "note": "底力测试结算独立于练习工具面板显示。普通版与多人版同步生成器、结果绘制和浏览器回归。"
             }
           ]
+        },
+        "reimu-orb": {
+          "paths": [
+            "web/cpp/sdl/PresentationFrame.cpp",
+            "web/cpp/sdl/PresentationQuad.hpp",
+            "web/tests/cpp/presentation-uv.cpp"
+          ],
+          "base": "3e8788b3297c94d148cff390befea94d9d46c927",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "c373c6eb95210ad89c4178d17cedcf821339c397",
+              "source": "3e8788b3297c94d148cff390befea94d9d46c927",
+              "targetHead": "88d7eff7b15731433fb17519be2b92f0dcccbc62",
+              "paths": [
+                "ports/th15-mp/web/cpp/sdl/PresentationFrame.cpp",
+                "ports/th15-mp/web/cpp/sdl/PresentationQuad.hpp",
+                "ports/th15-mp/web/tests/cpp/presentation-uv.cpp"
+              ],
+              "note": "普通版与多人版只为灵梦光球按脚本角度补帧。两版核对高刷新率下的亮度变化，并对照镜像翻转与其他自机的原始画面。"
+            }
+          ]
         }
       }
     },
