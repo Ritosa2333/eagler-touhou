@@ -65,6 +65,25 @@ try {
   if(process.env.TH05_BOUNDARY_BASELINE!=='1'||!kind.endsWith('explosion'))assert.ok(result.rollbacks>0,JSON.stringify(result));assert.ok(result.comparisons>0);assert.ok(result.maxHistory<=8);report.cases.push(result);
   console.log(`PASS ${count}P ${kind}: ${result.rollbacks} corrections, ${result.maxBytes} bytes/checkpoint`);
  }
+ // A delayed peer must block simulation, but only the ending may queue more input.
+ await page.evaluate(async()=>{
+  const m=document.querySelector('iframe').contentWindow.Module;
+  const check=(ok,why)=>{if(!ok)throw Error(why);};
+  const wait=()=>new Promise(resolve=>setTimeout(resolve,25));
+  check(m._th05_coop_start(2,0,1,741,0,1,2,0,0)&&m._th05_native_coop_stage(5,0),'final stage');
+  check(m._th05_net_reset(0,8)&&m._th05_net_input(0,0,0,0,0,0),'local capture');
+  await wait();
+  check(!m._th05_net_can_capture(1),'combat must not queue extra frames');
+  check(m._th05_native_coop_probe(12,0,0)&&m._th05_net_input(1,0,0,0,0,0),'clear');
+  check(m._th05_net_advance()===1&&m._th05_scene()===5,'ending');
+  check(m._th05_net_input(0,1,0,0,0,0)&&m._th05_net_advance()===0,'wait for peer');
+  await wait();
+  check(m._th05_net_can_capture(2)&&m._th05_net_input(0,2,32,0,0,0),'capture while waiting');
+  check(m._th05_net_input(1,2,0,0,0,0)&&m._th05_net_advance()===0,'missing earlier input');
+  check(m._th05_net_input(1,1,0,0,0,0)&&m._th05_net_advance()===1&&m._th05_net_advance()===1,'drain');
+  check(m._th05_net_confirmed()===2&&m._th05_net_stat(2)===0,'exact ending frames');
+  m._th05_net_close();
+ });
  assert.deepEqual(errors,[]);report.errors=errors;await writeFile(resolve(out,'transitions.json'),JSON.stringify(report,null,2)+'\n');
  console.log('PASS '+report.cases.length+' dense world-byte/audio rollback oracles');
 }finally{await browser.close();await site.close();}

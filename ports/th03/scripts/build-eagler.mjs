@@ -1,3 +1,4 @@
+import {managedMeshFiles, packManagedMesh} from '../../../common/browser/pack-managed-mesh.mjs';
 import {compressTh03File} from '../../../launcher/lib/th03-brotli.mjs';
 import {createHash} from 'node:crypto';
 import {readFile,writeFile,mkdir,readdir,copyFile,mkdtemp,rename,rm} from 'node:fs/promises';
@@ -26,7 +27,7 @@ if(args['print-inputs']){
  const adapters=(await readdir(core)).filter(name=>/^apply[-_].*\.py$|\.(?:hpp|inc)$/.test(name));
  await printRuntimeInputs({workspace:port,root:port,
   sources:['classic.cpp','visual.cpp'].map(name=>resolve(core,name)),
-  headers:[...staticRuntimeFiles.map(([,source])=>source),...['build-visual.ps1',...adapters].map(name=>resolve(core,name)),
+  headers:[...[...managedMeshFiles,'pack-managed-mesh.mjs'].map(name=>resolve(repo,'common/browser',name)),...staticRuntimeFiles.map(([,source])=>source),...['build-visual.ps1',...adapters].map(name=>resolve(core,name)),
    'scripts/build-eagler.mjs','source-import.json','../../launcher/lib/th03-brotli.mjs','../../tools/build/runtime-inputs.mjs',
    '../../common/contracts/runtime-fonts.mjs','../../common/tools/cp932.mjs','../../launcher/public/assets/fonts/OFL-Unifont.txt'],
   flags:['game=th03','assembly=managed-import','native-core=external-precompiled']});
@@ -53,6 +54,7 @@ try{
   await mkdir(dirname(target),{recursive:true});
   await copyFile(source,target);runtime.push(name);
  }
+ runtime.push(...packManagedMesh(output));
  const font=await readFile(resolve(fontPath));
  const license=args['native-font-license'];
  if(!license&&sharedRuntimeFontPath(hash(font))!=='/unifont.otf')throw Error('Choose the shared Unifont OTF or provide --native-font-license for another font');

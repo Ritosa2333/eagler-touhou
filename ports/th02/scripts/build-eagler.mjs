@@ -1,3 +1,4 @@
+import {managedMeshFiles} from '../../../common/browser/pack-managed-mesh.mjs';
 import {createHash} from 'node:crypto';
 import {copyFile,mkdir,mkdtemp,readFile,rename,rm,writeFile} from 'node:fs/promises';
 import {dirname,relative,resolve} from 'node:path';
@@ -14,14 +15,14 @@ const web=['th02.html','managed-shell.mjs','managed-data.mjs','managed-input.mjs
   'managed-native-room.mjs','native-coop-peers.mjs','coop-replay.mjs','touch-input.js','hosted-touch.mjs','native-settings.mjs'];
 const shared=['directory-keyboard.mjs','keyboard-input-bridge.mjs','keyboard-owners.mjs','direct-input-bridge.mjs',
   'local-replay.mjs','pc98-game-fps.mjs','pc98-spectator-publisher.mjs','pc98-spectator-channel.mjs','pc98-local-spectator.mjs','pc98-match-index.mjs'];
-const network=['managed-transport.mjs','input-transport.mjs'];
+const network=['managed-transport.mjs','input-transport.mjs',...managedMeshFiles];
 const inputs=[[resolve(repo,'common/browser/runtime-fonts.mjs'),'native/runtime-fonts.mjs'],...web.map(name=>[resolve(port,'web',name),name]),
   [resolve(repo,'common/contracts/pc98-initial-stock.mjs'),'pc98-initial-stock.mjs'],
   ...['rollback-client.mjs','rollback-core.wasm'].map(name=>[resolve(repo,'common/pc98',name),name]),
   ...shared.map(name=>[resolve(repo,'common/browser',name),name]),
   ...network.map(name=>[resolve(repo,'common/browser',name),'native/network/'+name])];
 if(args['print-inputs'])await printRuntimeInputs({workspace:port,root:port,sources:[],headers:[
-  ...inputs.map(([source])=>source),...['build-eagler.mjs','native-solo-package.mjs'].map(name=>resolve(port,'scripts',name)),
+  resolve(repo,'common/browser/pack-managed-mesh.mjs'),...inputs.map(([source])=>source),...['build-eagler.mjs','native-solo-package.mjs'].map(name=>resolve(port,'scripts',name)),
   ...['full.mjs','audio.mjs','font-cells.mjs','pixel-scale.mjs','clock.mjs'].map(name=>resolve(port,'native-solo/web',name)),resolve(port,'source-import.json'),
   ...nativeNotices.map(name=>resolve(port,'native-solo',name)),
 ],flags:['game=th02','assembly=managed-import','native-core=external-precompiled']});

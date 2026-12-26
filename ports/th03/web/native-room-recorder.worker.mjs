@@ -11,7 +11,7 @@ globalThis.onmessage=({data})=>{
   const {id,frames,native,focus,difficulty,seed,match}=data;
   const captured=rows.slice(0,frames);rows=[];
   writing=writing.then(async()=>{
-    const bytes=await encodeReplay(captured,focus,native,{inputFormat:'confirmed-match/1',difficulty,seed,sharedIntermission:true,shortKnockback:false,...(match?{match}:{})});
+    const bytes=await encodeReplay(captured,focus,native,{inputFormat:'confirmed-match/1',difficulty,seed,sharedIntermission:true,shortKnockback:false,chargeOpener:true,...(match?{match}:{})});
     const path=`replay/native-${Date.now()}-${crypto.randomUUID()}.th03r`;
     await writeRoomReplay(path,bytes);
     globalThis.postMessage({id,path,bytes,match},[bytes.buffer]);

@@ -22,6 +22,7 @@ export function GameDetailIdentity({product, cover, titleId, titleRef, desktop, 
   desktop?: boolean; children?: ReactNode;
 }) {
   const Heading = desktop ? 'h2' : 'h1';
+  const {portCredit} = product;
   return <div className="game-detail-identity">
     <div className="game-detail-cover" aria-hidden="true">
       {cover ? <img src={cover} alt="" decoding="async"/> : <Gamepad2/>}
@@ -34,6 +35,10 @@ export function GameDetailIdentity({product, cover, titleId, titleRef, desktop, 
           : <BookWorkNumber gameId={product.gameId} number={product.number}/>}
       </div>
       {product.subtitle && <p>{product.subtitle}</p>}
+      {portCredit && <p>
+        <a className="underline" href={portCredit.url} target="_blank" rel="noopener noreferrer">{portCredit.project}</a>
+        {' '}{portCredit.notice}
+      </p>}
       {children}
     </div>
   </div>;

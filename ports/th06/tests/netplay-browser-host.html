@@ -44,6 +44,7 @@
   const iframe = document.getElementById("runtime");
   let request = 0;
   const pending = new Map();
+  globalThis.__th06RoomReturns = [];
   globalThis.__th06SmokeRafGaps = [];
   let lastRaf = 0;
   const sampleRaf = now => {
@@ -75,6 +76,10 @@
     if (event.source !== iframe.contentWindow || event.origin !== location.origin) return;
     const message = event.data || {};
     if (message.protocol !== protocol || message.game !== game || message.epoch !== epoch) return;
+    if (message.event === "room-menu") {
+      globalThis.__th06RoomReturns.push(message.launchSerial);
+      return;
+    }
     if (message.request && pending.has(message.request)) {
       const waiter = pending.get(message.request);
       pending.delete(message.request);
@@ -143,7 +148,9 @@
           netplayStageTransition: stageTransition,
         },
       });
-      await send("launch");
+      if (params.get("relayFallback") === "1")
+        iframe.contentWindow.Module.eaglerOptions.netplayAllowWebsocketFallback = true;
+      await send("launch", { launchSerial: 51 });
       status.textContent = "launched";
       globalThis.__th06SmokeLaunched = true;
       if (dynamicInput) {

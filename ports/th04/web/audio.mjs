@@ -6,7 +6,12 @@ export function hasAkyu() {
         .then(response => response.ok && !response.headers.get('content-type')?.includes('text/html'))
         .catch(() => false);
 }
-export async function createAudio({separateEffects=false}={}) {
+async function localTrack(id,signal) {
+    const response=await fetch(new URL('./akyu/'+id+'.opus',import.meta.url),{signal});
+    if (!response.ok) throw Error(id+' unavailable');
+    return response.arrayBuffer();
+}
+export async function createAudio({separateEffects=false,readTrack=localTrack}={}) {
     const context = new AudioContext({ latencyHint: 'interactive' });
     try {
         const [module,akyuAvailable] = await Promise.all([
@@ -14,7 +19,7 @@ export async function createAudio({separateEffects=false}={}) {
                 if (!response.ok) throw Error('OPNA download failed: ' + response.status);
                 return WebAssembly.compile(await response.arrayBuffer());
             }),
-            hasAkyu(), context.resume(),
+            readTrack===localTrack ? hasAkyu() : !!readTrack, context.resume(),
             context.audioWorklet.addModule(new URL('./opna-worklet.mjs', import.meta.url))
         ]);
         const processor = () => new AudioWorkletNode(context, 'th04-opna', {
@@ -89,10 +94,8 @@ export async function createAudio({separateEffects=false}={}) {
         async function loadRecording(number) {
             const job = request = new AbortController();
             try {
-                const file = String(number).padStart(2,'0')+'.opus';
-                const response=await fetch(new URL('./akyu/'+file,import.meta.url),{signal:job.signal});
-                if (!response.ok) throw Error(file+' unavailable');
-                const buffer=await context.decodeAudioData(await response.arrayBuffer());
+                const data=await readTrack(String(number).padStart(2,'0'),job.signal);
+                const buffer=await context.decodeAudioData(data);
                 if (request!==job) return;
                 decoded=buffer;
                 startRecording();

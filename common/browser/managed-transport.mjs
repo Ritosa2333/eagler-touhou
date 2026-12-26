@@ -1,4 +1,5 @@
-import {createInputChannel, acceptInputChannel} from './input-transport.mjs';
+import {createManagedMesh, managedRouteStatus, managedSignalUrl} from './managed-peer-mesh.mjs';
+import {InputTransport, createInputChannel, acceptInputChannel} from './input-transport.mjs';
 
 // The Launcher owns membership. This adapter only owns one immutable run's
 // gameplay and signaling sockets, using the main relay's selected route.
@@ -23,7 +24,7 @@ export function createManagedTransport(options, roles, fail, game, environment =
   const guard = fn => (...args) => { if (!closed) try { const result = fn(...args); result?.catch?.(fatal); } catch (error) { fatal(error); } };
   const control = message => { if (!closed && signal?.readyState === 1) signal.send(JSON.stringify(message)); };
   function close() {
-    if (closed) return; closed = true;status.disconnected=true;clearTimeout(timeout);clearTimeout(signalRetry);
+    if (closed) return; closed = true;status.disconnected=true;status.closeRouteSwitch();clearTimeout(timeout);clearTimeout(signalRetry);
     clearTimeout(endTimer);clearTimeout(endGrace);endReject?.(Error('本局网络在结束确认前关闭'));endReject=null;
     clearTimeout(abortTimer);abortResolve?.();
     for (const peer of peers.values()) {
@@ -101,6 +102,7 @@ export function createManagedTransport(options, roles, fail, game, environment =
     environment.__eaglerNetplayTransport=mode;environment.__eaglerNetplayPath=mode;
     for (const peer of peers.values()) {
       if (mode === 'relay') { peer.rtc?.close(); peer.pc?.close(); }
+      else peer.mesh?.start();
       peer.channel.readyState = 'open'; peer.channel.onopen?.();
     }
     for (const [peer,text] of early.splice(0)) deliver(peer,text);
@@ -132,15 +134,20 @@ export function createManagedTransport(options, roles, fail, game, environment =
     for (const peer of peers.values()) {
       const pc = peer.pc = new environment.RTCPeerConnection({iceServers, ...(options.netplayPreferTurn ? {iceTransportPolicy:'relay'} : {})});
       pc.onicecandidate = guard(event => { if (event.candidate) control({type:'signal',to:peer.id,candidate:event.candidate.toJSON()}); });
-      pc.onconnectionstatechange = () => { if (['failed','closed'].includes(pc.connectionState)) { if (route === 'rtc') fatal(Error('玩家直连断开')); else if (!route) fallback(); } };
-      pc.ondatachannel = guard(event => acceptInputChannel(pc,event.channel,label,rtc => attach(peer,rtc)));
+      if (message.rtcMesh) {
+        attach(peer, createManagedMesh({peer, localPlayer:local, InputTransport, servers:message.meshServers, signal:control, environment, status}));
+      } else {
+        pc.onconnectionstatechange = () => { if (['failed','closed'].includes(pc.connectionState)) { if (route === 'rtc') fatal(Error('玩家直连断开')); else if (!route) fallback(); } };
+        pc.ondatachannel = guard(event => acceptInputChannel(pc,event.channel,label,rtc => attach(peer,rtc)));
+      }
       if (local < peer.id && message.peers?.includes(peer.id)) offer(peer);
     }
     if (message.route) selected(message.route);
   }
   function offer(peer) {
-    if (peer.rtc || !peer.pc || route) return;
-    attach(peer,createInputChannel(peer.pc,label));
+    if (peer.offered || !peer.pc || route) return;
+    peer.offered = true;
+    if (!peer.rtc) attach(peer,createInputChannel(peer.pc,label));
     peer.chain = peer.chain.then(async () => {
       await peer.pc.setLocalDescription(await peer.pc.createOffer());
       control({type:'signal',to:peer.id,description:peer.pc.localDescription.toJSON()});
@@ -163,9 +170,9 @@ export function createManagedTransport(options, roles, fail, game, environment =
     };
     peers.set(id,peer);
   }
-  const status={peers,disconnected:false,failed:false,error:'',get relay(){return data;},get rtcReadySent(){return rtcReported;}};
+  const status={peers,...managedRouteStatus(peers,environment),disconnected:false,failed:false,error:'',get relay(){return data;},get rtcReadySent(){return rtcReported;}};
   function connectSignal() {
-    const url = new URL(base); url.searchParams.set('signal','1');
+    const url = managedSignalUrl(base,options);
     signal = new environment.WebSocket(url);
     signal.onerror = fallback;
     signal.onclose = event => {
@@ -186,6 +193,7 @@ export function createManagedTransport(options, roles, fail, game, environment =
       if (message.type === 'peer-join') { const peer=peers.get(message.player); if (peer && local<peer.id) offer(peer); return; }
       if (message.type === 'route') return selected(message.mode);
       if (message.type === 'error') throw Error(message.error);
+      if (message.type === 'rtc-mesh') return peers.get(message.from)?.mesh?.message(message.data);
       if (message.type === 'signal') {
         const peer = peers.get(message.from); if (!peer || !peer.pc || route === 'relay') return;
         peer.chain = peer.chain.then(async () => {

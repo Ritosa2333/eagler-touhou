@@ -72,7 +72,8 @@ function fixture(config = {}) {
         {pc: {close() {}}, controlDc: cb, inputDc: ib, path: 'direct'},
     ];
     const routes = paths.map((primary, seat) => createAdaptivePeerRoute({
-        primary, localPlayer: seat, peerId: 1 - seat, tag: 'test', enabled: config.enabled?.[seat] ?? true,
+        primary, mesh: config.mesh?.[seat], localPlayer: config.players?.[seat] ?? seat,
+        peerId: config.players?.[1 - seat] ?? 1 - seat, tag: 'test', enabled: config.enabled?.[seat] ?? true,
         directRetry: config.directRetry?.[seat],
         manualSwitch: config.manualSwitch === true,
         onDemandTurn: () => config.onDemandTurn === true,
@@ -92,6 +93,7 @@ function fixture(config = {}) {
         failed: message => errors.push(message),
     }));
     paths.forEach((path, seat) => {
+        if (config.mesh) path.surveySerial = 0;
         if (config.primaryPath) path.path = config.primaryPath;
         for (const kind of ['input', 'control']) {
             const dc = path[kind + 'Dc'];
@@ -104,6 +106,19 @@ function fixture(config = {}) {
     const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
     return {
         routes, paths, deliveries, selected, errors, tasks, pcs, later, reports,
+        candidate(serial) {
+            const controls = channels('control', 'turn'), inputs = channels('input', 'turn');
+            return routes.map((route, seat) => {
+                const path = route.attachCandidate({surveySerial: serial, path: 'turn',
+                    controlDc: controls[seat], inputDc: inputs[seat]});
+                for (const kind of ['input', 'control']) {
+                    const dc = path[kind + 'Dc'];
+                    dc.readyState = 'open';
+                    dc.onmessage = event => route.deliver(path, kind, event.data);
+                }
+                return path;
+            });
+        },
         openPrimary() {
             for (const path of paths) path.controlDc.readyState = path.inputDc.readyState = 'open';
         },
@@ -129,6 +144,110 @@ function fixture(config = {}) {
         dropTurn(value) { dropTurn = value; },
         close() { for (const route of routes) route.close(); },
     };
+}
+
+const meshProbe = Uint8Array.of(42);
+function meshPair(players, config = {}) {
+    const events = [[], []], mesh = events.map(log => ({
+        intercept(path, kind, data) {
+            if (typeof data === 'string' || data === meshProbe) log.push([path.surveySerial, kind, data]);
+            return data === meshProbe;
+        },
+        sent(path) { log.push('input:' + path.surveySerial); },
+        status: () => ({switching: false, from: 'TURN', to: 'direct'}),
+        confirm() { log.push('confirm'); return true; },
+        recover() { log.push('recover'); return true; },
+        recovering: () => log.includes('recover'),
+        close() { log.push('close'); },
+    }));
+    const pair = fixture({mesh, players, manualSwitch: true, onDemandTurn: true, survey: true, ...config});
+    return {...pair, events};
+}
+
+{
+    const f = meshPair([0, 1], {missingHelloFrom: 0});
+    const turn = f.candidate(1);
+    const [a, b] = f.routes;
+    assert.equal(a.canSend(true), false);
+    for (const [seat, route] of f.routes.entries()) assert(route.selectInitial(f.paths[seat]));
+    f.hold();
+    assert(a.send(Uint8Array.of(1), true));
+    assert(b.send(Uint8Array.of(2), true));
+    f.dropFirstCommit();
+    assert(!b.handoff(turn[1]), 'only the lower seat can initiate');
+    assert(a.handoff(turn[0]));
+    await f.advance(70);
+    assert(!a.cancelBeforeCommit(turn[0]), 'a committed epoch cannot be retracted');
+    assert.deepEqual(f.selected, [['primary', 'turn'], ['primary']]);
+    await f.advance(250);
+    for (const route of f.routes) assert(route.retryCommit());
+    await f.advance(100);
+    f.release();
+    assert.deepEqual(f.selected, [['primary', 'turn'], ['primary', 'turn']]);
+    assert.deepEqual(f.deliveries, [[[2]], [[1]]], 'both endpoints replay reliably without duplicate delivery');
+    assert(f.events.every(log => log.every(event => typeof event !== 'string')), 'control and handshake do not mark input activity');
+    assert(f.routes.every(route => route.snapshot().pendingControl === 0));
+    await f.advance(6000);
+    b.receivePrimary('input', Uint8Array.of(3));
+    assert.deepEqual(f.deliveries[1], [[1]], 'the previous input path expires');
+    assert.deepEqual(a.routeSwitchStatus(), {switching: false, from: 'TURN', to: 'direct'});
+    assert(a.confirmOffer());
+    assert(!a.recovering());
+    assert(a.recover() && a.recovering());
+    f.close(); f.close();
+    assert.deepEqual(f.events[0].slice(-3), ['confirm', 'recover', 'close']);
+    assert.equal(turn[0].controlDc.readyState, 'open', 'coordinator owns candidate lifetime');
+    assert(!a.retryCommit());
+    assert.deepEqual(f.errors, []);
+}
+
+// Each side of a three-seat mesh runs the same reliable pair protocol. Reverse
+// one edge so controller selection must use seat numbers, not fixture order.
+for (const players of [[0, 1], [0, 2], [2, 1]]) {
+    const f = meshPair(players);
+    f.stopGame(); // Ranking can finish before the runtime starts.
+    const first = f.candidate(1), abandoned = f.candidate(2), next = f.candidate(3);
+    const low = players[0] < players[1] ? 0 : 1, high = 1 - low;
+    const controller = f.routes[low], peer = f.routes[high];
+    assert(controller.selectInitial(first[low]));
+    await f.advance(50);
+    assert(peer.selectInitial(first[high]));
+    assert(!peer.selectInitial(f.paths[high]));
+    await f.advance(50);
+    for (const log of f.events) {
+        assert.equal(log.length, 1);
+        assert.equal(log[0][0], 1, 'first hello uses the selected TURN, even when it arrives early');
+        assert.equal(JSON.parse(log[0][2].slice(5)).kind, 'hello');
+    }
+    peer.receivePrimary('input', meshProbe);
+    peer.deliver(first[high], 'input', meshProbe);
+    assert.deepEqual(f.events[high].slice(-2), [[0, 'input', meshProbe], [1, 'input', meshProbe]]);
+    assert.deepEqual(f.deliveries, [[], []]);
+    assert(controller.handoff(abandoned[low]));
+    await f.advance(25);
+    assert(!controller.cancelBeforeCommit(next[low]));
+    assert(controller.cancelBeforeCommit(abandoned[low]));
+    assert(controller.handoff(next[low]));
+    await f.advance(150);
+    assert(controller.send(Uint8Array.of(9), false));
+    assert.equal(f.events[low].at(-1), 'input:3');
+    await f.advance(50);
+    assert.deepEqual(f.deliveries[high], [[9]]);
+    assert(controller.handoff(f.paths[low]));
+    await f.advance(15000);
+    assert.deepEqual(f.selected, [['turn', 'turn', 'primary'], ['turn', 'turn', 'primary']]);
+    assert(controller.send(Uint8Array.of(8), false));
+    assert.equal(f.events[low].at(-1), 'input:0');
+    await f.advance(50);
+    f.paths[low].inputDc.close();
+    assert(!controller.send(Uint8Array.of(7), false));
+    assert.deepEqual(f.events[low].filter(event => typeof event === 'string'), ['input:3', 'input:0']);
+    assert(f.routes.every(route => route.snapshot().epoch === 2));
+    assert.equal(f.pcs.size, 0);
+    assert.equal(f.tasks.size, 0, 'no legacy routing timers in mesh mode');
+    assert.deepEqual(f.reports, [[], []]);
+    assert.deepEqual(f.errors, []);
+    f.close();
 }
 
 {
@@ -582,4 +701,4 @@ for (const choice of [0, 1, 'outage']) {
     assert(f.pcs.size > firstStartup, 'a reused peer must accept serial 1 in a later survey');
     f.close();
 }
-console.log('adaptive peer routing: loss-triggered dual-end switch | reliable replay | suspension | bounded recovery | repeated startup | cleanup');
+console.log('adaptive peer routing: mesh edges | loss-triggered dual-end switch | reliable replay | suspension | bounded recovery | repeated startup | cleanup');

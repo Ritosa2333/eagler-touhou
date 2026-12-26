@@ -1,6 +1,6 @@
 # 文档总表
 
-共 904 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 905 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -514,7 +514,7 @@
 | 迁移记录 | [docs/migration/th01-eagler-20261025.md](migration/th01-eagler-20261025.md) | TH01 来源子树与主项目适配 |
 | 迁移记录 | [docs/migration/th02-eagler-20261025.md](migration/th02-eagler-20261025.md) | TH02 来源子树与主项目适配 |
 | 迁移记录 | [docs/migration/th03-eagler-20261025.md](migration/th03-eagler-20261025.md) | TH03 来源子树与主项目适配 |
-| 迁移记录 | [docs/migration/th04-eagler-20261025.md](migration/th04-eagler-20261025.md) | TH04 来源子树与主项目适配 |
+| 迁移记录 | [docs/migration/th04-eagler-20261025.md](migration/th04-eagler-20261025.md) | th04 模拟器版来源子树与主项目适配 |
 | 迁移记录 | [docs/migration/th04-native.md](migration/th04-native.md) | TH04 原生版与本机合作 |
 | 迁移记录 | [docs/migration/th12-subtree-20261024.md](migration/th12-subtree-20261024.md) | th12 子树继承 ｜ 上游同源历史 |
 | 迁移记录 | [docs/migration/th13-subtree-20261028.md](migration/th13-subtree-20261028.md) | th13 独立源码与子树维护 |
@@ -543,6 +543,7 @@
 | 历史记录 | [archive/th03-result-timing-20261207/README.md](../archive/th03-result-timing-20261207/README.md) | th03 胜负报告时机 |
 | 历史记录 | [archive/th03-room-options-20261207/README.md](../archive/th03-room-options-20261207/README.md) | th03 房间等待设置验证 |
 | 历史记录 | [archive/th03-spectator-replay-20261209/README.md](../archive/th03-spectator-replay-20261209/README.md) | TH03 选人观战、胜利演出与独立录像 |
+| 历史记录 | [archive/th03-warning-20261222/README.md](../archive/th03-warning-20261222/README.md) | TH03 宣言与蓄力回归 |
 | 历史记录 | [archive/th05-battle-20261102/README.md](../archive/th05-battle-20261102/README.md) | TH05 多人战斗与双 Boss 转场 |
 | 历史记录 | [archive/th05-boss-demo-20261101/README.md](../archive/th05-boss-demo-20261101/README.md) | TH05 Boss 小图合批与待机演示 |
 | 历史记录 | [archive/th05-dialogue-20261102/README.md](../archive/th05-dialogue-20261102/README.md) | TH05 多人对话与切面同步 |

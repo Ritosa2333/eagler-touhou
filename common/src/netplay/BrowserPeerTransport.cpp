@@ -30,6 +30,9 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
         const choosesRoute = playerCount === 2 && ['auto','direct','swarm','turn'].includes(requestedRoute);
         if (choosesRoute) signalUrl.searchParams.set('rtcRoute',requestedRoute);
         const preferTurn = !choosesRoute && Module.eaglerOptions?.netplayPreferTurn === true;
+        if ([2,3].includes(playerCount) && typeof RTCPeerConnection === 'function' && !preferTurn &&
+            (!choosesRoute || requestedRoute === 'auto') && Module.eaglerOptions?.netplayAdaptiveTurn !== false)
+            signalUrl.searchParams.set('rtcMesh', '1');
         if (playerCount === 2 && typeof RTCPeerConnection === 'function' &&
             !preferTurn && Module.eaglerOptions?.netplayAdaptiveTurn !== false) {
             signalUrl.searchParams.set('rtcStartup', '1');
@@ -46,11 +49,14 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
             const now = options.now || (() => globalThis.performance?.now?.() ?? Date.now());
             const later = options.later || setTimeout, cancel = options.cancel || clearTimeout;
             const controller = options.localPlayer < options.peerId;
-            const primary = options.primary;
+            const {primary, mesh} = options;
             const pendingControl = new Map(), receivedControl = new Map();
             let active = primary, backup = null, previous = null, previousUntil = 0;
             let planned = null, retained = null, standbySerial = 0, lastSlowReport = -Infinity;
-            let started = false, closed = false, supported = false, helloSent = false;
+            // Mesh is negotiated before connecting. The first control needs a sequence
+            // even if its path goes away before the peer's hello gets through.
+            let started = false, closed = false, supported = !!mesh && !!options.enabled, helloSent = false;
+            let meshSelected = false;
             let peerSwitching = true;
             let directRetry = false, pairedQuality = false, verificationTicket = 0;
             let timer = null, lastTick = 0, quietUntil = 0, retryAt = 0, generation = 0;
@@ -136,6 +142,10 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                     try { path.controlDc.send(packet); replayQueue.shift(); } catch { break; }
                 }
             }
+            function flushControl() {
+                if (ackPending) ackPending = !sendMessage(active, {kind: 'ack', sequence: receivedSequence});
+                replay(active);
+            }
             function stats(path, time, since = time - policy.windowMs, count = 128) {
                 const samples = path.samples.filter(s => s.at >= since && time - s.at >= policy.probeTimeoutMs).slice(-count);
                 const rtts = samples.filter(s => s.rtt != null).map(s => s.rtt).sort((a, b) => a - b);
@@ -187,7 +197,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                 });
             }
             async function ensureBackup() {
-                if (startup || onDemandTurn() || !controller || !started || !supported || !switching() || !alive() || backup || planned || now() < retryAt) return;
+                if (mesh || startup || onDemandTurn() || !controller || !started || !supported || !switching() || !alive() || backup || planned || now() < retryAt) return;
                 const route = primary.path === 'direct' ? 'turn' : primary.path === 'turn' && directRetry ? 'direct' : null;
                 if (!route) return;
                 const servers = backupServers(route);
@@ -265,7 +275,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                 }
             }
             async function relayStandby(message) {
-                if (!started || (!startup && !surveyEnabled()) || !alive()) return;
+                if (mesh || !started || (!startup && !surveyEnabled()) || !alive()) return;
                 const {serial, phase, route, iceServers} = message;
                 if (!Number.isSafeInteger(serial) || serial <= 0 || serial > 0xffffffff) return;
                 if (message.type === 'rtc-standby-signal') {
@@ -344,9 +354,13 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
             }
             function select(path, id) {
                 if (!ready(path) || id < epoch) return false;
-                if (active !== path) {
-                    previous = active;
-                    previousUntil = now() + 5000;
+                const initial = mesh && !meshSelected;
+                if (initial || active !== path) {
+                    if (initial) meshSelected = true;
+                    else {
+                        previous = active;
+                        previousUntil = now() + 5000;
+                    }
                     active = path;
                     switchedAt = now();
                     options.selected(path);
@@ -369,7 +383,16 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                 offered = null;
                 return true;
             }
+            function retryCommit(time) {
+                if (!proposal?.committed) return;
+                if (time - proposal.at > 7000) options.failed('RTC route commit confirmation exhausted');
+                else if (time - proposal.lastSent >= 250) {
+                    sendMessage(proposal.path, {kind: 'commit', epoch: proposal.id, generation: wireGeneration(proposal.path)});
+                    proposal.lastSent = time;
+                }
+            }
             function confirmOffer() {
+                if (mesh) return alive() && mesh.confirm();
                 if (!offerReady() || proposal || offered.confirmed) return false;
                 if (controller) return beginHandoff(offered.path, offered.ticket);
                 if (!sendMessage(offered.path, {kind:'route-confirm', ticket:offered.ticket, epoch, generation:wireGeneration(offered.path)})) return false;
@@ -394,6 +417,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                 } else if (force) verification.force = true;
             }
             function recover() {
+                if (mesh) return alive() && mesh.recover();
                 if (!started || !supported || !switching() || !eligible()) return false;
                 let surveying = surveyEnabled() && ((planned && planned !== active) || options.surveyPending?.());
                 if (!ready(otherPath()) && !surveying) {
@@ -424,10 +448,12 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
             }
             function receive(path, kind, data) {
                 if (!alive() || path.closed) return true;
+                if (mesh?.intercept(path, kind, data)) return true;
                 if (typeof data === 'string') {
                     if (!data.startsWith(prefix) || data.length > 24576) return true;
                     let m; try { m = JSON.parse(data.slice(prefix.length)); } catch { return true; }
                     if (!m || typeof m !== 'object' || Array.isArray(m)) return true;
+                    if (mesh && !['hello', 'ack', 'switch', 'accept', 'commit', 'committed'].includes(m.kind)) return true;
                     if (startup && kind === 'input' && Number.isSafeInteger(m.id) && m.id > 0) {
                         if (m.kind === 'startup-ping') {
                             try { path.inputDc.send(prefix + JSON.stringify({kind:'startup-pong', id:m.id})); } catch {}
@@ -439,12 +465,12 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                             return true;
                         }
                     }
-                    if (m.kind === 'hello' && (path === primary || path === active || startup && path === planned) && kind === 'control') {
+                    if (m.kind === 'hello' && (mesh || path === primary || path === active || startup && path === planned) && kind === 'control') {
                         supported = m.enabled === true && options.enabled;
                         peerSwitching = m.switching !== false;
                         directRetry = supported && m.directRetry === true && options.directRetry !== false;
                         pairedQuality = supported && m.pairedQuality === true && options.pairedQuality !== false;
-                        manualSwitch = pairedQuality && options.manualSwitch === true && m.manualSwitch === true;
+                        manualSwitch = !mesh && pairedQuality && options.manualSwitch === true && m.manualSwitch === true;
                         if (!helloSent) hello();
                         ensureBackup().catch(() => {});
                     } else if (supported && switching() && !onDemandTurn() && ['description', 'candidate'].includes(m.kind) && path === primary && kind === 'control') {
@@ -497,23 +523,27 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                             finishRecovery(path);
                         } else if (m.kind === 'switch' && switching() && !controller && Number.isSafeInteger(m.epoch) && m.epoch === epoch + 1 &&
                             m.generation === wireGeneration(path) && m.path === pathName(path)) {
-                            if (!ready(path) || !eligible() || (proposal && proposal.path !== path)) return true;
+                            if (!ready(path) || (mesh ? !meshSelected : !eligible()) || (proposal && proposal.path !== path)) return true;
                             if (m.offerTicket !== undefined && (!offerReady() || offered.path !== path || m.offerTicket !== offered.ticket)) return true;
-                            proposal = {id: m.epoch, path, at: now()};
+                            // A mesh controller can abandon a candidate before commit.
+                            // Accepts on different channels can arrive in either order.
+                            if (mesh) path.acceptedEpoch = m.epoch;
+                            else proposal = {id: m.epoch, path, at: now()};
                             offered = null;
                             sendMessage(path, {kind: 'accept', epoch: m.epoch, generation: wireGeneration(path)});
-                        } else if (m.kind === 'accept' && controller && proposal && m.epoch === proposal.id &&
+                        } else if (m.kind === 'accept' && controller && proposal && !proposal.committed && m.epoch === proposal.id &&
                             m.generation === wireGeneration(path) && path === proposal.path && ready(path)) {
                             // Commit travels on the new reliable channel before any
                             // replayed controls. Receiver ordering spans both paths.
                             if (sendMessage(path, {kind: 'commit', epoch: proposal.id, generation: wireGeneration(path)})) {
-                                select(path, proposal.id);
                                 proposal.committed = true; proposal.lastSent = now(); verification = null;
+                                select(path, proposal.id);
                             }
-                        } else if (m.kind === 'commit' && !controller && proposal && m.epoch === proposal.id &&
-                            m.generation === wireGeneration(path) && path === proposal.path) {
-                            select(path, proposal.id);
-                            sendMessage(path, {kind: 'committed', epoch: proposal.id, generation: wireGeneration(path)});
+                        } else if (m.kind === 'commit' && !controller && m.generation === wireGeneration(path) &&
+                            (mesh ? m.epoch === epoch + 1 && path.acceptedEpoch === m.epoch :
+                                proposal && m.epoch === proposal.id && path === proposal.path)) {
+                            if (!select(path, m.epoch)) return true;
+                            sendMessage(path, {kind: 'committed', epoch, generation: wireGeneration(path)});
                             proposal = null; verification = null;
                         } else if (m.kind === 'commit' && !controller && m.epoch === epoch && m.generation === wireGeneration(path) && path === active) {
                             sendMessage(path, {kind: 'committed', epoch, generation: wireGeneration(path)});
@@ -541,7 +571,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                             while (receivedControl.has(receivedSequence + 1)) {
                                 const payload = receivedControl.get(++receivedSequence);
                                 receivedControl.delete(receivedSequence); receivedBytes -= payload.length + 8;
-                                options.receive(payload);
+                                options.receive(payload, kind);
                             }
                         }
                         ackPending = !sendMessage(path, {kind: 'ack', sequence: receivedSequence});
@@ -551,7 +581,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                 if (path !== active && !(path === previous && now() <= previousUntil)) return true;
                 // Existing game input/repair packets retain their native frame/session
                 // identity. The native SessionChannel already owns their deduplication.
-                options.receive(data);
+                options.receive(data, kind);
                 return true;
             }
             function suspend() {
@@ -572,7 +602,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                 for (const path of paths()) path.samples.length = 0;
             }
             function hello() {
-                if (!open(active.controlDc) || helloSent) return;
+                if ((mesh && !meshSelected) || !open(active.controlDc) || helloSent) return;
                 helloSent = sendMessage(active, {kind: 'hello', enabled: !!options.enabled, switching: options.allowSwitching !== false,
                     directRetry: options.directRetry !== false, pairedQuality: options.pairedQuality !== false,
                     ...(options.manualSwitch && {manualSwitch:true})});
@@ -627,8 +657,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                         if (retired === retained) retained = null;
                         if (retired === primary) startupPrimaryUntil = 0;
                     }
-                    if (ackPending) ackPending = !sendMessage(active, {kind: 'ack', sequence: receivedSequence});
-                    replay(active);
+                    flushControl();
                     ensureBackup().catch(() => {});
                     if (backup && !ready(backup) && time - backup.createdAt > 15000) discardBackup();
                     if (planned && planned !== active && proposal?.path !== planned && time - planned.createdAt > 15000) {
@@ -707,20 +736,40 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                         }
                         if (verification && time - verification.since > policy.verificationMs) { verification = null; verifyAfter = time + 10000; }
                     }
-                    if (proposal?.committed) {
-                        if (time - proposal.at > 7000) options.failed('RTC route commit confirmation exhausted');
-                        else if (time - proposal.lastSent >= 250) {
-                            sendMessage(proposal.path, {kind: 'commit', epoch: proposal.id, generation: wireGeneration(proposal.path)});
-                            proposal.lastSent = time;
-                        }
-                    } else if (controller && proposal && time - proposal.at > 3000) { proposal = null; verification = null; verifyAfter = time + 10000; }
+                    if (proposal?.committed) retryCommit(time);
+                    else if (controller && proposal && time - proposal.at > 3000) { proposal = null; verification = null; verifyAfter = time + 10000; }
                     if (recoveryUntil && time > recoveryUntil) { recoveryUntil = 0; options.failed('RTC route recovery exhausted'); }
                 }
                 options.onRouteStatus?.();
                 timer = later(tick, verification || measuring() ? policy.verificationIntervalMs : policy.primaryIntervalMs);
             }
             return {
+                ...(mesh && {
+                    attachCandidate: initialize,
+                    deliver: receive,
+                    selectInitial(path) {
+                        if (!alive() || meshSelected || !select(path, 0)) return false;
+                        hello();
+                        return true;
+                    },
+                    handoff(path) {
+                        return controller && meshSelected && alive() && supported && switching() && beginHandoff(path);
+                    },
+                    cancelBeforeCommit(path) {
+                        if (!controller || !alive() || !proposal || proposal.path !== path || proposal.committed) return false;
+                        proposal = null;
+                        return true;
+                    },
+                    retryCommit() {
+                        if (!alive() || !meshSelected) return false;
+                        hello();
+                        flushControl();
+                        retryCommit(now());
+                        return true;
+                    },
+                }),
                 beginStartup() {
+                    if (mesh) return;
                     startup = true;
                     // The relay starts every survey with serial 1. A later run may reuse
                     // this peer, so the previous run's dedupe marker must not swallow it.
@@ -750,7 +799,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                     return true;
                 },
                 start() {
-                    if (started || closed) return;
+                    if (mesh || started || closed) return;
                     started = true; lastTick = now(); hello();
                     timer = later(tick, policy.primaryIntervalMs);
                     ensureBackup().catch(() => {});
@@ -759,6 +808,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                 receivePrimary(kind, data) { return receive(primary, kind, data); },
                 relayStandby,
                 routeSwitchStatus() {
+                    if (mesh) return alive() ? mesh.status() : null;
                     if (!manualSwitch) return null;
                     if (proposal || offered?.confirmed && offerReady()) return {switching:true};
                     return offerReady() ? {from:offerRoute(active), to:offerRoute(offered.path),
@@ -770,6 +820,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                     return route === 'direct' ? null : route === 'turn' ? 'turn' : 'swarm';
                 },
                 canSend(control, size = 0) {
+                    if (mesh && (!meshSelected || closed || active.closed)) return false;
                     return open(control ? active.controlDc : active.inputDc) && (!control ||
                         (!replayQueue.length && active.controlDc.bufferedAmount <= 32768)) && (!control || !supported ||
                         (pendingControl.size < policy.maxControlMessages && pendingBytes + size + 8 <= policy.maxControlBytes));
@@ -790,16 +841,19 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                         }
                         return true;
                     }
-                    try { dc.send(payload); return true; } catch { return false; }
+                    try { dc.send(payload); } catch { return false; }
+                    if (!control) mesh?.sent?.(active);
+                    return true;
                 },
                 recover,
-                recovering: () => recoveryUntil > 0,
+                recovering: () => mesh ? alive() && !!mesh.recovering?.() : recoveryUntil > 0,
                 snapshot: () => ({selected: pathName(active), epoch, generation, supported,
                     pendingControl: pendingControl.size, pendingBytes, receivedBytes, standbyReady: ready(backup),
                     primary: stats(primary, now()), turn: backup ? stats(backup, now()) : null}),
                 close() {
                     if (closed) return;
                     closed = true;
+                    mesh?.close();
                     if (timer != null) cancel(timer);
                     for (const path of paths()) if (path !== primary) closePath(path);
                     pendingControl.clear(); receivedControl.clear();
@@ -809,8 +863,452 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                 },
             };
         }
+
+        // One lower-seat coordinator per pair. Serial 0 is the existing direct PC.
+        // Both ends keep their own samples. Only completed pairs enter the ranking.
+        function createMeshPeerRoute(options) {
+            const {primary, servers, localPlayer, peerId} = options;
+            const leader = localPlayer < peerId;
+            const now = options.now || (() => performance.now());
+            const count = 300, windowMs = 15000;
+            const paths = new Map();
+            const open = path => path && !path.closed && path.inputDc?.readyState === 'open' &&
+                path.controlDc?.readyState === 'open';
+            const send = (kind, path, extra) => options.send({kind, serial:path.surveySerial, ...extra});
+            const name = path => !path ? null : path.node ? 'turn-' + path.node : 'direct';
+            const report = () => options.changed?.({active:name(active), standby:name(spare), phase,
+                paths:[...paths.values()].map(p => ({serial:p.surveySerial, node:name(p), ready:usable(p),
+                    local:p.local, remote:p.remote, score:p.score, sent:p.sentAt.length, received:p.received.size}))});
+            let adaptive, timer, phase = 'connecting', deadline = Infinity;
+            let active = null, spare = null, target = null, offer = null;
+            let serial = servers.length, retryNode = 0, refillAt = Infinity, refreshing = null;
+            let changingAt = 0, better = null, betterSince = 0, faultAt = null, nextHealth = 0;
+            const usable = path => open(path) && path.proven && path.otherReady && now() - path.lastReply < 5500;
+            const ranked = () => [...paths.values()].filter(p => usable(p) && Number.isFinite(p.score))
+                .sort((a,b) => a.score - b.score || a.node - b.node);
+            function register(path, id, node) {
+                Object.assign(path, {surveySerial:id, node, path:node ? 'turn' : 'direct',
+                    sentAt:[], received:new Set(), replies:new Set(), rtts:[], nextProbe:0,
+                    lastReply:-Infinity, lastBeat:-Infinity, lastInput:now(), lastSend:-Infinity,
+                    outgoing:0, incoming:0, peerCount:0, priorReceived:0, badWindows:0});
+                paths.set(id, path);
+                return path;
+            }
+            register(primary, 0, 0);
+
+            function retire(path) {
+                if (!path || path.closed) return;
+                path.closed = true;
+                paths.delete(path.surveySerial);
+                try { path.pc.close(); } catch {}
+            }
+            function negotiate(path, action) {
+                path.task = path.task.then(() => path.closed ? null : action()).catch(() => {
+                    if (path !== active) retire(path);
+                });
+            }
+            function addTurn(id, node) {
+                let pc;
+                try {
+                    pc = new RTCPeerConnection({iceServers:[servers[node-1]], iceTransportPolicy:'relay'});
+                } catch { return null; }
+                const path = register({pc, task:Promise.resolve(), ice:[]}, id, node);
+                adaptive.attachCandidate(path);
+                function attach(dc) {
+                    const kind = dc.label === options.inputLabel ? 'input' : dc.label === options.controlLabel ? 'control' : null;
+                    if (!kind || path[kind+'Dc'] || path.closed) { dc.close(); return; }
+                    path[kind+'Dc'] = dc;
+                    dc.binaryType = 'arraybuffer';
+                    dc.onmessage = event => { if (!path.closed) adaptive.deliver(path, kind, event.data); };
+                    dc.onclose = () => { if (!path.closed && active === path) recover(); };
+                }
+                pc.onicecandidate = event => {
+                    if (event.candidate && !path.closed) send('signal', path, {candidate:event.candidate});
+                };
+                if (leader) {
+                    attach(pc.createDataChannel(options.controlLabel, {ordered:true}));
+                    attach(pc.createDataChannel(options.inputLabel, {ordered:false, maxRetransmits:0}));
+                    negotiate(path, async () => {
+                        await pc.setLocalDescription(await pc.createOffer());
+                        if (!path.closed) send('signal', path, {description:pc.localDescription});
+                    });
+                } else pc.ondatachannel = event => attach(event.channel);
+                return path;
+            }
+            async function signal(path, data) {
+                const {pc} = path;
+                if (data.candidate) {
+                    if (pc.remoteDescription) await pc.addIceCandidate(data.candidate);
+                    else if (path.ice.length < 64) path.ice.push(data.candidate);
+                } else if (!pc.remoteDescription && data.description?.type === (leader ? 'answer' : 'offer')) {
+                    await pc.setRemoteDescription(data.description);
+                    if (!leader) {
+                        await pc.setLocalDescription(await pc.createAnswer());
+                        if (!path.closed) send('signal', path, {description:pc.localDescription});
+                    }
+                    for (const candidate of path.ice.splice(0)) await pc.addIceCandidate(candidate);
+                }
+            }
+
+            function write(path, value) {
+                if (!open(path) || path.inputDc.bufferedAmount > 16384) return false;
+                try { path.inputDc.send(value); return true; } catch { return false; }
+            }
+            function intercept(path, kind, data) {
+                if (kind !== 'input') return false;
+                if (typeof data !== 'string') {
+                    if (data?.byteLength) { path.incoming++; path.lastInput = now(); }
+                    return false;
+                }
+                if (data.length > 20) return true;
+                const id = Number(data.slice(1)), time = now();
+                if (!Number.isSafeInteger(id) || id < 0) return true;
+                switch (data[0]) {
+                case 'p':
+                    if (id < count) { path.received.add(id); write(path, 'r' + id); }
+                    break;
+                case 'r':
+                    if (id < path.sentAt.length && !path.replies.has(id)) {
+                        path.replies.add(id);
+                        path.rtts.push(time - path.sentAt[id]);
+                        path.lastReply = time;
+                    }
+                    break;
+                case 'h': write(path, 'y' + id); break;
+                case 'y':
+                    if (id === path.lastBeat) {
+                        path.lastReply = time;
+                        path.latency = Math.ceil(time - id);
+                        if (path === active && phase === 'settled' && usable(spare)) {
+                            path.slow = path.latency > 1.25 * spare.latency + 30 ? (path.slow || 0) + 1 : 0;
+                            if (path.slow === 3) suggest();
+                        }
+                    }
+                    break;
+                case 'n':
+                    if (id > path.peerCount) {
+                        const sent = id - path.peerCount, got = path.incoming - path.priorReceived;
+                        path.badWindows = got < sent * .9 ? path.badWindows + 1 : 0;
+                        path.peerCount = id;
+                        path.priorReceived = path.incoming;
+                        if (path === active && phase === 'settled' && path.badWindows === 2) suggest();
+                    }
+                }
+                return true;
+            }
+            function measure(path, time) {
+                if (!open(path)) return;
+                if (!path.nextProbe) path.nextProbe = time;
+                for (let i = 0; i < 3 && path.sentAt.length < count && time >= path.nextProbe; i++) {
+                    if (!write(path, 'p' + path.sentAt.length)) break;
+                    path.sentAt.push(time);
+                    path.nextProbe = Math.max(time - 48, path.nextProbe) + (path.sentAt.length < 10 ? 15 : 24);
+                    if (path.sentAt.length === count) {
+                        path.finished = time;
+                        send('survey', path);
+                    }
+                }
+                if (!path.proven && path.rtts.length >= 8 && path.received.size >= 8) {
+                    path.proven = true;
+                    send('ready', path);
+                }
+                if (!path.local && path.finished && path.peerFinished &&
+                    time >= Math.max(path.finished,path.peerFinished) + 800 &&
+                    path.rtts.length >= 120 && path.received.size >= 120) {
+                    let burst = 0, run = 0;
+                    for (let i = 0; i < count; i++) {
+                        run = path.received.has(i) ? 0 : run + 1;
+                        burst = Math.max(run, burst);
+                    }
+                    const samples = path.rtts.slice().sort((a,b) => a-b);
+                    const percentile = q => Math.ceil(samples[Math.ceil(q * samples.length)-1]);
+                    path.local = {med:percentile(.5), p95:percentile(.95), miss:count-path.received.size, burst};
+                    send('quality', path, path.local);
+                    score(path);
+                }
+            }
+            function score(path) {
+                if (!path.local || !path.remote) return;
+                const both = [path.local, path.remote];
+                const losses = both.map(x => x.miss / count);
+                path.score = Math.round(Math.max(...both.map(x => (x.med+x.p95)/2)) +
+                    3000*Math.max(...losses) + 1000*Math.min(...losses) + 16*Math.max(0,...both.map(x => x.burst-1)));
+                report();
+            }
+
+            function switchTo(path, time) {
+                if (!target && path !== active && usable(path) && adaptive.handoff(path)) {
+                    target = path;
+                    changingAt = time;
+                    options.onStatus?.();
+                    return true;
+                }
+                return false;
+            }
+            function choose(time) {
+                if (target) {
+                    if (time - changingAt > 2300 && adaptive.cancelBeforeCommit(target)) {
+                        target.lastReply = -Infinity;
+                        target = null;
+                        offer = null;
+                        options.onStatus?.();
+                    }
+                    return;
+                }
+                const order = ranked();
+                if (faultAt !== null) {
+                    const rescue = order.find(p => p !== active) || [...paths.values()].find(p => p !== active && usable(p));
+                    if (rescue) switchTo(rescue, time);
+                    return;
+                }
+                if (phase !== 'survey') return;
+                const best = order[0];
+                if (time >= deadline) {
+                    if (best && best !== active) { switchTo(best, time); return; }
+                    // A surviving unmeasured path can carry the game if none qualified.
+                    // It never displaces a measured path or takes the standby slot.
+                    const runner = order.find(p => p !== active);
+                    send('settle', active, {standby:runner?.surveySerial ?? null});
+                    settle(runner);
+                } else if (best && best !== active && active.score >= best.score + 12) {
+                    if (better !== best) { better = best; betterSince = time; }
+                    else if (time - betterSince >= 1200) switchTo(best, time);
+                } else better = null;
+            }
+            function settle(runner) {
+                phase = 'settled';
+                spare = runner || null;
+                refreshing = null;
+                for (const path of paths.values()) if (path !== active && path !== spare) retire(path);
+                refillAt = Infinity;
+                report();
+            }
+            function maintain(time) {
+                if (target) return;
+                if (spare && !usable(spare)) {
+                    send('retire', spare);
+                    retire(spare);
+                    spare = null;
+                    refillAt = time;
+                    retryNode = 0;
+                    offer = null;
+                    options.onStatus?.();
+                    report();
+                }
+                if (spare) return;
+                if (refreshing) {
+                    if (usable(refreshing)) {
+                        spare = refreshing;
+                        refreshing = null;
+                        send('settle', active, {standby:spare.surveySerial});
+                        report();
+                    } else if (time >= refillAt) {
+                        send('retire', refreshing);
+                        retire(refreshing);
+                        refreshing = null;
+                        refillAt = time + 5000;
+                    }
+                } else if (time >= refillAt) {
+                    const nodes = servers.map((_, i) => i+1).filter(node => node !== active.node);
+                    if (retryNode >= nodes.length) return;
+                    const node = nodes[retryNode++];
+                    refillAt = time + 8000;
+                    refreshing = addTurn(++serial, node);
+                    if (refreshing) send('refill', refreshing, {node});
+                }
+            }
+            function recover() {
+                if (phase === 'closed') return false;
+                if (!active) return true;
+                if (faultAt === null) {
+                    faultAt = now();
+                    if (!leader) send('fault', active);
+                }
+                return true;
+            }
+            function suggest() {
+                if (offer || target || !usable(spare) || faultAt !== null) return;
+                if (!leader) { send('request', active); return; }
+                offer = spare;
+                send('suggest', spare);
+                options.onStatus?.();
+            }
+            function selected(path) {
+                const previous = active;
+                active = path;
+                if (spare === path) spare = previous;
+                target = better = offer = faultAt = null;
+                path.lastInput = now();
+                path.lastSend = -Infinity;
+                path.badWindows = path.slow = 0;
+                options.onStatus?.();
+                report();
+            }
+            function tick() {
+                if (phase === 'closed') return;
+                const time = now();
+                for (const path of paths.values()) {
+                    if (!open(path)) continue;
+                    if (phase !== 'settled' || (path === refreshing && !path.proven)) measure(path, time);
+                    if ((phase === 'settled' || path.finished) && time - path.lastBeat >= 2000) {
+                        path.lastBeat = Math.floor(time);
+                        write(path, 'h' + path.lastBeat);
+                    }
+                    if (leader && !active && usable(path)) {
+                        send('initial', path);
+                        adaptive.selectInitial(path);
+                    }
+                }
+                if (active) {
+                    adaptive.retryCommit();
+                    if (time >= nextHealth) {
+                        nextHealth = time + 250;
+                        if (!open(active) || (time - active.lastSend < 500 && time - active.lastInput > 1250 &&
+                            time - active.lastReply > 2200)) recover();
+                        if (faultAt !== null && open(active) && active.lastInput > faultAt && !target) faultAt = null;
+                        if (faultAt !== null && time - faultAt > 7000) {
+                            faultAt = null;
+                            options.failed('RTC peer recovery timed out');
+                        }
+                        if (phase === 'settled' && leader) maintain(time);
+                    }
+                    if (leader) choose(time);
+                }
+                if (phase !== 'closed') timer = setTimeout(tick, phase === 'settled' && !refreshing && !target ? 200 : 16);
+            }
+            function message(data) {
+                if (phase === 'closed' || !data) return;
+                const {kind, node, serial:id} = data;
+                if (kind === 'refill' && !leader && phase === 'settled' && !refreshing &&
+                    id > serial && Number.isInteger(node) && node > 0 && node <= servers.length && node !== active.node) {
+                    serial = id;
+                    refreshing = addTurn(id, node);
+                    return;
+                }
+                const path = paths.get(id);
+                if (!path) return;
+                if (kind === 'signal' && id > 0) negotiate(path, () => signal(path, data));
+                if (kind === 'ready') path.otherReady = true;
+                if (kind === 'survey') path.peerFinished ??= now();
+                if (kind === 'quality' && !path.remote && [data.med,data.p95,data.miss,data.burst].every(
+                    n => Number.isInteger(n) && n >= 0 && n <= windowMs) &&
+                    data.med <= data.p95 && data.miss <= count - 120 && data.burst <= data.miss) {
+                    path.remote = {med:data.med,p95:data.p95,miss:data.miss,burst:data.burst};
+                    score(path);
+                }
+                if (leader) {
+                    if (kind === 'fault' && path === active) recover();
+                    if (kind === 'request' && path === active) suggest();
+                    if (kind === 'confirm' && path === offer) switchTo(path, now());
+                } else {
+                    if (kind === 'initial' && !active && path.proven) adaptive.selectInitial(path);
+                    if (kind === 'settle' && active) {
+                        // Commit uses the new DC. The settle message may overtake it via Relay.
+                        if (active === path) settle(paths.get(data.standby));
+                        else path.settleAfterCommit = data;
+                    }
+                    if (kind === 'retire' && path !== active) {
+                        if (refreshing === path) refreshing = null;
+                        if (spare === path) spare = offer = null;
+                        retire(path);
+                        options.onStatus?.();
+                        report();
+                    }
+                    if (kind === 'suggest' && path === spare && usable(path)) {
+                        offer = path;
+                        options.onStatus?.();
+                    }
+                }
+            }
+            return {
+                bind(route) {
+                    adaptive = route;
+                    servers.forEach((_, i) => addTurn(i+1, i+1));
+                    tick();
+                },
+                start() {
+                    if (phase !== 'connecting') return;
+                    phase = 'survey';
+                    deadline = now() + windowMs;
+                    report();
+                },
+                selected(path) {
+                    selected(path);
+                    if (path.settleAfterCommit) {
+                        message(path.settleAfterCommit);
+                        delete path.settleAfterCommit;
+                    }
+                },
+                ready: () => !!active && open(active),
+                intercept, message, recover,
+                recovering: () => faultAt !== null,
+                sent(path) {
+                    path.lastSend = now();
+                    if (++path.outgoing % 60 === 0) write(path, 'n' + path.outgoing);
+                },
+                status() {
+                    if (!offer || !usable(offer)) return null;
+                    return {switching:!!target, from:name(active), to:name(offer),
+                        fromMs:active.latency ?? active.local?.p95, toMs:offer.latency ?? offer.local?.p95 ?? 0};
+                },
+                confirm() {
+                    if (!offer || !usable(offer)) return false;
+                    if (leader) return switchTo(offer, now());
+                    send('confirm', offer);
+                    return true;
+                },
+                close() {
+                    phase = 'closed';
+                    clearTimeout(timer);
+                    for (const path of paths.values()) if (path !== primary) retire(path);
+                    paths.clear();
+                },
+            };
+        }
+
+        function createPeerRouteHud(hudCanvas, state) {
+            let element = null;
+            function close() {
+                element?.remove();
+                element = null;
+            }
+            function refresh() {
+                const status = state.routeSwitchStatus();
+                if (!status || !hudCanvas?.isConnected || document.hidden) return close();
+                const language = document.documentElement.lang;
+                const words = /^ja/i.test(language) ? ['切替','切替中…'] :
+                    /^en/i.test(language) ? ['Switch','Switching…'] : ['切换','正在切换…'];
+                if (!element) {
+                    const row = document.createElement('div');
+                    const button = document.createElement('button');
+                    const label = document.createElement('span');
+                    row.style.cssText = 'position:fixed;z-index:10;display:flex;align-items:center;gap:7px;color:#f2f5f0;font:12px/1.3 system-ui;text-shadow:0 1px 2px #000;white-space:nowrap;pointer-events:none';
+                    button.type = 'button';
+                    button.style.cssText = 'pointer-events:auto;padding:2px 6px;background:#171514;color:inherit;font:inherit';
+                    button.textContent = words[0];
+                    button.addEventListener('mousedown', event => event.preventDefault());
+                    button.addEventListener('click', () => {
+                        state.confirmRouteSwitch();
+                        refresh();
+                    });
+                    label.setAttribute('role','status');
+                    row.append(button,label);
+                    document.body.append(row);
+                    element = row;
+                }
+                const bounds = hudCanvas.getBoundingClientRect();
+                const row = element;
+                row.style.right = Math.max(12, innerWidth - bounds.right + 12) + 'px';
+                row.style.bottom = Math.max(30, innerHeight - bounds.bottom + 30) + 'px';
+                row.firstElementChild.hidden = status.switching;
+                const label = status.switching ? words[1] : (state.playerCount > 2 ? 'P' + (status.peerId + 1) + ' | ' : '') +
+                    status.from + ' ' + (status.fromMs ?? '--') + ' ms \u2192 ' + status.to + ' ' + status.toMs + ' ms';
+                if (row.lastElementChild.textContent !== label) row.lastElementChild.textContent = label;
+            }
+            return {refresh, close};
+        }
         // END generated adaptive-peer-route
-        const hudCanvas = tag !== 'th09' && playerCount === 2 && globalThis.document?.body
+        const hudCanvas = tag !== 'th09' && [2,3].includes(playerCount) && globalThis.document?.body
             ? Module.canvas ?? document.querySelector('canvas') : null;
         const state = {
             relay: null, signal: null, peers: new Map(), received: [], receivedHead: 0, pendingSignals: [],
@@ -861,7 +1359,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                 // Closed SCTP channels cannot be reopened by an ICE restart.
                 // Keep the world intact and report a connection-ended state.
                 this.disconnected = true;
-                this.routeSwitchHud?.remove();
+                this.routeSwitchHud?.close();
                 clearTimeout(this.rtcReplaceTimer);
                 this.closePreparedRtc();
                 this.error = String(message || 'peer transport failed');
@@ -881,7 +1379,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                 this.onReceive?.();
             },
             handleChannelUnavailable(peer, message) {
-                if (!this.route) this.sendSignal({type: 'rtc-failed'});
+                if (!this.route && !peer.mesh) this.sendSignal({type: 'rtc-failed'});
                 else if (this.route === 'rtc' && !peer.adaptive?.recover()) {
                     if (this.rtcReplaceCapable) this.requestRtcReplacement();
                     else this.fail(message);
@@ -934,7 +1432,10 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                         try { this.relay?.close(1000, 'RTC route selected'); } catch {}
                     }
                     this.updateRtcPath().catch(() => {});
-                    for (const peer of this.peers.values()) peer.adaptive?.start();
+                    for (const peer of this.peers.values()) {
+                        peer.adaptive?.start();
+                        peer.mesh?.start();
+                    }
                     // An SCTP association can remain "connected" after its TURN
                     // path stops carrying data. Probe a backed-up input lane
                     // before the confirmed-input watchdog has to end the game.
@@ -1061,7 +1562,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
             },
             maybeReportRtcReady() {
                 if (this.rtcReadySent || this.peers.size !== this.playerCount - 1) return;
-                if (![...this.peers.values()].every(peer => peer.inputOpen && peer.controlOpen)) return;
+                if (![...this.peers.values()].every(peer => peer.inputOpen && peer.controlOpen && (!peer.mesh || peer.mesh.ready()))) return;
                 this.rtcReadySent = true;
                 this.sendSignal({type: 'rtc-ready', rtcReplace: this.playerCount === 2,
                     ...(this.canSurveySwarm() && {rtcRouteSurvey: true})});
@@ -1071,50 +1572,16 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                     Module.eaglerOptions?.netplayAdaptiveTurn !== false;
             },
             routeSwitchStatus() {
-                return this.route === 'rtc' && !this.failed && !this.disconnected &&
-                    this.peers.get(1 - this.localPlayer)?.adaptive?.routeSwitchStatus() || null;
-            },
-            refreshRouteSwitch() {
-                if (!hudCanvas) return;
-                const status = this.routeSwitchStatus();
-                if (!status || !hudCanvas.isConnected || document.hidden) {
-                    this.routeSwitchHud?.remove();
-                    this.routeSwitchHud = null;
-                    return;
+                if (this.route !== 'rtc' || this.failed || this.disconnected) return null;
+                for (const [peerId, peer] of this.peers) {
+                    const status = peer.adaptive?.routeSwitchStatus();
+                    if (status) return {...status, peerId};
                 }
-                const language = document.documentElement.lang;
-                const words = /^ja/i.test(language) ? ['切替','切替中…'] :
-                    /^en/i.test(language) ? ['Switch','Switching…'] : ['切换','正在切换…'];
-                if (!this.routeSwitchHud) {
-                    const row = document.createElement('div');
-                    const button = document.createElement('button');
-                    const label = document.createElement('span');
-                    row.style.cssText = 'position:fixed;z-index:10;display:flex;align-items:center;gap:7px;color:#f2f5f0;font:12px/1.3 system-ui;text-shadow:0 1px 2px #000;white-space:nowrap;pointer-events:none';
-                    button.type = 'button';
-                    button.style.cssText = 'pointer-events:auto;padding:2px 6px;background:#171514;color:inherit;font:inherit';
-                    button.textContent = words[0];
-                    button.addEventListener('mousedown', event => event.preventDefault());
-                    button.addEventListener('click', () => {
-                        this.confirmRouteSwitch();
-                        this.refreshRouteSwitch();
-                    });
-                    label.setAttribute('role','status');
-                    row.append(button,label);
-                    document.body.append(row);
-                    this.routeSwitchHud = row;
-                }
-                const bounds = hudCanvas.getBoundingClientRect();
-                const row = this.routeSwitchHud;
-                row.style.right = Math.max(12, innerWidth - bounds.right + 12) + 'px';
-                row.style.bottom = Math.max(30, innerHeight - bounds.bottom + 30) + 'px';
-                row.firstElementChild.hidden = status.switching;
-                const label = status.switching ? words[1] :
-                    status.from + ' ' + (status.fromMs ?? '--') + ' ms \u2192 ' + status.to + ' ' + status.toMs + ' ms';
-                if (row.lastElementChild.textContent !== label) row.lastElementChild.textContent = label;
+                return null;
             },
             confirmRouteSwitch() {
-                return this.route === 'rtc' && !this.failed && !this.disconnected &&
-                    this.peers.get(1 - this.localPlayer)?.adaptive?.confirmOffer() === true;
+                const status = this.routeSwitchStatus();
+                return !!status && this.peers.get(status.peerId)?.adaptive?.confirmOffer() === true;
             },
             sendSurveySignal(payload) {
                 if ((this.route !== 'rtc' && !this.rtcStartupActive) || this.rtcReplacing || this.signal?.readyState !== WebSocket.OPEN) return false;
@@ -1276,7 +1743,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                     if (this.route === 'rtc') this.updateRtcPath().catch(() => {});
                     return;
                 }
-                if (!this.route && (peer.pc.connectionState === 'failed' || peer.pc.iceConnectionState === 'failed')) {
+                if (!this.route && !peer.mesh && (peer.pc.connectionState === 'failed' || peer.pc.iceConnectionState === 'failed')) {
                     this.sendSignal({ type: 'rtc-failed' });
                     return;
                 }
@@ -1350,12 +1817,29 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                 };
                 this.peers.set(peerId, peer);
                 peer.primary = {pc: peer.pc, inputDc: null, controlDc: null, path: null};
+                const failed = message => {
+                    if (this.route === 'rtc' && this.rtcReplaceCapable) this.requestRtcReplacement();
+                    else this.fail(message);
+                };
+                const changed = diagnostic => {
+                    globalThis.__eaglerNetplayRouteSelection ||= {};
+                    globalThis.__eaglerNetplayRouteSelection[peerId] = diagnostic;
+                };
+                if (this.meshServers && !this.rtcGeneration) {
+                    peer.mesh = createMeshPeerRoute({
+                        primary:peer.primary, localPlayer:this.localPlayer, peerId, servers:this.meshServers,
+                        inputLabel:this.inputLabel, controlLabel:this.controlLabel, failed, changed,
+                        send:data => this.sendSignal({type:'rtc-mesh', to:peerId, data}),
+                        onStatus:this.routeSwitchHud?.refresh,
+                    });
+                }
                 peer.adaptive = createAdaptivePeerRoute({
+                    mesh:peer.mesh,
                     primary: peer.primary, localPlayer: this.localPlayer, peerId, tag: this.tag,
                     enabled: Module.eaglerOptions?.netplayAdaptiveTurn !== false,
                     allowSwitching: this.iceTransportPolicy !== 'relay',
                     manualSwitch: tag === 'th09' || !!hudCanvas,
-                    onRouteStatus: hudCanvas ? () => this.refreshRouteSwitch() : undefined,
+                    onRouteStatus: hudCanvas ? this.routeSwitchHud?.refresh : undefined,
                     iceServers: () => this.fallbackIceServers ?? this.iceServers,
                     onDemandTurn: () => this.onDemandTurn === true,
                     surveyEnabled: () => this.canSurveySwarm(),
@@ -1368,22 +1852,18 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                     running: () => this.route === 'rtc' && !this.rtcReplacing && globalThis.__eaglerNetplayLanActive === true,
                     visible: () => !globalThis.document?.hidden && !globalThis.__eaglerNetplayCalibrationSuspended,
                     receive: data => this.receivePeerData(peer, data),
-                    failed: message => {
-                        if (this.route === 'rtc' && this.rtcReplaceCapable) this.requestRtcReplacement();
-                        else this.fail(message);
-                    },
+                    failed,
                     selected: path => {
                         this.clearPeerRecovery(peer);
                         peer.pc = path.pc; peer.inputDc = path.inputDc; peer.controlDc = path.controlDc;
                         peer.inputOpen = peer.controlOpen = true;
                         peer.restartAttempts = 0;
+                        if (peer.mesh) { peer.mesh.selected(path); this.maybeReportRtcReady(); }
                         this.updateRtcPath().catch(() => {});
                     },
-                    changed: diagnostic => {
-                        globalThis.__eaglerNetplayRouteSelection ||= {};
-                        globalThis.__eaglerNetplayRouteSelection[peerId] = diagnostic;
-                    },
+                    changed: peer.mesh ? undefined : changed,
                 });
+                peer.mesh?.bind(peer.adaptive);
                 const primaryPc = peer.pc;
                 const pendingObservations = new Map();
                 let observationPoll = null;
@@ -1503,6 +1983,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                             return;
                         }
                         this.rtcReplaceCapable ||= message.rtcReplace === true;
+                        this.meshServers = message.rtcMesh && message.meshServers?.length ? message.meshServers : null;
                         this.adaptiveSwarm = message.adaptiveSwarm === true;
                         this.onDemandTurn = message.onDemandTurn === true;
                         this.initialSwarmSurvey = message.surveyInitialSwarm === true;
@@ -1518,6 +1999,8 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                         for (const peer of message.peers || []) this.ensurePeer(Number(peer)).catch(error => this.sendSignal({ type: 'rtc-failed', error: String(error) }));
                         if (message.route) this.setRoute(message.route);
                         if (this.rtcReplaceRequested) this.sendSignal({type:'rtc-replace-request', generation:this.rtcGeneration});
+                    } else if (message.type === 'rtc-mesh') {
+                        this.peers.get(message.from)?.mesh?.message(message.data);
                     } else if (message.type === 'peer-join') {
                         this.ensurePeer(Number(message.player)).catch(error => this.sendSignal({ type: 'rtc-failed', error: String(error) }));
                     } else if (message.type === 'signal') {
@@ -1640,7 +2123,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
             },
             close() {
                 this.closed = true;
-                this.routeSwitchHud?.remove();
+                this.routeSwitchHud?.close();
                 this.closePreparedRtc();
                 clearTimeout(this.rtcReplaceTimer);
                 if (this.signalReconnectTimer) clearTimeout(this.signalReconnectTimer);
@@ -1662,6 +2145,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                 this.receivedBytes = this.pendingReceivedBytes = this.pendingReceivedPackets = 0;
             },
         };
+        if (hudCanvas) state.routeSwitchHud = createPeerRouteHud(hudCanvas, state);
         globalThis.__eaglerPeerTransport = state;
         globalThis[legacyGlobal] = state;
         globalThis.__eaglerNetplayTransport = 'connecting';

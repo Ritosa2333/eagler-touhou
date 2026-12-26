@@ -82,7 +82,14 @@ void CStage::InitCoop(){
  CGame::GVar().m_playChara=run.characters[0];
  for(int i=0;i<m_seatCount;i++){
   BindSeat(i);auto& s=m_seats[i];coop::ApplyArt(*s.resources,run.characters[i],coop::Variant(i));
-  if(run.continuing){s.stock=run.carry[i];m_nCurLife=s.stock.lives;m_nCurBomb=s.stock.bombs;m_powerOverflowLevel=s.stock.overflow;m_pChara->m_power=s.stock.power;m_pChara->SetPower(s.stock.power);}
+  if(run.continuing){
+   s.stock=run.carry[i];
+   if(run.combatRevision>=coop::StageRevivalRules&&s.stock.ghost&&!s.stock.offline){
+    s.stock.ghost=false;s.stock.lives=1;s.stock.bombs=run.initialBombs;
+   }
+   m_nCurLife=s.stock.lives;m_nCurBomb=s.stock.bombs;m_powerOverflowLevel=s.stock.overflow;
+   m_pChara->m_power=s.stock.power;m_pChara->SetPower(s.stock.power);
+  }
   m_pChara->m_curX=(192+(i*2-(m_seatCount-1))*32)*16.f;
   m_pChara->m_lastX=m_pChara->m_curX;m_pChara->m_lastY=m_pChara->m_curY;
   m_pChara->m_bDraw=!s.stock.ghost;
@@ -361,11 +368,17 @@ void CStage::DrawCoopStatistics(){
   CCommonFunctionGraphic::DrawRectangle(x,y,x+w-1,y+5,.085f,.11f,.14f);
   if(fill>0)CCommonFunctionGraphic::DrawRectangle(x,y,x+fill-1,y+5,r,g,b);
  };
+ // The original gauge glyphs fill rows 4..11, including the full-width MAX art.
+ auto resourceGauge=[&](int x,int y,int value,const float* color){
+  CCommonFunctionGraphic::DrawRectangle(x-1,y+3,x+128,y+12,.42f,.46f,.52f);
+  CCommonFunctionGraphic::DrawRectangle(x,y+4,x+127,y+11,0,0,0);
+  m_pStageRes->DrawGauge(value,128,x,y,color[0],color[1],color[2]);
+ };
  for(int i=0;i<m_seatCount;i++){
   const auto& seat=m_seats[i];
   const auto* rgb=coop::ArtColor(coop::Run().characters[i],coop::Variant(i));
   const float r=rgb[0]/255.f,g=rgb[1]/255.f,b=rgb[2]/255.f;
-  const int y=m_seatCount==2?140+i*44:128+i*36;
+  const int y=m_seatCount==2?136+i*48:124+i*37;
   char label[20];
   if(!m_bLogo){
    web::graphics::Motion tag(web::graphics::Follow(seat.player));
@@ -381,24 +394,25 @@ void CStage::DrawCoopStatistics(){
    text("MISS",488,y,r,g,b);
    number(right,y,seat.stock.deaths);
   }else{
-   CTh5ExtFont::DrawExtChar(0xd4,488,y,1,1,1);
-   number(532,y,std::max(0,seat.stock.lives-1));
-   CTh5ExtFont::DrawExtChar(0xd3,548,y,1,1,1);
-   number(right,y,seat.stock.bombs);
+   auto stock=[&](int x,unsigned char icon,int count){
+    CTh5ExtFont::DrawExtChar(icon,x,y,1,1,1);
+    snprintf(label,sizeof(label),"%d",count);
+    text(label,x+22,y,1,1,1);
+   };
+   stock(left+64,0xd4,std::max(0,seat.stock.lives-1));
+   stock(right-38,0xd3,seat.stock.bombs);
   }
   if(seat.rescue){
    snprintf(label,sizeof(label),"%d/5",seat.rescue);
    text(label,604,y+4,r,g,b,.5f);
   }
-  // Reserve seven small glyphs so the gauge stays fixed through 128/128.
-  constexpr int powerLeft=left+20;
-  const int powerWidth=right-powerLeft-(display.numericPower?6+7*6:0);
+  static constexpr float powerColors[][3]={{1,0,0},{1,0,0},{1,0,0},{1,0,1},{1,0,1},{0,0,1},{0,0,1},{0,1,1},{1,1,0},{1,1,1}};
   const int power=seat.player->GetPower();
-  seat.resources->m_patternArray.GetImagePtr(36+ITEM_POWER)->Draw(left,y+15);
-  gauge(powerLeft,y+20,powerWidth,(power*powerWidth+64)/128,r,g,b);
-  if(!display.numericPower)continue;
-  snprintf(label,sizeof(label),"%d/128",power);
-  text(label,right-6*int(strlen(label)),y+17,.72f,.82f,.85f,.75f);
+  const int powerX=display.numericPower?left+16:left+24;
+  seat.resources->m_patternArray.GetImagePtr(36+ITEM_POWER)->Draw(powerX-22,y+17);
+  resourceGauge(powerX,y+17,power,powerColors[seat.player->m_powerLevel]);
+  number(powerX+156,y+17,power);
+  if(display.numericPower)text("/128",powerX+156,y+17,.72f,.82f,.85f);
  }
 
  // Keep the team totals and enemy panel fixed when a third player joins.
@@ -414,8 +428,7 @@ void CStage::DrawCoopStatistics(){
  else{
   const float dreamColors[][3]={{1,0,0},{1,0,0},{1,0,1},{1,0,1},{0,0,1},{0,0,1},{0,1,1},{1,1,0},{1,1,1}};
   const int dream=std::clamp(m_curDream,0,128);
-  const auto* color=dreamColors[dream/16];
-  gauge(right-128,293,128,dream,color[0],color[1],color[2]);
+  resourceGauge(left+24,288,dream,dreamColors[dream/16]);
  }
 
  const bool fieldBar=display.eosdBar||display.ringBar;

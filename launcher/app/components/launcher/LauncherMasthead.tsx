@@ -28,7 +28,7 @@ import { useSurfaceLayerState } from '../../navigation/surface-layer';
 import { AppLink } from './AppLink';
 import { BookThemeToggle } from './BookThemeToggle';
 import type { BackgroundSurface } from './CustomBackground';
-import { isTh09RatingPage } from '../documents/catalog';
+import { isTh09RatingPage, SERVICE_STATUS_URL } from '../documents/catalog';
 import { MastheadOverview, type MastheadSiteLink } from './MastheadOverview';
 import { useLocation } from 'react-router';
 import { AccountMenu } from './AccountMenu';
@@ -155,7 +155,7 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
     {href: withUiLanguage(props.assetUrl(MULTIPLAYER_GUIDE_PATH.slice(1)), locale), icon: <NavigationIcon name="multiplayerGuide"/>, label: t('multiplayerGuide.title')},
   ];
   const handbookLink = uiReviewEnabled ? [{href: withUiLanguage(props.assetUrl('ui-review.html'), locale), icon: <NavigationIcon name="handbook"/>, label: t('nav.uiHandbook'), external: true}] : [];
-  const statusLink: MastheadSiteLink = {href: withUiLanguage(props.assetUrl('uptime/'), locale), icon: <ActivityLogIcon aria-hidden="true"/>, label: t('nav.serviceStatus')};
+  const statusLink: MastheadSiteLink = {href: withUiLanguage(SERVICE_STATUS_URL, locale), external: true, icon: <ActivityLogIcon aria-hidden="true"/>, label: t('nav.serviceStatus')};
   const aboutLinks: MastheadSiteLink[] = [
     {href: props.aboutHref, icon: <InfoCircledIcon/>, label: t('nav.siteInfo')},
     {href: 'https://github.com/YomotsuHisami/eagler-touhou', icon: <GitHubLogoIcon/>, label: 'GitHub', external: true},

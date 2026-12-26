@@ -13,6 +13,22 @@ std::array<ControlCounts,2> controlCounts;std::array<i32,2> cancelCounts{};
 touhou::sdl::FrameCadence cadence;bool suspended=false;double previous=-1;u8 touchButtons=0,mappedButtons=0;float stickX=0,stickY=0;bool touchEnabled=true,touchEscape=false;SDL_Gamepad* joystick=nullptr;bool musicEnabled=true;
 void clear_inputs(){for(auto& k:keyboard_map)k.hosted=false;for(auto& c:controlCounts)c.clear();cancelCounts.fill(0);SDL_ResetKeyboard();touchButtons=mappedButtons=0;stickX=stickY=0;touchEscape=false;}
 u8 stick_held(float x,float y){if(x*x+y*y<.04f)return 0;const double angle=std::atan2(double(y),double(x));const int sector=int(std::floor((angle+3.141592653589793/8)/(3.141592653589793/4)))&7;constexpr u8 dirs[8]{2,10,8,9,1,5,4,6};return dirs[sector];}
+bool local_versus(){
+    if(!app || app->selection.mode!=GameMode::VersusCpu) return false;
+    const auto scene=app->current_scene();
+    if(scene==3) return true;
+    return (scene==0 || scene==6) && app->battle && app->battle->session.replayMode==1;
+}
+int local_keyboard(unsigned side){
+    return EM_ASM_INT({return globalThis.__eaglerKeyboardInputBridge?.sampleLocal?.($0) ?? -1;}, side);
+}
+u8 fighter_buttons(int actions){
+    constexpr unsigned bits[] = {6, 7, 4, 5, 0, 1, 10, 2};
+    u8 held=0;
+    for(unsigned i=0;i<8;++i)
+        if(actions & (1<<bits[i])) held|=u8(1u<<i);
+    return held;
+}
 BattleSystemInput sample(){
     BattleSystemInput input;
     SDL_Event event;
@@ -35,13 +51,18 @@ BattleSystemInput sample(){
             input.keys[key.scan] = 128;
     }
 
-    const int mappedPad = eagler::input::BrowserGamepadState();
+    std::array<int,2> local{};
+    local[0] = local_versus() ? local_keyboard(0) : -1;
+    const bool paired = local[0] >= 0;
     u8 padHeld = 0;
-    if (mappedPad >= 0) {
-        // Launcher action indices in the fighter's Left, Right, Up, Down, A, B, C, D order.
-        constexpr unsigned actions[] = {6, 7, 4, 5, 0, 1, 10, 2};
-        for (unsigned i = 0; i < 8; ++i)
-            if (mappedPad & (1 << actions[i])) padHeld |= u8(1u << i);
+    if (paired) {
+        local[1] = std::max(0, local_keyboard(1));
+        for (unsigned side = 0; side < 2; ++side) {
+            local[side] |= std::max(0, eagler::input::BrowserGamepadState(side));
+            if (local[side] & (1 << 3)) input.keys[1] = 128;
+        }
+    } else if (const int mappedPad = eagler::input::BrowserGamepadState(); mappedPad >= 0) {
+        padHeld = fighter_buttons(mappedPad);
         if (mappedPad & (1 << 3)) input.keys[1] = 128;
     } else if (joystick) {
         const float x = SDL_GetGamepadAxis(joystick, SDL_GAMEPAD_AXIS_LEFTX) / 32767.f;
@@ -68,17 +89,20 @@ BattleSystemInput sample(){
     for (u8 side = 0; side < 2; ++side) {
         u8 held = 0;
         const auto& mapping = app->settings.mappings[side];
-        for (u8 i = 0; i < 8; ++i)
-            if (mapping.bindings[i] < 256 && input.keys[mapping.bindings[i]])
-                held |= u8(1u << i);
-        if (side == active) {
-            held |= mappedButtons | padHeld;
-            if (touchEnabled) held |= touchButtons | stick_held(stickX, stickY);
+        if (paired) {
+            held = fighter_buttons(local[side]);
+        } else {
+            for (u8 i = 0; i < 8; ++i)
+                if (mapping.bindings[i] < 256 && input.keys[mapping.bindings[i]])
+                    held |= u8(1u << i);
+            if (side == active) held |= mappedButtons | padHeld;
         }
+        if (side == active && touchEnabled)
+            held |= touchButtons | stick_held(stickX, stickY);
         controlCounts[side].from_held(held);
         input.players[side] = controlCounts[side];
         const bool cancel = (side == active && pause) ||
-            (mapping.bindings[8] < 256 && input.keys[mapping.bindings[8]]);
+            (paired ? (local[side] & (1 << 9)) != 0 : mapping.bindings[8] < 256 && input.keys[mapping.bindings[8]]);
         cancelCounts[side] = cancel ? increment_wrapped(cancelCounts[side], 1) : 0;
         input.cancel[side] = cancelCounts[side];
     }
@@ -90,6 +114,7 @@ EMSCRIPTEN_KEEPALIVE int th075_initialize(unsigned scale){using namespace th075:
 EMSCRIPTEN_KEEPALIVE const char* th075_error(){return th075::sdl::app?th075::sdl::app->error.c_str():"Application not initialized";}
 EMSCRIPTEN_KEEPALIVE unsigned th075_frame(){return th075::sdl::app?th075::sdl::app->frame:0;}
 EMSCRIPTEN_KEEPALIVE unsigned th075_phase(){return th075::sdl::app?th075::sdl::app->phase():0;}
+EMSCRIPTEN_KEEPALIVE int th075_local_versus(){return th075::sdl::local_versus();}
 EMSCRIPTEN_KEEPALIVE unsigned th075_scene(){return th075::sdl::app?th075::sdl::app->current_scene():255;}
 EMSCRIPTEN_KEEPALIVE int th075_tick(double timestamp){using namespace th075::sdl;if(!app||suspended)return 1;const double delta=previous<0?1./60.:(timestamp-previous)/1000.;previous=timestamp;const auto ticks=cadence.advance(delta);app->graphics.renderer.defer=true;bool ok=true;for(unsigned n=0;n<ticks&&ok;n++)ok=app->tick(sample(),unsigned(timestamp));app->graphics.renderer.commit();app->graphics.renderer.defer=false;app->audio.pump();return ok?1:0;}
 EMSCRIPTEN_KEEPALIVE void th075_key(unsigned scan,unsigned down){

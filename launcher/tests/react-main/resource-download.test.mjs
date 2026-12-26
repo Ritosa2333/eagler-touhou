@@ -1,4 +1,4 @@
-import {test, beforeAll as before, afterAll as after} from 'vitest';
+import {test, vi, beforeAll as before, afterAll as after} from 'vitest';
 import assert from 'node:assert/strict';
 import {mkdtemp, rm} from 'node:fs/promises';
 import {resolve} from 'node:path';
@@ -68,7 +68,33 @@ test('ordinary static hosting probes once and preserves a single source', async 
   assert.equal(probes, 1); assert.equal(downloads, 2);
 });
 
+test('a missing route stays local without disabling discovery for the next file', async () => {
+  const visited = [];
+  const download = createResourceDownloader({fetchImpl: async input => {
+    const url = new URL(input);
+    if (url.pathname === '/_eagler/resource-routes') return url.searchParams.get('path') === source.pathname + source.search
+      ? route(4, {primaryCount: 1}) : new Response(null, {status: 404});
+    visited.push(url.origin);
+    return new Response('game');
+  }});
+  await download(new URL('/language/th07/zh.zip', source));
+  await download(source);
+  assert.deepEqual(visited, [source.origin, nodes[0]]);
+});
+
+for (const status of [401, 403]) test(`discovery HTTP ${status} stops before mirror or file requests`, async () => {
+  const visited = [];
+  const download = createResourceDownloader({fetchImpl: async input => {
+    visited.push(new URL(input).pathname);
+    return new Response(null, {status});
+  }});
+  await assert.rejects(download(source), {name: 'ResourceDownloadError'});
+  assert.deepEqual(visited, ['/_eagler/resource-routes']);
+});
+
 for (const bad of [{path: '/different'}, {sources: ['https://a.example/different']},
+  {sources: [[nodes[0] + source.pathname + source.search]]},
+  ...[-1, 3, 0.5, null, '1'].map(primaryCount => ({primaryCount})),
   {sources: ['https://a.example' + source.pathname]}, {sources: ['https://user:secret@a.example' + source.pathname + source.search]}]) {
   test(`invalid route locations remain on the declared source: ${JSON.stringify(bad)}`, async () => {
     const visited = [];
@@ -104,6 +130,207 @@ function paced(bytes, size, interval, {stall = false, onCancel = () => {}} = {})
   });
 }
 const downloadOptions = {idleMs: 80, hedgeDelayMs: 10, probeBytes: 16, slowWindowMs: 30, minimumRate: 100 * 1024};
+
+function tiered(t, serve, {origins = nodes, primaryCount = 1, data = payload} = {}) {
+  vi.useFakeTimers();
+  t.onTestFinished(() => vi.useRealTimers());
+  const requests = [];
+  const fetchImpl = async (input, init) => {
+    const url = new URL(input);
+    if (url.pathname === '/_eagler/resource-routes') {
+      const path = url.searchParams.get('path');
+      return route(data.length, {path: new URL(path, source).pathname, primaryCount, sources: origins.map(origin => origin + path)});
+    }
+    requests.push([url.origin, init.headers.get('Range')]);
+    return serve(url, init);
+  };
+  const download = (url = source, init, progress) => createResourceDownloader({fetchImpl})(url, init, progress);
+  return {download, requests};
+}
+const language = new URL('/language/th07/zh.zip', source);
+const standby = 'https://c.example';
+
+test('cold and warm downloads wait for primary data even when duplicate URLs precede the standby', async t => {
+  const {download, requests} = tiered(t, async (url, init) => {
+    await new Promise(resolve => setTimeout(resolve, 999));
+    return partial(url, init);
+  }, {origins: [nodes[0], ...nodes], primaryCount: 2});
+  for (const url of [source, language]) {
+    const result = download(url);
+    await vi.advanceTimersByTimeAsync(999);
+    assert.deepEqual(new Uint8Array(await (await result).arrayBuffer()), payload);
+  }
+  assert.deepEqual(requests, [[nodes[0], null], [nodes[0], null]]);
+});
+
+test('equal primaries still race without contacting their standby', async t => {
+  const {download, requests} = tiered(t, (url, init) => url.origin === nodes[0] ? new Promise(() => {}) : partial(url, init),
+    {origins: [...nodes, standby], primaryCount: 2});
+  assert.deepEqual(new Uint8Array(await (await download()).arrayBuffer()), payload);
+  assert.deepEqual(requests, nodes.map(origin => [origin, 'bytes=0-511']));
+});
+
+test('one primary 404 leaves a healthy peer to finish without contacting the standby', async t => {
+  const {download, requests} = tiered(t, async (url, init) => {
+    if (url.origin === nodes[0]) return new Response(null, {status: 404});
+    if (url.origin === nodes[1]) await new Promise(resolve => setTimeout(resolve, 999));
+    return partial(url, init);
+  }, {origins: [...nodes, standby], primaryCount: 2});
+  const result = download();
+  await vi.advanceTimersByTimeAsync(999);
+  assert.deepEqual(new Uint8Array(await (await result).arrayBuffer()), payload);
+  assert.deepEqual(requests.map(([origin]) => origin), nodes);
+});
+
+test('a surviving hung primary gets one second from the initial race, even if the first standby fails', async t => {
+  const last = 'https://d.example';
+  const {download, requests} = tiered(t, async (url, init) => {
+    if (url.origin === nodes[1]) return new Promise(() => {});
+    if (url.origin === last) return partial(url, init);
+    if (url.origin === nodes[0]) await new Promise(resolve => setTimeout(resolve, 600));
+    return new Response(null, {status: 503});
+  }, {origins: [...nodes, standby, last], primaryCount: 2});
+  const result = download();
+  await vi.advanceTimersByTimeAsync(999);
+  assert.deepEqual(requests.map(([origin]) => origin), nodes);
+  await vi.advanceTimersByTimeAsync(1);
+  assert.deepEqual(requests.map(([origin]) => origin), [...nodes, standby, last]);
+  assert.deepEqual(new Uint8Array(await (await result).arrayBuffer()), payload);
+});
+
+test('when both primaries fail the standby starts immediately with a full request', async t => {
+  const {download, requests} = tiered(t, (url, init) => url.origin === standby
+    ? partial(url, init) : new Response(null, {status: 503}), {origins: [...nodes, standby], primaryCount: 2});
+  assert.deepEqual(new Uint8Array(await (await download()).arrayBuffer()), payload);
+  assert.deepEqual(requests, [...nodes.map(origin => [origin, 'bytes=0-511']), [standby, null]]);
+});
+
+test('a route with zero primaries can use successive standbys', async t => {
+  const {download, requests} = tiered(t, (url, init) =>
+    url.origin === nodes[0] ? new Response(null, {status: 503}) : partial(url, init), {primaryCount: 0});
+  assert.deepEqual(new Uint8Array(await (await download()).arrayBuffer()), payload);
+  assert.deepEqual(requests, [[nodes[0], null], [nodes[1], null]]);
+});
+
+test('a primary file 404 fails over immediately and does not affect the next file', async t => {
+  const {download, requests} = tiered(t, (url, init) => url.origin === nodes[0] && url.pathname === source.pathname
+    ? new Response(null, {status: 404}) : partial(url, init));
+  assert.deepEqual(new Uint8Array(await (await download()).arrayBuffer()), payload);
+  await download(language);
+  assert.deepEqual(requests, [[nodes[0], null], [nodes[1], null], [nodes[0], null]]);
+});
+
+for (const failure of ['503', 'connection']) test(`a primary ${failure} cools for 60 seconds without moving an active file`, async t => {
+  const {download, requests} = tiered(t, (url, init) => {
+    if (url.origin === nodes[0] && url.pathname === source.pathname) {
+      if (failure === 'connection') throw new TypeError('Disconnected');
+      return new Response(null, {status: 503});
+    }
+    if (url.pathname === language.pathname) return partial(url, init, payload, bytes => paced(bytes, 256, 250));
+    return partial(url, init);
+  });
+  await download();
+  await vi.advanceTimersByTimeAsync(59_999);
+  const ongoing = download(language);
+  await vi.advanceTimersByTimeAsync(1);
+  await download(new URL('/shared/sound.zip', source));
+  await vi.advanceTimersByTimeAsync(500);
+  assert.deepEqual(new Uint8Array(await (await ongoing).arrayBuffer()), payload);
+  assert.deepEqual(requests, [[nodes[0], null], [nodes[1], null], [nodes[1], null], [nodes[0], null]]);
+});
+
+test('headers alone trigger a hedge at one second and the primary can still win', async t => {
+  let primary, backup;
+  const {download, requests} = tiered(t, (url, init) => {
+    if (url.origin === nodes[0]) return abortable(init.signal, controller => {primary = controller;});
+    backup = init.signal;
+    return new Promise(() => {});
+  });
+  const result = download();
+  await vi.advanceTimersByTimeAsync(999);
+  assert.deepEqual(requests, [[nodes[0], null]]);
+  await vi.advanceTimersByTimeAsync(1);
+  assert.deepEqual(requests, [[nodes[0], null], [nodes[1], 'bytes=0-511']]);
+  primary.enqueue(payload); primary.close();
+  assert.deepEqual(new Uint8Array(await (await result).arrayBuffer()), payload);
+  assert.equal(backup.aborted, true);
+});
+
+test('cancellation during the first second never starts the standby', async t => {
+  const controller = new AbortController();
+  const {download, requests} = tiered(t, (url, init) => abortable(init.signal));
+  const result = download(source, {signal: controller.signal});
+  await vi.advanceTimersByTimeAsync(999);
+  controller.abort();
+  await assert.rejects(result, {name: 'AbortError'});
+  await vi.advanceTimersByTimeAsync(4_000);
+  assert.deepEqual(requests, [[nodes[0], null]]);
+});
+
+test('no progress waits four idle seconds before resuming instead of starting a speed probe', async t => {
+  const data = new Uint8Array(128 * 1024).fill(33);
+  const {download, requests} = tiered(t, (url, init) => url.origin === nodes[0]
+    ? abortable(init.signal, controller => controller.enqueue(data.slice(0, 32))) : partial(url, init, data), {data});
+  const result = download();
+  await vi.advanceTimersByTimeAsync(3_999);
+  assert.deepEqual(requests, [[nodes[0], null]]);
+  await vi.advanceTimersByTimeAsync(1);
+  assert.deepEqual(new Uint8Array(await (await result).arrayBuffer()), data);
+  assert.deepEqual(requests, [[nodes[0], null], [nodes[1], 'bytes=32-']]);
+});
+
+const KiB = 1024;
+const largePayload = Uint8Array.from({length: 192 * KiB}, (_, i) => i % 251);
+const slowPrimary = (url, init) => partial(url, init, largePayload, bytes => paced(bytes, 8 * KiB, 450));
+
+test('a faster 64 KiB sample overlaps the still-running primary and continues after the sample', async t => {
+  const progress = [];
+  const {download, requests} = tiered(t, async (url, init) => {
+    if (url.origin === nodes[0]) return slowPrimary(url, init);
+    await new Promise(resolve => setTimeout(resolve, 200));
+    return partial(url, init, largePayload);
+  }, {data: largePayload});
+  const result = download(source, {}, (loaded, total, url) => progress.push([loaded, new URL(url).origin]));
+  await vi.advanceTimersByTimeAsync(2_999);
+  assert.deepEqual(requests, [[nodes[0], null]]);
+  await vi.advanceTimersByTimeAsync(1);
+  assert.deepEqual(requests[1], [nodes[1], `bytes=${56 * KiB}-${120 * KiB - 1}`]);
+  await vi.advanceTimersByTimeAsync(150);
+  assert.deepEqual(progress.at(-1), [64 * KiB, nodes[0]]);
+  await vi.advanceTimersByTimeAsync(250);
+  assert.deepEqual(new Uint8Array(await (await result).arrayBuffer()), largePayload);
+  assert.deepEqual(requests.slice(2), [[nodes[1], `bytes=${120 * KiB}-`]]);
+});
+
+test('a 1 second sample exactly 25% faster keeps the primary', async t => {
+  let sample;
+  const {download, requests} = tiered(t, (url, init) => {
+    if (url.origin === nodes[0]) return slowPrimary(url, init);
+    sample = init.signal;
+    return partial(url, init, largePayload, bytes => new ReadableStream({start(controller) {
+      controller.enqueue(bytes.slice(0, 20 * KiB));
+    }}));
+  }, {data: largePayload});
+  const result = download();
+  await vi.advanceTimersByTimeAsync(3_999);
+  assert.equal(sample.aborted, false);
+  await vi.advanceTimersByTimeAsync(1);
+  assert.equal(sample.aborted, true);
+  await vi.advanceTimersByTimeAsync(7_000);
+  assert.deepEqual(new Uint8Array(await (await result).arrayBuffer()), largePayload);
+  assert.deepEqual(requests, [[nodes[0], null], [nodes[1], `bytes=${56 * KiB}-${120 * KiB - 1}`]]);
+});
+
+for (const status of [404, 503]) test(`a probe HTTP ${status} keeps the primary and only a service outage cools the standby`, async t => {
+  const {download, requests} = tiered(t, (url, init) => url.origin === nodes[0]
+    ? slowPrimary(url, init) : new Response(null, {status}), {data: largePayload});
+  for (const url of [source, language]) {
+    const result = download(url);
+    await vi.advanceTimersByTimeAsync(11_000);
+    assert.deepEqual(new Uint8Array(await (await result).arrayBuffer()), largePayload);
+  }
+  assert.deepEqual(requests.map(([origin]) => origin), status === 404 ? [...nodes, ...nodes] : [...nodes, nodes[0]]);
+});
 
 test('a broken transfer resumes from the last byte when there is only one download node', async () => {
   const ranges = [];

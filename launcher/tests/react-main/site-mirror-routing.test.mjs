@@ -82,6 +82,26 @@ test('nested shells discover resources at the mirror origin root', async () => {
   assert.equal(h.requests[1].url,'https://second.test/_eagler/resource-routes?path=%2Fgames%2Fth09%2Fth09.data');
 });
 
+for (const status of [401, 403]) test(`discovery preserves HTTP ${status} for the downloader`, async () => {
+  const h = harness(() => new Response(null, {status}));
+  const response = await h.router.run(scopeUrl.origin + '/_eagler/resource-routes?path=%2Fgames%2Ffile', value => value);
+  assert.equal(response.status, status);
+  assert.equal(h.requests.length, 1);
+});
+
+test('a missing resource route does not demote the primary for other files', async () => {
+  const h = harness(request => {
+    const url = new URL(request.url);
+    if (url.origin === scopeUrl.origin && url.searchParams.get('path') === '/games/missing.data') {
+      return new Response(null, {status:404});
+    }
+    return new Response(url.origin);
+  });
+  const discover = path => h.router.run(scopeUrl.origin + '/_eagler/resource-routes?path=' + encodeURIComponent(path), read);
+  assert.equal(await discover('/games/missing.data'), 'https://second.test');
+  assert.equal(await discover('/shared/font.otf'), scopeUrl.origin);
+});
+
 test('build pins deployment configuration, metadata and descriptors to the shell release', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'site-mirror-build-'));
   t.onTestFinished(async () => {const {rm} = await import('node:fs/promises'); await rm(directory, {recursive:true,force:true});});

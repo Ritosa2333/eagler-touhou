@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createNativeMatch} from '../web/native-match.mjs';
 import {createVersusPause} from '../web/native-versus-pause.mjs';
 import {createRollbackMatch} from '../web/native-match-rollback.mjs';
+import {packTouch} from '../web/touch-input.js';
 import {createSelectionInputGate} from '../web/native-selection-input-gate.mjs';
 import {roomDisplayLanguage} from '../../../common/contracts/th03/story-languages.mjs';
 import {createConfirmedDriver,createConfirmedReplica} from '../web/native-confirmed-driver.mjs';
@@ -312,6 +313,19 @@ test('a short X during Warning survives rewind and reaches both lanes once on th
  assert.deepEqual(tape,[[0,0],[0,0],[20,24],[8,0]]);
 });
 
+test('disabled focus sends no input change while preserving packed touch movement',()=>{
+ const motion={active:true,begin:true,unlimited:true,x:-37,y:19};
+ for(const focus of [false,true]){
+  const sent=[];
+  const engine={_th03_classic_scene:()=>9,_th03_classic_surrender_allowed:()=>1,_th03_classic_paused:()=>0,
+   _th03_classic_defer_audio(){},_th03_classic_capture:()=>0};
+  const match=createRollbackMatch({seat:0,channel:{send:text=>sent.push(JSON.parse(text).input)},engine,
+   options:{focus},sample:()=>packTouch(512|64|4,motion)});
+  match.tick();
+  assert.deepEqual(sent,[packTouch(512|4|(focus?64:0),motion)]);
+ }
+});
+
 test('battle stalls do not queue a long history of stale local controls',()=>{
  const sent=[];let sampled=0;
  const engine={_th03_classic_scene:()=>9,_th03_classic_surrender_allowed:()=>1,_th03_classic_paused:()=>0,
@@ -401,4 +415,14 @@ for(const surrender of [0,1])test(`a scheduled correction preserves the paint ti
  peerFrames.length=0;stepTime=0;
  for(let i=0;i<5;i++)match.tick();
  assert.deepEqual(peerFrames,[[9,40],[10,48],[11,56],[12,64],[13,64]],'the display never reads an unconfirmed pose');
+ // A slow paint yields, but a fast one can finish the remaining five ticks.
+ for(let i=0;i<6;i++)match.tick();
+ channel.onmessage({data:JSON.stringify({type:'native-rollback-input',frame:9,input:8})});
+ tasks.shift()();
+ assert.equal(match.pacing.recoveryFrames,7);
+ stepTime=3;match.tick();
+ assert.equal(match.pacing.recoveryFrames,5,'paint still respects the recovery time budget');
+ stepTime=0.5;match.tick();
+ assert.equal(match.frame,21,'finish recovery and present the queued live tick');
+ assert.equal(events.filter(value=>value===20).length,1,'sample the queued input only once');
 });

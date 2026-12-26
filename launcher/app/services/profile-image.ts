@@ -136,6 +136,17 @@ export async function prepareCroppedProfileImage(file:File,kind:ProfileImageKind
   } finally {URL.revokeObjectURL(url);}
 }
 
+export function roomAvatarDataUrl(thumbnail: Blob) {
+  if (!['image/webp', 'image/jpeg'].includes(thumbnail.type) || !thumbnail.size || thumbnail.size > ROOM_AVATAR_MAX_BYTES)
+    throw new ProfileImageError('readFailed');
+  return new Promise<string>((resolve, reject) => {
+    const reader = new window.FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new ProfileImageError('readFailed'));
+    reader.readAsDataURL(thumbnail);
+  });
+}
+
 export async function prepareRoomAvatarThumbnail(image: HTMLImageElement, crop: ProfileImageCrop) {
   const canvas = drawProfileCrop(image, crop, PROFILE_IMAGE_ASPECT.avatar, ROOM_AVATAR_SIZE);
   try {
@@ -144,14 +155,7 @@ export async function prepareRoomAvatarThumbnail(image: HTMLImageElement, crop: 
       thumbnail = await encodeCanvas(canvas, 'image/webp', 0.45);
     if (thumbnail.type !== 'image/webp' || thumbnail.size > ROOM_AVATAR_MAX_BYTES)
       thumbnail = await encodeCanvas(canvas, 'image/jpeg', 0.65);
-    if (!['image/webp', 'image/jpeg'].includes(thumbnail.type) || !thumbnail.size || thumbnail.size > ROOM_AVATAR_MAX_BYTES)
-      throw new ProfileImageError('readFailed');
-    return await new Promise<string>((resolve, reject) => {
-      const reader = new window.FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.onerror = () => reject(new ProfileImageError('readFailed'));
-      reader.readAsDataURL(thumbnail);
-    });
+    return await roomAvatarDataUrl(thumbnail);
   } finally { canvas.width = canvas.height = 0; }
 }
 

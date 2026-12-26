@@ -5,6 +5,13 @@ import type {keyboardActionCodes} from '../../../src/launcher/keyboard-preferenc
 export type InputAction=keyof typeof keyboardActionCodes;
 export const inputActionOrder:readonly InputAction[]=['up','down','left','right','shoot','bomb','focus','action','pause','confirm','skip','restart'];
 export const th03Actions:readonly InputAction[]=['up','down','left','right','shoot','bomb','focus','action','pause','confirm'];
+export const fightingActions: readonly InputAction[] = ['up','down','left','right','shoot','bomb','action','focus','pause'];
+export function fightingActionNames(t:ReturnType<typeof useLocale>['t']){
+  return {
+    shoot:`A | ${t('touch.fighting.light')}`,bomb:`B | ${t('touch.fighting.heavy')}`,
+    action:`C | ${t('touch.fighting.projectile')}`,focus:`D | ${t('touch.fighting.dash')}`,
+  };
+}
 export const inputActionNames={shoot:'input.action.shoot',bomb:'input.action.bomb',focus:'input.action.focus',pause:'input.action.pause',up:'input.action.up',down:'input.action.down',left:'input.action.left',right:'input.action.right',skip:'input.action.skip',confirm:'input.action.confirm',action:'input.action.action',restart:'input.action.restart'} as const;
 
 /** Keyboard and controller use the same familiar action/binding table. */

@@ -2,6 +2,7 @@ import {test, beforeAll as before} from 'vitest';
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 import {fileURLToPath} from 'node:url';
+import {createKeyboardInputBridge} from '../../../common/browser/keyboard-input-bridge.mjs';
 let createGamepadMappingModel,gamepadActionBits,createPlayerGamepad,createKeyboardPreferences,KeyboardMapping;
 before(async()=>{
   const result=await build({stdin:{resolveDir:fileURLToPath(new URL('../../',import.meta.url)),contents:`export * from './src/launcher/gamepad-mapping.mts';export * from './src/launcher/keyboard-preferences.mts';export * from './src/launcher/keyboard-mapping.mts';export * from './app/services/player-gamepad.ts';`},bundle:true,write:false,format:'esm',platform:'node'});
@@ -45,6 +46,37 @@ test('keyboard-like Gamepad fallback remains outside physical gamepad mapping',(
 });
 test('disabled frontend mapping explicitly returns the original native owner',()=>{
   const f=fixture();f.owner.setEnabled(false);f.press(0);assert.equal(f.owner.sample(0,true),-1);
+});
+test('th12 SDL uses a standard controller by default and respects remaps, focus and spectator state',()=>{
+  const f=fixture(),window=new EventTarget(),document=Object.assign(new EventTarget(),{visibilityState:'visible',hasFocus:()=>true});
+  const identity={protocol:'eagler-touhou/1',game:'th12',epoch:1,targetOrigin:'https://example.test',launched:true,spectator:false};
+  const target={};
+  createKeyboardInputBridge({...identity,target,origin:identity.targetOrigin,ready:()=>true});
+  const runtime={getInputContext:()=>({...identity,target}),subscribe:()=>()=>{}};
+  const model=createGamepadMappingModel({storage:null,getGamepads:()=>[f.pad]});
+  const service=createPlayerGamepad({runtime,model,window,document,playerOpen:()=>true});
+  try{
+    const sample=()=>target.__eaglerGamepadInputBridge.sample(0);
+    assert.equal(sample(),0);
+    f.press(13);assert.equal(sample(),32);f.press(13,false);assert.equal(sample(),0);
+    f.pad.axes[0]=.5;assert.equal(sample(),0);
+    f.pad.axes[0]=.6;f.press(0);assert.equal(sample(),129);
+    f.press(4);assert.equal(sample(),133);f.press(4,false);
+    document.hasFocus=()=>false;assert.equal(sample(),0);
+    document.hasFocus=()=>true;assert.equal(sample(),0);
+    f.pad.axes[0]=0;f.press(0,false);assert.equal(sample(),0);
+    document.activeElement={closest:()=>true};f.press(0);assert.equal(sample(),0);
+    document.activeElement=null;assert.equal(sample(),0);f.press(0,false);assert.equal(sample(),0);
+    assert.equal(model.getSnapshot().enabled,false);
+    model.refresh();model.select(0,f.key);model.bind(f.key,'shoot',[{kind:'button',index:3}]);model.setEnabled(true);
+    assert.equal(sample(),0);f.press(0);assert.equal(sample(),0);
+    f.press(3);assert.equal(sample(),1);
+    identity.spectator=true;assert.equal(sample(),0);
+    identity.spectator=false;assert.equal(sample(),0);
+    f.press(3,false);f.press(0,false);model.setEnabled(false);assert.equal(sample(),0);
+    f.press(3);assert.equal(sample(),0);f.press(0);assert.equal(sample(),1);
+    identity.launched=false;assert.equal(sample(),0);
+  }finally{service.dispose();}
 });
 test('TH075 samples its own fighting defaults and saved bindings instead of the STG profile',()=>{
   const f=fixture();

@@ -4,7 +4,7 @@ import {decodeContent,installAssets} from './data.mjs';
 import {fontCells} from './font-cells.mjs';
 import {createAudio} from './audio.mjs';
 import {viewer,saveRoom,decode} from './managed-replay.mjs';
-import {createStore,roomDisplayConfig} from './storage.mjs';
+import {createStore,roomDisplayConfig,SAVE_ROOT} from './storage.mjs';
 import {managedInput} from './managed-input.mjs';
 import {createPointerRouter} from './pointer.mjs';
 import {createDirectInputBridge} from './direct-input-bridge.mjs';
@@ -12,11 +12,12 @@ import {joinRoom,watchRoom,tick,sampleInput} from './managed-room.mjs';
 
 const protocol='eagler-touhou/1',game='th04',q=new URL(location.href).searchParams;
 const epoch=Number(q.get('runtimeEpoch')),mp=q.get('runtimeVariant')==='multiplayer';
+const session={game,generation:q.get('gameGeneration'),epoch};
 const canvas=document.querySelector('canvas'),fonts=new Map();
 const emit=msg=>parent.postMessage({protocol,game,epoch,...msg},location.origin);
 const fail=e=>{console.error(e);emit({event:'error',message:e.message,error:e.message});stop();};
 let m,assets,store,audio,options={},active=false,api,raf,serial,first,language;
-let levels=[1,1],panelRouter,leftShift=false;
+let levels=[1,1],panelRouter,leftShift=false,musicMode=-1;
 const menuTaps=new Set();
 let pendingEdits='';
 function clearSoloKeys(){
@@ -78,7 +79,7 @@ function live(msg){
 globalThis.__eaglerDirectInputBridge=createDirectInputBridge({protocol,game,epoch,origin:location.origin,ready:()=>active,dispatch:live});
 async function mount(){
     if(m)return;
-    const sound={measure:()=>-1,akyuAvailable:false};
+    const sound={measure:()=>-1,musicMode,get akyuAvailable(){return !!audio?.akyuAvailable;}};
     for(const method of ['bank','song','select','action','sound','focus'])sound[method]=(...args)=>audio?.[method](...args);
     m=await factory({canvas,eaglerAudio:sound,eaglerError:console.error});
     if(mp&&!options.replayViewer){
@@ -95,7 +96,7 @@ async function prepare(){
     await mount();
     if(m.eaglerFontCells)return;
     m.eaglerFontCells=await fontCells(fonts);
-    installAssets(m,assets);
+    installAssets(m,assets,mp ? undefined : SAVE_ROOT);
     if(language && language!=='ja')m.ccall('th05_language_configure',null,['string','string'],[language,language]);
     if(!m._th05_initialize())throw Error('TH04 初始化失败');
     m._th05_options(options.alwaysHitbox?1:0,0);
@@ -169,6 +170,7 @@ async function command(msg){
         case 'configure':case 'resources':
             if(msg.command==='configure'){
                 options=msg.options??{};language=msg.language;
+                musicMode=msg.music==='none'?0:options.musicSource==='akyu'?3:msg.music==='ogg'?2:-1;
                 if(options.netplayDisableCheatMovement&&options.touchMovementMode==='touch-unlimited')
                     options.touchMovementMode='touch';
                 globalThis.Module.eaglerOptions=options;
@@ -183,7 +185,9 @@ async function command(msg){
                 await preview();emit({event:'first-frame',launchSerial:serial});return;
             }
             if(m)stop();
-            audio=await createAudio({separateEffects:mp});
+            const readTrack=musicMode===3 && typeof parent.__eaglerReadRuntimeMusicV1==='function'
+                ? (id,signal)=>parent.__eaglerReadRuntimeMusicV1({...session,path:'/bgm/akyu/'+id+'.ogg',signal}) : null;
+            audio=await createAudio({separateEffects:mp,readTrack});
             audio.setAudioLevels(...levels);
             await prepare();
             active=true;
@@ -230,7 +234,7 @@ addEventListener('message',e=>{
 });
 addEventListener('pagehide',stop);
 try{
-    const data=await parent.__eaglerPrepareManagedRuntimeDataV1({game,generation:q.get('gameGeneration'),epoch});
+    const data=await parent.__eaglerPrepareManagedRuntimeDataV1(session);
     assets=await decodeContent(data.buffer);
     emit({event:'ready',saveRoot:mp?'/savesth04mp':'/savesth04',roomPreview:mp});
 }catch(e){fail(e);}

@@ -221,6 +221,3 @@ def apply_menu(replace):
             'value = "日本語"; break;')
     replace(menu, 'case ClassicOpOptionsChoice::hit_point: return translate',
             'case ClassicOpOptionsChoice::mute_when_unfocused: return translate("非アクティブ消音", "Mute on blur", "失焦静音", "失焦靜音");\n        case ClassicOpOptionsChoice::hit_point: return translate')
-    replace(menu, '"IxinorTyan优化与补充", 0U', '''config_.language == ClassicLanguage::english ? "Port: IxinorTyan" :
-            config_.language == ClassicLanguage::japanese ? "移植調整: IxinorTyan" :
-            config_.language == ClassicLanguage::chinese_traditional ? "IxinorTyan優化與補充" : "IxinorTyan优化与补充", 0U''')

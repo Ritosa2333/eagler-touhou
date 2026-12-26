@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {REQUIRED, encodeContent, decodeContent} from '../../ports/th04/web/data.mjs';
+import {REQUIRED, encodeContent, decodeContent, installAssets} from '../../ports/th04/web/data.mjs';
 
 // A PF directory with a single one-byte member. No retail assets are needed.
 function archive(marker) {
@@ -24,6 +24,28 @@ test('th04 requires distinct gameplay and ending archives', async () => {
     await assert.rejects(encodeContent([game]), /Missing TH04 content/);
     await assert.rejects(encodeContent([game, game]), /Duplicate asset/);
     await assert.rejects(encodeContent([game, [REQUIRED[1], game[1]]]), /格式不正确/);
+});
+
+test('th04 imports valid legacy solo saves without changing the package or room files', () => {
+    const assets = new Map([[REQUIRED[0], archive('ST00.BB')], [REQUIRED[1], archive('_ED000.TXT')]]);
+    const root = '/savesth04';
+    const score = new Uint8Array(1960), config = new Uint8Array([2,3,2,2,1,0,0,0,0,10]);
+    const saved = new Map([['MIKO.CFG',config], ['GENSOU.SCR',score]]);
+    const files = new Map();
+    const FS = {mkdirTree(){}, chdir(){}, writeFile:(path,bytes)=>files.set(path,bytes),
+        readdir:path=>{assert.equal(path,root);return [...saved.keys()];},
+        readFile:path=>saved.get(path.slice(root.length+1))};
+    installAssets({FS},assets,root);
+    assert.deepEqual(files.get('/data/GENSOU.SCR'),score);
+    assert.deepEqual(files.get('/data/MIKO.CFG'),config);
+    assert.equal(assets.size,2);
+    files.clear();
+    installAssets({FS},assets);
+    assert.equal(files.size,2);
+    saved.set('MIKO.CFG',new Uint8Array(1));
+    installAssets({FS},assets,root);
+    assert.equal(files.has('/data/MIKO.CFG'),false);
+    assert.deepEqual(files.get('/data/GENSOU.SCR'),score);
 });
 
 test('th04 native import verifies both archives and isolates loaded bytes', async () => {

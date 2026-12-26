@@ -29,7 +29,6 @@ import { UiTheme } from './ui/theme';
 import { BackgroundController } from './components/launcher/CustomBackground';
 import { UiScrollbars } from './ui/scrollbars';
 import { isLauncherHomePath } from './navigation/addresses';
-import UptimeRoute from './routes/uptime';
 import {StandalonePageLoading} from './standalone-pages';
 import { helpDocumentAtPath, isStandalonePage, isTh09RatingPage } from './components/documents/catalog';
 import { isPreviewOnlyPage } from './release-features';
@@ -116,8 +115,6 @@ export function HydrateFallback() {
     <Suspense fallback={<StandalonePageLoading titleKey={help.title}/>}>
       <HelpRoute />
     </Suspense>
-  ) : isStandalonePage(pathname) && !isPreviewOnlyPage(pathname) ? (
-    <UptimeRoute />
   ) : (
     <InitialLauncher />
   );

@@ -227,13 +227,22 @@ with sync_playwright() as pw:
                     const result=q=>new Promise((resolve,reject)=>{
                         q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);
                     });
-                    const db=await result(indexedDB.open('/savesth04mp'));
-                    const rows=await result(db.transaction('FILE_DATA').objectStore('FILE_DATA').getAll());
-                    db.close();
-                    return rows.filter(row=>row.contents).map(row=>{
-                        const r=decode(row.contents);
-                        return [r.frames,r.rules[0],r.rules[4]];
-                    });
+                    const name='/savesth04mp', deadline=performance.now()+15000;
+                    while(performance.now()<deadline){
+                        if((await indexedDB.databases()).some(db=>db.name===name&&db.version===21)){
+                            const db=await result(indexedDB.open(name));
+                            try{
+                                const rows=await result(db.transaction('FILE_DATA').objectStore('FILE_DATA').getAll());
+                                const files=rows.filter(row=>row.contents);
+                                if(files.length)return files.map(row=>{
+                                    const r=decode(row.contents);
+                                    return [r.frames,r.rules[0],r.rules[4]];
+                                });
+                            }finally{db.close();}
+                        }
+                        await new Promise(resolve=>setTimeout(resolve,100));
+                    }
+                    throw Error('Timed out waiting for the first confirmed replay');
                 }""")
                 assert replay==[[120,3,2]],replay
             print("challenge and saved recordings passed",flush=True)

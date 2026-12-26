@@ -5,7 +5,6 @@ import {normalizeGameVersion,descriptorGameVersion} from "../../package/game-ver
 import {validateReleaseCatalog} from "../../release-catalog.mjs";
 import type {GameVersion} from "../../src/contracts/package-read-models.mts";
 import {PACKAGE_DESCRIPTOR_SCHEMA} from '../../package/package-descriptor.mjs';
-import {pc98RequiredBlockFiles} from '../../package/pc98-block-selection.mjs';
 import {fetchPublishedPackage, installPublishedPackage, repairInstalledPackage} from '../../package/package-launcher.mjs';
 import {fetchPackageFile, installPackageFromAcquisition, installParsedPackageZip, type PackageInstallTotalsListener} from '../../package/package-installer.mjs';
 import {parsePackageZip} from '../../package/package-zip.mjs';
@@ -114,8 +113,8 @@ export function checkPreparationAbort(signal?: AbortSignal): void {
 }
 export const preparationErrorText = (error: unknown) => error instanceof Error ? error.message : String(error);
 const isOgg = (music: MusicMode) => music === 'ogg-stream' || music === 'ogg-full' || music === 'ogg-akyu';
-const isPC98 = (game: GameId) => game === 'th01' || game === 'th02' || game === 'th03' || game === 'th04';
-const isNativePC98 = (game: GameId): game is 'th02'|'th03' => game === 'th02' || game === 'th03';
+const isNativePC98 = (game: GameId) => game === 'th02' || game === 'th03' || game === 'th04';
+const isPC98 = (game: GameId) => game === 'th01' || isNativePC98(game);
 const incompatiblePC98 = (game: GameId, descriptor: PackageDescriptor) => isNativePC98(game) &&
   (descriptor.runtimeRequirement?.dataLayout !== PRODUCT_GAMES[game].dataLayout || !!descriptor.components?.['pc98-manifest']);
 function requiredShared(game: GameId) {const product = PRODUCT_GAMES[game]; return 'requiredShared' in product ? product.requiredShared : [];}
@@ -216,7 +215,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     if (!descriptor || !hosted?.gameData.source) return null;
     const policy = PRODUCT_GAMES[game].musicRuntime;
     const eagerOgg = !('onDemandOgg' in policy && policy.onDemandOgg) &&
-      (['th01','th02','th03','th04'].includes(game) ? request.music === 'ogg-akyu' : isOgg(request.music));
+      (isPC98(game) ? request.music === 'ogg-akyu' : isOgg(request.music));
     checkPreparationAbort(request.signal);
     try {
       request.onAcquisitionActivity?.(true);
@@ -379,11 +378,8 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       if (!needsNativeData && !pc98Update) installed = await repair(installed, request);
       if (isPC98(game)) {
         const generation = installed.generation!;
-        const diskFiles = !needsNativeData && !pc98Update && game !== 'th01' && !isNativePC98(game) && generation.descriptor.components?.['pc98-manifest']
-          ? pc98RequiredBlockFiles(generation.descriptor, {game, language: request.language, multiplayer: isMultiplayerProductId(request.productId), replay: request.replay}) : [];
-        const missingDisk = diskFiles.some(id => !generation.files[id]?.objectId);
         const legacyTh01 = game === 'th01' && generation.descriptor.runtimeRequirement?.dataLayout === 'sha256-967f66a7de83b3e5580afa2bc0db41aac8b8c41ec90eb4b6767286570d76a579';
-        if ((missingDisk && !metadataSnapshot.releaseCatalog) || (legacyTh01 && !metadataSnapshot.siteManifest)) {
+        if (legacyTh01 && !metadataSnapshot.siteManifest) {
           try {await metadata.initialize();} catch {checkPreparationAbort(request.signal);}
           metadataSnapshot = metadata.getSnapshot();
         }
@@ -392,7 +388,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
         const incompatible = !isLegacyPreloadPackage(generation) && !!hostedLayout && !!installedLayout && hostedLayout !== installedLayout;
         const published = originalResourcesRequireImport(metadataSnapshot.siteManifest, game)
           ? undefined : metadataSnapshot.releaseCatalog?.games[game];
-        if (needsNativeData || incompatible || pc98Update || (missingDisk && published && published.revision !== generation.descriptor.revision)) {
+        if (needsNativeData || incompatible || pc98Update) {
           if (!published) throw new GameDataAcquisitionError(t('package.incompatibleUpdateUnavailable'));
           request.onAcquisitionActivity?.(true);
           try {

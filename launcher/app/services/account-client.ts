@@ -1,21 +1,10 @@
+import {accountOrigin} from '../navigation/addresses';
 import { accountsEnabled } from '../release-features';
 import { openMailCaptcha } from './mail-captcha';
 
 const transientStatuses = new Set([502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 527]);
-const edgeOrigin = import.meta.env?.VITE_ACCOUNT_EDGE_ORIGIN;
-const directOrigin = import.meta.env?.VITE_ACCOUNT_DIRECT_ORIGIN;
-type AccountRegion = 'direct' | 'edge';
-let accountRegion: AccountRegion | undefined;
-
-function configuredAccountOrigins() {
-  const site = globalThis.location?.origin;
-  if (!site?.startsWith('https://')) return null;
-  const domain = site.slice('https://'.length);
-  return edgeOrigin === `https://api.${domain}` && directOrigin === `https://direct-api.${domain}`
-    ? {edge: edgeOrigin, direct: directOrigin} : null;
-}
 type RequestOptions = {signal?: AbortSignal; query?: URLSearchParams; responseType?: 'json' | 'blob'; timeoutMs?: number; emailCaptcha?: boolean; anonymous?: boolean; fresh?: boolean; cacheOwner?: string};
-type AccountReady = {origin: string; region?: AccountRegion; mailCaptcha: boolean};
+type AccountReady = {origin: string; mailCaptcha: boolean};
 type SharedRead<T> = {controller: AbortController; result: Promise<T>; waiters: number};
 const activeRequests = new Set<AbortController>();
 const readiness = new Map<string, SharedRead<AccountReady | null>>();
@@ -132,9 +121,7 @@ async function probeAccountOrigin(origin: string, signal: AbortSignal): Promise<
     if (!response.ok) return null;
     const data = await response.json();
     if (data?.ready !== true) return null;
-    const region = response.headers.get('X-Eagler-Account-Route');
-    return {origin, region: region === 'direct' || region === 'edge' ? region : undefined,
-      mailCaptcha: data.mailCaptcha === true};
+    return {origin, mailCaptcha: data.mailCaptcha === true};
   } catch {
     return null;
   } finally {
@@ -152,44 +139,6 @@ function accountReady(origin: string, signal?: AbortSignal): Promise<AccountRead
     if (value && !probeSignal.aborted) readyOrigins.set(origin, {value, until:Date.now() + readinessTtlMs});
     return value;
   }, signal);
-}
-
-async function selectAccountEndpoint(signal?: AbortSignal) {
-  const origins = configuredAccountOrigins();
-  if (!origins) return accountReady('', signal);
-  const {edge, direct} = origins;
-  let siteReady: ReturnType<typeof accountReady> | undefined;
-  if (accountRegion === 'direct') {
-    siteReady = accountReady(direct, signal);
-    const ready = await siteReady;
-    return ready ?? accountReady('', signal);
-  }
-  if (accountRegion === 'edge') {
-    const ready = await accountReady(edge, signal);
-    if (ready?.region === 'direct') {
-      accountRegion = 'direct';
-      return (await accountReady(direct, signal)) ?? accountReady('', signal);
-    }
-    if (ready) return ready;
-    const fallback = await accountReady(direct, signal);
-    if (fallback?.region === 'direct') {
-      accountRegion = 'direct';
-      return fallback;
-    }
-    return fallback;
-  }
-
-  // The overseas site itself may be served by Cloudflare and have no same-origin API.
-  siteReady = accountReady(direct, signal);
-  const edgeReady = accountReady(edge, signal);
-  const first = await Promise.any([siteReady, edgeReady].map(async probe => {
-    const ready = await probe;
-    if (!ready) throw new Error('Account ingress unavailable');
-    return ready;
-  })).catch(() => null);
-  accountRegion = first?.region;
-  if (accountRegion === 'direct') return (await siteReady) ?? accountReady('', signal);
-  return (await edgeReady) ?? (await siteReady) ?? accountReady('', signal);
 }
 
 function profileMediaKey(path: string, query?: string) {
@@ -352,7 +301,7 @@ async function sendAccountRequest<T>(path: string, body: Record<string, unknown>
     segments.some((segment) => !segment || segment === '.' || segment === '..')
   )
     throw new AccountRequestError('ACCOUNT_REQUEST_FAILED');
-  const endpoint = await selectAccountEndpoint(options.signal);
+  const endpoint = await accountReady(accountOrigin(), options.signal);
   if (options.signal?.aborted) throw new DOMException('Request cancelled', 'AbortError');
   if (!endpoint) throw new AccountRequestError('ACCOUNT_API_UNAVAILABLE');
   const {origin, mailCaptcha} = endpoint;
@@ -370,11 +319,7 @@ async function sendAccountRequest<T>(path: string, body: Record<string, unknown>
     return await fetchAccount<T>(origin, path, body, options);
   } catch (error) {
     if (error instanceof AccountRequestError && error.code === 'ACCOUNT_API_UNAVAILABLE') readyOrigins.delete(origin);
-    const origins = configuredAccountOrigins();
-    // A write can reach the server even when the client never sees the response.
-    if (!origins || origin !== origins.edge || body !== undefined || !(error instanceof AccountRequestError)
-      || error.code !== 'ACCOUNT_API_UNAVAILABLE' || !await accountReady(origins.direct, options.signal)) throw error;
-    return fetchAccount<T>(origins.direct, path, body, options);
+    throw error;
   }
 }
 

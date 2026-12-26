@@ -9,8 +9,8 @@ import type { KeyboardPreferences } from '../../../src/launcher/keyboard-prefere
 import { useLocale } from '../../i18n';
 import { KeyboardSettings } from './KeyboardSettings';
 import { GamepadSettings } from './GamepadSettings';
-import type { Th09LocalInput } from '../../../src/launcher/th09-local-input.mts';
-import { Th09LocalInputSettings } from './Th09LocalInputSettings';
+import type { LocalInput } from '../../../src/launcher/local-input.mts';
+import { LocalInputSettings } from './LocalInputSettings';
 import { MainSelect } from '../launcher/MainSelect';
 import { OptionsGroupHeading } from './OptionsGroup';
 import { InputCapture } from './input-capture';
@@ -19,7 +19,7 @@ import { InputCapture } from './input-capture';
 export function InputSettings({
   keyboard,
   gamepad,
-  th09Local,
+  localInput,
   th03=false,
   th19=false,
   th075=false,
@@ -27,7 +27,7 @@ export function InputSettings({
 }: {
   keyboard?: KeyboardPreferences;
   gamepad?: GamepadMappingModel;
-  th09Local?: Th09LocalInput;
+  localInput?: LocalInput;
   th03?:boolean;
   th19?:boolean;
   th075?:boolean;
@@ -47,8 +47,8 @@ export function InputSettings({
     if (editing && scroll.current) scroll.current.scrollTop = 0;
   }, [device, scope, editing]);
   useEffect(() => {
-    if (!th09Local) setScope('general');
-  }, [th09Local]);
+    if (!localInput) setScope('general');
+  }, [localInput]);
   const title = t(th19?'th19.input':'input.text.input_settings');
   function edit(value: 'keyboard' | 'gamepad', node: HTMLButtonElement) {
     trigger.current = node;
@@ -125,7 +125,7 @@ export function InputSettings({
                       </UiButton>
                     </DialogClose>
                   </header>
-                  {th09Local && gamepad && (
+                  {localInput && gamepad && (
                     <div className="input-context-toolbar">
                       <label htmlFor={id + '-scope'}>{t('input.text.control_context')}</label>
                       <MainSelect
@@ -157,8 +157,8 @@ export function InputSettings({
                       asChild
                     >
                       <div className="input-device-panel" key={scope + device}>
-                        {scope === 'local' && th09Local && gamepad ? (
-                          <Th09LocalInputSettings model={th09Local} gamepad={gamepad} active={editing} />
+                        {scope === 'local' && localInput && gamepad ? (
+                          <LocalInputSettings model={localInput} gamepad={gamepad} active={editing} />
                         ) : (
                           <>
                             {device === 'keyboard' && keyboard && (

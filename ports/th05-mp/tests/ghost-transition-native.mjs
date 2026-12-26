@@ -39,15 +39,19 @@ try{
    const modules=[...document.querySelectorAll('iframe')].map(f=>f.contentWindow.Module),frames=360,check=(v,label)=>{if(!v)throw Error(label);};
    for(let client=0;client<2;client++){
     const m=modules[client];m._th05_net_close();m.eaglerAudio={sound(){},select(){},action(){}};
-    check(m._th05_coop_start(count,client,1,927,...characters,0,0),'start');check(m._th05_native_coop_stage(3,0),'fourth stage');
+    const bombs=characters[0],survivor=(ghost+1)%count;
+    check(m._th05_coop_start_stock(count,client,1,927,...characters,0,0,2,bombs),'start');check(m._th05_native_coop_stage(3,0),'fourth stage');
     for(let seat=0;seat<count;seat++){m._th05_native_coop_probe(3,seat,128);m._th05_native_coop_probe(6,seat,seat===ghost?0:10000);m._th05_coop_input(seat,0,0,0,0);}
     check(m._th05_native_coop_probe(0,ghost,1),'last life');check(m._th05_native_coop_probe(8,ghost,0),'collision');
     for(let n=0;n<40;n++)check(m._th05_tick(0),'death animation');
     check(m._th05_coop_value(ghost,0)===0&&m._th05_coop_value(ghost,3)===1,'life exhausted into ghost');
     // Model different allocator reuse on the two devices while carrying the
     // actual death result through the same stage teardown/initializer sequence.
+    m._th05_native_coop_probe(7,survivor,5);
     check(m._th05_native_coop_probe(25,0,client),'carry into fifth stage');
     check(m._th05_native_coop_probe(26,0,0)===4,'fifth stage');
+    check(m._th05_coop_value(ghost,3)===0&&m._th05_coop_value(ghost,0)===1&&m._th05_coop_value(ghost,1)===bombs,'stage revival');
+    check(m._th05_coop_value(survivor,0)===3&&m._th05_coop_value(survivor,1)===5,'survivor stock');
    }
    const input=(seat,f)=>[32|(f%48<24?4:8),f%7===0?seat+1:0,0,1];
    const oracle=modules[0],actual=modules[1],expected=[];check(oracle._th05_net_reset(0,0),'oracle reset');
@@ -60,7 +64,7 @@ try{
     if(clock%2===0&&actual._th05_net_stat(5)===head)check(actual._th05_coop_draw(),'draw');
     if(head&&actual._th05_net_stat(5)===head&&actual._th05_net_confirmed()>=head-1){check((actual._th05_coop_checksum()>>>0)===expected[head-1],'confirmed mismatch at '+head);comparisons++;}clock++;
    }
-   check(head===frames&&actual._th05_net_confirmed()===frames-1&&comparisons>0,'confirmed drain');check(actual._th05_coop_value(ghost,3)===1&&actual._th05_coop_value(ghost,0)===0,'ghost carried');
+   check(head===frames&&actual._th05_net_confirmed()===frames-1&&comparisons>0,'confirmed drain');
    const confirmedHashes=[];for(let frame=120;frame<=frames;frame+=120){const expected=oracle._th05_net_hash(frame)>>>0,observed=actual._th05_net_hash(frame)>>>0;check(observed===expected,'room checksum mismatch at '+frame);confirmedHashes.push({frame,hash:observed});}
    return {count,characters,ghost,frames,comparisons,confirmedHashes,rollbacks:actual._th05_net_stat(0),passed:true};
   },{count,characters,ghost});report.cases.push(row);console.log('PASS '+JSON.stringify(row));

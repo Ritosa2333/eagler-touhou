@@ -59,6 +59,8 @@ def runtime_snapshot(page, target_frame: int = 300):
           const key = String(target);
           return {
             launched: !!globalThis.__th06SmokeLaunched,
+            roomReturns: globalThis.__th06RoomReturns || [],
+            roomPreview: !!runtime?.Module?.eaglerRoomPreview && !!runtime.Module._eagler_room_preview_ready(),
             hostFailure: String(globalThis.__th06SmokeFailure || ''),
             active: !!runtime?.__eaglerNetplayLanActive,
             frame: Number(runtime?.__eaglerNetplayLanFrame || 0),
@@ -273,12 +275,13 @@ def run_smoke(
     relay_port = free_port()
     while relay_port == http_port:
         relay_port = free_port()
-    room = f"th06-smoke-{player_count}p-{'relay' if force_relay else 'rtc'}-{int(time.time() * 1000)}"
+    room = f"th06mp-smoke-{player_count}p-{'relay' if force_relay else 'rtc'}-{int(time.time() * 1000)}"
     env = os.environ.copy()
     for key in list(env):
         if key.startswith("EAGLER_NETPLAY_") or key.startswith("TH07_"):
             env.pop(key)
     env.update({
+        "EAGLER_NETPLAY_GAMEPLAY_RELAY_FALLBACK": "1" if force_relay else "0",
         "EAGLER_NETPLAY_RELAY_HOST": "127.0.0.1",
         "EAGLER_NETPLAY_RELAY_PORT": str(relay_port),
         "EAGLER_NETPLAY_RTC_TIMEOUT_MS": "4500",
@@ -370,7 +373,7 @@ def run_smoke(
                 host_url = (
                     f"http://127.0.0.1:{http_port}/tests/netplay-browser-host.html"
                     f"?player={index}&players={player_count}&relay={relay_url}"
-                    f"&frames={target_frame}"
+                    f"&relayFallback={int(force_relay)}&frames={target_frame}"
                     f"&input={input_mode}"
                     f"&scripted={'1' if scripted_input else '0'}"
                     f"&stress={'1' if scripted_stress_input else '0'}"
@@ -454,6 +457,8 @@ def run_smoke(
                 if ending_cycle:
                     now = time.time()
                     for index, (page, value) in enumerate(zip(pages, snapshots)):
+                        if value["roomReturns"] and (not value["resultCompleted"] or replay_playback_cycle):
+                            raise RuntimeError(f"Unexpected return during Ending, Result or Replay: {value}")
                         if value["endingEntered"] and not value["endingCompleted"]:
                             if now - ending_last_pulse[index] >= 0.15:
                                 pulse_runtime_key(page, "z", "KeyZ")
@@ -658,6 +663,7 @@ def run_smoke(
                     active_seen[index] and value["generation"] >= 1 and not value["active"] and
                     value["endingEntered"] and value["endingCompleted"] and
                     value["resultEntered"] and value["resultCompleted"] and
+                    (replay_playback_cycle or value["roomReturns"] == [51] and value["roomPreview"]) and
                     value["replaySaved"] and
                     (
                         not replay_playback_cycle or
@@ -750,6 +756,7 @@ def run_smoke(
                     active_seen[index] and value["generation"] >= 1 and not value["active"] and
                     value["endingEntered"] and value["endingCompleted"] and
                     value["resultEntered"] and value["resultCompleted"] and
+                    (replay_playback_cycle or value["roomReturns"] == [51] and value["roomPreview"]) and
                     value["replaySaved"] and value["replaySavedPath"].endswith(".rpyx") and
                     value["replaySavedStoragePath"].startswith("/savesth06-multiplayer/replay/") and
                     value["replaySavedStoragePath"].endswith(".rpyx")

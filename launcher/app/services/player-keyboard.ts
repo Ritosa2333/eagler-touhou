@@ -8,7 +8,7 @@ import {
 import { keyboardInputBridge } from '../../src/launcher/touch-runtime-protocol.mts';
 import type { RuntimeService, RuntimeMidiEventContext } from './runtime';
 import type { KeyboardPreferences } from '../../src/launcher/keyboard-preferences.mts';
-import type { Th09LocalInput } from '../../src/launcher/th09-local-input.mts';
+import type { LocalInputs } from '../../src/launcher/local-input.mts';
 import {
   QUICK_CHAT_SLOT_COUNT,
   type MultiplayerQuickChatModel,
@@ -37,7 +37,7 @@ export interface PlayerKeyboardOptions {
   preferences?: KeyboardPreferences;
   th19Preferences?: KeyboardPreferences;
   th075Preferences?: KeyboardPreferences;
-  th09Local?: Th09LocalInput;
+  localInputs?: LocalInputs;
   now?: () => number;
   setInterval?: typeof globalThis.setInterval;
   clearInterval?: typeof globalThis.clearInterval;
@@ -344,7 +344,7 @@ export function createPlayerKeyboard(options: PlayerKeyboardOptions) {
           const {game}=options.runtime.getInputContext();
           return (game==='th075'?options.th075Preferences:game==='th19'?options.th19Preferences:options.preferences)?.getSnapshot()??{};
         },
-        options.th09Local,
+        options.localInputs?.[inputContext.game],
       );
       mapping = owner;
       let clearing = false;
@@ -428,7 +428,7 @@ export function createPlayerKeyboard(options: PlayerKeyboardOptions) {
   const unsubscribePreferences = options.preferences?.subscribe(clear);
   const unsubscribeTh19 = options.th19Preferences?.subscribe(clear);
   const unsubscribeTh075 = options.th075Preferences?.subscribe(clear);
-  const unsubscribeLocal = options.th09Local?.subscribe(clear);
+  const unsubscribeLocal = Object.values(options.localInputs ?? {}).map(model => model?.subscribe(clear));
   const unsubscribeChat = options.chat?.subscribe(syncChat);
   rebind();
   return {
@@ -449,7 +449,7 @@ export function createPlayerKeyboard(options: PlayerKeyboardOptions) {
       unsubscribePreferences?.();
       unsubscribeTh19?.();
       unsubscribeTh075?.();
-      unsubscribeLocal?.();
+      for (const stop of unsubscribeLocal) stop?.();
       unsubscribeChat?.();
       unbind?.();
       unbind = null;

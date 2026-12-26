@@ -68,7 +68,11 @@ await writeFile(join(root,'site-manifest.json'),JSON.stringify({games:{th14:{lan
 const matching={...inventory,...Object.fromEntries(Object.values(alphabeticFiles).map(file=>['/'+file.source,file])),
  [manifestLanguage]:pack,[versionedData]:versionedFile,[discoveredData]:discoveredFile,'/language/th075/en.zip':{sha256:'c'.repeat(64),bytes:4}};
 await writeFile(otherInventory,JSON.stringify(matching));
-await writeFile(inventoryFile,JSON.stringify(matching));
+const th08='/games/th08/th08.data',th09='/games/th09/th09.data';
+const extraPrimary=join(root,'extra-primary.json'),extraBackup=join(root,'extra-backup.json');
+await writeFile(inventoryFile,JSON.stringify({...matching,[th09]:{...matching[th09],bytes:2}}));
+await writeFile(extraPrimary,JSON.stringify({[th08]:matching[th08]}));
+await writeFile(extraBackup,JSON.stringify({[th08]:matching[th08],[th09]:matching[th09]}));
 const siteFont='assets/fonts/ume-gothic-46b4748d44e90388.ttc';
 await writeFile(join(root,'th06.package.json'),JSON.stringify({files:{
  'game-data':{source:'games/th06/th06.data',sha256:'a'.repeat(64),bytes:1},
@@ -78,6 +82,8 @@ try {
  service=await start({port:0,sites:{'play.example':{root,packageGames:['th02'],nodes:[
   {id:'a',origin:'https://a.example',weight:1,inventoryFile},
   {id:'b',origin:'https://b.example',weight:1,emergency:true,inventoryFile:otherInventory},
+  {id:'c',origin:'https://c.example',weight:1,inventoryFile:extraPrimary},
+  {id:'d',origin:'https://d.example',weight:1,emergency:true,inventoryFile:extraBackup},
  ]}}});
  const request=path=>new Promise((resolve,reject)=>http.get({hostname:'127.0.0.1',port:service.server.address().port,path,
   headers:{'X-Resource-Site':'play.example','X-Resource-Client':'client'}},response=>{
@@ -98,8 +104,31 @@ try {
   'the static site owns its font instead of the download router');
  const routes=await request('/_eagler/resource-routes?path='+encodeURIComponent('/games/th06/th06.data?v=abc'));assert.equal(routes.status,200);
  const value=JSON.parse(routes.body);assert.equal(value.sources[0],regular.headers.location);
+ assert.equal(value.primaryCount,1);
  assert.equal(value.bytes,1);assert.equal(value.sha256,'a'.repeat(64));assert.equal(value.sources.length,2);
  assert(value.sources.every(url=>url.endsWith('/games/th06/th06.data?v=abc')));
+ const now=Date.now, rankingTime=now();
+ try {
+  Date.now=()=>rankingTime;
+  for(const [path,primary,backup] of [
+   [th08,['a','c'],['b','d']],
+   [th09,[],['b','d']],
+   ['/games/th13/th13.data',[],[]],
+  ]) {
+   const target=path+'?v=abc';
+   const discovery=await request('/_eagler/resource-routes?path='+encodeURIComponent(target));
+   const redirect=await request(target);
+   const {sources,primaryCount}=JSON.parse(discovery.body);
+   const address=id=>'https://'+id+'.example'+target;
+   assert.equal(primaryCount,primary.length,path);
+   assert.deepEqual(sources.slice(0,primaryCount).sort(),primary.map(address),path);
+   assert.deepEqual(sources.slice(primaryCount).sort(),backup.map(address),path);
+   const available=primary.length+backup.length>0;
+   assert.equal(discovery.status,available?200:503,path);
+   assert.equal(redirect.status,available?307:503,path);
+   assert.equal(redirect.headers.location,sources[0],path);
+  }
+ } finally {Date.now=now;}
  const language=await request('/_eagler/resource-routes?path='+encodeURIComponent('/language/th075/en.zip'));assert.equal(language.status,200);
  assert.equal(JSON.parse(language.body).sources.length,2);
  const versionedLanguage=await request('/_eagler/resource-routes?path='+encodeURIComponent(manifestLanguage));
@@ -116,7 +145,7 @@ try {
  ]);
  assert.equal((await request('/_eagler/resource-routes?path='+encodeURIComponent('/games/missing/file.data'))).status,404);
  assert.equal((await request('/_eagler/resource-routes?path='+encodeURIComponent('/games/%2e%2e/private'))).status,404);
- console.log('ordered mirror discovery, version preservation, language paths and identity gating verified');
+ console.log('per-file primary and emergency tiers, 307/503 consistency, version and language paths verified');
  service.close();
  const languageIndex='/games/th128/languages/9d39f22da6c2e84e/language.package.json';
  const languagePart='/games/th128/languages/9d39f22da6c2e84e/objects/00/'+ '0'.repeat(64)+'.bin';
@@ -141,8 +170,9 @@ try {
   assert.deepEqual(JSON.parse(response.body).sources,['https://a.example'+path,'https://b.example'+path],
    'chunked language metadata and bytes use the same verified fallback pool');
  }
- const originalRoutes=await request('/_eagler/resource-routes?path='+encodeURIComponent(originalPart));
- assert.deepEqual(JSON.parse(originalRoutes.body).sources,['https://a.example'+originalPart],
+ const originalRoutes=JSON.parse((await request('/_eagler/resource-routes?path='+encodeURIComponent(originalPart))).body);
+ assert.equal(originalRoutes.primaryCount,1);
+ assert.deepEqual(originalRoutes.sources,['https://a.example'+originalPart],
   'support-only mirrors cannot serve original game parts');
  catalog.releaseId='stale-release';await writeFile(catalogFile,JSON.stringify(catalog));await service.refresh();
  const stale=JSON.parse((await request('/_status')).body);

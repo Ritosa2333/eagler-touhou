@@ -26,5 +26,6 @@ test('each match saves only its confirmed rows, even when another begins before 
   assert.equal(replay.inputFormat,'confirmed-match/1');
   assert.equal(replay.sharedIntermission,true);
   assert.equal(replay.shortKnockback,false);
+  assert.equal(replay.chargeOpener,true);
  }
 });

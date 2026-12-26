@@ -666,6 +666,32 @@
               "note": "两侧改为共享字体的 Unicode 按需渲染，普通版和房间预览的中英文菜单、剧情已验证"
             }
           ]
+        },
+        "battle-input": {
+          "paths": [
+            "web/cpp/game/RoundRules.cpp",
+            "web/reference/release-acceptance.json",
+            "tests/eagler/animation-presentation.cpp",
+            "web/cpp/sdl/BrowserRuntime.cpp",
+            "web/sdl-runtime/shell.mjs"
+          ],
+          "base": "968aa10c3804445d55d2a1f8827bf234c62302df",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "31ccf487d58d6eff035b4197e15e83cfef596bd0",
+              "source": "968aa10c3804445d55d2a1f8827bf234c62302df",
+              "targetHead": "968aa10c3804445d55d2a1f8827bf234c62302df",
+              "paths": [
+                "ports/th075-mp/tests/eagler/animation-presentation.cpp",
+                "ports/th075-mp/web/cpp/game/RoundRules.cpp",
+                "ports/th075-mp/web/cpp/sdl/BrowserRuntime.cpp",
+                "ports/th075-mp/web/reference/release-acceptance.json",
+                "ports/th075-mp/web/sdl-runtime/shell.mjs"
+              ],
+              "note": "故事模式同时倒地修复已同步并分别验证。本机双人改键和故事测试归普通版，受身条使用多人版的本地显示设置。"
+            }
+          ]
         }
       }
     },
@@ -1262,6 +1288,28 @@
                 "ports/th15-mp/web/tests/sdl/render-loading-lifecycle-browser.test.mjs"
               ],
               "note": "多人版同步高清数字图集与小号数字坐标，沿用联机帧保护。"
+            }
+          ]
+        },
+        "practice-result": {
+          "paths": [
+            "portable/generate-thprac.mjs",
+            "web/cpp/sdl/PracticeAbResult.inc",
+            "portable/check-th15-thprac-browser.mjs"
+          ],
+          "base": "f8e9737b7de22dbc3d6832c03c96ef9d63184ed0",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "d1c1f1f8230da307a9f060af9c505388d1af02a1",
+              "source": "f8e9737b7de22dbc3d6832c03c96ef9d63184ed0",
+              "targetHead": "7b073463e5d740368f8f7654e328991bf93d7177",
+              "paths": [
+                "ports/th15-mp/portable/check-th15-thprac-browser.mjs",
+                "ports/th15-mp/portable/generate-thprac.mjs",
+                "ports/th15-mp/web/cpp/sdl/PracticeAbResult.inc"
+              ],
+              "note": "底力测试结算独立于练习工具面板显示。普通版与多人版同步生成器、结果绘制和浏览器回归。"
             }
           ]
         }

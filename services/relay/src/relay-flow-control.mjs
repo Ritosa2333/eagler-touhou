@@ -201,6 +201,24 @@ export function normalizeRelaySignal(message) {
   return description || candidate ? { description, candidate } : null;
 }
 
+const meshControls = new Set([
+  'quality', 'initial', 'settle', 'retire', 'refill', 'fault', 'suggest',
+  'confirm', 'survey', 'request', 'ready',
+]);
+
+export function normalizeMeshData(data, bytes) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+  const {kind, serial} = data;
+  if (!Number.isSafeInteger(serial) || serial < 0) return null;
+  if (kind === 'signal') {
+    const signal = serial > 0 && normalizeRelaySignal(data);
+    if (!signal || Boolean(signal.description) === Boolean(signal.candidate)) return null;
+    return signal.description ? {kind, serial, description:signal.description} : {kind, serial, candidate:signal.candidate};
+  }
+  // Bound the wire message before re-serializing any optional peer-specific fields.
+  return bytes < 1024 && meshControls.has(kind) ? data : null;
+}
+
 export function restrictInitialIce(signal, route) {
   const relayOnly = route !== 'direct';
   const keep = candidate => {

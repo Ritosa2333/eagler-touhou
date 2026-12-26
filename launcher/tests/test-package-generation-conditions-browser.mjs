@@ -16,7 +16,7 @@ const bundle=await build({stdin:{resolveDir:project,loader:'ts',contents:`
  export {installPackageFromAcquisition} from './package/package-installer.mjs';
  export {installPublishedPackage} from './package/package-launcher.mjs';
  export * from './package/package-store.mjs';
-`},bundle:true,write:false,format:'esm',platform:'browser',plugins:[authoredSourcesPlugin(project)]});
+`},bundle:true,loader:{'.wasm':'dataurl'},write:false,format:'esm',platform:'browser',plugins:[authoredSourcesPlugin(project)]});
 const server=createServer((req,res)=>{
   if(req.url==='/api.mjs'){res.setHeader('Content-Type','text/javascript');res.end(bundle.outputFiles[0].contents);}
   else {res.setHeader('Content-Type','text/html');res.end('<!doctype html><title>Package generation conditions</title>');}

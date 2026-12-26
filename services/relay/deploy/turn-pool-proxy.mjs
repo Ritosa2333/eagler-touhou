@@ -1,30 +1,7 @@
-import {createHmac} from 'node:crypto';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
-
-function appendTurnPool(entries, poolFile) {
-  const active = entries.find(entry => entry.username && entry.credential);
-  if (!active || !poolFile) return;
-
-  let pool;
-  try {
-    pool = JSON.parse(readFileSync(poolFile, 'utf8'));
-  } catch {
-    return;
-  }
-
-  const backups = Array.isArray(pool?.backups) ? pool.backups : [];
-  for (const node of [pool, ...backups]) {
-    if (!Array.isArray(node?.urls) || typeof node.sharedSecret !== 'string' || !node.sharedSecret) continue;
-    const urls = node.urls.filter(url => typeof url === 'string' && /^turns?:/i.test(url)
-      && !entries.some(entry => [].concat(entry.urls).includes(url)));
-    if (!urls.length) continue;
-    entries.push({urls, username:active.username,
-      credential:createHmac('sha1',node.sharedSecret).update(active.username).digest('base64')});
-  }
-}
 
 export function startProxy(config) {
   const require = createRequire(pathToFileURL(config.wsPackage));
@@ -74,7 +51,7 @@ export function startProxy(config) {
       queue = queue.then(async () => {
         if (downstream?.readyState !== WebSocket.OPEN) return;
         let payload = data;
-        if (!isBinary && data.length < 65536) {
+        if (overseas && !isBinary && data.length < 65536) {
           try {
             const value = JSON.parse(data.toString());
             const fixedRoute = value?.turnMode === 'swarm' || value?.turnMode === 'direct' ||
@@ -86,8 +63,7 @@ export function startProxy(config) {
             ];
             if (candidates.length) {
               for (const [owner, key] of candidates) {
-                if (owner === value) appendTurnPool(owner[key], config.poolFile);
-                if (overseas && (key === 'fallbackIceServers' || value.turnMode !== 'first-party')) {
+                if (key === 'fallbackIceServers' || value.turnMode !== 'first-party') {
                   owner[key] = [...await credentials(), ...owner[key]];
                 }
               }

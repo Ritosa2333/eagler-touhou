@@ -71,9 +71,15 @@ for (const [game,oldLayout] of priorLayouts) test(`${game} ${oldLayout===legacy?
       const snapshot={siteManifest:{shared:{resourceMode:'hosted'},games:{[game]:{gameData:{layout,sha256:newData.sha256,bytes:newData.bytes}}}},releaseCatalog:catalog};
       let loaded=false;
       const acquisition=createPackageAcquisition({baseUrl:'https://example.test/',translate:key=>key,fetchImpl,
-        metadata:{getSnapshot:()=>loaded?snapshot:{siteManifest:null,releaseCatalog:null},initialize:async()=>{loaded=true;},refreshInstalled:async()=>{}},
+        metadata:{getSnapshot:()=>loaded?snapshot:{siteManifest:null,releaseCatalog:null},initialize:async()=>{if(failure==='metadata')throw Error('offline');loaded=true;},refreshInstalled:async()=>{}},
         dependencies:{repairInstalled:async current=>current.generation},testBuild:true});
-      for(const mode of ['offline','layout','descriptor','corrupt',...(oldLayout===legacy&&['th02','th03'].includes(game)?['native-layout-with-disks']:[])]){
+      if (old.components['pc98-manifest']) {
+        requested.length=0; failure='metadata';
+        await assert.rejects(acquisition.acquire({productId:game,music:'none',language:'ja'}), /package.incompatibleUpdateUnavailable/);
+        assert.deepEqual(requested,[]);
+        assert.equal((await readCurrentPackageGeneration(game)).generation.id,initial.generation.id);
+      }
+      for(const mode of ['offline','layout','descriptor','corrupt',...(old.components['pc98-manifest']?['native-layout-with-disks']:[])]){
         requested.length=0; failure=mode;
         await assert.rejects(acquisition.acquire({productId:game,music:'none',language:'ja'}));
         assert.equal((await readCurrentPackageGeneration(game)).generation.id,initial.generation.id, `${game} ${mode}: keeps previous installation`);

@@ -42,6 +42,10 @@ void ExtraOptions::ApplyAspect() const {
 }
 bool CGame::Initialize(bool){
  m_globalVar.Initialize();
+#ifdef __EMSCRIPTEN__
+ const int musicMode=EM_ASM_INT({return Module['eaglerAudio']?.musicMode ?? -1;});
+ if(musicMode>=0 && musicMode<=3)m_globalVar.m_bgmMode=musicMode;
+#endif
  if(m_globalVar.m_bgmMode==3 && !CPMDPlayer::AkyuAvailable())m_globalVar.m_bgmMode=2;
  if(locale::LaunchLanguage()>=0)m_globalVar.m_options.language=locale::LaunchLanguage();
  locale::Select(m_globalVar.m_options.language);

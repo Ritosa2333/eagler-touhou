@@ -110,7 +110,7 @@ export async function importAssets(selection) {
 
 export const clearAssets = () => cache('readwrite', store => { store.clear(); });
 
-export function installAssets(module, files) {
+export function installAssets(module, files, saveRoot) {
     for (const name of REQUIRED) if (!files.has(name)) throw Error('缺少 ' + name);
     const fs = module.FS;
     fs.mkdirTree('/data');
@@ -118,6 +118,15 @@ export function installAssets(module, files) {
         const path = assetPath(name);
         checkAsset(path, bytes);
         fs.writeFile('/data/' + path, bytes);
+    }
+    if (saveRoot) {
+        const saved = fs.readdir(saveRoot);
+        for (const name of OPTIONAL) {
+            if (files.has(name) || !saved.includes(name)) continue;
+            const bytes = fs.readFile(saveRoot + '/' + name);
+            try { checkAsset(name, bytes); } catch { continue; }
+            fs.writeFile('/data/' + name, bytes);
+        }
     }
     fs.chdir('/data');
 }

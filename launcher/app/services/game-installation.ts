@@ -92,7 +92,8 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     const embedded = game !== 'th03' && 'embeddedOgg' in product.musicRuntime && product.musicRuntime.embeddedOgg === true;
     const music = {id:'music',title:t(game === 'th06' && version === 'original' ? 'installResources.musicTh06' : 'installResources.music'),
       ready:embedded && dataReady || !!ogg.length && ogg.every(id=>!!current?.files[id]?.objectId),
-      downloadable:!originalResourcesRequireImport(host, game) && (!!published?.descriptor.components.ogg || !!hosted?.music.ogg),
+      downloadable:embedded && canInstallGameData(metadata, game) ||
+        !originalResourcesRequireImport(host, game) && (!!published?.descriptor.components.ogg || !!hosted?.music.ogg),
       bytes:hosted?.music.ogg?.sizes.reduce((a,b)=>a+b,0)};
     const resourceFiles=isTh075Resources(current)?await readTh075ResourceStatus(current!):undefined;
     if(resourceFiles&&ogg.length)music.ready=ogg.every(id=>resourceFiles.files.some(file=>file.fileId===id&&file.present));

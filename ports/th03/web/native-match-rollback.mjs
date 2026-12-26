@@ -120,8 +120,8 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
       if(running)try{drain();}catch(error){fail(error);}
     });
   }
-  function drain(maxSteps=RECOVERY_STEPS,maxMs=RECOVERY_MS){
-    const deadline=now()+maxMs;let steps=0;
+  function drain(maxSteps=RECOVERY_STEPS){
+    const deadline=now()+RECOVERY_MS;let steps=0;
     const spent=()=>steps>=maxSteps||(steps>0&&now()>=deadline);
     if(correction!==Infinity){
       const frame=correction;correction=Infinity;
@@ -196,7 +196,9 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
     // Active controls stay at the frontier. During the round transition,
     // keep the exact-input pipeline full without fast-forwarding the display.
     const ready=frontierOnly ? sync.nextLocal===frontier&&frontier-sync.confirmed<sync.maxPrediction : sync.nextLocal-sync.confirmed<NATIVE_INPUT_AHEAD;
-    const input=ready ? sample()+(options.rapid===false?1024:0) : undefined;
+    let input=ready ? sample()+(options.rapid===false?1024:0) : undefined;
+    // Disabled focus must not trigger a rewind. Subtract to preserve touch bits above bit 31.
+    if(ready&&options.focus===false)input-=input&64;
     // Send the X edge before any expensive resimulation. Held X and ordinary
     // inputs share the usual packet with the charge sample.
     const urgent=ready && !bombHeld && !!(input&16) && inBattleScene();
@@ -208,8 +210,8 @@ export function createRollbackMatch({seat,channel,engine,sample,options={},onFra
     });
   }
   function advancePaint(recovering){
-    // Finish a short trailing slice in time for this paint if possible.
-    if(recovering)drain(4,5);
+    // Use the remaining time budget before paint, even if more than one background slice fits.
+    if(recovering)drain(sync.maxPrediction);
     // Send the fresh frontier input first; historical steps use stored inputs.
     // An already queued recovery does not take away the paint's forward tick.
     // The correction barrier above keeps this speculative tick out of the tape.

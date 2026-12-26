@@ -1,5 +1,11 @@
 # TH03 原生网页版本
 
+《东方梦时空》的单机和联机网页版本均基于 **Christian Azinn** 开发的原生移植项目 [th98port](https://github.com/christianazinn/th98port)。本仓库负责 WebAssembly 适配与联机功能。
+
+**th98port © Christian Azinn · All Rights Reserved**
+
+上游未为其移植代码授予开源许可，本仓库其他组件的许可证不适用于该代码。
+
 [适配检查](ADAPTATION.md)
 
 房间等待时可用键盘、手柄或触控进入标题菜单的游戏设置。设置写入联机存档，开局读取本机的画面与音量选择；难度、种子及低速规则由房间决定。等待画面不自行进入单人游戏、演示或退出。

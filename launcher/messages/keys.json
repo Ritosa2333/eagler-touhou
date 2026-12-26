@@ -3103,6 +3103,14 @@
     "id": "settings_localPlayerVisibilityHint",
     "params": []
   },
+  "settings.th075RecoveryMarkers": {
+    "id": "settings_th075RecoveryMarkers",
+    "params": []
+  },
+  "settings.th075RecoveryMarkersHint": {
+    "id": "settings_th075RecoveryMarkersHint",
+    "params": []
+  },
   "settings.th075NativeResolution": {
     "id": "settings_th075NativeResolution",
     "params": []
@@ -5562,6 +5570,10 @@
     "id": "touch_movement_joystick",
     "params": []
   },
+  "touch.movement.directionPad": {
+    "id": "touch_movement_directionPad",
+    "params": []
+  },
   "touch.movement.joystickFree": {
     "id": "touch_movement_joystickFree",
     "params": []
@@ -6229,92 +6241,6 @@
   },
   "nav.collapseSidebar": {
     "id": "nav_collapseSidebar",
-    "params": []
-  },
-  "uptime.historyRange": {
-    "id": "uptime_historyRange",
-    "params": []
-  },
-  "uptime.range24h": {
-    "id": "uptime_range24h",
-    "params": []
-  },
-  "uptime.range7d": {
-    "id": "uptime_range7d",
-    "params": []
-  },
-  "uptime.range90d": {
-    "id": "uptime_range90d",
-    "params": []
-  },
-  "uptime.failed": {
-    "id": "uptime_failed",
-    "params": []
-  },
-  "uptime.loading": {
-    "id": "uptime_loading",
-    "params": []
-  },
-  "uptime.services": {
-    "id": "uptime_services",
-    "params": []
-  },
-  "uptime.status": {
-    "id": "uptime_status",
-    "params": []
-  },
-  "uptime.service": {
-    "id": "uptime_service",
-    "params": []
-  },
-  "uptime.history": {
-    "id": "uptime_history",
-    "params": [
-      "range"
-    ]
-  },
-  "uptime.response": {
-    "id": "uptime_response",
-    "params": []
-  },
-  "uptime.availability": {
-    "id": "uptime_availability",
-    "params": []
-  },
-  "uptime.availabilityHint": {
-    "id": "uptime_availabilityHint",
-    "params": []
-  },
-  "uptime.empty": {
-    "id": "uptime_empty",
-    "params": []
-  },
-  "uptime.normal": {
-    "id": "uptime_normal",
-    "params": []
-  },
-  "uptime.outage": {
-    "id": "uptime_outage",
-    "params": []
-  },
-  "uptime.unknown": {
-    "id": "uptime_unknown",
-    "params": []
-  },
-  "uptime.site": {
-    "id": "uptime_site",
-    "params": []
-  },
-  "uptime.download": {
-    "id": "uptime_download",
-    "params": []
-  },
-  "uptime.netplay": {
-    "id": "uptime_netplay",
-    "params": []
-  },
-  "uptime.turn": {
-    "id": "uptime_turn",
     "params": []
   },
   "chat.spectator": {

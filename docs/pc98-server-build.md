@@ -26,7 +26,7 @@ cd ..
 
 每作的 `ports/<game>/build-eagler/` 是运行组件，`ports/<game>/content/` 包含生成的 `.data` 和音乐。构建脚本会检查原生练习资源和运行组件的资源摘要；构建后应作为同一版本部署，避免清单和文件不一致。
 
-TH04 使用原生运行时。`ports/th04/resources/` 的 `東方幻想.郷` 和 `幻想郷ED.DAT` 打包为 `ports/th04/content/th04.data`，与 `ports/th04/build-eagler/` 配套。Host 使用 `common/fonts/msgothic.ttc` 和 `common/fonts/unifont.otf` 两份共享字体，打包参数 `--font` 指向后者。
+th04 使用[原生运行时](migration/th04-native.md)。构建 DATA 前需将自备的 `東方幻想.郷` 和 `幻想郷ED.DAT` 放入本地 `ports/th04/resources/`。Host 使用 `common/fonts/msgothic.ttc` 和 `common/fonts/unifont.otf` 两份共享字体，打包参数 `--font` 指向后者。
 
 TH02 构建还会生成 `content/disks.json` 和 `content/disk-blocks/`。Host 组装使用这份清单发布按内容校验的静态块，启动器按所选语言与模式安装并缓存所需块，运行时在浏览器内还原磁盘。发布前 Host 会验证块还原的磁盘与 `.data` 中的原始磁盘一致。准备和迁移构建输入时，请将这两个路径与 `.data` 一起保留；没有静态块的旧输入仍使用完整 `.data` 发布。TH03 发布 `native-th03/` 布局的 DATA，不再使用磁盘组件。
 

@@ -221,7 +221,6 @@ jobs:
       VITE_ACCOUNTS_ENABLED: 'true'
       REVISION: ${{ needs.plan.outputs.revision }}
       VITE_FEEDBACK_INBOX_ENABLED: ${{ vars.FEEDBACK_INBOX_ENABLED }}
-      VITE_ACCOUNT_EDGE_ORIGIN: ${{ vars.LAUNCHER_ACCOUNT_EDGE_ORIGIN }}
       VITE_ACCOUNT_DIRECT_ORIGIN: ${{ vars.LAUNCHER_ACCOUNT_DIRECT_ORIGIN }}
     steps:
       - uses: actions/checkout@v4
@@ -245,7 +244,6 @@ jobs:
       - name: Build and pack the frontend once
         working-directory: launcher
         run: |
-          : "${VITE_ACCOUNT_EDGE_ORIGIN:?Configure the public account edge origin}"
           : "${VITE_ACCOUNT_DIRECT_ORIGIN:?Configure the public account direct origin}"
           export EAGLER_REACT_BUILD_DIRECTORY="$RUNNER_TEMP/launcher-frontend"
           bun run install:locked

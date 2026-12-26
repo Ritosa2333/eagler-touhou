@@ -1,6 +1,6 @@
 # 资源下载服务
 
-资源分流服务按站点当前 Package 清单核对节点库存，同一路径、字节数和 SHA-256 一致的节点才参与下载。Launcher 在节点间自动接续文件下载，成功节点优先服务本次会话的后续资源。服务使用 Node.js 22.18+，无第三方运行依赖。
+资源分流服务按站点当前 Package 清单核对节点库存，路径、字节数和 SHA-256 一致的节点才参与下载。Launcher 优先从主源下载，切换节点时自动续传。服务使用 Node.js 22.18+，无第三方运行依赖。
 
 路由器自动读取当前 Site Manifest 中的全部 Package Descriptor 和语言包，包含带版本名的描述文件。旧站点缺少 Site Manifest 时继续发现普通 `thxx.package.json`；现有 `packageGames`、`languageGames` 配置作为补充。
 
@@ -38,11 +38,15 @@ npm test
 
 ## 下载与备用节点
 
-普通 GET、HEAD 返回 307，保留原始路径和版本参数。客户端请求 `/_eagler/resource-routes?path=<已编码的资源路径与查询参数>` 获取 `eagler-touhou/resource-routes/1` JSON，包含 `path`、`bytes`、`sha256` 和有序 `sources`。第一个地址与普通分流结果一致，其余内容匹配的节点作为备用。标记 `emergency: true` 的节点排在常用节点之后。
+普通 GET、HEAD 返回 307，保留原始路径和版本参数。客户端请求 `/_eagler/resource-routes?path=<已编码的资源路径与查询参数>` 获取 `eagler-touhou/resource-routes/1` JSON。响应包含 `path`、`bytes`、`sha256`、有序地址列表 `sources` 和整数 `primaryCount`。首个地址与 307 跳转目标一致。
 
-Launcher 首次下载时并行比较两个节点，各请求最多 64 KiB 的 Range 首段，优先交付首段的节点继续下载，取消另一条请求。已有成功记录时优先复用该节点，400 毫秒尚未交付数据才请求备用。节点记录由同一页面会话的数据、音乐和语言包共用，失败节点在六十秒内排后，恢复后可重新参与选点。
+`sources` 的前 `primaryCount` 个地址是该文件的可用主源，其余是标记为 `emergency: true` 的备用源。只有备用源时，`primaryCount` 为 0。清单中有该文件但没有可用节点时，发现接口返回 503，`sources` 为空数组，`primaryCount` 为 0。旧服务省略该字段时，Launcher 将所有地址视为同级。
 
-路由发现限时 2.5 秒，连接与传输连续四秒没有字节进展时换节点。下载每三秒检查当前用户的实际速度，低于 100 KiB/s 时，用最多 64 KiB、约一秒的样本比较备用节点；备用速度高出当前至少 25% 才切换。比较期间当前下载继续，备用更慢时继续原下载。每个文件对同一备用节点比较一次，避免低速线路反复切换。初始首段比较也使用约一秒采样窗口，读取停滞由四秒超时结束。
+路由发现限时 2.5 秒。Launcher 优先使用健康主源，同级内优先复用本次会话下载成功的节点。首次下载有多个主源时，并行比较两个主源的 Range 首段。只有一个主源时直接下载，等待首字节满 1 秒可请求备用源。传输中连续 4 秒未收到新数据时立即换源。
+
+每 3 秒检查下载速度。剩余数据超过 64 KiB、速度大于零且低于 100 KiB/s 时，继续当前下载，同时从另一节点采样，最多读取 64 KiB，限时 1 秒。样本速度相对当前速度提升超过 25% 才切换。每个文件对同一候选节点只比较一次。
+
+同一页面会话的数据、音乐和语言包共用节点记录。资源请求返回 404 时只对该文件跳过此节点。连接失败或收到 5xx 时，节点在 60 秒内排后。
 
 切换使用 Range 接续已收到的前缀，核对 Content-Range 的起点、终点和总字节数，并复用选中样本。节点忽略 Range 返回完整 200 时重新组装该响应。完成后的文件进入既有完整性校验和 Package 原子提交，取消操作停止所有候选请求。以上策略由共用下载器应用于各作品，Package 描述文件继续使用本站相对路径。
 
@@ -50,7 +54,7 @@ Launcher 首次下载时并行比较两个节点，各请求最多 64 KiB 的 Ra
 
 节点 origin 使用 HTTPS，可含端口。资源节点保留文件路径与查询参数，支持 GET、HEAD、Range 及跨域读取，暴露 Content-Length、Content-Range、Accept-Ranges、ETag。Package 语言资源沿用 `games/<作品>/language/` 或 `language/` 路径。th075 语言包由站点原路径直接提供，其路由发现接口返回 404，Launcher 使用清单原地址下载。Runtime 字体由 Runtime 发布源直接提供。
 
-仅提供文件的节点不必实现 `/_eagler/resource-routes` 或 `/site-network.json`，但这两个入口的 404 也须包含 CORS 与 `Cache-Control: no-store`。浏览器据此识别不支持发现接口，直接读取原资源，避免把正常的 404 变成连接失败后反复探测。
+仅提供文件的节点不必实现 `/_eagler/resource-routes` 或 `/site-network.json`，但这两个入口的 404 也须包含 CORS 与 `Cache-Control: no-store`。发现接口返回 404 时，Launcher 从原地址读取该文件。下一份文件仍会独立查找可用节点。
 
 Package 中的 `assets/fonts/<文件>.ttc`、`.ttf` 和 `.otf` 属于站内静态字体，跳过分流登记并继续刷新其他资源。其余未允许的路径仍报错。字体发布名可以包含内容哈希，游戏内目标名由 Package 的 `target` 声明决定。
 
