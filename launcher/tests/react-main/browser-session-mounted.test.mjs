@@ -5,6 +5,7 @@ import {authoredSourcesPlugin} from './authored-sources.mjs';
 import {test, beforeAll as before, afterAll as after, afterEach} from 'vitest';
 import assert from 'node:assert/strict';
 import {windowsScoreFile} from '../fixtures/windows-score-file.mjs';
+import {createKeyboardInputBridge} from '../../../common/browser/keyboard-input-bridge.mjs';
 import {readUiHistoryText} from '../support/ui-history.mjs';
 import {execFileSync} from 'node:child_process';
 import {runInNewContext} from 'node:vm';
@@ -4753,6 +4754,39 @@ test('th075 room opens the shared installer directly despite a saved legacy reso
  assert.equal(env.document.querySelector('[data-install-action="normal"]'),null);
  assert.equal(env.document.querySelector('button[aria-label="Installation mode"]'),null);
  assert.notEqual(api.getTestSession().room.service.getSnapshot().preparation?.status,'ready','the legacy preference cannot skip installation');
+});
+
+test('th12 room title accepts input from the seated player and releases it when they stand up',async()=>{
+ const f=await mountBrowser({initial:'/?game=th12mp&mpRoom=1234',...mountedRoomFixture('th12'),socketBoundary:true,nativeRoomPreview:true,seedPackages:['th12']});
+ const session=api.getTestSession();
+ await until(()=>session.getRuntime().getSnapshot().roomPreview,'native menu presented',15_000);
+ const socket=f.sockets[0],id=new URL(socket.url).searchParams.get('lobby');
+ const room={code:'1234',playerCount:2,difficulty:1,phase:'lobby',startSerial:0,
+   seats:[{clientId:'peer',name:'A',loadout:0,ready:false},{clientId:id,name:'B',loadout:1,ready:false}],spectators:[]};
+ const changes=[],{game,protocol,epoch,targetOrigin}=session.getRuntime().getInputContext();
+ const input=createKeyboardInputBridge({target:f.native,game,protocol,epoch,origin:targetOrigin,ready:()=>true,
+  dispatch:({code},down)=>changes.push([code,down]),reset:()=>{}});
+ const pad=()=>f.native.__eaglerGamepadInputBridge.sample(0);
+ const press=async(target=env.window)=>React.act(async()=>{
+  const start=f.outbound.length;
+  for(const type of ['keydown','keyup'])target.dispatchEvent(new env.window.KeyboardEvent(type,{code:'ArrowDown',key:'ArrowDown',keyCode:40,bubbles:true,cancelable:true}));
+  for(const m of f.outbound.slice(start))if(m.command==='keyboard'){
+   assert.equal(input.submit(m),true);
+  }
+ });
+ await press();assert.deepEqual(changes,[]);
+ await React.act(async()=>{socket.open();socket.message({type:'state',room});});
+ await until(()=>session.room.service.getSnapshot().seat===1,'local player seated');
+ await press(node('#mpLeaveRoom'));assert.deepEqual(changes,[],'room controls own the keyboard');
+ await press();
+ assert.deepEqual(changes,[['ArrowDown',true],['ArrowDown',false]]);
+ assert.equal(pad(),0,'room title binds the gamepad');
+ await click('.room-workspace-fullscreen');await press();assert.equal(changes.length,4);
+ await click('#fullscreenToggle');
+ await React.act(async()=>socket.message({type:'state',room:{...room,seats:[room.seats[0],null],spectators:[{clientId:id,name:'B'}]}}));
+ await press();assert.equal(changes.length,4);
+ assert.equal(pad(),-1);
+ assert.equal(session.getRuntime().getSnapshot().launched,false);
 });
 
 for(const game of multiplayerGames)test(`${game} prepared room title stays visible when entering fullscreen before a match starts`,async()=>{
