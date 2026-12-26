@@ -496,7 +496,7 @@ test('Lobby defaults to live ratings and shows no-rating games without a win-rat
     assert.ok(requests.every(path=>!path.endsWith('/th09-duels')));
     await m.unmount();
     requests.length = 0;
-    await mount(ownersAccounts.LobbyDirectoryView,{...props,interactive:false},{localeOwner:ownersAccounts});
+    await mount(ownersAccounts.LobbyDirectoryView,{...props,interactive:false},{localeOwner:ownersAccounts,router:true});
     await flush();
     assert.deepEqual(requests,[],'inactive initial render does not request accounts or ratings');
   } finally {

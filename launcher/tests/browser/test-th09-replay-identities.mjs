@@ -3,6 +3,7 @@ import puppeteer from 'puppeteer-core';
 import {findChromiumExecutable} from '../../lib/chromium-executable.mjs';
 
 const origin = new URL(process.argv[2] || 'http://127.0.0.1:5173/');
+const profileUrl = new URL('u/bob?lang=zh-CN', origin);
 const screenshot = process.argv[3];
 const narrowScreenshot = process.argv[4];
 const duelIds = [
@@ -76,7 +77,7 @@ async function openProfile({width, member, scale = 1}) {
     return request.respond({status:body === undefined ? 404 : 200, contentType:'application/json',
       body:JSON.stringify(body ?? null)});
   });
-  await page.goto(new URL('u/bob?lang=zh-CN', origin), {waitUntil:'domcontentloaded'});
+  await page.goto(profileUrl, {waitUntil:'domcontentloaded'});
   await page.waitForSelector(group);
   return page;
 }
@@ -149,7 +150,7 @@ try {
   const card = await desktop.waitForSelector('.player-profile-popover .player-profile-card-name h3');
   assert.equal(await card.evaluate(node => node.textContent), 'Bob');
   const home = await bobAvatar.evaluate(node => node.href);
-  assert.equal(new URL(home).pathname, '/u/bob');
+  assert.equal(home, profileUrl.href);
   const [homeTab] = await Promise.all([
     browser.waitForTarget(target => target.type() === 'page' && target.opener() === desktop.target() && target.url() === home),
     bobAvatar.click(),
@@ -177,7 +178,7 @@ try {
   assert.equal(await noIdentity.$('.th09-replay-avatar'), null, 'Do not guess seats if the replay API returns no identities');
   await toggle(noIdentity);
   await narrow.waitForFunction(id => document.getElementById(id).inert, {}, await noIdentity.evaluate(panel => panel.id));
-  assert.equal(new URL(narrow.url()).pathname, '/u/bob', 'Expanding and closing rounds stays on the profile');
+  assert.equal(narrow.url(), profileUrl.href, 'Expanding and closing rounds stays on the profile');
   await narrow.close();
 
   const guest = await openProfile({width:960, member:false});

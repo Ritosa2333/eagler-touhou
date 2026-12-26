@@ -6,6 +6,7 @@ import {competitionApi} from '../../models/competitive-games';
 import {characterRating, ratingPoint} from '../../models/ratings';
 import {ArrowUpRight} from 'lucide-react';
 import {useEffect, useState, useContext} from 'react';
+import {Link} from 'react-router';
 import {z} from 'zod';
 import {withUiLanguage} from '../../../src/launcher/i18n.mts';
 import {useLocale} from '../../i18n';
@@ -94,9 +95,9 @@ export function PlayerProfileCard({username,name,avatar,highResolutionAvatar,cov
       </div>
       <div className="player-profile-card-name"><h3>{name}</h3>{username && <span>@{username}</span>}</div>
       {username && <Button variant="ghost" size="sm" className="player-profile-card-home" asChild>
-        <a href={withUiLanguage('/u/'+encodeURIComponent(username),locale)} target="_blank" rel="noopener">
+        <Link to={withUiLanguage('/u/'+encodeURIComponent(username),locale)} target="_blank" rel="noopener" discover="none">
           {t('profile.openHome')}<ArrowUpRight aria-hidden="true"/>
-        </a>
+        </Link>
       </Button>}
     </header>
     {(total !== undefined || characterScores.length > 0) && <div className="player-profile-card-body">

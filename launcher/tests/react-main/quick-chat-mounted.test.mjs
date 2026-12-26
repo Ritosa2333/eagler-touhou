@@ -33,6 +33,7 @@ before(async () => {
     export {createDecisionStore} from './app/models/decisions.ts';
     export {LocaleProvider, translate} from './app/i18n.tsx';
     export {accountSession, notifyAccountChange} from './app/services/account-session.ts';
+    export {MemoryRouter} from 'react-router';
     export {accountsEnabled} from './app/release-features.ts';
   `;
   const output = resolve(work, 'entry.mjs');
@@ -176,7 +177,7 @@ async function mount(model, { strict = false, dispose, room = false, decisions =
         editing: false,
         onElement: () => {},
       },
-      React.createElement(React.Fragment, null,
+      React.createElement(owner.MemoryRouter, null,
         React.createElement(owner.MultiplayerQuickChat, {model,iconUrl:'/assets/player-chat.svg',decisions}),
         room === 'split' ? React.createElement(React.Fragment, null,
           React.createElement('div', {id:'roomUpperSpace'}, React.createElement(owner.RoomQuickChat, {model,part:'log',decisions})),

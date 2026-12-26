@@ -1,6 +1,7 @@
 import {Input} from '../../ui/input';
 import {Button as UiButton} from '../../ui/controls';
 import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {Link} from 'react-router';
 import type {RoomOwnerSnapshot, MultiplayerRoomService} from '../../services/multiplayer-room';
 import {useLocale} from '../../i18n';
 import {withUiLanguage} from '../../../src/launcher/i18n.mts';
@@ -52,9 +53,9 @@ export function RoomPersonal({state, service, network, assetUrl, th09NetworkOver
     {member ? <div className="room-personal-account">
       <strong>{memberName}</strong>
       <UiButton asChild variant="action" size="sm">
-        <a href={withUiLanguage('/u/' + encodeURIComponent(member.username) + '#edit', locale)} target="_blank" rel="noopener">
+        <Link to={withUiLanguage('/u/' + encodeURIComponent(member.username) + '#edit', locale)} target="_blank" rel="noopener" discover="none">
           {t('room.editAccountNickname')}
-        </a>
+        </Link>
       </UiButton>
     </div> : moderated ? <div className="mp-nickname-editor" data-status={state.nickname!.status}>
       {editor}

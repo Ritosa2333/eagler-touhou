@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { Link } from 'react-router';
 import { ArrowLeft, ChevronLeft, ChevronRight, ChevronUp, Ellipsis, Flag, Send, Settings, VolumeX, Zap } from 'lucide-react';
 import { Button } from '../../ui/button';
 import { Button as UiButton } from '../../ui/controls';
@@ -217,7 +218,7 @@ export function ChatMessageText({ entry, label }: {entry: QuickChatEntry; label:
   const profile = (username: string) => withUiLanguage('/u/' + encodeURIComponent(username)+(rating?'?game='+(rating.game??'th09'):''), locale);
   return <>
     <span className="chat-sender">
-      {(!rating || rating.authorProfile) && <strong>{rating ? <a href={profile(rating.author)} target="_blank" rel="noopener">{entry.name}</a> : entry.name || badge}</strong>}
+      {(!rating || rating.authorProfile) && <strong>{rating ? <Link to={profile(rating.author)} target="_blank" rel="noopener" discover="none">{entry.name}</Link> : entry.name || badge}</strong>}
       <span className="chat-role">{badge}</span>
     </span>
     <span className="chat-body">{entry.delivery === 'pending' ? <span className="chat-sending" role="status" aria-label={t('chat.sending')}><i/><i/><i/></span> : entry.replayUploaded ? t('th09.replayUploaded') : rating ? <>
@@ -226,7 +227,7 @@ export function ChatMessageText({ entry, label }: {entry: QuickChatEntry; label:
       {rating.changes.map(({username,before,after}) => {
         const delta = before === null ? 0 : after - before;
         return <span className="chat-rating-line" key={username}>
-          <a href={profile(username)} target="_blank" rel="noopener">@{username}</a>{' '}
+          <Link to={profile(username)} target="_blank" rel="noopener" discover="none">@{username}</Link>{' '}
           {before === null ? t('th09.firstRating', {rating: after}) :
             <span data-rating-delta={delta > 0 ? 'gain' : delta < 0 ? 'loss' : undefined}>{delta > 0 ? '+' : ''}{delta}</span>}
         </span>;

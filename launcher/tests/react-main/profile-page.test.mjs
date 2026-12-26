@@ -242,6 +242,10 @@ for(const basename of ['/play','/u']) test(`profile links stay under ${basename}
   assert.equal(find('.profile-page-back').getAttribute('href'),basename+'/en.html');
   await React.act(async()=>find(edit).click());
   await waitForProfile(()=>find('#settings-bio'));
+  const preview = find('.player-profile-card-home');
+  assert.equal(preview.getAttribute('href'), basename + '/u/player?lang=en');
+  assert.equal(preview.target, '_blank');
+  assert.ok(preview.relList.contains('noopener'));
   await React.act(async()=>find('.account-settings-back').click());
   const followers='.profile-social-counts a[href*="social=followers"]';
   await waitForProfile(()=>find(followers));

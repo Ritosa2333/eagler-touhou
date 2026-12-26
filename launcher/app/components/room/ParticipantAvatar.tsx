@@ -1,4 +1,5 @@
 import {useContext, useState, type ComponentPropsWithoutRef} from 'react';
+import {Link} from 'react-router';
 import type {RoomAccountProfile} from '../../../src/launcher/room-account-profile.mts';
 import {withUiLanguage} from '../../../src/launcher/i18n.mts';
 import {useLocale} from '../../i18n';
@@ -22,11 +23,11 @@ export function ParticipantAvatar({
   const ratingCard = cards && (cards[profile.username.toLowerCase()] ?? null);
   return <PlayerAvatarCard username={profile.username} name={name || profile.username} avatar={url || undefined} ratingCard={ratingCard}
     navigateOnClick={navigateOnClick}>
-  <a {...props} className={className ? className + ' participant-avatar' : 'participant-avatar'} data-registered="true"
-    href={withUiLanguage('/u/' + username, locale)} target="_blank" rel="noopener"
+  <Link {...props} className={className ? className + ' participant-avatar' : 'participant-avatar'} data-registered="true"
+    to={withUiLanguage('/u/' + username, locale)} target="_blank" rel="noopener" discover="none"
     aria-label={description} title={label}>
     {(!url || failed === url || loaded !== url) && children}
     {url && failed !== url && <img className="participant-avatar-image" src={url} alt="" loading="lazy" decoding="async"
       width={64} height={64} onLoad={() => setLoaded(url)} onError={() => setFailed(url)}/>}
-  </a></PlayerAvatarCard>;
+  </Link></PlayerAvatarCard>;
 }
