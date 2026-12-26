@@ -829,6 +829,8 @@
   "settings_appleNotice": "(苹果用户注意)",
   "settings_localPlayerVisibility": "增强本机玩家可见性",
   "settings_localPlayerVisibilityHint": "在游戏区域中使用白色定位线标出本机玩家。",
+  "settings_th075RecoveryMarkers": "空中受身条",
+  "settings_th075RecoveryMarkersHint": "角色在空中受击后，显示距离可以受身的剩余时间。重新进入房间后在本机生效。",
   "settings_th075NativeResolution": "低开销渲染（640×480）",
   "settings_th075NativeResolutionHint": "重新加载联机房后，本机以原生分辨率渲染，减轻绘制负担。",
   "options_touch": "触控设置",

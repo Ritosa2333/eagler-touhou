@@ -829,6 +829,8 @@
   "settings_appleNotice": "(Apple users: please read)",
   "settings_localPlayerVisibility": "Enhance local player visibility",
   "settings_localPlayerVisibilityHint": "Show the local player with a white guide line in the game area.",
+  "settings_th075RecoveryMarkers": "Air recovery gauge",
+  "settings_th075RecoveryMarkersHint": "Show how long each airborne fighter must wait before recovering after a hit. Rejoin the room to apply this setting on this device.",
   "settings_th075NativeResolution": "Native resolution (640×480)",
   "settings_th075NativeResolutionHint": "Rejoin the room to render at 640×480 on this device and reduce GPU load.",
   "options_touch": "Touch settings",

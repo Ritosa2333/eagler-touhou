@@ -92,6 +92,7 @@ export interface Th05MultiplayerDisplay {
 }
 export interface RuntimeConfigureOptions {
   th05MultiplayerDisplay?: Readonly<Th05MultiplayerDisplay>;
+  th075RecoveryMarkers?: boolean;
   th03RapidFire?: boolean;
   th03ReducedFlash?: boolean;
   th03PauseLocale?: string;
@@ -197,6 +198,7 @@ export const RUNTIME_CONFIGURE_OPTION_BEHAVIOR = Object.freeze({
   netplayDisableLocalChargePriority: Object.freeze({requirement: "profile-required", capability: "multiplayer", when: "TH09 multiplayer; true restores native charge progression and Replay; fixed before HELLO"}),
   netplayBallCount: Object.freeze({requirement:"profile-required",capability:"multiplayer",when:"TH01 multiplayer ball count"}),
   netplayShowHitboxes: Object.freeze({requirement:"profile-required",capability:"multiplayer",when:"TH03 multiplayer room display rule"}),
+  th075RecoveryMarkers: Object.freeze({requirement: "optional", capability: "multiplayer", when: "th075 multiplayer local presentation"}),
   th03RapidFire: Object.freeze({requirement:"optional",capability:"rapid-fire",when:"TH03 multiplayer"}),
   th03ReducedFlash: Object.freeze({requirement:"optional",capability:"reduced-flash",when:"th03 local presentation"}),
   th03PauseLocale: Object.freeze({requirement:"optional",capability:"multiplayer",when:"TH03 multiplayer local pause-menu language"}),

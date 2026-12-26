@@ -81,6 +81,7 @@ export function SettingsBody({
         | 'thpracEnabled'
         | 'multiplayerLocalPlayerVisibility'
         | 'th075NativeResolution'
+        | 'th075RecoveryMarkers'
         | 'pixelPerfectEnabled',
     ) =>
     () =>
@@ -301,6 +302,23 @@ export function SettingsBody({
                 label={t('settings.th075NativeResolution')}
                 checked={options.th075NativeResolution}
                 onChange={switchOption('th075NativeResolution')}
+              />
+            }
+          />
+        )}
+        {context.productId === 'th075mp' && (
+          <OptionRow
+            className={item('option-frame-limit')}
+            label={t('settings.th075RecoveryMarkers')}
+            hint={t('settings.th075RecoveryMarkersHint')}
+            hintId={id('recoveryMarkersHint')}
+            control={
+              <OptionSwitch
+                id={id('recoveryMarkersToggle')}
+                describedBy={id('recoveryMarkersHint')}
+                label={t('settings.th075RecoveryMarkers')}
+                checked={options.th075RecoveryMarkers}
+                onChange={switchOption('th075RecoveryMarkers')}
               />
             }
           />
