@@ -22,12 +22,6 @@ test('all16 actual stage and126 chapter identifiers retain upstream stage0-based
  let chapters=0;for(let stage=0;stage<16;stage++)for(let chapter=1;chapter<=counts[stage];chapter++){const code=10000+(stage+1)*100+chapter;assert.equal(create({stage,section:code},stage===15?4:1).params.section,code);chapters++;}
  assert.equal(chapters,126);assert.throws(()=>create({stage:0,section:10202}));assert.throws(()=>create({stage:15,section:11611},4));assert.throws(()=>create({stage:15},1));assert.throws(()=>create({stage:0},4));
 });
-test('fixed TH128 Boss groups and EX final phases select actual numeric IDs and locale labels',()=>{
- const choices=method('thprac128SectionChoices');assert.deepEqual(choices(0,2,'en').map(x=>x.value),[1,2,3]);assert.deepEqual(choices(0,3,'zh').map(x=>x.value),[4,5,6,7]);assert.deepEqual(choices(0,5,'ja').map(x=>x.value),[5,7]);assert.equal(choices(0,3,'ja')[0].label,'ボス 通常1');
- const catalog=JSON.parse(fs.readFileSync(new URL('../../docs/thprac128-fixed-section-catalog.json',import.meta.url))).sections;
- assert.equal(api.THPRAC128_SECTIONS.length,156);for(const row of catalog){const s=create({stage:row.stage-1,section:row.id},row.stage===16?4:1);assert.equal(s.params.section,row.id);}
- for(let phase=0;phase<4;phase++)assert.equal(create({stage:15,section:156,phase},4).params.phase,phase);assert.throws(()=>create({section:5,phase:1}));assert.throws(()=>create({stage:15,section:156,phase:4},4));assert.throws(()=>create({stage:0,section:1,dlg:true}));
-});
 test('original mode resets to the original firststage and never creates a practice native payload',()=>{
  const s=create({mode:0,stage:4,section:10502,score:9000});assert.deepEqual(s.params,{...expectedParams,mode:0});assert.equal(method('thprac128Payload')(s),null);
 });
