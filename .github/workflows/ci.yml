@@ -34,6 +34,7 @@ jobs:
       affected: ${{ steps.scope.outputs.affected }}
       checkout: ${{ steps.scope.outputs.checkout }}
       frontend: ${{ steps.scope.outputs.frontend }}
+      frontend_paths: ${{ steps.frontend_paths.outputs.paths }}
     steps:
     - uses: actions/checkout@v7
       with:
@@ -45,6 +46,8 @@ jobs:
       with:
         node-version: 24
     - run: node --test tools/ci/affected-components.test.mjs
+    - id: frontend_paths
+      run: node tools/workspace.mjs paths frontend
     - id: scope
       run: node tools/ci/affected-components.mjs
       env:
@@ -58,15 +61,7 @@ jobs:
     steps:
     - uses: actions/checkout@v7
       with:
-        sparse-checkout: |
-          launcher
-          common
-          docs
-          ports/th09/web/sdl-runtime
-          ports/th128/site
-          ports/th143/web
-          tools/browser
-          tools/testing
+        sparse-checkout: ${{ needs.scope.outputs.frontend_paths }}
     - uses: actions/setup-node@v7
       with:
         node-version: 24
@@ -144,7 +139,7 @@ jobs:
     - run: python3 -B tools/ci/test_launcher_release_policy.py
     - run: npm run docs:check
     - run: node --test tools/docs/check.test.mjs tools/docs/render-touhou-progress.test.mjs services/edge-home/test-worker.mjs services/edge-home/test-resource-gateway.mjs launcher/tests/test-release-notes-input.mjs
-    - run: node --test tests/runtime/*.test.mjs tests/practice/*.test.mjs
+    - run: node --test tools/workspace.test.mjs tests/runtime/*.test.mjs tests/practice/*.test.mjs
     - run: node --test common/tests/runtime-font-policy-test.mjs common/tests/architecture.test.mjs launcher/lib/shared-contract-sources.test.mjs
     - name: Check game and relay integration with common
       run: |

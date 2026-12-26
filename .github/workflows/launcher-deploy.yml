@@ -66,6 +66,7 @@ jobs:
       revision: ${{ steps.source.outputs.revision }}
       ci_run: ${{ steps.source.outputs.ci_run }}
       needed: ${{ steps.plan.outputs.needed }}
+      frontend_paths: ${{ steps.frontend_paths.outputs.paths }}
       games: ${{ steps.plan.outputs.games }}
       base_release: ${{ steps.plan.outputs.base_release }}
     steps:
@@ -119,12 +120,16 @@ jobs:
           sparse-checkout: |
             launcher
             common/contracts
+            tools
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
         if: steps.source.outputs.revision != '' && steps.current.outputs.unchanged != 'true'
         with:
           node-version: 24
+      - id: frontend_paths
+        if: steps.source.outputs.revision != '' && steps.current.outputs.unchanged != 'true'
+        run: node tools/workspace.mjs paths frontend
       - name: Plan against the actual production release
         id: plan
         if: steps.source.outputs.revision != '' && steps.current.outputs.unchanged != 'true'
@@ -226,14 +231,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.plan.outputs.revision }}
-          sparse-checkout: |
-            launcher
-            common
-            docs
-            tools
-            ports/th09/web/sdl-runtime
-            ports/th128/site
-            ports/th143/web
+          sparse-checkout: ${{ needs.plan.outputs.frontend_paths }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:

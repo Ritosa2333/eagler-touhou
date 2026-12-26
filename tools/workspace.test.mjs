@@ -4,7 +4,24 @@ import { resolve } from 'node:path';
 import test from 'node:test';
 import { selectedPaths } from './workspace.mjs';
 
-const portPaths = paths => paths.filter(path => path.startsWith('ports/'));
+const portPaths = paths => paths.filter(path => /^ports\/[^/]+$/.test(path));
+const covers = (paths, file) => paths.some(directory => file.startsWith(directory + '/'));
+
+test('one game includes its shared test inputs without selecting unrelated games', () => {
+  const frontend = selectedPaths('frontend');
+  assert.deepEqual(portPaths(frontend), []);
+  for (const file of ['common/browser/competition-replay-upload.mjs', 'native/assets/touch_layout_catalog.json',
+    'ports/th09/web/sdl-runtime/motion-replay.mjs', 'ports/th128/site/runtime/title-records.mjs',
+    'ports/th143/web/launcher-statistics.mjs', 'docs/TOUHOU_PROGRESS.md']) {
+    assert.ok(covers(frontend, file), file);
+  }
+  for (const game of ['th06', 'th08', 'th128']) {
+    const paths = selectedPaths(game, 'both');
+    for (const directory of frontend) assert.ok(covers(paths, directory + '/'), game + ': ' + directory);
+    assert.ok(covers(paths, 'tests/runtime/game-window.mjs'), game);
+    assert.ok(!paths.includes('ports'));
+  }
+});
 
 test('TH06 and TH07 use one source directory for normal and multiplayer builds', () => {
   for (const game of ['th06', 'th07']) {

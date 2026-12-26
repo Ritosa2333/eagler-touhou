@@ -2,10 +2,12 @@ import {readFile, appendFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {frontendInputs} from '../workspace.mjs';
 
 export function frontendAffected(files) {
-  const inputs = ['launcher/', 'common/', 'tools/browser/', 'tools/testing/', 'tools/ci/', '.github/workflows/'];
-  return files === null || files.some(file => inputs.some(prefix => file.startsWith(prefix)));
+  const inputs = [...frontendInputs, 'tools/workspace.mjs', 'tools/browser/', 'tools/testing/', 'tools/ci/', '.github/workflows/'];
+  return files === null || files.some(file =>
+    inputs.some(input => input.endsWith('/') ? file.startsWith(input) : file === input));
 }
 
 export function affectedComponents(files, workspace, builds) {

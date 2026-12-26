@@ -2,16 +2,17 @@
 
 前端使用 Git 和 Bun 1.4.4，工作区工具使用 Node.js 24。编译游戏还需要 Emscripten SDK；其他依赖和本地资源由该作[开发指南](../../ports/README.md)列出。
 
-## 1. 取前端和 TH10
+## 1. 检出启动器和 th10
 
 ```sh
 git clone --filter=blob:none --sparse https://github.com/Ritosa2333/eagler-touhou.git
 cd eagler-touhou
-git sparse-checkout set launcher common tools docs ports/th10
+git sparse-checkout set tools launcher/config
+node tools/workspace.mjs select th10
 bun install --cwd launcher --frozen-lockfile --ignore-scripts
 ```
 
-之后的命令都从仓库根目录运行。只改页面时，可从检出列表中去掉 `ports/th10`。
+只改页面时，把 `select th10` 换成 `select frontend`。启动器要读取部分作品的成绩和录像，工具会一起取出这些模块。后续命令从仓库根目录运行。
 
 ## 2. 运行前端
 

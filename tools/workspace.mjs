@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { readFileSync } from 'node:fs';
-import { resolve, dirname } from 'node:path';
+import { appendFileSync, readFileSync } from 'node:fs';
+import { resolve, dirname, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
@@ -8,8 +8,19 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const workspace = JSON.parse(readFileSync(resolve(root, 'launcher/config/workspace.json'), 'utf8'));
 const builds = JSON.parse(readFileSync(resolve(root, 'launcher/config/runtime-builds.json'), 'utf8'));
 
+export const frontendInputs = [
+  'launcher/', 'common/',
+  'docs/TOUHOU_PROGRESS.md',
+  'native/assets/touch_layout_catalog.json',
+  'ports/th09/web/sdl-runtime/',
+  'ports/th128/site/runtime/',
+  'ports/th143/web/',
+];
+
 export function selectedPaths(game, variant = 'normal') {
-  if (game === 'frontend') return ['launcher', 'common/contracts', 'tools', 'docs'];
+  const paths = ['tools', ...frontendInputs.map(input =>
+    input.endsWith('/') ? input.slice(0, -1) : posix.dirname(input))];
+  if (game === 'frontend') return paths;
   const entry = builds.games[game];
   if (!entry) throw new Error(`未知作品：${game}。运行 node tools/workspace.mjs list 查看作品。`);
   const variants = variant === 'both' ? ['normal', 'multiplayer'].filter(name => entry.variants[name]) : [variant];
@@ -18,7 +29,8 @@ export function selectedPaths(game, variant = 'normal') {
     if (!definition || !['normal', 'multiplayer'].includes(name)) throw new Error(`${game} 没有 ${name} 构建。`);
     return workspace.repositories[definition.workspaceRepository ?? entry.workspaceRepository];
   });
-  return [...new Set(['launcher', 'common', 'tools', 'docs', ...owners])];
+  const requested = new Set([...paths, 'tests', ...owners]);
+  return [...requested].filter(path => !owners.some(owner => path.startsWith(owner + '/')));
 }
 
 function runGit(args, options = {}) {
@@ -41,7 +53,14 @@ function main(args) {
     }
   } else if (command === 'paths' || command === 'select') {
     const paths = selectedPaths(game, variant);
-    if (command === 'paths') { console.log(paths.join('\n')); return; }
+    if (command === 'paths') {
+      const list = paths.join('\n');
+      console.log(list);
+      if (process.env.GITHUB_OUTPUT) {
+        appendFileSync(process.env.GITHUB_OUTPUT, 'paths<<EAGLER_PATHS\n' + list + '\nEAGLER_PATHS\n');
+      }
+      return;
+    }
     const sparse = runGit(['config', '--bool', 'core.sparseCheckout']);
     if (sparse.status > 1) throw new Error(sparse.stderr.trim());
     if (sparse.stdout.trim() === 'true') {
@@ -49,8 +68,9 @@ function main(args) {
       if (result.status !== 0) throw new Error('检出未完成；查看上方 Git 信息。');
     } else console.log('当前为完整检出，所需目录已包含在工作区。');
     console.log(`所需目录：${paths.join(', ')}`);
-    const guides = paths.filter(path => path.startsWith('ports/')).map(path => `${path}/README.md`);
-    console.log(game === 'frontend' ? '下一步：npm --prefix launcher ci --ignore-scripts，然后 npm run dev。' : `下一步：阅读 ${guides.join('、')}。`);
+    console.log(game === 'frontend'
+      ? '运行 bun install --cwd launcher --frozen-lockfile --ignore-scripts，然后运行 bun run dev。'
+      : '见 ports/README.md 中的 ' + game + ' 和 docs/adaptation/build.md。');
   } else if (command === 'help' || command === '--help') {
     console.log('node tools/workspace.mjs list\nnode tools/workspace.mjs paths th10 --variant=both\nnode tools/workspace.mjs select th10 --variant=both\nnode tools/workspace.mjs select frontend\n\nselect 为稀疏检出增加所需目录，保留已选择的组件。');
   } else throw new Error(`未知命令：${command}。运行 node tools/workspace.mjs help。`);

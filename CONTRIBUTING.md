@@ -9,7 +9,8 @@
 ```sh
 git clone --filter=blob:none --sparse https://github.com/YOUR-NAME/eagler-touhou.git
 cd eagler-touhou
-git sparse-checkout set native launcher common tools docs
+git sparse-checkout set tools launcher/config
+node tools/workspace.mjs select frontend
 git remote add upstream https://github.com/Ritosa2333/eagler-touhou.git
 git switch -c your-change
 ```
@@ -18,7 +19,7 @@ git switch -c your-change
 
 | 要改什么 | 从仓库根目录开始 |
 | --- | --- |
-| 原生启动器 | 按[本地运行](native/README.md#本地运行)启动 Flutter。要进入游戏，另按[平台说明](native/docs/platforms.md)准备对应的游戏运行库和原作资源。 |
+| 原生启动器 | 先运行 `git sparse-checkout add native`，再按[本地运行](native/README.md#本地运行)启动 Flutter。要进入游戏，另按[平台说明](native/docs/platforms.md)准备对应的游戏运行库和原作资源。 |
 | Web 启动器 | 运行 `bun install --cwd launcher --frozen-lockfile --ignore-scripts`，再运行 `bun run dev`。打开终端显示的地址，看到书库即可以开始改。 |
 | 游戏普通版或多人版 | 在[作品目录](ports/README.md)选作品和版本。用 `node tools/workspace.mjs select th10 --variant=both` 检出源码，把 `th10` 换成你的作品。按本作指南构建并启动一次。 |
 | 启动器与游戏的交互 | 按[启动流程](docs/adaptation/README.md#先跑一个完整的启动流程)从作品详情页进入游戏，核对设置生效和退出恢复。 |

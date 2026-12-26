@@ -2,6 +2,9 @@
 
 from pathlib import Path
 import json
+import os
+import shlex
+import tempfile
 import re
 import shutil
 import subprocess
@@ -17,17 +20,25 @@ class LauncherReleasePolicy(unittest.TestCase):
     def workflow(self):
         return yaml.load((ROOT / ".github/workflows/launcher-deploy.yml").read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
 
-    def test_release_frontend_includes_all_ci_frontend_sources(self):
+    def test_release_and_ci_build_the_frontend_with_the_developer_selection(self):
         ci = yaml.load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
-        def checkout_paths(workflow):
-            checkout = next(step for step in workflow["jobs"]["frontend"]["steps"]
-                            if step.get("uses", "").startswith("actions/checkout@"))
-            return [Path(path) for path in checkout["with"]["sparse-checkout"].splitlines() if path.strip()]
-        release_paths = checkout_paths(self.workflow())
-        for source in checkout_paths(ci):
-            with self.subTest(source=str(source)):
-                self.assertTrue(any(source.is_relative_to(path) for path in release_paths),
-                                f"Release checkout omits frontend CI source: {source}")
+        expected = subprocess.check_output(["node", "tools/workspace.mjs", "paths", "frontend"], cwd=ROOT,
+                                           text=True, env={k: v for k, v in os.environ.items() if k != "GITHUB_OUTPUT"})
+        for workflow, job in ((ci, "scope"), (self.workflow(), "plan")):
+            jobs = workflow["jobs"]
+            checkout = next(step for step in jobs["frontend"]["steps"] if step.get("uses", "").startswith("actions/checkout@"))
+            source = next(step for step in jobs[job]["steps"] if step.get("id") == "frontend_paths")
+            with self.subTest(job=job), tempfile.TemporaryDirectory() as work:
+                self.assertEqual(checkout["with"]["sparse-checkout"], "${{ needs." + job + ".outputs.frontend_paths }}")
+                self.assertEqual(jobs[job]["outputs"]["frontend_paths"], "${{ steps.frontend_paths.outputs.paths }}")
+                output = Path(work) / "outputs"
+                subprocess.run(shlex.split(source["run"]), check=True, cwd=ROOT, capture_output=True,
+                               env={**os.environ, "GITHUB_OUTPUT": str(output)})
+                lines = output.read_text(encoding="utf-8").splitlines()
+                name, end = lines[0].split("<<")
+                self.assertEqual(name, "paths")
+                self.assertEqual(lines[-1], end)
+                self.assertEqual(lines[1:-1], expected.splitlines())
 
     def test_first_publication_requires_import_identity_or_selected_hosted_metadata(self):
         jq = shutil.which("jq")
