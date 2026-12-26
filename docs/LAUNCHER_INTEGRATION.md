@@ -50,4 +50,4 @@ node launcher/scripts/serve-static.mjs ports/th12/artifacts/launcher-site 8130
 
 共有生命周期、房间和旁观检查见 [验证指南](../../../docs/adaptation/validation.md)，本作 SDL 自动检查见 [BUILD](BUILD.md#自动检查)。运行记录登记构建身份、输入和实际场景。
 
-旧网页前端通过 `build-legacy-eagler.mjs` 构建，诊断核心和原版 Replay 对照见 [录像验证器](../tools/replay-verifier/README.md)。源码来源及独立目录历史见 [迁移登记](../../../docs/migration/th12-eagler-20261020.json)和[维护流程](../../../docs/adaptation/port-sync.md)。
+旧前端与诊断工具见[构建指南](BUILD.md#内容与旧前端工具)。源码来源及独立目录历史见 [迁移登记](../../../docs/migration/th12mp-eagler-20261024.json)和[维护流程](../../../docs/adaptation/port-sync.md)。

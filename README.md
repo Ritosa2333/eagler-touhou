@@ -1,10 +1,12 @@
 # 东方星莲船多人合作版
 
-[开发指南](docs/DEVELOPMENT.md) · [适配与验证](ADAPTATION.md) · [工作区](../../WORKSPACE.md)
+[开发指南](docs/DEVELOPMENT.md) | [适配与验证](ADAPTATION.md) | [工作区](../../WORKSPACE.md)
 
-[SDL3 / GLES 3 应用](portable/sdl/README.md)拥有正式多人入口的画面、菜单、声音、换面及结局／成绩流程，链接本目录多人核心。浏览器边界保留启动器 RPC、WebRTC、安装资源和存档；输入确认、回滚和已确认录像继续由 C++ Session 管理。
+SDL 应用拥有正式多人入口的画面、菜单、声音、换面及结局／成绩流程，链接本目录多人核心。浏览器边界保留启动器 RPC、WebRTC、安装资源和存档；输入确认、回滚和已确认录像继续由 C++ Session 管理。
 
 `ports/th12-mp` 是星莲船的独立多人源码，支持双人、三人合作。普通版保留在 `ports/th12`；多人版沿普通版来源历史维护，并使用共用的联机、回滚、观战和输入录像组件。
+
+普通版在主仓 `ports/th12/docs/behavior.md` 维护原版战斗与道具规则。多人版按以下规则分配资源。
 
 ## 合作规则
 
