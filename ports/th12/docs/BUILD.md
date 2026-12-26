@@ -31,4 +31,4 @@ npm run test:sdl
 
 `scripts/build-legacy-eagler.mjs` 用于旧网页前端，`npm run build` 用于既有 Web/Node 行为工具。旧渲染器测试和 `test:portable` 对应各自的模块或诊断核心。正式 SDL Runtime 按本页入口构建和验收。
 
-原版 Replay 对照、诊断构建与固定基准的流程见 [录像验证器](../tools/replay-verifier/README.md)。
+旧网页使用[流式 OGG 解码器](../src/audio/README.md)。原版 Replay 对照、诊断构建与固定基准的流程见[录像验证器](../tools/replay-verifier/README.md)。

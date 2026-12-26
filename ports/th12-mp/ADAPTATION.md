@@ -217,7 +217,7 @@ node ports/th12-mp/scripts/check-multiplayer-browser.mjs
 
 ## SDL3 共用应用
 
-[SDL3 应用](portable/sdl/README.md)拥有正式多人入口的资源、流程、绘制、音频和成绩／录像界面，直接链接本目录多人核心。房间 RPC、RTC 和观战控制保留浏览器边界；确认与回滚由 C++ Session 驱动。构建与模式边界见 [开发指南](docs/DEVELOPMENT.md)。
+[多人版开发指南](docs/DEVELOPMENT.md)说明 SDL 宿主、联机和录像的分工。
 
 ## SDL 入口审核记录
 

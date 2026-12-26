@@ -1,6 +1,6 @@
-# 东方星莲船网页版与行为还原
+# th12 | 东方星莲船普通版
 
-[开发指南](docs/DEVELOPMENT.md) · [monorepo 适配检查](ADAPTATION.md) · [统一工作区](../../WORKSPACE.md)
+[开发指南](docs/DEVELOPMENT.md) | [适配检查](ADAPTATION.md) | [统一工作区](../../WORKSPACE.md)
 
 正式 Web 与原生桌面入口共用 [SDL3 / GLES 3 运行层](portable/sdl/README.md)，链接与网页版相同的当前 C++ 游戏核心。构建目标为 `touhou12`。
 
@@ -8,7 +8,6 @@
 
 `ports/th12` 的 [Git 子树](../../docs/migration/th12-subtree-20261024.md)继承原 th12 仓库历史；后续作品源码提交可按上游祖先关系独立导出。
 
-TH12 1.00b 的 C++／WebAssembly 网页实现，以及用于核对原版行为的分析工具。
 原作游戏、角色、贴图、文字和音乐版权属于上海爱丽丝幻乐团。
 
 本仓库包含还原相关源码、验证工具、必要测试夹具和行为说明。原版 EXE／DAT、
@@ -18,16 +17,16 @@ TH12 1.00b 的 C++／WebAssembly 网页实现，以及用于核对原版行为�
 
 - `src/game/`：独立编译的 C++20 游戏模块；`src/wasm/`：网页版接口。
 - `src/` 的其余文件：兼容头文件、输入及网页绘制。
-- `site/`：网页版入口、页面和样式；运行资源需在本地从自有原版准备。
+- `site/game-sdl.mjs` 连接启动器和 SDL 应用。运行资源需从自有原版准备。
 - `scripts/`、`tools/replay-verifier/`：构建、资源准备、原版行为分析与严格对照工具。
-- `tools/frame-inspector/`：Windows 原版逐帧停帧、画面保存和内部数据对照；使用说明见其 README。
+- [逐帧检查](tools/frame-inspector/README.md)用于在 Windows 上对齐原版画面与游戏数据。
 - `tests/`：逻辑测试、测试程序和局部行为夹具，不包含原版游戏安装文件。
 - `decompiled/`：本地伪代码、原版指令对照和函数关系索引；生成物由 Git 忽略，准备方式见目录说明。
-- `docs/behavior/`：UFO、战斗、动画与界面的行为说明和实现路线。
+- [原版行为与移植对照](docs/behavior.md)记录战斗顺序、UFO 规则、动画和界面行为。
 
 ## 构建与运行
 
-需要 Node.js 22+、Python 和[构建指南](../../docs/adaptation/build.md#工具链)登记的 Emscripten。激活环境后：
+需要 Node.js 22+、Python 和[构建指南](../../docs/adaptation/build.md#工具链)登记的 Emscripten。激活环境后，在 `ports/th12` 运行以下命令。
 
 ```sh
 npm run build:eagler
@@ -67,21 +66,12 @@ ctest --test-dir artifacts/native --output-on-failure
 
 ## 还原边界
 
-`eagler` 是 Eagler Touhou Web 适配的集成分支；接入架构与包边界见 [Launcher 接入](docs/LAUNCHER_INTEGRATION.md)。
-使用真实 Launcher 的本地构建、资源包与启动入口见 [Launcher 接入](docs/LAUNCHER_INTEGRATION.md)。
+正式版由 SDL 应用管理菜单、关卡、成绩和录像。[旧网页前端流程](docs/FULL_GAME_FLOW.md)记录早期浏览器实现及对照范围。
 
-`main` 保留建立 `eagler` 前的已提交版本，后续 Web 适配改动在 `eagler` 集成。
-`experiments` 保留已确认的还原基线；`eagler` 包含完整游戏流程：原版标题与选择菜单、
-六面连续游玩、Extra、Practice、Replay、成绩与符卡履历、音乐室、设置、闲置 Demo、
-暂停／续关／重试、十二种结局及staff、名字与录像保存。
-浏览器设置／成绩使用移植版存档结构；`.rpy` 导出按原版加载器的加载、解密和解压路径验证。
-整局跨关、菜单与结局的画面及时序以原版逐帧对照为准；短流程测试验证对应场景的状态和输出。
-实现、原版依据及验证范围见 [完整游戏流程](docs/FULL_GAME_FLOW.md)。
 自动反编译结果不是原作者源码；寄存器入参、类型、函数边界和浮点表达式需要结合
 指令与原版执行核对。网页核心是手写的行为实现，不在浏览器中执行原版 EXE。
 
 反编译资料的本地准备见 [decompiled/README.md](decompiled/README.md)。
-核心飞碟规则见 [UFO 行为说明](docs/behavior/ufo.md)。
 
 ## 版权与许可
 

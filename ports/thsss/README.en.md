@@ -1,7 +1,7 @@
 ![Banner](README/Banner.png)
 # 东方夏夜祭 ～ Shining Shooting Star
 
-[中文](README.md)
+[中文](README-UPSTREAM.md) | [Current build guide](README.md)
 
 This project is part of [eagler-touhou](https://github.com/YomotsuHisami/eagler-touhou).
 
@@ -62,12 +62,12 @@ Before compile, TransformSources skips `Program.cs` and `AssemblyInfo.cs`, rewri
 
 GitHub Actions (`.github/workflows/browser-build.yml`) compiles a checkout that has no assets, with `-p:StageGameAssets=false`.
 
-## Roadmap
+## Roadmap at import
 
 This round:
 
 - Wire up game configuration (Config)
-- Full touchscreen support (baseline: `docs/touch-th06.plan.md`)
+- Full touchscreen support (baseline: [touch-th06](https://github.com/Ritosa2333/eagler-touhou/blob/ef16d244171253eed5dcb45958779d59ddc687fe/ports/thsss/docs/touch-th06.plan.md))
 - Smaller and faster asset loading
 - Add THSSS-Prac
 

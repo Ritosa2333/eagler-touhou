@@ -1,7 +1,7 @@
 ![Banner](README/Banner.png)
 # 东方夏夜祭 ～ Shining Shooting Star
 
-[English](README.en.md)
+[English](README.en.md) | [本仓构建与练习](README.md)
 
 本项目为 [eagler-touhou](https://github.com/YomotsuHisami/eagler-touhou) 项目的一部分。
 
@@ -62,12 +62,12 @@ dotnet exec THSSS.Browser/obj/prepare-game-sources/PrepareGameSources.dll refres
 
 GitHub Actions（`.github/workflows/browser-build.yml`）在不含资源的检出上执行 `-p:StageGameAssets=false` 编译。
 
-## 路线图
+## 上游接入时的路线图
 
 本轮：
 
 - 完成游戏配置接入（Config）
-- 完整适配触摸屏（基准见 `docs/touch-th06.plan.md`）
+- 完整适配触摸屏（基准见 [touch-th06](https://github.com/Ritosa2333/eagler-touhou/blob/ef16d244171253eed5dcb45958779d59ddc687fe/ports/thsss/docs/touch-th06.plan.md)）
 - 优化资源加载和大小
 - 增加 THSSS-Prac
 

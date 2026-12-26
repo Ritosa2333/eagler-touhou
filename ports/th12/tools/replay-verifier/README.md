@@ -1,9 +1,7 @@
 # TH12 Replay verification
 
-This directory is maintainer tooling, outside the player Runtime and Launcher
-protocol. The executable pipeline is implemented; **whole-game acceptance has
-not been established**. No test, syntax check, candidate run or original capture
-was executed as part of this change.
+The verifier compares a candidate run with a trace from the original game.
+The full-game check requires an independent original trace.
 
 The remaining prerequisite is substantial: this repository's original provider
 currently executes only retail RNG and Replay-decryption functions. It does
@@ -16,11 +14,9 @@ subsystem observations or candidate output into expected gameplay values.
 
 ## Build boundaries
 
-Ordinary `node scripts/build.mjs` produces `site/runtime/core.*` with
-`TH12_DIAGNOSTIC=0`. `node scripts/build-eagler.mjs` additionally forces that
-setting and the player output directory, irrespective of ambient diagnostic
-environment variables. The package step rejects diagnostic and old unclassified
-build manifests.
+`node scripts/build.mjs` builds the legacy core in `site/runtime/` by default.
+`node scripts/build-legacy-eagler.mjs` sets `TH12_DIAGNOSTIC=0` for the old Web package.
+The [SDL build](../../docs/BUILD.md) uses a different entry point.
 
 An explicit diagnostic build, in PowerShell:
 

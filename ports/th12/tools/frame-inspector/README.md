@@ -1,7 +1,14 @@
-# TH12 原版逐帧检查
+# th12 | 在 Windows 上逐帧对照原版
 
-从工作区运行 `启动星莲船逐帧检查.cmd`，打开 <http://127.0.0.1:8113/>。
-此工具只用于本地还原检查；不加入普通网页版的运行入口。
+按[构建指南](../../docs/BUILD.md#内容与旧前端工具)准备旧网页前端与素材。原版目录应有日版 1.00b 的 `th12.exe`、`th12.dat`、`thbgm.dat` 和 `th12.cfg`。将要对照的录像放在原版 `replay` 目录。
+
+在作品目录运行以下命令。将 `C:/Games/th12` 换成原版目录。独立导出时将 `../../common` 换成公用源码目录，服务会按[来源清单](common-pin.json)检查读取工具的内容。
+
+```powershell
+python tools/frame-inspector/server.py --original "C:/Games/th12" --common ../../common
+```
+
+打开 <http://127.0.0.1:8113/>。网页侧用旧版 `site/preview.html` 作对照。
 
 1. 关闭已有原版游戏，在检查页点击「启动检查副本」。原版有单实例限制。
 2. 在新打开的原版窗口正常选择录像与关卡；检查页填写相同录像和关卡，点击「网页版加载录像」。
@@ -33,11 +40,6 @@
 
 ## 适配范围
 
-共享来源固定为 `YomotsuHisami/eagler-common` 的
-`cedb7101696b6f8f200a45814c594ec0f1052761`，文件内容哈希见 `common-pin.json`。
-直接使用该版本 `windows-process-reader.py` 的读取实现；TH12 布局和停帧适配在本目录。
-默认共享源码路径为工作区 `reference/eagler-common`，可用 `--common` 指定同一固定版本。
-
 上游 Presentation Lab 的网页工作台支持独立绘制采样；本适配器的原版使用
 Windows 硬件调试断点，不实现原版 draw-only alpha sweep，也不宣称完整 Lab 合约支持。
 上游 D3D8 原版采集器目前是 TH06/TH07，TH12 使用它自己的 D3D9 调度边界。
@@ -67,10 +69,13 @@ Present 已返回。只在主线程 DR0 设置执行断点。Windows 调试事�
 
 ```
 python tools/frame-inspector/test_profile.py
+python tools/frame-inspector/test_scan.py
 node --test tests/frame-inspector-bridge.test.mjs tests/replay-seek.test.mjs
 ```
 
-另需实际 Windows 原版检查：停帧期间画面帧/RNG 保持不变，单步画面帧只加一，
+缺少 `site/replays/th12_17.rpy` 时，重建前两关状态的检查会跳过。
+
+在 Windows 对照原版时，停帧期间画面帧/RNG 保持不变，单步画面帧只加一，
 游戏未进入 Esc 暂停时录像游标也只加一；同帧截图可见并与原版窗口一致。
 服务只绑定 127.0.0.1，写操作检查 Host 与 Origin；网页适配桥只在显式
 `?frameInspector=1` 下加载，且仅接受同源父页面的串行检查请求。

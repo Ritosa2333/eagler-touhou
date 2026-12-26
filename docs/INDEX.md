@@ -1,6 +1,6 @@
 # 文档总表
 
-共 932 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 914 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -46,7 +46,7 @@
 | 作品入口 | [ports/th11-mp/README.md](../ports/th11-mp/README.md) | 東方地霊殿 th11 多人版 |
 | 作品入口 | [ports/th11/README.md](../ports/th11/README.md) | 東方地霊殿 TH11 |
 | 作品入口 | [ports/th12-mp/README.md](../ports/th12-mp/README.md) | 东方星莲船多人合作版 |
-| 作品入口 | [ports/th12/README.md](../ports/th12/README.md) | 东方星莲船网页版与行为还原 |
+| 作品入口 | [ports/th12/README.md](../ports/th12/README.md) | th12 ｜ 东方星莲船普通版 |
 | 作品入口 | [ports/th128-mp/README.md](../ports/th128-mp/README.md) | 妖精大战争 · Web 多人联机 |
 | 作品入口 | [ports/th128/README.md](../ports/th128/README.md) | th128 ｜ 妖精大战争 |
 | 作品入口 | [ports/th13-mp/README.md](../ports/th13-mp/README.md) | 东方神灵庙（th13）多人版移植（th13-mp） |
@@ -55,13 +55,13 @@
 | 作品入口 | [ports/th143/README.md](../ports/th143/README.md) | 弾幕アマノジャク（TH143） |
 | 作品入口 | [ports/th15-mp/README.md](../ports/th15-mp/README.md) | 東方紺珠伝 th15 多人版 |
 | 作品入口 | [ports/th15/README.md](../ports/th15/README.md) | 東方紺珠伝 TH15 |
-| 作品入口 | [ports/th16/README.md](../ports/th16/README.md) | 東方天空璋 TH16 |
+| 作品入口 | [ports/th16/README.md](../ports/th16/README.md) | th16 ｜ 东方天空璋 |
 | 作品入口 | [ports/th17-mp/README.md](../ports/th17-mp/README.md) | th17 MP ｜ 东方鬼形兽联机版 |
 | 作品入口 | [ports/th17/README.md](../ports/th17/README.md) | TH17 · 东方鬼形兽 |
 | 作品入口 | [ports/th19/README.md](../ports/th19/README.md) | 东方兽王园 TH19 |
 | 作品入口 | [ports/th20/README.md](../ports/th20/README.md) | TH20 · 东方锦上京 |
 | 作品入口 | [ports/thsss/README.en.md](../ports/thsss/README.en.md) | thsss README |
-| 作品入口 | [ports/thsss/README.md](../ports/thsss/README.md) | thsss（東方夏夜祭） |
+| 作品入口 | [ports/thsss/README.md](../ports/thsss/README.md) | thsss ｜ 东方夏夜祭 |
 | 作品适配表 | [ports/th01/ADAPTATION.md](../ports/th01/ADAPTATION.md) | th01 适配检查 |
 | 作品适配表 | [ports/th02/ADAPTATION.md](../ports/th02/ADAPTATION.md) | th02 适配检查 |
 | 作品适配表 | [ports/th03/ADAPTATION.md](../ports/th03/ADAPTATION.md) | th03 适配检查 |
@@ -123,46 +123,30 @@
 | 作品源码文档 | [ports/th10/docs/DEVELOPMENT.md](../ports/th10/docs/DEVELOPMENT.md) | th10 开发指南 |
 | 作品源码文档 | [ports/th11-mp/docs/DEVELOPMENT.md](../ports/th11-mp/docs/DEVELOPMENT.md) | th11 多人版开发指南 |
 | 作品源码文档 | [ports/th11/docs/DEVELOPMENT.md](../ports/th11/docs/DEVELOPMENT.md) | th11 开发指南 |
-| 作品源码文档 | [ports/th12-mp/decompiled/README.md](../ports/th12-mp/decompiled/README.md) | TH12 1.00b 反编译索引 |
 | 作品源码文档 | [ports/th12-mp/docs/BUILD.md](../ports/th12-mp/docs/BUILD.md) | 构建与验证 |
 | 作品源码文档 | [ports/th12-mp/docs/CONTENT_PREPARATION.md](../ports/th12-mp/docs/CONTENT_PREPARATION.md) | 准备自己的 TH12 游戏资源 |
-| 作品源码文档 | [ports/th12-mp/docs/CPP-RESTORATION.md](../ports/th12-mp/docs/CPP-RESTORATION.md) | C++ runtime |
-| 作品源码文档 | [ports/th12-mp/docs/DEVELOPMENT.md](../ports/th12-mp/docs/DEVELOPMENT.md) | 星莲船多人版开发入口 |
-| 作品源码文档 | [ports/th12-mp/docs/FULL_GAME_FLOW.md](../ports/th12-mp/docs/FULL_GAME_FLOW.md) | th12 旧网页前端流程 |
-| 作品源码文档 | [ports/th12-mp/docs/HIGH_REFRESH.md](../ports/th12-mp/docs/HIGH_REFRESH.md) | TH12 fixed-tick / high-refresh presentation draft |
+| 作品源码文档 | [ports/th12-mp/docs/DEVELOPMENT.md](../ports/th12-mp/docs/DEVELOPMENT.md) | th12 ｜ 星莲船多人版开发指南 |
 | 作品源码文档 | [ports/th12-mp/docs/LAUNCHER_INTEGRATION.md](../ports/th12-mp/docs/LAUNCHER_INTEGRATION.md) | Launcher 接入 |
 | 作品源码文档 | [ports/th12-mp/docs/LOCALIZATION.md](../ports/th12-mp/docs/LOCALIZATION.md) | thcrap 本地化 |
 | 作品源码文档 | [ports/th12-mp/docs/ROLLBACK_CADENCE.md](../ports/th12-mp/docs/ROLLBACK_CADENCE.md) | 多人回滚与可见帧率 |
-| 作品源码文档 | [ports/th12-mp/docs/behavior/animation.md](../ports/th12-mp/docs/behavior/animation.md) | 动画、场景与界面行为 |
-| 作品源码文档 | [ports/th12-mp/docs/behavior/combat.md](../ports/th12-mp/docs/behavior/combat.md) | 战斗行为与原版接口 |
-| 作品源码文档 | [ports/th12-mp/docs/behavior/ufo.md](../ports/th12-mp/docs/behavior/ufo.md) | UFO 与道具行为 |
 | 作品源码文档 | [ports/th12-mp/portable/sdl/LICENSES.md](../ports/th12-mp/portable/sdl/LICENSES.md) | SDL 原生层来源与许可 |
-| 作品源码文档 | [ports/th12-mp/portable/sdl/README.md](../ports/th12-mp/portable/sdl/README.md) | TH12 SDL3 / GLES 共用应用 |
-| 作品源码文档 | [ports/th12-mp/src/audio/README.md](../ports/th12-mp/src/audio/README.md) | Streaming OGG music |
-| 作品源码文档 | [ports/th12-mp/src/practice/DAMAGE-SOURCES.md](../ports/th12-mp/src/practice/DAMAGE-SOURCES.md) | ReimuA damage-source compatibility |
-| 作品源码文档 | [ports/th12-mp/src/practice/INTEGRATION.md](../ports/th12-mp/src/practice/INTEGRATION.md) | TH12 Purple THPrac integration |
 | 作品源码文档 | [ports/th12-mp/third_party/stb_vorbis/README.md](../ports/th12-mp/third_party/stb_vorbis/README.md) | stb_vorbis README |
-| 作品源码文档 | [ports/th12-mp/tools/frame-inspector/README.md](../ports/th12-mp/tools/frame-inspector/README.md) | TH12 原版逐帧检查 |
-| 作品源码文档 | [ports/th12-mp/tools/replay-verifier/README.md](../ports/th12-mp/tools/replay-verifier/README.md) | TH12 Replay verification |
 | 作品源码文档 | [ports/th12/decompiled/README.md](../ports/th12/decompiled/README.md) | TH12 1.00b 反编译索引 |
 | 作品源码文档 | [ports/th12/docs/BUILD.md](../ports/th12/docs/BUILD.md) | 构建与验证 |
 | 作品源码文档 | [ports/th12/docs/CONTENT_PREPARATION.md](../ports/th12/docs/CONTENT_PREPARATION.md) | 准备自己的 th12 游戏资源 |
 | 作品源码文档 | [ports/th12/docs/CPP-RESTORATION.md](../ports/th12/docs/CPP-RESTORATION.md) | C++ runtime |
 | 作品源码文档 | [ports/th12/docs/DEVELOPMENT.md](../ports/th12/docs/DEVELOPMENT.md) | 星莲船开发入口 |
 | 作品源码文档 | [ports/th12/docs/FULL_GAME_FLOW.md](../ports/th12/docs/FULL_GAME_FLOW.md) | th12 旧网页前端流程 |
-| 作品源码文档 | [ports/th12/docs/HIGH_REFRESH.md](../ports/th12/docs/HIGH_REFRESH.md) | TH12 fixed-tick / high-refresh presentation draft |
 | 作品源码文档 | [ports/th12/docs/LAUNCHER_INTEGRATION.md](../ports/th12/docs/LAUNCHER_INTEGRATION.md) | Launcher 接入 |
 | 作品源码文档 | [ports/th12/docs/LOCALIZATION.md](../ports/th12/docs/LOCALIZATION.md) | thcrap 本地化 |
-| 作品源码文档 | [ports/th12/docs/behavior/animation.md](../ports/th12/docs/behavior/animation.md) | 动画、场景与界面行为 |
-| 作品源码文档 | [ports/th12/docs/behavior/combat.md](../ports/th12/docs/behavior/combat.md) | 战斗行为与原版接口 |
-| 作品源码文档 | [ports/th12/docs/behavior/ufo.md](../ports/th12/docs/behavior/ufo.md) | UFO 与道具行为 |
+| 作品源码文档 | [ports/th12/docs/behavior.md](../ports/th12/docs/behavior.md) | th12 ｜ 原版行为与移植对照 |
 | 作品源码文档 | [ports/th12/portable/sdl/LICENSES.md](../ports/th12/portable/sdl/LICENSES.md) | SDL 原生层来源与许可 |
 | 作品源码文档 | [ports/th12/portable/sdl/README.md](../ports/th12/portable/sdl/README.md) | TH12 SDL3 / GLES 共用应用 |
-| 作品源码文档 | [ports/th12/src/audio/README.md](../ports/th12/src/audio/README.md) | Streaming OGG music |
-| 作品源码文档 | [ports/th12/src/practice/DAMAGE-SOURCES.md](../ports/th12/src/practice/DAMAGE-SOURCES.md) | ReimuA damage-source compatibility |
+| 作品源码文档 | [ports/th12/src/audio/README.md](../ports/th12/src/audio/README.md) | Streaming OGG music in the legacy Web player |
+| 作品源码文档 | [ports/th12/src/practice/DAMAGE-SOURCES.md](../ports/th12/src/practice/DAMAGE-SOURCES.md) | ReimuA damage sources across stages |
 | 作品源码文档 | [ports/th12/src/practice/INTEGRATION.md](../ports/th12/src/practice/INTEGRATION.md) | TH12 Purple THPrac integration |
 | 作品源码文档 | [ports/th12/third_party/stb_vorbis/README.md](../ports/th12/third_party/stb_vorbis/README.md) | stb_vorbis README |
-| 作品源码文档 | [ports/th12/tools/frame-inspector/README.md](../ports/th12/tools/frame-inspector/README.md) | TH12 原版逐帧检查 |
+| 作品源码文档 | [ports/th12/tools/frame-inspector/README.md](../ports/th12/tools/frame-inspector/README.md) | th12 ｜ 在 Windows 上逐帧对照原版 |
 | 作品源码文档 | [ports/th12/tools/replay-verifier/README.md](../ports/th12/tools/replay-verifier/README.md) | TH12 Replay verification |
 | 作品源码文档 | [ports/th128/docs/DEVELOPMENT.md](../ports/th128/docs/DEVELOPMENT.md) | th128 单机开发 |
 | 作品源码文档 | [ports/th128/docs/STATUS.md](../ports/th128/docs/STATUS.md) | th128 单机验证范围 |
@@ -228,23 +212,16 @@
 | 作品源码文档 | [ports/th15/docs/DEVELOPMENT.md](../ports/th15/docs/DEVELOPMENT.md) | TH15 开发指南 |
 | 作品源码文档 | [ports/th15/web/docs/mobile-gpu-diagnostics.md](../ports/th15/web/docs/mobile-gpu-diagnostics.md) | TH15 移动端 GPU 诊断 |
 | 作品源码文档 | [ports/th16/docs/ASSETS.md](../ports/th16/docs/ASSETS.md) | th16 资源与格式 |
-| 作品源码文档 | [ports/th16/docs/CODE_QUALITY.md](../ports/th16/docs/CODE_QUALITY.md) | th16 代码质量与可读性标准 |
-| 作品源码文档 | [ports/th16/docs/DECOMP.md](../ports/th16/docs/DECOMP.md) | th16 反编译分区 |
-| 作品源码文档 | [ports/th16/docs/DEVELOPMENT.md](../ports/th16/docs/DEVELOPMENT.md) | th16 开发指南 |
-| 作品源码文档 | [ports/th16/docs/plans/backlog.md](../ports/th16/docs/plans/backlog.md) | th16 待办 |
-| 作品源码文档 | [ports/th16/docs/plans/roadmap.md](../ports/th16/docs/plans/roadmap.md) | th16 路线图 |
+| 作品源码文档 | [ports/th16/docs/DEVELOPMENT.md](../ports/th16/docs/DEVELOPMENT.md) | th16 ｜ 开发与验证 |
+| 作品源码文档 | [ports/th16/docs/plans/roadmap.md](../ports/th16/docs/plans/roadmap.md) | th16 ｜ 还需要验证什么 |
 | 作品源码文档 | [ports/th17-mp/docs/DEVELOPMENT.md](../ports/th17-mp/docs/DEVELOPMENT.md) | TH17 MP 开发指南 |
 | 作品源码文档 | [ports/th17/docs/DEVELOPMENT.md](../ports/th17/docs/DEVELOPMENT.md) | TH17 开发指南 |
 | 作品源码文档 | [ports/th19/docs/DEVELOPMENT.md](../ports/th19/docs/DEVELOPMENT.md) | TH19 开发与构建 |
 | 作品源码文档 | [ports/th19/docs/REPLAY.md](../ports/th19/docs/REPLAY.md) | 旁观与扩展录像 |
 | 作品源码文档 | [ports/th20/docs/DEVELOPMENT.md](../ports/th20/docs/DEVELOPMENT.md) | TH20 开发指南 |
-| 作品源码文档 | [ports/thsss/PRACTICE.md](../ports/thsss/PRACTICE.md) | thsss 练习 |
 | 作品源码文档 | [ports/thsss/README-UPSTREAM.md](../ports/thsss/README-UPSTREAM.md) | README UPSTREAM |
-| 作品源码文档 | [ports/thsss/docs/adaptation-roadmap.plan.md](../ports/thsss/docs/adaptation-roadmap.plan.md) | THSSS-WASM 适配收口（README 路线图 + Prac） |
 | 作品源码文档 | [ports/thsss/docs/float-verify-patches.md](../ports/thsss/docs/float-verify-patches.md) | VERIFY 浮点对齐补丁（遗留） |
 | 作品源码文档 | [ports/thsss/docs/replay-verify-windows.md](../ports/thsss/docs/replay-verify-windows.md) | Replay verification on Windows |
-| 作品源码文档 | [ports/thsss/docs/touch-th01-parity.plan.md](../ports/thsss/docs/touch-th01-parity.plan.md) | THSSS 触控对标 th01 |
-| 作品源码文档 | [ports/thsss/docs/touch-th06.plan.md](../ports/thsss/docs/touch-th06.plan.md) | THSSS 触控对标 th06 |
 | 作品源码文档 | [ports/thsss/docs/x87-native-math.md](../ports/thsss/docs/x87-native-math.md) | Native x87 math in the browser port |
 | 公共库 | [common/README.md](../common/README.md) | common/ |
 | 公共库 | [common/android/README.md](../common/android/README.md) | Android 游戏宿主 |
@@ -431,6 +408,7 @@
 | 历史记录 | [archive/th12-complete-sdl-20261029/README.md](../archive/th12-complete-sdl-20261029/README.md) | TH12 普通版与多人版完整 SDL 入口 |
 | 历史记录 | [archive/th12-dense-bomb-performance-20261023/th12-dense-bomb-performance-20261023.md](../archive/th12-dense-bomb-performance-20261023/th12-dense-bomb-performance-20261023.md) | TH12 密集弹幕与 Bomb 展示管线 |
 | 历史记录 | [archive/th12-green-ufo-warning-20261028/README.md](../archive/th12-green-ufo-warning-20261028/README.md) | Extra 绿 UFO 激光预告线 |
+| 历史记录 | [archive/th12-high-refresh-20261223/HIGH_REFRESH.md](../archive/th12-high-refresh-20261223/HIGH_REFRESH.md) | TH12 fixed-tick / high-refresh presentation draft |
 | 历史记录 | [archive/th12-hud-sampling-20261029/README.md](../archive/th12-hud-sampling-20261029/README.md) | TH12 静态 HUD 采样优化 |
 | 历史记录 | [archive/th12-hud-sampling-20261029/deployment/README.md](../archive/th12-hud-sampling-20261029/deployment/README.md) | TH12 主站性能更新部署 |
 | 历史记录 | [archive/th12-maintenance-20261025/th12-history-rebuild-20261025.md](../archive/th12-maintenance-20261025/th12-history-rebuild-20261025.md) | TH12 未合入历史重建 |
@@ -620,6 +598,9 @@
 | 历史记录 | [archive/th16-delivery-20261123/build-outputs.txt](../archive/th16-delivery-20261123/build-outputs.txt) | 3f9502c4d00588ecb2bda3bae43bbb888c77164f10467ba9be247f3f05072367 2827674 web/artifacts/sdl3/th16-sdl.wasm |
 | 历史记录 | [archive/th16-development-20261123/README.md](../archive/th16-development-20261123/README.md) | TH16 源码交付来源 |
 | 历史记录 | [archive/th16-pr299-20261129/README.md](../archive/th16-pr299-20261129/README.md) | 天空璋长回放与 WASI 性能复核 |
+| 历史记录 | [archive/th16-reconstruction-20261223/DECOMP.md](../archive/th16-reconstruction-20261223/DECOMP.md) | th16 反编译分区 |
+| 历史记录 | [archive/th16-reconstruction-20261223/backlog.md](../archive/th16-reconstruction-20261223/backlog.md) | th16 待办 |
+| 历史记录 | [archive/th16-reconstruction-20261223/roadmap.md](../archive/th16-reconstruction-20261223/roadmap.md) | th16 路线图 |
 | 历史记录 | [archive/th16-replay-parity-20261124/README.md](../archive/th16-replay-parity-20261124/README.md) | 天空璋回放一致性验证 |
 | 历史记录 | [archive/th17-3p-hud-fragments-20261106/README.md](../archive/th17-3p-hud-fragments-20261106/README.md) | TH17 三人 HUD 碎片提示 · 2026-11-06 |
 | 历史记录 | [archive/th17-anm-combat-20261107/README.md](../archive/th17-anm-combat-20261107/README.md) | TH17 普通关动画与绘制开销 · 2026-11-07 |
@@ -704,6 +685,9 @@
 | 历史记录 | [archive/th19-tsukasa-strengthening-20261106/README.md](../archive/th19-tsukasa-strengthening-20261106/README.md) | 管牧典 EX 弹幕强化 |
 | 历史记录 | [archive/th19-versus-settings-20261105/README.md](../archive/th19-versus-settings-20261105/README.md) | TH19 专属输入与对局设置验收 |
 | 历史记录 | [archive/thprac-information-touch-20261027/README.md](../archive/thprac-information-touch-20261027/README.md) | THPrac 信息窗触控归属 |
+| 历史记录 | [archive/thsss-web-20261223/adaptation-roadmap.plan.md](../archive/thsss-web-20261223/adaptation-roadmap.plan.md) | THSSS-WASM 适配收口（README 路线图 + Prac） |
+| 历史记录 | [archive/thsss-web-20261223/touch-th01-parity.plan.md](../archive/thsss-web-20261223/touch-th01-parity.plan.md) | THSSS 触控对标 th01 |
+| 历史记录 | [archive/thsss-web-20261223/touch-th06.plan.md](../archive/thsss-web-20261223/touch-th06.plan.md) | THSSS 触控对标 th06 |
 | 历史记录 | [archive/touch-controls-20261205/README.md](../archive/touch-controls-20261205/README.md) | 触控布局与运行时控件核对 |
 | 历史记录 | [archive/touch-controls-20261206/README.md](../archive/touch-controls-20261206/README.md) | th10 触控页面对照 |
 | 历史记录 | [archive/turn-fallback-20261028/README.md](../archive/turn-fallback-20261028/README.md) | TURN 选择同步 |
@@ -911,8 +895,6 @@
 | 协作约定 | [native/AGENTS.md](../native/AGENTS.md) | Flutter 界面修改 |
 | 协作约定 | [ports/th13-mp/AGENTS.md](../ports/th13-mp/AGENTS.md) | th13-mp 端口局部入口 |
 | 协作约定 | [ports/th13/AGENTS.md](../ports/th13/AGENTS.md) | th13 端口局部入口 |
-| 协作约定 | [ports/th16/AGENTS.md](../ports/th16/AGENTS.md) | th16 端口局部入口 |
-| 协作约定 | [ports/thsss/AGENTS.md](../ports/thsss/AGENTS.md) | Agent rules |
 | CI 与协作模板 | [.github/PULL_REQUEST_TEMPLATE.md](../.github/PULL_REQUEST_TEMPLATE.md) | 改动 |
 | 项目文档 | [docs/README.md](README.md) | 开发与验收 |
 | 项目文档 | [docs/TOUHOU_PROGRESS.md](TOUHOU_PROGRESS.md) | TOUHOU_PROGRESS |

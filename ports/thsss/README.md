@@ -1,49 +1,53 @@
-# thsss（東方夏夜祭）
+# thsss | 东方夏夜祭
 
-[适配表](ADAPTATION.md) · [练习](PRACTICE.md) · [上游说明](README-UPSTREAM.md)
+[适配记录](ADAPTATION.md) | [练习与录像](#练习与录像) | [改游戏逻辑](README-UPSTREAM.md#改游戏逻辑) | [上游说明](README-UPSTREAM.md) | [源码来源](../../docs/migration/thsss-subtree-20261122.md)
 
-源码在本目录，来自 [THSSS-WASM](https://github.com/sblzdddd/THSSS-WASM) 的 Git 子树。产品仍为 `testOnly`。来源登记见 [迁移记录](../../docs/migration/thsss-subtree-20261122.md)。
+这是单人网页版。启动器把它列为测试作品。游戏数据由使用者提供。
 
-## 准备 Runtime
+## 构建网页包
 
-在 Windows 上用 .NET 10 SDK 与 `wasm-tools`，于本目录构建并 stage：
+在 Windows 上准备 .NET 10 SDK、`wasm-tools` 和 Node.js。在 `ports/thsss` 运行以下命令。
 
 ```powershell
 dotnet tool restore
-dotnet publish THSSS.Browser/THSSS.Browser.csproj -c Release
-npm install
-npm run stage:eagler
+npm ci
+node scripts/build-eagler.mjs
 ```
 
-`stage:eagler` 写入本目录 `build-eagler/`。卡面源文件是 `README/thsss-card.webp`；stage 复制到 `build-eagler/artwork/`。把卡面接到启动器：
+构建脚本选择匹配的工具包，发布 `THSSS.Browser`，再将网页和 Wasm 打包到 `build-eagler/`。`THSSS_PUBLISH_DIR` 指定中间发布目录，`EAGLER_RUNTIME_OUTPUT` 指定网页包目录。
 
-```sh
+默认从 `Assets/` 准备资源，输出到 `THSSS.Browser/wwwroot/assets/`。已有 `thsss.dat` 时，工具会验证资源目录并沿用该文件。若要复用外部资源，在构建前设置 `$env:EAGLER_THSSS_SKIP_ASSETS = "1"`，再按下节指定资源目录。
+
+## 从启动器进入
+
+用本地生成的资源启动时，在主仓根目录运行以下命令。链接脚本会替换 `ports/thsss/content/artwork/` 和 `games/host-artwork/` 下同名的封面文件。
+
+```powershell
 node ports/thsss/scripts/link-runtime.mjs
-```
-
-传入其他 stage 目录时，脚本把 `ports/thsss/build-eagler` 指到该目录。
-
-自动发布在 CI 安装 .NET 10 与 `wasm-tools`，通过 `scripts/build-eagler.mjs` 选择已安装的配套工具包并编译、打包。设置 `EAGLER_THSSS_SKIP_ASSETS=1` 时复用已发布的游戏资源；`THSSS_PUBLISH_DIR` 和 `EAGLER_RUNTIME_OUTPUT` 分别指定编译输入与打包输出目录。
-
-## 内容目录
-
-游戏资源不入库。把已打包的 `thsss.dat` 与 `BGM/` 放到本目录 `content/`，或用环境变量指向外部资源：
-
-```sh
-EAGLER_DEVELOPMENT_GAMES=thsss \
-EAGLER_THSSS_CONTENT_DIR=/absolute/path/to/assets \
+$env:EAGLER_DEVELOPMENT_GAMES = "thsss"
+$env:EAGLER_THSSS_CONTENT_DIR = (Resolve-Path "ports/thsss/THSSS.Browser/wwwroot/assets").Path
 npm start
 ```
 
-打开 `http://127.0.0.1:8130/?test=thsss`。触控局 Replay 为 `.trpy`，键位局为 `.rpy`。
+打开 <http://127.0.0.1:8130/?test=thsss>。如使用外部资源，将 `EAGLER_THSSS_CONTENT_DIR` 改为包含 `thsss.dat` 与 `BGM/` 的目录。没设置该变量时，启动器读取 `ports/thsss/content/`。
 
-## 本地验收
+指定外部网页包前，先确认本作的 `build-eagler` 目录不含需要保留的文件。给 `link-runtime.mjs` 传入其他目录时，脚本会删除原目录和其中的内容，再创建指向外部网页包的链接。
 
-对照 [触控](../../docs/adaptation/input.md) 与 [练习](../../docs/adaptation/localization.md)。
+## 练习与录像
 
-- TOUCH-01 / TOUCH-02：限速拖动留余量；无限速跟随请求位置。贴墙后丢弃撞墙方向的积压，沿墙移动和反向离墙立即响应。
-- TOUCH-03 / TOUCH-04：8 向摇杆走方向键；自由摇杆连续转向。
-- TOUCH-09：死亡或禁移时按住同一指，可移动后从当前位置继续。
-- TOUCH-10：无限速实际移动后，结算落率为 `100.0%`。
-- REPLAY-04：触控局为 `.trpy`，键位局为 `.rpy`，回放能还原位移。
-- PRACTICE-01..08：启动器打开练习后，Backspace 开菜单，F1 无敌、F2 禁用炸弹、F3 失焦不暂停，关卡按钮可跳转，开局资源写入 Replay 头 `Prac=`。关闭练习开关后仍走原版选关。
+启动器在开局前传入 `thpracEnabled` 和 `thpracLocale`。作品负责选关、资源和工具。关闭增强练习时仍可使用原版选关。
+
+| 操作 | 效果 |
+| --- | --- |
+| Backspace | 打开或关闭练习菜单 |
+| F1 | 无敌 |
+| F2 | 禁用炸弹 |
+| F3 | 切换并记录「失焦不暂停」选项。当前网页失焦不会触发这项暂停判断 |
+| 关卡按钮 | 跳到 `St1` 至 `St6`、`Bs1` 至 `Bs6` 或 `StEx` |
+| 资源调整 | 每次增减 1。自机出现后可应用残机 0 至 8、炸弹 0 至 8 和 Power 0 至 400 |
+
+触控功能键与键盘共用这些操作。`thprac-mouse` 用于点击菜单。内置中文使用 `zh-CN`，传入 `ja` 时仍显示中文。`en-US` 选择英文。
+
+触控录像使用 `.trpy`，键位录像使用 `.rpy`。练习参数保存在 `TouchDelta` 之后的 `Prac=` 行，回放从录像恢复。字段依次是版本、无敌、禁炸弹、失焦选项、残机、炸弹和 Power。
+
+[练习工具来源](https://github.com/RUEEE/ShiningShootingStar_Prac) | [原版录像对照](docs/replay-verify-windows.md) | [浮点计算](docs/x87-native-math.md)

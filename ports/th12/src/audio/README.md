@@ -1,4 +1,4 @@
-# Streaming OGG music
+# Streaming OGG music in the legacy Web player
 
 `StreamingMusicPlayer` from `src/audio/streaming-music.mjs` accepts the existing
 `MusicPlayer` constructor arguments (`context`, `readBytes`, `volume`) and has
@@ -14,13 +14,9 @@ Compressed OGG bytes are retained in `buffers`; PCM is never cached per track.
 The default codec module URL is resolved relative to this source module as
 `../../site/runtime/audio/vorbis.mjs`; `decoderModuleURL` can override it.
 
-Build with `node scripts/build-audio.mjs` using the existing Emscripten 4.0.22
-installation (`EMSDK`, `EMCC_PYTHON_SCRIPT`, `EMSDK_PYTHON` are supported). The
-script writes `site/runtime/audio/vorbis.mjs` and `site/runtime/audio/vorbis.wasm`. Both must
-be included in the Runtime and served together, including inside a managed
-Runtime. It keeps compiler cache/temp files under this project's `artifacts/`
-and does not require global packages. The script only compiles; it does not run
-the decoder, game, browser, syntax checks, or tests.
+Run `node scripts/build-audio.mjs` with the SDK selected by [the toolchain script](../../scripts/toolchain.mjs).
+The legacy page needs both `site/runtime/audio/vorbis.mjs` and `site/runtime/audio/vorbis.wasm`.
+The SDL package uses its own audio path.
 
 The Wasm wrapper opens stb_vorbis's memory pull API. It reads setup/length
 metadata and the codec's bounded startup frame, then decodes only requested
@@ -52,5 +48,4 @@ queued audio. The player reports the first occurrence to the console, increments
 It cannot recover sound that was missed during the stall. This implementation
 decodes on the main thread and depends on WebAssembly, dynamic ES modules, and
 Web Audio. The upstream codec limitations (including no concatenated Vorbis
-streams and unsupported pre-2004 floor 0) are listed in its source. Building is
-not runtime or listening acceptance; no playback validation is implied.
+streams and unsupported pre-2004 floor 0) are listed in its source.

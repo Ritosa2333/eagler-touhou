@@ -1,6 +1,6 @@
 # thsss 适配检查
 
-[开发入口](README.md) · [练习说明](PRACTICE.md) · [检查方法](../../docs/adaptation/README.md) · [全部作品](../README.md)
+[开发入口](README.md) | [练习说明](README.md#练习与录像) | [检查方法](../../docs/adaptation/README.md) | [全部作品](../README.md)
 
 源码目录是 `ports/thsss`，来自 THSSS-WASM 子树。本目录是单人接线，产品仍为 `testOnly`。构建模式：`normal`。
 
@@ -122,7 +122,7 @@
 | PRACTICE-05 | [练习 Replay 元数据](../../docs/adaptation/localization.md#practice-05) | 已验证 | `replay/thSSS_01.trpy` 在 `TouchDelta=1` 后写 `Prac=1,1,1,1,8,0,120`。回放菜单选 Stage06 后播出 `Stage06.ogg`。见[运行验收记录](#运行验收记录)。 |
 | PRACTICE-06 | [触控功能键与指针](../../docs/adaptation/localization.md#practice-06) | 已验证 | Backspace 打开原生面板；触控 F1 切换「無敵」。见[运行验收记录](#运行验收记录)。 |
 | PRACTICE-07 | [练习语言跟随设置](../../docs/adaptation/localization.md#practice-07) | 已验证 | 站点界面为英文。本作内置原文是中文，开局下发 `zh-CN`，练习菜单为中文。见[运行验收记录](#运行验收记录)。 |
-| PRACTICE-08 | [练习界面的可用功能](../../docs/adaptation/localization.md#practice-08) | 已验证 | 无敌、禁炸弹、失焦三项按下后写入 `Prac=1,1,1,1`。关卡按钮跳到 St6。失焦暂停由 `Form_Main_Deactivate` 处理，浏览器宿主没有调用 `RaiseDeactivate`。见[运行验收记录](#运行验收记录)。 |
+| PRACTICE-08 | [练习界面的可用功能](../../docs/adaptation/localization.md#practice-08) | 待核对 | 已观察到录像写入 `Prac=1,1,1,1` 和跳转 St6。F3 改变记录值，浏览器失焦时未触发对应的暂停判断。见[运行验收记录](#运行验收记录)。 |
 | LANG-01 | [内置日语原文](../../docs/adaptation/localization.md#lang-01) | 已验证 | 语言只有「Japanese (original)」。资源请求里没有语言包，局内 HUD 为原文。见[运行验收记录](#运行验收记录)。 |
 | LANG-02 | [语言包身份与发布清单](../../docs/adaptation/localization.md#lang-02) | 不适用 | normal：本作使用内置原文 |
 | LANG-03 | [开局前挂载翻译与字体](../../docs/adaptation/localization.md#lang-03) | 不适用 | normal：本作使用内置原文 |
@@ -214,7 +214,7 @@ PRACTICE-04／05／08：练习面板写入残机 8、炸弹 0、Power 120，三�
 
 PRACTICE-03：`configure.options.thpracEnabled` 为 false。Backspace 后 `.thsss-prac` 保持隐藏。标题菜单进入 Practice，经过 RANK SELECT 与自机选择，出现 STAGE SELECT，条目含 Stage1。
 
-PRACTICE-08：失焦暂停在 `Form_Main_Deactivate`，条件是未打开 `IgnoreFocusLoss`。`Form.RaiseDeactivate` 在本浏览器宿主没有调用方，这条暂停不会被页面失焦触发。
+PRACTICE-08：`shell.mjs` 收到失焦事件会释放按键。`Form_Main_Deactivate` 读取 `IgnoreFocusLoss`，但浏览器宿主没有调用 `Form.RaiseDeactivate`。要确认这个选项的效果，需要在同一可操作场景切换 F3，分别失焦后比较暂停状态。隐藏页面、清键和写入录像都不能代替这项检查。
 
 练习面板：开局 `thpracLocale` 为 `zh-CN`。Backspace 打开的标题是「练习」，条目为「无敌 / 禁用炸弹 / 失焦不暂停」，关卡按钮为「关卡」「符卡」。
 

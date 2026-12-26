@@ -1,10 +1,8 @@
-# ReimuA damage-source compatibility
+# ReimuA damage sources across stages
 
-This adapter follows TH12's public `reimuADmgSrcs[5]` path at 40e8df and is now
-connected to the canonical Runtime. Its purpose is separate from practice
-parameters and live cheats: the original source also stores these snapshots for
-ordinary ReimuA runs. Core compilation is recorded; no game, Oracle, browser,
-syntax-check, test or playback acceptance was performed in this work.
+The single-player adapter carries ReimuA damage sources across stage changes.
+TH12 also records these snapshots in ordinary runs. The upstream reference
+is `reimuADmgSrcs[5]` at 40e8df.
 
 The current adapter gates this path on the enabled THPrac profile, including
 ordinary full runs. A replay containing an embedded damage snapshot is rejected
