@@ -13,7 +13,8 @@ export const helpDocuments = [
 export type HelpDocument = typeof helpDocuments[number];
 export function helpDocumentAtPath(pathname:string) {
   if (multiplayerGuideTopic(pathname)) return helpDocuments[2];
-  return helpDocuments.find(document=>pathname.replace(/\/$/,'').endsWith('/'+document.path));
+  const path = pathname.replace(/\/$/, '');
+  return helpDocuments.find(document => path === `/${document.path}`);
 }
-export const isTh09RatingPage=(pathname:string)=>pathname.replace(/\/$/,'').endsWith(TH09_RATINGS_DOCUMENT.path);
-export const isStandalonePage=(pathname:string)=>isTh09RatingPage(pathname)||/\/uptime(?:\/(?:index\.html)?)?$/.test(pathname)||!!helpDocumentAtPath(pathname);
+export const isTh09RatingPage=(pathname:string)=>pathname.replace(/\/$/,'') === TH09_RATINGS_DOCUMENT.path;
+export const isStandalonePage=(pathname:string)=>isTh09RatingPage(pathname)||/^\/uptime(?:\/(?:index\.html)?)?$/.test(pathname)||!!helpDocumentAtPath(pathname);

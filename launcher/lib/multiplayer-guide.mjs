@@ -14,6 +14,6 @@ export function multiplayerGuidePath(game) {
 /** @param {string} pathname */
 export function multiplayerGuideTopic(pathname) {
   const path = pathname.replace(/\/$/, '');
-  if (path.endsWith(MULTIPLAYER_GUIDE_PATH) || path.endsWith('/multiplayer.html')) return 'start';
-  return MULTIPLAYER_GUIDE_TOPICS.find(topic => path.endsWith(multiplayerGuidePath(topic)));
+  if (path === MULTIPLAYER_GUIDE_PATH || path === '/multiplayer.html') return 'start';
+  return MULTIPLAYER_GUIDE_TOPICS.find(topic => path === multiplayerGuidePath(topic));
 }

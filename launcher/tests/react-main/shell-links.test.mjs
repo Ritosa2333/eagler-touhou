@@ -15,6 +15,7 @@ before(async()=>{
  buildDirectory=await mkdtemp(resolve(process.env.EAGLER_TEST_OUTPUT_DIR || here,'shell-links-build-'));
  await require('esbuild').build({absWorkingDir:project,stdin:{resolveDir:project,loader:'ts',contents:`
  export * from './app/components/launcher/OptionsPanel.tsx';
+ export {AppLink} from './app/components/launcher/AppLink.tsx';
  export * from './app/components/launcher/LauncherMasthead.tsx';
  export * from './app/components/launcher/MainSelect.tsx';
  export * from './app/components/launcher/products.ts';
@@ -44,6 +45,22 @@ const n=selector=>{const node=env.document.querySelector(selector);assert.ok(nod
 function Address(){const value=owners.useLocation();return el('output',{id:'address'},value.pathname+value.search+value.hash);}
 async function mount(component,{basename,initialEntries=['/en.html?game=th07mp']}={}){const container=env.document.createElement('div');env.document.body.append(container);root=createRoot(container);await React.act(async()=>root.render(el(owners.MemoryRouter,{basename,initialEntries},el(owners.LocaleProvider,{locale:'en'},component,el(Address)))));}
 async function click(selector){await React.act(async()=>n(selector).click());}
+for (const [target, reload] of [
+  ['/u/uptime', false], ['/u/faq.html', false], ['/u/ratings.html', false],
+  ['/uptime/', true], ['/faq.html', true], ['/ratings.html', true], ['/docs/multiplayer/th09', true],
+]) test(`opening ${target} from the launcher ${reload ? 'loads a document' : 'keeps the launcher'}`, async () => {
+  const to = target + '?lang=en';
+  await mount(el(owners.AppLink, {to}, 'Open'), {basename: '/play', initialEntries: ['/play/en.html']});
+  assert.equal(n('a').getAttribute('href'), '/play' + to);
+  let follow;
+  env.document.addEventListener('click', event => {
+    follow = !event.defaultPrevented;
+    event.preventDefault();
+  }, {once: true});
+  await click('a');
+  assert.equal(follow, reload);
+  assert.equal(n('#address').textContent, reload ? '/en.html' : to);
+});
 for(const href of ['lobby.html','lobby.html?game=th06mp&test=1#rooms'])test(`Options lobby link preserves selected product and central Router: ${href}`,async()=>{
  const product=owners.createLibraryProducts(['th07mp'],x=>x,()=>'?game=th07mp')[0];
  await mount(el(owners.OptionsPanel,{product,open:true,onBack(){},lobbyHref:href,assetUrl:x=>x},el('span',null,'body')));
