@@ -24,13 +24,18 @@ export function selectedPaths(game, variant = 'normal') {
   const entry = builds.games[game];
   if (!entry) throw new Error(`未知作品：${game}。运行 node tools/workspace.mjs list 查看作品。`);
   const variants = variant === 'both' ? ['normal', 'multiplayer'].filter(name => entry.variants[name]) : [variant];
-  const owners = variants.map(name => {
+  const repositories = variants.flatMap(name => {
     const definition = entry.variants[name];
     if (!definition || !['normal', 'multiplayer'].includes(name)) throw new Error(`${game} 没有 ${name} 构建。`);
-    return workspace.repositories[definition.workspaceRepository ?? entry.workspaceRepository];
+    const owner = definition.workspaceRepository ?? entry.workspaceRepository;
+    return [owner, ...(workspace.checkoutDependencies[owner] ?? [])];
   });
-  const requested = new Set([...paths, 'tests', ...owners]);
-  return [...requested].filter(path => !owners.some(owner => path.startsWith(owner + '/')));
+  const directories = repositories.map(name => {
+    if (!Object.hasOwn(workspace.repositories, name)) throw new Error(`未登记的源码目录：${name}`);
+    return workspace.repositories[name];
+  });
+  const requested = new Set([...paths, 'tests', ...directories]);
+  return [...requested].filter(path => !directories.some(dir => path.startsWith(dir + '/')));
 }
 
 function runGit(args, options = {}) {

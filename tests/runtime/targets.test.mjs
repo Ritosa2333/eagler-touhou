@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
-import {builds, layout, targets} from '../../tools/ports/inputs.mjs';
+import {builds, inspectInputs, layout, root, slash, targets} from '../../tools/ports/inputs.mjs';
+import {selectedPaths} from '../../tools/workspace.mjs';
 import {runtimeTestTargets, roomRuntimeTargets, buildRuntimeTestTargets, selectRuntimeInputs, resultCoverage, runtimeTargetKey, identifyRuntimeInputs} from '../../tools/ports/runtime-targets.mjs';
 import {createHash} from 'node:crypto';
 import {mkdtemp, writeFile, readFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
-import {resolve, join} from 'node:path';
+import {resolve, join, relative} from 'node:path';
 import {spawnSync} from 'node:child_process';
 
 const input = target => ({...target, id: runtimeTargetKey(target).replace('/', '-'), runtime: '/runtime', entry: 'game.html', data: '/private/data'});
@@ -38,6 +39,16 @@ for (const [game, product] of Object.entries(PRODUCT_GAMES)) {
       );
     });
   }
+}
+
+for (const target of sources) {
+  test(`sparse checkout covers build inputs for ${runtimeTargetKey(target)}`, () => {
+    const paths = selectedPaths(target.game, target.variant);
+    const {inputFiles} = inspectInputs(target);
+    const missing = inputFiles.map(file => slash(relative(root, file)))
+      .filter(file => !paths.some(directory => file.startsWith(directory + '/')));
+    assert.deepEqual(missing, []);
+  });
 }
 
 test('catalog selection filters cooperative games and rejects invalid requests', async () => {

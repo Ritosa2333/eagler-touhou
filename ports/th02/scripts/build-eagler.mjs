@@ -1,7 +1,6 @@
 import {createHash} from 'node:crypto';
 import {copyFile,mkdir,mkdtemp,readFile,rename,rm,writeFile} from 'node:fs/promises';
 import {dirname,relative,resolve} from 'node:path';
-import {assertPortableRuntimeSources} from '../../../launcher/lib/runtime-generations.mjs';
 import {printRuntimeInputs} from '../../../tools/build/runtime-inputs.mjs';
 import {DATA_SCHEMA,DATA_MAGIC,DATA_LAYOUT_SPEC} from '../web/managed-data.mjs';
 import {nativeNotices,stageNativeSolo} from './native-solo-package.mjs';
@@ -25,6 +24,7 @@ if(args['print-inputs'])await printRuntimeInputs({workspace:port,root:port,sourc
   ...nativeNotices.map(name=>resolve(port,'native-solo',name)),
 ],flags:['game=th02','assembly=managed-import','native-core=external-precompiled']});
 
+const {assertPortableRuntimeSources} = await import('../../../launcher/lib/runtime-generations.mjs');
 const build=resolve(args['native-build']||process.env.TH02_NATIVE_BUILD||resolve(port,'native-solo/build-web'));
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const runtimeOutput=args['runtime-output'] && resolve(args['runtime-output']);

@@ -53,8 +53,11 @@ test('unknown build variants are rejected', () => {
   assert.throws(() => selectedPaths('th10', 'preview'), /没有 preview 构建/);
 });
 
-test('TH075 has independent normal and multiplayer monorepo owners', () => {
+test('TH075 multiplayer can prepare resources without adding multiplayer files to normal builds', () => {
   assert.deepEqual(portPaths(selectedPaths('th075', 'normal')), ['ports/th075']);
-  assert.deepEqual(portPaths(selectedPaths('th075', 'multiplayer')), ['ports/th075-mp']);
-  assert.deepEqual(new Set(portPaths(selectedPaths('th075', 'both'))), new Set(['ports/th075', 'ports/th075-mp']));
+  for (const mode of ['multiplayer', 'both']) {
+    const paths = selectedPaths('th075', mode);
+    assert.ok(covers(paths, 'ports/th075-mp/portable/prepare-split-content.mjs'));
+    assert.ok(covers(paths, 'ports/th075/portable/prepare-resources.mjs'));
+  }
 });

@@ -4,12 +4,12 @@ import {readFile,writeFile,mkdir,readdir,copyFile,stat,mkdtemp,rename,rm} from '
 import {resolve,relative,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
-import {assertPortableRuntimeSources} from '../../../launcher/lib/runtime-generations.mjs';
 import {DATA_SCHEMA,DATA_MAGIC,DATA_LAYOUT_SPEC} from '../web/managed-data.mjs';
 import {importOpening,OPENING_ASSET,MISS_ASSET} from './original-opening.mjs';
 const port = resolve(fileURLToPath(new URL('..', import.meta.url))), repo=resolve(port,'../..');
 const args = Object.fromEntries(process.argv.slice(2).map(arg => { const at=arg.indexOf('='); return [arg.slice(2,at<0?undefined:at),at<0?true:arg.slice(at+1)]; }));
 if(args['print-inputs']) await printPC98Inputs({port});
+const {assertPortableRuntimeSources} = await import('../../../launcher/lib/runtime-generations.mjs');
 const source = resolve(args.source||port), web=resolve(source,'web');
 const sourceIdentity=args.source?null:JSON.parse(await readFile(resolve(port,'source-import.json'),'utf8'));
 const privateInputs=new Set(sourceIdentity?.resources||[]);

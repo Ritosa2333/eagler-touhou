@@ -44,5 +44,9 @@
     "th03": "ports/th03",
     "thsss": "ports/thsss",
     "th143": "ports/th143"
+  },
+  "checkoutDependencies": {
+    "th075mp": ["th075"],
+    "th128mp": ["th128"]
   }
 }
