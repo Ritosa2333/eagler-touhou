@@ -8,9 +8,19 @@ import {runtimeTestTargets, runtimeTargetKey} from './runtime-targets.mjs';
 import {tmpdir} from 'node:os';
 import {resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {sharedCheckInvocation} from './check.mjs';
+import {sharedCheckInvocation, missingTestFiles} from './check.mjs';
 
 const repoRoot=fileURLToPath(new URL('../../',import.meta.url));
+
+test('each selected Vitest file needs a passing case from this run', () => {
+  const files = ['tests/a.mjs', 'tests/b.mjs'];
+  const result = (name, status) => ({name: resolve(repoRoot, name), assertionResults: [{status}]});
+  const first = result(files[0], 'passed');
+  assert.deepEqual(missingTestFiles(files, [first, first]), [files[1]]);
+  assert.deepEqual(missingTestFiles(files, [first, result('other/b.mjs', 'passed')]), [files[1]]);
+  assert.deepEqual(missingTestFiles(files, [first, result(files[1], 'pending')]), [files[1]]);
+  assert.deepEqual(missingTestFiles(files, [result(files[1], 'passed'), first]), []);
+});
 
 test('shared port checks use their declared Vitest project or native Node runner',()=>{
   const gates=JSON.parse(readFileSync(resolve(repoRoot,'tools/ports/shared-checks.json'),'utf8')).gates;

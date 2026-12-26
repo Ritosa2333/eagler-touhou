@@ -52,25 +52,50 @@ export function sharedCheckInvocation(gate, {bunExecutable} = {}) {
   };
 }
 
+export function missingTestFiles(files, testResults) {
+  const passed = new Set(testResults
+    .filter(file => file.assertionResults.some(test => test.status === 'passed'))
+    .map(file => resolve(file.name)));
+  return files.filter(file => !passed.has(resolve(root, file)));
+}
+
 function commandCheck({gate, label, env}, output) {
   const {complete=true}=gate;
   const logs = [];
   let code = 0;
-  let invocation;
+  const report = gate.runner === 'vitest' ? resolve(output, label + '.vitest.json') : null;
+  const commands = [];
   try {
-    invocation = sharedCheckInvocation(gate);
+    const {executable, args} = sharedCheckInvocation(gate);
+    if (report) {
+      writeFileSync(report, '');
+      args.push('--reporter=default', '--reporter=json', '--outputFile.json=' + slash(report));
+      commands.push({executable, args});
+    } else {
+      for (const file of args) commands.push({executable, args:[file]});
+    }
   } catch (error) {
     logs.push(`Runner setup failed: ${error.message}`);
     code = 1;
   }
-  const invocations = gate.runner ? [invocation] : (invocation ? invocation.args.map(file=>({executable:invocation.executable,args:[file]})) : []);
-  for (const command of invocations) {
-    if (!command) continue;
+  for (const command of commands) {
     const result = spawnSync(command.executable, command.args, {cwd:resolve(root,'launcher'), encoding:'utf8',
       env:{...process.env,...env},
       windowsHide:true, maxBuffer:16*1024*1024, timeout:180000});
     logs.push(`${command.executable} ${command.args.join(' ')}\n${result.stdout ?? ''}${result.stderr ?? ''}${result.error?.message ?? ''}`);
     if (result.error || result.status !== 0) code = 1;
+  }
+  if (report && code === 0) {
+    try {
+      const missing = missingTestFiles(gate.files, JSON.parse(readFileSync(report, 'utf8')).testResults);
+      if (missing.length) {
+        logs.push('No passing test in: ' + missing.join(', '));
+        code = 1;
+      }
+    } catch (error) {
+      logs.push('Invalid Vitest report: ' + error.message);
+      code = 1;
+    }
   }
   writeFileSync(resolve(output, label + '.log'), logs.join('\n'), 'utf8');
   return {status:code ? 'failed' : 'passed', complete,
