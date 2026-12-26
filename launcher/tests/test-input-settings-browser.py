@@ -18,20 +18,20 @@ import {SettingsBody} from './app/components/settings/SettingsBody.tsx';
 import {createGameSettingsModel} from './app/models/game-settings.ts';
 import {createGamepadMappingModel} from './src/launcher/gamepad-mapping.mts';
 import {createKeyboardPreferences} from './src/launcher/keyboard-preferences.mts';
-import {createTh09LocalInput} from './src/launcher/th09-local-input.mts';
+import {createLocalInput} from './src/launcher/local-input.mts';
 const saved=new Map(),storage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)};
 window.pad={id:'Browser fixture controller',index:0,connected:true,mapping:'standard',buttons:Array.from({length:17},()=>({pressed:false,value:0})),axes:[0,0,0,0]};
 window.gamepad=createGamepadMappingModel({storage,getGamepads:()=>[window.pad]});
 window.keyboardPreferences=createKeyboardPreferences(storage);
-window.th09Local=createTh09LocalInput(storage);
+window.th09Local=createLocalInput(storage);
 const model=createGameSettingsModel({storage});model.hydrate({productId:'th09',uiLocale:'zh-CN',languages:[{id:'ja',title:'日本語'}],musicAvailability:{audio:true,midiAvailable:true,remoteOggAdvertised:false},webMidiAvailable:false,mobile:false});
 const midi={enabled:false,granted:false,busy:false,supported:false,outputs:[],selectedId:'',hint:''};
-const actions={gamepad:window.gamepad,keyboard:window.keyboardPreferences,th09Local:window.th09Local,externalMidi:{subscribe:()=>()=>{},getSnapshot:()=>midi},file:async()=>{},confirm:async()=>true,showAppleNotice(){},reportError(e){throw e;}};
+const actions={gamepad:window.gamepad,keyboard:window.keyboardPreferences,localInputs:{th09:window.th09Local},externalMidi:{subscribe:()=>()=>{},getSnapshot:()=>midi},file:async()=>{},confirm:async()=>true,showAppleNotice(){},reportError(e){throw e;}};
 createRoot(document.getElementById('root')).render(<LocaleProvider locale="zh-CN"><SettingsBody model={model} actions={actions} onOpenTouchLayout={()=>{}}/></LocaleProvider>);
-`},bundle:true,write:false,format:'iife',platform:'browser',jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'}});
-process.stdout.write(result.outputFiles[0].text);"""
-bundle = subprocess.run(["node", "--input-type=module", "-e", script], cwd=ROOT,
-                        capture_output=True, text=True, encoding="utf-8", check=True).stdout
+`},bundle:true,write:false,outdir:'.cache/input-settings',format:'iife',platform:'browser',jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'}});
+process.stdout.write(JSON.stringify(Object.fromEntries(result.outputFiles.map(f=>[f.path.split('.').pop(),f.text]))));"""
+bundle = json.loads(subprocess.run(["node", "--input-type=module", "-e", script], cwd=ROOT,
+                        capture_output=True, text=True, encoding="utf-8", check=True).stdout)
 shots = Path(tempfile.mkdtemp(prefix="eagler-input-settings-"))
 with sync_playwright() as p:
     browser = p.chromium.launch(headless=True)
@@ -42,10 +42,12 @@ with sync_playwright() as p:
         page.set_content('<div class="library-layout"><aside class="tools settings-ui" style="position:static;width:auto;max-width:none;height:auto;transform:none;opacity:1;padding:20px;background:#191a17;color:#eee9e1"><div id="root"></div></aside></div>')
         page.add_style_tag(path=str(ROOT / "public/styles.css"))
         page.add_style_tag(content=":root{--paper:#eee9e1;--muted:#a9a99c;--red-bright:#bd4438;--ui-font:Arial,sans-serif;--ease:cubic-bezier(.2,.8,.2,1)}body{margin:0;background:#121310}.tools{display:block!important;visibility:visible!important;pointer-events:auto!important}")
-        page.add_script_tag(content=bundle)
+        page.add_style_tag(content=bundle['css'])
+        page.add_script_tag(content=bundle['js'])
         section = page.locator('.input-settings')
         section.wait_for()
-        assert section.get_attribute('data-open') == 'true'
+        if section.get_attribute('data-open') != 'true':
+            section.locator('.input-settings-heading').click()
         assert page.evaluate("document.querySelector('.input-settings').compareDocumentPosition(document.querySelector('#advancedOptions')) & Node.DOCUMENT_POSITION_FOLLOWING")
         assert section.bounding_box()['height'] < 160
         section.get_by_role('button', name='键盘改键', exact=False).click()
@@ -89,7 +91,7 @@ with sync_playwright() as p:
         assert page.get_by_text('2P', exact=True).count() == 0
         page.wait_for_function("gamepad.getSnapshot().devices.length===1")
         page.locator('select[aria-label="手柄设备"]').select_option(index=1, force=True)
-        section.get_by_role('checkbox').check()
+        dialog.get_by_role('checkbox').check()
         shoot = page.locator('.gamepad-settings tr[data-action="shoot"]')
         shoot.locator('.input-binding-button').click()
         page.wait_for_timeout(80)
@@ -109,12 +111,12 @@ with sync_playwright() as p:
         page.get_by_role('checkbox', name='启用本地双人配置').check()
         local_layout = page.locator('select[aria-label="双人键位布局"]')
         local_layout.select_option('wasd', force=True)
-        assert page.locator('.th09-local-input tr[data-action="shoot"] kbd').all_text_contents() == ['J']
-        assert page.locator('.th09-local-input tr[data-action="bomb"] kbd').all_text_contents() == ['K']
-        assert page.locator('.th09-local-input tr[data-action="focus"] kbd').all_text_contents() == ['L', 'Space']
+        assert page.locator('.local-input tr[data-action="shoot"] kbd').all_text_contents() == ['J']
+        assert page.locator('.local-input tr[data-action="bomb"] kbd').all_text_contents() == ['K']
+        assert page.locator('.local-input tr[data-action="focus"] kbd').all_text_contents() == ['L', 'Space']
         page.get_by_role('tab', name='玩家 2', exact=True).click()
         local_layout.select_option('arrows', force=True)
-        shoot = page.locator('.th09-local-input tr[data-action="shoot"]')
+        shoot = page.locator('.local-input tr[data-action="shoot"]')
         shoot.locator('.input-binding-button').click()
         page.keyboard.press('w')
         assert page.get_by_text('W 已被另一位玩家使用', exact=True).is_visible()

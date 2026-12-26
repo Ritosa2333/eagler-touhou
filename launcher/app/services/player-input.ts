@@ -395,7 +395,7 @@ export function bindPlayerDevices(session: BrowserSession, window: Window, docum
     preferences: session.keyboardPreferences,
     th19Preferences: session.th19Keyboard,
     th075Preferences: session.th075Keyboard,
-    th09Local: session.th09LocalInput,
+    localInputs: session.localInputs,
     roomPauseShortcut: (event,down) => !window.dispatchEvent(new CustomEvent('eagler-room-pause-shortcut',
       {cancelable:true,detail:{event,down}})),
     android: /\bAndroid\b/i.test(window.navigator.userAgent),
@@ -410,7 +410,7 @@ export function bindPlayerDevices(session: BrowserSession, window: Window, docum
     model: session.gamepad,
     th075Model: session.th075Gamepad,
     th19Model: session.th19Gamepad,
-    th09Local: session.th09LocalInput,
+    localInputs: session.localInputs,
     playerOpen: () => playerOpen() && !session.touchLayout.getSnapshot().isEditing,
   });
   return {keyboard, gamepad};

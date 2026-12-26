@@ -200,7 +200,7 @@ async function input(){
   const slider=await page.$('.input-axis-threshold [role=slider]');await slider.press('Home');await slider.press('ArrowRight');await shot('gamepad-threshold');
   const opened=await page.evaluate(readUiLayout);
   await click('.input-context-toolbar .ui-select-trigger');await shot('input-context-menu');await button('本地双人','[role=option]');await stableLayout(opened,'input context switch');await shot('local-input');
-  await click('#th09LocalLayout-trigger');await shot('local-layout-menu');await page.keyboard.press('Escape');await button('玩家 2','[role=tab]');await shot('local-player2');
+  await click('#localInputLayout-trigger');await shot('local-layout-menu');await page.keyboard.press('Escape');await button('玩家 2','[role=tab]');await shot('local-player2');
 }
 async function windows(){
   await fixture('windows.html');

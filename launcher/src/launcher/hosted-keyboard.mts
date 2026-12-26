@@ -14,6 +14,23 @@ export const hostedKeyCodes: Record<string, [string, number]> = {
   F5: ["f5", 116], F6: ["f6", 117], F7: ["f7", 118], F12: ["f12", 123],
 };
 
+export const mappingKeyCodes: Record<string, [string, number]> = {...hostedKeyCodes,
+  KeyW: ['w',87], KeyA: ['a',65], KeyJ: ['j',74], KeyK: ['k',75], KeyL: ['l',76], KeyH: ['h',72], Space: [' ',32],
+  KeyT: ['t',84], KeyF: ['f',70], KeyB: ['b',66],
+  Numpad8: ['arrowup',104],Numpad2: ['arrowdown',98],Numpad4: ['arrowleft',100],Numpad6: ['arrowright',102]};
+mappingKeyCodes.Numpad5=['numpad5',101];
+for(let n=65;n<=90;n++)mappingKeyCodes['Key'+String.fromCharCode(n)]=[String.fromCharCode(n).toLowerCase(),n];
+for(let n=0;n<=9;n++)mappingKeyCodes['Digit'+n]=[String(n),48+n];
+for(let n=0;n<=9;n++)if(!mappingKeyCodes['Numpad'+n])mappingKeyCodes['Numpad'+n]=[String(n),96+n];
+Object.assign(mappingKeyCodes,{Minus:['-',189],Period:['.',190],NumpadSubtract:['-',109],NumpadDecimal:['.',110],
+  NumpadAdd:['+',107],NumpadMultiply:['*',106],NumpadDivide:['/',111],
+  Delete:['delete',46],Insert:['insert',45],End:['end',35],PageUp:['pageup',33],PageDown:['pagedown',34],
+  Equal:['=',187],BracketLeft:['[',219],BracketRight:[']',221],Semicolon:[';',186],
+  Quote:["'",222],Backquote:['`',192],Backslash:['\\',220],Comma:[',',188],Slash:['/',191],
+  CapsLock:['capslock',20],NumLock:['numlock',144],ScrollLock:['scrolllock',145],
+  PrintScreen:['printscreen',44],Pause:['pause',19],ContextMenu:['contextmenu',93]});
+for(let n=1;n<=12;n++)mappingKeyCodes['F'+n]=['f'+n,111+n];
+
 export interface HostedKeyboardEvent extends HostedKeySpec {
   type: string;
   repeat?: boolean;

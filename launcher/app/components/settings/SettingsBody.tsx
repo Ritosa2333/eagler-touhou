@@ -416,7 +416,7 @@ export function SettingsBody({
           th03={state.gameId === 'th03'}
           th19={state.gameId === 'th19'}
           th075={state.gameId === 'th075'}
-          th09Local={state.gameId === 'th09' && !multiplayer ? actions.th09Local : undefined}
+          localInput={multiplayer ? undefined : actions.localInputs?.[state.gameId]}
         />
       )}
       {gamePage && touch}
