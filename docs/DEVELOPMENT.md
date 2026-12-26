@@ -1,41 +1,40 @@
-# th13 开发指南
+# th13 | 构建并验证多人版
 
-## 总体架构
+[多人验证](#多人验证) | [普通版开发指南](../../th13/docs/DEVELOPMENT.md)
 
-- **行为还原**：原版 th13.exe（v1.00c）经 Ghidra headless 反编译导出函数候选与调用图；还原后的 C++ 落在 `web/cpp/game/`，按子系统推进（RNG → 帧循环 → ANM VM → ECL VM → 敌/弹/道具 → 自机 → 神灵/灵界系统）。
-- 游戏层有三个编译目标。
-  1. Emscripten 和 SDL3 网页运行时由 `portable/build.mjs` 构建。
-  2. `portable/build-harness.mjs` 构建 WASI 无头程序，供 oracle 对照与 CI。
-  3. Windows 与 Linux 的 SDL3 宿主与网页共用联机帧推进、回滚、观战、录像和场景切换。
-- **Oracle 对照**：Unicorn 无头模拟原版 EXE（桩掉 Win32/D3D），以录像驱动逐帧导出状态池，与 harness 输出逐字段比对，首个分歧即回归定位点。原版二进制与 oracle 轨迹只在开发期使用，不进网页构建。
-- **地址锚点**：`web/cpp/rebuild/AddressMap.hpp` 登记每个子系统的原版入口，供 oracle 与回归脚本引用。
-- **呈现**：画面只在动画帧回调内提交。窗口尺寸为零时保留待提交帧，帧缓冲首次作为绘制目标绑定时检查完整性；页面带 `?glDebug=1` 时每次呈现后读取 GL 错误码。画布上下文属性集中在 `web/sdl-runtime/context-attributes.mjs`。打包入口是 `portable/build-eagler.mjs`（`build.mjs` 加 `package-eagler.mjs`）；目录型运行时的文件清单由 `package-eagler.mjs` 与产品目录的 `runtimeAssets` 共同维护，改清单时两处一起改。
+## 选中多人目标
 
-## 统一容器环境
-
-网页和 WASI 的工作流在标准容器内进行（本地 podman 与 GitHub Actions 共用本目录 `container/Dockerfile`，多阶段：base → tools → dev → ci / shot）。Emscripten 端口缓存经 `EM_CACHE` 落工作区卷（`.cache/emscripten`），跨容器运行复用。
-
-仓库内自带 Dockerfile，克隆 monorepo 后即可直接使用（无需外部包装）：
+在仓库根目录按[普通版容器说明](../../th13/docs/DEVELOPMENT.md#统一容器环境)准备镜像。使用共用脚本时传入 `--mp`。省略它会运行普通版，即使调用的脚本在多人目录内。
 
 ```sh
-# 仓库根目录下：
-podman build --target dev -t th13-dev --build-arg DEV_UID=$(id -u) --build-arg DEV_GID=$(id -g) ports/th13/container
-podman run --rm --userns=keep-id -e HOME=/home/dev -it -v "$PWD:/work:Z" -w /work/eagler-touhou/ports/th13 th13-dev bash
-# 单命令（构建/测试）：
-podman run --rm --userns=keep-id -e HOME=/home/dev -v "$PWD:/work:Z" -w /work/eagler-touhou/ports/th13 th13-dev bash -lc 'node portable/build.mjs'
+ports/th13/tools/container.sh --mp pwd
+ports/th13/tools/gate.sh --mp
 ```
 
-工具链版本（构建时固定）：Node 22 / Emscripten 6.0.9 / wasi-sdk 34 / Ghidra 12.1.3 / Temurin JDK 21。
+首条命令应输出 `/work/eagler-touhou/ports/th13-mp`。第二条命令构建 WASI 和 Web，运行多人套件并与[多人基线](https://github.com/Ritosa2333/eagler-touhou/blob/ef16d244171253eed5dcb45958779d59ddc687fe/archive/th13-refactor-baseline-20261124/baseline_th13_mp.json)比较。加 `--browser` 可运行浏览器套件，需要 `th13-shot` 镜像、游戏资源和字体。
 
-开发工作区另有外层 `Makefile` 包装上述命令（`make image / shell / exec-port CMD='…'`），并管理原版资源与 thtk 临时构建；工作区顶层的 `games/`（原版资源）与 `artifacts/`（大体积产物、Ghidra 导出、参考视频帧）不入库。thtk 以临时克隆方式构建、用后清理。
+## Web 与录像对照
 
-## 原版资源准备
+多人版固定启用 `TH13_MULTIPLAYER`。单独构建启动器使用的网页包时执行以下命令。
 
 ```sh
-make extract   # 解包 th13ogg.7z → games/th13/，生成 SHA256 清单与版本判定
+ports/th13/tools/container.sh --mp node portable/build-eagler.mjs
 ```
 
-原版目录包含 `th13.exe`、`th13.dat`、`thbgmogg.dat`（OGG 音乐版）。资源提取（ECL/ANM/STD/msg dump）由 thtk 完成；dump 文本属开发期对照证据，落**工作区** `artifacts/reference/dumps/`（不入库），格式版本结论记录在 `docs/ASSETS.md`。
+[打包脚本](../portable/package-eagler.mjs)列出发布文件。`web/sdl-runtime/th13-debug.html` 用于按游戏帧取像。直接调用调试接口会绕过浏览器计时，不能据此判断正常播放时的速度。
+
+[录像验证器](../../th13/tools/replay-verifier/README.md)对比原版和无头运行时的逐帧输出。两版共用日版 1.00c 的[资源格式](../../th13/docs/ASSETS.md)、[录像格式](../../th13/docs/plans/replay.md)、[事件对照](../../th13/docs/plans/event-contract.md)和[成绩镜像布局](../../th13/docs/plans/scoredat.md)。这些说明记录原版数据与普通版核对方法。
+
+## 多人验证
+
+[合作指南](../../../launcher/content/MULTIPLAYER.md)面向玩家。跨作品的接入与验证见[联机适配](../../../docs/adaptation/multiplayer.md)。以下情况需要用 th13 的实际角色与资源核对。
+
+- **单席对照。** 用同一段输入分别运行普通版和多人版的一个席位。[浏览器用例](../tests/multiplayer/browser/single-seat-equivalence.mjs)逐帧比较状态，也核对实际下载的程序。记录角色、场景和首个差异。比较只覆盖取样字段和时段。
+- **灵界。** 分两局验证主动发动和撞弹触发的保护。两次都要看各席自己的射击、伤害与禁雷。保护结束时，只有触发保护的人承担死亡。共享槽每步只扣一次。挑战模式另验禁用灵界。参见[灵界用例](../tests/multiplayer/native/m4_trance_test.cpp)。
+- **拾取。** 交换收集绿灵的玩家，分别核对灵界期间各席拿到的炸弹碎片。另验灵界耗尽与拾取同一步，以及回滚改判拾取者的情况。
+- **回滚与录像。** 用相同输入比较连续运行、纠正后的状态和回放。核对灵界发动者、共享槽、各席资源和退出保护。先看模拟状态，再核对音效是否重放、录像是否写到多人位置。两种运行一致只能说明这次纠正可复现。
+
+[旧锁步实验](https://github.com/Ritosa2333/eagler-touhou/blob/ef16d244171253eed5dcb45958779d59ddc687fe/archive/th13-mp-lockstep-determinism-20261125/README.md)记录当时的延迟注入和判定条件。复查旧录像时，先认清当时的玩法版本，尤其是 Boss 减伤方式。
 
 ## Windows 原生联机
 
@@ -47,71 +46,11 @@ make extract   # 解包 th13ogg.7z → games/th13/，生成 SHA256 清单与版�
 
 附加 `--replay FILE` 可打开对应房间保存的多人录像。`--room JSON` 提供录像的构建身份，回放按顺序读取全席确认输入。回放默认按 60 Hz 推进，附加 `--uncapped` 可全速验收。播放完成后输出消费帧数和末关编号。
 
-附加 `--frame-times CSV` 可导出每次显示循环的实际工作耗时，包含网络轮询、输入、模拟和同轮补帧、提交画面及音频。加载与观战时间轴操作单独标记。[Windows 实机验收](../../../archive/th13-windows-native-20261128/README.md)
+附加 `--frame-times CSV` 可导出每次显示循环的实际工作耗时，包含网络轮询、输入、模拟和同轮补帧、提交画面及音频。加载与观战时间轴操作单独标记。[Windows 实机验收](https://github.com/Ritosa2333/eagler-touhou/blob/ef16d244171253eed5dcb45958779d59ddc687fe/archive/th13-windows-native-20261128/README.md)
 
 ## Linux 原生联机
 
-从同一 `ports/th13-mp` CMake 入口构建，命令行参数与 Windows 相同，可执行文件名为 `th13-mp`。已用 GCC 14、SDL 3.2.10、SDL_ttf 3.2.2、Mesa llvmpipe 和安装版 libdatachannel 0.24.6 构建。资源沿用原生 PCM 路径。[构建与房间记录](../../../archive/native-platform-audit-20261130/README.md#th13-原生平台接入)
-
-## 行为还原节奏
-
-每个子系统三重门：Ghidra 参考 → oracle 比对绿灯 → `node --test`。恢复顺序：
-
-1. RNG 与帧计时
-2. ANM 虚拟机（动画脚本）
-3. ECL 虚拟机（敌机脚本）
-4. 敌人 / 弹幕 / 道具管理器
-5. 自机
-6. th13 特有：神灵收集、灵界 Trance、Overdrive
-7. Boss / 符卡 / 全 Stage 通关
-
-### 数值语义纪律（继承参考工作流 machine.hpp + softfloat 的教训）
-
-原版以 MSVC x87 80 位中间量运算，移植侧 SSE2 语义默认不一致。已发生的修正（wrap_angle 每步落 f32、SquareSumRoot 单舍入链、圆周模式插值角维、floor 量化）全部属于此类。规则：
-
-- 新子系统凡涉及**双精度链、超越函数、连加累乘后单次取整**的路径，先写 oracle 用例锁定原版结果，再落 C++；必要时引入 x87 语义助手（参照 ports/th10 的 `web/cpp/rebuild/machine.hpp` + softfloat extF80 子集），不逐例手修散落各处
-- 遇到「分歧在数值第 N 位小数」类对齐失败，优先怀疑 x87/SSE 差异，其次才是逻辑错误
-
-### 与静态重编译路线的关系（混合升级预案）
-
-参考工作流（th10）采用机械静态重编译 + 渐进类型化替换的双层形态（`rebuild/` 与 `game/` 并存）。本项目当前为 clean-room + oracle 验收路线，Stage 1 事件流已逐字节对齐证明可行；若后续关卡/Boss 重符卡段频繁卡在浮点或边界语义，启动最小转译层（页级翻译仅覆盖卡住的函数，与 `game/` 并存），向参考工作流的混合形态收敛。
-
-## 源码不写注释
-
-多人版目录与普通版执行同一条规则：源码、脚本、测试、页面与配置文件不带注释，依据写进提交说明和测试。工具与豁免范围见[普通版开发指南](../../th13/docs/DEVELOPMENT.md)“源码不写注释”。
-
-```sh
-ports/th13/tools/container.sh --mp bash -lc 'node tools/no-comments.mjs'
-```
-
-`tests/no-comments.test.mjs` 把规则纳入门槛。`shell.mjs` 的观战生成块与 `common/browser/spectator-playback.mjs` 逐字节一致，原样保留，由 `tests/contracts/spectator-bridge.test.mjs` 守住。
-
-## 测试
-
-```sh
-node --test tests/*.test.mjs   # 仓库内单元测试（rng / ecl / ui / replay）
-bash tests/ui/run.sh           # UI 基座六套件（输入/调度/ANM 句柄/HUD/标题/暂停/对局）单独运行
-node portable/build-harness.mjs && node --experimental-wasi-unstable-preview1 tools/run-harness.mjs   # WASI harness（RNG 冒烟）
-node --experimental-wasi-unstable-preview1 tools/run-harness.mjs stage1   # stage1：st01 跑 3600 帧，事件流落 web/artifacts/wasi/stage1-events.jsonl（契约见 docs/plans/event-contract.md）
-node --experimental-wasi-unstable-preview1 tools/run-harness.mjs replay games/replays/th13_udSr01.rpy   # 录像解码 + 逐帧输入注入（格式见 docs/plans/replay.md）
-```
-
-ECL 全局变量证据使用普通版 `tools/oracle` 生成的 `stage-gvars.json`；两侧的
-`tests/ecl/ecl_stage_gvars_oracle_test.cpp` 断言同一份 setup、94 个整型读与
-94 个浮点读，以及 −9944 距离与负 id 两组变体。
-
-## 同帧取像（golden 对拍）
-
-```sh
-# 工作区根：th13-shot 镜像内驱动（先 node portable/build.mjs 出产物）
-make shot CMD='node eagler-touhou/ports/th13/tools/shot-frames.mjs'
-```
-
-链路：th13-debug.html 回放会话直入对局 → `th13_debug_frame` 固定 1/60 确定性帧泵 →
-按 golden 游戏帧号跳帧导出 `artifacts/reference/golden/ours-frame-*.png` →
-双会话确定性自检 → 合成 `side-by-side.png`。量测与阈值判定：
-`python3 scripts/visual_diff.py --golden artifacts/reference/golden --ours <移植帧目录>`
-（帧文件需按 `frame_%06d.png` 命名，驱动产物改名复制即可）。
+从同一 `ports/th13-mp` CMake 入口构建，命令行参数与 Windows 相同，可执行文件名为 `th13-mp`。已用 GCC 14、SDL 3.2.10、SDL_ttf 3.2.2、Mesa llvmpipe 和安装版 libdatachannel 0.24.6 构建。资源沿用原生 PCM 路径。[构建与房间记录](https://github.com/Ritosa2333/eagler-touhou/blob/ef16d244171253eed5dcb45958779d59ddc687fe/archive/native-platform-audit-20261130/README.md#th13-原生平台接入)
 
 ## 普通版修改同步
 
