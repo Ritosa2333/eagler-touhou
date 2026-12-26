@@ -1,0 +1,31 @@
+{
+  "seed": 222591407,
+  "secondary": 783519785,
+  "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\native-222591407\\present-6llzgqmx",
+  "nativeCoveragePassed": true,
+  "coverageThrough": 36000,
+  "uniqueFrameStates": 36001,
+  "originalRounds": [
+    1,
+    2,
+    3
+  ],
+  "missingFrames": [],
+  "frameGaps": [],
+  "nativeTraceSha256": "79be5398a19713f9ad85429464cede0b69d856123a2d55b78c2d593c40640f12",
+  "observerSha256": "30b3de509d8ab4677a7947df608d8b0345c2e49664753a2a148f56770292fb7e",
+  "cpuSelection": {
+    "mode": 2,
+    "matchup": 2,
+    "difficulty": 3,
+    "characters": [
+      10,
+      10
+    ],
+    "cards": [
+      0,
+      0
+    ]
+  },
+  "webGameplayPass": false
+}

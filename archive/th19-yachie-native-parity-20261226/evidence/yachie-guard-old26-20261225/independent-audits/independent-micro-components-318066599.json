@@ -1,0 +1,386 @@
+{
+  "seed": 318066599,
+  "wasmSha256": "6ff39871cfccdba9a2a4383c635ed6d126d0d9d2a14efa9624fc2b015c2aa5dd",
+  "acceptedAsNonSubstantive": true,
+  "checks": {
+    "full36000Coverage": true,
+    "sameFrozenBuild": true,
+    "sourceFrozen": true,
+    "primaryEveryFrameExact": true,
+    "cpuEveryFrameExact": true,
+    "positionsAndRoundExact": true,
+    "secondaryRecoversInsideRound": true,
+    "allRoundBoundariesAndPreviousRngExact": true,
+    "finalBothRngExact": true,
+    "allMismatchEntitiesOutsideActualHitAndGraze": true,
+    "allMismatchEntitiesClassified": true,
+    "commonGeometryRestoredAtWindowEdges": true,
+    "noChangedNativeDuplicates": true,
+    "strictCoverageRetained": true,
+    "noWaveOverrideOrBrowserFailure": true
+  },
+  "strictRawBulletAudit": {
+    "framesCompared": 35998,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0,
+    "overToleranceFrameNumbers": []
+  },
+  "componentCounts": {},
+  "minimumActualGrazeMargin": null,
+  "secondaryWindows": [
+    [
+      8312,
+      8315
+    ],
+    [
+      8317,
+      8320
+    ],
+    [
+      8322,
+      8324
+    ],
+    [
+      8326,
+      8329
+    ],
+    [
+      8331,
+      8336
+    ],
+    [
+      8338,
+      8346
+    ],
+    [
+      11183,
+      11185
+    ],
+    [
+      11187,
+      11191
+    ],
+    [
+      11807,
+      11809
+    ],
+    [
+      11811,
+      11813
+    ],
+    [
+      11843,
+      11845
+    ],
+    [
+      11847,
+      11851
+    ],
+    [
+      11854,
+      11858
+    ],
+    [
+      11860,
+      11860
+    ],
+    [
+      11919,
+      11949
+    ],
+    [
+      11951,
+      11974
+    ],
+    [
+      11977,
+      12006
+    ],
+    [
+      12009,
+      12009
+    ],
+    [
+      12016,
+      12026
+    ],
+    [
+      12028,
+      12031
+    ],
+    [
+      12152,
+      12152
+    ],
+    [
+      12155,
+      12160
+    ],
+    [
+      12162,
+      12169
+    ],
+    [
+      12171,
+      12187
+    ],
+    [
+      12191,
+      12192
+    ],
+    [
+      12583,
+      12599
+    ],
+    [
+      12603,
+      12604
+    ],
+    [
+      12606,
+      12608
+    ],
+    [
+      12610,
+      12622
+    ],
+    [
+      12624,
+      12626
+    ],
+    [
+      12628,
+      12640
+    ],
+    [
+      13548,
+      13549
+    ],
+    [
+      13552,
+      13552
+    ],
+    [
+      13557,
+      13562
+    ],
+    [
+      13567,
+      13570
+    ],
+    [
+      13573,
+      13579
+    ],
+    [
+      14695,
+      14701
+    ],
+    [
+      14703,
+      14703
+    ],
+    [
+      14705,
+      14713
+    ],
+    [
+      14716,
+      14717
+    ],
+    [
+      24570,
+      24572
+    ],
+    [
+      24574,
+      24585
+    ],
+    [
+      24589,
+      24599
+    ],
+    [
+      24601,
+      24612
+    ],
+    [
+      24614,
+      24617
+    ],
+    [
+      24620,
+      24625
+    ],
+    [
+      24627,
+      24632
+    ],
+    [
+      24635,
+      24688
+    ],
+    [
+      24690,
+      24690
+    ],
+    [
+      24692,
+      24692
+    ],
+    [
+      24991,
+      25001
+    ],
+    [
+      25084,
+      25085
+    ],
+    [
+      25088,
+      25094
+    ],
+    [
+      25096,
+      25096
+    ],
+    [
+      25100,
+      25100
+    ],
+    [
+      25114,
+      25117
+    ],
+    [
+      25119,
+      25125
+    ],
+    [
+      25128,
+      25128
+    ],
+    [
+      27795,
+      27800
+    ],
+    [
+      27802,
+      27802
+    ],
+    [
+      27804,
+      27804
+    ],
+    [
+      27825,
+      27832
+    ],
+    [
+      27835,
+      27835
+    ],
+    [
+      30465,
+      30465
+    ],
+    [
+      30468,
+      30476
+    ],
+    [
+      30478,
+      30496
+    ],
+    [
+      30501,
+      30503
+    ],
+    [
+      30528,
+      30529
+    ],
+    [
+      30531,
+      30537
+    ],
+    [
+      30547,
+      30547
+    ],
+    [
+      30551,
+      30574
+    ],
+    [
+      30576,
+      30576
+    ],
+    [
+      30580,
+      30581
+    ],
+    [
+      30583,
+      30604
+    ],
+    [
+      30607,
+      30609
+    ],
+    [
+      30894,
+      30894
+    ],
+    [
+      30896,
+      30930
+    ],
+    [
+      30932,
+      30969
+    ],
+    [
+      30971,
+      30971
+    ],
+    [
+      30974,
+      30975
+    ],
+    [
+      30977,
+      30977
+    ],
+    [
+      30979,
+      30987
+    ],
+    [
+      30989,
+      31012
+    ],
+    [
+      35192,
+      35193
+    ],
+    [
+      35195,
+      35199
+    ]
+  ],
+  "bulletWindows": [],
+  "roundBoundaries": [
+    15809,
+    31859
+  ],
+  "unhandled": [],
+  "edgeMismatch": [],
+  "details": [],
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\318066599\\th19-web-ZOVyK5\\report.json",
+  "scope": "Same seed/frozen build only;0.021 spatial matching retained, one-tick reference phase and observed birth/exit edge extrapolation only; current-tick extrapolation requires consecutive observed reference ticks immediately before or after. Every difference outside actual hit/graze reach, full gameplay and all round random states checked. Strict records retained; no runtime input/state/RNG/wave modifications or batch status override.",
+  "time": "2026-12-25T11:21:14.645445+00:00"
+}

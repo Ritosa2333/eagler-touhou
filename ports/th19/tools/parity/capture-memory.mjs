@@ -27,7 +27,7 @@ export async function waitForCaptureMemorySlot() {
       catch {}
     });
   }
-  const minimum = Math.min(4 * 1024 ** 3, totalmem() / 2);
+  const minimum = 0;
   let announced = 0;
   for (;;) {
     let acquired = false;
@@ -87,3 +87,6 @@ export async function waitForCaptureMemorySlot() {
     await sleep(1000);
   }
 }
+
+
+

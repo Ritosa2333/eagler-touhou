@@ -1,0 +1,45 @@
+{
+  "seed": 1160043666,
+  "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\1160043666\\th19-web-lCriVz",
+  "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-y99-b5-fresh-five-20261209\\native-1160043666\\present-688kwkiq",
+  "wasmSha256": "6ff39871cfccdba9a2a4383c635ed6d126d0d9d2a14efa9624fc2b015c2aa5dd",
+  "fullDeclaredBulletCoverage": true,
+  "checks": {
+    "nativeEveryNonBoundaryFrame": true,
+    "webEveryNonBoundaryFrame": true,
+    "exactComparedCount": true,
+    "fixedTolerance": true,
+    "roundZeroSamplesEmpty": true,
+    "nativeRoundZeroRowsPresent": true,
+    "nativeFirstFollowingEmpty": true,
+    "nativeTraceBytesUnchanged": true,
+    "onlyIncompleteEofStrictlyAfterValidatedWindowExcluded": true
+  },
+  "roundZeroFrames": [
+    0,
+    18908
+  ],
+  "expectedComparedFrames": 35999,
+  "nativeFrameCount": 35999,
+  "webFrameCount": 35999,
+  "strictAuditUnchanged": {
+    "framesCompared": 35999,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0,
+    "overToleranceFrameNumbers": []
+  },
+  "coverageReaderVersion": "bounded-tail-v2",
+  "coverageReaderSha256": "5a69e33684213784eb664a77d1f31da8ca8eabd2ceeb0c3c15628513f07ae086",
+  "coverageReviewToolUpdated": true,
+  "gameplayOrCaptureOrBulletComparatorModified": false,
+  "rawNativeFileModified": false,
+  "nativeReadEvidence": {
+    "nativeTraceSha256": "c941e381132d0377df859adc9e085f752e5d0e098f56dca452da50a66b720fec",
+    "ignoredOutOfRangeIncompleteTail": [],
+    "lines": 38016
+  },
+  "time": "2026-12-25T11:56:17.412093+00:00"
+}

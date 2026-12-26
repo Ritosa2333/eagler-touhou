@@ -1,0 +1,262 @@
+{
+  "seed": 222591407,
+  "wasmSha256": "6ff39871cfccdba9a2a4383c635ed6d126d0d9d2a14efa9624fc2b015c2aa5dd",
+  "acceptedAsNonSubstantive": true,
+  "checks": {
+    "full36000Coverage": true,
+    "sameFrozenBuild": true,
+    "sourceFrozen": true,
+    "primaryEveryFrameExact": true,
+    "cpuEveryFrameExact": true,
+    "positionsAndRoundExact": true,
+    "secondaryRecoversInsideRound": true,
+    "allRoundBoundariesAndPreviousRngExact": true,
+    "finalBothRngExact": true,
+    "allMismatchEntitiesOutsideActualHitAndGraze": true,
+    "allMismatchEntitiesClassified": true,
+    "commonGeometryRestoredAtWindowEdges": true,
+    "noChangedNativeDuplicates": true,
+    "strictCoverageRetained": true,
+    "noWaveOverrideOrBrowserFailure": true
+  },
+  "strictRawBulletAudit": {
+    "framesCompared": 35998,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0,
+    "overToleranceFrameNumbers": []
+  },
+  "componentCounts": {},
+  "minimumActualGrazeMargin": null,
+  "secondaryWindows": [
+    [
+      6388,
+      6398
+    ],
+    [
+      6400,
+      6404
+    ],
+    [
+      6406,
+      6427
+    ],
+    [
+      6430,
+      6432
+    ],
+    [
+      6434,
+      6435
+    ],
+    [
+      6437,
+      6439
+    ],
+    [
+      6441,
+      6467
+    ],
+    [
+      6469,
+      6485
+    ],
+    [
+      6488,
+      6489
+    ],
+    [
+      6491,
+      6494
+    ],
+    [
+      6496,
+      6499
+    ],
+    [
+      6501,
+      6510
+    ],
+    [
+      6512,
+      6517
+    ],
+    [
+      6519,
+      6521
+    ],
+    [
+      6523,
+      6524
+    ],
+    [
+      6527,
+      6527
+    ],
+    [
+      7475,
+      7481
+    ],
+    [
+      9650,
+      9655
+    ],
+    [
+      9657,
+      9657
+    ],
+    [
+      9667,
+      9667
+    ],
+    [
+      10368,
+      10369
+    ],
+    [
+      10371,
+      10376
+    ],
+    [
+      18788,
+      18822
+    ],
+    [
+      18824,
+      18829
+    ],
+    [
+      18831,
+      18834
+    ],
+    [
+      18837,
+      18837
+    ],
+    [
+      18839,
+      18861
+    ],
+    [
+      18863,
+      18870
+    ],
+    [
+      22837,
+      22844
+    ],
+    [
+      22851,
+      22851
+    ],
+    [
+      24153,
+      24156
+    ],
+    [
+      24158,
+      24159
+    ],
+    [
+      24225,
+      24242
+    ],
+    [
+      24244,
+      24314
+    ],
+    [
+      24316,
+      24318
+    ],
+    [
+      24320,
+      24323
+    ],
+    [
+      24326,
+      24346
+    ],
+    [
+      24349,
+      24351
+    ],
+    [
+      24356,
+      24364
+    ],
+    [
+      28853,
+      28874
+    ],
+    [
+      28922,
+      28923
+    ],
+    [
+      28953,
+      28955
+    ],
+    [
+      28957,
+      28982
+    ],
+    [
+      28984,
+      28995
+    ],
+    [
+      28998,
+      29000
+    ],
+    [
+      29002,
+      29004
+    ],
+    [
+      29007,
+      29009
+    ],
+    [
+      29014,
+      29015
+    ],
+    [
+      29079,
+      29084
+    ],
+    [
+      29086,
+      29092
+    ],
+    [
+      29094,
+      29095
+    ],
+    [
+      29097,
+      29099
+    ],
+    [
+      29103,
+      29103
+    ],
+    [
+      29110,
+      29110
+    ]
+  ],
+  "bulletWindows": [],
+  "roundBoundaries": [
+    10764,
+    32644
+  ],
+  "unhandled": [],
+  "edgeMismatch": [],
+  "details": [],
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\yachie-capture-live-20261214-guard-b17-fresh-five\\th19-web-2UXrln\\report.json",
+  "scope": "Same seed/frozen build only;0.021 spatial matching retained, one-tick reference phase and observed birth/exit edge extrapolation only; current-tick extrapolation requires consecutive observed reference ticks immediately before or after. Every difference outside actual hit/graze reach, full gameplay and all round random states checked. Strict records retained; no runtime input/state/RNG/wave modifications or batch status override.",
+  "time": "2026-12-25T12:45:17.298053+00:00"
+}

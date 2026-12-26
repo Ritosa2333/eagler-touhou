@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <cstdio>
 namespace th19 {
-bool traceOpeningRng = false;
+bool traceOpeningRng = true;
 u32 openingRngRows[65536][7]{}, openingRngCount=0;
 void traceOpeningDraw(u32 kind, const AnmVm* vm=nullptr, bool primary=false) {
     if(!traceOpeningRng||openingRngCount>=65536)return;
@@ -191,7 +191,7 @@ void AnmVm::initialize_constructor(){
     constructor_initializing_=true;clock_after_execution=false;time=-1;
     tick();constructor_initializing_=false;finish_registration();
 }
-void AnmVm::tick(const AnmVm* parent,bool advance_children,float clock_step){
+void AnmVm::tick(const AnmVm* parent,bool advance_children,float clock_step,bool execute_before_clock){
     if(traceOpeningRng&&global_scripts){
         int sid=-1;for(const auto& sc:*global_scripts)if(sc.second.stream==stream){sid=sc.first;break;}
         if(true)
@@ -205,7 +205,7 @@ void AnmVm::tick(const AnmVm* parent,bool advance_children,float clock_step){
     };
 
     if(!deleted){
-    if(!clock_after_execution)advance_clock();
+    if(!clock_after_execution&&!execute_before_clock)advance_clock();
     advance_interp();                       // interp advances even while halted
     rot_x += angle_vel_x;                    // opcode 415 angle velocity (per frame)
     rot_y += angle_vel_y;
@@ -254,7 +254,7 @@ void AnmVm::tick(const AnmVm* parent,bool advance_children,float clock_step){
         children.erase(std::remove_if(children.begin(),children.end(),[](const AnmVm& c){return c.deleted&&c.children.empty();}),children.end());
     }
     // 0x4c0ee8 advances standalone script clocks after executing instructions.
-    if(!deleted&&clock_after_execution&&(!halted||!stop_clock_when_halted))advance_clock();
+    if(!deleted&&(clock_after_execution||execute_before_clock)&&(!halted||!stop_clock_when_halted))advance_clock();
     creation_registers_=false;
     defer_child_initialization=false;
     execution_parent_=nullptr;
@@ -576,8 +576,8 @@ void AnmVm::run_instruction(u16 op,u32 instr_start,i16 instruction_time){
     }
 }
 
-void AnmVm::interrupt(i32 case_id){
-    if(deleted)return;
+bool AnmVm::interrupt(i32 case_id){
+    if(deleted)return false;
     u32 q=0;
     while(q+8<=stream_len){
         const u8* h=stream+q;
@@ -586,10 +586,22 @@ void AnmVm::interrupt(i32 case_id){
         if(type==0xffff||length<8)break;
         if(type==5){   // case 标签
             const u32 label=u32(h[8])|(u32(h[9])<<8)|(u32(h[10])<<16)|(u32(h[11])<<24);
-            if(i32(label)==case_id){return_ip=ip;return_time=time;return_halted=halted;has_return=true;ip=q;time=i16(u16(h[4])|(u16(h[5])<<8))-(clock_after_execution?0:1);halted=false;return;}
+            if(i32(label)==case_id){return_ip=ip;return_time=time;return_halted=halted;has_return=true;ip=q;time=i16(u16(h[4])|(u16(h[5])<<8))-(clock_after_execution?0:1);halted=false;return true;}
         }
         q+=length;
     }
+    return false;
+}
+void AnmVm::interrupt_and_tick(i32 case_id,float clock_step){
+    const bool jumped=interrupt(case_id);
+    if(jumped)clock_fraction=0;
+    if(jumped&&!clock_after_execution){
+        // 4bdbdd/402650 sets the label time exactly; 4c0ee8 advances it
+        // after this immediate visit. Keep the embedded pre-clock convention.
+        ++time;
+        tick(nullptr,true,clock_step,true);
+        --time;
+    }else tick(nullptr,true,clock_step);
 }
 void AnmVm::interrupt_all(i32 case_id){
     interrupt(case_id);
@@ -614,3 +626,4 @@ void AnmVm::interrupt_returning(i32 case_id){
     return_ip=old_return_ip;return_time=old_return_time;return_halted=old_return_halted;has_return=old_has_return;
 }
 }
+

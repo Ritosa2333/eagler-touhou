@@ -105,6 +105,12 @@ struct PlayerBomb {
     // 41f008 precedes the clock gate; terminal callbacks skip 41f141 and areas.
     if(frame+1>=duration){++frame;return;}
    }
+   // 422ccd/422cd5 snaps Yachie's centre to the native centi-grid before
+   // the clock gate and the following -0.1 displacement.
+   if(ch==10){x=std::floor(x*100.f)/100.f;y=std::floor(y*100.f)/100.f;}
+   // 422cde advances Yachie's clock before 422d27 exits at duration.
+   // The terminal visit retains its prior centre and interpolated area.
+   if(ch==10&&frame+1>=duration){++frame;return;}
    if(ch==9||ch==10)y-=.1f;
    const float start=ch>=9?24.f:1.f;
    const float t=nativeEase(ch==4?1:4,float(frame+1)/((ch==7||ch==8)?20:duration));

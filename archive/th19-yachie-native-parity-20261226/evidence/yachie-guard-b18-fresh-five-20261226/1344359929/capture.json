@@ -1,0 +1,85 @@
+{
+  "observerSha256": "30b3de509d8ab4677a7947df608d8b0345c2e49664753a2a148f56770292fb7e",
+  "originalExecutableSha256": "804107d9033601f69c251a5e6e449bd88d9add36591129db394765295893bac6",
+  "testExecutableSha256": "70b8d6466df5dddd899cf6677938ae82cdce31dc5e573d4efbb7944e6dcb5f43",
+  "testExecutableChange": "Private Win32 singleton mutex string",
+  "testConfigSha256": "04c7991dbddf2ab9cb097cb92b5e70f7cef1ce4ad982e4ae64ec4122be26feea",
+  "replayFixtureSha256": "4c5f5ec5decb9c0575f26a8cf86b6f13bac43bfbfd25e41a7fe66af1160c3ea8",
+  "boundary": "D3D9 pre-Present",
+  "replayPlaybackVerified": false,
+  "cpuFixtureSubmitted": true,
+  "cpuDriverSha256": "999168f54b4b6ab8df60377d02f67a54a626af9ed8f90ec4f6f6b0300df08cab",
+  "cpuSecondRng": 690011194,
+  "bulletPositions": true,
+  "cpuDebug": true,
+  "displayModeFallbackRequested": true,
+  "softwareD3d9": true,
+  "silentAudioRequested": true,
+  "inputResetSkipRequested": true,
+  "stateOnlyRequested": false,
+  "renderFromFrame": null,
+  "renderImageFramesOnly": true,
+  "stopAfterTicks": 36130,
+  "imageFrames": [
+    120,
+    300,
+    450,
+    600,
+    6000,
+    12000,
+    18000,
+    24000,
+    30000,
+    36000
+  ],
+  "cpuStartDelay": 30,
+  "exitedBeforeDeadline": false,
+  "processExitCode": 1,
+  "battlePresentSamples": 37630,
+  "lastOpeningFrame": 15166,
+  "lastContinuousFrame": 36239,
+  "rules": [
+    36,
+    9,
+    9
+  ],
+  "displayModeFallbackUsed": false,
+  "silentAudioActive": true,
+  "inputResetSkipped": true,
+  "backendStages": [
+    {
+      "backend": "warp-d3d9on12",
+      "stage": "factory",
+      "result": 0
+    },
+    {
+      "backend": "warp-d3d9on12",
+      "stage": "warp-adapter",
+      "result": 0
+    },
+    {
+      "backend": "warp-d3d9on12",
+      "stage": "warp-device",
+      "result": 0
+    },
+    {
+      "backend": "warp-d3d9on12",
+      "stage": "d3d9",
+      "result": 0
+    }
+  ],
+  "fastStateActive": true,
+  "cpuSelection": {
+    "mode": 2,
+    "matchup": 2,
+    "difficulty": 3,
+    "characters": [
+      10,
+      10
+    ],
+    "cards": [
+      0,
+      0
+    ]
+  }
+}

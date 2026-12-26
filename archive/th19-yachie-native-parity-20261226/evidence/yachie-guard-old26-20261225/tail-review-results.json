@@ -1,0 +1,15 @@
+{
+  "scope": "bounded read-only final-secondary review; original strict FAIL evidence preserved",
+  "reviews": [
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\tail-reviews\\1969674912\\independent-secondary-tail-1969674912.json",
+      "sha256": "824a611422e0fd11d2765a64460144f962b5d45f74a05cd4a630f0eebac84489",
+      "firstRecoveryFrame": 36010
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\tail-reviews\\2114814267\\independent-secondary-tail-2114814267.json",
+      "sha256": "5603573de106ee26f3d7bb6f97839067558f71750e7c35b125d39ea981e95047",
+      "firstRecoveryFrame": 36032
+    }
+  ]
+}

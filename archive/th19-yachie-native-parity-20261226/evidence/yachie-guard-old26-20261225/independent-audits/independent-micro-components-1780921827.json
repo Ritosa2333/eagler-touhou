@@ -1,0 +1,297 @@
+{
+  "seed": 1780921827,
+  "wasmSha256": "6ff39871cfccdba9a2a4383c635ed6d126d0d9d2a14efa9624fc2b015c2aa5dd",
+  "acceptedAsNonSubstantive": true,
+  "checks": {
+    "full36000Coverage": true,
+    "sameFrozenBuild": true,
+    "sourceFrozen": true,
+    "primaryEveryFrameExact": true,
+    "cpuEveryFrameExact": true,
+    "positionsAndRoundExact": true,
+    "secondaryRecoversInsideRound": true,
+    "allRoundBoundariesAndPreviousRngExact": true,
+    "finalBothRngExact": true,
+    "allMismatchEntitiesOutsideActualHitAndGraze": true,
+    "allMismatchEntitiesClassified": true,
+    "commonGeometryRestoredAtWindowEdges": true,
+    "noChangedNativeDuplicates": true,
+    "strictCoverageRetained": true,
+    "noWaveOverrideOrBrowserFailure": true
+  },
+  "strictRawBulletAudit": {
+    "framesCompared": 35999,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0,
+    "overToleranceFrameNumbers": []
+  },
+  "componentCounts": {},
+  "minimumActualGrazeMargin": null,
+  "secondaryWindows": [
+    [
+      8001,
+      8001
+    ],
+    [
+      8003,
+      8003
+    ],
+    [
+      8006,
+      8006
+    ],
+    [
+      8008,
+      8012
+    ],
+    [
+      8014,
+      8015
+    ],
+    [
+      8018,
+      8018
+    ],
+    [
+      9646,
+      9648
+    ],
+    [
+      9652,
+      9653
+    ],
+    [
+      11879,
+      11879
+    ],
+    [
+      11881,
+      11889
+    ],
+    [
+      11891,
+      11927
+    ],
+    [
+      11929,
+      11933
+    ],
+    [
+      11935,
+      11935
+    ],
+    [
+      11937,
+      11937
+    ],
+    [
+      11939,
+      11950
+    ],
+    [
+      11952,
+      12027
+    ],
+    [
+      12029,
+      12054
+    ],
+    [
+      16973,
+      16976
+    ],
+    [
+      16978,
+      16980
+    ],
+    [
+      18209,
+      18218
+    ],
+    [
+      20993,
+      20993
+    ],
+    [
+      20997,
+      21011
+    ],
+    [
+      21015,
+      21015
+    ],
+    [
+      21018,
+      21036
+    ],
+    [
+      21039,
+      21073
+    ],
+    [
+      21075,
+      21100
+    ],
+    [
+      21102,
+      21106
+    ],
+    [
+      21108,
+      21112
+    ],
+    [
+      21114,
+      21116
+    ],
+    [
+      21119,
+      21122
+    ],
+    [
+      21124,
+      21126
+    ],
+    [
+      21128,
+      21128
+    ],
+    [
+      24307,
+      24317
+    ],
+    [
+      24319,
+      24328
+    ],
+    [
+      24330,
+      24338
+    ],
+    [
+      24340,
+      24341
+    ],
+    [
+      24346,
+      24346
+    ],
+    [
+      24348,
+      24381
+    ],
+    [
+      24383,
+      24384
+    ],
+    [
+      25313,
+      25326
+    ],
+    [
+      25328,
+      25342
+    ],
+    [
+      25344,
+      25344
+    ],
+    [
+      25565,
+      25588
+    ],
+    [
+      25591,
+      25595
+    ],
+    [
+      25597,
+      25614
+    ],
+    [
+      25617,
+      25640
+    ],
+    [
+      25642,
+      25642
+    ],
+    [
+      25647,
+      25666
+    ],
+    [
+      25669,
+      25671
+    ],
+    [
+      25673,
+      25677
+    ],
+    [
+      33521,
+      33547
+    ],
+    [
+      34120,
+      34136
+    ],
+    [
+      34138,
+      34138
+    ],
+    [
+      34431,
+      34432
+    ],
+    [
+      34434,
+      34438
+    ],
+    [
+      34443,
+      34443
+    ],
+    [
+      34455,
+      34462
+    ],
+    [
+      34465,
+      34465
+    ],
+    [
+      34468,
+      34485
+    ],
+    [
+      34487,
+      34495
+    ],
+    [
+      34497,
+      34540
+    ],
+    [
+      34542,
+      34561
+    ],
+    [
+      34563,
+      34574
+    ]
+  ],
+  "bulletWindows": [],
+  "roundBoundaries": [
+    26625
+  ],
+  "unhandled": [],
+  "edgeMismatch": [],
+  "details": [],
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\1780921827\\th19-web-GTskMH\\report.json",
+  "scope": "Same seed/frozen build only;0.021 spatial matching retained, one-tick reference phase and observed birth/exit edge extrapolation only; current-tick extrapolation requires consecutive observed reference ticks immediately before or after. Every difference outside actual hit/graze reach, full gameplay and all round random states checked. Strict records retained; no runtime input/state/RNG/wave modifications or batch status override.",
+  "time": "2026-12-25T12:13:39.874021+00:00"
+}

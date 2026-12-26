@@ -1,0 +1,52 @@
+{
+  "coverageReviewToolUpdated": true,
+  "nativeReadEvidence": {
+    "nativeTraceSha256": "d857df7d5c7dbba508375d5508031ec7004bfbd6dad54ea2274611c6a24b5a35",
+    "ignoredOutOfRangeIncompleteTail": [],
+    "lines": 38077
+  },
+  "seed": 2114814267,
+  "acceptedAsNonSubstantive": true,
+  "checks": {
+    "nativeTraceBytesUnchanged": true,
+    "onlyOutOfRangeIncompleteTailExcluded": true,
+    "original36000PrefixExactlyReproduced": true,
+    "sourceAndHarnessStillFrozen": true,
+    "sameFrozenWasm": true,
+    "fullLookaheadSampleCoverage": true,
+    "primaryExactThroughoutLookahead": true,
+    "cpuExactThroughoutLookahead": true,
+    "positionExactThroughoutLookahead": true,
+    "roundClockExactThroughoutLookahead": true,
+    "originalLastWindowRecoveredBeforeAnyRoundChange": true,
+    "allEarlierWindowsAlreadyProvedHarmless": true,
+    "exactDeclaredBulletFrameSets": true,
+    "noNewUnclassifiedBulletDifferences": true,
+    "fixedTolerance": true,
+    "noOverrideOrBrowserFailure": true
+  },
+  "baseReport": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\2114814267\\th19-web-7zddWP\\report.json",
+  "extendedReport": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\yachie-secondary-tail-readonly-web-20261209\\th19-web-op1lVM\\report.json",
+  "wasmSha256": "6ff39871cfccdba9a2a4383c635ed6d126d0d9d2a14efa9624fc2b015c2aa5dd",
+  "requestedGameplayFrames": 36000,
+  "lookaheadThrough": 36120,
+  "originalFinalSecondaryWindow": [
+    35968,
+    36000
+  ],
+  "firstRecoveryFrame": 36032,
+  "extendedBulletAudit": {
+    "framesCompared": 36119,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0,
+    "overToleranceFrameNumbers": []
+  },
+  "originalStrictReportsUnchanged": true,
+  "productOrRngOrWaveOrStateModified": false,
+  "freshFirstRunEvidenceNotReplaced": true,
+  "scope": "Bounded read-only same-build continuation review only. Original36000 prefix must reproduce exactly. Final secondary window must recover in the same round; primary,CPU,positions and geometry remain exact or previously independently classified throughout. Original raw final RNG mismatch retained.",
+  "time": "2026-12-25T12:29:59.272661+00:00"
+}

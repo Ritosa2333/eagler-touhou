@@ -1,0 +1,33 @@
+{
+  "accepted": true,
+  "passed": 5,
+  "total": 5,
+  "framesEach": 36000,
+  "wasmSha256": "6ff39871cfccdba9a2a4383c635ed6d126d0d9d2a14efa9624fc2b015c2aa5dd",
+  "regressionOnly": true,
+  "freshFiveFirstAttempt": false,
+  "proofs": [
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\candidate-yachie-guard-rate-full36000-20261225\\independent-micro-components-1753307032.json",
+      "sha256": "72afe9d5722216852b19936fc5d2acb08814d628ae3717baf24ff5691d6ed859"
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-rate-regression-20261225\\independent-audits\\independent-micro-components-2116626356.json",
+      "sha256": "cef7814a19973d200cbc38cb9cbc2c2b4fa9827a88c96080de22ef799658c164"
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-rate-regression-20261225\\independent-audits\\independent-micro-components-1388801378.json",
+      "sha256": "9cbab1f7bad37233e62d3a82bdde2e47f66a21a60c9d7c7665640dab0455140d"
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-rate-regression-20261225\\independent-audits\\independent-micro-components-1474884034.json",
+      "sha256": "f25fcc4a84817ab95cccf012b0a64b2b4a078d390c630317cf3905e716078359"
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-rate-regression-20261225\\independent-audits\\independent-micro-components-413367746.json",
+      "sha256": "5dcd3f8e3edf33f7d7a512989bf3506b33832204ceb482715014aaac2a50b1ff"
+    }
+  ],
+  "sourceSnapshotTiming": "during regression, before fresh batch",
+  "finishedAt": "2026-12-25T11:04:25.390128+00:00"
+}

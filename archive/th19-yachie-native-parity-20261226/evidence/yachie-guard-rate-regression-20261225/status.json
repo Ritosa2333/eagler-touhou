@@ -1,0 +1,26 @@
+{
+  "finished": true,
+  "results": [
+    {
+      "seed": 2116626356,
+      "exitCode": 0,
+      "log": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-rate-regression-20261225\\2116626356.log"
+    },
+    {
+      "seed": 1388801378,
+      "exitCode": 0,
+      "log": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-rate-regression-20261225\\1388801378.log"
+    },
+    {
+      "seed": 1474884034,
+      "exitCode": 0,
+      "log": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-rate-regression-20261225\\1474884034.log"
+    },
+    {
+      "seed": 413367746,
+      "exitCode": 0,
+      "log": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-rate-regression-20261225\\413367746.log"
+    }
+  ],
+  "wasm": "6ff39871cfccdba9a2a4383c635ed6d126d0d9d2a14efa9624fc2b015c2aa5dd"
+}

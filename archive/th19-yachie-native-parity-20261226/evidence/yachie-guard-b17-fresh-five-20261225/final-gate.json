@@ -1,0 +1,18 @@
+{
+  "accepted": true,
+  "passed": 5,
+  "total": 5,
+  "freshFiveFirstAttempt": true,
+  "wasmSha256": "6ff39871cfccdba9a2a4383c635ed6d126d0d9d2a14efa9624fc2b015c2aa5dd",
+  "sourceAndHarnessFrozen": false,
+  "inheritedRepairedFiveGate": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-rate-regression-20261225\\final-gate.json",
+  "results": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\results.json",
+  "githubPushAuthorized": false,
+  "supplementalVerificationAddedDuringBatch": true,
+  "orchestrationContinuationManifest": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\readonly-continuation-manifest.json",
+  "coreCaptureComparatorAndOriginalHarnessFilesUnchanged": true,
+  "harnessSourceChangeDuringBatch": true,
+  "scopeOfHarnessChange": "Read-only inactive-boundary verifier and resumption orchestration added; original manifested capture/comparator/audit source files unchanged. Product build and first captures unchanged.",
+  "sameFrozenProductBuild": true,
+  "productAndOriginalManifestedCoreFilesFrozen": true
+}

@@ -1,5 +1,6 @@
 #pragma once
 #include "Interpolation.hpp"
+#include "PolygonContact.hpp"
 #include <array>
 #include <limits>
 namespace th19 {
@@ -26,7 +27,7 @@ struct ChargeRegion {
     void tick(int ch,bool down,float px,float py,float strength=100,
               float horizontal_motion=std::numeric_limits<float>::quiet_NaN()){
         // Orin, Tsukasa and Mamizou sample attempted movement, including a clamped field edge.
-        const float dx=(ch==7||ch==8||ch==9)&&std::isfinite(horizontal_motion)?horizontal_motion:character==ch?px-last_px:0;
+        const float dx=(ch==7||ch==8||ch==9||ch==10)&&std::isfinite(horizontal_motion)?horizontal_motion:character==ch?px-last_px:0;
         last_px=px;
         if(character!=ch){held=false;age=0;angle=0;}
         character=ch;down=down&&supported(ch);bool begin=down&&!held;
@@ -65,7 +66,7 @@ struct ChargeRegion {
             if(ch==17){auto p=rotated(0,48,px,py);x=p.x;y=p.y;}
             // Tsukasa 0x41e097 -> 0x4d4a00 publishes the zero-speed
             // Aura origin on the native centi-grid before contact queries.
-            if(ch==8){x=std::floor(x*100.f)/100.f;y=std::floor(y*100.f)/100.f;}
+            if(ch==8||ch==10){x=std::floor(x*100.f)/100.f;y=std::floor(y*100.f)/100.f;}
             count=ch==9||ch==13||ch==15?3:1;centers[0]={x,y};
             if(ch==9){centers[0]=rotated(0,-96,px,py);centers[1]=rotated(64,-64,px,py);centers[2]=rotated(-64,-64,px,py);}
             // Enoko 0x429c50: the leading circle is 128 units ahead, not on
@@ -187,7 +188,9 @@ struct ChargeRegion {
         // (2r,r) to 0x4d44e0, even though her visual follows movement angle.
         if(character==7||character==8){float a=character==7?0:angle,c=std::cos(a),s=std::sin(a),u=dx*c+dy*s,v=-dx*s+dy*c,w=radius*(character==7?2:4)*.5f,h=radius*.5f;float qx=std::max(std::abs(u)-w,0.f),qy=std::max(std::abs(v)-h,0.f);return qx*qx+qy*qy<=object_radius*object_radius;}
         if(character==14)return std::abs(std::hypot(dx,dy)-128)<=radius*.5f+object_radius;
-        if(character==10||character==18){int n=character==10?6:10;float a=angle-1.570796327f;bool inside=false;
+        // Retail 0x4217e0 / 0x4d2a10 uses the radial circle contact point.
+        if(character==10)return nativePolygonContactAt(px,py,x,y,radius,angle-1.570796327f,6,object_radius);
+        if(character==18){int n=10;float a=angle-1.570796327f;bool inside=false;
             auto point=[&](int i){float r=character==18&&i%2?minor:radius,t=a+i*6.283185307f/n;return Point{std::cos(t)*r,std::sin(t)*r};};
             for(int i=0,j=n-1;i<n;j=i++){auto p=point(i),q=point(j);if((p.y>dy)!=(q.y>dy)&&dx<(q.x-p.x)*(dy-p.y)/(q.y-p.y)+p.x)inside=!inside;float vx=q.x-p.x,vy=q.y-p.y,t=std::clamp(((dx-p.x)*vx+(dy-p.y)*vy)/(vx*vx+vy*vy),0.f,1.f);if(std::hypot(dx-p.x-t*vx,dy-p.y-t*vy)<=object_radius)return true;}return inside;}
         for(int i=0;i<count;++i){float u=px-centers[i].x,v=py-centers[i].y,r=radius+object_radius;if(u*u+v*v<=r*r)return true;}return false;

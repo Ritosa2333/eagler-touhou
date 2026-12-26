@@ -1,0 +1,1330 @@
+[
+  {
+    "seed": 222591407,
+    "secondary": 783519785,
+    "phase": "PASS",
+    "webPass": true,
+    "nativeAttempt": 1,
+    "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\native-222591407\\present-6llzgqmx",
+    "nativeCoverageValidated": true,
+    "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\yachie-capture-live-20261214-guard-b17-fresh-five\\th19-web-2UXrln",
+    "coreChecks": {
+      "fullCoverage": true,
+      "primaryEveryFrameExact": true,
+      "cpuEveryFrameExact": true,
+      "positionEveryFrameExact": true,
+      "roundEveryFrameExact": true,
+      "roundAndPriorBothRngExact": true,
+      "finalBothRngExact": true,
+      "naturalMultipleRounds": true,
+      "noAbilityCardsThroughout": true,
+      "noOverrideOrFailure": true,
+      "sameFrozenWasm": true
+    },
+    "validation": {
+      "capturedThrough": 36000,
+      "coverageOk": true,
+      "bulletCoverageAccepted": true,
+      "browserErrors": [],
+      "primaryRngDifference": null,
+      "substantivePrimaryRngDifference": null,
+      "secondaryRngDifference": {
+        "frame": 6388,
+        "web": 1993065561,
+        "original": 1526780629
+      },
+      "cpuDifference": null,
+      "playerDifference": null,
+      "roundClockDifference": null,
+      "bulletAudit": {
+        "framesCompared": 35998,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "substantiveBulletDifferenceFrames": [],
+      "persistentSecondaryDifference": null,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\yachie-capture-live-20261214-guard-b17-fresh-five\\th19-web-2UXrln\\report.json",
+      "regressionOnly": false,
+      "firstAttemptGameplayPass": true,
+      "classifiedSecondaryWindows": [
+        [
+          6388,
+          6398
+        ],
+        [
+          6400,
+          6404
+        ],
+        [
+          6406,
+          6427
+        ],
+        [
+          6430,
+          6432
+        ],
+        [
+          6434,
+          6435
+        ],
+        [
+          6437,
+          6439
+        ],
+        [
+          6441,
+          6467
+        ],
+        [
+          6469,
+          6485
+        ],
+        [
+          6488,
+          6489
+        ],
+        [
+          6491,
+          6494
+        ],
+        [
+          6496,
+          6499
+        ],
+        [
+          6501,
+          6510
+        ],
+        [
+          6512,
+          6517
+        ],
+        [
+          6519,
+          6521
+        ],
+        [
+          6523,
+          6524
+        ],
+        [
+          6527,
+          6527
+        ],
+        [
+          7475,
+          7481
+        ],
+        [
+          9650,
+          9655
+        ],
+        [
+          9657,
+          9657
+        ],
+        [
+          9667,
+          9667
+        ],
+        [
+          10368,
+          10369
+        ],
+        [
+          10371,
+          10376
+        ],
+        [
+          18788,
+          18822
+        ],
+        [
+          18824,
+          18829
+        ],
+        [
+          18831,
+          18834
+        ],
+        [
+          18837,
+          18837
+        ],
+        [
+          18839,
+          18861
+        ],
+        [
+          18863,
+          18870
+        ],
+        [
+          22837,
+          22844
+        ],
+        [
+          22851,
+          22851
+        ],
+        [
+          24153,
+          24156
+        ],
+        [
+          24158,
+          24159
+        ],
+        [
+          24225,
+          24242
+        ],
+        [
+          24244,
+          24314
+        ],
+        [
+          24316,
+          24318
+        ],
+        [
+          24320,
+          24323
+        ],
+        [
+          24326,
+          24346
+        ],
+        [
+          24349,
+          24351
+        ],
+        [
+          24356,
+          24364
+        ],
+        [
+          28853,
+          28874
+        ],
+        [
+          28922,
+          28923
+        ],
+        [
+          28953,
+          28955
+        ],
+        [
+          28957,
+          28982
+        ],
+        [
+          28984,
+          28995
+        ],
+        [
+          28998,
+          29000
+        ],
+        [
+          29002,
+          29004
+        ],
+        [
+          29007,
+          29009
+        ],
+        [
+          29014,
+          29015
+        ],
+        [
+          29079,
+          29084
+        ],
+        [
+          29086,
+          29092
+        ],
+        [
+          29094,
+          29095
+        ],
+        [
+          29097,
+          29099
+        ],
+        [
+          29103,
+          29103
+        ],
+        [
+          29110,
+          29110
+        ]
+      ],
+      "originalStrictCoverageProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\independent-bullet-coverage-222591407.json",
+      "supplementalInactiveZeroCoverage": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\inactive-zero-review-222591407\\independent-bullet-coverage-222591407.json",
+      "supplementalInactiveZeroCoverageSha256": "d0ca67c198b0da47a7efa214f9d1877c0a48f729e58ff5d7732fb0cafb61298e"
+    },
+    "independentGameplayReview": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\inactive-zero-review-222591407\\independent-micro-components-222591407.json",
+    "supplementalVerificationAddedDuringBatch": true
+  },
+  {
+    "seed": 1961649077,
+    "secondary": 2094987775,
+    "phase": "PASS",
+    "webPass": true,
+    "nativeAttempt": 1,
+    "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\native-1961649077\\present-q5ctxvqw",
+    "nativeCoverageValidated": true,
+    "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\yachie-capture-live-20261214-guard-b17-fresh-five\\th19-web-8Olkla",
+    "coreChecks": {
+      "fullCoverage": true,
+      "primaryEveryFrameExact": true,
+      "cpuEveryFrameExact": true,
+      "positionEveryFrameExact": true,
+      "roundEveryFrameExact": true,
+      "roundAndPriorBothRngExact": true,
+      "finalBothRngExact": true,
+      "naturalMultipleRounds": true,
+      "noAbilityCardsThroughout": true,
+      "noOverrideOrFailure": true,
+      "sameFrozenWasm": true
+    },
+    "validation": {
+      "capturedThrough": 36000,
+      "coverageOk": true,
+      "bulletCoverageAccepted": true,
+      "browserErrors": [],
+      "primaryRngDifference": null,
+      "substantivePrimaryRngDifference": null,
+      "secondaryRngDifference": {
+        "frame": 9706,
+        "web": 1745696121,
+        "original": 822860852
+      },
+      "cpuDifference": null,
+      "playerDifference": null,
+      "roundClockDifference": null,
+      "bulletAudit": {
+        "framesCompared": 35998,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "substantiveBulletDifferenceFrames": [],
+      "persistentSecondaryDifference": null,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\yachie-capture-live-20261214-guard-b17-fresh-five\\th19-web-8Olkla\\report.json",
+      "regressionOnly": false,
+      "firstAttemptGameplayPass": true,
+      "classifiedSecondaryWindows": [
+        [
+          9706,
+          9714
+        ],
+        [
+          9716,
+          9724
+        ],
+        [
+          9726,
+          9730
+        ],
+        [
+          9732,
+          9809
+        ],
+        [
+          9811,
+          9841
+        ],
+        [
+          9843,
+          9846
+        ],
+        [
+          9848,
+          9851
+        ],
+        [
+          9853,
+          9867
+        ],
+        [
+          9869,
+          9871
+        ],
+        [
+          9873,
+          9876
+        ],
+        [
+          9878,
+          9902
+        ],
+        [
+          9970,
+          9979
+        ],
+        [
+          11186,
+          11187
+        ],
+        [
+          11191,
+          11191
+        ],
+        [
+          11331,
+          11338
+        ],
+        [
+          11341,
+          11342
+        ],
+        [
+          13931,
+          13948
+        ],
+        [
+          14001,
+          14006
+        ],
+        [
+          14008,
+          14009
+        ],
+        [
+          14013,
+          14021
+        ],
+        [
+          14023,
+          14061
+        ],
+        [
+          14063,
+          14071
+        ],
+        [
+          14073,
+          14085
+        ],
+        [
+          14088,
+          14088
+        ],
+        [
+          14090,
+          14100
+        ],
+        [
+          14102,
+          14102
+        ],
+        [
+          20511,
+          20514
+        ],
+        [
+          20517,
+          20520
+        ],
+        [
+          20522,
+          20524
+        ],
+        [
+          20528,
+          20530
+        ],
+        [
+          27204,
+          27233
+        ],
+        [
+          27235,
+          27294
+        ],
+        [
+          27296,
+          27308
+        ],
+        [
+          27310,
+          27310
+        ],
+        [
+          27313,
+          27321
+        ],
+        [
+          27374,
+          27381
+        ],
+        [
+          27386,
+          27386
+        ],
+        [
+          27391,
+          27398
+        ],
+        [
+          27400,
+          27406
+        ],
+        [
+          27734,
+          27743
+        ],
+        [
+          27745,
+          27749
+        ],
+        [
+          27754,
+          27769
+        ],
+        [
+          27774,
+          27779
+        ],
+        [
+          27781,
+          27789
+        ],
+        [
+          27795,
+          27797
+        ],
+        [
+          27801,
+          27838
+        ],
+        [
+          32551,
+          32552
+        ],
+        [
+          32554,
+          32571
+        ],
+        [
+          32573,
+          32580
+        ],
+        [
+          32583,
+          32598
+        ],
+        [
+          32600,
+          32642
+        ],
+        [
+          32644,
+          32653
+        ],
+        [
+          35108,
+          35120
+        ],
+        [
+          35123,
+          35131
+        ],
+        [
+          35133,
+          35133
+        ]
+      ]
+    },
+    "independentGameplayReview": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\independent-micro-components-1961649077.json"
+  },
+  {
+    "seed": 1486396498,
+    "secondary": 683343903,
+    "phase": "PASS",
+    "webPass": true,
+    "nativeAttempt": 1,
+    "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\native-1486396498\\present-fhln9vd9",
+    "nativeCoverageValidated": true,
+    "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\yachie-capture-live-20261214-guard-b17-fresh-five\\th19-web-boq9Ve",
+    "coreChecks": {
+      "fullCoverage": true,
+      "primaryEveryFrameExact": true,
+      "cpuEveryFrameExact": true,
+      "positionEveryFrameExact": true,
+      "roundEveryFrameExact": true,
+      "roundAndPriorBothRngExact": true,
+      "finalBothRngExact": true,
+      "naturalMultipleRounds": true,
+      "noAbilityCardsThroughout": true,
+      "noOverrideOrFailure": true,
+      "sameFrozenWasm": true
+    },
+    "validation": {
+      "capturedThrough": 36000,
+      "coverageOk": true,
+      "bulletCoverageAccepted": true,
+      "browserErrors": [],
+      "primaryRngDifference": null,
+      "substantivePrimaryRngDifference": null,
+      "secondaryRngDifference": {
+        "frame": 7576,
+        "web": 1253422110,
+        "original": 781633265
+      },
+      "cpuDifference": null,
+      "playerDifference": null,
+      "roundClockDifference": null,
+      "bulletAudit": {
+        "framesCompared": 35999,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "substantiveBulletDifferenceFrames": [],
+      "persistentSecondaryDifference": null,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\yachie-capture-live-20261214-guard-b17-fresh-five\\th19-web-boq9Ve\\report.json",
+      "regressionOnly": false,
+      "firstAttemptGameplayPass": true,
+      "classifiedSecondaryWindows": [
+        [
+          7576,
+          7576
+        ],
+        [
+          7579,
+          7585
+        ],
+        [
+          7587,
+          7588
+        ],
+        [
+          7590,
+          7591
+        ],
+        [
+          7593,
+          7600
+        ],
+        [
+          7602,
+          7610
+        ],
+        [
+          7612,
+          7618
+        ],
+        [
+          7621,
+          7621
+        ],
+        [
+          7625,
+          7625
+        ],
+        [
+          11785,
+          11794
+        ],
+        [
+          13054,
+          13054
+        ],
+        [
+          13057,
+          13066
+        ],
+        [
+          13068,
+          13068
+        ],
+        [
+          13127,
+          13145
+        ],
+        [
+          13147,
+          13166
+        ],
+        [
+          13168,
+          13168
+        ],
+        [
+          13170,
+          13185
+        ],
+        [
+          17780,
+          17786
+        ],
+        [
+          27013,
+          27026
+        ],
+        [
+          27065,
+          27081
+        ],
+        [
+          27083,
+          27084
+        ],
+        [
+          27086,
+          27115
+        ],
+        [
+          27334,
+          27334
+        ],
+        [
+          27336,
+          27341
+        ],
+        [
+          27344,
+          27346
+        ],
+        [
+          27980,
+          27982
+        ],
+        [
+          27984,
+          27984
+        ],
+        [
+          27986,
+          27988
+        ],
+        [
+          27990,
+          28013
+        ],
+        [
+          28016,
+          28019
+        ],
+        [
+          28021,
+          28061
+        ],
+        [
+          28063,
+          28066
+        ],
+        [
+          28068,
+          28090
+        ],
+        [
+          28092,
+          28132
+        ],
+        [
+          30405,
+          30405
+        ],
+        [
+          31422,
+          31423
+        ],
+        [
+          31425,
+          31427
+        ],
+        [
+          31431,
+          31436
+        ],
+        [
+          31438,
+          31439
+        ],
+        [
+          31441,
+          31443
+        ],
+        [
+          31446,
+          31452
+        ],
+        [
+          31456,
+          31456
+        ],
+        [
+          31458,
+          31458
+        ],
+        [
+          31461,
+          31464
+        ],
+        [
+          31466,
+          31530
+        ],
+        [
+          31532,
+          31569
+        ],
+        [
+          33698,
+          33715
+        ],
+        [
+          33717,
+          33727
+        ],
+        [
+          33729,
+          33737
+        ],
+        [
+          33741,
+          33741
+        ]
+      ]
+    },
+    "independentGameplayReview": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\independent-micro-components-1486396498.json"
+  },
+  {
+    "seed": 1792395951,
+    "secondary": 665114157,
+    "phase": "PASS",
+    "webPass": true,
+    "nativeAttempt": 1,
+    "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\native-1792395951\\present-lknox9tc",
+    "nativeCoverageValidated": true,
+    "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\yachie-capture-live-20261214-guard-b17-fresh-five\\th19-web-WYkybM",
+    "coreChecks": {
+      "fullCoverage": true,
+      "primaryEveryFrameExact": true,
+      "cpuEveryFrameExact": true,
+      "positionEveryFrameExact": true,
+      "roundEveryFrameExact": true,
+      "roundAndPriorBothRngExact": true,
+      "finalBothRngExact": true,
+      "naturalMultipleRounds": true,
+      "noAbilityCardsThroughout": true,
+      "noOverrideOrFailure": true,
+      "sameFrozenWasm": true
+    },
+    "validation": {
+      "capturedThrough": 36000,
+      "coverageOk": true,
+      "bulletCoverageAccepted": true,
+      "browserErrors": [],
+      "primaryRngDifference": null,
+      "substantivePrimaryRngDifference": null,
+      "secondaryRngDifference": {
+        "frame": 7413,
+        "web": 781438101,
+        "original": 673898318
+      },
+      "cpuDifference": null,
+      "playerDifference": null,
+      "roundClockDifference": null,
+      "bulletAudit": {
+        "framesCompared": 35998,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "substantiveBulletDifferenceFrames": [],
+      "persistentSecondaryDifference": null,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\yachie-capture-live-20261214-guard-b17-fresh-five\\th19-web-WYkybM\\report.json",
+      "regressionOnly": false,
+      "firstAttemptGameplayPass": true,
+      "classifiedSecondaryWindows": [
+        [
+          7413,
+          7417
+        ],
+        [
+          7419,
+          7429
+        ],
+        [
+          7431,
+          7466
+        ],
+        [
+          7468,
+          7484
+        ],
+        [
+          7488,
+          7526
+        ],
+        [
+          11585,
+          11619
+        ],
+        [
+          11621,
+          11629
+        ],
+        [
+          11631,
+          11650
+        ],
+        [
+          11652,
+          11652
+        ],
+        [
+          11655,
+          11661
+        ],
+        [
+          11663,
+          11666
+        ],
+        [
+          11668,
+          11704
+        ],
+        [
+          11842,
+          11880
+        ],
+        [
+          11883,
+          11883
+        ],
+        [
+          11888,
+          11893
+        ],
+        [
+          12543,
+          12568
+        ],
+        [
+          12571,
+          12580
+        ],
+        [
+          12589,
+          12589
+        ],
+        [
+          12591,
+          12598
+        ],
+        [
+          12601,
+          12641
+        ],
+        [
+          12643,
+          12665
+        ],
+        [
+          12667,
+          12667
+        ],
+        [
+          12669,
+          12735
+        ],
+        [
+          12737,
+          12773
+        ],
+        [
+          16787,
+          16792
+        ],
+        [
+          16794,
+          16794
+        ],
+        [
+          16796,
+          16805
+        ],
+        [
+          16807,
+          16815
+        ],
+        [
+          16818,
+          16822
+        ],
+        [
+          16824,
+          16825
+        ],
+        [
+          22549,
+          22553
+        ],
+        [
+          22555,
+          22575
+        ],
+        [
+          22577,
+          22610
+        ],
+        [
+          22612,
+          22612
+        ],
+        [
+          22614,
+          22626
+        ],
+        [
+          22628,
+          22638
+        ],
+        [
+          22640,
+          22650
+        ],
+        [
+          22653,
+          22656
+        ],
+        [
+          22659,
+          22659
+        ],
+        [
+          22661,
+          22667
+        ],
+        [
+          22669,
+          22669
+        ],
+        [
+          22671,
+          22674
+        ],
+        [
+          22682,
+          22683
+        ],
+        [
+          22702,
+          22702
+        ],
+        [
+          22704,
+          22704
+        ],
+        [
+          22706,
+          22708
+        ],
+        [
+          22710,
+          22711
+        ],
+        [
+          22713,
+          22716
+        ],
+        [
+          22718,
+          22720
+        ],
+        [
+          22722,
+          22723
+        ],
+        [
+          22864,
+          22876
+        ],
+        [
+          22878,
+          22880
+        ],
+        [
+          22882,
+          22892
+        ],
+        [
+          22969,
+          22969
+        ],
+        [
+          23458,
+          23461
+        ],
+        [
+          31971,
+          31971
+        ],
+        [
+          31975,
+          31977
+        ]
+      ]
+    },
+    "independentGameplayReview": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\independent-micro-components-1792395951.json"
+  },
+  {
+    "seed": 2093109695,
+    "secondary": 1065417101,
+    "phase": "PASS",
+    "webPass": true,
+    "nativeAttempt": 1,
+    "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\native-2093109695\\present-0jgam4bv",
+    "nativeCoverageValidated": true,
+    "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\yachie-capture-live-20261214-guard-b17-fresh-five\\th19-web-jBfsme",
+    "coreChecks": {
+      "fullCoverage": true,
+      "primaryEveryFrameExact": true,
+      "cpuEveryFrameExact": true,
+      "positionEveryFrameExact": true,
+      "roundEveryFrameExact": true,
+      "roundAndPriorBothRngExact": true,
+      "finalBothRngExact": true,
+      "naturalMultipleRounds": true,
+      "noAbilityCardsThroughout": true,
+      "noOverrideOrFailure": true,
+      "sameFrozenWasm": true
+    },
+    "validation": {
+      "capturedThrough": 36000,
+      "coverageOk": true,
+      "bulletCoverageAccepted": true,
+      "browserErrors": [],
+      "primaryRngDifference": null,
+      "substantivePrimaryRngDifference": null,
+      "secondaryRngDifference": {
+        "frame": 10334,
+        "web": 2121567626,
+        "original": 1422650113
+      },
+      "cpuDifference": null,
+      "playerDifference": null,
+      "roundClockDifference": null,
+      "bulletAudit": {
+        "framesCompared": 35999,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "substantiveBulletDifferenceFrames": [],
+      "persistentSecondaryDifference": null,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\yachie-capture-live-20261214-guard-b17-fresh-five\\th19-web-jBfsme\\report.json",
+      "regressionOnly": false,
+      "firstAttemptGameplayPass": true,
+      "classifiedSecondaryWindows": [
+        [
+          10334,
+          10359
+        ],
+        [
+          10361,
+          10361
+        ],
+        [
+          10636,
+          10642
+        ],
+        [
+          10644,
+          10645
+        ],
+        [
+          10647,
+          10652
+        ],
+        [
+          10725,
+          10738
+        ],
+        [
+          10741,
+          10742
+        ],
+        [
+          10744,
+          10747
+        ],
+        [
+          10750,
+          10764
+        ],
+        [
+          10766,
+          10777
+        ],
+        [
+          17482,
+          17488
+        ],
+        [
+          18676,
+          18688
+        ],
+        [
+          18693,
+          18693
+        ],
+        [
+          18698,
+          18700
+        ],
+        [
+          19945,
+          19951
+        ],
+        [
+          19953,
+          19967
+        ],
+        [
+          19969,
+          19983
+        ],
+        [
+          19985,
+          19986
+        ],
+        [
+          19991,
+          19991
+        ],
+        [
+          19993,
+          19994
+        ],
+        [
+          19996,
+          20006
+        ],
+        [
+          20009,
+          20015
+        ],
+        [
+          20898,
+          20908
+        ],
+        [
+          29600,
+          29601
+        ],
+        [
+          29603,
+          29607
+        ],
+        [
+          29922,
+          29927
+        ],
+        [
+          30300,
+          30301
+        ],
+        [
+          30303,
+          30320
+        ],
+        [
+          30323,
+          30324
+        ],
+        [
+          30326,
+          30326
+        ],
+        [
+          30329,
+          30330
+        ],
+        [
+          30333,
+          30335
+        ],
+        [
+          30337,
+          30341
+        ],
+        [
+          30343,
+          30343
+        ],
+        [
+          30345,
+          30345
+        ],
+        [
+          30347,
+          30370
+        ],
+        [
+          30373,
+          30373
+        ],
+        [
+          30376,
+          30412
+        ],
+        [
+          30415,
+          30416
+        ],
+        [
+          30418,
+          30418
+        ],
+        [
+          30420,
+          30423
+        ],
+        [
+          30425,
+          30430
+        ],
+        [
+          30432,
+          30445
+        ],
+        [
+          30447,
+          30455
+        ],
+        [
+          30457,
+          30479
+        ]
+      ]
+    },
+    "independentGameplayReview": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\independent-micro-components-2093109695.json"
+  }
+]

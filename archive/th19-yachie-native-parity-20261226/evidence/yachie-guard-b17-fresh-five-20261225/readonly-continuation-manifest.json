@@ -1,0 +1,15 @@
+{
+  "createdAt": "2026-12-25T12:46:49.374246+00:00",
+  "originalPlan": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\plan.json",
+  "originalPlanSha256": "b3ba1f64f1f4c11dd2e0942e0341e97c3c1178dbb705e7b023e9d96c9f97fc39",
+  "originalFrozenRunner": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\resume-yachie-guard-b17-20261225.py",
+  "originalFrozenRunnerSha256": "bd7c601b68a9cc56b85aa15627cc493e18a35a40fc9542b9313d3c9b70b82c17",
+  "continuationDriver": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\continue-yachie-guard-b17-readonly-review-20261225.py",
+  "continuationDriverSha256": "704dd52860abdd5c2ab964758fe72c4b47a00a91dddc0ca5ba4846cc6f24c7ad",
+  "supplementalAuditor": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\audit-inactive-round-zero-coverage-v1.py",
+  "supplementalAuditorSha256": "bc152940e5210dfb98156447b97091a6d60669c731f170b66bb56c72234f8c96",
+  "coreFilesRemainFrozen": true,
+  "orchestrationAndSupplementAddedDuringBatch": true,
+  "firstCaptureEvidenceReplaced": false,
+  "gameOrInputOrRngOrWaveOrStateModified": false
+}

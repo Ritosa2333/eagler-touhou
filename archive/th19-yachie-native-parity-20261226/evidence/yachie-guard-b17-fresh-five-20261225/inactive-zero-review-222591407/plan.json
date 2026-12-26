@@ -1,0 +1,96 @@
+{
+  "characters": [
+    10,
+    10
+  ],
+  "difficulty": 3,
+  "cards": "none",
+  "mode": "Lunatic CPUvCPU",
+  "seeds": [
+    [
+      222591407,
+      783519785
+    ],
+    [
+      1961649077,
+      2094987775
+    ],
+    [
+      1486396498,
+      683343903
+    ],
+    [
+      1792395951,
+      665114157
+    ],
+    [
+      2093109695,
+      1065417101
+    ]
+  ],
+  "frames": 36000,
+  "secondaryTailLookaheadFrames": 120,
+  "nativeObservationTicks": 36130,
+  "secondaryTailPolicy": "Exact first36000 prefix replay; original final secondary-only window must recover before any round change with all gameplay and geometry preserved; no product edits",
+  "selection": "five cryptographically drawn unused primary/secondary seed pairs",
+  "previouslyUsedSeedCount": 757,
+  "runtime": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\runtime",
+  "wasmSha256": "6ff39871cfccdba9a2a4383c635ed6d126d0d9d2a14efa9624fc2b015c2aa5dd",
+  "runtimeHashes": {
+    "directory-keyboard.mjs": "c53c2026b9c42d5ca55f663612c283e80ca2ba958c854b2837dbb3b09162a68d",
+    "keyboard-input-bridge.mjs": "f5f5d1015b56381b811b43bac00ecca5d6d7f03ab971b6e0fcffa79ef515bb34",
+    "keyboard-owners.mjs": "b8d75f6aac5e493a09b69de0c5aef57aa4b2e91f5a46e91709aab29395afcfb3",
+    "keyboard.mjs": "ab312d9f70ba75692c9e619610365a2543a92c274484265d0d345cf90bb9cfcf",
+    "managed.css": "4602ffec5875d1ed94cfd0f19e5933e6a13131345f23c4d2d290fc97cfd0a3ea",
+    "manifest.json": "a6b8a6099d848a6141a7b42aac98933fecbb760d117a95ca5595b816c48b39fe",
+    "native-adapter.mjs": "cef8fbc47df369f41ad4c349545ae44623e382e58383925e1174cb62997b8f66",
+    "netplay.mjs": "f0bd1ac3b069fc56b1c88a31111c356eb481fe8eda759a93db0cf10310dfe06a",
+    "peer-socket.mjs": "36e6be846ec66e74389a2560fe5f4d748dd6f1c13defb855a72cdaf045efb9b8",
+    "replay-session.mjs": "960878be89e79f4656146688edb29175c72631024dc2ce9551dd046eb2d53f4a",
+    "resource-integrity.mjs": "cd2a9f2173405bc14f1e0012d491a2ac1d89145d979bbfd49e94978e205564dc",
+    "rollback-session.mjs": "445076460e4909b9fc8f211b8c8c4ab3604956ad4a5b733b2bbf6d922ff42d42",
+    "runtime-files.json": "f510219819beef995194de5ca92413a17d5ff9c01392334d390f0783a1cc5c0e",
+    "shell.mjs": "023b07e6c2f19573d38a28bf2a6fa947a30eeb11b7d8d081233bfcabdcc15ad0",
+    "th19-recording.mjs": "029e91f98cc1684258fbd664cdf10ed388a8882ca0c31d2d51c32da39dc99ef0",
+    "th19.html": "ed77dc9b6888408a25ce338f0429702daf1f55980a1380611e81fc33c60295ec",
+    "th19.mjs": "90598e2661b4089ee936e01cb69167a8103f7b28dc473dc4680499f9f613443e",
+    "th19.wasm": "6ff39871cfccdba9a2a4383c635ed6d126d0d9d2a14efa9624fc2b015c2aa5dd"
+  },
+  "sourceHashes": {
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\ports\\th19\\web\\cpp\\game\\AnmVm.cpp": "98efc454314b5feb50c556bec2676f19acd18bbc5eb7443c77837ee8ea152388",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\ports\\th19\\web\\cpp\\game\\GameWorld.cpp": "11cd0dd48f423ebae1345987c81fc954c5f711fd73ade69c20794c2bdab1e4f9",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\ports\\th19\\web\\cpp\\sdl\\Application.cpp": "31f901a4568e84d95ba5a843c097e90998add61b24fa0cd02bdb0303304c9b21"
+  },
+  "harnessHashes": {
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\resume-yachie-guard-b17-20261225.py": "bd7c601b68a9cc56b85aa15627cc493e18a35a40fc9542b9313d3c9b70b82c17",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\audit-secondary-tail-readonly-bounded-v2.py": "466dde250d5083dd14f701434fe2db80f1657cad5b7fa0c1ba50847b2fb90c35",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\audit-yachie-native.py": "b5b23240fa09b342ac67316818d645ddfd94d3bbfbabe5d4491e0b0734da82fc",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\yachie-vs-unlocked-verified-scoreth19.dat": "93393f1bc3701bd4f2f8ece23fc1d7a549e5792f4aa8cbe511d9acd1009f5549",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\audit-gameplay-micro-components-v3.py": "356f1f7f0598d93da40b3cf73bf10c26b84fba35f61d84eba55bb414777fee25",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\audit-bullet-unordered-matching.py": "2ae03062c088665c1597a9ca71b0dc1d26c96bbd592290b26dc5bb5ecaa3e50a",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\audit-bullet-coverage-bounded-tail-v2.py": "5a69e33684213784eb664a77d1f31da8ca8eabd2ceeb0c3c15628513f07ae086",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-tools-20261201\\audit-bullet-bounded-frames-r336.py": "900727a9cf919837d972ecfd2dc041cfd21e965a9d84593daaa8a0f13d68d857",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\ports\\th19\\tools\\parity\\check-web.mjs": "268d69ccc6654ac3e6432ab94be8ee92038290080f5ead73d2409566eda84629",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\ports\\th19\\tools\\parity\\native-trace.mjs": "2bd220575af90de1f23caf3279e06aeb1bc2a76e29a4c6c669b2a0bd0f288def",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\ports\\th19\\tools\\parity\\capture-native.py": "22d9eb2886c25178b4ace8975fe8b9e73940df89af2acc3fa154386678574eac",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\native-build\\d3d9-seiran-original-readonly.dll": "30b3de509d8ab4677a7947df608d8b0345c2e49664753a2a148f56770292fb7e",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\native-build\\th19replayplayer_hook.dll": "999168f54b4b6ab8df60377d02f67a54a626af9ed8f90ec4f6f6b0300df08cab",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\windows-server-960.cfg": "04c7991dbddf2ab9cb097cb92b5e70f7cef1ce4ad982e4ae64ec4122be26feea"
+  },
+  "observer": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\native-build\\d3d9-seiran-original-readonly.dll",
+  "observerSha256": "30b3de509d8ab4677a7947df608d8b0345c2e49664753a2a148f56770292fb7e",
+  "cpuDriverSha256": "999168f54b4b6ab8df60377d02f67a54a626af9ed8f90ec4f6f6b0300df08cab",
+  "regressionOnly": false,
+  "freshFiveFirstAttempt": true,
+  "comparisonMode": "gameplay-natural-rounds-fresh",
+  "sourceChangeDuringBatch": false,
+  "harnessSourceChangeDuringBatch": false,
+  "rngOrWaveOrStateOverwrite": false,
+  "inheritedOldRegressionGate": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-rate-regression-20261225\\final-gate.json",
+  "defaultGameplayGate": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\final-gate.json",
+  "createdAt": "2026-12-25T12:31:44.381586+00:00",
+  "current26IndependentAudit": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\final-gate.json",
+  "current26IndependentAuditSha256": "7e8a9dc1b3a4bee2d70d583357d437fc4a6d0cab61b659bb16eb68fe2c0ec3b7",
+  "diagnosticOnly": true,
+  "scope": "Read-only inactive round-zero supplemental verification. Original capture, report, frozen core scripts and failed strict coverage proof remain unchanged."
+}

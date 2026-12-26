@@ -1,0 +1,11 @@
+{
+  "runtime": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\candidate-yachie-guard-rate-20261225-runtime",
+  "wasmSha256": "6ff39871cfccdba9a2a4383c635ed6d126d0d9d2a14efa9624fc2b015c2aa5dd",
+  "sourceHashes": {
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\ports\\th19\\web\\cpp\\game\\AnmVm.cpp": "98efc454314b5feb50c556bec2676f19acd18bbc5eb7443c77837ee8ea152388",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\ports\\th19\\web\\cpp\\game\\GameWorld.cpp": "11cd0dd48f423ebae1345987c81fc954c5f711fd73ade69c20794c2bdab1e4f9",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\ports\\th19\\web\\cpp\\sdl\\Application.cpp": "31f901a4568e84d95ba5a843c097e90998add61b24fa0cd02bdb0303304c9b21"
+  },
+  "snapshotTiming": "Recorded during regression after repair, before any fresh validation batch",
+  "regressionOnly": true
+}

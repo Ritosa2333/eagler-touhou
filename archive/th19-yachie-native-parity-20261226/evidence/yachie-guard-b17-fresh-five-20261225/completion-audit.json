@@ -1,0 +1,352 @@
+{
+  "accepted": true,
+  "character": 10,
+  "characterName": "吉吊八千慧",
+  "passed": 5,
+  "total": 5,
+  "framesEach": 36000,
+  "totalGameplayFrames": 180000,
+  "sameFrozenProductBuildFirstCaptureGameplay": true,
+  "wasmSha256": "6ff39871cfccdba9a2a4383c635ed6d126d0d9d2a14efa9624fc2b015c2aa5dd",
+  "bulletTolerance": 0.021,
+  "maximumBulletCoordinateDifference": 0,
+  "rngOrWaveOrStateOverwrite": false,
+  "allSourceRuntimeAndOriginalManifestedCoreHashesRechecked": true,
+  "allTenSeedsIndependentlyUnused": true,
+  "allNativeFixtureAndTraceHashesRechecked": true,
+  "allPairedSourceAndPublicImageHashesRechecked": true,
+  "additionalReadOnlyVerifierAndOrchestrationAddedDuringBatch": true,
+  "originalStrictCoverageFailureRetained": true,
+  "supplementalReviewManifest": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\readonly-continuation-manifest.json",
+  "supplementalReviewManifestSha256": "f4e2b9627e3ab40e91eb1eb283956c6c5173282a740629ef4c6980957cf0a843",
+  "priorCurrentBuildRegression": [
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-rate-regression-20261225\\final-gate.json",
+      "sha256": "5d0d86ac83c8f9b01e4869f4a959460c6eaf66da280e70c33cab98f11a6e40d3",
+      "passed": 5
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\final-gate.json",
+      "sha256": "7e8a9dc1b3a4bee2d70d583357d437fc4a6d0cab61b659bb16eb68fe2c0ec3b7",
+      "passed": 26
+    }
+  ],
+  "mamizouUpload": {
+    "commit": "49eb4bbb3125b8909c60f88fbdf0b38881e65280",
+    "author": "Idle233333 <132566532+Idle233333@users.noreply.github.com> | Idle233333 <132566532+Idle233333@users.noreply.github.com>",
+    "remoteBranch": "origin/work/th19-native-parity",
+    "cachedPushReflog": "49eb4bbb3125b8909c60f88fbdf0b38881e65280 update by push",
+    "pr": "https://github.com/Ritosa2333/eagler-touhou/pull/214",
+    "old34Passed": true,
+    "freshFivePassed": true,
+    "terminalReadonly40000ProofCommitted": true,
+    "sourceChangesCommitted": true
+  },
+  "yachiePushed": false,
+  "receipts": [
+    {
+      "seed": 222591407,
+      "secondary": 783519785,
+      "frames": 36000,
+      "rounds": 3,
+      "firstNativeAttempt": 1,
+      "firstWebCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\yachie-capture-live-20261214-guard-b17-fresh-five\\th19-web-2UXrln",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\yachie-capture-live-20261214-guard-b17-fresh-five\\th19-web-2UXrln\\report.json",
+      "reportSha256": "fa0c53ca1ce1634333d4a4df736e19930ff7ccfc07657f1668c78b225895693d",
+      "nativeTraceSha256": "79be5398a19713f9ad85429464cede0b69d856123a2d55b78c2d593c40640f12",
+      "webBulletSha256": "2b12df63a677571dd574c0412b16d64d94f81c0055eef95e5b588752275ea216",
+      "rawSecondaryFirstDifference": {
+        "frame": 6388,
+        "web": 1993065561,
+        "original": 1526780629
+      },
+      "rawBulletAudit": {
+        "framesCompared": 35998,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "coverageProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\inactive-zero-review-222591407\\independent-bullet-coverage-222591407.json",
+      "coverageProofSha256": "d0ca67c198b0da47a7efa214f9d1877c0a48f729e58ff5d7732fb0cafb61298e",
+      "gameplayProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\inactive-zero-review-222591407\\independent-micro-components-222591407.json",
+      "gameplayProofSha256": "6c2a664db2cb227f91b47ca5c7d984ba9aa7e011678d91acac195a43fa006102",
+      "supplementalInactiveBoundaryReview": true,
+      "images": [
+        {
+          "frame": 11364,
+          "round": 2,
+          "roundFrame": 600,
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b17-20261225\\222591407\\frame-11364.png",
+          "url": "/images/yachie-guard-b17-20261225/222591407/frame-11364.png",
+          "sha256": "e176054c25bca95c27f1fb27bff30e0addad17185f87f22a11580850cd7fd602"
+        },
+        {
+          "frame": 33244,
+          "round": 3,
+          "roundFrame": 600,
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b17-20261225\\222591407\\frame-33244.png",
+          "url": "/images/yachie-guard-b17-20261225/222591407/frame-33244.png",
+          "sha256": "817518a00699691c7831e6571559a29d508ba87d06b9129e57030b127dba9762"
+        }
+      ]
+    },
+    {
+      "seed": 1961649077,
+      "secondary": 2094987775,
+      "frames": 36000,
+      "rounds": 3,
+      "firstNativeAttempt": 1,
+      "firstWebCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\yachie-capture-live-20261214-guard-b17-fresh-five\\th19-web-8Olkla",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\yachie-capture-live-20261214-guard-b17-fresh-five\\th19-web-8Olkla\\report.json",
+      "reportSha256": "0358c4f976d4e7021262bee9498dd5e594675ca9e498f3f8b6e2fcf1017a77c3",
+      "nativeTraceSha256": "e5189d07d67fc9b5fd3bd70e1251fbb8f059804010010ca2ecb6c9848a7d4473",
+      "webBulletSha256": "b36d7edd90fb980c5156f979e2ef91a7a14d3da1b8d2690631a5e37eb256c559",
+      "rawSecondaryFirstDifference": {
+        "frame": 9706,
+        "web": 1745696121,
+        "original": 822860852
+      },
+      "rawBulletAudit": {
+        "framesCompared": 35998,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "coverageProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\independent-bullet-coverage-1961649077.json",
+      "coverageProofSha256": "e0bc921db4874740c55f5e1e93c237879ec94e091527011042e66adaa366818d",
+      "gameplayProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\independent-micro-components-1961649077.json",
+      "gameplayProofSha256": "5e6d0b44ea8c8d4e47e53eb0dfd01947a47f4e5531518df5629fb6fa326f3fcf",
+      "supplementalInactiveBoundaryReview": false,
+      "images": [
+        {
+          "frame": 12000,
+          "round": 1,
+          "roundFrame": 12000,
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b17-20261225\\1961649077\\frame-12000.png",
+          "url": "/images/yachie-guard-b17-20261225/1961649077/frame-12000.png",
+          "sha256": "ce82ab6f013183071b992b19f6e0dea5e3a00bcaac3302d8d8027b02e4837f5f"
+        },
+        {
+          "frame": 33545,
+          "round": 2,
+          "roundFrame": 12000,
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b17-20261225\\1961649077\\frame-33545.png",
+          "url": "/images/yachie-guard-b17-20261225/1961649077/frame-33545.png",
+          "sha256": "0f604a9ccd8db29aef1a60172bc754f43635ca96b6f2d5c2601a75c40944ca42"
+        }
+      ]
+    },
+    {
+      "seed": 1486396498,
+      "secondary": 683343903,
+      "frames": 36000,
+      "rounds": 2,
+      "firstNativeAttempt": 1,
+      "firstWebCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\yachie-capture-live-20261214-guard-b17-fresh-five\\th19-web-boq9Ve",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\yachie-capture-live-20261214-guard-b17-fresh-five\\th19-web-boq9Ve\\report.json",
+      "reportSha256": "46cf854dea00ffa626b10ee33473c52a0201b0023ab7fe8de9c20f91ad96c0c0",
+      "nativeTraceSha256": "d0c2e879b6615b6f7c9d0f2fc4da403e59e5bbe0a0161b29f793bf9b75357c34",
+      "webBulletSha256": "f865f5db48d9062178c27983fd3a0e185e36dc0c02d97f9559db0047ee9164dc",
+      "rawSecondaryFirstDifference": {
+        "frame": 7576,
+        "web": 1253422110,
+        "original": 781633265
+      },
+      "rawBulletAudit": {
+        "framesCompared": 35999,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "coverageProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\independent-bullet-coverage-1486396498.json",
+      "coverageProofSha256": "e7a6e1c0db755d0a769c27cb61211bfec523a3f4db7ce0b9b67b7018b4bedf73",
+      "gameplayProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\independent-micro-components-1486396498.json",
+      "gameplayProofSha256": "164955662161007cdefc3044a56ddd1161b87cf4c3f83cda00382754b4752409",
+      "supplementalInactiveBoundaryReview": false,
+      "images": [
+        {
+          "frame": 12000,
+          "round": 1,
+          "roundFrame": 12000,
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b17-20261225\\1486396498\\frame-12000.png",
+          "url": "/images/yachie-guard-b17-20261225/1486396498/frame-12000.png",
+          "sha256": "cc7399853d108cf5ef08a9e14cab4d19fc9f605e9e06f0ebfc3a726da1603734"
+        },
+        {
+          "frame": 30570,
+          "round": 2,
+          "roundFrame": 12000,
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b17-20261225\\1486396498\\frame-30570.png",
+          "url": "/images/yachie-guard-b17-20261225/1486396498/frame-30570.png",
+          "sha256": "4acd1c29faaf3927a55117e2ffe3e37060fbd54207df72b07da2157e4822b02a"
+        }
+      ]
+    },
+    {
+      "seed": 1792395951,
+      "secondary": 665114157,
+      "frames": 36000,
+      "rounds": 3,
+      "firstNativeAttempt": 1,
+      "firstWebCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\yachie-capture-live-20261214-guard-b17-fresh-five\\th19-web-WYkybM",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\yachie-capture-live-20261214-guard-b17-fresh-five\\th19-web-WYkybM\\report.json",
+      "reportSha256": "b25400aa804b6f7e7c1c0f8e81f455d66987995d5cbf680630d5ab500a2d0d09",
+      "nativeTraceSha256": "86bde89cf25736c34de1535b934a2b9be4b9d98c4a22f60c97de7e68a3298ce0",
+      "webBulletSha256": "ba1855860131536bd06caeec14b3a585996985f102c7dd7658f27d8ae5432108",
+      "rawSecondaryFirstDifference": {
+        "frame": 7413,
+        "web": 781438101,
+        "original": 673898318
+      },
+      "rawBulletAudit": {
+        "framesCompared": 35998,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "coverageProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\independent-bullet-coverage-1792395951.json",
+      "coverageProofSha256": "2d6c80bc1f0a736fcecbea0da699cde070283914e553d16953181de2c35af5e7",
+      "gameplayProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\independent-micro-components-1792395951.json",
+      "gameplayProofSha256": "3b67e1ee33821cad63bb94a9d987058d53baf2fa980aa754828516d60fa1dfcc",
+      "supplementalInactiveBoundaryReview": false,
+      "images": [
+        {
+          "frame": 12000,
+          "round": 1,
+          "roundFrame": 12000,
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b17-20261225\\1792395951\\frame-12000.png",
+          "url": "/images/yachie-guard-b17-20261225/1792395951/frame-12000.png",
+          "sha256": "f49e61124aa6d309d0e318dfea64e3ffafca31f9f1f736e0b2ee14571c37ca22"
+        },
+        {
+          "frame": 34083,
+          "round": 3,
+          "roundFrame": 600,
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b17-20261225\\1792395951\\frame-34083.png",
+          "url": "/images/yachie-guard-b17-20261225/1792395951/frame-34083.png",
+          "sha256": "2da7d5e785770dddbe1b0654d9dde7aa4d86e6bcb6437cfac86178e200b20a3f"
+        }
+      ]
+    },
+    {
+      "seed": 2093109695,
+      "secondary": 1065417101,
+      "frames": 36000,
+      "rounds": 2,
+      "firstNativeAttempt": 1,
+      "firstWebCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\yachie-capture-live-20261214-guard-b17-fresh-five\\th19-web-jBfsme",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\yachie-capture-live-20261214-guard-b17-fresh-five\\th19-web-jBfsme\\report.json",
+      "reportSha256": "adaf9714c572a962b57294a83433928aad661ab3801a121be0b0e107106b0969",
+      "nativeTraceSha256": "123283eed11858488eb50ffa733f5b2258fed258e4a441cc5b8ef2e1240d165f",
+      "webBulletSha256": "025c0659a56d28e1e17de012eaeb4b1c6f94306f5db641438322e8a26a22d162",
+      "rawSecondaryFirstDifference": {
+        "frame": 10334,
+        "web": 2121567626,
+        "original": 1422650113
+      },
+      "rawBulletAudit": {
+        "framesCompared": 35999,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "coverageProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\independent-bullet-coverage-2093109695.json",
+      "coverageProofSha256": "6bbe444faa29a934f84cc9cb71969da2d2980ac794ccfcc866283e7706f41f0f",
+      "gameplayProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\independent-micro-components-2093109695.json",
+      "gameplayProofSha256": "8591c109ea8448f08abb7b3ed335f4bc983e9aca21b85f42bfe7abb749e01877",
+      "supplementalInactiveBoundaryReview": false,
+      "images": [
+        {
+          "frame": 12000,
+          "round": 1,
+          "roundFrame": 12000,
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b17-20261225\\2093109695\\frame-12000.png",
+          "url": "/images/yachie-guard-b17-20261225/2093109695/frame-12000.png",
+          "sha256": "260caf087d964b71846dc6bcf928da4876cbef92df364b45572a90e65c5cf70b"
+        },
+        {
+          "frame": 34226,
+          "round": 2,
+          "roundFrame": 12000,
+          "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b17-20261225\\2093109695\\frame-34226.png",
+          "url": "/images/yachie-guard-b17-20261225/2093109695/frame-34226.png",
+          "sha256": "c0edd139da129c5e8a07c0870b7e73c29d2fea9c42394f1211d69f28bd6a5d38"
+        }
+      ]
+    }
+  ],
+  "publicChecks": [
+    {
+      "route": "/",
+      "status": 200
+    },
+    {
+      "route": "/api/status",
+      "status": 200
+    },
+    {
+      "route": "/images/yachie-guard-b17-20261225/222591407/frame-11364.png",
+      "status": 200
+    },
+    {
+      "route": "/images/yachie-guard-b17-20261225/222591407/frame-33244.png",
+      "status": 200
+    },
+    {
+      "route": "/images/yachie-guard-b17-20261225/1961649077/frame-12000.png",
+      "status": 200
+    },
+    {
+      "route": "/images/yachie-guard-b17-20261225/1961649077/frame-33545.png",
+      "status": 200
+    },
+    {
+      "route": "/images/yachie-guard-b17-20261225/1486396498/frame-12000.png",
+      "status": 200
+    },
+    {
+      "route": "/images/yachie-guard-b17-20261225/1486396498/frame-30570.png",
+      "status": 200
+    },
+    {
+      "route": "/images/yachie-guard-b17-20261225/1792395951/frame-12000.png",
+      "status": 200
+    },
+    {
+      "route": "/images/yachie-guard-b17-20261225/1792395951/frame-34083.png",
+      "status": 200
+    },
+    {
+      "route": "/images/yachie-guard-b17-20261225/2093109695/frame-12000.png",
+      "status": 200
+    },
+    {
+      "route": "/images/yachie-guard-b17-20261225/2093109695/frame-34226.png",
+      "status": 200
+    },
+    {
+      "route": "/images/yachie-guard-fix-20261225/before/frame-13118.png",
+      "status": 200
+    },
+    {
+      "route": "/images/yachie-guard-fix-20261225/after/frame-13118.png",
+      "status": 200
+    }
+  ],
+  "verifiedAt": "2026-12-25T13:22:27.925927+00:00"
+}

@@ -1,0 +1,12 @@
+{
+  "accepted": true,
+  "sameBuildPassed": 36,
+  "sameBuildCurrentDefaultAndOldReferences": 31,
+  "newFivePassed": 5,
+  "freshFiveFirstAttemptGameplay": true,
+  "strictAllMetricsZeroDifference": false,
+  "completionAudit": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\completion-audit.json",
+  "completionAuditSha256": "d7640e0dcf5dca2aa54b5f4f631d6c42bbf50e6f3aef7f5a59f6047cc856e6d8",
+  "resultDescription": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\验收结果.md",
+  "completedAt": "2026-12-25T13:22:27.925927+00:00"
+}

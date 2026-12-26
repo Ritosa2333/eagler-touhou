@@ -1,0 +1,309 @@
+{
+  "seed": 442392558,
+  "wasmSha256": "6ff39871cfccdba9a2a4383c635ed6d126d0d9d2a14efa9624fc2b015c2aa5dd",
+  "acceptedAsNonSubstantive": true,
+  "checks": {
+    "full36000Coverage": true,
+    "sameFrozenBuild": true,
+    "sourceFrozen": true,
+    "primaryEveryFrameExact": true,
+    "cpuEveryFrameExact": true,
+    "positionsAndRoundExact": true,
+    "secondaryRecoversInsideRound": true,
+    "allRoundBoundariesAndPreviousRngExact": true,
+    "finalBothRngExact": true,
+    "allMismatchEntitiesOutsideActualHitAndGraze": true,
+    "allMismatchEntitiesClassified": true,
+    "commonGeometryRestoredAtWindowEdges": true,
+    "noChangedNativeDuplicates": true,
+    "strictCoverageRetained": true,
+    "noWaveOverrideOrBrowserFailure": true
+  },
+  "strictRawBulletAudit": {
+    "framesCompared": 35999,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0,
+    "overToleranceFrameNumbers": []
+  },
+  "componentCounts": {},
+  "minimumActualGrazeMargin": null,
+  "secondaryWindows": [
+    [
+      6170,
+      6171
+    ],
+    [
+      6173,
+      6182
+    ],
+    [
+      6186,
+      6187
+    ],
+    [
+      6680,
+      6682
+    ],
+    [
+      10151,
+      10190
+    ],
+    [
+      10192,
+      10198
+    ],
+    [
+      10667,
+      10667
+    ],
+    [
+      10670,
+      10684
+    ],
+    [
+      10691,
+      10691
+    ],
+    [
+      10695,
+      10705
+    ],
+    [
+      10708,
+      10734
+    ],
+    [
+      10736,
+      10736
+    ],
+    [
+      10739,
+      10749
+    ],
+    [
+      10752,
+      10805
+    ],
+    [
+      10807,
+      10807
+    ],
+    [
+      10809,
+      10867
+    ],
+    [
+      10869,
+      10879
+    ],
+    [
+      12007,
+      12008
+    ],
+    [
+      12010,
+      12020
+    ],
+    [
+      12022,
+      12030
+    ],
+    [
+      12033,
+      12035
+    ],
+    [
+      12037,
+      12037
+    ],
+    [
+      12039,
+      12040
+    ],
+    [
+      12042,
+      12049
+    ],
+    [
+      12051,
+      12055
+    ],
+    [
+      12059,
+      12060
+    ],
+    [
+      12153,
+      12153
+    ],
+    [
+      12155,
+      12156
+    ],
+    [
+      12160,
+      12163
+    ],
+    [
+      12677,
+      12684
+    ],
+    [
+      12688,
+      12693
+    ],
+    [
+      12695,
+      12696
+    ],
+    [
+      12708,
+      12711
+    ],
+    [
+      12713,
+      12713
+    ],
+    [
+      12722,
+      12738
+    ],
+    [
+      12740,
+      12741
+    ],
+    [
+      12744,
+      12752
+    ],
+    [
+      12754,
+      12754
+    ],
+    [
+      12756,
+      12763
+    ],
+    [
+      12768,
+      12768
+    ],
+    [
+      13584,
+      13585
+    ],
+    [
+      21452,
+      21452
+    ],
+    [
+      25992,
+      26009
+    ],
+    [
+      26012,
+      26014
+    ],
+    [
+      26016,
+      26018
+    ],
+    [
+      26256,
+      26257
+    ],
+    [
+      26260,
+      26262
+    ],
+    [
+      26718,
+      26727
+    ],
+    [
+      26729,
+      26732
+    ],
+    [
+      26734,
+      26741
+    ],
+    [
+      26785,
+      26801
+    ],
+    [
+      26804,
+      26805
+    ],
+    [
+      26826,
+      26826
+    ],
+    [
+      26829,
+      26829
+    ],
+    [
+      26831,
+      26831
+    ],
+    [
+      26833,
+      26841
+    ],
+    [
+      26844,
+      26883
+    ],
+    [
+      27181,
+      27185
+    ],
+    [
+      27188,
+      27231
+    ],
+    [
+      27296,
+      27297
+    ],
+    [
+      27300,
+      27302
+    ],
+    [
+      27334,
+      27370
+    ],
+    [
+      27372,
+      27372
+    ],
+    [
+      27378,
+      27401
+    ],
+    [
+      27403,
+      27409
+    ],
+    [
+      27412,
+      27413
+    ]
+  ],
+  "bulletWindows": [],
+  "roundBoundaries": [
+    19194
+  ],
+  "unhandled": [],
+  "edgeMismatch": [],
+  "details": [],
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\442392558\\th19-web-oaKVaJ\\report.json",
+  "scope": "Same seed/frozen build only;0.021 spatial matching retained, one-tick reference phase and observed birth/exit edge extrapolation only; current-tick extrapolation requires consecutive observed reference ticks immediately before or after. Every difference outside actual hit/graze reach, full gameplay and all round random states checked. Strict records retained; no runtime input/state/RNG/wave modifications or batch status override.",
+  "time": "2026-12-25T11:27:56.268153+00:00"
+}

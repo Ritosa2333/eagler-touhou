@@ -176,7 +176,11 @@ struct BulletChanges {
                     vx=float(std::cos(double(angle))*velocity);vy=float(std::sin(double(angle))*velocity);
                     if(a.active)a.elapsed+=time_scale;continue;
                 }
-                if(a.elapsed>=c.integers[0]){a.active=false;completed=true;continue;}
+                // 4f5bf1 reads the countdown's truncated integer before
+                // decrementing it. A remaining half-tick already reads zero.
+                const bool expired=slot==4?int(float(c.integers[0])-a.elapsed)<=0:
+                    a.elapsed>=c.integers[0];
+                if(expired){a.active=false;completed=true;continue;}
                 if(slot==0||slot==5){
                     speed+=c.floats[0]*time_scale;
                     // 0x4f1a75 / 0x4f2e90 rounds the x87 trig product into

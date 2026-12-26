@@ -84,14 +84,15 @@ struct AnmVm {
     u32 return_ip=0; i32 return_time=0; bool return_halted=false,has_return=false;
     inline static u32 next_registration=1;
     u32 registration=0;
-    void tick(const AnmVm* parent=nullptr,bool advance_children=true,float clock_step=1.f);
+    void tick(const AnmVm* parent=nullptr,bool advance_children=true,float clock_step=1.f,bool execute_before_clock=false);
     void tick_before_parent(const AnmVm* parent){tick(parent);initialized_this_tick_=true;}
     void bind(const u8* s,u32 len){registration=next_registration++;stream=s;stream_len=len;ip=0;time=0;clock_fraction=0;deleted=false;}
     void bind_entry(const u8* s,u32 len,const std::unordered_map<i32,AnmScriptLoc>* table){
         bind(s,len);global_scripts=table;
     }
     // 中断：跳到流内 "case case_id" 标签并恢复执行（源码 FUN_004cb830(vm, case)）。
-    void interrupt(i32 case_id);
+    bool interrupt(i32 case_id);
+    void interrupt_and_tick(i32 case_id,float clock_step=1.f);
     void interrupt_returning(i32 case_id);
     void interrupt_all(i32 case_id);
     // variable access helpers

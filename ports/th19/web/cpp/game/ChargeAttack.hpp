@@ -61,18 +61,19 @@ inline bool mamizouSkillFragment(int& stock,int& fragments,int capacity=7){
 struct ChargeArea {
     int character=-1,frame=-1;
     int converted_count=0,conversion_sequence=0;
+    int registration_delay=0;
     bool enhanced=false;
     float x=0,y=0;
     bool release(int ch,float px,float py){
         if((ch!=10&&ch!=12)||frame>=0)return false;
-        character=ch;frame=0;x=px;y=py;enhanced=false;return true;
+        character=ch;frame=0;x=px;y=py;enhanced=false;registration_delay=ch==10?1:0;return true;
     }
     bool release_skill(int ch,float px,float py){if(ch==5||ch==7||ch==8||ch==9||ch==18){if(frame>=0)return false;character=ch;frame=0;x=px;y=py;converted_count=0;}else if(!release(ch,px,py))return false;enhanced=true;return true;}
     int duration()const{return character==7?60:character==8?170:character==5||character==18?90:character==9?1:character==10?(enhanced?110:40):(enhanced?40:20);}
     int script()const{return character==7||character==8?12:character==18?10:character==5||character==9?9:enhanced?10:character==10?8:9;}
     // Tsukasa's final published circle still runs at timer170 (retail9925).
     // The next manager update retires it after that full-radius scan.
-    bool active()const{return frame>=0&&frame<duration()+int(character==8);}
+    bool active()const{return registration_delay==0&&frame>=0&&frame<duration()+int(character==8);}
     int damage()const{return character==9?20:character==10?1:25;}
     float radius()const {
         if(character==7||character==8){float t=std::clamp((frame+1)/float(duration()),0.f,1.f);
@@ -92,6 +93,6 @@ struct ChargeArea {
         for(int i=0;i<6;++i){float a=(i+.5f)*6.28318530718f/6;if(dx*std::cos(a)+dy*std::sin(a)>r*.866025403784f)return false;}
         return true;
     }
-    void tick(float px,float py){if(frame<0)return;if(character==12){x=px;y=py;}if(++frame>duration())frame=-1;}
+    void tick(float px,float py){if(frame<0)return;if(registration_delay>0){--registration_delay;return;}if(character==12){x=px;y=py;}if(++frame>duration())frame=-1;}
 };
 }

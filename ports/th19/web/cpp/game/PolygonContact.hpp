@@ -2,16 +2,47 @@
 #include <cmath>
 #include <algorithm>
 namespace th19 {
-// 4d26a0 moves the contact point toward the polygon centre by the
-// bullet's hit radius, then 4d2a10 tests it against every polygon edge.
-inline bool nativePolygonContact(float dx,float dy,float radius,float angle,int sides,float hitRadius=0){
- const float d=std::hypot(dx,dy);if(d<=hitRadius)return true;
- dx*=1-hitRadius/d;dy*=1-hitRadius/d;
+// 0x4d3ae0: finite segment intersection, with SSE single-precision stores.
+inline bool nativePolygonEdgeCrosses(float ax,float ay,float bx,float by,
+                                     float px,float py,float cx,float cy){
+ const float first=(ax-bx)*(py-ay)+(ay-by)*(ax-px);
+ const float second=(ax-bx)*(cy-ay)+(ay-by)*(ax-cx);
+ if(first*second>0.f)return false;
+ if(first==0.f&&second==0.f){
+  if(ax>bx){std::swap(ax,bx);std::swap(ay,by);}
+  if(px>cx){std::swap(px,cx);std::swap(py,cy);}
+  return !(cx<ax||cy<ay||bx<px||by<py);
+ }
+ const float third=(px-ax)*(py-cy)+(ay-py)*(px-cx);
+ const float fourth=(px-bx)*(py-cy)+(by-py)*(px-cx);
+ return third*fourth<=0.f;
+}
+// 0x4d26a0 -> 0x4d2a10 uses absolute coordinates. Repeated angle
+// increments and translated f32 vertices preserve retail's vertex seams.
+inline bool nativePolygonContactAt(float px,float py,float cx,float cy,
+                                   float radius,float angle,int sides,float hitRadius=0){
+ float dx=cx-px,dy=cy-py;
+ const float squared=dx*dx+dy*dy;
+ if(hitRadius*hitRadius>=squared)return true;
+ const float distance=std::sqrt(squared);
+ if(distance>=.01f){dx/=distance;dy/=distance;}
+ px+=dx*hitRadius;py+=dy*hitRadius;
+ constexpr float pi=3.1415927410125732f,tau=2.f*pi;
+ const float step=tau/sides;
  for(int i=0;i<sides;++i){
-  const float a=angle+6.28318530718f*i/sides,b=angle+6.28318530718f*(i+1)/sides;
-  const float ax=radius*std::cos(a),ay=radius*std::sin(a),bx=radius*std::cos(b),by=radius*std::sin(b);
-  if((bx-ax)*(dy-ay)-(by-ay)*(dx-ax)<0)return false;
- }return true;
+  const float ax=float(std::cos(double(angle)))*radius+cx;
+  const float ay=float(std::sin(double(angle)))*radius+cy;
+  angle+=step;
+  for(int j=0;j<34&&angle>pi;++j)angle-=tau;
+  for(int j=0;j<34&&angle< -pi;++j)angle+=tau;
+  const float bx=float(std::cos(double(angle)))*radius+cx;
+  const float by=float(std::sin(double(angle)))*radius+cy;
+  if(nativePolygonEdgeCrosses(ax,ay,bx,by,px,py,cx,cy))return false;
+ }
+ return true;
+}
+inline bool nativePolygonContact(float dx,float dy,float radius,float angle,int sides,float hitRadius=0){
+ return nativePolygonContactAt(dx,dy,0.f,0.f,radius,angle,sides,hitRadius);
 }
 // 4d1cc0 / 4d2070: radial contact point and alternating star vertices.
 inline bool nativeStarContact(float dx,float dy,float outer,float inner,float angle,float hitRadius=0){

@@ -1,0 +1,58 @@
+{
+  "seed": 1081256856,
+  "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\1081256856\\th19-web-Baqd7r",
+  "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-y95-b4-fresh-five-20261209\\native-1081256856\\present-02o40s53",
+  "wasmSha256": "6ff39871cfccdba9a2a4383c635ed6d126d0d9d2a14efa9624fc2b015c2aa5dd",
+  "fullDeclaredBulletCoverage": true,
+  "checks": {
+    "nativeEveryNonBoundaryFrame": true,
+    "webEveryNonBoundaryFrame": true,
+    "exactComparedCount": true,
+    "fixedTolerance": true,
+    "roundZeroSamplesEmpty": true,
+    "nativeRoundZeroRowsPresent": true,
+    "nativeFirstFollowingEmpty": true,
+    "nativeTraceBytesUnchanged": true,
+    "onlyIncompleteEofStrictlyAfterValidatedWindowExcluded": true
+  },
+  "roundZeroFrames": [
+    0,
+    15056
+  ],
+  "expectedComparedFrames": 35999,
+  "nativeFrameCount": 35999,
+  "webFrameCount": 35999,
+  "strictAuditUnchanged": {
+    "framesCompared": 35999,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0,
+    "overToleranceFrameNumbers": []
+  },
+  "coverageReaderVersion": "bounded-tail-v2",
+  "coverageReaderSha256": "5a69e33684213784eb664a77d1f31da8ca8eabd2ceeb0c3c15628513f07ae086",
+  "coverageReviewToolUpdated": true,
+  "gameplayOrCaptureOrBulletComparatorModified": false,
+  "rawNativeFileModified": false,
+  "nativeReadEvidence": {
+    "nativeTraceSha256": "cc88e50f83b90b8ba528f59be463cd989b9fe0abc711533ad994ad3ad1e58c3d",
+    "ignoredOutOfRangeIncompleteTail": [
+      {
+        "line": 37694,
+        "byteOffset": 300060832,
+        "byteLength": 8192,
+        "present": 38849,
+        "segment": 1,
+        "frame": 21094,
+        "lastValidatedSegment": 1,
+        "lastValidatedRoundFrame": 20944,
+        "strictlyAfterValidatedWindow": true,
+        "rawFragmentSha256": "a29ed31c450cdf07ae9c3e252562a2f6de21665071ba340ceecf6c075067beb7"
+      }
+    ],
+    "lines": 37694
+  },
+  "time": "2026-12-25T11:50:31.623499+00:00"
+}

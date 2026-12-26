@@ -342,6 +342,7 @@ struct Enemy {
 };
 struct Bullet {
     static constexpr int Canceling=3;
+    static constexpr int UninitializedCancelScript=-2;
     u32 id=0,native_slot=0;
     float x=0,y=0,vx=0,vy=0;
     float launch_speed=0;
@@ -353,7 +354,7 @@ struct Bullet {
     BulletChanges changes;int change_sound=-1;
     BulletGraze graze;float graze_x=0,graze_y=0;u32 graze_tint=0;
     AnmVm animation,attached_effect;float visual_heading=0;int native_timer=0;
-    int state=1,cancel_lock=0,cancel_script=-1;float hit_width=0;u32 flags=0;
+    int state=1,cancel_lock=0,cancel_script=UninitializedCancelScript;float hit_width=0;u32 flags=0;
     bool contact_interrupt_pending=false;
     bool contact_cancel=false; // Native state 3 drifts; script cancellation uses state 4.
 };
@@ -518,12 +519,12 @@ public:
     void advance_enemy_protection(Enemy& enemy);
     int cancel_bullets_circle(float x,float y,float radius,int limit=99999,bool respect_lock=true,bool preserve_new_counters=false);
     int cancel_lasers_region(const std::function<bool(float,float)>& inside,bool respect_lock=true,
-        const std::function<bool(float,float,float)>& rectangleSample={},u32 laser_id=0,bool registered_only=false,bool global_clear=false,u32 before_owner=0,bool ecl_clear=false);
+        const std::function<bool(float,float,float)>& rectangleSample={},u32 laser_id=0,bool registered_only=false,bool global_clear=false,u32 before_owner=0,bool ecl_clear=false,u32 before_id=0);
     void cancel_enoko_trap(float x,float y,float angle);
     void cancel_all_bullets();
     void cancel_all_lasers();
     int cancel_bullets_shape(const std::function<bool(float,float,float)>& contact,bool inlineAnimation=false);
-    int cancel_bullets_polygon(float x,float y,float radius,float angle,int sides);
+    int cancel_bullets_polygon(float x,float y,float radius,float angle,int sides,u32 before_id=0);
     int cancel_bullets_rect(float x,float y,float width,float height,float angle=0);
     int cancel_lasers_rect(float x,float y,float width,float height,float angle,u32 laser_id=0);
     int cancel_lasers_circle(float x,float y,float radius,bool respect_lock=true,bool registered_only=false,u32 before_owner=0,bool ecl_clear=false);
@@ -531,7 +532,7 @@ public:
     void tick_vs_death_chain_cancels();
     void cancel_death_chain_bullets(const DeathChain& chain,float radius,int frame,int reflected_kind=-1);
     void finish_laser_graze(bool player_contacts,float player_radius,bool invulnerable=false);
-    void finish_bullet_graze(bool player_contacts,float player_radius,bool cancel_contacts=false,u32 shield_contact=0,const std::function<bool(Bullet&)>& contact={});
+    void finish_bullet_graze(bool player_contacts,float player_radius,bool cancel_contacts=false,u32 shield_contact=0,const std::function<bool(Bullet&)>& contact={},bool protected_contacts=false,const std::function<bool()>& protected_contacts_now={},const std::function<bool()>& ignored_contacts_now={});
     void cancel_contact_bullet(Bullet& bullet);
     // Damage rectangles inherit status bits from the manager's last freed area.
     std::vector<DamageAreaLease> free_area_purification=std::vector<DamageAreaLease>(128);
@@ -612,7 +613,7 @@ private:
     void advance_lasers(LaserPass pass,int motion_frame);
     void advance_bullet(Bullet& bullet);
     void advance_canceling_bullet(Bullet& bullet);
-    void cancel_bullet(Bullet& bullet,bool inlineAnimation);
+    void cancel_bullet(Bullet& bullet,bool inlineAnimation,bool createRoot=true,float animation_step=1.f);
     void record_bullet_cancel(Bullet& bullet,float x,float y,bool initialize,bool play_sound=true);
     void cull_vs_bullet(Bullet& bullet);
     void step_enemy_script(Enemy& enemy);
@@ -626,7 +627,7 @@ private:
     bool bullet_graze_pending_=false;
     bool collecting_discharge_geometry_=false;
     bool curve_motion_pending_=false;
-    void tick_bullet_graze(Bullet& bullet,float px,float py,float player_radius);
+    void tick_bullet_graze(Bullet& bullet,float px,float py,float player_radius,bool protected_contact=false,bool ignored_contact=false);
     void award_graze(float x,float y,u32 color);
     void tick_graze_particles();
     std::vector<const EclProgram*> programs_;   // full program set (root + includes)

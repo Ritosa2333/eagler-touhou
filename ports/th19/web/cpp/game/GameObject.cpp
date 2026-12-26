@@ -385,6 +385,16 @@ bool EclVm::game_object(const EclInstruction& ins){
             // before the creator resumes (BossStartInit registers ECL512).
             child.script_initialized_this_tick=true;
             EclVm* initial=child.vm.get();if(initial)initial->step();
+            // The protected native constructor also publishes viewport entry
+            // for invisible zero-body controllers before their first drift.
+            // Otherwise an edge-born controller can leave without ever being
+            // marked entered, and continue emitting outside the field.
+            if(world_->reward_mode==2){
+                auto& registered=world_->enemies[first];
+                if(registered.sprite<0&&registered.body_half_width==0&&registered.body_half_height==0&&
+                   registered.x>=-148.f&&registered.x<=148.f&&registered.y>=0.f&&registered.y<=448.f)
+                    registered.status_flags|=1u;
+            }
             // 0x50d5e8 prepends this actor after its initial ECL can register descendants.
             auto& enemies=world_->enemies;
             // The protected constructor still consumes pellets and shortens beams
@@ -443,13 +453,20 @@ bool EclVm::game_object(const EclInstruction& ins){
                 // GhostWolf/GhostWolfEnable can bind the same body twice in
                 // one ECL visit. Each native constructor initializes its child
                 // emitter, even when the following binding replaces that root.
+                // 0x4fea17 also constructs a directly bound otter emitter98.
+                // A later replacement/removal cannot erase its constructor draws.
                 const auto* constructorScripts=e.anm_slot==1&&sid==107?world_->effect_scripts:
-                    e.anm_slot==2&&sid>=265&&sid<=270?world_->enemy_scripts:nullptr;
+                    e.anm_slot==2&&((sid>=265&&sid<=270)||sid==98)?world_->enemy_scripts:nullptr;
                 // Native 0x4fe980 executes the Seiran EX emitter constructor
                 // immediately, including a binding replaced in this ECL visit.
                 const int userFile=e.anm_slot-2;
                 if(!constructorScripts&&sid==13&&userFile>=0&&userFile<int(e.animation_files.size())&&
                    e.animation_files[userFile]=="pl06b.anm"&&world_->resolve_animation_scripts)
+                    constructorScripts=world_->resolve_animation_scripts(e.animation_files[userFile]);
+                // Yachie EX disable body15 samples its shrinking scale during
+                // the native constructor, before the same-frame ANM visit.
+                const bool yachieDisableBody=sid==15&&userFile>=0&&userFile<int(e.animation_files.size())&&e.animation_files[userFile]=="pl10b.anm";
+                if(!constructorScripts&&yachieDisableBody&&world_->resolve_animation_scripts)
                     constructorScripts=world_->resolve_animation_scripts(e.animation_files[userFile]);
                 const bool orinBody=e.age>0&&sid==19&&userFile>=0&&userFile<int(e.animation_files.size())&&e.animation_files[userFile]=="pl07b.anm";
                 if(orinBody&&world_->resolve_animation_scripts)
@@ -461,7 +478,7 @@ bool EclVm::game_object(const EclInstruction& ins){
                         vm.initialize_constructor();
                         // 0x50a831 reads the replacement body's constructor scale
                         // before culling, not the preceding body's cached extent.
-                        if(slot==0&&orinBody&&world_->publish_enemy_constructor_bounds)
+                        if(slot==0&&(orinBody||yachieDisableBody)&&world_->publish_enemy_constructor_bounds)
                             world_->publish_enemy_constructor_bounds(e,vm,e.animation_files[userFile]);
                         world_->initialized_enemy_animations[(u64(host_id)<<4)|u32(slot)]=std::move(vm);
                     }

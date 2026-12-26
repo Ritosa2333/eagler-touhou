@@ -1,0 +1,204 @@
+{
+  "accepted": true,
+  "passed": 26,
+  "total": 26,
+  "framesEach": 36000,
+  "wasmSha256": "6ff39871cfccdba9a2a4383c635ed6d126d0d9d2a14efa9624fc2b015c2aa5dd",
+  "regressionOnly": true,
+  "freshFiveFirstAttempt": false,
+  "sourceFrozen": true,
+  "bulletTolerance": 0.021,
+  "proofs": [
+    {
+      "seed": 3058262,
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-3058262.json",
+      "sha256": "93d4815fb889a529dbc0b7c13de5aedc7bb0a9b66d747879ee2a2ecf540c7b69",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\3058262\\th19-web-JYIz3s\\report.json",
+      "boundedSecondaryTail": null
+    },
+    {
+      "seed": 1467199474,
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-1467199474.json",
+      "sha256": "41b8d933eb315f26ad9081dbcef920939fb4407e61d19d870ebad04a8962db7e",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\1467199474\\th19-web-rih1jz\\report.json",
+      "boundedSecondaryTail": null
+    },
+    {
+      "seed": 122309352,
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-122309352.json",
+      "sha256": "db49ebb05f720c5e5c660587edacfce5df62b8aa5e7ecdeca3bbc74e02caba92",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\122309352\\th19-web-M4ZSZW\\report.json",
+      "boundedSecondaryTail": null
+    },
+    {
+      "seed": 242485802,
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-242485802.json",
+      "sha256": "228d607af856eef382c6497ec13fe6c870ee4ecb1eb5c8e6d09ad9b14a19397c",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\242485802\\th19-web-iQUZPP\\report.json",
+      "boundedSecondaryTail": null
+    },
+    {
+      "seed": 318066599,
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-318066599.json",
+      "sha256": "be703b3bf9b82aa261c18dbecb7d70fc95d2ccc81a6dc640b951ae7d7efa0546",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\318066599\\th19-web-ZOVyK5\\report.json",
+      "boundedSecondaryTail": null
+    },
+    {
+      "seed": 412789991,
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-412789991.json",
+      "sha256": "542deaa8e75c07b32a1b004ecf1b155db0493fb5ead130f30214e18594f4ee79",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\412789991\\th19-web-rlTJKW\\report.json",
+      "boundedSecondaryTail": null
+    },
+    {
+      "seed": 442392558,
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-442392558.json",
+      "sha256": "6d30efe8d101a438ad2ed1988c3aa40c3b0c67759451e7ed5b71df858e0e2812",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\442392558\\th19-web-oaKVaJ\\report.json",
+      "boundedSecondaryTail": null
+    },
+    {
+      "seed": 451597082,
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-451597082.json",
+      "sha256": "ca9ab2e5b1dcad902e19298610b079076ccd21e50b84644331087e0ba56b9b24",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\451597082\\th19-web-mr9h4s\\report.json",
+      "boundedSecondaryTail": null
+    },
+    {
+      "seed": 544069757,
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-544069757.json",
+      "sha256": "e605776dddf33ede87a82a787f09785aa48a92224c06cb560264b2b5ef916eba",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\544069757\\th19-web-sbDquc\\report.json",
+      "boundedSecondaryTail": null
+    },
+    {
+      "seed": 690052924,
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-690052924.json",
+      "sha256": "d7d9b401c7c27719e54afea4a18daa0430ecf30b74bb8fb9efc747a0424dd1e7",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\690052924\\th19-web-wlwNTE\\report.json",
+      "boundedSecondaryTail": null
+    },
+    {
+      "seed": 691389177,
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-691389177.json",
+      "sha256": "75bf62bcfd5950318b3e1a18277483ad63743aacf7cfdb1e4ce6e6c45a081026",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\691389177\\th19-web-azZapT\\report.json",
+      "boundedSecondaryTail": null
+    },
+    {
+      "seed": 694480632,
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-694480632.json",
+      "sha256": "655d3b8e9b4c1a2db70f2efafca4c53fb92b2d4809d9ef0264e33c5fee23a6d0",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\694480632\\th19-web-iUEsSv\\report.json",
+      "boundedSecondaryTail": null
+    },
+    {
+      "seed": 747407587,
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-747407587.json",
+      "sha256": "07104bc2a7146fb01bd845bd83a9ca8777f895f4e531dc366d1b913c906b4f72",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\747407587\\th19-web-DwA5hC\\report.json",
+      "boundedSecondaryTail": null
+    },
+    {
+      "seed": 849895360,
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-849895360.json",
+      "sha256": "6db0a1c605f7c65d4288b7a0e3a4f3d1af1848dcf416d4eee61f4ea3fd57f2de",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\849895360\\th19-web-iS9NYY\\report.json",
+      "boundedSecondaryTail": null
+    },
+    {
+      "seed": 1081256856,
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-1081256856.json",
+      "sha256": "4c222ff78da141f56bb77aa614bb5935d68e5f447d68a4db2a2842cb995add38",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\1081256856\\th19-web-Baqd7r\\report.json",
+      "boundedSecondaryTail": null
+    },
+    {
+      "seed": 1095608545,
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-1095608545.json",
+      "sha256": "bb035e0a80d7adc42262db48f80b26cd68ce420c7efe65ab6b20ac0b8f1eb977",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\1095608545\\th19-web-P4mljO\\report.json",
+      "boundedSecondaryTail": null
+    },
+    {
+      "seed": 1160043666,
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-1160043666.json",
+      "sha256": "24cb15e3e7b36d89727b851c61963b95a90fe847c6fea3911506c3ba72807f69",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\1160043666\\th19-web-lCriVz\\report.json",
+      "boundedSecondaryTail": null
+    },
+    {
+      "seed": 1233716070,
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-1233716070.json",
+      "sha256": "f6b768b1e59e5af30024271bb2468bca19d5f96a06022f19e3af85af214d1b3f",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\1233716070\\th19-web-XsIcJi\\report.json",
+      "boundedSecondaryTail": null
+    },
+    {
+      "seed": 1243332338,
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-1243332338.json",
+      "sha256": "f81a164a6f03a04366467c29957eeada2469a5eb990c914e839be65f9fb3181e",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\1243332338\\th19-web-T2SJaM\\report.json",
+      "boundedSecondaryTail": null
+    },
+    {
+      "seed": 1419985368,
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-1419985368.json",
+      "sha256": "b31bf2eb919a399b45a2963226edd7029618ccb12983d4064a58125c0217ebdf",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\1419985368\\th19-web-35awm3\\report.json",
+      "boundedSecondaryTail": null
+    },
+    {
+      "seed": 1516512333,
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-1516512333.json",
+      "sha256": "7e7ad39ad102e76be4b437b795244fe2c1d20b2a88699be7031cc75cc2e76622",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\1516512333\\th19-web-rxKiUS\\report.json",
+      "boundedSecondaryTail": null
+    },
+    {
+      "seed": 1542962603,
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-1542962603.json",
+      "sha256": "b53d23714202d53d263df80988ec7f41857a492a198e690f1c6db7e6325297e1",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\1542962603\\th19-web-5FLbCu\\report.json",
+      "boundedSecondaryTail": null
+    },
+    {
+      "seed": 1780921827,
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-1780921827.json",
+      "sha256": "d5b5af5418d8c723c524b7c05db88ee7d7aa1f82b42c12c27139f7e73b3deef7",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\1780921827\\th19-web-GTskMH\\report.json",
+      "boundedSecondaryTail": null
+    },
+    {
+      "seed": 1969674912,
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-1969674912.json",
+      "sha256": "a697c02b9ac1bea028073d0e90a566b6d994706fba28051ba74b267a69df16f6",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\1969674912\\th19-web-daE0WC\\report.json",
+      "boundedSecondaryTail": {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\tail-reviews\\1969674912\\independent-secondary-tail-1969674912.json",
+        "sha256": "824a611422e0fd11d2765a64460144f962b5d45f74a05cd4a630f0eebac84489",
+        "firstRecoveryFrame": 36010
+      }
+    },
+    {
+      "seed": 2030139578,
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-2030139578.json",
+      "sha256": "87e8e293ceb11a82f451cfcfe3610e62fd9d9318c44f72ae51e4ea36aee7aa6a",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\2030139578\\th19-web-wW6e9t\\report.json",
+      "boundedSecondaryTail": null
+    },
+    {
+      "seed": 2114814267,
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-2114814267.json",
+      "sha256": "47c145ee09089f4075bd14c145142b353fc84c6446ffa29a258e7f78019f6bc4",
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\2114814267\\th19-web-7zddWP\\report.json",
+      "boundedSecondaryTail": {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\tail-reviews\\2114814267\\independent-secondary-tail-2114814267.json",
+        "sha256": "5603573de106ee26f3d7bb6f97839067558f71750e7c35b125d39ea981e95047",
+        "firstRecoveryFrame": 36032
+      }
+    }
+  ],
+  "finishedAt": "2026-12-25T12:30:41.713878+00:00"
+}

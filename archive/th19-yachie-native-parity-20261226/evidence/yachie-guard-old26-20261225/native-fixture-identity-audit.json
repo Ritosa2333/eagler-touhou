@@ -1,0 +1,372 @@
+{
+  "allPassed": true,
+  "passed": 26,
+  "total": 26,
+  "rows": [
+    {
+      "seed": 1467199474,
+      "secondary": 120153696,
+      "fixturePrimary": 1467199474,
+      "fixtureSecondary": 120153696,
+      "difficulty": 3,
+      "characters": [
+        10,
+        10
+      ],
+      "fixtureSha256": "c0aa172407c9cb6aafed6e8382778e59d7ad8bb2785a7caf296268d1c133eee2",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-y99-b5-fresh-five-20261209\\native-1467199474\\present-sz1f2ol7\\cpu-fixture.bin",
+      "passed": true
+    },
+    {
+      "seed": 3058262,
+      "secondary": 424182232,
+      "fixturePrimary": 3058262,
+      "fixtureSecondary": 424182232,
+      "difficulty": 3,
+      "characters": [
+        10,
+        10
+      ],
+      "fixtureSha256": "e18e3a9e461d57e9924208e6c4ad35292c16e509b1fec8b6b3d9bebf2bc98edc",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-y61-round2-windows-retry1-20261208\\native\\present-g6ef80hs\\cpu-fixture.bin",
+      "passed": true
+    },
+    {
+      "seed": 122309352,
+      "secondary": 363228845,
+      "fixturePrimary": 122309352,
+      "fixtureSecondary": 363228845,
+      "difficulty": 3,
+      "characters": [
+        10,
+        10
+      ],
+      "fixtureSha256": "66aef3af6aff7dfba7d2130e4e4a081237a051115d3d636f9ba3e9bd6c6e591f",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-y99-b5-fresh-five-20261209\\native-122309352\\present-cmxby6ts\\cpu-fixture.bin",
+      "passed": true
+    },
+    {
+      "seed": 242485802,
+      "secondary": 474002721,
+      "fixturePrimary": 242485802,
+      "fixtureSecondary": 474002721,
+      "difficulty": 3,
+      "characters": [
+        10,
+        10
+      ],
+      "fixtureSha256": "feb120b7b7ad202f87ce1b6bd3fac3ef2f1c710023c341d5191922740480941d",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-y92-b2-fresh-five-20261209\\native-242485802\\present-jznc23cw\\cpu-fixture.bin",
+      "passed": true
+    },
+    {
+      "seed": 318066599,
+      "secondary": 2073537353,
+      "fixturePrimary": 318066599,
+      "fixtureSecondary": 2073537353,
+      "difficulty": 3,
+      "characters": [
+        10,
+        10
+      ],
+      "fixtureSha256": "248b3fb7f61e7c8068e0e9bafc44d067318bcbf9378642ba3367d17593a61b02",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-y94-b3-fresh-five-20261209\\native-318066599\\present-1l4icu8g\\cpu-fixture.bin",
+      "passed": true
+    },
+    {
+      "seed": 412789991,
+      "secondary": 751055123,
+      "fixturePrimary": 412789991,
+      "fixtureSecondary": 751055123,
+      "difficulty": 3,
+      "characters": [
+        10,
+        10
+      ],
+      "fixtureSha256": "8759835a719fb803c6989e22ca75218013ba2aed6e60d67d60a301e0c97d12fb",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-y99-b5-fresh-five-20261209\\native-412789991\\present-67jhfx00\\cpu-fixture.bin",
+      "passed": true
+    },
+    {
+      "seed": 442392558,
+      "secondary": 2139507960,
+      "fixturePrimary": 442392558,
+      "fixtureSecondary": 2139507960,
+      "difficulty": 3,
+      "characters": [
+        10,
+        10
+      ],
+      "fixtureSha256": "8d58bf006d65dec6b0eb86a930df234be03ad0cf6c5dec651b59c2d6e576abd2",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-y92-b2-fresh-five-20261209\\native-442392558\\present-yne8nbt7\\cpu-fixture.bin",
+      "passed": true
+    },
+    {
+      "seed": 451597082,
+      "secondary": 1211172182,
+      "fixturePrimary": 451597082,
+      "fixtureSecondary": 1211172182,
+      "difficulty": 3,
+      "characters": [
+        10,
+        10
+      ],
+      "fixtureSha256": "f5286ada19840039474c3c9afd6bef37d3babd67a69a6588e90b778c8937a55f",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-y73-b1-fresh-five-20261207\\native-451597082\\present-eel74ng3\\cpu-fixture.bin",
+      "passed": true
+    },
+    {
+      "seed": 544069757,
+      "secondary": 246060061,
+      "fixturePrimary": 544069757,
+      "fixtureSecondary": 246060061,
+      "difficulty": 3,
+      "characters": [
+        10,
+        10
+      ],
+      "fixtureSha256": "78437f2cc6bfaeb101cedb6e6ebe4b4238ee72acb701191ed276b2e2473aa6a1",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-y94-b3-fresh-five-20261209\\native-544069757\\present-csga7gtf\\cpu-fixture.bin",
+      "passed": true
+    },
+    {
+      "seed": 690052924,
+      "secondary": 1823693183,
+      "fixturePrimary": 690052924,
+      "fixtureSecondary": 1823693183,
+      "difficulty": 3,
+      "characters": [
+        10,
+        10
+      ],
+      "fixtureSha256": "65576c7599391f37a064b28c8dd38b28d474b8efb950bb90a110810e10463a0f",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-y94-b3-fresh-five-20261209\\native-690052924\\present-3auopbki\\cpu-fixture.bin",
+      "passed": true
+    },
+    {
+      "seed": 691389177,
+      "secondary": 2132852291,
+      "fixturePrimary": 691389177,
+      "fixtureSecondary": 2132852291,
+      "difficulty": 3,
+      "characters": [
+        10,
+        10
+      ],
+      "fixtureSha256": "cfeccc1ad1ce36d8ca7d1dcabbcf17a1045a4dfed398e08ec804f12313f7b0ee",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-y73-b1-fresh-five-20261207\\native-691389177\\present-qiyyn3n4\\cpu-fixture.bin",
+      "passed": true
+    },
+    {
+      "seed": 694480632,
+      "secondary": 23068481,
+      "fixturePrimary": 694480632,
+      "fixtureSecondary": 23068481,
+      "difficulty": 3,
+      "characters": [
+        10,
+        10
+      ],
+      "fixtureSha256": "24c395243c531571992eba839b16899fedb4b02cc6f9e0ba5c2cdeabdbce1fa5",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-y73-b1-fresh-five-20261207\\native-694480632\\present-ugfm_a37\\cpu-fixture.bin",
+      "passed": true
+    },
+    {
+      "seed": 747407587,
+      "secondary": 75501610,
+      "fixturePrimary": 747407587,
+      "fixtureSecondary": 75501610,
+      "difficulty": 3,
+      "characters": [
+        10,
+        10
+      ],
+      "fixtureSha256": "5f5cbcc08021423310065b201a1f2b861ecb299a9ddd27ed028f854457cb9485",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-y92-b2-fresh-five-20261209\\native-747407587\\present-m_84hbd3\\cpu-fixture.bin",
+      "passed": true
+    },
+    {
+      "seed": 849895360,
+      "secondary": 1475991330,
+      "fixturePrimary": 849895360,
+      "fixtureSecondary": 1475991330,
+      "difficulty": 3,
+      "characters": [
+        10,
+        10
+      ],
+      "fixtureSha256": "6bbd0a6c925e9e5de819a4188ec587c7ef0f03237de8dac1a53cf1e969eb0ee6",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-y95-b4-fresh-five-20261209\\native-849895360\\present-_qnmgerp\\cpu-fixture.bin",
+      "passed": true
+    },
+    {
+      "seed": 1081256856,
+      "secondary": 834661802,
+      "fixturePrimary": 1081256856,
+      "fixtureSecondary": 834661802,
+      "difficulty": 3,
+      "characters": [
+        10,
+        10
+      ],
+      "fixtureSha256": "974d96ef6c12195f4dc85088a7479a49ac204acce4da50c824d589d3c4578b6d",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-y95-b4-fresh-five-20261209\\native-1081256856\\present-02o40s53\\cpu-fixture.bin",
+      "passed": true
+    },
+    {
+      "seed": 1095608545,
+      "secondary": 44156238,
+      "fixturePrimary": 1095608545,
+      "fixtureSecondary": 44156238,
+      "difficulty": 3,
+      "characters": [
+        10,
+        10
+      ],
+      "fixtureSha256": "646805cddcd2aa7168494ff82a78bb43d879ed58fb172b3c387c4f1245cdd49f",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-y95-b4-fresh-five-20261209\\native-1095608545\\present-fvai1zss\\cpu-fixture.bin",
+      "passed": true
+    },
+    {
+      "seed": 1160043666,
+      "secondary": 960384984,
+      "fixturePrimary": 1160043666,
+      "fixtureSecondary": 960384984,
+      "difficulty": 3,
+      "characters": [
+        10,
+        10
+      ],
+      "fixtureSha256": "3b097b85c3eb36fabeb6dde636091013af408c0453f0e34f07542fa73c50fb16",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-y99-b5-fresh-five-20261209\\native-1160043666\\present-688kwkiq\\cpu-fixture.bin",
+      "passed": true
+    },
+    {
+      "seed": 1233716070,
+      "secondary": 34092728,
+      "fixturePrimary": 1233716070,
+      "fixtureSecondary": 34092728,
+      "difficulty": 3,
+      "characters": [
+        10,
+        10
+      ],
+      "fixtureSha256": "cae1ae074a2899126ef06e14d173ac56d5654f3b9c1b56b7e3c33ed9afa634b6",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-y94-b3-fresh-five-20261209\\native-1233716070\\present-_7972ou2\\cpu-fixture.bin",
+      "passed": true
+    },
+    {
+      "seed": 1243332338,
+      "secondary": 1192192064,
+      "fixturePrimary": 1243332338,
+      "fixtureSecondary": 1192192064,
+      "difficulty": 3,
+      "characters": [
+        10,
+        10
+      ],
+      "fixtureSha256": "aff2dd58bf9d292bfd8b486256c64dfb0dd573f686cc37427c29d388107977f2",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-y95-b4-fresh-five-20261209\\native-1243332338\\present-kxe7egpf\\cpu-fixture.bin",
+      "passed": true
+    },
+    {
+      "seed": 1419985368,
+      "secondary": 1951833339,
+      "fixturePrimary": 1419985368,
+      "fixtureSecondary": 1951833339,
+      "difficulty": 3,
+      "characters": [
+        10,
+        10
+      ],
+      "fixtureSha256": "a128dabbf7a9b16e7acedd53dcde3a814961cc7c20e3aadb424512db3ce539d9",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-y92-b2-fresh-five-20261209\\native-1419985368\\present-eg3o37sl\\cpu-fixture.bin",
+      "passed": true
+    },
+    {
+      "seed": 1516512333,
+      "secondary": 164605476,
+      "fixturePrimary": 1516512333,
+      "fixtureSecondary": 164605476,
+      "difficulty": 3,
+      "characters": [
+        10,
+        10
+      ],
+      "fixtureSha256": "685ff175f2c50a8d087299da3d96848ba02940d08addc26188143fb1c30e1db6",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-y73-b1-fresh-five-20261207\\native-1516512333\\present-cnqpxwun\\cpu-fixture.bin",
+      "passed": true
+    },
+    {
+      "seed": 1542962603,
+      "secondary": 316227967,
+      "fixturePrimary": 1542962603,
+      "fixtureSecondary": 316227967,
+      "difficulty": 3,
+      "characters": [
+        10,
+        10
+      ],
+      "fixtureSha256": "118dee893e53379e48c41b0031c4d2c4762d83d4b41c0abf7fc9a07878914de3",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-y73-b1-fresh-five-20261207\\native-1542962603\\present-pw__urp4\\cpu-fixture.bin",
+      "passed": true
+    },
+    {
+      "seed": 1780921827,
+      "secondary": 1279242344,
+      "fixturePrimary": 1780921827,
+      "fixtureSecondary": 1279242344,
+      "difficulty": 3,
+      "characters": [
+        10,
+        10
+      ],
+      "fixtureSha256": "a3986ef01d3b454e6a5f076e86ed5d97c35117e2d7b56575031b65fc90c6fa23",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-y94-b3-fresh-five-20261209\\native-1780921827\\present-5lc6yfjl\\cpu-fixture.bin",
+      "passed": true
+    },
+    {
+      "seed": 1969674912,
+      "secondary": 1900041827,
+      "fixturePrimary": 1969674912,
+      "fixtureSecondary": 1900041827,
+      "difficulty": 3,
+      "characters": [
+        10,
+        10
+      ],
+      "fixtureSha256": "38461c5607a95c31f15a4ab50c0b0193584559dc58486bdc7c4caa22636ca9bc",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-y95-b4-fresh-five-20261209\\native-1969674912\\present-8xeckqp5\\cpu-fixture.bin",
+      "passed": true
+    },
+    {
+      "seed": 2030139578,
+      "secondary": 254386069,
+      "fixturePrimary": 2030139578,
+      "fixtureSecondary": 254386069,
+      "difficulty": 3,
+      "characters": [
+        10,
+        10
+      ],
+      "fixtureSha256": "cd9088d8b4dd2f34e6d81b425866b4ecbfa934b824676d301f3ea7ef21105b1e",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-y92-b2-fresh-five-20261209\\native-2030139578\\present-mtcysivy\\cpu-fixture.bin",
+      "passed": true
+    },
+    {
+      "seed": 2114814267,
+      "secondary": 656884502,
+      "fixturePrimary": 2114814267,
+      "fixtureSecondary": 656884502,
+      "difficulty": 3,
+      "characters": [
+        10,
+        10
+      ],
+      "fixtureSha256": "e1e9cfad78c67854ff49d4f8a46275f09517d003eaf5948be024686686ea8106",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-y99-b5-fresh-five-20261209\\native-2114814267\\present-rmmd2oxm\\cpu-fixture.bin",
+      "passed": true
+    }
+  ],
+  "time": "2026-12-25T11:25:56.897026+00:00"
+}

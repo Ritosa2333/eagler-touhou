@@ -1,0 +1,23 @@
+{
+  "wasmSha256": "6ff39871cfccdba9a2a4383c635ed6d126d0d9d2a14efa9624fc2b015c2aa5dd",
+  "nativeTraceSha256": "79be5398a19713f9ad85429464cede0b69d856123a2d55b78c2d593c40640f12",
+  "diagnosticRoundWaveSeed": null,
+  "pairs": [
+    {
+      "frame": 11364,
+      "status": "玩法状态一致",
+      "differentFramesThroughCurrent": 0,
+      "image": "frame-11364.png",
+      "webImageSha256": "5f61f313703e3cc6ccde401586adce9a8e43a11d7da3c3d51db397f441c269bd",
+      "nativeImageSha256": "5a9cba7425884391e70558e78501debc381ba1718a04568f73c2fd3f4d4f80a7"
+    },
+    {
+      "frame": 33244,
+      "status": "玩法状态一致",
+      "differentFramesThroughCurrent": 0,
+      "image": "frame-33244.png",
+      "webImageSha256": "d4488664528bb3392d270068bb0777a37ca0116f668671b5bc8d9985375bdc2d",
+      "nativeImageSha256": "6f88c2c782460c4d341eb6533616a2bdb9f0d6cb6050fa4c283d02404b0cee5e"
+    }
+  ]
+}

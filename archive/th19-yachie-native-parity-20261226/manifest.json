@@ -1,0 +1,1396 @@
+{
+  "files": [
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/134034188-live.json",
+      "sha256": "5c3b858e62a9956eed6847d3f15a408b435b7f662018e059e53704dc06a9fa40",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\134034188-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/134034188-native-live.json",
+      "sha256": "d0a07285ae366ded96ae359b62d65580440b28c6a77d02cbee84405462a6c667",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\134034188-native-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/1344359929-live.json",
+      "sha256": "6c0105504ccbca2b56a0e1ba405deca3ecee334a8e9461837c7b789a4bb4a68b",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\1344359929-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/1344359929-native-live.json",
+      "sha256": "3a871a4b2b1efd682a864546cdeaa53c6628cd7560a69afdf0fa1cedaee7829f",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\1344359929-native-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/2000635715-live.json",
+      "sha256": "f70c11027e403c78bf5cb27071192dd2506468151d12c9d205b5c7c10afef83c",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\2000635715-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/2000635715-native-live.json",
+      "sha256": "a7c19b4ea2bf3483efaa1b919cc4dc98b437d6aaa478d20912d95ee9b94be873",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\2000635715-native-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/397595005-live.json",
+      "sha256": "6084504c3bc3219b7009b07dc4874264bae1582e75d271949a96fab416c52e01",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\397595005-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/397595005-native-live.json",
+      "sha256": "0dbd85893a18c9600d7c43f846f8a55cd6db9d87b1ca357faefa93ac7e9771d9",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\397595005-native-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/986065565-live.json",
+      "sha256": "872904331ebb379976096d974046052094726957720afc35ca7361d3a2935a7b",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\986065565-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/986065565-native-live.json",
+      "sha256": "ed8df28773369c1c3a5bc53dc8c9ae9452e8cfb62a5e05a3b7db5cd8843a48ad",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\986065565-native-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/complete.json",
+      "sha256": "7edfa0b1370c28f41a1748442345d0b804cc4180bd26fd0c7a484db2c9e78a74",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\complete.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/completion-audit.json",
+      "sha256": "ec8aa811779a28f3cc948ff46fab8ceea3947b7a2ea7d670bf3e10cfdddd86b3",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\completion-audit.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/final-gate.json",
+      "sha256": "e963e1d7cbf55974c31e83ac837af673a9f56de7d08b0396219e95a1cc9f8679",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\final-gate.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/final-gate.runner-output.json",
+      "sha256": "5fd01b82c0e4c29ba510465e3934055aedf3ddb986f52450bcbddb670a556dfa",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\final-gate.runner-output.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/independent-bullet-coverage-134034188.json",
+      "sha256": "b2b127950cd3fd66543cc95f9e298329de124e37f5e478e24a62abb6a06d299a",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\independent-bullet-coverage-134034188.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/independent-bullet-coverage-1344359929.json",
+      "sha256": "527fcbee0408ee7d5f957260bfb1086a2913d946d2aa42d1823d58cdda804c57",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\independent-bullet-coverage-1344359929.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/independent-bullet-coverage-2000635715.json",
+      "sha256": "78d60ec6d8f31f91412eeed4aa191e1621972b23c1a622f72a69caa298fec7af",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\independent-bullet-coverage-2000635715.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/independent-bullet-coverage-397595005.json",
+      "sha256": "4568678a7ccc68b01c0637c63ff0fa79da2a31ee0549a3cb48fcbfdc64975ee3",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\independent-bullet-coverage-397595005.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/independent-bullet-coverage-986065565.json",
+      "sha256": "6585857092d8cb04d37345291235d6e73d7a580f50872def73ca8dde350d5081",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\independent-bullet-coverage-986065565.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/independent-micro-components-134034188.json",
+      "sha256": "19d3a1185922eaf4554f3dadf43aa2a5e56a9957ac27079d38de05a2c1f6271b",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\independent-micro-components-134034188.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/independent-micro-components-1344359929.json",
+      "sha256": "d166e2cc41baca1daf223cfc6fb3af85b548d1df4457912862e74b8388ce829c",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\independent-micro-components-1344359929.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/independent-micro-components-2000635715.json",
+      "sha256": "1c87561c07c7557e1fddf7fa377a2fa476367fcb17ae82c6f57a2c8213625a67",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\independent-micro-components-2000635715.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/independent-micro-components-397595005.json",
+      "sha256": "a0f8ff3066931c246e6b7ccbc85164f1f4659901bd312703b12e85de8c23d990",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\independent-micro-components-397595005.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/independent-micro-components-986065565.json",
+      "sha256": "b10702f450385b35e4cbd9b01d6f8e30d7b1d047e42fabd646d1d6567c5b737a",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\independent-micro-components-986065565.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/native-coverage-134034188.json",
+      "sha256": "bfa9e75063cfb39fb1412e45c67e6588d8e466b42ae066946acc4b978934b892",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\native-coverage-134034188.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/native-coverage-1344359929.json",
+      "sha256": "781c74db124c7939baf6e06da99d1e04a158f34e88aaed917eee0437ea964712",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\native-coverage-1344359929.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/native-coverage-2000635715.json",
+      "sha256": "f55016c8ec221537f2db6287e83ddd1da5e58a42af0574152919896db6c44dc2",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\native-coverage-2000635715.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/native-coverage-397595005.json",
+      "sha256": "ccd44c09c5298d65a68b896c4c40806f242ad5854d06126b04573bb158984b8b",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\native-coverage-397595005.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/native-coverage-986065565.json",
+      "sha256": "a8385e9fe5d61b6fcbb947207b7cfdab6a315b2b6896e6432f8b3445fc44fa03",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\native-coverage-986065565.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/plan.json",
+      "sha256": "70c506ca8b8410e673a3ef7ec099880ae470c07bd26715bd79c81d54a8f916e3",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\plan.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/readonly-continuation-manifest.json",
+      "sha256": "9aa456b9c281a46717e6b50066a227ffe23802e89f9d0c535993bb397add7435",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\readonly-continuation-manifest.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/repair.json",
+      "sha256": "5605dbd57461e4969819753ea423164f92dffa1d8803781f16fb92bf98fa18ca",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\repair.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/results.json",
+      "sha256": "7c77ef479c2eaee91cb01e700bd7162a13052925f905cd7bafcce4fa458328fc",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\results.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/results.runner-output.json",
+      "sha256": "9987fa2fd07c56fe6cb356f10852e21859e558a6c7e16accf0b506f21ae95d7e",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\results.runner-output.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/screenshots.json",
+      "sha256": "a6446f9bcaae1ce6f2b3d55719c45bd8f39147eb5ffda80c90290269da073234",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\screenshots.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/status.json",
+      "sha256": "c0102f5325f43dcee168c4f87263cfa455e95b4a421b91843bc4b73fc62a7ca7",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\status.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/unused-seed-provenance.json",
+      "sha256": "992065aa123450bce957ad93e4835410148952bbd561c86b999af7fb9b6e6264",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\unused-seed-provenance.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/1486396498-live.json",
+      "sha256": "d39dd5fcc86e45f85f35899d2e688a736dc76c3b2abc281323fb0ac42dd857c4",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\1486396498-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/1486396498-native-live.json",
+      "sha256": "437f11629b2e45dc5f172b98da986d5fce63f71838369b2ee1fde7a00a7b3b67",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\1486396498-native-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/1792395951-live.json",
+      "sha256": "0989f96721536bac113c29c5faeceff72ebc1da69e128a897b01c80a89693b22",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\1792395951-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/1792395951-native-live.json",
+      "sha256": "02900627bc242735fe4fad359f00adae20b203a8dc35b7b10009226d40e5de5f",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\1792395951-native-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/1961649077-live.json",
+      "sha256": "a8f21b29749b71db52f6d7990c2415066c6c22b01925113fb0bb9712de0e18fb",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\1961649077-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/1961649077-native-live.json",
+      "sha256": "8e6232bd003b55f0b1edaef6fc70e6f77bce552bec0e5bf59fe589553034b51f",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\1961649077-native-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/2093109695-live.json",
+      "sha256": "4991e76b3a4dcc85026a44b179b0854ce4ec0a863f9df0e94585f18a1c3da3ae",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\2093109695-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/2093109695-native-live.json",
+      "sha256": "1f940672569e3444224382317304df4d59a9538ea58327f009abf47f0b5b035c",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\2093109695-native-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/222591407-live.json",
+      "sha256": "2b5983170b789de6db561352a2fcc111ed827b95041705e8f3157af22eea8f17",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\222591407-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/222591407-native-live.json",
+      "sha256": "19917dba96a5ef701c4821b5af70abc1fe08a564999968315be07a62938657a9",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\222591407-native-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/complete.json",
+      "sha256": "3ad78f539e5f597889c4bece89b7279edd24d7a1a11fa89bd377000ce7db58ff",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\complete.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/completion-audit.json",
+      "sha256": "d7640e0dcf5dca2aa54b5f4f631d6c42bbf50e6f3aef7f5a59f6047cc856e6d8",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\completion-audit.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/final-gate.json",
+      "sha256": "7d990ff5e77bdb23f2eb7d6146fddfbb3598ca0e801661d1125a6076634ae482",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\final-gate.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/final-gate.runner-output.json",
+      "sha256": "036b5c48bcbe481b2d68386758df4f5b21bbf6b3c14230491ed6d356f38760b4",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\final-gate.runner-output.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/independent-bullet-coverage-1486396498.json",
+      "sha256": "e7a6e1c0db755d0a769c27cb61211bfec523a3f4db7ce0b9b67b7018b4bedf73",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\independent-bullet-coverage-1486396498.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/independent-bullet-coverage-1792395951.json",
+      "sha256": "2d6c80bc1f0a736fcecbea0da699cde070283914e553d16953181de2c35af5e7",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\independent-bullet-coverage-1792395951.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/independent-bullet-coverage-1961649077.json",
+      "sha256": "e0bc921db4874740c55f5e1e93c237879ec94e091527011042e66adaa366818d",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\independent-bullet-coverage-1961649077.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/independent-bullet-coverage-2093109695.json",
+      "sha256": "6bbe444faa29a934f84cc9cb71969da2d2980ac794ccfcc866283e7706f41f0f",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\independent-bullet-coverage-2093109695.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/independent-bullet-coverage-222591407.json",
+      "sha256": "5595444e148b70e8ce299b9675e0885be47464e3644eb23b820dabe1ebd014c4",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\independent-bullet-coverage-222591407.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/independent-micro-components-1486396498.json",
+      "sha256": "164955662161007cdefc3044a56ddd1161b87cf4c3f83cda00382754b4752409",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\independent-micro-components-1486396498.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/independent-micro-components-1792395951.json",
+      "sha256": "3b67e1ee33821cad63bb94a9d987058d53baf2fa980aa754828516d60fa1dfcc",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\independent-micro-components-1792395951.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/independent-micro-components-1961649077.json",
+      "sha256": "5e6d0b44ea8c8d4e47e53eb0dfd01947a47f4e5531518df5629fb6fa326f3fcf",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\independent-micro-components-1961649077.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/independent-micro-components-2093109695.json",
+      "sha256": "8591c109ea8448f08abb7b3ed335f4bc983e9aca21b85f42bfe7abb749e01877",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\independent-micro-components-2093109695.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/native-coverage-1486396498.json",
+      "sha256": "7783155e4e2ae86c27b643d46714dfe3c831efa9c04edd88b974461c8e8f3f8a",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\native-coverage-1486396498.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/native-coverage-1792395951.json",
+      "sha256": "946a7adfaef4fbde5b781e68c801738ebc1b22c3ab036b009a8f273ac71c874b",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\native-coverage-1792395951.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/native-coverage-1961649077.json",
+      "sha256": "5e4d3a303eb26eb2639bb8d2805bb9caee75187df28081644423620b3cc839bd",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\native-coverage-1961649077.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/native-coverage-2093109695.json",
+      "sha256": "65ba7453db6461ccdc76fb60f62e19a1e90f529e6607b3a64425f231dbfb50d9",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\native-coverage-2093109695.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/native-coverage-222591407.json",
+      "sha256": "bbf43560bda31d33849b99ad924cb9e7819944f60dac6b7bd9cd771345b47fb1",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\native-coverage-222591407.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/plan.json",
+      "sha256": "b3ba1f64f1f4c11dd2e0942e0341e97c3c1178dbb705e7b023e9d96c9f97fc39",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\plan.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/readonly-continuation-manifest.json",
+      "sha256": "f4e2b9627e3ab40e91eb1eb283956c6c5173282a740629ef4c6980957cf0a843",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\readonly-continuation-manifest.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/repair.json",
+      "sha256": "5c650fa8e6f61d64ce211fac42fe6ae03b1986a0a825a5ee4bb7590a25c1507f",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\repair.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/results.json",
+      "sha256": "a531d8cb7f69317ce6c0180259ce49f5b6bd7126332360e3152e8d8243bae9a8",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\results.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/results.runner-output.json",
+      "sha256": "a96a51ddc27673735c904cd41e45c1b18703fbcb02226ab2a3de3dc4d7d23eae",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\results.runner-output.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/screenshots.json",
+      "sha256": "42aa70a10aed879a6f0d70def2670b8b2d17dccf367a5d68fe1b4606ad628aef",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\screenshots.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/status.json",
+      "sha256": "d40279d80e4b382a3245eaf7e6e6839a21eebf862ddb750ad6658ec151203839",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\status.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/unused-seed-provenance.json",
+      "sha256": "ca0e6b5fe4611c6c7e97e66175f952f080b6c410e9274edfccf90487dad91fd2",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\unused-seed-provenance.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/inactive-zero-review-222591407/independent-bullet-coverage-222591407.json",
+      "sha256": "d0ca67c198b0da47a7efa214f9d1877c0a48f729e58ff5d7732fb0cafb61298e",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\inactive-zero-review-222591407\\independent-bullet-coverage-222591407.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/inactive-zero-review-222591407/independent-micro-components-222591407.json",
+      "sha256": "6c2a664db2cb227f91b47ca5c7d984ba9aa7e011678d91acac195a43fa006102",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\inactive-zero-review-222591407\\independent-micro-components-222591407.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/inactive-zero-review-222591407/plan.json",
+      "sha256": "673394923c9928aa48f7a43e59b5aa0071756fc7f2a468bfb27fb432d692e89c",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\inactive-zero-review-222591407\\plan.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b17-fresh-five-20261225/inactive-zero-review-222591407/status.json",
+      "sha256": "8c77c6f4eb1a9bf3130dc3e0440d342a84db72f2580c2f70d036830bdd583b0f",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b17-fresh-five-20261225\\inactive-zero-review-222591407\\status.json"
+    },
+    {
+      "path": "evidence/yachie-guard-rate-regression-20261225/1388801378-live.json",
+      "sha256": "d37e7fab06ccabd79aff8d66096f608e792bec302ed61e5fff24e3779ec18358",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-rate-regression-20261225\\1388801378-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-rate-regression-20261225/1474884034-live.json",
+      "sha256": "09940a36c91fd61b3ce4fd8529b910483da575dcf34308295971d10cff9d8721",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-rate-regression-20261225\\1474884034-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-rate-regression-20261225/2116626356-live.json",
+      "sha256": "7406ea6caf2fc5539b224f54b4edd851be9594750edaac23d2225ea339b0e6e8",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-rate-regression-20261225\\2116626356-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-rate-regression-20261225/413367746-live.json",
+      "sha256": "3ee1f35455f585fae2aaf42f906a40862e1ed72a7163d3bbb10e39f93b4c2aae",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-rate-regression-20261225\\413367746-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-rate-regression-20261225/final-gate.json",
+      "sha256": "5d0d86ac83c8f9b01e4869f4a959460c6eaf66da280e70c33cab98f11a6e40d3",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-rate-regression-20261225\\final-gate.json"
+    },
+    {
+      "path": "evidence/yachie-guard-rate-regression-20261225/source-runtime-snapshot.json",
+      "sha256": "07e7154a50754120c202675633af42ebad1f656f52c7e20badcbdbddc001b957",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-rate-regression-20261225\\source-runtime-snapshot.json"
+    },
+    {
+      "path": "evidence/yachie-guard-rate-regression-20261225/status.json",
+      "sha256": "b5c7ad1cef8b8cb1e0513552de6316293b00efaee96a30ed96e0cfb871ce0c33",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-rate-regression-20261225\\status.json"
+    },
+    {
+      "path": "evidence/yachie-guard-rate-regression-20261225/independent-audits/independent-bullet-coverage-1388801378.json",
+      "sha256": "50e85dbc71fdfd28f97ff7d78028a6d68e16299a96190fd849ca25f5d07dcec8",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-rate-regression-20261225\\independent-audits\\independent-bullet-coverage-1388801378.json"
+    },
+    {
+      "path": "evidence/yachie-guard-rate-regression-20261225/independent-audits/independent-bullet-coverage-1474884034.json",
+      "sha256": "8f3893a765d5f7b033ebaede33d4d37847e27330ecba90367ca8c83ee2998c44",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-rate-regression-20261225\\independent-audits\\independent-bullet-coverage-1474884034.json"
+    },
+    {
+      "path": "evidence/yachie-guard-rate-regression-20261225/independent-audits/independent-bullet-coverage-2116626356.json",
+      "sha256": "1ffd4863809ccedd5b8eea5a3f9c2b39c1ce4606eb0391132d3f6469bdacc3f9",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-rate-regression-20261225\\independent-audits\\independent-bullet-coverage-2116626356.json"
+    },
+    {
+      "path": "evidence/yachie-guard-rate-regression-20261225/independent-audits/independent-bullet-coverage-413367746.json",
+      "sha256": "4f32f56dc1e0ed27d9a73bf9fd4ccc12bf006a82ed5bb1c86f32353a441c5a16",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-rate-regression-20261225\\independent-audits\\independent-bullet-coverage-413367746.json"
+    },
+    {
+      "path": "evidence/yachie-guard-rate-regression-20261225/independent-audits/independent-micro-components-1388801378.json",
+      "sha256": "9cbab1f7bad37233e62d3a82bdde2e47f66a21a60c9d7c7665640dab0455140d",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-rate-regression-20261225\\independent-audits\\independent-micro-components-1388801378.json"
+    },
+    {
+      "path": "evidence/yachie-guard-rate-regression-20261225/independent-audits/independent-micro-components-1474884034.json",
+      "sha256": "f25fcc4a84817ab95cccf012b0a64b2b4a078d390c630317cf3905e716078359",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-rate-regression-20261225\\independent-audits\\independent-micro-components-1474884034.json"
+    },
+    {
+      "path": "evidence/yachie-guard-rate-regression-20261225/independent-audits/independent-micro-components-2116626356.json",
+      "sha256": "cef7814a19973d200cbc38cb9cbc2c2b4fa9827a88c96080de22ef799658c164",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-rate-regression-20261225\\independent-audits\\independent-micro-components-2116626356.json"
+    },
+    {
+      "path": "evidence/yachie-guard-rate-regression-20261225/independent-audits/independent-micro-components-413367746.json",
+      "sha256": "5dcd3f8e3edf33f7d7a512989bf3506b33832204ceb482715014aaac2a50b1ff",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-rate-regression-20261225\\independent-audits\\independent-micro-components-413367746.json"
+    },
+    {
+      "path": "evidence/yachie-guard-rate-regression-20261225/independent-audits/plan.json",
+      "sha256": "5705743d64d28fdf3d6174229a28730f56e0d8c8669d32e5d2765a287558016f",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-rate-regression-20261225\\independent-audits\\plan.json"
+    },
+    {
+      "path": "evidence/yachie-guard-rate-regression-20261225/independent-audits/status.json",
+      "sha256": "c56d6f82e8958d2ca8296cee978a3ebb50cbdde49b84886402728bd7ee6cc5b4",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-rate-regression-20261225\\independent-audits\\status.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/1081256856-live.json",
+      "sha256": "c1028c78fa42d94f572c4bc5de7a5eb18cd16db369b81bddb5e3ffe90ac0fa41",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\1081256856-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/1095608545-live.json",
+      "sha256": "c08af4701135d9c53e1057dfbbb16d7410067c98c0044c0ba83b456a837493b7",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\1095608545-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/1160043666-live.json",
+      "sha256": "632a6159afd43348c8a6054b9db0be75b28c9c5a7590a729950eeeebe9572af1",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\1160043666-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/122309352-live.json",
+      "sha256": "ccb1f1df326c031f352ca1a95765c847e7e6c89ed7a95b67bd60dd66bb5bb2f4",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\122309352-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/1233716070-live.json",
+      "sha256": "4e28155646eca1987d2dcc2ccc923cd83d96d59249d4785792cef4324da3c1c9",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\1233716070-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/1243332338-live.json",
+      "sha256": "94c751b94c7f185747e2fbb20f88c218471211ccd380b821d77bcf6a2919c520",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\1243332338-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/1419985368-live.json",
+      "sha256": "6212ff0b42b53703f31d6c8f98e148b902872c97f1fa127b03170a4d17641714",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\1419985368-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/1467199474-live.json",
+      "sha256": "f0d615f2a29caa7e2930992e5ff4f837f55a926b97face73a54928636104f4a2",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\1467199474-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/1516512333-live.json",
+      "sha256": "74d62316eccfe7e85999c835c7b29e3d2ea5a5ea8c8e66593af2452c7a40ab8d",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\1516512333-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/1542962603-live.json",
+      "sha256": "edd759ab2105cc09965b50520dca0a3efba3439f65a5519f28e8221ed2fce206",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\1542962603-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/1780921827-live.json",
+      "sha256": "9688281c1b57981d9657e5877a5ae8faf51affd61066cf076d6fb199dcb976ff",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\1780921827-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/1969674912-live.json",
+      "sha256": "912f106a1b6d697d1b4a23af7caae99e7129c91e4b0075537982a7e1c69047e7",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\1969674912-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/2030139578-live.json",
+      "sha256": "cf865f85412a0d4a3511f6eccfacea5c0faa765f37d285066b516a9291b439a2",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\2030139578-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/2114814267-live.json",
+      "sha256": "310353621a015b194b4d69199a725d357aa1dc415e0b3d9c9ecfbf5002a15fe6",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\2114814267-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/242485802-live.json",
+      "sha256": "00bb3da6eb5973635f85dcef4d958ebf4a949f673eb61191884c24c9da1b3e9c",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\242485802-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/3058262-live.json",
+      "sha256": "a42ff7ae5c44a53fdce76a2c58a6baeb15ba6743b51113376dd477187511eed7",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\3058262-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/318066599-live.json",
+      "sha256": "2ef7f454feb8318987112905b0845f4e15daccff6a81644d9aa5bfbfc4585685",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\318066599-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/412789991-live.json",
+      "sha256": "7c3dcc8bc20c089f82e2d944a9e5d2d5f04b92279a4e1e2de5fe1b6b128c3a1f",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\412789991-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/442392558-live.json",
+      "sha256": "e42e7fb7d4136f8e9c31337ee53e3c04ae3122cae3827b60dc6ba9af05bcba6a",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\442392558-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/451597082-live.json",
+      "sha256": "d9afb089c2fb3e0a6eb28294f00a7136507e2bfa0ecd0a35880c431968bdaa4b",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\451597082-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/544069757-live.json",
+      "sha256": "ed42230258aa1f354f732b2832e6ebf9df1a7547b8b405f59d750e4c72e660bc",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\544069757-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/690052924-live.json",
+      "sha256": "be4666c6914a5371849d496ec7836d5845dc317808c62df6bb88d0fd8ab136aa",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\690052924-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/691389177-live.json",
+      "sha256": "57ce2a8a7206a16d6bb358b35daf0ece54dd740c1a98345449088585d5bf87ec",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\691389177-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/694480632-live.json",
+      "sha256": "953b5b699eb5dcf74c1cb173b55354a05bd9b8b932bc59a505880b02904fffcf",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\694480632-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/747407587-live.json",
+      "sha256": "83ee5933a2f976852181eeeba9d144a3168307f3d065449a20a975d4b534aeab",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\747407587-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/849895360-live.json",
+      "sha256": "2391591a9e6b8f2c440735a42e431e641c044b70a5156261fc47fef3d3a4714e",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\849895360-live.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/final-gate.json",
+      "sha256": "7e8a9dc1b3a4bee2d70d583357d437fc4a6d0cab61b659bb16eb68fe2c0ec3b7",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\final-gate.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/native-fixture-identity-audit.json",
+      "sha256": "78fa9229927d147a1b683443feaab00b1d05331ac84e42e95df73cd893d2e967",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\native-fixture-identity-audit.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/plan.json",
+      "sha256": "07e7154a50754120c202675633af42ebad1f656f52c7e20badcbdbddc001b957",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\plan.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/references.json",
+      "sha256": "799fb9ae5d1fccc76d870eae7e5e54e7b6f3f583bc3e11e320173899adef883e",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\references.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/status.json",
+      "sha256": "342ac640a19192767a742face4b38c72a72c5ec9e435f972469aa8d485129734",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\status.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/tail-review-results.json",
+      "sha256": "1bebac964e1c3bc266a835a06f537647b3576a7f8576b2d2630aa439bbd2180a",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\tail-review-results.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-bullet-coverage-1081256856.json",
+      "sha256": "0c9902d45c207a48ff2a12141371e1484d5168890927c39bf7f5f413dc2aa44e",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-bullet-coverage-1081256856.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-bullet-coverage-1095608545.json",
+      "sha256": "c16246728347dda05a3f7c2260bbd44fb0b6dcf2f31ca436086eb5e0c792dfde",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-bullet-coverage-1095608545.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-bullet-coverage-1160043666.json",
+      "sha256": "d6146e95d95b761ac094c4a288765531c9e5522c30a413b52cf6eaf502188afa",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-bullet-coverage-1160043666.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-bullet-coverage-122309352.json",
+      "sha256": "9cf22696c763c55ea8c4a86acf8d03be370af7e41c21f88e49291b7d11be8a7e",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-bullet-coverage-122309352.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-bullet-coverage-1233716070.json",
+      "sha256": "119678334d7b82846e6b2c302e5a1edef099322dab283fd194c74c30709fc443",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-bullet-coverage-1233716070.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-bullet-coverage-1243332338.json",
+      "sha256": "136cab7d6f8200c1c210989a8b0365925971f96ec5b4f5c38ac6b6a96f86440e",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-bullet-coverage-1243332338.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-bullet-coverage-1419985368.json",
+      "sha256": "2f5b6af308a93ec174784a1411bfd111adddd0a08f09e9a220b66558599f828e",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-bullet-coverage-1419985368.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-bullet-coverage-1467199474.json",
+      "sha256": "c0ef2ea30f76bbc539b4ee791665363277a1ff37cb2d8ffee5dcc3d34985dba6",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-bullet-coverage-1467199474.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-bullet-coverage-1516512333.json",
+      "sha256": "55cb0d3ece4027218685176a561efdbc00a8317a843daaa7d0623cd6d346716d",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-bullet-coverage-1516512333.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-bullet-coverage-1542962603.json",
+      "sha256": "3dc1c191ea51c1d3519cb91d5efd46f4664090ccdbc478d8bac89172e1926b63",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-bullet-coverage-1542962603.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-bullet-coverage-1780921827.json",
+      "sha256": "ce90893ff1f75966a3f5541b10ff9d5b454f5ed677a660c0e7aa22fa6d9fbfdc",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-bullet-coverage-1780921827.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-bullet-coverage-1969674912.json",
+      "sha256": "2b2562e51fdcbb2f9afe25ec4e8c388cb771da1ee856c3e55a2eaa6461e1e70f",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-bullet-coverage-1969674912.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-bullet-coverage-2030139578.json",
+      "sha256": "3513d2d09197eeceb58c8eb9efebe13ed57344f7a5dccdcec64bf80937e5df86",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-bullet-coverage-2030139578.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-bullet-coverage-2114814267.json",
+      "sha256": "98387c6663109b14ac4711cd1f43184d8a47dfa84acd6ee82c485d57420a916d",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-bullet-coverage-2114814267.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-bullet-coverage-242485802.json",
+      "sha256": "f2fa794138d41592d6290b585314f71ae2c70c2ade94de0dbad39a373983b73a",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-bullet-coverage-242485802.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-bullet-coverage-3058262.json",
+      "sha256": "88cba82eb60278fcd1608426dd6e3c944d880234141baaf9e6e38aa0ce86f6b4",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-bullet-coverage-3058262.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-bullet-coverage-318066599.json",
+      "sha256": "6d5c7665bfd372fff101c718e1fb8ca7346d4ef7ecca5226aeff8b3211f88d6e",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-bullet-coverage-318066599.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-bullet-coverage-412789991.json",
+      "sha256": "d70437822e0c3492cf4d42278f93e0360e0105325d37a1b6e29737d9d7718c9c",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-bullet-coverage-412789991.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-bullet-coverage-442392558.json",
+      "sha256": "73521f19d95bc4105a947a3fbaa6008f27f29789345598e70b21e613702ee7ed",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-bullet-coverage-442392558.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-bullet-coverage-451597082.json",
+      "sha256": "0bc46779c122e5b73827ea68e3a7f9b7e9c3c2106ada62e1d4caaa1f9ead7064",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-bullet-coverage-451597082.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-bullet-coverage-544069757.json",
+      "sha256": "92287abba002f4f0ce69cbbf3b13e70ef780a4daf10ec972911655ef3779ad14",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-bullet-coverage-544069757.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-bullet-coverage-690052924.json",
+      "sha256": "2735dc81617e7f6385d75c0c8c51a6ef31359ac2f683dcc6469c54aca50ff322",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-bullet-coverage-690052924.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-bullet-coverage-691389177.json",
+      "sha256": "37905c8b23993dfee68b94390e6516eeed98b9d6648b2ea1314740523dff2c22",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-bullet-coverage-691389177.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-bullet-coverage-694480632.json",
+      "sha256": "09633eb772ac34ab38ef0d8ca4a2f1b69776592a00cbdaf8744eaa9e170efa35",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-bullet-coverage-694480632.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-bullet-coverage-747407587.json",
+      "sha256": "c126bf1edad44d3986c2da1a9c501d91924a9b576faa7e7bb4a13797eaeea093",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-bullet-coverage-747407587.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-bullet-coverage-849895360.json",
+      "sha256": "9d718d01658403172a32c2e2090b2baf2386268c5f63e228a51c6e8b6be6c613",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-bullet-coverage-849895360.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-micro-components-1081256856.json",
+      "sha256": "4c222ff78da141f56bb77aa614bb5935d68e5f447d68a4db2a2842cb995add38",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-1081256856.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-micro-components-1095608545.json",
+      "sha256": "bb035e0a80d7adc42262db48f80b26cd68ce420c7efe65ab6b20ac0b8f1eb977",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-1095608545.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-micro-components-1160043666.json",
+      "sha256": "24cb15e3e7b36d89727b851c61963b95a90fe847c6fea3911506c3ba72807f69",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-1160043666.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-micro-components-122309352.json",
+      "sha256": "db49ebb05f720c5e5c660587edacfce5df62b8aa5e7ecdeca3bbc74e02caba92",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-122309352.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-micro-components-1233716070.json",
+      "sha256": "f6b768b1e59e5af30024271bb2468bca19d5f96a06022f19e3af85af214d1b3f",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-1233716070.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-micro-components-1243332338.json",
+      "sha256": "f81a164a6f03a04366467c29957eeada2469a5eb990c914e839be65f9fb3181e",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-1243332338.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-micro-components-1419985368.json",
+      "sha256": "b31bf2eb919a399b45a2963226edd7029618ccb12983d4064a58125c0217ebdf",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-1419985368.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-micro-components-1467199474.json",
+      "sha256": "41b8d933eb315f26ad9081dbcef920939fb4407e61d19d870ebad04a8962db7e",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-1467199474.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-micro-components-1516512333.json",
+      "sha256": "7e7ad39ad102e76be4b437b795244fe2c1d20b2a88699be7031cc75cc2e76622",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-1516512333.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-micro-components-1542962603.json",
+      "sha256": "b53d23714202d53d263df80988ec7f41857a492a198e690f1c6db7e6325297e1",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-1542962603.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-micro-components-1780921827.json",
+      "sha256": "d5b5af5418d8c723c524b7c05db88ee7d7aa1f82b42c12c27139f7e73b3deef7",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-1780921827.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-micro-components-1969674912.json",
+      "sha256": "a697c02b9ac1bea028073d0e90a566b6d994706fba28051ba74b267a69df16f6",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-1969674912.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-micro-components-2030139578.json",
+      "sha256": "87e8e293ceb11a82f451cfcfe3610e62fd9d9318c44f72ae51e4ea36aee7aa6a",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-2030139578.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-micro-components-2114814267.json",
+      "sha256": "47c145ee09089f4075bd14c145142b353fc84c6446ffa29a258e7f78019f6bc4",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-2114814267.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-micro-components-242485802.json",
+      "sha256": "228d607af856eef382c6497ec13fe6c870ee4ecb1eb5c8e6d09ad9b14a19397c",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-242485802.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-micro-components-3058262.json",
+      "sha256": "93d4815fb889a529dbc0b7c13de5aedc7bb0a9b66d747879ee2a2ecf540c7b69",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-3058262.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-micro-components-318066599.json",
+      "sha256": "be703b3bf9b82aa261c18dbecb7d70fc95d2ccc81a6dc640b951ae7d7efa0546",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-318066599.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-micro-components-412789991.json",
+      "sha256": "542deaa8e75c07b32a1b004ecf1b155db0493fb5ead130f30214e18594f4ee79",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-412789991.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-micro-components-442392558.json",
+      "sha256": "6d30efe8d101a438ad2ed1988c3aa40c3b0c67759451e7ed5b71df858e0e2812",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-442392558.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-micro-components-451597082.json",
+      "sha256": "ca9ab2e5b1dcad902e19298610b079076ccd21e50b84644331087e0ba56b9b24",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-451597082.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-micro-components-544069757.json",
+      "sha256": "e605776dddf33ede87a82a787f09785aa48a92224c06cb560264b2b5ef916eba",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-544069757.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-micro-components-690052924.json",
+      "sha256": "d7d9b401c7c27719e54afea4a18daa0430ecf30b74bb8fb9efc747a0424dd1e7",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-690052924.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-micro-components-691389177.json",
+      "sha256": "75bf62bcfd5950318b3e1a18277483ad63743aacf7cfdb1e4ce6e6c45a081026",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-691389177.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-micro-components-694480632.json",
+      "sha256": "655d3b8e9b4c1a2db70f2efafca4c53fb92b2d4809d9ef0264e33c5fee23a6d0",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-694480632.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-micro-components-747407587.json",
+      "sha256": "07104bc2a7146fb01bd845bd83a9ca8777f895f4e531dc366d1b913c906b4f72",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-747407587.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/independent-micro-components-849895360.json",
+      "sha256": "6db0a1c605f7c65d4288b7a0e3a4f3d1af1848dcf416d4eee61f4ea3fd57f2de",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\independent-micro-components-849895360.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/plan.json",
+      "sha256": "5705743d64d28fdf3d6174229a28730f56e0d8c8669d32e5d2765a287558016f",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\plan.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/independent-audits/status.json",
+      "sha256": "c4bc1212292cc4bdaf197c4968bb7c05fbdfccc0c95eee8351db60b84901769b",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\independent-audits\\status.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/tail-reviews/1969674912/independent-micro-components-1969674912.json",
+      "sha256": "a697c02b9ac1bea028073d0e90a566b6d994706fba28051ba74b267a69df16f6",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\tail-reviews\\1969674912\\independent-micro-components-1969674912.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/tail-reviews/1969674912/independent-secondary-tail-1969674912.json",
+      "sha256": "824a611422e0fd11d2765a64460144f962b5d45f74a05cd4a630f0eebac84489",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\tail-reviews\\1969674912\\independent-secondary-tail-1969674912.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/tail-reviews/2114814267/independent-micro-components-2114814267.json",
+      "sha256": "47c145ee09089f4075bd14c145142b353fc84c6446ffa29a258e7f78019f6bc4",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\tail-reviews\\2114814267\\independent-micro-components-2114814267.json"
+    },
+    {
+      "path": "evidence/yachie-guard-old26-20261225/tail-reviews/2114814267/independent-secondary-tail-2114814267.json",
+      "sha256": "5603573de106ee26f3d7bb6f97839067558f71750e7c35b125d39ea981e95047",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-old26-20261225\\tail-reviews\\2114814267\\independent-secondary-tail-2114814267.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/134034188-bullet-audit.log",
+      "sha256": "7679bb4256aad03d3325e19a2612b51d9fd1a09843c3452405f59dc906e96d4d",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\134034188-bullet-audit.log"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/134034188-coverage.log",
+      "sha256": "44855509eefddbe39781b5caf7412fc5057b816c20a013ffabd3c316f4094888",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\134034188-coverage.log"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/134034188-independent-micro-review.log",
+      "sha256": "73d793888b34fc254154b5dfad3f1c05ca1455597683b3a24051f85f48ba5535",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\134034188-independent-micro-review.log"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/134034188-native-attempt1.log",
+      "sha256": "ff8af9a57b2d745da395371ac8f83f28e24ed87b78b63c9ac97a6d9a5b593425",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\134034188-native-attempt1.log"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/134034188-native-audit-attempt1.log",
+      "sha256": "3f3909ed5be8dc45a46936b7795f48b3bad562cd95362dd071ae18671660b290",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\134034188-native-audit-attempt1.log"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/134034188-web-first-attempt.log",
+      "sha256": "766ff4d8c7edeac9e69e8e79cccd3f53baf0a20505077cc9468440f9a678c1f8",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\134034188-web-first-attempt.log"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/1344359929-bullet-audit.log",
+      "sha256": "2c1eec70d5a4e1284783d4fef05b0b1fa66c394b0f0dee4061f5945f597208ae",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\1344359929-bullet-audit.log"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/1344359929-coverage.log",
+      "sha256": "5c3419bd41799aa239aa6dca50d497dc9f0a2fd6c73f079dd4b7df09a060d28c",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\1344359929-coverage.log"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/1344359929-independent-micro-review.log",
+      "sha256": "14935905a6373baf9d2514312780fea0b21e9972c048a4437c105b834c242916",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\1344359929-independent-micro-review.log"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/1344359929-native-attempt1.log",
+      "sha256": "4c64cbecd79bbe9912ed7370dcf86309e393e6e6aae28907227c8a18ed9182b5",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\1344359929-native-attempt1.log"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/1344359929-native-audit-attempt1.log",
+      "sha256": "ce9bc5dcfbb4d8df46fc990355d974730b393e2ffe126638fe87c937088e6cbd",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\1344359929-native-audit-attempt1.log"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/1344359929-web-first-attempt.log",
+      "sha256": "7e7c414764fc3e0eb12ffdee555924f77ffb10f199bc2c79a65754a83e442114",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\1344359929-web-first-attempt.log"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/2000635715-bullet-audit.log",
+      "sha256": "7679bb4256aad03d3325e19a2612b51d9fd1a09843c3452405f59dc906e96d4d",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\2000635715-bullet-audit.log"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/2000635715-coverage.log",
+      "sha256": "d18c5c6e556b366b45e67dc9f449574ed1c44f5c1cb38373ea21614a214da001",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\2000635715-coverage.log"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/2000635715-independent-micro-review.log",
+      "sha256": "c49cadddc2d827ce4e250c28d1267ef5a73a735767dc4f0fce7b8f2b07f650b7",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\2000635715-independent-micro-review.log"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/2000635715-native-attempt1.log",
+      "sha256": "d1769c66aa5fd1e89425499d627eb092001fdd51b2dca753bc50e4d9022455ca",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\2000635715-native-attempt1.log"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/2000635715-native-audit-attempt1.log",
+      "sha256": "b013a32222fa9f5dede077c4dfbe809db983e985577414501f2a239c430ec95d",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\2000635715-native-audit-attempt1.log"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/2000635715-web-first-attempt.log",
+      "sha256": "c9ff8936f9065b0c724160f2ae45dcb9f4457496555272614faaa36412d028db",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\2000635715-web-first-attempt.log"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/397595005-bullet-audit.log",
+      "sha256": "2c1eec70d5a4e1284783d4fef05b0b1fa66c394b0f0dee4061f5945f597208ae",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\397595005-bullet-audit.log"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/397595005-coverage.log",
+      "sha256": "63b001030e3887a3159ee283cee3ac8c77e15d63c8a1cd893291f9c593977a8e",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\397595005-coverage.log"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/397595005-independent-micro-review.log",
+      "sha256": "5d8fc5ea68d9da5f92c76d1e1b932a4b80b1f07608aeaab48e80917dacb749ae",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\397595005-independent-micro-review.log"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/397595005-native-attempt1.log",
+      "sha256": "5eb5ff96709d47ab26861c7c129322777e36dc10728ba7af6cec75e9ebc49df5",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\397595005-native-attempt1.log"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/397595005-native-audit-attempt1.log",
+      "sha256": "cd5e6ab4cc3cb64bd6dce6951bdb1d7e496829925a15aa654fa2abbb3530b0fb",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\397595005-native-audit-attempt1.log"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/397595005-web-first-attempt.log",
+      "sha256": "b9a36dd16b97922ef8723fc3a3ab09eacd435d7a7acd873347a1a080e08599c7",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\397595005-web-first-attempt.log"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/986065565-bullet-audit.log",
+      "sha256": "2c1eec70d5a4e1284783d4fef05b0b1fa66c394b0f0dee4061f5945f597208ae",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\986065565-bullet-audit.log"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/986065565-coverage.log",
+      "sha256": "83c574580903101d10e81812812f75fb11c6e3303e9bdb49e46252e846ded050",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\986065565-coverage.log"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/986065565-independent-micro-review.log",
+      "sha256": "40e2da0fa72ff12d0b996527c531cf0d8029931d1cec9c7ded2166ba6454b916",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\986065565-independent-micro-review.log"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/986065565-native-attempt1.log",
+      "sha256": "8bf70611a5f54c14bf00ff41544061cbcd0341f20e1f050b7e95ee5624f0aec3",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\986065565-native-attempt1.log"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/986065565-native-audit-attempt1.log",
+      "sha256": "0704c4e755efa9bb9431044690e29fcd3f87ccec89f556b335d758eeab7861ee",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\986065565-native-audit-attempt1.log"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/986065565-web-first-attempt.log",
+      "sha256": "8f38543af1807880a0d6595344c92a56c1e6ad38677a59baa756d6d76d2ab8fa",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\986065565-web-first-attempt.log"
+    },
+    {
+      "path": "tools/yachie-guard-b17-source-freeze-20261225.json",
+      "sha256": "ab06ffe11f96456e83e3160b030bd908c5dc54769b7277c8d609caa9900ffb3d",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\yachie-guard-b17-source-freeze-20261225.json"
+    },
+    {
+      "path": "tools/audit-yachie-b18-completion-20261226.py",
+      "sha256": "0b0c90f61fae4d453114568f27c29c2ed6fbd92e3a1131c0ef40a7176641ec85",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\audit-yachie-b18-completion-20261226.py"
+    },
+    {
+      "path": "tools/publish-yachie-guard-b18-20261226.py",
+      "sha256": "12d7c708f8f42a11b85ee971260a0f3e69bf964cb900cb47c3d3bfcf389cb3ad",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\publish-yachie-guard-b18-20261226.py"
+    },
+    {
+      "path": "tools/resume-yachie-guard-b18-20261226.py",
+      "sha256": "9fb6560ec353cb1bafba9ad5b8248b0e4a3389d2b920d46932674583227daa29",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\resume-yachie-guard-b18-20261226.py"
+    },
+    {
+      "path": "tools/continue-yachie-guard-b18-frozen-review-20261226.py",
+      "sha256": "c1de2585a382db4733844a57fb6f95c16391532f5d4910e9b86074851b17b440",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\continue-yachie-guard-b18-frozen-review-20261226.py"
+    },
+    {
+      "path": "tools/run-yachie-guard-b18-20261226.py",
+      "sha256": "6e03438ebb0191b5163e0ede9f14e0a1f5fdd883c0215b11c0d69fc8024d025c",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\run-yachie-guard-b18-20261226.py"
+    },
+    {
+      "path": "tools/audit-inactive-round-zero-coverage-v1.py",
+      "sha256": "bc152940e5210dfb98156447b97091a6d60669c731f170b66bb56c72234f8c96",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\audit-inactive-round-zero-coverage-v1.py"
+    },
+    {
+      "path": "tools/audit-secondary-tail-readonly-bounded-v2.py",
+      "sha256": "466dde250d5083dd14f701434fe2db80f1657cad5b7fa0c1ba50847b2fb90c35",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\audit-secondary-tail-readonly-bounded-v2.py"
+    },
+    {
+      "path": "tools/audit-yachie-native.py",
+      "sha256": "b5b23240fa09b342ac67316818d645ddfd94d3bbfbabe5d4491e0b0734da82fc",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\audit-yachie-native.py"
+    },
+    {
+      "path": "tools/audit-gameplay-micro-components-v3.py",
+      "sha256": "356f1f7f0598d93da40b3cf73bf10c26b84fba35f61d84eba55bb414777fee25",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\audit-gameplay-micro-components-v3.py"
+    },
+    {
+      "path": "tools/audit-bullet-unordered-matching.py",
+      "sha256": "2ae03062c088665c1597a9ca71b0dc1d26c96bbd592290b26dc5bb5ecaa3e50a",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\audit-bullet-unordered-matching.py"
+    },
+    {
+      "path": "tools/audit-bullet-coverage-bounded-tail-v2.py",
+      "sha256": "5a69e33684213784eb664a77d1f31da8ca8eabd2ceeb0c3c15628513f07ae086",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\mamizou-tools-20261206\\audit-bullet-coverage-bounded-tail-v2.py"
+    },
+    {
+      "path": "tools/audit-bullet-bounded-frames-r336.py",
+      "sha256": "900727a9cf919837d972ecfd2dc041cfd21e965a9d84593daaa8a0f13d68d857",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-tools-20261201\\audit-bullet-bounded-frames-r336.py"
+    },
+    {
+      "path": "tools/check-web.mjs",
+      "sha256": "268d69ccc6654ac3e6432ab94be8ee92038290080f5ead73d2409566eda84629",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\ports\\th19\\tools\\parity\\check-web.mjs"
+    },
+    {
+      "path": "tools/native-trace.mjs",
+      "sha256": "2bd220575af90de1f23caf3279e06aeb1bc2a76e29a4c6c669b2a0bd0f288def",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\ports\\th19\\tools\\parity\\native-trace.mjs"
+    },
+    {
+      "path": "tools/capture-memory.mjs",
+      "sha256": "fdfc2178e49b0527282bed2151b7531d6afea89c3ed4e5bf2b0eab84b37b2936",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\ports\\th19\\tools\\parity\\capture-memory.mjs"
+    },
+    {
+      "path": "tools/capture-native.py",
+      "sha256": "22d9eb2886c25178b4ace8975fe8b9e73940df89af2acc3fa154386678574eac",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\ports\\th19\\tools\\parity\\capture-native.py"
+    },
+    {
+      "path": "tools/windows-server-960.cfg",
+      "sha256": "04c7991dbddf2ab9cb097cb92b5e70f7cef1ce4ad982e4ae64ec4122be26feea",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\windows-server-960.cfg"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/1344359929/bullet-tolerance-audit.json",
+      "sha256": "13b325f3601e2f8fab6b76716b865d8a5e438a29e1fc70d62c820e301ee530d5",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\yachie-capture-live-20261226-guard-b18-fresh-five\\th19-web-hy54iw\\bullet-tolerance-audit.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/1344359929/capture.json",
+      "sha256": "254ea7738a7b843ff8d038b3dfb44310dd509d627fa6d6b311f1a95b93940e30",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\native-1344359929\\present-x1pis38m\\capture.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/397595005/bullet-tolerance-audit.json",
+      "sha256": "13b325f3601e2f8fab6b76716b865d8a5e438a29e1fc70d62c820e301ee530d5",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\yachie-capture-live-20261226-guard-b18-fresh-five\\th19-web-adyjEH\\bullet-tolerance-audit.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/397595005/capture.json",
+      "sha256": "fb7f7a2c1217ee4179d64178d9f798e9ac231c4bda19371de6bbfe1ec1bf12b4",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\native-397595005\\present-carhdarv\\capture.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/2000635715/bullet-tolerance-audit.json",
+      "sha256": "2e013e5aec2e850de9ddd81eb37ee38bbb849f80f34cae4697335c016774f8c6",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\yachie-capture-live-20261226-guard-b18-fresh-five\\th19-web-FJ4Vu5\\bullet-tolerance-audit.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/2000635715/capture.json",
+      "sha256": "b75862c5b94122ec28dc7f5d6ce77f35949923a51daa1d183693b4f1d1095933",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\native-2000635715\\present-wfkq57gz\\capture.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/134034188/bullet-tolerance-audit.json",
+      "sha256": "2e013e5aec2e850de9ddd81eb37ee38bbb849f80f34cae4697335c016774f8c6",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\yachie-capture-live-20261226-guard-b18-fresh-five\\th19-web-fZoZxp\\bullet-tolerance-audit.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/134034188/capture.json",
+      "sha256": "2889eac665b5d9fb724dabbe5c02fa6ff8f45dd961ca4f266cfb07a55662d341",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\native-134034188\\present-ca2pa4jx\\capture.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/986065565/bullet-tolerance-audit.json",
+      "sha256": "13b325f3601e2f8fab6b76716b865d8a5e438a29e1fc70d62c820e301ee530d5",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\yachie-capture-live-20261226-guard-b18-fresh-five\\th19-web-oxy6x5\\bullet-tolerance-audit.json"
+    },
+    {
+      "path": "evidence/yachie-guard-b18-fresh-five-20261226/986065565/capture.json",
+      "sha256": "316237265013dd2e5597bfcad4f8a4e4150d8e85fc5fe6f2d5655c2d2eab1961",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yachie-guard-b18-fresh-five-20261226\\native-986065565\\present-k69uj08n\\capture.json"
+    },
+    {
+      "path": "screenshots/yachie-guard-b18-20261226/134034188/frame-12000.png",
+      "sha256": "5d70bbd252e1d0cdfa0aa96aca634159e518fd88f938eeb8d71ac10b6fa95f31",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b18-20261226\\134034188\\frame-12000.png"
+    },
+    {
+      "path": "screenshots/yachie-guard-b18-20261226/134034188/frame-32386.png",
+      "sha256": "7186fe6e21a4320354593a9706a20d6badcee8df4d30febf9030ddd487b45dc4",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b18-20261226\\134034188\\frame-32386.png"
+    },
+    {
+      "path": "screenshots/yachie-guard-b18-20261226/134034188/pairs.json",
+      "sha256": "3a5cb51d91fc93b3e9049ec29fa1b82545e608ead8798524bd3c4c39213083cf",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b18-20261226\\134034188\\pairs.json"
+    },
+    {
+      "path": "screenshots/yachie-guard-b18-20261226/1344359929/frame-12000.png",
+      "sha256": "233377ccd81ec4621522237c46821a1d2ce993d5d460b6c336105272fdaee392",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b18-20261226\\1344359929\\frame-12000.png"
+    },
+    {
+      "path": "screenshots/yachie-guard-b18-20261226/1344359929/frame-33370.png",
+      "sha256": "29c4beaf63904ec35ea6b1c19f014de82ba5e1980a84bf63c3e08c4f4bc0b4fc",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b18-20261226\\1344359929\\frame-33370.png"
+    },
+    {
+      "path": "screenshots/yachie-guard-b18-20261226/1344359929/pairs.json",
+      "sha256": "3f8ac01d683d5d83cb8233409a9b8aa5930cb2c219c76c117d8524910264c99b",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b18-20261226\\1344359929\\pairs.json"
+    },
+    {
+      "path": "screenshots/yachie-guard-b18-20261226/2000635715/frame-12000.png",
+      "sha256": "b51c1a465a1249449ded0c612abc0f47393aeafab057d4a9e77bdfb8c7f3f25f",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b18-20261226\\2000635715\\frame-12000.png"
+    },
+    {
+      "path": "screenshots/yachie-guard-b18-20261226/2000635715/frame-34080.png",
+      "sha256": "b1ec8d2eeee919959149e81ec8df75b8074c639c7a561d360100e022d2ddda65",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b18-20261226\\2000635715\\frame-34080.png"
+    },
+    {
+      "path": "screenshots/yachie-guard-b18-20261226/2000635715/pairs.json",
+      "sha256": "49bcba4a6926bf7cc3535d65006fe0e345dc55270489013430608108527878cc",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b18-20261226\\2000635715\\pairs.json"
+    },
+    {
+      "path": "screenshots/yachie-guard-b18-20261226/397595005/frame-12000.png",
+      "sha256": "15d5c7e1eb68bdabe7882b4af674a42d9eb408a8a735a53d8cf0b0abcb7a75ad",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b18-20261226\\397595005\\frame-12000.png"
+    },
+    {
+      "path": "screenshots/yachie-guard-b18-20261226/397595005/frame-31448.png",
+      "sha256": "206385407647d7330cbf37a7b72e71650a85ee277d62546889343cba18fa4f4c",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b18-20261226\\397595005\\frame-31448.png"
+    },
+    {
+      "path": "screenshots/yachie-guard-b18-20261226/397595005/pairs.json",
+      "sha256": "e3ec2079d1d5dc18c3f6857b0c30b8685bee5720b084db158c4a3757db67766a",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b18-20261226\\397595005\\pairs.json"
+    },
+    {
+      "path": "screenshots/yachie-guard-b18-20261226/986065565/frame-12000.png",
+      "sha256": "c4b5849c07753658d489d15b8199624770d7b3cb885449b698371de2f0477dde",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b18-20261226\\986065565\\frame-12000.png"
+    },
+    {
+      "path": "screenshots/yachie-guard-b18-20261226/986065565/frame-35066.png",
+      "sha256": "a3652475796c1b7509290c2863998cb300c98fd0686a34c14af61546217e531b",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b18-20261226\\986065565\\frame-35066.png"
+    },
+    {
+      "path": "screenshots/yachie-guard-b18-20261226/986065565/pairs.json",
+      "sha256": "c94cc6ff66c0c3c6f2a606fb36bcaabd37c7d0040d912f8304737886aab2d8ad",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b18-20261226\\986065565\\pairs.json"
+    },
+    {
+      "path": "screenshots/yachie-guard-b17-20261225/1486396498/frame-12000.png",
+      "sha256": "cc7399853d108cf5ef08a9e14cab4d19fc9f605e9e06f0ebfc3a726da1603734",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b17-20261225\\1486396498\\frame-12000.png"
+    },
+    {
+      "path": "screenshots/yachie-guard-b17-20261225/1486396498/frame-30570.png",
+      "sha256": "4acd1c29faaf3927a55117e2ffe3e37060fbd54207df72b07da2157e4822b02a",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b17-20261225\\1486396498\\frame-30570.png"
+    },
+    {
+      "path": "screenshots/yachie-guard-b17-20261225/1486396498/pairs.json",
+      "sha256": "023ecc7583c220a394c7cbf1732937feef283a58c577595479592b458d175b61",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b17-20261225\\1486396498\\pairs.json"
+    },
+    {
+      "path": "screenshots/yachie-guard-b17-20261225/1792395951/frame-12000.png",
+      "sha256": "f49e61124aa6d309d0e318dfea64e3ffafca31f9f1f736e0b2ee14571c37ca22",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b17-20261225\\1792395951\\frame-12000.png"
+    },
+    {
+      "path": "screenshots/yachie-guard-b17-20261225/1792395951/frame-34083.png",
+      "sha256": "2da7d5e785770dddbe1b0654d9dde7aa4d86e6bcb6437cfac86178e200b20a3f",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b17-20261225\\1792395951\\frame-34083.png"
+    },
+    {
+      "path": "screenshots/yachie-guard-b17-20261225/1792395951/pairs.json",
+      "sha256": "8fe3957bd8a2691d52848086ccba668091a4750881c24097f5320284e07d1e90",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b17-20261225\\1792395951\\pairs.json"
+    },
+    {
+      "path": "screenshots/yachie-guard-b17-20261225/1961649077/frame-12000.png",
+      "sha256": "ce82ab6f013183071b992b19f6e0dea5e3a00bcaac3302d8d8027b02e4837f5f",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b17-20261225\\1961649077\\frame-12000.png"
+    },
+    {
+      "path": "screenshots/yachie-guard-b17-20261225/1961649077/frame-33545.png",
+      "sha256": "0f604a9ccd8db29aef1a60172bc754f43635ca96b6f2d5c2601a75c40944ca42",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b17-20261225\\1961649077\\frame-33545.png"
+    },
+    {
+      "path": "screenshots/yachie-guard-b17-20261225/1961649077/pairs.json",
+      "sha256": "98ee8cb4eb2adaf07a2b594eedebd3c80477b0221f9dfa8093a3788306115dd7",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b17-20261225\\1961649077\\pairs.json"
+    },
+    {
+      "path": "screenshots/yachie-guard-b17-20261225/2093109695/frame-12000.png",
+      "sha256": "260caf087d964b71846dc6bcf928da4876cbef92df364b45572a90e65c5cf70b",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b17-20261225\\2093109695\\frame-12000.png"
+    },
+    {
+      "path": "screenshots/yachie-guard-b17-20261225/2093109695/frame-34226.png",
+      "sha256": "c0edd139da129c5e8a07c0870b7e73c29d2fea9c42394f1211d69f28bd6a5d38",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b17-20261225\\2093109695\\frame-34226.png"
+    },
+    {
+      "path": "screenshots/yachie-guard-b17-20261225/2093109695/pairs.json",
+      "sha256": "07142355b564934200fcac9d76042ae8bd7f6a772c8c162f2f127397ff54bebc",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b17-20261225\\2093109695\\pairs.json"
+    },
+    {
+      "path": "screenshots/yachie-guard-b17-20261225/222591407/frame-11364.png",
+      "sha256": "e176054c25bca95c27f1fb27bff30e0addad17185f87f22a11580850cd7fd602",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b17-20261225\\222591407\\frame-11364.png"
+    },
+    {
+      "path": "screenshots/yachie-guard-b17-20261225/222591407/frame-33244.png",
+      "sha256": "817518a00699691c7831e6571559a29d508ba87d06b9129e57030b127dba9762",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b17-20261225\\222591407\\frame-33244.png"
+    },
+    {
+      "path": "screenshots/yachie-guard-b17-20261225/222591407/pairs.json",
+      "sha256": "b530aadd0e81519f583d3e80bafd2047e4d60a3e9e061af817cb09e34a052529",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-b17-20261225\\222591407\\pairs.json"
+    },
+    {
+      "path": "screenshots/yachie-guard-fix-20261225/after/frame-13117.png",
+      "sha256": "38800afceef49c968faf90cfa7ebfcbacb823ff2b1f7e536fa1ac0f0dd2a38e7",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-fix-20261225\\after\\frame-13117.png"
+    },
+    {
+      "path": "screenshots/yachie-guard-fix-20261225/after/frame-13118.png",
+      "sha256": "717301e9c3972ab51e36aca80c0acf63f681e94027a4ae9f0c7b8ee01fdef451",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-fix-20261225\\after\\frame-13118.png"
+    },
+    {
+      "path": "screenshots/yachie-guard-fix-20261225/after/pairs.json",
+      "sha256": "a47ed59537cec1790e92ad67e0be2240c3b35b88c74984e8e11b8059f0fd9cf8",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-fix-20261225\\after\\pairs.json"
+    },
+    {
+      "path": "screenshots/yachie-guard-fix-20261225/before/frame-13117.png",
+      "sha256": "fa6ac4293e8e78a4baa4aa2efec662f1f586dbfa659b190ef298e1db2d71ae73",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-fix-20261225\\before\\frame-13117.png"
+    },
+    {
+      "path": "screenshots/yachie-guard-fix-20261225/before/frame-13118.png",
+      "sha256": "9a36780eea280b345b89de1055eef1237a399a7aaa6c218bc884f6c50cd0e8e5",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-fix-20261225\\before\\frame-13118.png"
+    },
+    {
+      "path": "screenshots/yachie-guard-fix-20261225/before/pairs.json",
+      "sha256": "7cf71adc41052ebcbfa4bbe2702f2d4fa8ce917c8dfc7b2dbfd11a53928238f1",
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yachie-guard-fix-20261225\\before\\pairs.json"
+    }
+  ],
+  "wasmSha256": "6ff39871cfccdba9a2a4383c635ed6d126d0d9d2a14efa9624fc2b015c2aa5dd",
+  "rawTracesStoredLocally": true
+}
