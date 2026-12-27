@@ -2,7 +2,7 @@ import {createRequire} from 'node:module';
 import {spawn} from 'node:child_process';
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import {join, resolve} from 'node:path';
-import {startServe, REPO_ROOT} from './serve.mjs';
+import {startServe, REPO_ROOT} from '../../../../../tests/th13/multiplayer/serve.mjs';
 
 const require = createRequire(import.meta.url);
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || `${process.env.HOME}/work/pw/node_modules/playwright-core`);

@@ -173,7 +173,7 @@
 
 | 里程碑 | 状态 | 验证入口 |
 | --- | --- | --- |
-| M1 模拟/呈现/副作用拆分 | 已验证 | `tests/multiplayer/run-native.sh --through M1 --scope current`；browser `m1.*` |
+| M1 模拟/呈现/副作用拆分 | 已验证 | `node ../../tests/th13/multiplayer/native-runner.mjs --through M1 --scope current --report <path>`；browser `m1.*` |
 | M2 一套世界多席 | 已验证 | `--through M2`（含单席 SP 等价 case） |
 | M3 目标/碰撞/共享资源 | 已验证 | `--through M3`（8 case） |
 | M4 全队灵界（RULES v2） | 已验证 | `--through M4`（8 case，含 R-T9 代数守卫负控） |
@@ -231,10 +231,10 @@
 
 ```sh
 node portable/build.mjs                                   # 生产构建
-bash tests/multiplayer/run-native.sh --through M9 --scope cumulative \
-     --source-digest <gate-digest> --report <path>          # native 56 case
-node tests/multiplayer/acceptance.mjs --through M9 \
-     --source-digest <gate-digest> --report <path>          # browser 35 case
+node ../../tests/th13/multiplayer/native-runner.mjs --through M9 --scope cumulative \
+     --report <native-report>
+node ../../tests/th13/multiplayer/browser-runner.mjs --through M9 \
+     --report <browser-report>
 sh tests/combat/run.sh && bash tests/e2e/run.sh            # 单席回归
 ```
 
