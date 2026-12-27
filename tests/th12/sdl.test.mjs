@@ -4,6 +4,7 @@ import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname, join, relative, resolve} from 'node:path';
 import test, {after} from 'node:test';
+import {verifySdlMixer} from './sdl-audio.mjs';
 
 const ports = ['th12', 'th12-mp'];
 const local = ports.find(port => relative(resolve(import.meta.dirname, '../../ports', port), process.cwd()) === '');
@@ -22,6 +23,8 @@ after(() => {
 for (const port of local ? [local] : ports) {
   const {sdlBuildInputs, verifySdlBuild, practiceEnabled = false} =
     await import(`../../ports/${port}/scripts/sdl-build-inputs.mjs`);
+
+  test(`${port} SDL mixer recovers paused music without muting effects`, t => verifySdlMixer(t, port));
 
   function fixture(t) {
     const checkout = mkdtempSync(join(tmpdir(), 'th12-sdl-'));
