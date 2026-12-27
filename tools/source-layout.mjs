@@ -4,7 +4,7 @@ import {basename, join, relative} from 'node:path';
 const roots = ['web/cpp', 'portable', 'tests'];
 const sourceExtension = /\.(cpp|hpp|inc|h)$/;
 const skippedDirectories = new Set(['third_party', 'build', 'node_modules']);
-const generated = new Set(['MsgPlayerCp932.hpp', 'deflate_golden.hpp', 'color01_expected.hpp', 'rgba64_png.hpp']);
+const generated = new Set(['MsgPlayerCp932.hpp', 'color01_expected.hpp']);
 const singleOf = {'th13-mp': 'th13'};
 
 export function formatTargets(portDir) {

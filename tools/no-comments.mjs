@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 
 const roots = ['container', 'portable', 'tests', 'tools', 'web'];
 const skipped = new Set(['__pycache__', 'artifacts', 'assets', 'build', 'node_modules', 'third_party']);
-const generated = new Set(['MsgPlayerCp932.hpp', 'color01_expected.hpp', 'deflate_golden.hpp', 'rgba64_png.hpp']);
+const generated = new Set(['MsgPlayerCp932.hpp', 'color01_expected.hpp']);
 const kinds = {'.cpp': 'c', '.h': 'c', '.hpp': 'c', '.inc': 'c', '.java': 'c', '.css': 'css',
   '.mjs': 'js', '.js': 'js', '.html': 'html', '.sh': 'sh', '.py': 'py'};
 const clangFormat = /^\/\/\s*clang-format\s+(?:off|on)\b/;
