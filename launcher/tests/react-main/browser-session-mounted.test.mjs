@@ -2524,32 +2524,41 @@ test('actual BrowserLauncher: the game strip supports single and multiple filter
   assert.ok(directorySocket, 'real directory transport remained mounted during filter changes');
 });
 
-// A direct game query seeds the common filter before or after Launcher Host resolves.
 for (const timing of ['together', 'after-directory']) test(`actual BrowserLauncher: directory filters and the masthead guide across Host timing (${timing})`, async () => {
-  const f = await mountBrowser({initial: '/lobby.html?game=th07mp&keep=a%20b', holdHost: timing === 'after-directory' ? 'launcher' : true, host: subsetHost(['th06', 'th07'])});
-  if (timing === 'after-directory') await until(() => env.document.querySelector('[data-lobby-icon="th07mp"][aria-pressed="true"]'), 'actual directory views TH07 before Launcher Host');
-  await React.act(async () => {f.releaseHost();}); await tick();
-  await until(() => env.document.querySelector('[data-lobby-icon="th07mp"][aria-pressed="true"]'), 'actual directory views TH07');
-  assert.equal(node('[data-lobby-toggle="th07mp"]').getAttribute('aria-checked'), 'true');
-  assert.equal(f.fetches.filter(item => new URL(item.url).pathname.endsWith('/site-manifest.json')).length, 2);
+  const keep = 'keep=a%20b&flag&empty=&keep=%2f%2F&raw=~';
+  const directory = `/lobby.html?${keep}&lang=ja`;
+  const f = await mountBrowser({initial: `/lobby.html?%67ame=th07mp&${keep}&game=th06mp&lang=ja#rooms`, actualHistory: true,
+    holdHost: timing === 'after-directory' ? 'launcher' : true, host: subsetHost(['th06', 'th07'])});
+  const all = '.lobby-game-sidebar [data-book-category="all"]';
+  const th07 = '[data-lobby-rail-product="th07mp"]';
+  const th06 = '[data-lobby-rail-product="th06mp"]';
+  const th07Selected = () => env.document.querySelector(`${th07} [aria-pressed="true"]`);
+  if (timing === 'after-directory') await until(th07Selected, 'directory shows th07 before the launcher receives its manifest');
+  await React.act(async () => {f.releaseHost();});
+  await until(() => api.getTestSession().metadata.getSnapshot().phase === 'ready' && th07Selected(), 'directory keeps th07 after both responses');
+  assert.equal(node(`${th07} [role="checkbox"]`).getAttribute('aria-checked'), 'true');
   assert.equal(node('#lobbyOptionsDialog').open, false, 'the directory filter is not an instruction to open game settings');
-  assert.equal(env.document.querySelector('.lobby-support-links a[href*="/docs/multiplayer"]'), null);
-  assert.equal(new URL(currentUrl(), env.window.location.href).searchParams.get('game'), 'th07mp');
+  assert.deepEqual(new URLSearchParams(env.window.location.search).getAll('game'), ['th07mp']);
   assert.equal(playerOpen(), false); assert.deepEqual(f.navigations, []);
-  await click('.book-lobby-all');
-  await until(() => !new URL(currentUrl(), env.window.location.href).searchParams.has('game'), 'all multiplayer clears the viewed game');
-  await click('[data-lobby-icon="th07mp"]');
-  await until(() => new URL(currentUrl(), env.window.location.href).searchParams.get('games') === 'th07mp', 'row selects that product');
-  assert.equal(node('[data-lobby-toggle="th07mp"]').getAttribute('aria-checked'), 'true');
+  await click(all);
+  assert.equal(currentUrl(), `${directory}#rooms`);
+  await click(`${th07} [aria-pressed]`);
+  assert.equal(currentUrl(), `${directory}&games=th07mp#rooms`);
+  assert.equal(node(`${th07} [role="checkbox"]`).getAttribute('aria-checked'), 'true');
   assert.equal(node('#lobbyOptionsDialog').open, false, 'game options are not opened from the directory card');
-  await click('.book-lobby-all');
-  await click('[data-lobby-icon="th06mp"]');
+  await click(`${th06} [role="checkbox"]`);
+  assert.deepEqual(new URLSearchParams(env.window.location.search).getAll('games'), ['th07mp,th06mp']);
+  await click(`${th06} [aria-pressed]`);
   assert.equal(node('#lobbyOptionsDialog').open, false, 'viewing another game does not open settings');
-  assert.equal(node('[data-lobby-toggle="th06mp"]').getAttribute('aria-checked'), 'true');
-  await click('#mastheadMenuToggle');
-  const guide = node('#mastheadMenuPanel a[href*="/docs/multiplayer"]');
-  assert.equal(new URL(guide.href).pathname, '/docs/multiplayer');
-  assert.equal(env.document.querySelector('#mpGuideDialog'), null);
+  assert.equal(node(`${th07} [role="checkbox"]`).getAttribute('aria-checked'), 'false');
+  await click('#mastheadHelpToggle');
+  const guide = node('#mastheadHelpPanel a[href*="/docs/multiplayer"]');
+  assert.equal(guide.textContent, api.translate('ja', 'multiplayerGuide.title'));
+  assert.equal(guide.href, new URL('/docs/multiplayer?lang=ja', env.window.location.href).href);
+  assert.equal(currentUrl(), `${directory}&games=th06mp#rooms`);
+  assert.equal(node(`${th06} [role="checkbox"]`).getAttribute('aria-checked'), 'true');
+  await React.act(async () => {env.window.history.back();});
+  await until(() => currentUrl() === `/ja.html?${keep}#rooms`, 'Back returns to the library without stepping through filters');
 });
 
 test('directory falls back to a hosted game when a linked game has no multiplayer Runtime', async () => {
