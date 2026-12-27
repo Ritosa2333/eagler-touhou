@@ -4,11 +4,11 @@
 
 ## 选中多人目标
 
-在仓库根目录按[普通版容器说明](../../th13/docs/DEVELOPMENT.md#统一容器环境)准备镜像。使用共用脚本时传入 `--mp`。省略它会运行普通版，即使调用的脚本在多人目录内。
+在仓库根目录按[普通版容器说明](../../th13/docs/DEVELOPMENT.md#统一容器环境)准备镜像。容器命令需要 `--mp` 才会进入多人目录。验收命令要求明确指定模式。
 
 ```sh
 ports/th13/tools/container.sh --mp pwd
-ports/th13/tools/gate.sh --mp
+bash tests/th13/gate.sh --mp
 ```
 
 首条命令应输出 `/work/eagler-touhou/ports/th13-mp`。第二条命令构建 WASI 和 Web，运行多人套件并与[多人基线](https://github.com/Ritosa2333/eagler-touhou/blob/ef16d244171253eed5dcb45958779d59ddc687fe/archive/th13-refactor-baseline-20261124/baseline_th13_mp.json)比较。加 `--browser` 可运行浏览器套件，需要 `th13-shot` 镜像、游戏资源和字体。

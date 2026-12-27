@@ -91,6 +91,14 @@ function resolveCaseFile(portRelative) {
   return resolved;
 }
 
+export function requiredNativeCases(args) {
+  const stage = Number(args.through.slice(1));
+  const stages = args.scope === "cumulative"
+    ? Array.from({ length: stage }, (_, i) => i + 1)
+    : [stage];
+  return stages.flatMap((s) => NATIVE_REQUIRED[s].map((name) => `m${s}.${name}`));
+}
+
 function selectCases(args, mapping) {
   const nativeEntry = (id) => {
     const entry = mapping.native.get(id);
@@ -112,11 +120,7 @@ function selectCases(args, mapping) {
     }
     return selected;
   }
-  const stage = Number(args.through.slice(1));
-  const stages = args.scope === "cumulative"
-    ? Array.from({ length: stage }, (_, i) => i + 1)
-    : [stage];
-  const requiredIds = stages.flatMap((s) => NATIVE_REQUIRED[s].map((name) => `m${s}.${name}`));
+  const requiredIds = requiredNativeCases(args);
   const missing = requiredIds.filter((id) => !mapping.native.get(id));
   if (missing.length > 0) {
     console.error(`native-runner: missing required native cases (scope=${args.scope}):`);
@@ -373,7 +377,7 @@ async function main() {
 
     const blocks = [];
     let lastBlock = null;
-    for (const line of outcome.stdout.split("\n")) {
+    for (const line of outcome.stdout.split(/\r?\n/)) {
       const okMatch = line.match(/^(not )?ok \d+ - (.+)$/);
       if (okMatch) {
         lastBlock = { name: okMatch[2], failed: Boolean(okMatch[1]), assertions: 0 };
@@ -413,7 +417,7 @@ async function main() {
   process.exit(allPassed ? 0 : 1);
 }
 
-main().catch((err) => {
+if (import.meta.main) main().catch((err) => {
   console.error(`native-runner: ${err && err.stack ? err.stack : err}`);
   process.exit(1);
 });
