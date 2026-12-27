@@ -1,4 +1,7 @@
+import datetime
 import json
+import subprocess
+import sys
 import pathlib
 import runpy
 import tempfile
@@ -34,6 +37,27 @@ def decide(rows, tls='1145', capacity=None):
 
 
 class SelectionTests(unittest.TestCase):
+    @unittest.skipIf(sys.platform == 'win32', 'the selector runs on Linux with flock')
+    def test_standalone_selector_writes_the_pool_and_status(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+            matrix = {'updatedAt': now, 'paths': incident(),
+                      'reports': [{'source': name, 'timestamp': now} for name in ('main', '1145')]}
+            summary = root / 'summary.json'
+            summary.write_text(json.dumps(matrix))
+            state = root / 'selection.json'
+            config = root / 'config.json'
+            config.write_text(json.dumps({'nodes': [{'id': n} for n in NODES],
+                                          'selectionState': str(state), 'summary': str(summary)}))
+            script = pathlib.Path(__file__).with_name('turn_selection.py')
+            subprocess.run([sys.executable, '-I', str(script), str(config)], cwd=root,
+                           capture_output=True, check=True)
+            self.assertEqual(json.loads(state.read_text())['suspectProbes'], ['1145'])
+            report = json.loads((root / 'turn-status.json').read_text())
+            self.assertEqual(len(report['nodes']), len(NODES))
+            self.assertEqual(len(report['paths']), len(matrix['paths']))
+
     def test_correlated_probe_loss_is_not_destination_loss(self):
         state = decide(incident())
         self.assertEqual(state['suspectProbes'], ['1145'])

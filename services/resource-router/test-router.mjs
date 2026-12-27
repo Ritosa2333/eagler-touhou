@@ -27,7 +27,7 @@ globalThis.fetch=async(url,options)=>{
 let service;
 try {
  const pool={root,nodes:[{id:'node',origin:'https://resources.example',weight:1}]};
- service=await start({port:0,sites:{'touhou.vip':pool,'test.touhou.vip':pool,'beta.touhou.vip':pool}});
+ service=await start({port:0,sites:{'site.example':pool,'test.site.example':pool,'beta.site.example':pool}});
  const status=await new Promise((resolve,reject)=>http.get(`http://127.0.0.1:${service.server.address().port}/_status`,r=>{let text='';r.on('data',b=>text+=b);r.on('end',()=>resolve(JSON.parse(text)));}).on('error',reject));
  assert.equal(calls,17,'three sites share metadata and wildcard-CORS range probes');
  assert.ok(peak<=4,'all node probes respect the concurrency bound');
@@ -41,9 +41,9 @@ for(let i=6;i<14;i++){const name=`th${String(i).padStart(2,'0')}`;inventory[`/ga
 await writeFile(inventoryFile,JSON.stringify(inventory));
 globalThis.fetch=()=>{throw new Error('verified publication must not depend on network probes');};
 try {
- service=await start({port:0,sites:{'touhou.vip':{root,nodes:[{id:'published',origin:'https://resources.example',weight:1,inventoryFile}]}}});
+ service=await start({port:0,sites:{'site.example':{root,nodes:[{id:'published',origin:'https://resources.example',weight:1,inventoryFile}]}}});
  const status=await new Promise((resolve,reject)=>http.get(`http://127.0.0.1:${service.server.address().port}/_status`,r=>{let text='';r.on('data',b=>text+=b);r.on('end',()=>resolve(JSON.parse(text)));}).on('error',reject));
- assert.equal(status['touhou.vip'].nodes[0].eligibleFiles,7,'published inventory retains exact content identity gating');
+ assert.equal(status['site.example'].nodes[0].eligibleFiles,7,'published inventory retains exact content identity gating');
  console.log('verified deployment inventory and mismatch exclusion verified');
 } finally {globalThis.fetch=original;service?.close();}
 

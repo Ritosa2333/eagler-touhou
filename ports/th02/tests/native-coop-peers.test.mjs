@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFile} from 'node:fs/promises';
 import {Pc98RollbackCore} from '../../../common/pc98/rollback-client.mjs';
-import {packTouch} from '../web/touch-input.js';
-import {ConfirmedRoomClock,createConfirmedPeerRun} from '../web/native-coop-peers.mjs';
+import {packTouch} from '../../../common/browser/pc98-native/touch-input.js';
+import {ConfirmedRoomClock,createConfirmedPeerRun} from '../../../common/browser/pc98-native/native-coop-peers.mjs';
 
 function pair({delay=3,identity=['same','same'],hash=[42,42],flushHello=true,wire,wireCheck,module,input}={}){
     const pending=[[],[]], channels=[{},{}], frames=[[],[]], errors=[[],[]], checks=[[],[]];

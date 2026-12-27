@@ -2,7 +2,10 @@
 
 ## Launcher 和 Runtime 自动发布
 
-公开 `main` 的 CI 通过后，部署工作流构建前端和有变动的游戏，并只更新正常测试站 `https://test.touhouonline.com`。测试通过后自动流程结束。正式站必须在私有 `Ritosa2333/api` 仓库手动运行 **Publish Launcher production**，填写 `launcher-test-release` 附件中的 `releaseId`。发布器核对该候选仍在测试站、生产基线和后端版本一致，再使用同一份产物发布并校验镜像。账号 API 和 Relay 由各自的发布流程更新。
+公开 `main` 通过 CI 后，自动构建前端和有变动的游戏，发布到[测试站](https://test.touhouonline.com)。正式发布由维护者在私有 [ops](https://github.com/TouhouOnline/ops/actions/workflows/launcher-production.yml) 运行 **Publish Launcher production**。
+
+1. 从 `launcher-test-release` 取出 `releaseId`，填入 `test_release`，先保持 `promote` 关闭。
+2. 确认测试站候选、正式基线和配套服务通过校验后，使用同一编号勾选 `promote` 发布。发布器复用测试产物并核对镜像。账号 API 和 Relay 单独发布。
 
 音乐启动时等待的曲目与完整曲目要求属于启动策略，沿用已发布资源。资源挂载或内容声明变化时，发布计划要求重新准备并验证资源。
 
@@ -100,7 +103,7 @@ node scripts/deploy-static-site.mjs --source=/path/to/validated-site --releases=
 
 记录命令返回的 `release` 和 `previous`，以及线上 `release-manifest.json` 的发布 ID。切换工具会带上旧版程序文件并重算清单，核对时读实际切换后的 ID。执行 `npm run verify:deployed -- https://play.example.org/`，再实际安装、启动并检查本次影响的功能。更新 Relay 时同时从两个网络验证客户端 IP 归属、房间配额和离房释放。[Relay 部署](../../services/relay/deploy/README.md)
 
-局部前端更新也要完成镜像分发：从干净提交构建并核对已发布作品的兼容性，切换香港后先导出当前发布清单，再同步大陆回退站和 [Cloudflare](../../services/edge-home/README.md)。分别从公网核对前端构建 ID、入口与账号就绪接口；采用不同资源模式的节点分别校验自己的发布 ID。Cloudflare 核对活动版本、流量比例和发布校验结果。镜像导出、同步或校验失败应报错并告警，发布记录保留各节点的实际结果。
+局部前端更新也要完成镜像分发：从干净提交构建并核对已发布作品的兼容性，切换香港后先导出当前发布清单，再同步大陆回退站和 [Cloudflare](https://github.com/TouhouOnline/ops/tree/main/network/edge)。分别从公网核对前端构建 ID、入口与账号就绪接口；采用不同资源模式的节点分别校验自己的发布 ID。Cloudflare 核对活动版本、流量比例和发布校验结果。镜像导出、同步或校验失败应报错并告警，发布记录保留各节点的实际结果。
 
 ## 更新日志
 

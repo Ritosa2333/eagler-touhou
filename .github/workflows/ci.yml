@@ -157,14 +157,11 @@ jobs:
     - run: python3 -m pip install PyYAML==6.0.3
     - run: python3 -B tools/ci/test_launcher_release_policy.py
     - run: npm run docs:check
-    - run: node --test tools/docs/check.test.mjs tools/docs/render-touhou-progress.test.mjs services/edge-home/test-worker.mjs services/edge-home/test-resource-gateway.mjs launcher/tests/test-release-notes-input.mjs
+    - run: node --test tools/docs/check.test.mjs tools/docs/render-touhou-progress.test.mjs launcher/tests/test-release-notes-input.mjs
     - run: node --test tools/ports/runtime-targets.test.mjs
     - run: node --test common/tests/runtime-font-policy-test.mjs
     - run: node --test ports/th128-mp/tests/native-overlay.test.mjs
-    - run: python3 -m pip install -r services/edge-home/requirements.txt
-    - run: python3 -m unittest discover -s services/edge-home -p 'test_sync_edge_release.py'
     - run: node launcher/scripts/audit-publication.mjs --workspace
-    - run: node launcher/scripts/audit-publication.mjs --directory=services/edge-home
   source-contracts:
     needs: scope
     if: ${{ needs.scope.outputs.affected != '["launcher"]' }}

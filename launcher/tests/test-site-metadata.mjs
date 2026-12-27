@@ -6,8 +6,8 @@ import { join, resolve } from "node:path";
 import { normalizeSiteUrl, writeSiteMetadata } from "../lib/site-metadata.mjs";
 
 test("site metadata", async () => {
-assert.equal(normalizeSiteUrl("https://touhou.vip/"), "https://touhou.vip/");
-assert.throws(() => normalizeSiteUrl("https://touhou.vip/path"), /directory URL/);
+assert.equal(normalizeSiteUrl("https://site.example/"), "https://site.example/");
+assert.throws(() => normalizeSiteUrl("https://site.example/path"), /directory URL/);
 assert.throws(() => normalizeSiteUrl("javascript:alert(1)"), /http/);
 
 const root = await mkdtemp(join(tmpdir(), "eagler-site-metadata-"));
@@ -19,18 +19,18 @@ try {
     writeFile(resolve(root, "faq.html"), shell("zh-CN")),
     writeFile(resolve(root, "about.html"), shell("zh-CN")),
   ]);
-  await writeSiteMetadata(root, "https://touhou.vip/");
+  await writeSiteMetadata(root, "https://site.example/");
   const [zh, en, robots, sitemap] = await Promise.all([
     readFile(resolve(root, "index.html"), "utf8"),
     readFile(resolve(root, "en.html"), "utf8"),
     readFile(resolve(root, "robots.txt"), "utf8"),
     readFile(resolve(root, "sitemap.xml"), "utf8"),
   ]);
-  assert.match(zh, /rel="canonical" href="https:\/\/touhou\.vip\/"/);
-  assert.match(en, /rel="canonical" href="https:\/\/touhou\.vip\/en\.html"/);
-  assert.match(zh, /hreflang="en" href="https:\/\/touhou\.vip\/en\.html"/);
-  assert.match(en, /hreflang="zh-CN" href="https:\/\/touhou\.vip\/"/);
-  assert.match(robots, /Sitemap: https:\/\/touhou\.vip\/sitemap\.xml/);
+  assert.match(zh, /rel="canonical" href="https:\/\/site\.example\/"/);
+  assert.match(en, /rel="canonical" href="https:\/\/site\.example\/en\.html"/);
+  assert.match(zh, /hreflang="en" href="https:\/\/site\.example\/en\.html"/);
+  assert.match(en, /hreflang="zh-CN" href="https:\/\/site\.example\/"/);
+  assert.match(robots, /Sitemap: https:\/\/site\.example\/sitemap\.xml/);
   assert.match(sitemap, /xmlns:xhtml=/);
   assert.equal((zh.match(/rel="canonical"/g) || []).length, 1);
   console.log(JSON.stringify({ siteMetadata: "PASS", languages: ["zh-CN", "en"], sitemap: true }));

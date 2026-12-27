@@ -54,7 +54,7 @@ test('a protected game descriptor does not block public shell installation', asy
     const cache = {async put(url, response) {stored.set(url, response);}};
     vm.runInNewContext(build.worker.toString(), {
       URL, Request, Response, Headers, crypto:webcrypto, Uint8Array, AbortController, setTimeout, clearTimeout,
-      self:{registration:{scope:'https://test.touhou.vip/'}, addEventListener(type, callback) {listeners.set(type, callback);}},
+      self:{registration:{scope:'https://test.site.example/'}, addEventListener(type, callback) {listeners.set(type, callback);}},
       caches:{async keys() {return [];}, async open() {return cache;}, async delete() {return true;}},
       async fetch(request) {
         const path = new URL(request.url).pathname.slice(1); requested.push(path);
@@ -66,6 +66,6 @@ test('a protected game descriptor does not block public shell installation', asy
     await installed;
     assert.equal(build.contract.entries.includes(descriptor), true, 'retain the descriptor integrity identity');
     assert.equal(requested.includes(descriptor), false, 'installation must not request protected game content');
-    assert.ok(stored.has('https://test.touhou.vip/index.html'), 'public login is available offline');
+    assert.ok(stored.has('https://test.site.example/index.html'), 'public login is available offline');
   } finally {await rm(directory, {recursive:true, force:true});}
 });

@@ -1,6 +1,6 @@
 """Exercise the production EM_JS transport in two browser frames.
 
-python common/tests/adaptive-peer-route-browser.py --turn-origin https://touhou.vip
+python common/tests/adaptive-peer-route-browser.py --turn-origin https://your-launcher.example
 Only short-lived diagnostic credentials are fetched. No room or game is created.
 """
 import argparse

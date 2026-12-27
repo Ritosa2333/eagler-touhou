@@ -1,3 +1,4 @@
+import {coopFiles,practicePointer} from '../../../common/browser/pc98-native/pack-pc98-native.mjs';
 import {mkdir,readFile,writeFile,copyFile} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -22,14 +23,13 @@ for(const name of ['managed-shell.mjs','clock.mjs','managed-room.mjs','managed-r
     await put(name,resolve(root,'web',name));
 await put('th04-content.mjs',resolve(root,'../../common/formats/th04-content.mjs'));
 await put('th04.html',resolve(root,'web/managed.html'));
-await put('pointer.mjs',resolve(root,'../th05/web/pointer.mjs'));
 for(const name of ['rollback-client.mjs','rollback-core.wasm'])
     await put(name,resolve(root,'../../common/pc98',name));
 for(const name of ['local-replay.mjs','directory-keyboard.mjs','keyboard-input-bridge.mjs','keyboard-owners.mjs','direct-input-bridge.mjs',
     'pc98-spectator-publisher.mjs','pc98-spectator-channel.mjs','pc98-local-spectator.mjs','pc98-match-index.mjs',
     'managed-transport.mjs','input-transport.mjs',...managedMeshFiles])await put(name,resolve(root,'../../common/browser',name));
-for(const name of ['native-coop-peers.mjs','touch-input.js','hosted-touch.mjs','managed-input.mjs'])
-    await put(name,resolve(root,'../th02/web',name));
+for(const name of [practicePointer,...coopFiles])
+    await put(name,resolve(root,'../../common/browser/pc98-native',name));
 const manifest=Buffer.from(JSON.stringify({game:'th04',protocol:'eagler-touhou/1',features:{thprac:false,languages:false,focusHitbox:false},files},null,2));
 await writeFile(resolve(out,'manifest.json'),manifest);
 files['manifest.json']={bytes:manifest.length,sha256:sha(manifest)};

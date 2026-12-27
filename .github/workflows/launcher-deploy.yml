@@ -621,7 +621,7 @@ jobs:
             printf '| Plan | Frontend | Runtime | Candidate | Test | Production |\n'
             printf '| --- | --- | --- | --- | --- | --- |\n'
             printf '| %s | %s | %s | %s | %s | %s |\n\n' "$PLAN" "$FRONTEND" "$RUNTIME" "$CANDIDATE" "$TEST" "Manual only"
-            if [[ -n $TEST_RELEASE ]]; then printf 'Verified test release `%s`.\n\nProduction requires **Publish Launcher production** in the private api repository with this release ID.\n\n' "$TEST_RELEASE"; fi
+            if [[ -n $TEST_RELEASE ]]; then printf 'Verified test release `%s`.\n\nProduction requires **Publish Launcher production** in the private TouhouOnline/ops repository. Enter the test release ID, preview the checks, then select **promote** to publish.\n\n' "$TEST_RELEASE"; fi
             printf '[Release and recovery procedures](%s/%s/blob/main/launcher/docs/RELEASE.md#launcher-和-runtime-自动发布)\n' \
               "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY"
           } >> "$GITHUB_STEP_SUMMARY"
