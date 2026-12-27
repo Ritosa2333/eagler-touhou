@@ -151,7 +151,8 @@ export type RuntimeWindow = Window & {
 
 export interface BootWatchdog {
   mark(label: string): void;
-  ready?(): void;
+  ready(): void;
+  fail(kind: string, detail: string, resource?: string): void;
 }
 
 export interface MidiSynth {
@@ -167,23 +168,6 @@ export interface MidiSynthConstructor {
 
 export type LauncherWindow = Window & {
   __eaglerBoot?: BootWatchdog;
-  __eaglerPrepareManagedRuntimeDataV1?: ManagedRuntimeDataProvider;
-  webkitAudioContext?: typeof AudioContext;
-  WebAudioTinySynth?: MidiSynthConstructor;
-  fflate?: {
-    unzipSync(
-      bytes: Uint8Array,
-      options?: {
-        filter?: (file: {
-          name: string;
-          size: number;
-          originalSize: number;
-          compression: number;
-        }) => boolean;
-      },
-    ): Record<string, Uint8Array>;
-    zipSync(entries: Record<string, Uint8Array>, options?: { level?: number }): Uint8Array;
-  };
 };
 
 export type LauncherNavigator = Navigator & {
@@ -203,16 +187,6 @@ export type LauncherDocument = Document & {
 export type LauncherFullscreenElement = HTMLElement & {
   webkitRequestFullscreen?(): Promise<void> | void;
 };
-
-export interface ManagedRuntimeDataRequest {
-  game: GameId;
-  generation: string;
-  epoch: number;
-}
-
-export type ManagedRuntimeDataProvider = (
-  request: ManagedRuntimeDataRequest,
-) => Promise<{ buffer: ArrayBuffer; bytes: number; fileId: string }>;
 
 export interface PackageSnapshotState {
   active: InstalledPackageGeneration | null;

@@ -1,7 +1,7 @@
 import { useDocumentUiLocale } from './navigation/document-locale';
+import type {LauncherWindow} from '../src/launcher/app-types.mts';
 import { Links, Meta, Outlet, Scripts, ScrollRestoration, useHref, useLocation, useNavigate } from 'react-router';
 import { useEffect, useRef, lazy, Suspense, type ReactNode } from 'react';
-import { BrowserLauncher } from './BrowserLauncher';
 import {
   OriginalBootstrapHead,
   OriginalPreloads,
@@ -37,6 +37,19 @@ import { SITE_BRAND_PREPAINT_SCRIPT } from '../lib/site-brand.mjs';
 import {launcherSection, profileSettingsPanel} from './components/launcher/launcher-sections';
 import {localLayerOwnsPageScroll, pageOf, type PageLocation} from './navigation/page-history';
 import {documentEntranceCss, documentEntranceScript} from './navigation/page-entrance';
+
+const BrowserLauncher = typeof window === 'undefined' ? InitialLauncher : lazy(async () => {
+  try {
+    const { BrowserLauncher } = await import('./BrowserLauncher');
+    return { default: BrowserLauncher };
+  } catch (error) {
+    const {__eaglerBoot: boot}: LauncherWindow = window;
+    if (boot) boot.fail('script-load', String(error));
+    else if (document.documentElement.dataset.lobbyBoot) document.documentElement.dataset.lobbyBoot = 'failed';
+    else throw error;
+    return { default: InitialLauncher };
+  }
+});
 const HelpRoute = lazy(() => import('./routes/help'));
 const RatingsRoute = lazy(() => import('./routes/th09-ratings'));
 
@@ -137,7 +150,7 @@ export default function App() {
     <Outlet />
   ) : (
     <>
-      <BrowserLauncher />
+      <Suspense fallback={<InitialLauncher />}><BrowserLauncher /></Suspense>
       <Outlet />
     </>
   );

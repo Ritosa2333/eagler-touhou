@@ -1,4 +1,5 @@
 import {inputSuffix} from '../models/game-profile';
+import type {LauncherWindow} from '../../src/launcher/app-types.mts';
 import {COMPETITIONS} from '../../../common/contracts/competition.mjs';
 import {competitionApi} from '../models/competitive-games';
 import {collectLocalSaveFiles, readLocalSaveFiles, readLocalManagedFiles} from '../services/local-save-storage';
@@ -134,7 +135,7 @@ export interface BrowserSessionSnapshot {
 }
 /** One document owner. Construction is browser-only and intentionally separate
  * from React render. The permanent iframe is attached once by its callback ref. */
-export function createBrowserSession({document, window, entryPath, appShellDeployment}: {document: Document; window: Window; entryPath: string; appShellDeployment?: AppShellOptions['deployment']}) {
+export function createBrowserSession({document, window, entryPath, appShellDeployment}: {document: Document; window: LauncherWindow; entryPath: string; appShellDeployment?: AppShellOptions['deployment']}) {
   const baseUrl = launcherBaseUrl(window.location.href, entryPath);
   const directoryEntry = LOBBY_PATH.test(entryPath);
   const entryUrl = new URL(window.location.href);
@@ -1511,7 +1512,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     appShellOwner.notifyActivityChanged();
   });
   const metadataRetry = createMetadataRetry({metadata, window, shell: appShellOwner,
-    markBoot: phase => (window as Window & {__eaglerBoot?: {mark(value: string): void}}).__eaglerBoot?.mark(phase),
+    markBoot: phase => window.__eaglerBoot?.mark(phase),
     onSettled: () => {if (!runtime?.getSnapshot().launched && navigation && !navigation.hasSelection) navigation.syncSelectionFromRoute(); publish({metadataRevision: snapshot.metadataRevision + 1});},
   });
   let roomInstallation: {request: GameDownload; download?: GameDownload; signal: AbortSignal; report?: (value: RoomPreparationProgress) => void} | null = null;

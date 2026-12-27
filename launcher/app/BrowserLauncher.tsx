@@ -1,4 +1,5 @@
 import {LaunchActions} from './components/launcher/LaunchActions';
+import type {LauncherWindow} from '../src/launcher/app-types.mts';
 import {UI_LOCALES, UI_LOCALE_LABELS, isUiLocale, localeHome, withUiLanguage} from '../src/launcher/i18n.mts';
 import {lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
 import {createPortal} from 'react-dom';
@@ -337,6 +338,7 @@ function SessionOverlays({session, firstUse, assetUrl, onDonationUnavailable, ne
 }) {
   const navigation = useSurfaceNavigation(), location = useLocation();
   const libraryDocument = isLauncherHomePath(location.pathname);
+  const {__eaglerBoot: boot}: LauncherWindow = window;
   const playerOpen = useStoreSelector(session, value => value.playerOpen);
   const installationJob = useStoreSelector(session,value=>value.installationJob);
   const routeUrl = new URL(location.pathname+location.search+location.hash,session.baseUrl).href;
@@ -360,7 +362,7 @@ function SessionOverlays({session, firstUse, assetUrl, onDonationUnavailable, ne
   // biome-ignore lint/correctness/useExhaustiveDependencies: Startup attaches per document path; the following effect owns query and hash restoration.
   useLayoutEffect(() => session.startup.attach({
     context: navigation.context, url: routeUrl,
-    boot: (window as Window & {__eaglerBoot?: {ready(): void}}).__eaglerBoot ?? {ready() {throw new Error('Original launcher bootstrap is not installed');}},
+    boot: boot ?? {ready() {throw new Error('Original launcher bootstrap is not installed');}},
     waitDirectoryRendered: () => new Promise<void>(resolve => {if (session.directory.getSnapshot().initialized) return resolve();
       const unsubscribe = session.directory.subscribe(() => {if (session.directory.getSnapshot().initialized) {unsubscribe(); resolve();}});}),
     warnDiscouragedBrowser: session.warnDiscouragedBrowser,

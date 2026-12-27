@@ -1,15 +1,12 @@
 import {roomCodeFromUrl} from '../../src/launcher/route-state.mts';
+import type {BootWatchdog} from '../../src/launcher/app-types.mts';
 
-export interface StartupBootPort {
-  ready(): void;
-  fail?(kind: string, detail: string, resource?: string): void;
-}
 export interface StartupPorts {
   context: 'library' | 'lobby';
   url: string;
   lobbyOptionsEmbed?: boolean;
   /** Existing pre-framework main watchdog owns library decode/reveal/diagnosis. */
-  boot: StartupBootPort;
+  boot: Pick<BootWatchdog, 'ready'>;
   /** Resolves after the original directory finally/render boundary, on failure
    * as well as success; relay connectivity must not hold the visual boot gate. */
   waitDirectoryRendered(): Promise<void>;
