@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {resolve, dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {replayFixture} from './replay-fixture.mjs';
+import {replayFixture} from '../../../../../tests/th13/replay/fixture.mjs';
 
 const workspace = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../../..');
 test('browser EOF fixture decodes through the independent Python replay reader', () => {

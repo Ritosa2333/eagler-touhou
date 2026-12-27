@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
+import {replayFixture} from '../../../../../tests/th13/replay/fixture.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const portRoot = resolve(here, '../../..');
@@ -18,7 +19,6 @@ try {
 } catch {
   ({chromium} = require(join(process.env.NODE_PATH ?? '/opt/shot/node_modules', 'playwright-core')));
 }
-const {replayFixture} = await import(join(here, 'replay-fixture.mjs'));
 
 test('replay import persists across page reload and is restored into the catalog',
      {timeout: 600000}, async () => {
