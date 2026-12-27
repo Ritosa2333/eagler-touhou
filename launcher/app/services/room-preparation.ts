@@ -6,7 +6,7 @@ import {prepareRuntimeLaunch} from '../../src/launcher/runtime-launch.mts';
 import type {Translate} from '../i18n';
 import type {PackageAcquisition} from './package-acquisition';
 import {packageNetworkMetadata} from './preparation-network';
-import type {RoomOperationContext, RoomPreparationProgress} from './multiplayer-room';
+import type {RoomOperationContext, RoomPreparationProgress, RoomPreparationReport} from './multiplayer-room';
 
 type RuntimeWorker = Exclude<NonNullable<Parameters<typeof prepareRuntimeLaunch>[1]>['worker'], PromiseLike<unknown> | null | undefined>;
 export interface RoomPreparationOptions {
@@ -32,7 +32,7 @@ export function createRoomPreparation(options: RoomPreparationOptions) {
   const {acquisition, translate: t} = options;
   const createTracker = options.dependencies?.createTracker ?? createNetworkActivityTracker;
   const prepareRuntime = options.dependencies?.prepareRuntime ?? prepareRuntimeLaunch;
-  async function prepare(context: RoomOperationContext, report: (value: RoomPreparationProgress) => void): Promise<{runtimeGeneration: string} | void> {
+  async function prepare(context: RoomOperationContext, report: RoomPreparationReport) {
     const game = gameIdForProduct(context.product);
     let stage: 'package' | 'runtime' = 'package';
     let finished = false;
@@ -73,7 +73,9 @@ export function createRoomPreparation(options: RoomPreparationOptions) {
       const gameVersion = acquisition.getGameVersion(game);
       let installed = await acquisition.readCurrent(game, {gameVersion});
       if (!context.isCurrent()) return;
-      if (!installedGamePlayable(installed.generation, acquisition.getMetadata().siteManifest)) {
+      const reinstalled = !installedGamePlayable(installed.generation, acquisition.getMetadata().siteManifest);
+      if (reinstalled) {
+        report({status: 'preparing', stage, percent: null, error: '', title: t('room.preparingResources')}, 'reload');
         await options.requestInstallation(context, report);
         if (!context.isCurrent()) return;
         installed = await acquisition.readCurrent(game, {gameVersion});
@@ -89,16 +91,17 @@ export function createRoomPreparation(options: RoomPreparationOptions) {
       if (!host) throw new Error(t('multiplayer.runtimeCheckFailed'));
       const runtime = host?.games[game]?.multiplayerRuntime;
       if (!runtime) throw new Error(t('multiplayer.runtimeCheckFailed'));
-      if (typeof runtime === 'string' && runtime && host?.shared.runtimeManifest) {
+      let agreement: {runtimeGeneration: string} | undefined;
+      if (typeof runtime === 'string' && host.shared.runtimeManifest) {
         let worker: RuntimeWorker | null = null;
         try {worker = await options.activeWorker();} catch {}
         if (!context.isCurrent()) return;
         const prepared = await prepareRuntime(runtime, {worker: worker ?? undefined, baseUrl: options.baseUrl, fetchImpl: acquisition.fetchImpl, requireCurrent: true, onProgress: programProgress});
-        if (context.isCurrent()) return {runtimeGeneration: prepared.generation};
+        if (!context.isCurrent()) return;
+        agreement = {runtimeGeneration: prepared.generation};
       }
-      // The owning room service publishes ready only after this real task resolves
-      // and its epoch/abort check still passes.
-      } finally {
+      return {agreement, reinstalled};
+    } finally {
       context.signal.removeEventListener('abort', finish);
       finish();
     }

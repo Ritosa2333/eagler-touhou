@@ -781,24 +781,31 @@ test.each([401, 503])('room identity stops retrying after denial or disconnect (
 });
 
 test('room program versions refresh before readiness and pin the agreed generation into transport', async () => {
-  let preparations = 0;
+  let local, localProgress;
+  const preparation = preparationFixture({
+    prepareProgram: () => preparation.emit({active: [{loaded: 2, total: 5}]}),
+  });
   const f = await joinedRoom({
-      prepareResources: async () => {
-        preparations++;
-        return { runtimeGeneration: hash };
+      prepareResources: async (context, report) => {
+        const result = await preparation.service.prepare(context, report);
+        if (local) localProgress = local.getSnapshot().preparation;
+        return result?.agreement;
       },
     }),
     socket = f.sockets[0],
     id = f.identity.lobbyClientId('th06mp');
   socket.message({ type: 'state', roomDirectory: { runtimeVersions: true }, room: roomState(id) });
   const beforeReady = socket.sent.length;
+  local = f.service;
   await f.service.toggleReady();
+  assert.equal(localProgress.status, 'preparing');
+  assert.equal(localProgress.percent, 40);
   assert.equal(
-    socket.sent.slice(beforeReady).some((m) => m.type === 'resource-progress' && m.status !== 'ready'),
+    socket.sent.slice(beforeReady).some((m) => m.type === 'resources-changed' || m.type === 'resource-progress' && m.status !== 'ready'),
     false,
     'rechecking an already prepared program must not invalidate other players readiness',
   );
-  assert.equal(preparations, 2, 'ready rechecks the current publication after lobby precache');
+  assert.equal(preparation.events.filter(([type]) => type === 'runtime').length, 2, 'ready rechecks the current publication after lobby precache');
   assert.equal(socket.sent.findLast((m) => m.type === 'set-ready').runtimeGeneration, hash);
   const seats = [
     { clientId: id, loadout: 0, ready: true, runtimeGeneration: hash },
@@ -1830,8 +1837,30 @@ for(const mode of ['split','missing-index','import','local'])test(`th075 room re
     dependencies:{prepareRuntime:async()=>{events.push('program');return {generation:hash};}},
   });
   const result=await service.prepare({product:'th075mp',signal:controller.signal,isCurrent:()=>true},()=>{});
-  assert.equal(result.runtimeGeneration,hash);
+  assert.equal(result.agreement.runtimeGeneration,hash);
   assert.deepEqual(events,mode==='local'?['program']:['install','program']);
+});
+
+test('a different program revokes room readiness before confirming the new program', async () => {
+  let generation = hash;
+  const {service, sockets: [socket]} = await joinedRoom({
+    isLaunched: () => true,
+    canReuseRuntime: () => true,
+    prepareResources: async () => ({runtimeGeneration: generation}),
+  });
+  try {
+    const id = service.getSnapshot().localClientId;
+    socket.message({type: 'state', roomDirectory: {runtimeVersions: true}, room: roomState(id)});
+    const first = socket.sent.length;
+    generation = 'b'.repeat(64);
+    await service.toggleReady();
+    const sent = socket.sent.slice(first);
+    const revoked = sent.findIndex(m => m.type === 'resources-changed' || m.type === 'resource-progress' && m.status !== 'ready');
+    assert.ok(revoked >= 0);
+    assert.ok(sent.findIndex(m => m.type === 'set-ready' && m.ready && m.runtimeGeneration === generation) > revoked);
+  } finally {
+    service.dispose();
+  }
 });
 
 test('room preparation uses canonical package-only install and verifies current Runtime without app-shell worker', async () => {
@@ -1853,7 +1882,7 @@ test('room preparation uses canonical package-only install and verifies current 
   const runtime = fixture.events.find(([kind]) => kind === 'runtime');
   assert.equal(runtime[2].requireCurrent, true);
   assert.equal(runtime[2].worker, undefined);
-  assert.equal(prepared.runtimeGeneration, hash);
+  assert.equal(prepared.agreement.runtimeGeneration, hash);
   assert.equal(fixture.progress.at(-1).stage, 'runtime');
   assert.equal(
     fixture.progress.some((value) => value.status === 'ready'),

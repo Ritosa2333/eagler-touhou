@@ -109,6 +109,7 @@ export interface RoomOperationContext {
   signal: AbortSignal;
   isCurrent(): boolean;
 }
+export type RoomPreparationReport = (progress: RoomPreparationProgress, action?: 'reload') => void;
 export interface RoomLaunchContext extends RoomOperationContext {
   runtimeOptions: MultiplayerRuntimeOptions;
   snapshot: RoomOwnerSnapshot;
@@ -132,7 +133,7 @@ export interface MultiplayerRoomPorts {
   /** Main's real install-only/worker-aware preparation. Never reports synthetic ready. */
   prepareResources(
     context: RoomOperationContext,
-    report: (progress: RoomPreparationProgress) => void,
+    report: RoomPreparationReport,
   ): Promise<{runtimeGeneration: string} | void>;
   preparationFailed(error: unknown, context: RoomOperationContext): void;
   beginManualImport(context: RoomOperationContext): void;
@@ -231,8 +232,12 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       resumeSpectator();
     }, 1000);
   }
-  let preparation: { epoch: number; controller: AbortController; task: Promise<void> } | null =
-    null;
+  let preparation: {
+    epoch: number;
+    controller: AbortController;
+    task: Promise<void>;
+    rechecking: boolean;
+  } | null = null;
   type RoomDecision = {
     controller: AbortController;
     valid(): boolean;
@@ -406,7 +411,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       basePercent: progress.status === 'ready' || progress.stage === 'runtime' ? 100 : progress.total ? Math.min(100, (progress.loaded ?? 0) / progress.total * 100) : progress.percent,
       runtimePercent: progress.status === 'ready' ? 100 : progress.stage === 'runtime' ? progress.percent : 0};
     state.preparation = { ...progress };
-    if (state.seat != null && state.connected) {
+    const localCheck = preparation?.rechecking && progress.status === 'preparing';
+    if (!localCheck && state.seat != null && state.connected) {
       const percent =
         progress.status === 'ready'
           ? 100
@@ -429,26 +435,32 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   let settingsReloadPending = false;
   function prepareResources(refresh = false): Promise<void> {
     if (!room || !product || disposed || settingsReloadPending) return Promise.resolve();
-    if (preparation?.epoch === epoch && !(refresh && state.preparation?.status === 'ready')) return preparation.task;
-    const revalidating = refresh && state.preparation?.status === 'ready';
+    const rechecking = refresh && state.preparation?.status === 'ready';
+    if (preparation?.epoch === epoch && !rechecking) return preparation.task;
     const controller = new AbortController();
-    const taskOwner = {epoch, controller, task: Promise.resolve()};
+    const taskOwner = {epoch, controller, task: Promise.resolve(), rechecking};
     preparation = taskOwner;
     const owned = context(controller.signal, () => preparation === taskOwner);
-    if (!revalidating) {
+    if (!rechecking) {
       preparedRuntimeGeneration = undefined;
       reportedResourceKey = '';
       reportProgress({ status: 'preparing', stage: 'package', percent: null, error: '' });
     }
     taskOwner.task = Promise.resolve()
       .then(() =>
-        ports.prepareResources(owned, (progress) => {
-          if (owned.isCurrent()) reportProgress(progress);
+        ports.prepareResources(owned, (progress, action) => {
+          if (!owned.isCurrent()) return;
+          if (action === 'reload') taskOwner.rechecking = false;
+          reportProgress(progress);
         }),
       )
       .then((result) => {
         if (owned.isCurrent()) {
           if (result && !/^[a-f0-9]{64}$/.test(result.runtimeGeneration)) throw new Error(ports.translate('multiplayer.runtimeCheckFailed'));
+          if (taskOwner.rechecking && preparedRuntimeGeneration !== result?.runtimeGeneration && state.seat != null) {
+            reportedResourceKey = '';
+            send({type: 'resources-changed'});
+          }
           preparedRuntimeGeneration = result?.runtimeGeneration;
           reportProgress({ status: 'ready', stage: 'runtime', percent: 100, error: '' });
         }

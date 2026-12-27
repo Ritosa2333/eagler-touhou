@@ -1478,8 +1478,8 @@ function fixtureDataLayout(game) {
     : `sha256-${'b'.repeat(64)}`;
 }
 
-function importPackageFile(game = 'th06', gameVersion) {
-  const data = new Uint8Array([1, 2, 3]), hash = createHash('sha256').update(data).digest('hex');
+function importPackageFile(game = 'th06', gameVersion, data = new Uint8Array([1, 2, 3])) {
+  const hash = createHash('sha256').update(data).digest('hex');
   const dataTarget=api.PRODUCT_GAMES[game].package.dataTarget,dataSource=dataTarget.slice(1);
   const files = Object.fromEntries([['game-data', dataSource, dataTarget], ['font', 'msgothic.ttc', '/msgothic.ttc'], ['unicode', 'unifont.otf', '/unifont.otf']]
     .map(([id, source, target]) => [id, {source, target, revision: `${id}-r1`, bytes: data.length, sha256: hash}]));
@@ -4358,6 +4358,14 @@ test('TH09 native title room start keeps its loading cover until the gameplay pa
   seats:[{clientId:localId,name:'A',loadout:0,ready:false},{clientId:'peer',name:'B',loadout:1,ready:false}],spectators:[]};
  await React.act(async()=>{socket.open();socket.message({type:'state',room});});
  await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','title room resources ready',15_000);
+ room.seats[1].ready=true;
+ await React.act(async()=>socket.message({type:'state',room}));
+ const before=socket.sent.length;
+ await click('#mpReady');
+ await until(()=>socket.sent.slice(before).some(m=>m.type==='set-ready'&&m.ready),'host confirms Ready');
+ assert.equal(socket.sent.slice(before).some(m=>m.type==='resources-changed'||m.type==='resource-progress'&&m.status!=='ready'),false,
+  'rechecking the same title must leave the guest ready');
+ room.seats[0].ready=true;
  await React.act(async()=>socket.message({type:'start',serial:2,room:{...room,phase:'running',startSerial:2}}));
  await until(()=>node('#decisionDialog').open||session.getRuntime().getSnapshot().runtimeVariant==='multiplayer','title room starts swapping Runtime');
  if(node('#decisionDialog').open)await click('#decisionConfirm');
@@ -4374,6 +4382,29 @@ test('TH09 native title room start keeps its loading cover until the gameplay pa
  f.native[api.multiplayerConfigForProduct('th09mp').peerTransportGlobal]={peers:new Map(),relay:{readyState:1}};
  await until(()=>session.getSnapshot().roomLaunchStage===null,'transport ready uncovers the game');
  assert.equal(cover.isConnected,false);
+});
+
+test('Ready waits for a missing installation and loads the replacement DATA before confirming', async () => {
+  const host = subsetHost(['th09']);
+  host.shared.netplayRelay = 'wss://relay.invalid/socket';
+  const f = await mountBrowser({initial: '/?game=th09mp&mpRoom=1234', host, socketBoundary: true, seedPackages: ['th09']});
+  const session = api.getTestSession(), socket = f.sockets[0];
+  const id = new URL(socket.url).searchParams.get('lobby');
+  const room = {code: '1234', playerCount: 2, difficulty: 1, phase: 'lobby', startSerial: 0, spectators: [],
+    seats: [{clientId: 'peer', name: 'A', loadout: 0, ready: true}, {clientId: id, name: 'B', loadout: 1, ready: false}]};
+  await React.act(async () => {socket.open(); socket.message({type: 'state', room});});
+  await until(() => !node('#mpReady').disabled, 'first installation ready', 15_000);
+  assert.deepEqual(f.dataReads, [[1, 2, 3]]);
+  await React.act(async () => session.installation.remove('th09', 'original'));
+  const before = socket.sent.length;
+  await click('#mpReady');
+  await until(() => !!session.getSnapshot().installationJob, 'missing installation requested');
+  const updates = () => socket.sent.slice(before);
+  assert.ok(updates().some(m => m.type === 'resource-progress' && m.status === 'preparing' && m.stage === 'package'));
+  assert.equal(updates().some(m => m.type === 'set-ready' && m.ready), false);
+  await selectImport(importPackageFile('th09', 'original', new Uint8Array([4, 5, 6])));
+  await until(() => updates().some(m => m.type === 'set-ready' && m.ready), 'new installation ready', 15_000);
+  assert.deepEqual(f.dataReads.at(-1), [4, 5, 6]);
 });
 
 test('room game check shows the shared activity until its first frame',async()=>{

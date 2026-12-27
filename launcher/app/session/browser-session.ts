@@ -1623,18 +1623,15 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
           throw new DOMException(t('room.resourcesCancelled'), 'AbortError');
         }
         if (!context.isCurrent()) return;
-        // In-game TH09 entry already owns a running title engine. Do not close
-        // it or take its FS ownership away just to warm a second engine.
-        if (runtime?.getSnapshot().launched && !titleNetwork.getSnapshot().open) return roomPreparation.prepare(context, report);
-        const priorRuntime = runtime?.getSnapshot();
-        const canReuse = priorRuntime?.game === gameIdForProduct(context.product) && priorRuntime.runtimeVariant === 'multiplayer' && priorRuntime.phase === 'prepared' && (priorRuntime.roomPreview === true || roomPreload?.product === context.product && roomPreload.epoch === priorRuntime.epoch);
-        // A current-program check must not announce a download/reload to the
-        // relay. If the identity changed, the real reload below reports it.
-        const agreement = await waitWithAbort(roomPreparation.prepare(context, canReuse ? () => {} : report), context.signal);
-        if (!context.isCurrent()) return;
+        const preparedResources = await waitWithAbort(roomPreparation.prepare(context, report), context.signal);
+        if (!preparedResources || !context.isCurrent()) return;
+        const {agreement, reinstalled} = preparedResources;
         const cached = roomPreload, current = runtime?.getSnapshot();
+        if (current?.launched && !titleNetwork.getSnapshot().open) return agreement;
         const generation = current?.codeGeneration ?? (cached?.epoch === current?.epoch ? cached?.prepared.plan.multiplayerProgram?.generation : undefined);
-        if (current?.game === gameIdForProduct(context.product) && current.runtimeVariant === 'multiplayer' && current.phase === 'prepared' && (current.roomPreview || cached?.product === context.product && cached.epoch === current.epoch) &&
+        if (!reinstalled && current?.game === gameIdForProduct(context.product) &&
+            current.runtimeVariant === 'multiplayer' && current.phase === 'prepared' &&
+            (current.roomPreview || cached?.product === context.product && cached.epoch === current.epoch) &&
             generation === agreement?.runtimeGeneration) {
           await presentPreview(current.epoch!);
           // Ready verifies the current program without reloading unchanged DATA,
@@ -1649,9 +1646,11 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         }
         let preparingResources = true;
         try {
-          report({status: 'preparing', stage: 'package', percent: null, error: '', title: t('room.preparingResources')});
           const owner = operation.owner;
-          if (owner.getSnapshot().launched) {
+          const launched = owner.getSnapshot().launched;
+          report({status: 'preparing', stage: 'package', percent: null, error: '', title: t('room.preparingResources')},
+            launched ? undefined : 'reload');
+          if (launched) {
             await waitWithAbort(prepareRoomResourcePlan(operation.input), context.signal);
             return agreement;
           }
