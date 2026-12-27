@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync, mkdirSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {dirname, join} from 'node:path';
+import {dirname, join, normalize} from 'node:path';
 import {formatTargets, inlineJsLines, unguardedInlineJsLines} from '../tools/source-layout.mjs';
 
 function fixture(t, name) {
@@ -21,12 +21,12 @@ test('format targets cover the source roots and skip generated or third-party fi
   const included = ['web/cpp/game/A.cpp', 'web/cpp/sdl/B.hpp', 'portable/sdl/Renderer.cpp',
     'portable/input/KeyboardMap.inc', 'tests/ui/a.hpp', 'tests/render/helper.h',
     'tests/e2e/native/include/SDL3/SDL.h'];
-  const excluded = ['web/cpp/game/third_party/stb_image.h', 'tests/items/build/x.cpp',
-    'web/cpp/game/A.gen.hpp', 'web/cpp/game/MsgPlayerCp932.hpp', 'tests/replay/deflate_golden.hpp',
-    'tests/render/color01_expected.hpp', 'tests/anm/rgba64_png.hpp', 'tools/gate.mjs',
+  const excluded = ['web/cpp/game/third_party/stb_image.h', 'tests/ui/build/x.cpp',
+    'web/cpp/game/A.gen.hpp', 'web/cpp/game/MsgPlayerCp932.hpp',
+    'tests/render/color01_expected.hpp', 'tools/format.mjs',
     'web/sdl-runtime/shell.mjs', 'docs/a.md', 'web/cpp/game/a.js'];
   for (const file of [...included, ...excluded]) f.put(f.port, file);
-  assert.deepEqual(formatTargets(f.port), included.sort());
+  assert.deepEqual(formatTargets(f.port), included.map(file => normalize(file)).sort());
 });
 
 test('multiplayer formats only files that also exist in the single-player port', t => {
@@ -38,7 +38,7 @@ test('multiplayer formats only files that also exist in the single-player port',
   }
   for (const file of ['web/cpp/multiplayer/Session.cpp', 'tests/multiplayer/native/case.cpp', 'web/cpp/sdl/OnlyMp.cpp'])
     f.put(f.port, file);
-  assert.deepEqual(formatTargets(f.port), ['web/cpp/game/A.cpp', 'web/cpp/sdl/B.cpp']);
+  assert.deepEqual(formatTargets(f.port), ['web/cpp/game/A.cpp', 'web/cpp/sdl/B.cpp'].map(file => normalize(file)));
 });
 
 test('inline JS is found only where it is not inside a clang-format off/on region', () => {
