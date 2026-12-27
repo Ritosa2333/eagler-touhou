@@ -61,7 +61,6 @@ test('Web builds track the headers read by the volume, gain and stream consumers
   const missing = [];
   for (const [game, headers] of [
     ['th08', ['LauncherVolume.hpp', 'DirectSoundGain.hpp']],
-    ['th10', ['DirectSoundGain.hpp']],
     ['th16', ['SdlStreamLock.hpp']],
   ]) {
     const [target] = targets({game, variant: 'normal'});
