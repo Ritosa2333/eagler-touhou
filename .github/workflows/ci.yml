@@ -73,7 +73,6 @@ jobs:
           launcher
           common
           docs
-          ports/th09/web/sdl-runtime
           ports/th128/site
           ports/th143/web
           tools/browser
@@ -100,10 +99,13 @@ jobs:
         tests/react-main/cloud-save-sync.test.mjs
         tests/react-main/account-client.test.mjs
         tests/react-main/quick-chat-model.test.mjs
+        tests/react-main/quick-chat-mounted.test.mjs
         tests/react-main/shell-links.test.mjs
         tests/react-main/static-entrypoints.test.mjs
         tests/react-main/game-data-picker.test.mjs
         tests/react-main/book-library.test.mjs
+    - name: Prepare th04 from a standalone frontend bundle
+      run: bun --bun run vitest run --project build tests/react-main/app-shell-build.test.mjs
     - name: Verify th16 practice capability
       run: >-
         bun --bun run vitest run --project unit tests/react-main/metadata-service.test.mjs
@@ -254,6 +256,8 @@ jobs:
         sparse-checkout: 'services/relay
 
           common/contracts
+
+          common/server/nicknames
 
           tools/testing'
     - uses: actions/setup-node@v7
