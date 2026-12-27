@@ -2,6 +2,7 @@ import {spawnSync} from 'node:child_process';
 import {existsSync, mkdirSync, mkdtempSync, writeFileSync} from 'node:fs';
 import {dirname, join, resolve} from 'node:path';
 import {root} from '../../../tools/ports/inputs.mjs';
+import {openingReplay} from '../replay/fixture.mjs';
 import {buildNative} from '../build.mjs';
 import {readBlocks} from './cases.mjs';
 import {prepareRequest, request} from './request.mjs';
@@ -51,7 +52,8 @@ export function executeNative({cases, build, report, sourceDigest, through, run}
     const result = spawnSync(binary, [], {
       windowsHide: true, cwd, timeout, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
       env: {...process.env, TH13_CASE_FILTER: entry.tests.join(','), TH13_NATIVE_RUN_DIR: cwd,
-        TH13_NATIVE_REPO_ROOT: outer, TH13_NATIVE_ASSET_ROOT: assets, TH13_NATIVE_FONT: font},
+        TH13_NATIVE_REPO_ROOT: outer, TH13_NATIVE_ASSET_ROOT: assets, TH13_NATIVE_FONT: font,
+        TH13_NATIVE_REPLAY: openingReplay},
     });
     if (result.error) throw result.error;
     writeFileSync(join(cwd, 'output.log'), result.stdout + result.stderr);

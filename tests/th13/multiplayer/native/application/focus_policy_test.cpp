@@ -28,18 +28,6 @@ const char* repo_root() {
     return root && *root ? root : "../../..";
 }
 
-bool read_repo_file(const std::string& relative, std::vector<u8>& out) {
-    std::FILE* file = std::fopen((std::string(repo_root()) + "/" + relative).c_str(), "rb");
-    if (!file) return false;
-    std::fseek(file, 0, SEEK_END);
-    const long size = std::ftell(file);
-    std::fseek(file, 0, SEEK_SET);
-    out.resize(size_t(size < 0 ? 0 : size));
-    const size_t got = out.empty() ? 1 : std::fread(out.data(), 1, out.size(), file);
-    std::fclose(file);
-    return got == out.size();
-}
-
 bool pin_boot(App& app, const char* save_name) {
     th13test::set_save_path(save_name);
     const char* asset_root = std::getenv("TH13_NATIVE_ASSET_ROOT");
@@ -91,7 +79,7 @@ bool drive_frame(App& app, GameInput& input, u32 held, bool lost_focus) {
 
 TEST(focus_policy_sp) {
     std::vector<u8> rpy;
-    CHECK(read_repo_file("games/replays/th13_01.rpy", rpy));
+    CHECK(th13test::read_opening_replay(rpy));
     App app;
     CHECK(boot_replay_battle(app, rpy, "focus-sp-save.bin"));
     CHECK(app.run != nullptr);
@@ -148,7 +136,7 @@ TEST(focus_policy_sp) {
 
 TEST(focus_policy_mp) {
     std::vector<u8> rpy;
-    CHECK(read_repo_file("games/replays/th13_01.rpy", rpy));
+    CHECK(th13test::read_opening_replay(rpy));
 
     App focused, lost;
     CHECK(boot_replay_battle(focused, rpy, "focus-mp-focus-save.bin"));

@@ -24,18 +24,6 @@ const char* repo_root() {
     return root && *root ? root : "../../..";
 }
 
-bool read_repo_file(const std::string& relative, std::vector<u8>& out) {
-    std::FILE* file = std::fopen((std::string(repo_root()) + "/" + relative).c_str(), "rb");
-    if (!file) return false;
-    std::fseek(file, 0, SEEK_END);
-    const long size = std::ftell(file);
-    std::fseek(file, 0, SEEK_SET);
-    out.resize(size_t(size < 0 ? 0 : size));
-    const size_t got = out.empty() ? 1 : std::fread(out.data(), 1, out.size(), file);
-    std::fclose(file);
-    return got == out.size();
-}
-
 bool boot_replay_battle(App& app, const std::vector<u8>& rpy, const char* save_name) {
     th13test::set_save_path(save_name);
     const char* asset_root = std::getenv("TH13_NATIVE_ASSET_ROOT");
@@ -170,7 +158,7 @@ std::vector<std::tuple<u32, u32, u32>> commit_caption_colors(const App& app) {
 
 TEST(draw_purity_present_x0_x1_x3_observer_zero) {
     std::vector<u8> rpy;
-    CHECK(read_repo_file("games/replays/th13_01.rpy", rpy));
+    CHECK(th13test::read_opening_replay(rpy));
     if (rpy.empty()) return;
     App app;
     CHECK(boot_replay_battle(app, rpy, "t5dp-purity-save.bin"));
@@ -251,7 +239,7 @@ TEST(draw_purity_present_x0_x1_x3_observer_zero) {
 
 TEST(draw_purity_update_present_rng_streams_frame_equal) {
     std::vector<u8> rpy;
-    CHECK(read_repo_file("games/replays/th13_01.rpy", rpy));
+    CHECK(th13test::read_opening_replay(rpy));
     if (rpy.empty()) return;
     App arm_full, arm_split;
     CHECK(boot_replay_battle(arm_full, rpy, "t5dp-armfull-save.bin"));
@@ -287,7 +275,7 @@ TEST(draw_purity_update_present_rng_streams_frame_equal) {
 
 TEST(draw_purity_caption_alpha_save_restore_visual_bits) {
     std::vector<u8> rpy;
-    CHECK(read_repo_file("games/replays/th13_01.rpy", rpy));
+    CHECK(th13test::read_opening_replay(rpy));
     if (rpy.empty()) return;
     App app;
     CHECK(boot_replay_battle(app, rpy, "t5dp-caption-save.bin"));

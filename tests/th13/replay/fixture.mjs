@@ -1,3 +1,7 @@
+import {join} from 'node:path';
+
+export const openingReplay = join(import.meta.dirname, 'samples/th13_01.rpy');
+
 export function replayFixture({
   frames = 1, spellId = -1, mode = 0, stage = 1,
   seed = 123, endingPoints = 0, slowRate = 0, appendEof = true,

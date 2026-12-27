@@ -1,8 +1,9 @@
 import {createHash} from 'node:crypto';
 import {readFile, writeFile, mkdir} from 'node:fs/promises';
-import {dirname, join, resolve} from 'node:path';
+import {basename, dirname, join, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {request} from './request.mjs';
+import {openingReplay} from '../replay/fixture.mjs';
 import {createRequire} from 'node:module';
 import {verifyRuntimeDelivery} from '../../../tools/browser/verified-runtime.mjs';
 import {installPcmProbe, installSfxStartProbe, samplePcm} from '../../../tools/browser/audio-output-probe.mjs';
@@ -57,7 +58,7 @@ async function loadChromium() {
   }
 }
 
-async function openClient(ctx, {kind, seed, replay = 'th13_01.rpy', sht = 'pl00a.sht', stage = 0, query = '', init = null} = {}) {
+async function openClient(ctx, {kind, seed, replay = basename(openingReplay), sht = 'pl00a.sht', stage = 0, query = '', init = null} = {}) {
   const {browser, server, build, counters} = ctx;
   const context = await browser.newContext({viewport: {width: 800, height: 560}});
   await context.addInitScript(value => { globalThis.__th13_boot_seed = value; }, seed);
@@ -247,7 +248,7 @@ async function main() {
   const cases = args.selected;
   const build = await loadBuildIdentity(args.files);
 
-  const server = await startServe();
+  const server = await startServe({replays: dirname(openingReplay)});
   const chromium = await loadChromium();
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH,

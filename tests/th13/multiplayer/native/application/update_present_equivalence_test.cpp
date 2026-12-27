@@ -32,18 +32,6 @@ const char* repo_root() {
     return root && *root ? root : "../../..";
 }
 
-bool read_repo_file(const std::string& relative, std::vector<u8>& out) {
-    std::FILE* file = std::fopen((std::string(repo_root()) + "/" + relative).c_str(), "rb");
-    if (!file) return false;
-    std::fseek(file, 0, SEEK_END);
-    const long size = std::ftell(file);
-    std::fseek(file, 0, SEEK_SET);
-    out.resize(size_t(size < 0 ? 0 : size));
-    const size_t got = out.empty() ? 1 : std::fread(out.data(), 1, out.size(), file);
-    std::fclose(file);
-    return got == out.size();
-}
-
 bool pin_boot(App& app, const char* save_name) {
     th13test::set_save_path(save_name);
     const char* asset_root = std::getenv("TH13_NATIVE_ASSET_ROOT");
@@ -185,7 +173,7 @@ bool assert_arms_equal(const char* window, int frame, const ArmFrame& fa,
 
 TEST(update_present_equivalence_caption_window_f0_10) {
     std::vector<u8> rpy;
-    CHECK(read_repo_file("games/replays/th13_01.rpy", rpy));
+    CHECK(th13test::read_opening_replay(rpy));
     if (rpy.empty()) return;
     App app_a, app_b, app_c;
     CHECK(boot_replay_battle(app_a, rpy, "t7upe-capA-save.bin"));
@@ -421,7 +409,7 @@ TEST(update_present_equivalence_transition_gate_present_coupling) {
 
 TEST(update_present_equivalence_pause_open_close) {
     std::vector<u8> rpy;
-    CHECK(read_repo_file("games/replays/th13_01.rpy", rpy));
+    CHECK(th13test::read_opening_replay(rpy));
     if (rpy.empty()) return;
     App app_a, app_b, app_c;
     CHECK(boot_replay_battle(app_a, rpy, "t7upe-pauseA-save.bin"));
@@ -512,7 +500,7 @@ TEST(update_present_equivalence_pause_open_close) {
 
 TEST(update_present_equivalence_long_windows_600_1200) {
     std::vector<u8> rpy;
-    CHECK(read_repo_file("games/replays/th13_01.rpy", rpy));
+    CHECK(th13test::read_opening_replay(rpy));
     if (rpy.empty()) return;
     App app_a, app_b, app_c;
     CHECK(boot_replay_battle(app_a, rpy, "t7upe-longA-save.bin"));

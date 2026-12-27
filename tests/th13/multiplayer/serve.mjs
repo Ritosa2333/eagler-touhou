@@ -23,13 +23,13 @@ const MIME = {
   '.rpy': 'application/octet-stream', '.sht': 'application/octet-stream',
 };
 
-export async function startServe({host = '127.0.0.1'} = {}) {
+export async function startServe({host = '127.0.0.1', replays = REPLAYS_DIR} = {}) {
   const routes = [
     ['/bench/', BENCH_DIR, 'bench'],
     ['/assets/', join(RUNTIME_DIR, 'assets'), 'assets'],
     ['/sp/artifacts/', SP_BUILD_DIR, 'sp-artifacts'],
     ['/artifacts/', BUILD_DIR, 'artifacts'],
-    ['/replays/', REPLAYS_DIR, 'replays'],
+    ['/replays/', replays, 'replays'],
     ['/', RUNTIME_DIR, 'runtime'],
   ];
   const server = createServer(async (request, response) => {

@@ -34,18 +34,6 @@ const char* repo_root() {
     return root && *root ? root : "../../..";
 }
 
-bool read_repo_file(const std::string& relative, std::vector<u8>& out) {
-    std::FILE* file = std::fopen((std::string(repo_root()) + "/" + relative).c_str(), "rb");
-    if (!file) return false;
-    std::fseek(file, 0, SEEK_END);
-    const long size = std::ftell(file);
-    std::fseek(file, 0, SEEK_SET);
-    out.resize(size_t(size < 0 ? 0 : size));
-    const size_t got = out.empty() ? 1 : std::fread(out.data(), 1, out.size(), file);
-    std::fclose(file);
-    return got == out.size();
-}
-
 std::string run_output_path(const char* name) {
     const char* dir = std::getenv("TH13_NATIVE_RUN_DIR");
     if (!dir || !*dir) return name;
@@ -133,7 +121,7 @@ bool lost_at(u32 battle_frame) { return battle_frame >= 2; }
 
 TEST(focus_sync_three_states_replay) {
     std::vector<u8> rpy;
-    CHECK(read_repo_file("games/replays/th13_01.rpy", rpy));
+    CHECK(th13test::read_opening_replay(rpy));
     if (rpy.empty()) return;
     App focused, mp_lost, sp_lost;
     CHECK(boot_replay_battle(focused, rpy, "t7fs-focus-save.bin"));
@@ -269,7 +257,7 @@ TEST(focus_sync_unfocused_edges_sampled_once_live) {
 
 TEST(focus_sync_edge_single_sample_under_restart) {
     std::vector<u8> rpy;
-    CHECK(read_repo_file("games/replays/th13_01.rpy", rpy));
+    CHECK(th13test::read_opening_replay(rpy));
     if (rpy.empty()) return;
     App mp_lost, sp_lost;
     CHECK(boot_replay_battle(mp_lost, rpy, "t7fs-ff-mp-save.bin"));

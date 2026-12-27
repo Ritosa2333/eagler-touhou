@@ -29,18 +29,6 @@ const char* repo_root() {
     return root && *root ? root : "../../..";
 }
 
-bool read_repo_file(const std::string& relative, std::vector<u8>& out) {
-    std::FILE* file = std::fopen((std::string(repo_root()) + "/" + relative).c_str(), "rb");
-    if (!file) return false;
-    std::fseek(file, 0, SEEK_END);
-    const long size = std::ftell(file);
-    std::fseek(file, 0, SEEK_SET);
-    out.resize(size_t(size < 0 ? 0 : size));
-    const size_t got = out.empty() ? 1 : std::fread(out.data(), 1, out.size(), file);
-    std::fclose(file);
-    return got == out.size();
-}
-
 bool pin_boot(App& app, const char* save_name) {
     th13test::set_save_path(save_name);
     const char* asset_root = std::getenv("TH13_NATIVE_ASSET_ROOT");
@@ -167,7 +155,7 @@ TEST(split_segments_update_failure_short_circuit) {
         CHECK(fresh.failure.empty());
     }
     std::vector<u8> rpy;
-    CHECK(read_repo_file("games/replays/th13_01.rpy", rpy));
+    CHECK(th13test::read_opening_replay(rpy));
     if (rpy.empty()) return;
     DrawProbe probe;
     App app;
@@ -201,7 +189,7 @@ TEST(split_segments_update_failure_short_circuit) {
 
 TEST(caption_commit_phase_replay_window) {
     std::vector<u8> rpy;
-    CHECK(read_repo_file("games/replays/th13_01.rpy", rpy));
+    CHECK(th13test::read_opening_replay(rpy));
     if (rpy.empty()) return;
     App app;
     CHECK(boot_replay_battle(app, rpy, "t2sig-caption-save.bin"));
@@ -286,7 +274,7 @@ TEST(caption_commit_phase_replay_window) {
 
 TEST(caption_window_three_arms_replay_digest_equal) {
     std::vector<u8> rpy;
-    CHECK(read_repo_file("games/replays/th13_01.rpy", rpy));
+    CHECK(th13test::read_opening_replay(rpy));
     if (rpy.empty()) return;
     constexpr int kFrames = 12;
     App app_a, app_b, app_c;
@@ -380,7 +368,7 @@ TEST(caption_window_three_arms_live_digest_equal) {
 
 TEST(present_twice_destination_free_digest_unchanged) {
     std::vector<u8> rpy;
-    CHECK(read_repo_file("games/replays/th13_01.rpy", rpy));
+    CHECK(th13test::read_opening_replay(rpy));
     if (rpy.empty()) return;
     App app;
     CHECK(boot_replay_battle(app, rpy, "t2sig-present2-save.bin"));
