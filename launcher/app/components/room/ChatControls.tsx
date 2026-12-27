@@ -206,7 +206,7 @@ export function useChatReportConfirmation(model: MultiplayerQuickChatModel, deci
       confirmOnEnter: false,
       input: {label: locale === 'zh-CN' ? '举报理由' : locale === 'ja' ? '通報理由' : 'Report reason', defaultValue:'', validate:value => !value.trim() || value.trim().length > 500 ? (locale === 'zh-CN' ? '请填写 1 至 500 个字符的理由' : locale === 'ja' ? '理由を1～500文字で入力してください' : 'Enter a reason of 1 to 500 characters') : null},
     });
-    if (reason && model.getSnapshot().entries.includes(entry)) model.reportMessage(entry.messageId, reason);
+    if (reason && model.getSnapshot().entries.some(item => item.id === entry.id)) model.reportMessage(entry.messageId, reason);
   }, [decisions, model, t, locale]);
 }
 
@@ -235,12 +235,10 @@ export function ChatMessageText({ entry, label }: {entry: QuickChatEntry; label:
   </>;
 }
 
-export function ChatAvatar({entry, model}: {entry:QuickChatEntry; model:MultiplayerQuickChatModel}) {
-  const context = useStoreSelector(model, state=>state.context);
+export function ChatAvatar({entry}: {entry:QuickChatEntry}) {
   if (entry.rating && !entry.rating.authorProfile) return null;
-  const member = [...(context?.seats ?? []), ...(context?.spectators ?? [])].find(item=>item?.clientId===entry.clientId);
   const initial = Array.from(entry.name.trim())[0] || '?';
-  const profile = entry.rating ? {username: entry.rating.author, avatar: entry.rating.authorProfile?.avatar} : member?.profile;
+  const profile = entry.rating ? {username: entry.rating.author, avatar: entry.rating.authorProfile?.avatar} : entry.profile ?? undefined;
   return <ParticipantAvatar className="chat-avatar" name={entry.name} profile={profile}>{initial}</ParticipantAvatar>;
 }
 

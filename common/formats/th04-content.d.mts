@@ -1,0 +1,12 @@
+export const REQUIRED: readonly string[];
+export const OPTIONAL: readonly string[];
+export const ASSET_NAMES: readonly string[];
+export const MAX_ASSET_BYTES: number;
+export const DATA_MAGIC: 'UTH04PK1';
+export const DATA_SCHEMA: 'eagler-touhou/uth04-content/1';
+export const DATA_LAYOUT_SPEC: Readonly<{files: {filename:string}[]}>;
+export function assetPath(name: string): string;
+export function checkAsset(name: string, bytes: Uint8Array): void;
+export function digest(bytes: Uint8Array): Promise<string>;
+export function encodeContent(files: Iterable<readonly [string, Uint8Array]>): Promise<Uint8Array>;
+export function decodeContent(bytes: Uint8Array | ArrayBuffer): Promise<Map<string, Uint8Array>>;

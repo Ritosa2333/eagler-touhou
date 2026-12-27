@@ -748,7 +748,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
           if(receipt)send({type:'competition-replay-saved',game:message.game,receipt});
         }).catch(()=>{});return;
       }
-      if (['quick-chat','free-chat','chat-history','chat-retract','chat-status','chat-result','th09-rating','competition-rating'].includes(String(message.type))) {
+      if (['quick-chat','free-chat','chat-history','competition-history','chat-retract','chat-status','chat-result','th09-rating','competition-rating'].includes(String(message.type))) {
         ports.quickChat?.receive(message);
         if ((message.type === 'th09-rating'||message.type==='competition-rating') && typeof window !== 'undefined') {
           const game=ratingGameForProduct(product);if(game)window.dispatchEvent(new Event(ratingSettled(game)));

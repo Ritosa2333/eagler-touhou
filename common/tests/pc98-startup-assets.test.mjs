@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {REQUIRED, encodeContent, decodeContent, installAssets} from '../../ports/th04/web/data.mjs';
+import {REQUIRED, encodeContent, decodeContent} from '../formats/th04-content.mjs';
+import {installAssets} from '../../ports/th04/web/data.mjs';
 
 // A PF directory with a single one-byte member. No retail assets are needed.
 function archive(marker) {

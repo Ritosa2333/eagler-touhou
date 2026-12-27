@@ -12,7 +12,7 @@ export function validReplayGrant(grant) {
  * @param {ReplayGrant} grant
  * @param {Uint8Array} bytes
  */
-export async function uploadReplay(grant, bytes) {
+export async function uploadReplay(grant, bytes, apiOrigin = '') {
   if (!validReplayGrant(grant) || !ArrayBuffer.isView(bytes) || bytes.BYTES_PER_ELEMENT !== 1 ||
       bytes.byteLength < 1 || bytes.byteLength > COMPETITIONS[grant.game].replayLimit) return;
   const {token, expiresAt} = grant;
@@ -20,7 +20,7 @@ export async function uploadReplay(grant, bytes) {
   const body = new Uint8Array(bytes);
   for (let delay = 250; Date.now() < expiresAt; delay = Math.min(delay * 2, 5000)) {
     try {
-      const response = await fetch(competitionPath(grant.game,'replays'), {
+      const response = await fetch(apiOrigin + competitionPath(grant.game,'replays'), {
         method: 'POST',
         headers: {'Authorization': 'Bearer ' + token, 'Content-Type': 'application/octet-stream'},
         body,
@@ -44,7 +44,7 @@ export async function uploadReplay(grant, bytes) {
 
 // The Host keeps upload bytes alive after the game iframe exits. Match identity
 // includes the game so a late grant can never consume another title's recording.
-export function createReplayUploads(game,{now=Date.now,upload=uploadReplay}={}) {
+export function createReplayUploads(game,{now=Date.now,upload=uploadReplay,apiOrigin=''}={}) {
   const entries=new Map();let closed=false;
   function entry(start){let value=entries.get(start);if(!value){
     if(entries.size>=2){const [oldest,old]=entries.entries().next().value;if(!old.pending)old.resolve?.();entries.delete(oldest);}
@@ -53,7 +53,7 @@ export function createReplayUploads(game,{now=Date.now,upload=uploadReplay}={}) 
   function publish(start,value){
     if(value.pending||!value.bytes||!value.grant)return;
     value.pending=true;const bytes=value.bytes;delete value.bytes;
-    void upload(value.grant,bytes).then(value.resolve,()=>value.resolve?.()).finally(()=>{if(entries.get(start)===value)entries.delete(start);});
+    void upload(value.grant,bytes,apiOrigin).then(value.resolve,()=>value.resolve?.()).finally(()=>{if(entries.get(start)===value)entries.delete(start);});
   }
   return {
     capture(session,start,bytes){if(closed||typeof session!=='string'||session.length>160||!Number.isSafeInteger(start)||start<0||(!ArrayBuffer.isView(bytes)||bytes.BYTES_PER_ELEMENT!==1)||!bytes.length||bytes.length>COMPETITIONS[game].replayLimit)return;

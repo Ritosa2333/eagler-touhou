@@ -1,5 +1,5 @@
 export type CompetitionGame = 'th03' | 'th075' | 'th09';
-export type Competition = Readonly<{characterLabelPrefix:string;characters:number;stateId:number;frameMs:number;replayLimit:number;extension:string}>;
+export type Competition = Readonly<{characterLabelPrefix:string;characters:number;replayCharacters:readonly string[];stateId:number;frameMs:number;replayLimit:number;extension:string}>;
 export const COMPETITIONS: Readonly<Record<CompetitionGame, Competition>>;
 export const competitionGames: readonly CompetitionGame[];
 export function isCompetition(game:unknown): game is CompetitionGame;

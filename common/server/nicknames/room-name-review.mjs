@@ -1,4 +1,4 @@
-import {normalizeRoomName} from '../../../common/contracts/room-name.mjs';
+import {normalizeRoomName} from '../../contracts/room-name.mjs';
 import {isReservedPublicNickname} from './nickname-policy.mjs';
 import {createCompletionReviewer} from './nickname-review.mjs';
 import {nicknameAddressScope} from './nickname-request-guard.mjs';

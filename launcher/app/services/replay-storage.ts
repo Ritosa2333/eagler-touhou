@@ -4,7 +4,7 @@ import {isReplayFilePath} from '../../src/launcher/replay-files.mts';
 import {isTh09ReplayDirectory, parseTh09ReplayMatch, type Th09ReplayMatch} from '../../src/launcher/th09-replay-match.mts';
 import {motionReplayName} from '../../src/launcher/replay-motion.mts';
 import {replayStorageLocation} from '../../src/launcher/replay-storage-policy.mts';
-import {exportReplayName as th09ReplayName} from '../../../ports/th09/web/sdl-runtime/motion-replay.mjs';
+import {exportReplayName as th09ReplayName} from '../../../common/formats/th09-motion-replay.mjs';
 
 export interface StoredReplayRow {path: string; size: number; modifiedAt?: number; replayMatch?: Th09ReplayMatch}
 export interface StoredReplay extends StoredReplayRow {bytes: Uint8Array}

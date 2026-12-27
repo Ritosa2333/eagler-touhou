@@ -3,7 +3,7 @@ import {existsSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {createHash} from 'node:crypto';
 import {managedMeshFiles} from '../../../common/browser/pack-managed-mesh.mjs';
-import {REQUIRED,encodeContent} from '../web/data.mjs';
+import {REQUIRED,encodeContent} from '../../../common/formats/th04-content.mjs';
 
 const root=resolve(import.meta.dirname,'..');
 const arg=name=>process.argv.find(v=>v.startsWith('--'+name+'='))?.slice(name.length+3);
@@ -20,6 +20,7 @@ async function put(name,path){
 for(const name of ['th04.mjs','th04.wasm','th04-opna.wasm','NOTICE.txt'])await put(name,resolve(runtime,name));
 for(const name of ['managed-shell.mjs','clock.mjs','managed-room.mjs','managed-replay.mjs','data.mjs','font-cells.mjs','runtime-fonts.mjs','audio.mjs','opna-worklet.mjs','storage.mjs'])
     await put(name,resolve(root,'web',name));
+await put('th04-content.mjs',resolve(root,'../../common/formats/th04-content.mjs'));
 await put('th04.html',resolve(root,'web/managed.html'));
 await put('pointer.mjs',resolve(root,'../th05/web/pointer.mjs'));
 for(const name of ['rollback-client.mjs','rollback-core.wasm'])

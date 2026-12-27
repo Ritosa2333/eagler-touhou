@@ -527,7 +527,7 @@ test('replay completion announces once and expires independently after ten secon
   assert.equal(model.getSnapshot().entries[0].rating.replayUploadedAt,10001);
   clock.advance(5000);
   assert.equal(model.getSnapshot().entries[1].expiredInGame,true);
-  model.receive({type:'chat-history',room:'ROOM',throughId:0,entries:[],ratings:[{...settlement,replayUploadedAt:10001}]});
+  model.receive({type:'competition-history',room:'ROOM',ratings:[{...settlement,replayUploadedAt:10001}]});
   assert.equal(model.getSnapshot().entries.length,2);
   assert.deepEqual(clock.deadlines(),[]);
 });
@@ -541,7 +541,7 @@ test('rating settlements survive run transitions and deduplicate replayed histor
   live(ranked);
   live(ranked);
   model.update(context({serial:8}));
-  model.receive({type:'chat-history',room:'ROOM',throughId:0,entries:[],ratings:[ranked,unrated]});
+  model.receive({type:'competition-history',room:'ROOM',ratings:[ranked,unrated]});
   live(unrated);
   assert.deepEqual(model.getSnapshot().entries.map(entry=>entry.rating),[ranked,unrated]);
   assert.deepEqual(model.getSnapshot().entries.map(entry=>entry.name),['Ritosa','bot']);
@@ -734,7 +734,9 @@ test('muted messages are retained with timers, suppress only inbound voice and r
   assert.deepEqual(voices, ['thanks', 'thanks']);
 });
 test('visibility, connection, language, seat changes and motion preserve entries/mutes; only room or serial reset', (t) => {
-  const { model, clock } = fixture(t);
+  const initial = context();
+  initial.seats[1].profile = {username:'marisa'};
+  const { model, clock } = fixture(t, initial);
   model.receive(message());
   model.toggleMember('peer');
   const entry = model.getSnapshot().entries[0];
@@ -947,4 +949,56 @@ test('custom slots persist and keyboard sends the displayed page', (t) => {
   assert.equal(other.sends.at(-1).phrase, phrases[9].id);
   other.model.openComposer();
   assert.equal(other.model.getSnapshot().pickerPage, 0);
+});
+
+test('history identifies departed authors independently of the current occupants', t => {
+  const room = context();
+  room.seats[1].profile = {username:'alice'};
+  const {model} = fixture(t,room);
+  const historical = {type:'free-chat',room:'ROOM',serial:7,seat:1,clientId:'peer',name:'Old player',
+    messageId:7,authorId:'user-7',text:'gg',profile:{username:'marisa',avatar:'1234567890abcdef'}};
+  model.receive({type:'chat-history',room:'ROOM',throughId:9,entries:[
+    historical,
+    {...historical,messageId:8,profile:undefined},
+    {...historical,messageId:9,profile:{username:'../bad'}},
+  ]});
+  const [old,anonymous,invalid] = model.getSnapshot().entries;
+  assert.deepEqual(old.profile,historical.profile);
+  assert.equal(anonymous.profile,undefined);
+  assert.equal(invalid.profile,undefined);
+  model.update({...room,seats:[]});
+  assert.deepEqual(model.getSnapshot().entries[0].profile,historical.profile);
+  model.update({...room,room:'OTHER'});
+  assert.equal(model.getSnapshot().entries.length,0);
+});
+
+test('new rounds keep confirmed room chat and delayed settlement history never replaces a newer message', t => {
+  const {model}=fixture(t);
+  const line={type:'free-chat',room:'ROOM',serial:7,seat:1,clientId:'peer',authorId:'user-7',
+    messageId:1,createdAt:501,name:'Peer',text:'previous',profile:{username:'marisa'}};
+  model.receive(line);
+  model.update(context({serial:8}));
+  assert.equal(model.getSnapshot().entries[0].profile.username,'marisa');
+  model.receive({type:'chat-history',room:'ROOM',throughId:1,entries:[line]});
+  model.receive({type:'competition-history',room:'OTHER',ratings:[{id:99,author:'ritosa',settledAt:666,changes:[]}]});
+  assert.deepEqual(model.getSnapshot().entries.map(e=>e.phrase.en),['previous']);
+  model.receive({type:'competition-history',room:'ROOM',ratings:Array.from({length:50},(_,i)=>({
+    id:i+1,author:'ritosa',settledAt:100+i,changes:[]}))});
+  assert.equal(model.getSnapshot().entries.length,50);
+  assert.equal(model.getSnapshot().entries.at(-1).phrase.en,'previous');
+  model.update(context({room:'OTHER',serial:8}));
+  assert.equal(model.getSnapshot().entries.length,0);
+});
+
+test('reconnecting to a reused room code discards the previous room even if its message numbers were higher', t => {
+  const {model} = fixture(t);
+  const initial = {type:'chat-history', room:'ROOM', instanceId:'first', throughId:8, entries:[
+    {room:'ROOM', serial:7, seat:1, clientId:'peer', authorId:'author', messageId:8, name:'Marisa', text:'first room'},
+  ]};
+  model.receive(initial);
+  assert.equal(model.getSnapshot().entries.length, 1);
+  model.receive({...initial, throughId:0, entries:[]});
+  assert.equal(model.getSnapshot().entries.length, 1);
+  model.receive({...initial, instanceId:'next', throughId:0, entries:[]});
+  assert.deepEqual(model.getSnapshot().entries, []);
 });
