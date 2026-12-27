@@ -239,6 +239,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     movement?: Promise<boolean>;
   };
   let roomDecision: RoomDecision | undefined;
+  let roleChange: RoomOperationContext | undefined;
   let preparedRuntimeGeneration: string | undefined;
   let runtimeVersionsSupported = false;
   let runReturnSupported = false;
@@ -383,7 +384,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       mobileDevice: settings.mobileDevice || settings.touchEnabled,
     };
   }
-  function context(signal = ownerController.signal): RoomOperationContext {
+  function context(signal = ownerController.signal, applies?: () => boolean): RoomOperationContext {
     if (!room || !product) throw new Error(ports.translate('multiplayer.roomStateInvalid'));
     const ownedEpoch = epoch;
     return {
@@ -391,7 +392,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       roomCode: room.code,
       epoch: ownedEpoch,
       signal,
-      isCurrent: () => current(ownedEpoch) && !signal.aborted,
+      isCurrent: () => current(ownedEpoch) && !signal.aborted && (!applies || applies()),
     };
   }
   function reportProgress(progress: RoomPreparationProgress) {
@@ -1088,15 +1089,19 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     publish();
     ports.routes.leave(destination);
   }
-  function beginRoomDecision(applies: () => boolean) {
+  function onCurrentConnection(applies: () => boolean) {
     const source = socket;
-    const valid = () => state.connected && socket === source && applies();
+    return () => state.connected && socket === source && applies();
+  }
+  function beginRoomDecision(applies: () => boolean) {
+    const valid = onCurrentConnection(applies);
     if (roomDecision || !valid()) return;
     const request: RoomDecision = {controller: new AbortController(), valid};
     roomDecision = request;
     return request;
   }
   function retireInvalidDecision() {
+    if (roleChange && !roleChange.isCurrent()) roleChange = undefined;
     const request = roomDecision;
     if (request && !request.valid()) {
       roomDecision = undefined;
@@ -1139,24 +1144,26 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       });
     return request.movement;
   }
-  let roleChanging = false;
   let launchController: AbortController | null = null;
-  async function changeRole(commit: () => void) {
-    if (roleChanging) return;
-    const owned = context();
-    roleChanging = true;
+  async function changeRole(commit: () => void, available?: () => boolean) {
+    if (roleChange) return;
+    const sameRole = captureRole();
+    const valid = onCurrentConnection(() => sameRole() && (!available || available()));
+    const owned: RoomOperationContext = context(ownerController.signal, () => roleChange === owned && valid());
+    roleChange = owned;
     try {
       launchController?.abort();launchController = null;state.launchBusy = false;
       if (ports.beforeRoleChange && !await ports.beforeRoleChange(owned)) return;
       if (owned.isCurrent()) commit();
-    } finally {roleChanging = false;}
+    } finally {
+      if (roleChange === owned) roleChange = undefined;
+    }
   }
   async function takeSeat(index: number) {
-    const source = socket;
-    const available = () => socket === source && state.connected && room?.synced && room.phase === 'lobby' && seatAvailable(index);
-    if (!available() || !(await ensureMovementAllowed(index)) || !available()) return;
+    const available = () => !!room?.synced && room.phase === 'lobby' && seatAvailable(index);
+    const valid = onCurrentConnection(available);
+    if (!valid() || !(await ensureMovementAllowed(index)) || !valid()) return;
     return changeRole(() => {
-      if (!available()) return;
       send({
         type: 'take-seat',
         seat: index,
@@ -1165,7 +1172,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         name: state.displayName,
         ...input(),
       });
-    });
+    }, available);
   }
   async function standUp() {
     if (!room?.synced || !state.connected || state.seat == null)
@@ -1535,7 +1542,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     if (
       !room ||
       !product ||
-      roleChanging ||
+      roleChange ||
       state.launchBusy ||
       (startSerial !== undefined && (startSerial <= appliedStartSerial || startSerial !== state.startSerial)) ||
       (!restarting && ports.isLaunched() && !ports.canReuseRuntime?.())
@@ -1792,7 +1799,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   }
   function resumeSpectator() {
     if (
-      roleChanging ||
+      roleChange ||
       !room?.spectatorTimeline ||
       !state.spectatorRequested ||
       !state.connected ||

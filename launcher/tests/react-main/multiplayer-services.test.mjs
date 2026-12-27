@@ -960,6 +960,40 @@ test('legacy room wire minimizes names until the server advertises moderation an
   service.dispose();
 });
 
+test('a delayed seat switch ends when its connection, role or target is replaced', async () => {
+  for (const event of ['same', 'connection', 'role', 'target']) {
+    const {service, sockets, identity, ports} = await joinedRoom();
+    const self = {clientId: identity.lobbyClientId('th06mp'), loadout: 0};
+    const other = {clientId: 'other12345', loadout: 1};
+    const sync = seats => sockets.at(-1).message({type: 'state', room: roomState(self.clientId, {seats})});
+    try {
+      let release;
+      ports.beforeRoleChange = () => new Promise(resolve => {release = resolve;});
+      const pending = service.takeSeat(1);
+      await flush();
+      if (event === 'connection') {
+        service.refreshAccount();
+        sockets.at(-1).open();
+      }
+      if (event === 'role') sync([null, self]);
+      if (event === 'target') sync([self, other]);
+      sync([self, null]);
+      const moves = () => sockets.flatMap(socket => socket.sent.filter(m => m.type === 'take-seat').map(m => m.seat));
+      const before = moves();
+      if (event !== 'same') {
+        ports.beforeRoleChange = async () => true;
+        await service.takeSeat(1);
+        assert.deepEqual(moves(), [...before, 1], event);
+      }
+      release(true);
+      await pending;
+      assert.deepEqual(moves(), [...before, 1], event);
+    } finally {
+      service.dispose();
+    }
+  }
+});
+
 test('room take-seat commits only relay snapshot, and stale movement confirmation cannot seat in successor', async () => {
   const fixture = roomFixture(),
     { service, sockets, identity, decisions, settings } = fixture;
