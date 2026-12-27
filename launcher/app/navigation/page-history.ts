@@ -1,5 +1,6 @@
 import {isProductId, isMultiplayerProductId, type ProductId} from '../../src/contracts/product-catalog.mts';
 import {accountRoute, LOBBY_PATH} from './addresses';
+import {updateSearchParameters} from '../../src/launcher/url-query.mts';
 import {localeHome, uiLocaleSearch, type UiLocale} from '../../src/launcher/i18n.mts';
 import {resolveRoomInvite, normalizeRoomCode, launcherHomeUrl, PLAYER_HISTORY_KEY, MP_ROOM_HISTORY_KEY, MP_PANEL_HISTORY_KEY, MP_SETTINGS_HISTORY_KEY} from '../../src/launcher/route-state.mts';
 
@@ -54,7 +55,7 @@ export function pageAddress(location: PageLocation, page: ParentPage, product: P
   const home = launcherHomeUrl(new URL(location.pathname + location.search + location.hash, 'https://launcher.invalid'));
   const directory = page === 'directory';
   home.pathname = new URL(directory ? 'lobby.html' : localeHome(locale), home.origin).pathname;
-  if (directory && product && isMultiplayerProductId(product)) home.searchParams.set('game', product);
+  if (directory && product && isMultiplayerProductId(product)) home.search = updateSearchParameters(home.search, {game: product});
   return {pathname: home.pathname, search: uiLocaleSearch(home.search, locale, directory), hash: home.hash};
 }
 /** Only positions are retained, not a second route stack or inferred entry sources. */

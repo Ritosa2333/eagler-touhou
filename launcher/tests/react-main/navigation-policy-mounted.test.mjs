@@ -106,6 +106,16 @@ for (const [path, context, page] of [
   assert.equal(href(), '/u/en.html');
 });
 
+test('a direct multiplayer link keeps unrelated fields on both Back steps', async () => {
+  const keep = '?game=note&keep=a%20b&flag&keep=%2f%2F&?lang=label&raw=~';
+  await mount({pathname: '/play/en.html', search: `?${keep}&%67ame=th07mp&game=th06`, hash: '#from', state: {source: 7}}, '/play');
+  await settle(() => mounted.router.navigate(-1));
+  assert.equal(href(), `/play/lobby.html?${keep}&game=th07mp&lang=en#from`);
+  await settle(() => mounted.router.navigate(-1));
+  assert.equal(href(), `/play/en.html?${keep}#from`);
+  assert.equal(state().source, 7);
+});
+
 test('directory product normalization preserves locale, opaque query bytes, hash and history state', async () => {
   const controls = await mount({pathname: '/lobby.html', search: '?lang=ja&keep=a%20b&keep=%2f%2F&games=th07mp%2Cth09mp&game=th06mp', hash: '#section', state: {unrelated: 7}});
   await settle(() => controls.navigation.selectLobbyProduct('th10mp'));

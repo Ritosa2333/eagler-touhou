@@ -4,6 +4,7 @@ import {
   roomInviteFromUrl,
   type RoomInvite,
 } from "./room-invite.mjs";
+import { updateSearchParameters } from "./url-query.mjs";
 
 export const PLAYER_HISTORY_KEY = "eaglerTouhouPlayer";
 export const MP_ROOM_HISTORY_KEY = "eaglerTouhouMpRoom";
@@ -84,9 +85,7 @@ export function routedProductFromUrl<Product extends string>(
 
 export function launcherHomeUrl(source: string | URL): URL {
   const url = new URL(source);
-  url.searchParams.delete("game");
-  url.searchParams.delete(MP_ROOM_URL_KEY);
-  url.searchParams.delete(ROOM_INVITE_KEY);
+  url.search = updateSearchParameters(url.search, { game: null, [MP_ROOM_URL_KEY]: null, [ROOM_INVITE_KEY]: null });
   return url;
 }
 
