@@ -233,7 +233,12 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   }
   let preparation: { epoch: number; controller: AbortController; task: Promise<void> } | null =
     null;
-  let movementDecision: Promise<boolean> | null = null;
+  type RoomDecision = {
+    controller: AbortController;
+    valid(): boolean;
+    movement?: Promise<boolean>;
+  };
+  let roomDecision: RoomDecision | undefined;
   let preparedRuntimeGeneration: string | undefined;
   let runtimeVersionsSupported = false;
   let runReturnSupported = false;
@@ -353,6 +358,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         state.seat != null && state.seat > 0 && room.seats?.some(seat => seat && seat.clientId !== clientId && !seat.offline)),
       preparation: state.preparation ? Object.freeze({ ...state.preparation }) : null,
     });
+    retireInvalidDecision();
     if (!disposed) {
       persist();
       for (const listener of listeners) listener();
@@ -468,6 +474,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     gameOwner = null;
     socketRoom = '';
     state.connected = false;
+    retireInvalidDecision();
     state.listenTogetherSupported = false;
     state.roomActionsSupported = false;
     if (previous && previous.readyState < 2) {
@@ -869,7 +876,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
           const seat = Number(message.seat);
           if (room) room.disableCheatMovement = true;
           publish();
-          void ensureMovementAllowed().then((ok) => {
+          void ensureMovementAllowed(state.seat == null ? seat : undefined).then((ok) => {
             if (ok && current(ownedEpoch) && state.seat == null && Number.isInteger(seat))
               void takeSeat(seat);
           });
@@ -913,7 +920,9 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
           return;
         }
         publish();
-        if (event.code === 4010) void ports.decisions.askDecision({title:message, confirmText:ports.translate('action.confirm'), tone:'danger', hideCancel:true});
+        if (event.code === 4010) void ports.decisions.askDecision({
+          title: message, confirmText: ports.translate('action.confirm'), tone: 'danger', hideCancel: true,
+        }, ownerController.signal);
         else ports.notify(message);
         return;
       }
@@ -1079,28 +1088,56 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     publish();
     ports.routes.leave(destination);
   }
-  function ensureMovementAllowed(): Promise<boolean> {
-    if (!room?.disableCheatMovement || ports.settings().touchMovementMode !== 'touch-unlimited')
-      return Promise.resolve(true);
-    if (movementDecision) return movementDecision;
-    const ownedEpoch = epoch;
-    movementDecision = ports.decisions
+  function beginRoomDecision(applies: () => boolean) {
+    const source = socket;
+    const valid = () => state.connected && socket === source && applies();
+    if (roomDecision || !valid()) return;
+    const request: RoomDecision = {controller: new AbortController(), valid};
+    roomDecision = request;
+    return request;
+  }
+  function retireInvalidDecision() {
+    const request = roomDecision;
+    if (request && !request.valid()) {
+      roomDecision = undefined;
+      request.controller.abort();
+    }
+  }
+  function finishRoomDecision(request: RoomDecision) {
+    if (roomDecision !== request) return false;
+    roomDecision = undefined;
+    return request.valid();
+  }
+  const activeRun = () => room?.phase === 'starting' || room?.phase === 'running' ? state.startSerial : null;
+  function captureRole() {
+    const seat = state.seat, spectator = state.spectatorRequested, run = activeRun();
+    return () => state.seat === seat && state.spectatorRequested === spectator && activeRun() === run;
+  }
+  function seatAvailable(index: number) {
+    return !!room && Number.isInteger(index) && index >= 0 && index < (hostEdits.playerCount ?? room.playerCount) &&
+      index !== state.seat && !room.seats?.[index];
+  }
+  function ensureMovementAllowed(target?: number): Promise<boolean> {
+    const required = () => room?.disableCheatMovement === true && ports.settings().touchMovementMode === 'touch-unlimited';
+    if (!required()) return Promise.resolve(true);
+    if (roomDecision?.movement) return roomDecision.movement;
+    const sameRole = captureRole();
+    const request = beginRoomDecision(() => required() && sameRole() && (target === undefined || seatAvailable(target)));
+    if (!request) return Promise.resolve(false);
+    request.movement = ports.decisions
       .askDecision({
         title: ports.translate('room.movementRequired'),
         message: ports.translate('room.movementRequiredHint'),
         confirmText: ports.translate('room.useTouch'),
         secondaryText: ports.translate('room.useJoystick'),
         cancelText: ports.translate('action.cancel'),
-      })
+      }, request.controller.signal)
       .then((choice) => {
-        if (choice === 'cancel' || !current(ownedEpoch)) return false;
+        if (!finishRoomDecision(request) || choice === 'cancel') return false;
         ports.setMovementMode(choice === 'secondary' ? 'joystick' : 'touch');
         return true;
-      })
-      .finally(() => {
-        movementDecision = null;
       });
-    return movementDecision;
+    return request.movement;
   }
   let roleChanging = false;
   let launchController: AbortController | null = null;
@@ -1115,26 +1152,11 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     } finally {roleChanging = false;}
   }
   async function takeSeat(index: number) {
-    if (
-      !room?.synced ||
-      !state.connected ||
-      !Number.isInteger(index) ||
-      index < 0 ||
-      index >= (hostEdits.playerCount ?? room.playerCount) ||
-      index === state.seat ||
-      room.seats?.[index]
-    )
-      return;
-    const ownedEpoch = epoch;
-    if (
-      !(await ensureMovementAllowed()) ||
-      !current(ownedEpoch) ||
-      room.phase !== 'lobby' ||
-      room.seats?.[index]
-    )
-      return;
+    const source = socket;
+    const available = () => socket === source && state.connected && room?.synced && room.phase === 'lobby' && seatAvailable(index);
+    if (!available() || !(await ensureMovementAllowed(index)) || !available()) return;
     return changeRole(() => {
-      if (room?.phase !== 'lobby' || room.seats?.[index]) return;
+      if (!available()) return;
       send({
         type: 'take-seat',
         seat: index,
@@ -1519,17 +1541,18 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       (!restarting && ports.isLaunched() && !ports.canReuseRuntime?.())
     )
       return;
+    const previousStart = appliedStartSerial;
     if (startSerial !== undefined) appliedStartSerial = startSerial;
     const controller = new AbortController(), roomSignal = ownerController.signal;
     const cancel = () => controller.abort();
     roomSignal.addEventListener('abort',cancel,{once:true});
     launchController = controller;
-    const owned = context(controller.signal);
+    const owned = context(controller.signal), sameRole = captureRole();
     state.launchBusy = true;
     publish();
     try {
       await prepareResources();
-      if (!owned.isCurrent()) return;
+      if (!owned.isCurrent() || !sameRole()) return;
       if (state.preparation?.status !== 'ready') {
         // Remember only a real launch that was stopped by missing resources.
         // Room state alone does not authorize starting a spectator Runtime.
@@ -1538,8 +1561,13 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         return;
       }
       resourceRetrySpectatorSerial = 0;
-      if (state.seat != null && !(await ensureMovementAllowed())) return;
-      if (!owned.isCurrent()) return;
+      const movementSocket = socket;
+      if (state.seat != null && !(await ensureMovementAllowed())) {
+        if (startSerial !== undefined && owned.isCurrent() && sameRole() && (!state.connected || socket !== movementSocket))
+          appliedStartSerial = previousStart;
+        return;
+      }
+      if (!owned.isCurrent() || !sameRole()) return;
       const options = runtimeOptions();
       clearRoomReturn();
       const runtime = ports.runtime?.(), runtimeEpoch = runtime?.getSnapshot().epoch;
@@ -1684,54 +1712,25 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         room?.phase !== 'lobby') return;
     send({ type: 'move-player-to-spectator', seat: index, clientId: targetClientId });
   }
-  async function removePlayer(index: number) {
-    const target = room?.seats?.[index],
-      ownedEpoch = epoch;
-    if (!target || index <= 0 || !ownerLocal() || !state.connected || room?.phase !== 'lobby')
-      return;
-    if (
-      !(await ports.decisions.askConfirmation({
-        message: ports.translate('room.removePlayerConfirm', { seat: index + 1 }),
-        confirmText: ports.translate('room.removePlayer', { seat: index + 1 }),
-        tone: 'danger',
-      }))
-    )
-      return;
-    if (
-      current(ownedEpoch) &&
-      ownerLocal() &&
-      state.connected &&
-      room?.phase === 'lobby' &&
-      room.seats?.[index]?.clientId === target.clientId
-    )
-      send({ type: 'remove-player', seat: index, clientId: target.clientId });
-  }
-  async function removeSpectator(targetClientId: string) {
-    const ownedEpoch = epoch;
-    if (
-      !ownerLocal() ||
-      !state.connected ||
-      room?.phase !== 'lobby' ||
-      targetClientId === clientId ||
-      !room.spectators?.some((entry) => entry.clientId === targetClientId)
-    )
-      return;
-    if (
-      !(await ports.decisions.askConfirmation({
-        message: ports.translate('room.removeSpectatorConfirm'),
-        confirmText: ports.translate('room.removeSpectator'),
-        tone: 'danger',
-      }))
-    )
-      return;
-    if (
-      current(ownedEpoch) &&
-      ownerLocal() &&
-      state.connected &&
-      room?.phase === 'lobby' &&
-      room.spectators?.some((entry) => entry.clientId === targetClientId)
-    )
-      send({ type: 'remove-spectator', clientId: targetClientId });
+  async function removeMember(target:
+    | {type: 'remove-player'; seat: number; clientId: string}
+    | {type: 'remove-spectator'; clientId: string}
+  ) {
+    const request = beginRoomDecision(() => ownerLocal() && room?.phase === 'lobby' &&
+      (target.type === 'remove-player'
+        ? room.seats?.[target.seat]?.clientId === target.clientId
+        : target.clientId !== clientId && !!room.spectators?.some(entry => entry.clientId === target.clientId)));
+    if (!request) return;
+    const confirmed = await ports.decisions.askConfirmation(target.type === 'remove-player' ? {
+      message: ports.translate('room.removePlayerConfirm', {seat: target.seat + 1}),
+      confirmText: ports.translate('room.removePlayer', {seat: target.seat + 1}),
+      tone: 'danger',
+    } : {
+      message: ports.translate('room.removeSpectatorConfirm'),
+      confirmText: ports.translate('room.removeSpectator'),
+      tone: 'danger',
+    }, request.controller.signal);
+    if (finishRoomDecision(request) && confirmed) send(target);
   }
   function acceptMeasuredTiming(value: unknown) {
     const timing = parseMeasuredNetplayTiming(value);
@@ -1775,6 +1774,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     publish();
   }
   function movementChanged() {
+    retireInvalidDecision();
     if (
       (state.controlModesSupported || room?.disableCheatMovement) &&
       room?.phase === 'lobby' &&
@@ -1884,8 +1884,13 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       publish();
     },
     movePlayerToSpectator,
-    removePlayer,
-    removeSpectator,
+    async removePlayer(index: number) {
+      const target = room?.seats?.[index];
+      if (target && index > 0) await removeMember({type: 'remove-player', seat: index, clientId: target.clientId});
+    },
+    removeSpectator(clientId: string) {
+      return removeMember({type: 'remove-spectator', clientId});
+    },
     start,
     requestRestart,
     runtimeOptions,

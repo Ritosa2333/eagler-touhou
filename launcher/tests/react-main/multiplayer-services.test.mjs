@@ -988,11 +988,130 @@ test('room take-seat commits only relay snapshot, and stale movement confirmatio
     pending = service.takeSeat(1);
   assert.ok(decisions.getSnapshot());
   service.leave();
-  decisions.resolve('confirm');
+  assert.equal(decisions.getSnapshot(), null);
+  service.enterRoom('th06mp', '1234', false);
+  const next = sockets[1];
+  next.open();
+  next.message({ type: 'state', room: roomState('otherhost123', { disableCheatMovement: true }) });
+  const retry = service.takeSeat(1);
+  assert.ok(decisions.getSnapshot());
   await pending;
   assert.equal(socket.sent.length, before);
   assert.equal(settings.touchMovementMode, 'touch-unlimited');
+  decisions.resolve('secondary');
+  await retry;
+  assert.equal(settings.touchMovementMode, 'joystick');
+  assert.deepEqual(next.sent.filter(packet => packet.type === 'take-seat').map(packet => packet.seat), [1]);
   service.dispose();
+});
+
+test('movement cannot change settings after another player takes the seat or the lobby disconnects', async () => {
+  const {service, sockets, settings, decisions} = roomFixture();
+  settings.touchMovementMode = 'touch-unlimited';
+  service.enterRoom('th06mp', '1234', false);
+  const socket = sockets[0];
+  socket.open();
+  const host = {clientId: 'otherhost123', name: 'A', loadout: 0};
+  const update = peer => socket.message({type: 'state', room: roomState(host.clientId, {
+    disableCheatMovement: true, seats: [host, peer],
+  })});
+  update(null);
+  const first = service.takeSeat(1);
+  assert.ok(decisions.getSnapshot());
+  update({clientId: 'guest12345', name: 'B', loadout: 1});
+  assert.equal(decisions.getSnapshot(), null);
+  update(null);
+  const second = service.takeSeat(1);
+  assert.ok(decisions.getSnapshot());
+  socket.close(1006);
+  assert.equal(decisions.getSnapshot(), null);
+  decisions.resolve('confirm');
+  await Promise.all([first, second]);
+  assert.equal(settings.touchMovementMode, 'touch-unlimited');
+  assert.equal(socket.sent.some(packet => packet.type === 'take-seat'), false);
+  service.dispose();
+});
+
+test('a room removal belongs to one host, connection and continuous membership of the selected target', async () => {
+  for (const type of ['remove-player', 'remove-spectator']) {
+    const {service, sockets, decisions, identity} = await joinedRoom();
+    const host = {clientId: identity.lobbyClientId('th06mp'), name: 'A', loadout: 0};
+    const peer = {clientId: 'guest12345', name: 'B', loadout: 1};
+    const update = patch => sockets.at(-1).message({type: 'state', room: roomState(host.clientId, {
+      seats: [host, type === 'remove-player' ? peer : null],
+      spectators: type === 'remove-spectator' ? [peer] : [],
+      ...patch,
+    })});
+    const remove = () => type === 'remove-player' ? service.removePlayer(1) : service.removeSpectator(peer.clientId);
+    update();
+    const otherHost = {...host, clientId: 'otherhost123'};
+    for (const change of [
+      {seats: [host, null], spectators: []},
+      {phase: 'running', startSerial: 1},
+      {seats: [otherHost, type === 'remove-player' ? peer : null]},
+    ]) {
+      const pending = remove();
+      assert.ok(decisions.getSnapshot());
+      update(change);
+      assert.equal(decisions.getSnapshot(), null);
+      update();
+      decisions.resolve('confirm');
+      await pending;
+    }
+    const old = remove();
+    decisions.resolve('confirm');
+    service.refreshAccount();
+    sockets.at(-1).open();
+    update();
+    await old;
+    assert.equal(sockets.some(socket => socket.sent.some(packet => packet.type === type)), false);
+    const current = remove();
+    update({difficulty: 2});
+    assert.ok(decisions.getSnapshot());
+    decisions.resolve('confirm');
+    await current;
+    assert.deepEqual(sockets.at(-1).sent.filter(packet => packet.type === type), [
+      type === 'remove-player' ? {type, seat: 1, clientId: peer.clientId} : {type, clientId: peer.clientId},
+    ]);
+    service.dispose();
+  }
+});
+
+test('movement consent follows the starting round through reconnect but ends on return or cancellation', async () => {
+  for (const event of ['running', 'lobby', 'reconnect', 'cancel']) {
+    const {service, sockets, identity, decisions, settings, events} = await joinedRoom();
+    settings.touchMovementMode = 'touch-unlimited';
+    const id = identity.lobbyClientId('th06mp');
+    const starting = roomState(id, {
+      startSerial: 7, phase: 'starting', disableCheatMovement: true,
+      seats: [{clientId: id, loadout: 0, ready: true}, {clientId: 'guest12345', loadout: 1, ready: true}],
+    });
+    sockets[0].message({type: 'start', serial: 7, room: starting});
+    await flush();
+    assert.ok(decisions.getSnapshot());
+    if (event === 'reconnect') {
+      sockets[0].close(1006);
+      assert.equal(decisions.getSnapshot(), null);
+      await flush();
+      service.reconnect();
+      sockets.at(-1).open();
+    }
+    if (event === 'cancel') {
+      decisions.resolve('cancel');
+      await flush();
+    }
+    const phase = event === 'lobby' || event === 'running' ? event : 'starting';
+    sockets.at(-1).message({type: 'state', room: {...starting, phase}});
+    await flush();
+    const allowed = event === 'running' || event === 'reconnect';
+    assert.equal(!!decisions.getSnapshot(), allowed, event);
+    decisions.resolve('confirm');
+    await flush();
+    assert.equal(settings.touchMovementMode, allowed ? 'touch' : 'touch-unlimited', event);
+    assert.deepEqual(events.filter(([kind]) => kind === 'launch').map(([, input]) => input.snapshot.startSerial),
+      allowed ? [7] : [], event);
+    service.dispose();
+  }
 });
 
 test('room restores created directory session and dispose preserves reload storage', async () => {
