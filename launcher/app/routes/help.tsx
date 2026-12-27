@@ -1,4 +1,4 @@
-import { useMemo, type ComponentProps } from 'react';
+import { useEffect, useMemo, type ComponentProps } from 'react';
 import { useHref, useLocation, Link } from 'react-router';
 import { findNeighbour, type Root } from 'fumadocs-core/page-tree';
 import { RootProvider } from '@fumadocs/base-ui/provider/react-router';
@@ -61,7 +61,7 @@ function DocumentLink({ href = '', prefetch, ...props }: ComponentProps<'a'> & {
   );
 }
 function Documentation({ page, topic }: { page: HelpDocument; topic?: GuideTopic }) {
-  const { pathname, search } = useLocation(),
+  const { pathname, search, hash } = useLocation(),
     { locale, t } = useLocale(),
     base = useHref('/'),
     progress = page.id === 'faq' && new URLSearchParams(search).get('view') === 'progress';
@@ -71,6 +71,16 @@ function Documentation({ page, topic }: { page: HelpDocument; topic?: GuideTopic
     if (topic === 'start' || topic === 'th09' || topic === 'th19') return {body:null, toc:[]};
     return prepareMultiplayerRules(t('content.multiplayer'), base, locale, topic, t('guide.specific'));
   }, [page.content, locale, t, base, topic, progress]);
+  useEffect(() => {
+    if (!hash) return;
+    let id: string;
+    try {
+      id = decodeURIComponent(hash.slice(1));
+    } catch {
+      return;
+    }
+    if (toc.some(item => item.url === `#${id}`)) document.getElementById(id)?.scrollIntoView();
+  }, [hash, toc]);
   const policyPages = helpDocuments.filter(document => document.id === 'terms' || document.id === 'privacy');
   const helpTree: Root = {
     $id: `help-${locale}`,

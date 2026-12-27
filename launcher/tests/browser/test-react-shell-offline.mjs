@@ -21,7 +21,7 @@ const routes = [
   ['faq.html', '[data-help-page="faq"]'],
   ['lobby.html', lobby],
   ['docs/multiplayer/index.html?lang=ja', '[data-guide-topic="start"][lang="ja"]'],
-  ['docs/multiplayer/coop/index.html?lang=en', '[data-guide-topic="coop"][lang="en"]'],
+  ['docs/multiplayer/coop/index.html?lang=en#life-transfer', '[data-guide-topic="coop"][lang="en"]'],
 ];
 const worker = new URL('app-shell-sw.js', base).href;
 const report = [];
@@ -81,6 +81,13 @@ try {
           await page.waitForFunction(() => !document.documentElement.hasAttribute('data-lobby-boot') &&
             !document.querySelector('#lobbyPreload:not(.is-done)'));
         }
+        const {hash} = new URL(path, base);
+        if (hash) await page.waitForFunction(fragment => {
+          const heading = document.getElementById(fragment.slice(1));
+          if (!heading || location.hash !== fragment) return false;
+          const {left, top, width, height} = heading.getBoundingClientRect();
+          return heading.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+        }, {}, hash);
         const state = await page.evaluate(() => ({
           offline:!navigator.onLine,
           overflow:document.documentElement.scrollWidth > document.documentElement.clientWidth,
