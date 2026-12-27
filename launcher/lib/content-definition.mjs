@@ -19,7 +19,7 @@ const TH06_ARCHIVES = Object.freeze([
 const TH05_PREPARED_CONTENT = Object.freeze({directory: "assets-eagler", markerFiles: Object.freeze([
   "th05.data", ...TH05_MUSIC_FILES.map(file => `music/${file}`), "artwork/th05-card.webp",
 ])});
-const PC98_DATA_LAYOUT = "sha256-967f66a7de83b3e5580afa2bc0db41aac8b8c41ec90eb4b6767286570d76a579";
+export const PC98_DATA_LAYOUT = "sha256-967f66a7de83b3e5580afa2bc0db41aac8b8c41ec90eb4b6767286570d76a579";
 function pc98PreparedContent(game, tracks, script, layout = PC98_DATA_LAYOUT) {
   const files = Object.freeze([`${game}.data`]);
   const preparedContent = Object.freeze({directory: "content", markerFiles: files, ...(script ? {script} : {})});

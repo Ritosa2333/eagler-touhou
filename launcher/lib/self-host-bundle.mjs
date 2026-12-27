@@ -45,6 +45,7 @@ const hostRuntimeRoots = [
   "assets/contracts/runtime-generations-worker.js",
   "assets/contracts/runtime-generations.mjs",
   "config/runtime-builds.json",
+  "config/original-resource-migrations.json",
   "config/workspace.json",
   "host/build.mjs",
   "host/build-import.mjs",

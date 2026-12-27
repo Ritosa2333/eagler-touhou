@@ -258,16 +258,16 @@ if (runtimeOption) {
     if (hostManifest.shared.resourceMode !== "external" || additions.shared.resourceMode !== "hosted") {
       throw new Error("New game resources require Hosted metadata for an External site");
     }
+    const {assertOriginalResourceUpdate, originalMigration, sharedFontIds} = await import('../lib/original-resource-update.mjs');
     for (const [game, entry] of Object.entries(additions.games)) {
-      if (['th02','th03','th06','th07'].includes(game) && Object.hasOwn(hostManifest.games,game) && Object.hasOwn(runtimeRelease.games,game)) {
+      if (originalMigration(game) && Object.hasOwn(hostManifest.games,game) && Object.hasOwn(runtimeRelease.games,game)) {
         if (!externalInventoryOption) throw Error('Original resource migration requires verified inventory');
-        const {assertOriginalResourceUpdate} = await import('../lib/original-resource-update.mjs');
         const previous=hostManifest.games[game];
         const before=JSON.parse(await readFile(resolve(appRoot,previous.package.descriptor),'utf8'));
         const descriptorBytes=await readFile(resolve(resources,entry.package.descriptor));
         const descriptor=JSON.parse(descriptorBytes);
         const inventory=JSON.parse(await readFile(resolve(externalInventoryOption.slice('--external-resource-inventory='.length)),'utf8'));
-        const sharedFonts=game==='th02' ? JSON.parse(await readFile(resolve(appRoot,hostManifest.games.th13.package.descriptor),'utf8')).files : undefined;
+        const sharedFonts=sharedFontIds(game).length ? JSON.parse(await readFile(resolve(appRoot,hostManifest.games.th13.package.descriptor),'utf8')).files : undefined;
         assertOriginalResourceUpdate({game,previous,next:entry,before,descriptor,runtime:runtimeRelease.games[game],inventory,sharedFonts});
         await writeFile(resolve(appRoot,entry.package.descriptor),descriptorBytes);
         hostManifest.games[game]=entry;catalog.games[game]=entry.package;
