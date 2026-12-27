@@ -12,6 +12,10 @@ import {OptionSwitch} from '../settings/TouchSettingsFields';
 import {Th19VersusSettings} from './Th19VersusSettings';
 import {SettingsSelect} from '../settings/SettingsSelect';
 import {RoomNameSettings} from './RoomNameField';
+
+const stockOptions = (maximum: number) => Array.from({length: maximum + 1}, (_, count) => count)
+  .map(count => <option key={count} value={count}>{count}</option>);
+
 export function RoomGameSettings({state, service, hidden}: {state: RoomOwnerSnapshot; service: Pick<MultiplayerRoomService, 'setRoomSettings' | 'setRoomName' | 'takeSeat'> & RoomTimingActions; hidden: boolean}) {
   const {t} = useLocale(), {room, ready, owner, config} = roomPresentation(state, t)!;
   const disabled = !ready || !owner || room.phase !== 'lobby';
@@ -57,11 +61,11 @@ export function RoomGameSettings({state, service, hidden}: {state: RoomOwnerSnap
       {stock && <fieldset className="room-basic-fields">
         <SettingsSelect id={stockId+'InitialSpares'} label={t('room.th05InitialSpares')} value={room.initialSpares ?? stock.spares}
           disabled={stockDisabled} onChange={event => service.setRoomSettings({initialSpares:Number(event.target.value)})}>
-          {Array.from({length:stock.maxSpares+1},(_,value)=><option key={value} value={value}>{value}</option>)}
+          {stockOptions(stock.maxSpares)}
         </SettingsSelect>
         <SettingsSelect id={stockId+'InitialBombs'} label={t('room.th05InitialBombs')} value={room.initialBombs ?? stock.bombs}
           disabled={stockDisabled} onChange={event => service.setRoomSettings({initialBombs:Number(event.target.value)})}>
-          {Array.from({length:stock.maxBombs+1},(_,value)=><option key={value} value={value}>{value}</option>)}
+          {stockOptions(stock.maxBombs)}
         </SettingsSelect>
       </fieldset>}
       {config.versusRules && <Th19VersusSettings rules={room.th19Rules} disabled={disabled} onChange={th19Rules=>service.setRoomSettings({th19Rules})}/>}
