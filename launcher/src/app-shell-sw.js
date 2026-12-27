@@ -17,6 +17,7 @@ const manifestByPathname = new Map(PRECACHE_MANIFEST.map(entry => {
   const url = new URL(entry.url, scopeUrl);
   return [url.pathname, { ...entry, cacheUrl: url.href }];
 }));
+const requiredShell = [...manifestByPathname.values()].filter(entry => !DEFERRED_PATHS.has(entry.cacheUrl));
 const networkEntry = manifestByPathname.get(new URL("site-network.json", scopeUrl).pathname);
 const siteRouting = networkEntry && typeof createSiteMirrorRouting === "function"
   ? createSiteMirrorRouting({scopeUrl, loadConfig: async () => {
@@ -35,9 +36,15 @@ const runtimeCache = typeof createRuntimeCache === "function" && self.__EAGLER_R
 async function cacheMetadata(name) {
   try {
     const cache = await caches.open(name);
-    const key = (await cache.keys()).find(request => request.url.startsWith(metaPrefix));
+    const key = name === CACHE_NAME ? cacheMetaUrl : (await cache.keys()).find(request => request.url.startsWith(metaPrefix));
     return key ? await (await cache.match(key)).json() : null;
   } catch { return null; }
+}
+
+async function hasRequiredShellFiles() {
+  const cache = await caches.open(CACHE_NAME);
+  const urls = new Set((await cache.keys()).map(request => request.url));
+  return requiredShell.every(entry => urls.has(entry.cacheUrl));
 }
 
 async function previousCaches() {
@@ -115,22 +122,20 @@ async function precacheShell() {
   // First installs and replacements both cache only the Launcher shell.
   // Runtime preparation belongs to the selected game's on-demand transaction;
   // an unrelated Runtime must not delay or fail a Launcher update.
-  const required = entries.filter(entry => !DEFERRED_PATHS.has(entry.cacheUrl));
   const cache = await caches.open(CACHE_NAME);
   const metadata = {
     build: "__APP_SHELL_BUILD_ID__", createdAt: Date.now(), appliedAt: null,
     updated: previous.length > 0, integrity: "sha256-v1",
     entries: Object.fromEntries(entries.map(entry => [entry.cacheUrl, entry.revision || null])),
     runtimeTrusted: {},
-    install: { reused: 0, fetched: 0, deferred: entries.length - required.length },
+    install: { reused: 0, fetched: 0, deferred: entries.length - requiredShell.length },
   };
   try {
-    await runPool(required, async entry => {
+    await runPool(requiredShell, async entry => {
       const reused = await reusableResponse(entry, previous);
       const response = reused || await fetchVerified(entry);
       await cache.put(entry.cacheUrl, response);
       metadata.install[reused ? "reused" : "fetched"]++;
-      if (DEFERRED_PATHS.has(entry.cacheUrl)) metadata.runtimeTrusted[entry.cacheUrl] = entry.revision;
     });
     await writeCurrentCacheMetadata(metadata);
   } catch (error) {
@@ -148,7 +153,8 @@ async function writeCurrentCacheMetadata(metadata) {
 
 async function updateCurrentCacheMetadata(update) {
   const task = currentMetadataUpdate.then(async () => {
-    const metadata = await cacheMetadata(CACHE_NAME) || {};
+    const metadata = await cacheMetadata(CACHE_NAME);
+    if (!metadata?.entries) return null;
     update(metadata);
     await writeCurrentCacheMetadata(metadata);
     return metadata;
@@ -171,11 +177,11 @@ async function collectAfterShellUse(metadata) {
 }
 
 async function appShellUpdateStatus() {
-  if (!await cacheMetadata(CACHE_NAME)) return new Response(null, { status: 503 });
-  const metadata = await updateCurrentCacheMetadata(status => {
+  const metadata = await hasRequiredShellFiles() && await updateCurrentCacheMetadata(status => {
     if (status.updated === true && !(Number(status.appliedAt) > 0)) status.appliedAt = Date.now();
     status.lastUsedAt = Date.now();
   });
+  if (!metadata) return new Response(null, { status: 503 });
   try { await collectAfterShellUse(metadata); }
   catch { /* Cache cleanup is optional, never a Launcher boot dependency. */ }
   return new Response(JSON.stringify(metadata), {
@@ -310,7 +316,7 @@ async function offlineStatus() {
     const ready = metadata?.runtimeTrusted?.[entry.cacheUrl] === entry.revision && !!await cache.match(entry.cacheUrl);
     groups.set(group, (groups.get(group) ?? true) && ready);
   }
-  return { ok: true, build: metadata?.build || null, shellReady: !!metadata,
+  return { ok: true, build: metadata?.build || null, shellReady: !!metadata?.entries && await hasRequiredShellFiles(),
     runtimeGroups: runtimeCache ? await runtimeCache.readyGroups()
       : [...groups].filter(([, ready]) => ready).map(([group]) => group) };
 }

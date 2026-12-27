@@ -6,7 +6,6 @@ import { readFile } from "node:fs/promises";
 import { createHash, webcrypto } from "node:crypto";
 import vm from "node:vm";
 
-test("app shell worker update status", async () => {
 const source = await readFile(new URL("../src/app-shell-sw.js", import.meta.url), "utf8");
 const sha = text => createHash("sha256").update(text).digest("hex");
 class MemoryCache {
@@ -17,7 +16,7 @@ class MemoryCache {
   async keys() { return [...this.entries.keys()].map(url => new Request(url)); }
 }
 function harness({ stores = new Map(), scope = "https://example.test/", build = "test", files = {}, deferredPaths = [], fetchImpl,
-  clientIds = ["client-1"] } = {}) {
+  clientIds = ["client-1"], clock = Date } = {}) {
   const listeners = new Map();
   const requests = [];
   let skipped = 0, claimed = 0;
@@ -37,7 +36,7 @@ function harness({ stores = new Map(), scope = "https://example.test/", build = 
   };
   vm.runInNewContext(source.replaceAll("__APP_SHELL_BUILD_ID__", build)
     .replace("__APP_SHELL_DEFERRED_PATHS__", JSON.stringify(deferredPaths)), {
-    self, caches, URL, Request, Response, Headers, Date, Promise, console,
+    self, caches, URL, Request, Response, Headers, Date: clock, Promise, console,
     crypto: webcrypto, AbortController, setTimeout, clearTimeout, Uint8Array,
     fetch: async request => {
       requests.push(request.url);
@@ -64,6 +63,60 @@ function harness({ stores = new Map(), scope = "https://example.test/", build = 
   const meta = async () => (await request("__app-shell-update-status__")).json();
   return { stores, caches, requests, lifecycle, request, message, meta, forced: () => ({ skipped, claimed }) };
 }
+
+test("an incomplete shell keeps an older matching copy until the current files recover", async () => {
+  const scope = "https://example.test/play/", stores = new Map();
+  const script = "assets/entry.js", shared = "assets/shared.js", font = "assets/display.woff2";
+  let time = 0;
+  class Clock extends Date { static now() { return ++time; } }
+  const site = { scope, stores, clock: Clock };
+  for (const build of ["a", "b"]) {
+    const worker = harness({ ...site, build, files: { "./": build, [script]: build, [shared]: build } });
+    await worker.lifecycle("install");
+    await worker.lifecycle("activate");
+    await worker.meta();
+  }
+
+  const update = { ...site, build: "c", deferredPaths: [font],
+    files: { "./": "c", [script]: "c", [shared]: "a", [font]: "font" } };
+  const earlier = new Set(stores.values());
+  const next = harness(update);
+  await next.lifecycle("install");
+  await next.lifecycle("activate");
+  const status = { type: "GET_APP_SHELL_STATUS" };
+  assert.equal((await next.message(status)).shellReady, true, "an unused font is optional");
+  const cache = [...stores.values()].find(item => !earlier.has(item));
+  assert.ok(cache);
+  for (const path of [script, shared]) assert.ok(cache.entries.delete(new URL(path, scope).href));
+
+  const offline = () => harness({ ...update, fetchImpl: () => { throw new Error("offline"); } });
+  const reopened = offline();
+  assert.equal(await (await reopened.request("./?game=th09")).text(), "c");
+  assert.equal((await reopened.message(status)).shellReady, false);
+  assert.equal((await reopened.request("__app-shell-update-status__")).status, 503);
+  assert.equal(await (await reopened.request(shared)).text(), "a", "only the oldest cache has matching bytes");
+  assert.deepEqual(reopened.requests, []);
+  await assert.rejects(reopened.request(script), /offline/, "neither older script matches");
+  assert.equal(await (await harness(update).request(script)).text(), "c");
+  const repaired = offline();
+  assert.equal(await (await repaired.request(script)).text(), "c");
+  assert.equal((await repaired.message(status)).shellReady, true);
+  assert.ok((await repaired.meta()).appliedAt > 0);
+  assert.deepEqual(repaired.requests, []);
+});
+
+test("fetching a deferred font cannot replace a lost shell installation", async () => {
+  const font = "assets/display.woff2";
+  const site = { stores: new Map(), files: { "./": "home", [font]: "font" }, deferredPaths: [font] };
+  await harness(site).lifecycle("install");
+  site.stores.clear();
+  assert.equal(await (await harness(site).request(font)).text(), "font");
+  const reopened = harness(site);
+  assert.equal((await reopened.message({ type: "GET_APP_SHELL_STATUS" })).shellReady, false);
+  assert.equal((await reopened.request("__app-shell-update-status__")).status, 503);
+});
+
+test("app shell worker update status", async () => {
 const first = harness({ files: { "./": "home" } });
 await first.lifecycle("install"); await first.lifecycle("activate");
 assert.equal((await first.meta()).updated, false);
@@ -78,6 +131,7 @@ assert.equal(await first.request("unpublished"), null);
 assert.deepEqual(await first.message({ type: "CHECK_APP_SHELL_ACTIVATION" }), { ok: true, soleClient: true });
 assert.deepEqual(await first.message({ type: "ACTIVATE_APP_SHELL" }), { ok: true, activating: true });
 assert.deepEqual(first.forced(), { skipped: 1, claimed: 0 });
+
 const crowded = harness({ files: { "./": "home" }, clientIds: ["client-1", "client-2"] });
 assert.deepEqual(await crowded.message({ type: "CHECK_APP_SHELL_ACTIVATION" }), { ok: true, soleClient: true });
 assert.deepEqual(await crowded.message({ type: "ACTIVATE_APP_SHELL" }), { ok: true, activating: true });
