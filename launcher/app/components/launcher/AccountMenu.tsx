@@ -8,7 +8,7 @@ import {MastheadTooltip} from './MastheadTooltip';
 import {ChevronDown, House, LogOut, Pencil, ShieldCheck} from 'lucide-react';
 import {AppLink} from './AppLink';
 import {accountRequest} from '../../services/account-client';
-import {notifyAccountChange} from '../../services/account-session';
+import {notifyAccountChange, useAccountSession} from '../../services/account-session';
 import {useLocale} from '../../i18n';
 import {withUiLanguage,localeHome} from '../../../src/launcher/i18n.mts';
 import {uiPortalHost} from '../../ui/portal';
@@ -16,22 +16,36 @@ import {useConfirmDiscardChanges} from '../../navigation/unsaved-changes';
 import {IdentityMetadata, useAccountLinks, useLauncherIdentity} from './AccountIdentity';
 import {SettingsRowContent} from '../settings/SettingsGroup';
 
-function useSignOut(onFailure?:()=>void) {
+function useSignOut(owner: AbortSignal | undefined, onFailure?: (owner: AbortSignal) => void) {
   const {locale}=useLocale(),confirmDiscard=useConfirmDiscardChanges();
   const homeHref = useHref('/' + localeHome(locale).replace(/^\.\//, ''));
-  const [failed,setFailed]=useState(false),[busy,setBusy]=useState(false);
+  const [request, setRequest] = useState<{owner: AbortSignal; status: 'busy' | 'failed'}>();
+  const status = request && request.owner === owner ? request.status : undefined;
   async function logout() {
-    if(busy)return;
-    setFailed(false);setBusy(true);
-    if(!await confirmDiscard()){setBusy(false);return;}
-    try{await accountRequest('auth/sign-out',{});notifyAccountChange();location.replace(homeHref);}
-    catch{setFailed(true);setBusy(false);onFailure?.();}
+    if (!owner || owner.aborted || status === 'busy') return;
+    setRequest({owner, status: 'busy'});
+    const confirmed = await confirmDiscard();
+    if (owner.aborted) return;
+    if (!confirmed) {setRequest(undefined); return;}
+    try {
+      await accountRequest('auth/sign-out', {}, {signal: owner});
+    } catch {
+      if (owner.aborted) return;
+      setRequest({owner, status: 'failed'});
+      onFailure?.(owner);
+      return;
+    }
+    if (owner.aborted) return;
+    notifyAccountChange();
+    location.replace(homeHref);
   }
-  return{logout,busy,failed};
+  return {logout, busy: status === 'busy', failed: status === 'failed'};
 }
 
 export function AccountSignOut() {
-  const {t}=useLocale(),{logout,busy,failed}=useSignOut();
+  const {t} = useLocale(), {state} = useAccountSession();
+  const {logout, busy, failed} = useSignOut(state.status === 'member' ? state.signal : undefined);
+  if (state.status !== 'member') return null;
   return <>
     <Button type="button" variant="ghost" size="row" className="settings-navigation-row" disabled={busy} onClick={()=>{void logout();}}><SettingsRowContent>{t('account.signOut')}</SettingsRowContent></Button>
     {failed&&<span role="alert">{t('account.requestFailed')}</span>}
@@ -41,8 +55,9 @@ export function AccountSignOut() {
 export function AccountMenu({interactive,assetUrl}:{interactive:boolean;assetUrl:(path:string)=>string}) {
   const {locale,t} = useLocale(), {state,retry,user,nickname,avatar,country} = useLauncherIdentity(interactive);
   const {loginHref} = useAccountLinks();
-  const [open,setOpen] = useState(false);
-  const {logout,busy,failed}=useSignOut(()=>setOpen(true));
+  const owner = state.status === 'member' ? state.signal : undefined;
+  const [openFor, setOpenFor] = useState<AbortSignal>();
+  const {logout, busy, failed} = useSignOut(owner, setOpenFor);
   if (state.status==='loading') return <span className="masthead-action account-loading" aria-busy="true"><span className="account-avatar account-avatar-loading"/></span>;
   if (state.status==='error') return <MastheadTooltip label={t('account.requestFailed')}>
     <Button variant="ghost" size="icon" className="masthead-action book-profile-trigger"
@@ -63,7 +78,8 @@ export function AccountMenu({interactive,assetUrl}:{interactive:boolean;assetUrl
   }
   const avatarView = <AccountAvatar src={avatar} assetUrl={assetUrl}/>;
   const profile=withUiLanguage('/u/'+encodeURIComponent(user.username),locale);
-  return <DropdownMenu.Root open={open} onOpenChange={setOpen}><MastheadTooltip label={t('account.actions')}><DropdownMenu.Trigger asChild><Button variant="ghost" size="icon" className="masthead-action masthead-account-entry" aria-label={t('account.actions')+' '+nickname}>
+  return <DropdownMenu.Root open={openFor === owner} onOpenChange={open => setOpenFor(open ? owner : undefined)}>
+    <MastheadTooltip label={t('account.actions')}><DropdownMenu.Trigger asChild><Button variant="ghost" size="icon" className="masthead-action masthead-account-entry" aria-label={t('account.actions')+' '+nickname}>
     {avatarView}<span>{nickname}</span><ChevronDown aria-hidden="true"/>
   </Button></DropdownMenu.Trigger></MastheadTooltip><DropdownMenu.Portal container={uiPortalHost()}>
     <DropdownMenu.Content align="end" sideOffset={8} className="ui-menu account-menu-panel ui-dropdown-motion">

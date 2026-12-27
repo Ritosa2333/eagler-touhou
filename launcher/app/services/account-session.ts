@@ -3,18 +3,21 @@ import {updateSearchParameters} from '../../src/launcher/url-query.mts';
 import {AccountRequestError, accountRequest, cancelAccountRequests} from './account-client';
 
 type Identity = {username: string; name: string};
-type State = {status: 'loading' | 'error'} | {status: 'guest'; expired?: boolean} | {status: 'member'; user: Identity; expiresAt?: number};
+type NonMember = {status: 'loading' | 'error'} | {status: 'guest'; expired?: boolean};
+type Member = {status: 'member'; user: Identity; expiresAt?: number};
+type State = NonMember | (Member & {signal: AbortSignal});
 const loading: State = {status: 'loading'};
 const signalKey = 'account-session-changed';
 export const roomProfileChangeKey = 'account-room-profile-changed';
 const listeners = new Set<() => void>();
 const recheckAfter = 30_000;
 let state: State = loading;
+let membership: AbortController | undefined;
 let checkedAt = 0;
 let generation = 0;
 let pending: {controller: AbortController; promise: Promise<void>} | undefined;
 
-function publish(next: State) {
+function publish(next: NonMember | Member) {
   if (state.status === next.status) {
     if (state.status === 'member' && next.status === 'member') {
       if (state.user.username === next.user.username && state.user.name === next.user.name && state.expiresAt === next.expiresAt) return;
@@ -22,8 +25,15 @@ function publish(next: State) {
   }
   const previousUser = state.status === 'member' ? state.user.username : null;
   const nextUser = next.status === 'member' ? next.user.username : null;
-  if (previousUser !== nextUser && state.status !== 'loading' && next.status !== 'loading') cancelAccountRequests();
-  state = next;
+  if (previousUser !== nextUser) {
+    membership?.abort();
+    membership = undefined;
+    if (state.status !== 'loading' && next.status !== 'loading') cancelAccountRequests();
+  }
+  if (next.status === 'member') {
+    membership ??= new AbortController();
+    state = {...next, signal: membership.signal};
+  } else state = next;
   for (const listener of listeners) listener();
 }
 
@@ -93,7 +103,7 @@ function subscribe(listener: () => void) {
     generation++;
     pending?.controller.abort();
     pending = undefined;
-    state = loading;
+    publish(loading);
     checkedAt = 0;
   };
 }

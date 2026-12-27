@@ -23,7 +23,8 @@ beforeAll(async()=>{
     const request=globalThis.__accountRequest;
     if(!request)throw Error('account request fixture is missing');
     const body=options?.body?JSON.parse(options.body):undefined;
-    return Response.json(await request(url.pathname.slice('/api/'.length)+url.search,body,options));
+    const result=await request(url.pathname.slice('/api/'.length)+url.search,body,options);
+    return result instanceof Response ? result : Response.json(result);
   };
   Object.defineProperty(globalThis,'location',{configurable:true,value:{origin:env.window.location.origin,href:env.window.location.href,pathname:'/',search:'',replace(){}}});
   Object.defineProperty(globalThis,'localStorage',{configurable:true,value:env.window.localStorage});
@@ -31,6 +32,7 @@ beforeAll(async()=>{
   work=await mkdtemp(resolve(project,'.cache/account-session-mounted-'));
   await build({absWorkingDir:project,stdin:{resolveDir:project,loader:'ts',contents:`
     export {useAccountSession,notifyAccountChange} from './app/services/account-session.ts';
+    export {UnsavedChangesContext} from './app/navigation/unsaved-changes.tsx';
     export {AccountMenu} from './app/components/launcher/AccountMenu.tsx';
     export {AccountPage} from './app/components/launcher/AccountPage.tsx';
     export {AccountSignOut} from './app/components/launcher/AccountMenu.tsx';
@@ -65,10 +67,10 @@ function SessionProbe({name}){
   const value=state.status==='member'?`${state.user.username}:${state.user.name}`:state.status;
   return React.createElement('output',{'data-session-probe':name},value);
 }
-async function mount(){
+async function mount(confirmDiscard){
   const container=env.document.createElement('div');env.document.body.append(container);root=createRoot(container);
   await React.act(async()=>root.render(React.createElement(owners.MemoryRouter,{initialEntries:['/']},
-    React.createElement(owners.LocaleProvider,{locale:'en'},React.createElement(owners.Tooltip.Provider,null,React.createElement(React.Fragment,null,
+    React.createElement(owners.LocaleProvider,{locale:'en'},React.createElement(owners.Tooltip.Provider,null,React.createElement(owners.UnsavedChangesContext.Provider,{value:confirmDiscard?{confirmDiscard}:null},
       React.createElement(SessionProbe,{name:'masthead'}),React.createElement(SessionProbe,{name:'page'}),
       React.createElement(owners.AccountMenu,{interactive:true,assetUrl:path=>new URL(path,env.window.location.origin).pathname})))))));
   return container;
@@ -82,7 +84,11 @@ function probe(name){return env.document.querySelector(`[data-session-probe="${n
 for(const basename of ['', '/play']) test(`home sign-out under ${basename || '/'} can retry a failed request without the desktop menu`,async()=>{
   let attempts=0;const navigations=[],replace=globalThis.location.replace;
   globalThis.location.replace=url=>navigations.push(url);
-  globalThis.__accountRequest=async path=>{if(path==='auth/sign-out'){if(++attempts===1)throw Error('offline');return {};}if(path==='auth/get-session')return null;return {};};
+  globalThis.__accountRequest=async path=>{
+    if(path==='auth/get-session')return attempts===2?null:{user:{username:'alice',name:'Alice'}};
+    if(path==='auth/sign-out'){if(++attempts===1)throw Error('offline');return {};}
+    throw Error(path);
+  };
   const container=env.document.createElement('div');env.document.body.append(container);root=createRoot(container);
   try{
     await React.act(async()=>root.render(React.createElement(owners.MemoryRouter,{basename,initialEntries:[basename+'/']},React.createElement(owners.LocaleProvider,{locale:'en'},React.createElement(owners.AccountSignOut)))));
@@ -156,14 +162,7 @@ test('an unavailable session keeps the account icon and can be retried',async()=
   assert.equal(page.querySelector('.account-login-link svg.book-navigation-icon').innerHTML,icon);
 });
 
-test('a failed sign-out leaves the account menu open with its error',async()=>{
-  globalThis.__accountRequest=async path=>{
-    if(path==='auth/get-session')return {user:{username:'alice',name:'Alice'}};
-    if(path==='v1/profiles/alice?media=urls')return {nickname:'Alice profile',details:{avatar:''}};
-    if(path==='auth/sign-out')throw Error('sign-out unavailable');
-    throw Error(`Unexpected account request: ${path}`);
-  };
-  const page=await mount();
+async function signOutFromMenu(page){
   await waitFor(()=>!!page.querySelector('button.masthead-account-entry'),'the account profile is ready');
   await React.act(async()=>{
     const trigger=page.querySelector('button.masthead-account-entry');
@@ -174,9 +173,92 @@ test('a failed sign-out leaves the account menu open with its error',async()=>{
   await waitFor(()=>[...env.document.querySelectorAll('[role="menuitem"]')].some(item=>item.textContent?.includes('Sign out')),'the account menu opens');
   const signOut=[...env.document.querySelectorAll('[role="menuitem"]')].find(item=>item.textContent?.includes('Sign out'));
   await React.act(async()=>signOut.dispatchEvent(new env.window.MouseEvent('click',{bubbles:true})));
+}
+
+test('a failed sign-out leaves the account menu open with its error',async()=>{
+  globalThis.__accountRequest=async path=>{
+    if(path==='auth/get-session')return {user:{username:'alice',name:'Alice'}};
+    if(path==='v1/profiles/alice?media=urls')return {nickname:'Alice profile',details:{avatar:''}};
+    if(path==='auth/sign-out')return Response.json({code:'SIGN_OUT_FAILED'},{status:500});
+    throw Error(`Unexpected account request: ${path}`);
+  };
+  const page=await mount();
+  await signOutFromMenu(page);
   await waitFor(()=>!!env.document.querySelector('[role="alert"]'),'the failed sign-out is reported');
   assert.ok(env.document.querySelector('.account-menu-panel'),'the menu remains open so the error is visible');
   assert.match(env.document.querySelector('.account-menu-panel')?.textContent??'',/Alice profile/);
+});
+
+for(const stage of ['confirmation','signing back in','request','remount']) test('a change of account retires sign-out during '+stage,async()=>{
+  let username='alice';
+  const confirming=stage==='confirmation'||stage==='signing back in';
+  const confirm=deferred(),response=deferred(),confirmations=[],signOuts=[],navigations=[],replace=location.replace;
+  location.replace=url=>navigations.push(url);
+  const changed=()=>React.act(async()=>env.window.dispatchEvent(new env.window.StorageEvent('storage',{key:'account-session-changed'})));
+  globalThis.__accountRequest=async path=>{
+    if(path==='auth/get-session')return {user:{username,name:username}};
+    if(path==='auth/sign-out'){signOuts.push(username);return response.promise;}
+    if(path.startsWith('v1/profiles/'))return {nickname:username};
+    throw Error(path);
+  };
+  try{
+    const page=await mount(async()=>{
+      confirmations.push(username);
+      return username==='bob'?false:confirm.promise;
+    });
+    await signOutFromMenu(page);
+    if(!confirming)await React.act(async()=>confirm.resolve(true));
+    username='bob';
+    if(stage==='remount'){
+      await React.act(async()=>root.unmount());
+      await mount();
+    }else await changed();
+    await waitFor(()=>probe('page')==='bob:bob','Bob is signed in');
+    if(stage==='request')await signOutFromMenu(page);
+    if(stage==='signing back in'){
+      username='alice';
+      await changed();
+      await waitFor(()=>probe('page')==='alice:alice','Alice signs in again');
+    }
+    await React.act(async()=>{confirm.resolve(true);response.resolve({});});
+    assert.deepEqual(signOuts,confirming?[]:['alice']);
+    assert.equal(probe('page'),username+':'+username);
+    assert.deepEqual(navigations,[]);
+    assert.equal(env.window.localStorage.getItem('account-session-changed'),null);
+    assert.ok(!env.document.querySelector('.account-menu-panel'),'no old menu');
+    assert.ok(!env.document.querySelector('[role="alert"]'),'no old error');
+    assert.deepEqual(confirmations,stage==='request'?['alice','bob']:['alice']);
+  }finally{location.replace=replace;}
+});
+
+test('a cancelled sign-out can be retried across a refresh of the same member',async()=>{
+  let name='Alice',confirm=deferred(),signedOut=false;
+  const navigations=[],replace=location.replace,now=Date.now;
+  location.replace=url=>navigations.push(url);
+  globalThis.__accountRequest=async path=>{
+    if(path==='auth/get-session')return signedOut?null:{user:{username:'alice',name}};
+    if(path==='auth/sign-out'){signedOut=true;return {};}
+    if(path.startsWith('v1/profiles/'))return {nickname:name};
+    throw Error(path);
+  };
+  try{
+    const page=await mount(()=>confirm.promise);
+    await signOutFromMenu(page);
+    await React.act(async()=>confirm.resolve(false));
+    assert.equal(signedOut,false);
+    assert.deepEqual(navigations,[]);
+    confirm=deferred();
+    await signOutFromMenu(page);
+    name='Alicia';
+    Date.now=()=>now()+60_000;
+    await React.act(async()=>env.window.dispatchEvent(new env.window.Event('focus')));
+    assert.equal(probe('page'),'alice:Alicia');
+    await React.act(async()=>confirm.resolve(true));
+    assert.equal(signedOut,true);
+    assert.equal(probe('page'),'guest');
+    assert.deepEqual(navigations,['/en.html']);
+    assert.ok(env.window.localStorage.getItem('account-session-changed'));
+  }finally{Date.now=now;location.replace=replace;}
 });
 
 for(const [basename,search,expected] of [
