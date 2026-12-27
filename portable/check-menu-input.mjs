@@ -1,5 +1,4 @@
-import {isSourceDependency,sourceDependencyTool} from '../../../tools/build/source-dependencies.mjs';
-import {parseMakeDependencies} from './make-dependencies.mjs';
+import {isSourceDependency,parseMakeDependencies,sourceDependencyTool} from '../../../tools/build/source-dependencies.mjs';
 import {execFileSync} from 'node:child_process';
 import {existsSync,mkdirSync,readFileSync,writeFileSync,rmSync} from 'node:fs';
 import {resolve,relative,dirname} from 'node:path';
@@ -29,7 +28,7 @@ const bindings=[
     ['web/cpp/platform/WorldResults.cpp','pressed=&w.input.player_profiles[0].input.raw_pressed;'],
     ['web/cpp/platform/Credits.cpp','pressed=&owner.input.player_profiles[0].input.raw_pressed;'],
 ];
-const dependencies=new Set([sourceDependencyTool,resolve(root,'portable/check-menu-input.mjs'),resolve(root,'portable/make-dependencies.mjs')]);
+const dependencies=new Set([sourceDependencyTool,resolve(root,'portable/check-menu-input.mjs')]);
 for(const [source,directBinding] of bindings){
     const path=resolve(root,source);dependencies.add(path);
     if(!readFileSync(path,'utf8').replace(/\s+/g,'').includes(directBinding))

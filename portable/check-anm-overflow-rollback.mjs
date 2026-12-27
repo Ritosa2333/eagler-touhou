@@ -1,4 +1,4 @@
-import {parseMakeDependencies} from './make-dependencies.mjs';
+import {parseMakeDependencies,sourceDependencyTool} from '../../../tools/build/source-dependencies.mjs';
 import {spawnSync} from 'node:child_process';
 import {existsSync,mkdirSync,readFileSync,writeFileSync,openSync,closeSync,statSync} from 'node:fs';
 import {resolve,relative,dirname,isAbsolute,sep} from 'node:path';
@@ -108,7 +108,7 @@ function replaceUniqueBytes(source,find,replacement,label){
     return Buffer.concat([source.subarray(0,first),replacement,source.subarray(first+find.length)]);
 }
 const explicitSources=[
-    driver,resolve(root,'portable/make-dependencies.mjs'),testSource,
+    driver,sourceDependencyTool,testSource,
     engineSource,resolve(platform,'AnimationEngine.hpp'),
     resolve(platform,'Callbacks.hpp'),resolve(platform,'Callbacks.cpp'),legacySource
 ];

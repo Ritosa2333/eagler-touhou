@@ -1,6 +1,5 @@
 import {commonInclude} from './common-root.mjs';
-import {isSourceDependency,sourceDependencyTool} from '../../../tools/build/source-dependencies.mjs';
-import {parseMakeDependencies} from './make-dependencies.mjs';
+import {isSourceDependency,parseMakeDependencies,sourceDependencyTool} from '../../../tools/build/source-dependencies.mjs';
 import {execFileSync} from 'node:child_process';
 import {existsSync,mkdirSync,readFileSync,writeFileSync,rmSync} from 'node:fs';
 import {resolve,relative,dirname} from 'node:path';
@@ -37,7 +36,7 @@ if(!capture||(animate.match(/\*env\.rate/g)??[]).length!==1||!animate.includes(`
     throw Error('ANM UV guard must use the original single entry-point rate sample, never a late environment reread.');
 const sanitizer={enabled:sanitized,softfloatIncluded:false,scope:sanitized?'C++ test/production code only; third-party SoftFloat excluded':'none'};
 console.log(JSON.stringify({suite:'anm-uv-scroll',sanitizer,rateSamplingSourceCheck:true}));
-const dependencies=new Set([sourceDependencyTool,resolve(root,'portable/check-anm-uv-scroll.mjs'),resolve(root,'portable/make-dependencies.mjs'),interpreterPath]);
+const dependencies=new Set([sourceDependencyTool,resolve(root,'portable/check-anm-uv-scroll.mjs'),interpreterPath]);
 function compile(source,name,compileFlags=flags){
     const object=resolve(out,name+'.o'),depfile=object+'.d';
     execFileSync(compiler,[...compileFlags,'-MMD','-MF',depfile,'-MT','source','-c',resolve(root,source),'-o',object],{cwd:root,stdio:'inherit'});

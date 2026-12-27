@@ -1,5 +1,4 @@
-import {isSourceDependency,sourceDependencyTool} from '../../../tools/build/source-dependencies.mjs';
-import {parseMakeDependencies} from './make-dependencies.mjs';
+import {isSourceDependency,parseMakeDependencies,sourceDependencyTool} from '../../../tools/build/source-dependencies.mjs';
 import {execFileSync} from 'node:child_process';
 import {existsSync,mkdirSync,readFileSync,writeFileSync,rmSync} from 'node:fs';
 import {resolve,relative,dirname} from 'node:path';
@@ -39,7 +38,7 @@ const compilerOptions={cwd:root,stdio:'inherit',windowsHide:true};
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 
 function dependencyPaths(path) {
-    const result=new Set([sourceDependencyTool,driver,resolve(root,'portable/make-dependencies.mjs')]);
+    const result=new Set([sourceDependencyTool,driver]);
     for(const token of parseMakeDependencies(readFileSync(path,'utf8'))) {
         const dependency=resolve(root,token);
         const name=relative(root,dependency);

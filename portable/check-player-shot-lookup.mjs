@@ -1,6 +1,5 @@
 import {commonInclude} from './common-root.mjs';
-import {isSourceDependency,sourceDependencyTool} from '../../../tools/build/source-dependencies.mjs';
-import {parseMakeDependencies} from './make-dependencies.mjs';
+import {isSourceDependency,parseMakeDependencies,sourceDependencyTool} from '../../../tools/build/source-dependencies.mjs';
 import {execFileSync} from 'node:child_process';
 import {existsSync,mkdirSync,readFileSync,writeFileSync,rmSync,openSync,closeSync} from 'node:fs';
 import {resolve,relative,dirname} from 'node:path';
@@ -30,7 +29,7 @@ const softfloatFlags=['--target=wasm32-wasip1','-O2','-x','c','-std=c11','-DSOFT
 const linkFlags=['--target=wasm32-wasip1','-Wl,-z,stack-size=1048576'];
 const sanitizer={enabled:sanitized,softfloatIncluded:false,scope:sanitized?'C++ tests/production code only; vendored SoftFloat excluded':'none'};
 console.log(JSON.stringify({suite:'player-shot-lookup',sanitizer}));
-const dependencies=new Set([sourceDependencyTool,resolve(root,'portable/check-player-shot-lookup.mjs'),resolve(root,'portable/make-dependencies.mjs')]),runs=[];
+const dependencies=new Set([sourceDependencyTool,resolve(root,'portable/check-player-shot-lookup.mjs')]),runs=[];
 function compile(source,name,compileFlags=flags){
     const object=resolve(out,name+'.o'),depfile=object+'.d';
     execFileSync(compiler,[...compileFlags,'-MMD','-MF',depfile,'-MT','source','-c',resolve(root,source),'-o',object],{cwd:root,stdio:'inherit'});
