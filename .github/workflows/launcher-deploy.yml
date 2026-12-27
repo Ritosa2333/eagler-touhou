@@ -231,6 +231,8 @@ jobs:
             common
             docs
             tools
+            ports/th12/scripts
+            ports/th12/src
             ports/th128/site
             ports/th143/web
           persist-credentials: false
