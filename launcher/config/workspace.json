@@ -31,6 +31,7 @@
     "th128mp": "ports/th128-mp",
     "th13": "ports/th13",
     "th13mp": "ports/th13-mp",
+    "th13Baseline": "archive/th13-refactor-baseline-20261124",
     "th17": "ports/th17",
     "th17mp": "ports/th17-mp",
     "th05": "ports/th05",
@@ -47,6 +48,8 @@
   },
   "checkoutDependencies": {
     "th075mp": ["th075"],
-    "th128mp": ["th128"]
+    "th128mp": ["th128"],
+    "th13": ["th13Baseline"],
+    "th13mp": ["th13", "th13Baseline"]
   }
 }
