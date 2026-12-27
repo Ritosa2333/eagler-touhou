@@ -1,14 +1,15 @@
 import {isProductId, isMultiplayerProductId, type ProductId} from '../../src/contracts/product-catalog.mts';
 import {accountRoute, LOBBY_PATH} from './addresses';
 import {localeHome, uiLocaleSearch, type UiLocale} from '../../src/launcher/i18n.mts';
-import {resolveRoomInvite, normalizeRoomCode, launcherHomeHistoryOperation, PLAYER_HISTORY_KEY, MP_ROOM_HISTORY_KEY, MP_PANEL_HISTORY_KEY, MP_SETTINGS_HISTORY_KEY} from '../../src/launcher/route-state.mts';
+import {resolveRoomInvite, normalizeRoomCode, launcherHomeUrl, PLAYER_HISTORY_KEY, MP_ROOM_HISTORY_KEY, MP_PANEL_HISTORY_KEY, MP_SETTINGS_HISTORY_KEY} from '../../src/launcher/route-state.mts';
 
-export type Page = 'launcher' | 'account' | 'profile' | 'directory' | 'single-options' | 'multi-options' | 'room';
 export const PAGE_HISTORY_KEY = 'launcherPageHistory';
 export const LOCAL_LAYERS_KEY = 'launcherLocalLayers';
-export const PAGE_PARENTS: Readonly<Record<Page, Page | null>> = Object.freeze({
+export const PAGE_PARENTS = Object.freeze({
   launcher: null, account: 'launcher', profile: 'launcher', directory: 'launcher', 'single-options': 'launcher', 'multi-options': 'directory', room: 'directory',
 });
+export type Page = keyof typeof PAGE_PARENTS;
+type ParentPage = NonNullable<typeof PAGE_PARENTS[Page]>;
 export interface PageHistory {version: 1; position: number; page: Page; pagePosition: number; ancestors: Partial<Record<Page, number>>}
 export interface PageLocation {pathname: string; search: string; hash: string; state?: unknown}
 const object = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -49,16 +50,12 @@ export function pageOf(location: PageLocation): Page {
   const game = new URLSearchParams(location.search).get('game');
   return game && isProductId(game) ? isMultiplayerProductId(game) ? 'multi-options' : 'single-options' : 'launcher';
 }
-export function pageAddress(location: PageLocation, page: Page, product: ProductId | null, locale: UiLocale): PageLocation {
-  const home = new URL(launcherHomeHistoryOperation({currentUrl: new URL(location.pathname + location.search + location.hash, 'https://launcher.invalid'), currentState: {}}).url);
-  home.pathname = new URL(localeHome(locale), home.origin).pathname;
-  if (page === 'account') home.pathname = new URL('login.html', home).pathname;
-  if (page === 'profile') home.pathname = new URL('profile.html', home).pathname;
-  if (page === 'directory') {
-    home.pathname = new URL('lobby.html', home).pathname;
-    if (product && isMultiplayerProductId(product)) home.searchParams.set('game', product);
-  }
-  return {pathname: home.pathname, search: uiLocaleSearch(home.search, locale, ['account', 'profile', 'directory'].includes(page)), hash: home.hash};
+export function pageAddress(location: PageLocation, page: ParentPage, product: ProductId | null, locale: UiLocale): PageLocation {
+  const home = launcherHomeUrl(new URL(location.pathname + location.search + location.hash, 'https://launcher.invalid'));
+  const directory = page === 'directory';
+  home.pathname = new URL(directory ? 'lobby.html' : localeHome(locale), home.origin).pathname;
+  if (directory && product && isMultiplayerProductId(product)) home.searchParams.set('game', product);
+  return {pathname: home.pathname, search: uiLocaleSearch(home.search, locale, directory), hash: home.hash};
 }
 /** Only positions are retained, not a second route stack or inferred entry sources. */
 export function nextPageHistory(current: PageHistory | null, page: Page, replace: boolean): PageHistory {
@@ -76,16 +73,18 @@ export function parentDistance(current: PageHistory | null): number | null {
   return typeof position === 'number' && position < current.position ? position - current.position : null;
 }
 export function initialPageChain(location: PageLocation, product: ProductId | null, locale: UiLocale): Array<PageLocation & {state: Record<string, unknown>}> {
-  const leaf = pageOf(location), pages: Page[] = leaf === 'launcher' ? [leaf]
-    : leaf === 'account' || leaf === 'profile' || leaf === 'directory' || leaf === 'single-options' ? ['launcher', leaf] : ['launcher', 'directory', leaf];
+  const leaf = pageOf(location);
+  const entries = [{page: leaf, address: location}];
   const parentState = {...object(location.state)};
   for (const key of [PAGE_HISTORY_KEY, LOCAL_LAYERS_KEY, PLAYER_HISTORY_KEY, MP_ROOM_HISTORY_KEY, MP_PANEL_HISTORY_KEY, MP_SETTINGS_HISTORY_KEY,
     'launcherSurfaceEntry', 'launcherTouchEntry', 'launcherInformationDialogs', 'launcherDirectoryForm', 'launcherRoomPanel',
     'launcherRoomSettings', 'launcherRoomProductSelection', 'launcherClosedPlayerSelection', 'launcherGameEntry']) delete parentState[key];
+  for (let page = PAGE_PARENTS[leaf]; page; page = PAGE_PARENTS[page]) {
+    entries.unshift({page, address: {...pageAddress(location, page, product, locale), state: parentState}});
+  }
   let previous: PageHistory | null = null;
-  return pages.map((page, index) => {
-    const address = index === pages.length - 1 ? location : pageAddress(location, page, product, locale);
+  return entries.map(({page, address}) => {
     previous = nextPageHistory(previous, page, false);
-    return {...address, state: {...(index === pages.length - 1 ? object(location.state) : parentState), [PAGE_HISTORY_KEY]: previous}};
+    return {...address, state: {...object(address.state), [PAGE_HISTORY_KEY]: previous}};
   });
 }
