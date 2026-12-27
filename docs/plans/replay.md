@@ -96,7 +96,7 @@ Okumura LZSS 型二叉搜索树，按"以 p 起的 18 字节环串"字典序，0
   位为 0 不被读取（空输入输出恰 1 个 0x00：14 位只有首字节满）。
 
 **验证记录**：`oracle/replay_compress.py` 8/8 真 .rpy 逐字节往返 + 35/35 Unicorn
-直调向量；移植侧 `tests/replay/deflate_test.cpp`（Unicorn 黄金向量夹具
+直调向量；移植侧 [`deflate_test.cpp`](../../../../tests/th13/replay/deflate_test.cpp)（Unicorn 黄金向量夹具
 `deflate_golden.hpp` + 8 份真 .rpy packed 段逐字节 + inflate 互逆 + 自复位）。
 
 ### 3.3 保存路径聚合（0x4484d0）
@@ -170,5 +170,5 @@ Okumura LZSS 型二叉搜索树，按"以 p 起的 18 字节环串"字典序，0
 `tools/run-harness.mjs replay <rpy> [资源目录] [帧数] [stage 索引]`：解码 → StageBattle
 装载对应 `stNN.ecl`（难度位 = 1 << 难度）→ `ReplayInputCursor` 逐帧 `GameInput::update`
 → `battle.step`。注入观察不模拟终局（近似判定死亡按无敌复活继续）。真机录像 th13_udSr01
-（Sanae/Normal/全通）一阶段 Boss 出现于第 2380 帧——`tests/replay/replay_test.cpp` 的
+（Sanae/Normal/全通）一阶段 Boss 出现于第 2380 帧——[`replay_test.cpp`](../../../../tests/th13/replay/replay_test.cpp) 的
 「Boss 前关键帧」锚点即 frame 2379。

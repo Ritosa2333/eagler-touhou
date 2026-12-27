@@ -34,20 +34,12 @@ score*.dat
 **/__pycache__/
 *.py[cod]
 
-tests/ecl/build/
-
-tests/anm/build/
-
 tests/ui/build/
-
-tests/replay/build/
 
 tests/e2e/build/
 
 tests/score/build/
 
 tests/combat/build/
-
-tests/items/build/
 
 web/sdl-runtime/assets/
