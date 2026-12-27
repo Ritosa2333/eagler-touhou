@@ -1,22 +1,29 @@
+import {createHmac, randomUUID} from 'node:crypto';
+import {roomAccount} from '../../../common/contracts/account-nickname-ticket.mjs';
 import {verifyReplayReceipt} from '../../../common/contracts/competition-replay-receipt.mjs';
+import {nicknameAddressScope} from '../../../common/server/nicknames/nickname-request-guard.mjs';
+import {createCompetitionOutbox} from './competition-outbox.mjs';
 
-/** Account identity and chat storage belong to the private API. */
-export function createAccountChatSource({
-  onRetract,
-  fetch: request = globalThis.fetch,
-  base = process.env.ACCOUNT_API_INTERNAL_URL || 'http://127.0.0.1:18410',
-  secret = process.env.CHAT_BRIDGE_SECRET || process.env.ACCOUNT_RELAY_SECRET,
-  roomNamespace = process.env.ACCOUNT_CHAT_ROOM_NAMESPACE || '',
-} = {}) {
+export function createAccountServices({env = process.env, onRetract, onStored, fetch: request = globalThis.fetch} = {}) {
+  const ticketKey = env.ACCOUNT_RELAY_SECRET;
+  if (!ticketKey) return {};
+  if (ticketKey.length < 32) throw Error('Invalid ACCOUNT_RELAY_SECRET');
+  const identity = {
+    challenge: () => randomUUID(),
+    verify: (challenge, ticket) => roomAccount(ticketKey, challenge, ticket),
+  };
+  const base = env.ACCOUNT_API_INTERNAL_URL || 'http://127.0.0.1:18410';
+  const secret = env.CHAT_BRIDGE_SECRET || ticketKey;
+  const roomNamespace = env.ACCOUNT_CHAT_ROOM_NAMESPACE || '';
+  const file = env.EAGLER_NETPLAY_COMPETITION_OUTBOX || env.EAGLER_NETPLAY_TH09_OUTBOX;
+  const chatEnabled = env.EAGLER_NETPLAY_ACCOUNT_CHAT !== '0';
+  if (!chatEnabled && !file) return {identity};
   if (!secret || secret.length < 32) throw Error('Set CHAT_BRIDGE_SECRET');
   if (roomNamespace && !/^[a-z][a-z0-9-]{0,15}$/.test(roomNamespace)) throw Error('Invalid chat room namespace');
   const storageRoom = room => roomNamespace ? roomNamespace + ':' + room : room;
-  const scopedInput = input => roomNamespace ? {...input, room: storageRoom(input.room)} : input;
+  const scopedInput = input => roomNamespace && input.room ? {...input, room: storageRoom(input.room)} : input;
   const roomMessage = (message, room) => roomNamespace ? {...message, room} : message;
-  const stop = new AbortController(),
-    removed = new Map();
-  let cursor = 0,
-    running = false;
+  const stop = new AbortController();
   async function call(path, body, service = 'chat') {
     const response = await request(new URL(`/api/internal/${service}/${path}`, base), {
       method: body ? 'POST' : 'GET',
@@ -36,6 +43,32 @@ export function createAccountChatSource({
       });
     return data;
   }
+  const outbox = file && createCompetitionOutbox({
+    file,
+    send: round => {
+      const {game = 'th09', duelId, roundId, replay} = round;
+      if (replay) return call('replays', {duelId, roundId, replay}, game);
+      return call('rounds', scopedInput({...round, requestReplayUpload: !!round.characters && round.players.some(Boolean)}), game);
+    },
+    onStored,
+  });
+  const competition = outbox ? {
+    enqueue: outbox.enqueue,
+    replayReceipt: (receipt, game) => verifyReplayReceipt(secret, receipt, Date.now(), game),
+  } : undefined;
+  const chat = chatEnabled ? createChat({call, stop, ticketKey, storageRoom, scopedInput, roomMessage, onRetract}) : undefined;
+  return {
+    identity, chat, competition,
+    close() {
+      stop.abort();
+      outbox?.close();
+    },
+  };
+}
+
+function createChat({call, stop, ticketKey, storageRoom, scopedInput, roomMessage, onRetract}) {
+  const removed = new Map();
+  let cursor = 0;
   async function poll() {
     while (!stop.signal.aborted) {
       try {
@@ -66,13 +99,8 @@ export function createAccountChatSource({
       }
     }
   }
+  if (onRetract) void poll();
   return {
-    start() {
-      if (!running) {
-        running = true;
-        void poll();
-      }
-    },
     async history(room) {
       const data = await call('history?room=' + encodeURIComponent(storageRoom(room)));
       return {
@@ -89,12 +117,12 @@ export function createAccountChatSource({
       const message = await call('messages', scopedInput(input));
       return message.messageId > (removed.get(message.authorId) || 0) ? roomMessage(message, input.room) : null;
     },
-    report: (input) => call('reports', scopedInput(input)),
-    recordRound: (input) => call('rounds', input.room ? scopedInput(input) : input, input.game??'th09'),
-    recordReplay: ({duelId, roundId, replay,game='th09'}) => call('replays', {duelId, roundId, replay}, game),
-    replayReceipt: (receipt,game='th09') => verifyReplayReceipt(secret, receipt,Date.now(),game),
-    close() {
-      stop.abort();
+    report(input, address) {
+      const report = input.userId ? input : {
+        ...input,
+        guestKey: 'guest:' + createHmac('sha256',ticketKey).update('chat-report-ip:').update(nicknameAddressScope(address)).digest('hex'),
+      };
+      return call('reports', scopedInput(report));
     },
   };
 }

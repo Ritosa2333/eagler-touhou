@@ -2,7 +2,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {createHmac, randomBytes} from 'node:crypto';
 import {mkdirSync, chmodSync} from 'node:fs';
 import {dirname} from 'node:path';
-import {normalizePublicNickname} from '../../../common/contracts/public-nickname.mjs';
+import {normalizePublicNickname} from '../../contracts/public-nickname.mjs';
 import {isReservedPublicNickname, PUBLIC_NICKNAME_POLICY as POLICY} from './nickname-policy.mjs';
 import {nicknameAddressScope} from './nickname-request-guard.mjs';
 

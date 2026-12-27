@@ -13,11 +13,22 @@ import {signReplayReceipt} from '../../../common/contracts/competition-replay-re
 test('admitted players confirm each game through Relay, receive grants and announce signed uploads',async()=>{
   const secret='competition-pipeline-test-secret-at-least-32-characters';
   const work=await mkdtemp(join(tmpdir(),'competition-pipeline-')),requests=[],sockets=[];
-  let log='',child;
+  let log='',child,unavailable=true;
   const api=createServer(async(req,res)=>{
     let body='';for await(const chunk of req)body+=chunk;
     assert.equal(req.headers.authorization,'Bearer '+secret);
     res.setHeader('Content-Type','application/json');
+    if (unavailable) {
+      res.statusCode=503;
+      res.end('{"code":"service-unavailable"}');
+      return;
+    }
+    if (req.url.endsWith('/chat/messages')) {
+      const input = JSON.parse(body);
+      res.end(JSON.stringify({type:'free-chat',messageId:1,clientId:input.clientId,name:input.userId,
+        authorId:input.userId,profile:{username:input.userId},seat:input.seat,serial:input.serial,text:input.text}));
+      return;
+    }
     if(req.url.includes('/chat/events')){await new Promise(resolve=>setTimeout(resolve,100));res.end('[]');return;}
     if(req.url.includes('/chat/history')){res.end('{"entries":[],"throughId":0}');return;}
     if(req.url.endsWith('/rounds')){
@@ -56,10 +67,19 @@ test('admitted players confirm each game through Relay, receive grants and annou
         await wait(()=>messages.some(m=>m.room?.seats?.[seat]?.clientId===id),'seat admission');
         clients.push({socket,messages});
       }
+      clients[0].socket.send(JSON.stringify({type:'free-chat',serial:0, text:'hello', profile:{username:'someone_else'}}));
+      if (unavailable) {
+        await wait(()=>clients[0].messages.some(m=>m.type==='chat-result' && !m.ok && m.code==='service-unavailable'),'API unavailable');
+        clients[0].socket.send(JSON.stringify({type:'quick-chat',serial:0,phrase:'thanks'}));
+        await wait(()=>clients[1].messages.some(m=>m.type==='quick-chat' && m.phrase==='thanks'),'offline quick chat');
+      } else {
+        await wait(()=>clients[1].messages.some(m=>m.type==='free-chat' && m.profile?.username==='alice'),'verified chat author');
+      }
       for(const c of clients)c.socket.send(JSON.stringify({type:'set-ready',ready:true}));
       await wait(()=>clients[0].messages.some(m=>m.room?.seats?.slice(0,2).every(s=>s?.ready)),'ready');
       clients[0].socket.send(JSON.stringify({type:'start',adonisMode:1,inputDelay:0,inputDelayAuto:false}));
       await wait(()=>clients[0].messages.some(m=>m.type==='start'),'start');
+      unavailable=false;
       const serial=clients[0].messages.find(m=>m.type==='start').serial;
       const report={type:game==='th09'?'th09-match':'competition-match',game,version:1,serial,start:10,frames:4000,winner:0,characters:[0,1]};
       clients[0].socket.send(JSON.stringify(report));

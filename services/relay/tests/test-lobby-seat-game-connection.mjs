@@ -4,21 +4,37 @@ import {once} from 'node:events';
 import {after, test} from 'node:test';
 import {setTimeout as delay} from 'node:timers/promises';
 import {WebSocket} from 'ws';
+import {cp, mkdtemp, rm, writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {packageRelay} from '../scripts/package.mjs';
 
 const grace = 300;
-const relay = spawn(process.execPath, ['src/netplay-relay.mjs'], {
-  windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
-  env: {...process.env, EAGLER_NETPLAY_RELAY_HOST: '127.0.0.1', EAGLER_NETPLAY_RELAY_PORT: '0',
+const work = await mkdtemp(join(tmpdir(), 'eagler-guest-room-'));
+const cwd = join(work, 'standalone');
+await packageRelay(cwd);
+await cp(join(import.meta.dirname, '../node_modules/ws'), join(cwd, 'node_modules/ws'), {recursive:true});
+await writeFile(join(cwd, 'offline.mjs'), `
+  import {Socket} from 'node:net';
+  const offline = () => { console.error('Unexpected outbound request'); process.exit(81); };
+  globalThis.fetch = Socket.prototype.connect = offline;
+`);
+const relay = spawn(process.execPath, ['--import', './offline.mjs', 'server/netplay-relay.mjs'], {
+  cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
+  env: {SystemRoot: process.env.SystemRoot, EAGLER_NETPLAY_RELAY_HOST: '127.0.0.1', EAGLER_NETPLAY_RELAY_PORT: '0',
     EAGLER_NETPLAY_STUN_URLS: '', EAGLER_NETPLAY_GAMEPLAY_RELAY_FALLBACK: '1',
     EAGLER_NETPLAY_LOBBY_RECONNECT_GRACE_MS: String(grace)},
 });
 let log = '';
 for (const stream of [relay.stdout, relay.stderr]) stream.on('data', data => {log += data;});
 after(async () => {
-  if (relay.exitCode !== null) return;
-  const exited = once(relay, 'exit');
-  relay.kill();
-  await exited;
+  if (relay.exitCode === null) {
+    const exited = once(relay, 'exit');
+    relay.kill();
+    await exited;
+  }
+  await rm(work, {recursive:true, force:true});
+  assert.doesNotMatch(log, /Unexpected outbound request/);
 });
 async function until(read, context) {
   const deadline = Date.now() + 5000;
@@ -46,15 +62,29 @@ for (const mode of ['relay', 'rtc']) test(`the ${mode} run retains a player afte
   const lobby = player => connect({lobby: players[player], member: members[player]});
   const host = lobby(0);
   let guest = lobby(1);
-  await Promise.all([host, guest].map(client => client.wait(m => m.type === 'state', 'lobby joined')));
+  const viewer = connect({lobby: 'test_viewer', member: 'test_viewer_member'});
+  for (const client of [host, guest, viewer]) {
+    const state = await client.wait(m => m.type === 'state', 'lobby joined');
+    assert.equal(state.accountChallenge, undefined);
+    assert.equal(state.roomNames, false);
+  }
+  viewer.send({type:'spectate'});
+  await host.wait(m => m.room?.spectators.some(item => item.clientId === 'test_viewer'), 'spectator admitted');
   for (const [player, client] of [host, guest].entries()) {
     client.send({type: 'take-seat', seat: player, loadout: player});
     await client.wait(m => m.room?.seats[player]?.clientId === players[player], 'seat taken');
   }
+  host.send({type:'free-chat', text:'hello', serial:0});
+  const denied = await host.wait(m => m.type === 'chat-result', 'guest text rejected');
+  assert.equal(denied.ok,false);
+  assert.equal(denied.code,'service-unavailable');
   for (const client of [host, guest]) client.send({type: 'set-ready', ready: true});
   await host.wait(m => m.room?.seats.slice(0, 2).every(seat => seat?.ready), 'both players ready');
   host.send({type: 'start'});
   const {serial, room: started} = await host.wait(m => m.type === 'start', 'run started');
+  viewer.send({type:'quick-chat', serial, phrase:'thanks'});
+  await guest.wait(m => m.type === 'quick-chat' && m.spectator && m.phrase === 'thanks', 'spectator quick chat');
+  assert.ok(!host.messages.some(m => m.type === 'chat-history' || m.type === 'chat-status'));
   const transport = (player, signal) => connect({run: String(serial), players: '2',
     player: String(player), member: members[player], ...(signal ? {signal: '1'} : {})});
   const signals = players.map((_, player) => transport(player, true));

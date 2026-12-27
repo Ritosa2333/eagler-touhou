@@ -3,7 +3,8 @@ import test from 'node:test';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {createAccountChatSource} from '../src/account-chat-source.mjs';
+import {createAccountServices} from '../src/account-services.mjs';
+import {issueRoomNickname} from '../../../common/contracts/account-nickname-ticket.mjs';
 import {createCompetitionOutbox} from '../src/competition-outbox.mjs';
 
 const secret='th09-outbox-test-account-bridge-secret-at-least-32-bytes';
@@ -14,22 +15,40 @@ const waitFor=async(predicate,timeout=3000)=>{
 };
 const jsonResponse=value=>new Response(JSON.stringify(value),{headers:{'content-type':'application/json'}});
 
-test('account relay bridge posts confirmed TH09 rounds to the private API with the bearer',async()=>{
+test('ticket verification alone never starts requests or creates a competition queue', () => {
+  const env = {ACCOUNT_RELAY_SECRET:secret, EAGLER_NETPLAY_ACCOUNT_CHAT:'0'};
+  const requests = [];
+  const services = createAccountServices({env, fetch: url => requests.push(url), onRetract: assert.fail});
+  const nonce = services.identity.challenge();
+  const ticket = issueRoomNickname(secret, nonce, 'Alice');
+  assert.equal(services.identity.verify(nonce, ticket).name, 'Alice');
+  assert.equal(services.identity.verify(services.identity.challenge(), ticket), null);
+  assert.equal(services.chat, undefined);
+  assert.equal(services.competition, undefined);
+  assert.deepEqual(requests, []);
+});
+
+test('competition delivery works without chat polling and uses the configured bridge secret',async()=>{
   const requests=[];
-  const source=createAccountChatSource({base:'https://accounts.example/',secret,fetch:async(url,options)=>{
+  const env = {ACCOUNT_RELAY_SECRET:'ticket-'+secret, CHAT_BRIDGE_SECRET:secret, ACCOUNT_API_INTERNAL_URL:'https://accounts.example/',
+    EAGLER_NETPLAY_ACCOUNT_CHAT:'0', EAGLER_NETPLAY_COMPETITION_OUTBOX:':memory:'};
+  let result;
+  const source = createAccountServices({env, onRetract:assert.fail, onStored:(_, data) => {result=data;}, fetch:async(url,options)=>{
     requests.push({url:new URL(url),options});
     return jsonResponse({recorded:true,players:[{games:5,wins:3},{games:5,wins:2}]});
   }});
   try {
     const round={duelId:'00000000-0000-4000-8000-000000000001',roundId:'12:9',startedAt:1_800_000_000_000,
       players:['user-alice','user-bob'],winner:0};
-    assert.deepEqual(await source.recordRound(round),{recorded:true,players:[{games:5,wins:3},{games:5,wins:2}]});
+    source.competition.enqueue(round);
+    await waitFor(()=>result);
+    assert.deepEqual(result,{recorded:true,players:[{games:5,wins:3},{games:5,wins:2}]});
     assert.equal(requests.length,1);
     assert.equal(requests[0].url.pathname,'/api/internal/th09/rounds');
     assert.equal(requests[0].options.method,'POST');
     assert.equal(requests[0].options.headers.authorization,`Bearer ${secret}`);
     assert.equal(requests[0].options.redirect,'error');
-    assert.deepEqual(JSON.parse(requests[0].options.body),round);
+    assert.deepEqual(JSON.parse(requests[0].options.body),{...round,game:'th09',requestReplayUpload:false});
   } finally {source.close();}
 });
 

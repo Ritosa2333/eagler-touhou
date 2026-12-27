@@ -50,7 +50,7 @@
 
 ## 启用多人联机
 
-部署 [Relay](../../services/relay/deploy/README.md)。需要为无法直连的玩家中继游戏流量时，再配置 [TURN](../../services/turn/README.md)。复制[配置示例](../config/eagler-touhou.config.example.json)为 `launcher/eagler-touhou.config.json`，填好 `netplay.relay` 并重新组装。从两个网络开房、开局和退出，检查启用的传输路径。
+部署 [Relay](../../services/relay/deploy/README.md)。需要为无法直连的玩家中继游戏流量时，再配置 [TURN](../../services/turn/README.md)。复制[配置示例](../config/eagler-touhou.config.example.json)为 `launcher/eagler-touhou.config.json`，将 `netplay.relay` 设为自己的 WebSocket 地址，如 `wss://example.org/netplay-relay/`，再重新组装。默认 Relay 支持游客开局和旁观，无需访问账号服务仓库。从两个网络开房、开局和退出，检查启用的传输路径。
 
 ## 外置资源和本地导入
 
