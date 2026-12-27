@@ -180,6 +180,21 @@ test('policy: locale replacement does not sync or close direct-query running pla
   assert.equal(href(), '/?game=th06&keep=a%20b#original'); assert.equal(controls.closeCount, 0);
 });
 
+test('switching and reselecting a title leaves one Back to the original library', async () => {
+  const controls = await mount();
+  const home = href();
+  await settle(() => controls.navigation.openOptions('th06'));
+  assert.equal(controls.navigation.productId, 'th06');
+  await settle(() => controls.navigation.openOptions('th07'));
+  await settle(() => controls.navigation.openOptions('th07'));
+  assert.equal(controls.navigation.productId, 'th07');
+  assert.equal(controls.navigation.surface, 'options');
+  await settle(() => mounted.router.navigate(-1));
+  assert.equal(controls.navigation.surface, 'library');
+  assert.equal(href(), home);
+  assert.equal(state().unrelated, 7);
+});
+
 test('policy: ordinary player Exit silently waits save, then returns to its options', async () => {
   const controls = await mount(); const home = href();
   await settle(() => controls.navigation.openOptions('th06'));

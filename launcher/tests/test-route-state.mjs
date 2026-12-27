@@ -5,21 +5,16 @@ import {
   MP_ROOM_HISTORY_KEY,
   MP_ROOM_URL_KEY,
   PLAYER_HISTORY_KEY,
-  TOUCH_LAYOUT_HISTORY_KEY,
-  directRoomHistorySeed,
-  initialRoutedHistoryOperations,
   launcherHomeHistoryOperation,
   launcherHomeHistoryState,
   launcherHomeUrl,
   normalizeRoomCode,
-  playerRouteHistoryOperation,
   returnToRoomHistoryOperation,
   resolveRoomInvite,
   roomCodeFromUrl,
   roomRouteHistoryOperation,
   roomRouteUrl,
   routedProductFromUrl,
-  touchLayoutEditorHistoryOperation,
 } from "../.cache/build/browser/assets/launcher/route-state.mjs";
 import { ROOM_INVITE_KEY, decodeRoomInvite, encodeRoomInvite } from "../.cache/build/browser/assets/launcher/room-invite.mjs";
 
@@ -67,87 +62,6 @@ assert.equal(homeOperation.kind, "replace");
 assert.equal(new URL(homeOperation.url).searchParams.get("game"), null);
 assert.equal(new URL(homeOperation.url).searchParams.get(MP_ROOM_URL_KEY), null);
 assert.equal(homeOperation.state.keep, 1);
-
-const reloadSingle = initialRoutedHistoryOperations({
-  currentUrl: "https://launcher.invalid/?game=th07&keep=1",
-  currentState: { [PLAYER_HISTORY_KEY]: true, game: "th07", keep: 1 },
-  routedProduct: "th07",
-  navigationType: "reload",
-  multiplayerProduct: false,
-});
-assert.equal(reloadSingle.length, 1);
-assert.equal(reloadSingle[0].kind, "replace");
-assert.equal(new URL(reloadSingle[0].url).searchParams.get("game"), "th07",
-  "refresh preserves the selected product options and their existing Back entry");
-assert.equal(reloadSingle[0].state[PLAYER_HISTORY_KEY], true);
-assert.equal(reloadSingle[0].state.game, "th07");
-
-const reloadRoom = initialRoutedHistoryOperations({
-  currentUrl: "https://launcher.invalid/?game=th06mp&mpRoom=9876",
-  currentState: { [PLAYER_HISTORY_KEY]: true },
-  routedProduct: "th06mp",
-  navigationType: "reload",
-  multiplayerProduct: true,
-});
-assert.equal(reloadRoom.length, 1);
-assert.equal(new URL(reloadRoom[0].url).searchParams.get("game"), "th06mp");
-assert.equal(reloadRoom[0].state.game, "th06mp");
-assert.equal(reloadRoom[0].state[MP_ROOM_HISTORY_KEY], "9876",
-  "room refresh preserves the multiplayer product and room marker");
-
-const directPlayer = initialRoutedHistoryOperations({
-  currentUrl: "https://launcher.invalid/?game=th06",
-  currentState: null,
-  routedProduct: "th06",
-  navigationType: "navigate",
-  multiplayerProduct: false,
-});
-assert.deepEqual(directPlayer.map(operation => operation.kind), ["replace", "push"]);
-assert.equal(new URL(directPlayer[0].url).searchParams.get("game"), null);
-assert.equal(directPlayer[1].state[PLAYER_HISTORY_KEY], true);
-assert.equal(directPlayer[1].state.game, "th06");
-assert.deepEqual(initialRoutedHistoryOperations({
-  currentUrl: "https://launcher.invalid/?game=th06",
-  currentState: { [PLAYER_HISTORY_KEY]: true, game: "th06" },
-  routedProduct: "th06",
-  navigationType: "navigate",
-  multiplayerProduct: false,
-}), []);
-
-const pushPlayer = playerRouteHistoryOperation({
-  currentUrl: "https://launcher.invalid/",
-  currentState: { keep: 1 },
-  routedProduct: null,
-  product: "th07",
-});
-assert.equal(pushPlayer?.kind, "push");
-assert.equal(new URL(pushPlayer.url).searchParams.get("game"), "th07");
-assert.equal(pushPlayer.state.keep, 1);
-
-const replacePlayer = playerRouteHistoryOperation({
-  currentUrl: "https://launcher.invalid/?game=th06",
-  currentState: { [PLAYER_HISTORY_KEY]: true, game: "th06" },
-  routedProduct: "th06",
-  product: "th07",
-});
-assert.equal(replacePlayer?.kind, "replace");
-assert.equal(playerRouteHistoryOperation({
-  currentUrl: "https://launcher.invalid/?game=th07",
-  currentState: { [PLAYER_HISTORY_KEY]: true, game: "th07" },
-  routedProduct: "th07",
-  product: "th07",
-}), null);
-
-const touchLayoutEditor = touchLayoutEditorHistoryOperation({
-  currentUrl: "https://launcher.invalid/?game=th07&keep=1",
-  currentState: { [PLAYER_HISTORY_KEY]: true, game: "th07", keep: 1 },
-});
-assert.equal(touchLayoutEditor.kind, "push");
-assert.equal(touchLayoutEditor.url, "https://launcher.invalid/?game=th07&keep=1");
-assert.equal(touchLayoutEditor.state[TOUCH_LAYOUT_HISTORY_KEY], true);
-assert.equal(touchLayoutEditor.state[PLAYER_HISTORY_KEY], true);
-assert.equal(touchLayoutEditor.state.game, "th07");
-assert.equal(touchLayoutEditor.state.keep, 1);
 
 const roomUrl = roomRouteUrl("https://launcher.invalid/?keep=1", "th06mp", "4321");
 assert.equal(roomUrl.searchParams.get("game"), null);
@@ -210,28 +124,4 @@ for (const product of PRODUCT_IDS.filter(id => id.endsWith("mp"))) {
     assert.equal(resolveRoomInvite(roomRouteUrl(source, "th11", "4321"))?.f, false, "another product cannot inherit this origin");
   }
 }
-
-const seed = directRoomHistorySeed({
-  currentUrl: "https://launcher.invalid/?game=th06mp&mpRoom=4321&keep=1",
-  currentState: { other: true },
-  roomCode: "4321",
-});
-assert.deepEqual(seed.map(operation => operation.kind), ["replace", "push"]);
-assert.equal(new URL(seed[0].url).searchParams.get("game"), null);
-assert.equal(new URL(seed[0].url).searchParams.get(MP_ROOM_URL_KEY), null);
-assert.equal(new URL(seed[1].url).searchParams.get("game"), "th06mp");
-assert.equal(new URL(seed[1].url).searchParams.get(MP_ROOM_URL_KEY), "4321");
-assert.equal(seed[1].state[MP_ROOM_HISTORY_KEY], "4321");
-assert.deepEqual(directRoomHistorySeed({
-  currentUrl: "https://launcher.invalid/?game=th06mp&mpRoom=4321",
-  currentState: { [MP_ROOM_HISTORY_KEY]: "4321" },
-  roomCode: "4321",
-}), []);
-
-console.log(JSON.stringify({
-  routeState: "PASS",
-  reload: ["product-options", "multiplayer-room"],
-  playerHistory: ["push", "replace", "stable"],
-  directRoomBackPredecessor: true,
-}));
 });
