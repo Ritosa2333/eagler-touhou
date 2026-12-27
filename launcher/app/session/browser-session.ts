@@ -26,7 +26,7 @@ import {createGamepadMappingModel} from '../../src/launcher/gamepad-mapping.mts'
 import {createKeyboardPreferences} from '../../src/launcher/keyboard-preferences.mts';
 import {createTh09LocalInput} from '../../src/launcher/th09-local-input.mts';
 import {createTouchLayoutModel, type TouchLayoutOrientation} from '../models/touch-layout';
-import {createDecisionStore, type DecisionOptions} from '../models/decisions';
+import {createDecisionStore} from '../models/decisions';
 import {classifyPlayerMode, playerUsesGameInput, type PlayerMode} from '../models/player-mode';
 import {createGameUpdatePrompt, type GameUpdateContext} from '../models/game-update-prompt';
 import {createTransferModel} from '../models/transfer';
@@ -941,17 +941,8 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     if (disposed || signal?.aborted) return false;
     if (!mobile || !playerUsesGameInput(mode) || externalInputConfirmed || settings.getSnapshot()?.options.touchEnabled ||
         !(window.navigator.maxTouchPoints > 0 || primaryTouchPointer.matches)) return true;
-    const previousRequestId = decisions.getSnapshot()?.requestId;
-    const answer = decisions.askDecision({title: t('touch.disabledInputTitle'), message: t('touch.disabledInputWarning'),
-      confirmText: t('touch.enableAndContinue'), secondaryText: t('touch.externalInput'), hideCancel: true});
-    const requestId = decisions.getSnapshot()?.requestId;
-    const cancel = () => {
-      if (requestId !== previousRequestId && decisions.getSnapshot()?.requestId === requestId) decisions.resolve('cancel');
-    };
-    signal?.addEventListener('abort', cancel, {once: true});
-    if (signal?.aborted) cancel();
-    let choice: Awaited<typeof answer>;
-    try {choice = await answer;} finally {signal?.removeEventListener('abort', cancel);}
+    const choice = await decisions.askDecision({title: t('touch.disabledInputTitle'), message: t('touch.disabledInputWarning'),
+      confirmText: t('touch.enableAndContinue'), secondaryText: t('touch.externalInput'), hideCancel: true}, signal);
     if (disposed || signal?.aborted) return false;
     if (choice === 'confirm') {
       settings.setOption('touchEnabled', true);
@@ -965,14 +956,14 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     try {storage?.setItem('eagler-external-input-confirmed-v1', '1');} catch {}
     return true;
   }
-  async function confirmMusicWarnings() {
+  async function confirmMusicWarnings(signal?: AbortSignal) {
     let state = settings.getSnapshot();
     if (!state) return false;
     if (state.music === 'none' && state.context.musicAvailability.audio &&
         !(state.musicPreferenceExplicit && state.musicPreference === 'none')) {
       if (metadata.getSnapshot().phase !== 'ready') await metadata.initialize();
       state = settings.getSnapshot();
-      if (disposed || !state) return false;
+      if (disposed || signal?.aborted || !state) return false;
       settings.refreshContext(settingsContext(state.context.productId, snapshot.locale));
       state = settings.getSnapshot();
       if (!state) return false;
@@ -987,7 +978,8 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         (convertingMusic || !availability.importServer && availability.remoteOggAdvertised)) return true;
     if (music === 'none' || music === 'midi') {
       const choice = await decisions.askDecision({message: t(music === 'none' ? 'music.noneLaunchWarning' : 'music.midiLaunchWarning'),
-        confirmText: t('music.startAnyway'), secondaryText: availability.audio ? t('music.useRecommended') : '', variant: 'music-recommendation'});
+        confirmText: t('music.startAnyway'), secondaryText: availability.audio ? t('music.useRecommended') : '', variant: 'music-recommendation'}, signal);
+      if (disposed || signal?.aborted) return false;
       if (choice !== 'secondary') return choice === 'confirm';
       if (settings.getSnapshot()?.context.productId !== state.context.productId) return false;
       const pending = acquisition.getOriginalMusicTask(state.gameId);
@@ -1018,7 +1010,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       onLanguageDownloadActivity: value => {if (launchAbort === controller) {downloadingLanguage = value; cancellation();}},
       onTransferHide: transfer.hide, onLocalMusicFailure: transfer.localFailure, touchLayout: touchLayout.getSnapshot().saved, runtime: owner,
       onRuntimePlan: plan => {updating = false; transfer.beginRuntime(plan); if (!plan.generation && plan.directPreloadHost) {gameData.beginDirectDownload(); directAttemptId = gameData.getSnapshot().attempt?.id ?? null;}},
-      prepareMidi: music => midi!.prepare(music), decideUpdate: value => decisions.askDecision(value),
+      prepareMidi: music => midi!.prepare(music), decideUpdate: value => decisions.askDecision(value, signal),
       onProgress: transfer.preparationProgress, onWarning: feedback.toast, onStatus: feedback.playerStatus,
       onUpdateReady: epoch => gameUpdates?.ready({product, gameVersion:clickSettings.gameVersion, epoch}),
       onBackgroundError: (error, message) => {if (message) console.warn(message, error); else console.warn(error);}};
@@ -1114,11 +1106,10 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     }
     // Native title previews already completed this consent before room-ready;
     // never put a fresh dialog between synchronized Start and network binding.
-    if (!context.restarting && context.snapshot.seat != null && roomMusicConsentEpoch !== requiredRuntime().getSnapshot().epoch) {
-      if (!await confirmMusicWarnings()) return;
-      roomMusicConsentEpoch = requiredRuntime().getSnapshot().epoch;
-    }
+    const needsMusicConsent = !context.restarting && context.snapshot.seat != null && roomMusicConsentEpoch !== requiredRuntime().getSnapshot().epoch;
+    if (needsMusicConsent && !await confirmMusicWarnings(context.signal)) return;
     if (!context.isCurrent()) throw new RuntimeSessionSupersededError();
+    if (needsMusicConsent) roomMusicConsentEpoch = requiredRuntime().getSnapshot().epoch;
     publish({roomLaunchStage: 'runtime', spectatorViewer: context.snapshot.spectatorRequested});
     if (fromTitle) {
       const owner = requiredRuntime();
@@ -1383,13 +1374,13 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       let showProgress = true;
       function offerLocalLaunch() {
         if (!showProgress) return;
-        initialChoice = askCloudDecision({
+        initialChoice = decisions.askDecision({
           title: t('cloudSave.waitingTitle'), message: t('cloudSave.waitingMessage'),
           confirmText: t('cloudSave.keepWaiting'), cancelText: t('cloudSave.playBrowserOnly'), progress: true,
         }, progressSignal.signal).then(choice => {
           if (progress.signal.aborted) return;
           if (choice !== 'confirm') {localChoice.abort(); return;}
-          waiting = askCloudDecision({
+          waiting = decisions.askDecision({
             title: t('cloudSave.waitingTitle'), confirmText: t('cloudSave.playBrowserOnly'),
             hideCancel: true, progress: true,
           }, progressSignal.signal).then(() => {
@@ -1605,7 +1596,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         async function presentPreview(epoch: number) {
           const owner = requiredRuntime();
           if (owner.getSnapshot().roomPreviewSupported && roomSession?.service.getSnapshot().seat != null && roomMusicConsentEpoch !== epoch) {
-            if (!await waitWithAbort(confirmMusicWarnings(), context.signal)) throw new DOMException(t('room.resourcesCancelled'), 'AbortError');
+            if (!await waitWithAbort(confirmMusicWarnings(context.signal), context.signal)) throw new DOMException(t('room.resourcesCancelled'), 'AbortError');
             if (!context.isCurrent()) return;
             roomMusicConsentEpoch = epoch;
           }
@@ -1653,28 +1644,18 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
           operation.input.settings = {...operation.clickSettings, language: 'ja', music: 'none', musicPreference: 'none'};
           optionalAbort?.abort();
         }
-        let decisionId: number | undefined;
         let preparingResources = true;
-        const cancelDecision = () => {if (decisionId !== undefined && decisions.getSnapshot()?.requestId === decisionId) decisions.resolve('cancel');};
-        context.signal.addEventListener('abort', cancelDecision, {once: true});
         try {
           report({status: 'preparing', stage: 'package', percent: null, error: '', title: t('room.preparingResources')});
           const owner = operation.owner;
           if (owner.getSnapshot().launched) {
-            await waitWithAbort(prepareRoomResourcePlan({...operation.input, decideUpdate(value) {
-              const choice = decisions.askDecision(value); decisionId = decisions.getSnapshot()?.requestId;
-              return choice.finally(() => {decisionId = undefined;});
-            }}), context.signal);
+            await waitWithAbort(prepareRoomResourcePlan(operation.input), context.signal);
             return agreement;
           }
           if (owner.getSnapshot().epoch !== null) await owner.close({discardUnsaved: true});
           if (!context.isCurrent()) return;
           const prepared = await waitWithAbort(prepareGame({...operation.input,
             multiplayer: {kind: 'room-preload', runtimeGeneration: agreement?.runtimeGeneration},
-            decideUpdate(value) {
-              const choice = decisions.askDecision(value); decisionId = decisions.getSnapshot()?.requestId;
-              return choice.finally(() => {decisionId = undefined;});
-            },
             onProgress(value) {if (!context.isCurrent()) return; operation.input.onProgress?.(value);
               if (!preparingResources) return;
               report(roomResourceProgress(value));},
@@ -1686,7 +1667,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
           if (skipOptional) roomMusicConsentEpoch = roomPreload.epoch;
           await presentPreview(prepared.runtimeSnapshot.epoch!);
           return agreement;
-        } finally {context.signal.removeEventListener('abort', cancelDecision); operation.finish({hideTransfer: true});}
+        } finally {operation.finish({hideTransfer: true});}
       });
       roomPreloadTask = task;
       return task;
@@ -1773,24 +1754,13 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     return initializationPromise;
   }
   const readLocalSaves=(product:ProductId,names:readonly string[])=>collectLocalSaveFiles({product,names,language:capturedSettings(product).language,indexedDB:window.indexedDB,runtime});
-  async function askCloudDecision(options: DecisionOptions, signal?: AbortSignal) {
-    if (signal?.aborted) return 'cancel';
-    const previous = decisions.getSnapshot();
-    const answer = decisions.askDecision(options);
-    const requestId = decisions.getSnapshot()?.requestId;
-    const cancel = () => { if (!previous && requestId !== undefined && decisions.getSnapshot()?.requestId === requestId) decisions.resolve('cancel'); };
-    signal?.addEventListener('abort', cancel, {once: true});
-    if (signal?.aborted) cancel();
-    try { return await answer; }
-    finally { signal?.removeEventListener('abort', cancel); }
-  }
   const cloudSyncReady=accountsEnabled&&storage ? import('../services/cloud-save-sync').then(({createCloudSaveSync})=>{
     if(disposed)return;
     cloudSync=createCloudSaveSync({storage:storage!,read:readLocalSaves,isRunning:()=>!!runtime?.getSnapshot().launched||!!launchPending||!!roomSession?.service.getSnapshot().room,isPlaying:()=>!!runtime?.getSnapshot().launched,notify:key=>feedback.toast(t(key)),
       readForLaunch:(product,names)=>readLocalSaveFiles(product,names,capturedSettings(product).language,window.indexedDB),
       async decideStart(kind, signal) {
         const remote = kind === 'other-device';
-        return await askCloudDecision({
+        return await decisions.askDecision({
           title: t(remote ? 'cloudSave.otherPlayTitle' : 'cloudSave.tabHandoffFailed'),
           message: t(remote ? 'cloudSave.otherPlayUnfinished' : 'cloudSave.sameBrowserActive'),
           confirmText: t(remote ? 'cloudSave.continueAndOverwrite' : 'cloudSave.stopAndCheck'),
@@ -1830,7 +1800,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         const table=comparison?(await import('../services/cloud-save-comparison')).saveComparisonCards(comparison,snapshot.locale,t):undefined;
         if(signal?.aborted)return 'cancel';
         const conflict = kind === 'conflict' && (context === 'launch' || comparison?.relation === 'diverged' || comparison?.relation === 'unknown');
-        const choice=await askCloudDecision({variant:'save-comparison',title:t(conflict?'cloudSave.versionConflict':'cloudSave.chooseVersion'),
+        const choice=await decisions.askDecision({variant:'save-comparison',title:t(conflict?'cloudSave.versionConflict':'cloudSave.chooseVersion'),
           message:kind==='claim'?t('cloudSave.claimLocal'):undefined,
           comparison:table,
           confirmText:t(kind==='claim'?'cloudSave.replaceCloud':context==='launch'?'cloudSave.startCloud':'cloudSave.replaceBrowser'),

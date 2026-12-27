@@ -4595,7 +4595,7 @@ for(const saveFailure of [false,true])test(`actual BrowserLauncher: failed room 
  assert.ok(f.navigations.slice(navigations).includes('about:blank'),'the failed native document retires after save acknowledgement');
 });
 
-test('cancelling room music preparation closes its transfer and retries the same loaded program',async()=>{
+async function pendingRoomMusic() {
  const host=developmentAcquisitionHost(['th06']);host.shared.netplayRelay='wss://relay.invalid/socket';
  const f=await mountBrowser({initial:'/?game=th06mp&mpRoom=1234',host,socketBoundary:true,seedPackages:['th06'],autoReady:false,
   seedStorage(storage){storage.values.set(api.gamePreferenceStorageKey('th06mp'),JSON.stringify({music:'none',options:{touchEnabled:false,thpracEnabled:false}}));}});
@@ -4609,6 +4609,22 @@ test('cancelling room music preparation closes its transfer and retries the same
   f.native.emit('ready',{roomPreview:true});
  });
  await until(()=>node('#decisionDialog').open,'room music confirmation');
+ return {session,f,socket};
+}
+
+test('removing a player during the room music prompt shows the reason instead of the old choice', async () => {
+  const {session, socket} = await pendingRoomMusic();
+  await React.act(async () => {socket.close(4010);});
+  await until(() => !session.room.service.getSnapshot().room, 'left the room');
+  assert.equal(node('#decisionDialog').open, true);
+  assert.equal(node('#decisionTitle').textContent, api.translate(session.getSnapshot().locale, 'lobby.removed'));
+  await click('#decisionConfirm');
+  assert.equal(node('#decisionDialog').open, false);
+  assert.equal(commands().includes('launch'), false);
+});
+
+test('cancelling room music preparation closes its transfer and retries the same loaded program',async()=>{
+ const {session,f}=await pendingRoomMusic();
  const epoch=session.getRuntime().getSnapshot().epoch,navigations=f.navigations.length,reads=f.dataReads.length;
  assert.equal(node('#transfer').hidden,false);
  await click('#decisionCancel');

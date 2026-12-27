@@ -36,7 +36,7 @@ export interface DecisionRequest extends Readonly<DecisionOptions> {readonly req
 export interface DecisionStore {
   subscribe(listener: () => void): () => void;
   getSnapshot(): DecisionRequest | null;
-  askDecision(options?: DecisionOptions): Promise<DecisionChoice>;
+  askDecision(options?: DecisionOptions, signal?: AbortSignal): Promise<DecisionChoice>;
   askConfirmation(options?: DecisionOptions, signal?: AbortSignal): Promise<boolean>;
   askText(options: DecisionOptions & {input: DecisionInput}): Promise<string | null>;
   resolve(choice: DecisionChoice, value?: string): void;
