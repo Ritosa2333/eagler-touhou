@@ -60,13 +60,18 @@ if(!existsSync(object+'.key')||readFileSync(object+'.key','utf8')!==key){await r
 const exports=['th04_replay_mask','th04_replay_shot','th05_post_present','th05_motion','malloc','free','th05_pointer','th05_pointer_cancel','th05_mobile_state','th05_tick','th05_display_fps','th05_graphics_stat','th05_initialize','th05_present','th05_replay_save','th05_replay_validate','th05_viewer','th05_input_scene','th05_draw','th05_language_configure','th05_codepage','th05_practice_label','th05_practice_configure','th05_practice_enabled','th05_practice_tool','th05_player_x','th05_player_y','th05_touch_motion','th05_replay_open','th05_replay_frame','th05_replay_stage','th05_step','th05_frame_seconds','th05_alive','th05_scene','th05_ticks','th05_key','th05_clear','th05_focus','th05_options','th05_mouse','th05_shutdown','th05_save'];
 mkdirSync(out,{recursive:true});
 await run(python,[compiler,...flags,...built,'--no-entry','-sDEFAULT_TO_CXX=1','-sDISABLE_EXCEPTION_CATCHING=0','-sMODULARIZE=1','-sEXPORT_ES6=1','-sENVIRONMENT=web','-sALLOW_MEMORY_GROWTH=1','-sINITIAL_MEMORY=67108864','-sSTACK_SIZE=2097152','-sMAX_WEBGL_VERSION=1','-sFILESYSTEM=1','-lidbfs.js','-sEXPORTED_FUNCTIONS='+exports.map(n=>'_'+n).join(','),'-sEXPORTED_RUNTIME_METHODS=FS,IDBFS,HEAPU8,ccall,UTF8ToString','-sASSERTIONS=1','-sEXIT_RUNTIME=0','-o',resolve(out,'th04.mjs')]);
-for(const path of walk(resolve(root,'web'))){const dest=resolve(out,relative(resolve(root,'web'),path));mkdirSync(dirname(dest),{recursive:true});copyFileSync(path,dest);}
+const contentFormat=resolve(root,'../../common/formats/th04-content.mjs');
+for(const path of walk(resolve(root,'web'))){
+  const name=relative(resolve(root,'web'),path),dest=resolve(out,name);
+  mkdirSync(dirname(dest),{recursive:true});
+  copyFileSync(name==='th04-content.mjs'?contentFormat:path,dest);
+}
 
 if(!process.argv.includes('--engine-only')){
   await run(process.execPath,['scripts/build-audio.mjs']);
   const manifest={game:'th04',protocol:'eagler-touhou/1',version:'1.0.0',architecture:'uth04win-native-cpp',features:{thprac:true,languages:true,focusHitbox:true}};
   writeFileSync(resolve(out,'manifest.json'),JSON.stringify(manifest,null,2));
-  const inputs=[...sources,...sharedHeaders,...walk(resolve(root,'web')),...audioSources,...nativeHeaders,...headers.filter(p=>p.startsWith(stage)).map(p=>resolve(root,relative(stage,p))).filter(existsSync),...['prepare-source','build-eagler','build-audio'].map(p=>resolve(root,'scripts/'+p+'.mjs'))];
+  const inputs=[...sources,...sharedHeaders,contentFormat,...walk(resolve(root,'web')),...audioSources,...nativeHeaders,...headers.filter(p=>p.startsWith(stage)).map(p=>resolve(root,relative(stage,p))).filter(existsSync),...['prepare-source','build-eagler','build-audio'].map(p=>resolve(root,'scripts/'+p+'.mjs'))];
   const sourceFiles=Object.fromEntries(inputs.map(p=>[relPath(p),hash(readFileSync(p))]));
   writeFileSync(resolve(out,'build.json'),JSON.stringify({game:'th04',kind:'uth04win-cpp-gles2',protocol:manifest.protocol,builtAt:new Date().toISOString(),diagnostic:false,features:manifest.features,sources:allSources,sourceFiles,sha256:hash(readFileSync(resolve(out,'th04.wasm')))},null,2));
   const notices=[readFileSync(resolve(root,'desktop/opna_chip.hpp'),'utf8').split('#pragma once')[0],

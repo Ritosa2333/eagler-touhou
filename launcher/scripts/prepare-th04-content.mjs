@@ -1,7 +1,7 @@
 import {mkdir,readFile,writeFile,cp} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
 import {resolve} from 'node:path';
-import {REQUIRED,decodeContent,encodeContent} from '../../ports/th04/web/data.mjs';
+import {REQUIRED,decodeContent,encodeContent} from '../lib/contracts/th04-content.mjs';
 
 const arg=name=>process.argv.find(value=>value.startsWith('--'+name+'='))?.slice(name.length+3);
 if(!arg('original')||!arg('output'))throw Error('Use --original=GENSO_OR_CONTENT --output=DIR');

@@ -67,7 +67,7 @@ async function verifyPackage(game) {
     const {validateNativeTH03Data} = await import('../lib/th03-data-publication.mjs');
     validateNativeTH03Data(bytes);
   } else if (game === 'th04') {
-    const {decodeContent} = await import('../../ports/th04/web/data.mjs');
+    const {decodeContent} = await import('../lib/contracts/th04-content.mjs');
     await decodeContent(bytes);
   } else {
     const {ManagedContent} = await import(`../../ports/${game}/web/managed-data.mjs`);
