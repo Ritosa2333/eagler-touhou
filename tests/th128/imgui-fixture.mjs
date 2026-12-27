@@ -1,4 +1,4 @@
-import {mountThprac128Menu} from '../../site/runtime/thprac128-menu.mjs';
+import {mountThprac128Menu} from '../../ports/th128/site/runtime/thprac128-menu.mjs';
 
 export function widgets(changes = {}) {
   const fields = new Map();

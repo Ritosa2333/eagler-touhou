@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mountThprac128ToolsPanel} from '../../site/runtime/thprac128-imgui-panels.mjs';
-import {THPRAC128_SPEED} from '../../site/runtime/thprac128-tools.mjs';
-import {thprac128Label} from '../../site/runtime/thprac128.mjs';
+import {mountThprac128ToolsPanel} from '../../ports/th128/site/runtime/thprac128-imgui-panels.mjs';
+import {THPRAC128_SPEED} from '../../ports/th128/site/runtime/thprac128-tools.mjs';
+import {thprac128Label} from '../../ports/th128/site/runtime/thprac128.mjs';
 import {widgets, flush} from './imgui-fixture.mjs';
 
 function fixture(locale = 'en') {

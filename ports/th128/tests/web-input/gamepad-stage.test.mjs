@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {bootPlay,functionSource} from './play-harness.mjs';
 import {installLauncherGamepadInput,mountStageGamepad} from '../../site/runtime/gamepad-input.mjs';
 import {thprac128Label} from '../../site/runtime/thprac128.mjs';
-import {practiceFixture,flush} from '../thprac128/imgui-fixture.mjs';
+import {practiceFixture,flush} from '../../../../tests/th128/imgui-fixture.mjs';
 
 function stageTick(e){
  const idle={advance:()=>({steps:0,stalled:false}),reset(){}};

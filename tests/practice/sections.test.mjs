@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import test from 'node:test';
-import {practiceFixture, key} from '../../ports/th128/tests/thprac128/imgui-fixture.mjs';
+import {practiceFixture, key} from '../th128/imgui-fixture.mjs';
 import {
   createThprac128Session as createSession,
   thprac128SectionChoices as choices,
