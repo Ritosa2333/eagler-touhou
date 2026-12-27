@@ -29,6 +29,7 @@ on:
       - 'ports/th12-mp/**'
       - 'ports/th13/**'
       - 'ports/th13-mp/**'
+      - 'tests/th13/**'
       - 'ports/th14/**'
       - 'ports/th14-mp/**'
       - 'ports/th15/**'
@@ -176,6 +177,7 @@ jobs:
             tools/ports/check-native-entry.mjs
             ports/th08/desktop
             ports/th10/tests
+            tests/th13
             ports/th14/tests/native
             ports/${{ matrix.port }}
             ports/th17/tests/native
@@ -324,6 +326,7 @@ jobs:
             ports/th10-mp
             ports/th13
             ports/th13-mp
+            tests/th13
             ports/th14
             ports/th14-mp
             ports/th15
@@ -396,6 +399,7 @@ jobs:
             ports/th11-mp
             ports/th13
             ports/th13-mp
+            tests/th13
             ports/th14
             ports/th14-mp
             ports/th15

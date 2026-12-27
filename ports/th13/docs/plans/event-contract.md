@@ -14,7 +14,7 @@ ECL 全局变量按原版跳转表逐 id 对齐：`0x420380`/`0x420d00` 是整�
 `0x420b80`/`0x421670` 是写槽，写目的地与读源同槽。−9988 读相位时钟，
 −9986 读相位由超时结束的旗标，−9954 读敌机当前 life。94 个 id 的整型与浮点读值
 由 `tools/oracle/probes.py --out-dir` 生成的 `stage-gvars.json` 锁定，
-`tests/ecl/ecl_stage_gvars_oracle_test.cpp` 逐位断言，随机流 id 同时核对种子与计数。
+[`ecl_stage_gvars_oracle_test.cpp`](../../../../tests/th13/ecl/ecl_stage_gvars_oracle_test.cpp) 逐位断言，随机流 id 同时核对种子与计数。
 
 ---
 

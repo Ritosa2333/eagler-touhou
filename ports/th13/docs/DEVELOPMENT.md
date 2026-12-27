@@ -125,7 +125,8 @@ ports/th13/tools/container.sh --mp bash -lc 'node tools/format.mjs --check'   # 
 ## 测试
 
 ```sh
-node --test tests/*.test.mjs   # 仓库内单元测试（rng / ecl / ui / replay）
+node --test tests/*.test.mjs
+node ../../tests/th13/gate.mjs --variant normal --only items,anm,ecl,replay,audio
 bash tests/ui/run.sh           # UI 基座六套件（输入/调度/ANM 句柄/HUD/标题/暂停/对局）单独运行
 node portable/build-harness.mjs && node --experimental-wasi-unstable-preview1 tools/run-harness.mjs   # WASI harness（RNG 冒烟）
 node --experimental-wasi-unstable-preview1 tools/run-harness.mjs stage1   # stage1：st01 跑 3600 帧，事件流落 web/artifacts/wasi/stage1-events.jsonl（契约见 docs/plans/event-contract.md）
@@ -142,6 +143,8 @@ bash tests/th13/gate.sh --mp
 ```
 
 两种模式都检查排版，构建 WASI 和网页运行时，再运行套件。普通版还会比对三项回归摘要，多人版还会运行 M1 至 M9 的原生用例。追加 `--browser` 会用 `th13-shot` 镜像运行浏览器套件，需要运行时资源和字体。
+
+道具、动画、敌人脚本、录像和音频共用[测试源码](../../../tests/th13)。CMake 在所选模式的工程里构建这些程序。例如，只验多人道具时，在 `ports/th13-mp` 运行 `node ../../tests/th13/gate.mjs --variant multiplayer --only items`。
 
 每次在外层工作区的 `artifacts/gate/` 下新建结果目录。只豁免同一模式[历史基线](../../../archive/th13-refactor-baseline-20261124/README.md)里同名套件的同名失败。缺少报告、空跑或仅有相同的退出码都会报错。跳过的用例单列。
 

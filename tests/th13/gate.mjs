@@ -5,8 +5,8 @@ import {pathToFileURL} from 'node:url';
 import {parseArgs} from 'node:util';
 import {inspectInputs, layout, root, sourceIdentity, targets} from '../../tools/ports/inputs.mjs';
 
-const nativeSuites = ['anm', 'ecl', 'ui', 'replay', 'items', 'score', 'combat', 'bomb', 'audio', 'e2e'];
-const nativeWrappers = new Set(['anm', 'ecl', 'replay', 'ui']);
+const coreSuites = ['anm', 'ecl', 'replay', 'items', 'audio'];
+const nativeSuites = [...coreSuites, 'ui', 'score', 'combat', 'bomb', 'e2e'];
 const schema = 'th13/gate-results/v1';
 
 function selection() {
@@ -64,6 +64,28 @@ function scripts(dir) {
   return readdirSync(dir).filter(file => file.endsWith('.test.mjs')).map(file => join(dir, file));
 }
 
+function buildCore({selected, directory, jobs}) {
+  const groups = selected.filter(name => coreSuites.includes(name));
+  const suites = new Map(groups.map(name => [name, []]));
+  if (!groups.length) return suites;
+
+  const build = join(directory, 'native');
+  const run = args => execFileSync('cmake', args, {stdio: 'inherit', windowsHide: true});
+  run(['-S', '.', '-B', build, '-G', 'Ninja', '-DBUILD_TESTING=ON', '-DEAGLER_BUILD_SDL_HOST=OFF',
+    '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_EXPORT_COMPILE_COMMANDS=ON', '-DTH13_TEST_GROUPS=' + groups.join(';')]);
+  run(['--build', build, '--parallel', String(jobs)]);
+  const inventory = execFileSync('ctest', ['--test-dir', build, '--show-only=json-v1'], {windowsHide: true});
+  for (const {name, command, properties} of JSON.parse(inventory).tests) {
+    const [suite] = properties.find(item => item.name === 'LABELS').value;
+    if (!command?.length || !suites.has(suite)) throw Error('未找到对应测试程序 ' + name);
+    suites.get(suite).push({name, argv: command});
+  }
+  for (const [suite, tests] of suites) {
+    if (!tests.length) throw Error('没有可运行的测试程序 ' + suite);
+  }
+  return suites;
+}
+
 async function command(name, {target, directory}) {
   if (name === 'multiplayer') {
     const {requiredNativeCases} = await import(pathToFileURL(resolve('tests/multiplayer/lib/native-runner.mjs')));
@@ -78,7 +100,7 @@ async function command(name, {target, directory}) {
     const args = [process.execPath, '--test', '--test-reporter=tap'];
     if (name === 'browser') args.push('--test-concurrency=4');
     const files = name === 'browser' ? scripts('web/tests/sdl')
-      : scripts('tests').filter(file => !nativeWrappers.has(basename(file, '.test.mjs')));
+      : scripts('tests').filter(file => basename(file) !== 'ui.test.mjs');
     if (name === 'js') {
       if (existsSync('tests/contracts')) files.push(...scripts('tests/contracts'));
       if (target.variant === 'normal') files.push('web/tests/sdl/shell-replay-channel.test.mjs');
@@ -119,11 +141,11 @@ export function readCases({file, through, sourceDigest, ids}) {
   return {passed, failed, skipped: [], assertions};
 }
 
-function runSuite({name, argv, cases}, directory) {
+function runProgram({name, argv, cases}, directory, options = {}) {
   return new Promise(done => {
     const startedAt = Date.now();
     const [program, ...args] = argv;
-    const child = spawn(program, args, {detached: process.platform !== 'win32', windowsHide: true});
+    const child = spawn(program, args, {...options, detached: process.platform !== 'win32', windowsHide: true});
     const stdout = [], stderr = [];
     child.stdout.on('data', chunk => stdout.push(chunk));
     child.stderr.on('data', chunk => stderr.push(chunk));
@@ -154,12 +176,31 @@ function runSuite({name, argv, cases}, directory) {
   });
 }
 
+async function runSuite(suite, directory) {
+  if (!suite.programs) return runProgram(suite, directory);
+  const results = [];
+  const env = {...process.env, TH13_CASE_FILTER: '', TH13_TEST_EVIDENCE_DIR: join(directory, 'evidence')};
+  for (const program of suite.programs) {
+    results.push(await runProgram(program, directory, {cwd: dirname(root), env}));
+  }
+  const broken = results.find(program => program.error);
+  return {
+    name: suite.name, programs: results, log: broken?.log, error: broken?.error,
+    passed: results.flatMap(program => program.passed), failed: results.flatMap(program => program.failed),
+    skipped: results.flatMap(program => program.skipped),
+    assertions: results.reduce((n, program) => n + program.assertions, 0),
+    seconds: results.reduce((n, program) => n + program.seconds, 0),
+  };
+}
+
 async function main() {
   const options = selection();
   const {target, port, group, directory, jobs, baseline, selected} = options;
   if (options.prepare) prepareBuild(target.variant);
-  const suites = await Promise.all(selected.map(name => command(name, options)));
   const startedAt = new Date().toISOString();
+  const core = buildCore(options);
+  const suites = await Promise.all(selected.map(name =>
+    core.has(name) ? {name, programs: core.get(name)} : command(name, options)));
   const results = [];
   let next = 0;
   await Promise.all(Array.from({length: Math.min(jobs, suites.length)}, async () => {
