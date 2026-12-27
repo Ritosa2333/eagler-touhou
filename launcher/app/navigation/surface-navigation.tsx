@@ -430,8 +430,7 @@ export function SurfaceNavigationProvider({dirty, isEditing, onDiscard, decision
     return promise;
   }
   const topGame = playerOpen && typeof gameEntry.position === 'number' && gameEntry.position === pageHistory?.position;
-  const pendingDirectorySelection = useRef<{position: number; product: ProductId} | null>(null);
-  function returnToPageParent(parentProduct?: ProductId) {
+  function returnToPageParent() {
     const routePage = pageOf(location);
     // Host selection can open a game without writing a detail entry.
     const hostOnlyDetail = address.surface === 'options' && (routePage === 'launcher' || routePage === 'directory');
@@ -442,29 +441,14 @@ export function SurfaceNavigationProvider({dirty, isEditing, onDiscard, decision
     const distance = parentDistance(history?.page === page ? history : null);
     roomPolicyNavigation.current = true;
     try {
-      if (distance !== null) {
-        if (parent === 'directory' && parentProduct) pendingDirectorySelection.current = {position: history!.position + distance, product: parentProduct};
-        navigateAfterCleanup(distance);
-      }
+      if (distance !== null) navigateAfterCleanup(distance);
       else {
-        const next = pageAddress(location, parent, parentProduct ?? address.productId, locale);
+        const next = pageAddress(location, parent, address.productId, locale);
         if (hostOnlyDetail) setHostSelection(null);
         void navigate(next, {replace: true, state: withoutEntry(location.state), preventScrollReset: next.pathname === location.pathname});
       }
     } finally {roomPolicyNavigation.current = false;}
   }
-  // biome-ignore lint/correctness/useExhaustiveDependencies: This pending POP operation belongs to one committed Router entry, never a metadata or callback render.
-  useLayoutEffect(() => {
-    const pending = pendingDirectorySelection.current;
-    if (!pending || pageHistory?.page !== 'directory' || pageHistory.position !== pending.position) return;
-    pendingDirectorySelection.current = null;
-    const params = new URLSearchParams(location.search);
-    if (params.get('game') === pending.product) return;
-    params.set('game', pending.product);
-    roomPolicyNavigation.current = true;
-    try {void navigate({pathname: location.pathname, search: `?${params}`, hash: location.hash},
-      {replace: true, state: location.state, preventScrollReset: true});} finally {roomPolicyNavigation.current = false;}
-  }, [location.key]);
   const pendingHiddenSelection = useRef<{destination: string; productId: ProductId | null} | null>(null);
   const pendingRoomReturn = useRef<{destination?: string; position?: number; operation: HistoryOperation; appliedKey?: string} | null>(null);
   const blocker = useBlocker(({currentLocation, nextLocation, historyAction}) => {
