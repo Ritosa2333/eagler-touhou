@@ -32,8 +32,7 @@ export function MultiplayerQuickChat({ model, iconUrl, decisions }: {
   decisions: Pick<DecisionStore, 'askText'>;
 }) {
   const { t } = useLocale();
-  const root = useRef<HTMLElement>(null),
-    picker = useRef<HTMLDivElement>(null),
+  const picker = useRef<HTMLDivElement>(null),
     log = useRef<HTMLDivElement>(null);
   const rows = useRef(new Map<number, HTMLParagraphElement>());
   const fades = useRef(new Map<number, SurfaceAnimation>()),
@@ -109,8 +108,7 @@ export function MultiplayerQuickChat({ model, iconUrl, decisions }: {
     return !!(model.getSnapshot().context?.lessMotion || matchMedia('(prefers-reduced-motion: reduce)').matches);
   }, [model]);
   useLayoutEffect(() => {
-    const element = root.current;
-    if (!element || context?.inRoom) return;
+    if (context?.inRoom || context?.runtimeHud) return;
     const detach = model.setExpiryPresenter((entry: QuickChatEntry) => {
       const row = rows.current.get(entry.id);
       if (isReduced() || !model.getSnapshot().context?.visible || row?.parentElement !== log.current || row.hidden)
@@ -165,7 +163,6 @@ export function MultiplayerQuickChat({ model, iconUrl, decisions }: {
   const label = (phrase: QuickChatPhrase) => (context?.language === 'en' ? phrase.en : phrase.zh);
   const section = (
     <section
-      ref={root}
       className="mp-quick-chat"
       data-player={playing || undefined}
       data-composer-open={state.pickerOpen}
