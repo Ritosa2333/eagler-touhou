@@ -348,9 +348,13 @@ add_test(
         -P ${CMAKE_CURRENT_SOURCE_DIR}/browser-peer-repair-source-test.cmake
 )
 
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../ports")
+set(EAGLER_COMMON_TEST_GAME "" CACHE STRING "Check generated files for a game, all, or no games (standalone)")
+set(EAGLER_COMMON_TEST_VARIANT "both" CACHE STRING "Game modes to check: normal, multiplayer or both")
+if(EAGLER_COMMON_TEST_GAME STREQUAL "all")
     find_package(Python3 COMPONENTS Interpreter QUIET)
     if(Python3_Interpreter_FOUND)
+        add_test(NAME eagler-common.consumers
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/consumer-contract.py")
         find_program(EAGLER_COMMON_NASM NAMES nasm)
         if(EAGLER_COMMON_NASM)
             execute_process(COMMAND "${Python3_EXECUTABLE}" -B -c "from unicorn import Uc, UC_ARCH_X86"
@@ -371,6 +375,23 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../ports")
 endif()
 
 find_program(EAGLER_COMMON_NODE_EXECUTABLE NAMES node node.exe)
+if(NOT EAGLER_COMMON_TEST_GAME STREQUAL "")
+    if(NOT EAGLER_COMMON_NODE_EXECUTABLE)
+        message(FATAL_ERROR "Checking generated game files requires Node.js")
+    endif()
+    set(game_args)
+    if(NOT EAGLER_COMMON_TEST_GAME STREQUAL "all")
+        set(game_args "--game=${EAGLER_COMMON_TEST_GAME}" "--variant=${EAGLER_COMMON_TEST_VARIANT}")
+    elseif(NOT EAGLER_COMMON_TEST_VARIANT STREQUAL "both")
+        message(FATAL_ERROR "Checking all games requires EAGLER_COMMON_TEST_VARIANT=both")
+    endif()
+    add_test(NAME eagler-common.startup-credits
+        COMMAND "${EAGLER_COMMON_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/../tools/sync-startup-developers.mjs" --check ${game_args})
+    if(NOT EAGLER_COMMON_TEST_VARIANT STREQUAL "normal")
+        add_test(NAME eagler-common.transport-profiles
+            COMMAND "${EAGLER_COMMON_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/../tools/transport-profiles.mjs" --check ${game_args})
+    endif()
+endif()
 add_executable(eagler_common_adonis_startup_test adonis-startup-test.cpp ../core/netplay/NetplayProtocol.cpp)
 target_include_directories(eagler_common_adonis_startup_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/include")
 target_link_libraries(eagler_common_adonis_startup_test PRIVATE eagler::netplay_headers)
@@ -393,14 +414,6 @@ if(EAGLER_COMMON_NODE_EXECUTABLE)
         add_test(NAME "eagler-common.node.${node_test_name}"
             COMMAND ${EAGLER_COMMON_NODE_EXECUTABLE} --test "${node_test}")
     endforeach()
-    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../ports")
-        if(Python3_Interpreter_FOUND)
-            add_test(NAME eagler-common.consumers
-                COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/consumer-contract.py")
-        endif()
-        add_test(NAME eagler-common.transport-profiles
-            COMMAND ${EAGLER_COMMON_NODE_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/transport-profiles.mjs --check)
-    endif()
     add_test(NAME eagler-common.adaptive-peer-route-generated
         COMMAND ${EAGLER_COMMON_NODE_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/sync-adaptive-peer-route.mjs --check)
 endif()

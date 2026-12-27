@@ -20,9 +20,11 @@ cmake --build build/common --config Release
 ctest --test-dir build/common -C Release --output-on-failure
 ```
 
-独立测试直接使用库内的实现和模拟输入。完整仓库另用 `node --test "tools/ports/common/*.test.mjs"` 验证作品入口、启动器目录与 Relay。
+默认只测独立库。在主仓库检查单作时，给第一条命令加 `-DEAGLER_COMMON_TEST_GAME=th10`。默认检查两种模式，单独检出多人版时再加 `-DEAGLER_COMMON_TEST_VARIANT=multiplayer`，普通版用 `normal`。
 
-PC-98 练习与网络暂停分别由各作 `patches/` 提供原作接口，通用逻辑位于 [families/pc98](families/pc98/)。CTest 自动发现系列 JavaScript 测试。配置时找到 Python 和 NASM 会添加[网络暂停补丁对照](tests/test_pc98_pause_overlays.py)，Python 能加载 Unicorn 时再运行 16 位客机测试。也可通过 `EAGLER_COMMON_NASM` 指定汇编器。
+完整检出用 `-DEAGLER_COMMON_TEST_GAME=all` 检查所有作品的生成文件和跨作调用。另用 `node --test "tools/ports/common/*.test.mjs"` 验证作品入口、启动器目录与 Relay。
+
+PC-98 练习与网络暂停分别由各作 `patches/` 提供原作接口，通用逻辑位于 [families/pc98](families/pc98/)。CTest 自动发现系列 JavaScript 测试。全仓模式下，找到 Python 和 NASM 才添加[网络暂停补丁对照](tests/test_pc98_pause_overlays.py)，Python 能加载 Unicorn 时再运行 16 位客机测试。也可通过 `EAGLER_COMMON_NASM` 指定汇编器。
 
 ### Windows 运行包
 
@@ -65,7 +67,7 @@ ctest --test-dir build/runtime-test -C Release --output-on-failure
 
 | 改动 | 修改入口 | 检查 |
 | --- | --- | --- |
-| 新增作品 | 在 [产品目录](contracts/product-catalog.mjs) 声明能力，在作品的 `netplay` 目录创建 `NetplayTransportConfig.hpp`，运行 [生成器](tools/transport-profiles.mjs)。原生和浏览器构造函数接收同一份 `Profile` | `node common/tools/transport-profiles.mjs --check` |
+| 新增作品 | 在 [产品目录](contracts/product-catalog.mjs) 声明能力，在多人源码中用相对路径引用 `NetplayTransportConfig.hpp`。在主仓库根目录运行 `node common/tools/transport-profiles.mjs --game=th10`，将 th10 换成作品编号。原生和浏览器共用生成的 `Profile` | `node common/tools/transport-profiles.mjs --check` |
 | 新增平台 | 平台构建选择所需的 CMake 目标，宿主管理窗口、资源与输入生命周期。公开头只暴露所需类型，平台相关依赖限于宿主目标，协议实现放在 `transport/` | 在空构建目录编译宿主和消费者测试 |
 | 新增联机模式 | 已有传输可复用时，由作品实现房间扩展、状态恢复和回放。新增线协议需要同时修改收发端、Relay 与兼容性样本 | 检查新旧版本、错误身份、迟加入场、换房和关闭 |
 

@@ -27,7 +27,7 @@ node --test tests/browser-keyboard-owners.test.mjs tests/keyboard-input-bridge.t
 | PC-98 四位调色板与渐变 | `browser/pc98-palette.mjs` | 仓库根目录：`node common/tools/sync-pc98-palette.mjs ports/th01/web/pc98-palette.mjs` | 同命令加 `--check`；`node --test common/browser/pc98-palette.test.mjs` |
 | 旁观时间轴 | `browser/spectator-timeline-view.mjs` | `node tools/sync-spectator-timeline-view.mjs --target TARGET.mjs` | 同命令加 `--check`；运行 `node --test browser/spectator-timeline-view.test.mjs` |
 | th06–th09 启动画面 | `browser/startup-branding.mjs`、`browser/startup-wordmark.svg` | `node tools/sync-startup-branding.mjs TARGET ...` | 同命令加 `--check` |
-| th10–th13、th15、th20 启动构建日期 | `browser/startup-developers.mjs`、`browser/StartupBranding.hpp` | `node tools/sync-startup-developers.mjs TITLE_REPOSITORY ...` | `node tools/sync-startup-developers.mjs --check` 检查所有生成副本 |
+| 启动构建日期与署名 | `browser/startup-developers.mjs`、`browser/StartupBranding.hpp` | `node tools/sync-startup-developers.mjs TITLE_REPOSITORY ...` | `node tools/sync-startup-developers.mjs --check` 核对主仓库所有目标。单作加 `--game=th10`，单模式再加 `--variant=multiplayer` 或 `--variant=normal` |
 
 将 `TARGET` 替换为相应 Runtime 文件或 Shell 的路径。同步后把消费者改动与 common 源码一起检查；`--check` 用于确认生成副本没有漂移。
 

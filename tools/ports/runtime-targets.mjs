@@ -41,6 +41,15 @@ export async function runtimeTestTargets({game, variant = 'all', gameplay, input
   return targets;
 }
 
+export async function runtimeGenerationScope(args) {
+  assertCliArguments(args, {values: ['game', 'variant'], flags: ['check']});
+  const value = name => args.find(arg => arg.startsWith('--' + name + '='))?.slice(name.length + 3);
+  const game = value('game'), variant = value('variant') ?? 'both';
+  assert.ok(['both', 'normal', 'multiplayer'].includes(variant), 'Expected --variant=both, normal or multiplayer');
+  const targets = await runtimeTestTargets({game, variant: variant === 'both' ? 'all' : variant});
+  return {targets, root, check: args.includes('--check'), allPorts: !game && variant === 'both'};
+}
+
 export const runtimeTargetKey = target => `${target.game}/${target.variant}`;
 
 export async function roomRuntimeTargets({game, players}) {

@@ -155,7 +155,7 @@ jobs:
     - name: Check game and relay integration with common
       run: |
         node --test tools/ports/common/*.test.mjs
-        cmake -S common -B "$RUNNER_TEMP/consumers" -DEAGLER_COMMON_BUILD_TESTS=ON
+        cmake -S common -B "$RUNNER_TEMP/consumers" -DEAGLER_COMMON_BUILD_TESTS=ON -DEAGLER_COMMON_TEST_GAME=all
         ctest --test-dir "$RUNNER_TEMP/consumers" --no-tests=error --output-on-failure -R '^eagler-common\.(consumers$|pc98\.)'
     - run: node common/tools/transport-profiles.mjs --check
     - run: node common/tools/sync-adaptive-peer-route.mjs --check
