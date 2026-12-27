@@ -120,6 +120,7 @@ jobs:
           sparse-checkout: |
             launcher
             common/contracts
+            tools/build
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
