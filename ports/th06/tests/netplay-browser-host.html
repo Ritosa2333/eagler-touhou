@@ -72,6 +72,7 @@
     });
   }
 
+  globalThis.__th06SmokeSend = send;
   window.addEventListener("message", async event => {
     if (event.source !== iframe.contentWindow || event.origin !== location.origin) return;
     const message = event.data || {};
