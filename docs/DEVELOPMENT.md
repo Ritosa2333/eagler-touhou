@@ -132,17 +132,18 @@ node --experimental-wasi-unstable-preview1 tools/run-harness.mjs stage1   # stag
 node --experimental-wasi-unstable-preview1 tools/run-harness.mjs replay games/replays/th13_udSr01.rpy   # 录像解码 + 逐帧输入注入（格式见 docs/plans/replay.md）
 ```
 
-### 一键门槛
+### 按模式验收
+
+在仓库根目录明确选择要验证的模式。
 
 ```sh
-ports/th13/tools/gate.sh            # 普通版
-ports/th13/tools/gate.sh --mp       # 多人版（套件另含 M1–M9 累计原生工作流）
-ports/th13/tools/gate.sh --browser  # 追加浏览器套件（th13-shot 镜像）
+bash tests/th13/gate.sh --normal
+bash tests/th13/gate.sh --mp
 ```
 
-依次执行排版检查、WASI harness 构建、三项回归摘要（普通版）、网页运行时构建、全部套件与基线比对，任何一步回归即非零退出。基线是动产品代码之前登记的逐套件失败清单（`archive/th13-refactor-baseline-20261124/`），带基线比对时退出码只反映基线之外的新失败。
+两种模式都检查排版，构建 WASI 和网页运行时，再运行套件。普通版还会比对三项回归摘要，多人版还会运行 M1 至 M9 的原生用例。追加 `--browser` 会用 `th13-shot` 镜像运行浏览器套件，需要运行时资源和字体。
 
-`--browser` 需要运行时资源目录，固定 4 并发：更多并发会让无头 Chromium 的音频线程饿死，报 AudioContext 错误。
+每次在外层工作区的 `artifacts/gate/` 下新建结果目录。只豁免同一模式[历史基线](../../../archive/th13-refactor-baseline-20261124/README.md)里同名套件的同名失败。缺少报告、空跑或仅有相同的退出码都会报错。跳过的用例单列。
 
 ### 回归摘要门禁
 
