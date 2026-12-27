@@ -145,7 +145,6 @@ test('TH09 new rooms use original charging, let the host enable local priority, 
   assert.equal(directory.socket.url.searchParams.get('disableLocalChargePriority'),'1');
   const f=await fixture({product:'th09mp',locale:'zh-CN'}).live();
   assert.equal(f.socket.url.searchParams.get('disableLocalChargePriority'),'1');
-  assert.equal(f.socket.sent.find(m=>m.type==='settings').disableLocalChargePriority,true);
   await mountRoom(f,{panel:{kind:'game'}});
   const toggle=n('#mpLocalChargePriority');
   assert.equal(toggle.getAttribute('aria-checked'),'false');

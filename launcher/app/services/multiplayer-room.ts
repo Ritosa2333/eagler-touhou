@@ -661,7 +661,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       state.connected = true;
       state.connectionDetail = undefined;
       reconnectAttempt = 0;
-      ownedRoom.connection = ownedRoom.synced ? 'connected' : 'syncing';
+      ownedRoom.synced = false;
+      ownedRoom.connection = 'syncing';
       if (state.seat != null) {
         send({
           type: 'take-seat',
@@ -672,6 +673,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
           ...input(),
         });
         if (
+          intent === '' &&
           state.seat === 0 &&
           !(
             ownedRoom.disableCheatMovement &&

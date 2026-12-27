@@ -449,12 +449,38 @@ test('directory TH09 creation keeps original charging when the saved room is res
     const socket = room.sockets[0];
     assert.equal(new URL(socket.url).searchParams.get('disableLocalChargePriority'), '1');
     socket.open();
-    assert.equal(socket.sent.find(message => message.type === 'settings').disableLocalChargePriority, true);
+    assert.equal(socket.sent.find(message => message.type === 'take-seat')?.seat, 0);
+    assert.equal(socket.sent.some(message => message.type === 'settings'), false);
   } finally {
     room.service.dispose();
     directory.service.dispose();
   }
 });
+test('th09 reclaims the host seat without overriding the last edit accepted by Relay', () => {
+  const {service, sockets, identity} = roomFixture();
+  try {
+    const id = identity.lobbyClientId('th09mp');
+    service.enterRoom('th09mp', '1234', true);
+    sockets[0].open();
+    sockets[0].message({type: 'state', room: roomState(id, {visibility: 'public'})});
+    service.setRoomSettings({visibility: 'private'});
+    assert.equal(sockets[0].sent.at(-1).visibility, 'private');
+    sockets[0].close(1006);
+    service.reconnect();
+    const next = sockets[1];
+    next.open();
+    assert.equal(next.sent.find(message => message.type === 'take-seat')?.seat, 0);
+    service.setRoomSettings({reworkPoFV: true});
+    next.message({type: 'state', room: roomState(id, {visibility: 'private'})});
+    assert.equal(next.sent.some(message => message.type === 'settings'), false);
+    assert.equal(service.getSnapshot().room.visibility, 'private');
+    service.setRoomSettings({visibility: 'public'});
+    assert.equal(next.sent.at(-1).visibility, 'public');
+  } finally {
+    service.dispose();
+  }
+});
+
 test('room name draft stays out of the invite and is submitted once after host seating', async () => {
   const directory = await liveDirectory();
   const room = roomFixture({sessions:directory.sessions,identity:directory.identity});
@@ -988,6 +1014,13 @@ test('room restores created directory session and dispose preserves reload stora
   });
   const token = owner.encodeRoomInvite({ g: 'th06mp', r: '4321', f: true, a: 'create', p: 2, d: 1 });
   assert.equal(service.restoreInvite(`https://launcher.invalid/?j=${token}`), true);
+  const socket = fixture.sockets[0];
+  const request = new URL(socket.url).searchParams;
+  assert.equal(request.get('intent'), 'create');
+  assert.equal(request.get('visibility'), 'private');
+  assert.equal(request.get('difficulty'), '2');
+  socket.open();
+  assert.equal(socket.sent.some(message => message.type === 'settings'), false);
   assert.equal(service.getSnapshot().room.difficulty, 2);
   assert.equal(service.getSnapshot().seat, 0);
   assert.equal(service.getSnapshot().ready, true);

@@ -77,6 +77,7 @@ function snapshot(stock = {}, patch = {}) {
 }
 
 class Socket {
+  constructor(url) {this.url = new URL(url);}
   readyState = 0;
   sent = [];
   listeners = new Map();
@@ -129,7 +130,7 @@ function roomOwner({product = 'th05mp', storage = new Storage(), clientId = 'sto
       replayAutoSave: () => false,
     },
     memberId: () => `member-${clientId}`,
-    createSocket: () => {const socket = new Socket(); sockets.push(socket); return socket;},
+    createSocket: url => {const socket = new Socket(url); sockets.push(socket); return socket;},
     relayUrl: () => 'wss://relay.invalid/socket',
     settings: () => ({touchMovementMode: 'joystick', touchEnabled: false, mobileDevice: false, iceServers: []}),
     setMovementMode() {},
@@ -224,10 +225,10 @@ test('zero stock survives room-session save, reload and host defaults', async ()
     assert.equal(f.service.getSnapshot().room.initialBombs, 0);
     const socket = f.sockets.at(-1);
     socket.open();
-    assert.deepEqual(socket.sent.find(message => message.type === 'settings') && {
-      initialSpares: socket.sent.find(message => message.type === 'settings').initialSpares,
-      initialBombs: socket.sent.find(message => message.type === 'settings').initialBombs,
-    }, {initialSpares: 0, initialBombs: 0});
+    assert.equal(socket.url.searchParams.get('intent'), 'create');
+    assert.equal(socket.url.searchParams.get('initialSpares'), '0');
+    assert.equal(socket.url.searchParams.get('initialBombs'), '0');
+    assert.equal(socket.sent.some(message => message.type === 'settings'), false);
   } finally {
     f.dispose();
   }
@@ -241,8 +242,8 @@ test('only a connected host can change stock during lobby; zero reaches the Runt
     host.service.setRoomSettings({initialSpares: 0, initialBombs: 0});
     assert.equal(socket.sent.some(message => message.type === 'settings'), false, 'stock waits for a connected host');
     socket.open();
-    const initial = socket.sent.find(message => message.type === 'settings');
-    assert.deepEqual([initial.initialSpares, initial.initialBombs], [2, 3]);
+    assert.equal(socket.url.searchParams.get('initialSpares'), '2');
+    assert.equal(socket.url.searchParams.get('initialBombs'), '3');
     socket.message(snapshot({initialSpares: 2, initialBombs: 3}));
     socket.sent.length = 0;
     host.service.setRoomSettings({initialSpares: 0, initialBombs: 0});
