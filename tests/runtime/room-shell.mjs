@@ -3,23 +3,15 @@ import {registerHooks} from 'node:module';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import {root, targets} from '../../tools/ports/inputs.mjs';
+import {hostedRuntime} from './hosted-runtime.mjs';
 
 const game = process.argv[2];
 const [mp] = targets({game, variant: 'multiplayer'});
 const file = path => pathToFileURL(resolve(root, mp.directory, path)).href;
 const url = file('web/sdl-runtime/shell.mjs');
-const ready = Promise.withResolvers();
-const replies = new Map();
+const {window, parent, location, ready, send} = hostedRuntime(game);
 const canvas = new EventTarget();
-const window = new EventTarget();
 const document = Object.assign(new EventTarget(), {hidden: false, querySelector: () => canvas});
-const parent = {
-  postMessage(message) {
-    if (message.event === 'ready') ready.resolve();
-    replies.get(message.request)?.(message);
-  },
-};
-const location = new URL('https://test.invalid/?runtimeEpoch=8&runtimeVariant=multiplayer');
 Object.assign(globalThis, {window, document, parent, location,
   indexedDB: {}, requestAnimationFrame: queueMicrotask,
   fetch: async () => Response.json({execution: {sha256: '1'.repeat(64)}})});
@@ -71,22 +63,8 @@ registerHooks({
   },
 });
 await import(url);
-await ready.promise;
+await ready;
 assert.deepEqual(mounts, ['/saves' + game + '-multiplayer']);
-async function send(command, fields = {}) {
-  const request = String(replies.size);
-  const reply = Promise.withResolvers();
-  replies.set(request, reply.resolve);
-  const data = {protocol: 'eagler-touhou/1', game, epoch: 8, request, command, ...fields};
-  const event = Object.assign(new Event('message'), {source: parent, origin: location.origin, data});
-  window.dispatchEvent(event);
-  if (data.epoch !== 8) {
-    await new Promise(setImmediate);
-    return;
-  }
-  const result = await reply.promise;
-  assert.equal(result.ok, true, result.error);
-}
 const button = {code: 'KeyZ', key: 'z', down: true};
 await send('keyboard', button);
 assert.deepEqual(keys, []);

@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {tmpdir} from 'node:os';
+import {resolve} from 'node:path';
+import test from 'node:test';
+import {pathToFileURL} from 'node:url';
+import {parseSpectatorPlayback} from '../../launcher/src/launcher/spectator-playback.mts';
+import {root, targets} from '../../tools/ports/inputs.mjs';
+import {hostedRuntime} from '../runtime/hosted-runtime.mjs';
+
+const [target] = targets({game: 'th13', variant: 'multiplayer'});
+const cwd = resolve(root, target.directory);
+
+test('th13 ships the current shared spectator bridge', () => {
+  execFileSync(process.execPath, ['common/tools/sync-spectator-playback.mjs', '--check',
+    resolve(cwd, 'web/sdl-runtime/shell.mjs')], {cwd: root, windowsHide: true});
+});
+
+function pack(t) {
+  const dir = mkdtempSync(resolve(tmpdir(), 'spectator-'));
+  t.after(() => rmSync(dir, {recursive: true, force: true}));
+  const out = resolve(dir, 'out');
+  const bytes = Buffer.from('0061736d01000000', 'hex');
+  writeFileSync(resolve(dir, 'th13-sdl.mjs'), 'export default async () => window.testGame;');
+  writeFileSync(resolve(dir, 'th13-sdl.wasm'), bytes);
+  writeFileSync(resolve(dir, 'build.json'), JSON.stringify({
+    builtAt: new Date(0).toISOString(), sha256: createHash('sha256').update(bytes).digest('hex'),
+  }));
+  execFileSync(process.execPath, ['portable/package-eagler.mjs', ...target.recipe.build.slice(1)], {
+    cwd, windowsHide: true, env: {...process.env, TH13_OUTPUT: dir, EAGLER_RUNTIME_OUTPUT: out, EAGLER_FONT_ROOT: ''},
+  });
+  return out;
+}
+
+test('th13 sends spectator commands only to the current run and received frames', {timeout: 10000}, async t => {
+  const out = pack(t);
+  const manifest = JSON.parse(readFileSync(resolve(out, 'manifest.json')));
+  assert.equal(manifest.product, 'th13mp');
+  const heap = new Uint8Array(65536);
+  const cString = ptr => new TextDecoder().decode(heap.subarray(ptr, heap.indexOf(0, ptr)));
+  const calls = [];
+  const run = 's0000000000000008_00000002';
+  const report = {
+    version: 1, run, revision: 1, min: 10, position: 30, edge: 90, received: 100, target: 30,
+    paused: false, seeking: false, following: true, ended: false,
+    nodes: [{id: 1, kind: 'stage', frame: 10, stage: 1, bossSlots: 0}],
+  };
+  heap.set(new TextEncoder().encode(JSON.stringify(report)), 32);
+  let next = 1024;
+  const game = {
+    HEAPU8: heap, FS: {mkdirTree() {}, analyzePath: () => ({exists: false}), writeFile() {}},
+    _malloc(size) { next += size; return next - size; }, _free() {},
+    _eagler_room_hud_buffer: () => 8192, _th13_music_enabled() {}, _th13_always_hitbox() {},
+    _th13_touch_options() {}, _th13_render_scale() {}, _th13_prepare_loading: () => 1,
+    _th13_initialize: () => 1, _th13_draw_startup: () => 1, _th13_keys_clear() {},
+    _th13_loop_start() {}, _th13_loop_stop() {}, _th13_room_return: () => 1, _th13_room_preview: () => 1,
+    _th13_mp_configure: () => 1, _th13_mp_spectator_connect: () => 1, _th13_mp_start: () => 1,
+    _th13_mp_spectator_state: () => 32,
+    _th13_mp_spectator_control(id, action, frame) {
+      calls.push([cString(id), cString(action), frame]);
+      return 1;
+    },
+  };
+  const {window, parent, location, events, ready, send} = hostedRuntime('th13');
+  window.testGame = game;
+  const canvas = Object.assign(new EventTarget(), {
+    getContext: () => ({scale() {}, fillText() {}, getImageData: () => ({data: new Uint8Array()})}),
+  });
+  createRequire(resolve(root, 'launcher/package.json'))('fake-indexeddb/auto');
+  Object.assign(globalThis, {
+    window, parent, location, visualViewport: null, addEventListener: window.addEventListener.bind(window),
+    document: Object.assign(new EventTarget(), {createElement: () => canvas, querySelector: () => canvas}),
+    screen: {width: 800, height: 600}, matchMedia: () => ({matches: false}),
+    requestAnimationFrame: queueMicrotask,
+    fetch: async name => name === './manifest.json' ? Response.json(manifest) : new Response(null, {status: 404}),
+  });
+  let clock = 0;
+  t.mock.method(performance, 'now', () => (clock += 1000));
+  t.mock.method(globalThis, 'setInterval', () => 1);
+  await import(pathToFileURL(resolve(out, 'shell.mjs')));
+  await ready;
+  await send('configure', {music: 'none', options: {
+    netplayMode: 'lan', netplaySpectator: true, netplaySpectatorId: 'viewer',
+    netplayUrl: 'wss://test.invalid/?room=th13mp-test&run=' + run,
+    netplayDifficulty: 1, netplaySeed: 2, netplayPlayerCount: 2,
+    netplayLoadouts: [{character: 0}, {character: 1}],
+  }});
+  await send('launch', {launchSerial: 1});
+  const state = parseSpectatorPlayback(events.find(event => event.spectatorPlayback)?.spectatorPlayback);
+  assert.deepEqual(state, report);
+  const play = fields => send('spectator-playback', {run, ...fields});
+  const fail = fields => send('spectator-playback', {run, ...fields}, false);
+  await play({action: 'pause', epoch: 7});
+  await play({action: 'pause'});
+  await play({action: 'seek', frame: 40});
+  await play({action: 'play'});
+  await play({action: 'live'});
+  t.mock.method(console, 'error', () => {});
+  await fail({action: 'seek', frame: 9});
+  await fail({action: 'seek', frame: 91});
+  await fail({run: 's0000000000000007_00000002', action: 'pause'});
+  await play({action: 'seek', frame: 90});
+  await send('return-room');
+  await fail({action: 'play'});
+  assert.deepEqual(calls, [
+    [run, 'pause', 0], [run, 'seek', 40], [run, 'play', 0], [run, 'live', 0], [run, 'seek', 90],
+  ]);
+});
