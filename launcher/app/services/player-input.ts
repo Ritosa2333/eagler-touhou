@@ -336,7 +336,8 @@ export function bindPlayerInput({
     startedEpoch: number | null = null,
     requestedEpoch: number | null = null;
   function applyLayout() {
-    if (safe) applySavedPlayerTouchLayout(player, safe, profile());
+    if (!safe?.isConnected) return;
+    applySavedPlayerTouchLayout(player, safe, profile());
     if (runtime.getSnapshot().launched) zoom?.applyTransform();
   }
   const lockCodes = [
