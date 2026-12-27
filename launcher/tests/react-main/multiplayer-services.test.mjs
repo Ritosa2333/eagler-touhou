@@ -868,6 +868,130 @@ for (const matches of [false, true])
     f.service.dispose();
   });
 
+test('repeated Ready while verifying cannot restore readiness after the player cancels', async () => {
+  const {service, ports, sockets: [socket], identity} = await joinedRoom();
+  const checks = [];
+  ports.prepareResources = () => new Promise(resolve => checks.push(resolve));
+  try {
+    const first = service.toggleReady();
+    await flush();
+    const second = service.toggleReady();
+    await flush();
+    checks[0]();
+    await first;
+    assert.equal(service.getSnapshot().ready, true);
+    await service.toggleReady();
+    checks[1]?.();
+    await second;
+    assert.deepEqual(socket.sent.filter(m => m.type === 'set-ready').map(m => m.ready), [true, false]);
+    const id = identity.lobbyClientId('th06mp');
+    const seats = [
+      {clientId: id, loadout: 0, ready: true},
+      {clientId: 'guest12345', loadout: 1, ready: true},
+    ];
+    socket.message({type: 'state', room: roomState(id, {seats})});
+    assert.equal(service.getSnapshot().ready, false);
+    assert.equal(service.getSnapshot().canStart, false);
+    assert.equal(service.getSnapshot().room.seats[0].ready, false);
+    seats[0].ready = false;
+    socket.message({type: 'state', room: roomState(id, {seats})});
+    ports.prepareResources = async () => {};
+    await service.toggleReady();
+    assert.equal(socket.sent.at(-1).ready, true);
+  } finally {
+    service.dispose();
+  }
+});
+
+test('only the current seat and connection can confirm readiness after a delayed check', async () => {
+  const f = await joinedRoom();
+  const {service, ports, sockets, identity} = f;
+  const self = {clientId: identity.lobbyClientId('th06mp'), loadout: 0};
+  const sync = seats => sockets.at(-1).message({type: 'state', room: roomState(self.clientId, {seats})});
+  try {
+    for (const event of ['move', 'back', 'reconnect']) {
+      let finish;
+      ports.prepareResources = () => new Promise(resolve => {finish = resolve;});
+      sync([self, null]);
+      const pending = service.toggleReady();
+      await flush();
+      if (event === 'reconnect') {
+        sockets.at(-1).close(1006);
+        service.reconnect();
+        sockets.at(-1).open();
+        sync([self, null]);
+      } else {
+        await service.takeSeat(1);
+        assert.equal(sockets.at(-1).sent.at(-1).type, 'take-seat');
+        if (event === 'back') {
+          sync([null, self]);
+          sync([self, null]);
+        }
+      }
+      finish();
+      await pending;
+      assert.equal(sockets.some(socket => socket.sent.some(message => message.type === 'set-ready' && message.ready)), false, event);
+    }
+    ports.prepareResources = async () => {};
+    await service.toggleReady();
+    assert.equal(sockets.at(-1).sent.at(-1).ready, true);
+  } finally {
+    service.dispose();
+  }
+});
+
+test('a seat handoff blocks late readiness but a declined switch leaves the existing choice alone', async () => {
+  for (const decision of ['waiting', 'declined']) {
+    let settle;
+    const {service, ports, sockets: [socket]} = await joinedRoom({
+      beforeRoleChange: () => new Promise(resolve => {settle = resolve;}),
+    });
+    try {
+      let finish;
+      ports.prepareResources = () => new Promise(resolve => {finish = resolve;});
+      const pending = service.toggleReady();
+      await flush();
+      const role = service.spectate();
+      await flush();
+      if (decision === 'declined') {
+        settle(false);
+        await role;
+      }
+      finish();
+      await pending;
+      if (decision === 'waiting') {
+        settle(true);
+        await role;
+      }
+      assert.deepEqual(socket.sent.filter(message => ['set-ready', 'spectate'].includes(message.type))
+        .map(message => message.type === 'spectate' ? 'spectate' : message.ready), decision === 'waiting' ? ['spectate'] : [true]);
+    } finally {
+      service.dispose();
+    }
+  }
+});
+
+test('an obsolete check cannot fail a later verified Ready on the same seat', async () => {
+  const {service, ports, sockets: [socket], identity} = await joinedRoom();
+  try {
+    let fail;
+    ports.prepareResources = () => new Promise((_, reject) => { fail = reject; });
+    const obsolete = service.toggleReady();
+    await flush();
+    const self = {clientId: identity.lobbyClientId('th06mp'), loadout: 0};
+    for (const seats of [[null, self], [self, null]]) socket.message({type: 'state', room: roomState(self.clientId, {seats})});
+    ports.prepareResources = async () => {};
+    await service.toggleReady();
+    fail(Error('obsolete check failed'));
+    await obsolete;
+    assert.equal(service.getSnapshot().preparation.status, 'ready');
+    assert.equal(service.getSnapshot().ready, true);
+    assert.deepEqual(socket.sent.filter(m => m.type === 'set-ready').map(m => m.ready), [true]);
+  } finally {
+    service.dispose();
+  }
+});
+
 test('room program versions block old relay readiness and failed preparation launch', async () => {
   const old = await joinedRoom({ prepareResources: async () => ({ runtimeGeneration: hash }) });
   await old.service.toggleReady();

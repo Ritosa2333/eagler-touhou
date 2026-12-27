@@ -240,6 +240,9 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   };
   let roomDecision: RoomDecision | undefined;
   let roleChange: RoomOperationContext | undefined;
+  type ReadyCheck = {phase: 'movement' | 'resources'};
+  let readyCheck: ReadyCheck | null = null;
+  let readyCancelled = false;
   let preparedRuntimeGeneration: string | undefined;
   let runtimeVersionsSupported = false;
   let runReturnSupported = false;
@@ -331,8 +334,11 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     });
   }
   function publish() {
+    if (!state.connected || state.seat == null) resetReadyIntent();
     if (!state.connected || !ownerLocal() || room?.phase !== 'lobby') hostEdits = {};
-    const view = room ? Object.freeze({ ...room, ...hostEdits }) : null;
+    const view = room ? { ...room, ...hostEdits } : null;
+    if (readyCancelled && state.seat != null && view?.seats?.[state.seat]?.ready)
+      view.seats = view.seats.map((seat, index) => index === state.seat && seat ? {...seat, ready: false} : seat);
     const canStart =
       !pendingLoadout &&
       ownerLocal() &&
@@ -353,7 +359,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       product,
       epoch,
       localClientId: clientId,
-      room: view,
+      room: view && Object.freeze(view),
       canStart: !!canStart,
       canNudge: !!(state.roomActionsSupported && state.connected && state.ready && room?.synced && room.phase === 'lobby' &&
         state.seat != null && state.seat > 0 && room.seats?.some(seat => seat && seat.clientId !== clientId && !seat.offline)),
@@ -425,12 +431,10 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     if (!room || !product || disposed || settingsReloadPending) return Promise.resolve();
     if (preparation?.epoch === epoch && !(refresh && state.preparation?.status === 'ready')) return preparation.task;
     const revalidating = refresh && state.preparation?.status === 'ready';
-    const controller = new AbortController(),
-      owned = context(controller.signal);
-    const taskOwner = { epoch, controller, task: Promise.resolve() };
+    const controller = new AbortController();
+    const taskOwner = {epoch, controller, task: Promise.resolve()};
     preparation = taskOwner;
-    // Verifying an already prepared program is not a resource change. Keep the
-    // ready resource state unless the adapter actually needs to reload it.
+    const owned = context(controller.signal, () => preparation === taskOwner);
     if (!revalidating) {
       preparedRuntimeGeneration = undefined;
       reportedResourceKey = '';
@@ -545,6 +549,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       normalized.restartAvailable = false;
       normalized.restartVote = null;
     }
+    if (state.seat !== normalized.localSeat || normalized.phase !== 'lobby') resetReadyIntent();
     const movementChanged = !room.disableCheatMovement && normalized.disableCheatMovement;
     if (normalized.timingChoice !== undefined) {
       state.timingChoice = normalized.timingChoice;
@@ -586,7 +591,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         pendingLoadout = null;
       state.spectatorRequested = false;
       if (!pendingLoadout) state.preferredLoadout = seat.loadout;
-      state.ready = !pendingLoadout && seat.ready;
+      state.ready = !pendingLoadout && !readyCancelled && seat.ready;
     } else {
       pendingLoadout = null;
       if (normalized.localSpectator) state.spectatorRequested = true;
@@ -1164,14 +1169,14 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     const valid = onCurrentConnection(available);
     if (!valid() || !(await ensureMovementAllowed(index)) || !valid()) return;
     return changeRole(() => {
-      send({
+      if (send({
         type: 'take-seat',
         seat: index,
         loadout: state.preferredLoadout,
         ready: state.ready,
         name: state.displayName,
         ...input(),
-      });
+      })) readyCheck = null;
     }, available);
   }
   async function standUp() {
@@ -1251,29 +1256,49 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       (normalizePreferredLoadout(state.preferredLoadout, count) + delta + count) % count;
     ports.preferences.persistPreferredLoadout(product, state.preferredLoadout);
     if (state.seat != null && send({ type: 'set-loadout', loadout: state.preferredLoadout })) {
+      readyCheck = null;
       pendingLoadout = { socket, seat: state.seat, index: state.preferredLoadout };
       state.ready = false;
     }
     publish();
   }
+  function resetReadyIntent() {
+    readyCheck = null;
+    readyCancelled = false;
+  }
+  function cancelReady() {
+    readyCheck = null;
+    readyCancelled = true;
+    state.ready = false;
+    if (state.seat != null) send({type: 'set-ready', ready: false, ...input()});
+  }
   async function toggleReady() {
-    if (state.seat == null || !state.connected || !room || pendingLoadout) return;
-    const ready = !state.ready,
-      ownedEpoch = epoch;
-    if (ready && !(await ensureMovementAllowed())) return;
-    if (ready) {
-      await prepareResources(true);
-      if (!current(ownedEpoch) || state.preparation?.status !== 'ready') return;
+    if (state.seat == null || !state.connected || !room?.synced || room.phase !== 'lobby' || pendingLoadout) return;
+    if (state.ready) {
+      cancelReady();
+      publish();
+      return;
+    }
+    if (readyCheck || roleChange || settingsReloadPending) return;
+    const request: ReadyCheck = {phase: 'movement'};
+    readyCheck = request;
+    try {
+      if (!(await ensureMovementAllowed()) || readyCheck !== request) return;
+      request.phase = 'resources';
+      const check = prepareResources(true);
+      await check;
+      if (readyCheck !== request || roleChange || preparation?.task !== check || state.preparation?.status !== 'ready') return;
       if (preparedRuntimeGeneration && !runtimeVersionsSupported) {
         ports.notify(ports.translate('multiplayer.runtimeRelayUpgrade'));
         return;
       }
-    }
-    if (!current(ownedEpoch) || state.seat == null || room.phase !== 'lobby' || pendingLoadout)
-      return;
-    if (send({ type: 'set-ready', ready, ...input(), ...(ready && preparedRuntimeGeneration ? {runtimeGeneration: preparedRuntimeGeneration} : {}) })) {
-      state.ready = ready;
-      publish();
+      if (send({type: 'set-ready', ready: true, ...input(), ...(preparedRuntimeGeneration ? {runtimeGeneration: preparedRuntimeGeneration} : {})})) {
+        readyCancelled = false;
+        state.ready = true;
+        publish();
+      }
+    } finally {
+      if (readyCheck === request) readyCheck = null;
     }
   }
   function setRoomName(name: string | null) {
@@ -1654,11 +1679,11 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       state.preparation.stage !== 'package'
     )
       return;
+    readyCheck = null;
     preparation.controller.abort();
     reportProgress({ ...state.preparation, status: 'cancelled' });
     if (state.ready) {
-      send({ type: 'set-ready', ready: false, ...input() });
-      state.ready = false;
+      cancelReady();
       publish();
     }
     ports.beginManualImport(context());
@@ -1681,9 +1706,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     preparation?.controller.abort();
     preparation = null;
     ports.releasePreparedResources?.();
-    state.ready = false;
     send({type: 'resources-changed'});
-    if (state.seat != null) send({type: 'set-ready', ready: false, ...input()});
+    cancelReady();
     void prepareResources();
   }
   /** Replay/file ownership may temporarily use the sole iframe without leaving
@@ -1692,9 +1716,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     if (!room || ports.isLaunched()) return false;
     preparation?.controller.abort(); preparation = null;
     if (!retainPrepared) ports.releasePreparedResources?.();
-    state.ready = false;
     send({type: 'resources-changed'});
-    if (state.seat != null) send({type: 'set-ready', ready: false, ...input()});
+    cancelReady();
     reportProgress({status: 'cancelled', stage: 'runtime', percent: null, error: ''});
     return true;
   }
@@ -1787,6 +1810,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       room?.phase === 'lobby' &&
       state.seat != null
     ) {
+      if (readyCheck?.phase === 'resources') readyCheck = null;
       send({ type: 'movement', ...input() });
       void ensureMovementAllowed();
     }
