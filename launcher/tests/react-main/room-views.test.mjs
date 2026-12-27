@@ -554,6 +554,98 @@ for (const product of ['th02mp', 'th04mp', 'th05mp']) test(`${product} keeps bot
   assert.equal(n(prefix + 'InitialBombs').value, '0');
 });
 
+test('th19 keeps consecutive host edits across tabs while runtime follows the confirmed room', async () => {
+  const f = await fixture({product: 'th19mp'}).live({th19Rules: [0,1,3,4,4,1,1,0,0]});
+  await mountRoom(f);
+  await click('#roomWorkspaceTab-game');
+  await select('#mpTh19Rule1', '2');
+  await select('#mpTh19Rule3', '1');
+  const lastRules = () => f.socket.sent.findLast(message => message.type === 'settings').th19Rules;
+  assert.deepEqual(lastRules(), [0,2,3,1,1,1,1,0,0]);
+  await click('#roomWorkspaceTab-chat');
+  const firstUpdate = [0,2,3,4,4,1,1,0,0];
+  await f.receive({th19Rules: firstUpdate});
+  await click('#roomWorkspaceTab-game');
+  await select('#mpTh19Rule7', '9');
+  await select('#mpTh19Rule8', '38');
+  const expected = [0,2,3,1,1,1,1,9,38];
+  assert.deepEqual(lastRules(), expected);
+  assert.deepEqual(f.service.runtimeOptions().netplayTh19Rules, firstUpdate);
+  const seats = ready => [{clientId: f.id, name: 'A', loadout: 0, ready}, {clientId: 'peer12345', name: 'B', loadout: 1, ready}];
+  await f.receive({th19Rules: expected, seats: seats(false)});
+  await act(() => f.preparations[0].resolve());
+  await click('#mpReady');
+  await act(() => f.preparations.at(-1).resolve());
+  assert.equal(f.socket.sent.findLast(m => m.type === 'set-ready')?.ready, true);
+  assert.equal(n('#mpStartGame').disabled, true);
+  await f.receive({th19Rules: expected, seats: seats(true)});
+  await click('#mpStartGame');
+  assert.equal(f.socket.sent.at(-1).type, 'start');
+  assert.deepEqual(f.service.runtimeOptions().netplayTh19Rules, expected);
+});
+
+test('th19 resets both cards on a mode change and discards edits when P1 changes', async () => {
+  const f = await fixture({product: 'th19mp'}).live({th19Rules: [0,1,3,4,4,1,1,9,38]});
+  await mountRoom(f, {panel: {kind: 'game'}});
+  await select('#mpTh19Rule2', '2');
+  await select('#mpTh19Rule8', '1');
+  assert.deepEqual(f.socket.sent.at(-1).th19Rules, [0,1,2,4,4,1,1,0,1]);
+  const next = [0,0,3,2,2,1,1,24,32];
+  await f.receive({th19Rules: next, seats: [{clientId: 'peer12345', name: 'B', loadout: 1}, {clientId: f.id, name: 'A', loadout: 0}]});
+  assert.equal(n('#mpTh19Rule1').disabled, true);
+  assert.equal(n('#mpTh19Rule7').value, '24');
+  await f.receive({th19Rules: next});
+  await select('#mpTh19Rule1', '1');
+  assert.deepEqual(f.socket.sent.at(-1).th19Rules, [0,1,3,2,2,1,1,24,32]);
+});
+
+for (const [product, field, edit] of [
+  ['th15mp', 'player count', () => select('#mpRoomPlayerCount', '3')],
+  ['th19mp', 'difficulty', () => click('[data-mp-difficulty="2"]')],
+  ['th19mp', 'lives', () => select('#mpTh19Rule3', '1')],
+]) test(`${product} cannot start with ready seats from before a change to ${field}`, async () => {
+  const f = await fixture({product}).live();
+  await mountRoom(f, {panel: {kind: 'game'}});
+  const seats = [{clientId: f.id, name: 'A', ready: true, loadout: 0}, {clientId: 'peer12345', name: 'B', ready: true, loadout: 1}];
+  await act(() => f.preparations[0].resolve());
+  await f.receive({seats});
+  assert.equal(n('#mpStartGame').disabled, false);
+  await edit();
+  await f.receive({seats});
+  assert.equal(n('#mpStartGame').disabled, true);
+  await click('#mpStartGame');
+  assert.equal(f.socket.sent.some(message => message.type === 'start'), false);
+});
+
+test('th19 changing lives keeps the latest difficulty after repeated choices', async () => {
+  const f = await fixture({product: 'th19mp'}).live();
+  await mountRoom(f, {panel: {kind: 'game'}});
+  await click('[data-mp-difficulty="3"]');
+  await click('[data-mp-difficulty="2"]');
+  await click('[data-mp-difficulty="3"]');
+  await f.receive({difficulty: 3});
+  await f.receive({difficulty: 2});
+  await select('#mpTh19Rule3', '1');
+  assert.equal(f.socket.sent.at(-1).difficulty, 3);
+  assert.equal(n('#mpRoomDifficultyBadge').textContent, 'Lunatic');
+});
+
+test('th15 keeps the chosen room size while editing the reward and allows taking a new seat', async () => {
+  const f = await fixture({product: 'th15mp'}).live();
+  await mountRoom(f, {panel: {kind: 'game'}});
+  await select('#mpRoomPlayerCount', '3');
+  await select('#mpRoomPlayerCount', '2');
+  await f.receive({playerCount: 3, chapterThreshold: 1500000});
+  await select('#mpTh15ChapterThreshold', '2250000');
+  assert.equal(f.socket.sent.at(-1).playerCount, 2);
+  assert.equal(f.socket.sent.at(-1).chapterThreshold, 2250000);
+  await f.receive({playerCount: 2, chapterThreshold: 2250000});
+  await select('#mpRoomPlayerCount', '3');
+  await click('[data-mp-seat-drop="2"] button');
+  assert.equal(f.socket.sent.at(-1).type, 'take-seat');
+  assert.equal(f.socket.sent.at(-1).seat, 2);
+});
+
 for (const product of ['th02mp', 'th04mp']) test(`${product} challenge settings follow the synchronized room`, async () => {
  const f=await fixture({product}).live();await mountRoom(f);await click('#roomWorkspaceTab-game');
  assert.equal(n('#mpRoomChallengeToggle').closest('.room-rule-field').hidden,false);

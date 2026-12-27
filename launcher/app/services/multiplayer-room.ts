@@ -256,6 +256,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     socket.send(JSON.stringify({type: 'run-returned', serial: run.serial}));
     run.sentSocket = socket;
   }
+  let hostEdits: Partial<Pick<MultiplayerRoomState, 'playerCount' | 'difficulty' | 'th19Rules'>> = {};
   let pendingLoadout: { socket: RoomSocket | null; seat: number; index: number } | null = null;
   let reportedSocket: RoomSocket | null = null,
     reportedResourceKey = '',
@@ -324,6 +325,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     });
   }
   function publish() {
+    if (!state.connected || !ownerLocal() || room?.phase !== 'lobby') hostEdits = {};
+    const view = room ? Object.freeze({ ...room, ...hostEdits }) : null;
     const canStart =
       !pendingLoadout &&
       ownerLocal() &&
@@ -333,6 +336,9 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       (!preparedRuntimeGeneration || (runtimeVersionsSupported &&
         room?.seats?.slice(0, room.playerCount).every(seat => seat?.runtimeGeneration === preparedRuntimeGeneration))) &&
       room?.phase === 'lobby' &&
+      view?.playerCount === room.playerCount &&
+      view.difficulty === room.difficulty &&
+      !hostEdits.th19Rules?.some((value, index) => value !== room?.th19Rules?.[index]) &&
       Array.isArray(room.seats) &&
       room.seats.slice(0, room.playerCount).every((seat) => seat && !seat.offline && seat.ready);
     snapshot = Object.freeze({
@@ -341,7 +347,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       product,
       epoch,
       localClientId: clientId,
-      room: room ? Object.freeze({ ...room }) : null,
+      room: view,
       canStart: !!canStart,
       canNudge: !!(state.roomActionsSupported && state.connected && state.ready && room?.synced && room.phase === 'lobby' &&
         state.seat != null && state.seat > 0 && room.seats?.some(seat => seat && seat.clientId !== clientId && !seat.offline)),
@@ -1114,7 +1120,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       !state.connected ||
       !Number.isInteger(index) ||
       index < 0 ||
-      index >= room.playerCount ||
+      index >= (hostEdits.playerCount ?? room.playerCount) ||
       index === state.seat ||
       room.seats?.[index]
     )
@@ -1256,11 +1262,10 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   function setRoomSettings(
     patch: Partial<Pick<MultiplayerRoomState, 'playerCount' | 'difficulty' | (typeof lobbySettingKeys)[number]>>,
   ) {
-    if (!room || !ownerLocal() || !state.connected) return;
+    if (!room || !ownerLocal() || !state.connected || room.phase !== 'lobby') return;
     const changes: Record<string, unknown> = {};
     for (const key of lobbySettingKeys) {
       if (patch[key] === undefined) continue;
-      if (room.phase !== 'lobby') return;
       changes[key] = patch[key];
     }
     if((patch.disableLocalChargePriority !== undefined || patch.reworkPoFV !== undefined) && product !== 'th09mp')return;
@@ -1282,21 +1287,18 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     const playerCount =
       patch.playerCount && config.playerCounts.includes(patch.playerCount)
         ? patch.playerCount
-        : room.playerCount;
+        : (hostEdits.playerCount ?? room.playerCount);
     const difficulty =
       patch.difficulty === undefined
-        ? room.difficulty
+        ? (hostEdits.difficulty ?? room.difficulty)
         : Math.max(
             0,
             Math.min(config.difficulties.length - 1, Math.trunc(Number(patch.difficulty) || 0)),
           );
-    // Count/difficulty inputs update their displayed selection immediately in main.
-    if (patch.playerCount !== undefined) {
-      room.playerCount = playerCount;
-      if (state.seat != null && state.seat >= playerCount) state.seat = null;
-    }
-    if (patch.difficulty !== undefined) room.difficulty = difficulty;
-    send({ type: 'settings', playerCount, difficulty, ...changes, prankMode: false });
+    if (!send({ type: 'settings', playerCount, difficulty, ...changes, prankMode: false })) return;
+    if (patch.playerCount !== undefined) hostEdits.playerCount = playerCount;
+    if (patch.difficulty !== undefined) hostEdits.difficulty = difficulty;
+    if (patch.th19Rules !== undefined) hostEdits.th19Rules = [...patch.th19Rules];
     publish();
   }
   function timingRecommendation() {

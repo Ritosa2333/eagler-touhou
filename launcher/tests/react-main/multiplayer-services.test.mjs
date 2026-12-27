@@ -1756,16 +1756,19 @@ test('room import failure cancels the existing import without opening a second m
   service.dispose();
 });
 
-test('room original count/difficulty actions retain their distinct phase policy from rule buttons', async () => {
-  const fixture = await joinedRoom(),
-    { service, sockets, identity } = fixture;
-  sockets[0].message({ type: 'state', room: roomState(identity.lobbyClientId('th06mp'), { phase: 'running' }) });
-  const before = sockets[0].sent.length;
+test('room settings can change in the lobby and stay fixed during play', async () => {
+  const { service, sockets, identity } = await joinedRoom();
+  const socket = sockets[0];
   service.setRoomSettings({ difficulty: 2 });
-  assert.equal(service.getSnapshot().room.difficulty, 2);
-  assert.equal(sockets[0].sent.length, before + 1);
+  assert.equal(socket.sent.at(-1).difficulty, 2);
+  socket.message({ type: 'state', room: roomState(identity.lobbyClientId('th06mp'), { phase: 'running', difficulty: 2 }) });
+  const before = socket.sent.length;
+  service.setRoomSettings({ difficulty: 1 });
+  service.setRoomSettings({ playerCount: 3 });
   service.setRoomSettings({ challengeMode: true });
-  assert.equal(sockets[0].sent.length, before + 1);
+  assert.equal(socket.sent.length, before);
+  assert.equal(service.getSnapshot().room.difficulty, 2);
+  assert.equal(service.getSnapshot().room.playerCount, 2);
   service.dispose();
 });
 
