@@ -40,6 +40,7 @@ const capturedInputs=new Map();
 function observed(path){const bytes=readFileSync(path),digest=createHash('sha256').update(bytes).digest('hex');if(capturedInputs.has(path)&&capturedInputs.get(path)!==digest)throw Error('Source changed during build; rebuild: '+path);capturedInputs.set(path,digest);return bytes;}
 const headers=sdlRuntimeHeaders(commonInclude,[
   wasmExportHeader,compilerHeader,...commonThpracHeaders,
+  resolve(commonInclude,'eagler/audio/LauncherVolume.hpp'),
   ...headerInputs(imgui,shared,numeric,input,resolve(root,'cpp')),
 ]);
 const hash=createHash('sha256');for(const path of headers)hash.update(path).update(observed(path));
