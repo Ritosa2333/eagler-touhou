@@ -175,7 +175,7 @@ async function main(args) {
         resolve(owner,target.recipe.kind === 'cmake' ? 'CMakeLists.txt' : target.recipe.build[0]), ...evidenceSources(target)];
       const gates = [{id:'source-inputs', status:issues.length ? 'failed':'passed', level:'source-inputs', complete:true,
         checks:['BUILD-01'], files:[target.directory], ...(issues.length ? {error:issues.join('\n')}: {})},
-        ...checkRuntimeSource({...target, product:PRODUCT_GAMES[target.game], nativeFiles, root, runtime}),
+        ...await checkRuntimeSource({...target, product:PRODUCT_GAMES[target.game], nativeFiles, root, runtime}),
         ...shared.get(target)];
       const identity = sourceIdentity(files,{game:target.game,variant:target.variant,
         features:target.definition.features,selection:input.selection,dependencies,

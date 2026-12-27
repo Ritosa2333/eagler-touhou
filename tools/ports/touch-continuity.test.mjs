@@ -6,7 +6,6 @@ import {tmpdir} from 'node:os';
 import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import {root} from './inputs.mjs';
-import {checkTh143Host} from '../../tests/th143/web-host.test.mjs';
 import {selectedSources} from './shared-checks.mjs';
 const sources=selectedSources('held-touch-continuity');
 const directories=Map.groupBy(sources,target=>target.directory);
@@ -34,7 +33,8 @@ function deltaFunctions(source) {
 }
 for(const [directory,group] of directories){
  if(group[0].game==='th143'){
-  test(directory+' keeps the held pointer across a blocked update and discards cancelled movement',()=>{
+  test(directory+' keeps the held pointer across a blocked update and discards cancelled movement',async()=>{
+   const {checkTh143Host} = await import('../../tests/th143/web-host.test.mjs');
    checkTh143Host(directory,'held-touch-continuity');
   });
   continue;
@@ -52,10 +52,9 @@ for(const [directory,group] of directories){
   continue;
  }
  if(directory==='ports/th128'){
-  test(directory+' held pointer resumes after native player relocation',()=>{
-   execFileSync(process.execPath,['--test','tests/thprac128/upstream-touch.test.mjs','tests/thprac128/full-touch-page.test.mjs'],
-     {cwd:resolve(root,directory),windowsHide:true});
-  });
+  for(const file of ['upstream-touch.test.mjs','full-touch-page.test.mjs']){
+   await import(pathToFileURL(resolve(root,directory,'tests/thprac128',file)));
+  }
   continue;
  }
  const header=resolve(root,directory,'portable/input/TouchController.hpp');

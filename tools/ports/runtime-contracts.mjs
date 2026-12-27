@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import {cmakeShell} from './inputs.mjs';
-import {checkTh143Host} from '../../tests/th143/web-host.test.mjs';
 import {readFileSync} from 'node:fs';
 import {resolve, relative} from 'node:path';
 import {createRequire} from 'node:module';
@@ -45,7 +44,7 @@ function result(id, checks, files, operation, {complete = true, level = 'source-
 }
 
 /** Each source owner is checked separately, including separate MP owners. */
-export function checkRuntimeSource({game, variant, product, directory, nativeFiles, root, runtime}) {
+export async function checkRuntimeSource({game, variant, product, directory, nativeFiles, root, runtime}) {
   const {files, inline} = runtime;
   const read = name => readFileSync(resolve(root, directory, name), 'utf8').replaceAll('\r\n', '\n');
   const source = files.map(read).join('\n');
@@ -53,6 +52,7 @@ export function checkRuntimeSource({game, variant, product, directory, nativeFil
   const native = nativeBodies.map(item => item.text).join('\n');
   const records = [];
   if (game === 'th143') {
+    const {checkTh143Host} = await import('../../tests/th143/web-host.test.mjs');
     const inputs = [...files.map(name => directory + '/' + name), 'tests/th143/web-host.test.mjs', 'tests/th143/fixture.mjs'];
     return [
       ['runtime-protocol', ['RUNTIME-01', 'RUNTIME-02', 'RUNTIME-03']],

@@ -2,14 +2,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
-import {execFileSync} from 'node:child_process';
+import {pathToFileURL} from 'node:url';
 import {inspectInputs,root} from './inputs.mjs';
-import {checkTh143Host} from '../../tests/th143/web-host.test.mjs';
 import {selectedSources} from './shared-checks.mjs';
 
-for(const target of selectedSources('immediate-sfx-routing'))test(`${target.game} ${target.variant} compiles its SFX output route`,()=>{
+for(const target of selectedSources('immediate-sfx-routing')){
+ if(target.game==='th128'){
+  const file=target.variant==='multiplayer'?'coop-sound.test.mjs':'sound.test.mjs';
+  await import(pathToFileURL(resolve(root,target.directory,'tests',file)));
+ }
+ test(`${target.game} ${target.variant} compiles its SFX output route`,()=>checkOutput(target));
+}
+
+async function checkOutput(target){
  const inputs=inspectInputs(target),owner=resolve(root,target.directory);
  if(target.game==='th143'){
+  const {checkTh143Host} = await import('../../tests/th143/web-host.test.mjs');
   assert(inputs.translationUnits.includes('cpp/core/BootRuntime.cpp'));
   checkTh143Host(target.directory,'immediate-sfx-routing');
   return;
@@ -22,7 +30,7 @@ for(const target of selectedSources('immediate-sfx-routing'))test(`${target.game
   for(const endpoint of ['th128_coop_sound_count','th128_coop_sound_data']){
    assert(native.includes(endpoint));assert(stage.includes('_'+endpoint));
   }
-  execFileSync(process.execPath,['--test','tests/coop-sound.test.mjs'],{cwd:owner,windowsHide:true});return;
+  return;
  }
  if(target.game==='th128'){
   const native='src/runtime/WorldExports.cpp';
@@ -31,7 +39,7 @@ for(const target of selectedSources('immediate-sfx-routing'))test(`${target.game
   for(const endpoint of ['th128_world_sound_begin_window','th128_world_sound_ack_window']){
    assert(world.includes(endpoint));assert(play.includes('_'+endpoint));
   }
-  execFileSync(process.execPath,['--test','tests/sound.test.mjs'],{cwd:owner,windowsHide:true});return;
+  return;
  }
  if(target.game==='th05'){
   assert(inputs.translationUnits.includes('portable/Platform.cpp'));
@@ -58,4 +66,4 @@ for(const target of selectedSources('immediate-sfx-routing'))test(`${target.game
   assert(inputs.inputFiles.includes(resolve(root,'common/include/eagler/audio/WebSfx.hpp')),
    `${target.directory}: WebSfx.hpp must participate in build identity`);
  else assert.match(readFileSync(resolve(owner,'CMakeLists.txt'),'utf8'),/EAGLER_COMMON_ROOT.*\/cmake\/EaglerCommon\.cmake/);
-});
+}
