@@ -734,7 +734,9 @@ test('muted messages are retained with timers, suppress only inbound voice and r
   assert.deepEqual(voices, ['thanks', 'thanks']);
 });
 test('visibility, connection, language, seat changes and motion preserve entries/mutes; only room or serial reset', (t) => {
-  const { model, clock } = fixture(t);
+  const initial = context();
+  initial.seats[1].profile = {username:'marisa'};
+  const { model, clock } = fixture(t, initial);
   model.receive(message());
   model.toggleMember('peer');
   const entry = model.getSnapshot().entries[0];
@@ -947,4 +949,25 @@ test('custom slots persist and keyboard sends the displayed page', (t) => {
   assert.equal(other.sends.at(-1).phrase, phrases[9].id);
   other.model.openComposer();
   assert.equal(other.model.getSnapshot().pickerPage, 0);
+});
+
+test('history identifies departed authors independently of the current occupants', t => {
+  const room = context();
+  room.seats[1].profile = {username:'alice'};
+  const {model} = fixture(t,room);
+  const historical = {type:'free-chat',room:'ROOM',serial:7,seat:1,clientId:'peer',name:'Old player',
+    messageId:7,authorId:'user-7',text:'gg',profile:{username:'marisa',avatar:'1234567890abcdef'}};
+  model.receive({type:'chat-history',room:'ROOM',throughId:9,entries:[
+    historical,
+    {...historical,messageId:8,profile:undefined},
+    {...historical,messageId:9,profile:{username:'../bad'}},
+  ]});
+  const [old,anonymous,invalid] = model.getSnapshot().entries;
+  assert.deepEqual(old.profile,historical.profile);
+  assert.equal(anonymous.profile,undefined);
+  assert.equal(invalid.profile,undefined);
+  model.update({...room,seats:[]});
+  assert.deepEqual(model.getSnapshot().entries[0].profile,historical.profile);
+  model.update({...room,room:'OTHER'});
+  assert.equal(model.getSnapshot().entries.length,0);
 });

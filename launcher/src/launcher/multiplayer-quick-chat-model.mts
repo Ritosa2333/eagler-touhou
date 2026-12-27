@@ -1,6 +1,6 @@
 import {isCompetition} from '../contracts/competition.mjs';
 import { QUICK_CHAT_PHRASES, quickChatPhrase, type QuickChatPhrase } from '../contracts/multiplayer-quick-chat.mjs';
-import type {RoomAccountProfile} from './room-account-profile.mjs';
+import {parseRoomAccountProfile, type RoomAccountProfile} from './room-account-profile.mjs';
 
 export const QUICK_CHAT_SLOT_COUNT = 9;
 const QUICK_CHAT_SLOTS_KEY = 'eagler.quick-chat.slots.v1';
@@ -32,12 +32,14 @@ export interface QuickChatContext {
   language: string;
   lessMotion?: boolean;
 }
+const awaitingProfile = null;
 export interface QuickChatEntry {
   readonly id: number;
   readonly clientId: string;
   readonly seat: number;
   readonly spectator: boolean;
   readonly name: string;
+  readonly profile?: RoomAccountProfile | null;
   readonly phrase: QuickChatPhrase;
   readonly messageId?: number;
   readonly authorId?: string;
@@ -211,10 +213,22 @@ export function createMultiplayerQuickChatModel(ports: Ports) {
       seats: next.seats.map((seat) => (seat ? { ...seat } : null)),
       spectators: next.spectators?.map((member) => ({ ...member })),
     };
+    const members = [...context.seats, ...context.spectators ?? []];
+    const entries = reset
+      ? previous?.room === next.room ? snapshot.entries.filter(entry => entry.rating) : []
+      : snapshot.entries.map(entry => {
+          if (entry.profile === undefined) return entry;
+          const sender = members.find(member => member?.clientId === entry.clientId);
+          if (!sender && entry.profile === awaitingProfile) return {...entry, profile: undefined};
+          const profile = sender?.profile;
+          if (!profile || (entry.profile && (entry.profile.username !== profile.username || entry.profile.avatar === profile.avatar))) return entry;
+          return {...entry, profile};
+        });
     publish({
       ...snapshot,
       context,
-      ...(reset ? { entries: previous?.room === next.room ? snapshot.entries.filter(entry => entry.rating) : [], muted: [], draft: '', sending: false, sendError: undefined } : {}),
+      entries,
+      ...(reset ? { muted: [], draft: '', sending: false, sendError: undefined } : {}),
       ...(reset || next.inRoom || !next.visible || !next.connected ? { pickerOpen: false, editingText: false } : {}),
       ...(!next.connected ? { registered: false, authorId: '', bannedUntil: 0, sending: false } : {}),
     });
@@ -375,12 +389,17 @@ export function createMultiplayerQuickChatModel(ports: Ports) {
       ? context.spectators?.find((member) => member.clientId === message.clientId)
       : context.seats[message.seat];
     if (!free && (!seat || message.clientId !== seat.clientId)) return;
+    const liveProfile = seat?.clientId === message.clientId ? seat?.profile : undefined;
+    const profile = free && (silent || 'profile' in message)
+      ? parseRoomAccountProfile(message.profile)
+      : liveProfile;
     const entry: QuickChatEntry = {
       id: ++sequence,
       clientId: free ? String(message.clientId) : seat!.clientId,
       seat: message.seat,
       spectator,
       name: free ? String(message.name) : seat!.name,
+      profile: free ? profile : profile ?? awaitingProfile,
       phrase,
       ...(free ? { messageId: Number(message.messageId), authorId: String(message.authorId) } : {}),
       ...(Number.isSafeInteger(message.createdAt) ? {at: Number(message.createdAt)} : {}),
@@ -451,7 +470,7 @@ export function createMultiplayerQuickChatModel(ports: Ports) {
       if (!text) return;
       const local = context.localSeat == null ? context.spectators?.find(member => member.clientId === context.localClientId) : context.seats[context.localSeat];
       const entry:QuickChatEntry = {id:++sequence, clientId:context.localClientId ?? '', seat:context.localSeat ?? -1,
-        spectator:context.localSeat == null, name:local?.name ?? '', authorId:snapshot.authorId, phrase:{id:'free-chat', zh:text, en:text}, delivery:'pending'};
+        spectator:context.localSeat == null, name:local?.name ?? '', profile:local?.profile, authorId:snapshot.authorId, phrase:{id:'free-chat', zh:text, en:text}, delivery:'pending'};
       pendingId = entry.id;
       const entries = [...snapshot.entries, entry];
       if (entries.length > 50) cancel(entries.shift()!);

@@ -248,7 +248,7 @@ function ChatRow({
   const sender = `${entry.spectator ? t('chat.spectator') : `P${entry.seat + 1}`}${entry.name ? `(${entry.name})` : ''}`;
   return (
     <p ref={ref} hidden={!visible} title={entry.rating ? undefined : `${sender}: ${label}`} className="room-chat-entry" data-speaker={entry.rating ? 'rating' : entry.spectator?'spectator':'player'}>
-      <ChatAvatar entry={entry} model={model}/>
+      <ChatAvatar entry={entry}/>
       <ChatMessageContent entry={entry} model={model} label={label} confirmReport={confirmReport} directReport />
     </p>
   );

@@ -23,6 +23,7 @@ before(async () => {
   work = await mkdtemp(resolve(project, '.cache/quick-chat-mounted-'));
   const contents = `
     export {MultiplayerQuickChat} from './app/components/player/MultiplayerQuickChat.tsx';
+    export {MemoryRouter} from 'react-router';
     export {RoomQuickChat} from './app/components/room/RoomQuickChat.tsx';
     export {PlayerSurface} from './app/components/player/PlayerSurface.tsx';
     export {createMultiplayerQuickChatModel} from './src/launcher/multiplayer-quick-chat-model.mts';
@@ -190,7 +191,7 @@ async function mount(model, { strict = false, dispose, room = false, decisions =
     dispose,
   };
   await act(() =>
-    root.render(strict ? React.createElement(React.StrictMode, null, element) : element),
+    root.render(React.createElement(owner.MemoryRouter, null, strict ? React.createElement(React.StrictMode, null, element) : element)),
   );
 }
 function fixture() {
@@ -248,6 +249,75 @@ test('chat uses and updates the matching participant profile avatar', async () =
   const changed=context(); changed.seats[1].profile={username:'marisa',avatar:'abcdef1234567890'};
   await act(()=>model.update(changed));
   assert.match(query('#mpRoomChat .chat-avatar img').getAttribute('src'), /abcdef1234567890$/);
+  const empty = context();
+  empty.seats[1] = null;
+  await act(()=>model.update(empty));
+  assert.match(query('#mpRoomChat a.chat-avatar').getAttribute('href'), /^\/u\/marisa(?:\?|$)/);
+  assert.match(query('#mpRoomChat .chat-avatar img').getAttribute('src'), /abcdef1234567890$/);
+  const replacement = context();
+  replacement.seats[1].profile = {username:'alice',avatar:'0000000000000000'};
+  await act(()=>model.update(replacement));
+  assert.match(query('#mpRoomChat a.chat-avatar').getAttribute('href'), /^\/u\/marisa(?:\?|$)/);
+});
+test('an anonymous quick chat stays anonymous after the original sender leaves', async () => {
+  const {model}=fixture();
+  const original=owner; owner=ownerAccounts;
+  try {await mount(model,{room:true});} finally {owner=original;}
+  await act(()=>model.receive(message()));
+  const empty=context();
+  empty.seats[1]=null;
+  await act(()=>model.update(empty));
+  await act(()=>model.update(context()));
+  const replacement=context();
+  replacement.seats[1].profile={username:'alice',avatar:'0000000000000000'};
+  await act(()=>model.update(replacement));
+  assert.ok(query('#mpRoomChat .chat-avatar'));
+  assert.equal(env.document.querySelector('#mpRoomChat a.chat-avatar'), null);
+});
+test('the profile card reuses the visible lobby thumbnail while the latest image is loading', async () => {
+  const {model}=fixture();
+  const initial = context();
+  initial.seats[1].profile = {username:'marisa', avatar:'0123456789abcdef'};
+  model.update(initial);
+  const thumbnail = 'data:image/webp;base64,Y2FjaGVk';
+  const key = 'room-avatar-v1:marisa';
+  const storage = env.window.localStorage;
+  storage.setItem(key,JSON.stringify({url:'old',data:thumbnail}));
+  const original = owner;
+  const requests = [];
+  const download = Promise.withResolvers();
+  vi.stubGlobal('localStorage',storage);
+  vi.stubGlobal('Image',class {async decode() {}});
+  vi.stubGlobal('fetch',url => {requests.push(url);return download.promise;});
+  vi.stubGlobal('__roomAccountRequest',async () => null);
+  try {
+    owner=ownerAccounts;
+    await mount(model,{room:true});
+    await act(()=>model.receive(message()));
+    const trigger = query('#mpRoomChat a.chat-avatar');
+    assert.equal(trigger.querySelector('img').getAttribute('src'),thumbnail);
+    await act(()=>trigger.click());
+    const cardSrc = () => query('.player-profile-card-avatar .account-avatar img[src^="data:image/webp"]').getAttribute('src');
+    assert.equal(cardSrc(),thumbnail);
+    assert.match(query('.player-profile-card-home').getAttribute('href'),/^\/u\/marisa/);
+    assert.equal(requests.length,1);
+    assert.match(requests[0],/\/profiles\/marisa\/avatar\/0123456789abcdef$/);
+    await React.act(async () => {
+      download.resolve({ok:true,blob:async()=>new env.window.Blob(['new'],{type:'image/webp'})});
+      await vi.waitFor(()=>assert.equal(JSON.parse(storage.getItem(key)).data,'data:image/webp;base64,bmV3'));
+    });
+    assert.equal(cardSrc(),'data:image/webp;base64,bmV3');
+    assert.equal(trigger.querySelector('img').getAttribute('src'),cardSrc());
+    const newer = context();
+    newer.seats[1].profile = {username:'marisa'};
+    await act(()=>model.update(newer));
+    assert.equal(trigger.querySelector('img'),null);
+    assert.equal(storage.getItem(key),null);
+  } finally {
+    owner=original;
+    storage.removeItem(key);
+    vi.unstubAllGlobals();
+  }
 });
 test('settlement chat uses a plain bot until the published account is available', async () => {
   const {model}=fixture();

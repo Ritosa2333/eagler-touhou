@@ -37,7 +37,7 @@ function loadAvatar(url: string) {
   return task;
 }
 
-function SeatImage({url, username, children}: {url:string; username:string; children:React.ReactNode}) {
+function useRoomAvatar(username: string, url: string) {
   const key = prefix + username;
   const [saved, setSaved] = useState(() => cachedAvatar(key));
   const native = typeof Image === 'undefined' || !Image.prototype.decode || !AbortSignal.timeout;
@@ -70,27 +70,36 @@ function SeatImage({url, username, children}: {url:string; username:string; chil
       window.removeEventListener('focus', refresh);
     };
   }, [key, url, saved?.url, native]);
-  const src = native ? url : saved?.data;
-  return url && src ? <img className="participant-avatar-image" crossOrigin="anonymous" src={src} alt=""
-    width={64} height={64}/> : <>{children}</>;
+  return url ? (native ? url : saved?.data) : undefined;
 }
 
-export function ParticipantAvatar({
+type AvatarProps = ComponentPropsWithoutRef<'span'> & {name: string; navigateOnClick?: boolean};
+
+export function ParticipantAvatar({profile, ...props}: AvatarProps & {profile?: RoomAccountProfile}) {
+  if (!accountsEnabled || !profile) {
+    const {name, navigateOnClick, ...fallback} = props;
+    return <span {...fallback}/>;
+  }
+  return <MemberAvatar key={profile.username} {...props} profile={profile}/>;
+}
+
+function MemberAvatar({
   profile, name, className, children, role, navigateOnClick, ...props
-}: ComponentPropsWithoutRef<'span'> & {profile?: RoomAccountProfile; name: string; navigateOnClick?: boolean}) {
+}: AvatarProps & {profile: RoomAccountProfile}) {
   const {locale, t} = useLocale();
   const cards = useContext(RatingCardsContext);
-  if (!accountsEnabled || !profile) return <span className={className} role={role} {...props}>{children}</span>;
   const username = encodeURIComponent(profile.username);
   const url = profile.avatar ? accountAssetUrl('/api/v1/profiles/' + username + '/avatar/' + profile.avatar) : '';
+  const src = useRoomAvatar(username, url);
   const label = t('room.viewProfile', {name: name || profile.username});
   const description = props['aria-label'] ? label + ' | ' + props['aria-label'] : label;
   const ratingCard = cards && (cards[profile.username.toLowerCase()] ?? null);
-  return <PlayerAvatarCard username={profile.username} name={name || profile.username} avatar={url || undefined} ratingCard={ratingCard}
+  return <PlayerAvatarCard username={profile.username} name={name || profile.username} avatar={src} ratingCard={ratingCard}
     navigateOnClick={navigateOnClick}>
   <a {...props} className={className ? className + ' participant-avatar' : 'participant-avatar'} data-registered="true"
     href={withUiLanguage('/u/' + username, locale)} target="_blank" rel="noopener"
     aria-label={description} title={label}>
-    <SeatImage key={username} username={username} url={url}>{children}</SeatImage>
+    {src ? <img className="participant-avatar-image" crossOrigin="anonymous" src={src} alt=""
+      width={64} height={64}/> : children}
   </a></PlayerAvatarCard>;
 }
