@@ -35,8 +35,9 @@ function bunExecutableOnPath() {
 }
 
 export function sharedCheckInvocation(gate, {bunExecutable} = {}) {
+  if (!gate.files.length) throw new Error('No test files for ' + gate.id);
   if (!gate.runner) {
-    return {executable:nodeHostExecutable(), args:gate.files.map(file=>resolve(root,file))};
+    return {executable: nodeHostExecutable(), args: ['--test', ...gate.files.map(file => resolve(root, file))]};
   }
   if (gate.runner !== 'vitest' || !['repository','unit','workspace'].includes(gate.project))
     throw new Error(`Unknown shared check runner: ${gate.runner}/${gate.project ?? ''}`);
@@ -50,31 +51,22 @@ export function sharedCheckInvocation(gate, {bunExecutable} = {}) {
 }
 
 function commandCheck({gate, label, env}, output) {
-  const {complete=true}=gate;
-  const logs = [];
-  let code = 0;
-  const commands = [];
+  const log = label + '.log';
+  let passed = false;
+  let details;
   try {
     const {executable, args} = sharedCheckInvocation(gate);
-    if (gate.runner) {
-      commands.push({executable, args});
-    } else {
-      for (const file of args) commands.push({executable, args:[file]});
-    }
+    const result = spawnSync(executable, args, {cwd: resolve(root, 'launcher'), encoding: 'utf8',
+      env: {...process.env, ...env}, windowsHide: true, maxBuffer: 16*1024*1024, timeout: 180000});
+    passed = !result.error && result.status === 0;
+    details = [executable + ' ' + args.join(' '), result.stdout, result.stderr, result.error?.message].join('\n');
   } catch (error) {
-    logs.push(`Runner setup failed: ${error.message}`);
-    code = 1;
+    details = 'Runner setup failed: ' + error.message;
   }
-  for (const command of commands) {
-    const result = spawnSync(command.executable, command.args, {cwd:resolve(root,'launcher'), encoding:'utf8',
-      env:{...process.env,...env},
-      windowsHide:true, maxBuffer:16*1024*1024, timeout:180000});
-    logs.push(`${command.executable} ${command.args.join(' ')}\n${result.stdout ?? ''}${result.stderr ?? ''}${result.error?.message ?? ''}`);
-    if (result.error || result.status !== 0) code = 1;
-  }
-  writeFileSync(resolve(output, label + '.log'), logs.join('\n'), 'utf8');
-  return {status:code ? 'failed' : 'passed', complete,
-    ...(code ? {error:'Executable checks failed; see ' + label + '.log'} : {})};
+  writeFileSync(resolve(output, log), details, 'utf8');
+  const complete = gate.complete ?? true;
+  return passed ? {status: 'passed', complete}
+    : {status: 'failed', complete, error: 'Executable checks failed; see ' + log};
 }
 
 function evidenceSources(target) {

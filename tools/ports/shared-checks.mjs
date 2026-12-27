@@ -35,7 +35,7 @@ export function checkRuns(selected) {
 }
 
 export function workspaceRuns() {
-  return checkRuns(targets()).filter(({gate}) => gate.project === 'workspace');
+  return checkRuns(targets()).filter(({gate}) => gate.scope !== 'launcher');
 }
 
 export function selectedSources(id, env = process.env) {

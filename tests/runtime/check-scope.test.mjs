@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readdirSync} from 'node:fs';
+import {presentationCases} from './presentation-cases.mjs';
 import {targets} from '../../tools/ports/inputs.mjs';
 import {STATUS_SCHEMA, checkStates, validateStatusReport} from '../../tools/ports/status.mjs';
 import {checkRuns, selectedDirectories, selectedSources, workspaceRuns} from '../../tools/ports/shared-checks.mjs';
@@ -10,15 +11,44 @@ const runs = checkRuns(sample);
 const select = id => runs.filter(run => run.gate.id === id);
 const keys = group => group.map(({game, variant}) => game + '/' + variant).sort();
 
-test('all runtime Vitest files have a workspace check and run once per selected group', () => {
-  const runs = workspaceRuns();
+const workspace = workspaceRuns();
+
+test('every runtime Vitest file has a workspace check', () => {
+  const runs = workspace.filter(({gate}) => gate.runner === 'vitest');
   const registered = new Set(runs.flatMap(({gate}) => gate.files));
   const names = readdirSync(import.meta.dirname, {recursive:true});
   for (const name of names.filter(name => name.endsWith('.vitest.mjs'))) {
     assert.ok(registered.has('tests/runtime/' + name.replaceAll('\\', '/')), name);
   }
-  assert.equal(new Set(runs.map(run => run.label)).size, runs.length);
-  for (const {label, gate} of runs) assert.equal(new Set(gate.files).size, gate.files.length, label);
+});
+
+test('each workspace check runs its file once per game and mode, even across groups', () => {
+  const seen = new Set();
+  const labels = new Set();
+  for (const {label, gate, targets: group} of workspace) {
+    assert.ok(!labels.has(label), label);
+    labels.add(label);
+    for (const file of gate.files) {
+      for (const key of keys(group)) {
+        const sample = file + ' ' + key;
+        assert.ok(!seen.has(sample), sample);
+        seen.add(sample);
+      }
+    }
+  }
+});
+
+test('each presentation case runs against its own ordinary build', () => {
+  const expected = targets({variant:'normal'}).filter(({game}) => Object.hasOwn(presentationCases, game));
+  for (const {game, directory} of expected) {
+    const entry = presentationCases[game];
+    const files = entry.kind === 'standalone' ? entry.scripts.map(name => directory + '/' + name)
+      : ['launcher/tests/test-presentation-contract-coverage.mjs'];
+    for (const file of files) {
+      const groups = workspace.filter(run => run.gate.files.includes(file) && run.targets.some(t => t.game === game));
+      assert.deepEqual(groups.map(run => keys(run.targets)), [[game + '/normal']], file + ' ' + game);
+    }
+  }
 });
 
 test('a clock failure belongs to the game that ran it', () => {
@@ -60,14 +90,16 @@ test('playback checks follow the two bundled SDL samples across build changes', 
   assert.deepEqual(selected.map(run => keys(run.targets)), [['th06/multiplayer', 'th06/normal']]);
 });
 
-test('playback checks each selected SDL source once', () => {
-  const audio = workspaceRuns().filter(run => run.gate.id === 'sdl-web-audio');
-  for (const game of ['th06', 'th07']) {
-    const applicable = audio.filter(run => run.targets.some(target => target.game === game));
-    assert.equal(applicable.length, 1);
-    const [run] = applicable;
-    assert.deepEqual(keys(run.targets), [game + '/multiplayer', game + '/normal']);
-    assert.deepEqual(keys(selectedSources(run.gate.id, run.env)), keys(run.targets));
+test('the shell, audio and replay samples run for each bundled source, covering both modes', () => {
+  for (const id of ['web-shell-protocol', 'sdl-web-audio', 'preload-replay-storage']) {
+    const runs = workspace.filter(run => run.gate.id === id);
+    for (const game of ['th06', 'th07']) {
+      const applicable = runs.filter(run => run.targets.some(target => target.game === game));
+      assert.equal(applicable.length, 1, id + ' ' + game);
+      const [run] = applicable;
+      assert.deepEqual(keys(run.targets), [game + '/multiplayer', game + '/normal']);
+      assert.deepEqual(keys(selectedSources(id, run.env)), keys(run.targets));
+    }
   }
   assert.throws(() => selectedSources('sdl-web-audio', {EAGLER_PORT_CHECK_GAMES:'["th12"]'}));
 });

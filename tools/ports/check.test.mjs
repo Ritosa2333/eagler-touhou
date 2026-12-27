@@ -55,7 +55,7 @@ test('shared port checks use their declared Vitest project or native Node runner
       assert.equal(gate.runner,undefined,`${gate.id} should continue using Node`);
       const command=sharedCheckInvocation(gate);
       assert.equal(command.executable,process.execPath);
-      assert.deepEqual(command.args,gate.files.map(file=>resolve(repoRoot,file)));
+      assert.deepEqual(command.args, ['--test', ...gate.files.map(file => resolve(repoRoot, file))]);
     }
   }
 });

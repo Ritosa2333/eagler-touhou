@@ -5,35 +5,10 @@ import assert from "node:assert/strict";
 import { access, readFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { workspacePath } from "../lib/workspace-layout.mjs";
-import {gameWindowGames, checkGameWindow} from '../../tests/runtime/game-window.mjs';
+import {presentationCases as verification} from '../../tests/runtime/presentation-cases.mjs';
+import {checkGameWindow} from '../../tests/runtime/game-window.mjs';
 import { runNativeCpp } from "./support/native-cpp.mjs";
 import { targets as sourceTargets } from "../../tools/ports/inputs.mjs";
-
-const verification = Object.freeze({
-  th05: {kind: "runtime", scripts: ["tests/presentation.mjs"]},
-  ...Object.fromEntries(gameWindowGames.map(game => [game, {kind: 'game-window'}])),
-  th08: Object.freeze({ kind: "runtime", scripts: Object.freeze([
-    "portable/check-high-refresh-contract.mjs",
-    "portable/check-presentation-purity.mjs",
-  ]) }),
-  th10: Object.freeze({ kind: "runtime", scripts: Object.freeze([
-    "portable/check-high-refresh-contract.mjs",
-    "portable/check-presentation-purity.mjs",
-  ]) }),
-  th09: {kind:'native-clock', source:'web/cpp/sdl/Application.cpp'},
-  th075: {kind:'native-clock', source:'web/cpp/sdl/BrowserRuntime.cpp'},
-  th11: {kind:'native-clock', source:'web/cpp/sdl/Application.cpp'},
-  th12: {kind:'runtime', source:'portable/sdl/Application.cpp', scripts:['tests/sdl-clock.test.mjs']},
-  th128: {kind:'runtime', scripts:['tests/performance/timing.test.mjs','tests/performance/frame-presentation.test.mjs']},
-  th13: {kind:'native-clock', source:'web/cpp/sdl/BrowserRuntime.cpp'},
-  th143: {kind:'replay-timing', source:'web/main.js'},
-  th15: {kind:'native-clock', source:'web/cpp/sdl/BrowserRuntime.cpp'},
-  th16: {kind:'runtime', scripts:['portable/check-frame-cadence.mjs']},
-  th17: {kind:'runtime', scripts:['portable/check-frame-cadence.mjs']},
-  th19: {kind:'runtime', scripts:['portable/check-frame-cadence.mjs']},
-  th20: {kind:'native-clock', source:'web/cpp/sdl/ApplicationHost.cpp'},
-  thsss: {kind:'runtime', scripts:['THSSS.Browser/tests/presentation-cadence.mjs']},
-});
 
 const sourceGames = [...new Set(sourceTargets().filter(target => !["th01","th02","th03","th04"].includes(target.game)).map(target => target.game))].sort();
 assert.deepEqual(Object.keys(verification).sort(), sourceGames,
