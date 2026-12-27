@@ -2,7 +2,7 @@ import{functionSource}from'../web-input/play-harness.mjs';
 // Real TH128 schema/menu and current page caller; DOM, native module and start are declared seams.
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';
 import {deferred} from '../practice-menu/surface.mjs';
-import {practiceFixture, flush, key} from './imgui-fixture.mjs';
+import {practiceFixture, flush, key} from '../../../../tests/th128/imgui-fixture.mjs';
 const productUrl=new URL('../../site/runtime/thprac128.mjs',import.meta.url),menuUrl=new URL('../../site/runtime/thprac128-menu.mjs',import.meta.url);
 const api=fs.existsSync(productUrl)?await import(productUrl):{},uiApi=fs.existsSync(menuUrl)?await import(menuUrl):{};
 const method=name=>{assert.equal(typeof api[name],'function','Actual TH128 thprac '+name+' is missing');return api[name];};
