@@ -583,8 +583,11 @@ test('a replacement room socket restores the same game once and cannot reclaim i
     socket.message({type:'room-handoff-ready',owner:'game',serial:7,ticket:'a'.repeat(43),expiresAt:Date.now()+5000});
     const game=games.at(-1);
     game.open();
-    game.message(state);
+    const spectators = [{clientId:'new-viewer',name:'V'}];
+    game.message({...state,room:{...state.room,spectators}});
+    assert.equal(f.service.getSnapshot().room.spectators.length,0);
     game.message({type:'room-handoff-result',ok:true,owner:'game',serial:7});
+    assert.equal(f.service.getSnapshot().room.spectators[0]?.clientId,'new-viewer');
     return game;
   };
   const lobby=f.sockets[0];

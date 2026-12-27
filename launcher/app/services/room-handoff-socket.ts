@@ -14,6 +14,10 @@ interface Transfer {
   resolve(ok: boolean): void;
 }
 
+function isRoomMessage(value: unknown): value is Record<string, unknown> & {type: string} {
+  return typeof value === 'object' && value !== null && 'type' in value && typeof value.type === 'string';
+}
+
 /** Stable room transport for the UI while Relay changes the socket owner. */
 export function roomHandoffSocket(initial: RoomSocket, address: string, openLobby: OpenSocket) {
   const listeners = new Map<string, Set<(event: unknown) => void>>();
@@ -49,11 +53,12 @@ export function roomHandoffSocket(initial: RoomSocket, address: string, openLobb
     });
     socket.addEventListener('message', event => {
       if (released) return;
-      let row;
+      let row: unknown;
       try {row = JSON.parse(String(event.data));} catch {return;}
+      if (!isRoomMessage(row)) return;
       const next = transfer;
       if (socket === next?.candidate) {
-        if (row?.type === 'room-handoff-result') {
+        if (row.type === 'room-handoff-result') {
           if (row.ok !== true || row.owner !== next.owner || row.serial !== next.serial) {
             finish(next, false);
             return;
@@ -66,15 +71,15 @@ export function roomHandoffSocket(initial: RoomSocket, address: string, openLobb
         return;
       }
       if (socket !== active) return;
-      if (row?.type === 'state' && row.roomHandoff === 1) supported = true;
-      if (row?.type === 'room-handoff-result') {
+      if (row.type === 'state' && row.roomHandoff === 1) supported = true;
+      if (row.type === 'room-handoff-result') {
         if (next && !next.candidate && row.ok === false) finish(next, false);
         return;
       }
-      if (row?.type === 'room-handoff-ready') {
+      if (row.type === 'room-handoff-ready') {
         if (!next || next.candidate || row.owner !== next.owner || row.serial !== next.serial ||
             typeof row.ticket !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(row.ticket) ||
-            !Number.isFinite(row.expiresAt) || row.expiresAt <= Date.now()) return;
+            typeof row.expiresAt !== 'number' || !Number.isFinite(row.expiresAt) || row.expiresAt <= Date.now()) return;
         try {
           const url = new URL(address);
           const {room, lobby, member} = Object.fromEntries(url.searchParams);
