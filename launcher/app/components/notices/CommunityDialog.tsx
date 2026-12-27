@@ -9,7 +9,7 @@ import type {MainDialogProps} from './use-main-dialog';
 export function CommunityDialog(props: MainDialogProps) {
   const {t} = useLocale();
   const links = [
-    {href:'https://discord.gg/HwVz9ZTSF', label:'Discord', icon:siDiscord.path},
+    {href:'https://discord.gg/D9HnWx4t86', label:'Discord', icon:siDiscord.path},
     {href:'https://qm.qq.com/q/XFO8KoiegU', label:t('community.feedbackGroup'), icon:siQq.path},
     {href:'https://qm.qq.com/q/eeUrxIltug', label:t('community.chatGroup'), icon:siQq.path},
   ];

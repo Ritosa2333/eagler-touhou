@@ -8,7 +8,7 @@
 <div>
   <p>
     <a href="launcher/README.en.md"><img src="https://img.shields.io/badge/Play-Online-E5322D?style=flat-square" alt="Play online"></a>
-    <a href="https://discord.gg/HwVz9ZTSF"><img src="https://img.shields.io/badge/Discord-5865F2?style=flat-square&amp;logo=discord&amp;logoColor=white" alt="Discord"></a>
+    <a href="https://discord.gg/D9HnWx4t86"><img src="https://img.shields.io/badge/Discord-5865F2?style=flat-square&amp;logo=discord&amp;logoColor=white" alt="Discord"></a>
     <a href="https://qm.qq.com/q/eeUrxIltug?from=tim"><img src="launcher/docs/assets/qq-badge.svg" alt="QQ Group 1124121427"></a>
     <img src="https://img.shields.io/badge/Chromium-%E2%89%A5108-4285F4?style=flat-square&amp;logo=googlechrome&amp;logoColor=white" alt="Chromium >=108">
   </p>
@@ -32,7 +32,7 @@ The chart is generated from the [game reconstruction and adaptation progress tab
 
 If you've started working on a title, open an issue or pull request to update the table. Regenerate the chart when you change the table.
 
-If you're interested in reverse engineering or adapting official Touhou games and fangames, join us on [Discord](https://discord.gg/HwVz9ZTSF) or [QQ](https://qm.qq.com/q/eeUrxIltug?from=tim).
+If you're interested in reverse engineering or adapting official Touhou games and fangames, join us on [Discord](https://discord.gg/D9HnWx4t86) or [QQ](https://qm.qq.com/q/eeUrxIltug?from=tim).
 
 ## Contributing
 

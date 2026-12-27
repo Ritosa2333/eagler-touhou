@@ -8,7 +8,7 @@
 <div>
   <p>
     <a href="launcher/README.md"><img src="https://img.shields.io/badge/%E5%9C%A8%E7%BA%BF%E6%B8%B8%E7%8E%A9-%E5%85%A5%E5%8F%A3-E5322D?style=flat-square" alt="在线游玩入口"></a>
-    <a href="https://discord.gg/HwVz9ZTSF"><img src="https://img.shields.io/badge/Discord-5865F2?style=flat-square&amp;logo=discord&amp;logoColor=white" alt="Discord"></a>
+    <a href="https://discord.gg/D9HnWx4t86"><img src="https://img.shields.io/badge/Discord-5865F2?style=flat-square&amp;logo=discord&amp;logoColor=white" alt="Discord"></a>
     <a href="https://qm.qq.com/q/eeUrxIltug?from=tim"><img src="launcher/docs/assets/qq-badge.svg" alt="QQ Group 1124121427"></a>
     <img src="https://img.shields.io/badge/Chromium-%E2%89%A5108-4285F4?style=flat-square&amp;logo=googlechrome&amp;logoColor=white" alt="Chromium >=108">
   </p>
@@ -32,7 +32,7 @@ Eagler Touhou 是一个**重建**（主要是行为还原）、**移植**、**�
 
 如果您已经着手做某作了，直接提交修改表格的 Issue 或 PR。记得重新生成这张图。
 
-如果您对原作逆向或原作/东二适配感兴趣，欢迎加入我们的 [Discord](https://discord.gg/HwVz9ZTSF) 或 [QQ 群](https://qm.qq.com/q/eeUrxIltug?from=tim)！
+如果您对原作逆向或原作/东二适配感兴趣，欢迎加入我们的 [Discord](https://discord.gg/D9HnWx4t86) 或 [QQ 群](https://qm.qq.com/q/eeUrxIltug?from=tim)！
 
 ## 参与开发
 

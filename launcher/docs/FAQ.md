@@ -2,7 +2,7 @@
 
 感谢 Goan114 的整理，以及各位玩家的测试与反馈。
 
-如果下述内容未能解决问题，请通过 [Discord](https://discord.gg/HwVz9ZTSF)、[QQ 群](https://qm.qq.com/q/eeUrxIltug)或 [GitHub Issues](https://github.com/Ritosa2333/eagler-touhou/issues/new/choose) 提交反馈。
+如果下述内容未能解决问题，请通过 [Discord](https://discord.gg/D9HnWx4t86)、[QQ 群](https://qm.qq.com/q/eeUrxIltug)或 [GitHub Issues](https://github.com/Ritosa2333/eagler-touhou/issues/new/choose) 提交反馈。
 
 ## 游戏闪退、卡顿、黑屏、加载异常或断触怎么办？
 

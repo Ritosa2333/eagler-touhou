@@ -29,4 +29,4 @@
 
 除非另有说明，封禁都是永久的。要申诉，可以在 Discord 私信版主。
 
-遇到问题，请尽量用站内举报。也可以在 [Discord](https://discord.gg/HwVz9ZTSF) 联系版主或管理员。
+遇到问题，请尽量用站内举报。也可以在 [Discord](https://discord.gg/D9HnWx4t86) 联系版主或管理员。
