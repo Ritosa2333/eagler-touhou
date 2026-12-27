@@ -1245,37 +1245,22 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     if (name !== null && !normalized) return;
     send({type:'set-room-name', roomName:normalized});
   }
+  const lobbySettingKeys = [
+    'visibility', 'disableCheatMovement', 'challengeMode', 'challengeKeepBullets',
+    'disableLocalChargePriority', 'reworkPoFV', 'unrated', 'disableFocus', 'rapidFire',
+    'showHitboxes', 'ballCount', 'randomCirnoPalette', 'freezeMotivationMultiplier',
+    'chapterThreshold', 'initialSpares', 'initialBombs', 'th19Rules',
+  ] as const;
   function setRoomSettings(
-    patch: Partial<
-      Pick<
-        MultiplayerRoomState,
-        | 'playerCount' | 'difficulty' | 'visibility' | 'disableCheatMovement' | 'challengeMode' | 'challengeKeepBullets' | 'disableLocalChargePriority' | 'reworkPoFV' | 'unrated'
-        | 'disableFocus' | 'rapidFire' | 'showHitboxes' | 'ballCount' | 'randomCirnoPalette' | 'freezeMotivationMultiplier'
-        | "chapterThreshold"
-        | 'initialSpares' | 'initialBombs' | 'th19Rules'
-      >
-    >,
+    patch: Partial<Pick<MultiplayerRoomState, 'playerCount' | 'difficulty' | (typeof lobbySettingKeys)[number]>>,
   ) {
     if (!room || !ownerLocal() || !state.connected) return;
-    // Main count/difficulty selects have no phase guard; rule/visibility
-    // buttons are lobby-only. Keep that action distinction in this owner.
-    if (
-      room.phase !== 'lobby' &&
-      (patch.visibility !== undefined ||
-        patch.disableCheatMovement !== undefined ||
-        patch.disableLocalChargePriority !== undefined ||
-        patch.reworkPoFV !== undefined ||
-        patch.disableFocus !== undefined ||
-        patch.rapidFire !== undefined ||
-        patch.showHitboxes !== undefined ||
-        patch.ballCount !== undefined ||
-        patch.unrated !== undefined ||
-        patch.challengeMode !== undefined ||
-        patch.randomCirnoPalette !== undefined ||
-        patch.freezeMotivationMultiplier !== undefined ||
-        patch.challengeKeepBullets !== undefined)
-    )
-      return;
+    const changes: Record<string, unknown> = {};
+    for (const key of lobbySettingKeys) {
+      if (patch[key] === undefined) continue;
+      if (room.phase !== 'lobby') return;
+      changes[key] = patch[key];
+    }
     if((patch.disableLocalChargePriority !== undefined || patch.reworkPoFV !== undefined) && product !== 'th09mp')return;
     if(patch.randomCirnoPalette!==undefined&&(!policy()?.randomPalette||typeof room.randomCirnoPalette!=='boolean'||typeof patch.randomCirnoPalette!=='boolean'))return;
     if(patch.freezeMotivationMultiplier!==undefined&&(!policy()?.freezeMotivation||room.freezeMotivationMultiplier===undefined||!validTh128FreezeMotivationMultiplier(patch.freezeMotivationMultiplier)))return;
@@ -1284,29 +1269,14 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     if(patch.rapidFire !== undefined && (product !== 'th02mp'||typeof patch.rapidFire!=='boolean'))return;
     if(patch.showHitboxes !== undefined && (product !== 'th03mp'||typeof patch.showHitboxes!=='boolean'))return;
     if (patch.unrated !== undefined && (product !== 'th09mp' || room.unrated === undefined)) return;
-    if(patch.th19Rules!==undefined&&(!policy()?.versusRules||room.phase!=='lobby'||!validTh19VersusRules(patch.th19Rules)))return;
-    if((patch.initialSpares!==undefined||patch.initialBombs!==undefined)&&
-      (room.phase!=='lobby'||!validInitialStock(policy()?.initialStock,patch)))return;
-    if (
-      patch.chapterThreshold !== undefined &&
-      (!policy()?.chapterReward ||
-        room.phase !== "lobby" ||
-        !validTh15ChapterThreshold(patch.chapterThreshold))
-    )
-      return;
     const config = policy()!;
+    if (patch.th19Rules !== undefined && (!config.versusRules || !validTh19VersusRules(patch.th19Rules))) return;
+    if (!validInitialStock(config.initialStock, patch)) return;
+    if (patch.chapterThreshold !== undefined &&
+        (!config.chapterReward || !validTh15ChapterThreshold(patch.chapterThreshold))) return;
     if(patch.challengeMode === true && config.challengeMode === false)return;
     if (patch.challengeKeepBullets !== undefined &&
         (!config.challengeKeepBullets || room.challengeKeepBullets === undefined || !(patch.challengeMode ?? room.challengeMode))) return;
-    const chapterThreshold =
-      policy()?.chapterReward
-        ? (patch.chapterThreshold ??
-          (patch.playerCount !== undefined &&
-          patch.playerCount !== room.playerCount
-            ? defaultTh15ChapterThreshold(patch.playerCount)
-            : (room.chapterThreshold ??
-              defaultTh15ChapterThreshold(room.playerCount))))
-        : undefined;
     const playerCount =
       patch.playerCount && config.playerCounts.includes(patch.playerCount)
         ? patch.playerCount
@@ -1324,25 +1294,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       if (state.seat != null && state.seat >= playerCount) state.seat = null;
     }
     if (patch.difficulty !== undefined) room.difficulty = difficulty;
-    send({
-      type: 'settings',
-      playerCount,
-      difficulty,
-      ...(chapterThreshold !== undefined ? { chapterThreshold } : {}),
-      ...(policy()?.versusRules?{th19Rules:[...(patch.th19Rules??room.th19Rules??TH19_VERSUS_RULES)]}:{}),
-      ...initialStockSettings(policy()?.initialStock, patch, room),
-      visibility: patch.visibility ?? room.visibility ?? 'public',
-      disableCheatMovement: patch.disableCheatMovement ?? !!room.disableCheatMovement,
-      ...(patch.unrated !== undefined ? {unrated: patch.unrated} : {}),
-      ...(product === 'th09mp' ? {disableLocalChargePriority:patch.disableLocalChargePriority ?? room.disableLocalChargePriority ?? true, reworkPoFV:patch.reworkPoFV ?? (room.reworkPoFV === true)} : {}),
-      ...(product === 'th03mp' ? {disableFocus:patch.disableFocus ?? (room.disableFocus !== false),showHitboxes:patch.showHitboxes ?? (room.showHitboxes===true)} : product === 'th02mp' ? {disableFocus:patch.disableFocus ?? (room.disableFocus === true),rapidFire:patch.rapidFire ?? (room.rapidFire !== false)} : {}),
-      ...(product === 'th01mp' ? {ballCount:patch.ballCount ?? room.ballCount ?? 2} : {}),
-      challengeMode: patch.challengeMode ?? !!room.challengeMode,
-      ...(patch.randomCirnoPalette!==undefined?{randomCirnoPalette:patch.randomCirnoPalette}:{}),
-      ...(patch.freezeMotivationMultiplier!==undefined?{freezeMotivationMultiplier:patch.freezeMotivationMultiplier}:{}),
-      ...(patch.challengeKeepBullets !== undefined ? {challengeKeepBullets: patch.challengeKeepBullets} : {}),
-      prankMode: false,
-    });
+    send({ type: 'settings', playerCount, difficulty, ...changes, prankMode: false });
     publish();
   }
   function timingRecommendation() {

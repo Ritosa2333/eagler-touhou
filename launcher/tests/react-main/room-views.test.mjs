@@ -503,9 +503,15 @@ test('TH17 character and spirit guides update independently', async () => {
   assert.match(n('#mpLoadoutField0 img').getAttribute('src'), /th17-youmu/);
 });
 
+const select = (selector, value) => act(() => {
+  const node = n(selector);
+  node.value = value;
+  assert.equal(node.value, value);
+  node.dispatchEvent(new env.window.Event('change', {bubbles: true}));
+});
+
 test('Room settings remain synchronized while owner and phase change', async () => {
  const f=await fixture().live();await mountRoom(f);await click('#roomWorkspaceTab-game');
- const select=async(selector,value)=>act(()=>{const node=n(selector);node.value=value;node.dispatchEvent(new env.window.Event('change',{bubbles:true}));});
  await select('#mpRoomPlayerCount','3');assert.equal(f.service.getSnapshot().room.playerCount,3);assert.equal(n('#mpSeatStage').dataset.playerCount,'3');
  await click('[data-mp-difficulty="3"]');assert.equal(n('#mpRoomDifficultyBadge').textContent,'Lunatic');
  for(const [selector,key,value] of [['#mpRoomVisibility','visibility','private'],['#mpRoomCheatToggle','disableCheatMovement',true],['#mpRoomChallengeToggle','challengeMode',true]]) {
@@ -516,6 +522,37 @@ test('Room settings remain synchronized while owner and phase change', async () 
  await f.receive({seats:[{clientId:'other12345',name:'O',loadout:1},{clientId:f.id,name:'A',loadout:0}]});
  assert.equal(n('#roomWorkspacePanel-game').hidden,false);assert.equal(n('#mpRoomPlayerCount').disabled,true);
  await f.receive();assert.equal(n('#mpRoomPlayerCount').disabled,false);await click('#roomWorkspaceTab-chat');assert.equal(f.service.getSnapshot().roomSettingsOpen,false);
+});
+
+function sentSettings(socket, start) {
+  const edits = socket.sent.slice(start).filter(message => message.type === 'settings');
+  return Object.assign({}, ...edits);
+}
+
+test('th09 stays private when the owner changes a rule before the room update arrives', async () => {
+  const f = await fixture({product: 'th09mp'}).live({visibility: 'public'});
+  await mountRoom(f, {panel: {kind: 'game'}});
+  const before = f.socket.sent.length;
+  await select('#mpRoomVisibility', 'private');
+  await click('#mpReworkPoFV');
+  const {visibility, reworkPoFV} = sentSettings(f.socket, before);
+  assert.equal(visibility, 'private');
+  assert.equal(reworkPoFV, true);
+});
+
+for (const product of ['th02mp', 'th04mp', 'th05mp']) test(`${product} keeps both stock edits before the room update arrives`, async () => {
+  const f = await fixture({product}).live();
+  await mountRoom(f, {panel: {kind: 'game'}});
+  const prefix = product === 'th05mp' ? '#mpTh05' : '#mpPc98';
+  const before = f.socket.sent.length;
+  await select(prefix + 'InitialSpares', '1');
+  await select(prefix + 'InitialBombs', '0');
+  const sent = sentSettings(f.socket, before);
+  assert.equal(sent.initialSpares, 1);
+  assert.equal(sent.initialBombs, 0);
+  await f.receive({initialSpares: sent.initialSpares, initialBombs: sent.initialBombs});
+  assert.equal(n(prefix + 'InitialSpares').value, '1');
+  assert.equal(n(prefix + 'InitialBombs').value, '0');
 });
 
 for (const product of ['th02mp', 'th04mp']) test(`${product} challenge settings follow the synchronized room`, async () => {
