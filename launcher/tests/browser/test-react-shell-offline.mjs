@@ -33,10 +33,26 @@ try {
       const page = await context.newPage();
       const errors = [], missingAssets = [];
       page.on('pageerror', error => errors.push(error.message));
-      page.on('requestfailed', request => {
-        if (new URL(request.url()).origin === base.origin &&
-          ['script', 'stylesheet'].includes(request.resourceType())) missingAssets.push(request.url());
+      const assets = new WeakMap(), canceled = new Set();
+      let navigation = 0;
+      page.on('request', request => {
+        if (request.isNavigationRequest() && request.frame() === page.mainFrame()) navigation++;
+        const type = request.resourceType();
+        if (['script', 'stylesheet'].includes(type) && new URL(request.url()).origin === base.origin) {
+          assets.set(request, `${navigation} ${type} ${request.url()}`);
+        }
       });
+      function recordAsset(request) {
+        const key = assets.get(request);
+        if (!key) return;
+        const response = request.response(), failure = request.failure();
+        if (response?.status() >= 400) missingAssets.push([key, response.status()]);
+        else if (failure?.errorText === 'net::ERR_ABORTED' && request.initiator()?.type === 'parser') canceled.add(key);
+        else if (failure) missingAssets.push([key, failure.errorText]);
+        else if (response?.ok()) canceled.delete(key);
+      }
+      page.on('requestfailed', recordAsset);
+      page.on('requestfinished', recordAsset);
       await page.setViewport({width, height:800, hasTouch:width < 780, isMobile:width < 780});
       await page.goto(base.href, {waitUntil:'domcontentloaded'});
       await page.waitForFunction(expected => navigator.serviceWorker.getRegistration()
@@ -46,6 +62,15 @@ try {
       await page.waitForSelector(book, {visible:true});
       await page.setCacheEnabled(false);
       await page.setOfflineMode(true);
+      const target = await context.waitForTarget(candidate => candidate.type() === 'service_worker' && candidate.url() === worker);
+      const appShell = await target.worker();
+      await appShell.client.send('Network.enable');
+      await appShell.client.send('Network.setCacheDisabled', {cacheDisabled:true});
+      await appShell.client.send('Network.emulateNetworkConditionsByRule', {
+        matchedNetworkConditions:[{urlPattern:'', offline:true, latency:0, downloadThroughput:-1, uploadThroughput:-1}],
+      });
+      const reachable = await appShell.evaluate(() => fetch(self.location.href, {cache:'no-store'}).then(() => true, () => false));
+      assert.equal(reachable, false, 'App Shell service worker still has network access');
 
       async function assertOffline(response, path, selector) {
         assert.ok(response?.ok() && response.fromServiceWorker(), path + ' did not load from the App Shell');
@@ -73,7 +98,7 @@ try {
       await page.goto(base.href, {waitUntil:'domcontentloaded'});
       await assertOffline(await page.reload({waitUntil:'domcontentloaded'}), '/ (reload)', book);
       assert.deepEqual(errors, [], width + 'px offline errors');
-      assert.deepEqual(missingAssets, [], width + 'px offline script and stylesheet requests');
+      assert.deepEqual([...missingAssets, ...canceled], [], width + 'px offline script and stylesheet requests');
       console.log('PASS ' + width + 'px: offline Launcher routes and reload');
     } finally {await context.close();}
   }
