@@ -41,3 +41,26 @@ test('native clocks and receipt domains are isolated by game',()=>{
     assert.equal(normalizeMatch(game,{game,start:0,frames:1,characters:[0,COMPETITIONS[game].characters]}),null);
   }
 });
+
+test('the Host chooses the account origin and never forwards cookies or follows redirects',async t=>{
+  const origin='https://api.example.test';
+  const calls=[];
+  t.mock.method(globalThis,'fetch',async (url,options)=>{
+    calls.push({url,options});
+    return Response.json({receipt:'ok'});
+  });
+  for(const game of ['th03','th075','th09']){
+    const queue=createReplayUploads(game,{apiOrigin:origin});
+    const ticket={...grant(game),apiOrigin:'https://elsewhere.example'};
+    const bytes=Uint8Array.of(1,2,3);
+    queue.capture(ticket.session,ticket.start,bytes);
+    assert.equal(await queue.request(ticket),'ok');
+    const {url,options}=calls.at(-1);
+    assert.equal(url,origin+'/api/v1/'+game+'/replays');
+    assert.equal(options.credentials,'omit');
+    assert.equal(options.redirect,'error');
+    assert.equal(options.headers.Authorization,'Bearer '+ticket.token);
+    assert.deepEqual(options.body,bytes);
+    queue.close();
+  }
+});

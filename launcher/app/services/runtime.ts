@@ -1,3 +1,4 @@
+import {accountOrigin} from '../navigation/addresses';
 import {createReplayUploads} from '../../../common/browser/competition-replay-upload.mjs';
 import {isCompetition} from '../../../common/contracts/competition.mjs';
 // Selective service extraction from the audited candidate. Main remains the
@@ -282,7 +283,16 @@ interface Waiter { token: RuntimeSessionToken; kind: 'ready' | 'first-frame'; re
 export function createRuntimeService(options: RuntimeServiceOptions) {
   const host = options.hostWindow ?? window as unknown as RuntimeHost;
   const replayUploads=new Map<string,ReturnType<typeof createReplayUploads>>();
-  const replayQueue=(game:string)=>{let queue=replayUploads.get(game);if(!queue){queue=createReplayUploads(game);replayUploads.set(game,queue);}return queue;};
+  const apiOrigin = accountOrigin();
+  const uploadHostedTh09Replay: typeof uploadTh09Replay = (grant, bytes) => uploadTh09Replay(grant, bytes, apiOrigin);
+  function replayQueue(game: string) {
+    let queue = replayUploads.get(game);
+    if (!queue) {
+      queue = createReplayUploads(game, {apiOrigin});
+      replayUploads.set(game, queue);
+    }
+    return queue;
+  }
   function captureReplay(input:{game:string;session:string;start:number;epoch:number;bytes:Uint8Array}){
     const current=getInputContext();
     if(input?.epoch!==current.epoch||input?.game!==current.game||!isCompetition(input.game))return;
@@ -1627,7 +1637,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     if(host.__eaglerCaptureReplayV1===captureReplay)delete host.__eaglerCaptureReplayV1;
     for(const queue of replayUploads.values())queue.close();
     if (host.__eaglerReadRuntimeMusicV1 === provideMusic) delete host.__eaglerReadRuntimeMusicV1;
-    if (host.__eaglerUploadTh09ReplayV1 === uploadTh09Replay) delete host.__eaglerUploadTh09ReplayV1;
+    if (host.__eaglerUploadTh09ReplayV1 === uploadHostedTh09Replay) delete host.__eaglerUploadTh09ReplayV1;
     listeners.clear();
     eventListeners.clear();
     roomReturnListeners.clear();
@@ -1662,7 +1672,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
   }
   host.__eaglerPrepareManagedRuntimeDataV1 = provideData;
   host.__eaglerReadRuntimeMusicV1 = provideMusic;
-  host.__eaglerUploadTh09ReplayV1 = uploadTh09Replay;
+  host.__eaglerUploadTh09ReplayV1 = uploadHostedTh09Replay;
   host.__eaglerCaptureReplayV1=captureReplay;
   host.addEventListener('message', onMessage); frame.addEventListener('load', onLoad);
   return Object.freeze({ requestReplayUpload, prepare, prepareWithReady, checkPreparedCodeUpdate, prepareRoomPreview, configurePreparedRoom, returnToRoom, launch, checkMultiplayer, sync, close, cancel, dispose, disposeDetachedFrame, withFileSession, send: request, cancelTitleNetwork, postInput, spectatorRoomState, getInputContext, getMidiEventContext, getLauncherControlContext, extendOggResources,
