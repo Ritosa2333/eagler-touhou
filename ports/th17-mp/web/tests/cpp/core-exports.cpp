@@ -82,7 +82,31 @@ API(program_count) u32 program_count(EclProgram* p){return p->definitions.size()
 API(program_name) const char* program_name(EclProgram* p,u32 n){return n<p->definitions.size()?p->subroutine(n).name.c_str():nullptr;}
 API(program_instruction) const EclInstruction* program_instruction(EclProgram* p,u32 n){if(n>=p->definitions.size())return nullptr;const auto& def=p->definitions[n];return reinterpret_cast<const EclInstruction*>(def.file->bytes.data()+p->subroutine(n).offset+16);}
 API(program_find) const EclInstruction* program_find(EclProgram* p,const char* name){return p->find(name);}
-API(anm_vm_interpolation) const void* anm_vm_interpolation(AnmVm* p,u32 kind){auto& i=p->interpolators;switch(kind){case 0:return &i.position;case 1:return &i.color;case 2:return &i.alpha;case 3:return &i.rotation;case 4:return &i.angle;case 5:return &i.scale;case 6:return &i.secondary_scale;case 7:return &i.uv_scale;case 8:return &i.secondary_color;case 9:return &i.secondary_alpha;case 10:return &i.uv_x;default:return &i.uv_y;}}
+static void* interpolation_channel(AnmInterpolators& curves, u32 kind) {
+    switch (kind) {
+    case 0: return &curves.edit_position();
+    case 1: return &curves.edit_color();
+    case 2: return &curves.edit_alpha();
+    case 3: return &curves.edit_rotation();
+    case 4: return &curves.edit_angle();
+    case 5: return &curves.edit_scale();
+    case 6: return &curves.edit_secondary_scale();
+    case 7: return &curves.edit_uv_scale();
+    case 8: return &curves.edit_secondary_color();
+    case 9: return &curves.edit_secondary_alpha();
+    case 10: return &curves.edit_uv_x();
+    case 11: return &curves.edit_uv_y();
+    default: return nullptr;
+    }
+}
+API(anm_vm_interpolation) const void* anm_vm_interpolation(const AnmVm* vm, u32 kind) {
+    static AnmInterpolators copy;
+    copy = vm->interpolators;
+    return interpolation_channel(copy, kind);
+}
+API(anm_vm_edit_interpolation) void* anm_vm_edit_interpolation(AnmVm* vm, u32 kind) {
+    return interpolation_channel(vm->interpolators, kind);
+}
 API(std_create) StageResource* std_create(){return new StageResource;}
 API(std_delete) void std_delete(StageResource* p){delete p;}
 API(std_open) u32 std_open(StageResource* p,const u8* in,u32 n){return p->open(in,n);}
