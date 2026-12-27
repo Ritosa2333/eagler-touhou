@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import test from 'node:test';
+import {practiceFixture, key} from '../../ports/th128/tests/thprac128/imgui-fixture.mjs';
 import {
   createThprac128Session as createSession,
   thprac128SectionChoices as choices,
+  thprac128Label,
   THPRAC128_SECTIONS,
 } from '../../ports/th128/site/runtime/thprac128.mjs';
 
@@ -35,12 +37,36 @@ for (const [language, locale] of ['zh', 'en', 'ja'].entries()) {
   });
 }
 
-test('th128 passes the selected section to the practice session and validates Extra phases', () => {
-  for (const {stage, id} of sections) {
-    const session = createSession({stage: stage - 1, section: id}, stage === 16 ? 4 : 1);
-    assert.equal(session.params.stage, stage - 1);
-    assert.equal(session.params.section, id);
+test('th128 starts each fixed practice section from its named menu route', () => {
+  const label = name => thprac128Label(name, 'en');
+  for (const {id, name, stage, mid} of sections) {
+    const route = name.split('_')[1];
+    const selection = {
+      [label('TH128_START')]: route === 'EX' ? 3 : 'ABC'.indexOf(route[0]),
+      [label('TH_WARP')]: mid ? 2 : 3,
+    };
+    if (route !== 'EX') {
+      selection[label('TH128_PATH')] = Number(route[1]) - 1;
+      selection[label('TH_STAGE')] = Number(route[2]) - 1;
+    }
+    const {menu, render, launches} = practiceFixture();
+    menu.open();
+    const fields = render(selection);
+    const group = label(mid ? 'TH_MID_STAGE' : 'TH_END_STAGE');
+    for (const [field, value] of Object.entries({...selection, [group]: id})) {
+      const control = fields.get(field);
+      assert.ok(control?.enabled && control.options.some(option => option.value === value), `${name} ${field} ${value}`);
+    }
+    render({[group]: id});
+    menu.keyDown(key('KeyZ'));
+    assert.equal(launches.length, 1, name);
+    const {params} = launches[0].session;
+    assert.equal(params.stage, stage - 1, name);
+    assert.equal(params.section, id, name);
   }
+});
+
+test('th128 validates Extra phases and dialogue availability', () => {
   for (let phase = 0; phase < 4; phase++) {
     assert.equal(createSession({stage: 15, section: 156, phase}, 4).params.phase, phase);
   }
