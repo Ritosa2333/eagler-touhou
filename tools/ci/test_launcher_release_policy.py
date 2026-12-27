@@ -34,17 +34,19 @@ class LauncherReleasePolicy(unittest.TestCase):
         if not jq:
             self.skipTest("jq is required to execute the publication scope filter")
         step = next(step for step in self.workflow()["jobs"]["plan"]["steps"] if step.get("id") == "plan")
-        expression = re.search(r'''if ! jq -e --arg hosted "[^"]+" '([^']+)' ''', step["run"])[1]
+        registry, expression = re.search(r'''if ! jq -e --arg hosted "[^"]+" --slurpfile originals (\S+) '([^']+)' ''', step["run"]).groups()
         def accepted(hosted='', **overrides):
             update = dict(game="th143", rebuild=True, resources=False, newGame=True, managedImport=True, testOnly=True)
             update.update(overrides)
-            return subprocess.run([jq, "-e", "--arg", "hosted", hosted, expression], input=json.dumps(dict(removedGames=[], updates=[update])),
+            return subprocess.run([jq, "-e", "--arg", "hosted", hosted, "--slurpfile", "originals", str(ROOT / registry), expression], input=json.dumps(dict(removedGames=[], updates=[update])),
                                   text=True, capture_output=True).returncode == 0
         self.assertTrue(accepted())
         self.assertTrue(accepted(game="th03", newGame=False, managedImport=False))
         self.assertTrue(accepted(game="th02", newGame=False, managedImport=False, resources=True))
         self.assertTrue(accepted(game="th03", newGame=False, managedImport=False, resources=True))
-        self.assertFalse(accepted(game="th04", newGame=False, managedImport=False, resources=True))
+        self.assertTrue(accepted(game="th04", newGame=False, managedImport=False, resources=True))
+        self.assertFalse(accepted(game="th04", newGame=False, managedImport=False, resources=True, rebuild=False))
+        self.assertFalse(accepted(game="th05", newGame=False, managedImport=False, resources=True))
         for invalid in [dict(resources=True), dict(managedImport=False), dict(testOnly=False), dict(rebuild=False)]:
             with self.subTest(invalid=invalid):
                 self.assertFalse(accepted(**invalid))

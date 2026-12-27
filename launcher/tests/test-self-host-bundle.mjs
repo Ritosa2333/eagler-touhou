@@ -142,6 +142,8 @@ try {
     await cp(source, target);
   }
   const packagedLauncher = await import(pathToFileURL(resolve(smokeRoot, "lib/client-services-build.mjs")).href);
+  const migration = await import(pathToFileURL(resolve(smokeRoot, "lib/original-resource-update.mjs")).href);
+  assert.deepEqual(migration.sharedFontIds("th04"), ["shared-msgothic", "shared-unifont"]);
   const packagedTH03 = await import(pathToFileURL(resolve(smokeRoot, "lib/th03-data-publication.mjs")).href);
   assert.throws(() => packagedTH03.migrateNativeTH03Data(Buffer.alloc(0)), /Invalid TH03 DATA header/);
   const packagedResult = await packagedLauncher.ensureClientServicesBuild({ force: true });
