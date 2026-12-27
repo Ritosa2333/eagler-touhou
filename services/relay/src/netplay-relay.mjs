@@ -7,6 +7,7 @@ import {Th19SpectatorHistory} from './th19-spectator.mjs';
 import {createRemoteNicknameService} from './account-nickname-source.mjs';
 import {createNicknameService} from '../../../common/server/nicknames/nickname-service.mjs';
 import {normalizeRoomName} from '../../../common/contracts/room-name.mjs';
+import {createRoomChat, normalizeChatText} from './room-chat.mjs';
 import {createAccountServices} from './account-services.mjs';
 import {createNicknameRequestGuard} from '../../../common/server/nicknames/nickname-request-guard.mjs';
 import {normalizePublicNickname} from '../../../common/contracts/public-nickname.mjs';
@@ -341,7 +342,7 @@ function numericRoomCode(id) {
 const accounts = createAccountServices({
   onRetract(event) {
     for(const room of rooms.values()) {
-      broadcastLobby(room,event);
+      if (room.chat) broadcastLobby(room,room.chat.retract(event));
       for(const socket of room.lobbyClients.values())if(socket.accountIdentity?.userId===event.authorId)
         sendLobby(socket,{type:'chat-status',registered:true,authorId:event.authorId,bannedUntil:event.bannedUntil});
     }
@@ -350,7 +351,7 @@ const accounts = createAccountServices({
     if (!Array.isArray(summaries)) return;
     for (const room of rooms.values()) {
       if(competitionForProduct(room.id)!==game)continue;
-      if (room.chatScope === scope) {
+      if (room.instanceId === scope) {
         if (settlement) broadcastLobby(room, {type:game==='th09'?'th09-rating':'competition-rating', room:room.id,settlement:{...settlement,game}});
         if (replayUpload) {
           const grant={...replayUpload,game};
@@ -403,7 +404,7 @@ function announceReplay(room, run, message) {
 }
 function roundRecorder(room, run) {
   return competition && (round => {
-    const report = {...round,game:competitionForProduct(room.id), finishedAt: Date.now(), room: room.chatScope, rated: run.competitionRated !== false};
+    const report = {...round,game:competitionForProduct(room.id), finishedAt: Date.now(), room: room.instanceId, rated: run.competitionRated !== false};
     competition.enqueue(report);
   });
 }
@@ -504,11 +505,12 @@ function rejectRoomCreation(socket) {
   socket.close(4008, 'room creation limit');
 }
 
-function newRoom(id, chatScope = 'room-' + randomUUID()) {
+function newRoom(id, previous) {
   const multiplayer = multiplayerPolicyForRoomId(id);
   return {
     id,
-    chatScope,
+    instanceId: previous?.instanceId ?? 'room-' + randomUUID(),
+    chat: previous?.chat ?? (chat && createRoomChat()),
     th15: id.startsWith("th15mp-"),
     createdAt: Date.now(),
     lastActivityAt: Date.now(),
@@ -1983,7 +1985,7 @@ function switchLobbyProduct(room, product) {
   if (!code || typeof product !== 'string' || !multiplayerConfigForProduct(product)) return false;
   const targetId = `${product}-${code}`;
   if (rooms.has(targetId) || !abuseGuard.moveRoom(room.id, targetId)) return false;
-  const next = newRoom(targetId, room.chatScope);
+  const next = newRoom(targetId, room);
   const previous = room.lobby;
   next.lobby.visibility = previous.visibility;
   next.lobby.roomName = previous.roomName;
@@ -2151,11 +2153,13 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       })),
     },
   });
-  void chat?.history(room.chatScope).then(history=>{
-    if (room.lobbyClients.get(clientId)!==socket) return;
-    const entries = history.entries.map(message=>({...message,room:room.id}));
-    sendLobby(socket,{type:'chat-history',...history,room:room.id,entries});
-  }).catch(()=>{});
+  if (room.chat) sendLobby(socket, room.chat.history(room));
+  if (competition && competitionForProduct(room.id)) {
+    void competition.history(room.instanceId).then(({ratings}) => {
+      if (room.lobbyClients.get(clientId) === socket && ratings?.length)
+        sendLobby(socket, {type:'competition-history', room:room.id, ratings});
+    }).catch(() => {});
+  }
   listenTogether?.sync(room, clientId);
   if (pendingDisconnect || resumingSeat) broadcastLobby(room);
   let probeBudget = 0,
@@ -2497,18 +2501,30 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       const reporting=message.type==='chat-report';
       const accountIdentity=account?.userId && account.sessionId ? {userId:account.userId,sessionId:account.sessionId} : null;
       if(!reporting && !accountIdentity){fail('sign-in-required');return;}
-      if(reporting ? !Number.isSafeInteger(message.messageId) || message.messageId<1 || (message.reason !== undefined && (typeof message.reason !== 'string' || !message.reason.trim() || message.reason.trim().length>500))
-        :typeof message.text!=='string' || message.text.length>500 || message.serial!==room.lobby.startSerial){fail('invalid-message');return;}
+      const text = reporting ? undefined : normalizeChatText(message.text);
+      if (reporting ? !Number.isSafeInteger(message.messageId) || message.messageId < 1 ||
+          (message.reason !== undefined && (typeof message.reason !== 'string' || !message.reason.trim() || message.reason.trim().length > 500))
+        : !text || message.serial !== room.lobby.startSerial) {fail('invalid-message');return;}
       const pending=reporting?'pendingChatReport':'pendingChatSend';
       if(socket[pending]){fail(reporting?'report-in-progress':'send-rate-limited');return;}
       socket[pending]=true;
+      const reporter = accountIdentity ?? {clientId};
       const task = reporting
-        ? chat.report({...(accountIdentity || {clientId}), room:room.chatScope, messageId:message.messageId,
-            ...(message.reason !== undefined ? {reason:message.reason.trim()} : {})}, socket.relayAddress)
-        : chat.send({...accountIdentity, room:room.chatScope, clientId, serial:room.lobby.startSerial, seat, spectator, text:message.text});
-      void task.then(result=>{
-        if(!reporting && result && rooms.get(room.id)===room)broadcastLobby(room,{...result,room:room.id});
-        if(room.lobbyClients.get(clientId)===socket)sendLobby(socket,{type:'chat-result',action:message.type,ok:true});
+        ? chat.report({...reporter, room:room.instanceId, messageId:message.messageId,
+            evidence:room.chat.evidence(message.messageId, reporter), reason:message.reason?.trim()}, socket.relayAddress)
+        : chat.authorize(accountIdentity);
+      void task.then(checkedAt => {
+        if (room.lobbyClients.get(clientId) !== socket || rooms.get(room.id) !== room) return;
+        if (!reporting) {
+          if (room.lobby.startSerial !== message.serial || socket.accountIdentity !== account ||
+              (spectator ? !room.lobby.spectators.has(clientId) : lobbySeatOf(room,clientId) !== seat)) {
+            fail('not-in-room');
+            return;
+          }
+          const entry = room.chat.append(account, {clientId, serial:message.serial, seat, text, createdAt:checkedAt});
+          broadcastLobby(room,{...entry, room:room.id});
+        }
+        sendLobby(socket,{type:'chat-result',action:message.type,ok:true});
       }).catch(error=>{
         if(room.lobbyClients.get(clientId)===socket)fail(error.code || 'service-unavailable',error.retryAt);
       }).finally(()=>{socket[pending]=false;});

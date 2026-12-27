@@ -332,7 +332,7 @@ test('settlement chat uses a plain bot until the published account is available'
   assert.equal(row.querySelector('.chat-avatar, a'),null);
 
   const authorProfile={name:'Ritosa',avatar:'1234567890abcdef'};
-  await act(()=>model.receive({type:'chat-history',room,throughId:0,entries:[],ratings:[{...settlement,authorProfile}]}));
+  await act(()=>model.receive({type:'competition-history',room,ratings:[{...settlement,authorProfile}]}));
   assert.equal(env.document.querySelectorAll('#mpRoomChat .room-chat-entry').length,1);
   for (const view of ['#mpRoomChat','.mp-quick-chat-log']) {
     assert.equal(query(`${view} .chat-role`).textContent,'bot');

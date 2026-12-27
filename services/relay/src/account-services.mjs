@@ -22,7 +22,6 @@ export function createAccountServices({env = process.env, onRetract, onStored, f
   if (roomNamespace && !/^[a-z][a-z0-9-]{0,15}$/.test(roomNamespace)) throw Error('Invalid chat room namespace');
   const storageRoom = room => roomNamespace ? roomNamespace + ':' + room : room;
   const scopedInput = input => roomNamespace && input.room ? {...input, room: storageRoom(input.room)} : input;
-  const roomMessage = (message, room) => roomNamespace ? {...message, room} : message;
   const stop = new AbortController();
   async function call(path, body, service = 'chat') {
     const response = await request(new URL(`/api/internal/${service}/${path}`, base), {
@@ -54,9 +53,10 @@ export function createAccountServices({env = process.env, onRetract, onStored, f
   });
   const competition = outbox ? {
     enqueue: outbox.enqueue,
+    history: room => call('history?room=' + encodeURIComponent(storageRoom(room)), undefined, 'competition'),
     replayReceipt: (receipt, game) => verifyReplayReceipt(secret, receipt, Date.now(), game),
   } : undefined;
-  const chat = chatEnabled ? createChat({call, stop, ticketKey, storageRoom, scopedInput, roomMessage, onRetract}) : undefined;
+  const chat = chatEnabled ? createChat({call, stop, ticketKey, scopedInput, onRetract}) : undefined;
   return {
     identity, chat, competition,
     close() {
@@ -66,7 +66,7 @@ export function createAccountServices({env = process.env, onRetract, onStored, f
   };
 }
 
-function createChat({call, stop, ticketKey, storageRoom, scopedInput, roomMessage, onRetract}) {
+function createChat({call, stop, ticketKey, scopedInput, onRetract}) {
   const removed = new Map();
   let cursor = 0;
   async function poll() {
@@ -76,14 +76,9 @@ function createChat({call, stop, ticketKey, storageRoom, scopedInput, roomMessag
         for (const event of events) {
           if (!Number.isSafeInteger(event.id) || event.id <= cursor) continue;
           cursor = event.id;
-          removed.set(event.userId, Math.max(removed.get(event.userId) || 0, event.throughId));
+          removed.set(event.userId, Math.max(removed.get(event.userId) || 0, event.createdAt));
           if (removed.size > 10000) removed.delete(removed.keys().next().value);
-          onRetract?.({
-            type: 'chat-retract',
-            authorId: event.userId,
-            throughId: event.throughId,
-            bannedUntil: event.bannedUntil,
-          });
+          onRetract({authorId:event.userId, createdAt:event.createdAt, bannedUntil:event.bannedUntil});
         }
       } catch {
         if (!stop.signal.aborted)
@@ -100,26 +95,28 @@ function createChat({call, stop, ticketKey, storageRoom, scopedInput, roomMessag
     }
   }
   if (onRetract) void poll();
+  const cooldown = new Map();
+  const status = ({userId, sessionId}) => call('status', {userId, sessionId});
   return {
-    async history(room) {
-      const data = await call('history?room=' + encodeURIComponent(storageRoom(room)));
-      return {
-        ...data,
-        entries: data.entries.filter((message) => message.messageId > (removed.get(message.authorId) || 0))
-          .map(message => roomMessage(message, room)),
-      };
-    },
-    status: (account) =>
-      call(
-        'status?userId=' + encodeURIComponent(account.userId) + '&sessionId=' + encodeURIComponent(account.sessionId),
-      ),
-    async send(input) {
-      const message = await call('messages', scopedInput(input));
-      return message.messageId > (removed.get(message.authorId) || 0) ? roomMessage(message, input.room) : null;
+    status,
+    async authorize(account) {
+      const {userId} = account;
+      const {bannedUntil, checkedAt} = await status(account);
+      if (!Number.isSafeInteger(checkedAt) || !Number.isSafeInteger(bannedUntil)) throw Error('Invalid chat status');
+      if (bannedUntil === -1 || bannedUntil > checkedAt || checkedAt <= (removed.get(userId) || 0))
+        throw Object.assign(Error('Chat unavailable'), {code:'chat-banned', retryAt:bannedUntil});
+      const now = Date.now();
+      for (const [id, until] of cooldown) {
+        if (until > now) break;
+        cooldown.delete(id);
+      }
+      if (cooldown.has(userId)) throw Object.assign(Error('Chat cooldown'), {code:'send-rate-limited',retryAt:cooldown.get(userId)});
+      cooldown.set(userId, now + 750);
+      return checkedAt;
     },
     report(input, address) {
       const report = input.userId ? input : {
-        ...input,
+        room:input.room, messageId:input.messageId, evidence:input.evidence, reason:input.reason,
         guestKey: 'guest:' + createHmac('sha256',ticketKey).update('chat-report-ip:').update(nicknameAddressScope(address)).digest('hex'),
       };
       return call('reports', scopedInput(report));

@@ -23,14 +23,12 @@ test('admitted players confirm each game through Relay, receive grants and annou
       res.end('{"code":"service-unavailable"}');
       return;
     }
-    if (req.url.endsWith('/chat/messages')) {
-      const input = JSON.parse(body);
-      res.end(JSON.stringify({type:'free-chat',messageId:1,clientId:input.clientId,name:input.userId,
-        authorId:input.userId,profile:{username:input.userId},seat:input.seat,serial:input.serial,text:input.text}));
+    if (req.url.endsWith('/chat/status')) {
+      res.end(JSON.stringify({checkedAt:Date.now(),bannedUntil:0}));
       return;
     }
     if(req.url.includes('/chat/events')){await new Promise(resolve=>setTimeout(resolve,100));res.end('[]');return;}
-    if(req.url.includes('/chat/history')){res.end('{"entries":[],"throughId":0}');return;}
+    if(req.url.includes('/competition/history')){res.end('{"ratings":[]}');return;}
     if(req.url.endsWith('/rounds')){
       const round=JSON.parse(body);requests.push({path:req.url,round});
       res.end(JSON.stringify({players:[{games:1,wins:1},{games:1,wins:0}],
@@ -67,13 +65,14 @@ test('admitted players confirm each game through Relay, receive grants and annou
         await wait(()=>messages.some(m=>m.room?.seats?.[seat]?.clientId===id),'seat admission');
         clients.push({socket,messages});
       }
-      clients[0].socket.send(JSON.stringify({type:'free-chat',serial:0, text:'hello', profile:{username:'someone_else'}}));
+      const speaker = game === 'th09' ? 1 : 0;
+      clients[speaker].socket.send(JSON.stringify({type:'free-chat',serial:0, text:'hello', profile:{username:'someone_else'}}));
       if (unavailable) {
         await wait(()=>clients[0].messages.some(m=>m.type==='chat-result' && !m.ok && m.code==='service-unavailable'),'API unavailable');
         clients[0].socket.send(JSON.stringify({type:'quick-chat',serial:0,phrase:'thanks'}));
         await wait(()=>clients[1].messages.some(m=>m.type==='quick-chat' && m.phrase==='thanks'),'offline quick chat');
       } else {
-        await wait(()=>clients[1].messages.some(m=>m.type==='free-chat' && m.profile?.username==='alice'),'verified chat author');
+        await wait(()=>clients[1-speaker].messages.some(m=>m.type==='free-chat' && m.profile?.username===(speaker ? 'bob' : 'alice')),'verified chat author');
       }
       for(const c of clients)c.socket.send(JSON.stringify({type:'set-ready',ready:true}));
       await wait(()=>clients[0].messages.some(m=>m.room?.seats?.slice(0,2).every(s=>s?.ready)),'ready');

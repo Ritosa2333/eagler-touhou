@@ -30,8 +30,10 @@
 | `EAGLER_NETPLAY_ACCOUNT_CHAT=0` | 关闭自由聊天、举报和撤回轮询，保留身份校验、快捷聊天和已配置的战绩上报。 |
 | `ACCOUNT_API_INTERNAL_URL` | 默认 `http://127.0.0.1:18410`。聊天和战绩通过内部接口访问。 |
 | `CHAT_BRIDGE_SECRET` | 内部请求凭据。缺省使用 `ACCOUNT_RELAY_SECRET`。 |
-| `ACCOUNT_CHAT_ROOM_NAMESPACE` | 为共用存储的部署区分房间。 |
+| `ACCOUNT_CHAT_ROOM_NAMESPACE` | 为共用账号服务的部署区分房间实例。 |
 | `EAGLER_NETPLAY_COMPETITION_OUTBOX` | SQLite 文件路径。配置后持久排队上报战绩，接口恢复后按顺序重试。 |
+
+自由聊天只在 Relay 内存中保留每个房间最近 50 条。最后一名成员离开且重连宽限期结束后，房间和聊天记录一起释放。发送前只查询账号的会话和禁言状态。收到举报时，Relay 按消息编号提取原文和同房间前后各至多两条消息。账号服务保存举报证据和处理结果。战绩历史通过独立接口获取。
 
 账号接口不可用时，快捷聊天、建房和游戏继续运行。用保护服务进程的环境文件存放密钥。网页构建和静态目录都不需要密钥。
 
