@@ -34,6 +34,10 @@ export function checkRuns(selected) {
   return runs;
 }
 
+export function workspaceRuns() {
+  return checkRuns(targets()).filter(({gate}) => gate.project === 'workspace');
+}
+
 export function selectedSources(id, env = process.env) {
   const gate = gates.find(item => item.id === id);
   if (!gate) throw new Error('Unknown source check ' + id);

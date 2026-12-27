@@ -1,11 +1,3 @@
-// Single owner for the default automated gate. package.json may expose
-// convenience commands, but it is not a second registry of what `check` means.
-//
-// Test-plan membership is scheduling, not architectural authority. Every test
-// remains subject to docs/ARCHITECTURE.md "Testing architecture": existing
-// source-shape/change-detector tests are not grandfathered, and a correct
-// refactor should rewrite/delete a brittle test rather than preserve the old
-// implementation solely to keep this list green.
 export const FRONTEND_TEST_PATTERNS = Object.freeze({
   unit: Object.freeze(['tests/react-main/*.test.mjs']),
   support: Object.freeze(['tests/support/*.test.mjs']),

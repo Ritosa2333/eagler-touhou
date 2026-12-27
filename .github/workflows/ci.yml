@@ -165,6 +165,14 @@ jobs:
     - run: python3 -m unittest discover -s services/edge-home -p 'test_sync.py'
     - run: node launcher/scripts/audit-publication.mjs --workspace
     - run: node launcher/scripts/audit-publication.mjs --directory=services/edge-home
+    - uses: oven-sh/setup-bun@v2
+      with:
+        bun-version-file: launcher/.bun-version
+    - run: bun run install:locked
+      working-directory: launcher
+    - run: git submodule update --init --depth=1 -- ':(glob)ports/*/vendored/SDL'
+    - run: node --test tools/ports/check.test.mjs
+    - run: node tools/ports/check.mjs --shared-workspace
   source-contracts:
     needs: scope
     if: ${{ needs.scope.outputs.affected != '["launcher"]' }}

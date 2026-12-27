@@ -1,13 +1,25 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {readdirSync} from 'node:fs';
 import {targets} from '../../tools/ports/inputs.mjs';
 import {STATUS_SCHEMA, checkStates, validateStatusReport} from '../../tools/ports/status.mjs';
-import {checkRuns, selectedDirectories, selectedSources} from '../../tools/ports/shared-checks.mjs';
+import {checkRuns, selectedDirectories, selectedSources, workspaceRuns} from '../../tools/ports/shared-checks.mjs';
 
 const sample = targets().filter(({game}) => ['th05', 'th06', 'th12'].includes(game));
 const runs = checkRuns(sample);
 const select = id => runs.filter(run => run.gate.id === id);
 const keys = group => group.map(({game, variant}) => game + '/' + variant).sort();
+
+test('all runtime Vitest files have a workspace check and run once per selected group', () => {
+  const runs = workspaceRuns();
+  const registered = new Set(runs.flatMap(({gate}) => gate.files));
+  const names = readdirSync(import.meta.dirname, {recursive:true});
+  for (const name of names.filter(name => name.endsWith('.vitest.mjs'))) {
+    assert.ok(registered.has('tests/runtime/' + name.replaceAll('\\', '/')), name);
+  }
+  assert.equal(new Set(runs.map(run => run.label)).size, runs.length);
+  for (const {label, gate} of runs) assert.equal(new Set(gate.files).size, gate.files.length, label);
+});
 
 test('a clock failure belongs to the game that ran it', () => {
   const clocks = select('normal-presentation');
@@ -49,7 +61,7 @@ test('playback checks follow the two bundled SDL samples across build changes', 
 });
 
 test('playback checks each selected SDL source once', () => {
-  const audio = checkRuns(targets()).filter(run => run.gate.id === 'sdl-web-audio');
+  const audio = workspaceRuns().filter(run => run.gate.id === 'sdl-web-audio');
   for (const game of ['th06', 'th07']) {
     const applicable = audio.filter(run => run.targets.some(target => target.game === game));
     assert.equal(applicable.length, 1);

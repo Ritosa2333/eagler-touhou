@@ -2,7 +2,7 @@
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {resolve, relative, delimiter} from 'node:path';
 import {spawnSync, execFileSync} from 'node:child_process';
-import {checkRuns} from './shared-checks.mjs';
+import {checkRuns, workspaceRuns} from './shared-checks.mjs';
 import {PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
 import {targets, root, inspectInputs, sourceDependencies, sourceIdentity, slash} from './inputs.mjs';
 import {checkRuntimeSource, runtimeSources} from './runtime-contracts.mjs';
@@ -129,7 +129,20 @@ function compactRecord(record) {
 
 async function main(args) {
   if (args.includes('--help')) {
+    console.log('node tools/ports/check.mjs --shared-workspace');
     console.log('node tools/ports/check.mjs [--game=th08] [--variant=normal|multiplayer|both] [--write-status|--check-status] [--output=DIR]');
+    return;
+  }
+  if (args.length === 1 && args[0] === '--shared-workspace') {
+    const runs = workspaceRuns();
+    if (!runs.length) throw new Error('No shared workspace tests selected');
+    for (const {gate, label, env} of runs) {
+      console.log(label);
+      const command = sharedCheckInvocation(gate);
+      execFileSync(command.executable, command.args, {
+        cwd:resolve(root, 'launcher'), stdio:'inherit', env:{...process.env, ...env}, windowsHide:true,
+      });
+    }
     return;
   }
   const options = parseArgs(args);
