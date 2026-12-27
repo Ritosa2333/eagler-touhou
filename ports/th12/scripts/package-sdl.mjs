@@ -31,7 +31,7 @@ for(const source of sources){
   fs.writeFileSync(path.join(out,outputNames.get(source)),bytes);
 }
 fs.writeFileSync(path.join(out,'th12.html'),fs.readFileSync(path.join(root,'site/sdl.html'),'utf8').replace('./game-sdl.mjs','./game.mjs').replace('<link rel="stylesheet" href="./game.css">','<style>'+fs.readFileSync(path.join(root,'site/game.css'),'utf8')+'</style>'));
-fs.writeFileSync(path.join(out,'manifest.json'),JSON.stringify({game:'th12',protocol:'eagler-touhou/1',adapter:'cpp-sdl3-gles',version:'0.5.0-sdl',profile:'normal',completeAdapter:true,features:{thprac:build.features?.thprac!==false,languages:true,focusHitbox:false},music:['ogg-stream','ogg-full','none'],touchReplay:true,sourceSha256:build.sourceSha256},null,2)+'\n');
+fs.writeFileSync(path.join(out,'manifest.json'),JSON.stringify({game:'th12',protocol:'eagler-touhou/1',adapter:'cpp-sdl3-gles',version:'0.5.0-sdl',profile:'normal',completeAdapter:true,features:{thprac:build.features.thprac,languages:true,focusHitbox:false},music:['ogg-stream','ogg-full','none'],touchReplay:true,sourceSha256:build.sourceSha256},null,2)+'\n');
 fs.writeFileSync(path.join(out,'crash-code-identities.json'),JSON.stringify({schema:'eagler-touhou/crash-code-identities/1',game:'th12',files:['core.mjs','core.wasm'].map(name=>{const bytes=fs.readFileSync(path.join(out,name));return {path:name,bytes:bytes.length,sha256:sha(bytes)};})},null,2)+'\n');
 const files=Object.fromEntries([...allowed].filter(name=>name!=='runtime-files.json').sort().map(name=>{const bytes=fs.readFileSync(path.join(out,name));return [name,{bytes:bytes.length,sha256:sha(bytes)}];}));
 fs.writeFileSync(path.join(out,'runtime-files.json'),JSON.stringify({schema:'eagler-touhou/runtime-directory/1',game:'th12',files},null,2)+'\n');
