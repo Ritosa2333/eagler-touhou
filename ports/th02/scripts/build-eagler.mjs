@@ -1,4 +1,4 @@
-import {coopFiles} from '../../../common/browser/pc98-native/files.mjs';
+import {coopFiles} from '../../../common/browser/pc98-native/pack-pc98-native.mjs';
 import {managedMeshFiles} from '../../../common/browser/pack-managed-mesh.mjs';
 import {createHash} from 'node:crypto';
 import {copyFile,mkdir,mkdtemp,readFile,rename,rm,writeFile} from 'node:fs/promises';

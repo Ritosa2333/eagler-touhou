@@ -1,4 +1,4 @@
-import {coopFiles,practicePointer} from '../../../common/browser/pc98-native/files.mjs';
+import {coopFiles,practicePointer} from '../../../common/browser/pc98-native/pack-pc98-native.mjs';
 import {mkdir,readFile,writeFile,copyFile} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
 import {resolve} from 'node:path';

@@ -1,4 +1,4 @@
-import {practicePointer} from '../../../common/browser/pc98-native/files.mjs';
+import {practicePointer} from '../../../common/browser/pc98-native/pack-pc98-native.mjs';
 import {managedMeshFiles, packManagedMesh} from '../../../common/browser/pack-managed-mesh.mjs';
 import {printRuntimeInputs,headerInputs} from '../../../tools/build/runtime-inputs.mjs';
 import {spawn} from 'node:child_process';

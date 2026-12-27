@@ -1,5 +1,5 @@
 // Same runtime ABI and directory layout as ports/th05.
-import {coopFiles,practicePointer} from '../../../common/browser/pc98-native/files.mjs';
+import {coopFiles,practicePointer} from '../../../common/browser/pc98-native/pack-pc98-native.mjs';
 import {spawn} from 'node:child_process';
 import {existsSync,readFileSync,writeFileSync,readdirSync,mkdirSync,copyFileSync} from 'node:fs';
 import {resolve,relative,dirname} from 'node:path';
