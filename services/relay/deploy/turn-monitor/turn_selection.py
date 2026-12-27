@@ -100,9 +100,13 @@ def status(nodes, matrix, state):
                 evaluatedAt=state['evaluatedAt'], nodes=metadata, paths=paths)
 
 
-def select(config):
-    from turn_probe import atomic_json
+def atomic_json(path, value):
+    temporary = path.with_suffix('.next')
+    temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2) + '\n')
+    temporary.replace(path)
 
+
+def select(config):
     matrix = json.loads(pathlib.Path(config['summary']).read_text())
     now = time.time()
     updated = datetime.datetime.fromisoformat(matrix['updatedAt']).timestamp()

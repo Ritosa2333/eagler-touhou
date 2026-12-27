@@ -15,7 +15,7 @@ test('default and mount-only builds enable offline loading on their own origin',
   for (const mountPath of ['/', '/review/']) {
     const {appShell} = reactDeploymentConfig({EAGLER_REACT_MOUNT_PATH: mountPath});
     assert.deepEqual(appShell, {...config, origin: 'same-origin', mountPath});
-    for (const origin of ['https://touhou.vip', 'https://beta.touhou.vip', 'http://localhost:8130']) {
+    for (const origin of ['https://site.example', 'https://beta.site.example', 'http://localhost:8130']) {
       assert.deepEqual(readReactAppShellDeployment(document(appShell), {href: origin + mountPath + 'index.html'}),
         {workerUrl: origin + mountPath + 'app-shell-sw.js', scope: origin + mountPath,
           previousWorkerUrls: [origin + mountPath + 'app-shell-sw-fontfix-1fefcaa790f0.js']});
