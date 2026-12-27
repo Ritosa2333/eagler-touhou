@@ -330,8 +330,9 @@ test('synthetic mounted: reloaded retired touch state and obsolete touch query d
   await until(() => hasOptions('th06') && !mounted.router.state.location.state?.launcherTouchEntry, 'stale touch marker is normalized');
   assert.ok(!hasEditor()); assert.equal(url(), address); assert.equal(mounted.router.state.location.state.unrelated, 7);
   assert.deepEqual(mounted.nativeCalls, [], 'reload does not silently enter native editor capabilities');
-  await React.act(async () => {void mounted.router.navigate('/?game=th06&touchLayout=1&keep=1#retained');});
+  await React.act(async () => {void mounted.router.navigate('/?game=th06&touchLayout=1&keep=a%20b&flag&keep=%2f%2F#retained');});
   await until(() => !mounted.router.state.location.search.includes('touchLayout'), 'old candidate touch query normalizes to parent');
+  assert.equal(url(), '/?game=th06&keep=a%20b&flag&keep=%2f%2F#retained');
   assert.ok(hasOptions('th06')); assert.ok(!hasEditor());
 });
 

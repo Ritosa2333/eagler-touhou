@@ -195,9 +195,11 @@ test('switching and reselecting a title leaves one Back to the original library'
   const home = href();
   await settle(() => controls.navigation.openOptions('th06'));
   assert.equal(controls.navigation.productId, 'th06');
+  assert.equal(href(), '/?keep=a%20b&game=th06#original');
   await settle(() => controls.navigation.openOptions('th07'));
   await settle(() => controls.navigation.openOptions('th07'));
   assert.equal(controls.navigation.productId, 'th07');
+  assert.equal(href(), '/?keep=a%20b&game=th07#original');
   assert.equal(controls.navigation.surface, 'options');
   await settle(() => mounted.router.navigate(-1));
   assert.equal(controls.navigation.surface, 'library');

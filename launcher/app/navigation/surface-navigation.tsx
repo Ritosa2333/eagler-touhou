@@ -66,6 +66,9 @@ const hiddenSelectionKey = 'launcherClosedPlayerSelection';
 const gameEntryKey = 'launcherGameEntry';
 const roomFullscreenKey = 'launcherRoomFullscreen';
 const href = (location: Pick<Location, 'pathname' | 'search' | 'hash'>) => location.pathname + location.search + location.hash;
+function withQuery({pathname, search, hash}: Location, changes: Readonly<Record<string, string | null>>) {
+  return {pathname, search: updateSearchParameters(search, changes), hash};
+}
 function plainState(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? {...value} : {};
 }
@@ -342,13 +345,9 @@ export function SurfaceNavigationProvider({dirty, isEditing, onDiscard, decision
   const retiredGameEntry = navigationType === 'POP' && !playerOpen && gameEntryKey in plainState(location.state);
   useEffect(() => {
     if (pendingRoomReturn.current?.destination === location.key || pendingRoomReturn.current?.appliedKey === location.key) return;
-    const params = new URLSearchParams(location.search);
-    const obsoleteTouchQuery = params.has('touchLayout');
+    const obsoleteTouchQuery = new URLSearchParams(location.search).has('touchLayout');
     if (!staleTouch && !staleHidden && !staleInfo && !retiredLobbyOptions && !retiredForm && !stalePanel && !staleSettings && !retiredGameEntry && !staleLocalLayers && !obsoleteTouchQuery) return;
-    params.delete('touchLayout');
-    const normalizedSearch = params.toString();
-    const search = obsoleteTouchQuery ? (normalizedSearch ? `?${normalizedSearch}` : '') : location.search;
-    void navigate({pathname: location.pathname, search, hash: location.hash},
+    void navigate(withQuery(location, {touchLayout: null}),
       {replace: true, preventScrollReset: true, state: (() => {
         const state = plainState(location.state);
         if (staleTouch || retiredLobbyOptions || obsoleteTouchQuery) delete state[touchEntryKey];
@@ -709,10 +708,6 @@ export function SurfaceNavigationProvider({dirty, isEditing, onDiscard, decision
     return () => { decisions?.setNavigationDecisionOpen(false); };
   }, [applicationDecision, blocker, decisions]);
 
-  function target(params: URLSearchParams) {
-    const search = params.toString();
-    return {pathname: location.pathname, search: search ? `?${search}` : '', hash: location.hash};
-  }
   function setSurfaceLayer(id: string, value: LayerValue, pageScroll?: boolean) {
     if (blocker.state !== 'unblocked') return;
     const prior = localValues[id];
@@ -786,21 +781,15 @@ export function SurfaceNavigationProvider({dirty, isEditing, onDiscard, decision
   function selectLobbyProduct(productId: ProductId | '') {
     if (address.context !== 'lobby' || address.surface !== 'library' ||
         (productId && !isMultiplayerProductId(productId)) || blocker.state !== 'unblocked') return;
-    const search = updateSearchParameters(location.search, {games: null, game: productId || null});
-    if (search === location.search) return;
-    void navigate({pathname: location.pathname, search, hash: location.hash}, {replace: true, preventScrollReset: true, state: withoutEntry(location.state)});
+    const next = withQuery(location, {games: null, game: productId || null});
+    if (next.search === location.search) return;
+    void navigate(next, {replace: true, preventScrollReset: true, state: withoutEntry(location.state)});
   }
   function openOptions(productId: ProductId) {
     if (!isProductId(productId) || !productAvailable(productId) || blocker.state !== 'unblocked' || surfaceOpenIssuedKey.current === location.key ||
         (address.context === 'lobby' && !isMultiplayerProductId(productId))) return;
-    const params = new URLSearchParams(location.search);
-    params.set('game', productId);
-    // Directory selection and opening its settings carrier are separate main
-    // intents. Replacing the iframe must not mutate the directory's filter URL.
-    const next = address.context === 'lobby'
-      ? {pathname: location.pathname, search: location.search, hash: location.hash}
-      : target(params);
     if (address.surface === 'options' && address.productId === productId) return;
+    const next = withQuery(location, address.context === 'library' ? {game: productId} : {});
     surfaceOpenIssuedKey.current = location.key;
     setHostSelection(null);
     const replace = address.surface !== 'library';
@@ -1093,14 +1082,9 @@ export function SurfaceNavigationProvider({dirty, isEditing, onDiscard, decision
       void navigate(-1);
       return;
     }
-    // Direct URLs have no owned parent entry. Replace with a known parent,
-    // preserving locale, unrelated query values and the fragment.
-    const params = new URLSearchParams(location.search);
-    params.delete('touchLayout');
-    if (address.surface === 'options') {
-      if (address.context === 'library') params.delete('game');
-    }
-    void navigate(target(params), {replace: true, preventScrollReset: true, state: withoutEntry(location.state)});
+    const closeGame = address.surface === 'options' && address.context === 'library';
+    const next = withQuery(location, {touchLayout: null, ...(closeGame ? {game: null} : {})});
+    void navigate(next, {replace: true, preventScrollReset: true, state: withoutEntry(location.state)});
   }
   return <NavigationContext.Provider value={{...address, navigateAddress: address => {void navigate(address);}, hasSelection, routedProductId: baseAddress.productId, applyHostSelection, syncSelectionFromRoute, filterProductId: urlAddress.context === 'lobby' ? urlAddress.productId : null, openOptions, selectLobbyProduct, openDirectory, setLocaleAddress, restoreRoomRoute, enterRoomRoute, switchRoomProduct, settleRoomInvite, leaveTitleRoomRoute, leaveRoomRoute, roomPanel, roomNetworkPeer: validPanel && typeof panelEntry.peer === 'string' ? panelEntry.peer : undefined, openRoomPanel, closeRoomPanel, roomSettingsOpen, openRoomSettings, closeRoomSettings, directoryFormMode, directoryFormParentKey: validForm && typeof formEntry.parentKey === 'string' && formEntry.parentKey !== location.key ? formEntry.parentKey : null, openDirectoryForm, closeDirectoryForm, openTouchLayout, playerOpen, openPlayer, openRoomFullscreen, closeRoomFullscreen, closeSurface, completeRuntimeClose, infoDialogOpen, openInfoDialog, closeInfoDialog, closeReplayFileLayers}}>
     <UnsavedChangesContext.Provider value={{register: registerUnsavedGuard, confirmDiscard}}><SurfaceLayersContext.Provider value={{values: localValues, set: setSurfaceLayer}}>{children}</SurfaceLayersContext.Provider></UnsavedChangesContext.Provider>
