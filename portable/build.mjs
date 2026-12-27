@@ -10,7 +10,6 @@ import {readFileSync,writeFileSync,readdirSync,mkdirSync,existsSync,statSync} fr
 import {resolve,dirname,relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
-import {responseFileContents} from './response-file.mjs';
 const workspace=resolve(fileURLToPath(new URL('../',import.meta.url))),game='th10',root=resolve(workspace,'web');
 const presentationLab=process.argv.includes('--presentation-lab'),multiplayer=process.argv.includes('--multiplayer'),printPlan=(process.argv.includes('--print-plan')||printingRuntimeInputs);
 const fixtures=process.argv.includes('--multiplayer-fixtures');
@@ -27,11 +26,7 @@ if(!emcc&&!printPlan)throw Error('Set EMSDK to an installed Emscripten SDK; see 
 const env={...process.env,EM_CONFIG:process.env.EM_CONFIG??resolve(sdk,'.emscripten'),EMSDK:sdk,EMCC_CORES:process.env.EMCC_CORES??'4'};
 const python=process.env.TH_PYTHON??'python';
 const run=(args)=>new Promise((done,reject)=>{
- let command=args;
- if(process.platform==='win32'&&args.reduce((length,value)=>length+value.length+3,emcc.length)>20000){
-  const contents=responseFileContents(args),id=createHash('sha256').update(contents).digest('hex').slice(0,20);
-  const response=resolve(out,'arguments-'+id+'.rsp.utf-8');writeFileSync(response,contents);command=['@'+response];
- }
+ const command=compilerArguments(args,{compiler:emcc,output:out});
  const p=spawn(python,[emcc,...command],{cwd:root,env,windowsHide:true,stdio:['ignore','pipe','pipe']});
  let log='';p.stdout.on('data',x=>{log+=x;process.stdout.write(x);});p.stderr.on('data',x=>{log+=x;process.stderr.write(x);});
  p.on('error',reject);p.on('exit',code=>code?reject(Error('emcc failed '+code+'\n'+log)):done());
@@ -85,7 +80,7 @@ const capturedInputs=new Map();
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 function observed(path){const bytes=readFileSync(path),value=digest(bytes);if(capturedInputs.has(path)&&capturedInputs.get(path)!==value)throw Error('Source changed during build: '+path);capturedInputs.set(path,value);return bytes;}
 observed(fileURLToPath(import.meta.url));
-observed(resolve(workspace,'portable/response-file.mjs'));
+observed(compilerArgumentsSource);
 const hudDigest=createHash('sha256');
 for(const path of roomHudInputs)hudDigest.update(path).update(observed(path));
 const hudKey=hudDigest.digest('hex');
@@ -117,7 +112,7 @@ const library=resolve(out,'browser-services.js');writeFileSync(library,'addToLib
 await run([...flags,...linkFlags,'--emit-symbol-map','--js-library',library,'-sDEFAULT_TO_CXX=1','--no-entry','-sMODULARIZE=1','-sEXPORT_ES6=1','-sENVIRONMENT=web,worker','-sALLOW_MEMORY_GROWTH=1','-sSTACK_SIZE=1048576','-sINITIAL_MEMORY=67108864','-sMAXIMUM_MEMORY=1073741824','-sFILESYSTEM=1','-lidbfs.js','-sEXPORTED_RUNTIME_METHODS=FS,IDBFS','-sINVOKE_RUN=0','-sEXIT_RUNTIME=0','-sMIN_WEBGL_VERSION=2','-sMAX_WEBGL_VERSION=2','-sGL_SUPPORT_AUTOMATIC_ENABLE_EXTENSIONS=0',...outputs,rendererObject,softObject,'-o',output]);
 const wasm=readFileSync(output.replace('.mjs','.wasm')),module=new WebAssembly.Module(wasm),sha=x=>createHash('sha256').update(x).digest('hex');
 const sourceFiles=[...sources.map(p=>resolve(root,p)),...embedded.files,...headers,renderer,soft,resolve(workspace,'portable',game+'-services.json'),...(existsSync(resolve(root,'cpp/game/THPRAC-LICENSE.txt'))?[resolve(root,'cpp/game/THPRAC-LICENSE.txt')]:[]),fileURLToPath(import.meta.url),fileURLToPath(new URL('../../../tools/build/source-object.mjs',import.meta.url))].sort();
-sourceFiles.push(resolve(workspace,'portable/response-file.mjs'),...roomHudInputs);sourceFiles.sort();
+sourceFiles.push(compilerArgumentsSource,...roomHudInputs);sourceFiles.sort();
 const inventory=Object.fromEntries(sourceFiles.map(p=>[relative(workspace,p).replaceAll('\\','/'),sha(observed(p))]));
 for(const [path,expected] of capturedInputs)if(digest(readFileSync(path))!==expected)throw Error('Source changed during compilation; do not publish mixed build: '+path);
 const sdkMetadata=resolve(sdk,'touhou-sdk.json');
