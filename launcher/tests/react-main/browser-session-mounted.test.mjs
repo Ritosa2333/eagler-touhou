@@ -1114,20 +1114,24 @@ test('actual BrowserLauncher: mounted player input is gated by launch and remove
 });
 
 test('actual BrowserLauncher: same-card reopen preserves session-only settings and disclosure when durable storage is blocked', async () => {
-  const f = await mountBrowser({blockStorage: true});
+  const f = await mountBrowser({initial: '/en.html?game=th06', blockStorage: true, actualHistory: true});
+  await click('#gameSettingsOpen');
   await openGameSettingsGroup('displayOptions');
+  assert.equal(node('#focusHitboxToggle').closest('[hidden],[inert]'), null);
   assert.equal(node('#focusHitboxToggle').getAttribute('aria-checked'), 'false');
+  assert.equal(node('#mobileOptionsToggle').getAttribute('aria-expanded'), 'true');
   await click('#focusHitboxToggle'); await click('#mobileOptionsToggle');
   assert.equal(node('#focusHitboxToggle').getAttribute('aria-checked'), 'true');
-  assert.equal(node('#mobileOptionsToggle').getAttribute('aria-expanded'), 'true');
+  assert.equal(node('#mobileOptionsToggle').getAttribute('aria-expanded'), 'false');
+  await click('#libraryBack');
   await click('[data-book-category="all"]'); await until(() => !visibleOptions(), 'options close');
-  await click('.book-game-link[data-game="th06"]');
+  await click('.book-grid [data-book-product="th06"]');
   await until(() => !!visibleOptions(), 'same selected product reopens');
-  assert.equal(node('#status').textContent, 'Selected 東方紅魔郷', 'main app1790/8652 uses the product title for selection status');
-  assert.equal(node('#toast').classList.contains('show'), false, 'status-only selection must not open an empty toast');
-  assert.equal(node('#toastText').textContent, '');
-  assert.equal(node('#focusHitboxToggle').getAttribute('aria-checked'), 'true', 'main same-product lifetime never rereads stale blocked storage');
-  assert.equal(node('#mobileOptionsToggle').getAttribute('aria-expanded'), 'true');
+  assert.equal(node('#status').textContent, 'Selected 東方紅魔郷');
+  assert.equal(node('#toast').getAttribute('aria-hidden'), 'true', 'selection is announced without opening a toast');
+  await click('#gameSettingsOpen');
+  assert.equal(node('#focusHitboxToggle').getAttribute('aria-checked'), 'true');
+  assert.equal(node('#mobileOptionsToggle').getAttribute('aria-expanded'), 'false');
   assert.equal(JSON.parse(f.storage.getItem(api.gamePreferenceStorageKey('th06'))).options.focusHitboxEnabled, undefined);
 });
 
@@ -1823,7 +1827,7 @@ test('mobile book opens full-page progress and settings with file management and
     if (query === '(max-width: 780px)') Object.defineProperty(media, 'matches', {value: true});
     return media;
   };
-  await mountBrowser({initial: '/', touchDevice: true, mobileDevice: true, host: subsetHost(['th06', 'th07'])});
+  await mountBrowser({initial: '/', actualHistory: true, touchDevice: true, mobileDevice: true, host: subsetHost(['th06', 'th07']), seedPackages: ['th06']});
   const card = '.book-grid [data-book-product="th06"]';
   await click(card);
   const detail = node('.tools[data-full-page][data-state="open"]');
@@ -1854,9 +1858,12 @@ test('mobile book opens full-page progress and settings with file management and
   assert.equal(node('.game-library').hasAttribute('inert'), false);
   node(`.book-view-covers ${card}`);
   await click(card);
+  const label = key => api.translate(api.getTestSession().getSnapshot().locale, key);
+  await until(() => node('#launchText').textContent === label('action.start') && !node('#launch').disabled, 'installed game is ready');
   await click(`${actions} #launch`);
-  await until(() => node('#decisionDialog').open, 'mobile detail starts the existing touch confirmation flow');
-  assert.equal(node('#decisionTitle').textContent,api.translate(api.getTestSession().getSnapshot().locale,'touch.disabledInputTitle'));
+  await until(() => node('#decisionDialog').open, 'mobile detail asks about touch input before launching');
+  assert.equal(node('#decisionTitle').textContent, label('touch.disabledInputTitle'));
+  assert.equal(commands().includes('launch'), false);
 });
 
 test('resource management Back unwinds subpages and confirmations before closing its parent', async () => {
