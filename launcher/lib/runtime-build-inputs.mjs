@@ -31,7 +31,8 @@ export function runtimeBuildInputKey(root, game, plan, sdk = process.env.EMSDK_V
     .filter(entry => entry && isRuntimeSource(entry.slice(entry.indexOf('\t') + 1)));
   const identity = {schema: 3, game, base: plan.baseReleaseId, recipe: plan.updates.find(update => update.game === game)?.recipe ?? null,
     node: process.version, sdk, sources};
-  return 'launcher-runtime-v3-' + game + '-' + createHash('sha256').update(JSON.stringify(identity)).digest('hex');
+  // The publisher checks the key format. Cache identity changes belong in schema above.
+  return 'launcher-runtime-v2-' + game + '-' + createHash('sha256').update(JSON.stringify(identity)).digest('hex');
 }
 
 export function runtimeBuildJobs(environment = process.env, cpus = availableParallelism(), memory = process.platform === 'linux'

@@ -88,6 +88,7 @@ test('Runtime cache reuses frontend-only changes and invalidates native inputs a
     await put('launcher/scripts/build-runtime-candidate.mjs', 'import "../lib/compiler.mjs";');
     await put('launcher/lib/compiler.mjs', 'export const compiler = 1;');commit();
     const original=runtimeBuildInputKey(root,'th06',plan());
+    assert.match(original, /^launcher-runtime-v2-th06-[a-f0-9]{64}$/, 'release receiver envelope');
     const probe = 'tools/ports/th03-native-probe/visual.cpp';
     const pc98=runtimeBuildInputKey(root,'th03',plan());
     await put(probe,'changed');commit();
