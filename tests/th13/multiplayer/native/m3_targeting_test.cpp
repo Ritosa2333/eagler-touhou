@@ -1,0 +1,178 @@
+#include "test_paths.hpp"
+#include "ecl/ecl_test_fixtures.hpp"
+#include "game/StageBattle.hpp"
+#include <cmath>
+
+using namespace th13;
+using namespace th13test;
+
+namespace {
+
+struct Host final : StageBattleServices {
+    bool life_hud(i32, i32) override { return true; }
+    bool bomb_hud(i32, i32) override { return true; }
+    bool request_game_over() override { return true; }
+    bool hud_sound(i32) override { return true; }
+    bool hud_sound(i32, float) override { return true; }
+    bool stop_sound(i32) override { return true; }
+};
+
+class Provider final : public EclResourceProvider {
+public:
+    Provider() {
+        std::vector<u8> main;
+        emit(main, 0, 23, 0, 0xff, 0, {600});
+        emit(main, 0, 10, 0, 0xff, 0, {});
+        stage = build_scpt({{"main", main}}, {"enemy.anm", "st01enm.anm"});
+    }
+    bool read(const std::string& name, std::vector<u8>& out) override {
+        if (name == "mp3.ecl") {
+            out = stage;
+            return true;
+        }
+        if (name.size() > 4 && name.compare(name.size() - 4, 4, ".sht") == 0) {
+            return th13test::read_asset(name, out);
+        }
+        return false;
+    }
+    bool animation(u32, const std::string& name) override {
+        if (animations) animations->push_back(name);
+        return true;
+    }
+    std::vector<std::string>* animations = nullptr;
+    std::vector<u8> stage;
+};
+
+struct Fixture {
+    Provider provider;
+    Host host;
+    SessionState progress;
+    HudPlayerState player;
+    HudScoreState score;
+    StageBattle battle;
+    GameInput idle;
+
+    bool init() {
+        provider.animations = &battle.sim.anim_list;
+        return battle.load(provider, "mp3.ecl", 2, host, progress, player, score);
+    }
+    void enable(i32 count, std::array<i32, 3> characters) {
+        CHECK(battle.enable_seats(provider, count, characters));
+    }
+};
+
+void place_seats(StageBattle& battle, std::array<float, 3> xs, std::array<float, 3> ys) {
+    for (i32 seat = 0; seat < battle.seat_count; ++seat) {
+        battle.seats[size_t(seat)].x = xs[size_t(seat)];
+        battle.seats[size_t(seat)].y = ys[size_t(seat)];
+        battle.seats[size_t(seat)].fixed_x = i32(xs[size_t(seat)] * 128.0f);
+        battle.seats[size_t(seat)].fixed_y = i32(ys[size_t(seat)] * 128.0f);
+    }
+    battle.sim.seat_count = battle.seat_count;
+    for (i32 seat = 0; seat < battle.seat_count; ++seat) {
+        battle.sim.seat_x[size_t(seat)] = battle.seats[size_t(seat)].x;
+        battle.sim.seat_y[size_t(seat)] = battle.seats[size_t(seat)].y;
+        battle.sim.seat_eligible[size_t(seat)] = true;
+    }
+}
+
+}
+
+TEST(target_all_consumers_ties) {
+    {
+        StageSim sim;
+        sim.seat_count = 3;
+        sim.seat_x = {-100.0f, 0.0f, 100.0f};
+        sim.seat_y = {400.0f, 400.0f, 400.0f};
+        sim.seat_eligible = {true, true, true};
+        float x = 0, y = 0;
+        sim.nearest_player(90.0f, 400.0f, x, y);
+        CHECK_EQ(x, 100.0f);
+        CHECK_EQ(y, 400.0f);
+        sim.nearest_player(-90.0f, 400.0f, x, y);
+        CHECK_EQ(x, -100.0f);
+        sim.nearest_player(-50.0f, 400.0f, x, y);
+        CHECK_EQ(x, -100.0f);
+        sim.seat_eligible = {true, true, false};
+        sim.nearest_player(90.0f, 400.0f, x, y);
+        CHECK_EQ(x, 0.0f);
+        sim.seat_eligible = {false, false, false};
+        sim.nearest_player(90.0f, 400.0f, x, y);
+        CHECK_EQ(x, -100.0f);
+        StageSim single;
+        single.player_x = 12.5f;
+        single.player_y = 300.0f;
+        single.nearest_player(0.0f, 0.0f, x, y);
+        CHECK_EQ(x, 12.5f);
+        CHECK_EQ(y, 300.0f);
+    }
+    {
+        Fixture dual;
+        CHECK(dual.init());
+        dual.enable(2, {0, 0, 0});
+        place_seats(dual.battle, {-120.0f, 120.0f, 0.0f}, {400.0f, 400.0f, 0.0f});
+        auto enemy = std::make_unique<StageEnemy>();
+        enemy->serial = 1;
+        enemy->script_id = 1;
+        enemy->position[0] = 110.0f;
+        enemy->position[1] = 400.0f;
+        StageSim& sim = dual.battle.sim;
+        sim.current = enemy.get();
+        float angle = 0;
+        sim.gvars.floating(-9989, angle);
+        CHECK(std::fabs(angle - 0.0f) < 1e-4f);
+        enemy->position[0] = -110.0f;
+        sim.gvars.floating(-9989, angle);
+        CHECK(std::fabs(angle - 3.1415927f) < 1e-4f);
+        enemy->position[0] = 110.0f;
+        float distance = 0;
+        sim.gvars.floating(-9944, distance);
+        CHECK(std::fabs(distance - 10.0f) < 1e-3f);
+        float px = 0, py = 0;
+        sim.gvars.floating(-9991, px);
+        sim.gvars.floating(-9990, py);
+        CHECK_EQ(px, 120.0f);
+        CHECK_EQ(py, 400.0f);
+        sim.mp_legacy_ecl_targeting = true;
+        sim.gvars.floating(-9991, px);
+        CHECK_EQ(px, sim.player_x);
+        sim.current = nullptr;
+    }
+    {
+        Fixture dual;
+        CHECK(dual.init());
+        dual.enable(2, {0, 0, 0});
+        place_seats(dual.battle, {-120.0f, 120.0f, 0.0f}, {400.0f, 400.0f, 0.0f});
+        dual.battle.sim.seat_eligible[1] = false;
+        auto enemy = std::make_unique<StageEnemy>();
+        enemy->serial = 1;
+        enemy->script_id = 1;
+        enemy->position[0] = 110.0f;
+        enemy->position[1] = 400.0f;
+        StageSim& sim = dual.battle.sim;
+        sim.current = enemy.get();
+        float px = 0;
+        sim.gvars.floating(-9991, px);
+        CHECK_EQ(px, -120.0f);
+        sim.current = nullptr;
+    }
+}
+
+TEST(drop_rng_unchanged) {
+    Fixture single, dual, triple;
+    CHECK(single.init()); CHECK(dual.init()); CHECK(triple.init());
+    dual.enable(2, {0, 0, 0});
+    triple.enable(3, {0, 0, 0});
+    place_seats(dual.battle, {-100.0f, 100.0f, 0.0f}, {400.0f, 300.0f, 0.0f});
+    place_seats(triple.battle, {-100.0f, 0.0f, 100.0f}, {400.0f, 300.0f, 200.0f});
+    GameInput none;
+    for (int frame = 0; frame < 120; ++frame) {
+        CHECK(single.battle.step(none));
+        CHECK(dual.battle.step(none));
+        CHECK(triple.battle.step(none));
+        CHECK_EQ(dual.battle.sim.random.index(), single.battle.sim.random.index());
+        CHECK_EQ(triple.battle.sim.random.index(), single.battle.sim.random.index());
+        CHECK_EQ(dual.battle.sim.frame, single.battle.sim.frame);
+        CHECK_EQ(triple.battle.sim.frame, single.battle.sim.frame);
+    }
+}

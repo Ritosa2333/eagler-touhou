@@ -37,7 +37,7 @@ python3 tests/multiplayer/spectator-prefix-replay.py --objects /work/artifacts/m
 python3 tests/multiplayer/replay-prefix-seek.py --objects /work/artifacts/mp-sync-20261112/spectator-prefix/current-v1/build.json --out /work/artifacts/唯一新录像目录
 ```
 
-原生对象来源变化时加旁观入口的 `--rebuild`，不能复用失配对象。公共测试使用 `common/tests/CMakeLists.txt`；Relay定向入口为 `node services/relay/tests/test-th13-spectator-prefix-relay.mjs`（仓根）。新增原生回归在 [workflow-cases.json](../../ports/th13-mp/tests/multiplayer/workflow-cases.json) 登记。
+原生对象来源变化时加旁观入口的 `--rebuild`，不能复用失配对象。公共测试使用 `common/tests/CMakeLists.txt`；Relay定向入口为 `node services/relay/tests/test-th13-spectator-prefix-relay.mjs`（仓根）。早期原生回归使用 [workflow-cases.json](https://github.com/Ritosa2333/eagler-touhou/blob/0d6506dc41789aeaedde7d198d4563a23c27234b/ports/th13-mp/tests/multiplayer/workflow-cases.json) 登记。
 
 机器范围及本地ignored证据哈希见 [verification.json](verification.json)。原版资产、录像与大体积捕获留在 `/work/artifacts/mp-sync-20261112/`，不入Git。普通版菜单原有六个文件和外层探针保留；本批未覆盖它们。
 

@@ -1,9 +1,9 @@
 import {execFileSync, spawn, spawnSync} from 'node:child_process';
 import {existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync} from 'node:fs';
 import {basename, dirname, join, resolve} from 'node:path';
-import {pathToFileURL} from 'node:url';
 import {parseArgs} from 'node:util';
-import {inspectInputs, layout, root, sourceIdentity, targets} from '../../tools/ports/inputs.mjs';
+import {layout, root, targets} from '../../tools/ports/inputs.mjs';
+import {buildNative} from './build.mjs';
 
 const coreSuites = ['anm', 'ecl', 'replay', 'items', 'audio'];
 const nativeSuites = [...coreSuites, 'ui', 'score', 'combat', 'bomb', 'e2e'];
@@ -64,16 +64,14 @@ function scripts(dir) {
   return readdirSync(dir).filter(file => file.endsWith('.test.mjs')).map(file => join(dir, file));
 }
 
-function buildCore({selected, directory, jobs}) {
+function buildCore({target, selected, directory, jobs}, workflow) {
   const groups = selected.filter(name => coreSuites.includes(name));
   const suites = new Map(groups.map(name => [name, []]));
+  if (workflow) groups.push('multiplayer');
   if (!groups.length) return suites;
-
-  const build = join(directory, 'native');
-  const run = args => execFileSync('cmake', args, {stdio: 'inherit', windowsHide: true});
-  run(['-S', '.', '-B', build, '-G', 'Ninja', '-DBUILD_TESTING=ON', '-DEAGLER_BUILD_SDL_HOST=OFF',
-    '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_EXPORT_COMPILE_COMMANDS=ON', '-DTH13_TEST_GROUPS=' + groups.join(';')]);
-  run(['--build', build, '--parallel', String(jobs)]);
+  const build = workflow?.build ?? join(directory, 'native');
+  buildNative(target, build, jobs, groups, workflow?.sources);
+  if (!suites.size) return suites;
   const inventory = execFileSync('ctest', ['--test-dir', build, '--show-only=json-v1'], {windowsHide: true});
   for (const {name, command, properties} of JSON.parse(inventory).tests) {
     const [suite] = properties.find(item => item.name === 'LABELS').value;
@@ -86,16 +84,7 @@ function buildCore({selected, directory, jobs}) {
   return suites;
 }
 
-async function command(name, {target, directory}) {
-  if (name === 'multiplayer') {
-    const {requiredNativeCases} = await import(pathToFileURL(resolve('tests/multiplayer/lib/native-runner.mjs')));
-    const through = 'M9', scope = 'cumulative';
-    const file = join(directory, 'multiplayer-report.json');
-    const sourceDigest = sourceIdentity(inspectInputs(target).inputFiles);
-    const cases = {file, sourceDigest, through, ids: requiredNativeCases({through, scope})};
-    return {name, cases, argv: ['bash', 'tests/multiplayer/run-native.sh', '--through', through,
-      '--scope', scope, '--source-digest', sourceDigest, '--report', file]};
-  }
+function command(name, {target}) {
   if (name === 'js' || name === 'browser') {
     const args = [process.execPath, '--test', '--test-reporter=tap'];
     if (name === 'browser') args.push('--test-concurrency=4');
@@ -141,7 +130,7 @@ export function readCases({file, through, sourceDigest, ids}) {
   return {passed, failed, skipped: [], assertions};
 }
 
-function runProgram({name, argv, cases}, directory, options = {}) {
+function runProgram({name, argv}, directory, options = {}) {
   return new Promise(done => {
     const startedAt = Date.now();
     const [program, ...args] = argv;
@@ -165,7 +154,7 @@ function runProgram({name, argv, cases}, directory, options = {}) {
       writeFileSync(log, Buffer.concat([output, ...stderr]));
       let counts = {passed: [], failed: [], skipped: [], assertions: 0};
       try {
-        counts = cases ? readCases(cases) : readTap(output.toString('utf8'));
+        counts = readTap(output.toString('utf8'));
       } catch (cause) {
         error ??= cause.message;
       }
@@ -198,17 +187,28 @@ async function main() {
   const {target, port, group, directory, jobs, baseline, selected} = options;
   if (options.prepare) prepareBuild(target.variant);
   const startedAt = new Date().toISOString();
-  const core = buildCore(options);
-  const suites = await Promise.all(selected.map(name =>
-    core.has(name) ? {name, programs: core.get(name)} : command(name, options)));
+  const mp = selected.includes('multiplayer') ? await import('./multiplayer/native-runner.mjs') : null;
+  const workflow = mp && mp.gatePlan(target, directory);
+  const core = buildCore(options, workflow);
   const results = [];
+  if (workflow) {
+    const start = Date.now();
+    mp.executeNative(workflow);
+    const counts = readCases({file: workflow.report, through: workflow.through, sourceDigest: workflow.sourceDigest,
+      ids: workflow.cases.map(item => item.id)});
+    results.push({name: 'multiplayer', log: workflow.report, ...counts, seconds: (Date.now() - start) / 1000});
+    console.log('multiplayer 通过', counts.passed.length, '失败', counts.failed.length);
+  }
+  const suites = selected.filter(name => name !== 'multiplayer').map(name =>
+    core.has(name) ? {name, programs: core.get(name)} : command(name, options));
+  const offset = results.length;
   let next = 0;
   await Promise.all(Array.from({length: Math.min(jobs, suites.length)}, async () => {
     while (next < suites.length) {
       const index = next++;
       console.log('[gate] 开始 ' + suites[index].name);
       const result = await runSuite(suites[index], directory);
-      results[index] = result;
+      results[offset + index] = result;
       const {name, passed, failed, skipped, error} = result;
       console.log(name, '通过', passed.length, '失败', failed.length, '跳过', skipped.length);
       if (error) console.error(error, result.log);
