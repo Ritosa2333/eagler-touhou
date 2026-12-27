@@ -646,6 +646,58 @@ TEST(personal_power_routing) {
     }
 }
 
+TEST(spirit_tracks_second_seat_through_trance_exit) {
+    Fixture f;
+    CHECK(f.init());
+    if (current_failed()) return;
+    f.enable(2, {2, 0, 0});
+    if (current_failed()) return;
+    auto& battle = f.battle;
+    battle.defer_item_side = true;
+    const auto step = [&](u32 first = 0, u32 second = 0) {
+        f.idle.update(first);
+        battle.seat_inputs[1].update(second);
+        CHECK(battle.step(f.idle));
+        battle.update_items_phase();
+        battle.update_spirits_phase();
+        CHECK(battle.error().empty());
+    };
+    for (int frame = 0; frame < 36; ++frame) step(0x40);
+    f.progress.ending_points = kTranceMax;
+    step(0, 0x800);
+    CHECK(trance_active(f.progress));
+    CHECK_EQ(battle.trance_owner_seat, 1);
+    for (int frame = 0; frame < kTranceMax - 2; ++frame) step();
+    CHECK_EQ(f.progress.ending_points, 2);
+
+    f.progress.max_point = 10000;
+    f.progress.max_point_cap = 1000000;
+    battle.item_manager.spawn_value_item(1, 100, 400, 0, 0.5f);
+    const auto& spirits = battle.item_manager.spirits();
+    const auto spirit = std::find_if(spirits.begin(), spirits.end(), [](const Spirit& s) { return s.alive; });
+    CHECK(spirit != spirits.end());
+    if (spirit == spirits.end()) return;
+    step();
+    CHECK(trance_active(f.progress));
+    CHECK_EQ(spirit->tracking_seat, 1);
+
+    constexpr int pickup_step = 26;
+    for (int frame = 1; frame < pickup_step; ++frame) {
+        step();
+        CHECK(!trance_active(f.progress));
+        CHECK(spirit->alive);
+        CHECK_EQ(spirit->tracking_seat, 1);
+        CHECK_EQ(f.progress.ending_points, 0);
+    }
+    step();
+    CHECK(!spirit->alive);
+    CHECK_EQ(f.progress.ending_points, 2);
+    CHECK_EQ(f.progress.max_point, 11000);
+    step();
+    CHECK_EQ(f.progress.ending_points, 2);
+    CHECK_EQ(f.progress.max_point, 11000);
+}
+
 TEST(resource_all_types_caps) {
     Fixture f; CHECK(f.init()); f.enable(3, {0, 1, 3});
     auto& manager=f.battle.item_manager;
