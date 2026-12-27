@@ -698,7 +698,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     },
   });
   const titleNetwork = createTitleNetwork({context: () => ({game: runtime?.getSnapshot().game ?? activeSettings?.gameId ?? 'th06',
-    product: roomSession?.service.getSnapshot().product ?? activeSettings?.context.productId ?? DEFAULT_PRODUCT_ID,
+    product: activeSettings?.context.productId ?? DEFAULT_PRODUCT_ID,
     launched: runtime?.getSnapshot().launched === true, relayUrl: relayRouting.resolve(metadata.getSnapshot().siteManifest?.shared.netplayRelay ?? '')}),
     translate: stringTranslate, toast: feedback.toast, randomValues: value => {const bytes = new Uint32Array(value.length); window.crypto.getRandomValues(bytes); value.set(bytes); return value;},
     sendNetworkCancel: () => requiredRuntime().cancelTitleNetwork(),
@@ -999,7 +999,8 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     const owner = requiredRuntime(), clickSettings = capturedSettings(product), controller = new AbortController();
     const linked = linkAbortSignals(controller.signal, externalSignal), signal = linked.signal;
     let directAttemptId: number | null = null;
-    launchAbort = controller; activeSettings = clickSettings; updateAbort = new AbortController(); optionalAbort = new AbortController();
+    if (multiplayer?.kind !== 'room-preload' || !owner.getSnapshot().launched) activeSettings = clickSettings;
+    launchAbort = controller; updateAbort = new AbortController(); optionalAbort = new AbortController();
     startupError.close();
     const cancellation = () => {if (launchAbort === controller) {transfer.setCancellation(updating ? t('package.cancelUpdate') : downloadingMusic ? t('music.cancelDownload') : downloadingPackage || downloadingLanguage ? t('package.cancelDownload') : blockingDownload?.label ?? null, (downloadingLanguage || downloadingMusic) && !updating); publish({});}};
     const input: GamePreparationInput & {runtime: RuntimeService; signal: AbortSignal} = {productId: product, settings: clickSettings, acquisition, baseUrl, translate: t,

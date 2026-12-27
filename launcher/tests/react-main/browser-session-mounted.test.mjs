@@ -4337,9 +4337,9 @@ test('ordinary game loading reports success only after its first frame',async()=
  assert.equal(cover.isConnected,false,'the loader leaves when a real frame arrives');
 });
 
-test('TH09 native title room start keeps its loading cover until the gameplay path is ready',async()=>{
+async function openTh09TitleNetwork(initial = '/?game=th09'){
  const host=developmentAcquisitionHost(['th09']);host.shared.netplayRelay='wss://relay.invalid/socket';
- const f=await mountBrowser({initial:'/?game=th09',host,socketBoundary:true,seedPackages:['th09'],seedStorage(storage){
+ const f=await mountBrowser({initial,host,socketBoundary:true,seedPackages:['th09'],seedStorage(storage){
   for(const product of ['th09','th09mp'])storage.values.set(api.gamePreferenceStorageKey(product),JSON.stringify({music:'none'}));
  }});
  const session=api.getTestSession();
@@ -4348,8 +4348,33 @@ test('TH09 native title room start keeps its loading cover until the gameplay pa
  await until(()=>node('#decisionDialog').open||session.getRuntime().getSnapshot().launched,'ordinary TH09 startup');
  if(node('#decisionDialog').open)await click('#decisionConfirm');
  await until(()=>session.getRuntime().getSnapshot().launched,'ordinary TH09 title launched');
+ await React.act(async()=>{f.native.emit('first-frame');f.native.emit('network-request');});
+ return {f,session};
+}
+
+test('TH09 title can open another room on the same single-player game after leaving',async()=>{
+ const title='/ja.html?game=th09';
+ const {f,session}=await openTh09TitleNetwork(title);
+ const epoch=session.getRuntime().getSnapshot().epoch;
+ await click('#th09NetworkCreate');
+ await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','title room resources ready',15_000);
+ await click('#mpLeaveRoom');
+ await until(()=>currentUrl()===title&&!session.room.service.getSnapshot().room,'back to the ordinary title');
+ assert.deepEqual(f.outbound.filter(message=>message.command==='network-cancel').map(message=>message.epoch),[epoch]);
+ await React.act(async()=>f.native.emit('network-request'));
+ await click('#th09NetworkCreate');
+ await until(()=>f.sockets.length===2,'second title room opened');
+ assert.equal(session.getPlayerMode(),'singleplayer');
+ await back();
+ await until(()=>currentUrl()===title&&!session.room.service.getSnapshot().room,'Back resumes the title');
+ assert.equal(session.getPlayerMode(),'singleplayer');
+ assert.equal(session.getRuntime().getSnapshot().epoch,epoch);
+ assert.deepEqual(f.outbound.filter(message=>message.command==='network-cancel').map(message=>message.epoch),[epoch,epoch]);
+});
+
+test('TH09 native title room start keeps its loading cover until the gameplay path is ready',async()=>{
+ const {f,session}=await openTh09TitleNetwork();
  await React.act(async()=>{
-  f.native.emit('first-frame');f.native.emit('network-request');
   session.titleNetwork.setCode('1234');session.titleNetwork.join();
  });
  await until(()=>f.sockets.length>0,'title room opened');
@@ -4371,6 +4396,7 @@ test('TH09 native title room start keeps its loading cover until the gameplay pa
  if(node('#decisionDialog').open)await click('#decisionConfirm');
  await until(()=>session.getRuntime().getSnapshot().launched&&session.getRuntime().getSnapshot().runtimeVariant==='multiplayer','multiplayer Runtime launched');
  assert.equal(session.getSnapshot().roomLaunchStage,'runtime');
+ assert.equal(session.getPlayerMode(),'multiplayer');
  const cover=node('#player .player-loading-cover');
  assert.equal(cover.querySelector('.loading-activity').dataset.loadingContext,'multiplayer');
  assert.ok(cover.querySelector('[data-loading-scene]'));
