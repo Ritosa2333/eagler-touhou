@@ -15,11 +15,13 @@ ports/th13/tools/gate.sh --mp
 
 ## Web 与录像对照
 
-多人版固定启用 `TH13_MULTIPLAYER`。单独构建启动器使用的网页包时执行以下命令。
+在仓库根目录按[共享构建指南](../../../docs/adaptation/build.md#准备)准备 SDK。通过启动器选择多人目标，让编译和组包使用同一份配方。
 
 ```sh
-ports/th13/tools/container.sh --mp node portable/build-eagler.mjs
+node launcher/scripts/build-runtime.mjs --game=th13 --variant=multiplayer --emsdk=/path/to/emsdk
 ```
+
+加载成品后，房间应能预览和返回。只用容器的 `--mp` 选择工作目录，仍可能把多人程序打成普通包。安装启动器依赖后，运行 `node --test tests/th13/spectator.test.mjs` 可单独检查观战指令转发。此项使用模拟游戏，不能代替真实入房。
 
 [打包脚本](../portable/package-eagler.mjs)列出发布文件。`web/sdl-runtime/th13-debug.html` 用于按游戏帧取像。直接调用调试接口会绕过浏览器计时，不能据此判断正常播放时的速度。
 
