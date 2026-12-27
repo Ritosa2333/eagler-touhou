@@ -57,6 +57,22 @@ for (const target of sources) {
   });
 }
 
+test('Web builds track the headers read by the volume, gain and stream consumers', () => {
+  const missing = [];
+  for (const [game, headers] of [
+    ['th08', ['LauncherVolume.hpp', 'DirectSoundGain.hpp']],
+    ['th10', ['DirectSoundGain.hpp']],
+    ['th16', ['SdlStreamLock.hpp']],
+  ]) {
+    const [target] = targets({game, variant: 'normal'});
+    const {inputFiles} = inspectInputs(target);
+    for (const header of headers) {
+      if (!inputFiles.includes(resolve(root, 'common/include/eagler/audio', header))) missing.push([game, header]);
+    }
+  }
+  assert.deepEqual(missing, []);
+});
+
 test('catalog selection filters cooperative games and rejects invalid requests', async () => {
   const cooperative = await runtimeTestTargets({variant: 'multiplayer', gameplay: 'cooperative'});
   assert.ok(cooperative.some(row => row.game === 'th12'));

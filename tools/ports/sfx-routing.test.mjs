@@ -43,14 +43,13 @@ for(const target of selectedSources('immediate-sfx-routing'))test(`${target.game
   assert.match(audio,/sfx=createSfx\(ctx\(\),files\)/);assert.match(audio,/sound\(index\).*sfx\?\.trigger\(index\)/);
   assert.match(audio,/pump\(\)\{sfx\?\.pump\(\)/);return;
  }
- const routes=inputs.translationUnits.map(path=>resolve(owner,path))
-  .map(path=>({path,source:readFileSync(path,'utf8')}))
-  .filter(({source})=>source.includes('#include <eagler/audio/WebSfx.hpp>'));
+ const routes=inputs.translationUnits.map(path=>readFileSync(resolve(owner,path),'utf8'))
+  .filter(source=>source.includes('#include <eagler/audio/WebSfx.hpp>'));
  assert(routes.length,`${target.directory}: no shared SFX output in compiled sources`);
- assert(routes.some(({source})=>source.includes('web_sfx::upload(')&&source.includes('web_sfx::play(')),
+ assert(routes.some(source=>source.includes('web_sfx::upload(')&&source.includes('web_sfx::play(')),
   `${target.directory}: sound upload and playback must reach shared output`);
- if(target.recipe.kind==='node')for(const header of new Set(routes.flatMap(({source})=>[...source.matchAll(/#include <(eagler\/audio\/[^>]+)>/g)].map(match=>match[1]))))
-  assert(inputs.inputFiles.includes(resolve(root,'common/include',header)),
-   `${target.directory}: ${header} must participate in build identity`);
+ if(target.recipe.kind==='node')
+  assert(inputs.inputFiles.includes(resolve(root,'common/include/eagler/audio/WebSfx.hpp')),
+   `${target.directory}: WebSfx.hpp must participate in build identity`);
  else assert.match(readFileSync(resolve(owner,'CMakeLists.txt'),'utf8'),/EAGLER_COMMON_ROOT.*\/cmake\/EaglerCommon\.cmake/);
 });

@@ -34,7 +34,6 @@ const headers=sdlRuntimeHeaders(commonInclude,[...touch.inputs,
   ...headerInputs(resolve(root,'cpp'),imgui,resolve(workspace,'portable/sdl'),resolve(workspace,'portable/input')),
   resolve(commonInclude,'eagler/compiler/Intrinsics.hpp'),resolve(commonInclude,'eagler/io/SdlReadFile.hpp'),
   ...commonThpracHeaders,resolve(commonInclude,'eagler/audio/SdlStreamLock.hpp'),resolve(commonInclude,'eagler/audio/LauncherVolume.hpp'),
-  resolve(commonInclude,'eagler/audio/DirectSoundGain.hpp'),
   resolve(commonInclude,'eagler/text/Cp932Table.hpp'),resolve(commonInclude,'eagler/text/RuntimeFontRaster.hpp'),
 ]);
 await printRuntimeInputs({workspace,root,sources:source,headers,flags:common});

@@ -15,6 +15,7 @@ export function sdlRuntimeHeaders(commonInclude, files) {
     ...files,
     ...headerInputs(resolve(commonInclude, 'eagler/input')),
     resolve(commonInclude, '../browser/browser-gamepad-input.hpp'),
+    resolve(commonInclude, 'eagler/audio/DirectSoundGain.hpp'),
     resolve(commonInclude, 'eagler/audio/WebSfx.hpp'),
   ])].sort();
 }
