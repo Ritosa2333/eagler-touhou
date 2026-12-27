@@ -692,7 +692,7 @@ for (const retired of [false,true]) test(`actual BrowserLauncher: failed offline
   assert.equal(node('#gameFrame'),frame);
 });
 
-for(const choice of ['next','restart','save-stay','back-then-stay']) test(`actual BrowserLauncher: downloaded update popup ${choice} saves before restart and keeps one frame`,async()=>{
+for(const choice of ['next','restart','save-stay','back-then-stay','back-during-save']) test(`actual BrowserLauncher: downloaded update popup ${choice} saves before restart and keeps one frame`,async()=>{
   let finishDescriptor,descriptorStarted=false;
   const descriptor=new Promise(resolve=>{finishDescriptor=resolve;});
   const catalog={schema:'eagler-touhou/release-catalog/1',games:{th06:{revision:'published-next',descriptor:'th06.package.json'}}};
@@ -710,10 +710,30 @@ for(const choice of ['next','restart','save-stay','back-then-stay']) test(`actua
   assert.equal(env.document.querySelector('#decisionSecondary')?.hidden ?? true,true);assert.equal(env.document.activeElement,node('#decisionCancel'));
   assert.equal(f.native.document,nativeDocument);assert.equal(session.getRuntime().getSnapshot().generationId,original.generationId);
   const startIndex=f.order.length;
-  if(choice==='next'){
-    await click('#decisionCancel');assert.equal(f.native.document,nativeDocument);assert.equal(session.getRuntime().getSnapshot().epoch,original.epoch);
-    assert.equal(f.order.slice(startIndex).includes('sync'),false);
-    await back();await until(()=>!playerOpen(),'normal exit after deferring update');await start();
+  if (choice === 'next' || choice === 'back-during-save') {
+    if (choice === 'next') {
+      await click('#decisionCancel');assert.equal(f.native.document,nativeDocument);assert.equal(session.getRuntime().getSnapshot().epoch,original.epoch);
+      assert.equal(f.order.slice(startIndex).includes('sync'),false);
+      await back();
+    } else {
+      f.syncMode = 'hold';
+      await click('#decisionConfirm');
+      await until(() => f.pendingSync.length === 1, 'restart waits for the current save');
+      await back();
+      assert.equal(f.native.document, nativeDocument);
+      assert.equal(env.document.fullscreenElement, node('#player'));
+      f.syncMode = 'auto';
+      await React.act(async () => {f.native.respond(f.pendingSync[0]);});
+    }
+    await until(() => !playerOpen() && session.getSnapshot().activity === 0, 'return to options without starting another game');
+    const order = f.order.slice(startIndex);
+    assert.equal(order.filter(command => command === 'sync').length, 1);
+    assert.ok(order.indexOf('sync') < order.indexOf('fullscreen-exit'));
+    assert.ok(order.indexOf('fullscreen-exit') < order.indexOf('native-retired'));
+    assert.equal(order.includes('native-navigation'), false);
+    assert.equal(session.getRuntime().getSnapshot().epoch, null);
+    assert.equal(env.document.fullscreenElement, null);
+    await start();
     await until(()=>session.getRuntime().getSnapshot().launched,'next launch uses downloaded generation');
   }else{
     if (choice === 'back-then-stay') {
@@ -741,6 +761,32 @@ for(const choice of ['next','restart','save-stay','back-then-stay']) test(`actua
   assert.equal(latest.generation.descriptor.revision,'published-next');assert.equal(session.getRuntime().getSnapshot().generationId,latest.generation.id);
   assert.equal(node('#gameFrame'),frame);assert.equal(env.document.querySelectorAll('iframe').length,1);
   assert.equal(node('#decisionDialog').open,false);
+});
+
+test('actual BrowserLauncher: Stay after a failed save cancels all queued visual pack switches', async () => {
+  const f = await mountBrowser({initial: '/en.html?game=th06', seedPackages: ['th06']});
+  const session = api.getTestSession();
+  await React.act(async () => {
+    await session.acquisition.importPackage({game: 'th06', file: importPackageFile('th06', 'beauty', Uint8Array.of(4, 5, 6))});
+  });
+  await until(() => session.settings.getSnapshot().context.beautyInstalled, 'visual pack is available');
+  await start();
+  await until(() => session.getRuntime().getSnapshot().launched, 'original game is running');
+  const original = f.native.document;
+  f.syncMode = 'hold';
+  await React.act(async () => {session.settings.setGameVersion('beauty');});
+  await until(() => f.pendingSync.length === 1, 'visual pack switch waits for save');
+  await React.act(async () => {
+    session.settings.setGameVersion('original');
+    f.native.respond(f.pendingSync[0], {ok: false, error: 'Synthetic native sync failure'});
+  });
+  await until(() => node('#decisionDialog').open, 'save decision appears');
+  await click('#decisionCancel');
+  assert.equal(commands().filter(command => command === 'sync').length, 1);
+  assert.equal(f.native.document, original);
+  assert.equal(session.getActiveSettings().gameVersion, 'original');
+  assert.equal(session.getRuntime().getSnapshot().phase, 'running');
+  assert.equal(playerOpen(), true);
 });
 
 test('actual BrowserLauncher: Back waits for native sync; repeated Back does not create a second close', async () => {

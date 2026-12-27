@@ -279,8 +279,9 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         versionSwitch = (async () => {
           while (!disposed && settings.getSnapshot()?.context.productId === change.current.context.productId) {
             const desired = settings.getSnapshot()!.gameVersion;
-            await configuredLaunch(change.current.context.productId);
-            if (settings.getSnapshot()?.gameVersion === desired) break;
+            let started = false;
+            await configuredLaunch(change.current.context.productId, {onStarted() {started = true;}});
+            if (!started || settings.getSnapshot()?.gameVersion === desired) break;
           }
         })().catch(reportError).finally(() => {versionSwitch = null;});
         return;
@@ -547,6 +548,38 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       confirmText: t('action.retrySave'), secondaryText: t('action.leaveAnyway'), cancelText: t('action.stayInGame'), tone: 'danger'});
     return choice === 'confirm' ? 'retry' : choice === 'secondary' ? 'leave' : 'stay';
   }
+  type PlayerExit = {nativeExit: boolean; handoff: boolean};
+  type PlayerRetirement = {exit?: PlayerExit; released?: Promise<void>};
+  let retirement: PlayerRetirement | null = null;
+  async function releasePlayerPresentation(graceful: boolean) {
+    await restoreRuntimeRoom(graceful);
+    await nativeTouch.exitPlayerFullscreen().catch(() => {});
+  }
+  async function retirePlayer(owner: RuntimeService, exit?: PlayerExit) {
+    if (!exit && retirement) return false;
+    retirement ??= {};
+    const intent = retirement;
+    intent.exit ??= exit;
+    const current = owner.getSnapshot();
+    function releasePlayer() {
+      if (!intent.exit) return Promise.resolve();
+      intent.released ??= releasePlayerPresentation(!intent.exit.nativeExit && !current.error);
+      return intent.released;
+    }
+    try {
+      const closed = await owner.close({
+        decide: exit?.handoff ? async () => 'stay' : closeDecision,
+        discardUnsaved: !!exit && (exit.nativeExit || !current.launched),
+        beforeReset: releasePlayer,
+      });
+      if (!closed) return false;
+      if (!exit) return !intent.exit && !disposed;
+      await releasePlayer();
+      return true;
+    } finally {
+      if (retirement === intent) retirement = null;
+    }
+  }
   async function requestRuntimeClose({nativeExit = false, leaveRoom = false, handoff = false, roomTransition = false, keepReplayWorkspace = false}: {nativeExit?: boolean; leaveRoom?: boolean; handoff?: boolean; roomTransition?: boolean; keepReplayWorkspace?: boolean} = {}): Promise<boolean> {
     const owner = requiredRuntime();
     const currentRoom = roomSession?.service.getSnapshot();
@@ -558,8 +591,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         (!snapshot.th09NetworkOverlayOpen || owner.getSnapshot().runtimeVariant === 'multiplayer' && owner.getSnapshot().roomReturnSupported)) {
       try {if (owner.getSnapshot().launched) await owner.returnToRoom();}
       catch (error) {reportError(error); return false;}
-      await restoreRuntimeRoom(true);
-      await nativeTouch.exitPlayerFullscreen().catch(() => {});
+      await releasePlayerPresentation(true);
       if (snapshot.th09NetworkOverlayOpen) titleNetwork.close(false);
       transfer.hide(); startupError.close(); activeSettings = null;
       publish({playerOpen:false,touchHelpOpen:false,startupError:null,roomLaunchStage:null,spectatorViewer:false});
@@ -568,14 +600,11 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     const replayReturnProduct = snapshot.replayViewer && !keepReplayWorkspace ? navigation?.productId : null;
     // Pending preparation cancellation is fenced before asynchronous acquisition
     // can publish another document. A launched writer remains intact until sync.
-    if (!owner.getSnapshot().launched) {singleLaunch?.controller.abort(new RuntimeSessionSupersededError());launchAbort?.abort(new RuntimeSessionSupersededError());}
-    // Main native exit (including failure status) has no surviving sync receiver.
-    // Only the authenticated event owner supplies this completed-engine flag.
-    if (!await owner.close({decide: handoff ? async () => 'stay' : closeDecision, discardUnsaved: nativeExit || !owner.getSnapshot().launched,
-      beforeReset: async () => {
-        await restoreRuntimeRoom(!nativeExit && !currentRuntime.error);
-        await nativeTouch.exitPlayerFullscreen().catch(() => {});
-      }})) return false;
+    if (!currentRuntime.launched) {
+      singleLaunch?.controller.abort(new RuntimeSessionSupersededError());
+      launchAbort?.abort(new RuntimeSessionSupersededError());
+    }
+    if (!await retirePlayer(owner, {nativeExit, handoff})) return false;
     gameData.clear(); if (!roomTransition && !keepReplayWorkspace && titleNetwork.getSnapshot().open) roomSession?.service.resetRoomWithoutNavigation(); titleNetwork.close(false); transfer.hide(); startupError.close(); midi?.reset(); activeSettings = null; selectedReplayPath = undefined;
     if (replayReturnProduct && settings.getSnapshot()?.context.productId !== replayReturnProduct) settings.hydrate(settingsContext(replayReturnProduct, snapshot.locale));
     publish({playerOpen: false, touchHelpOpen: false, startupError: null, roomLaunchStage: null, replayViewer: false, spectatorViewer: false});
@@ -999,7 +1028,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     const owner = requiredRuntime(), clickSettings = capturedSettings(product), controller = new AbortController();
     const linked = linkAbortSignals(controller.signal, externalSignal), signal = linked.signal;
     let directAttemptId: number | null = null;
-    if (multiplayer?.kind !== 'room-preload' || !owner.getSnapshot().launched) activeSettings = clickSettings;
+    if (!owner.getSnapshot().launched) activeSettings = clickSettings;
     launchAbort = controller; updateAbort = new AbortController(); optionalAbort = new AbortController();
     startupError.close();
     const cancellation = () => {if (launchAbort === controller) {transfer.setCancellation(updating ? t('package.cancelUpdate') : downloadingMusic ? t('music.cancelDownload') : downloadingPackage || downloadingLanguage ? t('package.cancelDownload') : blockingDownload?.label ?? null, (downloadingLanguage || downloadingMusic) && !updating); publish({});}};
@@ -1033,7 +1062,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       optionalAbort?.abort();
     }
     try {
-      if (owner.getSnapshot().epoch !== null && !await owner.close({decide: closeDecision})) return;
+      if (owner.getSnapshot().epoch !== null && !await retirePlayer(owner)) return;
       const input = {...operation.input, replayWorkspace: intent.replayWorkspace};
       let prepared = await prepareGame(input);
       if(intent.beforeStart){
@@ -1476,7 +1505,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         // save can still choose to stay; never reload the Launcher document.
         if (isMultiplayerProductId(context.product) && roomSession?.service.getSnapshot().room) {
           // The title-room launch path owns its own sync/retirement sequence.
-          if (!snapshot.th09NetworkOverlayOpen && !await requiredRuntime().close({decide:closeDecision})) return;
+          if (!snapshot.th09NetworkOverlayOpen && !await retirePlayer(requiredRuntime())) return;
           await roomSession.service.launch();
         } else {
           await configuredLaunch(context.product, {replayWorkspace, replayPath,
