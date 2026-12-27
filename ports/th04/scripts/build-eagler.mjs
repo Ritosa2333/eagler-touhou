@@ -1,4 +1,5 @@
 // Same runtime ABI and directory layout as ports/th05.
+import {coopFiles,practicePointer} from '../../../common/browser/pc98-native/files.mjs';
 import {spawn} from 'node:child_process';
 import {existsSync,readFileSync,writeFileSync,readdirSync,mkdirSync,copyFileSync} from 'node:fs';
 import {resolve,relative,dirname} from 'node:path';
@@ -17,9 +18,10 @@ const relPath=p=>relative(root,p).replaceAll('\\','/');
 const audioSources=['web_opna','opna_chip','pmd_synth'].map(name=>resolve(root,'desktop/'+name+'.cpp'));
 const allSources=[...sources,...audioSources].map(relPath);
 const nativeHeaders=['opna_chip.hpp','pmd_synth.hpp','efs_beeper.hpp'].map(n=>resolve(root,'desktop',n));
+const sharedInputFiles=[practicePointer,...coopFiles].map(name=>resolve(root,'../../common/browser/pc98-native',name));
 if(process.argv.includes('--print-inputs')){
   const translationUnits=allSources.slice().sort();
-  const names=[...translationUnits,...sharedHeaders.map(relPath),...nativeHeaders.map(relPath),
+  const names=[...translationUnits,...sharedHeaders.map(relPath),...nativeHeaders.map(relPath),...sharedInputFiles.map(relPath),
     ...['Game','gameLib','portable','third_party/imgui'].flatMap(d=>walk(resolve(root,d)))
        .filter(p=>/\.(h|hpp|inc)$/.test(p)).map(relPath)].sort();
   const inputs=Object.fromEntries(names.map(name=>{
@@ -71,7 +73,7 @@ if(!process.argv.includes('--engine-only')){
   await run(process.execPath,['scripts/build-audio.mjs']);
   const manifest={game:'th04',protocol:'eagler-touhou/1',version:'1.0.0',architecture:'uth04win-native-cpp',features:{thprac:true,languages:true,focusHitbox:true}};
   writeFileSync(resolve(out,'manifest.json'),JSON.stringify(manifest,null,2));
-  const inputs=[...sources,...sharedHeaders,contentFormat,...walk(resolve(root,'web')),...audioSources,...nativeHeaders,...headers.filter(p=>p.startsWith(stage)).map(p=>resolve(root,relative(stage,p))).filter(existsSync),...['prepare-source','build-eagler','build-audio'].map(p=>resolve(root,'scripts/'+p+'.mjs'))];
+  const inputs=[...sources,...sharedHeaders,...sharedInputFiles,contentFormat,...walk(resolve(root,'web')),...audioSources,...nativeHeaders,...headers.filter(p=>p.startsWith(stage)).map(p=>resolve(root,relative(stage,p))).filter(existsSync),...['prepare-source','build-eagler','build-audio'].map(p=>resolve(root,'scripts/'+p+'.mjs'))];
   const sourceFiles=Object.fromEntries(inputs.map(p=>[relPath(p),hash(readFileSync(p))]));
   writeFileSync(resolve(out,'build.json'),JSON.stringify({game:'th04',kind:'uth04win-cpp-gles2',protocol:manifest.protocol,builtAt:new Date().toISOString(),diagnostic:false,features:manifest.features,sources:allSources,sourceFiles,sha256:hash(readFileSync(resolve(out,'th04.wasm')))},null,2));
   const notices=[readFileSync(resolve(root,'desktop/opna_chip.hpp'),'utf8').split('#pragma once')[0],

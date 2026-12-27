@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {canvasPoint,hostedPoint,createPointerRouter} from '../web/pointer.mjs';
+import {canvasPoint,hostedPoint,createPointerRouter} from '../../../common/browser/pc98-native/pointer.mjs';
 import {createTouchInput} from '../web/input.mjs';
 test('dialogue long press skips with Ctrl and releases without a menu back action',()=>{
  let time=0,scene=13;const keys=[],moves=[];
