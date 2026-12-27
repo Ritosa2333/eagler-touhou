@@ -265,7 +265,7 @@
       boot.fail("javascript", reason && (reason.stack || reason.message) || String(reason || "Unhandled promise rejection"), "");
     });
     watchdog = setTimeout(function () {
-      if (!boot.done) boot.fail("watchdog", "12 秒内启动器没有完成初始化", "");
+      if (!boot.done && !boot.kind) boot.fail("watchdog", "12 秒内启动器没有完成初始化", "");
     }, 12000);
   }());
   </script></body></html>

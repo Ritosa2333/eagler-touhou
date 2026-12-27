@@ -41,20 +41,26 @@ function fixture({path = '/', shown = false, continueVisit = true, warning = nul
     timeout(delay) {clock += delay; for (const [id, entry] of [...timers]) if (entry.delay === delay) {timers.delete(id); entry.fn();}},
   }; active.push(f); return f;
 }
-test('a stalled launcher offers diagnostics and a working reload', () => {
+for (const stalled of [true, false]) test(stalled
+  ? 'a stalled launcher offers diagnostics and a working reload'
+  : 'an explicit startup failure is still visible after the timeout', () => {
   const {library} = readOriginalBootstrap('/games/');
   const {document, window} = env;
   document.body.innerHTML = library.preload;
   const timers = new Map();
   let reloads = 0;
+  const page = new window.EventTarget();
   runInNewContext(library.script, {
-    document, navigator: window.navigator, window: new window.EventTarget(),
+    document, navigator: window.navigator, window: page,
     location: {reload() {reloads++;}}, setTimeout: (fn, delay) => timers.set(delay, fn),
   });
   assert.equal(document.querySelector('[role=alert]'), null);
+  if (!stalled) page.__eaglerBoot.fail('script-load', 'missing-launcher.js');
   timers.get(12000)();
   const alert = document.querySelector('[role=alert]');
-  assert.match(alert.querySelector('pre').textContent, /^EAGLER-BOOT\/1\n[\s\S]*kind=watchdog/);
+  const details = alert.querySelector('pre').textContent;
+  assert.match(details, /^EAGLER-BOOT\/1\n/);
+  assert.match(details, stalled ? /kind=watchdog/ : /kind=script-load[\s\S]*missing-launcher\.js/);
   const reload = [...alert.querySelectorAll('button')].find(button => button.textContent === '重新加载');
   reload.click();
   assert.equal(reloads, 1);
