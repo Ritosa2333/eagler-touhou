@@ -226,16 +226,40 @@ test('published experimental games and multiplayer runtimes require the visibili
   const games = Object.fromEntries(experimental.map(game => [game, hostGame(game,
     multiplayer.includes(game) ? {multiplayerRuntime: `runtime/${game}/mp.html`} : {})]));
   games.th03 = hostGame('th03', {multiplayerRuntime: 'runtime/th03/mp.html'});
+  games.th19.gameData.path = 'th19.dat';
+  const runtime = `runtime/th19/${hash}/th19.html`;
+  games.th19.runtime = runtime;
+  games.hsob.offlineCompatibility = {schema: 'eagler-touhou/offline-game-pack/1', requiredShared: ['/msgothic.ttc'],
+    runtimeCompatibility: {protocol: 'eagler-touhou/1', dataLayout: games.hsob.gameData.layout, versionSource: 'offline-pack'},
+    languages: {source: 'offline-pack', baseline: ['ja']}};
+  const regular = ['th03', 'th03mp'];
   const products = [...experimental, ...multiplayer.map(game => `${game}mp`)];
   for (const testBuild of [false, true]) {
     const service = fixture(network(host(games)), {testBuild});
-    for (const product of products) assert.equal(service.getSnapshot().products.includes(product), testBuild, product);
-    for (const product of ['th03', 'th03mp']) assert.ok(service.getSnapshot().products.includes(product), product);
+    const initial = service.getSnapshot().products;
+    assert.ok(initial.includes('th07'));
+    for (const product of regular) assert.ok(initial.includes(product), product);
+    for (const product of products) assert.equal(initial.includes(product), testBuild, product);
     await service.initialize();
-    for (const product of ['th03', 'th03mp']) assert.ok(service.getSnapshot().products.includes(product), product);
-    for (const product of products) assert.equal(service.getSnapshot().products.includes(product), testBuild, product);
+    const {siteManifest, siteManifestError, products: visible} = service.getSnapshot();
+    assert.equal(siteManifestError, null);
+    assert.ok(siteManifest);
+    assert.equal(siteManifest.games.th07, undefined);
+    assert.equal(siteManifest.games.th19.runtime, runtime);
+    assert.equal(siteManifest.games.th19.multiplayerRuntime, 'runtime/th19/mp.html');
+    assert.deepEqual([...visible].sort(), [...regular, ...(testBuild ? products : [])].sort());
     service.dispose();
   }
+});
+
+test('an invalid site manifest leaves the local catalog available for browsing', async () => {
+  const service = fixture(network(host({th03: hostGame('th03', {runtime: ''})})));
+  await service.initialize();
+  const snapshot = service.getSnapshot();
+  assert.ok(snapshot.siteManifestError);
+  assert.equal(snapshot.siteManifest, null);
+  assert.ok(snapshot.products.includes('th07'));
+  service.dispose();
 });
 
 test('TH128 room product requires the pinned local preview Host and a loopback Relay', async () => {
