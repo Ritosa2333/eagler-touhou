@@ -6,9 +6,10 @@ import {tmpdir} from 'node:os';
 import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import {root} from './inputs.mjs';
+import {checkTh143Host} from '../../tests/th143/web-host.test.mjs';
 import {selectedSources} from './shared-checks.mjs';
 const sources=selectedSources('held-touch-continuity');
-const directories=[...new Set(sources.map(target=>target.directory))];
+const directories=Map.groupBy(sources,target=>target.directory);
 function native(directory, fixture, includes, sources=[], prepare=()=>{}) {
  const temp=mkdtempSync(join(tmpdir(),'eagler-held-touch-'));
  try{
@@ -31,7 +32,13 @@ function deltaFunctions(source) {
  return ['GetPlayerDelta','SetPlayerDelta','TakePlayerDelta','ConsumePlayerDelta']
   .map(name=>functionSource(source,new RegExp('(?:bool|void) Touch::'+name+'\\('))).join('\n');
 }
-for(const directory of directories){
+for(const [directory,group] of directories){
+ if(group[0].game==='th143'){
+  test(directory+' keeps the held pointer across a blocked update and discards cancelled movement',()=>{
+   checkTh143Host(directory,'held-touch-continuity');
+  });
+  continue;
+ }
  if(directory==='ports/th128-mp'){
   test(directory+' held contact is sampled on consecutive synchronized frames until release',async()=>{
    const {createSeatInput,TH128_HELD}=await import(pathToFileURL(resolve(root,directory,'runtime/seat-input.mjs')));
@@ -58,7 +65,7 @@ for(const directory of directories){
  const native05=resolve(root,directory,'web/input.mjs');
  const families=[header,module,legacy,fighter,native05].filter(existsSync);
  assert.equal(families.length,1,`${directory}: register exactly one production input architecture`);
- const variants=sources.filter(target=>target.directory===directory).map(target=>target.variant).join('|');
+ const variants=group.map(target=>target.variant).join('|');
  if(existsSync(native05))test(directory+' held pointer resumes after native player relocation',async()=>{
   const {createTouchInput}=await import(pathToFileURL(native05));
   for(const mode of ['touch','touch-unlimited']){

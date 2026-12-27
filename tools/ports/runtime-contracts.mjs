@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {cmakeShell} from './inputs.mjs';
+import {checkTh143Host} from '../../tests/th143/web-host.test.mjs';
 import {readFileSync} from 'node:fs';
 import {resolve, relative} from 'node:path';
 import {createRequire} from 'node:module';
@@ -34,12 +35,12 @@ function runtimeModules({game, variant}) {
   return ['web/sdl-runtime/shell.mjs', 'web/sdl-runtime/eagler-host.mjs'];
 }
 
-function result(id, checks, files, operation, {complete = true} = {}) {
+function result(id, checks, files, operation, {complete = true, level = 'source-contract'} = {}) {
   try {
     operation();
-    return {id, status: 'passed', level: 'source-contract', checks, files, complete};
+    return {id, status: 'passed', level, checks, files, complete};
   } catch (error) {
-    return {id, status: 'failed', level: 'source-contract', checks, files, complete, error: error.message};
+    return {id, status: 'failed', level, checks, files, complete, error: error.message};
   }
 }
 
@@ -51,6 +52,15 @@ export function checkRuntimeSource({game, variant, product, directory, nativeFil
   const nativeBodies = nativeFiles.map(path => ({path, text:readFileSync(path, 'utf8')}));
   const native = nativeBodies.map(item => item.text).join('\n');
   const records = [];
+  if (game === 'th143') {
+    const inputs = [...files.map(name => directory + '/' + name), 'tests/th143/web-host.test.mjs', 'tests/th143/fixture.mjs'];
+    return [
+      ['runtime-protocol', ['RUNTIME-01', 'RUNTIME-02', 'RUNTIME-03']],
+      ['touch-sensitivity', ['TOUCH-14']],
+      ['native-gamepad', ['INPUT-04']],
+    ].map(([id, checks]) => result(id, checks, inputs, () => checkTh143Host(directory, id),
+      {level: 'module', complete: false}));
+  }
   if (game === 'th02') {
     const testFile='tests/native-data.test.mjs', dataFile='web/managed-data.mjs';
     return [result('native-data',['PACKAGE-02'],[dataFile,testFile],()=>{

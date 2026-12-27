@@ -4,10 +4,16 @@ import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {inspectInputs,root} from './inputs.mjs';
+import {checkTh143Host} from '../../tests/th143/web-host.test.mjs';
 import {selectedSources} from './shared-checks.mjs';
 
 for(const target of selectedSources('immediate-sfx-routing'))test(`${target.game} ${target.variant} compiles its SFX output route`,()=>{
  const inputs=inspectInputs(target),owner=resolve(root,target.directory);
+ if(target.game==='th143'){
+  assert(inputs.translationUnits.includes('cpp/core/BootRuntime.cpp'));
+  checkTh143Host(target.directory,'immediate-sfx-routing');
+  return;
+ }
  if(target.game==='th128' && target.variant==='multiplayer'){
   assert(inputs.translationUnits.includes('../th128/src/runtime/WorldExports.cpp'));
   const hooks=resolve(owner,'native/CoopSeats.inc');
