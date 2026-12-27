@@ -219,7 +219,7 @@ export function SurfaceNavigationProvider({dirty, isEditing, onDiscard, decision
     const record = nextPageHistory(readPageHistory(source.state), nextPage, options?.replace === true);
     return routerNavigate(to, {...options, state: {...state, [PAGE_HISTORY_KEY]: record}});
   }, [routerNavigate]);
-  const seeded = useRef(false);
+  const initialHistory = useRef<'new' | Location | 'ready'>('new');
   const navigationType = useNavigationType();
   const pendingLocaleAddress = useRef<{sourceKey: string; target: string} | null>(null);
   const [dialogSession] = useState(newDialogSession);
@@ -343,25 +343,6 @@ export function SurfaceNavigationProvider({dirty, isEditing, onDiscard, decision
     return productId;
   }
   const retiredGameEntry = navigationType === 'POP' && !playerOpen && gameEntryKey in plainState(location.state);
-  useEffect(() => {
-    if (pendingRoomReturn.current?.destination === location.key || pendingRoomReturn.current?.appliedKey === location.key) return;
-    const obsoleteTouchQuery = new URLSearchParams(location.search).has('touchLayout');
-    if (!staleTouch && !staleHidden && !staleInfo && !retiredLobbyOptions && !retiredForm && !stalePanel && !staleSettings && !retiredGameEntry && !staleLocalLayers && !obsoleteTouchQuery) return;
-    void navigate(withQuery(location, {touchLayout: null}),
-      {replace: true, preventScrollReset: true, state: (() => {
-        const state = plainState(location.state);
-        if (staleTouch || retiredLobbyOptions || obsoleteTouchQuery) delete state[touchEntryKey];
-        if (retiredLobbyOptions) delete state[entryKey];
-        if (staleInfo) delete state[infoEntryKey];
-        if (staleHidden) delete state[hiddenSelectionKey];
-        if (retiredForm) delete state[directoryFormKey];
-        if (retiredGameEntry) delete state[gameEntryKey];
-        if (staleLocalLayers) delete state[LOCAL_LAYERS_KEY];
-        if (stalePanel) {delete state[roomPanelKey]; state[MP_PANEL_HISTORY_KEY] = false;}
-        if (staleSettings) {delete state[roomSettingsKey]; state[MP_SETTINGS_HISTORY_KEY] = false; delete state[touchEntryKey];}
-        return state;
-      })()});
-  }, [staleTouch, staleHidden, staleInfo, retiredLobbyOptions, retiredForm, stalePanel, staleSettings, retiredGameEntry, staleLocalLayers, location, navigate]);
   const pendingBlockKind = useRef<'touch' | 'unsaved' | 'runtime' | 'room' | 'page' | 'room-fullscreen' | 'replay' | null>(null);
   const roomPolicyNavigation = useRef(false);
   // Browser POP arrives later than cleanup, unlike a synchronous MemoryRouter.
@@ -372,36 +353,50 @@ export function SurfaceNavigationProvider({dirty, isEditing, onDiscard, decision
     if (current) pendingPolicyPop.current = current.position + distance;
     void navigate(distance);
   }
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Seed physical Back parents from this document's initial address exactly once, before later Router and Host updates.
   useEffect(() => {
-    if (seeded.current) return;
-    seeded.current = true;
-    const initialState = plainState(location.state);
-    if (staleTouch || new URLSearchParams(location.search).has('touchLayout')) delete initialState[touchEntryKey];
-    if (retiredLobbyOptions) delete initialState[entryKey];
-    if (staleInfo) delete initialState[infoEntryKey];
-    if (staleHidden) delete initialState[hiddenSelectionKey];
-    if (retiredGameEntry) delete initialState[gameEntryKey];
-    if (staleLocalLayers) delete initialState[LOCAL_LAYERS_KEY];
-    if (retiredForm) delete initialState[directoryFormKey];
-    if (stalePanel) {delete initialState[roomPanelKey]; initialState[MP_PANEL_HISTORY_KEY] = false;}
-    if (staleSettings) {delete initialState[roomSettingsKey]; initialState[MP_SETTINGS_HISTORY_KEY] = false;}
-    const existing = readPageHistory(location.state);
-    if (existing && existing.page === pageOf({...location, state: initialState})) return;
-    const chain = initialPageChain({...location, state: initialState}, address.productId, locale);
-    // A direct room URL receives the same physical parents as a directory visit.
-    // Capture the address before transient parent renders; room restore is independent.
-    roomPolicyNavigation.current = true;
+    if (initialHistory.current === location || pendingRoomReturn.current?.destination === location.key ||
+        pendingRoomReturn.current?.appliedKey === location.key) return;
+    const initial = initialHistory.current === 'new';
+    const target = withQuery(location, {touchLayout: null});
+    const obsoleteTouchQuery = target.search !== location.search;
+    const retire = staleTouch || obsoleteTouchQuery || retiredLobbyOptions || staleHidden || staleInfo || retiredForm ||
+      stalePanel || staleSettings || retiredGameEntry || staleLocalLayers;
+    if (!initial && !retire) return;
+
+    const state = plainState(location.state);
+    if (staleTouch || obsoleteTouchQuery || retiredLobbyOptions || staleSettings) delete state[touchEntryKey];
+    if (retiredLobbyOptions) delete state[entryKey];
+    if (staleInfo) delete state[infoEntryKey];
+    if (staleHidden) delete state[hiddenSelectionKey];
+    if (retiredForm) delete state[directoryFormKey];
+    if (retiredGameEntry) delete state[gameEntryKey];
+    if (staleLocalLayers) delete state[LOCAL_LAYERS_KEY];
+    if (stalePanel) {delete state[roomPanelKey]; state[MP_PANEL_HISTORY_KEY] = false;}
+    if (staleSettings) {delete state[roomSettingsKey]; state[MP_SETTINGS_HISTORY_KEY] = false;}
+
+    const current = {...target, state};
+    const seed = initial && readPageHistory(state)?.page !== pageOf(current);
+    if (initial) initialHistory.current = location;
+    if (seed) roomPolicyNavigation.current = true;
     void (async () => {
       try {
+        if (!seed) {
+          if (retire) await navigate(target, {replace: true, preventScrollReset: true, state});
+          return;
+        }
+        const chain = initialPageChain(current, address.productId, locale);
         for (let index = 0; index < chain.length; index++) {
           const entry = chain[index];
           if (index === chain.length - 1 && address.roomCode) entry.state[MP_ROOM_HISTORY_KEY] = address.roomCode;
           await routerNavigate({pathname: entry.pathname, search: entry.search, hash: entry.hash}, {replace: index === 0, state: entry.state, preventScrollReset: true});
         }
-      } finally {roomPolicyNavigation.current = false;}
+      } finally {
+        if (seed) roomPolicyNavigation.current = false;
+        if (initial) initialHistory.current = 'ready';
+      }
     })();
-  }, []);
+  }, [location, staleTouch, staleHidden, staleInfo, retiredLobbyOptions, retiredForm, stalePanel, staleSettings,
+    retiredGameEntry, staleLocalLayers, address.productId, address.roomCode, locale, navigate, routerNavigate]);
   const manualRoomPlayerExit = useRef(false);
   const pageHistory = readPageHistory(location.state);
   // Runtime launch and retirement replace the iframe's current child entry,

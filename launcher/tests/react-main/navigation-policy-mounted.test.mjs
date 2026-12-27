@@ -108,11 +108,14 @@ for (const [path, context, page] of [
 
 test('a direct multiplayer link keeps unrelated fields on both Back steps', async () => {
   const keep = '?game=note&keep=a%20b&flag&keep=%2f%2F&?lang=label&raw=~';
-  await mount({pathname: '/play/en.html', search: `?${keep}&%67ame=th07mp&game=th06`, hash: '#from', state: {source: 7}}, '/play');
+  await mount({pathname: '/play/en.html', search: `?${keep}&%67ame=th07mp&game=th06&touchLayout=1`, hash: '#from', state: {source: 7}}, '/play');
+  const visits = new Set();
+  mounted.router.subscribe(({location}) => visits.add(location.search));
   await settle(() => mounted.router.navigate(-1));
   assert.equal(href(), `/play/lobby.html?${keep}&game=th07mp&lang=en#from`);
   await settle(() => mounted.router.navigate(-1));
   assert.equal(href(), `/play/en.html?${keep}#from`);
+  assert.deepEqual([...visits], [`?${keep}&game=th07mp&lang=en`, `?${keep}`]);
   assert.equal(state().source, 7);
 });
 
