@@ -32,7 +32,7 @@ const bundle = await build({stdin:{resolveDir:project,loader:'tsx',contents:`
   let restarts=0,returns=0,setPhase;
   const t=(k,p)=>translate('zh-CN',k,p);
   const startupError=createStartupErrorModel({translate:t,launched:()=>false,copyText:async()=>true,toast(){}});
-  const updates=createGameUpdatePrompt({decisions,translate:(k,p)=>translate('zh-CN',k,p),current:()=>context,busy:()=>false,restart:async()=>{restarts++;},onError:e=>{throw e;}});
+  const updates=createGameUpdatePrompt({decisions,translate:(k,p)=>translate('zh-CN',k,p),current:()=>context,availability:()=>'ready',restart:async()=>{restarts++;},onError:e=>{throw e;}});
   const result={phase:'ready',automatic:true,adonisMode:2,inputDelay:1,fullDelay:3,predictionReserve:2,rttP95Us:100000,samples:120,lost:0,route:'rtc',calibration:{game:'th10mp',build:'layout-fixture',completedAt:100,localPlayer:0,players:[0,1].map(player=>({player,p95Us:100000,samples:120,lost:0,minUs:1000,maxUs:150000,meanUs:50000}))}};
   function App(){
     const[phase,set]=useState('connecting');setPhase=set;

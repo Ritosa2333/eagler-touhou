@@ -1456,14 +1456,17 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       return current?.launched && current.epoch !== null && activeSettings
         ? {product:activeSettings.context.productId, gameVersion:activeSettings.gameVersion, epoch:current.epoch} : null;
     },
-    busy() {
+    availability() {
+      const current = runtime?.getSnapshot();
+      if (current?.phase === 'saving') return 'saving';
       const room = roomSession?.service.getSnapshot();
-      return !!launchPending || snapshot.activity > 0 || !!fileDownload || !!blockingDownload ||
-        runtime?.getSnapshot().fileOperationBusy === true || runtime?.getSnapshot().phase === 'saving' ||
+      const busy = !!launchPending || snapshot.activity > 0 || !!fileDownload || !!blockingDownload ||
+        current?.fileOperationBusy === true ||
         room?.launchBusy === true || !!room?.room && room.room.phase !== 'lobby' ||
         settings.getSnapshot()?.context.productId !== activeSettings?.context.productId ||
         settings.getSnapshot()?.gameVersion !== activeSettings?.gameVersion ||
         document.querySelector('dialog[open]') !== null;
+      return busy ? 'busy' : 'ready';
     },
     restart(context: GameUpdateContext) {
       const replayWorkspace = snapshot.replayViewer, replayPath = selectedReplayPath;

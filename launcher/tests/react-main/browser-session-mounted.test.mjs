@@ -692,11 +692,11 @@ for (const retired of [false,true]) test(`actual BrowserLauncher: failed offline
   assert.equal(node('#gameFrame'),frame);
 });
 
-for(const choice of ['next','restart','save-stay']) test(`actual BrowserLauncher: downloaded update popup ${choice} saves before restart and keeps one frame`,async()=>{
+for(const choice of ['next','restart','save-stay','back-then-stay']) test(`actual BrowserLauncher: downloaded update popup ${choice} saves before restart and keeps one frame`,async()=>{
   let finishDescriptor,descriptorStarted=false;
   const descriptor=new Promise(resolve=>{finishDescriptor=resolve;});
   const catalog={schema:'eagler-touhou/release-catalog/1',games:{th06:{revision:'published-next',descriptor:'th06.package.json'}}};
-  const f=await mountBrowser({seedPackages:['th06'],fetchBoundary(url){
+  const f=await mountBrowser({initial:'/en.html?game=th06',seedPackages:['th06'],fetchBoundary(url){
     if(url.pathname.endsWith('/release-catalog.json'))return Response.json(catalog);
     if(url.pathname.endsWith('/th06.package.json')){descriptorStarted=true;return descriptor;}
   }}),session=api.getTestSession(),frame=node('#gameFrame');
@@ -716,6 +716,16 @@ for(const choice of ['next','restart','save-stay']) test(`actual BrowserLauncher
     await back();await until(()=>!playerOpen(),'normal exit after deferring update');await start();
     await until(()=>session.getRuntime().getSnapshot().launched,'next launch uses downloaded generation');
   }else{
+    if (choice === 'back-then-stay') {
+      f.syncMode = 'fail';
+      await back();
+      await until(() => node('#decisionMessage').textContent.includes('Synthetic native sync failure'), 'Back gives the save failure priority');
+      await click('#decisionCancel');
+      await until(() => node('#decisionDialog').open && node('#decisionTitle').textContent === 'th06 update ready', 'Stay restores the update question');
+      assert.equal(session.getRuntime().getSnapshot().epoch, original.epoch);
+      assert.equal(playerOpen(), true);
+      f.syncMode = 'auto';
+    }
     if(choice==='save-stay')f.syncMode='fail';
     await click('#decisionConfirm');
     if(choice==='save-stay'){

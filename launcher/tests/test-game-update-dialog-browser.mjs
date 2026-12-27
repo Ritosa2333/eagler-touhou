@@ -18,7 +18,7 @@ const app=await build({stdin:{resolveDir:project,loader:'tsx',contents:`
   const locale=new URL(location.href).searchParams.get('locale')||'zh-CN',decisions=createDecisionStore();
   const context={product:'th06',gameVersion:'original',epoch:1};let restarts=0;
   const owner=createGameUpdatePrompt({decisions,translate:(key,params)=>translate(locale,key,params),
-    current:()=>context,busy:()=>false,restart:async()=>{restarts++;},onError:error=>{throw error;}});
+    current:()=>context,availability:()=>'ready',restart:async()=>{restarts++;},onError:error=>{throw error;}});
   function App(){const request=useSyncExternalStore(decisions.subscribe,decisions.getSnapshot);
     return <LocaleProvider locale={locale}><ConfirmationDialog open={!!request} {...request}
       onConfirm={()=>decisions.resolve('confirm')} onCancel={()=>decisions.resolve('cancel')}/></LocaleProvider>;}
