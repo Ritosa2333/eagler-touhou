@@ -1,5 +1,4 @@
-import {isSourceDependency,sourceDependencyTool} from '../../../tools/build/source-dependencies.mjs';
-import {parseMakeDependencies} from './make-dependencies.mjs';
+import {isSourceDependency,parseMakeDependencies,sourceDependencyTool} from '../../../tools/build/source-dependencies.mjs';
 import {spawnSync} from 'node:child_process';
 import {existsSync,mkdirSync,readFileSync,writeFileSync,openSync,closeSync} from 'node:fs';
 import {resolve,relative,dirname,isAbsolute,sep} from 'node:path';
@@ -92,7 +91,7 @@ function replaceOnce(source,find,replacement,label){
     return source.replace(find,replacement);
 }
 const explicitSources=[
-    driver,resolve(root,'portable/make-dependencies.mjs'),
+    driver,
     resolve(platform,'Callbacks.hpp'),resolve(platform,'Callbacks.cpp'),
     resolve(platform,'AnimationEngine.hpp'),resolve(platform,'AnimationEngine.cpp'),
     oldHeader,oldSource

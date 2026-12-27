@@ -1,6 +1,5 @@
 import {commonInclude} from './common-root.mjs';
-import {isSourceDependency,sourceDependencyTool} from '../../../tools/build/source-dependencies.mjs';
-import {parseMakeDependencies} from './make-dependencies.mjs';
+import {isSourceDependency,parseMakeDependencies,sourceDependencyTool} from '../../../tools/build/source-dependencies.mjs';
 import {execFileSync} from 'node:child_process';
 import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {resolve,relative,dirname} from 'node:path';
@@ -47,7 +46,6 @@ function remember(path){
 }
 remember(sourceDependencyTool);
 remember(resolve(root,'portable/check-network-tail-presentation.mjs'));
-remember(resolve(root,'portable/make-dependencies.mjs'));
 function compile(source,name,compileFlags=flags){
     const sourcePath=resolve(root,source),object=resolve(out,name+'.o'),depfile=object+'.d';
     remember(sourcePath);
@@ -92,6 +90,6 @@ writeFileSync(metadataPath,JSON.stringify({passed:true,
     sanitizer,runtime:'wasm32-wasip1',node:process.version,
     compiler:execFileSync(compiler,['--version'],{encoding:'utf8'}).trim(),
     compileFlags:flags,softfloatFlags,linkFlags,sanitized,runs,
-    dependencyScope:'Clang -MMD non-system source/header closure plus driver and make-dependencies; hashes stable since first observation; SDK system headers/libraries excluded',
+    dependencyScope:'Clang -MMD non-system source/header closure plus driver and dependency reader; hashes stable since first observation; SDK system headers/libraries excluded',
     sources:Object.fromEntries([...dependencies.entries()].sort(([a],[b])=>a.localeCompare(b))
         .map(([path,hash])=>[relative(root,path).replaceAll('\\','/'),hash]))},null,2)+'\n');

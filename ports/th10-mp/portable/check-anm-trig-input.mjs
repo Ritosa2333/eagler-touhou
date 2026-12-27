@@ -1,6 +1,5 @@
 import {commonInclude} from './common-root.mjs';
-import {isSourceDependency,sourceDependencyTool} from '../../../tools/build/source-dependencies.mjs';
-import {parseMakeDependencies} from './make-dependencies.mjs';
+import {isSourceDependency,parseMakeDependencies,sourceDependencyTool} from '../../../tools/build/source-dependencies.mjs';
 import {execFileSync} from 'node:child_process';
 import {existsSync,mkdirSync,readFileSync,writeFileSync,rmSync} from 'node:fs';
 import {resolve,relative,dirname} from 'node:path';
@@ -25,7 +24,7 @@ const flags=['--target=wasm32-wasip1','-O2','-std=c++17','-I'+commonInclude,'-Wa
 if(sanitized)flags.push('-fsanitize=undefined','-fsanitize-trap=undefined');
 const softfloatFlags=['--target=wasm32-wasip1','-O2','-x','c','-std=c11','-DSOFTFLOAT_FAST_INT64','-DINLINE_LEVEL=5'];
 const linkFlags=['--target=wasm32-wasip1','-Wl,-z,stack-size=1048576'];
-const dependencies=new Set([sourceDependencyTool,resolve(root,'portable/check-anm-trig-input.mjs'),resolve(root,'portable/make-dependencies.mjs')]);
+const dependencies=new Set([sourceDependencyTool,resolve(root,'portable/check-anm-trig-input.mjs')]);
 function compile(source,name,compileFlags=flags){
     const object=resolve(out,name+'.o'),depfile=object+'.d';
     execFileSync(compiler,[...compileFlags,'-MMD','-MF',depfile,'-MT','source','-c',resolve(root,source),'-o',object],{cwd:root,stdio:'inherit'});
