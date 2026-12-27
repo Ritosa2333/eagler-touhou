@@ -63,12 +63,21 @@ def fingerprint(source, tools):
     return digest(json.dumps([str(source), identity]).encode())
 
 
+def guide_routes(files):
+    for target in sorted(files):
+        if re.fullmatch(r'/docs/multiplayer(?:/[A-Za-z0-9_-]+)?/index\.html', target):
+            path = target.removesuffix('/index.html')
+            yield path, target
+            yield path + '/', target
+
+
 def asset_redirects(files):
     lobby = '/lobby.html' if '/lobby.html' in files else '/index.html'
+    guides = ''.join(f'{path} {target} 200\n' for path, target in guide_routes(files))
     return ('/ /index.html 200\n'
             f'/lobby {lobby} 200\n/lobby/ {lobby} 200\n'
             '/uptime /uptime/index.html 200\n/uptime/ /uptime/index.html 200\n'
-            '/u/site.webmanifest /site.webmanifest 200\n'
+            f'{guides}/u/site.webmanifest /site.webmanifest 200\n'
             '/u/:username /profile-entry.html 200\n/u/:username/ /profile-entry.html 200\n')
 
 
@@ -333,6 +342,7 @@ def verify_public_contract(files, catalog, public_host, blocked=()):
               ('/runtime-manifest.json', '/runtime-manifest.json', False)]
     if '/lobby.html' in files:
         checks.extend((path, '/lobby.html', True) for path in ('/lobby', '/lobby/'))
+    checks.extend((path, target, False) for path, target in guide_routes(files))
     for group in manifest['groups']:
         generation = group['current']
         prefix = '/' + group['root'] + generation['generation'] + '/'

@@ -44,10 +44,24 @@ class SyncTests(unittest.TestCase):
             for path in ('/lobby', '/lobby/'):
                 self.assertIn([path, target, '200'], rules)
 
-    def test_public_contract_rejects_the_library_at_either_lobby_address(self):
+    def test_guide_addresses_follow_published_chapters(self):
+        files = {'/docs/multiplayer/index.html': b'start', '/docs/multiplayer/th09/index.html': b'topic',
+                 '/docs/private/index.html': b'other', '/assets/other/index.html': b'asset'}
+        rules = [line.split() for line in sync.asset_redirects(files).splitlines()]
+        for path in ('/docs/multiplayer', '/docs/multiplayer/th09'):
+            for address in (path, path + '/'):
+                self.assertIn([address, path + '/index.html', '200'], rules)
+        addresses = {row[0] for row in rules}
+        self.assertTrue(addresses.isdisjoint({'/docs/private', '/assets/other', '/docs/multiplayer/th06'}))
+
+    def test_public_contract_rejects_a_different_page_at_any_lobby_or_guide_address(self):
         files = {'/index.html': b'library', '/lobby.html': b'lobby',
+                 '/docs/multiplayer/index.html': b'start', '/docs/multiplayer/th09/index.html': b'topic',
                  '/site-manifest.json': b'{"games":{}}', '/runtime-manifest.json': b'{"groups":[]}'}
-        routes = {'/': '/index.html', '/lobby': '/lobby.html', '/lobby/': '/lobby.html'}
+        aliases = {'/lobby': '/lobby.html', '/lobby/': '/lobby.html'}
+        for path in ('/docs/multiplayer', '/docs/multiplayer/th09'):
+            aliases[path] = aliases[path + '/'] = path + '/index.html'
+        routes = {'/': '/index.html', **aliases}
 
         def open_request(request, **kwargs):
             path = sync.urllib.parse.urlsplit(request.full_url).path
@@ -57,7 +71,7 @@ class SyncTests(unittest.TestCase):
 
         with patch.object(sync.OPENER, 'open', side_effect=open_request):
             sync.verify_public_contract(files, {}, 'public.example.invalid')
-            for path in ('/lobby', '/lobby/'):
+            for path in aliases:
                 with patch.dict(routes, {path: '/index.html'}), self.assertRaises(RuntimeError):
                     sync.verify_public_contract(files, {}, 'public.example.invalid')
 
