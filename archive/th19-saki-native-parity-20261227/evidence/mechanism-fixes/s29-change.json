@@ -1,0 +1,18 @@
+{
+  "revision": "s29",
+  "baseline": "s28",
+  "files": [
+    "PlayerBomb.hpp",
+    "Application.cpp"
+  ],
+  "fix": "native BombSaki constructor samples unclamped movement into initial7degree tilt",
+  "nativeConstructor": "422955..422a09",
+  "nativeOriginalEvidence": "saki-s3-first14997-readonly-20261226/native/present-0z66re4h/native-damage-areas.jsonl",
+  "angles": [
+    0.109955743,
+    0.0989601687
+  ],
+  "buildSession": 61763,
+  "worldLimitsSession": 10483,
+  "acceptance": "pendingfull36000"
+}

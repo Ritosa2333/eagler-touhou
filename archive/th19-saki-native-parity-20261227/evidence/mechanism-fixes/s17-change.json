@@ -1,0 +1,4 @@
+{
+  "scope": "Saki bomb42314a->4ee500 uses half native type contact radius and native occupied-state cancellation, same existing Aunn ellipse API.",
+  "evidence": "S16 bullet10192/ native413608104 at121.7061,349.4137 canceled web14997 source shape; native keeps state1 at14997, enters4 at14998. Generic fallback passed hit_width; native4ee58b passes half contactradius."
+}

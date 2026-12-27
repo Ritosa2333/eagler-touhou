@@ -1,0 +1,9 @@
+{
+  "scope": "Saki EX arrival constructor guard; next active ECL update consumes its delay.",
+  "nativeEvidence": [
+    "2232 no native ECL primary draw, native2233 caller404b78 consumes2075457402",
+    "Native2233 newEX has age1, HP2700 and origin[-2.17,12.05]",
+    "S10 advances the first ECL random draw2232; at2321 it already emits six extra kind12/color2 bullets",
+    "Use native post-constructor held visit, preserve once-rounded absolute origin."
+  ]
+}

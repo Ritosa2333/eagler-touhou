@@ -1,0 +1,4 @@
+{
+  "scope": "Saki init18 registered area clock starts after constructor; delay its modulo4 gate by one tick only.",
+  "evidence": "Native ghost HP vs S5: native/web pre-HP at253=110/96,254=96/96;257=80/66,258=66/66;265=28/14,266=14/14. Each14-point beam pulse is exactly one tick early."
+}

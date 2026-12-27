@@ -1,0 +1,41 @@
+{
+  "scope": "Windows captured source bytes and Git LF-normalized source blobs; semantic source content unchanged.",
+  "files": [
+    {
+      "path": "ports/th19/web/cpp/game/ChargeAttack.hpp",
+      "capturedWorkspaceSha256": "8d6e3183089d0a43da1da535007199952c6200817132548a1517dbb52089cdf4",
+      "committedLfBlobSha256": "0567fd116bc17d79f5b37fb1c3069f763ba68921837b56b616cb5b0c5f6060ab",
+      "contentMatchesAfterLineEndingNormalization": true
+    },
+    {
+      "path": "ports/th19/web/cpp/game/ChargeRegion.hpp",
+      "capturedWorkspaceSha256": "90933708a25ec013bd95a42e6e4502fd530a53a7c7caf0cb80d31d922edeb0b0",
+      "committedLfBlobSha256": "4c51c8499fcf42e216d4c5f2316862d5184c209e62db560a37e50ca71f920360",
+      "contentMatchesAfterLineEndingNormalization": true
+    },
+    {
+      "path": "ports/th19/web/cpp/game/GameObject.cpp",
+      "capturedWorkspaceSha256": "1dfa9254ce558aa0c77b003144f61baf70b9f814643247c796bac6caa9aef7ee",
+      "committedLfBlobSha256": "1f652c79162cd79d55d227baf3f8862332a1024cdb8fe033cb302c7d7c5aab65",
+      "contentMatchesAfterLineEndingNormalization": true
+    },
+    {
+      "path": "ports/th19/web/cpp/game/GameWorld.cpp",
+      "capturedWorkspaceSha256": "3c9db182cc75424a5cbbf59cc5d225c450a0c6fbf26cfc1c9e0c482099a42e19",
+      "committedLfBlobSha256": "dc56ad191189ea4433ba403e64ce118d246d5c5bffd6b5eadba838ad623288d2",
+      "contentMatchesAfterLineEndingNormalization": true
+    },
+    {
+      "path": "ports/th19/web/cpp/game/PlayerBomb.hpp",
+      "capturedWorkspaceSha256": "6b1ead80b273a1c20e470b4af5aeaea4ede200ecb50850beb6b4662633f1f7a6",
+      "committedLfBlobSha256": "cdc5df95d50ae87516ad8830632458e395f546eb01fd9bc79f22d82375ba3516",
+      "contentMatchesAfterLineEndingNormalization": true
+    },
+    {
+      "path": "ports/th19/web/cpp/sdl/Application.cpp",
+      "capturedWorkspaceSha256": "f7ead0f6a667e30ef8ceff9b22a55f7875a207be3b1a70a54c77b539459a07be",
+      "committedLfBlobSha256": "63b732ded7a126ee6d3b4df21dbeb1081c8a3c49b55d4cac5cc0f69d1e18912b",
+      "contentMatchesAfterLineEndingNormalization": true
+    }
+  ]
+}

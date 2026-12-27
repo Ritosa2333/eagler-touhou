@@ -1,0 +1,4 @@
+{
+  "scope": "Extend native ANM registration boundary to ordinary live bullet VM tick, not only cancellingVM; renamecallbackbefore_bullet_animation.",
+  "evidence": "S23 strict2600 primary/corepass butsecondarysame2347, so cancellingbranch notsource. Nativeprefixgraze89 thenlivebullet38; finishBulletVisit ordinary b.animation.tick previouslyhadnoboundary. Samequeuecallbackchar11only."
+}

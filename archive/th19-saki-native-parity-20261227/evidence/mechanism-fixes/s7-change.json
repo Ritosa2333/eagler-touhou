@@ -1,0 +1,10 @@
+{
+  "scope": "Character11 Aura only; preserve character4 ellipse path.",
+  "nativeEvidence": [
+    "423704-4237b9: center playerX+sin(angle)*32, playerY-cos(angle)*32",
+    "4238ce-4238d9: native movement/centi-grid publication",
+    "423910-423960 calls4d4020 with32/96 ellipse axes",
+    "first substantive bullet difference525 is half of velocity, matching missing Aura slowdown"
+  ],
+  "hypothesis": "Restore native offset and ellipse/circle perimeter contact rather than inflating axes."
+}

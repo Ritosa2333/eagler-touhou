@@ -1,0 +1,13 @@
+{
+  "revision": "s40",
+  "baseline": "s38",
+  "fix": "Retain guarded Saki EX birth position when its actual arrival point lies inside Aura; normal outside-Aura birth still integrates its constructor motion.",
+  "evidence": "saki-s39diag-fourth-birth-motion-readonly-20261226",
+  "nativeFrame10586Y": 22.260000228881836,
+  "webBeforeFrame10586Y": 22.3199997,
+  "sourceOfOffset": "Constructor speedTime30 from0to2 advances on the Aura-guarded birth tick, adding0.0666667 before Disable; native skips this birth displacement.",
+  "firstBulletDifference": 10681,
+  "nativeFireY": 20.2700005,
+  "webBeforeFireY": 20.3400002,
+  "scope": "Geometry/state-derived guard only, no seed-specific timing, RNG, input or wave overrides; .021 tolerance unchanged."
+}

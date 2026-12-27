@@ -1,0 +1,8 @@
+{
+  "scope": "Init18 Saki ordinary beam birth length18; charged beams remain0.",
+  "evidence": [
+    "Native2999 ordinary beam query360 while S12 length342; timer phase identical.",
+    "Native1452 C1 beam query270 while S12 length270; global+18 created extra7 at1453 and death1566.",
+    "Separate normal SHT pre-manager registration from C1/C2 post-manager registration; no RNG overrides."
+  ]
+}

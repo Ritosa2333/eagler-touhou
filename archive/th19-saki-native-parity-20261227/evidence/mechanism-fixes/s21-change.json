@@ -1,0 +1,4 @@
+{
+  "scope": "Saki bomb ellipse clears lasers using native530180->52c2c0->4d3c50 16-unit segment query instead midpointonly.",
+  "evidence": "Native25335 CPUlaser rectangle length51.2 (raw64), web64(raw80); objectcounts154match, blockedbit32 extrawebforcesbomb. Native52c386 computescos/sin8, doublesstepvectors16 thenpasses4d3c50 at52c4a2. Reuse native sampled ellipse method."
+}

@@ -1,0 +1,9 @@
+{
+  "scope": "Saki C1/C2 native controller registration and final visit, matching shared4241e6/4242ae paths.",
+  "evidence": [
+    "424200 acceptsC1 oldAge<50, pushes oldAge twice to54f990, increments timer then clears only above60",
+    "424284 C2 oldAge<60, increments timer then clears only above70",
+    "first substantive S8 difference1564: web death of target at119.43,172.26; native death1565 at118.61,174.08; ordinary emitter phase after earlier C1 differs one tick"
+  ],
+  "change": "Delay Saki first emitter to next controller visit, retain final busy visit for ordinary SHT, expose idle for rearming on final update."
+}

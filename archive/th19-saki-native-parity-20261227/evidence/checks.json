@@ -1,0 +1,25 @@
+{
+  "nodeTests": {
+    "passed": 58,
+    "failed": 0,
+    "log": "node-tests.txt"
+  },
+  "cppWorldLimits": {
+    "passed": true,
+    "log": "world-limits.txt"
+  },
+  "ordinaryMultiplayerSharedInputs": true,
+  "translationUnits": 14,
+  "documentationIndex": {
+    "passed": true,
+    "documents": 618,
+    "runtimeDirectories": 21
+  },
+  "historicalRegressionCases": 11,
+  "freshFirstAttemptCases": 5,
+  "documentationCheck": {
+    "passed": true,
+    "documents": 618,
+    "runtimeDirectories": 21
+  }
+}

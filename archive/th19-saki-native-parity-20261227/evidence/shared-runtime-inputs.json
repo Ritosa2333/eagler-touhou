@@ -1,0 +1,25 @@
+{
+  "sharedCore": true,
+  "separateMultiplayerSourceDirectory": false,
+  "sameInputs": true,
+  "sameTranslationUnits": true,
+  "sameCompilerFlags": true,
+  "translationUnits": [
+    "web/cpp/game/AnmResource.cpp",
+    "web/cpp/game/AnmVm.cpp",
+    "web/cpp/game/Archive.cpp",
+    "web/cpp/game/Battle.cpp",
+    "web/cpp/game/EclProgram.cpp",
+    "web/cpp/game/EclVm.cpp",
+    "web/cpp/game/GameObject.cpp",
+    "web/cpp/game/GameWorld.cpp",
+    "web/cpp/game/Lzss.cpp",
+    "web/cpp/game/ResourceCrypt.cpp",
+    "web/cpp/game/ShotResource.cpp",
+    "web/cpp/sdl/Application.cpp",
+    "web/cpp/sdl/GraphicsDevice.cpp",
+    "portable/sdl/Renderer.cpp"
+  ],
+  "sourceFiles": 126,
+  "scope": "Ordinary and multiplayer packaging use the same C++ sources and compiler flags. Native frame validation covers ordinary VS CPU."
+}

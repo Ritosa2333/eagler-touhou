@@ -2,6 +2,7 @@
 #include "Interpolation.hpp"
 #include "PolygonContact.hpp"
 #include <array>
+#include <limits>
 namespace th19 {
 // Circular bomb paths verified in 53c7d0/53c510,417f10/418190,
 // 41b5c0/541b10 and4244f0/424690. Other shapes have separate native paths.
@@ -14,6 +15,7 @@ struct PlayerBomb {
  inline static constexpr int coefficients[19]={250,350,320,300,300,370,300,320,370,400,280,280,220,480,330,340,320,400,180};
  struct Point{float x=0,y=0;};std::array<Point,3> centers{};int count=1;
  float angle=0,last_px=0,tilt=0,speed=1;
+ float rescued_start_motion=std::numeric_limits<float>::quiet_NaN();
  float x=0,y=0,back_x=0,back_y=0,radius=0,width=0,target_radius=0,target_width=0;
  static bool supported(int ch){return ch>=0&&ch<19;}
  bool active()const{return frame>=0&&frame<duration;}
@@ -50,7 +52,12 @@ struct PlayerBomb {
   if(ch==4){target_radius=128+100*initial_energy/4000.f;target_width=128+400*initial_energy/4000.f;angle=-1.570796327f;}
   if(ch==7){target_radius=64+64*e;target_width=target_radius;angle=-1.570796327f+(initial_dx<-.1f?-.104719755f:initial_dx>.1f?.104719755f:0);} // 41bf70: +/-6 degrees from player velocity.
   if(ch==9){target_radius=48+32*e;target_width=30;count=3;}
-  if(ch==11){target_radius=144+48*e;target_width=48+16*e;}
+  if(ch==11){
+   // 422955..422a09 samples Player+20f4 during construction, before
+   // the first BombSaki callback eases this initial seven-degree tilt.
+   tilt=initial_dx<-.1f?-.122173048f:initial_dx>.1f?.122173048f:0.f;angle=tilt;
+   target_radius=144+48*e;target_width=48+16*e;
+  }
   if(ch==13){target_radius=96+48*e;target_width=30;count=3;}
   if(ch==14){target_radius=320+48*e;target_width=30;}
   if(ch==15){target_radius=128+48*e;target_width=30;count=3;}
@@ -67,13 +74,21 @@ struct PlayerBomb {
   const float dx=tx-x,dy=ty-y,d=std::hypot(dx,dy),s=d>3?3/d:1;
   x+=dx*s;y+=dy*s;
  }
- void advance(float px,float py){
+ void advance(float px,float py,float horizontal_motion=std::numeric_limits<float>::quiet_NaN()){
   if(frame<0)return;
   if(active()){
-   const int ch=character;const float dx=px-last_px;last_px=px;
+   const int ch=character;
+   // A rescued player resumes normal movement after the first BombSaki visit.
+   // 422e29 still reads the pending-hit displacement on that activation tick.
+   const float dx=ch==11&&frame==0&&std::isfinite(rescued_start_motion)?rescued_start_motion:
+       ch==11&&std::isfinite(horizontal_motion)?horizontal_motion:px-last_px;last_px=px;
    if(ch==11||ch==15||ch==16||ch==17||ch==18)tilt+=( (dx<-.1f?-.122173048f:dx>.1f?.122173048f:0)-tilt)*.1f;
    if(ch==0||ch==4||ch==12||ch>=13){x=px;y=py;}
-   if(ch==11){x=px+64*std::sin(tilt);y=py-64*std::cos(tilt);}
+   if(ch==11){
+    // 4230f4 -> 4d4a00 publishes the BombSaki position on the centi-grid.
+    x=std::floor((px+64*std::sin(tilt))*100.f)/100.f;
+    y=std::floor((py-64*std::cos(tilt))*100.f)/100.f;
+   }
    if(ch==15){x=px+128*std::sin(tilt);y=py-128*std::cos(tilt);}
    if(ch==17){x=px-96*std::sin(tilt);y=py+96*std::cos(tilt);}
    if(ch==11||ch==15||ch==16||ch==17)angle=tilt;

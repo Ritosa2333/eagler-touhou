@@ -1,0 +1,45 @@
+{
+  "seed": 112978034,
+  "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\saki-s41-b2-regression-112978034-web36000-20261226\\captures\\th19-web-rNqY2W",
+  "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\saki-s40-b2-continuation-r3-fresh-five-20261226\\native-112978034\\present-8djlayyb",
+  "wasmSha256": "277f38dd00173b35af9fc8a1aef55b4a6663a22e866fcb60cea9b41e49b3270e",
+  "fullDeclaredBulletCoverage": true,
+  "checks": {
+    "nativeEveryNonBoundaryFrame": true,
+    "webEveryNonBoundaryFrame": true,
+    "exactComparedCount": true,
+    "fixedTolerance": true,
+    "roundZeroSamplesEmpty": true,
+    "nativeRoundZeroRowsPresent": true,
+    "nativeFirstFollowingEmpty": true,
+    "nativeTraceBytesUnchanged": true,
+    "onlyIncompleteEofStrictlyAfterValidatedWindowExcluded": true
+  },
+  "roundZeroFrames": [
+    0,
+    21624
+  ],
+  "expectedComparedFrames": 35999,
+  "nativeFrameCount": 35999,
+  "webFrameCount": 35999,
+  "strictAuditUnchanged": {
+    "framesCompared": 35999,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0,
+    "overToleranceFrameNumbers": []
+  },
+  "coverageReaderVersion": "bounded-tail-v2",
+  "coverageReaderSha256": "5a69e33684213784eb664a77d1f31da8ca8eabd2ceeb0c3c15628513f07ae086",
+  "coverageReviewToolUpdated": true,
+  "gameplayOrCaptureOrBulletComparatorModified": false,
+  "rawNativeFileModified": false,
+  "nativeReadEvidence": {
+    "nativeTraceSha256": "033eeec014f5ac75bc2cd4d9ae08964f386d7dccc0162a754c6390403887fb59",
+    "ignoredOutOfRangeIncompleteTail": [],
+    "lines": 37512
+  },
+  "time": "2026-12-26T14:12:14.068394+00:00"
+}

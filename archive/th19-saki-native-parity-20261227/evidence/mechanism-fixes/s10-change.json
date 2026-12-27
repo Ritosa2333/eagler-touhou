@@ -1,0 +1,9 @@
+{
+  "scope": "Saki EX primary destination/duration/tangents, native sender flight phase, capacity20 and post-arrival240 reservation.",
+  "nativeEvidence": [
+    "2136 main RNG calls424109,424171,423b95,423c0b; low-word401960 at423a40 in between",
+    "Primary sequence1403296760->461224639->811580720->1416246546->642603368->853379460",
+    "423d5d compares existing flight clock before arrival; born HP4000",
+    "Original4200 budget capacity40 at second interval, reservation duration240"
+  ]
+}

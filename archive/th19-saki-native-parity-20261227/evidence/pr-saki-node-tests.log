@@ -1,0 +1,95 @@
+
+> th19-web@0.1.0 test
+> node --test tests/*.test.mjs
+
+PASS: 17-byte header, 4 matchup layouts, exact fixture roundtrip, 512 input mappings, native RNG reference sequence
+✔ tests\junowen-format.test.mjs (338.234ms)
+✔ seat 0: reports the confirmed whole-match win once (10.5381ms)
+✔ seat 1: reports the confirmed whole-match win once (1.9054ms)
+✔ completion does not report a winner absent from confirmed frames (0.3349ms)
+✔ selection and spectator frames never report a match (1.8104ms)
+✔ timer model matches 120 original x86 instruction results (3.9498ms)
+✔ RNG model matches 156 original x86 instruction results (5.8256ms)
+✔ fractional clock may retain or skip integer indices; a network tick is not a native frame (0.4486ms)
+{ rtt: 40, frames: 358, fps: 59.666666666666664, lead: [ 1, 1 ] }
+{ rtt: 100, frames: 356, fps: 59.333333333333336, lead: [ 3, 3 ] }
+{ rtt: 200, frames: 353, fps: 58.833333333333336, lead: [ 6, 6 ] }
+✔ confirmed UI input pipeline at 40ms RTT (24.7709ms)
+✔ confirmed UI input pipeline at 100ms RTT (12.6895ms)
+✔ confirmed UI input pipeline at 200ms RTT (7.2892ms)
+✔ configured input delay remains contiguous (9.0151ms)
+✔ native trace streams large UTF-8 rows without changing order or source hash (477.6088ms)
+✔ native trace accepts complete final JSON and marks only an incomplete final row (72.7814ms)
+✔ native trace rejects malformed rows before the final unterminated tail (13.8442ms)
+✔ native trace projection releases payloads but hashes every source byte (35.0009ms)
+✔ projection errors on a complete final row are not treated as truncated JSON (23.4411ms)
+▶ server ICE servers replace Launcher fallback for both offer and peer-join answer
+  ✔ offer side (51.1469ms)
+  ✔ answer side waits for peer-join (0.4613ms)
+✔ server ICE servers replace Launcher fallback for both offer and peer-join answer (53.9758ms)
+✔ an empty server ICE list overrides Launcher fallback (0.93ms)
+▶ missing or invalid server ICE data preserves Launcher fallback
+  ✔ missing on offer side (0.5607ms)
+  ✔ invalid on peer-join answer side (0.7459ms)
+✔ missing or invalid server ICE data preserves Launcher fallback (2.0565ms)
+✔ RTC must pass the shared route barrier before delivering game input (1.8503ms)
+✔ a server-selected Relay cannot silently bypass the client fallback preference (0.5166ms)
+✔ explicit fallback opens both streams before the server route barrier (0.6846ms)
+✔ launcher peer exposes the live TH19 RTC connection across the route barrier (10.7712ms)
+✔ standalone Runtime and Relay decode the exact same recording protocol (16.0861ms)
+✔ portable versus file validates CRC, sequence, result and metadata (2.3884ms)
+✔ new files reject single-player and unplayed sessions (0.5124ms)
+✔ only contiguous committed frames are saved once, transport failure leaves players connected (2.5032ms)
+✔ spectator never sends input and drains only verified ordered frames (70.3032ms)
+✔ spectator checks state hashes even when the stream supplies a legacy flag (1.0567ms)
+✔ spectator presents a frame even if catch-up exhausts its time slice (1.1991ms)
+✔ Launcher sync updates one file and leaves the match recorder live (2.4631ms)
+✔ versus initialization and countdown without actual gameplay never save a recording (5.5417ms)
+✔ native edge tuples preserve press, hold, release for both seats (2.8092ms)
+✔ pending save and rematch never mix headers, paths or inputs (2.6416ms)
+✔ shared runner restarts seed on rewind and stops at first mismatch (1.3398ms)
+✔ file playback rejects a mismatched build before touching the runtime (2.7658ms)
+✔ paused observer saves received confirmed input once, independent of its cursor (3.9137ms)
+✔ disconnect retains observer history and finalizes a partial recording (1.118ms)
+✔ timeline rejects duplicate, missing and post-result input without advancing (0.4237ms)
+✔ spectator accepts committed in-game characters/cards but rejects changed build and rules (1.2457ms)
+✔ native header has no auto-detect signature; explicit inspection preserves settings (5.9311ms)
+✔ CPU recorder/reader layout disagreement and unmapped flags are reported (0.3875ms)
+✔ web v2 identifies exact barriers without substituting guessed seeds or dropping pointer input (3.3304ms)
+✔ local viewer serves only token-scoped resources, verifies recording build, and never launches a game (175.0253ms)
+✔ viewer uses existing replay commands, isolates game input, and preserves version rejection (30.3622ms)
+✔ late remote input restores the native checkpoint and commits corrected frames once (4.3459ms)
+✔ prediction does not repeat a Bomb, pause edge or direct displacement (0.3993ms)
+✔ conflicting input and nonfinite touch data are rejected (0.8566ms)
+✔ unconfirmed resource transitions do not advance simulation (0.4922ms)
+{
+  rtt: 40,
+  fps: 59.666666666666664,
+  draws: [ 358, 358 ],
+  lead: [ 1, 1 ]
+}
+{
+  rtt: 100,
+  fps: 59.333333333333336,
+  draws: [ 356, 356 ],
+  lead: [ 3, 3 ]
+}
+{
+  rtt: 200,
+  fps: 58.833333333333336,
+  draws: [ 353, 353 ],
+  lead: [ 6, 6 ]
+}
+{ ticks: 4, draws: 1 }
+✔ selection scheduling at 40ms RTT (12.6218ms)
+✔ selection scheduling at 100ms RTT (3.667ms)
+✔ selection scheduling at 200ms RTT (2.9351ms)
+✔ selection catch-up presents only its final available frame (0.6592ms)
+ℹ tests 58
+ℹ suites 0
+ℹ pass 58
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1650.4461

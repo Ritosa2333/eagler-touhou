@@ -1,0 +1,27 @@
+{
+  "accepted": true,
+  "passed": 5,
+  "total": 5,
+  "wasmSha256": "277f38dd00173b35af9fc8a1aef55b4a6663a22e866fcb60cea9b41e49b3270e",
+  "sourceAndHarnessFrozen": true,
+  "firstAttempt": true,
+  "historicalRegressionsPassed": 11,
+  "productChangedDuringFreshBatch": false,
+  "rawEnemyBulletDifferentFrames": [
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "seeds": [
+    314270565,
+    1225525040,
+    1405804756,
+    230502031,
+    1586742565
+  ],
+  "newPairedScreenshots": 15,
+  "additionalSakiPushPerformed": false,
+  "verifiedAt": "2026-12-27T00:58:42.005600+00:00"
+}

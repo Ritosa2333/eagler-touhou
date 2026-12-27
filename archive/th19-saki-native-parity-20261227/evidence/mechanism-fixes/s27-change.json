@@ -1,0 +1,8 @@
+{
+  "revision": "s27",
+  "source": "GameObject.cpp direct ANM93 constructor whitelist, native 4fe980",
+  "baseline": "S22",
+  "worldLimits": "PASS",
+  "candidate2600": "running",
+  "runtime": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\saki-s27-runtime"
+}

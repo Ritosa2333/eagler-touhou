@@ -1,0 +1,4 @@
+{
+  "scope": "Saki bomb4231b6->51f4e0 registers ellipse damage area (flag0x10). Use existing deferred native ellipse area with enemy contact radius, not generic immediate center-only damage.",
+  "evidence": "Native67254 vs web10530 HP equal330 until15163; native10 damage begins15164, web15166 and misses moreedgevisits, total60 deficit by15183, native death15184 whilewebsurvives. Native4231d8 setsarea flag0x10."
+}

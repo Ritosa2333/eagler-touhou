@@ -1,0 +1,11 @@
+{
+  "time": "2026-12-26T12:55:35.830040+00:00",
+  "originalAuditSha256": "3b6526684fd571da85c19f261594dcc0680455624ff9c0e064a5d0a07ab46934",
+  "newAuditSha256": "919adad1dc7e6d2fe05bb4de3ba127505cebc8bf76c7fd33206bfbc06742912a",
+  "changes": [
+    "Auxiliary native RNG-call logging moved from empty-prone frame0-only to120..124, no game RNG/state changes.",
+    "Continuous36000native ticks may span one or more natural rounds. Do not force a second round if the original battle lasts longer than10minutes.",
+    "All coverage, frame gap, same RNG/CPU/player/clock, no-card and0.021bullet comparisons retained. Natural round sequence checked whenever boundaries occur."
+  ],
+  "scope": "Diagnostic continuation only for existing failedB2; future fresh batches freeze this corrected capture harness before start."
+}

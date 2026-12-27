@@ -1,0 +1,22 @@
+{
+  "revision": "s28",
+  "wasmSha256": "024c96fe21b6c8a0ae5d15cb6eb1a294c22bd1e1b2abcfd45defdc03bdab6e88",
+  "source": "GameObject.cpp native pl11b19 constructor and publish cull bounds",
+  "strict8500": {
+    "main": true,
+    "secondary": true,
+    "cpu": true,
+    "position": true,
+    "bulletMaxDelta": 0
+  },
+  "worldLimits": "PASS",
+  "full36000": {
+    "accepted": false,
+    "firstPrimary": 34607,
+    "firstCPU": 34608,
+    "firstPosition": 34608,
+    "roundClockExact": true,
+    "round1SecondaryRecoversBeforeRound": true
+  },
+  "next": "readonly34607 secondround local7372"
+}

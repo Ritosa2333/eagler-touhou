@@ -1,0 +1,5 @@
+{
+  "nativeEvidence": "SHT pl11 groups2/7: main init18/update2/hit8 beams; options init0/update0/hit0. Native54d759-54d816 uses emitter base for damage midpoint; native area interval=4. Saki player/options must advance before SHT registration.",
+  "before": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\saki-tools-20261226\\Application.cpp.before-saki-beam-s5",
+  "candidate": "S5 registered Saki beams and player/option phase"
+}

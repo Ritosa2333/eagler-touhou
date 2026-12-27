@@ -1,0 +1,519 @@
+[
+  {
+    "seed": 314270565,
+    "secondary": 204528814,
+    "phase": "PASS",
+    "webPass": true,
+    "nativeAttempt": 1,
+    "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\saki-s41-b4-fresh-five-20261226\\native-314270565\\present-1oxoqntl",
+    "nativeCoverageValidated": true,
+    "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\saki-s41-b4-fresh-five-20261226\\captures\\th19-web-DmOa0L",
+    "coreChecks": {
+      "fullCoverage": true,
+      "primaryEveryFrameExact": true,
+      "cpuEveryFrameExact": true,
+      "positionEveryFrameExact": true,
+      "roundEveryFrameExact": true,
+      "roundAndPriorBothRngExact": true,
+      "finalBothRngExact": true,
+      "naturalRoundCoverage": true,
+      "noAbilityCardsThroughout": true,
+      "noOverrideOrFailure": true,
+      "sameFrozenWasm": true
+    },
+    "validation": {
+      "capturedThrough": 36000,
+      "coverageOk": true,
+      "bulletCoverageAccepted": true,
+      "browserErrors": [],
+      "primaryRngDifference": null,
+      "substantivePrimaryRngDifference": null,
+      "secondaryRngDifference": null,
+      "cpuDifference": null,
+      "playerDifference": null,
+      "roundClockDifference": null,
+      "bulletAudit": {
+        "framesCompared": 35999,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "substantiveBulletDifferenceFrames": [],
+      "persistentSecondaryDifference": null,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\saki-s41-b4-fresh-five-20261226\\captures\\th19-web-DmOa0L\\report.json",
+      "regressionOnly": false,
+      "firstAttemptGameplayPass": true
+    }
+  },
+  {
+    "seed": 1225525040,
+    "secondary": 1501803806,
+    "phase": "PASS",
+    "webPass": true,
+    "nativeAttempt": 1,
+    "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\saki-s41-b4-fresh-five-20261226\\native-1225525040\\present-lkf1kqih",
+    "nativeCoverageValidated": true,
+    "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\saki-s41-b4-fresh-five-20261226\\captures\\th19-web-ssZgGz",
+    "coreChecks": {
+      "fullCoverage": true,
+      "primaryEveryFrameExact": true,
+      "cpuEveryFrameExact": true,
+      "positionEveryFrameExact": true,
+      "roundEveryFrameExact": true,
+      "roundAndPriorBothRngExact": true,
+      "finalBothRngExact": true,
+      "naturalRoundCoverage": true,
+      "noAbilityCardsThroughout": true,
+      "noOverrideOrFailure": true,
+      "sameFrozenWasm": true
+    },
+    "validation": {
+      "capturedThrough": 36000,
+      "coverageOk": true,
+      "bulletCoverageAccepted": true,
+      "browserErrors": [],
+      "primaryRngDifference": null,
+      "substantivePrimaryRngDifference": null,
+      "secondaryRngDifference": {
+        "frame": 14656,
+        "web": 805101788,
+        "original": 1865766576
+      },
+      "cpuDifference": null,
+      "playerDifference": null,
+      "roundClockDifference": null,
+      "bulletAudit": {
+        "framesCompared": 36000,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "substantiveBulletDifferenceFrames": [],
+      "persistentSecondaryDifference": null,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\saki-s41-b4-fresh-five-20261226\\captures\\th19-web-ssZgGz\\report.json",
+      "regressionOnly": false,
+      "firstAttemptGameplayPass": true,
+      "classifiedSecondaryWindows": [
+        [
+          14656,
+          14663
+        ],
+        [
+          14671,
+          14686
+        ],
+        [
+          20131,
+          20133
+        ],
+        [
+          20135,
+          20149
+        ],
+        [
+          20151,
+          20156
+        ],
+        [
+          20163,
+          20165
+        ],
+        [
+          26401,
+          26404
+        ],
+        [
+          26406,
+          26407
+        ],
+        [
+          26410,
+          26432
+        ],
+        [
+          26434,
+          26435
+        ],
+        [
+          26438,
+          26440
+        ],
+        [
+          26442,
+          26446
+        ],
+        [
+          26449,
+          26504
+        ],
+        [
+          26511,
+          26514
+        ],
+        [
+          26516,
+          26518
+        ],
+        [
+          26520,
+          26526
+        ]
+      ]
+    },
+    "independentGameplayReview": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\saki-s41-b4-fresh-five-20261226\\independent-micro-components-1225525040.json"
+  },
+  {
+    "seed": 1405804756,
+    "secondary": 949763221,
+    "phase": "PASS",
+    "webPass": true,
+    "nativeAttempt": 1,
+    "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\saki-s41-b4-fresh-five-20261226\\native-1405804756\\present-i0d0ghls",
+    "nativeCoverageValidated": true,
+    "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\saki-s41-b4-fresh-five-20261226\\captures\\th19-web-sw0Uao",
+    "coreChecks": {
+      "fullCoverage": true,
+      "primaryEveryFrameExact": true,
+      "cpuEveryFrameExact": true,
+      "positionEveryFrameExact": true,
+      "roundEveryFrameExact": true,
+      "roundAndPriorBothRngExact": true,
+      "finalBothRngExact": true,
+      "naturalRoundCoverage": true,
+      "noAbilityCardsThroughout": true,
+      "noOverrideOrFailure": true,
+      "sameFrozenWasm": true
+    },
+    "validation": {
+      "capturedThrough": 36000,
+      "coverageOk": true,
+      "bulletCoverageAccepted": true,
+      "browserErrors": [],
+      "primaryRngDifference": null,
+      "substantivePrimaryRngDifference": null,
+      "secondaryRngDifference": {
+        "frame": 8688,
+        "web": 937095827,
+        "original": 153015664
+      },
+      "cpuDifference": null,
+      "playerDifference": null,
+      "roundClockDifference": null,
+      "bulletAudit": {
+        "framesCompared": 35999,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "substantiveBulletDifferenceFrames": [],
+      "persistentSecondaryDifference": null,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\saki-s41-b4-fresh-five-20261226\\captures\\th19-web-sw0Uao\\report.json",
+      "regressionOnly": false,
+      "firstAttemptGameplayPass": true,
+      "classifiedSecondaryWindows": [
+        [
+          8688,
+          8708
+        ],
+        [
+          8710,
+          8718
+        ],
+        [
+          8934,
+          8956
+        ],
+        [
+          8958,
+          8961
+        ],
+        [
+          17526,
+          17530
+        ],
+        [
+          17532,
+          17545
+        ],
+        [
+          22040,
+          22040
+        ],
+        [
+          23811,
+          23812
+        ],
+        [
+          23814,
+          23815
+        ]
+      ]
+    },
+    "independentGameplayReview": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\saki-s41-b4-fresh-five-20261226\\independent-micro-components-1405804756.json"
+  },
+  {
+    "seed": 230502031,
+    "secondary": 937976715,
+    "phase": "PASS",
+    "webPass": true,
+    "nativeAttempt": 1,
+    "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\saki-s41-b4-fresh-five-20261226\\native-230502031\\present-kz9_9se6",
+    "nativeCoverageValidated": true,
+    "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\saki-s41-b4-fresh-five-20261226\\captures\\th19-web-gLhzrK",
+    "coreChecks": {
+      "fullCoverage": true,
+      "primaryEveryFrameExact": true,
+      "cpuEveryFrameExact": true,
+      "positionEveryFrameExact": true,
+      "roundEveryFrameExact": true,
+      "roundAndPriorBothRngExact": true,
+      "finalBothRngExact": true,
+      "naturalRoundCoverage": true,
+      "noAbilityCardsThroughout": true,
+      "noOverrideOrFailure": true,
+      "sameFrozenWasm": true
+    },
+    "validation": {
+      "capturedThrough": 36000,
+      "coverageOk": true,
+      "bulletCoverageAccepted": true,
+      "browserErrors": [],
+      "primaryRngDifference": null,
+      "substantivePrimaryRngDifference": null,
+      "secondaryRngDifference": {
+        "frame": 21446,
+        "web": 653299842,
+        "original": 2145368366
+      },
+      "cpuDifference": null,
+      "playerDifference": null,
+      "roundClockDifference": null,
+      "bulletAudit": {
+        "framesCompared": 35999,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "substantiveBulletDifferenceFrames": [],
+      "persistentSecondaryDifference": null,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\saki-s41-b4-fresh-five-20261226\\captures\\th19-web-gLhzrK\\report.json",
+      "regressionOnly": false,
+      "firstAttemptGameplayPass": true,
+      "classifiedSecondaryWindows": [
+        [
+          21446,
+          21446
+        ],
+        [
+          21448,
+          21452
+        ],
+        [
+          21454,
+          21457
+        ],
+        [
+          26509,
+          26527
+        ],
+        [
+          26529,
+          26541
+        ],
+        [
+          26545,
+          26554
+        ],
+        [
+          26788,
+          26790
+        ],
+        [
+          26792,
+          26806
+        ],
+        [
+          26810,
+          26810
+        ],
+        [
+          32209,
+          32212
+        ],
+        [
+          32216,
+          32233
+        ],
+        [
+          32235,
+          32235
+        ],
+        [
+          32252,
+          32259
+        ],
+        [
+          32263,
+          32287
+        ],
+        [
+          32823,
+          32823
+        ],
+        [
+          32841,
+          32856
+        ]
+      ]
+    },
+    "independentGameplayReview": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\saki-s41-b4-fresh-five-20261226\\independent-micro-components-230502031.json"
+  },
+  {
+    "seed": 1586742565,
+    "secondary": 1863036468,
+    "phase": "PASS",
+    "webPass": true,
+    "nativeAttempt": 1,
+    "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\saki-s41-b4-fresh-five-20261226\\native-1586742565\\present-nfck7rnq",
+    "nativeCoverageValidated": true,
+    "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\saki-s41-b4-fresh-five-20261226\\captures\\th19-web-ok523n",
+    "coreChecks": {
+      "fullCoverage": true,
+      "primaryEveryFrameExact": true,
+      "cpuEveryFrameExact": true,
+      "positionEveryFrameExact": true,
+      "roundEveryFrameExact": true,
+      "roundAndPriorBothRngExact": true,
+      "finalBothRngExact": true,
+      "naturalRoundCoverage": true,
+      "noAbilityCardsThroughout": true,
+      "noOverrideOrFailure": true,
+      "sameFrozenWasm": true
+    },
+    "validation": {
+      "capturedThrough": 36000,
+      "coverageOk": true,
+      "bulletCoverageAccepted": true,
+      "browserErrors": [],
+      "primaryRngDifference": null,
+      "substantivePrimaryRngDifference": null,
+      "secondaryRngDifference": {
+        "frame": 17514,
+        "web": 618127285,
+        "original": 1545141203
+      },
+      "cpuDifference": null,
+      "playerDifference": null,
+      "roundClockDifference": null,
+      "bulletAudit": {
+        "framesCompared": 35999,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "substantiveBulletDifferenceFrames": [],
+      "persistentSecondaryDifference": null,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\saki-s41-b4-fresh-five-20261226\\captures\\th19-web-ok523n\\report.json",
+      "regressionOnly": false,
+      "firstAttemptGameplayPass": true,
+      "classifiedSecondaryWindows": [
+        [
+          17514,
+          17536
+        ],
+        [
+          17538,
+          17541
+        ],
+        [
+          17544,
+          17550
+        ],
+        [
+          17552,
+          17557
+        ],
+        [
+          17595,
+          17604
+        ],
+        [
+          17606,
+          17607
+        ],
+        [
+          17612,
+          17633
+        ],
+        [
+          17635,
+          17635
+        ],
+        [
+          17637,
+          17637
+        ],
+        [
+          34222,
+          34229
+        ],
+        [
+          34231,
+          34251
+        ],
+        [
+          34253,
+          34256
+        ],
+        [
+          34260,
+          34260
+        ],
+        [
+          34262,
+          34265
+        ],
+        [
+          34268,
+          34268
+        ],
+        [
+          34284,
+          34285
+        ],
+        [
+          34290,
+          34294
+        ],
+        [
+          34296,
+          34302
+        ],
+        [
+          34305,
+          34307
+        ],
+        [
+          34309,
+          34309
+        ]
+      ]
+    },
+    "independentGameplayReview": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\saki-s41-b4-fresh-five-20261226\\independent-micro-components-1586742565.json"
+  }
+]

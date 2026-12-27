@@ -1,0 +1,19 @@
+{
+  "firstDifferentRngByStream": {
+    "primary": null,
+    "animation": {
+      "frame": 9422,
+      "web": 803677072,
+      "original": 1325428138
+    }
+  },
+  "firstDifferentPlayerControls": null,
+  "firstDifferentPlayerPosition": null,
+  "firstDifferentRoundClock": null,
+  "firstDifferentBulletCount": null,
+  "firstDifferentBulletPosition": null,
+  "capturedThrough": 36000,
+  "wasmSha256": "277f38dd00173b35af9fc8a1aef55b4a6663a22e866fcb60cea9b41e49b3270e",
+  "bulletDifferentFrames": 0,
+  "maxBulletCoordinateDelta": 0.0
+}

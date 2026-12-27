@@ -1,0 +1,7 @@
+{
+  "hypothesis": "Saki ordinary init0/update0/hit0 pellets currently use fallback swept contact; native impact/shot-area updates use registered post-enemy movement queries and constructor backstep. Extend the existing VS dispatch only for character11 normal shots.",
+  "nativeDiagnostic": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\saki-s3-first269-readonly-20261226",
+  "firstPrimaryDifference": 269,
+  "beforeSha256": "31f901a4568e84d95ba5a843c097e90998add61b24fa0cd02bdb0303304c9b21",
+  "afterSha256": "d64d1ec8a06cdbea7e8c1aaf0d111ad3cbc709867976abc4a72b7e00a32b7b5d"
+}

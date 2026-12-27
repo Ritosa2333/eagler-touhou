@@ -1,0 +1,9 @@
+{
+  "time": "2026-12-26T13:04:21.929187+00:00",
+  "helper": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\ports\\th19\\tools\\parity\\capture-native-optional-trace.py",
+  "sha256": "24ffa4ab7785f32fa7eadad17d8426323bed5fda8e9a9d06645015ac0eaf95a6",
+  "gameplayChange": false,
+  "sourceAndRngStateOverrides": false,
+  "acceptanceCriteriaChanged": false,
+  "reason": "Optional bounded call-event logging can have zero events while the installed observer records complete RNG states every frame. Missing observer or unbounded empty call log remains an error. Full state validation is mandatory."
+}

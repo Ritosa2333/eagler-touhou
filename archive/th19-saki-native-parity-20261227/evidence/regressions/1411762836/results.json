@@ -1,0 +1,35 @@
+{
+  "diagnosticOnly": false,
+  "candidateCoreOnly": true,
+  "acceptedAsFinal": false,
+  "corePass": true,
+  "checks": {
+    "coverage": true,
+    "primary": true,
+    "cpu": true,
+    "position": true,
+    "clock": true,
+    "bullets": true,
+    "noOverride": true,
+    "browser": true
+  },
+  "summary": {
+    "firstDifferentRngByStream": {
+      "primary": null,
+      "animation": {
+        "frame": 4415,
+        "web": 1552167249,
+        "original": 1278619299
+      }
+    },
+    "firstDifferentPlayerControls": null,
+    "firstDifferentPlayerPosition": null,
+    "firstDifferentRoundClock": null,
+    "firstDifferentBulletCount": null,
+    "firstDifferentBulletPosition": null,
+    "capturedThrough": 36000,
+    "wasmSha256": "277f38dd00173b35af9fc8a1aef55b4a6663a22e866fcb60cea9b41e49b3270e",
+    "bulletDifferentFrames": 0,
+    "maxBulletCoordinateDelta": 0.0
+  }
+}

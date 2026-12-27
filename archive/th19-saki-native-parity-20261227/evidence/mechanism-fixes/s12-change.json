@@ -1,0 +1,8 @@
+{
+  "scope": "Saki EX birth: keep first displacement/age, skip duplicate ECL only.",
+  "nativeEvidence": [
+    "EX targetY11.990998, native first visible2233Y12.05 after initial0.06 motion",
+    "S11 fixed emission2322 but its six pellets were2px above native, proving lost movement/age",
+    "First async RNG remains on2233; use script_advanced_before_cpu rather than spawn_hold1."
+  ]
+}

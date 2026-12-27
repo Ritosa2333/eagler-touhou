@@ -1,0 +1,20 @@
+{
+  "revision": "s36",
+  "baseline": "s35",
+  "fix": "Saki deathbomb first callback retains pending-hit horizontal displacement before normal movement resumes",
+  "nativeMotion": {
+    "frame": 18540,
+    "before": -543,
+    "after": -543,
+    "tiltBefore": -0.122173049,
+    "tiltAfter": -0.122173049
+  },
+  "nextFrame": {
+    "frame": 18541,
+    "motion": 0,
+    "tiltAfter": -0.109955743
+  },
+  "nativeEvidence": "saki-s35-first-bomb-motion-readonly-20261226/native/present-6fys2ch9/native-saki-bomb-motion.jsonl",
+  "scope": "No RNG/state overrides or tolerance changes; normal bomb timing unchanged",
+  "otherOpenDifference": "B1 second seed CPU14507 under investigation"
+}

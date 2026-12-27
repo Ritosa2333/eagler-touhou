@@ -27,7 +27,7 @@ struct ChargeRegion {
     void tick(int ch,bool down,float px,float py,float strength=100,
               float horizontal_motion=std::numeric_limits<float>::quiet_NaN()){
         // Orin, Tsukasa and Mamizou sample attempted movement, including a clamped field edge.
-        const float dx=(ch==7||ch==8||ch==9||ch==10)&&std::isfinite(horizontal_motion)?horizontal_motion:character==ch?px-last_px:0;
+        const float dx=(ch==7||ch==8||ch==9||ch==10||ch==11)&&std::isfinite(horizontal_motion)?horizontal_motion:character==ch?px-last_px:0;
         last_px=px;
         if(character!=ch){held=false;age=0;angle=0;}
         character=ch;down=down&&supported(ch);bool begin=down&&!held;
@@ -61,12 +61,19 @@ struct ChargeRegion {
                     minor=(192-176*growth)*power;
                 }
             }
-            if(ch==11)minor=1+(32*power-1)*nativeEase(4,float(age)/10);
+            if(ch==11){
+                minor=1+(32*power-1)*nativeEase(4,float(age)/10);
+                // 423704..4237b9 offsets the Aura base before 4d4a00.
+                // Its native ellipse is centered 32 units ahead of the player.
+                const float sn=float(std::sin(double(angle)));
+                const float cs=float(std::cos(double(angle)));
+                x=px-sn*(-32.f);y=py-cs*32.f;
+            }
             if(ch==18)minor=1+(64*power-1)*nativeEase(4,float(age)/20);
             if(ch==17){auto p=rotated(0,48,px,py);x=p.x;y=p.y;}
             // Tsukasa 0x41e097 -> 0x4d4a00 publishes the zero-speed
             // Aura origin on the native centi-grid before contact queries.
-            if(ch==8||ch==10){x=std::floor(x*100.f)/100.f;y=std::floor(y*100.f)/100.f;}
+            if(ch==8||ch==10||ch==11){x=std::floor(x*100.f)/100.f;y=std::floor(y*100.f)/100.f;}
             count=ch==9||ch==13||ch==15?3:1;centers[0]={x,y};
             if(ch==9){centers[0]=rotated(0,-96,px,py);centers[1]=rotated(64,-64,px,py);centers[2]=rotated(-64,-64,px,py);}
             // Enoko 0x429c50: the leading circle is 128 units ahead, not on
@@ -87,10 +94,11 @@ struct ChargeRegion {
         // The native query rotates the dimension vector once and samples
         // the resulting grid in ellipse space.
         constexpr float pi=3.1415927410125732f;
-        const float c=std::cos(pi*.5f),sn=std::sin(pi*.5f);
+        const float ellipseRotation=character==11?-angle:pi*.5f;
+        const float c=std::cos(ellipseRotation),sn=std::sin(ellipseRotation);
         const float dx=cx-x,dy=cy-y;
         const float u=c*dx-sn*dy,v=sn*dx+c*dy;
-        const float rotation=std::remainder(orientation+pi*.5f,2*pi);
+        const float rotation=std::remainder(orientation+ellipseRotation,2*pi);
         const float rc=std::cos(rotation),rs=std::sin(rotation);
         const float du=rc*width-rs*height,dv=rs*width+rc*height;
         const float extent=std::max(width,height);
@@ -157,11 +165,12 @@ struct ChargeRegion {
             const float by=std::max(std::abs(dy)-radius*3.5f,0.f);
             return ax*ax+ay*ay<=object_radius*object_radius||bx*bx+by*by<=object_radius*object_radius;
         }
-        if(character==4){
+        if(character==4||character==11){
             // 0x4d4020 rotates into ellipse space and samples the smaller
             // shape's perimeter, with fast acceptance for contained shapes.
             constexpr float pi=3.14159265358979323846f;
-            const float c=std::cos(pi*.5f),s=std::sin(pi*.5f);
+            const float rotation=character==11?-angle:pi*.5f;
+            const float c=std::cos(rotation),s=std::sin(rotation);
             const float u=dx*c-dy*s,v=dx*s+dy*c;
             const float r=object_radius,largest=std::max(minor,radius);
             auto inside=[](float x,float y,float a,float b){
@@ -183,7 +192,6 @@ struct ChargeRegion {
             }
             return false;
         }
-        if(character==11){float a=angle,c=std::cos(a),s=std::sin(a),u=dx*c+dy*s,v=-dx*s+dy*c;return u*u/((minor+object_radius)*(minor+object_radius))+v*v/((radius+object_radius)*(radius+object_radius))<=1;}
         // Orin's native 0x41ca40 explicitly passes angle 0 and dimensions
         // (2r,r) to 0x4d44e0, even though her visual follows movement angle.
         if(character==7||character==8){float a=character==7?0:angle,c=std::cos(a),s=std::sin(a),u=dx*c+dy*s,v=-dx*s+dy*c,w=radius*(character==7?2:4)*.5f,h=radius*.5f;float qx=std::max(std::abs(u)-w,0.f),qy=std::max(std::abs(v)-h,0.f);return qx*qx+qy*qy<=object_radius*object_radius;}

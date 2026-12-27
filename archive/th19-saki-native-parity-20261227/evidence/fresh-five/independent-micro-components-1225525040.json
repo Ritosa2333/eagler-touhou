@@ -1,0 +1,107 @@
+{
+  "seed": 1225525040,
+  "wasmSha256": "277f38dd00173b35af9fc8a1aef55b4a6663a22e866fcb60cea9b41e49b3270e",
+  "acceptedAsNonSubstantive": true,
+  "checks": {
+    "full36000Coverage": true,
+    "sameFrozenBuild": true,
+    "sourceFrozen": true,
+    "primaryEveryFrameExact": true,
+    "cpuEveryFrameExact": true,
+    "positionsAndRoundExact": true,
+    "secondaryRecoversInsideRound": true,
+    "allRoundBoundariesAndPreviousRngExact": true,
+    "finalBothRngExact": true,
+    "allMismatchEntitiesOutsideActualHitAndGraze": true,
+    "allMismatchEntitiesClassified": true,
+    "commonGeometryRestoredAtWindowEdges": true,
+    "noChangedNativeDuplicates": true,
+    "strictCoverageRetained": true,
+    "noWaveOverrideOrBrowserFailure": true
+  },
+  "strictRawBulletAudit": {
+    "framesCompared": 36000,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0,
+    "overToleranceFrameNumbers": []
+  },
+  "componentCounts": {},
+  "minimumActualGrazeMargin": null,
+  "secondaryWindows": [
+    [
+      14656,
+      14663
+    ],
+    [
+      14671,
+      14686
+    ],
+    [
+      20131,
+      20133
+    ],
+    [
+      20135,
+      20149
+    ],
+    [
+      20151,
+      20156
+    ],
+    [
+      20163,
+      20165
+    ],
+    [
+      26401,
+      26404
+    ],
+    [
+      26406,
+      26407
+    ],
+    [
+      26410,
+      26432
+    ],
+    [
+      26434,
+      26435
+    ],
+    [
+      26438,
+      26440
+    ],
+    [
+      26442,
+      26446
+    ],
+    [
+      26449,
+      26504
+    ],
+    [
+      26511,
+      26514
+    ],
+    [
+      26516,
+      26518
+    ],
+    [
+      26520,
+      26526
+    ]
+  ],
+  "bulletWindows": [],
+  "roundBoundaries": [],
+  "unhandled": [],
+  "edgeMismatch": [],
+  "details": [],
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\saki-s41-b4-fresh-five-20261226\\captures\\th19-web-ssZgGz\\report.json",
+  "scope": "Same seed/frozen build only;0.021 spatial matching retained, one-tick reference phase and observed birth/exit edge extrapolation only; current-tick extrapolation requires consecutive observed reference ticks immediately before or after. Every difference outside actual hit/graze reach, full gameplay and all round random states checked. Strict records retained; no runtime input/state/RNG/wave modifications or batch status override.",
+  "time": "2026-12-27T00:43:55.538912+00:00"
+}

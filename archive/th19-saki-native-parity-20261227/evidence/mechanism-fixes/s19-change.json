@@ -1,0 +1,4 @@
+{
+  "scope": "Saki bomb reads native Player+20f4 pre-clamp horizontal motion, not actual coordinate displacement.",
+  "evidence": "422e29/422ece reads player20f4; native18927 left ellipseangle.0718705803, center136.11,368.16 while web wallclamp erasedtilt and caused extra10 damage everytick18927..37. Native target67862 HP112 unchanged, web13972 HP112->2->death."
+}

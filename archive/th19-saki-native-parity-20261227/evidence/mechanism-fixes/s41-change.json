@@ -1,0 +1,9 @@
+{
+  "revision": "s41",
+  "baseline": "s40",
+  "fix": "Defer Saki automatic EX constructor until after its sender spends attack credit; keep manual Saki charge constructors after both arrival lists, matching existing character phase handling.",
+  "evidence": "B2 seed1938214318 frame21495 native credit draws before ExtraAttack; web ExtraAttack before credit. Per-frame RNG matches but target assignment differs, yielding gameplay RNG divergence21566.",
+  "changedLists": 3,
+  "scope": "Character11 dispatch phases only; no RNG/state overrides, no tolerance change.",
+  "at": "2026-12-26T13:32:44.677689+00:00"
+}

@@ -453,10 +453,10 @@ bool EclVm::game_object(const EclInstruction& ins){
                 // GhostWolf/GhostWolfEnable can bind the same body twice in
                 // one ECL visit. Each native constructor initializes its child
                 // emitter, even when the following binding replaces that root.
-                // 0x4fea17 also constructs a directly bound otter emitter98.
+                // 0x4fea17 also constructs directly bound wolf93/otter98 emitters.
                 // A later replacement/removal cannot erase its constructor draws.
                 const auto* constructorScripts=e.anm_slot==1&&sid==107?world_->effect_scripts:
-                    e.anm_slot==2&&((sid>=265&&sid<=270)||sid==98)?world_->enemy_scripts:nullptr;
+                    e.anm_slot==2&&((sid>=265&&sid<=270)||sid==93||sid==98)?world_->enemy_scripts:nullptr;
                 // Native 0x4fe980 executes the Seiran EX emitter constructor
                 // immediately, including a binding replaced in this ECL visit.
                 const int userFile=e.anm_slot-2;
@@ -469,7 +469,10 @@ bool EclVm::game_object(const EclInstruction& ins){
                 if(!constructorScripts&&yachieDisableBody&&world_->resolve_animation_scripts)
                     constructorScripts=world_->resolve_animation_scripts(e.animation_files[userFile]);
                 const bool orinBody=e.age>0&&sid==19&&userFile>=0&&userFile<int(e.animation_files.size())&&e.animation_files[userFile]=="pl07b.anm";
-                if(orinBody&&world_->resolve_animation_scripts)
+                // Saki disable19 samples its shrinking scale in the constructor
+                // before the field cull, as the retail 4fe980 path does.
+                const bool sakiDisableBody=sid==19&&userFile>=0&&userFile<int(e.animation_files.size())&&e.animation_files[userFile]=="pl11b.anm";
+                if((orinBody||sakiDisableBody)&&world_->resolve_animation_scripts)
                     constructorScripts=world_->resolve_animation_scripts(e.animation_files[userFile]);
                 if(world_->reward_mode==2&&constructorScripts){
                     const auto script=constructorScripts->find(sid);
@@ -478,7 +481,7 @@ bool EclVm::game_object(const EclInstruction& ins){
                         vm.initialize_constructor();
                         // 0x50a831 reads the replacement body's constructor scale
                         // before culling, not the preceding body's cached extent.
-                        if(slot==0&&(orinBody||yachieDisableBody)&&world_->publish_enemy_constructor_bounds)
+                        if(slot==0&&(orinBody||yachieDisableBody||sakiDisableBody)&&world_->publish_enemy_constructor_bounds)
                             world_->publish_enemy_constructor_bounds(e,vm,e.animation_files[userFile]);
                         world_->initialized_enemy_animations[(u64(host_id)<<4)|u32(slot)]=std::move(vm);
                     }

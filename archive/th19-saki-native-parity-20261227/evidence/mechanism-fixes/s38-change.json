@@ -1,0 +1,26 @@
+{
+  "revision": "s38",
+  "baseline": "s37",
+  "fix": "Saki freezes option emitters while Dead/Respawning and snaps them to the current layout on respawn recovery, matching native54654b",
+  "firstDamageFrame": 19210,
+  "firstHealthDifference": 19211,
+  "firstPrimaryDifference": 19315,
+  "nativeEnemy": 67709,
+  "webEnemy": 13418,
+  "nativeFirstOrdinaryShotX": 16.65,
+  "webBeforeShotX": 22.78,
+  "extraDamageBeforeFix": 8,
+  "nativeRecoveryFrame": 19199,
+  "nativeRecoveryOptionsFixed": [
+    [
+      -1856,
+      52736
+    ],
+    [
+      1216,
+      52736
+    ]
+  ],
+  "proof": "saki-s37-b1-first19315-health-history-readonly-20261226/native/present-6xgyollz/native-option-proof.jsonl",
+  "scope": "Only char11 emitter lifecycle; no collision tolerance or RNG/state overrides"
+}

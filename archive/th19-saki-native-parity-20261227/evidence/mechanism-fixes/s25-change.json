@@ -1,0 +1,4 @@
+{
+  "scope": "Independentgraze callback visitation onceperframe; sharedframe reset beforefirstqueuevisit not againinrender. Only ordinarylive bullet callback, cancellingearlycallbackremoved.",
+  "evidence": "S24 moved firststrictsecondary to1111, callbackvisitedgraze thenrendercleared g_early_graze_orders andvisitedagain. Preserveorderstatewithg_early_graze_frame; preparependingheadingsbothfields beforenativelistvisits."
+}

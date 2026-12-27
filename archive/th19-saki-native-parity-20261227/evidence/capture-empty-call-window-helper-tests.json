@@ -1,0 +1,20 @@
+[
+  {
+    "case": "bounded-installed",
+    "accepted": true,
+    "expected": true,
+    "nativeTraceUnchanged": true
+  },
+  {
+    "case": "bounded-missing-hook",
+    "accepted": false,
+    "expected": false,
+    "nativeTraceUnchanged": true
+  },
+  {
+    "case": "unbounded-installed",
+    "accepted": false,
+    "expected": false,
+    "nativeTraceUnchanged": true
+  }
+]
