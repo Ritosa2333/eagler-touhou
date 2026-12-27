@@ -89,6 +89,7 @@ jobs:
         tests/react-main/static-entrypoints.test.mjs
         tests/react-main/game-data-picker.test.mjs
         tests/react-main/book-library.test.mjs
+        tests/react-main/files-service.test.mjs
     - name: Verify th16 practice capability
       run: >-
         bun scripts/test-selected.mjs unit tests/react-main/metadata-service.test.mjs

@@ -235,10 +235,11 @@ test('failed hint deletion verification cleans temporary owner and reports exact
 });
 test('replay import keeps live owner until write and refreshes manager only after lock release', async () => {
   const f = fixture({launched: true}); f.managerOpen();
-  await f.actions.importFile('replay', new File([new Uint8Array([8])], 'th6_01.rpy'), 'th06');
+  const replay = new File([Uint8Array.of(8, 0, 255), 'EAGX'], 'th6_01.rpy');
+  await f.actions.importFile('replay', replay, 'th06');
   assert.equal(f.events.includes('live-retire'), false);
   assert.equal(f.events[0], 'prepare:th06:retire=false');
-  assert.ok(f.events.some(x => x.startsWith('write:replay/')));
+  assert.deepEqual(f.stored.get('replay/th6_01.rpy'), [...new Uint8Array(await replay.arrayBuffer())]);
   assert.deepEqual(f.events.slice(-4), ['retire', 'unlock', 'manager-refresh', 'imported:th06']);
 });
 

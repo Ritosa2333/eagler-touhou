@@ -146,8 +146,3 @@ test.each(selectedDirectories('preload-replay-storage'))('$game replay extension
     requireText(extension, "return AppendInputEvents(path, g_PlaybackInputs", "th07 SaveReplay2 rewrites only final ReplayX layout");
   }
 });
-
-test("host file manager leaves EAGX parsing to the game", () => {
-  const host = fs.readFileSync(new URL("../app/services/files.ts", import.meta.url), "utf8");
-  if (host.includes('"EAGX"')) throw new Error("host file manager must not parse the game-owned EAGX format");
-});
