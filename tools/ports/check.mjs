@@ -6,7 +6,7 @@ import {checkRuns, workspaceRuns} from './shared-checks.mjs';
 import {PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
 import {targets, root, inspectInputs, sourceDependencies, sourceIdentity, slash} from './inputs.mjs';
 import {checkRuntimeSource, runtimeSources} from './runtime-contracts.mjs';
-import {nodeHostExecutable} from '../../launcher/lib/node-runtime.mjs';
+import {nodeChecks} from './required-tests.mjs';
 import {STATUS_SCHEMA, checkStates, retainedVerification, validateStatusReport, readStatusReport} from './status.mjs';
 import {adaptationMarkdown, preserveManualEvidence, portDefinitions, notApplicable} from '../docs/new-adaptation.mjs';
 
@@ -37,7 +37,7 @@ function bunExecutableOnPath() {
 export function sharedCheckInvocation(gate, {bunExecutable} = {}) {
   if (!gate.files.length) throw new Error('No test files for ' + gate.id);
   if (!gate.runner) {
-    return {executable: nodeHostExecutable(), args: ['--test', ...gate.files.map(file => resolve(root, file))]};
+    return nodeChecks(gate.files.map(file => resolve(root, file)));
   }
   if (gate.runner !== 'vitest' || !['repository','unit','workspace'].includes(gate.project))
     throw new Error(`Unknown shared check runner: ${gate.runner}/${gate.project ?? ''}`);

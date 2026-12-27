@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {spawnSync} from 'node:child_process';
+import {nodeChecks} from './required-tests.mjs';
 import {selectedPortGames} from '../../launcher/tests/support/port-selection.mjs';
 import {STATUS_SCHEMA,checkStates,retainedVerification,validateStatusReport} from './status.mjs';
 import {builds,targets,dependencyRevision,sourceIdentity,inspectInputs} from './inputs.mjs';
@@ -12,6 +14,30 @@ import {sharedCheckInvocation} from './check.mjs';
 import {missingTests} from '../../launcher/scripts/test-selected.mjs';
 
 const repoRoot=fileURLToPath(new URL('../../',import.meta.url));
+
+test('required Node checks reject empty files, missing cases and skipped selections', t => {
+  const dir = mkdtempSync(resolve(tmpdir(), 'selected tests '));
+  t.after(() => rmSync(dir, {recursive:true, force:true}));
+  const active = 'active.mjs', empty = 'empty.mjs', skipped = 'skipped.mjs', broken = 'broken.mjs';
+  writeFileSync(resolve(dir, active), `import {test} from 'node:test';
+    test('touch [1]', () => {});
+    test('touch [2]', () => {});
+    test.skip('touch [3]', () => {});`);
+  writeFileSync(resolve(dir, broken), "import {test} from 'node:test'; test('broken', () => { throw new Error(); });");
+  writeFileSync(resolve(dir, empty), '');
+  writeFileSync(resolve(dir, skipped), "import {test} from 'node:test'; test.todo('later');");
+  function check(files, names, expected) {
+    const {executable, args} = nodeChecks(files, names);
+    const run = spawnSync(executable, args, {cwd:dir, env:{}, encoding:'utf8', windowsHide:true});
+    assert.equal(run.status, expected, run.stdout + run.stderr);
+  }
+  check([active], ['touch [1]', 'touch [2]'], 0);
+  check([active], ['touch [4]', 'touch [2]'], 1);
+  check([active], ['touch [3]', 'touch [2]'], 1);
+  check([active], ['touch ['], 1);
+  check([active], [], 0);
+  for (const second of [empty, skipped, broken]) check([active, second], [], 1);
+});
 
 test('each selected Vitest file needs a passing case from this run', () => {
   const files = ['tests/a.mjs', 'tests/b.mjs'].map(file => resolve(repoRoot, file));
@@ -55,7 +81,9 @@ test('shared port checks use their declared Vitest project or native Node runner
       assert.equal(gate.runner,undefined,`${gate.id} should continue using Node`);
       const command=sharedCheckInvocation(gate);
       assert.equal(command.executable,process.execPath);
-      assert.deepEqual(command.args, ['--test', ...gate.files.map(file => resolve(repoRoot, file))]);
+      const [script, ...files] = command.args;
+      assert.ok(existsSync(script));
+      assert.deepEqual(files, gate.files.map(file => resolve(repoRoot, file)));
     }
   }
 });
