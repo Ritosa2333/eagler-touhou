@@ -24,7 +24,7 @@ function useSignOut(owner: AbortSignal | undefined, onFailure?: (owner: AbortSig
   async function logout() {
     if (!owner || owner.aborted || status === 'busy') return;
     setRequest({owner, status: 'busy'});
-    const confirmed = await confirmDiscard();
+    const confirmed = await confirmDiscard(owner);
     if (owner.aborted) return;
     if (!confirmed) {setRequest(undefined); return;}
     try {

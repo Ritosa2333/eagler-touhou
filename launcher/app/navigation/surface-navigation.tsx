@@ -184,13 +184,13 @@ export function SurfaceNavigationProvider({dirty, isEditing, onDiscard, decision
     setUnsavedGuard(guard);
     return () => setUnsavedGuard(current => current === guard ? null : current);
   }, []);
-  const confirmDiscard = async () => {
+  const confirmDiscard = async (signal: AbortSignal) => {
     if (!unsavedGuard) return true;
     const confirmed = await decisions?.askConfirmation({
       title: t('profile.unsaved.title'), message: t('profile.unsaved.message'),
       confirmText: t('touch.discardChanges'), cancelText: t('career.continue'), tone: 'danger',
-    });
-    if (!confirmed) return false;
+    }, signal);
+    if (!confirmed || signal.aborted) return false;
     unsavedGuard.discard();
     return true;
   };

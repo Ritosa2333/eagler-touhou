@@ -7,7 +7,7 @@ export interface UnsavedChangesGuard {
 }
 interface UnsavedChangesOwner {
   register(guard: UnsavedChangesGuard): () => void;
-  confirmDiscard(): Promise<boolean>;
+  confirmDiscard(signal: AbortSignal): Promise<boolean>;
 }
 export const UnsavedChangesContext = createContext<UnsavedChangesOwner | null>(null);
 const allowDiscard = () => Promise.resolve(true);

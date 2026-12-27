@@ -20,6 +20,29 @@ test('confirmation resolves true only for the original confirm choice', async ()
     assert.equal(await result, choice === 'confirm');
   }
 });
+test('only the accepted request can cancel its own confirmation', async () => {
+  const store = createDecisionStore();
+  const first = new AbortController(), refused = new AbortController();
+  const answer = store.askConfirmation({message: 'First'}, first.signal);
+  assert.equal(await store.askConfirmation({message: 'Second'}, refused.signal), false);
+  refused.abort();
+  assert.equal(store.getSnapshot()?.message, 'First');
+  first.abort();
+  assert.equal(store.getSnapshot(), null);
+  assert.equal(await answer, false);
+  assert.equal(await store.askConfirmation({}, first.signal), false);
+
+  const resolved = new AbortController();
+  const done = store.askConfirmation({}, resolved.signal);
+  store.resolve('confirm');
+  const next = store.askDecision({message: 'Next'});
+  resolved.abort();
+  assert.equal(store.getSnapshot()?.message, 'Next');
+  assert.equal(await done, true);
+  store.resolve('confirm');
+  assert.equal(await next, 'confirm');
+});
+
 test('navigation discard uses the same decision surface rather than queuing another prompt', async () => {
   const store = createDecisionStore();
   store.setNavigationDecisionOpen(true);

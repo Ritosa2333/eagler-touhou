@@ -58,6 +58,7 @@ beforeAll(async () => {
   work = await mkdtemp(resolve(project, '.cache/account-settings-unsaved-'));
   const file = resolve(work, 'owners.mjs');
   await build({absWorkingDir: project, stdin: {resolveDir: project, loader: 'ts', contents: `
+    export {AccountSignOut} from './app/components/launcher/AccountMenu.tsx';
     export {AccountSettings} from './app/components/launcher/AccountSettings.tsx';
     export {SurfaceNavigationProvider} from './app/navigation/surface-navigation.tsx';
     export {LocaleProvider, translate} from './app/i18n.tsx';
@@ -150,7 +151,7 @@ async function settle(action = () => {}) {
 async function mount(initialEntries = [
   {pathname: '/', state: {launcherPageHistory: {version: 1, position: 0, page: 'launcher', pagePosition: 0, ancestors: {}}}},
   {pathname: '/profile.html', hash: '#edit', state: {launcherPageHistory: {version: 1, position: 1, page: 'profile', pagePosition: 1, ancestors: {launcher: 0}}}},
-]) {
+], actions = null) {
   const decisions = owner.createDecisionStore();
   function Harness() {
     const location = owner.useLocation();
@@ -158,7 +159,7 @@ async function mount(initialEntries = [
     const [display, setDisplay] = React.useState({...originalDisplay, visible: {...originalDisplay.visible}, order: [...originalDisplay.order]});
     return React.createElement(owner.LocaleProvider, {locale: 'en'}, React.createElement(owner.SurfaceNavigationProvider, {
       dirty: false, isEditing: false, onDiscard() {}, decisions,
-    }, React.createElement(React.Fragment, null, location.pathname === '/profile.html'
+    }, React.createElement(React.Fragment, null, actions, location.pathname === '/profile.html'
       ? React.createElement(owner.AccountSettings, {initialProfile: profile, initialDisplay: display, panel: location.hash || '#edit',
         onSave(next, nextDisplay) {setProfile(next); setDisplay(nextDisplay);}})
       : React.createElement('main', {'data-test-target': ''}, 'Target page'))));
@@ -401,6 +402,39 @@ test('removing or unmounting aborts pending image processing and blocks stale wr
   pending.get(1).resolve(compressedFile('unmounted-stale.webp'));
   await new Promise(resolve => setTimeout(resolve, 10));
   assert.deepEqual(env.errors.splice(0), []);
+});
+
+test('a change of session withdraws its sign-out prompt without confirming a discard', async () => {
+  let username = 'alice';
+  const signOuts = [];
+  globalThis.__accountRequest = async path => {
+    if (path === 'auth/get-session') return {user: {username, name: username}};
+    if (path === 'auth/sign-out') signOuts.push(username);
+  };
+  await mount(undefined, React.createElement(owner.AccountSignOut));
+  const signOut = () => click(input('.settings-navigation-row'));
+  const changeAccount = async name => {
+    username = name;
+    await settle(() => env.window.dispatchEvent(new env.window.StorageEvent('storage', {key: 'account-session-changed'})));
+  };
+  await setValue(input('#settings-bio'), 'Still editing');
+  await signOut();
+  await expectPrompt();
+  await changeAccount('bob');
+  assert.equal(decisionOpen(), false);
+  await signOut();
+  await expectPrompt();
+  await cancelPrompt();
+  await changeAccount('alice');
+  await signOut();
+  await expectPrompt();
+  await settle(() => {
+    input('#decisionConfirm').click();
+    env.window.dispatchEvent(new env.window.StorageEvent('storage', {key: 'account-session-changed'}));
+  });
+  assert.deepEqual(signOuts, []);
+  assert.equal(input('#settings-bio').value, 'Still editing');
+  assert.equal(beforeUnloadIsPrevented(), true);
 });
 
 test('clean profile leaves without a prompt', async () => {

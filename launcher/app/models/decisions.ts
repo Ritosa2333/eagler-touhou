@@ -37,7 +37,7 @@ export interface DecisionStore {
   subscribe(listener: () => void): () => void;
   getSnapshot(): DecisionRequest | null;
   askDecision(options?: DecisionOptions): Promise<DecisionChoice>;
-  askConfirmation(options?: DecisionOptions): Promise<boolean>;
+  askConfirmation(options?: DecisionOptions, signal?: AbortSignal): Promise<boolean>;
   askText(options: DecisionOptions & {input: DecisionInput}): Promise<string | null>;
   resolve(choice: DecisionChoice, value?: string): void;
   /** Reserves the one native decision surface for Router's dirty-close prompt. */
@@ -45,36 +45,37 @@ export interface DecisionStore {
   dispose(): void;
 }
 export function createDecisionStore(): DecisionStore {
-  let pending: DecisionRequest | null = null;
+  type Resolver = (choice: DecisionChoice, value?: string) => void;
+  let pending: {snapshot: DecisionRequest; resolve: Resolver; signal: AbortSignal | undefined} | null = null;
   let requestSequence = 0;
-  let resolver: ((choice: DecisionChoice, value?: string) => void) | null = null;
   let navigationDecisionOpen = false;
   let disposed = false;
   const listeners = new Set<() => void>();
   const emit = () => {for (const listener of listeners) listener();};
-  function request(options: DecisionOptions, resolve: NonNullable<typeof resolver>) {
-    // Main does not replace the existing request or queue a second prompt.
-    if (disposed || resolver || navigationDecisionOpen) {resolve('cancel'); return;}
-    resolver = resolve;
-    pending = Object.freeze({...options, requestId: ++requestSequence});
+  const cancel = () => settle('cancel');
+  function request(options: DecisionOptions, resolve: Resolver, signal?: AbortSignal) {
+    if (disposed || pending || navigationDecisionOpen || signal?.aborted) {resolve('cancel'); return;}
+    const snapshot = Object.freeze({...options, requestId: ++requestSequence});
+    pending = {snapshot, resolve, signal};
+    signal?.addEventListener('abort', cancel, {once: true});
     emit();
   }
-  function askDecision(options: DecisionOptions = {}): Promise<DecisionChoice> {
-    return new Promise(resolve => request(options, resolve));
+  function askDecision(options: DecisionOptions = {}, signal?: AbortSignal): Promise<DecisionChoice> {
+    return new Promise(resolve => request(options, resolve, signal));
   }
   function settle(choice: DecisionChoice, value?: string) {
-    const resolve = resolver;
-    if (!resolve) return;
-    resolver = null;
+    if (!pending) return;
+    const {resolve, signal} = pending;
+    signal?.removeEventListener('abort', cancel);
     pending = null;
     emit();
     resolve(choice, value);
   }
   return {
     subscribe(listener) {listeners.add(listener); return () => {listeners.delete(listener);};},
-    getSnapshot: () => pending,
+    getSnapshot: () => pending?.snapshot ?? null,
     askDecision,
-    askConfirmation: options => askDecision(options).then(choice => choice === 'confirm'),
+    askConfirmation: (options, signal) => askDecision(options, signal).then(choice => choice === 'confirm'),
     askText: options => new Promise(resolve => request(options, (choice, value) => resolve(choice === 'confirm' ? value ?? options.input.defaultValue : null))),
     resolve: settle,
     setNavigationDecisionOpen(open) {navigationDecisionOpen = open;},
