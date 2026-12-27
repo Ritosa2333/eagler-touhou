@@ -73,6 +73,8 @@ jobs:
           launcher
           common
           docs
+          ports/th12/scripts
+          ports/th12/src
           ports/th128/site
           ports/th143/web
           tools/browser
