@@ -5,7 +5,7 @@ import {readFile} from 'node:fs/promises';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
-import {replayFixture} from './replay-fixture.mjs';
+import {replayFixture} from '../../../../../tests/th13/replay/fixture.mjs';
 
 const port = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const runtime = join(port, 'web/sdl-runtime');
