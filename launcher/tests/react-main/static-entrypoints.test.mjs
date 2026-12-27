@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {mkdtemp, mkdir, writeFile, readFile, rm, stat} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {hasUiReviewEntry, REACT_DOCUMENTS, uiReviewEnabled} from '../../lib/frontend-static-manifest.mjs';
+import {initialDocumentUrl} from '../../app/navigation/addresses.ts';
 import {resolveReleaseFeatures} from '../../app/release-features.ts';
 import {finalizeOriginalEntrypoints, preloadInitialSurface} from '../../scripts/ui-rewrite/static-entrypoints.ts';
 
@@ -60,6 +61,18 @@ for (const preview of [false, true]) {
     }
   });
 }
+
+for (const mount of ['/', '/nested/']) test(`guide files reopen their prerendered route at ${mount}`, () => {
+  const base = 'https://launcher.invalid' + mount;
+  const suffix = '?lang=ja&x=a%20b&x=+%2f#section-1';
+  for (const route of ['docs/multiplayer', 'docs/multiplayer/coop', 'docs/multiplayer/th07']) {
+    assert.equal(initialDocumentUrl(base + route + '/index.html' + suffix, mount).href, base + route + '/' + suffix);
+  }
+  for (const file of ['index.html', 'uptime/index.html', 'u/index.html', 'multiplayer.html', 'multiplayer.html/index.html', 'docs/multiplayer/unknown/index.html']) {
+    const href = base + file + suffix;
+    assert.equal(initialDocumentUrl(href, mount).href, href);
+  }
+});
 
 test('room music defaults on independently of previews and can be disabled', () => {
   const prod = {NODE_ENV: 'production', DEV: false};

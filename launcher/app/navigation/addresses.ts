@@ -1,3 +1,14 @@
+import {REACT_DOCUMENTS} from '../../lib/frontend-static-manifest.mjs';
+import {multiplayerGuideTopic} from '../../lib/multiplayer-guide.mjs';
+
+export function initialDocumentUrl(href: string, mountPath: string) {
+  const address = new URL(href);
+  if (!address.pathname.endsWith('/index.html')) return address;
+  const guide = REACT_DOCUMENTS.find(({file, path}) => address.pathname === mountPath + file && multiplayerGuideTopic(path));
+  if (guide) address.pathname = mountPath + guide.path.slice(1) + '/';
+  return address;
+}
+
 /** Document addresses are browser URLs; Router destinations exclude basename. */
 export function isLauncherHomePath(pathname: string): boolean {
   return /^\/(?:(?:index|en|ja)\.html\/?)?$/.test(pathname);

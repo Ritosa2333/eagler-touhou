@@ -20,6 +20,8 @@ const routes = [
   ['about.html', '[data-help-page="about"]'],
   ['faq.html', '[data-help-page="faq"]'],
   ['lobby.html', lobby],
+  ['docs/multiplayer/index.html?lang=ja', '[data-guide-topic="start"][lang="ja"]'],
+  ['docs/multiplayer/coop/index.html?lang=en', '[data-guide-topic="coop"][lang="en"]'],
 ];
 const worker = new URL('app-shell-sw.js', base).href;
 const report = [];
