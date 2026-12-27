@@ -11,7 +11,7 @@ import {sitePageTitle, useDocumentUiLocale} from './navigation/document-locale';
 import {StandaloneSurfaceLayers} from './navigation/surface-layer';
 import {usePageEntrance} from './navigation/navigation-motion';
 import {documentPageContent} from './navigation/page-entrance';
-import {UI_LOCALES, UI_LOCALE_LABELS, isUiLocale, localeHome, readUiLocalePreference, saveUiLocalePreference, withUiLanguage} from '../src/launcher/i18n.mts';
+import {UI_LOCALES, UI_LOCALE_LABELS, isUiLocale, localeHome, readUiLocalePreference, saveUiLocalePreference, withUiLanguage, type UiLocale} from '../src/launcher/i18n.mts';
 import {createSitePreferencesModel, bindSitePreferencesToDocument} from './models/site-preferences';
 import {createBrandUpdateAge, type BrandUpdateAgeSnapshot} from './models/brand-update-age';
 import {readReactAppShellDeployment} from './services/app-shell-deployment';
@@ -62,11 +62,15 @@ function StandaloneShell({children, titleKey, mainClassName}: {children: ReactNo
     setPreferences(createSitePreferencesModel({storage: localStorageOrNull()}));
   }, []);
   useEffect(() => bindSitePreferencesToDocument(preferences), [preferences]);
+  const replaceLanguage = useCallback((value: UiLocale) => {
+    void navigate(withUiLanguage(location.pathname + location.search + location.hash, value),
+      {replace: true, state: location.state, preventScrollReset: true});
+  }, [location, navigate]);
   useEffect(() => {
     if (new URLSearchParams(location.search).has('lang')) return;
     const saved = readUiLocalePreference(document, localStorageOrNull());
-    if (saved && saved !== locale) navigate(withUiLanguage(location.pathname + location.search + location.hash, saved), {replace: true});
-  }, [location.pathname, location.search, location.hash, locale, navigate]);
+    if (saved && saved !== locale) replaceLanguage(saved);
+  }, [location.search, locale, replaceLanguage]);
   useEffect(() => {
     document.documentElement.lang = locale;
     document.documentElement.dataset.uiLocale = locale;
@@ -83,7 +87,7 @@ function StandaloneShell({children, titleKey, mainClassName}: {children: ReactNo
         const value = event.target.value;
         if (!isUiLocale(value)) return;
         saveUiLocalePreference(document, localStorageOrNull(), new URL(base, window.location.href), value);
-        navigate(withUiLanguage(location.pathname + location.search + location.hash, value));
+        replaceLanguage(value);
       }}>{UI_LOCALES.map(value => <option key={value} value={value}>{t(UI_LOCALE_LABELS[value])}</option>)}</MainSelect>}/></StandaloneSurfaceLayers>
     <Main ref={attachContent} className={mainClassName}>{children}</Main>
     <DonationDialog open={donation} onCloseRequest={() => setDonation(false)} assetUrl={assetUrl} onArtworkUnavailable={() => setDonationAvailable(false)}/>

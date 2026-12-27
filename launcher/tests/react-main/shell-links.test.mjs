@@ -24,7 +24,8 @@ before(async()=>{
  export * from './app/i18n.tsx';
  export * from './app/ui/scrollbars.tsx';
  export * from './app/navigation/document-locale.ts';
- export {MemoryRouter,useLocation} from 'react-router';
+ export {StandalonePageShell} from './app/standalone-pages.tsx';
+ export {MemoryRouter,useLocation,useNavigate,Link} from 'react-router';
  export {accountsEnabled,isPreviewOnlyPage,resolveReleaseFeatures} from './app/release-features.ts';
  `},bundle:true,platform:'node',format:'esm',jsx:'automatic',loader:{'.webp':'dataurl'},define:{'import.meta.env':JSON.stringify({DEV:false,VITE_PREVIEW_FEATURES:'false',VITE_UI_REVIEW_ENABLED:'true',VITE_ACCOUNTS_ENABLED:'true'})},outfile:resolve(buildDirectory,'bundle.mjs'),logLevel:'silent',plugins:[authoredSourcesPlugin(project),{name:'dependencies',setup(ctx){ctx.onResolve({filter:/^[^./]/},args=>({path:args.path,external:true}));ctx.onResolve({filter:/^\.\.?\/.*\.mjs$/},args=>{const path=resolve(dirname(args.importer),args.path).replace(/\.mjs$/,'.mts');if(existsSync(path))return {path};});}}]});
  owners=await import(pathToFileURL(resolve(buildDirectory,'bundle.mjs')));
@@ -254,4 +255,32 @@ test('the UI review route can be published independently of beta features', () =
   const shown = owners.resolveReleaseFeatures({DEV: false, VITE_PREVIEW_FEATURES: 'false', VITE_UI_REVIEW_ENABLED: 'true'});
   assert.equal(shown.uiReviewEnabled, true);
   assert.equal(shown.isPreviewOnlyPage('/ui-review.html'), false);
+});
+
+test('reading language changes preserve the article entry and its return destination', async () => {
+  const state = {source: 'reading-list'}, search = '?view=progress&ref=a%20b&ref=~', hash = '#section-9';
+  const article = '/faq.html' + search, localized = article + '&lang=ja' + hash;
+  let navigate, location;
+  function Reader() {
+    navigate = owners.useNavigate();
+    location = owners.useLocation();
+    return el(owners.StandalonePageShell, null, el(owners.Link, {id: 'article', to: article + hash, state}, 'Read'));
+  }
+  await mount(el(Reader), {basename: '/play', initialEntries: [
+    '/play/guide.html?lang=en', {pathname: '/play/faq.html', search: search + '&lang=en', hash, state},
+  ]});
+  await openMasthead();
+  await openLanguages();
+  await React.act(async () => [...env.document.querySelectorAll('[role=menuitemradio]')].find(item => item.textContent === '日本語').click());
+  async function expectArticleThenBack() {
+    assert.equal(n('#address').textContent, localized);
+    assert.equal(env.document.documentElement.lang, 'ja');
+    const entry = location;
+    await React.act(() => navigate(-1));
+    assert.equal(n('#address').textContent, '/guide.html?lang=en');
+    assert.deepEqual(entry.state, state);
+  }
+  await expectArticleThenBack();
+  await click('#article');
+  await expectArticleThenBack();
 });
