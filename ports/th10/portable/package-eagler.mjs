@@ -1,27 +1,19 @@
 import {readFileSync,writeFileSync,mkdirSync,existsSync,readdirSync,rmSync} from 'node:fs';
 import {resolve,dirname,relative,sep} from 'node:path';
-import {createHash} from 'node:crypto';
 import {TH10_PRESENTATION_LAB_EXPORTS} from './presentation-lab/native-abi.mjs';
 import {pathToFileURL} from 'node:url';
 const root=resolve(import.meta.dirname,'..');
 const {renderLocalReplayShell}=await import(pathToFileURL(resolve(process.env.EAGLER_COMMON_ROOT??resolve(root,'../../common'),'tools/sync-local-replay.mjs')).href);
+const {readSdlBuild,sha256:hash}=await import(pathToFileURL(resolve(process.env.EAGLER_COMMON_ROOT??resolve(root,'../../common'),'tools/read-sdl-build.mjs')).href);
 const game='th10';
+if(process.argv.includes('--multiplayer')||process.argv.includes('--multiplayer-fixtures'))throw Error('Use the multiplayer build and package entry');
 const presentationLab=process.argv.includes('--presentation-lab');
 const out=process.env.EAGLER_RUNTIME_OUTPUT?resolve(process.env.EAGLER_RUNTIME_OUTPUT):presentationLab?resolve(root,'artifacts/presentation-lab/runtime'):resolve(root,'build-eagler');
-const buildRoot=process.env.TH10_OUTPUT?resolve(process.env.TH10_OUTPUT):resolve(root,'web/artifacts',presentationLab?'presentation-lab':'sdl3');
+const profile=presentationLab?'presentation-lab':'sdl3';
+const buildRoot=resolve(root,'web',process.env.TH10_OUTPUT??('artifacts/'+profile));
 const fonts=process.env.EAGLER_FONT_ROOT;
 if(!fonts)throw Error('Set EAGLER_FONT_ROOT to the private SDL-native font resource directory');
-const hash=b=>createHash('sha256').update(b).digest('hex');
-const build=JSON.parse(readFileSync(resolve(buildRoot,'build.json'),'utf8'));
-if(!Number.isFinite(Date.parse(build.builtAt)))throw Error('Rebuild Runtime with build timestamp');
-if(!!build.diagnostic!==presentationLab)throw Error('Build profile does not match requested package');
-const exported=new Set((build.exports||[]).map(entry=>entry.name));
-const auditExports=game==='th10'?TH10_PRESENTATION_LAB_EXPORTS:['presentation_lab_freeze','presentation_lab_resume','presentation_lab_draw'];
-if(presentationLab){for(const name of auditExports)if(!exported.has(name))throw Error('Diagnostic build is missing '+name);}
-else for(const name of exported)if(name.startsWith('presentation_lab_')||name.startsWith('audit_'))throw Error('Production build contains diagnostic export '+name);
-for(const [name,expected] of Object.entries(build.sourceFiles)){
- if(hash(readFileSync(resolve(root,name)))!==expected)throw Error('Rebuild modified source: '+name);
-}
+const {build,wasm,loader}=readSdlBuild(root,buildRoot,game,profile,TH10_PRESENTATION_LAB_EXPORTS);
 const entry=game==='th08'?'th08-modern.html':'th10.html';
 const fontNames=game==='th08'?['msgothic.ttc','blend.bin','cp932.bin']:['blend.bin','codepages.bin'];
 const thprac=build.features?.thprac===true;
@@ -42,11 +34,8 @@ for(const name of runtimeNames){
  else copy(source,name);
 }
 copy(resolve(root,'portable/browser/motion-replay.mjs'),'motion-replay.mjs');
-for(const ext of ['mjs','wasm']){
- const bytes=readFileSync(resolve(buildRoot,game+'-sdl.'+ext));
- if(hash(bytes)!==(ext==='wasm'?build.sha256:build.loaderSha256))throw Error('Build identity mismatch');
- write(game+'-sdl.'+ext,bytes);
-}
+write(game+'-sdl.mjs',loader);
+write(game+'-sdl.wasm',wasm);
 const resources=fontNames.map(name=>{const bytes=readFileSync(resolve(fonts,name));write('fonts/'+name,bytes);return {path:'/fonts/'+name,url:'./fonts/'+name,bytes:bytes.length};});
 write('resources.json',JSON.stringify({schema:'eagler-sdl-resources/1',game,resources},null,2)+'\n');
 const features={thprac:build.features?.thprac===true,languages:build.features?.languages===true,focusHitbox:build.features?.focusHitbox===true};

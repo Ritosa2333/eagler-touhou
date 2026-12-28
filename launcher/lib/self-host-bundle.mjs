@@ -119,6 +119,7 @@ const hostRuntimeRoots = [
   "assets/contracts/resource-mode.mjs",
   "assets/contracts/runtime-protocol.mjs",
   "assets/contracts/runtime-fonts.mjs",
+  "assets/contracts/sdl-runtime-identity.mjs",
   "assets/contracts/th03-story-languages.mjs",
 ];
 

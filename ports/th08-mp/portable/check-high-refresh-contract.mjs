@@ -26,7 +26,6 @@ const labController=read('portable/presentation-lab/controller.mjs');
 const labServer=read('portable/presentation-lab/serve.mjs');
 const labStart=read('portable/presentation-lab/start-lab.ps1');
 const buildScript=read('portable/build.mjs');
-const packageScript=read('portable/package-eagler.mjs');
 const commonController=read('../../common/testkit/presentation-lab/controller-core.mjs');
 
 // Diagnostic orchestration uses the workspace common testkit. The
@@ -41,8 +40,6 @@ assert.match(commonController,/class PresentationLabControllerCore/);
 assert.doesNotMatch(shell,/presentation-mark|gameGeneration.*presentation-lab/);
 assert.match(buildScript,/presentationLab\?'presentation-lab':'sdl3'/);
 assert.match(buildScript,/diagnostic:presentationLab/);
-assert.match(packageScript,/build\.diagnostic.*presentationLab/);
-assert.match(packageScript,/Production build contains diagnostic export/);
 assert.match(labStart,/package-eagler\.mjs --presentation-lab/);
 assert.match(labServer,/artifacts\/presentation-lab\/runtime/);
 

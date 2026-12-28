@@ -3,16 +3,12 @@ import {
 } from 'node:fs';
 import {resolve, dirname, relative, sep} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {createHash} from 'node:crypto';
 import {TH10_PRESENTATION_LAB_EXPORTS} from './presentation-lab/native-abi.mjs';
 const {roomHudFiles,roomHudModule}=await import(pathToFileURL(resolve(process.env.EAGLER_COMMON_ROOT??resolve(import.meta.dirname,'../../../common'),'tools/web-room-hud.mjs')).href);
 const {renderLocalReplayShell}=await import(pathToFileURL(resolve(process.env.EAGLER_COMMON_ROOT??resolve(import.meta.dirname,'../../../common'),'tools/sync-local-replay.mjs')).href);
 
-const SHA256 = /^[a-f0-9]{64}$/i;
-
-export function sha256(bytes) {
-  return createHash('sha256').update(bytes).digest('hex');
-}
+const {readSdlBuild,sha256}=await import(pathToFileURL(resolve(process.env.EAGLER_COMMON_ROOT??resolve(import.meta.dirname,'../../../common'),'tools/read-sdl-build.mjs')).href);
+export {sha256};
 
 export function resolvePackagePlan(root, args = []) {
   if (args.includes('--multiplayer-fixtures')) {
@@ -33,23 +29,8 @@ export function resolvePackagePlan(root, args = []) {
   const out = process.env.EAGLER_RUNTIME_OUTPUT ? resolve(process.env.EAGLER_RUNTIME_OUTPUT) : presentationLab
     ? resolve(root, 'artifacts/presentation-lab/runtime')
     : multiplayer ? resolve(root, 'build-eagler-multiplayer') : resolve(root, 'build-eagler');
-  const buildRoot = process.env.TH10_OUTPUT ? resolve(process.env.TH10_OUTPUT) : resolve(root, 'web/artifacts', buildProfile);
+  const buildRoot = resolve(root, 'web', process.env.TH10_OUTPUT ?? ('artifacts/' + buildProfile));
   return {game, presentationLab, multiplayer, buildProfile, variant, out, buildRoot};
-}
-
-export function validateBuildManifest(build, {game, buildProfile, variant, presentationLab}) {
-  if (build.game !== game || build.profile !== buildProfile || build.variant !== variant ||
-      !!build.diagnostic !== presentationLab) {
-    throw Error('Build profile or variant does not match requested package');
-  }
-  if (!Number.isFinite(Date.parse(build.builtAt))) throw Error('Rebuild Runtime with build timestamp');
-  if (!SHA256.test(build.sha256 || '') || !SHA256.test(build.loaderSha256 || '')) {
-    throw Error('Build manifest is missing a valid WASM or loader SHA-256');
-  }
-  if (!build.sourceFiles || typeof build.sourceFiles !== 'object' || Array.isArray(build.sourceFiles) ||
-      Object.keys(build.sourceFiles).length === 0) {
-    throw Error('Build manifest is missing its source identity inventory');
-  }
 }
 
 export function createRuntimeManifest({game, build, presentationLab, multiplayer}) {
@@ -89,31 +70,7 @@ export function packageEagler({
   const commonRoot=resolve(process.env.EAGLER_COMMON_ROOT??resolve(root,'../../common'));
   if (!fonts) throw Error('Set EAGLER_FONT_ROOT to the private SDL-native font resource directory');
 
-  const hash = sha256;
-  const build = JSON.parse(readFileSync(resolve(buildRoot, 'build.json'), 'utf8'));
-  validateBuildManifest(build, plan);
-  const exported = new Set((build.exports || []).map(entry => entry.name));
-  const auditExports = game === 'th10'
-    ? TH10_PRESENTATION_LAB_EXPORTS
-    : ['presentation_lab_freeze', 'presentation_lab_resume', 'presentation_lab_draw'];
-  if (presentationLab) {
-    for (const name of auditExports) {
-      if (!exported.has(name)) throw Error('Diagnostic build is missing ' + name);
-    }
-  } else {
-    for (const name of exported) {
-      if (name.startsWith('presentation_lab_') || name.startsWith('audit_')) {
-        throw Error('Production build contains diagnostic export ' + name);
-      }
-    }
-  }
-
-  for (const [name, expected] of Object.entries(build.sourceFiles)) {
-    if (!Number.isFinite(Date.parse(build.builtAt))) throw Error('Rebuild Runtime with build timestamp');
-  if (!SHA256.test(expected || '') || hash(readFileSync(resolve(root, name))) !== expected) {
-      throw Error('Rebuild modified source: ' + name);
-    }
-  }
+  const {build, wasm, loader} = readSdlBuild(root, buildRoot, game, buildProfile, TH10_PRESENTATION_LAB_EXPORTS);
 
   const entry = game === 'th08' ? 'th08-modern.html' : 'th10.html';
   const fontNames = game === 'th08' ? ['msgothic.ttc', 'blend.bin', 'cp932.bin'] : ['blend.bin', 'codepages.bin'];
@@ -156,29 +113,6 @@ export function packageEagler({
   shellFiles['shell.mjs']=Buffer.from(shellSource);
   const replayHelper = readFileSync(resolve(root, 'portable/browser/motion-replay.mjs'));
   const replayPolicy = game==='th10'?{'replay-file-policy.mjs':readFileSync(resolve(root,'portable/browser/replay-file-policy.mjs'))}:{};
-  const binaries = {};
-  for (const ext of ['mjs', 'wasm']) {
-    const name = game + '-sdl.' + ext;
-    const bytes = readFileSync(resolve(buildRoot, name));
-    const expected = ext === 'wasm' ? build.sha256 : build.loaderSha256;
-    if (hash(bytes) !== expected) throw Error('Build identity mismatch: ' + name);
-    binaries[name] = bytes;
-  }
-  // Inspect the hash-verified actual module, not just its declared export list.
-  // Validation happens before any output is written or old files are removed.
-  const actualExports = WebAssembly.Module.exports(new WebAssembly.Module(binaries[game + '-sdl.wasm']));
-  if (multiplayer && !['open','name','peer'].every(key => actualExports.some(entry => entry.name === 'eagler_room_hud_'+key))) {
-    throw Error('The multiplayer engine is missing the room HUD');
-  }
-  if (game === 'th10' && actualExports.some(entry => entry.name === 'practice_enable') !== thprac) {
-    throw Error('THPrac feature declaration does not match the native capability');
-  }
-  for (const {name} of actualExports) {
-    if (name.startsWith('mp_fixture_')) throw Error('Fixture mutation export cannot be packaged: ' + name);
-    if (!presentationLab && (name.startsWith('presentation_lab_') || name.startsWith('audit_'))) {
-      throw Error('Production binary contains diagnostic export ' + name);
-    }
-  }
   const resources = fontNames.map(name => {
     const bytes = readFileSync(resolve(fonts, name));
     return {name, bytes, entry: {path: '/fonts/' + name, url: './fonts/' + name, bytes: bytes.length}};
@@ -193,7 +127,8 @@ export function packageEagler({
     ...shellFiles,
     'motion-replay.mjs': replayHelper,
     ...replayPolicy,
-    ...binaries,
+    [game + '-sdl.mjs']: loader,
+    [game + '-sdl.wasm']: wasm,
     'manifest.json': manifestBytes,
     'resources.json': resourcesBytes,
     ...Object.fromEntries(resources.map(({name, bytes}) => ['fonts/' + name, bytes])),
@@ -211,7 +146,7 @@ export function packageEagler({
   for (const [name, bytes] of Object.entries(packagedBytes)) write(name, bytes);
   const files = Object.fromEntries(names.map(name => {
     const bytes = readFileSync(resolve(out, name));
-    return [name, {bytes: bytes.length, sha256: hash(bytes)}];
+    return [name, {bytes: bytes.length, sha256: sha256(bytes)}];
   }));
   write('runtime-files.json', Buffer.from(JSON.stringify({
     schema: 'eagler-touhou/runtime-directory/1', game, files,

@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {resolve} from 'node:path';
+import test from 'node:test';
+import {writeSyntheticRuntimeRelease} from '../../launcher/tests/support/runtime-release-fixture.mjs';
+import {programFunctions, wasmFixture} from './sdl-program-fixture.mjs';
+
+const packageScript = resolve(import.meta.dirname, '../../launcher/scripts/package-runtime-release.mjs');
+const identity = bytes => ({bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex')});
+
+for (const game of ['th08', 'th10']) {
+  test(game + ' rejects a swapped program even after both inventories are regenerated', async t => {
+    const dir = mkdtempSync(resolve(tmpdir(), 'runtime-program-'));
+    t.after(() => rmSync(dir, {recursive: true, force: true}));
+    const seed = resolve(dir, 'seed');
+    const entry = (await writeSyntheticRuntimeRelease(seed, {requiredGames: [game]})).games[game];
+    const output = resolve(dir, 'accepted');
+    const args = [packageScript, '--games=' + game, '--output=' + output];
+    const program = game + '-sdl.wasm';
+    for (const [variant, source] of [['normal', entry.runtime], ['multiplayer', entry.multiplayerRuntime]]) {
+      const target = resolve(dir, variant);
+      cpSync(resolve(seed, source.root), target, {recursive: true});
+      writeFileSync(resolve(target, 'runtime-files.json'), JSON.stringify({
+        schema: 'eagler-touhou/runtime-directory/1', game, files: source.files,
+      }));
+      args.push('--' + game + (variant === 'normal' ? '' : '-multiplayer') + '-build=' + target);
+    }
+    const pack = () => spawnSync(process.execPath, args, {encoding: 'utf8'});
+    const valid = pack();
+    assert.equal(valid.status, 0, valid.stderr);
+    const accepted = readFileSync(resolve(output, 'runtime-release.json'));
+    for (const [variant, replacement, reason] of [
+      ['normal', programFunctions(game, 'multiplayer'), /Unexpected multiplayer exports/],
+      ['multiplayer', programFunctions(game, 'normal'), /missing the room HUD/],
+      ['multiplayer', [...programFunctions(game, 'multiplayer'), 'mp_fixture_prepare'], /Fixture mutation export/],
+      ['normal', [...programFunctions(game, 'normal'), 'audit_enable'], /diagnostic export/],
+      ['normal', programFunctions(game === 'th08' ? 'th10' : 'th08', 'normal'), /Missing game function/],
+      ['normal', ['sdl_game_open', 'graphics_allocate', 'application_save'], /Missing game function/],
+    ]) {
+      const target = resolve(dir, variant);
+      const saved = [program, 'manifest.json', 'runtime-files.json'].map(name => [name, readFileSync(resolve(target, name))]);
+      const manifest = JSON.parse(saved[1][1]);
+      const inventory = JSON.parse(saved[2][1]);
+      const bytes = wasmFixture(replacement);
+      inventory.files[program] = identity(bytes);
+      manifest.execution.sha256 = inventory.files[program].sha256;
+      const metadata = Buffer.from(JSON.stringify(manifest));
+      inventory.files['manifest.json'] = identity(metadata);
+      writeFileSync(resolve(target, program), bytes);
+      writeFileSync(resolve(target, 'manifest.json'), metadata);
+      writeFileSync(resolve(target, 'runtime-files.json'), JSON.stringify(inventory));
+      const rejected = pack();
+      assert.notEqual(rejected.status, 0);
+      assert.match(rejected.stderr, reason);
+      assert.deepEqual(readFileSync(resolve(output, 'runtime-release.json')), accepted);
+      for (const [name, original] of saved) writeFileSync(resolve(target, name), original);
+    }
+  });
+}

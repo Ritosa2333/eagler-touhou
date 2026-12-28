@@ -1,0 +1,50 @@
+const requiredFunctions = {
+  th08: ['sdl_game_initialize'],
+  th10: ['graphics_allocate', 'application_original_options'],
+};
+
+export function hasSdlRuntimeContract(game) {
+  return Object.hasOwn(requiredFunctions, game);
+}
+
+export function inspectSdlRuntime(bytes, game, profile, features, labExports = []) {
+  if (!hasSdlRuntimeContract(game) || !['sdl3', 'multiplayer', 'multiplayer-fixtures', 'presentation-lab'].includes(profile)) {
+    throw Error('Unknown SDL runtime: ' + game + '/' + profile);
+  }
+  const wasm = new WebAssembly.Module(bytes);
+  const exports = WebAssembly.Module.exports(wasm);
+  const functions = new Set(exports.filter(item => item.kind === 'function').map(item => item.name));
+  const names = exports.map(item => item.name);
+  const multiplayer = names.filter(name => name.startsWith('multiplayer_'));
+  const fixtures = names.filter(name => name.startsWith('mp_fixture_'));
+  const context = game + '/' + profile + ': ';
+  if ((fixtures.length > 0) !== (profile === 'multiplayer-fixtures')) {
+    throw Error(context + (fixtures.length ? 'Fixture mutation export cannot be packaged: ' + fixtures[0]
+      : 'Missing fixture exports'));
+  }
+  if (profile === 'presentation-lab') {
+    for (const name of labExports) {
+      if (!functions.has(name)) throw Error(context + 'Diagnostic build is missing ' + name);
+    }
+  } else {
+    const diagnostic = names.find(name => name.startsWith('presentation_lab_') || name.startsWith('audit_'));
+    if (diagnostic) throw Error(context + 'Production build contains diagnostic export ' + diagnostic);
+  }
+  if (profile === 'multiplayer' || profile === 'multiplayer-fixtures') {
+    if (!['open', 'name', 'peer'].every(key => functions.has('eagler_room_hud_' + key))) {
+      throw Error(context + 'The multiplayer engine is missing the room HUD');
+    }
+    for (const name of ['multiplayer_connect', 'sdl_files_variant']) {
+      if (!functions.has(name)) throw Error(context + 'Missing multiplayer function ' + name);
+    }
+  } else if (multiplayer.length || names.some(name => name.startsWith('eagler_room_hud_'))) {
+    throw Error(context + 'Unexpected multiplayer exports');
+  }
+  for (const entry of requiredFunctions[game]) {
+    if (!functions.has(entry)) throw Error(context + 'Missing game function ' + entry);
+  }
+  if (game === 'th10' && functions.has('practice_enable') !== (features?.thprac === true)) {
+    throw Error(context + 'THPrac declaration does not match the native capability');
+  }
+  return {wasm, names, multiplayer, fixtures};
+}

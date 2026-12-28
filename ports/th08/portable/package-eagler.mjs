@@ -1,26 +1,18 @@
 import {readFileSync,writeFileSync,mkdirSync,existsSync,readdirSync,rmSync} from 'node:fs';
 import {resolve,dirname,relative,sep} from 'node:path';
-import {createHash} from 'node:crypto';
 import {TH08_PRESENTATION_LAB_EXPORTS} from './presentation-lab/native-abi.mjs';
+import {pathToFileURL} from 'node:url';
 const root=resolve(import.meta.dirname,'..');
+const {readSdlBuild,sha256:hash}=await import(pathToFileURL(resolve(process.env.EAGLER_COMMON_ROOT??resolve(root,'../../common'),'tools/read-sdl-build.mjs')).href);
 const game='th08';
+if(process.argv.includes('--multiplayer')||process.argv.includes('--multiplayer-fixtures'))throw Error('Use the multiplayer build and package entry');
 const presentationLab=process.argv.includes('--presentation-lab');
 const out=process.env.EAGLER_RUNTIME_OUTPUT?resolve(process.env.EAGLER_RUNTIME_OUTPUT):presentationLab?resolve(root,'artifacts/presentation-lab/runtime'):resolve(root,'build-eagler');
-const buildRoot=resolve(root,'web/artifacts',presentationLab?'presentation-lab':'sdl3');
-const hash=b=>createHash('sha256').update(b).digest('hex');
-const build=JSON.parse(readFileSync(resolve(buildRoot,'build.json'),'utf8'));
-if(!!build.diagnostic!==presentationLab)throw Error('Build profile does not match requested package');
-const wasmPath=resolve(buildRoot,game+'-sdl.wasm');
-const exported=new Set(WebAssembly.Module.exports(new WebAssembly.Module(readFileSync(wasmPath))).map(entry=>entry.name));
-const declared=new Set((build.exports||[]).map(entry=>entry.name));
-if(exported.size!==declared.size||[...exported].some(name=>!declared.has(name)))throw Error('Build manifest export inventory does not match WASM');
-if(presentationLab){for(const name of TH08_PRESENTATION_LAB_EXPORTS)if(!exported.has(name))throw Error('Diagnostic build is missing '+name);}
-else for(const name of exported)if(name.startsWith('presentation_lab_')||name.startsWith('audit_'))throw Error('Production build contains diagnostic export '+name);
+const profile=presentationLab?'presentation-lab':'sdl3';
+const buildRoot=resolve(root,'web',process.env.TH08_OUTPUT||('artifacts/'+profile));
 const fonts=process.env.EAGLER_FONT_ROOT;
 if(!fonts)throw Error('Set EAGLER_FONT_ROOT to the private SDL-native font resource directory');
-for(const [name,expected] of Object.entries(build.sourceFiles)){
- if(hash(readFileSync(resolve(root,name)))!==expected)throw Error('Rebuild modified source: '+name);
-}
+const {build,wasm,loader}=readSdlBuild(root,buildRoot,game,profile,TH08_PRESENTATION_LAB_EXPORTS);
 const entry=game==='th08'?'th08.html':'th10.html';
 const fontNames=game==='th08'?['blend.bin','cp932.bin']:['msgothic.ttc','simhei.ttf','blend.bin','codepages.bin'];
 const runtimeNames=['shell.mjs','eagler-host.mjs','directory-keyboard.mjs',...(game==='th08'?['practice.mjs','practice-config.mjs','practice-sections.mjs','startup-branding.mjs']:[])];
@@ -36,15 +28,11 @@ const html=readFileSync(resolve(shellRoot,game+'.html'),'utf8').replace('<head>'
 write(entry,html);
 for(const name of runtimeNames)copy(resolve(shellRoot,name),name);
 copy(resolve(root,'portable/browser/motion-replay.mjs'),'motion-replay.mjs');
-for(const ext of ['mjs','wasm']){
- const bytes=readFileSync(resolve(buildRoot,game+'-sdl.'+ext));
- if(hash(bytes)!==(ext==='wasm'?build.sha256:build.loaderSha256))throw Error('Build identity mismatch');
- write(game+'-sdl.'+ext,bytes);
-}
+write(game+'-sdl.mjs',loader);
+write(game+'-sdl.wasm',wasm);
 const resources=fontNames.map(name=>{const bytes=readFileSync(resolve(fonts,name));write('fonts/'+name,bytes);return {path:'/fonts/'+name,url:'./fonts/'+name,bytes:bytes.length};});
 write('resources.json',JSON.stringify({schema:'eagler-sdl-resources/1',game,resources},null,2)+'\n');
 const features={thprac:build.features?.thprac===true,languages:build.features?.languages===true,focusHitbox:build.features?.focusHitbox===true};
-if(!Number.isFinite(Date.parse(build.builtAt)))throw Error('Rebuild to record the Runtime build timestamp');
 write('manifest.json',JSON.stringify({game,builtAt:build.builtAt,protocol:'eagler-touhou/1',adapter:'sdl3-eagler',profile:presentationLab?'presentation-lab':'production',version:build.version,features,music:['ogg-stream','ogg-full','none',...(game==='th08'?['midi']:[])],touchReplay:false,execution:{kind:build.kind,sha256:build.sha256,loaderSha256:build.loaderSha256,architecture:build.architecture}},null,2)+'\n');
 const files=Object.fromEntries(names.map(name=>{const bytes=readFileSync(resolve(out,name));return [name,{bytes:bytes.length,sha256:hash(bytes)}];}));
 write('runtime-files.json',JSON.stringify({schema:'eagler-touhou/runtime-directory/1',game,files},null,2)+'\n');

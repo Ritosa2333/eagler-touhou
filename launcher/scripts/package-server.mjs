@@ -38,7 +38,7 @@ import { buildAppShell } from "../lib/app-shell-build.mjs";
 import { writeAppShellRetirementWorker } from "../lib/app-shell-retirement.mjs";
 import { deploymentAppShellPatterns, runtimeAppShellPaths } from "../lib/app-shell-policy.mjs";
 import { sourceIdentity, verifyReleaseManifest, writeReleaseManifest, fileSetIdentity } from "../lib/release-manifest.mjs";
-import { sharesRuntime, assertSharedRuntimeShell, verifyRuntimeRelease, runtimeFileNames, runtimeStem, directoryFeatureAttestation } from "../lib/runtime-release.mjs";
+import { sharesRuntime, assertSharedRuntimeShell, verifyRuntimeRelease, verifyRuntimeProgram, runtimeFileNames, runtimeStem, directoryFeatureAttestation } from "../lib/runtime-release.mjs";
 import { PRODUCT_CONTENT, originalResourcePath } from "../lib/content-definition.mjs";
 import { WORKSPACE_REPOSITORIES, workspacePath, workspaceRoot } from "../lib/workspace-layout.mjs";
 import { FRONTEND_PACKAGE_FILES, REACT_FRONTEND_ARTIFACT, hostArtworkFiles, resolveFrontendPackageSource } from "../lib/frontend-manifest.mjs";
@@ -530,6 +530,7 @@ async function assertAppManagedRuntimeShell(buildRoot, game, variant, stem = gam
   const protocolSources = [{ name: `${stem}.html`, source }];
   if (PRODUCT_GAMES[game].runtimeFileLayout === "directory") {
     const files = declaredFiles || JSON.parse(await readFile(resolve(buildRoot, "runtime-files.json"), "utf8")).files;
+    if (!runtimeRelease) await verifyRuntimeProgram(buildRoot, game, variant, files);
     for (const name of runtimeFileNames(game, files, variant)) {
       if (!/\.(?:html|m?js)$/i.test(name) || name === `${stem}.html`) continue;
       protocolSources.push({ name, source: await readFile(resolve(buildRoot, name), "utf8") });

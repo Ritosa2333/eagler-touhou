@@ -1,3 +1,4 @@
+import {programFunctions, wasmFixture} from '../../../tests/runtime/sdl-program-fixture.mjs';
 import { writeRuntimeGeneration } from "../../lib/runtime-generations.mjs";
 import { rm } from "node:fs/promises";
 import { createHash } from "node:crypto";
@@ -90,6 +91,16 @@ addEventListener('message',event=>{switch(event.data.command){case 'resources': 
             [`${stem}.js`]: js,
             [`${stem}.wasm`]: wasm,
           };
+      if (game === 'th08' || game === 'th10') {
+        const name = game + '-sdl.wasm';
+        payloads[name] = wasmFixture(programFunctions(game, variant));
+        const multiplayer = variant === 'multiplayer';
+        payloads['manifest.json'] = Buffer.from(JSON.stringify({
+          game, protocol: 'eagler-touhou/1', profile: multiplayer ? variant : 'production',
+          variant, features: {multiplayer, thprac: false},
+          execution: {sha256: identity(payloads[name]).sha256, loaderSha256: identity(payloads[game + '-sdl.mjs']).sha256},
+        }));
+      }
       if (preloadBuilds[game]) {
         assertPreload(product, game);
         const build = preloadBuilds[game][key];

@@ -10,7 +10,24 @@ import { extractGameDataLayout } from "./runtime-data-layout.mjs";
 import { assertRuntimeDataShell } from "./runtime-data-provider.mjs";
 import { assertRuntimeProtocolSources } from "./runtime-protocol-shell.mjs";
 import { normalizeProductSelection } from "./product-selection.mjs";
+import {loadCompiledContract} from './contracts/load-compiled-contract.mjs';
 import {assertRuntimeFontAsset} from './contracts/runtime-fonts.mjs';
+
+const {hasSdlRuntimeContract, inspectSdlRuntime} = await loadCompiledContract('sdl-runtime-identity');
+
+export async function verifyRuntimeProgram(root, game, variant, files) {
+  if (!hasSdlRuntimeContract(game)) return;
+  const name = game + '-sdl.wasm';
+  const multiplayer = variant === 'multiplayer';
+  const manifest = JSON.parse(await readFile(resolve(root, 'manifest.json'), 'utf8'));
+  if (manifest.game !== game || manifest.profile !== (multiplayer ? 'multiplayer' : 'production') ||
+      (manifest.variant ?? 'normal') !== variant || (manifest.features?.multiplayer === true) !== multiplayer ||
+      manifest.execution?.sha256 !== files[name]?.sha256 ||
+      manifest.execution?.loaderSha256 !== files[game + '-sdl.mjs']?.sha256) {
+    throw Error(game + '/' + variant + ': Wrong runtime manifest or executable identity');
+  }
+  inspectSdlRuntime(await readFile(resolve(root, name)), game, multiplayer ? 'multiplayer' : 'sdl3', manifest.features);
+}
 
 export const LEGACY_RUNTIME_RELEASE_SCHEMA = "eagler-touhou/runtime-release/1";
 export const RUNTIME_RELEASE_SCHEMA = "eagler-touhou/runtime-release/2";
@@ -194,6 +211,7 @@ export async function verifyRuntimeRelease(root, options) {
         const sha256 = createHash("sha256").update(bytes).digest("hex");
         if (sha256 !== identity.sha256) throw new Error(`${game}: Runtime Release hash mismatch: ${runtime.root}/${name}`);
       }
+      await verifyRuntimeProgram(resolve(base, runtime.root), game, variant, runtime.files);
       if (entry.dataProvider === "emscripten-preload") {
         const runtimeScript = await readFile(resolve(base, runtime.root, `${stem}.js`), "utf8");
         const layout = extractGameDataLayout(runtimeScript, game);

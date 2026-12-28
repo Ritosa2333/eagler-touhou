@@ -1,43 +1,19 @@
-import {roomHudFiles} from '../../../common/tools/web-room-hud.mjs';
+import {wasmFixture, programFunctions} from '../runtime/sdl-program-fixture.mjs';
+import {roomHudFiles} from '../../common/tools/web-room-hud.mjs';
 import assert from 'node:assert/strict';
 import {mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
-import test from 'node:test';
+import test, {after} from 'node:test';
 import {
   packageEagler, resolvePackagePlan, sha256,
-} from './package-eagler.mjs';
-import {TH08_PRESENTATION_LAB_EXPORTS} from './presentation-lab/native-abi.mjs';
+} from '../../ports/th08-mp/portable/package-eagler.mjs';
+import {TH08_PRESENTATION_LAB_EXPORTS} from '../../ports/th08-mp/portable/presentation-lab/native-abi.mjs';
 
-function encodeUleb(value) {
-  const bytes = [];
-  do {
-    let byte = value & 0x7f;
-    value >>>= 7;
-    if (value) byte |= 0x80;
-    bytes.push(byte);
-  } while (value);
-  return bytes;
-}
-
-function makeWasm(exportNames) {
-  const section = (id, payload) => [id, ...encodeUleb(payload.length), ...payload];
-  const functionCount = exportNames.length;
-  const typeSection = section(1, [1, 0x60, 0, 0]);
-  const functionSection = section(3, [functionCount, ...Array(functionCount).fill(0)]);
-  const exportPayload = [functionCount];
-  exportNames.forEach((name, index) => {
-    const nameBytes = Buffer.from(name);
-    exportPayload.push(...encodeUleb(nameBytes.length), ...nameBytes, 0, ...encodeUleb(index));
-  });
-  const exportSection = section(7, exportPayload);
-  const codePayload = [functionCount];
-  for (let index = 0; index < functionCount; index++) codePayload.push(2, 0, 0x0b);
-  const codeSection = section(10, codePayload);
-  return Buffer.from([
-    0, 0x61, 0x73, 0x6d, 1, 0, 0, 0,
-    ...typeSection, ...functionSection, ...exportSection, ...codeSection,
-  ]);
+for (const key of ['EAGLER_RUNTIME_OUTPUT', 'TH08_OUTPUT', 'TH08_MP_BUILD_ROOT']) {
+  const previous = process.env[key];
+  delete process.env[key];
+  if (previous !== undefined) after(() => { process.env[key] = previous; });
 }
 
 function makeFixture() {
@@ -75,7 +51,8 @@ function makeFixture() {
     {variant: 'normal', profile: 'presentation-lab', diagnostic: true, exports: TH08_PRESENTATION_LAB_EXPORTS},
   ]) {
     const buildRoot = resolve(root, 'web/artifacts', profile);
-    const wasm = makeWasm(exports);
+    const compiled = [...new Set([...programFunctions('th08', variant), ...exports])];
+    const wasm = wasmFixture(compiled);
     const loader = Buffer.from('loader:' + profile);
     write(resolve(buildRoot, 'th08-sdl.wasm'), wasm);
     write(resolve(buildRoot, 'th08-sdl.mjs'), loader);
@@ -91,7 +68,7 @@ function makeFixture() {
       features: {thprac: true, languages: true, focusHitbox: false},
       architecture: {loop: 'test'},
       sourceFiles: {'web/cpp/game/source.cpp': sha256(source)},
-      exports: exports.map(name => ({name, kind: 'function'})),
+      exports: compiled.map(name => ({name, kind: 'function'})),
       sha256: sha256(wasm),
       loaderSha256: sha256(loader),
     }));

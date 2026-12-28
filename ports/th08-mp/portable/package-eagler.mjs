@@ -4,16 +4,13 @@ import {
 } from 'node:fs';
 import {resolve, dirname, relative, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {createHash} from 'node:crypto';
 import {TH08_PRESENTATION_LAB_EXPORTS} from './presentation-lab/native-abi.mjs';
 
-const SHA256 = /^[a-f0-9]{64}$/i;
-
-export function sha256(bytes) {
-  return createHash('sha256').update(bytes).digest('hex');
-}
+import {readSdlBuild, sha256} from '../../../common/tools/read-sdl-build.mjs';
+export {sha256};
 
 export function resolvePackagePlan(root, args = []) {
+  if (args.includes('--multiplayer-fixtures')) throw Error('Multiplayer fixtures cannot be packaged');
   const game = 'th08';
   const presentationLab = args.includes('--presentation-lab');
   const multiplayer = args.includes('--multiplayer');
@@ -32,41 +29,6 @@ export function resolvePackagePlan(root, args = []) {
   const buildRoot = process.env.TH08_OUTPUT ? resolve(root, 'web', process.env.TH08_OUTPUT)
     : resolve(process.env.TH08_MP_BUILD_ROOT || resolve(root, 'web/artifacts', buildProfile));
   return {game, presentationLab, multiplayer, buildProfile, variant, out, buildRoot};
-}
-
-export function validateBuildManifest(build, {game, buildProfile, variant, presentationLab}) {
-  if (build.game !== game || build.profile !== buildProfile || build.variant !== variant ||
-      !!build.diagnostic !== presentationLab) {
-    throw Error('Build profile or variant does not match requested package');
-  }
-  if (!Number.isFinite(Date.parse(build.builtAt))) throw Error('Rebuild Runtime with build timestamp');
-  if (!SHA256.test(build.sha256 || '') || !SHA256.test(build.loaderSha256 || '')) {
-    throw Error('Build manifest is missing a valid WASM or loader SHA-256');
-  }
-  if (!build.sourceFiles || typeof build.sourceFiles !== 'object' || Array.isArray(build.sourceFiles) ||
-      Object.keys(build.sourceFiles).length === 0) {
-    throw Error('Build manifest is missing its source identity inventory');
-  }
-}
-
-export function readAndValidateExports(wasmBytes, build, {presentationLab}) {
-  const exported = new Set(WebAssembly.Module.exports(new WebAssembly.Module(wasmBytes)).map(entry => entry.name));
-  const declared = new Set((build.exports || []).map(entry => entry.name));
-  if (exported.size !== declared.size || [...exported].some(name => !declared.has(name))) {
-    throw Error('Build manifest export inventory does not match WASM');
-  }
-  if (presentationLab) {
-    for (const name of TH08_PRESENTATION_LAB_EXPORTS) {
-      if (!exported.has(name)) throw Error('Diagnostic build is missing ' + name);
-    }
-  } else {
-    for (const name of exported) {
-      if (name.startsWith('presentation_lab_') || name.startsWith('audit_')) {
-        throw Error('Production build contains diagnostic export ' + name);
-      }
-    }
-  }
-  return exported;
 }
 
 export function createRuntimeManifest({game, build, presentationLab, multiplayer}) {
@@ -106,18 +68,7 @@ export function packageEagler({
   const {game, presentationLab, multiplayer, buildProfile, variant, out, buildRoot} = plan;
   if (!fonts) throw Error('Set EAGLER_FONT_ROOT to the private SDL-native font resource directory');
 
-  const hash = sha256;
-  const build = JSON.parse(readFileSync(resolve(buildRoot, 'build.json'), 'utf8'));
-  validateBuildManifest(build, plan);
-  const wasm = readFileSync(resolve(buildRoot, game + '-sdl.wasm'));
-  readAndValidateExports(wasm, build, plan);
-
-  for (const [name, expected] of Object.entries(build.sourceFiles)) {
-    if (!Number.isFinite(Date.parse(build.builtAt))) throw Error('Rebuild Runtime with build timestamp');
-  if (!SHA256.test(expected || '') || hash(readFileSync(resolve(root, name))) !== expected) {
-      throw Error('Rebuild modified source: ' + name);
-    }
-  }
+  const {build, wasm, loader} = readSdlBuild(root, buildRoot, game, buildProfile, TH08_PRESENTATION_LAB_EXPORTS);
 
   const entry = game === 'th08' ? 'th08.html' : 'th10.html';
   const fontNames = game === 'th08' ? ['blend.bin', 'cp932.bin'] : ['msgothic.ttc', 'simhei.ttf', 'blend.bin', 'codepages.bin'];
@@ -155,10 +106,6 @@ export function packageEagler({
     .replace('/*TH08_ROOM_HUD*/null',multiplayer ? "(await import('./room-hud-bridge.mjs')).createRoomHudBridge" : 'null'));
   for(const [name,source] of hudFiles)shellFiles[name]=Buffer.from(roomHudModule(source));
   const replayHelper = readFileSync(resolve(root, 'portable/browser/motion-replay.mjs'));
-  const loader = readFileSync(resolve(buildRoot, game + '-sdl.mjs'));
-  if (hash(wasm) !== build.sha256 || hash(loader) !== build.loaderSha256) {
-    throw Error('Build identity mismatch');
-  }
   const resources = fontNames.map(name => {
     const bytes = readFileSync(resolve(fonts, name));
     return {name, bytes, entry: {path: '/fonts/' + name, url: './fonts/' + name, bytes: bytes.length}};
@@ -188,7 +135,7 @@ export function packageEagler({
   for (const [name, bytes] of Object.entries(packagedBytes)) write(name, bytes);
   const files = Object.fromEntries(names.map(name => {
     const bytes = readFileSync(resolve(out, name));
-    return [name, {bytes: bytes.length, sha256: hash(bytes)}];
+    return [name, {bytes: bytes.length, sha256: sha256(bytes)}];
   }));
   write('runtime-files.json', Buffer.from(JSON.stringify({
     schema: 'eagler-touhou/runtime-directory/1', game, files,

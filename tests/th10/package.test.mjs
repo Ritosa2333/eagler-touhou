@@ -1,3 +1,4 @@
+import {wasmFixture, programFunctions, roomHud} from '../runtime/sdl-program-fixture.mjs';
 import assert from 'node:assert/strict';
 import {cpSync, mkdtempSync, readdirSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -18,28 +19,6 @@ process.env.EAGLER_COMMON_ROOT = resolve(checkout, 'common');
 const {packageEagler, resolvePackagePlan, sha256} =
   await import('../../ports/th10-mp/portable/package-eagler.mjs');
 const sourceIdentity = 'packager source identity';
-const roomHud = ['eagler_room_hud_open', 'eagler_room_hud_name', 'eagler_room_hud_peer'];
-
-function wasmFixture(names = [], tag = '') {
-  function leb(value) {
-    const bytes = [];
-    do {
-      const byte = value & 127;
-      value >>>= 7;
-      bytes.push(value ? byte | 128 : byte);
-    } while (value);
-    return bytes;
-  }
-  const text = value => {const bytes=Buffer.from(value);return [...leb(bytes.length),...bytes];};
-  const section=(id,bytes)=>[id,...leb(bytes.length),...bytes];
-  return Buffer.from([0,97,115,109,1,0,0,0,
-    ...section(0,[...text('fixture-variant'),...Buffer.from(tag)]),
-    ...section(1,[1,0x60,0,0]),
-    ...section(3,[...leb(names.length),...names.map(()=>0)]),
-    ...section(7,[...leb(names.length),...names.flatMap((name,index)=>[...text(name),0,...leb(index)])]),
-    ...section(10,[...leb(names.length),...names.flatMap(()=>[2,0,0x0b])])]);
-}
-
 function makeFixture(t, {thprac = false} = {}) {
   const root = mkdtempSync(join(tmpdir(), 'th10-package-'));
   t.after(() => rmSync(root, {recursive: true, force: true}));
@@ -58,11 +37,11 @@ function makeFixture(t, {thprac = false} = {}) {
 
   for (const {variant, profile, diagnostic, exports} of [
     {variant: 'normal', profile: 'sdl3', diagnostic: false, exports: []},
-    {variant: 'multiplayer', profile: 'multiplayer', diagnostic: false, exports: roomHud},
+    {variant: 'multiplayer', profile: 'multiplayer', diagnostic: false, exports: []},
     {variant: 'normal', profile: 'presentation-lab', diagnostic: true, exports: TH10_PRESENTATION_LAB_EXPORTS},
   ]) {
     const buildRoot = resolve(root, 'web/artifacts', profile);
-    const compiledExports = thprac ? [...exports, 'practice_enable'] : exports;
+    const compiledExports = [...new Set([...programFunctions('th10', variant), ...exports, ...(thprac ? ['practice_enable'] : [])])];
     const wasm = wasmFixture(compiledExports, variant);
     const loader = Buffer.from('loader:' + variant);
     write(resolve(buildRoot, 'th10-sdl.wasm'), wasm);
