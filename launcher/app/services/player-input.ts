@@ -1,3 +1,4 @@
+import { gameIdForProduct, type ProductId } from '../../src/contracts/product-catalog.mts';
 import { createGameZoomController } from '../../src/launcher/game-zoom.mts';
 import {
   touchLayoutControlMeta,
@@ -376,12 +377,17 @@ export function bindPlayerInput({
   };
 }
 
+export function supportsRoomTitleInput(product: ProductId | null) {
+  return product === 'th12mp' || product === 'th13mp';
+}
+
 export function roomTitleInput(session: BrowserSession) {
   const {runtime, playerOpen, replayViewer} = session.getSnapshot();
   const room = session.room.service.getSnapshot();
-  return !playerOpen && !replayViewer && runtime?.game === 'th12' && runtime.runtimeVariant === 'multiplayer' &&
+  return !playerOpen && !replayViewer && runtime?.runtimeVariant === 'multiplayer' &&
+    supportsRoomTitleInput(room.product) && runtime.game === gameIdForProduct(room.product) &&
     runtime.roomPreview === true && runtime.phase === 'prepared' && !runtime.spectator &&
-    room.product === 'th12mp' && room.connected && room.room?.phase === 'lobby' && !room.launchBusy &&
+    room.connected && room.room?.phase === 'lobby' && !room.launchBusy &&
     room.seat != null && !room.spectatorRequested;
 }
 

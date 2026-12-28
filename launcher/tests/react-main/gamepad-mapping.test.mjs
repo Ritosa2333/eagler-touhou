@@ -47,16 +47,21 @@ test('keyboard-like Gamepad fallback remains outside physical gamepad mapping',(
 test('disabled frontend mapping explicitly returns the original native owner',()=>{
   const f=fixture();f.owner.setEnabled(false);f.press(0);assert.equal(f.owner.sample(0,true),-1);
 });
-test('th12 SDL uses a standard controller by default and respects remaps, focus and spectator state',()=>{
+for(const [game,runtimeVariant] of [['th12','multiplayer'],['th13','multiplayer'],['th13','normal']])
+test(`${game} ${runtimeVariant} controller defaults`,()=>{
   const f=fixture(),window=new EventTarget(),document=Object.assign(new EventTarget(),{visibilityState:'visible',hasFocus:()=>true});
-  const identity={protocol:'eagler-touhou/1',game:'th12',epoch:1,targetOrigin:'https://example.test',launched:true,spectator:false};
+  const identity={protocol:'eagler-touhou/1',game,epoch:1,targetOrigin:'https://example.test',launched:true,spectator:false};
   const target={};
   createKeyboardInputBridge({...identity,target,origin:identity.targetOrigin,ready:()=>true});
-  const runtime={getInputContext:()=>({...identity,target}),subscribe:()=>()=>{}};
+  const runtime={getInputContext:()=>({...identity,target}),getSnapshot:()=>({runtimeVariant}),subscribe:()=>()=>{}};
   const model=createGamepadMappingModel({storage:null,getGamepads:()=>[f.pad]});
   const service=createPlayerGamepad({runtime,model,window,document,playerOpen:()=>true});
   try{
     const sample=()=>target.__eaglerGamepadInputBridge.sample(0);
+    if(runtimeVariant==='normal'){
+      assert.equal(sample(),-1,'the single-player key configuration reads native buttons');
+      return;
+    }
     assert.equal(sample(),0);
     f.press(13);assert.equal(sample(),32);f.press(13,false);assert.equal(sample(),0);
     f.pad.axes[0]=.5;assert.equal(sample(),0);
@@ -68,6 +73,12 @@ test('th12 SDL uses a standard controller by default and respects remaps, focus 
     document.activeElement={closest:()=>true};f.press(0);assert.equal(sample(),0);
     document.activeElement=null;assert.equal(sample(),0);f.press(0,false);assert.equal(sample(),0);
     assert.equal(model.getSnapshot().enabled,false);
+    f.pad.mapping='';
+    assert.equal(sample(),game==='th13'?-1:0,'only th13 hands an unmapped controller to SDL');
+    identity.spectator=true;assert.equal(sample(),0);identity.spectator=false;
+    document.hasFocus=()=>false;assert.equal(sample(),0);document.hasFocus=()=>true;
+    f.pad.connected=false;assert.equal(sample(),0);
+    f.pad.connected=true;f.pad.mapping='standard';assert.equal(sample(),0);
     model.refresh();model.select(0,f.key);model.bind(f.key,'shoot',[{kind:'button',index:3}]);model.setEnabled(true);
     assert.equal(sample(),0);f.press(0);assert.equal(sample(),0);
     f.press(3);assert.equal(sample(),1);

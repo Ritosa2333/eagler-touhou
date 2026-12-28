@@ -4,7 +4,7 @@ import type {LocalInputs} from '../../src/launcher/local-input.mts';
 const gamepadUiSelector='input,select,textarea,[contenteditable]:not([contenteditable="false"]),dialog,[role=dialog],[role=menu]';
 /** Bind one synchronous policy port to the current Runtime identity. */
 export function createPlayerGamepad({runtime,model,window,document,playerOpen,localInputs,th075Model,th19Model}: {
-  runtime:Pick<RuntimeService,'getInputContext'|'subscribe'>;model:GamepadMappingModel;
+  runtime:Pick<RuntimeService,'getInputContext'|'getSnapshot'|'subscribe'>;model:GamepadMappingModel;
   window:EventTarget;document:EventTarget&{visibilityState:string;hasFocus():boolean;activeElement?:Pick<Element,'closest'>|null};playerOpen():boolean;
   localInputs?:LocalInputs; th075Model?:GamepadMappingModel; th19Model?:GamepadMappingModel;
 }) {
@@ -23,11 +23,11 @@ export function createPlayerGamepad({runtime,model,window,document,playerOpen,lo
       const local=localInputs?.[context.game];
       const localMode=()=>local&&(context.game==='th09'||local.getSnapshot().enabled)&&
         (target.__eaglerKeyboardInputBridge as {profile?():string}|undefined)?.profile?.()==='th09-local';
-      const standardPad=()=>context.game==='th12'&&!activeModel.getSnapshot().enabled;
+      const standardPad=context.game==='th12'||(context.game==='th13'&&runtime.getSnapshot().runtimeVariant==='multiplayer');
       const port={schema:gamepadMappingSchema,protocol:context.protocol,game:context.game,epoch:context.epoch,origin:context.targetOrigin,
-        enabled:()=>localMode()?local?.getSnapshot().enabled===true:context.game==='th12'||activeModel.getSnapshot().enabled,
+        enabled:()=>localMode()?local?.getSnapshot().enabled===true:standardPad||activeModel.getSnapshot().enabled,
         sample(seat:number){const next=runtime.getInputContext(),allowed=next.target===target&&next.epoch===context.epoch&&next.game===context.game&&next.launched&&!next.spectator&&playerOpen()&&document.visibilityState!=='hidden'&&document.hasFocus()&&!document.activeElement?.closest(gamepadUiSelector);
-          if(standardPad())return seat===0?activeModel.sampleDevice(seat,null,allowed):0;
+          if(standardPad&&!activeModel.getSnapshot().enabled)return seat===0?activeModel.sampleDevice(seat,null,allowed,{nativeFallback:context.game==='th13'}):0;
           if(localMode()){const state=local?.getSnapshot();if(!state?.enabled)return -1;const player=state.players[seat];return player?.device==='gamepad'?activeModel.sampleDevice(seat,player.gamepad,allowed):0;}return activeModel.sample(seat,allowed,context.game==='th128');},
         clear:()=>activeModel.suspend()};
       target.__eaglerGamepadMapping=port;unbind=()=>{try{if(target.__eaglerGamepadMapping===port)delete target.__eaglerGamepadMapping;}catch{}};

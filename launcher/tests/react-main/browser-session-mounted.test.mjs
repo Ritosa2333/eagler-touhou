@@ -4789,8 +4789,8 @@ test('th075 room opens the shared installer directly despite a saved legacy reso
  assert.notEqual(api.getTestSession().room.service.getSnapshot().preparation?.status,'ready','the legacy preference cannot skip installation');
 });
 
-test('th12 room title accepts input from the seated player and releases it when they stand up',async()=>{
- const f=await mountBrowser({initial:'/?game=th12mp&mpRoom=1234',...mountedRoomFixture('th12'),socketBoundary:true,nativeRoomPreview:true,seedPackages:['th12']});
+for(const titleGame of ['th12','th13'])test(`${titleGame} room title accepts input from the seated player and releases it when they stand up`,async()=>{
+ const f=await mountBrowser({initial:`/?game=${titleGame}mp&mpRoom=1234`,...mountedRoomFixture(titleGame),socketBoundary:true,nativeRoomPreview:true,seedPackages:[titleGame]});
  const session=api.getTestSession();
  await until(()=>session.getRuntime().getSnapshot().roomPreview,'native menu presented',15_000);
  const socket=f.sockets[0],id=new URL(socket.url).searchParams.get('lobby');
