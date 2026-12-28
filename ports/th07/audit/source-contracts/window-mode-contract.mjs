@@ -24,19 +24,6 @@ requireText(gameWindowHpp, 'static void ToggleFullscreen();', 'fullscreen toggle
 requireText(gameWindowHpp, 'static bool IsFullscreen();', 'fullscreen state declaration');
 
 for (const [needle, label] of [
-  ['g_InBorderlessFullscreen', 'Win32 borderless state'],
-  ['SetWindowLong(hwnd, GWL_STYLE', 'Win32 style transition'],
-  ['WS_POPUP', 'borderless popup style'],
-  ['void GameWindow::RememberWindowedState()', 'windowed geometry cache helper'],
-  ['(style & WS_CAPTION) == 0', 'transient borderless cache rejection'],
-  ['SDL_GetDesktopDisplayMode', 'desktop mode sizing'],
-  ['SetWindowPos(hwnd, HWND_TOP', 'exact window rect restore'],
-  ['SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER', 'non-client frame restoration before resize'],
-  ['SDL_SyncWindow(g_GameWindow.window);', 'window transition synchronization'],
-  ['SDL_SetWindowFullscreen(g_GameWindow.window, !fullscreen)', 'non-Windows SDL fallback'],
-]) requireText(gameWindow, needle, label);
-
-for (const [needle, label] of [
   ['static bool g_ToggleFullscreenRequested = false;', 'deferred toggle flag'],
   ['if (g_ToggleFullscreenRequested)', 'frame-loop deferred toggle'],
   ['SDL_SCANCODE_KP_ENTER', 'keypad Enter support'],

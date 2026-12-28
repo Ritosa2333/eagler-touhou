@@ -33,9 +33,7 @@
 #include <filesystem>
 #include <vector>
 
-#ifdef _WIN32
-#include <windows.h>
-#endif
+#include <eagler/presentation/SdlFullscreen.hpp>
 
 GameWindow g_GameWindow;
 GfxInterface *g_GfxBackend;
@@ -61,13 +59,7 @@ static f64 GetNativePresentationHz()
 f32 g_DevSpeedMultiplier = 1.0f;
 #endif
 
-#ifdef _WIN32
-static RECT g_WindowedRect;
-static int g_WindowedClientW;
-static int g_WindowedClientH;
-static LONG g_WindowedStyle;
-static bool g_InBorderlessFullscreen = false;
-#endif
+static eagler::presentation::SdlFullscreen g_Fullscreen;
 
 #define FRAME_TIME (1000. / 60.)
 
@@ -169,26 +161,7 @@ RenderResult GameWindow::Render()
     }
 
 #ifdef _WIN32
-    // Keep a persistent record of the windowed geometry while the window is
-    // windowed, so the fullscreen toggle never has to trust a single
-    // instantaneous GetWindowRect around a transition (which can return the
-    // window's initial unpositioned state instead of its real geometry).
-    {
-        HWND hwnd = (HWND)SDL_GetPointerProperty(SDL_GetWindowProperties(g_GameWindow.window),
-                                                 SDL_PROP_WINDOW_WIN32_HWND_POINTER, NULL);
-        if (hwnd && !g_InBorderlessFullscreen)
-        {
-            RECT wr;
-            RECT clientRect;
-            if (GetWindowRect(hwnd, &wr) && GetClientRect(hwnd, &clientRect))
-            {
-                g_WindowedRect = wr;
-                g_WindowedClientW = clientRect.right - clientRect.left;
-                g_WindowedClientH = clientRect.bottom - clientRect.top;
-                g_WindowedStyle = GetWindowLong(hwnd, GWL_STYLE);
-            }
-        }
-    }
+    g_Fullscreen.Remember(g_GameWindow.window);
 #endif
 
     const u64 currentCounter = eagler::presentation::FrameCounter();
@@ -574,6 +547,7 @@ void GameWindow::CreateGameWindow()
     SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, GAME_WINDOW_WIDTH);
     SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, GAME_WINDOW_HEIGHT);
 #endif
+    g_Fullscreen = {};
     g_GameWindow.window = SDL_CreateWindowWithProperties(props);
     SDL_DestroyProperties(props);
     if (!g_GameWindow.window)
@@ -587,104 +561,9 @@ void GameWindow::CreateGameWindow()
     g_GameWindow.lastActiveAppValue = 1;
 }
 
-// Toggle between windowed and borderless fullscreen.
-//
-// SDL_SetWindowFullscreen is deliberately not used on Windows: under SDL3 +
-// Mesa EGL in RDP sessions the fullscreen transition can be followed by an
-// SDL-internal restore of the windowed geometry (~250-400 ms later), leaving
-// the window "fullscreen" but at the windowed size. Instead we toggle the
-// Win32 style directly and let SDL_SetWindowSize/Position apply the geometry:
-// those update SDL's tracked state before touching the window, so the Win32
-// min/max-track clamp (derived from SDL's size) never fights the toggle, and
-// SwapBuffers() already re-reads the window size every frame.
-//
-// The windowed geometry is captured continuously by the frame loop (see
-// RememberWindowedState) rather than at toggle time, because reading the
-// window rect synchronously around a transition can return the window's
-// initial unpositioned state (0,0) instead of its real geometry.
 void GameWindow::ToggleFullscreen()
 {
-    if (g_GameWindow.window == NULL)
-    {
-        return;
-    }
-
-#ifdef _WIN32
-    HWND hwnd = (HWND)SDL_GetPointerProperty(SDL_GetWindowProperties(g_GameWindow.window),
-                                             SDL_PROP_WINDOW_WIN32_HWND_POINTER, NULL);
-    if (!hwnd)
-    {
-        return;
-    }
-
-    if (!g_InBorderlessFullscreen)
-    {
-        if (g_WindowedRect.right == 0 && g_WindowedRect.bottom == 0)
-        {
-            RECT windowedRect;
-            RECT windowedClient;
-            if (!GetWindowRect(hwnd, &windowedRect) || !GetClientRect(hwnd, &windowedClient))
-            {
-                return;
-            }
-            g_WindowedRect = windowedRect;
-            g_WindowedClientW = windowedClient.right - windowedClient.left;
-            g_WindowedClientH = windowedClient.bottom - windowedClient.top;
-            g_WindowedStyle = GetWindowLong(hwnd, GWL_STYLE);
-        }
-
-        HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-        MONITORINFO minfo;
-        minfo.cbSize = sizeof(minfo);
-        if (!mon || !GetMonitorInfoW(mon, &minfo))
-        {
-            return;
-        }
-
-        // Size the window to the display's current desktop mode rather than the
-        // raw monitor rect. Virtual/remote displays can report a native
-        // geometry (e.g. 2560x1600) that is taller than the visible desktop
-        // mode (e.g. 2560x1440); covering the monitor rect then letterboxes
-        // the image on the client's screen. The desktop mode matches what the
-        // user actually sees.
-        SDL_DisplayID disp = SDL_GetDisplayForWindow(g_GameWindow.window);
-        SDL_Rect dispBounds;
-        SDL_GetDisplayBounds(disp, &dispBounds);
-        const SDL_DisplayMode *dm = SDL_GetDesktopDisplayMode(disp);
-        const int fsW = (dm && dm->w > 0) ? dm->w : dispBounds.w;
-        const int fsH = (dm && dm->h > 0) ? dm->h : dispBounds.h;
-
-        SetWindowLong(hwnd, GWL_STYLE, (g_WindowedStyle & ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX |
-                                                            WS_MAXIMIZEBOX | WS_SYSMENU)) |
-                                           WS_POPUP);
-        SDL_SetWindowSize(g_GameWindow.window, fsW, fsH);
-        SDL_SetWindowPosition(g_GameWindow.window, dispBounds.x, dispBounds.y);
-        g_InBorderlessFullscreen = true;
-    }
-    else
-    {
-        SetWindowLong(hwnd, GWL_STYLE, g_WindowedStyle);
-        SDL_SetWindowSize(g_GameWindow.window, g_WindowedClientW, g_WindowedClientH);
-        SDL_SetWindowPosition(g_GameWindow.window, g_WindowedRect.left, g_WindowedRect.top);
-        // Pin the exact window rect. SDL_SetWindowPosition addresses the client
-        // area, which shifts with the caption frame; SDL now tracks the windowed
-        // size so the Win32 min/max-track clamp (if any) lets this through.
-        SetWindowPos(hwnd, HWND_TOP, g_WindowedRect.left, g_WindowedRect.top,
-                     g_WindowedRect.right - g_WindowedRect.left,
-                     g_WindowedRect.bottom - g_WindowedRect.top,
-                     SWP_FRAMECHANGED | SWP_NOACTIVATE | SWP_SHOWWINDOW);
-        g_InBorderlessFullscreen = false;
-    }
-#else
-    if (SDL_GetWindowFlags(g_GameWindow.window) & SDL_WINDOW_FULLSCREEN)
-    {
-        SDL_SetWindowFullscreen(g_GameWindow.window, false);
-    }
-    else
-    {
-        SDL_SetWindowFullscreen(g_GameWindow.window, true);
-    }
-#endif
+    g_Fullscreen.Toggle(g_GameWindow.window);
 }
 
 // LRESULT __stdcall GameWindow::WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)

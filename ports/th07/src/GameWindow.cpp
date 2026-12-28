@@ -12,9 +12,7 @@
 #include <cstdlib>
 #include <filesystem>
 
-#ifdef _WIN32
-#include <windows.h>
-#endif
+#include <eagler/presentation/SdlFullscreen.hpp>
 
 #include "AnmManager.hpp"
 #include "Chain.hpp"
@@ -117,13 +115,7 @@ f32 g_DevSpeedMultiplier = 1.0f;
 static i32 g_ThcrapSnapshotRequests = 0;
 #endif
 
-#ifdef _WIN32
-static RECT g_WindowedRect;
-static int g_WindowedClientW;
-static int g_WindowedClientH;
-static LONG g_WindowedStyle;
-static bool g_InBorderlessFullscreen = false;
-#endif
+static eagler::presentation::SdlFullscreen g_Fullscreen;
 
 static GfxInit g_RenderingBackends[] = {
     GlesGraphics::Init,
@@ -670,6 +662,7 @@ ZunResult GameWindow::CreateGameWindow()
 
     SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 0);
 
+    g_Fullscreen = {};
     g_GameWindow.window = SDL_CreateWindowWithProperties(props);
     SDL_DestroyProperties(props);
     if (!g_GameWindow.window)
@@ -695,155 +688,27 @@ ZunResult GameWindow::CreateGameWindow()
 
 void GameWindow::RememberWindowedState()
 {
-#ifdef _WIN32
-    if (!g_GameWindow.window || g_InBorderlessFullscreen)
-    {
-        return;
-    }
-
-    HWND hwnd = (HWND)SDL_GetPointerProperty(SDL_GetWindowProperties(g_GameWindow.window),
-                                             SDL_PROP_WINDOW_WIN32_HWND_POINTER, NULL);
-    if (!hwnd)
-    {
-        return;
-    }
-
-    RECT wr;
-    RECT clientRect;
-    const LONG style = GetWindowLong(hwnd, GWL_STYLE);
-    // Mesa/DXGI can process Alt+Enter before SDL delivers the key event to the
-    // application and temporarily strip the caption. Never let that transient
-    // state overwrite the last authoritative captioned-window geometry.
-    if ((style & WS_CAPTION) == 0 || !GetWindowRect(hwnd, &wr) || !GetClientRect(hwnd, &clientRect))
-    {
-        return;
-    }
-
-    g_WindowedRect = wr;
-    g_WindowedClientW = clientRect.right - clientRect.left;
-    g_WindowedClientH = clientRect.bottom - clientRect.top;
-    g_WindowedStyle = style;
-#endif
+    g_Fullscreen.Remember(g_GameWindow.window);
 }
 
 void GameWindow::ToggleFullscreen()
 {
-    if (!g_GameWindow.window)
-    {
-#ifdef TH_DEV_TOOLS
-        SDL_Log("th07 window: toggle aborted (no SDL window)");
-#endif
-        return;
-    }
-
-#ifdef _WIN32
-    HWND hwnd = (HWND)SDL_GetPointerProperty(SDL_GetWindowProperties(g_GameWindow.window),
-                                             SDL_PROP_WINDOW_WIN32_HWND_POINTER, NULL);
-    if (!hwnd)
-    {
-#ifdef TH_DEV_TOOLS
-        SDL_Log("th07 window: toggle aborted (no Win32 HWND)");
-#endif
-        return;
-    }
-
-    if (!g_InBorderlessFullscreen)
-    {
-        // Refresh only if the native window is still captioned. On Mesa/DXGI,
-        // Alt+Enter may already have stripped the style before our SDL event is
-        // dispatched, in which case RememberWindowedState intentionally keeps
-        // the pre-key cached geometry from create/focus/render time.
-        GameWindow::RememberWindowedState();
-#ifdef TH_DEV_TOOLS
-        SDL_Log("th07 window: pre-toggle style=0x%08lx "
-                "cachedOuter=(%ld,%ld)-(%ld,%ld)",
-                static_cast<unsigned long>(GetWindowLong(hwnd, GWL_STYLE)), g_WindowedRect.left, g_WindowedRect.top,
-                g_WindowedRect.right, g_WindowedRect.bottom);
-#endif
-        if (g_WindowedRect.right == 0 && g_WindowedRect.bottom == 0)
-        {
-#ifdef TH_DEV_TOOLS
-            SDL_Log("th07 window: toggle aborted (no valid windowed geometry)");
-#endif
-            return;
-        }
-
-        SDL_DisplayID disp = SDL_GetDisplayForWindow(g_GameWindow.window);
-        SDL_Rect dispBounds;
-        if (!disp || !SDL_GetDisplayBounds(disp, &dispBounds))
-        {
-#ifdef TH_DEV_TOOLS
-            SDL_Log("th07 window: toggle aborted (display lookup failed: id=%u error=%s)",
-                    static_cast<unsigned>(disp), SDL_GetError());
-#endif
-            return;
-        }
-        const SDL_DisplayMode *dm = SDL_GetDesktopDisplayMode(disp);
-        const int fsW = (dm && dm->w > 0) ? dm->w : dispBounds.w;
-        const int fsH = (dm && dm->h > 0) ? dm->h : dispBounds.h;
-
-        SetWindowLong(hwnd, GWL_STYLE,
-                      (g_WindowedStyle & ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX |
-                                           WS_MAXIMIZEBOX | WS_SYSMENU)) |
-                          WS_POPUP);
-        SDL_SetWindowSize(g_GameWindow.window, fsW, fsH);
-        SDL_SetWindowPosition(g_GameWindow.window, dispBounds.x, dispBounds.y);
-        g_InBorderlessFullscreen = true;
+    GameWindow::RememberWindowedState();
+    const auto change = g_Fullscreen.Toggle(g_GameWindow.window);
+    using Change = eagler::presentation::SdlFullscreen::Change;
+    if (change == Change::Entered)
         SDL_HideCursor();
-#ifdef TH_DEV_TOOLS
-        SDL_Log("th07 window: entered borderless fullscreen %dx%d at %d,%d", fsW, fsH,
-                dispBounds.x, dispBounds.y);
-#endif
-    }
-    else
-    {
-        SetWindowLong(hwnd, GWL_STYLE, g_WindowedStyle);
-        // Apply the caption/frame before asking SDL to restore the client
-        // size. If style restoration and resize are combined, Windows can
-        // apply the non-client frame asynchronously afterwards and preserve
-        // the temporary borderless client size instead (e.g. 646x526), which
-        // leaves the game larger than its authoritative 640x480 client area.
-        SetWindowPos(hwnd, NULL, 0, 0, 0, 0,
-                     SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
-                         SWP_NOACTIVATE);
-        SDL_SyncWindow(g_GameWindow.window);
-        SDL_SetWindowSize(g_GameWindow.window, g_WindowedClientW, g_WindowedClientH);
-        SDL_SetWindowPosition(g_GameWindow.window, g_WindowedRect.left, g_WindowedRect.top);
-        SDL_SyncWindow(g_GameWindow.window);
-        SetWindowPos(hwnd, HWND_TOP, g_WindowedRect.left, g_WindowedRect.top,
-                     g_WindowedRect.right - g_WindowedRect.left,
-                     g_WindowedRect.bottom - g_WindowedRect.top,
-                     SWP_FRAMECHANGED | SWP_NOACTIVATE | SWP_SHOWWINDOW);
-        SDL_SyncWindow(g_GameWindow.window);
-        g_InBorderlessFullscreen = false;
+    else if (change == Change::Restored)
         SDL_ShowCursor();
 #ifdef TH_DEV_TOOLS
-        SDL_Log("th07 window: restored windowed client %dx%d outer=(%ld,%ld)-(%ld,%ld)",
-                g_WindowedClientW, g_WindowedClientH, g_WindowedRect.left, g_WindowedRect.top,
-                g_WindowedRect.right, g_WindowedRect.bottom);
-#endif
-    }
-#else
-    const bool fullscreen = (SDL_GetWindowFlags(g_GameWindow.window) & SDL_WINDOW_FULLSCREEN) != 0;
-    SDL_SetWindowFullscreen(g_GameWindow.window, !fullscreen);
-    if (fullscreen)
-        SDL_ShowCursor();
-    else
-        SDL_HideCursor();
+    SDL_Log("th07 window: %s", change == Change::Entered ? "entered fullscreen" :
+                              change == Change::Restored ? "restored window" : "toggle failed");
 #endif
 }
 
 bool GameWindow::IsFullscreen()
 {
-    if (!g_GameWindow.window)
-    {
-        return false;
-    }
-#ifdef _WIN32
-    return g_InBorderlessFullscreen;
-#else
-    return (SDL_GetWindowFlags(g_GameWindow.window) & SDL_WINDOW_FULLSCREEN) != 0;
-#endif
+    return g_Fullscreen.IsFullscreen(g_GameWindow.window);
 }
 
 ZunResult GameWindow::InitRendering()
