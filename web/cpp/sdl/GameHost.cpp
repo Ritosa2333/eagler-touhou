@@ -142,6 +142,9 @@ void touch(int type,int id,float x,float y){
 static bool backPressed=false;
 #endif
 static void pump_native_events(Application* app){
+#if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
+    bool toggleFullscreen=false;
+#endif
 #ifdef EAGLER_NATIVE_TOUCH
     if(eagler::touch::SetGameState(app->state.practice.replay,app->state.practice.enabled,app->state.practice.menu))cancel(false);
     eagler::thprac::mobile::update(eagler::touch::PracticePanelsEnabled(),eagler::touch::PracticePanelsVisible());
@@ -157,6 +160,12 @@ static void pump_native_events(Application* app){
 #ifndef __EMSCRIPTEN__
         if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED)desktop::request_stop();
         if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)SDL_ResetKeyboard();
+#ifndef __ANDROID__
+        if(eagler::input::Keyboard().FullscreenShortcut(event)){
+            if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat)toggleFullscreen=!toggleFullscreen;
+            continue;
+        }
+#endif
         eagler::input::Keyboard().Handle(event);
         eagler::input::Gamepads().Handle(event);
 #ifdef __ANDROID__
@@ -184,6 +193,10 @@ static void pump_native_events(Application* app){
         if(event.type==SDL_EVENT_GAMEPAD_REMOVED)for(auto*& p:controllers)if(p&&SDL_GetGamepadID(p)==event.gdevice.which){SDL_CloseGamepad(p);p=nullptr;}
         if(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP)touch(event.type==SDL_EVENT_FINGER_DOWN?0:event.type==SDL_EVENT_FINGER_MOTION?1:2,int(event.tfinger.fingerID),event.tfinger.x,event.tfinger.y);
     }
+#if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
+    if(toggleFullscreen&&!desktop::toggle_fullscreen())
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot toggle fullscreen: %s",SDL_GetError());
+#endif
 }
 
 extern "C" {

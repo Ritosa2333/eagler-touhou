@@ -13,6 +13,10 @@
 #include <SDL3/SDL_main.h>
 #include <eagler/presentation/SdlPresentationPacer.hpp>
 #include <eagler/presentation/SdlSwapInterval.hpp>
+#ifndef __ANDROID__
+#include <eagler/presentation/SdlFullscreen.hpp>
+#include <eagler/input/LauncherKeyboard.hpp>
+#endif
 #include <GLES3/gl3.h>
 #include <algorithm>
 #ifdef __ANDROID__
@@ -173,6 +177,13 @@ bool closed(){
     while(SDL_PollEvent(&event)){
         if(!eagler::input::IsGameWindowEvent(event))continue;
         if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED)return true;
+#ifndef __ANDROID__
+        if(eagler::input::Keyboard().FullscreenShortcut(event)){
+            if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat&&!toggle_fullscreen())
+                SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot toggle fullscreen: %s",SDL_GetError());
+            continue;
+        }
+#endif
 #ifdef EAGLER_NATIVE_TOUCH
         eagler::touch::ProcessEvent(event,nullptr);
 #endif
@@ -327,6 +338,17 @@ int run_replay(Application& app){
 }
 }
 
+#ifndef __ANDROID__
+bool toggle_fullscreen(){
+    static eagler::presentation::SdlFullscreen mode;
+    auto* window=SDL_GL_GetCurrentWindow();
+    mode.Remember(window);
+    if(mode.Toggle(window)==eagler::presentation::SdlFullscreen::Change::Failed ||
+       !SDL_SyncWindow(window))return false;
+    return eagler::presentation::ConfigureSwapSynchronization(
+        options.no_vsync||(!options.replay.empty()&&!options.pace_replay));
+}
+#endif
 void request_stop(){stopping=true;}
 void frame_finished(int result){if(result){exit_code=result==2?1:0;request_stop();}}
 bool limit_presentation(){return options.limit;}
@@ -397,9 +419,13 @@ int main(int argc,char** argv){
     }
     application_touch_display(app,options.always_hitbox?1:0);
     if(options.fullscreen){
+#ifdef __ANDROID__
         auto* window=SDL_GL_GetCurrentWindow();
         if(!SDL_SetWindowFullscreen(window,true)||!SDL_SyncWindow(window)||
            !(SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN)||!eagler::presentation::ConfigureSwapSynchronization()){
+#else
+        if(!toggle_fullscreen()){
+#endif
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot enter fullscreen: %s",SDL_GetError());
             sdl_game_close();SDL_Quit();return 1;
         }
