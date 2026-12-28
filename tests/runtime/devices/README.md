@@ -17,3 +17,5 @@ export TOUHOU_TEST_VOLUME_HOST="$PWD/build/devices/launcher-volume"
 cd native
 flutter test test/game/game_volume_session_test.dart
 ```
+
+有 GLES 3 显示环境时，可以配置 `-DCHECK_TOUCH_DISPLAY=ON` 再运行上面的构建和 CTest。此项需要 FreeType、GLESv2 和项目的 JSON 依赖。测试重建 SDL 窗口和图形上下文，横屏和竖屏交换两个按钮的布局，在同一位置读取渲染像素并发送双指操作，检查松手与失焦后的输入。

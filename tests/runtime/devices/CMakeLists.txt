@@ -49,3 +49,19 @@ if(WIN32)
     target_include_directories(th20-device PRIVATE "${th20}")
     target_compile_definitions(th20-device PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN TH_SDL3=1)
 endif()
+
+option(CHECK_TOUCH_DISPLAY "Render and hit-test the SDL touch layout on a GLES display" OFF)
+if(CHECK_TOUCH_DISPLAY)
+    find_package(Freetype REQUIRED)
+    find_library(gles GLESv2 REQUIRED)
+    set(imgui "${root}/common/third_party/imgui")
+    device_check(native-touch native-touch.cpp
+        "${imgui}/imgui.cpp" "${imgui}/imgui_draw.cpp" "${imgui}/imgui_tables.cpp"
+        "${imgui}/imgui_widgets.cpp" "${imgui}/imgui_freetype.cpp")
+    target_include_directories(native-touch PRIVATE "${imgui}")
+    target_compile_definitions(native-touch PRIVATE IMGUI_DISABLE_WIN32_FUNCTIONS
+        TOUCH_FONT_PREFIX="${root}/native/assets/fonts/touch-sc")
+    target_link_libraries(native-touch PRIVATE Freetype::Freetype "${gles}")
+    include("${root}/common/cmake/NativeTouch.cmake")
+    eagler_enable_desktop_touch(native-touch)
+endif()
