@@ -48,6 +48,8 @@ Future<void> save(
 }
 
 Future<void> loadFonts([Directory? sdkFonts]) async {
+  final configured = Platform.environment['TOUHOU_CAPTURE_FONTS'];
+  if (configured != null) sdkFonts ??= Directory(configured);
   if (sdkFonts == null) {
     final config = File('.dart_tool/package_config.json').absolute;
     final packages = jsonDecode(config.readAsStringSync())['packages'] as List;
@@ -59,40 +61,63 @@ Future<void> loadFonts([Directory? sdkFonts]) async {
     ).parent.parent;
     sdkFonts = Directory('${sdk.path}/bin/cache/artifacts/material_fonts');
   }
-  final windows = Directory(Platform.environment['WINDIR']!);
+  final windows = Platform.isWindows
+      ? Directory(Platform.environment['WINDIR']!)
+      : null;
+  final roboto = [
+    File('${sdkFonts.path}/Roboto-Regular.ttf'),
+    File('${sdkFonts.path}/Roboto-Medium.ttf'),
+    File('${sdkFonts.path}/Roboto-Bold.ttf'),
+  ];
   final fonts = {
-    'Roboto': [
-      File('${sdkFonts.path}/roboto-regular.ttf'),
-      File('${sdkFonts.path}/roboto-medium.ttf'),
-      File('${sdkFonts.path}/roboto-bold.ttf'),
-    ],
-    'Segoe UI': [
-      File('${windows.path}/Fonts/segoeui.ttf'),
-      File('${windows.path}/Fonts/segoeuib.ttf'),
-    ],
-    if (File('${windows.path}/Fonts/NotoSansSC-VF.ttf').existsSync())
-      'Noto Sans SC': [File('${windows.path}/Fonts/NotoSansSC-VF.ttf')],
-    'Microsoft YaHei': [
-      File('${windows.path}/Fonts/msyh.ttc'),
-      File('${windows.path}/Fonts/msyhbd.ttc'),
-    ],
-    'Microsoft YaHei UI': [
-      File('${windows.path}/Fonts/msyh.ttc'),
-      File('${windows.path}/Fonts/msyhbd.ttc'),
-    ],
-    if (File('${windows.path}/Fonts/YuGothM.ttc').existsSync())
-      'Yu Gothic UI': [File('${windows.path}/Fonts/YuGothM.ttc')],
-    'Meiryo UI': [
-      if (File('${windows.path}/Fonts/meiryo.ttc').existsSync())
-        File('${windows.path}/Fonts/meiryo.ttc')
-      else ...[
-        // The test engine substitutes Ahem for unknown families. Reusing the
-        // preferred system face gives an absent fallback no additional glyphs.
+    'Roboto': roboto,
+    if (windows != null) ...{
+      'Segoe UI': [
         File('${windows.path}/Fonts/segoeui.ttf'),
         File('${windows.path}/Fonts/segoeuib.ttf'),
       ],
-    ],
-    'MaterialIcons': [File('${sdkFonts.path}/materialicons-regular.otf')],
+      if (File('${windows.path}/Fonts/NotoSansSC-VF.ttf').existsSync())
+        'Noto Sans SC': [File('${windows.path}/Fonts/NotoSansSC-VF.ttf')],
+      'Microsoft YaHei': [
+        File('${windows.path}/Fonts/msyh.ttc'),
+        File('${windows.path}/Fonts/msyhbd.ttc'),
+      ],
+      'Microsoft YaHei UI': [
+        File('${windows.path}/Fonts/msyh.ttc'),
+        File('${windows.path}/Fonts/msyhbd.ttc'),
+      ],
+      if (File('${windows.path}/Fonts/YuGothM.ttc').existsSync())
+        'Yu Gothic UI': [File('${windows.path}/Fonts/YuGothM.ttc')],
+      'Meiryo UI': [
+        if (File('${windows.path}/Fonts/meiryo.ttc').existsSync())
+          File('${windows.path}/Fonts/meiryo.ttc')
+        else ...[
+          // The test engine substitutes Ahem for unknown families. Reusing the
+          // preferred system face gives an absent fallback no additional glyphs.
+          File('${windows.path}/Fonts/segoeui.ttf'),
+          File('${windows.path}/Fonts/segoeuib.ttf'),
+        ],
+      ],
+    } else ...{
+      // Widget tests select Windows on other hosts too. Register known
+      // metrics for those family names so the test engine does not use Ahem.
+      'Segoe UI': roboto,
+      for (final family in [
+        'Microsoft YaHei',
+        'Microsoft YaHei UI',
+        'Noto Sans SC',
+      ])
+        family: [
+          for (final weight in [400, 600, 700])
+            File('assets/fonts/touch-sc-$weight.ttf'),
+        ],
+      for (final family in ['Yu Gothic UI', 'Meiryo UI', 'Noto Sans JP'])
+        family: [
+          for (final weight in [400, 600, 700])
+            File('assets/fonts/touch-jp-$weight.ttf'),
+        ],
+    },
+    'MaterialIcons': [File('${sdkFonts.path}/MaterialIcons-Regular.otf')],
   };
   final lucide = FontLoader('packages/lucide_icons_flutter/Lucide')
     ..addFont(

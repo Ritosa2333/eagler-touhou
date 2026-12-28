@@ -37,10 +37,7 @@ void main() {
   final capture = Platform.environment['TOUHOU_LIBRARY_LAYOUT_CAPTURE'];
   setUpAll(() async {
     catalog = await Game.load();
-    if (Platform.isWindows || capture != null) {
-      final fonts = Platform.environment['TOUHOU_CAPTURE_FONTS'];
-      await loadFonts(fonts == null ? null : Directory(fonts));
-    }
+    await loadFonts();
   });
   setUp(() {
     SharedPreferencesAsyncPlatform.instance =

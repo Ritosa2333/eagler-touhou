@@ -58,10 +58,7 @@ void main() {
   setUpAll(() async {
     catalog = await Game.load();
     game = catalog.firstWhere((game) => game.id == 'th06');
-    if (Platform.isWindows || output != null) {
-      final path = Platform.environment['TOUHOU_CAPTURE_FONTS'];
-      await loadFonts(path == null ? null : Directory(path));
-    }
+    await loadFonts();
   });
 
   setUp(() {

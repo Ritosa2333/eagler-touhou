@@ -290,10 +290,7 @@ void main() {
       for (final row in ratingFixture['rooms'] as List)
         LobbyRoom.read(row, lookup)!,
     ];
-    if (outputPath != null || Platform.isWindows) {
-      final fonts = Platform.environment['TOUHOU_CAPTURE_FONTS'];
-      await loadFonts(fonts == null ? null : Directory(fonts));
-    }
+    await loadFonts();
   });
   setUp(() {
     SharedPreferencesAsyncPlatform.instance =

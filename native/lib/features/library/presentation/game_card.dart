@@ -62,7 +62,11 @@ class GameCard extends StatelessWidget {
                   ),
                   Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.all(BookCardMetrics.inset),
+                      // The grid reserves both vertical insets in the caption
+                      // height. Centering lets mixed font baselines use that space.
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: BookCardMetrics.inset,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.center,

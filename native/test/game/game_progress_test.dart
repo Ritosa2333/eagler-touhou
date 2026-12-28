@@ -223,10 +223,7 @@ void main() {
         File(realInput).readAsStringSync(),
       ) as Map<String, dynamic>;
     }
-    if (Platform.isWindows) {
-      final fontPath = Platform.environment['TOUHOU_CAPTURE_FONTS'];
-      await loadFonts(fontPath == null ? null : Directory(fontPath));
-    }
+    await loadFonts();
   });
   setUp(
     () => SharedPreferencesAsyncPlatform.instance =

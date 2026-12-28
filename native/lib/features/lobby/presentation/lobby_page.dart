@@ -825,7 +825,7 @@ class MultiplayerBookSidebar extends StatelessWidget {
 const _roomFilterHeight = 32.0;
 const _roomActionHeight = 36.0;
 const _roomPanelChrome =
-    2 + 8 + _roomFilterHeight + 4 + 4 + _roomActionHeight + 16;
+    2 + 8 + _roomFilterHeight + 4 + 2 * 16 + _roomActionHeight;
 
 class _Tool extends StatelessWidget {
   const _Tool({

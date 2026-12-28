@@ -47,9 +47,7 @@ void main() {
         .where((game) => {'th06', 'th07', 'th08', 'th10'}.contains(game.id))
         .toList();
     expect(games, hasLength(4));
-    if (output != null) {
-      await loadFonts(Directory(Platform.environment['TOUHOU_CAPTURE_FONTS']!));
-    }
+    await loadFonts();
   });
 
   setUp(() {
@@ -180,8 +178,13 @@ void main() {
         final library = find.byType(LibraryPage);
         final side = find.byType(BookSidebar);
         final areas = [library, if (desktop) side];
+        // GameRow owns SlideTransition. Measure the painted surface inside
+        // that transition, since the row's layout slot moves immediately.
         Finder anchor(Finder area, String id) => area == side
-            ? _in(area, find.byKey(ValueKey((BookCategory.windows, id))))
+            ? _in(
+                _in(area, find.byKey(ValueKey((BookCategory.windows, id)))),
+                find.byType(BookRowSurface),
+              )
             : _favorite(area, id);
         final start = [
           for (final area in areas) tester.getCenter(anchor(area, 'th07')),
@@ -207,9 +210,10 @@ void main() {
             expect(distance, greaterThan(1));
             expect(distance, lessThan(total));
             if (area == side || view == 'desktop-list') {
-              final row = area == side
-                  ? moving
-                  : find.ancestor(of: moving, matching: find.byType(GameRow));
+              final row = find.ancestor(
+                of: moving,
+                matching: find.byType(GameRow),
+              );
               expect(
                 tester.widget<GameRow>(row).movement.value,
                 isNot(Offset.zero),
