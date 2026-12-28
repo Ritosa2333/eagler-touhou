@@ -1,5 +1,6 @@
 #include "harness/test_framework.hpp"
 
+#include "game/FrameScheduler.hpp"
 #include "game/ItemManager.hpp"
 #include "game/Rng.hpp"
 #include "game/SessionState.hpp"
@@ -179,6 +180,40 @@ TEST(item_collect_small_power_and_level_cross) {
     mgr.update(fix.collector);
     CHECK_EQ(fix.hud.power, 200);
     CHECK(has_event(mgr, ItemEvent::Kind::PowerLevelUp, -1));
+}
+
+TEST(equal_priority_drop_and_pickup_use_reverse_registration_order) {
+    for (bool drop_registered_last : {false, true}) {
+        struct Scene {
+            Fixture fixture;
+            ItemManager items;
+        } scene;
+        FrameCallback drop, pickup;
+        FrameScheduler scheduler;
+        drop.owner = pickup.owner = &scene;
+        drop.enabled = pickup.enabled = true;
+        drop.run = [](void* owner) {
+            auto& s = *static_cast<Scene*>(owner);
+            s.items.spawn_item(0, 200, 0, ItemPower, 0, 0);
+            return i32(FrameAction::Remove);
+        };
+        pickup.run = [](void* owner) {
+            auto& s = *static_cast<Scene*>(owner);
+            s.items.update(s.fixture.collector);
+            return i32(FrameAction::Continue);
+        };
+        CHECK_EQ(scheduler.add(drop_registered_last ? pickup : drop, FramePass::Update, 24), 0);
+        CHECK_EQ(scheduler.add(drop_registered_last ? drop : pickup, FramePass::Update, 24), 0);
+        CHECK_EQ(scheduler.update(), 2);
+        CHECK_EQ(scene.fixture.hud.power, drop_registered_last ? 101 : 100);
+        CHECK_EQ(count_items(scene.items, ItemPower), drop_registered_last ? 0 : 1);
+        CHECK_EQ(has_event(scene.items, ItemEvent::Kind::Collected, ItemPower), drop_registered_last);
+        scene.items.clear_events();
+        CHECK_EQ(scheduler.update(), 1);
+        CHECK_EQ(scene.fixture.hud.power, 101);
+        CHECK_EQ(count_items(scene.items, ItemPower), 0);
+        CHECK_EQ(has_event(scene.items, ItemEvent::Kind::Collected, ItemPower), !drop_registered_last);
+    }
 }
 
 TEST(item_full_power_small_p_score_raw) {
