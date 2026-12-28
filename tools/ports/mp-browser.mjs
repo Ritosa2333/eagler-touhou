@@ -121,7 +121,9 @@ try{
    const peer=r?.__eaglerPeerTransport??r?.[Object.keys(r).find(k=>/^__th\d+PeerTransport$/.test(k))];
    let native=null;
    for(const name of ['th11_mp_status','_th12_mp_status','_th15_mp_status'])if(typeof core?.[name]==='function')native=Array.from(new Uint32Array(core.memory?.buffer??module.HEAPU8.buffer,core[name](),24));
+   const th13=core?._th13_probe_state?.();
    return {menu:r?.__eaglerSpectatorMenu===true,playback:[...events].reverse().find(e=>e.event==='runtime-info'&&Object.hasOwn(e,'spectatorPlayback'))?.spectatorPlayback??null,
+    stageFrame:th13&&core.HEAP32[th13/4]===1?core.HEAP32[th13/4+5]:undefined,
     frame:r?.__eaglerNetplayLanFrame??native?.[3]??null,
     failed:!!r?.__eaglerNetplayFailed||native?.[23]===1||peer?.failed===true,
     error:r?.__eaglerNetplayError||(native?.[23]===1||peer?.failed===true?String(peer?.error||'native multiplayer failure'):''),native,
@@ -179,19 +181,25 @@ try{
      await page.evaluate(()=>rpc('prepare-room'));await page.waitForTimeout(1000);
      const press=async(code,keyCode,key=code)=>{await page.evaluate(fields=>rpc('keyboard',fields),{code,key,keyCode,location:0,inputSource:'physical',down:true});
       await page.waitForTimeout(140);await page.evaluate(fields=>rpc('keyboard',fields),{code,key,keyCode,location:0,inputSource:'physical',down:false});await page.waitForTimeout(200);};
+     if(t.game==='th13')await endpoint.frame.waitForFunction(()=>{
+      const p=Module._th13_probe_state()/4;
+      return Module.HEAP32[p+8]===1&&Module.HEAP32[p+9]===2;
+     });
      await press('KeyZ',90,'z');await page.waitForTimeout(500);
-     for(let i=0;i<(t.game==='th15'?3:2);i++)await press('ArrowUp',38);
+     for(let i=0;i<(['th13','th15'].includes(t.game)?3:2);i++)await press('ArrowUp',38);
      await press('KeyZ',90,'z');await page.waitForTimeout(700);
      const preview=await endpoint.frame.evaluate(()=>{
       const runtime=globalThis[Object.keys(globalThis).find(k=>/^__th\d+Runtime$/.test(k))],module=runtime?.Module??globalThis.Module,core=runtime?.core??module;
       return {ready:typeof core?._eagler_room_preview_ready==='function'?core._eagler_room_preview_ready():null,
-       screen:typeof core?.status==='function'?core.status(runtime.app,8):null,
+       screen:typeof core?._th13_probe_state==='function'?core.HEAP32[core._th13_probe_state()/4+8]:
+        typeof core?.status==='function'?core.status(runtime.app,8):null,
        title:typeof core?.th11_mp_replay_ui_status==='function'?Array.from(new Uint32Array(core.memory.buffer,core.th11_mp_replay_ui_status(),12)):null};
      });
      await page.screenshot({path:resolve(output,`${id}-native-options-${member.seat}.png`)});
      if(['th06','th07'].includes(t.game))assert.equal(preview.ready,0,'native Options owns the room preview');
      if(t.game==='th08')assert.equal(preview.screen,2,'native title enters Options before room launch');
      if(t.game==='th11')assert.equal(preview.title[5],3,'native title enters Options before room launch');
+     if(t.game==='th13')assert.equal(preview.screen,3,'native title enters Options before room launch');
      (row.nativeOptions??=[]).push({seat:member.seat,...preview});
      await press('Escape',27);await page.waitForTimeout(600);
     }
@@ -245,9 +253,16 @@ try{
     for(const e of sources)await e.page.evaluate(()=>rpc('keyboard',{code:'KeyZ',key:'z',keyCode:90,location:0,inputSource:'physical',down:false}));
     await guest.page.waitForTimeout(500);
     await press('Escape');await guest.page.waitForTimeout(300);await press('KeyR');
-    const restarted=await until(async()=>{const s=await inspect(sources[0]);healthy(s);return s.spectatorSession?.generation>before.spectatorSession.generation&&s.frame>=180?s:null;},'guest quick restart after guest Resume');
+    const restarted=await until(async()=>{
+     const s=await inspect(sources[0]);healthy(s);
+     const ready=t.game==='th13'?s.stageFrame>=180&&s.stageFrame<resumed.stageFrame:
+      s.spectatorSession?.generation>before.spectatorSession.generation&&s.frame>=180;
+     return ready?s:null;
+    },'guest quick restart after guest Resume');
     for(const e of sources)await e.page.evaluate(game=>rpc('keyboard',{code:'KeyZ',key:'z',keyCode:90,location:0,inputSource:'physical',down:true}),t.game);
-    const observed=await progress(viewer,s=>s.spectatorSession?.session===restarted.spectatorSession.session&&s.playback.position>=s.playback.min+120&&!s.playback.seeking,'viewer follows guest restart');
+    const observed=await progress(viewer,s=>s.spectatorSession?.session===restarted.spectatorSession.session&&
+     s.playback.position>=s.playback.min+120&&!s.playback.seeking&&
+     (t.game!=='th13'||s.playback.position>=restarted.frame&&s.stageFrame<resumed.stageFrame),'viewer follows guest restart');
     row.guestMenu={before,resumed,restarted,observed};
    });
    if(recover)assert.ok(row.initial.reconnectAttempt>=1,'recover an actual receiver loss before its first session descriptor');
