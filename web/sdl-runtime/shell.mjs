@@ -1,5 +1,6 @@
 // Platform shell for the upstream eagler-touhou/1 Launcher contract.
 // Game construction, input, timing, rendering, text and sound belong to C++.
+import {installRuntimeInbox} from './runtime-inbox.mjs';
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import {installStartupBranding} from './startup-branding.mjs';
 import createModule from './th10.mjs';
@@ -248,7 +249,6 @@ const protocol='eagler-touhou/1',game='th10',query=new URLSearchParams(location.
 const runtimeVariant=query.get('runtimeVariant')??'normal',multiplayerRuntime=runtimeVariant==='multiplayer';
 const createAdonisCalibration=multiplayerRuntime?(await import('./adonis-calibration.mjs')).createAdonisCalibration:null;
 const epoch=Number(query.get('runtimeEpoch'));
-const validEpoch=Number.isSafeInteger(epoch)&&epoch>0;
 const runtimeDocument=document,hosted=parent!==window,ownerFrame=hosted?window.frameElement:null;
 let launchSerial=0,roomOwned=false;
 const emit=(event,fields={})=>parent.postMessage({protocol,game,epoch,event,...((event==='first-frame'||event==='room-menu')?{launchSerial}:{}),...fields},location.origin);
@@ -550,19 +550,10 @@ async function command(message){
  default:throw Error('Unsupported runtime command: '+message.command);
  }
 }
-let queue=Promise.resolve();
-async function dispatchCommand(m){
- try{const result=await command(m);if(typeof m.request==='string')parent.postMessage({protocol,game,epoch,request:m.request,ok:true,...result},location.origin);}
- catch(e){if(typeof m.request==='string')parent.postMessage({protocol,game,epoch,request:m.request,ok:false,error:String(e),errno:e?.errno},location.origin);else error(e);}
-}
-window.addEventListener('message',event=>{
- const m=event.data;if(!validEpoch||event.source!==parent||event.origin!==location.origin||m?.protocol!==protocol||m.game!==game||m.epoch!==epoch||typeof m.command!=='string')return;
- // Device events must not wait behind filesystem/resource operations. Their
- // synchronous command bodies observe the current owner and lifecycle now.
- if(['keyboard','keyboard-clear','direct-touch','touch-controls','touch-cancel'].includes(m.command)){void dispatchCommand(m);return;}
- queue=queue.then(async()=>{if(await initialized===false)return;await dispatchCommand(m);}).catch(error);
+const enqueue=installRuntimeInbox(window,parent,{
+  protocol,game,epoch,origin:location.origin,initialized:()=>initialized,command,error,immediateTouch:true,
 });
-document.addEventListener('visibilitychange',()=>{if(!core)return;if(roomPreview){clearKeyboard();core.sdl_loop_pause(document.hidden?1:0);return;}if(!launched)return;clearKeyboard();cancelTouchInput();if(document.hidden){suspendRuntimeAudio(Module,core);queue=queue.then(save).catch(error);}else void resumeForegroundAudio(true);});
+document.addEventListener('visibilitychange',()=>{if(!core)return;if(roomPreview){clearKeyboard();core.sdl_loop_pause(document.hidden?1:0);return;}if(!launched)return;clearKeyboard();cancelTouchInput();if(document.hidden){suspendRuntimeAudio(Module,core);enqueue(save);}else void resumeForegroundAudio(true);});
 window.addEventListener('blur',()=>{if(core){clearKeyboard();cancelTouchInput();}});
 window.addEventListener('pagehide',()=>{invalidateTouches(true);clearKeyboard();if(core&&roomPreview){core.sdl_loop_stop();suspendRuntimeAudio(Module,core);}if(core&&launched){suspendRuntimeAudio(Module,core);void save().catch(console.error);}});
 window.addEventListener('pageshow',()=>{if(core&&launched&&!document.hidden)void resumeForegroundAudio(true);});
@@ -603,7 +594,7 @@ const initialized=(async()=>{
   if(result||core.application_error(app)){const code=core.application_error(app);if(code){let message='Game error '+code;if(multiplayerRuntime&&(code===-4||code===-5||code===-6)){const describe=core.multiplayer_error_detail||(code===-5?core.multiplayer_network_error:null);const detail=describe?readCString(describe(app)):'';if(detail)message+=': '+detail;}error(message);core.sdl_loop_pause(1);}else queueMicrotask(()=>void stop().catch(error));}
   if(now-lastHealth>=1000){emit('frame-health',{fps:frames*1000/(now-lastHealth),maxGapMs:maxGap,frameMs:duration});const a=u32(core.sdl_audio_stats(),12);emit('audio-health',{queuedMs:a[5]*1000/44100,minQueuedMs:a[7]*1000/44100,backend:'script',underruns:0,robust:true});frames=0;maxGap=0;lastHealth=now;}
  };
- Module.runtimeFileChanged=()=>{if(saveTimer!==null)return;saveTimer=setTimeout(()=>{saveTimer=null;queue=queue.then(()=>sync(false)).catch(error);},0);};
+ Module.runtimeFileChanged=()=>{if(saveTimer!==null)return;saveTimer=setTimeout(()=>{saveTimer=null;enqueue(()=>sync(false));},0);};
  Module.runtimeStopped=()=>{};Module.callMain=launch;
  window.__th10Runtime={core,Module,get app(){return app;},status,launch,stop,command};
  initializedReady=true;
