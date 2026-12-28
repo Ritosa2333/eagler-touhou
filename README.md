@@ -8,6 +8,6 @@
 - 原版 SE 音效，原版与幺乐团专辑版 BGM 与“幺乐团专辑版”，日文／简体中文。
 - 单人修复经目录历史合并接收，合作玩法与输入同步在本目录维护。
 
-[多人规则与构建](docs/MULTIPLAYER.md) | [适配表](ADAPTATION.md) | [上游说明](README-UPSTREAM.md)
+[多人规则与构建](docs/MULTIPLAYER.md) | [历史验收记录](../../archive/port-verification-20261229/th05-mp.md) | [上游说明](README-UPSTREAM.md)
 
 源码继承 [Goan114/uth05win-vibe](https://github.com/Goan114/uth05win-vibe)，多人规则参考 [PR #143](https://github.com/Ritosa2333/eagler-touhou/pull/143)。GPL-3.0，详见 [LICENSE](LICENSE)。原版资源由使用者提供，构建与验证产物写入 `artifacts/`。
