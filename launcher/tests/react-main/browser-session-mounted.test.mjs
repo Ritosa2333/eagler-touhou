@@ -1119,7 +1119,7 @@ test('actual BrowserLauncher: game audio and touch callbacks save only confirmed
 });
 
 test('actual BrowserLauncher: in-game settings show volume and exit waits for a native save', async () => {
-  const f = await mountBrowser();
+  const f = await mountBrowser({host: installedHost(['th06']), seedPackages:['th06']});
   await start();
   await until(() => api.getTestSession()?.getRuntime()?.getSnapshot().launched === true, 'game is running');
   f.syncMode = 'hold';
@@ -1440,7 +1440,8 @@ test('actual BrowserLauncher: manual close exits fullscreen before retiring the 
 });
 
 test('actual BrowserLauncher: failed native sync offers Stay and retry without retiring the save writer', async () => {
-  const f = await mountBrowser(); await start(); await until(() => commands().includes('launch'), 'launch ACK');
+  const f = await mountBrowser({initial:'/en.html?game=th06&keep=a%20b', host:installedHost(['th06']), seedPackages:['th06']});
+  await start(); await until(() => commands().includes('launch'), 'launch ACK');
   const source = f.native.location.href, frame = node('#gameFrame'), previous = currentUrl(); f.syncMode = 'fail';
   await back(); await until(() => node('#decisionDialog').open, 'original save-failure decision appears');
   assert.match(node('#decisionMessage').textContent, /Synthetic native sync failure/);
@@ -1653,11 +1654,17 @@ const storageImportCases = [
   {kind: 'replay', game: 'th06', name: 'th6_01.rpy', path: 'replay/th6_01.rpy', accept: '.zip,.rpy,.rpyx,.th01r,.th03r,.th04r,.trpy,.rep'},
 ];
 async function runningStorageImport({kind, game}) {
-  const f = await mountBrowser({initial: `/?game=${game}&keep=a%20b&lang=en`, host: subsetHost([game], {multiplayer: false}), seedPackages: game === 'th10' ? [game] : [], seedStorage(storage) {
+  const f = await mountBrowser({initial: `/?game=${game}&keep=a%20b&lang=en`, host: installedHost([game], {multiplayer: false}), seedPackages: [game], seedStorage(storage) {
     storage.values.set(api.gamePreferenceStorageKey(game), JSON.stringify({music: 'none', options: {touchEnabled: false, thpracEnabled: false}}));
   }});
   await openGameSettingsGroup('fileOptions');
   await start(); await until(() => commands().includes('launch'), 'real owner is running before import');
+  await React.act(async () => {
+    const runtime = api.getTestSession().getRuntime().getSnapshot();
+    const {generation} = await api.readCurrentPackageGeneration(game);
+    assert.equal(runtime.generationId, generation.id);
+    assert.equal(generation.descriptor.files['game-data'].target, PRODUCT_GAMES[game].package.dataTarget);
+  });
   return f;
 }
 async function openStoragePicker({kind, accept, game}) {
@@ -1753,7 +1760,8 @@ test('actual BrowserLauncher: two queued Replay imports drain before a subsequen
   assert.equal(playerOpen(),true);assert.equal(node('#gameFrame'),frame);
 });
 for (const {launchedGame, phase} of [{launchedGame: 'th06', phase: 'running'}, {launchedGame: 'th07', phase: 'running'}, {launchedGame: 'th06', phase: 'loading'}]) test(`actual BrowserLauncher: acquisition-delayed queued Replay import cannot retire a newer accepted ${launchedGame} ${phase} Runtime`, async () => {
-  const f = await mountBrowser({initial: `/?game=${launchedGame}&keep=a%20b`, host: subsetHost(['th06', 'th07']), seedStorage(storage) {
+  const f = await mountBrowser({initial: `/?game=${launchedGame}&keep=a%20b`, host: installedHost(['th06', 'th07']),
+    seedPackages: launchedGame === 'th06' ? ['th06'] : ['th06', launchedGame], seedStorage(storage) {
     storage.values.set(api.gamePreferenceStorageKey(launchedGame), JSON.stringify({music: 'none', options: {touchEnabled: false, thpracEnabled: false}}));
   }}), session = api.getTestSession(), frame = node('#gameFrame');
   let releaseRead, held = false;
@@ -2251,6 +2259,11 @@ test('actual BrowserLauncher: StrictMode initialization owns one notice request,
 
 // These are supplemental owner-integration checks derived from main1493–1521,
 // 4840–4845 and9742–9751. The original browser scenarios remain unchanged.
+function installedHost(ids, options) {
+  const host = subsetHost(ids, options);
+  for (const game of ids) host.games[game].gameData.path = PRODUCT_GAMES[game].package.dataTarget.slice(1);
+  return host;
+}
 function subsetHost(ids, {multiplayer = true} = {}) {
   const value = siteManifest(), template = value.games.th06;
   value.games = Object.fromEntries(ids.map(id => [id, {...structuredClone(template), runtime: `runtime/${id}/${id}.html`,
@@ -3900,8 +3913,8 @@ test('actual BrowserLauncher: authenticated native Return to Menu closes the Pla
 });
 
 test('actual BrowserLauncher: leaving a directly loaded TH07 room selects TH07 after the directory manifest arrives', async () => {
-  const host = subsetHost(['th06', 'th07']); host.shared.netplayRelay = 'wss://relay.invalid/socket';
-  const f = await mountBrowser({initial: `/?j=${api.encodeRoomInvite({g: 'th07mp', r: '1234'})}`, host,
+  const host = installedHost(['th06', 'th07']); host.shared.netplayRelay = 'wss://relay.invalid/socket';
+  const f = await mountBrowser({initial: `/?j=${api.encodeRoomInvite({g: 'th07mp', r: '1234'})}&lang=en`, host,
     socketBoundary: true, directoryTransport: true, actualHistory: true, seedPackages: ['th07']});
   const session = api.getTestSession();
   await until(() => f.sockets.some(value => new URL(value.url).searchParams.has('lobby')), 'direct TH07 room transport');
