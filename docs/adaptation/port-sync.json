@@ -1334,6 +1334,28 @@
               "note": "普通版与多人版只为灵梦光球按脚本角度补帧。两版核对高刷新率下的亮度变化，并对照镜像翻转与其他自机的原始画面。"
             }
           ]
+        },
+        "practice-run": {
+          "paths": [
+            "web/cpp/sdl/Application.cpp",
+            "web/cpp/sdl/ApplicationTitle.cpp",
+            "portable/check-th15-thprac-runtime.mjs"
+          ],
+          "base": "72a892ca7da9227a15567935b97a5c4b15159349",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "170d8ca6d6c9a005cc5e6b6d2c5b6bff24dbed13",
+              "source": "72a892ca7da9227a15567935b97a5c4b15159349",
+              "targetHead": "e30e223f6c85172359a8e390c67732ab200a10fc",
+              "paths": [
+                "ports/th15-mp/portable/check-th15-thprac-runtime.mjs",
+                "ports/th15-mp/web/cpp/sdl/Application.cpp",
+                "ports/th15-mp/web/cpp/sdl/ApplicationTitle.cpp"
+              ],
+              "note": "退出本局时恢复游戏和动画速度，重开时重置练习计数。多人版沿用相同的离局清理，联机构建不启用 thprac。"
+            }
+          ]
         }
       }
     },
