@@ -872,10 +872,12 @@ export function SurfaceNavigationProvider({dirty, isEditing, onDiscard, decision
   }
   function switchRoomProduct(input: {product: ProductId; code: string; fromDirectory: boolean; spectator: boolean}) {
     if (!isMultiplayerProductId(input.product) || address.roomCode !== input.code) return;
-    const url = currentUrl();
+    const url = currentUrl(), invite = resolveRoomInvite(url);
+    const spectator = input.spectator || invite?.s === true;
+    const action = spectator || invite?.a === 'join' ? 'join' : undefined;
     url.searchParams.delete('game');
     clearRoomUrlParams(url);
-    url.searchParams.set(ROOM_INVITE_KEY, encodeRoomInvite({g: input.product, r: input.code, f: input.fromDirectory, a: 'join', s: input.spectator}));
+    url.searchParams.set(ROOM_INVITE_KEY, encodeRoomInvite({g: input.product, r: input.code, f: input.fromDirectory, a: action, s: spectator}));
     applyRoomOperations([{kind: 'replace', url: url.href, state: {...withoutEntry(location.state), [MP_ROOM_HISTORY_KEY]: input.code, [PLAYER_HISTORY_KEY]: false}}]);
   }
   function settleRoomInvite() {

@@ -4166,6 +4166,31 @@ test('room start binds the run to its native preload without a second navigation
   assert.equal(socket.closes.length, 0);
 });
 
+for (const role of ['choose', 'player', 'spectator']) test(`a redirected room invitation preserves the visitor's choice (${role})`, async () => {
+  const host = subsetHost(['th06', 'th07']);
+  host.shared.netplayRelay = 'wss://relay.invalid/socket';
+  const initial = role === 'choose' ? '/?game=th06mp&mpRoom=4079&fromLobby=1' :
+    '/?j=' + api.encodeRoomInvite({g: 'th06mp', r: '4079', f: true, a: 'join', s: role === 'spectator'});
+  const f = await mountBrowser({initial, host, socketBoundary: true, seedPackages: ['th06', 'th07']});
+  await until(() => f.sockets.length === 1, 'room invitation');
+  const [old] = f.sockets;
+  await React.act(async () => {
+    old.open();
+    old.message({type: 'room-product', code: '4079', product: 'th07mp', spectator: false});
+    old.close(4007, 'room product changed');
+  });
+  await until(() => f.sockets.length === 2, 'current game');
+  const next = f.sockets[1];
+  assert.equal(new URL(next.url).searchParams.get('room'), 'th07mp-4079');
+  await React.act(async () => {
+    next.open();
+    next.message({type: 'state', room: {code: '4079', playerCount: 2, difficulty: 1, phase: 'lobby',
+      seats: [{clientId: 'room_owner', name: 'A', loadout: 0}, null], spectators: []}});
+  });
+  const actions = next.sent.filter(m => ['take-seat', 'spectate'].includes(m.type)).map(m => m.type);
+  assert.deepEqual(actions, role === 'choose' ? [] : [role === 'player' ? 'take-seat' : 'spectate']);
+});
+
 for (const localSeat of [0,1]) test(`room title switch reuses the room code and seat identity for P${localSeat+1}`, async () => {
   const host = subsetHost(['th06','th07']); host.shared.netplayRelay = 'wss://relay.invalid/socket';
   const f = await mountBrowser({initial:'/?game=th06mp&mpRoom=1234', host, socketBoundary:true, seedPackages:['th06','th07']});
