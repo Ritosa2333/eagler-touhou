@@ -3,7 +3,7 @@
 双人和三人合作版使用独立的 C++ / SDL3 / WebGL2 源码、构建配方和目录历史。游戏逻辑与平台层在 `web/cpp/`，联机会话与回滚在 `web/cpp/multiplayer/`，房间测试在 `web/tests/multiplayer/`。
 
 - [开发与构建](docs/DEVELOPMENT.md)
-- [逐项适配](ADAPTATION.md)
+- [历史验收记录](../../archive/port-verification-20261229/th17-mp.md)
 - [多人版来源与继承关系](../../docs/migration/th17mp-eagler-20261106.json)
 - [原交付验证范围](../../archive/th17-development-20261030/README.md)
 
