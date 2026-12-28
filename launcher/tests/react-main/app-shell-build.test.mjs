@@ -8,11 +8,12 @@ import {tmpdir} from 'node:os';
 import {pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
 import {parse} from 'parse5';
+import {frontendInputs} from '../../../tools/workspace.mjs';
 import {parse as parseCss} from 'postcss';
 import {parse as parseJavaScript} from 'acorn';
 import {buildReactAppShell} from '../../scripts/ui-rewrite/app-shell-build.ts';
 import {APP_SHELL_RETIREMENT_WORKER} from '../../lib/app-shell-retirement.mjs';
-import {REACT_DOCUMENT_FILES, STATIC_FRONTEND_PACKAGE_FILES} from '../../lib/frontend-static-manifest.mjs';
+import {isHostSiteArtworkLink, REACT_DOCUMENT_FILES, STATIC_FRONTEND_PACKAGE_FILES} from '../../lib/frontend-static-manifest.mjs';
 import {readReactAppShellDeployment} from '../../app/services/app-shell-deployment.ts';
 let work, coldSource;
 const outputs = new Map();
@@ -22,12 +23,12 @@ const exists = path => stat(path).then(() => true, error => {if (error.code === 
 before(async () => {
   await mkdir(resolve('.cache'), {recursive: true});
   work = await mkdtemp(resolve('.cache/react-pwa-contract-'));
-  coldSource = resolve(work, 'source'); await mkdir(coldSource);
+  coldSource = resolve(work, 'launcher'); await mkdir(coldSource);
   // Exercise the supported build from authored inputs, never a warm ignored
   // launcher cache. Keep dependency installation shared; copy no build output.
   for (const path of ['app', 'src', 'lib', 'messages', 'project.inlang/settings.json', 'compat', 'package', 'public', 'config', 'scripts', 'host', 'server', 'integrations',
     'content', 'favicon.ico', 'docs/FAQ.md', 'docs/SELF_HOSTING.md', 'docs/SELF_HOSTING_REFERENCE.md', 'docs/EXTERNAL_RESOURCE_MODE.md',
-    'docs/assets/game-covers/thumbnails/th14.jpg',
+    'docs/assets/game-covers/thumbnails',
     'product-catalog.mjs','site-manifest.mjs','release-catalog.mjs','resource-mode.mjs','runtime-protocol.mjs','README.md', 'ASSETS.md', 'THIRD_PARTY.md', 'package.json', 'package-lock.json', 'bun.lock', '.bun-version', 'tsconfig.launcher.json', 'tsconfig.contracts.json',
     'tsconfig.ui-rewrite.json', 'tsconfig.ui-rewrite.tools.json', 'vite.config.ts', 'react-router.config.ts']) {
     await mkdir(resolve(coldSource, path, '..'), {recursive: true});
@@ -35,9 +36,11 @@ before(async () => {
   }
   for (const path of [
     'common/contracts',
-    'common/browser/competition-replay-upload.mjs',
-    'docs/TOUHOU_PROGRESS.md',
-    'ports/th09/web/sdl-runtime/motion-replay.mjs',
+    'common/browser',
+    'common/formats',
+    'common/fonts',
+    'tools/ports/workspace.json',
+    ...frontendInputs.filter(path => path !== 'launcher/' && path !== 'common/'),
   ]) {
     const target = resolve(work, path);
     await mkdir(resolve(target, '..'), {recursive: true});
@@ -160,9 +163,17 @@ for (const name of ['root', 'nested']) test(`${name} output uses actual React ch
     for (const node of elements) for (const attr of node.attrs) if (['src', 'href'].includes(attr.name) && attr.value.startsWith('/') && attr.value.includes('/assets/')) {
       assert.ok(attr.value.startsWith(mountPath + 'assets/'), attr.value);
       const asset=new URL(attr.value,origin);
-      assert.equal(asset.search,'');assert.equal(asset.hash,'');
-      if(attr.value.endsWith('#'))assert.ok(node.tagName==='link'&&attr.value.endsWith('.css#'),attr.value);
-      assert.ok(files.includes(asset.pathname.slice(mountPath.length)), attr.value);
+      const file = asset.pathname.slice(mountPath.length);
+      assert.equal(asset.search, '');
+      const hostArtwork = node.tagName === 'link' && isHostSiteArtworkLink(node.attrs.find(a => a.name === 'rel')?.value, file);
+      assert.equal(files.includes(file), !hostArtwork || await exists(resolve(directory, file)), attr.value);
+      if (asset.hash) {
+        assert.ok(node.tagName === 'img' || node.tagName === 'link' && node.attrs.some(a => a.name === 'as' && a.value === 'image'), attr.value);
+        assert.ok(file.endsWith('.svg'), attr.value);
+        const svg = nodes(await readFile(resolve(directory, file), 'utf8'));
+        assert.ok(svg.some(element => element.attrs.some(item => item.name === 'id' && item.value === asset.hash.slice(1))), attr.value);
+      }
+      if (attr.value.endsWith('#')) assert.ok(node.tagName === 'link' && attr.value.endsWith('.css#'), attr.value);
     }
   }
   const worker = await readFile(resolve(directory, 'app-shell-sw.js'), 'utf8');
@@ -235,7 +246,8 @@ test('original legacy compatibility assertions pass unchanged against published 
 
 test('selected self-host bundle consumes prebuilt React and private graph inputs without a compiler', async () => {
   const {directory} = outputs.get('default');
-  const sourceEnvironment = {...process.env, EAGLER_FRONTEND: 'react', EAGLER_REACT_BUILD_DIRECTORY: resolve(directory, '..'), EAGLER_REACT_MOUNT_PATH: '/'};
+  const sourceEnvironment = {...process.env, EAGLER_FRONTEND: 'react', EAGLER_WORKSPACE_ROOT: resolve('..'),
+    EAGLER_REACT_BUILD_DIRECTORY: resolve(directory, '..'), EAGLER_REACT_MOUNT_PATH: '/'};
   const rules = JSON.parse(execFileSync(process.execPath, ['scripts/list-self-host-bundle-files.mjs'], {cwd: coldSource, env: sourceEnvironment, encoding: 'utf8', timeout: 60000}));
   assert.deepEqual(rules.filter(rule => rule.target.startsWith('.vite/')).map(rule => rule.target).sort(), ['.vite/manifest.json', '.vite/react-app-shell-graph.json']);
   assert.equal(rules.some(rule => rule.target === 'app.js' || rule.target.startsWith('assets/launcher/')), false);
