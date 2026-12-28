@@ -171,7 +171,10 @@ afterEach(async () => {
   api?.setAccountSessionResult(new Error('account service offline'));
   if (mounted?.root) {
     const current = mounted;
-    await React.act(async () => {current.root.unmount(); current.releaseHost?.(); current.releaseFirstUse?.(); await Promise.resolve();});
+    await React.act(async () => {
+      current.root.unmount(); current.releaseHost?.(); current.releaseFirstUse?.();
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
     current.router.dispose();
     assert.equal(env.document.querySelectorAll('#gameFrame').length, 0);
     assert.equal(env.window.__eaglerPrepareManagedRuntimeDataV1, undefined, 'unmounted actual session releases its sole managed DATA host callback');
