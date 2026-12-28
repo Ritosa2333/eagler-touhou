@@ -4,11 +4,18 @@ Source strings are byte strings (the DAT files use CP932). Preserve those
 bytes using octal escapes; normalize only comments and include spelling.
 """
 from pathlib import Path
-import re, argparse
+import argparse
+import json
+import re
+import sys
 
 def stage(root, out):
-    files = [p for owner in ('Game','gameLib','third_party/imgui','portable','tests')
-             for p in (root/owner).rglob('*') if p.suffix in ('.cpp','.h','.hpp','.inc')]
+    files = []
+    for name in json.load(sys.stdin):
+        path = Path(name)
+        if path.is_absolute() or '..' in path.parts:
+            raise ValueError(f'Invalid staging path: {name}')
+        files.append(root / path)
     spelling = {str(p.relative_to(root)).replace('\\','/').lower():p.relative_to(root).as_posix() for p in files}
     tokens = re.compile(rb'//[^\r\n]*|/\*[\s\S]*?\*/|(?:u8|[LuU])?"(?:\\[\s\S]|[^"\\])*"|\'(?:\\[\s\S]|[^\'\\])*\'')
     def convert(match):
@@ -34,4 +41,4 @@ def stage(root, out):
     print('Staged',len(files),'source files')
 if __name__=='__main__':
     parser=argparse.ArgumentParser();parser.add_argument('--out',type=Path,required=True);args=parser.parse_args()
-    stage(Path(__file__).resolve().parents[1],args.out.resolve())
+    stage(Path.cwd(),args.out.resolve())
