@@ -1802,7 +1802,9 @@ test('actual BrowserLauncher: import-only installation → invalid file → vali
   let current; await React.act(async () => {current = await api.readCurrentPackageGeneration('th06');});
   assert.equal(current.generation.descriptor.revision, 'synthetic-import-r1');
   assert.deepEqual(f.dataReads, [[1, 2, 3]], 'actual managed DATA callback reads the installed canonical object');
-  assert.deepEqual(f.nativeWrites.map(item => item.path).sort(), ['/msgothic.ttc', '/unifont.otf']);
+  for (const path of ['/紅魔郷CM.DAT', '/msgothic.ttc', '/unifont.otf']) {
+    assert.deepEqual(f.nativeWrites.findLast(write => write.path === path)?.bytes, [1, 2, 3], path);
+  }
   assert.equal(commands().filter(command => command === 'launch').length, 1);
   await back(); await until(() => !playerOpen(), 'imported session closes through actual save boundary');
 });
@@ -1981,21 +1983,39 @@ test('resource management Back unwinds subpages and confirmations before closing
 });
 
 test('an import-only installation leads with import and closes without leaving the game', async () => {
-  const f=await mountBrowser({initial:'/?game=th07',host:subsetHost(['th07'])});
-  const session=api.getTestSession();
-  session.installation.plan=async()=>({required:[{id:'data',title:'Game data',ready:false,downloadable:false}],music:{id:'music',title:'Music',ready:false,downloadable:false},languages:[],dataReady:false});
-  const detailKey=f.router.state.location.key;
-  for(const close of ['back','button']) {
-    await React.act(async()=>session.requestInstallation({game:'th07',version:'original'}));
-    await until(()=>env.document.querySelector('.game-install-dialog'),'installation request opens');
-    assert.equal(node('.install-resource-actions button[data-ui-variant="primary"]').textContent.trim(),'导入');
-    assert.deepEqual([...env.document.querySelectorAll('.install-resource-actions button')].map(button=>button.textContent.trim()),['导入']);
-    assert.ok(node('.install-import-hint').textContent.includes('导入'));
-    if(close==='back')await back();else await click('.game-install-dialog .ui-kit-dialog-close');
-    await until(()=>!session.getSnapshot().installationJob,'request is dismissed');
-    assert.equal(f.router.state.location.key,detailKey);
-    assert.equal(env.document.querySelector('.game-install-dialog'),null);
+  const host = siteManifest('import');
+  host.games.th07 = {...developmentAcquisitionHost(['th07']).games.th07, offlineCompatibility: host.games.th06.offlineCompatibility};
+  const f = await mountBrowser({initial: '/ja.html', host, holdHost: true});
+  const sharedFonts = importPackageFile('th06', 'original', strToU8('ttcf'));
+  await React.act(async () => api.installParsedPackageZip(await api.parsePackageZip(sharedFonts)));
+  await acceptHeldHost(f);
+  await click('.book-grid [data-book-product="th07"]');
+  await until(() => env.document.querySelector('[data-game-detail="th07"] #launch:enabled'), 'the selected game accepts installation');
+  const detailKey = f.router.state.location.key;
+  assert.equal(new URLSearchParams(f.router.state.location.search).get('game'), 'th07');
+  const t = key => api.translate('ja', key);
+  for (const close of ['back', 'button']) {
+    assert.equal(node('#launchText').textContent, t('downloadTasks.acquire'));
+    await click('#launch');
+    await until(() => env.document.querySelector('.install-resource-required'), 'required resources checked');
+    assert.equal(node('[data-install-action="import"]').textContent.trim(), t('action.import'));
+    assert.equal(env.document.querySelector('[data-install-action="download"]'), null);
+    assert.equal(node('.install-import-hint').textContent, t('installResources.missingRequired'));
+    if (close === 'back') {
+      await back();
+    } else {
+      let requested = false;
+      node('.game-install-dialog input[type=file]').addEventListener('click', () => {requested = true;});
+      await selectImport(importPackageFile('th07'));
+      assert.ok(requested, 'Import opens the file picker');
+      await click('.game-install-dialog .ui-kit-dialog-close');
+    }
+    await until(() => !env.document.querySelector('.game-install-dialog'), 'request is dismissed');
+    assert.equal(f.router.state.location.key, detailKey);
+    assert.equal(playerOpen(), false);
   }
+  await until(() => node('#launchText').textContent === t('action.start'), 'the imported game is ready');
+  assert.ok((await api.readCurrentPackageGeneration('th07')).generation);
 });
 
 test('book details read only current single-player cloud statistics and keep them across resize', async t => {
@@ -4974,18 +4994,43 @@ test('actual BrowserLauncher: room loading renders authenticated Runtime byte pr
   assert.equal(env.document.querySelector('#transfer:not([hidden])'), null, 'a late report cannot reopen progress in the lobby');
 });
 
-test('th075 room opens the shared installer directly despite a saved legacy resource mode',async()=>{
- const host=developmentAcquisitionHost(['th075']);host.shared.netplayRelay='wss://relay.invalid/socket';
- host.games.th075.th075MultiplayerAssets={path:'assets/th075mp/'+'a'.repeat(64)+'.json',sha256:'a'.repeat(64)};
- await mountBrowser({initial:'/en.html?game=th075mp&mpRoom=1234',host,socketBoundary:true,nativeRoomPreview:true,
-   seedStorage:storage=>storage.values.set('eagler-touhou-th075mp-resource-mode-v1','lazy')});
- await until(()=>env.document.querySelector('.install-resource-required'),'shared resource installer');
- assert.ok(node('[data-install-action="import"]'));
- assert.ok(node('[data-install-action="download"]'));
- assert.equal(env.document.querySelector('[data-install-action="lazy"]'),null);
- assert.equal(env.document.querySelector('[data-install-action="normal"]'),null);
- assert.equal(env.document.querySelector('button[aria-label="Installation mode"]'),null);
- assert.notEqual(api.getTestSession().room.service.getSnapshot().preparation?.status,'ready','the legacy preference cannot skip installation');
+test('th075 room opens the shared installer directly despite a saved legacy resource mode', async () => {
+  const host = developmentAcquisitionHost(['th075']);
+  host.shared.netplayRelay = 'wss://relay.invalid/socket';
+  host.games.th075.th075MultiplayerAssets = {path: 'assets/th075mp/' + 'a'.repeat(64) + '.json', sha256: 'a'.repeat(64)};
+  const initial = '/en.html?game=th075mp&mpRoom=1234';
+  const f = await mountBrowser({initial, host, holdHost: true, socketBoundary: true, nativeRoomPreview: true,
+    seedStorage: storage => storage.values.set('eagler-touhou-th075mp-resource-mode-v1', 'lazy'),
+    fetchBoundary(url) {if (url.pathname === '/fixture-th075.data') return new Response('', {status: 503});}});
+  const sharedFonts = importPackageFile('th06', 'original', strToU8('ttcf'));
+  await React.act(async () => api.installParsedPackageZip(await api.parsePackageZip(sharedFonts)));
+  await acceptHeldHost(f);
+  const socket = f.sockets[0], id = new URL(socket.url).searchParams.get('lobby');
+  const room = {code: '1234', playerCount: 2, difficulty: 1, phase: 'lobby', startSerial: 0, spectators: [],
+    seats: [{clientId: 'peer', name: 'A', loadout: 0, ready: true}, {clientId: id, name: 'B', loadout: 1, ready: false}]};
+  await React.act(async () => {socket.open(); socket.message({type: 'state', room});});
+  await until(() => env.document.querySelector('[data-install-action="download"]:enabled'), 'shared resource installer');
+  let requested = false;
+  node('.game-install-dialog input[type=file]').addEventListener('click', () => {requested = true;});
+  assert.equal(node('[data-install-action="import"]').textContent.trim(), api.translate('en', 'action.import'));
+  await click('[data-install-action="import"]');
+  assert.ok(requested, 'room import opens the file picker');
+  const downloaded = () => f.fetches.some(({url}) => url.endsWith('/fixture-th075.data'));
+  assert.equal(downloaded(), false);
+  assert.equal(node('#mpReady').disabled, true);
+  await click('.game-install-dialog .ui-kit-dialog-close');
+  await until(() => env.document.querySelector('#mpRoomResourceRetry:not([hidden])'), 'can retry without leaving');
+  assert.equal(currentUrl(), initial);
+  assert.equal(env.document.querySelector('.game-install-dialog'), null);
+  await click('#mpRoomResourceRetry');
+  await until(() => env.document.querySelector('[data-install-action="download"]:enabled'), 'installer available again');
+  assert.equal(node('[data-install-action="download"]').textContent.trim(), api.translate('en', 'action.download'));
+  await click('[data-install-action="download"]');
+  await until(() => downloaded() && !node('#mpRoomResourceRetry').hidden, 'failed download can be retried');
+  assert.equal(node('#mpRoomCode').textContent, '1234');
+  assert.equal(node('#mpReady').disabled, true);
+  assert.equal(socket.sent.some(message => message.type === 'resource-progress' && message.status === 'ready'), false);
+  assert.ok(socket.sent.some(message => message.type === 'resource-progress' && message.status === 'failed'));
 });
 
 for(const game of multiplayerGames)test(`${game} prepared room title stays visible when entering fullscreen before a match starts`,async()=>{
