@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState, type ReactNode} from 'react';
+import {useEffect, useState, type ReactNode} from 'react';
 import {useLocale, type UiMessageKey} from '../i18n';
 import {accountsEnabled} from '../release-features';
 import {LoadingScene, loadingSceneOptions, type LoadingSceneId} from './loading-scene';
@@ -36,7 +36,8 @@ function RotatingLoadingTip({context, initialIndex}: {context: LoadingContext; i
 }
 
 /** Decode artwork before revealing it; slow or failed assets retain a readable status. */
-export function prepareLoadingActivity(element: HTMLElement) {
+export function prepareLoadingActivity(element: HTMLElement | null) {
+  if (!element) return;
   const images = [...element.querySelectorAll<HTMLImageElement>('img[src]')];
   const label = element.querySelector('.loading-activity-status > span');
   let disposed = false, pending = images.length, failed = false;
@@ -107,10 +108,8 @@ export function LoadingActivityContent({label, tip, dots, context, compact, stat
   wordmarkUrl?: string;
   wordmarkOnly?: boolean;
 }) {
-  const element = useRef<HTMLElement>(null);
-  useEffect(() => element.current ? prepareLoadingActivity(element.current) : undefined, []);
   const Tag = wordmarkOnly ? 'span' : 'div';
-  return <Tag ref={node => {element.current = node;}} className="loading-activity" data-assets-ready="false" data-loading-context={context} data-compact={compact || undefined} data-wordmark-only={wordmarkOnly || undefined}>
+  return <Tag ref={prepareLoadingActivity} className="loading-activity" data-assets-ready="false" data-loading-context={context} data-compact={compact || undefined} data-wordmark-only={wordmarkOnly || undefined}>
     {artwork}
     <Tag className="loading-activity-copy">
       <strong className="loading-activity-status" id={statusId}>

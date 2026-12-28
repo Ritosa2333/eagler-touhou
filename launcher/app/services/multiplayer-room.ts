@@ -73,6 +73,7 @@ export interface RoomOwnerSnapshot {
   roomNames?: boolean;
   roomNameStatus?: RoomNameStatus | null;
   product: MultiplayerProductId | null;
+  resolvingProduct: boolean;
   room: Readonly<MultiplayerRoomState> | null;
   epoch: number;
   fromDirectory: boolean;
@@ -305,6 +306,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   let initialRoomName: string | undefined;
   const policy = () => (product ? multiplayerConfigForProduct(product) : null);
   const productAuthorized = (value: MultiplayerProductId) => value !== 'th128mp' || ports.th128LocalRoomAvailable?.() === true;
+  const resolvingProduct = () => room?.seats === null && intent !== 'create';
   const ownerLocal = () => room?.synced === true && state.seat === 0;
   const current = (value: number) => !disposed && epoch === value && room !== null;
   function persist() {
@@ -362,6 +364,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       ...state,
       loadoutPending: !!pendingLoadout,
       product,
+      resolvingProduct: resolvingProduct(),
       epoch,
       localClientId: clientId,
       room: view && Object.freeze(view),
@@ -435,7 +438,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   let settingsReloadPending = false;
   function prepareResources(refresh = false): Promise<void> {
     if (!room || !product || disposed || stopped || settingsReloadPending) return Promise.resolve();
-    if (!room.seats && intent !== 'create') return Promise.resolve();
+    if (resolvingProduct()) return Promise.resolve();
     const rechecking = refresh && state.preparation?.status === 'ready';
     if (preparation?.epoch === epoch && !rechecking) return preparation.task;
     const controller = new AbortController();

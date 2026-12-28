@@ -328,6 +328,35 @@ test('seat status watermark animates once per appearance change and skips teleme
   assert.equal(watermarks().length, loading.length * 2, 'reduced motion updates status without starting a watermark animation');
   await m.unmount();
 });
+test('joining shows the room code and connection until the first roster confirms the game', async () => {
+  const f = await fixture({created: false}).enter();
+  const {intents, m} = await mountRoom(f);
+  const title = owners.PRODUCT_GAMES.th06.title;
+  const fullscreen = `button[aria-label="${t(f.locale, 'player.enterFullscreen')}"]`;
+  const waitForRoom = key => {
+    assert.equal(n('#mpRoomCode').textContent, '1234');
+    assert.equal(n('#mpRoomConnection').textContent, t(f.locale, key));
+    assert.equal(n('#mpRoomView').getAttribute('aria-label').includes(title), false);
+    assert.equal(n('#mpRoomView').textContent.includes(title), false);
+    assert.equal(all(`#mpRoomMode, #mpRoomDifficultyBadge, #mpSettingsRoomDrawerToggle, #mpRoomResourceLabel, [data-mp-seat], ${fullscreen}`).length, 0);
+  };
+  waitForRoom('multiplayer.connectingRoom');
+  await click('#mpCopyRoomCode');
+  assert.deepEqual(intents, [['copy', '1234']]);
+  await act(() => f.socket.open());
+  await f.receive({playerCount: 9});
+  waitForRoom('multiplayer.syncingMembers');
+  await f.receive();
+  compare(f);
+  assert.equal(n('#mpRoomTitle').textContent, title);
+  assert.equal(all(fullscreen).length, 0, 'no player picture or transfer to expand');
+  await m.update({context: {...defaultContext, previewReady: true}});
+  assert.equal(n(fullscreen).disabled, false);
+  await act(() => f.socket.close(1006));
+  assert.equal(n('#mpRoomTitle').textContent, title);
+  compare(f);
+});
+
 for (const locale of ['zh-CN', 'en']) test(`Room workspace follows authoritative state: ${locale}, unsynced/owner/offline/unseated/spectator/ready/running`, async () => {
   const f = await fixture({locale}).enter(), {m} = await mountRoom(f, {panel: {kind: 'game'}});
   compare(f, {panel: {kind: 'game'}});

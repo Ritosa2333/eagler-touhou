@@ -215,7 +215,7 @@ body:has(#player.room-workspace) :is(.ui-kit-select-content,.ui-menu)[data-ui-su
 
 @keyframes room-card-enter{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
 #player.room-workspace:where([data-workspace-compact]){display:flex!important;flex-direction:column;height:100dvh!important;min-height:0;gap:12px;padding:12px 12px calc(100px + env(safe-area-inset-bottom))!important;overflow-y:auto!important;overflow-x:hidden!important;touch-action:pan-y!important;overscroll-behavior-y:contain}
-#player.room-workspace:where([data-workspace-compact]):has(.room-workspace-actions[hidden]){padding-bottom:calc(12px + env(safe-area-inset-bottom))!important}
+#player.room-workspace:where([data-workspace-compact]):has(.room-workspace-actions[hidden],[data-resolving-product]){padding-bottom:calc(12px + env(safe-area-inset-bottom))!important}
 #player.room-workspace:where([data-workspace-compact]) :is(.room-workspace-header,.room-workspace-roster,.room-workspace-roster button,.room-workspace-sidebar,.room-workspace-spectators){touch-action:pan-y!important}
 :where(#player.room-workspace[data-workspace-compact]) #mpRoomView.room-workspace-view .room-workspace-header{order:0;display:grid!important;grid-template-columns:44px minmax(0,1fr) max-content!important;gap:8px!important;flex-wrap:nowrap!important}
 :where(#player.room-workspace[data-workspace-compact]) .room-workspace-heading{justify-content:center;gap:6px;white-space:nowrap}
@@ -233,6 +233,8 @@ body:has(#player.room-workspace) :is(.ui-kit-select-content,.ui-menu)[data-ui-su
 :where(#player.room-workspace[data-workspace-compact]) .room-workspace-top-actions #mpSettingsRoomDrawerToggle span{display:none}
 #player.room-workspace:where([data-workspace-compact]) .player-stage{order:1;flex:none;gap:12px;min-height:0}
 #player.room-workspace:where([data-workspace-compact]) #gameViewport{flex:none;aspect-ratio:4/3;min-height:0!important}
+#player.room-workspace:has([data-resolving-product]) .player-stage{position:relative;grid-column:1/-1;flex:1}
+#player.room-workspace:has([data-resolving-product]) #gameViewport{display:none}
 #player.room-workspace:where([data-workspace-compact]) .room-workspace-roster .mp-seat-stage{gap:6px!important}
 #player.room-workspace:where([data-workspace-compact]) .room-workspace-roster .mp-seat{--seat-avatar-size:32px;grid-template-columns:var(--seat-avatar-size) minmax(0,1fr)!important;gap:10px!important;padding:12px!important;min-height:104px!important}
 #player.room-workspace:where([data-workspace-compact]) .room-workspace-roster .mp-seat-glyph{font-size:14px!important}

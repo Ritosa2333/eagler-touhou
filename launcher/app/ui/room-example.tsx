@@ -55,6 +55,7 @@ function initial(): DemoState {
   seats[1].resource = { status: 'preparing', stage: 'package', percent: 64 };
   return {
     product: 'th10mp',
+    resolvingProduct: false,
     room: {
       code: '1024',
       playerCount: 3,
