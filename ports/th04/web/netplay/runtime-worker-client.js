@@ -8,18 +8,16 @@ import {assetBytes} from '../preload-cache.js';
 import {keyboardBits,isBound} from './controls.js';
 import {isFormTarget,useControlSnapshot,controlsSummary} from '../control-settings.js';
 
+import {createFrameDisplay} from './frame-display.js';
 import {LocalBgm} from './local-bgm.js';
 const PROTOCOL='th04-rollback/4',canvas=document.getElementById('canvas');
-let bitmapContext;try{bitmapContext=canvas.getContext('bitmaprenderer',{alpha:false});}catch{bitmapContext=null;}
-const ctx=bitmapContext||canvas.getContext('2d',{alpha:false});
-if(!ctx)throw Error('浏览器无法创建游戏画面');
-if(!bitmapContext)ctx.imageSmoothingEnabled=false;
+const display=createFrameDisplay(canvas);
 let worker,serial=0,stopped=false,settings,configuration=[0,0,2],volume=.7,blocked=false,listener=()=>{},keys=new Set();
 let fat,pmd,context,se,bgm,musicTask,musicError='',seError='',pendingMusic=[],cache={},check=null,queuedFrame=null,preparedFrame=null,raf=0,presentPending=false;
 let frameCutoff=0;
 let raw=false,points={focus:true,always:false},lastPoints='',acknowledgedPrefix=0,sentPrefix=0,stagedMode=false,preparedReady=false,bootPromise,lastFaultCpu=null;
 let drawn=0,replaced=0,lastDraw=0,intervals=[],executionMs=0,stoppedMusic=null;
-const rpcMetrics={renderer:bitmapContext?'bitmaprenderer':'2d',displayMs:0,expired:0,lateDisplayed:0,hiddenDiscarded:0,queuedConfirmations:0,presentationRpcs:0};
+const rpcMetrics={renderer:display.renderer,displayMs:0,expired:0,lateDisplayed:0,hiddenDiscarded:0,queuedConfirmations:0,presentationRpcs:0};
 const requests=new Map();
 function request(type,args=[],extra={}){
  if(stopped||!worker)return Promise.reject(Error('TH04 Worker 未运行'));
@@ -31,9 +29,9 @@ function notifyRoom(message){if(typeof globalThis.th04RuntimeNotify==='function'
 function fatal(message){if(stopped)return;notifyRoom({protocol:PROTOCOL,event:'runtime-error',message});sync.stop();}
 function fire(type,args=[]){if(worker)void request(type,args).catch(e=>{if(!stopped)fatal(e.message);});}
 function clearKeys(){keys.clear();listener(0);}
-function releaseFrame(frame){frame.bitmap.close();worker?.postMessage({type:'frame-ack',sequence:frame.sequence});}
+function releaseFrame(frame){display.release(frame.bitmap);worker?.postMessage({type:'frame-ack',sequence:frame.sequence});}
 function discardPrepared(){preparedReady=false;if(preparedFrame){releaseFrame(preparedFrame);preparedFrame=null;}}
-function discardFrames(){frameCutoff=performance.timeOrigin+performance.now();preparedReady=false;if(preparedFrame){releaseFrame(preparedFrame);preparedFrame=null;}if(queuedFrame){releaseFrame(queuedFrame);queuedFrame=null;}if(raf){cancelAnimationFrame(raf);raf=0;}}
+function discardFrames(){display.clear();frameCutoff=performance.timeOrigin+performance.now();preparedReady=false;if(preparedFrame){releaseFrame(preparedFrame);preparedFrame=null;}if(queuedFrame){releaseFrame(queuedFrame);queuedFrame=null;}if(raf){cancelAnimationFrame(raf);raf=0;}}
 function queueForDisplay(frame){if(document.hidden){releaseFrame(frame);rpcMetrics.hiddenDiscarded++;return;}if(queuedFrame){releaseFrame(queuedFrame);replaced++;}queuedFrame=frame;if(!raf)raf=requestAnimationFrame(draw);}
 function draw(){
  raf=0;if(!queuedFrame||stopped)return;
@@ -44,7 +42,7 @@ function draw(){
  if(document.hidden){releaseFrame(frame);rpcMetrics.hiddenDiscarded++;return;}
  if(Number.isFinite(frame.producedAt)&&performance.timeOrigin+performance.now()-frame.producedAt>50)rpcMetrics.lateDisplayed++;
  const began=performance.now();
- try{if(bitmapContext)bitmapContext.transferFromImageBitmap(frame.bitmap);else ctx.drawImage(frame.bitmap,0,0,640,400);drawn++;const now=performance.now();rpcMetrics.displayMs+=now-began;if(lastDraw)intervals.push(now-lastDraw);lastDraw=now;if(intervals.length>120)intervals.shift();}
+ try{display.draw(frame.bitmap);drawn++;const now=performance.now();rpcMetrics.displayMs+=now-began;if(lastDraw)intervals.push(now-lastDraw);lastDraw=now;if(intervals.length>120)intervals.shift();}
  catch(error){fatal(error.message);}
  finally{releaseFrame(frame);}
 }
@@ -111,7 +109,7 @@ const sync={
  configure(...value){configuration=value;},load:value=>bootPromise??=load(value),
  start(){stagedMode=true;fire('start');canvas.focus();},
  stop(){
-  if(stopped)return;stoppedMusic=musicInfo();stopped=true;clearKeys();discardFrames();
+  if(stopped)return;stoppedMusic=musicInfo();stopped=true;clearKeys();discardFrames();display.stop();
   worker?.terminate();for(const p of requests.values())p.reject(Error('TH04 Worker 已停止'));requests.clear();
   bgm?.dispose();se?.dispose();context?.close().catch(()=>{});
  },
@@ -153,7 +151,6 @@ window.addEventListener('keyup',e=>{if(keys.delete(e.code)){e.preventDefault();e
 window.addEventListener('blur',clearKeys);window.addEventListener('pagehide',()=>sync.stop());
 document.addEventListener('focusin',e=>{if(isFormTarget(e.target))clearKeys();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clearKeys();se?.stop();discardFrames();}});
-canvas.addEventListener('contextlost',()=>fatal('游戏画面上下文已丢失，请重新开始'));
 canvas.addEventListener('pointerdown',()=>canvas.focus());
 document.getElementById('sound').onclick=()=>sync.unlockAudio();
 document.getElementById('bgm-volume').addEventListener('input',e=>sync.setMusicVolume(e.target.value));

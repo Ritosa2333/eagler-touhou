@@ -113,7 +113,7 @@ await patch('solo-worker.js',text=>replaceOnce(text,"const {NativePause}=await i
   client=client.replace("document.getElementById('controls-summary').textContent=controlsSummary('online');",'');
   const listeners=client.indexOf("window.addEventListener('keydown'");
   if(listeners<0)throw Error('TH04 worker client listeners changed');
-  client=client.slice(0,listeners)+"canvas.addEventListener('contextlost',()=>fatal('游戏画面上下文已丢失'));\nreturn sync;\n}\n";
+  client=client.slice(0,listeners)+"return sync;\n}\n";
   await writeFile(resolve(output,'netplay/managed-runtime.js'),client);runtime.push('netplay/managed-runtime.js');
 }
 await patch('netplay/rollback-queue.js',text=>replaceOnce(text,"../../../../common/families/pc98/rollback-client.mjs","../pc98-rollback-client.mjs",'shared rollback client'));

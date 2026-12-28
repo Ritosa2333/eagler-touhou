@@ -1,0 +1,174 @@
+// Load a built runtime in a disposable Chromium context. The synthetic DATA
+// only exercises shell setup. Nothing attempts to play the retail assets.
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
+import {extname, resolve} from 'node:path';
+import {HOST_PROTOCOL} from '../../common/contracts/product-catalog.mjs';
+import {launchBrowser} from '../../tools/browser/launch.mjs';
+
+const [game, runtime, data] = process.argv.slice(2);
+const titles = {
+  th01: {root:'/savesth01', save:'scores.dat', room:'netplay/app.js'},
+  th02: {root:'/soew/save', room:'managed-native-room.mjs'},
+  th04: {root:'/savesth04', save:'MIKO.CFG', room:'netplay/room.js'},
+};
+assert(Object.hasOwn(titles, game) && runtime,
+  'Usage: node tests/pc98/packaged-shell.mjs th01|th02|th04 RUNTIME [DATA]');
+const {root, save, room} = titles[game];
+const {files} = JSON.parse(await readFile(resolve(runtime, 'runtime-files.json')));
+const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+
+function fixture() {
+  const names = game === 'th02'
+    ? ['chinese-story-v1.pack','music-room.en.pack','music-room.zh-Hans.pack','music-room.zh-Hant.pack']
+    : ['test.bin'];
+  const bytes = Buffer.alloc(names.length, 47);
+  const entries = names.map((name, offset) => ({
+    path:'native/content/' + name, offset, bytes:1, sha256:hash(bytes.subarray(offset, offset + 1)),
+  }));
+  const manifest = Buffer.from(JSON.stringify({schema:'eagler-touhou/pc98-content/1', game, files:entries}));
+  const header = Buffer.alloc(12);
+  header.write('EPC98PK1');
+  header.writeUInt32LE(manifest.length, 8);
+  return Buffer.concat([header, manifest, bytes]);
+}
+
+// Use the core's own default high scores to distinguish an imported table
+// from the managed shell's initially blank table, even before first launch.
+async function th01Scores() {
+  const {instance} = await WebAssembly.instantiate(await readFile(resolve(runtime, 'game.wasm')), {});
+  const core = instance.exports;
+  return [...new Uint8Array(core.memory.buffer, core.th_score_data(), core.th_score_size())];
+}
+
+const origin = 'http://127.0.0.1:18102';
+const browser = await launchBrowser();
+try {
+  const page = await browser.newPage(), loaded = new Set(), errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) return route.abort();
+    const name = url.pathname.slice(1);
+    if (!name) return route.fulfill({contentType:'text/html', body:`<!doctype html>
+    <script>
+    window.events = [];
+    window.__eaglerPrepareManagedRuntimeDataV1 = async () => ({buffer:await (await fetch('/data')).arrayBuffer()});
+    addEventListener('message', e => { if (e.source === frames[0]) events.push(e.data) });
+    </script>`});
+    if (name === 'data') return route.fulfill(data ? {path:data} : {body:fixture()});
+    if (!Object.hasOwn(files, name)) return route.fulfill({status:404});
+    const body = await readFile(resolve(runtime, name));
+    assert.equal(hash(body), files[name].sha256, name);
+    loaded.add(name);
+    const contentType = {'.mjs':'text/javascript','.js':'text/javascript','.wasm':'application/wasm',
+      '.html':'text/html','.css':'text/css','.json':'application/json'}[extname(name)];
+    return route.fulfill({body, contentType});
+  });
+  let blankScores;
+  for (let epoch = 1; epoch <= (save ? 4 : 2); ++epoch) {
+    await page.goto(origin);
+    loaded.clear();
+    const multiplayer = epoch % 2 === 0, variant = multiplayer ? 'multiplayer' : 'normal';
+    await page.evaluate(src => {
+      const frame = document.createElement('iframe');
+      frame.src = src;
+      document.body.append(frame);
+    }, '/' + game + '.html?runtimeVariant=' + variant + '&runtimeEpoch=' + epoch);
+    await page.waitForFunction(() => events.some(e => e.event === 'ready' || e.event === 'error'));
+    const ready = await page.evaluate(() => events.find(e => e.event === 'ready' || e.event === 'error'));
+    assert.equal(ready.event, 'ready', ready.message);
+    assert.equal(ready.saveRoot, root + (multiplayer ? 'mp' : ''));
+    assert.equal(ready.roomPreview, multiplayer);
+    const modules = [room, 'pc98-spectator-publisher.mjs', ...(game === 'th02'
+      ? ['native/network/input-transport.mjs','native/network/managed-transport.mjs',
+        'rollback-client.mjs','native-coop-peers.mjs','pc98-local-spectator.mjs']
+      : ['managed-preview.mjs','managed-room-layout.mjs'])];
+    for (const module of modules)
+      assert.equal(loaded.has(module), multiplayer, game + ' ' + variant + ' ' + module);
+    if (game === 'th04' && multiplayer && epoch === 2) {
+      const notifications = await page.frames()[1].evaluate(async () => {
+        const {createManagedRuntime} = await import('./netplay/managed-runtime.js');
+        const canvas = document.createElement('canvas'), events = [];
+        canvas.getContext('2d'); // Exercise the 2D fallback.
+        const worker = createManagedRuntime(canvas, event => events.push(event));
+        canvas.dispatchEvent(new Event('contextlost'));
+        canvas.dispatchEvent(new Event('contextrestored'));
+        worker.stop();
+        return events;
+      });
+      assert.deepEqual(notifications, [], 'canvas loss must not end a room');
+      const restored = await page.frames()[1].evaluate(async () => {
+        const {createFrameDisplay} = await import('./netplay/frame-display.js');
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d', {alpha:false});
+        const display = createFrameDisplay(canvas);
+        const pixels = new OffscreenCanvas(1,1), brush = pixels.getContext('2d');
+        function draw(color) {
+          brush.fillStyle = color;
+          brush.fillRect(0,0,1,1);
+          const bitmap = pixels.transferToImageBitmap();
+          display.draw(bitmap);
+          display.release(bitmap);
+          return bitmap;
+        }
+        function restore() {
+          context.clearRect(0,0,1,1);
+          canvas.dispatchEvent(new Event('contextrestored'));
+          return [...context.getImageData(0,0,1,1).data];
+        }
+        const first = draw('#111111'), second = draw('#4b8e5d'), current = restore();
+        display.clear(); // Rollback invalidates the old surface.
+        const invalidated = restore(), third = draw('#229955');
+        display.stop();
+        return {current, invalidated, stopped:restore(), widths:[first.width,second.width,third.width]};
+      });
+      assert.deepEqual(restored, {current:[75,142,93,255], invalidated:[0,0,0,255],
+        stopped:[0,0,0,255], widths:[0,0,0]});
+    }
+    const rpc = async (command, fields = {}) => {
+      const reply = await page.evaluate(message => new Promise((yes, no) => {
+        const request = crypto.randomUUID();
+        const timer = setTimeout(() => no(Error('No reply to ' + message.command)), 5000);
+        function listen(e) {
+          if (e.source !== frames[0] || e.data?.request !== request) return;
+          removeEventListener('message', listen);
+          clearTimeout(timer);
+          yes(e.data);
+        }
+        addEventListener('message', listen);
+        frames[0].postMessage({...message, request}, location.origin);
+      }), {protocol:HOST_PROTOCOL, game, epoch, command, ...fields});
+      assert.equal(reply.ok, true, reply.error ?? command);
+      return reply;
+    };
+    if (save) {
+      if (game === 'th01' && !multiplayer) {
+        const native = await page.frames()[1].evaluate(() => {
+          const {core} = window.th01Native;
+          return [...new Uint8Array(core.memory.buffer, core.th_score_data(), core.th_score_size())];
+        });
+        if (epoch === 1) {
+          blankScores = native;
+          assert.notDeepEqual(blankScores, await th01Scores());
+        } else {
+          assert.deepEqual(native, await th01Scores());
+        }
+      }
+      const bytes = game === 'th01' ? (multiplayer ? blankScores : await th01Scores()) : [multiplayer ? 53 : 97];
+      if (epoch <= 2) {
+        assert.deepEqual((await rpc('list')).files, []);
+        await rpc('write', {path:save, bytes});
+        await rpc('sync');
+      }
+      assert.deepEqual((await rpc('read', {path:save})).bytes, bytes);
+    }
+    await rpc('network-cancel');
+    assert.equal(await page.evaluate(() => events.filter(e => e.event === 'exit').length), 1);
+    console.log(game, variant, ready.saveRoot, loaded.size);
+  }
+  assert.deepEqual(errors, []);
+} finally {
+  await browser.close();
+}

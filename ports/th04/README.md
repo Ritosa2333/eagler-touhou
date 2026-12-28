@@ -24,6 +24,7 @@
 
 | 要检查的结果 | 入口 |
 | --- | --- |
+| 两版模块与存档隔离、多人二维画布恢复和回滚后清除旧帧 | `node tests/pc98/packaged-shell.mjs th04 ports/th04/build-eagler`，在临时 Chromium 会话中模拟画布丢失与恢复 |
 | 资源、存档和结束同步 | `contracts.mjs`、`transport.mjs` |
 | 真实模拟器与本地中继通信 | `browser.mjs` |
 | 从主启动器安装、入房、退出并在同房再开一局 | 保持开发服务运行，执行 `launcher-browser.mjs` 和 `launcher-room-browser.mjs` |
