@@ -25,10 +25,22 @@ for (const token of marked.lexer(progressMarkdown)) {
   const slug = token.text.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-');
   if (!progressAnchors.has(slug)) progressAnchors.set(slug, `section-${progressHeadingCount}`);
 }
-const progressHtml = marked.parse(progressMarkdown
-  .replaceAll('../launcher/docs/assets/', 'https://raw.githubusercontent.com/Ritosa2333/eagler-touhou/main/launcher/docs/assets/')
-  .replaceAll('(adaptation/README.md)', '(https://github.com/Ritosa2333/eagler-touhou/blob/main/docs/adaptation/README.md)')
-  .replace(/\]\(#([^)]*)\)/g, (original, slug: string) => progressAnchors.has(slug) ? `](#${progressAnchors.get(slug)})` : original), {async: false});
+const progressSource = 'https://github.com/Ritosa2333/eagler-touhou/blob/main/docs/';
+const progressAssets = 'https://raw.githubusercontent.com/Ritosa2333/eagler-touhou/main/docs/';
+const progressHtml = marked.parse(progressMarkdown.replace(/(<img\s[^>]*?\bsrc=")([^"]+)"/gi,
+  (_, prefix: string, source: string) => prefix + new URL(source, progressAssets).href + '"'), {
+  async: false,
+  walkTokens(token) {
+    if (token.type === 'image') token.href = new URL(token.href, progressAssets).href;
+    if (token.type !== 'link') return;
+    if (token.href.startsWith('#')) {
+      const section = progressAnchors.get(token.href.slice(1));
+      if (section) token.href = '#' + section;
+    } else {
+      token.href = new URL(token.href, progressSource).href;
+    }
+  },
+});
 
 export const meta = ({ location }: { location: { pathname: string } }) => {
   const topic = multiplayerGuideTopic(location.pathname);
