@@ -1,6 +1,6 @@
 # th12 | 东方星莲船普通版
 
-[开发指南](docs/DEVELOPMENT.md) | [适配检查](ADAPTATION.md) | [统一工作区](../../WORKSPACE.md)
+[开发指南](docs/DEVELOPMENT.md) | [历史验收记录](../../archive/port-verification-20261229/th12.md) | [统一工作区](../../WORKSPACE.md)
 
 正式 Web 与原生桌面入口共用 [SDL3 / GLES 3 运行层](portable/sdl/README.md)，链接与网页版相同的当前 C++ 游戏核心。构建目标为 `touhou12`。
 
