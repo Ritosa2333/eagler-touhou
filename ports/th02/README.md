@@ -19,6 +19,10 @@ node ports/th02/scripts/dev.mjs
 
 Eagler DATA 内置简、繁中文剧情，单人、合作和观战在进入游戏前读取同一份 `chinese-story-v1.pack`。译文来源及许可见 [SoEW Native](native-solo/README.md#optional-inputs)。
 
+普通版沿用 `/soew/save` 和 `/soew/rep`，多人版使用独立的 `/soew/savemp` 和 `/soew/repmp` 数据库。旧版的共享数据保留在普通目录，不自动迁移。房间预览和观战只读取多人数据库，退出后不写回。
+
+在仓库根目录执行 `node tests/pc98/packaged-shell.mjs th02 ports/th02/build-eagler` 检查两版模块装载，再用 `node tests/th02/native-browser.mjs ports/th02/build-eagler` 检查实际 IDBFS 读写和画布重绘。后者用测试帧替代原版启动与步进，模拟画布恢复并核实没有重复采样或走步。
+
 ## 源码许可与部署审核
 
 SoEW Native 自有代码按 [GPL-3.0-only](native-solo/LICENSE) 分发，保留上游 [MIT 版权声明](native-solo/LICENSE-MIT-ORIGINAL)。Runtime 随包发布许可证和 [NOTICE](native-solo/NOTICE)。NOTICE 登记编入 WASM 的 th98port 版本和组件；公开部署需要有对应的分发授权，以及与二进制匹配的源码。游戏 DATA、字体和独立音源的权利与代码许可证分开核对。

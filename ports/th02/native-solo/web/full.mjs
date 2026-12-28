@@ -30,6 +30,8 @@ export async function playFull(canvas, content = new URL('./content/', import.me
     hosted = false, beforeFrame, onFocusLost, onExit, confirmedCoop, manualFrames = false, titleLanguage,
     settings={},audioLevels=()=>[1,1],touchMotion=()=>0,dialogueFastForward=()=>false, fonts,
 } = {}) {
+    const multiplayer = !!confirmedCoop || (hosted && titleLanguage !== undefined);
+    const readOnly = multiplayer && (titleLanguage !== undefined || confirmedCoop?.seat === -1);
     const screen = canvas.getContext('2d', {alpha: false});
     const scalePixels = pixelScale(screen);
     const playfield = [32,16,416,384];
@@ -60,9 +62,11 @@ export async function playFull(canvas, content = new URL('./content/', import.me
         return out;
     }
     function sync(populate) {
+        if (!populate && readOnly) return Promise.resolve();
         return new Promise((done, fail) => wasm.FS.syncfs(populate, err => err ? fail(err) : done()));
     }
     function drawScreen() {
+        if (stopped || !image) return;
         const scale = window.devicePixelRatio;
         const rect = canvas.getBoundingClientRect();
         const w = Math.round(rect.width*scale), h = Math.round(rect.height*scale);
@@ -256,8 +260,12 @@ export async function playFull(canvas, content = new URL('./content/', import.me
     wasm.FS.mkdirTree('/soew/content');
     for (const dir of ['save','rep']) {
         const path = '/soew/' + dir;
-        wasm.FS.mkdir(path);
-        wasm.FS.mount(wasm.IDBFS,{autoPersist:true},path);
+        // IDBFS uses the mount point as its database name. Preserve the
+        // native paths while keeping room saves and replays independent.
+        const mount = multiplayer ? path + 'mp' : path;
+        wasm.FS.mkdir(mount);
+        wasm.FS.mount(wasm.IDBFS,{autoPersist:!readOnly},mount);
+        if (mount !== path) wasm.FS.symlink(mount,path);
     }
     wasm.FS.writeFile('/soew/portable.ini','');
     const quiet=Boolean(confirmedCoop||titleLanguage!==undefined);
@@ -402,6 +410,13 @@ export async function playFull(canvas, content = new URL('./content/', import.me
         if(document.hidden&&!stopped)wasm._soew_host_frame();
         if(!stopped)timer=setTimeout(pollConfirmed,8);
     }
+    // A surface restore is a redraw of the last delivered pixels. Calling
+    // present() here would poll input and run the game clock again.
+    listen(canvas,'contextrestored',drawScreen);
+    listen(framebuffer,'contextrestored',() => {
+        if (image) framePixels.putImageData(image,0,0);
+        drawScreen();
+    });
     resize.observe(canvas);
     focus();
     present();
