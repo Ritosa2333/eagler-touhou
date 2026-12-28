@@ -24,17 +24,18 @@ struct ReplayReceipts;
 
 class MatchServices final : public Netplay::RoomService {
 public:
-    explicit MatchServices(MatchReplayUploader uploader = upload_match_replay);
+    explicit MatchServices(std::string replayOrigin, MatchReplayUploader uploader = upload_match_replay);
     void Negotiated(const nlohmann::json&) override;
     void Receive(const nlohmann::json&) override;
     void Flush(const Send&) override;
     bool ReportMatch(Netplay::NativeRoomTransport&, std::uint32_t start, std::uint32_t frames,
                      unsigned winner, unsigned first, unsigned second);
     bool MatchReplayEnabled() const { return replayUploadEnabled; }
-    void PublishMatchReplay(std::uint32_t start, std::vector<std::uint8_t> file, std::string origin);
+    void PublishMatchReplay(std::uint32_t start, std::vector<std::uint8_t> file);
 
 private:
     bool reportMatch = false;
+    const std::string replayOrigin;
     MatchReplayUploader replayUploader = nullptr;
     bool replayUploadEnabled = false;
     std::map<std::uint32_t, MatchReplayUpload> pending;

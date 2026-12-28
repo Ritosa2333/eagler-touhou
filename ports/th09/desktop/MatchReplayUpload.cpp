@@ -94,13 +94,14 @@ struct ReplayReceipts {
     std::deque<std::string> pending;
 };
 
-MatchServices::MatchServices(MatchReplayUploader uploader)
-    : replayUploader(uploader), replayReceipts(std::make_shared<ReplayReceipts>()) {}
+MatchServices::MatchServices(std::string origin, MatchReplayUploader uploader)
+    : replayOrigin(std::move(origin)), replayUploader(uploader), replayReceipts(std::make_shared<ReplayReceipts>()) {}
 
 void MatchServices::Negotiated(const Json &message)
 {
     reportMatch = message.value("th09MatchReport", Json(nullptr)) == true;
-    replayUploadEnabled = replayUploader && message.value("th09ReplayUpload", Json(nullptr)) == true;
+    replayUploadEnabled = replayUploader && !replayOrigin.empty() &&
+                          message.value("th09ReplayUpload", Json(nullptr)) == true;
     if (!replayUploadEnabled) pending.clear();
 }
 
@@ -204,13 +205,13 @@ bool MatchServices::ReportMatch(Netplay::NativeRoomTransport &room, std::uint32_
         {"frames", frames}, {"winner", winner}, {"characters", Json::array({first, second})}}.dump());
 }
 
-void MatchServices::PublishMatchReplay(std::uint32_t start, std::vector<std::uint8_t> file, std::string origin)
+void MatchServices::PublishMatchReplay(std::uint32_t start, std::vector<std::uint8_t> file)
 {
-    if (!MatchReplayEnabled() || origin.empty() || file.empty() || file.size() > maxReplayBytes ||
+    if (!MatchReplayEnabled() || file.empty() || file.size() > maxReplayBytes ||
         submitted.count(start)) return;
     auto &upload = pending[start];
     if (!upload.file.empty()) return;
-    upload.origin = std::move(origin);
+    upload.origin = replayOrigin;
     upload.file = std::move(file);
     dispatchReplays();
 }

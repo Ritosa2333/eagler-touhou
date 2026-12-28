@@ -389,6 +389,7 @@ void main() {
         ...snapshot,
         'phase': 'starting',
         'startSerial': 5,
+        'replayOrigin': 'https://relay.example',
         'runtimeGeneration': generation,
         'difficulty': 3,
         'inputDelay': 4,
@@ -398,6 +399,7 @@ void main() {
     expect(room.nativeGameStart('ba' * 32), isNull);
     final launch = room.nativeGameStart(generation)!;
     expect(jsonEncode(launch), isNot(contains('room-account-ticket')));
+    expect(launch['replayOrigin'], 'https://example.com');
     final signal = Uri.parse(launch['signal'] as String);
     expect(signal.hasFragment, isFalse);
     expect(signal.queryParameters['run'], '5');

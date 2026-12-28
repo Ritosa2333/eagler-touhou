@@ -13,6 +13,7 @@
 #include <cstdlib>
 #include <string>
 #include <string_view>
+#include <optional>
 #include <exception>
 #if TH09_NATIVE_PERFORMANCE
 #include "PerformanceDiagnostics.hpp"
@@ -26,7 +27,7 @@
 
 namespace th09::sdl {
 extern "C" void th09_always_hitbox(std::uint32_t enabled);
-int run_desktop(bool no_vsync);
+int run_desktop(bool no_vsync, const std::optional<std::string>& launcher);
 void set_launch_resources(std::string archive, std::string save, bool music_enabled);
 #ifdef EAGLER_NATIVE_TOUCH
 void set_touch_volume(int music,int effects,bool committed);
@@ -198,6 +199,7 @@ int app_main(int argc, char** argv) {
     bool music_enabled = true;
     std::string room;
 #endif
+    std::optional<std::string> launcher;
     bool uncapped = false, frame_times = false, no_vsync = false;
     for (int i = 1; i < argc; ++i) {
         const std::string_view option = argv[i];
@@ -242,6 +244,7 @@ int app_main(int argc, char** argv) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Missing th09 archive, save or content directory");
         return 2;
     }
+    launcher.emplace();
     SDL_SetHint("TH09_LAUNCHER_CONTENT", content.u8string().c_str());
     th09::sdl::set_launch_resources(archive.u8string(), save.u8string(), music_enabled);
 #ifdef EAGLER_NATIVE_TOUCH
@@ -254,12 +257,13 @@ int app_main(int argc, char** argv) {
 #if TH09_NATIVE_ROOM
         if (!replay.empty()) return 2;
         const auto launch = nlohmann::json::parse(room);
-        const auto options = th09::desktop::room_start_options(launch.at("room"),
+        auto options = th09::desktop::room_start_options(launch.at("room"),
             launch.at("run").get<unsigned>(), launch.at("seat").get<int>(),
             launch.at("spectator").get<bool>(), launch.at("code").get<std::string>(),
             launch.at("client").get<std::string>(), launch.at("gameplay").get<std::string>(),
-            launch.at("signal").get<std::string>()).dump();
-        SDL_SetHint("TH09_LAUNCHER_ROOM", options.c_str());
+            launch.at("signal").get<std::string>());
+        options["replayOrigin"] = launch.value("replayOrigin", std::string{});
+        launcher = options.dump();
 #else
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "This APK does not include the th09 room runtime");
         return 2;
@@ -285,7 +289,7 @@ int app_main(int argc, char** argv) {
         }
     }
 #endif
-    return replay.empty() ? th09::sdl::run_desktop(no_vsync) : run_replay(replay, uncapped, frame_times);
+    return replay.empty() ? th09::sdl::run_desktop(no_vsync, launcher) : run_replay(replay, uncapped, frame_times);
 }
 }
 

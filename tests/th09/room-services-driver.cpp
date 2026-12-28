@@ -80,7 +80,7 @@ int main(int argc, char **argv)
         std::array<std::shared_ptr<th09::desktop::MatchServices>, 2> services;
         for (unsigned seat = 0; seat < rooms.size(); ++seat) {
             services[seat] = std::make_shared<th09::desktop::MatchServices>(
-                config.value("uploader", true) ? submit : nullptr);
+                config.at("origin").get<std::string>(), config.value("uploader", true) ? submit : nullptr);
             rooms[seat].Connect("ws://127.0.0.1:" + std::to_string(server.port()) + "/?seat=" + std::to_string(seat),
                 "replay-upload-test", std::uint8_t(seat), 2, false, {}, {}, services[seat]);
         }
@@ -111,7 +111,7 @@ int main(int argc, char **argv)
         const bool closeEarly = config.value("closeEarly", false);
         std::uint64_t maximumPumpUs = 0;
         for (unsigned number = 1; number <= count; ++number) {
-            const auto publish = [&] { services[0]->PublishMatchReplay(number, bytes, config.at("origin").get<std::string>()); };
+            const auto publish = [&] { services[0]->PublishMatchReplay(number, bytes); };
             if (config.value("fileFirst", false)) publish();
             const auto now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
             {

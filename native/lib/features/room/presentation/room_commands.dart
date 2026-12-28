@@ -174,6 +174,9 @@ extension RoomCommands on RoomController {
           for (final player in state.seats) {'loadout': player?.loadout ?? 0},
         ],
       },
+      // The launcher knows the site. Neither the relay nor a room frame
+      // chooses where a granted recording is posted.
+      if (game.id == 'th09' && !spectator) 'replayOrigin': _relay.origin.origin,
       'run': state.serial,
       'seat': seat ?? 0,
       'spectator': spectator,

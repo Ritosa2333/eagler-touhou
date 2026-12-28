@@ -136,10 +136,9 @@ static void th09_network_match_decided(std::uint32_t frame, int winner, int firs
         auto& room = th09_native_room_transport();
         match_services->ReportMatch(room, start, frame - start, winner, first, second);
         native_match_start.reset();
-        const auto* site = SDL_getenv("EAGLER_TH09_SITE");
-        if (size && match_services->MatchReplayEnabled() && site && *site) {
+        if (size && match_services->MatchReplayEnabled()) {
             const auto* bytes = static_cast<const std::uint8_t*>(replay);
-            match_services->PublishMatchReplay(start, std::vector<std::uint8_t>(bytes, bytes + size), site);
+            match_services->PublishMatchReplay(start, std::vector<std::uint8_t>(bytes, bytes + size));
         }
     }
 #endif
@@ -2429,7 +2428,7 @@ static void present_motion_midpoint(){
     probe->motion_extra_cost=now_ms()-now;
 }
 
-int run_desktop(bool no_vsync) {
+int run_desktop(bool no_vsync, const std::optional<std::string>& launcher) {
     SDL_SetHint(SDL_HINT_VIDEO_FORCE_EGL, "1");
 #if TH09_NATIVE_OVERLAY
     SDL_SetHint(SDL_HINT_IME_IMPLEMENTED_UI, "composition");
@@ -2516,7 +2515,7 @@ int run_desktop(bool no_vsync) {
             ? "对手的输入长时间没有更新，已结束本局。" : message, showRoom);
 #endif
     };
-    const bool launcherRoom = SDL_GetHint("TH09_LAUNCHER_ROOM") != nullptr;
+    const bool launcherRoom = launcher && !launcher->empty();
     auto recoverRoom = [&](std::string message, bool restoreTitle, bool showRoom = true) {
         closeRoom();
         if (launcherRoom) {
@@ -2597,7 +2596,9 @@ int run_desktop(bool no_vsync) {
 #if TH09_DESKTOP_LOBBY
             if (initialRoute.empty()) initialRoute = th09::desktop::room_lobby().PreferredRoute();
 #endif
-            match_services = std::make_shared<th09::desktop::MatchServices>();
+            const char* site = launcher ? nullptr : SDL_getenv("EAGLER_TH09_SITE");
+            match_services = std::make_shared<th09::desktop::MatchServices>(
+                launcherRoom ? start.value("replayOrigin", std::string{}) : (site ? site : ""));
             room.Connect(start.at("signalUrl").get<std::string>(), Netplay::TransportConfig::Profile.nativeTag, side, count,
                 initialRoute.empty() && start.value("netplayPreferTurn",false), initialRoute,
                 Netplay::TransportConfig::Profile.room, match_services);
@@ -2630,7 +2631,9 @@ int run_desktop(bool no_vsync) {
         }
         return true;
     };
-    const char* initialRoom = launcherRoom ? SDL_GetHint("TH09_LAUNCHER_ROOM") : SDL_getenv("EAGLER_DESKTOP_ROOM");
+    // An empty launcher snapshot explicitly starts a local game. Only a
+    // standalone invocation can inherit the independent desktop room.
+    const char* initialRoom = launcher ? launcher->c_str() : SDL_getenv("EAGLER_DESKTOP_ROOM");
     if (initialRoom && *initialRoom && !startRoom(initialRoom)) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "%s", th09_error());
         th09_game_close();

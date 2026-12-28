@@ -622,14 +622,9 @@ bool ensureLobbyGui() {
     return lobbyGui.Open(owner,font,glyphs,true);
 }
 
-} // namespace
-
-bool Open(SDL_Window* window) {
-    owner = window;
-#if TH09_NATIVE_ROOM_TEST
-    preview = {};
-    preview.enabled = environment("TH09_NATIVE_HUD_PREVIEW") == "1";
-#endif
+// A local launcher or replay session has no room identity to load.
+void loadRoomIdentity() {
+    if (!build.empty() && !generation.empty()) return;
     try {
         const auto& runtime = th09::desktop::room_runtime();
         build = runtime.build;
@@ -640,6 +635,18 @@ bool Open(SDL_Window* window) {
         issue = "请更新原生运行包后联机。";
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "%s", error.what());
     }
+}
+
+} // namespace
+
+bool Open(SDL_Window* window) {
+    owner = window;
+#if TH09_NATIVE_ROOM_TEST
+    preview = {};
+    preview.enabled = environment("TH09_NATIVE_HUD_PREVIEW") == "1";
+#endif
+    build.clear();
+    generation.clear();
     return true;
 }
 
@@ -675,6 +682,7 @@ void Close() {
 
 bool ShowLobby() {
     if (!owner || !ensureLobbyGui()) return false;
+    loadRoomIdentity();
     if (!previewEnabled() && !directPage && !room_lobby().Open()) issue = "尚未配置联机服务器";
     if (!visible) {
         visible = true;
@@ -1004,6 +1012,7 @@ void FinishRoom(const char* error, bool showRoom) {
 }
 
 void AdoptRoom(const Json& options) {
+    loadRoomIdentity();
     const auto udp = field(options,"udp",Json{});
     directPage = udp.is_object();
     directPort = directPage && field(udp,"host",false) ? field(udp,"endpoint",std::string{}) : "";

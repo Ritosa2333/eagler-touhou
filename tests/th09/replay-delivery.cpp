@@ -17,6 +17,7 @@ using namespace std::chrono_literals;
 using th09::desktop::MatchReplayUpload;
 using th09::desktop::MatchServices;
 using Json = nlohmann::json;
+constexpr auto origin = "https://example.invalid";
 
 void require(bool ok, const char *error)
 {
@@ -39,7 +40,7 @@ void enable(MatchServices &service)
 
 void capture(MatchServices &service, unsigned start, char tag)
 {
-    service.PublishMatchReplay(start, {static_cast<std::uint8_t>(tag)}, "https://example.invalid");
+    service.PublishMatchReplay(start, {static_cast<std::uint8_t>(tag)});
 }
 
 Json grant(unsigned start, char tag)
@@ -76,7 +77,7 @@ void matchRounds()
 {
     for (auto [order, expected] : {std::pair{"abcABC", "abc"}, {"ABCaacb", "abc"}, {"abcdCADB", "abcd"},
                                   {"aAbBcC", "abc"}, {"AaBbCc", "abc"}, {"aaAabABBb", "ab"}}) {
-        MatchServices service(submit);
+        MatchServices service(origin, submit);
         enable(service);
         accepted.clear();
         for (char event : std::string(order)) {
@@ -92,7 +93,7 @@ void matchRounds()
 
 void resumeAndRestart()
 {
-    MatchServices old(submit), next(submit);
+    MatchServices old(origin, submit), next(origin, submit);
     enable(old);
     capture(old, 0, 'a');
     enable(old);
@@ -115,7 +116,7 @@ bool defer(MatchReplayUpload &job) noexcept
 
 void lateReceiptAfterExit()
 {
-    auto current = std::make_shared<MatchServices>(defer);
+    auto current = std::make_shared<MatchServices>("https://previous.invalid", defer);
     enable(*current);
     capture(*current, 0, 'a');
     current->Receive(grant(0, 'a'));
@@ -127,7 +128,7 @@ void lateReceiptAfterExit()
     require(held.size() == 1 && held[0].token == "a" && held[0].file == std::vector<std::uint8_t>{'a'},
             "closing the room lost the previous upload");
 
-    current = std::make_shared<MatchServices>(defer);
+    current = std::make_shared<MatchServices>(origin, defer);
     enable(*current);
     current->Receive(grant(10, 'b'));
     capture(*current, 20, 'c');
@@ -136,6 +137,7 @@ void lateReceiptAfterExit()
     capture(*current, 0, 'd');
     require(held.size() == 2 && held[1].token == "d" && held[1].file == std::vector<std::uint8_t>{'d'},
             "new run could not reuse a round start");
+    require(held[0].origin == "https://previous.invalid" && held[1].origin == origin, "replay site crossed runs");
     held[0].onReceipt("old");
     require(receipts(*current).empty(), "late receipt crossed runs");
     held[1].onReceipt("current");
@@ -147,7 +149,7 @@ void lateReceiptAfterExit()
 
 void refusedAndExpired()
 {
-    MatchServices service(submit);
+    MatchServices service(origin, submit);
     enable(service);
     accepted.clear();
     capture(service, 200, 'a');
@@ -158,6 +160,12 @@ void refusedAndExpired()
     wrong["game"] = "th03";
     service.Receive(wrong);
     for (unsigned i = 0; i < 17; ++i) service.Receive(grant(i, 'x'));
+    MatchServices offline("", submit);
+    enable(offline);
+    capture(offline, 1, 'a');
+    offline.Receive(grant(1, 'a'));
+    require(!offline.MatchReplayEnabled() && receipts(offline).empty() && accepted.empty(),
+            "a grant cannot choose a destination when there is no configured site");
     available = false;
     service.Receive(grant(200, 'a'));
     require(receipts(service).empty() && accepted.empty(), "refusal is not delivery");
@@ -167,7 +175,7 @@ void refusedAndExpired()
 
 void delayedReceipts()
 {
-    MatchServices service(submit);
+    MatchServices service(origin, submit);
     enable(service);
     accepted.clear();
     const std::string rounds = "abcdefghijklmnopqrstu";
@@ -186,7 +194,7 @@ std::string posted;
 
 void busy()
 {
-    MatchServices service;
+    MatchServices service(origin);
     enable(service);
     for (unsigned i = 0; i < 4; ++i) {
         capture(service, i, char('a' + i));
@@ -197,7 +205,7 @@ void busy()
         require(changed.wait_for(lock, 3s, [] { return posted.size() == 4; }), "four active uploads expected");
     }
     {
-        MatchServices previous;
+        MatchServices previous(origin);
         enable(previous);
         capture(previous, 4, 'x');
         previous.Receive(grant(4, 'x'));
@@ -209,7 +217,7 @@ void busy()
     const auto expires = now() + 100;
     shortGrant["expiresAt"] = expires;
     service.Receive(shortGrant);
-    MatchServices late(submit);
+    MatchServices late(origin, submit);
     enable(late);
     late.Receive(shortGrant);
     std::this_thread::sleep_until(std::chrono::system_clock::time_point(std::chrono::milliseconds(expires)));
