@@ -142,6 +142,19 @@ class ProjectionTests(GitFixtureTestCase):
         with self.assertRaisesRegex(RuntimeError, "Unanchored directory history"):
             self.project(mismatch)
 
+    def test_rewritten_subtree_join_without_writeback_marker(self):
+        nested = {"runtimes/th10/value.txt": "other port\n"}
+        actual = self.commit(nested, [], "rewritten foreign source")
+        message = ("join foreign port\n\ngit-subtree-dir: ports/th13-mp\n"
+                   "git-subtree-split: " + "0" * 40)
+        files = {**self.files, **{"ports/th13-mp/" + k: v for k, v in nested.items()}}
+        merged = self.commit(files, [self.global_change, actual], message)
+        self.assertEqual(self.project(merged)["results"], self.project(self.global_change)["results"])
+        files["ports/th13-mp/extra"] = "different tree"
+        mismatch = self.commit(files, [self.global_change, actual], message)
+        with self.assertRaisesRegex(RuntimeError, "Unanchored directory history"):
+            self.project(mismatch)
+
     def test_native_merge_writeback_and_next_update(self):
         report = self.project(write=True)
         a, b = (report["results"][title]["head"] for title in ("th10", "th10mp"))

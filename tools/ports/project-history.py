@@ -140,6 +140,7 @@ def project(git, head, game, write_refs=False, track_normal=False):
     lines = git.run("rev-list", "--reverse", "--topo-order", "--parents", head).splitlines()
     # Track actual subtree merge sources too, so subsequent write-back merges
     # can advance the projected fork relationship through real Git ancestry.
+    reachable = {line.split(" ", 1)[0] for line in lines}
     joins = {}
     exports = {}
     for line in lines:
@@ -155,15 +156,15 @@ def project(git, head, game, write_refs=False, track_normal=False):
         if not directory or not split:
             continue
         directory = directory.rstrip("/")
-        if (trailers.get(b"Port-History-Writeback") == b"1"
-                and len(parents) == 2 and split != parents[1]):
-            # Rewritten write-backs may still name the old split. A foreign
+        if (len(parents) == 2 and split != parents[1]
+                and (split not in reachable or trailers.get(b"Port-History-Writeback") == b"1")):
+            # Rewritten joins may still name an unreachable split. A foreign
             # port can itself contain runtimes/ paths, so identify its actual
             # parent by matching the entire directory before projecting.
             if git.subtree(tree, directory) != git.commit(parents[1])[0]:
                 continue
             split = parents[1]
-        if git.ancestor(split, head):
+        if split in reachable:
             roots.add(split)
             joins.setdefault(directory, set()).add(split)
             if (len(parents) == 2 and parents[1] == split
