@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import os
 import pathlib
 import subprocess
 import tempfile
@@ -55,8 +56,8 @@ class ProjectionTests(GitFixtureTestCase):
         self.global_change = self.commit(self.files, [self.migration], "change every directory")
         self.run_git("update-ref", "refs/heads/main", self.global_change)
 
-    def run_git(self, *args, data=None):
-        return subprocess.check_output(["git", "-C", str(self.repository), *args], input=data)
+    def run_git(self, *args, data=None, env=None):
+        return subprocess.check_output(["git", "-C", str(self.repository), *args], input=data, env=env)
 
     def tree(self, files):
         children = {}
@@ -76,9 +77,10 @@ class ProjectionTests(GitFixtureTestCase):
             entries.append(f"{mode} {kind} {identity}\t{name}\n")
         return self.run_git("mktree", data="".join(entries).encode()).decode().strip()
 
-    def commit(self, files, parents, message):
+    def commit(self, files, parents, message, env=None):
         tree = self.tree(files)
-        return self.run_git("commit-tree", tree, *[arg for parent in parents for arg in ("-p", parent)], data=(message + "\n").encode()).decode().strip()
+        return self.run_git("commit-tree", tree, *[arg for parent in parents for arg in ("-p", parent)],
+                            data=(message + "\n").encode(), env=env).decode().strip()
 
     def project(self, head="HEAD", write=False):
         return module.project(self.reader, head, "th10", write)
@@ -192,6 +194,53 @@ class ProjectionTests(GitFixtureTestCase):
             self.project(self.migration, write=True)
         for result in before["results"].values():
             self.assertEqual(self.run_git("rev-parse", result["ref"]).decode().strip(), result["head"])
+
+    def test_retired_subtree_on_parallel_branch_retains_its_real_split(self):
+        # An older port staged two commits, attached its export, then retired.
+        # The other parent of the merge supplies today's implementation.
+        prefix = "ports/th10"
+        old = {"old.txt": "preview"}
+        later = {"old.txt": "updated"}
+        dates = dict(os.environ, GIT_AUTHOR_DATE="1600000000 +0000", GIT_COMMITTER_DATE="1600000000 +0000")
+        staged = self.commit({prefix + "/old.txt": "preview"}, [self.launcher], "stage", dates)
+        updated = self.commit({prefix + "/old.txt": "updated"}, [staged], "update", dates)
+        first = self.commit(old, [], "stage", dates)
+        split = self.commit(later, [first], "update", dates)
+        original = self.commit({"original.txt": "upstream"}, [], "original")
+        attached = self.commit(later, [split, original], "attach upstream")
+
+        def merge_old(mainline=updated, declared=attached, directory=prefix, files=later):
+            joined = self.commit({directory + "/" + key: value for key, value in files.items()},
+                [mainline, attached], f"join\n\ngit-subtree-dir: {directory}\n"
+                f"git-subtree-mainline: {mainline}\ngit-subtree-split: {declared}")
+            retired = self.commit({"launcher.txt": "retired"}, [joined], "retire old port")
+            return self.commit(self.files, [retired, self.global_change], "merge current implementation")
+
+        head = merge_old()
+        report = self.project(head, write=True)
+        tip = report["results"]["th10"]["head"]
+        for parent in (self.normal, original, attached):
+            self.assertTrue(self.reader.ancestor(parent, tip))
+        self.assertFalse(self.reader.ancestor(original, report["results"]["th10mp"]["head"]))
+        self.assertEqual(self.reader.commit(tip)[0], self.run_git("rev-parse", head + ":" + prefix).decode().strip())
+        retired = self.run_git("rev-parse", tip + "^1").decode().strip()
+        self.assertEqual(self.reader.commit(retired)[0], self.tree({}))
+        self.assertEqual(self.run_git("rev-list", "--parents", "-1", retired).decode().split(), [retired, attached])
+
+        sibling = self.commit(self.files, [updated, merge_old(mainline=self.launcher)], "unattached sibling")
+        unrelated = self.commit({prefix + "/old.txt": "preview"}, [self.launcher], "other source", dates)
+        for malformed in (merge_old(directory="ports/th11"), merge_old(files=old),
+                          merge_old(declared=split), sibling, merge_old(mainline=unrelated)):
+            with self.subTest(head=malformed), self.assertRaisesRegex(RuntimeError, "Unanchored directory history"):
+                self.project(malformed, write=True)
+        for result in report["results"].values():
+            self.assertEqual(self.run_git("rev-parse", result["ref"]).decode().strip(), result["head"])
+
+        self.files["ports/th10/next.txt"] = "new"
+        newer = self.commit(self.files, [head], "next")
+        next_report = self.project(newer, write=True)
+        self.assertTrue(self.reader.ancestor(tip, next_report["results"]["th10"]["head"]))
+        self.assertEqual(next_report["results"]["th10mp"]["head"], report["results"]["th10mp"]["head"])
 
     def test_new_subtree_fork_retains_source_and_merge_roundtrip(self):
         normal_files = {**self.base_files, "normal.txt": "normal feature\n"}

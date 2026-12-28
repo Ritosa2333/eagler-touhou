@@ -140,6 +140,7 @@ def project(git, head, game, write_refs=False, track_normal=False):
     # Track actual subtree merge sources too, so subsequent write-back merges
     # can advance the projected fork relationship through real Git ancestry.
     joins = {}
+    exports = {}
     for line in lines:
         identity, *parents = line.split()
         tree, _, message = git.commit(identity)
@@ -164,6 +165,10 @@ def project(git, head, game, write_refs=False, track_normal=False):
         if git.ancestor(split, head):
             roots.add(split)
             joins.setdefault(directory, set()).add(split)
+            if (len(parents) == 2 and parents[1] == split
+                    and trailers.get(b"git-subtree-mainline") == parents[0].encode("ascii")
+                    and git.subtree(tree, directory) == git.commit(split)[0]):
+                exports.setdefault(directory, []).append((parents[0], split))
     foreign = set(git.run("rev-list", *sorted(roots)).splitlines())
     results = {}
     for title in titles:
@@ -211,6 +216,7 @@ def project(git, head, game, write_refs=False, track_normal=False):
         if owned & boundaries:
             raise RuntimeError("Imported history is shallow for " + title + "; complete original repository history before projection")
         mapping = {identity: identity for identity in owned}
+        earlier_exports = {}
         source_snapshots = {}
         if subtree_source:
             for row in git.run("log", "--format=%H %T", initial["head"]).splitlines():
@@ -261,7 +267,17 @@ def project(git, head, game, write_refs=False, track_normal=False):
                     if mapping[identity] is None:
                         namespace.discard(identity)
                     continue
-                raise RuntimeError("Unanchored directory history: " + identity + " " + prefix)
+                # A different implementation can have staged and exported this
+                # path on a parallel branch before the two histories merged.
+                for mainline, split in exports.get(prefix, []):
+                    if not git.ancestor(identity, mainline):
+                        continue
+                    history = set(git.run("rev-list", split).splitlines())
+                    if history & boundaries:
+                        raise RuntimeError("Imported history is shallow for " + title)
+                    interval = git.run("rev-list", "--ancestry-path", identity + ".." + mainline)
+                    for staged in [identity, *interval.splitlines()]:
+                        earlier_exports.setdefault(staged, []).append(history)
             projected_parents = [parent for parent in projected_parents if not any(
                 parent != other and git.ancestor(parent, other) for other in projected_parents
             )]
@@ -271,6 +287,15 @@ def project(git, head, game, write_refs=False, track_normal=False):
             header = [b"tree " + subtree.encode("ascii")]
             header += [b"parent " + parent.encode("ascii") for parent in projected_parents]
             header += [field for field in fields if field.startswith((b"author ", b"committer ", b"encoding "))]
+            if identity in earlier_exports:
+                # Reuse only an exact prior split, including its real parents.
+                raw = b"\n".join(header) + b"\n\n" + message
+                exported = git.run("hash-object", "-t", "commit", "--stdin", data=raw)
+                if any(exported in history for history in earlier_exports[identity]):
+                    mapping[identity] = exported
+                    continue
+            if not projected_parents:
+                raise RuntimeError("Unanchored directory history: " + identity + " " + prefix)
             body = projection_message(message) + b"\n\nMonorepo-Source: " + identity.encode("ascii")
             body += b"\nSource-Prefix: " + prefix.encode("utf-8") + b"\n"
             projected = git.run("hash-object", "-t", "commit", "-w", "--stdin", data=b"\n".join(header) + b"\n\n" + body)
