@@ -785,11 +785,17 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         }
         return;
       }
-      if(message.type==='competition-replay-upload'){
-        if(!Number.isSafeInteger(message.serial)||Number(message.serial)>state.startSerial||message.game!==competitionForProduct(product))return;
-        void ports.runtime?.()?.requestReplayUpload(message).then(receipt=>{
-          if(receipt)send({type:'competition-replay-saved',game:message.game,receipt});
-        }).catch(()=>{});return;
+      if (message.type === 'competition-replay-upload') {
+        const {serial, game, session} = message;
+        if (typeof serial !== 'number' || !Number.isSafeInteger(serial) || serial < 1 || serial > state.startSerial ||
+            session !== `${relay.roomId}/${serial}` || game !== competitionForProduct(product)) return;
+        // Late grants can still upload the original recording. Relay interprets
+        // the saved notice against the room's current run, even after reconnect.
+        void ports.runtime?.()?.requestReplayUpload(message).then(receipt => {
+          if (receipt && current(ownedEpoch) && room?.synced && state.startSerial === serial)
+            send({type: 'competition-replay-saved', game, receipt});
+        }).catch(() => {});
+        return;
       }
       if (['quick-chat','free-chat','chat-history','chat-retract','chat-status','chat-result','th09-rating','competition-rating'].includes(String(message.type))) {
         ports.quickChat?.receive(message);

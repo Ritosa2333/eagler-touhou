@@ -10,6 +10,7 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
+import {createReplayUploads} from '../../../common/browser/competition-replay-upload.mjs';
 import {PRODUCT_GAMES, multiplayerConfigForProduct, multiplayerInputTimingPolicy} from '../../../common/contracts/product-catalog.mjs';
 const spectatorProducts = Object.entries(PRODUCT_GAMES).filter(([, product]) => product.multiplayer?.spectator).map(([game]) => game + 'mp');
 const project = fileURLToPath(new URL('../../', import.meta.url));
@@ -600,6 +601,51 @@ async function joinedRoom(extra = {}) {
   });
   return fixture;
 }
+
+for (const transition of ['same run', 'reconnect', 'next run', 'late grant', 'leave and rejoin'])
+  test(`late replay receipt after ${transition} stays with the accepted room and run`, async () => {
+    const uploads = [];
+    const queue = createReplayUploads('th09', {
+      upload: (grant, bytes) => new Promise(resolve => uploads.push({grant, bytes, resolve})),
+    });
+    const {service, identity, sockets} = roomFixture({runtime: () => ({requestReplayUpload: queue.request})});
+    const id = identity.lobbyClientId('th09mp');
+    const roster = startSerial => ({type: 'state', room: roomState(id, {startSerial})});
+    const grant = {type: 'competition-replay-upload', game: 'th09', serial: 2, session: 'th09mp-1234/2',
+      start: 48, token: 'fixture', expiresAt: Date.now() + 10_000};
+    try {
+      service.enterRoom('th09mp', '1234', false);
+      const first = sockets[0];
+      first.open();
+      first.message(roster(transition === 'late grant' ? 3 : 2));
+      queue.capture(grant.session, grant.start, Uint8Array.of(4, 8));
+      first.message({...grant, serial: 1});
+      assert.equal(uploads.length, 0, 'a grant must identify the same run in its serial and session');
+      first.message(grant);
+      assert.equal(uploads.length, 1);
+      assert.deepEqual([...uploads[0].bytes], [4, 8]);
+      if (transition === 'next run') first.message(roster(3));
+      else if (transition === 'reconnect' || transition === 'leave and rejoin') {
+        if (transition === 'reconnect') {
+          first.close(1006);
+          service.reconnect();
+        } else {
+          service.leave();
+          service.enterRoom('th09mp', '1234', false);
+        }
+        sockets[1].open();
+        sockets[1].message(roster(2));
+      }
+      uploads[0].resolve('receipt');
+      await flush();
+      const receipts = sockets.flatMap(socket => socket.sent.filter(m => m.type === 'competition-replay-saved'));
+      assert.deepEqual(receipts, ['same run', 'reconnect'].includes(transition)
+        ? [{type: 'competition-replay-saved', game: 'th09', receipt: 'receipt'}] : []);
+    } finally {
+      queue.close();
+      service.dispose();
+    }
+  });
 
 test('a replacement room socket restores the same game once and cannot reclaim it after return',async()=>{
   const f=await joinedRoom({isLaunched:()=>true}), id=f.identity.lobbyClientId('th06mp');
