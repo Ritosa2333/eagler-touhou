@@ -50,7 +50,12 @@ test('relay endpoint exit closes the gameplay run, preserves seats/lobby and per
   send(lobby[0],{type:'start'});
   await until(()=>lobby[0].messages.some(message=>message.type==='start'),'run did not start');
   const first=lobby[0].messages.findLast(message=>message.type==='start').serial;
-  const peers=[await open({room,run:first,player:0,players:2,member:'m_lifecycle_client_0'}),await open({room,run:first,player:1,players:2,member:'m_lifecycle_client_1'})];
+  const endpoint=player=>({room,run:first,player,players:2,member:'m_lifecycle_client_'+player});
+  const signals=[await open({...endpoint(0),signal:1}),await open({...endpoint(1),signal:1})];
+  const peers=[await open(endpoint(0)),await open(endpoint(1))];
+  // A lobby start waits for signaling. Exercise an actual fallback without
+  // racing the grace period reserved for late participants.
+  send(signals[0],{type:'rtc-failed',reason:'fixture: request relay fallback'});
   await until(()=>peers.every(peer=>peer.messages.some(message=>message.type==='route'&&message.mode==='relay')),'relay route not selected');
   peers[0].socket.close(1000,'native runtime exit');
   await until(()=>peers[1].socket.readyState===WebSocket.CLOSED,'other endpoint was stranded in the old run');
