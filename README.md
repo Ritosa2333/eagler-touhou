@@ -2,7 +2,7 @@
 
 本目录包含 th11 多人构建与多人浏览器 Runtime 代码。该变体关闭 thprac、开启 thcrap，并与普通版分开输出。
 
-**适配明细：** [本游戏适配表](./ADAPTATION.md) | [全项目适配总览与分类](../../docs/adaptation/README.md)
+[历史验收记录](../../archive/port-verification-20261229/th11-mp.md) | [验收指南](../../docs/adaptation/README.md)
 
 ## 构建
 
