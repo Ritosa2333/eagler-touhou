@@ -64,7 +64,7 @@ function eventTarget() {
   };
 }
 
-function openRuntime({epoch = 73, holdModule = false, holdData = false, holdConnect = false,
+function openRuntime({epoch = 73, variant = 'multiplayer', holdModule = false, holdData = false, holdConnect = false,
   hasFocus = true, observeInitialization = true} = {}) {
   const trace = [], replies = new Map(), emitted = [], jobs = [], gates = new Map();
   const window = eventTarget(), document = eventTarget(), body = eventTarget();
@@ -167,7 +167,7 @@ function openRuntime({epoch = 73, holdModule = false, holdData = false, holdConn
     console, URL, URLSearchParams, Uint8Array, Int32Array, ArrayBuffer, TextDecoder, Promise, queueMicrotask,
     window, document, parent, innerWidth: 800, innerHeight: 600,
     location: {origin: ORIGIN, href: ORIGIN + '/runtime/th09/multiplayer/th09.html',
-      search: '?managedData=1&runtimeVariant=multiplayer&runtimeEpoch=' + epoch + '&gameGeneration=fixture-generation'},
+      search: '?managedData=1&runtimeVariant=' + variant + '&runtimeEpoch=' + epoch + '&gameGeneration=fixture-generation'},
     performance: {now: () => clock, mark: name => note('mark', {name})},
     Date: {now: () => 1700000000000 + clock},
     requestAnimationFrame: callback => schedule(callback, 1000 / 60, 'raf'),
@@ -343,6 +343,30 @@ function report(t, name, runtime, start, observed, goals) {
     sourcePaths, sourceIdentity, observed, goals, nativeCalls}));
   if (requireGoals) for (const [name, passed] of Object.entries(goals)) assert.equal(passed, true, 'candidate goal: ' + name);
 }
+
+test('normal rejects multiplayer configuration before connecting', async t => {
+  const runtime = openRuntime({variant: 'normal'});t.after(() => runtime.close());await runtime.ready();
+  const request = runtime.send('configure', {options: {netplayMode: 'lan'}});
+  await runtime.idle();
+  assert.equal(runtime.replies.get(request).ok, false);
+  assert.equal(runtime.trace.some(row => row.kind === 'connect-wait'), false);
+});
+
+test('rejected room commands preserve normal exit and repeated launch preserves the first frame owner', async t => {
+  const runtime = openRuntime({variant: 'normal'});t.after(() => runtime.close());await runtime.ready();
+  for (const command of ['prepare-room', 'return-room']) {
+    const request = runtime.send(command);await runtime.idle();
+    assert.equal(runtime.replies.get(request).ok, false);
+  }
+  const start = runtime.send('launch', {launchSerial: 41});
+  const duplicate = runtime.send('launch', {launchSerial: 42});
+  await runtime.idle({runTasks: true});runtime.ok(start);runtime.ok(duplicate);
+  runtime.nativeExitFrame();
+  await runtime.pumpUntil(() => runtime.emitted.some(m => m.event === 'exit' || m.event === 'error'));
+  runtime.noFatal();
+  assert.equal(runtime.emitted.find(m => m.event === 'first-frame').launchSerial, 41);
+  assert.equal(runtime.emitted.find(m => m.event === 'exit').code, 0);
+});
 
 test('launch configures post-present rollback without a URL flag before starting the loop', async t => {
   for (const [options, enabled] of [

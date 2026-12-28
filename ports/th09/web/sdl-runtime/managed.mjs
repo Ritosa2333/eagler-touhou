@@ -176,6 +176,7 @@ async function command(m,receivedLifetime=receiveLifetime()){switch(m.command){
 case 'configure':{
  const owner=core;assertLifetime(receivedLifetime,owner);if(!initializedReady)throw Error('Runtime initialization is incomplete');
  const nextOptions=m.options||{},ticket={lifetime:receivedLifetime,owner};
+ if(runtimeVariant!=='multiplayer'&&nextOptions.netplayMode==='lan')throw Error('Network play requires the multiplayer runtime');
  // A policy change cancels the old gesture before options can be replaced
  // across resource awaits. Ordinary controls/sensitivity do not take this path.
  if(configApplying||touchPolicy(nextOptions)!==appliedTouchPolicy){configApplying=ticket;neutralTouch(false);}
@@ -207,20 +208,19 @@ case 'touch-controls':{
  mappedBomb=nextBomb;mappedEscape=nextEscape;lastTouchFire=!!t.fireEnabled;
  core._th09_touch_stick(Number(t.joystickX)||0,Number(t.joystickY)||0);return {};
 }
-case 'prepare-room':{roomOwned=true;
+case 'prepare-room':{
  if(runtimeVariant!=='multiplayer'||launched)throw Error('Invalid room preview owner');
  await initializeTitle(receivedLifetime);
  if(!core._th09_room_preview(1))throw Error(err());
- roomPreview=true;core._th09_loop_start();$('#loading').textContent='';
+ roomOwned=true;roomPreview=true;core._th09_loop_start();$('#loading').textContent='';
  await new Promise(requestAnimationFrame);assertLifetime(receivedLifetime,core);
  warmRoomPeerConnection();return {presented:true};
 }
 case 'launch':{
- launchSerial=Number(m.launchSerial)||0;
  const owner=core;assertLifetime(receivedLifetime,owner);
  if(!initializedReady||configApplying)throw Error('Runtime initialization or configuration is incomplete');
  if(launched){if(!launchSettled)throw Error('Runtime launch did not complete');return {};}
- launchSettled=false;
+ launchSerial=Number(m.launchSerial)||0;launchSettled=false;
  const startupImageAt=performance.now()-(roomPreview?2000:0);performance.mark('eagler-startup-image');
  if(roomPreview){core._th09_loop_stop();if(!core._th09_room_preview(0))throw Error(err());}
  await initializeTitle(receivedLifetime);roomPreview=false;
@@ -284,12 +284,13 @@ case 'spectator-room-state':{
  netplay?.roomState(m.runId,m.waiting);return {};
 }
 case 'network-open':openNetwork();return {};
-case 'return-room':roomOwned=true;
+case 'return-room':
  if(runtimeVariant!=='multiplayer'||!core._th09_room_return)throw Error('Room menu return is unavailable');
  roomHud?.close();
  roomPreview=true;clearKeyboard();neutralTouch();core._th09_loop_stop();netplay?.close(false);netplay=null;
 
  if(!core._th09_room_return())throw Error(err());
+ roomOwned=true;
  launched=false;launchSettled=false;first=false;if(!retired)stopPending=false;core._th09_loop_start();await new Promise(requestAnimationFrame);return {presented:true};
 case 'network-cancel':networkOverlayPending=false;clearKeyboard();neutralTouch();core._th09_loop_pause(+document.hidden);canvas.focus();return {};
 default:throw Error('不支持的操作：'+m.command);}}
