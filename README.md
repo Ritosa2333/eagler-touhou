@@ -4,6 +4,6 @@
 
 - [构建和联机](docs/DEVELOPMENT.md)说明如何选中多人目标、进房和回放。
 - [多人验证](docs/DEVELOPMENT.md#多人验证)说明如何对照单席、灵界和回滚。
-- [适配记录](ADAPTATION.md)列出覆盖范围和待核项目。
+- [历史验收记录](../../archive/port-verification-20261229/th13-mp.md)列出当时的构建与验证范围。
 
 本目录[派生自普通版](../../docs/migration/th13mp-derivation-20261108.md)。原版行为依据和对照工具见[普通版开发指南](../th13/docs/DEVELOPMENT.md)。
