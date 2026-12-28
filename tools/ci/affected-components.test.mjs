@@ -21,6 +21,16 @@ test('an ordinary fix schedules its independently maintained MP source', () => {
   assert(affected.includes(mp));
   assert(!affected.includes(workspace.repositories.th20));
 });
+test('launcher-owned disk and layout inputs also schedule the actual game sources', () => {
+  for (const [file, owners] of [
+    ['pc98-disk-blocks', ['th04']], ['th03-brotli', ['th03']], ['th05-audio-layout', ['th05', 'th05mp']],
+  ]) {
+    const changes = ['launcher/lib/' + file + '.mjs'];
+    assert.deepEqual(affectedComponents(changes, workspace, builds),
+      ['launcher', ...owners.map(key => workspace.repositories[key])].sort());
+    assert.equal(frontendAffected(changes), true);
+  }
+});
 test('shared common changes schedule every declared Runtime consumer', () => {
   const affected = affectedComponents(['common/include/eagler/netplay/NetplayCore.hpp'], workspace, builds);
   for (const path of Object.values(workspace.repositories).filter(path => path.startsWith('ports/')))

@@ -3,6 +3,14 @@ import {resolve} from 'node:path';
 
 export const sourceBuildKinds = Object.freeze(['cmake', 'node', 'managed-import']);
 
+// Keep the release diff and the compiler cache on the same set of files.
+// Local linking consumes an already staged Runtime and cannot change its contents.
+export function isRuntimeSourcePath(path) {
+  return !/(^|\/)(docs|tests)(\/|$)|\.(md|rst)$|\.(test|spec)\.[cm]?[jt]sx?$/i.test(path) &&
+    !/\/audit\/source-contracts\/[^/]+-test\.cjs$/.test(path) &&
+    !/^ports\/[^/]+\/scripts\/link-runtime\.mjs$/.test(path);
+}
+
 export function readRuntimeSources(root = resolve(import.meta.dirname, '../..')) {
   const read = file => JSON.parse(readFileSync(resolve(root, 'tools/ports', file), 'utf8'));
   return {layout: read('workspace.json'), builds: read('runtime-builds.json')};
@@ -31,6 +39,13 @@ export function runtimeSource(game, variant, entry, repositories) {
   const recipe = entry.sourceBuild || definition.sourceBuild ? {...entry.sourceBuild, ...definition.sourceBuild} : null;
   if ((!recipe && entry.builder === 'cmake') || (recipe && !sourceBuildKinds.includes(recipe.kind))) {
     throw new Error(key + ': missing or unknown source build');
+  }
+  for (const field of ['commonInputs', 'launcherInputs']) {
+    const paths = recipe?.[field];
+    if (paths != null && (!Array.isArray(paths) || paths.some(input =>
+        typeof input !== 'string' || /[\\:\0]/.test(input) || input.split('/').some(part => !part || part === '.' || part === '..')))) {
+      throw new Error(`${key} invalid sourceBuild ${field}`);
+    }
   }
   return {game, variant, owner, directory: repositories[owner], recipe, definition};
 }

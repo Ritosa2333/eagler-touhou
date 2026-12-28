@@ -27,9 +27,12 @@ export function affectedComponents(files, workspace, builds) {
   // Ordinary and MP fixes require semantic review together, even when the
   // source branches were imported into two directories.
   for (const [game, entry] of Object.entries(builds.games)) {
-    const owners = Object.keys(entry.variants).map(variant =>
-      runtimeSource(game, variant, entry, workspace.repositories).directory);
-    if (owners.some(owner => affected.has(owner))) owners.forEach(owner => affected.add(owner));
+    const targets = Object.keys(entry.variants).map(variant =>
+      runtimeSource(game, variant, entry, workspace.repositories));
+    if (targets.some(({directory, recipe}) => affected.has(directory) ||
+        recipe?.launcherInputs?.some(path => files.includes('launcher/' + path)))) {
+      for (const {directory} of targets) affected.add(directory);
+    }
   }
   return [...affected].sort();
 }

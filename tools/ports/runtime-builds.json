@@ -33,6 +33,7 @@
       "candidate": "th05",
       "builder": "prebuilt",
       "sourceBuild": {
+        "launcherInputs": ["lib/th05-audio-layout.mjs"],
         "kind": "node",
         "build": [
           "scripts/build-eagler.mjs"
@@ -687,6 +688,7 @@
         }
       },
       "sourceBuild": {
+        "launcherInputs": ["lib/pc98-disk-blocks.mjs"],
         "kind": "managed-import",
         "build": [
           "scripts/build-eagler.mjs"
@@ -716,6 +718,7 @@
         }
       },
       "sourceBuild": {
+        "launcherInputs": ["lib/th03-brotli.mjs"],
         "kind": "managed-import",
         "build": [
           "scripts/build-eagler.mjs"
