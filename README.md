@@ -1,6 +1,6 @@
 # 妖精大战争 · Web 多人联机
 
-[适配检查](ADAPTATION.md)
+[历史验收记录](../../archive/port-verification-20261229/th128-mp.md)
 
 多人模式以独立的合作 Runtime 与作者 Launcher 的联机大厅对接。双人、三人共享同一个原生战场，机体、干劲、Z 蓄力和完美冻结各自独立。四档主线、A/B/C 路线和 Extra 使用原作关卡；Extra 无需单机解锁。房主选择后续路线，挑战模式独立设置。多人入口不加载 thprac。
 
