@@ -464,12 +464,7 @@
      const bool type25Cancel=bank->scripts.size()>371&&std::any_of(bank->scripts[371].commands.begin(),bank->scripts[371].commands.end(),[](const auto& command){return command.op==88;});
      const bool rainbowCancel=bank->scripts.size()>377&&std::any_of(bank->scripts[377].commands.begin(),bank->scripts[377].commands.end(),[](const auto& command){return command.op==88;});
      const bool sibling369Cancel=bank->scripts.size()>369&&std::any_of(bank->scripts[369].commands.begin(),bank->scripts[369].commands.end(),[](const auto& command){return command.op==88;});
-@@ -51,12 +43,9 @@
-     std::unordered_map<int,size_t> deathChildren;
-     auto reject = [&error](const std::string& reason) { error = "cancellation " + reason; return false; };
-     std::vector<int> scripts{83,84,175,CancelScript,ChildScript};
--    const bool frozenPointEffect=bank->scripts[104].commands.size()>1;
--    if(frozenPointEffect)scripts.push_back(104);
+@@ -56,7 +48,6 @@
      if(deathPrograms)for(int script=85;script<=97;++script)scripts.push_back(script);
      if(largeCancel){scripts.push_back(374);scripts.push_back(375);}
      if(ovalCancel){scripts.push_back(380);scripts.push_back(381);}
@@ -477,7 +472,7 @@
      if(coloredPrograms)for(int script=336;script<=367;++script)if(script!=CancelScript&&script!=ChildScript)scripts.push_back(script);
      if(type25Cancel){scripts.push_back(370);scripts.push_back(371);}
      if(rainbowCancel){scripts.push_back(376);scripts.push_back(377);}
-@@ -135,7 +124,7 @@
+@@ -135,7 +126,7 @@
                      if(command.mask||command.words[0]!=382||++sibling383Children>3)return reject("unproved sibling383 cancellation children");
                  }else if(script==370){
                      return reject("unproved type25 cancellation child-of-child");
@@ -486,7 +481,7 @@
                      if(command.mask||command.words[0]!=std::uint32_t(script-1)||++coloredChildren[script]>2)return reject("unproved color cancellation children");
                  }else if(script!=CancelScript||command.mask||command.words[0]!=ChildScript||++childCount>2)
                      return reject("unproved child program or child-of-child creation");
-@@ -143,7 +132,7 @@
+@@ -143,7 +134,7 @@
              if(script>=85&&script<=97&&opcode==4)return reject("unproved death program loop");
              if((script==374||script==375||script==380||script==381)&&(opcode==4||opcode==5||(opcode>=28&&opcode<=39)))return reject("unproved large cancellation loop");
              if((script==368||script==369||script==372||script==373||script==378||script==379||script==382||script==383)&&(opcode==4||opcode==5||(opcode>=28&&opcode<=39)))return reject("unproved sibling cancellation loop");
@@ -495,11 +490,7 @@
              if((script==370||script==371)&&(opcode==4||opcode==5||(opcode>=28&&opcode<=39)))return reject("unproved type25 cancellation loop");
              if (script == CancelScript && (opcode == 4 || opcode == 5 || (opcode >= 28 && opcode <= 39)))
                  rootBranches = true;
-@@ -152,11 +141,9 @@
-     if (childCount && rootBranches)
-         return reject("repeating child creation is unproved");
-     reservations = {{83, 1}, {84, 1}, {175, 1}, {CancelScript, 1 + childCount}};
--    if(frozenPointEffect)reservations[104]=1;
+@@ -156,7 +147,6 @@
      if(deathPrograms)for(const int script:{85,88,91,94})reservations[script]=1+deathChildren[script];
      if(largeCancel)reservations[375]=1+largeChildren;
      if(ovalCancel)reservations[381]=1+ovalChildren;
@@ -507,7 +498,7 @@
      if(coloredPrograms)for(int script=337;script<=367;script+=2)reservations[script]=1+coloredChildren[script];
      if(coloredPrograms)reservations[CancelScript]=1+coloredChildren[CancelScript];
      if(type25Cancel)reservations[371]=1+type25Children;
-@@ -514,11 +501,7 @@
+@@ -514,11 +504,7 @@
      }
      configureRuntime();
      ExecutionGuard guard(executing_);
@@ -520,7 +511,7 @@
      return reconcile(error);
  }
  
-@@ -546,7 +529,7 @@
+@@ -546,7 +532,7 @@
          return false;
      auto* node = scene_.find(handle);
      const int script=node?node->vm.state().script:-1;
@@ -1526,19 +1517,7 @@
  #include "PlayerShotMotion.hpp"
  #include <algorithm>
  #include <limits>
-@@ -22,11 +23,6 @@
- }
- bool ItemHost::setCollectHost(CollectHost host){if(executing_)return false;collect_=std::move(host);return true;}
- bool ItemHost::setMissHost(std::function<bool(std::string&)> host){if(executing_)return false;miss_=std::move(host);return true;}
--bool ItemHost::setFrozenPointBirthHost(std::function<bool(Position,std::string&)> host){
--    if(executing_)return false;
--    frozenPointBirth_=std::move(host);
--    return true;
--}
- bool ItemHost::enableIceItems(float attractionSpeed,std::string& error){
-     error.clear();
-     if(!loaded_||executing_||iceEnabled_||!failure_.empty()||!std::isfinite(attractionSpeed)||attractionSpeed<=0||attractionSpeed>128){
-@@ -34,29 +30,20 @@
+@@ -34,29 +35,20 @@
      }
      nativeAttractionSpeed_=attractionSpeed;iceEnabled_=true;return true;
  }
@@ -1556,8 +1535,7 @@
  }
  bool ItemHost::spawn(int kind,Position position,float angle,float speed,std::string& error){
      error.clear();if(executing_||!loaded_||!failure_.empty())return fail(failure_.empty()?"item host unavailable or reentered":failure_,error);
--    if(kind<1||kind>9||kind==5||kind==6||kind==7||!valid(position)
-+    if(kind<1||kind>9||kind==4||kind==5||kind==6||kind==7||!valid(position)
+     if(kind<1||kind>9||kind==5||kind==6||kind==7||!valid(position)
          ||(kind==9&&(!iceEnabled_||angle!=0||speed!=0)))return fail("unimplemented item birth kind/position",error);
      auto free=slots_.end();int delay=0;
      if(kind==9){
@@ -1570,17 +1548,17 @@
      }else free=std::find_if(slots_.begin(),slots_.begin()+Capacity,[](const auto& slot){return !slot;});
      if((kind!=9&&free==slots_.begin()+Capacity)||free==slots_.end())return true;
      const auto motion=playershot::computeShotMotion(angle,speed);
-@@ -65,26 +52,20 @@
+@@ -65,26 +57,25 @@
      candidate->id=nextId_++;candidate->kind=kind==1?2:kind;candidate->position=position;
      if(kind!=9)candidate->position.x=std::clamp(position.x,-192.f,192.f);
      candidate->velocity={motion->velocity.x,motion->velocity.y,0};
 -    if(kind==9){candidate->state=5;candidate->delay=delay;*free=std::move(candidate);return true;}
--    if(kind==4){
--        candidate->state=3;
--        if(!frozenPointBirth_||!frozenPointBirth_(candidate->position,error)||!error.empty())
--            return fail(error.empty()?"required frozen point item birth effect rejected":error,error);
--    }
 +    if(kind==9){th128::coopitems::born(candidate->id);candidate->state=5;candidate->delay=delay;*free=std::move(candidate);return true;}
+     if(kind==4){
+         candidate->state=3;
+         if(!frozenPointBirth_||!frozenPointBirth_(candidate->position,error)||!error.empty())
+             return fail(error.empty()?"required frozen point item birth effect rejected":error,error);
+     }
      auto context=runtime(*candidate);
      if(!candidate->primary.bind(registry_,0,candidate->kind+232,context)||candidate->primary.faulted()||
         !candidate->secondary.bind(registry_,0,candidate->kind+252,context)||candidate->secondary.faulted()||!candidate->fault.empty())
@@ -1600,7 +1578,7 @@
          if(item.state==5){
              if(--item.delay>=0)continue;
              item.state=2;auto context=runtime(item);
-@@ -97,18 +78,18 @@
+@@ -97,18 +88,18 @@
              if(item.velocity.y>=0){item.state=3;item.attractionSpeed=nativeAttractionSpeed_;}
              else if(item.position.y>472){
                  if(!miss_||!miss_(error)||!error.empty())return fail(error.empty()?"required ice item miss update":error,error);
@@ -1622,7 +1600,7 @@
                  }
              }
          }
-@@ -123,12 +104,11 @@
+@@ -123,12 +114,11 @@
              if(playerState==4){item.state=1;item.velocity={};}
          }
          if(playerState!=2){
@@ -1639,7 +1617,7 @@
          }
 --- a/src/game/ItemHost.hpp
 +++ b/src/game/ItemHost.hpp
-@@ -19,13 +19,11 @@
+@@ -19,13 +19,12 @@
      static constexpr std::size_t IceCapacity=100;
      bool load(std::span<const std::uint8_t> animation,std::string& error);
      bool spawn(int kind,Position position,float angle,float speed,std::string& error);
@@ -1648,13 +1626,13 @@
      using CollectHost=std::function<bool(int,Position,int,std::string&)>;
      bool setCollectHost(CollectHost host);
      bool setMissHost(std::function<bool(std::string&)> host);
--    bool setFrozenPointBirthHost(std::function<bool(Position,std::string&)> host);
+     bool setFrozenPointBirthHost(std::function<bool(Position,std::string&)> host);
      bool enableIceItems(float attractionSpeed,std::string& error);
 -    bool setLegacyAttractionSpeed(float attractionSpeed,std::string& error);
      IceState iceState() const;
      std::vector<Snapshot> snapshots() const;
  private:
-@@ -42,7 +40,6 @@
+@@ -42,7 +41,6 @@
      anm::Registry registry_;
      std::vector<std::unique_ptr<Item>> slots_=std::vector<std::unique_ptr<Item>>(Capacity+IceCapacity);
      unsigned iceCursor_=0,iceBirths_=0;
@@ -1662,14 +1640,6 @@
      bool iceEnabled_=false;
      float nativeAttractionSpeed_=5;
      std::uint32_t nextId_=1;
-@@ -50,7 +47,6 @@
-     std::string failure_;
-     CollectHost collect_;
-     std::function<bool(std::string&)> miss_;
--    std::function<bool(Position,std::string&)> frozenPointBirth_;
-     anm::Runtime runtime(Item& item);
-     bool fail(std::string reason,std::string& error);
- };
 --- a/src/game/ItemRules.cpp
 +++ b/src/game/ItemRules.cpp
 @@ -10,9 +10,7 @@
@@ -2740,16 +2710,7 @@
  std::array<int,2> StageWorld::sceneControl() const{return sceneControl_;}
  bool StageWorld::setMessageHost(MessageStart start,MessageGate gate,bullet::Manager::Cancellation cancellation,std::string& error){
      error.clear();
-@@ -518,7 +496,7 @@
-     started_=false;executing_=false;entityRetirementCompleted_=true;return true;
- }
- 
--bool StageWorld::advancePhase(Entity& entity,bool immediate,bool iceDamage) {
-+bool StageWorld::advancePhase(Entity& entity,bool immediate) {
-     enemy::PhaseContext context;
-     context.records=entity.state.phases;context.timer=entity.state.phaseTimer;
-     context.life=entity.state.life;context.remaining=entity.state.phaseRemaining;context.threshold=entity.state.phaseThreshold;
-@@ -531,15 +509,18 @@
+@@ -531,15 +509,19 @@
      phaseCountdown_=decision->next.countdown;managerVariables_[2]=decision->next.managerWord18;
      phaseSpell_=decision->next.spell;
      if(!decision->target.empty()){
@@ -2758,7 +2719,7 @@
          phaseTransitions_.push_back({frame_,entity.state.id,decision->target,entity.state.life,decision->timedOut});
          const auto* target=linked_.find(decision->target);
          if(!target||target->instructions.empty())return fail("invalid phase continuation entry: "+decision->target);
--        if(iceDamage)entity.state.drop=enemy::upgradeFrozenPointDrops(entity.state.drops);
+         if(iceDamage)entity.state.drop=enemy::upgradeFrozenPointDrops(entity.state.drops);
          if(!entity.vm->start(decision->target,std::uint8_t(1u<<difficulty_)))return fail("phase ECL context reset failed: "+decision->target);
          entity.state.entry=decision->target;
          entity.state.active=true;
@@ -2770,7 +2731,7 @@
      }
      return true;
  }
-@@ -547,6 +528,7 @@
+@@ -547,6 +529,7 @@
  bool StageWorld::synchronizeBoss(Entity& entity,const std::string& target){
      const auto* subroutine=linked_.find(target);
      if(!subroutine||subroutine->instructions.empty())return fail("ECL613 cross-Boss target is missing: "+target);
@@ -2778,7 +2739,7 @@
      entity.state.entry=target;
      entity.state.active=true;
      entity.state.phaseTimer={-1,0,0,0x4b6f58,1};
-@@ -628,11 +610,15 @@
+@@ -628,11 +611,15 @@
      } else entity.state.flags|=0x20000U;
      if(!error_.empty())return false;
      if(!run(entity))return false;
@@ -2795,25 +2756,7 @@
          catch(...){return fail("enemy damage host threw");}
          if(!sample||!reason.empty()||!error_.empty())return fail(reason.empty()?"enemy damage host rejected":reason);
          const auto plan=shotenemy::planEnemyDamageAfterCompletedQuery(sample->query,{sample->playerState,sample->controlDamageBypass,
-@@ -643,8 +629,7 @@
-         if(plan.continuation==shotenemy::DamageContinuation::NeedsSpellModeSnapshot)return fail("unresolved spell-mode snapshot at 0x416619");
-         if(plan.continuation==shotenemy::DamageContinuation::NeedsNativeContinuation){
-             const auto transitions=phaseTransitions_.size();
--            const bool iceDamage=sample->query.outFlag!=0;
--            if(!advancePhase(entity,true,iceDamage))return false;
-+            if(!advancePhase(entity,true))return false;
-             phaseSwitched=phaseTransitions_.size()!=transitions;
-             if(!entity.state.active){retireLocal(entity);return error_.empty();}
-             entity.state.lifeWords[2]=entity.state.lifeWords[0];entity.state.lifeWords[4]=0;
-@@ -652,7 +637,6 @@
-                 if(entity.state.flags&0x1000000u){
-                     if(!phaseSwitched)return fail("registered boss death/phase continuation has no authored target");
-                 }else{
--                    if(iceDamage&&!phaseSwitched)entity.state.drop=enemy::upgradeFrozenPointDrops(entity.state.drops);
-                     if(!additionalDropsSupported_&&std::any_of(entity.state.drops.words.begin()+1,entity.state.drops.words.end(),[](auto count){return count!=0;}))
-                         return fail("unimplemented additional drop list lifecycle at 0x4148e0");
-                     if(!enemyDeathHost_)return fail("unimplemented enemy death lifecycle at 0x417370");
-@@ -667,9 +651,10 @@
+@@ -667,9 +654,10 @@
          }
      }
      if(!phaseSwitched&&!advancePhase(entity))return false;
@@ -2827,7 +2770,7 @@
          std::string reason;
          try{if(!enemyContactHost_(entity.state,entity.hurtbox,reason)||!reason.empty()||!error_.empty())
              return fail(reason.empty()?"enemy body contact host rejected":reason);}
-@@ -696,14 +681,12 @@
+@@ -696,14 +684,12 @@
              auto binding=entity.animation;binding.bank=entity.state.animationBanks[0];
              const auto request=enemy::animationSlot(binding,0,int(script),entity.state.flags);
              if(!request)return fail("invalid original primary motion animation binding");
@@ -2844,7 +2787,7 @@
          }
      }
      if(enemyHitFeedbackHost_){
-@@ -880,11 +863,7 @@
+@@ -880,11 +866,7 @@
      state.originalIdentifier=originalIdentities_.construct();
      if(request.mode==1)state.flags|=0x100000U;
      if(request.life>=1000)state.flags|=0x80000000U;
@@ -2857,7 +2800,7 @@
      state.life=request.life;state.score=request.score;state.drop=request.drop;
      state.drops.words[0]=request.drop;
      state.lifeWords={std::uint32_t(request.life),std::uint32_t(request.life),0,0,0,0};
-@@ -898,7 +877,7 @@
+@@ -898,7 +880,7 @@
      {
          std::string hostDomainError;
          if(!entity->vm->enableOriginalHostMissDomain(hostDomainError))return fail(hostDomainError),nullptr;
@@ -2866,7 +2809,7 @@
      }
      auto* result=entity.get();
      entities_.push_back(std::move(entity));
-@@ -911,14 +890,6 @@
+@@ -911,14 +893,6 @@
          const bool success=localEnemyPasses_?updateLocal(*result):run(*result);
          --birthDepth_;
          if(!success)return nullptr;
@@ -2881,7 +2824,7 @@
          if(localEnemyPasses_&&result->state.active)appendLocal(*result);
      }
      return result;
-@@ -970,7 +941,7 @@
+@@ -970,7 +944,7 @@
      }
      if(identifier==-9944){
          if(!playerAimConfigured_)return std::nullopt;
@@ -2890,7 +2833,7 @@
          if(!std::isfinite(dx)||!std::isfinite(dy))return std::nullopt;
          const float distance=float(std::sqrt(double(dx*dx+dy*dy)));
          if(!std::isfinite(distance))return std::nullopt;
-@@ -1009,7 +980,10 @@
+@@ -1009,7 +983,10 @@
          }
          return std::nullopt;
      }
@@ -2902,7 +2845,7 @@
      if(identifier==-9959)return ecl::Value::integer(difficulty_);
      if(identifier>=-9953&&identifier<=-9950)return ecl::Value::integer(difficulty_==identifier+9953);
      if(identifier>=-9985&&identifier<=-9982)return ecl::Value::integer(std::bit_cast<std::int32_t>(entity.variables[std::size_t(identifier+9985)]));
-@@ -1025,7 +999,7 @@
+@@ -1025,7 +1002,7 @@
          if(identifier==-10000)return ecl::Value::integer(std::int32_t(random_.next32()&0x7FFFFFFF));
          return std::nullopt;
      }
@@ -2911,7 +2854,7 @@
      if(identifier==-9963||identifier==-9962){
          const std::uint32_t owner=bosses_.owners[0];
          if(owner)
-@@ -1048,34 +1022,12 @@
+@@ -1048,34 +1025,12 @@
      case -9981:case -9980:return ecl::Value::floating(std::bit_cast<float>(entity.variables[std::size_t(4+identifier+9981)]));
      case -9989:{
          if(!bulletsConfigured_)return std::nullopt;
@@ -2947,7 +2890,7 @@
  }
  
  bool StageWorld::host(Entity& entity,ecl::HostCall& call) {
-@@ -1083,13 +1035,24 @@
+@@ -1083,13 +1038,24 @@
      const auto opcode=instruction.opcode;
      const auto fixed=[&](std::size_t parameters){return instruction.parameterCount==parameters&&instruction.rawWords.size()==parameters;};
      if(opcode==418){
@@ -2976,7 +2919,7 @@
      }
      if(opcode==426){
          float radius=0;if(!fixed(1)||!call.readFloat(0,radius)||!std::isfinite(radius))return false;
-@@ -1266,7 +1229,7 @@
+@@ -1266,7 +1232,7 @@
          if(*liveLasers!=0){
              if(!laserHost_)return fail("ECL445 live count has no current typed laser owner");
              std::string reason;
@@ -2985,7 +2928,7 @@
          }
          return true;
      }
-@@ -1356,7 +1319,7 @@
+@@ -1356,7 +1322,7 @@
          if(!fixed(3))return false;
          if(!entity.movementArea)return fail("enemy312 requires explicit original404 movement area");
          if(!playerAimConfigured_)return fail("enemy312 requires explicit actual player context");
@@ -2994,7 +2937,7 @@
          if(!direction)return fail("unsupported enemy312 original direction domain");
          std::int32_t mode=0,duration=0;float speed=0;
          if(!call.readInteger(1,mode)||!call.readFloat(2,speed)||!call.readInteger(0,duration))return false;
-@@ -1496,6 +1459,7 @@
+@@ -1496,6 +1462,7 @@
      if(opcode==411){
          std::int32_t life=0;
          if(!fixed(1)||!call.readInteger(0,life))return false;
@@ -3002,7 +2945,7 @@
          enemy::setLife(entity.state.lifeWords,entity.state.flags,life);entity.state.life=life;return true;
      }
      if(opcode==22) {
-@@ -1581,7 +1545,7 @@
+@@ -1581,7 +1548,7 @@
          std::string error;
          const auto profile=bulletProfiles_.find(emitter.type);
          if(profile==bulletProfiles_.end())return fail("unimplemented bullet type profile: "+std::to_string(emitter.type));
@@ -3011,7 +2954,7 @@
          entity.emitters[std::size_t(slot)]=emitter;
          entity.state.emitter0=entity.emitters[0];
          return true;
-@@ -1616,7 +1580,7 @@
+@@ -1616,7 +1583,7 @@
          for(const auto* source:eligible){
              const auto origin=bullet::emissionOrigin(emitter,source->state.position);
              emitter.positionX=origin.x;emitter.positionY=origin.y;emitter.positionZ=origin.z;
@@ -3020,7 +2963,7 @@
          }
          entity.state.emitter0=emitter;
          return true;
-@@ -1849,7 +1813,16 @@
+@@ -1849,7 +1816,16 @@
      if(bullets_.activeCount()!=0&&!bullets_.hasUpdater())return fail("bullet update collision/animation/ETEX scheduling is not implemented");
      operationError_.clear();
      instructionsThisTick_=0;
@@ -3038,7 +2981,7 @@
      executing_=true;
      if(localEnemyPasses_) {
          auto* current=localHead_;
-@@ -1881,6 +1854,7 @@
+@@ -1881,6 +1857,7 @@
              }
              if(!ready&&activeThpracChapter_&&thpracTerminalDrain_){std::string reason;ready=thpracTerminalDrain_(reason);if(!ready&&!reason.empty())fail(reason);}
              if(!ready&&replayTerminalDrain_){std::string reason;ready=replayTerminalDrain_(reason);if(!ready&&!reason.empty())fail(reason);}
@@ -3088,7 +3031,7 @@
      EclEffectHost eclEffectHost_;
      std::array<int,2> sceneControl_{};
      MessageStart messageStart_;
-@@ -267,13 +260,12 @@
+@@ -267,7 +260,6 @@
      Entity* create(const enemy::SpawnRequest& request,bool root);
      bool install(Entity& entity);
      bool host(Entity& entity,ecl::HostCall& call);
@@ -3096,13 +3039,6 @@
      std::optional<ecl::Value> reference(Entity& entity,std::int32_t identifier,bool floating);
      bool run(Entity& entity,bool allowEnemyCallback=true);
      bool runDeathSubroutine(Entity& entity);
-     bool runEnemyCallback(Entity& entity);
-     bool updateLocal(Entity& entity);
--    bool advancePhase(Entity& entity,bool immediate=false,bool iceDamage=false);
-+    bool advancePhase(Entity& entity,bool immediate=false);
-     bool synchronizeBoss(Entity& entity,const std::string& target);
-     void appendLocal(Entity& entity);
-     void retireLocal(Entity& entity);
 --- a/src/game/TouchMotion.hpp
 +++ b/src/game/TouchMotion.hpp
 @@ -21,11 +21,11 @@
@@ -4183,20 +4119,7 @@
          if(!reward){error="unimplemented item reward kind at 0x428b52";return false;}
          scoreRaw=std::min(scoreRaw+*reward/10,999999999);
          if(scorePopups.size()>=10)scorePopups.erase(scorePopups.begin());
-@@ -3036,12 +3096,6 @@
-         grazeSounds.push_back({38,position.x});return true;
-     });
-     candidateItems->setMissHost([](std::string&){itemScalar=std::clamp(itemScalar-4,-1024,1024);return true;});
--    candidateItems->setFrozenPointBirthHost([](th128::item::Position position,std::string& error){
--        if(grazeSounds.size()>=65536){error="frozen point item sound journal budget";return false;}
--        if(!cancellationEffects->spawn(104,320+position.x,16+position.y,position.z,23,error))return false;
--        grazeSounds.push_back({50,0});
--        return true;
--    });
-     candidateCancellations->setGameRandom([]{return world->effectGameRandom32();});
-     candidate->setRandomSources([]{return world->effectGameRandom32();},{});
-     auto* visualRuntime=candidate.get();
-@@ -3177,7 +3231,6 @@
+@@ -3177,7 +3237,6 @@
          const auto found=bulletAnimations.find(bullet.id);
          if(found==bulletAnimations.end()||(found->second.hasSecondary&&bullet.type!=25)){error="ECL radius cancel requires an owned single-VM bullet";return false;}
          if(!bulletVisuals->interrupt(found->second,1,error))return false;
@@ -4204,7 +4127,7 @@
          if(bullet.cancellationScript>=0){
              if(!cancellationEffects->spawn(bullet.cancellationScript,320+bullet.state.position.x,16+bullet.state.position.y,bullet.state.position.z,23,error))return false;
          }
-@@ -3194,8 +3247,7 @@
+@@ -3194,8 +3253,7 @@
      if(!world->setAnimationHost([](const th128::AnimationBirth& birth,std::string& error){
          const auto& request=birth.request;
          if(request.script<0)return enemyVisuals->retireSlot(birth.entity,request.slot,error);
@@ -4214,7 +4137,7 @@
      },[](std::uint32_t entity){if(!enemyVisuals->removeOwner(entity))throw std::runtime_error("actual enemy visual retirement rejected");},operationError))return 0;
      if(!world->setEnemyHitFeedbackHost([](const th128::EnemySnapshot& enemy,const th128::enemy::HitFeedbackInput& input,std::string& error){
          return enemyVisuals->applyHitFeedback(enemy.id,input,error);
-@@ -3210,8 +3262,6 @@
+@@ -3210,8 +3268,6 @@
          return enemyVisuals->primaryAppearanceBounds(entity.id,entity.animationBanks[0],entity.animation[0],error);
      },operationError))return 0;
      bulletProfiles[8]=std::move(candidateProfile);
@@ -4223,7 +4146,7 @@
      bulletAnimations.clear();bulletVisuals=std::move(candidate);
      cancellationEffects=std::move(candidateCancellations);
      itemHost=std::move(candidateItems);
-@@ -3232,7 +3282,6 @@
+@@ -3232,7 +3288,6 @@
          ||!visuals->load(3,{static_cast<const std::uint8_t*>(boss),bossSize},operationError))return 0;
      if(!candidate->setEventHost([](const th128::message::Event& event,std::string& error){
          if(event.opcode==30){
@@ -4231,7 +4154,7 @@
              if(!routeChoiceConfigured)return messageVisuals->event(event,error);
              if(routeChoiceStarted){error="original MSG30 route choice was already started";return false;}
              if(!routeChoice->start({routeChoiceStage,routeChoiceMessage78,routeChoiceMessage80},error)){
-@@ -3241,6 +3290,7 @@
+@@ -3241,6 +3296,7 @@
              routeChoiceStarted=true;return true;
          }
          if(event.opcode==21){
@@ -4239,7 +4162,7 @@
              if(normalTerminal.resourcesConfigured||replayTerminal.configured){
                  th128::stage::StageSettlementCallbacks callbacks;
                  callbacks.setClearFlag=[](std::string& failure){return playerHit->applyStageClearStart(failure);};
-@@ -3316,15 +3366,7 @@
+@@ -3316,15 +3372,7 @@
              context.message78=stageTransitionMessage78;
              context.session={stageSessionPresent!=0,stageSessionField74};
              std::optional<std::int32_t> confirmedRouteMessage78;
@@ -4256,7 +4179,7 @@
                  const auto result=routeChoice->result();
                  if(!result){error="stage transition requires a confirmed route-choice result";return false;}
                  if(stageTransitionMessage78!=0&&stageTransitionMessage78!=*result){
-@@ -3366,11 +3408,9 @@
+@@ -3366,11 +3414,9 @@
                                                          std::string&){
                  scoreRaw=settlement.context.score;
                  stageManager=settlement.context.manager;
@@ -4268,7 +4191,7 @@
              if(confirmedRouteMessage78)stageTransitionMessage78=*confirmedRouteMessage78;
              const auto settlement=stageTransition->settlementState();
              scoreRaw=settlement.context.score;
-@@ -3381,9 +3421,9 @@
+@@ -3381,9 +3427,9 @@
              if(event.entry!=1){error="original MSG22 is only accepted in the post-Boss entry";return false;}
              if(normalTerminal.resourcesConfigured&&!ordinaryTerminalContinuationReady(error))return false;
              if(replayTerminal.configured&&(!replayTerminalIdentityReady(error)||!replayTerminal.begun))return false;
@@ -4280,7 +4203,7 @@
              if(plan.status!=th128::message::Msg22Status::BgmFadeOut){
                  error="original MSG22 fade request is unsupported for the current stage";return false;
              }
-@@ -3395,11 +3435,13 @@
+@@ -3395,11 +3441,13 @@
              musicControl.immediate=plan.request.immediate;
              musicControl.acknowledged=false;
              musicControl.active=true;
@@ -4294,7 +4217,7 @@
          if(event.opcode==0&&replayTerminal.begun){
              if(event.entry!=1||replayTerminal.messageDone||!replayTerminalIdentityReady(error)){if(error.empty())error="Replay terminal MSG0 order differs";return false;}
              replayTerminal.messageDone=true;
-@@ -3419,7 +3461,7 @@
+@@ -3419,7 +3467,7 @@
          if(event.opcode==11){if(grazeSounds.size()>=65536){error="message confirm sound journal budget";return false;}grazeSounds.push_back({0,0});}
          return true;
      },operationError))return 0;
@@ -4303,7 +4226,7 @@
          [](th128::bullet::Birth& bullet,std::string& error){
              const auto found=bulletAnimations.find(bullet.id);
              if(found==bulletAnimations.end()){error="MSG clear requires its actual owned bullet visual";return false;}
-@@ -3468,7 +3510,7 @@
+@@ -3468,7 +3516,7 @@
      if(!candidate->load({static_cast<const std::uint8_t*>(front),size},operationError))return 0;
      if(!messages->setExternalWait({
          [](const th128::message::Event& event,std::string& error){
@@ -4312,7 +4235,7 @@
              if(!routeChoiceConfigured||!routeChoiceStarted){error="route choice external wait owner is not started";return false;}
              return true;
          },
-@@ -3501,7 +3543,7 @@
+@@ -3501,7 +3549,7 @@
              &&stageCarry.gameRandomRestored&&stageCarry.preInitBound&&stageCarry.restoredGeneration==worldGeneration
              &&stageCarry.targetWorldName==worldStartedName&&stageCarry.targetDifficulty==worldStartDifficulty
              &&stageCarry.difficulty==worldStartDifficulty&&stageCarry.nextId==currentId&&stageCarry.nextProgress==progress;
@@ -4321,7 +4244,7 @@
              if(world->faulted()||world->frame()!=0||worldTickExecuting||replayTerminal.configured
                  ||normalTerminal.resourcesConfigured||debugTerminal.configured||stageTransitionConfigured
                  ||normalRecord||normalReplay||world->thpracChapter()||thpracReplay.record||ordinaryRecordOwner.configured
-@@ -3509,8 +3551,7 @@
+@@ -3509,8 +3557,7 @@
                  ||!messagesConfigured||!playerConfigured||!playerShotGroupsConfigured
                  ||!stageControl.initialized()||!stageControl.sessionConstructed()
                  ||stageControl.current()!=7||stageControl.pending()!=7||stageControl.gateSet()
@@ -4331,7 +4254,7 @@
                  ||replayPlayback.generation()!=worldGeneration||replayPlayback.stage()!=unsigned(currentId)
                  ||replayPlayback.rank()!=unsigned(worldStartDifficulty)||replayPlayback.pending()||replayPlayback.consumed()
                  ||currentStageProgress!=progress||gate74||message78||sessionPresent!=1||sessionField74
-@@ -3611,10 +3652,13 @@
+@@ -3611,10 +3658,13 @@
          operationError="active Perfect Freeze cannot be represented in the opaque stage carry";return 0;
      }
      StageCarryRecord candidate;
@@ -4348,7 +4271,7 @@
      if(!transition.controlActionRecreate){
          operationError="stage carry capture requires the old source RecreateSession request";return 0;
      }
-@@ -3627,7 +3671,7 @@
+@@ -3627,7 +3677,7 @@
      if(stageTransitionSerialNext==0)stageTransitionSerialNext=1;
      candidate.sourceGeneration=worldGeneration;
      candidate.sourceCurrentId=transition.currentId;
@@ -4357,7 +4280,7 @@
      candidate.nextId=transition.nextId;
      candidate.nextProgress=transition.nextProgress;
      candidate.sourceControlCurrent=transition.controlCurrent;
-@@ -3663,16 +3707,9 @@
+@@ -3663,16 +3713,9 @@
              operationError="ordinary Replay carry requires its completed actual native input history";return 0;
          }
          candidate.sourcePlaybackComplete=true;
@@ -4374,7 +4297,7 @@
      candidate.pointValueRaw=pointValueRaw;
      candidate.motivationRaw=motivationRaw;
      candidate.motivationFlag=motivationFlag;
-@@ -3744,15 +3781,12 @@
+@@ -3744,15 +3787,12 @@
      }
      if(!validStageCarryValues(stageCarry,operationError))return 0;
      std::string restoreError;
@@ -4392,7 +4315,7 @@
      stageCarry.preInitDisplayRandom=stageCarry.displayRandom;
      stageCarry.preInitBound=true;
      stageCarry.gameRandomRestored=true;
-@@ -3806,27 +3840,24 @@
+@@ -3806,27 +3846,24 @@
      if(!perfectHud->charge(stageCarry.perfectCharge,operationError)){
          world->reportRuntimeFault(operationError);return 0;
      }
@@ -4425,7 +4348,7 @@
      playerWindowControl.perfectCharge4b4d70=stageCarry.perfectCharge;
      shotDifficulty=stageCarry.shotDifficulty;
      restoreDebugCarry(stageCarry);
-@@ -3899,11 +3930,6 @@
+@@ -3899,11 +3936,6 @@
  }
  const char* th128_world_flow_capabilities() {
      return "{\"protocol\":1,\"opaqueCarry\":true,\"tokenAck\":true,\"ordinaryTransitions\":true,\"terminalCarry\":true,\"terminalTransitions\":false,\"initialContext\":\"explicit-diagnostic\",\"supportedBulletTypes\":[4,6,8,9,10,13,16,18,20,21,23,24,25,29,30,32],\"perfectFreezeNormalEmptyLasers\":true}";
@@ -4437,7 +4360,7 @@
  }
  const char* th128_world_message_state(){static std::string result;std::ostringstream text;writeMessageState(text);result=text.str();return result.c_str();}
  int th128_world_spell_medals_restore(const void* data,unsigned size){
-@@ -4314,10 +4340,7 @@
+@@ -4314,10 +4346,7 @@
          if(!normalReplay){normalReplay=std::make_shared<th128::record::NativeRunReplay>();normalReplayOrigin=seconds;normalReplayClock=seconds;}
          if(normalReplay->configuredFor(stage))throw std::runtime_error("normal replay stage already bound");
          normalReplay->begin(stage,unsigned(worldStartDifficulty),boundSeed,*group,unsigned(originalContinueCount),scoreRaw,pointValueRaw,motivationRaw,playerWindowControl.perfectCharge4b4d70,cumulativeFrozenArea,playerRaw.horizontal,playerRaw.vertical,grazeGlobals.grazeCount);
@@ -4449,7 +4372,7 @@
          bindOrdinaryTerminalAfterReplayBegin();
          normalReplayClockPending=false;return 1;
      }catch(const std::exception& failure){operationError=failure.what();return 0;}
-@@ -4411,7 +4434,7 @@
+@@ -4411,7 +4440,7 @@
          operationError="recorded stage header resources or original initialized owners differ";return 0;
      }
      if(!perfectHud->charge(perfect,operationError))return 0;
@@ -4458,7 +4381,7 @@
      grazeGlobals.grazeCount=graze;
      playerWindowControl.perfectCharge4b4d70=perfect;originalContinueCount=int(word(32));return 1;
  }
-@@ -4458,7 +4481,6 @@
+@@ -4458,7 +4487,6 @@
          <<",\"rank\":"<<replayPlayback.rank()<<",\"generation\":"<<replayPlayback.generation()
          <<",\"consumed\":"<<replayPlayback.consumed()<<",\"frames\":"<<replayPlayback.frames()
          <<",\"complete\":"<<(replayPlayback.active()&&replayPlayback.consumed()==replayPlayback.frames()?"true":"false")
@@ -4466,7 +4389,7 @@
          <<",\"auxiliaryKnown\":"<<(auxiliary.has_value()?"true":"false")<<",\"auxiliaryLive\":";
      if(auxiliary)output<<(*auxiliary?"true":"false");else output<<"null";
      if(thpracReplay.playback)output<<",\"worldFrames\":"<<thpracReplay.playbackWorldFrames<<",\"worldConsumed\":"<<world->frame()<<",\"auxiliaryConsumed\":"<<thpracReplay.auxiliaryCursor<<",\"auxiliaryFrames\":"<<thpracReplay.auxiliary.size();
-@@ -4474,87 +4496,35 @@
+@@ -4474,87 +4502,35 @@
      replayPlayback.cancel();thpracReplay.playback=false;thpracTools.playback=false;nativeTouch={};ordinaryReplayAuxiliary={};return 1;
  }
  
@@ -4576,7 +4499,7 @@
      if(settleGameOver&&debugRecordDriver.bound){
          // The debug capture owns a separate presentation receipt.
          normalReplayClockPending=false;thpracReplay.clockPending=false;
-@@ -4685,22 +4655,16 @@
+@@ -4685,22 +4661,16 @@
              debugRecordPrefix.failed=true;world->reportRuntimeFault(failure.what());return 0;
          }
      }
@@ -4601,7 +4524,7 @@
                  const auto liveSpell=world->phaseSpellContext();
                  th128::player::DeathContext context{{motivationRaw,motivationFlag},playerWindowControl.perfectCharge4b4d70,
                      {deathAwardSelector,0},{liveSpell?liveSpell->flags:snapshot.tail.flags7c,liveSpell?liveSpell->age:snapshot.tail.counter28,liveSpell?std::bit_cast<std::int32_t>(liveSpell->value80):snapshot.tail.value80,itemScalar},
-@@ -4709,38 +4673,30 @@
+@@ -4709,38 +4679,30 @@
                  const bool completed=deathOperation->run([](const th128::player::death::CallRequest& call,std::string& error){
                      const auto& progress=deathOperation->progress();
                      motivationRaw=progress.context.motivation.value4b4d64;motivationFlag=progress.context.motivation.flag4b4d68;
@@ -4650,7 +4573,7 @@
                  if(!playerRespawnConfigured){world->reportRuntimeFault("unimplemented respawn damage field at 0x43df90: explicit respawn context is missing");return 0;}
                  const auto old=world->playerAimPosition();
                  if(debugInfiniteRespawnRun&&motivationRaw<0){
-@@ -4771,19 +4727,7 @@
+@@ -4771,19 +4733,7 @@
              }else if(!playerHit->advancePostDeathUnit(operationError)){world->reportRuntimeFault(operationError);return 0;}
          }else if(playerRespawnConfigured&&playerHit->snapshot().gate.stateF78==0){
              const auto entry=playerHit->entryUnit([](int elapsed,float radius,std::string& error){
@@ -4671,7 +4594,7 @@
              },operationError);
              if(!entry){world->reportRuntimeFault(operationError);return 0;}
              playerRaw=*entry;
-@@ -4791,37 +4735,29 @@
+@@ -4791,37 +4741,29 @@
              if(!world->setPlayerAimPosition({pixels.horizontal,pixels.vertical,respawnSavedPosition.depth},operationError)
                  ||!playerHit->stepProtection(1,operationError)){world->reportRuntimeFault(operationError);return 0;}
              if(playerHit->snapshot().gate.stateF78==1&&playerMotion){
@@ -4713,7 +4636,7 @@
              world->reportRuntimeFault(operationError);return 0;
          }
      }
-@@ -4837,25 +4773,30 @@
+@@ -4837,25 +4779,30 @@
              context.xPressed=(playerInput.pressed&th128::perfect::XKeyBit)!=0;
              context.systemPresent=playerWindowControl.present;
              context.systemMode3c=playerWindowControl.mode3c;
@@ -4748,7 +4671,7 @@
                      const auto activated=perfectHost->status();
                      playerWindowControl.perfectCharge4b4d70=activated.charge;
                      playerWindowControl.mode3c=1;perfectModeOwned=true;
-@@ -4872,7 +4813,7 @@
+@@ -4872,7 +4819,7 @@
      }
      if(playerShotsConfigured){
          if(shotHitsConfigured&&!damageFields->tickUnit(operationError)){world->reportRuntimeFault(operationError);return 0;}
@@ -4757,7 +4680,7 @@
              world->reportRuntimeFault(operationError);return 0;
          }
          if(playerFireConfigured){
-@@ -4937,6 +4878,7 @@
+@@ -4937,6 +4884,7 @@
          }
      }
      if(replayTerminal.begun&&!tickReplayTerminal(operationError)){world->reportRuntimeFault(operationError);return 0;}
@@ -4765,7 +4688,7 @@
      if(normalTerminal.begun&&!tickOrdinaryTerminal(operationError)){world->reportRuntimeFault(operationError);return 0;}
      if(debugTerminal.begun){
          if(debugTerminal.generation!=worldGeneration){world->reportRuntimeFault("debug terminal generation changed");return 0;}
-@@ -4964,7 +4906,7 @@
+@@ -4964,7 +4912,7 @@
              debugTerminal.runtimeScene=runtimeScene;debugTerminal.requested=true;
          }
      }
@@ -4774,7 +4697,7 @@
          &&stageTransition->elapsed()==120&&!stageTransition->interrupt(1,operationError)){
          world->reportRuntimeFault(operationError);return 0;
      }
-@@ -4976,6 +4918,8 @@
+@@ -4976,6 +4924,8 @@
          stageTransitionError=operationError;world->reportRuntimeFault(operationError);return 0;
      }
      if(routeChoiceConfigured&&routeChoiceStarted){
@@ -4783,7 +4706,7 @@
          if(!routeChoice->tick({playerInput.pressed},operationError)){
              routeChoiceError=operationError;world->reportRuntimeFault(operationError);return 0;
          }
-@@ -4983,54 +4927,21 @@
+@@ -4983,54 +4933,21 @@
              routeChoiceError=operationError;world->reportRuntimeFault(operationError);return 0;
          }
      }
@@ -4847,7 +4770,7 @@
      if(success&&perfectHudConfigured){
          if(!world->prepareBossHudPass(operationError)){world->reportRuntimeFault(operationError);return 0;}
          th128::hud::BossInput input;const auto countdown=world->phaseCountdown();
-@@ -5052,9 +4963,7 @@
+@@ -5052,9 +4969,7 @@
      }
      if(success&&shotHitsConfigured){
          const auto player=world->playerAimPosition();
@@ -4858,7 +4781,7 @@
              world->reportRuntimeFault(operationError);return 0;
          }
      }
-@@ -5064,11 +4973,12 @@
+@@ -5064,11 +4979,12 @@
              world->reportRuntimeFault("enemy ANM control snapshot was rejected");return 0;
          }
      }
@@ -4874,7 +4797,7 @@
      if(success&&perfectHudConfigured){
          if(stageTransitionConfigured&&stageTransition->elapsed()==0&&stageTransition->state().settlementDone){
              perfectHud->initializeScore(scoreRaw);
-@@ -5126,10 +5036,6 @@
+@@ -5126,10 +5042,6 @@
                  &&ordinaryReplayAuxiliary.inputs[ordinaryReplayAuxiliary.cursor][0]+1==unsigned(world->frame()))++ordinaryReplayAuxiliary.cursor;}
          catch(const std::exception& failure){operationError=failure.what();return 0;}
      }
@@ -4885,7 +4808,7 @@
      if(success&&normalReplay){
          try{const bool recorded=normalReplay->append(normalReplayInput,normalReplayAuxiliary,normalReplayFPS,normalReplayClock-normalReplayOrigin,nativeTouch.command);
              if(assistedTouchMovement){normalReplay->markAssistedMovement();if(normalRecord)normalRecord->markAssistedMovement();}
-@@ -5152,7 +5058,7 @@
+@@ -5152,7 +5064,7 @@
      }
      // Original playback opens its end menu during MSG21 while the clear manager keeps ticking.
      // Web recordings with auxiliary or direct-touch packets retain their existing end boundary.
@@ -4894,7 +4817,7 @@
          &&!ordinaryReplayAuxiliary.active&&!nativeTouch.playback){
          tickGuard.release();
          replayTerminal.pauseOwnsSettlement=true;
-@@ -5183,7 +5089,6 @@
+@@ -5183,7 +5095,6 @@
          <<",\"playerProtection\":"<<(playerConfigured?playerHit->snapshot().protection.current:-1)
          <<",\"playerLaserContactCounter43a90\":"<<(playerConfigured?playerHit->snapshot().laserContactCounter43a90:-1)
          <<",\"motivationRaw\":"<<motivationRaw<<",\"deathsCommitted\":"<<deathsCommitted
@@ -4902,7 +4825,7 @@
          <<",\"screenShake\":["<<world->screenShake()[0]<<','<<world->screenShake()[1]<<']'
          <<",\"debug\":{\"infiniteRespawn\":"<<(debugInfiniteRespawnRun?"true":"false")
          <<",\"runTainted\":"<<(debugRunTainted?"true":"false")<<"},\"normalRecord\":";
-@@ -5232,7 +5137,6 @@
+@@ -5232,7 +5143,6 @@
          <<",\"perfectHudNodes\":"<<perfectHud->snapshots().size()
          <<",\"geometry526Configured\":"<<(geometryConfigured?"true":"false")<<",\"geometry526Rows\":"<<geometryEffects->nodeCount()
          <<",\"deathsCommitted\":"<<deathsCommitted<<",\"perfectCharge\":"<<playerWindowControl.perfectCharge4b4d70
@@ -4910,7 +4833,7 @@
          <<",\"perfectFreeze\":{\"configured\":"<<(perfectConfigured?"true":"false")
          <<",\"active\":"<<(perfectStatus.active?"true":"false")
          <<",\"phase\":"<<perfectStatus.phase
-@@ -5530,6 +5434,7 @@
+@@ -5530,6 +5440,7 @@
              bulletDraws="[]";return bulletDraws.c_str();
          }
      }
@@ -4918,7 +4841,7 @@
      if(perfectHudConfigured){
          for(const auto& node:bossHud->snapshots()){
              const auto& state=node.state;if(!state.visible||!(state.flags&2u)||state.deleteRequested)continue;
-@@ -5567,22 +5472,26 @@
+@@ -5567,22 +5478,26 @@
          }
      }
      const bool outgoingStage=stageTransitionConfigured&&stageTransition->state().begun;
@@ -4958,7 +4881,7 @@
      }
      if(playerConfigured){
          const auto effects=playerHit->laserEffectSnapshots(presentationError);
-@@ -5594,6 +5503,7 @@
+@@ -5594,6 +5509,7 @@
              }
          }
      }
@@ -4966,7 +4889,7 @@
      for(const auto& shot:playerShots->snapshots()){
          const auto& state=shot.state;
          if(!state.visible||!(state.flags&2u)||state.deleteRequested)continue;
-@@ -5639,12 +5549,7 @@
+@@ -5639,12 +5555,7 @@
              }
          }
      }
@@ -4980,7 +4903,7 @@
      if(playerFireConfigured)for(const auto& ice:iceHost->draws()){
          if(!ice.state.visible||!(ice.state.flags&2u)||ice.state.deleteRequested)continue;
          if(!writeVisualRecord(text,comma,13000000u+ice.id,ice.bank,ice.state,ice.sprite,ice.x,ice.y,ice.z,true)){
-@@ -5673,15 +5578,14 @@
+@@ -5673,15 +5584,14 @@
              bulletDraws="[]";return bulletDraws.c_str();
          }
      }
@@ -4999,7 +4922,7 @@
          if(alpha>0){
              const auto bank=scoreFont.bank(11);
              if(!bank||bank->sprites.size()<=313){presentationError="missing original white field sprite";bulletDraws="[]";return bulletDraws.c_str();}
-@@ -5715,9 +5619,9 @@
+@@ -5715,9 +5625,9 @@
      if((stageTransitionConfigured&&!drawSettlement(stageTransition->snapshots(),21000000u,stageManager.baseScore5a38))
          ||(stageCarry.scalarRestoredGeneration==worldGeneration&&stageCarry.clearScreen
              &&!drawSettlement(stageCarry.clearScreen->snapshots(),21000000u,stageCarry.clearScreen->settlementState().context.manager.baseScore5a38))
@@ -5011,7 +4934,7 @@
          bulletDraws="[]";return bulletDraws.c_str();
      }
      if(routeChoiceConfigured)for(const auto& item:routeChoice->snapshots()){
-@@ -5751,12 +5655,14 @@
+@@ -5751,12 +5661,14 @@
              }
          }
      }
