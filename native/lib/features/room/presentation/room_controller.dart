@@ -134,7 +134,13 @@ class RoomController extends ChangeNotifier {
   }
 
   void gameReturned(int serial) {
-    if (_closed || snapshot?.serial != serial || localSeat == null) return;
+    if (_closed ||
+        _phase is RoomClosed ||
+        snapshot?.serial != serial ||
+        snapshot?.waiting != false ||
+        localSeat == null) {
+      return;
+    }
     _returnedSerial = serial;
     _reportGameReturn();
     reconnect();
@@ -257,28 +263,11 @@ class RoomController extends ChangeNotifier {
         () => _interrupted(epoch, RoomProblem.timeout),
       );
       _events = channel.frames.listen(
-        (frame) => _receive(epoch, frame),
-        onError: (Object _) => _interrupted(epoch, RoomProblem.disconnected),
-        onDone: () {
-          if (_current(epoch) &&
-              channel.closeCode == 4008 &&
-              channel.closeReason == 'room handed off') {
-            if (_channel != channel) return;
-            _channel = null;
-            if (!_takingGameRoom && !_gameOwnsRoom) {
-              _interrupted(epoch, RoomProblem.disconnected);
-            }
-            return;
-          }
-          _interrupted(
-            epoch,
-            RoomProblem.disconnected,
-            terminal: RoomProblem.terminal(
-              channel.closeCode,
-              channel.closeReason,
-            ),
-          );
+        (frame) {
+          if (_channel == channel) _receive(epoch, frame);
         },
+        onError: (Object _) => _socketEnded(epoch, channel),
+        onDone: () => _socketEnded(epoch, channel),
         cancelOnError: true,
       );
     } on TimeoutException {
@@ -286,6 +275,24 @@ class RoomController extends ChangeNotifier {
     } on Object {
       _interrupted(epoch, RoomProblem.disconnected);
     }
+  }
+
+  // Each handback installs a new lobby socket. Its next transfer closes
+  // exactly like the initial socket, possibly before the game forwards its ACK.
+  void _socketEnded(int epoch, RoomChannel channel) {
+    if (!_current(epoch) || _channel != channel) return;
+    if (channel.closeCode == 4008 && channel.closeReason == 'room handed off') {
+      _channel = null;
+      if (!_takingGameRoom && !_gameOwnsRoom) {
+        _interrupted(epoch, RoomProblem.disconnected);
+      }
+      return;
+    }
+    _interrupted(
+      epoch,
+      RoomProblem.disconnected,
+      terminal: RoomProblem.terminal(channel.closeCode, channel.closeReason),
+    );
   }
 
   bool _current(int epoch) => !_closed && epoch == _epoch;
@@ -330,6 +337,9 @@ class RoomController extends ChangeNotifier {
           return;
         }
         game = next;
+        _gameStart = null;
+        _nativePairOnly = false;
+        _startRequested = false;
         _admitted = true;
         _wantWatch = _wantWatch || raw['spectator'] == true;
         unawaited(_connect());
@@ -397,7 +407,14 @@ class RoomController extends ChangeNotifier {
           _reportedReturnChannel = null;
         }
         final first = !connected;
-        final firstAdmission = !_admitted;
+        // A redirect changes the target, but only a snapshot admits the
+        // invitation. A later deliberate product change may return here.
+        final firstAdmission = snapshot == null;
+        if (first) {
+          _visitedProducts
+            ..clear()
+            ..add(game.multiplayerProduct);
+        }
         final wasRestricted = restrictsMovement;
         var watchReady = _phase.watchReady;
         if (raw['type'] == 'spectator-start') watchReady = true;
@@ -460,9 +477,15 @@ class RoomController extends ChangeNotifier {
   }
 
   Future<void> _registerIdentity(int epoch, String challenge) async {
+    final channel = _channel;
+    if (channel == null || _gameOwnsRoom) return;
     try {
       final ticket = await identityTicket!(challenge);
-      if (_current(epoch) && ticket != null) {
+      // The lobby and game can change owners without changing the epoch.
+      if (_current(epoch) &&
+          _channel == channel &&
+          !_gameOwnsRoom &&
+          ticket != null) {
         _send({'type': 'account-nickname', 'ticket': ticket});
       }
     } on Exception {
@@ -502,6 +525,8 @@ class RoomController extends ChangeNotifier {
 
   void _interrupted(int epoch, RoomProblem problem, {RoomProblem? terminal}) {
     if (!_current(epoch)) return;
+    _handoffDeadline?.cancel();
+    _takingGameRoom = false;
     _handoffChat = null;
     ++_epoch;
     _connecting = false;

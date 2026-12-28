@@ -3,7 +3,7 @@ part of 'room_controller.dart';
 extension _RoomHandoff on RoomController {
   void _receiveGameFrame(Map<String, dynamic> frame) {
     final serial = _gameSerial;
-    if (_closed || serial == null) return;
+    if (_closed || _phase is RoomClosed || serial == null) return;
     switch (frame['type']) {
       case 'room-game-ready':
         if (frame['serial'] == serial &&
@@ -47,7 +47,12 @@ extension _RoomHandoff on RoomController {
           unawaited(_takeRoomBack(ticket, serial));
         }
       default:
-        if (_takingGameRoom || _gameOwnsRoom) _receive(_epoch, frame);
+        if (!_takingGameRoom && !_gameOwnsRoom) return;
+        if (frame['serial'] case final int run when run != serial) return;
+        if (frame['room'] case {'startSerial': final int run} when run != serial) {
+          return;
+        }
+        _receive(_epoch, frame);
     }
   }
 
@@ -73,7 +78,7 @@ extension _RoomHandoff on RoomController {
         (frame) {
           if (!_current(epoch)) return;
           if (accepted) {
-            _receive(epoch, frame);
+            if (_channel == channel) _receive(epoch, frame);
           } else if (frame['type'] == 'room-handoff-result') {
             if (frame['ok'] == true &&
                 frame['owner'] == 'lobby' &&
@@ -93,20 +98,11 @@ extension _RoomHandoff on RoomController {
           }
         },
         onError: (Object _) {
-          if (accepted) _interrupted(epoch, RoomProblem.disconnected);
+          if (accepted) _socketEnded(epoch, channel);
           if (!decision.isCompleted) decision.complete();
         },
         onDone: () {
-          if (accepted) {
-            _interrupted(
-              epoch,
-              RoomProblem.disconnected,
-              terminal: RoomProblem.terminal(
-                channel.closeCode,
-                channel.closeReason,
-              ),
-            );
-          }
+          if (accepted) _socketEnded(epoch, channel);
           if (!decision.isCompleted) decision.complete();
         },
       );

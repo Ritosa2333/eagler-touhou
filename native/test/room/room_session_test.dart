@@ -8,7 +8,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+import 'package:touhouonline/core/platform/native_room_port.dart';
 import 'package:touhouonline/core/storage/key_value_store.dart';
+import 'package:touhouonline/features/room/data/room_socket.dart';
 import 'package:touhouonline/features/lobby/domain/lobby_models.dart';
 import 'package:touhouonline/features/lobby/presentation/lobby_directory.dart';
 import 'package:touhouonline/features/room/domain/room_models.dart';
@@ -117,6 +119,113 @@ class _RoomConnection implements RoomRepository, RoomChannel {
   void send(Map<String, Object> frame) => sent.add(frame);
   @override
   Future<void> close({bool leave = false}) async {}
+}
+
+/// Exercise both launcher sockets against Relay. A local WebSocket stands in
+/// for the game process on the same handoff channel as RoomHost.
+Future<void> _playTwoRuns(
+  RoomSession host,
+  RoomSession guest,
+  String origin,
+) async {
+  final build = (generation: 'cb' * 32, webRtc: true);
+  for (final run in [1, 2]) {
+    await host.prepareNativeGame(build);
+    await guest.prepareNativeGame(build);
+    await _until(host, () => host.canStart, '两席准备第 $run 局');
+    await host.prepareNativeGame(build);
+    for (final player in [host, guest]) {
+      await _until(
+        player,
+        () => player.nativeGameStart(build.generation) != null,
+        '第 $run 局开始',
+      );
+      expect(player.snapshot!.serial, run);
+      expect(player.nativeGameStart('ff' * 32), isNull);
+    }
+    final launch = host.nativeGameStart(build.generation)!;
+    final url = Uri.parse(launch['gameplay'] as String);
+    final offer = Completer<String>();
+    final gameConnected = Completer<void>();
+    final returned = Completer<void>();
+    final game = SocketRoomRepository();
+    RoomChannel? socket;
+    NativeRoomPort.desktopSend = (payload) async {
+      final frame = jsonDecode(payload);
+      if (frame['type'] == 'room-handoff-ready') {
+        offer.complete(frame['ticket'] as String);
+      } else {
+        socket!.send((frame as Map).cast<String, Object>());
+      }
+      return true;
+    };
+    host.bindNativeGame(run);
+    try {
+      NativeRoomPort.receiveFrame(
+        jsonEncode({'type': 'room-game-ready', 'serial': run}),
+      );
+      final ticket = await offer.future.timeout(const Duration(seconds: 3));
+      socket = await game.connect(
+        url.replace(
+          queryParameters: {
+            'room': url.queryParameters['room'],
+            'member': url.queryParameters['member'],
+            'lobby': launch['client'],
+            'intent': 'handoff',
+          },
+        ),
+        origin: origin,
+      );
+      socket.frames.listen((frame) {
+        NativeRoomPort.receiveFrame(jsonEncode(frame));
+        if (frame['type'] != 'room-handoff-result') return;
+        expect(frame['ok'], isTrue);
+        if (frame['owner'] == 'game') gameConnected.complete();
+        if (frame['owner'] == 'lobby') returned.complete();
+      });
+      socket.send({'type': 'complete-room-handoff', 'ticket': ticket});
+      await gameConnected.future.timeout(const Duration(seconds: 3));
+      if (run == 2) {
+        host.gameReturned(1);
+        expect(host.chat.phrase('wait', run), isTrue);
+        await _until(
+          guest.chat,
+          () => guest.chat.messages.lastOrNull?.phrase == 'wait',
+          '第二局通过游戏连接发言',
+        );
+        expect(guest.chat.messages.last.phrase, 'wait');
+      }
+      final previous = host.snapshot;
+      socket.send({
+        'type': 'prepare-room-handoff',
+        'owner': 'lobby',
+        'serial': run,
+      });
+      await returned.future.timeout(const Duration(seconds: 3));
+      await _until(
+        host,
+        () => host.connected && host.snapshot != previous,
+        '第 $run 局大厅重新接管',
+      );
+    } finally {
+      host.unbindNativeGame(run, returned: true);
+      NativeRoomPort.desktopSend = null;
+      await socket?.close();
+      game.close();
+    }
+    guest.gameReturned(run);
+    await _until(host, () => host.snapshot!.waiting, '第 $run 局房主回房');
+    await _until(guest, () => guest.snapshot!.waiting, '第 $run 局客人回房');
+    expect(host.ownsRoom, isTrue);
+    expect(guest.localSeat, 1);
+    expect(host.snapshot!.options.private, isTrue);
+    if (run == 1) {
+      guest.refreshIdentity();
+      await _until(guest, () => !guest.connected, '临时断开');
+      await _until(guest, () => guest.connected, '原席重连');
+      expect(guest.localSeat, 1);
+    }
+  }
 }
 
 void main() {
@@ -499,7 +608,7 @@ void main() {
               .map(Game.fromJson)
               .where(
                 (game) =>
-                    const ['th05', 'th08', 'th09', 'th15'].contains(game.id),
+                    const ['th05', 'th08', 'th09', 'th10', 'th15'].contains(game.id),
               );
       final relayGames = [_game, _other, ...published];
       HttpServer? manifest;
@@ -808,6 +917,16 @@ void main() {
             ),
             '$title 作品规则写入并回读',
           );
+          if (title == 'th09') {
+            final opponent = connect(RoomRequest(
+              game: game,
+              code: session.code,
+              autoSeat: true,
+            ));
+            await _until(opponent, () => opponent.localSeat == 1, 'th09 客人入座');
+            await _playTwoRuns(session, opponent, origin.origin);
+            await opponent.leave();
+          }
           await session.leave();
         }
         final timedGame = relayGames.singleWhere((game) => game.id == 'th08');
@@ -825,7 +944,27 @@ void main() {
           ),
         );
         await _until(timeOwner, () => timeOwner.ownsRoom, 'th08 房主入座');
-        final timeGuest = connect(RoomRequest(game: timedGame, code: '5080'));
+        final oldGame = relayGames.singleWhere((game) => game.id == 'th10');
+        RoomRequest invite({bool watch = false}) {
+          final url = RoomRequest(game: oldGame, code: '5080', watch: watch)
+              .inviteLink(origin, 'zh-CN');
+          return RoomRequest.fromInviteLink(url.toString(), origin, relayGames)!;
+        }
+        final timeViewer = connect(invite(watch: true));
+        await _until(timeViewer, () => timeViewer.watching, '旧邀请进入 th08 旁观席');
+        await _until(timeOwner, () => timeOwner.snapshot!.spectators.length == 1,
+            '房主收到旁观加入');
+        expect(timeOwner.snapshot!.seats[1], isNull);
+        expect(timeViewer.game.id, timedGame.id);
+        final timeGuest = connect(invite());
+        await _until(timeGuest, () => timeGuest.localSeat == 1, '旧邀请自动入座 th08');
+        expect(timeGuest.game.id, timedGame.id);
+        expect(timeGuest.snapshot!.options.private, isTrue);
+        final fullRoomGuest = connect(invite());
+        await _until(fullRoomGuest, () => fullRoomGuest.watching, '满房邀请转旁观');
+        expect(fullRoomGuest.localSeat, isNull);
+        await fullRoomGuest.leave();
+        await timeViewer.leave();
         await _until(timeGuest, () => timeGuest.connected, 'th08 客户端加入');
         expect(timeGuest.snapshot!.timing, (rollback: true, frames: null));
         timeOwner.changeTiming((rollback: false, frames: 9));
