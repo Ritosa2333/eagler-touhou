@@ -241,7 +241,7 @@ void main() {
       final root = await Directory.systemTemp.createTemp('native-program-');
       addTearDown(() => root.delete(recursive: true));
       final session = DesktopGameSession(root: root);
-      for (final id in ['th09', 'th10']) {
+      for (final id in ['th08', 'th09', 'th10']) {
         final title = game(id);
         final profile = title.settings.runtime(true)!;
         final folder = Directory(

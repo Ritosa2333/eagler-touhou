@@ -555,7 +555,18 @@ int run_room(BrowserRuntime& runtime,const Room& room){
         while(!stopping&&!room_return){
 #ifdef __ANDROID__
             if(!pump_android_lifecycle())break;
-            if(android_lifecycle.IsPaused()){SDL_Delay(10);previous=0;continue;}
+            if(android_lifecycle.IsPaused()){
+                // Keep the room and transport alive without drawing, taking
+                // local input or advancing the simulation in the background.
+                if(room.host)room.host->Pump(runtime.app.session.netplay.CanStart());
+                if(!network.Pump(false)){
+                    if(!room.host||!started||!network.PeerDisconnected())exit_code=1;
+                    break;
+                }
+                SDL_Delay(10);
+                previous=0;
+                continue;
+            }
 #endif
             wait_for_presentation();
             const auto before=profile?SDL_GetTicksNS():0;
