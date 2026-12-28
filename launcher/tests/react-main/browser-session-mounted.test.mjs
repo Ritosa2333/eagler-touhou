@@ -860,19 +860,22 @@ async function th075RoomPackage(host) {
 }
 
 function th128MusicPackage(host) {
-  const body = Uint8Array.of(1, 2, 3), sha256 = createHash('sha256').update(body).digest('hex');
   const files = {}, archive = {};
-  function add(id, target) {
+  function add(id, target, body = strToU8(id)) {
     const source = `fixture/${id}`;
+    const sha256 = createHash('sha256').update(body).digest('hex');
     files[id] = {source, target, sha256, bytes: body.length, revision: `${id}-music-test`};
     archive[source] = body;
   }
-  add('game-data', '/th128.dat');add('language-zh', '/__eagler/language/lang_zh-hans.zip');
+  add('game-data', '/th128.dat', Uint8Array.of(1, 2, 3));
+  add('language-zh', '/__eagler/language/lang_zh-hans.zip');
+  add('font', '/msgothic.ttc', strToU8('ttcf'));
+  add('unicode', '/unifont.otf', strToU8('OTTO'));
   const tracks = ['00', '01', '02', '05', '06', '07', '08', '09', '10', '11'];
   for (const id of tracks) add(`music-${id}`, `/music/th128_${id}.ogg`);
   archive['package.json'] = strToU8(JSON.stringify({schema: 'eagler-touhou/package/1', game: 'th128', revision: 'th128-music-test',
     runtimeRequirement: {protocol: host.protocol, target: 'th128', dataFile: 'game-data', dataLayout: host.games.th128.gameData.layout},
-    files, base: {files: ['game-data']}, components: {ogg: {type: 'ogg', files: tracks.map(id => `music-${id}`)},
+    files, base: {files: ['game-data', 'font', 'unicode']}, components: {ogg: {type: 'ogg', files: tracks.map(id => `music-${id}`)},
       language: {type: 'language', entries: [{id: 'lang_zh-hans', file: 'language-zh'}]}}}));
   return new NativeFile([zipSync(archive, {level: 0})], 'th128-test.zip', {type: 'application/zip'});
 }
@@ -912,7 +915,7 @@ test('TH128 uses the shared install sheet for local and published DATA', async (
   assert.equal(node('#launchText').textContent, acquire);
 });
 
-test('TH128 resumes its shared download after two tracks and reuses every completed file', async () => {
+test('TH128 interrupted music download reuses saved tracks and fetches each missing track once', async () => {
   const host = th128ImportHost(), revision = '0123456789abcdef', pointer = {revision, descriptor:'th128.package.json'};
   Object.assign(host.shared,{resourceMode:'hosted',vanillaFont:'shared/msgothic.ttc',unicodeFont:'shared/unifont.otf'});
   host.games.th128.package = pointer;
@@ -946,13 +949,18 @@ test('TH128 resumes its shared download after two tracks and reuses every comple
   await React.act(async()=>{
     await assert.rejects(download);
     const partial=(await session.acquisition.readCurrent('th128')).generation;
-    for (const id of ['game-data',...tracks.slice(0,2)]) assert.ok(partial.files[id]?.objectId,id);
-    assert.equal(partial.files[tracks[2]],undefined);
+    const saved = tracks.filter(id => partial.files[id]?.objectId);
+    assert.ok(partial.files['game-data']?.objectId);
+    assert.ok(downloads.includes(tracks[2]), 'the missing track returned 503');
+    assert.ok(saved.length >= 2, 'multiple tracks were committed before the interruption');
+    assert.deepEqual(saved.toSorted(), downloads.filter(id => tracks.includes(id) && id !== tracks[2]).sort());
+    assert.equal(partial.files[tracks[2]], undefined);
     interrupt=false;
     downloads.length=0;
     await download();
-    assert.deepEqual(downloads,tracks.slice(2));
+    assert.deepEqual(downloads.toSorted(), tracks.filter(id => !saved.includes(id)).sort());
     const complete=(await session.acquisition.readCurrent('th128')).generation;
+    for (const id of tracks) assert.ok(complete.files[id]?.objectId, id);
     for (const id of Object.keys(partial.files)) assert.equal(complete.files[id].objectId,partial.files[id].objectId);
     downloads.length=0;
     await download();
@@ -1004,7 +1012,7 @@ for (const choice of ['ogg-full', 'none']) test(`TH128 startup consults installe
     }
     await until(() => commands().includes('launch'), 'TH128 starts with the chosen mode');
     assert.equal(f.outbound.find(message => message.command === 'configure').music, choice === 'none' ? 'none' : 'ogg');
-    assert.deepEqual(f.th128MusicRead, [1, 2, 3]);
+    assert.deepEqual(f.th128MusicRead, [...strToU8('music-00')]);
   } finally {delete env.window.AudioContext;}
 });
 
