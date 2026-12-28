@@ -2,6 +2,7 @@
 #include <eagler/io/OutputPath.hpp>
 #include <eagler/io/NativeRuntime.hpp>
 #include <eagler/netplay/NativeLobby.hpp>
+#include <eagler/netplay/CooperativeRoomLaunch.hpp>
 #include <eagler/presentation/SdlPresentationPacer.hpp>
 #ifndef __ANDROID__
 #define SDL_MAIN_HANDLED
@@ -185,36 +186,20 @@ bool parse(int argc,char** argv){
 }
 
 Json pack_room_setup(const Json& launch, const eagler::io::NativeRuntime& installed) {
-    const auto& room=launch.at("room");
-    const auto& seats=room.at("seats");
-    if (!seats.is_array() || (seats.size()!=2 && seats.size()!=3))
-        throw std::runtime_error("Invalid th10 room capacity");
-    const auto code=launch.at("code").get<std::string>();
-    if (code.size()<4 || code.size()>8 || code.find_first_not_of("0123456789")!=std::string::npos)
-        throw std::runtime_error("Invalid th10 room code");
-    const auto run=launch.at("run").get<u32>();
-    if (!run) throw std::runtime_error("Invalid th10 room run");
-    const auto id=eagler::io::RoomSessionIdentity("th10mp:th10mp-"+code+":"+std::to_string(run));
-    const auto mode=room.value("adonisMode",0u)==1 ? 1u : 0u;
-    const auto challenge=room.value("challengeMode",false);
-    const auto automatic=mode && room.value("inputDelayAuto",false);
-    const auto viewer=launch.value("spectator",false);
-    const auto client=launch.at("client").get<std::string>();
-    std::vector<u32> words{challenge?5u:mode?4u:3u,u32(seats.size()),
-        viewer?0u:launch.at("seat").get<u32>(),room.value("difficulty",1u),
-        u32(std::stoul(code)&0xffffu),id[0],id[1],mode?room.value("inputDelay",0u):0u};
-    for (std::size_t seat=0;seat<3;++seat) {
-        const auto loadout=seat<seats.size()?seats[seat].value("loadout",0u):0u;
+    const eagler::netplay::CooperativeRoomLaunch room(launch,"th10mp");
+    const auto mode=room.mode==1 ? 1u : 0u;
+    std::vector<u32> words{room.challenge?5u:mode?4u:3u,room.count,room.seat,room.difficulty,
+        room.seed,room.session[0],room.session[1],room.delay};
+    for (auto loadout:room.loadouts) {
         words.push_back(loadout/3);
         words.push_back(loadout%3);
     }
-    if (mode || challenge) {
-        words.insert(words.end(),{mode,u32(automatic),room.value("predictionReserve",2u)});
+    if (mode || room.challenge) {
+        words.insert(words.end(),{mode,u32(room.automatic),room.reserve});
         words.insert(words.end(),installed.build.begin(),installed.build.end());
     }
-    if (challenge) words.push_back(room.value("challengeKeepBullets",false)?3u:1u);
-    return {{"runtimeGeneration",room.at("runtimeGeneration")},{"setup",std::move(words)},
-        {"relay",launch.at("gameplay")},{"spectator",viewer?client:std::string{}},{"lobbyClientId",client},{"run",run}};
+    if (room.challenge) words.push_back(room.keepBullets?3u:1u);
+    return room.Setup(std::move(words));
 }
 
 Json read_room(const eagler::io::NativeRuntime& installed){
