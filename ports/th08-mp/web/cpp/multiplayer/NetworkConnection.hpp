@@ -66,6 +66,7 @@ public:
     std::size_t BufferedControl()const;
     void ShareSpectatorReplay(const std::vector<u8>& bytes){transport.ShareSpectatorReplay(bytes.data(),bytes.size(),true);}
 #ifdef TH08_NATIVE_ROOM
+    bool PeerDisconnected()const{return transport.PeerDisconnected();}
     bool TakeSpectatorReplay(std::vector<u8>& bytes){return transport.TakeSpectatorReplay(bytes);}
 #endif
 private:

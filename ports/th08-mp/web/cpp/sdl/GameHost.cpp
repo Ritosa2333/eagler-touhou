@@ -1,4 +1,4 @@
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH08_NATIVE_ROOM)
 #include <eagler/overlay/RoomChat.hpp>
 #endif
 #include <eagler/wasm/Export.hpp>
@@ -192,8 +192,17 @@ bool interpolation_ready(){
     return read_interpolation_ready();
 #endif
 }
-void poll(){if(!runtime)return;SDL_Event event;while(SDL_PollEvent(&event)){
-#ifdef EAGLER_WEB_ROOM_HUD
+void poll(){if(!runtime)return;
+#ifdef EAGLER_NATIVE_TOUCH
+    desktop::sync_controls(*runtime,touch,cancel_touch);
+#endif
+    SDL_Event event;while(SDL_PollEvent(&event)){
+#ifdef EAGLER_NATIVE_TOUCH
+    if(!eagler::input::IsGameWindowEvent(event))continue;
+    if((!eagler::touch::CapturesInput()||eagler::input::CancelsPointerInput(event))&&eagler::overlay::HandleRoomChatEvent(event))continue;
+    if(eagler::touch::ProcessEvent(event,pointer))continue;
+    if(event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED)cancel_touch();
+#elif defined(EAGLER_WEB_ROOM_HUD) || defined(TH08_NATIVE_ROOM)
     if(eagler::overlay::HandleRoomChatEvent(event))continue;
 #endif
 #ifndef __EMSCRIPTEN__
@@ -236,6 +245,9 @@ void poll(){if(!runtime)return;SDL_Event event;while(SDL_PollEvent(&event)){
     for(auto& key:keyboard_map){
         bool down=key.hosted||(physical&&key.native!=SDL_SCANCODE_UNKNOWN&&physical[key.native]);
 #ifndef __EMSCRIPTEN__
+#ifdef EAGLER_NATIVE_TOUCH
+        down=down||eagler::touch::KeyDown(key.vk);
+#endif
         down=down||key.pressed;
         key.pressed=false;
 #endif
@@ -252,6 +264,16 @@ void poll(){if(!runtime)return;SDL_Event event;while(SDL_PollEvent(&event)){
     }else runtime->controller_state(0,0,nullptr,0,false);
     const int keyboardDpad=th08_keyboard_gamepad_dpad();
     if(keyboardDpad&1)keys[38]=128;if(keyboardDpad&2)keys[40]=128;if(keyboardDpad&4)keys[37]=128;if(keyboardDpad&8)keys[39]=128;
+#ifdef EAGLER_NATIVE_TOUCH
+    desktop::sync_controls(*runtime,touch,cancel_touch);
+    if(eagler::touch::CapturesInput()||eagler::overlay::RoomChatCapturesKeyboard()){
+        cancel_touch();
+        std::memset(keys,0,256);
+        runtime->controller_state(0,0,nullptr,0,false);
+        runtime->set_device_motion(0,0,0,false,false);
+        return;
+    }
+#endif
     const auto state=touch_state();sync_touch_context(state);
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     const auto& net=runtime->app.session.netplay;
@@ -324,7 +346,7 @@ bool frame(double now,void* epoch
     const bool catchup=runtime&&runtime->app.session.netplay.Configured()&&
         !runtime->app.session.netplay.ReadOnly()&&!runtime->app.session.netplay.Retired();
     constexpr double interval=touhou::sdl::FrameCadence::interval;
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH08_NATIVE_ROOM)
     std::optional<eagler::overlay::MatchStats> stats;
     if(catchup&&runtime->app.in_game()&&runtime->network_driver()){
         const auto& setup=runtime->app.session.netplay.Setup();
@@ -632,6 +654,11 @@ EX("sdl_prepare_next") i32 sdl_prepare_next(){if(!runtime)return -1;if(prepared>
         if(!bytes.empty()&&runtime->app.library.preload(bytes.data(),bytes.size()))warm_mask|=1u<<(prepared-assets-fonts);}
     ++prepared;return ok?i32(prepared):-1;}
 EX("sdl_warm_assets") u32 sdl_warm_assets(){return warm_mask;}
+#ifdef EAGLER_NATIVE_TOUCH
+void set_touch_volume(int music,int effects,bool committed){
+    if(runtime)desktop::apply_volume(*runtime,music,effects,committed);
+}
+#endif
 EX("sdl_game_initialize") bool sdl_game_initialize(){if(!runtime||prepared!=sdl_prepare_total()||!runtime->initialize()||!ThpracUi::initialize())return false;sdl_validate_capture();return true;}
 EX("sdl_room_preview") bool sdl_room_preview(){
     if(!runtime||runtime->app.session.multiplayer_session.configured||runtime->app.in_game())return false;
@@ -768,7 +795,11 @@ EX("sdl_loop_tick") i32 sdl_loop_tick(BrowserRuntime* r,double seconds,u32 profi
 #ifdef TH_MULTIPLAYER_FIXTURES
 EX("mp_fixture_audio_service_calls") u32 mp_fixture_audio_service_calls(){return audio_service_calls;}
 #endif
-EX("sdl_game_close") void sdl_game_close(){sdl_loop_stop();sdl_keys_clear();touch.reset();ThpracUi::shutdown();runtime.reset();if(gamepad)SDL_CloseGamepad(gamepad);gamepad=nullptr;sdl_audio_shutdown();sdl_fonts_shutdown();sdl_detach();}
+EX("sdl_game_close") void sdl_game_close(){sdl_loop_stop();sdl_keys_clear();touch.reset();
+#ifdef EAGLER_NATIVE_TOUCH
+    eagler::touch::Shutdown();
+#endif
+    ThpracUi::shutdown();runtime.reset();if(gamepad)SDL_CloseGamepad(gamepad);gamepad=nullptr;sdl_audio_shutdown();sdl_fonts_shutdown();sdl_detach();}
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 EX("multiplayer_replay_reopen") BrowserRuntime* multiplayer_replay_reopen(u32 milliseconds){
     if(!runtime||!runtime->ReplayViewer())return nullptr;

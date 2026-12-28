@@ -46,7 +46,9 @@ cmake --install $build --prefix $package --component NativeRuntime
 & 'PACKAGES/GENERATION/windows-x64/bin/th08-mp.exe' --content 'C:/local-content/th08' --room 'C:/local-session/th08-room.json'
 ```
 
-房间 JSON 的 `runtimeGeneration` 使用准备结果，`setup` 由 `configureMultiplayer` 携带对应 `buildWords` 生成，`relay` 为本局连接地址，观战时另传 `spectator` 客户端 ID。入口先核对本机文件和房间身份，再加载资源。观战用 Space 暂停或继续，方向键左右跳转，End 回到直播，Esc 退出。`--frame-times` 输出实战和过渡帧的处理耗时。[双人房间与观战实测](../../../archive/th08-windows-native-20261128/README.md#双人房间与观战)
+桌面启动器使用 `--launcher-room`，从标准输入读取本局信息。单独传入 `--room-generation` 可查询已准备好的运行包版本。Android 宿主使用 `--room-json`，身份清单见 [Android 游戏宿主](../../../common/android/README.md)。
+
+使用 `--room` 文件时，房间 JSON 的 `runtimeGeneration` 使用准备结果，`setup` 由 `configureMultiplayer` 携带对应 `buildWords` 生成，`relay` 为本局连接地址，观战时另传 `spectator` 客户端 ID。入口先核对本机文件和房间身份，再加载资源。观战用 Space 暂停或继续，方向键左右跳转，End 回到直播，Esc 退出。`--frame-times` 输出实战和过渡帧的处理耗时。[双人房间与观战实测](../../../archive/th08-windows-native-20261128/README.md#双人房间与观战)
 
 ## Linux 原生联机
 

@@ -31,6 +31,9 @@
 #ifdef TH08_NATIVE_ROOM
 #include "RollbackDriver.hpp"
 #include "SessionSetup.hpp"
+#include "LauncherSetup.hpp"
+#include <eagler/netplay/RoomHost.hpp>
+#include <eagler/overlay/RoomChat.hpp>
 #include <eagler/io/NativeRuntime.hpp>
 #include <nlohmann/json.hpp>
 #include <algorithm>
@@ -83,6 +86,8 @@ struct Options {
     fs::path frame_times;
 #ifdef TH08_NATIVE_ROOM
     fs::path room;
+    std::string roomJson;
+    bool hasRoom()const{return !room.empty()||!roomJson.empty();}
 #endif
     std::string music="ogg";
     std::optional<unsigned> stage;
@@ -159,14 +164,23 @@ bool room_return=false;
 struct Room {
     std::vector<u32> words;
     std::string relay,viewer;
+    std::unique_ptr<eagler::netplay::RoomHost> host;
 };
 
-Room load_room(const eagler::io::NativeRuntime& installed){
+nlohmann::json read_room(const eagler::io::NativeRuntime& installed){
+    if(!options.roomJson.empty()){
+        if(options.roomJson.size()>32*1024)throw std::runtime_error("Room setup is too large");
+        return multiplayer::launcher_setup(nlohmann::json::parse(options.roomJson),installed);
+    }
     std::ifstream file(options.room,std::ios::binary|std::ios::ate);
     const auto size=file.tellg();
     if(size<=0||size>std::streamoff(32*1024))throw std::runtime_error("Room setup is missing or too large");
     file.seekg(0);
-    const auto data=nlohmann::json::parse(file);
+    return nlohmann::json::parse(file);
+}
+
+Room load_room(const eagler::io::NativeRuntime& installed){
+    const auto data=read_room(installed);
     if(data.value("runtimeGeneration",std::string{})!=installed.runtimeGeneration)
         throw std::runtime_error("th08 room requires the prepared Runtime generation");
     const auto& words=data.at("setup");
@@ -182,6 +196,10 @@ Room load_room(const eagler::io::NativeRuntime& installed){
         throw std::runtime_error("th08 room requires the prepared Runtime build");
     room.relay=data.at("relay").get<std::string>();
     room.viewer=data.value("spectator",std::string{});
+    if(!options.roomJson.empty()){
+        room.host=std::make_unique<eagler::netplay::RoomHost>(
+            "th08mp",room.relay,data.at("lobbyClientId").get<std::string>(),data.at("run").get<u32>());
+    }
     return room;
 }
 #endif
@@ -195,7 +213,7 @@ void usage(){
     std::puts("     [--touch-config FILE]");
 #endif
 #ifdef TH08_NATIVE_ROOM
-    std::puts("     [--room FILE [--frame-times FILE]]");
+    std::puts("     [--room FILE | --launcher-room] [--frame-times FILE]");
 #endif
 }
 
@@ -213,6 +231,12 @@ bool parse(int argc,char** argv){
         if(name=="--limit-presentation-to-60"){options.limit_presentation=true;continue;}
         if(name=="--ogg-full"){options.decode_full=true;continue;}
         if(name=="--no-thprac"){options.practice=false;continue;}
+#if defined(TH08_NATIVE_ROOM) && !defined(__ANDROID__)
+        if(name=="--launcher-room"&&!options.hasRoom()){
+            options.roomJson=eagler::netplay::RoomHost::ReadLaunch();
+            continue;
+        }
+#endif
         if(i+1>=argc)return false;
         const std::string_view value=argv[++i];
         if(name=="--content")options.content=fs::u8path(value);
@@ -225,7 +249,10 @@ bool parse(int argc,char** argv){
         else if(name=="--trace")options.trace=fs::u8path(value);
         else if(name=="--frame-times")options.frame_times=fs::u8path(value);
 #ifdef TH08_NATIVE_ROOM
-        else if(name=="--room")options.room=fs::u8path(value);
+        else if(name=="--room"&&!options.hasRoom()&&!value.empty())options.room=fs::u8path(value);
+#ifdef __ANDROID__
+        else if(name=="--room-json"&&!options.hasRoom()&&!value.empty())options.roomJson=value;
+#endif
 #endif
         else if(name=="--stage"){
             const auto end=value.data()+value.size();
@@ -249,8 +276,8 @@ bool parse(int argc,char** argv){
         std::fputs("Frame-time output refers to the room input\n",stderr);
         return false;
     }
-    if(!options.room.empty()&&(!options.replay.empty()||!options.trace.empty()))return false;
-    if(!options.room.empty())return !options.content.empty()&&!options.uncapped&&!options.stage;
+    if(options.hasRoom()&&(!options.replay.empty()||!options.trace.empty()))return false;
+    if(options.hasRoom())return !options.content.empty()&&!options.uncapped&&!options.stage;
 #endif
     return !options.content.empty()
         &&(!options.replay.empty()||(!options.uncapped&&!options.stage&&options.frame_times.empty()))
@@ -502,6 +529,8 @@ int run_room(BrowserRuntime& runtime,const Room& room){
         const auto& relay=room.relay;
         const auto& viewer=room.viewer;
         if(!sdl_room_preview())return 1;
+        if(room.host)eagler::overlay::AttachNativeRoomChat(*room.host,
+            (options.content/"unifont.otf").u8string(),eagler::overlay::RoomChatLayout::Cooperative);
         sdl_loop_start();
         const auto deadline=SDL_GetTicks()+10000;
         while(!stopping&&!sdl_room_preview_ready()&&SDL_GetTicks()<deadline){
@@ -522,13 +551,29 @@ int run_room(BrowserRuntime& runtime,const Room& room){
         std::vector<FrameMeasurement> times;
         Uint64 previous=0;
         const bool profile=!options.frame_times.empty();
+        bool started=false;
         while(!stopping&&!room_return){
+#ifdef __ANDROID__
+            if(!pump_android_lifecycle())break;
+            if(android_lifecycle.IsPaused()){SDL_Delay(10);previous=0;continue;}
+#endif
             wait_for_presentation();
             const auto before=profile?SDL_GetTicksNS():0;
             const bool alive=sdl_desktop_frame(profile);
-            if(!graphics_ok()||!alive)break;
+            if(!graphics_ok())break;
+            if(room.host&&started&&exit_code&&network.PeerDisconnected()){
+                SDL_Log("TH08_PEER_LEFT");
+                exit_code=0;
+                break;
+            }
+            if(!alive)break;
             const auto work=profile?SDL_GetTicksNS()-before:0;
             const auto& net=runtime.app.session.netplay;
+            if(room.host){
+                started=started||net.CanStart();
+                room.host->Pump(net.CanStart());
+                if(eagler::overlay::TakeRoomReturnRequest()){room_return=true;break;}
+            }
             if(!net.Spectator()&&network.CalibrationStatus()[1]==unsigned(Netplay::AdonisStartup::Stage::Unavailable)+1){
                 SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Network timing measurement could not complete. Return to the lobby and retry.");
                 room_return=true;
@@ -554,6 +599,7 @@ int run_room(BrowserRuntime& runtime,const Room& room){
         }
         if(!write_frame_times(times))return 1;
         if(exit_code)SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",network.Error());
+        if(room.host)return exit_code;
         if(room_return||exit_code){
             if(stopping&&exit_code==0)return 0;
             sdl_loop_stop();
@@ -615,18 +661,30 @@ int main(int argc,char** argv){
     using namespace th08;
     using namespace th08::desktop;
     if(argc==2&&std::string_view(argv[1])=="--help"){usage();return 0;}
-    if(!parse(argc,argv)){usage();return 2;}
 #ifdef TH08_NATIVE_ROOM
     Room room;
     try{
+#ifndef __ANDROID__
+        if(argc==2&&std::string_view(argv[1])=="--room-generation"){
+            const auto installed=eagler::io::ReadDesktopNativeRuntime("th08mp",EAGLER_NATIVE_TARGET);
+            return std::puts(installed.runtimeGeneration.c_str())<0?1:0;
+        }
+#endif
+        if(!parse(argc,argv)){usage();return 2;}
+#ifdef __ANDROID__
+        const auto installed=eagler::io::ReadAndroidRoomRuntime("th08mp-room-runtime.json");
+#else
         const auto installed=eagler::io::ReadDesktopNativeRuntime("th08mp",EAGLER_NATIVE_TARGET);
+#endif
         if(installed.OutputAliases(options.frame_times))throw std::runtime_error("Frame-time output refers to a Runtime input");
         if(installed.OutputAliases(options.trace))throw std::runtime_error("Replay trace refers to a Runtime input");
-        if(!options.room.empty())room=load_room(installed);
+        if(options.hasRoom())room=load_room(installed);
     }catch(const std::exception& error){
         std::fprintf(stderr,"%s\n",error.what());
         return 1;
     }
+#else
+    if(!parse(argc,argv)){usage();return 2;}
 #endif
     if(!initialize_paths()){
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot create the save directory: %s",SDL_GetError());
@@ -697,8 +755,12 @@ int main(int argc,char** argv){
     }else if(!options.replay.empty()){
         result=run_replay(*runtime);
 #ifdef TH08_NATIVE_ROOM
-    }else if(!options.room.empty()){
+    }else if(options.hasRoom()){
         result=run_room(*runtime,room);
+        if(room.host){
+            eagler::overlay::DetachRoomChat();
+            room.host->Finish();
+        }
 #endif
     }else{
         sdl_loop_start();

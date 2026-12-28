@@ -94,6 +94,7 @@ void main() {
   test('Packaged executables match the product and mode', () {
     for (final (id, mp, product, target) in [
       ('th08', false, 'th08', 'th08'),
+      ('th08', true, 'th08mp', 'th08-mp'),
       ('th09', false, 'th09mp', 'th09'),
       ('th09', true, 'th09mp', 'th09'),
       ('th10', false, 'th10', 'th10'),
@@ -116,7 +117,6 @@ void main() {
       expect(args.contains('--ogg-full'), id == 'th08' || id == 'th10');
       expect(args.contains('--no-thprac'), !mp && id != 'th09');
     }
-    expect(game('th08').settings.runtime(true), isNull);
     expect(arguments('th10', music: 'none'), contains('--no-music'));
   });
 

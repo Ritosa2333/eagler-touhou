@@ -464,6 +464,18 @@
             "desktopTouch"
           ],
           "replayTiming": "paced"
+        },
+        "multiplayer": {
+          "product": "th08mp",
+          "target": "th08-mp",
+          "flags": [
+            "hitbox",
+            "limit60",
+            "vsync",
+            "pixelPerfect",
+            "oggFull",
+            "desktopTouch"
+          ]
         }
       },
       "languages": [

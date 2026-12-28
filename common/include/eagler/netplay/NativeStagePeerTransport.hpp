@@ -30,6 +30,7 @@ public:
     bool Failed() const override;
     bool Recovering() const override;
     bool Disconnected() const override;
+    bool PeerDisconnected() const { return peer_.PeerDisconnected(); }
     bool SendTo(std::uint8_t peer,const std::uint8_t* data,std::size_t size) override;
     bool SendRepairTo(std::uint8_t peer,const std::uint8_t* data,std::size_t size) override;
     bool SendControl(const std::uint8_t* data,std::size_t size) override;

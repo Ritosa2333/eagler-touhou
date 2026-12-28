@@ -6,6 +6,10 @@
       "launch": { "practice": true, "hitbox": true, "adaptivePacing": true, "limit60": true, "vsync": true, "pixelPerfect": true, "oggFull": true, "desktopTouch": true,
         "replay": { "firstStage": 0, "lastStage": 8, "timing": "paced" } }
     },
+    "th08mp": {
+      "game": "th08", "target": "th08-mp", "room": "required",
+      "launch": { "hitbox": true, "limit60": true, "vsync": true, "pixelPerfect": true, "oggFull": true, "desktopTouch": true }
+    },
     "th09": {
       "game": "th09", "target": "th09", "room": "optional",
       "launch": { "hitbox": true, "vsync": true, "pixelPerfect": true }

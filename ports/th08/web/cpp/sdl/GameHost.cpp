@@ -129,15 +129,8 @@ void pointer(int type,int id,float x,float y){
 void cancel_touch(){practice_pointers.reset();ThpracUi::cancel_pointer();if(runtime){runtime->motion.touch_cancel(touch_stage());runtime->motion.target(0,0,0);}touch.cancel_transient();}
 #ifdef EAGLER_NATIVE_TOUCH
 void sync_native_touch(){
-    const auto& practice=runtime->app.session.practice;
-    if(eagler::touch::SetGameState(practice.replay,practice.enabled,practice.menu))cancel_touch();
+    desktop::sync_controls(*runtime,touch,cancel_touch);
     eagler::thprac::mobile::update(eagler::touch::PracticePanelsEnabled(),eagler::touch::PracticePanelsVisible());
-    const auto controls=eagler::touch::Sample();
-    if(touch.set_mode(controls.mode))cancel_touch();
-    touch.enabled=controls.enabled;touch.unlimited=controls.mode==1;
-    touch.two_finger=controls.twoFinger;touch.double_tap=controls.doubleTap;touch.sensitivity=controls.sensitivity;
-    touch.controls(controls.fire,controls.focus,controls.bomb,controls.escape,
-        controls.joystickX*32767.f,controls.joystickY*32767.f);
 }
 #endif
 bool interpolation_ready(){
@@ -336,11 +329,7 @@ EX("sdl_warm_assets") u32 sdl_warm_assets(){return warm_mask;}
 #ifdef EAGLER_NATIVE_TOUCH
 void set_touch_volume(int music,int effects,bool committed){
     if(!runtime)return;
-    auto config=runtime->app.session.display_config;
-    config.music_volume=i8(music);
-    config.sound_volume=i8(effects);
-    if(committed)runtime->app.session.display_config=config;
-    runtime->apply_volume(config);
+    desktop::apply_volume(*runtime,music,effects,committed);
 }
 #endif
 EX("sdl_game_initialize") bool sdl_game_initialize(){if(!runtime||prepared!=sdl_prepare_total()||!runtime->initialize()||!ThpracUi::initialize())return false;sdl_validate_capture();return true;}

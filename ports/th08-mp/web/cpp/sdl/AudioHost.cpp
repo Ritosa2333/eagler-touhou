@@ -44,7 +44,7 @@ namespace web_sfx = eagler::audio::web_sfx;
 EM_JS(void, th08_midi_event, (int op,const unsigned char* data,unsigned length,unsigned time), {
     if(Module['runtimeMidi'])Module['runtimeMidi'](op,data?HEAPU8.slice(data,data+length):null,time);
 });
-#else
+#elif !defined(__ANDROID__)
 using th08::desktop::th08_midi_event;
 #endif
 namespace th08 {
@@ -216,9 +216,15 @@ if(!PcmWave::valid(format)||size%format.align)return -1;
  i32 volume(u32 id,i32 value)override{if(!audio.initialize())return -1;AudioGraphLock lock;if(auto* b=get(id)){b->volume=value;if(b->sound_ready)audio.controls(*b);}return 0;}
  i32 play(u32 id,u32,u32 flags)override{if(!audio.initialize())return -1;AudioGraphLock lock;if(auto* b=get(id)){if(id==1000&&!audio.music)return 0;if(b->pending){b->requested=true;return 0;}if(id!=1000){b->loop=flags&1;ma_sound_set_looping(&b->sound,b->loop);if(web_sfx::play(&b->sound,b->loop))return 0;}return ma_sound_start(&b->sound)==MA_SUCCESS?0:-1;}return 0;}
  void release(u32 id)override{if(audio.initialize()){AudioGraphLock lock;audio.buffers.erase(id);}}
+#ifdef __ANDROID__
+ void midi_open()override{}
+ void midi_close(u32)override{}
+ void midi_message(const u8*,u32,u32)override{}
+#else
  void midi_open()override{th08_midi_event(60,nullptr,0,0);}
  void midi_close(u32 time)override{th08_midi_event(61,nullptr,0,time);}
  void midi_message(const u8* data,u32 size,u32 time)override{th08_midi_event(62,data,size,time);}
+#endif
 };
 SoundDevice& sound_device(){static SDLSound sound;return sound;}
 void sdl_audio_pump(){

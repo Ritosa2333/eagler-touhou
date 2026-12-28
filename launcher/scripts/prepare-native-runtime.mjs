@@ -16,8 +16,8 @@ if (command === 'package' && input && first && !second && !extra.length) {
   prepared = await packageNativeRuntimes(recipe, first);
 } else if (command === 'verify' && input && first && second && !extra.length) {
   prepared = await prepareNativeRuntime(input, {product:first, target:second});
-} else if (['android-th09-room','android-th10mp-room'].includes(command) && input && first && !second && !extra.length) {
-  const product = command === 'android-th09-room' ? 'th09mp' : 'th10mp';
+} else if (['android-th08mp-room','android-th09-room','android-th10mp-room'].includes(command) && input && first && !second && !extra.length) {
+  const product = command === 'android-th09-room' ? 'th09mp' : command.split('-')[1];
   const reference = await prepareNativeRuntime(input, {product, target:first});
   prepared = {
     runtimeGeneration:reference.runtimeGeneration,
@@ -26,6 +26,6 @@ if (command === 'package' && input && first && !second && !extra.length) {
       : {buildWords:reference.buildWords}),
   };
 } else {
-  throw new Error('Usage: prepare-native-runtime.mjs package RECIPE.json OUTPUT | verify PACKAGE PRODUCT TARGET | android-th09-room PACKAGE TARGET | android-th10mp-room PACKAGE TARGET');
+  throw new Error('Usage: prepare-native-runtime.mjs package RECIPE.json OUTPUT | verify PACKAGE PRODUCT TARGET | android-th08mp-room PACKAGE TARGET | android-th09-room PACKAGE TARGET | android-th10mp-room PACKAGE TARGET');
 }
 console.log(JSON.stringify(prepared, null, 2));
