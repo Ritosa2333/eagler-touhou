@@ -1,6 +1,7 @@
-"""Report packaged Android runtime identities, ELF dependencies and symbol owners."""
+"""Inspect Android runtime identities, ELF dependencies, symbols and packaged licenses."""
 
 import argparse
+from hashlib import sha256
 import json
 from pathlib import Path
 import re
@@ -94,6 +95,42 @@ def check_launch_options(archive, catalog, runtimes):
                 raise ValueError(f"{runtime}: stale Flutter {mode} options {actual}, expected {sorted(expected)}")
 
 
+def check_licenses(archive, build, targets):
+    expected = {"-": "shared", **targets}
+    sources = {}
+    required = set()
+    records = (build / "android-licenses.tsv").read_text(encoding="utf-8")
+    for record in records.splitlines():
+        runtime, owner, name, digest, source = record.split("\t")
+        if expected.get(runtime) != owner:
+            raise ValueError(f"{runtime}: build licenses belong to {owner}, expected {expected.get(runtime)}")
+        names = sources.setdefault(owner, [])
+        if not name and not digest and not source and owner != "shared":
+            continue
+        path = Path(source)
+        if owner != "shared" and name != path.stem + ".txt":
+            raise ValueError(f"{owner}: wrong license name {name} for {source}")
+        data = path.read_bytes()
+        if not data or sha256(data).hexdigest() != digest:
+            raise ValueError(f"{owner}: license source empty or changed since configuration: {source}")
+        entry = f"assets/licenses/{name}"
+        if archive.read(entry) != data:
+            raise ValueError(f"{owner}: {entry} differs from {source}")
+        names.append(name)
+        required.add(entry)
+    missing = set(expected.values()) - sources.keys()
+    if missing:
+        raise ValueError(f"Missing license declarations for {sorted(missing)}")
+    packaged = [e.filename for e in archive.infolist()
+                if e.filename.startswith("assets/licenses/") and not e.is_dir()]
+    if len(packaged) != len(set(packaged)):
+        raise ValueError("Duplicate APK license entry")
+    extra = set(packaged) - required
+    if extra:
+        raise ValueError(f"Undeclared APK licenses: {sorted(extra)}")
+    return sources
+
+
 def inspect(path, abis, runtime_names, readelf, require_shared_fonts, build=None):
     report = {}
     with ZipFile(path) as archive, tempfile.TemporaryDirectory() as directory:
@@ -147,11 +184,13 @@ def inspect(path, abis, runtime_names, readelf, require_shared_fonts, build=None
                 raise ValueError(f"{abi}: expected one shared font library with private HarfBuzz: {owners}")
             report[abi] = {"runtimeLibraries": {f"lib{runtime}.so": libraries[f"lib{runtime}.so"]
                                                 for runtime in sorted(installed)},
-                           "symbolOwners": owners,
+                           "symbolOwners": owners, "licenseSources": None,
                            "uncompressedNativeBytes": sum(info["bytes"] for info in libraries.values())}
             if build:
                 report[abi]["linkedSymbolOwners"] = check_linked_symbols(
                     build, libraries, report[abi]["runtimeLibraries"], readelf)
+                report[abi]["licenseSources"] = check_licenses(
+                    archive, build, {runtime: catalog[runtime]["target"] for runtime in installed})
     return report
 
 
@@ -162,7 +201,8 @@ def main():
     parser.add_argument("--abi", action="append", required=True, choices=MACHINES)
     parser.add_argument("--runtime", action="append", required=True)
     parser.add_argument("--require-shared-fonts", action="store_true")
-    parser.add_argument("--cmake-build", type=Path, help="Check local symbols from this ABI's unstripped build")
+    parser.add_argument("--cmake-build", type=Path,
+                        help="Check symbols and license sources from this ABI's unstripped build")
     options = parser.parse_args()
     if options.cmake_build and len(options.abi) != 1:
         parser.error("--cmake-build requires a single ABI")
