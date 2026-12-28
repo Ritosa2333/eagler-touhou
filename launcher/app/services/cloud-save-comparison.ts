@@ -1,8 +1,8 @@
 import {sha256Hex} from '../../src/launcher/sha256.mts';
 import type {DecisionComparison} from '../models/decisions';
 import type {Translate} from '../i18n';
-import {previewCloudSave,type CloudSaveSnapshot,type SaveStatistics} from './cloud-saves';
-import {linkAbortSignals,waitWithAbort} from './abort-signals';
+import {PRODUCT_GAMES} from '../../src/contracts/product-catalog.mts';
+import {cloudSavePreview, type CloudSaveSnapshot, type SaveStatistics} from './cloud-saves';
 
 export type SaveRelation = 'same' | 'browser-ahead' | 'cloud-ahead' | 'diverged' | 'unknown';
 export type SaveBaseline = {revision: number; fingerprint: string; verifiedBase?: boolean};
@@ -30,40 +30,40 @@ export function relateSaveVersions(
   return browser === base.fingerprint ? 'cloud-ahead' : 'diverged';
 }
 
+type ComparisonStatistics = Pick<SaveStatistics, 'progress' | 'playtimeSeconds' | 'playCount'>;
+
 export interface SaveVersionComparison {
-  local: {files: readonly {name: string; bytes: number}[]; modifiedAt: number | null; statistics: SaveStatistics | null};
+  local: {files: readonly {name: string; bytes: number}[]; modifiedAt: number | null; statistics: ComparisonStatistics | null};
   cloud: CloudSaveSnapshot | null;
   relation: SaveRelation;
+  preview?: ReturnType<typeof cloudSavePreview>;
 }
 
-/** Parse statistics only when the comparison is displayed. */
+async function localStatistics(product: string, files: readonly File[]) {
+  if (product !== 'th16' && product !== 'th17') return null;
+  const score = files.find(file => file.name === PRODUCT_GAMES[product].storage.scoreFile);
+  if (!score) return null;
+  const {parseWindowsClearRecords} = await import('./windows-clear-records');
+  return parseWindowsClearRecords(product, new Uint8Array(await score.arrayBuffer()));
+}
+
 export async function compareSaveVersions(
-  product: string, files: File[], cloud: CloudSaveSnapshot | null, relation: SaveRelation, signal: AbortSignal,
+  product: string, files: readonly File[], cloud: CloudSaveSnapshot | null, relation: SaveRelation, signal: AbortSignal,
 ): Promise<SaveVersionComparison> {
-  let statistics: SaveStatistics | null = null;
-  if (relation === 'same') statistics = cloud?.statistics ?? null;
-  else if (files.length) {
-    const timeout = new AbortController(), linked = linkAbortSignals(signal, timeout.signal);
-    const timer = setTimeout(() => timeout.abort(new Error('Save preview timed out')), 2500);
-    try {
-      statistics = (await waitWithAbort(previewCloudSave(product, files, linked.signal), linked.signal)).statistics;
-    } catch (error) {
-      if (signal.aborted) throw error;
-    } finally {
-      clearTimeout(timer);
-      linked.dispose();
-    }
-  }
+  const same = relation === 'same';
+  const preview = same ? undefined : cloudSavePreview(product, files, signal);
+  const statistics = same ? cloud?.statistics ?? null : await localStatistics(product, files).catch(() => null);
   const dates = files.map(file => file.lastModified).filter(value => Number.isFinite(value) && value > 0 && value <= 8.64e15);
   return {
     local: {files: files.map(file => ({name: file.name, bytes: file.size})), modifiedAt: dates.length ? Math.max(...dates) : null, statistics},
     cloud,
     relation,
+    preview: statistics ? undefined : preview,
   };
 }
 
 export function saveComparisonCards(value: SaveVersionComparison, locale: string, t: Translate): DecisionComparison {
-  const {local, cloud, relation} = value;
+  const {local, cloud, relation, preview} = value;
   const missing = t('cloudSave.unknownValue');
   const none = t('cloudSave.noVersion');
   const numbers = new Intl.NumberFormat(locale);
@@ -88,7 +88,7 @@ export function saveComparisonCards(value: SaveVersionComparison, locale: string
     : local.files.length && cloud && relation === side + '-ahead'
       ? {tone: 'newer' as const, label: t('cloudSave.newer')}
       : undefined;
-  function version(side: 'browser' | 'cloud', timestamp: number | null, statistics: SaveStatistics | null | undefined,
+  function version(side: 'browser' | 'cloud', timestamp: number | null, statistics: ComparisonStatistics | null | undefined,
     files: readonly {name: string; bytes: number}[]): DecisionComparison['versions'][number] {
     const empty = !files.length;
     const scores = statistics?.progress.flatMap(row => row.bestScore === null ? [] : [row.bestScore]) ?? [];
@@ -114,6 +114,14 @@ export function saveComparisonCards(value: SaveVersionComparison, locale: string
   }
   return {
     filesLabel: t('cloudSave.files'),
+    preview: preview && {
+      label: t('cloudSave.previewLocal', {username: preview.username}),
+      loading: t('status.loading'),
+      failed: t('cloudSave.statisticsFailed'),
+      async request(signal) {
+        return version('browser', local.modifiedAt, await preview.request(signal), local.files);
+      },
+    },
     versions: [
       version('browser', local.modifiedAt, local.statistics, local.files),
       version('cloud', uploadedAt, cloud?.statistics, cloud?.files ?? []),

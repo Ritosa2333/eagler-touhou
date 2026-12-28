@@ -1,4 +1,6 @@
 import {z} from 'zod';
+import {accountSession} from './account-session';
+import {linkAbortSignals} from './abort-signals';
 import {isGameId, isMultiplayerProductId, isProductId, type GameId} from '../../src/contracts/product-catalog.mts';
 import {accountRequest, AccountRequestError} from './account-client';
 
@@ -63,9 +65,29 @@ export async function uploadCloudSave(product:string,revision:number,files:File[
   const form=new FormData();form.append('baseRevision',String(revision));for(const file of files)form.append('files',file,file.name);
   return parse(snapshot,await accountRequest('v1/me/cloud-saves/'+product,form,{signal,timeoutMs:90_000}));
 }
-export async function previewCloudSave(product:string,files:File[],signal?:AbortSignal) {
-  const form=new FormData();for(const file of files)form.append('files',file,file.name);
-  return parse(z.object({product:productId,files:z.array(fileInfo).max(6),statistics}),await accountRequest('v1/me/cloud-saves/'+product+'/preview',form,{signal,timeoutMs:2500}));
+export function cloudSavePreview(product: string, files: readonly File[], comparison: AbortSignal) {
+  const account = accountSession.getSnapshot();
+  if (account.status !== 'member' || comparison.aborted || !files.length) return;
+  const selected = [...files];
+  return {
+    username: account.user.username,
+    async request(signal: AbortSignal) {
+      const linked = linkAbortSignals(signal, comparison, account.signal);
+      try {
+        const current = accountSession.getSnapshot();
+        if (linked.signal.aborted || current.status !== 'member' || current.signal !== account.signal ||
+            (current.expiresAt !== undefined && current.expiresAt <= Date.now()))
+          throw new DOMException('Cancelled', 'AbortError');
+        const form = new FormData();
+        for (const file of selected) form.append('files', file, file.name);
+        const result = await accountRequest(`v1/me/cloud-saves/${product}/preview`, form, {signal: linked.signal, timeoutMs: 2500});
+        if (linked.signal.aborted) throw new DOMException('Cancelled', 'AbortError');
+        return parse(z.object({product: z.literal(product), files: z.array(fileInfo).max(6), statistics}), result).statistics;
+      } finally {
+        linked.dispose();
+      }
+    },
+  };
 }
 export async function deleteCloudSave(product:string,baseRevision:number,signal?:AbortSignal) {
   return parse(z.object({revision:z.number().int().nonnegative()}),await accountRequest('v1/me/cloud-saves/'+product+'/delete',{baseRevision},{signal}));

@@ -60,6 +60,7 @@ before(async () => {
   work = await mkdtemp(resolve(process.env.EAGLER_TEST_OUTPUT_DIR || project, '.cache/react-main-browser-session-'));
   const outfile = resolve(work, 'actual-browser-entry.mjs');
   await build({absWorkingDir: project, stdin: {resolveDir: project, loader: 'ts', contents: `
+    export {CloudSaves} from './app/components/launcher/CloudSaves.tsx';
     export {BrowserLauncher} from './app/BrowserLauncher.tsx';
     export {GameInstallShortcut} from './app/components/launcher/GameInstallProgress.tsx';
     export {createGameDownloads} from './app/models/game-downloads.ts';
@@ -1053,6 +1054,132 @@ function enableCloudSessions({member = true, registration, onList, pending = []}
   });
   return {requests, reads, writes};
 }
+
+const NativeFormData = globalThis.FormData;
+async function withSaveComparison(entry, exercise, onPreview) {
+  enableCloudSessions();
+  const requests = [];
+  const product = {id:'th06', game:'th06', multiplayer:false, files:['score.dat'], requiredFiles:['score.dat'], revision:1};
+  const cloud = {product:'th06', revision:1, uploadedAt:'2026-11-05T00:00:00.000Z',
+    files:[{name:'score.dat', bytes:3, sha256:'c'.repeat(64)}],
+    statistics:{game:'th06', parserVersion:1, format:'test', complete:true, playtimeSeconds:null,
+      applicationTimeSeconds:null, playCount:12, clearCount:null, loadouts:[], progress:[], warnings:[]}};
+  api.setAccountRequest(async (path, {signal}, body) => {
+    if (path === 'v1/me/cloud-saves') return {products:[product], saves:[cloud], limits:{fileBytes:4194304,totalBytes:8388608,files:6}};
+    if (body instanceof FormData) {
+      const file = body.get('files');
+      requests.push({path, user:api.testAccountSession.getSnapshot().user?.username, revision:body.get('baseRevision'),
+        name:file.name, bytes:Array.from(new Uint8Array(await file.arrayBuffer()))});
+    }
+    if (path.endsWith('/preview')) {
+      await onPreview?.(signal);
+      return {...cloud, statistics:{...cloud.statistics,playCount:731}};
+    }
+    if (path === 'v1/me/cloud-saves/th06') return {...cloud,revision:2};
+    throw Error('Unexpected request '+path);
+  });
+  let root, panel;
+  globalThis.FormData = NativeFormData;
+  try {
+    await mountBrowser({seedPackages:['th06']});
+    const session = api.getTestSession();
+    await until(() => session.cloudSync && api.testAccountSession.getSnapshot().status === 'member', 'cloud sync is ready');
+    await React.act(async () => {
+      const database = await new Promise((resolve, reject) => {
+        const open = env.window.indexedDB.open('/savesth06',21);
+        open.onupgradeneeded = () => open.result.createObjectStore('FILE_DATA');
+        open.onsuccess = () => resolve(open.result);
+        open.onerror = () => reject(open.error);
+      });
+      await new Promise((resolve, reject) => {
+        const tx = database.transaction('FILE_DATA','readwrite');
+        tx.objectStore('FILE_DATA').put({mode:0o100666,timestamp:1,contents:new Uint8Array([4,5,6])}, '/savesth06/score.dat');
+        tx.oncomplete = resolve;
+        tx.onabort = () => reject(tx.error);
+      });
+      database.close();
+    });
+    if (entry === 'launch') await start();
+    else {
+      panel = env.document.body.appendChild(env.document.createElement('div'));
+      root = createRoot(panel);
+      await React.act(async () => root.render(React.createElement(api.CloudSaves,{readLocalSaves:session.readLocalSaves,sync:session.cloudSync})));
+      await until(() => env.document.querySelector('.cloud-save-row'), 'the manager lists the save');
+      await click('.cloud-save-row');
+    }
+    await until(() => env.document.querySelector('.decision-version details'), 'the local files are listed');
+    await exercise(requests);
+  } finally {
+    globalThis.FormData = env.window.FormData;
+    if (root) await React.act(async () => root.unmount());
+    panel?.remove();
+  }
+}
+
+for (const entry of ['management','launch']) test(`actual BrowserLauncher: cloud save preview requires a separate choice in ${entry}`, () =>
+  withSaveComparison(entry, async requests => {
+    const local = node('.decision-version');
+    assert.match(local.textContent,/score\.dat/);
+    assert.deepEqual(requests, [], 'viewing the comparison keeps the file on this device');
+    assert.match(node('.decision-comparison button').textContent,/alice/);
+    await click('.decision-comparison button');
+    await until(() => local.textContent.includes('731'), 'the preview belongs to the local card');
+    assert.deepEqual(requests,[{path:'v1/me/cloud-saves/th06/preview',user:'alice',revision:null,name:'score.dat',bytes:[4,5,6]}]);
+    if (entry === 'launch') {
+      await click('#decisionCancel');
+      await until(() => api.getTestSession().getRuntime().getSnapshot().launched, 'the local-only game starts');
+      assert.equal(requests.length, 1);
+    }
+  }));
+
+test('actual BrowserLauncher: cloud save preview never authorizes the separate manual overwrite', () =>
+  withSaveComparison('management', async requests => {
+    await click('.cloud-save-actions button');
+    await until(() => env.document.querySelector('#decisionDialog .decision-version details'), 'manual comparison opens');
+    assert.deepEqual(requests, []);
+    await click('#decisionDialog .decision-comparison button');
+    await until(() => node('#decisionDialog .decision-version').textContent.includes('731'), 'manual preview finishes');
+    await click('#decisionCancel');
+    await until(() => !node('#decisionDialog').open && !node('.cloud-save-row').disabled, 'the manual choice is cancelled');
+    assert.equal(requests.length, 1);
+    await click('.cloud-save-actions button');
+    await until(() => env.document.querySelector('#decisionDialog .decision-version details'), 'manual comparison reopens');
+    assert.doesNotMatch(node('#decisionDialog .decision-version').textContent,/731/);
+    await click('#decisionSecondary');
+    await until(() => requests.length === 2, 'the explicit overwrite sends a revision');
+    assert.deepEqual(requests.map(({path,revision,bytes}) => [path,revision,bytes]),[
+      ['v1/me/cloud-saves/th06/preview',null,[4,5,6]],
+      ['v1/me/cloud-saves/th06','1',[4,5,6]],
+    ]);
+  }));
+
+for (const change of ['row','account','dialog']) test(`actual BrowserLauncher: pending cloud save preview belongs to its ${change}`, async () => {
+  let release, signal;
+  const response = new Promise(resolve => {release = resolve;});
+  await withSaveComparison(change === 'dialog' ? 'launch' : 'management', async requests => {
+    await click('.decision-comparison button');
+    await until(() => signal, 'the account receives the preview');
+    if (change === 'row') {
+      await click('.cloud-save-row');
+      await click('.cloud-save-row');
+      await until(() => env.document.querySelector('.decision-version details'), 'the same row is reopened');
+    } else if (change === 'account') {
+      api.setAccountSessionResult({user:{username:'bob',name:'Bob'}});
+      await React.act(async () => env.window.dispatchEvent(new env.window.StorageEvent('storage',{key:'account-session-changed'})));
+      await until(() => api.testAccountSession.getSnapshot().user?.username === 'bob', 'the account changed');
+    } else {
+      await click('#decisionCancel');
+      await until(() => !node('#decisionDialog').open, 'the comparison closes');
+    }
+    assert.equal(signal.aborted, true);
+    await React.act(async () => release());
+    await tick();
+    if (change === 'account') await click('.decision-comparison button');
+    assert.equal(requests.length,1);
+    assert.equal(requests[0].user,'alice');
+    assert.ok(!env.document.querySelector('.decision-comparison')?.textContent.includes('731'));
+  }, current => {signal = current; return response;});
+});
 
 test('actual BrowserLauncher: red mist starts and saves locally while session registration is pending', async () => {
   let release;

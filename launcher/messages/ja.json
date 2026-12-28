@@ -2569,6 +2569,7 @@
   "th09_guestOpponent": "ゲスト",
   "th09_noDuels": "対戦履歴はまだありません",
   "th09_moreDuels": "対戦履歴をさらに表示",
+  "cloudSave_previewLocal": "{username} として端末のセーブをサーバーに送って解析",
   "cloudSave_browserVersion": "端末のセーブ",
   "cloudSave_accountVersion": "クラウドのセーブ",
   "cloudSave_unknownValue": "データなし",

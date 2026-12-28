@@ -10576,6 +10576,12 @@
     "id": "th09_moreDuels",
     "params": []
   },
+  "cloudSave.previewLocal": {
+    "id": "cloudSave_previewLocal",
+    "params": [
+      "username"
+    ]
+  },
   "cloudSave.browserVersion": {
     "id": "cloudSave_browserVersion",
     "params": []

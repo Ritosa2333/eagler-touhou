@@ -12,6 +12,7 @@ import {useSurfaceLayerState} from '../../navigation/surface-layer';
 import {useUnsavedChanges} from '../../navigation/unsaved-changes';
 import {useLocale, type UiMessageKey} from '../../i18n';
 import {AccountRequestError} from '../../services/account-client';
+import {accountSession} from '../../services/account-session';
 import type {LocalSaveReader} from '../../services/local-save-storage';
 import {compareSaveVersions, localSaveFingerprint, relateSaveVersions, saveComparisonCards, type SaveVersionComparison} from '../../services/cloud-save-comparison';
 import {cloudSaveFileName, deleteCloudSave, downloadCloudSave, listCloudSaves, supportsCloudSaveSync, uploadCloudSave, type CloudSaveList, type CloudSaveSnapshot} from '../../services/cloud-saves';
@@ -43,24 +44,25 @@ export function CloudSaves({readLocalSaves, sync}: {readLocalSaves?: LocalSaveRe
   const enabled = useSyncExternalStore(sync?.subscribe ?? noSubscribe, sync?.getEnabled ?? unavailable, unavailable);
   const {locale, t} = useLocale();
   const [data, setData] = useState<CloudSaveList>();
-  const [comparison,setComparison]=useState<{product:string;value?:SaveVersionComparison;failed?:boolean}>();
-
+  const [comparison, setComparison] = useState<{item: CloudSaveList['products'][number]; value?: SaveVersionComparison; failed?: boolean}>();
   const [product, setProduct] = useState('');
-  useEffect(()=>{
-    if(!supportsCloudSaveSync(product)||!data)return;
-    const current=data.products.find(item=>item.id===product);if(!current||!isProductId(product))return;
-    const selected=product,controller=new AbortController();setComparison({product:selected});
-    if(!readLocalSaves){setComparison({product:selected,failed:true});return;}
-    const latest = data.saves.find(save => save.product === selected && save.revision === current.revision) ?? null;
-    void readLocalSaves(selected, current.files).then(async files => {
-      const relation = sync ? await sync.versionRelation(selected, files, latest, current.revision) :
-        relateSaveVersions(await localSaveFingerprint(files), latest, current.revision);
-      if (controller.signal.aborted) return;
-      const value = await compareSaveVersions(selected, files, latest, relation, controller.signal);
-      if (!controller.signal.aborted) setComparison({product: selected, value});
-    }).catch(() => {if (!controller.signal.aborted) setComparison({product: selected, failed: true});});
-    return()=>controller.abort();
-  },[product,data,readLocalSaves,sync]);
+  useEffect(() => {
+    if (!supportsCloudSaveSync(product) || !data || !isProductId(product)) return;
+    const item = data.products.find(candidate => candidate.id === product);
+    if (!item) return;
+    if (!readLocalSaves) {setComparison({item, failed: true}); return;}
+    const account = accountSession.getSnapshot();
+    const controller = new AbortController();
+    const latest = data.saves.find(save => save.product === product && save.revision === item.revision) ?? null;
+    void readLocalSaves(product, item.files).then(async files => {
+      const relation = sync ? await sync.versionRelation(product, files, latest, item.revision) :
+        relateSaveVersions(await localSaveFingerprint(files), latest, item.revision);
+      if (controller.signal.aborted || account.status !== 'member' || account.signal.aborted) return;
+      const value = await compareSaveVersions(product, files, latest, relation, controller.signal);
+      if (!controller.signal.aborted && !account.signal.aborted) setComparison({item, value});
+    }).catch(() => {if (!controller.signal.aborted) setComparison({item, failed: true});});
+    return () => controller.abort();
+  }, [product, data, readLocalSaves, sync]);
   const [draft, setDraft] = useState<{product: string; files: File[]}>({product: '', files: []});
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(true);
@@ -147,6 +149,7 @@ export function CloudSaves({readLocalSaves, sync}: {readLocalSaves?: LocalSaveRe
     }
   }
   function select(id: string) {
+    setComparison(undefined);
     setProduct(id);
     setError(undefined);
     setMessage(undefined);
@@ -217,6 +220,7 @@ export function CloudSaves({readLocalSaves, sync}: {readLocalSaves?: LocalSaveRe
       {data && !listed.length && <p className="cloud-save-empty">{t('cloudSave.noSave')}</p>}
       {!!listed.length && <ul className="cloud-save-list">{listed.map(({item, latest, status}) => {
         const open = product === item.id;
+        const current = comparison?.item === item ? comparison : undefined;
         const supported = supportsCloudSaveSync(item.id);
         const review = isProductId(item.id) && sync?.hasLocalPending(item.id);
         const artwork = bookGameArtwork(item.game);
@@ -238,7 +242,9 @@ export function CloudSaves({readLocalSaves, sync}: {readLocalSaves?: LocalSaveRe
               {enabled && syncStatus.error === 'cloudSave.syncPending' && <Button variant="outline" size="sm" disabled={busy}
                 onClick={() => void perform(async () => {await sync?.flush();})}>{t('action.retry')}</Button>}
             </div>}
-              {supported && (comparison?.product===item.id&&comparison.value?<SaveComparisonCards value={saveComparisonCards(comparison.value,locale,t)}/>:<p className="cloud-save-hint">{t(comparison?.failed?'cloudSave.localReadFailed':'cloudSave.comparing')}</p>)}
+            {supported && (current?.value
+              ? <SaveComparisonCards value={saveComparisonCards(current.value, locale, t)}/>
+              : <p className="cloud-save-hint">{t(current?.failed ? 'cloudSave.localReadFailed' : 'cloudSave.comparing')}</p>)}
             {latest && <div className="cloud-save-current">
               <div className="cloud-save-version"><strong>{t('cloudSave.latest')}</strong>
                 <Button variant="outline" size="sm" disabled={busy} onClick={() => download(latest)}><Download/>{t('cloudSave.download')}</Button>

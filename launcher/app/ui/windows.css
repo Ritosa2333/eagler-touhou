@@ -888,10 +888,9 @@
 .decision-version li { display: flex; justify-content: space-between; gap: 5px; }
 .decision-version li small { flex: none; }
 @container save-comparison (max-width: 460px) {
-  .decision-versions { gap: 8px; }
+  .decision-versions { grid-template-columns: 1fr; gap: 8px; }
   .decision-version { padding: 10px; border-radius: 12px; }
   .decision-version > header { column-gap: 4px; row-gap: 2px; min-block-size: 25px; }
-  .decision-versions:has(.decision-version-mark) .decision-version > header { min-block-size: 43px; }
   .decision-version h3 { font-size: 13px; }
   .decision-version-date { font-size: 12px; }
   .decision-version dl > div { grid-template-columns: minmax(30px, auto) minmax(0, 1fr); gap: 5px; padding-block: 4px; }

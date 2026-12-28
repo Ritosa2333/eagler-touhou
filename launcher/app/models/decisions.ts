@@ -16,6 +16,12 @@ interface DecisionVersion {
 }
 export interface DecisionComparison {
   filesLabel: string;
+  preview?: {
+    label: string;
+    loading: string;
+    failed: string;
+    request(signal: AbortSignal): Promise<DecisionVersion>;
+  };
   versions: readonly [DecisionVersion, DecisionVersion];
 }
 export interface DecisionOptions {

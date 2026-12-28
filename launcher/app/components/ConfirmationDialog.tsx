@@ -240,9 +240,31 @@ export function ConfirmationDialog({
 }
 
 export function SaveComparisonCards({value}: {value: DecisionComparison}) {
+  const {preview} = value;
+  const task = useRef<AbortController | null>(null);
+  const [result, setResult] = useState<DecisionComparison['versions'][number] | 'loading' | 'failed'>();
+  useEffect(() => () => task.current?.abort(), []);
+
+  async function requestPreview() {
+    if (!preview || task.current) return;
+    const controller = new AbortController();
+    task.current = controller;
+    setResult('loading');
+    try {
+      const local = await preview.request(controller.signal);
+      if (!controller.signal.aborted) setResult(local);
+    } catch {
+      if (!controller.signal.aborted) setResult('failed');
+    } finally {
+      task.current = null;
+    }
+  }
+
+  const [local, cloud] = value.versions;
+  const versions = [typeof result === 'object' ? result : local, cloud];
   return <div className="decision-comparison">
     <div className="decision-versions">
-      {value.versions.map(version => <section className="decision-version" data-mark={version.mark?.tone} key={version.title}>
+      {versions.map(version => <section className="decision-version" data-mark={version.mark?.tone} key={version.title}>
         <header>
           <h3>{version.title}</h3>
           {version.mark && <span className="decision-version-mark">{version.mark.label}</span>}
@@ -250,6 +272,11 @@ export function SaveComparisonCards({value}: {value: DecisionComparison}) {
         {version.empty ? <p className="decision-version-empty">{version.empty}</p> : <>
           <p className="decision-version-date"><span>{version.timestamp?.label}</span>{version.timestamp?.value}</p>
           <dl>{version.rows.map(row => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}</dl>
+        </>}
+        {preview && version === local && <>
+          <UiButton type="button" size="sm" className={decisionActionClass} disabled={result === 'loading'}
+            onClick={requestPreview}>{result === 'loading' ? preview.loading : preview.label}</UiButton>
+          {result === 'failed' && <p role="status">{preview.failed}</p>}
         </>}
         {!!version.files.length && <details>
           <summary>{value.filesLabel} <span>{version.files.length}</span></summary>

@@ -2569,6 +2569,7 @@
   "th09_guestOpponent": "游客",
   "th09_noDuels": "还没有对局记录",
   "th09_moreDuels": "更多对局",
+  "cloudSave_previewLocal": "以 {username} 的身份将本地存档发送给服务器解析",
   "cloudSave_browserVersion": "本地存档",
   "cloudSave_accountVersion": "云端存档",
   "cloudSave_unknownValue": "暂无数据",

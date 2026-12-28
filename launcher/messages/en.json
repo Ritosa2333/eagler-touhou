@@ -2569,6 +2569,7 @@
   "th09_guestOpponent": "Guest",
   "th09_noDuels": "No matches recorded",
   "th09_moreDuels": "More matches",
+  "cloudSave_previewLocal": "Send local save to server for analysis as {username}",
   "cloudSave_browserVersion": "On this device",
   "cloudSave_accountVersion": "In the cloud",
   "cloudSave_unknownValue": "Unavailable",
