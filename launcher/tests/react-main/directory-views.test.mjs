@@ -270,7 +270,12 @@ test('Rows enforce live/recruiting/joinable/membership/leaving gates and use the
   await f.receive([room()]); await m.update({snapshot: {...f.service.getSnapshot(), connection: 'offline'}}); assert.equal(n('.lobby-join').disabled, true);
   await m.update({snapshot: {...f.service.getSnapshot(), leaving: true}}); assert.equal(n('.lobby-join').disabled, true);
   await m.update({snapshot: f.service.getSnapshot()}); await click('.lobby-join'); assert.equal(f.navigations.length, 1);
-  assert.equal(f.closeCalls, 0); assert.deepEqual(f.sessionWrites, [['clear', 'th06mp']]);
+  assert.equal(f.closeCalls, 0);
+  const invite = owners.decodeRoomInvite(new URL(f.navigations[0].url).searchParams.get(owners.ROOM_INVITE_KEY));
+  assert.equal(invite.g, 'th06mp');
+  assert.equal(invite.r, '1234');
+  assert.equal(invite.a, 'join');
+  assert.ok(!invite.s);
 });
 
 for (const product of spectatorProducts) test(`Full waiting room enters the spectator role through the directory: ${product}`, async () => {
@@ -666,7 +671,7 @@ for (const mode of ['create', 'join']) test(`Actual navigation owner: ${mode} su
   const invite = owners.decodeRoomInvite(url.searchParams.get(owners.ROOM_INVITE_KEY));
   assert.equal(invite.g, 'th06mp'); assert.equal(invite.r, mode === 'create' ? '1024' : '5678'); assert.equal(invite.a, mode); assert.equal(invite.f, true);
   if (mode === 'create') {assert.equal(invite.p, 3); assert.equal(invite.d, 4); assert.equal(invite.v, 'private'); assert.equal(invite.c, true); assert.equal(f.sessionWrites[0][0], 'save');}
-  else assert.deepEqual(f.sessionWrites, [['clear', 'th06mp']]);
+  else assert.ok(!invite.s);
   await flush(); assert.equal(f.closeCalls, 1); assert.equal(f.navigations.length, 1);
 });
 test('Actual navigation owner Back closes form once without entering a room; Forward restores mode and retained code', async () => {

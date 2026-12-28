@@ -1012,9 +1012,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     const restoredProduct = selectedProduct ?? invite.g;
     if (!isMultiplayerProductId(restoredProduct) || !productAuthorized(restoredProduct)) return false;
     if (room && product === restoredProduct && room.code === code) return true;
-    // Read the saved room before retiring a previous lifetime.
     const config = multiplayerConfigForProduct(restoredProduct)!;
-    const saved = ports.sessions.load({
+    const saved = invite.a === 'join' ? null : ports.sessions.load({
       product: restoredProduct,
       roomCode: code,
       playerCounts: config.playerCounts,

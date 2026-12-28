@@ -688,7 +688,6 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
         spectatorRequested: false,
         roomSettingsOpen: false,
       });
-    else options.sessions.clear(product);
     const url = new URL(options.launcherUrl());
     url.searchParams.set(
       ROOM_INVITE_KEY,

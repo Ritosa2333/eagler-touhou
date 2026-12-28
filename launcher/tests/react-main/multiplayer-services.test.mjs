@@ -2161,6 +2161,28 @@ for (const format of ['legacy', 'compact'])
     }
   });
 
+for (const previous of ['spectator', 'player']) test(`a new directory join does not replay the previous ${previous} role`, async () => {
+  const {service, sessions, sockets} = roomFixture();
+  const player = previous === 'player';
+  sessions.save('th06mp', {
+    room: {code: '1234', playerCount: 2, difficulty: 1, created: false},
+    seat: player ? 1 : null, ready: player, spectatorRequested: !player, roomSettingsOpen: false,
+  });
+  const token = owner.encodeRoomInvite({g: 'th06mp', r: '1234', f: true, a: 'join'});
+  try {
+    assert.equal(service.restoreInvite('https://launcher.invalid/?j=' + token), true);
+    const [socket] = sockets;
+    const actions = () => socket.sent.filter(m => ['take-seat', 'spectate', 'settings'].includes(m.type));
+    socket.open();
+    assert.deepEqual(actions(), []);
+    socket.message({type: 'state', room: roomState('room_owner')});
+    await flush();
+    assert.deepEqual(actions().map(({type, seat, ready}) => [type, seat, ready]), [['take-seat', 1, false]]);
+  } finally {
+    service.dispose();
+  }
+});
+
 test('original initial non-MP invite fallback selects default MP without changing supplied token', async () => {
   const fixture = roomFixture(),
     token = owner.encodeRoomInvite({ g: 'th20', r: '4321', f: true, a: 'join' });
