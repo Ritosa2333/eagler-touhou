@@ -501,6 +501,15 @@ export const PRODUCT_CONTENT = Object.freeze({
       }),
     }),
   }),
+  th155: Object.freeze({
+    original: Object.freeze({files:Object.freeze(['th155.zip']),oggSourceFiles:Object.freeze([])}),
+    dataLayout: 'sha256-b2a68273b232e6ca45606dcf5f643ec3c91a64819faa09bd68861352963ec691',
+    music: Object.freeze({}),
+    hostPreparation: Object.freeze({
+      dataAssets: Object.freeze({kind:'original-file',source:'th155.zip'}),
+      artwork: Object.freeze({kind:'retail-memory-title-no-reader',bundledSource:'app/components/launcher/book-covers/th155.svg'}),
+    }),
+  }),
   th16: Object.freeze({
     original: Object.freeze({
       files: Object.freeze(["th16.dat"]),

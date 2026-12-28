@@ -234,6 +234,17 @@
       "height": 632
     },
     {
+      "game": "th155",
+      "file": "th155.webp",
+      "source_file": "docs/assets/game-covers/th155.jpg",
+      "source_sha256": "5e86f73a9d405eb4f4c5ea8fc68510e054761d28ea4f5b7c03acb0789ea3241b",
+      "crop": null,
+      "generated_sha256": "8a198b52424f95d33ad19716c5da41dad7c3cf245cc4402265fae99d0a123eee",
+      "bytes": 101002,
+      "width": 640,
+      "height": 632
+    },
+    {
       "game": "th16",
       "file": "th16.webp",
       "source_file": "docs/assets/game-covers/th16.png",

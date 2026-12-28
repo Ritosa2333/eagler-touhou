@@ -101,6 +101,10 @@ export async function convertRetailPackage(options: {
   onPackage?(value: RetailPackage, track: RetailTrack): Promise<void>;
   signal?: AbortSignal;
 }): Promise<RetailPackage> {
+  if(options.game==='th155'){
+    const {convertTh155Zip}=await import('../../src/launcher/th155-retail.mts');
+    return convertTh155Zip(options.inputs,options.signal,options.onDataProgress);
+  }
   const encoder = retailEncoder();
   let inputs: RetailInput[] | undefined;
   try {

@@ -20,6 +20,14 @@ test('published th13 generations accept the previous adapter while new packages 
   }
 });
 
+test('th155 only accepts the declared compressed layout and root font', () => {
+  const files = Object.fromEntries(PRODUCT_GAMES.th155.runtimeAssets.map(name => [name, {}]));
+  assert.deepEqual(runtimeFileNames('th155', files), Object.keys(files));
+  for (const name of ['data.gz', 'extra.ttc', 'sub/layout.gz', 'sub/msgothic.ttc']) {
+    assert.throws(() => runtimeFileNames('th155', {...files, [name]: {}}), /forbidden directory Runtime file/);
+  }
+});
+
 test('every product rejects generated font pixel banks in Runtime publication',()=>{
   for(const [game,product]of Object.entries(PRODUCT_GAMES)){
     if(product.runtimeFileLayout!=='directory')continue;

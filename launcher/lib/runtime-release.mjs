@@ -87,6 +87,7 @@ export function runtimeFileNames(game, files, variant = "normal", {published = f
       /^[a-z0-9._-]+\.wasm$/i.test(name) ||
       /^[a-z0-9._-]+\.json$/i.test(name) ||
       (game === "th12" && name === "native-tables.bin") ||
+      (game === "th155" && (name === "layout.gz" || name === "msgothic.ttc") && requiredFiles.includes(name)) ||
       /^fonts\/[a-z0-9._-]+\.(?:bin|ttf|ttc|otf|woff2?)$/i.test(name)
     )) throw new Error(`${game}: forbidden directory Runtime file: ${name}`);
   }

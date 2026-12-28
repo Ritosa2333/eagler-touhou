@@ -7,7 +7,7 @@ import {TH13_DATA_LAYOUT, TH13_DATA_MAGIC, TH13_DATA_SCHEMA, TH13_MUSIC_FILES, t
 import {th075ResourcePackage} from '../../package/th075-resources.mjs';
 
 const MiB = 1024 * 1024;
-const supported = new Set(['th06', 'th07', 'th075', 'th08', 'th09', 'th10', 'th11', 'th12', 'th128', 'th13', 'th14', 'th143', 'th15', 'th16', 'th17', 'th19', 'th20']);
+const supported = new Set(['th06', 'th07', 'th075', 'th08', 'th09', 'th10', 'th11', 'th12', 'th128', 'th13', 'th14', 'th143', 'th15', 'th155', 'th16', 'th17', 'th19', 'th20']);
 const encoder = new TextEncoder();
 
 function retailPcmWave(pcm) {
@@ -41,6 +41,7 @@ export function retailFontTargets(game) {
 
 export function retailRequiredFiles(game) {
   if (!supportsRetailImport(game)) return [];
+  if (PRODUCT_GAMES[game].package.localArchive) return [PRODUCT_GAMES[game].package.localArchive];
   return game === 'th06' || game === 'th075' ? PRODUCT_CONTENT[game].original.files : [`${game}.dat`];
 }
 export function retailSupplementalTargets(game) {
