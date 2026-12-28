@@ -2,7 +2,7 @@
 
 本目录包含 TH08 的 C++ / SDL3 Web 实现。普通版构建同时启用 thprac 与 thcrap 语言支持；多人版位于 `ports/th08-mp/`。
 
-**适配明细：** [本游戏适配表](./ADAPTATION.md) · [全项目适配总览与分类](../../docs/adaptation/README.md)
+[历史验收记录](../../archive/port-verification-20261229/th08.md) · [验收指南](../../docs/adaptation/README.md)
 
 ## 构建
 
