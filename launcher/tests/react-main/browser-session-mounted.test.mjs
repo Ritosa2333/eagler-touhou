@@ -73,6 +73,7 @@ before(async () => {
     export {setAccountSessionResult, setAccountRequest, setBookStatisticsEnabled} from 'captured-account-client';
     export {accountSession as testAccountSession} from './app/services/account-session.ts';
     export {validateSiteManifest} from './src/contracts/site-manifest.mts';
+    export {canonicalRuntimePayload, runtimeGenerationEntry, RUNTIME_MANIFEST_FILE, RUNTIME_MANIFEST_SCHEMA} from './src/contracts/runtime-generations.mts';
     export {th075ResourcePackage} from './package/th075-resources.mjs';
     export {RESOURCE_SCHEMA} from './lib/contracts/th075-content.mjs';
     export {PRODUCT_GAMES, multiplayerConfigForProduct} from './src/contracts/product-catalog.mts';
@@ -301,7 +302,8 @@ async function mountBrowser({initial = '/?game=th06&keep=a%20b', autoReady = tru
   Object.defineProperty(env.window, 'sessionStorage', {configurable: true, value: sessionStorage}); expose('sessionStorage', sessionStorage);
   const idb = new IDBFactory(); expose('IDBKeyRange', IDBKeyRange); Object.defineProperty(env.window, 'IDBKeyRange', {configurable: true, value: IDBKeyRange}); Object.defineProperty(env.window, 'indexedDB', {configurable: true, value: idb}); expose('indexedDB', idb);
   for (const game of seedPackages) {
-    const file = game === 'th075' ? await th075RoomPackage(host) : importPackageFile(game);
+    const file = game === 'th075' ? await th075RoomPackage(host) :
+      game === 'th128' ? th128MusicPackage(host) : importPackageFile(game);
     await api.installParsedPackageZip(await api.parsePackageZip(file));
   }
   installSocketBoundary(socketBoundary, directoryTransport);
@@ -659,14 +661,14 @@ test('touch startup: unavailable storage still remembers external input for the 
   assert.match(node('#decisionMessage').textContent, /without music/i);
 });
 
-async function mountSyncedRoom(options) {
+async function mountSyncedRoom({roomDirectory, ...options}) {
   const f = await mountBrowser({...options, socketBoundary: true});
   const roomSocket = () => f.sockets.find(socket => new URL(socket.url).searchParams.has('lobby'));
   await until(roomSocket, 'room transport');
   const socket = roomSocket();
   await React.act(async () => {
     socket.open();
-    socket.message({type: 'state', room: {playerCount: 2, difficulty: 1, phase: 'lobby', seats: [null, null], spectators: []}});
+    socket.message({type: 'state', roomDirectory, room: {playerCount: 2, difficulty: 1, phase: 'lobby', seats: [null, null], spectators: []}});
   });
   return f;
 }
@@ -857,6 +859,51 @@ async function th075RoomPackage(host) {
   }
   archive['package.json'] = strToU8(JSON.stringify(descriptor));
   return new NativeFile([zipSync(archive, {level: 0})], 'th075.zip');
+}
+
+function mountedRoomFixture(game) {
+  const host = game === 'th128' ? th128ImportHost() : developmentAcquisitionHost([game]);
+  host.shared.netplayRelay = 'wss://relay.invalid/socket';
+  host.shared.testBuild = PRODUCT_GAMES[game].testOnly === true;
+  const fixture = {host, seedPackages: [game]};
+  if (game !== 'th128') return fixture;
+
+  const programs = new Map();
+  const entry = 'th128.html';
+  const groups = ['runtime/th128/', 'runtime/th128/multiplayer/'].map(root => {
+    const body = strToU8('<!doctype html><title>' + root + '</title>');
+    const files = [{path: entry, bytes: body.length, sha256: createHash('sha256').update(body).digest('hex')}];
+    const generation = createHash('sha256').update(api.canonicalRuntimePayload(entry, files)).digest('hex');
+    const current = {entry, files, generation};
+    programs.set('/' + api.runtimeGenerationEntry(root, current), body);
+    return {root, current, previous: []};
+  });
+  const [normal, multiplayer] = groups;
+  host.shared.runtimeManifest = api.RUNTIME_MANIFEST_FILE;
+  host.games.th128.runtime = api.runtimeGenerationEntry(normal.root, normal.current);
+  host.games.th128.multiplayerRuntime = api.runtimeGenerationEntry(multiplayer.root, multiplayer.current);
+  return {...fixture, roomDirectory: {version: 1, runtimeVersions: true}, runtimeGeneration: multiplayer.current.generation,
+    fetchBoundary(url) {
+      if (url.pathname === '/' + host.shared.runtimeManifest) {
+        return Response.json({schema: api.RUNTIME_MANIFEST_SCHEMA, protocol: host.protocol, groups});
+      }
+      if (programs.has(url.pathname)) return new Response(programs.get(url.pathname));
+    }};
+}
+
+function connectRoomRuntime(native, game, fixture, role) {
+  const spectator = role === 'spectator';
+  if (game === 'th128') {
+    assert.equal(new URL(native.location.href).pathname, '/' + fixture.host.games[game].multiplayerRuntime);
+    assert.equal(new URL(native.options.netplayUrl).searchParams.get('runtimeGeneration'), fixture.runtimeGeneration);
+    return {firstFrame: {th128RoomPath: spectator ? 'spectator-relay' : 'relay'}};
+  }
+  const peer = {peers: new Map(), relay: {readyState: 1}};
+  native.Module = {eaglerOptions: {netplayMode: 'lan'}};
+  native.__eaglerNetplayTransport = spectator ? 'spectator' : 'relay';
+  if (spectator) native.__eaglerNetplaySpectator = true;
+  native[api.multiplayerConfigForProduct(game + 'mp').peerTransportGlobal] = peer;
+  return {peer, firstFrame: {}};
 }
 
 function th128MusicPackage(host) {
@@ -4409,16 +4456,16 @@ for (const mobileDevice of [false,true]) for (const game of spectatorGames) {
    t.onTestFinished(()=>{if(orientation)Object.defineProperty(env.window.screen,'orientation',orientation);else delete env.window.screen.orientation;});
   }
   const product=game+'mp',invite=api.encodeRoomInvite({g:product,r:'1234',f:true,a:'join',s:true});
-  const host=developmentAcquisitionHost([game]);host.shared.netplayRelay='wss://relay.invalid/socket';host.shared.testBuild=PRODUCT_GAMES[game].testOnly===true;
-  const f=await mountBrowser({initial:'/?j='+invite,host,socketBoundary:true,seedPackages:[game],seedStorage(storage){
+  const fixture=mountedRoomFixture(game);
+  const f=await mountBrowser({initial:'/?j='+invite,...fixture,socketBoundary:true,seedStorage(storage){
    storage.values.set(api.gamePreferenceStorageKey(product),JSON.stringify({music:'none',options:{touchEnabled:true,thpracEnabled:false}}));
   }});
   await until(()=>f.sockets.length>0,'room socket');const socket=f.sockets[0],session=api.getTestSession();
   const timing=multiplayerInputTimingPolicy(PRODUCT_GAMES[game].multiplayer);
-  const room={code:'1234',playerCount:2,difficulty:1,phase:'running',inputDelay:0,inputDelayAuto:false,
+  const room={runtimeGeneration:fixture.runtimeGeneration,code:'1234',playerCount:2,difficulty:1,phase:'running',inputDelay:0,inputDelayAuto:false,
    predictionLimit:timing.predictionLimit,adonisMode:timing.rollback?0:1,
    startSerial:4,spectatorTimeline:true,seats:[{clientId:'host_1234',name:'A',loadout:0,ready:true},{clientId:'peer_1234',name:'B',loadout:1,ready:true}],spectators:[]};
-  await React.act(async()=>{socket.open();socket.message({type:'state',room});socket.message({type:'spectator-start',serial:4,room});});
+  await React.act(async()=>{socket.open();socket.message({type:'state',roomDirectory:fixture.roomDirectory,room});socket.message({type:'spectator-start',serial:4,room});});
   let previousEpoch=null,previousDocument=null,initialNavigations,initialReads;
   for(let attempt=0;attempt<3;++attempt){
    const fullscreenRequests = f.order.filter(value=>value==='fullscreen-enter').length;
@@ -4435,14 +4482,15 @@ for (const mobileDevice of [false,true]) for (const game of spectatorGames) {
    assert.equal(env.document.querySelector('#touchHud'),null,'spectating has no gameplay touch buttons');
    assert.equal(env.document.querySelector('#touchEscape'),null);
    assert.equal(env.document.querySelector('#touchHelpOpen'),null);
-   f.native.Module={eaglerOptions:{netplayMode:'lan'}};
-   f.native[api.multiplayerConfigForProduct(product).peerTransportGlobal]={peers:new Map(),relay:{readyState:1}};
-   f.native.__eaglerNetplaySpectator=true;f.native.__eaglerNetplayTransport='spectator';
+   const {firstFrame} = connectRoomRuntime(f.native, game, fixture, 'spectator');
    if(previousEpoch!==null){
-    await React.act(async()=>f.native.emit('first-frame',{launchSerial:f.native.launchSerial-1}));
+    await React.act(async()=>f.native.emit('first-frame',{...firstFrame,launchSerial:f.native.launchSerial-1}));
     assert.equal(session.getRuntime().getSnapshot().firstFrame,false,'a previous launch cannot uncover the retained Runtime');
    }
-   await React.act(async()=>f.native.emit('first-frame'));
+   if (firstFrame.th128RoomPath) {
+    await React.act(async()=>f.native.emit('first-frame',{th128RoomPath:'relay'}));
+    assert.equal(session.getRuntime().getSnapshot().firstFrame,false,'a player connection cannot admit a spectator');
+   } else await React.act(async()=>f.native.emit('first-frame', firstFrame));
    if(game!=='th09'){
     const presentsDuringCatchUp=game==='th14'||game==='th075';
     const playback={version:1,run:'run_4',revision:1,min:0,position:presentsDuringCatchUp?0:30,received:1200,edge:1190,target:900,paused:false,seeking:true,following:false,ended:false,nodes:[]};
@@ -4450,6 +4498,10 @@ for (const mobileDevice of [false,true]) for (const game of spectatorGames) {
     assert.notEqual(session.getSnapshot().roomLaunchStage,null,'initial accelerated reconstruction remains covered');
     await React.act(async()=>f.native.emit('runtime-info',{spectatorPlayback:{...playback,revision:2,position:900,
      seeking:presentsDuringCatchUp,following:game==='th075'}}));
+   }
+   if (firstFrame.th128RoomPath) {
+    assert.notEqual(session.getSnapshot().roomLaunchStage, null, 'playback progress cannot stand in for the first frame');
+    await React.act(async () => f.native.emit('first-frame', firstFrame));
    }
    await until(()=>session.getSnapshot().roomLaunchStage===null,'current first frame and receiver settle the loading cover');
    assert.equal(node('.room-workspace-preparation').hidden,true,'the cover exposes the running spectator picture');
@@ -5018,9 +5070,9 @@ test('leaving the spectator seat during configuration cancels its pending launch
 });
 
 for(const game of spectatorGames)for(const action of ['leave spectator','take seat'])test(`actual BrowserLauncher: ${game} ${action} retains its game through spectator to player`,async()=>{
- const product=game+'mp',host=developmentAcquisitionHost([game]);host.shared.netplayRelay='wss://relay.invalid/socket';host.shared.testBuild=PRODUCT_GAMES[game].testOnly===true;
+ const product=game+'mp',fixture=mountedRoomFixture(game);
  const invite=api.encodeRoomInvite({g:product,r:'1234',f:true,a:'join',s:true});
- const f=await mountSyncedRoom({initial:'/?j='+invite,host,seedPackages:[game],seedStorage(storage){
+ const f=await mountSyncedRoom({initial:'/?j='+invite,...fixture,seedStorage(storage){
   storage.values.set(api.gamePreferenceStorageKey(product),JSON.stringify({music:'none',options:{touchEnabled:false,thpracEnabled:false}}));
  }});
  const session=api.getTestSession();await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','native menu loaded',15_000);
@@ -5029,15 +5081,14 @@ for(const game of spectatorGames)for(const action of ['leave spectator','take se
  const config=PRODUCT_GAMES[game].multiplayer;
  const timing=multiplayerInputTimingPolicy(config);
  const secondLoadout=Math.min(1,config.loadouts.length-1);
- const room={code:'1234',playerCount:2,difficulty:1,phase:'running',inputDelay:0,adonisMode:timing.rollback?0:1,inputDelayAuto:false,predictionLimit:timing.predictionLimit,startSerial:4,spectatorTimeline:true,
+ const room={runtimeGeneration:fixture.runtimeGeneration,code:'1234',playerCount:2,difficulty:1,phase:'running',inputDelay:0,adonisMode:timing.rollback?0:1,inputDelayAuto:false,predictionLimit:timing.predictionLimit,startSerial:4,spectatorTimeline:true,
   seats:[{clientId:'host',name:'A',loadout:0,ready:true},{clientId:'peer',name:'B',loadout:secondLoadout,ready:true}],spectators:[{clientId:id,name:'C'}]};
  await React.act(async()=>{socket.message({type:'state',room});socket.message({type:'spectator-start',serial:4,room});});
  await until(()=>session.getRuntime().getSnapshot().launched,'spectator running');
  const epoch=session.getRuntime().getSnapshot().epoch,frame=node('#gameFrame'),nativeDocument=f.native.document,reads=f.dataReads.length,navigations=f.navigations.length;
- f.native.Module={eaglerOptions:{netplayMode:'lan'}};f.native.__eaglerNetplayTransport='spectator';f.native.__eaglerNetplaySpectator=true;
- f.native[api.multiplayerConfigForProduct(product).peerTransportGlobal]={peers:new Map(),relay:{readyState:1}};
+ const {firstFrame} = connectRoomRuntime(f.native, game, fixture, 'spectator');
  if(!pendingStart){
-  await React.act(async()=>{f.native.emit('first-frame');if(game!=='th09')f.native.emit('runtime-info',{spectatorPlayback:{version:1,run:'run_4',revision:1,min:0,position:30,received:1200,edge:1190,target:30,paused:false,seeking:false,following:false,ended:false,nodes:[]}});});
+  await React.act(async()=>{f.native.emit('first-frame',firstFrame);if(game!=='th09')f.native.emit('runtime-info',{spectatorPlayback:{version:1,run:'run_4',revision:1,min:0,position:30,received:1200,edge:1190,target:30,paused:false,seeking:false,following:false,ended:false,nodes:[]}});});
   await until(()=>session.getSnapshot().roomLaunchStage===null,'spectator picture presented');
  }
  const lobby={...room,phase:'lobby',seats:[room.seats[0],null]};
@@ -5092,36 +5143,42 @@ for(const failure of ['first frame','gameplay path'])test(`actual BrowserLaunche
 });
 
 for(const game of multiplayerGames) test(`actual BrowserLauncher: ${game} Return to room restores its native menu and reuses the engine for the next start`,async()=>{
- const product=game+'mp',host=developmentAcquisitionHost([game]);host.shared.netplayRelay='wss://relay.invalid/socket';host.shared.testBuild=PRODUCT_GAMES[game].testOnly===true;
- const f=await mountSyncedRoom({initial:`/?game=${product}&mpRoom=1234`,host,seedPackages:[game],seedStorage(storage){
+ const product=game+'mp',fixture=mountedRoomFixture(game);
+ const f=await mountSyncedRoom({initial:`/?game=${product}&mpRoom=1234`,...fixture,seedStorage(storage){
   storage.values.set(api.gamePreferenceStorageKey(product),JSON.stringify({music:'none',options:{touchEnabled:true,thpracEnabled:false}}));
  }});
  const session=api.getTestSession();await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','native room title prepared',15_000);
  const socket=f.sockets[0],localId=new URL(socket.url).searchParams.get('lobby');
  const timing=multiplayerInputTimingPolicy(PRODUCT_GAMES[game].multiplayer);
- const room={code:'1234',playerCount:2,difficulty:1,phase:'running',inputDelay:0,adonisMode:timing.rollback?0:1,inputDelayAuto:false,predictionLimit:timing.predictionLimit,startSerial:2,
+ const room={runtimeGeneration:fixture.runtimeGeneration,code:'1234',playerCount:2,difficulty:1,phase:'running',inputDelay:0,adonisMode:timing.rollback?0:1,inputDelayAuto:false,predictionLimit:timing.predictionLimit,startSerial:2,
   seats:[{clientId:localId,name:'A',loadout:0,ready:true},{clientId:'peer',name:'B',loadout:1,ready:true}],spectators:[]};
  const frame=node('#gameFrame'),epoch=session.getRuntime().getSnapshot().epoch,reads=f.dataReads.length,navigations=f.navigations.length;
  await React.act(async()=>{socket.message({type:'start',serial:2,room});});
  await until(()=>node('#decisionDialog').open||session.getRuntime().getSnapshot().launched,'room launch music choice');
  if(node('#decisionDialog').open)await click('#decisionConfirm');
  await until(()=>session.getRuntime().getSnapshot().launched,'room player launched',15_000);
- const peer={peers:new Map(),relay:{readyState:1}};
- f.native.Module={eaglerOptions:{netplayMode:'lan'}};f.native.__eaglerNetplayTransport='relay';
- f.native[api.multiplayerConfigForProduct(product).peerTransportGlobal]=peer;
- await React.act(async()=>f.native.emit('first-frame'));
+ const {peer, firstFrame} = connectRoomRuntime(f.native, game, fixture, 'player');
+ if (firstFrame.th128RoomPath) {
+  await React.act(async()=>f.native.emit('first-frame',{th128RoomPath:'spectator-relay'}));
+  assert.equal(session.getRuntime().getSnapshot().firstFrame,false,'a spectator receipt cannot admit a player');
+ }
+ await React.act(async () => f.native.emit('first-frame', firstFrame));
  await until(()=>session.getSnapshot().roomLaunchStage===null,'gameplay path settled');
  assert.equal(session.getSnapshot().roomPlayerExpanded,true,'Start already expands the game for player input');
- peer.disconnected=true;
- await until(()=>session.getGameplayNetwork().getSnapshot().returnToRoom,'ended connection offers Return to room');
- await click('#netplayConnectionReturn');
+ if (peer) {
+  peer.disconnected=true;
+  await until(()=>session.getGameplayNetwork().getSnapshot().returnToRoom,'ended connection offers Return to room');
+  await click('#netplayConnectionReturn');
+ } else {
+  await React.act(async () => assert.equal(await session.requestRuntimeClose(), true));
+ }
  await until(()=>!f.fullscreen&&node('#player').classList.contains('room-workspace')&&session.getRuntime().getSnapshot().phase==='prepared','Return to room restores the native title');
  assert.equal(session.getRuntime().getSnapshot().launched,false,'the ended run retires without destroying its engine');
  assert.equal(session.getRuntime().getSnapshot().roomPreview,true);
  assert.equal(session.getRuntime().getSnapshot().epoch,epoch);assert.equal(node('#gameFrame'),frame);
  assert.equal(f.outbound.filter(m=>m.command==='return-room').length,1,'Return ends the failed run even when presentation is already collapsed');
  assert.equal(f.navigations.length,navigations);assert.equal(f.dataReads.length,reads);
- peer.disconnected=false;
+ if (peer) peer.disconnected=false;
  await React.act(async()=>socket.message({type:'state',room:{...room,phase:'lobby',seats:room.seats.map(seat=>({...seat,ready:false}))}}));
  await until(()=>!node('#mpReady').disabled,'Relay lobby acknowledgement restores room actions');
  await click('#mpReady');
@@ -5131,7 +5188,7 @@ for(const game of multiplayerGames) test(`actual BrowserLauncher: ${game} Return
  assert.equal(f.outbound.filter(m=>m.command==='return-room').length,1,'new Start consumes the retained native title without a second return');
  assert.equal(session.getRuntime().getSnapshot().epoch,epoch);assert.equal(node('#gameFrame'),frame);
  assert.equal(f.navigations.length,navigations);assert.equal(f.dataReads.length,reads);
- await React.act(async()=>f.native.emit('first-frame'));
+ await React.act(async () => f.native.emit('first-frame', firstFrame.th128RoomPath ? {th128RoomPath: 'rtc'} : firstFrame));
  await until(()=>session.getSnapshot().roomLaunchStage===null,'second run presented');
 });
 
@@ -5305,8 +5362,8 @@ test('th075 room opens the shared installer directly despite a saved legacy reso
 });
 
 for(const game of multiplayerGames)test(`${game} prepared room title stays visible when entering fullscreen before a match starts`,async()=>{
- const host=developmentAcquisitionHost([game]);host.shared.netplayRelay='wss://relay.invalid/socket';host.shared.testBuild=PRODUCT_GAMES[game].testOnly===true;
- const f=await mountSyncedRoom({initial:'/?game='+game+'mp&mpRoom=1234',host,nativeRoomPreview:true,seedPackages:[game]}),session=api.getTestSession();
+ const fixture=mountedRoomFixture(game);
+ const f=await mountSyncedRoom({initial:'/?game='+game+'mp&mpRoom=1234',...fixture,nativeRoomPreview:true}),session=api.getTestSession();
  await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','native menu presented',15_000);
  assert.equal(session.getRuntime().getSnapshot().roomPreview,true);assert.equal(session.getRuntime().getSnapshot().launched,false);
  if (game === 'th075') assert.deepEqual(f.dataReads, [[...strToU8('catalog')]]);
