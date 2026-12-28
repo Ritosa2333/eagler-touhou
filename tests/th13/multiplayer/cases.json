@@ -13,6 +13,7 @@
     {"id": "m2.three_seat_input", "files": ["session/seat_input_test.cpp"], "tests": ["three_seat_history_edges", "three_seat_delayed_edges_after_rollback"]},
     {"id": "m3.target_all_consumers_ties", "files": ["m3_targeting_test.cpp"], "tests": ["target_all_consumers_ties"]},
     {"id": "m3.shared_pickup_once", "files": ["m3_items_test.cpp"], "tests": ["shared_pickup_once", "personal_power_routing", "spirit_tracks_second_seat_through_trance_exit"]},
+    {"id": "m3.pickup_rollback", "files": ["m3_items_test.cpp"], "tests": ["pickup_owner_changes_on_corrected_input_at_trance_boundary"]},
     {"id": "m3.resource_all_types_caps", "files": ["m3_items_test.cpp"], "tests": ["resource_all_types_caps"]},
     {"id": "m3.spirit_role_and_trance_grant", "files": ["m3_items_test.cpp"], "tests": ["spirit_role_and_trance_grant"]},
     {"id": "m3.drop_rng_unchanged", "files": ["m3_targeting_test.cpp"], "tests": ["drop_rng_unchanged"]},

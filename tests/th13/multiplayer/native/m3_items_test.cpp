@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 
 using namespace th13;
 using namespace th13test;
@@ -643,6 +644,82 @@ TEST(personal_power_routing) {
         CHECK(only_item() == nullptr);
         CHECK_EQ(f.score.score, score_before + 2000);
         CHECK_EQ(c.power, 100);
+    }
+}
+
+TEST(pickup_owner_changes_on_corrected_input_at_trance_boundary) {
+    // Only horizontal movement is needed. Use one empty shot block so this
+    // scenario can run without loading the player's game resources.
+    struct Movement final : EclResourceProvider {
+        bool read(const std::string& name, std::vector<u8>& bytes) override {
+            if (name != "pl00a.sht") return false;
+            bytes.assign(0xf5, 0);
+            bytes[2] = 1;
+            bytes[0x20] = 4;
+            bytes[0xf4] = 0xff;
+            const float speed = 4.f;
+            std::memcpy(bytes.data() + 0x10, &speed, sizeof speed);
+            return true;
+        }
+        bool animation(u32, const std::string&) override { return false; }
+    } movement;
+
+    for (i32 count : {2, 3}) for (i32 remaining : {2, 1}) {
+        Fixture f;
+        CHECK(f.init());
+        auto& battle = f.battle;
+        CHECK(battle.enable_seats(movement, count, {0, 0, 0}));
+        if (current_failed()) return;
+        battle.defer_item_side = true;
+        const auto step = [&](u32 first = 0, u32 second = 0) {
+            f.idle.update(first);
+            battle.seat_inputs[1].update(second);
+            CHECK(battle.step(f.idle));
+            battle.update_items_phase();
+            battle.update_spirits_phase();
+            CHECK(battle.error().empty());
+        };
+        for (int frame = 0; frame < StageBattle::kTranceActivateFrame; ++frame) step();
+        f.progress.ending_points = kTranceMax;
+        step(0x800);
+        for (int frame = remaining; frame < kTranceMax; ++frame) step();
+        CHECK(trance_active(f.progress));
+        CHECK_EQ(f.progress.ending_points, remaining);
+        auto& items = battle.item_manager;
+        items.spawn_item(0, 400, 0, ItemPower, 0, 0);
+        items.spawn_value_item(2, 0, 384, 0, 0);
+        CHECK(items.spirits()[0].alive);
+        CHECK(items.spirits()[0].flags & 1u);
+
+        GameRandom visual{17};
+        multiplayer::WorldState pending;
+        CHECK(pending.capture(battle, visual));
+        if (current_failed()) return;
+        const auto input = f.idle;
+        for (i32 winner = 0; winner < count; ++winner) {
+            if (winner) {
+                CHECK(pending.restore(battle, visual));
+                f.idle = input;
+                if (current_failed()) return;
+            }
+            // Move earlier seats away. The remaining seats are tied at x=0.
+            step(winner >= 1 ? 0x40 : 0, winner >= 2 ? 0x80 : 0);
+            CHECK_EQ(battle.seats[size_t(winner)].x, 0.f);
+            if (winner >= 1) CHECK_EQ(battle.seats[0].x, -4.f);
+            if (winner >= 2) CHECK_EQ(battle.seats[1].x, 4.f);
+            CHECK_EQ(trance_active(f.progress), remaining == 2);
+            CHECK_EQ(f.progress.ending_points, remaining == 2 ? 1 : 2);
+            CHECK(!items.spirits()[0].alive);
+            CHECK(std::none_of(items.items().begin(), items.items().end(), [](const Item& item) { return item.alive; }));
+            for (int frame = 0; frame < 2; ++frame) {
+                if (frame) step();
+                for (i32 seat = 0; seat < count; ++seat) {
+                    const auto& hud = battle.seat_huds[size_t(seat)];
+                    CHECK_EQ(hud.power, seat == winner ? 100 + count : 100);
+                    CHECK_EQ(hud.bomb_pieces, remaining == 2 && seat == winner ? 2 : 1);
+                }
+            }
+        }
     }
 }
 
