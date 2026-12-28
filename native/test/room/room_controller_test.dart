@@ -295,6 +295,28 @@ void main() {
     expect(toGame, isEmpty);
   });
 
+  test('late input preparation does not ready the next run', () async {
+    final decision = Completer<RoomInput?>();
+    final (:controller, :repository) = _make(
+      readInput: (_, {required restrictMovement}) => decision.future,
+    );
+    final channel = await _open(controller, repository);
+    final room = _room(seats: [_me, 'fixture-peer-id']);
+    _state(channel, {...room, 'startSerial': 1});
+    await _settle();
+    final prepare = controller.prepareNativeGame((
+      generation: 'ae' * 32,
+      webRtc: true,
+    ));
+    _state(channel, {...room, 'startSerial': 2, 'phase': 'running'});
+    _state(channel, {...room, 'startSerial': 2});
+    await _settle();
+    decision.complete((movementMode: 'joystick', touchEnabled: false));
+    await prepare;
+    expect(channel.of('resource-progress'), isEmpty);
+    expect(channel.of('set-ready'), isEmpty);
+  });
+
   test('a late game exit cannot rejoin a room that has expired', () async {
     final (:controller, :repository) = _make();
     final channel = await _open(controller, repository);

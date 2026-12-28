@@ -81,6 +81,7 @@ extension RoomCommands on RoomController {
   Future<void> prepareNativeGame(NativeRoomBuild build) async {
     final epoch = _epoch;
     final seat = localSeat;
+    final serial = snapshot?.serial;
     if (!connected || snapshot?.waiting != true || seat == null) return;
     if (!checkNativeBuild(build)) return;
     if (snapshot?.seats[seat]?.ready == true) {
@@ -96,6 +97,7 @@ extension RoomCommands on RoomController {
       restrictMovement: restrictsLocalMovement,
     );
     if (!_current(epoch) ||
+        snapshot?.serial != serial ||
         localSeat != seat ||
         _unsupportedTransport ||
         snapshot?.waiting != true ||
