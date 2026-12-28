@@ -121,12 +121,13 @@ export async function identifyRuntimeInputs(target) {
   return {inventory: inventoryName ?? null, runtime, data: await identifyRuntimeInputFile(target.data)};
 }
 
-export function resultCoverage(requiredIds, results) {
+export function resultCoverage(requiredIds, results, identify = row => row.id) {
   assert.ok(requiredIds.length && new Set(requiredIds).size === requiredIds.length, 'Expected cases must be nonempty and unique');
-  const ids = results.map(row => row.id), duplicates = ids.filter((id, i) => ids.indexOf(id) !== i);
+  const ids = results.map(identify), duplicates = ids.filter((id, i) => ids.indexOf(id) !== i);
   const missing = requiredIds.filter(id => !ids.includes(id)), unexpected = ids.filter(id => !requiredIds.includes(id));
+  const failed = results.filter(row => row.passed === false).map(identify);
   return {required: requiredIds.length, executed: results.length, passed: results.filter(row => row.passed === true).length,
-    missing, unexpected, duplicates, complete: !missing.length && !unexpected.length && !duplicates.length &&
+    missing, unexpected, duplicates, failed, complete: !missing.length && !unexpected.length && !duplicates.length &&
       results.every(row => row.passed === true)};
 }
 

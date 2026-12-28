@@ -4,6 +4,7 @@ import {PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
 import {builds, inspectInputs, layout, root, slash, targets} from '../../tools/ports/inputs.mjs';
 import {selectedPaths} from '../../tools/workspace.mjs';
 import {runtimeTestTargets, roomRuntimeTargets, buildRuntimeTestTargets, selectRuntimeInputs, resultCoverage, runtimeTargetKey, identifyRuntimeInputs} from '../../tools/ports/runtime-targets.mjs';
+import {runBrowserReport} from '../../tools/ports/browser-report.mjs';
 import {createHash} from 'node:crypto';
 import {mkdtemp, writeFile, readFile, rm} from 'node:fs/promises';
 import {readFileSync} from 'node:fs';
@@ -138,10 +139,66 @@ test('a private manifest cannot shrink required coverage or repeat a Runtime', a
 
 test('missing, repeated, failed and unexpected cases never form a passing run', () => {
   const expected = ['normal', 'challenge'];
+  assert.throws(() => resultCoverage([], []), /nonempty/);
+  assert.throws(() => resultCoverage(['normal', 'normal'], []), /unique/);
   assert.equal(resultCoverage(expected, expected.map(id => ({id, passed: true}))).complete, true);
   for (const rows of [[], [{id: 'normal', passed: true}], [{id: 'normal', passed: true}, {id: 'normal', passed: true}],
     [{id: 'normal', passed: true}, {id: 'challenge', passed: false}], [...expected, 'extra'].map(id => ({id, passed: true}))])
     assert.equal(resultCoverage(expected, rows).complete, false);
+});
+
+test('a browser run retains partial progress and only passes after every required case', async t => {
+  const output = await mkdtemp(join(tmpdir(), 'eagler-browser-report-'));
+  t.after(() => rm(output, {recursive:true, force:true}));
+  const options = {output, schema:'test/1', rows:'cases'};
+  const file = join(output, 'report.json');
+  const read = async () => JSON.parse(await readFile(file, 'utf8'));
+  const empty = await runBrowserReport(options, async report => {report.passed = true;});
+  assert.equal(empty.status, 'failed');
+  assert.match(empty.failure, /Missing required browser cases/);
+  for (const outcome of ['pass', 'fail', 'abort', 'omitted']) {
+    const result = await runBrowserReport(options, async (report, save) => {
+      report.requiredCases = ['normal', 'challenge'];
+      report.cases.push({id:'normal', passed:true});
+      await save();
+      const progress = await read();
+      assert.equal(progress.status, 'running');
+      assert.deepEqual(progress.coverage.missing, ['challenge']);
+      if (outcome === 'abort') throw Error('browser crashed');
+      if (outcome !== 'omitted') report.cases.push({id:'challenge', passed:outcome === 'pass'});
+    });
+    assert.deepEqual(await read(), result);
+    assert.equal(result.passed, outcome === 'pass');
+    assert.equal(result.coverage.complete, result.passed);
+    if (outcome === 'abort') assert.match(result.failure, /browser crashed/);
+    if (outcome === 'fail') assert.deepEqual(result.coverage.failed, ['challenge']);
+    if (outcome === 'omitted') assert.match(result.failure, /challenge/);
+  }
+});
+
+test('each driver lists the outstanding scenarios even when the input file is missing', async t => {
+  const output = await mkdtemp(join(tmpdir(), 'eagler-browser-selection-'));
+  t.after(() => rm(output, {recursive:true, force:true}));
+  const missing = join(output, 'absent.json');
+  const runIds = new Set();
+  for (const [driver, args, cases] of [
+    ['runtime', [`--manifest=${missing}`, '--variant=all'], ['th12/normal', 'th12/multiplayer']],
+    ['room', ['--url=http://127.0.0.1:1/', `--packages=${missing}`], ['th12/multiplayer']],
+    ['mp', [`--manifest=${missing}`], ['th12-2p-normal-rtc', 'th12-2p-challenge-rtc']],
+    ['mp', [`--manifest=${missing}`, '--players=3', '--route=relay', '--challenge=challenge'], ['th12-3p-challenge-relay']],
+  ]) {
+    const child = spawnSync(process.execPath, [resolve(drivers, driver+'-browser.mjs'), `--output=${output}`, '--game=th12', ...args],
+      {encoding:'utf8', timeout:15000, windowsHide:true});
+    assert.equal(child.status, 1, child.stderr);
+    const report = JSON.parse(await readFile(join(output, 'report.json'), 'utf8'));
+    assert.match(report.failure, /ENOENT/);
+    assert.equal(report.status, 'failed');
+    assert.equal(report.passed, false);
+    assert.ok(report.runId && !runIds.has(report.runId));
+    runIds.add(report.runId);
+    assert.deepEqual(report.requiredCases ?? report.requiredTargets, cases);
+    assert.deepEqual(report.coverage, resultCoverage(cases, []));
+  }
 });
 
 test('browser evidence identifies the installed generation and its private DATA', async () => {

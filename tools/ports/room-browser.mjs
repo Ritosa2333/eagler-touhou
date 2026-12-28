@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import {mkdir,readFile,writeFile,rename} from 'node:fs/promises';
+import {readFile,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
 import {gamepadProbeBundle,prepareVirtualGamepad,probeNativeGamepad} from './gamepad-probe.mjs';
-import {resultCoverage, roomRuntimeTargets, runtimeTargetKey} from './runtime-targets.mjs';
+import {roomRuntimeTargets, runtimeTargetKey} from './runtime-targets.mjs';
+import {runBrowserReport} from './browser-report.mjs';
 import {assertCliArguments} from '../testing/cli-options.mjs';
 import {canonicalRuntimePayload, parseRuntimeGenerationPath, RUNTIME_GENERATION_FILE, validateRuntimeGeneration} from '../../launcher/src/contracts/runtime-generations.mts';
 
@@ -21,20 +22,7 @@ const th05Stock=option('th05-stock')?.split(',').map(Number);
 const returningUser=process.argv.includes('--existing-user');
 const gamepad=process.argv.includes('--gamepad');
 assert.ok(out,'Required: --output=private-directory');
-const directory=resolve(out);await mkdir(directory,{recursive:true});
-const report={schema:'eagler-touhou/room-browser/1',status:'running',passed:false,startedAt:new Date().toISOString(),url:base,route,players,
-  scope:'Real Launcher room controls, actual production Runtime and private installed DATA; desktop browser session acceptance',targets:[]};
-report.disconnectRequested=disconnect;report.returningUser=returningUser;
-report.rollbackRequested=rollback;
-report.delayOnlyRequested=delayOnly;
-report.targetFrames=frames;
-report.th05Stock=th05Stock;
-report.language=language;report.repeatRoom=repeatRoom;
-const save=async()=>{
-  const pending=resolve(directory,'report.pending.json');
-  await writeFile(pending,JSON.stringify(report,null,2)+'\n');
-  await rename(pending,resolve(directory,'report.json'));
-};
+const directory=resolve(out);
 const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
 
 async function loadedRoomInputs(page, game, responses) {
@@ -168,19 +156,23 @@ function checkLanguage(states){
     assert.equal(state.language.practiceLabel,language==='ja'?'無敵':'无敌');
   }
 }
-try{
-  await save();
+const result=await runBrowserReport({output:directory,schema:'eagler-touhou/room-browser/1'},async(report,save)=>{
+  Object.assign(report,{url:base,route,players,disconnectRequested:disconnect,returningUser,
+    rollbackRequested:rollback,delayOnlyRequested:delayOnly,targetFrames:frames,th05Stock,language,repeatRoom,
+    scope:'Real Launcher room controls, actual production Runtime and private installed DATA; desktop browser session acceptance'});
   assertCliArguments(process.argv.slice(2), {
     values:['url','output','route','players','frames','language','th05-stock','game','packages'],
     flags:['disconnect','rollback','no-rollback','repeat-room','existing-user','gamepad'],
   });
-  assert.ok(base,'Required: --url=local-launcher');
   assert.ok(['rtc','relay'].includes(route));assert.ok([2,3].includes(players));
   assert.ok(Number.isSafeInteger(frames)&&frames>=180&&frames<=3600);
   assert.ok(!rollback||!delayOnly);
   if(language)assert.ok(['ja','lang_zh-hans'].includes(language));
   if(th05Stock)assert.ok(th05Stock.length===2&&Number.isInteger(th05Stock[0])&&th05Stock[0]>=0&&th05Stock[0]<=5&&Number.isInteger(th05Stock[1])&&th05Stock[1]>=0&&th05Stock[1]<=3);
   const targets=await roomRuntimeTargets({game:option('game'),players});
+  report.requiredTargets=targets.map(runtimeTargetKey);
+  await save();
+  assert.ok(base,'Required: --url=local-launcher');
   const packages=option('packages')?JSON.parse(await readFile(resolve(option('packages')),'utf8')):{};
   const gamepadBundle=gamepad?await gamepadProbeBundle():null;
   const {launchBrowser}=await import('../browser/launch.mjs');
@@ -449,9 +441,5 @@ try{
       for(let seat=0;seat<pages.length;seat++)await pages[seat].screenshot({path:resolve(directory,`${game}-failure-p${seat+1}.png`)}).catch(()=>{});
     }finally{try{for(const context of contexts)await context.close();}finally{await browser.close();}await save();console.log(`${game}: ${record.passed?'PASS':record.runtimePassed?'NATIVE PASS / SITE ASSETS FAIL':'FAIL'} at ${record.stage} ${record.error?.split('\n')[0]??''}`);}
   }
-  report.coverage=resultCoverage(targets.map(runtimeTargetKey),report.targets);
-  report.passed=report.coverage.complete;
-  report.status=report.passed?'passed':'failed';
-}catch(error){report.status='failed';report.failure=String(error.stack||error);console.error(error.message);}
-finally{report.finishedAt=new Date().toISOString();await save();}
-if(!report.passed)process.exitCode=1;
+});
+if(!result.passed){console.error(result.failure??'Room cases failed');process.exitCode=1;}

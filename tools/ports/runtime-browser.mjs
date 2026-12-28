@@ -5,29 +5,29 @@ import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {resolve,dirname,extname,relative} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {assertCliArguments} from '../testing/cli-options.mjs';
-import {runWithReport} from '../testing/cli-report.mjs';
-import {runtimeTestTargets,selectRuntimeInputs,resultCoverage,runtimeTargetKey,identifyRuntimeInputs} from './runtime-targets.mjs';
+import {runBrowserReport} from './browser-report.mjs';
+import {runtimeTestTargets,selectRuntimeInputs,runtimeTargetKey,identifyRuntimeInputs} from './runtime-targets.mjs';
 import {PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
 import {gamepadProbeBundle,prepareVirtualGamepad,bindProtocolHostGamepad,probeNativeGamepad} from './gamepad-probe.mjs';
 
 const argument=name=>process.argv.find(value=>value.startsWith(`--${name}=`))?.slice(name.length+3);
 if(!argument('output'))throw Error('Required: --manifest=private-inputs.json --output=directory');
 const output=resolve(argument('output'));
-const result=await runWithReport({output,schema:'eagler-touhou/runtime-browser/1'},async(report,save)=>{
+const result=await runBrowserReport({output,schema:'eagler-touhou/runtime-browser/1',identify:runtimeTargetKey},async(report,save)=>{
 assertCliArguments(process.argv.slice(2),{values:['manifest','output','game','variant'],flags:['gamepad']});
-assert.ok(argument('manifest'),'Required: --manifest=private-inputs.json');
-const config=JSON.parse(await readFile(resolve(argument('manifest')),'utf8'));
 const variant=argument('variant')??'normal';
-const gamepad=process.argv.includes('--gamepad'),gamepadBundle=gamepad?await gamepadProbeBundle():null;
 const required=await runtimeTestTargets({game:argument('game'),variant});
 report.requiredTargets=required.map(runtimeTargetKey);
+await save();
+assert.ok(argument('manifest'),'Required: --manifest=private-inputs.json');
+const config=JSON.parse(await readFile(resolve(argument('manifest')),'utf8'));
 const targets=selectRuntimeInputs(config,required);
+const gamepad=process.argv.includes('--gamepad'),gamepadBundle=gamepad?await gamepadProbeBundle():null;
 const {launchBrowser}=await import('../browser/launch.mjs');
-await mkdir(output,{recursive:true});
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const root=resolve(import.meta.dirname,'../..');
 Object.assign(report,{commit:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),
-  scope:'Desktop Chromium, production Runtime, real private game DATA, protocol host; no physical-device or multiplayer-session claim',targets:[]});
+  scope:'Desktop Chromium, production Runtime, real private game DATA, protocol host; no physical-device or multiplayer-session claim'});
 report.harnessSha256=hash(await readFile(new URL(import.meta.url)));
 if(gamepad){report.gamepadProbeSha256=hash(await readFile(new URL('./gamepad-probe.mjs',import.meta.url)));report.gamepadBundleSha256=hash(gamepadBundle);await writeFile(resolve(output,'gamepad-bundle.js'),gamepadBundle);await writeFile(resolve(output,'gamepad-probe.mjs'),await readFile(new URL('./gamepad-probe.mjs',import.meta.url)));}
 await writeFile(resolve(output,'harness.mjs'),await readFile(new URL(import.meta.url)));
@@ -202,7 +202,5 @@ try{
     }
   }
 }finally{try{await browser?.close();}finally{await new Promise(done=>server.close(done));}}
-report.coverage=resultCoverage(targets.map(target=>target.id),report.targets);
-report.passed=report.coverage.complete;
 });
 if(!result.passed){console.error(result.failure??'Runtime cases failed');process.exitCode=1;}
