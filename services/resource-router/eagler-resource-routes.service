@@ -5,5 +5,7 @@ After=network-online.target
 [Service]
 Type=oneshot
 ExecStart=/opt/eagler-resource-publication/venv/bin/python /opt/eagler-resource-publication/resource_publisher.py routes /etc/eagler-resource-routes.json
+ExecStartPost=/usr/bin/touch /run/eagler-resource-routes.ready
+ExecStopPost=/bin/sh -c 'test "$$SERVICE_RESULT" = success || rm -f /run/eagler-resource-routes.ready'
 TimeoutStartSec=10min
 Nice=10

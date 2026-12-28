@@ -70,9 +70,13 @@ Package 中的 `assets/fonts/<文件>.ttc`、`.ttf` 和 `.otf` 属于站内静�
 
 NGINX 静态资源使用 `add_header ... always` 时，416 的错误处理可能再次追加响应头。浏览器会拒绝重复的 `Access-Control-Allow-Origin`。资源 server 可包含 [`nginx-range-errors.conf`](nginx-range-errors.conf)，通过独立错误 location 返回 416，并使用首轮已有的 CORS 和 Content-Range。验收检查合并后的实际响应头，重复的单值头也判为失败。
 
-`resource_publisher.py routes` 在权威站消费各节点通过 HTTPS 提供的验证回执，按当前内容身份匹配并输出兼容现有 `inventoryFile` 的库存。独立边缘源启用 `supportOnly` 后，默认只登记字体和语言包。可用 `originalGames` 列出已开放下载的游戏编号，例如 `["th03"]`。仅对应游戏目录下的原版资源参与校验，`excludePrefixes` 仍然优先。权威站把生成的库存随现有发布同步流程送到路由实例。节点回执提供来源发布、配置身份、验证时间、缺失和失败路径；必需节点校验失败时，命令返回非零并保留上次成功库存。可选边缘源只有原版资源校验失败时，已验证的字体和语言包仍可用。定时服务的失败状态用于告警。
+`resource_publisher.py routes` 按当前路径、长度和 SHA-256 匹配 HTTPS 回执，生成路由库存。启用 `supportOnly` 时默认只登记支持文件。原版资源范围可用 `policyManifest` 指向当前地区的 Site Manifest，仅允许明确声明 `gameDataImportOnly: false` 的作品。没有地区清单的部署可以改用 `originalGames`。两者不能同时配置，`excludePrefixes` 始终优先。
 
-没有节点回执的独立边缘源同样轮转检查公开协议，摘要缓存与协议健康分别记录。CORS、Range 或文件可用性变化会撤回可选节点，恢复后自动纳入候选；故障期间复用已经验证的摘要。默认每轮检查两个已知资源，25 个资源在 13 轮内覆盖。
+没有回执的源首次验证时读取完整文件并核对摘要。可信的内容寻址网关可启用 `sha256ETag`，要求 HTTPS Range 和 HEAD 都返回与权威摘要相同的强 ETag。网关须在写入对象时校验内容，普通文件服务器不要启用此项。
+
+网络暂时不可达时，`deferred` 记录待复查项，未验证、已变更和已撤下的文件不会恢复。可选节点某个文件的协议校验失败只撤下该文件。必需节点校验失败或全局缺少来源时保留上次发布。地区清单有缺项时发布其余合格文件并返回非零，具体路径见 `report` 中的 `missing`。
+
+没有回执的边缘源每轮默认复查两个已知文件，优先重试一个异常项。定时服务仅在发布成功时生成 `/run/eagler-resource-routes.ready`，发布失败时移除。监控应同时检查该标记和实际分流结果。
 
 三个命令均使用配置中的文件锁串行执行，来源在验证期间变化时中止。先在测试环境完成首次全量验证，再启用定时器。无变化时读取元数据、文件属性和有限的协议样本。原版数据、音乐和程序字体可用 `excludePrefixes` 分配到实际负责的节点；`availableOnlyPrefixes` 为部分历史程序字体记录未托管路径，普通游戏资源缺失仍报错。配置样例见 [`publication.example.json`](publication.example.json)。
 

@@ -64,6 +64,10 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(p.scheduled_checks(proofs, list(proofs), {}), {'0', '1'})
         proofs['0']['checkedAt'] = proofs['1']['checkedAt'] = 10
         self.assertEqual(p.scheduled_checks(proofs, list(proofs), {}), {'2', '3'})
+        proofs['4']['deferred'] = 'timeout'
+        proofs['6']['error'] = 'CORS'
+        self.assertEqual(p.scheduled_checks(proofs, list(proofs), {}), {'2', '6'})
+        self.assertEqual(p.scheduled_checks(proofs, list(proofs), {'httpChecksPerRun': 1}), {'2'})
         for limit in (0, 17, True):
             with self.assertRaises(ValueError):
                 p.scheduled_checks(proofs, list(proofs), {'httpChecksPerRun': limit})
@@ -308,8 +312,137 @@ class PublicationTests(unittest.TestCase):
             self.assertEqual({call.args[1] for call in probe.call_args_list}, {support, data, music})
             probe.side_effect = outage
             p.routes(config)
-            self.assertEqual(set(p.read(edge['output'])), {support})
+            self.assertEqual(set(p.read(edge['output'])), {support, music})
             self.assertEqual(set(p.read(primary['output'])), set(files))
+
+    def test_regional_manifest_controls_only_original_files_and_cannot_race_publication(self):
+        data, font = '/games/th04/th04.data', '/shared/font.otf'
+        self.authority['files'].update({data: self.entry, font: dict(self.entry, original=False)})
+        config, edge, _ = self.edge_config()
+        policy = self.root / 'regional.json'
+        edge['policyManifest'] = str(policy)
+
+        def write(allowed):
+            p.atomic(policy, dict(shared=dict(gameDataImportOnly=True),
+                                  games=dict(th04=dict(gameDataImportOnly=not allowed),
+                                             th07=dict(gameDataImportOnly=True))))
+
+        write(True)
+        with patch.object(p, 'check_http') as probe:
+            p.routes(config)
+            self.assertEqual(set(p.read(edge['output'])), {data, font})
+            probe.side_effect = lambda *_: write(False)
+            with self.assertRaisesRegex(RuntimeError, 'Regional policy changed'):
+                p.routes(config)
+            self.assertEqual(set(p.read(edge['output'])), {data, font})
+            p.routes(config)
+            self.assertEqual(set(p.read(edge['output'])), {font})
+        with self.assertRaises(ValueError):
+            p.scoped_files({}, dict(edge, originalGames=['th04']))
+        p.atomic(policy, dict(shared=dict(gameDataImportOnly=True), games=dict(th04={})))
+        with self.assertRaises(ValueError):
+            p.routes(config)
+
+    def test_regional_gap_fails_publication_even_with_complete_domestic_coverage(self):
+        path, font = '/games/th07/th07.data', '/shared/font.otf'
+        self.authority['files'][font] = dict(self.entry, original=False)
+        config, edge, primary = self.edge_config()
+        edge['policyManifest'] = str(self.root / 'regional.json')
+        p.atomic(edge['policyManifest'], dict(shared=dict(gameDataImportOnly=True),
+                                             games=dict(th07=dict(gameDataImportOnly=False))))
+
+        def blocked(origin, name, *_):
+            if name == path:
+                raise ValueError('CORS')
+
+        with patch.object(p, 'check_http') as probe:
+            p.routes(config)
+            probe.side_effect = TimeoutError('offline')
+            self.assertEqual(p.routes(config)[0]['deferred'], 2)
+            probe.side_effect = blocked
+            with self.assertRaisesRegex(RuntimeError, 'Regional inventory incomplete'):
+                p.routes(config)
+            self.assertEqual(set(p.read(primary['output'])), {path, font})
+            self.assertEqual(set(p.read(edge['output'])), {font})
+            self.assertEqual(p.read(config['report'])['nodes'][0]['missing'], [path])
+            probe.side_effect = None
+            self.assertEqual(p.routes(config)[0]['missing'], 0)
+            edge['excludePrefixes'] = ['/']
+            with self.assertRaisesRegex(ValueError, 'no eligible resources'):
+                p.routes(config)
+            self.assertEqual(set(p.read(edge['output'])), {path, font})
+
+    def test_failed_receipt_fetch_reuses_only_unchanged_verified_entries(self):
+        from contextlib import nullcontext
+        from types import SimpleNamespace
+        edge, primary = [
+            dict(origin=f'https://{name}.example', inventoryUrl=f'https://{name}.example/receipt',
+                 state=str(self.root / (name + '.state')), output=str(self.root / (name + '.json')),
+                 required=name == 'primary') for name in ('edge', 'primary')]
+        config = dict(catalog=str(self.catalog), origins=self.config['origins'], report=str(self.root / 'routes.json'),
+                      nodes=[edge, primary])
+
+        def reply(node):
+            data = json.dumps(dict(schema=p.SCHEMA, origin=node['origin'], files=self.authority['files'])).encode()
+            return nullcontext(SimpleNamespace(status=200, read=lambda _: data))
+
+        def refresh(edge_response):
+            with patch.object(p, 'request', side_effect=[edge_response, reply(primary)]):
+                return p.routes(config)[0]
+
+        refresh(reply(edge))
+        self.assertEqual(refresh(p.requests.ConnectTimeout('offline'))['deferred'], 1)
+        self.assertEqual(len(p.read(edge['output'])), 1)
+        p.atomic(edge['output'], {'/untrusted': self.entry})
+        self.assertEqual(refresh(TimeoutError('offline'))['resources'], 0)
+        refresh(reply(edge))
+        self.assertEqual(refresh(p.requests.exceptions.SSLError('bad certificate'))['resources'], 0)
+        self.assertEqual(refresh(TimeoutError('offline'))['resources'], 0)
+        refresh(reply(edge))
+        self.entry['sha256'] = '1' * 64
+        self.authority['catalogId'] = p.identity(self.authority['files'])
+        p.atomic(self.catalog, self.authority)
+        self.assertEqual(refresh(ConnectionResetError('offline'))['resources'], 0)
+
+    def test_transient_failure_never_admits_a_new_changed_or_failed_file(self):
+        path, font = '/games/th07/th07.data', '/shared/font.otf'
+        self.entry['original'] = False
+        self.authority['files'][font] = dict(self.entry)
+        config, edge, _ = self.edge_config()
+        export = self.root / 'export.json'
+        edge['exports'] = [str(export)]
+        with patch.object(p, 'check_http') as probe:
+            probe.side_effect = p.socket.gaierror('DNS')
+            self.assertEqual(p.routes(config)[0]['resources'], 0)
+            probe.side_effect = None
+            p.routes(config)
+            previous = export.read_bytes()
+            for error in (p.socket.gaierror('DNS'), p.requests.ConnectionError('unreachable'), TimeoutError('timeout')):
+                probe.side_effect = error
+                self.assertEqual(p.routes(config)[0]['deferred'], 2)
+                self.assertEqual(export.read_bytes(), previous)
+                self.assertEqual(set(p.read(edge['output'])), {font, path})
+            def invalid_font(origin, name, *_):
+                if name == font:
+                    raise ValueError('CORS')
+
+            probe.side_effect = invalid_font
+            self.assertEqual(p.routes(config)[0]['missing'], 1)
+            self.assertEqual(set(p.read(export)), {path})
+            probe.side_effect = TimeoutError('timeout')
+            p.routes(config)
+            self.assertEqual(set(p.read(export)), {path})
+            self.entry['sha256'] = '1' * 64
+            self.authority['catalogId'] = p.identity(self.authority['files'])
+            p.atomic(self.catalog, self.authority)
+            p.routes(config)
+            self.assertEqual(p.read(export), {})
+            probe.side_effect = None
+            self.entry['sha256'] = p.hashlib.sha256(b'game').hexdigest()
+            self.authority['catalogId'] = p.identity(self.authority['files'])
+            p.atomic(self.catalog, self.authority)
+            self.assertEqual(p.routes(config)[0]['resources'], 2)
+            self.assertFalse(Path(edge['state'] + '.failed').exists())
 
     def test_cached_edge_faults_are_withdrawn_and_recover_without_full_downloads(self):
         self.authority['files']['/games/th07/th07.data']['original'] = False
@@ -356,6 +489,19 @@ class PublicationTests(unittest.TestCase):
                     Response(416, {**error_headers, 'Content-Range': 'bytes */4'})]
         with patch.object(p, 'request', side_effect=replies()):
             p.check_http(self.config['origin'], '/games/th07/th07.data', {**self.entry, 'firstByte': b'g'}, self.config['origins'])
+        for corrupt in (0, 1, None):
+            responses = replies()
+            for index in (0, 1):
+                if index != corrupt:
+                    del responses[index].headers['ETag']
+                    responses[index].headers['ETag'] = '"' + self.entry['sha256'] + '"'
+            with patch.object(p, 'request', side_effect=responses):
+                args = (self.config['origin'], '/games/th07/th07.data', {**self.entry, 'sha256ETag': True}, self.config['origins'])
+                if corrupt is None:
+                    self.assertEqual(p.check_http(*args), b'g')
+                else:
+                    with self.assertRaisesRegex(ValueError, 'Wrong content digest'):
+                        p.check_http(*args)
         for responses in (replies(error_headers={}), replies(start='bytes 1-1/4')):
             with patch.object(p, 'request', side_effect=responses), self.assertRaises(ValueError):
                 p.check_http(self.config['origin'], '/games/th07/th07.data', {**self.entry, 'firstByte': b'g'}, self.config['origins'])

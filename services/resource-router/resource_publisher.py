@@ -2,12 +2,14 @@
 """Build authority metadata and publish incrementally verified node inventories."""
 import concurrent.futures
 from contextlib import contextmanager
+import errno
 import fcntl
 import hashlib
 import json
 import os
 from pathlib import Path, PurePosixPath
 import re
+import socket
 import sys
 import tempfile
 import threading
@@ -15,6 +17,7 @@ import time
 import urllib.parse
 from types import SimpleNamespace
 import requests
+from urllib3.exceptions import ProtocolError, ReadTimeoutError
 
 SESSIONS = threading.local()
 SCHEMA = 'eagler-touhou/resource-publication/1'
@@ -162,6 +165,16 @@ def catalog(config):
     return {'catalogId': result['catalogId'], 'resources': len(result['files'])}
 
 
+def unavailable(error):
+    # A failed connection says nothing about the bytes already verified. A
+    # certificate error or an actual contract violation must not be masked.
+    if isinstance(error, requests.exceptions.SSLError):
+        return False
+    return (isinstance(error, (requests.ConnectionError, requests.Timeout, ConnectionError,
+                               TimeoutError, socket.gaierror, ProtocolError, ReadTimeoutError))
+            or getattr(error, 'errno', None) in {errno.ENETUNREACH, errno.EHOSTUNREACH, errno.ETIMEDOUT})
+
+
 @contextmanager
 def request(url, origin, method='GET', headers=None):
     if not hasattr(SESSIONS, 'http'):
@@ -170,6 +183,8 @@ def request(url, origin, method='GET', headers=None):
     fields = {'Origin': origin, 'User-Agent': 'curl/8.14.1', 'Accept-Encoding': 'identity'}
     fields.update(headers or {})
     with SESSIONS.http.request(method, url, headers=fields, stream=True, timeout=(5, 12)) as response:
+        if response.status_code in (408, 429, 502, 503, 504):
+            raise ConnectionError(f'Probe unavailable: HTTP {response.status_code}')
         try:
             yield SimpleNamespace(status=response.status_code, headers=response.headers, read=response.raw.read)
         finally:
@@ -195,24 +210,38 @@ def scheduled_checks(proofs, paths, config):
     limit = config.get('httpChecksPerRun', 2)
     if type(limit) is not int or not 1 <= limit <= 16:
         raise ValueError('httpChecksPerRun must be between 1 and 16')
-    return set(sorted((path for path in paths if path in proofs),
-                      key=lambda path: (proofs[path].get('checkedAt', 0), path))[:limit])
+    ordered = sorted((path for path in paths if path in proofs),
+                     key=lambda path: (proofs[path].get('checkedAt', 0), path))
+    # Restore withdrawn files first, while always reserving the oldest check.
+    selected = ordered[:limit]
+    if limit > 1:
+        retry = next((p for reason in ('error', 'deferred') for p in ordered if proofs[p].get(reason)), None)
+        if retry and retry not in selected:
+            selected[-1] = retry
+    return set(selected)
 
 
 def check_http(base, path, entry, origins):
+    first = entry.get('firstByte')
     for origin in origins:
         url = base.rstrip('/') + path + '?resource-contract=' + entry['sha256'][:16]
         with request(url, origin, headers={'Range': 'bytes=0-0'}) as response:
             cors(response, origin)
+            if entry.get('sha256ETag') and response.headers.get('ETag') != f'"{entry["sha256"]}"':
+                raise ValueError('Wrong content digest on Range response')
+            sample = response.read(2)
             if (response.status != 206 or response.headers.get('Content-Range') != f"bytes 0-0/{entry['bytes']}"
-                    or response.read(2) != entry['firstByte']):
+                    or len(sample) != 1 or (first is not None and sample != first)):
                 raise ValueError('Invalid Range response or content')
+            first = sample
             if response.headers.get('Content-Length') != '1':
                 raise ValueError('Invalid partial Content-Length')
             if not {'content-length', 'content-range', 'accept-ranges', 'etag'} <= tokens(response, 'Access-Control-Expose-Headers'):
                 raise ValueError('Missing exposed response headers')
         with request(url, origin, 'HEAD') as response:
             cors(response, origin)
+            if entry.get('sha256ETag') and response.headers.get('ETag') != f'"{entry["sha256"]}"':
+                raise ValueError('Wrong content digest on HEAD response')
             if response.status != 200 or response.headers.get('Content-Length') != str(entry['bytes']):
                 raise ValueError('Invalid HEAD length')
             if response.headers.get('Accept-Ranges') != 'bytes' or not response.headers.get('ETag'):
@@ -227,6 +256,7 @@ def check_http(base, path, entry, origins):
             cors(response, origin)
             if response.status != 416 or response.headers.get('Content-Range') != f"bytes */{entry['bytes']}":
                 raise ValueError('Invalid unsatisfiable range')
+    return first
 
 
 def local_file(config, path, entry):
@@ -245,6 +275,14 @@ def local_file(config, path, entry):
 
 def scoped_files(files, config):
     games = config.get('originalGames', [])
+    if policy := config.get('policyManifest'):
+        if not config.get('supportOnly') or 'originalGames' in config:
+            raise ValueError('policyManifest requires supportOnly and replaces originalGames')
+        manifest = read(policy)
+        if (manifest['shared'].get('gameDataImportOnly') is not True or not manifest['games']
+                or any(type(g.get('gameDataImportOnly')) is not bool for g in manifest['games'].values())):
+            raise ValueError('Expected explicit game download policy in regional manifest')
+        games = [key for key, game in manifest['games'].items() if not game['gameDataImportOnly']]
     if not isinstance(games, list) or not all(isinstance(g, str) and re.fullmatch(r'[a-z0-9_-]+', g) for g in games):
         raise ValueError('Invalid originalGames')
     allowed = tuple(f'/games/{game}/' for game in games)
@@ -391,17 +429,30 @@ def node_inventory(source, origin, authority):
             published = authority['files']
         else:
             raise ValueError('A node receipt is required')
+        if not isinstance(published, dict):
+            raise ValueError('Invalid node inventory')
         receipt = published.get('schema') == SCHEMA
-        if receipt and (published['origin'] != source['origin'] or published.get('errors')):
+        if receipt and not isinstance(published.get('files'), dict):
+            raise ValueError('Invalid node receipt')
+        if receipt and (published.get('origin') != source['origin'] or published.get('errors')):
             raise ValueError('Node receipt is incomplete or has the wrong origin')
         return published['files'] if receipt else published, receipt, None
-    except (OSError, ValueError) as error:
-        if source.get('required', True):
+    except (OSError, ValueError, ProtocolError, ReadTimeoutError) as error:
+        if source.get('required', True) or unavailable(error):
             raise
         return {}, False, str(error)
 
 
+def route_validation_id(source, origins):
+    # Bump the contract when the proof requirements change. A new output
+    # location, release, or set of games does not invalidate unchanged files.
+    return identity(dict(contract=1, origin=source['origin'], origins=origins,
+                         receipt=source.get('inventoryUrl'), sha256ETag=source.get('sha256ETag', False)))
+
+
 def routes(config):
+    if not config.get('origins'):
+        raise ValueError('Configure browser origins before publishing routes')
     if filename := config.get('catalogConfig'):
         authority_config = read(filename)
         with open(authority_config['lock'], 'w') as lock:
@@ -412,12 +463,35 @@ def routes(config):
     coverage = set()
     prepared = []
     for source in config['nodes']:
-        inventory, receipt, source_error = node_inventory(source, config['origins'][0], authority)
         state_file = Path(source['state'])
         previous = read(state_file) if state_file.exists() else {}
-        checked_config = identity({'node': source, 'origins': config['origins'], 'code': Path(__file__).read_text()})
-        proofs = previous.get('proofs', {}) if previous.get('configId') == checked_config else {}
+        checked_config = route_validation_id(source, config['origins'])
+        digest_tag = source.get('sha256ETag') is True
+        if digest_tag and (not source['origin'].startswith('https://') or source.get('inventoryUrl')):
+            raise ValueError('sha256ETag requires a direct HTTPS gateway')
+        if previous.get('configId') != checked_config:
+            previous = {}
+        proofs = previous.get('proofs', {})
         scope = scoped_files(authority['files'], source)
+        if source.get('policyManifest') and not scope:
+            raise ValueError('Regional manifest has no eligible resources')
+        deferred = {}
+        try:
+            inventory, receipt, source_error = node_inventory(source, config['origins'][0], authority)
+        except (OSError, ProtocolError, ReadTimeoutError) as error:
+            if not unavailable(error) or not source.get('inventoryUrl'):
+                raise
+            # Only reuse the last authenticated receipt, never an arbitrary
+            # inventory file. verify() rechecks each entry against today's scope.
+            output = Path(source['output'])
+            inventory = read(output) if output.is_file() else {}
+            receipt = previous.get('receiptId') == identity(inventory)
+            if not receipt:
+                if source.get('required', True):
+                    raise
+                inventory = {}
+            deferred['receipt'] = str(error)
+            source_error = None
         scheduled = scheduled_checks(proofs, scope, source)
         next_proofs = {}
         selected = {}
@@ -428,7 +502,7 @@ def routes(config):
             path, entry = item
             actual = inventory.get(path)
             expected = {key: entry[key] for key in ('bytes', 'sha256')}
-            if not actual or any(actual.get(key) != value for key, value in expected.items()):
+            if not isinstance(actual, dict) or any(actual.get(key) != value for key, value in expected.items()):
                 return path, None, False, None, None
             if receipt:
                 return path, expected, False, None, None
@@ -439,11 +513,10 @@ def routes(config):
                 error = proof.get('error')
                 return path, None if error else expected, False, error, proof
             try:
-                # Legacy node inventories have no verified receipt. Bootstrap only
-                # newly advertised bytes. Rotate small protocol probes afterwards.
-                if proof:
-                    first = bytes.fromhex(proof['firstByte'])
-                else:
+                first = bytes.fromhex(proof['firstByte']) if proof else None
+                # A content-addressed gateway can attest its published SHA-256
+                # on both GET and HEAD. Legacy origins need a full initial hash.
+                if not proof and not digest_tag:
                     with request(source['origin'] + path, config['origins'][0]) as response:
                         if response.status != 200:
                             raise ValueError('Cannot verify node content')
@@ -460,36 +533,43 @@ def routes(config):
                     if count != entry['bytes'] or digest.hexdigest() != entry['sha256']:
                         raise ValueError('Node content identity mismatch')
                     proof = dict(entry=expected, firstByte=first.hex())
-                check_http(source['origin'], path, {**entry, 'firstByte': first}, config['origins'])
-                return path, expected, True, None, {**proof, 'checkedAt': time.time(), 'error': None}
-            except (OSError, ValueError) as error:
-                return path, None, True, str(error), {**proof, 'error': str(error), 'checkedAt': time.time()} if proof else None
+                sample = check_http(source['origin'], path, {**entry, 'firstByte': first, 'sha256ETag': digest_tag},
+                                    config['origins'])
+                now = time.time()
+                return path, expected, True, None, dict(entry=expected, firstByte=(first or sample).hex(),
+                                                       checkedAt=now, verifiedAt=now, error=None)
+            except (OSError, ValueError, ProtocolError, ReadTimeoutError) as error:
+                message = str(error) or type(error).__name__
+                if unavailable(error) and proof and proof.get('verifiedAt') and not proof.get('error'):
+                    return path, expected, True, None, {**proof, 'checkedAt': time.time(), 'deferred': message}
+                failed = dict(entry=expected, firstByte=proof['firstByte'], error=message, checkedAt=time.time()) if proof else None
+                return path, None, True, message, failed
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
             for path, entry, changed, error, proof in executor.map(verify, scope.items()):
                 checked += changed
                 if proof:
                     next_proofs[path] = proof
+                    if proof.get('deferred'):
+                        deferred[path] = proof['deferred']
                 if error:
                     errors[path] = error
                 if entry:
                     selected[path] = entry
-        if errors:
+        if errors and source.get('required', True):
             atomic(source['state'] + '.failed', errors)
-            if source.get('required', True):
-                raise RuntimeError('Node resource verification failed: ' + source['origin'])
+            raise RuntimeError('Node resource verification failed: ' + source['origin'])
+        if errors:
             source_error = f'{len(errors)} resources failed public verification'
-            # An optional game's outage must not withdraw verified support files.
-            if source.get('supportOnly') and all(scope[path]['original'] for path in errors):
-                selected = {path: item for path, item in selected.items() if not scope[path]['original']}
-            else:
-                selected = {}
-        if authority != read(config['catalog']):
-            raise RuntimeError('Authority changed during inventory preparation')
-        prepared.append((source, selected, state_file, checked_config, next_proofs))
+        elif source_error:
+            errors['receipt'] = source_error
+        state = dict(configId=checked_config, proofs=next_proofs, catalogId=authority['catalogId'])
+        if receipt:
+            state['receiptId'] = identity(selected)
+        prepared.append((source, scope, selected, state, errors, deferred))
         coverage.update(selected)
         results.append(dict(origin=source['origin'], resources=len(selected), checked=checked,
-                            missing=sorted(scope.keys() - selected.keys()), error=source_error))
+                            missing=sorted(scope.keys() - selected.keys()), error=source_error, deferred=deferred))
     uncovered = sorted(p for p in authority['files'] if not p.startswith('/runtime/') and p not in coverage)
     report = dict(catalogId=authority['catalogId'], nodes=results, uncovered=uncovered)
     if uncovered:
@@ -497,13 +577,25 @@ def routes(config):
         raise RuntimeError(f'{len(uncovered)} resources have no verified download node')
     if authority != read(config['catalog']):
         raise RuntimeError('Authority changed during inventory preparation')
-    for source, selected, state_file, checked_config, proofs in prepared:
+    if any(scope != scoped_files(authority['files'], source) for source, scope, *_ in prepared):
+        raise RuntimeError('Regional policy changed during inventory preparation')
+    for source, _, selected, state, errors, deferred in prepared:
         atomic(source['output'], selected)
         for output in source.get('exports', []):
             atomic(output, selected)
-        atomic(state_file, dict(configId=checked_config, proofs=proofs, catalogId=authority['catalogId']))
+        atomic(source['state'], state)
+        failure = Path(source['state'] + '.failed')
+        if errors or deferred:
+            atomic(failure, {**errors, **deferred})
+        else:
+            failure.unlink(missing_ok=True)
     atomic(config['report'], report)
-    return [{**item, 'missing': len(item['missing'])} for item in results]
+    Path(config['report'] + '.failed').unlink(missing_ok=True)
+    # Keep usable routes published, but never mark a partial region healthy
+    # just because another region covers those files.
+    if any(node.get('policyManifest') and row['missing'] for node, row in zip(config['nodes'], results)):
+        raise RuntimeError('Regional inventory incomplete. See ' + config['report'])
+    return [{**item, 'missing': len(item['missing']), 'deferred': len(item['deferred'])} for item in results]
 
 
 if __name__ == '__main__':
