@@ -3374,10 +3374,19 @@ test('actual BrowserLauncher: direct fallback import retires its loading epoch a
 
 
 test('runtime reports do not rebuild unchanged launcher settings', async () => {
-  const f = await mountBrowser(); await start();
-  const session = api.getTestSession(), before = api.getSettingsRenderCount();
-  for (const report of [1, 2]) await React.act(async () => {f.native.emit('runtime-info', {uiRenderProbe: report});});
-  assert.equal(session.getRuntime().getSnapshot().runtimeInfo.uiRenderProbe, 2, 'both authenticated reports reach the Runtime owner');
+  const initial = api.getSettingsRenderCount();
+  const f = await mountBrowser({seedPackages: ['th06']});
+  await start();
+  const runtime = api.getTestSession().getRuntime();
+  await until(() => runtime.getSnapshot().launched, 'the selected game starts before telemetry');
+  const before = api.getSettingsRenderCount();
+  assert.ok(before > initial, 'the observer saw the settings render for this game');
+  const form = node('#displayOptions');
+  for (const renderer of ['WebGL', 'WebGL2']) {
+    await React.act(async () => f.native.emit('runtime-info', {renderer}));
+    assert.equal(runtime.getSnapshot().runtimeInfo.renderer, renderer);
+  }
+  assert.equal(node('#displayOptions'), form, 'the same settings stay mounted');
   assert.equal(api.getSettingsRenderCount(), before, 'game telemetry does not rebuild unrelated forms');
 });
 
@@ -4772,24 +4781,37 @@ test('cancelling room music preparation closes its transfer and retries the same
  assert.equal(f.dataReads.length,reads,'retry does not reread completed DATA');
 });
 
-test('actual BrowserLauncher: room loading renders authenticated Runtime byte progress inside the game viewport',async()=>{
- const host=developmentAcquisitionHost(['th06']);host.shared.netplayRelay='wss://relay.invalid/socket';
- const f=await mountBrowser({initial:'/?game=th06mp&mpRoom=1234',host,socketBoundary:true,seedPackages:['th06'],autoReady:false});
- await until(()=>f.native?.envelope,'room Runtime begins loading',15_000);
- await React.act(async()=>f.native.emit('transfer',{kind:'game',mode:'runtime',title:'Program loading',label:'game.wasm',loaded:1048576,total:2097152,speed:524288}));
- assert.equal(node('#transfer').hidden,false);
- assert.equal(node('#transfer').parentElement,node('#gameViewport'),'same transfer panel sits in the embedded picture');
- assert.equal(node('#transferLabel').textContent,'game.wasm');
- assert.equal(node('#transferAmount').textContent,'1.0 / 2.0 MiB');
- assert.equal(node('#transferBar').style.width,'50%');
- assert.equal(node('#transferSpeed').textContent,'512 KiB/s');
- await click('.room-workspace-fullscreen');
- assert.equal(f.fullscreen,node('#player'));
- assert.equal(node('#player').getAttribute('aria-hidden'),'false','loading fullscreen keeps the player visible');
- await click('#fullscreenToggle');
- assert.equal(f.fullscreen,null,'a loading title can also exit fullscreen');
- assert.equal(node('#transfer').parentElement,node('#gameViewport'));
- assert.equal(node('#transferAmount').textContent,'1.0 / 2.0 MiB');
+test('actual BrowserLauncher: room loading renders authenticated Runtime byte progress across fullscreen changes', async () => {
+  const host = developmentAcquisitionHost(['th06']);
+  host.shared.netplayRelay = 'wss://relay.invalid/socket';
+  const f = await mountBrowser({initial: '/?game=th06mp&mpRoom=1234', host, socketBoundary: true, seedPackages: ['th06'], autoReady: false});
+  await until(() => f.native?.envelope, 'room Runtime begins loading', 15_000);
+  const native = f.native;
+  const locale = api.getTestSession().getSnapshot().locale;
+  const report = {kind: 'game', mode: 'runtime', title: 'Program loading', label: 'game.wasm', loaded: 1048576, total: 2097152, speed: 524288};
+  await React.act(async () => native.emit('transfer', report));
+  assert.equal(node('#transfer').closest('[hidden],[aria-hidden="true"]'), null);
+  assert.equal(node('#transferLabel').textContent, 'game.wasm');
+  assert.equal(node('#transferAmount').textContent, '1.0 / 2.0 MiB');
+  assert.equal(node('#transfer .transfer-bar').getAttribute('aria-valuenow'), '50');
+  assert.equal(node('#transferSpeed').textContent, '512 KiB/s');
+  await click('.room-workspace-fullscreen');
+  assert.equal(f.fullscreen, node('#player'));
+  assert.ok(f.fullscreen.contains(node('#transfer')), 'progress stays in the visible fullscreen surface');
+  assert.equal(node('#transfer').closest('[hidden],[aria-hidden="true"]'), null);
+  await React.act(async () => native.emit('transfer', {...report, loaded: 1572864}));
+  assert.equal(node('#transfer .transfer-bar').getAttribute('aria-valuenow'), '75');
+  await React.act(async () => native.emit('transfer', {...report, epoch: native.envelope.epoch + 1}));
+  assert.equal(node('#transferAmount').textContent, '1.5 / 2.0 MiB', 'a different Runtime cannot replace the active progress');
+  await click('#fullscreenToggle');
+  assert.equal(f.fullscreen, null, 'a loading title can also exit fullscreen');
+  assert.equal(node('#transfer').closest('[hidden],[aria-hidden="true"]'), null);
+  assert.equal(node('#transferAmount').textContent, '1.5 / 2.0 MiB');
+  await click('#mpLeaveRoom');
+  await until(() => api.getTestSession().room.service.getSnapshot().room === null, 'leaving during loading ends membership');
+  assertLobbyAddress('th06mp', locale);
+  await React.act(async () => native.emit('transfer', report));
+  assert.equal(env.document.querySelector('#transfer:not([hidden])'), null, 'a late report cannot reopen progress in the lobby');
 });
 
 test('th075 room opens the shared installer directly despite a saved legacy resource mode',async()=>{
