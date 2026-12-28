@@ -25,11 +25,18 @@ target_compile_features(launcher-volume PRIVATE cxx_std_17)
 target_include_directories(launcher-volume PRIVATE "${root}/common/include")
 target_link_libraries(launcher-volume PRIVATE SDL3::SDL3)
 
-set(th15 "${root}/ports/th15/web/cpp")
-device_check(th15-device callback-audio.cpp "${th15}/sdl/AudioDevice.cpp"
-    "${th15}/game/SoundEffects.cpp" "${th15}/game/MusicLayout.cpp" "${th15}/game/MusicCommands.cpp")
-target_include_directories(th15-device PRIVATE "${th15}")
-target_compile_definitions(th15-device PRIVATE CHECK_TH15=1)
+set(th11 "${root}/ports/th11/web/cpp")
+device_check(th11-device callback-audio.cpp "${th11}/sdl/AudioDevice.cpp"
+    "${th11}/game/SoundEffects.cpp" "${th11}/game/EclResource.cpp")
+target_include_directories(th11-device PRIVATE "${th11}")
+target_compile_definitions(th11-device PRIVATE CHECK_TH11=1)
+foreach(game IN ITEMS 15 17)
+    set(cpp "${root}/ports/th${game}/web/cpp")
+    device_check(th${game}-device callback-audio.cpp "${cpp}/sdl/AudioDevice.cpp"
+        "${cpp}/game/SoundEffects.cpp" "${cpp}/game/MusicLayout.cpp" "${cpp}/game/MusicCommands.cpp")
+    target_include_directories(th${game}-device PRIVATE "${cpp}")
+    target_compile_definitions(th${game}-device PRIVATE CHECK_TH${game}=1)
+endforeach()
 set(th16 "${root}/ports/th16/web/cpp")
 device_check(th16-device callback-audio.cpp "${th16}/sdl/AudioDevice.cpp"
     "${th16}/game/Sound.cpp" "${th16}/game/SoundTable.cpp" "${th16}/game/Music.cpp")

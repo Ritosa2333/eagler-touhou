@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cassert>
 #include <cstring>
+#include <cstdlib>
 #include <vector>
 
 using Bytes = std::vector<unsigned char>;
@@ -28,9 +29,30 @@ static void sample(Bytes& bytes) {
 }
 
 static bool missing = false;
-#if defined(CHECK_TH15)
-using th15::sdl::AudioDevice;
-struct Assets final : th15::AssetSource {
+#if defined(CHECK_TH11)
+using th11::sdl::AudioDevice;
+using Assets = th11::GameResources;
+namespace th11 { std::string sdl_host_path(const char*) { std::abort(); } }
+bool th11::GameResources::read(const std::string&, Bytes& out) {
+    if (missing) return false;
+    sample(out);
+    return true;
+}
+bool th11::GameResources::animation(u32, const std::string&) { std::abort(); }
+bool th11::GameResources::read_ecl(const std::string&, EclResource&) { std::abort(); }
+static auto frames(AudioDevice& device) { return device.statistics()[2]; }
+static void play(AudioDevice& device) {
+    device.sound_position(1, 512);
+    device.sound_play(1);
+}
+#elif defined(CHECK_TH15) || defined(CHECK_TH17)
+#if defined(CHECK_TH17)
+namespace title = th17;
+#else
+namespace title = th15;
+#endif
+using title::sdl::AudioDevice;
+struct Assets final : title::AssetSource {
     bool read(const std::string& name, Bytes& out) override {
         if (missing) return false;
         sample(out);
@@ -96,7 +118,7 @@ int main() {
             assert(*std::max_element(pcm, pcm + 128) > 0.1f);
             device.suspend(false);
             awaitCallback(device);
-#if defined(CHECK_TH15)
+#if !defined(TH16_HAS_SDL)
             assert(!device.statistics()[3]);
             device.close();
             assert(!device.statistics()[0]);
