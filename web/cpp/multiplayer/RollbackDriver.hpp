@@ -47,7 +47,7 @@ public:
     const FileEvents& Files()const{return files;}
     const std::vector<u8>* PendingFile(const std::string& path)const{return files.Pending(path);}
     bool Write(const std::string& path,const u8* bytes,u32 size){return files.Write(path,bytes,size);}
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH08_NATIVE_ROOM)
     u32 TakeRollbackDepth(){const auto depth=rollback_depth;rollback_depth=0;return depth;}
 #endif
     u32 Corrections()const{return corrections;}
@@ -123,7 +123,7 @@ private:
 #ifdef TH_MULTIPLAYER_FIXTURES
     std::array<std::size_t,6> checkpoint_previous_owner{};
 #endif
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH08_NATIVE_ROOM)
     u32 rollback_depth=0;
 #endif
     u32 generation=0,corrections=0,resimulated=0,predicted=0,max_bytes=0;

@@ -366,7 +366,7 @@ bool RollbackDriver::Correct(double callback_start_ms){
            !(net.Correcting()?net.RestartCorrection(first,checkpoint_span):net.BeginCorrection(first,checkpoint_span))||
            !world->UndoTo(first)||!textures->UndoTo(first)||!audio.DiscardFrom(first)||!files.DiscardFrom(first))
             return Fail("rollback restore failed");
-#ifdef EAGLER_WEB_ROOM_HUD
+#if defined(EAGLER_WEB_ROOM_HUD) || defined(TH08_NATIVE_ROOM)
         rollback_depth=std::max(rollback_depth,net.CorrectionEnd()-requested);
 #endif
 #ifdef TH_MULTIPLAYER_FIXTURES

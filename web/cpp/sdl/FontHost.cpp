@@ -1,5 +1,6 @@
 #ifdef TH_NATIVE_PLATFORM
 #include "PlatformHost.hpp"
+#include <eagler/text/Cp932Table.hpp>
 #ifdef TH_ENABLE_THCRAP
 #include "../game/Localization.hpp"
 #include <string>
@@ -66,8 +67,17 @@ void sdl_fonts_shutdown(){for(auto& face:faces)TTF_CloseFont(face.second);faces.
     for(auto& face:fallback_faces)TTF_CloseFont(face.second);fallback_faces.clear();
 #endif
     if(started)TTF_Quit();started=false;}
-bool BrowserRuntime::native_fonts(){std::vector<u8> bytes;if(!RuntimeHost::ReadFile("/fonts/cp932.bin",bytes)||!put_font(0,bytes.data(),bytes.size()))return false;
-    return RuntimeHost::ReadFile("/fonts/blend.bin",bytes)&&put_font(1,bytes.data(),bytes.size());}
+bool BrowserRuntime::native_fonts(){
+    std::vector<u8> bytes;
+    if(!eagler::text::ReadCp932Table([&](const char* path,size_t size){
+        return RuntimeHost::ReadFile(path,bytes)&&bytes.size()==size;
+    }))
+        return SDL_SetError("Missing or invalid CP932 mapping");
+    if(!put_font(0,bytes.data(),eagler::text::cp932Bytes))return SDL_SetError("Invalid CP932 table");
+    if(!RuntimeHost::ReadFile("/fonts/blend.bin",bytes)||!put_font(1,bytes.data(),bytes.size()))
+        return SDL_SetError("Missing or invalid font blend table");
+    return true;
+}
 u32 BrowserRuntime::native_font_steps(){
     if(warm_glyphs.empty()){std::set<u16> codes;for(u16 code=32;code<127;code++)codes.insert(code);
         const auto text=read("musiccmt.txt");const auto* p=text.data();const auto* end=p+text.size();
