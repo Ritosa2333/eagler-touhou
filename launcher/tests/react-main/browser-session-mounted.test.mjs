@@ -73,6 +73,8 @@ before(async () => {
     export {setAccountSessionResult, setAccountRequest, setBookStatisticsEnabled} from 'captured-account-client';
     export {accountSession as testAccountSession} from './app/services/account-session.ts';
     export {validateSiteManifest} from './src/contracts/site-manifest.mts';
+    export {th075ResourcePackage} from './package/th075-resources.mjs';
+    export {RESOURCE_SCHEMA} from './lib/contracts/th075-content.mjs';
     export {PRODUCT_GAMES, multiplayerConfigForProduct} from './src/contracts/product-catalog.mts';
     export {encodeRoomInvite} from './src/launcher/room-invite.mts';
     export {validateReleaseCatalog} from './src/contracts/release-catalog.mts';
@@ -225,8 +227,10 @@ function createNativeEndpoint(frame) {
         if (parsed.searchParams.get('managedData') === '1') {
           const managed = parsed.searchParams.get('managedPackage') === '1';
           const data = await env.window.__eaglerPrepareManagedRuntimeDataV1({game: native.envelope.game, generation: parsed.searchParams.get('gameGeneration'), epoch: native.envelope.epoch,
-            ...(managed ? {packageVersion: 'th128-dat-ogg/1'} : {})});
-          owner.dataReads.push([...new Uint8Array(data.buffer)]);
+            ...(managed ? {packageVersion: 'th128-dat-ogg/1'} : {}),
+            ...(game === 'th075' ? {th075Resources: 1} : {})});
+          const bytes = game === 'th075' ? await data.th075Resources.read('/music/catalog.bin') : new Uint8Array(data.buffer);
+          owner.dataReads.push([...bytes]);
           if (managed) owner.th128MusicRead = [...new Uint8Array((await data.managedPackage.readFile('music-00')).buffer)];
         }
         native.emit('ready');
@@ -296,7 +300,10 @@ async function mountBrowser({initial = '/?game=th06&keep=a%20b', autoReady = tru
   Object.defineProperty(env.window, 'localStorage', {configurable: true, value: storage}); expose('localStorage', storage);
   Object.defineProperty(env.window, 'sessionStorage', {configurable: true, value: sessionStorage}); expose('sessionStorage', sessionStorage);
   const idb = new IDBFactory(); expose('IDBKeyRange', IDBKeyRange); Object.defineProperty(env.window, 'IDBKeyRange', {configurable: true, value: IDBKeyRange}); Object.defineProperty(env.window, 'indexedDB', {configurable: true, value: idb}); expose('indexedDB', idb);
-  for (const game of seedPackages) await api.installParsedPackageZip(await api.parsePackageZip(importPackageFile(game)));
+  for (const game of seedPackages) {
+    const file = game === 'th075' ? await th075RoomPackage(host) : importPackageFile(game);
+    await api.installParsedPackageZip(await api.parsePackageZip(file));
+  }
   installSocketBoundary(socketBoundary, directoryTransport);
   const fetches = [], order = [];
   let releaseHost;
@@ -826,6 +833,31 @@ test('actual BrowserLauncher: Back waits for native sync; repeated Back does not
   await React.act(async () => {f.native.respond(f.pendingSync[0]);});
   await until(() => !playerOpen() && currentUrl() === previous, 'successful native sync returns to its options');
 });
+
+async function th075RoomPackage(host) {
+  const catalog = strToU8('catalog');
+  const sha256 = createHash('sha256').update(catalog).digest('hex');
+  const {descriptor, payloads} = await api.th075ResourcePackage({
+    schema: api.RESOURCE_SCHEMA, gameplayIdentity: 'eagler-touhou/th075-netplay/1:' + sha256,
+    files: [{path: '/music/catalog.bin', bytes: catalog.length, sha256}],
+  });
+  const index = descriptor.files['game-data'];
+  host.games.th075.gameData = {path: index.target.slice(1), bytes: index.bytes, sha256: index.sha256,
+    version: 'sha256-' + index.sha256, layout: descriptor.runtimeRequirement.dataLayout};
+  const archive = {};
+  for (const [id, file] of Object.entries(descriptor.files)) {
+    archive[file.source] = file.target === '/music/catalog.bin' ? catalog : new Uint8Array(await payloads.get(id).arrayBuffer());
+  }
+  for (const [source, marker] of [['msgothic.ttc', 'ttcf'], ['unifont.otf', 'OTTO']]) {
+    const bytes = strToU8(marker);
+    descriptor.files[source] = {source, target: '/' + source, revision: marker, bytes: bytes.length,
+      sha256: createHash('sha256').update(bytes).digest('hex')};
+    descriptor.base.files.push(source);
+    archive[source] = bytes;
+  }
+  archive['package.json'] = strToU8(JSON.stringify(descriptor));
+  return new NativeFile([zipSync(archive, {level: 0})], 'th075.zip');
+}
 
 function th128MusicPackage(host) {
   const body = Uint8Array.of(1, 2, 3), sha256 = createHash('sha256').update(body).digest('hex');
@@ -5269,6 +5301,7 @@ for(const game of multiplayerGames)test(`${game} prepared room title stays visib
  const f=await mountSyncedRoom({initial:'/?game='+game+'mp&mpRoom=1234',host,nativeRoomPreview:true,seedPackages:[game]}),session=api.getTestSession();
  await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','native menu presented',15_000);
  assert.equal(session.getRuntime().getSnapshot().roomPreview,true);assert.equal(session.getRuntime().getSnapshot().launched,false);
+ if (game === 'th075') assert.deepEqual(f.dataReads, [[...strToU8('catalog')]]);
  const frame=node('#gameFrame'),epoch=session.getRuntime().getSnapshot().epoch,navigations=f.navigations.length;
  await click('.room-workspace-fullscreen');
  assert.equal(f.fullscreen,node('#player'));assert.equal(node('#player').getAttribute('aria-hidden'),'false');
