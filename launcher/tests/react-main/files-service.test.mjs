@@ -364,3 +364,71 @@ test('an unrelated running game is never closed or used to export a namesake sco
   assert.deepEqual(f.downloads[0].bytes,[7]);
   assert.equal(f.state.launched,true);
 });
+
+for (const action of ['settings','manager']) for (const change of ['launch','language']) {
+  test(`${action} discards the imported file if ${change} changed while the picker was open`, async () => {
+    const picker = Promise.withResolvers();
+    const f = fixture({product:'th07', ready:false});
+    f.pick(picker.promise);
+    const pending = action === 'settings' ? f.actions.run('import-save','th07') : f.actions.manage('th07','import');
+    await Promise.resolve();
+    assert.ok(f.events.some(event => event.startsWith('pick:')));
+    if (change === 'launch') Object.assign(f.state, {epoch:3, ready:true, launched:true, game:'th07'});
+    else f.state.language = 'lang_zh-hans';
+    picker.resolve(new File([Uint8Array.of(1)],'score.dat'));
+    if (action === 'manager') await assert.rejects(pending, RuntimeSessionSupersededError);
+    else await pending;
+    assert.ok(!f.events.some(event => event.startsWith('prepare:')));
+    assert.equal(f.stored.size, 0);
+  });
+}
+
+test('a held file read cannot replace the new Player while save import is being validated', async () => {
+  const f = fixture({ready:false, product:'th07'}), read = Promise.withResolvers();
+  const file = save();
+  file.arrayBuffer = () => read.promise;
+  const pending = f.actions.importFile('save',file,'th07');
+  await Promise.resolve();
+  Object.assign(f.state, {epoch:4, ready:true, launched:true, game:'th07'});
+  read.resolve(Uint8Array.of(99).buffer);
+  await assert.rejects(pending,RuntimeSessionSupersededError);
+  assert.deepEqual(f.events,[]);
+  assert.equal(f.state.launched,true);
+});
+
+test('an empty save ZIP cannot retire a running player or overwrite a checkpoint', async () => {
+  const {zipSync} = await import('fflate');
+  const f = fixture({launched:true,product:'th15'});
+  f.stored.set('autosave/save0_0.dat',[1,2]);
+  const archive = zipSync({'autosave/save0_0.dat':new Uint8Array()});
+  await assert.rejects(f.actions.importFile('save',new File([archive],'bad.zip'),'th15'),/file.emptyImport/);
+  assert.deepEqual(f.events,[]);
+  assert.deepEqual(f.stored.get('autosave/save0_0.dat'),[1,2]);
+  assert.equal(f.state.launched,true);
+});
+
+for (const product of ['th10','th10mp']) test(`${product} writes the Chinese score under its game filename and verifies the same bytes`,async()=>{
+  const f=fixture({product,language:'lang_zh-hans'});
+  f.stored.set('scoreth10.dat',[1]);
+  await f.actions.importFile('save',save(),product);
+  assert.deepEqual(f.stored.get('scoreth10.dat'),[1]);
+  assert.deepEqual(f.stored.get('scoreth10c.dat'),[3,7,9]);
+  assert.ok(f.events.includes('read:scoreth10c.dat'));
+});
+
+test('file manager verifies the written config after reopening before reporting success', async () => {
+  const f = fixture({corrupt:true});
+  f.pick(new File([Uint8Array.of(1,2,3)],'config.dat'));
+  await assert.rejects(f.actions.manage('th06','import'),/file.saveVerifyFailed/);
+  assert.ok(f.events.includes('read:config.dat'));
+  assert.equal(f.events.at(-1),'release:th06');
+});
+
+test('a failed delete readback cannot refresh statistics as if the score was removed',async()=>{
+  const changed=[];
+  const f=fixture({product:'th10',keepHint:true,onSaveChanged:product=>changed.push(product)});
+  f.stored.set('scoreth10c.dat',[1]);
+  await assert.rejects(f.actions.manage('th10','delete','scoreth10c.dat'),/runtime.invalidFileEntry/);
+  assert.deepEqual(changed,[]);
+  assert.deepEqual(f.stored.get('scoreth10c.dat'),[1]);
+});
