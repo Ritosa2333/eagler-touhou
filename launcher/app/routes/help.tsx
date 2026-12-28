@@ -1,5 +1,5 @@
-import { useEffect, useMemo, type ComponentProps } from 'react';
-import { useHref, useLocation, Link } from 'react-router';
+import { useCallback, useMemo, useRef, type ComponentProps, type MouseEvent } from 'react';
+import { useHref, useLocation, useNavigate, Link } from 'react-router';
 import { findNeighbour, type Root } from 'fumadocs-core/page-tree';
 import { RootProvider } from '@fumadocs/base-ui/provider/react-router';
 import { DocsLayout } from '@fumadocs/base-ui/layouts/spacious';
@@ -47,13 +47,11 @@ export default function HelpRoute() {
 }
 function DocumentLink({ href = '', prefetch, ...props }: ComponentProps<'a'> & { prefetch?: boolean }) {
   const { locale } = useLocale();
-  const anchor = href.startsWith('#');
   const destination = href.startsWith('/') ? new URL(href, 'https://launcher.invalid') : undefined;
-  const local = anchor || (destination && helpDocumentAtPath(destination.pathname));
-  return local ? (
+  return destination && helpDocumentAtPath(destination.pathname) ? (
     <Link
       {...props}
-      to={anchor ? href : withUiLanguage(href, locale)}
+      to={withUiLanguage(href, locale)}
       prefetch={prefetch ? 'intent' : 'none'}
     />
   ) : (
@@ -61,7 +59,8 @@ function DocumentLink({ href = '', prefetch, ...props }: ComponentProps<'a'> & {
   );
 }
 function Documentation({ page, topic }: { page: HelpDocument; topic?: GuideTopic }) {
-  const { pathname, search, hash } = useLocation(),
+  const { pathname, search, hash, key } = useLocation(),
+    navigate = useNavigate(),
     { locale, t } = useLocale(),
     base = useHref('/'),
     progress = page.id === 'faq' && new URLSearchParams(search).get('view') === 'progress';
@@ -71,16 +70,37 @@ function Documentation({ page, topic }: { page: HelpDocument; topic?: GuideTopic
     if (topic === 'start' || topic === 'th09' || topic === 'th19') return {body:null, toc:[]};
     return prepareMultiplayerRules(t('content.multiplayer'), base, locale, topic, t('guide.specific'));
   }, [page.content, locale, t, base, topic, progress]);
-  useEffect(() => {
-    if (!hash) return;
-    let id: string;
-    try {
-      id = decodeURIComponent(hash.slice(1));
-    } catch {
-      return;
+  function followSection(event: MouseEvent<HTMLElement>) {
+    if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>('a[href^="#"]');
+    if (!link || link.target || !link.hash) return;
+    event.preventDefault();
+    void navigate({ pathname, search, hash: link.hash }, { replace: link.hash === hash });
+  }
+
+  const positions = useRef(new Map<string, { top: number; link?: WeakRef<HTMLAnchorElement> }>());
+  const visit = `${key}:${locale}`;
+  const attachArticle = useCallback((article: HTMLElement | null) => {
+    const panel = article?.parentElement;
+    if (!article || !panel) return;
+    let id = '';
+    try { id = decodeURIComponent(hash.slice(1)); } catch {}
+    const heading = toc.some(item => item.url === `#${id}`) ? document.getElementById(id) : null;
+    const saved = positions.current.get(visit);
+    if (saved) {
+      panel.scrollTop = saved.top;
+      const link = saved.link?.deref();
+      (link?.isConnected ? link : heading ?? article).focus({ preventScroll: true });
+    } else if (heading) {
+      heading.scrollIntoView();
+      heading.focus({ preventScroll: true });
     }
-    if (toc.some(item => item.url === `#${id}`)) document.getElementById(id)?.scrollIntoView();
-  }, [hash, toc]);
+    return () => {
+      const active = document.activeElement;
+      const link = active instanceof HTMLAnchorElement ? new WeakRef(active) : undefined;
+      positions.current.set(visit, { top: panel.scrollTop, link });
+    };
+  }, [hash, toc, visit]);
   const policyPages = helpDocuments.filter(document => document.id === 'terms' || document.id === 'privacy');
   const helpTree: Root = {
     $id: `help-${locale}`,
@@ -126,13 +146,16 @@ function Documentation({ page, topic }: { page: HelpDocument; topic?: GuideTopic
         tabs={false}
       >
         <DocsPage
+          ref={attachArticle}
+          tabIndex={-1}
+          onClick={followSection}
           key={(progress ? 'progress' : topic ?? page.id) + locale}
           className="pt-4"
           toc={toc}
           breadcrumb={{ enabled: false }}
           footer={{ items: footer }}
-          tableOfContent={{ container: { className: 'pt-6' } }}
-          tableOfContentPopover={{ trigger: { 'aria-label': t('document.toc'), className: 'documentation-toc-trigger' } }}
+          tableOfContent={{ list: { onClick: followSection }, container: { className: 'pt-6' } }}
+          tableOfContentPopover={{ list: { onClick: followSection }, trigger: { 'aria-label': t('document.toc'), className: 'documentation-toc-trigger' } }}
         >
           {topic ? <div className="documentation-guide-heading">
             <DocsTitle>{t(guideTitle(topic))}</DocsTitle><MultiplayerGuidePicker topic={topic} />

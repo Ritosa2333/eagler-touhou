@@ -55,6 +55,7 @@ const RatingsRoute = lazy(() => import('./routes/th09-ratings'));
 
 // Inline layers share the page position. A full page restores its own history entry.
 const pageScrollKey = (location: PageLocation & {key: string}) => {
+  if (helpDocumentAtPath(location.pathname)) return location.key;
   if (localLayerOwnsPageScroll(location) || /^\/profile\.html\/?$/.test(location.pathname)) return location.key;
   if (/^\/u\/[^/]+\/?$/.test(location.pathname)) {
     if (profileSettingsPanel(location.hash)) return location.pathname + ':settings';

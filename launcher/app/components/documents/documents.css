@@ -129,7 +129,7 @@
 
 @media (max-width: 780px) {
   .documentation-shell {
-    --fd-banner-height: var(--site-header-height, 105px);
+    --fd-banner-height: var(--site-header-height, 0px);
   }
 }
 

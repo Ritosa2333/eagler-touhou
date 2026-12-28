@@ -45,7 +45,9 @@ function renderHelpNodes(nodes: Node[], base:URL, locale:UiLocale, toc?:TOCItemT
     if(toc&&/^h[2-6]$/.test(tag)){
       const authoredId = /^[a-z][a-z0-9-]*$/.test(source.id || '') && !source.id.startsWith('section-') ? source.id : '';
       const id = authoredId && !toc.some(item => item.url === '#' + authoredId) ? authoredId : `section-${toc.length+1}`;
-      props.id=id; toc.push({title:plainText(node),url:'#'+id,depth:Number(tag[1])});
+      props.id=id;
+      props.tabIndex=-1;
+      toc.push({title:plainText(node),url:'#'+id,depth:Number(tag[1])});
     }
     if(tag==='a'){
       props.href=source.href?safeHref(source.href,true):undefined;

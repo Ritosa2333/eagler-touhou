@@ -26,6 +26,43 @@ const routes = [
 const worker = new URL('app-shell-sw.js', base).href;
 const report = [];
 
+function sectionVisible(fragment, focused) {
+  const heading = document.getElementById(fragment.slice(1));
+  if (!heading || location.hash !== fragment || focused && document.activeElement !== heading) return false;
+  const {left, top, width, height} = heading.getBoundingClientRect();
+  return heading.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+}
+
+async function readSection(page, hash) {
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+  const original = page.url();
+  const destination = new URL(hash, original).href;
+  const selector = `a[href="${hash}"]`;
+  const top = () => page.$eval('article h1', title => Math.round(title.getBoundingClientRect().top));
+  const at = (address, y) => page.waitForFunction((address, y) => location.href === address &&
+    Math.abs(document.querySelector('article h1').getBoundingClientRect().top - y) < 2, {}, address, y);
+  await page.focus(selector);
+  const before = await top();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(sectionVisible, {}, hash, true);
+  assert.equal(page.url(), destination);
+  const start = await top();
+  await page.keyboard.press('PageDown');
+  await page.waitForFunction(async start => {
+    const title = document.querySelector('article h1');
+    const y = title.getBoundingClientRect().top;
+    if (y >= start - 1) return false;
+    await new Promise(requestAnimationFrame);
+    return y === title.getBoundingClientRect().top;
+  }, {}, start);
+  const after = await top();
+  await page.goBack();
+  await at(original, before);
+  assert.equal(await page.$eval(selector, link => document.activeElement === link), true);
+  await page.goForward();
+  await at(destination, after);
+}
+
 try {
   for (const width of [1440, 390]) {
     const context = await browser.createBrowserContext();
@@ -82,12 +119,7 @@ try {
             !document.querySelector('#lobbyPreload:not(.is-done)'));
         }
         const {hash} = new URL(path, base);
-        if (hash) await page.waitForFunction(fragment => {
-          const heading = document.getElementById(fragment.slice(1));
-          if (!heading || location.hash !== fragment) return false;
-          const {left, top, width, height} = heading.getBoundingClientRect();
-          return heading.contains(document.elementFromPoint(left + width / 2, top + height / 2));
-        }, {}, hash);
+        if (hash) await page.waitForFunction(sectionVisible, {}, hash, false);
         const state = await page.evaluate(() => ({
           offline:!navigator.onLine,
           overflow:document.documentElement.scrollWidth > document.documentElement.clientWidth,
@@ -101,6 +133,8 @@ try {
         await assertOffline(response, path || '/', selector).catch(error => {
           throw new Error(width + 'px offline request ' + (path || '/') + ' landed on ' + page.url(), {cause:error});
         });
+        if (path === 'faq.html' && width === 1440) await readSection(page, '#section-5');
+        if (path.endsWith('#life-transfer')) await readSection(page, '#deathbomb');
       }
       await page.goto(base.href, {waitUntil:'domcontentloaded'});
       await assertOffline(await page.reload({waitUntil:'domcontentloaded'}), '/ (reload)', book);
