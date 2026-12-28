@@ -1788,9 +1788,7 @@ test('actual BrowserLauncher: running save import overwrite refusal leaves the p
 });
 
 function fixtureDataLayout(game) {
-  return game === 'th03'
-    ? 'sha256-03621c9e4f8978c2763875c137938265dc3bc93b2457d6274028af95e72a7d3e'
-    : `sha256-${'b'.repeat(64)}`;
+  return PRODUCT_GAMES[game].dataLayout ?? `sha256-${'b'.repeat(64)}`;
 }
 
 function importPackageFile(game = 'th06', gameVersion, data = new Uint8Array([1, 2, 3])) {
