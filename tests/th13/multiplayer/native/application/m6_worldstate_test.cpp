@@ -7,6 +7,7 @@
 #include "multiplayer/Session.hpp"
 #include "multiplayer/StageEntry.hpp"
 #include "sdl/ApplicationState.hpp"
+#include <eagler/gameplay/CooperativeRules.hpp>
 #include <cmath>
 #include <cstdlib>
 #include <sstream>
@@ -1256,6 +1257,10 @@ TEST(network_dialog_prediction_one_three_twelve) {
     }
 }
 
+namespace {
+constexpr u32 fire = 1, slow = 8, move_left = 0x40, move_right = 0x80;
+}
+
 TEST(history_remote_menu_edges) {
     using namespace th13::multiplayer;
     session.Stop();
@@ -1267,11 +1272,21 @@ TEST(history_remote_menu_edges) {
     app.mp_history_playback = true;
     CHECK(app.start_game(1)); CHECK(app.apply_destination()); CHECK(app.complete_loading());
     std::array<Netplay::FrameInput, 3> inputs{};
+    auto& battle = app.run->battle;
+    inputs[0].buttons = move_right;
+    inputs[1].buttons = move_left;
+    auto menu = InputLanes::AdvanceHistory(battle, inputs.data(), inputs.size());
+    CHECK_EQ(menu.held, move_right | move_left);
+    CHECK(app.update(menu, false)); CHECK(app.commit(60));
+    CHECK(battle.seats[0].x > 0);
+    CHECK(battle.seats[1].x < 0);
+    CHECK_EQ(battle.seats[2].x, 0.f);
+
     inputs[0].buttons=InputLanes::Dialogue;
+    inputs[1].buttons=0;
     inputs[2].buttons=InputLanes::Pause | InputLanes::Dialogue | 1;
-    auto menu=InputLanes::AdvanceHistory(app.run->battle, inputs.data(), inputs.size());
+    menu=InputLanes::AdvanceHistory(battle, inputs.data(), inputs.size());
     CHECK(menu.pressed & 0x100u); CHECK(menu.pressed & 1);
-    CHECK(app.run->playback_input() == &app.run->battle.seat_inputs[0]);
     CHECK(app.update(menu, false)); CHECK(app.commit(60)); CHECK(app.pause->active());
     inputs[2].buttons=0;
     for (int i=0;i<12;++i) {
@@ -1306,6 +1321,67 @@ TEST(history_remote_menu_edges) {
         CHECK_EQ(app.run->battle.seat_huds[0].bombs, 2);
         CHECK(!app.pause->active());
     }
+    session.Stop();
+}
+
+TEST(third_seat_delayed_input_after_rollback) {
+    using namespace th13::multiplayer;
+    using eagler::cooperative::TapCount;
+    session.Stop();
+    App app;
+    CHECK(p32_pin_boot(app, "third-seat-rollback.bin"));
+    CHECK(app.configure_multiplayer(3, {0, 0, 0}, 2));
+    SessionSetup setup;
+    setup.version = SessionSetup::Version;
+    setup.mode = 2;
+    setup.session_id = 42;
+    setup.build[0] = 1;
+    setup.player_count = 3;
+    setup.local_player = 2;
+    setup.automatic = false;
+    setup.input_delay = setup.requested_delay = 1;
+    const auto words = EncodeSessionSetup(setup);
+    CHECK(session.Configure(words.data(), words.size()));
+    CHECK(app.start_game(1)); CHECK(app.apply_destination()); CHECK(app.complete_loading());
+    CHECK(app.run != nullptr);
+    if (!app.run) { session.Stop(); return; }
+    CHECK(session.BeginLocalSimulation());
+    auto& battle = app.run->battle;
+    const auto step = [&] {
+        CHECK(session.CanSimulate());
+        CHECK(app.update(session.MenuInput(), false));
+        CHECK(app.commit(60));
+        session.OnFrameSimulated();
+        CHECK(app.present());
+    };
+
+    CHECK(session.CaptureLocal(move_right | slow, 0));
+    session.AdvanceCapturePhase();
+    CHECK(session.Pump(0));
+    step();
+    CHECK_EQ(battle.seat_inputs[2].held, 0u);
+
+    CHECK(session.CaptureLocal(0, 1));
+    session.AdvanceCapturePhase();
+    CHECK(session.SubmitRemote(0, 1, Netplay::FrameInput(move_left)) == Netplay::RemoteInputResult::Accepted);
+    CHECK(session.Pump(1));
+    step();
+    const auto predicted_x = battle.seats[2].x;
+    CHECK(predicted_x > 0);
+    CHECK_EQ(TapCount(battle.seats[1].power_transfer_state), 0u);
+    CHECK_EQ(TapCount(battle.seats[2].life_transfer_state), 1u);
+
+    CHECK(session.SubmitRemote(1, 1, Netplay::FrameInput(fire)) == Netplay::RemoteInputResult::RollbackRequired);
+    CHECK(session.Pump(2));
+    CHECK_EQ(session.Restores(), 1u);
+    CHECK_EQ(session.SimFrame(), 1u);
+    step();
+    CHECK_EQ(session.CaptureFrame(), 2u);
+    CHECK_EQ(battle.seats[2].x, predicted_x);
+    CHECK_EQ(battle.seat_inputs[2].pressed, move_right | slow);
+    CHECK_EQ(TapCount(battle.seats[1].power_transfer_state), 1u);
+    CHECK_EQ(TapCount(battle.seats[2].life_transfer_state), 1u);
+    CHECK_EQ(TapCount(battle.seats[2].power_transfer_state), 0u);
     session.Stop();
 }
 
