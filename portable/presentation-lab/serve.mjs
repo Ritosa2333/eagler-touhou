@@ -1,3 +1,4 @@
+import {sdlProgramFiles} from '../../../../common/contracts/product-catalog.mjs';
 import {readFileSync,existsSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {execFileSync} from 'node:child_process';
@@ -14,8 +15,10 @@ const build=JSON.parse(readFileSync(snapshot?resolve(runtime,'build.json'):resol
 const names=new Set(build.exports.map(x=>x.name));
 if(!build.diagnostic||build.profile!=='presentation-lab')throw Error('Refusing to serve a non-diagnostic build');
 for(const name of TH08_PRESENTATION_LAB_EXPORTS)if(!names.has(name))throw Error('Build with --th08 --presentation-lab first: missing '+name);
-if(sha(readFileSync(resolve(runtime,'th08-sdl.wasm')))!==build.sha256)throw Error('Packaged lab WASM is stale');
 const inventory=JSON.parse(readFileSync(resolve(runtime,'runtime-files.json'),'utf8')).files;
+const program=sdlProgramFiles('th08',name=>Object.hasOwn(inventory,name));
+if(sha(readFileSync(resolve(runtime,program.wasm)))!==build.sha256 ||
+   sha(readFileSync(resolve(runtime,program.loader)))!==build.loaderSha256)throw Error('Packaged lab program is stale');
 verifyRuntimeInventory(runtime,inventory);
 if(!snapshot)for(const [name,digest] of Object.entries(build.sourceFiles))if(sha(readFileSync(resolve(root,name)))!==digest)throw Error('Rebuild modified instrumented source: '+name);
 const files=new Map([['/','index.html'],['/index.html','index.html'],['/app.mjs','app.mjs'],['/controller.mjs','controller.mjs'],['/adapter.mjs','adapter.mjs'],['/native-abi.mjs','native-abi.mjs'],['/analyzer.mjs','analyzer.mjs'],['/owners.mjs','owners.mjs'],['/timing.mjs','timing.mjs'],['/style.css','style.css'],['/fullscreen.css','fullscreen.css']].map(([url,file])=>[url,resolve(lab,file)]));
