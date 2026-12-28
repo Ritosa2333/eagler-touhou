@@ -26,9 +26,11 @@ before(async () => {
   ({createFileActions, createReplayMutationQueue, RuntimeSessionSupersededError} = await import(pathToFileURL(outfile).href));
 });
 after(async () => {if (work) await rm(work, {recursive: true, force: true});});
-function fixture({ready = true, launched = false, confirm = true, corrupt = false, keepHint = false, prepareReady = Promise.resolve(), assertImportOwnership = () => {}, capturePresentation = false, readLocalFiles, onSaveChanged} = {}) {
+function fixture({ready = true, launched = false, confirm = true, corrupt = false, keepHint = false, prepareReady = Promise.resolve(), assertImportOwnership = () => {}, capturePresentation = false, readLocalFiles, onSaveChanged, language = 'ja', product = 'th06'} = {}) {
   const events = [], stored = new Map(), storedMatches = new Map(), downloads = [], feedback = [], decisions = [];
-  const state = {ready, launched};
+  const state = {ready, launched, language, epoch: ready ? 1 : null,
+    game: ready ? product.replace(/mp$/, '') : null,
+    runtimeVariant: product.endsWith('mp') ? 'multiplayer' : 'normal'};
   let picked = null, locked = false, managerOpen = false, retired = false;
   let active = 1, importContext = 'initial';
   const mutations = createReplayMutationQueue(), capturedContexts = [], completedContexts = [], presentationGuards = [];
@@ -50,7 +52,23 @@ function fixture({ready = true, launched = false, confirm = true, corrupt = fals
     };
   }
   const actions = createFileActions({
-    readLocalFiles, onSaveChanged,
+    onSaveChanged,
+    captureRead(product) {
+      const language = state.language;
+      return {
+        language, isCurrent: () => state.language === language,
+        files: async selection => {
+          if (readLocalFiles) return readLocalFiles(product, selection, language);
+          return [...stored].flatMap(([path, bytes]) => {
+            if (selection && !(typeof selection === 'string' ? path === selection : selection(path, bytes.length))) return [];
+            return [{path, size: bytes.length, ...(selection ? {bytes: Uint8Array.from(bytes)} : {})}];
+          });
+        },
+        replays: async () => [...stored].filter(([path])=>path.startsWith('replay/')).map(([path, bytes])=>({
+          path, size: bytes.length, bytes: Uint8Array.from(bytes), replayMatch: storedMatches.get(path),
+        })),
+      };
+    },
     runtime: {
       getSnapshot: () => state,
       async withFileSession(game, operation, options) {
@@ -130,7 +148,7 @@ test('local file manager imports a config through the exclusive Runtime writer',
 });
 
 for (const product of ['th15','th15mp']) test(`${product} save archive round-trips score and every Pointdevice slot`,async()=>{
- const f=fixture({launched:true});f.stored.set('scoreth15.dat',[1,2,3]);
+ const f=fixture({launched:true,product});f.stored.set('scoreth15.dat',[1,2,3]);
  for(let character=0;character<4;character++)for(let difficulty=0;difficulty<5;difficulty++)f.stored.set(`autosave/save${character}_${difficulty}.dat`,[character,difficulty,7]);
  f.stored.set('replay/th15_01.rpy',[9]);f.stored.set('autosave/save4_0.dat',[9]);
  await f.actions.run('export-save',product);
@@ -156,7 +174,7 @@ test('TH15 save ZIP rejects traversal and case-duplicate slots before writing an
  }
 });
 test('TH09 match archive exports matchup folders and restores names from its ZIP', async () => {
-  const f = fixture(), match = {schema:'eagler-touhou/th09-match-replay/1',names:['xxx','abdjfal'],startedAt:1792029600000,frames:7200,winner:1};
+  const f = fixture({product:'th09mp'}), match = {schema:'eagler-touhou/th09-match-replay/1',names:['xxx','abdjfal'],startedAt:1792029600000,frames:7200,winner:1};
   f.stored.set('replay/xxx vs abdjfal/th9_ud0000.rpy', [84,57,82]); f.storedMatches.set('replay/xxx vs abdjfal/th9_ud0000.rpy',match);
   await f.actions.run('export-replay','th09mp');
   const {unzipSync}=await import('fflate');
@@ -195,22 +213,22 @@ test('picker cancellation after overwrite leaves existing runtime untouched', as
   assert.deepEqual(f.events, ['confirm', 'pick:.dat']);
 });
 test('live export flushes and downloads while retaining original owner', async () => {
-  const f = fixture({launched: true}); f.stored.set('score.dat', [1, 2]);
+  const f = fixture({launched: true,product:'th06mp'}); f.stored.set('score.dat', [1, 2]);
   await f.actions.run('export-save', 'th06mp');
-  assert.deepEqual(f.events, ['prepare:th06mp:retire=false', 'lock:th06:multiplayer', 'sync', 'read:score.dat', 'download', 'unlock']);
+  assert.deepEqual(f.events, ['lock:th06:multiplayer', 'sync', 'read:score.dat', 'unlock', 'download']);
   assert.equal(f.state.launched, true);
   assert.deepEqual(f.downloads, [{name: 'score.dat', bytes: [1, 2], mime: 'application/octet-stream'}]);
 });
-test('cold export releases temporary owner after lock, before completion feedback', async () => {
+test('cold export never acquires or releases a Runtime', async () => {
   const f = fixture({ready: false}); f.stored.set('score.dat', [1]);
   await f.actions.run('export-save', 'th06');
-  assert.deepEqual(f.events.slice(-2), ['unlock', 'release:th06']);
+  assert.deepEqual(f.events, ['download']);
   assert.equal(f.state.ready, false);
 });
-test('missing score errno44 offers original import choice after cold cleanup', async () => {
+test('missing committed score offers the original import choice without preparing a Runtime', async () => {
   const f = fixture({ready: false});
   await f.actions.run('export-save', 'th06');
-  assert.deepEqual(f.events.slice(-3), ['release:th06', 'confirm', 'pick:.dat']);
+  assert.deepEqual(f.events, ['confirm', 'pick:.dat']);
   assert.equal(f.decisions[0].message, 'file.missingSavePrompt');
   assert.equal(f.feedback.some(([, x]) => x.startsWith('file.exported')), false);
 });
@@ -290,29 +308,59 @@ test('ordinary TH09 retains archive directories without importing multiplayer ma
   assert.deepEqual(Object.keys(entries),['replay/收藏/th9_ud0000.rpy']);
 });
 
-for (const ready of [false, true]) test(`TH14 superseded ${ready ? 'ready' : 'cold'} file export does not report a failure over its successor`, async () => {
-  let cancel;
-  const prepareReady = new Promise((_, reject) => {cancel = reject;});
-  const f = fixture({ready, prepareReady});
-  const pending = f.actions.run('export-save', 'th14');
-  cancel(new RuntimeSessionSupersededError());
-  await pending;
-  assert.equal(f.downloads.length, 0);
-  assert.equal(f.decisions.length, 0);
-  assert.equal(f.feedback.some(([kind, value]) => kind !== 'toast' || !value.startsWith('file.exportPreparing')), false,
-    'retired work must not publish player status, export failure or global error');
-  assert.equal(f.events.includes('release:th14'), !ready, 'temporary preparation cleanup remains');
-});
+for (const action of ['settings','manager']) for (const change of ['launch','language']) {
+  test(`${action} discards a delayed local read after ${change}, including a missing file`, async () => {
+    for (const missing of [false, true]) {
+      const read = Promise.withResolvers();
+      const f = fixture({ready:false,readLocalFiles:()=>read.promise});
+      const pending = action === 'settings' ? f.actions.run('export-save','th07') : f.actions.manage('th07','download','score.dat');
+      if (change === 'launch') Object.assign(f.state,{epoch:3,ready:true,launched:true,game:'th07',runtimeVariant:'normal'});
+      else f.state.language = 'lang_zh-hans';
+      read.resolve(missing ? [] : [{path:'score.dat',size:1,bytes:Uint8Array.of(42)}]);
+      if (action === 'manager') await assert.rejects(pending,RuntimeSessionSupersededError);
+      else await pending;
+      assert.deepEqual(f.events,[]);
+      assert.equal(f.downloads.length,0);
+      assert.equal(f.feedback.some(([kind,value])=>kind!=='toast'||!value.startsWith('file.exportPreparing')),false);
+    }
+  });
+}
 
 for (const error of [new Error('read failed'), Object.assign(new Error('other cancellation'), {name: 'AbortError'})])
 test(`TH14 genuine file error remains visible: ${error.message}`, async () => {
   let rejectRead;
   const prepareReady = new Promise((_, reject) => {rejectRead = reject;});
-  const f = fixture({prepareReady});
+  const f = fixture({ready:false,readLocalFiles:()=>prepareReady});
   const pending = f.actions.run('export-save', 'th14');
   rejectRead(error);
   await pending;
   assert(f.feedback.some(([kind, value]) => kind === 'status' && value.includes(error.message)));
   assert(f.feedback.some(([kind, value]) => kind === 'toast' && value.startsWith('file.exportFailed')));
   assert.equal(f.downloads.length, 0);
+});
+
+test('a delayed missing-file choice cannot import over a newer game', async () => {
+  const choice = Promise.withResolvers();
+  const f = fixture({ready:false,confirm:choice.promise});
+  f.pick(save());
+  const pending = f.actions.run('export-save','th07');
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.deepEqual(f.events,['confirm']);
+  Object.assign(f.state,{epoch:2,ready:true,launched:true,game:'th07'});
+  choice.resolve(true);
+  await pending;
+  assert.deepEqual(f.events,['confirm']);
+  assert.equal(f.state.launched,true);
+});
+
+test('an unrelated running game is never closed or used to export a namesake score', async () => {
+  const f = fixture({product:'th07mp',launched:true,readLocalFiles:async(product,path)=>{
+    assert.equal(product,'th07');assert.equal(path,'score.dat');
+    return [{path,size:1,bytes:Uint8Array.of(7)}];
+  }});
+  f.stored.set('score.dat',[8]);
+  await f.actions.run('export-save','th07');
+  assert.deepEqual(f.events,['download']);
+  assert.deepEqual(f.downloads[0].bytes,[7]);
+  assert.equal(f.state.launched,true);
 });

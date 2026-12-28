@@ -1,14 +1,29 @@
 import {replayStorageLocation} from '../../src/launcher/replay-storage-policy.mts';
+import type {Th09ReplayMatch} from '../../../common/formats/th09-replay.mjs';
 import type {ProductId} from '../../src/contracts/product-catalog.mts';
 import {gameIdForProduct, isMultiplayerProductId} from '../../src/contracts/product-catalog.mts';
 import type {RuntimeService} from './runtime';
 import {idbfsBytes, openIdbfsDatabase, type IdBfsEntry} from './idbfs';
 
 export type LocalSaveReader=(product:ProductId,names:readonly string[])=>Promise<File[]>;
-export interface LocalManagedFile {path:string;size:number;bytes?:Uint8Array}
+export interface LocalManagedFile {path:string;size:number;bytes?:Uint8Array;replayMatch?:Th09ReplayMatch}
+export type LocalFileSelection = string | ((path: string, size: number) => boolean);
+export const th10ScoreName = (language: string) => language === 'lang_zh-hans' ? 'scoreth10c.dat' : 'scoreth10.dat';
+export const maxStoredFileBytes = 64 * 1024 * 1024;
+export const maxHsobFileBytes = 16 * 1024 * 1024;
+export const maxCheckpointBytes = 100 * 1024 * 1024 + 96;
+export const isCheckpointPath = (path: string) => /^autosave\/save[0-3]_[0-4]\.dat$/.test(path);
+export function managedFileLimit(product: ProductId, path: string) {
+  if (product === 'hsob') return maxHsobFileBytes;
+  return gameIdForProduct(product) === 'th15' && isCheckpointPath(path) ? maxCheckpointBytes : maxStoredFileBytes;
+}
+export const isManagedPath = (path: string) => !/^replay\//i.test(path) && !/\.rpyx?$/i.test(path);
+export const isTh10Score = (name: string) => /^scoreth10c?\.dat$/.test(name);
+
 /** Browse committed user files without starting a native instance. */
-export async function readLocalManagedFiles(product:ProductId,language:string,factory:IDBFactory,path?:string):Promise<LocalManagedFile[]> {
-  if(path)validLocalSaveNames([path]);
+export async function readLocalManagedFiles(product:ProductId,language:string,factory:IDBFactory,selection?:LocalFileSelection):Promise<LocalManagedFile[]> {
+  const path = typeof selection === 'string' ? selection : undefined;
+  if(path !== undefined)validLocalSaveNames([path]);
   if(product==='th128') {
     if(path && path!=='scoreth128.dat')return [];
     const file=await (await import('../../../ports/th128/site/runtime/native-score-file.mjs')).readNativeScoreFile(factory);
@@ -22,17 +37,19 @@ export async function readLocalManagedFiles(product:ProductId,language:string,fa
       let problem:unknown;
       const collect=(key:string,entry:IdBfsEntry|undefined)=>{
         if(!entry || !key.startsWith(root+'/') || (entry.mode&0xf000)!==0x8000)return;
-        const relative=key.slice(root.length+1);if(/\.rpyx?$/i.test(relative))return;
+        const relative=key.slice(root.length+1);
+        if (!isManagedPath(relative)) return;
         const bytes=idbfsBytes(entry.contents);if(!bytes)throw Error('Invalid local file contents');
-        if(files.length>=4096 || path && bytes.length>64*1024*1024)throw Error('Local file exceeds the size limit');
-        files.push({path:relative,size:bytes.length,...(path?{bytes}:{} )});
+        if (typeof selection === 'function' && !selection(relative, bytes.length)) return;
+        if(files.length>=4096 || selection && bytes.length>managedFileLimit(product,relative))throw Error('Local file exceeds the size limit');
+        files.push({path:relative,size:bytes.length,...(selection?{bytes}:{} )});
       };
       if(path) {
         const request=store.get(root+'/'+path);
         request.onsuccess=()=>{try{collect(root+'/'+path,request.result);}catch(error){problem=error;transaction.abort();}};
       } else {
         const request=store.openCursor();request.onsuccess=()=>{
-          try{const cursor=request.result;if(!cursor)return;collect(String(cursor.key),cursor.value);cursor.continue();}
+          try{const cursor=request.result;if(!cursor)return;if(typeof cursor.key === 'string')collect(cursor.key,cursor.value);cursor.continue();}
           catch(error){problem=error;transaction.abort();}
         };
       }
@@ -48,8 +65,8 @@ export function validateLocalSaveFile(bytes:Uint8Array,total:number) {
   if(!bytes.length||bytes.length>4*1024*1024||total>8*1024*1024)throw new Error('Local save exceeds the upload limit');
 }
 export function localSaveFiles(files:{name:string;bytes:Uint8Array;modifiedAt?:number}[],product:ProductId,language:string) {
-  const preferred=language==='lang_zh-hans'?'scoreth10c.dat':'scoreth10.dat';
-  if((product==='th10'||product==='th10mp')&&files.some(file=>file.name===preferred))files=files.filter(file=>!/^scoreth10c?\.dat$/.test(file.name)||file.name===preferred);
+  const preferred=th10ScoreName(language);
+  if((product==='th10'||product==='th10mp')&&files.some(file=>file.name===preferred))files=files.filter(file=>!isTh10Score(file.name)||file.name===preferred);
   return files.map(file=>new File([new Uint8Array(file.bytes)],file.name,{type:'application/octet-stream',lastModified:file.modifiedAt&&file.modifiedAt>0&&file.modifiedAt<=8.64e15?file.modifiedAt:0}));
 }
 /** Reads one committed transaction. Runtime remains the only IDBFS writer. */

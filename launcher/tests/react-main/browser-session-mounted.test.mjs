@@ -13,9 +13,9 @@ import {resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build, transformSync} from 'esbuild';
 import {IDBFactory, IDBKeyRange} from 'fake-indexeddb';
-import {Blob as NativeBlob, File as NativeFile} from 'node:buffer';
+import {Blob as NativeBlob, File as NativeFile, resolveObjectURL} from 'node:buffer';
 import {createHash} from 'node:crypto';
-import {zipSync, strToU8} from 'fflate';
+import {zipSync, unzipSync, strToU8} from 'fflate';
 import {installMountedDom} from './mounted-dom-environment.mjs';
 import {PRODUCT_GAMES, multiplayerInputTimingPolicy} from '../../../common/contracts/product-catalog.mjs';
 
@@ -1487,16 +1487,161 @@ test('actual BrowserLauncher: same-card reopen preserves session-only settings a
   assert.equal(JSON.parse(f.storage.getItem(api.gamePreferenceStorageKey('th06'))).options.focusHitboxEnabled, undefined);
 });
 
-test('actual BrowserLauncher: cold save export owns file-only preparation and retires its temporary native writer', async () => {
-  const f = await mountBrowser(), frame = node('#gameFrame'), previous = currentUrl();
-  await openGameSettingsGroup('fileOptions');
+async function putLocalFiles(root, files) {
+  const db = await new Promise((resolve, reject) => {
+    const open = env.window.indexedDB.open(root, 21);
+    open.onupgradeneeded = () => open.result.createObjectStore('FILE_DATA');
+    open.onsuccess = () => resolve(open.result);
+    open.onerror = () => reject(open.error);
+  });
+  try {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('FILE_DATA', 'readwrite');
+      for (const [path, bytes] of Object.entries(files)) {
+        tx.objectStore('FILE_DATA').put({mode: 0o100666, timestamp: 1, contents: Uint8Array.from(bytes)}, root + '/' + path);
+      }
+      tx.oncomplete = resolve;
+      tx.onabort = () => reject(tx.error);
+    });
+  } finally {db.close();}
+}
+
+for (const [product, entry] of [['th07','settings'], ['th07mp','settings'], ['th07','manager']]) {
+  test(`actual BrowserLauncher: ${entry} downloads the original ${product} file without an installation`, async () => {
+    const f = await mountBrowser({initial: '/en.html?game='+product, host: subsetHost(['th07'])});
+    const frame = node('#gameFrame'), previous = currentUrl(), before = f.navigations.length;
+    const normal = [0x50,0x31,0,255,0x4b], multiplayer = [0x50,0x32,0,255,0x4b];
+    await React.act(async () => {
+      await putLocalFiles('/savesth07', {'score.dat':normal});
+      await putLocalFiles('/savesth07-multiplayer', {'score.dat':multiplayer});
+    });
+    if (entry === 'manager') {
+      await click('#gamePackageImport');
+      await click('.local-resource-manager .settings-navigation-row:last-child');
+      const button = '.local-file-list button[aria-label="Download score.dat"]';
+      await until(() => env.document.querySelector(button), 'score listed');
+      await click(button);
+    } else {
+      if (product === 'th07') {
+        await click('#gameSettingsOpen');
+        await openGameSettingsGroup('fileOptions');
+      }
+      await click('[data-action="export-save"]');
+    }
+    await until(() => f.downloads.length === 1, 'local score downloaded');
+    assert.equal(f.downloads[0].name,'score.dat');
+    const blob = resolveObjectURL(f.downloads[0].url);
+    assert.equal(blob.type,'application/octet-stream');
+    assert.deepEqual([...new Uint8Array(await blob.arrayBuffer())],product === 'th07' ? normal : multiplayer);
+    assert.equal(f.navigations.length,before);
+    assert.equal(commands().length,0);
+    assert.equal(playerOpen(),false);
+    if (entry === 'settings') assert.equal(currentUrl(),previous);
+    assert.equal(node('#gameFrame'),frame);
+  });
+}
+
+
+for (const [product, name, files, omitted] of [
+  ['th15','scoreth15.zip',{'scoreth15.dat':[1,2,3],'autosave/save0_0.dat':[4,5],'autosave/save3_4.dat':[254,0]},'autosave/save4_0.dat'],
+  ['hsob','hsob-save.zip',{'Package_common_SaveData.dat':[82,80],'Package_common_Config.dat':[1],'config.dat':[9,0]},'Main_replay01.dat'],
+  ['th09mp',/^th09-replay-\d{4}-\d{2}-\d{2}\.zip$/,{
+    'replay/match/th9_01.rpy':[84,57,82],
+    'replay/match/th9_01.json':strToU8(JSON.stringify({schema:'eagler-touhou/th09-match-replay/1',names:['甲','乙'],startedAt:1000,frames:600,winner:1})),
+  },'replay/match/th9_02.json'],
+]) test(`actual BrowserLauncher: committed ${product} archive includes only matching files`, async () => {
+  const host = developmentAcquisitionHost([product.replace(/mp$/,'')]);
+  host.shared.testBuild = true;
+  if (product === 'hsob') {
+    const entry = host.games.hsob;
+    delete entry.gameData.source;
+    entry.offlineCompatibility = structuredClone(siteManifest('import').games.th06.offlineCompatibility);
+    entry.offlineCompatibility.runtimeCompatibility.dataLayout = entry.gameData.layout;
+  }
+  const f = await mountBrowser({initial:'/en.html?game='+product+'&test',host});
+  const root = product === 'hsob' ? '/savehsob' : '/saves'+product;
+  await React.act(async () => {await putLocalFiles(root,{...files,[omitted]:[0]});});
+  if (!product.endsWith('mp')) await click('#gameSettingsOpen');
+  await click(product==='th09mp'?'[data-action="export-replay"]':'[data-action="export-save"]');
+  await until(()=>f.downloads.length===1,'archive downloaded');
+  const download = f.downloads[0], blob = resolveObjectURL(download.url);
+  if (typeof name === 'string') assert.equal(download.name,name);
+  else assert.match(download.name,name);
+  assert.equal(blob.type,'application/zip');
+  const entries = unzipSync(new Uint8Array(await blob.arrayBuffer()));
+  assert.deepEqual(Object.keys(entries).sort(),Object.keys(files).sort());
+  for (const [path,expected] of Object.entries(files)) assert.deepEqual([...entries[path]],[...expected]);
+  assert.equal(commands().length,0);
+});
+
+
+async function delayScoreRead(root) {
+  const db = env.window.indexedDB, open = db.open.bind(db);
+  let resume;
+  db.open = (...args) => {
+    const request = open(...args);
+    if (args[0] === root) {
+      db.open = open;
+      request.addEventListener('success', event => {
+        event.stopImmediatePropagation();
+        resume = () => request.onsuccess(event);
+      });
+    }
+    return request;
+  };
   await click('[data-action="export-save"]');
-  await until(() => f.downloads.length === 1 && f.navigations.at(-1) === 'about:blank', 'cold export downloaded and released prepared owner');
-  assert.equal(f.downloads[0].name, 'score.dat');
-  assert.equal(commands().includes('read'), true); assert.equal(commands().includes('sync'), true);
-  assert.equal(commands().includes('configure'), false); assert.equal(commands().includes('launch'), false);
-  assert.equal(playerOpen(), false); assert.equal(currentUrl(), previous); assert.equal(node('#gameFrame'), frame);
-  assert.equal(node('#launch').disabled, false, 'launcher activity completes after cold-owner cleanup');
+  await until(()=>resume,'read waiting on IndexedDB');
+  return () => resume();
+}
+
+test('actual BrowserLauncher: changing TH10 language discards the old read and selects the matching score alias', async () => {
+  const host = developmentAcquisitionHost(['th10']);
+  const language = {id:'lang_zh-hans',title:'简体中文',pack:{url:'lang/zh.zip',bytes:3,sha256:'c'.repeat(64),runtimeVersion:'fixture',files:1}};
+  host.games.th10.languages.push(language);
+  host.games.th10.languageOptions.push(language);
+  const f = await mountBrowser({initial:'/en.html?game=th10',host});
+  await React.act(async () => {await putLocalFiles('/savesth10',{
+    'jp/scoreth10.dat':[1], 'chs/scoreth10.dat':[2], 'chs/scoreth10c.dat':[3],
+  });});
+  await click('#gameSettingsOpen');
+  const session = api.getTestSession();
+  assert.equal(session.settings.getSnapshot().language,'ja');
+  const resume = await delayScoreRead('/savesth10');
+  await React.act(async () => {session.settings.setLanguage('lang_zh-hans'); resume();});
+  await until(()=>session.getSnapshot().activity===0,'old read completed');
+  assert.equal(f.downloads.length,0);
+  await click('[data-action="export-save"]');
+  await until(()=>f.downloads.length===1,'current language score downloaded');
+  assert.equal(f.downloads[0].name,'scoreth10c.dat');
+  assert.deepEqual([...new Uint8Array(await resolveObjectURL(f.downloads[0].url).arrayBuffer())],[3]);
+});
+
+test('actual BrowserLauncher: a missing normal score cannot fall back to the multiplayer database', async () => {
+  const f = await mountBrowser({initial:'/en.html?game=th07',host:subsetHost(['th07'])});
+  await React.act(async () => {await putLocalFiles('/savesth07-multiplayer',{'score.dat':[42]});});
+  await click('#gameSettingsOpen');
+  await click('[data-action="export-save"]');
+  await until(()=>node('#decisionDialog').open,'missing save offers import');
+  await click('#decisionCancel');
+  assert.equal(f.downloads.length,0);
+  assert.equal(commands().length,0);
+  assert.ok(!(await env.window.indexedDB.databases()).some(db=>db.name==='/savesth07'));
+});
+
+test('actual BrowserLauncher: an export completing after Start cannot download, prompt or release the new game', async () => {
+  const f = await mountBrowser({seedPackages:['th06']});
+  await React.act(async () => {await putLocalFiles('/savesth06',{'score.dat':[1,2,3]});});
+  await openGameSettingsGroup('fileOptions');
+  const resume = await delayScoreRead('/savesth06');
+  await start({install:false});
+  await until(()=>commands().includes('launch'),'new game launched');
+  const navigations = f.navigations.length;
+  await React.act(async () => {resume();});
+  await until(()=>api.getTestSession().getSnapshot().activity === 0,'old read completed');
+  assert.equal(f.downloads.length,0);
+  assert.equal(playerOpen(),true);
+  assert.equal(f.navigations.length,navigations);
+  assert.equal(node('#decisionDialog').open,false);
 });
 
 // Main app6320–6399: only successful import completion hides Player. Earlier

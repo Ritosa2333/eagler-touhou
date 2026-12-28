@@ -939,7 +939,19 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     files = createFileActions({runtime, prepareFiles, releasePrepared,
       onSaveChanged: product => window.dispatchEvent(new CustomEvent('local-score-change', {detail: product})),
       translate: stringTranslate, confirm: decisions.askConfirmation,
-      readLocalFiles:(product,path)=>readLocalManagedFiles(product,capturedSettings(product).language,window.indexedDB,path),
+      captureRead(product) {
+        const playerIntent = playerIntentRevision, launch = launchAbort;
+        const selected = settings.getSnapshot()?.context.productId;
+        const currentLanguage = () => activeSettings?.context.productId === product ? activeSettings.language : capturedSettings(product).language;
+        const language = currentLanguage();
+        return {
+          language,
+          isCurrent: () => !disposed && playerIntent === playerIntentRevision && launch === launchAbort &&
+            selected === settings.getSnapshot()?.context.productId && language === currentLanguage(),
+          files: selection => readLocalManagedFiles(product, language, window.indexedDB, selection),
+          replays: () => replayStorage.read(product, {language}),
+        };
+      },
       pickFile: ports.pickFile, download: ports.download, feedback, replayMutations: replays.mutations,
       replayManager: {open: async product => {requiredNavigation().openInfoDialog('replayDialog', {replace: true}); await replays!.open(product);},
         refresh: () => replays!.refresh({afterMutation: true}), isOpen: () => replays!.getSnapshot().open, close: () => requiredNavigation().closeInfoDialog('replayDialog')},

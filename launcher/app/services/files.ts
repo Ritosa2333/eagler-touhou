@@ -2,11 +2,14 @@ import {gameIdForProduct, isMultiplayerProductId, PRODUCT_GAMES, type ProductId}
 import * as replay from '../../src/launcher/replay-files.mts';
 import {replayFilePolicy} from '../../src/launcher/replay-storage-policy.mts';
 import {th09ReplayImportDirectory} from '../../src/launcher/th09-replay-match.mts';
-import {parseTh09ReplayMatch, type Th09ReplayMatch} from '../../../common/formats/th09-replay.mjs';
+import {parseTh09ReplayMatch, th09ReplayMetadataPath, type Th09ReplayMatch} from '../../../common/formats/th09-replay.mjs';
 import type {RuntimeResponseMessage} from '../../src/contracts/runtime-protocol.mts';
 import {RuntimeSessionSupersededError, type RuntimeService, type RuntimeFileSession} from './runtime';
 import type {SettingsDecision, SettingsFileAction} from '../components/settings/types';
-import type {LocalManagedFile} from './local-save-storage';
+import {
+  isCheckpointPath, isManagedPath, isTh10Score, managedFileLimit, maxCheckpointBytes, maxHsobFileBytes,
+  maxStoredFileBytes, th10ScoreName, type LocalFileSelection, type LocalManagedFile,
+} from './local-save-storage';
 
 export type ImportFileKind = 'save' | 'replay' | 'hint';
 export interface ImportContext {
@@ -18,7 +21,12 @@ export interface ImportContext {
 }
 export interface FileActionsOptions {
   onSaveChanged?(product: ProductId): void;
-  readLocalFiles?(product:ProductId,path?:string):Promise<LocalManagedFile[]>;
+  captureRead(product: ProductId): {
+    language: string;
+    isCurrent(): boolean;
+    files(selection?: LocalFileSelection): Promise<LocalManagedFile[]>;
+    replays(): Promise<LocalManagedFile[]>;
+  };
   runtime: RuntimeService;
   prepareFiles(product: ProductId, options?: {retireRunning?: boolean; ownsPresentation?: () => boolean}): Promise<void>;
   /** Release only a temporary file Runtime, after its exclusive operation ends. */
@@ -37,13 +45,10 @@ export interface FileActionsOptions {
    * retirement and the following Replay-manager update. */
   captureImportContext(product: ProductId): ImportContext;
 }
+const replaySelection = Symbol('replays');
 const maxImportBytes = 128 * 1024 * 1024;
-const maxStoredFileBytes = 64 * 1024 * 1024;
-const maxHsobFileBytes = 16 * 1024 * 1024;
 const maxReplayArchiveExpandedBytes = 128 * 1024 * 1024;
-const maxCheckpointBytes = 100 * 1024 * 1024 + 96;
 const maxSaveArchiveExpandedBytes = 256 * 1024 * 1024;
-const isCheckpointPath = (path: string): boolean => /^autosave\/save[0-3]_[0-4]\.dat$/.test(path);
 const isHsobSavePath = (path: string): boolean => path === 'config.dat' || /^Package_common_[A-Za-z0-9_-]+\.dat$/.test(path);
 const supportsSaveArchive = (game: string): boolean => game === 'th15' || game === 'hsob';
 function scoreReadOnly(product: ProductId): boolean {
@@ -86,68 +91,119 @@ export function createFileActions(options: FileActionsOptions) {
   }
   const saveExtension = (product: ProductId) => '.' + PRODUCT_GAMES[gameIdForProduct(product)].storage.scoreFile.split('.').at(-1)!.toLowerCase();
   const saveAccept = (product: ProductId) => saveExtension(product) + (supportsSaveArchive(gameIdForProduct(product)) ? ',.zip' : '');
+  /** Pin the namespace and owner before asynchronous work. A reader never
+   * prepares, retires, or releases another action's Runtime. */
+  function captureRead(product: ProductId) {
+    const initial = {...runtime.getSnapshot()}, source = options.captureRead(product);
+    const game = gameIdForProduct(product), variant = sessionOptions(product);
+    const matching = initial.game === game && initial.runtimeVariant === variant.runtimeVariant;
+    function assertCurrent() {
+      const now = runtime.getSnapshot();
+      if (!source.isCurrent() || initial.epoch !== now.epoch || initial.launched !== now.launched ||
+          initial.ready !== now.ready || initial.game !== now.game || initial.runtimeVariant !== now.runtimeVariant ||
+          (matching && !initial.ready && initial.epoch !== null)) throw new RuntimeSessionSupersededError();
+    }
+    async function read(selection?: LocalFileSelection | typeof replaySelection): Promise<LocalManagedFile[]> {
+      assertCurrent();
+      if (!matching || !initial.ready) return selection === replaySelection ? source.replays() : source.files(selection);
+      return runtime.withFileSession(game, async access => {
+        await access.sync();
+        assertCurrent();
+        if (typeof selection === 'string') {
+          const data = new Uint8Array(bytes(await access.send('read', {path: selection})));
+          return [{path: selection, size: data.length, bytes: data}];
+        }
+        const result: LocalManagedFile[] = [];
+        for (const file of listing(await access.send('list', {}))) {
+          if (selection === replaySelection ? !replay.isReplayFilePath(file.path) : !isManagedPath(file.path)) continue;
+          if (typeof selection === 'function' && !selection(file.path, file.size)) continue;
+          if (!selection) result.push(file);
+          else {
+            assertCurrent();
+            const data = new Uint8Array(bytes(await access.send('read', {path: file.path})));
+            result.push({...file, size: data.length, bytes: data});
+          }
+        }
+        return result;
+      }, {...variant, readOnly: true, epoch: initial.epoch ?? undefined});
+    }
+    return {read, assertCurrent, language: source.language};
+  }
+
   async function exportFiles(kind: 'save' | 'replay', product: ProductId): Promise<void> {
-    const game = gameIdForProduct(product);
+    const game = gameIdForProduct(product), source = captureRead(product);
     const label = t(kind === 'save' ? 'file.kind.save' : 'file.kind.replay');
-    const wasReady = runtime.getSnapshot().ready;
+    const score = PRODUCT_GAMES[game].storage.scoreFile;
+    const missing = () => Object.assign(new Error(t('file.missingSavePrompt')), {errno: 44});
     feedback.toast(t('file.exportPreparing', {kind: label}));
     try {
-      await options.prepareFiles(product);
-      feedback.playerStatus(t('file.exporting', {kind: label}));
-      await runtime.withFileSession(game, async access => {
-        await access.sync();
+      if (kind === 'save' && !supportsSaveArchive(game)) {
+        const files = await source.read(game === 'th10' ? isTh10Score : score);
+        source.assertCurrent();
+        const selected = game === 'th10'
+          ? files.find(file => file.path === th10ScoreName(source.language)) ?? files.find(file => isTh10Score(file.path))
+          : files.find(file => file.path === score);
+        if (!selected) throw missing();
+        if (!selected.bytes || selected.bytes.length > maxStoredFileBytes) throw Error(t('runtime.invalidFileContent'));
+        options.download(selected.path, copyBuffer(selected.bytes), 'application/octet-stream');
+      } else {
+        const entries: Record<string, Uint8Array> = Object.create(null);
+        let name: string;
         if (kind === 'save') {
-          const path = PRODUCT_GAMES[game].storage.scoreFile;
-          if (supportsSaveArchive(game)) {
-            const zip = await import('fflate'), entries: Record<string, Uint8Array> = {};
-            if (game === 'th15') entries[path] = new Uint8Array(bytes(await access.send('read', {path})));
-            const stored = listing(await access.send('list', {}));
-            let total = entries[path]?.length ?? 0;
-            for (const file of stored.filter(file => game === 'hsob' ? isHsobSavePath(file.path) : isCheckpointPath(file.path))) {
-              const limit = game === 'hsob' ? maxHsobFileBytes : maxCheckpointBytes;
-              if (file.size > limit || total + file.size > maxSaveArchiveExpandedBytes) throw new Error(t('file.importArchiveExpandedTooLarge'));
-              const data = new Uint8Array(bytes(await access.send('read', {path: file.path})));
-              if (data.length > limit || total + data.length > maxSaveArchiveExpandedBytes) throw new Error(t('file.importArchiveExpandedTooLarge'));
-              entries[file.path] = data;total += data.length;
-            }
-            if (Object.keys(entries).length === 0) throw Object.assign(new Error(t('file.missingSavePrompt')), {errno: 44});
-            options.download(game === 'hsob' ? 'hsob-save.zip' : 'scoreth15.zip', copyBuffer(zip.zipSync(entries, {level: 1})), 'application/zip');
-          } else options.download(path, copyBuffer(new Uint8Array(bytes(await access.send('read', {path})))), 'application/octet-stream');
+          let total = 0;
+          const checkSize = (path: string, size: number) => {
+            const limit = managedFileLimit(product, path);
+            total += size;
+            if (size > limit || total > maxSaveArchiveExpandedBytes) throw Error(t('file.importArchiveExpandedTooLarge'));
+          };
+          const files = await source.read((path, size) => {
+            if (game === 'hsob' ? !isHsobSavePath(path) : path !== score && !isCheckpointPath(path)) return false;
+            checkSize(path, size);
+            return true;
+          });
+          source.assertCurrent();
+          total = 0;
+          for (const file of files) {
+            if (!file.bytes) throw Error(t('runtime.invalidFileContent'));
+            checkSize(file.path, file.bytes.length);
+            entries[file.path] = file.bytes;
+          }
+          if (!files.length || game === 'th15' && !entries[score]) throw missing();
+          name = game === 'hsob' ? 'hsob-save.zip' : 'scoreth15.zip';
         } else {
-          const zip = await import('fflate');
-          // listReplayStorageFiles in main also flushes before listing.
-          await access.sync();
-          const stored = listing(await access.send('list', {}));
-          const paths = replay.selectReplayExportPaths(stored.map(file => file.path));
-          if (!paths.some(replay.isReplayFilePath)) throw new Error(t('file.noReplayToExport'));
-          const byPath = new Map(stored.map(file => [file.path.toLowerCase(), file]));
-          const entries: Record<string, Uint8Array> = {};
-          for (const path of paths) {
-            const file = byPath.get(path.toLowerCase());
-            if (file) {
-              const match = product === 'th09mp' ? file.replayMatch : undefined;
-              const target = file.path;
-              entries[target] = new Uint8Array(bytes(await access.send('read', {path: file.path})));
-              if (match) entries[target.replace(/\.rpyx?$/, '.json')] = new TextEncoder().encode(JSON.stringify(match));
+          const stored = await source.read(replaySelection);
+          source.assertCurrent();
+          if (!stored.length) throw Error(t('file.noReplayToExport'));
+          const seen = new Set<string>();
+          for (const file of stored) {
+            if (!file.bytes || !replay.isReplayFilePath(file.path)) throw Error(t('runtime.invalidFileContent'));
+            const key = file.path.toLowerCase();
+            if (seen.has(key)) throw Error(t('file.zipDuplicatePath'));
+            seen.add(key);
+            entries[file.path] = file.bytes;
+            if (product === 'th09mp' && file.replayMatch) {
+              entries[th09ReplayMetadataPath(file.path)] = new TextEncoder().encode(JSON.stringify(file.replayMatch));
             }
           }
-          options.download(`${game}-replay-${new Date().toISOString().slice(0, 10)}.zip`, copyBuffer(zip.zipSync(entries, {level: 1})), 'application/zip');
+          name = `${game}-replay-${new Date().toISOString().slice(0, 10)}.zip`;
         }
-      }, {...sessionOptions(product), readOnly: true});
-      if (!wasReady) await options.releasePrepared(product);
+        const zip = await import('fflate');
+        source.assertCurrent();
+        options.download(name, copyBuffer(zip.zipSync(entries, {level: 1})), 'application/zip');
+      }
       feedback.toast(t('file.exportDownloadStarted', {kind: label}));
       feedback.playerStatus(t('file.exported', {kind: label}));
     } catch (error) {
-      if (!wasReady) await options.releasePrepared(product);
-      // Cancellation is propagated to the common file-action boundary below.
-      // It is not an export failure and must not overwrite a newer session's UI.
+      source.assertCurrent();
       if (error instanceof RuntimeSessionSupersededError) throw error;
       const missingSave = kind === 'save' && error !== null && typeof error === 'object' && 'errno' in error && error.errno === 44;
       const missingReplay = kind === 'replay' && message(error) === t('file.noReplayToExport');
       if (missingSave && scoreReadOnly(product)) throw new Error(t('file.noScoreToExport'));
       if (missingSave || missingReplay) {
         if (await options.confirm({message: t(missingSave ? 'file.missingSavePrompt' : 'file.missingReplayPrompt'), confirmText: t('file.selectImport')})) {
+          source.assertCurrent();
           const file = await options.pickFile(missingSave ? saveAccept(product) : replay.replayImportAcceptFor(product));
+          source.assertCurrent();
           if (file) await importFile(missingSave ? 'save' : 'replay', file, product);
         }
         return;
@@ -288,42 +344,44 @@ export function createFileActions(options: FileActionsOptions) {
     if(action==='delete' && path===PRODUCT_GAMES[gameIdForProduct(product)].storage.scoreFile && scoreReadOnly(product))throw Error(t('file.scoreReadOnly'));
     const validatePath=()=>{if(path && (path.length>128 || path.startsWith('/') || path.includes('\\') || path.split('/').some(part=>!part||part==='.'||part==='..')))throw Error(t('runtime.invalidFileEntry'));};
     validatePath();
-    const snapshot=runtime.getSnapshot();
-    const live=snapshot.ready && snapshot.game===gameIdForProduct(product) && snapshot.runtimeVariant===sessionOptions(product).runtimeVariant;
-    if((action==='list'||action==='download') && options.readLocalFiles && !live) {
-      const stored=await options.readLocalFiles(product,action==='download'?path:undefined);
-      if(action==='download') {
-        const file=stored.find(file=>file.path===path);if(!file?.bytes)throw Error(t('runtime.invalidFileEntry'));
-        options.download(file.path.split('/').at(-1)!,copyBuffer(file.bytes),'application/octet-stream');
+    if (action === 'list' || action === 'download') {
+      const source = captureRead(product);
+      if (action === 'download' && (!path || !isManagedPath(path))) throw Error(t('runtime.invalidFileEntry'));
+      try {
+        const stored = await source.read(action === 'download' ? path : undefined);
+        source.assertCurrent();
+        if (action === 'download') {
+          const file = stored.find(file => file.path === path);
+          if (!file?.bytes) throw Error(t('runtime.invalidFileEntry'));
+          if (file.bytes.length > managedFileLimit(product, file.path)) throw Error(t('file.importTooLarge'));
+          options.download(file.path.split('/').at(-1)!, copyBuffer(file.bytes), 'application/octet-stream');
+        }
+        return stored.map(({path, size}) => ({path, size}));
+      } catch (error) {
+        source.assertCurrent();
+        throw error;
       }
-      return stored.map(({path,size})=>({path,size}));
     }
     let file:File|null=null;
     if(action==='import') {
       file=await options.pickFile('.dat,.cfg,.ini,.bin,.txt,.json');if(!file)return [];
       path=file.name;
-      if(!file.size || file.size>maxStoredFileBytes)throw Error(t('file.importTooLarge'));
+      if(!file.size || file.size>managedFileLimit(product,path))throw Error(t('file.importTooLarge'));
       if(path===PRODUCT_GAMES[gameIdForProduct(product)].storage.scoreFile) {
         await importFile('save',file,product);return [];
       }
     }
     validatePath();
-    await options.prepareFiles(product,{retireRunning:action==='import'||action==='delete'});
+    await options.prepareFiles(product,{retireRunning:true});
     try {
       return await runtime.withFileSession(gameIdForProduct(product),async access=>{
         await access.sync();
-        const stored=listing(await access.send('list',{})).filter(entry=>!entry.path.toLowerCase().endsWith('.rpy'));
-        if(action==='download'||action==='delete') {
-          if(!path || !stored.some(entry=>entry.path===path))throw Error(t('runtime.invalidFileEntry'));
-          if(action==='download') {
-            if(stored.find(entry=>entry.path===path)!.size>maxStoredFileBytes)throw Error(t('file.importTooLarge'));
-            const content=bytes(await access.send('read',{path}));
-            options.download(path.split('/').at(-1)!,copyBuffer(new Uint8Array(content)),'application/octet-stream');
-          } else {
-            await access.send('remove',{path});
-            await access.restart({sync:false});
-            if (path === PRODUCT_GAMES[gameIdForProduct(product)].storage.scoreFile) options.onSaveChanged?.(product);
-          }
+        const stored = listing(await access.send('list', {})).filter(entry => isManagedPath(entry.path));
+        if (action === 'delete') {
+          if (!path || !stored.some(entry => entry.path === path)) throw Error(t('runtime.invalidFileEntry'));
+          await access.send('remove', {path});
+          await access.restart({sync:false});
+          if (path === PRODUCT_GAMES[gameIdForProduct(product)].storage.scoreFile) options.onSaveChanged?.(product);
         } else if(action==='import' && file && path) {
           await access.send('write',{path,bytes:[...new Uint8Array(await file.arrayBuffer())]});
           await access.restart({sync:false});
