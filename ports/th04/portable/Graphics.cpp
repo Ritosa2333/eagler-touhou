@@ -178,6 +178,37 @@ struct Sample { unsigned frame=0; float x=0,y=0; Offset delta; };
 static std::unordered_map<const void*,Sample> samples;
 static unsigned frame=0;
 
+#ifdef __EMSCRIPTEN__
+// The browser owns the GPU objects. A WASM heap restore alone cannot undo
+// a texture deletion, or release objects from a discarded prediction.
+extern "C" EMSCRIPTEN_KEEPALIVE void th04_release_texture(GLuint id) {
+    glDeleteTextures(1,&id);
+}
+extern "C" EMSCRIPTEN_KEEPALIVE void th04_release_buffer(GLuint id) {
+    glDeleteBuffers(1,&id);
+}
+extern "C" EMSCRIPTEN_KEEPALIVE void th04_restore_texture(GLuint id) {
+    const auto& t=textures.at(id);
+    glBindTexture(GL_TEXTURE_2D,id);
+    glTexSubImage2D(GL_TEXTURE_2D,0,0,0,t.width,t.height,GL_RGBA,GL_UNSIGNED_BYTE,t.rgba.data());
+}
+// Keep the last displayed positions, not poses from the checkpoint.
+struct DisplayPose { const void* slot; float x,y; };
+extern "C" EMSCRIPTEN_KEEPALIVE void th04_save_motion() {
+    std::vector<DisplayPose> last;
+    for(const auto& [slot,s]:samples) if(s.frame==frame) last.push_back({slot,s.x,s.y});
+    EM_ASM({ Module['th04Motion']=HEAPU8.slice($0,$0+$1); },last.data(),last.size()*sizeof(DisplayPose));
+}
+extern "C" EMSCRIPTEN_KEEPALIVE void th04_restore_motion() {
+    const size_t bytes=EM_ASM_INT({ return Module['th04Motion'].length; });
+    std::vector<DisplayPose> last(bytes/sizeof(DisplayPose));
+    EM_ASM({ HEAPU8.set(Module['th04Motion'],$0); },last.data());
+    samples.clear();
+    ++frame;
+    for(const auto& p:last) samples[p.slot]={frame,p.x,p.y,{}};
+}
+#endif
+
 void BeginMotion(bool enabled) {
     recorded=0;
     screenPasses.clear();
@@ -438,6 +469,9 @@ void Flush(){
     if(recorded==draws.size()) {
         GLuint vbo;
         glGenBuffers(1,&vbo);
+#ifdef __EMSCRIPTEN__
+        EM_ASM({ Module['th04Gpu']?.buffers.push($0); },vbo);
+#endif
         draws.push_back({{},0,vbo,0});
     }
     target=draws[recorded].vbo;
@@ -462,6 +496,9 @@ void EndTerrain(int left,int bottom,Offset scroll) {
  constexpr int width=384,height=400;
  if(!terrainTexture) {
     glGenTextures(1,&terrainTexture);
+#ifdef __EMSCRIPTEN__
+    EM_ASM({ Module['th04Gpu']?.created.push($0); },terrainTexture);
+#endif
     glBindTexture(GL_TEXTURE_2D,terrainTexture);
     glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,width,height,0,GL_RGBA,GL_UNSIGNED_BYTE,nullptr);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
@@ -532,17 +569,31 @@ static void InvalidateTexture(GLuint id) {
  }
 }
 void TexImage(GLenum target,GLint level,GLint,GLsizei w,GLsizei h,GLint border,GLenum format,GLenum type,const void* data){
+#ifdef __EMSCRIPTEN__
+ if(!textures.count(state.texture)) EM_ASM({ Module['th04Gpu']?.created.push($0); },state.texture);
+#endif
  Flush();InvalidateTexture(state.texture);glBindTexture(target,state.texture);Texture& t=textures[state.texture];t.atlas=0;t.width=w;t.height=h;t.rgba.assign(w*h*4,0);const auto* p=static_cast<const unsigned char*>(data);if(data&&type!=GL_UNSIGNED_BYTE)throw std::runtime_error("Unsupported texture pixel type");
  if(p)for(int i=0;i<w*h;i++){auto* d=t.rgba.data()+i*4;if(format==GL_RGBA)memcpy(d,p+i*4,4);else if(format==GL_RGB){memcpy(d,p+i*3,3);d[3]=255;}else if(format==GL_LUMINANCE_ALPHA){d[0]=d[1]=d[2]=p[i*2];d[3]=p[i*2+1];}else if(format==GL_ALPHA){d[0]=d[1]=d[2]=255;d[3]=p[i];}else d[0]=d[1]=d[2]=d[3]=p[i];}
  glTexImage2D(target,level,GL_RGBA,w,h,border,GL_RGBA,GL_UNSIGNED_BYTE,t.rgba.data());
 }
-void TexSubImage(GLenum target,GLint level,GLint x,GLint y,GLsizei w,GLsizei h,GLenum format,GLenum type,const void* data){Flush();InvalidateTexture(state.texture);glBindTexture(target,state.texture);auto& t=textures[state.texture];t.atlas=0;if(format!=GL_RGBA||type!=GL_UNSIGNED_BYTE)throw std::runtime_error("Unsupported texture update");if(x<0||y<0||x+w>t.width||y+h>t.height)throw std::runtime_error("Texture update bounds");for(int row=0;row<h;row++)memcpy(t.rgba.data()+((y+row)*t.width+x)*4,static_cast<const unsigned char*>(data)+row*w*4,w*4);glTexSubImage2D(target,level,x,y,w,h,format,type,data);}
+void TexSubImage(GLenum target,GLint level,GLint x,GLint y,GLsizei w,GLsizei h,GLenum format,GLenum type,const void* data){
+#ifdef __EMSCRIPTEN__
+ EM_ASM({ Module['th04Gpu']?.updated.add($0); },state.texture);
+#endif
+ Flush();InvalidateTexture(state.texture);glBindTexture(target,state.texture);auto& t=textures[state.texture];t.atlas=0;if(format!=GL_RGBA||type!=GL_UNSIGNED_BYTE)throw std::runtime_error("Unsupported texture update");if(x<0||y<0||x+w>t.width||y+h>t.height)throw std::runtime_error("Texture update bounds");for(int row=0;row<h;row++)memcpy(t.rgba.data()+((y+row)*t.width+x)*4,static_cast<const unsigned char*>(data)+row*w*4,w*4);glTexSubImage2D(target,level,x,y,w,h,format,type,data);}
 void TexParameter(GLenum t,GLenum p,GLint v){Flush();auto found=textures.find(state.texture);if(found!=textures.end())found->second.atlas=0;glBindTexture(t,state.texture);glTexParameteri(t,p,v==GL_CLAMP?GL_CLAMP_TO_EDGE:v);}
 void TexLevel(GLenum,GLint,GLenum p,GLint* out){const auto& t=textures[state.texture];*out=p==GL_TEXTURE_WIDTH?t.width:t.height;}
 void GetTexImage(GLenum,GLint,GLenum format,GLenum type,void* out){if(format!=GL_RGBA||type!=GL_UNSIGNED_BYTE)throw std::runtime_error("Unsupported texture read");const auto& t=textures[state.texture];memcpy(out,t.rgba.data(),t.rgba.size());}
 void DeleteTextures(GLsizei n,const GLuint* ids){Flush();
  for(int i=0;i<n;++i) InvalidateTexture(ids[i]);
- for(int i=0;i<n;i++){auto found=textures.find(ids[i]);if(found!=textures.end()&&found->second.page)for(auto& entry:textures)if(entry.second.atlas==ids[i])entry.second.atlas=0;textures.erase(ids[i]);}glDeleteTextures(n,ids);}
+ for(int i=0;i<n;i++){auto found=textures.find(ids[i]);if(found!=textures.end()&&found->second.page)for(auto& entry:textures)if(entry.second.atlas==ids[i])entry.second.atlas=0;textures.erase(ids[i]);}
+#ifdef __EMSCRIPTEN__
+ if(EM_ASM_INT({return !!Module['th04Gpu'];})){
+    for(int i=0;i<n;++i) EM_ASM({ Module['th04Gpu'].deleted.push($0); },ids[i]);
+    return;
+ }
+#endif
+ glDeleteTextures(n,ids);}
 void SpriteAtlasEnabled(bool enabled){Flush();spriteAtlases=enabled;}
 GLuint MakeSpriteAtlas(const GLuint* ids,int count){
  Flush();std::vector<GLuint> items;
@@ -552,6 +603,9 @@ GLuint MakeSpriteAtlas(const GLuint* ids,int count){
  int size=256;std::vector<std::array<int,2>> positions;
  for(;;){int x=0,y=0,row=0;positions.clear();for(auto id:items){const auto& t=textures.at(id);if(x+t.width>size){x=0;y+=row;row=0;}positions.push_back({x,y});x+=t.width;row=std::max(row,t.height);}if(y+row<=size)break;size*=2;if(size>2048)throw std::runtime_error("TH04 sprite atlas bounds");}
  GLuint id;glGenTextures(1,&id);auto& atlas=textures[id];atlas.page=true;atlas.width=atlas.height=size;atlas.rgba.assign(size*size*4,0);
+#ifdef __EMSCRIPTEN__
+ EM_ASM({ Module['th04Gpu']?.created.push($0); },id);
+#endif
  for(size_t i=0;i<items.size();i++){auto& t=textures.at(items[i]);t.atlas=id;t.x=positions[i][0];t.y=positions[i][1];for(int row=0;row<t.height;row++)memcpy(atlas.rgba.data()+((t.y+row)*size+t.x)*4,t.rgba.data()+row*t.width*4,t.width*4);}
  glBindTexture(GL_TEXTURE_2D,id);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,size,size,0,GL_RGBA,GL_UNSIGNED_BYTE,atlas.rgba.data());glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);glBindTexture(GL_TEXTURE_2D,state.texture);return id;
 }

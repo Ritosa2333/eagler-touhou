@@ -69,6 +69,16 @@ export function predictedWorld(m,limit,count,seat,phase){
     const inputs=new Array(slots.length*stride);
     let base=0;
     const slotAt=frame=>slots[Math.floor((frame-base)/stride)%slots.length];
+    // A texture deleted by a predicted tick is still live in older snapshots.
+    // Retire it only when the checkpoint covering that deletion expires.
+    function retire(slot){
+        if(!slot.gpu)return;
+        for(const id of slot.gpu.deleted)m._th04_release_texture(id);
+        slot.gpu=null;
+    }
+    function checkpoint(slot){
+        m.th04Gpu=slot.gpu={created:[],deleted:[],buffers:[],updated:new Set()};
+    }
     // Audio lives outside the rewindable heap. Record commands, including
     // headless ticks, and release them in order only when inputs settle.
     const output=m.eaglerAudio,pending=new Map();
@@ -89,7 +99,19 @@ export function predictedWorld(m,limit,count,seat,phase){
         restore(frame){
             const slot=slotAt(frame);
             if(slot.frame!==frame-(frame-base)%stride)throw Error('TH04 回滚快照已过期');
+            m._th04_save_motion();
             m.HEAPU8.set(slot.bytes.subarray(0,slot.size));
+            const updated=new Set(),created=new Set();
+            for(const s of slots)if(s.gpu&&s.frame>=slot.frame){
+                for(const id of s.gpu.buffers)m._th04_release_buffer(id);
+                for(const id of s.gpu.created)created.add(id);
+                for(const id of s.gpu.updated)updated.add(id);
+                s.gpu=null;
+            }
+            for(const id of created)m._th04_release_texture(id);
+            for(const id of updated)if(!created.has(id))m._th04_restore_texture(id);
+            m._th04_restore_motion();
+            checkpoint(slot);
             for(const at of pending.keys())if(at>=frame)pending.delete(at);
             // The prefix rebuilds the snapshot only. Its events already exist.
             for(let at=slot.frame;at<frame;at++)simulate(inputs[at%inputs.length],false);
@@ -97,9 +119,15 @@ export function predictedWorld(m,limit,count,seat,phase){
         step(frame,row,speculative,render){
             // Scene changes destroy GL resources. They run only on settled
             // inputs and start a new history on the following tick.
-            if(!m._th04_can_predict())base=frame+1;
+            if(!m._th04_can_predict()){
+                slots.forEach(retire);
+                m.th04Gpu=null;
+                base=frame+1;
+            }
             else if((frame-base)%stride===0){
                 const slot=slotAt(frame);
+                retire(slot);
+                checkpoint(slot);
                 slot.frame=frame;
                 slot.size=m._th04_heap_end();
                 if(!slot.bytes||slot.bytes.length<slot.size)slot.bytes=new Uint8Array(slot.size);
@@ -139,7 +167,9 @@ export async function joinRoom({m,options,input,emit,fail,exit,saveReplay}){
     if(!Number.isInteger(limit)||limit<0||limit>12)throw Error('无效的回滚帧数');
     const delay=limit?0:3,clock=new ConfirmedRoomClock(tickMs,{adaptive:true}),rows=[];
     const rollback=limit?{limit,core:new Pc98RollbackCore(await loadRollbackCore(),{
-        players:count,slot:seat,limit,held:0x6f,directions:15,directionFrames:2
+        // Expiring held movement before the prediction window ends forces
+        // a full heap restore on every packet during continuous movement.
+        players:count,slot:seat,limit,held:0x6f,directions:15,directionFrames:limit
     })}:null;
     const transport=createManagedTransport(options,roles,fail,'TH04');
     const status=globalThis.__th04PeerTransport=transport.status;

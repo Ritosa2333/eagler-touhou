@@ -6,6 +6,7 @@ from playwright.sync_api import sync_playwright
 
 # Run after package-managed.mjs. Compare the native game's audio commands,
 # including frame and order, with and without a late second player's Bomb.
+# Check both guests' playfields after rolling back across P1's Bomb.
 root = Path(__file__).resolve().parents[1]
 class RuntimeHandler(SimpleHTTPRequestHandler):
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map,
@@ -24,7 +25,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
         const {installAssets,decodeContent}=await import('./data.mjs');
         const {start,roomTick,predictedWorld}=await import('./managed-room.mjs');
         const assets=await decodeContent(await (await fetch('../content/th04.data')).arrayBuffer());
-        async function run(rollback){
+        async function run(rollback,seat=0){
             const events=[];
             let at=-1;
             const audio={measure:()=>-1,akyuAvailable:false};
@@ -39,9 +40,30 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
             m.FS.mkdirTree('/savesth04/replay');
             installAssets(m,assets);
             if(!m._th05_initialize())throw Error('init');
-            start(m,[3,1,2,3,0,17904,0,2,1],0);
+            start(m,[3,1,2,3,0,17904,0,2,1],seat);
             events.length=0;
-            const world=predictedWorld(m,12,3,0,()=>1);
+            const world=predictedWorld(m,12,3,seat,()=>1);
+            if(seat){
+                // P1 bombs while the guest repeatedly corrects the last five
+                // ticks. Both palette changes must survive headless replay.
+                const row=i=>[32|(i===257?16:0)|(i>=175?(Math.floor(i/30)%2?4:8):0),0,0];
+                for(at=0;at<500;at++){
+                    if(rollback && at>=175){
+                        world.restore(at-5);
+                        for(let i=at-5;i<at;i++)world.step(i,row(i),false,false);
+                    }
+                    world.step(at,row(at),true,true);
+                    if(at>=5)world.confirm(at-5);
+                }
+                m._th05_present();
+                const gl=canvas.getContext('webgl'),pixels=new Uint8Array(384*368*4);
+                gl.readPixels(32,16,384,368,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+                let lit=0;
+                for(let i=0;i<pixels.length;i+=4)if(pixels[i]|pixels[i+1]|pixels[i+2])++lit;
+                const hash=world.hash(),bombs=m._th04_local_state(0,3);
+                m._th05_shutdown();
+                return {lit,hash,bombs};
+            }
             const row=i=>[32,i===257?16:0,0];
             for(let base=0;base<440;base+=10){
                 if(!rollback){
@@ -69,6 +91,13 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
             throw Error(JSON.stringify([i,exact.events[i],corrected.events[i],exact.bombs,corrected.bombs]).slice(0,300));
         }
         if(exact.bombs!==2||!exact.events.some(e=>e[1]==='sound'))throw Error('no Bomb or sound');
+        const reference=await run(false,1);
+        if(!reference.lit)throw Error('empty reference playfield');
+        for(const seat of [1,2]){
+            const guest=await run(true,seat);
+            if(guest.bombs!==2||guest.hash!==reference.hash||guest.lit<reference.lit*.95)
+                throw Error(JSON.stringify({seat,reference,guest}));
+        }
         return {frames:440,restores:44,bombs:exact.bombs,events:exact.events.length,
             types:[...new Set(exact.events.map(e=>e[1]))]};
     }""")
