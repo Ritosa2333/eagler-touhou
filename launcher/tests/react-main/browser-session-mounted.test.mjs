@@ -4500,6 +4500,7 @@ async function assertTh09TouchActions(outbound){
 }
 
 for (const game of ['th06','th03','th09']) for (const mobileDevice of [false,true]) for (const nativeFullscreen of [true,false]) test(`actual BrowserLauncher: ${game} ${mobileDevice?'mobile':'desktop'} player fullscreen returns to the live room picture (${nativeFullscreen?'browser fullscreen':'blocked then retried'})`,async t=>{
+ const competition = game === 'th03' ? await import('../../../services/relay/src/competition-room-stats.mjs') : null;
  const request=env.window.HTMLElement.prototype.requestFullscreen;
  t.onTestFinished(()=>{env.window.HTMLElement.prototype.requestFullscreen=request;});
  if(!nativeFullscreen)env.window.HTMLElement.prototype.requestFullscreen=async()=>{throw new env.window.DOMException('Fullscreen unavailable','NotSupportedError');};
@@ -4549,8 +4550,8 @@ for (const game of ['th06','th03','th09']) for (const mobileDevice of [false,tru
   assert.ok(f.fullscreen === node('#player'),'one manual click retries a blocked automatic request');
   assert.ok(node('#gameFrame') === frame, 'The existing game frame stays mounted');assert.equal(f.navigations.length,navigations);assert.equal(f.dataReads.length,reads);
  }
- if(game==='th03'){
-  const {bindDuel,acceptMatchStats,playerStats}=await import('../../../services/relay/src/competition-room-stats.mjs');
+ if(competition){
+  const {bindDuel, acceptMatchStats, playerStats} = competition;
   const relayRoom={id:'th03mp-1234',lobby:room},run={lobbyClientIds:[localId,'peer12345']};bindDuel(relayRoom,run);
   await React.act(async()=>f.native.emit('runtime-info',{match:{version:1,game:'th03',start:120,frames:300,winner:0,characters:[0,1]}}));
   const report=socket.sent.findLast(message=>message.type==='competition-match');assert.ok(report,'BrowserSession forwards the confirmed result');
