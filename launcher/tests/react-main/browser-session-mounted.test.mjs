@@ -652,9 +652,21 @@ test('touch startup: unavailable storage still remembers external input for the 
   assert.match(node('#decisionMessage').textContent, /without music/i);
 });
 
+async function mountSyncedRoom(options) {
+  const f = await mountBrowser({...options, socketBoundary: true});
+  const roomSocket = () => f.sockets.find(socket => new URL(socket.url).searchParams.has('lobby'));
+  await until(roomSocket, 'room transport');
+  const socket = roomSocket();
+  await React.act(async () => {
+    socket.open();
+    socket.message({type: 'state', room: {playerCount: 2, difficulty: 1, phase: 'lobby', seats: [null, null], spectators: []}});
+  });
+  return f;
+}
+
 test('touch startup: terminal room closure dismisses its pending reminder without acknowledging external input', async () => {
   const host = siteManifest(); host.shared.netplayRelay = 'wss://relay.invalid/socket';
-  const f = await mountBrowser({touchDevice: true, mobileDevice: true, initial: '/en.html?game=th06mp&mpRoom=1234', host, socketBoundary: true, directoryTransport: true, seedPackages: ['th06']});
+  const f = await mountSyncedRoom({touchDevice: true, mobileDevice: true, initial: '/en.html?game=th06mp&mpRoom=1234', host, directoryTransport: true, seedPackages: ['th06']});
   await until(() => f.sockets.length > 0 && node('#decisionDialog').open, 'room owns the pending reminder');
   const socket = f.sockets.find(value => new URL(value.url).searchParams.has('lobby'));
   await React.act(async () => {socket.close(4004);});
@@ -666,7 +678,7 @@ test('touch startup: terminal room closure dismisses its pending reminder withou
 test('touch startup: spectator preparation never asks for gameplay input', async () => {
   const host = siteManifest(); host.shared.netplayRelay = 'wss://relay.invalid/socket';
   const invite = api.encodeRoomInvite({g: 'th06mp', r: '1234', f: true, a: 'join', s: true});
-  await mountBrowser({touchDevice: true, mobileDevice: true, initial: '/?j=' + invite, host, socketBoundary: true, seedPackages: ['th06']});
+  await mountSyncedRoom({touchDevice: true, mobileDevice: true, initial: '/?j=' + invite, host, seedPackages: ['th06']});
   const session = api.getTestSession();
   await until(() => session.room.service.getSnapshot().preparation?.status === 'ready', 'spectator loads the native menu without a gameplay prompt', 15_000);
   assert.equal(session.getPlayerMode(), 'spectator');
@@ -3001,7 +3013,7 @@ test('actual BrowserLauncher hydrates shared static cards into one live session 
 
 for (const outcome of ['dismiss', 'install']) test(`actual BrowserLauncher: joining a room with no game opens installation and handles ${outcome}`, async () => {
   const host = siteManifest(); host.shared.netplayRelay = 'wss://relay.invalid/socket';
-  const f = await mountBrowser({initial:'/?game=th06mp&mpRoom=1234', host, socketBoundary:true});
+  const f = await mountSyncedRoom({initial:'/?game=th06mp&mpRoom=1234', host});
   const session = api.getTestSession();
   await until(() => env.document.querySelector('.game-install-dialog'), 'room opens the standard installer');
   assert.equal(session.getSnapshot().installationJob.game, 'th06');
@@ -3179,7 +3191,7 @@ for (const status of ['ready', 'preparing', 'cancelled', 'failed']) for (const o
       api.setPackageReadGate(() => ++reads === 1 ? pending : null);
     } else if (status === 'failed') api.setPackageReadGate(() => {if (++reads === 1) throw Error('Package store unavailable');});
     const host = siteManifest(); host.shared.netplayRelay = 'wss://relay.invalid/socket';
-    const f = await mountBrowser({initial: '/en.html?game=th06mp&mpRoom=1234', host, socketBoundary: true, seedPackages: status === 'ready' ? ['th06'] : []});
+    const f = await mountSyncedRoom({initial: '/en.html?game=th06mp&mpRoom=1234', host, seedPackages: status === 'ready' ? ['th06'] : []});
     const session = api.getTestSession();
     await until(() => session.room.service.getSnapshot().preparation?.status === (status === 'cancelled' ? 'preparing' : status), 'canonical room preparation reaches the test state',15_000);
     if (status === 'cancelled') await click('#mpRoomResourceCancel');
@@ -3228,7 +3240,7 @@ for (const status of ['ready', 'preparing', 'cancelled', 'failed']) for (const o
 for (const kind of ['launch', undefined]) test(`actual BrowserLauncher: failed-room import rejects ${kind ?? 'absent'} continuation as a room resume handle`, async () => {
   const host = siteManifest(); host.shared.netplayRelay = 'wss://relay.invalid/socket';
   let reads=0; api.setPackageReadGate(() => {if (++reads===1) throw Error('Package store unavailable');});
-  await mountBrowser({initial: '/en.html?game=th06mp&mpRoom=1234', host, socketBoundary: true});
+  await mountSyncedRoom({initial: '/en.html?game=th06mp&mpRoom=1234', host});
   const session = api.getTestSession(); await until(() => session.room.service.getSnapshot().preparation?.status === 'failed', 'canonical room preparation reports a store failure');
   assert.equal(pinnedRoomImportEligible('failed', kind), false);
   await React.act(async () => {if (kind) session.gameData.beginManual({kind}); else {session.gameData.beginDirectDownload(); session.gameData.unlock('slow');}});
@@ -4102,7 +4114,7 @@ test('opening Replay in a prepared room pauses its iframe owner and closing resu
 
 test('room settings reload overlay is viewport-scoped and requires an explicit reload or restore', async () => {
   const host = subsetHost(['th06']); host.shared.netplayRelay = 'wss://relay.invalid/socket';
-  const f = await mountBrowser({initial: '/?game=th06mp&mpRoom=1234', host, socketBoundary: true, seedPackages: ['th06']});
+  const f = await mountSyncedRoom({initial: '/?game=th06mp&mpRoom=1234', host, seedPackages: ['th06']});
   const session = api.getTestSession();
   await until(() => session.room.service.getSnapshot().preparation?.status === 'ready', 'room resources already prepared');
   const saved = session.settings.getSnapshot();
@@ -4131,20 +4143,20 @@ test('room start binds the run to its native preload without a second navigation
   const host = subsetHost(['th06']); host.shared.netplayRelay = 'wss://relay.invalid/socket';
   const f = await mountBrowser({initial: '/?game=th06mp&mpRoom=1234', host, socketBoundary: true, seedPackages: ['th06']});
   const session = api.getTestSession();
-  await until(() => session.room.service.getSnapshot().preparation?.status === 'ready', 'native preload completed before Ready', 15_000);
   const socket = f.sockets[0], localId = new URL(socket.url).searchParams.get('lobby');
   const room = {code: '1234', playerCount: 2, difficulty: 1, phase: 'playing', inputDelay: 0, predictionLimit: 8, startSerial: 2,
     seats: [{clientId: localId, name: 'A', loadout: 0, ready: true}, {clientId: 'peer12345', name: 'B', loadout: 1, ready: true}], spectators: []};
-  const epoch = session.getRuntime().getSnapshot().epoch, navigations = f.navigations.length, reads = f.dataReads.length;
   await React.act(async () => {
     socket.open();
     socket.message({type:'state',room:{...room,phase:'lobby',seats:room.seats.map(s=>({...s,ready:false}))}});
-    await session.room.service.toggleReady();
   });
+  await until(() => session.room.service.getSnapshot().preparation?.status === 'ready', 'native preload completed before Ready', 15_000);
+  const epoch = session.getRuntime().getSnapshot().epoch, navigations = f.navigations.length, reads = f.dataReads.length;
+  await React.act(async () => {await session.room.service.toggleReady();});
   assert.equal(session.getRuntime().getSnapshot().epoch,epoch,'Ready must reuse the native engine prepared on room entry');
   assert.equal(f.navigations.length,navigations,'Ready never navigates the iframe again');
   assert.equal(f.dataReads.length,reads,'Ready never reloads DATA or resources');
-  await React.act(async () => {socket.open(); socket.message({type: 'start', serial: 2, room});});
+  await React.act(async () => {socket.message({type: 'start', serial: 2, room});});
   await until(() => node('#decisionDialog').open, 'original music confirmation');
   await click('#decisionConfirm'); await until(() => session.getRuntime().getSnapshot().launched, 'preloaded engine launched');
   assert.equal(f.fullscreen,node('#player'),'desktop Start requests browser fullscreen for the game');
@@ -4171,9 +4183,11 @@ for (const role of ['choose', 'player', 'spectator']) test(`a redirected room in
   host.shared.netplayRelay = 'wss://relay.invalid/socket';
   const initial = role === 'choose' ? '/?game=th06mp&mpRoom=4079&fromLobby=1' :
     '/?j=' + api.encodeRoomInvite({g: 'th06mp', r: '4079', f: true, a: 'join', s: role === 'spectator'});
-  const f = await mountBrowser({initial, host, socketBoundary: true, seedPackages: ['th06', 'th07']});
+  const f = await mountBrowser({initial, host, socketBoundary: true});
   await until(() => f.sockets.length === 1, 'room invitation');
   const [old] = f.sockets;
+  const session = api.getTestSession();
+  assert.equal(session.room.service.getSnapshot().preparation, null);
   await React.act(async () => {
     old.open();
     old.message({type: 'room-product', code: '4079', product: 'th07mp', spectator: false});
@@ -4184,9 +4198,17 @@ for (const role of ['choose', 'player', 'spectator']) test(`a redirected room in
   assert.equal(new URL(next.url).searchParams.get('room'), 'th07mp-4079');
   await React.act(async () => {
     next.open();
+    next.message({type: 'state', room: {playerCount: 9, startSerial: 77}});
+  });
+  assert.equal(session.room.service.getSnapshot().preparation, null);
+  assert.equal(session.room.service.getSnapshot().startSerial, 0);
+  assert.equal(node('#mpRoomConnection').textContent, api.translate(session.getSnapshot().locale, 'multiplayer.syncingMembers'));
+  await React.act(async () => {
     next.message({type: 'state', room: {code: '4079', playerCount: 2, difficulty: 1, phase: 'lobby',
       seats: [{clientId: 'room_owner', name: 'A', loadout: 0}, null], spectators: []}});
   });
+  await until(() => !!session.getSnapshot().installationJob, 'confirmed game installation');
+  assert.equal(session.getSnapshot().installationJob.game, 'th07');
   const actions = next.sent.filter(m => ['take-seat', 'spectate'].includes(m.type)).map(m => m.type);
   assert.deepEqual(actions, role === 'choose' ? [] : [role === 'player' ? 'take-seat' : 'spectate']);
 });
@@ -4275,14 +4297,14 @@ test(`room Leave retires the ${mobileDevice?'mobile':'desktop'} ${game} ${specta
  const product=game+'mp',host=developmentAcquisitionHost([game]);host.shared.netplayRelay='wss://relay.invalid/socket';host.shared.testBuild=true;
  const invite=api.encodeRoomInvite({g:product,r:'1234',f:true,a:'join',s:spectator});
  const challenge = mobileDevice && !spectator && (game === 'th06' || game === 'th07');
- const f=await mountBrowser({initial:'/?j='+invite+'&lang=en',host,socketBoundary:true,actualHistory:true,seedPackages:[game],seedStorage(storage){
+ const f=await mountSyncedRoom({initial:'/?j='+invite+'&lang=en',host,actualHistory:true,seedPackages:[game],seedStorage(storage){
   storage.values.set(api.gamePreferenceStorageKey(game),JSON.stringify({music:'none',options:{thpracEnabled:false}}));
  }}),session=api.getTestSession();
  await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','room native menu loaded',15_000);
  const socket=f.sockets[0],id=new URL(socket.url).searchParams.get('lobby');
  const room={code:'1234',playerCount:2,difficulty:1,phase:'running',inputDelay:0,predictionLimit:game==='th12'?12:8,startSerial:4,spectatorTimeline:true,challengeMode:challenge,
   seats:[{clientId:spectator?'host':id,name:'A',loadout:0,ready:true},{clientId:'peer',name:'B',loadout:1,ready:true}],spectators:spectator?[{clientId:id,name:'C'}]:[]};
- await React.act(async()=>{socket.open();socket.message({type:'state',room});socket.message({type:spectator?'spectator-start':'start',serial:4,room});});
+ await React.act(async()=>{socket.message({type:'state',room});socket.message({type:spectator?'spectator-start':'start',serial:4,room});});
  await until(()=>node('#decisionDialog').open||session.getRuntime().getSnapshot().launched,'room launch accepted',15_000);
  if(node('#decisionDialog').open)await click('#decisionConfirm');
  await until(()=>session.getRuntime().getSnapshot().launched,'room game running');
@@ -4508,7 +4530,7 @@ for (const game of ['th06','th03','th09']) for (const mobileDevice of [false,tru
  Object.defineProperty(env.window.navigator,'userAgent',{configurable:true,value:mobileDevice?'Mozilla/5.0 Android Mobile':'Mozilla/5.0 Desktop'});
  const product=game+'mp',host=developmentAcquisitionHost([game]);host.shared.netplayRelay='wss://relay.invalid/socket';
  const tabletTouch=['th03','th09'].includes(game)&&mobileDevice;
- const f=await mountBrowser({initial:`/?game=${product}&mpRoom=1234`,host,socketBoundary:true,seedPackages:[game],touchDevice:tabletTouch,mobileDevice,seedStorage(storage){
+ const f=await mountSyncedRoom({initial:`/?game=${product}&mpRoom=1234`,host,seedPackages:[game],touchDevice:tabletTouch,mobileDevice,seedStorage(storage){
   storage.values.set(api.gamePreferenceStorageKey(product),JSON.stringify({music:'none',options:{touchEnabled:true,thpracEnabled:false}}));
  }});
  const session=api.getTestSession();await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','native room title prepared',15_000);
@@ -4516,7 +4538,7 @@ for (const game of ['th06','th03','th09']) for (const mobileDevice of [false,tru
  const room={code:'1234',playerCount:2,difficulty:1,phase:'running',inputDelay:0,adonisMode:0,predictionLimit:8,startSerial:2,
   seats:[{clientId:localId,name:'A',loadout:0,ready:true},{clientId:'peer12345',name:'B',loadout:game==='th03'?0:1,ready:true}],spectators:[]};
  const frame=node('#gameFrame'),epoch=session.getRuntime().getSnapshot().epoch,reads=f.dataReads.length,navigations=f.navigations.length;
- await React.act(async()=>{socket.open();socket.message({type:'start',serial:2,roomDirectory:{version:1,restartVote:true},room:{...room,restartAvailable:true}});});
+ await React.act(async()=>{socket.message({type:'start',serial:2,roomDirectory:{version:1,restartVote:true},room:{...room,restartAvailable:true}});});
  await until(()=>node('#decisionDialog').open||session.getRuntime().getSnapshot().launched,'room launch music choice');
  if(node('#decisionDialog').open)await click('#decisionConfirm');
  await until(()=>session.getRuntime().getSnapshot().launched,'room player launched',15_000);
@@ -4669,7 +4691,7 @@ for (const device of [
   const host = developmentAcquisitionHost(['th06']);
   host.shared.netplayRelay = 'wss://relay.invalid/socket';
   const invite = api.encodeRoomInvite({g: 'th06mp', r: '1234', f: true, a: 'join'});
-  const f = await mountBrowser({initial: '/?j=' + invite, host, socketBoundary: true, seedPackages: ['th06'], touchDevice: true, actualHistory: true, seedStorage(storage) {
+  const f = await mountSyncedRoom({initial: '/?j=' + invite, host, seedPackages: ['th06'], touchDevice: true, actualHistory: true, seedStorage(storage) {
     const settings = JSON.stringify({music: 'none', options: {touchEnabled: true, thpracEnabled: false}});
     for (const product of ['th06', 'th06mp']) storage.values.set(api.gamePreferenceStorageKey(product), settings);
   }});
@@ -4681,7 +4703,7 @@ for (const device of [
     seats: [{clientId: localId, name: 'A', loadout: 0, ready: true}, {clientId: 'peer', name: 'B', loadout: 1, ready: true}], spectators: []};
   const frame = node('#gameFrame');
   const epoch = session.getRuntime().getSnapshot().epoch;
-  await React.act(async () => {socket.open(); socket.message({type: 'state', room}); socket.message({type: 'start', serial: 2, room});});
+  await React.act(async () => {socket.message({type: 'state', room}); socket.message({type: 'start', serial: 2, room});});
   await until(() => node('#decisionDialog').open || session.getRuntime().getSnapshot().launched, 'room launch music choice');
   if (node('#decisionDialog').open) await click('#decisionConfirm');
   await until(() => session.getRuntime().getSnapshot().launched, 'room player launched', 15_000);
@@ -4736,7 +4758,7 @@ for (const device of [
 for(const presented of [true,false])test(`room ready requires native game menu presentation (${presented?'presented':'rejected'})`,async()=>{
  const host=developmentAcquisitionHost(['th09']);host.shared.netplayRelay='wss://relay.invalid/socket';
  const invite=api.encodeRoomInvite({g:'th09mp',r:'1234',f:true,a:'join',s:true});
- const f=await mountBrowser({initial:'/?j='+invite+'&lang=en',host,autoReady:false,socketBoundary:true,seedPackages:['th09']});
+ const f=await mountSyncedRoom({initial:'/?j='+invite+'&lang=en',host,autoReady:false,seedPackages:['th09']});
  const session=api.getTestSession();
  await until(()=>!!f.native?.envelope,'native program loading',15_000);f.holdRoomPreview=true;
  await React.act(async()=>f.native.emit('ready',{roomPreview:true}));
@@ -4752,9 +4774,9 @@ for(const presented of [true,false])test(`room ready requires native game menu p
  else assert.notEqual(node('#mpRoomResourceLabel').textContent,'Game loaded');
 });
 
-test('room loading stays visible until the initial roster sync when resources are already ready',async()=>{
+test('creating a room keeps loading visible until the initial roster sync even when resources are ready',async()=>{
  const host=developmentAcquisitionHost(['th09']);host.shared.netplayRelay='wss://relay.invalid/socket';
- const invite=api.encodeRoomInvite({g:'th09mp',r:'1234',f:true,a:'join',s:true});
+ const invite=api.encodeRoomInvite({g:'th09mp',r:'1234',f:true,a:'create'});
  const f=await mountBrowser({initial:'/?j='+invite,host,autoReady:false,socketBoundary:true,seedPackages:['th09']});
  const session=api.getTestSession();
  await until(()=>!!f.native?.envelope,'native program loading',15_000);
@@ -4940,13 +4962,13 @@ test('an existing native menu without a room preload record survives role change
 test('leaving the spectator seat during configuration cancels its pending launch and keeps the loaded menu',async()=>{
  const host=developmentAcquisitionHost(['th06']);host.shared.netplayRelay='wss://relay.invalid/socket';
  const invite=api.encodeRoomInvite({g:'th06mp',r:'1234',f:true,a:'join',s:true});
- const f=await mountBrowser({initial:'/?j='+invite,host,socketBoundary:true,nativeRoomPreview:true,seedPackages:['th06']});
+ const f=await mountSyncedRoom({initial:'/?j='+invite,host,nativeRoomPreview:true,seedPackages:['th06']});
  const session=api.getTestSession();await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','native menu loaded',15_000);
  const socket=f.sockets[0],id=new URL(socket.url).searchParams.get('lobby'),epoch=session.getRuntime().getSnapshot().epoch,navigations=f.navigations.length,reads=f.dataReads.length;
  const room={code:'1234',playerCount:2,difficulty:1,phase:'running',inputDelay:0,predictionLimit:8,startSerial:4,spectatorTimeline:true,
   seats:[{clientId:'host',name:'A',loadout:0,ready:true},{clientId:'peer',name:'B',loadout:1,ready:true}],spectators:[{clientId:id,name:'C'}]};
  f.holdRoomConfigure=true;
- await React.act(async()=>{socket.open();socket.message({type:'state',room});socket.message({type:'spectator-start',serial:4,room});});
+ await React.act(async()=>{socket.message({type:'state',room});socket.message({type:'spectator-start',serial:4,room});});
  await until(()=>!!f.pendingRoomConfigure,'spectator configuration awaiting native ACK');
  let leaving;await React.act(async()=>{leaving=session.room.service.leaveSpectator();});
  assert.equal(socket.sent.some(m=>m.type==='leave-spectator'),false,'the pending native command settles before membership changes');
@@ -4960,7 +4982,7 @@ test('leaving the spectator seat during configuration cancels its pending launch
 for(const game of spectatorGames)for(const action of ['leave spectator','take seat'])test(`actual BrowserLauncher: ${game} ${action} retains its game through spectator to player`,async()=>{
  const product=game+'mp',host=developmentAcquisitionHost([game]);host.shared.netplayRelay='wss://relay.invalid/socket';host.shared.testBuild=PRODUCT_GAMES[game].testOnly===true;
  const invite=api.encodeRoomInvite({g:product,r:'1234',f:true,a:'join',s:true});
- const f=await mountBrowser({initial:'/?j='+invite,host,socketBoundary:true,seedPackages:[game],seedStorage(storage){
+ const f=await mountSyncedRoom({initial:'/?j='+invite,host,seedPackages:[game],seedStorage(storage){
   storage.values.set(api.gamePreferenceStorageKey(product),JSON.stringify({music:'none',options:{touchEnabled:false,thpracEnabled:false}}));
  }});
  const session=api.getTestSession();await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','native menu loaded',15_000);
@@ -4971,7 +4993,7 @@ for(const game of spectatorGames)for(const action of ['leave spectator','take se
  const secondLoadout=Math.min(1,config.loadouts.length-1);
  const room={code:'1234',playerCount:2,difficulty:1,phase:'running',inputDelay:0,adonisMode:timing.rollback?0:1,inputDelayAuto:false,predictionLimit:timing.predictionLimit,startSerial:4,spectatorTimeline:true,
   seats:[{clientId:'host',name:'A',loadout:0,ready:true},{clientId:'peer',name:'B',loadout:secondLoadout,ready:true}],spectators:[{clientId:id,name:'C'}]};
- await React.act(async()=>{socket.open();socket.message({type:'state',room});socket.message({type:'spectator-start',serial:4,room});});
+ await React.act(async()=>{socket.message({type:'state',room});socket.message({type:'spectator-start',serial:4,room});});
  await until(()=>session.getRuntime().getSnapshot().launched,'spectator running');
  const epoch=session.getRuntime().getSnapshot().epoch,frame=node('#gameFrame'),nativeDocument=f.native.document,reads=f.dataReads.length,navigations=f.navigations.length;
  f.native.Module={eaglerOptions:{netplayMode:'lan'}};f.native.__eaglerNetplayTransport='spectator';f.native.__eaglerNetplaySpectator=true;
@@ -5008,7 +5030,7 @@ for(const failure of ['first frame','gameplay path'])test(`actual BrowserLaunche
  const timers=capturePreparationTimers();
  try{
   const host=developmentAcquisitionHost(['th09']);host.shared.netplayRelay='wss://relay.invalid/socket';
-  const f=await mountBrowser({initial:'/?game=th09mp&mpRoom=1234',host,socketBoundary:true,seedPackages:['th09'],seedStorage(storage){
+  const f=await mountSyncedRoom({initial:'/?game=th09mp&mpRoom=1234',host,seedPackages:['th09'],seedStorage(storage){
    storage.values.set(api.gamePreferenceStorageKey('th09mp'),JSON.stringify({music:'none',options:{thpracEnabled:false}}));
   }});
   const session=api.getTestSession();await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','room native menu prepared',15_000);
@@ -5016,7 +5038,7 @@ for(const failure of ['first frame','gameplay path'])test(`actual BrowserLaunche
   const room={code:'1234',playerCount:2,difficulty:1,phase:'running',inputDelay:0,adonisMode:0,predictionLimit:8,startSerial:2,
    seats:[{clientId:localId,name:'A',loadout:0,ready:true},{clientId:'peer',name:'B',loadout:1,ready:true}],spectators:[]};
   const frame=node('#gameFrame'),epoch=session.getRuntime().getSnapshot().epoch,reads=f.dataReads.length,navigations=f.navigations.length;
-  await React.act(async()=>{socket.open();socket.message({type:'start',serial:2,room});});
+  await React.act(async()=>{socket.message({type:'start',serial:2,room});});
   await until(()=>node('#decisionDialog').open||session.getRuntime().getSnapshot().launched,'room music choice');
   if(node('#decisionDialog').open)await click('#decisionConfirm');
   await until(()=>session.getRuntime().getSnapshot().launched,'native acknowledged launch');
@@ -5033,7 +5055,7 @@ for(const failure of ['first frame','gameplay path'])test(`actual BrowserLaunche
 
 for(const game of multiplayerGames) test(`actual BrowserLauncher: ${game} Return to room restores its native menu and reuses the engine for the next start`,async()=>{
  const product=game+'mp',host=developmentAcquisitionHost([game]);host.shared.netplayRelay='wss://relay.invalid/socket';host.shared.testBuild=PRODUCT_GAMES[game].testOnly===true;
- const f=await mountBrowser({initial:`/?game=${product}&mpRoom=1234`,host,socketBoundary:true,seedPackages:[game],seedStorage(storage){
+ const f=await mountSyncedRoom({initial:`/?game=${product}&mpRoom=1234`,host,seedPackages:[game],seedStorage(storage){
   storage.values.set(api.gamePreferenceStorageKey(product),JSON.stringify({music:'none',options:{touchEnabled:true,thpracEnabled:false}}));
  }});
  const session=api.getTestSession();await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','native room title prepared',15_000);
@@ -5042,7 +5064,7 @@ for(const game of multiplayerGames) test(`actual BrowserLauncher: ${game} Return
  const room={code:'1234',playerCount:2,difficulty:1,phase:'running',inputDelay:0,adonisMode:timing.rollback?0:1,inputDelayAuto:false,predictionLimit:timing.predictionLimit,startSerial:2,
   seats:[{clientId:localId,name:'A',loadout:0,ready:true},{clientId:'peer',name:'B',loadout:1,ready:true}],spectators:[]};
  const frame=node('#gameFrame'),epoch=session.getRuntime().getSnapshot().epoch,reads=f.dataReads.length,navigations=f.navigations.length;
- await React.act(async()=>{socket.open();socket.message({type:'start',serial:2,room});});
+ await React.act(async()=>{socket.message({type:'start',serial:2,room});});
  await until(()=>node('#decisionDialog').open||session.getRuntime().getSnapshot().launched,'room launch music choice');
  if(node('#decisionDialog').open)await click('#decisionConfirm');
  await until(()=>session.getRuntime().getSnapshot().launched,'room player launched',15_000);
@@ -5077,14 +5099,14 @@ for(const game of multiplayerGames) test(`actual BrowserLauncher: ${game} Return
 
 for(const saveFailure of [false,true])test(`actual BrowserLauncher: failed room engine saves before replacement${saveFailure?' and Stay preserves the writer':''}`,async()=>{
  const game='th10',product='th10mp',host=developmentAcquisitionHost([game]);host.shared.netplayRelay='wss://relay.invalid/socket';
- const f=await mountBrowser({initial:`/?game=${product}&mpRoom=1234`,host,socketBoundary:true,seedPackages:[game],seedStorage(storage){
+ const f=await mountSyncedRoom({initial:`/?game=${product}&mpRoom=1234`,host,seedPackages:[game],seedStorage(storage){
   storage.values.set(api.gamePreferenceStorageKey(product),JSON.stringify({music:'none',options:{thpracEnabled:false}}));
  }});
  const session=api.getTestSession();await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','room native menu prepared',15_000);
  const socket=f.sockets[0],localId=new URL(socket.url).searchParams.get('lobby');
  const room={code:'1234',playerCount:2,difficulty:1,phase:'running',inputDelay:0,adonisMode:0,predictionLimit:8,startSerial:2,
   seats:[{clientId:localId,name:'A',loadout:0,ready:true},{clientId:'peer',name:'B',loadout:1,ready:true}],spectators:[]};
- await React.act(async()=>{socket.open();socket.message({type:'start',serial:2,room});});
+ await React.act(async()=>{socket.message({type:'start',serial:2,room});});
  await until(()=>node('#decisionDialog').open||session.getRuntime().getSnapshot().launched,'room launch music choice');
  if(node('#decisionDialog').open)await click('#decisionConfirm');
  await until(()=>session.getRuntime().getSnapshot().launched,'room player launched',15_000);
@@ -5127,11 +5149,13 @@ async function pendingRoomMusic() {
  const f=await mountBrowser({initial:'/?game=th06mp&mpRoom=1234',host,socketBoundary:true,seedPackages:['th06'],autoReady:false,
   seedStorage(storage){storage.values.set(api.gamePreferenceStorageKey('th06mp'),JSON.stringify({music:'none',options:{touchEnabled:false,thpracEnabled:false}}));}});
  const session=api.getTestSession();
- await until(()=>f.native?.envelope,'room program loading',15_000);
  const socket=f.sockets[0],localId=new URL(socket.url).searchParams.get('lobby');
  await React.act(async()=>{
   socket.open();socket.message({type:'state',room:{code:'1234',playerCount:2,difficulty:1,phase:'lobby',
    seats:[{clientId:localId,name:'A',loadout:0,ready:false},null],spectators:[]}});
+ });
+ await until(()=>f.native?.envelope,'room program loading',15_000);
+ await React.act(async()=>{
   f.native.emit('transfer',{kind:'game',mode:'runtime',loaded:1048576,total:1048576});
   f.native.emit('ready',{roomPreview:true});
  });
@@ -5173,7 +5197,7 @@ test('cancelling room music preparation closes its transfer and retries the same
 test('actual BrowserLauncher: room loading renders authenticated Runtime byte progress across fullscreen changes', async () => {
   const host = developmentAcquisitionHost(['th06']);
   host.shared.netplayRelay = 'wss://relay.invalid/socket';
-  const f = await mountBrowser({initial: '/?game=th06mp&mpRoom=1234', host, socketBoundary: true, seedPackages: ['th06'], autoReady: false});
+  const f = await mountSyncedRoom({initial: '/?game=th06mp&mpRoom=1234', host, seedPackages: ['th06'], autoReady: false});
   await until(() => f.native?.envelope, 'room Runtime begins loading', 15_000);
   const native = f.native;
   const locale = api.getTestSession().getSnapshot().locale;
@@ -5244,7 +5268,7 @@ test('th075 room opens the shared installer directly despite a saved legacy reso
 
 for(const game of multiplayerGames)test(`${game} prepared room title stays visible when entering fullscreen before a match starts`,async()=>{
  const host=developmentAcquisitionHost([game]);host.shared.netplayRelay='wss://relay.invalid/socket';host.shared.testBuild=PRODUCT_GAMES[game].testOnly===true;
- const f=await mountBrowser({initial:'/?game='+game+'mp&mpRoom=1234',host,socketBoundary:true,nativeRoomPreview:true,seedPackages:[game]}),session=api.getTestSession();
+ const f=await mountSyncedRoom({initial:'/?game='+game+'mp&mpRoom=1234',host,nativeRoomPreview:true,seedPackages:[game]}),session=api.getTestSession();
  await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','native menu presented',15_000);
  assert.equal(session.getRuntime().getSnapshot().roomPreview,true);assert.equal(session.getRuntime().getSnapshot().launched,false);
  const frame=node('#gameFrame'),epoch=session.getRuntime().getSnapshot().epoch,navigations=f.navigations.length;

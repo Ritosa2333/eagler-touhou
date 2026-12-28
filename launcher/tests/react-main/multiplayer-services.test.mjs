@@ -2119,6 +2119,29 @@ test('TH09 title-room reset clears membership without invoking ordinary departur
   fixture.service.dispose();
 });
 
+test('only the current room roster can start preparing a joined game', async () => {
+  const {service, sockets, events} = roomFixture();
+  const prepared = () => events.filter(([type]) => type === 'prepare').map(([,context]) => context.product);
+  try {
+    service.enterRoom('th06mp', '1234', false);
+    sockets[0].open();
+    service.leave();
+    service.enterRoom('th07mp', '1234', false);
+    sockets[1].open();
+    const state = {type: 'state', room: roomState('host')};
+    sockets[0].message(state);
+    sockets[1].message({type: 'state', room: null});
+    await flush();
+    assert.deepEqual(prepared(), []);
+    sockets[1].message(state);
+    sockets[1].message(state);
+    await flush();
+    assert.deepEqual(prepared(), ['th07mp']);
+  } finally {
+    service.dispose();
+  }
+});
+
 for (const format of ['legacy', 'compact'])
   test(`a ${format} invitation looks up an existing room without claiming a seat`, async () => {
     const {service, sockets} = roomFixture();

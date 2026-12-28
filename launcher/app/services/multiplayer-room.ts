@@ -434,7 +434,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   }
   let settingsReloadPending = false;
   function prepareResources(refresh = false): Promise<void> {
-    if (!room || !product || disposed || settingsReloadPending) return Promise.resolve();
+    if (!room || !product || disposed || stopped || settingsReloadPending) return Promise.resolve();
+    if (!room.seats && intent !== 'create') return Promise.resolve();
     const rechecking = refresh && state.preparation?.status === 'ready';
     if (preparation?.epoch === epoch && !rechecking) return preparation.task;
     const controller = new AbortController();
@@ -545,9 +546,9 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       prankMode: false,
     });
   }
-  function applySnapshot(value: unknown) {
+  function applySnapshot(value: unknown, serial = 0): boolean {
     const config = policy();
-    if (!room || !config) return;
+    if (!room || !config) return false;
     const normalized = normalizeMultiplayerLobbySnapshot(value, {
       localClientId: clientId,
       playerCounts: config.playerCounts,
@@ -556,11 +557,12 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       inputTiming: config.inputTiming,
       initialStock: config.initialStock,
     });
-    if (!normalized || !config.versusRules&&normalized.th19Rules!==undefined || !config.randomPalette&&normalized.randomCirnoPalette!==undefined || !config.freezeMotivation&&normalized.freezeMotivationMultiplier!==undefined) return;
+    if (!normalized || !config.versusRules&&normalized.th19Rules!==undefined || !config.randomPalette&&normalized.randomCirnoPalette!==undefined || !config.freezeMotivation&&normalized.freezeMotivationMultiplier!==undefined) return false;
     if (config.gameplay !== 'cooperative') {
       normalized.restartAvailable = false;
       normalized.restartVote = null;
     }
+    state.startSerial = Math.max(state.startSerial, serial);
     if (state.seat !== normalized.localSeat || normalized.phase !== 'lobby') resetReadyIntent();
     const movementChanged = !room.disableCheatMovement && normalized.disableCheatMovement;
     if (normalized.timingChoice !== undefined) {
@@ -593,7 +595,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     state.seat = normalized.localSeat;
     if (state.seat != null) {
       const seat = normalized.seats[state.seat];
-      if (!seat) return;
+      if (!seat) return false;
       if (
         pendingLoadout &&
         (pendingLoadout.socket !== socket ||
@@ -612,6 +614,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     }
     publish();
     if (state.preparation) reportProgress(state.preparation);
+    else void prepareResources();
     // Older Relays keep a terminal result for five seconds and discard requests during that interval.
     const retry = retryAfterResult;
     if (retry) {
@@ -622,6 +625,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       }
     }
     if (movementChanged && state.seat != null) void ensureMovementAllowed();
+    return true;
   }
   function connect(reconnecting = false) {
     if (!room || !product || !productAuthorized(product) || stopped || disposed) return;
@@ -819,13 +823,12 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         if (record(message.roomDirectory)?.runtimeVersions === true) runtimeVersionsSupported = true;
         if (record(message.roomDirectory)?.runReturn === true) runReturnSupported = true;
         if (record(message.roomDirectory)?.restartVote === true) restartVoteSupported = true;
+        if (!applySnapshot(message.room, Number(record(message.room)?.startSerial) || 0)) return;
         intent = 'join';
         ports.routes.settleInvite();
         const probe = record(message.roomProbe);
         if (probe)
           void ports.network.receive({ type: 'room-probe-config', iceServers: probe.iceServers });
-        state.startSerial = Math.max(state.startSerial, Number(record(message.room)?.startSerial) || 0);
-        applySnapshot(message.room);
         if (resumeOwner && !resumed && gameOwner === resumeOwner && message.roomHandoff === 1 &&
             state.seat != null && room && room.phase !== 'lobby' &&
             record(message.room)?.startSerial === resumeOwner.serial && socket === next) {
