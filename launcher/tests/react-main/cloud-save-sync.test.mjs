@@ -625,3 +625,84 @@ test('a cloud deletion is not silently resurrected from an old browser',async()=
   sync.started('th06');await Promise.resolve();sync.finished();await sync.flush();
   assert.equal(asked,1);assert.equal(f.uploaded.length,0);
 });
+
+for (const action of ['export', 'restore']) test(`account change during ${action} archive decoding invalidates even a later login with the same name`, async () => {
+  environment();
+  const account = {status:'member', user:{username:'alice', name:'Alice'}};
+  const membership = new AbortController();
+  api.setAccountSession({...account, signal:membership.signal});
+  const bytes = Uint8Array.of(3, 2, 1);
+  const selected = {...snapshot([manifestFile(scoreName,bytes)]), owner:'alice'};
+  const reading = Promise.withResolvers(), content = Promise.withResolvers();
+  globalThis.__downloadBlob = {size:128, arrayBuffer() {reading.resolve(); return content.promise;}};
+  const result = action === 'export' ? api.exportCloudSave(selected,signal()) : api.readCloudSaveArchive(selected,signal(),allowed);
+  await reading.promise;
+  membership.abort();
+  api.setAccountSession({status:'guest'});
+  api.setAccountSession({...account, signal:signal()});
+  content.resolve(zipSync({[scoreName]:bytes}).buffer);
+  await assert.rejects(result, {name:'AbortError'});
+});
+
+for (const problem of ['quota', 'wrong-bytes', 'ignored-delete']) test(`restore rolls back the whole file set after ${problem}`, async () => {
+  const original = new Map([[scoreName,[1,1]], [allowed[1],[2,2]]]);
+  const files = new Map(original);
+  let retired = false, syncs = 0;
+  const access = {
+    async send(command, {path, bytes}) {
+      if (command === 'read') {
+        if (!files.has(path)) throw Object.assign(Error('missing'), {errno:44});
+        return {bytes:files.get(path)};
+      }
+      if (command === 'write') files.set(path,[...bytes]);
+      if (command === 'remove' && problem !== 'ignored-delete') files.delete(path);
+      return {};
+    },
+    async sync() {
+      if (++syncs !== 1) return;
+      if (problem === 'quota') throw new DOMException('Quota exceeded','QuotaExceededError');
+      if (problem === 'wrong-bytes') files.set(scoreName,[9,0]);
+    },
+    async retire() {retired = true;},
+  };
+  await assert.rejects(api.writeCloudSaveArchive(access, {[scoreName]:Uint8Array.of(9,9)}, signal(), allowed),
+    problem === 'quota' ? {name:'QuotaExceededError'} : /verification/i);
+  assert.deepEqual(files, original);
+  assert.equal(syncs, 2);
+  assert.equal(retired, false);
+});
+
+test('empty or oversized cloud restore input never touches local files', async () => {
+  let calls = 0;
+  const access = {async send() {calls++; throw Error('unexpected read');}};
+  for (const archive of [{}, {[scoreName]:new Uint8Array()}, {[scoreName]:new Uint8Array(4*1024*1024+1)}]) {
+    await assert.rejects(api.writeCloudSaveArchive(access,archive,signal(),allowed),/Invalid cloud save/);
+  }
+  assert.equal(calls,0);
+});
+
+test('a successful cloud restore verifies both replacements and deletions before retiring once', async () => {
+  const files = new Map([[scoreName,[1,1]], [allowed[1],[2,2]]]);
+  const checked = [];
+  let synced = false, retired = 0;
+  const access = {
+    async send(command, {path, bytes}) {
+      if (command === 'read') {
+        if (synced) checked.push(path);
+        if (!files.has(path)) throw Object.assign(Error('missing'), {errno:44});
+        return {bytes:files.get(path)};
+      }
+      if (command === 'write') files.set(path,[...bytes]);
+      if (command === 'remove') files.delete(path);
+      return {};
+    },
+    async sync() {synced = true;},
+    async retire() {
+      assert.deepEqual(checked, [scoreName, allowed[1]]);
+      retired++;
+    },
+  };
+  await api.writeCloudSaveArchive(access, {[scoreName]:Uint8Array.of(9,0,255)}, signal(), allowed);
+  assert.deepEqual(files, new Map([[scoreName,[9,0,255]]]));
+  assert.equal(retired, 1);
+});

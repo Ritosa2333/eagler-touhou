@@ -1,5 +1,7 @@
 import { sha256Hex } from '../../src/launcher/sha256.mts';
 import { type SelectedCloudSave, downloadCloudSave } from './cloud-saves';
+import { accountSession } from './account-session';
+import { linkAbortSignals } from './abort-signals';
 import { validLocalSaveNames } from './local-save-storage';
 import type { RuntimeFileSession } from './runtime';
 
@@ -19,6 +21,28 @@ async function checkedArchive(
   signal: AbortSignal,
   allowedFiles: readonly string[],
 ) {
+  // The HTTP request stops listening to account changes once it returns
+  // a Blob. Keep the original login bound through decoding and all hashes.
+  const account = accountSession.getSnapshot();
+  if (account.status !== 'member' || account.user.username.toLowerCase() !== snapshot.owner.toLowerCase())
+    throw new DOMException('Account changed', 'AbortError');
+  const scope = linkAbortSignals(signal, account.signal);
+  try {
+    const result = await downloadAndVerify(snapshot, scope.signal, allowedFiles);
+    ensureActive(scope.signal);
+    const current = accountSession.getSnapshot();
+    if (current.status !== 'member' || current.signal !== account.signal ||
+        (current.expiresAt !== undefined && current.expiresAt <= Date.now()))
+      throw new DOMException('Account changed', 'AbortError');
+    return result;
+  } finally {scope.dispose();}
+}
+
+async function downloadAndVerify(
+  snapshot: SelectedCloudSave,
+  signal: AbortSignal,
+  allowedFiles: readonly string[],
+) {
   ensureActive(signal);
   validLocalSaveNames(allowedFiles);
   const allowed = new Set(allowedFiles);
@@ -26,7 +50,7 @@ async function checkedArchive(
     !snapshot.files.length ||
     snapshot.files.length > 6 ||
     snapshot.files.some(
-      (file) => !allowed.has(file.name) || file.bytes > maxFileBytes || !/^[a-f0-9]{64}$/.test(file.sha256),
+      (file) => !allowed.has(file.name) || !Number.isSafeInteger(file.bytes) || file.bytes < 1 || file.bytes > maxFileBytes || !/^[a-f0-9]{64}$/.test(file.sha256),
     ) ||
     new Set(snapshot.files.map((file) => file.name)).size !== snapshot.files.length ||
     snapshot.files.reduce((sum, file) => sum + file.bytes, 0) > maxTotalBytes
@@ -89,15 +113,18 @@ export async function writeCloudSaveArchive(
   validLocalSaveNames(allowedFiles);
   const allowed = new Set(allowedFiles),
     archiveNames = Object.keys(archive);
-  if (archiveNames.some((name) => !allowed.has(name)) || new Set(archiveNames).size !== archiveNames.length)
-    throw new Error('Invalid cloud save paths');
+  if (!archiveNames.length || archiveNames.length > 6 || archiveNames.some(name =>
+      !allowed.has(name) || !archive[name]?.byteLength || archive[name].byteLength > maxFileBytes) ||
+      archiveNames.reduce((total, name) => total + archive[name].byteLength, 0) > maxTotalBytes)
+    throw new Error('Invalid cloud save archive');
   const originals = new Map<string, number[] | null>();
   for (const name of allowedFiles) {
     ensureActive(signal);
     try {
       const response = await access.send('read', { path: name });
       ensureActive(signal);
-      if (!Array.isArray(response.bytes)) throw new Error('Invalid local save');
+      if (!Array.isArray(response.bytes) || !response.bytes.every(byte =>
+        Number.isInteger(byte) && byte >= 0 && byte <= 255)) throw new Error('Invalid local save');
       originals.set(name, response.bytes);
     } catch (error) {
       if (missingFile(error)) originals.set(name, null);
@@ -118,6 +145,20 @@ export async function writeCloudSaveArchive(
     ensureActive(signal);
     await access.sync();
     ensureActive(signal);
+    // Keep the originals until every replacement and deletion is visible.
+    // An acknowledged sync alone cannot prove the requested files changed.
+    for (const path of changes) {
+      const expected = archive[path];
+      try {
+        const {bytes} = await access.send('read', {path});
+        if (!expected || !Array.isArray(bytes) || bytes.length !== expected.length ||
+            expected.some((byte, index) => byte !== bytes[index]))
+          throw new Error('Cloud save verification failed');
+      } catch (error) {
+        if (expected || !missingFile(error)) throw error;
+      }
+      ensureActive(signal);
+    }
   } catch (error) {
     const rollbackErrors: unknown[] = [];
     for (const path of changed) {
