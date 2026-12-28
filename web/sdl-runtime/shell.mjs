@@ -562,6 +562,8 @@ for(const name of ['pointerdown','keydown'])window.addEventListener(name,()=>{if
 for(const name of ['keydown','keyup'])window.addEventListener(name,event=>{
  if(!core||!runtimeInputActive()||roomHud?.ownsKey(event))return;
  if(keyboard.mapNative(event,name==='keydown')){event.preventDefault();event.stopImmediatePropagation();return;}
+ // A Launcher rejection must not install a raw key that a mapped UP cannot release.
+ if(keyboard.mapped())return;
  const handled=keyboard.event(event,name==='keydown');
  if(handled&&options.thpracEnabled&&/^(Backspace|Tab|F[1-7]|F12)$/.test(event.code))event.preventDefault();
 },{capture:true});
