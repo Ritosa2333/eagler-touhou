@@ -6,7 +6,34 @@
 #include <SDL3/SDL_timer.h>
 #include <eagler/input/LauncherKeyboard.hpp>
 
+#ifdef EAGLER_NATIVE_TOUCH
+#include <eagler/input/NativeTouch.hpp>
+#include <eagler/input/SdlWindowInput.hpp>
+#endif
+
 namespace th08::desktop {
+#ifdef EAGLER_NATIVE_TOUCH
+template<class Runtime,class Controller>
+void sync_controls(Runtime& runtime,Controller& touch,void (*cancel_touch)()){
+    const auto& practice=runtime.app.session.practice;
+    if(eagler::touch::SetGameState(practice.replay,practice.enabled,practice.menu))cancel_touch();
+    const auto controls=eagler::touch::Sample();
+    if(touch.set_mode(controls.mode))cancel_touch();
+    touch.enabled=controls.enabled;touch.unlimited=controls.mode==1;
+    touch.two_finger=controls.twoFinger;touch.double_tap=controls.doubleTap;touch.sensitivity=controls.sensitivity;
+    touch.controls(controls.fire,controls.focus,controls.bomb,controls.escape,
+        controls.joystickX*32767.f,controls.joystickY*32767.f);
+}
+
+template<class Runtime>
+void apply_volume(Runtime& runtime,int music,int effects,bool committed){
+    auto config=runtime.app.session.display_config;
+    config.music_volume=std::int8_t(music);
+    config.sound_volume=std::int8_t(effects);
+    if(committed)runtime.app.session.display_config=config;
+    runtime.apply_volume(config);
+}
+#endif
 struct TickTiming {
     std::uint64_t logic=0, draw=0, present=0, audio=0;
     bool submitted=false;
