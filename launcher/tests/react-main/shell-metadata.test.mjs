@@ -38,6 +38,21 @@ for (const [path, locale, basename = '/'] of [
   const manifest = doc.querySelector('link[rel="manifest"]').getAttribute('href');
   assert.equal(new URL(manifest, `https://site.test${path}`).href, `https://site.test${basename}site.webmanifest`);
 });
+test('room links use a multiplayer title without exposing the invitation', () => {
+  for (const [path, locale, base] of [
+    ['/?game=th06mp&mpRoom=4079', 'zh-CN', '/'],
+    ['/play/en.html?j=eyJnIjoidGgwN21wIiwiciI6IjQwNzkiLCJmIjp0cnVlfQ', 'en', '/play/'],
+  ]) {
+    const doc = parse(headMarkup(path, base));
+    const title = owners.translate(locale, 'multiplayer.roomAria') + ' - TouhouOnline';
+    assert.equal(doc.title, title);
+    assert.equal(doc.querySelector('meta[property="og:title"]').content, title);
+  }
+  const query = '?game=th06mp&mpRoom=4079';
+  assert.equal(parse(headMarkup('/lobby' + query)).title, owners.translate('zh-CN', 'lobby.title') + ' - TouhouOnline');
+  assert.equal(parse(headMarkup('/u/lobby' + query)).title, owners.translate('zh-CN', 'profile.pageTitle') + ' - TouhouOnline');
+  assert.equal(parse(headMarkup('/?j=bad')).title, owners.translate('zh-CN', 'site.documentTitle'));
+});
 test('original lobby title/theme/noindex, without invented library OG/mobile metadata',()=>{const doc=parse(headMarkup('/lobby.html'));assert.equal(doc.title,owners.translate('zh-CN','lobby.title')+' - TouhouOnline');assert.equal(doc.querySelector('meta[name=theme-color]').content,'#111210');assert.equal(doc.querySelector('meta[name=robots]').content,'noindex');assert.equal(doc.querySelector('meta[property="og:title"]'),null);assert.equal(doc.querySelector('meta[name=description]'),null);assert.equal(doc.querySelector('meta[name=mobile-web-app-capable]'),null);});
 test('actual existing locale event updates unchanged lobby URL, route returns exact library tags',async()=>{let navigate;function Controller(){navigate=owners.useNavigate();return el(owners.OriginalBootstrapHead);}const container=env.document.createElement('div');env.document.body.append(container);root=createRoot(container);await React.act(async()=>root.render(el(owners.MemoryRouter,{initialEntries:['/lobby.html']},el(Controller))));assert.deepEqual(env.errors.splice(0),['Encountered a script tag while rendering React component. Scripts inside React components are never executed when rendering on the client. Consider using template tag instead (https://developer.mozilla.org/en-US/docs/Web/HTML/Element/template).'],'This synthetic createRoot check does not execute the server-emitted pre-module bootstrap');assert.equal(env.document.title,owners.translate('zh-CN','lobby.title')+' - TouhouOnline');await React.act(async()=>{env.document.documentElement.dataset.uiLocale='en';env.window.dispatchEvent(new env.window.CustomEvent('eagler-ui-locale-change',{detail:{locale:'en'}}));});assert.equal(env.document.title,owners.translate('en','lobby.title')+' - TouhouOnline');await React.act(async()=>navigate('/en.html'));assert.equal(env.document.title,owners.translate('en','site.documentTitle'));assert.equal(env.document.querySelector('meta[name=robots]'),null);assert.equal(env.document.querySelector('meta[property="og:description"]').content,owners.translate('en','site.description'));});
 test('background preload is omitted only for modern library home and inline gate checks same route',()=>{

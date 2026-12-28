@@ -9,7 +9,8 @@ import {UI_LOCALES} from '../../../src/launcher/i18n.mts';
 import {translate} from '../../i18n';
 import {LESS_MOTION_STORAGE_KEY} from '../../models/site-preferences';
 import {sitePageTitle, useDocumentUiLocale} from '../../navigation/document-locale';
-import {accountRoute, isLauncherHomePath, LOBBY_PATH} from '../../navigation/addresses';
+import {isLauncherHomePath, LOBBY_PATH} from '../../navigation/addresses';
+import {pageOf} from '../../navigation/page-history';
 import {launcherSection} from '../launcher/launcher-sections';
 import {chooseLoadingIndex, LoadingActivityContent, loadingTips, startLoadingTipRotation, prepareLoadingActivity} from '../../ui/loading-activity';
 import {LoadingScene, loadingSceneOptions, repeatStingerDelay} from '../../ui/loading-scene';
@@ -75,18 +76,20 @@ function showBootstrapLoading(copy: typeof bootLoadingCopy, motionKey: string,
 const bootLoadingScript = `(${showBootstrapLoading.toString()})(${JSON.stringify(bootLoadingCopy)},${JSON.stringify(LESS_MOTION_STORAGE_KEY)},${chooseLoadingIndex.toString()},${startLoadingTipRotation.toString()},${repeatStingerDelay.toString()},${prepareLoadingActivity.toString()});`;
 /** Source-extracted original pre-module safety gate and preload presentation. */
 export function OriginalBootstrapHead() {
-  const {pathname, search} = useLocation();
+  const location = useLocation();
+  const {pathname, search} = location;
   const base = useHref('/');
   const locale = useDocumentUiLocale();
   const lobby = LOBBY_PATH.test(pathname);
-  const route = accountRoute(pathname);
+  const route = pageOf(location);
   const home = isLauncherHomePath(pathname);
-  const section = launcherSection({pathname, search});
+  const section = launcherSection(location);
   const sectionTitle = section === 'installs' ? 'downloadTasks.pageTitle' : section === 'announcements' ? 'announcements.title'
     : section === 'messages' ? 'messages.private' : section === 'replies' ? 'feedback.replies' : null;
   const mode = route === 'account' ? new URLSearchParams(search).get('mode') : null;
   const page = route === 'account' ? mode === 'register' ? 'account.register' : mode === 'reset' ? 'account.forgotPassword' : 'account.login'
-    : lobby ? 'lobby.title' : route === 'profile' ? 'profile.pageTitle' : sectionTitle;
+    : lobby ? 'lobby.title' : route === 'profile' ? 'profile.pageTitle'
+    : home && route === 'room' ? 'multiplayer.roomAria' : sectionTitle;
   const title = page ? sitePageTitle(translate(locale, page)) : translate(locale, 'site.documentTitle');
   const description = translate(locale, 'site.description');
   return <>
