@@ -12,6 +12,10 @@ const extras = ["package.json", "package-lock.json", "nuget.config", "global.jso
   "scripts/build-eagler.mjs", "scripts/runtime-directory.mjs", "../../tools/build/install-runtime.mjs",
   "README/thsss-card.webp", "../../common/browser/local-replay.mjs"];
 const skipDir = new Set(["bin", "obj", "node_modules", "assets", "tests"]);
+// The release already records the source revision in build-origin.json.
+// The .NET assemblies and their debug metadata should vary with the port,
+// independently of unrelated commits in the monorepo.
+const publishFlags = ['-p:IncludeSourceRevisionInInformationalVersion=false', '-p:EnableSourceLink=false'];
 
 function walk(directory, out) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -42,7 +46,7 @@ if (process.argv.includes("--print-inputs")) {
     directory: "thsss",
     translationUnits: names.filter((name) => name.endsWith(".cs")),
     inputs,
-    compilerFlags: [],
+    compilerFlags: publishFlags,
   }, null, 2)}\n`;
   await new Promise((accept, reject) => process.stdout.write(output, (error) => error ? reject(error) : accept()));
   process.exit(0);
@@ -61,7 +65,8 @@ const versions = existsSync(packRoots[0]) ? readdirSync(packRoots[0]).filter(ver
   && packRoots.every(root => existsSync(resolve(root, version, 'tools')))) : [];
 const version = versions.sort((a, b) => a.localeCompare(b, 'en', {numeric: true})).at(-1);
 if (!version) throw Error('Install the .NET 10 wasm-tools workload before building thsss');
-const publishArgs = ['publish', 'THSSS.Browser/THSSS.Browser.csproj', '-c', 'Release', `-p:_EmscriptenPackVersion=${version}`];
+const publishArgs = ['publish', 'THSSS.Browser/THSSS.Browser.csproj', '-c', 'Release',
+  ...publishFlags, `-p:_EmscriptenPackVersion=${version}`];
 if (process.env.EAGLER_THSSS_SKIP_ASSETS === '1') publishArgs.push('-p:StageGameAssets=false');
 if (process.env.THSSS_PUBLISH_DIR) publishArgs.push('-o', publish);
 console.log(`thsss | Emscripten workload ${version}`);

@@ -314,8 +314,17 @@ async function th14() {
   }
 }
 
+function installPortDependencies() {
+  const args = ['ci', '--ignore-scripts', '--prefix', source('normal', '')];
+  // The Windows Node installer supplies npm.cmd and the CLI next to node.exe.
+  // Keep paths as separate arguments, including checkouts with spaces.
+  const cli = resolve(dirname(node), 'node_modules/npm/bin/npm-cli.js');
+  if (process.platform === 'win32' && existsSync(cli)) run(node, [cli, ...args]);
+  else run('npm', args);
+}
+
 function thsss() {
-  run('npm', ['ci', '--ignore-scripts', '--prefix', source('normal', '')]);
+  installPortDependencies();
   const publish = resolve(output, 'dotnet-publish');
   run(node, [source('normal', 'scripts/build-eagler.mjs')],
     {THSSS_PUBLISH_DIR: publish, EAGLER_RUNTIME_OUTPUT: builds.normal, EAGLER_THSSS_SKIP_ASSETS: '1'});
@@ -323,7 +332,7 @@ function thsss() {
 
 async function th143() {
   if (!existsSync(source('normal', 'node_modules/@wasm-audio-decoders/ogg-vorbis/package.json'))) {
-    run('npm', ['ci', '--ignore-scripts', '--prefix', source('normal', '')]);
+    installPortDependencies();
   }
   run(node, [launcher('build-runtime'), '--game=' + game, '--variant=normal', '--emsdk=' + sdk, '--jobs=' + jobs]);
   await cp(source('normal', 'web'), builds.normal, {recursive: true, filter: path => !path.endsWith('.d.mts')});
