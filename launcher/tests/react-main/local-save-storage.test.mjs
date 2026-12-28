@@ -318,3 +318,37 @@ for (const game of ['th16', 'th17']) test(`${game} native score records are read
   assert.throws(() => parseWindowsClearRecords(game, bytes.subarray(0, -1)));
   assert.throws(() => parseWindowsClearRecords(game, windowsScoreFile(game, {badChecksum: true})));
 });
+
+test('thsss settings, file manager and replay list share one read-only save database', async () => {
+  const factory = new IDBFactory();
+  assert.deepEqual(await readLocalManagedFiles('thsss', 'ja', factory), []);
+  assert.deepEqual(await factory.databases(), []);
+  const database = await new Promise((resolve, reject) => {
+    const request = factory.open('thsss-saves', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('files');
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  await new Promise((resolve, reject) => {
+    const tx = database.transaction('files', 'readwrite'), store = tx.objectStore('files');
+    store.put(btoa('S\0ÿ'), 'Score.dat');
+    store.put(btoa('volume=2'), 'Setting.INI');
+    store.put(btoa('log'), 'Log.txt');
+    store.put(btoa('rpy'), 'Replay/thSSS_01.rpy');
+    store.put('invalid', 'Other.dat');
+    store.put('invalid', ['Score.dat']);
+    tx.oncomplete = resolve;
+    tx.onabort = () => reject(tx.error);
+  });
+  database.close();
+  assert.deepEqual(await readLocalManagedFiles('thsss', 'ja', factory), [
+    {path:'Log.txt', size:3}, {path:'Score.dat', size:3}, {path:'Setting.INI', size:8},
+  ]);
+  const [score] = await readLocalManagedFiles('thsss', 'ja', factory, 'Score.dat');
+  assert.deepEqual([...score.bytes], [83,0,255]);
+  const [file] = await readLocalSaveFiles('thsss', ['Score.dat'], 'ja', factory);
+  assert.equal(file.name, 'Score.dat');
+  assert.deepEqual([...new Uint8Array(await file.arrayBuffer())], [83,0,255]);
+  const reader = createReplayStorageReader(() => ({indexedDB:factory, keyRange:IDBKeyRange}));
+  assert.deepEqual((await reader.read('thsss')).map(item => item.path), ['replay/thSSS_01.rpy']);
+});

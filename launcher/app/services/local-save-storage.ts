@@ -1,3 +1,4 @@
+import {readThsssFiles} from './thsss-storage';
 import {replayStorageLocation} from '../../src/launcher/replay-storage-policy.mts';
 import type {Th09ReplayMatch} from '../../../common/formats/th09-replay.mjs';
 import type {ProductId} from '../../src/contracts/product-catalog.mts';
@@ -24,6 +25,11 @@ export const isTh10Score = (name: string) => /^scoreth10c?\.dat$/.test(name);
 export async function readLocalManagedFiles(product:ProductId,language:string,factory:IDBFactory,selection?:LocalFileSelection):Promise<LocalManagedFile[]> {
   const path = typeof selection === 'string' ? selection : undefined;
   if(path !== undefined)validLocalSaveNames([path]);
+  if (product === 'thsss') {
+    const files = await readThsssFiles(factory, name => isManagedPath(name) && (!path || name === path));
+    if (!selection) return files.map(({path, size}) => ({path, size}));
+    return typeof selection === 'function' ? files.filter(file => selection(file.path, file.size)) : files;
+  }
   if(product==='th128') {
     if(path && path!=='scoreth128.dat')return [];
     const file=await (await import('../../../ports/th128/site/runtime/native-score-file.mjs')).readNativeScoreFile(factory);
@@ -72,6 +78,14 @@ export function localSaveFiles(files:{name:string;bytes:Uint8Array;modifiedAt?:n
 /** Reads one committed transaction. Runtime remains the only IDBFS writer. */
 export async function readLocalSaveFiles(product:ProductId,names:readonly string[],language:string,factory:IDBFactory) {
   validLocalSaveNames(names);
+  if (product === 'thsss') {
+    const files = await readThsssFiles(factory, path => isManagedPath(path) && names.includes(path));
+    let total = 0;
+    return localSaveFiles(files.map(({path, bytes}) => {
+      validateLocalSaveFile(bytes, total += bytes.length);
+      return {name: path, bytes};
+    }), product, language);
+  }
   if(product==='th128') {
     const files=names.includes('scoreth128.dat')?await readLocalManagedFiles(product,language,factory,'scoreth128.dat'):[];
     return files.map(file=>new File([new Uint8Array(file.bytes!)],file.path,{type:'application/octet-stream',lastModified:0}));
