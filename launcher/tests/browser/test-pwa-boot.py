@@ -5,6 +5,7 @@ physical iOS installation, audio resumption, or platform storage persistence.
 """
 import argparse
 import functools
+import hashlib
 import json
 import os
 import socket
@@ -26,27 +27,35 @@ def browser_options(engine):
     return {"executable_path": executable} if executable else {}
 
 
-def build(directory, version, environment=None):
-    # Production icons are private Host artwork, not frontend source files.
-    # Supply synthetic icons before hashing the test site's App Shell.
-    manifest = json.loads((ROOT / "public/site.webmanifest").read_text(encoding="utf-8"))
-    icons = [(icon["src"], tuple(map(int, icon["sizes"].split("x")))) for icon in manifest["icons"]]
-    icons.append(("assets/pwa/apple-touch-icon.png", (180, 180)))
-    for name, size in icons:
-        target = directory / name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        Image.new("RGB", size, (16, 16, 15)).save(target)
+def build(directory, version, environment, *, runtime_only=False):
+    command = ["node", "tests/browser/build-pwa-fixture.mjs", str(directory), version]
+    if runtime_only:
+        command.append("--runtime-only")
+    else:
+        # Production icons are private Host artwork, not frontend source files.
+        # Supply synthetic icons before hashing the test site's App Shell.
+        manifest = json.loads((ROOT / "public/site.webmanifest").read_text(encoding="utf-8"))
+        icons = [(icon["src"], tuple(map(int, icon["sizes"].split("x")))) for icon in manifest["icons"]]
+        icons.append(("assets/pwa/apple-touch-icon.png", (180, 180)))
+        for name, size in icons:
+            target = directory / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            Image.new("RGB", size, (16, 16, 15)).save(target)
     result = subprocess.run(
-        ["node", "tests/browser/build-pwa-fixture.mjs", str(directory), version],
-        cwd=ROOT, text=True, capture_output=True, check=True, timeout=120, env=environment,
+        command, cwd=ROOT, encoding="utf-8", capture_output=True, timeout=240, env=environment,
     )
-    return json.loads(result.stdout.strip().splitlines()[-1])["build"]
+    if result.returncode:
+        raise RuntimeError(f"PWA build failed in {directory} ({version})\n{result.stdout[-2000:]}\n{result.stderr}")
+    if not runtime_only:
+        return json.loads(result.stdout.strip().splitlines()[-1])["build"]
 
 
 class Handler(SimpleHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
     unavailable = False
     drop_connections = False
     runtime_requests = []
+    manifest_responses = []
     blocked_runtime_prefixes = ()
     request_lock = threading.Lock()
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map,
@@ -79,6 +88,23 @@ class Handler(SimpleHTTPRequestHandler):
         if self.unavailable:
             self.send_error(503, "Simulated server outage")
             return
+        if path.endswith("/runtime-manifest.json"):
+            # A fresh HTTP cache entry must still be revalidated before use.
+            body = Path(self.translate_path(path)).read_bytes()
+            etag = '"' + hashlib.sha256(body).hexdigest() + '"'
+            status = 304 if self.headers.get("If-None-Match") == etag else 200
+            with self.request_lock:
+                self.manifest_responses.append(status)
+            self.send_response(status)
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", "private, max-age=3600")
+            if status == 200:
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+            super().end_headers()
+            if status == 200:
+                self.wfile.write(body)
+            return
         super().do_GET()
 
     def end_headers(self):
@@ -89,11 +115,53 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
 
+def watch_errors(page, errors):
+    page.on("pageerror", lambda error: errors.append((error, Handler.drop_connections)))
+
+
+def assert_no_page_errors(errors, engine, origin, corrupt_wasm=None):
+    # WebKit also emits two stackless pageerrors for a Service Worker
+    # respondWith rejection caught by fetch. Account only for the exact
+    # injected fault and URL together. All script exceptions still fail.
+    offline = {origin + mount + name for mount in ("", "nested/")
+               for name in ("site-manifest.json", "release-catalog.json", "runtime-manifest.json")}
+    unexpected = []
+    while errors:
+        error, outage = errors.pop(0)
+        if engine.name == "webkit" and not error.stack and errors and error.name == "FetchEvent.respondWith received an error":
+            target, _ = errors[0]
+            if not target.stack and target.name == "Fetch API cannot load http":
+                url = "http:/" + target.message.removesuffix(".")
+                if (outage and url in offline and error.message == "TypeError: Load failed" or
+                        url == corrupt_wasm and error.message == "RuntimeIntegrityError: Runtime integrity mismatch: empty.wasm"):
+                    errors.pop(0)
+                    print(json.dumps({"worker_fault": url, "reason": error.message}), flush=True)
+                    continue
+        unexpected.append([error.name, error.message, error.stack])
+    assert not unexpected, json.dumps(unexpected, ensure_ascii=False)
+
+
+def settle_webkit(page):
+    # SW update and brand age requests can outlive UI boot. WebKit reports
+    # their cancellation on navigation, close or network loss as a pageerror.
+    if page.context.browser.browser_type.name == "webkit":
+        page.wait_for_load_state("networkidle")
+
+
 def boot(page, url):
     page.goto(url, wait_until="load", timeout=45000)
     page.wait_for_function("window.__eaglerBoot?.done === true", timeout=30000)
     assert page.locator("#pwaOpen").count() == 0, "retired install/offline controls are still present"
-    page.evaluate("document.querySelector('#firstUseNoticeDialog')?.close()")
+    if page.locator("#firstUseNoticeDialog[open]").count():
+        page.locator("#firstUseNoticeClose").click()
+        page.locator("#firstUseNoticeDialog").wait_for(state="hidden")
+    settle_webkit(page)
+
+
+def open_notice(page):
+    page.locator("#mastheadHelpToggle").click()
+    page.locator("#firstUseNoticeOpen").click()
+    page.locator("#firstUseNoticeDialog[open]").wait_for(state="visible")
 
 
 def wait_async(page, expression, timeout=45000):
@@ -134,22 +202,39 @@ def status(page):
     }""")
 
 
-def launch_fixture(page, origin, version):
-    selected = page.evaluate("""async base => {
+def prepare_fixture(page, origin, *, capture_error=False, **options):
+    return page.evaluate_handle("""async ([base, captureError, options]) => {
         const { prepareRuntimeLaunch } = await import(base + 'fixture/launcher/runtime-launch.mjs');
-        return await prepareRuntimeLaunch('runtime/pwa-test/runtime.html?runtimeEpoch=1', {baseUrl: base});
-    }""", origin)
-    assert len(selected["generation"]) == 64
-    assert "/" + selected["generation"] + "/" in selected["url"]
-    page.evaluate("""url => {
-        document.querySelector('#pwaFixtureFrame')?.remove();
-        const frame = document.createElement('iframe');
-        frame.id = 'pwaFixtureFrame'; frame.src = url; document.body.append(frame);
-    }""", selected["url"])
-    page.wait_for_function("""version => document.querySelector('#pwaFixtureFrame')?.contentWindow?.fixtureVersion === version""",
-                           arg=version, timeout=20000)
-    page.locator("#pwaFixtureFrame").evaluate("element => element.remove()")
-    return selected
+        const registration = await navigator.serviceWorker.getRegistration(base);
+        if (registration?.scope !== base || !registration.active) throw new Error("Missing App Shell worker");
+        const request = prepareRuntimeLaunch('runtime/pwa-test/runtime.html?runtimeEpoch=1',
+            {baseUrl: base, worker: registration.active, ...options});
+        // Catch expected rejections in the page. Firefox also reports an
+        // uncaught rejection sent back to the driver through pageerror.
+        return captureError ? request.then(({generation}) => ({generation}), error => ({error: String(error)})) : request;
+    }""", [origin, capture_error, options])
+
+
+def launch_fixture(page, origin, version, frame_id=None):
+    selected = prepare_fixture(page, origin)
+    target = frame_id or "pwaFixtureFrame"
+    try:
+        info = selected.evaluate("({url, generation, cached}) => ({url, generation, cached})")
+        assert info["cached"] and len(info["generation"]) == 64, info
+        assert "/" + info["generation"] + "/" in info["url"], info
+        page.evaluate("""([url, id]) => {
+            const frame = document.createElement('iframe');
+            frame.id = id; frame.src = url; document.body.append(frame);
+        }""", [info["url"], target])
+        page.wait_for_function("id => !!document.getElementById(id)?.contentWindow?.fixtureVersion",
+                               arg=target, timeout=30000)
+        actual = page.evaluate("id => document.getElementById(id).contentWindow.fixtureVersion", target)
+        assert actual == version, (actual, version, info)
+        return selected.evaluate("program => program.checkForUpdate?.() ?? null")
+    finally:
+        selected.dispose()
+        if frame_id is None:
+            page.evaluate("document.querySelector('#pwaFixtureFrame')?.remove()")
 
 
 def runtime_file(site, name, group="runtime/pwa-test/"):
@@ -204,6 +289,23 @@ def assert_network_unavailable(page, origin):
     assert failed, "negative control reached the network during the outage"
 
 
+def fixture_server(site):
+    probe = site / "pwa-probe"
+    probe.mkdir(parents=True)
+    (probe / "index.html").write_text("<!doctype html><title>Independent SW probe</title>", encoding="utf-8")
+    (probe / "sw.js").write_text("""self.addEventListener('fetch', event => {
+    if (new URL(event.request.url).pathname.endsWith('/literal'))
+        event.respondWith(new Response('<!doctype html><h1>Literal worker response</h1>',
+            { headers: { 'Content-Type': 'text/html' } }));
+});""", encoding="utf-8")
+    with Handler.request_lock:
+        Handler.runtime_requests.clear()
+        Handler.manifest_responses.clear()
+    server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Handler, directory=str(site)))
+    return server, {**os.environ, "EAGLER_PWA_TEST_ORIGIN": f"http://127.0.0.1:{server.server_port}",
+                    "EAGLER_PWA_TEST_SITE_ROOT": str(site)}
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--browser", choices=["chromium", "webkit", "firefox"], required=True)
@@ -214,33 +316,13 @@ def main():
     with tempfile.TemporaryDirectory(prefix="eagler-pwa-") as temporary:
         work = Path(temporary)
         site = work / "site"
-        server = None
-        fixture_environment = None
-        if target == "react":
-            # Reserve the original ephemeral loopback server before compiling
-            # exact-origin metadata. Serving still starts at the original point.
-            server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Handler, directory=str(site)))
-            fixture_environment = {**os.environ,
-                                   "EAGLER_PWA_TEST_ORIGIN": f"http://127.0.0.1:{server.server_port}",
-                                   "EAGLER_PWA_TEST_SITE_ROOT": str(site)}
+        server, fixture_environment = fixture_server(site)
         try:
             build_a = build(site, "a", fixture_environment)
-            build(site / "nested", "a", fixture_environment)
-            probe = site / "pwa-probe"
-            probe.mkdir()
-            (probe / "index.html").write_text("<!doctype html><title>Independent SW probe</title>", encoding="utf-8")
-            (probe / "sw.js").write_text("""self.addEventListener('fetch', event => {
-            if (new URL(event.request.url).pathname.endsWith('/literal'))
-                event.respondWith(new Response('<!doctype html><h1>Literal worker response</h1>',
-                    { headers: { 'Content-Type': 'text/html' } }));
-        });""", encoding="utf-8")
-            with Handler.request_lock:
-                Handler.runtime_requests.clear()
+            nested_build = build(site / "nested", "a", fixture_environment)
         except BaseException:
-            if server is not None:
-                server.server_close()
+            server.server_close()
             raise
-        server = server or ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Handler, directory=str(site)))
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         origin = f"http://127.0.0.1:{server.server_port}/"
@@ -259,8 +341,8 @@ def main():
 
                 print(json.dumps({"browser": args.browser, "outage_mode": outage_mode,
                                   "device_airplane_mode_verified": False}), flush=True)
-                context = engine.launch_persistent_context(str(work / "profile"), headless=True, **browser_options(engine))
-                context.on("page", lambda page: page.on("pageerror", lambda error: errors.append(str(error))))
+                context = engine.launch_persistent_context(str(work / "profile"), headless=True, locale="zh-CN", **browser_options(engine))
+                context.on("page", lambda page: watch_errors(page, errors))
                 page = context.new_page()
                 boot(page, origin)
                 wait_async(page, """async () => {
@@ -294,7 +376,7 @@ def main():
                     if ('serviceWorker' in navigator) navigator.serviceWorker.register = () => { throw new DOMException('blocked', 'SecurityError'); };
                 })();""")
                 restricted_page = restricted.new_page()
-                restricted_page.on("pageerror", lambda error: errors.append(str(error)))
+                watch_errors(restricted_page, errors)
                 boot(restricted_page, origin)
                 restricted.close()
                 mark("restricted-optional-APIs")
@@ -302,17 +384,9 @@ def main():
                 boot(page, origin)
                 assert Handler.runtime_hits() == [], "visiting the Launcher must not prepare games"
                 # Cache, but do not launch, the fixture before going offline.
-                result = page.evaluate("""async () => {
-                    const r = await navigator.serviceWorker.getRegistration('./');
-                    const paths = ['runtime.html', 'boot.mjs', 'empty.wasm'].map(p => 'runtime/pwa-test/' + p);
-                    const channel = new MessageChannel();
-                    return await new Promise((resolve, reject) => {
-                        const timer = setTimeout(() => reject(new Error('Runtime cache timeout')), 15000);
-                        channel.port1.onmessage = e => { clearTimeout(timer); channel.port1.close(); resolve(e.data); };
-                        r.active.postMessage({ type: 'CACHE_APP_SHELL_PATHS', paths }, [channel.port2]);
-                    });
-                }""")
-                assert result["ok"]
+                prepared = prepare_fixture(page, origin)
+                assert prepared.evaluate("program => program.cached")
+                prepared.dispose()
                 assert status(page)["runtimeGroups"] == ["runtime/pwa-test/"]
                 assert Handler.runtime_hits("/runtime/pwa-unused/") == []
                 set_outage(context, True)
@@ -324,18 +398,27 @@ def main():
                 # Establish another SW scope; root cache GC must not delete it.
                 nested = context.new_page()
                 boot(nested, origin + "nested/")
-                wait_async(nested, """async () => (await navigator.serviceWorker.getRegistration('./'))?.active?.state === 'activated'""")
+                # Before installation getRegistration can resolve to the parent scope.
+                wait_async(nested, """async () => {
+                    const registration = await navigator.serviceWorker.getRegistration('./');
+                    return registration?.scope === new URL('./', location.href).href
+                        && registration.active?.state === 'activated';
+                }""")
                 boot(nested, origin + "nested/")
+                assert nested.evaluate("navigator.serviceWorker.controller?.scriptURL") == origin + "nested/app-shell-sw.js"
+                assert status(nested)["build"] == nested_build
+                assert status(nested)["runtimeGroups"] == []
                 nested.close()
+                mark("nested-scope-has-independent-controller-and-cache")
                 other = context.new_page()
                 boot(other, origin)
-                other.evaluate("document.querySelector('#decisionDialog').showModal()")
+                open_notice(other)
                 other.evaluate("window.__oldPageMarker = true")
                 before_update = Handler.runtime_hits()
                 build_b = build(site, "b", fixture_environment)
                 # A broken unselected game cannot block the Launcher update.
                 Handler.blocked_runtime_prefixes = ("/runtime/pwa-unused/",)
-                page.evaluate("document.querySelector('#decisionDialog').showModal()")
+                open_notice(page)
                 page.evaluate("async () => (await navigator.serviceWorker.getRegistration('./')).update()")
                 wait_async(page, """async () => !!(await navigator.serviceWorker.getRegistration('./'))?.waiting""")
                 page.wait_for_function("""() => {
@@ -344,16 +427,17 @@ def main():
                 }""")
                 assert status(page)["build"] == build_a
                 assert status(other)["build"] == build_a
+                mark("help-menu-notice-defers-shell-update")
                 assert Handler.runtime_hits() == before_update, "SW update eagerly fetched Runtime bytes"
                 # The current page stays on A during its own operation, then
                 # activates B while another old page is still open.
-                with page.expect_navigation(wait_until="load", timeout=30000):
-                    page.evaluate("document.querySelector('#decisionDialog').close()")
-                page.wait_for_function("window.__eaglerBoot?.done === true", timeout=30000)
-                page.evaluate("document.querySelector('#firstUseNoticeDialog')?.close()")
+                # Closing the notice can traverse history before the real reload.
+                page.locator("#firstUseNoticeClose").click()
+                page.wait_for_function("""() => window.__eaglerBoot?.done === true &&
+                    document.querySelector('meta[name=pwa-fixture-shell]')?.content === 'b'""", timeout=45000)
+                settle_webkit(page)
                 assert status(page)["build"] == build_b
-                assert page.evaluate("document.querySelector('meta[name=pwa-fixture-shell]')?.content === 'b'")
-                assert other.evaluate("window.__oldPageMarker === true && document.querySelector('#decisionDialog').open && document.querySelector('meta[name=pwa-fixture-shell]')?.content === 'a'")
+                assert other.evaluate("window.__oldPageMarker === true && document.querySelector('#firstUseNoticeDialog').open && document.querySelector('meta[name=pwa-fixture-shell]')?.content === 'a'")
                 mark("current-page-auto-activation-with-other-old-page-open")
                 assert Handler.runtime_hits() == before_update, "activation eagerly fetched Runtime bytes"
                 mark("shell-update-with-broken-unselected-Runtime-fetches-no-Runtimes")
@@ -366,7 +450,9 @@ def main():
                 assert_network_unavailable(page, origin)
                 mark("new-page-offline-launch-with-other-old-page-open")
                 set_outage(context, False)
-                launch_fixture(page, origin, "b")  # fetch the selected group's new dependencies now
+                update = launch_fixture(page, origin, "a")
+                assert update is not None
+                launch_fixture(page, origin, "b")
                 assert len(Handler.runtime_hits("/runtime/pwa-test/")) > len(before_update)
                 assert Handler.runtime_hits("/runtime/pwa-unused/") == [], "launch fetched another Runtime"
                 assert other.evaluate("window.__oldPageMarker === true")
@@ -383,6 +469,8 @@ def main():
                 launch_fixture(page, origin, "b")
                 mark("updated-runtime-and-new-dependency-offline")
                 boot(page, origin + "nested/")
+                assert status(page)["build"] == nested_build
+                assert status(page)["runtimeGroups"] == []
                 mark("nested-scope-cache-survives-root-update")
                 set_outage(context, False)
                 boot(page, origin)
@@ -409,10 +497,10 @@ def main():
                 context.close()
                 # Persistent profile, fresh browser process, no reachable server.
                 Handler.drop_connections = True
-                cold = engine.launch_persistent_context(str(work / "profile"), headless=True, **browser_options(engine))
+                cold = engine.launch_persistent_context(str(work / "profile"), headless=True, locale="zh-CN", **browser_options(engine))
                 set_outage(cold, True)
                 cold_page = cold.new_page()
-                cold_page.on("pageerror", lambda error: errors.append(str(error)))
+                watch_errors(cold_page, errors)
                 boot(cold_page, origin)
                 launch_fixture(cold_page, origin, "b")
                 assert_network_unavailable(cold_page, origin)
@@ -420,7 +508,7 @@ def main():
                 assert Handler.runtime_hits("/nested/runtime/") == []
                 cold.close()
                 mark("fresh-browser-process-offline-launch")
-                assert not errors, json.dumps(errors, ensure_ascii=False)
+                assert_no_page_errors(errors, engine, origin)
                 print(json.dumps({"browser": args.browser, "pass": True, "outage_mode": outage_mode,
                                   "coverage": "real Launcher + production SW + synthetic iframe/ESM/WASM; not real games or physical iOS"}))
         finally:

@@ -40,7 +40,7 @@ resolveWorker(null);
 const first=await pending;
 assert.equal(first.generation,B.descriptor.generation);assert.equal(first.cached,false);
 assert.equal(new URL(first.url).searchParams.get("gameGeneration"),"package-id","code generation must not replace game DATA identity");
-assert.equal(requests[0].cache,'no-store','the mutable manifest must bypass HTTP caches');
+assert.equal(requests[0].cache,'no-cache','the mutable manifest must revalidate even a fresh HTTP cache entry');
 assert.ok(requests.slice(1).every(request=>request.cache==='reload' && request.redirect==='error'),'verified fallback populates the immutable HTTP cache');
 assert.ok(requests.slice(1).every(request=>request.url.startsWith(baseUrl+root+B.descriptor.generation+"/")));
 bad=true;
