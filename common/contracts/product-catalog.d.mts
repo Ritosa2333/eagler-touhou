@@ -892,6 +892,7 @@ export declare const PRODUCT_GAMES: Readonly<{
             challengeKeepBullets: true;
             gameplay: "cooperative";
             inputTiming: Readonly<{
+                fixedPrediction: true;
                 rollbackLimit: 12;
                 sendPredictionLimit: 12;
                 measuredStartup: true;

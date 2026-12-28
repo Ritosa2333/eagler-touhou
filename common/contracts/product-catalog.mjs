@@ -774,7 +774,7 @@ export const PRODUCT_GAMES = Object.freeze({
             spectatorStage: Object.freeze({marker: "M", schema: 2, retainRun: true, roots: Object.freeze([1, 7]), useByteBudget: true}),
             titleKey: "game.title.th13mp", gameOwnsRoomSocket: true,
             gameplay: "cooperative", challengeKeepBullets: true,
-            inputTiming: Object.freeze({ rollbackLimit: 12, sendPredictionLimit: 12, measuredStartup: true, manualDelayLimit: 9 }),
+            inputTiming: Object.freeze({ fixedPrediction: true, rollbackLimit: 12, sendPredictionLimit: 12, measuredStartup: true, manualDelayLimit: 9 }),
             playerCounts: STANDARD_MULTIPLAYER_PLAYER_COUNTS, difficulties: STANDARD_MULTIPLAYER_DIFFICULTIES,
             loadouts: TH13_MULTIPLAYER_LOADOUTS, peerTransportGlobal: "__th13PeerTransport",
             nativeTag: "th13mp",
