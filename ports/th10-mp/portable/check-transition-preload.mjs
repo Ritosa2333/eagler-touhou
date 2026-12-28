@@ -1,3 +1,4 @@
+import {sdlProgramFiles} from '../../../common/contracts/product-catalog.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -5,7 +6,12 @@ import {launchBrowser} from '../../../tools/browser/launch.mjs';
 const game=process.argv.includes('--th08')?'th08':'th10',base='http://127.0.0.1:'+(game==='th08'?8095:8093),out='web/artifacts/architecture-candidate/validation',browser=await launchBrowser(),runs=[];
 try{for(const baseline of [true,false]){
  const context=await browser.newContext({viewport:{width:800,height:600}}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.stack));await page.addInitScript(()=>{Date.now=()=>100000;});
- if(baseline)for(const ext of ['wasm','mjs'])await page.route('**/'+game+'-sdl.'+ext,r=>r.fulfill({contentType:ext==='wasm'?'application/wasm':'text/javascript',body:readFileSync('web/artifacts/sdl-release/site/runtime/'+game+'/'+game+'-sdl.'+ext)}));
+ if(baseline){
+  const site='web/artifacts/sdl-release/site/',directory='runtime/'+game+'/';
+  const files=JSON.parse(readFileSync(site+'files.json'));
+  const recorded=sdlProgramFiles(game,name=>Object.hasOwn(files,directory+name)),current=sdlProgramFiles(game);
+  for(const role of ['wasm','loader'])await page.route('**/'+current[role],r=>r.fulfill({contentType:role==='wasm'?'application/wasm':'text/javascript',body:readFileSync(site+directory+recorded[role])}));
+ }
  await page.goto(base+'/runtime/'+game+'/'+game+'.html?manual=1');await page.waitForFunction(game=>window['__'+game+'Runtime'],game,{timeout:120000});
  await page.evaluate(async game=>{
   const r=window['__'+game+'Runtime'],c=r.core;let app;if(game==='th08'){await r.launch();app=r.app;}else app=c.sdl_game_open(0,Date.now()&65535);

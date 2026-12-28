@@ -5,7 +5,7 @@ import {existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import {tmpdir} from 'node:os';
 import {resolve} from 'node:path';
 import test from 'node:test';
-import {PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
+import {sdlProgramFiles} from '../../common/contracts/product-catalog.mjs';
 import {programFunctions, wasmFixture} from './sdl-program-fixture.mjs';
 
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -16,8 +16,7 @@ for (const game of ['th08', 'th10']) {
     const directory = mkdtempSync(resolve(tmpdir(), 'standalone-package-'));
     t.after(() => rmSync(directory, {force: true, recursive: true}));
     const output = resolve(directory, 'runtime');
-    const wasm = PRODUCT_GAMES[game].runtimeAssets.find(name => name.endsWith('.wasm'));
-    const loader = wasm.replace(/\.wasm$/, '.mjs');
+    const {loader, wasm} = sdlProgramFiles(game);
     const source = 'web/cpp/game/' + readdirSync(resolve(port, 'web/cpp/game')).find(name => name.endsWith('.cpp'));
     const env = {...process.env, [game.toUpperCase() + '_OUTPUT']: directory, EAGLER_FONT_ROOT: directory,
       EAGLER_RUNTIME_OUTPUT: output, EAGLER_COMMON_ROOT: resolve(port, '../../common')};

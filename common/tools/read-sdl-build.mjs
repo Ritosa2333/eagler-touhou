@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
+import {sdlProgramFiles} from '../contracts/product-catalog.mjs';
 import {inspectSdlRuntime} from '../contracts/sdl-runtime-identity.mjs';
 
 export function sha256(bytes) {
@@ -28,8 +29,9 @@ export function readSdlBuild(root, buildRoot, game, profile, labExports) {
       throw Error('Rebuild modified source: ' + name);
     }
   }
-  const wasm = readFileSync(resolve(buildRoot, game + '-sdl.wasm'));
-  const loader = readFileSync(resolve(buildRoot, game + '-sdl.mjs'));
+  const program = sdlProgramFiles(game);
+  const wasm = readFileSync(resolve(buildRoot, program.wasm));
+  const loader = readFileSync(resolve(buildRoot, program.loader));
   if (sha256(wasm) !== build.sha256 || sha256(loader) !== build.loaderSha256) {
     throw Error(game + ': Build identity mismatch');
   }
@@ -38,5 +40,5 @@ export function readSdlBuild(root, buildRoot, game, profile, labExports) {
   if (declared.size !== binary.names.length || binary.names.some(name => !declared.has(name))) {
     throw Error(game + ': Build manifest export inventory does not match WASM');
   }
-  return {build, wasm, loader, binary};
+  return {build, program, wasm, loader, binary};
 }

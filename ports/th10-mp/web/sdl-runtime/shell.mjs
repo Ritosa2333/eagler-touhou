@@ -2,7 +2,7 @@
 // Game construction, input, timing, rendering, text and sound belong to C++.
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import {installStartupBranding} from './startup-branding.mjs';
-import createModule from './th10-sdl.mjs';
+import createModule from './th10.mjs';
 import {createOptionalPractice} from './practice-loader.mjs';
 import {bindOutsideTouches} from './eagler-host.mjs';
 import {createReplayFilePolicy} from './replay-file-policy.mjs';
@@ -583,7 +583,7 @@ const initialized=(async()=>{
  }
  let audioContext;try{audioContext=parent.__touhouAudioContext||parent.__th10AudioContext;}catch{}
  Module=await createModule({canvas,noInitialRun:true,resetBrowserKeyboard:()=>keyboard.clear(),...(audioContext?{SDL3:{audioContext}}:{}),print:console.log,printErr:console.error,
-  instantiateWasm(imports,ready){return WebAssembly.instantiateStreaming(fetch('./th10-sdl.wasm'),imports).then(({instance,module})=>{core=instance.exports;ready(instance,module);return core;});}
+  instantiateWasm(imports,ready){return WebAssembly.instantiateStreaming(fetch('./th10.wasm'),imports).then(({instance,module})=>{core=instance.exports;ready(instance,module);return core;});}
  });
  roomHud=createRoomHud?.({module:Module,heap:()=>new Uint8Array(core.memory.buffer),clearKeys:()=>keyboard.clear(),onReturn:()=>void stop().catch(error)});
  if(roomHud)window.__eaglerRoomHud=roomHud;

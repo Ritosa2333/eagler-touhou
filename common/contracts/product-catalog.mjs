@@ -558,8 +558,7 @@ export const PRODUCT_GAMES = Object.freeze({
             "practice-config.mjs",
             "practice-sections.mjs",
             "motion-replay.mjs",
-            "th10-sdl.mjs",
-            "th10-sdl.wasm",
+            ...modulePair("th10"),
             "resources.json",
             "fonts/blend.bin",
             "fonts/codepages.bin",
@@ -1082,6 +1081,33 @@ const productGameEntries = Object.entries(PRODUCT_GAMES);
 const multiplayerProductGames = Object.freeze(Object.fromEntries(productGameEntries
     .filter((entry) => "multiplayerRuntime" in entry[1] && "multiplayer" in entry[1])
     .map(([gameId]) => [`${gameId}mp`, gameId])));
+function modulePair(stem) {
+    return [stem + ".mjs", stem + ".wasm"];
+}
+
+export function runtimeAssetNames(game, variant = "normal", hasFile) {
+    const product = PRODUCT_GAMES[game];
+    const required = variant === "multiplayer" ? product.multiplayerRuntimeAssets ?? product.runtimeAssets : product.runtimeAssets;
+    if (game !== "th10" || !hasFile) return required;
+    const previous = modulePair(game + "-sdl");
+    if (!previous.some(hasFile)) return required;
+    const current = modulePair(game);
+    if (!previous.every(hasFile) || current.some(hasFile)) {
+        throw new Error("th10: incomplete or mixed Runtime program");
+    }
+    return required.map(name => current.includes(name) ? previous[current.indexOf(name)] : name);
+}
+
+export function sdlProgramFiles(game, hasFile) {
+    const assets = runtimeAssetNames(game, "normal", hasFile);
+    const pairs = assets.filter(name => name.endsWith(".wasm"))
+        .map(name => modulePair(name.slice(0, -5)))
+        .filter(([loader]) => assets.includes(loader));
+    if (pairs.length !== 1) throw new Error(game + ": expected one SDL program pair");
+    const [loader, wasm] = pairs[0];
+    return {loader, wasm, symbols: loader + ".symbols"};
+}
+
 export const PRODUCT_IDS = Object.freeze([
     ...Object.keys(PRODUCT_GAMES),
     ...Object.keys(multiplayerProductGames),

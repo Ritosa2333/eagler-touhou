@@ -1,3 +1,4 @@
+import {sdlProgramFiles} from '../../../../common/contracts/product-catalog.mjs';
 // Run the two immutable-golden daily lanes against one identified SP Runtime.
 // No oracle operation, build mutation, expected-data update or tick cropping.
 import {fork,spawn,execFileSync} from 'node:child_process';
@@ -17,6 +18,8 @@ const hash=path=>createHash('sha256').update(readFileSync(path)).digest('hex');
 const buildPath=resolve(root,'web/artifacts/presentation-lab/build.json');
 const build=JSON.parse(readFileSync(buildPath));
 const runtime=resolve(root,'artifacts/presentation-lab/runtime');
+const {files} = JSON.parse(readFileSync(resolve(runtime, 'runtime-files.json')));
+const {wasm} = sdlProgramFiles('th10', name => Object.hasOwn(files, name));
 const fixtureRoot=resolve(process.env.TH10_REPLAY_FIXTURE_ROOT||resolve(root,'tools/replay-verifier/fixtures/original'));
 const corpus=JSON.parse(readFileSync(resolve(root,'tools/replay-verifier/corpus.json')));
 const report={schema:'th10/replay-daily-run/v1',id,passed:false,phase:'starting',pid:process.pid,
@@ -24,7 +27,7 @@ const report={schema:'th10/replay-daily-run/v1',id,passed:false,phase:'starting'
 const save=()=>writeFileSync(resolve(out,'run.json'),JSON.stringify(report,null,2)+'\n');
 save();
 if(build.profile!=='presentation-lab'||build.variant!=='normal'||!build.diagnostic||
-   hash(resolve(runtime,'th10-sdl.wasm'))!==build.sha256)throw Error('Mixed daily Runtime');
+   hash(resolve(runtime,wasm))!==build.sha256)throw Error('Mixed daily Runtime');
 for(const [name,expected] of Object.entries(build.sourceFiles))
   if(hash(resolve(root,name))!==expected)throw Error('Rebuild candidate source: '+name);
 const workspace=process.env.EAGLER_WORKSPACE||[resolve(root,'..'),resolve(root,'../..')]
@@ -92,7 +95,7 @@ try{
   await run('compare',['tools/replay-verifier/run-daily-gate.mjs','--capture-root',out,
     '--common-root','../../common','--report',resolve(out,'daily-result.json')],120000);
   if(!JSON.parse(readFileSync(resolve(out,'daily-result.json'))).passed)throw Error('Daily comparison did not pass');
-  if(hash(resolve(runtime,'th10-sdl.wasm'))!==build.sha256||
+  if(hash(resolve(runtime,wasm))!==build.sha256||
      hash(resolve(runtime,'runtime-files.json'))!==report.runtimeInventory)throw Error('Runtime changed during daily suite');
   report.passed=true;report.phase='completed';
 }catch(error){report.error=String(error);report.phase='failed';process.exitCode=1;}

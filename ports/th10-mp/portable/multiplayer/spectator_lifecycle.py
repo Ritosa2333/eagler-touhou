@@ -32,7 +32,7 @@ def run(*, pages, viewer, setup, call, advance_sources, url, spectator_url,
         raise AssertionError((label, state()))
 
     def identity():
-        actual = call(viewer, """async()=>{const bytes=await(await fetch('/th10-sdl.wasm',{cache:'no-store'})).arrayBuffer();
+        actual = call(viewer, """async()=>{const bytes=await(await fetch('/th10.wasm',{cache:'no-store'})).arrayBuffer();
           return [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(v=>v.toString(16).padStart(2,'0')).join('');}""")
         expected = call(viewer, 'multiplayerSmoke.identity()')['wasmSha256']
         assert actual == expected, (actual, expected)

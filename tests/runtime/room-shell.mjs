@@ -1,3 +1,4 @@
+import {sdlProgramFiles} from '../../common/contracts/product-catalog.mjs';
 import assert from 'node:assert/strict';
 import {registerHooks} from 'node:module';
 import {pathToFileURL} from 'node:url';
@@ -40,7 +41,7 @@ globalThis.testModule = async options => {
 };
 
 const stubs = new Map([
-  ['./' + game + '-sdl.mjs', 'export default globalThis.testModule'],
+  ['./' + sdlProgramFiles(game).loader, 'export default globalThis.testModule'],
   ['./startup-branding.mjs', 'export function installStartupBranding() {}'],
   ['./practice.mjs', 'export function createPractice() {}'],
   ['./practice-loader.mjs', 'export function createOptionalPractice() {}'],

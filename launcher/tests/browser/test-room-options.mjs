@@ -1,8 +1,9 @@
 // Production room preview | real menu navigation and native option changes.
 // ROOM_OPTIONS_INPUTS supplies locally owned DATA and the selected Runtime roots.
+import {runtimeAssetNames} from '../../../common/contracts/product-catalog.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
-import {readFile,writeFile,mkdir} from 'node:fs/promises';
+import {readFile,writeFile,mkdir,readdir} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {createHash} from 'node:crypto';
 import puppeteer from 'puppeteer-core';
@@ -23,7 +24,9 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms));
 try{for(const game of selected){
  const entry=inputs.games[game],runtime=resolve(entry.runtime),data=await readFile(entry.data),errors=[];
  const report={game,release:inputs.release||null,runtime,dataSha256:createHash('sha256').update(data).digest('hex'),errors};
- const wasmName=['th08','th10','th11'].includes(game)?game+'-sdl.wasm':game+'.wasm';
+ const files = new Set(await readdir(runtime));
+ const wasmName = runtimeAssetNames(game, 'multiplayer', name => files.has(name)).find(name => name.endsWith('.wasm'));
+ assert(wasmName, game + ': missing room program');
  report.wasmSha256=createHash('sha256').update(await readFile(resolve(runtime,wasmName))).digest('hex');
  const html=`<!doctype html><meta charset="utf-8"><style>body{margin:0}iframe{width:640px;height:480px;border:0}</style><script>
  window.events=[];window.__eaglerPrepareManagedRuntimeDataV1=async()=>{const buffer=await(await fetch('/data')).arrayBuffer();return{buffer,bytes:buffer.byteLength};};

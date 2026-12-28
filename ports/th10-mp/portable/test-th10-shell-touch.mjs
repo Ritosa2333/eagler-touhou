@@ -1,6 +1,7 @@
+import {sdlProgramFiles} from '../../../common/contracts/product-catalog.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {webcrypto} from 'node:crypto';
@@ -13,6 +14,9 @@ import {SourceTextModule,SyntheticModule,createContext} from 'node:vm';
 // for a real queue regression control; all unchanged helpers use this checkout.
 const runtime=resolve(dirname(fileURLToPath(import.meta.url)),'../web/sdl-runtime');
 const sourcePath=process.env.TH10_SHELL_UNDER_TEST||resolve(runtime,'shell.mjs');
+const record=resolve(dirname(sourcePath),'runtime-files.json');
+const inventory=existsSync(record)?JSON.parse(readFileSync(record,'utf8')).files:null;
+const program=sdlProgramFiles('th10',name=>inventory && Object.hasOwn(inventory,name));
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 const gate=()=>{let release;const promise=new Promise(resolve=>{release=resolve;});return {promise,release};};
 async function until(predicate,label){
@@ -95,12 +99,14 @@ async function harness({multiplayer=true,holdInitialization=false,withPractice=f
     performance:{now:()=>3000,mark(){}},indexedDB:{},fetch,
     crypto:{subtle:{async digest(...args){calls.push(['configure-digest']);if(configureBlock)await configureBlock.promise;return webcrypto.subtle.digest(...args);}}},
     console:{log(){},warn(){},debug(){},error:value=>errors.push(String(value))},
+    setInterval:(poll,ms)=>setInterval(poll,ms).unref(),clearInterval,
     queueMicrotask,requestAnimationFrame:callback=>queueMicrotask(()=>callback(3000)),
     setTimeout:callback=>{queueMicrotask(callback);return 1;},clearTimeout(){},
     CustomEvent:class {constructor(type,fields={}){this.type=type;Object.assign(this,fields);}},
     WebAssembly:{instantiateStreaming:async()=>({instance:{exports:core},module:{}})}});
   const mocks={
-    './th10-sdl.mjs':{default:async options=>{await initialization.promise;await options.instantiateWasm({},()=>{});return Module;}},
+    ['./'+program.loader]:{default:async options=>{await initialization.promise;await options.instantiateWasm({},()=>{});return Module;}},
+    './room-hud-bridge.mjs':{createRoomHudBridge:()=>null},
     './practice.mjs':{createPractice:()=>{++native.practiceImports;return {
       configure:options=>calls.push(['practice-configure',!!options.thpracEnabled]),
       clear:()=>calls.push(['practice-clear']),close:()=>calls.push(['practice-close']),tick:()=>calls.push(['practice-tick']),
@@ -116,7 +122,7 @@ async function harness({multiplayer=true,holdInitialization=false,withPractice=f
     './eagler-host.mjs':resolve(runtime,'eagler-host.mjs'),
     './practice-loader.mjs':resolve(runtime,'practice-loader.mjs'),
     // package-eagler.mjs copies these sources into the immutable Runtime.
-    './save-sync.mjs':resolve(runtime,'../../third_party/eagler-common/browser/save-sync.mjs'),
+    './save-sync.mjs':resolve(process.env.EAGLER_COMMON_ROOT??resolve(runtime,'../../../../common'),'browser/save-sync.mjs'),
     './replay-file-policy.mjs':resolve(runtime,'../../portable/browser/replay-file-policy.mjs'),
     './motion-replay.mjs':resolve(runtime,'../../portable/browser/motion-replay.mjs'),
   };

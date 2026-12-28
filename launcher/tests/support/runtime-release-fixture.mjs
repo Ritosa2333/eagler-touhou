@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { PRODUCT_CONTENT } from "../../lib/content-definition.mjs";
-import { PRODUCT_GAMES } from "../../lib/contracts/product-catalog.mjs";
+import { PRODUCT_GAMES, sdlProgramFiles } from "../../lib/contracts/product-catalog.mjs";
 import { RUNTIME_RELEASE_SCHEMA, runtimeStem, sharesRuntime, validateRuntimeReleaseManifest } from "../../lib/runtime-release.mjs";
 import { readFile } from "node:fs/promises";
 import { extractGameDataLayout } from "../../lib/runtime-data-layout.mjs";
@@ -92,13 +92,13 @@ addEventListener('message',event=>{switch(event.data.command){case 'resources': 
             [`${stem}.wasm`]: wasm,
           };
       if (game === 'th08' || game === 'th10') {
-        const name = game + '-sdl.wasm';
+        const {wasm: name, loader} = sdlProgramFiles(game);
         payloads[name] = wasmFixture(programFunctions(game, variant));
         const multiplayer = variant === 'multiplayer';
         payloads['manifest.json'] = Buffer.from(JSON.stringify({
           game, protocol: 'eagler-touhou/1', profile: multiplayer ? variant : 'production',
           variant, features: {multiplayer, thprac: false},
-          execution: {sha256: identity(payloads[name]).sha256, loaderSha256: identity(payloads[game + '-sdl.mjs']).sha256},
+          execution: {sha256: identity(payloads[name]).sha256, loaderSha256: identity(payloads[loader]).sha256},
         }));
       }
       if (preloadBuilds[game]) {

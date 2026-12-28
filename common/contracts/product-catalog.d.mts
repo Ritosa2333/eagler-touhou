@@ -1,3 +1,5 @@
+export declare function runtimeAssetNames(game: keyof typeof PRODUCT_GAMES, variant?: "normal" | "multiplayer", hasFile?: (path: string) => boolean): readonly string[];
+export declare function sdlProgramFiles(game: keyof typeof PRODUCT_GAMES, hasFile?: (path: string) => boolean): {loader: string; wasm: string; symbols: string};
 export declare const HOST_PROTOCOL = "eagler-touhou/1";
 export declare const PRODUCT_FEATURE_POLICY: Readonly<{
     readonly thprac: Readonly<{

@@ -1,3 +1,4 @@
+import {frozenProgram} from './program.mjs';
 // Local real-transport performance/lifecycle runner. The checker explicitly
 // selects RTC or initial WebSocket fallback; neither is a WAN test.
 // --output names the checker JSON; logs/receipt sit beside it.
@@ -140,7 +141,8 @@ try{
  const buildRoot=resolve(buildArg||process.env.TH10_MP_BUILD_ROOT||resolve(root,'web/artifacts',defaultProfile));
  const buildPath=resolve(buildRoot,'build.json'),build=JSON.parse(readFileSync(buildPath));
  if(build.variant!=='multiplayer'||!['multiplayer','multiplayer-fixtures'].includes(build.profile))throw Error('Wrong multiplayer build/profile');
- const wasmPath=resolve(buildRoot,'th10-sdl.wasm'),modulePath=resolve(buildRoot,'th10-sdl.mjs');
+ const program = frozenProgram(buildRoot);
+ const wasmPath=resolve(buildRoot,program.wasm),modulePath=resolve(buildRoot,program.loader);
  const relayPath=resolve(launcher,'server/netplay-relay.mjs'),serverPath=resolve(import.meta.dirname,'serve.mjs');
  const relayHopPath=resolve(import.meta.dirname,'relay-hop-observer.cjs');
  const checkerPath=resolve(import.meta.dirname,checkerArg==='manual-restart'?'check-manual-restart.py':'check-performance.py');

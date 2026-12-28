@@ -5,7 +5,7 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { relative, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { PRODUCT_CONTENT } from "./content-definition.mjs";
-import { PRODUCT_FEATURE_IDS, PRODUCT_GAMES } from "./contracts/product-catalog.mjs";
+import { PRODUCT_FEATURE_IDS, PRODUCT_GAMES, runtimeAssetNames, sdlProgramFiles } from "./contracts/product-catalog.mjs";
 import { extractGameDataLayout } from "./runtime-data-layout.mjs";
 import { assertRuntimeDataShell } from "./runtime-data-provider.mjs";
 import { assertRuntimeProtocolSources } from "./runtime-protocol-shell.mjs";
@@ -17,13 +17,13 @@ const {hasSdlRuntimeContract, inspectSdlRuntime} = await loadCompiledContract('s
 
 export async function verifyRuntimeProgram(root, game, variant, files) {
   if (!hasSdlRuntimeContract(game)) return;
-  const name = game + '-sdl.wasm';
+  const {wasm: name, loader} = sdlProgramFiles(game, path => Object.hasOwn(files, path));
   const multiplayer = variant === 'multiplayer';
   const manifest = JSON.parse(await readFile(resolve(root, 'manifest.json'), 'utf8'));
   if (manifest.game !== game || manifest.profile !== (multiplayer ? 'multiplayer' : 'production') ||
       (manifest.variant ?? 'normal') !== variant || (manifest.features?.multiplayer === true) !== multiplayer ||
       manifest.execution?.sha256 !== files[name]?.sha256 ||
-      manifest.execution?.loaderSha256 !== files[game + '-sdl.mjs']?.sha256) {
+      manifest.execution?.loaderSha256 !== files[loader]?.sha256) {
     throw Error(game + '/' + variant + ': Wrong runtime manifest or executable identity');
   }
   inspectSdlRuntime(await readFile(resolve(root, name)), game, multiplayer ? 'multiplayer' : 'sdl3', manifest.features);
@@ -85,7 +85,7 @@ export function runtimeFileNames(game, files, variant = "normal", {published = f
     if (JSON.stringify(names) !== JSON.stringify(expected)) throw new Error(`${game}: Runtime file set must be HTML/JS/WASM only`);
     return names;
   }
-  const required = variant === "multiplayer" ? product.multiplayerRuntimeAssets ?? product.runtimeAssets : product.runtimeAssets;
+  const required = runtimeAssetNames(game, variant, path => Object.hasOwn(files, path));
   // Published th13 generations used this adapter before the context split.
   // New Runtime packages must supply the current adapter.
   const requiredFiles = published && game === 'th13' && !Object.hasOwn(files, 'context-attributes.mjs') &&

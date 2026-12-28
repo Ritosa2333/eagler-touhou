@@ -20,12 +20,18 @@ if not (runtime/'fonts').is_dir():runtime=root/(a.game+'-eagler')/'build-eagler'
 data=a.data or (root/'games/web-content/th10/th10.data' if a.game=='th10' else next(path for path in (root/(a.game+'-eagler')).glob('*/'+a.game+'.dat') if path.is_file()))
 fixtures=sorted((a.fixtures or ((Path(__file__).resolve().parents[2]/'artifacts/replay-workspace/fixtures'/(a.game+('mp' if a.multiplayer else ''))) if a.multiplayer or a.game in ['th08','th10'] else (web/'reference/assets'))).glob('demo*.rpy'))
 assert fixtures,'Extract the original built-in Demo fixtures first'
-stem=a.game if a.game=='th15' else a.game+'-sdl'
-files={'/module.mjs':build/(stem+'.mjs'),'/module.wasm':build/(stem+'.wasm'),'/game.dat':data}
 build_identity=json.loads((build/'build.json').read_text(encoding='utf-8'))
+if a.game=='th15':
+ loader=build/(a.game+'.mjs')
+else:
+ loaders=[file for file in build.glob('*.mjs') if hashlib.sha256(file.read_bytes()).hexdigest()==build_identity.get('loaderSha256')]
+ if len(loaders)!=1:p.error(f'{build}: expected one loader matching the build identity')
+ loader=loaders[0]
+files={'/module.mjs':loader,'/module.wasm':loader.with_suffix('.wasm'),'/game.dat':data}
 if hashlib.sha256(files['/module.wasm'].read_bytes()).hexdigest()!=build_identity.get('sha256'):p.error(f'{build}: WASM does not match its build identity')
 declared={**build_identity.get('sourceFiles',{}),**build_identity.get('headers',{}),**(build_identity.get('sources',{}) if isinstance(build_identity.get('sources'),dict) else {})}
-native_paths=([f'{a.game}_web/cpp/sdl/GameHost.cpp',f'{a.game}_web/cpp/sdl/LocalReplay.inc'] if a.game in ['th08','th10'] else ['web/cpp/sdl/Application.cpp']+(['web/cpp/sdl/LocalReplay.inc'] if a.multiplayer else []) if a.game=='th11' else ['web/cpp/sdl/BrowserRuntime.cpp','web/cpp/sdl/LocalReplay.inc'])
+source_web='web' if 'web/cpp/sdl/GameHost.cpp' in declared else a.game+'_web'
+native_paths=([f'{source_web}/cpp/sdl/GameHost.cpp',f'{source_web}/cpp/sdl/LocalReplay.inc'] if a.game in ['th08','th10'] else ['web/cpp/sdl/Application.cpp']+(['web/cpp/sdl/LocalReplay.inc'] if a.multiplayer else []) if a.game=='th11' else ['web/cpp/sdl/BrowserRuntime.cpp','web/cpp/sdl/LocalReplay.inc'])
 if a.game=='th08':native_paths+=['web/cpp/game/GameApplication.cpp','web/cpp/game/GameApplication.hpp']
 owner['nativeReplaySources']={}
 for path in native_paths:

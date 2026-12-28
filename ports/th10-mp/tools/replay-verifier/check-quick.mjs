@@ -1,3 +1,4 @@
+import {sdlProgramFiles} from '../../../../common/contracts/product-catalog.mjs';
 // Reproducible SP regression gate: a fresh title-owned Demo capture against
 // immutable original-JIT golden, with bounded child lifetimes and saved logs.
 import {fork,spawn,execFileSync} from 'node:child_process';
@@ -14,6 +15,8 @@ if(existsSync(out))throw Error('Quick directory already exists; preserve earlier
 mkdirSync(out,{recursive:true});
 const hash=path=>createHash('sha256').update(readFileSync(path)).digest('hex');
 const runtime=resolve(root,'artifacts/presentation-lab/runtime');
+const {files} = JSON.parse(readFileSync(resolve(runtime, 'runtime-files.json')));
+const {wasm} = sdlProgramFiles('th10', name => Object.hasOwn(files, name));
 const build=JSON.parse(readFileSync(resolve(root,'web/artifacts/presentation-lab/build.json')));
 const golden=resolve(root,'tools/replay-verifier/golden/manifest.json');
 const report={schema:'th10/replay-quick-run/v1',id,passed:false,phase:'starting',pid:process.pid,
@@ -45,12 +48,12 @@ async function run(name,executable,args,timeoutMs){
 }
 try{
   if(build.profile!=='presentation-lab'||build.variant!=='normal'||!build.diagnostic||
-     hash(resolve(runtime,'th10-sdl.wasm'))!==build.sha256)throw Error('Mixed quick Runtime');
+     hash(resolve(runtime,wasm))!==build.sha256)throw Error('Mixed quick Runtime');
   const verifySource=()=>{
     for(const [name,expected] of Object.entries(build.sourceFiles))
       if(hash(resolve(root,name))!==expected)throw Error('Modified candidate source: '+name);
     if(hash(resolve(runtime,'runtime-files.json'))!==report.runtimeInventory||
-       hash(resolve(runtime,'th10-sdl.wasm'))!==build.sha256)throw Error('Runtime changed during quick suite');
+       hash(resolve(runtime,wasm))!==build.sha256)throw Error('Runtime changed during quick suite');
     if(hash(golden)!==report.goldenManifest)throw Error('Golden manifest changed during quick suite');
   };
   verifySource();

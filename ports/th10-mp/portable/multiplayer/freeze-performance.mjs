@@ -1,3 +1,4 @@
+import {program} from './program.mjs';
 // Freeze a source-identified Runtime before an A/B rebuild. Never overwrite evidence.
 import {existsSync, readFileSync, writeFileSync, mkdirSync, copyFileSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -12,13 +13,14 @@ const target=resolve(root,'artifacts/rollback-performance',label,'runtime');
 if(existsSync(target))throw Error('Frozen Runtime already exists: '+target);
 const sha=path=>createHash('sha256').update(readFileSync(path)).digest('hex');
 const build=JSON.parse(readFileSync(resolve(source,'build.json')));
-if(build.profile!==profile||sha(resolve(source,'th10-sdl.wasm'))!==build.sha256||
-   sha(resolve(source,'th10-sdl.mjs'))!==build.loaderSha256)throw Error('Stale/mixed Runtime');
+if(build.profile!==profile||sha(resolve(source,program.wasm))!==build.sha256||
+   sha(resolve(source,program.loader))!==build.loaderSha256||
+   build.symbolMap?.file!==program.symbols||sha(resolve(source,program.symbols))!==build.symbolMap.sha256)throw Error('Stale/mixed Runtime');
 for(const [path,hash] of Object.entries(build.sourceFiles))
   if(sha(resolve(root,path))!==hash)throw Error('Build/source mismatch: '+path);
 mkdirSync(target,{recursive:true});
 const hashes={};
-for(const name of ['th10-sdl.mjs','th10-sdl.wasm','th10-sdl.mjs.symbols','build.json']){
+for(const name of [program.loader,program.wasm,program.symbols,'build.json']){
   const from=resolve(source,name),to=resolve(target,name);
   copyFileSync(from,to);hashes[name]=sha(to);
   if(hashes[name]!==sha(from))throw Error('Runtime changed while freezing: '+name);

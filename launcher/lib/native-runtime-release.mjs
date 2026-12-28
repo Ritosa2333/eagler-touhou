@@ -1,7 +1,7 @@
 import {createHash, randomUUID} from 'node:crypto';
 import {copyFile, mkdir, readFile, realpath, rename, rm, stat, writeFile} from 'node:fs/promises';
 import {dirname, isAbsolute, relative, resolve} from 'node:path';
-import {gameIdForProduct, HOST_PROTOCOL, isMultiplayerProductId, isProductId, PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
+import {gameIdForProduct, HOST_PROTOCOL, isMultiplayerProductId, isProductId, PRODUCT_GAMES, sdlProgramFiles} from '../../common/contracts/product-catalog.mjs';
 import {createFileIdentityReader} from './file-identity.mjs';
 import {fileSetIdentity, verifyReleaseManifest, writeReleaseManifest} from './release-manifest.mjs';
 
@@ -56,6 +56,15 @@ function webRoot(product) {
   return {game, root:entry.replace(/^\.\//, '').slice(0, entry.replace(/^\.\//, '').lastIndexOf('/') + 1)};
 }
 
+function webExecution(program, game) {
+  const files = new Map(program.files.map(file => [file.path, file]));
+  const programFiles = game === 'th10' ? sdlProgramFiles(game, path => files.has(path)) : null;
+  if (programFiles && !files.has(programFiles.loader)) throw new Error('Native Runtime Web loader is missing');
+  const execution = files.get(programFiles?.wasm ?? game + '.wasm');
+  if (!execution) throw new Error('Native Runtime Web execution is missing');
+  return execution;
+}
+
 async function compatibilityFromReference(reference, product) {
   if (reference?.kind === 'native') {
     const metadata = reference.runtime;
@@ -72,8 +81,7 @@ async function compatibilityFromReference(reference, product) {
   const program = validateRuntimeGeneration(reference);
   if (reference.root !== root || sha(canonicalRuntimePayload(program.entry, program.files)) !== program.generation)
     throw new Error('Native Runtime Web reference mismatch');
-  const execution = program.files.find(file => file.path === game + '.wasm');
-  if (!execution) throw new Error('Native Runtime Web execution is missing');
+  const execution = webExecution(program, game);
   // These are the existing game handshakes: th09 uses 96 bits, the stage games 128.
   const buildWords = Array.from({length:game === 'th09' ? 3 : 4}, (_, i) =>
     Number.parseInt(execution.sha256.slice(i * 8, i * 8 + 8), 16) >>> 0);
@@ -94,7 +102,7 @@ async function readWebCompatibility(input, product, output, identify, observed) 
   const program = await verifyRuntimeGenerationDirectory(site, root, raw);
   if (program.generation !== input.generation) throw new Error('Frozen Web Runtime generation mismatch');
   const reference = {kind:'web', root, ...program}, compatibility = await compatibilityFromReference(reference, product);
-  const execution = program.files.find(file => file.path === game + '.wasm');
+  const execution = webExecution(program, game);
   const manifest = JSON.parse(await readFile(resolve(directory, 'manifest.json'), 'utf8'));
   if (manifest.game !== game || manifest.protocol !== HOST_PROTOCOL) throw new Error('Web Runtime product or protocol mismatch');
   if (game === 'th09') {

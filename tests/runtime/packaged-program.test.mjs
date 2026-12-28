@@ -1,10 +1,12 @@
+import {sdlProgramFiles} from '../../common/contracts/product-catalog.mjs';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {cpSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {resolve} from 'node:path';
 import test from 'node:test';
+import {runtimeFileNames, verifyRuntimeProgram} from '../../launcher/lib/runtime-release.mjs';
 import {writeSyntheticRuntimeRelease} from '../../launcher/tests/support/runtime-release-fixture.mjs';
 import {programFunctions, wasmFixture} from './sdl-program-fixture.mjs';
 
@@ -19,7 +21,7 @@ for (const game of ['th08', 'th10']) {
     const entry = (await writeSyntheticRuntimeRelease(seed, {requiredGames: [game]})).games[game];
     const output = resolve(dir, 'accepted');
     const args = [packageScript, '--games=' + game, '--output=' + output];
-    const program = game + '-sdl.wasm';
+    const program = sdlProgramFiles(game).wasm;
     for (const [variant, source] of [['normal', entry.runtime], ['multiplayer', entry.multiplayerRuntime]]) {
       const target = resolve(dir, variant);
       cpSync(resolve(seed, source.root), target, {recursive: true});
@@ -60,3 +62,25 @@ for (const game of ['th08', 'th10']) {
     }
   });
 }
+
+test('published th10 directories keep their own loader and module together', async t => {
+  const seed = mkdtempSync(resolve(tmpdir(), 'th10-previous-'));
+  t.after(() => rmSync(seed, {recursive: true, force: true}));
+  const {games: {th10}} = await writeSyntheticRuntimeRelease(seed, {requiredGames: ['th10']});
+  for (const [variant, source] of [['normal', th10.runtime], ['multiplayer', th10.multiplayerRuntime]]) {
+    const directory = resolve(seed, source.root);
+    const files = {...source.files};
+    const names = () => runtimeFileNames('th10', files, variant);
+    for (const ext of ['mjs', 'wasm']) {
+      const from = 'th10.' + ext, to = 'th10-sdl.' + ext;
+      renameSync(resolve(directory, from), resolve(directory, to));
+      files[to] = files[from];
+      delete files[from];
+      if (ext === 'mjs') assert.throws(names, /incomplete or mixed/);
+    }
+    await verifyRuntimeProgram(directory, 'th10', variant, files);
+    assert(names().includes('th10-sdl.wasm'));
+    Object.assign(files, source.files);
+    assert.throws(names, /incomplete or mixed/);
+  }
+});

@@ -1,6 +1,6 @@
 import {wasmFixture, programFunctions, roomHud} from '../runtime/sdl-program-fixture.mjs';
 import assert from 'node:assert/strict';
-import {cpSync, mkdtempSync, readdirSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync} from 'node:fs';
+import {cpSync, mkdtempSync, readdirSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync, existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname, join, relative, resolve, sep} from 'node:path';
 import test, {after} from 'node:test';
@@ -44,8 +44,8 @@ function makeFixture(t, {thprac = false} = {}) {
     const compiledExports = [...new Set([...programFunctions('th10', variant), ...exports, ...(thprac ? ['practice_enable'] : [])])];
     const wasm = wasmFixture(compiledExports, variant);
     const loader = Buffer.from('loader:' + variant);
-    write(resolve(buildRoot, 'th10-sdl.wasm'), wasm);
-    write(resolve(buildRoot, 'th10-sdl.mjs'), loader);
+    write(resolve(buildRoot, 'th10.wasm'), wasm);
+    write(resolve(buildRoot, 'th10.mjs'), loader);
     write(resolve(buildRoot, 'browser-services.js'), '');
     write(resolve(buildRoot, 'build.json'), JSON.stringify({
       game: 'th10',
@@ -178,7 +178,7 @@ test('th10-mp checks room controls and excludes test exports in the packaged bin
     [[...roomHud, 'mp_fixture_prepare'], /Fixture mutation export/],
   ]) {
     const binary = wasmFixture(names, 'forged-profile');
-    writeFileSync(resolve(directory, 'th10-sdl.wasm'), binary);
+    writeFileSync(resolve(directory, 'th10.wasm'), binary);
     writeFileSync(path, JSON.stringify({...build, sha256: sha256(binary)}));
     assert.throws(() => packageEagler({root, fonts, args: ['--multiplayer']}), error);
     assert.equal(existsSync(resolve(root, 'build-eagler-multiplayer')), false);
@@ -201,4 +201,41 @@ test('packaging rejects build-variant and artifact-hash mismatches before output
   writeFileSync(buildPath, JSON.stringify({...build, sha256: '0'.repeat(64)}));
   assert.throws(() => packageEagler({root, fonts, args: ['--multiplayer']}), /Build identity mismatch/);
   assert.equal(existsSync(resolve(root, 'build-eagler-multiplayer')), false);
+});
+
+test('repackaging th10 retires only the recorded, unmodified program', t => {
+  const {root, fonts} = makeFixture(t);
+  for (const args of [[], ['--multiplayer']]) {
+    const pack = () => packageEagler({root, fonts, args});
+    const {out} = pack();
+    const extra = resolve(out, 'fonts/msgothic.ttc');
+    writeFileSync(extra, 'untracked');
+    assert.throws(pack, /Unexpected file/);
+    assert.equal(readFileSync(extra, 'utf8'), 'untracked');
+    rmSync(extra);
+    const path = resolve(out, 'runtime-files.json');
+    const previous = JSON.parse(readFileSync(path, 'utf8'));
+    for (const ext of ['mjs', 'wasm']) {
+      const from = 'th10.' + ext, to = 'th10-sdl.' + ext;
+      renameSync(resolve(out, from), resolve(out, to));
+      previous.files[to] = previous.files[from];
+      delete previous.files[from];
+    }
+    writeFileSync(path, JSON.stringify(previous));
+    const loader = resolve(out, 'th10-sdl.mjs'), original = readFileSync(loader);
+    writeFileSync(loader, 'modified');
+    assert.throws(pack, /Modified previous program/);
+    assert.equal(readFileSync(loader, 'utf8'), 'modified');
+    assert(!existsSync(resolve(out, 'th10.wasm')));
+    writeFileSync(loader, original);
+    rmSync(loader);
+    pack();
+    const current = JSON.parse(readFileSync(path, 'utf8'));
+    for (const ext of ['mjs', 'wasm']) {
+      const oldName = 'th10-sdl.' + ext, name = 'th10.' + ext;
+      assert.deepEqual(current.files[name], previous.files[oldName]);
+      assert(!Object.hasOwn(current.files, oldName));
+      assert(!existsSync(resolve(out, oldName)));
+    }
+  }
 });

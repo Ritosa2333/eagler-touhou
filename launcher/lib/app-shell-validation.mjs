@@ -1,7 +1,7 @@
 // Frontend-independent validation for both published entrypoint owners.
 import { APP_SHELL_CONTRACT_SCHEMA, normalizeAppShellPath } from "./app-shell-contract.mjs";
 import { RUNTIME_MANIFEST_FILE } from "./contracts/runtime-generations.mjs";
-import { PRODUCT_GAMES } from "./contracts/product-catalog.mjs";
+import { PRODUCT_GAMES, runtimeAssetNames } from "./contracts/product-catalog.mjs";
 
 export const APP_SHELL_RUNTIME_GLOBS = Object.freeze([
   "runtime/**/*.html",
@@ -13,7 +13,7 @@ export const APP_SHELL_RUNTIME_GLOBS = Object.freeze([
   "runtime/**/fonts/**/*.gz",
 ]);
 
-export function runtimeAppShellPaths(legacyCatalog) {
+export function runtimeAppShellPaths(legacyCatalog, entries) {
   if (!legacyCatalog?.games || typeof legacyCatalog.games !== "object") {
     throw new Error("invalid legacy game catalog");
   }
@@ -28,7 +28,8 @@ export function runtimeAppShellPaths(legacyCatalog) {
       const html = url.pathname.slice(prefix.length);
       if (PRODUCT_GAMES[game]?.runtimeFileLayout === "directory") {
         const directory = html.slice(0, html.lastIndexOf("/") + 1);
-        for (const file of PRODUCT_GAMES[game].runtimeAssets) result.add(directory + file);
+        const hasFile = entries && (file => entries.has(directory + file));
+        for (const file of runtimeAssetNames(game, "normal", hasFile)) result.add(directory + file);
         continue;
       }
       for (const extension of ["html", "js", "wasm"]) {
@@ -50,7 +51,7 @@ export function assertAppShellContract(contract, legacyCatalog, { shellFiles }) 
     if (!entries.has(path)) throw new Error(`App Shell contract omits repository shell file: ${path}`);
   }
   if (contract.schema === "eagler-touhou/app-shell/1") {
-    for (const path of runtimeAppShellPaths(legacyCatalog)) {
+    for (const path of runtimeAppShellPaths(legacyCatalog, entries)) {
       if (!entries.has(path)) throw new Error(`App Shell contract omits Runtime: ${path}`);
     }
   } else {

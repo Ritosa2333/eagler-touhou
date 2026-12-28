@@ -4,8 +4,10 @@ import {printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../
 import {webRoomHudBuild} from '../../../common/tools/web-room-hud.mjs';
 import {existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import {relative, resolve} from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
+const catalog = resolve(commonRoot, 'contracts/product-catalog.mjs');
+const {sdlProgramFiles} = await import(pathToFileURL(catalog).href);
 const builtAt = new Date().toISOString();
 const workspace=resolve(fileURLToPath(new URL('../',import.meta.url))),game='th10',root=resolve(workspace,'web');
 const presentationLab=process.argv.includes('--presentation-lab'),multiplayer=process.argv.includes('--multiplayer'),printPlan=(process.argv.includes('--print-plan')||printingRuntimeInputs);
@@ -61,7 +63,7 @@ const soft = resolve(root, 'cpp/rebuild/third_party/softfloat.c');
 const units = [...sources, renderer, soft];
 await printRuntimeInputs({workspace, root, sources: units, headers: [...headers, ...roomHudInputs], flags});
 if(printPlan){console.log(JSON.stringify({game,profile,variant:multiplayer?'multiplayer':'normal',outputDirectory:out,flags,linkFlags,sources},null,2));process.exit(0);}
-const inputs = [import.meta.filename, resolve(workspace, 'portable/common-root.mjs'),
+const inputs = [import.meta.filename, catalog, resolve(workspace, 'portable/common-root.mjs'),
   resolve(workspace, 'portable', game + '-services.json'),
   resolve(workspace, '../../tools/build/runtime-inputs.mjs'), ...roomHudInputs];
 const notice = resolve(root, 'cpp/game/THPRAC-LICENSE.txt');
@@ -79,14 +81,16 @@ const rendererObject = await compiler.compile(renderer, flags);
 const softObject = await compiler.compile(soft, [...common, '-std=c11', '-DSOFTFLOAT_FAST_INT64', '-DINLINE_LEVEL=5']);
 const buildJobs = Math.max(1, Math.min(16, Number.parseInt(process.env.TH_BUILD_JOBS, 10) || 4));
 const outputs = await compiler.compileAll(sources.map(source => resolve(root, source)), flags, buildJobs);
-const output=resolve(out,game+'-sdl.mjs');
+const program = sdlProgramFiles(game);
+const output = resolve(out, program.loader);
 const hostImports=[];
 const library=resolve(out,'browser-services.js');writeFileSync(library,'addToLibrary({\n'+hostImports.map(i=>`${JSON.stringify(i.name)}: function() { return Module['services'][${JSON.stringify(i.module)}][${JSON.stringify(i.name)}].apply(null, arguments); }`).join(',\n')+'\n});\n');
 const inventory = await compiler.link([...flags,...linkFlags,'--emit-symbol-map','--js-library',library,'-sDEFAULT_TO_CXX=1','--no-entry','-sMODULARIZE=1','-sEXPORT_ES6=1','-sENVIRONMENT=web,worker','-sALLOW_MEMORY_GROWTH=1','-sSTACK_SIZE=1048576','-sINITIAL_MEMORY=67108864','-sMAXIMUM_MEMORY=1073741824','-sFILESYSTEM=1','-lidbfs.js','-sEXPORTED_RUNTIME_METHODS=FS,IDBFS','-sINVOKE_RUN=0','-sEXIT_RUNTIME=0','-sMIN_WEBGL_VERSION=2','-sMAX_WEBGL_VERSION=2','-sGL_SUPPORT_AUTOMATIC_ENABLE_EXTENSIONS=0',...outputs,rendererObject,softObject,'-o',output]);
-const wasm=readFileSync(output.replace('.mjs','.wasm')),module=new WebAssembly.Module(wasm),sha=x=>createHash('sha256').update(x).digest('hex');
+const wasm=readFileSync(resolve(out, program.wasm)),module=new WebAssembly.Module(wasm),sha=x=>createHash('sha256').update(x).digest('hex');
 const sdkMetadata=resolve(sdk,'touhou-sdk.json');
 const toolchain=existsSync(sdkMetadata)?JSON.parse(readFileSync(sdkMetadata)):{emsdkRoot:relative(workspace,sdk).replaceAll('\\','/'),layout:'external'};
 const report={builtAt,game,kind:'cpp-sdl3',profile,variant:multiplayer?'multiplayer':'normal',diagnostic:presentationLab,version:'3.5.1-sdl3',features:{thprac,languages:thcrap,focusHitbox:false},...{architecture:{loop:multiplayer?'cpp-rollback-budgeted-recovery-and-phase-preserving-cadence':'cpp-original-cadence-skip-expired-single-tick',audio:'miniaudio-sdl3',renderer:'cpp-gles-semantic-batched',graphicsInterface:'semantic-state-texture-matrix',vertexUpload:'web-bufferData-direct-game-batches-cached-vao',files:'sdl-io-idbfs',fonts:'sdl3-ttf',input:'cpp-sdl',launcher:'eagler-touhou/1'}},sdlVersion:'3.4.2',sources,sourceFiles:inventory,bytes:wasm.length,sha256:sha(wasm),loaderSha256:sha(readFileSync(output)),imports:WebAssembly.Module.imports(module),exports:WebAssembly.Module.exports(module),toolchain};
 if(fixtures)report.diagnostic=true;
 report.sourceDigest=sha(JSON.stringify(inventory));
+report.symbolMap = {file: program.symbols, sha256: sha(readFileSync(resolve(out, program.symbols)))};
 writeFileSync(resolve(out,'build.json'),JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify({game,profile,bytes:wasm.length,sha256:report.sha256,output},null,2));
