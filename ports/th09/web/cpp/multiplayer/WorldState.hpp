@@ -1,6 +1,7 @@
 #pragma once
 #include "DynamicState.hpp"
 #include "../game/GameSession.hpp"
+#include "../game/TextureImage.hpp"
 #include <eagler/netplay/RollbackJournal.hpp>
 #include <eagler/netplay/SparsePoolCapture.hpp>
 #include <functional>
@@ -14,7 +15,7 @@ namespace th09::multiplayer {
 // journal; complete bullet VMs use fixed-identity pages. Containers and
 // polymorphic owners have explicit copy rules. Resource and pool addresses
 // must stay stable until this record is retired.
-class WorldState : public PoolCheckpoint {
+class WorldState : public PoolCheckpoint, public TextureWriteObserver {
 public:
     WorldState();
     ~WorldState(){Unbind();}
@@ -27,6 +28,10 @@ public:
     void BeforeBulletAnimation(BulletVisuals&,std::size_t,std::size_t) override;
     void BeforePlayerShot(PlayerShots&,std::size_t) override;
     void BeforeBytes(void* p,std::size_t n)override{Touch(p,n);}
+    void BeforeTextureWrite(TextureImage& image,std::function<void()> invalidate) override {
+        Touch(image.pixels.data(),image.pixels.size());
+        AfterRestore(std::move(invalidate));
+    }
     bool Begin();
     bool Save(GameSession&);
     u32 Fingerprint()const{return digest.value;}

@@ -4,7 +4,6 @@
 #include "../game/TextureImage.hpp"
 #include "../../../portable/sdl/Renderer.hpp"
 #include <map>
-namespace th09::multiplayer {class WorldState;}
 namespace th09::sdl {
 class GraphicsDevice final:public ZunGraphics,public ResourceTextures {
     struct Texture {TextureImage image;u32 revision=0;};
@@ -16,7 +15,7 @@ public:
     touhou::sdl::Renderer backend{8,resolve,this};std::string error;
     static constexpr u32 screen=1,depth=2;
     bool skipSubmission=false;
-    multiplayer::WorldState* checkpoint=nullptr;
+    TextureWriteObserver* checkpoint=nullptr;
     void before_text(u32);
     bool initialize();
     TextureAllocation create(const AnmTextureSource&,const u8*,u32)override;

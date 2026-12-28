@@ -29,6 +29,7 @@ on:
       - 'ports/th12-mp/**'
       - 'ports/th13/**'
       - 'ports/th13-mp/**'
+      - 'tests/th09/**'
       - 'tests/th13/**'
       - 'ports/th14/**'
       - 'ports/th14-mp/**'
@@ -181,6 +182,7 @@ jobs:
             ports/th14/tests/native
             ports/${{ matrix.port }}
             ports/th17/tests/native
+            tests/th09
       - uses: actions/setup-node@v7
         if: endsWith(matrix.port, '-mp')
         with:
@@ -244,7 +246,11 @@ jobs:
           build="../../artifacts/native/$PORT/${{ matrix.preset }}"
           case "$PORT" in
             th08|th08-mp) ;;
-            th09) ctest --test-dir "$build" -R '^th09\.(spectator-stream|room-services)$' --no-tests=error --output-on-failure ;;
+            th09)
+              for test in spectator-stream room-services texture-rollback; do
+                ctest --test-dir "$build" -R "^th09[.]$test$" --no-tests=error --output-on-failure
+              done
+              ;;
             th10|th10-mp|th11|th11-mp|th12|th12-mp|th13|th13-mp|th14|th14-mp|th15|th15-mp|th16|th17|th17-mp) ctest --test-dir "$build" --no-tests=error --output-on-failure ;;
             *) ctest --test-dir "$build" --output-on-failure ;;
           esac
