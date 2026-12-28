@@ -63,7 +63,7 @@ export function CloudSaves({readLocalSaves, sync}: {readLocalSaves?: LocalSaveRe
     }).catch(() => {if (!controller.signal.aborted) setComparison({item, failed: true});});
     return () => controller.abort();
   }, [product, data, readLocalSaves, sync]);
-  const [draft, setDraft] = useState<{product: string; files: File[]}>({product: '', files: []});
+  const [draft, setDraft] = useState<{product: string; files: File[]; owner: string}>();
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(true);
   const [listError, setListError] = useState<UiMessageKey>();
@@ -79,7 +79,7 @@ export function CloudSaves({readLocalSaves, sync}: {readLocalSaves?: LocalSaveRe
   const mounted = useRef(true);
 
   const selection = data?.products.find(item => item.id === product);
-  const files = draft.product === product ? draft.files : [];
+  const selected = draft?.product === product ? draft : undefined;
   const dates = new Intl.DateTimeFormat(locale, {dateStyle: 'medium', timeStyle: 'short'});
   const sizes = new Intl.NumberFormat(locale, {maximumFractionDigits: 1});
   const latestFor = (id: string,revision:number) => data?.saves.find(save => save.product === id&&save.revision===revision);
@@ -95,7 +95,7 @@ export function CloudSaves({readLocalSaves, sync}: {readLocalSaves?: LocalSaveRe
     item, latest: latestFor(item.id,item.revision), status: rowStatus(item.id),
   })) ?? [];
   const listed = rows.filter(row => row.latest || row.status || row.item.id === product ||
-    (row.item.id === draft.product && draft.files.length));
+    row.item.id === draft?.product);
   const other = rows.filter(row => supportsCloudSaveSync(row.item.id) && !listed.includes(row));
 
   const refresh = useCallback(async () => {
@@ -126,7 +126,7 @@ export function CloudSaves({readLocalSaves, sync}: {readLocalSaves?: LocalSaveRe
       window.removeEventListener('cloud-save-change', reload);
     };
   }, [refresh]);
-  useUnsavedChanges(draft.files.length > 0, () => setDraft({product: '', files: []}));
+  useUnsavedChanges(!!draft, () => setDraft(undefined));
 
   async function perform(action: (signal: AbortSignal) => Promise<void>) {
     if (task.current) return;
@@ -155,7 +155,7 @@ export function CloudSaves({readLocalSaves, sync}: {readLocalSaves?: LocalSaveRe
     setMessage(undefined);
   }
   function choose(next: File[]) {
-    setDraft(previous => previous.product === product ? {product: '', files: []} : previous);
+    setDraft(previous => previous?.product === product ? undefined : previous);
     setMessage(undefined);
     setError(undefined);
     if (!data || !selection) return;
@@ -169,7 +169,8 @@ export function CloudSaves({readLocalSaves, sync}: {readLocalSaves?: LocalSaveRe
       setError('cloudSave.invalid');
       return;
     }
-    if (next.length) setDraft({product, files: next});
+    const account = accountSession.getSnapshot();
+    if (next.length && account.status === 'member') setDraft({product, files: next, owner: account.user.username});
   }
   function download(save: CloudSaveSnapshot) {
     void perform(async signal => {
@@ -189,7 +190,7 @@ export function CloudSaves({readLocalSaves, sync}: {readLocalSaves?: LocalSaveRe
       products: previous.products.map(item => item.id === saved.product ? {...item, revision: saved.revision} : item),
       saves: [saved, ...previous.saves.filter(item => item.product !== saved.product)],
     } : previous);
-    setDraft({product: '', files: []});
+    setDraft(undefined);
     setMessage('cloudSave.uploaded');
     window.dispatchEvent(new Event('cloud-save-change'));
   }
@@ -276,11 +277,11 @@ export function CloudSaves({readLocalSaves, sync}: {readLocalSaves?: LocalSaveRe
                 <Button variant="outline" size="sm" disabled={busy} onClick={() => input.current?.click()}>{t('cloudSave.choose')}</Button>
               </div>
               <p className="cloud-save-hint">{t('cloudSave.requiredFiles', {files: item.requiredFiles.join(' | ')})}</p>
-              {!!files.length && <>
-                <ul className="cloud-save-selected">{files.map(file => <li key={file.name}><span>{file.name}</span><small>{size(file.size)}</small></li>)}</ul>
+              {selected && <>
+                <ul className="cloud-save-selected">{selected.files.map(file => <li key={file.name}><span>{file.name}</span><small>{size(file.size)}</small></li>)}</ul>
                 <div className="cloud-save-actions">
                   <Button size="sm" disabled={busy} onClick={() => void perform(async signal => {
-                    const saved = await uploadCloudSave(item.id, item.revision, files, signal);
+                    const saved = await uploadCloudSave({...selected, revision: item.revision, signal});
                     if (mounted.current && !signal.aborted) saveUploaded(saved);
                   })}>{busy ? <LoaderCircle className="animate-spin motion-reduce:animate-none"/> : <CloudUpload/>}{t('cloudSave.upload')}</Button>
                   <Button variant="ghost" size="sm" disabled={busy} onClick={() => choose([])}>{t('action.cancel')}</Button>

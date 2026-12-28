@@ -14,7 +14,18 @@ function configuredAccountOrigins() {
   return edgeOrigin === `https://api.${domain}` && directOrigin === `https://direct-api.${domain}`
     ? {edge: edgeOrigin, direct: directOrigin} : null;
 }
-type RequestOptions = {signal?: AbortSignal; query?: URLSearchParams; responseType?: 'json' | 'blob'; timeoutMs?: number; emailCaptcha?: boolean; anonymous?: boolean; fresh?: boolean; cacheOwner?: string};
+export type AccountSessionData = {user: {username: string; name: string}; session?: {expiresAt?: string}};
+type RequestOptions = {
+  signal?: AbortSignal;
+  query?: URLSearchParams;
+  responseType?: 'json' | 'blob';
+  timeoutMs?: number;
+  emailCaptcha?: boolean;
+  anonymous?: boolean;
+  fresh?: boolean;
+  cacheOwner?: string;
+  checkSession?: (session: AccountSessionData | null) => boolean;
+};
 type AccountReady = {origin: string; region?: AccountRegion; mailCaptcha: boolean};
 type SharedRead<T> = {controller: AbortController; result: Promise<T>; waiters: number};
 const activeRequests = new Set<AbortController>();
@@ -367,6 +378,16 @@ async function sendAccountRequest<T>(path: string, body: Record<string, unknown>
     }
   }
   try {
+    if (options.checkSession) {
+      // A normal GET may fall back to a different origin than this write.
+      const session = await fetchAccount<AccountSessionData | null>(origin, 'auth/get-session', undefined, {
+        signal: options.signal, timeoutMs: 2500,
+      }).catch(error => {
+        if (!(error instanceof AccountRequestError) || error.status === 401 || error.status === 429) throw error;
+        throw new AccountRequestError('ACCOUNT_API_UNAVAILABLE');
+      });
+      if (options.signal?.aborted || !options.checkSession(session)) throw cancelRead();
+    }
     return await fetchAccount<T>(origin, path, body, options);
   } catch (error) {
     if (error instanceof AccountRequestError && error.code === 'ACCOUNT_API_UNAVAILABLE') readyOrigins.delete(origin);

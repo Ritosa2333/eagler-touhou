@@ -294,7 +294,7 @@ export function createCloudSaveSync(ports: Ports) {
       if (rejected?.fingerprint === fingerprint) throw rejected.error;
       let saved: CloudSaveSnapshot;
       try {
-        saved = await uploadCloudSave(record.product, revision, files, signal);
+        saved = await uploadCloudSave({owner: record.owner, product: record.product, revision, files, signal});
       } catch (error) {
         if (error instanceof AccountRequestError && error.status === 400)
           rejectedUploads.set(uploadKey, {fingerprint, error});
@@ -613,7 +613,7 @@ export function createCloudSaveSync(ports: Ports) {
         let revision = current.revision;
         let baseline = latest ? manifestFingerprint(latest.files) : '';
         if (!preparing && choice === 'local' && relation !== 'same') {
-          const saved = await uploadCloudSave(product, revision, files, linked.signal);
+          const saved = await uploadCloudSave({owner: user, product, revision, files, signal: linked.signal});
           verify();
           revision = saved.revision;
           baseline = manifestFingerprint(saved.files);

@@ -61,31 +61,55 @@ export function cloudSaveFileName(allowed:readonly string[],name:string) {
 function parse<S extends z.ZodTypeAny>(schema:S,value:unknown):z.output<S> {const result=schema.safeParse(value);if(!result.success)throw new AccountRequestError('ACCOUNT_RESPONSE_INVALID');return result.data;}
 /** Display statistics may reuse a short-lived, account-scoped snapshot. */
 export async function listCloudSaves(signal?:AbortSignal,{fresh=true,owner}:{fresh?:boolean;owner?:string}={}) {return parse(listing,await accountRequest('v1/me/cloud-saves',undefined,{signal,fresh,cacheOwner:owner}));}
-export async function uploadCloudSave(product:string,revision:number,files:File[],signal?:AbortSignal) {
-  const form=new FormData();form.append('baseRevision',String(revision));for(const file of files)form.append('files',file,file.name);
-  return parse(snapshot,await accountRequest('v1/me/cloud-saves/'+product,form,{signal,timeoutMs:90_000}));
+
+type SaveTransfer = {
+  owner: string;
+  product: string;
+  files: readonly File[];
+  signal: AbortSignal;
+};
+
+type Upload = SaveTransfer & {revision: number};
+type Preview = SaveTransfer & {comparison: AbortSignal; membership: AbortSignal};
+
+async function sendSaveFiles(transfer: Upload | Preview) {
+  const {owner, product, files, signal} = transfer;
+  const preview = 'comparison' in transfer;
+  const account = accountSession.getSnapshot();
+  if (account.status !== 'member' || account.user.username.toLowerCase() !== owner.toLowerCase() ||
+      (preview && account.signal !== transfer.membership) ||
+      (account.expiresAt !== undefined && account.expiresAt <= Date.now()))
+    throw new DOMException('Account changed', 'AbortError');
+  const linked = linkAbortSignals(signal, account.signal, preview ? transfer.comparison : undefined);
+  try {
+    if (linked.signal.aborted) throw new DOMException('Cancelled', 'AbortError');
+    const form = new FormData();
+    if (!preview) form.append('baseRevision', String(transfer.revision));
+    for (const file of files) form.append('files', file, file.name);
+    const result = await accountRequest(`v1/me/cloud-saves/${product}${preview ? '/preview' : ''}`, form, {
+      signal: linked.signal, timeoutMs: preview ? 2500 : 90_000,
+      checkSession: session => accountSession.confirmRecipient(owner, session),
+    });
+    if (linked.signal.aborted) throw new DOMException('Cancelled', 'AbortError');
+    return result;
+  } finally {
+    linked.dispose();
+  }
 }
+
+export async function uploadCloudSave(upload: Upload) {
+  return parse(snapshot, await sendSaveFiles(upload));
+}
+
 export function cloudSavePreview(product: string, files: readonly File[], comparison: AbortSignal) {
   const account = accountSession.getSnapshot();
   if (account.status !== 'member' || comparison.aborted || !files.length) return;
-  const selected = [...files];
+  const preview = {owner: account.user.username, product, files: [...files], comparison, membership: account.signal};
   return {
-    username: account.user.username,
+    username: preview.owner,
     async request(signal: AbortSignal) {
-      const linked = linkAbortSignals(signal, comparison, account.signal);
-      try {
-        const current = accountSession.getSnapshot();
-        if (linked.signal.aborted || current.status !== 'member' || current.signal !== account.signal ||
-            (current.expiresAt !== undefined && current.expiresAt <= Date.now()))
-          throw new DOMException('Cancelled', 'AbortError');
-        const form = new FormData();
-        for (const file of selected) form.append('files', file, file.name);
-        const result = await accountRequest(`v1/me/cloud-saves/${product}/preview`, form, {signal: linked.signal, timeoutMs: 2500});
-        if (linked.signal.aborted) throw new DOMException('Cancelled', 'AbortError');
-        return parse(z.object({product: z.literal(product), files: z.array(fileInfo).max(6), statistics}), result).statistics;
-      } finally {
-        linked.dispose();
-      }
+      const result = await sendSaveFiles({...preview, signal});
+      return parse(z.object({product: z.literal(product), files: z.array(fileInfo).max(6), statistics}), result).statistics;
     },
   };
 }

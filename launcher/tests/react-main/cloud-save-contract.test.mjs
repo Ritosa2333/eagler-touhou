@@ -19,7 +19,11 @@ const archive={scope:'loadout',cards:[{number:206,loadouts:[{
 async function client(value){
   vi.stubEnv('VITE_ACCOUNTS_ENABLED','true');
   vi.stubGlobal('location',{origin:'https://touhouonline.com'});
-  vi.stubGlobal('fetch',vi.fn(async input=>Response.json(String(input)==='/api/ready'?{ready:true}:value)));
+  vi.stubGlobal('fetch',vi.fn(async input=>{
+    if (input === '/api/ready') return Response.json({ready:true});
+    if (input === '/api/auth/get-session') return Response.json({user:{username:'alice',name:'Alice'}});
+    return Response.json(value);
+  }));
   return import('../../app/services/cloud-saves.ts');
 }
 
@@ -49,26 +53,27 @@ it.each(['new-difficulty',null])('isolates unsupported optional archive data (%s
 
 async function signedIn() {
   const {accountSession} = await import('../../app/services/account-session.ts');
-  const controller = new AbortController();
-  vi.spyOn(accountSession, 'getSnapshot').mockReturnValue({status:'member',user:{username:'alice'},signal:controller.signal});
-  return controller;
+  await accountSession.whenReady();
+  return accountSession;
 }
 
 it.each(['th16','th17'])('uses the selected %s file for local statistics', async game => {
   await client(snapshot(game));
   await signedIn();
+  const requests = fetch.mock.calls.length;
   const {compareSaveVersions} = await import('../../app/services/cloud-save-comparison.ts');
   const score = new File([windowsScoreFile(game)], `score${game}.dat`);
   const comparison = await compareSaveVersions(game, [score], null, 'unknown', new AbortController().signal);
   expect(comparison.local.statistics).toMatchObject({playCount:3,playtimeSeconds:3600.25});
   expect(comparison.preview).toBeUndefined();
-  expect(fetch).not.toHaveBeenCalled();
+  expect(fetch.mock.calls).toHaveLength(requests);
 });
 
 it('reuses matching cloud statistics and never offers an empty file for preview', async () => {
   const cloud = snapshot('th06');
   await client(cloud);
   await signedIn();
+  const requests = fetch.mock.calls.length;
   const {compareSaveVersions} = await import('../../app/services/cloud-save-comparison.ts');
   const signal = new AbortController().signal;
   const same = await compareSaveVersions('th06', [new File(['file'],'score.dat')], cloud, 'same', signal);
@@ -77,16 +82,19 @@ it('reuses matching cloud statistics and never offers an empty file for preview'
   const empty = await compareSaveVersions('th06', [], cloud, 'cloud-ahead', signal);
   expect(empty.local.statistics).toBeNull();
   expect(empty.preview).toBeUndefined();
-  expect(fetch).not.toHaveBeenCalled();
+  expect(fetch.mock.calls).toHaveLength(requests);
 });
 
 it('also accepts Last Word in preview, upload and public profile responses',async()=>{
   const save=snapshot('th08',archive);
   const api=await client(save);
-  const controller=await signedIn();
-  const preview=api.cloudSavePreview('th08',[new File(['file'],'score.dat')],controller.signal);
-  expect((await preview.request(controller.signal)).spellArchive).toEqual(archive);
-  expect((await api.uploadCloudSave('th08',2,[])).statistics.spellArchive).toEqual(archive);
+  const account=await signedIn();
+  const signal=account.getSnapshot().signal;
+  const files=[new File(['file'],'score.dat')];
+  const preview=api.cloudSavePreview('th08',files,signal);
+  expect((await preview.request(signal)).spellArchive).toEqual(archive);
+  const upload=await api.uploadCloudSave({owner:'alice',product:'th08',revision:2,files,signal});
+  expect(upload.statistics.spellArchive).toEqual(archive);
   vi.stubGlobal('fetch',async()=>Response.json({career:true,records:true,playtimeSeconds:null,games:[save]}));
   expect((await api.getProfileStatistics('test')).games[0].statistics.spellArchive).toEqual(archive);
 });
@@ -102,4 +110,60 @@ it('accepts older archives without activity',async()=>{
   legacy.cards[0].loadouts[0].difficulty='normal';
   const api=await client(listing([snapshot('th07',legacy)]));
   expect((await api.listCloudSaves()).saves[0].statistics.spellArchive).toEqual(legacy);
+});
+
+it.each(['preview','upload'])('keeps %s files on this device after a silent account change', async action => {
+  const save = snapshot('th06');
+  const api = await client(save);
+  let username = 'bob';
+  const sent = [];
+  vi.stubGlobal('fetch', async (path, options) => {
+    if (path === '/api/ready') return Response.json({ready:true});
+    if (path === '/api/auth/get-session') return Response.json({user:{username,name:username}});
+    const file = options.body.get('files');
+    sent.push({username,path,revision:options.body.get('baseRevision'),bytes:[...new Uint8Array(await file.arrayBuffer())]});
+    return Response.json(save);
+  });
+  const account = await signedIn();
+  const files = [new File([new Uint8Array([4,5,6])],'score.dat')];
+  const signal = new AbortController().signal;
+  const preview = api.cloudSavePreview('th06', files, signal);
+  const send = () => action === 'preview' ? preview.request(signal) :
+    api.uploadCloudSave({owner:'bob',product:'th06',revision:1,files,signal});
+  await send();
+  username = 'carol';
+  await expect(send()).rejects.toMatchObject({name:'AbortError'});
+  expect(sent).toEqual([{
+    username:'bob', path:'/api/v1/me/cloud-saves/th06'+(action === 'preview' ? '/preview' : ''),
+    revision:action === 'preview' ? null : '1', bytes:[4,5,6],
+  }]);
+  expect(account.getSnapshot().user.username).toBe('carol');
+});
+
+it('does not let a backup endpoint confirm the recipient at a different origin', async () => {
+  const edge = 'https://api.touhouonline.com';
+  vi.stubEnv('VITE_ACCOUNT_EDGE_ORIGIN', edge);
+  vi.stubEnv('VITE_ACCOUNT_DIRECT_ORIGIN', 'https://direct-api.touhouonline.com');
+  const api = await client(snapshot('th06'));
+  const sent = [];
+  let unavailable = false;
+  vi.stubGlobal('fetch', async (url, options) => {
+    const {origin,pathname} = new URL(url,location.origin);
+    if (pathname === '/api/ready') return Response.json({ready:true},{headers:{'X-Eagler-Account-Route':'edge'}});
+    if (pathname === '/api/auth/get-session') {
+      if (unavailable && origin === edge) return new Response(null,{status:522});
+      return Response.json({user:{username:'bob',name:'Bob'}});
+    }
+    sent.push([origin,options.body.get('files').name]);
+    return Response.json(snapshot('th06'));
+  });
+  const account = await signedIn();
+  const preview = api.cloudSavePreview('th06',[new File(['file'],'score.dat')],account.getSnapshot().signal);
+  const signal = new AbortController().signal;
+  unavailable = true;
+  await expect(preview.request(signal)).rejects.toMatchObject({code:'ACCOUNT_API_UNAVAILABLE'});
+  expect(sent).toEqual([]);
+  unavailable = false;
+  await preview.request(signal);
+  expect(sent).toEqual([[edge,'score.dat']]);
 });

@@ -1,10 +1,9 @@
 import {useSyncExternalStore} from 'react';
 import {updateSearchParameters} from '../../src/launcher/url-query.mts';
-import {AccountRequestError, accountRequest, cancelAccountRequests} from './account-client';
+import {type AccountSessionData, AccountRequestError, accountRequest, cancelAccountRequests} from './account-client';
 
-type Identity = {username: string; name: string};
 type NonMember = {status: 'loading' | 'error'} | {status: 'guest'; expired?: boolean};
-type Member = {status: 'member'; user: Identity; expiresAt?: number};
+type Member = {status: 'member'; user: AccountSessionData['user']; expiresAt?: number};
 type State = NonMember | (Member & {signal: AbortSignal});
 const loading: State = {status: 'loading'};
 const signalKey = 'account-session-changed';
@@ -37,18 +36,42 @@ function publish(next: NonMember | Member) {
   for (const listener of listeners) listener();
 }
 
+function cancelRefresh() {
+  generation++;
+  pending?.controller.abort();
+  pending = undefined;
+}
+
+function sessionState(session: AccountSessionData | null, now: number): Member | NonMember {
+  const expiresAt = Date.parse(session?.session?.expiresAt ?? '');
+  if (session?.user?.username && !(expiresAt <= now))
+    return {status: 'member', user: session.user, ...(Number.isFinite(expiresAt) ? {expiresAt} : {})};
+  return state.status === 'member' || expiresAt <= now ? {status: 'guest', expired: true} : {status: 'guest'};
+}
+
+function confirmRecipient(owner: string, session: AccountSessionData | null) {
+  const expiry = session?.session?.expiresAt;
+  if (session !== null && (typeof session?.user?.username !== 'string' || !session.user.username.trim() ||
+      (expiry !== undefined && !Number.isFinite(Date.parse(expiry)))))
+    throw new AccountRequestError('ACCOUNT_RESPONSE_INVALID');
+  const now = Date.now();
+  const next = sessionState(session, now);
+  if (next.status === 'member' && next.user.username.toLowerCase() === owner.toLowerCase()) return true;
+  cancelRefresh();
+  checkedAt = now;
+  publish(next);
+  return false;
+}
+
 function refresh() {
   if (pending) return pending.promise;
   const controller = new AbortController();
   const requestGeneration = ++generation;
-  const promise = accountRequest<{user?: Identity; session?: {expiresAt?: string}} | null>('auth/get-session', undefined, {signal: controller.signal})
+  const promise = accountRequest<AccountSessionData | null>('auth/get-session', undefined, {signal: controller.signal})
     .then(session => {
       if (controller.signal.aborted || generation !== requestGeneration) return;
       checkedAt = Date.now();
-      const expiresAt = Date.parse(session?.session?.expiresAt ?? '');
-      if (session?.user?.username && !(expiresAt <= checkedAt))
-        publish({status: 'member', user: session.user, ...(Number.isFinite(expiresAt) ? {expiresAt} : {})});
-      else publish(state.status === 'member' || expiresAt <= checkedAt ? {status: 'guest', expired: true} : {status: 'guest'});
+      publish(sessionState(session, checkedAt));
     })
     .catch(error => {
       if (controller.signal.aborted || generation !== requestGeneration) return;
@@ -63,9 +86,7 @@ function refresh() {
 }
 
 function invalidate() {
-  generation++;
-  pending?.controller.abort();
-  pending = undefined;
+  cancelRefresh();
   cancelAccountRequests();
   checkedAt = 0;
   publish(loading);
@@ -100,9 +121,7 @@ function subscribe(listener: () => void) {
     window.removeEventListener('pageshow', restored);
     window.removeEventListener('focus', recheck);
     document.removeEventListener('visibilitychange', recheck);
-    generation++;
-    pending?.controller.abort();
-    pending = undefined;
+    cancelRefresh();
     publish(loading);
     checkedAt = 0;
   };
@@ -110,9 +129,7 @@ function subscribe(listener: () => void) {
 
 function expire(username: string) {
   if (state.status !== 'member' || state.user.username.toLowerCase() !== username.toLowerCase()) return;
-  generation++;
-  pending?.controller.abort();
-  pending = undefined;
+  cancelRefresh();
   checkedAt = Date.now();
   publish({status: 'guest', expired: true});
 }
@@ -120,7 +137,7 @@ function expire(username: string) {
 const getSnapshot = () => state;
 const getServerSnapshot = () => loading;
 const inactiveSubscription = () => () => {};
-export const accountSession = {subscribe, getSnapshot, expire, whenReady:()=>state.status==='loading'?refresh():Promise.resolve()};
+export const accountSession = {subscribe, getSnapshot, expire, confirmRecipient, whenReady:()=>state.status==='loading'?refresh():Promise.resolve()};
 
 export function useAccountSession(interactive = true) {
   const snapshot = useSyncExternalStore(interactive ? subscribe : inactiveSubscription,
