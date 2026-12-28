@@ -1,6 +1,6 @@
 # 文档总表
 
-共 891 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 892 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -897,3 +897,4 @@
 | 其他说明 | [native/docs/site-content.md](../native/docs/site-content.md) | 站点入口与网页 |
 | 其他说明 | [native/docs/th09-ratings.md](../native/docs/th09-ratings.md) | 花映塚评分与对局 |
 | 其他说明 | [native/ios/Runner/Assets.xcassets/LaunchImage.imageset/README.md](../native/ios/Runner/Assets.xcassets/LaunchImage.imageset/README.md) | Launch Screen Assets |
+| 其他说明 | [tests/runtime/devices/README.md](../tests/runtime/devices/README.md) | 原生输入和音频设备检查 |
