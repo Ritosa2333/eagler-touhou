@@ -2,7 +2,7 @@
 
 本目录提供 TH10 多人变体的独立 WASM 构建。它启用多人玩法和网络代码；该变体 Runtime 关闭 thprac，并启用 thcrap。
 
-**适配明细：** [本游戏适配表](./ADAPTATION.md) · [全项目适配总览与分类](../../docs/adaptation/README.md)
+[历史验收记录](../../archive/port-verification-20261229/th10-mp.md) · [验收指南](../../docs/adaptation/README.md)
 
 ## 构建
 
