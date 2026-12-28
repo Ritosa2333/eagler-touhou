@@ -177,7 +177,9 @@ export class InputTransport {
       if(entry.id<=this.receivedInput||this.received.has(entry.id))this.stats.duplicates++;
       else{this.incoming.set(entry.id,entry);this.received.add(entry.id);this.stats.received++;fresh++;}
     }
-    if(packet.entries.length)this.ackRepair=fresh===0;
+    // A fresh fast packet says nothing about the return path. A reliable
+    // repair or duplicate still needs a reliable ACK until pump sends it.
+    if(packet.entries.length&&(!fast||fresh===0))this.ackRepair=true;
     while(this.received.delete(this.receivedInput+1))this.receivedInput++;
     if(packet.entries.length)this.ackDirty=true;
     this.drain();

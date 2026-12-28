@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createManagedTransport} from '../web/managed-transport.mjs';
+import {createManagedTransport} from '../../ports/th03/web/managed-transport.mjs';
 
 test('signaling socket loss does not end a working RTC match',async()=>{
  const sockets=[];class Socket{constructor(url){this.url=url;this.readyState=1;sockets.push(this);}send(){}close(){this.readyState=3;}}
@@ -22,8 +22,10 @@ test('transport failure reports its cause before a generic peer close',()=>{
  assert.deepEqual(errors,['relay failure detail']);assert.equal(channel.readyState,'closed');
 });
 
-for(const game of ['th01','th02','th03','th04']){
- const {createManagedTransport}=await import(`../../${game}/web/managed-transport.mjs`);
+// The SoEW Native target uses the common transport's public status and
+// server relay. The other PC-98 ports expose their own RTC restart adapters.
+for(const game of ['th01','th03','th04']){
+ const {createManagedTransport}=await import(`../../ports/${game}/web/managed-transport.mjs`);
  function fixture(local=0){
   const sockets=[],errors=[],connections=[];
   class Socket{
@@ -92,3 +94,33 @@ for(const game of ['th01','th02','th03','th04']){
   }finally{f.transport.close();}
  });
 }
+
+for (const seat of [0, 1]) test('th02 native relay delivers queued input to seat ' + seat + ' once', async () => {
+  const {createManagedTransport} = await import('../../common/browser/managed-transport.mjs');
+  const sockets = [], delivered = [];
+  class Socket {
+    constructor() { this.readyState = 1; sockets.push(this); }
+    send() {}
+    close() { this.readyState = 3; }
+  }
+  const roles = ['host', 'guest'];
+  const transport = createManagedTransport({
+    netplayPlayer: seat, netplayPlayerCount: 2, netplayUrl: 'ws://localhost/?run=1&member=guest',
+  }, roles, assert.fail, 'TH02', {WebSocket: Socket});
+  try {
+    const channel = transport.channelFor(roles[seat ^ 1]);
+    channel.onmessage = ({data}) => delivered.push(JSON.parse(data));
+    transport.connect();
+    const row = {type: 'input', frame: 0, mask: 4};
+    const payload = new TextEncoder().encode(JSON.stringify(row));
+    sockets[0].onmessage({data: new Uint8Array([0xe6, seat ^ 1, ...payload]).buffer});
+    assert.deepEqual(delivered, []);
+    for (const socket of sockets) socket.onmessage({data: JSON.stringify({type:'route', mode:'relay'})});
+    assert.deepEqual(delivered, [row]);
+    assert.equal(channel.readyState, 'open');
+    assert.equal(transport.status.failed, false);
+  } finally {
+    transport.close();
+    assert.equal(transport.status.disconnected, true);
+  }
+});

@@ -1,7 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-const transports = await Promise.all(['th01', 'th02', 'th03', 'th04'].map(async game =>
-  [game, (await import(`../../${game}/web/netplay/input-transport.js`)).InputTransport]));
+import {InputTransport as SoewTransport} from '../../common/browser/input-transport.mjs';
+
+// TH02 ships the common pc98-input/3 implementation. Only version 1
+// consumers share wire data with TH03 and the shorter retry interval.
+const transports = await Promise.all(['th01', 'th03', 'th04'].map(async game =>
+  [game, (await import(`../../ports/${game}/web/netplay/input-transport.js`)).InputTransport]));
 
 function setup(InputTransport, OtherTransport=InputTransport) {
   let now = 0;
@@ -20,17 +24,19 @@ function setup(InputTransport, OtherTransport=InputTransport) {
   return {peers, queues, received, timers, deliver, time: value => {now = value;}, close: () => peers.forEach(p => p.close())};
 }
 
-for (const [game, InputTransport] of transports) test(`${game}: lost last frame is retried within one 60 Hz tick without breaking control order`, () => {
+const consumers = [...transports, ['th02', SoewTransport]];
+for (const [game, InputTransport] of consumers) test(`${game}: lost last input is retried on schedule without breaking control order`, () => {
+  const interval = game === 'th02' ? 16 : 8;
   const f = setup(InputTransport);
   try {
-    assert.deepEqual(f.timers, [8, 8]);
+    assert.deepEqual(f.timers, [interval, interval]);
     f.peers[0].send(JSON.stringify({type: 'frame', frame: 0}));
     assert.equal(f.queues[1].shift().fast, true); // drop first fast packet
     f.peers[0].send(JSON.stringify({type: 'control', value: 'after frame'}));
     f.deliver(1);
     assert.deepEqual(f.received[1], []); // fence waits for missing frame
-    f.time(15); f.peers[0].pump(); assert.equal(f.queues[1].length, 0);
-    f.time(16); f.peers[0].pump();
+    f.time(2 * interval - 1); f.peers[0].pump(); assert.equal(f.queues[1].length, 0);
+    f.time(2 * interval); f.peers[0].pump();
     const retry = f.queues[1][0];
     f.deliver(1); f.peers[1].receive(retry.data, true); // delayed duplicate
     assert.deepEqual(f.received[1], [{type:'frame',frame:0}, {type:'control',value:'after frame'}]);
@@ -53,7 +59,7 @@ test('th03 packet size accounting matches encoded JSON including unicode and esc
   } finally {f.close();}
 });
 
-for (const [game, InputTransport] of transports) test(`${game}: newer fast inputs do not cancel a reliable ACK during one-way loss`, () => {
+for (const [game, InputTransport] of consumers) test(`${game}: newer fast inputs do not cancel a reliable ACK during one-way loss`, () => {
   const f=setup(InputTransport);
   try {
     const send=frame=>f.peers[0].send(JSON.stringify({type:'frame',frame}));
@@ -136,7 +142,7 @@ test('th03 still delivers fast input while a reliable proof is delayed', () => {
 });
 
 test('th03 reliable repair and control order stay compatible with the unchanged pc98-input/1 transport', () => {
-  const byGame=Object.fromEntries(transports),f=setup(byGame.th03,byGame.th02);
+  const byGame=Object.fromEntries(transports),f=setup(byGame.th03,byGame.th01);
   try {
     for(const seat of [0,1]){
       f.peers[seat].send(JSON.stringify({type:'frame',frame:0,input:seat}));
