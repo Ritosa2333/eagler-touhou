@@ -91,13 +91,19 @@ addEventListener('message',event=>{switch(event.data.command){case 'resources': 
             [`${stem}.js`]: js,
             [`${stem}.wasm`]: wasm,
           };
-      if (game === 'th08' || game === 'th10') {
+      if (['th075', 'th08', 'th10'].includes(game)) {
         const {wasm: name, loader} = sdlProgramFiles(game);
-        payloads['shell.mjs'] = Buffer.from(`${directoryProtocolFixture(game)}
+        const embedded = game === 'th075';
+        payloads['shell.mjs'] = Buffer.from(`${payloads['shell.mjs']}
 import createModule from "./${loader}";
-createModule(fetch("./${name}"));`);
-        payloads[loader] = Buffer.from(`export default function load() {} // ${variant}`);
-        payloads[name] = wasmFixture(programFunctions(game, variant));
+createModule(${embedded ? '' : `fetch("./${name}")`});`);
+        const functions = programFunctions(game, variant);
+        const bind = fn => `Module["_${fn}"]=wasmExports["${fn}"];`;
+        payloads[loader] = Buffer.from(`export default function load(Module, wasmExports) {
+  ${embedded ? functions.map(bind).join('\n  ') : ''}
+  ${embedded ? `return new URL("${name}",import.meta.url);` : ''}
+} // ${variant}`);
+        payloads[name] = wasmFixture(functions);
         const multiplayer = variant === 'multiplayer';
         payloads['manifest.json'] = Buffer.from(JSON.stringify({
           game, protocol: 'eagler-touhou/1', profile: multiplayer ? variant : 'production',

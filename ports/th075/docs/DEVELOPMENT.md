@@ -5,10 +5,19 @@
 ```sh
 npm run build:runtime -- --game=th075 --variant=normal --emsdk=/path/to/emsdk
 node ports/th075/portable/package-eagler.mjs
-node --test ports/th075/tests/eagler/content-bundle.test.mjs
+node --test tests/th075/*.test.mjs
 ```
 
 源码位于 `web/cpp/`，浏览器 Shell 位于 `web/sdl-runtime/`。构建输出到本作 `web/artifacts/sdl3/`，打包输出到 `build-eagler/`。启动器与构建工具统一来自本仓库。
+
+同屏验收复用正式包的输入桥和启动器改键。指定同一套 `EMSDK`，安装启动器依赖并准备 Chromium。诊断入口在同一份引擎上读取两席输入，使用合成配置验证按下、释放、失焦和重新映射。正式包拒绝诊断导出。
+
+```sh
+node ports/th075/web/scripts/build-sdl.mjs --release --eagler --test-harness
+node tests/th075/local-seats.mjs ports/th075/build-eagler ports/th075/web/artifacts/sdl3
+```
+
+设置 `WASI_SDK_ROOT` 后运行 `node tests/th075/animation-presentation.mjs`，同时核对普通版与多人版的登场、击倒和定格动作。
 
 原生源码、渲染器头文件和 `portable/input/KeyboardMap.inc` 共同参与编译输入身份核对，修改按键映射后会重新编译对应程序。
 

@@ -28,7 +28,9 @@ for (const game of ['th08', 'th10']) {
       }
     }
   });
+}
 
+for (const game of ['th075', 'th08', 'th10']) {
   test(game + ' rejects a swapped program even after both inventories are regenerated', async t => {
     const dir = mkdtempSync(resolve(tmpdir(), 'runtime-program-'));
     t.after(() => rmSync(dir, {recursive: true, force: true}));
@@ -107,6 +109,25 @@ for (const game of ['th08', 'th10']) {
       // A valid sibling binary may be present for another adapter. The shell
       // still has to run the program attested by this manifest.
       write('adapter.wasm', wasmFixture(programFunctions(game, 'normal')));
+      if (game === 'th075') {
+        write('shell.mjs', shell.replace(loader, 'adapter.mjs') + '\n// import "./' + loader + '"');
+        await assert.rejects(verify, /shell.*program/);
+        write('shell.mjs', shell + '\nfetch("./adapter.wasm");');
+        await assert.rejects(verify, /shell.*program/);
+        write('shell.mjs', shell);
+        const other = variant === 'normal' ? entry.multiplayerRuntime : entry.runtime;
+        write(loader, readFileSync(resolve(seed, other.root, loader)));
+        manifest.execution.loaderSha256 = files[loader].sha256;
+        write('manifest.json', JSON.stringify(manifest));
+        await assert.rejects(verify, /loader bindings/);
+        write(loader, original.toString().replace(module, 'adapter.wasm') + '\n// new URL("' + module + '",import.meta.url)');
+        manifest.execution.loaderSha256 = files[loader].sha256;
+        write('manifest.json', JSON.stringify(manifest));
+        await assert.rejects(verify, /shell.*program/);
+        write(loader, original);
+        write('manifest.json', metadata);
+        continue;
+      }
       write('shell.mjs', shell.replace(module, 'adapter.wasm') + '\n// fetch("./' + module + '")');
       await assert.rejects(verify, /shell.*program/);
       write('shell.mjs', shell);

@@ -2,17 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {runInNewContext} from 'node:vm';
-import {CONTENT_SCHEMA,parseContentBundle,openContentBundle,gameplayIdentityFromEntries} from '../../portable/content-bundle.mjs';
+import {CONTENT_SCHEMA,parseContentBundle,openContentBundle,gameplayIdentityFromEntries} from '../../common/formats/th075-content.mjs';
 function fixture(change=()=>{}){
-  const values=[Buffer.from('glyphs'),Buffer.alloc(16)];
-  const files=values.map((bytes,index)=>({path:index?'/music/catalog.bin':'/fonts/original-glyphs.bin',offset:index?values[0].length:0,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')}));
+  const values=[Buffer.from('sample'),Buffer.alloc(16)];
+  const files=values.map((bytes,index)=>({path:index?'/music/catalog.bin':'/resources/base/fixture.z',offset:index?values[0].length:0,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')}));
   change(files);const json=Buffer.from(JSON.stringify({schema:CONTENT_SCHEMA,files})),head=Buffer.alloc(12);head.write('E75DATA1');head.writeUInt32LE(json.length,8);
   const result=Buffer.concat([head,json,...values]);return result.buffer.slice(result.byteOffset,result.byteOffset+result.byteLength);
 }
 test('DATA from another Window realm is valid and lazily verifies resource hashes',async()=>{
   const bytes=new Uint8Array(fixture()),foreign=runInNewContext('new ArrayBuffer('+bytes.length+')');
   new Uint8Array(foreign).set(bytes);assert.equal(foreign instanceof ArrayBuffer,false);
-  const data=parseContentBundle(foreign);assert.equal(new TextDecoder().decode(await data.read('/fonts/original-glyphs.bin')),'glyphs');
+  const data=parseContentBundle(foreign);assert.equal(new TextDecoder().decode(await data.read('/resources/base/fixture.z')),'sample');
   await assert.rejects(data.read('/fonts/missing.bin'),/not declared/);
 });
 test('reject unsafe, duplicate, overlapping and truncated resource indices',()=>{
@@ -33,7 +33,7 @@ test('Blob DATA reads its index and only the requested resource slice',async()=>
   assert.equal(reads.length,2);
   assert.deepEqual(reads[0],[0,12]);
   const headerEnd=reads[1][1];assert.ok(headerEnd<blob.size);
-  assert.equal(new TextDecoder().decode(await bundle.read('/fonts/original-glyphs.bin')),'glyphs');
+  assert.equal(new TextDecoder().decode(await bundle.read('/resources/base/fixture.z')),'sample');
   assert.deepEqual(reads.at(-1),[headerEnd,headerEnd+6]);
 });
 
@@ -41,4 +41,17 @@ test('gameplay identity orders paths independently of import order',async()=>{
   const entries=[['/resources/base/b.z','b'.repeat(64)],['/resources/base/a.z','a'.repeat(64)]];
   const expected='eagler-touhou/th075-netplay/1:'+createHash('sha256').update(JSON.stringify([...entries].reverse())).digest('hex');
   assert.equal(await gameplayIdentityFromEntries(entries),expected);
+});
+
+test('font-free DATA uses shared runtime fonts and keeps the music catalog',async()=>{
+  const catalog=Buffer.alloc(16,1);
+  const json=Buffer.from(JSON.stringify({schema:CONTENT_SCHEMA,files:[{
+    path:'/music/catalog.bin',offset:0,bytes:catalog.length,
+    sha256:createHash('sha256').update(catalog).digest('hex'),
+  }]}));
+  const head=Buffer.alloc(12);head.write('E75DATA1');head.writeUInt32LE(json.length,8);
+  const bytes=Buffer.concat([head,json,catalog]);
+  const bundle=parseContentBundle(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length));
+  assert.deepEqual(bundle.paths,['/music/catalog.bin']);
+  assert.deepEqual(Buffer.from(await bundle.read('/music/catalog.bin')),catalog);
 });

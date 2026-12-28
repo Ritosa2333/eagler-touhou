@@ -8,8 +8,8 @@ import {join, basename} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {createServer} from 'node:http';
-import {CONTENT_SCHEMA, RESOURCE_SCHEMA, gameplayIdentity, validateResourceIndex, resourceFileName, openContentBundle} from '../../portable/content-bundle.mjs';
-import {openSplitContent} from '../../portable/split-content.mjs';
+import {CONTENT_SCHEMA, RESOURCE_SCHEMA, gameplayIdentity, validateResourceIndex, resourceFileName, openContentBundle} from '../../common/formats/th075-content.mjs';
+import {openSplitContent} from '../../ports/th075-mp/portable/split-content.mjs';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 
@@ -88,7 +88,7 @@ test('TH075 multiplayer downloads only resources requested by the Runtime', asyn
     header.writeUInt32LE(index.length, 8);
     await writeFile(join(root, 'th075.data'), Buffer.concat([header, index, ...blobs]));
     for (const name of tracks) await writeFile(join(root, 'music', name), '/music/' + name);
-    const script = fileURLToPath(new URL('../../portable/prepare-split-content.mjs', import.meta.url));
+    const script = fileURLToPath(new URL('../../ports/th075-mp/portable/prepare-split-content.mjs', import.meta.url));
     const release = JSON.parse(execFileSync(process.execPath, [script, '--prepared=' + root, '--output=' + output, '--scope=multiplayer']));
     const requests = [];
     let corrupt = false;
@@ -152,7 +152,7 @@ test('full resource indices reject unsafe paths, missing original identities and
 });
 
 test('retail conversion emits independently readable resources and retains the compatibility DATA reader', async () => {
-  const {th075Resources}=await import('../../../../launcher/src/launcher/th075-retail.mjs');
+  const {th075Resources}=await import('../../launcher/src/launcher/th075-retail.mjs');
   function archive(entries) {
     const index=Buffer.alloc(2+entries.length*108);index.writeUInt16LE(entries.length);let offset=index.length;
     for(const [i,[name,bytes]]of entries.entries()) {const at=2+i*108;index.write(name,at,100,'ascii');index.writeUInt32LE(bytes.length,at+100);index.writeUInt32LE(offset,at+104);offset+=bytes.length;}

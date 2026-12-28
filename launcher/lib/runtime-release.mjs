@@ -33,11 +33,32 @@ export async function verifyRuntimeProgram(root, game, variant, files) {
   // Portable generations already require dependencies to exist. In these SDL
   // shells the module actually imported and fetched must be the attested pair.
   const references = runtimeScriptReferences(shell.toString('utf8'));
+  // th075 passes the canvas and resources to the ES module. Emscripten
+  // resolves the Wasm next to that loader. th08/th10 fetch it in the shell.
+  const isWasm = ref => /\.wasm(?:[?#]|$)/.test(ref.specifier);
+  const fetched = references.filter(ref => ref.kind === 'fetch' && isWasm(ref));
+  const wasmBindings = new Set();
+  let linked = fetched.length === 1 && fetched[0].specifier === './' + wasm;
+  if (game === 'th075') {
+    const urls = runtimeScriptReferences(glue.toString('utf8'), {wasmBindings})
+      .filter(ref => ref.kind === 'URL' && isWasm(ref));
+    linked = !fetched.length && urls.length === 1 && [wasm, './' + wasm].includes(urls[0].specifier);
+  }
   if (!references.some(ref => ref.kind === 'ImportDeclaration' && ref.specifier === './' + loader) ||
-      !references.some(ref => ref.kind === 'fetch' && ref.specifier === './' + wasm)) {
+      !linked) {
     throw Error(game + '/' + variant + ': Runtime shell does not reference the selected program');
   }
-  inspectSdlRuntime(binary, game, multiplayer ? 'multiplayer' : 'sdl3', manifest.features);
+  const program = inspectSdlRuntime(binary, game, multiplayer ? 'multiplayer' : 'sdl3', manifest.features);
+  if (game === 'th075') {
+    // Emscripten binds these names directly. Replacing the glue and
+    // regenerating the directory hashes must not silently drop MP methods.
+    const api = name => name.startsWith('th075_');
+    const expected = WebAssembly.Module.exports(program.wasm)
+      .filter(item => item.kind === 'function' && api(item.name)).map(item => item.name);
+    if (!isDeepStrictEqual(new Set(expected), new Set([...wasmBindings].filter(api)))) {
+      throw Error(game + '/' + variant + ': Runtime loader bindings do not match the executable');
+    }
+  }
 }
 
 export const LEGACY_RUNTIME_RELEASE_SCHEMA = "eagler-touhou/runtime-release/1";

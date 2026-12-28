@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {dirname, relative, resolve} from 'node:path';
-import {createObjectCompiler} from './object-compiler.mjs';
+import {createObjectCompiler, objectCompilerInputs} from './object-compiler.mjs';
 import {embeddedInputs, headerInputs, printRuntimeInputs} from './runtime-inputs.mjs';
 
 const excluded = new Set([
@@ -67,8 +67,7 @@ export async function buildTh05Runtime(root, multiplayer) {
   const declared = [
     ...headers, ...embeddedInputs([...sources, ...headers], root, readFileSync, common('include')).files,
     ...host, ...browser.map(file => common('browser/' + file)), ...checks, converter, import.meta.filename,
-    ...['runtime-inputs', 'object-compiler', 'compiler-arguments', 'source-object', 'source-dependencies']
-      .map(file => resolve(import.meta.dirname, file + '.mjs')),
+    resolve(import.meta.dirname, 'runtime-inputs.mjs'), ...objectCompilerInputs,
     ...['portable/locales.json', 'scripts/build-eagler.mjs', 'scripts/generate-audio-layout.mjs',
       '../../launcher/lib/th05-audio-layout.mjs', ...(multiplayer?.resources ?? [])].map(local),
     ...['original', 'akyu', 'sfx', 'music-room'].map(id => local('resources/audio/' + id + '.json')),

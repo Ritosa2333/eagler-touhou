@@ -339,8 +339,10 @@ function th19() {
 
 async function portable() {
   for (const variant of variants) {
+    const objects = resolve(output, variant + '-objects');
     const environment = {
-      [`TH${game.slice(2)}_OUTPUT`]: resolve(output, variant + '-objects'),
+      [`TH${game.slice(2)}_OUTPUT`]: objects,
+      EAGLER_RUNTIME_BUILD_DIR: objects,
       EAGLER_RUNTIME_OUTPUT: builds[variant],
     };
     run(node, [launcher('build-runtime'), '--game=' + game, '--variant=' + variant, '--emsdk=' + sdk,

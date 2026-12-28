@@ -1,4 +1,5 @@
 const requiredFunctions = {
+  th075: ['th075_initialize', 'th075_key', 'th075_keys_clear', 'th075_tick'],
   th08: ['sdl_game_initialize'],
   th10: ['graphics_allocate', 'application_original_options'],
 };
@@ -15,7 +16,7 @@ export function inspectSdlRuntime(bytes, game, profile, features, labExports = [
   const exports = WebAssembly.Module.exports(wasm);
   const functions = new Set(exports.filter(item => item.kind === 'function').map(item => item.name));
   const names = exports.map(item => item.name);
-  const multiplayer = names.filter(name => name.startsWith('multiplayer_'));
+  const multiplayer = names.filter(name => name.startsWith('multiplayer_') || name.startsWith('th075_mp_'));
   const fixtures = names.filter(name => name.startsWith('mp_fixture_'));
   const context = game + '/' + profile + ': ';
   if ((fixtures.length > 0) !== (profile === 'multiplayer-fixtures')) {
@@ -27,14 +28,17 @@ export function inspectSdlRuntime(bytes, game, profile, features, labExports = [
       if (!functions.has(name)) throw Error(context + 'Diagnostic build is missing ' + name);
     }
   } else {
-    const diagnostic = names.find(name => name.startsWith('presentation_lab_') || name.startsWith('audit_'));
+    const diagnostic = names.find(name => name.startsWith('presentation_lab_') || name.startsWith('audit_') ||
+      name.startsWith('th075_probe_'));
     if (diagnostic) throw Error(context + 'Production build contains diagnostic export ' + diagnostic);
   }
   if (profile === 'multiplayer' || profile === 'multiplayer-fixtures') {
     if (!['open', 'name', 'peer'].every(key => functions.has('eagler_room_hud_' + key))) {
       throw Error(context + 'The multiplayer engine is missing the room HUD');
     }
-    for (const name of ['multiplayer_connect', 'sdl_files_variant']) {
+    const entries = game === 'th075' ? ['th075_mp_begin', 'th075_mp_poll', 'th075_mp_end']
+      : ['multiplayer_connect', 'sdl_files_variant'];
+    for (const name of entries) {
       if (!functions.has(name)) throw Error(context + 'Missing multiplayer function ' + name);
     }
   } else if (multiplayer.length || names.some(name => name.startsWith('eagler_room_hud_'))) {

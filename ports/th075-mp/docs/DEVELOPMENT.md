@@ -5,8 +5,10 @@
 ```sh
 npm run build:runtime -- --game=th075 --variant=multiplayer --emsdk=/path/to/emsdk
 node ports/th075-mp/portable/package-eagler.mjs --multiplayer
-node --test ports/th075-mp/tests/eagler/*.test.mjs
+node --test tests/th075/*.test.mjs
 ```
+
+共享检查分别覆盖两席玩家的选角准备、观众直接接入和连续对局的回放边界。设置 `WASI_SDK_ROOT` 后运行 `node tests/th075/animation-presentation.mjs --variant=multiplayer` 核对多人版的实际动作帧。
 
 源码位于 `web/cpp/`，浏览器 Shell 位于 `web/sdl-runtime/`。本作使用 `common/include/`、`common/core/netplay/` 和 `common/browser/adonis-calibration.mjs`；编译记录同时包含实际公共输入哈希，打包时重新核验。构建输出到 `web/artifacts/sdl3-multiplayer/`，打包输出到 `build-eagler-multiplayer/`。
 
