@@ -1,4 +1,6 @@
 import {resolve} from 'node:path';
+import {stat} from 'node:fs/promises';
+import {discoverNodeTests} from '../testing/discovery.mjs';
 import {nodeHostExecutable} from '../../launcher/lib/node-runtime.mjs';
 
 export function nodeChecks(files, names = []) {
@@ -11,7 +13,16 @@ if (import.meta.main) {
   const {parseArgs} = await import('node:util');
   const {positionals, values} = parseArgs({allowPositionals: true,
     options: {test: {type: 'string', short: 't', multiple: true, default: []}}});
-  const files = positionals.map(file => resolve(file));
+  const files = [];
+  for (const input of positionals) {
+    if (!(await stat(input)).isDirectory()) {
+      files.push(resolve(input));
+      continue;
+    }
+    const found = await discoverNodeTests(input);
+    if (!found.length) throw new Error('No Node tests found in ' + input);
+    files.push(...found.map(name => resolve(input, name)));
+  }
   const missing = new Set(files);
   if (!files.length || missing.size !== files.length) throw new Error('Expected distinct test files');
   if (values.test.length && (files.length !== 1 || values.test.some(name => !name.trim())))
@@ -20,19 +31,36 @@ if (import.meta.main) {
   const pending = new Set(values.test);
   const testNamePatterns = values.test.map(name => new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   const stream = run({files, testNamePatterns: testNamePatterns.length ? testNamePatterns : undefined});
-  stream.on('test:pass', ({name, details, skip, todo}) => {
-    if (details.type !== 'test') return;
+  // Node counts a parent test as passed even if every subtest was skipped.
+  // Ordered start/result events give the current path, including describe suites.
+  const path = [];
+  let passedParents = 0;
+  stream.on('test:start', ({name, nesting}) => {
+    path.length = nesting;
+    path.push(name);
+  });
+  function record({details, nesting, skip, todo}) {
+    const skipped = skip !== undefined || todo !== undefined;
+    if (!skipped && path.length > nesting + 1) {
+      if (details.type === 'test' && !details.error) passedParents++;
+      return;
+    }
+    if (details.type !== 'test' && !skipped) return;
+    const name = path.slice(0, nesting + 1).join(' ');
     for (const part of values.test) {
       if (!name.includes(part)) continue;
-      if (skip || todo) {
+      if (skipped) {
         console.error('Required test did not run: ' + name);
         process.exitCode = 1;
-      } else pending.delete(part);
+      } else if (!details.error) pending.delete(part);
     }
-  });
+  }
+  stream.on('test:pass', record);
+  stream.on('test:fail', record);
   stream.on('test:summary', ({file, counts, success}) => {
     if (!success) process.exitCode = 1;
-    if (file && counts.passed) missing.delete(resolve(file));
+    if (file && counts.passed > passedParents) missing.delete(resolve(file));
+    passedParents = 0;
   });
   stream.on('end', () => {
     for (const item of [...missing, ...pending]) {

@@ -5,7 +5,7 @@ import {nodeChecks} from './required-tests.mjs';
 import {selectedPortGames} from '../../launcher/tests/support/port-selection.mjs';
 import {STATUS_SCHEMA,checkStates,retainedVerification,validateStatusReport} from './status.mjs';
 import {builds,targets,dependencyRevision,sourceIdentity,inspectInputs} from './inputs.mjs';
-import {existsSync,mkdtempSync,writeFileSync,rmSync,readFileSync} from 'node:fs';
+import {existsSync,mkdirSync,mkdtempSync,writeFileSync,rmSync,readFileSync} from 'node:fs';
 import {runtimeTestTargets, runtimeTargetKey} from './runtime-targets.mjs';
 import {tmpdir} from 'node:os';
 import {resolve,dirname} from 'node:path';
@@ -37,6 +37,32 @@ test('required Node checks reject empty files, missing cases and skipped selecti
   check([active], ['touch ['], 1);
   check([active], [], 0);
   for (const second of [empty, skipped, broken]) check([active, second], [], 1);
+
+  const nested = 'nested.test.mjs';
+  writeFileSync(resolve(dir, nested), `import {test, describe} from 'node:test';
+    describe('room', () => {
+      test('join', () => {});
+      test('return', t => t.skip(''));
+      test('replay', t => t.todo(''));
+    });`);
+  check([nested], ['room join'], 0);
+  check([nested], ['join', 'return'], 1);
+  check([nested], ['join', 'replay'], 1);
+
+  mkdirSync(resolve(dir, 'suite/subdir'), {recursive:true});
+  check([active, 'suite'], [], 1);
+  const subtest = resolve(dir, 'suite/subdir/handoff-test.cjs');
+  writeFileSync(subtest, `require('node:test')('room', async t => {
+    await t.test('return', t => t.skip('missing fixture'));
+  });`);
+  check([active, 'suite'], [], 1);
+  writeFileSync(subtest, `require('node:test')('room', async t => {
+    await t.test('join', () => {});
+    await t.test('return', t => t.skip('missing fixture'));
+  });`);
+  check(['suite'], [], 0);
+  check(['suite'], ['room'], 1);
+  check(['suite', subtest], [], 1);
 });
 
 test('each selected Vitest file needs a passing case from this run', () => {

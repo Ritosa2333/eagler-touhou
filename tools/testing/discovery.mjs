@@ -6,8 +6,8 @@ export async function discoverNodeTests(directory) {
   async function visit(current) {
     for (const entry of await readdir(current, {withFileTypes: true})) {
       const path = resolve(current, entry.name);
-      if (entry.isDirectory() && entry.name !== 'fixtures') await visit(path);
-      else if (entry.isFile() && /^(?:test-.+|.+\.test)\.mjs$/.test(entry.name))
+      if (entry.isDirectory() && !['fixtures', 'node_modules'].includes(entry.name)) await visit(path);
+      else if (entry.isFile() && /^(?:test-.+|.+[.-]test)\.[cm]js$/.test(entry.name))
         selected.push(relative(root, path).replaceAll('\\', '/'));
     }
   }

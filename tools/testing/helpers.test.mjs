@@ -19,9 +19,12 @@ test('discovery includes nested tests and excludes fixture programs', async () =
   try {
     await mkdir(join(directory, 'nested'), {recursive: true});
     await mkdir(join(directory, 'fixtures'), {recursive: true});
-    for (const name of ['test-root.mjs', 'nested/behavior.test.mjs', 'fixtures/test-program.mjs', 'helper.mjs'])
+    await mkdir(join(directory, 'nested/node_modules'), {recursive: true});
+    for (const name of ['test-root.mjs', 'nested/behavior.test.mjs', 'nested/queue-test.cjs', 'nested/input-test.mjs',
+      'fixtures/test-program.mjs', 'nested/node_modules/test-import.mjs', 'helper.mjs', 'browser.vitest.mjs'])
       await writeFile(join(directory, name), '');
-    assert.deepEqual(await discoverNodeTests(directory), ['nested/behavior.test.mjs', 'test-root.mjs']);
+    assert.deepEqual(await discoverNodeTests(directory),
+      ['nested/behavior.test.mjs', 'nested/input-test.mjs', 'nested/queue-test.cjs', 'test-root.mjs']);
   } finally {await rm(directory, {recursive: true, force: true});}
 });
 
