@@ -4,7 +4,7 @@
     "th05": {
       "normal": "ports/th05",
       "multiplayer": "ports/th05-mp",
-      "base": "1fef4eb4b86f554b54857cdd029a8ac45c3a270a",
+      "base": "5aaadd326c371e0e37b504406ea39e391e89ccde",
       "history": [
         {
           "kind": "manual",
@@ -450,6 +450,22 @@
             "ports/th05-mp/Game/Stage/Boss/BossStage4.cpp"
           ],
           "note": "同步舞的激光转向帧：80–143 帧每 4 帧尝试转向，其余每 8 帧；保留多人版 AimAngle。0–400 帧的转向条件与 ReC98 汇编一致。"
+        },
+        {
+          "kind": "manual",
+          "base": "1fef4eb4b86f554b54857cdd029a8ac45c3a270a",
+          "source": "5aaadd326c371e0e37b504406ea39e391e89ccde",
+          "targetHead": "5aaadd326c371e0e37b504406ea39e391e89ccde",
+          "paths": [
+            "ports/th05-mp/ADAPTATION.md",
+            "ports/th05-mp/PRACTICE.md",
+            "ports/th05-mp/README-UPSTREAM.md",
+            "ports/th05-mp/README.md",
+            "ports/th05-mp/docs/DEVELOPMENT.md",
+            "ports/th05-mp/scripts/build-eagler.mjs",
+            "ports/th05-mp/scripts/prepare-web-source.py"
+          ],
+          "note": "普通版与多人版都由 tools/build/th05-runtime.mjs 使用实际依赖生成程序。多人入口登记三项联机源码、角色素材、观战及合作导出。两侧移除重复转换脚本，沿用同一来源说明和旧记录归档。练习只适用于普通版，多人版保留独立合作和构建指南。"
         }
       ],
       "watches": {
