@@ -143,7 +143,10 @@ before(async () => {
         export {readPackageObject};
           export {packageObjectMatches, reuseVerifiedPackageObjects, garbageCollectPackageStore} from './package/package-store.mjs';
         let gate; export function setPackageReadGate(value) {gate = value;}
-        export function readCurrentPackageGeneration(game) {const wait = gate?.(game); return wait ? Promise.resolve(wait).then(() => readCurrent(game)) : readCurrent(game);}
+        export function readCurrentPackageGeneration(...args) {
+          const wait = gate?.(args[0]);
+          return wait ? Promise.resolve(wait).then(() => readCurrent(...args)) : readCurrent(...args);
+        }
       `}));
     }}, {name: 'settings-render-observer', setup(ctx) {
       ctx.onResolve({filter: /captured-settings-render$|components\/settings\/SettingsBody$/}, args =>
@@ -761,6 +764,22 @@ for(const choice of ['next','restart','save-stay','back-then-stay','back-during-
   assert.equal(latest.generation.descriptor.revision,'published-next');assert.equal(session.getRuntime().getSnapshot().generationId,latest.generation.id);
   assert.equal(node('#gameFrame'),frame);assert.equal(env.document.querySelectorAll('iframe').length,1);
   assert.equal(node('#decisionDialog').open,false);
+});
+
+test('actual BrowserLauncher: Start mounts the visual pack selected in game settings', async () => {
+  const f = await mountBrowser({initial: '/en.html?game=th06', seedPackages: ['th06']});
+  const session = api.getTestSession();
+  await React.act(async () => {
+    await session.acquisition.importPackage({game: 'th06', file: importPackageFile('th06', 'beauty', Uint8Array.of(4, 5, 6))});
+  });
+  await click('#gameSettingsOpen');
+  const version = node('#gameVersionSelect');
+  await until(() => !version.querySelector('option[value="beauty"]').disabled, 'visual pack is selectable');
+  await React.act(async () => {version.value = 'beauty'; version.dispatchEvent(new env.window.Event('change', {bubbles: true}));});
+  await click('#libraryBack');
+  await start();
+  await until(() => session.getRuntime().getSnapshot().launched, 'game is running');
+  assert.deepEqual(f.nativeWrites.find(write => write.path === '/紅魔郷CM.DAT')?.bytes, [4, 5, 6]);
 });
 
 test('actual BrowserLauncher: Stay after a failed save cancels all queued visual pack switches', async () => {
