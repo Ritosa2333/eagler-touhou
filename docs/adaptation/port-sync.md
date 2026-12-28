@@ -23,6 +23,10 @@ node tools/ports/sync.mjs log th10
 
 ## 原分支历史投影
 
+普通目录只回推普通分支，多人目录只回推对应多人分支。每笔投影按实际目录写标题，重新生成 Monorepo-Source 与 Source-Prefix，移除继承的 git-subtree-* 控制标记和旧来源映射。独立连接提交通过子树导出验证后才能登记为新基点。
+
+目录提交后在隔离副本刷新投影和上游。用 `python tools/ports/project-history.py --repo . --game <作品> --write-refs --track-normal` 和 `git branch -vv` 核对分支关系。在投影分支比较领先与落后。来源连接更新时实际运行 git subtree split，核对来源祖先和导出树。[th12 示例](../migration/th12-subtree-20261024.md)
+
 目录投影把普通版和多人版各自的提交历史放在两条 Git 分支上，保留导入来源和已接收的父链。先核对[来源登记](../migration/README.md)。有些作品在仓内派生，例如 [th13 多人版](../migration/th13mp-derivation-20261108.md)。首次维护时先补全来源历史。
 
 在历史完整的临时克隆里操作。将 `<temporary-clone>` 换成克隆路径，将 `<base>` 换成准备接收结果的总仓库分支或提交。下面以 th10 为例，生成报告前后应使用同一基准。

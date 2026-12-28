@@ -4,6 +4,7 @@
 | --- | --- |
 | `native/` | [Flutter 原生启动器](native/README.md)与[桌面、移动宿主](native/docs/platforms.md) |
 | `launcher/` | [Web 启动器与单作联调](launcher/docs/DEVELOPMENT.md) |
+| `tests/` | [跨作品行为与单作样本](docs/architecture/source-layout.md#测试归属) |
 | `ports/` | [各作普通版、多人版与构建入口](ports/README.md) |
 | `common/` | [共享运行库、浏览器桥和协议](common/README.md) |
 | `services/relay/` | [联机大厅与房间信令](services/relay/README.md) |
@@ -40,4 +41,4 @@ SDK、子模块、字体等输入按各作开发指南准备。
 
 ## 验证改动
 
-文档运行 `npm run docs:check`。游戏变更运行各自的构建与联调检查。可用 `npm run ports:check -- --all` 检查源码契约，用 `npm run ports:status -- --all` 更新[适配记录](docs/adaptation/README.md)。服务在各自目录执行测试，完整入口见[文档索引](docs/INDEX.md)。
+从[贡献指南](CONTRIBUTING.md#4-按改动范围跑检查)选择入口。游戏源码契约可运行 `npm run ports:check -- --all`。需要核对当前登记时见[适配指南](docs/adaptation/README.md)。所有组件的说明见[文档索引](docs/INDEX.md)。

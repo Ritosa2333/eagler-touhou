@@ -6,11 +6,10 @@
 
 在[产品目录](../../common/contracts/product-catalog.mjs)声明作品与模式能力，按[原生构建](build.md#原生构建)准备桌面运行包或 [Android 运行库](../../common/android/README.md)。核对宿主能读取的设置、资源位置和房间身份。
 
-在[目录映射](../../tools/ports/workspace.json)和[Web 构建配方](../../tools/ports/runtime-builds.json)登记源码与浏览器入口。共用普通版源码的变体显式写 `"sameSourceAs": "normal"`，独立目录写 `workspaceRepository`。需要普通版产物的另写 `baseRuntime`。用 `candidate` 选择候选包的实际构建步骤。从仓库根目录生成能力清单和本作适配表。
+在[目录映射](../../tools/ports/workspace.json)和[Web 构建配方](../../tools/ports/runtime-builds.json)登记源码与浏览器入口。共用普通版源码的变体显式写 `"sameSourceAs": "normal"`，独立目录写 `workspaceRepository`。需要普通版产物的另写 `baseRuntime`。用 `candidate` 选择候选包的实际构建步骤。从仓库根目录查看能力清单。
 
 ```sh
 npm --prefix launcher run adapter:inspect -- --game=th10
-node tools/docs/new-adaptation.mjs --game=th10
 ```
 
 把 `th10` 换成目标作品。基线必需项逐项验收。启动器已有的界面使用共用实现，逐作检查接线。语言包、thprac、MIDI、多人等义务按实际启用的能力和构建决定。[能力定义](../../launcher/docs/GAME_ADAPTER_CONTRACT.md)
@@ -43,7 +42,7 @@ bun --bun run ports:check --game=th10 --variant=normal
 npm run docs:check
 ```
 
-检查源码归属、实现接线和适配表。需要更新各作自动状态时，运行 `npm run ports:status -- --all`。复核记录与当前源码身份用 `npm run ports:check -- --all --check-status`。完整入口见[检查工具](../../tools/ports/README.md)。
+核对源码归属和实际接线。迁移期间旧工具仍会检查历史表，按[分工](../architecture/migration.md)统一撤除。完整入口见[检查工具](../../tools/ports/README.md)。
 
 ## 验收后启用
 
@@ -53,6 +52,6 @@ npm run docs:check
 | 身份 | 记录的源码、程序哈希、资源和模式能对应准备上线的构建。 |
 | 结果 | 自动结果链接到执行报告。实际触控、手柄、联机等用[验收模板](record-template.md)记录操作、环境和结果。 |
 
-用候选的程序清单和 DATA 核对报告里的 SHA-256，再把结果链接到本作 `ADAPTATION.md` 的「运行验收记录」。只运行了部分操作时，记录已验证的部分，其余仍待验。源码接线通过后标「已实现」，实跑通过后标「已验证」。按构建明确不启用的可选项写「不适用」和理由。
+用候选的程序清单和 DATA 核对报告里的 SHA-256。分别列出已运行、尚未运行和不适用的场景，并说明理由。
 
 正式启用的审核要逐项核对适用结果。当前 `Checks` 检查来源历史和源码发布，`verify:release` 检查候选结构。运行和人工验收在[正式站点部署](../../launcher/docs/RELEASE.md#在测试站验收)核对。

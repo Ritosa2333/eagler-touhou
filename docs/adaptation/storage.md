@@ -60,7 +60,7 @@ th08 普通版与 MP 的 `eagler_replay_audio_pump`、th10 普通版与 MP 的 `
 
 ## 记录
 
-在本作 `ADAPTATION.md` 的“运行验收记录”按对应编号填写操作和结果。通过时链接[验证记录](record-template.md)，并写明本次构建模式。
+按[验证记录](record-template.md)说明实际运行的模式、操作和结果。
 
 ## 源码入口
 
