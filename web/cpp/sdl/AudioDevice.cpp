@@ -19,6 +19,7 @@
 #define MINIAUDIO_IMPLEMENTATION
 #include "../../../portable/sdl/third_party/miniaudio.h"
 #include "AudioDevice.hpp"
+#include <eagler/audio/SdlPlayback.hpp>
 #include <cmath>
 #ifdef __EMSCRIPTEN__
 #include <cerrno>
@@ -60,7 +61,13 @@ struct AudioDevice::Impl final:MusicCommandOutput {
  }
 #endif
  bool mix(float* pcm,u32 frames){ma_uint64 read=0;if(!ready||!pcm||ma_engine_read_pcm_frames(&engine,pcm,frames,&read)!=MA_SUCCESS||read!=frames)return false;for(u32 n=0;n<frames*2;n++)pcm[n]=std::clamp(pcm[n],-1.f,1.f);return true;}
- ~Impl(){if(stream)SDL_DestroyAudioStream(stream);music_cache.clear();for(auto& voice:sounds)voice.reset();if(engine_ready)ma_engine_uninit(&engine);}
+ void close(){
+  eagler::audio::ClosePlayback(stream);
+  music_cache.clear();for(auto& voice:sounds)voice.reset();
+  if(engine_ready)ma_engine_uninit(&engine);
+  engine_ready=ready=false;
+ }
+ ~Impl(){close();}
  // TH17 never changes voice pitch. Decoders already produce the engine's
  // sample rate; do not run a second per-voice resampler for every playing SE.
  bool attach(Voice& v){if(ma_sound_init_from_data_source(&engine,&v.decoder,MA_SOUND_FLAG_NO_SPATIALIZATION|MA_SOUND_FLAG_NO_PITCH,nullptr,&v.sound)!=MA_SUCCESS)return false;v.attached=true;return true;}
@@ -84,9 +91,12 @@ struct AudioDevice::Impl final:MusicCommandOutput {
 AudioDevice::AudioDevice():impl(std::make_unique<Impl>(*this)){}AudioDevice::~AudioDevice()=default;
 void AudioDevice::close(){effects.reset();impl=std::make_unique<Impl>(*this);error.clear();}
 bool AudioDevice::initialize(AssetSource& resources,bool device){
- if(impl->ready)return true;if(impl->engine_ready){effects.reset();impl=std::make_unique<Impl>(*this);}auto& a=*impl;auto config=ma_engine_config_init();config.noDevice=MA_TRUE;config.channels=2;config.sampleRate=44100;config.defaultVolumeSmoothTimeInPCMFrames=0;
+ if(impl->ready)return true;
+ auto& a=*impl;
+ struct Startup {Impl& mixer;~Startup(){if(!mixer.ready)mixer.close();}} startup{a};
+ auto config=ma_engine_config_init();config.noDevice=MA_TRUE;config.channels=2;config.sampleRate=44100;config.defaultVolumeSmoothTimeInPCMFrames=0;
  if(ma_engine_init(&config,&a.engine)!=MA_SUCCESS){error="Unable to initialize audio mixer";return false;}a.engine_ready=true;
- if(device){SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES,"2048");const SDL_AudioSpec spec{SDL_AUDIO_F32,2,44100};if(SDL_InitSubSystem(SDL_INIT_AUDIO))a.stream=SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,&spec,nullptr,nullptr);if(!a.stream){error=SDL_GetError();return false;}}
+ if(device){a.stream=eagler::audio::OpenStereoPlayback(44100,"2048");if(!a.stream){error=SDL_GetError();return false;}}
  for(u32 n=0;n<a.samples.size();n++)if(!resources.read(sound_samples[n],a.samples[n])){error=std::string("Missing original sound: ")+sound_samples[n];return false;}
  for(u32 id=0;id<a.sounds.size();id++){auto next=std::make_unique<Impl::Voice>();const auto& bytes=a.samples[effects.voices[id].definition->sample];auto decode=ma_decoder_config_init(ma_format_f32,2,44100);if(ma_decoder_init_memory(bytes.data(),bytes.size(),&decode,&next->decoder)!=MA_SUCCESS){error="Invalid TH17 WAV sample";return false;}next->decoded=true;if(!a.attach(*next)){error="Unable to attach sound voice";return false;}  if(device){ma_uint64 frames=0,read=0;if(ma_decoder_get_length_in_pcm_frames(&next->decoder,&frames)==MA_SUCCESS&&frames&&frames<=UINT32_MAX/8){std::vector<float> pcm(size_t(frames)*2);if(ma_decoder_read_pcm_frames(&next->decoder,pcm.data(),frames,&read)==MA_SUCCESS&&read==frames)web_sfx::upload(&next->sound,pcm.data(),unsigned(frames),2,44100);ma_decoder_seek_to_pcm_frame(&next->decoder,0);}}
  a.sounds[id]=std::move(next);}
@@ -94,7 +104,9 @@ bool AudioDevice::initialize(AssetSource& resources,bool device){
 #ifndef __EMSCRIPTEN__
  if(a.stream&&!SDL_SetAudioStreamGetCallback(a.stream,Impl::fill,&a)){error=SDL_GetError();return false;}
 #endif
- a.ready=true;if(a.stream)SDL_ResumeAudioStreamDevice(a.stream);error.clear();return true;
+ a.ready=true;
+ if(a.stream&&!SDL_ResumeAudioStreamDevice(a.stream)){a.ready=false;error=SDL_GetError();return false;}
+ error.clear();return true;
 }
 bool AudioDevice::prepare_music(const std::string& value){
  if(!music_enabled)return true;
