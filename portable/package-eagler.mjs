@@ -3,7 +3,8 @@ import {resolve,dirname,relative,sep} from 'node:path';
 import {TH08_PRESENTATION_LAB_EXPORTS} from './presentation-lab/native-abi.mjs';
 import {pathToFileURL} from 'node:url';
 const root=resolve(import.meta.dirname,'..');
-const {readSdlBuild,sha256:hash}=await import(pathToFileURL(resolve(process.env.EAGLER_COMMON_ROOT??resolve(root,'../../common'),'tools/read-sdl-build.mjs')).href);
+const common=process.env.EAGLER_COMMON_ROOT??resolve(root,'../../common');
+const {readSdlBuild,sha256:hash}=await import(pathToFileURL(resolve(common,'tools/read-sdl-build.mjs')).href);
 const game='th08';
 if(process.argv.includes('--multiplayer')||process.argv.includes('--multiplayer-fixtures'))throw Error('Use the multiplayer build and package entry');
 const presentationLab=process.argv.includes('--presentation-lab');
@@ -16,7 +17,7 @@ const {build,wasm,loader}=readSdlBuild(root,buildRoot,game,profile,TH08_PRESENTA
 const entry=game==='th08'?'th08.html':'th10.html';
 const fontNames=game==='th08'?['blend.bin','cp932.bin']:['msgothic.ttc','simhei.ttf','blend.bin','codepages.bin'];
 const runtimeNames=['shell.mjs','eagler-host.mjs','directory-keyboard.mjs',...(game==='th08'?['practice.mjs','practice-config.mjs','practice-sections.mjs','startup-branding.mjs']:[])];
-const names=[entry,'manifest.json',...runtimeNames,'motion-replay.mjs',game+'-sdl.mjs',game+'-sdl.wasm','resources.json',...fontNames.map(n=>'fonts/'+n)];
+const names=[entry,'manifest.json',...runtimeNames,'runtime-inbox.mjs','motion-replay.mjs',game+'-sdl.mjs',game+'-sdl.wasm','resources.json',...fontNames.map(n=>'fonts/'+n)];
 const allowed=new Set([...names,'runtime-files.json']);
 function walk(dir){return existsSync(dir)?readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(resolve(dir,e.name)):[resolve(dir,e.name)]):[];}
 if(game==='th08')rmSync(resolve(out,'fonts/msgothic.ttc'),{force:true});
@@ -27,6 +28,7 @@ const shellRoot=resolve(root,'web/sdl-runtime');
 const html=readFileSync(resolve(shellRoot,game+'.html'),'utf8').replace('<head>','<head><meta name="eagler-data-provider" content="retail-memory">');
 write(entry,html);
 for(const name of runtimeNames)copy(resolve(shellRoot,name),name);
+copy(resolve(common,'browser/runtime-inbox.mjs'),'runtime-inbox.mjs');
 copy(resolve(root,'portable/browser/motion-replay.mjs'),'motion-replay.mjs');
 write(game+'-sdl.mjs',loader);
 write(game+'-sdl.wasm',wasm);
