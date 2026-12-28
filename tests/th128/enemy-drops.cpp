@@ -1,4 +1,6 @@
 #include "game/StageWorld.hpp"
+#include "game/CancellationEffects.hpp"
+#include "CoopItemHooks.hpp"
 #include "CoopPhysics.hpp"
 #include <bit>
 #include <cassert>
@@ -6,6 +8,23 @@
 #include <cstring>
 
 using Words = std::vector<std::uint32_t>;
+
+// A minimal ANM bank with a delayed end command in every required slot.
+static std::vector<std::uint8_t> animations() {
+    constexpr unsigned count = 358;
+    Words data(16 + 2 * count + 1);
+    data[0] = 7;
+    data[1] = count << 16;
+    data[4] = 64 + 8 * count;
+    for (unsigned i = 0; i < count; ++i) {
+        data[16 + i * 2] = i;
+        data[17 + i * 2] = data.size() * 4;
+        data.insert(data.end(), {8 << 16, 100, 65535, 0});
+    }
+    std::vector<std::uint8_t> bytes(data.size() * 4);
+    std::memcpy(bytes.data(), data.data(), bytes.size());
+    return bytes;
+}
 
 static Words encounter(bool boss) {
     // A 60 HP enemy drops one point item plus two extras. A boss changes
@@ -28,7 +47,7 @@ static Words encounter(bool boss) {
     };
     const unsigned end = 'e' | ('n' << 8) | ('d' << 16);
     routine(0);
-    emit(257, 6, {4, 'e', 0, std::bit_cast<unsigned>(100.f), 60, 0, 2});
+    emit(257, 6, {4, 'e', 0, std::bit_cast<unsigned>(200.f), 60, 0, 2});
     emit(0, 0, {}, 100);
     routine(1);
     emit(407, 2, {2, 2});
@@ -50,7 +69,7 @@ static Words encounter(bool boss) {
     return file;
 }
 
-static void verify(bool boss) {
+static void verify(bool boss, bool ice) {
     th128::StageWorld game;
     const auto scene = encounter(boss);
     std::string error;
@@ -63,6 +82,8 @@ static void verify(bool boss) {
         hit.spellModeFlags = 0;
         if (!enemy.protection) {
             hit.query.completedDamage = boss ? 52 : 70;
+            // Only the hit that crosses the phase boundary decides the drops.
+            hit.query.outFlag = (boss && !hits ? !ice : ice) ? 2 : 0;
             ++hits;
         }
         return hit;
@@ -72,13 +93,28 @@ static void verify(bool boss) {
         sounds.push_back(sound);
         return true;
     }, error));
-    unsigned drops = 0;
-    auto collect = [&](const auto& enemy, auto&) {
-        assert(enemy.drop == 2);
-        assert(enemy.drops.words[2] == 2);
-        assert(enemy.drops.words[4] == 0);
-        ++drops;
+    const auto bank = animations();
+    th128::item::ItemHost items;
+    th128::effects::CancellationEffects effects;
+    assert(items.load(bank, error));
+    assert(effects.load(bank.data(), bank.size(), error));
+    assert(effects.setGameRandom([] { return 42; }));
+    assert(items.setFrozenPointBirthHost([&](auto p, auto& reason) {
+        return effects.spawn(104, p.x, p.y, p.z, 23, reason).has_value();
+    }));
+    std::vector<int> rewards;
+    assert(items.setCollectHost([&](int kind, auto, int state, auto&) {
+        rewards.push_back(th128::item::pointReward(1000000, 200, state, kind).value());
         return true;
+    }));
+    unsigned drops = 0;
+    auto collect = [&](const auto& enemy, auto& reason) {
+        const unsigned kind = ice ? 4 : 2;
+        assert(enemy.drop == int(kind));
+        assert(enemy.drops.words[kind] == 2);
+        assert(enemy.drops.words[ice ? 2 : 4] == 0);
+        ++drops;
+        return items.spawn(enemy.drop, {enemy.x, enemy.y, enemy.z}, -1.57079637f, 2.2f, reason);
     };
     assert(game.setEnemyDeathHost(collect, error, true));
     assert(game.setEclDropHost(collect, error));
@@ -86,6 +122,9 @@ static void verify(bool boss) {
     for (int i = 0; i < 6 && !drops; ++i) assert(game.tick());
     assert(hits == (boss ? 2 : 1));
     assert(drops == 1 && sounds == std::vector<int>{38});
+    for (int i = 0; i < 3; ++i) assert(items.tick({0, 200, 0}, 1, false, error));
+    assert(effects.rootCount() == (ice ? 1 : 0));
+    assert(rewards == std::vector<int>{ice ? 40000 : 6300});
     if (boss) {
         assert(game.phaseTransitions().size() == 1);
         assert(game.phaseTransitions().front().life == 50);
@@ -96,11 +135,18 @@ static void verify(bool boss) {
 }
 
 int main() {
-    verify(false);
-    verify(true);
+    verify(false, false);
+    verify(true, false);
+    verify(false, true);
+    verify(true, true);
 }
 
-// No laser or stage transition is part of this ECL sample.
+// The player stays on the drop. No ice stars, lasers or stage transitions.
+namespace th128::coopitems {
+void target(unsigned, item::Position, item::Position&, int&, bool&) {}
+void removed(unsigned) {}
+void born(unsigned) { std::abort(); }
+}
 namespace th128::coopphysics {
 unsigned bossHealthSeats(const StageWorld*) noexcept { return 2; }
 bullet::Position aim(bullet::Position, bullet::Position fallback) { return fallback; }
