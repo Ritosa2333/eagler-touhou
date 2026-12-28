@@ -808,3 +808,44 @@ for (const fileOnly of [false, true]) test(`runtime: authenticated ${fileOnly ? 
   assert.deepEqual(event.message, {protocol: 'eagler-touhou/1', game: 'th06', epoch, event: 'exit', status: 'success'});
   assert.deepEqual(received, [event.message], 'genuine file/gameplay events still reach subscribers unchanged'); unsubscribe();
 });
+
+test('replay capture belongs to the current seated player after a reused room frame starts again', async () => {
+  const f = fixture(), plan = managedPlan('th09');
+  plan.runtimeVariant = 'multiplayer';
+  await f.prepare(plan, {roomReturn:true});
+  const epoch = f.service.getSnapshot().epoch;
+  const uploads = [];
+  vi.stubGlobal('fetch', async (_url, {body}) => {
+    uploads.push([...body]);
+    return {ok:true, json:async () => ({receipt:'saved'})};
+  });
+  async function start(run, spectating) {
+    const role = spectating ? 'spectator=viewer' : 'player=0';
+    const netplayUrl = 'wss://relay.invalid/?room=th09mp-1234&run=' + run + '&' + role;
+    const configuring = f.service.configurePreparedRoom(epoch, {netplayMode:'lan', netplayUrl,
+      netplayPlayer:spectating ? null : 0, netplaySpectator:spectating});
+    await flush(); f.ack('configure'); await configuring;
+    const launch = f.service.launch();
+    await flush(); const ack = f.ack('launch'); await launch;
+    return ack.launchSerial;
+  }
+  const session = 'th09mp-1234/2';
+  function record(value, overrides = {}) {
+    f.host.__eaglerCaptureReplayV1({game:'th09', session, start:35, epoch, bytes:Uint8Array.of(value), ...overrides});
+  }
+  try {
+    const launchSerial = await start(1, true);
+    record(1, {session:'th09mp-1234/1'});
+    f.event('room-menu', {launchSerial}); await flush(); f.ack('configure'); await flush();
+    await start(2, false);
+    record(2, {session:'th09mp-1234/1'});
+    record(3, {epoch:epoch-1});
+    record(4);
+    const grant = {game:'th09', session, start:35, token:'fixture', expiresAt:Date.now()+10000};
+    const stale = f.service.requestReplayUpload({...grant, session:'th09mp-1234/1'});
+    assert.equal(await f.service.requestReplayUpload(grant),'saved');
+    assert.deepEqual(uploads, [[4]]);
+    await f.service.close({discardUnsaved:true}); f.service.dispose();
+    assert.equal(await stale, undefined);
+  } finally {vi.unstubAllGlobals();}
+});

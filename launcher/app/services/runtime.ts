@@ -1,4 +1,5 @@
 import {createReplayUploads, uploadReplay} from '../../../common/browser/competition-replay-upload.mjs';
+import {multiplayerGameplayPlayer} from '../../src/launcher/multiplayer-relay-url.mts';
 import {isCompetition} from '../../../common/contracts/competition.mjs';
 // Selective service extraction from the audited candidate. Main remains the
 // behavioral authority; first-frame and localized fallback policy are restored
@@ -300,9 +301,13 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
   const replayUploads=new Map<string,ReturnType<typeof createReplayUploads>>();
   const replayQueue=(game:string)=>{let queue=replayUploads.get(game);if(!queue){queue=createReplayUploads(game);replayUploads.set(game,queue);}return queue;};
   function captureReplay(input:{game:string;session:string;start:number;epoch:number;bytes:Uint8Array}){
-    const current=getInputContext();
-    if(input?.epoch!==current.epoch||input?.game!==current.game||!isCompetition(input.game))return;
-    replayQueue(input.game).capture(input.session,input.start,input.bytes);
+    // A prepared frame keeps its epoch across consecutive games and seat changes.
+    const controls = getLauncherControlContext();
+    if (!snapshot.launched || snapshot.spectator || controls?.runtimeVariant !== 'multiplayer' ||
+        input?.epoch !== controls.epoch || input.game !== controls.game || !isCompetition(input.game)) return;
+    const owner = multiplayerGameplayPlayer(controls.options.netplayUrl);
+    if (!owner || input.session !== owner.session || owner.player !== controls.options.netplayPlayer) return;
+    replayQueue(input.game).capture(input.session, input.start, input.bytes);
   }
   function requestReplayUpload(grant:unknown):Promise<string|undefined>{
     if(!grant||typeof grant!=='object'||!('game'in grant)||!isCompetition(grant.game))return Promise.resolve(undefined);

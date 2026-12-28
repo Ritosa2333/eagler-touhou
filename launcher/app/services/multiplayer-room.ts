@@ -30,6 +30,8 @@ import {normalizeRoomName} from '../../../common/contracts/room-name.mjs';
 import {
   buildMultiplayerLobbyRelayUrl,
   buildMultiplayerGameplayRelayUrl,
+  multiplayerTransportRoomId,
+  multiplayerGameplayPlayer,
 } from '../../src/launcher/multiplayer-relay-url.mts';
 import {
   buildMultiplayerRuntimeOptions,
@@ -213,6 +215,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     spectatorResumeSerial = 0;
   let resourceRetrySpectatorSerial = 0;
   let appliedStartSerial = 0;
+  let reportedFinal: {serial: number; start: number} | null = null;
+  const announcedReplays = new Set<string>();
   let pendingRestartSerial = 0;
   let retryAfterResult: {id: string; serial: number; seat: number; socket: RoomSocket | null} | null = null;
   let spectatorRetryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -752,14 +756,22 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         return;
       }
       if (message.type === 'competition-replay-upload') {
-        const {serial, game, session} = message;
+        const {serial, game, session, start} = message;
         if (typeof serial !== 'number' || !Number.isSafeInteger(serial) || serial < 1 || serial > state.startSerial ||
+            typeof start !== 'number' || !Number.isSafeInteger(start) || start < 0 ||
             session !== `${relay.roomId}/${serial}` || game !== competitionForProduct(product)) return;
         // Late grants can still upload the original recording. Relay interprets
         // the saved notice against the room's current run, even after reconnect.
+        const key = session + ':' + start;
+        if (announcedReplays.has(key)) return;
         void ports.runtime?.()?.requestReplayUpload(message).then(receipt => {
-          if (receipt && current(ownedEpoch) && room?.synced && state.startSerial === serial)
-            send({type: 'competition-replay-saved', game, receipt});
+          if (!receipt || !current(ownedEpoch) || !room?.synced || state.startSerial !== serial ||
+              announcedReplays.has(key)) return;
+          if (send({type: 'competition-replay-saved', game, receipt})) {
+            announcedReplays.add(key);
+            // Relay retains only the last 64 pending settlements for a run.
+            if (announcedReplays.size > 64) announcedReplays.delete(announcedReplays.values().next().value!);
+          }
         }).catch(() => {});
         return;
       }
@@ -962,6 +974,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     retryAfterResult = null;
     restartVoteSupported = false;
     appliedStartSerial = 0;
+    reportedFinal = null;
+    announcedReplays.clear();
     launchedSpectatorSerial = spectatorResumeSerial = resourceRetrySpectatorSerial = 0;
     state.launchBusy = false;
     state.checkBusy = false;
@@ -1956,7 +1970,19 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       )
         return;
       const game=competitionForProduct(product),raw=value as Record<string,unknown>;
-      if(game){const match=normalizeMatch(game,raw);if(match)send({type:'competition-match',serial:state.startSerial,...match});return;}
+      if (game) {
+        const match = normalizeMatch(game, raw), serial = state.startSerial;
+        if (!match || !room || !product || !serial || (reportedFinal?.serial === serial && match.start <= reportedFinal.start)) return;
+        // The lobby can already show the next run while the old player is
+        // finishing. Never label that result with the new lobby serial.
+        const controls = ports.runtime?.()?.getLauncherControlContext();
+        if (controls?.game !== game || controls.runtimeVariant !== 'multiplayer' || controls.options.netplaySpectator) return;
+        const owner = multiplayerGameplayPlayer(controls.options.netplayUrl);
+        if (owner?.session !== `${multiplayerTransportRoomId(product, room.code)}/${serial}` || owner.player !== state.seat) return;
+        if (send({type:'competition-match', serial, ...match}) && match.winner !== undefined)
+          reportedFinal = {serial, start: match.start};
+        return;
+      }
       // th19 keeps its existing live scoreboard and is not a rated competition.
       if(state.seat===0)send({type:'th09-match',serial:state.startSerial,start:raw.start,frames:raw.frames,...(raw.winner!==undefined?{winner:raw.winner}:{})});
     },

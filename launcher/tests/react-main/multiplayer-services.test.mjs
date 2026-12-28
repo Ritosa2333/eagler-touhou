@@ -2869,3 +2869,50 @@ test('existing local nickname migrates only after the moderation handshake witho
   assert.equal(f.service.getSnapshot().nickname.status, 'reviewing');
   f.service.dispose();
 });
+
+test('repeated replay grants publish a single saved notice per match even across reconnect', async () => {
+  const queue = createReplayUploads('th09', {upload:async ()=>'saved'});
+  const {service,identity,sockets}=roomFixture({runtime:()=>({requestReplayUpload:queue.request})});
+  const id=identity.lobbyClientId('th09mp');
+  const grant={type:'competition-replay-upload',game:'th09',serial:2,session:'th09mp-1234/2',
+    start:48,token:'fixture',expiresAt:Date.now()+10000};
+  try {
+    service.enterRoom('th09mp','1234',false);
+    const first=sockets[0];
+    const state={type:'state',room:roomState(id,{startSerial:2})};
+    first.open();first.message(state);
+    queue.capture(grant.session,grant.start,Uint8Array.of(1,2,3));
+    first.message(grant);first.message(grant);
+    await flush();
+    first.close(1006);service.reconnect();
+    sockets[1].open();sockets[1].message(state);sockets[1].message(grant);
+    await flush();
+    assert.deepEqual(sockets.flatMap(socket=>socket.sent.filter(m=>m.type==='competition-replay-saved')),
+      [{type:'competition-replay-saved',game:'th09',receipt:'saved'}]);
+  } finally {queue.close();service.dispose();}
+});
+
+test('only a matching seated player reports a final result once, scoped to the gameplay run', async () => {
+  let serial=1,role='player=0';
+  const runtime={getLauncherControlContext:()=>({game:'th09',runtimeVariant:'multiplayer',
+    options:{netplayUrl:'ws://relay.invalid/?room=th09mp-1234&run='+serial+'&'+role}})};
+  const {service,identity,sockets}=roomFixture({runtime:()=>runtime,isLaunched:()=>true});
+  const id=identity.lobbyClientId('th09mp');
+  const match={game:'th09',start:15,frames:500,winner:0,characters:[1,2]};
+  const roster=startSerial=>({type:'state',room:roomState(id,{phase:'running',startSerial})});
+  try {
+    service.enterRoom('th09mp','1234',false);
+    const socket=sockets[0];
+    socket.open();socket.message(roster(1));
+    service.acceptMatch({...match,winner:undefined,frames:300});
+    service.acceptMatch(match);service.acceptMatch(match);
+    socket.message(roster(2));
+    service.acceptMatch(match); // The game is still finishing run 1.
+    serial=2;
+    role='spectator='+id;service.acceptMatch(match);
+    role='player=1';service.acceptMatch(match);
+    role='player=0';service.acceptMatch({...match,winner:1});
+    const reports=socket.sent.filter(m=>m.type==='competition-match').map(m=>[m.serial,m.frames,m.winner]);
+    assert.deepEqual(reports,[[1,300,undefined],[1,500,0],[2,500,1]]);
+  } finally {service.dispose();}
+});

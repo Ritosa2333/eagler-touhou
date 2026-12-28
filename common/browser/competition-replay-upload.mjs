@@ -44,25 +44,76 @@ export async function uploadReplay(grant, bytes) {
 
 // The Host keeps upload bytes alive after the game iframe exits. Match identity
 // includes the game so a late grant can never consume another title's recording.
-export function createReplayUploads(game,{now=Date.now,upload=uploadReplay}={}) {
-  const entries=new Map();let closed=false;
-  function entry(start){let value=entries.get(start);if(!value){
-    if(entries.size>=2){const [oldest,old]=entries.entries().next().value;if(!old.pending)old.resolve?.();entries.delete(oldest);}
-    value={};entries.set(start,value);
-  }return value;}
-  function publish(start,value){
-    if(value.pending||!value.bytes||!value.grant)return;
-    value.pending=true;const bytes=value.bytes;delete value.bytes;
-    void upload(value.grant,bytes).then(value.resolve,()=>value.resolve?.()).finally(()=>{if(entries.get(start)===value)entries.delete(start);});
+export function createReplayUploads(game, {now = Date.now, upload = uploadReplay} = {}) {
+  // Keep at most two unmatched recordings or grants. Once paired, repeated
+  // requests can share a receipt without retaining the recording bytes.
+  const waiting = new Map(), uploads = new Map();
+  let closed = false;
+
+  function uploaded(key) {
+    const time = now();
+    for (const [id, task] of uploads) if (task.expiresAt <= time) uploads.delete(id);
+    return uploads.get(key)?.promise;
+  }
+  function entry(key) {
+    if (!waiting.has(key)) {
+      if (waiting.size >= 2) {
+        const [oldest, old] = waiting.entries().next().value;
+        old.resolve?.();
+        waiting.delete(oldest);
+      }
+      waiting.set(key, {});
+    }
+    return waiting.get(key);
+  }
+  async function publish(key, value) {
+    if (!value.bytes || !value.grant) return;
+    waiting.delete(key);
+    clearTimeout(value.timer);
+    const task = {expiresAt: value.grant.expiresAt, promise: value.promise};
+    uploads.set(key, task);
+    let receipt;
+    try { receipt = await upload(value.grant, value.bytes); }
+    catch { /* A later recording and grant may retry this match. */ }
+    if (!receipt && uploads.get(key) === task) uploads.delete(key);
+    value.resolve(receipt);
   }
   return {
-    capture(session,start,bytes){if(closed||typeof session!=='string'||session.length>160||!Number.isSafeInteger(start)||start<0||(!ArrayBuffer.isView(bytes)||bytes.BYTES_PER_ELEMENT!==1)||!bytes.length||bytes.length>COMPETITIONS[game].replayLimit)return;
-      const key=session+':'+start;const value=entry(key);if(value.pending||value.bytes)return;value.bytes=new Uint8Array(bytes);publish(key,value);},
-    request(grant){if(closed||grant?.game!==game||!validReplayGrant(grant)||typeof grant.session!=='string'||grant.session.length>160||!Number.isSafeInteger(grant.start)||grant.start<0)return Promise.resolve();
-      const key=grant.session+':'+grant.start;const value=entry(key);if(value.promise)return value.promise;value.grant=grant;
-      value.promise=new Promise(resolve=>{value.resolve=resolve;});
-      const timer=setTimeout(()=>{if(!value.pending){if(entries.get(key)===value)entries.delete(key);value.resolve();}},Math.max(0,grant.expiresAt-now()));
-      value.promise.finally(()=>clearTimeout(timer));publish(key,value);return value.promise;},
-    close(){closed=true;for(const [start,value]of entries)if(!value.pending){value.resolve?.();entries.delete(start);}},
+    capture(session, start, bytes) {
+      if (closed || typeof session !== 'string' || !session.length || session.length > 160 ||
+          !Number.isSafeInteger(start) || start < 0 || !ArrayBuffer.isView(bytes) ||
+          bytes.BYTES_PER_ELEMENT !== 1 || !bytes.length || bytes.length > COMPETITIONS[game].replayLimit) return;
+      const key = session + ':' + start;
+      if (uploaded(key)) return;
+      const value = entry(key);
+      if (value.bytes) return;
+      value.bytes = new Uint8Array(bytes);
+      void publish(key, value);
+    },
+    request(grant) {
+      if (closed || grant?.game !== game || !validReplayGrant(grant) || typeof grant.session !== 'string' ||
+          !grant.session.length || grant.session.length > 160 ||
+          !Number.isSafeInteger(grant.start) || grant.start < 0) return Promise.resolve();
+      const key = grant.session + ':' + grant.start;
+      const prior = uploaded(key);
+      if (prior) return prior;
+      const value = entry(key);
+      if (value.promise) return value.promise;
+      value.grant = grant;
+      value.promise = new Promise(resolve => { value.resolve = resolve; });
+      value.timer = setTimeout(() => {
+        if (waiting.get(key) === value) waiting.delete(key);
+        value.resolve();
+      }, Math.max(0, grant.expiresAt - now()));
+      value.promise.finally(() => clearTimeout(value.timer));
+      void publish(key, value);
+      return value.promise;
+    },
+    close() {
+      closed = true;
+      uploads.clear();
+      for (const value of waiting.values()) value.resolve?.();
+      waiting.clear();
+    },
   };
 }

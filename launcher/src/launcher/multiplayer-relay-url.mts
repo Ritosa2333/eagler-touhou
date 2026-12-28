@@ -140,3 +140,15 @@ export function buildMultiplayerGameplayRelayUrl(
   else url.searchParams.set("player", String(role.player));
   return url.href;
 }
+
+// A room preview, lobby or spectator must never report a player's result.
+export function multiplayerGameplayPlayer(url: string | undefined): {session: string; player: number} | null {
+  if (!url) return null;
+  let query: URLSearchParams;
+  try { query = relayUrl(url).searchParams; }
+  catch { return null; }
+  const room = query.get("room"), run = query.get("run"), player = query.get("player");
+  if (!room || !run || !/^[1-9]\d*$/.test(run) || (player !== "0" && player !== "1") ||
+      query.has("spectator") || query.has("lobby")) return null;
+  return {session: room + "/" + run, player: Number(player)};
+}
