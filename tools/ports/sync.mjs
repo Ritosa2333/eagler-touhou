@@ -57,6 +57,25 @@ export function mergeContent(base, ours, theirs) {
   } finally { rmSync(temporary, {recursive: true, force: true}); }
 }
 
+function checkPair(game, layout, pair) {
+  const normal = `ports/${game}`, multiplayer = normal + '-mp';
+  if (!/^th[0-9]+$/.test(game) || layout[game] !== normal || layout[game + 'mp'] !== multiplayer ||
+      pair.normal !== normal || pair.multiplayer !== multiplayer) throw Error(`作品目录配对不符：${game}`);
+}
+
+// A linked directory redirects all its children. Writing a hard link also
+// modifies the other owner even when every parent is a real directory.
+function checkedDestination(cwd, path) {
+  const absolute = resolve(cwd, path);
+  const local = relative(cwd, absolute);
+  if (!local || local.startsWith('..') || isAbsolute(local)) throw Error('目标路径越界');
+  for (let current = absolute; current !== resolve(cwd); current = dirname(current)) {
+    const entry = lstatSync(current, {throwIfNoEntry: false});
+    if (entry?.isSymbolicLink() || (entry?.isFile() && entry.nlink > 1)) throw Error(`需要人工处理的目标链接：${path}`);
+  }
+  return absolute;
+}
+
 export function plan(cwd, pair, from, manual = false) {
   const source = commit(cwd, from);
   ancestor(cwd, pair.base, source);
@@ -70,12 +89,8 @@ export function plan(cwd, pair, from, manual = false) {
     const suffix = path.slice(pair.normal.length + 1);
     const destination = pair.multiplayer + '/' + suffix;
     if (manual) { entries.push({path: destination}); continue; }
-    const absolute = resolve(cwd, destination);
-    if (relative(cwd, absolute).startsWith('..') || isAbsolute(relative(cwd, absolute)) || absolute === resolve(cwd)) throw Error('目标路径越界');
+    const absolute = checkedDestination(cwd, destination);
     if (relative(resolve(cwd, pair.multiplayer), absolute).startsWith('..')) throw Error('目标路径越界');
-    for (let current = absolute; current !== resolve(cwd); current = dirname(current)) {
-      if (lstatSync(current, {throwIfNoEntry: false})?.isSymbolicLink()) throw Error(`需要人工处理的目标链接：${destination}`);
-    }
     // Keep symlinks, executable mode changes and submodules for explicit review.
     for (const ref of [pair.base, source]) {
       const mode = text(cwd, ['ls-tree', ref, '--', path]).split(' ')[0];
@@ -94,19 +109,22 @@ export function main(args = process.argv.slice(2), cwd = root) {
   const option = name => { const index = rest.indexOf(name); return index < 0 ? undefined : rest[index + 1]; };
   const path = resolve(cwd, statePath);
   const state = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {schema: 'eagler-touhou/port-sync/1', pairs: {}};
-  const save = () => writeFileSync(path, JSON.stringify(state, null, 2) + '\n');
+  const save = () => writeFileSync(checkedDestination(cwd, statePath), JSON.stringify(state, null, 2) + '\n');
   const layout = JSON.parse(readFileSync(resolve(cwd, 'tools/ports/workspace.json'), 'utf8')).repositories;
   if (command === 'init') {
     if (!game || !layout[game] || !layout[game + 'mp']) throw Error('请选择具有独立 MP 目录的作品');
     if (state.pairs[game]) throw Error('该作品已有同步基线');
     if (!option('--base')) throw Error('init 需要显式 --base，选择本轮普通版修改之前的基线');
-    state.pairs[game] = {normal: layout[game], multiplayer: layout[game + 'mp'], origin: importedHistory(cwd, layout[game], layout[game + 'mp']), base: commit(cwd, option('--base')), history: []};
+    const pair = {normal: layout[game], multiplayer: layout[game + 'mp']};
+    checkPair(game, layout, pair);
+    state.pairs[game] = {...pair, origin: importedHistory(cwd, layout[game], layout[game + 'mp']), base: commit(cwd, option('--base')), history: []};
     save(); return;
   }
   const games = game ? [game] : Object.keys(state.pairs);
   for (const title of games) {
     const pair = state.pairs[title];
     if (!pair) throw Error(`${title} 尚未初始化，请使用 init --base`);
+    checkPair(title, layout, pair);
     if (command === 'watch') {
       const name = option('--name');
       if (!name || !/^[a-z0-9_-]+$/i.test(name)) throw Error('监控名称使用字母、数字、下划线或连字符');
@@ -124,7 +142,8 @@ export function main(args = process.argv.slice(2), cwd = root) {
     const watch = watchName ? pair.watches?.[watchName] : undefined;
     if (watchName && !watch) throw Error(`未知监控：${watchName}`);
     const progress = watch ?? pair;
-    const scoped = {...pair, ...progress};
+    if (watch && ('normal' in watch || 'multiplayer' in watch)) throw Error('监控不能覆盖作品目录配对');
+    const scoped = {normal: pair.normal, multiplayer: pair.multiplayer, base: progress.base, paths: progress.paths};
     if (command === 'log') {
       if (rest.includes('--original')) {
         if (!pair.origin) throw Error('尚无成对原仓库导入记录');
@@ -173,8 +192,9 @@ export function main(args = process.argv.slice(2), cwd = root) {
     if (!rest.includes('--apply')) continue;
     if (conflicts.length) throw Error('存在冲突，目标文件和同步基线保持原状；人工完成对应修改后重试');
     // Reject a stale plan before writing any file. The index and commits stay caller-owned.
+    checkedDestination(cwd, statePath);
     for (const entry of changed) {
-      const destination = resolve(cwd, entry.path);
+      const destination = checkedDestination(cwd, entry.path);
       const current = existsSync(destination) ? readFileSync(destination) : null;
       if (!equal(current, entry.before)) throw Error(`规划后文件已改变：${entry.path}`);
     }

@@ -133,7 +133,8 @@ def project(git, head, game, write_refs=False, track_normal=False):
                 raise RuntimeError("Duplicate subtree source for " + prefix)
             subtree_sources[prefix] = record
     titles = [game, game + "mp"]
-    if any(title not in layout for title in titles):
+    if (not re.fullmatch(r"th[0-9]+", game) or layout.get(game) != "ports/" + game
+            or layout.get(game + "mp") != "ports/" + game + "-mp"):
         raise RuntimeError("Game requires separate normal and multiplayer directories")
     roots = {row["head"] for row in imports + moves if row.get("target") != "launcher"}
     lines = git.run("rev-list", "--reverse", "--topo-order", "--parents", head).splitlines()

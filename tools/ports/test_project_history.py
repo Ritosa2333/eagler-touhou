@@ -85,6 +85,16 @@ class ProjectionTests(GitFixtureTestCase):
     def project(self, head="HEAD", write=False):
         return module.project(self.reader, head, "th10", write)
 
+    def test_projection_rejects_misdirected_multiplayer_prefix_before_creating_refs(self):
+        for prefix in ("", "ports/th10", "ports/th11-mp", "ports/th10/child"):
+            with self.subTest(prefix=prefix):
+                self.files["tools/ports/workspace.json"] = json.dumps({
+                    "repositories": {"th10": "ports/th10", "th10mp": prefix}})
+                head = self.commit(self.files, [self.global_change], "change pairing")
+                with self.assertRaisesRegex(RuntimeError, "separate normal"):
+                    self.project(head, write=True)
+                self.assertEqual(self.run_git("for-each-ref", "refs/heads/port-history"), b"")
+
     def test_original_ancestry_and_global_changes_remain_separate(self):
         first = self.project()
         a, b = (first["results"][title] for title in ("th10", "th10mp"))

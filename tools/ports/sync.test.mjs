@@ -1,7 +1,7 @@
 import {isolateGitFixture} from '../testing/git-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync} from 'node:fs';
+import {mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, linkSync, symlinkSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {resolve} from 'node:path';
 import {execFileSync} from 'node:child_process';
@@ -102,4 +102,52 @@ test('folder monitors maintain independent review cursors and merge only their s
   assert.equal(pair.watches.other.history.length, 0);
   assert.equal(readFileSync(resolve(cwd, 'ports/th10-mp/untouched.cpp'), 'utf8'), 'MP only\n');
   assert.throws(() => main(['watch', 'th10', '--name', 'unsafe', '--path', '../th11'], cwd), /相对文件/);
+});
+
+test('a stale pair or watch cannot redirect writes or advance its baseline', t => {
+  const {cwd, git, write} = fixture(t);
+  main(['watch', 'th10', '--name', 'value', '--path', 'value.cpp'], cwd);
+  const file = resolve(cwd, 'docs/adaptation/port-sync.json');
+  const initial = readFileSync(file, 'utf8');
+  for (const target of ['', 'ports/th10', 'ports/th11-mp', 'ports/th10-mp/../th10']) {
+    const state = JSON.parse(initial);
+    state.pairs.th10.multiplayer = target;
+    const before = JSON.stringify(state);
+    write('docs/adaptation/port-sync.json', before);
+    assert.throws(() => main(['merge', 'th10', '--all', '--apply', '--note', '同步'], cwd), /目录配对/);
+    assert.equal(readFileSync(file, 'utf8'), before);
+  }
+  const state = JSON.parse(initial);
+  state.pairs.th10.watches.value.multiplayer = 'ports/th10';
+  write('docs/adaptation/port-sync.json', JSON.stringify(state));
+  assert.throws(() => main(['merge', 'th10', '--watch', 'value', '--apply', '--note', '同步'], cwd), /目录配对/);
+  assert.equal(readFileSync(file, 'utf8'), JSON.stringify(state));
+  assert.equal(git('diff', 'HEAD', '--', 'ports'), '');
+});
+
+test('init rejects a workspace that maps both modes to the normal directory', t => {
+  const {cwd, base, write} = fixture(t);
+  rmSync(resolve(cwd, 'docs/adaptation/port-sync.json'));
+  write('tools/ports/workspace.json', JSON.stringify({repositories: {th10: 'ports/th10', th10mp: 'ports/th10'}}));
+  assert.throws(() => main(['init', 'th10', '--base', base], cwd), /目录配对/);
+});
+
+test('linked destinations cannot modify a normal file or consume a change', t => {
+  const {cwd, write} = fixture(t);
+  const state = resolve(cwd, 'docs/adaptation/port-sync.json');
+  const before = readFileSync(state);
+  const dest = resolve(cwd, 'ports/th10-mp/value.cpp');
+  const original = resolve(cwd, 'ports/th10/other.cpp');
+  const content = readFileSync(dest);
+  write('ports/th10/other.cpp', content);
+  rmSync(dest);
+  linkSync(original, dest);
+  const merge = () => main(['merge', 'th10', '--apply', '--note', '同步'], cwd);
+  assert.throws(merge, /目标链接/);
+  assert.deepEqual(readFileSync(original), content);
+  assert.deepEqual(readFileSync(state), before);
+  rmSync(resolve(cwd, 'ports/th10-mp'), {recursive: true});
+  symlinkSync(resolve(cwd, 'ports/th10'), resolve(cwd, 'ports/th10-mp'), 'junction');
+  assert.throws(merge, /目标链接/);
+  assert.deepEqual(readFileSync(state), before);
 });
