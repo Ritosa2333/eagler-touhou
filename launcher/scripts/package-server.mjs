@@ -18,7 +18,7 @@ import {
 } from "../package/package-descriptor.mjs";
 import { staticLanguagePackPath } from "../server/thcrap-static-pack.mjs";
 import { RELEASE_CATALOG_FILE, RELEASE_CATALOG_SCHEMA, validateReleaseCatalog } from "../lib/contracts/release-catalog.mjs";
-import { SITE_MANIFEST_FILE, SITE_MANIFEST_SCHEMA, validateSiteManifest } from "../lib/contracts/site-manifest.mjs";
+import { SITE_MANIFEST_FILE, SITE_MANIFEST_SCHEMA, importSharedTargets, validateSiteManifest } from "../lib/contracts/site-manifest.mjs";
 import {
   HOST_RUNTIME_FEATURE_IDS,
   PRODUCT_FEATURE_POLICY,
@@ -727,7 +727,7 @@ for (const game of gameIds.filter(id => PRODUCT_GAMES[id].runtimeFileLayout === 
     const ogg = entry.music?.ogg;
     entry.offlineCompatibility = { schema: "eagler-touhou/offline-game-pack/1",
       runtimeCompatibility: { protocol: manifest.protocol, dataLayout: entry.gameData.layout, versionSource: "offline-pack" },
-      requiredShared: [...product.requiredShared], languages: { source: "offline-pack", baseline: ["ja"] } };
+      requiredShared: [...importSharedTargets(game)], languages: { source: "offline-pack", baseline: ["ja"] } };
     entry.music = {
       midi: declaredMidi,
       ...(ogg ? {

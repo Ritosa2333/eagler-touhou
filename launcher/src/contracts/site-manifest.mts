@@ -209,6 +209,11 @@ function validLanguageCatalogs(value: UnknownRecord, localBaseline: readonly str
   return builtIn === baseline.size && selectable.size === packaged.size + embedded + baseline.size;
 }
 
+export function importSharedTargets(gameId: GameId): readonly string[] {
+  const product = PRODUCT_GAMES[gameId];
+  return "requiredShared" in product ? product.requiredShared : ["/msgothic.ttc", "/unifont.otf"];
+}
+
 function validOfflineCompatibility(item: UnknownRecord, resourceMode: ResourceMode, gameId: GameId, localBaseline: readonly string[] | null): boolean {
   if (resourceMode !== RESOURCE_MODE_IMPORT && !productRequiresImport(gameId)) return true;
   const compatibility = item.offlineCompatibility;
@@ -217,8 +222,7 @@ function validOfflineCompatibility(item: UnknownRecord, resourceMode: ResourceMo
   const runtimeCompatibility = compatibility.runtimeCompatibility;
   const languages = compatibility.languages;
   const requiredShared = compatibility.requiredShared;
-  const product = PRODUCT_GAMES[gameId];
-  const expectedShared = "requiredShared" in product ? product.requiredShared : ["/msgothic.ttc", "/unifont.otf"];
+  const expectedShared = importSharedTargets(gameId);
   return isRecord(runtimeCompatibility) && isRecord(languages) &&
     compatibility.schema === "eagler-touhou/offline-game-pack/1" &&
     runtimeCompatibility.protocol === HOST_PROTOCOL &&

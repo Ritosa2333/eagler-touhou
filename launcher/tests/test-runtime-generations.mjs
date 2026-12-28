@@ -154,6 +154,9 @@ try {
     `--feature-config=${resolve(temp,"features.json")}`,"--profile=web-validation-generations","--games=th06,th07,th08,th09,th10","--music=midi");
   await command("scripts/verify-server-build.mjs",output);
   const host = await json(resolve(output,"site-manifest.json"));
+  for (const id of ["th06", "th07"]) {
+    assert.deepEqual(host.games[id].offlineCompatibility.requiredShared, ["/msgothic.ttc", "/unifont.otf"]);
+  }
   const catalog = await verifyRuntimePublication(output,host);
   assert.deepEqual(catalog.groups.map(group => group.root).sort(),
     ["th06", "th07", "th08", "th09", "th10"].flatMap(game => [
