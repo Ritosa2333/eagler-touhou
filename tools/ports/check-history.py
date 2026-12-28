@@ -53,6 +53,11 @@ class Repository:
     def document(self, head, path):
         return json.loads(self.git("show", f"{head}:{path}"))
 
+    def workspace(self, head):
+        current = "tools/ports/workspace.json"
+        path = current if self.git("ls-tree", "--name-only", head, current) else "launcher/config/workspace.json"
+        return self.document(head, path)["repositories"]
+
     def directories(self, head):
         if not self.git("ls-tree", "-d", "--name-only", head, "ports"):
             return set()
@@ -203,7 +208,7 @@ def delivery_snapshots(repo, head, workspace):
 
 def verify(repo, head="HEAD", base=None, jobs=1, *, changed_only=False, subtree=None):
     head = repo.git("rev-parse", "--verify", f"{head}^{{commit}}")
-    workspace = repo.document(head, "launcher/config/workspace.json")["repositories"]
+    workspace = repo.workspace(head)
     imports = repo.document(head, "docs/migration/import-sources.json")["imports"]
     moves = repo.document(head, "docs/migration/move-sources-20261018.json")["sources"]
     for entry in imports:
@@ -256,7 +261,7 @@ def verify(repo, head="HEAD", base=None, jobs=1, *, changed_only=False, subtree=
                  for entry in base_imports if entry["target"] != "launcher"}
         known.update(record["destination"] for record in records)
         known.update(record["destination"] for record in snapshots)
-        for old in delivery_snapshots(repo, base, repo.document(base, "launcher/config/workspace.json")["repositories"]):
+        for old in delivery_snapshots(repo, base, repo.workspace(base)):
             current = next((row for row in snapshots if row["destination"] == old["destination"]), None)
             if current is None or any(current.get(key) != old.get(key) for key in ("source", "sourceManifest", "sourceCommit", "sourceKind")) or any(row not in current["files"] for row in old["files"]):
                 raise RuntimeError("Retained delivery source records changed")

@@ -33,7 +33,7 @@ class SourceHistoryTests(unittest.TestCase):
 
         self.write("docs/migration/import-sources.json", {"imports": []})
         self.write("docs/migration/move-sources-20261018.json", {"sources": []})
-        self.write("launcher/config/workspace.json", {"repositories": {"th12": "ports/th12"}})
+        self.write("tools/ports/workspace.json", {"repositories": {"th12": "ports/th12"}})
         self.git(self.repo, "add", ".")
         self.git(self.repo, "commit", "-qm", "base")
         self.base = self.git(self.repo, "rev-parse", "HEAD")
@@ -112,7 +112,7 @@ class SourceHistoryTests(unittest.TestCase):
 
     def test_multiplayer_source_record_runs_standard_export_and_ancestry_checks(self):
         recorded = self.git(self.repo, "rev-parse", "HEAD")
-        self.write("launcher/config/workspace.json", {"repositories": {"th12": "ports/th12", "th15mp": "ports/th15-mp"}})
+        self.write("tools/ports/workspace.json", {"repositories": {"th12": "ports/th12", "th15mp": "ports/th15-mp"}})
         self.git(self.repo, "add", ".")
         self.git(self.repo, "commit", "-qm", "register multiplayer directory")
         self.git(self.repo, "subtree", "add", "--prefix=ports/th15-mp", str(self.source), "main", "-m", "join multiplayer source")

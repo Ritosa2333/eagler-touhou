@@ -44,7 +44,6 @@ const hostRuntimeRoots = [
   "compat/runtime-generation-reader.js",
   "assets/contracts/runtime-generations-worker.js",
   "assets/contracts/runtime-generations.mjs",
-  "config/workspace.json",
   "host/build.mjs",
   "host/build-import.mjs",
   "host/lib/node-environment.mjs",
@@ -133,6 +132,7 @@ const hostRuntimeModules = await localModuleClosure({
 const hostRuntimeFiles = [...new Set([...hostRuntimeRoots, ...hostRuntimeModules])];
 
 const mappedFiles = [
+  ["../tools/ports/workspace.json", "config/workspace.json"],
   ["../common/fonts/msgothic.ttc", "shared/msgothic.ttc"],
   ["../common/fonts/Umefont.LICENSE.html", "shared/Umefont.LICENSE.html"],
   ["config/eagler-touhou.config.example.json", "eagler-touhou.config.json"],

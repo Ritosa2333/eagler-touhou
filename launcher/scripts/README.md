@@ -19,7 +19,7 @@ bun run test
 
 ## 构建与发布入口
 
-- `build-runtime.mjs` 按 `config/runtime-builds.json` 构建作品源码；参数为 `--game`、`--variant`、`--emsdk`、`--dry-run`。
+- `build-runtime.mjs` 按仓库根目录的 `tools/ports/runtime-builds.json` 构建作品源码，参数为 `--game`、`--variant`、`--emsdk`、`--dry-run`。
 - `package-runtime-release.mjs` 将已打包的 Runtime 目录组装为 Runtime Release。
 - `build-launcher.mjs`、`build-content-pages.mjs` 和 `build-app-shell.mjs` 分别构建前端、撰写页面和 App Shell 输入。
 - `host/build.mjs` 使用已准备输入组装 Host 站点；`host/build-import.mjs` 构建本地导入模式。

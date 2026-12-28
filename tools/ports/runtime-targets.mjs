@@ -1,4 +1,4 @@
-import {runtimeSource} from './runtime-sources.mjs';
+import {gameSources, readRuntimeSources} from './runtime-sources.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createReadStream} from 'node:fs';
@@ -9,7 +9,6 @@ import {PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
 import {assertCliArguments} from '../testing/cli-options.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
-const readConfig = async name => JSON.parse(await readFile(resolve(root, 'launcher/config', name), 'utf8'));
 
 export function buildRuntimeTestTargets(products, builds, workspace) {
   const configured = Object.entries(products).filter(([game, product]) => !product.buildOptIn || Object.hasOwn(builds.games, game));
@@ -17,8 +16,7 @@ export function buildRuntimeTestTargets(products, builds, workspace) {
   return configured.flatMap(([game, product]) => {
     const build = builds.games[game];
     assert.equal(!!build.variants.multiplayer, !!product.multiplayerRuntime, `${game}: multiplayer build mismatch`);
-    return ['normal', ...(product.multiplayerRuntime ? ['multiplayer'] : [])].map(variant => {
-      const {directory} = runtimeSource(game, variant, build, workspace.repositories);
+    return gameSources(game, {builds, layout: workspace}).map(({variant, directory}) => {
       return {game, variant, directory, inputProfile: product.inputProfile ?? 'standard',
         gameplay: variant === 'multiplayer' ? product.multiplayer?.gameplay : null};
     });
@@ -33,7 +31,8 @@ export async function runtimeTestTargets({game, variant = 'all', gameplay, input
     assert.ok(selected.every(id => Object.hasOwn(PRODUCT_GAMES, id)), `Unknown game selection: ${game}`);
     assert.equal(new Set(selected).size, selected.length, 'Duplicate game selection');
   }
-  const targets = buildRuntimeTestTargets(PRODUCT_GAMES, await readConfig('runtime-builds.json'), await readConfig('workspace.json'))
+  const {layout, builds} = readRuntimeSources();
+  const targets = buildRuntimeTestTargets(PRODUCT_GAMES, builds, layout)
     .filter(target => (variant === 'all' || target.variant === variant) && (!selected || selected.includes(target.game)) &&
       (!gameplay || target.gameplay === gameplay) && (!inputProfile || target.inputProfile === inputProfile));
   for (const id of selected ?? []) assert.ok(targets.some(target => target.game === id), `${id}: no applicable Runtime for this test`);

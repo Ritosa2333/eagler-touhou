@@ -1,12 +1,10 @@
 import {runtimeSource, sourceBuildKinds} from '../../tools/ports/runtime-sources.mjs';
 import { readFile } from "node:fs/promises";
-import { fileURLToPath, pathToFileURL } from "node:url";
 import { PRODUCT_GAMES } from "./contracts/product-catalog.mjs";
-import { WORKSPACE_REPOSITORIES, launcherRoot } from "./workspace-layout.mjs";
-import { projectConfigurationPath } from "./source-layout.mjs";
+import { WORKSPACE_REPOSITORIES } from "./workspace-layout.mjs";
 
 export const RUNTIME_BUILD_SCHEMA = "eagler-touhou/runtime-builds/1";
-const CONFIG_URL = pathToFileURL(projectConfigurationPath("runtime-builds.json", launcherRoot()));
+const CONFIG_URL = new URL("../../tools/ports/runtime-builds.json", import.meta.url);
 let cachedConfig = null;
 
 function plainObject(value) {
@@ -145,8 +143,4 @@ export async function resolveRuntimeBuild({ game, variant = "normal", thcrap, th
     cache: Object.freeze(cache),
     cmakeArguments: Object.freeze(cmakeCacheArguments(cache)),
   });
-}
-
-export function runtimeBuildConfigPath() {
-  return fileURLToPath(CONFIG_URL);
 }

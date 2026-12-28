@@ -17,7 +17,7 @@
 
 ## 作品内目录
 
-在[作品目录](../../ports/README.md)选择模式。用[工作区映射](../../launcher/config/workspace.json)找到源码，再查[网页构建配方](../../launcher/config/runtime-builds.json)。目录名不能说明最终编进了哪些文件。
+在[作品目录](../../ports/README.md)选择模式。用[工作区映射](../../tools/ports/workspace.json)找到源码，再查[网页构建配方](../../tools/ports/runtime-builds.json)。目录名不能说明最终编进了哪些文件。
 
 - th06 的普通版和多人版共用源码目录。检查构建时启用的多人选项。
 - th13 的两版各有源码目录。使用[共用检查脚本](../../ports/th13-mp/docs/DEVELOPMENT.md#选中多人目标)时要显式选择多人版。

@@ -16,6 +16,7 @@ import {workspacePath} from '../lib/workspace-layout.mjs';
 test("self host bundle", async () => {
 const project = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const targets = new Map(SELF_HOST_BUNDLE_COPY_RULES.map(rule => [rule.target, rule.source]));
+assert.equal(targets.get('config/workspace.json'), '../tools/ports/workspace.json');
 assert.ok(targets.has('assets/contracts/th075-content.mjs'), 'the shared DATA codec must enter the publisher through compiled contracts');
 assert.ok(targets.has('assets/contracts/competition.mjs'), 'ranking portraits must use the packaged competition contract');
 assert.equal(targets.size, SELF_HOST_BUNDLE_COPY_RULES.length, "self-host bundle targets must be unique");
@@ -54,6 +55,7 @@ function moduleSpecifiers(source, path) {
 const preparationSources=new Map(Object.values(PRODUCT_CONTENT).flatMap(content=>Object.values(content.hostPreparation??{})
   .flatMap(preparation=>preparation?.buildSources??[])).map(source=>[
     relative(project,workspacePath(source.repository,source.source)).replaceAll('\\','/'),source.target]));
+preparationSources.set('../tools/ports/workspace.json', 'config/workspace.json');
 preparationSources.set('../common/fonts/msgothic.ttc', 'shared/msgothic.ttc');
 preparationSources.set('../common/fonts/Umefont.LICENSE.html', 'shared/Umefont.LICENSE.html');
 for (const rule of SELF_HOST_BUNDLE_COPY_RULES) {

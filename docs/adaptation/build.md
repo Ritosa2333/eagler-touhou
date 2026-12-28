@@ -194,7 +194,7 @@ TH17 和 TH17-MP 分别构建桌面程序 `th17`、`th17-mp`，使用 SDL3、SDL
 
 ## 源码入口
 
-[工作区目录](../../launcher/config/workspace.json) · [构建配方](../../launcher/config/runtime-builds.json) · [构建计划](../../launcher/lib/runtime-source-plan.mjs)
+[工作区目录](../../tools/ports/workspace.json) | [构建配方](../../tools/ports/runtime-builds.json) | [构建计划](../../launcher/lib/runtime-source-plan.mjs)
 
 ## 新增构建模式
 

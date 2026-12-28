@@ -10,15 +10,19 @@ if (![4, 6, 7, 8].includes(process.argv.length) || ![base, head].every(value => 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", cwd: new URL("../../", import.meta.url), maxBuffer: 32 * 1024 * 1024 });
 git("merge-base", "--is-ancestor", base, head);
 const paths = git("diff", "--name-only", "--no-renames", "-z", base, head).split("\0").filter(Boolean);
-const config = revision => JSON.parse(git("show", `${revision}:launcher/config/runtime-builds.json`));
-const workspace = revision => JSON.parse(git("show", `${revision}:launcher/config/workspace.json`)).repositories;
+function sourcesAt(revision) {
+  const current = git("ls-tree", "--name-only", revision, "tools/ports/runtime-builds.json").trim();
+  const dir = current ? "tools/ports" : "launcher/config";
+  const read = name => JSON.parse(git("show", `${revision}:${dir}/${name}.json`));
+  return {builds: read("runtime-builds"), workspace: read("workspace").repositories};
+}
 const catalog = revision => import(`data:text/javascript;base64,${Buffer.from(
   git("show", `${revision}:common/contracts/product-catalog.mjs`),
 ).toString("base64")}`);
 
 const [previousCatalog, nextCatalog] = await Promise.all([catalog(base), catalog(head)]);
-const previousConfig = config(base), nextConfig = config(head);
-const previousWorkspace = workspace(base), nextWorkspace = workspace(head);
+const {builds: previousConfig, workspace: previousWorkspace} = sourcesAt(base);
+const {builds: nextConfig, workspace: nextWorkspace} = sourcesAt(head);
 const catalogPaths = new Set([
   "common/contracts/product-catalog.mjs",
   "common/contracts/product-catalog.d.mts",

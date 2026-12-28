@@ -61,3 +61,8 @@ test('TH075 multiplayer can prepare resources without adding multiplayer files t
     assert.ok(covers(paths, 'ports/th075/portable/prepare-resources.mjs'));
   }
 });
+
+test('TH128 multiplayer packages the normal Runtime without adding MP to a normal checkout', () => {
+  assert.deepEqual(portPaths(selectedPaths('th128', 'normal')), ['ports/th128']);
+  assert.deepEqual(new Set(portPaths(selectedPaths('th128', 'multiplayer'))), new Set(['ports/th128', 'ports/th128-mp']));
+});

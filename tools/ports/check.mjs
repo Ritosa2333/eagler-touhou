@@ -14,7 +14,7 @@ const spec = JSON.parse(readFileSync(resolve(root, 'docs/adaptation/checklist.js
 const ownSources = ['tools/ports/check.mjs','tools/ports/inputs.mjs','tools/ports/runtime-sources.mjs','tools/ports/runtime-contracts.mjs',
   'launcher/scripts/test-selected.mjs','tools/ports/status.mjs','tools/ports/shared-checks.json','tools/build/runtime-inputs.mjs',
   'docs/adaptation/checklist.json','tools/docs/new-adaptation.mjs',
-  'launcher/config/runtime-builds.json','launcher/config/workspace.json','launcher/src/contracts/runtime-protocol.mts',
+  'tools/ports/runtime-builds.json','tools/ports/workspace.json','launcher/src/contracts/runtime-protocol.mts',
   'common/contracts/product-catalog.mjs'].map(name => resolve(root, name));
 
 let cachedBunExecutable;

@@ -1,6 +1,6 @@
-import {runtimeSource} from '../../../tools/ports/runtime-sources.mjs';
+import {readRuntimeSources,runtimeSource} from '../../../tools/ports/runtime-sources.mjs';
 import {execFileSync} from 'node:child_process';
-import {existsSync,readFileSync,realpathSync} from 'node:fs';
+import {existsSync,realpathSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
@@ -12,10 +12,9 @@ export function runtimeSourceOwner({source,game,multiplayer=false}) {
   const root=git('rev-parse','--show-toplevel');
   const branch=git('branch','--show-current');
   const owner={repository:source,branch,commit:git('rev-parse','HEAD'),dirty:!!git('status','--porcelain','--','.'),layout:'standalone'};
-  const layoutPath=resolve(root,'launcher/config/workspace.json');
+  const layoutPath=resolve(root,'tools/ports/workspace.json');
   if(existsSync(layoutPath)) {
-    const layout=JSON.parse(readFileSync(layoutPath,'utf8'));
-    const builds=JSON.parse(readFileSync(resolve(root,'launcher/config/runtime-builds.json'),'utf8'));
+    const {layout,builds}=readRuntimeSources(root);
     const variant=multiplayer?'multiplayer':'normal';
     const {directory}=runtimeSource(game,variant,builds.games[game],layout.repositories);
     const expected=realpathSync(resolve(root,directory));

@@ -48,7 +48,6 @@
   },
   "checkoutDependencies": {
     "th075mp": ["th075"],
-    "th128mp": ["th128"],
     "th13": ["th13Baseline"],
     "th13mp": ["th13", "th13Baseline"]
   }

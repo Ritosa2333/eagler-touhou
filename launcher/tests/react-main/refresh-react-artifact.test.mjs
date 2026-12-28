@@ -253,7 +253,6 @@ describe('React refresh stages and verifies a coherent artifact before replacing
       'compat',
       'package',
       'product-catalog.mjs',
-      'config/workspace.json',
       'host/lib/process.mjs',
       'scripts/refresh-deployment-app-shell.mjs',
       'scripts/verify-server-build.mjs',
@@ -268,6 +267,8 @@ describe('React refresh stages and verifies a coherent artifact before replacing
       await mkdir(resolve(maintenance, path, '..'), { recursive: true });
       await cp(resolve(project, path), resolve(maintenance, path), { recursive: true });
     }
+    await mkdir(resolve(maintenance, 'config'), {recursive: true});
+    await cp(resolve(project, '../tools/ports/workspace.json'), resolve(maintenance, 'config/workspace.json'));
     await cp(resolve(project, '../common/contracts'), resolve(temporary, 'common/contracts'), { recursive: true });
     await cp(resolve(project, '../common/formats'), resolve(temporary, 'common/formats'), { recursive: true });
     await symlink(

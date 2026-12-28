@@ -40,7 +40,7 @@ class ProjectionTests(unittest.TestCase):
         self.files.update({
             "docs/migration/import-sources.json": json.dumps(imports),
             "docs/migration/move-sources-20261018.json": json.dumps(moves),
-            "launcher/config/workspace.json": json.dumps({"repositories": {"th10": "ports/th10", "th10mp": "ports/th10-mp"}}),
+            "tools/ports/workspace.json": json.dumps({"repositories": {"th10": "ports/th10", "th10mp": "ports/th10-mp"}}),
         })
         self.migration = self.commit(self.files, [mp_import], "move directories")
         self.files["ports/th10/value.txt"] = "start\nbig\nend\n"

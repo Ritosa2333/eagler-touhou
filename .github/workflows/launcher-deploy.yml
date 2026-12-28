@@ -68,6 +68,7 @@ jobs:
       needed: ${{ steps.plan.outputs.needed }}
       frontend_paths: ${{ steps.frontend_paths.outputs.paths }}
       games: ${{ steps.plan.outputs.games }}
+      sources: ${{ steps.plan.outputs.sources }}
       base_release: ${{ steps.plan.outputs.base_release }}
     steps:
       - name: Pin the successful main CI run
@@ -206,6 +207,8 @@ jobs:
             echo "::error::These games require a verified CI packaging recipe: $missing"
             exit 1
           fi
+          sources=$(node launcher/scripts/build-runtime-candidate.mjs --sources "$games")
+          printf 'sources=%s\n' "$sources" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && steps.plan.outputs.needed == 'true' }}
         with:
@@ -271,7 +274,7 @@ jobs:
       group: launcher-runtime-${{ matrix.game }}-${{ inputs.benchmark != '' && inputs.benchmark != 'none' && github.run_id || 'latest' }}
       cancel-in-progress: true
     env:
-      EMSDK_VERSION: ${{ (matrix.game == 'th128' || matrix.game == 'th02') && '4.0.22' || '6.0.9' }}
+      EMSDK_VERSION: ${{ fromJSON(needs.plan.outputs.sources)[matrix.game].emsdk }}
       EAGLER_BUILD_JOBS: auto
       CCACHE_BASEDIR: ${{ github.workspace }}
       CCACHE_MAXSIZE: 256M
@@ -291,8 +294,7 @@ jobs:
           sparse-checkout: |
             launcher
             common
-            ports/${{ matrix.game }}
-            ports/${{ matrix.game }}-mp
+            ${{ fromJSON(needs.plan.outputs.sources)[matrix.game].paths }}
             services/relay/src
             tools
           persist-credentials: false
@@ -335,6 +337,8 @@ jobs:
         if: steps.runtime-cache.outputs.cache-hit != 'true'
         env:
           GAME: ${{ matrix.game }}
+          BUILDER: ${{ fromJSON(needs.plan.outputs.sources)[matrix.game].builder }}
+          SOURCE: ${{ fromJSON(needs.plan.outputs.sources)[matrix.game].normal }}
         run: |
           if ! command -v ccache >/dev/null; then
             sudo apt-get update -qq
@@ -360,9 +364,9 @@ jobs:
           "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
           "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
           echo 'installed=true' >> "$GITHUB_OUTPUT"
-          if [[ $GAME == th06 || $GAME == th07 ]]; then
-            git submodule update --init --depth 1 -- "ports/$GAME/vendored/SDL" "ports/$GAME/vendored/SDL_image" "ports/$GAME/vendored/SDL_ttf"
-            git -C "ports/$GAME/vendored/SDL_ttf" submodule update --init --depth 1 -- external/freetype external/plutovg external/plutosvg
+          if [[ $BUILDER == cmake ]]; then
+            git submodule update --init --depth 1 -- "$SOURCE/vendored/SDL" "$SOURCE/vendored/SDL_image" "$SOURCE/vendored/SDL_ttf"
+            git -C "$SOURCE/vendored/SDL_ttf" submodule update --init --depth 1 -- external/freetype external/plutovg external/plutosvg
           fi
       - uses: actions/setup-dotnet@v4
         if: matrix.game == 'thsss' && steps.runtime-cache.outputs.cache-hit != 'true'
@@ -370,7 +374,7 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Install the thsss WebAssembly workload
         if: matrix.game == 'thsss' && steps.runtime-cache.outputs.cache-hit != 'true'
-        working-directory: ports/thsss
+        working-directory: ${{ fromJSON(needs.plan.outputs.sources)[matrix.game].normal }}
         run: dotnet workload install wasm-tools
       - uses: actions/cache@v4
         if: steps.toolchain.outputs.installed == 'true' && (inputs.benchmark == '' || inputs.benchmark == 'none' || inputs.benchmark_compiler_cache)

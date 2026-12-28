@@ -6,7 +6,7 @@
 
 在[产品目录](../../common/contracts/product-catalog.mjs)声明作品与模式能力，按[原生构建](build.md#原生构建)准备桌面运行包或 [Android 运行库](../../common/android/README.md)。核对宿主能读取的设置、资源位置和房间身份。
 
-在[目录映射](../../launcher/config/workspace.json)和[Web 构建配方](../../launcher/config/runtime-builds.json)登记源码与浏览器入口。从仓库根目录生成能力清单和本作适配表。
+在[目录映射](../../tools/ports/workspace.json)和[Web 构建配方](../../tools/ports/runtime-builds.json)登记源码与浏览器入口。共用普通版源码的变体显式写 `"sameSourceAs": "normal"`，独立目录写 `workspaceRepository`。需要普通版产物的另写 `baseRuntime`。用 `candidate` 选择候选包的实际构建步骤。从仓库根目录生成能力清单和本作适配表。
 
 ```sh
 npm --prefix launcher run adapter:inspect -- --game=th10

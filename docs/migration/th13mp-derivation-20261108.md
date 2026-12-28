@@ -29,5 +29,5 @@
 
 ## 产品身份
 
-- th13 保持 `testOnly` 与 `buildOptIn`，普通版和多人版入口已在[产品目录](../../common/contracts/product-catalog.mjs)与[构建配置](../../launcher/config/runtime-builds.json)登记。
+- th13 保持 `testOnly` 与 `buildOptIn`，普通版和多人版入口已在[产品目录](../../common/contracts/product-catalog.mjs)与[构建配置](https://github.com/Ritosa2333/eagler-touhou/blob/504eddff1e38dffc11d6ca4fb35eacd320aae487/launcher/config/runtime-builds.json)登记。
 - 旧版多人存储目录和录像命名见[当时的开发记录](../../archive/th13-coop-20261226/MP-DEVELOPMENT.md)。

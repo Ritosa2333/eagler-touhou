@@ -10,19 +10,20 @@ function readJson(path) {
 
 // A containing workspace must explicitly own this Web directory. A neighboring
 // checkout or an unrelated package.json must never change its source authority.
-export function sourceProjectRoot(webRoot) {
+function workspaceLocation(webRoot) {
   const web = resolve(webRoot);
   for (let candidate = dirname(web); candidate !== dirname(candidate); candidate = dirname(candidate)) {
-    const config = readJson(resolve(candidate, "config/workspace.json"));
-    if (config?.schema === WORKSPACE_LAYOUT_SCHEMA && typeof config.repositories?.launcher === "string" &&
-        resolve(candidate, config.repositories.launcher) === web) return candidate;
+    for (const path of ["tools/ports/workspace.json", "config/workspace.json"]) {
+      const config = readJson(resolve(candidate, path));
+      if (config?.schema === WORKSPACE_LAYOUT_SCHEMA && typeof config.repositories?.launcher === "string" &&
+          resolve(candidate, config.repositories.launcher) === web) return {project: candidate, config};
+    }
   }
-  return web;
+  return {project: web, config: readJson(resolve(web, "config/workspace.json"))};
 }
 
-export function projectConfigurationPath(name, webRoot) {
-  if (!/^[a-z][a-z0-9-]*\.json$/i.test(name)) throw new Error(`invalid project configuration name: ${name}`);
-  return resolve(sourceProjectRoot(webRoot), "config", name);
+export function sourceProjectRoot(webRoot) {
+  return workspaceLocation(webRoot).project;
 }
 
 export function resolveWorkspaceRoot(webRoot, environment = process.env) {
@@ -38,7 +39,7 @@ export function resolveWorkspaceRoot(webRoot, environment = process.env) {
 export function validateWorkspaceConfiguration(config) {
   if (config?.schema !== WORKSPACE_LAYOUT_SCHEMA || !config.repositories ||
       typeof config.repositories !== "object" || Array.isArray(config.repositories)) {
-    throw new Error("invalid config/workspace.json");
+    throw new Error("invalid workspace.json");
   }
   for (const [key, path] of Object.entries(config.repositories)) {
     if (!/^[a-zA-Z0-9_-]+$/.test(key) || typeof path !== "string" || !path || /[\\:\0]/.test(path) ||
@@ -50,8 +51,8 @@ export function validateWorkspaceConfiguration(config) {
 }
 
 export function loadSourceLayout(webRoot, { environment = process.env } = {}) {
-  const web = resolve(webRoot), project = sourceProjectRoot(web);
-  const config = validateWorkspaceConfiguration(readJson(projectConfigurationPath("workspace.json", web)));
+  const web = resolve(webRoot), {project, config} = workspaceLocation(web);
+  validateWorkspaceConfiguration(config);
   const root = resolveWorkspaceRoot(web, environment);
   const repositories = Object.freeze({ ...config.repositories });
   return Object.freeze({ projectRoot: project, webRoot: web, root, repositories,

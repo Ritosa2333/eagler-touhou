@@ -1,13 +1,12 @@
 #!/usr/bin/env node
-import {runtimeSource} from './ports/runtime-sources.mjs';
-import { appendFileSync, readFileSync } from 'node:fs';
+import {readRuntimeSources, runtimeSource} from './ports/runtime-sources.mjs';
+import { appendFileSync } from 'node:fs';
 import { resolve, dirname, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const workspace = JSON.parse(readFileSync(resolve(root, 'launcher/config/workspace.json'), 'utf8'));
-const builds = JSON.parse(readFileSync(resolve(root, 'launcher/config/runtime-builds.json'), 'utf8'));
+const {layout: workspace, builds} = readRuntimeSources();
 
 export const frontendInputs = [
   'launcher/', 'common/',
@@ -29,7 +28,8 @@ export function selectedPaths(game, variant = 'normal') {
     const definition = entry.variants[name];
     if (!definition || !['normal', 'multiplayer'].includes(name)) throw new Error(`${game} 没有 ${name} 构建。`);
     const {owner} = runtimeSource(game, name, entry, workspace.repositories);
-    return [owner, ...(workspace.checkoutDependencies[owner] ?? [])];
+    const base = definition.baseRuntime ? runtimeSource(game, definition.baseRuntime, entry, workspace.repositories).owner : null;
+    return [owner, ...(base ? [base] : []), ...(workspace.checkoutDependencies[owner] ?? [])];
   });
   const directories = repositories.map(name => {
     if (!Object.hasOwn(workspace.repositories, name)) throw new Error(`未登记的源码目录：${name}`);

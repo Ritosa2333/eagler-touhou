@@ -7,7 +7,7 @@
 ```sh
 git clone --filter=blob:none --sparse https://github.com/Ritosa2333/eagler-touhou.git
 cd eagler-touhou
-git sparse-checkout set tools launcher/config
+git sparse-checkout set tools
 node tools/workspace.mjs select th10
 bun install --cwd launcher --frozen-lockfile --ignore-scripts
 ```

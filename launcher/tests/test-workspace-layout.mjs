@@ -5,7 +5,6 @@ import { readFileSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import { resolve, relative } from "node:path";
 import { PRODUCT_GAMES } from "../lib/contracts/product-catalog.mjs";
-import { projectConfigurationPath } from "../lib/source-layout.mjs";
 import {
   WORKSPACE_REPOSITORIES,
   launcherRoot,
@@ -29,7 +28,7 @@ test("workspace layout", async () => {
 
 
 
-const configuration = JSON.parse(readFileSync(new URL('../config/workspace.json', import.meta.url), 'utf8'));
+const configuration = JSON.parse(readFileSync(new URL('../../tools/ports/workspace.json', import.meta.url), 'utf8'));
 assert.deepEqual(WORKSPACE_REPOSITORIES, configuration.repositories);
 assert.deepEqual(workspaceRepositoryNames(['launcher', 'th06', 'th08', 'th09']),
   ['launcher', 'th06', 'th08', 'th09'].map(key => configuration.repositories[key]));

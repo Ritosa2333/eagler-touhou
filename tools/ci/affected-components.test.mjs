@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {readRuntimeSources} from '../ports/runtime-sources.mjs';
 import {affectedComponents, frontendAffected} from './affected-components.mjs';
-const workspace = JSON.parse(await readFile(new URL('../../launcher/config/workspace.json', import.meta.url), 'utf8'));
-const builds = JSON.parse(await readFile(new URL('../../launcher/config/runtime-builds.json', import.meta.url), 'utf8'));
+const {layout: workspace, builds} = readRuntimeSources();
 
 test('Launcher-only contribution does not schedule native consumers', () => {
   assert.deepEqual(affectedComponents(['launcher/app/routes/home.tsx'], workspace, builds), ['launcher']);
@@ -44,4 +43,11 @@ test('frontend builds follow the assets and modules imported by the launcher', (
     assert.equal(frontendAffected([path]), true, path);
   }
   assert.equal(frontendAffected(['ports/th09/desktop/Main.cpp', 'docs/README.md']), false);
+});
+
+test('source configuration changes reach frontend and game checks', () => {
+  for (const input of ['tools/ports/workspace.json', 'tools/ports/runtime-builds.json', 'tools/ports/runtime-sources.mjs']) {
+    assert.equal(frontendAffected([input]), true, input);
+    assert.deepEqual(affectedComponents([input], workspace, builds), affectedComponents(null, workspace, builds), input);
+  }
 });

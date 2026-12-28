@@ -22,7 +22,7 @@
 
 表中路径均从仓库根目录定位。
 
-[`workspace.json`](../config/workspace.json) 映射源码目录；[`runtime-builds.json`](../config/runtime-builds.json) 声明构建模式和命令。TH06、TH07、TH09 的普通版与 MP 共用各自源码目录；TH08、TH10、TH11、TH15 的两种模式分目录维护。TH20 提供普通版。
+[`workspace.json`](../../tools/ports/workspace.json) 映射源码目录，[构建配方](../../tools/ports/runtime-builds.json)决定各模式怎样生成程序。从仓库根目录运行 `node tools/workspace.mjs list` 查看实际来源。
 
 ## 从源码到运行
 

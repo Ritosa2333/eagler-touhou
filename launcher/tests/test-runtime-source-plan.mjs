@@ -1,6 +1,6 @@
 import {test} from 'vitest';
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile, readdir, copyFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile, readdir, copyFile, readFile } from "node:fs/promises";
 import {execFile, execFileSync} from "node:child_process";
 import {createServer} from 'node:http';
 import {promisify} from 'node:util';
@@ -66,13 +66,38 @@ test('candidate recipe inventory runs before installing compiler dependencies', 
   const root = await mkdtemp(resolve(tmpdir(), 'eagler-recipe-inventory-'));
   const script = resolve(root, 'launcher/scripts/build-runtime-candidate.mjs');
   try {
-    for (const path of ['launcher/scripts', 'launcher/lib', 'common/contracts']) await mkdir(resolve(root,path), {recursive:true});
-    for (const path of ['launcher/scripts/build-runtime-candidate.mjs', 'launcher/lib/pc98-candidate-inputs.mjs', 'common/contracts/product-catalog.mjs'])
+    for (const path of ['launcher/scripts', 'launcher/lib', 'common/contracts', 'tools/ports']) await mkdir(resolve(root,path), {recursive:true});
+    for (const path of ['launcher/scripts/build-runtime-candidate.mjs', 'launcher/lib/pc98-candidate-inputs.mjs', 'common/contracts/product-catalog.mjs',
+      'tools/ports/runtime-sources.mjs', 'tools/ports/workspace.json', 'tools/ports/runtime-builds.json'])
       await copyFile(new URL('../../'+path,import.meta.url),resolve(root,path));
     const plan = resolve(root, 'plan.json');
     await writeFile(plan, JSON.stringify({updates:[{game:'th06'}, {game:'th07'}, {game:'th10'}, {game:'thsss'}]}));
     assert.deepEqual(JSON.parse(execFileSync(process.execPath,[script,'--missing',plan],{encoding:'utf8'})),[]);
-    assert.ok(JSON.parse(execFileSync(process.execPath,[script,'--list'],{encoding:'utf8'})).includes('th20'));
+    const games = JSON.parse(execFileSync(process.execPath,[script,'--list'],{encoding:'utf8'}));
+    assert.ok(games.includes('th20'));
+    const paths = () => JSON.parse(execFileSync(process.execPath,[script,'--sources',JSON.stringify(games)],{encoding:'utf8',stdio:'pipe'}));
+    const inputs = paths();
+    assert.equal(inputs.th09.paths, 'ports/th09');
+    assert.equal(inputs.th19.paths, 'ports/th19');
+    assert.equal(inputs.th14.paths, 'ports/th14\nports/th14-mp');
+    assert.equal(inputs.th128.emsdk, '4.0.22');
+    assert.equal(inputs.th10.emsdk, '6.0.9');
+    assert.equal(inputs.th128.paths, 'ports/th128\nports/th128-mp');
+    const workspace = resolve(root, 'tools/ports/workspace.json');
+    const layout = JSON.parse(await readFile(workspace,'utf8'));
+    layout.repositories.th10mp = 'ports/alternate';
+    await writeFile(workspace, JSON.stringify(layout));
+    assert.equal(paths().th10.paths, 'ports/th10\nports/alternate');
+    const config = resolve(root, 'tools/ports/runtime-builds.json');
+    const builds = JSON.parse(await readFile(config, 'utf8'));
+    const base = builds.games.th128.variants.multiplayer.baseRuntime;
+    delete builds.games.th128.variants.multiplayer.baseRuntime;
+    await writeFile(config, JSON.stringify(builds));
+    assert.throws(paths, /missing base Runtime/);
+    builds.games.th128.variants.multiplayer.baseRuntime = base;
+    builds.games.th10.candidate = 'unknown';
+    await writeFile(config, JSON.stringify(builds));
+    assert.deepEqual(JSON.parse(execFileSync(process.execPath,[script,'--missing',plan],{encoding:'utf8'})),['th10']);
   } finally {await rm(root,{recursive:true,force:true});}
 });
 
@@ -83,21 +108,24 @@ test('Runtime cache reuses frontend-only changes and invalidates native inputs a
   const commit = ()=>{git('add','.');git('-c','user.name=Fixture','-c','user.email=test@example.invalid','commit','-qm','fixture');return git('rev-parse','HEAD');};
   const plan = ()=>({head:git('rev-parse','HEAD'),baseReleaseId:'sha256-'+'a'.repeat(64),updates:[{game:'th06',rebuild:true}]});
   try {
-    git('init','-q');await put('ports/th06/game.cpp','native');await put('common/shared.hpp','shared');
+    git('init','-q');
+    await put('tools/ports/workspace.json',JSON.stringify({repositories:{main:'ports/alternate'}}));
+    await put('tools/ports/runtime-builds.json',JSON.stringify({games:{th06:{workspaceRepository:'main',variants:{normal:{}}}}}));
+    await put('ports/alternate/game.cpp','native');await put('common/shared.hpp','shared');
     await put('launcher/scripts/build-runtime-candidate.mjs', 'import "../lib/compiler.mjs";');
     await put('launcher/lib/compiler.mjs', 'export const compiler = 1;');commit();
     const original=runtimeBuildInputKey(root,'th06',plan());
     await put('launcher/app/components/Card.tsx','frontend');commit();
     assert.equal(runtimeBuildInputKey(root,'th06',plan()),original);
     for (const path of ['launcher/scripts/plan-runtime-updates.mjs', 'launcher/lib/publication.mjs',
-      '.github/workflows/launcher-deploy.yml', 'tools/ci/publication-test.py', 'ports/th03/game.cpp']) {
+      '.github/workflows/launcher-deploy.yml', 'tools/ci/publication-test.py', 'ports/th03/game.cpp', 'ports/th06/game.cpp']) {
       await put(path, 'publication or another title');commit();
       assert.equal(runtimeBuildInputKey(root,'th06',plan()),original, path);
     }
     await put('launcher/lib/compiler.mjs', 'export const compiler = 2;');commit();
     const compiler = runtimeBuildInputKey(root,'th06',plan());assert.notEqual(compiler,original);
     assert.notEqual(runtimeBuildInputKey(root,'th06',plan(),'different-sdk'),compiler);
-    await put('ports/th06/game.cpp','native changed');
+    await put('ports/alternate/game.cpp','native changed');
     assert.throws(()=>runtimeBuildInputKey(root,'th06',plan()),/clean source/);
     commit();const native=runtimeBuildInputKey(root,'th06',plan());assert.notEqual(native,original);
     await put('common/shared.hpp','shared changed');commit();assert.notEqual(runtimeBuildInputKey(root,'th06',plan()),native);
@@ -155,6 +183,7 @@ test("release planning separates publication changes from game compilation", asy
     await copyFile(new URL("../scripts/plan-runtime-updates.mjs", import.meta.url), script);
     await copyFile(new URL('../scripts/import-release-content.mjs', import.meta.url), resolve(root,'launcher/scripts/import-release-content.mjs'));
     const base = commit();
+    git('mv', 'launcher/config/runtime-builds.json', 'launcher/config/workspace.json', 'tools/ports');
     await put("launcher/lib/runtime-generations.mjs", "// publication after");
     const publication = commit();
     const games = Object.fromEntries(['th08', 'th10'].map(game => [game, {
@@ -209,9 +238,9 @@ test("release planning separates publication changes from game compilation", asy
     product.package.musicMounts.ogg = '/music';await putProduct();
     await put('launcher/lib/content-definition.mjs',`export const PRODUCT_CONTENT={th08:{files:['original']},th10:{files:['new']}};`);
     assert.deepEqual(plan(commit()).updates.filter(update=>update.resources).map(update=>update.game),['th10']);
-    const nextConfig=JSON.parse(git('show','HEAD:launcher/config/runtime-builds.json'));
+    const nextConfig=JSON.parse(git('show','HEAD:tools/ports/runtime-builds.json'));
     nextConfig.games.th143={workspaceRepository:'port',variants:{normal:{}}};
-    await put('launcher/config/runtime-builds.json',JSON.stringify(nextConfig));
+    await put('tools/ports/runtime-builds.json',JSON.stringify(nextConfig));
     products.th143={testOnly:true,importOnly:true,localLanguageOptions:[{id:'ja',pack:null}],features:{languages:false},
       runtime:'./runtime/th143/th143.html',package:{dataTarget:'/th143.dat'}};
     await putProduct();
@@ -274,7 +303,7 @@ async function put(path, text = "fixture") {
 try {
   const web = resolve(root, "launcher/web");
   await mkdir(web, { recursive: true });
-  await put(resolve(root, "config/workspace.json"), JSON.stringify({ schema: "eagler-touhou/workspace-layout/1",
+  await put(resolve(root, "tools/ports/workspace.json"), JSON.stringify({ schema: "eagler-touhou/workspace-layout/1",
     repositories: { ...WORKSPACE_REPOSITORIES, launcher: "launcher/web" } }));
   const layout = loadSourceLayout(web, { environment: {} }), config = await loadRuntimeBuildConfig();
   const sdk = resolve(root, "sdk with spaces");

@@ -1,3 +1,4 @@
+import {candidateInputs, readRuntimeSources} from '../../tools/ports/runtime-sources.mjs';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {existsSync, readFileSync} from 'node:fs';
@@ -7,7 +8,7 @@ import {buildSync} from 'esbuild';
 
 // Discover the actual build tools. Publication and deployment tools do not change
 // a compiled game, and must not invalidate every game's artifact cache.
-export function runtimeBuildInputKey(root, game, plan, sdk = process.env.EMSDK_VERSION ?? (['th02','th128'].includes(game) ? '4.0.22' : '6.0.9')) {
+export function runtimeBuildInputKey(root, game, plan, sdk = process.env.EMSDK_VERSION) {
   if (!/^[a-z0-9]+$/.test(game) || !/^sha256-[a-f0-9]{64}$/.test(plan?.baseReleaseId ?? '')) throw Error('Invalid Runtime cache inputs');
   const launcher = resolve(root, 'launcher');
   const entryPoints = ['build-runtime-candidate', 'build-runtime', 'package-runtime-release', 'package-cmake-runtime', 'assemble-game-runtime']
@@ -17,7 +18,8 @@ export function runtimeBuildInputKey(root, game, plan, sdk = process.env.EMSDK_V
   const tools = Object.keys(inputs).map(path => relative(root, resolve(launcher, path)).replaceAll('\\', '/'))
     .filter(path => path !== 'launcher/lib/runtime-build-inputs.mjs');
   if (tools.some(path => path.startsWith('../') || isAbsolute(path))) throw Error('Runtime build tool is outside the checkout');
-  const paths = [...new Set(['ports/' + game, 'ports/' + game + '-mp', 'common',
+  const {directories, emsdk} = candidateInputs(game, readRuntimeSources(root));
+  const paths = [...new Set([...directories, 'common',
     'tools/build', 'tools/browser', 'tools/testing', 'tools/ports', 'launcher/config', 'launcher/src',
     'launcher/tsconfig.json', 'launcher/tsconfig.runtime.json', 'launcher/package.json', 'launcher/bun.lock',
     'launcher/.bun-version', '.gitmodules', '.gitattributes', ...tools])].sort();
@@ -25,7 +27,7 @@ export function runtimeBuildInputKey(root, game, plan, sdk = process.env.EMSDK_V
   if (plan.head !== git(['rev-parse', 'HEAD'])) throw Error('Runtime cache plan does not match the source revision');
   if (git(['status', '--porcelain', '--', ...paths])) throw Error('Runtime cache requires clean source inputs');
   const identity = {schema: 2, game, base: plan.baseReleaseId, recipe: plan.updates.find(update => update.game === game)?.recipe ?? null,
-    node: process.version, sdk, sources: git(['ls-tree', '-z', 'HEAD', '--', ...paths])};
+    node: process.version, sdk: sdk ?? emsdk, sources: git(['ls-tree', '-z', 'HEAD', '--', ...paths])};
   return 'launcher-runtime-v2-' + game + '-' + createHash('sha256').update(JSON.stringify(identity)).digest('hex');
 }
 

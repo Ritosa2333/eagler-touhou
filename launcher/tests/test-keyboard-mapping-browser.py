@@ -266,7 +266,7 @@ def main():
     targets = [{**target, "kind": declared[target["game"], target["variant"]]}
                for target in catalog_targets if (target["game"], target["variant"]) in declared]
     source_less = [target for target in catalog_targets if (target["game"], target["variant"]) not in declared]
-    builds = json.loads((ROOT / "config/runtime-builds.json").read_text(encoding="utf-8"))["games"]
+    builds = json.loads((ROOT.parent / "tools/ports/runtime-builds.json").read_text(encoding="utf-8"))["games"]
     for target in source_less:
         build = builds[target["game"]]
         definition = build["variants"][target["variant"]]

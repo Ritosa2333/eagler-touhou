@@ -142,7 +142,7 @@ async function copyHostCode(root) {
   await cp(resolve(project,'compat'),resolve(root,'compat'),{recursive:true});
   await cp(resolve(project, 'lib'), resolve(root, 'lib'), {recursive: true});
   await mkdir(resolve(root, 'config'), {recursive: true});
-  await cp(resolve(project, 'config/workspace.json'), resolve(root, 'config/workspace.json'));
+  await cp(resolve(project, '../tools/ports/workspace.json'), resolve(root, 'config/workspace.json'));
   const contracts = await ensureContractsBuild({project});
   await mkdir(resolve(root, 'assets'), {recursive: true});
   await cp(contracts.contractsDirectory, resolve(root, 'assets/contracts'), {recursive: true});

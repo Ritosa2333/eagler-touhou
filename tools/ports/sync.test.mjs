@@ -28,9 +28,9 @@ function fixture(t) {
   t.after(() => rmSync(cwd, {recursive: true, force: true}));
   const git = (...args) => execFileSync('git', args, {cwd, windowsHide: true, encoding: 'utf8'}).trim();
   git('init', '-q'); git('config', 'user.name', 'Test'); git('config', 'user.email', 'test@example.invalid');
-  for (const path of ['launcher/config', 'docs/adaptation', 'ports/th10', 'ports/th10-mp']) mkdirSync(resolve(cwd, path), {recursive: true});
+  for (const path of ['tools/ports', 'docs/adaptation', 'ports/th10', 'ports/th10-mp']) mkdirSync(resolve(cwd, path), {recursive: true});
   const write = (path, value) => writeFileSync(resolve(cwd, path), value);
-  write('launcher/config/workspace.json', JSON.stringify({repositories: {th10: 'ports/th10', th10mp: 'ports/th10-mp'}}));
+  write('tools/ports/workspace.json', JSON.stringify({repositories: {th10: 'ports/th10', th10mp: 'ports/th10-mp'}}));
   const baseText = 'start\n1\n2\n3\n4\n5\nend\n';
   write('ports/th10/value.cpp', baseText);
   write('ports/th10-mp/value.cpp', baseText.replace('end', 'MP'));

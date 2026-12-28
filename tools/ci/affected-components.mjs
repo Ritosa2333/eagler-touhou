@@ -1,12 +1,14 @@
-import {runtimeSource} from '../ports/runtime-sources.mjs';
-import {readFile, appendFile} from 'node:fs/promises';
+import {readRuntimeSources, runtimeSource} from '../ports/runtime-sources.mjs';
+import {appendFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {frontendInputs} from '../workspace.mjs';
 
+const sourceInputs = ['tools/ports/runtime-sources.mjs', 'tools/ports/runtime-builds.json', 'tools/ports/workspace.json'];
+
 export function frontendAffected(files) {
-  const inputs = [...frontendInputs, 'tools/ports/runtime-sources.mjs', 'tools/workspace.mjs', 'tools/browser/', 'tools/testing/', 'tools/ci/', '.github/workflows/'];
+  const inputs = [...frontendInputs, ...sourceInputs, 'tools/workspace.mjs', 'tools/browser/', 'tools/testing/', 'tools/ci/', '.github/workflows/'];
   return files === null || files.some(file =>
     inputs.some(input => input.endsWith('/') ? file.startsWith(input) : file === input));
 }
@@ -19,7 +21,7 @@ export function affectedComponents(files, workspace, builds) {
   if (files === null) return all.sort();
   const affected = new Set(['launcher']);
   if (files.some(file => file.startsWith('common/') || file.startsWith('tools/build/') ||
-      file.startsWith('launcher/config/') || file === 'tools/ports/runtime-sources.mjs')) return all.sort();
+      file.startsWith('launcher/config/') || sourceInputs.includes(file))) return all.sort();
   for (const directory of runtimes) if (files.some(file => file === directory || file.startsWith(directory + '/'))) affected.add(directory);
   for (const directory of services) if (files.some(file => file === directory || file.startsWith(directory + '/'))) affected.add(directory);
   // Ordinary and MP fixes require semantic review together, even when the
@@ -34,8 +36,7 @@ export function affectedComponents(files, workspace, builds) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const root = resolve(import.meta.dirname, '../..');
-  const workspace = JSON.parse(await readFile(resolve(root, 'launcher/config/workspace.json'), 'utf8'));
-  const builds = JSON.parse(await readFile(resolve(root, 'launcher/config/runtime-builds.json'), 'utf8'));
+  const {layout: workspace, builds} = readRuntimeSources();
   const base = process.env.EAGLER_CI_BASE || '';
   const files = base === 'refs/remotes/origin/main' || (/^[a-f0-9]{40,64}$/i.test(base) && !/^0+$/.test(base))
     // A whole-repository import exceeds Node's default 1 MiB stdout buffer.
@@ -44,7 +45,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const affected = affectedComponents(files, workspace, builds);
   const result = JSON.stringify(affected);
   if (process.env.GITHUB_OUTPUT) {
-    const checkout = [...new Set(['tools', 'launcher/config', 'common', ...affected])].join('\n');
+    const checkout = [...new Set(['tools', 'common', ...affected])].join('\n');
     await appendFile(process.env.GITHUB_OUTPUT, `affected=${result}\nfrontend=${frontendAffected(files)}\ncheckout<<EAGLER_SCOPE\n${checkout}\nEAGLER_SCOPE\n`);
   }
   console.log(result);

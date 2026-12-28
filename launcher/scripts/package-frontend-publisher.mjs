@@ -25,8 +25,9 @@ const publicFiles = new Set(FRONTEND_PACKAGE_FILES);
 let files = 0;
 for (const rule of SELF_HOST_BUNDLE_COPY_RULES) {
   // The sealed frontend artifact supplies UI bytes. Only the existing private
-  // publisher module closure and its compiled contracts travel as build tools.
-  if (rule.source.startsWith("../") || rule.target.startsWith("shared/") || publicFiles.has(rule.target) &&
+  // publisher modules, compiled contracts and their workspace map travel together.
+  if ((rule.source.startsWith("../") && rule.target !== "config/workspace.json") ||
+      rule.target.startsWith("shared/") || publicFiles.has(rule.target) &&
       !/^assets\/(?:contracts|launcher)\//.test(rule.target)) continue;
   const target = resolve(output, "launcher", rule.target);
   await mkdir(dirname(target), {recursive: true});

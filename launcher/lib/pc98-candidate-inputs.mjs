@@ -4,8 +4,8 @@ import {pathToFileURL} from 'node:url';
 
 // Reuse the published resource identity while rebuilding the current adapters.
 // Original resources stay outside the directory Runtime and release archives.
-export async function preparePc98CandidateInputs({root, game, directory, descriptor, readResource, readRuntime}) {
-  const {ManagedContent} = await import(pathToFileURL(resolve(root, 'ports', game, 'web/managed-data.mjs')));
+export async function preparePc98CandidateInputs({port, game, directory, descriptor, readResource, readRuntime}) {
+  const {ManagedContent} = await import(pathToFileURL(resolve(port, 'web/managed-data.mjs')));
   const bytes = await readResource(descriptor.files['game-data']);
   const content = await ManagedContent.open(bytes, game);
   const assets = resolve(directory, 'resource-inputs', descriptor.files['game-data'].sha256);
@@ -16,7 +16,7 @@ export async function preparePc98CandidateInputs({root, game, directory, descrip
     await writeFile(target, new Uint8Array(await response.arrayBuffer()));
   }
   if (game !== 'th03') {
-    const upstream = JSON.parse(await readFile(resolve(root, 'ports', game, 'source-import.json'), 'utf8'));
+    const upstream = JSON.parse(await readFile(resolve(port, 'source-import.json'), 'utf8'));
     for (const name of upstream.resources) {
       if (content.files.has(name)) continue;
       const music = /^bgm\/akyu\/(\d{2})\.opus$/.exec(name);
@@ -30,8 +30,8 @@ export async function preparePc98CandidateInputs({root, game, directory, descrip
   return {assets, content};
 }
 
-export async function verifyPc98ResourceReuse({root, game, content, directory}) {
-  const {ManagedContent} = await import(pathToFileURL(resolve(root, 'ports', game, 'web/managed-data.mjs')));
+export async function verifyPc98ResourceReuse({port, game, content, directory}) {
+  const {ManagedContent} = await import(pathToFileURL(resolve(port, 'web/managed-data.mjs')));
   const candidate = await ManagedContent.open(await readFile(resolve(directory, 'content', game + '.data')), game);
   const records = value => JSON.stringify([...value.files].map(([path, item]) =>
     [path, item.bytes, item.sha256]).sort(([a], [b]) => a.localeCompare(b)));

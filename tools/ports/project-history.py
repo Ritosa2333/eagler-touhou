@@ -33,6 +33,11 @@ class Git:
             ["git", "-C", self.repository, *args], input=data,
         ).decode("utf-8").strip()
 
+    def workspace(self, head):
+        current = "tools/ports/workspace.json"
+        path = current if self.run("ls-tree", "--name-only", head, current) else "launcher/config/workspace.json"
+        return json.loads(self.run("show", head + ":" + path))["repositories"]
+
     def ancestor(self, older, newer):
         result = subprocess.run(
             ["git", "-C", self.repository, "merge-base", "--is-ancestor", older, newer],
@@ -116,7 +121,7 @@ def project(git, head, game, write_refs=False, track_normal=False):
     load = lambda path: json.loads(git.run("show", head + ":" + path))
     imports = load("docs/migration/import-sources.json")["imports"]
     moves = load("docs/migration/move-sources-20261018.json")["sources"]
-    layout = load("launcher/config/workspace.json")["repositories"]
+    layout = git.workspace(head)
     subtree_sources = {}
     for name in git.run("ls-tree", "--name-only", head + ":docs/migration").splitlines():
         if not re.fullmatch(r"th(?:[0-9]+(?:mp|-mp)?|sss)-eagler-[0-9]+\.json", name):
@@ -326,7 +331,7 @@ def prepare_writeback(git, projection, merged_ref, create_commit=False, message=
     for result in projection["results"].values():
         if not git.ancestor(result["head"], merged):
             raise RuntimeError("Merged branch does not include current projection: " + result["ref"])
-    layout = json.loads(git.run("show", head + ":launcher/config/workspace.json"))["repositories"]
+    layout = git.workspace(head)
     prefix = layout[game + "mp"]
     merged_tree = git.commit(merged)[0]
     tree = git.replace_subtree(git.commit(head)[0], prefix, merged_tree)

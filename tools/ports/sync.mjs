@@ -95,7 +95,7 @@ export function main(args = process.argv.slice(2), cwd = root) {
   const path = resolve(cwd, statePath);
   const state = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {schema: 'eagler-touhou/port-sync/1', pairs: {}};
   const save = () => writeFileSync(path, JSON.stringify(state, null, 2) + '\n');
-  const layout = JSON.parse(readFileSync(resolve(cwd, 'launcher/config/workspace.json'), 'utf8')).repositories;
+  const layout = JSON.parse(readFileSync(resolve(cwd, 'tools/ports/workspace.json'), 'utf8')).repositories;
   if (command === 'init') {
     if (!game || !layout[game] || !layout[game + 'mp']) throw Error('请选择具有独立 MP 目录的作品');
     if (state.pairs[game]) throw Error('该作品已有同步基线');

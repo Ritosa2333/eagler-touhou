@@ -3,11 +3,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PRODUCT_GAMES } from '../../common/contracts/product-catalog.mjs';
-import {targets as sourceTargets} from '../ports/inputs.mjs';
+import {builds, targets as sourceTargets} from '../ports/inputs.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const spec = JSON.parse(readFileSync(resolve(root, 'docs/adaptation/checklist.json'), 'utf8'));
-const builds = JSON.parse(readFileSync(resolve(root, 'launcher/config/runtime-builds.json'), 'utf8'));
 const slash = path => path.replaceAll('\\', '/');
 export const MANUAL_EVIDENCE = '<!-- manual-verification -->';
 

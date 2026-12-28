@@ -9,7 +9,7 @@
 ```sh
 git clone --filter=blob:none --sparse https://github.com/YOUR-NAME/eagler-touhou.git
 cd eagler-touhou
-git sparse-checkout set tools launcher/config
+git sparse-checkout set tools
 node tools/workspace.mjs select frontend
 git remote add upstream https://github.com/Ritosa2333/eagler-touhou.git
 git switch -c your-change
@@ -36,7 +36,7 @@ git switch -c your-change
 
 ### 记录改动
 
-- 修改共用接口时，按[目录映射](launcher/config/workspace.json)和[构建配方](launcher/config/runtime-builds.json)核对两种模式的调用方与测试。
+- 修改共用接口时，按[目录映射](tools/ports/workspace.json)和[构建配方](tools/ports/runtime-builds.json)核对两种模式的调用方与测试。
 - 新增作品源码时，按[迁移指南](docs/migration/README.md)登记来源提交、子树连接点和导出基点。准备 Python 并提交代码和来源登记，再运行：
 
   ```sh

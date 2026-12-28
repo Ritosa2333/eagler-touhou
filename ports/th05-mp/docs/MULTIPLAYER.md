@@ -80,6 +80,6 @@ $env:TH05_MP_ROUTE='relay'
 node ports/th05-mp/tests/multiplayer-browser.mjs
 ```
 
-单人 `ports/th05` 与多人 `ports/th05-mp` 各自编译、维护和导出历史。`launcher/config/workspace.json`、Runtime 构建配置与 `docs/adaptation/port-sync.json` 登记目录和同步基线；`project-history.py --game th05` 刷新两侧投影与 MP 的普通版上游。
+单人 `ports/th05` 与多人 `ports/th05-mp` 各自编译、维护和导出历史。`tools/ports/workspace.json` 登记源码目录，`tools/ports/runtime-builds.json` 选择构建目标，`docs/adaptation/port-sync.json` 记录同步基线。用 `project-history.py --game th05` 刷新两侧投影与多人版的普通版上游。
 
 本作的[导入记录](https://github.com/Ritosa2333/eagler-touhou/blob/ef16d244171253eed5dcb45958779d59ddc687fe/docs/migration/th05mp-eagler-20261101.json)和[上游工作区清单](../source-import.json)保留了源码来源。

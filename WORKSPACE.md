@@ -22,7 +22,7 @@ node tools/workspace.mjs paths th10 --variant=both
 node tools/workspace.mjs select th10 --variant=both
 ```
 
-`list` 和 `paths` 读取[目录映射](launcher/config/workspace.json)和[构建配方](launcher/config/runtime-builds.json)。`select` 将对应目录加入已有的稀疏检出，完整检出可直接查看路径。首次检出见[贡献指南](CONTRIBUTING.md)。向独立作品仓库同步时，查[来源历史](docs/history/README.md)和[普通版／多人版同步流程](docs/adaptation/port-sync.md)。
+`list` 和 `paths` 读取[目录映射](tools/ports/workspace.json)和[构建配方](tools/ports/runtime-builds.json)。`select` 将对应目录加入已有的稀疏检出，完整检出可直接查看路径。首次检出见[贡献指南](CONTRIBUTING.md)。向独立作品仓库同步时，查[来源历史](docs/history/README.md)和[普通版／多人版同步流程](docs/adaptation/port-sync.md)。
 
 ## 区分源码、输入和构建结果
 

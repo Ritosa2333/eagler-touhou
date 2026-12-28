@@ -1,9 +1,8 @@
-import {runtimeSource} from '../ports/runtime-sources.mjs';
-import {readFile, access} from 'node:fs/promises';
+import {readRuntimeSources, runtimeSource} from '../ports/runtime-sources.mjs';
+import {access} from 'node:fs/promises';
 import {resolve} from 'node:path';
 const root = resolve(import.meta.dirname, '../..');
-const workspace = JSON.parse(await readFile(resolve(root, 'launcher/config/workspace.json'), 'utf8'));
-const builds = JSON.parse(await readFile(resolve(root, 'launcher/config/runtime-builds.json'), 'utf8'));
+const {layout: workspace, builds} = readRuntimeSources();
 const affected = new Set(JSON.parse(process.env.EAGLER_CI_AFFECTED || '[]'));
 let checked = 0;
 for (const [game, entry] of Object.entries(builds.games)) for (const variant of Object.keys(entry.variants)) {

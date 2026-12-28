@@ -9,6 +9,7 @@
   },
   "games": {
     "th16": {
+      "candidate": "portable",
       "builder": "prebuilt",
       "sourceBuild": {
         "kind": "node",
@@ -29,6 +30,7 @@
       }
     },
     "th05": {
+      "candidate": "th05",
       "builder": "prebuilt",
       "sourceBuild": {
         "kind": "node",
@@ -63,6 +65,7 @@
       }
     },
     "th06": {
+      "candidate": "cmake",
       "builder": "cmake",
       "sourceBuild": {
         "kind": "cmake"
@@ -116,6 +119,7 @@
       }
     },
     "th07": {
+      "candidate": "cmake",
       "builder": "cmake",
       "sourceBuild": {
         "kind": "cmake"
@@ -169,6 +173,7 @@
       }
     },
     "th10": {
+      "candidate": "portable",
       "builder": "prebuilt",
       "sourceBuild": {
         "kind": "node",
@@ -203,6 +208,7 @@
       }
     },
     "th09": {
+      "candidate": "th09",
       "builder": "prebuilt",
       "sourceBuild": {
         "kind": "node",
@@ -231,6 +237,7 @@
       }
     },
     "th075": {
+      "candidate": "portable",
       "builder": "prebuilt",
       "workspaceRepository": "th075",
       "sourceBuild": {
@@ -269,6 +276,7 @@
       }
     },
     "th08": {
+      "candidate": "portable",
       "builder": "prebuilt",
       "sourceBuild": {
         "kind": "node",
@@ -304,6 +312,7 @@
       }
     },
     "th11": {
+      "candidate": "portable",
       "builder": "prebuilt",
       "sourceBuild": {
         "kind": "node",
@@ -343,6 +352,7 @@
       }
     },
     "th14": {
+      "candidate": "th14",
       "builder": "prebuilt",
       "workspaceRepository": "th14",
       "variants": {
@@ -364,6 +374,7 @@
       }
     },
     "th15": {
+      "candidate": "portable",
       "builder": "prebuilt",
       "sourceBuild": {
         "kind": "node",
@@ -403,6 +414,7 @@
       }
     },
     "th20": {
+      "candidate": "portable",
       "builder": "prebuilt",
       "sourceBuild": {
         "kind": "node",
@@ -423,6 +435,7 @@
       }
     },
     "th12": {
+      "candidate": "th12",
       "builder": "prebuilt",
       "sourceBuild": {
         "kind": "node",
@@ -463,6 +476,8 @@
       }
     },
     "th128": {
+      "candidate": "th128",
+      "emsdk": "4.0.22",
       "builder": "prebuilt",
       "workspaceRepository": "th128",
       "sourceBuild": {
@@ -472,10 +487,11 @@
       },
       "variants": {
         "normal": {"features": {"thcrap": false, "thprac": true}, "cache": {}},
-        "multiplayer": {"workspaceRepository": "th128mp", "features": {"thcrap": false, "thprac": false}, "cache": {}}
+        "multiplayer": {"workspaceRepository": "th128mp", "baseRuntime": "normal", "features": {"thcrap": false, "thprac": false}, "cache": {}}
       }
     },
     "th13": {
+      "candidate": "portable",
       "builder": "prebuilt",
       "sourceBuild": {
         "kind": "node",
@@ -516,6 +532,7 @@
       }
     },
     "th17": {
+      "candidate": "portable",
       "builder": "prebuilt",
       "workspaceRepository": "th17",
       "sourceBuild": {
@@ -554,6 +571,7 @@
       }
     },
     "th19": {
+      "candidate": "th19",
       "builder": "prebuilt",
       "workspaceRepository": "th19",
       "sourceBuild": {
@@ -588,6 +606,7 @@
       }
     },
     "th01": {
+      "candidate": "pc98",
       "builder": "prebuilt",
       "workspaceRepository": "th01",
       "variants": {
@@ -616,6 +635,8 @@
       }
     },
     "th02": {
+      "candidate": "th02",
+      "emsdk": "4.0.22",
       "builder": "prebuilt",
       "workspaceRepository": "th02",
       "variants": {
@@ -644,6 +665,7 @@
       }
     },
     "th04": {
+      "candidate": "pc98",
       "builder": "prebuilt",
       "workspaceRepository": "th04",
       "variants": {
@@ -672,6 +694,7 @@
       }
     },
     "th03": {
+      "candidate": "pc98",
       "builder": "prebuilt",
       "workspaceRepository": "th03",
       "variants": {
@@ -700,6 +723,7 @@
       }
     },
     "thsss": {
+      "candidate": "thsss",
       "builder": "prebuilt",
       "workspaceRepository": "thsss",
       "sourceBuild": {
@@ -719,6 +743,7 @@
       }
     },
     "th143": {
+      "candidate": "th143",
       "builder": "prebuilt",
       "sourceBuild": {
         "kind": "node",

@@ -1,4 +1,4 @@
-import {runtimeSource} from './runtime-sources.mjs';
+import {readRuntimeSources, runtimeSource} from './runtime-sources.mjs';
 import {existsSync, readFileSync, readdirSync} from 'node:fs';
 import {resolve, relative, sep} from 'node:path';
 import {execFileSync} from 'node:child_process';
@@ -6,8 +6,7 @@ import {createHash} from 'node:crypto';
 import {sourceIdentity as gitSourceIdentity} from '../../launcher/lib/release-manifest.mjs';
 
 export const root = resolve(import.meta.dirname, '../..');
-export const layout = JSON.parse(readFileSync(resolve(root, 'launcher/config/workspace.json'), 'utf8'));
-export const builds = JSON.parse(readFileSync(resolve(root, 'launcher/config/runtime-builds.json'), 'utf8'));
+export const {layout, builds} = readRuntimeSources();
 export const slash = value => value.split(sep).join('/');
 export function dependencyRevision(path, revision, actual) {
   if (actual && actual.revision!==revision) throw new Error(`${path}: dependency checkout differs from its Git pin`);
