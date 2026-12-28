@@ -2691,10 +2691,6 @@
     "id": "nav_firstUseNotice",
     "params": []
   },
-  "nav.oldSiteMigration": {
-    "id": "nav_oldSiteMigration",
-    "params": []
-  },
   "nav.faq": {
     "id": "nav_faq",
     "params": []
@@ -2733,14 +2729,6 @@
   },
   "community.chatGroup": {
     "id": "community_chatGroup",
-    "params": []
-  },
-  "nav.oldSitePart1": {
-    "id": "nav_oldSitePart1",
-    "params": []
-  },
-  "nav.migrationPart2": {
-    "id": "nav_migrationPart2",
     "params": []
   },
   "game.title.th06mp": {

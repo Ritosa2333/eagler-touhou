@@ -8,7 +8,6 @@ import {
   Heart as HeartIcon,
   Info as InfoCircledIcon,
   Activity as ActivityLogIcon,
-  BookOpen as ReaderIcon,
   Check as CheckIcon,
   PlaySquare,
   Download,
@@ -53,8 +52,6 @@ export interface LauncherMastheadProps {
   launcherHref: string;
   faqHref: string;
   aboutHref: string;
-  migrationHref?: string;
-  migrationPolicyKnown?: boolean;
   updatedAge?: { text: string; title?: string; dateTime?: string };
   menuOpen: boolean;
   onMenuOpenChange: (open: boolean) => void;
@@ -158,12 +155,11 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
   const aboutLinks: MastheadSiteLink[] = [
     {href: props.aboutHref, icon: <InfoCircledIcon/>, label: t('nav.siteInfo')},
     {href: 'https://github.com/YomotsuHisami/eagler-touhou', icon: <GitHubLogoIcon/>, label: 'GitHub', external: true},
-    ...(props.migrationHref ? [{href: props.migrationHref, icon: <ReaderIcon/>, label: t('nav.oldSiteMigration'), policy: props.migrationPolicyKnown ? 'host-manifest-origin-migration-policy/1' : undefined}] : []),
     {href: withUiLanguage(props.assetUrl('terms.html'), locale), icon: <FileText aria-hidden="true"/>, label: t('document.terms')},
     {href: withUiLanguage(props.assetUrl('privacy.html'), locale), icon: <ShieldCheck aria-hidden="true"/>, label: t('nav.privacyPolicy')},
   ];
-  const menuLinks = (links: readonly MastheadSiteLink[]) => links.map(({href, icon, label, external, policy}) => <ActionMenuItem key={href} asChild>
-    <a href={href} data-policy={policy} target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined}>
+  const menuLinks = (links: readonly MastheadSiteLink[]) => links.map(({href, icon, label, external}) => <ActionMenuItem key={href} asChild>
+    <a href={href} target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined}>
       {icon}{label}
     </a>
   </ActionMenuItem>);
@@ -209,15 +205,6 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
       </nav>
       <Tooltip.Provider delayDuration={0} disableHoverableContent>
       <nav className="masthead-links" aria-label={t('nav.siteInfo')}>
-        <a
-          className="masthead-link"
-          id="originMigrationOpen"
-          href={props.migrationHref ?? 'migrate.html'}
-          hidden={!props.migrationHref}
-          data-policy={props.migrationPolicyKnown ? 'host-manifest-origin-migration-policy/1' : undefined}
-        >
-          {t('nav.oldSiteMigration')}
-        </a>
         <ActionMenu label={t('nav.help')} open={interactive ? undefined : false} align="start" sideOffset={8}
           minimumWidth={220} className="masthead-menu-panel" content={{id:'mastheadHelpPanel','aria-labelledby':'mastheadHelpToggle'}}
           trigger={<Button variant="ghost" size="sm" className="masthead-action masthead-text-action masthead-help-toggle"

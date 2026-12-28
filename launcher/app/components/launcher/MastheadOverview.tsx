@@ -21,7 +21,6 @@ export interface MastheadSiteLink {
   icon: ReactNode;
   label: string;
   external?: boolean;
-  policy?: string;
 }
 type OverviewPanel = 'language' | 'developer' | 'about';
 
@@ -78,8 +77,8 @@ export function MastheadOverview({host, developerSettings, open, onOpenChange, t
     }
   }
   function overviewLinks(links: readonly MastheadSiteLink[]) {
-    return links.map(({href, icon, label, external, policy}) => <Button key={href} asChild variant="ghost" size="row" className="settings-navigation-row">
-      <a href={href} data-policy={policy} target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined}
+    return links.map(({href, icon, label, external}) => <Button key={href} asChild variant="ghost" size="row" className="settings-navigation-row">
+      <a href={href} target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined}
         onClick={follow}><SettingsRowContent icon={icon}>{label}</SettingsRowContent></a>
     </Button>);
   }

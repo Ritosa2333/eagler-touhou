@@ -7,10 +7,36 @@ import {cp, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile} from 'no
 import {tmpdir} from 'node:os';
 import {dirname, resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
+import {JSDOM} from 'jsdom';
+import {parse} from 'parse5';
+import {readUiHistoryText} from '../support/ui-history.mjs';
 import {STATIC_FRONTEND_PACKAGE_FILES, STATIC_APP_SHELL_FILES} from '../../lib/frontend-static-manifest.mjs';
-import {readReactFrontendArtifact, reactFrontendArtifactDirectory} from '../../lib/react-frontend-artifact.mjs';
+import {htmlResourceReferences, readReactFrontendArtifact, reactFrontendArtifactDirectory} from '../../lib/react-frontend-artifact.mjs';
 import {SITE_BRAND_DEFAULT, SITE_BRAND_FACES} from '../../lib/site-brand.mjs';
 import {QUICK_CHAT_PHRASES} from '../../../common/contracts/multiplayer-quick-chat.mjs';
+
+test('only the hidden migration placeholder in old launcher pages is exempt from link checks', () => {
+  for (const page of ['index.html', 'lobby.html']) {
+    const html = readUiHistoryText('edee9633e5e3ee79cd2e1aa334f84f6caf755090', 'public/' + page);
+    const {window} = new JSDOM(html);
+    try {
+      const link = window.document.getElementById('originMigrationOpen');
+      const references = () => [...htmlResourceReferences(parse(window.document.documentElement.outerHTML))];
+      const original = references();
+      assert.ok(original.includes('faq.html'), page);
+      assert.ok(!original.includes('migrate.html'), page);
+      link.hidden = false;
+      assert.ok(references().includes('migrate.html'), page);
+      link.hidden = true;
+      link.href = 'migrate.html?from=old';
+      assert.ok(references().includes('migrate.html?from=old'), page);
+      link.remove();
+      assert.deepEqual(references(), original, page);
+    } finally {
+      window.close();
+    }
+  }
+});
 
 test('every quick-chat phrase has a published and precached voice clip', async () => {
   const expected = QUICK_CHAT_PHRASES.map(({id}) => `assets/quick-chat/${id}.wav`).sort();

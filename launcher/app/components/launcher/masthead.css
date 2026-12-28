@@ -119,25 +119,6 @@
     margin: 0;
     padding: 0;
   }
-  .book-masthead .masthead-link {
-    display: inline-flex;
-    align-items: center;
-    min-height: 40px;
-    padding: 0 6px;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-    color: var(--kit-muted-foreground);
-    font: 500 12px / 1.4 var(--kit-font);
-    letter-spacing: normal;
-    text-decoration: none;
-    text-transform: none;
-    white-space: nowrap;
-  }
-  .book-masthead .masthead-link:hover {
-    color: var(--kit-foreground);
-  }
   .book-masthead .book-navigation-icon {
     display: block;
     flex: none;
@@ -202,11 +183,6 @@
   .book-mobile-nav {
     display: none;
   }
-  @media (max-width: 1100px) {
-    .book-masthead .masthead-links > .masthead-link {
-      display: none;
-    }
-  }
   @media (max-width: 780px) {
     :root { --site-header-mobile-mode-height: 44px; }
     .masthead.book-masthead {
@@ -245,7 +221,6 @@
     }
   }
   @media (pointer: coarse) {
-    .book-masthead .masthead-link,
     .masthead-menu-panel .ui-menu-item {
       min-height: 44px;
     }
@@ -259,15 +234,15 @@
 
 @media (hover:hover) and (pointer:fine) {
   .book-masthead .book-main-nav :is(a,button),
-  .book-masthead :is(.masthead-action:not(.masthead-menu-toggle),.masthead-link) {
+  .book-masthead .masthead-action:not(.masthead-menu-toggle) {
     transition:background-color 320ms ease, color 320ms ease, border-color 320ms ease;
   }
   .book-masthead .book-main-nav :is(a,button):not(:disabled):hover::after {transform:scaleX(1)}
 }
 @media (prefers-reduced-motion:reduce) {
-  .book-masthead .book-main-nav :is(a,button),.book-masthead .book-main-nav :is(a,button)::after,.book-masthead :is(.masthead-action,.masthead-link) {transition:none}
+  .book-masthead .book-main-nav :is(a,button),.book-masthead .book-main-nav :is(a,button)::after,.book-masthead .masthead-action {transition:none}
 }
-.less-motion .book-masthead .book-main-nav :is(a,button),.less-motion .book-masthead .book-main-nav :is(a,button)::after,.less-motion .book-masthead :is(.masthead-action,.masthead-link) {transition:none}
+.less-motion .book-masthead .book-main-nav :is(a,button),.less-motion .book-masthead .book-main-nav :is(a,button)::after,.less-motion .book-masthead .masthead-action {transition:none}
 
 .book-masthead .masthead-links > .masthead-action > svg {
   width: var(--masthead-icon-size, 18px);

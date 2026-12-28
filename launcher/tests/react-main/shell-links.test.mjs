@@ -203,6 +203,7 @@ test('Settings retains site actions, settings and information without duplicatin
  assert.equal(n('#mastheadMenuPanel').querySelector('[role="group"][aria-label="'+owners.translate('en','nav.account')+'"]'),null);
  for(const key of ['nav.site','nav.settings','nav.aboutSite'])assert.ok(n('#mastheadMenuPanel').querySelector('[role="group"][aria-label="'+owners.translate('en',key)+'"]'));
  assert.equal(n('#mastheadMenuPanel').querySelector('#firstUseNoticeOpen,a[href="faq.html"],a[href^="docs/multiplayer"],a[href^="ui-review.html"],a[href^="https://feedback.touhouonline.com/"]'),null);
+ assert.equal([...env.document.links].some(link => link.pathname.endsWith('/migrate.html')), false);
  const privacy=n('#mastheadMenuPanel a[href="privacy.html?lang=en"]');
  assert.equal(privacy.closest('[role="group"]').getAttribute('aria-label'),owners.translate('en','nav.aboutSite'));
  assert.equal(privacy.textContent.trim(),owners.translate('en','nav.privacyPolicy'));
@@ -234,18 +235,22 @@ test('scroll visibility handles nested panes independently and releases its time
  }finally{vi.useRealTimers();}
 });
 
-test('allowed migration appears in About this site when narrow layouts hide the top link',async()=>{
- await mount(el(Masthead,{migrationHref:'migrate.html?from=old',migrationPolicyKnown:true}));
- await openMasthead();
- const link=n('#mastheadMenuPanel a[href="migrate.html?from=old"]');
- assert.equal(link.closest('[role="group"]').getAttribute('aria-label'),owners.translate('en','nav.aboutSite'));
- assert.equal(link.getAttribute('data-policy'),'host-manifest-origin-migration-policy/1');
-});
-
-test('the masthead menu omits migration when the host provides no allowed address',async()=>{
- await mount(el(Masthead));await openMasthead();
- assert.equal(n('#originMigrationOpen').hidden,true);
- assert.equal(env.document.querySelector('#mastheadMenuPanel a[href^="migrate.html"]'),null);
+test('the mobile About panel links to current documents and returns to the menu', async t => {
+ const matchMedia = env.window.matchMedia;
+ t.onTestFinished(() => {env.window.matchMedia = matchMedia;});
+ env.window.matchMedia = query => {
+  const media = matchMedia.call(env.window, query);
+  return query.includes('max-width') ? {...media, matches:true} : media;
+ };
+ await mount(el(Masthead, {variant:'library'}));
+ await click('#mastheadMenuToggle');
+ await click('[data-overview-panel="about"]');
+ for (const href of ['about.html','terms.html?lang=en','privacy.html?lang=en']) {
+  assert.ok(n('#mastheadMenuPanel a[href="' + href + '"]'));
+ }
+ assert.equal([...env.document.links].some(link => link.pathname.endsWith('/migrate.html')), false);
+ await click('#mastheadMenuPanel button[aria-label="' + owners.translate('en', 'action.back') + '"]');
+ assert.equal(env.document.activeElement, n('[data-overview-panel="about"]'));
 });
 
 test('the UI review route can be published independently of beta features', () => {

@@ -67,7 +67,9 @@ afterEach(async () => {
 });
 after(async () => {env?.close(); if (work) await rm(work, {recursive: true, force: true});});
 function initialDocument(path, basename) {
-  return parse(renderToStaticMarkup(el(MemoryRouter, {basename, initialEntries: [path]}, el(api.BrowserLauncher))));
+  const document = parse(renderToStaticMarkup(el(MemoryRouter, {basename, initialEntries: [path]}, el(api.BrowserLauncher))));
+  assert.equal([...document.links].some(link => link.pathname.endsWith('/migrate.html')), false, path);
+  return document;
 }
 for (const [path, locale, basename = '/'] of [
   ['/', 'zh-CN'], ['/index.html', 'zh-CN'], ['/en.html', 'en'], ['/ja.html', 'ja'],
@@ -87,7 +89,6 @@ for (const [path, locale, basename = '/'] of [
     assert.equal(document.querySelector('.site-footer'), null);
     const lobby = document.querySelector('.book-lobby-link').getAttribute('href');
     assert.equal(new URL(lobby, `https://site.test${path}`).href, `https://site.test${basename}lobby.html?lang=${locale}`);
-    assert.equal(document.querySelector('#originMigrationOpen').hidden, true);
     assert.equal(document.querySelector('iframe'), null);
     assert.equal(document.querySelector('dialog[open]'), null);
     assertUniqueIds(document);

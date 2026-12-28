@@ -19,7 +19,6 @@
   .book-masthead .masthead-links::before {content:"";width:1px;height:14px;margin-inline:0 6px;background:var(--kit-control-border);translate:0 var(--masthead-label-offset)}
   .book-masthead .masthead-links > .masthead-text-action {width:auto;height:32px;min-height:0;padding-inline:10px;gap:0;font:500 14px/1 var(--kit-font);translate:0 var(--masthead-label-offset)}
   .book-masthead :is(.masthead-menu-toggle,.masthead-help-toggle) > svg {display:none}
-  .book-masthead .masthead-links > .masthead-link {display:none}
   .book-masthead .book-main-nav {align-items:center;gap:2px}
   .book-masthead .book-main-nav :is(a,button) {min-width:74px;min-height:32px;padding:0 10px;border:0;border-radius:5px;font-size:14px;font-weight:500}
   .book-masthead .book-main-nav .book-navigation-icon {width:17px;height:17px}
