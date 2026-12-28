@@ -1,11 +1,9 @@
 import {setManagedBgmVersion} from './bgm-version.js';
-import {createPc98SpectatorPublisher} from './pc98-spectator-publisher.mjs';
 import {mountGameFps} from './pc98-game-fps.mjs';
 import {ManagedContent,installManagedWorkers} from './managed-data.mjs';
 import {managedInput} from './managed-input.mjs';
 import {openUserFiles,userPath} from './managed-storage.mjs';
 import {createDirectInputBridge} from './direct-input-bridge.mjs';
-import {titlePreview} from './managed-preview.mjs';
 const protocol='eagler-touhou/1',game='th04';
 const query=new URL(location.href).searchParams,epoch=Number(query.get('runtimeEpoch'));
 if(parent===window||!Number.isSafeInteger(epoch)||epoch<=0)throw Error('请从 Eagler Touhou 启动游戏');
@@ -15,7 +13,6 @@ const emit=payload=>parent.postMessage({protocol,game,epoch,...payload,
 const multiplayer=query.get('runtimeVariant')==='multiplayer';
 let ready=false,configured=false,launched=false,options={},music='ogg',language='ja',api,preview,store,launchSerial=0,firstFrame=false;
 const input=managedInput({game,epoch,active:()=>launched,options:()=>options});
-globalThis.__eaglerPC98SpectatorPublisher=createPc98SpectatorPublisher;
 globalThis.__eaglerPC98Input=input;globalThis.__eaglerPC98Emit=emit;globalThis.__eaglerPC98Options=()=>options;
 function live(message){
   switch(message.command){
@@ -102,6 +99,9 @@ try{
   content.install(globalThis,base);installManagedWorkers(globalThis,content,base);
   store=globalThis.__eaglerPC98Files=await openUserFiles({multiplayer});
   if(multiplayer){
+    const {createPc98SpectatorPublisher}=await import('./pc98-spectator-publisher.mjs');
+    const {titlePreview}=await import('./managed-preview.mjs');
+    globalThis.__eaglerPC98SpectatorPublisher=createPc98SpectatorPublisher;
     const {mountManagedRoom}=await import('./managed-room-layout.mjs');mountManagedRoom();
     api=(await import('./netplay/room.js')).managedAPI;preview=titlePreview(document.querySelector('#game .player-stage'));
   }else api=(await import('./managed-solo.mjs')).managedAPI;

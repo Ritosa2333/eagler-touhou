@@ -4,7 +4,6 @@ import {installRuntimeFonts} from './native/runtime-fonts.mjs';
 import {managedInput} from './managed-input.mjs';
 import {createDirectInputBridge} from './direct-input-bridge.mjs';
 import {createNativeSolo} from './managed-native-solo.mjs';
-import {createNativeRoom,createNativeRoomPreview,createNativeRoomSpectator} from './managed-native-room.mjs';
 const protocol='eagler-touhou/1',game='th02';
 const query=new URL(location.href).searchParams,epoch=Number(query.get('runtimeEpoch'));
 if(parent===window||!Number.isSafeInteger(epoch)||epoch<=0)throw Error('请从 Eagler Touhou 启动游戏');
@@ -12,7 +11,7 @@ const emit=payload=>parent.postMessage({protocol,game,epoch,...payload,
   ...(payload.event==='error'?{error:payload.message}:{}),
   ...(payload.event==='exit'?{status:payload.code===0?'success':'error'}:{})},location.origin);
 const multiplayer=query.get('runtimeVariant')==='multiplayer';
-let ready=false,configured=false,launched=false,options={},music='ogg',language='ja',api,preview,launchSerial=0,firstFrame=false,nativeSolo;
+let ready=false,configured=false,launched=false,options={},music='ogg',language='ja',api,preview,launchSerial=0,firstFrame=false,nativeSolo,room;
 let mobilePracticeToggle=false;
 let levels=[1,1];
 const fonts=new Map();
@@ -89,7 +88,7 @@ async function command(message){
       preview?.stop();launchSerial=message.launchSerial??0;firstFrame=false;mobilePracticeToggle=false;launched=true;
       {
         const roomEmit=event=>{if(event.event==='exit'){launched=false;input.clear();}emit(event);};
-        api=multiplayer?(options.netplaySpectator?createNativeRoomSpectator(roomEmit,audioLevels):createNativeRoom({input,emit:roomEmit,audioLevels})):nativeSolo;
+        api=multiplayer?(options.netplaySpectator?room.createNativeRoomSpectator(roomEmit,audioLevels):room.createNativeRoom({input,emit:roomEmit,audioLevels})):nativeSolo;
       try{await api.start({options,music,language});}catch(error){launched=false;await api.stop();throw error;}
         reportNative();return {};
       }
@@ -117,8 +116,9 @@ try{
   const content=await ManagedContent.open(result.buffer,game);
   content.install(globalThis,new URL('.',location.href).href,(path,signal)=>parent.__eaglerReadRuntimeMusicV1({...session,path,signal}));
   if(multiplayer){
+    room=await import('./managed-native-room.mjs');
     document.getElementById('canvas').remove();
-    preview=createNativeRoomPreview(document.getElementById('game'));
+    preview=room.createNativeRoomPreview(document.getElementById('game'));
   }else{
     nativeSolo=createNativeSolo({canvas:document.getElementById('canvas'),input,audioLevels,
       async exit(pending){launched=false;await pending;input.clear();emit({event:'exit',code:0});},
