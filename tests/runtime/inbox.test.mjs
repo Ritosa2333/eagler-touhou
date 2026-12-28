@@ -1,0 +1,115 @@
+import assert from 'node:assert/strict';
+import {registerHooks} from 'node:module';
+import test from 'node:test';
+import {setImmediate as settle} from 'node:timers/promises';
+import {sdlProgramFiles} from '../../common/contracts/product-catalog.mjs';
+import {targets} from '../../tools/ports/inputs.mjs';
+import {hostedRuntime} from './hosted-runtime.mjs';
+
+for (const game of ['th08', 'th10', 'th11', 'th16', 'th20']) {
+  const [target] = targets({game, variant: 'normal'});
+  test(game + ' delivers live input and replies only to this runtime during a blocked save', {timeout: 10000}, async t => {
+    const {window, parent, location, ready, send} = hostedRuntime(game);
+    location.searchParams.delete('runtimeVariant');
+    location.searchParams.set('managedData', '1');
+    const canvas = Object.assign(new EventTarget(), {focus() {},
+      getBoundingClientRect: () => ({left: 0, top: 0, width: 640, height: 480})});
+    const document = Object.assign(new EventTarget(), {
+      documentElement: {style: {}}, hidden: false, querySelector: () => canvas,
+    });
+    const replies = [], actions = [];
+    const post = parent.postMessage;
+    parent.postMessage = (message, origin) => {
+      if ('request' in message) replies.push({message, origin});
+      post(message);
+    };
+    parent.__eaglerPrepareManagedRuntimeDataV1 = () => ({buffer: new ArrayBuffer(16)});
+    Object.assign(globalThis, {window, document, parent, location, innerWidth: 640, innerHeight: 480,
+      requestAnimationFrame: queueMicrotask,
+      fetch: async () => Response.json({game, schema: 'eagler-sdl-resources/1', resources: []})});
+    t.mock.method(globalThis, 'setInterval', () => {});
+    const memory = new WebAssembly.Memory({initial: 1});
+    const core = {
+      memory, allocate: () => 32, graphics_allocate: () => 32, deallocate() {}, graphics_free() {},
+      sdl_canvas() {}, sdl_music_enabled() {}, sdl_ogg_decode_mode() {}, sdl_always_hitbox() {},
+      sdl_game_open: () => 1, sdl_prepare_loading: () => 1, sdl_draw_loading: () => 1,
+      sdl_prepare_total: () => 0, sdl_game_initialize: () => 1, sdl_loop_pause() {}, sdl_loop_start() {},
+      save() {}, application_save() {}, th11_save_scores: () => 1, th11_music_enabled() {},
+      th11_always_hitbox() {}, th11_prepare_loading: () => 1, th11_initialize: () => 1, th11_phase: () => 0,
+      th11_loop_start() {}, sdl_touch_options() {},
+      sdl_key(_, down) { actions.push(down ? 'down' : 'up'); },
+      sdl_keys_clear() { actions.push('clear'); },
+      sdl_touch() { actions.push('touch'); },
+      sdl_touch_controls() { actions.push('controls'); },
+      sdl_touch_cancel() { actions.push('cancel'); },
+    };
+    core.th11_key = core.sdl_key;
+    core.th11_keys_clear = core.sdl_keys_clear;
+    t.mock.method(WebAssembly, 'instantiateStreaming', async () => ({instance: {exports: core}}));
+    const saving = Promise.withResolvers();
+    globalThis.makeModule = async options => {
+      await options.instantiateWasm({}, () => {});
+      return {HEAPU8: new Uint8Array(memory.buffer), FS: {
+        mkdirTree() {}, mount() {}, symlink() {}, stat() {}, writeFile() {},
+        analyzePath: () => ({exists: true}),
+        syncfs(populate, done) { if (populate) done(); else saving.resolve(done); },
+        readFile() { actions.push('read'); return Uint8Array.of(1, 7); },
+      }};
+    };
+    const shell = new URL('../../' + target.directory + '/web/sdl-runtime/shell.mjs', import.meta.url).href;
+    const stubs = new Map([
+      ['./' + sdlProgramFiles(game).loader, 'export default globalThis.makeModule'],
+      ['./startup-branding.mjs', 'export function installStartupBranding() {} export function finishStartupAnimation() {}'],
+      ['./practice.mjs', 'export function createPractice() {}'],
+      ['./motion-replay.mjs', 'export const exportReplayName=x=>x, importReplayName=x=>x, validateMotionReplay=()=>true;'],
+    ]);
+    const hooks = registerHooks({resolve(name, context, next) {
+      if (context.parentURL === shell) {
+        if (stubs.has(name)) return {url: 'data:text/javascript,' + encodeURIComponent(stubs.get(name)) + '#' + game, shortCircuit: true};
+        if (name === './runtime-inbox.mjs') return {url: new URL('../../common/browser/runtime-inbox.mjs', import.meta.url).href, shortCircuit: true};
+      }
+      return next(name, context);
+    }});
+    t.after(() => hooks.deregister());
+    await import(shell);
+    await ready;
+    await send('configure', {music: 'none', options: {touchEnabled: true}});
+    await send('launch');
+    replies.length = actions.length = 0;
+    const identity = {protocol: 'eagler-touhou/1', game, epoch: Number(location.searchParams.get('runtimeEpoch'))};
+    function postCommand(request, command, fields = {}, overrides = {}) {
+      const data = {...identity, request, command, ...fields};
+      window.dispatchEvent(Object.assign(new Event('message'), {source: parent, origin: location.origin, data}, overrides));
+    }
+    postCommand('save', 'sync');
+    const finish = await saving.promise;
+    const keyboard = {code: 'KeyZ', key: 'z'};
+    postCommand('window', 'keyboard-clear', {}, {source: {}});
+    postCommand('origin', 'keyboard-clear', {}, {origin: 'https://else.invalid'});
+    for (const fields of [{game: 'other'}, {epoch: identity.epoch - 1}, {protocol: 'other'}, {command: 1}]) {
+      postCommand('wrong', 'keyboard-clear', fields);
+    }
+    postCommand('retired-read', 'read', {epoch: identity.epoch - 1, path: game + '.cfg'});
+    postCommand('down', 'keyboard', {...keyboard, down: true});
+    postCommand('up', 'keyboard', {...keyboard, down: false});
+    postCommand('clear', 'keyboard-clear');
+    postCommand('touch', 'direct-touch', {id: 4, type: 'down', x: .3, y: .4});
+    postCommand('controls', 'touch-controls', {controls: {fireEnabled: true}});
+    postCommand('cancel', 'touch-cancel');
+    postCommand('read', 'read', {path: game + '.cfg'});
+    const immediate = ['down', 'up', 'clear'], touch = ['touch', 'controls', 'cancel'];
+    if (game === 'th11') immediate.push(...touch);
+    assert.deepEqual(actions, immediate);
+    await settle();
+    assert.deepEqual(replies.map(({message}) => message.request), immediate);
+    finish(Object.assign(new Error('save failed'), {errno: 17}));
+    await settle();
+    const delayed = game === 'th11' ? [] : touch;
+    assert.deepEqual(actions, [...immediate, ...delayed, 'read']);
+    const ok = request => ({...identity, request, ok: true});
+    const expected = [...immediate.map(ok),
+      {...identity, request: 'save', ok: false, error: 'Error: save failed', errno: 17},
+      ...delayed.map(ok), {...ok('read'), bytes: [1, 7]}];
+    assert.deepEqual(replies, expected.map(message => ({message, origin: location.origin})));
+  });
+}

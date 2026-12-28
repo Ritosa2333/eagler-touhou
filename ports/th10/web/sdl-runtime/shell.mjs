@@ -1,5 +1,6 @@
 // Platform shell for the upstream eagler-touhou/1 Launcher contract.
 // Game construction, input, timing, rendering, text and sound belong to C++.
+import {installRuntimeInbox} from './runtime-inbox.mjs';
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import {installStartupBranding} from './startup-branding.mjs';
 import createModule from './th10.mjs';
@@ -167,7 +168,6 @@ function createNativeLocalReplay({core: getCore,module: getModule,physical,openR
 // END GENERATED LOCAL REPLAY
 const protocol='eagler-touhou/1',game='th10',query=new URLSearchParams(location.search),canvas=document.querySelector('canvas');
 const epoch=Number(query.get('runtimeEpoch'));
-const validEpoch=Number.isSafeInteger(epoch)&&epoch>0;
 const emit=(event,fields={})=>parent.postMessage({protocol,game,epoch,event,...fields},location.origin);
 let Module,core,app=0,launched=false,first=false,closing=false,language=query.get('language')==='lang_zh-hans'?'chs':'jp',options={},music=true;
 let practice;
@@ -301,19 +301,10 @@ async function command(message){
  default:throw Error('Unsupported runtime command: '+message.command);
  }
 }
-let queue=Promise.resolve();
-async function dispatchCommand(m){
- try{const result=await command(m);if(typeof m.request==='string')parent.postMessage({protocol,game,epoch,request:m.request,ok:true,...result},location.origin);}
- catch(e){if(typeof m.request==='string')parent.postMessage({protocol,game,epoch,request:m.request,ok:false,error:String(e),errno:e?.errno},location.origin);else error(e);}
-}
-window.addEventListener('message',event=>{
- const m=event.data;if(!validEpoch||event.source!==parent||event.origin!==location.origin||m?.protocol!==protocol||m.game!==game||m.epoch!==epoch||typeof m.command!=='string')return;
- // Device events must not wait behind filesystem/resource operations. Their
- // synchronous command bodies observe the current owner and lifecycle now.
- if(m.command==='keyboard'||m.command==='keyboard-clear'){void dispatchCommand(m);return;}
- queue=queue.then(async()=>{if(await initialized===false)return;await dispatchCommand(m);}).catch(error);
+const enqueue=installRuntimeInbox(window,parent,{
+  protocol,game,epoch,origin:location.origin,initialized:()=>initialized,command,error,
 });
-document.addEventListener('visibilitychange',()=>{if(!core||!launched)return;clearKeyboard();cancelTouches();if(document.hidden){suspendRuntimeAudio(Module,core);queue=queue.then(save).catch(error);}else void resumeForegroundAudio(true);});
+document.addEventListener('visibilitychange',()=>{if(!core||!launched)return;clearKeyboard();cancelTouches();if(document.hidden){suspendRuntimeAudio(Module,core);enqueue(save);}else void resumeForegroundAudio(true);});
 window.addEventListener('blur',()=>{if(core){clearKeyboard();cancelTouches();}});
 window.addEventListener('pagehide',()=>{clearKeyboard();cancelTouches();if(core&&launched){suspendRuntimeAudio(Module,core);void save().catch(console.error);}});
 window.addEventListener('pageshow',()=>{if(core&&launched&&!document.hidden)void resumeForegroundAudio(true);});
@@ -343,7 +334,7 @@ const initialized=(async()=>{
   if(result||core.application_error(app)){if(core.application_error(app)){error('Game error '+core.application_error(app));core.sdl_loop_pause(1);}else queueMicrotask(()=>void stop().catch(error));}
   if(now-lastHealth>=1000){emit('frame-health',{fps:frames*1000/(now-lastHealth),maxGapMs:maxGap,frameMs:duration});const a=u32(core.sdl_audio_stats(),12);emit('audio-health',{queuedMs:a[5]*1000/44100,minQueuedMs:a[7]*1000/44100,backend:'script',underruns:0,robust:true});frames=0;maxGap=0;lastHealth=now;}
  };
- Module.runtimeFileChanged=()=>{if(saveTimer!==null)return;saveTimer=setTimeout(()=>{saveTimer=null;queue=queue.then(()=>sync(false)).catch(error);},0);};
+ Module.runtimeFileChanged=()=>{if(saveTimer!==null)return;saveTimer=setTimeout(()=>{saveTimer=null;enqueue(()=>sync(false));},0);};
  Module.runtimeStopped=()=>{};Module.callMain=launch;
  window.__th10Runtime={core,Module,get app(){return app;},status,launch,stop,command};
  emit('ready');

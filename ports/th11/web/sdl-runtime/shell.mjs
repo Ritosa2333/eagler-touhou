@@ -1,6 +1,7 @@
 // Platform shell for the upstream eagler-touhou/1 Launcher contract.
 // Game construction, input, timing, rendering, text and sound belong to C++.
 // Mirrors th10/th20 shell.mjs and imports the shared eagler-host transport.
+import {installRuntimeInbox} from './runtime-inbox.mjs';
 import {installStartupBranding,finishStartupAnimation} from './startup-branding.mjs';
 import createModule from './th11-sdl.mjs';
 import {scanCodes} from './keyboard.mjs';
@@ -159,7 +160,6 @@ function createNativeLocalReplay({core: getCore,module: getModule,physical,openR
 const runtimeBuild=/*TH11_BUILD_INFO*/{version:'development-incomplete',completeGame:false};
 const protocol='eagler-touhou/1',game='th11',query=new URLSearchParams(location.search),canvas=document.querySelector('canvas');
 const epoch=Number(query.get('runtimeEpoch'));
-const validEpoch=Number.isSafeInteger(epoch)&&epoch>0;
 const emit=(event,fields={})=>parent.postMessage({protocol,game,epoch,event,...fields},location.origin);
 const $=s=>document.querySelector(s);
 let Module,core,app=0,launched=false,first=false,stopping=false,language=query.get('language')==='lang_zh-hans'?'chs':'jp',options={},music=true,musicMode='none';
@@ -282,17 +282,10 @@ async function command(m){switch(m.command){
  }
  case 'remove':{if(launched&&!options.replayViewer)throw Error('请先退出游戏');Module.FS.unlink('/savesth11/'+path(m.path));await sync(false);return {};}
  default:throw Error('不支持的操作');}}
-let queue=Promise.resolve();
-async function dispatchCommand(m){
- try{const result=await command(m);if(typeof m.request==='string')parent.postMessage({protocol,game,epoch,request:m.request,ok:true,...result},location.origin);}
- catch(e){if(typeof m.request==='string')parent.postMessage({protocol,game,epoch,request:m.request,ok:false,error:String(e),errno:e?.errno},location.origin);else error(e);}
-}
-window.addEventListener('message',event=>{
- const m=event.data;if(!validEpoch||event.source!==parent||event.origin!==location.origin||m?.protocol!==protocol||m.game!==game||m.epoch!==epoch||typeof m.command!=='string')return;
- if(m.command==='keyboard'||m.command==='keyboard-clear'||m.command==='touch-cancel'||m.command==='direct-touch'||m.command==='touch-controls'){void dispatchCommand(m);return;}
- queue=queue.then(async()=>{if(await initialized===false)return;await dispatchCommand(m);}).catch(error);
+const enqueue=installRuntimeInbox(window,parent,{
+  protocol,game,epoch,origin:location.origin,initialized:()=>initialized,command,error,immediateTouch:true,
 });
-document.addEventListener('visibilitychange',()=>{resetHealth();if(!core||!launched)return;clearKeyboard();cancelTouches();if(document.hidden){suspendRuntimeAudio(Module,core);queue=queue.then(save).catch(error);}else void resumeForegroundAudio(true);});
+document.addEventListener('visibilitychange',()=>{resetHealth();if(!core||!launched)return;clearKeyboard();cancelTouches();if(document.hidden){suspendRuntimeAudio(Module,core);enqueue(save);}else void resumeForegroundAudio(true);});
 window.addEventListener('blur',()=>{clearKeyboard();if(core)cancelTouches();});
 window.addEventListener('eagler-thprac-menu',event=>emit('thprac-menu',{open:!!event.detail?.open}));
 window.addEventListener('pagehide',()=>{clearKeyboard();cancelTouches();if(core&&launched){suspendRuntimeAudio(Module,core);void save().catch(console.error);}});
@@ -306,7 +299,7 @@ for(const name of ['keydown','keyup'])window.addEventListener(name,event=>{
 },{capture:true});
 // A mobile browser may terminate a hidden page before pagehide's IDB callback.
 // Persist during play as well, with writes serialized by the sync chain.
-setInterval(()=>{if(launched&&!document.hidden&&core)try{queue=queue.then(()=>save()).catch(error);}catch(e){error(e);}},30000);
+setInterval(()=>{if(launched&&!document.hidden&&core)enqueue(save);},30000);
 const initialized=(async()=>{
  let audioContext;try{audioContext=parent.__touhouAudioContext;}catch{}
  Module=await createModule({canvas,noInitialRun:true,resetBrowserKeyboard:()=>keyboard.clear(),...(audioContext?{SDL3:{audioContext}}:{}),print:console.log,printErr:console.error,

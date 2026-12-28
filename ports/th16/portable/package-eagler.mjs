@@ -18,7 +18,7 @@ for (const [name, expected] of Object.entries(build.sourceFiles)) {
 const entry = game + '.html';
 // 字体（msgothic.ttc / unifont.otf）由启动器 requiredShared 供给；CP932 表由 shell.mjs 在浏览器内生成——不打包字体
 const runtimeNames = ['shell.mjs', 'directory-keyboard.mjs', 'eagler-host.mjs'];
-const names = [entry, 'manifest.json', ...runtimeNames, game + '-sdl.mjs', game + '-sdl.wasm', 'resources.json'];
+const names = [entry, 'manifest.json', ...runtimeNames, 'runtime-inbox.mjs', game + '-sdl.mjs', game + '-sdl.wasm', 'resources.json'];
 const allowed = new Set([...names, 'runtime-files.json']);
 const walk = dir => existsSync(dir) ? readdirSync(dir, {withFileTypes: true}).flatMap(e => e.isDirectory() ? walk(resolve(dir, e.name)) : [resolve(dir, e.name)]) : [];
 for (const path of walk(out)) {
@@ -27,6 +27,7 @@ for (const path of walk(out)) {
 const write = (name, bytes) => { const path = resolve(out, name); mkdirSync(dirname(path), {recursive: true}); writeFileSync(path, bytes); };
 const shellRoot = resolve(root, 'web/sdl-runtime');
 write(entry, readFileSync(resolve(shellRoot, entry), 'utf8').replace('<head>', '<head><meta name="eagler-data-provider" content="retail-memory">'));
+write('runtime-inbox.mjs', readFileSync(resolve(process.env.EAGLER_COMMON_ROOT ?? resolve(root, '../../common'), 'browser/runtime-inbox.mjs')));
 for (const name of runtimeNames) {
   const source = readFileSync(resolve(shellRoot, name));
   if (name === 'shell.mjs' && build.features?.thprac) {

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {nodeChecks} from './required-tests.mjs';
-import {cmakeShell} from './inputs.mjs';
+import {cmakeShell, root, slash} from './inputs.mjs';
 import {readFileSync} from 'node:fs';
-import {resolve, relative} from 'node:path';
+import {basename, resolve, relative} from 'node:path';
 import {createRequire} from 'node:module';
 import {runInNewContext} from 'node:vm';
 import {execFileSync} from 'node:child_process';
@@ -12,10 +12,22 @@ import {RUNTIME_PROTOCOL_COMMANDS, RUNTIME_PROTOCOL_COMMAND_BEHAVIOR, RUNTIME_PR
 const require = createRequire(new URL('../../launcher/package.json', import.meta.url));
 const {parse} = require('acorn');
 
+export function runtimeProtocolFiles(files, common) {
+  const shell = files.find(path => basename(path) === 'shell.mjs');
+  if (!shell) return files;
+  const source = readFileSync(shell, 'utf8');
+  if (!source.includes('runtime-inbox.mjs')) return files;
+  const {body} = parse(source, {ecmaVersion: 'latest', sourceType: 'module'});
+  const shared = body.some(node => node.type === 'ImportDeclaration' && node.source.value === './runtime-inbox.mjs');
+  return shared ? [...files, resolve(common, 'browser/runtime-inbox.mjs')] : files;
+}
+
 export function runtimeSources(target) {
-  return target.recipe.kind === 'cmake'
-    ? {inline: true, files: [cmakeShell(target.directory)]}
-    : {inline: false, files: runtimeModules(target)};
+  if (target.recipe.kind === 'cmake') return {inline: true, files: [cmakeShell(target.directory)]};
+  const owner = resolve(root, target.directory);
+  const declared = runtimeModules(target).map(name => resolve(owner, name));
+  const files = runtimeProtocolFiles(declared, resolve(root, 'common'));
+  return {inline: false, files: files.map(path => slash(relative(owner, path)))};
 }
 
 function runtimeModules({game, variant}) {

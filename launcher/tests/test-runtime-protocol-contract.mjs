@@ -9,6 +9,7 @@ import {
   TOUCH_SENSITIVITY_MAX,
   TOUCH_SENSITIVITY_MIN,
 } from "../lib/contracts/runtime-protocol.mjs";
+import { runtimeProtocolFiles } from '../../tools/ports/runtime-contracts.mjs';
 import { workspacePath } from "../lib/workspace-layout.mjs";
 import {execFileSync} from 'node:child_process';
 import {nativeNodeExecutable} from './support/node-runtime.mjs';
@@ -51,7 +52,8 @@ for (const [game, paths] of Object.entries(shellSources)) {
     // Import-only / sibling-host titles keep protocol owners outside this ports tree.
     continue;
   }
-  const source = (await Promise.all(paths.map(path => readFile(path, "utf8")))).join("\n");
+  const files = runtimeProtocolFiles(paths, workspacePath("common"));
+  const source = (await Promise.all(files.map(path => readFile(path, "utf8")))).join("\n");
   assert.match(source, /runtimeEpoch/, `${game}: Runtime shell must bind protocol traffic to a navigation epoch`);
   assert.match(source, /\.epoch\s*!==\s*epoch|message\.epoch\s*!==\s*epoch/,
     `${game}: Runtime shell must reject Host commands from another navigation epoch`);

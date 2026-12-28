@@ -30,7 +30,7 @@ const entry='th11.html';
 // Font files are shared Host content. Only the small encoding map is code-owned.
 const fontNames=['cp932.bin'];
 const runtimeNames=['startup-branding.mjs','shell.mjs','managed.css','keyboard.mjs','directory-keyboard.mjs','eagler-host.mjs'];
-const names=[entry,'manifest.json',...runtimeNames,'motion-replay.mjs',game+'-sdl.mjs',game+'-sdl.wasm','resources.json',...fontNames.map(n=>'fonts/'+n)];
+const names=[entry,'manifest.json',...runtimeNames,'runtime-inbox.mjs','motion-replay.mjs',game+'-sdl.mjs',game+'-sdl.wasm','resources.json',...fontNames.map(n=>'fonts/'+n)];
 const allowed=new Set([...names,'runtime-files.json']);
 function walk(dir){return existsSync(dir)?readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(resolve(dir,e.name)):[resolve(dir,e.name)]):[];}
 for(const path of walk(out))if(!allowed.has(relative(out,path).split(sep).join('/')))throw Error('Unexpected file in output; select a clean output directory: '+path);
@@ -43,6 +43,7 @@ for(const name of runtimeNames){
  if(name==='shell.mjs')write(name,readFileSync(resolve(shellRoot,name),'utf8').replace(/\/\*TH11_BUILD_INFO\*\/\{[^;]*\}/,'/*TH11_BUILD_INFO*/'+JSON.stringify({version:build.version,completeGame:true})));
  else copy(resolve(shellRoot,name),name);
 }
+copy(resolve(process.env.EAGLER_COMMON_ROOT??resolve(root,'../../common'),'browser/runtime-inbox.mjs'),'runtime-inbox.mjs');
 copy(resolve(root,'portable/browser/motion-replay.mjs'),'motion-replay.mjs');
 for(const ext of ['mjs','wasm']){
  const bytes=readFileSync(resolve(buildRoot,game+'-sdl.'+ext));

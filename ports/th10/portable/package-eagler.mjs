@@ -23,6 +23,7 @@ const shellRoot = resolve(root, 'web/sdl-runtime');
 const entry = game + '.html';
 const contents = {
   [entry]: readFileSync(resolve(shellRoot, entry), 'utf8').replace('<head>', '<head><meta name="eagler-data-provider" content="retail-memory">'),
+  'runtime-inbox.mjs': readFileSync(resolve(common, 'browser/runtime-inbox.mjs')),
   'motion-replay.mjs': readFileSync(resolve(root, 'portable/browser/motion-replay.mjs')),
   [program.loader]: loader,
   [program.wasm]: wasm,
