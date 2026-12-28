@@ -17,6 +17,9 @@ async function compileShell(game) {
       ctx.onResolve({filter:/^\.\/(?:managed-data|managed-storage|managed-preview)\.mjs$/},args=>
         args.importer===resolve(owner,'managed-shell.mjs') ? {path:args.path,namespace:'boundary'} : undefined);
       ctx.onResolve({filter:/./},args=>{
+        if(args.path==='./story-languages.mjs')return {path:resolve(root,'common/contracts/th03/story-languages.mjs')};
+        if(args.path==='./native/runtime-fonts.mjs')return {path:'fonts',namespace:'boundary'};
+        if(game==='th02'&&args.path==='./managed-native-solo.mjs')return {path:'engine',namespace:'boundary'};
         if(args.kind==='dynamic-import' && args.importer===resolve(owner,'managed-shell.mjs'))
           return {path:args.path==='./managed-room-layout.mjs'?'room-layout':'engine',namespace:'boundary'};
         if(args.path==='./pc98-game-fps.mjs')return {path:'fps',namespace:'boundary'};
@@ -34,10 +37,16 @@ async function compileShell(game) {
         ? 'export function setManagedBgmVersion(){}'
         : args.path==='room-layout'
         ? 'export function mountManagedRoom(){}'
+        : args.path==='fonts'
+        ? 'export async function installRuntimeFonts(){}'
         : args.path==='engine'
-        ? 'export const managedAPI=globalThis.boundary.api;'
+        ? `const edge=globalThis.boundary;
+           export const managedAPI=edge.api;
+           export function createNativeSolo({input}){edge.input=input;return edge.api;}
+           export function createNativeRoom({input}){edge.input=input;return edge.api;}
+           export function createNativeRoomPreview(){return edge.preview;}`
         : args.path.includes('managed-data')
-          ? 'export const ManagedContent={open:async()=>({install(){}})};export function installManagedWorkers(){}'
+          ? 'export const ManagedContent={open:async()=>({files:new Set(),install(){}})};export function installManagedWorkers(){}'
           : args.path.includes('managed-storage')
             ? 'export const openUserFiles=async()=>globalThis.boundary.store;export const userPath=p=>p;'
             : 'export const titlePreview=()=>globalThis.boundary.preview;'}));
@@ -51,18 +60,19 @@ async function fixture(source,game,multiplayer) {
   const boundary={
     store:{memory:new Map(),close(){calls.push('close');}},
     preview:{stop(){calls.push('preview-stop');},async prepare(){calls.push('prepare');return {}; }},
-    api:{async start(){calls.push('start');},stop(){calls.push('stop');},
+    api:{inputScene:()=>1,async sync(){calls.push('sync');},async start(){calls.push('start');},stop(){calls.push('stop');},
       async files(message){calls.push(message.command);return {};},async playback(){throw Error('unsupported playback');},
       health:()=>({frames:12,audio:{}})},
   };
   const parent={postMessage:message=>messages.push(message),__eaglerPrepareManagedRuntimeDataV1:async()=>({buffer:new ArrayBuffer(0)})};
   const context={boundary,parent,URL,Uint8Array,ArrayBuffer,TextEncoder,TextDecoder,console,queueMicrotask,
+    innerWidth:640,innerHeight:400,
     location:{href:`https://test.invalid/${game}?runtimeEpoch=7&runtimeVariant=${multiplayer?'multiplayer':'normal'}`,origin:'https://test.invalid'},
     addEventListener(type,fn){const rows=listeners.get(type)??[];rows.push(fn);listeners.set(type,rows);},
     setInterval(fn){timers.push(fn);},performance:{now:()=>clock},
     fetch:async()=>({text:async()=>''}),DOMParser:class {parseFromString(){return {querySelectorAll:()=>[],body:{childNodes:[]}};}},
-    document:{head:{append(){}},body:{replaceChildren(){}},addEventListener(){},querySelector:()=>({}),
-      createElement:()=>({}),getElementById:()=>({})},
+    document:{head:{append(){}},body:{replaceChildren(){}},addEventListener(){},querySelector:()=>({getBoundingClientRect:()=>({width:640,height:400,left:0,top:0})}),
+      createElement:()=>({}),getElementById:()=>({remove(){}})},
   };
   context.window=context;
   await runInNewContext(`(async()=>{${source}\n})()`,context);
@@ -73,15 +83,15 @@ async function fixture(source,game,multiplayer) {
   }
   async function rpc(command,extra={}) {send(command,extra);await flush();return messages.at(-1);}
   const configure=options=>rpc('configure',{music:'none',language:'ja',options});
-  return {context,messages,calls,send,rpc,flush,configure,timers,advance(value){clock=value;}};
+  return {context,input:()=>boundary.input??context.__eaglerPC98Input,messages,calls,send,rpc,flush,configure,timers,advance(value){clock=value;}};
 }
 
-export function registerPC98AdapterTests(game) {
-  const compiled=compileShell(game);
+for(const game of ['th01','th02','th03','th04']) {
+  let compiled;
   for(const multiplayer of [false,true]) {
     const variant=multiplayer?'multiplayer':'normal';
-    const setup=async()=>fixture(await compiled,game,multiplayer);
-    test(`pc98 protocol: ${variant} authenticates, configures, reports frames and retires input`,async()=>{
+    const setup=async()=>fixture(await (compiled??=compileShell(game)),game,multiplayer);
+    test(`pc98 protocol: ${game}/${variant} authenticates, configures, reports frames and retires input`,async()=>{
       const f=await setup();
       assert.equal(f.messages.at(-1).event,'ready');assert.equal(f.messages.at(-1).roomPreview,multiplayer);
       assert.equal((await f.rpc('launch')).ok,false);
@@ -101,28 +111,31 @@ export function registerPC98AdapterTests(game) {
       assert.match(f.messages.at(-1).error,/运行命令/);
       assert.equal((await f.rpc('network-cancel')).ok,true);
       assert.equal(f.messages.findLast(m=>m.event==='exit').status,'success');
-      assert.ok(f.calls.indexOf('sync')<f.calls.indexOf('stop'));
+      assert.ok(f.calls.includes('sync')&&f.calls.lastIndexOf('sync')<f.calls.lastIndexOf('stop'));
       assert.equal(f.context.__eaglerDirectInputBridge.submit({protocol:'eagler-touhou/1',game,epoch:7,command:'keyboard-clear'}),false);
     });
-    test(`pc98 touch: ${variant} validates sensitivity and applies scaled motion`,async()=>{
+    test(`pc98 touch: ${game}/${variant} validates sensitivity and applies scaled motion`,async()=>{
       const f=await setup();
       for(const value of [99,301,NaN,Infinity,'150'])assert.equal((await f.configure({touchSensitivity:value})).ok,false);
-      let previous=0;
-      for(const value of [100,150,300]){
-        assert.equal((await f.configure({touchSensitivity:value,touchEnabled:true})).ok,true);
-        const input=f.context.__eaglerPC98Input;
-        input.pointer({type:'down',id:1,x:.25,y:.25});input.pointer({type:'move',id:1,x:.26,y:.25});
-        const motion=input.motion();assert.ok(motion.x>previous);previous=motion.x;
+      // A ten-pixel horizontal drag has an exact Q4 value in every adapter.
+      for(const [value,expected] of [[100,160],[150,240],[300,480]]){
+        const f=await setup();
+        assert.equal((await f.configure({touchSensitivity:value,touchEnabled:true,touchMovementMode:'touch'})).ok,true);
+        assert.equal((await f.rpc('launch')).ok,true);
+        const input=f.input();
+        input.pointer({type:'down',id:1,x:.25,y:.25});input.pointer({type:'move',id:1,x:.25+10/640,y:.25});
+        const motion=input.motion();
+        assert.deepEqual([motion.x,motion.y,motion.active],[expected,0,true]);
         assert.equal(input.motion().x,0);
         input.clear();assert.equal(input.motion().active,false);
       }
     });
-    test(`pc98 gamepad: ${variant} maps all actions through the authenticated Launcher owner`,async()=>{
+    test(`pc98 gamepad: ${game}/${variant} maps all actions through the authenticated Launcher owner`,async()=>{
       const f=await setup();let actions=0,seat;
       const owner=f.context.__eaglerGamepadMapping={schema:'eagler-touhou/gamepad-input/1',protocol:'eagler-touhou/1',game,epoch:7,
         origin:f.context.location.origin,sample(value){seat=value;return actions;},enabled:()=>true,clear(){}};
       await f.configure({netplayPlayer:2});await f.rpc('launch');
-      const input=f.context.__eaglerPC98Input;
+      const input=f.input();
       const expected=game==='th03'?[512,16,32,128,1,2,4,8,256]:[32,16,64,128,1,2,4,8,256];
       for(const [index,mask]of [1,2,4,8,16,32,64,128,512].entries()){
         actions=mask;assert.equal(input.sample(),expected[index],`semantic action ${mask}`);assert.equal(seat,2);
@@ -132,7 +145,8 @@ export function registerPC98AdapterTests(game) {
       owner.origin=f.context.location.origin;await f.rpc('network-cancel');assert.equal(input.sample(),0);
     });
   }
-  test('pc98 presentation: exercises the actual frame gate without a display-rate simulation claim',async()=>{
+  if(game!=='th01'&&game!=='th04')continue;
+  test(`pc98 presentation: ${game} advances at the game rate on 60, 120 and 144 Hz displays`,async()=>{
     if(game==='th01'){
       const source=readFileSync(resolve(root,'ports/th01/web/app.js'),'utf8');
       const start=source.indexOf('function loop(now){'),end=source.indexOf('\nasync function startMusic',start);

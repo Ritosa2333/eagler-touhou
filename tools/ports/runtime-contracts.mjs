@@ -78,24 +78,24 @@ export async function checkRuntimeSource({game, variant, product, directory, nat
     ].map(([id, checks]) => result(id, checks, inputs, () => checkTh143Host(directory, id),
       {level: 'module', complete: false}));
   }
-  if (game === 'th02') {
-    const testFile='tests/native-data.test.mjs', dataFile='web/managed-data.mjs';
-    return [result('native-data',['PACKAGE-02'],[dataFile,testFile],()=>{
-      runTests([testFile]);
-    })];
-  }
-  if (['th01','th04'].includes(game)) {
-    const testFile='tests/managed-adapter.test.mjs';
-    return [
-      ['runtime-protocol',['RUNTIME-01','RUNTIME-02','RUNTIME-03'],'pc98 protocol:'],
-      ['touch-sensitivity',['TOUCH-14'],'pc98 touch:'],
-      ['native-gamepad',['INPUT-04'],'pc98 gamepad:'],
-    ].map(([id, checks, pattern]) => result(id, checks, [...files, testFile], () => runTests([testFile], pattern)));
-  }
-  if (game === 'th03') {
-    return [result('native-runtime-tests',['RUNTIME-01','RUNTIME-02','RUNTIME-03'],[...files,'tests/native-lockstep.test.mjs','tests/native-rollback.test.mjs'],()=>{
-      runTests(['tests/native-lockstep.test.mjs', 'tests/native-rollback.test.mjs']);
-    })];
+  if (['th01', 'th02', 'th03', 'th04'].includes(game)) {
+    const testFile = '../../tests/runtime/pc98-adapters.test.mjs';
+    const results = [
+      ['runtime-protocol', ['RUNTIME-01', 'RUNTIME-02', 'RUNTIME-03'], 'protocol'],
+      ['touch-sensitivity', ['TOUCH-14'], 'touch'],
+      ['native-gamepad', ['INPUT-04'], 'gamepad'],
+    ].map(([id, checks, name]) => result(id, checks, [...files, testFile], () =>
+      runTests([testFile], `pc98 ${name}: ${game}/${variant}`)));
+    if (game === 'th02') {
+      const test = 'tests/native-data.test.mjs';
+      results.push(result('native-data', ['PACKAGE-02'], ['web/managed-data.mjs', test], () => runTests([test])));
+    }
+    if (game === 'th03' && variant === 'multiplayer') {
+      const tests = ['tests/native-lockstep.test.mjs', 'tests/native-rollback.test.mjs'];
+      results.push(result('native-runtime-tests', ['RUNTIME-01', 'RUNTIME-02', 'RUNTIME-03'],
+        [...files, ...tests], () => runTests(tests)));
+    }
+    return results;
   }
   if (game === 'th05') {
     const testFile='tests/managed-adapter.test.mjs';
@@ -183,13 +183,23 @@ export async function checkRuntimeSource({game, variant, product, directory, nat
       runTests([th13ManagedShellTest], 'managed frame callback reports the actual SDL audio queue');
     }
   }));
-  records.push(result('touch-sensitivity', ['TOUCH-14'], protocolFiles, () => {
+  const touchFiles = inline ? [...protocolFiles,'src/EaglerOptions.hpp'] : protocolFiles;
+  records.push(result('touch-sensitivity', ['TOUCH-14'], touchFiles, () => {
     if (!inline) {
       assert.ok(source.includes(`Math.max(${TOUCH_SENSITIVITY_MIN},Math.min(${TOUCH_SENSITIVITY_MAX},`));
       assert.match(source, new RegExp(`(?:sensitivity|touchSensitivity)>=${TOUCH_SENSITIVITY_MIN}&&[\\w.]+<=${TOUCH_SENSITIVITY_MAX}`));
     } else {
       assert.ok(source.includes(`touchSensitivity < ${TOUCH_SENSITIVITY_MIN}`));
       assert.ok(source.includes(`touchSensitivity > ${TOUCH_SENSITIVITY_MAX}`));
+      const header = read('src/EaglerOptions.hpp');
+      const bridge = /\bTouchSensitivity\s*\(\s*\)\s*\{\s*#ifdef\s+__EMSCRIPTEN__\s*return[^;]*?EM_ASM_DOUBLE\(\{([^]*?)\}\)\s*\)/.exec(header);
+      assert.ok(bridge, 'Native touch sensitivity bridge is missing');
+      const min = TOUCH_SENSITIVITY_MIN, max = TOUCH_SENSITIVITY_MAX;
+      for (const [value, percent] of [[undefined,min],[min-1,min],[min,min],[150,150],[max,max],[max+1,max]]) {
+        const Module = {eaglerOptions: {touchSensitivity:value}};
+        const scale = runInNewContext('(function(){' + bridge[1] + '})()', {Module});
+        assert.equal(scale, percent / 100, 'Native touch sensitivity ' + value);
+      }
     }
     if (game === 'th13') {
       runTests([th13ManagedShellTest], 'managed touch settings', 'managed direct touch');
