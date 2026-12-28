@@ -1,4 +1,4 @@
-import createModule from '/th10-sdl.mjs';
+import createModule from '/th10.mjs';
 import {startPerformance} from '/performance-driver.mjs';
 import {captureGraphStorage} from '/graph-storage.mjs';
 import {verifyModelQuad} from '/model-quad-oracle.mjs';
@@ -12,7 +12,7 @@ import {allKeyboardInputs,reachedNativeStage} from '/replay-robot.mjs';
 let core,wasmIdentity;
 const assetIdentities={};
 const Module=await createModule({canvas:document.getElementById('screen'),noInitialRun:true,
- instantiateWasm(imports,ready){return fetch('/th10-sdl.wasm').then(async response=>{
+ instantiateWasm(imports,ready){return fetch('/th10.wasm').then(async response=>{
   if(!response.ok)throw Error('WASM fetch failed '+response.status);
   const bytes=await response.arrayBuffer();
   wasmIdentity=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');

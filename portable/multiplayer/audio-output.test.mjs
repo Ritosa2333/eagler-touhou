@@ -1,3 +1,4 @@
+import {program} from './program.mjs';
 // Build first: node portable/build.mjs --multiplayer --multiplayer-fixtures
 // Exercises the real AudioHost through diagnostic-only forwarding exports.
 import assert from 'node:assert/strict';
@@ -12,7 +13,7 @@ const build=resolve(root,'web/artifacts/multiplayer-fixtures');
 const server=createServer((req,res)=>{
  const path=new URL(req.url,'http://localhost').pathname;
  if(path==='/'){res.setHeader('Content-Type','text/html');res.end('<canvas id="canvas"></canvas>');return;}
- if(!['/th10-sdl.mjs','/th10-sdl.wasm'].includes(path)){res.writeHead(404).end();return;}
+ if(!['/' + program.loader, '/' + program.wasm].includes(path)){res.writeHead(404).end();return;}
  res.setHeader('Content-Type',path.endsWith('.wasm')?'application/wasm':'text/javascript');
  res.end(readFileSync(resolve(build,path.slice(1))));
 });
@@ -22,9 +23,9 @@ try{
  browser=await chromium.launch({headless:true,executablePath:process.env.EAGLER_TEST_CHROMIUM||undefined,args:['--autoplay-policy=no-user-gesture-required']});
  const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(String(e)));
  await page.goto('http://127.0.0.1:'+server.address().port);
- const result=await page.evaluate(async()=>{
-  let raw;const {default:create}=await import('/th10-sdl.mjs');
-  const c=await create({canvas:document.querySelector('canvas'),instantiateWasm(imports,done){WebAssembly.instantiateStreaming(fetch('/th10-sdl.wasm'),imports).then(({instance,module})=>{raw=instance.exports;done(instance,module);});return {};}});
+ const result=await page.evaluate(async ({loader, wasm})=>{
+  let raw;const {default:create}=await import('/' + loader);
+  const c=await create({canvas:document.querySelector('canvas'),instantiateWasm(imports,done){WebAssembly.instantiateStreaming(fetch('/' + wasm),imports).then(({instance,module})=>{raw=instance.exports;done(instance,module);});return {};}});
   const device=raw.sdl_audio_device();if(!device)throw Error('Audio device unavailable');
   const p=(raw.allocate||raw.graphics_allocate)(128),u32=new Uint32Array(raw.memory.buffer),u16=new Uint16Array(raw.memory.buffer);
   // PCM16 stereo, one-second tone. No game assets or network session required.
@@ -48,7 +49,7 @@ try{
   raw.sdl_audio_pause(0);const resumed=!!voice.node;
   call(handle,1);const released=pool.voices.size===0;
   raw.sdl_audio_shutdown();return {retired,suppressed,pausePreserved,noStaleReplay,freshPlayback,frozen,resumed,released};
- });
+ }, program);
  assert.deepEqual(errors,[]);for(const [name,passed] of Object.entries(result))assert.equal(passed,true,name);
  console.log(JSON.stringify(result));
 }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}

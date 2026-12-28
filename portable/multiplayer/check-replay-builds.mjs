@@ -1,3 +1,4 @@
+import {program} from './program.mjs';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {createHash} from 'node:crypto';
@@ -9,7 +10,7 @@ const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const builds={};
 for(const profile of ['sdl3','multiplayer','multiplayer-fixtures']){
  const path=resolve(root,'web/artifacts',profile),build=JSON.parse(readFileSync(resolve(path,'build.json')));
- const wasm=readFileSync(resolve(path,'th10-sdl.wasm')),loader=readFileSync(resolve(path,'th10-sdl.mjs'));
+ const wasm=readFileSync(resolve(path,program.wasm)),loader=readFileSync(resolve(path,program.loader));
  assert.equal(sha(wasm),build.sha256,profile+' stale WASM');
  assert.equal(sha(loader),build.loaderSha256,profile+' stale loader');
  for(const [source,hash] of Object.entries(build.sourceFiles))assert.equal(sha(readFileSync(resolve(root,source))),hash,profile+' changed source '+source);

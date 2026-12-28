@@ -1,3 +1,4 @@
+import {program} from './program.mjs';
 import {fork,spawn} from 'node:child_process';
 import {createServer} from 'node:net';
 import {createHash,randomUUID} from 'node:crypto';
@@ -11,7 +12,7 @@ const fixtures=process.argv.includes('--fixtures'),profile=fixtures?'multiplayer
 const buildRoot=resolve(root,'web/artifacts',profile);
 const build=JSON.parse(readFileSync(resolve(buildRoot,'build.json')));
 const sha=path=>createHash('sha256').update(readFileSync(path)).digest('hex');
-if(build.profile!==profile||sha(resolve(buildRoot,'th10-sdl.wasm'))!==build.sha256)throw Error('Wrong/stale spectator build');
+if(build.profile!==profile||sha(resolve(buildRoot,program.wasm))!==build.sha256)throw Error('Wrong/stale spectator build');
 for(const [name,hash] of Object.entries(build.sourceFiles))if(sha(resolve(root,name))!==hash)throw Error('Source changed: '+name);
 const only=process.argv.find(arg=>arg.startsWith('--only='))?.slice(7);
 const modes=['rtc','relay'].filter(value=>!only||value===only);if(!modes.length)throw Error('Unknown spectator case');

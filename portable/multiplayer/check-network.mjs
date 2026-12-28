@@ -1,3 +1,4 @@
+import {program} from './program.mjs';
 import {fork,spawn} from 'node:child_process';
 import {createServer} from 'node:net';
 import {createHash,randomUUID} from 'node:crypto';
@@ -13,7 +14,7 @@ const retry=process.argv.includes('--retry'),death=process.argv.includes('--p1-d
 const rescueDeath=process.argv.includes('--p1-rescue-death');
 const profile=retry||death||rescueDeath?'multiplayer-fixtures':'multiplayer';
 const buildRoot=resolve(root,'web/artifacts',profile),build=JSON.parse(readFileSync(resolve(buildRoot,'build.json')));
-if(build.profile!==profile||sha(resolve(buildRoot,'th10-sdl.wasm'))!==build.sha256)throw Error('Wrong/stale network build');
+if(build.profile!==profile||sha(resolve(buildRoot,program.wasm))!==build.sha256)throw Error('Wrong/stale network build');
 for(const [name,hash] of Object.entries(build.sourceFiles))if(sha(resolve(root,name))!==hash)throw Error('Source changed: '+name);
 const only=process.argv.find(arg=>arg.startsWith('--only='))?.slice(7);
 const cases=[['rtc-2p','rtc',2,false],['rtc-3p-loss','rtc',3,true],['relay-2p','relay',2,false],['relay-3p','relay',3,false]]

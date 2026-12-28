@@ -1,3 +1,4 @@
+import {frozenProgram, program} from './program.mjs';
 import {readFileSync,existsSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {createPresentationLabServer,sha256} from '../../../../common/testkit/presentation-lab/server-core.mjs';
@@ -9,8 +10,11 @@ const buildRoot=resolve(process.env.TH10_MP_BUILD_ROOT||resolve(root,'web/artifa
 const fixtureRoot=resolve(process.env.TH10_MP_FIXTURE_ROOT||import.meta.dirname);
 const build=JSON.parse(readFileSync(resolve(buildRoot,'build.json')));
 if(build.variant!=='multiplayer')throw Error('Build --multiplayer first');
-const wasm=resolve(buildRoot,'th10-sdl.wasm');
-if(sha256(readFileSync(wasm))!==build.sha256)throw Error('Stale multiplayer WASM');
+const source = frozenProgram(buildRoot);
+const wasm = resolve(buildRoot, source.wasm);
+if (sha256(readFileSync(wasm)) !== build.sha256 ||
+    sha256(readFileSync(resolve(buildRoot, source.loader))) !== build.loaderSha256)
+  throw Error('Stale multiplayer program');
 const files=new Map([
  ['/','smoke.html'],['/smoke.mjs','smoke.mjs'],['/performance-driver.mjs','performance-driver.mjs'],['/replay-robot.mjs','replay-robot.mjs'],
  ['/replay-audio-seek.mjs','replay-audio-seek.mjs'],
@@ -28,8 +32,8 @@ const files=new Map([
  ['/live-motion-analysis.mjs','live-motion-analysis.mjs'],
  ['/live-motion-texture-guards.mjs','live-motion-texture-guards.mjs'],
 ].map(([url,name])=>[url,resolve(fixtureRoot,name)]));
-files.set('/th10-sdl.mjs',resolve(buildRoot,'th10-sdl.mjs'));
-files.set('/th10-sdl.wasm',wasm);
+files.set('/' + program.loader, resolve(buildRoot, source.loader));
+files.set('/' + program.wasm, wasm);
 files.set('/input/th10.dat',process.env.TH10_MP_DATA||resolve(workspace,'games/web-content/th10/th10.data'));
 const musicAssets=process.env.TH10_MP_MUSIC_ASSETS==='1';
 if(musicAssets)for(let track=0;track<18;++track){
