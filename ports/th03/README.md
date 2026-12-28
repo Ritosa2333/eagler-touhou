@@ -85,4 +85,4 @@ em++ -std=c++23 -O2 -I"$BUILD/source/include" tests/th03/match-core.cpp \
 TH03_TEST_CORE="$BUILD/match-core.mjs" TH03_TEST_RUNTIME="$RUNTIME" node --test tests/th03/match-input.test.mjs
 ```
 
-模拟核心使用双人对战初始状态和空的敌阵数据，比较两席分别迟到五帧时的完整模拟快照、确认记录、录像重演和旁观结果。此项不启动标题画面，音频使用测试指令。执行 `node tests/th03/packaged-browser.mjs RUNTIME_RELEASE TH03_DATA` 可核对独立发行目录的普通、多人模块装载、程序字节和隔离存档。两个参数分别指向含 `runtime-release.json` 的目录和打包生成的 `th03.data`。实际游戏首帧、画面和声音另用原版资源验收。
+模拟核心使用双人对战初始状态和空的敌阵数据，比较两席分别迟到五帧时的完整模拟快照、确认记录、录像重演和旁观结果。此项不启动标题画面，音频使用测试指令。执行 `node tests/th03/packaged-browser.mjs RUNTIME_RELEASE TH03_DATA` 可核对独立发行目录的普通、多人模块装载、程序字节和隔离存档。两个参数分别指向含 `runtime-release.json` 的目录和打包生成的 `th03.data`。测试为录像注入测试帧，模拟画布恢复，检查暂停后只重绘、退出后不再绘制。实际游戏首帧、画面、声音和真实设备恢复另用原版资源验收。

@@ -28,6 +28,13 @@ function draw(){
  if(stopped)return;
  advance?.(performance.now());
  if(stopped)return;
+ present();
+ loop=requestAnimationFrame(draw);
+}
+function restoreSurface(event){
+ if(!stopped&&event.currentTarget===canvas())present();
+}
+function present(){
  if(engine){
   const pointer=engine._th03_classic_present(engine._th03_classic_present_phase());
   if(pointer){
@@ -38,13 +45,13 @@ function draw(){
    frames++;
   }
  }
- loop=requestAnimationFrame(draw);
 }
-function stop(){if(stopped)return;stopped=true;bgm?.stop();bgm=undefined;replayPlayer?.stop();replayPlayer=undefined;clearInterval(timer);cancelAnimationFrame(loop);advance=frameBuffer=frameImage=undefined;if(!settings.replayViewer)void save().catch(()=>{});canvas().removeEventListener('pointerdown',unlock);removeEventListener('keydown',unlock);engine?._th03_classic_destroy();engine=undefined;void audio?.close();audio=undefined;}
+function stop(){if(stopped)return;canvas()?.removeEventListener('contextrestored',restoreSurface);stopped=true;bgm?.stop();bgm=undefined;replayPlayer?.stop();replayPlayer=undefined;clearInterval(timer);cancelAnimationFrame(loop);advance=frameBuffer=frameImage=undefined;if(!settings.replayViewer)void save().catch(()=>{});canvas().removeEventListener('pointerdown',unlock);removeEventListener('keydown',unlock);engine?._th03_classic_destroy();engine=undefined;void audio?.close();audio=undefined;}
 async function load(files=__eaglerPC98Files.memory){if(!globalThis.createTh03Classic)await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='./native-classic.js';script.onload=resolve;script.onerror=()=>reject(Error('原生运行时加载失败'));document.head.append(script);});engine=await createTh03Classic({locateFile:name=>name.endsWith('.wasm')?'./native-classic.wasm':name});const fs=engine.FS;fs.mkdir('/content');fs.mkdir('/user');fs.mkdir('/user/REPLAY');for(const path of __eaglerPC98Content.files.keys()){if(!path.startsWith('native-th03/'))continue;const relative=path.slice(12),parts=relative.split('/');let dir='/content';for(const part of parts.slice(0,-1)){dir+='/'+part;if(!fs.analyzePath(dir).exists)fs.mkdir(dir);}const response=await __eaglerPC98Content.fetch(path);if(!response.ok)throw Error('缺少游戏资源：'+relative);fs.writeFile('/content/'+relative,new Uint8Array(await response.arrayBuffer()));}for(const name of names){const bytes=files instanceof Map?files.get(name):files[name];if(bytes)fs.writeFile('/user/'+name,bytes);}}
 export const managedAPI={
  display({reducedFlash}){settings.th03ReducedFlash=reducedFlash;engine?._th03_classic_reduced_flash(+reducedFlash);return {};},
  async start({options,music,language='ja'}){settings=options;musicMode=music;storyLanguage=storyLanguages.find(item=>item.id===language).native;frames=ticks=0;lastPlaying=false;fire.reset();stopped=false;
+  canvas().addEventListener('contextrestored',restoreSurface);
   if(options.replayViewer){frames=1;return;}
   recordRows=[];replaySerial=0;recordFiles={};for(const name of names){const bytes=__eaglerPC98Files.memory.get(name);if(bytes)recordFiles[name]=Array.from(bytes);}
   await load();bgm=createNativeMusic({onError:error=>__eaglerPC98Emit({event:'music-error',message:error.message}),source:options.musicSource,muted:music==='none',readTrack:readMusicTrack});engine._th03_classic_external_music(1);engine._th03_classic_story_language(storyLanguage);engine._th03_classic_room_preview(options.roomPreview?1:0);const result=engine._th03_classic_create();if(result!==1)throw Error('原生游戏启动失败：'+result);if(typeof settings.th03ReducedFlash==='boolean')engine._th03_classic_reduced_flash(+settings.th03ReducedFlash);bgm.setMusicVolume(engine._th03_classic_music_volume());applyMusic();canvas().addEventListener('pointerdown',unlock);addEventListener('keydown',unlock);canvas().focus();advance=nativeFrameClock(tick);timer=setInterval(()=>{if(document.hidden)advance?.(performance.now());},TH03_TICK_MS);loop=requestAnimationFrame(draw);

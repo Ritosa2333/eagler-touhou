@@ -35,7 +35,19 @@ function draw(){
  if(stopped)return;
  advance?.(performance.now());
  if(stopped)return;
- if(match?.recovering){animation=requestAnimationFrame(draw);return;}
+ present(false);
+ animation=requestAnimationFrame(draw);
+}
+function restoreSurface(event){
+ if(stopped||event.currentTarget!==canvas())return;
+ // Force the same paused frame to be drawn again. During recovery leave
+ // this invalidation pending until the first corrected surface is ready.
+ drawnCanvas=undefined;
+ if(!engine&&viewer){waitForMatch();return;}
+ present(true);
+}
+function present(restoring){
+ if(match?.recovering)return;
  const frame=match?.frame??viewer?.frame??0,rollbacks=match?.rollbacks??0,target=canvas();
  const pause=match?.pause??spectatorPause;
  const paused=pause?.state.owner!=null;
@@ -53,8 +65,7 @@ function draw(){
    drawnEngine=engine;drawnFrame=frame;drawnRollbacks=rollbacks;drawnCanvas=target;drawnPhase=phase;frames++;
   }
  }
- if(spectatorPaint&&drawnEngine===engine&&drawnFrame===frame)spectatorPaint();
- animation=requestAnimationFrame(draw);
+ if(!restoring&&spectatorPaint&&drawnEngine===engine&&drawnFrame===frame)spectatorPaint();
 }
 function toAudioBuffer(src){
  const n=src.length/2,buf=audio.createBuffer(2,n,48000);
@@ -80,7 +91,7 @@ function prepareShot(engine){
   return true;
  };
 }
-function stop(){stopped=true;roomLoad?.abort();roomLoad=undefined;spectatorGestures?.abort();spectatorGestures=undefined;bgm?.stop();bgm=undefined;replayPlayer?.stop();replayPlayer=undefined;roomRecorder?.stop();roomRecorder=undefined;clearInterval(reportTimer);publisher?.stop();publisher=undefined;viewer?.stop();viewer=undefined;clearInterval(timer);cancelAnimationFrame(animation);advance=undefined;match?.stop();match=undefined;recoveryTasks?.port1.close();recoveryTasks?.port2.close();recoveryTasks=undefined;transport?.close();transport=undefined;engine?._th03_classic_destroy();engine=drawnEngine=drawnCanvas=frameImage=frameBuffer=undefined;canvas()?.removeEventListener('pointerdown',clickMenu);canvas()?.removeEventListener('pointerdown',unlock);removeEventListener('keydown',unlock);delete globalThis.__eaglerPC98Input.menuPointer;void audio?.close();audio=undefined;audioTime=0;}
+function stop(){stopped=true;canvas()?.removeEventListener('contextrestored',restoreSurface);roomLoad?.abort();roomLoad=undefined;spectatorGestures?.abort();spectatorGestures=undefined;bgm?.stop();bgm=undefined;replayPlayer?.stop();replayPlayer=undefined;roomRecorder?.stop();roomRecorder=undefined;clearInterval(reportTimer);publisher?.stop();publisher=undefined;viewer?.stop();viewer=undefined;clearInterval(timer);cancelAnimationFrame(animation);advance=undefined;match?.stop();match=undefined;recoveryTasks?.port1.close();recoveryTasks?.port2.close();recoveryTasks=undefined;transport?.close();transport=undefined;engine?._th03_classic_destroy();engine=drawnEngine=drawnCanvas=frameImage=frameBuffer=undefined;canvas()?.removeEventListener('pointerdown',clickMenu);canvas()?.removeEventListener('pointerdown',unlock);removeEventListener('keydown',unlock);delete globalThis.__eaglerPC98Input.menuPointer;void audio?.close();audio=undefined;audioTime=0;}
 function menuPointer(message){const state=match?.pause.state;if(!state||state.owner===null)return false;if(state.owner===localSeat&&message.type==='down'){const r=canvas().getBoundingClientRect(),scale=Math.min(r.width/640,r.height/400),x=(message.x*r.width-(r.width-640*scale)/2)/scale,y=(message.y*r.height-(r.height-400*scale)/2)/scale,left=16+localSeat*320,row=Math.floor((y-100)/46);if(x>=left&&x<left+288&&row>=0&&row<3&&(y-100)%46<40&&(row===0||state.allowed))menuChoice=row+1;}return true;}
 function clickMenu(event){unlock();if(event.pointerType==='touch')return;const r=canvas().getBoundingClientRect(),scale=Math.min(r.width/640,r.height/400),left=r.left+(r.width-640*scale)/2,top=r.top+(r.height-400*scale)/2;menuPointer({type:'down',x:(event.clientX-left)/(640*scale),y:(event.clientY-top)/(400*scale)});}
 const contentReads=new WeakMap();
@@ -196,6 +207,7 @@ async function startSpectator(options,music){bgm=createNativeMusic({onError:erro
 export const managedAPI={
  display({reducedFlash}){__eaglerPC98Options().th03ReducedFlash=reducedFlash;engine?._th03_classic_reduced_flash(+reducedFlash);return {};},
  async start({options,music,language:requestedLanguage}){musicMode=music;
+  canvas().addEventListener('contextrestored',restoreSurface);
   displayLanguage=roomDisplayLanguage(requestedLanguage,options.th03PauseLocale);
   if(options.replayViewer){roomHitboxes=false;stopped=false;frames=1;document.querySelector('#cover').hidden=true;return;}
   if(options.netplayPlayerCount!==2||!options.netplaySpectator&&![0,1].includes(options.netplayPlayer))throw Error('梦时空需要双人房间');
