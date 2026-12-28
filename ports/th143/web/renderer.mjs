@@ -69,19 +69,33 @@ export function createRenderer(canvas){
    const depth=distance-z-pz,clipW=depth/distance,clipZ=((far+near)*depth-2*far*near)/((far-near)*distance);vertex(320*clipW+x+px-320,240*clipW+y+py-240,right?u1:u0,bottom?v1:v0,r,g,b,a,clipZ,clipW);
   }
  }
+ function drop(key){
+  const entry=gpu.get(key);
+  if(entry){gl.deleteTexture(entry.texture);gpu.delete(key);}
+  photoAtlases.delete(key);
+ }
  return {
   snapshotScenePreview,
   requestScenePreview(){scenePreviewRequested=true;},
-  resetScenePreview(){scenePreviewRequested=false;scenePreviewValid=false;},
-  drop(key){const t=gpu.get(key);if(t){gl.deleteTexture(t.texture);gpu.delete(key);}photoAtlases.delete(key);},
+  resetScenePreview(){
+   scenePreviewRequested=false;scenePreviewValid=false;
+   // A retry reuses bestshot.anm but starts the photo counter at slot 0.
+   // Layer 29 draws the slot before the new shutter callback fills it.
+   for(const key of photoAtlases.keys())drop(key);
+  },
+  drop,
   draw(heap,ptr,count,textures,ensureTexture,stageBackground){
    used=0;batches.length=0;active=null;drawCalls=0;transitionMode=0;shakeX=shakeY=0;let logicalShakeX=0,logicalShakeY=0,nativeBackground=false;for(let k=0;k<count;k++)if(heap[ptr+k*16]===-427){nativeBackground=true;break;}const inStage=!!stageBackground||nativeBackground;if(nativeBackground&&stageBackground)stageBackground.nativeDrawCommands=true;let hasCapture=false,secondary=null,uvState=null,spatialState=null,annulusState=null,needsPhotoSource=false,photoSourceQueued=false,scenePreviewQueued=false,worldPhase=0;
    function advanceWorld(target){if(!inStage)return;while(worldPhase<target){const source=worldTargets[worldPhase%2];++worldPhase;active=null;batch(source.texture,0,true,1,1,640,480,null,false,null,true,true);active.worldCopy=worldPhase;const scale=worldPhase===3?rasterScale:1,dx=nativeShakeRound(logicalShakeX)/scale,dy=nativeShakeRound(logicalShakeY)/scale;rect(116+dx,4+dy,408,472,0,116/640,476/480,524/640,4/480,1,1,1,1);active=null;}}
+   function queueScenePreview(){
+    if(!inStage||!scenePreviewRequested||scenePreviewQueued)return;
+    active=null;batches.push({scenePreview:true});scenePreviewQueued=true;
+   }
    // Allocate the blank atlas before collecting this frame's photo sprites.
    // The capture itself stays at its ordered callback position below.
    for(let k=0;k<count;k++){const p=ptr+k*16;if(heap[p]===-426){const atlas=photoAtlas(heap[p+2],heap[p+12],heap[p+13]);if(atlas.serial!==heap[p+1])needsPhotoSource=true;}}
    if(inStage&&!nativeBackground){const t=upload(-999,stageBackground,true);batch(t.texture,0,false);rect(128,16,384,448,0,0,0,1,1,1,1,1,1);}
-   for(let k=0;k<count;k++){const p=ptr+k*16,key=heap[p];let x=heap[p+5],y=heap[p+6],w=heap[p+7],h=heap[p+8],rot=heap[p+9];let alpha=heap[p+10],r=heap[p+11],g=heap[p+12],b=heap[p+13];if(inStage&&heap[p+15]>=20)advanceWorld(3);if(inStage&&scenePreviewRequested&&!scenePreviewQueued&&heap[p+15]>=24){active=null;batches.push({scenePreview:true});scenePreviewQueued=true;}if(needsPhotoSource&&!photoSourceQueued&&heap[p+15]>=24){active=null;batches.push({photoSource:true});photoSourceQueued=true;}if(!Number.isFinite(x+y+w+h+rot))continue;
+   for(let k=0;k<count;k++){const p=ptr+k*16,key=heap[p];let x=heap[p+5],y=heap[p+6],w=heap[p+7],h=heap[p+8],rot=heap[p+9];let alpha=heap[p+10],r=heap[p+11],g=heap[p+12],b=heap[p+13];if(inStage&&heap[p+15]>=20)advanceWorld(3);if(scenePreviewRequested&&heap[p+15]>=24)queueScenePreview();if(needsPhotoSource&&!photoSourceQueued&&heap[p+15]>=24){active=null;batches.push({photoSource:true});photoSourceQueued=true;}if(!Number.isFinite(x+y+w+h+rot))continue;
     if(key===-431){annulusState=[heap[p+1],heap[p+2]];continue;}
     if(key===-429){logicalShakeX=heap[p+1];logicalShakeY=heap[p+2];continue;}
     if(key===-430){const priority=heap[p+1];advanceWorld(priority<15?0:priority<25?1:priority<42?2:3);continue;}
@@ -125,6 +139,9 @@ export function createRenderer(canvas){
     if(spatial)spatialRect(x,y,w,h,rot,u0,v0,u1,v1,r,g,b,alpha,spatial);else rect(x,y,w,h,rot,u0,v0,u1,v1,r,g,b,alpha,...(color?.[0]>=2?[...color.slice(1),x+w/2,y+h/2,color[0]]:[]));
    }
    advanceWorld(3);
+   // A world-only frame has no layer 24 command. Consume the request here
+   // so a later frame cannot replace the image requested on this tick.
+   queueScenePreview();
    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.activeTexture(gl.TEXTURE0);gl.viewport(0,0,canvas.width,canvas.height);gl.disable(gl.SCISSOR_TEST);gl.depthMask(true);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);if(inStage){gl.bindFramebuffer(gl.FRAMEBUFFER,worldTargets[0].framebuffer);gl.viewport(0,0,640,480);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);}let lowWorld=inStage;gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,used),gl.DYNAMIC_DRAW);
    for(const b of batches){if(b.worldCopy){lowWorld=b.worldCopy<3;gl.bindFramebuffer(gl.FRAMEBUFFER,lowWorld?worldTargets[b.worldCopy%2].framebuffer:null);gl.viewport(0,0,lowWorld?640:canvas.width,lowWorld?480:canvas.height);gl.disable(gl.SCISSOR_TEST);gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);}if(b.scenePreview){gl.bindTexture(gl.TEXTURE_2D,scenePreviewTexture);gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,256,32,768,896);scenePreviewValid=true;scenePreviewRequested=false;continue;}if(b.screenTransition!==undefined){screenTransition.event(b.screenTransition);continue;}if(b.clearBackground){gl.enable(gl.SCISSOR_TEST);gl.scissor(...(lowWorld?[116,4,408,472]:[128*rasterScale,16*rasterScale,384*rasterScale,448*rasterScale]));gl.depthMask(true);gl.clearColor(...b.clearBackground,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);continue;}if(b.photoSource){photoSourceContext.drawImage(canvas,0,0);continue;}if(b.photo){capturePhoto(b.photo);continue;}if(b.capture){if(!captured){pauseContext.drawImage(canvas,128*rasterScale,16*rasterScale,384*rasterScale,448*rasterScale,0,0,192,224);gl.bindTexture(gl.TEXTURE_2D,captureTexture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pauseCanvas);captured=true;}continue;}gl.bindTexture(gl.TEXTURE_2D,b.texture);const wrap=[gl.REPEAT,gl.CLAMP_TO_EDGE,gl.MIRRORED_REPEAT];gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,b.manualWrap?gl.CLAMP_TO_EDGE:wrap[b.wrapU]);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,b.manualWrap?gl.CLAMP_TO_EDGE:wrap[b.wrapV]);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,b.pointFilter?gl.NEAREST:gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,b.pointFilter?gl.NEAREST:gl.LINEAR);gl.uniform1f(pointFilterLoc,b.pointFilter?1:0);gl.uniform1f(manualWrapLoc,b.manualWrap?1:0);gl.uniform4f(wrapParamsLoc,b.wrapU,b.wrapV,b.width,b.height);if(b.worldCopy)gl.disable(gl.BLEND);else{gl.enable(gl.BLEND);applyBlend(b.transitionMode===2?0:b.blend);}screenTransition.apply(b.transitionMode);gl.uniform1f(transitionCompositeLoc,b.transitionMode===2?1:0);if(b.depthWrite===null){gl.disable(gl.DEPTH_TEST);gl.depthMask(false);}else{gl.enable(gl.DEPTH_TEST);gl.depthFunc(b.depthAlways?gl.ALWAYS:gl.LEQUAL);gl.depthMask(b.depthWrite);}gl.uniform1f(fogEnabledLoc,b.fog?1:0);gl.uniform2f(fogRangeLoc,b.fog?.[0]??0,b.fog?.[1]??1);gl.uniform3f(fogColorLoc,b.fog?.[2]??0,b.fog?.[3]??0,b.fog?.[4]??0);gl.uniform1f(alphaTestLoc,b.alphaAlways||b.blend===3?0:1);if(b.clip){gl.enable(gl.SCISSOR_TEST);gl.scissor(...(lowWorld?[116,4,408,472]:[128*rasterScale,16*rasterScale,384*rasterScale,448*rasterScale]));}else gl.disable(gl.SCISSOR_TEST);gl.drawArrays(gl.TRIANGLES,b.start,b.count);drawCalls++;}gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,canvas.width,canvas.height);if(!hasCapture)captured=false;gl.disable(gl.SCISSOR_TEST);return drawCalls;
   }
