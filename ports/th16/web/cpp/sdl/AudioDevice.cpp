@@ -49,7 +49,7 @@
 #include <vector>
 
 #ifdef TH16_AUDIO_SDL
-#include <SDL3/SDL.h>
+#include <eagler/audio/SdlPlayback.hpp>
 #endif
 
 namespace th16::sdl {
@@ -499,16 +499,17 @@ struct AudioDevice::Impl {
 #endif
     bool mix(float*, u32);
 
-    ~Impl() {
+    void close() {
 #if defined(TH16_AUDIO_SDL)
         // 先停设备线程，再拆混音器
-        if (sdl_stream != nullptr) SDL_DestroyAudioStream(sdl_stream);
-        sdl_stream = nullptr;
+        eagler::audio::ClosePlayback(sdl_stream);
 #endif
         stream.close();
         for (auto& v : voices) v.reset();
         if (engine_ready) ma_engine_uninit(&engine);
+        engine_ready = ready = false;
     }
+    ~Impl() { close(); }
 
     Voice* voice(i32 id) { return id >= 0 && id < i32(voices.size()) ? voices[size_t(id)].get() : nullptr; }
 };
@@ -543,6 +544,12 @@ u64 AudioDevice::music_cursor() const {
 bool AudioDevice::initialize(Archive& archive, bool device) {
     Impl& a = *impl;
     if (a.ready) return true;
+    // Failed sample loading or callback registration must not retain a
+    // paused device or an initialized engine across a retry.
+    struct Startup {
+        Impl& mixer;
+        ~Startup() { if (!mixer.ready) mixer.close(); }
+    } startup{a};
     ma_engine_config config = ma_engine_config_init();
     config.noDevice = MA_TRUE;
     config.channels = kMixChannels;
@@ -553,9 +560,7 @@ bool AudioDevice::initialize(Archive& archive, bool device) {
 
 #ifdef TH16_AUDIO_SDL
     if (device) {
-        SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "1024");
-        const SDL_AudioSpec spec{SDL_AUDIO_F32, int(kMixChannels), int(kMixRate)};
-        if (SDL_InitSubSystem(SDL_INIT_AUDIO)) a.sdl_stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
+        a.sdl_stream = eagler::audio::OpenStereoPlayback(int(kMixRate));
         if (a.sdl_stream == nullptr) { error = std::string("audio: ") + SDL_GetError(); return false; }
     }
 #else
@@ -608,7 +613,11 @@ bool AudioDevice::initialize(Archive& archive, bool device) {
     }
 #endif
 #ifdef TH16_AUDIO_SDL
-    if (a.sdl_stream != nullptr) SDL_ResumeAudioStreamDevice(a.sdl_stream);
+    if (a.sdl_stream && !SDL_ResumeAudioStreamDevice(a.sdl_stream)) {
+        a.ready = false;
+        error = SDL_GetError();
+        return false;
+    }
 #endif
     error.clear();
     return true;

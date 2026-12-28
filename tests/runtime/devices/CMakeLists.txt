@@ -24,3 +24,21 @@ add_executable(launcher-volume ../launcher-volume.cpp)
 target_compile_features(launcher-volume PRIVATE cxx_std_17)
 target_include_directories(launcher-volume PRIVATE "${root}/common/include")
 target_link_libraries(launcher-volume PRIVATE SDL3::SDL3)
+
+set(th15 "${root}/ports/th15/web/cpp")
+device_check(th15-device callback-audio.cpp "${th15}/sdl/AudioDevice.cpp"
+    "${th15}/game/SoundEffects.cpp" "${th15}/game/MusicLayout.cpp" "${th15}/game/MusicCommands.cpp")
+target_include_directories(th15-device PRIVATE "${th15}")
+target_compile_definitions(th15-device PRIVATE CHECK_TH15=1)
+set(th16 "${root}/ports/th16/web/cpp")
+device_check(th16-device callback-audio.cpp "${th16}/sdl/AudioDevice.cpp"
+    "${th16}/game/Sound.cpp" "${th16}/game/SoundTable.cpp" "${th16}/game/Music.cpp")
+target_include_directories(th16-device PRIVATE "${th16}")
+target_compile_definitions(th16-device PRIVATE TH16_HAS_SDL=1)
+
+if(WIN32)
+    set(th20 "${root}/ports/th20/web/cpp")
+    device_check(th20-device queued-audio.cpp "${th20}/sdl/AudioHost.cpp")
+    target_include_directories(th20-device PRIVATE "${th20}")
+    target_compile_definitions(th20-device PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN TH_SDL3=1)
+endif()

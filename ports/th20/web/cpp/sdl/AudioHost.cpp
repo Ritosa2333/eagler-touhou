@@ -12,13 +12,24 @@
 // File-backed Vorbis is the canonical BGM source. Keeping stb_vorbis in this
 // translation unit gives miniaudio seekable OGG decoding without a JS audio
 // path, following the TH07/TH08/TH10 web runtimes.
+#if defined(_WIN32) && !defined(__EMSCRIPTEN__)
+#include <windows.h>
+#include <mmsystem.h>
+#pragma push_macro("__forceinline")
+#endif
 #include "../../../portable/sdl/third_party/stb_vorbis.h"
+#if defined(_WIN32) && !defined(__EMSCRIPTEN__)
+#pragma pop_macro("__forceinline")
+#endif
+#undef R
+#undef C
+#undef L
 #define MINIAUDIO_IMPLEMENTATION
 #include "../../../portable/sdl/third_party/miniaudio.h"
 #include "../platform/Audio.hpp"
 #include <eagler/audio/WebSfx.hpp>
 namespace web_sfx = eagler::audio::web_sfx;
-#include <SDL3/SDL.h>
+#include <eagler/audio/SdlPlayback.hpp>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -224,15 +235,19 @@ bool Device::initialize(std::uint32_t, std::uint32_t rate, std::uint32_t) {
     cfg.defaultVolumeSmoothTimeInPCMFrames = 0;
     if (ma_engine_init(&cfg, &host.engine) != MA_SUCCESS) { host.error = 1; return false; }
     // SDL Emscripten doubles this request to a 2048-frame output block.
-    SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "1024");
-    SDL_AudioSpec spec{SDL_AUDIO_F32, 2, static_cast<int>(std::min<std::uint32_t>(rate, 44100u))};
-    if (SDL_InitSubSystem(SDL_INIT_AUDIO))
-        host.stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
-    if (!host.stream) { ma_engine_uninit(&host.engine); host.error = 2; return false; }
+    host.stream = eagler::audio::OpenStereoPlayback(static_cast<int>(std::min<std::uint32_t>(rate, 44100u)));
+    if (!host.stream || !SDL_ResumeAudioStreamDevice(host.stream)) {
+        eagler::audio::ClosePlayback(host.stream);
+        ma_engine_uninit(&host.engine);
+        host.error = 2;
+        return false;
+    }
+    host.error = 0;
+    host.refilling = true;
+    host.primed = false;
     host.ready = true;
     host.paused = false;
     web_sfx::suspend(false);
-    SDL_ResumeAudioStreamDevice(host.stream);
     return true;
 }
 
@@ -357,8 +372,7 @@ void pause(bool paused) {
     else SDL_ResumeAudioStreamDevice(host.stream);
 }
 void shutdown() {
-    if (host.stream) SDL_DestroyAudioStream(host.stream);
-    host.stream = nullptr;
+    eagler::audio::ClosePlayback(host.stream);
     if (host.ready) ma_engine_uninit(&host.engine);
     host.ready = false;
 }

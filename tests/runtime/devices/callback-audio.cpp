@@ -1,0 +1,111 @@
+#include "sdl/AudioDevice.hpp"
+#include <SDL3/SDL.h>
+#include <algorithm>
+#include <cassert>
+#include <cstring>
+#include <vector>
+
+using Bytes = std::vector<unsigned char>;
+static void word(Bytes& out, size_t at, unsigned value) {
+    for (int i = 0; i < 4; ++i) out[at + i] = static_cast<unsigned char>(value >> (8 * i));
+}
+
+// Stereo PCM with a single marker half way through the buffer. Seeking to
+// frame 512 must yield that marker without consuming any earlier samples.
+static void sample(Bytes& bytes) {
+    bytes.assign(44 + 4096, 0);
+    std::memcpy(bytes.data(), "RIFF", 4);
+    word(bytes, 4, bytes.size() - 8);
+    std::memcpy(bytes.data() + 8, "WAVEfmt ", 8);
+    word(bytes, 16, 16);
+    word(bytes, 20, 1 | (2 << 16));
+    word(bytes, 24, 44100);
+    word(bytes, 28, 44100 * 4);
+    word(bytes, 32, 4 | (16 << 16));
+    std::memcpy(bytes.data() + 36, "data", 4);
+    word(bytes, 40, 4096);
+    word(bytes, 44 + 512 * 4, 0x40004000);
+}
+
+static bool missing = false;
+#if defined(CHECK_TH15)
+using th15::sdl::AudioDevice;
+struct Assets final : th15::AssetSource {
+    bool read(const std::string& name, Bytes& out) override {
+        if (missing) return false;
+        sample(out);
+        if (name == "thbgm.fmt") {
+            Bytes table(52);
+            std::memcpy(table.data(), "probe.wav", 9);
+            word(table, 16, 16);
+            word(table, 20, 4096);
+            word(table, 28, 4096);
+            std::memcpy(table.data() + 32, out.data() + 20, 16);
+            out.swap(table);
+        }
+        return true;
+    }
+};
+static auto frames(AudioDevice& device) { return device.statistics()[2]; }
+static void play(AudioDevice& device) {
+    device.sound_position(0, 512);
+    device.sound_play(0, 0);
+}
+#else
+using th16::sdl::AudioDevice;
+using Assets = th16::Archive;
+// Only the asset lookup is replaced in this target. Exercise the actual
+// mixer, voice definitions, PCM decoder and SDL callback without a game DAT.
+th16::i32 th16::Archive::find(const char*) const { return missing ? -1 : 0; }
+bool th16::Archive::read(u32, Bytes& out) { sample(out); return true; }
+static auto frames(AudioDevice& device) { return device.device_counters().frames; }
+static void play(AudioDevice& device) {
+    device.sfx_output().set_position(0, 512 * 4);
+    device.sfx_output().play(0, 0);
+}
+#endif
+
+static void awaitCallback(AudioDevice& device) {
+    const auto before = frames(device);
+    for (int i = 0; i < 200 && frames(device) == before; ++i) SDL_Delay(5);
+    assert(frames(device) > before);
+}
+
+int main() {
+    Assets assets;
+    for (int run = 0; run < 2; ++run) {
+        assert(!(SDL_WasInit(SDL_INIT_AUDIO) & SDL_INIT_AUDIO));
+        {
+            AudioDevice device;
+            assert(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, "unavailable", SDL_HINT_OVERRIDE));
+            assert(!device.initialize(assets) && !device.error.empty());
+            assert(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, "dummy", SDL_HINT_OVERRIDE));
+            missing = true;
+            assert(!device.initialize(assets) && !device.error.empty());
+            assert(!(SDL_WasInit(SDL_INIT_AUDIO) & SDL_INIT_AUDIO));
+            missing = false;
+            assert(device.initialize(assets) && device.error.empty());
+            awaitCallback(device);
+            device.suspend(true);
+            const auto paused = frames(device);
+            SDL_Delay(75);
+            assert(frames(device) == paused);
+            play(device);
+            float pcm[128]{};
+            assert(device.mix(pcm, 64));
+            assert(*std::max_element(pcm, pcm + 128) > 0.1f);
+            device.suspend(false);
+            awaitCallback(device);
+#if defined(CHECK_TH15)
+            assert(!device.statistics()[3]);
+            device.close();
+            assert(!device.statistics()[0]);
+            assert(device.initialize(assets));
+            awaitCallback(device);
+#else
+            assert(!device.device_counters().failures);
+#endif
+        }
+        assert(!(SDL_WasInit(SDL_INIT_AUDIO) & SDL_INIT_AUDIO));
+    }
+}
