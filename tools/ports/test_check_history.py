@@ -8,13 +8,18 @@ import sys
 import tempfile
 import unittest
 
+if __package__:
+    from .git_fixture import GitFixtureTestCase
+else:
+    from git_fixture import GitFixtureTestCase
+
 
 spec = importlib.util.spec_from_file_location("check_history", pathlib.Path(__file__).with_name("check-history.py"))
 history = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(history)
 
 
-class SourceHistoryTests(unittest.TestCase):
+class SourceHistoryTests(GitFixtureTestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(prefix="eagler-history-gate-")
         self.addCleanup(self.temporary.cleanup)

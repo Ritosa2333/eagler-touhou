@@ -1,4 +1,5 @@
-import {test} from 'vitest';
+import {isolateGitFixture} from '../../tools/testing/git-fixture.mjs';
+import {test,onTestFinished} from 'vitest';
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -7,6 +8,7 @@ import { dirname, resolve } from "node:path";
 import { sourceIdentity } from "../lib/release-manifest.mjs";
 
 test("source identity", async () => {
+  onTestFinished(isolateGitFixture());
 const root = await mkdtemp(resolve(tmpdir(), "eagler-source-identity-"));
 const repo = resolve(root, "monorepo"), game = resolve(repo, "games/game");
 const git = (...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", windowsHide: true });

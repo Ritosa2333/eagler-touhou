@@ -6,12 +6,17 @@ import subprocess
 import tempfile
 import unittest
 
+if __package__:
+    from .git_fixture import GitFixtureTestCase
+else:
+    from git_fixture import GitFixtureTestCase
+
 spec = importlib.util.spec_from_file_location("history", pathlib.Path(__file__).with_name("check-history.py"))
 history = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(history)
 
 
-class DeliveryHistoryTests(unittest.TestCase):
+class DeliveryHistoryTests(GitFixtureTestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)

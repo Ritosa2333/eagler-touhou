@@ -5,13 +5,18 @@ import subprocess
 import tempfile
 import unittest
 
+if __package__:
+    from .git_fixture import GitFixtureTestCase
+else:
+    from git_fixture import GitFixtureTestCase
+
 
 spec = importlib.util.spec_from_file_location("audit_history", Path(__file__).with_name("audit-history.py"))
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
 
-class HistoryAuditTests(unittest.TestCase):
+class HistoryAuditTests(GitFixtureTestCase):
     def run_git(self, *args):
         return subprocess.check_output(["git", "-C", str(self.repo), *args], stderr=subprocess.PIPE).decode().strip()
 

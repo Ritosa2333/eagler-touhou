@@ -5,12 +5,17 @@ import subprocess
 import tempfile
 import unittest
 
+if __package__:
+    from .git_fixture import GitFixtureTestCase
+else:
+    from git_fixture import GitFixtureTestCase
+
 spec = importlib.util.spec_from_file_location("project_history", pathlib.Path(__file__).with_name("project-history.py"))
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
 
-class ProjectionTests(unittest.TestCase):
+class ProjectionTests(GitFixtureTestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(prefix="eagler-projection-test-")
         self.repository = pathlib.Path(self.temporary.name)

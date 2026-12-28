@@ -1,4 +1,5 @@
-import {test} from 'vitest';
+import {isolateGitFixture} from '../../tools/testing/git-fixture.mjs';
+import {test,onTestFinished} from 'vitest';
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile, readdir, copyFile, readFile } from "node:fs/promises";
 import {execFile, execFileSync} from "node:child_process";
@@ -14,6 +15,7 @@ import {runtimeBuildInputKey, runtimeBuildJobs} from '../lib/runtime-build-input
 import {contentAtRevision} from '../scripts/import-release-content.mjs';
 
 test('historical content declarations resolve format dependencies from the requested revision', async () => {
+  onTestFinished(isolateGitFixture());
   const root=await mkdtemp(resolve(tmpdir(),'eagler-content-history-'));
   const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim();
   const put=async(path,content)=>{await mkdir(dirname(resolve(root,path)),{recursive:true});await writeFile(resolve(root,path),content);};
@@ -102,6 +104,7 @@ test('candidate recipe inventory runs before installing compiler dependencies', 
 });
 
 test('Runtime cache reuses frontend-only changes and invalidates native inputs and production base', async () => {
+  onTestFinished(isolateGitFixture());
   const root = await mkdtemp(resolve(tmpdir(),'eagler-runtime-key-'));
   const git = (...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim();
   const put = async(path,value)=>{await mkdir(dirname(resolve(root,path)),{recursive:true});await writeFile(resolve(root,path),value);};
@@ -143,6 +146,7 @@ test('cloud compiler workers are bounded by CPU and available memory, with seria
 });
 
 test("release planning separates publication changes from game compilation", async () => {
+  onTestFinished(isolateGitFixture());
   const root = await mkdtemp(resolve(tmpdir(), "eagler-release-plan-"));
   const git = (...args) => execFileSync("git", args, {cwd: root, encoding: "utf8"}).trim();
   async function put(path, value) {

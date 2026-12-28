@@ -1,3 +1,4 @@
+import {isolateGitFixture} from '../testing/git-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync} from 'node:fs';
@@ -24,6 +25,7 @@ test('additions, deletions and already-integrated changes are repeatable', () =>
   assert.equal(mergeContent(b('old'), b('new'), b('new')).content.toString(), 'new');
 });
 function fixture(t) {
+  t.after(isolateGitFixture());
   const cwd = mkdtempSync(resolve(tmpdir(), 'eagler-sync-test-'));
   t.after(() => rmSync(cwd, {recursive: true, force: true}));
   const git = (...args) => execFileSync('git', args, {cwd, windowsHide: true, encoding: 'utf8'}).trim();

@@ -1,4 +1,5 @@
-import {test,beforeAll,afterAll} from 'vitest';
+import {isolateGitFixture} from '../../../tools/testing/git-fixture.mjs';
+import {test,beforeAll,afterAll,onTestFinished} from 'vitest';
 import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,writeFile,readFile,rm} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
@@ -38,6 +39,7 @@ test('document rendering drops executable content and limits nested fragments',(
   assert.doesNotThrow(()=>markup(api.prepareHelpDocument('<div>'.repeat(120)+'hidden'+'</div>'.repeat(120),'/','en').body));
 });
 test('document history follows content provenance and detects uncommitted edits',async()=>{
+  onTestFinished(isolateGitFixture());
   const repo=resolve(work,'repo');await mkdir(repo);
   const git=(...args)=>execFileSync('git',['-c','user.name=Doc Writer','-c','user.email=docs@example.invalid',...args],{cwd:repo,encoding:'utf8',stdio:['ignore','pipe','pipe']});
   git('init','-q');

@@ -1,3 +1,4 @@
+import {isolateGitFixture} from '../../tools/testing/git-fixture.mjs';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
@@ -8,7 +9,8 @@ import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 import {prepareReleaseNotes, renderReleaseNotesInput} from '../scripts/prepare-release-notes.mjs';
 
-test('successful deployment range is independent of HEAD, scope excludes unshipped game changes, CLI leaves records untouched', async () => {
+test('successful deployment range is independent of HEAD, scope excludes unshipped game changes, CLI leaves records untouched', async t => {
+  t.after(isolateGitFixture());
   const root = await mkdtemp(join(tmpdir(), 'eagler-release-notes-'));
   const git = (...args) => execFileSync('git', ['-C', root, ...args], {encoding: 'utf8'}).trim();
   const record = revision => ({revision, verifiedAt: '2026-11-30T01:00:00Z'});
@@ -55,7 +57,8 @@ test('successful deployment range is independent of HEAD, scope excludes unshipp
   } finally {await rm(root, {recursive: true, force: true});}
 });
 
-test('same commit may ship different patches: publication delta and dirty provenance remain visible', async () => {
+test('same commit may ship different patches: publication delta and dirty provenance remain visible', async t => {
+  t.after(isolateGitFixture());
   const root = await mkdtemp(join(tmpdir(), 'eagler-release-notes-patches-'));
   try {
     execFileSync('git', ['-C', root, 'init', '-q']);
