@@ -4,6 +4,9 @@
 
 namespace th10::desktop {
 void request_stop();
+#ifndef __ANDROID__
+bool toggle_fullscreen();
+#endif
 void frame_finished(int result);
 bool limit_presentation();
 bool chinese_saves();

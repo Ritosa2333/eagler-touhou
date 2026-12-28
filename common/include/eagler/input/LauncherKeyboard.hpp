@@ -22,6 +22,7 @@ class LauncherKeyboard {
     };
     std::array<Binding,SDL_SCANCODE_COUNT> bindings_{};
     std::array<bool,SDL_SCANCODE_COUNT> pressed_{}, sampled_{};
+    std::array<bool,SDL_SCANCODE_COUNT> shortcuts_{};
     int seats_[2]{};
     bool local_ = false;
 
@@ -55,8 +56,24 @@ public:
         return unsigned(key) < bindings_.size() && bindings_[key].target != int(key);
     }
 
+    // Desktop ports opt in before forwarding events to the game. A held
+    // physical Enter must stay out of remapping even if Alt is released first.
+    bool FullscreenShortcut(const SDL_Event& event) {
+        if (event.type != SDL_EVENT_KEY_DOWN && event.type != SDL_EVENT_KEY_UP) return false;
+        const auto key = event.key.scancode;
+        if (key != SDL_SCANCODE_RETURN && key != SDL_SCANCODE_KP_ENTER) return false;
+        if (event.type == SDL_EVENT_KEY_UP) {
+            const bool consumed = shortcuts_[key];
+            shortcuts_[key] = false;
+            return consumed;
+        }
+        if (!event.key.repeat && (event.key.mod & SDL_KMOD_ALT) != 0) shortcuts_[key] = true;
+        return shortcuts_[key];
+    }
+
     void Clear() {
         pressed_.fill(false);
+        shortcuts_.fill(false);
         seats_[0] = seats_[1] = 0;
     }
 
@@ -73,7 +90,7 @@ public:
         sampled_.fill(false);
         if (!preview) seats_[0] = seats_[1] = 0;
         if (physical) for (int i = 1; i < SDL_SCANCODE_COUNT; ++i) {
-            if (!physical[i] && (preview || !pressed_[i])) continue;
+            if (shortcuts_[i] || (!physical[i] && (preview || !pressed_[i]))) continue;
 #ifdef EAGLER_NATIVE_TOUCH
             if (!eagler::touch::KeyAllowed(static_cast<SDL_Scancode>(i))) continue;
 #endif
