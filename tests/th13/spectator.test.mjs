@@ -35,13 +35,15 @@ function pack(t) {
   return out;
 }
 
-test('th13 sends spectator commands only to the current run and received frames', {timeout: 10000}, async t => {
+test('th13 limits playback to the current spectator run and seekable frames', {timeout: 10000}, async t => {
   const out = pack(t);
   const manifest = JSON.parse(readFileSync(resolve(out, 'manifest.json')));
   assert.equal(manifest.product, 'th13mp');
   const heap = new Uint8Array(65536);
   const cString = ptr => new TextDecoder().decode(heap.subarray(ptr, heap.indexOf(0, ptr)));
   const calls = [];
+  const connections = [];
+  let localSeat, acceptControl = true;
   const run = 's0000000000000008_00000002';
   const report = {
     version: 1, run, revision: 1, min: 10, position: 30, edge: 90, received: 100, target: 30,
@@ -57,11 +59,24 @@ test('th13 sends spectator commands only to the current run and received frames'
     _th13_touch_options() {}, _th13_render_scale() {}, _th13_prepare_loading: () => 1,
     _th13_initialize: () => 1, _th13_draw_startup: () => 1, _th13_keys_clear() {},
     _th13_loop_start() {}, _th13_loop_stop() {}, _th13_room_return: () => 1, _th13_room_preview: () => 1,
-    _th13_mp_configure: () => 1, _th13_mp_spectator_connect: () => 1, _th13_mp_start: () => 1,
+    _th13_mp_configure(ptr, count) {
+      const words = new Uint32Array(heap.slice(ptr, ptr + count * 4).buffer);
+      localSeat = words[2];
+      return 1;
+    },
+    _th13_mp_spectator_connect(url, id) {
+      connections.push({spectator: cString(id), url: cString(url)});
+      return 1;
+    },
+    _th13_mp_connect(url) {
+      connections.push({player: localSeat, url: cString(url)});
+      return 1;
+    },
+    _th13_mp_start: () => 1,
     _th13_mp_spectator_state: () => 32,
     _th13_mp_spectator_control(id, action, frame) {
       calls.push([cString(id), cString(action), frame]);
-      return 1;
+      return Number(acceptControl);
     },
   };
   const {window, parent, location, events, ready, send} = hostedRuntime('th13');
@@ -82,11 +97,13 @@ test('th13 sends spectator commands only to the current run and received frames'
   t.mock.method(globalThis, 'setInterval', () => 1);
   await import(pathToFileURL(resolve(out, 'shell.mjs')));
   await ready;
-  await send('configure', {music: 'none', options: {
-    netplayMode: 'lan', netplaySpectator: true, netplaySpectatorId: 'viewer',
-    netplayUrl: 'wss://test.invalid/?room=th13mp-test&run=' + run,
-    netplayDifficulty: 1, netplaySeed: 2, netplayPlayerCount: 2,
+  const room = {
+    netplayMode: 'lan', netplayDifficulty: 1, netplaySeed: 2, netplayPlayerCount: 2,
     netplayLoadouts: [{character: 0}, {character: 1}],
+  };
+  const viewerUrl = 'wss://test.invalid/?room=th13mp-0002&run=8&spectator=viewer';
+  await send('configure', {music: 'none', options: {
+    ...room, netplayUrl: viewerUrl, netplayPlayer: 0, netplaySpectator: true, netplaySpectatorId: 'viewer',
   }});
   await send('launch', {launchSerial: 1});
   const state = parseSpectatorPlayback(events.find(event => event.spectatorPlayback)?.spectatorPlayback);
@@ -102,10 +119,23 @@ test('th13 sends spectator commands only to the current run and received frames'
   await fail({action: 'seek', frame: 9});
   await fail({action: 'seek', frame: 91});
   await fail({run: 's0000000000000007_00000002', action: 'pause'});
+  acceptControl = false;
+  await fail({action: 'seek', frame: 10});
+  acceptControl = true;
+  await play({action: 'seek', frame: 10});
   await play({action: 'seek', frame: 90});
   await send('return-room');
+  assert.equal(events.findLast(event => 'spectatorPlayback' in event)?.spectatorPlayback, null);
+  await fail({action: 'play'});
+  const playerUrl = 'wss://test.invalid/?room=th13mp-0002&run=9&player=1';
+  await send('configure', {music: 'none', options: {
+    ...room, netplayUrl: playerUrl, netplayPlayer: 1, netplaySpectator: false, netplaySpectatorId: '',
+  }});
+  await send('launch', {launchSerial: 2});
+  assert.deepEqual(connections, [{spectator: 'viewer', url: viewerUrl}, {player: 1, url: playerUrl}]);
   await fail({action: 'play'});
   assert.deepEqual(calls, [
-    [run, 'pause', 0], [run, 'seek', 40], [run, 'play', 0], [run, 'live', 0], [run, 'seek', 90],
+    [run, 'pause', 0], [run, 'seek', 40], [run, 'play', 0], [run, 'live', 0],
+    [run, 'seek', 10], [run, 'seek', 10], [run, 'seek', 90],
   ]);
 });
