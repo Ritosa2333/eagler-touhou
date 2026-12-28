@@ -1436,7 +1436,7 @@ test('room snapshots do not start a lobby, an already running round or an unadmi
   f.service.dispose();
 });
 
-test('live relay reconnect recovers a lost start without a duplicate Runtime launch', { timeout: 15000 }, async () => {
+async function withLocalRelay(exercise) {
   const relay = spawn(process.execPath, ['src/netplay-relay.mjs'], {
     cwd: resolve(project, '../services/relay'),
     windowsHide: true,
@@ -1448,9 +1448,8 @@ test('live relay reconnect recovers a lost start without a duplicate Runtime lau
       EAGLER_NETPLAY_STUN_URLS: '',
     },
   });
-  let log = '',
-    f;
-  const sockets = [];
+  let log = '';
+  const sockets = [], fixtures = [];
   const wait = async (predicate, label) => {
     const deadline = Date.now() + 5000;
     while (Date.now() < deadline) {
@@ -1469,6 +1468,90 @@ test('live relay reconnect recovers a lost start without a duplicate Runtime lau
     await wait(() => /listening ws:\/\/127\.0\.0\.1:(\d+)/.test(log), 'relay startup');
     const port = /listening ws:\/\/127\.0\.0\.1:(\d+)/.exec(log)[1],
       url = `ws://127.0.0.1:${port}/`;
+    const fixture = options => {
+      const f = roomFixture({
+        relayUrl: () => url,
+        createSocket(address) {
+          const socket = new WebSocket(address);
+          sockets.push(socket);
+          return socket;
+        },
+        ...options,
+      });
+      fixtures.push(f);
+      return f;
+    };
+    await exercise({fixture, url, sockets, wait});
+  } finally {
+    for (const f of fixtures) f.service.dispose();
+    for (const socket of sockets) socket.terminate();
+    relay.kill();
+    if (relay.exitCode === null) await new Promise((resolve) => relay.once('exit', resolve));
+  }
+}
+
+test('live relay restores a private room without publishing stale host settings', { timeout: 15000 }, async () => {
+  await withLocalRelay(async ({fixture, sockets, wait}) => {
+    const host = fixture(), product = 'th08mp', code = '8034';
+    const url = 'https://launcher.invalid/?j=' + owner.encodeRoomInvite({g: product, r: code, f: true});
+    host.service.enterRoom(product, code, true);
+    await wait(() => host.service.getSnapshot().room?.seats?.[0], 'host seated');
+    const key = owner.multiplayerRoomSessionStorageKey(product);
+    const beforeEdit = host.session.getItem(key);
+    host.service.setRoomSettings({visibility: 'private', difficulty: 2});
+    await wait(() => host.service.getSnapshot().room?.visibility === 'private', 'host edit accepted');
+    sockets[0].terminate();
+    await wait(() => !host.service.getSnapshot().connected, 'host disconnected');
+    host.service.dispose();
+
+    // Reload from the last saved state before Relay confirmed the change.
+    host.session.setItem(key, beforeEdit);
+    const resumed = fixture({sessions: host.sessions, identity: host.identity});
+    assert.equal(resumed.service.restoreInvite(url), true);
+    await wait(() => resumed.service.getSnapshot().room?.synced, 'restored roster');
+    assert.equal(resumed.service.getSnapshot().seat, 0);
+    resumed.service.sendControl({type: 'quick-chat', phrase: '1', serial: 0});
+    await wait(() => resumed.events.some(([type, message]) => type === 'quick-chat' && message.phrase === '1'), 'host chat after recovery');
+    const visitor = fixture({memberId: () => 'visitor_member_2'});
+    visitor.identity.retainLobbyClientId(product, 'visitor_2');
+    const invite = {g: product, r: code, f: true, a: 'join'};
+    visitor.service.restoreInvite('https://launcher.invalid/?j=' + owner.encodeRoomInvite({...invite, s: true}));
+    const snapshot = () => resumed.service.getSnapshot().room;
+    await wait(() => snapshot()?.spectators?.some(s => s.clientId === 'visitor_2'), 'observer visible to host');
+    assert.equal(snapshot().visibility, 'private');
+    assert.equal(snapshot().difficulty, 2);
+    assert.equal(snapshot().seats[1], null);
+    assert.equal(visitor.service.getSnapshot().room.visibility, 'private');
+    await visitor.service.takeSeat(1);
+    await wait(() => snapshot()?.seats[1]?.clientId === 'visitor_2', 'observer took the requested seat');
+    const extra = fixture({memberId: () => 'visitor_member_3'});
+    extra.identity.retainLobbyClientId(product, 'visitor_3');
+    extra.service.restoreInvite('https://launcher.invalid/?j=' + owner.encodeRoomInvite(invite));
+    await wait(() => snapshot()?.spectators?.some(s => s.clientId === 'visitor_3'), 'full room offers spectating');
+    assert.equal(snapshot().seats[1].clientId, 'visitor_2');
+    assert.equal(extra.service.getSnapshot().seat, null);
+  });
+});
+
+test('live relay rejects a saved seat in an expired room without recreating it', { timeout: 15000 }, async () => {
+  await withLocalRelay(async ({fixture, wait}) => {
+    const f = fixture(), product = 'th09mp', code = '9034';
+    f.sessions.save(product, {
+      room: {code, playerCount: 2, difficulty: 1, visibility: 'private', created: true},
+      seat: 0, ready: false, spectatorRequested: false, roomSettingsOpen: false,
+    });
+    const url = 'https://launcher.invalid/?j=' + owner.encodeRoomInvite({g: product, r: code, f: true});
+    assert.equal(f.service.restoreInvite(url), true);
+    await wait(() => !f.service.getSnapshot().room || f.service.getSnapshot().room.synced, 'restore response');
+    assert.equal(f.service.getSnapshot().room, null);
+    assert.equal(f.events.find(([type]) => type === 'leave')[1].message, 'lobby.gone');
+    assert.equal(f.events.some(([type]) => type === 'prepare'), false);
+    assert.equal(f.session.getItem(owner.multiplayerRoomSessionStorageKey(product)), null);
+  });
+});
+
+test('live relay reconnect recovers a lost start without a duplicate Runtime launch', { timeout: 15000 }, async () => {
+  await withLocalRelay(async ({fixture, url, sockets, wait}) => {
     const host = new WebSocket(
       url + '?' + new URLSearchParams({ room: 'th06mp-6432', lobby: 'host-public-id', member: 'host-private-member' }),
     );
@@ -1479,8 +1562,7 @@ test('live relay reconnect recovers a lost start without a duplicate Runtime lau
     host.send(JSON.stringify({ type: 'take-seat', seat: 0, loadout: 0, name: 'host', movementMode: 'keyboard' }));
     let dropped = false,
       connections = 0;
-    f = roomFixture({
-      relayUrl: () => url,
+    const f = fixture({
       prepareResources: async () => ({ runtimeGeneration: hash }),
       setTimeout,
       clearTimeout,
@@ -1541,12 +1623,7 @@ test('live relay reconnect recovers a lost start without a duplicate Runtime lau
     await wait(() => connections === 3 && f.service.getSnapshot().connected, 'second reconnect');
     await wait(() => f.service.getSnapshot().room?.synced, 'second snapshot');
     assert.equal(f.events.filter(([kind]) => kind === 'launch').length, 1);
-  } finally {
-    f?.service.dispose();
-    for (const socket of sockets) socket.terminate();
-    relay.kill();
-    if (relay.exitCode === null) await new Promise((resolve) => relay.once('exit', resolve));
-  }
+  });
 });
 
 test('room preflight waits the real preparation and check ports, coalesces clicks, and ignores stale completion', async () => {

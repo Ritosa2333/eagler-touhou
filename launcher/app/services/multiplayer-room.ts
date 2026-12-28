@@ -206,7 +206,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   let stopped = false,
     disposed = false,
     epoch = 0,
-    intent: '' | 'create' | 'join' = '',
+    intent: 'create' | 'join' = 'join',
     autoSeat = false;
   let ownerController = new AbortController();
   let launchedSpectatorSerial = 0,
@@ -524,31 +524,6 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         Math.floor((ports.random?.() ?? Math.random()) * 250),
     );
   }
-  function sendSettings() {
-    if (!room || state.seat !== 0) return;
-    send({
-      type: 'settings',
-      playerCount: room.playerCount,
-      difficulty: room.difficulty,
-      ...(policy()?.versusRules?{th19Rules:[...(room.th19Rules??TH19_VERSUS_RULES)]}:{}),
-        ...initialStockSettings(policy()?.initialStock, room),
-      visibility: room.visibility || 'public',
-      disableCheatMovement: !!room.disableCheatMovement,
-      ...(product === 'th09mp' ? {disableLocalChargePriority:!!room.disableLocalChargePriority, reworkPoFV:room.reworkPoFV === true} : {}),
-      ...(product === 'th03mp' ? {disableFocus:room.disableFocus !== false,showHitboxes:room.showHitboxes===true} : product === 'th02mp' ? {disableFocus:room.disableFocus === true,rapidFire:room.rapidFire !== false} : {}),
-      ...(product === 'th01mp' ? {ballCount:room.ballCount ?? 2} : {}),
-      ...(policy()?.chapterReward
-        ? {
-            chapterThreshold:
-              room.chapterThreshold ??
-              defaultTh15ChapterThreshold(room.playerCount),
-          }
-        : {}),
-      challengeMode: !!room.challengeMode,
-      ...(room.challengeKeepBullets !== undefined ? {challengeKeepBullets: room.challengeKeepBullets} : {}),
-      prankMode: false,
-    });
-  }
   function applySnapshot(value: unknown, serial = 0): boolean {
     const config = policy();
     if (!room || !config) return false;
@@ -710,15 +685,6 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
           name: state.displayName,
           ...input(),
         });
-        if (
-          intent === '' &&
-          state.seat === 0 &&
-          !(
-            ownedRoom.disableCheatMovement &&
-            ports.settings().touchMovementMode === 'touch-unlimited'
-          )
-        )
-          sendSettings();
       } else if (state.spectatorRequested) send({ type: 'spectate', name: state.displayName });
       publish();
     });
@@ -1028,7 +994,9 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     resetRoom();
     hydrateProduct(restoredProduct);
     stopped = false;
-    intent = invite.a ?? (saved?.seat != null ? '' : 'join');
+    // A saved seat only resumes an existing room. Relay owns the current
+    // visibility and settings, even when the last change missed local storage.
+    intent = invite.a ?? 'join';
     state.fromDirectory = invite.f === true;
     const spectatorEntry = invite.s === true;
     autoSeat = state.fromDirectory && invite.a === 'join' && !spectatorEntry;
