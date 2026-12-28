@@ -1,19 +1,21 @@
 #include "MatchServices.hpp"
 #include <eagler/netplay/NativeHttp.hpp>
-#include <deque>
-#include <mutex>
-#include <cstdio>
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
-#include <atomic>
 #include <chrono>
+#include <cstdio>
+#include <deque>
 #include <exception>
+#include <mutex>
 #include <thread>
 #include <utility>
 
 namespace th09::desktop {
 namespace {
+constexpr std::size_t maxPendingRounds = 16;
+constexpr std::size_t maxReplayBytes = 1024 * 1024;
+
 std::int64_t unixMillis() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::system_clock::now().time_since_epoch()).count();
@@ -33,32 +35,55 @@ long postReplay(const MatchReplayUpload& upload, std::string& receipt) {
     }
     return response.status;
 }
+
+struct UploadQueue {
+    std::mutex mutex;
+    std::deque<MatchReplayUpload> waiting;
+    unsigned workers = 0;
+};
+
+void runUploads(std::shared_ptr<UploadQueue> queue)
+{
+    for (;;) {
+        MatchReplayUpload upload;
+        {
+            std::lock_guard lock(queue->mutex);
+            if (queue->waiting.empty()) {
+                --queue->workers;
+                return;
+            }
+            upload = std::move(queue->waiting.front());
+            queue->waiting.pop_front();
+        }
+        try {
+            for (int delay = 250; unixMillis() < upload.expiresAt; delay = (std::min)(delay * 2, 5000)) {
+                std::string receipt;
+                const auto status = postReplay(upload, receipt);
+                if (upload.onReceipt && !receipt.empty()) upload.onReceipt(std::move(receipt));
+                if (status && status < 500 && status != 408 && status != 429) break;
+                if (unixMillis() + delay >= upload.expiresAt) break;
+                std::this_thread::sleep_for(std::chrono::milliseconds(delay));
+            }
+        } catch (const std::exception&) { std::fputs("Replay upload interrupted\n", stderr); }
+    }
+}
 }
 
-void upload_match_replay(MatchReplayUpload upload) noexcept {
-    static std::atomic<unsigned> active{0};
-    if (active.fetch_add(1, std::memory_order_relaxed) >= 4) {
-        active.fetch_sub(1, std::memory_order_relaxed);
-        return;
-    }
+bool upload_match_replay(MatchReplayUpload &upload) noexcept
+{
     try {
-        // The job owns its bytes and receipt channel after the room closes.
-        std::thread([upload = std::move(upload)]() mutable {
-            try {
-                for (int delay = 250; unixMillis() < upload.expiresAt; delay = (std::min)(delay * 2, 5000)) {
-                    std::string receipt;
-                    const auto status = postReplay(upload, receipt);
-                    if (upload.onReceipt && !receipt.empty()) upload.onReceipt(std::move(receipt));
-                    if (status && status < 500 && status != 408 && status != 429) break;
-                    if (unixMillis() + delay >= upload.expiresAt) break;
-                    std::this_thread::sleep_for(std::chrono::milliseconds(delay));
-                }
-            } catch (const std::exception&) { std::fputs("Replay upload interrupted\n", stderr); }
-            active.fetch_sub(1, std::memory_order_relaxed);
-        }).detach();
+        static auto queue = std::make_shared<UploadQueue>();
+        std::lock_guard lock(queue->mutex);
+        if (queue->waiting.size() >= maxPendingRounds) return false;
+        if (queue->workers < 4) {
+            std::thread(runUploads, queue).detach();
+            ++queue->workers;
+        }
+        queue->waiting.push_back(std::move(upload));
+        return true;
     } catch (const std::exception&) {
-        std::fputs("Could not start replay upload\n", stderr);
-        active.fetch_sub(1, std::memory_order_relaxed);
+        std::fputs("Could not queue replay upload\n", stderr);
+        return false;
     }
 }
 
@@ -76,12 +101,13 @@ void MatchServices::Negotiated(const Json &message)
 {
     reportMatch = message.value("th09MatchReport", Json(nullptr)) == true;
     replayUploadEnabled = replayUploader && message.value("th09ReplayUpload", Json(nullptr)) == true;
-    if (!replayUploadEnabled) replayUpload.reset();
+    if (!replayUploadEnabled) pending.clear();
 }
 
 void MatchServices::Receive(const Json &message)
 {
-    if (!replayUploadEnabled || message.value("type", "") != "th09-replay-upload") return;
+    if (!replayUploadEnabled || message.value("type", "") != "th09-replay-upload" ||
+        (message.contains("game") && message["game"] != "th09")) return;
     const auto start = message.find("start");
     const auto token = message.find("token");
     const auto expiresAt = message.find("expiresAt");
@@ -94,57 +120,81 @@ void MatchServices::Receive(const Json &message)
     if (value.empty() || value.size() > 153 || deadline <= now || deadline > now + 180000 ||
         value.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.:-") != std::string::npos)
         return;
-    if (auto *upload = replayFor(start->get<std::uint32_t>())) {
-        upload->token = value;
-        upload->expiresAt = static_cast<std::int64_t>(deadline);
-        upload->notify = message.value("notify", Json(nullptr)) == true;
-        uploadReplay();
+    const auto frame = start->get<std::uint32_t>();
+    if (submitted.count(frame)) return;
+    auto &upload = pending[frame];
+    if (upload.expiresAt >= static_cast<std::int64_t>(deadline)) return;
+    upload.token = value;
+    upload.expiresAt = static_cast<std::int64_t>(deadline);
+    upload.onReceipt = {};
+    if (message.value("notify", Json(nullptr)) == true) {
+        upload.onReceipt = [channel = std::weak_ptr<ReplayReceipts>(replayReceipts)](std::string receipt) {
+            if (receipt.empty() || receipt.size() > 160) return;
+            const auto receipts = channel.lock();
+            if (!receipts) return;
+            std::lock_guard lock(receipts->mutex);
+            receipts->pending.push_back(std::move(receipt));
+        };
     }
+    dispatchReplays();
 }
 
 void MatchServices::Flush(const Send &send)
 {
-    std::deque<std::string> pending;
+    dispatchReplays();
+    std::deque<std::string> receipts;
     {
-        std::lock_guard<std::mutex> lock(replayReceipts->mutex);
-        pending.swap(replayReceipts->pending);
+        std::lock_guard lock(replayReceipts->mutex);
+        receipts.swap(replayReceipts->pending);
     }
-    for (const auto &receipt : pending) {
+    for (auto &receipt : receipts) {
         if (!send({{"type", "th09-replay-saved"}, {"receipt", receipt}})) {
-            std::lock_guard<std::mutex> lock(replayReceipts->mutex);
-            if (replayReceipts->pending.size() < 16) replayReceipts->pending.push_back(receipt);
+            std::lock_guard lock(replayReceipts->mutex);
+            replayReceipts->pending.push_back(std::move(receipt));
         }
     }
 }
 
-MatchServices::ReplayUpload *MatchServices::replayFor(std::uint32_t start)
+void MatchServices::dispatchReplays()
 {
-    if ((replayCompleted && start <= *replayCompleted) ||
-        (replayUpload && start < replayUpload->start)) return nullptr;
-    if (!replayUpload || start != replayUpload->start) {
-        replayUpload = ReplayUpload{};
-        replayUpload->start = start;
-    }
-    return &*replayUpload;
-}
-
-void MatchServices::uploadReplay()
-{
-    if (!replayUploader || !replayUpload || replayUpload->token.empty() || replayUpload->file.empty()) return;
-    auto upload = std::move(*replayUpload);
-    replayCompleted = upload.start;
-    replayUpload.reset();
-    try {
-        MatchReplayUpload job{std::move(upload.origin), std::move(upload.token), upload.expiresAt, std::move(upload.file), {}};
-        if (upload.notify) {
-            job.onReceipt = [receipts = replayReceipts](std::string receipt) {
-                if (receipt.empty() || receipt.size() > 160) return;
-                std::lock_guard<std::mutex> lock(receipts->mutex);
-                if (receipts->pending.size() < 16) receipts->pending.push_back(std::move(receipt));
-            };
+    if (pending.empty()) return;
+    const auto now = unixMillis();
+    std::size_t files = 0, grants = 0, ready = 0;
+    for (auto it = pending.begin(); it != pending.end();) {
+        auto &[start, job] = *it;
+        if (!job.token.empty() && job.expiresAt <= now) {
+            job.token.clear();
+            job.onReceipt = {};
+            if (job.file.empty()) {
+                it = pending.erase(it);
+                continue;
+            }
         }
-        replayUploader(std::move(job));
-    } catch (const std::exception &) { std::fputs("Could not queue replay upload\n", stderr); }
+        if (job.file.empty()) ++grants;
+        else if (job.token.empty()) ++files;
+        else if (replayUploader(job)) {
+            submitted.insert(start);
+            it = pending.erase(it);
+            continue;
+        } else if (++ready > maxPendingRounds) {
+            std::fprintf(stderr, "Replay upload backlog full at frame %u\n", unsigned(start));
+            it = pending.erase(it);
+            continue;
+        }
+        ++it;
+    }
+    // Late grants without files must not displace other rounds' recordings.
+    for (auto it = pending.begin(); files > maxPendingRounds || grants > maxPendingRounds;) {
+        const auto &job = it->second;
+        if (files > maxPendingRounds && job.token.empty()) --files;
+        else if (grants > maxPendingRounds && job.file.empty()) --grants;
+        else {
+            ++it;
+            continue;
+        }
+        std::fprintf(stderr, "Unpaired replay limit reached at frame %u\n", unsigned(it->first));
+        it = pending.erase(it);
+    }
 }
 
 bool MatchServices::ReportMatch(Netplay::NativeRoomTransport &room, std::uint32_t start,
@@ -156,12 +206,13 @@ bool MatchServices::ReportMatch(Netplay::NativeRoomTransport &room, std::uint32_
 
 void MatchServices::PublishMatchReplay(std::uint32_t start, std::vector<std::uint8_t> file, std::string origin)
 {
-    if (!MatchReplayEnabled() || origin.empty() || file.empty() || file.size() > 1024 * 1024) return;
-    auto *upload = replayFor(start);
-    if (!upload || !upload->file.empty()) return;
-    upload->origin = std::move(origin);
-    upload->file = std::move(file);
-    uploadReplay();
+    if (!MatchReplayEnabled() || origin.empty() || file.empty() || file.size() > maxReplayBytes ||
+        submitted.count(start)) return;
+    auto &upload = pending[start];
+    if (!upload.file.empty()) return;
+    upload.origin = std::move(origin);
+    upload.file = std::move(file);
+    dispatchReplays();
 }
 
 } // namespace th09::desktop

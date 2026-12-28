@@ -2,6 +2,9 @@
 
 #include <eagler/netplay/NativeRoomTransport.hpp>
 #include <eagler/netplay/RoomService.hpp>
+#include <map>
+#include <memory>
+#include <set>
 
 namespace th09::desktop {
 
@@ -9,13 +12,13 @@ struct MatchReplayUpload {
     std::string origin, token;
     std::int64_t expiresAt = 0;
     std::vector<std::uint8_t> file;
-    // The receipt channel belongs to the original room and outlives its close.
     std::function<void(std::string)> onReceipt;
 };
 
-using MatchReplayUploader = void (*)(MatchReplayUpload) noexcept;
+// A refused job stays with the caller, including its original bytes and grant.
+using MatchReplayUploader = bool (*)(MatchReplayUpload &) noexcept;
 
-void upload_match_replay(MatchReplayUpload upload) noexcept;
+bool upload_match_replay(MatchReplayUpload &upload) noexcept;
 
 struct ReplayReceipts;
 
@@ -31,21 +34,13 @@ public:
     void PublishMatchReplay(std::uint32_t start, std::vector<std::uint8_t> file, std::string origin);
 
 private:
-    struct ReplayUpload {
-        std::uint32_t start = 0;
-        std::int64_t expiresAt = 0;
-        std::string token, origin;
-        bool notify = false;
-        std::vector<std::uint8_t> file;
-    };
     bool reportMatch = false;
     MatchReplayUploader replayUploader = nullptr;
     bool replayUploadEnabled = false;
-    std::optional<ReplayUpload> replayUpload;
-    std::optional<std::uint32_t> replayCompleted;
+    std::map<std::uint32_t, MatchReplayUpload> pending;
+    std::set<std::uint32_t> submitted;
     std::shared_ptr<ReplayReceipts> replayReceipts;
-    ReplayUpload *replayFor(std::uint32_t start);
-    void uploadReplay();
+    void dispatchReplays();
 };
 
 } // namespace th09::desktop

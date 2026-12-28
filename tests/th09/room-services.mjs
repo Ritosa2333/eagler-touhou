@@ -34,7 +34,7 @@ function receive(req,res){
    res.end(active.body??JSON.stringify({receipt:'saved'}));
   };
   if(active.gate)active.gate.promise.then(finish);
-  else if(active.delayMs)setTimeout(finish,active.delayMs);else finish();
+  else finish();
  });
 }
 async function listen(server){server.on('connection',track);servers.push(server);server.listen(0,'127.0.0.1');await once(server,'listening');return server.address().port;}
@@ -81,14 +81,13 @@ const cases=[
  {name:'tls-untrusted',origin:https,requests:0,receipts:[],expiresMs:700},
  {name:'tls-proxy',origin:https,trust:true,useProxy:true,requests:1,receipts:['saved']},
  {name:'tls-proxy-hostname',origin:`https://wrong.invalid:${secure}`,trust:true,useProxy:true,requests:0,receipts:[],expiresMs:700},
- {name:'survives-room-close',origin:http,closeEarly:true,delayMs:200,requests:1,receipts:[]},
- {name:'four-upload-jobs',origin:http,uploads:5,requests:4,receipts:['saved','saved','saved','saved'],waitMs:1800},
+ {name:'survives-room-close',origin:http,closeEarly:true,requests:1,receipts:[]},
+ {name:'queued-fifth-upload',origin:http,uploads:5,requests:5,receipts:Array(5).fill('saved'),waitMs:1800},
 ];
 const reports=[];
 try{
  for(const test of cases){
-  // Keep every accepted request outstanding until the driver submits the full batch.
-  active={...test,requests:[],connects:[],gate:test.uploads>1?Promise.withResolvers():null};
+  active={...test,requests:[],connects:[],gate:test.uploads>1||test.closeEarly?Promise.withResolvers():null};
   const cfg={...test,file:test.file??file,waitMs:test.waitMs??1100};
   const config=join(root,test.name+'.json');writeFileSync(config,JSON.stringify(cfg));
   const env={...process.env};

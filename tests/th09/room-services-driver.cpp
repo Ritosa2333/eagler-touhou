@@ -1,5 +1,5 @@
 #include <eagler/netplay/NativeRoomTransport.hpp>
-#include "../MatchServices.hpp"
+#include "MatchServices.hpp"
 #include <nlohmann/json.hpp>
 #include <rtc/websocketserver.hpp>
 
@@ -21,13 +21,12 @@
 namespace {
 using Json = nlohmann::json;
 using Clock = std::chrono::steady_clock;
-// The service calls this synchronously on the pumping thread. Count submissions,
-// including a job refused by the real uploader's concurrency limit.
 unsigned submitted = 0;
-void submit(th09::desktop::MatchReplayUpload job) noexcept
+bool submit(th09::desktop::MatchReplayUpload &job) noexcept
 {
-    th09::desktop::upload_match_replay(std::move(job));
+    if (!th09::desktop::upload_match_replay(job)) return false;
     ++submitted;
+    return true;
 }
 struct Signals {
     std::mutex mutex;
@@ -109,6 +108,7 @@ int main(int argc, char **argv)
         }
         const auto enabled = services[0]->MatchReplayEnabled();
         const auto count = config.value("uploads", 1u);
+        const bool closeEarly = config.value("closeEarly", false);
         std::uint64_t maximumPumpUs = 0;
         for (unsigned number = 1; number <= count; ++number) {
             const auto publish = [&] { services[0]->PublishMatchReplay(number, bytes, config.at("origin").get<std::string>()); };
@@ -121,7 +121,7 @@ int main(int argc, char **argv)
                     {"expiresAt", std::uint64_t(now + config.value("expiresMs", 2500))},
                     {"notify", config.value("notify", true)}}.dump());
             }
-            if (count > 1) {
+            if (count > 1 || closeEarly) {
                 if (!config.value("fileFirst", false)) publish();
                 const auto deadline = Clock::now() + std::chrono::seconds(2);
                 while (submitted < number && Clock::now() < deadline) {
@@ -136,8 +136,13 @@ int main(int argc, char **argv)
             if (!config.value("fileFirst", false)) publish();
             if (config.value("duplicate", false)) publish();
         }
-        if (count > 1) std::cout << "submissions-complete" << std::endl;
-        if (config.value("closeEarly", false)) rooms[0].Shutdown();
+        if (closeEarly) {
+            std::weak_ptr<th09::desktop::MatchServices> prior = services[0];
+            rooms[0].Shutdown();
+            services[0].reset();
+            require(prior.expired(), "closed service is still retained");
+        }
+        if (count > 1 || closeEarly) std::cout << "submissions-complete" << std::endl;
         const auto end = Clock::now() + std::chrono::milliseconds(config.value("waitMs", 1000));
         while (Clock::now() < end) {
             const auto before = Clock::now();
@@ -149,7 +154,7 @@ int main(int argc, char **argv)
         { std::lock_guard lock(signals->mutex); receipts = signals->receipts; }
         for (auto &room : rooms) room.Shutdown();
         std::cout << Json{{"enabled", enabled}, {"receipts", receipts}, {"maximumPumpUs", maximumPumpUs},
-            {"closeEarly", config.value("closeEarly", false)}, {"inputBytes", bytes.size()}}.dump() << '\n';
+            {"closeEarly", closeEarly}, {"inputBytes", bytes.size()}}.dump() << '\n';
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';
         return 1;

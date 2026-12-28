@@ -165,7 +165,7 @@ jobs:
           apt-get update
           case "$PORT" in
             th08*) set -- "libasound2-dev:$ARCH" ;;
-            th09) set -- nodejs ;;
+            th09) set -- openssl ;;
             *) set -- ;;
           esac
           apt-get install -y --no-install-recommends git ca-certificates cmake ninja-build python3 qemu-user pkg-config dpkg-dev "$COMPILER" \
@@ -184,7 +184,7 @@ jobs:
             ports/th17/tests/native
             tests/th09
       - uses: actions/setup-node@v7
-        if: endsWith(matrix.port, '-mp')
+        if: endsWith(matrix.port, '-mp') || matrix.port == 'th09'
         with:
           node-version: '24.13.0'
           package-manager-cache: false
@@ -247,7 +247,7 @@ jobs:
           case "$PORT" in
             th08|th08-mp) ;;
             th09)
-              for test in spectator-stream room-services texture-rollback; do
+              for test in spectator-stream room-services texture-rollback replay-delivery; do
                 ctest --test-dir "$build" -R "^th09[.]$test$" --no-tests=error --output-on-failure
               done
               ;;
