@@ -14,29 +14,24 @@ bool nearby(const CooperativeSeatInput& a,const CooperativeSeatInput& b) noexcep
     return x*x+y*y<=rescue_radius_squared;
 }
 std::int8_t recipient(const CooperativeState& state,const CooperativeFrameInput& input,std::uint8_t giver) noexcept {
-    std::int8_t best=-1;bool best_spirit=false;
+    eagler::cooperative::LifeRecipient best;
     for(std::uint8_t seat=0;seat<state.count;++seat){
         if(seat==giver||!nearby(input.seats[giver],input.seats[seat]))continue;
         const bool spirit=state.seats[seat].spirit;
         if(!spirit&&(!input.seats[seat].available||!input.seats[seat].can_receive||input.seats[seat].lives>=8))continue;
-        if(best<0||(spirit&&!best_spirit)||
-           (spirit==best_spirit&&input.seats[seat].lives<input.seats[best].lives)||
-           (spirit==best_spirit&&input.seats[seat].lives==input.seats[best].lives&&seat<std::uint8_t(best))){
-            best=std::int8_t(seat);best_spirit=spirit;
-        }
+        best.consider(seat,spirit,input.seats[seat].lives);
     }
-    return best;
+    return std::int8_t(best.seat);
 }
 std::int8_t power_recipient(const CooperativeState& state,const CooperativeFrameInput& input,std::uint8_t giver) noexcept {
-    std::int8_t best=-1;
+    eagler::cooperative::PowerRecipient best;
     for(std::uint8_t seat=0;seat<state.count;++seat){
         if(seat==giver||state.seats[seat].spirit||!input.seats[seat].available||
            !input.seats[seat].can_receive||input.seats[seat].power>=128||
            !nearby(input.seats[giver],input.seats[seat]))continue;
-        if(best<0||input.seats[seat].power<input.seats[best].power||
-           (input.seats[seat].power==input.seats[best].power&&seat<std::uint8_t(best)))best=std::int8_t(seat);
+        best.consider(seat,input.seats[seat].power);
     }
-    return best;
+    return std::int8_t(best.seat);
 }
 void emit(CooperativeTick& result,CooperativeEventKind kind,std::uint8_t giver,std::int8_t target) noexcept {
     if(result.count<4)result.events[result.count++]={kind,giver,target};
