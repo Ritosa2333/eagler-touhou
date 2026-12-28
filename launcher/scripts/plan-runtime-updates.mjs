@@ -33,9 +33,16 @@ const sourcePath = path => !/(^|\/)(?:docs|tests)(\/|$)|\.(?:md|rst)$/i.test(pat
   !/\/audit\/source-contracts\/[^/]+-test\.cjs$/.test(path);
 const th03CorePath = path => /^tools\/ports\/th03-native-probe\/(?:build-visual\.ps1|(?:classic|visual)\.cpp|apply[-_][^/]+\.py|[^/]+\.(?:hpp|inc))$/.test(path);
 const th03ContractPath = path => path.startsWith("common/contracts/th03/");
+const buildDrivers = new Set([
+  "tools/ports/runtime-sources.mjs",
+  "launcher/lib/runtime-source-plan.mjs",
+  "launcher/lib/runtime-build-profiles.mjs",
+  "launcher/scripts/build-runtime.mjs",
+  "launcher/scripts/build-runtime-candidate.mjs",
+]);
 const shared = paths.filter(path => sourcePath(path) && (
   (path.startsWith("common/") && !catalogPaths.has(path) && path !== crashReporter && !th03ContractPath(path)) ||
-  /^(?:tools\/build\/|launcher\/(?:lib\/runtime-source-plan\.mjs|scripts\/build-runtime\.mjs))/.test(path)
+  path.startsWith("tools/build/") || buildDrivers.has(path)
 ));
 // Every multiplayer Runtime compiles or embeds the shared netplay transport.
 // Some ports pull it through globbed native sources, so reference tracing alone

@@ -197,6 +197,13 @@ test("release planning separates publication changes from game compilation", asy
       encoding: "utf8", env: process.env, stdio: ['ignore', 'pipe', 'pipe'],
     }));
     assert.deepEqual(plan(publication).updates, []);
+    const sourceModule = 'tools/ports/runtime-sources.mjs';
+    const original = await readFile(resolve(root, sourceModule), 'utf8');
+    await put(sourceModule, original + '\nexport const toolchainRevision = 2;\n');
+    assert.deepEqual(plan(commit()).updates.map(({game, rebuild, resources}) => [game, rebuild, resources]), [
+      ['th08', true, false], ['th10', true, false],
+    ], 'changing the source resolver rebuilds published programs without adding the unpublished game');
+    await put(sourceModule, original);
     await put("common/browser/unreferenced.mjs", '// unused helper');
     assert.deepEqual(plan(commit()).updates, [], 'unconsumed shared helpers do not rebuild games');
     await put("common/include/shared-b.hpp", '// shared after');
