@@ -24,6 +24,8 @@ node ports/th01/tests/launcher-browser.mjs
 node ports/th01/tests/launcher-room-browser.mjs
 ```
 
+在仓库根目录运行 `node tests/pc98/packaged-shell.mjs th01 ports/th01/build-eagler`，使用独立的 Chromium 会话检查两版模块装载、首次开局前导入成绩和退出重开后的存档隔离。此检查使用实际 WASM 和合成数据包。
+
 `browser.mjs` 使用实际 WASM 和资源包检查单人呈现、存档协议与多人帧同步；Launcher 测试从主项目验证安装和房间入口。`PC98_TEST_PLAYERS=3` 可将 Runtime 测试切换至三人，`PC98_TEST_RELAY=1` 强制使用 Relay。运行日志和截图写入忽略目录 `.cache/`。
 
 入口仍标记为 `testOnly`。当前适配保留原生游戏和输入同步；主项目录像播放工作台与原生命令录像编解码不在此适配中。原始实验仓库不被构建脚本修改。来源提交与 Git 子树状态见 [迁移登记](../../docs/migration/th01-eagler-20261025.md)。

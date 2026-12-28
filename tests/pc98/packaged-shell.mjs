@@ -87,6 +87,46 @@ try {
       : ['managed-preview.mjs','managed-room-layout.mjs'])];
     for (const module of modules)
       assert.equal(loaded.has(module), multiplayer, game + ' ' + variant + ' ' + module);
+    if (game === 'th04' && multiplayer && epoch === 2) {
+      const notifications = await page.frames()[1].evaluate(async () => {
+        const {createManagedRuntime} = await import('./netplay/managed-runtime.js');
+        const canvas = document.createElement('canvas'), events = [];
+        canvas.getContext('2d'); // Exercise the 2D fallback.
+        const worker = createManagedRuntime(canvas, event => events.push(event));
+        canvas.dispatchEvent(new Event('contextlost'));
+        canvas.dispatchEvent(new Event('contextrestored'));
+        worker.stop();
+        return events;
+      });
+      assert.deepEqual(notifications, [], 'canvas loss must not end a room');
+      const restored = await page.frames()[1].evaluate(async () => {
+        const {createFrameDisplay} = await import('./netplay/frame-display.js');
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d', {alpha:false});
+        const display = createFrameDisplay(canvas);
+        const pixels = new OffscreenCanvas(1,1), brush = pixels.getContext('2d');
+        function draw(color) {
+          brush.fillStyle = color;
+          brush.fillRect(0,0,1,1);
+          const bitmap = pixels.transferToImageBitmap();
+          display.draw(bitmap);
+          display.release(bitmap);
+          return bitmap;
+        }
+        function restore() {
+          context.clearRect(0,0,1,1);
+          canvas.dispatchEvent(new Event('contextrestored'));
+          return [...context.getImageData(0,0,1,1).data];
+        }
+        const first = draw('#111111'), second = draw('#4b8e5d'), current = restore();
+        display.clear(); // Rollback invalidates the old surface.
+        const invalidated = restore(), third = draw('#229955');
+        display.stop();
+        return {current, invalidated, stopped:restore(), widths:[first.width,second.width,third.width]};
+      });
+      assert.deepEqual(restored, {current:[75,142,93,255], invalidated:[0,0,0,255],
+        stopped:[0,0,0,255], widths:[0,0,0]});
+    }
     const rpc = async (command, fields = {}) => {
       const reply = await page.evaluate(message => new Promise((yes, no) => {
         const request = crypto.randomUUID();
