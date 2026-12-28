@@ -9,7 +9,7 @@ import type { UiMessageKey } from '../i18n';
 import { isAbortError, linkAbortSignals, waitWithAbort } from './abort-signals';
 import { AccountRequestError, accountRequest } from './account-client';
 import { accountSession } from './account-session';
-import { type CloudSaveList, type CloudSaveSnapshot, listCloudSaves, supportsCloudSaveSync, uploadCloudSave } from './cloud-saves';
+import { type CloudSaveList, type CloudSaveSnapshot, type SelectedCloudSave, listCloudSaves, supportsCloudSaveSync, uploadCloudSave } from './cloud-saves';
 import type { LocalSaveReader } from './local-save-storage';
 import { compareSaveVersions, localSaveFingerprint, manifestFingerprint, relateSaveVersions, type SaveVersionComparison } from './cloud-save-comparison';
 
@@ -41,7 +41,7 @@ type Ports = {
   readForLaunch?: LocalSaveReader;
   restore(
     product: ProductId,
-    snapshot: CloudSaveSnapshot,
+    snapshot: SelectedCloudSave,
     signal: AbortSignal,
     allowedFiles: readonly string[],
     preparing?: boolean,
@@ -595,7 +595,7 @@ export function createCloudSaveSync(ports: Ports) {
           const restoreSignal = linkAbortSignals(linked.signal, deadline.signal);
           const timer = setTimeout(() => deadline.abort(new Error('Cloud restore timed out')), launch ? 30_000 : 4000);
           try {
-            await ports.restore(product, latest, restoreSignal.signal, current.files, preparing, launch?.beforeRestore);
+            await ports.restore(product, {...latest, owner: user}, restoreSignal.signal, current.files, preparing, launch?.beforeRestore);
           } catch (error) {
             if (linked.signal.aborted) throw error;
             if (preparing) {

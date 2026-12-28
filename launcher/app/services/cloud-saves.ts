@@ -45,6 +45,7 @@ const listing=z.object({products:z.array(z.object({id:productId,game:z.custom<Ga
 const profile=z.object({career:z.boolean(),records:z.boolean(),playtimeSeconds:time,games:z.array(z.object({product:productId,uploadedAt:z.string().datetime(),statistics})).max(16)});
 export type CloudSaveList=z.infer<typeof listing>;
 export type CloudSaveSnapshot=z.infer<typeof snapshot>;
+export type SelectedCloudSave = CloudSaveSnapshot & {owner: string};
 export type SaveStatistics=z.infer<typeof statistics>;
 export type SaveProgress=SaveStatistics['progress'][number];
 export type SpellCardCapture=z.infer<typeof spellCard>;
@@ -62,32 +63,35 @@ function parse<S extends z.ZodTypeAny>(schema:S,value:unknown):z.output<S> {cons
 /** Display statistics may reuse a short-lived, account-scoped snapshot. */
 export async function listCloudSaves(signal?:AbortSignal,{fresh=true,owner}:{fresh?:boolean;owner?:string}={}) {return parse(listing,await accountRequest('v1/me/cloud-saves',undefined,{signal,fresh,cacheOwner:owner}));}
 
-type SaveTransfer = {
+type SaveRequest = {
   owner: string;
   product: string;
-  files: readonly File[];
   signal: AbortSignal;
 };
 
+type SaveVersion = SaveRequest & {revision: number};
+type SaveTransfer = SaveRequest & {files: readonly File[]};
 type Upload = SaveTransfer & {revision: number};
 type Preview = SaveTransfer & {comparison: AbortSignal; membership: AbortSignal};
 
-async function sendSaveFiles(transfer: Upload | Preview) {
-  const {owner, product, files, signal} = transfer;
-  const preview = 'comparison' in transfer;
+async function requestSave<T>(
+  request: SaveRequest | Preview,
+  suffix: string,
+  body: FormData | {baseRevision: number} | undefined,
+  options: {timeoutMs?: number; responseType?: 'blob'} = {},
+) {
+  const {owner, product, signal} = request;
+  const preview = 'comparison' in request;
   const account = accountSession.getSnapshot();
   if (account.status !== 'member' || account.user.username.toLowerCase() !== owner.toLowerCase() ||
-      (preview && account.signal !== transfer.membership) ||
+      (preview && account.signal !== request.membership) ||
       (account.expiresAt !== undefined && account.expiresAt <= Date.now()))
     throw new DOMException('Account changed', 'AbortError');
-  const linked = linkAbortSignals(signal, account.signal, preview ? transfer.comparison : undefined);
+  const linked = linkAbortSignals(signal, account.signal, preview ? request.comparison : undefined);
   try {
     if (linked.signal.aborted) throw new DOMException('Cancelled', 'AbortError');
-    const form = new FormData();
-    if (!preview) form.append('baseRevision', String(transfer.revision));
-    for (const file of files) form.append('files', file, file.name);
-    const result = await accountRequest(`v1/me/cloud-saves/${product}${preview ? '/preview' : ''}`, form, {
-      signal: linked.signal, timeoutMs: preview ? 2500 : 90_000,
+    const result = await accountRequest<T>(`v1/me/cloud-saves/${product}${suffix}`, body, {
+      ...options, signal: linked.signal,
       checkSession: session => accountSession.confirmRecipient(owner, session),
     });
     if (linked.signal.aborted) throw new DOMException('Cancelled', 'AbortError');
@@ -95,6 +99,14 @@ async function sendSaveFiles(transfer: Upload | Preview) {
   } finally {
     linked.dispose();
   }
+}
+
+function sendSaveFiles(transfer: Upload | Preview) {
+  const preview = 'comparison' in transfer;
+  const form = new FormData();
+  if (!preview) form.append('baseRevision', String(transfer.revision));
+  for (const file of transfer.files) form.append('files', file, file.name);
+  return requestSave(transfer, preview ? '/preview' : '', form, {timeoutMs: preview ? 2500 : 90_000});
 }
 
 export async function uploadCloudSave(upload: Upload) {
@@ -113,11 +125,12 @@ export function cloudSavePreview(product: string, files: readonly File[], compar
     },
   };
 }
-export async function deleteCloudSave(product:string,baseRevision:number,signal?:AbortSignal) {
-  return parse(z.object({revision:z.number().int().nonnegative()}),await accountRequest('v1/me/cloud-saves/'+product+'/delete',{baseRevision},{signal}));
+export async function deleteCloudSave(target: SaveVersion) {
+  return parse(z.object({revision: z.number().int().nonnegative()}),
+    await requestSave(target, '/delete', {baseRevision: target.revision}));
 }
-export async function downloadCloudSave(product:string,revision:number,signal?:AbortSignal) {
-  return accountRequest<Blob>(`v1/me/cloud-saves/${product}/${revision}/download`,undefined,{signal,responseType:'blob',timeoutMs:90_000});
+export function downloadCloudSave(target: SaveVersion) {
+  return requestSave<Blob>(target, `/${target.revision}/download`, undefined, {responseType: 'blob', timeoutMs: 90_000});
 }
 export async function getProfileStatistics(username:string,signal?:AbortSignal,anonymous=false) {return parse(profile,await accountRequest(`v1/profiles/${encodeURIComponent(username)}/statistics`,undefined,{signal,anonymous}));}
 export function formatPlaytime(seconds:number,locale:string) {

@@ -377,10 +377,9 @@ async function sendAccountRequest<T>(path: string, body: Record<string, unknown>
       throw new AccountRequestError('CAPTCHA_UNAVAILABLE');
     }
   }
-  try {
+  const attempt = async (target: string) => {
     if (options.checkSession) {
-      // A normal GET may fall back to a different origin than this write.
-      const session = await fetchAccount<AccountSessionData | null>(origin, 'auth/get-session', undefined, {
+      const session = await fetchAccount<AccountSessionData | null>(target, 'auth/get-session', undefined, {
         signal: options.signal, timeoutMs: 2500,
       }).catch(error => {
         if (!(error instanceof AccountRequestError) || error.status === 401 || error.status === 429) throw error;
@@ -388,14 +387,17 @@ async function sendAccountRequest<T>(path: string, body: Record<string, unknown>
       });
       if (options.signal?.aborted || !options.checkSession(session)) throw cancelRead();
     }
-    return await fetchAccount<T>(origin, path, body, options);
+    return fetchAccount<T>(target, path, body, options);
+  };
+  try {
+    return await attempt(origin);
   } catch (error) {
     if (error instanceof AccountRequestError && error.code === 'ACCOUNT_API_UNAVAILABLE') readyOrigins.delete(origin);
     const origins = configuredAccountOrigins();
     // A write can reach the server even when the client never sees the response.
     if (!origins || origin !== origins.edge || body !== undefined || !(error instanceof AccountRequestError)
       || error.code !== 'ACCOUNT_API_UNAVAILABLE' || !await accountReady(origins.direct, options.signal)) throw error;
-    return fetchAccount<T>(origins.direct, path, body, options);
+    return attempt(origins.direct);
   }
 }
 

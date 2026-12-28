@@ -15,7 +15,7 @@ import {AccountRequestError} from '../../services/account-client';
 import {accountSession} from '../../services/account-session';
 import type {LocalSaveReader} from '../../services/local-save-storage';
 import {compareSaveVersions, localSaveFingerprint, relateSaveVersions, saveComparisonCards, type SaveVersionComparison} from '../../services/cloud-save-comparison';
-import {cloudSaveFileName, deleteCloudSave, downloadCloudSave, listCloudSaves, supportsCloudSaveSync, uploadCloudSave, type CloudSaveList, type CloudSaveSnapshot} from '../../services/cloud-saves';
+import {cloudSaveFileName, deleteCloudSave, listCloudSaves, supportsCloudSaveSync, uploadCloudSave, type CloudSaveList, type CloudSaveSnapshot} from '../../services/cloud-saves';
 import {bookGameArtwork} from './book-artwork';
 import './cloud-saves.css';
 
@@ -43,7 +43,7 @@ export function CloudSaves({readLocalSaves, sync}: {readLocalSaves?: LocalSaveRe
   const syncStatus = useSyncExternalStore(sync?.subscribe ?? noSubscribe, sync?.getSnapshot ?? unavailable, unavailable);
   const enabled = useSyncExternalStore(sync?.subscribe ?? noSubscribe, sync?.getEnabled ?? unavailable, unavailable);
   const {locale, t} = useLocale();
-  const [data, setData] = useState<CloudSaveList>();
+  const [data, setData] = useState<CloudSaveList & {viewer: string}>();
   const [comparison, setComparison] = useState<{item: CloudSaveList['products'][number]; value?: SaveVersionComparison; failed?: boolean}>();
   const [product, setProduct] = useState('');
   useEffect(() => {
@@ -70,7 +70,7 @@ export function CloudSaves({readLocalSaves, sync}: {readLocalSaves?: LocalSaveRe
   const [error, setError] = useState<UiMessageKey>();
   const [message, setMessage] = useState<UiMessageKey>();
   const [preferenceError, setPreferenceError] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useSurfaceLayerState<boolean>('delete-cloud-save', false);
+  const [deleteTarget, setDeleteTarget] = useSurfaceLayerState<string | null>('delete-cloud-save', null);
   const task = useRef<AbortController | undefined>(undefined);
   const listTask = useRef<AbortController | undefined>(undefined);
   const input = useRef<HTMLInputElement>(null);
@@ -79,6 +79,7 @@ export function CloudSaves({readLocalSaves, sync}: {readLocalSaves?: LocalSaveRe
   const mounted = useRef(true);
 
   const selection = data?.products.find(item => item.id === product);
+  const deletion = data && selection ? JSON.stringify([data.viewer, selection.id, selection.revision]) : undefined;
   const selected = draft?.product === product ? draft : undefined;
   const dates = new Intl.DateTimeFormat(locale, {dateStyle: 'medium', timeStyle: 'short'});
   const sizes = new Intl.NumberFormat(locale, {maximumFractionDigits: 1});
@@ -99,14 +100,16 @@ export function CloudSaves({readLocalSaves, sync}: {readLocalSaves?: LocalSaveRe
   const other = rows.filter(row => supportsCloudSaveSync(row.item.id) && !listed.includes(row));
 
   const refresh = useCallback(async () => {
+    const account = accountSession.getSnapshot();
+    if (account.status !== 'member') return;
     listTask.current?.abort();
     const controller = new AbortController();
     listTask.current = controller;
     setRefreshing(true);
     try {
       const next = await listCloudSaves(controller.signal);
-      if (controller.signal.aborted) return;
-      setData(next);
+      if (controller.signal.aborted || account.signal.aborted) return;
+      setData({...next, viewer: account.user.username});
       setListError(undefined);
     } catch (failure) {
       if (!controller.signal.aborted) setListError(errorKey(failure));
@@ -169,12 +172,13 @@ export function CloudSaves({readLocalSaves, sync}: {readLocalSaves?: LocalSaveRe
       setError('cloudSave.invalid');
       return;
     }
-    const account = accountSession.getSnapshot();
-    if (next.length && account.status === 'member') setDraft({product, files: next, owner: account.user.username});
+    if (next.length) setDraft({product, files: next, owner: data.viewer});
   }
   function download(save: CloudSaveSnapshot) {
+    if (!data) return;
     void perform(async signal => {
-      const blob = await downloadCloudSave(save.product, save.revision, signal);
+      const {exportCloudSave} = await import('../../services/cloud-save-restore');
+      const blob = await exportCloudSave({...save, owner: data.viewer}, signal);
       if (signal.aborted) return;
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -195,10 +199,13 @@ export function CloudSaves({readLocalSaves, sync}: {readLocalSaves?: LocalSaveRe
     window.dispatchEvent(new Event('cloud-save-change'));
   }
   function removeSave() {
-    setDeleteOpen(false);
-    if (!selection) return;
+    setDeleteTarget(null);
+    if (!data || !selection || deleteTarget !== deletion) {
+      setError('cloudSave.versionConflict');
+      return;
+    }
     void perform(async signal => {
-      const next = await deleteCloudSave(selection.id, selection.revision, signal);
+      const next = await deleteCloudSave({owner: data.viewer, product: selection.id, revision: selection.revision, signal});
       if (!mounted.current || signal.aborted) return;
       setData(previous => previous ? {
         ...previous,
@@ -291,7 +298,7 @@ export function CloudSaves({readLocalSaves, sync}: {readLocalSaves?: LocalSaveRe
             {error && <p className="cloud-save-error" role="alert">{t(error)}</p>}
             {message && <p className="cloud-save-hint" role="status">{t(message)}</p>}
             {latest && <div className="cloud-save-danger">
-              <Button className="cloud-save-delete" variant="ghost" size="sm" disabled={busy} onClick={() => setDeleteOpen(true)}>
+              <Button className="cloud-save-delete" variant="ghost" size="sm" disabled={busy} onClick={() => setDeleteTarget(deletion ?? null)}>
                 <Trash2/>{t('cloudSave.delete')}
               </Button>
             </div>}
@@ -327,7 +334,7 @@ export function CloudSaves({readLocalSaves, sync}: {readLocalSaves?: LocalSaveRe
       </Field>
       {preferenceError && <p className="cloud-save-error" role="alert">{t('cloudSave.preferenceFailed')}</p>}
     </section>
-    <ConfirmationDialog idPrefix="cloudSaveDelete" open={deleteOpen} title={t('cloudSave.delete')} message={t('cloudSave.deleteConfirm')} confirmText={t('cloudSave.delete')}
-      cancelText={t('action.cancel')} tone="danger" onCancel={() => setDeleteOpen(false)} onConfirm={removeSave}/>
+    <ConfirmationDialog idPrefix="cloudSaveDelete" open={deleteTarget !== null} title={t('cloudSave.delete')} message={t('cloudSave.deleteConfirm')} confirmText={t('cloudSave.delete')}
+      cancelText={t('action.cancel')} tone="danger" onCancel={() => setDeleteTarget(null)} onConfirm={removeSave}/>
   </section>;
 }

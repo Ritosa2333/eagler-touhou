@@ -88,7 +88,7 @@ beforeAll(async()=>{
   await build({absWorkingDir:project,stdin:{resolveDir:project,loader:'ts',contents:`
     export {createCloudSaveSync} from './app/services/cloud-save-sync.ts';
     export {localSaveFingerprint} from './app/services/cloud-save-comparison.ts';
-    export {readCloudSaveArchive,writeCloudSaveArchive} from './app/services/cloud-save-restore.ts';
+    export {exportCloudSave,readCloudSaveArchive,writeCloudSaveArchive} from './app/services/cloud-save-restore.ts';
     export {setAccountSession} from 'cloud-session-fixture';
     export {AccountRequestError} from './app/services/account-client';
   `},outfile:resolve(work,'cloud.mjs'),bundle:true,platform:'node',format:'esm',packages:'external',logLevel:'silent',
@@ -397,11 +397,23 @@ test('a locally known expired session is skipped before the first cloud request'
 
 test('cloud archive enforces the product allowlist and each file SHA before writes',async()=>{
   environment();
-  const bytes=new Uint8Array([7,6,5]),file=manifestFile(scoreName,bytes),save=snapshot([file]);
+  api.setAccountSession({status:'member',user:{username:'alice',name:'Alice'}});
+  const selected=file=>({...snapshot([file]),owner:'alice'});
+  const bytes=new Uint8Array([7,6,5]),file=manifestFile(scoreName,bytes);
   globalThis.__downloadBlob=new Blob([zipSync({[scoreName]:bytes})]);
-  assert.deepEqual([...((await api.readCloudSaveArchive(save,new AbortController().signal,allowed))[scoreName])],[...bytes]);
-  await assert.rejects(api.readCloudSaveArchive(snapshot([manifestFile('../escape.dat',bytes)]),new AbortController().signal,allowed),/manifest/i);
-  await assert.rejects(api.readCloudSaveArchive(snapshot([{...file,sha256:'0'.repeat(64)}]),new AbortController().signal,allowed),/checksum/i);
+  const archive=await api.readCloudSaveArchive(selected(file),signal(),allowed);
+  assert.deepEqual([...archive[scoreName]],[...bytes]);
+  await assert.rejects(api.readCloudSaveArchive(selected(manifestFile('../escape.dat',bytes)),signal(),allowed),/manifest/i);
+  const different=selected(manifestFile(scoreName,[9,9,9]));
+  await assert.rejects(api.readCloudSaveArchive(different,signal(),allowed),/checksum/i);
+  await assert.rejects(api.exportCloudSave(different,signal()),/checksum/i);
+
+  const old='previous.dat';
+  globalThis.__downloadBlob=new Blob([zipSync({[old]:bytes})]);
+  const historical=selected(manifestFile(old,bytes));
+  await assert.rejects(api.readCloudSaveArchive(historical,signal(),allowed),/manifest/i);
+  const exported=await api.exportCloudSave(historical,signal());
+  assert.deepEqual(await exported.arrayBuffer(),await globalThis.__downloadBlob.arrayBuffer());
 });
 
 test('restore rolls back a cancellation after its final mutation and never retires',async()=>{

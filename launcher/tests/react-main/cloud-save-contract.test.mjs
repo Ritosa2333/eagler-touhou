@@ -167,3 +167,52 @@ it('does not let a backup endpoint confirm the recipient at a different origin',
   await preview.request(signal);
   expect(sent).toEqual([[edge,'score.dat']]);
 });
+
+it.each(['download','delete'])('rejects %s under another account even at the same revision', async action => {
+  const api = await client(null);
+  let username = 'bob';
+  const calls = [];
+  vi.stubGlobal('fetch', async (path, options) => {
+    if (path === '/api/ready') return Response.json({ready:true});
+    if (path === '/api/auth/get-session') return Response.json({user:{username,name:username}});
+    calls.push([username,path,options.body && JSON.parse(options.body)]);
+    return Response.json({revision:2});
+  });
+  const account = await signedIn();
+  const target = {owner:'bob',product:'th06',revision:1,signal:new AbortController().signal};
+  const run = () => action === 'delete' ? api.deleteCloudSave(target) : api.downloadCloudSave(target);
+  await run();
+  username = 'carol';
+  await expect(run()).rejects.toMatchObject({name:'AbortError'});
+  expect(account.getSnapshot().user.username).toBe('carol');
+  expect(calls).toEqual([action === 'delete'
+    ? ['bob','/api/v1/me/cloud-saves/th06/delete',{baseRevision:1}]
+    : ['bob','/api/v1/me/cloud-saves/th06/1/download',undefined]]);
+});
+
+it.each(['bob','carol'])('only retries a download at the backup for its owner (backup signed in as %s)', async backup => {
+  const edge = 'https://api.touhouonline.com', direct = 'https://direct-api.touhouonline.com';
+  vi.stubEnv('VITE_ACCOUNT_EDGE_ORIGIN', edge);
+  vi.stubEnv('VITE_ACCOUNT_DIRECT_ORIGIN', direct);
+  const api = await client(null);
+  const downloads = [];
+  vi.stubGlobal('fetch', async url => {
+    const {origin,pathname} = new URL(url,location.origin);
+    if (pathname === '/api/ready') return Response.json({ready:true},{headers:{'X-Eagler-Account-Route':'edge'}});
+    if (pathname === '/api/auth/get-session') {
+      const username = origin === direct ? backup : 'bob';
+      return Response.json({user:{username,name:username}});
+    }
+    downloads.push(origin);
+    return origin === edge ? new Response(null,{status:522}) : new Response(backup);
+  });
+  await signedIn();
+  const result = api.downloadCloudSave({owner:'bob',product:'th06',revision:1,signal:new AbortController().signal});
+  if (backup === 'bob') {
+    expect(await (await result).text()).toBe('bob');
+    expect(downloads).toEqual([edge,direct]);
+  } else {
+    await expect(result).rejects.toMatchObject({name:'AbortError'});
+    expect(downloads).toEqual([edge]);
+  }
+});

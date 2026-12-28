@@ -31,7 +31,7 @@ beforeAll(async()=>{
   await build({absWorkingDir:project,stdin:{resolveDir:project,loader:'ts',contents:`
     export {ProfilePage} from './app/components/launcher/ProfilePreview.tsx';
     export {CareerShowcase} from './app/components/launcher/CareerShowcase.tsx';
-    export {notifyAccountChange} from './app/services/account-session.ts';
+    export {notifyAccountChange, useAccountSession} from './app/services/account-session.ts';
     export {AccountRequestError} from './app/services/account-client.ts';
     export {CloudSaves} from './app/components/launcher/CloudSaves.tsx';
     export {LocaleProvider,translate} from './app/i18n.tsx';
@@ -86,7 +86,11 @@ async function mount(Component=owners.ProfilePage,props={},initialEntries=['/pro
   await React.act(async()=>root.render(React.createElement(owners.MemoryRouter,{initialEntries,basename},
     React.createElement(owners.LocaleProvider,{locale:'en'},React.createElement(Component,props),React.createElement(HistoryProbe)))));
 }
-async function mountCloudSync(initialEntries=['/u/player?lang=en']){const container=env.document.createElement('div');env.document.body.append(container);root=createRoot(container);await React.act(async()=>root.render(React.createElement(owners.MemoryRouter,{initialEntries},React.createElement(owners.LocaleProvider,{locale:'en'},React.createElement(React.Fragment,null,React.createElement(owners.ProfilePage),React.createElement(owners.CloudSaves)),React.createElement(HistoryProbe)))));}
+function ProfileWithSaves() {
+  const {state} = owners.useAccountSession();
+  return React.createElement(React.Fragment, null, React.createElement(owners.ProfilePage),
+    state.status === 'member' && React.createElement(owners.CloudSaves));
+}
 async function waitForProfile(predicate){await React.act(async()=>{for(let attempt=0;attempt<80&&!predicate();attempt++)await new Promise(resolve=>setTimeout(resolve,2));});assert.ok(predicate(),'profile requests did not settle');}
 
 test('a closed profile shows its reserved username and skips the private panels',async()=>{
@@ -374,13 +378,14 @@ test('background session failures preserve an edited owner form while unauthoriz
   }finally{Date.now=originalNow;}
 });
 
-test('cloud save uploads and deletions refresh the mounted profile statistics',async()=>{
+test('cloud save uploads and deletions refresh the mounted profile statistics and only delete the confirmed revision',async()=>{
   let savePresent=false,statisticsCalls=0;
+  const deleted=[];
   const file={name:'score.dat',bytes:1,sha256:'a'.repeat(64)};
   const statistics={game:'th06',parserVersion:1,format:'classic',complete:true,playtimeSeconds:3661,applicationTimeSeconds:null,
     playCount:1,clearCount:1,oneCreditClearCount:null,loadouts:[],progress:[],warnings:[]};
-  const uploaded={product:'th06',revision:1,uploadedAt:'2026-11-05T00:00:00.000Z',files:[file],statistics};
-  const listing=()=>({products:[{id:'th06',game:'th06',multiplayer:false,files:['score.dat'],requiredFiles:['score.dat'],revision:savePresent?1:0}],
+  let uploaded={product:'th06',revision:1,uploadedAt:'2026-11-05T00:00:00.000Z',files:[file],statistics};
+  const listing=()=>({products:[{id:'th06',game:'th06',multiplayer:false,files:['score.dat'],requiredFiles:['score.dat'],revision:savePresent?uploaded.revision:0}],
     saves:savePresent?[uploaded]:[],pending:[{product:'th06',deviceId:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',runId:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',baseRevision:0,startedAt:'2026-11-05T00:00:00.000Z'}],
     limits:{fileBytes:1024,totalBytes:2048,files:6}});
   const profileStatistics=()=>savePresent?{career:true,records:true,playtimeSeconds:3661,games:[{product:'th06',uploadedAt:uploaded.uploadedAt,statistics}]}:
@@ -397,10 +402,14 @@ test('cloud save uploads and deletions refresh the mounted profile statistics',a
       assert.equal(body.getAll('files').length,1);
       savePresent=true;return uploaded;
     }
-    if(path==='v1/me/cloud-saves/th06/delete'){savePresent=false;return {revision:2};}
+    if(path==='v1/me/cloud-saves/th06/delete'){
+      deleted.push(body.baseRevision);
+      savePresent=false;
+      return {revision:uploaded.revision+1};
+    }
     throw Error(`Unexpected cloud-save API request: ${path}`);
   };
-  await mountCloudSync(['/u/player?lang=en#profile-records']);
+  await mount(ProfileWithSaves,{},['/u/player?lang=en#profile-records']);
   await waitForProfile(()=>statisticsCalls>=1&&!!env.document.querySelector('.cloud-save-section'));
   assert.equal(env.document.querySelector('#profile-records'),null,'the profile starts without uploaded save statistics');
 
@@ -425,7 +434,17 @@ test('cloud save uploads and deletions refresh the mounted profile statistics',a
   assert.ok(deleteButton,'the uploaded revision can be deleted');
   await React.act(async()=>deleteButton.click());
   assert.equal(env.document.getElementById('cloudSaveDeleteDialog')?.open,true);
+  uploaded={...uploaded,revision:2,uploadedAt:'2026-11-06T00:00:00.000Z'};
+  const refresh=()=>React.act(async()=>env.window.dispatchEvent(new env.window.Event('cloud-save-change')));
+  await refresh();
+  await waitForProfile(()=>env.document.querySelector('.cloud-save-row time')?.dateTime===uploaded.uploadedAt);
   await React.act(async()=>env.document.getElementById('cloudSaveDeleteConfirm').click());
+  assert.deepEqual(deleted,[]);
+  assert.ok(env.document.querySelector('.cloud-save-current'));
+  await React.act(async()=>env.document.querySelector('.cloud-save-delete').click());
+  await refresh();
+  await React.act(async()=>env.document.getElementById('cloudSaveDeleteConfirm').click());
+  assert.deepEqual(deleted,[2]);
   await waitForProfile(()=>statisticsCalls>=3&&env.document.querySelector('#profile-records')===null);
   assert.equal(env.document.querySelector('.cloud-save-current'),null,'the deleted cloud revision leaves the settings list');
   assert.equal(env.document.querySelector('.cloud-save-row')?.getAttribute('aria-expanded'),'true','the selected product stays expanded after deletion');

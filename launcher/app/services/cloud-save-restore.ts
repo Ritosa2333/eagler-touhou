@@ -1,5 +1,5 @@
 import { sha256Hex } from '../../src/launcher/sha256.mts';
-import { type CloudSaveSnapshot, downloadCloudSave } from './cloud-saves';
+import { type SelectedCloudSave, downloadCloudSave } from './cloud-saves';
 import { validLocalSaveNames } from './local-save-storage';
 import type { RuntimeFileSession } from './runtime';
 
@@ -14,8 +14,8 @@ function missingFile(error: unknown) {
 }
 
 /** Validate names, sizes and every uncompressed SHA-256 before touching Runtime files. */
-export async function readCloudSaveArchive(
-  snapshot: CloudSaveSnapshot,
+async function checkedArchive(
+  snapshot: SelectedCloudSave,
   signal: AbortSignal,
   allowedFiles: readonly string[],
 ) {
@@ -32,7 +32,7 @@ export async function readCloudSaveArchive(
     snapshot.files.reduce((sum, file) => sum + file.bytes, 0) > maxTotalBytes
   )
     throw new Error('Invalid cloud save manifest');
-  const blob = await downloadCloudSave(snapshot.product, snapshot.revision, signal);
+  const blob = await downloadCloudSave({...snapshot, signal});
   ensureActive(signal);
   if (blob.size > maxArchiveBytes) throw new Error('Cloud save archive too large');
   const raw = new Uint8Array(await blob.arrayBuffer());
@@ -66,7 +66,16 @@ export async function readCloudSaveArchive(
     if (!bytes || (await sha256Hex(bytes)) !== file.sha256) throw new Error('Cloud save checksum mismatch');
   }
   ensureActive(signal);
-  return archive;
+  return {blob, archive};
+}
+
+export async function readCloudSaveArchive(snapshot: SelectedCloudSave, signal: AbortSignal, allowedFiles: readonly string[]) {
+  return (await checkedArchive(snapshot, signal, allowedFiles)).archive;
+}
+
+export async function exportCloudSave(snapshot: SelectedCloudSave, signal: AbortSignal) {
+  // A listed archive can still be downloaded if this game no longer restores all its files.
+  return (await checkedArchive(snapshot, signal, snapshot.files.map(file => file.name))).blob;
 }
 
 /** Replace the complete allowed save set and restore originals if any write or sync fails. */
