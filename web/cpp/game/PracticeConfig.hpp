@@ -2,10 +2,10 @@
 #include "Types.hpp"
 #include <eagler/thprac/PracticeInput.hpp>
 #include <eagler/thprac/PracticeSpeed.hpp>
-#include "PracticeCadence.hpp"
 #include <string>
 #include <vector>
 namespace th10 {
+using eagler::thprac::PracticeCadence;
 // Explicit field order is shared by the browser bridge and replay metadata.
 // Keep this independent of object layout, padding and platform pointer width.
 // Field set and defaults match thprac_th10.cpp's THPracParam/THGuiPrac.

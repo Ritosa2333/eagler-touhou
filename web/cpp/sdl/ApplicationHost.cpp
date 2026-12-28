@@ -14,8 +14,7 @@
 #include "Renderer.hpp"
 #ifdef TH_ENABLE_THPRAC
 #include "ThpracUi.hpp"
-#include <eagler/thprac/PracticeSpeed.hpp>
-#include "../game/PracticeCadence.hpp"
+#include "../game/PracticeConfig.hpp"
 #endif
 #include "../game/PresentationAudit.hpp"
 #include <algorithm>
