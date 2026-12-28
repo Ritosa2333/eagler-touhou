@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {spawnSync} from 'node:child_process';
 import {nodeChecks} from './required-tests.mjs';
-import {selectedPortGames} from '../../launcher/tests/support/port-selection.mjs';
+import {selectedPortGames} from './port-selection.mjs';
 import {STATUS_SCHEMA,checkStates,retainedVerification,validateStatusReport} from './status.mjs';
 import {builds,targets,dependencyRevision,sourceIdentity,inspectInputs} from './inputs.mjs';
 import {existsSync,mkdirSync,mkdtempSync,writeFileSync,rmSync,readFileSync} from 'node:fs';
@@ -166,7 +166,7 @@ test('regenerating source status preserves hand-written runtime acceptance recor
 test('single-game inspection is explicit and ordinary tests retain full coverage',()=>{
   assert.deepEqual(selectedPortGames(['th06','th07'],{}),['th06','th07']);
   assert.deepEqual(selectedPortGames(['th06','th07'],{EAGLER_PORT_CHECK_GAMES:'["th07"]'}),['th07']);
-  for (const value of ['[]','["th99"]','"th06"','null'])
+  for (const value of ['[]','["th99"]','"th06"','null','["th06","th07"]','["th06","th06"]'])
     assert.throws(()=>selectedPortGames(['th06'],{EAGLER_PORT_CHECK_GAMES:value}));
   assert.throws(()=>targets({game:'th99'}));
   assert.throws(()=>targets({game:'th20',variant:'multiplayer'}));

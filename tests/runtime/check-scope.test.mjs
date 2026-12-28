@@ -82,6 +82,17 @@ test('a shared replay directory runs once and only for the selected game', () =>
   assert.deepEqual(selectedDirectories(run.gate.id, run.env), [{game:'th06', directory:'ports/th06'}]);
 });
 
+test('an available source cannot hide an unavailable game or mode in the same selection', () => {
+  const select = (games, variant = 'both', id = 'sdl-web-audio') => selectedSources(id, {
+    EAGLER_PORT_CHECK_GAMES: JSON.stringify(games), EAGLER_PORT_CHECK_VARIANT: variant,
+  });
+  assert.deepEqual(keys(select(['th07', 'th06'], 'normal')), ['th06/normal', 'th07/normal']);
+  assert.throws(() => select(['th06', 'th12']), /sdl-web-audio.*th12/);
+  assert.throws(() => select(['th06', 'th99']), /sdl-web-audio.*th99/);
+  assert.throws(() => select(['th06', 'th06']), /distinct/);
+  assert.throws(() => select(['th06', 'th20'], 'multiplayer', 'immediate-sfx-routing'), /th20/);
+});
+
 test('playback checks follow the two bundled SDL samples across build changes', () => {
   const switched = targets().filter(({game}) => ['th06', 'th08', 'th09'].includes(game)).map(target => ({
     ...target, recipe: {...target.recipe, kind: target.recipe.kind === 'cmake' ? 'node' : 'cmake'},

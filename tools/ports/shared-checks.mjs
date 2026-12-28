@@ -1,5 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {targets} from './inputs.mjs';
+import {selectedPortGames} from './port-selection.mjs';
 
 const {gates} = JSON.parse(readFileSync(new URL('./shared-checks.json', import.meta.url), 'utf8'));
 
@@ -41,13 +42,10 @@ export function workspaceRuns() {
 export function selectedSources(id, env = process.env) {
   const gate = gates.find(item => item.id === id);
   if (!gate) throw new Error('Unknown source check ' + id);
-  const games = JSON.parse(env.EAGLER_PORT_CHECK_GAMES ?? 'null');
-  if (env.EAGLER_PORT_CHECK_GAMES !== undefined && !Array.isArray(games))
-    throw new Error('Expected a list of games for ' + id);
   const sources = targets({variant: env.EAGLER_PORT_CHECK_VARIANT})
-    .filter(target => applies(gate, target) && (!games || games.includes(target.game)));
-  if (!sources.length) throw new Error('No applicable source for ' + id);
-  return sources;
+    .filter(target => applies(gate, target));
+  const games = selectedPortGames([...new Set(sources.map(target => target.game))], env, id);
+  return sources.filter(target => games.includes(target.game));
 }
 
 export function selectedDirectories(id, env) {

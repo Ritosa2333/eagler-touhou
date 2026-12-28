@@ -1,6 +1,6 @@
 import {test} from 'vitest';
 import {nativeNodeExecutable} from './support/node-runtime.mjs';
-import {selectedPortGames} from './support/port-selection.mjs';
+import {selectedPortGames} from '../../tools/ports/port-selection.mjs';
 import assert from "node:assert/strict";
 import { access, readFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
@@ -14,7 +14,7 @@ const sourceGames = [...new Set(sourceTargets().filter(target => !["th01","th02"
 assert.deepEqual(Object.keys(verification).sort(), sourceGames,
   "required presentation verification must cover every checked-in source Runtime owner");
 
-for (const game of selectedPortGames(Object.keys(verification))) {
+for (const game of selectedPortGames(Object.keys(verification), process.env, 'presentation')) {
   const lane = verification[game];
   if (lane.kind === 'game-window') {
     checkGameWindow(test, game);
