@@ -82,6 +82,7 @@ before(async () => {
     export {resolveRoomInvite} from './src/launcher/route-state.mts';
     export {translate} from './app/i18n';
     export {gamePreferenceStorageKey, languagePreferenceStorageKey, sharedTouchPreferenceStorageKey} from './src/launcher/game-preferences.mts';
+    export {createGameSettingsModel} from './app/models/game-settings.ts';
     export {touchLayoutStorageKey} from './src/launcher/touch-layout-model.mts';
     export {RUNTIME_EPOCH_QUERY_PARAMETER} from './src/contracts/runtime-protocol.mts';
   `}, outfile, bundle: true, platform: 'node', format: 'esm', jsx: 'automatic', packages: 'external', logLevel: 'silent',
@@ -961,6 +962,61 @@ for (const choice of ['ogg-full', 'none']) test(`TH128 startup consults installe
     assert.equal(f.outbound.find(message => message.command === 'configure').music, choice === 'none' ? 'none' : 'ogg');
     assert.deepEqual(f.th128MusicRead, [1, 2, 3]);
   } finally {delete env.window.AudioContext;}
+});
+
+test('actual BrowserLauncher: game audio and touch callbacks save only confirmed changes', async () => {
+  const key = api.gamePreferenceStorageKey('th06');
+  const f = await mountBrowser({autoReady:false, seedPackages:['th06'], seedStorage(storage) {
+    storage.values.set(key, JSON.stringify({music:'none', options:{touchEnabled:true, thpracEnabled:false}}));
+  }});
+  await start();
+  await until(() => !!f.native?.envelope, 'Runtime frame opened');
+  const levels = [];
+  const mod = f.native.Module;
+  mod.eaglerSetGameVolumes = (music, effects) => levels.push([music, effects]);
+  mod.FS = f.native.FS;
+  f.native.core = {eagler_touch_configure: enabled => enabled};
+  await React.act(async () => f.native.emit('ready'));
+  await until(() => api.getTestSession().getRuntime().getSnapshot().launched, 'game is running');
+  const session = api.getTestSession();
+  const saved = () => {
+    const {bgmVolume = 100, sfxVolume = 100} = JSON.parse(f.storage.getItem(key)).options;
+    return [bgmVolume, sfxVolume];
+  };
+  const fire = session.touchFireState.getEnabled();
+  const otherPage = api.createGameSettingsModel({storage: f.storage});
+  otherPage.hydrate(session.settings.getSnapshot().context);
+  await React.act(async () => mod.onTouchPreferences(38, 100));
+  await React.act(async () => mod.onTouchPreferences(100, 100));
+  otherPage.setOption('bgmVolume', 49);
+  await React.act(async () => mod.onTouchPreferences(100, 31));
+  await React.act(async () => mod.onTouchPreferences(100, 31, fire));
+  assert.deepEqual(saved(), [49, 31]);
+  otherPage.setOption('bgmVolume', 100);
+  await React.act(async () => mod.onGameVolume(100, 100));
+  await React.act(async () => mod.onTouchPreferences(38, 100));
+  assert.deepEqual(levels.at(-1), [38, 100]);
+  assert.deepEqual(saved(), [100, 100]);
+  await React.act(async () => mod.onGameVolume(38, 0));
+  assert.deepEqual(levels.at(-1), [38, 0]);
+  assert.deepEqual(saved(), [100, 0]);
+  await React.act(async () => mod.onTouchPreferences(38, 0, !fire));
+  assert.equal(session.touchFireState.getEnabled(), !fire);
+  assert.deepEqual(saved(), [100, 0]);
+  await React.act(async () => mod.onTouchPreferences(38, 0, !fire));
+  assert.deepEqual(saved(), [38, 0]);
+  levels.length = 0;
+  await React.act(async () => mod.onGameVolume(65, 74));
+  assert.deepEqual(saved(), [65, 74]);
+  assert.deepEqual(levels, [[65, 74]]);
+  levels.length = 0;
+  await React.act(async () => mod.onTouchPreferences(18, 48, !fire));
+  assert.deepEqual(levels, [[18, 48]]);
+  assert.deepEqual(saved(), [18, 48]);
+  await back();
+  await until(() => !playerOpen(), 'game exited');
+  await React.act(async () => mod.onGameVolume(9, 9));
+  assert.deepEqual(saved(), [18, 48]);
 });
 
 test('actual BrowserLauncher: in-game settings show volume and exit waits for a native save', async () => {

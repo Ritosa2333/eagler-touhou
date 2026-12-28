@@ -316,8 +316,10 @@ test('an implicit no-resource fallback does not persist TH128 with music off', (
     musicAvailability: {audio: true, midiAvailable: false, importServer: true, remoteOggAdvertised: false}};
   settings.hydrate(context);
   assert.equal(settings.getSnapshot().musicPreference, 'ogg-full');
-  settings.commitPreferences();
-  assert.equal(JSON.parse(saved).music, 'ogg-full');
+  settings.setOption('bgmVolume', 34);
+  settings.hydrate(context);
+  assert.equal(settings.getSnapshot().musicPreference, 'ogg-full');
+  assert.equal(settings.getSnapshot().musicPreferenceExplicit, false);
   settings.setMusic('none');
   settings.hydrate(context);
   assert.equal(settings.getSnapshot().musicPreference, 'none');

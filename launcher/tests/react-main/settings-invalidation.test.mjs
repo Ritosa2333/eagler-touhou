@@ -74,11 +74,12 @@ test('game volume previews are live and committed levels follow the selected pro
   const {context} = fixture('th06mp');
   model.hydrate(context);
   const before = new Map(values);
-  model.previewVolume('bgmVolume', 35);
-  model.previewVolume('sfxVolume', 65);
+  model.previewOption('bgmVolume', 35);
+  model.previewOption('sfxVolume', 65);
   assert.deepEqual(values, before);
   assert.equal(api.settingsChangeResetsRuntime(changes.at(-1)), false);
-  model.commitPreferences();
+  model.commitPreview('bgmVolume');
+  model.commitPreview('sfxVolume');
   model.hydrate({...context, productId: 'th07'});
   assert.equal(model.getSnapshot().options.bgmVolume, 35);
   model.setUseGlobalSettings(false);
@@ -89,6 +90,30 @@ test('game volume previews are live and committed levels follow the selected pro
   assert.equal(model.getSnapshot().options.sfxVolume, 65);
   model.setOption('bgmVolume', 20);
   assert.equal(api.settingsChangeResetsRuntime(changes.at(-1)), false);
+});
+
+for (const global of [true, false]) test(`two pages can edit different preferences (global=${global})`, () => {
+  const {context} = fixture();
+  const values = new Map();
+  const storage = {getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value)};
+  const open = () => {
+    const page = api.createGameSettingsModel({storage});
+    page.hydrate(context);
+    return page;
+  };
+  const first = open();
+  if (!global) first.setUseGlobalSettings(false);
+  const second = open();
+  first.setLanguage('ja');
+  first.setMusic('midi');
+  first.setOption('pixelPerfectEnabled', true);
+  first.setOption('bgmVolume', 99);
+  second.setOption('sfxVolume', 90);
+  const reopened = open().getSnapshot();
+  assert.deepEqual([reopened.options.bgmVolume, reopened.options.sfxVolume], [99, 90]);
+  assert.equal(reopened.options.pixelPerfectEnabled, true);
+  assert.equal(reopened.language, 'ja');
+  assert.equal(reopened.musicPreference, 'midi');
 });
 
 for (const productId of ['th11', 'th11mp']) test(`${productId} starts high refresh disabled when opening legacy settings and remembers a later opt-in`, () => {
@@ -134,7 +159,7 @@ test('main ordinary setOption resets; live sensitivity and opacity do not', () =
   f.model.setOption('touchEnabled', !f.model.getSnapshot().options.touchEnabled); assert.equal(f.reset(), true);
   f.model.setOption('touchMovementMode', 'joystick'); assert.equal(f.reset(), true);
   f.model.setOption('touchSensitivity', 175); assert.equal(f.reset(), false);
-  f.model.previewSensitivity(205); assert.equal(f.reset(), false);
+  f.model.previewOption('touchSensitivity', 205); assert.equal(f.reset(), false);
   f.model.setOption('touchControlOpacity', 45); assert.equal(f.reset(), false);
   f.model.setOption('frameLimit60Enabled', !f.model.getSnapshot().options.frameLimit60Enabled); assert.equal(f.reset(), true);
   f.model.setOption('externalMidiDeviceId', 'selected-output'); assert.equal(f.reset(), true, 'main4483 uses setOption for a selected output');

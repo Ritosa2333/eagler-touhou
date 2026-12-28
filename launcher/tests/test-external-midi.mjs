@@ -1,7 +1,6 @@
 import {test} from 'vitest';
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { resolveFrontendPackageSource } from "../lib/frontend-manifest.mjs";
 import {
   ExternalMidiDevice,
   externalMidiOffered,
@@ -16,18 +15,13 @@ import {
 import {
   DEFAULT_GAME_OPTIONS,
   normalizeStoredGamePreferences,
-  serializeGamePreferences,
+  gamePreferenceStorageKey,
+  loadStoredGamePreferences,
+  persistStoredGamePreferences,
 } from "../.cache/build/browser/assets/launcher/game-preferences.mjs";
 import { PRODUCT_GAMES } from "../lib/contracts/product-catalog.mjs";
 
 test("external midi", async () => {
-// Import the frontend manifest first: it owns ensureClientServicesBuild(), so this
-// test also runs standalone without a stale .cache build.
-
-
-
-
-
 // --- capability detection -------------------------------------------------
 
 assert.equal(webMidiAvailable({ requestMIDIAccess() {} }), true);
@@ -343,27 +337,25 @@ const staleSwitch = normalizeStoredGamePreferences(
 );
 assert.equal(Object.hasOwn(staleSwitch.options, "externalMidiEnabled"), false,
   "a stale stored switch must not resurrect external MIDI playback");
-const serialized = serializeGamePreferences({
-  options: { ...DEFAULT_GAME_OPTIONS, externalMidiDeviceId: "port-9" },
-  music: "midi",
-  musicPreference: "midi",
-  musicPreferenceExplicit: true,
+const saved = new Map();
+const storage = { getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) };
+persistStoredGamePreferences({
+  storage, preferenceId: "th06", language: "ja", edited: new Set(["externalMidiDeviceId"]),
+  preferences: {options: {...DEFAULT_GAME_OPTIONS, externalMidiDeviceId: "port-9"},
+    music: "midi", musicPreference: "midi", musicPreferenceExplicit: true},
 });
+const serialized = JSON.parse(storage.getItem(gamePreferenceStorageKey("th06")));
 assert.equal(Object.hasOwn(serialized.options, "externalMidiEnabled"), false,
   "saving preferences must never write the external MIDI switch");
 assert.equal(serialized.options.externalMidiDeviceId, "port-9",
   "the remembered output is the only persisted part of the feature");
 
 // The remembered output survives a reload but cannot outlive MIDI availability.
-assert.equal(normalizeStoredGamePreferences(
-  { options: { externalMidiDeviceId: "port-9" } },
-  { thpracAvailable: true, webAudioAvailable: true, externalMidiAvailable: true },
-).options.externalMidiDeviceId, "port-9", "the picked output must survive a reload");
-assert.equal(normalizeStoredGamePreferences(
-  { options: { externalMidiDeviceId: "port-9" } },
-  { thpracAvailable: true, webAudioAvailable: true, externalMidiAvailable: false },
-).options.externalMidiDeviceId, "",
-  "an unsupported browser or a non-MIDI title must not keep a stale device id");
+const reopen = externalMidiAvailable => loadStoredGamePreferences({
+  storage, preferenceId: "th06", context: {thpracAvailable: true, webAudioAvailable: true, externalMidiAvailable},
+}).options.externalMidiDeviceId;
+assert.equal(reopen(true), "port-9", "the picked output must survive a reload");
+assert.equal(reopen(false), "", "an unsupported browser or a non-MIDI title must not keep a stale device id");
 assert.equal(normalizeStoredGamePreferences(null, { thpracAvailable: true, webAudioAvailable: true })
   .options.externalMidiDeviceId, "", "no device is preselected by default");
 assert.equal(normalizeStoredGamePreferences(

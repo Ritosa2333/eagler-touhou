@@ -21,7 +21,7 @@ import {buildMultiplayerDiagnosticRelayUrl} from '../../src/launcher/multiplayer
 import {createNetworkDiagnosticsModel} from '../components/directory/network-diagnostics-model';
 import {createLobbyDirectory} from '../services/lobby-directory';
 import {translate, type Translate} from '../i18n';
-import {createGameSettingsModel, settingsChangeResetsRuntime, type SettingsSnapshot} from '../models/game-settings';
+import {createGameSettingsModel, settingsChangeResetsRuntime, type RuntimeVolumeChange, type SettingsSnapshot} from '../models/game-settings';
 import {createGamepadMappingModel} from '../../src/launcher/gamepad-mapping.mts';
 import {createKeyboardPreferences} from '../../src/launcher/keyboard-preferences.mts';
 import {createTh09LocalInput} from '../../src/launcher/th09-local-input.mts';
@@ -792,21 +792,24 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
         if (activeSettings?.gameId !== controls.game) return false;
         // The full canvas owns sampling even when controls are off.
         if (target.core?.eagler_touch_configure && element.contentDocument) setPixelPerfectDisplay(element.contentDocument, false);
-        const applyVolume = (music: number, effects: number, commit: boolean) => {
-          if (!current() || settings.getSnapshot()?.gameId !== controls.game) return;
-          const previous = settings.getSnapshot()!.options;
-          if (music !== previous.bgmVolume) settings.previewVolume('bgmVolume', music);
-          if (effects !== previous.sfxVolume) settings.previewVolume('sfxVolume', effects);
-          if (commit) settings.commitPreferences();
+        const latest = settings.getSnapshot();
+        const configured = latest?.gameId === controls.game ? latest : activeSettings;
+        let panel = {bgmVolume: configured.options.bgmVolume, sfxVolume: configured.options.sfxVolume};
+        const applyVolume = (music: number, effects: number, source: RuntimeVolumeChange['source']) => {
+          const selected = settings.getSnapshot();
+          if (!current() || selected?.gameId !== controls.game || selected.useGlobalSettings !== configured.useGlobalSettings) return;
+          const previous = target.Module?.eaglerSetGameVolumes ? selected.options : panel;
+          const next = {bgmVolume: music, sfxVolume: effects};
+          settings.receiveVolumes({previous, next, source});
+          panel = next;
         };
         if (target.Module?.eaglerSetGameVolumes)
-          target.Module.onGameVolume = (music, effects) => applyVolume(music, effects, true);
-        const latest = settings.getSnapshot();
-        return configureGameDisplay(target, controls, latest?.gameId === controls.game ? latest : activeSettings,
+          target.Module.onGameVolume = (music, effects) => applyVolume(music, effects, 'game');
+        return configureGameDisplay(target, controls, configured,
           touchFireState.getEnabled(), (music, effects, fire) => {
             if (!current()) return;
-            applyVolume(music, effects, fire !== undefined);
-            if (fire !== undefined) touchFireState.setEnabled(fire);
+            if (fire !== undefined && fire !== touchFireState.getEnabled()) touchFireState.setEnabled(fire);
+            else applyVolume(music, effects, fire === undefined ? 'preview' : 'panel');
           });
       },
       onUpdateReady: (game, epoch) => {

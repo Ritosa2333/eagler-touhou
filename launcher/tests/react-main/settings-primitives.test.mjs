@@ -18,6 +18,8 @@ before(async () => {
   const output = resolve(work, 'owners.mjs');
   await build({absWorkingDir: project, stdin: {resolveDir: project, loader: 'ts', contents: `
     export {SettingsBody} from './app/components/settings/SettingsBody.tsx';
+    export {GameAudioFields} from './app/components/settings/GameAudioControls.tsx';
+    export {TouchSettingsFields} from './app/components/settings/TouchSettingsFields.tsx';
     export {createGameSettingsModel} from './app/models/game-settings.ts';
     export {LocaleProvider} from './app/i18n.tsx';
     export {LaunchActions} from './app/components/launcher/LaunchActions.tsx';
@@ -40,6 +42,53 @@ function createSettings(productId, values = new Map()) {
   model.hydrate(context);
   return {model, context, storage, values};
 }
+for (const global of [true, false]) test(`confirming a slider saves only that setting (global=${global})`, async () => {
+  const {model, values} = createSettings('th06');
+  if (!global) model.setUseGlobalSettings(false);
+  await render(React.createElement(owners.LocaleProvider, {locale: 'en'},
+    React.createElement(owners.GameAudioFields, {model}),
+    React.createElement(owners.TouchSettingsFields, {model, actions: settingsActions()})));
+  const levels = source => {
+    const {bgmVolume, sfxVolume, touchSensitivity} = source.getSnapshot().options;
+    return [bgmVolume, sfxVolume, touchSensitivity];
+  };
+  const reopened = () => levels(createSettings('th06', values).model);
+  const [music, effects] = env.document.querySelectorAll('.game-audio-control [role="slider"]');
+  const key = (thumb, key) => act(() => thumb.dispatchEvent(new env.window.KeyboardEvent('keydown', {key, bubbles:true, cancelable:true})));
+  const drag = (thumb, percent) => {
+    const track = thumb.closest('[data-slot="slider"]').querySelector('.ui-kit-slider-track');
+    const {left, width} = track.getBoundingClientRect();
+    let captured = false;
+    track.setPointerCapture = () => {captured = true;};
+    track.hasPointerCapture = () => captured;
+    track.releasePointerCapture = () => {captured = false;};
+    return type => act(() => track.dispatchEvent(new env.window.PointerEvent(type, {
+      bubbles:true, cancelable:true, pointerId:7, pointerType:'touch', button:0, clientX:left + width * percent / 100,
+    })));
+  };
+  const preview = drag(music, 38);
+  await preview('pointerdown');
+  await key(effects, 'Home');
+  assert.deepEqual(levels(model), [38, 0, 150]);
+  assert.deepEqual(reopened(), [100, 0, 150]);
+  await preview('pointercancel');
+  assert.deepEqual(levels(model), [100, 0, 150]);
+  const reverse = drag(effects, 44);
+  await reverse('pointerdown');
+  await key(music, 'ArrowLeft');
+  assert.deepEqual(reopened(), [99, 0, 150]);
+  await reverse('pointerup');
+  assert.deepEqual(reopened(), [99, 44, 150]);
+  await act(() => n('#touchSensitivityCustomToggle').click());
+  const sensitivity = drag(n('#touchSensitivity [role="slider"]'), 60);
+  await sensitivity('pointerdown');
+  await key(music, 'Home');
+  assert.deepEqual(levels(model), [0, 44, 220]);
+  assert.deepEqual(reopened(), [0, 44, 150]);
+  await sensitivity('pointerup');
+  assert.deepEqual(reopened(), [0, 44, 220]);
+});
+
 test('all products default to touch on mobile and preserve an explicit opt-out', () => {
   for (const productId of PRODUCT_IDS) {
     const {model, context} = createSettings(productId);

@@ -78,6 +78,11 @@ export function settingsChangeResetsRuntime({previous, current, reason}: Setting
     case 'host-restore': case 'locale-restore': case 'context': case 'preview': case 'presentation': case 'replay-auto-save': return false;
   }
 }
+type Volumes = Pick<GameOptions, 'bgmVolume' | 'sfxVolume'>;
+export type RuntimeVolumeChange = {previous: Volumes; next: Volumes; source: 'preview' | 'panel' | 'game'};
+type SliderOption = keyof Volumes | 'touchSensitivity';
+type PreviewSource = 'slider' | 'panel';
+type Preference = keyof GameOptions | 'music' | 'language';
 export interface GameSettingsModel {
   subscribe(listener: () => void): () => void;
   getSnapshot(): SettingsSnapshot | null;
@@ -92,9 +97,10 @@ export interface GameSettingsModel {
   setMovementRestriction(forbidden: boolean): void;
   setTouchSettingsPriority(mobile: boolean): void;
   setOption<K extends keyof GameOptions>(name: K, value: GameOptions[K]): void;
-  previewVolume(name: 'bgmVolume' | 'sfxVolume', value: number): void;
-  previewSensitivity(value: number): void;
-  commitPreferences(): void;
+  previewOption(name: SliderOption, value: number): void;
+  receiveVolumes(change: RuntimeVolumeChange): void;
+  cancelPreview(name: SliderOption): void;
+  commitPreview(name: SliderOption): void;
   restoreRoomSettings(saved: SettingsSnapshot): void;
   setMusic(value: MusicMode, options?: {prepare?: boolean}): void;
   setLanguage(value: string): void;
@@ -120,7 +126,7 @@ export function createGameSettingsModel({storage, onChange}: {
   let revision = 0;
   let gameVersionsRevision = 0;
   const disclosures: Partial<Record<'singleplayer' | 'multiplayer', SettingsDisclosureState>> = {};
-  const practicePreferences = new Map<string, boolean>();
+  const previews = new Map<keyof GameOptions, {source: PreviewSource; start: number}>();
   const notify = () => {for (const listener of listeners) listener();};
   function publish(next: Omit<SettingsSnapshot, 'revision'>, reason: SettingsChange['reason']) {
     const previous = snapshot;
@@ -150,36 +156,35 @@ export function createGameSettingsModel({storage, onChange}: {
     else {gameVersionsRevision++; notify();}
     return changed;
   }
-  // Only a user's edits belong in the global profile. Runtime fallbacks (a
-  // missing language pack, forced joystick or disabled practice) stay local.
-  const edited = new Set<keyof GameOptions | 'language' | 'music'>();
-  function commitPreferences() {
+  function trackPreview(name: SliderOption, current: number, next: number, source: PreviewSource) {
+    const previous = previews.get(name);
+    const start = previous?.source === source ? previous.start : current;
+    if (start === next) previews.delete(name);
+    else previews.set(name, {source, start});
+  }
+  function commitPreferences(...names: Preference[]) {
     const state = required();
-    const key = touchOptionsKey(state.gameId, state.useGlobalSettings);
-    const options = {...state.options, thpracEnabled: state.multiplayer
-      ? practicePreferences.get(state.gameId) ?? false : state.options.thpracEnabled};
-    const touch = loadOrInitializeSharedTouchPreferences(storage, options, key);
-    const nextTouch = {...options, ...touch};
-    let touchChanged = false;
-    for (const name of SHARED_TOUCH_OPTION_NAMES) {
-      if (!edited.has(name) || name === 'touchMovementMode' && state.gameId === 'th128') continue;
-      Object.assign(nextTouch, {[name]: options[name]});
-      touchChanged = true;
-      // Persist each global control once. A different input family must
-      // never inherit an unrelated game's saved movement as its default.
-      if (state.useGlobalSettings) edited.delete(name);
+    const edited = new Set(names);
+    const {options, gameId, useGlobalSettings} = state;
+    const touchEdits = SHARED_TOUCH_OPTION_NAMES.filter(name =>
+      edited.has(name) && !(name === 'touchMovementMode' && gameId === 'th128'));
+    if (touchEdits.length) {
+      const key = touchOptionsKey(gameId, useGlobalSettings);
+      const current = loadOrInitializeSharedTouchPreferences(storage, options, key);
+      const nextTouch = {...options, ...current};
+      for (const name of touchEdits) {
+        Object.assign(nextTouch, {[name]: options[name]});
+        if (useGlobalSettings) edited.delete(name);
+      }
+      persistSharedTouchPreferences(storage, nextTouch, key);
     }
-    if (touchChanged) persistSharedTouchPreferences(storage, nextTouch, key);
-    persistStoredGamePreferences({storage, preferenceId: state.useGlobalSettings ? globalProfile : state.gameId,
-      preferences: {...state, music: state.gameId === 'th128' ? state.musicPreference : state.music, options},
-      language: state.language, edited: state.useGlobalSettings ? edited : undefined});
-    if (!state.multiplayer) practicePreferences.set(state.gameId, options.thpracEnabled);
-    edited.clear();
+    persistStoredGamePreferences({storage, preferenceId: useGlobalSettings ? globalProfile : gameId,
+      preferences: state, language: state.language, edited});
   }
   function read(context: SettingsContext, reason: SettingsChange['reason']) {
     const gameId = gameIdForProduct(context.productId), multiplayer = isMultiplayerProductId(context.productId);
     const shareSingleplayerSettings = true;
-    edited.clear();
+    previews.clear();
     const useGlobalSettings = usesGlobalSettings(storage, gameId);
     const preferenceId = gameId;
     const storageId = useGlobalSettings ? globalProfile : gameId;
@@ -201,7 +206,6 @@ export function createGameSettingsModel({storage, onChange}: {
       if(!(product.touchMovementModes as readonly string[]).includes(options.touchMovementMode))options.touchMovementMode=product.touchMovementModes[0];
       options.touchFocusMode='hold-button';
     }
-    practicePreferences.set(gameId, options.thpracEnabled);
     if (multiplayer) options.thpracEnabled = false;
     const savedLanguage = loadStoredLanguagePreference({storage, preferenceId: storageId});
     const musicPreference = gameId === 'th128'
@@ -272,7 +276,11 @@ export function createGameSettingsModel({storage, onChange}: {
       const state = required();
       if (name === 'touchMovementMode' && value === 'touch-unlimited' && state.context.forbidUnlimitedMovement) throw new Error('room.movementRequired');
       if (name === 'thpracEnabled' && (state.multiplayer || !productFeatureAvailable(state.gameId, 'thprac', state.context.hostFeatures))) return;
-      if (state.options[name] === value) return;
+      const previewed = previews.delete(name);
+      if (state.options[name] === value) {
+        if (previewed) commitPreferences(name);
+        return;
+      }
       const options = {...state.options, [name]: value};
       if (name === 'th05MultiplayerDisplay') options.th05MultiplayerDisplay = normalizeTh05MultiplayerDisplay(value);
       if (name === 'touchMovementMode' && touchMovementUsesJoystick(value) && options.touchFocusMode === 'two-finger') options.touchFocusMode = 'hold-button';
@@ -280,21 +288,51 @@ export function createGameSettingsModel({storage, onChange}: {
       if (name === 'touchControlOpacity') options.touchControlOpacity = Math.max(20, Math.min(100, Math.round(Number(value) / 5) * 5 || 20));
       if (name === 'bgmVolume') options.bgmVolume = normalizeGameVolume(value);
       if (name === 'sfxVolume') options.sfxVolume = normalizeGameVolume(value);
-      edited.add(name);
-      if (options.touchFocusMode !== state.options.touchFocusMode) edited.add('touchFocusMode');
-      publish({...state, options}, 'option'); commitPreferences();
+      publish({...state, options}, 'option');
+      if (name === 'touchMovementMode' && options.touchFocusMode !== state.options.touchFocusMode) commitPreferences(name, 'touchFocusMode');
+      else commitPreferences(name);
     },
-    previewSensitivity(value: number) {
-      edited.add('touchSensitivity');
+    previewOption(name: SliderOption, value: number) {
       const state = required();
-      publish({...state, options: {...state.options, touchSensitivity: Math.max(100, Math.min(300, Math.round(value) || 100))}}, 'preview');
+      const next = name === 'touchSensitivity'
+        ? Math.max(100, Math.min(300, Math.round(value) || 100)) : normalizeGameVolume(value);
+      if (state.options[name] === next) return;
+      trackPreview(name, state.options[name], next, 'slider');
+      publish({...state, options: {...state.options, [name]: next}}, 'preview');
     },
-    previewVolume(name: 'bgmVolume' | 'sfxVolume', value: number) {
-      edited.add(name);
-      const state = required(), volume = normalizeGameVolume(value);
-      if (state.options[name] !== volume) publish({...state, options: {...state.options, [name]: volume}}, 'preview');
+    receiveVolumes({previous, next, source}: RuntimeVolumeChange) {
+      const state = required();
+      const options = {...state.options};
+      const confirmed: (keyof Volumes)[] = [];
+      for (const name of ['bgmVolume', 'sfxVolume'] as const) {
+        if (previous[name] !== next[name]) {
+          options[name] = normalizeGameVolume(next[name]);
+          if (source === 'game') {
+            previews.delete(name);
+            confirmed.push(name);
+          } else trackPreview(name, previous[name], options[name], 'panel');
+        }
+        if (source === 'panel' && previews.get(name)?.source === 'panel') {
+          previews.delete(name);
+          confirmed.push(name);
+        }
+      }
+      if (options.bgmVolume !== state.options.bgmVolume || options.sfxVolume !== state.options.sfxVolume)
+        publish({...state, options}, source === 'preview' ? 'preview' : 'option');
+      if (confirmed.length) commitPreferences(...confirmed);
     },
-    commitPreferences,
+    cancelPreview(name: SliderOption) {
+      const preview = previews.get(name);
+      if (preview?.source !== 'slider') return;
+      previews.delete(name);
+      const state = required();
+      publish({...state, options: {...state.options, [name]: preview.start}}, 'preview');
+    },
+    commitPreview(name: SliderOption) {
+      if (previews.get(name)?.source !== 'slider') return;
+      previews.delete(name);
+      commitPreferences(name);
+    },
     restoreRoomSettings(saved: SettingsSnapshot) {
       const state = required();
       if (saved.context.productId !== state.context.productId) return;
@@ -305,6 +343,7 @@ export function createGameSettingsModel({storage, onChange}: {
         read(state.context, 'host-restore');
         return;
       }
+      const edited = new Set<Preference>();
       for (const key of Object.keys(saved.options) as (keyof GameOptions)[]) {
         if (key !== 'bgmVolume' && key !== 'sfxVolume' && saved.options[key] !== state.options[key]) edited.add(key);
       }
@@ -317,30 +356,27 @@ export function createGameSettingsModel({storage, onChange}: {
         options: {...saved.options, bgmVolume: state.options.bgmVolume, sfxVolume: state.options.sfxVolume}, music: saved.music,
         musicPreference: saved.musicPreference, musicPreferenceExplicit: saved.musicPreferenceExplicit,
         language: saved.language, gameVersion: saved.gameVersion}, 'host-restore');
-      commitPreferences();
+      commitPreferences(...edited);
     },
     setMusic(value: MusicMode, options?: {prepare?: boolean}) {
       const state = required(), availability = resolveMusicAvailability(state.context.musicAvailability);
       if (state.gameId === 'th128') {
         if (value === 'ogg-stream') value = 'ogg-full';
         if (value !== 'ogg-full' && value !== 'none' || value === 'ogg-full' && !availability.audio) return;
-        edited.add('music');
         publish({...state, music: value === 'ogg-full' && !availability.ogg ? 'none' : value,
           musicPreference: value, musicPreferenceExplicit: true}, 'music');
-        commitPreferences();
+        commitPreferences('music');
         return;
       }
       if (value === 'ogg-akyu' && !musicAvailabilityForContext(state.context).musicSources.includes('akyu')) return;
       if (value === 'midi' && !availability.midi || value.startsWith('ogg-') &&
           (!availability.audio || !availability.ogg && !options?.prepare)) return;
-      edited.add('music');
-      publish({...state, music: value, musicPreference: value, musicPreferenceExplicit: true}, 'music'); commitPreferences();
+      publish({...state, music: value, musicPreference: value, musicPreferenceExplicit: true}, 'music'); commitPreferences('music');
     },
     setLanguage(value: string) {
       const state = required();
       if (!state.context.languages.some(entry => entry.id === value)) return;
-      edited.add('language');
-      publish({...state, language: value}, 'language'); commitPreferences();
+      publish({...state, language: value}, 'language'); commitPreferences('language');
     },
     setGameVersion(value: GameVersion) {
       setGameVersions([required().gameId], value);

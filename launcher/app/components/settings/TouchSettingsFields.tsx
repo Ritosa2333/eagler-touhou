@@ -5,7 +5,7 @@ import {FieldHelp} from '../../ui/field-help';
 import {ChoiceGroup,ChoiceItem} from '../../ui/choice-group';
 import {Slider} from '../../ui/slider';
 import {PRODUCT_GAMES} from '../../../src/contracts/product-catalog.mts';
-import {useRef, useState, useSyncExternalStore} from 'react';
+import {useState, useSyncExternalStore} from 'react';
 import {isTouchFocusMode, isTouchMovementMode, touchMovementUsesJoystick} from '../../../src/launcher/game-preferences.mts';
 import type {GameSettingsModel} from '../../models/game-settings';
 import {useLocale} from '../../i18n';
@@ -23,7 +23,6 @@ export function TouchSettingsFields({model, actions, onAdjustViewport, onResetVi
 }) {
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot, model.getSnapshot);
   const {t} = useLocale(), [customOpen, setCustomOpen] = useState(false);
-  const sensitivityBeforeDrag = useRef(100);
   if (!state) return null;
   const options = state.options, wheel = touchMovementUsesJoystick(options.touchMovementMode);
   const nativeActions = 'touchActions' in PRODUCT_GAMES[state.gameId];
@@ -61,9 +60,9 @@ export function TouchSettingsFields({model, actions, onAdjustViewport, onResetVi
         <ChoiceItem value="custom" type="button" id="touchSensitivityCustomToggle" aria-expanded={custom}>{t('touch.custom')}</ChoiceItem>
       </ChoiceGroup>
       <div className="touch-sensitivity-custom" id="touchSensitivityCustom" hidden={!custom}><span>{t('touch.customSensitivity')}</span><Slider id="touchSensitivity" min={100} max={300} step={1} value={options.touchSensitivity} disabled={wheel} aria-label={t('touch.customSensitivity')}
-        onPointerDownCapture={() => {sensitivityBeforeDrag.current = options.touchSensitivity;}}
-        onValueChange={value => {setCustomOpen(true); model.previewSensitivity(value);}} onValueCommit={() => model.commitPreferences()}
-        onValueCancel={() => model.previewSensitivity(sensitivityBeforeDrag.current)}/></div>
+        onValueChange={value => {setCustomOpen(true); model.previewOption('touchSensitivity', value);}}
+        onValueCommit={() => model.commitPreview('touchSensitivity')}
+        onValueCancel={() => model.cancelPreview('touchSensitivity')}/></div>
     </div>
     {!nativeActions && rowSwitch('doubleTapBombToggle', 'doubleTapBombEnabled', t('touch.doubleTapBomb'), t('touch.doubleTapBombHint'))}
     {rowSwitch('restartButtonToggle', 'restartButtonEnabled', 'R', t('touch.restartHint'))}

@@ -1,4 +1,4 @@
-import { useRef, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import { useLocale } from '../../i18n';
 import type { SitePreferencesModel } from '../../models/site-preferences';
 import type { GameSettingsModel } from '../../models/game-settings';
@@ -12,7 +12,6 @@ import './game-audio-controls.css';
 
 export function GameAudioFields({ model }: { model: GameSettingsModel }) {
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot, model.getSnapshot);
-  const gesture = useRef<{ game: string; volume: number } | null>(null);
   const { t } = useLocale();
   if (!state) return null;
   return (['bgmVolume', 'sfxVolume'] as const).map((name) => {
@@ -22,14 +21,9 @@ export function GameAudioFields({ model }: { model: GameSettingsModel }) {
       <div className="game-audio-control flex w-36 shrink-0 items-center gap-2">
         <Slider className="min-w-0 flex-1" aria-label={label} aria-valuetext={`${value}%`}
           min={0} max={100} step={1} value={value}
-          onPointerDownCapture={() => { gesture.current = { game: state.gameId, volume: value }; }}
-          onValueChange={(volume) => model.previewVolume(name, volume)}
-          onValueCommit={() => { gesture.current = null; model.commitPreferences(); }}
-          onValueCancel={() => {
-            const start = gesture.current;
-            gesture.current = null;
-            if (start && start.game === model.getSnapshot()?.gameId) model.previewVolume(name, start.volume);
-          }} />
+          onValueChange={(volume) => model.previewOption(name, volume)}
+          onValueCommit={() => model.commitPreview(name)}
+          onValueCancel={() => model.cancelPreview(name)} />
         <output className="w-9 shrink-0 text-right tabular-nums" aria-hidden="true">{value}%</output>
       </div>
     } />;

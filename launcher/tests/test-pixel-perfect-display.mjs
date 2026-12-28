@@ -10,7 +10,7 @@ const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value)
 const context = { thpracAvailable: true, webAudioAvailable: true };
 const read = preferenceId => loadStoredGamePreferences({ storage, preferenceId, context }).options.pixelPerfectEnabled;
 assert.equal(read('th10'), false);
-persistStoredGamePreferences({ storage, preferenceId: 'th10', preferences: { options: { ...DEFAULT_GAME_OPTIONS, pixelPerfectEnabled: true }, music: 'none' }, language: 'ja' });
+persistStoredGamePreferences({ storage, preferenceId: 'th10', edited: new Set(['pixelPerfectEnabled']), preferences: { options: { ...DEFAULT_GAME_OPTIONS, pixelPerfectEnabled: true }, music: 'none' }, language: 'ja' });
 assert.equal(read('th10'), true);
 assert.equal(read('th09'), false, 'display preference must stay scoped to its title');
 

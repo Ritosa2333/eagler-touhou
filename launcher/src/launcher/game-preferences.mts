@@ -320,24 +320,6 @@ export function normalizeStoredGamePreferences(
   });
 }
 
-export interface SerializeGamePreferencesInput {
-  options: GameOptions;
-  music: MusicMode;
-  musicPreference: MusicMode;
-  musicPreferenceExplicit: boolean;
-}
-
-export function serializeGamePreferences(input: SerializeGamePreferencesInput): StoredRecord {
-  return {
-    music: input.musicPreferenceExplicit ? input.musicPreference : input.music,
-    musicPreferenceExplicit: input.musicPreferenceExplicit,
-    options: Object.fromEntries(Object.keys(DEFAULT_GAME_OPTIONS).map(name => [
-      name,
-      input.options[name as keyof GameOptions],
-    ])),
-  };
-}
-
 function readStoredJson(storage: GamePreferenceStorage | null, key: string): unknown {
   if (!storage) return null;
   try { return JSON.parse(storage.getItem(key) || "null"); }
@@ -406,28 +388,28 @@ export function persistStoredGamePreferences({
 }: {
   storage: GamePreferenceStorage | null;
   preferenceId: string;
-  preferences: SerializeGamePreferencesInput;
+  preferences: Pick<NormalizedGamePreferences, 'options' | 'music' | 'musicPreference' | 'musicPreferenceExplicit'>;
   language: string;
-  edited?: ReadonlySet<keyof GameOptions | "music" | "language">;
+  edited: ReadonlySet<keyof GameOptions | "music" | "language">;
 }): void {
-  if (!storage || edited?.size === 0) return;
+  if (!storage || !edited.size) return;
+  if (edited.has('language')) {
+    try { storage.setItem(languagePreferenceStorageKey(preferenceId), language); } catch {}
+    if (edited.size === 1) return;
+  }
   try {
-    const saved = serializeGamePreferences(preferences);
-    if (edited) {
-      const key = gamePreferenceStorageKey(preferenceId);
-      const previous = record(readStoredJson(storage, key));
-      const options = {...record(previous?.options)};
-      const current = record(saved.options);
-      for (const name of edited) {
-        if (name !== 'music' && name !== 'language') options[name] = current?.[name];
-      }
-      const music = edited.has('music') ? {music: saved.music, musicPreferenceExplicit: saved.musicPreferenceExplicit} : {};
-      storage.setItem(key, JSON.stringify({...previous, options, ...music, highRefreshPreferenceVersion: 1}));
-      if (edited.has('language')) storage.setItem(languagePreferenceStorageKey(preferenceId), language);
-      return;
+    const key = gamePreferenceStorageKey(preferenceId);
+    const previous = record(readStoredJson(storage, key));
+    const options = {...record(previous?.options)};
+    for (const name of edited) {
+      if (name !== 'music' && name !== 'language') options[name] = preferences.options[name];
     }
-    if (preferenceId === 'th11' || preferenceId === 'th11mp') saved.highRefreshPreferenceVersion = 1;
-    storage.setItem(gamePreferenceStorageKey(preferenceId), JSON.stringify(saved));
-  } catch {if (edited) return;}
-  try { storage.setItem(languagePreferenceStorageKey(preferenceId), language); } catch {}
+    const music = edited.has('music') ? {
+      music: preferences.musicPreferenceExplicit ? preferences.musicPreference : preferences.music,
+      musicPreferenceExplicit: preferences.musicPreferenceExplicit,
+    } : {};
+    const saved: StoredRecord = {...previous, options, ...music};
+    if (edited.has('frameLimit60Enabled') || preferenceId === 'th11' || preferenceId === 'th11mp') saved.highRefreshPreferenceVersion = 1;
+    storage.setItem(key, JSON.stringify(saved));
+  } catch {}
 }

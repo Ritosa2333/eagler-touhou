@@ -12,10 +12,21 @@ import {
   persistStoredGamePreferences,
   persistSharedTouchPreferences,
   sharedTouchPreferenceStorageKey,
-  serializeGamePreferences,
 } from "../.cache/build/browser/assets/launcher/game-preferences.mjs";
 
+class MemoryStorage {
+  constructor(initial = {}) { this.values = new Map(Object.entries(initial)); }
+  getItem(key) { return this.values.has(key) ? this.values.get(key) : null; }
+  setItem(key, value) { this.values.set(key, String(value)); }
+}
+
 test("game preferences", async () => {
+const controls = new MemoryStorage();
+const context = { thpracAvailable: true, webAudioAvailable: true };
+function saveOption(preferences, name) {
+  persistStoredGamePreferences({storage: controls, preferenceId: "th06", preferences, language: "ja", edited: new Set([name])});
+  return loadStoredGamePreferences({storage: controls, preferenceId: "th06", context}).options[name];
+}
 assert.equal(gamePreferenceStorageKey("th06"), "eagler-touhou-game-options-v1-th06");
 assert.equal(languagePreferenceStorageKey("th07mp"), "eagler-touhou-language-v1-th07mp");
 assert.equal(sharedTouchPreferenceStorageKey, "eagler-touhou-touch-options-v1");
@@ -32,15 +43,13 @@ assert.equal(normalizeStoredGamePreferences({options:{unlimitedTouch:false}}, {t
 for (const [input, expected] of [[undefined, 100], [NaN, 100], [0, 20], [63, 65], [200, 100]]) {
   const normalized = normalizeStoredGamePreferences({ options: { touchControlOpacity: input } }, { thpracAvailable: true, webAudioAvailable: true });
   assert.equal(normalized.options.touchControlOpacity, expected);
-  const stored = serializeGamePreferences(normalized);
-  assert.equal(normalizeStoredGamePreferences(stored, { thpracAvailable: true, webAudioAvailable: true }).options.touchControlOpacity, expected);
+  assert.equal(saveOption(normalized, "touchControlOpacity"), expected);
 }
 assert.equal(DEFAULT_GAME_OPTIONS.frameLimit60Enabled, true, "high refresh must be off by default");
 assert.equal(DEFAULT_GAME_OPTIONS.faithBarEnabled, false);
 for (const faithBarEnabled of [false, true]) {
   const preferences = normalizeStoredGamePreferences({ options: { faithBarEnabled } }, { thpracAvailable: true, webAudioAvailable: true });
-  const stored = serializeGamePreferences(preferences);
-  assert.equal(normalizeStoredGamePreferences(stored, { thpracAvailable: true, webAudioAvailable: true }).options.faithBarEnabled, faithBarEnabled);
+  assert.equal(saveOption(preferences, "faithBarEnabled"), faithBarEnabled);
 }
 assert.equal(normalizeStoredGamePreferences(null, { thpracAvailable: true, webAudioAvailable: true }).options.frameLimit60Enabled, true);
 for (const frameLimit60Enabled of [false, true]) {
@@ -113,12 +122,12 @@ assert.equal(joystick.options.touchFocusMode, "hold-button",
 assert.equal(joystick.music, "none", "missing WebAudio forces runtime music off without destroying the saved preference");
 assert.equal(joystick.musicPreference, "ogg-stream");
 
-const serialized = serializeGamePreferences({
-  options: { ...DEFAULT_GAME_OPTIONS, frameLimit60Enabled: true },
-  music: "midi",
-  musicPreference: "ogg-full",
-  musicPreferenceExplicit: true,
+persistStoredGamePreferences({
+  storage: controls, preferenceId: "th06", language: "ja", edited: new Set(["frameLimit60Enabled", "music"]),
+  preferences: {options: {...DEFAULT_GAME_OPTIONS, frameLimit60Enabled: true},
+    music: "midi", musicPreference: "ogg-full", musicPreferenceExplicit: true},
 });
+const serialized = JSON.parse(controls.getItem(gamePreferenceStorageKey("th06")));
 assert.equal(serialized.music, "ogg-full");
 assert.equal(serialized.options.frameLimit60Enabled, true);
 assert.equal(Object.hasOwn(serialized.options, "limitPresentationTo60"), false,
@@ -127,12 +136,6 @@ assert.equal(Object.hasOwn(serialized.options, "th06FocusHitbox"), false,
   "new preference writes must use the generic focus-hitbox capability key");
 assert.equal(Object.hasOwn(serialized.options, "enhanceLocalPlayerVisibility"), false,
   "new preference writes must use the Multiplayer-profile visibility key");
-
-class MemoryStorage {
-  constructor(initial = {}) { this.values = new Map(Object.entries(initial)); }
-  getItem(key) { return this.values.has(key) ? this.values.get(key) : null; }
-  setItem(key, value) { this.values.set(key, String(value)); }
-}
 
 const storage = new MemoryStorage({
   [gamePreferenceStorageKey("th07")]: JSON.stringify({
@@ -184,6 +187,7 @@ assert.equal(loadStoredLanguagePreference({
 }), "lang_en");
 
 persistStoredGamePreferences({
+  edited: new Set(["touchEnabled", "thpracEnabled", "music", "language"]),
   storage,
   preferenceId: "th07mp",
   preferences: {
@@ -209,6 +213,7 @@ const storageFailure = loadStoredGamePreferences({
 assert.deepEqual(storageFailure.options, DEFAULT_GAME_OPTIONS,
   "storage read failure must degrade to defaults without breaking Launcher startup");
 assert.doesNotThrow(() => persistStoredGamePreferences({
+  edited: new Set(["touchEnabled", "music", "language"]),
   storage: hostileStorage,
   preferenceId: "th06",
   preferences: {
