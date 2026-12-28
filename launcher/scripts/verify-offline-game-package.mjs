@@ -2,12 +2,13 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { FORMAL_PACKAGE_GAMES } from "../lib/product-selection.mjs";
 import { parsePackageZip } from "../package/package-zip.mjs";
 
 const input = process.argv[2] ? resolve(process.argv[2]) : null;
 const expectedGame = String(process.argv[3] || "").toLowerCase();
-if (!input || !/^th\d{2}$/.test(expectedGame)) {
-  throw new Error("usage: node scripts/verify-offline-game-package.mjs <package.zip> thXX");
+if (!input || !FORMAL_PACKAGE_GAMES.includes(expectedGame)) {
+  throw new Error("usage: node scripts/verify-offline-game-package.mjs <package.zip> <downloadable game>");
 }
 
 const bytes = await readFile(input);

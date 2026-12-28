@@ -308,9 +308,12 @@ for (const game of FORMAL_PACKAGE_GAMES) {
     await mkdir(dirname(target), { recursive: true });
     await cp(resolve(hostedOutput, file.source), target);
   }
+  const archive = resolve(incompleteOutput, "offline-zip", `${game}.zip`);
   await runStep(report, `offline-${game}`, process.execPath, [
-    "scripts/package-offline-game.mjs", hostedOutput, game,
-    resolve(incompleteOutput, "offline-zip", `${game}.zip`),
+    "scripts/package-offline-game.mjs", hostedOutput, game, archive,
+  ]);
+  await runStep(report, `verify-offline-${game}`, process.execPath, [
+    "scripts/verify-offline-game-package.mjs", archive, game,
   ]);
 }
 }

@@ -8,23 +8,47 @@ import { COMPLETION_FIELDS, COMPLETION_REPORT_SCHEMA } from "../lib/completion-r
 import { writeSyntheticRuntimeRelease } from "../tests/support/runtime-release-fixture.mjs";
 import { writeReleaseManifest } from "../lib/release-manifest.mjs";
 import { verifyReleaseBundle } from "../lib/release-bundle-verifier.mjs";
-import { FORMAL_RELEASE_GAMES } from "../lib/release-plan.mjs";
+import { FORMAL_PACKAGE_GAMES, FORMAL_RELEASE_GAMES } from "../lib/product-selection.mjs";
+import { HOST_PROTOCOL, PRODUCT_GAMES, productRequiresImport } from "../lib/contracts/product-catalog.mjs";
+import { SITE_MANIFEST_SCHEMA, importSharedTargets } from "../lib/contracts/site-manifest.mjs";
+import { createImportOnlyGameEntry, createPublicationHostSeed } from "../lib/publication-host-seed.mjs";
+
+const packages = Object.fromEntries(FORMAL_PACKAGE_GAMES.map(game => [
+  game, { revision: "0".repeat(16), descriptor: `${game}.package.json` },
+]));
+
+function siteManifest(resourceMode, games) {
+  const site = createPublicationHostSeed("web-validation-release", games);
+  site.schema = SITE_MANIFEST_SCHEMA;
+  site.shared = { resourceMode };
+  if (resourceMode === "hosted") {
+    Object.assign(site.shared, { vanillaFont: "shared/msgothic.ttc", unicodeFont: "shared/unifont.otf" });
+  }
+  const hash = "a".repeat(64);
+  for (const [game, entry] of Object.entries(site.games)) {
+    const runtime = `runtime/${game}/${game}.html?hosted=1`;
+    if (productRequiresImport(game) && PRODUCT_GAMES[game].localLanguageOptions) {
+      site.games[game] = createImportOnlyGameEntry(game, runtime, entry.features);
+      continue;
+    }
+    entry.runtime = runtime;
+    entry.music = { midi: { files: [] } };
+    entry.gameData = {
+      bytes: 1, sha256: hash, version: "sha256-" + hash, layout: "sha256-" + hash, ...entry.gameData,
+    };
+    if (resourceMode === "import" || productRequiresImport(game)) {
+      entry.offlineCompatibility = {
+        schema: "eagler-touhou/offline-game-pack/1",
+        runtimeCompatibility: { protocol: HOST_PROTOCOL, dataLayout: entry.gameData.layout, versionSource: "offline-pack" },
+        requiredShared: importSharedTargets(game),
+        languages: { source: "offline-pack", baseline: ["ja"] },
+      };
+    } else if (resourceMode === "external") entry.package = packages[game];
+  }
+  return site;
+}
 
 test("release bundle", async () => {
-/** L2 artifact contract. Preconditions: isolated generated candidate tree.
- * Mutation: creates a temporary bundle. Proves required release owners and report schema.
- * Does NOT prove Runtime contents, browser behavior or publication. */
-
-
-
-
-
-
-
-
-
-
-
 const root = await mkdtemp(join(tmpdir(), "eagler-release-bundle-"));
 try {
 const games = [...FORMAL_RELEASE_GAMES];
@@ -32,7 +56,10 @@ for (const directory of ["hosted-site", "external-site", "import-site", "runtime
   await mkdir(join(root, directory));
 }
 await writeSyntheticRuntimeRelease(join(root, "runtime-release"));
-for (const game of games) {
+for (const mode of ["hosted", "external", "import"]) {
+  await writeFile(join(root, mode + "-site", "site-manifest.json"), JSON.stringify(siteManifest(mode, games)));
+}
+for (const game of FORMAL_PACKAGE_GAMES) {
   await mkdir(join(root, "game-package", game));
   await writeFile(join(root, "game-package", game, "package.json"), "{}\n");
   await writeFile(join(root, "offline-zip", `${game}.zip`), game);
@@ -41,11 +68,11 @@ for (const game of games) {
 await writeFile(join(root, "external-site", "release-catalog.json"), JSON.stringify({
   schema: "eagler-touhou/release-catalog/1",
   resourceMode: "external",
-  games: Object.fromEntries(games.map(game => [game, { revision: "0".repeat(16), descriptor: `${game}.package.json` }])),
+  games: packages,
 }));
 await writeFile(join(root, "external-site", "deployment.json"), JSON.stringify({
   resourceMode: "external",
-  files: games.map(game => ({ path: `${game}.package.json` })),
+  files: FORMAL_PACKAGE_GAMES.map(game => ({ path: `${game}.package.json` })),
 }));
 const completion = Object.fromEntries(COMPLETION_FIELDS.map(field => [field, "pending"]));
 completion.IMPLEMENTED = "yes";

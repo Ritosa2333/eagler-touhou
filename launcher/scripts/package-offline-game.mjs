@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { strToU8, zipSync } from "fflate";
+import { FORMAL_PACKAGE_GAMES } from "../lib/product-selection.mjs";
 import { canonicalPackagePayload, validatePackageDescriptor } from "../package/package-descriptor.mjs";
 
 const site = resolve(process.argv[2] || "");
@@ -9,8 +10,8 @@ const game = String(process.argv[3] || "").toLowerCase();
 const withoutOgg = process.argv.includes("--without-ogg");
 // DEFLATE for compressible members; already-compressed OGG stays STORE.
 const deflate = process.argv.includes("--deflate");
-if (!process.argv[2] || !/^th\d{2}$/.test(game)) {
-  throw new Error("usage: node scripts/package-offline-game.mjs <production-site-root> thXX [output.zip]");
+if (!process.argv[2] || !FORMAL_PACKAGE_GAMES.includes(game)) {
+  throw new Error("usage: node scripts/package-offline-game.mjs <production-site-root> <downloadable game> [output.zip] [--deflate] [--without-ogg]");
 }
 
 const descriptorPath = resolve(site, `${game}.package.json`);
@@ -70,7 +71,7 @@ entries["package.json"] = strToU8(`${JSON.stringify(descriptor, null, 2)}\n`);
 
 const archive = zipSync(entries, { level: deflate ? 9 : 0 });
 const identity = createHash("sha256").update(archive).digest("hex").slice(0, 16);
-const output = process.argv[4]
+const output = process.argv[4] && !process.argv[4].startsWith("--")
   ? resolve(process.cwd(), process.argv[4])
   : resolve(site, "..", `${game}-package-${descriptor.revision}-${identity}.zip`);
 await mkdir(dirname(output), { recursive: true });
