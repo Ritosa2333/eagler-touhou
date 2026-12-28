@@ -1449,7 +1449,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
               if (result === 'cancel') intent.controller.abort(new RuntimeSessionSupersededError());
               return result;
             } catch {
-              // Choosing local cancels the preflight before it can write files.
+              intent.controller.signal.throwIfAborted();
               cloudSync?.deferLaunch(launchedProduct);
               return 'continue';
             }

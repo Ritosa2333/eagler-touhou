@@ -68,8 +68,8 @@ before(async () => {
     export {getSettingsRenderCount} from 'captured-settings-render';
     export {getAcquisitionOptions} from 'captured-acquisition';
     export {setPackageReadGate} from 'gated-package-read';
-    export {setCloudRunProbe, setCloudBeforeStartProbe, getCloudSaveStartedProducts, getCloudSaveEvents} from 'captured-cloud-save-sync';
-    export {setAccountSessionResult, setReplayAccountRequest, setBookStatisticsEnabled} from 'captured-account-client';
+    export {setCloudSavesEnabled} from 'cloud-sync-release-features';
+    export {setAccountSessionResult, setAccountRequest, setBookStatisticsEnabled} from 'captured-account-client';
     export {accountSession as testAccountSession} from './app/services/account-session.ts';
     export {validateSiteManifest} from './src/contracts/site-manifest.mts';
     export {PRODUCT_GAMES, multiplayerConfigForProduct} from './src/contracts/product-catalog.mts';
@@ -89,15 +89,14 @@ before(async () => {
     plugins: [{name: 'native-acquisition-scheduling', setup(ctx) {
       // Test-only references and a storage-read scheduling edge. Both wrappers
       // delegate to the authored owners; no preparation/queue policy is replaced.
-      ctx.onResolve({filter: /^(captured-browser-session|gated-package-read|captured-acquisition|captured-cloud-save-sync|captured-account-client|cloud-sync-release-features|book-statistics-release-features)$/}, args => ({path: args.path, namespace: 'session-edge'}));
+      ctx.onResolve({filter: /^(captured-browser-session|gated-package-read|captured-acquisition|captured-account-client|cloud-sync-release-features|book-statistics-release-features)$/}, args => ({path: args.path, namespace: 'session-edge'}));
       ctx.onResolve({filter: /release-features$/}, args => {
         const importer = args.importer.replaceAll('\\', '/');
         const path = importer.endsWith('/app/session/browser-session.ts') ? 'cloud-sync-release-features'
           : importer.endsWith('/BookGameStatistics.tsx') ? 'book-statistics-release-features' : undefined;
         return path ? {path, namespace:'session-edge'} : undefined;
       });
-      ctx.onResolve({filter: /account-client$/}, args => /\/(account-session\.ts|cloud-saves\.ts|browser-session\.ts|CompetitionReplayArchive\.tsx|DuelReplayGroup\.tsx)$/.test(args.importer.replaceAll('\\', '/')) ? {path:'captured-account-client',namespace:'session-edge'} : undefined);
-      ctx.onResolve({filter: /services\/cloud-save-sync$/}, args => args.importer.replaceAll('\\', '/').endsWith('/app/session/browser-session.ts') ? {path:'captured-cloud-save-sync',namespace:'session-edge'} : undefined);
+      ctx.onResolve({filter: /account-client$/}, args => /\/(account-session\.ts|cloud-save-sync\.ts|cloud-saves\.ts|browser-session\.ts|CompetitionReplayArchive\.tsx|DuelReplayGroup\.tsx)$/.test(args.importer.replaceAll('\\', '/')) ? {path:'captured-account-client',namespace:'session-edge'} : undefined);
       ctx.onResolve({filter: /session\/browser-session$/}, args => args.importer.replaceAll('\\', '/').endsWith('/app/BrowserLauncher.tsx') ? {path: 'captured-browser-session', namespace: 'session-edge'} : undefined);
       ctx.onResolve({filter: /package-store\.mjs$/}, args => args.importer.replaceAll('\\', '/').endsWith('/app/services/package-acquisition.ts') ? {path: 'gated-package-read', namespace: 'session-edge'} : undefined);
       ctx.onResolve({filter: /services\/package-acquisition$/}, args => args.importer.replaceAll('\\', '/').endsWith('/app/session/browser-session.ts') ? {path:'captured-acquisition', namespace:'session-edge'} : undefined);
@@ -107,14 +106,14 @@ before(async () => {
         export function createBrowserSession(options) {return session = create(options);}
       ` : args.path === 'captured-account-client' ? `
         let sessionResult=new Error('account service offline');
-        let replayRequest;
+        let accountRequestHandler;
         export let bookStatisticsEnabled=false;
         export function setBookStatisticsEnabled(value){bookStatisticsEnabled=value;}
         export function setAccountSessionResult(value){sessionResult=value;}
-        export function setReplayAccountRequest(value){replayRequest=value;}
+        export function setAccountRequest(value){accountRequestHandler=value;}
         export async function accountRequest(path, body, options){
           if(path!=='auth/get-session'){
-            if(replayRequest) return replayRequest(path, options);
+            if(accountRequestHandler) return accountRequestHandler(path, options, body);
             throw Error('Unexpected account request '+path);
           }
           if(sessionResult instanceof Error)throw sessionResult;
@@ -126,16 +125,9 @@ before(async () => {
         import {createPackageAcquisition as create} from './app/services/package-acquisition.ts';
         let options; export const getAcquisitionOptions = () => options;
         export function createPackageAcquisition(value) {options = value; return create(value);}
-      ` : args.path === 'captured-cloud-save-sync' ? `
-        let cloudRunProbe=null,cloudBeforeStart=null; const calls=[],events=[]; export let cloudSaveEnabled=false;
-        export function setCloudRunProbe(value){cloudRunProbe=value;cloudBeforeStart=null;cloudSaveEnabled=!!value;calls.length=0;events.length=0;}
-        export function setCloudBeforeStartProbe(value){cloudBeforeStart=value;}
-        export function getCloudSaveStartedProducts(){return [...calls];}
-        export function getCloudSaveEvents(){return [...events];}
-        export function createCloudSaveSync(){return {prepareLocalLaunch(){events.push({type:'prepareLocalLaunch'});},async beforeStart(product,signal){events.push({type:'beforeStart',product});return cloudBeforeStart?cloudBeforeStart(product,signal):'continue';},started(product){calls.push(product);events.push({type:'started',product});void cloudRunProbe?.(product);},finished(){events.push({type:'finished'});},dispose(){events.push({type:'dispose'});}};}
       ` : args.path === 'cloud-sync-release-features' ? `
-        import {cloudSaveEnabled} from 'captured-cloud-save-sync';
-        export {cloudSaveEnabled as accountsEnabled};
+        export let accountsEnabled = false;
+        export function setCloudSavesEnabled(value) {accountsEnabled = value;}
       ` : args.path === 'book-statistics-release-features' ? `
         export {bookStatisticsEnabled as accountsEnabled} from 'captured-account-client';
       ` : `
@@ -165,9 +157,9 @@ before(async () => {
 });
 afterEach(async () => {
   api?.setPackageReadGate(null);
-  api?.setCloudRunProbe(null);
+  api?.setCloudSavesEnabled(false);
   api?.setBookStatisticsEnabled(false);
-  api?.setReplayAccountRequest(undefined);
+  api?.setAccountRequest(undefined);
   api?.setAccountSessionResult(new Error('account service offline'));
   if (mounted?.root) {
     const current = mounted;
@@ -1033,59 +1025,115 @@ for (const compact of [false, true]) test(`actual BrowserLauncher: fullscreen ex
   assert.equal(f.native.location.href, 'about:blank'); assert.equal(currentUrl(), '/?game=th06&keep=a%20b');
 });
 
-test('actual BrowserLauncher: red mist starts while its cloud request is pending', async () => {
+function enableCloudSessions({member = true, registration, onList, pending = []} = {}) {
+  api.setCloudSavesEnabled(true);
+  api.setAccountSessionResult(member ? {user: {username: 'alice', name: 'Alice'}} : null);
+  const requests = [], reads = [], writes = [];
+  const products = ['th06', 'th07'].map(game => ({
+    id: game, game, multiplayer: false, files: ['score.dat'], requiredFiles: ['score.dat'], revision: 0,
+  }));
+  api.setAccountRequest(async (path, {signal}, body) => {
+    const user = api.testAccountSession.getSnapshot().user?.username;
+    requests.push(path);
+    if (path === 'v1/me/cloud-saves') {
+      reads.push(user);
+      if (onList) await onList(signal);
+      return {products, saves: [], pending, limits: {fileBytes: 4194304, totalBytes: 8388608, files: 6}};
+    }
+    writes.push({path, user, body, signal});
+    const product = products.find(({id}) => path === `v1/me/cloud-saves/${id}/sessions`);
+    if (product) {
+      if (registration) await registration;
+      signal.throwIfAborted();
+      pending.push({product: product.id, ...body, startedAt: '2026-11-06T00:00:00.000Z'});
+      return {started: true};
+    }
+    if (path.endsWith('/sessions/complete')) return {completed: true};
+    throw Error('Unexpected cloud request ' + path);
+  });
+  return {requests, reads, writes};
+}
+
+test('actual BrowserLauncher: red mist starts and saves locally while session registration is pending', async () => {
   let release;
-  const pending = new Promise(resolve => {release = resolve;});
-  api.setCloudRunProbe(() => pending);
-  const f = await mountBrowser();
-  let releaseFullscreen;
-  f.fullscreenReady = new Promise(resolve => {releaseFullscreen = resolve;});
+  const registration = new Promise(resolve => {release = resolve;});
+  const {writes} = enableCloudSessions({registration});
+  const f = await mountBrowser({seedPackages: ['th06']});
+  const respond = f.native.respond;
+  let launch;
+  f.native.respond = (message, reply) => {
+    if (message.command === 'launch') launch = message;
+    else respond(message, reply);
+  };
   try {
     await start();
-    await until(() => f.order.includes('fullscreen-enter'), 'local fullscreen opens');
-    assert.deepEqual(api.getCloudSaveStartedProducts(), [], 'the cloud check waits for the game to start');
+    await until(() => launch, 'the game receives Start');
+    assert.deepEqual(writes, [], 'an unacknowledged Start has no session');
+    await React.act(async () => respond(launch));
+    await until(() => writes.length > 0, 'the running game registers its session');
+    const {deviceId, runId, baseRevision} = writes[0].body;
+    assert.equal(writes[0].path, 'v1/me/cloud-saves/th06/sessions');
+    assert.equal(writes[0].user, 'alice');
+    assert.equal(baseRevision, 0);
+    await React.act(async () => f.native.emit('first-frame'));
+    f.syncMode = 'hold';
+    await back();
+    await until(() => f.pendingSync.length === 1, 'Back saves the running game');
     assert.equal(playerOpen(), true);
-    await React.act(async () => releaseFullscreen());
-    await until(() => api.getTestSession().getRuntime().getSnapshot().launched && api.getCloudSaveStartedProducts().length === 1, 'native launch starts the background check');
-    assert.deepEqual(api.getCloudSaveStartedProducts(), ['th06']);
-    assert.ok(commands().includes('launch'));
-    await React.act(async () => {f.native.emit('first-frame');});
-    await React.act(async () => {assert.equal(await api.getTestSession().requestRuntimeClose(), true);});
-    await until(() => !playerOpen(), 'native save and exit complete while cloud is still pending');
-    assert.ok(api.getCloudSaveEvents().some(event => event.type === 'finished'));
-  } finally {releaseFullscreen();release();}
+    await React.act(async () => f.native.respond(f.pendingSync[0]));
+    await until(() => !playerOpen(), 'the local save is enough to exit');
+    assert.equal(writes.length, 1);
+    assert.equal(writes[0].signal.aborted, false);
+    await React.act(async () => release());
+    await until(() => writes.length > 1, 'the account receives the saved session after registration');
+    assert.deepEqual(writes.map(({path, user}) => [path, user]), [
+      ['v1/me/cloud-saves/th06/sessions', 'alice'],
+      ['v1/me/cloud-saves/th06/sessions/complete', 'alice'],
+    ]);
+    assert.deepEqual(writes[1].body, {deviceId, runId, baseRevision});
+  } finally {release();}
 });
 
 test('actual BrowserLauncher: cancelling local preparation never starts a cloud run', async () => {
-  api.setCloudRunProbe(() => assert.fail('a cancelled game cannot start a cloud run'));
-  const f = await mountBrowser({autoReady: false});
+  const {reads, writes} = enableCloudSessions();
+  const f = await mountBrowser({autoReady: false, seedPackages: ['th06']});
   await start();
-  await until(() => f.navigations.some(url => url !== 'about:blank'), 'native preparation begins');
-  await React.act(async () => {assert.equal(await api.getTestSession().requestRuntimeClose(), true);});
+  await until(() => f.navigations.some(url => url !== 'about:blank') && reads.includes('alice'), 'local and cloud preparation begin');
+  await back();
   await until(() => !playerOpen(), 'cancelled Player closes');
-  assert.deepEqual(api.getCloudSaveStartedProducts(), []);
+  await React.act(async () => f.native.emit('ready'));
+  await tick();
   assert.equal(commands().includes('launch'), false);
+  assert.deepEqual(writes, []);
 });
 
-test('actual BrowserLauncher: an account change during fullscreen leaves local Start active', async () => {
+for (const login of [true, false]) test('actual BrowserLauncher: an account change during fullscreen leaves local Start active, login=' + login, async () => {
+  const {reads, writes} = enableCloudSessions({member: !login});
+  const f = await mountBrowser({seedPackages: ['th06']});
   let releaseFullscreen;
-  api.setCloudRunProbe(() => Promise.resolve());
-  api.setAccountSessionResult(new Error('account service offline'));
-  const unsubscribe = api.testAccountSession.subscribe(() => {});
-  const f = await mountBrowser();
   f.fullscreenReady = new Promise(resolve => {releaseFullscreen = resolve;});
   try {
     await start();
     await until(() => f.order.includes('fullscreen-enter'), 'fullscreen is pending');
-    assert.deepEqual(api.getCloudSaveStartedProducts(), []);
-    api.setAccountSessionResult({user: {username: 'alice', name: 'Alice'}});
+    assert.equal(api.testAccountSession.getSnapshot().status, login ? 'guest' : 'member');
+    assert.deepEqual(writes, []);
+    api.setAccountSessionResult(login ? {user: {username: 'alice', name: 'Alice'}} : null);
     await React.act(async () => env.window.dispatchEvent(new env.window.StorageEvent('storage', {key: 'account-session-changed', newValue: 'other-tab'})));
-    await until(() => api.testAccountSession.getSnapshot().status === 'member', 'account is confirmed during fullscreen');
+    await until(() => api.testAccountSession.getSnapshot().status === (login ? 'member' : 'guest'), 'account change is confirmed');
     await React.act(async () => releaseFullscreen());
-    await until(() => commands().includes('launch') && api.getCloudSaveStartedProducts().length === 1, 'local Start survives account activity');
-    assert.deepEqual(api.getCloudSaveStartedProducts(), ['th06']);
+    await until(() => api.getTestSession().getRuntime().getSnapshot().launched, 'the installed game launches');
     assert.equal(playerOpen(), true);
-  } finally {unsubscribe();releaseFullscreen();}
+    if (login) await until(() => writes.length > 0, 'the new login checks and registers the empty save');
+    await React.act(async () => f.native.emit('first-frame'));
+    await back();
+    await until(() => !playerOpen(), 'the player exits locally');
+    if (login) await until(() => writes.length > 1, 'the new login completes the session');
+    assert.ok(login ? reads.includes('alice') : !reads.length);
+    assert.deepEqual(writes.map(({path, user}) => [path, user]), login ? [
+      ['v1/me/cloud-saves/th06/sessions', 'alice'],
+      ['v1/me/cloud-saves/th06/sessions/complete', 'alice'],
+    ] : []);
+  } finally {releaseFullscreen();}
 });
 
 test('actual BrowserLauncher: warning cancel has no fullscreen/native side effect, repeated Start owns one launch', async () => {
@@ -1967,7 +2015,7 @@ test('book details read only current single-player cloud statistics and keep the
       progress: [{character: 0, shot: 1, difficulty: 'normal', cleared: true, oneCreditClear: true, clearCount: 1,
         playCount: 1, bestScore, playtimeSeconds: null}]},
   });
-  api.setReplayAccountRequest(async path => {
+  api.setAccountRequest(async path => {
     assert.equal(path, 'v1/me/cloud-saves');
     requests++;
     if (fail) throw new Error('temporary cloud save outage');
@@ -2064,7 +2112,7 @@ for (const [game, character, shot, name, difficulty] of [
 test('book details reuse the profile matrix and keep TH15 mode records separate', async () => {
   api.setBookStatisticsEnabled(true);
   api.setAccountSessionResult({user: {username: 'alice', name: 'Alice'}});
-  api.setReplayAccountRequest(async path => {
+  api.setAccountRequest(async path => {
     assert.equal(path, 'v1/me/cloud-saves');
     const score = (mode, character, bestScore, oneCreditClear) => ({
       mode, character, shot: null, difficulty: 'normal', cleared: true, oneCreditClear, clearCount: 1,
@@ -2450,8 +2498,52 @@ for (const game of ['th06', 'th07', 'th08', 'th09', 'th10']) test(`actual Browse
   assert.equal(node('#gameFrame'), frame);
 });
 
-// Main1499–1521 may replace business selection while Start's existing input
-// warning is open. Main9560–9569 then opens/starts the current selected game.
+for (const action of ['back', 'local', 'account']) test(`actual BrowserLauncher: waiting for cloud saves respects ${action}`, async () => {
+  let release, requestSignal;
+  const pending = new Promise(resolve => {release = resolve;});
+  const {requests} = enableCloudSessions({onList(signal) {requestSignal = signal; return pending;}});
+  const host = subsetHost(['th06', 'th07']);
+  const f = await mountBrowser({initial: '/?game=th07', host, seedPackages: ['th07'], seedStorage(storage) {
+    storage.values.set(api.gamePreferenceStorageKey('th07'), JSON.stringify({music: 'none', musicPreferenceExplicit: true}));
+  }});
+  const session = api.getTestSession();
+  const label = key => api.translate(session.getSnapshot().locale, key);
+  async function startInstalled() {
+    await until(() => !node('#launch').disabled && node('#launchText').textContent === label('action.start'), 'installed th07 is ready');
+    await click('#launch');
+    await until(() => node('#decisionDialog').open, 'music choice opens');
+    await click('#decisionConfirm');
+  }
+  try {
+    await until(() => api.testAccountSession.getSnapshot().user?.username === 'alice', 'first account signs in');
+    await startInstalled();
+    await until(() => node('#decisionDialog').open && node('#decisionCancel').textContent === label('cloudSave.playBrowserOnly'),
+      'the prepared game offers local play while waiting for cloud saves', 5000);
+    assert.equal(commands().includes('launch'), false);
+    if (action === 'back') {
+      await back();
+      await until(() => !playerOpen(), 'Back abandons this launch');
+    } else if (action === 'local') {
+      await click('#decisionCancel');
+    } else {
+      api.setAccountSessionResult({user: {username: 'bob', name: 'Bob'}});
+      await React.act(async () => env.window.dispatchEvent(new env.window.StorageEvent('storage', {key: 'account-session-changed', newValue: 'elsewhere'})));
+      await until(() => api.testAccountSession.getSnapshot().user?.username === 'bob', 'the other account is active');
+    }
+    await until(() => requestSignal?.aborted, 'the first account request is cancelled');
+  } finally {await React.act(async () => release());}
+  if (action === 'back') {
+    assert.equal(commands().includes('launch'), false);
+    await startInstalled();
+    await until(() => node('#decisionDialog').open || requests.includes('v1/me/cloud-saves/th07/sessions'), 'the new save check settles');
+    assert.equal(node('#decisionDialog').open, false, 'an abandoned launch cannot create a save conflict on retry');
+  } else {
+    await until(() => session.getRuntime().getSnapshot().launched, 'local play continues');
+    assert.deepEqual(requests, ['v1/me/cloud-saves'], 'neither account registers a local-only run');
+  }
+  assert.deepEqual(f.outbound.filter(message => message.command === 'launch').map(message => message.game), ['th07']);
+}, 12000);
+
 for (const boundary of ['warning', 'fullscreen']) test(`actual BrowserLauncher: late Host fallback during Start ${boundary} launches the current selected product`, async () => {
   const initial = '/?game=th07&keep=a%20b#retained';
   const f = await mountBrowser({initial, holdHost: true, host: subsetHost(['th06']), seedStorage(storage) {
@@ -2480,27 +2572,34 @@ for (const boundary of ['warning', 'fullscreen']) test(`actual BrowserLauncher: 
   await back(); await until(() => !playerOpen(), 'selected fallback Runtime closes normally');
 });
 
-test('actual BrowserLauncher: Host fallback checks cloud saves for the game that actually starts', async () => {
+async function startBeforeHost(host) {
+  const {requests} = enableCloudSessions();
+  const f = await mountBrowser({initial: '/?game=th07&keep=a%20b#retained', holdHost: true, host,
+    seedPackages: ['th06', 'th07'], seedStorage(storage) {
+      storage.values.set(api.gamePreferenceStorageKey('th07'), JSON.stringify({music: 'none', musicPreferenceExplicit: true, options: {touchEnabled: false}}));
+    }});
+  const session = api.getTestSession();
+  await until(() => api.testAccountSession.getSnapshot().user?.username === 'alice' && !node('#launch').disabled && node('#launchText').textContent === api.translate(session.getSnapshot().locale, 'action.start'), 'installed th07 is ready');
+  await click('#launch');
+  await until(() => node('#decisionDialog').open, 'the player is deciding whether to start th07 without music');
+  assert.equal(playerOpen(), false);
+  return {f, requests};
+}
+
+test('actual BrowserLauncher: the manifest confirms the selected game during fullscreen', async () => {
+  const {f, requests} = await startBeforeHost(subsetHost(['th06', 'th07']));
   let releaseFullscreen;
-  api.setCloudRunProbe(() => Promise.resolve());
-  const initial = '/?game=th07&keep=a%20b#retained';
-  const f = await mountBrowser({initial, holdHost: true, host: subsetHost(['th06']), seedStorage(storage) {
-    storage.values.set(api.gamePreferenceStorageKey('th07'), JSON.stringify({music: 'none', options: {touchEnabled: false}}));
-  }});
   f.fullscreenReady = new Promise(resolve => {releaseFullscreen = resolve;});
   try {
-    await requestRuntimeStart();
-    assert.equal(node('#decisionDialog').open, true);
     await click('#decisionConfirm');
-    await until(() => f.order.includes('fullscreen-enter'), 'Player waits for fullscreen');
-    assert.deepEqual(api.getCloudSaveStartedProducts(), []);
+    await until(() => f.order.includes('fullscreen-enter'), 'the player waits for fullscreen');
     await acceptHeldHost(f);
-    assert.equal(node('#gameId').dataset.game, 'th06');
+    assert.deepEqual(requests, []);
     await React.act(async () => releaseFullscreen());
-    await until(() => commands().includes('launch') && api.getCloudSaveStartedProducts().length === 1, 'fallback Runtime launches');
-    assert.equal(f.outbound.find(message => message.command === 'configure').game, 'th06');
-    assert.deepEqual(api.getCloudSaveStartedProducts(), ['th06']);
-  } finally {if (releaseFullscreen) releaseFullscreen();}
+    await until(() => requests.includes('v1/me/cloud-saves/th07/sessions'), 'the selected game registers its run');
+    assert.deepEqual(f.outbound.filter(message => message.command === 'configure').map(message => message.game), ['th07']);
+    assert.deepEqual(requests, ['v1/me/cloud-saves', 'v1/me/cloud-saves/th07/sessions']);
+  } finally {releaseFullscreen();}
 });
 
 // Host fallback before Start changes the music choice; the current UI presents
@@ -3475,7 +3574,7 @@ test('th09 profile replay sidebar loads sets on demand and switches within the s
   const group = (duelId, wins, losses) => ({duelId, playedAt:1794884400000, wins, losses, replayCount:1,
     opponent:{username:'bob',displayName:'Bob'}});
   const calls = [];
-  api.setReplayAccountRequest(async (path, options) => {
+  api.setAccountRequest(async (path, options) => {
     calls.push(path);
     if (path === endpoint) return options.query
       ? {duels:[group(second,0,1)],nextCursor:null} : {duels:[group(first,1,0)],nextCursor:cursor};
@@ -3513,7 +3612,7 @@ test('th09 profile replay sidebar loads sets on demand and switches within the s
     assert.ok(set.querySelector('button[aria-current="true"]'));
     await React.act(async () => {set.querySelector('li button:last-child').click();});
     await until(() => f.downloads.at(-1)?.name === name + '.rpyx', 'download uses the readable filename and the actual extension');
-  } finally {api.setReplayAccountRequest(undefined);}
+  } finally {api.setAccountRequest(undefined);}
 });
 
 test('Replay root Back uses real BrowserHistory and folder, move, then manager layers unwind one at a time', async () => {
@@ -4866,18 +4965,30 @@ for(const game of multiplayerGames)test(`${game} prepared room title stays visib
 });
 
 
-test('actual BrowserLauncher: save choice runs after native preparation and before the first launch',async()=>{
- api.setCloudRunProbe(()=>{});let choose;api.setCloudBeforeStartProbe(()=>new Promise(resolve=>{choose=resolve;}));
- const f=await mountBrowser();await start();
- await until(()=>typeof choose==='function','the prepared game reaches save review');
- assert.equal(api.getTestSession().getRuntime().getSnapshot().ready,true);
- assert.equal(commands().includes('launch'),false,'the native game cannot read a selected save until review settles');
- await React.act(async()=>choose('continue'));
- await until(()=>api.getTestSession().getRuntime().getSnapshot().launched,'the browser save starts normally');
- const order=api.getCloudSaveEvents().map(event=>event.type);
- assert.ok(order.indexOf('beforeStart')<order.indexOf('started'));
+test('actual BrowserLauncher: save choice runs after native preparation and before the first launch', async () => {
+  const registration = 'v1/me/cloud-saves/th06/sessions';
+  const {requests} = enableCloudSessions({
+    pending: [{product: 'th06', deviceId: '550e8400-e29b-41d4-a716-446655440000', runId: '550e8400-e29b-41d4-a716-446655440001',
+      baseRevision: 0, startedAt: '2026-11-06T00:00:00.000Z'}],
+  });
+  const f = await mountBrowser({autoReady: false, seedPackages: ['th06']});
+  await until(() => api.testAccountSession.getSnapshot().status === 'member', 'the signed-in player can review saves');
+  await start();
+  await until(() => f.native?.envelope && requests.includes('v1/me/cloud-saves'), 'cloud preflight overlaps game loading');
+  const session = api.getTestSession();
+  const otherDevice = api.translate(session.getSnapshot().locale, 'cloudSave.otherPlayTitle');
+  const asking = () => node('#decisionDialog').open && node('#decisionTitle').textContent === otherDevice;
+  assert.equal(asking(), false, 'save review waits for game preparation');
+  await React.act(async () => f.native.emit('ready'));
+  await until(asking, 'the player must confirm the unfinished save on another device');
+  assert.equal(session.getRuntime().getSnapshot().ready, true);
+  assert.equal(commands().includes('launch'), false, 'the game must wait for the player');
+  assert.equal(requests.includes(registration), false, 'a pending choice cannot register a new run');
+  await click('#decisionConfirm');
+  await until(() => session.getRuntime().getSnapshot().launched && requests.includes(registration),
+    'the browser save starts and registers this run');
+  assert.equal(commands().filter(command => command === 'launch').length, 1);
 });
-
 
 test('game settings open all sections by default and remember manual collapse', async () => {
   await mountBrowser({initial:'/?game=th06&lang=en'});
