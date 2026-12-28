@@ -263,7 +263,7 @@ export const RUNTIME_PROTOCOL_LEGACY_EVENTS = Object.freeze([
  * ACK with an optional feature.
  */
 export const RUNTIME_PROTOCOL_COMMAND_BEHAVIOR = Object.freeze({
-  "prepare-room": Object.freeze({ phase: "prelaunch", response: "required", requirement: "conditional", when: "Native Runtime advertises roomPreview at ready; initialize its real title before room readiness, animate without input/demo, reset RNG and match clocks at start" }),
+  "prepare-room": Object.freeze({ phase: "prelaunch", response: "required", requirement: "conditional", when: "When the Runtime advertises roomPreview, show its title before room readiness. Seated players may adjust supported settings. Suppress demos until launch, then reset RNG and match clocks." }),
   "return-room": Object.freeze({ phase: "live", response: "required", requirement: "conditional", when: "Native Runtime advertises roomReturn at ready; retire gameplay transport and return to its animated room title without replacing the Runtime document" }),
   configure: Object.freeze({ phase: "prelaunch", response: "required", requirement: "required" }),
   resources: Object.freeze({ phase: "ready", response: "required", requirement: "required" }),

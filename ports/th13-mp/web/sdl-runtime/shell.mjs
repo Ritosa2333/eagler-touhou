@@ -22,13 +22,17 @@ addEventListener('resize', invalidateCanvasBox);
 visualViewport?.addEventListener?.('resize', invalidateCanvasBox);
 const canvasRect = () => canvasBox ??= canvas.getBoundingClientRect();
 installContextAttributes(canvas);
+function runtimeInputActive() {
+  return (launched || (roomPreview && options.netplayMode !== 'lan')) && !document.hidden && !stopping &&
+    (!options.netplaySpectator || globalThis.__eaglerSpectatorMenu === true);
+}
 const keyboard = createBrowserKeyboard({
   hostContext: {
     protocol,
     game,
     epoch,
     origin: location.origin,
-    ready: () => launched && !document.hidden && !stopping,
+    ready: runtimeInputActive,
     reset: clearKeyboard,
   },
   accept: code => !!scanCodes[code],
@@ -568,6 +572,7 @@ async function command(m) {
     case 'configure':
       if (launched) throw Error('不能配置正在运行的游戏');
       if (!['ogg', 'none'].includes(m.music)) throw Error('不支持的音乐模式');
+      if (roomPreview) clearKeyboard();
       options = m.options || {};
       music = m.music === 'ogg';
       for (const r of [...(m.sharedResources || []), ...(m.runtimeResources || []), ...(m.resources || [])]) await resource(r);
@@ -578,7 +583,7 @@ async function command(m) {
       for (const r of m.resources || []) await resource(r);
       return {};
     case 'keyboard':
-      if (launched && !document.hidden && !stopping) keyboard.event(m, !!m.down, 'hosted');
+      if (runtimeInputActive()) keyboard.event(m, !!m.down, 'hosted');
       return {};
     case 'keyboard-clear':
       clearKeyboard();
@@ -772,7 +777,7 @@ window.addEventListener('message', e => {
 });
 
 document.addEventListener('visibilitychange', () => {
-  if (launched) {
+  if (launched || roomPreview) {
     clearKeyboard();
     core?._th13_touch_cancel();
     if (!runtimeBuild.multiplayer) core._th13_loop_pause(+document.hidden);
@@ -795,13 +800,13 @@ for (const [event, type] of [['pointerdown', 0], ['pointermove', 1], ['pointerup
 }
 
 for (const event of ['keydown', 'keyup']) window.addEventListener(event, e => {
-  if (!launched || e.altKey || e.metaKey) return;
+  if (!runtimeInputActive() || e.altKey || e.metaKey) return;
   if (keyboard.mapNative(e, event === 'keydown')) {
     e.preventDefault();
     e.stopImmediatePropagation();
     return;
   }
-  if (keyboard.event(e, event === 'keydown')) {
+  if (!roomPreview && keyboard.event(e, event === 'keydown')) {
     e.preventDefault();
     e.stopPropagation();
   }
@@ -819,7 +824,7 @@ window.addEventListener('error', event => {
 });
 window.addEventListener('pagehide', () => {
   clearKeyboard();
-  if (launched) {
+  if (launched || roomPreview) {
     core._th13_loop_stop();
     closeAudio();
   }
