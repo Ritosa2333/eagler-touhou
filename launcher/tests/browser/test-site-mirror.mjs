@@ -92,10 +92,22 @@ try {
   assert.equal(await page.evaluate(async path => (await fetch(path)).text(),runtimePath),'verified wasm bytes');
   assert.ok(requests.some(r => r.node===2 && r.path.endsWith('game.wasm')));
   assert.equal(await page.evaluate(async () => (await (await fetch('runtime-manifest.json')).json()).groups[0].root), root);
+  const readCatalog = cache => page.evaluate(async cache => {
+    const response = await fetch('runtime-manifest.json', {cache}).catch(() => null);
+    return response?.ok ? (await response.json()).groups[0].root : null;
+  }, cache);
+  assert.equal(await readCatalog('no-cache'), root, 'a reachable mirror can verify the program');
+  modes[2] = 'reset';
+  const outageStart = requests.length;
+  assert.equal(await readCatalog('no-cache'), null, 'unreachable mirrors cannot certify a current program');
+  const tried = requests.slice(outageStart).filter(r => r.path === 'runtime-manifest.json').map(r => r.node);
+  assert.deepEqual(new Set(tried), new Set([0, 1, 2]));
+  assert.equal(await readCatalog('no-store'), root, 'offline metadata can still describe the installed publication');
   await page.setOfflineMode(true); await page.reload({waitUntil:'load'});
   assert.equal(await page.$eval('h1',node => node.textContent),'launcher');
   console.log(JSON.stringify({passed:true,entryPolicyRefresh:true,unchangedPolicy304:true,primaryDownUsesSecond:true,restartUsesThird:true,
-    immutableRuntimeUsesThird:true,sameOrigin:true,storagePreserved:true,offlineReload:true,requests}));
+    immutableRuntimeUsesThird:true,unverifiedCatalogRejected:true,offlineMetadataPreserved:true,
+    sameOrigin:true,storagePreserved:true,offlineReload:true,requests}));
 } finally {
   if(browser) await browser.close();
   await Promise.all(servers.map(server => new Promise(resolve => {server.closeAllConnections();server.close(resolve);} )));

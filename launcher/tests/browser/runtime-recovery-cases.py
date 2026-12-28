@@ -36,6 +36,9 @@ def main():
         handler = boot_fixture.Handler
         server, environment = boot_fixture.fixture_server(site)
         try:
+            (site / "site-network.json").write_text(json.dumps({
+                "schema": "eagler-touhou/site-network/1", "mirrors": [],
+            }), encoding="utf-8")
             build_a = boot_fixture.build(site, "a", environment)
             wasm_a = boot_fixture.runtime_file(site, "empty.wasm").read_bytes()
             glue_a = boot_fixture.runtime_file(site, "glue.mjs").read_text(encoding="utf-8")

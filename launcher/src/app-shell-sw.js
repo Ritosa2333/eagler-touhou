@@ -283,7 +283,9 @@ self.addEventListener("fetch", event => {
           return response;
         }, {cache: "no-cache"});
       } catch (error) {
-        if (error?.siteAccessDenied) throw error;
+        // The program selector requests revalidation for room admission and
+        // background updates. An embedded catalog is only offline metadata.
+        if (error?.siteAccessDenied || event.request.cache === "no-cache") throw error;
         return new Response(JSON.stringify(self.__EAGLER_RUNTIME_MANIFEST), {
           headers: {"Content-Type": "application/json", "Cache-Control": "no-store"},
         });
