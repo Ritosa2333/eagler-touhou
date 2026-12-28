@@ -148,8 +148,12 @@ void NativeRoomTransport::Impl::manualSignal(const Json &message, const std::str
         return;
     }
     try {
-        if (type == "udp-switch-prepare" && !candidate)
+        if (type == "udp-switch-prepare" && !candidate) {
+            // Each path has a fresh room key. The agreed game run must survive
+            // both the signaling offer and the host's ENet handshake.
+            if (message.at("runNumber") != roomUdp->Run()) return finishSwitch(false);
             candidate = openNative(message);
+        }
         if (type == "udp-switch-peer" && candidate)
             candidate->SetPunchPeer(message.at("endpoint").get<std::string>());
     } catch (const std::exception &) {
@@ -190,6 +194,7 @@ void NativeRoomTransport::Impl::pumpSwitch()
         candidate->Pump();
         if (candidate->Failed() || candidate->Disconnected()) return finishSwitch(false);
         if (!prepared && candidate->IsOpen()) {
+            if (candidate->Run() != roomUdp->Run()) return finishSwitch(false);
             if (!sendService(Json{{"type","udp-switch-ready"},{"id",attempt}}.dump()))
                 return finishSwitch(false);
             prepared = true;

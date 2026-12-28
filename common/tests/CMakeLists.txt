@@ -37,6 +37,12 @@ if(TARGET eagler::native_webrtc)
 endif()
 
 if(EAGLER_COMMON_NATIVE_ROOM)
+    add_executable(eagler_common_native_room_handoff_test native-room-handoff-test.cpp)
+    target_include_directories(eagler_common_native_room_handoff_test SYSTEM PRIVATE "${eagler_enet_SOURCE_DIR}/include")
+    target_link_libraries(eagler_common_native_room_handoff_test PRIVATE eagler::native_peer_transport eagler::websocket_sdk enet)
+    add_test(NAME eagler-common.native-room-handoff COMMAND eagler_common_native_room_handoff_test)
+    set_tests_properties(eagler-common.native-room-handoff PROPERTIES TIMEOUT 30)
+
     add_executable(eagler_common_native_room_lifecycle_test native-room-lifecycle-test.cpp)
     target_link_libraries(eagler_common_native_room_lifecycle_test PRIVATE eagler::native_peer_transport eagler::websocket_sdk)
     target_compile_definitions(eagler_common_native_room_lifecycle_test PRIVATE EXPECT_WEBRTC=$<BOOL:${EAGLER_COMMON_NATIVE_WEBRTC}>)
