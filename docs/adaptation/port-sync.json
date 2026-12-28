@@ -451,7 +451,29 @@
           ],
           "note": "同步舞的激光转向帧：80–143 帧每 4 帧尝试转向，其余每 8 帧；保留多人版 AimAngle。0–400 帧的转向条件与 ReC98 汇编一致。"
         }
-      ]
+      ],
+      "watches": {
+        "developer-guides": {
+          "paths": [
+            "ADAPTATION.md",
+            "README.md"
+          ],
+          "base": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "996e77e3c6a7ad949b0d12e3d637b356ed72d3fe",
+              "source": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+              "targetHead": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+              "paths": [
+                "ports/th05-mp/ADAPTATION.md",
+                "ports/th05-mp/README.md"
+              ],
+              "note": "两侧验收记录分别归档，保留多人版开发入口与原有验证范围。"
+            }
+          ]
+        }
+      }
     },
     "th075": {
       "normal": "ports/th075",
@@ -561,6 +583,28 @@
                 "ports/th075-mp/web/cpp/sdl/FontDevice.hpp"
               ],
               "note": "两侧改为共享字体的 Unicode 按需渲染，普通版和房间预览的中英文菜单、剧情已验证"
+            }
+          ]
+        },
+        "developer-guides": {
+          "paths": [
+            "ADAPTATION.md",
+            "README.md",
+            "docs/DEVELOPMENT.md"
+          ],
+          "base": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "996e77e3c6a7ad949b0d12e3d637b356ed72d3fe",
+              "source": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+              "targetHead": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+              "paths": [
+                "ports/th075-mp/ADAPTATION.md",
+                "ports/th075-mp/README.md",
+                "ports/th075-mp/docs/DEVELOPMENT.md"
+              ],
+              "note": "两侧验收记录分别归档，保留多人版开发入口与原有验证范围。普通版发布输入说明由普通目录维护。多人版沿用联机开发指南。"
             }
           ]
         }
@@ -879,6 +923,30 @@
         "mergeBases": [
           "48394852c196a48abc296305139327bf1f957c65"
         ]
+      },
+      "watches": {
+        "developer-guides": {
+          "paths": [
+            "ADAPTATION.md",
+            "README.md",
+            "docs/DEVELOPMENT.md"
+          ],
+          "base": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "996e77e3c6a7ad949b0d12e3d637b356ed72d3fe",
+              "source": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+              "targetHead": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+              "paths": [
+                "ports/th08-mp/ADAPTATION.md",
+                "ports/th08-mp/README.md",
+                "ports/th08-mp/docs/DEVELOPMENT.md"
+              ],
+              "note": "两侧验收记录分别归档，保留多人版开发入口与原有验证范围。"
+            }
+          ]
+        }
       }
     },
     "th10": {
@@ -1314,6 +1382,28 @@
           ],
           "base": "d69656c0f3dadf4d1932c645bcaf98c2db6e6500",
           "history": []
+        },
+        "developer-guides": {
+          "paths": [
+            "ADAPTATION.md",
+            "README.md",
+            "docs/DEVELOPMENT.md"
+          ],
+          "base": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "996e77e3c6a7ad949b0d12e3d637b356ed72d3fe",
+              "source": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+              "targetHead": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+              "paths": [
+                "ports/th10-mp/ADAPTATION.md",
+                "ports/th10-mp/README.md",
+                "ports/th10-mp/docs/DEVELOPMENT.md"
+              ],
+              "note": "两侧验收记录分别归档，保留多人版开发入口与原有验证范围。"
+            }
+          ]
         }
       }
     },
@@ -1682,6 +1772,28 @@
                 "ports/th15-mp/web/tests/sdl/render-loading-lifecycle-browser.test.mjs"
               ],
               "note": "多人版同步高清数字图集与小号数字坐标，沿用联机帧保护。"
+            }
+          ]
+        },
+        "developer-guides": {
+          "paths": [
+            "ADAPTATION.md",
+            "README.md",
+            "docs/DEVELOPMENT.md"
+          ],
+          "base": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "996e77e3c6a7ad949b0d12e3d637b356ed72d3fe",
+              "source": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+              "targetHead": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+              "paths": [
+                "ports/th11-mp/ADAPTATION.md",
+                "ports/th11-mp/README.md",
+                "ports/th11-mp/docs/DEVELOPMENT.md"
+              ],
+              "note": "两侧验收记录分别归档，保留多人版开发入口与原有验证范围。"
             }
           ]
         }
@@ -2523,6 +2635,28 @@
               "note": "两版通过共享预设启用各自已有的 SDL 宿主及原生安装规则。MP 构建沿用原生房间传输和 libdatachannel 依赖。"
             }
           ]
+        },
+        "developer-guides": {
+          "paths": [
+            "ADAPTATION.md",
+            "README.md",
+            "docs/DEVELOPMENT.md"
+          ],
+          "base": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "996e77e3c6a7ad949b0d12e3d637b356ed72d3fe",
+              "source": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+              "targetHead": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+              "paths": [
+                "ports/th12-mp/ADAPTATION.md",
+                "ports/th12-mp/README.md",
+                "ports/th12-mp/docs/DEVELOPMENT.md"
+              ],
+              "note": "两侧验收记录分别归档，保留多人版开发入口与原有验证范围。多人版开发指南保留独立入口。"
+            }
+          ]
         }
       }
     },
@@ -2530,7 +2664,33 @@
       "normal": "ports/th128",
       "multiplayer": "ports/th128-mp",
       "base": "5fd2c9187e33ec758aa3870e938d7e450e3a16f3",
-      "history": []
+      "history": [],
+      "watches": {
+        "developer-guides": {
+          "paths": [
+            "ADAPTATION.md",
+            "README.md",
+            "docs/DEVELOPMENT.md",
+            "docs/STATUS.md"
+          ],
+          "base": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "996e77e3c6a7ad949b0d12e3d637b356ed72d3fe",
+              "source": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+              "targetHead": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+              "paths": [
+                "ports/th128-mp/ADAPTATION.md",
+                "ports/th128-mp/README.md",
+                "ports/th128-mp/docs/DEVELOPMENT.md",
+                "ports/th128-mp/docs/STATUS.md"
+              ],
+              "note": "两侧验收记录分别归档，保留多人版开发入口与原有验证范围。多人版在普通核心上应用合作补丁，测试入口留在多人版 README。"
+            }
+          ]
+        }
+      }
     },
     "th13": {
       "normal": "ports/th13",
@@ -4761,6 +4921,26 @@
               "note": "共享妖梦灵击重新开始后的斩击寿命。每席的原有战斗和动画状态继续参加同步与回滚。"
             }
           ]
+        },
+        "developer-guides": {
+          "paths": [
+            "ADAPTATION.md",
+            "README.md"
+          ],
+          "base": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "996e77e3c6a7ad949b0d12e3d637b356ed72d3fe",
+              "source": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+              "targetHead": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+              "paths": [
+                "ports/th13-mp/ADAPTATION.md",
+                "ports/th13-mp/README.md"
+              ],
+              "note": "两侧验收记录分别归档，保留多人版开发入口与原有验证范围。"
+            }
+          ]
         }
       }
     },
@@ -5217,6 +5397,28 @@
               "note": "两版接收核心与 SDL 宿主职责、本地化读取、构建预设与测试，保留多人传输、观战和包身份接线。"
             }
           ]
+        },
+        "developer-guides": {
+          "paths": [
+            "ADAPTATION.md",
+            "README.md",
+            "docs/DEVELOPMENT.md"
+          ],
+          "base": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "996e77e3c6a7ad949b0d12e3d637b356ed72d3fe",
+              "source": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+              "targetHead": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+              "paths": [
+                "ports/th15-mp/ADAPTATION.md",
+                "ports/th15-mp/README.md",
+                "ports/th15-mp/docs/DEVELOPMENT.md"
+              ],
+              "note": "两侧验收记录分别归档，保留多人版开发入口与原有验证范围。"
+            }
+          ]
         }
       }
     },
@@ -5618,6 +5820,28 @@
                 "ports/th17-mp/portable/package-eagler.mjs"
               ],
               "note": "普通版仅复用公共 CP932 生成器，输出与原生成器字节一致，多人版无行为变化"
+            }
+          ]
+        },
+        "developer-guides": {
+          "paths": [
+            "ADAPTATION.md",
+            "README.md",
+            "docs/DEVELOPMENT.md"
+          ],
+          "base": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "996e77e3c6a7ad949b0d12e3d637b356ed72d3fe",
+              "source": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+              "targetHead": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+              "paths": [
+                "ports/th17-mp/ADAPTATION.md",
+                "ports/th17-mp/README.md",
+                "ports/th17-mp/docs/DEVELOPMENT.md"
+              ],
+              "note": "两侧验收记录分别归档，保留多人版开发入口与原有验证范围。"
             }
           ]
         }
