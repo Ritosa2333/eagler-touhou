@@ -590,31 +590,6 @@
          if (!difference) {
              plan.supported = false;
              plan.reason = "selector2 angle delta exceeds the implemented normalization domain";
---- a/src/game/EnemyDropRules.cpp
-+++ b/src/game/EnemyDropRules.cpp
-@@ -3,12 +3,6 @@
- #include <cmath>
- 
- namespace th128::enemy {
--int upgradeFrozenPointDrops(DropState& drops) noexcept {
--    if(drops.words[0]==2)drops.words[0]=4;
--    drops.words[4]=drops.words[2];
--    drops.words[2]=0;
--    return drops.words[0];
--}
- void resetAdditionalDrops(DropState& drops) noexcept {std::fill(drops.words.begin()+1,drops.words.end(),0);}
- bool setDropWord(DropState& drops,int index,int value) noexcept {
-     if(index<0||std::size_t(index)>=drops.words.size())return false;
---- a/src/game/EnemyDropRules.hpp
-+++ b/src/game/EnemyDropRules.hpp
-@@ -4,7 +4,6 @@
- 
- namespace th128::enemy {
- struct DropState {std::array<std::int32_t,11> words{};float width=0,height=0;};
--int upgradeFrozenPointDrops(DropState& drops) noexcept;
- void resetAdditionalDrops(DropState& drops) noexcept;
- bool setDropWord(DropState& drops,int index,int value) noexcept;
- bool setDropSpread(DropState& drops,float width,float height) noexcept;
 --- a/src/game/EnemyRules.cpp
 +++ b/src/game/EnemyRules.cpp
 @@ -174,7 +174,7 @@
@@ -2830,7 +2805,7 @@
              phaseSwitched=phaseTransitions_.size()!=transitions;
              if(!entity.state.active){retireLocal(entity);return error_.empty();}
              entity.state.lifeWords[2]=entity.state.lifeWords[0];entity.state.lifeWords[4]=0;
-@@ -652,14 +637,19 @@
+@@ -652,7 +637,6 @@
                  if(entity.state.flags&0x1000000u){
                      if(!phaseSwitched)return fail("registered boss death/phase continuation has no authored target");
                  }else{
@@ -2838,21 +2813,7 @@
                      if(!additionalDropsSupported_&&std::any_of(entity.state.drops.words.begin()+1,entity.state.drops.words.end(),[](auto count){return count!=0;}))
                          return fail("unimplemented additional drop list lifecycle at 0x4148e0");
                      if(!enemyDeathHost_)return fail("unimplemented enemy death lifecycle at 0x417370");
-                     try{if(!enemyDeathHost_(entity.state,reason)||!reason.empty()||!error_.empty())return fail(reason.empty()?"enemy death host rejected":reason);}
-                     catch(...){return fail("enemy death host threw");}
-                     if(additionalDropsSupported_)enemy::resetAdditionalDrops(entity.state.drops);
--                    if(!runDeathSubroutine(entity))return false;
-+                    if(!entity.deathSubroutine.empty()){
-+                        const std::string target=entity.deathSubroutine;
-+                        entity.state.entry=target;entity.state.active=true;
-+                        if(!entity.vm->start(target,std::uint8_t(1u<<difficulty_)))return fail("original463 deathscript VM restart failed: "+target);
-+                        if(!run(entity,false))return false;
-+                        entity.deathSubroutine.clear();
-+                    }
-                     retireLocal(entity);return error_.empty();
-                 }
-             }
-@@ -667,9 +657,10 @@
+@@ -667,9 +651,10 @@
          }
      }
      if(!phaseSwitched&&!advancePhase(entity))return false;
@@ -2866,7 +2827,7 @@
          std::string reason;
          try{if(!enemyContactHost_(entity.state,entity.hurtbox,reason)||!reason.empty()||!error_.empty())
              return fail(reason.empty()?"enemy body contact host rejected":reason);}
-@@ -696,14 +687,12 @@
+@@ -696,14 +681,12 @@
              auto binding=entity.animation;binding.bank=entity.state.animationBanks[0];
              const auto request=enemy::animationSlot(binding,0,int(script),entity.state.flags);
              if(!request)return fail("invalid original primary motion animation binding");
@@ -2883,7 +2844,7 @@
          }
      }
      if(enemyHitFeedbackHost_){
-@@ -880,11 +869,7 @@
+@@ -880,11 +863,7 @@
      state.originalIdentifier=originalIdentities_.construct();
      if(request.mode==1)state.flags|=0x100000U;
      if(request.life>=1000)state.flags|=0x80000000U;
@@ -2896,7 +2857,7 @@
      state.life=request.life;state.score=request.score;state.drop=request.drop;
      state.drops.words[0]=request.drop;
      state.lifeWords={std::uint32_t(request.life),std::uint32_t(request.life),0,0,0,0};
-@@ -898,7 +883,7 @@
+@@ -898,7 +877,7 @@
      {
          std::string hostDomainError;
          if(!entity->vm->enableOriginalHostMissDomain(hostDomainError))return fail(hostDomainError),nullptr;
@@ -2905,7 +2866,7 @@
      }
      auto* result=entity.get();
      entities_.push_back(std::move(entity));
-@@ -911,14 +896,6 @@
+@@ -911,14 +890,6 @@
          const bool success=localEnemyPasses_?updateLocal(*result):run(*result);
          --birthDepth_;
          if(!success)return nullptr;
@@ -2920,7 +2881,7 @@
          if(localEnemyPasses_&&result->state.active)appendLocal(*result);
      }
      return result;
-@@ -970,7 +947,7 @@
+@@ -970,7 +941,7 @@
      }
      if(identifier==-9944){
          if(!playerAimConfigured_)return std::nullopt;
@@ -2929,7 +2890,7 @@
          if(!std::isfinite(dx)||!std::isfinite(dy))return std::nullopt;
          const float distance=float(std::sqrt(double(dx*dx+dy*dy)));
          if(!std::isfinite(distance))return std::nullopt;
-@@ -1009,7 +986,10 @@
+@@ -1009,7 +980,10 @@
          }
          return std::nullopt;
      }
@@ -2941,7 +2902,7 @@
      if(identifier==-9959)return ecl::Value::integer(difficulty_);
      if(identifier>=-9953&&identifier<=-9950)return ecl::Value::integer(difficulty_==identifier+9953);
      if(identifier>=-9985&&identifier<=-9982)return ecl::Value::integer(std::bit_cast<std::int32_t>(entity.variables[std::size_t(identifier+9985)]));
-@@ -1025,7 +1005,7 @@
+@@ -1025,7 +999,7 @@
          if(identifier==-10000)return ecl::Value::integer(std::int32_t(random_.next32()&0x7FFFFFFF));
          return std::nullopt;
      }
@@ -2950,7 +2911,7 @@
      if(identifier==-9963||identifier==-9962){
          const std::uint32_t owner=bosses_.owners[0];
          if(owner)
-@@ -1048,34 +1028,12 @@
+@@ -1048,34 +1022,12 @@
      case -9981:case -9980:return ecl::Value::floating(std::bit_cast<float>(entity.variables[std::size_t(4+identifier+9981)]));
      case -9989:{
          if(!bulletsConfigured_)return std::nullopt;
@@ -2986,7 +2947,7 @@
  }
  
  bool StageWorld::host(Entity& entity,ecl::HostCall& call) {
-@@ -1083,13 +1041,24 @@
+@@ -1083,13 +1035,24 @@
      const auto opcode=instruction.opcode;
      const auto fixed=[&](std::size_t parameters){return instruction.parameterCount==parameters&&instruction.rawWords.size()==parameters;};
      if(opcode==418){
@@ -3015,7 +2976,7 @@
      }
      if(opcode==426){
          float radius=0;if(!fixed(1)||!call.readFloat(0,radius)||!std::isfinite(radius))return false;
-@@ -1266,7 +1235,7 @@
+@@ -1266,7 +1229,7 @@
          if(*liveLasers!=0){
              if(!laserHost_)return fail("ECL445 live count has no current typed laser owner");
              std::string reason;
@@ -3024,7 +2985,7 @@
          }
          return true;
      }
-@@ -1356,7 +1325,7 @@
+@@ -1356,7 +1319,7 @@
          if(!fixed(3))return false;
          if(!entity.movementArea)return fail("enemy312 requires explicit original404 movement area");
          if(!playerAimConfigured_)return fail("enemy312 requires explicit actual player context");
@@ -3033,7 +2994,7 @@
          if(!direction)return fail("unsupported enemy312 original direction domain");
          std::int32_t mode=0,duration=0;float speed=0;
          if(!call.readInteger(1,mode)||!call.readFloat(2,speed)||!call.readInteger(0,duration))return false;
-@@ -1496,6 +1465,7 @@
+@@ -1496,6 +1459,7 @@
      if(opcode==411){
          std::int32_t life=0;
          if(!fixed(1)||!call.readInteger(0,life))return false;
@@ -3041,7 +3002,7 @@
          enemy::setLife(entity.state.lifeWords,entity.state.flags,life);entity.state.life=life;return true;
      }
      if(opcode==22) {
-@@ -1581,7 +1551,7 @@
+@@ -1581,7 +1545,7 @@
          std::string error;
          const auto profile=bulletProfiles_.find(emitter.type);
          if(profile==bulletProfiles_.end())return fail("unimplemented bullet type profile: "+std::to_string(emitter.type));
@@ -3050,7 +3011,7 @@
          entity.emitters[std::size_t(slot)]=emitter;
          entity.state.emitter0=entity.emitters[0];
          return true;
-@@ -1616,7 +1586,7 @@
+@@ -1616,7 +1580,7 @@
          for(const auto* source:eligible){
              const auto origin=bullet::emissionOrigin(emitter,source->state.position);
              emitter.positionX=origin.x;emitter.positionY=origin.y;emitter.positionZ=origin.z;
@@ -3059,26 +3020,7 @@
          }
          entity.state.emitter0=emitter;
          return true;
-@@ -1814,18 +1784,6 @@
-     entity.variables[4]=std::bit_cast<std::uint32_t>(plan.nextVariable4);
-     return true;
- }
--bool StageWorld::runDeathSubroutine(Entity& entity) {
--    if(entity.deathSubroutine.empty())return true;
--    const auto target=entity.deathSubroutine;
--    entity.state.entry=target;
--    entity.state.active=true;
--    if(!entity.vm->start(target,std::uint8_t(1u<<difficulty_)))
--        return fail("original463 deathscript VM restart failed: "+target);
--    if(!run(entity,false))return false;
--    entity.deathSubroutine.clear();
--    return true;
--}
--
- bool StageWorld::run(Entity& entity,bool allowEnemyCallback) {
-     const auto result=entity.vm->runTick();
-     instructionsThisTick_+=result.instructions;
-@@ -1849,7 +1807,16 @@
+@@ -1849,7 +1813,16 @@
      if(bullets_.activeCount()!=0&&!bullets_.hasUpdater())return fail("bullet update collision/animation/ETEX scheduling is not implemented");
      operationError_.clear();
      instructionsThisTick_=0;
@@ -3096,7 +3038,7 @@
      executing_=true;
      if(localEnemyPasses_) {
          auto* current=localHead_;
-@@ -1881,6 +1848,7 @@
+@@ -1881,6 +1854,7 @@
              }
              if(!ready&&activeThpracChapter_&&thpracTerminalDrain_){std::string reason;ready=thpracTerminalDrain_(reason);if(!ready&&!reason.empty())fail(reason);}
              if(!ready&&replayTerminalDrain_){std::string reason;ready=replayTerminalDrain_(reason);if(!ready&&!reason.empty())fail(reason);}
@@ -3146,14 +3088,14 @@
      EclEffectHost eclEffectHost_;
      std::array<int,2> sceneControl_{};
      MessageStart messageStart_;
-@@ -267,13 +260,11 @@
+@@ -267,13 +260,12 @@
      Entity* create(const enemy::SpawnRequest& request,bool root);
      bool install(Entity& entity);
      bool host(Entity& entity,ecl::HostCall& call);
 -    bool clearForMessage();
      std::optional<ecl::Value> reference(Entity& entity,std::int32_t identifier,bool floating);
      bool run(Entity& entity,bool allowEnemyCallback=true);
--    bool runDeathSubroutine(Entity& entity);
+     bool runDeathSubroutine(Entity& entity);
      bool runEnemyCallback(Entity& entity);
      bool updateLocal(Entity& entity);
 -    bool advancePhase(Entity& entity,bool immediate=false,bool iceDamage=false);
