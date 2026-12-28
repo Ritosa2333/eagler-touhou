@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {runtimeSource} from './ports/runtime-sources.mjs';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { resolve, dirname, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,7 +28,7 @@ export function selectedPaths(game, variant = 'normal') {
   const repositories = variants.flatMap(name => {
     const definition = entry.variants[name];
     if (!definition || !['normal', 'multiplayer'].includes(name)) throw new Error(`${game} 没有 ${name} 构建。`);
-    const owner = definition.workspaceRepository ?? entry.workspaceRepository;
+    const {owner} = runtimeSource(game, name, entry, workspace.repositories);
     return [owner, ...(workspace.checkoutDependencies[owner] ?? [])];
   });
   const directories = repositories.map(name => {
@@ -53,7 +54,7 @@ function main(args) {
   if (command === 'list') {
     console.log('作品\t单人源码\tMP 源码');
     for (const [id, entry] of Object.entries(builds.games)) {
-      const path = name => entry.variants[name] ? workspace.repositories[entry.variants[name].workspaceRepository ?? entry.workspaceRepository] : '—';
+      const path = name => entry.variants[name] ? runtimeSource(id, name, entry, workspace.repositories).directory : '—';
       console.log(`${id}\t${path('normal')}\t${path('multiplayer')}`);
     }
   } else if (command === 'paths' || command === 'select') {

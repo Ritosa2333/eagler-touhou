@@ -71,6 +71,7 @@
       "assetRootVariable": "TH06_ASSET_ROOT",
       "variants": {
         "development": {
+          "sameSourceAs": "normal",
           "features": {
             "thcrap": true,
             "thprac": false
@@ -80,6 +81,7 @@
           }
         },
         "external": {
+          "sameSourceAs": "normal",
           "features": {
             "thcrap": true,
             "thprac": false
@@ -100,6 +102,7 @@
           }
         },
         "multiplayer": {
+          "sameSourceAs": "normal",
           "features": {
             "thcrap": "configurable",
             "thprac": false
@@ -121,6 +124,7 @@
       "assetRootVariable": "TH07_ASSET_ROOT",
       "variants": {
         "development": {
+          "sameSourceAs": "normal",
           "features": {
             "thcrap": true,
             "thprac": false
@@ -130,6 +134,7 @@
           }
         },
         "external": {
+          "sameSourceAs": "normal",
           "features": {
             "thcrap": true,
             "thprac": false
@@ -150,6 +155,7 @@
           }
         },
         "multiplayer": {
+          "sameSourceAs": "normal",
           "features": {
             "thcrap": "configurable",
             "thprac": false
@@ -215,6 +221,7 @@
           "cache": {}
         },
         "multiplayer": {
+          "sameSourceAs": "normal",
           "features": {
             "thcrap": true,
             "thprac": false
@@ -565,6 +572,7 @@
           "cache": {}
         },
         "multiplayer": {
+          "sameSourceAs": "normal",
           "sourceBuild": {
             "build": [
               "scripts/build-eagler.mjs",
@@ -591,6 +599,7 @@
           "cache": {}
         },
         "multiplayer": {
+          "sameSourceAs": "normal",
           "features": {
             "thcrap": false,
             "thprac": false
@@ -618,6 +627,7 @@
           "cache": {}
         },
         "multiplayer": {
+          "sameSourceAs": "normal",
           "features": {
             "thcrap": false,
             "thprac": false
@@ -645,6 +655,7 @@
           "cache": {}
         },
         "multiplayer": {
+          "sameSourceAs": "normal",
           "features": {
             "thcrap": false,
             "thprac": false
@@ -672,6 +683,7 @@
           "cache": {}
         },
         "multiplayer": {
+          "sameSourceAs": "normal",
           "features": {
             "thcrap": false,
             "thprac": false

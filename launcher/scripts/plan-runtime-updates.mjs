@@ -1,3 +1,4 @@
+import {runtimeSource} from '../../tools/ports/runtime-sources.mjs';
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
@@ -191,10 +192,8 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
     ? !isDeepStrictEqual(resourcePolicy(previousProduct, previousContent?.[game], published),
         resourcePolicy(product, nextContent?.[game], published))
     : !isDeepStrictEqual(previousProduct, product);
-  const owners = Object.values(next?.variants ?? {}).map(variant => {
-    const owner = variant.workspaceRepository ?? next.workspaceRepository;
-    const path = nextWorkspace[owner];
-    if (!path) throw new Error(`${game}: Runtime owner ${owner} is missing from the workspace`);
+  const owners = Object.keys(next?.variants ?? {}).map(variant => {
+    const {owner, directory: path} = runtimeSource(game, variant, next, nextWorkspace);
     return { path, moved: path !== previousWorkspace[owner] };
   });
   const ownerMoved = owners.some(owner => owner.moved);

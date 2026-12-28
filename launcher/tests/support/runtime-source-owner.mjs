@@ -1,3 +1,4 @@
+import {runtimeSource} from '../../../tools/ports/runtime-sources.mjs';
 import {execFileSync} from 'node:child_process';
 import {existsSync,readFileSync,realpathSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -16,12 +17,10 @@ export function runtimeSourceOwner({source,game,multiplayer=false}) {
     const layout=JSON.parse(readFileSync(layoutPath,'utf8'));
     const builds=JSON.parse(readFileSync(resolve(root,'launcher/config/runtime-builds.json'),'utf8'));
     const variant=multiplayer?'multiplayer':'normal';
-    const entry=builds.games[game],definition=entry?.variants[variant];
-    if(!definition)throw Error(`Unknown Runtime source: ${game}/${variant}`);
-    const component=definition.workspaceRepository??entry.workspaceRepository;
-    const expected=realpathSync(resolve(root,layout.repositories[component]));
+    const {directory}=runtimeSource(game,variant,builds.games[game],layout.repositories);
+    const expected=realpathSync(resolve(root,directory));
     if(source!==expected)throw Error(`${game}/${variant} requires declared source ${expected}; received ${source}`);
-    return {...owner,layout:'monorepo',component:layout.repositories[component],common:resolve(root,layout.repositories.common)};
+    return {...owner,layout:'monorepo',component:directory,common:resolve(root,layout.repositories.common)};
   }
   if(['th08','th10','th11','th15'].includes(game)&&branch!==(multiplayer?'eagler-mp':'eagler'))throw Error(`${game} requires ${multiplayer?'eagler-mp':'eagler'}; received ${branch||'detached HEAD'}`);
   return owner;

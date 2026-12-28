@@ -1,3 +1,4 @@
+import {runtimeSource} from '../../tools/ports/runtime-sources.mjs';
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { loadSourceLayout } from "./source-layout.mjs";
@@ -22,12 +23,13 @@ export async function planRuntimeSourceBuild(options = {}, context = {}) {
   const layout = context.layout ?? loadSourceLayout(launcherRoot(), { environment });
   const config = context.config ?? await loadRuntimeBuildConfig();
   const { game, variant = "normal" } = options;
-  const entry = config.games[game], definition = entry?.variants[variant];
-  if (!definition) throw new Error(`unknown Runtime build: ${game}/${variant}`);
-  const recipe = { ...entry.sourceBuild, ...definition.sourceBuild };
-  if (!["cmake", "node", "managed-import"].includes(recipe.kind)) throw new Error(`source build is not declared: ${game}/${variant}`);
-  const owner = definition.workspaceRepository ?? entry.workspaceRepository;
+  const {owner, recipe, definition} = runtimeSource(game, variant, config.games[game], layout.repositories);
+  if (!recipe) throw new Error(`source build is not declared: ${game}/${variant}`);
   const source = resolve(options.source ?? layout.path(owner));
+  if (options.source && source !== layout.path(owner) &&
+      Object.keys(layout.repositories).some(key => source === layout.path(key))) {
+    throw new Error(`${game}/${variant} requires declared source ${layout.path(owner)}; received ${source}`);
+  }
   requireDirectoryInput(source, recipe.kind === "cmake" ? "CMakeLists.txt" : recipe.build[0], `${game}/${variant} source`);
   const jobs = Number(options.jobs ?? 4);
   if (!Number.isSafeInteger(jobs) || jobs < 1 || jobs > 64) throw new Error("jobs must be an integer from 1 to 64");

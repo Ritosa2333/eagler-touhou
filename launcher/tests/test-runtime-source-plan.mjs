@@ -126,8 +126,8 @@ test("release planning separates publication changes from game compilation", asy
   try {
     git("init", "-q");
     await put("launcher/config/runtime-builds.json", JSON.stringify({defaults: {}, games: {
-      th08: {workspaceRepository: "port", sourceBuild: {commonInputs: ['formats/fixture.mjs']}, variants: {normal: {}}},
-      th03: {workspaceRepository:"classic",variants:{normal:{},multiplayer:{}}},
+      th08: {workspaceRepository: "port", sourceBuild: {kind: 'node', build: ['portable/build.mjs'], commonInputs: ['formats/fixture.mjs']}, variants: {normal: {}}},
+      th03: {workspaceRepository:"classic",variants:{normal:{},multiplayer:{sameSourceAs:"normal"}}},
       th10: {workspaceRepository: "alignment", variants: {normal: {}}},
     }}));
     await put("launcher/config/workspace.json", JSON.stringify({repositories: {port: "ports/th08", alignment: "ports/th10", classic:"ports/th03"}}));
@@ -148,6 +148,8 @@ test("release planning separates publication changes from game compilation", asy
     await put("common/include/shared-a.hpp", '#include "shared-b.hpp"');
     await put("common/include/shared-b.hpp", '// shared before');
     await put("common/formats/fixture.mjs", "// codec before");
+    await mkdir(resolve(root, "tools/ports"), {recursive: true});
+    await copyFile(new URL('../../tools/ports/runtime-sources.mjs', import.meta.url), resolve(root, 'tools/ports/runtime-sources.mjs'));
     await mkdir(resolve(root, "launcher/scripts"), {recursive: true});
     const script = resolve(root, "launcher/scripts/plan-runtime-updates.mjs");
     await copyFile(new URL("../scripts/plan-runtime-updates.mjs", import.meta.url), script);
@@ -290,7 +292,8 @@ try {
   for (const [game, entry] of Object.entries(config.games)) {
     for (const [variant, definition] of Object.entries(entry.variants)) {
       if (!["normal", "multiplayer"].includes(variant)) continue;
-      const source = layout.path(definition.workspaceRepository ?? entry.workspaceRepository);
+      const source = layout.path(variant === 'normal' || definition.sameSourceAs === 'normal'
+        ? entry.workspaceRepository : definition.workspaceRepository);
       const recipe = { ...entry.sourceBuild, ...definition.sourceBuild };
       if (!recipe.kind) {
         // Prebuilt-only products do not yet declare a source builder.
@@ -325,6 +328,8 @@ try {
       plans.push(plan);
     }
   }
+  await assert.rejects(planRuntimeSourceBuild({game: 'th10', variant: 'multiplayer', emsdk: sdk,
+    source: layout.path('th10')}, context), /requires declared source/);
   const th16 = plans.find(plan => plan.game === "th16");
   assert.equal(th16.variant, "normal");
   assert.equal(th16.source, layout.path("th16"));

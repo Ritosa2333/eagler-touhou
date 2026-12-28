@@ -24,8 +24,8 @@ test('an ordinary fix schedules its independently maintained MP source', () => {
 });
 test('shared common changes schedule every declared Runtime consumer', () => {
   const affected = affectedComponents(['common/include/eagler/netplay/NetplayCore.hpp'], workspace, builds);
-  for (const entry of Object.values(builds.games)) for (const variant of Object.values(entry.variants))
-    assert(affected.includes(workspace.repositories[variant.workspaceRepository ?? entry.workspaceRepository]));
+  for (const path of Object.values(workspace.repositories).filter(path => path.startsWith('ports/')))
+    assert(affected.includes(path));
   assert(affected.includes('common'));
   for (const name of ['relay', 'turn', 'telemetry']) assert(affected.includes(workspace.repositories[name]));
 });

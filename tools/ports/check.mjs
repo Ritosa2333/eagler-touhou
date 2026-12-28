@@ -11,7 +11,7 @@ import {STATUS_SCHEMA, checkStates, retainedVerification, validateStatusReport, 
 import {adaptationMarkdown, preserveManualEvidence, portDefinitions, notApplicable} from '../docs/new-adaptation.mjs';
 
 const spec = JSON.parse(readFileSync(resolve(root, 'docs/adaptation/checklist.json'), 'utf8'));
-const ownSources = ['tools/ports/check.mjs','tools/ports/inputs.mjs','tools/ports/runtime-contracts.mjs',
+const ownSources = ['tools/ports/check.mjs','tools/ports/inputs.mjs','tools/ports/runtime-sources.mjs','tools/ports/runtime-contracts.mjs',
   'launcher/scripts/test-selected.mjs','tools/ports/status.mjs','tools/ports/shared-checks.json','tools/build/runtime-inputs.mjs',
   'docs/adaptation/checklist.json','tools/docs/new-adaptation.mjs',
   'launcher/config/runtime-builds.json','launcher/config/workspace.json','launcher/src/contracts/runtime-protocol.mts',

@@ -1,3 +1,4 @@
+import {runtimeSource} from './runtime-sources.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createReadStream} from 'node:fs';
@@ -17,9 +18,8 @@ export function buildRuntimeTestTargets(products, builds, workspace) {
     const build = builds.games[game];
     assert.equal(!!build.variants.multiplayer, !!product.multiplayerRuntime, `${game}: multiplayer build mismatch`);
     return ['normal', ...(product.multiplayerRuntime ? ['multiplayer'] : [])].map(variant => {
-      const owner = build.variants[variant]?.workspaceRepository ?? build.workspaceRepository;
-      assert.ok(build.variants[variant] && workspace.repositories[owner], `${game}/${variant}: missing source owner`);
-      return {game, variant, directory: workspace.repositories[owner], inputProfile: product.inputProfile ?? 'standard',
+      const {directory} = runtimeSource(game, variant, build, workspace.repositories);
+      return {game, variant, directory, inputProfile: product.inputProfile ?? 'standard',
         gameplay: variant === 'multiplayer' ? product.multiplayer?.gameplay : null};
     });
   });

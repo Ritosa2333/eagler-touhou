@@ -105,6 +105,29 @@ test('opt-in products join coverage when configured and cannot replace required 
   assert.throws(() => targets({stable: build, preview: {...build, workspaceRepository: 'missing'}}), /missing source owner/);
 });
 
+test('a missing compiler recipe cannot turn a source target into a prebuilt game', () => {
+  const game = Object.keys(builds.games).find(id => builds.games[id].builder === 'cmake');
+  const entry = structuredClone(builds.games[game]);
+  const select = () => buildRuntimeTestTargets({[game]: PRODUCT_GAMES[game]}, {games: {[game]: entry}}, layout);
+  delete entry.sourceBuild;
+  assert.throws(select, /source build/);
+  entry.sourceBuild = {kind: 'unknown'};
+  assert.throws(select, /source build/);
+});
+
+test('a separate multiplayer target never silently falls back to normal', () => {
+  for (const game of Object.keys(pairs)) {
+    const product = {[game]: PRODUCT_GAMES[game]};
+    const entry = structuredClone(builds.games[game]);
+    const select = () => buildRuntimeTestTargets(product, {games: {[game]: entry}}, layout);
+    assert.equal(select().find(row => row.variant === 'multiplayer').directory, pairs[game].multiplayer);
+    delete entry.variants.multiplayer.workspaceRepository;
+    assert.throws(select, Error, game);
+    entry.variants.multiplayer.workspaceRepository = entry.workspaceRepository;
+    assert.throws(select, Error, game);
+  }
+});
+
 test('a private manifest cannot shrink required coverage or repeat a Runtime', async () => {
   const required = await runtimeTestTargets({game: 'th12'}), targets = required.map(input);
   assert.deepEqual(selectRuntimeInputs({targets}, required), targets);

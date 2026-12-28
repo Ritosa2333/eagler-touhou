@@ -1,3 +1,4 @@
+import {runtimeSource} from './runtime-sources.mjs';
 import {existsSync, readFileSync, readdirSync} from 'node:fs';
 import {resolve, relative, sep} from 'node:path';
 import {execFileSync} from 'node:child_process';
@@ -31,12 +32,12 @@ export function targets({game, variant = 'both'} = {}) {
     for (const name of variant === 'both' ? ['normal', 'multiplayer'] : [variant]) {
       const definition = entry.variants[name];
       if (!definition) {if (game && variant !== 'both') throw new Error(`${game} has no ${variant} build`); continue;}
-      if (entry.builder === 'prebuilt' && entry.sourceBuild == null && definition.sourceBuild == null) {
+      const target = runtimeSource(id, name, entry, layout.repositories);
+      if (!target.recipe) {
         if (game) throw new Error(`${id}/${name}: source build is not declared; use a prebuilt Runtime Release`);
         continue;
       }
-      result.push({game:id, variant:name, directory:layout.repositories[definition.workspaceRepository ?? entry.workspaceRepository],
-        recipe:{...entry.sourceBuild, ...definition.sourceBuild}, definition});
+      result.push(target);
     }
   }
   return result;

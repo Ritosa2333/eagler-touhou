@@ -1,3 +1,4 @@
+import {runtimeSource, sourceBuildKinds} from '../../tools/ports/runtime-sources.mjs';
 import { readFile } from "node:fs/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { PRODUCT_GAMES } from "./contracts/product-catalog.mjs";
@@ -30,7 +31,7 @@ function validateCache(cache, label) {
 
 function validateSourceBuild(value, label, partial = false) {
   if (value == null) return;
-  if (!plainObject(value) || ((!partial || value.kind != null) && !["cmake", "node", "managed-import"].includes(value.kind))) {
+  if (!plainObject(value) || ((!partial || value.kind != null) && !sourceBuildKinds.includes(value.kind))) {
     throw new Error(`${label} invalid sourceBuild`);
   }
   if (value.build != null && (!Array.isArray(value.build) || !value.build.length ||
@@ -70,9 +71,6 @@ export function validateRuntimeBuildConfig(config) {
     const label = `runtime build ${game}`;
     if (!plainObject(entry) || !["cmake", "prebuilt"].includes(entry.builder)) throw new Error(`${label} has invalid builder`);
     validateSourceBuild(entry.sourceBuild, label);
-    if (typeof entry.workspaceRepository !== "string" || !WORKSPACE_REPOSITORIES[entry.workspaceRepository]) {
-      throw new Error(`${label} workspaceRepository is required`);
-    }
     if (!plainObject(entry.variants) || !entry.variants.normal) throw new Error(`${label} normal variant is required`);
     if (entry.builder === "cmake" && (typeof entry.assetRootVariable !== "string" || !/^TH\d+_ASSET_ROOT$/.test(entry.assetRootVariable))) {
       throw new Error(`${label} assetRootVariable is required for CMake builds`);
@@ -80,10 +78,7 @@ export function validateRuntimeBuildConfig(config) {
     for (const [variant, definition] of Object.entries(entry.variants)) {
       const variantLabel = `${label}/${variant}`;
       if (!plainObject(definition) || !plainObject(definition.features)) throw new Error(`${variantLabel} features are required`);
-      if (definition.workspaceRepository != null &&
-          (typeof definition.workspaceRepository !== "string" || !WORKSPACE_REPOSITORIES[definition.workspaceRepository])) {
-        throw new Error(`${variantLabel} workspaceRepository must name a declared workspace repository`);
-      }
+      runtimeSource(game, variant, entry, WORKSPACE_REPOSITORIES);
       validateFeaturePolicy(definition.features.thcrap, `${variantLabel} thcrap`);
       validateFeaturePolicy(definition.features.thprac, `${variantLabel} thprac`);
       validateCache(definition.cache, variantLabel);
@@ -108,11 +103,8 @@ export async function getRuntimeBuildProfile(game, variant = "normal") {
   const config = await loadRuntimeBuildConfig();
   const gameEntry = config.games[game];
   if (!gameEntry) throw new Error(`unknown Runtime game: ${game}`);
-  const definition = gameEntry.variants[variant];
-  if (!definition) throw new Error(`${game}: unknown Runtime build variant: ${variant}`);
-  return { game, variant, ...gameEntry,
-    workspaceRepository: definition.workspaceRepository ?? gameEntry.workspaceRepository,
-    definition, defaults: config.defaults };
+  const {owner, definition} = runtimeSource(game, variant, gameEntry, WORKSPACE_REPOSITORIES);
+  return { game, variant, ...gameEntry, workspaceRepository: owner, definition, defaults: config.defaults };
 }
 
 function resolveFeature(policy, override, label) {

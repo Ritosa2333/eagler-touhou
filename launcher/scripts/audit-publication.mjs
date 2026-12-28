@@ -90,8 +90,7 @@ if (workspaceAudit) {
   // Source publication must also run in a clean checkout before contracts or
   // frontend dependencies have been generated.
   if(config.schema!=='eagler-touhou/runtime-builds/1'||!config.games)throw Error('Invalid Runtime build ownership');
-  const gameOwners = [...new Set(sourceTargets().map(target =>
-    target.definition.workspaceRepository ?? config.games[target.game].workspaceRepository))];
+  const gameOwners = [...new Set(sourceTargets().map(target => target.owner))];
   gameOwners.push('common');
   gameOwners.push(...['relay','turn','telemetry'].filter(owner=>WORKSPACE_REPOSITORIES[owner]));
   workspaceChecked = [

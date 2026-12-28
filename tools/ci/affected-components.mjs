@@ -1,3 +1,4 @@
+import {runtimeSource} from '../ports/runtime-sources.mjs';
 import {readFile, appendFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {resolve} from 'node:path';
@@ -5,7 +6,7 @@ import {pathToFileURL} from 'node:url';
 import {frontendInputs} from '../workspace.mjs';
 
 export function frontendAffected(files) {
-  const inputs = [...frontendInputs, 'tools/workspace.mjs', 'tools/browser/', 'tools/testing/', 'tools/ci/', '.github/workflows/'];
+  const inputs = [...frontendInputs, 'tools/ports/runtime-sources.mjs', 'tools/workspace.mjs', 'tools/browser/', 'tools/testing/', 'tools/ci/', '.github/workflows/'];
   return files === null || files.some(file =>
     inputs.some(input => input.endsWith('/') ? file.startsWith(input) : file === input));
 }
@@ -18,14 +19,14 @@ export function affectedComponents(files, workspace, builds) {
   if (files === null) return all.sort();
   const affected = new Set(['launcher']);
   if (files.some(file => file.startsWith('common/') || file.startsWith('tools/build/') ||
-      file.startsWith('launcher/config/'))) return all.sort();
+      file.startsWith('launcher/config/') || file === 'tools/ports/runtime-sources.mjs')) return all.sort();
   for (const directory of runtimes) if (files.some(file => file === directory || file.startsWith(directory + '/'))) affected.add(directory);
   for (const directory of services) if (files.some(file => file === directory || file.startsWith(directory + '/'))) affected.add(directory);
   // Ordinary and MP fixes require semantic review together, even when the
   // source branches were imported into two directories.
-  for (const entry of Object.values(builds.games)) {
-    const owners = [...new Set(Object.values(entry.variants).map(variant =>
-      workspace.repositories[variant.workspaceRepository ?? entry.workspaceRepository]))];
+  for (const [game, entry] of Object.entries(builds.games)) {
+    const owners = Object.keys(entry.variants).map(variant =>
+      runtimeSource(game, variant, entry, workspace.repositories).directory);
     if (owners.some(owner => affected.has(owner))) owners.forEach(owner => affected.add(owner));
   }
   return [...affected].sort();
