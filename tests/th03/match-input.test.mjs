@@ -7,6 +7,7 @@ import {test} from 'node:test';
 // TH03_TEST_CORE links the real patched simulation instead of only tracking calls.
 const root = resolve(process.env.TH03_TEST_RUNTIME || resolve(import.meta.dirname, '../../ports/th03/web'));
 const load = name => import(pathToFileURL(resolve(root, name + '.mjs')));
+const {packTouch} = await import(pathToFileURL(resolve(root, 'touch-input.js')));
 const {createNativeMatch} = await load('native-match');
 const {createRollbackMatch} = await load('native-match-rollback');
 const {createMatchInput} = await load('native-match-input');
@@ -19,7 +20,7 @@ const createCore = core && (await import(pathToFileURL(resolve(core)))).default;
 async function instrument() {
   const game = createCore && await createCore();
   if (game) assert.equal(game._boot(), 1);
-  const calls = [], slots = new Map();
+  const calls = [], slots = new Map(), touch = [];
   let focus;
   return {
     calls, HEAPU8: new Uint8Array([8, 1, 1, 0]),
@@ -33,12 +34,13 @@ async function instrument() {
     _th03_classic_charge_enable() {},
     _th03_classic_speculative() {},
     _th03_classic_defer_audio() {},
+    _th03_classic_touch(seat, ...values) { touch[seat] = values; },
     _th03_classic_assist_pair(...pair) {
       focus = pair;
       game?._th03_classic_assist_pair(...pair);
     },
     _th03_classic_step_pair(...native) {
-      calls.push({native, focus});
+      calls.push({native, focus, touch: touch.slice()});
       return game ? game._th03_classic_step_pair(...native) : 0;
     },
     _th03_classic_capture(slot) {
@@ -117,7 +119,8 @@ test('scene 9 keeps both lanes and toggles only the second charge bit', async ()
     const pairs = [[516, second]];
     for (const lockstep of [true, false]) {
       const {calls, received} = await play(pairs, {lockstep});
-      assert.deepEqual(calls, [{native: expected, focus: [false, true]}]);
+      assert.deepEqual(calls, [{native: expected, focus: [false, true],
+        touch: [[false, false, false, 0, 0], [false, false, false, 0, 0]]}]);
       assert.deepEqual(received[0].native, expected);
     }
     const engine = await instrument();
@@ -158,7 +161,11 @@ for (const seat of [0, 1]) test('late seat ' + (2 - seat) + ' matches on-time pl
     (n % 13 < 7 ? 516 : 8) | (n % 11 < 3 ? 32 : 0),
     (n % 9 < 4 ? 104 : 4) | (n % 15 < 10 ? 512 : 0),
   ]);
+  pairs[19][0] = packTouch(516, {active: true, begin: true, x: -77, y: 31});
+  pairs[20][1] = packTouch(104, {active: true, unlimited: true, x: 5, y: -1});
   const expected = await play(pairs, {seat});
+  assert.deepEqual(expected.calls[19].touch[0], [true, true, false, -77, 31]);
+  assert.deepEqual(expected.calls[20].touch[1], [true, false, true, 5, -1]);
   const corrected = await play(pairs, {seat, delay: 5});
   assert.deepEqual(corrected, expected);
   const file = await encodeReplay(corrected.tape, true, new Uint8Array([1, 2, 3]));
