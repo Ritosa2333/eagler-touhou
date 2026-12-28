@@ -56,11 +56,9 @@ function webRoot(product) {
   return {game, root:entry.replace(/^\.\//, '').slice(0, entry.replace(/^\.\//, '').lastIndexOf('/') + 1)};
 }
 
-function webExecution(program, game, manifest) {
+function webExecution(program, game) {
   const files = new Map(program.files.map(file => [file.path, file]));
   const programFiles = PRODUCT_GAMES[game].sdlProgram ? sdlProgramFiles(game, path => files.has(path)) : null;
-  if (manifest && programFiles && files.get(programFiles.loader).sha256 !== manifest.execution?.loaderSha256)
-    throw new Error('Web Runtime game build does not match its loader');
   const execution = files.get(programFiles?.wasm ?? game + '.wasm');
   if (!execution) throw new Error('Native Runtime Web execution is missing');
   return execution;
@@ -105,11 +103,16 @@ async function readWebCompatibility(input, product, output, identify, observed) 
   const reference = {kind:'web', root, ...program}, compatibility = await compatibilityFromReference(reference, product);
   const manifest = JSON.parse(await readFile(resolve(directory, 'manifest.json'), 'utf8'));
   if (manifest.game !== game || manifest.protocol !== HOST_PROTOCOL) throw new Error('Web Runtime product or protocol mismatch');
-  const execution = webExecution(program, game, manifest);
+  const execution = webExecution(program, game);
   if (game === 'th09') {
     const version = JSON.parse(await readFile(resolve(directory, 'version.json'), 'utf8'));
     if (version.game !== game || version.build !== execution.sha256.slice(0, 24))
       throw new Error('Web Runtime game build does not match its execution');
+  } else if (PRODUCT_GAMES[game].sdlProgram) {
+    const {runtimeFileNames, verifyRuntimeProgram} = await import('./runtime-release.mjs');
+    const files = Object.fromEntries(program.files.map(file => [file.path, file]));
+    runtimeFileNames(game, files, 'multiplayer', {published: true});
+    await verifyRuntimeProgram(directory, game, 'multiplayer', files);
   } else {
     if (manifest.game !== game || manifest.product !== product || manifest.variant !== 'multiplayer' ||
         manifest.profile !== 'multiplayer' || manifest.features?.multiplayer !== true || manifest.execution?.sha256 !== execution.sha256)

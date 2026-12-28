@@ -1,11 +1,11 @@
-import { runtimeGenerationId, verifyRuntimeGenerationDirectory } from "./runtime-generations.mjs";
+import { runtimeGenerationId, runtimeScriptReferences, verifyRuntimeGenerationDirectory } from "./runtime-generations.mjs";
 import { RUNTIME_GENERATION_FILE } from "./contracts/runtime-generations.mjs";
 import { createHash } from "node:crypto";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { relative, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { PRODUCT_CONTENT } from "./content-definition.mjs";
-import { PRODUCT_FEATURE_IDS, PRODUCT_GAMES, runtimeAssetNames, sdlProgramFiles } from "./contracts/product-catalog.mjs";
+import { HOST_PROTOCOL, PRODUCT_FEATURE_IDS, PRODUCT_GAMES, multiplayerProductIdForGame, runtimeAssetNames, sdlProgramFiles } from "./contracts/product-catalog.mjs";
 import { extractGameDataLayout } from "./runtime-data-layout.mjs";
 import { assertRuntimeDataShell } from "./runtime-data-provider.mjs";
 import { assertRuntimeProtocolSources } from "./runtime-protocol-shell.mjs";
@@ -17,16 +17,27 @@ const {hasSdlRuntimeContract, inspectSdlRuntime} = await loadCompiledContract('s
 
 export async function verifyRuntimeProgram(root, game, variant, files) {
   if (!hasSdlRuntimeContract(game)) return;
-  const {wasm: name, loader} = sdlProgramFiles(game, path => Object.hasOwn(files, path));
+  const {wasm, loader} = sdlProgramFiles(game, path => Object.hasOwn(files, path));
   const multiplayer = variant === 'multiplayer';
+  const product = multiplayer ? multiplayerProductIdForGame(game) : game;
   const manifest = JSON.parse(await readFile(resolve(root, 'manifest.json'), 'utf8'));
-  if (manifest.game !== game || manifest.profile !== (multiplayer ? 'multiplayer' : 'production') ||
-      (manifest.variant ?? 'normal') !== variant || (manifest.features?.multiplayer === true) !== multiplayer ||
-      manifest.execution?.sha256 !== files[name]?.sha256 ||
-      manifest.execution?.loaderSha256 !== files[loader]?.sha256) {
+  const [binary, glue, shell] = await Promise.all([wasm, loader, 'shell.mjs'].map(path => readFile(resolve(root, path))));
+  const matches = (name, bytes, digest) => files[name]?.sha256 === digest &&
+    files[name]?.bytes === bytes.length && createHash('sha256').update(bytes).digest('hex') === digest;
+  if (manifest.game !== game || manifest.protocol !== HOST_PROTOCOL || (manifest.product ?? game) !== product ||
+      manifest.profile !== (multiplayer ? 'multiplayer' : 'production') ||
+      (manifest.variant ?? 'normal') !== variant || (manifest.features?.multiplayer ?? false) !== multiplayer ||
+      !matches(wasm, binary, manifest.execution?.sha256) || !matches(loader, glue, manifest.execution?.loaderSha256)) {
     throw Error(game + '/' + variant + ': Wrong runtime manifest or executable identity');
   }
-  inspectSdlRuntime(await readFile(resolve(root, name)), game, multiplayer ? 'multiplayer' : 'sdl3', manifest.features);
+  // Portable generations already require dependencies to exist. In these SDL
+  // shells the module actually imported and fetched must be the attested pair.
+  const references = runtimeScriptReferences(shell.toString('utf8'));
+  if (!references.some(ref => ref.kind === 'ImportDeclaration' && ref.specifier === './' + loader) ||
+      !references.some(ref => ref.kind === 'fetch' && ref.specifier === './' + wasm)) {
+    throw Error(game + '/' + variant + ': Runtime shell does not reference the selected program');
+  }
+  inspectSdlRuntime(binary, game, multiplayer ? 'multiplayer' : 'sdl3', manifest.features);
 }
 
 export const LEGACY_RUNTIME_RELEASE_SCHEMA = "eagler-touhou/runtime-release/1";

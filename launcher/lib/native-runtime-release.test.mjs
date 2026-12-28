@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp, mkdir, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {dirname, join} from 'node:path';
 import {createHash} from 'node:crypto';
 import {writeReleaseManifest} from './release-manifest.mjs';
 import {NATIVE_BUILD_SCHEMA, packageNativeRuntimes, prepareNativeRuntime} from './native-runtime-release.mjs';
@@ -176,6 +176,53 @@ test('frozen Web agreement survives native dependency updates and added targets'
   await writeFile(frozen,Buffer.from([0,97,115,109,1,0,0,1]));
   await assert.rejects(packageNativeRuntimes(recipe,output), /file mismatch/);
 });
+
+for (const game of ['th08', 'th10']) {
+  test(game + ' native compatibility uses the actual multiplayer Web program', async t => {
+    const {writeSyntheticRuntimeRelease} = await import('../tests/support/runtime-release-fixture.mjs');
+    const {writeRuntimeGeneration} = await import('./runtime-generations.mjs');
+    const {programFunctions, wasmFixture} = await import('../../tests/runtime/sdl-program-fixture.mjs');
+    const root = await mkdtemp(join(tmpdir(), 'native-web-program-'));
+    t.after(() => rm(root, {recursive: true, force: true}));
+    const site = join(root, 'site'), output = join(root, 'output'), product = game + 'mp';
+    const {packages, receipt} = await installedFixtures(root, ['linux-x64']);
+    await receipt(packages[0], product);
+    const {games} = await writeSyntheticRuntimeRelease(site, {requiredGames: [game]});
+    const sample = games[game].multiplayerRuntime;
+    const pack = generation => packageNativeRuntimes({
+      product, packages, sources: {fixture: {revision: 'contract-only'}}, compatibility: {kind: 'web', site, generation},
+    }, output);
+    const [current] = await pack(sample.generation);
+    const source = join(root, 'input-web');
+    await mkdir(source);
+    const read = path => readFile(join(site, sample.root, path));
+    const shell = (await read('shell.mjs')).toString();
+    const manifest = JSON.parse(await read('manifest.json'));
+    const loader = game + '-sdl.mjs', wasm = game + '-sdl.wasm';
+    const files = [];
+    for (const name of Object.keys(sample.files)) {
+      const path = name === game + '.mjs' ? loader : name === game + '.wasm' ? wasm : name;
+      files.push(path);
+      await mkdir(dirname(join(source, path)), {recursive: true});
+      await writeFile(join(source, path), name === 'shell.mjs'
+        ? shell.replaceAll('./' + game + '.', './' + game + '-sdl.') : await read(name));
+    }
+    const freeze = async () => (await writeRuntimeGeneration({site, source,
+      root: 'runtime/' + game + '/multiplayer/', entry: game + '.html', names: files})).generation;
+    const [old] = await pack(await freeze());
+    assert.notEqual(old.runtimeGeneration, current.runtimeGeneration);
+    assert.deepEqual(old.buildWords, current.buildWords);
+    await writeFile(join(source, loader), 'export default function previousLoader() {}');
+    await assert.rejects(pack(await freeze()), /executable identity/);
+    await writeFile(join(source, loader), await read(game + '.mjs'));
+    const ordinary = wasmFixture(programFunctions(game, 'normal'));
+    manifest.execution.sha256 = createHash('sha256').update(ordinary).digest('hex');
+    await writeFile(join(source, wasm), ordinary);
+    await writeFile(join(source, 'manifest.json'), JSON.stringify(manifest));
+    await assert.rejects(pack(await freeze()), /missing the room HUD/);
+    assert.deepEqual(await pack(sample.generation), [current]);
+  });
+}
 
 test('native compatibility reference needs no Web runtime and binds its verified payload', async t => {
   const root = await mkdtemp(join(tmpdir(), 'eagler-native-reference-'));

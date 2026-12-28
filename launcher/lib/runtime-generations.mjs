@@ -25,6 +25,34 @@ async function ordinaryFile(path) {
   return readFile(path);
 }
 
+export function runtimeScriptReferences(source) {
+  const references = [];
+  const ast = parse(source, { ecmaVersion: "latest", sourceType: "module", allowHashBang: true });
+  function visit(node) {
+    if (!node || typeof node !== "object") return;
+    if (["ImportDeclaration", "ExportAllDeclaration", "ExportNamedDeclaration"].includes(node.type) && node.source) {
+      references.push({specifier: node.source.value, kind: node.type, required: true});
+    } else if (node.type === "ImportExpression" && node.source?.type === "Literal") {
+      references.push({specifier: node.source.value, kind: node.type, required: true});
+    } else if (node.type === "NewExpression" && node.callee?.type === "Identifier" &&
+        ["URL", "Worker", "SharedWorker"].includes(node.callee.name) && node.arguments?.[0]?.type === "Literal") {
+      references.push({specifier: node.arguments[0].value, kind: node.callee.name, required: node.callee.name !== "URL"});
+    } else if (node.type === "CallExpression" && node.callee?.type === "Identifier" &&
+        ["fetch", "importScripts"].includes(node.callee.name)) {
+      for (const arg of node.arguments) if (arg.type === "Literal") {
+        references.push({specifier: arg.value, kind: node.callee.name, required: node.callee.name === "importScripts"});
+      }
+    }
+    for (const [key, child] of Object.entries(node)) {
+      if (["start", "end", "loc"].includes(key)) continue;
+      if (Array.isArray(child)) child.forEach(visit);
+      else if (child && typeof child === "object") visit(child);
+    }
+  }
+  visit(ast);
+  return references;
+}
+
 /** Reject statically resolvable executable dependencies outside the frozen set.
  * Dynamic loaders still require browser conformance tests; this is not an
  * attempt to statically prove arbitrary JavaScript correct. */
@@ -47,27 +75,7 @@ export function assertPortableRuntimeSources(files) {
     if (!names.has(path)) throw new Error(`Runtime dependency is not declared: ${from} -> ${specifier}`);
   }
   function script(from, source) {
-    const ast = parse(source, { ecmaVersion: "latest", sourceType: "module", allowHashBang: true });
-    function visit(node) {
-      if (!node || typeof node !== "object") return;
-      if (["ImportDeclaration", "ExportAllDeclaration", "ExportNamedDeclaration"].includes(node.type) && node.source) {
-        reference(from, node.source.value, true);
-      } else if (node.type === "ImportExpression" && node.source?.type === "Literal") {
-        reference(from, node.source.value, true);
-      } else if (node.type === "NewExpression" && node.callee?.type === "Identifier" &&
-          ["URL", "Worker", "SharedWorker"].includes(node.callee.name) && node.arguments?.[0]?.type === "Literal") {
-        reference(from, node.arguments[0].value, node.callee.name !== "URL");
-      } else if (node.type === "CallExpression" && node.callee?.type === "Identifier" &&
-          ["fetch", "importScripts"].includes(node.callee.name)) {
-        for (const arg of node.arguments) if (arg.type === "Literal") reference(from, arg.value, node.callee.name === "importScripts");
-      }
-      for (const [key, child] of Object.entries(node)) {
-        if (["start", "end", "loc"].includes(key)) continue;
-        if (Array.isArray(child)) child.forEach(visit);
-        else if (child && typeof child === "object") visit(child);
-      }
-    }
-    visit(ast);
+    for (const {specifier, required} of runtimeScriptReferences(source)) reference(from, specifier, required);
   }
   for (const [name, bytes] of files) {
     if (/\.[cm]?js$/i.test(name)) script(name, bytes.toString("utf8"));

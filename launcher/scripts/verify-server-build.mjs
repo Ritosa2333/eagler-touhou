@@ -11,7 +11,7 @@ import { parse as parseHtml } from "parse5";
 import { canonicalPackagePayload, validatePackageDescriptor } from "../package/package-descriptor.mjs";
 import {validateResourceIndex} from '../lib/contracts/th075-content.mjs';
 import { PRODUCT_GAMES, productRequiresImport } from "../lib/contracts/product-catalog.mjs";
-import { runtimeFileNames } from "../lib/runtime-release.mjs";
+import { runtimeFileNames, verifyRuntimeProgram } from "../lib/runtime-release.mjs";
 import { RELEASE_CATALOG_FILE, releaseCatalogEntryUrl, validateReleaseCatalog } from "../lib/contracts/release-catalog.mjs";
 import { SITE_MANIFEST_FILE, validateSiteManifest } from "../lib/contracts/site-manifest.mjs";
 import {originalResourceFileIds} from '../lib/contracts/resource-mode.mjs';
@@ -262,6 +262,7 @@ for (const game of gameIds.filter(id => !verifiedBase && PRODUCT_GAMES[id].runti
     }
     const shell = await readFile(resolve(runtimeRoot, `${game}.html`), "utf8");
     assertRuntimeDataShell(shell, game, variant);
+    await verifyRuntimeProgram(runtimeRoot, game, variant, files);
   }
   const identity = entry.gameData;
   const dataPath = product.package.dataTarget.slice(1);

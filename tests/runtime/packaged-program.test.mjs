@@ -14,6 +14,21 @@ const packageScript = resolve(import.meta.dirname, '../../launcher/scripts/packa
 const identity = bytes => ({bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex')});
 
 for (const game of ['th08', 'th10']) {
+  test(game + ' accepts just one complete loader and module pair', () => {
+    const current = sdlProgramFiles(game);
+    const choices = [current.loader, current.wasm, game + '-sdl.mjs', game + '-sdl.wasm'];
+    for (let mask = 0; mask < 16; mask++) {
+      const files = choices.filter((name, index) => mask & (1 << index));
+      const read = () => sdlProgramFiles(game, name => files.includes(name));
+      if (mask === 3 || mask === 12) {
+        const {loader, wasm} = read();
+        assert.deepEqual([loader, wasm], files);
+      } else {
+        assert.throws(read, /incomplete or mixed/, files.join(', '));
+      }
+    }
+  });
+
   test(game + ' rejects a swapped program even after both inventories are regenerated', async t => {
     const dir = mkdtempSync(resolve(tmpdir(), 'runtime-program-'));
     t.after(() => rmSync(dir, {recursive: true, force: true}));
@@ -70,7 +85,31 @@ for (const game of ['th08', 'th10']) {
       const directory = resolve(seed, source.root);
       const files = {...source.files};
       const names = () => runtimeFileNames(game, files, variant);
+      const verify = () => verifyRuntimeProgram(directory, game, variant, files);
+      const write = (name, text) => {
+        const bytes = Buffer.from(text);
+        writeFileSync(resolve(directory, name), bytes);
+        files[name] = identity(bytes);
+      };
+      const shell = readFileSync(resolve(directory, 'shell.mjs'), 'utf8');
+      const metadata = readFileSync(resolve(directory, 'manifest.json'), 'utf8');
+      const manifest = JSON.parse(metadata);
       assert(names().includes(game + '.wasm'));
+      await verify();
+      write('manifest.json', JSON.stringify({...manifest, product: variant === 'normal' ? game + 'mp' : game}));
+      await assert.rejects(verify, /Wrong runtime manifest/);
+      write('manifest.json', metadata);
+      const loader = game + '.mjs', module = game + '.wasm';
+      const original = readFileSync(resolve(directory, loader));
+      writeFileSync(resolve(directory, loader), 'previous loader');
+      await assert.rejects(verify, /executable identity/);
+      writeFileSync(resolve(directory, loader), original);
+      // A valid sibling binary may be present for another adapter. The shell
+      // still has to run the program attested by this manifest.
+      write('adapter.wasm', wasmFixture(programFunctions(game, 'normal')));
+      write('shell.mjs', shell.replace(module, 'adapter.wasm') + '\n// fetch("./' + module + '")');
+      await assert.rejects(verify, /shell.*program/);
+      write('shell.mjs', shell);
       for (const ext of ['mjs', 'wasm']) {
         const from = game + '.' + ext, to = game + '-sdl.' + ext;
         renameSync(resolve(directory, from), resolve(directory, to));
@@ -78,7 +117,12 @@ for (const game of ['th08', 'th10']) {
         delete files[from];
         if (ext === 'mjs') assert.throws(names, /incomplete or mixed/);
       }
-      await verifyRuntimeProgram(directory, game, variant, files);
+      await assert.rejects(verify, /shell.*program/);
+      const oldLoader = shell.replace(loader, game + '-sdl.mjs');
+      write('shell.mjs', oldLoader);
+      await assert.rejects(verify, /shell.*program/);
+      write('shell.mjs', oldLoader.replace(module, game + '-sdl.wasm'));
+      await verify();
       assert(names().includes(game + '-sdl.wasm'));
       Object.assign(files, source.files);
       assert.throws(names, /incomplete or mixed/);
