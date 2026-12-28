@@ -19,6 +19,35 @@ export function shellPaths(game) {
   return {runtime, commonRoot, sourcePath, program};
 }
 
+// Run the generated keyboard adapter and the actual shell listeners. The
+// Launcher stub maps directions and declines shortcuts. A mapped rejection
+// must not leave a raw DOWN behind when its UP goes back to the mapper.
+export function checkKeyboardOwnership(target, window, transitions) {
+  const {schema, protocol, game, epoch, origin} = target.__eaglerKeyboardInputBridge;
+  target.__eaglerKeyboardMapping = {
+    schema, protocol, game, epoch, origin,
+    supports: () => true,
+    clear: () => [],
+    map: (event, down) => down && event.altKey ? null : [{...event, down}],
+  };
+  const dispatch = (code, down, extra = {}) => window.dispatchEvent(Object.assign(
+    new Event(down ? 'keydown' : 'keyup', {cancelable: true}), {code, key: code, keyCode: 229, ...extra},
+  ));
+  try {
+    const start = transitions().length;
+    dispatch('KeyZ', true, {isComposing: true});
+    dispatch('KeyZ', false);
+    dispatch('ArrowUp', true, {altKey: true});
+    dispatch('ArrowUp', false);
+    assert.deepEqual(transitions().slice(start), [], 'composition text and shortcuts stay outside gameplay');
+    dispatch('ArrowUp', true, {isComposing: true});
+    dispatch('ArrowUp', false);
+    assert.deepEqual(transitions().slice(start), ['down', 'up'], 'IME-marked arrow presses and releases once');
+  } finally {
+    delete target.__eaglerKeyboardMapping;
+  }
+}
+
 export function gate() {
   const {promise, resolve: release} = Promise.withResolvers();
   return {promise, release};

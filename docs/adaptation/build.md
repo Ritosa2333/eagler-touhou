@@ -192,6 +192,19 @@ TH17 和 TH17-MP 分别构建桌面程序 `th17`、`th17-mp`，使用 SDL3、SDL
 
 验收 BUILD-03／04 时，分别定位当前模式的构建命令、实际输出和打包清单。确认入口、加载器与 WASM 的字节数和哈希，再启动该产物。发布包校验的反例包括文件被修改、缺失或额外混入原版资源；`npm --prefix launcher run check` 执行这些合成包检查，正式构建结果附本次工具链和命令。
 
+th08、th10 的普通和多人版各自包含一套同名的 `.mjs` 和 `.wasm`。两者须与壳的加载路径和清单一致。已发布的 `-sdl` 旧整包仍可读取，同目录混装会被拒绝。用以下命令检查普通、多人与原生兼容参照。
+
+```sh
+node --test tests/runtime/packaged-program.test.mjs tests/runtime/standalone-package.test.mjs tests/th08/package.test.mjs tests/th10/package.test.mjs launcher/lib/native-runtime-release.test.mjs
+node --experimental-vm-modules --test tests/runtime/inbox.test.mjs
+```
+
+在浏览器检查中，选用含 `runtime-release.json` 的完整发行目录。以 th08 为例，设置 `TH08_TEST_DATA` 指向本地原版数据文件，`TH08_KEYBOARD_RUNTIME_ROOT` 指向待测发行目录。默认从 `common/fonts` 读取共享字体，可用 `TH08_SHARED_FONTS` 指定其他目录。检查 th10 时同步改用 `th10` 和 `TH10_` 前缀。
+
+- `node tests/runtime/keyboard-browser.mjs th08` 逐一加载普通、多人版，核对实际响应和按键表。可在末尾指定 `normal` 或 `multiplayer` 单独检查。带合成标记的方向键应能按下和释放，组合文字和编辑框输入不应进入游戏。此项使用浏览器合成标记，实体输入法与蓝牙键盘另行实测。
+- `node tests/runtime/check-transition-preload.mjs th08 PREVIOUS_RELEASE CURRENT_RELEASE` 以两套完整普通版各进出音乐室三次，比较对应画面和预加载记录。
+- `node tests/runtime/check-public-launcher.mjs SITE_DIRECTORY BASE_URL` 从本地站点清单定位两版程序，逐项核对指定测试站地址返回的字节和哈希。地址包含站点所在子目录。
+
 ## 源码入口
 
 [工作区目录](../../tools/ports/workspace.json) | [构建配方](../../tools/ports/runtime-builds.json) | [构建计划](../../launcher/lib/runtime-source-plan.mjs)

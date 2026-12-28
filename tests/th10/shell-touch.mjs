@@ -1,5 +1,5 @@
 import test from 'node:test';
-import {controls, count, direct, events, gate, inputDuringWait, settle, shellPaths} from '../runtime/live-input.mjs';
+import {checkKeyboardOwnership, controls, count, direct, events, gate, inputDuringWait, settle, shellPaths} from '../runtime/live-input.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -143,7 +143,7 @@ async function harness({multiplayer=true,holdInitialization=false,withPractice=f
   };
   const ack=request=>acknowledgments.find(message=>message.request===request);
   const request=async fields=>{const id=send(fields);await until(()=>ack(id),'ACK '+fields.command);assert.equal(ack(id).ok,true,ack(id).error);return ack(id);};
-  return {core,Module,native,calls,errors,document,window,frame,parent,canvas,overlays,send,ack,request,
+  return {context,core,Module,native,calls,errors,document,window,frame,parent,canvas,overlays,send,ack,request,
     async ready(){initialization.release();await until(()=>notifications.some(message=>message.event==='ready')||errors.length,'shell ready');assert.deepEqual(errors,[]);},
     async configure(extra={}){
       await this.ready();await request({command:'configure',language:'lang_ja',music:'none',
@@ -161,6 +161,12 @@ async function harness({multiplayer=true,holdInitialization=false,withPractice=f
     }
   };
 }
+test('real shell: the Launcher owns both accepted and rejected native keys', async () => {
+  const h = await harness();
+  await h.start();
+  checkKeyboardOwnership(h.context, h.window, () => h.calls.filter(call => call[0] === 'key')
+    .map(call => call[2] ? 'down' : 'up'));
+});
 inputDuringWait(harness, until, [false, true]);
 
 test('real shell: initialization and ready-before-launch discard input and consume source serials',async()=>{

@@ -6,6 +6,7 @@ import test from 'node:test';
 import {setImmediate as settle} from 'node:timers/promises';
 import {sdlProgramFiles} from '../../common/contracts/product-catalog.mjs';
 import {targets} from '../../tools/ports/inputs.mjs';
+import {checkKeyboardOwnership} from './live-input.mjs';
 import {hostedRuntime} from './hosted-runtime.mjs';
 
 const ordinary = ['th08', 'th10', 'th11', 'th16', 'th20'].map(game => ({game, variant: 'normal'}));
@@ -118,6 +119,7 @@ for (const selection of [...ordinary, {game: 'th11', variant: 'multiplayer'}]) {
       window.Module.onGameFrame(true, 4, 1);
       assert.deepEqual(events.filter(m => m.event === 'first-frame').map(m => m.launchSerial), [19]);
     }
+    if (game === 'th08' || game === 'th10') checkKeyboardOwnership(globalThis, window, () => actions);
     replies.length = actions.length = 0;
     holdSave = true;
     postCommand('save', 'sync');
