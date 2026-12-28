@@ -312,7 +312,7 @@ async function mountBrowser({initial = '/?game=th06&keep=a%20b', autoReady = tru
   Object.defineProperty(env.window, 'sessionStorage', {configurable: true, value: sessionStorage}); expose('sessionStorage', sessionStorage);
   const idb = new IDBFactory(); expose('IDBKeyRange', IDBKeyRange); Object.defineProperty(env.window, 'IDBKeyRange', {configurable: true, value: IDBKeyRange}); Object.defineProperty(env.window, 'indexedDB', {configurable: true, value: idb}); expose('indexedDB', idb);
   for (const game of seedPackages) {
-    const file = game === 'th075' ? await th075RoomPackage(host) :
+    const file = game instanceof NativeFile ? game : game === 'th075' ? await th075RoomPackage(host) :
       game === 'th128' ? th128MusicPackage(host) : importPackageFile(game);
     await api.installParsedPackageZip(await api.parsePackageZip(file));
   }
@@ -402,6 +402,13 @@ async function requestRuntimeStart() {
   await React.act(async () => {void session.launch(session.settings.getSnapshot().context.productId).catch(session.reportError);});
   await tick();
 }
+async function openLaunchDecision() {
+  const session = api.getTestSession();
+  await until(() => !node('#launch').disabled && node('#launchText').textContent === api.translate(session.getSnapshot().locale, 'action.start'),
+    'installed game is ready for Start');
+  await click('#launch');
+  await until(() => node('#decisionDialog').open, 'Start presents its input or music decision');
+}
 async function start({install = true} = {}) {
   if (install) {
     await until(() => !node('#launch').disabled, 'the selected game action is ready');
@@ -446,12 +453,9 @@ for (const {game, touchDevice, rail} of [
   {game: 'th06', touchDevice: false, rail: false},
   {game: 'th13', touchDevice: true, rail: false},
 ]) test(`TH13 desktop tool rail follows ${game}, touch=${touchDevice} and player lifetime`, async () => {
-  const host = developmentAcquisitionHost(game === 'th13' && !touchDevice ? ['th13', 'th06'] : [game]);
+  const host = installedHost(game === 'th13' && !touchDevice ? ['th13', 'th06'] : [game]);
   host.shared.testBuild = true;
-  const f = await mountBrowser({initial: `/?game=${game}`, host, touchDevice,
-    fetchBoundary(url) {
-      return /\/fixture-th(?:06|13)\.data$/.test(url.pathname) ? new Response(new Uint8Array([1, 2, 3])) : null;
-    },
+  const f = await mountBrowser({initial: `/?game=${game}`, host, touchDevice, seedPackages: Object.keys(host.games),
     seedStorage(storage) {
       storage.values.set(api.gamePreferenceStorageKey(game), JSON.stringify({music: 'none', options: {touchEnabled: false, thpracEnabled: false}}));
     }});
@@ -475,7 +479,7 @@ for (const {game, touchDevice, rail} of [
 
 for (const exitScenario of ['success', 'error', 'error-on-exit', 'error-without-reason', 'success-with-error-code']) test(`actual BrowserLauncher: original warning, fullscreen, ready/configure/ACK launch and native ${exitScenario} Exit preserve one frame`, async () => {
   const exitStatus=exitScenario.startsWith('success')?'success':'error';
-  const f = await mountBrowser({initial: '/?game=th06&keep=a%20b&lang=en'}), frame = node('#gameFrame'), before = currentUrl();
+  const f = await mountBrowser({seedPackages: ['th06'], initial: '/en.html?game=th06&keep=a%20b'}), frame = node('#gameFrame'), before = currentUrl();
   await openGameSettingsGroup('mobileOptions');
   await start(); await until(() => commands().includes('launch'), 'actual Runtime issues launch');
   assert.equal(playerOpen(), true); assert.equal(node('#gameFrame'), frame); assert.equal(env.document.querySelectorAll('iframe').length, 1);
@@ -525,8 +529,8 @@ for (const device of touchStartupDevices) test(`touch startup: device classifica
   });
   Object.defineProperty(env.window.navigator, 'userAgent', {configurable: true, value: device.agent ?? 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'});
   env.window.matchMedia = query => ({...media(query), ...(query === '(pointer: coarse)' ? {matches: device.coarse} : {})});
-  const f = await mountBrowser({initial: '/en.html?game=th06', touchDevice: device.touchDevice, mobileDevice: device.mobileDevice});
-  await click('#launch');
+  const f = await mountBrowser({seedPackages: ['th06'], initial: '/en.html?game=th06', touchDevice: device.touchDevice, mobileDevice: device.mobileDevice});
+  await openLaunchDecision();
   if (device.reminder) {
     assert.equal(node('#decisionTitle').textContent, 'Touch controls are disabled');
     assert.equal(commands().includes('launch'), false);
@@ -563,10 +567,10 @@ test('touch startup: touchscreen desktop room preparation keeps touch disabled',
 });
 
 for (const locale of ['zh-CN', 'en']) test(`touch startup: ${locale} enable-and-continue persists controls before fullscreen and native launch`, async () => {
-  const f = await mountBrowser({touchDevice: true, mobileDevice: true, seedStorage(storage) {storage.values.set('eagler-touhou-ui-locale-v1', locale);}});
+  const f = await mountBrowser({seedPackages: ['th06'], touchDevice: true, mobileDevice: true, seedStorage(storage) {storage.values.set('eagler-touhou-ui-locale-v1', locale);}});
   const session = api.getTestSession();
   await React.act(async () => {session.setLocale(locale);});
-  await click('#launch');
+  await openLaunchDecision();
   assert.equal(session.getPlayerMode(), 'singleplayer');
   assert.equal(node('#decisionTitle').textContent, locale === 'zh-CN' ? '未启用触控' : 'Touch controls are disabled');
   if (locale === 'zh-CN') {
@@ -587,38 +591,38 @@ for (const locale of ['zh-CN', 'en']) test(`touch startup: ${locale} enable-and-
 });
 
 test('touch startup: external input is remembered across document reload and a different game', async () => {
-  const f = await mountBrowser({touchDevice: true, mobileDevice: true});
+  const f = await mountBrowser({seedPackages: ['th06'], touchDevice: true, mobileDevice: true});
   await React.act(async () => {api.getTestSession().setLocale('en');});
-  await click('#launch'); await click('#decisionSecondary');
+  await openLaunchDecision(); await click('#decisionSecondary');
   assert.equal(api.getTestSession().settings.getSnapshot().options.touchEnabled, false);
   assert.equal(f.storage.getItem('eagler-external-input-confirmed-v1'), '1');
   await click('#decisionConfirm');
   await until(() => api.getTestSession().getRuntime().getSnapshot().launched, 'external input continues launch');
   const saved = new Map(f.storage.values);
   await React.act(async () => {f.root.unmount();}); f.router.dispose(); mounted = null;
-  await mountBrowser({touchDevice: true, mobileDevice: true, initial: '/?game=th07', host: subsetHost(['th07']), seedStorage(storage) {
+  await mountBrowser({touchDevice: true, mobileDevice: true, initial: '/?game=th07', host: installedHost(['th07']), seedPackages: ['th07'], seedStorage(storage) {
     for (const [key, value] of saved) storage.values.set(key, value);
     storage.values.set(api.gamePreferenceStorageKey('th07'), JSON.stringify({music: 'none', options: {touchEnabled: false}}));
   }});
   await React.act(async () => {api.getTestSession().setLocale('en');});
-  await click('#launch');
+  await openLaunchDecision();
   assert.match(node('#decisionMessage').textContent, /without music/i, 'the remembered external device skips the touch prompt across games');
 });
 
 test('touch startup: dismissing the reminder cancels this launch and never acknowledges external input', async () => {
-  const f = await mountBrowser({touchDevice: true, mobileDevice: true});
+  const f = await mountBrowser({seedPackages: ['th06'], touchDevice: true, mobileDevice: true});
   await React.act(async () => {api.getTestSession().setLocale('en');});
-  await click('#launch');
+  await openLaunchDecision();
   await React.act(async () => {node('#decisionDialog').dispatchEvent(new env.window.Event('cancel', {cancelable: true}));});
   await until(() => !node('#decisionDialog').open, 'dismissal stops the launch');
   assert.equal(f.order.includes('fullscreen-enter'), false);
   assert.equal(commands().includes('launch'), false);
   assert.equal(f.storage.getItem('eagler-external-input-confirmed-v1'), null);
-  await click('#launch'); assert.equal(node('#decisionTitle').textContent, 'Touch controls are disabled');
+  await openLaunchDecision(); assert.equal(node('#decisionTitle').textContent, 'Touch controls are disabled');
 });
 
 test('touch startup: mobile defaults to touch with an existing preference that has no touch choice', async () => {
-  const f = await mountBrowser({initial: '/en.html?game=th06', touchDevice: true, mobileDevice: true, seedStorage(storage) {
+  const f = await mountBrowser({seedPackages: ['th06'], initial: '/en.html?game=th06', touchDevice: true, mobileDevice: true, seedStorage(storage) {
     storage.values.set(api.gamePreferenceStorageKey('th06'), JSON.stringify({music: 'none', options: {thpracEnabled: false}}));
   }});
   assert.equal(api.getTestSession().settings.getSnapshot().options.touchEnabled, true);
@@ -629,11 +633,11 @@ test('touch startup: mobile defaults to touch with an existing preference that h
 });
 
 test('touch startup: enabled controls skip the reminder', async () => {
-  await mountBrowser({touchDevice: true, mobileDevice: true, seedStorage(storage) {
+  await mountBrowser({seedPackages: ['th06'], touchDevice: true, mobileDevice: true, seedStorage(storage) {
     storage.values.set(api.gamePreferenceStorageKey('th06'), JSON.stringify({music: 'none', options: {touchEnabled: true}}));
   }});
   await React.act(async () => {api.getTestSession().setLocale('en');});
-  await click('#launch'); assert.match(node('#decisionMessage').textContent, /without music/i);
+  await openLaunchDecision(); assert.match(node('#decisionMessage').textContent, /without music/i);
 });
 
 for (const choice of ['confirm', 'secondary']) test(`touch startup: room player ${choice} settles input before readiness`, async () => {
@@ -664,10 +668,10 @@ for (const choice of ['confirm', 'secondary']) test(`touch startup: room player 
 });
 
 test('touch startup: unavailable storage still remembers external input for the document lifetime', async () => {
-  await mountBrowser({touchDevice: true, mobileDevice: true, blockStorage: true});
+  await mountBrowser({seedPackages: ['th06'], touchDevice: true, mobileDevice: true, blockStorage: true});
   await React.act(async () => {api.getTestSession().setLocale('en');});
-  await click('#launch'); await click('#decisionSecondary');
-  await click('#decisionCancel'); await click('#launch');
+  await openLaunchDecision(); await click('#decisionSecondary');
+  await click('#decisionCancel'); await openLaunchDecision();
   assert.match(node('#decisionMessage').textContent, /without music/i);
 });
 
@@ -837,7 +841,7 @@ test('actual BrowserLauncher: Stay after a failed save cancels all queued visual
 });
 
 test('actual BrowserLauncher: Back waits for native sync; repeated Back does not create a second close', async () => {
-  const f = await mountBrowser(); await start(); await until(() => commands().includes('launch'), 'launch ACK');
+  const f = await mountBrowser({seedPackages: ['th06']}); await start(); await until(() => commands().includes('launch'), 'launch ACK');
   f.syncMode = 'hold'; const previous = currentUrl();
   await back(); await until(() => f.pendingSync.length === 1, 'actual session requested one save sync');
   assert.equal(playerOpen(), true); assert.equal(currentUrl(), previous); assert.notEqual(f.native.location.href, 'about:blank');
@@ -1152,7 +1156,7 @@ test('actual BrowserLauncher: fullscreen locks Escape before delayed native prep
     async lock(codes) {calls.push({type:'lock',codes:[...codes]});}, unlock() {calls.push({type:'unlock'});}
   }});
   t.onTestFinished(() => {if(prior) Object.defineProperty(env.window.navigator,'keyboard',prior); else delete env.window.navigator.keyboard;});
-  const f = await mountBrowser({autoReady:false}); await start();
+  const f = await mountBrowser({seedPackages: ['th06'], autoReady:false}); await start();
   await until(() => f.navigations.some(url => url !== 'about:blank'), 'native preparation is waiting');
   assert.equal(api.getTestSession().getRuntime().getSnapshot().launched,false);
   assert.ok(calls.some(call => call.type==='lock' && call.codes.includes('Escape')), 'browser hold-Escape policy begins before Runtime Ready');
@@ -1169,7 +1173,7 @@ for (const compact of [false, true]) test(`actual BrowserLauncher: fullscreen ex
     if (query === '(max-width: 780px)') Object.defineProperty(media, 'matches', {value: compact});
     return media;
   };
-  const f = await mountBrowser({autoReady: false}); await start();
+  const f = await mountBrowser({seedPackages: ['th06'], autoReady: false}); await start();
   await until(() => f.navigations.some(url => url !== 'about:blank'), 'actual native preparation started');
   const surface = compact ? '[data-options-panel][data-full-page]' : '[data-game-detail="th06"]';
   const frame=node('#gameFrame'),panel=node(surface),url=currentUrl();
@@ -1429,7 +1433,7 @@ for (const login of [true, false]) test('actual BrowserLauncher: an account chan
 });
 
 test('actual BrowserLauncher: warning cancel has no fullscreen/native side effect, repeated Start owns one launch', async () => {
-  const f = await mountBrowser(); await click('#launch'); await click('#decisionCancel');
+  const f = await mountBrowser({seedPackages: ['th06']}); await openLaunchDecision(); await click('#decisionCancel');
   assert.equal(playerOpen(), false); assert.equal(f.navigations.length, 0); assert.equal(f.order.includes('fullscreen-enter'), false);
   assert.equal(node('#launch').disabled, false);
   await React.act(async () => {node('#launch').click(); node('#launch').click();}); await tick();
@@ -1440,10 +1444,12 @@ test('actual BrowserLauncher: warning cancel has no fullscreen/native side effec
 });
 
 test('actual BrowserLauncher: manual close exits fullscreen before retiring the native writer', async () => {
-  const f = await mountBrowser(); await start();
+  const f = await mountBrowser({seedPackages: ['th06']}); await start();
+  await until(() => api.getTestSession().getRuntime()?.getSnapshot().launched, 'the native writer has started');
   const index = f.order.length;
   await React.act(async () => {assert.equal(await api.getTestSession().requestRuntimeClose(), true);});
   const closing = f.order.slice(index);
+  assert.ok(closing.includes('sync'));
   assert.ok(closing.indexOf('sync') < closing.indexOf('fullscreen-exit'));
   assert.ok(closing.indexOf('fullscreen-exit') < closing.indexOf('native-retired'));
   assert.equal(playerOpen(), false);
@@ -1463,7 +1469,7 @@ test('actual BrowserLauncher: failed native sync offers Stay and retry without r
 });
 
 test('actual BrowserLauncher: mounted player input is gated by launch and removed after native Exit', async () => {
-  const f = await mountBrowser();
+  const f = await mountBrowser({seedPackages: ['th06']});
   const key = type => env.window.dispatchEvent(new env.window.KeyboardEvent(type, {code: 'KeyZ', key: 'z', keyCode: 90, bubbles: true, cancelable: true}));
   await React.act(async () => {key('keydown'); key('keyup');});
   assert.equal(commands().includes('keyboard'), false);
@@ -1877,9 +1883,14 @@ test('held package fetch registration rejects an operation failure, early comple
   await assert.rejects(edge.waitForRequest('th10', undefined, {timeoutMs: 10}), /Package fetch th10 was not registered/);
   edge.releaseAll();
 });
+// Use distinct objects so the installed TH06 package cannot satisfy the
+// intentionally held TH10 network request through the shared content store.
+function localTh06Package() {
+  return importPackageFile('th06', undefined, new Uint8Array([6, 0, 6]));
+}
 for (const oldResult of ['success', 'failure', 'native-error']) test(`actual BrowserLauncher: old file preparation ${oldResult} preserves a newer epoch-null TH10 acquisition and its Cancel receiver`, async () => {
   const edge = heldPackageFetch(), host = developmentAcquisitionHost(['th06', 'th10']);
-  const f = await mountBrowser({initial: '/?game=th10&keep=a%20b', host, fetchBoundary: edge.fetchBoundary, seedStorage(storage) {
+  const f = await mountBrowser({seedPackages: [localTh06Package()], initial: '/?game=th10&keep=a%20b', host, fetchBoundary: edge.fetchBoundary, seedStorage(storage) {
     storage.values.set(api.gamePreferenceStorageKey('th10'), JSON.stringify({music: 'none', options: {touchEnabled: false, thpracEnabled: false}}));
   }}), session = api.getTestSession();
   let releaseRead, rejectRead, held = false, imported, outcome, unsubscribe;
@@ -1891,7 +1902,7 @@ for (const oldResult of ['success', 'failure', 'native-error']) test(`actual Bro
     await until(() => held, 'old Replay import waits outside native ownership');
     await start({install:false});
     await React.act(async () => {await edge.waitForRequest('th10');});
-    await until(() => edge.requests.has('th10') && !session.transfer.getSnapshot().hidden, 'new Start owns real package acquisition');
+    await until(() => session.transfer.getSnapshot().label === 'th10 fixture-th10.data' && !session.transfer.getSnapshot().hidden, 'new Start owns real package acquisition');
     assert.equal(session.getRuntime().getSnapshot().epoch, null);
     const before = session.transfer.getSnapshot();
     assert.equal(before.label, 'th10 fixture-th10.data'); assert.equal(before.cancelVisible, true); assert.equal(node('#transferCancel').hidden, false);
@@ -1899,7 +1910,7 @@ for (const oldResult of ['success', 'failure', 'native-error']) test(`actual Bro
     f.autoReady = false;
     await React.act(async () => {if (oldResult === 'failure') rejectRead(new Error('Held old acquisition failure')); else releaseRead();});
     if (oldResult !== 'failure') {
-      await until(() => session.getRuntime().getSnapshot().phase === 'loading', 'old task acquires only its file-only Runtime');
+      await until(() => session.getRuntime().getSnapshot().phase === 'loading' && f.native.envelope?.epoch === session.getRuntime().getSnapshot().epoch, 'old task acquires only its file-only Runtime');
       assert.equal(session.getRuntime().getSnapshot().fileOnly, true);
       await React.act(async () => {f.native.emit('transfer', {kind: 'game', mode: 'base', loaded: 1, total: 3});});
       assert.equal(session.getRuntime().getSnapshot().progress.loaded, 1, 'genuine native file progress still reaches the canonical Runtime owner');
@@ -1991,7 +2002,7 @@ test('actual BrowserLauncher: queued import captured before held fullscreen cann
 });
 for (const newerStart of [false, true]) test(`actual BrowserLauncher: authenticated file-only exit ${newerStart ? 'preserves newer TH10 acquisition' : 'closes its current visible Player'}`, async () => {
   const edge = heldPackageFetch();
-  const f = await mountBrowser({initial: newerStart ? '/?game=th10' : '/?game=th06&preview=touch', autoReady: false,
+  const f = await mountBrowser({seedPackages: [localTh06Package()], initial: newerStart ? '/?game=th10' : '/?game=th06&preview=touch', autoReady: false,
     host: developmentAcquisitionHost(['th06', 'th10']), fetchBoundary: edge.fetchBoundary, seedStorage(storage) {
       storage.values.set(api.gamePreferenceStorageKey('th10'), JSON.stringify({music: 'none', options: {touchEnabled: false, thpracEnabled: false}}));
     }}), session = api.getTestSession();
@@ -2005,7 +2016,7 @@ for (const newerStart of [false, true]) test(`actual BrowserLauncher: authentica
     assert.equal(playerOpen(), true);
     const transfer = session.transfer.getSnapshot();
     await React.act(async () => {releaseRead();});
-    await until(() => session.getRuntime().getSnapshot().phase === 'loading', 'file-only carrier begins');
+    await until(() => session.getRuntime().getSnapshot().phase === 'loading' && f.native.envelope?.epoch === session.getRuntime().getSnapshot().epoch, 'file-only carrier begins');
     assert.equal(session.getRuntime().getSnapshot().fileOnly, true);
     const epoch = session.getRuntime().getSnapshot().epoch, delivered = [];
     const unsubscribe = session.getRuntime().subscribeEvents(message => delivered.push(message));
@@ -2110,6 +2121,8 @@ test('actual BrowserLauncher: a published package is acquired before an explicit
   }});
   await until(() => node('#launchText').textContent === 'Install game' && !node('#launch').disabled, 'published resources enable Install game');
   await click('#launch');
+  await until(() => env.document.querySelector('.game-install-dialog [data-install-action=download]')?.disabled === false, 'published package can be downloaded');
+  await click('.game-install-dialog [data-install-action=download]');
   await until(() => node('#launchText').textContent === 'Start game', 'installed resources enable Start');
   assert.equal(playerOpen(), false, 'acquiring resources does not open the player');
   await start();
@@ -2258,7 +2271,7 @@ test('actual BrowserLauncher: import-only installation → invalid file → vali
 });
 
 test('actual BrowserLauncher: StrictMode initialization owns one notice request, iframe, DATA callback and player input lifetime', async () => {
-  const f = await mountBrowser({strictMode: true}); await tick();
+  const f = await mountBrowser({seedPackages: ['th06'], strictMode: true}); await tick();
   assert.equal(f.order.filter(value => value === 'boot-ready').length, 1);
   assert.equal(f.fetches.filter(item => new URL(item.url).pathname.endsWith('/NOTICE.txt')).length, 0);
   assert.equal(env.document.querySelectorAll('#gameFrame').length, 1);
@@ -2760,7 +2773,7 @@ test('actual BrowserLauncher: canonical installed hint preserves session-only la
 
 for (const close of ['Exit', 'Back']) test(`actual BrowserLauncher: original touch-settings144–151 hidden retained editor opens from home and ${close} returns home`, async () => {
   const f = await mountBrowser({host: subsetHost(['th06', 'th07'])}), frame = node('#gameFrame');
-  await click('#mobileOptionsToggle'); await click('#touchLayoutEdit');
+  await openGameSettingsGroup('mobileOptions'); await click('#touchLayoutEdit');
   await until(() => env.document.querySelector('#touchLayoutSave')?.disabled === false, 'first retained-product editor initialized');
   await click('#touchLayoutExit');
   if (node('#decisionDialog').open) await click('#decisionConfirm');
@@ -2779,7 +2792,9 @@ for (const close of ['Exit', 'Back']) test(`actual BrowserLauncher: original tou
   await until(() => env.document.querySelector('#touchLayoutSave')?.disabled === false, 'original programmatic hidden-button click opens its retained editor');
   assert.equal(node('#touchLayoutEditor').hidden, false, 'original test-touch-settings-browser.py151 assertion');
   assert.equal(node('#touchLayoutEdit'), retainedButton); assert.equal(node('#gameId').dataset.game, 'th06');
-  assert.match(node('#player').style.getPropertyValue('--touch-preview-image'), /th06-card\.webp/);
+  const preview = node('#player').style.getPropertyValue('--touch-preview-image');
+  const cover = await readFile(resolve(project, 'app/components/launcher/book-covers/th06.webp'));
+  assert.ok(preview === 'url("data:image/webp;base64,' + cover.toString('base64') + '")', 'the retained editor uses the TH06 book cover');
   assert.equal(visibleOptions(), null, 'home-parent editor does not invent an open options surface behind itself');
   assert.equal(currentUrl(), home); assert.notEqual(f.router.state.location.key, homeKey);
   assert.equal(node('#gameFrame'), frame); assert.deepEqual(f.navigations, []);
