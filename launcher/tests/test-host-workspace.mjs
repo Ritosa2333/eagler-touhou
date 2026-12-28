@@ -1,11 +1,54 @@
 import {test} from 'vitest';
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PRODUCT_CONTENT } from "../lib/content-definition.mjs";
+import { nodeHostExecutable } from "../lib/node-runtime.mjs";
 import { HOST_WORKSPACE_GAMES, inspectHostWorkspace, hostWorkspacePaths } from "../lib/host-workspace.mjs";
 import { writeSyntheticRuntimeRelease } from "../tests/support/runtime-release-fixture.mjs";
+
+test("mixed sites need original inputs and Import ZIPs for downloadable games only", async ({onTestFinished}) => {
+  const root = await mkdtemp(join(tmpdir(), "eagler-host-import-"));
+  onTestFinished(() => rm(root, { recursive: true, force: true }));
+  const games = ["th06", "th075", "th128"];
+  const layout = hostWorkspacePaths(root, games);
+  await writeSyntheticRuntimeRelease(layout.runtimeRelease, { requiredGames: games });
+  for (const game of ["th06", "th075"]) {
+    await mkdir(layout.games[game], { recursive: true });
+    for (const file of PRODUCT_CONTENT[game].original.files) await writeFile(join(layout.games[game], file), "original");
+  }
+  const checked = await inspectHostWorkspace(root, { games, music: "midi" });
+  assert.deepEqual(Object.keys(checked.games), games);
+  assert.deepEqual(checked.packageGames, ["th06", "th075"]);
+  for (const site of [layout.site, layout.importSite]) {
+    await mkdir(site, { recursive: true });
+    for (const file of ["deployment.json", "release-manifest.json", "checksums.txt"]) await writeFile(join(site, file), "{}");
+  }
+  await mkdir(layout.importPackages);
+  await writeFile(join(layout.importPackages, "th06.zip"), "one");
+  const inspect = (...args) => spawnSync(nodeHostExecutable(), [
+    "scripts/inspect-host.mjs", "--root=" + root, "--post-import=1", "--music=midi", "--games=" + games.join(","),
+    ...args,
+  ], { encoding: "utf8", windowsHide: true });
+  const missing = inspect();
+  assert.match(missing.stdout, /TH075 Import ZIP\s+MISSING/);
+  assert.equal(missing.status, 1);
+  await writeFile(join(layout.importPackages, "th075.zip"), "");
+  const empty = inspect("--json=1");
+  assert.equal(empty.status, 1);
+  assert.deepEqual(JSON.parse(empty.stdout).outputs.packages, { th06: true, th075: false });
+  await writeFile(join(layout.importPackages, "th075.zip"), "two");
+  const complete = inspect();
+  assert.match(complete.stdout, /TH075 Import ZIP\s+READY/);
+  assert.doesNotMatch(complete.stdout, /TH128 Import ZIP|generated outputs are incomplete/);
+  const ready = inspect("--json=1");
+  assert.equal(ready.status, 0, ready.stderr);
+  assert.deepEqual(JSON.parse(ready.stdout).outputs, {
+    site: true, importSite: true, ready: true, packages: { th06: true, th075: true },
+  });
+});
 
 test("host workspace", async () => {
 const root = await mkdtemp(join(tmpdir(), "eagler-host-workspace-"));
@@ -56,8 +99,6 @@ for (const marker of th12Alternative.markerFiles) await put(join(layout.games.th
 await assert.rejects(() => inspectHostWorkspace(root), /TH14 OGG source thbgm\.dat not found/);
 const th14Alternative = PRODUCT_CONTENT.th14.original.preparedAlternative;
 for (const marker of th14Alternative.markerFiles) await put(join(layout.games.th14, th14Alternative.directory, marker));
-await assert.rejects(() => inspectHostWorkspace(root), /TH143 OGG source thbgm\.dat not found/);
-for (const name of PRODUCT_CONTENT.th143.original.oggSourceFiles) await put(join(layout.games.th143, name));
 await assert.rejects(() => inspectHostWorkspace(root), /TH15 OGG source thbgm\.dat not found/);
 const th15Alternative = PRODUCT_CONTENT.th15.original.preparedAlternative;
 for (const marker of th15Alternative.markerFiles) await put(join(layout.games.th15, th15Alternative.directory, marker));

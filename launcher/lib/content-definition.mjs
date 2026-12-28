@@ -64,6 +64,9 @@ export const PRODUCT_CONTENT = Object.freeze({
     }),
   }),
   hsob: Object.freeze({
+    hostPreparation: Object.freeze({
+      artwork: Object.freeze({kind: "retail-memory-title-no-reader", bundledSource: "app/components/launcher/book-covers/hsob.webp"}),
+    }),
     dataLayout: "sha256-7d7565829e7dc106754f8ca835a8d66b1fcc0ca73aa5c450489cb85a5a0e411b",
     importIdentity: Object.freeze({
       bytes: 183141684,
@@ -429,7 +432,7 @@ export const PRODUCT_CONTENT = Object.freeze({
       ogg: Object.freeze({mount: PRODUCT_GAMES.th14.package.musicMounts.ogg, files: TH14_MUSIC_FILES}),
     }),
     hostPreparation: Object.freeze({
-      artwork: Object.freeze({kind: "retail-memory-title-no-reader"}),
+      artwork: Object.freeze({kind: "retail-memory-title-no-reader", bundledSource: "docs/assets/game-covers/thumbnails/th14.jpg"}),
       preparedContent: Object.freeze({
         directory: "assets-eagler",
         markerFiles: Object.freeze(["th14.data", "music/th14_01.ogg"]),

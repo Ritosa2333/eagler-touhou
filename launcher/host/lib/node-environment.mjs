@@ -7,7 +7,7 @@ import {ensureBunDependencies, usesBunLock} from './bun-environment.mjs';
 
 // Publication verifies prebuilt JS/HTML with operator parsers; no React Router,
 // TypeScript or other maintainer compiler is required by packaged operators.
-const PREBUILT_REQUIRED = Object.freeze(["acorn", "fflate", "parse5", "workbox-build"]);
+const PREBUILT_REQUIRED = Object.freeze(["acorn", "fflate", "fs-native-extensions", "parse5", "workbox-build"]);
 const SOURCE_REQUIRED = Object.freeze([...PREBUILT_REQUIRED, "typescript"]);
 const MINIMUM_NODE_MAJOR = 22;
 const STAMP_FILE = ".eagler-host-lock.json";
@@ -80,6 +80,21 @@ async function writeEnvironmentStamp(projectRoot, required, identity) {
     required,
   };
   await writeFile(resolve(projectRoot, "node_modules", STAMP_FILE), `${JSON.stringify(stamp, null, 2)}\n`);
+}
+
+// Bun caches package lookups made before the first install. Only the CLI
+// that refreshed the lock receipt needs a new resolver, before any build.
+export async function prepareHostCommand(projectRoot) {
+  const installed = await ensureNodeDependencies(projectRoot);
+  if (!installed || !process.versions.bun) return;
+  if (process.env.EAGLER_HOST_RESTARTED === projectRoot) {
+    throw new Error("Host dependency inputs changed after installation. Retry with a stable lockfile.");
+  }
+  const { code } = await run(process.execPath, process.argv.slice(1), {
+    allowFailure: true,
+    env: { EAGLER_HOST_RESTARTED: projectRoot },
+  });
+  process.exit(code);
 }
 
 export async function ensureNodeDependencies(projectRoot) {

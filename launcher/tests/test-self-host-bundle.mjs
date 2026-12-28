@@ -1,8 +1,10 @@
 import {test} from 'vitest';
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cp, mkdtemp, mkdir, readFile, rm, stat } from "node:fs/promises";
+import { cp, mkdtemp, mkdir, readFile, rm, stat, symlink } from "node:fs/promises";
 import { relative, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { nodeHostExecutable } from "../lib/node-runtime.mjs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parse } from "acorn";
 import {
@@ -93,6 +95,9 @@ for (const required of [
   "scripts/prepare-th06-language-pack.mjs",
   "docs/assets/game-covers/thumbnails/th14.jpg",
   "docs/assets/game-covers/thumbnails/th128.jpg",
+  "app/components/launcher/book-covers/hsob.webp",
+  "app/components/launcher/book-covers/th143.webp",
+  "assets/brand/portrait.png",
   "SELF-HOSTING.md",
   "SELF-HOSTING-REFERENCE.md",
   "EXTERNAL_RESOURCE_MODE.md",
@@ -131,7 +136,7 @@ for (const target of targets.keys()) {
 // Before the source-set check in launcher-build.mjs, importing the copied
 // launcher-build module incorrectly treated this as a source checkout and
 // failed with "Application TypeScript source tree is empty".
-const smokeRoot = await mkdtemp(resolve(project, ".cache", "self-host-bundle-smoke-"));
+const smokeRoot = await mkdtemp(resolve(tmpdir(), "self-host-bundle-smoke-"));
 const inheritedReactBuildDirectory = process.env.EAGLER_REACT_BUILD_DIRECTORY;
 delete process.env.EAGLER_REACT_BUILD_DIRECTORY;
 try {
@@ -141,6 +146,31 @@ try {
     await mkdir(resolve(target, ".."), { recursive: true });
     await cp(source, target);
   }
+  // A fresh bundle has no node_modules yet. Doctor must still reach its own
+  // environment/input diagnostics instead of failing during module loading.
+  const doctor = spawnSync(nodeHostExecutable(), [
+    resolve(smokeRoot, "scripts", "inspect-host.mjs"),
+    `--root=${smokeRoot}`,
+  ], {
+    cwd: smokeRoot,
+    encoding: "utf8",
+    env: { ...process.env, NO_COLOR: "1" },
+  });
+  assert.equal(doctor.status, 1, "incomplete smoke bundle should fail Host input validation");
+  assert.ok(`${doctor.stdout}\n${doctor.stderr}`.includes("Eagler Touhou Host Check"),
+    "host:doctor must reach its own diagnostics before npm ci installs package dependencies");
+
+  const missing = spawnSync(nodeHostExecutable(), ["scripts/package-offline-game.mjs"], {
+    cwd: smokeRoot, encoding: "utf8", windowsHide: true,
+  });
+  assert.equal(missing.status, 1);
+  assert.match(missing.stderr, /Cannot find package 'fflate'/);
+  await mkdir(resolve(smokeRoot, "node_modules"));
+  for (const name of SELF_HOST_BUNDLE_NODE_DEPENDENCIES) {
+    await symlink(resolve(project, "node_modules", name), resolve(smokeRoot, "node_modules", name),
+      process.platform === "win32" ? "junction" : "dir");
+  }
+
   const packagedLauncher = await import(pathToFileURL(resolve(smokeRoot, "lib/client-services-build.mjs")).href);
   const packagedResult = await packagedLauncher.ensureClientServicesBuild({ force: true });
   assert.deepEqual(packagedResult, { built: false, mode: "prebuilt", sourceCount: 0 });
@@ -171,20 +201,6 @@ try {
   });
   assert.match(appShell.buildId, /^[a-f0-9]{20}$/, "packaged App Shell build must consume its private migration reader");
   assert.match(await readFile(appShellOutput, "utf8"), /App Shell integrity mismatch/);
-
-  // A fresh bundle has no node_modules yet. Doctor must still reach its own
-  // environment/input diagnostics instead of failing during module loading.
-  const doctor = spawnSync(process.execPath, [
-    resolve(smokeRoot, "scripts", "inspect-host.mjs"),
-    `--root=${smokeRoot}`,
-  ], {
-    cwd: smokeRoot,
-    encoding: "utf8",
-    env: { ...process.env, NO_COLOR: "1" },
-  });
-  assert.equal(doctor.status, 1, "incomplete smoke bundle should fail Host input validation");
-  assert.ok(`${doctor.stdout}\n${doctor.stderr}`.includes("Eagler Touhou Host Check"),
-    "host:doctor must reach its own diagnostics before npm ci installs package dependencies");
 
   const external = spawnSync(process.execPath, [
     resolve(smokeRoot, "scripts", "package-external-site.mjs"),

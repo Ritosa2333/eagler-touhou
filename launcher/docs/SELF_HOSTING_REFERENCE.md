@@ -54,7 +54,9 @@ th05 使用普通版与多人 Runtime Release，以及 `games/th05/assets-eagler
 
 安装窗口按作品声明列出必选资源和可选音乐、语言包。取消 OGG 音乐按该作原有的无 OGG 策略处理，取消语言包使用日文。导入支持完整游戏包、已支持作品的原版 DAT、共享字体和标准静态语言包 ZIP；已有曲目声明时也可补入对应 OGG 文件。`import` 模式不发起这些资源的下载。特殊作品的原版 DAT 支持范围沿用各作导入器。
 
-`bun --bun run host:build` 生成 Hosted 站点 `dist/site/`。`npm run package:external-site` 从其构建配套 External 站点。`bun --bun run import` 生成 `dist/import-site/`，并把各作 Package ZIP 放入 `dist/import/`。输入变化后重新构建对应输出目录。
+`bun --bun run host:build` 生成 Hosted 站点 `dist/site/`。`npm run package:external-site` 从其构建配套 External 站点。`bun --bun run import` 在 `dist/import-site/` 保留全部所选作品，在 `dist/import/` 为可下载作品制作并验证 ZIP。输入变化后重新构建对应输出目录。
+
+使用 `--games=th06,th075,th128` 时，三作都需要运行程序。站长提供 th06 和 th075 的原作输入，得到 `th06.zip` 和 `th075.zip`。th128 由玩家自行导入。只选本地导入作品时，站点仍可用，ZIP 目录为空。
 
 每个目标站点可在打包时传 `bun --bun run host:build --no-download`，从已有 Hosted 清单和 Runtime Release 生成 `dist/import-site/`。直接调用 `scripts/package-server.mjs` 时使用 `--no-download`（或 `--no-download=1`），并传入 Hosted `--site-manifest`；使用 `tools/maintainer/assemble-site.ps1` 时传 `-NoDownload -SiteManifest`。开关关闭时采用常规的 `resourceMode` 配置。
 

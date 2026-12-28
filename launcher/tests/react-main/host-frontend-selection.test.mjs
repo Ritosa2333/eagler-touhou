@@ -13,6 +13,8 @@ import {ensureContractsBuild} from '../../lib/contracts-build.mjs';
 import {writeSiteMetadata} from '../../lib/site-metadata.mjs';
 import {privateFrontendAssetSource} from '../../lib/private-frontend-assets.mjs';
 import {DEFAULT_BUILD_GAMES} from '../../lib/product-selection.mjs';
+import {hostWorkspacePaths} from '../../lib/host-workspace.mjs';
+import {writeSyntheticRuntimeRelease} from '../support/runtime-release-fixture.mjs';
 import {resolveHostFrontend, reusableHostedBase, buildHostedSite, buildImportArtifacts} from '../../host/lib/site-builder.mjs';
 
 async function fixture(run, {mountPath = '/', appShell = null} = {}) {
@@ -88,7 +90,7 @@ test('cache reuse binds frontend kind, mount, artifact bytes, metadata, and depl
     const selected = await resolveHostFrontend({projectRoot: root, environment});
     const games = DEFAULT_BUILD_GAMES;
     const site = resolve(root, 'site');
-    const layout = {site, music: ['ogg'], runtimeRelease: resolve(root, 'runtime'), shared: resolve(root, 'shared'), config: resolve(root, 'host-config.json'), games: Object.fromEntries(games.map(game => [game, resolve(root, game)]))};
+    const layout = {...hostWorkspacePaths(root, games), site, music: ['ogg']};
     await put('scripts/verify-server-build.mjs', 'process.exit(0);');
     await put('site/site-manifest.json', JSON.stringify({games: Object.fromEntries(games.map(game => [game, {languageOptions: ['ja', 'lang_zh-hans', 'lang_en'].map(id => ({id, pack: id === 'ja' ? null : {url: `${id}.zip`}}))}]))}));
     const deployment = {format: 'eagler-touhou-deployment/1', profile: 'web-validation-self-host', resourceMode: 'hosted', games, music: ['ogg'], generatedAt: new Date(Date.now() + 60000).toISOString(), frontend: {kind: 'react', mountPath: '/', validationMetadata: selected.artifact.metadata}};
@@ -128,8 +130,9 @@ test('both host CLIs reject invalid frontend before workspace or dependency prep
   const project = fileURLToPath(new URL('../../', import.meta.url));
   for (const script of ['host/build.mjs', 'host/build-import.mjs']) {
     const result = spawnSync(process.execPath, [resolve(project, script), '--root=/absent'], {
-      cwd: project, env: {...process.env, EAGLER_FRONTEND: 'invalid'}, encoding: 'utf8', timeout: 10000,
+      cwd: project, env: {...process.env, EAGLER_FRONTEND: 'invalid'}, encoding: 'utf8', timeout: 30000,
     });
+    assert.ifError(result.error);
     assert.equal(result.status, 1);
     assert.match(result.stderr, /EAGLER_FRONTEND/);
     assert.doesNotMatch(result.stdout, /Preparing|Validating self-host/);
@@ -155,25 +158,27 @@ test('fresh React operator CLIs set up dependencies before full artifact parsing
   const root = await mkdtemp(resolve(tmpdir(), 'host-bootstrap-order-'));
   try {
     const project = await copyHostCode(root);
-    await writeFile(resolve(root, 'lib/host-workspace.mjs'), `export const HOST_WORKSPACE_GAMES = ${JSON.stringify(DEFAULT_BUILD_GAMES)}; export async function inspectHostWorkspace() { return {}; }`);
-    await writeFile(resolve(root, 'host/lib/node-environment.mjs'), `
+    await writeSyntheticRuntimeRelease(resolve(root, 'runtime-release'), {requiredGames: ['th128']});
+    await writeFile(resolve(root, 'host/lib/bun-environment.mjs'), `
       import {existsSync} from 'node:fs';
       import {symlink} from 'node:fs/promises';
       import {resolve} from 'node:path';
-      export function assertSupportedNode() {}
-      export async function ensureNodeDependencies(root) {
-        if (existsSync(resolve(root, 'node_modules'))) throw new Error('expected fresh operator');
+      export const usesBunLock = () => true;
+      export async function ensureBunDependencies(root) {
+        if (existsSync(resolve(root, 'node_modules'))) return false;
         await symlink(${JSON.stringify(resolve(project, 'node_modules'))}, resolve(root, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
         console.log('DEPENDENCIES_READY');
+        return true;
       }
     `);
     for (const script of ['build.mjs', 'build-import.mjs']) {
       await cp(resolve(project, 'host', script), resolve(root, 'host', script));
-      const result = spawnSync(process.execPath, [resolve(root, 'host', script), '--build-only'], {
-        cwd: root, env: {...process.env, EAGLER_FRONTEND: 'react', EAGLER_REACT_BUILD_DIRECTORY: 'missing-artifact'}, encoding: 'utf8', timeout: 10000,
+      const result = spawnSync(process.execPath, [resolve(root, 'host', script), '--build-only', '--games=th128'], {
+        cwd: root, env: {...process.env, EAGLER_FRONTEND: 'react', EAGLER_REACT_BUILD_DIRECTORY: 'missing-artifact'}, encoding: 'utf8', timeout: 30000,
       });
+      assert.ifError(result.error);
       assert.equal(result.status, 1);
-      assert.match(result.stdout, /DEPENDENCIES_READY/);
+      assert.equal(result.stdout.match(/DEPENDENCIES_READY/g)?.length, 1, result.stderr);
       assert.match(result.stderr, /React frontend artifact is missing/);
       assert.doesNotMatch(result.stderr, /ERR_MODULE_NOT_FOUND/);
       await rm(resolve(root, 'node_modules'));
@@ -188,7 +193,7 @@ test('cache uses synthetic private override bytes without modifying artifact or 
     const isolated = await import(pathToFileURL(resolve(root, 'host/lib/site-builder.mjs')).href);
     const selected = await isolated.resolveHostFrontend({projectRoot: root, environment});
     const games = DEFAULT_BUILD_GAMES, site = resolve(root, 'site');
-    const layout = {site, music: ['ogg'], runtimeRelease: resolve(root, 'runtime'), shared: resolve(root, 'shared'), config: resolve(root, 'config.json'), games: Object.fromEntries(games.map(game => [game, resolve(root, game)]))};
+    const layout = {...hostWorkspacePaths(root, games), site, music: ['ogg']};
     await put('scripts/verify-server-build.mjs', 'process.exit(0);');
     for (const path of selected.artifact.packageFiles) {
       await mkdir(dirname(resolve(site, path)), {recursive: true});

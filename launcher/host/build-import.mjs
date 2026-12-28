@@ -2,8 +2,7 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {assertReactFrontendEnvironment} from "../compat/frontend-environment.mjs";
-import { inspectHostWorkspace } from "../lib/host-workspace.mjs";
-import { assertSupportedNode, ensureNodeDependencies } from "./lib/node-environment.mjs";
+import { assertSupportedNode, prepareHostCommand } from "./lib/node-environment.mjs";
 import { run } from "./lib/process.mjs";
 
 const projectRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -30,11 +29,7 @@ const rebuildHostedBase = !!args["rebuild-hosted-base"];
 assertSupportedNode();
 const siteUrl = args["site-url"];
 assertReactFrontendEnvironment();
-console.log("[Import] Validating self-host inputs and configuration");
-await inspectHostWorkspace(hostRoot, { music, games: args.games });
-await ensureNodeDependencies(projectRoot);
-const { resolveHostFrontend } = await import("./lib/site-builder.mjs");
-await resolveHostFrontend({ projectRoot, siteUrl });
+await prepareHostCommand(projectRoot);
 const { buildImportArtifacts } = await import("./lib/site-builder.mjs");
 await buildImportArtifacts({ projectRoot, hostRoot, music, python, rebuildHostedBase, testBuild, siteUrl, games: args.games });
 await run(process.execPath, [
