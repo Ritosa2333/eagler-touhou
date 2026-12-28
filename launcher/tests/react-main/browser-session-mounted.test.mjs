@@ -2230,7 +2230,7 @@ test('book details read only current single-player cloud statistics and keep the
       limits: {fileBytes: 1024, totalBytes: 2048, files: 6},
     };
   });
-  await mountBrowser({initial: '/', host: subsetHost(['th06', 'th07'])});
+  await mountBrowser({initial: '/?lang=en', host: subsetHost(['th06', 'th07'])});
   assert.equal(requests, 0, 'the game grid does not fetch private statistics');
   await click('.book-grid [data-book-product="th06"]');
   const th06 = '[data-statistics-game="th06"][data-cloud-record="true"]', th07 = '[data-statistics-game="th07"][data-cloud-record="true"]';
