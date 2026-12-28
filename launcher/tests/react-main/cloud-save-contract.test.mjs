@@ -32,7 +32,7 @@ function listing(saves){return {products:[],saves,pending:[],limits:{fileBytes:4
 it('reads mixed saves with th08 Last Word and preserves practice counters',async()=>{
   const saves=[snapshot('th07'),snapshot('th08',archive)];
   const api=await client(listing(saves));
-  const result=await api.listCloudSaves();
+  const result=await readSaves(api);
   expect(result.saves).toHaveLength(2);
   expect(result.saves[1].statistics.spellArchive).toEqual(archive);
   expect(result.saves[1].files).toEqual(saves[1].files);
@@ -43,13 +43,19 @@ it.each(['new-difficulty',null])('isolates unsupported optional archive data (%s
   unsupported.cards[0].loadouts[0].difficulty=difficulty;
   const saves=[snapshot('th07'),snapshot('th08',unsupported)];
   const api=await client(listing(saves));
-  const result=await api.listCloudSaves();
+  const result=await readSaves(api);
   expect(result.saves).toHaveLength(2);
   expect(result.saves[1]).toMatchObject({revision:3,files:saves[1].files});
   expect(result.saves[1].statistics.spellArchive).toBeUndefined();
   expect(result.saves[1].statistics.warnings).toContain('spell-archive-unavailable');
   expect(result.saves[0].statistics.warnings).toEqual([]);
 });
+
+async function readSaves(api) {
+  const account = await signedIn();
+  const {user, signal} = account.getSnapshot();
+  return api.listCloudSaves({owner:user.username, signal});
+}
 
 async function signedIn() {
   const {accountSession} = await import('../../app/services/account-session.ts');
@@ -102,14 +108,14 @@ it('also accepts Last Word in preview, upload and public profile responses',asyn
 it('continues to reject invalid revision and file integrity metadata',async()=>{
   const save=snapshot('th08',archive);save.revision=-1;save.files[0].sha256='invalid';
   const api=await client(listing([save]));
-  await expect(api.listCloudSaves()).rejects.toMatchObject({code:'ACCOUNT_RESPONSE_INVALID'});
+  await expect(readSaves(api)).rejects.toMatchObject({code:'ACCOUNT_RESPONSE_INVALID'});
 });
 
 it('accepts older archives without activity',async()=>{
   const legacy=structuredClone(archive);delete legacy.cards[0].loadouts[0].activity;
   legacy.cards[0].loadouts[0].difficulty='normal';
   const api=await client(listing([snapshot('th07',legacy)]));
-  expect((await api.listCloudSaves()).saves[0].statistics.spellArchive).toEqual(legacy);
+  expect((await readSaves(api)).saves[0].statistics.spellArchive).toEqual(legacy);
 });
 
 it.each(['preview','upload'])('keeps %s files on this device after a silent account change', async action => {
@@ -166,6 +172,35 @@ it('does not let a backup endpoint confirm the recipient at a different origin',
   unavailable = false;
   await preview.request(signal);
   expect(sent).toEqual([[edge,'score.dat']]);
+});
+
+it.each(['list', 'begin', 'finish'])('checks the cloud account before %s even with identical progress', async action => {
+  const saves = listing([snapshot('th06')]);
+  const api = await client(saves);
+  let username = 'bob';
+  const calls = [];
+  vi.stubGlobal('fetch', async (path, options) => {
+    if (path === '/api/ready') return Response.json({ready:true});
+    if (path === '/api/auth/get-session') return Response.json({user:{username,name:username}});
+    calls.push([username,path,options.body && JSON.parse(options.body)]);
+    return Response.json(saves);
+  });
+  const account = await signedIn();
+  const owner = 'bob', signal = new AbortController().signal;
+  const marker = {owner, signal, product:'th06', revision:3, runId:'round', deviceId:'browser'};
+  const run = () => action === 'list' ? api.listCloudSaves({owner, signal}) :
+    action === 'begin' ? api.startCloudSaveSession(marker) : api.completeCloudSaveSession(marker);
+  await run();
+  username = 'carol';
+  await expect(run()).rejects.toMatchObject({name:'AbortError'});
+  expect(account.getSnapshot().user.username).toBe('carol');
+  const session = {deviceId:'browser',runId:'round',baseRevision:3};
+  const expected = {
+    list:['bob','/api/v1/me/cloud-saves',undefined],
+    begin:['bob','/api/v1/me/cloud-saves/th06/sessions',{...session,allowPending:true}],
+    finish:['bob','/api/v1/me/cloud-saves/th06/sessions/complete',session],
+  };
+  expect(calls).toEqual([expected[action]]);
 });
 
 it.each(['download','delete'])('rejects %s under another account even at the same revision', async action => {

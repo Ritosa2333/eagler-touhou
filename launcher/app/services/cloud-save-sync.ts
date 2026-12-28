@@ -7,9 +7,12 @@ import {
 } from '../../src/contracts/product-catalog.mts';
 import type { UiMessageKey } from '../i18n';
 import { isAbortError, linkAbortSignals, waitWithAbort } from './abort-signals';
-import { AccountRequestError, accountRequest } from './account-client';
+import { AccountRequestError } from './account-client';
 import { accountSession } from './account-session';
-import { type CloudSaveList, type CloudSaveSnapshot, type SelectedCloudSave, listCloudSaves, supportsCloudSaveSync, uploadCloudSave } from './cloud-saves';
+import {
+  type CloudSaveList, type CloudSaveSnapshot, type SelectedCloudSave,
+  completeCloudSaveSession, listCloudSaves, startCloudSaveSession, supportsCloudSaveSync, uploadCloudSave,
+} from './cloud-saves';
 import type { LocalSaveReader } from './local-save-storage';
 import { compareSaveVersions, localSaveFingerprint, manifestFingerprint, relateSaveVersions, type SaveVersionComparison } from './cloud-save-comparison';
 
@@ -251,11 +254,9 @@ export function createCloudSaveSync(ports: Ports) {
     const marker = data.pending.find(item => item.product === product && item.deviceId === device);
     if (!marker) return;
     try {
-      await bounded(requestSignal => accountRequest(
-        `v1/me/cloud-saves/${product}/sessions/complete`,
-        {deviceId: device, runId: marker.runId, baseRevision: revision},
-        {signal: requestSignal},
-      ), signal);
+      await bounded(requestSignal => completeCloudSaveSession({
+        owner: user, product, revision, deviceId: device, runId: marker.runId, signal: requestSignal,
+      }), signal);
     } catch (error) {
       if (!signal.aborted) sessionExpired(error, user);
     }
@@ -344,7 +345,7 @@ export function createCloudSaveSync(ports: Ports) {
           if (needsReview(record.product)) continue;
           // Product leases and compare-and-set uploads isolate each product;
           // the other products' revisions are unchanged by this batch.
-          data ??= await listCloudSaves(operationSignal);
+          data ??= await listCloudSaves({owner: user, signal: operationSignal});
           check(operationSignal, user, lease);
           await synchronize(current, data, operationSignal, lease);
           check(operationSignal, user, lease);
@@ -477,9 +478,9 @@ export function createCloudSaveSync(ports: Ports) {
     if (!data || !user || data.revision !== revision || data.pending.some(item => item.deviceId === device)) return;
     const signal = controller.signal;
     // Another device may confirm starting from this revision. The upload still checks its version.
-    const registration = bounded(requestSignal => accountRequest(
-      `v1/me/cloud-saves/${product}/sessions`, {deviceId: device, runId, baseRevision: revision, allowPending: true}, {signal: requestSignal},
-    ), signal).then(() => {}, error => {
+    const registration = bounded(requestSignal => startCloudSaveSession({
+      owner: user, product, revision, deviceId: device, runId, signal: requestSignal,
+    }), signal).then(() => {}, error => {
       if (!signal.aborted) sessionExpired(error, user);
     }).finally(() => {
       if (markerTask === registration) markerTask = null;
@@ -516,7 +517,8 @@ export function createCloudSaveSync(ports: Ports) {
     };
     try {
       verify();
-      let data = await bounded(listCloudSaves, linked.signal, launch ? 15_000 : undefined);
+      const refresh = (timeout?: number) => bounded(signal => listCloudSaves({owner: user, signal}), linked.signal, timeout);
+      let data = await refresh(launch ? 15_000 : undefined);
       verify();
       while (true) {
         const current = data.products.find(item => item.id === product && !item.multiplayer);
@@ -538,7 +540,7 @@ export function createCloudSaveSync(ports: Ports) {
             if (launch) {flagReview(product); return 'continue';}
             return 'cancel';
           }
-          const checked = await bounded(listCloudSaves, linked.signal);
+          const checked = await refresh();
           verify();
           const confirmed = new Set([...approved, ...pendingRuns]);
           const currentRuns = otherRunIds(checked, product);
@@ -577,7 +579,7 @@ export function createCloudSaveSync(ports: Ports) {
             if (preparing) flagReview(product);
             return preparing ? 'continue' : 'cancel';
           }
-          const checked = await bounded(listCloudSaves, linked.signal);
+          const checked = await refresh();
           verify();
           if (checked.products.find(item => item.id === product)?.revision !== current.revision) {
             data = checked;

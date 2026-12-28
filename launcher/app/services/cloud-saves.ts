@@ -60,27 +60,22 @@ export function cloudSaveFileName(allowed:readonly string[],name:string) {
   return matches.length===1?matches[0]:undefined;
 }
 function parse<S extends z.ZodTypeAny>(schema:S,value:unknown):z.output<S> {const result=schema.safeParse(value);if(!result.success)throw new AccountRequestError('ACCOUNT_RESPONSE_INVALID');return result.data;}
-/** Display statistics may reuse a short-lived, account-scoped snapshot. */
-export async function listCloudSaves(signal?:AbortSignal,{fresh=true,owner}:{fresh?:boolean;owner?:string}={}) {return parse(listing,await accountRequest('v1/me/cloud-saves',undefined,{signal,fresh,cacheOwner:owner}));}
 
-type SaveRequest = {
-  owner: string;
-  product: string;
-  signal: AbortSignal;
-};
-
+type SaveAccess = {owner: string; signal: AbortSignal};
+type SaveRequest = SaveAccess & {product: string};
 type SaveVersion = SaveRequest & {revision: number};
+type SaveSession = SaveVersion & Pick<CloudSaveList['pending'][number], 'deviceId' | 'runId'>;
 type SaveTransfer = SaveRequest & {files: readonly File[]};
 type Upload = SaveTransfer & {revision: number};
 type Preview = SaveTransfer & {comparison: AbortSignal; membership: AbortSignal};
 
 async function requestSave<T>(
-  request: SaveRequest | Preview,
+  request: SaveAccess | SaveRequest | Preview,
   suffix: string,
-  body: FormData | {baseRevision: number} | undefined,
-  options: {timeoutMs?: number; responseType?: 'blob'} = {},
+  body: FormData | Record<string, unknown> | undefined,
+  options: {timeoutMs?: number; responseType?: 'blob'; fresh?: boolean} = {},
 ) {
-  const {owner, product, signal} = request;
+  const {owner, signal} = request;
   const preview = 'comparison' in request;
   const account = accountSession.getSnapshot();
   if (account.status !== 'member' || account.user.username.toLowerCase() !== owner.toLowerCase() ||
@@ -90,8 +85,9 @@ async function requestSave<T>(
   const linked = linkAbortSignals(signal, account.signal, preview ? request.comparison : undefined);
   try {
     if (linked.signal.aborted) throw new DOMException('Cancelled', 'AbortError');
-    const result = await accountRequest<T>(`v1/me/cloud-saves/${product}${suffix}`, body, {
-      ...options, signal: linked.signal,
+    const path = 'product' in request ? `v1/me/cloud-saves/${request.product}${suffix}` : 'v1/me/cloud-saves';
+    const result = await accountRequest<T>(path, body, {
+      ...options, signal: linked.signal, cacheOwner: owner.toLowerCase(),
       checkSession: session => accountSession.confirmRecipient(owner, session),
     });
     if (linked.signal.aborted) throw new DOMException('Cancelled', 'AbortError');
@@ -99,6 +95,20 @@ async function requestSave<T>(
   } finally {
     linked.dispose();
   }
+}
+
+export async function listCloudSaves({owner, signal, fresh = true}: SaveAccess & {fresh?: boolean}) {
+  return parse(listing, await requestSave({owner, signal}, '', undefined, {fresh}));
+}
+
+export function startCloudSaveSession(session: SaveSession) {
+  const {deviceId, runId, revision} = session;
+  return requestSave(session, '/sessions', {deviceId, runId, baseRevision: revision, allowPending: true});
+}
+
+export function completeCloudSaveSession(session: SaveSession) {
+  const {deviceId, runId, revision} = session;
+  return requestSave(session, '/sessions/complete', {deviceId, runId, baseRevision: revision});
 }
 
 function sendSaveFiles(transfer: Upload | Preview) {

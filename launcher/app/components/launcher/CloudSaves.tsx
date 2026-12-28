@@ -107,7 +107,7 @@ export function CloudSaves({readLocalSaves, sync}: {readLocalSaves?: LocalSaveRe
     listTask.current = controller;
     setRefreshing(true);
     try {
-      const next = await listCloudSaves(controller.signal);
+      const next = await listCloudSaves({signal: controller.signal, owner: account.user.username});
       if (controller.signal.aborted || account.signal.aborted) return;
       setData({...next, viewer: account.user.username});
       setListError(undefined);
