@@ -237,6 +237,9 @@ class _GameDetailState extends State<GameDetail> {
   String get _settingsPath =>
       '${gamePath(widget.game.id, multiplayer: widget.multiplayer)}/settings';
 
+  void _message(String text) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+
   Future<bool> _import({bool forLaunch = false}) async {
     final data = widget.game.data;
     if (_openingImport || data == null) return false;
@@ -255,17 +258,11 @@ class _GameDetailState extends State<GameDetail> {
         ),
       );
       if (!forLaunch && imported == true && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.strings.resourcesImported)),
-        );
+        _message(context.strings.resourcesImported);
       }
       return imported == true;
     } on Exception {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.strings.resourceFolderError)),
-        );
-      }
+      if (mounted) _message(context.strings.resourceFolderError);
       return false;
     } finally {
       _openingImport = false;
@@ -300,9 +297,7 @@ class _GameDetailState extends State<GameDetail> {
         );
       }
     } on Exception {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(context.strings.startFailed)));
+      if (mounted) _message(context.strings.startFailed);
     } finally {
       if (mounted) setState(() => loading = false);
     }

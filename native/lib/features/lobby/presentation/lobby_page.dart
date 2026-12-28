@@ -835,7 +835,6 @@ class _Tool extends StatelessWidget {
     required this.onPressed,
     this.filled = false,
     this.outlined = true,
-    this.selected = false,
     this.horizontalPadding,
     this.height = 44,
   });
@@ -846,13 +845,11 @@ class _Tool extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool filled;
   final bool outlined;
-  final bool selected;
   final double? horizontalPadding;
   final double height;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final padding = horizontalPadding == null
         ? null
         : EdgeInsets.symmetric(horizontal: horizontalPadding!);
@@ -863,7 +860,6 @@ class _Tool extends StatelessWidget {
         padding: padding ?? (outlined ? null : EdgeInsets.zero),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.standard,
-        backgroundColor: selected ? colors.surfaceContainerHighest : null,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       );
       final button = filled
@@ -896,14 +892,7 @@ class _Tool extends StatelessWidget {
             onPressed: onPressed,
             icon: Icon(icon),
             label: Text(label),
-            style: selected
-                ? OutlinedButton.styleFrom(
-                    backgroundColor: colors.surfaceContainerHighest,
-                    padding: padding,
-                    minimumSize: Size(0, height),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  )
-                : wide,
+            style: wide,
           );
   }
 }
