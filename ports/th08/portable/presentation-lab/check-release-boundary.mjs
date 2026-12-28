@@ -1,3 +1,4 @@
+import {sdlProgramFiles} from '../../../../common/contracts/product-catalog.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {existsSync,readFileSync} from 'node:fs';
@@ -20,8 +21,9 @@ assert.equal(diagnostic.diagnostic,true);
 assert.notEqual(production.profile,'presentation-lab');
 assert.notEqual(production.diagnostic,true);
 
-const diagnosticWasm=resolve(diagnosticBuildRoot,'th08-sdl.wasm');
-const productionWasm=resolve(productionBuildRoot,'th08-sdl.wasm');
+const program=sdlProgramFiles('th08');
+const diagnosticWasm=resolve(diagnosticBuildRoot,program.wasm);
+const productionWasm=resolve(productionBuildRoot,program.wasm);
 assert.equal(sha256(readFileSync(diagnosticWasm)),diagnostic.sha256);
 assert.equal(sha256(readFileSync(productionWasm)),production.sha256);
 const diagnosticNames=wasmExports(diagnosticWasm),productionNames=wasmExports(productionWasm);
@@ -31,7 +33,7 @@ for(const name of productionNames)assert(!name.startsWith('audit_')&&!name.start
 const manifest=JSON.parse(readFileSync(resolve(diagnosticRuntime,'manifest.json'),'utf8'));
 assert.equal(manifest.profile,'presentation-lab');
 assert.equal(manifest.execution.sha256,diagnostic.sha256);
-assert.equal(sha256(readFileSync(resolve(diagnosticRuntime,'th08-sdl.wasm'))),diagnostic.sha256);
+assert.equal(sha256(readFileSync(resolve(diagnosticRuntime,program.wasm))),diagnostic.sha256);
 const inventory=JSON.parse(readFileSync(resolve(diagnosticRuntime,'runtime-files.json'),'utf8')).files;
 for(const [name,entry] of Object.entries(inventory))assert.equal(sha256(readFileSync(resolve(diagnosticRuntime,name))),entry.sha256,`stale diagnostic runtime file ${name}`);
 

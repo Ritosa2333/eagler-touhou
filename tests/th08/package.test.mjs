@@ -56,8 +56,8 @@ function makeFixture() {
     const compiled = [...new Set([...programFunctions('th08', variant), ...exports])];
     const wasm = wasmFixture(compiled);
     const loader = Buffer.from('loader:' + profile);
-    write(resolve(buildRoot, 'th08-sdl.wasm'), wasm);
-    write(resolve(buildRoot, 'th08-sdl.mjs'), loader);
+    write(resolve(buildRoot, 'th08.wasm'), wasm);
+    write(resolve(buildRoot, 'th08.mjs'), loader);
     write(resolve(buildRoot, 'browser-services.js'), '');
     write(resolve(buildRoot, 'build.json'), JSON.stringify({
       game: 'th08',
@@ -183,5 +183,34 @@ test('packaging rejects build-variant, export-inventory and binary-hash mismatch
     assert.equal(existsSync(resolve(root, 'build-eagler-multiplayer')), false);
   } finally {
     dispose();
+  }
+});
+
+test('repackaging retires only the recorded, unchanged TH08 font', t => {
+  const {root, fonts, commonRoot, dispose} = makeFixture();
+  t.after(dispose);
+  for (const args of [[], ['--multiplayer']]) {
+    const pack = () => packageEagler({root, fonts, commonRoot, args});
+    const {out} = pack();
+    const inventory = resolve(out, 'runtime-files.json');
+    const before = JSON.parse(readFileSync(inventory, 'utf8'));
+    const name = 'fonts/msgothic.ttc';
+    const file = resolve(out, name);
+    const original = Buffer.from('previous private font');
+    writeFileSync(file, original);
+    assert.throws(pack, /Unexpected file in output/);
+    assert.deepEqual(readFileSync(file), original);
+
+    before.files[name] = {bytes: original.length, sha256: sha256(original)};
+    writeFileSync(inventory, JSON.stringify(before));
+    writeFileSync(file, 'different local font');
+    assert.throws(pack, /Modified previous program/);
+    assert.equal(readFileSync(file, 'utf8'), 'different local font');
+    assert.deepEqual(JSON.parse(readFileSync(inventory, 'utf8')), before);
+
+    writeFileSync(file, original);
+    pack();
+    assert.equal(existsSync(file), false);
+    assert(!Object.hasOwn(JSON.parse(readFileSync(inventory, 'utf8')).files, name));
   }
 });

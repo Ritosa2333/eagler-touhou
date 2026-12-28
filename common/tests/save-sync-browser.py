@@ -9,11 +9,14 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 runtime = Path(sys.argv[1]).resolve()
-loaders = list(runtime.glob('th*-sdl.mjs')) or list(runtime.glob('th*.mjs')) or list(runtime.glob('th*.js'))
+modules = list(runtime.glob('th*.wasm'))
+if len(modules) != 1:
+    raise ValueError('Supply a runtime directory containing one game module')
+wasm = modules[0].name
+loaders = [modules[0].with_suffix(ext) for ext in ('.mjs', '.js') if modules[0].with_suffix(ext).is_file()]
 if len(loaders) != 1:
-    raise ValueError('Supply a runtime directory containing one game loader')
+    raise ValueError('Supply the matching game loader')
 loader = loaders[0].name
-wasm = next(runtime.glob('th*.wasm')).name
 helper = Path(__file__).resolve().parents[1] / 'browser/save-sync.mjs'
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch()

@@ -61,7 +61,7 @@ const headers = [
 ];
 const soft = resolve(root, 'cpp/rebuild/third_party/softfloat.c');
 const units = [...sources, renderer, soft];
-await printRuntimeInputs({workspace, root, sources: units, headers: [...headers, ...roomHudInputs], flags});
+await printRuntimeInputs({workspace, root, sources: units, headers: [catalog, ...headers, ...roomHudInputs], flags});
 if(printPlan){console.log(JSON.stringify({game,profile,variant:multiplayer?'multiplayer':'normal',outputDirectory:out,flags,linkFlags,sources},null,2));process.exit(0);}
 const inputs = [import.meta.filename, catalog, resolve(workspace, 'portable/common-root.mjs'),
   resolve(workspace, 'portable', game + '-services.json'),

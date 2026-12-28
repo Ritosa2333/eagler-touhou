@@ -11,7 +11,7 @@ import {SourceTextModule,SyntheticModule,createContext} from 'node:vm';
 // MP session seam are mocks: this is reception/ownership evidence, not a
 // browser/native gameplay or physical touch latency test. The only source
 // substitution is the same TH11_BUILD_INFO variant stamp used by packaging.
-const {runtime, commonRoot, sourcePath} = shellPaths('th11');
+const {runtime, commonRoot, sourcePath, program} = shellPaths('th11');
 const source=readFileSync(sourcePath,'utf8');
 const stamp="/*TH11_BUILD_INFO*/{version:'development-incomplete',completeGame:false,multiplayer:false}";
 assert(source.includes(stamp),'Fixture must stamp the actual TH11 build marker');
@@ -88,7 +88,7 @@ async function harness({multiplayer=true,holdInitialization=false,holdData=false
     setInterval:()=>1,clearInterval(){},setTimeout:callback=>{queueMicrotask(callback);return 1;},clearTimeout(){},
     WebAssembly:{instantiateStreaming:async()=>({instance:{exports:core},module:{}})}});
   const mocks={
-    './th11-sdl.mjs':{default:async options=>{
+    ['./'+program.loader]:{default:async options=>{
       await initialization.promise;
       await new Promise(ready=>options.instantiateWasm({},()=>ready()));
       return Module;

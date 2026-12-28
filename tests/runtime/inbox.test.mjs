@@ -23,7 +23,7 @@ for (const selection of [...ordinary, {game: 'th11', variant: 'multiplayer'}]) {
       documentElement: {style: {}}, hidden: false, querySelector: () => canvas,
     });
     window.frameElement = {isConnected: true, contentWindow: window, contentDocument: document};
-    const replies = [], actions = [];
+    const replies = [], actions = [], modules = [];
     const post = parent.postMessage;
     parent.postMessage = (message, origin) => {
       if ('request' in message) replies.push({message, origin});
@@ -32,7 +32,12 @@ for (const selection of [...ordinary, {game: 'th11', variant: 'multiplayer'}]) {
     parent.__eaglerPrepareManagedRuntimeDataV1 = () => ({buffer: new ArrayBuffer(16)});
     Object.assign(globalThis, {window, document, parent, location, innerWidth: 640, innerHeight: 480,
       requestAnimationFrame: queueMicrotask,
-      fetch: async () => Response.json({game, schema: 'eagler-sdl-resources/1', resources: []})});
+      fetch: async path => {
+        const url = new URL(path, location);
+        if (url.pathname.endsWith('.wasm')) modules.push(url.href);
+        return Response.json({game, schema: 'eagler-sdl-resources/1', resources: []});
+      }});
+    const program = sdlProgramFiles(game);
     t.mock.method(globalThis, 'setInterval', () => {});
     const memory = new WebAssembly.Memory({initial: 1});
     const core = {
@@ -65,7 +70,7 @@ for (const selection of [...ordinary, {game: 'th11', variant: 'multiplayer'}]) {
     };
     const shell = new URL('../../' + target.directory + '/web/sdl-runtime/shell.mjs', import.meta.url).href;
     const stubs = new Map([
-      ['./' + sdlProgramFiles(game).loader, 'export default globalThis.makeModule'],
+      ['./' + program.loader, 'export default globalThis.makeModule'],
       ['./startup-branding.mjs', 'export function installStartupBranding() {} export function finishStartupAnimation() {}'],
       ['./practice.mjs', 'export function createPractice() {}'],
       ['./motion-replay.mjs', 'export const exportReplayName=x=>x, importReplayName=x=>x, validateMotionReplay=()=>true;'],
@@ -87,6 +92,7 @@ for (const selection of [...ordinary, {game: 'th11', variant: 'multiplayer'}]) {
     }
     await import(shell);
     await ready;
+    assert.deepEqual(modules, [new URL(program.wasm, location).href]);
     await send('configure', {music: 'none', options: {touchEnabled: true}});
     if (multiplayer) {
       const entered = Promise.withResolvers(), release = Promise.withResolvers();

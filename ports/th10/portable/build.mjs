@@ -36,7 +36,7 @@ const headers = [
 const flags = [...common, '-std=c++17', '-fno-exceptions', '-fno-rtti'];
 const soft = resolve(root, 'cpp/rebuild/third_party/softfloat.c');
 const units = [...sources, renderer, soft];
-await printRuntimeInputs({workspace, root, sources: units, headers, flags});
+await printRuntimeInputs({workspace, root, sources: units, headers: [catalog, ...headers], flags});
 const inputs = [import.meta.filename, catalog, resolve(workspace, 'portable/common-root.mjs'),
   resolve(workspace, 'portable', game + '-services.json'),
   resolve(workspace, '../../tools/build/runtime-inputs.mjs')];

@@ -1,3 +1,4 @@
+import {readSdlArtifacts} from '../../../../common/tools/read-sdl-build.mjs';
 import {fork,spawn} from 'node:child_process';
 import {readFileSync,writeFileSync,mkdirSync,existsSync,statSync} from 'node:fs';
 import {createHash,randomUUID} from 'node:crypto';
@@ -17,8 +18,8 @@ const profile=fixtures?'multiplayer-fixtures':'multiplayer';
 const buildRoot=resolve(process.env.TH08_MP_BUILD_ROOT||resolve(root,'web/artifacts',profile)),
  build=JSON.parse(readFileSync(resolve(buildRoot,'build.json')));
 const hash=p=>createHash('sha256').update(readFileSync(p)).digest('hex');
-const verify=()=>{if(build.variant!==profile||hash(resolve(buildRoot,'th08-sdl.wasm'))!==build.sha256)throw Error('Mismatched build');
- for(const [name,sha] of Object.entries(build.sourceFiles))if(hash(resolve(root,name))!==sha)throw Error('Stale source: '+name);};
+const verify=()=>{if(build.variant!==profile)throw Error('Mismatched build');
+ readSdlArtifacts(root,buildRoot,'th08',build);};
 verify();
 const only=process.argv.find(s=>s.startsWith('--only='))?.slice(7);
 const choices=['packets','rtc','relay','host','replay','spectator-rtc','spectator-relay'];

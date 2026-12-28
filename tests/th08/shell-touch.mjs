@@ -8,7 +8,7 @@ import {SourceTextModule,SyntheticModule,createContext} from 'node:vm';
 // Execute the complete shell ESM, including its actual message listener and
 // async command queue. Only native/platform dependencies are mocked. Override
 // TH08_SHELL_UNDER_TEST to run the queue regression against a frozen old shell.
-const {runtime, commonRoot, sourcePath} = shellPaths('th08');
+const {runtime, commonRoot, sourcePath, program} = shellPaths('th08');
 async function until(predicate,label){
   for(let i=0;i<40;++i){if(predicate())return;await settle();}
   assert.fail('Did not reach '+label);
@@ -67,7 +67,7 @@ async function harness({multiplayer=true,holdInitialization=false}={}){
   const fetch=async input=>{
     const url=new URL(input,location);
     if(url.pathname.endsWith('/held-font.bin')){calls.push(['resource']);if(resourceBlock)await resourceBlock.promise;}
-    return {ok:true,json:async()=>url.pathname.endsWith('/manifest.json')?
+    return {ok:true,url:url.href,json:async()=>url.pathname.endsWith('/manifest.json')?
       {builtAt:'2026-10-12',execution:{sha256:'a'.repeat(64)}}:{schema:'eagler-sdl-resources/1',game:'th08',resources:[]},
       arrayBuffer:async()=>new Uint8Array([1,2,3,4]).buffer};
   };
@@ -79,9 +79,12 @@ async function harness({multiplayer=true,holdInitialization=false}={}){
     queueMicrotask,requestAnimationFrame:callback=>queueMicrotask(()=>callback(3000)),
     setTimeout:callback=>{queueMicrotask(callback);return 1;},clearTimeout(){},
     CustomEvent:class {constructor(type,fields={}){this.type=type;Object.assign(this,fields);}},
-    WebAssembly:{instantiateStreaming:async()=>({instance:{exports:core},module:{}})}});
+    WebAssembly:{instantiateStreaming:async response=>{
+      assert.equal((await response).url,new URL('./'+program.wasm,location).href);
+      return {instance:{exports:core},module:{}};
+    }}});
   const mocks={
-    './th08-sdl.mjs':{default:async options=>{await initialization.promise;await options.instantiateWasm({},()=>{});return Module;}},
+    ['./'+program.loader]:{default:async options=>{await initialization.promise;await options.instantiateWasm({},()=>{});return Module;}},
     './practice.mjs':{createPractice:()=>({configure(){},clear(){},close(){},tick(){},key:()=>false,mouse(){}})},
     './motion-replay.mjs':{exportReplayName:path=>path,importReplayName:path=>path},
     './save-storage.mjs':{initializeSaveStorage:async({beforeMount,sync})=>{beforeMount();await sync(true);return {
@@ -90,6 +93,7 @@ async function harness({multiplayer=true,holdInitialization=false}={}){
       {seed:1234,adonisMode:0,spectator:!!options.netplaySpectator}:null,
       configureMultiplayer:async()=>{},updateNetworkDiagnostics(){},networkError:()=>''},
     './adonis-calibration.mjs':{createAdonisCalibration:()=>({stop(){},start(){},pump(){}})},
+    './room-hud-bridge.mjs':{createRoomHudBridge:()=>null},
     './startup-branding.mjs':{installStartupBranding:async()=>{}},
   };
   const modules=new Map();

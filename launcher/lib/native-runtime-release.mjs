@@ -56,10 +56,11 @@ function webRoot(product) {
   return {game, root:entry.replace(/^\.\//, '').slice(0, entry.replace(/^\.\//, '').lastIndexOf('/') + 1)};
 }
 
-function webExecution(program, game) {
+function webExecution(program, game, manifest) {
   const files = new Map(program.files.map(file => [file.path, file]));
-  const programFiles = game === 'th10' ? sdlProgramFiles(game, path => files.has(path)) : null;
-  if (programFiles && !files.has(programFiles.loader)) throw new Error('Native Runtime Web loader is missing');
+  const programFiles = PRODUCT_GAMES[game].sdlProgram ? sdlProgramFiles(game, path => files.has(path)) : null;
+  if (manifest && programFiles && files.get(programFiles.loader).sha256 !== manifest.execution?.loaderSha256)
+    throw new Error('Web Runtime game build does not match its loader');
   const execution = files.get(programFiles?.wasm ?? game + '.wasm');
   if (!execution) throw new Error('Native Runtime Web execution is missing');
   return execution;
@@ -102,9 +103,9 @@ async function readWebCompatibility(input, product, output, identify, observed) 
   const program = await verifyRuntimeGenerationDirectory(site, root, raw);
   if (program.generation !== input.generation) throw new Error('Frozen Web Runtime generation mismatch');
   const reference = {kind:'web', root, ...program}, compatibility = await compatibilityFromReference(reference, product);
-  const execution = webExecution(program, game);
   const manifest = JSON.parse(await readFile(resolve(directory, 'manifest.json'), 'utf8'));
   if (manifest.game !== game || manifest.protocol !== HOST_PROTOCOL) throw new Error('Web Runtime product or protocol mismatch');
+  const execution = webExecution(program, game, manifest);
   if (game === 'th09') {
     const version = JSON.parse(await readFile(resolve(directory, 'version.json'), 'utf8'));
     if (version.game !== game || version.build !== execution.sha256.slice(0, 24))

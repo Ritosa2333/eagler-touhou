@@ -1,3 +1,4 @@
+import {readSdlArtifacts} from '../../../../common/tools/read-sdl-build.mjs';
 import {fork,spawn} from 'node:child_process';
 import {createServer} from 'node:net';
 import {createHash,randomUUID} from 'node:crypto';
@@ -18,8 +19,8 @@ const build=JSON.parse(readFileSync(resolve(buildRoot,'build.json')));
 const sha=path=>createHash('sha256').update(readFileSync(path)).digest('hex');
 const caseScript=product?'check-product.py':correction?'check-correction.py':worldJournal?'check-world-journal.py':enemyJournal?'check-enemy-journal.py':'check-admission.py';
 const harness=Object.fromEntries(['check-admission.mjs',caseScript,'smoke.mjs','serve.mjs'].map(name=>[name,sha(resolve(import.meta.dirname,name))]));
-const inventory=()=>{if(build.variant!==variant||sha(resolve(buildRoot,'th08-sdl.wasm'))!==build.sha256)throw Error('Wrong/stale TH08 MP build');
- for(const [name,hash] of Object.entries(build.sourceFiles))if(sha(resolve(root,name))!==hash)throw Error('Source changed: '+name);
+const inventory=()=>{if(build.variant!==variant)throw Error('Wrong/stale TH08 MP build');
+ readSdlArtifacts(root,buildRoot,'th08',build);
  for(const [name,hash] of Object.entries(harness))if(sha(resolve(import.meta.dirname,name))!==hash)throw Error('Harness changed during verification: '+name);};
 inventory();
 const port=await new Promise((done,reject)=>{const s=createServer();s.once('error',reject);s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(error=>error?reject(error):done(p));});});

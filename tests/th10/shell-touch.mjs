@@ -1,9 +1,8 @@
-import {sdlProgramFiles} from '../../common/contracts/product-catalog.mjs';
 import test from 'node:test';
 import {controls, count, direct, events, gate, inputDuringWait, settle, shellPaths} from '../runtime/live-input.mjs';
 import assert from 'node:assert/strict';
-import {existsSync,readFileSync} from 'node:fs';
-import {resolve,dirname} from 'node:path';
+import {readFileSync} from 'node:fs';
+import {resolve} from 'node:path';
 import {webcrypto} from 'node:crypto';
 import {SourceTextModule,SyntheticModule,createContext} from 'node:vm';
 
@@ -12,10 +11,7 @@ import {SourceTextModule,SyntheticModule,createContext} from 'node:vm';
 // branding and the optional Practice UI are stand-ins. No game simulation is
 // inferred from these tests. TH10_SHELL_UNDER_TEST accepts a frozen old shell
 // for a real queue regression control; all unchanged helpers use this checkout.
-const {runtime, commonRoot, sourcePath} = shellPaths('th10');
-const record=resolve(dirname(sourcePath),'runtime-files.json');
-const inventory=existsSync(record)?JSON.parse(readFileSync(record,'utf8')).files:null;
-const program=sdlProgramFiles('th10',name=>inventory && Object.hasOwn(inventory,name));
+const {runtime, commonRoot, sourcePath, program} = shellPaths('th10');
 async function until(predicate,label){
   const deadline=Date.now()+5000;
   while(Date.now()<deadline){if(predicate())return;await new Promise(resolve=>setTimeout(resolve,1));}
@@ -86,7 +82,7 @@ async function harness({multiplayer=true,holdInitialization=false,withPractice=f
   const fetch=async input=>{
     const url=new URL(input,location);
     if(url.pathname.endsWith('/held-font.bin')){calls.push(['resource']);if(resourceBlock)await resourceBlock.promise;}
-    return {ok:true,json:async()=>url.pathname.endsWith('/manifest.json')?
+    return {ok:true,url:url.href,json:async()=>url.pathname.endsWith('/manifest.json')?
       {builtAt:'2026-10-12',execution:{sha256:'a'.repeat(64)}}:{schema:'eagler-sdl-resources/1',game:'th10',resources:[]},
       arrayBuffer:async()=>new Uint8Array([1,2,3,4]).buffer};
   };
@@ -99,7 +95,10 @@ async function harness({multiplayer=true,holdInitialization=false,withPractice=f
     queueMicrotask,requestAnimationFrame:callback=>queueMicrotask(()=>callback(3000)),
     setTimeout:callback=>{queueMicrotask(callback);return 1;},clearTimeout(){},
     CustomEvent:class {constructor(type,fields={}){this.type=type;Object.assign(this,fields);}},
-    WebAssembly:{instantiateStreaming:async()=>({instance:{exports:core},module:{}})}});
+    WebAssembly:{instantiateStreaming:async response=>{
+      assert.equal((await response).url,new URL('./'+program.wasm,location).href);
+      return {instance:{exports:core},module:{}};
+    }}});
   const mocks={
     ['./'+program.loader]:{default:async options=>{await initialization.promise;await options.instantiateWasm({},()=>{});return Module;}},
     './room-hud-bridge.mjs':{createRoomHudBridge:()=>null},

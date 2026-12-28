@@ -2,7 +2,8 @@
 // durations must not change the shared match state. Run from launcher/.
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
-import {readFile,mkdir,writeFile} from 'node:fs/promises';
+import {runtimeAssetNames} from '../../../common/contracts/product-catalog.mjs';
+import {readFile,mkdir,writeFile,readdir} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
@@ -12,7 +13,10 @@ const game=process.argv[2];assert(['th06','th07','th08','th11','th09','th075'].i
 const mode=Number(process.argv[3]||0),runtime=resolve(process.env.ROOM_PREVIEW_RUNTIME),data=await readFile(process.env.ROOM_PREVIEW_DATA);
 const mixedRelay=process.env.ROOM_PREVIEW_MIXED_RELAY==='1';
 if(process.env.ROOM_PREVIEW_OPTIONS==='1')assert(['th09','th075'].includes(game),'Options-to-match regression selects th09 or th075');
-const wasm=await readFile(resolve(runtime,['th08','th11'].includes(game)?game+'-sdl.wasm':game+'.wasm'));
+const files = new Set(await readdir(runtime));
+const wasmName = runtimeAssetNames(game, 'multiplayer', name => files.has(name)).find(name => name.endsWith('.wasm'));
+assert(wasmName, game + ': missing room program');
+const wasm=await readFile(resolve(runtime,wasmName));
 const wasmSha256=createHash('sha256').update(wasm).digest('hex');
 const out=resolve('.cache/room-title-preload',game+'-'+mode+(mixedRelay?'-mixed-relay':''));await mkdir(out,{recursive:true});
 const fonts=new Map(await Promise.all([['/msgothic.ttc',process.env.EAGLER_SHARED_GOTHIC],['/unifont.otf',process.env.EAGLER_SHARED_UNIFONT]].map(async([url,path])=>[url,await readFile(path)])));

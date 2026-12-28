@@ -340,6 +340,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         features: Readonly<{thprac:false;languages:true;focusHitbox:false}>;
     }>;
     th08: Readonly<{
+        sdlProgram: Readonly<{stem: string; previous: string}>;
         readonly archiveFormat: "PBGZ";
         thpracExtraFunctionKeys: readonly ["U"];
         cardArtwork: "th08-card.webp";
@@ -551,6 +552,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         }>;
     }>;
     th10: Readonly<{
+        sdlProgram: Readonly<{stem: string; previous: string}>;
         readonly archiveFormat: "THA1-early";
         cardArtwork: "th10-card.webp";
         number: "10";

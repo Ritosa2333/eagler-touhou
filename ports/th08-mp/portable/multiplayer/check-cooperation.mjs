@@ -1,16 +1,16 @@
+import {readSdlArtifacts} from '../../../../common/tools/read-sdl-build.mjs';
 // Own the diagnostic server and identify the exact native artifact under test.
 import {fork,spawn} from 'node:child_process';
 import {createServer} from 'node:net';
-import {createHash,randomUUID} from 'node:crypto';
+import {randomUUID} from 'node:crypto';
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 const root=resolve(import.meta.dirname,'../..');
 const selected=process.argv.find(arg=>arg.startsWith('--case='))?.slice(7)||'all';
 const buildRoot=resolve(root,'web/artifacts/multiplayer-fixtures');
 const build=JSON.parse(readFileSync(resolve(buildRoot,'build.json')));
-const sha=path=>createHash('sha256').update(readFileSync(path)).digest('hex');
-if(build.variant!=='multiplayer-fixtures'||sha(resolve(buildRoot,'th08-sdl.wasm'))!==build.sha256)throw Error('Wrong/stale fixture build');
-for(const [name,hash] of Object.entries(build.sourceFiles))if(sha(resolve(root,name))!==hash)throw Error('Source changed: '+name);
+if(build.variant!=='multiplayer-fixtures')throw Error('Wrong/stale fixture build');
+readSdlArtifacts(root,buildRoot,'th08',build);
 const out=resolve(root,'artifacts/multiplayer-tests/cooperation-'+randomUUID());mkdirSync(out,{recursive:true});
 const report={passed:false,wasm:build.sha256,sourceDigest:build.sourceDigest,case:selected};
 const port=await new Promise((done,reject)=>{const p=createServer();p.once('error',reject);p.listen(0,'127.0.0.1',()=>{const value=p.address().port;p.close(error=>error?reject(error):done(value));});});
@@ -32,7 +32,7 @@ try{
  const evidence=JSON.parse(readFileSync(output));
  if(report.process.code!==0||!evidence.passed)throw Error('Native cooperation failed');
  if(!evidence.runtimeIdentities?.length||evidence.runtimeIdentities.some(value=>value.wasmSha256!==build.sha256||!value.fixtureBuild))throw Error('Mixed candidate identities');
- for(const [name,hash] of Object.entries(build.sourceFiles))if(sha(resolve(root,name))!==hash)throw Error('Source changed during test: '+name);
+ readSdlArtifacts(root,buildRoot,'th08',build);
  report.passed=true;
 }catch(error){report.error=String(error);process.exitCode=1;}
 finally{server?.kill();writeFileSync(resolve(out,'suite.json'),JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify({passed:report.passed,report:resolve(out,'suite.json'),error:report.error}));}

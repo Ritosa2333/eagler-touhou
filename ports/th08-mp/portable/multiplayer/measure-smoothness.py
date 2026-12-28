@@ -474,14 +474,28 @@ def summarize(peer):
             result[key]=None
     return result
 
+def measurement_program(build, info):
+    # A hot build tree may contain an older program. The selected build owns both files.
+    matches=[path for path in build.glob('*.mjs') if digest(path)==info['loaderSha256']]
+    if len(matches)!=1:raise ValueError('Expected one loader matching the measurement build')
+    loader=matches[0]
+    wasm=loader.with_suffix('.wasm')
+    if digest(wasm)!=info['sha256']:raise ValueError('Stale measurement WASM')
+    symbols=loader.with_suffix('.mjs.symbols')
+    if 'symbolMap' in info:
+        if info['symbolMap']!={'file':symbols.name,'sha256':digest(symbols)}:
+            raise ValueError('Stale measurement symbols')
+    return loader,wasm,symbols
+
 def freeze(args):
     dest=args.output/'frozen';dest.mkdir(parents=True,exist_ok=False)
     profile='multiplayer' if args.production else 'multiplayer-fixtures'
     runtime_root=args.runtime_root.resolve() if args.runtime_root else ROOT
     build=runtime_root/'web/artifacts'/profile
     info=json.loads((build/'build.json').read_text())
-    if bool(info['diagnostic'])==args.production or info['variant']!=profile or digest(build/'th08-sdl.wasm')!=info['sha256']:raise ValueError('Wrong measurement build')
-    if digest(build/'th08-sdl.mjs')!=info['loaderSha256']:raise ValueError('Stale fixture loader')
+    if info['game']!='th08' or bool(info['diagnostic'])==args.production or info['variant']!=profile:
+        raise ValueError('Wrong measurement build')
+    loader,wasm,symbols=measurement_program(build,info)
     for name,expected in info['sourceFiles'].items():
         if digest(runtime_root/name)!=expected:raise ValueError('Stale fixture source '+name)
     source={ROOT/'portable/multiplayer/smoke.html':'index.html',ROOT/'portable/multiplayer/smoke.mjs':'smoke-source.mjs',
@@ -489,13 +503,12 @@ def freeze(args):
       ROOT/'portable/multiplayer/performance-lobby.mjs':'performance-lobby.mjs',
       runtime_root/'web/sdl-runtime/multiplayer-host.mjs':'multiplayer-host.mjs',
       runtime_root/'third_party/eagler-common/browser/adonis-calibration.mjs':'adonis-calibration.mjs',
-      build/'th08-sdl.mjs':'th08-sdl.mjs',build/'th08-sdl.wasm':'th08-sdl.wasm',build/'build.json':'runtime-build.json',
+      loader:loader.name,wasm:wasm.name,build/'build.json':'runtime-build.json',
       ROOT/'third_party/eagler-common/testkit/rtc-input-impairment.cjs':'rtc-input-impairment.cjs',
       args.data:'input/th08.dat',WORKSPACE/'th06-eagler/assets/msgothic.ttc':'fonts/msgothic.ttc',
       WORKSPACE/'th08-eagler/build-eagler/fonts/blend.bin':'fonts/blend.bin',
       WORKSPACE/'th08-eagler/build-eagler/fonts/cp932.bin':'fonts/cp932.bin'}
-    symbols=build/'th08-sdl.mjs.symbols'
-    if symbols.exists():source[symbols]='th08-sdl.mjs.symbols'
+    if symbols.exists():source[symbols]=symbols.name
     launcher=WORKSPACE/'eagler-touhou'
     # Freeze the real relay's complete local module graph, including its
     # packaged-contract loader. A stale hand-maintained list missed imports.
@@ -517,7 +530,8 @@ console.log(JSON.stringify(await localModuleClosure({root,entries:['server/netpl
     for origin,name in source.items():
         target=dest/name;target.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(origin,target)
     (dest/'smoke.mjs').write_bytes((dest/'smoke-source.mjs').read_bytes()+b'\n'+(dest/'performance-hook.mjs').read_bytes())
-    (dest/'build.json').write_text(json.dumps({'game':'th08','variant':profile,'wasm':info['sha256']}))
+    (dest/'build.json').write_text(json.dumps({'game':'th08','variant':profile,'wasm':info['sha256'],
+      'program':{'loader':loader.name,'wasm':wasm.name}}))
     manifest={p.relative_to(dest).as_posix():digest(p) for p in dest.rglob('*') if p.is_file()}
     (args.output/'manifest.json').write_text(json.dumps(manifest,indent=2))
     return dest,manifest

@@ -439,8 +439,7 @@ export const PRODUCT_GAMES = Object.freeze({
         }),
         runtimeFileLayout: "directory",
         requiredShared: Object.freeze(["/msgothic.ttc", "/unifont.otf"]),
-        runtimeAssets: Object.freeze([
-            "th08.html",
+        ...sdlDirectory("th08", [
             "manifest.json",
             "shell.mjs",
             "directory-keyboard.mjs",
@@ -449,8 +448,6 @@ export const PRODUCT_GAMES = Object.freeze({
             "practice-config.mjs",
             "practice-sections.mjs",
             "motion-replay.mjs",
-            "th08-sdl.mjs",
-            "th08-sdl.wasm",
             "resources.json",
             "fonts/blend.bin",
             "fonts/cp932.bin",
@@ -548,8 +545,7 @@ export const PRODUCT_GAMES = Object.freeze({
         }),
         runtimeFileLayout: "directory",
         requiredShared: Object.freeze(["/msgothic.ttc", "/unifont.otf"]),
-        runtimeAssets: Object.freeze([
-            "th10.html",
+        ...sdlDirectory("th10", [
             "manifest.json",
             "shell.mjs",
             "directory-keyboard.mjs",
@@ -558,7 +554,6 @@ export const PRODUCT_GAMES = Object.freeze({
             "practice-config.mjs",
             "practice-sections.mjs",
             "motion-replay.mjs",
-            ...modulePair("th10"),
             "resources.json",
             "fonts/blend.bin",
             "fonts/codepages.bin",
@@ -1085,17 +1080,26 @@ function modulePair(stem) {
     return [stem + ".mjs", stem + ".wasm"];
 }
 
+// These directory packages previously shipped one -sdl loader/module pair.
+// Keep the alias on the same product declaration as the current program.
+function sdlDirectory(stem, assets) {
+    return {
+        sdlProgram: Object.freeze({stem, previous: stem + "-sdl"}),
+        runtimeAssets: Object.freeze([stem + ".html", ...assets, ...modulePair(stem)]),
+    };
+}
+
 export function runtimeAssetNames(game, variant = "normal", hasFile) {
     const product = PRODUCT_GAMES[game];
     const required = variant === "multiplayer" ? product.multiplayerRuntimeAssets ?? product.runtimeAssets : product.runtimeAssets;
-    if (game !== "th10" || !hasFile) return required;
-    const previous = modulePair(game + "-sdl");
-    if (!previous.some(hasFile)) return required;
-    const current = modulePair(game);
-    if (!previous.every(hasFile) || current.some(hasFile)) {
-        throw new Error("th10: incomplete or mixed Runtime program");
+    if (!product.sdlProgram || !hasFile) return required;
+    const {stem, previous} = product.sdlProgram;
+    const current = modulePair(stem), retired = modulePair(previous);
+    if (!retired.some(hasFile)) return required;
+    if (!retired.every(hasFile) || current.some(hasFile)) {
+        throw new Error(game + ": incomplete or mixed Runtime program");
     }
-    return required.map(name => current.includes(name) ? previous[current.indexOf(name)] : name);
+    return required.map(name => current.includes(name) ? retired[current.indexOf(name)] : name);
 }
 
 export function sdlProgramFiles(game, hasFile) {
@@ -1105,6 +1109,9 @@ export function sdlProgramFiles(game, hasFile) {
         .filter(([loader]) => assets.includes(loader));
     if (pairs.length !== 1) throw new Error(game + ": expected one SDL program pair");
     const [loader, wasm] = pairs[0];
+    if (hasFile && (!hasFile(loader) || !hasFile(wasm))) {
+        throw new Error(game + ": incomplete or mixed Runtime program");
+    }
     return {loader, wasm, symbols: loader + ".symbols"};
 }
 

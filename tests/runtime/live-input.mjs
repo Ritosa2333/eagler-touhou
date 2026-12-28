@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import {resolve} from 'node:path';
+import {dirname, resolve} from 'node:path';
+import {existsSync, readFileSync} from 'node:fs';
+import {sdlProgramFiles} from '../../common/contracts/product-catalog.mjs';
 import test from 'node:test';
 import {setImmediate as settle} from 'node:timers/promises';
 import {root, targets} from '../../tools/ports/inputs.mjs';
@@ -11,7 +13,10 @@ export function shellPaths(game) {
   const runtime = resolve(root, target.directory, 'web/sdl-runtime');
   const commonRoot = process.env.EAGLER_COMMON_ROOT ?? resolve(root, 'common');
   const sourcePath = process.env[game.toUpperCase() + '_SHELL_UNDER_TEST'] || resolve(runtime, 'shell.mjs');
-  return {runtime, commonRoot, sourcePath};
+  const record = resolve(dirname(sourcePath), 'runtime-files.json');
+  const inventory = existsSync(record) ? JSON.parse(readFileSync(record, 'utf8')).files : null;
+  const program = sdlProgramFiles(game, inventory && (name => Object.hasOwn(inventory, name)));
+  return {runtime, commonRoot, sourcePath, program};
 }
 
 export function gate() {

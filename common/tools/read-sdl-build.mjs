@@ -24,7 +24,19 @@ export function readSdlBuild(root, buildRoot, game, profile, labExports) {
       sources.includes('portable/multiplayer/FixtureExports.cpp') !== (profile === 'multiplayer-fixtures')) {
     throw Error(game + ': Build manifest is missing its source identity inventory or has the wrong fixture sources');
   }
-  for (const name of sources) {
+  const {program, wasm, loader} = readSdlArtifacts(root, buildRoot, game, build);
+  const binary = inspectSdlRuntime(wasm, game, profile, build.features, labExports);
+  const declared = new Set((build.exports ?? []).map(entry => entry.name));
+  if (declared.size !== binary.names.length || binary.names.some(name => !declared.has(name))) {
+    throw Error(game + ': Build manifest export inventory does not match WASM');
+  }
+  return {build, program, wasm, loader, binary};
+}
+
+// Diagnostics recheck the same build before and after a run without compiling Wasm again.
+export function readSdlArtifacts(root, buildRoot, game, build) {
+  if (build.game !== game) throw Error(game + ': Wrong SDL build');
+  for (const name of Object.keys(build.sourceFiles)) {
     if (sha256(readFileSync(resolve(root, name))) !== build.sourceFiles[name]) {
       throw Error('Rebuild modified source: ' + name);
     }
@@ -35,10 +47,5 @@ export function readSdlBuild(root, buildRoot, game, profile, labExports) {
   if (sha256(wasm) !== build.sha256 || sha256(loader) !== build.loaderSha256) {
     throw Error(game + ': Build identity mismatch');
   }
-  const binary = inspectSdlRuntime(wasm, game, profile, build.features, labExports);
-  const declared = new Set((build.exports ?? []).map(entry => entry.name));
-  if (declared.size !== binary.names.length || binary.names.some(name => !declared.has(name))) {
-    throw Error(game + ': Build manifest export inventory does not match WASM');
-  }
-  return {build, program, wasm, loader, binary};
+  return {program, wasm, loader};
 }
