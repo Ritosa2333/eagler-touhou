@@ -21,15 +21,17 @@ export function routerDestination(address: string, baseUrl: string): string {
 }
 
 const directOrigin = import.meta.env?.VITE_ACCOUNT_DIRECT_ORIGIN;
+const productionApi = 'https://direct-api.touhouonline.com';
 
 export function accountOrigin() {
   // A production build also runs on mirrors. Keep unrelated self-hosts isolated.
   const site = globalThis.location?.origin;
   if (!directOrigin || !site?.startsWith('https://')) return '';
   if (directOrigin === 'https://direct-api.' + site.slice('https://'.length)) return directOrigin;
-  if (directOrigin !== 'https://direct-api.touhouonline.com') return '';
+  if (directOrigin !== productionApi && directOrigin !== productionApi + ':8443') return '';
   if (site === 'https://test.touhouonline.com') return 'https://direct-api.test.touhouonline.com';
-  return site === 'https://ritosa.cyou' || site === 'https://cn-site.touhouonline.com:8443' ? directOrigin : '';
+  return site === 'https://touhouonline.com' || site === 'https://ritosa.cyou' ||
+    site === 'https://cn-site.touhouonline.com:8443' ? directOrigin : '';
 }
 
 export function accountAssetUrl(path: string) {

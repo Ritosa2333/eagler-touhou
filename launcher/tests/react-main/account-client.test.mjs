@@ -283,8 +283,9 @@ it('cancels a write during readiness and allows a new account request afterward'
 });
 
 const direct = 'https://direct-api.touhouonline.com';
-it('keeps reads, writes and profile media on direct regardless of route headers', async () => {
-  vi.stubEnv('VITE_ACCOUNT_DIRECT_ORIGIN', direct);
+const directOrigins = [direct, direct + ':8443'];
+it.each(directOrigins)('keeps reads, writes and profile media on %s regardless of route headers', async origin => {
+  vi.stubEnv('VITE_ACCOUNT_DIRECT_ORIGIN', origin);
   const calls = [];
   const {accountAssetUrl} = await import('../../app/navigation/addresses.ts');
   const {accountRequest} = await loadAccountClient(vi.fn(async url => {
@@ -293,16 +294,29 @@ it('keeps reads, writes and profile media on direct regardless of route headers'
   }));
   await accountRequest('auth/get-session');
   await accountRequest('auth/sign-in/email', {email: 'player@example.com'});
-  expect(calls).toEqual([direct+'/api/ready', direct+'/api/auth/get-session', direct+'/api/auth/sign-in/email']);
+  expect(calls).toEqual([origin+'/api/ready', origin+'/api/auth/get-session', origin+'/api/auth/sign-in/email']);
   const image = '/api/v1/profiles/alice/avatar/0123456789abcdef';
-  expect(accountAssetUrl(image)).toBe(direct+image);
-  expect(accountAssetUrl(direct+image)).toBe(direct+image);
+  expect(accountAssetUrl(image)).toBe(origin+image);
+  expect(accountAssetUrl(origin+image)).toBe(origin+image);
+  for (const mirror of ['https://ritosa.cyou', 'https://cn-site.touhouonline.com:8443']) {
+    vi.stubGlobal('location', {origin: mirror});
+    expect(accountAssetUrl(image)).toBe(origin+image);
+  }
   vi.stubGlobal('location', {origin:'https://self-host.example'});
   expect(accountAssetUrl(image)).toBe(image);
 });
 
-it('keeps the test site on its own direct API for readiness, sessions, writes and media', async () => {
-  vi.stubEnv('VITE_ACCOUNT_DIRECT_ORIGIN', direct);
+it('does not trust other API ports on the official site or its mirrors', async () => {
+  vi.stubEnv('VITE_ACCOUNT_DIRECT_ORIGIN', direct + ':8444');
+  const {accountOrigin} = await import('../../app/navigation/addresses.ts');
+  for (const site of ['https://touhouonline.com', 'https://ritosa.cyou', 'https://cn-site.touhouonline.com:8443']) {
+    vi.stubGlobal('location', {origin: site});
+    expect(accountOrigin()).toBe('');
+  }
+});
+
+it.each(directOrigins)('isolates test accounts and profile media from %s', async production => {
+  vi.stubEnv('VITE_ACCOUNT_DIRECT_ORIGIN', production);
   const origin = 'https://direct-api.test.touhouonline.com';
   const fetcher = vi.fn(async () => Response.json({ready:true}));
   const {accountRequest} = await loadAccountClient(fetcher);
@@ -317,10 +331,10 @@ it('keeps the test site on its own direct API for readiness, sessions, writes an
     .toBe(origin+'/api/v1/profiles/alice/avatar/0123456789abcdef');
 });
 
-it('never falls back to a proxy when direct is unavailable', async () => {
-  vi.stubEnv('VITE_ACCOUNT_DIRECT_ORIGIN', direct);
+it.each(directOrigins)('never falls back to a proxy when %s is unavailable', async origin => {
+  vi.stubEnv('VITE_ACCOUNT_DIRECT_ORIGIN', origin);
   const fetcher = vi.fn(async () => new Response(null, {status:503}));
   const {accountRequest} = await loadAccountClient(fetcher);
   await expect(accountRequest('auth/get-session')).rejects.toMatchObject({code:'ACCOUNT_API_UNAVAILABLE'});
-  expect(fetcher.mock.calls.map(([url]) => url)).toEqual([direct+'/api/ready']);
+  expect(fetcher.mock.calls.map(([url]) => url)).toEqual([origin+'/api/ready']);
 });
