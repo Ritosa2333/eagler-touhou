@@ -37,9 +37,9 @@ const built=await build({absWorkingDir:project,stdin:{resolveDir:project,loader:
       }});
     await accountSession.whenReady();
   };
-`},bundle:true,platform:'browser',format:'iife',write:false,logLevel:'silent',define:{'import.meta.env':JSON.stringify({VITE_ACCOUNTS_ENABLED:'true'})},plugins:[authoredSourcesPlugin(project)]});
+`},bundle:true,platform:'browser',format:'iife',write:false,logLevel:'silent',loader:{'.css':'empty'},define:{'import.meta.env':JSON.stringify({VITE_ACCOUNTS_ENABLED:'true'})},plugins:[authoredSourcesPlugin(project)]});
 const script=built.outputFiles[0].text;
-let revision=0,pending=[],saves=[],uploadCount=0,sessionCount=0;
+let revision=0,pending=[],saves=[],uploaded=[],sessionCount=0;
 const product={id:'th06',game:'th06',multiplayer:false,files:allowed,requiredFiles:[scoreName],revision:0};
 const statistics={game:'th06',parserVersion:1,format:'test',complete:false,playtimeSeconds:null,applicationTimeSeconds:null,playCount:null,clearCount:null,oneCreditClearCount:null,loadouts:[],progress:[],warnings:[]};
 function listing(){return {products:[{...product,revision}],saves,pending,limits:{fileBytes:4*1024*1024,totalBytes:8*1024*1024,files:6}};}
@@ -59,8 +59,11 @@ const server=createServer((request,response)=>{
     const chunks=[];request.on('data',chunk=>chunks.push(chunk));request.on('end',()=>{pending=[];response.writeHead(200,{'Content-Type':'application/json'});response.end(JSON.stringify({completed:true}));});return;
   }
   if(route==='/api/v1/me/cloud-saves/th06'&&request.method==='POST'){
-    request.resume();request.on('end',()=>{uploadCount++;revision++;product.revision=revision;
-      saves=[{product:'th06',revision,uploadedAt:new Date().toISOString(),files:[{name:scoreName,bytes:bytes.length,sha256:sha256(bytes)}],statistics}];pending=[];
+    const chunks=[];request.on('data',chunk=>chunks.push(chunk));request.on('end',async()=>{
+      const form=await new Response(Buffer.concat(chunks),{headers:{'Content-Type':request.headers['content-type']}}).formData();
+      const file=form.get('files'),received=[...new Uint8Array(await file.arrayBuffer())];
+      uploaded.push({name:file.name,bytes:received});revision++;product.revision=revision;
+      saves=[{product:'th06',revision,uploadedAt:new Date().toISOString(),files:[{name:file.name,bytes:received.length,sha256:sha256(received)}],statistics}];pending=[];
       response.writeHead(200,{'Content-Type':'application/json'});response.end(JSON.stringify(saves[0]));});return;
   }
   response.writeHead(404,{'Content-Type':'application/json'});response.end('{}');
@@ -73,7 +76,7 @@ try{
   const active=await browser.newPage(),follower=await browser.newPage(),errors=[];
   active.on('pageerror',error=>errors.push(error.message));follower.on('pageerror',error=>errors.push(error.message));
   await Promise.all([active.goto(origin),follower.goto(origin)]);
-  await Promise.all([active.evaluate(initial=>window.installCloudSaveSync(initial),[]),follower.evaluate(initial=>window.installCloudSaveSync(initial),bytes)]);
+  await Promise.all([active.evaluate(initial=>window.installCloudSaveSync(initial),[]),follower.evaluate(initial=>window.installCloudSaveSync(initial),[9])]);
   assert.equal(await active.evaluate(()=>navigator.locks?.request instanceof Function),true,'Chromium exposes Web Locks on this same-origin fixture');
   const beforeStart=page=>page.evaluate(()=>window.cloudSaveSync.beforeStart('th06',new AbortController().signal));
   assert.equal(await beforeStart(active),'continue');
@@ -81,22 +84,22 @@ try{
   await active.waitForFunction(()=>localStorage.getItem('eagler-cloud-sync-v1:save:th06')?.includes('"runId":"'));
   await active.evaluate(values=>{window.mutableSaveBytes=values;},bytes);
 
-  assert.equal(await beforeStart(follower),'reload','the follower starts after the previous tab saves and retires');
+  assert.equal(await beforeStart(follower),'reload','a handoff waits for the previous tab to save and retire');
   assert.equal(await active.evaluate(()=>window.handoffClosed),true);
   assert.equal(await follower.evaluate(()=>window.handoffReloaded),true);
   assert.deepEqual(await follower.evaluate(()=>window.mutableSaveBytes),bytes);
   assert.deepEqual(await follower.evaluate(()=>window.cloudSaveDecisions??=[]),[]);
   assert.deepEqual(await active.evaluate(()=>window.cloudSaveNotices??=[]),[]);
-  assert.equal(uploadCount,0,'handoff does not flush cloud progress while starting the next game');
+  assert.equal(uploaded.length,0,'handoff does not flush cloud progress while starting the next game');
   assert.equal(sessionCount,1,'both tabs use the same device and local journal');
 
   await follower.evaluate(()=>window.cloudSaveSync.started('th06'));
   await follower.evaluate(()=>window.cloudSaveSync.finished());
-  for(let attempt=0;attempt<30&&uploadCount===0;attempt++){
+  for(let attempt=0;attempt<30&&!uploaded.length;attempt++){
     await follower.evaluate(()=>window.cloudSaveSync.flush());
-    if(uploadCount===0)await new Promise(resolve=>setTimeout(resolve,100));
+    if(!uploaded.length)await new Promise(resolve=>setTimeout(resolve,100));
   }
-  assert.equal(uploadCount,1,'the last tab commits to the cloud on exit');
+  assert.deepEqual(uploaded,[{name:scoreName,bytes}],'the last tab uploads the saved progress on exit');
   assert.equal(pending.length,0);
   assert.deepEqual(errors,[]);
   await active.close();

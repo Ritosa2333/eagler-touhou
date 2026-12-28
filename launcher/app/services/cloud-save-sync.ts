@@ -66,10 +66,16 @@ type Ports = {
 };
 export type CloudSyncStatus = { product: ProductId; error: UiMessageKey } | null;
 export function createCloudSaveSync(ports: Ports) {
+  const manager = typeof navigator !== 'undefined' ? navigator.locks : undefined;
   const deviceKey = prefix + 'device';
-  const savedDevice = ports.storage.getItem(deviceKey);
-  const device = z.string().uuid().safeParse(savedDevice).data ?? crypto.randomUUID();
-  if (device !== savedDevice) ports.storage.setItem(deviceKey, device);
+  const readDevice = () => z.string().uuid().safeParse(ports.storage.getItem(deviceKey)).data;
+  function ensureDevice() {
+    const saved = readDevice();
+    if (saved) return saved;
+    const id = crypto.randomUUID();
+    ports.storage.setItem(deviceKey, id);
+    return id;
+  }
   let owner = '',
     identityStatus: IdentityStatus = 'unknown',
     enabled = true,
@@ -150,7 +156,6 @@ export function createCloudSaveSync(ports: Ports) {
 
   async function acquireProductLock(product: ProductId): Promise<ProductLock | null> {
     const key = prefix + 'product:' + product;
-    const manager = typeof navigator !== 'undefined' ? navigator.locks : undefined;
     if (manager) {
       let resolveLock!: (lease: ProductLock | null) => void;
       const acquired = new Promise<ProductLock | null>((resolve) => {
@@ -251,11 +256,12 @@ export function createCloudSaveSync(ports: Ports) {
   }
 
   async function completeMarker(product: ProductId, user: string, data: CloudSaveList, revision: number, signal: AbortSignal) {
+    const device = readDevice();
     const marker = data.pending.find(item => item.product === product && item.deviceId === device);
     if (!marker) return;
     try {
       await bounded(requestSignal => completeCloudSaveSession({
-        owner: user, product, revision, deviceId: device, runId: marker.runId, signal: requestSignal,
+        owner: user, product, revision, deviceId: marker.deviceId, runId: marker.runId, signal: requestSignal,
       }), signal);
     } catch (error) {
       if (!signal.aborted) sessionExpired(error, user);
@@ -443,8 +449,10 @@ export function createCloudSaveSync(ports: Ports) {
     try { ports.storage.setItem(reviewKey(product), '1'); }
     catch { warn(product, 'cloudSave.syncPending'); }
   }
-  const otherRunIds = (data: CloudSaveList, product: ProductId) =>
-    data.pending.filter(item => item.product === product && item.deviceId !== device).map(item => item.runId);
+  function otherRunIds(data: CloudSaveList, product: ProductId) {
+    const device = readDevice();
+    return data.pending.filter(item => item.product === product && item.deviceId !== device).map(item => item.runId);
+  }
   const approvedKey = (product: ProductId, user: string) => prefix + 'approved:' + user + ':' + product;
 
   async function trackRun(run: ActiveRun, account: ReturnType<typeof currentAccount>, data: LaunchCloudState | null) {
@@ -475,12 +483,15 @@ export function createCloudSaveSync(ports: Ports) {
       owner: user, product, revision, fingerprint: previous?.fingerprint ?? '',
       runId, unclaimed: account.status !== 'member', verifiedBase: previous?.verifiedBase ?? false,
     }, lease);
-    if (!data || !user || data.revision !== revision || data.pending.some(item => item.deviceId === device)) return;
+    if (!data || !user || data.revision !== revision) return;
     const signal = controller.signal;
-    // Another device may confirm starting from this revision. The upload still checks its version.
-    const registration = bounded(requestSignal => startCloudSaveSession({
-      owner: user, product, revision, deviceId: device, runId, signal: requestSignal,
-    }), signal).then(() => {}, error => {
+    const registration = bounded(async requestSignal => {
+      const deviceId = readDevice() ?? (manager
+        ? await manager.request(deviceKey, {signal: requestSignal}, ensureDevice)
+        : ensureDevice());
+      if (data.pending.some(item => item.deviceId === deviceId)) return;
+      await startCloudSaveSession({owner: user, product, revision, deviceId, runId, signal: requestSignal});
+    }, signal).catch(error => {
       if (!signal.aborted) sessionExpired(error, user);
     }).finally(() => {
       if (markerTask === registration) markerTask = null;
