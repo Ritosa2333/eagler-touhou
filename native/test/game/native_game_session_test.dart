@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -43,8 +45,46 @@ void main() {
     touch: touch,
     locale: 'zh-CN',
     density: 3,
-    onPreferencesChanged: save,
+    volumeSession: save == null
+        ? null
+        : GameVolumeSession((changes, _, _) async {
+            if (changes.isNotEmpty) await save(changes);
+            return changes;
+          }),
   );
+
+  test('competing launches cannot overlap preference recovery', () async {
+    final pending = Completer<void>();
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'recoverPreferences') await pending.future;
+      return call.method == 'launch' ? {'started': true} : null;
+    });
+    final first = launch();
+    try {
+      await expectLater(
+        launch(),
+        throwsA(
+          isA<PlatformException>().having((e) => e.code, 'code', 'game_busy'),
+        ),
+      );
+    } finally {
+      pending.complete();
+    }
+    expect(await first, isTrue);
+    expect(await launch(), isTrue);
+  });
+
+  test('a delayed result cannot acknowledge the current game', () async {
+    final ack = <Object?>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'completePreferences') ack.add(call.arguments);
+      return call.method == 'launch'
+          ? {'started': true, 'volumeRun': 'previous', 'bgmVolume': 12}
+          : null;
+    });
+    expect(await launch(save: (_) async => fail('stale write')), isTrue);
+    expect(ack, ['th10']);
+  });
 
   test('Multiplayer replay selects its runtime without a live room', () async {
     const file = 'replay/confirmed.rpy';

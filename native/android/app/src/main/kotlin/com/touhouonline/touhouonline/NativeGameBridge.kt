@@ -70,17 +70,24 @@ class NativeGameBridge(
                 try {
                     if(disposed)return@execute
                     check(!gameRunning()) { "Game process is still running" }
-                    val root=touchSessionDirectory(call.arguments as? String)
+                    val ack = call.arguments as? Map<*, *>
+                    val root = touchSessionDirectory(call.arguments as? String ?: ack?.get("game") as? String)
                     if (root == null) {
                         handler.post { if (!disposed) { pending = null; result.success(null) } }
                         return@execute
                     }
                     val file=File(root,"touch-state.json")
+                    val saved = read(file)
+                    val owner = saved.opt("volumeRun") as? String
                     val snapshot=if(call.method=="completePreferences") {
-                        AtomicFile(file).delete(); emptyMap<String,Int>()
+                        // A delayed acknowledgement may arrive after Activity recreation.
+                        if (ack?.get("volumeRun") == owner) AtomicFile(file).delete()
+                        emptyMap<String,Int>()
                     } else {
-                        val initial=read(File(root,"touch-session.json"));val saved=read(file)
+                        val initial = read(File(root, "touch-session.json"))
                         buildMap<String,Any> {
+                            if (owner != null) put("volumeRun", owner)
+                            if (initial.opt("volumeRun") != owner) return@buildMap
                             put("useGlobalSettings", initial.optBoolean("useGlobalSettings", false))
                             for(key in listOf("bgmVolume","sfxVolume")) {
                                 val before=initial.optInt(key,-1);val after=saved.optInt(key,-1)
@@ -141,7 +148,11 @@ class NativeGameBridge(
                     touch.put("bgmVolume", preferences.optInt("bgmVolume",100)).put("sfxVolume", preferences.optInt("sfxVolume",100))
                     val uiState = File(session,"touch-state.json")
                     stateFile=uiState
-                    write(uiState, JSONObject().put("bgmVolume",touch.getInt("bgmVolume")).put("sfxVolume",touch.getInt("sfxVolume")).put("fireEnabled",touch.optBoolean("fireEnabled",true)).toString().toByteArray())
+                    val initial = JSONObject().put("bgmVolume", touch.getInt("bgmVolume"))
+                        .put("sfxVolume", touch.getInt("sfxVolume"))
+                        .put("fireEnabled", touch.optBoolean("fireEnabled", true))
+                        .put("volumeRun", touch.opt("volumeRun"))
+                    write(uiState, initial.toString().toByteArray())
                     launch.put("uiState",uiState.path)
                     val config = File(session, "touch-session.json")
                     write(config, touch.toString().toByteArray(Charsets.UTF_8))
@@ -195,6 +206,7 @@ class NativeGameBridge(
                 val snapshot = mutableMapOf<String,Any>("started" to (result == Activity.RESULT_OK && code == 0))
                 for(key in listOf("bgmVolume","sfxVolume")){val value=ui.optInt(key,-1);if(value in 0..100)snapshot[key]=value}
                 (ui.opt("fireEnabled") as? Boolean)?.let {snapshot["fireEnabled"]=it}
+                (ui.opt("volumeRun") as? String)?.let {snapshot["volumeRun"]=it}
                 handler.post {
                     if (disposed || pending !== receiver) return@post
                     pending=null

@@ -161,24 +161,18 @@ void main() {
       expect((await read(b)).values['sfxVolume'], 100);
       expect((await read(b)).values['bgmVolume'], 20);
       expect((await read(a)).values['bgmVolume'], 45);
+      final old = store.volumeSession(b, multiplayer: false, global: false);
+      await old.prepare({}, null);
       await store.save(b, GamePreferences.scopeKey, true, multiplayer: false);
       final restored = await read(b);
       expect(restored.useGlobalSettings, isTrue);
       expect(restored.values['sfxVolume'], 80);
       expect(restored.values['bgmVolume'], 45);
-      await store.applyVolumes(
-        b,
-        {'bgmVolume': 3},
-        {GamePreferences.scopeKey: false, 'bgmVolume': 45},
-        multiplayer: false,
-      );
+      await old.finish({'bgmVolume': 3}, old.run);
       expect((await read(a)).values['bgmVolume'], 45);
-      await store.applyVolumes(
-        b,
-        {'bgmVolume': 60},
-        {GamePreferences.scopeKey: true, 'bgmVolume': 45},
-        multiplayer: false,
-      );
+      final current = store.volumeSession(b, multiplayer: false, global: true);
+      await current.prepare({}, null);
+      await current.finish({'bgmVolume': 60}, current.run);
       expect((await read(a)).values['bgmVolume'], 60);
     },
   );
@@ -323,20 +317,23 @@ void main() {
   test(
     'A late game receipt only changes fields the launcher has not edited',
     () async {
-      final baseline = <String, Object?>{'bgmVolume': 100, 'sfxVolume': 100};
-      final edit = store.save(game, 'bgmVolume', 49, multiplayer: true);
-      final receipt = store.applyVolumes(
+      final current = store.volumeSession(
         game,
-        {'bgmVolume': 12, 'sfxVolume': 31},
-        baseline,
         multiplayer: false,
+        global: true,
       );
+      await current.prepare({}, null);
+      final edit = store.save(game, 'bgmVolume', 49, multiplayer: true);
+      final receipt = current.finish({
+        'bgmVolume': 12,
+        'sfxVolume': 31,
+      }, current.run);
       await edit;
       await receipt;
       final saved = await store.load(game, multiplayer: false);
       expect(saved.values['bgmVolume'], 49);
       expect(saved.values['sfxVolume'], 31);
-      expect(baseline, {'bgmVolume': 100, 'sfxVolume': 31});
+      expect(await receipt, {'bgmVolume': 49, 'sfxVolume': 31});
     },
   );
 

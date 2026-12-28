@@ -41,6 +41,8 @@ class GameSettingScope {
   String get _key => 'game-options.v2.$game';
   static const selector = 'useGlobalSettings';
   static const global = 'game-options.v2.global';
+  static const volumeOwner = 'volumeOwner';
+  static const profileVersion = 'profileVersion';
   static const deviceKeys = {
     'vsyncEnabled',
     'inputLatency',
@@ -79,7 +81,8 @@ class GameSettingScope {
 
   Future<void> select(Map<String, dynamic> data, bool useGlobal) async {
     if (!useGlobal && !data.containsKey('shared')) {
-      final shared = await read(global);
+      final shared = await read(global)
+        ..remove(volumeOwner);
       final currentDevice = await read(device);
       for (final key in deviceKeys) {
         final value = currentDevice[deviceField(key)] ?? currentDevice[key];
@@ -88,6 +91,8 @@ class GameSettingScope {
       await _snapshotInputs(shared);
       data['shared'] = shared;
     }
+    data[profileVersion] =
+        (data[profileVersion] is int ? data[profileVersion] as int : 0) + 1;
     data[selector] = useGlobal;
     await write(data);
   }

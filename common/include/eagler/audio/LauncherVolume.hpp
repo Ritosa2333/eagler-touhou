@@ -91,10 +91,14 @@ private:
         if (music == music_ && effects == effects_) return;
         if (!initialMusic_ || !initialEffects_ || !scope_ || *scope_ > 1) return;
         // Publish both channels together, even on a change back to the initial value.
-        char data[128];
+        const char* run = std::getenv("EAGLER_VOLUME_RUN");
+        const bool tagged = run && std::string_view(run).size() == 36 &&
+            std::string_view(run).find_first_not_of("0123456789abcdef-") == std::string_view::npos;
+        char data[192];
         const int length = SDL_snprintf(data, sizeof(data),
-            "{\"global\":%d,\"initial\":%d,\"initialSfx\":%d,\"bgmVolume\":%d,\"sfxVolume\":%d}",
-            *scope_, *initialMusic_, *initialEffects_, music, effects);
+            "{\"global\":%d,\"initial\":%d,\"initialSfx\":%d,\"bgmVolume\":%d,\"sfxVolume\":%d%s%s%s}",
+            *scope_, *initialMusic_, *initialEffects_, music, effects,
+            tagged ? ",\"volumeRun\":\"" : "", tagged ? run : "", tagged ? "\"" : "");
         constexpr auto path = ".eagler-volume.json";
         constexpr auto temp = ".eagler-volume.json.tmp";
         auto* file = SDL_IOFromFile(temp, "wb");

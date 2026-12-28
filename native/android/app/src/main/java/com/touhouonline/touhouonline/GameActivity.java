@@ -28,6 +28,7 @@ import java.util.Collections;
 public final class GameActivity extends SDLActivity {
     private final ExecutorService preferenceWriter=Executors.newSingleThreadExecutor();
     private File preferenceFile;
+    private String volumeRun;
     private JSONObject launch;
     private AndroidRuntimeCatalog.Runtime runtime;
     private GameProcessMonitor.Child processMonitor;
@@ -71,7 +72,10 @@ public final class GameActivity extends SDLActivity {
     }
     @Keep public void touchPreferences(int music,int effects,boolean fire){
         final JSONObject values=new JSONObject();
-        try { values.put("bgmVolume",music).put("sfxVolume",effects).put("fireEnabled",fire); }
+        try {
+            values.put("bgmVolume", music).put("sfxVolume", effects).put("fireEnabled", fire)
+                .put("volumeRun", volumeRun);
+        }
         catch (Exception error) { throw new IllegalArgumentException(error); }
         final byte[] bytes=values.toString().getBytes(StandardCharsets.UTF_8);
         preferenceWriter.execute(()->{
@@ -92,7 +96,10 @@ public final class GameActivity extends SDLActivity {
             runtime = new AndroidRuntimeCatalog(getAssets()).forLaunch(launch);
             if (runtime == null || !runtime.library().equals(launch.getString("runtime")))
                 throw new IllegalArgumentException("Unsupported game runtime");
-            if (!launch.isNull("uiState")) preferenceFile = new File(launch.getString("uiState"));
+            if (!launch.isNull("uiState")) {
+                preferenceFile = new File(launch.getString("uiState"));
+                volumeRun = launch.getJSONObject("touch").optString("volumeRun", null);
+            }
             JSONObject capabilities = runtime.launch();
             if (launch.getJSONObject("preferences").optBoolean("refreshRateCompatibility"))
                 refreshCompatibility = new RefreshRateCompatibility();

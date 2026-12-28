@@ -7,6 +7,7 @@ import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:touhouonline/features/game/data/desktop_game_session.dart';
 import 'package:touhouonline/features/game/data/desktop_runtime.dart';
+import 'package:touhouonline/features/game/data/desktop_volume.dart';
 import 'package:touhouonline/features/game/data/game_preferences.dart';
 import 'package:touhouonline/shared/domain/game.dart';
 
@@ -45,12 +46,11 @@ void main() {
     final file = File('${root.path}/.eagler-volume.json');
     final saved = <Map<String, Object>>[];
     const baseline = {'bgmVolume': 75, 'sfxVolume': 80};
-    Future<Map<String, int>> recover() => DesktopGameSession.recoverVolumes(
-      file,
-      baseline,
-      true,
-      (values) async => saved.add(values),
-    );
+    Future<Map<String, int>> recover() =>
+        recoverVolumes(file, baseline, true, (values, _) async {
+          if (values.isNotEmpty) saved.add(values);
+          return {...baseline, ...values};
+        });
 
     for (final invalid in [
       '{"global":0,"initial":75,"bgmVolume":50}',
@@ -69,11 +69,11 @@ void main() {
 
     await file.writeAsString('{"global":1,"initial":75,"bgmVolume":0}');
     await expectLater(
-      DesktopGameSession.recoverVolumes(
+      recoverVolumes(
         file,
         baseline,
         true,
-        (_) async => throw StateError('save'),
+        (_, _) async => throw StateError('save'),
       ),
       throwsStateError,
     );

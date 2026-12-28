@@ -1,0 +1,328 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+import 'package:touhouonline/core/storage/key_value_store.dart';
+import 'package:touhouonline/features/game/data/desktop_game_session.dart';
+import 'package:touhouonline/features/game/data/game_preferences.dart';
+import 'package:touhouonline/features/game/data/game_resources.dart';
+import 'package:touhouonline/features/game/data/game_user_files.dart';
+import 'package:touhouonline/features/game/presentation/game_launcher.dart';
+import 'package:touhouonline/features/game/presentation/game_volume_field.dart';
+import 'package:touhouonline/shared/domain/game.dart';
+
+class _Storage extends KeyValueStore {
+  bool fail = false;
+
+  @override
+  Future<void> setString(String key, String value) async {
+    if (fail && key == 'game-options.v2.global') {
+      fail = false;
+      throw const FileSystemException('volume write rejected');
+    }
+    await super.setString(key, value);
+  }
+}
+
+const _android = MethodChannel('touhouonline/native-game');
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  const initial = {'bgmVolume': 100, 'sfxVolume': 100};
+  const changed = {'bgmVolume': 12, 'sfxVolume': 31};
+  late Game game, other;
+  late GamePreferenceStore preferences;
+  setUpAll(() async {
+    final games = await Game.load();
+    game = games.singleWhere((item) => item.id == 'th11');
+    other = games.singleWhere((item) => item.id == 'th15');
+  });
+  setUp(() {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    preferences = GamePreferenceStore(_Storage());
+  });
+  GameVolumeSession session({bool global = true}) =>
+      preferences.volumeSession(game, multiplayer: false, global: global);
+
+  testWidgets('a drag without confirmation does not own the field', (
+    tester,
+  ) async {
+    final run = session();
+    expect(await run.prepare({}, null), initial);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: GameVolumeField(
+            label: 'BGM',
+            value: 100,
+            save: (value) async {
+              await preferences.save(
+                game,
+                'bgmVolume',
+                value,
+                multiplayer: false,
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    tester.widget<Slider>(find.byType(Slider)).onChanged!(49);
+    await tester.pump();
+    expect(find.text('49%'), findsOneWidget);
+    expect(await run.finish(changed, run.run), changed);
+  });
+  test(
+    'a newer run rejects old receipts even with identical initial volumes',
+    () async {
+      final old = session(), next = session(), latest = session();
+      await old.prepare({}, null);
+      await next.prepare({}, null);
+      expect(await old.finish(changed, old.run), initial);
+      expect(await latest.prepare(changed, old.run), initial);
+      expect(await latest.finish({}, latest.run), initial);
+      expect(await latest.finish(changed, latest.run), initial);
+    },
+  );
+  test(
+    'an edit from another global title only claims the edited channel',
+    () async {
+      final run = session();
+      await run.prepare({}, null);
+      for (final value in [0, 100]) {
+        await preferences.save(other, 'sfxVolume', value, multiplayer: true);
+      }
+      expect(await run.finish(changed, run.run), {
+        'bgmVolume': 12,
+        'sfxVolume': 100,
+      });
+    },
+  );
+  test('switching profiles twice invalidates the prior owner', () async {
+    final run = session();
+    await run.prepare({}, null);
+    for (final global in [false, true]) {
+      await preferences.save(
+        game,
+        GamePreferences.scopeKey,
+        global,
+        multiplayer: false,
+      );
+    }
+    expect(await run.finish(changed, run.run), initial);
+  });
+  test(
+    'per-game profiles stay separate from edits in a global profile',
+    () async {
+      await preferences.save(
+        game,
+        GamePreferences.scopeKey,
+        false,
+        multiplayer: false,
+      );
+      final run = session(global: false);
+      await run.prepare({}, null);
+      await preferences.save(other, 'bgmVolume', 55, multiplayer: false);
+      expect(await run.finish(changed, run.run), changed);
+      expect(
+        (await preferences.load(other, multiplayer: false)).values['bgmVolume'],
+        55,
+      );
+    },
+  );
+  for (final platform in [
+    TargetPlatform.android,
+    if (Platform.isLinux) TargetPlatform.linux,
+  ]) {
+    for (final scenario in [
+      'no edit',
+      'confirm',
+      'restore',
+      'failed edit',
+      'failed receipt',
+    ]) {
+      test(
+        '$platform launches after $scenario with only accepted volume changes',
+        () async {
+          debugDefaultTargetPlatformOverride = platform;
+          addTearDown(() => debugDefaultTargetPlatformOverride = null);
+          SharedPreferencesAsyncPlatform.instance =
+              InMemorySharedPreferencesAsync.empty();
+          final storage = _Storage();
+          final root = await Directory.systemTemp.createTemp('launch-volume-');
+          addTearDown(() => root.delete(recursive: true));
+          final catalog = jsonDecode(
+            File('assets/game_catalog.json').readAsStringSync(),
+          ) as List;
+          final row = catalog.singleWhere(
+            (item) => item['id'] == 'th11',
+          ) as Map<String, dynamic>;
+          final bytes = utf8.encode('archive fixture');
+          final game = Game.fromJson({
+            ...row,
+            'data': {
+              'name': 'th11.dat',
+              'bytes': bytes.length,
+              'sha256': sha256.convert(bytes).toString(),
+            },
+          });
+          final resources = GameResources(appDirectory: () async => root);
+          await resources.importData(game, (
+            name: 'th11.dat',
+            length: () async => bytes.length,
+            read: () => Stream.value(bytes),
+          ), progress: (_) {});
+          final files = GameUserFiles(appDirectory: () async => root);
+          final saves = await files
+              .workspace(game, multiplayer: false, language: 'ja')!
+              .directory();
+          final store = GamePreferenceStore(storage);
+          Future<GameLaunchStatus?> start(GamePreferenceStore preferences) =>
+              GameLaunchService(
+                NativeGameRuntime(desktop: DesktopGameSession(root: root)),
+                preferences,
+                resources,
+                files,
+              ).start(game, multiplayer: false, isActive: () => true);
+          final launched = Completer<void>();
+          final exit = Completer<void>();
+          final observed = <List<int>>[];
+          Map<String, Object?>? pending;
+          final android = platform == TargetPlatform.android;
+          if (android) {
+            addTearDown(
+              () => messenger.setMockMethodCallHandler(_android, null),
+            );
+            messenger.setMockMethodCallHandler(_android, (call) async {
+              switch (call.method) {
+                case 'recoverPreferences':
+                  return pending;
+                case 'completePreferences':
+                  pending = null;
+                  return null;
+                case 'launch':
+                  final args = call.arguments as Map;
+                  final values = args['preferences'] as Map,
+                      touch = args['touch'] as Map;
+                  final music = values['bgmVolume'] as int,
+                      effects = values['sfxVolume'] as int;
+                  observed.add([music, effects]);
+                  if (launched.isCompleted) return {'started': true};
+                  launched.complete();
+                  await exit.future;
+                  pending = {
+                    'initial_bgmVolume': music,
+                    'initial_sfxVolume': effects,
+                    'useGlobalSettings': true,
+                    'volumeRun': ?touch['volumeRun'],
+                    'bgmVolume': 12,
+                    'sfxVolume': 31,
+                  };
+                  return {'started': true, ...pending!};
+                default:
+                  throw StateError(call.method);
+              }
+            });
+          } else {
+            final program = File('${root.path}/native-runtime/th11/bin/th11');
+            await program.create(recursive: true);
+            final host = Platform.environment['TOUHOU_TEST_VOLUME_HOST'];
+            if (host != null) {
+              await File(host).copy(program.path);
+            } else {
+              await program.writeAsString(r'''#!/bin/sh
+echo "$EAGLER_BGM_VOLUME $EAGLER_SFX_VOLUME" >> observed
+if test -f release; then exit 0; fi
+i=0
+while ! test -f release; do i=$((i+1)); test $i -le 500 || exit 1; sleep .01; done
+printf '{"global":%s,"initial":%s,"initialSfx":%s,"bgmVolume":12,"sfxVolume":31,"volumeRun":"%s"}' "$EAGLER_VOLUME_GLOBAL" "$EAGLER_BGM_VOLUME" "$EAGLER_SFX_VOLUME" "$EAGLER_VOLUME_RUN" > .eagler-volume.json
+''');
+            }
+            expect(
+              (await Process.run('chmod', ['+x', program.path])).exitCode,
+              0,
+            );
+          }
+          final first = start(store);
+          try {
+            if (android) {
+              await launched.future.timeout(const Duration(seconds: 3));
+            } else {
+              for (
+                var i = 0;
+                i < 300 && !File('${saves.path}/observed').existsSync();
+                i++
+              ) {
+                await Future<void>.delayed(const Duration(milliseconds: 10));
+              }
+              expect(File('${saves.path}/observed').existsSync(), isTrue);
+            }
+            Future<void> edit(int value) =>
+                store.save(game, 'bgmVolume', value, multiplayer: true);
+            if (scenario == 'confirm' ||
+                scenario == 'restore' ||
+                scenario == 'failed receipt') {
+              await edit(49);
+            }
+            if (scenario == 'restore' || scenario == 'failed receipt') {
+              await edit(100);
+            }
+            if (scenario == 'failed edit') {
+              storage.fail = true;
+              await expectLater(edit(49), throwsA(isA<FileSystemException>()));
+            }
+            if (scenario == 'failed receipt') storage.fail = true;
+          } finally {
+            if (android) {
+              exit.complete();
+            } else {
+              await File('${saves.path}/release').create(recursive: true);
+            }
+          }
+          if (scenario == 'failed receipt') {
+            await expectLater(first, throwsA(isA<FileSystemException>()));
+            expect(
+              android
+                  ? pending != null
+                  : File('${saves.path}/.eagler-volume.json').existsSync(),
+              isTrue,
+            );
+          } else {
+            expect(await first, GameLaunchStatus.started);
+          }
+          final fresh = GamePreferenceStore(storage);
+          expect(await start(fresh), GameLaunchStatus.started);
+          final expected = switch (scenario) {
+            'confirm' => 49,
+            'restore' || 'failed receipt' => 100,
+            _ => 12,
+          };
+          if (!android) {
+            for (final line in await File(
+              '${saves.path}/observed',
+            ).readAsLines()) {
+              observed.add(line.split(' ').map(int.parse).toList());
+            }
+          }
+          expect(observed, [
+            [100, 100],
+            [expected, 31],
+          ]);
+          final reopened = await fresh.load(game, multiplayer: false);
+          expect(reopened.values['bgmVolume'], expected);
+          expect(reopened.values['sfxVolume'], 31);
+        },
+      );
+    }
+  }
+}

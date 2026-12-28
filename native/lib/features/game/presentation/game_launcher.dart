@@ -30,7 +30,7 @@ abstract interface class GameLauncher {
     required String? userDataPath,
     required String? replayPath,
     Map<String, Object>? roomStart,
-    Future<void> Function(Map<String, Object>)? onPreferencesChanged,
+    GameVolumeSession? volumeSession,
   });
 }
 
@@ -117,10 +117,6 @@ class GameLaunchService {
       if (prepared == null || !isActive()) return null;
       touch = touch.withOptions(prepared);
     }
-    final volumeBaseline = <String, Object?>{
-      GamePreferences.scopeKey: options.useGlobalSettings,
-      for (final key in GamePreferences.volumes) key: options.values[key],
-    };
     final status = await runtime.launch(
       game,
       multiplayer: multiplayer,
@@ -135,11 +131,10 @@ class GameLaunchService {
       userDataPath: userData?.path,
       replayPath: replayFile?.path,
       roomStart: roomStart,
-      onPreferencesChanged: (values) => preferences.applyVolumes(
+      volumeSession: preferences.volumeSession(
         game,
-        values,
-        volumeBaseline,
         multiplayer: multiplayer,
+        global: options.useGlobalSettings,
       ),
     );
     if (status == GameLaunchStatus.started &&
@@ -184,7 +179,7 @@ class NativeGameRuntime implements GameLauncher {
     required String? userDataPath,
     required String? replayPath,
     Map<String, Object>? roomStart,
-    Future<void> Function(Map<String, Object>)? onPreferencesChanged,
+    GameVolumeSession? volumeSession,
   }) async {
     if (dataPath == null ||
         userDataPath == null ||
@@ -217,7 +212,7 @@ class NativeGameRuntime implements GameLauncher {
         multiplayer: multiplayer,
         preferences: preferences.values,
         useGlobalSettings: preferences.useGlobalSettings,
-        onPreferencesChanged: onPreferencesChanged,
+        volumeSession: volumeSession,
         locale: language,
         replayPath: replayPath,
         roomStart: roomStart,
@@ -235,7 +230,7 @@ class NativeGameRuntime implements GameLauncher {
       game: game.id,
       multiplayer: multiplayer,
       useGlobalSettings: preferences.useGlobalSettings,
-      onPreferencesChanged: onPreferencesChanged,
+      volumeSession: volumeSession,
       dataPath: dataPath,
       userDataPath: userDataPath,
       replayPath: replayPath,

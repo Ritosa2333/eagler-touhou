@@ -1,11 +1,13 @@
 import 'package:flutter/services.dart';
 
+import 'package:touhouonline/features/game/data/game_volume_session.dart';
 import 'package:touhouonline/features/game/data/native_input.dart';
 import 'package:touhouonline/features/game/data/touch_preferences.dart';
 
 /// The launcher passes a snapshot. Android owns the game Activity and its
 /// process; no Flutter engine is created in the game process.
 class NativeGameSession {
+  static bool _running = false;
   static bool _fireEnabled = true;
   static const _channel = MethodChannel('touhouonline/native-game');
 
@@ -36,69 +38,96 @@ class NativeGameSession {
     required String locale,
     required double density,
     Map<String, Object>? roomStart,
-    Future<void> Function(Map<String, Object>)? onPreferencesChanged,
+    GameVolumeSession? volumeSession,
   }) async {
-    final launch = <String, Object?>{
-      'game': game,
-      'multiplayer': multiplayer,
-      'dataPath': dataPath,
-      'userDataPath': userDataPath,
-      'replayPath': replayPath,
-      'musicPath': ?musicPath,
-      'languagePath': ?languagePath,
-      'preferences': preferences,
-      'roomStart': ?roomStart,
-    };
-    final effectivePreferences = {...preferences};
-    final recovered = await _channel.invokeMapMethod<String, Object?>(
-      'recoverPreferences',
-      game,
-    );
-    final restored = <String, Object>{};
-    // Receipts predating profiles were written for an individual title.
-    final sameProfile =
-        (recovered?['useGlobalSettings'] ?? false) == useGlobalSettings;
-    for (final key in const ['bgmVolume', 'sfxVolume']) {
-      if (recovered?[key] case final int value) {
-        if (sameProfile && recovered?['initial_$key'] == preferences[key]) {
-          effectivePreferences[key] = value;
-          restored[key] = value;
+    // Recovery and acknowledgement are part of the same launch. The Android
+    // bridge guards individual calls, but another caller can enter between them.
+    if (_running) throw PlatformException(code: 'game_busy');
+    _running = true;
+    try {
+      final launch = <String, Object?>{
+        'game': game,
+        'multiplayer': multiplayer,
+        'dataPath': dataPath,
+        'userDataPath': userDataPath,
+        'replayPath': replayPath,
+        'musicPath': ?musicPath,
+        'languagePath': ?languagePath,
+        'preferences': preferences,
+        'roomStart': ?roomStart,
+      };
+      final effectivePreferences = {...preferences};
+      final recovered = await _channel.invokeMapMethod<String, Object?>(
+        'recoverPreferences',
+        game,
+      );
+      final restored = <String, int>{};
+      // Receipts predating profiles were written for an individual title.
+      final sameProfile =
+          (recovered?['useGlobalSettings'] ?? false) == useGlobalSettings;
+      for (final key in const ['bgmVolume', 'sfxVolume']) {
+        if (recovered?[key] case final int value) {
+          if (sameProfile &&
+              recovered?['initial_$key'] == preferences[key] &&
+              value >= 0 &&
+              value <= 100 &&
+              value != preferences[key]) {
+            restored[key] = value;
+          }
         }
       }
+      final previous = recovered?['volumeRun'] as String?;
+      final accepted = await volumeSession?.prepare(restored, previous);
+      effectivePreferences.addAll(accepted ?? restored);
+      await _complete(game, previous);
+      Map<String, Object?>? result;
+      PlatformException? failure;
+      try {
+        result = await _channel.invokeMapMethod<String, Object?>('launch', {
+          ...launch,
+          'preferences': effectivePreferences,
+          'keyboard': keyboard,
+          'gamepads': gamepads,
+          'touch': {
+            if (volumeSession != null) 'volumeRun': volumeSession.run,
+            ...touch.runtimeConfig(
+              game: game,
+              preferences: effectivePreferences,
+              useGlobalSettings: useGlobalSettings,
+              locale: locale,
+              density: density,
+              fireEnabled: _fireEnabled,
+            ),
+          },
+        });
+      } on PlatformException catch (error) {
+        failure = error;
+        final details = error.details;
+        if (details is Map) result = Map<String, Object?>.from(details);
+      }
+      final owner = result?['volumeRun'] as String?;
+      if (result != null && (owner == null || owner == volumeSession?.run)) {
+        if (result['fireEnabled'] case final bool fire) _fireEnabled = fire;
+        await volumeSession?.finish({
+          for (final key in const ['bgmVolume', 'sfxVolume'])
+            if (result[key] case final int value
+                when value >= 0 &&
+                    value <= 100 &&
+                    value != effectivePreferences[key])
+              key: value,
+        }, owner);
+        await _complete(game, owner);
+      }
+      if (failure != null) throw failure;
+      return result?['started'] == true;
+    } finally {
+      _running = false;
     }
-    if (restored.isNotEmpty) await onPreferencesChanged?.call(restored);
-    await _channel.invokeMethod<void>('completePreferences', game);
-    Map<String, Object?>? result;
-    PlatformException? failure;
-    try {
-      result = await _channel.invokeMapMethod<String, Object?>('launch', {
-        ...launch,
-        'preferences': effectivePreferences,
-        'keyboard': keyboard,
-        'gamepads': gamepads,
-        'touch': touch.runtimeConfig(
-          game: game,
-          preferences: effectivePreferences,
-          useGlobalSettings: useGlobalSettings,
-          locale: locale,
-          density: density,
-          fireEnabled: _fireEnabled,
-        ),
-      });
-    } on PlatformException catch (error) {
-      failure = error;
-      final details = error.details;
-      if (details is Map) result = Map<String, Object?>.from(details);
-    }
-    if (result?['fireEnabled'] case final bool fire) _fireEnabled = fire;
-    if (result != null) {
-      await onPreferencesChanged?.call({
-        for (final key in const ['bgmVolume', 'sfxVolume'])
-          if (result[key] case final int value) key: value,
-      });
-      await _channel.invokeMethod<void>('completePreferences', game);
-    }
-    if (failure != null) throw failure;
-    return result?['started'] == true;
   }
+
+  Future<void> _complete(String game, String? run) =>
+      _channel.invokeMethod<void>(
+        'completePreferences',
+        run == null ? game : {'game': game, 'volumeRun': run},
+      );
 }

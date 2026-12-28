@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/services.dart';
 import 'package:touhouonline/core/platform/native_room_port.dart';
 import 'package:touhouonline/features/game/data/desktop_runtime.dart';
+import 'package:touhouonline/features/game/data/desktop_volume.dart';
 import 'package:touhouonline/features/game/data/game_resources.dart';
+import 'package:touhouonline/features/game/data/game_volume_session.dart';
 import 'package:touhouonline/features/game/data/native_input.dart';
 import 'package:touhouonline/features/game/data/touch_preferences.dart';
 import 'package:touhouonline/shared/domain/game.dart';
@@ -90,43 +92,6 @@ class DesktopGameSession {
     }
   }
 
-  // Read only after a child has stopped, or before starting its replacement.
-  // The game publishes by rename so a crash cannot expose half a record.
-  @visibleForTesting
-  static Future<Map<String, int>> recoverVolumes(
-    File receipt,
-    Map<String, int> baseline,
-    bool global,
-    Future<void> Function(Map<String, Object>) save,
-  ) async {
-    if (!await receipt.exists()) return baseline;
-    Object? data;
-    if (await receipt.length() <= 128) {
-      try {
-        data = jsonDecode(utf8.decode(await receipt.readAsBytes()));
-      } on FormatException {
-        // Discard an invalid record. A failed preference save stays retryable.
-      }
-    }
-    final changes = <String, int>{};
-    if (data is Map && data['global'] == (global ? 1 : 0)) {
-      for (final key in ['bgmVolume', 'sfxVolume']) {
-        final initial = data[key == 'bgmVolume' ? 'initial' : 'initialSfx'];
-        final value = data[key];
-        if (initial == baseline[key] &&
-            value is int &&
-            value >= 0 &&
-            value <= 100 &&
-            value != initial) {
-          changes[key] = value;
-        }
-      }
-    }
-    if (changes.isNotEmpty) await save(changes);
-    await receipt.delete();
-    return {...baseline, ...changes};
-  }
-
   Future<bool> launch({
     required Game game,
     required bool multiplayer,
@@ -139,7 +104,7 @@ class DesktopGameSession {
     TouchConfiguration? touch,
     NativeGameResources? resources,
     bool useGlobalSettings = true,
-    Future<void> Function(Map<String, Object>)? onPreferencesChanged,
+    GameVolumeSession? volumeSession,
     String? replayPath,
     Map<String, Object>? roomStart,
   }) async {
@@ -173,12 +138,12 @@ class DesktopGameSession {
         for (final key in ['bgmVolume', 'sfxVolume'])
           key: preferences[key] as int? ?? 100,
       };
-      if (onPreferencesChanged != null) {
+      if (volumeSession != null) {
         volumes = await recoverVolumes(
           receipt,
           volumes,
           useGlobalSettings,
-          onPreferencesChanged,
+          volumeSession.prepare,
         );
       }
       File? touchConfig;
@@ -224,8 +189,10 @@ class DesktopGameSession {
         workingDirectory: _nativePath(saves.path),
         environment: {
           'EAGLER_BGM_VOLUME': '${volumes['bgmVolume']}',
-          if (onPreferencesChanged != null)
+          if (volumeSession != null) ...{
             'EAGLER_VOLUME_GLOBAL': useGlobalSettings ? '1' : '0',
+            'EAGLER_VOLUME_RUN': volumeSession.run,
+          },
           'EAGLER_SFX_VOLUME': '${volumes['sfxVolume']}',
           if (profile.flags.contains('pixelPerfect'))
             'EAGLER_PIXEL_PERFECT': preferences['pixelPerfectEnabled'] == true
@@ -243,12 +210,12 @@ class DesktopGameSession {
         },
       );
       Future<void> collectVolumes() async {
-        if (onPreferencesChanged != null) {
+        if (volumeSession != null) {
           await recoverVolumes(
             receipt,
             volumes,
             useGlobalSettings,
-            onPreferencesChanged,
+            volumeSession.finish,
           );
         }
       }
