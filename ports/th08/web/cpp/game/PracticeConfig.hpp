@@ -3,10 +3,10 @@
 #include <eagler/thprac/PracticeInput.hpp>
 #include <eagler/thprac/PracticeKeyMonitor.hpp>
 #include <eagler/thprac/PracticeSpeed.hpp>
-#include "PracticeCadence.hpp"
 #include <string>
 #include <vector>
 namespace th08 {
+using eagler::thprac::PracticeCadence;
 // Explicit field order is shared by the browser bridge and replay metadata.
 // Keep this independent of object layout, padding and platform pointer width.
 struct PracticeConfig {

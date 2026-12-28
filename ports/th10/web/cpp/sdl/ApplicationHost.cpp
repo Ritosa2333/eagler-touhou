@@ -20,8 +20,7 @@ extern "C" void sdl_poll_game_events(th10::browser::Application*);
 #endif
 #ifdef TH_ENABLE_THPRAC
 #include "ThpracUi.hpp"
-#include <eagler/thprac/PracticeSpeed.hpp>
-#include "../game/PracticeCadence.hpp"
+#include "../game/PracticeConfig.hpp"
 #endif
 #include "../game/PresentationAudit.hpp"
 #include <algorithm>

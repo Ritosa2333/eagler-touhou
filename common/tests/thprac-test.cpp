@@ -47,5 +47,9 @@ int main() {
     assert(speed.interval(false,false,false,false)==1./60.);
     assert(speed.interval(true,false,true,false)==1./15.);
     speed.fps_replay_fast=180;assert(speed.interval(true,true,false,false)==1./180.);
-    speed.fps_debug_acc=1;speed.fps_replay_fast=1260;assert(speed.interval(false,false,false,true)==1./9999.);
+    speed.fps_debug_acc=1;
+    assert(speed.interval(false,false,false,true)==1./180.);
+    speed.fps_replay_fast=1201;
+    assert(speed.interval(true,true,false,false)==1./9999.);
+    assert(speed.interval(false,false,false,true)==1./9999.);
 }

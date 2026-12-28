@@ -42,6 +42,12 @@ for (const game of selectedPortGames(Object.keys(verification))) {
       assert.equal(replaySpeed(2, 11, 0, 2048, true), 1);
       return;
     }
+    if (lane.practiceClock) {
+      const exercise = await readFile(new URL('../../tests/runtime/practice-clock.cpp', import.meta.url), 'utf8');
+      await runNativeCpp(`#include "PracticeConfig.hpp"
+using ${game}::PracticeCadence;
+${exercise}`, {includes: [workspacePath(game, 'web/cpp/game'), workspacePath('launcher', '../common/include')]});
+    }
     if (lane.kind === 'native-clock') {
       const host = await readFile(workspacePath(game, lane.source), 'utf8');
       assert.match(host, /cadence\.advance\(/, `${game}: browser loop must consume its cadence owner`);
@@ -66,26 +72,7 @@ int main(){for(unsigned hz:{60u,75u,90u,120u,144u,165u,240u}){
         await runNativeCpp(await readFile(workspacePath(game,'portable/check-frame-cadence.cpp'),'utf8'),
           {includes:[workspacePath(game,'portable')]});
       } else {
-        await runNativeCpp(`#include "PracticeConfig.hpp"
-#include <cassert>
-#include <initializer_list>
-int main(){for(unsigned hz:{60u,75u,90u,120u,144u,165u,240u}){
- ${game}::PracticeCadence clock;unsigned ticks=0;
- for(unsigned i=0;i<hz*10;++i)ticks+=clock.advance(1./hz);
- assert(ticks==600);
- }
- ${game}::PracticeCadence clock;
- assert(clock.advance(.1)==4);assert(clock.advance(0)==2);
- clock.reset();assert(clock.advance(0)==0);assert(clock.advance(-1)==0);
- clock.period=1./120.;assert(clock.advance(1./60.)==2);
- for(unsigned rate:{1u,5u,10u,15u}){
-  clock.reset();clock.period=1./rate;
-  unsigned ticks=0;
-  for(unsigned i=0;i<600;++i)ticks+=clock.advance(1./60.);
-  assert(ticks==10*rate);
- }
- clock.reset();assert(clock.advance(0)==0);
-}`, {includes:[workspacePath(game,'web/cpp/game'), workspacePath('launcher','../common/include')]});
+        assert.ok(lane.practiceClock, game + ': missing native clock exercise');
       }
       return;
     }
