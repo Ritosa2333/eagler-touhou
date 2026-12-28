@@ -248,9 +248,11 @@ void CBossStage6::OpeningAttack()
 		if (m_pose == BackOpen) Animate(CloseBack);
 		Charge(16, 0);
 		if (f == 48 || f == 64) {
+			// MAIN:1AB81..1ABC7 writes both angles but inherits the shared turn limit.
+			const int turns = m_pStage->m_pEnemyBullet->SpecialTurnsMax();
 			for (int turn : {-64, 64})
 				Shoot(m_curX, y, YellowCross, EST04_NWAY_ALLAROUND, 20, f == 48 ? 40 : 56, 0,
-				      0, 0, true, true, EBMT02_SLOW_DOWN_THEN_TURN, 1, turn);
+				      0, 0, true, true, EBMT02_SLOW_DOWN_THEN_TURN, turns, turn);
 			Sound(9);
 		}
 		end = 80;
@@ -666,7 +668,8 @@ void CBossStage6::Step()
 			m_curMode = (m_curPhase == 14 ? 0 : -1);
 			m_pose = BackClosed;
 			m_clone = 1;
-			if (m_curPhase == 8) m_lastTwinMode = -1;
+			// MAIN 1B694 resets the previous pattern on both clone entries.
+			if (m_curPhase == 8 || m_curPhase == 12) m_lastTwinMode = -1;
 		}
 		break;
 	case 8: case 12: {

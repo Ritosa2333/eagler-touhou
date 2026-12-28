@@ -121,13 +121,16 @@ void CStage::PrepareNextStage()
 
 	const int next = game.m_playStage + 1;
 	auto& c = game.m_pendingCarry;
+	// MAIN clears the bullet pool on stage load, but retains DS:BCB7.
+	game.m_pendingBulletSpecial = m_pEnemyBullet->SpecialTurnsMax();
 	if (game.m_bReplayMode) {
-		if (game.m_replay.HasStage(next) && !game.m_replay.m_stageCarry[next].valid) {
+		if (!game.m_replay.HasStage(next)) return;
+		game.m_pendingStage = next;
+		if (!game.m_replay.m_stageCarry[next].valid) {
 			// Pre-TCR4: the counter controls spark creation and randring consumption.
 			c = {};
 			c.shotHitCounter = m_pCharaBullet->m_originalHitCounter;
 			c.SetShotTailUsed(m_pCharaBullet->m_tailUsed);
-			game.m_pendingStage = next;
 		}
 		return;
 	}
@@ -141,8 +144,10 @@ void CStage::PrepareNextStage()
 	c.sparkRingOffset = m_pSparkEffect ? static_cast<unsigned short>(m_pSparkEffect->m_nativeRingOffset & ~15) : 0;
 	c.misses = original::Stats().misses;
 	c.bombs = original::Stats().bombs;
-	c.itemMissRankProgress = static_cast<unsigned short>(game.m_itemMissRankProgress);
-	c.extendsGained = static_cast<unsigned short>(game.m_extendsGained);
+	c.bombFrame = static_cast<unsigned char>(m_pChara->m_bombTimer);
+	c.burstIndex = static_cast<unsigned char>(m_pCharaBullet->m_burstIndex);
+	c.itemMissRankProgress = static_cast<unsigned char>(game.m_itemMissRankProgress);
+	c.extendsGained = static_cast<unsigned char>(game.m_extendsGained);
 	c.homingX = m_homingEnemyX;
 	c.homingY = m_homingEnemyY;
 	const bool optionValid = m_pChara && m_pChara->HasValidOptionPos();
@@ -163,7 +168,8 @@ void CStage::UploadVarToGlobal()
 	CGame::GVar().m_nCurLife=m_nCurLife;
 	for (int i=0; i<m_playerCount; ++i)
 		CGame::GVar().coopStock[i]={Lives(i),Bombs(i),Player(i)->GetPower(),Overflow(i),m_seats[i].misses,m_seats[i].halfPower,
-			Player(i)->m_originalLastDirection,m_seats[i].shots->m_originalHitCounter,m_seats[i].shots->m_tailUsed};
+			Player(i)->m_originalLastDirection,m_seats[i].shots->m_originalHitCounter,m_seats[i].shots->m_tailUsed,
+			static_cast<unsigned char>(m_seats[i].shots->m_burstIndex),static_cast<unsigned char>(Player(i)->m_bombTimer)};
 	CGame::GVar().m_nCurBomb=m_nCurBomb;
 	CGame::GVar().m_powerOverflowLevel=m_powerOverflowLevel;
 	CGame::GVar().m_curDream=m_curDream;
@@ -385,6 +391,8 @@ void CStage::Initialize()
 				Player(i)->m_originalLastDirection=stock.lastDirection;
 				m_seats[i].shots->m_originalHitCounter=stock.hitCounter;
 				m_seats[i].shots->m_tailUsed=stock.tailUsed;
+				m_seats[i].shots->m_burstIndex=stock.burstIndex;
+				Player(i)->m_bombTimer=stock.bombFrame;
 			}
 			if (!Alive(i)) AwardLife(i);
 		}
@@ -397,6 +405,7 @@ void CStage::Initialize()
 	if (carry.valid) {
 		m_pCharaBullet->m_originalHitCounter = static_cast<unsigned char>(carry.shotHitCounter);
 		m_pCharaBullet->m_tailUsed = carry.ShotTailUsed();
+		m_pCharaBullet->m_burstIndex = carry.burstIndex;
 		// MAIN.EXE keeps word_2598C and _score_delta_frame between stages.
 		m_pChara->m_originalLastDirection = carry.LastDirection();
 		m_drawScoreDelta = carry.scoreStep;
@@ -408,8 +417,9 @@ void CStage::Initialize()
 		m_pCharaBullet->m_originalHitCounter = static_cast<unsigned char>(g.m_pendingCarry.shotHitCounter);
 		m_pCharaBullet->m_tailUsed = g.m_pendingCarry.ShotTailUsed();
 	}
-	g.m_pendingStage = -1;
 	m_pEnemyBullet = new CEnemyBullet(this);
+	if (g.m_pendingStage == g.m_playStage) m_pEnemyBullet->SetSpecialTurnsMax(g.m_pendingBulletSpecial);
+	g.m_pendingStage = -1;
 	if (carry.valid) m_pEnemyBullet->SetTemplateAngle(carry.bulletTemplateAngle);
 	m_pGatherEffect = new CGatherEffect(this);
 	m_pSparkEffect = new CSparkEffect(this);
@@ -450,7 +460,7 @@ void CStage::Initialize()
  CGame::GVar().OnStageEnter();
  TickBossBar();
  // Native bomb_frame starts at zero and persists after the bomb ends.
- m_pChara->m_bombTimer=0;
+ m_pChara->m_bombTimer=carry.valid ? carry.bombFrame : 0;
  if(!original::TraceReplayActive())DumpTrace(true);
 }
 
@@ -1116,6 +1126,13 @@ int CStage::Step()
 	return StepFrame(CCommonFunctionInput::GetAllKeyState());
 }
 
+bool CStage::ExitsToMaine() const
+{
+	return (m_quitCode==STAGE_END_ALL_MISSED) ||
+			(m_quitCode==STAGE_END_CLEAR && (CGame::GVar().m_playStage>=5 ||
+				(CGame::GVar().m_playStage==4 && (CGame::GVar().m_playDifficulty==0 || m_nContinueUsed>0))));
+}
+
 int CStage::StepFrame(unsigned short liveInput)
 {
  if (m_sePendingPostPresent) { UpdateSound(); m_sePendingPostPresent = false; }
@@ -1169,10 +1186,7 @@ int CStage::StepFrame(unsigned short liveInput)
 		// ReC98 th04_main.asm:3720-3747 (GameExecl -> sub_E7DE):
 		// Transitions into MAINE.EXE copy the already-rolled _score (m_drawScore)
 		// to resident->score_last without committing unrolled _score_delta remainder.
-		const bool toMaine = (m_quitCode==STAGE_END_ALL_MISSED) ||
-			(m_quitCode==STAGE_END_CLEAR && (CGame::GVar().m_playStage>=5 ||
-				(CGame::GVar().m_playStage==4 && (CGame::GVar().m_playDifficulty==0 || m_nContinueUsed>0))));
-		if (toMaine)
+		if (ExitsToMaine())
 			m_curScore=m_drawScore;
 		UploadVarToGlobal();
  original::EndStage(CGame::GVar().m_playStage,m_curScore,m_quitCode==STAGE_END_CLEAR,m_quitCode==STAGE_END_ALL_MISSED);
@@ -1236,6 +1250,7 @@ int CStage::StepFrame(unsigned short liveInput)
 	if (m_bContinueScr)
 	{
 		StepContinue(liveInput);
+		if (!m_bContinueScr && !m_bQuit) original::CompleteFrame();
 		return 0;
 	}
 
@@ -1725,6 +1740,8 @@ int CStage::FinishFrame()
 	m_pBackground->Step(); // Native end-of-frame scroll, including frame 0.
 	// ReC98 th04_main.asm:403-432: defer snd_se_update until PostPresent (after Draw + swap).
 	m_sePendingPostPresent=true;
+	// MAIN:418 comes after player_update and boss_update, which can exit to MAINE.
+	if (!m_bContinueScr && !(m_bQuit && ExitsToMaine())) original::CompleteFrame();
 	// TH04 main:434-476 tests the incremented frame before score extends.
 	int performanceLives=m_nCurLife;
 	if (m_playerCount>1) {

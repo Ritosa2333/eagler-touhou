@@ -87,6 +87,7 @@ class CStage : public CScheme
 friend struct PracticeTests;
 	int StepFrame(unsigned short liveInput);
 	int FinishFrame();
+	bool ExitsToMaine() const;
 	bool m_resumeAfterBossDialogue=false;
 	CPlayfieldShake m_playfieldShake;
 	int m_shakeFromFrame = -1, m_shakeUntilFrame = -1;

@@ -84,7 +84,7 @@ public:
 	int m_invulnerableTimeLeft;
 
 protected:
-	int m_bombTimer;
+	int m_bombTimer=0;
 	int m_bombDrawFrame=-1,m_bombScrollSpeed=0;
 	bool m_bombScrollFrozen=false,m_bombPaletteSaved=false;
 	unsigned char m_bombPalette14[3]{};

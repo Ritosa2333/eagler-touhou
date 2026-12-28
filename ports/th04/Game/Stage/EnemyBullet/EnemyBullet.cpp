@@ -397,7 +397,8 @@ void CEnemyBullet::Shoot(ENEMY_SHOOT_INFO *shootInfo,bool bSpecialBullet,bool bA
 	// byte even if zap, clear time or clipping suppresses this volley.
 	const bool setsSpecialParam = (bSpecialBullet && shootInfo->bulletMoveType!=0 &&
 	    shootInfo->bulletMoveType!=EBMT04_SLOW_DOWN_AND_TURN &&
-	    shootInfo->bulletMoveType!=EBMT10_STRAIGHT);
+	    shootInfo->bulletMoveType!=EBMT10_STRAIGHT &&
+	    shootInfo->bulletMoveType!=0xff); // TH04 MAIN:14275, BSM_NONE leaves the shared byte intact.
 	if (setsSpecialParam && original::BossGeometryEnabled())
 		m_globalSpecialTurnsMax=shootInfo->specialMoveVar;
 	if (m_noEnemyBullet!=0)
