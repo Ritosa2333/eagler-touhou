@@ -6,13 +6,17 @@ The fixture stubs rendering/audio/item motion; selected production function bodi
 are extracted at run time so tests cannot silently exercise a parallel rules model.
 """
 from pathlib import Path
+import argparse
 import os
 import re
 import subprocess
 import tempfile
 
-ROOT = Path(__file__).resolve().parents[1]
-SIX = 'TH06_MULTI_MAX_PLAYERS' in (ROOT / 'src/Multiplayer.hpp').read_text()
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("game", choices=("th06", "th07"))
+game = parser.parse_args().game
+ROOT = Path(__file__).resolve().parents[2] / 'ports' / game
+SIX = game == "th06"
 PLAYER = (ROOT / 'src/Player.cpp').read_text()
 ITEMS = (ROOT / 'src/ItemManager.cpp').read_text()
 
@@ -47,7 +51,7 @@ constexpr int PLAYER_STATE_ALIVE=0, PLAYER_STATE_INVULNERABLE=1, PLAYER_STATE_DE
  PLAYER_STATE_SPAWNING=3, PLAYER_STATE_REVIVABLE=4, PLAYER_STATE_SPIRIT=4,
  PLAYER_STATE_ELIMINATED=5, PLAYER_STATE_BORDER=6;
 constexpr int ORB_UNFOCUSED=0, OPTION_UNFOCUSED=0, ORB_HIDDEN=1, OPTION_HIDDEN=1,
- BORDER_ACTIVE=1, CHAR_SAKUYA=2, TH_BUTTON_SHOOT=1, TH_BUTTON_BOMB=2, TH_BUTTON_FOCUS=4,
+ BORDER_NONE=0, BORDER_ACTIVE=1, BORDER_READY=2, CHAR_SAKUYA=2, TH_BUTTON_SHOOT=1, TH_BUTTON_BOMB=2, TH_BUTTON_FOCUS=4,
  ITEM_POWER_BIG=2, ITEM_POWER_SMALL=1, ITEM_LIFE=3, ITEM_FULL_POWER=4, ITEM_BOMB=5,
  SOUND_1UP=0, SOUND_EXTEND=0, SOUND_POWERUP=0, SOUND_ITEM_GET=0, SOUND_DIR_CHANGING=0,
  AnmVmBlendMode_InvSrcAlpha=0, AnmVmBlendMode_One=1, ANM_SCRIPT_PLAYER_IDLE=0;
@@ -63,7 +67,11 @@ struct Sprite { float scaleX=1,scaleY=1; ZunVec3 scale; Color color; int blendMo
  struct {int blendMode=0;}flags; };
 struct Shooter {int initialRespawnTimer=6,initialBombs=4; float cherryPenaltyMultiplier=.2f;};
 Shooter shooter;
-struct Player {u8 initParam=0; int playerState=0,orbState=0,optionState=0,
+struct Effect {int inUseFlag=1;};
+struct Player {
+ bool suppressRespawnClear=false;
+ int borderInvulnerabilityTime=0; Effect*borderEffect=nullptr;
+ u8 initParam=0; int playerState=0,orbState=0,optionState=0,
  respawnTimer=6,bulletGracePeriod=0,isFocus=0,lifeGiveTimer=0,lifeGiveTargetToken=0,
  powerGiveTaps=0,powerGiveWindow=0,hasBorder=0;
  float previousHorizontalSpeed=0,previousVerticalSpeed=0,
@@ -73,9 +81,11 @@ struct Player {u8 initParam=0; int playerState=0,orbState=0,optionState=0,
  void BreakBorder(){hasBorder=0;} };
 Player g_Players[3]; bool g_PlayerActive[3]; bool absent[3],departed[3];
 int lives[3],bombs[3],power[3],g_powerGiveTaps[3],g_powerGiveWindow[3],g_teamWipeRetryFrames;
-bool multiplayer=true,challenge=false;
+void EmitMissFeedback(Player*) {}
+bool multiplayer=true,challenge=false,keepBullets=false;
 struct Contribution {u32 challengeDeaths=0;}g_MultiplayerContributionStats[3];
 namespace MultiplayerGameplay {bool IsMultiplayer(){return multiplayer;}
+ bool KeepBulletsOnMiss(){return keepBullets;}
  bool IsChallengeMode(){return multiplayer&&challenge;}
  bool IsPlayerActive(u8 p){return p<3&&g_PlayerActive[p]&&!absent[p]&&!departed[p];}
  bool IsPlayerTemporarilyAbsent(u8 p){return absent[p];}
@@ -178,12 +188,13 @@ if SIX:
     functions += '''void DeathTick(Player*p) { bool multiplayer=::multiplayer;
       int livesRemaining=GetPlayerLives(p->initParam); bool canRespawn=livesRemaining>0||challenge; float scaleFactor1,scaleFactor2;\n'''+PLAYER[a:b]+'}\n'
 else:
+    functions += function(PLAYER, 'void ClearSharedBorderState(')
     functions += function(PLAYER,'i32 UpdateMultiplayerDeath(')
     functions += 'void DeathTick(Player*p){UpdateMultiplayerDeath(p);}\n'
 
 main = r'''
 void reset(int count=3){
- challenge=false;for(auto&stats:g_MultiplayerContributionStats)stats={};
+ challenge=false;keepBullets=false;for(auto&stats:g_MultiplayerContributionStats)stats={};
  shooter.initialBombs=4;g_ItemManager=ItemManager{};g_BulletManager=BulletManager{};g_Rng.n=0;g_teamWipeRetryFrames=0;
  for(int i=0;i<3;++i){g_Players[i]=Player{};g_Players[i].initParam=i;g_PlayerActive[i]=i<count;
  absent[i]=departed[i]=false;lives[i]=2;bombs[i]=4;power[i]=100;g_powerGiveTaps[i]=g_powerGiveWindow[i]=0;}
@@ -194,10 +205,28 @@ void test(){
  for(int count: {2,3}){
   reset(count);ZunVec3 origin;g_ItemManager.SpawnItem(&origin,ITEM_POWER_SMALL,0);
   for(int copy=1;copy<count;++copy)assert(g_ItemManager.items[copy].position.x!=g_ItemManager.items[copy-1].position.x);
-  reset(count);g_ItemManager.SpawnItem(&origin,ITEM_LIFE,GetLifeTransferSpawnState(1));
+  reset(count);g_ItemManager.SpawnItem(&origin,ITEM_LIFE,TRANSFER_STATE(1));
   assert(g_ItemManager.emitted.size()==1); // Gifts are never multiplied.
  }
 
+#ifdef TEST_TH07
+ reset();
+ Player& pending=g_Players[1];
+ pending.hasBorder=BORDER_READY;
+ pending.playerState=PLAYER_STATE_SPIRIT;
+ pending.invulnerabilityTimer=13;
+ ClearSharedBorderState(&pending);
+ assert(pending.hasBorder==BORDER_NONE&&pending.playerState==PLAYER_STATE_SPIRIT);
+ assert(pending.invulnerabilityTimer==13&&pending.borderInvulnerabilityTime==0);
+ Player& active=g_Players[0];
+ active.hasBorder=BORDER_ACTIVE;
+ active.playerState=PLAYER_STATE_BORDER;
+ Effect effect;
+ active.borderEffect=&effect;
+ ClearSharedBorderState(&active);
+ assert(active.hasBorder==BORDER_NONE&&active.playerState==PLAYER_STATE_INVULNERABLE);
+ assert(active.invulnerabilityTimer==40&&active.borderInvulnerabilityTime==40);
+ assert(active.borderEffect==nullptr&&effect.inUseFlag==0);
  for(int native: {0,1,2,3,4,5}){
   reset();shooter.initialBombs=native;const int expected=std::max(1,native-1);
   assert(GetPlayerInitialBombs(1)==expected);
@@ -206,6 +235,14 @@ void test(){
   assert(bombs[1]==expected&&lives[1]==5&&power[1]==64);
  }
 
+#endif
+ reset();
+ for(auto&item:g_ItemManager.items)item.isInUse=true;
+ hold(&g_Players[0],5);
+ assert(lives[0]==2&&g_ItemManager.emitted.empty());
+ g_ItemManager.items[0].isInUse=false;
+ hold(&g_Players[0],5);
+ assert(lives[0]==1&&g_ItemManager.emitted.size()==1&&g_ItemManager.emitted[0]==ITEM_LIFE);
  reset();g_Supervisor.curState=3;g_Players[1].playerState=PLAYER_STATE_SPIRIT;
  PrepareMultiplayerStageRevival(&g_Players[0]);PrepareMultiplayerStageRevival(&g_Players[1]);
  assert(bombs[0]==4&&bombs[1]==INITIAL_BOMBS);g_Supervisor.curState=0;
@@ -335,7 +372,9 @@ startup = r"""
             'ResetMultiplayerPlayerResources(1);ResetMultiplayerPlayerResources(2);').replace(
  'START_EXTRA', 'assert(bombs[0]==2);g_GameManager.isInReplay=1;bombs[0]=5;ResetMultiplayerPlayerResources();assert(bombs[0]==5);' if SIX else
  'assert(g_MultiplayerPlayerResources[0].livesRemaining==2);assert(g_MultiplayerPlayerResources[0].currentPower==0);')
-main = main.replace('INITIAL_BOMBS', '2' if SIX else '3')
+if not SIX:
+    stub = "#define TEST_TH07\n" + stub
+main = main.replace("TRANSFER_STATE", "GetItemTransferStateForPlayer" if SIX else "GetLifeTransferSpawnState")
 main = main.replace('void test(){', 'void test(){'+startup).replace('TERMINAL_BOMBS', '4' if SIX else '3')
 main = main.replace('INITIAL_BOMBS', '2' if SIX else '3')
 with tempfile.TemporaryDirectory(prefix='coop-rules-') as temp:

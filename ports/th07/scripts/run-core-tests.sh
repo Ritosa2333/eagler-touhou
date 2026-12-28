@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-python3 tests/cooperative-rules-test.py
+python3 ../../tests/runtime/cooperative-rules.py th07
 
 CXX="${CXX:-c++}"
 OUT="$(mktemp -d "${TMPDIR:-/tmp}/th07-eagler-core-tests.XXXXXX")"
@@ -12,7 +12,7 @@ trap 'rm -rf "$OUT"' EXIT
 
 for replay_variant in ordinary multiplayer; do
   replay_flags=()
-  replay_sources=(tests/replay-input-test.cpp src/ReplayManager.cpp src/pbg4/Lzss.cpp)
+  replay_sources=(../../tests/th07/replay-input-test.cpp src/ReplayManager.cpp src/pbg4/Lzss.cpp)
   if [[ "$replay_variant" == multiplayer ]]; then
     replay_flags+=(-DTH_ENABLE_MULTIPLAYER_GAMEPLAY -DTH_ENABLE_NETPLAY)
     replay_sources+=(src/netplay/NetplaySideEffects.cpp

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-python3 tests/cooperative-rules-test.py
+python3 ../../tests/runtime/cooperative-rules.py th06
 
 CXX="${CXX:-c++}"
 OUT="$(mktemp -d "${TMPDIR:-/tmp}/th06-eagler-core-tests.XXXXXX")"
 trap 'rm -rf "$OUT"' EXIT
 
 REPLAY_SOURCES=(
-  tests/replay-input-test.cpp src/ReplayManager.cpp src/Gui.cpp src/ZunTimer.cpp
+  ../../tests/th06/replay-input-test.cpp src/ReplayManager.cpp src/Gui.cpp src/ZunTimer.cpp
   src/Chain.cpp src/LocalizationStub.cpp src/PracticeRuntimeStub.cpp
 )
 for replay_variant in ordinary multiplayer; do

@@ -60,14 +60,14 @@ i32 GetReplayTouchPoints(ReplayTouchPoint *, i32) { return 0; }
 namespace ReplayExtension
 {
 static bool multiplayer = false;
-static std::array<Netplay::FrameInput, 3> players{};
+static std::array<eagler::input::FrameInput, 3> players{};
 void CaptureTouchState(bool, bool, bool) {}
 void RecordFrame(i32, i32) {}
-void RecordMultiplayerFrame(i32, i32, const Netplay::FrameInput *, std::size_t) {}
+void RecordMultiplayerFrame(i32, i32, const eagler::input::FrameInput *, std::size_t) {}
 void SetPlaybackFrame(i32, i32) {}
 bool GetPlaybackTouchState(bool *, bool *, bool *) { return false; }
 const TouchEvent *GetPlaybackTouchEvents(std::size_t *count) { *count = 0; return nullptr; }
-bool GetMultiplayerPlaybackFrame(i32, i32, Netplay::FrameInput *out, std::size_t count)
+bool GetMultiplayerPlaybackFrame(i32, i32, eagler::input::FrameInput *out, std::size_t count)
 {
     if (!multiplayer) return false;
     std::copy_n(players.begin(), std::min(count, players.size()), out);
