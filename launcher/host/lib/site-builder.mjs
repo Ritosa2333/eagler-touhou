@@ -1,7 +1,7 @@
 import {assertReactFrontendEnvironment} from '../../compat/frontend-environment.mjs';
 import {reactAppShellMatchesSite} from '../../lib/react-app-shell-deployment.mjs';
 import { existsSync } from "node:fs";
-import { cp, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
@@ -18,6 +18,7 @@ import { normalizeProductSelection } from "../../lib/product-selection.mjs";
 import { workspacePath } from "../../lib/workspace-layout.mjs";
 import { ensurePythonEnvironment } from "./python-environment.mjs";
 import { ensureThtk } from "./thtk.mjs";
+import { publishImportPackages } from "./import-packages.mjs";
 import { run } from "./process.mjs";
 
 const DEFAULT_LANGUAGES = Object.freeze(["ja", "lang_zh-hans", "lang_en"]);
@@ -471,22 +472,8 @@ export async function buildImportArtifacts({
   }
   const selected = Object.keys(layout.games);
   await assembleImportSite({ projectRoot, layout, frontend, testBuild, games: selected });
-  const packageTemporaryRoot = resolve(layout.dist, ".tmp");
-  const packageStaging = resolve(packageTemporaryRoot, `import.staging-${randomUUID()}`);
-  try {
-    console.log("[Import] Building game-content packages");
-    await mkdir(packageStaging, { recursive: true });
-    for (const game of layout.packageGames) {
-      const archive = resolve(packageStaging, `${game}.zip`);
-      await run(process.execPath, [script(projectRoot, "scripts/package-offline-game.mjs"), layout.site, game, archive], { cwd: projectRoot });
-      await run(process.execPath, [script(projectRoot, "scripts/verify-offline-game-package.mjs"), archive, game], { cwd: projectRoot });
-    }
-    await rm(layout.importPackages, { recursive: true, force: true });
-    await mkdir(resolve(layout.importPackages, ".."), { recursive: true });
-    await rename(packageStaging, layout.importPackages);
-  } finally {
-    await rm(packageStaging, { recursive: true, force: true });
-  }
+  console.log("[Import] Building game-content packages");
+  await publishImportPackages(projectRoot, layout);
   return Object.freeze({ layout });
 }
 

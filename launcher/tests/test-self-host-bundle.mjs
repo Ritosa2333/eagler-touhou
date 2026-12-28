@@ -15,7 +15,7 @@ import { FRONTEND_PACKAGE_FILES, resolveFrontendPackageSource } from "../lib/fro
 import {PRODUCT_CONTENT} from '../lib/content-definition.mjs';
 import {workspacePath} from '../lib/workspace-layout.mjs';
 
-test("self host bundle", async () => {
+test("self host bundle", { timeout: 120_000 }, async () => {
 const project = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const targets = new Map(SELF_HOST_BUNDLE_COPY_RULES.map(rule => [rule.target, rule.source]));
 assert.equal(targets.get('config/workspace.json'), '../tools/ports/workspace.json');
@@ -170,6 +170,11 @@ try {
     await symlink(resolve(project, "node_modules", name), resolve(smokeRoot, "node_modules", name),
       process.platform === "win32" ? "junction" : "dir");
   }
+
+  const publication = spawnSync(nodeHostExecutable(), [
+    resolve(project, "tests/support/check-import-publication.mjs"), smokeRoot,
+  ], { cwd: smokeRoot, encoding: "utf8", windowsHide: true, timeout: 90_000 });
+  assert.equal(publication.status, 0, [publication.error, publication.stdout, publication.stderr].join("\n"));
 
   const packagedLauncher = await import(pathToFileURL(resolve(smokeRoot, "lib/client-services-build.mjs")).href);
   const packagedResult = await packagedLauncher.ensureClientServicesBuild({ force: true });
