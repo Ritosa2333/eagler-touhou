@@ -1017,11 +1017,11 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     resetRoom();
     hydrateProduct(restoredProduct);
     stopped = false;
-    intent = invite.a || '';
+    intent = invite.a ?? (saved?.seat != null ? '' : 'join');
     state.fromDirectory = invite.f === true;
-    const spectatorEntry = intent === 'join' && invite.s === true;
-    autoSeat = state.fromDirectory && intent === 'join' && !spectatorEntry;
-    const created = state.fromDirectory && intent === 'create';
+    const spectatorEntry = invite.s === true;
+    autoSeat = state.fromDirectory && invite.a === 'join' && !spectatorEntry;
+    const created = state.fromDirectory && invite.a === 'create';
     initialRoomName = created ? saved?.initialRoomName : undefined;
     const requestedCount = invite.p;
     room = {

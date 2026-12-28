@@ -2119,6 +2119,25 @@ test('TH09 title-room reset clears membership without invoking ordinary departur
   fixture.service.dispose();
 });
 
+for (const format of ['legacy', 'compact'])
+  test(`a ${format} invitation looks up an existing room without claiming a seat`, async () => {
+    const {service, sockets} = roomFixture();
+    const invitation = format === 'legacy' ? '?game=th06mp&mpRoom=4079&fromLobby=1' :
+      '?j=' + owner.encodeRoomInvite({g: 'th06mp', r: '4079', f: true});
+    try {
+      assert.equal(service.restoreInvite('https://launcher.invalid/' + invitation), true);
+      const [socket] = sockets;
+      assert.equal(new URL(socket.url).searchParams.get('intent'), 'join');
+      socket.open();
+      socket.message({type: 'state', room: roomState('room_owner', {code: '4079'})});
+      await flush();
+      assert.equal(service.getSnapshot().room.synced, true);
+      assert.deepEqual(socket.sent.filter(m => ['take-seat', 'settings', 'spectate'].includes(m.type)), []);
+    } finally {
+      service.dispose();
+    }
+  });
+
 test('original initial non-MP invite fallback selects default MP without changing supplied token', async () => {
   const fixture = roomFixture(),
     token = owner.encodeRoomInvite({ g: 'th20', r: '4321', f: true, a: 'join' });
