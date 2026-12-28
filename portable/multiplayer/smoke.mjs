@@ -1,12 +1,11 @@
-import createModule from '/th08-sdl.mjs';
-
 let core;
 const buildIdentity=await fetch('/build.json').then(response=>{if(!response.ok)throw Error('Missing Runtime identity');return response.json();});
+const {default:createModule}=await import('/'+buildIdentity.program.loader);
 const fixtureBuildWords=Array.from({length:4},(_,i)=>Number.parseInt(buildIdentity.wasm.slice(i*8,i*8+8),16)>>>0);
 let instantiatedSha256='';
 const Module=await createModule({canvas:document.getElementById('screen'),noInitialRun:true,
   async instantiateWasm(imports,ready){
-    const response=await fetch('/th08-sdl.wasm');if(!response.ok)throw Error('Missing Runtime WASM');
+    const response=await fetch('/'+buildIdentity.program.wasm);if(!response.ok)throw Error('Missing Runtime WASM');
     const bytes=await response.arrayBuffer();instantiatedSha256=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),byte=>byte.toString(16).padStart(2,'0')).join('');
     if(instantiatedSha256!==buildIdentity.wasm)throw Error('Mixed Runtime identity');
     const {instance,module}=await WebAssembly.instantiate(bytes,imports);core=instance.exports;ready(instance,module);return core;

@@ -2,7 +2,7 @@
 // Game construction, input, timing, rendering, text and sound belong to C++.
 import {installRuntimeInbox} from './runtime-inbox.mjs';
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
-import createModule from './th08-sdl.mjs';
+import createModule from './th08.mjs';
 import {createPractice} from './practice.mjs';
 import {bindOutsideTouches} from './eagler-host.mjs';
 import {exportReplayName,importReplayName} from './motion-replay.mjs';
@@ -586,7 +586,7 @@ const initialized=(async()=>{
  }
  let audioContext;try{audioContext=parent.__touhouAudioContext||parent.__th10AudioContext;}catch{}
  Module=await createModule({canvas,noInitialRun:true,resetBrowserKeyboard:()=>keyboard.clear(),...(audioContext?{SDL3:{audioContext}}:{}),print:console.log,printErr:console.error,
-  instantiateWasm(imports,ready){return WebAssembly.instantiateStreaming(fetch('./th08-sdl.wasm'),imports).then(({instance,module})=>{core=instance.exports;ready(instance,module);return core;});}
+  instantiateWasm(imports,ready){return WebAssembly.instantiateStreaming(fetch('./th08.wasm'),imports).then(({instance,module})=>{core=instance.exports;ready(instance,module);return core;});}
  });
  storage=await initializeSaveStorage({game,runtimeVariant,setCompiledVariant:value=>core.sdl_files_variant(value),filesystem:Module.FS,idbfs:Module.IDBFS,sync,
   beforeMount(){window.Module=Module;window.FS=Module.FS;observeMusicWrites(Module,core,game);}});

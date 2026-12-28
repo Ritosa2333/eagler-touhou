@@ -1,3 +1,4 @@
+import {sdlProgramFiles} from '../../../../common/contracts/product-catalog.mjs';
 import {spawnSync} from 'node:child_process';
 import {existsSync,mkdirSync,readFileSync,writeFileSync,copyFileSync,openSync,closeSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -58,14 +59,18 @@ if(phase==='freeze'){
       cwd,resolve(out,'freeze-'+side+'.log'));
   }
   const a=json(resolve(out,'freeze-A/manifest.json')),b=json(resolve(out,'freeze-B/manifest.json'));
-  const binaries=new Set(['th08-sdl.wasm','th08-sdl.mjs','runtime-build.json','build.json']);
-  const keys=Object.keys(a).sort();
-  if(JSON.stringify(keys)!==JSON.stringify(Object.keys(b).sort()))throw Error('Manifest file sets differ');
+  const left=sdlProgramFiles('th08',name=>Object.hasOwn(a,name));
+  const right=sdlProgramFiles('th08',name=>Object.hasOwn(b,name));
+  const inputs=(files,program)=>Object.keys(files).filter(name=>
+    ![program.wasm,program.loader,program.symbols,'runtime-build.json','build.json'].includes(name)).sort();
+  const keys=inputs(a,left);
+  if(JSON.stringify(keys)!==JSON.stringify(inputs(b,right)))throw Error('Manifest file sets differ');
   const differences=keys.filter(name=>a[name]!==b[name]);
-  if(differences.some(name=>!binaries.has(name)))throw Error('A/B non-build inputs differ: '+differences.join(', '));
-  if(a['th08-sdl.wasm']===b['th08-sdl.wasm'])throw Error('A/B WASM unexpectedly identical');
-  protocol.manifestFileCount=keys.length;protocol.nonBuildInputsEqual=true;protocol.differences=differences;
-  protocol.wasm={A:a['th08-sdl.wasm'],B:b['th08-sdl.wasm']};
+  if(differences.length)throw Error('A/B non-build inputs differ: '+differences.join(', '));
+  if(a[left.wasm]===b[right.wasm])throw Error('A/B WASM unexpectedly identical');
+  protocol.manifestFileCount=Object.keys(a).length;protocol.nonBuildInputsEqual=true;
+  protocol.differences=[...new Set([...Object.keys(a),...Object.keys(b)])].filter(name=>a[name]!==b[name]);
+  protocol.wasm={A:a[left.wasm],B:b[right.wasm]};
   protocol.manifestSha256={A:sha(readFileSync(resolve(out,'freeze-A/manifest.json'))),
     B:sha(readFileSync(resolve(out,'freeze-B/manifest.json')))};
   write(resolve(out,'protocol.json'),protocol);console.log(JSON.stringify(protocol));process.exit(0);

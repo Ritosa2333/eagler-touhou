@@ -1,6 +1,7 @@
 // Offline CDP sampling analysis. Never imported by the game or measurement harness.
 // Usage: node portable/multiplayer/analyze-cpu-sampling.mjs <run-directory>
 // Reads the recorded profiles and frozen artifacts; writes only cpu-analysis.json.
+import {sdlProgramFiles} from '../../../../common/contracts/product-catalog.mjs';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {resolve,relative,isAbsolute} from 'node:path';
 import {createHash} from 'node:crypto';
@@ -8,8 +9,8 @@ import {createHash} from 'node:crypto';
 const HELP=[
   'Usage: node portable/multiplayer/analyze-cpu-sampling.mjs <run-directory> [options]',
   '  --report <path>   Report relative to the run directory (default 1-frontier.json).',
-  '  --symbols <path>  Frozen index:name map (default frozen/th08-sdl.mjs.symbols).',
-  '  --wasm <path>     Matching frozen binary (default frozen/th08-sdl.wasm).',
+  '  --symbols <path>  Frozen index:name map (default from frozen inventory).',
+  '  --wasm <path>     Matching frozen binary (default from frozen inventory).',
   '  --top <n>         Rows per ranking, 1..200 (default 20).',
   '  --help',
   '',
@@ -26,8 +27,7 @@ const hash=value=>typeof value==='string'&&/^[a-f0-9]{64}$/i.test(value)?value.t
 const pathKey=path=>process.platform==='win32'?path.toLowerCase():path;
 
 function options(argv){
-  const result={directory:null,report:'1-frontier.json',symbols:'frozen/th08-sdl.mjs.symbols',
-    wasm:'frozen/th08-sdl.wasm',top:20};
+  const result={directory:null,report:'1-frontier.json',top:20};
   for(let i=0;i<argv.length;++i){
     const arg=argv[i];
     if(arg==='--help'||arg==='-h'){result.help=true;continue;}
@@ -46,6 +46,7 @@ function options(argv){
   if(!Number.isInteger(result.top)||result.top<1||result.top>200)throw Error('--top must be 1..200.');
   result.output=resolve(result.directory,'cpu-analysis.json');
   for(const key of ['report','symbols','wasm']){
+    if(!result[key])continue;
     result[key]=resolve(result.directory,result[key]);
     if(pathKey(result[key])===pathKey(result.output))throw Error('Output cannot overwrite an input.');
   }
@@ -151,6 +152,11 @@ function artifacts(args){
   try{const loaded=readJson(resolve(args.directory,'manifest.json'));
     manifest=loaded.value;manifestSha256=loaded.sha256;}
   catch(error){warnings.push('Frozen manifest unavailable: '+error.message);}
+  if(!args.wasm||!args.symbols){
+    const program=sdlProgramFiles('th08',manifestSha256 && (name=>Object.hasOwn(manifest,name)));
+    args.wasm??=resolve(args.directory,'frozen',program.wasm);
+    args.symbols??=resolve(args.directory,'frozen',program.symbols);
+  }
   const expected=path=>hash(manifest?.[relative(resolve(args.directory,'frozen'),path).replaceAll('\\','/')]);
   let ignoredSymbolLines=0,duplicateSymbolLines=0;
   try{

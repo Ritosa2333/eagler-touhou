@@ -1,13 +1,13 @@
+import {readSdlArtifacts} from '../../../../common/tools/read-sdl-build.mjs';
 import {fork,spawn} from 'node:child_process';
 import {createServer} from 'node:net';
-import {createHash,randomUUID} from 'node:crypto';
+import {randomUUID} from 'node:crypto';
 import {readFileSync,writeFileSync,mkdirSync,existsSync} from 'node:fs';
 import {resolve} from 'node:path';
 const root=resolve(import.meta.dirname,'../..');
 const buildRoot=resolve(root,'web/artifacts/multiplayer-fixtures');
 const build=JSON.parse(readFileSync(resolve(buildRoot,'build.json')));
-const hash=p=>createHash('sha256').update(readFileSync(p)).digest('hex');
-const verify=()=>{if(build.variant!=='multiplayer-fixtures'||hash(resolve(buildRoot,'th08-sdl.wasm'))!==build.sha256)throw Error('Mismatched build');for(const [name,sha] of Object.entries(build.sourceFiles))if(hash(resolve(root,name))!==sha)throw Error('Stale source: '+name);};
+const verify=()=>{if(build.variant!=='multiplayer-fixtures')throw Error('Mismatched build');readSdlArtifacts(root,buildRoot,'th08',build);};
 verify();
 const free=()=>new Promise((ok,fail)=>{const s=createServer();s.once('error',fail);s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(e=>e?fail(e):ok(p));});});
 const out=resolve(root,'artifacts/multiplayer-tests/stage-boundary-'+randomUUID());mkdirSync(out,{recursive:true});
