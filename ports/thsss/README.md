@@ -20,7 +20,7 @@ node scripts/build-eagler.mjs
 
 ## 从启动器进入
 
-用本地生成的资源启动时，在主仓根目录运行以下命令。链接脚本会替换 `ports/thsss/content/artwork/` 和 `games/host-artwork/` 下同名的封面文件。
+用本地生成的资源启动时，在主仓根目录运行以下命令。链接脚本将网页包的封面接入 `ports/thsss/content/artwork/` 和 `games/host-artwork/`。
 
 ```powershell
 node ports/thsss/scripts/link-runtime.mjs
@@ -31,7 +31,7 @@ npm start
 
 打开 <http://127.0.0.1:8130/?test=thsss>。如使用外部资源，将 `EAGLER_THSSS_CONTENT_DIR` 改为包含 `thsss.dat` 与 `BGM/` 的目录。没设置该变量时，启动器读取 `ports/thsss/content/`。
 
-指定外部网页包前，先确认本作的 `build-eagler` 目录不含需要保留的文件。给 `link-runtime.mjs` 传入其他目录时，脚本会删除原目录和其中的内容，再创建指向外部网页包的链接。
+运行 `node ports/thsss/scripts/link-runtime.mjs <网页包目录>` 可以切换到外部网页包。脚本先核对清单、文件校验值和封面，再一起切换网页包与两处封面链接。目标位置已有普通目录或自定义封面时，请先将它移到保留位置。重新构建到本地时，选择独立输出目录，或先解除 `build-eagler` 链接。
 
 ## 练习与录像
 

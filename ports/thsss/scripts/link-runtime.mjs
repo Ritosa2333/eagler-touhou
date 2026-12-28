@@ -1,51 +1,33 @@
 #!/usr/bin/env node
-// Point ports/thsss/build-eagler at a staged runtime directory, and expose the
-// staged Launcher card for local host-artwork serving. The default target is
-// this port's own build-eagler output.
-import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, symlinkSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+// Connect the local development server to an already staged runtime.
+import {lstatSync, realpathSync, symlinkSync} from "node:fs";
+import {dirname, resolve} from "node:path";
+import {cardName, install, verifyRuntime} from "./runtime-directory.mjs";
 
-const portRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const repoRoot = resolve(portRoot, "../..");
-const link = resolve(portRoot, "build-eagler");
-const target = resolve(process.argv[2] || link);
-const cardName = "thsss-card.webp";
-const stagedCard = resolve(target, "artwork", cardName);
+const port = resolve(import.meta.dirname, "..");
+const repo = resolve(port, "../..");
+const output = resolve(port, "build-eagler");
+const target = realpathSync(resolve(process.argv[2] || output));
+verifyRuntime(target);
+const cover = resolve(target, "artwork", cardName);
+const pending = [];
 
-if (!existsSync(target)) {
-  throw new Error(`staged runtime missing: ${target}`);
-}
-const manifest = JSON.parse(readFileSync(resolve(target, "manifest.json"), "utf8"));
-if (manifest.game !== "thsss" || manifest.entry !== "thsss.html") {
-  throw new Error(`${target}/manifest.json is not a thsss directory runtime`);
-}
-if (!existsSync(resolve(target, "shell.mjs")) || !existsSync(resolve(target, "THSSS.Browser.wasm"))) {
-  throw new Error(`${target} is missing shell.mjs or THSSS.Browser.wasm`);
-}
-if (!existsSync(stagedCard)) {
-  throw new Error(`${target}/artwork/${cardName} is missing; re-run npm run stage:eagler`);
-}
-
-function replaceSymlink(path, destination, type) {
-  if (existsSync(path) || lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) {
-    rmSync(path, { recursive: true, force: true });
+function link(path, source, type) {
+  for (let parent = dirname(path); parent !== repo && parent !== port; parent = dirname(parent)) {
+    if (lstatSync(parent, {throwIfNoEntry: false})?.isSymbolicLink()) {
+      throw Error("Refusing to write through a linked parent: " + parent);
+    }
   }
-  symlinkSync(destination, path, type);
+  const current = lstatSync(path, {throwIfNoEntry: false});
+  if (current && !current.isSymbolicLink()) {
+    if (realpathSync(path) === source) return;
+    throw Error("Move the existing file or directory before linking: " + path);
+  }
+  pending.push({path, prepare: next => symlinkSync(source, next, type)});
 }
 
-if (target !== link) {
-  mkdirSync(portRoot, { recursive: true });
-  replaceSymlink(link, target, "dir");
-  console.log(`linked ${link} -> ${target}`);
-}
-
-const contentArtwork = resolve(portRoot, "content", "artwork");
-mkdirSync(contentArtwork, { recursive: true });
-replaceSymlink(resolve(contentArtwork, cardName), stagedCard, "file");
-console.log(`linked content/artwork/${cardName}`);
-
-const hostArtwork = resolve(repoRoot, "games", "host-artwork");
-mkdirSync(hostArtwork, { recursive: true });
-replaceSymlink(resolve(hostArtwork, cardName), stagedCard, "file");
-console.log(`linked games/host-artwork/${cardName}`);
+link(output, target, "junction");
+link(resolve(port, "content/artwork", cardName), cover, "file");
+link(resolve(repo, "games/host-artwork", cardName), cover, "file");
+await install(pending);
+console.log("Linked thsss runtime and covers from " + target);
