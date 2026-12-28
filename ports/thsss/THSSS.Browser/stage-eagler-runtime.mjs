@@ -6,6 +6,7 @@
 //   npm install
 //   npm run stage:eagler
 
+import {installRuntime} from '../../../tools/build/install-runtime.mjs';
 import * as esbuild from "esbuild";
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, symlinkSync } from "node:fs";
@@ -13,7 +14,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cardName, checkOutput, install, runtimePaths, verifyRuntime } from "../scripts/runtime-directory.mjs";
+import { cardName, checkOutput, runtimePaths, verifyRuntime } from "../scripts/runtime-directory.mjs";
 
 const browser = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(browser, "..");
@@ -227,7 +228,7 @@ if (local) {
     entries.push({path: marker, prepare: next => writeFile(next, cover)});
   }
 }
-await install(entries);
+await installRuntime(entries);
 
 console.log(`staged ${Object.keys(ordered).length} files in ${output}`);
 console.log(counts);

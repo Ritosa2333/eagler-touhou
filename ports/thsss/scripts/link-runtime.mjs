@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Connect the local development server to an already staged runtime.
+import {installRuntime} from '../../../tools/build/install-runtime.mjs';
 import {lstatSync, realpathSync, symlinkSync} from "node:fs";
 import {dirname, resolve} from "node:path";
-import {cardName, install, verifyRuntime} from "./runtime-directory.mjs";
+import {cardName, verifyRuntime} from "./runtime-directory.mjs";
 
 const port = resolve(import.meta.dirname, "..");
 const repo = resolve(port, "../..");
@@ -29,5 +30,5 @@ function link(path, source, type) {
 link(output, target, "junction");
 link(resolve(port, "content/artwork", cardName), cover, "file");
 link(resolve(repo, "games/host-artwork", cardName), cover, "file");
-await install(pending);
+await installRuntime(pending);
 console.log("Linked thsss runtime and covers from " + target);

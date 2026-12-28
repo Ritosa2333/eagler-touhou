@@ -9,7 +9,8 @@ import { fileURLToPath } from "node:url";
 const port = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const roots = ["THSSS.Browser", "THSSS.Platform", "THSSS.SlimDX", "patches", "tools", "vendor"];
 const extras = ["package.json", "package-lock.json", "nuget.config", "global.json", ".config/dotnet-tools.json",
-  "scripts/build-eagler.mjs", "scripts/runtime-directory.mjs", "README/thsss-card.webp", "../../common/browser/local-replay.mjs"];
+  "scripts/build-eagler.mjs", "scripts/runtime-directory.mjs", "../../tools/build/install-runtime.mjs",
+  "README/thsss-card.webp", "../../common/browser/local-replay.mjs"];
 const skipDir = new Set(["bin", "obj", "node_modules", "assets", "tests"]);
 
 function walk(directory, out) {

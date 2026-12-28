@@ -34,8 +34,9 @@ function fixture(t) {
       recursive: true, filter: source => source !== resolve(repo, game, 'THSSS.Browser/wwwroot/assets'),
     });
   }
-  const helper = 'common/browser/local-replay.mjs';
-  cpSync(resolve(repo, helper), resolve(root, helper));
+  for (const helper of ['common/browser/local-replay.mjs', 'tools/build/install-runtime.mjs']) {
+    cpSync(resolve(repo, helper), resolve(root, helper));
+  }
   symlinkSync(resolve(repo, 'launcher/node_modules'), resolve(root, 'node_modules'), 'junction');
   write(resolve(port, 'README/thsss-card.webp'), 'cover');
   write(resolve(publish, wasm), Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]));
@@ -64,7 +65,7 @@ test('thsss input receipt includes the builder and card and excludes local and t
   assert.equal(result.status, 0, result.stderr);
   const {inputs} = JSON.parse(result.stdout);
   for (const name of ['scripts/build-eagler.mjs', 'THSSS.Browser/stage-eagler-runtime.mjs', 'scripts/runtime-directory.mjs',
-    'README/thsss-card.webp', '../../common/browser/local-replay.mjs']) {
+    'README/thsss-card.webp', '../../tools/build/install-runtime.mjs', '../../common/browser/local-replay.mjs']) {
     assert.equal(inputs[name]?.sha256, sha256(readFileSync(resolve(port, name))), name);
   }
   assert.equal(inputs['scripts/link-runtime.mjs'], undefined);
