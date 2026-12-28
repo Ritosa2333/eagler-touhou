@@ -80,7 +80,7 @@ export function packageEagler({
   const hudFiles = multiplayer ? roomHudFiles(commonRoot) : new Map();
   const names = [
     ...hudFiles.keys(),
-    entry, 'manifest.json', ...runtimeNames, 'motion-replay.mjs', 'adonis-calibration.mjs',
+    entry, 'manifest.json', ...runtimeNames, 'runtime-inbox.mjs', 'motion-replay.mjs', 'adonis-calibration.mjs',
     game + '-sdl.mjs', game + '-sdl.wasm', 'resources.json',
     ...fontNames.map(name => 'fonts/' + name),
   ];
@@ -101,6 +101,7 @@ export function packageEagler({
   const html = readFileSync(resolve(shellRoot, game + '.html'), 'utf8')
     .replace('<head>', '<head><meta name="eagler-data-provider" content="retail-memory">');
   const shellFiles = Object.fromEntries(runtimeNames.map(name => [name, readFileSync(resolve(shellRoot, name))]));
+  shellFiles['runtime-inbox.mjs'] = readFileSync(resolve(commonRoot, 'browser/runtime-inbox.mjs'));
   shellFiles['adonis-calibration.mjs']=readFileSync(resolve(commonRoot,'browser/adonis-calibration.mjs'));
   shellFiles['shell.mjs']=Buffer.from(shellFiles['shell.mjs'].toString('utf8')
     .replace('/*TH08_ROOM_HUD*/null',multiplayer ? "(await import('./room-hud-bridge.mjs')).createRoomHudBridge" : 'null'));
