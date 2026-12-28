@@ -1,9 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
-const source=await readFile(new URL('../../sdl-runtime/replay-player.mjs',import.meta.url),'utf8');
-const clock=new URL('../../../../../common/browser/playback-clock.mjs',import.meta.url);
-const {createReplayPlayer}=await import('data:text/javascript;base64,'+Buffer.from(source.replace('./playback-clock.mjs',clock.href).replace('./auto-replay.mjs',new URL('../../sdl-runtime/auto-replay.mjs',import.meta.url).href)).toString('base64'));
+import {createReplayPlayer} from './replay-runtime.mjs';
 
 test('actual player rewinds, switches and seeks paused without rebuilding the native core',()=>{
   const callbacks=new Map();let id=0,frame=0,hash=17,restarts=0,time=0;

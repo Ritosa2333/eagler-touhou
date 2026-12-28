@@ -1,34 +1,20 @@
-// Local archive sidecars keep mutable player names out of the native payload.
-export function parseReplayMatch(value) {
-  if (!value || value.schema !== 'eagler-touhou/th09-match-replay/1' ||
-      !Array.isArray(value.names) || value.names.length !== 2 ||
-      value.names.some(name => typeof name !== 'string' || name.length > 64) ||
-      !Number.isSafeInteger(value.startedAt) || value.startedAt < 0 ||
-      !Number.isSafeInteger(value.frames) || value.frames < 30 ||
-      ![0, 1].includes(value.winner)) return null;
-  return {schema: value.schema, names: value.names.map((name, side) => name || `P${side + 1}`),
-    startedAt: value.startedAt, frames: value.frames, winner: value.winner,
-    ...(Array.isArray(value.roundStarts) && value.roundStarts.length > 0 && value.roundStarts.length <= 10 &&
-      value.roundStarts[0] === 0 && value.roundStarts.every((frame, index, frames) =>
-        Number.isSafeInteger(frame) && frame >= 0 && frame < value.frames && (!index || frame > frames[index - 1]))
-      ? {roundStarts: [...value.roundStarts]} : {})};
-}
+import {parseTh09ReplayMatch, th09ReplayMetadataPath, TH09_REPLAY_MATCH_SCHEMA} from './motion-replay.mjs';
+
 export function createAutoReplay({core, saveRoot, options, enabled, sync, notice, publish, now = Date.now}) {
   let match = null, lastEnd = -1;
-  const sidecar = path => path.replace(/\.rpyx?$/, '.json');
   const readMatch = path => {
     if (!/\.rpyx?$/.test(path)) return null;
-    try {return parseReplayMatch(JSON.parse(new TextDecoder().decode(core.FS.readFile(sidecar(path)))));}
+    try {return parseTh09ReplayMatch(JSON.parse(new TextDecoder().decode(core.FS.readFile(th09ReplayMetadataPath(path)))));}
     catch {return null;}
   };
   const writeMatch = (path, value) => {
     if (!/\.rpyx?$/.test(path)) return;
-    const parsed = parseReplayMatch(value);
-    if (parsed) core.FS.writeFile(sidecar(path), new TextEncoder().encode(JSON.stringify(parsed)));
+    const parsed = parseTh09ReplayMatch(value);
+    if (parsed) core.FS.writeFile(th09ReplayMetadataPath(path), new TextEncoder().encode(JSON.stringify(parsed)));
   };
   return {
     readMatch, writeMatch,
-    removeMatch(path) {if (!/\.rpyx?$/.test(path)) return;try {core.FS.unlink(sidecar(path));} catch {}},
+    removeMatch(path) {if (!/\.rpyx?$/.test(path)) return;try {core.FS.unlink(th09ReplayMetadataPath(path));} catch {}},
     begin(frame) {
       const {netplayReplayNames: names, netplayPlayer} = options();
       match = {frame, startedAt: now(), opponent: netplayPlayer === 1 ? 0 : 1, roundStarts: [0],
@@ -77,7 +63,7 @@ export function createAutoReplay({core, saveRoot, options, enabled, sync, notice
           }
           return;
         }
-        writeMatch(path, {schema: 'eagler-touhou/th09-match-replay/1', names: match.names,
+        writeMatch(path, {schema: TH09_REPLAY_MATCH_SCHEMA, names: match.names,
           startedAt: match.startedAt, frames: frame - match.frame, winner,
           roundStarts: match.roundStarts.filter(offset => offset < frame - match.frame)});
         if (!replay) publish?.(match.frame, core.FS.readFile(path));

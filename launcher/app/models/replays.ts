@@ -5,7 +5,8 @@ import {createReplayMutationQueue, isReplayFilePath, isReplayTargetAvailable, re
 import {RuntimeSessionSupersededError, type RuntimeService, type RuntimeFileSession} from '../services/runtime';
 import type {RuntimeResponseMessage} from '../../src/contracts/runtime-protocol.mts';
 import type {SettingsDecision} from '../components/settings/types';
-import {parseTh09ReplayMatch, isTh09ReplayDirectory, type Th09ReplayMatch} from '../../src/launcher/th09-replay-match.mts';
+import {isTh09ReplayDirectory} from '../../src/launcher/th09-replay-match.mts';
+import {parseTh09ReplayMatch, th09ReplayMetadataPath, type Th09ReplayMatch} from '../../../common/formats/th09-replay.mjs';
 import type {ReplayStorageReader} from '../services/replay-storage';
 import {zipSync} from 'fflate';
 import {parseReplayDescription, type ReplayDescription} from '../../src/launcher/replay-description.mts';
@@ -377,7 +378,7 @@ export function createReplayModel(options: ReplayModelOptions) {
           const files = await options.storage.read(product, {directory});
           if (!files.length) throw new Error(t('file.noReplayToExport'));
           const entries: Record<string, Uint8Array> = {};
-          for (const file of files) {entries[file.path] = file.bytes; if (file.replayMatch) entries[file.path.replace(/\.rpyx?$/, '.json')] = new TextEncoder().encode(JSON.stringify(file.replayMatch));}
+          for (const file of files) {entries[file.path] = file.bytes; if (file.replayMatch) entries[th09ReplayMetadataPath(file.path)] = new TextEncoder().encode(JSON.stringify(file.replayMatch));}
           return zipSync(entries, {level: 1});
         }
         return withFiles(product, async access => {
@@ -387,7 +388,7 @@ export function createReplayModel(options: ReplayModelOptions) {
         const entries: Record<string, Uint8Array> = {};
         for (const file of files) {
           entries[file.path] = new Uint8Array(responseBytes(await access.send('read', {path: file.path})));
-          if (file.replayMatch) entries[file.path.replace(/\.rpyx?$/, '.json')] = new TextEncoder().encode(JSON.stringify(file.replayMatch));
+          if (file.replayMatch) entries[th09ReplayMetadataPath(file.path)] = new TextEncoder().encode(JSON.stringify(file.replayMatch));
         }
         return zipSync(entries, {level: 1});
         });

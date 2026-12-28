@@ -77,3 +77,24 @@ export function importReplayName(name,bytes,game){
  const extended=extendedReplay(bytes,game);if(name.endsWith('.rpyx')&&!extended)throw Error('扩展录像缺少播放记录');
  return name.endsWith('.rpyx')?name.slice(0,-1):name;
 }
+
+export const TH09_REPLAY_MATCH_SCHEMA = 'eagler-touhou/th09-match-replay/1';
+
+export function th09ReplayMetadataPath(path) {
+  return path.replace(/\.rpyx?$/i, '.json');
+}
+
+export function parseTh09ReplayMatch(value) {
+  if (!value || value.schema !== TH09_REPLAY_MATCH_SCHEMA ||
+      !Array.isArray(value.names) || value.names.length !== 2 ||
+      value.names.some(name => typeof name !== 'string' || name.length > 64) ||
+      !Number.isSafeInteger(value.startedAt) || value.startedAt < 0 ||
+      !Number.isSafeInteger(value.frames) || value.frames < 30 ||
+      ![0, 1].includes(value.winner)) return null;
+  return {schema: value.schema, names: value.names.map((name, side) => name || `P${side + 1}`),
+    startedAt: value.startedAt, frames: value.frames, winner: value.winner,
+    ...(Array.isArray(value.roundStarts) && value.roundStarts.length > 0 && value.roundStarts.length <= 10 &&
+      value.roundStarts[0] === 0 && value.roundStarts.every((frame, index, frames) =>
+        Number.isSafeInteger(frame) && frame >= 0 && frame < value.frames && (!index || frame > frames[index - 1]))
+      ? {roundStarts: [...value.roundStarts]} : {})};
+}

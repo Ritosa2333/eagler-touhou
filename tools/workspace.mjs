@@ -12,7 +12,6 @@ export const frontendInputs = [
   'launcher/', 'common/',
   'docs/TOUHOU_PROGRESS.md',
   'native/assets/touch_layout_catalog.json',
-  'ports/th09/web/sdl-runtime/',
   'ports/th128/site/runtime/',
   'ports/th143/web/',
 ];

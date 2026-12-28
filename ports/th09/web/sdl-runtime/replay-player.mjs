@@ -1,5 +1,5 @@
 import {PlaybackClock} from './playback-clock.mjs';
-import {parseReplayMatch} from './auto-replay.mjs';
+import {parseTh09ReplayMatch} from './motion-replay.mjs';
 
 // Owns only a selected local recording. The WASM instance, DAT, textures,
 // filesystem and message/document epoch stay alive across play/seek/switch.
@@ -43,7 +43,7 @@ export function createReplayPlayer({core,onState=()=>{},onError=()=>{},onFrame=(
     }catch(error){clock.pause(true);report();onError(error);}
   }
   return {get active(){return !!bytes&&!closed;},state,
-    play(nextPath,nextBytes,match){if(closed)throw Error('播放器已关闭');const prior=bytes,priorPath=path,priorRounds=roundStarts;bytes=nextBytes.slice();path=nextPath;roundStarts=parseReplayMatch(match)?.roundStarts??[0];
+    play(nextPath,nextBytes,match){if(closed)throw Error('播放器已关闭');const prior=bytes,priorPath=path,priorRounds=roundStarts;bytes=nextBytes.slice();path=nextPath;roundStarts=parseTh09ReplayMatch(match)?.roundStarts??[0];
       try{restart();clock.pause(false);}catch(error){bytes=prior;path=priorPath;roundStarts=priorRounds;throw error;}
       if(!raf)raf=requestAnimationFrame(draw);report();return state();},
     control(action,value){if(!bytes||closed)throw Error('请先选择录像');

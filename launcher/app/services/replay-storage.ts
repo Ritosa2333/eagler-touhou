@@ -1,10 +1,10 @@
 import {idbfsBytes, openIdbfsDatabase, type IdBfsEntry} from './idbfs';
 import type {ProductId} from '../../src/contracts/product-catalog.mts';
 import {isReplayFilePath} from '../../src/launcher/replay-files.mts';
-import {isTh09ReplayDirectory, parseTh09ReplayMatch, type Th09ReplayMatch} from '../../src/launcher/th09-replay-match.mts';
+import {isTh09ReplayDirectory} from '../../src/launcher/th09-replay-match.mts';
 import {motionReplayName} from '../../src/launcher/replay-motion.mts';
 import {replayStorageLocation} from '../../src/launcher/replay-storage-policy.mts';
-import {exportReplayName as th09ReplayName} from '../../../ports/th09/web/sdl-runtime/motion-replay.mjs';
+import {exportReplayName as th09ReplayName, parseTh09ReplayMatch, th09ReplayMetadataPath, type Th09ReplayMatch} from '../../../common/formats/th09-replay.mjs';
 
 export interface StoredReplay {path: string; size: number; bytes: Uint8Array; modifiedAt?: number; replayMatch?: Th09ReplayMatch}
 export interface ReplayStorageSelection {path?: string; directory?: string; language?: string}
@@ -90,7 +90,9 @@ export function createReplayStorageReader(environment: () => {indexedDB: IDBFact
         const request = selection.path ? null : store.openCursor(keyRange.bound(prefix, prefix.slice(0, -1) + '0', false, true));
         if (selection.path) {
           const physical = root + '/' + (sharedExtensionSlot ? selection.path.replace(/\.rpyx$/i, '.rpy') : selection.path);
-          for (const path of new Set([physical, root + '/' + selection.path, physical.replace(/\.rpyx?$/i, '.json')])) {
+          const paths = new Set([physical, root + '/' + selection.path]);
+          if (product === 'th09mp') paths.add(th09ReplayMetadataPath(physical));
+          for (const path of paths) {
             const get = store.get(path); get.onsuccess = () => {if (get.result) records.set(path, get.result);};
           }
         } else if (request) request.onsuccess = () => {const cursor = request.result; if (cursor) {if (typeof cursor.key === 'string') records.set(cursor.key, cursor.value); cursor.continue();}};
@@ -106,8 +108,8 @@ export function createReplayStorageReader(environment: () => {indexedDB: IDBFact
               const path = product === 'th10mp' && relative.endsWith('.rpy') ? relative + 'x' : sharedExtensionSlot ? extendedReplayName(relative, bytes, Number(game.slice(2))) : relative;
               if (selection.path && path !== selection.path || selection.directory && path.slice(0, path.lastIndexOf('/')) !== selection.directory) continue;
               let match: Th09ReplayMatch | null = null;
-              const sidecar = idbfsBytes(records.get(storedPath.replace(/\.rpyx?$/i, '.json'))?.contents);
-              if (product === 'th09mp' && sidecar && sidecar.length <= 16384) {try {match = parseTh09ReplayMatch(JSON.parse(new TextDecoder().decode(sidecar)));} catch {}}
+              const sidecar = product === 'th09mp' ? idbfsBytes(records.get(th09ReplayMetadataPath(storedPath))?.contents) : null;
+              if (sidecar && sidecar.length <= 16384) {try {match = parseTh09ReplayMatch(JSON.parse(new TextDecoder().decode(sidecar)));} catch {}}
               const modifiedAt = Number(entry.timestamp);
               files.push({path, bytes, size: bytes.length, ...(Number.isFinite(modifiedAt) && modifiedAt > 0 && modifiedAt <= 8.64e15 ? {modifiedAt} : {}), ...(match ? {replayMatch: match} : {})});
             }

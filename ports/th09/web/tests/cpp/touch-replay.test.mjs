@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync,readdirSync} from 'node:fs';import {resolve} from 'node:path';import {core,memory,root,report} from './helpers.mjs';
-import {validateMotionReplay,exportReplayName,importReplayName} from '../../sdl-runtime/motion-replay.mjs';
+import {validateMotionReplay,exportReplayName,importReplayName} from '../../../../../common/formats/th09-replay.mjs';
 test('Continuous touch round-trips both TH09 players through replay with native keys unchanged',async()=>{const c=await core(),f=c.session_create(),name=c.allocate(128),data=c.allocate(16000000),out=c.allocate(16000000);let checks=0;
 for(const n of readdirSync(resolve(root,'reference/assets')).filter(n=>/\.(anm|sht|ecl|msg|std|bmp|png|jpg)$/.test(n))){const b=readFileSync(resolve(root,'reference/assets',n));memory(c,name,128).fill(0);memory(c,name,128).set(new TextEncoder().encode(n));memory(c,data,b.length).set(b);c.session_file(f,name,data,b.length);}
 // Replay flag/call counter are bookkeeping. CPU keyboard input is deliberately

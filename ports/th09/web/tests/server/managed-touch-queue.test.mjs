@@ -9,17 +9,16 @@ import {setImmediate as nodeTurn} from 'node:timers/promises';
 
 // Real-source candidate goals by default; explicit baseline characterization is
 // TH09_TOUCH_QUEUE_REQUIRE_GOALS=0. This is not a browser/native/latency test.
-// Reuse managed-storage.test.mjs's VM/source-loading approach without its build
-// or persistent-storage fixture. Keep the real message and lifecycle listeners.
-// No test calls command(), dispatchCommand(), or writes the launched variable.
+const authored = new URL('../../sdl-runtime/managed.mjs', import.meta.url);
 const runtimeURL = process.env.TH09_TOUCH_QUEUE_RUNTIME_SOURCE
   ? pathToFileURL(resolve(process.env.TH09_TOUCH_QUEUE_RUNTIME_SOURCE))
-  : new URL('../../sdl-runtime/managed.mjs', import.meta.url);
+  : authored;
 const keyboardURL = new URL('./directory-keyboard.mjs', runtimeURL);
-const replayURL = new URL('./motion-replay.mjs', runtimeURL);
+const local = runtimeURL.href === authored.href ? await import('./replay-runtime.mjs') : null;
+const replayURL = local?.replayURL ?? new URL('./motion-replay.mjs', runtimeURL);
 const hudURL = new URL('../../../../../common/browser/room-hud-bridge.mjs', import.meta.url);
 const {createRoomHudBridge} = await import(hudURL);
-const {createAutoReplay} = await import(new URL('./auto-replay.mjs', runtimeURL));
+const {createAutoReplay} = local ?? await import(new URL('./auto-replay.mjs', runtimeURL));
 const [{createBrowserKeyboard}, {exportReplayName, importReplayName}] =
   await Promise.all([import(keyboardURL.href), import(replayURL.href)]);
 const sourceFiles = [

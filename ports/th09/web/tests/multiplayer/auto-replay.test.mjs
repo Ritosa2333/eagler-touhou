@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createAutoReplay, parseReplayMatch} from '../../sdl-runtime/auto-replay.mjs';
+import {createAutoReplay} from '../server/replay-runtime.mjs';
+import {parseTh09ReplayMatch} from '../../../../../common/formats/th09-replay.mjs';
 function fixture(extra = {}) {
   const files = new Map(), notices = [], writes = [];
   let opts = {netplayPlayer: 0, netplayReplayNames: ['晚风', 'abdjfal']}, failed = false, flushFailed = false;
@@ -90,7 +91,7 @@ test('sidecar validation, rename transfer and deletion preserve archive pairing'
   const first = f.root + 'th9_ud0000.rpy', target = f.root + 'th9_udabcd.rpy';
   f.archive.writeMatch(target, f.archive.readMatch(first)); f.archive.removeMatch(first);
   assert.equal(f.archive.readMatch(first), null); assert.equal(f.archive.readMatch(target).winner, 0);
-  assert.equal(parseReplayMatch({schema: 'wrong'}), null);
+  assert.equal(parseTh09ReplayMatch({schema: 'wrong'}), null);
   f.files.set('/savesth09mp/score.dat',new Uint8Array([123]));
   f.archive.removeMatch('/savesth09mp/score.dat');f.archive.writeMatch('/savesth09mp/score.dat',f.archive.readMatch(target));
   assert.deepEqual([...f.files.get('/savesth09mp/score.dat')],[123]);
@@ -118,7 +119,7 @@ test('sidecars retain exact Replay round offsets independently of menu/network f
   f.archive.writeMatch(f.root+'th9_ud0001.rpy',match);
   assert.deepEqual(f.archive.readMatch(f.root+'th9_ud0001.rpy').roundStarts,[0,300,720]);
   for(const roundStarts of [undefined,[],[1,300],[0,300,300],[0,-2],[0,1000],Array.from({length:11},(_,i)=>i)]){
-    const parsed=parseReplayMatch({...match,roundStarts});assert.equal(parsed.winner,0);
+    const parsed=parseTh09ReplayMatch({...match,roundStarts});assert.equal(parsed.winner,0);
     assert.equal(parsed.roundStarts,undefined,'invalid optional markers cannot block an otherwise playable archive');
   }
   f.archive.begin(3000);f.archive.end(3600,1);

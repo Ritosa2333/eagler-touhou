@@ -10,8 +10,9 @@ const covers = (paths, file) => paths.some(directory => file.startsWith(director
 test('one game includes its shared test inputs without selecting unrelated games', () => {
   const frontend = selectedPaths('frontend');
   assert.deepEqual(portPaths(frontend), []);
+  assert.equal(covers(frontend, 'ports/th09/web/sdl-runtime/managed.mjs'), false);
   for (const file of ['common/browser/competition-replay-upload.mjs', 'native/assets/touch_layout_catalog.json',
-    'ports/th09/web/sdl-runtime/motion-replay.mjs', 'ports/th128/site/runtime/title-records.mjs',
+    'common/formats/th09-replay.mjs', 'ports/th128/site/runtime/title-records.mjs',
     'ports/th143/web/launcher-statistics.mjs', 'docs/TOUHOU_PROGRESS.md']) {
     assert.ok(covers(frontend, file), file);
   }

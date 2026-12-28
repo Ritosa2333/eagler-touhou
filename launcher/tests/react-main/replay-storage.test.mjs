@@ -13,11 +13,11 @@ after(async()=>{if(work)await rm(work,{recursive:true,force:true});});
 const match={schema:'eagler-touhou/th09-match-replay/1',names:['甲','乙'],startedAt:1000,frames:600,winner:1,roundStarts:[0,160,400]};
 async function seed(factory,name,entries,version=21){const db=await new Promise((ok,no)=>{const r=factory.open(name,version);r.onupgradeneeded=()=>r.result.createObjectStore('FILE_DATA');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});await new Promise((ok,no)=>{const tx=db.transaction('FILE_DATA','readwrite');for(const [path,contents]of entries)tx.objectStore('FILE_DATA').put({contents,mode:0o100666,timestamp:new Date(2000)},name+'/'+path);tx.oncomplete=ok;tx.onabort=()=>no(tx.error);});db.close();}
 function signedBytes(bytes){const buffer=new ArrayBuffer(bytes.length+8);new Uint8Array(buffer,3,bytes.length).set(bytes);return new Int8Array(buffer,3,bytes.length);}
-function extendedReplay(magic,version,payload){
-  const bytes=new Uint8Array(4+payload.length+24),view=new DataView(bytes.buffer),end=bytes.length-24;
-  bytes.set([128,255,84,57]);bytes.set(payload,4);
+function extendedReplay(magic,version,payload,base=Uint8Array.of(128,255,84,57)){
+  const bytes=new Uint8Array(base.length+payload.length+24),view=new DataView(bytes.buffer),end=bytes.length-24;
+  bytes.set(base);bytes.set(payload,base.length);
   bytes.set(new TextEncoder().encode(magic),end);view.setUint32(end+8,9,true);view.setUint32(end+12,version,true);view.setUint32(end+16,payload.length,true);
-  let hash=2166136261;for(let offset=4;offset<end;offset++)hash=Math.imul(hash^bytes[offset],16777619)>>>0;view.setUint32(end+20,hash,true);return bytes;
+  let hash=2166136261;for(let offset=base.length;offset<end;offset++)hash=Math.imul(hash^bytes[offset],16777619)>>>0;view.setUint32(end+20,hash,true);return bytes;
 }
 function motionReplay(version){
   const payload=new Uint8Array(version===2?92:81),view=new DataView(payload.buffer);
@@ -50,6 +50,22 @@ test.each([motionReplay(2),motionReplay(3),extendedReplay('T9CHARGE',2,Uint8Arra
     rows[0].bytes.fill(0);
   }
   assert.deepEqual([...(await read.read('th09'))[0].bytes],[128,255,0,127]);
+});
+test('a touch trailer cannot hide corrupt charge data or detach the match from a TH09 replay',async()=>{
+  const charge=extendedReplay('T9CHARGE',3,Uint8Array.of(40,0,0,0,40,0,0,0,1));
+  const combined=extendedReplay('THMOTION',2,new Uint8Array(80),charge);
+  const damaged=combined.slice();damaged[charge.length-1]^=1;
+  const factory=new IDBFactory(),read=createReplayStorageReader(()=>({indexedDB:factory,keyRange:IDBKeyRange}));
+  await seed(factory,'/savesth09mp',[
+    ['replay/A/th9_01.rpy',combined],['replay/B/th9_01.rpy',damaged],
+    ['replay/A/th9_01.json',new TextEncoder().encode(JSON.stringify({...match,names:['','乙'],roundStarts:[0,600]}))],
+  ]);
+  const path='replay/A/th9_01.rpyx';
+  const [file]=await read.read('th09mp',{path});
+  assert.equal(file.path,path);
+  assert.deepEqual(file.bytes,combined);
+  assert.deepEqual(file.replayMatch,{schema:match.schema,names:['P1','乙'],startedAt:1000,frames:600,winner:1});
+  await assert.rejects(read.read('th09mp',{path:'replay/B/th9_01.rpyx'}),/蓄力录像数据损坏/);
 });
 test('non-byte IDBFS contents remain invalid',async()=>{
   for(const contents of [[1,2],new ArrayBuffer(2),new Uint16Array([1,2]),new DataView(new ArrayBuffer(2))]){

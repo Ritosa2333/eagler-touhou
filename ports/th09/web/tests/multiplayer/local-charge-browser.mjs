@@ -6,7 +6,7 @@ import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {resolve} from 'node:path';
 import {presentationServer} from '../../scripts/presentation-server.mjs';
-import {validateChargeReplay,exportReplayName} from '../../sdl-runtime/motion-replay.mjs';
+import {validateChargeReplay,exportReplayName} from '../../../../../common/formats/th09-replay.mjs';
 
 const root=resolve(import.meta.dirname,'../..');
 const require=createRequire(process.env.BROWSER_TEST_PACKAGE||resolve(root,'package.json'));

@@ -212,6 +212,7 @@
       "builder": "prebuilt",
       "sourceBuild": {
         "kind": "node",
+        "commonInputs": ["formats/th09-replay.mjs", "formats/th09-replay.d.mts"],
         "build": [
           "web/scripts/build-sdl.mjs",
           "--release"

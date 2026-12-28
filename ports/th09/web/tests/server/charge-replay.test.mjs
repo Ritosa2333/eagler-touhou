@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {exportReplayName,importReplayName,validateChargeReplay,validateMotionReplay} from '../../sdl-runtime/motion-replay.mjs';
+import {exportReplayName,importReplayName,validateChargeReplay,validateMotionReplay} from '../../../../../common/formats/th09-replay.mjs';
 
 // Envelope validation is JS-owned. Native ChargeReplayTrack tests separately
 // decode the compressed rows and validate their game-state semantics.
@@ -26,6 +26,9 @@ test('charge and touch extensions coexist and malformed charge envelopes are rej
   const first=charge(),motion=extension('THMOTION',9,2,new Uint8Array(80));
   const both=new Uint8Array(first.length+motion.length);both.set(first);both.set(motion,first.length);
   assert.equal(validateChargeReplay(both,9),true);assert.equal(exportReplayName('th9_01.rpy',both,9),'th9_01.rpyx');
+  const brokenBoth=both.slice();brokenBoth[first.length-1]^=1;
+  assert.throws(()=>importReplayName('th9_01.rpyx',brokenBoth,9),/蓄力录像数据损坏/);
+  assert.throws(()=>exportReplayName('th9_01.rpy',brokenBoth,9),/蓄力录像数据损坏/);
   for(const at of [0,4,first.length-12,first.length-8,first.length-4]){
     const broken=first.slice();broken[at]^=1;assert.throws(()=>validateChargeReplay(broken,9),/录像数据损坏/);
   }

@@ -1,7 +1,8 @@
 import {gameIdForProduct, isMultiplayerProductId, PRODUCT_GAMES, type ProductId} from '../../src/contracts/product-catalog.mts';
 import * as replay from '../../src/launcher/replay-files.mts';
 import {replayFilePolicy} from '../../src/launcher/replay-storage-policy.mts';
-import {parseTh09ReplayMatch, th09ReplayImportDirectory, type Th09ReplayMatch} from '../../src/launcher/th09-replay-match.mts';
+import {th09ReplayImportDirectory} from '../../src/launcher/th09-replay-match.mts';
+import {parseTh09ReplayMatch, type Th09ReplayMatch} from '../../../common/formats/th09-replay.mjs';
 import type {RuntimeResponseMessage} from '../../src/contracts/runtime-protocol.mts';
 import {RuntimeSessionSupersededError, type RuntimeService, type RuntimeFileSession} from './runtime';
 import type {SettingsDecision, SettingsFileAction} from '../components/settings/types';
