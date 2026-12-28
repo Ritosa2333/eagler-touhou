@@ -28,11 +28,16 @@ assert.ok([2,3].includes(players)&&['rtc','relay'].includes(route)&&['normal','c
 assert.ok(Number.isSafeInteger(duration)&&duration>=300,'--frames must be at least 300');
 const required=await runtimeTestTargets({game:arg('game'),variant:'multiplayer',gameplay:'cooperative'});
 const challenges=mode==='both'?[false,true]:[mode==='challenge'];
+const waitsForEnd=challenge=>waitEnd&&!challenge;
+const canRestart=(target,method)=>method!=='menu'||target.game!=='th06';
 const caseId=(target,challenge)=>`${target.game}-${players}p-${challenge?'challenge':'normal'}-${route}`;
 report.requiredTargets=required.map(runtimeTargetKey);
 report.requiredCases=required.flatMap(target=>challenges.map(challenge=>caseId(target,challenge)));
 Object.assign(report,{players,route,frames:duration,waitEnd,stopStream,recover,restart,lifecycle});
 await save();
+if(waitEnd)assert.ok(challenges.some(waitsForEnd),'--wait-end requires --challenge=normal or both');
+if(restart==='menu')assert.ok(required.some(target=>canRestart(target,restart)),
+  '--restart=menu has no applicable game. Use --restart=quick for th06');
 assert.ok(arg('manifest'),'Required: --manifest=private-runtime-inputs.json');
 const config=JSON.parse(await readFile(resolve(arg('manifest')),'utf8'));
 const targets=selectRuntimeInputs(config,required);
@@ -285,7 +290,7 @@ try{
     row.recovery={before,after,sourcesBefore,sourcesAfter};
    });
    if(restart!=='none')for(const method of restart==='both'?['quick','menu']:[restart])await step('restart-'+method,async()=>{
-    if(t.game==='th06'&&method==='menu'){(row.inapplicableActions??=[]).push({action:'restart-menu',reason:'The native pause menu has Resume and Quit; Restart uses R.'});return;}
+    if(!canRestart(t,method)){(row.inapplicableActions??=[]).push({action:'restart-menu',reason:'The native pause menu has Resume and Quit; Restart uses R.'});return;}
     const before=await inspect(viewer),sourceBefore=await inspect(sources[0]);
     const key=async(code,down,endpoint=sources[0])=>endpoint.page.evaluate(({game,code,down})=>document.querySelector('iframe').contentWindow.postMessage({protocol:'eagler-touhou/1',game,epoch:1,command:'keyboard',code,key:code==='Escape'?'Escape':code==='KeyR'?'r':code==='KeyZ'?'z':'ArrowUp',keyCode:({Escape:27,KeyR:82,KeyZ:90,ArrowUp:38})[code],location:0,inputSource:'physical',down},location.origin),{game:t.game,code,down});
     const press=async code=>{await key(code,true);await sources[0].page.waitForTimeout(150);await key(code,false);await sources[0].page.waitForTimeout(200);};
@@ -304,7 +309,7 @@ try{
    if(late){row.late=await inspect(late);const current=await inspect(viewer);
     if(row.late.playback&&current.playback)assert.equal(row.late.playback.run,current.playback.run);
     else assert.ok(row.late.menu||current.menu,'completed spectators own their local result menu');}
-   if((waitEnd&&!challenge)||(await inspect(viewer)).playback.ended)await step('normal-end-buffer-drain',async()=>{
+   if(waitsForEnd(challenge)||(await inspect(viewer)).playback.ended)await step('normal-end-buffer-drain',async()=>{
     if(!complete(await inspect(viewer))){
      await control('pause');const paused=await progress(viewer,s=>s.playback.paused,'pause before completion');
      const ended=await progress(viewer,s=>s.playback.ended,'source normal End');

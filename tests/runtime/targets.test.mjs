@@ -237,6 +237,9 @@ test('browser drivers fail before launch on invalid selections and replace stale
       [['--game=th09', '--players=3'], /3-player rooms are not supported/],
       [['--game=th20'], /no applicable/i],
       [['--game=th09', '--game=th09'], /Duplicate option/i],
+      [['--game=th09', '--th05-stock=2,1'], /--th05-stock requires th05/],
+      [['--game=th05', '--th05-stock=,1'], /Expected --th05-stock/],
+      [['--game=th05,th09', '--th05-stock=0,0', `--packages=${join(output,'missing.json')}`], /ENOENT/],
     ]) {
       await writeFile(file, JSON.stringify({status: 'passed', passed: true}));
       const child = spawnSync(process.execPath, [resolve(drivers, 'room-browser.mjs'), `--output=${output}`,
@@ -245,6 +248,21 @@ test('browser drivers fail before launch on invalid selections and replace stale
       const report = JSON.parse(await readFile(file, 'utf8'));
       assert.equal(report.status, 'failed'); assert.equal(report.passed, false);
       assert.deepEqual(report.targets, []);
+      assert.match(report.failure, error);
+    }
+    for (const [args, error] of [
+      [['--game=th12', '--challenge=challenge', '--wait-end'], /--wait-end requires/],
+      [['--game=th06', '--restart=menu'], /--restart=menu has no applicable game/],
+      [['--game=th06', '--restart=both', '--wait-end'], /Missing required Runtime inputs/],
+      [['--game=th06,th12', '--restart=menu'], /Missing required Runtime inputs/],
+    ]) {
+      const child = spawnSync(process.execPath, [resolve(drivers, 'mp-browser.mjs'), `--output=${output}`,
+        `--manifest=${manifest}`, ...args], {encoding:'utf8', timeout:15000, windowsHide:true});
+      assert.equal(child.status, 1, child.stderr);
+      const report = JSON.parse(await readFile(file, 'utf8'));
+      assert.equal(report.status, 'failed');
+      assert.deepEqual(report.cases, []);
+      assert.deepEqual(report.coverage.missing, report.requiredCases);
       assert.match(report.failure, error);
     }
   } finally {await rm(output, {recursive: true, force: true});}

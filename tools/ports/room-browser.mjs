@@ -18,7 +18,8 @@ const delayOnly=process.argv.includes('--no-rollback');
 const frames=Number(option('frames','180'));
 const language=option('language');
 const repeatRoom=process.argv.includes('--repeat-room');
-const th05Stock=option('th05-stock')?.split(',').map(Number);
+const th05Stock=option('th05-stock')?.split(',').map(value=>value.trim()?Number(value):NaN);
+const checksStock=game=>game==='th05'&&th05Stock!==undefined;
 const returningUser=process.argv.includes('--existing-user');
 const gamepad=process.argv.includes('--gamepad');
 assert.ok(out,'Required: --output=private-directory');
@@ -168,10 +169,12 @@ const result=await runBrowserReport({output:directory,schema:'eagler-touhou/room
   assert.ok(Number.isSafeInteger(frames)&&frames>=180&&frames<=3600);
   assert.ok(!rollback||!delayOnly);
   if(language)assert.ok(['ja','lang_zh-hans'].includes(language));
-  if(th05Stock)assert.ok(th05Stock.length===2&&Number.isInteger(th05Stock[0])&&th05Stock[0]>=0&&th05Stock[0]<=5&&Number.isInteger(th05Stock[1])&&th05Stock[1]>=0&&th05Stock[1]<=3);
+  if(th05Stock)assert.ok(th05Stock.length===2&&Number.isInteger(th05Stock[0])&&th05Stock[0]>=0&&th05Stock[0]<=5&&Number.isInteger(th05Stock[1])&&th05Stock[1]>=0&&th05Stock[1]<=3,
+    'Expected --th05-stock=SPARES,BOMBS with spares 0–5 and bombs 0–3');
   const targets=await roomRuntimeTargets({game:option('game'),players});
   report.requiredTargets=targets.map(runtimeTargetKey);
   await save();
+  if(th05Stock)assert.ok(targets.some(({game})=>checksStock(game)),'--th05-stock requires th05 in the selected rooms');
   assert.ok(base,'Required: --url=local-launcher');
   const packages=option('packages')?JSON.parse(await readFile(resolve(option('packages')),'utf8')):{};
   const gamepadBundle=gamepad?await gamepadProbeBundle():null;
@@ -286,7 +289,7 @@ const result=await runBrowserReport({output:directory,schema:'eagler-touhou/room
       });
       // Joining/importing can finish a pending loadout or resource change after
       // another seat first readies. Reconfirm against the final shared settings.
-      if(game==='th05'&&th05Stock)await step('team-initial-stock',async()=>{
+      if(checksStock(game))await step('team-initial-stock',async()=>{
         await pages[0].locator('#roomWorkspaceTab-game').click();
         await pages[0].locator('#mpTh05InitialSpares').selectOption(String(th05Stock[0]),{force:true});
         await pages[0].waitForFunction(spares=>Number(document.querySelector('#mpTh05InitialSpares')?.value)===spares,th05Stock[0]);
@@ -368,7 +371,7 @@ const result=await runBrowserReport({output:directory,schema:'eagler-touhou/room
       });
       if(rollback)assert.ok(record.native.every(state=>state.options.adonisMode!==1&&state.options.prediction===PRODUCT_GAMES[game].multiplayer.inputTiming.sendPredictionLimit),'Launcher must send rollback timing and limits to every native seat');
       if(delayOnly)assert.ok(record.native.every(state=>state.options.adonisMode===1&&state.rollback===0),'Delay-only rooms must disable native prediction');
-      if(game==='th05'&&th05Stock)for(const state of record.native){assert.equal(state.options.initialSpares,th05Stock[0]);assert.equal(state.options.initialBombs,th05Stock[1]);assert.deepEqual(state.initialStock,Array.from({length:players},()=>[th05Stock[0]+1,th05Stock[1]]));}
+      if(checksStock(game))for(const state of record.native){assert.equal(state.options.initialSpares,th05Stock[0]);assert.equal(state.options.initialBombs,th05Stock[1]);assert.deepEqual(state.initialStock,Array.from({length:players},()=>[th05Stock[0]+1,th05Stock[1]]));}
       checkLanguage(record.native);
       if(repeatRoom)await step('native-room-return-and-second-start',async()=>{
         assert.equal(game,'th05','Native pause-menu coordinates are TH05-specific');
