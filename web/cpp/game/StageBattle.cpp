@@ -2533,7 +2533,8 @@ void StageBattle::update_transfers() {
         auto& hud = seat_huds[size_t(donor)];
         const auto& input = seat_inputs[size_t(donor)];
         const bool active = !dialog && !state.ghost && !state.dead && state.phase == StagePlayerState::Phase::Active;
-        i32 life_target = -1, power_target = -1;
+        eagler::cooperative::LifeRecipient life;
+        eagler::cooperative::PowerRecipient power;
         for (i32 target = 0; active && target < seat_count; ++target) {
             if (target == donor) continue;
             const auto& other = seats[size_t(target)];
@@ -2541,18 +2542,12 @@ void StageBattle::update_transfers() {
             const float dx = other.x - state.x, dy = other.y - state.y;
             if (dx * dx + dy * dy > 400.f) continue;
             const bool available = !other.dead && other.phase == StagePlayerState::Phase::Active;
-            if (other.ghost || (available && other_hud.extra_lives < 8)) {
-                if (life_target < 0 || (other.ghost && !seats[size_t(life_target)].ghost) ||
-                    (other.ghost == seats[size_t(life_target)].ghost &&
-                     other_hud.extra_lives < seat_huds[size_t(life_target)].extra_lives))
-                    life_target = target;
-            }
-            if (!other.ghost && available && other_hud.power < other_hud.max_power) {
-                if (power_target < 0 || i64(other_hud.power) * seat_huds[size_t(power_target)].power_step <
-                                            i64(seat_huds[size_t(power_target)].power) * other_hud.power_step)
-                    power_target = target;
-            }
+            if (other.ghost || (available && other_hud.extra_lives < 8))
+                life.consider(target, other.ghost, other_hud.extra_lives);
+            if (!other.ghost && available && other_hud.power < other_hud.max_power)
+                power.consider(target, other_hud.power, other_hud.power_step);
         }
+        const i32 life_target = life.seat, power_target = power.seat;
         if (eagler::cooperative::AdvanceLifeTransfer(state.life_transfer_state, (input.pressed & 8u) != 0,
                                                      active && !(input.held & 1u) && hud.extra_lives > 0 &&
                                                          life_target >= 0)) {
