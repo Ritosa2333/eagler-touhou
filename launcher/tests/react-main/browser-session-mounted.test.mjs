@@ -4805,7 +4805,7 @@ test('creating a room keeps loading visible until the initial roster sync even w
 });
 
 test('ordinary game loading reports success only after its first frame',async()=>{
- const f=await mountBrowser(),session=api.getTestSession();
+ const f=await mountBrowser({seedPackages: ['th06']}),session=api.getTestSession();
  const ready = api.translate(session.getSnapshot().locale,'runtime.readyStatus');
  await start();await until(()=>session.getRuntime().getSnapshot().launched,'game acknowledged launch');
  assert.equal(session.getRuntime().getSnapshot().firstFrame,false);
