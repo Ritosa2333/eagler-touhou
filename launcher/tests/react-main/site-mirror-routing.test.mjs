@@ -6,7 +6,6 @@ import {readFile, mkdtemp, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {buildAppShell} from '../../lib/app-shell-build.mjs';
-import {resolveRuntimeGenerationWorkerSource} from '../../lib/contracts-build.mjs';
 
 const source = await readFile(new URL('../../src/site-mirror-sw.js', import.meta.url), 'utf8');
 const scopeUrl = new URL('https://primary.test/nested/');
@@ -90,8 +89,7 @@ test('build pins deployment configuration, metadata and descriptors to the shell
     'site-manifest.json':'{}', 'host-manifest.json':'{}',
     'release-catalog.json':JSON.stringify({games:{th09:{descriptor:'th09.package.json'}}}), 'th09.package.json':'{}',
   })) await writeFile(join(directory, path), value);
-  const workerContractSource = await readFile(await resolveRuntimeGenerationWorkerSource(), 'utf8');
-  const options = {globDirectory:directory, shellFiles:['index.html'], quiet:true, workerContractSource};
+  const options = {globDirectory:directory, shellFiles:['index.html'], quiet:true};
   const result = await buildAppShell(options);
   for (const path of ['site-network.json','site-manifest.json','host-manifest.json','th09.package.json']) {
     assert.ok(result.contract.entries.includes(path), path);

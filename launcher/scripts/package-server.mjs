@@ -43,7 +43,6 @@ import { PRODUCT_CONTENT, originalResourcePath } from "../lib/content-definition
 import { WORKSPACE_REPOSITORIES, workspacePath, workspaceRoot } from "../lib/workspace-layout.mjs";
 import { FRONTEND_PACKAGE_FILES, REACT_FRONTEND_ARTIFACT, hostArtworkFiles, resolveFrontendPackageSource } from "../lib/frontend-manifest.mjs";
 import { assertReactFrontendGameCoverage } from "../lib/react-frontend-artifact.mjs";
-import { resolveRuntimeGenerationWorkerSource } from "../lib/contracts-build.mjs";
 import { normalizeSiteUrl, writeSiteMetadata } from "../lib/site-metadata.mjs";
 import { PRIVATE_FRONTEND_ASSETS, privateFrontendAssetSource } from "../lib/private-frontend-assets.mjs";
 
@@ -1096,10 +1095,7 @@ const appShellBuild = !REACT_FRONTEND_ARTIFACT.appShell ? null : await buildAppS
   additionalGlobPatterns: deploymentAppShellPatterns({ games: gameIds, hostArtwork: hostUiAssets }),
   deferredPaths: runtimeAppShellPaths(manifest),
   deferredPathPrefixes: ["runtime/"],
-  ...(REACT_FRONTEND_ARTIFACT ? {
-    shellFiles: REACT_FRONTEND_ARTIFACT.shellFiles,
-    workerContractSource: await readFile(await resolveRuntimeGenerationWorkerSource(), "utf8"),
-  } : {}),
+  shellFiles: REACT_FRONTEND_ARTIFACT.shellFiles,
 });
 if (!appShellBuild) await writeAppShellRetirementWorker(resolve(staging, "app-shell-sw.js"));
 

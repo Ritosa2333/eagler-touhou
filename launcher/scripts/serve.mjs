@@ -35,7 +35,6 @@ import {
 } from "../lib/app-shell-policy.mjs";
 import { assertSafeDevelopmentServerScope } from "../lib/development-server-scope.mjs";
 import { workspaceRoot } from "../lib/workspace-layout.mjs";
-import { resolveRuntimeGenerationWorkerSource } from "../lib/contracts-build.mjs";
 
 const configuredHost = process.env.EAGLER_TOUHOU_HOST;
 const host = configuredHost || "127.0.0.1";
@@ -122,7 +121,6 @@ const localAppShellOptions = {
   globDirectory: servedApp,
   additionalGlobPatterns: APP_SHELL_RUNTIME_GLOBS,
   deferredPathPrefixes: ["runtime/"],
-  ...(appShellEnabled ? {workerContractSource: await readFile(await resolveRuntimeGenerationWorkerSource({project}), "utf8")} : {}),
 };
 const isRuntimeAppShellPath = value => /^runtime\/(?:.*\.(?:html|js|wasm))$/i.test(
   String(value || "").replaceAll("\\", "/")

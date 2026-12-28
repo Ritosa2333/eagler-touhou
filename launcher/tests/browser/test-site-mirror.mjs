@@ -8,7 +8,6 @@ import {join} from 'node:path';
 import {createHash} from 'node:crypto';
 import puppeteer from 'puppeteer-core';
 import {buildAppShell} from '../../lib/app-shell-build.mjs';
-import {resolveRuntimeGenerationWorkerSource} from '../../lib/contracts-build.mjs';
 import {runtimeGenerationId} from '../../lib/runtime-generations.mjs';
 
 const tls = {cert:await readFile(process.env.EAGLER_TEST_TLS_CERT),key:await readFile(process.env.EAGLER_TEST_TLS_KEY)};
@@ -51,8 +50,7 @@ try {
   }
   files.set('site-network.json',['application/json',JSON.stringify({schema:'eagler-touhou/site-network/1',mirrors:bases.slice(1)})]);
   for (const [path,[,body]] of files) if (!path.includes('/')) await writeFile(join(work,path),body);
-  const built = await buildAppShell({globDirectory:work,shellFiles:['index.html','a.mjs'],quiet:true,
-    workerContractSource:await readFile(await resolveRuntimeGenerationWorkerSource(),'utf8')});
+  const built = await buildAppShell({globDirectory:work,shellFiles:['index.html','a.mjs'],quiet:true});
   files.set('app-shell-sw.js',['text/javascript',built.worker]);
   const launch = () => puppeteer.launch({executablePath:process.env.CHROME_PATH,
     userDataDir:join(work,'profile'),headless:true,args:['--ignore-certificate-errors','--no-proxy-server']});

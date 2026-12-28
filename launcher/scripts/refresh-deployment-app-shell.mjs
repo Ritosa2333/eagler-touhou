@@ -12,7 +12,6 @@ import { copyFile, cp, lstat, mkdir, readFile, readdir, rename, rm, writeFile } 
 import { basename, dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { frontendReuseIdentities, assertReactFrontendGameCoverage, reactFrontendArtifactDirectory, readReactFrontendArtifact } from "../lib/react-frontend-artifact.mjs";
-import { resolveRuntimeGenerationWorkerSource } from "../lib/contracts-build.mjs";
 import { run } from "../host/lib/process.mjs";
 import { isDeepStrictEqual } from "node:util";
 import { sourceIdentity, verifyReleaseManifestDeclaration, writeReleaseManifest } from "../lib/release-manifest.mjs";
@@ -551,8 +550,7 @@ try {
     additionalGlobPatterns: availableHostArtwork.map(name => `assets/${name}`),
     deferredPaths: runtimePaths,
     deferredPathPrefixes: ["runtime/"],
-    ...(reactTarget ? {shellFiles: selectedArtifact.shellFiles,
-      workerContractSource: await readFile(await resolveRuntimeGenerationWorkerSource(), "utf8")} : {}),
+    ...(reactTarget ? {shellFiles: selectedArtifact.shellFiles} : {}),
   });
   if (result?.contract.entries.some(path => path.startsWith("runtime/"))) throw new Error("Runtime leaked into Launcher precache");
   if (result) await rename(temporary, swPath);

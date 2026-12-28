@@ -5,7 +5,6 @@ import {isAbsolute, relative, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {resolvePublicOrRepositorySource} from './public-source.mjs';
-import {resolveRuntimeGenerationWorkerSource} from './contracts-build.mjs';
 import {localModuleClosure} from './browser-module-graph.mjs';
 import {sharedContractInputs,copySharedContractOutputs} from './shared-contract-sources.mjs';
 import {acquireBuildLock} from './build-lock.mjs';
@@ -109,4 +108,3 @@ export function resolveBrowserPublicationSource(path) {
   return isLauncherBuildOutputPath(path) && existsSync(resolve(project,'src/contracts'))
     ? resolve(output,path) : resolvePublicOrRepositorySource(path);
 }
-export {resolveRuntimeGenerationWorkerSource};
