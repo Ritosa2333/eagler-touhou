@@ -1,16 +1,16 @@
 // Live input stays synchronous. Queue background saves with the file and lifecycle commands.
 export function installRuntimeInbox(target, host, {
-  protocol, game, epoch, origin, initialized, command, error, immediateTouch = false,
+  protocol, game, epoch, origin, initialized, command, error, immediateTouch = false, capture,
 }) {
   let pending = Promise.resolve();
   function enqueue(task) {
     pending = pending.then(task).catch(error);
   }
 
-  async function dispatch(message) {
+  async function dispatch(message, context) {
     const {request} = message;
     try {
-      const result = await command(message);
+      const result = await command(message, context);
       if (typeof request === 'string') {
         host.postMessage({protocol, game, epoch, request, ok: true, ...result}, origin);
       }
@@ -32,8 +32,9 @@ export function installRuntimeInbox(target, host, {
         void dispatch(message);
         return;
       }
+      const context = capture?.();
       enqueue(async () => {
-        if (await initialized() !== false) await dispatch(message);
+        if (await initialized() !== false) await dispatch(message, context);
       });
     });
   }

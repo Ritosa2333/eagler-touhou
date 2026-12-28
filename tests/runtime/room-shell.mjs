@@ -10,7 +10,17 @@ const game = process.argv[2];
 const [mp] = targets({game, variant: 'multiplayer'});
 const file = path => pathToFileURL(resolve(root, mp.directory, path)).href;
 const url = file('web/sdl-runtime/shell.mjs');
-const {window, parent, location, ready, send} = hostedRuntime(game);
+const {window, parent, location, ready, send: submit} = hostedRuntime(game);
+const replies = [], accepted = [];
+async function send(...args) {
+  const response = await submit(...args);
+  if (response) accepted.push(response.request);
+}
+const post = parent.postMessage;
+parent.postMessage = (message, origin) => {
+  if ('request' in message) replies.push({request: message.request, epoch: message.epoch, origin});
+  post(message);
+};
 const canvas = new EventTarget();
 const document = Object.assign(new EventTarget(), {hidden: false, querySelector: () => canvas});
 Object.assign(globalThis, {window, document, parent, location,
@@ -55,7 +65,9 @@ registerHooks({
   resolve(name, context, next) {
     if (context.parentURL === url) {
       if (stubs.has(name)) return {url: 'data:text/javascript,' + encodeURIComponent(stubs.get(name)), shortCircuit: true};
-      if (name === './save-sync.mjs') return {url: file('../../common/browser/save-sync.mjs'), shortCircuit: true};
+      if (name === './save-sync.mjs' || name === './runtime-inbox.mjs') {
+        return {url: file('../../common/browser/' + name), shortCircuit: true};
+      }
       if (name === './motion-replay.mjs' || name === './replay-file-policy.mjs') {
         return {url: file('portable/browser/' + name), shortCircuit: true};
       }
@@ -69,6 +81,9 @@ assert.deepEqual(mounts, ['/saves' + game + '-multiplayer']);
 const button = {code: 'KeyZ', key: 'z', down: true};
 await send('keyboard', button);
 assert.deepEqual(keys, []);
+await send('prepare-room', {epoch: 7});
+await send('keyboard', button);
+assert.deepEqual(keys, []);
 await send('prepare-room');
 await send('keyboard', {...button, epoch: 7});
 document.hidden = true;
@@ -79,3 +94,6 @@ await send('keyboard', button);
 await send('keyboard', button);
 await send('keyboard', {...button, down: false});
 assert.deepEqual(keys, [['KeyZ', 1], ['KeyZ', 0]]);
+assert.deepEqual(replies, accepted.map(request => ({
+  request, epoch: Number(location.searchParams.get('runtimeEpoch')), origin: location.origin,
+})));

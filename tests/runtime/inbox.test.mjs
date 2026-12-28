@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {resolve} from 'node:path';
 import {registerHooks} from 'node:module';
 import test from 'node:test';
 import {setImmediate as settle} from 'node:timers/promises';
@@ -6,17 +8,21 @@ import {sdlProgramFiles} from '../../common/contracts/product-catalog.mjs';
 import {targets} from '../../tools/ports/inputs.mjs';
 import {hostedRuntime} from './hosted-runtime.mjs';
 
-for (const game of ['th08', 'th10', 'th11', 'th16', 'th20']) {
-  const [target] = targets({game, variant: 'normal'});
-  test(game + ' delivers live input and replies only to this runtime during a blocked save', {timeout: 10000}, async t => {
-    const {window, parent, location, ready, send} = hostedRuntime(game);
-    location.searchParams.delete('runtimeVariant');
+const ordinary = ['th08', 'th10', 'th11', 'th16', 'th20'].map(game => ({game, variant: 'normal'}));
+for (const selection of [...ordinary, {game: 'th11', variant: 'multiplayer'}]) {
+  const [target] = targets(selection);
+  const {game, variant} = selection;
+  const multiplayer = variant === 'multiplayer';
+  test(game + ' ' + variant + ' delivers live input and replies only to this runtime during a blocked save', {timeout: 10000}, async t => {
+    const {window, parent, location, ready, send, events} = hostedRuntime(game);
+    if (!multiplayer) location.searchParams.delete('runtimeVariant');
     location.searchParams.set('managedData', '1');
     const canvas = Object.assign(new EventTarget(), {focus() {},
       getBoundingClientRect: () => ({left: 0, top: 0, width: 640, height: 480})});
     const document = Object.assign(new EventTarget(), {
       documentElement: {style: {}}, hidden: false, querySelector: () => canvas,
     });
+    window.frameElement = {isConnected: true, contentWindow: window, contentDocument: document};
     const replies = [], actions = [];
     const post = parent.postMessage;
     parent.postMessage = (message, origin) => {
@@ -36,7 +42,7 @@ for (const game of ['th08', 'th10', 'th11', 'th16', 'th20']) {
       sdl_prepare_total: () => 0, sdl_game_initialize: () => 1, sdl_loop_pause() {}, sdl_loop_start() {},
       save() {}, application_save() {}, th11_save_scores: () => 1, th11_music_enabled() {},
       th11_always_hitbox() {}, th11_prepare_loading: () => 1, th11_initialize: () => 1, th11_phase: () => 0,
-      th11_loop_start() {}, sdl_touch_options() {},
+      th11_loop_start() {}, th11_loop_stop() {}, th11_audio_close() {}, sdl_touch_options() {},
       sdl_key(_, down) { actions.push(down ? 'down' : 'up'); },
       sdl_keys_clear() { actions.push('clear'); },
       sdl_touch() { actions.push('touch'); },
@@ -47,12 +53,13 @@ for (const game of ['th08', 'th10', 'th11', 'th16', 'th20']) {
     core.th11_keys_clear = core.sdl_keys_clear;
     t.mock.method(WebAssembly, 'instantiateStreaming', async () => ({instance: {exports: core}}));
     const saving = Promise.withResolvers();
+    let holdSave = false;
     globalThis.makeModule = async options => {
       await options.instantiateWasm({}, () => {});
-      return {HEAPU8: new Uint8Array(memory.buffer), FS: {
+      return {SDL3: {}, HEAPU8: new Uint8Array(memory.buffer), FS: {
         mkdirTree() {}, mount() {}, symlink() {}, stat() {}, writeFile() {},
         analyzePath: () => ({exists: true}),
-        syncfs(populate, done) { if (populate) done(); else saving.resolve(done); },
+        syncfs(populate, done) { if (populate || !holdSave) done(); else saving.resolve(done); },
         readFile() { actions.push('read'); return Uint8Array.of(1, 7); },
       }};
     };
@@ -65,22 +72,48 @@ for (const game of ['th08', 'th10', 'th11', 'th16', 'th20']) {
     ]);
     const hooks = registerHooks({resolve(name, context, next) {
       if (context.parentURL === shell) {
-        if (stubs.has(name)) return {url: 'data:text/javascript,' + encodeURIComponent(stubs.get(name)) + '#' + game, shortCircuit: true};
-        if (name === './runtime-inbox.mjs') return {url: new URL('../../common/browser/runtime-inbox.mjs', import.meta.url).href, shortCircuit: true};
+        if (stubs.has(name)) return {url: 'data:text/javascript,' + encodeURIComponent(stubs.get(name)) + '#' + game + variant, shortCircuit: true};
+        if (name === './runtime-inbox.mjs' || name === './direct-input-bridge.mjs') {
+          return {url: new URL('../../common/browser/' + name, import.meta.url).href, shortCircuit: true};
+        }
       }
       return next(name, context);
     }});
     t.after(() => hooks.deregister());
-    await import(shell);
-    await ready;
-    await send('configure', {music: 'none', options: {touchEnabled: true}});
-    await send('launch');
-    replies.length = actions.length = 0;
     const identity = {protocol: 'eagler-touhou/1', game, epoch: Number(location.searchParams.get('runtimeEpoch'))};
     function postCommand(request, command, fields = {}, overrides = {}) {
       const data = {...identity, request, command, ...fields};
       window.dispatchEvent(Object.assign(new Event('message'), {source: parent, origin: location.origin, data}, overrides));
     }
+    await import(shell);
+    await ready;
+    await send('configure', {music: 'none', options: {touchEnabled: true}});
+    if (multiplayer) {
+      const entered = Promise.withResolvers(), release = Promise.withResolvers();
+      const fetch = t.mock.method(globalThis, 'fetch', () => {
+        entered.resolve();
+        return release.promise;
+      });
+      const loading = send('resources', {resources: [{path: '/fonts/blocked.bin', url: './blocked.bin'}]});
+      await entered.promise;
+      postCommand('retired', 'launch', {launchSerial: 17});
+      await window.__th11Runtime.stop();
+      fetch.mock.restore();
+      release.resolve(new Response(Uint8Array.of(1, 2)));
+      await loading;
+      await settle();
+      const retired = replies.at(-1).message;
+      assert.equal(retired.request, 'retired');
+      assert.equal(retired.ok, false);
+      assert.match(retired.error, /superseded/);
+    }
+    await send('launch', {launchSerial: 19});
+    if (multiplayer) {
+      window.Module.onGameFrame(true, 4, 1);
+      assert.deepEqual(events.filter(m => m.event === 'first-frame').map(m => m.launchSerial), [19]);
+    }
+    replies.length = actions.length = 0;
+    holdSave = true;
     postCommand('save', 'sync');
     const finish = await saving.promise;
     const keyboard = {code: 'KeyZ', key: 'z'};
@@ -111,5 +144,15 @@ for (const game of ['th08', 'th10', 'th11', 'th16', 'th20']) {
       {...identity, request: 'save', ok: false, error: 'Error: save failed', errno: 17},
       ...delayed.map(ok), {...ok('read'), bytes: [1, 7]}];
     assert.deepEqual(replies, expected.map(message => ({message, origin: location.origin})));
+  });
+}
+
+for (const game of ['th08', 'th10', 'th11']) {
+  test('live touch and retirement in ' + game + ' multiplayer shell', () => {
+    const runner = resolve(import.meta.dirname, '../../tools/ports/required-tests.mjs');
+    const cases = resolve(import.meta.dirname, '..', game, 'shell-touch.mjs');
+    execFileSync(process.execPath, ['--experimental-vm-modules', runner, cases], {
+      env: {...process.env, NODE_TEST_CONTEXT: undefined}, stdio: 'inherit', windowsHide: true, timeout: 20000,
+    });
   });
 }

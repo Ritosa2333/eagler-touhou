@@ -144,6 +144,7 @@ export function packageEagler({
     } else copy(resolve(shellRoot, name), name);
   }
   copy(resolve(root, 'portable/browser/motion-replay.mjs'), 'motion-replay.mjs');
+  copy(resolve(commonRoot, 'browser/runtime-inbox.mjs'), 'runtime-inbox.mjs');
   const inputBridge=resolve(commonRoot,'browser/direct-input-bridge.mjs');
   const inputBridgeHash=build.runtimeSourceFiles?.['direct-input-bridge.mjs'];
   if(!SHA256.test(inputBridgeHash||'')||sha256(readFileSync(inputBridge))!==inputBridgeHash)

@@ -6,10 +6,10 @@ import {resolve, dirname} from 'node:path';
 import {
   resolvePackagePlan, validateBuildManifest, validateNativeCapabilities,
   createRuntimeManifest, packageEagler, MULTIPLAYER_EXPORTS, sha256,
-} from '../package-eagler.mjs';
+} from '../../ports/th11-mp/portable/package-eagler.mjs';
 
-import {roomHudFiles} from '../../../../common/tools/web-room-hud.mjs';
-import {COMMON_REVISION as revision} from '../common-revision.mjs';
+import {roomHudFiles} from '../../common/tools/web-room-hud.mjs';
+import {COMMON_REVISION as revision} from '../../ports/th11-mp/portable/common-revision.mjs';
 const leb = value => {
   const bytes = [];
   do { const part = value & 127; value >>>= 7; bytes.push(part | (value ? 128 : 0)); } while (value);
@@ -59,13 +59,15 @@ function withFixture(multiplayer, body) {
   put('web/sdl-runtime/managed.html', '<html><head></head><body></body></html>');
   // Exercise the real variant-dependent imports, not a build-info-only stub.
   put('web/sdl-runtime/shell.mjs',
-    readFileSync(new URL('../../web/sdl-runtime/shell.mjs', import.meta.url), 'utf8'));
+    readFileSync(new URL('../../ports/th11-mp/web/sdl-runtime/shell.mjs', import.meta.url), 'utf8'));
   for (const name of ['startup-branding.mjs', 'managed.css', 'keyboard.mjs', 'directory-keyboard.mjs',
     'eagler-host.mjs', 'multiplayer.mjs', 'multiplayer.css']) put('web/sdl-runtime/' + name, '// shell\n');
   put('portable/browser/motion-replay.mjs', '// replay\n');
   put('portable/browser/multiplayer-replay.mjs', '// mp replay\n');
   if (multiplayer) for (const source of roomHudFiles(resolve(root,'third_party/eagler-common')).values())
     put(source, '// hud dependency\n');
+  put('third_party/eagler-common/browser/runtime-inbox.mjs',
+    readFileSync(new URL('../../common/browser/runtime-inbox.mjs', import.meta.url)));
   put('third_party/eagler-common/browser/adonis-calibration.mjs', '// calibration\n');
   put('third_party/eagler-common/browser/direct-input-bridge.mjs','// input bridge\n');
   for (const name of ['cp932.bin'])
@@ -138,6 +140,9 @@ test('closed runtime inventories include the complete MP browser module closure 
     assert.match(shell, new RegExp('"multiplayer":' + multiplayer));
     assert.match(shell,/\.\/direct-input-bridge\.mjs/);
     assert(Object.hasOwn(inventory.files,'direct-input-bridge.mjs'));
+    assert.deepEqual(readFileSync(resolve(fixture.plan.out, 'runtime-inbox.mjs')),
+      readFileSync(new URL('../../common/browser/runtime-inbox.mjs', import.meta.url)));
+    assert(Object.hasOwn(inventory.files, 'runtime-inbox.mjs'));
     for (const name of ['multiplayer.mjs', 'multiplayer.css', 'multiplayer-replay.mjs', 'adonis-calibration.mjs', ...roomHudFiles(fixture.root).keys()]) {
       assert.equal(Object.hasOwn(inventory.files, name), multiplayer);
       assert.equal(existsSync(resolve(fixture.plan.out, name)), multiplayer);

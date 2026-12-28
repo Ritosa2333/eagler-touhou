@@ -1,26 +1,19 @@
 import test from 'node:test';
+import {controls, count, direct, events, gate, inputDuringWait, settle, shellPaths} from '../runtime/live-input.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {resolve,dirname} from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {resolve} from 'node:path';
 import {SourceTextModule,SyntheticModule,createContext} from 'node:vm';
 
 // Execute the complete shell ESM, including its actual message listener and
 // async command queue. Only native/platform dependencies are mocked. Override
 // TH08_SHELL_UNDER_TEST to run the queue regression against a frozen old shell.
-const runtime=resolve(dirname(fileURLToPath(import.meta.url)),'../web/sdl-runtime');
-const sourcePath=process.env.TH08_SHELL_UNDER_TEST||resolve(runtime,'shell.mjs');
-const settle=()=>new Promise(resolve=>setImmediate(resolve));
-const gate=()=>{let release;const promise=new Promise(resolve=>{release=resolve;});return {promise,release};};
+const {runtime, commonRoot, sourcePath} = shellPaths('th08');
 async function until(predicate,label){
   for(let i=0;i<40;++i){if(predicate())return;await settle();}
   assert.fail('Did not reach '+label);
 }
-function events(extra={}){
-  const listeners=new Map();
-  return {...extra,addEventListener(name,callback){if(!listeners.has(name))listeners.set(name,[]);listeners.get(name).push(callback);},
-    dispatchEvent(event){for(const callback of listeners.get(event.type)||[])callback(event);return true;}};
-}
+
 async function harness({multiplayer=true,holdInitialization=false}={}){
   const acknowledgments=[],notifications=[],calls=[],errors=[];
   const canvas=events({focus(){},getBoundingClientRect:()=>({left:80,top:0,width:640,height:480})});
@@ -32,7 +25,10 @@ async function harness({multiplayer=true,holdInitialization=false}={}){
   window.frameElement=frame;
   const parent={location,document:{querySelector:()=>null},postMessage(message){
     const copy=JSON.parse(JSON.stringify(message));
-    if(typeof copy.request==='string')acknowledgments.push(copy);else notifications.push(copy);
+    if (typeof copy.request === 'string') {
+      assert(!acknowledgments.some(old => old.request === copy.request), 'Duplicate command ACK');
+      acknowledgments.push(copy);
+    } else notifications.push(copy);
   },__eaglerPrepareManagedRuntimeDataV1:async()=>({buffer:new ArrayBuffer(32)})};
   let syncBlock=null,resourceBlock=null,audioBlock=null,sequence=0,nextPointer=1024;
   const initialization=gate();if(!holdInitialization)initialization.release();
@@ -79,6 +75,7 @@ async function harness({multiplayer=true,holdInitialization=false}={}){
     navigator:{},URL,URLSearchParams,TextEncoder,TextDecoder,Uint8Array,Uint32Array,Int32Array,ArrayBuffer,
     performance:{now:()=>3000,mark(){}},indexedDB:{},fetch,
     console:{log(){},warn(){},debug(){},error:value=>errors.push(String(value))},
+    setInterval:(fn,ms)=>setInterval(fn,ms).unref(),clearInterval,
     queueMicrotask,requestAnimationFrame:callback=>queueMicrotask(()=>callback(3000)),
     setTimeout:callback=>{queueMicrotask(callback);return 1;},clearTimeout(){},
     CustomEvent:class {constructor(type,fields={}){this.type=type;Object.assign(this,fields);}},
@@ -99,7 +96,9 @@ async function harness({multiplayer=true,holdInitialization=false}={}){
   const dependency=async name=>{
     if(modules.has(name))return modules.get(name);
     let module;
-    if(name==='./directory-keyboard.mjs'||name==='./eagler-host.mjs')
+    if(name==='./runtime-inbox.mjs')
+      module=new SourceTextModule(readFileSync(resolve(commonRoot,'browser/runtime-inbox.mjs'),'utf8'),{context,identifier:name});
+    else if(name==='./directory-keyboard.mjs'||name==='./eagler-host.mjs')
       module=new SourceTextModule(readFileSync(resolve(runtime,name),'utf8'),{context,identifier:name});
     else{
       const values=mocks[name];assert(values,'Unexpected shell dependency '+name);
@@ -129,35 +128,8 @@ async function harness({multiplayer=true,holdInitialization=false}={}){
     requestReplay(){heap[256/4+9]=1;Module.runtimeFinish(0,0);}
   };
 }
-const direct={command:'direct-touch',type:'down',id:9,x:.5,y:.5};
-const controls=(bombSerial=0,extra={})=>({command:'touch-controls',controls:{fireEnabled:true,focusEnabled:true,
-  joystickX:16384,joystickY:-16384,bombSerial,escapeSerial:0,...extra}});
-const count=(h,name)=>h.calls.filter(call=>call[0]===name).length;
+inputDuringWait(harness, until, [false]);
 
-test('real shell: touch and ACK bypass a blocked filesystem command queue',async()=>{
-  const h=await harness();await h.start();const release=h.blockSync();
-  try{
-    const syncBefore=count(h,'sync'),pending=h.send({command:'sync'});
-    await until(()=>count(h,'sync')>syncBefore,'blocked sync');
-    const key=h.send({command:'keyboard',code:'KeyZ',down:true}),down=h.send(direct),held=h.send(controls(1));
-    await settle();
-    assert(h.ack(key)?.ok,'existing keyboard bypass regressed');
-    assert(h.ack(down)?.ok,'direct-touch ACK waited behind the filesystem queue');
-    assert(h.ack(held)?.ok,'touch-controls ACK waited behind the filesystem queue');
-    assert.equal(count(h,'touch'),1);assert.equal(h.native.bombPulses,1);assert.equal(h.ack(pending),undefined);
-    const cancel=h.send({command:'touch-cancel'});await settle();assert(h.ack(cancel)?.ok);
-    assert.equal(h.native.focus,false);assert.equal(h.native.x,0);assert.equal(h.native.fire,true);
-  }finally{release();await settle();}
-});
-test('real shell: live normal Runtime touch bypasses a blocked resource transfer',async()=>{
-  const h=await harness({multiplayer:false});await h.start();const release=h.blockResource();
-  try{
-    h.send({command:'resources',resources:[{path:'/fonts/probe.bin',url:'./held-font.bin',bytes:4}]});
-    await until(()=>count(h,'resource')===1,'blocked resource');
-    const request=h.send(direct);await settle();
-    assert(h.ack(request)?.ok,'direct-touch ACK waited behind the resource queue');assert.equal(count(h,'touch'),1);
-  }finally{release();await settle();}
-});
 test('real shell: initialization and unfinished launch discard input immediately without replaying serial pulses',async()=>{
   const h=await harness({holdInitialization:true});
   for(const message of [direct,controls(7),{command:'touch-cancel'}]){

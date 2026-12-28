@@ -1,6 +1,7 @@
 // Platform shell for the upstream eagler-touhou/1 Launcher contract.
 // Game construction, input, timing, rendering, text and sound belong to C++.
 // Mirrors th10/th20 shell.mjs and imports the shared eagler-host transport.
+import {installRuntimeInbox} from './runtime-inbox.mjs';
 import {installStartupBranding,finishStartupAnimation} from './startup-branding.mjs';
 import createModule from './th11-sdl.mjs';
 import {scanCodes} from './keyboard.mjs';
@@ -444,24 +445,15 @@ async function command(m,receivedTouchLifetime=touchLifetime){
  }
  case 'remove':{if(launched&&!options.replayViewer)throw Error('请先退出游戏');Module.FS.unlink(saveRoot+'/'+path(m.path));await sync(false);return {};}
  default:throw Error('不支持的操作');}}
-let queue=Promise.resolve();
 if(validEpoch)Object.defineProperty(window,'__eaglerDirectInputBridge',{configurable:true,
  value:createDirectInputBridge({protocol,game,epoch,origin:location.origin,ready:()=>!!core,
   dispatch:dispatchInput})});
-async function dispatchCommand(m,receivedTouchLifetime=touchLifetime){
- try{const result=await command(m,receivedTouchLifetime);if(typeof m.request==='string')parent.postMessage({protocol,game,epoch,request:m.request,ok:true,...result},location.origin);}
- catch(e){if(typeof m.request==='string')parent.postMessage({protocol,game,epoch,request:m.request,ok:false,error:String(e),errno:e?.errno},location.origin);else if(!(e instanceof SupersededTouchCommand))error(e);}
-}
-window.addEventListener('message',event=>{
- const m=event.data;if(!validEpoch||event.source!==parent||event.origin!==location.origin||m?.protocol!==protocol||m.game!==game||m.epoch!==epoch||typeof m.command!=='string')return;
- // The validated input task must not wait for resource or IDB operations.
- // Its synchronous command body checks current document/lifecycle eligibility;
- // it never advances the simulation or services the network here.
- if(m.command==='keyboard'||m.command==='keyboard-clear'||m.command==='direct-touch'||m.command==='touch-controls'||m.command==='touch-cancel'){void dispatchCommand(m);return;}
- const receivedTouchLifetime=touchLifetime;
- queue=queue.then(async()=>{if(await initialized===false)return;await dispatchCommand(m,receivedTouchLifetime);}).catch(error);
+const enqueue=installRuntimeInbox(window,parent,{
+  protocol,game,epoch,origin:location.origin,initialized:()=>initialized,command,
+  immediateTouch:true,capture:()=>touchLifetime,
+  error:reason=>{if(!(reason instanceof SupersededTouchCommand))error(reason);},
 });
-document.addEventListener('visibilitychange',()=>{resetHealth();cancelTouchInput();if(!core||!launched)return;clearKeyboard();if(document.hidden){suspendRuntimeAudio(Module,core);queue=queue.then(save).catch(error);}else void resumeForegroundAudio(true);});
+document.addEventListener('visibilitychange',()=>{resetHealth();cancelTouchInput();if(!core||!launched)return;clearKeyboard();if(document.hidden){suspendRuntimeAudio(Module,core);enqueue(save);}else void resumeForegroundAudio(true);});
 window.addEventListener('blur',()=>{clearKeyboard();cancelTouchInput();});
 window.addEventListener('eagler-thprac-menu',event=>emit('thprac-menu',{open:!!event.detail?.open}));
 window.addEventListener('pagehide',event=>{
@@ -486,7 +478,7 @@ for(const name of ['keydown','keyup'])window.addEventListener(name,event=>{
 },{capture:true});
 // A mobile browser may terminate a hidden page before pagehide's IDB callback.
 // Persist during play as well, with writes serialized by the sync chain.
-setInterval(()=>{if(launched&&!document.hidden&&core)try{queue=queue.then(()=>save()).catch(error);}catch(e){error(e);}},30000);
+setInterval(()=>{if(launched&&!document.hidden&&core)enqueue(save);},30000);
 const initialized=(async()=>{
  if(multiplayerRuntime)runtimeManifest=await fetch('./manifest.json').then(response=>{if(!response.ok)throw Error('TH11 多人 Runtime manifest 缺失');return response.json();});
  let audioContext;try{audioContext=parent.__touhouAudioContext;}catch{}

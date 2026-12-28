@@ -1,9 +1,9 @@
 import test from 'node:test';
+import {controls, count, direct, events, gate, inputDuringWait, settle, shellPaths} from '../runtime/live-input.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {resolve,dirname} from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {resolve} from 'node:path';
 import {SourceTextModule,SyntheticModule,createContext} from 'node:vm';
 
 // Executes the complete production shell, its actual message/lifecycle
@@ -11,8 +11,7 @@ import {SourceTextModule,SyntheticModule,createContext} from 'node:vm';
 // MP session seam are mocks: this is reception/ownership evidence, not a
 // browser/native gameplay or physical touch latency test. The only source
 // substitution is the same TH11_BUILD_INFO variant stamp used by packaging.
-const runtime=resolve(dirname(fileURLToPath(import.meta.url)),'../../web/sdl-runtime');
-const sourcePath=process.env.TH11_SHELL_UNDER_TEST||resolve(runtime,'shell.mjs');
+const {runtime, commonRoot, sourcePath} = shellPaths('th11');
 const source=readFileSync(sourcePath,'utf8');
 const stamp="/*TH11_BUILD_INFO*/{version:'development-incomplete',completeGame:false,multiplayer:false}";
 assert(source.includes(stamp),'Fixture must stamp the actual TH11 build marker');
@@ -20,19 +19,13 @@ const hash=value=>createHash('sha256').update(value).digest('hex');
 console.info(JSON.stringify({schema:'th11-managed-touch-source/1',shell:sourcePath,shellSha256:hash(source),
   hostSha256:hash(readFileSync(resolve(runtime,'eagler-host.mjs'))),
   keyboardSha256:hash(readFileSync(resolve(runtime,'directory-keyboard.mjs'))),
-  testSha256:hash(readFileSync(fileURLToPath(import.meta.url))),
+  testSha256:hash(readFileSync(import.meta.filename)),
   native:false,browser:false,network:false}));
-const settle=()=>new Promise(resolve=>setImmediate(resolve));
-const gate=()=>{let release;const promise=new Promise(resolve=>{release=resolve;});return {promise,release};};
 async function until(predicate,label){
   for(let i=0;i<60;++i){if(predicate())return;await settle();}
   assert.fail('Did not reach '+label);
 }
-function events(extra={}){
-  const listeners=new Map();
-  return {...extra,addEventListener(name,callback){if(!listeners.has(name))listeners.set(name,[]);listeners.get(name).push(callback);},
-    dispatchEvent(event){for(const callback of listeners.get(event.type)||[])callback(event);return true;}};
-}
+
 async function harness({multiplayer=true,holdInitialization=false,holdData=false,epoch=23}={}){
   const acknowledgments=[],notifications=[],calls=[],errors=[];
   const canvas=events({focus(){},getBoundingClientRect:()=>({left:80,top:0,width:640,height:480})});
@@ -116,8 +109,8 @@ async function harness({multiplayer=true,holdInitialization=false,holdData=false
   const dependency=async name=>{
     if(modules.has(name))return modules.get(name);
     let module;
-    if(name==='./direct-input-bridge.mjs')
-      module=new SourceTextModule(readFileSync(resolve(runtime,'../../../../common/browser/direct-input-bridge.mjs'),'utf8'),{context,identifier:name});
+    if(name==='./direct-input-bridge.mjs'||name==='./runtime-inbox.mjs')
+      module=new SourceTextModule(readFileSync(resolve(commonRoot,'browser', name),'utf8'),{context,identifier:name});
     else if(['./directory-keyboard.mjs','./eagler-host.mjs','./keyboard.mjs'].includes(name))
       module=new SourceTextModule(readFileSync(resolve(runtime,name),'utf8'),{context,identifier:resolve(runtime,name)});
     else{
@@ -150,11 +143,6 @@ async function harness({multiplayer=true,holdInitialization=false,holdData=false
     failSession(){session.fail();}
   };
 }
-const direct={command:'direct-touch',type:'down',id:9,x:.5,y:.5};
-const controls=(bombSerial=0,extra={})=>({command:'touch-controls',controls:{fireEnabled:true,focusEnabled:true,
-  joystickX:16384,joystickY:-16384,bombSerial,escapeSerial:0,...extra}});
-const count=(h,name)=>h.calls.filter(call=>call[0]===name).length;
-
 test('real shell: immediate carrier shares live dispatch and never queues/ACKs or advances simulation',async()=>{
  const h=await harness();await h.start();const bridge=h.window.__eaglerDirectInputBridge;
  assert.equal(bridge.schema,'eagler-touhou/direct-input/1');assert.equal(bridge.epoch,23);
@@ -188,31 +176,8 @@ test('real shell: immediate input cannot re-arm hidden, spectator or retired doc
  }
 });
 
-test('real shell: input and ACK bypass a blocked IDB queue without simulation work',async()=>{
-  const h=await harness();await h.start();const release=h.blockSync();
-  try{
-    const before=count(h,'sync'),pending=h.send({command:'sync'});
-    await until(()=>count(h,'sync')>before,'blocked sync');
-    const starts=h.native.starts;
-    const key=h.send({command:'keyboard',code:'KeyZ',down:true}),down=h.send(direct),held=h.send(controls(1));
-    await settle();
-    for(const id of [key,down,held])assert(h.ack(id)?.ok,'Input ACK waited for IDB');
-    assert.equal(count(h,'touch'),1);assert.equal(h.native.bombPulses,1);assert.equal(h.ack(pending),undefined);
-    assert.equal(h.native.starts,starts);assert.equal(h.native.updates,0);
-    await h.request({command:'touch-cancel'});
-    assert.equal(h.native.fire,true);assert.equal(h.native.focus,false);assert.equal(h.native.x,0);
-    assert.equal(h.native.bombPulses,1);
-  }finally{release();await settle();}
-});
-test('real shell: live resource transfer cannot delay touch or cancellation',async()=>{
-  const h=await harness();await h.start();const release=h.blockResource();
-  try{
-    const pending=h.send({command:'resources',resources:[{path:'/fonts/probe.bin',url:'./held-font.bin',bytes:4}]});
-    await until(()=>count(h,'resource')===1,'blocked resource');
-    await h.request(direct);await h.request(controls(1));await h.request({command:'touch-cancel'});
-    assert.equal(count(h,'touch'),1);assert.equal(h.native.bombPulses,1);assert.equal(h.ack(pending),undefined);
-  }finally{release();await settle();}
-});
+inputDuringWait(harness, until, [true]);
+
 test('real shell: early core and DATA initialization discard inputs immediately, consuming source serials',async()=>{
   for(const setup of [{holdInitialization:true},{holdData:true}]){
     const h=await harness(setup);

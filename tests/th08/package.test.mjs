@@ -32,6 +32,8 @@ function makeFixture() {
   write('web/sdl-runtime/shell.mjs', 'const createRoomHud=/*TH08_ROOM_HUD*/null;');
   for(const source of roomHudFiles(resolve(root,'third_party/eagler-common')).values())
     write(source, '// HUD dependency');
+  write('third_party/eagler-common/browser/runtime-inbox.mjs',
+    readFileSync(new URL('../../common/browser/runtime-inbox.mjs', import.meta.url)));
   write('web/sdl-runtime/startup-branding.mjs', 'export const branding = true;');
   write('web/sdl-runtime/eagler-host.mjs', 'export const host = true;');
   write('web/sdl-runtime/directory-keyboard.mjs', 'export const keyboard = true;');
@@ -126,6 +128,8 @@ test('ordinary, multiplayer and diagnostic packages retain their manifests and f
       const manifestBytes = readFileSync(resolve(directory, 'manifest.json'));
       const runtimeFiles = JSON.parse(readFileSync(resolve(directory, 'runtime-files.json'), 'utf8'));
       const isMultiplayer=directory===multiplayer.out;
+      assert.deepEqual(readFileSync(resolve(directory, 'runtime-inbox.mjs')),
+        readFileSync(resolve(commonRoot, 'browser/runtime-inbox.mjs')));
       const shell=readFileSync(resolve(directory,'shell.mjs'),'utf8');
       assert.equal(shell.includes('./room-hud-bridge.mjs'),isMultiplayer);
       for(const name of roomHudFiles(root).keys())assert.equal(name in runtimeFiles.files,isMultiplayer,name);
