@@ -380,8 +380,7 @@ Player *SelectPowerTransferReceiver(const Player *giver)
 {
     if (!giver || !IsLivingTransferPlayer(giver))
         return nullptr;
-    Player *best = nullptr;
-    i32 bestPower = 0;
+    eagler::cooperative::PowerRecipient best;
     for (u8 playerId = 0; playerId < TH06_MULTI_MAX_PLAYERS; ++playerId)
     {
         if (playerId == giver->initParam)
@@ -392,23 +391,16 @@ Player *SelectPowerTransferReceiver(const Player *giver)
         const i32 power = GetPlayerPower(playerId);
         if (power >= 128)
             continue;
-        if (!best || power < bestPower ||
-            (power == bestPower && playerId < best->initParam))
-        {
-            best = candidate;
-            bestPower = power;
-        }
+        best.consider(playerId, power);
     }
-    return best;
+    return best.seat < 0 ? nullptr : &g_Players[best.seat];
 }
 
 Player *SelectLifeTransferReceiver(const Player *giver)
 {
     if (!giver || !IsLivingTransferPlayer(giver))
         return nullptr;
-    Player *best = nullptr;
-    bool bestRevivable = false;
-    i32 bestLives = 0;
+    eagler::cooperative::LifeRecipient best;
     for (u8 playerId = 0; playerId < TH06_MULTI_MAX_PLAYERS; ++playerId)
     {
         if (playerId == giver->initParam || !IsPlayerGameplayActive(playerId))
@@ -419,17 +411,9 @@ Player *SelectLifeTransferReceiver(const Player *giver)
         const i32 lives = GetPlayerLives(playerId);
         if ((!revivable && (!living || lives >= 8)) || !InTransferRange(giver, candidate))
             continue;
-        if (!best || (revivable && !bestRevivable) ||
-            (revivable == bestRevivable && lives < bestLives) ||
-            (revivable == bestRevivable && lives == bestLives &&
-             playerId < best->initParam))
-        {
-            best = candidate;
-            bestRevivable = revivable;
-            bestLives = lives;
-        }
+        best.consider(playerId, revivable, lives);
     }
-    return best;
+    return best.seat < 0 ? nullptr : &g_Players[best.seat];
 }
 
 bool IsPlayerActivelyBeingRevived(const Player *receiver)

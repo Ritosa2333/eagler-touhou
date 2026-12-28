@@ -18,6 +18,22 @@ int main(){
     assert(!AdvanceLifeTransfer(state,true,true));
     for(unsigned i=0;i<100;++i)assert(!AdvanceLifeTransfer(state,false,true));
     assert(state==0); // held Shift never donates
+    LifeRecipient life;
+    assert(life.seat == -1);
+    life.consider(2, false, 0);
+    life.consider(1, true, 4);
+    life.consider(0, false, 0);
+    assert(life.seat == 1);
+    life.consider(2, true, 3);
+    assert(life.seat == 2);
+    life.consider(0, true, 3);
+    assert(life.seat == 0);
+    PowerRecipient gift;
+    gift.consider(2, 60, 12);
+    gift.consider(1, 100, 20);
+    assert(gift.seat == 1);
+    gift.consider(0, 61, 12);
+    assert(gift.seat == 1);
     int power[]={96,30,24},step[]={20,12,12};bool alive[]={true,true,true};
     const auto select=[&]{return LowestPower(3,[&](unsigned i){return alive[i];},[&](unsigned i){return power[i];},[&](unsigned i){return step[i];});};
     assert(select()==2);power[1]=24;assert(select()==1);alive[1]=false;assert(select()==2);

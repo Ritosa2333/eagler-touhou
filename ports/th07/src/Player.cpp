@@ -388,8 +388,7 @@ Player *SelectPowerTransferReceiver(const Player *giver)
     if (!giver || !IsPlayerSlotActive(giver->initParam))
         return nullptr;
 
-    Player *best = nullptr;
-    i32 bestPower = 0;
+    eagler::cooperative::PowerRecipient best;
     for (u8 playerId = 0; playerId < TH07_MULTI_MAX_PLAYERS; ++playerId)
     {
         if (playerId == giver->initParam || !IsPlayerSlotActive(playerId))
@@ -404,14 +403,9 @@ Player *SelectPowerTransferReceiver(const Player *giver)
         const f32 dy = giver->pos.y - candidate->pos.y;
         if (dx * dx + dy * dy > 400.0f)
             continue;
-        if (!best || power < bestPower ||
-            (power == bestPower && playerId < best->initParam))
-        {
-            best = candidate;
-            bestPower = power;
-        }
+        best.consider(playerId, power);
     }
-    return best;
+    return best.seat < 0 ? nullptr : &g_Players[best.seat];
 }
 
 bool IsPowerTransferArmed(const Player *giver)
@@ -473,9 +467,7 @@ Player *SelectLifeTransferReceiver(const Player *giver)
     if (!giver || !IsPlayerSlotActive(giver->initParam))
         return nullptr;
 
-    Player *best = nullptr;
-    bool bestIsSpirit = false;
-    i32 bestLives = 0;
+    eagler::cooperative::LifeRecipient best;
     for (u8 playerId = 0; playerId < TH07_MULTI_MAX_PLAYERS; ++playerId)
     {
         if (playerId == giver->initParam || !IsPlayerSlotActive(playerId))
@@ -491,17 +483,9 @@ Player *SelectLifeTransferReceiver(const Player *giver)
         const f32 dy = giver->pos.y - candidate->pos.y;
         if (dx * dx + dy * dy > 400.0f)
             continue;
-        if (!best || (isSpirit && !bestIsSpirit) ||
-            (isSpirit == bestIsSpirit && lives < bestLives) ||
-            (isSpirit == bestIsSpirit && lives == bestLives &&
-             playerId < best->initParam))
-        {
-            best = candidate;
-            bestIsSpirit = isSpirit;
-            bestLives = lives;
-        }
+        best.consider(playerId, isSpirit, lives);
     }
-    return best;
+    return best.seat < 0 ? nullptr : &g_Players[best.seat];
 }
 
 void PrepareMultiplayerStageRevival(Player *player)

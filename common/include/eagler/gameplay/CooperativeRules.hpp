@@ -18,15 +18,41 @@ bool AdvanceLifeTransfer(Counter& state, bool pressed, bool eligible) noexcept {
     state = Counter(taps * 32 + remaining);
     return false;
 }
+// The caller decides who is in range and eligible. Revivals come first,
+// then fewer lives. Equal candidates always use the lower seat.
+struct LifeRecipient {
+    int seat = -1;
+    bool revive = false;
+    int lives = 0;
+
+    void consider(int id, bool needsRevival, int stock) noexcept {
+        if (seat < 0 || (needsRevival && !revive) ||
+            (needsRevival == revive && (stock < lives || (stock == lives && id < seat))))
+            *this = {id, needsRevival, stock};
+    }
+};
+
+// Compare power in whole upgrade units without rounding either fraction.
+struct PowerRecipient {
+    int seat = -1;
+    int power = 0;
+    int step = 1;
+
+    void consider(int id, int value, int unit = 1) noexcept {
+        const auto candidate = static_cast<long long>(value) * step;
+        const auto selected = static_cast<long long>(power) * unit;
+        if (seat < 0 || candidate < selected || (candidate == selected && id < seat))
+            *this = {id, value, unit};
+    }
+};
+
 template<class Eligible, class Power, class Step>
 int LowestPower(unsigned count, Eligible eligible, Power power, Step step) noexcept {
-    int best = -1;
+    PowerRecipient best;
     for (unsigned seat = 0; seat < count; ++seat) {
-        if (!eligible(seat)) continue;
-        if (best < 0 || static_cast<long long>(power(seat)) * step(unsigned(best)) <
-                static_cast<long long>(power(unsigned(best))) * step(seat)) best = int(seat);
+        if (eligible(seat)) best.consider(int(seat), power(seat), step(seat));
     }
-    return best;
+    return best.seat;
 }
 constexpr int DeathbombFrames(int native) noexcept { return native * 2; }
 template<class Eligible, class NeedsPower, class Distance>
