@@ -2,7 +2,7 @@
 
 本目录包含 TH15 C++ / SDL3 Web 实现和普通版运行时。普通版发布配方开启 thprac 与 thcrap；多人变体位于 `ports/th15-mp/`。
 
-**适配明细：** [本游戏适配表](./ADAPTATION.md) | [全项目适配总览与分类](../../docs/adaptation/README.md)
+[历史验收记录](../../archive/port-verification-20261229/th15.md) | [验收指南](../../docs/adaptation/README.md)
 
 ## 构建
 
