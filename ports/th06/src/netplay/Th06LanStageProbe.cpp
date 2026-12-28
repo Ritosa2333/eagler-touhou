@@ -1,7 +1,7 @@
 #include "Th06LanStageProbe.hpp"
 
 #include <eagler/audio/ReplayMusicScope.hpp>
-#include <eagler/netplay/NetplayCore.hpp>
+#include <eagler/netplay/FrameDriver.hpp>
 #include <eagler/netplay/NetplayInput.hpp>
 #include <eagler/netplay/NetplayProtocol.hpp>
 #include <eagler/netplay/NetplaySession.hpp>
@@ -83,6 +83,18 @@ constexpr std::uint32_t DEFAULT_TEST_FRAMES = 300;
 WebSocketTransport g_Transport;
 BrowserPeerTransport g_BrowserPeerTransport{Netplay::TransportConfig::Profile};
 RollbackCore g_Core;
+class StageDriver final : public FrameDriver
+{
+public:
+    using FrameDriver::FrameDriver;
+    int result = -1;
+    bool Step(std::uint32_t frame, const FrameDecision &decision, bool replay) override;
+    RestoreResult Restore(std::uint32_t mismatch, std::uint32_t last,
+                          std::uint32_t &replayFrom) override;
+    void CommitCorrection() override;
+    bool CommitConfirmed(std::uint32_t through) override;
+};
+StageDriver g_Driver(g_Core);
 SessionGate g_Session;
 bool g_Initialized = false;
 bool g_Active = false;
@@ -220,6 +232,7 @@ bool RollbackAuditEnabled();
 void DisableSpectatorPublisher(std::uint32_t frame, const char *reason);
 void ClearTransientModes();
 void PublishConfirmedSpectatorFrames();
+void PresentConfirmedMisses(std::uint32_t confirmedFrame, bool audible = true);
 void Fail(const char *reason);
 std::uint16_t LocalScript(std::uint8_t player, std::uint32_t frame);
 
@@ -375,7 +388,7 @@ void RetireGameplaySession()
         g_ProductionTransportStarted && g_BrowserPeerTransport.IsOpen())
     {
         const bool ended = g_SimFrame && g_SpectatorPublicationTail.Freeze(
-            g_SpectatorPublisher, g_Core.ConfirmedThroughAllRemotes(), g_SimFrame - 1,
+            g_SpectatorPublisher, g_Driver.ConfirmedFrame(), g_SimFrame - 1,
             [](std::uint32_t frame, std::array<FrameInput, MAX_PLAYERS>& inputs) {
                 const auto decision = g_Core.PrepareFrame(frame);
                 if (!decision.canAdvance || decision.predictedMask) return false;
@@ -553,15 +566,13 @@ bool UseStageTransitionTest()
     return g_TestUseStageTransition;
 }
 
-bool CaptureConfirmedReplayAuditFrames()
+bool StageDriver::CommitConfirmed(std::uint32_t through)
 {
+    PresentConfirmedMisses(through);
 #if defined(TH_DEV_TOOLS) && defined(TH_ENABLE_MULTIPLAYER_GAMEPLAY)
     if (!UseReplayPlaybackCycle() || g_SimFrame == 0)
         return true;
-    const std::uint32_t confirmed = g_Core.ConfirmedThroughAllRemotes();
-    const std::uint32_t lastSimulated = g_SimFrame - 1;
-    const std::uint32_t lastAvailable = std::min(confirmed, lastSimulated);
-    while (g_NextReplayAuditFrame <= lastAvailable)
+    while (g_NextReplayAuditFrame <= through)
     {
         const ReplayFrameBinding &binding =
             g_ReplayFrameBindings[g_NextReplayAuditFrame % g_ReplayFrameBindings.size()];
@@ -596,7 +607,7 @@ void PublishConfirmedSpectatorFrames()
     SpectatorStagePublisher::PublishFailure failure =
         SpectatorStagePublisher::PublishFailure::None;
     const bool sent = g_SpectatorPublisher.Publish(
-        g_Core.ConfirmedThroughAllRemotes(), g_SimFrame - 1,
+        g_Driver.ConfirmedFrame(), g_SimFrame - 1,
         [](std::uint32_t frame, std::array<FrameInput, MAX_PLAYERS> &inputs) {
             const auto decision = g_Core.PrepareFrame(frame);
             if (!decision.canAdvance || decision.predictedMask != 0)
@@ -1578,6 +1589,7 @@ bool Initialize()
         TH_BUTTON_DIRECTION | TH_BUTTON_FOCUS | TH_BUTTON_SHOOT | TH_BUTTON_SKIP;
     coreConfig.directionButtons = TH_BUTTON_DIRECTION;
     coreConfig.prediction = InputPrediction::ConfirmedHold;
+    g_Driver.Reset();
     if (!g_SpectatorMode && !g_Core.Reset(coreConfig))
         return false;
 
@@ -2011,7 +2023,7 @@ bool SendTailKeepalive()
     return SendScheduledLocalFrame(g_TestFrames - 1);
 }
 
-void PresentConfirmedMisses(std::uint32_t confirmedFrame, bool audible = true)
+void PresentConfirmedMisses(std::uint32_t confirmedFrame, bool audible)
 {
     if (SideEffects::ConsumeConfirmedMisses(g_SessionGeneration, confirmedFrame) && audible)
         g_SoundPlayer.PlaySoundByIdx(SOUND_PICHUN);
@@ -2344,8 +2356,6 @@ int SimulateFrame(std::uint32_t frame, const FrameDecision &decision, bool resim
     }
     if (captureRollback && !Th06Rollback::EndFrame())
         return -1;
-    if (!g_SpectatorMode && !g_Core.MarkSimulated(frame, decision))
-        return -1;
     if (g_SpectatorPublisherReady)
     {
         SpectatorStagePublisher::Frame record;
@@ -2528,34 +2538,30 @@ int SimulateFrame(std::uint32_t frame, const FrameDecision &decision, bool resim
     return result;
 }
 
-bool ReconcileRollback()
+bool StageDriver::Step(std::uint32_t frame, const FrameDecision &decision, bool replay)
 {
-    if (!g_Core.HasRollbackRequest())
-        return true;
-
-    const std::uint32_t rollback = g_Core.RollbackFrame();
-    const std::uint32_t last = g_Core.LastSimulatedFrame();
-    if (last == INVALID_FRAME || rollback > last)
+    if (!replay)
     {
-        // The corrected frame has not run yet. Its exact input will be used
-        // normally, so there is no state to rewind.
-        g_Core.ClearRollbackRequest();
-        return true;
+        PublishPeerDiagnostics(decision.predictedMask);
+        if (decision.predictedMask)
+            ++g_PredictedFrames;
     }
-    std::uint32_t replayFrom = rollback;
+    result = SimulateFrame(frame, decision, replay);
+    return result != 0 && result != -1;
+}
+
+FrameDriver::RestoreResult StageDriver::Restore(std::uint32_t rollback, std::uint32_t last,
+                                                std::uint32_t &replayFrom)
+{
     if (!Th06Rollback::RestoreTo(rollback, &replayFrom))
     {
         if (Th06Rollback::Failed())
-            return false;
-        // Stage changes deliberately invalidate the previous stage's journal.
-        // Match final sbrik's mature failure policy: do not freeze/end the
-        // whole session by retrying an impossible rewind forever. Continue on
-        // the current state and surface the abandoned correction in the log.
+            return RestoreResult::Failed;
+        // A stage transition retires the previous stage's journal.
         std::printf(
             "netplay lan stage: WARN rollback correction abandoned pending=%u last=%u\n",
             rollback, last);
-        g_Core.ClearRollbackRequest();
-        return true;
+        return RestoreResult::RetiredStage;
     }
     if (RollbackAuditEnabled())
     {
@@ -2611,23 +2617,16 @@ bool ReconcileRollback()
             if (!anyLocalOwnerDifference)
                 std::printf(" none");
             std::printf("\n");
-            return false;
+            return RestoreResult::Failed;
         }
     }
     ++g_RollbackCount;
     g_MaxRollbackSpan = std::max(g_MaxRollbackSpan, last - rollback + 1);
-    g_Core.ClearRollbackRequest();
+    return RestoreResult::Restored;
+}
 
-    for (std::uint32_t frame = replayFrom; frame <= last; ++frame)
-    {
-        const FrameDecision decision = g_Core.PrepareFrame(frame);
-        if (!decision.canAdvance)
-            return false;
-        const int result = SimulateFrame(frame, decision, true);
-        if (result == 0 || result == -1)
-            return false;
-    }
-
+void StageDriver::CommitCorrection()
+{
     // Ordinary resimulation SFX remain suppressed. Replay only the SFX IDs
     // produced by a corrected player Bomb's initial calc that were not already
     // heard on the original forward pass.
@@ -2640,7 +2639,6 @@ bool ReconcileRollback()
     char correctedBgmPath[256];
     if (SideEffects::ConsumeCorrectedBgmPlay(correctedBgmPath, sizeof(correctedBgmPath)))
         g_Supervisor.PlayAudio(correctedBgmPath);
-    return true;
 }
 } // namespace
 
@@ -2915,15 +2913,9 @@ int RunCalcChain()
         // deterministic session contract and exchanged READY.
         return CHAIN_CALLBACK_RESULT_CONTINUE;
     }
-    if (!ReconcileRollback())
+    if (!g_Driver.Reconcile())
     {
         Fail("rollback reconcile");
-        return -1;
-    }
-    PresentConfirmedMisses(g_Core.ConfirmedThroughAllRemotes());
-    if (!CaptureConfirmedReplayAuditFrames())
-    {
-        Fail("Replay confirmed input audit unavailable");
         return -1;
     }
     PublishConfirmedSpectatorFrames();
@@ -2960,9 +2952,8 @@ int RunCalcChain()
             return -1;
         }
 
-        // Frame zero is the session barrier. Receive every peer's real first
-        // input before gameplay advances. Later frames may use prediction.
-        if (g_SimFrame == 0 && g_Core.ConfirmedThroughAllRemotes() == INVALID_FRAME)
+        const auto advance = g_Driver.Advance(g_SimFrame, SharedUiNeedsConfirmedInputs());
+        if (advance == FrameDriver::AdvanceResult::WaitingForPeers)
         {
             if (UsePhysicalInput() && !g_PhysicalLoggedFrame0Wait)
             {
@@ -2984,42 +2975,27 @@ int RunCalcChain()
             return CHAIN_CALLBACK_RESULT_CONTINUE;
         }
 
-        // Ordinary Pause navigation/animation uses its existing snapshot.
-        // Screenshot setup, final resume/exit/restart and unsupported phases
-        // still require a contiguous actual prefix before external state moves.
-        if (SharedUiNeedsConfirmedInputs() &&
-            g_Core.ConfirmedThroughAllRemotes() < g_SimFrame)
+        if (advance == FrameDriver::AdvanceResult::Waiting)
             return CHAIN_CALLBACK_RESULT_CONTINUE;
-
-        const FrameDecision decision = g_Core.PrepareFrame(g_SimFrame);
-        if (!decision.canAdvance)
-            return CHAIN_CALLBACK_RESULT_CONTINUE;
-        PublishPeerDiagnostics(decision.predictedMask);
-        if (decision.predictedMask)
-            ++g_PredictedFrames;
-        const int result = SimulateFrame(g_SimFrame, decision, false);
-        if (result == 0 || result == -1)
-            return result;
-        ++g_SimFrame;
-        PresentConfirmedMisses(g_Core.ConfirmedThroughAllRemotes());
+        if (advance == FrameDriver::AdvanceResult::Stopped)
+            return g_Driver.result;
+        if (advance != FrameDriver::AdvanceResult::Advanced)
+        {
+            Fail("live frame advancement");
+            return -1;
+        }
         PublishConfirmedSpectatorFrames();
 #ifdef __EMSCRIPTEN__
         if (ProductionLanMode())
             EM_ASM({ globalThis.__eaglerNetplayLanFrame = $0; }, g_SimFrame);
 #endif
         g_LastTickAdvanced = true;
-        return result;
+        return g_Driver.result;
     }
 
-    if (!DrainPackets() || !ReconcileRollback())
+    if (!DrainPackets() || !g_Driver.Reconcile())
     {
         Fail("final reconcile");
-        return -1;
-    }
-    PresentConfirmedMisses(g_Core.ConfirmedThroughAllRemotes());
-    if (!CaptureConfirmedReplayAuditFrames())
-    {
-        Fail("Replay confirmed input audit unavailable");
         return -1;
     }
     // A low-rate tail keepalive is part of the protocol behavior, not a
