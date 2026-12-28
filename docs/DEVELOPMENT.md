@@ -1,6 +1,6 @@
 # th128 单机开发
 
-[作品入口](../README.md) | [适配检查](../ADAPTATION.md) | [单机验证范围](STATUS.md)
+[作品入口](../README.md) | [历史验收记录](../../../archive/port-verification-20261229/th128.md) | [单机验证范围](STATUS.md)
 
 `ports/th128` 是单机源码目录。C++ 核心负责固定步进、关卡、原版菜单和录像。浏览器 Runtime 负责画面、音频和输入。Launcher 管理导入、会话和退出。本作使用启动测试模式，常规站点构建不自动发布。
 
