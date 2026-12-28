@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:touhouonline/core/platform/native_room_port.dart';
+import 'package:touhouonline/features/game/data/desktop_runtime.dart';
 import 'package:touhouonline/features/game/data/game_resources.dart';
 import 'package:touhouonline/features/game/data/native_input.dart';
 import 'package:touhouonline/features/game/data/touch_preferences.dart';
@@ -23,41 +24,18 @@ class DesktopGameSession {
   static bool _running = false;
   static const _roomFramePrefix = 'EAGLER_ROOM ';
 
-  Future<File?> _entry(NativeLaunchProfile? profile) async {
-    if (profile == null) return null;
-    final folder = Directory('${root.path}/native-runtime/${profile.product}');
-    final path = 'bin/${profile.target}${Platform.isWindows ? '.exe' : ''}';
-    final entry = File(_nativePath('${folder.path}/$path'));
-    if (!await entry.exists()) return null;
-    // Room packages also carry the identity produced by CMake at install time.
-    final build = File('${folder.path}/native-build.json');
-    if (await build.exists()) {
-      try {
-        final identity = jsonDecode(await build.readAsString());
-        if (identity is! Map ||
-            identity['schema'] != 'eagler-touhou/native-build/1' ||
-            identity['product'] != profile.product ||
-            identity['entry'] != path ||
-            identity['bytes'] != await entry.length()) {
-          return null;
-        }
-      } on FormatException {
-        return null;
-      } on FileSystemException {
-        return null;
-      }
-    }
-    return entry;
-  }
-
   Future<NativeRoomBuild?> roomBuild(Game game) async {
-    final entry = await _entry(game.settings.runtime(true));
-    if (entry == null) {
+    final runtime = await DesktopRuntime.installed(
+      root,
+      game.settings.runtime(true),
+    );
+    if (runtime == null || runtime.generation == null) {
       debugPrint(
         'Room generation unavailable for ${game.id} | missing or invalid runtime',
       );
       return null;
     }
+    final entry = runtime.entry;
     final elapsed = Stopwatch()..start();
     Never fail(String reason, {int? code, String? error}) {
       final details = {
@@ -95,6 +73,9 @@ class DesktopGameSession {
       }
       if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(generation)) {
         fail('invalid_output', error: error);
+      }
+      if (generation != runtime.generation) {
+        fail('generation_mismatch');
       }
       final profile = File('${entry.parent.path}/native-room.json');
       if (!await profile.exists()) return (generation: generation, webRtc: null);
@@ -170,8 +151,18 @@ class DesktopGameSession {
     try {
       final profile = game.settings.runtime(multiplayer);
       if (profile == null) return false;
-      final entry = await _entry(profile);
-      if (entry == null) return false;
+      final runtime = await DesktopRuntime.installed(root, profile);
+      if (runtime == null) return false;
+      if (roomStart != null) {
+        if (!multiplayer || replayPath != null || runtime.generation == null) {
+          return false;
+        }
+        final room = roomStart['room'];
+        if (room is! Map || room['runtimeGeneration'] != runtime.generation) {
+          return false;
+        }
+      }
+      final entry = runtime.entry;
       final launch = roomStart == null ? '' : jsonEncode(roomStart);
       if (utf8.encode(launch).length > 32 * 1024) {
         throw PlatformException(code: 'invalid_launch');

@@ -1,8 +1,12 @@
 import 'dart:convert';
+import 'dart:ffi';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:touhouonline/features/game/data/desktop_game_session.dart';
+import 'package:touhouonline/features/game/data/desktop_runtime.dart';
 import 'package:touhouonline/features/game/data/game_preferences.dart';
 import 'package:touhouonline/shared/domain/game.dart';
 
@@ -230,6 +234,128 @@ void main() {
       expect(args.contains('--launcher-room'), isFalse);
     }
   });
+
+  test(
+    'room preparation checks the actual executable before running it',
+    () async {
+      final root = await Directory.systemTemp.createTemp('native-program-');
+      addTearDown(() => root.delete(recursive: true));
+      final session = DesktopGameSession(root: root);
+      for (final id in ['th09', 'th10']) {
+        final title = game(id);
+        final profile = title.settings.runtime(true)!;
+        final folder = Directory(
+          '${root.path}/native-runtime/${profile.product}',
+        );
+        final path = 'bin/${profile.target}';
+        final entry = File('${folder.path}/$path');
+        final marker = File('${folder.path}/started');
+        final generation = 'ab' * 32;
+        final program = "#!/bin/sh\ntouch '${marker.path}'\necho $generation\n";
+        await entry.create(recursive: true);
+        await entry.writeAsString(program);
+        expect((await Process.run('chmod', ['+x', entry.path])).exitCode, 0);
+        final target = Abi.current() == Abi.linuxArm64
+            ? 'linux-arm64'
+            : 'linux-x64';
+        final file = {
+          'path': path,
+          'bytes': await entry.length(),
+          'sha256': sha256.convert(await entry.readAsBytes()).toString(),
+        };
+        final build = File('${folder.path}/native-build.json');
+        final runtime = File('${folder.path}/native-runtime.json');
+        final receipt = {
+          'schema': 'eagler-touhou/native-build/1',
+          'product': profile.product,
+          'target': target,
+          'entry': path,
+          ...file,
+        };
+        final variant = {
+          'target': target,
+          'entry': path,
+          'files': [file],
+        };
+        final declaration = {
+          'schema': 'eagler-touhou/native-runtime/1',
+          'product': profile.product,
+          'variants': [variant],
+          'generation': 'cd' * 32,
+          'compatibility': {
+            'generation': generation,
+            'buildWords': [1, 2, 3],
+          },
+        };
+
+        Future<void> rejected() async {
+          expect(await session.roomBuild(title), isNull);
+          expect(await marker.exists(), isFalse);
+        }
+
+        await rejected();
+        await build.writeAsString(
+          jsonEncode({...receipt, 'target': 'windows-x64'}),
+        );
+        await rejected();
+        expect(await DesktopRuntime.installed(root, profile), isNull);
+        await build.writeAsString(jsonEncode(receipt));
+        expect(await DesktopRuntime.installed(root, profile), isNotNull);
+        await rejected();
+        await entry.writeAsString(program.replaceAll('ab', 'ef'));
+        expect(await DesktopRuntime.installed(root, profile), isNull);
+        await rejected();
+        await build.delete();
+        await runtime.writeAsString(jsonEncode(declaration));
+        await rejected();
+        await entry.writeAsString(program);
+        await runtime.writeAsString(
+          jsonEncode({...declaration, 'product': 'th16'}),
+        );
+        await rejected();
+        await runtime.writeAsString(
+          jsonEncode({
+            ...declaration,
+            'variants': [variant, variant],
+          }),
+        );
+        await rejected();
+        await runtime.writeAsString(jsonEncode(declaration));
+        expect(
+          await session.launch(
+            game: title,
+            multiplayer: true,
+            dataPath: 'data',
+            userDataPath: root.path,
+            preferences: {},
+            keyboard: '',
+            gamepads: const [],
+            locale: 'en',
+            roomStart: {
+              'room': {'runtimeGeneration': declaration['generation']!},
+            },
+          ),
+          isFalse,
+        );
+        expect(await marker.exists(), isFalse);
+        expect((await session.roomBuild(title))?.generation, generation);
+        expect(await marker.exists(), isTrue);
+        final withoutCompatibility = {...declaration}..remove('compatibility');
+        await runtime.writeAsString(jsonEncode(withoutCompatibility));
+        await expectLater(
+          session.roomBuild(title),
+          throwsA(
+            isA<PlatformException>().having(
+              (error) => error.details['reason'],
+              'reason',
+              'generation_mismatch',
+            ),
+          ),
+        );
+      }
+    },
+    skip: !Platform.isLinux,
+  );
 
   test(
     'Missing or mismatched installs fail before starting the executable',

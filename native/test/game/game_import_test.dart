@@ -133,6 +133,19 @@ void main() {
         expect(await File(runtime.data!).readAsBytes(), bytes);
       }
       expect(prompts, 1);
+      final installed = File(runtime.data!);
+      final corrupt = [...bytes]..last ^= 1;
+      await installed.writeAsBytes(corrupt);
+      expect(
+        await service.start(
+          game,
+          multiplayer: false,
+          isActive: () => true,
+          requestData: () async => false,
+        ),
+        isNull,
+      );
+      expect(await installed.readAsBytes(), corrupt);
     },
   );
 

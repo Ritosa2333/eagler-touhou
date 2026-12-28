@@ -81,9 +81,8 @@ class GameResources {
   Future<File?> installed(GameData? data) async {
     if (data == null) return null;
     final file = await _destination(data);
-    return await file.exists() && await file.length() == data.bytes
-        ? file
-        : null;
+    if (!await file.exists() || await file.length() != data.bytes) return null;
+    return await verifyFileDigest(file.path, data.sha256) ? file : null;
   }
 
   static Future<NativeGameResources> nativeMounts(
@@ -180,7 +179,7 @@ class GameResources {
         );
       }
       progress((phase: DataImportPhase.verifying, percent: null));
-      if (imported.hasData && !await _verifyData(draft.path, data.sha256)) {
+      if (imported.hasData && !await verifyFileDigest(draft.path, data.sha256)) {
         throw const GameDataImportException(DataImportError.checksum);
       }
       if (imported.components.isEmpty) return await draft.rename(target.path);
@@ -256,7 +255,8 @@ Future<Map<String, Object?>> _resourceIndex(Directory data) async {
   );
 }
 
-Future<bool> _verifyData(String path, String expected) => Isolate.run(() async {
-  final digest = await sha256.bind(File(path).openRead()).first;
-  return digest.toString() == expected;
-});
+Future<bool> verifyFileDigest(String path, String expected) =>
+    Isolate.run(() async {
+      final digest = await sha256.bind(File(path).openRead()).first;
+      return digest.toString() == expected;
+    });
