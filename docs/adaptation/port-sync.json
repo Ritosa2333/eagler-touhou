@@ -502,7 +502,7 @@
             "web/cpp/sdl/AudioDevice.cpp",
             "web/scripts/build-sdl.mjs"
           ],
-          "base": "9481ff5e802c2b16c2ca29f44054260e9061e888",
+          "base": "cb6a3687a761a2f4219845e716109fb909b05e71",
           "history": [
             {
               "kind": "manual",
@@ -514,6 +514,17 @@
                 "ports/th075-mp/web/scripts/build-sdl.mjs"
               ],
               "note": "音效预解码、WebSfx 输出、暂停销毁与头文件编译输入已对应迁入并完成两版编译。MP 网络与音频补缓冲块数保持各自策略。th075 使用目录同步记录，当前投影工具未提供该作导入锚点。"
+            },
+            {
+              "kind": "manual",
+              "base": "9481ff5e802c2b16c2ca29f44054260e9061e888",
+              "source": "cb6a3687a761a2f4219845e716109fb909b05e71",
+              "targetHead": "cb6a3687a761a2f4219845e716109fb909b05e71",
+              "paths": [
+                "ports/th075-mp/web/cpp/sdl/AudioDevice.cpp",
+                "ports/th075-mp/web/scripts/build-sdl.mjs"
+              ],
+              "note": "两侧共用萃梦想构建入口和 MusicFile.hpp 的缺曲处理。多人版保留按需取曲、解码器关闭时释放和重用已加载资源的逻辑。"
             }
           ]
         },
@@ -524,7 +535,7 @@
             "web/scripts/build-sdl.mjs",
             "web/sdl-runtime/shell.mjs"
           ],
-          "base": "e539bfc6088f53492d14db9dd158250b975e3222",
+          "base": "cb6a3687a761a2f4219845e716109fb909b05e71",
           "history": [
             {
               "kind": "manual",
@@ -562,6 +573,18 @@
                 "ports/th075-mp/web/sdl-runtime/shell.mjs"
               ],
               "note": "两侧接入 v2 字体语言包并拒绝 GG75，合并共享录像入口与编码表打包"
+            },
+            {
+              "kind": "manual",
+              "base": "e539bfc6088f53492d14db9dd158250b975e3222",
+              "source": "cb6a3687a761a2f4219845e716109fb909b05e71",
+              "targetHead": "cb6a3687a761a2f4219845e716109fb909b05e71",
+              "paths": [
+                "ports/th075-mp/portable/package-eagler.mjs",
+                "ports/th075-mp/web/scripts/build-sdl.mjs",
+                "ports/th075-mp/web/sdl-runtime/shell.mjs"
+              ],
+              "note": "共用编译与整包安装，两个入口固定各自模式。多人版已接 th075Resources 和异步录像步进，保留战斗加载截止时间、房间 HUD 与网络节拍。普通版扣除本地素材等待。"
             }
           ]
         },
@@ -608,7 +631,7 @@
             "README.md",
             "docs/DEVELOPMENT.md"
           ],
-          "base": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+          "base": "cb6a3687a761a2f4219845e716109fb909b05e71",
           "history": [
             {
               "kind": "manual",
@@ -621,6 +644,36 @@
                 "ports/th075-mp/docs/DEVELOPMENT.md"
               ],
               "note": "两侧验收记录分别归档，保留多人版开发入口与原有验证范围。普通版发布输入说明由普通目录维护。多人版沿用联机开发指南。"
+            },
+            {
+              "kind": "manual",
+              "base": "6c0febe350759d74de8161dcebe4fef96be7d37b",
+              "source": "cb6a3687a761a2f4219845e716109fb909b05e71",
+              "targetHead": "cb6a3687a761a2f4219845e716109fb909b05e71",
+              "paths": [
+                "ports/th075-mp/docs/DEVELOPMENT.md"
+              ],
+              "note": "两侧开发指南指向仓库级资源和动作检查。普通版记录同屏按键，联机版保留独立打包及观战入口。"
+            }
+          ]
+        },
+        "eagler-tests": {
+          "paths": [
+            "tests/eagler"
+          ],
+          "base": "cb6a3687a761a2f4219845e716109fb909b05e71",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "e3a5bd0a6ec4afedd526215938e1fbdab5752e87",
+              "source": "cb6a3687a761a2f4219845e716109fb909b05e71",
+              "targetHead": "cb6a3687a761a2f4219845e716109fb909b05e71",
+              "paths": [
+                "ports/th075-mp/tests/eagler/animation-presentation.cpp",
+                "ports/th075-mp/tests/eagler/animation-presentation.test.mjs",
+                "ports/th075-mp/tests/eagler/content-bundle.test.mjs"
+              ],
+              "note": "两侧资源测试合并到 tests/th075，动作样本共用两套引擎。多人入口覆盖两席准备、观众直接加入和回放边界。"
             }
           ]
         }
