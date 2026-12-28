@@ -7,7 +7,7 @@
 | 构建和组装 | [开发指南](../../ports/th128/docs/DEVELOPMENT.md) | [旧源码快照](BUILD.md)与[本地 v8](RUNTIME116_V8.md) |
 | 资源与存档 | [共用启动器](../../ports/th128/docs/WEB_DELIVERY.md) | [原 DAT 与 OGG 包](WEB_DELIVERY.md)、[早期页面](CURRENT_LAUNCHER_PAGE.md) |
 | 行为与录像 | [单机验证范围](../../ports/th128/docs/STATUS.md) | [原版录像片段](original-replay617.md)、[单机流程记录](acceptance-20261115.json) |
-| 练习与交互 | [适配检查](../../ports/th128/ADAPTATION.md) | [早期功能范围](WEB_FUNCTIONAL_SCOPE.md)、[练习实现历次记录](THPRAC128_CONSUMER_MATRIX.md) |
+| 练习与交互 | [适配检查](https://github.com/Ritosa2333/eagler-touhou/blob/25341aa6d8862736b70a4a50e9b06ea09e33b597/ports/th128/ADAPTATION.md) | [早期功能范围](WEB_FUNCTIONAL_SCOPE.md)、[练习实现历次记录](THPRAC128_CONSUMER_MATRIX.md) |
 | 多人 | [多人入口](../../ports/th128-mp/README.md) | [首版握手](MULTIPLAYER_RULES.md)、[逐帧输入](MULTIPLAYER_INPUT.md)、[重开](MULTIPLAYER_RESTART.md) |
 
 [原作品说明](https://github.com/Ritosa2333/eagler-touhou/blob/c1e6a0df9ed94fd88f7c6c50248d378163d610ef/ports/th128/README.md)保留交接时的工具链、辅助测试、性能记录与旧路径。测试使用的选段表和触控来源仍在作品目录。

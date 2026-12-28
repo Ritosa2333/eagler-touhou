@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import {spawnSync} from 'node:child_process';
 import {nodeChecks} from './required-tests.mjs';
 import {selectedPortGames} from './port-selection.mjs';
-import {STATUS_SCHEMA,checkStates,retainedVerification,validateStatusReport} from './status.mjs';
+import {STATUS_SCHEMA,validateStatusReport} from './status.mjs';
 import {builds,targets,dependencyRevision,sourceIdentity,inspectInputs} from './inputs.mjs';
 import {existsSync,mkdirSync,mkdtempSync,writeFileSync,rmSync,readFileSync} from 'node:fs';
 import {runtimeTestTargets, runtimeTargetKey} from './runtime-targets.mjs';
@@ -152,17 +152,6 @@ test('source identity normalizes line endings and preserves non-UTF-8 source byt
     assert.equal(dirname(directory),resolve(tmpdir()));rmSync(directory,{recursive:true,force:true});
   }
 });
-import {adaptationMarkdown,preserveManualEvidence,MANUAL_EVIDENCE,notApplicable} from '../docs/new-adaptation.mjs';
-
-test('regenerating source status preserves hand-written runtime acceptance records',()=>{
-  const generated=adaptationMarkdown({game:'th20',directory:'ports/th20',variants:['normal']});
-  const notes=`${MANUAL_EVIDENCE}\n\nDISPLAY-04: device, build identity, steps and evidence link\n`;
-  const updated=preserveManualEvidence(generated,`old generated table\n${notes}`);
-  assert.ok(updated.includes('| BUILD-01 |'));
-  assert.equal(updated.slice(updated.indexOf(MANUAL_EVIDENCE)),notes);
-  assert.equal(preserveManualEvidence(generated,''),generated);
-});
-
 test('single-game inspection is explicit and ordinary tests retain full coverage',()=>{
   assert.deepEqual(selectedPortGames(['th06','th07'],{}),['th06','th07']);
   assert.deepEqual(selectedPortGames(['th06','th07'],{EAGLER_PORT_CHECK_GAMES:'["th07"]'}),['th07']);
@@ -172,21 +161,18 @@ test('single-game inspection is explicit and ordinary tests retain full coverage
   assert.throws(()=>targets({game:'th20',variant:'multiplayer'}));
 });
 
-test('failed evidence wins, partial checks cannot complete an acceptance item',()=>{
-  const state=gates=>checkStates({port:{game:'th08'},variant:'normal',checks:[{id:'RUNTIME-06'}],gates,notApplicableFor:()=>null})['RUNTIME-06'].status;
-  const gate={id:'option-adapter',checks:['RUNTIME-06'],status:'passed'};
-  assert.equal(state([{...gate,complete:false}]),'待核对');
-  assert.equal(state([gate]),'已实现');
-  assert.equal(state([gate,{...gate,id:'native-endpoint',status:'failed'}]),'检查失败');
-});
-
-test('executed build evidence survives regeneration and expires when its source changes',()=>{
-  const gate={id:'compiled-runtime',checks:['BUILD-03'],level:'build',status:'passed',complete:true};
-  const previous={sourceDigest:'a'.repeat(64),gates:[gate]};
-  assert.deepEqual(retainedVerification(previous,'a'.repeat(64)),[gate]);
-  assert.deepEqual(retainedVerification(previous,'b'.repeat(64)),[]);
-  const state=checkStates({port:{game:'th08'},variant:'normal',checks:[{id:'BUILD-03'}],gates:[gate],notApplicableFor:()=>null});
-  assert.equal(state['BUILD-03'].status,'已验证');
+test('reports require independently verifiable build results and reasons for failures',()=>{
+  const target={game:'th08',variant:'normal',sourceDigest:'a'.repeat(64)};
+  const gate={id:'compiled-runtime',checks:['BUILD-03'],level:'build',status:'passed',
+    evidence:{sha256:'b'.repeat(64)},environment:{compiler:'clang'},command:['build']};
+  const check=entry=>validateStatusReport({schema:STATUS_SCHEMA,targets:[{...target,gates:[entry]}]},
+    {expectedTargets:[target]});
+  assert.deepEqual(check(gate),[]);
+  for (const key of ['evidence','environment','command']) {
+    assert.ok(check({...gate,[key]:undefined}).some(issue=>issue.includes('产物身份')));
+  }
+  assert.ok(check({...gate,status:'failed'}).some(issue=>issue.includes('失败依据')));
+  assert.deepEqual(check({...gate,status:'failed',error:'compilation failed',evidence:undefined}),[]);
 });
 
 test('dependency pins and local edits invalidate evidence while clean checkout state stays portable',()=>{
@@ -211,10 +197,6 @@ test('reports reject invented targets, duplicate gates and nonexistent acceptanc
   assert.ok(check([{...target,gates:[...target.gates,...target.gates]}]).some(issue=>issue.includes('重复')));
   assert.ok(check([{...target,gates:[{...target.gates[0],checks:['INPUT-99']}]}]).some(issue=>issue.includes('未登记适配')));
   assert.ok(check([{...target,sourceDigest:null}]).some(issue=>issue.includes('源码身份')));
-});
-
-test('th12 optional focus enhancement does not exempt required restart and always-hitbox behavior',()=>{
-  for(const variant of ['normal','multiplayer'])assert.equal(notApplicable({id:'RUNTIME-06'},'th12',variant),null);
 });
 
 test('th12 source identity includes the shipped SDL browser boundary in both variants',()=>{

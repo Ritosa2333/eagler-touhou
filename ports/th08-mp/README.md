@@ -6,7 +6,7 @@
 
 修复前录制的多人回放保留录制时的补弹行为，新对局使用修复后的行为。
 
-**适配明细：** [本游戏适配表](./ADAPTATION.md) · [全项目适配总览与分类](../../docs/adaptation/README.md)
+[历史验收记录](../../archive/port-verification-20261229/th08-mp.md) · [验收指南](../../docs/adaptation/README.md)
 
 ## 构建
 

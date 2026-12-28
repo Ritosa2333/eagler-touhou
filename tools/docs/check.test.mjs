@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { adaptationMarkdown, MANUAL_EVIDENCE, notApplicable, portDefinitions, preserveManualEvidence } from './new-adaptation.mjs';
+import { execFileSync } from 'node:child_process';
 import {
   assertIndexWriteAllowed,
   checkDocumentLinks,
@@ -12,7 +12,7 @@ import {
   extractRequiredBehaviorContracts,
   isDocumentationPath,
   renderDocumentIndex,
-  validateAdaptationMarkdown,
+  runChecks,
   validateChecklistContractMap,
   documentCategory,
   validateDocumentIndex,
@@ -21,13 +21,40 @@ import {
 const checklist = JSON.parse(readFileSync(new URL('../../docs/adaptation/checklist.json', import.meta.url), 'utf8'));
 const capabilitySource = readFileSync(new URL('../../launcher/src/contracts/adapter-capabilities.mts', import.meta.url), 'utf8');
 const requiredContracts = extractRequiredBehaviorContracts(capabilitySource);
-const port = portDefinitions().find(item => item.game === 'th06');
 
-test('TH05 source adaptation records cover both Runtime variants', () => {
-  const ports = portDefinitions();
-  assert.deepEqual(ports.filter(item => item.game === 'th05').map(({directory,variants}) => [directory,variants]),
-    [['ports/th05',['normal']],['ports/th05-mp',['multiplayer']]]);
-  assert.ok(ports.some(item => item.game === 'th06'));
+test('source owners share guides, with distinct entry documents for separate builds', t => {
+  const root = mkdtempSync(resolve(tmpdir(), 'port-docs-'));
+  t.after(() => rmSync(root, {recursive: true, force: true}));
+  execFileSync('git', ['init', '--quiet', root]);
+  const write = (path, content) => {
+    mkdirSync(resolve(root, path, '..'), {recursive: true});
+    writeFileSync(resolve(root, path), content);
+  };
+  write('docs/history/INDEX.md', '# History\n');
+  write('launcher/src/contracts/adapter-capabilities.mts', capabilitySource);
+  write('docs/adaptation/checklist.json', JSON.stringify(checklist));
+  for (const {id, file} of checklist.sections) {
+    write('docs/adaptation/' + file, checklist.checks.filter(check => check.section === id)
+      .map(check => '## ' + check.id).join('\n'));
+  }
+  const sourceBuild = {kind: 'node'};
+  write('tools/ports/workspace.json', JSON.stringify({repositories: {
+    th05: 'ports/th05', th05mp: 'ports/th05-mp', th06: 'ports/th06', th14: 'ports/th14',
+  }}));
+  write('tools/ports/runtime-builds.json', JSON.stringify({games: {
+    th05: {workspaceRepository: 'th05', sourceBuild, variants: {normal: {}, multiplayer: {workspaceRepository: 'th05mp'}}},
+    th06: {workspaceRepository: 'th06', sourceBuild, variants: {normal: {}, multiplayer: {sameSourceAs: 'normal'}}},
+    th14: {workspaceRepository: 'th14', builder: 'prebuilt', variants: {normal: {}}},
+  }}));
+  for (const owner of ['th05', 'th05-mp', 'th06']) write('ports/' + owner + '/README.md', '# ' + owner + '\n');
+  const result = runChecks({root, writeIndex: true});
+  assert.deepEqual(result.issues, []);
+  assert.equal(result.portCount, 3);
+  rmSync(resolve(root, 'ports/th05-mp/README.md'));
+  write('docs/adaptation/build.md', '# Build\n');
+  const {issues} = runChecks({root});
+  assert.ok(issues.some(issue => issue.includes('ports/th05-mp/README.md')));
+  assert.ok(issues.some(issue => issue.includes('BUILD-01')));
 });
 
 test('license inventory includes license directories and excludes notice code and generated HTML', () => {
@@ -84,57 +111,15 @@ test('authored player links resolve declared React Router pages while missing ro
   }
 });
 
-function rowWithStatus(markdown, id, variantColumn, status, note) {
-  const lines = markdown.split('\n');
-  const index = lines.findIndex(line => line.startsWith(`| ${id} |`));
-  assert.notEqual(index, -1, `row ${id} exists`);
-  const cells = lines[index].trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(cell => cell.trim());
-  cells[variantColumn + 2] = status;
-  if (note !== undefined) cells[cells.length - 1] = note;
-  lines[index] = `| ${cells.join(' | ')} |`;
-  return lines.join('\n');
-}
-
-test('generated adaptation table covers all 117 IDs and matches recipe columns', () => {
-  const markdown = adaptationMarkdown(port);
-  assert.deepEqual(validateAdaptationMarkdown(markdown, { port, checklist }), []);
-});
-
-for (const newline of ['\n', '\r\n']) test(`status refresh follows the existing ${newline === '\n' ? 'LF' : 'CRLF'} prefix and preserves manual evidence exactly`, () => {
-  const manual = `${MANUAL_EVIDENCE}\r\n\r\n## 运行验收记录\n保留原始字节\r\n`;
-  const existingPrefix = ['# 旧表', '旧内容', ''].join(newline);
-  const generated = `# 新表\n\n自动检查内容\n\n${MANUAL_EVIDENCE}\n\n默认人工记录\n`;
-  const existing = existingPrefix + manual;
-  const updated = preserveManualEvidence(generated, existing);
-  const generatedPrefix = generated.slice(0, generated.indexOf(MANUAL_EVIDENCE)).replace(/\r\n|\n/g, newline);
-  assert.equal(updated, generatedPrefix + manual);
-  assert.equal(updated.slice(updated.indexOf(MANUAL_EVIDENCE)), manual, 'the marker and manual section remain byte-for-byte identical');
-});
-
-test('cooperative multiplayer rules do not apply to TH09 versus mode', () => {
-  const checks = checklist.checks.filter(check => check.id.startsWith('MP-RULE-'));
-  assert.equal(checks.length, 5);
-  for (const check of checks) {
-    assert.equal(check.profile, 'multiplayer-cooperative');
-    assert.match(notApplicable(check, 'th09', 'multiplayer'), /不是合作玩法/);
-    assert.equal(notApplicable(check, 'th08', 'multiplayer'), null);
-    assert.equal(notApplicable(check, 'th09', 'normal'), '单人模式');
+test('essential behaviors apply across builds, cooperative checks stay scoped to cooperation', () => {
+  const byId = new Map(checklist.checks.map(check => [check.id, check]));
+  for (const id of ['RUNTIME-06', 'DISPLAY-02']) {
+    assert.ok(byId.has(id));
+    assert.equal(byId.get(id).profile, undefined);
   }
-});
-
-test('a missing checklist row fails', () => {
-  const markdown = adaptationMarkdown(port).replace(/^\| BUILD-01 \|.*\n/m, '');
-  assert.ok(validateAdaptationMarkdown(markdown, { port, checklist }).some(issue => issue.includes('缺少清单编号：BUILD-01')));
-});
-
-test('verified without an evidence link fails', () => {
-  const markdown = rowWithStatus(adaptationMarkdown(port), 'BUILD-01', 0, '已验证', '已完成');
-  assert.ok(validateAdaptationMarkdown(markdown, { port, checklist }).some(issue => issue.includes('已验证但没有证据链接')));
-});
-
-test('required high-refresh behavior cannot be marked not applicable', () => {
-  const markdown = rowWithStatus(adaptationMarkdown(port), 'DISPLAY-02', 0, '不适用', '本机不测高刷新');
-  assert.ok(validateAdaptationMarkdown(markdown, { port, checklist }).some(issue => issue.includes('DISPLAY-02/normal 不能标为“不适用”')));
+  for (const check of checklist.checks.filter(check => check.id.startsWith('MP-RULE-'))) {
+    assert.equal(check.profile, 'multiplayer-cooperative', check.id);
+  }
 });
 
 test('a newly declared required behavior must be mapped by the checklist', () => {

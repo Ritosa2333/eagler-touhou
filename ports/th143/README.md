@@ -1,6 +1,6 @@
 # 弾幕アマノジャク（TH143）
 
-[适配检查](ADAPTATION.md) · [来源登记](../../docs/migration/th143.md)
+[历史验收记录](../../archive/port-verification-20261229/th143.md) · [来源登记](../../docs/migration/th143.md)
 
 TH143 普通版使用 C++/WebAssembly 游戏核心与 WebGL 渲染，接入共享启动器的资源安装、设置、文件管理、成绩矩阵及录像播放器。维护者：[Idle233333](https://github.com/Idle233333)。
 

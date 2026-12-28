@@ -24,7 +24,7 @@
 | GitHub Actions | Linux x64 作业在 ubuntu-24.04、Linux arm64 作业在 ubuntu-24.04-arm，都在 Debian trixie 容器里用 g++ 14.2.0；Windows x64 作业在 windows-2022，MSVC 19.44.35230，Windows SDK 10.0.26100；Windows arm64 作业在 windows-11-vs2026-arm64，MSVC 19.52.37029 |
 | 本机 Windows 近似 | clang-cl 19.1.7（`--driver-mode=cl`）加 MSVC CRT 与 Windows SDK 10.0.26100 的头文件、导入库（xwin），x64 与 arm64 各构建七个核心（宿主关闭，参考用例开启）；x64 的参考用例在 Wine 10.0 下执行 |
 | 网络 | 房间用本机中继（`services/relay/src/netplay-relay.mjs`，127.0.0.1），玩家间走本机 UDP，不注入延迟与抖动。两名玩家与观战者各占一个核，中继与驱动占第四个核 |
-| 检查编号 | th16 的 [ADAPTATION.md](../../ports/th16/ADAPTATION.md)“运行验收记录” |
+| 检查编号 | th16 的 [ADAPTATION.md](https://github.com/Ritosa2333/eagler-touhou/blob/25341aa6d8862736b70a4a50e9b06ea09e33b597/ports/th16/ADAPTATION.md)“运行验收记录” |
 | 操作 | 各节写明步骤、输入与样本；驱动脚本、按键序列、预载库与容器镜像定义在证据包的 `drivers/`，预处理对照在 `drivers/preprocess/` |
 | 结果 | 见[结果](#结果)与各节的逐项数字；相对基线的差异写在 th13 回归摘要与 Web wasm32 回归两节 |
 | 附件 | 本目录的 JSON 与截图；驱动脚本、日志、逐帧 CSV 等见 [native-group-th13-th14-th16-th17-20261204-evidence.zip](native-group-th13-th14-th16-th17-20261204-evidence.zip) |

@@ -2,7 +2,7 @@
 
 本目录打包入口固定使用 TH10 产品身份，普通版与 MP 由显式构建参数选择。编译模块文件名可与其他作品相同。
 
-当前适配记录见[TH10 多人适配表](../ADAPTATION.md)。命令从仓库根目录运行；示例使用 PowerShell。
+过往构建的实测范围见[历史验收记录](../../../archive/port-verification-20261229/th10-mp.md)。命令从仓库根目录运行；示例使用 PowerShell。
 
 ## 构建并在 Launcher 启动
 

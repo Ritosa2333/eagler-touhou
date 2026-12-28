@@ -24,7 +24,7 @@
 
 需要直接更新 `main` 时，先推到 `ci/` 下的验证分支。同一个提交通过 `Checks` 后即可推到 `main`。
 
-共用网络测试覆盖自适应选路、旁观会话恢复、Replay 传输与播放桥；[合作菜单输入测试](../../common/tests/cooperative-menu-input-test.cpp)验证多席位按键边沿和状态恢复。common CTest 自动发现 `tests/`、`browser/`、`testkit/` 中的 Node 测试，包含回放时钟、旁观时间轴和采集文件校验。Launcher 的旁观往返与角色切换场景按产品目录的联机能力生成，夹具沿用目录中的网络策略。`shared-checks.json` 维护适配表编号与执行检查的映射，完整测试入口见[启动器测试](../../launcher/tests/README.md)。
+共用网络测试覆盖自适应选路、旁观会话恢复、Replay 传输与播放桥；[合作菜单输入测试](../../common/tests/cooperative-menu-input-test.cpp)验证多席位按键边沿和状态恢复。common CTest 自动发现 `tests/`、`browser/`、`testkit/` 中的 Node 测试，包含回放时钟、旁观时间轴和采集文件校验。Launcher 的旁观往返与角色切换场景按产品目录的联机能力生成，夹具沿用目录中的网络策略。`shared-checks.json` 将[验收清单](checklist.json)编号映射到执行检查，完整测试入口见[启动器测试](../../launcher/tests/README.md)。
 
 改键命令可用 `-- --game=th08 --variant=all` 选择单作，模式可选 `normal`、`multiplayer`、`all`。未指定作品时检查全部适用作品；新增作品对应现有接收代码布局时随配置纳入，其他布局在浏览器夹具中接入其生产模块。
 

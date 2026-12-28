@@ -56,7 +56,7 @@ node scripts/verify-offline-game-package.mjs /packages/th11.zip th11
 | TH10 | 自动对话的无参数 7/8/10 指令结束当前文本框，保留原始 timecode 与等待规则 |
 | TH11 | 用日文 `th11.dat`；故事走 `MSG_TH11`，结局走 `END_TH10`，对话 opcode 25 按 OP_DELETE 处理；7/8/9/11 的无参数结束指令要识别 |
 | TH15 | MSG、结局与 Ruby 标注分别测量；运行时文字宽度、气泡布局、注音位置使用相同度量接口 |
-| TH20 | 语言能力按产品与构建配方声明启用；实现状态与验证项见[适配表](../../ports/th20/ADAPTATION.md) |
+| TH20 | 语言能力按产品与构建配方声明启用；浏览器验证范围见[历史验收记录](../../archive/port-verification-20261229/th20.md) |
 
 TH11 对话保留 tabstop、对齐与临时字形样式：`<t$Suika >` 显示并定义宽度，后续 `<l$>` 使用该 tabstop。日文原文与有语言包的 UTF-8 路径都要核对场景服务到实际文字绘制的连接。
 
@@ -72,4 +72,4 @@ TH11 对话保留 tabstop、对齐与临时字形样式：`<t$Suika >` 显示并
 node tests/test-thcrap-timed-dialogue.mjs th11 /games/th11/th11.dat /prepared/th11-language /tools/thtk /validation/th11-dialogue
 ```
 
-随后打开真实 Runtime，逐项检查标题、菜单、剧情、结局、Music Room、符卡、长行与 Ruby。离线导入检查同时覆盖字体与语言资源。记录所用语言包哈希、场景和截图，填写[语言与练习适配表](../../docs/adaptation/localization.md)。
+随后打开真实 Runtime，逐项检查标题、菜单、剧情、结局、Music Room、符卡、长行与 Ruby。离线导入检查同时覆盖字体与语言资源。记录所用语言包哈希、场景和截图，按[语言与练习指南](../../docs/adaptation/localization.md)复验。

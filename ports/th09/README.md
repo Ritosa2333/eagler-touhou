@@ -2,7 +2,7 @@
 
 th09 支持网页运行与双人联机对战，普通版和多人版共用同一份游戏程序。另有 [Windows x64 原生构建](docs/DEVELOPMENT.md#windows-原生构建)支持本地游戏和 F2 房间联机。
 
-**适配明细：** [本游戏适配表](./ADAPTATION.md) | [全项目适配总览与分类](../../docs/adaptation/README.md)
+[历史验收记录](../../archive/port-verification-20261229/th09.md) | [验收指南](../../docs/adaptation/README.md)
 
 ## 联机蓄力
 

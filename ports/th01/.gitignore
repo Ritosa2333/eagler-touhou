@@ -87,7 +87,6 @@ th01-*-diagnostics.json
 !/tests/
 !/.gitattributes
 !/README-UPSTREAM.md
-!/ADAPTATION.md
 !/source-import.json
 !/docs/
 /build-eagler/

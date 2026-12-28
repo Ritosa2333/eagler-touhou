@@ -1,6 +1,6 @@
 # th04 | 从主启动器进入
 
-[适配检查](ADAPTATION.md) | [初次接入记录与存档位置](https://github.com/Ritosa2333/eagler-touhou/blob/ef16d244171253eed5dcb45958779d59ddc687fe/docs/migration/th04-eagler-20261025.md)
+[验收指南](../../docs/adaptation/README.md) | [初次接入记录与存档位置](https://github.com/Ritosa2333/eagler-touhou/blob/ef16d244171253eed5dcb45958779d59ddc687fe/docs/migration/th04-eagler-20261025.md)
 
 普通版和两人、三人合作共用这个目录。主启动器管理安装与房间。要直接运行原仓库的网页，见[独立试玩](README-UPSTREAM.md)。
 

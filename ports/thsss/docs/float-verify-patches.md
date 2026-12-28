@@ -1,6 +1,6 @@
 # VERIFY 浮点对齐补丁（遗留）
 
-[适配表 VERIFY](../ADAPTATION.md#验证与交付) | [补丁目录](../patches/) | [改游戏逻辑](../README-UPSTREAM.md#改游戏逻辑)
+[回放验证指南](../../../docs/adaptation/validation.md#verify-08) | [补丁目录](../patches/) | [改游戏逻辑](../README-UPSTREAM.md#改游戏逻辑)
 
 本作 Runtime 自 `vendor/THSSS.exe` 的 IL 反编译还原，逻辑面与零售版同源。为把 WASM 候选与零售 x87 路径做逐帧 VERIFY，曾在 `BaseObject` 上补了两道 float32 舍入，专门收口角度／瞄准路径上的精度差。
 

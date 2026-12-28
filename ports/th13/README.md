@@ -3,7 +3,7 @@
 C++ / SDL3 / Emscripten 网页实现，行为还原对齐原版 th13.exe（v1.00c）。
 
 - 开发流程：[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)
-- 适配验收记录：[ADAPTATION.md](ADAPTATION.md)
+- [历史验收记录](../../archive/port-verification-20261229/th13.md)
 - UI 基座方案：[docs/plans/ui-base.md](docs/plans/ui-base.md)
 - 原版资源由使用者本地提供，仓库不携带任何原版文件
 

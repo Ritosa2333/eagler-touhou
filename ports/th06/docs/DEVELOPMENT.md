@@ -1,6 +1,6 @@
 # TH06 开发指南
 
-当前适配记录见[TH06 适配表](../ADAPTATION.md)。以下命令均从仓库根目录运行；示例使用 PowerShell。
+过往构建的实测范围见[历史验收记录](../../../archive/port-verification-20261229/th06.md)。以下命令均从仓库根目录运行；示例使用 PowerShell。
 
 ## 构建并在 Launcher 启动
 

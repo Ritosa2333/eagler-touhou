@@ -2,7 +2,7 @@
 
 本目录包含 TH10 的 C++ / SDL3 Web 实现。普通版 Runtime 配方启用 thprac 与 thcrap；多人源码位于 `ports/th10-mp/`。
 
-**适配明细：** [本游戏适配表](./ADAPTATION.md) · [全项目适配总览与分类](../../docs/adaptation/README.md)
+[历史验收记录](../../archive/port-verification-20261229/th10.md) · [验收指南](../../docs/adaptation/README.md)
 
 ## 构建
 

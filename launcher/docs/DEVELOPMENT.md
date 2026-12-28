@@ -96,7 +96,7 @@ bun run build
 bun run test
 ```
 
-游戏行为按本作 `ADAPTATION.md` 逐项验证。需要核心模块、服务或真实浏览器测试时，按[测试入口](../tests/README.md)准备其输入并运行对应命令。
+游戏行为按[验收指南](../../docs/adaptation/README.md)从共享入口验证。需要核心模块、服务或真实浏览器测试时，按[测试入口](../tests/README.md)准备其输入并运行对应命令。
 
 ## th09mp 评分原型
 

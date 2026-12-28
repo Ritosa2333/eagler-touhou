@@ -7,7 +7,7 @@ uth05win 的原生 C++ 游戏逻辑直接运行于 WebAssembly／WebGL，接入�
 - uth05win 原版 SE 音效，PR #143 的原版 BGM 与“幺乐团专辑版”；Music Room 保留 TH01–05 的 107 首曲目。
 - 原生 Replay 和触控位移记录，支持启动器的录像工作区。
 
-[构建与开发](docs/DEVELOPMENT.md) | [适配表](ADAPTATION.md) | [上游说明](README-UPSTREAM.md) | [练习功能](docs/DEVELOPMENT.md#练习入口)
+[构建与开发](docs/DEVELOPMENT.md) | [历史验收记录](../../archive/port-verification-20261229/th05.md) | [上游说明](README-UPSTREAM.md) | [练习功能](docs/DEVELOPMENT.md#练习入口)
 
 源码来源为 [Goan114/uth05win-vibe](https://github.com/Goan114/uth05win-vibe)，音频与资源分离方案参考 [PR #143](https://github.com/Ritosa2333/eagler-touhou/pull/143)。GPL-3.0，详见 [LICENSE](LICENSE)。原版资源由使用者提供，制备结果与下载缓存写入被忽略的 `artifacts/`。
 

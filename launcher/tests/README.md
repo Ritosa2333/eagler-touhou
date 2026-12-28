@@ -88,7 +88,7 @@ Node 测试使用锁定的 `puppeteer-core`，通过 `EAGLER_CHROME_PATH` 或标
 
 ## 记录结果
 
-记录测试名称、作品与模式、构建标识、浏览器、输入夹具和结果。游戏行为填写本作 `ADAPTATION.md`；[验证模板](../../docs/adaptation/record-template.md)用于保存操作和附件。截图、日志和录屏以链接附在对应条目中。
+记录测试名称、作品与模式、构建标识、浏览器、输入夹具和结果。用[验证模板](../../docs/adaptation/record-template.md)保存操作和附件。截图、日志和录屏以链接附在对应条目中。
 
 ## 资源切换与房间返回
 

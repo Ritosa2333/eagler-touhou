@@ -3,8 +3,7 @@ import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, extname, posix, relative, resolve, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { adaptationMarkdown, notApplicable, portDefinitions } from './new-adaptation.mjs';
-import {checkStates, readStatusReport, validateStatusReport} from '../ports/status.mjs';
+import { gameSources, readRuntimeSources } from '../ports/runtime-sources.mjs';
 
 const PROJECT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const INDEX_PATH = 'docs/INDEX.md';
@@ -15,9 +14,8 @@ const REQUIRED_MANUAL_CHECKS = [
   ...Array.from({ length: 6 }, (_, index) => `RUNTIME-${String(index + 1).padStart(2, '0')}`),
   ...Array.from({ length: 5 }, (_, index) => `MP-RULE-${String(index + 1).padStart(2, '0')}`),
 ];
-const STATES = new Set(['待核对', '进行中', '待验证', '已实现', '已验证', '检查失败', '不适用']);
 const DOCUMENT_EXTENSIONS = new Set(['.md', '.markdown', '.mdx', '.rst', '.adoc', '.asciidoc']);
-const CATEGORY_ORDER = ['项目入口', '文档总表', '适配指南', '作品入口', '作品适配表', '作品源码文档', '公共库', 'Launcher', 'Relay 服务', 'TURN 服务', 'Telemetry 服务', '服务', '开发工具', '架构说明', '生成报告', '迁移记录', '历史记录', '许可证与声明', '协作约定', 'CI 与协作模板', '项目文档', '其他说明'];
+const CATEGORY_ORDER = ['项目入口', '文档总表', '适配指南', '作品入口', '作品源码文档', '公共库', 'Launcher', 'Relay 服务', 'TURN 服务', 'Telemetry 服务', '服务', '开发工具', '架构说明', '生成报告', '迁移记录', '历史记录', '许可证与声明', '协作约定', 'CI 与协作模板', '项目文档', '其他说明'];
 const INSTRUCTION_TEXT_NAMES = /^(?:agents?|workspace|license|licence|copying|notice|readme|contribut(?:ing|ors?)|install(?:ation)?|setup|build|development|instructions?|guide|manual|documentation|security|support|usage|faq|changelog|changes|history|authors?|acknowledg(?:e)?ments?)(?:[._ -].*)?\.txt$/i;
 const LICENSE_TEXT_NAME = /(?:^|[._ -])(?:license|licence|copying|notices?|ofl)(?:[._ -]|$)/i;
 const NUMERIC_DUMP_NAME = /^(?:\d+(?:[._-]\d+)*|[a-f0-9]{32,})\.txt$/i;
@@ -216,98 +214,6 @@ function cellsFromTableLine(line) {
 function isTableSeparator(line) {
   const cells = cellsFromTableLine(line);
   return Boolean(cells?.length && cells.every(cell => /^:?-{3,}:?$/.test(cell)));
-}
-
-function parseAdaptationTables(markdown) {
-  const lines = markdown.split(/\r?\n/);
-  const tables = [];
-  for (let i = 0; i < lines.length; i++) {
-    const headers = cellsFromTableLine(lines[i]);
-    if (!headers || headers[0] !== '编号' || headers[1] !== '检查项') continue;
-    const table = { line: i + 1, headers, rows: [] };
-    if (!isTableSeparator(lines[i + 1] ?? '')) {
-      table.separatorMissing = true;
-    } else {
-      i += 2;
-      for (; i < lines.length; i++) {
-        const cells = cellsFromTableLine(lines[i]);
-        if (!cells) { i--; break; }
-        if (isTableSeparator(lines[i])) continue;
-        table.rows.push({ line: i + 1, cells });
-      }
-    }
-    tables.push(table);
-  }
-  return tables;
-}
-
-function usefulReason(text) {
-  const normalized = text.replace(/[`*_]/g, '').trim();
-  return normalized.length > 0 && !/^(?:[—–-]|n\/?a)$/i.test(normalized);
-}
-
-export function validateAdaptationMarkdown(markdown, { port, checklist, notApplicableFor = notApplicable, evidence }) {
-  const issues = [];
-  const tables = parseAdaptationTables(markdown);
-  const expectedVariants = port.variants;
-  const expectedById = new Map(checklist.checks.map(check => [check.id, check]));
-  const seen = new Set();
-  if (!tables.length) return [`${port.directory}/ADAPTATION.md 缺少检查表。`];
-
-  for (const table of tables) {
-    const expectedHeaders = [...expectedVariants, '记录'];
-    const actualHeaders = table.headers.slice(2);
-    if (table.separatorMissing) issues.push(`${port.directory}/ADAPTATION.md:${table.line} 缺少表格分隔行。`);
-    if (actualHeaders.length !== expectedHeaders.length || actualHeaders.some((header, index) => header !== expectedHeaders[index])) {
-      issues.push(`${port.directory}/ADAPTATION.md:${table.line} 表头应为 ${expectedHeaders.join(' | ')}，实际为 ${actualHeaders.join(' | ')}。`);
-    }
-    for (const row of table.rows) {
-      const id = row.cells[0];
-      if (row.cells.length !== table.headers.length) {
-        issues.push(`${port.directory}/ADAPTATION.md:${row.line} ${id || '(空编号)'} 列数与表头不一致。`);
-        continue;
-      }
-      const check = expectedById.get(id);
-      if (!check) {
-        issues.push(`${port.directory}/ADAPTATION.md:${row.line} 存在未知编号：${id || '(空)'}`);
-        continue;
-      }
-      if (seen.has(id)) issues.push(`${port.directory}/ADAPTATION.md:${row.line} 编号重复：${id}`);
-      seen.add(id);
-      const note = row.cells.at(-1) ?? '';
-      for (let column = 0; column < expectedVariants.length; column++) {
-        const variant = expectedVariants[column];
-        const status = row.cells[column + 2];
-        if (evidence && (['已实现','检查失败'].includes(status) || id==='BUILD-01') && evidence[variant]?.[id]?.status !== status)
-          issues.push(`${port.directory}/ADAPTATION.md:${row.line} ${id}/${variant} 与执行结果不一致。`);
-        if (!STATES.has(status)) {
-          issues.push(`${port.directory}/ADAPTATION.md:${row.line} ${id}/${variant} 状态无效：${status}`);
-          continue;
-        }
-        const reason = notApplicableFor(check, port.game, variant);
-        if (reason && status !== '不适用') {
-          issues.push(`${port.directory}/ADAPTATION.md:${row.line} ${id}/${variant} 应标为“不适用”：${reason}`);
-        }
-        if (status === '不适用') {
-          if (reason) {
-            if (!note.includes(reason)) issues.push(`${port.directory}/ADAPTATION.md:${row.line} ${id}/${variant} 需记录配方原因“${reason}”。`);
-          } else if (check.contract) {
-            issues.push(`${port.directory}/ADAPTATION.md:${row.line} 必需能力 ${id}/${variant} 不能标为“不适用”。`);
-          } else if (!usefulReason(note)) {
-            issues.push(`${port.directory}/ADAPTATION.md:${row.line} ${id}/${variant} 标为“不适用”时必须填写原因。`);
-          }
-        }
-        if (status === '已验证' && extractDocumentLinks(note, '.md').length === 0) {
-          issues.push(`${port.directory}/ADAPTATION.md:${row.line} ${id}/${variant} 已验证但没有证据链接。`);
-        }
-      }
-    }
-  }
-
-  for (const id of expectedById.keys()) {
-    if (!seen.has(id)) issues.push(`${port.directory}/ADAPTATION.md 缺少清单编号：${id}`);
-  }
-  return issues;
 }
 
 function blankLines(value) { return value.replace(/[^\n]/g, ' '); }
@@ -671,7 +577,6 @@ export function documentCategory(path) {
   if (path.startsWith('docs/history/')) return '历史记录';
   if (path.startsWith('docs/migration/')) return '迁移记录';
   if (path.startsWith('docs/architecture/')) return '架构说明';
-  if (path.startsWith('ports/') && name.toUpperCase() === 'ADAPTATION.MD') return '作品适配表';
   if (/^ports\/[^/]+\/README(?:\.[^.]+)?\.md$/i.test(path) || path === 'ports/README.md') return '作品入口';
   if (path.startsWith('ports/')) return '作品源码文档';
   if (path.startsWith('common/')) return '公共库';
@@ -800,40 +705,40 @@ function checklistData(root) {
   return { checklist, requiredContracts: extractRequiredBehaviorContracts(source) };
 }
 
-function adaptationChecks(root, allPaths, checklist) {
-  const issues = [];
-  const ports = portDefinitions();
-  const report = readStatusReport(root);
-  const expectedTargets = ports.flatMap(port=>port.variants.map(variant=>({game:port.game,variant})));
-  issues.push(...validateStatusReport(report,{expectedTargets,checkIds:new Set(checklist.checks.map(check=>check.id))}));
-  for (const port of ports) {
-    const evidence = Object.fromEntries(port.variants.map(variant=>{
-      const record=report?.targets?.find(target=>target.game===port.game && target.variant===variant);
-      return [variant,checkStates({port,variant,checks:checklist.checks,gates:record?.gates ?? [],notApplicableFor:notApplicable})];
-    }));
-    for (const filename of ['README.md', 'ADAPTATION.md']) {
-      const path = `${port.directory}/${filename}`;
-      const content = readRepositoryFile(root, path, allPaths);
-      if (content === null) {
-        issues.push(`${path} 不在工作区或 Git index 中。`);
+function checkGuides(checklist, documents, issues) {
+  const guides = new Map();
+  for (const {id, file} of checklist.sections) {
+    const path = posix.join(posix.dirname(CHECKLIST_PATH), file);
+    const guide = documents.find(document => document.path === path);
+    if (!guide?.content) issues.push('缺少检查指南 ' + path);
+    if (guides.has(id)) issues.push('检查指南分组重复 ' + id);
+    guides.set(id, documentAnchors(guide?.content ?? ''));
+  }
+  for (const {section, id} of checklist.checks) {
+    if (!guides.get(section)?.has(id?.toLowerCase())) issues.push('检查指南缺少对应章节 ' + id);
+  }
+}
+
+function checkSourceReadmes(root, allPaths, issues) {
+  const sources = readRuntimeSources(root);
+  const owners = new Map();
+  for (const game of Object.keys(sources.builds.games)) {
+    for (const { directory, recipe } of gameSources(game, sources)) {
+      if (!recipe) continue;
+      if (!/^ports\/[\w-]+$/.test(directory)) {
+        issues.push(game + ' 缺少有效的 ports/ 源码目录。');
         continue;
       }
-      if (filename === 'README.md') {
-        const hasVisibleAdaptationLink = extractDocumentLinks(content, '.md').some(link => {
-          if (link.line > 15) return false;
-          if (!/(?:适配|adaptation)/i.test(link.label)) return false;
-          const parts = targetParts(link.target);
-          if (parts.invalidEncoding || !parts.path) return false;
-          const resolved = posix.normalize(posix.join(posix.dirname(path), parts.path));
-          return resolved === `${port.directory}/ADAPTATION.md`;
-        });
-        if (!hasVisibleAdaptationLink) issues.push(`${path} 顶部缺少指向 ADAPTATION.md 的明显适配链接。`);
-      } else {
-        issues.push(...validateAdaptationMarkdown(content, { port, checklist, evidence }));
-      }
+      const owner = owners.get(directory);
+      if (owner && owner !== game) issues.push(directory + ' 同时归属两个作品。');
+      owners.set(directory, game);
     }
   }
-  return issues;
+  for (const directory of owners.keys()) {
+    const path = directory + '/README.md';
+    if (readRepositoryFile(root, path, allPaths) === null) issues.push(path + ' 不在工作区或 Git index 中。');
+  }
+  return owners.size;
 }
 
 function addDocumentLinkChecks(root, allPaths, documents) {
@@ -879,13 +784,14 @@ export function runChecks({ root = PROJECT_ROOT, writeIndex: shouldWriteIndex = 
     writeIndex(root, documents);
   }
 
-  issues.push(...adaptationChecks(root, state.allPaths, checklist));
+  const portCount = checkSourceReadmes(root, state.allPaths, issues);
   const progressRenderer = resolve(root, 'tools/docs/render-touhou-progress.mjs');
   if (existsSync(progressRenderer) && existsSync(resolve(root, 'docs/TOUHOU_PROGRESS.md'))) {
     const progress = spawnSync(process.execPath, [progressRenderer, '--check'], {cwd: root, encoding: 'utf8'});
     if (progress.error || progress.status !== 0) issues.push(`进度图检查失败：${progress.error?.message ?? progress.stderr.trim()}`);
   }
   const documents = collectDocuments(root, state.allPaths);
+  checkGuides(checklist, documents, issues);
   issues.push(...addDocumentLinkChecks(root, state.allPaths, documents));
   const indexContent = readRepositoryFile(root, INDEX_PATH, state.allPaths);
   if (indexContent === null) {
@@ -893,7 +799,7 @@ export function runChecks({ root = PROJECT_ROOT, writeIndex: shouldWriteIndex = 
   } else {
     issues.push(...validateDocumentIndex(indexContent, new Set(documents.map(document => document.path))));
   }
-  return { issues, documentCount: documents.length, sparse: state.sparse, portCount: portDefinitions().length };
+  return { issues, documentCount: documents.length, sparse: state.sparse, portCount };
 }
 
 function usage() {
@@ -901,7 +807,7 @@ function usage() {
     'node tools/docs/check.mjs',
     'node tools/docs/check.mjs --write-index',
     '',
-    '统一检查每个 Runtime 构建目录的 README / ADAPTATION 表、能力契约覆盖、全仓文档链接与 docs/INDEX.md。',
+    '统一检查每个 Runtime 构建目录的 README、能力契约覆盖、全仓文档链接与 docs/INDEX.md。',
   ].join('\n');
 }
 

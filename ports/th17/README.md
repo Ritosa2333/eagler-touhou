@@ -3,7 +3,7 @@
 日文 1.00b 的 C++ / SDL3 / WebGL2 移植接入共用启动器。游戏逻辑与平台层在 `web/cpp/`，构建和渲染支持在 `portable/`。
 
 - [开发与构建](docs/DEVELOPMENT.md)
-- [逐项适配](ADAPTATION.md)
+- [历史验收记录](../../archive/port-verification-20261229/th17.md)
 - [开发交付来源与迁移清单](../../docs/migration/th17-eagler-20261030.json)
 - [原交付验证范围](../../archive/th17-development-20261030/README.md)
 - [Windows 回放与计时](../../archive/th17-windows-native-20261128/README.md)

@@ -1,6 +1,6 @@
 # 东方星莲船多人合作版
 
-[开发指南](docs/DEVELOPMENT.md) | [适配与验证](ADAPTATION.md) | [工作区](../../WORKSPACE.md)
+[开发指南](docs/DEVELOPMENT.md) | [历史验收记录](../../archive/port-verification-20261229/th12-mp.md) | [工作区](../../WORKSPACE.md)
 
 SDL 应用拥有正式多人入口的画面、菜单、声音、换面及结局／成绩流程，链接本目录多人核心。浏览器边界保留启动器 RPC、WebRTC、安装资源和存档；输入确认、回滚和已确认录像继续由 C++ Session 管理。
 

@@ -4,4 +4,4 @@
 
 `docs/`、`reference/`、`verification/` 与旧交付说明记录 2026-10-27 及之前构建的实验、路线和测试环境。历史文本中的路径按原交付工作区解释；其记录对应原构建身份。`legacy-tests/` 保存原独立启动器的检查入口。
 
-当前源码、Runtime 协议、资源准备与构建入口见 [TH17 开发指南](../../ports/th17/docs/DEVELOPMENT.md)。新构建验证写入仓库的 `artifacts/validation/`，当前适配情况见 [适配表](../../ports/th17/ADAPTATION.md)。
+当前源码、Runtime 协议、资源准备与构建入口见 [TH17 开发指南](../../ports/th17/docs/DEVELOPMENT.md)。新构建验证写入仓库的 `artifacts/validation/`，当前适配情况见 [适配表](https://github.com/Ritosa2333/eagler-touhou/blob/25341aa6d8862736b70a4a50e9b06ea09e33b597/ports/th17/ADAPTATION.md)。

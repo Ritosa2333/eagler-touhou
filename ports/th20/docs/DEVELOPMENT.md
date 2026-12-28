@@ -1,6 +1,6 @@
 # TH20 开发指南
 
-[适配记录](../ADAPTATION.md) · [源码目录](../../../docs/architecture/source-layout.md) · [共用构建步骤](../../../docs/adaptation/build.md)
+[历史验收记录](../../../archive/port-verification-20261229/th20.md) · [源码目录](../../../docs/architecture/source-layout.md) · [共用构建步骤](../../../docs/adaptation/build.md)
 
 TH20 使用 SDL3、WebGL2、FreeType 和 CP932 字符映射。游戏模块在 `src/`，浏览器平台层与 Runtime 在 `web/`，构建和资源准备使用共用启动器入口。
 
@@ -34,4 +34,4 @@ node launcher/scripts/prepare-th20-content.mjs --original=/path/to/TH20 --output
 npm run ports:check -- --game=th20 --variant=normal
 ```
 
-检查读取真实构建入口的编译输入，执行协议、输入、显示节奏及共用模块检查。各项结果及后续运行验收写入[适配记录](../ADAPTATION.md)。Replay 的本作映射由 `tools/replay-verifier/` 维护，共用采集与比较工具见[Replay 验证器](../../../common/testkit/replay-verifier/README.md)。源码导入与旧工作流可从[固定历史入口](../../../docs/history/README.md)查询。
+检查读取真实构建入口的编译输入，执行协议、输入、显示节奏及共用模块检查。各项结果及后续运行验收写入[历史验收记录](../../../archive/port-verification-20261229/th20.md)。Replay 的本作映射由 `tools/replay-verifier/` 维护，共用采集与比较工具见[Replay 验证器](../../../common/testkit/replay-verifier/README.md)。源码导入与旧工作流可从[固定历史入口](../../../docs/history/README.md)查询。

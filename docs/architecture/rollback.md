@@ -117,7 +117,7 @@ TH08 的受控分析中，fixture 的 `Update` 大部分成本来自 Bullet job�
 
 TH08 MP 的活动索引在 Item 更新后、Bullet/Laser 更新前重建，替换每名玩家每次扫描 192 个取消区域槽的路径。正向执行与重模拟逐帧刷新索引，其生命周期覆盖这些游戏任务，存档保存原始游戏状态。目标筛选只在瞄准 extra 实际需要时运行；远距离碰撞拒绝保留精确几何回退。
 
-历史受控基准采用 4 倍 CPU 限速：2P Update 从 6.40 ms 降至 2.40 ms，3P 从 8.96 ms 降至 2.92 ms。该基准用同世界、同输入比较更新路径；设备与发布验收按适配表覆盖手机、长流程和音频。完整测量记录见 [TH08 Update 复用报告](https://github.com/Ritosa2333/eagler-touhou/blob/991e7cdf9060252e022eba25431254c6a0ce73e9/launcher/docs/playbooks/rollback/th08-mp-base-update-reuse-2026-09-27.md)。
+历史受控基准采用 4 倍 CPU 限速：2P Update 从 6.40 ms 降至 2.40 ms，3P 从 8.96 ms 降至 2.92 ms。该基准用同世界、同输入比较更新路径；设备与发布验收覆盖手机、长流程和音频。完整测量记录见 [TH08 Update 复用报告](https://github.com/Ritosa2333/eagler-touhou/blob/991e7cdf9060252e022eba25431254c6a0ce73e9/launcher/docs/playbooks/rollback/th08-mp-base-update-reuse-2026-09-27.md)。
 
 ### TH09：保持已采样输入，恢复安排不制造额外延迟
 
@@ -154,7 +154,7 @@ th15 的实时联机循环复用公共 `PendingFrameSchedule`。缺包保留当�
 6. 对稀疏池捕获或 coalesced restore 保留密集字节路径作 oracle；比较完整对象字节和最终规范世界。
 7. 只有帧日志、输出提交和资源退休三个边界一致后，再测捕获 CPU、恢复字节、重模拟帧数和 Present 间隔。
 
-仓库内可直接定位的验证入口包括公共 [`rollback-journal-test.cpp`](../../common/tests/rollback-journal-test.cpp)、[`netplay-input-test.cpp`](../../common/tests/netplay-input-test.cpp)、[`confirmed-input-clock-test.cpp`](../../common/tests/confirmed-input-clock-test.cpp)，TH08 [`network-frame-schedule-test.cpp`](../../ports/th08-mp/tests/network-frame-schedule-test.cpp)，以及 TH09 [`frame-schedule.cpp`](../../ports/th09/web/tests/multiplayer/frame-schedule.cpp)、[`after-present.cpp`](../../ports/th09/web/tests/multiplayer/after-present.cpp)、[`output-history-browser.mjs`](../../ports/th09/web/tests/multiplayer/output-history-browser.mjs)。运行后将提交、输入、环境和结果链接填入本作 `ADAPTATION.md`。
+仓库内可直接定位的验证入口包括公共 [`rollback-journal-test.cpp`](../../common/tests/rollback-journal-test.cpp)、[`netplay-input-test.cpp`](../../common/tests/netplay-input-test.cpp)、[`confirmed-input-clock-test.cpp`](../../common/tests/confirmed-input-clock-test.cpp)，TH08 [`network-frame-schedule-test.cpp`](../../ports/th08-mp/tests/network-frame-schedule-test.cpp)，以及 TH09 [`frame-schedule.cpp`](../../ports/th09/web/tests/multiplayer/frame-schedule.cpp)、[`after-present.cpp`](../../ports/th09/web/tests/multiplayer/after-present.cpp)、[`output-history-browser.mjs`](../../ports/th09/web/tests/multiplayer/output-history-browser.mjs)。按[运行验收模板](../adaptation/record-template.md)记录提交、输入、环境和结果链接。
 
 ## 症状、原因与检查点
 

@@ -1,6 +1,6 @@
 # th16 | 东方天空璋
 
-[适配检查](ADAPTATION.md) | [当前验证范围](docs/plans/roadmap.md) | [开发指南](docs/DEVELOPMENT.md)
+[历史验收记录](../../archive/port-verification-20261229/th16.md) | [当前验证范围](docs/plans/roadmap.md) | [开发指南](docs/DEVELOPMENT.md)
 
 本作依据日文原版 v1.00a 还原。网页与桌面共用 C++ 游戏逻辑。对照时先确定入口。独立试玩页直接读取 `th16.dat`，主启动器从运行包加载。用主启动器验证语言选择和存档。
 

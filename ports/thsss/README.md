@@ -1,6 +1,6 @@
 # thsss | 东方夏夜祭
 
-[适配记录](ADAPTATION.md) | [练习与录像](#练习与录像) | [改游戏逻辑](README-UPSTREAM.md#改游戏逻辑) | [上游说明](README-UPSTREAM.md) | [源码来源](../../docs/migration/thsss-subtree-20261122.md)
+[历史验收记录](../../archive/port-verification-20261229/thsss.md) | [练习与录像](#练习与录像) | [改游戏逻辑](README-UPSTREAM.md#改游戏逻辑) | [上游说明](README-UPSTREAM.md) | [源码来源](../../docs/migration/thsss-subtree-20261122.md)
 
 这是单人网页版。启动器把它列为测试作品。游戏数据由使用者提供。
 

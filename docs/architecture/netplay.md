@@ -164,7 +164,7 @@ Adonis 状态依次经历 `WaitingPeer`、`Measuring`、`Negotiating`、`Committ
 
 定位时按顺序查看本地原始报告、每链路有效样本数、最差 `p95Us`、Attempt/RetryReason、双方 Selected `(fullDelay, delay, prediction)`、`NeedsApply()` 和 `SessionGate::CanStart()`。三人房间特别查看 P2↔P3 的两个方向。
 
-公共校准的单元入口包括 [`adonis-startup-test.cpp`](../../common/tests/adonis-startup-test.cpp)、[`adonis-calibration-test.mjs`](../../common/tests/adonis-calibration-test.mjs)、[`adonis-timing-test.cpp`](../../common/tests/adonis-timing-test.cpp)。产品时序策略入口包括 [`test-th11-multiplayer-policy.mjs`](../../launcher/tests/test-th11-multiplayer-policy.mjs) 和 [`test-th15-multiplayer-policy.mjs`](../../launcher/tests/test-th15-multiplayer-policy.mjs)；TH09 另有 [`adonis.cpp`](../../ports/th09/web/tests/multiplayer/adonis.cpp) 与真实世界的 [`output-history-browser.mjs`](../../ports/th09/web/tests/multiplayer/output-history-browser.mjs)。将运行环境、源码提交与结果链接填入本作 `ADAPTATION.md`。
+公共校准的单元入口包括 [`adonis-startup-test.cpp`](../../common/tests/adonis-startup-test.cpp)、[`adonis-calibration-test.mjs`](../../common/tests/adonis-calibration-test.mjs)、[`adonis-timing-test.cpp`](../../common/tests/adonis-timing-test.cpp)。产品时序策略入口包括 [`test-th11-multiplayer-policy.mjs`](../../launcher/tests/test-th11-multiplayer-policy.mjs) 和 [`test-th15-multiplayer-policy.mjs`](../../launcher/tests/test-th15-multiplayer-policy.mjs)；TH09 另有 [`adonis.cpp`](../../ports/th09/web/tests/multiplayer/adonis.cpp) 与真实世界的 [`output-history-browser.mjs`](../../ports/th09/web/tests/multiplayer/output-history-browser.mjs)。按[运行验收模板](../adaptation/record-template.md)记录环境、源码提交与结果链接。
 
 浏览器 UI 状态通过 Wasm 导出读取。公共 [`adonis-calibration.mjs`](../../common/browser/adonis-calibration.mjs) 将 32 个 `u32` 状态词整理成阶段、选项、链路统计和已提交报告；它轮询 Native Runtime，展示结果并上报当前传输路线。
 

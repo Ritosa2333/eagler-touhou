@@ -1,6 +1,6 @@
 # 文档总表
 
-共 892 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 890 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -62,38 +62,6 @@
 | 作品入口 | [ports/th20/README.md](../ports/th20/README.md) | TH20 · 东方锦上京 |
 | 作品入口 | [ports/thsss/README.en.md](../ports/thsss/README.en.md) | thsss README |
 | 作品入口 | [ports/thsss/README.md](../ports/thsss/README.md) | thsss ｜ 东方夏夜祭 |
-| 作品适配表 | [ports/th01/ADAPTATION.md](../ports/th01/ADAPTATION.md) | th01 适配检查 |
-| 作品适配表 | [ports/th02/ADAPTATION.md](../ports/th02/ADAPTATION.md) | th02 适配检查 |
-| 作品适配表 | [ports/th03/ADAPTATION.md](../ports/th03/ADAPTATION.md) | th03 适配检查 |
-| 作品适配表 | [ports/th04/ADAPTATION.md](../ports/th04/ADAPTATION.md) | th04 适配检查 |
-| 作品适配表 | [ports/th05-mp/ADAPTATION.md](../ports/th05-mp/ADAPTATION.md) | th05 MP 适配检查 |
-| 作品适配表 | [ports/th05/ADAPTATION.md](../ports/th05/ADAPTATION.md) | th05 适配检查 |
-| 作品适配表 | [ports/th06/ADAPTATION.md](../ports/th06/ADAPTATION.md) | th06 适配检查 |
-| 作品适配表 | [ports/th07/ADAPTATION.md](../ports/th07/ADAPTATION.md) | th07 适配检查 |
-| 作品适配表 | [ports/th075-mp/ADAPTATION.md](../ports/th075-mp/ADAPTATION.md) | th075 MP 适配检查 |
-| 作品适配表 | [ports/th075/ADAPTATION.md](../ports/th075/ADAPTATION.md) | th075 适配检查 |
-| 作品适配表 | [ports/th08-mp/ADAPTATION.md](../ports/th08-mp/ADAPTATION.md) | th08 MP 适配检查 |
-| 作品适配表 | [ports/th08/ADAPTATION.md](../ports/th08/ADAPTATION.md) | th08 适配检查 |
-| 作品适配表 | [ports/th09/ADAPTATION.md](../ports/th09/ADAPTATION.md) | th09 适配检查 |
-| 作品适配表 | [ports/th10-mp/ADAPTATION.md](../ports/th10-mp/ADAPTATION.md) | th10 MP 适配检查 |
-| 作品适配表 | [ports/th10/ADAPTATION.md](../ports/th10/ADAPTATION.md) | th10 适配检查 |
-| 作品适配表 | [ports/th11-mp/ADAPTATION.md](../ports/th11-mp/ADAPTATION.md) | th11 MP 适配检查 |
-| 作品适配表 | [ports/th11/ADAPTATION.md](../ports/th11/ADAPTATION.md) | th11 适配检查 |
-| 作品适配表 | [ports/th12-mp/ADAPTATION.md](../ports/th12-mp/ADAPTATION.md) | th12 MP 适配检查 |
-| 作品适配表 | [ports/th12/ADAPTATION.md](../ports/th12/ADAPTATION.md) | th12 适配检查 |
-| 作品适配表 | [ports/th128-mp/ADAPTATION.md](../ports/th128-mp/ADAPTATION.md) | th128 MP 适配检查 |
-| 作品适配表 | [ports/th128/ADAPTATION.md](../ports/th128/ADAPTATION.md) | th128 适配检查 |
-| 作品适配表 | [ports/th13-mp/ADAPTATION.md](../ports/th13-mp/ADAPTATION.md) | th13 MP 适配检查 |
-| 作品适配表 | [ports/th13/ADAPTATION.md](../ports/th13/ADAPTATION.md) | th13 适配检查 |
-| 作品适配表 | [ports/th143/ADAPTATION.md](../ports/th143/ADAPTATION.md) | th143 适配检查 |
-| 作品适配表 | [ports/th15-mp/ADAPTATION.md](../ports/th15-mp/ADAPTATION.md) | th15 MP 适配检查 |
-| 作品适配表 | [ports/th15/ADAPTATION.md](../ports/th15/ADAPTATION.md) | th15 适配检查 |
-| 作品适配表 | [ports/th16/ADAPTATION.md](../ports/th16/ADAPTATION.md) | th16 适配检查 |
-| 作品适配表 | [ports/th17-mp/ADAPTATION.md](../ports/th17-mp/ADAPTATION.md) | th17 MP 适配检查 |
-| 作品适配表 | [ports/th17/ADAPTATION.md](../ports/th17/ADAPTATION.md) | th17 适配检查 |
-| 作品适配表 | [ports/th19/ADAPTATION.md](../ports/th19/ADAPTATION.md) | th19 适配检查 |
-| 作品适配表 | [ports/th20/ADAPTATION.md](../ports/th20/ADAPTATION.md) | th20 适配检查 |
-| 作品适配表 | [ports/thsss/ADAPTATION.md](../ports/thsss/ADAPTATION.md) | thsss 适配检查 |
 | 作品源码文档 | [ports/th01/README-NETPLAY.md](../ports/th01/README-NETPLAY.md) | 原生移植版 UDP 联机 |
 | 作品源码文档 | [ports/th01/README-PUBLIC.md](../ports/th01/README-PUBLIC.md) | 公网联机 |
 | 作品源码文档 | [ports/th01/README-UPSTREAM.md](../ports/th01/README-UPSTREAM.md) | TH01《东方灵异传》· 原生移植与多人合作 |
@@ -316,6 +284,36 @@
 | 历史记录 | [archive/native-platform-audit-20261130/native-platforms-details.md](../archive/native-platform-audit-20261130/native-platforms-details.md) | 原生平台架构与验证记录 ｜ 2026 年 12 月 14 日 |
 | 历史记录 | [archive/native-remote-review-20261213/README.md](../archive/native-remote-review-20261213/README.md) | 原生分支 237 文件复核与 Windows 启动验收 |
 | 历史记录 | [archive/netplay-seats-20261202/README.md](../archive/netplay-seats-20261202/README.md) | 1P、2P 与跨网建连 ｜ 2026-12-02 |
+| 历史记录 | [archive/port-verification-20261229/README.md](../archive/port-verification-20261229/README.md) | 作品构建与运行原始记录 |
+| 历史记录 | [archive/port-verification-20261229/th03.md](../archive/port-verification-20261229/th03.md) | th03 的构建与运行记录 |
+| 历史记录 | [archive/port-verification-20261229/th05-mp.md](../archive/port-verification-20261229/th05-mp.md) | th05-mp 的构建与运行记录 |
+| 历史记录 | [archive/port-verification-20261229/th05.md](../archive/port-verification-20261229/th05.md) | th05 的构建与运行记录 |
+| 历史记录 | [archive/port-verification-20261229/th06.md](../archive/port-verification-20261229/th06.md) | th06 的构建与运行记录 |
+| 历史记录 | [archive/port-verification-20261229/th07.md](../archive/port-verification-20261229/th07.md) | th07 的构建与运行记录 |
+| 历史记录 | [archive/port-verification-20261229/th075-mp.md](../archive/port-verification-20261229/th075-mp.md) | th075-mp 的构建与运行记录 |
+| 历史记录 | [archive/port-verification-20261229/th075.md](../archive/port-verification-20261229/th075.md) | th075 的构建与运行记录 |
+| 历史记录 | [archive/port-verification-20261229/th08-mp.md](../archive/port-verification-20261229/th08-mp.md) | th08-mp 的构建与运行记录 |
+| 历史记录 | [archive/port-verification-20261229/th08.md](../archive/port-verification-20261229/th08.md) | th08 的构建与运行记录 |
+| 历史记录 | [archive/port-verification-20261229/th09.md](../archive/port-verification-20261229/th09.md) | th09 的构建与运行记录 |
+| 历史记录 | [archive/port-verification-20261229/th10-mp.md](../archive/port-verification-20261229/th10-mp.md) | th10-mp 的构建与运行记录 |
+| 历史记录 | [archive/port-verification-20261229/th10.md](../archive/port-verification-20261229/th10.md) | th10 的构建与运行记录 |
+| 历史记录 | [archive/port-verification-20261229/th11-mp.md](../archive/port-verification-20261229/th11-mp.md) | th11-mp 的构建与运行记录 |
+| 历史记录 | [archive/port-verification-20261229/th11.md](../archive/port-verification-20261229/th11.md) | th11 的构建与运行记录 |
+| 历史记录 | [archive/port-verification-20261229/th12-mp.md](../archive/port-verification-20261229/th12-mp.md) | th12-mp 的构建与运行记录 |
+| 历史记录 | [archive/port-verification-20261229/th12.md](../archive/port-verification-20261229/th12.md) | th12 的构建与运行记录 |
+| 历史记录 | [archive/port-verification-20261229/th128-mp.md](../archive/port-verification-20261229/th128-mp.md) | th128-mp 的构建与运行记录 |
+| 历史记录 | [archive/port-verification-20261229/th128.md](../archive/port-verification-20261229/th128.md) | th128 的构建与运行记录 |
+| 历史记录 | [archive/port-verification-20261229/th13-mp.md](../archive/port-verification-20261229/th13-mp.md) | th13-mp 的构建与运行记录 |
+| 历史记录 | [archive/port-verification-20261229/th13.md](../archive/port-verification-20261229/th13.md) | th13 的构建与运行记录 |
+| 历史记录 | [archive/port-verification-20261229/th143.md](../archive/port-verification-20261229/th143.md) | th143 的构建与运行记录 |
+| 历史记录 | [archive/port-verification-20261229/th15-mp.md](../archive/port-verification-20261229/th15-mp.md) | th15-mp 的构建与运行记录 |
+| 历史记录 | [archive/port-verification-20261229/th15.md](../archive/port-verification-20261229/th15.md) | th15 的构建与运行记录 |
+| 历史记录 | [archive/port-verification-20261229/th16.md](../archive/port-verification-20261229/th16.md) | th16 的构建与运行记录 |
+| 历史记录 | [archive/port-verification-20261229/th17-mp.md](../archive/port-verification-20261229/th17-mp.md) | th17-mp 的构建与运行记录 |
+| 历史记录 | [archive/port-verification-20261229/th17.md](../archive/port-verification-20261229/th17.md) | th17 的构建与运行记录 |
+| 历史记录 | [archive/port-verification-20261229/th19.md](../archive/port-verification-20261229/th19.md) | th19 的构建与运行记录 |
+| 历史记录 | [archive/port-verification-20261229/th20.md](../archive/port-verification-20261229/th20.md) | th20 的构建与运行记录 |
+| 历史记录 | [archive/port-verification-20261229/thsss.md](../archive/port-verification-20261229/thsss.md) | thsss 的构建与运行记录 |
 | 历史记录 | [archive/relay-entry-20261027/deployment.md](../archive/relay-entry-20261027/deployment.md) | Relay 入口自动切换发布 |
 | 历史记录 | [archive/relay-session-identity-20261028/README.md](../archive/relay-session-identity-20261028/README.md) | 多入口会话匹配 |
 | 历史记录 | [archive/rollback-zero-delay-th12-performance-20261028/README.md](../archive/rollback-zero-delay-th12-performance-20261028/README.md) | 回滚零输入延迟与 TH12 采集开销 |

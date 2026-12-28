@@ -2,7 +2,7 @@
 
 本目录包含 TH07 的 SDL3 / Web 源码，以及普通版与回滚多人版实现。普通、多人是独立构建变体；运行时配方中的 thprac 可配置，默认关闭。
 
-**适配明细：** [本游戏适配表](./ADAPTATION.md) · [全项目适配总览与分类](../../docs/adaptation/README.md)
+[历史验收记录](../../archive/port-verification-20261229/th07.md) · [验收指南](../../docs/adaptation/README.md)
 
 ## 构建
 

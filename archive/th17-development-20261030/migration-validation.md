@@ -21,7 +21,7 @@ TH17 1.0.14 的日文 1.00b 源码在 monorepo 中重新编译为生产 Wasm，�
 | 迁移来源 | 原交付校验清单固定 780 项迁入文件的原始身份；非 Git 交付的来源检查覆盖校验值、归属、登记保留及当前目录存在性 |
 | 发布源码边界 | 工作区发布审计通过，原版 EXE／DATA、OGG、录像、测量字体与工具链保存在忽略目录 |
 
-浏览器环境为 Windows 桌面 Chromium、软件 WebGL2。记录对应本次生产 Wasm、当前 Shell 和所列模块。实体手机操作、整局玩法及长录像状态对照按[适配表](../../ports/th17/ADAPTATION.md)继续记录。
+浏览器环境为 Windows 桌面 Chromium、软件 WebGL2。记录对应本次生产 Wasm、当前 Shell 和所列模块。实体手机操作、整局玩法及长录像状态对照按[适配表](https://github.com/Ritosa2333/eagler-touhou/blob/25341aa6d8862736b70a4a50e9b06ea09e33b597/ports/th17/ADAPTATION.md)继续记录。
 
 TH17 的交付来源校验覆盖全部 780 项迁入记录；新增来源检查的 8 项回归通过。全仓附加历史导出在 Windows Git 的旧 `ports/th12` 子树处触发 Bash 段错误，其余历史子树的完整导出交由仓库现有 Linux CI 入口复核。
 

@@ -2,7 +2,7 @@
 
 构建先串行准备 SDK 中的 SDL 与字体依赖，再并行编译游戏源码；本地对象缓存与 SDK 缓存独立维护。
 
-当前适配记录见[th11 适配表](../ADAPTATION.md)。以下命令从仓库根目录运行，示例使用 PowerShell。
+过往构建的实测范围见[历史验收记录](../../../archive/port-verification-20261229/th11.md)。以下命令从仓库根目录运行，示例使用 PowerShell。
 
 ## 构建并在 Launcher 启动
 

@@ -20,11 +20,11 @@ node --test ports/th075/tests/eagler/content-bundle.test.mjs
 
 独立 `.z` 的转换和完整资源清单见[完整资源目录](../../th075-mp/docs/DEVELOPMENT.md#完整资源目录)。普通版、多人版和录像共用同一 Package Store，首次读取时下载并校验，后续读取复用缓存。旧 DATA 在启动或导入时转换，成功提交新安装后回收。缓存与下载选择接口见[游戏 Package](../../../launcher/package/README.md#th075-逐文件资源)。
 
-`web/reference/release-acceptance.json` 保存原始验收的哈希与路径。构建将历史 `th075_web/` 映射到 `web/`。Eagler 的 SDL 与文字栅格适配层按当前源码登记构建输入，其余历史输入按原始身份核验。当前构建和运行检查分别记录在适配表中。
+`web/reference/release-acceptance.json` 保存原始验收的哈希与路径。构建将历史 `th075_web/` 映射到 `web/`。Eagler 的 SDL 与文字栅格适配层按当前源码登记构建输入，其余历史输入按原始身份核验。源码清单随本次检查输出到 `artifacts/validation/ports/`。
 
 共享字体的普通版、房间预览、冷启动和画面对照见[字体验收记录](../../../archive/th075-runtime-fonts-20261204/README.md)。
 
-普通版与 MP 分别编译和验收，见[适配表](../ADAPTATION.md)。
+普通版与 MP 分别编译和验收，见[历史验收记录](../../../archive/port-verification-20261229/th075.md)。
 
 ## 共享录像播放器
 

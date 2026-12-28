@@ -7,13 +7,12 @@ import {PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
 import {targets, root, inspectInputs, sourceDependencies, sourceIdentity, slash} from './inputs.mjs';
 import {checkRuntimeSource, runtimeSources} from './runtime-contracts.mjs';
 import {nodeChecks} from './required-tests.mjs';
-import {STATUS_SCHEMA, checkStates, retainedVerification, validateStatusReport, readStatusReport} from './status.mjs';
-import {adaptationMarkdown, preserveManualEvidence, portDefinitions, notApplicable} from '../docs/new-adaptation.mjs';
+import {STATUS_SCHEMA, validateStatusReport} from './status.mjs';
 
 const spec = JSON.parse(readFileSync(resolve(root, 'docs/adaptation/checklist.json'), 'utf8'));
 const ownSources = ['tools/ports/check.mjs','tools/ports/inputs.mjs','tools/ports/runtime-sources.mjs','tools/ports/runtime-contracts.mjs',
   'launcher/scripts/test-selected.mjs','tools/ports/status.mjs','tools/ports/shared-checks.json','tools/build/runtime-inputs.mjs',
-  'docs/adaptation/checklist.json','tools/docs/new-adaptation.mjs',
+  'docs/adaptation/checklist.json',
   'tools/ports/runtime-builds.json','tools/ports/workspace.json','launcher/src/contracts/runtime-protocol.mts',
   'common/contracts/product-catalog.mjs'].map(name => resolve(root, name));
 
@@ -103,8 +102,6 @@ function parseArgs(args) {
   const options = {variant:'both', output:resolve(root,'artifacts/validation/ports')};
   for (const arg of args) {
     if (arg === '--all') continue;
-    if (arg === '--write-status') {options.writeStatus = true; continue;}
-    if (arg === '--check-status') {options.checkStatus = true; continue;}
     const match = arg.match(/^--(game|variant|output)=(.+)$/);
     if (!match) throw new Error(`Unknown argument: ${arg}`);
     options[match[1]] = match[1] === 'output' ? resolve(match[2]) : match[2];
@@ -112,17 +109,10 @@ function parseArgs(args) {
   return options;
 }
 
-function compactRecord(record) {
-  // The complete compiler inventory is a local/CI artifact; the tracked status
-  // keeps its identity, scope, and the executable evidence used by the table.
-  const {inputFiles, ...compact} = record;
-  return compact;
-}
-
 async function main(args) {
   if (args.includes('--help')) {
     console.log('node tools/ports/check.mjs --shared-workspace');
-    console.log('node tools/ports/check.mjs [--game=th08] [--variant=normal|multiplayer|both] [--write-status|--check-status] [--output=DIR]');
+    console.log('node tools/ports/check.mjs [--game=th08] [--variant=normal|multiplayer|both] [--output=DIR]');
     return;
   }
   if (args.length === 1 && args[0] === '--shared-workspace') {
@@ -144,7 +134,6 @@ async function main(args) {
     {cwd:resolve(root,'launcher'),encoding:'utf8',windowsHide:true,maxBuffer:16*1024*1024,timeout:180000});
   writeFileSync(resolve(options.output,'launcher-build.log'),`${preparation.stdout ?? ''}${preparation.stderr ?? ''}${preparation.error?.message ?? ''}`);
   const launcherFailed = preparation.error || preparation.status !== 0;
-  const previous = readStatusReport(root);
   const shared = new Map(selected.map(target => [target, []]));
   for (const run of checkRuns(selected)) {
     const result = launcherFailed && run.gate.scope === 'launcher'
@@ -172,7 +161,6 @@ async function main(args) {
       const identity = sourceIdentity(files,{game:target.game,variant:target.variant,
         features:target.definition.features,selection:input.selection,dependencies,
         compilerFlags:input.compilerFlags.map(flag=>flag.replaceAll('\\','/').replaceAll(slash(root),'<repo>'))});
-      gates.push(...retainedVerification(previous?.targets?.find(record=>record.game===target.game && record.variant===target.variant),identity));
       records.push({game:target.game, variant:target.variant, directory:target.directory,
         sourceDigest:identity, sourceSelection:input.selection, dependencies, translationUnits:input.translationUnits.length,
         features:target.definition.features, command:input.command, gates});
@@ -185,34 +173,11 @@ async function main(args) {
       console.log(`${target.game}/${target.variant}: FAIL (${error.message.split('\n')[0]})`);
     }
   }
-  const selectedKeys = new Set(records.map(record=>`${record.game}/${record.variant}`));
-  const combined = [...(previous?.targets ?? []).filter(record=>!selectedKeys.has(`${record.game}/${record.variant}`)), ...records]
-    .sort((a,b)=>`${a.directory}/${a.variant}`.localeCompare(`${b.directory}/${b.variant}`,'en'));
-  const report = {schema:STATUS_SCHEMA, identityAlgorithm:'sha256/canonical-source-text',
-    targets:combined.map(compactRecord)};
-  const validation = validateStatusReport(report,{expectedTargets:options.game ? selected:targets(), allowedTargets:targets(),
+  const report = {schema:STATUS_SCHEMA, identityAlgorithm:'sha256/canonical-source-text', targets:records};
+  const validation = validateStatusReport(report,{expectedTargets:selected,
     checkIds:new Set(spec.checks.map(check=>check.id))});
   writeFileSync(resolve(options.output,'report.json'),JSON.stringify(report,null,2)+'\n');
   if (launcherFailed) throw new Error('Launcher module build failed; see launcher-build.log');
-  if (options.writeStatus) {
-    writeFileSync(resolve(root,'docs/adaptation/status.json'),JSON.stringify(report,null,2)+'\n');
-    for (const port of portDefinitions()) {
-      if (options.game && port.game !== options.game) continue;
-      const evidence = Object.fromEntries(port.variants.map(variant=>{
-        const result = combined.find(record=>record.directory===port.directory&&record.variant===variant);
-        return [variant, result ? checkStates({port,variant,checks:spec.checks,gates:result.gates,notApplicableFor:notApplicable}) : {}];
-      }));
-      const path=resolve(root,port.directory,'ADAPTATION.md');
-      writeFileSync(path,preserveManualEvidence(adaptationMarkdown(port,{evidence}),existsSync(path)?readFileSync(path,'utf8'):''));
-    }
-  }
-  if (options.checkStatus) {
-    if (!previous) validation.push('Missing docs/adaptation/status.json; run --write-status');
-    else for (const record of records) {
-      const old = previous.targets.find(item=>item.game===record.game&&item.variant===record.variant);
-      if (old?.sourceDigest !== record.sourceDigest) validation.push(`${record.game}/${record.variant}: stale status source identity`);
-    }
-  }
   for (const issue of validation) console.error(issue);
   if (validation.length || records.some(record=>record.gates.some(gate=>gate.status==='failed'))) process.exitCode=1;
 }

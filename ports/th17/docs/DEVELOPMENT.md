@@ -1,6 +1,6 @@
 # TH17 开发指南
 
-[开发入口](../README.md) · [适配表](../ADAPTATION.md) · [Runtime 契约](../../../launcher/docs/GAME_ADAPTER_CONTRACT.md)
+[开发入口](../README.md) · [历史验收记录](../../../archive/port-verification-20261229/th17.md) · [Runtime 契约](../../../launcher/docs/GAME_ADAPTER_CONTRACT.md)
 
 ## 原生多架构构建
 
@@ -86,7 +86,7 @@ Runtime 使用 `eagler-touhou/1`，校验同源父窗口、作品与正整数 `r
 
 配置支持 OGG 与无音乐、连续触控、摇杆、100–300 灵敏度、双指低速、双击符卡，以及指定文件录像启动。用户文件限定 `/savesth17/scoreth17.dat`、`th17.cfg` 和 `replay/th17_*.rpy[x]`；写入先由原生解析器验证。Runtime 定期保存，失焦、隐藏、退出时清除临时输入，复用 Host 音频上下文。帧与音频健康事件携带同一会话代次。
 
-TH17 普通版的产品能力表登记实际构建功能。逐项运行验收记录见适配表。
+TH17 普通版的产品能力表登记实际构建功能。运行验收见[共用指南](../../../docs/adaptation/README.md)。
 
 当前生产构建的接入结果见[2026-10-30 验证记录](../../../archive/th17-development-20261030/migration-validation.md)，覆盖桌面 Chromium 的生产 Wasm、两种音乐模式、存档恢复与指定原版演示文件启动。
 
