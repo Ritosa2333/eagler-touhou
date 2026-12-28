@@ -1,6 +1,6 @@
 # th10 开发指南
 
-当前适配记录见[TH10 适配表](../ADAPTATION.md)。命令从仓库根目录运行；示例使用 PowerShell。
+过往构建的实测范围见[历史验收记录](../../../archive/port-verification-20261229/th10.md)。命令从仓库根目录运行；示例使用 PowerShell。
 
 ## 构建并在 Launcher 启动
 
