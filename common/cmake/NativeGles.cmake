@@ -22,6 +22,19 @@ function(eagler_link_native_gles target prefix)
             HINTS "${${prefix}_ROOT}/lib/${architecture}" "${${prefix}_ROOT}/lib"
             NO_DEFAULT_PATH REQUIRED)
     endif()
+    if(WIN32)
+        # FindOpenGL discovers desktop GL on Windows. Resolve the GLES SDK
+        # from CMAKE_PREFIX_PATH when the caller did not pin a root or pair.
+        eagler_native_architecture(architecture)
+        find_path(${prefix}_INCLUDE GLES3/gl3.h REQUIRED)
+        find_library(${prefix}_LIBRARY NAMES GLESv3 GLESv2 libGLESv2
+            PATH_SUFFIXES "${architecture}" REQUIRED)
+        if(CMAKE_VERSION VERSION_LESS 3.27)
+            target_include_directories(${target} PRIVATE "${${prefix}_INCLUDE}")
+            target_link_libraries(${target} PRIVATE "${${prefix}_LIBRARY}")
+            return()
+        endif()
+    endif()
     if(${prefix}_INCLUDE)
         set(OPENGL_GLES3_INCLUDE_DIR "${${prefix}_INCLUDE}")
     endif()
