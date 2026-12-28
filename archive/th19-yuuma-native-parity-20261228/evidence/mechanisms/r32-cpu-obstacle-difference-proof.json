@@ -1,0 +1,36 @@
+{
+  "frame": 11373,
+  "nativeCpuPosition": [
+    -6.7265625,
+    125.7109375
+  ],
+  "webCpuPosition": [
+    -6.7265625,
+    125.710938
+  ],
+  "nativeObjectCount": 35,
+  "webObjectCount": 35,
+  "scalarDifferences": [
+    {
+      "index": 8,
+      "native": [
+        -35.65999984741211,
+        23.719999313354492,
+        8.0,
+        1.5707963705062866,
+        0.049999237060546875
+      ],
+      "web": [
+        -35.6599998,
+        23.7199993,
+        8,
+        1.37343013,
+        0.0509891175
+      ],
+      "maximumError": 0.1973662405062866
+    }
+  ],
+  "nativeSelection": 16,
+  "webChoice": 4,
+  "root": "Yuuma newborn age1 CPU uses post-grid position displacement; shared heldArrival cache exposes pre-grid displacement .009998 instead of0."
+}

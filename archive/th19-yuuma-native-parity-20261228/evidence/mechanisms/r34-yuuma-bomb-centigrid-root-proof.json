@@ -1,0 +1,38 @@
+{
+  "seed": 849675675,
+  "cumulativeRngDifference": 27891,
+  "round": 2,
+  "firstContactLocalFrame": 12399,
+  "nativeBombCenter": [
+    140,
+    430.820007
+  ],
+  "webBombCenter": [
+    140,
+    430.828125
+  ],
+  "radius": 325.801361,
+  "enemyHitRadius": 12,
+  "target": [
+    -11.470000267028809,
+    128.88999938964844
+  ],
+  "nativeDistance": 337.7941539998593,
+  "webDistance": 337.8014101184099,
+  "contactReach": 337.801361,
+  "missedDamage": 10,
+  "nativeEnemyId": 3404,
+  "webEnemyId": 4516,
+  "nativeDeathLocalFrame": 12417,
+  "nativeAddresses": [
+    "0x42489b calls0x4d4a00 before circle registration0x4248c1"
+  ],
+  "nativePrefixProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r32-seed849675675-first27891-readonly-20261227\\native-prefix-proof.json",
+  "change": "Quantize Yuuma Bomb centre to native centi-grid after following current player; keep radius, duration, damage, and collision formulas unchanged.",
+  "status": "focus28050-main-cpu-player-clock-bullets-exact-awaiting-full-default-and-five",
+  "focusProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-seed-849675675-web28050-regression-20261227\\summary.json",
+  "wasmSha256": "a7223f682b5085c634818d581979ff28ac08f01ce9e47bde8bdd5e3723e44c08",
+  "maxBulletCoordinateDelta": 0.0,
+  "finalValidation": "Default36000 and NEW fresh-five first5/5 at same frozen R34 build",
+  "finalEvidence": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-batch04-fresh-five-20261227\\goal-completion-audit-v2.json"
+}

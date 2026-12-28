@@ -73,7 +73,7 @@ struct ChargeRegion {
             if(ch==17){auto p=rotated(0,48,px,py);x=p.x;y=p.y;}
             // Tsukasa 0x41e097 -> 0x4d4a00 publishes the zero-speed
             // Aura origin on the native centi-grid before contact queries.
-            if(ch==8||ch==10||ch==11){x=std::floor(x*100.f)/100.f;y=std::floor(y*100.f)/100.f;}
+            if(ch==8||ch==10||ch==11||ch==12){x=std::floor(x*100.f)/100.f;y=std::floor(y*100.f)/100.f;}
             count=ch==9||ch==13||ch==15?3:1;centers[0]={x,y};
             if(ch==9){centers[0]=rotated(0,-96,px,py);centers[1]=rotated(64,-64,px,py);centers[2]=rotated(-64,-64,px,py);}
             // Enoko 0x429c50: the leading circle is 128 units ahead, not on

@@ -1,0 +1,402 @@
+{
+  "accepted": true,
+  "checks": {
+    "fiveFreshFirstAttemptPasses": true,
+    "batchFinalGateAccepted": true,
+    "default36000SameBuildAccepted": true,
+    "genuineFreshSetupVerified": true,
+    "fiveUniqueNewPairs": true,
+    "configuredYuumaBothSides36000": true,
+    "sameRuntimeAtEnd": true,
+    "allSourceStillFrozen": true,
+    "allHarnessStillFrozen": true,
+    "allFiveRequirementChecksPassed": true,
+    "publicProgressShowsCorrectFreshBatch": true,
+    "activePageTargetsThisBatch": true,
+    "publicPairedImages-1401986262": true,
+    "publicPairedImages-438492476": true,
+    "publicPairedImages-188326851": true,
+    "publicPairedImages-1778176598": true,
+    "publicPairedImages-1488919277": true
+  },
+  "seeds": [
+    {
+      "seed": 1401986262,
+      "secondary": 1939672769,
+      "checks": {
+        "nativeFullCoverage": true,
+        "nativeLunaticCpuVsCpuNoCards": true,
+        "nativeFirstAttempt": true,
+        "configuredSeedPair": true,
+        "nativeTraceUnchanged": true,
+        "originalExeAndExactIsolatedCopyVerified": true,
+        "observerAndDriverUnchanged": true,
+        "oneWebFirstCapture": true,
+        "completeOrderedWebSamples": true,
+        "sameWasm": true,
+        "primaryEveryFrameExact": true,
+        "cpuEveryActiveFrameExact": true,
+        "positionEveryActiveFrameExact": true,
+        "roundEveryActiveFrameExact": true,
+        "noCardsThroughout": true,
+        "allEnemyBulletsStrictlyExact": true,
+        "originalToleranceUnchanged": true,
+        "declaredBulletCoverageComplete": true,
+        "rawAuditPreserved": true,
+        "independentFullGameplayAccepted": true,
+        "noOverrideOrBrowserFailure": true
+      },
+      "passed": true,
+      "frames": 36000,
+      "originalRounds": [
+        1,
+        2
+      ],
+      "rawBulletDifferentFrames": 0,
+      "maxBulletCoordinateDelta": 0.0,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-batch04-fresh-five-20261227\\captures\\th19-web-zgS3Mc\\report.json",
+      "reportSha256": "39fe64b0feb72886c4bbe2980093a45eb1b882b88944ea988b0775f6f6c58247",
+      "review": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-batch04-fresh-five-20261227\\independent-gameplay-review-v8-1401986262.json",
+      "reviewSha256": "17d6cf8f4798907a708d4227f79ad29ea77ba89229aeaec878bc9b2e5a14ff1c",
+      "nativeTraceSha256": "3f6fcae6d512806821c9f03183c630043b0c305274ce2f685a30d99b2ce1cca0"
+    },
+    {
+      "seed": 438492476,
+      "secondary": 284042705,
+      "checks": {
+        "nativeFullCoverage": true,
+        "nativeLunaticCpuVsCpuNoCards": true,
+        "nativeFirstAttempt": true,
+        "configuredSeedPair": true,
+        "nativeTraceUnchanged": true,
+        "originalExeAndExactIsolatedCopyVerified": true,
+        "observerAndDriverUnchanged": true,
+        "oneWebFirstCapture": true,
+        "completeOrderedWebSamples": true,
+        "sameWasm": true,
+        "primaryEveryFrameExact": true,
+        "cpuEveryActiveFrameExact": true,
+        "positionEveryActiveFrameExact": true,
+        "roundEveryActiveFrameExact": true,
+        "noCardsThroughout": true,
+        "allEnemyBulletsStrictlyExact": true,
+        "originalToleranceUnchanged": true,
+        "declaredBulletCoverageComplete": true,
+        "rawAuditPreserved": true,
+        "independentFullGameplayAccepted": true,
+        "noOverrideOrBrowserFailure": true
+      },
+      "passed": true,
+      "frames": 36000,
+      "originalRounds": [
+        1,
+        2
+      ],
+      "rawBulletDifferentFrames": 0,
+      "maxBulletCoordinateDelta": 0.0,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-batch04-fresh-five-20261227\\captures\\th19-web-OfR4CU\\report.json",
+      "reportSha256": "9c0f2a20db65dfed5aa1421a0c5ff53132c3b00f4b4b4734abf95deedbf0041f",
+      "review": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-batch04-fresh-five-20261227\\independent-gameplay-review-v8-438492476.json",
+      "reviewSha256": "d6aaf5869ee4b8f2aef2dcaefc9579c7a58382d60d639903f5b28e791a362121",
+      "nativeTraceSha256": "798fdc5f8777579985236f4b087c7fe64d059b02808e23a04ce0e0e92267f97b"
+    },
+    {
+      "seed": 188326851,
+      "secondary": 1876908108,
+      "checks": {
+        "nativeFullCoverage": true,
+        "nativeLunaticCpuVsCpuNoCards": true,
+        "nativeFirstAttempt": true,
+        "configuredSeedPair": true,
+        "nativeTraceUnchanged": true,
+        "originalExeAndExactIsolatedCopyVerified": true,
+        "observerAndDriverUnchanged": true,
+        "oneWebFirstCapture": true,
+        "completeOrderedWebSamples": true,
+        "sameWasm": true,
+        "primaryEveryFrameExact": true,
+        "cpuEveryActiveFrameExact": true,
+        "positionEveryActiveFrameExact": true,
+        "roundEveryActiveFrameExact": true,
+        "noCardsThroughout": true,
+        "allEnemyBulletsStrictlyExact": true,
+        "originalToleranceUnchanged": true,
+        "declaredBulletCoverageComplete": true,
+        "rawAuditPreserved": true,
+        "independentFullGameplayAccepted": true,
+        "noOverrideOrBrowserFailure": true
+      },
+      "passed": true,
+      "frames": 36000,
+      "originalRounds": [
+        1,
+        2,
+        3
+      ],
+      "rawBulletDifferentFrames": 0,
+      "maxBulletCoordinateDelta": 0.0,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-batch04-fresh-five-20261227\\captures\\th19-web-qoNTzD\\report.json",
+      "reportSha256": "09baa6a596add3fdeaa44a274e7526810dd0dd6769a3f6c9ca7e427aedbcfc2e",
+      "review": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-batch04-fresh-five-20261227\\independent-gameplay-review-v8-188326851.json",
+      "reviewSha256": "c368cde80dc85ed53826b0d011c45e22fbfe39061ba1fbb27e2af1d6df4b461e",
+      "nativeTraceSha256": "25f7d7123abd81e270314208e472a27625354a4a1411db3741ee1faa9eb9861b"
+    },
+    {
+      "seed": 1778176598,
+      "secondary": 411849438,
+      "checks": {
+        "nativeFullCoverage": true,
+        "nativeLunaticCpuVsCpuNoCards": true,
+        "nativeFirstAttempt": true,
+        "configuredSeedPair": true,
+        "nativeTraceUnchanged": true,
+        "originalExeAndExactIsolatedCopyVerified": true,
+        "observerAndDriverUnchanged": true,
+        "oneWebFirstCapture": true,
+        "completeOrderedWebSamples": true,
+        "sameWasm": true,
+        "primaryEveryFrameExact": true,
+        "cpuEveryActiveFrameExact": true,
+        "positionEveryActiveFrameExact": true,
+        "roundEveryActiveFrameExact": true,
+        "noCardsThroughout": true,
+        "allEnemyBulletsStrictlyExact": true,
+        "originalToleranceUnchanged": true,
+        "declaredBulletCoverageComplete": true,
+        "rawAuditPreserved": true,
+        "independentFullGameplayAccepted": true,
+        "noOverrideOrBrowserFailure": true
+      },
+      "passed": true,
+      "frames": 36000,
+      "originalRounds": [
+        1,
+        2
+      ],
+      "rawBulletDifferentFrames": 0,
+      "maxBulletCoordinateDelta": 0.0,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-batch04-fresh-five-20261227\\captures\\th19-web-bwH5rt\\report.json",
+      "reportSha256": "5a777277e353c97320799f110f1adc708fa5e610720cea1539528b0ddbb84cee",
+      "review": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-batch04-fresh-five-20261227\\independent-gameplay-review-v8-1778176598.json",
+      "reviewSha256": "e474e6f0c5288a9a879bc9ad8e308bab6ec5b1a38a156b31796e5997c0dc1a56",
+      "nativeTraceSha256": "265e80b7e13590e14060b3fd4ec1c2fd6d78fdf14d52d99b73a0a90780b47796"
+    },
+    {
+      "seed": 1488919277,
+      "secondary": 877699102,
+      "checks": {
+        "nativeFullCoverage": true,
+        "nativeLunaticCpuVsCpuNoCards": true,
+        "nativeFirstAttempt": true,
+        "configuredSeedPair": true,
+        "nativeTraceUnchanged": true,
+        "originalExeAndExactIsolatedCopyVerified": true,
+        "observerAndDriverUnchanged": true,
+        "oneWebFirstCapture": true,
+        "completeOrderedWebSamples": true,
+        "sameWasm": true,
+        "primaryEveryFrameExact": true,
+        "cpuEveryActiveFrameExact": true,
+        "positionEveryActiveFrameExact": true,
+        "roundEveryActiveFrameExact": true,
+        "noCardsThroughout": true,
+        "allEnemyBulletsStrictlyExact": true,
+        "originalToleranceUnchanged": true,
+        "declaredBulletCoverageComplete": true,
+        "rawAuditPreserved": true,
+        "independentFullGameplayAccepted": true,
+        "noOverrideOrBrowserFailure": true
+      },
+      "passed": true,
+      "frames": 36000,
+      "originalRounds": [
+        1,
+        2
+      ],
+      "rawBulletDifferentFrames": 0,
+      "maxBulletCoordinateDelta": 0.0,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-batch04-fresh-five-20261227\\captures\\th19-web-K2bT0W\\report.json",
+      "reportSha256": "37e804e1abeb0cbd1a51b79a82fee57e0330bc855fe6a6a6b779e4994128878e",
+      "review": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-batch04-fresh-five-20261227\\independent-gameplay-review-v8-1488919277.json",
+      "reviewSha256": "a97bbb68f57e1c48cb7264af884c0fb5153655d3692cda23ac0ac2468b0df049",
+      "nativeTraceSha256": "6dffb226ea21a5ebf6c3c75bf48b9957c7034e3cb28323502e9b12145c9bb3f0"
+    }
+  ],
+  "images": [
+    {
+      "seed": 1401986262,
+      "url": "/images/yuuma-r34-batch04-seed-1401986262-first-run/frame-120.png",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yuuma-r34-batch04-seed-1401986262-first-run\\frame-120.png",
+      "sha256": "ce6911b6ec7f1ce393caf9ab4a86c15144d345591679c49006b2a883e28d7b42",
+      "dimensions": [
+        1944,
+        920
+      ],
+      "publicBytesMatchLocal": true
+    },
+    {
+      "seed": 1401986262,
+      "url": "/images/yuuma-r34-batch04-seed-1401986262-first-run/frame-18000.png",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yuuma-r34-batch04-seed-1401986262-first-run\\frame-18000.png",
+      "sha256": "237d9de745d4d1fb7a98bc2c9731231a951b8e82c6e41ce8d2c0e2bbb6b66538",
+      "dimensions": [
+        1944,
+        920
+      ],
+      "publicBytesMatchLocal": true
+    },
+    {
+      "seed": 1401986262,
+      "url": "/images/yuuma-r34-batch04-seed-1401986262-first-run/frame-33144.png",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yuuma-r34-batch04-seed-1401986262-first-run\\frame-33144.png",
+      "sha256": "ec90b7bc822795c8689f98e88ed0c457c1ae51af66c065f76a055e99fe09fe07",
+      "dimensions": [
+        1944,
+        920
+      ],
+      "publicBytesMatchLocal": true
+    },
+    {
+      "seed": 438492476,
+      "url": "/images/yuuma-r34-batch04-seed-438492476-first-run/frame-120.png",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yuuma-r34-batch04-seed-438492476-first-run\\frame-120.png",
+      "sha256": "e34adc12b8b5a4ac6e746ab944ee8da99e790158bbaa3537b66de65a661c1248",
+      "dimensions": [
+        1944,
+        920
+      ],
+      "publicBytesMatchLocal": true
+    },
+    {
+      "seed": 438492476,
+      "url": "/images/yuuma-r34-batch04-seed-438492476-first-run/frame-18000.png",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yuuma-r34-batch04-seed-438492476-first-run\\frame-18000.png",
+      "sha256": "f53af00161f203a30f7d9b73cda262fbb763cf53c112d24fd3469dc50f982ccd",
+      "dimensions": [
+        1944,
+        920
+      ],
+      "publicBytesMatchLocal": true
+    },
+    {
+      "seed": 438492476,
+      "url": "/images/yuuma-r34-batch04-seed-438492476-first-run/frame-33581.png",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yuuma-r34-batch04-seed-438492476-first-run\\frame-33581.png",
+      "sha256": "6c92ff5e7b0e0ed103cc5fe887295c3aa3393827a415437e03970911675b12cb",
+      "dimensions": [
+        1944,
+        920
+      ],
+      "publicBytesMatchLocal": true
+    },
+    {
+      "seed": 188326851,
+      "url": "/images/yuuma-r34-batch04-seed-188326851-first-run/frame-120.png",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yuuma-r34-batch04-seed-188326851-first-run\\frame-120.png",
+      "sha256": "86a796d38d966c13286e60aacc3a0065fd26006adf5af58df550a8a7f79449b4",
+      "dimensions": [
+        1944,
+        920
+      ],
+      "publicBytesMatchLocal": true
+    },
+    {
+      "seed": 188326851,
+      "url": "/images/yuuma-r34-batch04-seed-188326851-first-run/frame-20266.png",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yuuma-r34-batch04-seed-188326851-first-run\\frame-20266.png",
+      "sha256": "3a26c2428ec520b7c034c28b0318d8120e1cb1fd17a451f05afb65b1ad19f39a",
+      "dimensions": [
+        1944,
+        920
+      ],
+      "publicBytesMatchLocal": true
+    },
+    {
+      "seed": 188326851,
+      "url": "/images/yuuma-r34-batch04-seed-188326851-first-run/frame-35846.png",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yuuma-r34-batch04-seed-188326851-first-run\\frame-35846.png",
+      "sha256": "4217316a4bbba1aaa509f5bad52fdaadea22591069eebce21afc3960e2b0ef15",
+      "dimensions": [
+        1944,
+        920
+      ],
+      "publicBytesMatchLocal": true
+    },
+    {
+      "seed": 1778176598,
+      "url": "/images/yuuma-r34-batch04-seed-1778176598-first-run/frame-120.png",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yuuma-r34-batch04-seed-1778176598-first-run\\frame-120.png",
+      "sha256": "6da20a2c84c7446c628b9f6eee2a7d32b67f774952f8d04ac10a06461f303fa6",
+      "dimensions": [
+        1944,
+        920
+      ],
+      "publicBytesMatchLocal": true
+    },
+    {
+      "seed": 1778176598,
+      "url": "/images/yuuma-r34-batch04-seed-1778176598-first-run/frame-17390.png",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yuuma-r34-batch04-seed-1778176598-first-run\\frame-17390.png",
+      "sha256": "c44fdfdfa28dc9b74021660b9dc0cb46f5a1af1ab9014cff6a143573a6cb9352",
+      "dimensions": [
+        1944,
+        920
+      ],
+      "publicBytesMatchLocal": true
+    },
+    {
+      "seed": 1778176598,
+      "url": "/images/yuuma-r34-batch04-seed-1778176598-first-run/frame-35390.png",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yuuma-r34-batch04-seed-1778176598-first-run\\frame-35390.png",
+      "sha256": "fe88b0d5cb74c96724b1106b3dcd942e1395012d7fb2a6dcff7edf768850105d",
+      "dimensions": [
+        1944,
+        920
+      ],
+      "publicBytesMatchLocal": true
+    },
+    {
+      "seed": 1488919277,
+      "url": "/images/yuuma-r34-batch04-seed-1488919277-first-run/frame-120.png",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yuuma-r34-batch04-seed-1488919277-first-run\\frame-120.png",
+      "sha256": "39d9c037ea35c7bed3066dc7c8299231dcef4ea66b5de2604f5aadeb3a088d4b",
+      "dimensions": [
+        1944,
+        920
+      ],
+      "publicBytesMatchLocal": true
+    },
+    {
+      "seed": 1488919277,
+      "url": "/images/yuuma-r34-batch04-seed-1488919277-first-run/frame-17958.png",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yuuma-r34-batch04-seed-1488919277-first-run\\frame-17958.png",
+      "sha256": "acdbec936e2bf23dfd9bcd86af26cc791abfdf736c623110fffc62339cfd32ad",
+      "dimensions": [
+        1944,
+        920
+      ],
+      "publicBytesMatchLocal": true
+    },
+    {
+      "seed": 1488919277,
+      "url": "/images/yuuma-r34-batch04-seed-1488919277-first-run/frame-35658.png",
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\yuuma-r34-batch04-seed-1488919277-first-run\\frame-35658.png",
+      "sha256": "af9ebb7858c7249f7a869175bcf0b7f6d937a8f9505fded74dc8ab69a61f2cac",
+      "dimensions": [
+        1944,
+        920
+      ],
+      "publicBytesMatchLocal": true
+    }
+  ],
+  "wasmSha256": "a7223f682b5085c634818d581979ff28ac08f01ce9e47bde8bdd5e3723e44c08",
+  "firstAttempt": true,
+  "totalGameplayFrames": 180000,
+  "defaultAcceptance": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-regression-acceptance-20261227.json",
+  "scope": "Completion audit for full goal: default36000 independently accepted and same frozen build NEW five first captures each36000; native CPU12vs12 Lunatic/no cards, complete active-frame observations, exact main RNG/CPU/positions/round/bullet geometry, independent animation-RNG audit, no overrides, fresh provenance, public progress and real left-web/right-native PNGs. This audit does not change game, traces, source, harness, batch results or acceptance rules.",
+  "completedAt": "2026-12-28T04:19:42.161862+00:00",
+  "auditorSha256": "3213f826e44df54953bdc45d1b61e0ce7068378e6d240f2b1cdbcc918e4ecc5e",
+  "priorAuditRetained": "goal-completion-audit-v1.json",
+  "exeProvenanceProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-batch04-fresh-five-20261227\\native-exe-isolation-provenance-proof.json",
+  "exeAuditCorrection": "The report records original library identity; the isolated runtime exe intentionally has only a private singleton literal. v2 checks the exact deterministic full-binary substitution and unchanged .text, rather than incorrectly comparing the two distinct identities."
+}

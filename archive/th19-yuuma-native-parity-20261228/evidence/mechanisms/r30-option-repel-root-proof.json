@@ -1,0 +1,23 @@
+{
+  "change": "Include Yuuma in native option repel freeze and first Playing recovery visit",
+  "seed": 681863743,
+  "nativePrefixProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r28-seed681863743-shot10400-readonly-20261227\\native-prefix-proof.json",
+  "nativeOptionX": {
+    "10425": -88.4140625,
+    "10465": -88.4140625,
+    "10466": -98.125,
+    "10468": -110.6484375
+  },
+  "webBeforeFix": {
+    "after10425": -87.5625,
+    "after10466": -87.5625,
+    "after10468": -105.476562
+  },
+  "nativeMissedHitFrame": 10510,
+  "damage": 70,
+  "status": "validated-default36000-and-seed681863743-full36000",
+  "updatedAt": "2026-12-27T13:02:57.201838+00:00",
+  "evidence": "../yuuma-r30-current-five-regression-20261227/independent-micro-components-681863743.json",
+  "finalValidation": "Default36000 and NEW fresh-five first5/5 at same frozen R34 build",
+  "finalEvidence": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-batch04-fresh-five-20261227\\goal-completion-audit-v2.json"
+}

@@ -1,0 +1,40 @@
+{
+  "checks": {
+    "defaultIndependentAccepted": true,
+    "repairFivePassButNotFreshCredit": true,
+    "fiveGenuinelyNewPairs": true,
+    "characters12vs12": true,
+    "eachSeed36000": true,
+    "firstAttemptDeclared": true,
+    "runtimeCopyMatchesAcceptedBuild": true,
+    "sourceFrozenAtFirstSeed": true,
+    "harnessFrozenAtFirstSeed": true,
+    "v8ReviewFrozenBeforeCapture": true
+  },
+  "acceptedSetup": true,
+  "seeds": [
+    [
+      1401986262,
+      1939672769
+    ],
+    [
+      438492476,
+      284042705
+    ],
+    [
+      188326851,
+      1876908108
+    ],
+    [
+      1778176598,
+      411849438
+    ],
+    [
+      1488919277,
+      877699102
+    ]
+  ],
+  "wasmSha256": "a7223f682b5085c634818d581979ff28ac08f01ce9e47bde8bdd5e3723e44c08",
+  "scope": "Setup and freshness verification only, not gameplay completion. All five still require independent36000-frame first-capture review.",
+  "checkedAt": "2026-12-28T03:57:18.696503+00:00"
+}

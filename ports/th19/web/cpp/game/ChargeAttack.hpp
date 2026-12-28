@@ -66,7 +66,7 @@ struct ChargeArea {
     float x=0,y=0;
     bool release(int ch,float px,float py){
         if((ch!=10&&ch!=12)||frame>=0)return false;
-        character=ch;frame=0;x=px;y=py;enhanced=false;registration_delay=ch==10?1:0;return true;
+        character=ch;frame=0;x=px;y=py;enhanced=false;registration_delay=1;return true;
     }
     bool release_skill(int ch,float px,float py){if(ch==5||ch==7||ch==8||ch==9||ch==18){if(frame>=0)return false;character=ch;frame=0;x=px;y=py;converted_count=0;}else if(!release(ch,px,py))return false;enhanced=true;return true;}
     int duration()const{return character==7?60:character==8?170:character==5||character==18?90:character==9?1:character==10?(enhanced?110:40):(enhanced?40:20);}

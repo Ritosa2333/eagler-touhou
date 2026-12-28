@@ -1,0 +1,242 @@
+[
+  {
+    "seed": 1410368768,
+    "secondary": 650044650,
+    "phase": "PASS",
+    "webPass": true,
+    "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r32-batch03-fresh-five-20261227\\native-1410368768\\present-rlo9jogm",
+    "regressionOnly": true,
+    "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-seed-1410368768-web36000-regression-20261227\\captures\\th19-web-8iHR3W",
+    "validation": {
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-seed-1410368768-web36000-regression-20261227\\captures\\th19-web-8iHR3W\\report.json",
+      "bulletAudit": {
+        "framesCompared": 35999,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "capturedThrough": 36000,
+      "coverageOk": true,
+      "browserErrors": [],
+      "primaryRngDifference": null,
+      "substantivePrimaryRngDifference": null,
+      "secondaryRngDifference": {
+        "frame": 6844,
+        "web": 531166607,
+        "original": 671473086
+      },
+      "cpuDifference": null,
+      "playerDifference": null,
+      "roundClockDifference": null,
+      "substantiveBulletDifferenceFrames": [],
+      "firstAttemptGameplayPass": false,
+      "acceptedAsRegression": true
+    },
+    "coreChecks": {
+      "coverage": true,
+      "primary": true,
+      "cpu": true,
+      "position": true,
+      "clock": true,
+      "bullets": true,
+      "noOverride": true,
+      "browser": true
+    },
+    "independentGameplayReview": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-current-five-regression-20261227\\independent-gameplay-review-v7-1410368768.json"
+  },
+  {
+    "seed": 849675675,
+    "secondary": 1387332222,
+    "phase": "PASS",
+    "webPass": true,
+    "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r32-batch03-fresh-five-20261227\\native-849675675\\present-z3g7xpma",
+    "regressionOnly": true,
+    "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-seed-849675675-web36000-regression-20261227\\captures\\th19-web-MIjaek",
+    "validation": {
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-seed-849675675-web36000-regression-20261227\\captures\\th19-web-MIjaek\\report.json",
+      "bulletAudit": {
+        "framesCompared": 35998,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "capturedThrough": 36000,
+      "coverageOk": true,
+      "browserErrors": [],
+      "primaryRngDifference": null,
+      "substantivePrimaryRngDifference": null,
+      "secondaryRngDifference": {
+        "frame": 1515,
+        "web": 625724993,
+        "original": 1958789100
+      },
+      "cpuDifference": null,
+      "playerDifference": null,
+      "roundClockDifference": null,
+      "substantiveBulletDifferenceFrames": [],
+      "firstAttemptGameplayPass": false,
+      "acceptedAsRegression": true
+    },
+    "coreChecks": {
+      "coverage": true,
+      "primary": true,
+      "cpu": true,
+      "position": true,
+      "clock": true,
+      "bullets": true,
+      "noOverride": true,
+      "browser": true
+    },
+    "independentGameplayReview": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-current-five-regression-20261227\\independent-gameplay-review-v7-849675675.json"
+  },
+  {
+    "seed": 321213364,
+    "secondary": 455882750,
+    "phase": "PASS",
+    "webPass": true,
+    "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r32-batch03-fresh-five-20261227\\native-321213364\\present-frwpkzst",
+    "regressionOnly": true,
+    "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-seed-321213364-web36000-regression-20261227\\captures\\th19-web-ah0zLT",
+    "validation": {
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-seed-321213364-web36000-regression-20261227\\captures\\th19-web-ah0zLT\\report.json",
+      "bulletAudit": {
+        "framesCompared": 35999,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "capturedThrough": 36000,
+      "coverageOk": true,
+      "browserErrors": [],
+      "primaryRngDifference": null,
+      "substantivePrimaryRngDifference": null,
+      "secondaryRngDifference": {
+        "frame": 11303,
+        "web": 679808368,
+        "original": 1768635336
+      },
+      "cpuDifference": null,
+      "playerDifference": null,
+      "roundClockDifference": null,
+      "substantiveBulletDifferenceFrames": [],
+      "firstAttemptGameplayPass": false,
+      "acceptedAsRegression": true
+    },
+    "coreChecks": {
+      "coverage": true,
+      "primary": true,
+      "cpu": true,
+      "position": true,
+      "clock": true,
+      "bullets": true,
+      "noOverride": true,
+      "browser": true
+    },
+    "independentGameplayReview": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-current-five-regression-20261227\\independent-gameplay-review-v7-321213364.json"
+  },
+  {
+    "seed": 1095643508,
+    "secondary": 1009922969,
+    "phase": "PASS",
+    "webPass": true,
+    "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r32-batch03-fresh-five-20261227\\native-1095643508\\present-ih27wbha",
+    "regressionOnly": true,
+    "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-seed-1095643508-web36000-regression-20261227\\captures\\th19-web-1CFfoT",
+    "validation": {
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-seed-1095643508-web36000-regression-20261227\\captures\\th19-web-1CFfoT\\report.json",
+      "bulletAudit": {
+        "framesCompared": 35998,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "capturedThrough": 36000,
+      "coverageOk": true,
+      "browserErrors": [],
+      "primaryRngDifference": null,
+      "substantivePrimaryRngDifference": null,
+      "secondaryRngDifference": {
+        "frame": 12637,
+        "web": 741737430,
+        "original": 1159947526
+      },
+      "cpuDifference": null,
+      "playerDifference": null,
+      "roundClockDifference": null,
+      "substantiveBulletDifferenceFrames": [],
+      "firstAttemptGameplayPass": false,
+      "acceptedAsRegression": true
+    },
+    "coreChecks": {
+      "coverage": true,
+      "primary": true,
+      "cpu": true,
+      "position": true,
+      "clock": true,
+      "bullets": true,
+      "noOverride": true,
+      "browser": true
+    },
+    "independentGameplayReview": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-current-five-regression-20261227\\independent-gameplay-review-v7-1095643508.json"
+  },
+  {
+    "seed": 165901894,
+    "secondary": 286065905,
+    "phase": "PASS",
+    "webPass": true,
+    "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r32-batch03-fresh-five-20261227\\native-165901894\\present-89yiuq17",
+    "regressionOnly": true,
+    "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-seed-165901894-web36000-regression-20261227\\captures\\th19-web-yhkuq4",
+    "validation": {
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-seed-165901894-web36000-regression-20261227\\captures\\th19-web-yhkuq4\\report.json",
+      "bulletAudit": {
+        "framesCompared": 35999,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      },
+      "capturedThrough": 36000,
+      "coverageOk": true,
+      "browserErrors": [],
+      "primaryRngDifference": null,
+      "substantivePrimaryRngDifference": null,
+      "secondaryRngDifference": {
+        "frame": 14825,
+        "web": 297032452,
+        "original": 636428604
+      },
+      "cpuDifference": null,
+      "playerDifference": null,
+      "roundClockDifference": null,
+      "substantiveBulletDifferenceFrames": [],
+      "firstAttemptGameplayPass": false,
+      "acceptedAsRegression": true
+    },
+    "coreChecks": {
+      "coverage": true,
+      "primary": true,
+      "cpu": true,
+      "position": true,
+      "clock": true,
+      "bullets": true,
+      "noOverride": true,
+      "browser": true
+    },
+    "independentGameplayReview": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-current-five-regression-20261227\\independent-gameplay-review-v7-165901894.json"
+  }
+]

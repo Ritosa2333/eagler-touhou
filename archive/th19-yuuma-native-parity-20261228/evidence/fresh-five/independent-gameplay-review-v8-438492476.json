@@ -1,0 +1,15 @@
+{
+  "seed": 438492476,
+  "acceptedAsGameplay": true,
+  "reviewStage": "independent-micro-accepted",
+  "sourceAndHarnessFrozen": true,
+  "wasmSha256": "a7223f682b5085c634818d581979ff28ac08f01ce9e47bde8bdd5e3723e44c08",
+  "proofs": [
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-batch04-fresh-five-20261227\\independent-bullet-coverage-438492476.json",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-batch04-fresh-five-20261227\\independent-micro-components-438492476.json"
+  ],
+  "reviewerSha256": "269c3502f5abacee81b34cab0dd175d06e0559df8de90c31529b0a431e67fb9b",
+  "strictRawRecordsPreserved": true,
+  "scope": "Full declared36000 gameplay and observation coverage;0.021 unchanged; user-authorized isolated self-recovering one-frame census only when outside hit/graze and all gameplay/RNG/boundary checks exact. No game state/RNG/wave/trace modification.",
+  "reviewedAt": "2026-12-28T04:04:07.602130+00:00"
+}

@@ -1,0 +1,18 @@
+{
+  "seed": 1869139903,
+  "frame": 10939,
+  "nativeEnemy": 1045,
+  "webEnemy": 2762,
+  "nativeMotionAngle": 1.4350759983062744,
+  "webMotionAngle": 1.4356966,
+  "nativeReceiverY": 461.3359375,
+  "previousReceiverY": 462.671875,
+  "firstBulletDifference": 10976,
+  "firstPrimaryDifference": 11409,
+  "change": "Read predicted same-tick receiver respawn position in Yuuma EX constructor, consistent with existing native arrival prediction for characters3/4/9. No state advanced or overwritten; copy of damage controller only.",
+  "status": "validated-original10976-bullet-offset-eliminated-default36000-pass",
+  "remaining": "CPU11373 divergence remains; root isolated to one newborn enemy obstacle pregrid displacement, R32 queued after current frozen batch.",
+  "evidence": "../yuuma-r31-seed-1869139903-web11600-regression-20261227/captures/th19-web-IFlxVb/report.json",
+  "finalValidation": "Default36000 and NEW fresh-five first5/5 at same frozen R34 build",
+  "finalEvidence": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-batch04-fresh-five-20261227\\goal-completion-audit-v2.json"
+}

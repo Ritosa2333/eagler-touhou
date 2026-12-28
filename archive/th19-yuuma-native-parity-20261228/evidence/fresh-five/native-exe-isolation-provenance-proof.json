@@ -1,0 +1,126 @@
+{
+  "accepted": true,
+  "literalOffset": 1648100,
+  "literalOriginal": "th19 App",
+  "section": ".rdata",
+  "textSection": {
+    "name": ".text",
+    "offset": 1024,
+    "size": 1544704
+  },
+  "originalTextSha256": "34f0d8f785cbee6018cf5856ec65a873e12c040b0c57c904eaa4ed90a6faa04e",
+  "seeds": [
+    {
+      "seed": 1401986262,
+      "checks": {
+        "originalLibraryMatchesRecordedIdentity": true,
+        "testHashMatchesCapture": true,
+        "exactlyExpectedPrivateMutexReplacement": true,
+        "allChangedBytesInSingletonLiteral": true,
+        "executableTextSectionUnchanged": true,
+        "metadataDeclaresOnlySingletonChange": true
+      },
+      "accepted": true,
+      "originalSha256": "804107d9033601f69c251a5e6e449bd88d9add36591129db394765295893bac6",
+      "testSha256": "49952779ded903b5ecbf12c73fd69e18f00bf99189ec16aa2dcd22e0b816bf4c",
+      "expectedIsolatedSha256": "49952779ded903b5ecbf12c73fd69e18f00bf99189ec16aa2dcd22e0b816bf4c",
+      "changedByteOffsets": [
+        1648100,
+        1648102,
+        1648104,
+        1648106
+      ],
+      "mutexReplacement": "meol App"
+    },
+    {
+      "seed": 438492476,
+      "checks": {
+        "originalLibraryMatchesRecordedIdentity": true,
+        "testHashMatchesCapture": true,
+        "exactlyExpectedPrivateMutexReplacement": true,
+        "allChangedBytesInSingletonLiteral": true,
+        "executableTextSectionUnchanged": true,
+        "metadataDeclaresOnlySingletonChange": true
+      },
+      "accepted": true,
+      "originalSha256": "804107d9033601f69c251a5e6e449bd88d9add36591129db394765295893bac6",
+      "testSha256": "2c5294969d6fea993c1334eb1e4e383afa96be2ae921ea7521af2add3b9acce9",
+      "expectedIsolatedSha256": "2c5294969d6fea993c1334eb1e4e383afa96be2ae921ea7521af2add3b9acce9",
+      "changedByteOffsets": [
+        1648100,
+        1648102,
+        1648104,
+        1648106
+      ],
+      "mutexReplacement": "2jfb App"
+    },
+    {
+      "seed": 188326851,
+      "checks": {
+        "originalLibraryMatchesRecordedIdentity": true,
+        "testHashMatchesCapture": true,
+        "exactlyExpectedPrivateMutexReplacement": true,
+        "allChangedBytesInSingletonLiteral": true,
+        "executableTextSectionUnchanged": true,
+        "metadataDeclaresOnlySingletonChange": true
+      },
+      "accepted": true,
+      "originalSha256": "804107d9033601f69c251a5e6e449bd88d9add36591129db394765295893bac6",
+      "testSha256": "6c4abe1ee99f1f567cec1eb832afe9deb576cc9d39834be52756639f8250c46c",
+      "expectedIsolatedSha256": "6c4abe1ee99f1f567cec1eb832afe9deb576cc9d39834be52756639f8250c46c",
+      "changedByteOffsets": [
+        1648100,
+        1648102,
+        1648104,
+        1648106
+      ],
+      "mutexReplacement": "dgnb App"
+    },
+    {
+      "seed": 1778176598,
+      "checks": {
+        "originalLibraryMatchesRecordedIdentity": true,
+        "testHashMatchesCapture": true,
+        "exactlyExpectedPrivateMutexReplacement": true,
+        "allChangedBytesInSingletonLiteral": true,
+        "executableTextSectionUnchanged": true,
+        "metadataDeclaresOnlySingletonChange": true
+      },
+      "accepted": true,
+      "originalSha256": "804107d9033601f69c251a5e6e449bd88d9add36591129db394765295893bac6",
+      "testSha256": "e6471b39f9c5e3d725df35ffec1e15f9f6f9b46265fe8206bf1229f1acfa129d",
+      "expectedIsolatedSha256": "e6471b39f9c5e3d725df35ffec1e15f9f6f9b46265fe8206bf1229f1acfa129d",
+      "changedByteOffsets": [
+        1648100,
+        1648102,
+        1648106
+      ],
+      "mutexReplacement": "3j1u App"
+    },
+    {
+      "seed": 1488919277,
+      "checks": {
+        "originalLibraryMatchesRecordedIdentity": true,
+        "testHashMatchesCapture": true,
+        "exactlyExpectedPrivateMutexReplacement": true,
+        "allChangedBytesInSingletonLiteral": true,
+        "executableTextSectionUnchanged": true,
+        "metadataDeclaresOnlySingletonChange": true
+      },
+      "accepted": true,
+      "originalSha256": "804107d9033601f69c251a5e6e449bd88d9add36591129db394765295893bac6",
+      "testSha256": "a110997d77192973aed94541b7a0f6c197a82b4768112c0af1e08f71425f8fe6",
+      "expectedIsolatedSha256": "a110997d77192973aed94541b7a0f6c197a82b4768112c0af1e08f71425f8fe6",
+      "changedByteOffsets": [
+        1648100,
+        1648102,
+        1648104,
+        1648106
+      ],
+      "mutexReplacement": "4780 App"
+    }
+  ],
+  "scope": "Original executable provenance: capture tool replaces only the unique Win32 singleton mutex UTF-16 literal with its per-capture name. Entire resulting binary must equal exactly that deterministic substitution; executable code and every other byte remain original. This permits isolated original-game processes without changing gameplay, RNG, waves or input. No binary or capture modified by this audit.",
+  "captureTool": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\ports\\th19\\tools\\parity\\capture-native-optional-trace.py",
+  "checkedAt": "2026-12-28T04:19:35.950189+00:00"
+}

@@ -1,0 +1,111 @@
+{
+  "seed": 3058262,
+  "fullDeclaredBulletCoverage": true,
+  "checks": {
+    "nativeEveryNonBoundaryFrame": true,
+    "webEveryNonBoundaryFrame": true,
+    "exactComparedCount": true,
+    "fixedTolerance": true,
+    "noBulletGeometryDifferences": true,
+    "everyZeroIsObservedInactiveInitializationBoundary": true,
+    "allNativeBoundaryRowsPresent": true,
+    "allNativeFirstFollowingRowsPresent": true,
+    "negativeControlsRejectActiveOrUnboundedChanges": true,
+    "sourceAndCoreHarnessFrozen": true,
+    "sameFrozenWasm": true,
+    "noActiveGameplayDifferences": true,
+    "noCardsOrOverrideOrFailure": true,
+    "nativeTraceBytesUnchanged": true,
+    "onlyIncompleteEofStrictlyAfterValidatedWindowExcluded": true
+  },
+  "strictOriginalRoundZeroSamplesEmpty": false,
+  "roundZeroFrames": [
+    0,
+    13793,
+    34332
+  ],
+  "expectedComparedFrames": 35998,
+  "nativeFrameCount": 35998,
+  "webFrameCount": 35998,
+  "strictAuditUnchanged": {
+    "framesCompared": 35998,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0,
+    "overToleranceFrameNumbers": []
+  },
+  "boundaries": [
+    {
+      "frame": 0,
+      "round": 1,
+      "accepted": true,
+      "retainedControls": [
+        0,
+        0
+      ],
+      "followingControls": [
+        0,
+        0
+      ],
+      "nextWaveSeed": 684602615,
+      "nativeWaveSeed": 684602615
+    },
+    {
+      "frame": 13793,
+      "round": 2,
+      "accepted": true,
+      "retainedControls": [
+        0,
+        0
+      ],
+      "followingControls": [
+        0,
+        0
+      ],
+      "nextWaveSeed": 479218162,
+      "nativeWaveSeed": 479218162
+    },
+    {
+      "frame": 34332,
+      "round": 3,
+      "accepted": true,
+      "retainedControls": [
+        145,
+        9
+      ],
+      "followingControls": [
+        0,
+        0
+      ],
+      "nextWaveSeed": 2063052562,
+      "nativeWaveSeed": 2063052562
+    }
+  ],
+  "negativeControlTests": {
+    "rejectBoundaryBullet": true,
+    "rejectBoundaryElapsed": true,
+    "rejectBoundaryShot": true,
+    "rejectUnobservedControlValue": true,
+    "rejectUnexpectedShotClock": true,
+    "rejectFollowingControl": true,
+    "rejectFollowingPosition": true,
+    "rejectFollowingRng": true,
+    "rejectActiveBoundarySnapshot": true,
+    "rejectMissingNativeReset": true,
+    "rejectFollowingNativeBullet": true,
+    "rejectChangedWaveSeed": true
+  },
+  "wasmSha256": "a7223f682b5085c634818d581979ff28ac08f01ce9e47bde8bdd5e3723e44c08",
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-web36000-20261227\\captures\\th19-web-SKoL4c\\report.json",
+  "nativeReadEvidence": {
+    "nativeTraceSha256": "737424a5b72d979e8e1646aace9aa231ed0ff439e8ee07d6f6250fccbd09cc92",
+    "ignoredOutOfRangeIncompleteTail": [],
+    "lines": 37281
+  },
+  "coverageReaderVersion": "inactive-round-zero-v1",
+  "coverageReaderSha256": "bc152940e5210dfb98156447b97091a6d60669c731f170b66bb56c72234f8c96",
+  "scope": "Read-only coverage supplement. No active frame is excluded. Zero-frame native snapshots contain no player/bullet observations; only zero-clock empty-bullet initialization with observed next-frame reset, matching wave seed and full subsequent gameplay may retain prior inert fields. Original stricter failure retained separately; no game, input, RNG, wave or trace edits.",
+  "time": "2026-12-28T03:44:17.706726+00:00"
+}

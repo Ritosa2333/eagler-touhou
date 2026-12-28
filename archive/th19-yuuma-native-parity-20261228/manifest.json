@@ -1,0 +1,13 @@
+{
+  "firstAttemptPassed": 5,
+  "total": 5,
+  "framesPerSeed": 36000,
+  "newFiveGameplayFrames": 180000,
+  "defaultGameplayFrames": 36000,
+  "wasmSha256": "a7223f682b5085c634818d581979ff28ac08f01ce9e47bde8bdd5e3723e44c08",
+  "completionAudit": "evidence/fresh-five/goal-completion-audit-v2.json",
+  "images": 31,
+  "sourcePatch": "source-changes.patch",
+  "scope": "Chinese Yuuma acceptance archive for PR #214: default36000 plus fresh-five first-attempt5/5; original repair regression reported separately.",
+  "createdAt": "2026-12-28T04:22:12.052486+00:00"
+}

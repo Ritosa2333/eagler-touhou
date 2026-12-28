@@ -1,0 +1,30 @@
+{
+  "seed": 1488919277,
+  "secondary": 877699102,
+  "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-batch04-fresh-five-20261227\\native-1488919277\\present-v5bz4780",
+  "nativeCoveragePassed": true,
+  "coverageThrough": 36000,
+  "uniqueFrameStates": 36001,
+  "originalRounds": [
+    1,
+    2
+  ],
+  "missingFrames": [],
+  "frameGaps": [],
+  "nativeTraceSha256": "6dffb226ea21a5ebf6c3c75bf48b9957c7034e3cb28323502e9b12145c9bb3f0",
+  "observerSha256": "30b3de509d8ab4677a7947df608d8b0345c2e49664753a2a148f56770292fb7e",
+  "cpuSelection": {
+    "mode": 2,
+    "matchup": 2,
+    "difficulty": 3,
+    "characters": [
+      12,
+      12
+    ],
+    "cards": [
+      0,
+      0
+    ]
+  },
+  "webGameplayPass": false
+}

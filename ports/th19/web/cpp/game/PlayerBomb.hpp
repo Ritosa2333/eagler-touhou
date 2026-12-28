@@ -84,6 +84,8 @@ struct PlayerBomb {
        ch==11&&std::isfinite(horizontal_motion)?horizontal_motion:px-last_px;last_px=px;
    if(ch==11||ch==15||ch==16||ch==17||ch==18)tilt+=( (dx<-.1f?-.122173048f:dx>.1f?.122173048f:0)-tilt)*.1f;
    if(ch==0||ch==4||ch==12||ch>=13){x=px;y=py;}
+   // 42489b -> 4d4a00 snaps BombYuuma before clear and damage registration.
+   if(ch==12){x=std::floor(x*100.f)/100.f;y=std::floor(y*100.f)/100.f;}
    if(ch==11){
     // 4230f4 -> 4d4a00 publishes the BombSaki position on the centi-grid.
     x=std::floor((px+64*std::sin(tilt))*100.f)/100.f;

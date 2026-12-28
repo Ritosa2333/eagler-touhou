@@ -1,0 +1,32 @@
+{
+  "seed": 1410368768,
+  "runtimeBefore": "r32",
+  "deathFrame": 14601,
+  "nativeCircleRetainedThrough": 14612,
+  "nativeCenter": [
+    71.953125,
+    432
+  ],
+  "nativeRadii": {
+    "14600": 61.4799995,
+    "14601": 63.3699989,
+    "14602": 64
+  },
+  "webLastCircleBeforeFix": 14600,
+  "nativeCancelledBulletsAtDeath": [
+    [
+      42.2321587,
+      378.411926
+    ],
+    [
+      16.2664146,
+      400.235382
+    ]
+  ],
+  "firstCpuDifference": 14618,
+  "nativePrefixProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r32-seed1410368768-first14601-readonly-20261227\\native-prefix-proof.json",
+  "change": "Keep existing Yuuma ChargeArea on native Death event; retain original duration, radius, follow behavior and cancellation implementation.",
+  "status": "applied-awaiting-build-regression",
+  "finalValidation": "Default36000 and NEW fresh-five first5/5 at same frozen R34 build",
+  "finalEvidence": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-batch04-fresh-five-20261227\\goal-completion-audit-v2.json"
+}

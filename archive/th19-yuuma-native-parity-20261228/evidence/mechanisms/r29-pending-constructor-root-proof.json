@@ -1,0 +1,28 @@
+{
+  "notAppliedYet": true,
+  "reason": "Freeze current five until all complete",
+  "seed": 96516612,
+  "nativeBirth12679": {
+    "age": 0,
+    "position": [
+      -0.009999999776482582,
+      159.97999572753906
+    ],
+    "speed": 0.02,
+    "angle": -1.5707963705062866
+  },
+  "webBirth12679": {
+    "age": 1,
+    "position": [
+      -0.0199999996,
+      160.029999
+    ],
+    "pendingGuard": 2
+  },
+  "finding": "step_enemy_script on constructor conversion consumes script_initialized flag without executing Disable; old Enable velocity integrates before replacement. Execute replacement initialization directly, retaining guard for ordinary visit. Same number of ECL visits; corrected first displacement.",
+  "firstBulletDifference": 12799,
+  "sameSecondSeedDelta": 0.05999755859375,
+  "prefixSamplesExact": 12876,
+  "finalValidation": "Default36000 and NEW fresh-five first5/5 at same frozen R34 build",
+  "finalEvidence": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\yuuma-r34-batch04-fresh-five-20261227\\goal-completion-audit-v2.json"
+}
