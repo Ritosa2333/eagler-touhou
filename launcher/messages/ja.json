@@ -1073,7 +1073,7 @@
   "runtime_offlineReplaced": "オフラインランタイムが置き換えられました",
   "runtime_localOggDescriptorInvalid": "ローカルOGGのリソース情報が無効です",
   "runtime_resourceDamaged": "{path}が存在しないか、破損しています",
-  "runtime_hostManifestMissingGame": "サイトのマニフェストに{game}がありません",
+  "runtime_hostManifestMissingGame": "{game} 配信なし",
   "runtime_multiplayerRuntimeMissing": "この{game}のゲームパッケージには、マルチプレイ用ランタイムが含まれていません。",
   "runtime_dataDescriptorMissing": "サイトのマニフェストに{game}のゲームデータ情報がありません。",
   "package_invalidDataSize": "ゲームデータのファイルサイズが一致しません。",

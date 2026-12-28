@@ -1073,7 +1073,7 @@
   "runtime_offlineReplaced": "The offline Runtime was replaced",
   "runtime_localOggDescriptorInvalid": "Local OGG resource descriptor is invalid",
   "runtime_resourceDamaged": "{path} is missing or damaged",
-  "runtime_hostManifestMissingGame": "Site Manifest is missing {game}",
+  "runtime_hostManifestMissingGame": "{game} unavailable",
   "runtime_multiplayerRuntimeMissing": "This {game} package doesn’t include the multiplayer engine.",
   "runtime_dataDescriptorMissing": "The site manifest doesn’t list the game data for {game}.",
   "package_invalidDataSize": "The game data file is the wrong size.",

@@ -309,15 +309,16 @@ function SessionLaunchActions({session}: {session: BrowserSession}) {
     active: t('downloadTasks.downloading'), queued: t('downloadTasks.queued'),
     start: t('action.start'), install: t('downloadTasks.acquire'),
   };
-  const taskState=!preview&&ready?null:task.state;
-  const label = labels[taskState ?? (ready ? 'start' : 'install')];
+  const unavailable = !metadata.products.includes(settings.context.productId);
+  const taskState = unavailable || (!preview && ready) ? null : task.state;
+  const label = unavailable ? t('runtime.hostManifestMissingGame', {game: settings.gameId}) : labels[taskState ?? (ready ? 'start' : 'install')];
   return <LaunchActions primaryStateLabels={[...Object.values(labels), `${labels.active} 100%`]}
     loading={(checking||launching) && <LoadingActivity assetUrl={path => new URL(path, session.baseUrl).href}
       status={t('player.loading')} context="solo" wordmarkOnly/>} primary={{id: 'launch', textId: 'launchText',
     label: !taskState||task.percent === null ? label : `${label} ${task.percent}%`,
-    icon: taskState === 'queued' ? 'clock' : !ready || taskState ? 'download' : undefined,
+    icon: taskState === 'queued' ? 'clock' : !unavailable && (!ready || taskState) ? 'download' : undefined,
     activity: taskState ? {state: taskState, value: task.percent} : undefined,
-    disabled: preview ? ready || !!task.state : launching || (metadata.phase !== 'ready' && !ready) || !ready && !!task.state,
+    disabled: unavailable || (preview ? ready || !!task.state : launching || (metadata.phase !== 'ready' && !ready) || !ready && !!task.state),
     onClick: () => {
       if (preview) session.downloads.enqueue(job);
       else if (ready) {

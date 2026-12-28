@@ -27,7 +27,7 @@
   .mobile-game-hero .game-detail-metrics { gap: 8px; margin-block-start: 8px; }
   .mobile-game-hero .game-detail-metrics > svg { width: 18px; height: 18px; }
   .mobile-game-hero .game-detail-metrics dl { column-gap: 12px; }
-  .mobile-game-actions { display: flex; align-items: stretch; gap: 6px; container-type: inline-size; }
+  .mobile-game-actions { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; container-type: inline-size; }
   .mobile-game-actions :is(.launch, [data-slot="button"]) {
     min-block-size: 44px;
     min-inline-size: 0;
@@ -44,6 +44,10 @@
   @container (max-width: 420px) {
     .mobile-game-actions .mobile-game-settings-button { position: relative; inline-size: 44px; flex: none; }
     .mobile-game-settings-label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  }
+  @container (max-width: 360px) {
+    .mobile-game-actions .launch:not(.launch-secondary) { flex-basis: 100%; }
+    .mobile-game-actions .launch-secondary { flex: 1; }
   }
   .mobile-game-progress {
     display: grid;

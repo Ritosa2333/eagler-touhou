@@ -1073,7 +1073,7 @@
   "runtime_offlineReplaced": "离线运行组件已被替换",
   "runtime_localOggDescriptorInvalid": "本地 OGG 资源描述无效",
   "runtime_resourceDamaged": "{path} 已丢失或损坏",
-  "runtime_hostManifestMissingGame": "Site Manifest 缺少 {game}",
+  "runtime_hostManifestMissingGame": "本站未提供 {game}",
   "runtime_multiplayerRuntimeMissing": "当前 {game} 游戏资源不包含联机 Runtime",
   "runtime_dataDescriptorMissing": "{game}: Site Manifest 未提供游戏 DATA 描述",
   "package_invalidDataSize": "游戏数据包大小无效",

@@ -2171,55 +2171,59 @@ for (const preview of ['touch', 'touch-hud']) test(`actual BrowserLauncher: boot
   assert.deepEqual(commands(), [], 'static preview never creates a gameplay input owner');
 });
 
-for (const editing of [false, true]) test(`actual BrowserLauncher: late Host fallback preserves ${editing ? 'dirty editor/fullscreen/artwork' : 'selected options'} and raw address`, async () => {
+for (const editing of [false, true]) test(`actual BrowserLauncher: a late manifest preserves the selected game and ${editing ? 'unsaved touch layout' : 'options'}`, async () => {
   const initial = '/?game=th06&keep=a%20b#retained';
   const f = await mountBrowser({initial, holdHost: true, host: subsetHost(['th09', 'th07']), seedStorage(storage) {
-    storage.values.set(api.gamePreferenceStorageKey('th07'), JSON.stringify({music: 'none', options: {focusHitboxEnabled: true}}));
+    storage.values.set(api.gamePreferenceStorageKey('th06'), JSON.stringify({music: 'none', options: {focusHitboxEnabled: true}}));
   }});
-  const frame = node('#gameFrame');
+  await click('#gameSettingsOpen');
   await openGameSettingsGroup('displayOptions');
-  let editor, image, bombStyle, fullscreen;
+  let image, bombStyle;
   if (editing) {
-    await click('#mobileOptionsToggle'); await click('#touchLayoutEdit');
-    await until(() => env.document.querySelector('#touchLayoutSave')?.disabled === false, 'actual editor draft initialized before Host');
-    editor = node('#touchLayoutEditor'); image = node('#player').style.getPropertyValue('--touch-preview-image');
+    await openGameSettingsGroup('mobileOptions');
+    await click('#touchLayoutEdit');
+    await until(() => env.document.querySelector('#touchLayoutSave')?.disabled === false, 'editor draft initialized before Host');
+    image = node('#player').style.getPropertyValue('--touch-preview-image');
     const bomb = node('#touchBomb');
     await React.act(async () => {
       bomb.dispatchEvent(new env.window.PointerEvent('pointerdown', {bubbles: true, pointerId: 7, pointerType: 'mouse', button: 0, clientX: 175, clientY: 225}));
       env.document.dispatchEvent(new env.window.PointerEvent('pointermove', {bubbles: true, pointerId: 7, pointerType: 'mouse', clientX: 207, clientY: 241}));
       env.document.dispatchEvent(new env.window.PointerEvent('pointerup', {bubbles: true, pointerId: 7, pointerType: 'mouse', clientX: 207, clientY: 241}));
     });
-    bombStyle = bomb.getAttribute('style'); fullscreen = f.fullscreen;
-    assert.equal(fullscreen, node('#player')); assert.match(image, /th06-card\.webp/);
+    bombStyle = bomb.getAttribute('style');
+    assert.equal(f.fullscreen, node('#player')); assert.ok(image && image !== 'none');
   }
-  const locationKey = f.router.state.location.key, routes = f.routeEvents.length;
+  const routes = f.routeEvents.length;
   await acceptHeldHost(f);
-  assert.equal(node('#gameId').dataset.game, 'th07', 'fallback follows PRODUCT_GAMES order rather than Host property insertion');
-  assert.equal(node('#focusHitboxToggle').getAttribute('aria-checked'), 'true', 'fallback restores the selected game preferences');
-  assert.ok(visibleOptions()); assert.equal(currentUrl(), initial); assert.equal(f.router.state.location.key, locationKey); assert.equal(f.routeEvents.length, routes);
-  assert.equal(node('#gameFrame'), frame); assert.deepEqual(f.navigations, []); assert.deepEqual(commands(), []);
+  assert.equal(node('#gameId').dataset.game, 'th06');
+  assert.equal(node('#focusHitboxToggle').getAttribute('aria-checked'), 'true');
+  assert.ok(visibleOptions()); assert.equal(currentUrl(), initial); assert.equal(f.routeEvents.length, routes);
+  assert.deepEqual(f.navigations, []); assert.deepEqual(commands(), []);
   if (editing) {
-    assert.equal(node('#touchLayoutEditor'), editor); assert.equal(f.fullscreen, fullscreen);
+    assert.equal(f.fullscreen, node('#player'));
     assert.equal(node('#player').style.getPropertyValue('--touch-preview-image'), image);
-    assert.equal(node('#touchBomb').getAttribute('style'), bombStyle, 'draft placement survives metadata fallback');
+    assert.equal(node('#touchBomb').getAttribute('style'), bombStyle, 'draft placement survives metadata arrival');
     assert.equal(f.order.filter(value => value === 'fullscreen-enter').length, 1); assert.equal(f.order.includes('fullscreen-exit'), false);
-    assert.equal(f.storage.getItem(api.touchLayoutStorageKey), null, 'draft is still uncommitted');
-    await click('#touchLayoutExit'); assert.equal(node('#decisionDialog').open, true, 'draft remains dirty after Host fallback');
-    await click('#decisionCancel'); assert.equal(node('#touchLayoutEditor'), editor);
+    await click('#touchLayoutExit'); assert.equal(node('#decisionDialog').open, true, 'draft remains unsaved');
+    await click('#decisionCancel');
     await click('#touchLayoutSave');
-    assert.ok(JSON.parse(f.storage.getItem(api.touchLayoutStorageKey)).profiles.landscape);
+    await click('#touchLayoutExit');
+    await until(() => !playerOpen(), 'saved layout can close');
+    await click('#touchLayoutEdit');
+    await until(() => env.document.querySelector('#touchLayoutSave')?.disabled === false, 'saved layout reopens');
+    assert.equal(node('#touchBomb').getAttribute('style'), bombStyle);
   } else assert.equal(playerOpen(), false);
 });
 
-test('actual BrowserLauncher: absent default base falls back inside Host without opening home options', async () => {
-  const initial = '/?keep=a%20b#retained', f = await mountBrowser({initial, holdHost: true, host: subsetHost(['th09', 'th07'])});
-  const frame = node('#gameFrame'); assert.equal(visibleOptions(), null);
+for (const query of ['', 'game=th99&']) test(`actual BrowserLauncher: an unavailable default leaves the library open for ${query ? 'an unknown game' : 'no game'}`, async () => {
+  const initial = '/?' + query + 'keep=a%20b#retained', f = await mountBrowser({initial, holdHost: true, host: subsetHost(['th09', 'th07'])});
+  assert.equal(visibleOptions(), null);
   await acceptHeldHost(f);
   assert.equal(visibleOptions(), null); assert.equal(playerOpen(), false); assert.equal(currentUrl(), initial); assert.equal(f.routeEvents.length, f.initialRouteCount);
-  assert.equal(node('#gameFrame'), frame); assert.deepEqual(f.navigations, []);
-  await click('.book-game-link[data-game="th07"]');
+  assert.deepEqual(f.navigations, []);
+  await click('.book-grid [data-book-product="th07"]');
   assert.ok(visibleOptions(), 'a library card opens its real settings on the first click');
-  assert.equal(node('#status').textContent, 'Selected 東方妖々夢', 'Host fallback already selected TH07 business preferences while home stayed closed');
+  assert.match(node('#status').textContent, /東方妖々夢/);
   assert.equal(node('#gameId').dataset.game, 'th07');
 });
 
@@ -2498,7 +2502,7 @@ for (const game of ['th06', 'th07', 'th08', 'th09', 'th10']) test(`actual Browse
   assert.equal(node('#gameFrame'), frame);
 });
 
-for (const action of ['back', 'local', 'account']) test(`actual BrowserLauncher: waiting for cloud saves respects ${action}`, async () => {
+for (const action of ['back', 'local', 'account', 'withdraw']) test(`actual BrowserLauncher: waiting for cloud saves respects ${action}`, async () => {
   let release, requestSignal;
   const pending = new Promise(resolve => {release = resolve;});
   const {requests} = enableCloudSessions({onList(signal) {requestSignal = signal; return pending;}});
@@ -2523,6 +2527,10 @@ for (const action of ['back', 'local', 'account']) test(`actual BrowserLauncher:
     if (action === 'back') {
       await back();
       await until(() => !playerOpen(), 'Back abandons this launch');
+    } else if (action === 'withdraw') {
+      delete host.games.th07;
+      await React.act(async () => session.metadata.initialize());
+      await until(() => !playerOpen(), 'the unavailable game returns to its own detail');
     } else if (action === 'local') {
       await click('#decisionCancel');
     } else {
@@ -2532,6 +2540,13 @@ for (const action of ['back', 'local', 'account']) test(`actual BrowserLauncher:
     }
     await until(() => requestSignal?.aborted, 'the first account request is cancelled');
   } finally {await React.act(async () => release());}
+  if (action === 'withdraw') {
+    assert.equal(node('#gameId').dataset.game, 'th07');
+    assert.equal(node('#launch').disabled, true);
+    assert.equal(commands().includes('launch'), false);
+    assert.deepEqual(requests, ['v1/me/cloud-saves']);
+    return;
+  }
   if (action === 'back') {
     assert.equal(commands().includes('launch'), false);
     await startInstalled();
@@ -2543,34 +2558,6 @@ for (const action of ['back', 'local', 'account']) test(`actual BrowserLauncher:
   }
   assert.deepEqual(f.outbound.filter(message => message.command === 'launch').map(message => message.game), ['th07']);
 }, 12000);
-
-for (const boundary of ['warning', 'fullscreen']) test(`actual BrowserLauncher: late Host fallback during Start ${boundary} launches the current selected product`, async () => {
-  const initial = '/?game=th07&keep=a%20b#retained';
-  const f = await mountBrowser({initial, holdHost: true, host: subsetHost(['th06']), seedStorage(storage) {
-    storage.values.set(api.gamePreferenceStorageKey('th07'), JSON.stringify({music: 'none', options: {touchEnabled: false}}));
-  }});
-  const frame = node('#gameFrame');
-  await requestRuntimeStart();
-  assert.equal(node('#decisionDialog').open, true); assert.equal(playerOpen(), false);
-  let releaseFullscreen;
-  if (boundary === 'fullscreen') {
-    f.fullscreenReady = new Promise(resolve => {releaseFullscreen = resolve;});
-    await click('#decisionConfirm');
-    assert.equal(f.order.includes('fullscreen-enter'), true); assert.deepEqual(f.navigations, []);
-  }
-  await acceptHeldHost(f);
-  assert.equal(node('#gameId').dataset.game, 'th06'); assert.equal(currentUrl(), initial);
-  if (boundary === 'warning') {
-    assert.equal(node('#decisionDialog').open, true, 'Host arrival preserves the already-open warning');
-    await click('#decisionConfirm');
-  } else await React.act(async () => {releaseFullscreen();});
-  await until(() => commands().includes('launch'), 'Start continues with Host-selected TH06');
-  assert.match(f.native.location.href, /\/runtime\/th06\/th06\.html/);
-  assert.equal(f.outbound.find(message => message.command === 'configure').game, 'th06');
-  assert.equal(node('#gameFrame'), frame); assert.equal(playerOpen(), true);
-  assert.equal(f.order.filter(value => value === 'fullscreen-enter').length, 1);
-  await back(); await until(() => !playerOpen(), 'selected fallback Runtime closes normally');
-});
 
 async function startBeforeHost(host) {
   const {requests} = enableCloudSessions();
@@ -2602,23 +2589,75 @@ test('actual BrowserLauncher: the manifest confirms the selected game during ful
   } finally {releaseFullscreen();}
 });
 
-// Host fallback before Start changes the music choice; the current UI presents
-// that music warning without the retired touch-disabled input warning.
-test('actual BrowserLauncher: late Host fallback before Start uses the current music warning without a touch warning', async () => {
+for (const boundary of ['warning', 'fullscreen']) test(`actual BrowserLauncher: the manifest drops the selected game during the ${boundary} step without launching another game`, async () => {
+  const {f, requests} = await startBeforeHost(subsetHost(['th06']));
+  let releaseFullscreen;
+  if (boundary === 'fullscreen') {
+    f.fullscreenReady = new Promise(resolve => {releaseFullscreen = resolve;});
+    await click('#decisionConfirm');
+    await until(() => f.order.includes('fullscreen-enter'), 'fullscreen requested for th07');
+  }
+  await acceptHeldHost(f);
+  if (releaseFullscreen) await React.act(async () => releaseFullscreen());
+  await until(() => !playerOpen() && !node('#decisionDialog').open, 'an unavailable game returns to its own detail');
+  assert.equal(currentUrl(), '/?game=th07&keep=a%20b#retained');
+  assert.equal(node('#gameId').dataset.game, 'th07');
+  assert.equal(node('#launch').disabled, true);
+  assert.match(node('#launchText').textContent, /th07/);
+  assert.deepEqual(f.navigations, []); assert.deepEqual(commands(), []);
+  assert.deepEqual(requests, [], 'no game starts a cloud save check');
+
+  await click('.book-game-detail-back');
+  await click('.book-grid [data-book-product="th06"]');
+  await click('#launch');
+  await until(() => node('#decisionDialog').open, 'an explicit choice can start th06');
+  await click('#decisionConfirm');
+  await until(() => requests.includes('v1/me/cloud-saves/th06/sessions'), 'the explicitly chosen game registers its run');
+  assert.deepEqual(f.outbound.filter(message => message.command === 'configure').map(message => message.game), ['th06']);
+  assert.deepEqual(requests, ['v1/me/cloud-saves', 'v1/me/cloud-saves/th06/sessions']);
+});
+
+test('actual BrowserLauncher: withdrawing a game does not replace an active run', async () => {
+  const host = subsetHost(['th06', 'th07']);
+  const {f, requests} = await startBeforeHost(host);
+  const session = api.getTestSession();
+  await acceptHeldHost(f);
+  assert.equal(node('#decisionDialog').open, true);
+  await click('#decisionConfirm');
+  await until(() => requests.includes('v1/me/cloud-saves/th07/sessions'), 'the explicitly chosen game registers its run');
+  assert.deepEqual(f.outbound.filter(message => message.command === 'configure').map(message => [message.game, message.music]), [['th07', 'none']]);
+  delete host.games.th07;
+  await React.act(async () => session.metadata.initialize());
+  assert.equal(session.getRuntime().getSnapshot().launched, true);
+  assert.equal(node('#gameId').dataset.game, 'th07');
+  assert.deepEqual(requests, ['v1/me/cloud-saves', 'v1/me/cloud-saves/th07/sessions']);
+  await back();
+  await until(() => !playerOpen(), 'the original game closes normally');
+  assert.equal(node('#gameId').dataset.game, 'th07');
+  assert.equal(node('#launch').disabled, true);
+  assert.equal(currentUrl(), '/?game=th07&keep=a%20b#retained');
+});
+
+test('actual BrowserLauncher: a late manifest keeps the new selection and its music warning', async () => {
   env.window.AudioContext = class {};
   try {
-    const f = await mountBrowser({initial: '/?game=th07&lang=en', holdHost: true, host: subsetHost(['th06']), seedStorage(storage) {
+    const f = await mountBrowser({initial: '/en.html?game=th07', holdHost: true, host: subsetHost(['th06']), seedPackages: ['th06'], seedStorage(storage) {
       storage.values.set(api.gamePreferenceStorageKey('th07'), JSON.stringify({music: 'midi', musicPreferenceExplicit: true, options: {touchEnabled: false}}));
       storage.values.set(api.gamePreferenceStorageKey('th06'), JSON.stringify({music: 'none', musicPreferenceExplicit: true, options: {touchEnabled: false}}));
     }});
     await click('#gameSettingsOpen');
     await openGameSettingsGroup('advancedOptions');
     assert.equal(node('#musicSelect').value, 'midi');
+    await click('#libraryBack');
+    await click('[data-book-sidebar-product="th06"]');
     await acceptHeldHost(f);
+    assert.equal(node('#gameId').dataset.game, 'th06');
+    await click('#gameSettingsOpen');
     assert.equal(node('#musicSelect').value, 'none');
     await click('#libraryBack');
     await click('#launch');
-    assert.equal(node('#decisionDialog').open, true); assert.match(node('#decisionMessage').textContent, /without music/i);
+    await until(() => node('#decisionDialog').open, 'the game starts with the current music warning');
+    assert.match(node('#decisionMessage').textContent, /without music/i);
     assert.equal(playerOpen(), false); assert.deepEqual(f.navigations, []);
     await click('#decisionCancel');
   } finally {

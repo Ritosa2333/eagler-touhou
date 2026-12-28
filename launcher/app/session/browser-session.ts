@@ -191,7 +191,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
   let invalidatedSettingsEpoch: number | null = null;
   let roomMusicConsentEpoch: number | null = null;
   let launchAbort: AbortController | null = null, launchPending: Promise<void> | null = null;
-  let singleLaunch: {product: ProductId; controller: AbortController} | null = null;
+  let singleLaunch: {readonly product: ProductId; controller: AbortController} | null = null;
   let updateAbort: AbortController | null = null, optionalAbort: AbortController | null = null, updating = false, downloadingMusic = false, downloadingPackage = false, downloadingLanguage = false;
   let fileDownload: {controller: AbortController; ownsPresentation(): boolean} | null = null;
   let fileRuntimePresentation: (() => boolean) | null = null;
@@ -367,21 +367,23 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       let product = previousProduct;
       if (firstHost && rawInitialProduct === 'th128mp' && current.products.includes('th128mp') &&
           routedProductFromUrl(navigation?.routeUrl ?? window.location.href, new Set(['th128mp'])) === 'th128mp') product = 'th128mp';
-      if (!Object.hasOwn(host.games, gameIdForProduct(product)) || product === 'th128mp' && !current.products.includes(product)) {
+      const hadSelection = product === 'th128mp' || (pendingHostSelection?.hasSelection ?? navigation?.hasSelection ?? (!!rawInitialProduct && productEnabledForBuild(rawInitialProduct, testBuild)));
+      const selectedSingle = hadSelection && !isMultiplayerProductId(product);
+      const launched = runtime?.getSnapshot().launched;
+      if (!launched && singleLaunch && !current.products.includes(singleLaunch.product)) {
+        singleLaunch.controller.abort(new RuntimeSessionSupersededError());
+      }
+      if (!selectedSingle && (!Object.hasOwn(host.games, gameIdForProduct(product)) || product === 'th128mp' && !current.products.includes(product))) {
         const fallback = Object.keys(PRODUCT_GAMES).find(game => Object.hasOwn(host.games, game)) as ProductId | undefined;
         if (!fallback) throw new Error('Site Manifest 没有可用游戏');
         product = fallback;
-        if(singleLaunch?.product===previousProduct && !singleLaunch.controller.signal.aborted) {
-          singleLaunch.product = product;
-        }
-        settings.restoreHostPreferences(settingsContext(product, snapshot.locale));
         publish({replayViewer: false});
       }
-      if (firstHost && !runtime?.getSnapshot().launched) settings.restoreHostPreferences(settingsContext(product, snapshot.locale));
+      if (!launched && (firstHost || previousProduct !== product) && current.products.includes(product))
+        settings.restoreHostPreferences(settingsContext(product, snapshot.locale));
       appliedHost = host;
       localPackageMaintenance.schedule();
-    const hadSelection = product === 'th128mp' || (pendingHostSelection?.hasSelection ?? navigation?.hasSelection ?? (!!rawInitialProduct && productEnabledForBuild(rawInitialProduct, testBuild)));
-      pendingHostSelection = {productId: product, hasSelection: hadSelection && current.products.includes(product)};
+      pendingHostSelection = {productId: product, hasSelection: selectedSingle || hadSelection && current.products.includes(product)};
       if (navigation) {navigation.applyHostSelection(pendingHostSelection); pendingHostSelection = null;}
       if (roomSession?.service.getSnapshot().room && host.shared.netplayRelay) roomSession.service.reconnect();
     }
@@ -1350,12 +1352,18 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
 
   function launch(product: ProductId, skipOptional = false): Promise<void> {
     if (launchPending) return launchPending;
-    product = navigation?.syncSelectionFromRoute() ?? settings.getSnapshot()?.context.productId ?? product;
+    if (!isMultiplayerProductId(product)) {
+      if (navigation && (!navigation.hasSelection || navigation.productId !== product)) return Promise.resolve();
+      if (settings.getSnapshot()?.context.productId !== product || !metadata.getSnapshot().products.includes(product)) return Promise.resolve();
+    }
     let openedRevision: number | undefined;
     launchPending = activity(async () => {
       const owner = requiredRuntime();
       if (owner.getSnapshot().launched) {frame?.focus({preventScroll: true}); return;}
       if (isMultiplayerProductId(product)) {await roomSession!.service.launch(); return;}
+      const controller = new AbortController();
+      singleLaunch = {product, controller};
+      const {signal} = controller;
       cloudSync?.prepareLocalLaunch();
       const game = gameIdForProduct(product);
       const resourceMetadata = metadata.getSnapshot();
@@ -1367,22 +1375,14 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
           missing = requiresLocalGameData(metadata.getSnapshot(), game) && !installedGamePlayable((await acquisition.readCurrent(game)).generation, metadata.getSnapshot().siteManifest);
         } finally {publish({soloResourceCheck: null});}
       }
+      if (signal.aborted) return;
       if (missing) {
         publish({startupError: null}); feedback.status(t('package.needImport')); gameData.beginImportRequired(); return;
       }
-      if (!await confirmTouchInput('singleplayer') || !skipOptional && !await confirmMusicWarnings()) return;
-      // Main9560–9569 reads business selection again after each awaited UI
-      // boundary. A first Host may have replaced the provisional game while
-      // its warning/fullscreen request was pending; the raw URL stays intact.
-      product = settings.getSnapshot()?.context.productId ?? product;
-      const intent = {product, controller: new AbortController()};
-      singleLaunch = intent;
-      const assertCurrent = () => {
-        if (disposed || intent.controller.signal.aborted || settings.getSnapshot()?.context.productId !== intent.product)
-          throw new RuntimeSessionSupersededError();
-      };
-      activeSettings = capturedSettings(intent.product);
-      requiredNavigation().openPlayer(intent.product);
+      if (!await confirmTouchInput('singleplayer', signal) || !skipOptional && !await confirmMusicWarnings(signal)) return;
+      signal.throwIfAborted();
+      activeSettings = capturedSettings(product);
+      requiredNavigation().openPlayer(product);
       let touchHelpOpen = false; if (activeSettings.options.touchEnabled && !helpSeen) {helpSeen = true; touchHelpOpen = true; try {storage?.setItem('eagler-touch-help-seen-v8', '1');} catch {}}
       publish({playerOpen: true, touchHelpOpen, startupError: null});
       openedRevision=playerIntentRevision;
@@ -1390,11 +1390,9 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       if (!player) throw new Error('Launcher Player is not mounted');
       player.classList.add('open'); player.setAttribute('aria-hidden', 'false'); document.body.classList.add('player-active');
       try {await nativeTouch.enterFullscreen(player);} catch (error) {feedback.toast(t('fullscreen.autoBlocked', {reason: errorText(error)}));}
-      assertCurrent();
-      const launchedProduct = intent.product;
-      activeSettings = capturedSettings(launchedProduct);
+      signal.throwIfAborted();
       const localChoice = new AbortController();
-      const cloud = linkAbortSignals(intent.controller.signal, localChoice.signal);
+      const cloud = linkAbortSignals(signal, localChoice.signal);
       const progress = new AbortController();
       const progressSignal = linkAbortSignals(cloud.signal, progress.signal);
       let ready!: () => void;
@@ -1432,33 +1430,33 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
           await finishProgress();
           cloud.signal.throwIfAborted();
         };
-        return cloudSync?.beforeStart(launchedProduct, cloud.signal, {
+        return cloudSync?.beforeStart(product, cloud.signal, {
           beforeDecision: awaitRuntime,
           beforeRestore: awaitRuntime,
         });
       }).catch(() => 'continue' as const).finally(finishProgress);
       let timeout: ReturnType<typeof setTimeout> | undefined;
       try {
-        await configuredLaunch(launchedProduct, {
-          skipOptional, signal: intent.controller.signal,
+        await configuredLaunch(product, {
+          skipOptional, signal,
           async beforeStart() {
             ready();
             timeout = setTimeout(offerLocalLaunch, Math.max(0, deadline - performance.now()));
             try {
               const result = await waitWithAbort(cloudResult, cloud.signal) ?? 'continue';
-              if (result === 'cancel') intent.controller.abort(new RuntimeSessionSupersededError());
+              if (result === 'cancel') controller.abort(new RuntimeSessionSupersededError());
               return result;
             } catch {
-              intent.controller.signal.throwIfAborted();
-              cloudSync?.deferLaunch(launchedProduct);
+              signal.throwIfAborted();
+              cloudSync?.deferLaunch(product);
               return 'continue';
             }
           },
           onStarted(epoch) {
             void cloudSyncReady.then(() => {
               const current = owner.getSnapshot();
-              if (!disposed && !intent.controller.signal.aborted && current.launched && current.epoch === epoch)
-                cloudSync?.started(launchedProduct);
+              if (!disposed && !signal.aborted && current.launched && current.epoch === epoch)
+                cloudSync?.started(product);
             });
           },
         });
