@@ -1,0 +1,204 @@
+import assert from 'node:assert/strict';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {test} from 'node:test';
+
+// Set TH03_TEST_RUNTIME to repeat these cases against a built directory.
+// TH03_TEST_CORE links the real patched simulation instead of only tracking calls.
+const root = resolve(process.env.TH03_TEST_RUNTIME || resolve(import.meta.dirname, '../../ports/th03/web'));
+const load = name => import(pathToFileURL(resolve(root, name + '.mjs')));
+const {createNativeMatch} = await load('native-match');
+const {createRollbackMatch} = await load('native-match-rollback');
+const {createMatchInput} = await load('native-match-input');
+const {createConfirmedDriver, createConfirmedReplica} = await load('native-confirmed-driver');
+const {createRoomRecorder} = await load('native-room-recorder');
+const {encodeReplay, decodeReplay} = await load('native-replay');
+const core = process.env.TH03_TEST_CORE;
+const createCore = core && (await import(pathToFileURL(resolve(core)))).default;
+
+async function instrument() {
+  const game = createCore && await createCore();
+  if (game) assert.equal(game._boot(), 1);
+  const calls = [], slots = new Map();
+  let focus;
+  return {
+    calls, HEAPU8: new Uint8Array([8, 1, 1, 0]),
+    _th03_classic_scene: () => 9,
+    _th03_classic_surrender_allowed: () => 0,
+    _th03_classic_paused: () => 0,
+    _th03_classic_boundary: () => 0,
+    _th03_semantic_replay_samples: () => calls.length,
+    _th03_classic_audio_commands: () => 0,
+    _th03_classic_audio_command_count: () => 1,
+    _th03_classic_charge_enable() {},
+    _th03_classic_speculative() {},
+    _th03_classic_defer_audio() {},
+    _th03_classic_assist_pair(...pair) {
+      focus = pair;
+      game?._th03_classic_assist_pair(...pair);
+    },
+    _th03_classic_step_pair(...native) {
+      calls.push({native, focus});
+      return game ? game._th03_classic_step_pair(...native) : 0;
+    },
+    _th03_classic_capture(slot) {
+      slots.set(slot, calls.length);
+      return game ? game._th03_classic_capture(slot) : 1;
+    },
+    _th03_classic_restore(slot) {
+      calls.length = slots.get(slot);
+      return game ? game._th03_classic_restore(slot) : 1;
+    },
+    snapshot() {
+      if (!game) return;
+      assert.equal(game._th03_classic_capture(16), 1);
+      const start = game._saved_bytes(), length = game._saved_size();
+      assert(length > 0);
+      return game.HEAPU8.slice(start, start + length);
+    },
+  };
+}
+
+async function play(pairs, {seat = 0, lockstep = false, delay = 0} = {}) {
+  const engine = await instrument();
+  const tasks = [], emitted = [], audio = [], tape = [], received = [];
+  let samples = 0;
+  const recorder = createRoomRecorder({focus: true, onError: assert.fail,
+    createWorker: () => ({postMessage: message => {
+      if (message.type === 'append') tape.push(...message.rows);
+    }, terminate() {}})});
+  const channel = {send: text => emitted.push(JSON.parse(text))};
+  const match = (lockstep ? createNativeMatch : createRollbackMatch)({
+    seat, engine, channel, now: () => 0, schedule: callback => tasks.push(callback),
+    onError: assert.fail, sample: () => pairs[samples++][seat],
+    confirmedAudio: {push: bytes => audio.push([...bytes]), stop() {}},
+    onConfirmedInput(frame, inputs, meta) {
+      assert.equal(received.length, frame, 'effects must be confirmed once and in order');
+      received.push({inputs, ...meta});
+      recorder.append(inputs, meta.charge);
+    },
+  });
+  const deliver = frame => channel.onmessage({data: JSON.stringify({
+    type: lockstep ? 'native-input' : 'native-rollback-input', frame, input: pairs[frame][1 - seat],
+  })});
+  const drain = () => {
+    for (let n = 0; tasks.length; ++n) {
+      assert(n <= pairs.length, 'bounded recovery');
+      tasks.shift()();
+    }
+  };
+  for (let frame = 0; frame < pairs.length; frame++) {
+    if (!delay) deliver(frame);
+    match.tick();
+    if (delay && frame >= delay) deliver(frame - delay);
+    drain();
+  }
+  for (let frame = pairs.length - delay; frame < pairs.length; frame++) deliver(frame);
+  drain();
+  assert.equal(samples, pairs.length);
+  assert.equal(match.frame, pairs.length);
+  assert.deepEqual(received.map(row => row.inputs), pairs);
+  assert.equal(emitted.filter(message => message.type.endsWith('-input')).length, pairs.length);
+  if (!lockstep) {
+    assert.equal(match.confirmed, pairs.length);
+    assert.equal(audio.length, pairs.length);
+    if (delay) assert(match.snapshotStats.restores > 0 && match.rollbacks > 0);
+  }
+  recorder.save({...engine, _th03_classic_replay_size: () => 4, _th03_classic_replay_data: () => 0});
+  assert.deepEqual(tape, pairs);
+  recorder.stop();
+  const pause = match.pause.capture();
+  match.stop();
+  return {received, tape, audio, pause, calls: engine.calls, snapshot: engine.snapshot()};
+}
+
+test('scene 9 keeps both lanes and toggles only the second charge bit', async () => {
+  for (const [second, expected] of [[104, [36, 40, 36, 2]], [584, [36, 40, 36, 0]]]) {
+    const pairs = [[516, second]];
+    for (const lockstep of [true, false]) {
+      const {calls, received} = await play(pairs, {lockstep});
+      assert.deepEqual(calls, [{native: expected, focus: [false, true]}]);
+      assert.deepEqual(received[0].native, expected);
+    }
+    const engine = await instrument();
+    createConfirmedDriver(engine).step(pairs[0]);
+    assert.deepEqual(engine.calls[0].native, expected);
+    createConfirmedReplica(engine).step({inputs: pairs[0], appliedInputs: pairs[0], native: [1, 2, 3, 0]});
+    assert.deepEqual(engine.calls[1].native, [1, 2, 3, 0], 'spectators must not recalculate autofire');
+  }
+});
+
+test('rollback restores the two independent selection timers, charge latches and pause edges', async () => {
+  const engine = await instrument();
+  let scene = 3;
+  engine._th03_classic_scene = () => scene;
+  const input = createMatchInput(engine, {});
+  input.prepare([512, 0], 0);
+  input.prepare([512, 32], 1);
+  const save = input.capture();
+  assert.notDeepEqual(save.fire[0], save.fire[1]);
+  const suffix = () => Array.from({length: 6}, (_, index) => input.prepare([0, 0], index + 2).native);
+  const expected = suffix();
+  assert(expected.some(([first, second]) => first !== second));
+  input.restore(save);
+  assert.deepEqual(suffix(), expected);
+  scene = 9;
+  input.prepare([512, 32], 8);
+  const combat = input.capture();
+  assert.equal(combat.fire[0].charging, false);
+  assert.equal(combat.fire[1].charging, true);
+  assert.equal(input.prepare([128, 0], 9).native, null);
+  input.restore(combat);
+  assert.deepEqual(input.capture(), combat);
+  assert.equal(input.prepare([0, 512], 9).native[1], 0, 'charge release precedes rapid fire');
+});
+
+for (const seat of [0, 1]) test('late seat ' + (2 - seat) + ' matches on-time play, replay and spectator', async () => {
+  const pairs = Array.from({length: 72}, (_, n) => [
+    (n % 13 < 7 ? 516 : 8) | (n % 11 < 3 ? 32 : 0),
+    (n % 9 < 4 ? 104 : 4) | (n % 15 < 10 ? 512 : 0),
+  ]);
+  const expected = await play(pairs, {seat});
+  const corrected = await play(pairs, {seat, delay: 5});
+  assert.deepEqual(corrected, expected);
+  const file = await encodeReplay(corrected.tape, true, new Uint8Array([1, 2, 3]));
+  const replay = await decodeReplay(file);
+  const player = await instrument(), spectator = await instrument();
+  const driver = createConfirmedDriver(player, {focus: replay.focus});
+  const replica = createConfirmedReplica(spectator);
+  for (const pair of replay.rows) driver.step(pair);
+  for (const row of corrected.received) replica.step(row);
+  assert.deepEqual(driver.pause.capture(), corrected.pause);
+  assert.deepEqual(replica.pause.capture(), corrected.pause);
+  for (const engine of [player, spectator]) {
+    assert.deepEqual(engine.calls, expected.calls);
+    assert.deepEqual(engine.snapshot(), expected.snapshot);
+  }
+});
+
+test('failed lockstep does not publish a frame or record an input', async () => {
+  const engine = await instrument(), channel = {send() {}}, events = [];
+  engine._th03_classic_step_pair = () => -1;
+  const match = createNativeMatch({seat: 0, engine, channel, sample: () => 0,
+    onError: () => events.push('error'), onFrame: () => events.push('frame'),
+    onConfirmedInput: () => events.push('confirmed')});
+  match.tick();
+  channel.onmessage({data: JSON.stringify({type:'native-input',frame:0,input:0})});
+  assert.equal(match.running, false);
+  assert.equal(match.frame, 0);
+  assert.deepEqual(events, ['error']);
+});
+
+test('the spectator rejects a damaged charge sample before consuming the pause edge', async () => {
+  const engine = await instrument();
+  const replica = createConfirmedReplica(engine);
+  const initial = replica.pause.capture();
+  const row = {inputs: [128, 0], native: [0, 0, 0, 0], appliedInputs: [0, 0],
+    charge: [[0, 0, -1, 0], [0, 0, -1, 99]]};
+  assert.throws(() => replica.step(row), /观战蓄力/);
+  assert.equal(replica.frame, 0);
+  assert.deepEqual(replica.pause.capture(), initial);
+  assert.deepEqual(engine.calls, []);
+  assert.equal(replica.step({inputs: [128, 0], native: null}), false);
+  assert.equal(replica.pause.state.owner, 0);
+});

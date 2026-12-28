@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {NativeChargeHistory, validChargeSample} from '../web/native-charge-history.mjs';
+import {NativeChargeHistory} from '../../ports/th03/web/native-charge-history.mjs';
+import {validChargeSample} from '../../ports/th03/web/native-charge-sample.mjs';
 
 test('out of order samples correct predictions and survive rewind', () => {
   const history = new NativeChargeHistory();

@@ -1,5 +1,5 @@
 import {MAX_INPUT} from './touch-input.js';
-import {validChargeSample} from './native-charge-history.mjs';
+import {validChargeSample} from './native-charge-sample.mjs';
 const encoder=new TextEncoder(),decoder=new TextDecoder('utf-8',{fatal:true});
 const hex=bytes=>Array.from(bytes,v=>v.toString(16).padStart(2,'0')).join('');
 const magic=encoder.encode('TH03R002'),maxBody=24*1024*1024;

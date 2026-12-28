@@ -71,3 +71,18 @@ node ports/th03/scripts/dev.mjs
 ```
 
 向原生构建脚本传入 `-StoryPacks $storyPreview` 可验证四种语言的原生过场与胜利台词，以及游戏内切换和重启恢复。
+
+## 对战输入和普通入口复验
+
+在仓库根目录运行 `node --test tests/th03/*.test.mjs`。两席各自保存连射、蓄力和选人状态。锁步、回滚和录像按同一规则换算输入，旁观直接使用已确认的两席输入、系统键和蓄力掩码。用 `node ports/th03/scripts/build-eagler.mjs --print-inputs` 核对输入清单。
+
+要复验实际模拟核心，先按上文编译固定版本。下例的 `BUILD` 是 `build-visual.ps1` 的构建目录，`RUNTIME` 是生成的 `build-eagler` 目录。在已启用 Emscripten 的 Bash 环境运行以下命令。
+
+```sh
+em++ -std=c++23 -O2 -I"$BUILD/source/include" tests/th03/match-core.cpp \
+  "$BUILD/objects/libth03_core.a" -sMODULARIZE=1 -sENVIRONMENT=node \
+  '-sEXPORTED_RUNTIME_METHODS=["HEAPU8"]' -sSTACK_SIZE=4194304 --no-entry -o "$BUILD/match-core.mjs"
+TH03_TEST_CORE="$BUILD/match-core.mjs" TH03_TEST_RUNTIME="$RUNTIME" node --test tests/th03/match-input.test.mjs
+```
+
+模拟核心使用双人对战初始状态和空的敌阵数据，比较两席分别迟到五帧时的完整模拟快照、确认记录、录像重演和旁观结果。此项不启动标题画面，音频使用测试指令。执行 `node tests/th03/packaged-browser.mjs RUNTIME_RELEASE TH03_DATA` 可核对独立发行目录的普通、多人模块装载、程序字节和隔离存档。两个参数分别指向含 `runtime-release.json` 的目录和打包生成的 `th03.data`。实际游戏首帧、画面和声音另用原版资源验收。

@@ -7,10 +7,10 @@ import {join} from 'node:path';
 import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
-import {writeRuntimeGeneration} from '../../../launcher/lib/runtime-generations.mjs';
-import {runtimeFileNames} from '../../../launcher/lib/runtime-release.mjs';
+import {writeRuntimeGeneration} from '../../launcher/lib/runtime-generations.mjs';
+import {runtimeFileNames} from '../../launcher/lib/runtime-release.mjs';
 
-const script=fileURLToPath(new URL('../scripts/build-eagler.mjs',import.meta.url));
+const script=fileURLToPath(new URL('../../ports/th03/scripts/build-eagler.mjs',import.meta.url));
 const run=(...args)=>promisify(execFile)(process.execPath,[script,...args],{
  env:{...process.env,TH03_NATIVE_AKYU:''},
 });
@@ -51,7 +51,7 @@ test('TH03 Runtime rebundles all executable dependencies without changing instal
   await assert.rejects(readFile(join(build,'old-runtime.mjs')),{code:'ENOENT'});
   const {inputs}=JSON.parse((await run('--print-inputs')).stdout);
   const names=updated.files.map(({path})=>path);
-  for(const name of ['native-frame-clock.mjs','native-room-start.mjs','native-confirmed-audio.mjs',
+  for(const name of ['native-match-input.mjs','native-charge-sample.mjs','native-frame-clock.mjs','native-room-start.mjs','native-confirmed-audio.mjs',
    'story-languages.mjs','bgm/akyu/manifest.json','pc98-local-spectator.mjs']){
    assert(names.includes(name),name);
    assert(Object.keys(inputs).some(path=>path.endsWith('/'+name)),name);

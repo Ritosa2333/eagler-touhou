@@ -11,7 +11,7 @@ import {decodeReplay} from './native-replay.mjs';
 import {createRoomRecorder} from './native-room-recorder.mjs';
 import {createNativeReplayPlayer} from './native-replay-player.mjs';
 import {createConfirmedDriver,createConfirmedReplica} from './native-confirmed-driver.mjs';
-import {validChargeSample} from './native-charge-history.mjs';
+import {validChargeSample} from './native-charge-sample.mjs';
 import {createPc98SpectatorPublisher} from './pc98-spectator-publisher.mjs';
 import {createPc98SpectatorChannel} from './pc98-spectator-channel.mjs';
 import {createLocalSpectator} from './pc98-local-spectator.mjs';
