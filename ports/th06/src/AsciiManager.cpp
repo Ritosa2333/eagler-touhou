@@ -1,4 +1,6 @@
+#ifdef TH_ENABLE_NETPLAY
 #include <eagler/netplay/RoomRestartVote.hpp>
+#endif
 #include "AsciiManager.hpp"
 #include "StageMenu.hpp"
 
@@ -901,7 +903,11 @@ i32 StageMenu::OnUpdateGameMenu()
     }
     if (!g_GameManager.isInReplay && WAS_PRESSED(TH_BUTTON_R) &&
         this->curState != GAME_MENU_QUIT_SELECTED_YES &&
-        this->curState != GAME_MENU_PAUSE_SELECTED_RESTART && !Netplay::RequestRoomRestart())
+        this->curState != GAME_MENU_PAUSE_SELECTED_RESTART
+#ifdef TH_ENABLE_NETPLAY
+        && !Netplay::RequestRoomRestart()
+#endif
+    )
     {
         // Match TH07's Pause-menu Reset shortcut for ordinary and multiplayer
         // runs. R is meaningful only while the Pause UI owns input. In a room,

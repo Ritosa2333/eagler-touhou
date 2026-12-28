@@ -1,4 +1,3 @@
-#include <eagler/gameplay/CooperativeRules.hpp>
 #include "Player.hpp"
 
 #include "AnmIdx.hpp"
@@ -25,6 +24,7 @@
 #include "dxutil.hpp"
 #include "utils.hpp"
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+#include <eagler/gameplay/CooperativeRules.hpp>
 #include "multiplayer/GameplaySession.hpp"
 #endif
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY

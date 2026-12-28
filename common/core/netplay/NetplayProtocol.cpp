@@ -116,13 +116,6 @@ bool GetInput(const std::uint8_t *data, std::size_t size, std::size_t *at, Frame
 }
 } // namespace
 
-bool operator==(const FrameInput &left, const FrameInput &right)
-{
-    return left.buttons == right.buttons && left.analogMode == right.analogMode &&
-           left.x == right.x && left.y == right.y && left.unlimited == right.unlimited &&
-           left.touchUsed == right.touchUsed && left.touchBomb == right.touchBomb;
-}
-
 bool IsValidFrameInput(const FrameInput &input)
 {
     return ValidInput(input);

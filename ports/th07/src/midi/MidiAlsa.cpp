@@ -1,6 +1,5 @@
 #include "MidiAlsa.hpp"
-#include "i18n.hpp"
-#include "utils.hpp"
+#include <SDL3/SDL_log.h>
 
 MidiDevice::MidiDevice()
 {
@@ -35,7 +34,7 @@ bool MidiDevice::OpenDevice(u32 uDeviceId)
 
     if (this->sourcePort < 0)
     {
-        this->sourcePort = snd_seq_create_simple_port(this->sequencer, "TH06 MIDI Out", SND_SEQ_PORT_CAP_WRITE,
+        this->sourcePort = snd_seq_create_simple_port(this->sequencer, "TH07 MIDI Out", SND_SEQ_PORT_CAP_WRITE,
                                                       SND_SEQ_PORT_TYPE_MIDI_GENERIC);
 
         if (this->sourcePort < 0)
@@ -56,7 +55,7 @@ bool MidiDevice::OpenDevice(u32 uDeviceId)
 
     this->encoderBufferSize = 1024;
 
-    snd_seq_set_client_name(this->sequencer, TH_WINDOW_TITLE);
+    snd_seq_set_client_name(this->sequencer, "TH07");
 
     return true;
 
@@ -101,7 +100,7 @@ bool MidiDevice::SendLongMsg(const u8 *buf, u32 len)
 
     snd_seq_ev_clear(&event);
 
-    // None of EoSD's MIDIs hit this condition, but it's good to be safe
+    // Skip messages the sequencer cannot encode
     if (len > this->encoderBufferSize)
     {
         snd_midi_event_resize_buffer(this->encoder, len);
@@ -182,7 +181,7 @@ bool MidiDevice::GetDestPort()
             this->destClient = snd_seq_client_info_get_client(clientInfo);
             this->destPort = snd_seq_port_info_get_port(portInfo);
 
-            utils::DebugPrint2("Playing midi on address %i:%i (%s : %s)", this->destClient, this->destPort,
+            SDL_LogDebug(SDL_LOG_CATEGORY_AUDIO, "Playing midi on address %i:%i (%s : %s)", this->destClient, this->destPort,
                                snd_seq_client_info_get_name(clientInfo), snd_seq_port_info_get_name(portInfo));
 
             return true;

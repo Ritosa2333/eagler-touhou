@@ -1,3 +1,4 @@
+#include <vector>
 #include "ReplayManager.hpp"
 #include "ReplayStageStart.hpp"
 #ifdef TH_ENABLE_NETPLAY

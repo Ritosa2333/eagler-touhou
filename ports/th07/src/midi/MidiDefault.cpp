@@ -1,6 +1,5 @@
 #include "MidiDefault.hpp"
 #include "GameErrorContext.hpp"
-#include "i18n.hpp"
 
 MidiDevice::MidiDevice()
 {
@@ -17,7 +16,7 @@ bool MidiDevice::OpenDevice(u32 uDeviceId)
 
     if (!printedWarning)
     {
-        g_GameErrorContext.Log(TH_ERR_NO_MIDI_SUPPORT);
+        g_GameErrorContext.Log("This build has no system MIDI output.\n");
         printedWarning = true;
     }
 

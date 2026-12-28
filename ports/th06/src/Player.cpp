@@ -1,4 +1,3 @@
-#include <eagler/gameplay/CooperativeRules.hpp>
 #include "Player.hpp"
 #ifdef TH_ENABLE_THPRAC
 #include "PurpleRuntime.hpp"
@@ -33,6 +32,7 @@
 #include "i18n.hpp"
 #include "utils.hpp"
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+#include <eagler/gameplay/CooperativeRules.hpp>
 #include "multiplayer/GameplaySession.hpp"
 #include <eagler/netplay/NetplayInput.hpp>
 #endif

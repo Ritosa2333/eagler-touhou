@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <vector>
+#include <eagler/input/FrameInput.hpp>
 
 namespace Netplay
 {
@@ -29,33 +30,8 @@ enum class SessionPhase : std::uint8_t
     Ready = 2,
 };
 
-enum class AnalogMode : std::uint8_t
-{
-    None = 0,
-    Joystick = 1,
-    DirectTouch = 2,
-    // Fresh displacement, not the legacy snapshot of pending movement.
-    // Begin resets the previous gesture's simulation-side remainder.
-    DirectTouchDelta = 3,
-    DirectTouchBegin = 4,
-};
-
-// One transport-neutral logical input sample. Buttons remain game-defined;
-// the optional two-axis channel lets clients carry joystick or direct-pointer
-// movement without letting host input leak into unsynchronized simulation.
-struct FrameInput
-{
-    std::uint16_t buttons = 0;
-    AnalogMode analogMode = AnalogMode::None;
-    float x = 0.0f;
-    float y = 0.0f;
-    bool unlimited = false;
-    bool touchUsed = false;
-    bool touchBomb = false;
-
-    FrameInput() = default;
-    FrameInput(std::uint16_t value) : buttons(value) {}
-};
+using eagler::input::AnalogMode;
+using eagler::input::FrameInput;
 
 // Read-only stream emitted by P1 only after every gameplay peer has confirmed
 // the frame. Spectators never contribute a player slot or send this packet.
@@ -72,14 +48,9 @@ struct SpectatorFramePacket
     std::array<FrameInput, MAX_PLAYERS> inputs{};
 };
 
-bool operator==(const FrameInput &left, const FrameInput &right);
 // The same finite-axis/capability check is used by the byte decoder and by
 // native callers of packet ingestion; bypassing the codec is not validation.
 bool IsValidFrameInput(const FrameInput &input);
-inline bool operator!=(const FrameInput &left, const FrameInput &right)
-{
-    return !(left == right);
-}
 
 // Transport-neutral input packet. WebRTC/WebSocket are deliberately outside
 // this layer. Packet loss is tolerated by repeating unacknowledged inputs in

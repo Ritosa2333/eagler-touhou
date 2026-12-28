@@ -1,5 +1,4 @@
 #include "ReplayExtension.hpp"
-#include "Multiplayer.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -65,7 +64,7 @@ struct ExpectedMultiplayerFrame
 {
     bool valid = false;
     u8 playerCount = 0;
-    Netplay::FrameInput players[3]{};
+    eagler::input::FrameInput players[3]{};
 };
 std::vector<ExpectedMultiplayerFrame> g_ExpectedMultiplayerPlayback[7];
 u32 g_ExpectedMultiplayerPlaybackFrames = 0;
@@ -126,26 +125,26 @@ constexpr std::size_t MP_STAGE_CONTRIBUTION_BYTES_PER_STAGE = 4 + 3 * 2 * 4;
 constexpr std::size_t MP_STAGE_CONTRIBUTION_BYTES =
     7 * MP_STAGE_CONTRIBUTION_BYTES_PER_STAGE;
 
-u8 PackInputFlags(const Netplay::FrameInput &input)
+u8 PackInputFlags(const eagler::input::FrameInput &input)
 {
     return (input.unlimited ? 1u : 0u) |
            (input.touchUsed ? 2u : 0u) |
            (input.touchBomb ? 4u : 0u);
 }
 
-PackedFrameInput PackInput(const Netplay::FrameInput &input)
+PackedFrameInput PackInput(const eagler::input::FrameInput &input)
 {
     return {input.buttons, static_cast<u8>(input.analogMode), PackInputFlags(input),
             input.x, input.y};
 }
 
-Netplay::FrameInput UnpackInput(const PackedFrameInput &input)
+eagler::input::FrameInput UnpackInput(const PackedFrameInput &input)
 {
-    Netplay::FrameInput result;
+    eagler::input::FrameInput result;
     result.buttons = input.buttons;
-    result.analogMode = input.analogMode <= static_cast<u8>(Netplay::AnalogMode::DirectTouch)
-                            ? static_cast<Netplay::AnalogMode>(input.analogMode)
-                            : Netplay::AnalogMode::None;
+    result.analogMode = input.analogMode <= static_cast<u8>(eagler::input::AnalogMode::DirectTouch)
+                            ? static_cast<eagler::input::AnalogMode>(input.analogMode)
+                            : eagler::input::AnalogMode::None;
     result.x = input.x;
     result.y = input.y;
     result.unlimited = (input.flags & 1u) != 0;
@@ -477,7 +476,7 @@ void CaptureMultiplayerStageContributions(
     g_RecordUsesExtension = true;
 }
 
-void RecordMultiplayerFrame(i32 stage, i32 frame, const Netplay::FrameInput *inputs,
+void RecordMultiplayerFrame(i32 stage, i32 frame, const eagler::input::FrameInput *inputs,
                             std::size_t count)
 {
     if (!g_RecordHasMultiplayer || !inputs || frame < 0 ||
@@ -1025,7 +1024,7 @@ bool GetMultiplayerPlaybackStageContributions(
     return true;
 }
 
-bool GetMultiplayerRecordedFrame(i32 stage, i32 frame, Netplay::FrameInput *inputs,
+bool GetMultiplayerRecordedFrame(i32 stage, i32 frame, eagler::input::FrameInput *inputs,
                                  std::size_t count)
 {
     if (!inputs || !g_RecordHasMultiplayer || frame < 0 ||
@@ -1042,7 +1041,7 @@ bool GetMultiplayerRecordedFrame(i32 stage, i32 frame, Netplay::FrameInput *inpu
     return true;
 }
 
-bool GetMultiplayerPlaybackFrame(i32 stage, i32 frame, Netplay::FrameInput *inputs,
+bool GetMultiplayerPlaybackFrame(i32 stage, i32 frame, eagler::input::FrameInput *inputs,
                                  std::size_t count)
 {
     if (!inputs || !MultiplayerPlaybackActive() || frame < 0 ||
@@ -1153,7 +1152,7 @@ void DebugResetMultiplayerPlaybackAudit()
 }
 
 void DebugExpectMultiplayerPlaybackFrame(i32 stage, i32 frame,
-                                         const Netplay::FrameInput *inputs,
+                                         const eagler::input::FrameInput *inputs,
                                          std::size_t count)
 {
     if (!inputs || stage < 0 || stage >= 7 || frame < 0 || count < 2 || count > 3)
@@ -1169,9 +1168,9 @@ void DebugExpectMultiplayerPlaybackFrame(i32 stage, i32 frame,
     for (std::size_t player = 0; player < count; ++player)
     {
         expected.players[player] = inputs[player];
-        if (inputs[player].analogMode == Netplay::AnalogMode::Joystick)
+        if (inputs[player].analogMode == eagler::input::AnalogMode::Joystick)
             g_ExpectedMultiplayerPlaybackCoverage |= 1u;
-        if (inputs[player].analogMode == Netplay::AnalogMode::DirectTouch)
+        if (inputs[player].analogMode == eagler::input::AnalogMode::DirectTouch)
             g_ExpectedMultiplayerPlaybackCoverage |= 2u;
         if (inputs[player].unlimited)
             g_ExpectedMultiplayerPlaybackCoverage |= 4u;
@@ -1183,7 +1182,7 @@ void DebugExpectMultiplayerPlaybackFrame(i32 stage, i32 frame,
 }
 
 int DebugAuditMultiplayerPlaybackFrame(i32 stage, i32 frame,
-                                       const Netplay::FrameInput *inputs,
+                                       const eagler::input::FrameInput *inputs,
                                        std::size_t count)
 {
     if (!inputs || stage < 0 || stage >= 7 || frame < 0)
@@ -1327,7 +1326,7 @@ bool DebugRoundTrip(const char *path)
     mpConfig.localPlayer = 2;
     mpConfig.showContributionStats = false;
     mpConfig.challengeMode = true;
-    mpConfig.gameplayAbi = TH06_MULTI_GAMEPLAY_ABI;
+    mpConfig.gameplayAbi = 0x10203040u; // Exercise all four bytes of the replay field.
     mpConfig.characters[0] = 0;
     mpConfig.shots[0] = 1;
     mpConfig.characters[1] = 1;
@@ -1347,14 +1346,14 @@ bool DebugRoundTrip(const char *path)
         {41, 8200}, {29, 6100}, {33, 7300}};
     CaptureMultiplayerStageContributions(0, stage0Contributions, 3);
     CaptureMultiplayerStageContributions(3, stage3Contributions, 3);
-    Netplay::FrameInput mpInputs[3]{};
+    eagler::input::FrameInput mpInputs[3]{};
     mpInputs[0].buttons = 0x0041;
     mpInputs[1].buttons = 0x0020;
-    mpInputs[1].analogMode = Netplay::AnalogMode::Joystick;
+    mpInputs[1].analogMode = eagler::input::AnalogMode::Joystick;
     mpInputs[1].x = 0.375f;
     mpInputs[1].y = -0.625f;
     mpInputs[2].buttons = 0x0080;
-    mpInputs[2].analogMode = Netplay::AnalogMode::DirectTouch;
+    mpInputs[2].analogMode = eagler::input::AnalogMode::DirectTouch;
     mpInputs[2].x = 2.5f;
     mpInputs[2].y = -1.25f;
     mpInputs[2].unlimited = true;
@@ -1387,7 +1386,7 @@ bool DebugRoundTrip(const char *path)
         ReadWholeFile(multiplayerPath.c_str(), multiplayerBytes) &&
         LoadPlayback(multiplayerBytes.data(), multiplayerBytes.size());
     MultiplayerReplayConfig loadedConfig;
-    Netplay::FrameInput loadedInputs[3]{};
+    eagler::input::FrameInput loadedInputs[3]{};
     SetPlaybackFrame(0, 0);
     std::size_t multiplayerEventCount = 0;
     const TouchEvent *multiplayerEvents = GetPlaybackTouchEvents(&multiplayerEventCount);
@@ -1416,7 +1415,7 @@ bool DebugRoundTrip(const char *path)
         loadedConfig.playerCount == 3 && loadedConfig.difficulty == 3 &&
         loadedConfig.localPlayer == 2 && !loadedConfig.showContributionStats &&
         loadedConfig.challengeMode &&
-        loadedConfig.gameplayAbi == TH06_MULTI_GAMEPLAY_ABI &&
+        loadedConfig.gameplayAbi == mpConfig.gameplayAbi &&
         loadedConfig.characters[0] == 0 && loadedConfig.shots[0] == 1 &&
         loadedConfig.characters[1] == 1 && loadedConfig.shots[1] == 0 &&
         loadedConfig.characters[2] == 0 && loadedConfig.shots[2] == 1 &&
@@ -1433,11 +1432,11 @@ bool DebugRoundTrip(const char *path)
         multiplayerFrameRead &&
         loadedInputs[0].buttons == mpInputs[0].buttons &&
         loadedInputs[1].buttons == mpInputs[1].buttons &&
-        loadedInputs[1].analogMode == Netplay::AnalogMode::Joystick &&
+        loadedInputs[1].analogMode == eagler::input::AnalogMode::Joystick &&
         std::abs(loadedInputs[1].x - mpInputs[1].x) < 0.0001f &&
         std::abs(loadedInputs[1].y - mpInputs[1].y) < 0.0001f &&
         loadedInputs[2].buttons == mpInputs[2].buttons &&
-        loadedInputs[2].analogMode == Netplay::AnalogMode::DirectTouch &&
+        loadedInputs[2].analogMode == eagler::input::AnalogMode::DirectTouch &&
         loadedInputs[2].unlimited && loadedInputs[2].touchUsed && loadedInputs[2].touchBomb &&
         std::abs(loadedInputs[2].x - mpInputs[2].x) < 0.0001f &&
         std::abs(loadedInputs[2].y - mpInputs[2].y) < 0.0001f &&
@@ -1565,7 +1564,7 @@ bool DebugRoundTrip(const char *path)
                   ReplayChecksumForRawBytes(legacyMultiplayer));
 
         MultiplayerReplayConfig legacyConfig{};
-        Netplay::FrameInput legacyInputs[3]{};
+        eagler::input::FrameInput legacyInputs[3]{};
         MultiplayerPlayerResourceSnapshot legacyResources{};
         MultiplayerContributionSnapshot legacyContributions{};
         legacyMultiplayerV1Accepted =

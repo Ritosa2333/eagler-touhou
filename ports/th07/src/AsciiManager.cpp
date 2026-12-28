@@ -1,4 +1,6 @@
+#ifdef TH_ENABLE_NETPLAY
 #include <eagler/netplay/RoomRestartVote.hpp>
+#endif
 #include "AsciiManager.hpp"
 
 #include <algorithm>
@@ -778,7 +780,11 @@ i32 PauseMenu::OnUpdate()
         this->numFrames = 0;
     }
     if (!g_GameManager.replay && WAS_PRESSED_RAW(TH_BUTTON_RESET) &&
-        this->curState != PAUSE_MENU_STATE_RETURN_TO_MENU && !Netplay::RequestRoomRestart())
+        this->curState != PAUSE_MENU_STATE_RETURN_TO_MENU
+#ifdef TH_ENABLE_NETPLAY
+        && !Netplay::RequestRoomRestart()
+#endif
+    )
     {
         g_SoundPlayer.PlaySoundByIdx(SOUND_SELECT, 0);
         this->curState = PAUSE_MENU_STATE_RESTART_STAGE;
@@ -941,7 +947,11 @@ i32 PauseMenu::OnUpdate()
                 this->curState = 1;
                 g_SoundPlayer.PlaySoundByIdx(SOUND_SHOOTING, 0);
             }
-            if (WAS_PRESSED_RAW(TH_BUTTON_SELECTMENU) && !Netplay::RequestRoomRestart())
+            if (WAS_PRESSED_RAW(TH_BUTTON_SELECTMENU)
+#ifdef TH_ENABLE_NETPLAY
+                && !Netplay::RequestRoomRestart()
+#endif
+            )
             {
                 g_SoundPlayer.PlaySoundByIdx(SOUND_SELECT, 0);
                 for (i = 0; (i32)i < 4; i++)

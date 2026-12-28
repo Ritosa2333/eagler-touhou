@@ -1,4 +1,3 @@
-#include <eagler/gameplay/CooperativeRules.hpp>
 #include "ItemManager.hpp"
 #include "graphics/ItemPresentation.hpp"
 
@@ -15,6 +14,7 @@
 #include "Rng.hpp"
 #include "SoundPlayer.hpp"
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+#include <eagler/gameplay/CooperativeRules.hpp>
 #include "multiplayer/GameplaySession.hpp"
 #endif
 #ifdef TH_ENABLE_NETPLAY

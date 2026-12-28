@@ -4,7 +4,7 @@
 #include <string>
 
 #include "inttypes.hpp"
-#include <eagler/netplay/NetplayProtocol.hpp>
+#include <eagler/input/FrameInput.hpp>
 
 namespace ReplayExtension
 {
@@ -87,7 +87,7 @@ void CaptureMultiplayerStageContributions(
     i32 stage,
     const MultiplayerContributionSnapshot *contributions,
     std::size_t count);
-void RecordMultiplayerFrame(i32 stage, i32 frame, const Netplay::FrameInput *inputs,
+void RecordMultiplayerFrame(i32 stage, i32 frame, const eagler::input::FrameInput *inputs,
                             std::size_t count);
 
 std::string ResolveSavePath(const char *requestedPath);
@@ -109,8 +109,8 @@ bool GetMultiplayerPlaybackStageContributions(
     i32 stage,
     u8 playerId,
     MultiplayerContributionSnapshot *out);
-bool GetMultiplayerRecordedFrame(i32 stage, i32 frame, Netplay::FrameInput *inputs, std::size_t count);
-bool GetMultiplayerPlaybackFrame(i32 stage, i32 frame, Netplay::FrameInput *inputs,
+bool GetMultiplayerRecordedFrame(i32 stage, i32 frame, eagler::input::FrameInput *inputs, std::size_t count);
+bool GetMultiplayerPlaybackFrame(i32 stage, i32 frame, eagler::input::FrameInput *inputs,
                                  std::size_t count);
 bool UsesFixedTickTouchPlayback();
 bool GetPlaybackJoystick(f32 *x, f32 *y);
@@ -125,10 +125,10 @@ bool MatchesPath(const char *path, const u8 *bytes, std::size_t size);
 bool DebugRoundTrip(const char *path);
 void DebugResetMultiplayerPlaybackAudit();
 void DebugExpectMultiplayerPlaybackFrame(i32 stage, i32 frame,
-                                         const Netplay::FrameInput *inputs,
+                                         const eagler::input::FrameInput *inputs,
                                          std::size_t count);
 int DebugAuditMultiplayerPlaybackFrame(i32 stage, i32 frame,
-                                       const Netplay::FrameInput *inputs,
+                                       const eagler::input::FrameInput *inputs,
                                        std::size_t count);
 u32 DebugExpectedMultiplayerPlaybackFrames();
 u32 DebugComparedMultiplayerPlaybackFrames();
