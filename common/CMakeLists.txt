@@ -36,7 +36,7 @@ eagler_netplay_library(input_replay core/netplay/InputReplay.cpp)
 eagler_netplay_library(rollback core/netplay/RollbackJournal.cpp)
 eagler_netplay_library(browser_peer_transport platform/web/netplay/BrowserPeerTransport.cpp)
 eagler_netplay_library(netplay_core
-    core/netplay/NetplayCore.cpp core/netplay/NetplaySession.cpp)
+    core/netplay/NetplayCore.cpp core/netplay/NetplaySession.cpp core/netplay/FrameDriver.cpp)
 eagler_netplay_library(websocket_transport transport/websocket/WebSocketTransport.cpp)
 target_link_libraries(eagler_common_netplay_core PUBLIC eagler::rollback)
 

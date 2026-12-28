@@ -87,12 +87,18 @@ ctest --test-dir build/runtime-test -C Release --output-on-failure
 
 启动器持有大厅，游戏接管会话后沿用交接的身份和座位。独立运行仍可打开目录、登录和选房。连接工作线程接受替换或取消，交接成功后由使用方驱动会话。见[生命周期回归](tests/native-room-lifecycle-test.cpp)和[双人加观战验收](../ports/th09/desktop/tests/launcher-room.mjs)。
 
+## 对局推进
+
+th06 和 th07 的玩家端使用 [FrameDriver](core/netplay/FrameDriver.cpp)。每局重置输入核心与主控，收包后先调用 `Reconcile()`。分段重演未完成时可继续采集和发送本机输入，等待恢复后再调用 `Advance()`。首帧等全员到齐，后续可按作品的暂停、结束等状态要求完整输入。主控只在单步成功后记录输入和推进帧号。作品负责保存与恢复游戏状态、执行单步、提交纠正后的音效和已确认的结果，观战发送可以按独立游标重试。
+
+[三席回归](tests/frame-driver-test.cpp)使用协议编解码传递输入，覆盖五帧迟到、重演期间收到更早的修正、重开与失败退出。在公共组件构建目录运行 `ctest -R eagler-common.frame-driver --output-on-failure`。传输配置用仓库根目录的 `node common/tools/transport-profiles.mjs --check` 核对。
+
 ## CMake 组件
 
 | Target | 提供内容 |
 | --- | --- |
 | `eagler::netplay_headers` | 联机公共头文件 |
-| `eagler::netplay_core` | Core 与 Session，独立于套接字 |
+| `eagler::netplay_core` | 输入历史、[对局推进](include/eagler/netplay/FrameDriver.hpp)和会话握手，独立于套接字 |
 | `eagler::websocket_transport` | WebSocket 传输适配 |
 | `eagler::netplay_base` | 组合核心库与作品的 Protocol 配置 |
 | `eagler::session_channel` | 基于 `PeerTransport` 的会话通道 |

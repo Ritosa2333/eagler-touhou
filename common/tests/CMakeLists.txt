@@ -158,6 +158,11 @@ target_include_directories(eagler_common_input_replay_test PRIVATE "${CMAKE_CURR
 target_link_libraries(eagler_common_input_replay_test PRIVATE eagler::input_replay eagler::netplay_base)
 add_test(NAME eagler-common.input-replay COMMAND eagler_common_input_replay_test)
 
+add_executable(eagler_common_frame_driver_test frame-driver-test.cpp)
+target_include_directories(eagler_common_frame_driver_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/include")
+target_link_libraries(eagler_common_frame_driver_test PRIVATE eagler::netplay_base)
+add_test(NAME eagler-common.frame-driver COMMAND eagler_common_frame_driver_test)
+
 add_executable(eagler_common_simulation_frontier_test simulation-frontier-test.cpp)
 target_include_directories(eagler_common_simulation_frontier_test PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/include")
