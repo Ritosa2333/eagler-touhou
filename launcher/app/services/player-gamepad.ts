@@ -27,7 +27,7 @@ export function createPlayerGamepad({runtime,model,window,document,playerOpen,lo
       const port={schema:gamepadMappingSchema,protocol:context.protocol,game:context.game,epoch:context.epoch,origin:context.targetOrigin,
         enabled:()=>localMode()?local?.getSnapshot().enabled===true:standardPad||activeModel.getSnapshot().enabled,
         sample(seat:number){const next=runtime.getInputContext(),allowed=next.target===target&&next.epoch===context.epoch&&next.game===context.game&&next.launched&&!next.spectator&&playerOpen()&&document.visibilityState!=='hidden'&&document.hasFocus()&&!document.activeElement?.closest(gamepadUiSelector);
-          if(standardPad&&!activeModel.getSnapshot().enabled)return seat===0?activeModel.sampleDevice(seat,null,allowed):0;
+          if(standardPad&&!activeModel.getSnapshot().enabled)return seat===0?activeModel.sampleDevice(seat,null,allowed,{nativeFallback:context.game==='th13'}):0;
           if(localMode()){const state=local?.getSnapshot();if(!state?.enabled)return -1;const player=state.players[seat];return player?.device==='gamepad'?activeModel.sampleDevice(seat,player.gamepad,allowed):0;}return activeModel.sample(seat,allowed,context.game==='th128');},
         clear:()=>activeModel.suspend()};
       target.__eaglerGamepadMapping=port;unbind=()=>{try{if(target.__eaglerGamepadMapping===port)delete target.__eaglerGamepadMapping;}catch{}};

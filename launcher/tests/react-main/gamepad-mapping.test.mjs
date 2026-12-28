@@ -73,6 +73,12 @@ test(`${game} ${runtimeVariant} controller defaults`,()=>{
     document.activeElement={closest:()=>true};f.press(0);assert.equal(sample(),0);
     document.activeElement=null;assert.equal(sample(),0);f.press(0,false);assert.equal(sample(),0);
     assert.equal(model.getSnapshot().enabled,false);
+    f.pad.mapping='';
+    assert.equal(sample(),game==='th13'?-1:0,'only th13 hands an unmapped controller to SDL');
+    identity.spectator=true;assert.equal(sample(),0);identity.spectator=false;
+    document.hasFocus=()=>false;assert.equal(sample(),0);document.hasFocus=()=>true;
+    f.pad.connected=false;assert.equal(sample(),0);
+    f.pad.connected=true;f.pad.mapping='standard';assert.equal(sample(),0);
     model.refresh();model.select(0,f.key);model.bind(f.key,'shoot',[{kind:'button',index:3}]);model.setEnabled(true);
     assert.equal(sample(),0);f.press(0);assert.equal(sample(),0);
     f.press(3);assert.equal(sample(),1);

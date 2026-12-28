@@ -358,7 +358,8 @@ SampledFrame sample_input() {
     const int mapped_pad = eagler::input::BrowserGamepadState();
     eagler::input::ApplyGamepadVirtualKeys(keys, mapped_pad);
     u32 raw_buttons = 0;
-    const u32 pad_keys = !room_preview && mapped_pad < 0 ? sample_controller(raw_buttons) : 0;
+    const bool native_pad = mapped_pad < 0 && (!room_preview || eagler::input::BrowserGamepadOwned());
+    const u32 pad_keys = native_pad ? sample_controller(raw_buttons) : 0;
     app->raw_pad_buttons = raw_buttons;
     const auto touch = gestures.sample(touch_state(), SDL_GetTicks(), keys[16] || (pad_keys & 8),
                                        keys[37] || keys[38] || keys[39] || keys[40] || (pad_keys & 0xf0));
