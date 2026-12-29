@@ -1,3 +1,4 @@
+import {multiplayerProgram} from '../../../common/families/pc98/runtime-program.mjs';
 import {createHash} from 'node:crypto';
 import {copyFile,mkdir,mkdtemp,readFile,rename,rm,writeFile} from 'node:fs/promises';
 import {dirname,relative,resolve} from 'node:path';
@@ -19,6 +20,7 @@ const inputs=[[resolve(repo,'common/browser/runtime-fonts.mjs'),'native/runtime-
   ...shared.map(name=>[resolve(repo,'common/browser',name),name]),
   ...network.map(name=>[resolve(repo,'common/browser',name),'native/network/'+name])];
 if(args['print-inputs'])await printRuntimeInputs({workspace:port,root:port,sources:[],headers:[
+   '../../common/families/pc98/runtime-execution.mjs','../../common/families/pc98/runtime-program.mjs',
   ...inputs.map(([source])=>source),...['build-eagler.mjs','native-solo-package.mjs'].map(name=>resolve(port,'scripts',name)),
   ...['full.mjs','audio.mjs','font-cells.mjs','pixel-scale.mjs','clock.mjs'].map(name=>resolve(port,'native-solo/web',name)),resolve(port,'source-import.json'),
   ...nativeNotices.map(name=>resolve(port,'native-solo',name)),
@@ -59,7 +61,7 @@ try{
     const sources=new Map();for(const path of runtime.sort())sources.set(path,await readFile(resolve(output,path)));
     assertPortableRuntimeSources(sources);
     const files=Object.fromEntries([...sources].map(([path,bytes])=>[path,{bytes:bytes.length,sha256:sha(bytes)}]));
-    const manifest=Buffer.from(JSON.stringify({game:'th02',protocol:'eagler-touhou/1',
+    const manifest=Buffer.from(JSON.stringify({game:'th02',protocol:'eagler-touhou/1',multiplayer:multiplayerProgram('th02',files),
       features:{thprac:false,languages:false,focusHitbox:false},files},null,2)+'\n');
     await writeFile(resolve(output,'manifest.json'),manifest);
     files['manifest.json']={bytes:manifest.length,sha256:sha(manifest)};
