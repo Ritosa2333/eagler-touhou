@@ -11,6 +11,18 @@ struct RoomSetup {
     Launch launch;
     Match match;
     std::string signal;
+    Word sent = 0;
+    // Both seats report the same run. The relay settles only matching winners.
+    nlohmann::json takeStats(const MatchStats &stats, bool ownsRoom) {
+        if (launch.spectator || !ownsRoom || stats.frames <= sent)
+            return nullptr;
+        nlohmann::json report{
+            {"type", "th09-match"}, {"serial", launch.run}, {"start", 0}, {"frames", stats.frames}};
+        if (stats.winner >= 0)
+            report["winner"] = stats.winner;
+        sent = stats.frames;
+        return report;
+    }
     RoomSetup(const nlohmann::json &request, const std::string &generation) : launch(request, "th19mp") {
         if (launch.generation != generation || launch.count != 2 || launch.difficulty > 3)
             throw std::runtime_error("Invalid TH19 room generation or seat count");

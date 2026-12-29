@@ -51,6 +51,8 @@ Run exercise(Match config, Word seat, bool late) {
     for (Word tick = 0; room.confirmed() < frames && tick < frames + 160; ++tick) {
         const bool change = tick == 130 || tick == 131;
         room.step({1u | (change ? 128u : 0u)}, tick % 60 == 0);
+        check(!room.stats().frames || room.stats().frames <= room.confirmed(),
+              "predicted frame reached the room scoreboard");
         while (!sent.empty()) {
             auto packet = std::move(sent.front());
             sent.pop_front();
@@ -95,6 +97,8 @@ Run exercise(Match config, Word seat, bool late) {
         }
     }
     check(room.confirmed() == frames && result.sums.size() == frames / 120, "missing confirmed hash packets");
+    check(room.stats().frames == frames && room.stats().winner == -1,
+          "missing confirmed progress or unexpected winner");
     result.repairs = room.repairs();
     return result;
 }

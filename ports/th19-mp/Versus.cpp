@@ -18,6 +18,7 @@ void th19_network_end();
 Word th19_network_step(Word, Word, Word, float, float, float, float, Word, Word, Word);
 Word th19_network_hash();
 Word th19_played_frames();
+int th19_network_winner();
 Word th19_checkpoint_save();
 Word th19_checkpoint_load(Word);
 void th19_checkpoint_release(Word);
@@ -103,6 +104,7 @@ struct Record {
     std::array<Input, 2> inputs;
     Word result = 0, hash = 0;
     bool played = false;
+    int winner = -1;
     std::vector<int> sounds;
 };
 Packet recorded(Word frame, const Record &record) {
@@ -115,6 +117,15 @@ Packet recorded(Word frame, const Record &record) {
     return p;
 }
 } // namespace
+
+void MatchStats::confirm(Word count, bool played, int result) {
+    if (!played || winner >= 0 || count <= frames || count > maxFrames)
+        return;
+    if (result < 0 && count % 600)
+        return;
+    frames = count;
+    winner = result;
+}
 
 void Match::validate() const {
     require(build.size() == 64 && build.find_first_not_of("0123456789abcdef") == std::string::npos &&
@@ -141,6 +152,7 @@ struct Versus::Impl {
     std::map<Word, Word> hashes, peerHashes, snapshots;
     std::map<Word, Record> records;
     BattleInputs battle;
+    MatchStats stats;
 
     Impl(Match m, Word seat, Send output, Send observer)
         : match(std::move(m)), side(seat), send(std::move(output)), publish(std::move(observer)),
@@ -342,6 +354,7 @@ struct Versus::Impl {
         }
         require(r.result == 1 || r.result == 2, "Invalid TH19 simulation cursor");
         r.played = th19_played_frames() != 0;
+        r.winner = th19_network_winner();
         if ((frame + 1) % 120 == 0)
             r.hash = th19_network_hash();
         require(battle.timeline.Finish(battle.core, frame, battle.decision),
@@ -372,6 +385,9 @@ struct Versus::Impl {
             const auto &r = records.at(confirmed);
             for (const auto sound : r.sounds)
                 th19_rollback_effect_commit(sound);
+            // Use the original frame's result. The live simulation may be
+            // several predicted frames ahead of this irreversible commit.
+            stats.confirm(confirmed + 1, r.played, r.winner);
             watch(recorded(confirmed, r));
             if (snapshots.count(confirmed)) {
                 th19_checkpoint_release(snapshots.at(confirmed));
@@ -438,6 +454,7 @@ Versus::~Versus() = default;
 void Versus::receive(const Packet &packet) { session->receive(packet); }
 void Versus::step(Input input, bool present) { session->step(input, present); }
 Word Versus::confirmed() const { return session->confirmed; }
+MatchStats Versus::stats() const { return session->stats; }
 Word Versus::repairs() const { return session->repairs; }
 Versus::Phase Versus::phase() const { return session->phase; }
 
