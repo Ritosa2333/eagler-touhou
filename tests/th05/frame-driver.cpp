@@ -145,6 +145,19 @@ int main()
         input(1, 0);
         assert(th05_net_advance() == 1 && delivered.size() == 3);
     }
+    // A ready packet is not a simulated frame. Flush exactly one tick of audio
+    // per advance even when the relay delivers the whole input run at once.
+    start(2);
+    for (int frame = 0; frame < 6; ++frame) {
+        input(0, frame);
+        input(1, frame);
+    }
+    assert(th05_net_confirmed() == -1 && delivered.empty());
+    for (int frame = 0; frame < 6; ++frame) {
+        assert(th05_net_advance() == 1);
+        assert(th05_net_confirmed() == frame);
+        assert(delivered.size() == 3u * (frame + 1));
+    }
     start(2, 0);
     input(0, 0);
     assert(!th05_net_advance());

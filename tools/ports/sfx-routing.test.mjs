@@ -47,8 +47,10 @@ async function checkOutput(target){
    assert(inputs.translationUnits.includes('portable/Netplay.cpp'));
    assert.match(platform,/void PlaySound\(int index\)\{if\(coop::QueueSound\(index\)\)return;EM_ASM\(\{Module\.eaglerAudio\?\.sound\(\$0\)/);
    const netplay=readFileSync(resolve(owner,'portable/Netplay.cpp'),'utf8');
-   assert.match(netplay,/through=std::min\(Confirmed\(\),int\(nextFrame\)-1\)/);
-   assert.match(netplay,/int\(it->first\)<=through/);
+   // tests/th05/frame-driver.cpp drives delayed and preloaded input through this route.
+   assert.match(netplay,/through\s*=\s*timeline\.Confirmed\(core\)/);
+   assert.match(netplay,/through\s*==\s*Netplay::INVALID_FRAME/);
+   assert.match(netplay,/it->first\s*<=\s*through/);
    assert.match(netplay,/if\(event.kind==0\)web::PlaySound\(event.index\)/);
    assert.match(netplay,/it=audio.erase\(it\)/);
   }else assert.match(platform,/void PlaySound\(int index\)\{EM_ASM\(\{Module\.eaglerAudio\?\.sound\(\$0\)/);
