@@ -8,7 +8,6 @@ class C2DImage;
 class CBackground
 {
 friend class CStage;
-friend struct PracticeTests;
 
 protected:
 	CStage *m_pStage;

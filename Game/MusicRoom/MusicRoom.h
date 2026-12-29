@@ -6,7 +6,6 @@
 #include <string>
 namespace th5w {
 class CMusicRoom : public CScheme {
- friend struct PracticeTests;
  Cth5DatFile m_music;
  C2DImage* m_background;
  C2DImage* m_polygonBackground;
