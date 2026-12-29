@@ -10,8 +10,17 @@ export function transportHeader(id, game) {
     if (mode.peerTransportGlobal !== '__' + id + 'PeerTransport' ||
         ![id, native, prefix].every(value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,32}$/.test(value)))
         throw new Error('Invalid peer transport profile for ' + id);
-    for (const flag of [mode.nativeUdp, mode.manualRouteConfirmation]) {
+    for (const flag of [mode.nativeUdp, mode.manualRouteConfirmation, mode.waitOnInputLoss]) {
         if (flag !== undefined && typeof flag !== 'boolean') throw new Error('Invalid transport flag for ' + id);
+    }
+    const nativeTag = mode.nativeTag === id ? 'Tag' : JSON.stringify(native);
+    const manual = mode.manualRouteConfirmation === true;
+    let capabilities = `{${mode.nativeUdp === true}, ${manual}}`;
+    if (mode.waitOnInputLoss) {
+        if (manual && !mode.nativeUdp) throw new Error('Manual route confirmation requires native UDP for ' + id);
+        capabilities = mode.nativeUdp
+            ? `RoomCapabilities::InteractiveUdp(${manual})`
+            : 'RoomCapabilities::InteractiveRtc()';
     }
     return `#pragma once
 
@@ -19,8 +28,8 @@ export function transportHeader(id, game) {
 
 namespace Netplay::TransportConfig {
 inline constexpr char Tag[] = "${id}";
-inline constexpr TransportProfile Profile{Tag, "${native}", "${prefix}",
-    {${mode.nativeUdp === true}, ${mode.manualRouteConfirmation === true}}};
+inline constexpr TransportProfile Profile{Tag, ${nativeTag}, "${prefix}",
+    ${capabilities}};
 }
 `;
 }

@@ -460,7 +460,7 @@ export declare const PRODUCT_GAMES: Readonly<{
                 character: 11;
                 shot: 0;
             }>)[];
-            peerTransportGlobal: "__th08PeerTransport";
+            peerTransportGlobal: "__th08PeerTransport"; waitOnInputLoss: true;
             preflightWithoutRoom: true;
             spectator: true;
             titleRoomEntry: false;
@@ -540,7 +540,7 @@ export declare const PRODUCT_GAMES: Readonly<{
                 character: number;
                 shot: 0;
             }>[];
-            peerTransportGlobal: "__th09PeerTransport"; nativeUdp: true; manualRouteConfirmation: true;
+            peerTransportGlobal: "__th09PeerTransport"; waitOnInputLoss: true; nativeUdp: true; manualRouteConfirmation: true;
             nativeProtocols: Readonly<Record<number, string>>;
             spectator: true;
             titleRoomEntry: true;
@@ -643,7 +643,7 @@ export declare const PRODUCT_GAMES: Readonly<{
                 character: 1;
                 shot: 2;
             }>)[];
-            peerTransportGlobal: "__th10PeerTransport"; nativeUdp: true; nativeTag: "th10mp";
+            peerTransportGlobal: "__th10PeerTransport"; waitOnInputLoss: true; nativeUdp: true; nativeTag: "th10";
             nativeProtocols: Readonly<Record<number, string>>;
             spectator: true;
             titleRoomEntry: false;
@@ -1248,6 +1248,7 @@ export interface MultiplayerProductConfig {
     randomPalette?: boolean;
     pauseMenu?: 'launcher' | 'runtime';
     nativeUdp?: boolean;
+    waitOnInputLoss?: boolean;
     nativeProtocols?: Readonly<Record<number, string>>;
     manualRouteConfirmation?: boolean;
     nativeTag?: string;
@@ -1600,7 +1601,7 @@ export declare function createLocalProductManifest(): {
                     character: 11;
                     shot: 0;
                 }>)[];
-                peerTransportGlobal: "__th08PeerTransport";
+                peerTransportGlobal: "__th08PeerTransport"; waitOnInputLoss: true;
                 preflightWithoutRoom: true;
                 spectator: true;
                 titleRoomEntry: false;
@@ -1692,7 +1693,7 @@ export declare function createLocalProductManifest(): {
                     character: number;
                     shot: 0;
                 }>[];
-                peerTransportGlobal: "__th09PeerTransport"; nativeUdp: true; manualRouteConfirmation: true;
+                peerTransportGlobal: "__th09PeerTransport"; waitOnInputLoss: true; nativeUdp: true; manualRouteConfirmation: true;
                 nativeProtocols: Readonly<Record<number, string>>;
                 spectator: true;
                 titleRoomEntry: true;
@@ -1806,7 +1807,7 @@ export declare function createLocalProductManifest(): {
                     character: 1;
                     shot: 2;
                 }>)[];
-                peerTransportGlobal: "__th10PeerTransport"; nativeUdp: true; nativeTag: "th10mp";
+                peerTransportGlobal: "__th10PeerTransport"; waitOnInputLoss: true; nativeUdp: true; nativeTag: "th10";
                 nativeProtocols: Readonly<Record<number, string>>;
                 spectator: true;
                 titleRoomEntry: false;
