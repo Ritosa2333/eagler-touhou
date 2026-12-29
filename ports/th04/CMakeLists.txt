@@ -9,6 +9,10 @@ endif()
 include("../../common/families/pc98/sdl/Host.cmake")
 if(NOT TARGET th04_engine)
     include(scripts/emulator.cmake)
+    if(ANDROID)
+        # The APK check traces the isolated SDL2 entry point to its archive.
+        target_link_options(th04_engine PRIVATE "LINKER:-Map,${CMAKE_BINARY_DIR}/$<TARGET_FILE_NAME:th04_engine>.map")
+    endif()
 endif()
 
 set(notices "${CMAKE_CURRENT_SOURCE_DIR}/web/vendor/dosbox-x/LICENSE"
@@ -27,6 +31,9 @@ endfunction()
 function(th04_host name)
     if(ANDROID)
         add_library(${name} SHARED)
+        # Both modes need the engine, including when only the dynamic loader uses it.
+        file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/private-sdl2.tsv"
+            CONTENT "$<TARGET_FILE:th04_engine>\t$<TARGET_FILE:SDL2-static>\n")
         set_property(TARGET ${name} PROPERTY EAGLER_ANDROID_LICENSES "${notices}")
     else()
         add_executable(${name})

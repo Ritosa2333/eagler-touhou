@@ -22,6 +22,43 @@ def build_id(notes, library):
     return match[1]
 
 
+def private_sdl2_engines(build, libraries, runtimes, output_directory):
+    engines = {}
+    for runtime in runtimes:
+        record = build / f"game-{runtime[3:-3]}" / "private-sdl2.tsv"
+        if not record.is_file():
+            continue
+        library, archive = map(Path, record.read_text(encoding="utf-8").rstrip("\n").split("\t"))
+        name = library.name
+        if (name in runtimes or not re.fullmatch(r"libeagler_android_\w+\.so", name)
+                or name not in libraries or not re.fullmatch(r"libSDL2d?\.a", archive.name)
+                or not archive.is_file() or any(dep.startswith("libSDL") for dep in libraries[name]["needed"])):
+            raise ValueError(f"{runtime}: invalid private SDL2 engine: {name}")
+        if output_directory and library.parent != output_directory:
+            raise ValueError(f"{runtime}: engine outside the configured ABI directory: {library}")
+        if engines.setdefault(name, (library, archive)) != (library, archive):
+            raise ValueError(f"{runtime}: conflicting private SDL2 inputs for {name}")
+    return engines
+
+
+def check_private_sdl2(build, name, archive, symbols):
+    """Match the one local SDL2 initializer to the NDK linker's input section."""
+    entries = [row for row in symbols if row[7].partition("@")[0] == "SDL_Init"]
+    if (len(entries) != 1 or entries[0][3:6] != ["FUNC", "LOCAL", "DEFAULT"]
+            or any(row[4] != "LOCAL" or row[6] == "UND" for row in symbols)):
+        raise ValueError(f"{name}: expected private SDL2 with one local SDL_Init")
+    address, size = int(entries[0][1], 16), int(entries[0][2])
+    section = "(SDL.c.o):(.text.SDL_Init)"
+    with (build / f"{name}.map").open(encoding="utf-8") as mapping:
+        for line in mapping:
+            if line.rstrip().endswith(section):
+                start, _, length, _, source = line.rstrip().split(maxsplit=4)
+                if (build / source.removesuffix(section) == archive
+                        and (int(start, 16), int(length, 16)) == (address, size)):
+                    return
+    raise ValueError(f"{name}: SDL_Init does not match the declared SDL2 archive")
+
+
 def check_linked_symbols(build, libraries, runtimes, readelf):
     """Inspect local definitions stripped from the APK, matching each ELF by build ID."""
     # Gradle redirects all native targets into the variant's ABI directory.
@@ -35,6 +72,7 @@ def check_linked_symbols(build, libraries, runtimes, readelf):
                 if value:
                     output_directory = build / value
                 break
+    engines = private_sdl2_engines(build, libraries, runtimes, output_directory)
     owners = {symbol: [] for symbol in SYMBOLS}
     for name, info in libraries.items():
         if not PACKAGED_DEPENDENCY.fullmatch(name) and name not in runtimes:
@@ -48,15 +86,23 @@ def check_linked_symbols(build, libraries, runtimes, readelf):
             directory /= f"game-{name[3:-3]}"
         elif name.startswith("libSDL3"):
             directory = directory / "sdk" / name[3:-3].replace("SDL3", "SDL")
-        library = directory / name
+        library = engines[name][0] if name in engines else directory / name
         output = subprocess.run([readelf, "--notes", "--symbols", "--wide", str(library)],
                                 check=True, capture_output=True, text=True).stdout
         if "'.symtab'" not in output or build_id(output, name) != info.get("buildId"):
             raise ValueError(f"{library} is stripped or differs from the APK")
+        private = []
         for line in output.split("'.symtab'", 1)[1].splitlines():
             fields = line.split()
-            if len(fields) >= 8 and fields[6] != "UND" and fields[7] in owners:
-                owners[fields[7]].append(name)
+            if len(fields) < 8:
+                continue
+            symbol = fields[7].partition("@")[0]
+            if name in engines and symbol.startswith("SDL_"):
+                private.append(fields)
+            elif fields[6] != "UND" and symbol in owners:
+                owners[symbol].append(name)
+        if name in engines:
+            check_private_sdl2(build, name, engines[name][1], private)
     expected = {"SDL_Init": "libSDL3.so", "TTF_Init": "libSDL3_ttf.so",
                 "FT_Init_FreeType": "libSDL3_ttf.so", "hb_buffer_create": "libSDL3_ttf.so"}
     if "libSDL3_image.so" in libraries:
@@ -66,6 +112,8 @@ def check_linked_symbols(build, libraries, runtimes, readelf):
     for symbol, found in owners.items():
         if found != ([expected[symbol]] if symbol in expected else []):
             raise ValueError(f"Unexpected static definitions for {symbol}: {found}")
+    if engines:
+        owners["privateSDL2"] = sorted(engines)
     return owners
 
 
