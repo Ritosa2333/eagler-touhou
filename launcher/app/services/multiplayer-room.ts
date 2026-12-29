@@ -26,7 +26,7 @@ import {
   normalizePreferredLoadout,
   type MultiplayerPreferenceStore,
 } from '../../src/launcher/multiplayer-preferences.mts';
-import type { MultiplayerRoomSessionStore } from '../../src/launcher/multiplayer-room-session.mts';
+import {validRoomInstance, type MultiplayerRoomSessionStore} from '../../src/launcher/multiplayer-room-session.mts';
 import {normalizeRoomName} from '../../../common/contracts/room-name.mjs';
 import {
   buildMultiplayerLobbyRelayUrl,
@@ -204,6 +204,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   const cancel = ports.clearTimeout ?? ((timer) => clearTimeout(timer));
   let room: MultiplayerRoomState | null = null;
   let product: MultiplayerProductId | null = null;
+  let redirectProduct: MultiplayerProductId | null = null;
   let socket: RoomSocket | null = null,
     socketRoom = '',
     clientId = '';
@@ -332,6 +333,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       ...(initialRoomName ? {initialRoomName} : {}),
       room: {
         code: room.code,
+        roomInstance: room.roomInstance,
         playerCount: room.playerCount,
         difficulty: room.difficulty,
         created: room.created,
@@ -541,7 +543,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         Math.floor((ports.random?.() ?? Math.random()) * 250),
     );
   }
-  function applySnapshot(value: unknown, serial = 0): boolean {
+  function applySnapshot(value: unknown, serial = 0, onAdmission?: () => void): boolean {
     const config = policy();
     if (!room || !config) return false;
     const normalized = normalizeMultiplayerLobbySnapshot(value, {
@@ -553,6 +555,9 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       initialStock: config.initialStock,
     });
     if (!normalized || !config.versusRules&&normalized.th19Rules!==undefined || !config.randomPalette&&normalized.randomCirnoPalette!==undefined || !config.freezeMotivation&&normalized.freezeMotivationMultiplier!==undefined) return false;
+    const roomInstance = record(value)?.roomInstance;
+    if (roomInstance !== undefined && !validRoomInstance(roomInstance) ||
+        room.roomInstance && roomInstance !== room.roomInstance) return false;
     if (config.gameplay !== 'cooperative') {
       normalized.restartAvailable = false;
       normalized.restartVote = null;
@@ -562,6 +567,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       if (id !== undefined && !validDuelId(id)) return false;
       duelId = id;
     }
+    if (roomInstance) room.roomInstance = roomInstance;
+    onAdmission?.();
     state.startSerial = Math.max(state.startSerial, serial);
     if (state.seat !== normalized.localSeat || normalized.phase !== 'lobby') resetReadyIntent();
     const movementChanged = !room.disableCheatMovement && normalized.disableCheatMovement;
@@ -639,6 +646,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       relay = buildMultiplayerLobbyRelayUrl(ports.relayUrl(product), {
         product,
         roomCode: room.code,
+        roomInstance: room.roomInstance,
         clientId,
         memberId: ports.memberId(),
         intent,
@@ -677,7 +685,9 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         previous.close(1000, 'replace lobby socket');
       } catch {}
     }
-    handoff = roomHandoffSocket(ports.createSocket(relay.url), relay.url, ports.createSocket);
+    handoff = roomHandoffSocket(ports.createSocket(relay.url), relay.url, ports.createSocket,
+      () => ownedRoom.roomInstance);
+    let awaitingRoom = !!ownedRoom.roomInstance;
     const next = handoff.socket;
     // Reclaim only a previously accepted run, once per replacement socket.
     const resumeOwner = reconnecting ? gameOwner : null;
@@ -695,11 +705,16 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     publish();
     next.addEventListener('open', () => {
       if (socket !== next || !current(ownedEpoch)) return;
-      state.connected = true;
       state.connectionDetail = undefined;
-      reconnectAttempt = 0;
       ownedRoom.synced = false;
       ownedRoom.connection = 'syncing';
+      if (!awaitingRoom) resumeRole();
+      publish();
+    });
+    function resumeRole() {
+      awaitingRoom = false;
+      state.connected = true;
+      reconnectAttempt = 0;
       if (state.seat != null) {
         send({
           type: 'take-seat',
@@ -710,8 +725,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
           ...input(),
         });
       } else if (state.spectatorRequested) send({ type: 'spectate', name: state.displayName });
-      publish();
-    });
+    }
     let accountIdentityRequested = false;
     const accountRequestController = new AbortController();
     let accountRetryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -740,6 +754,18 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         return;
       }
       if (!message) return;
+      // A previously identified room must not silently downgrade on reconnect.
+      // Don't issue seat or spectator commands until the new socket agrees.
+      if (message.type === 'room-product' || message.type === 'state' && awaitingRoom) {
+        const instance = message.type === 'room-product' ? message.roomInstance : record(message.room)?.roomInstance;
+        if ((instance !== undefined && !validRoomInstance(instance)) ||
+            (ownedRoom.roomInstance && instance !== ownedRoom.roomInstance)) {
+          next.close(4007, 'room unavailable');
+          return;
+        }
+        if (message.type === 'room-product' && instance) ownedRoom.roomInstance = instance;
+      }
+      if (awaitingRoom && ['start', 'spectator-start', 'spectator-waiting'].includes(String(message.type))) return;
       if (message.type === 'nickname-status') {
         const profile = parsePublicNicknameState(message);
         if (!profile) return;
@@ -810,6 +836,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       if (message.type === 'room-product' && ports.routes.switchProduct && room &&
           message.code === room.code && typeof message.product === 'string' &&
           isMultiplayerProductId(message.product) && productAuthorized(message.product) && message.product !== product) {
+        redirectProduct = message.product;
         ports.identity.retainLobbyClientId(message.product, clientId);
         preparation?.controller.abort();
         ports.releasePreparedResources?.();
@@ -835,7 +862,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         if (record(message.roomDirectory)?.runtimeVersions === true) runtimeVersionsSupported = true;
         if (record(message.roomDirectory)?.runReturn === true) runReturnSupported = true;
         if (record(message.roomDirectory)?.restartVote === true) restartVoteSupported = true;
-        if (!applySnapshot(message.room, Number(record(message.room)?.startSerial) || 0)) return;
+        if (!applySnapshot(message.room, Number(record(message.room)?.startSerial) || 0,
+            awaitingRoom ? resumeRole : undefined)) return;
         intent = 'join';
         ports.routes.settleInvite();
         const probe = record(message.roomProbe);
@@ -914,6 +942,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
             if (ok && current(ownedEpoch) && state.seat == null && Number.isInteger(seat))
               void takeSeat(seat);
           });
+        } else if (message.code === 'room-unavailable') {
+          // The terminal close supplies the localized destination notice.
         } else if (message.code === 'rate-limited' &&
             message.error === '已达到同时保留的房间数量限制，请关闭原房间后重试。') {
           // The terminal close owns this rejection and its destination notice.
@@ -972,6 +1002,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     next.addEventListener('error', () => {});
   }
   function resetRoom() {
+    redirectProduct = null;
     initialRoomName = undefined;
     state.roomNames = false;
     state.roomNameStatus = null;
@@ -1027,7 +1058,9 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     if (!isMultiplayerProductId(restoredProduct) || !productAuthorized(restoredProduct)) return false;
     if (room && product === restoredProduct && room.code === code) return true;
     const config = multiplayerConfigForProduct(restoredProduct)!;
-    const saved = invite.a === 'join' ? null : ports.sessions.load({
+    const following = redirectProduct === restoredProduct && room?.code === code;
+    const redirectedInstance = following ? room?.roomInstance : undefined;
+    const saved = following || invite.a === 'join' ? null : ports.sessions.load({
       product: restoredProduct,
       roomCode: code,
       playerCounts: config.playerCounts,
@@ -1047,6 +1080,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     const requestedCount = invite.p;
     room = {
       code,
+      roomInstance: redirectedInstance ?? saved?.room.roomInstance,
       playerCount:
         saved?.room.playerCount ??
         (created && config.playerCounts.includes(requestedCount as 2 | 3)
@@ -1499,6 +1533,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     const url = buildMultiplayerGameplayRelayUrl(ports.relayUrl(product), {
       product,
       roomCode: room.code,
+      roomInstance: room.roomInstance,
       runId: state.startSerial,
       replayScope: !spectator && competitionForProduct(product) ? replayScope() : undefined,
       role: spectator ? { spectator: clientId } : { player: state.seat! },

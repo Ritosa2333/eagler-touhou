@@ -778,13 +778,33 @@ for (const transition of ['same run', 'reconnect', 'next run', 'late grant', 'le
     }
   });
 
+for (const replacement of [undefined, 'other_room']) test('a bound reconnect waits for the original room before issuing a role (' + replacement + ')', async () => {
+  const f = await joinedRoom(), id = f.identity.lobbyClientId('th06mp');
+  const socket = f.sockets[0];
+  socket.message({type: 'state', room: roomState(id, {roomInstance: 'first_room'})});
+  socket.close(1006);
+  f.clock.tick(650);
+  const reconnect = f.sockets[1];
+  assert.equal(new URL(reconnect.url).searchParams.get('roomInstance'), 'first_room');
+  reconnect.open();
+  assert.equal(reconnect.sent.length, 0);
+  reconnect.message({type: 'state', room: roomState(id, {roomInstance: replacement, phase: 'starting', startSerial: 1})});
+  assert.equal(reconnect.sent.length, 0);
+  assert.equal(f.service.getSnapshot().room, null);
+  assert.equal(f.events.some(([kind]) => kind === 'launch'), false);
+  f.clock.tick(10000);
+  assert.equal(f.sockets.length, 2);
+  f.service.dispose();
+});
+
 test('a replacement room socket restores the same game once and cannot reclaim it after return',async()=>{
   const f=await joinedRoom({isLaunched:()=>true}), id=f.identity.lobbyClientId('th06mp');
-  const state={type:'state',roomHandoff:1,room:roomState(id,{phase:'running',startSerial:7})};
+  const state={type:'state',roomHandoff:1,room:roomState(id,{phase:'running',startSerial:7,roomInstance:'room_owned'})};
   const games=[];
   const accept=socket=>{
     socket.message({type:'room-handoff-ready',owner:'game',serial:7,ticket:'a'.repeat(43),expiresAt:Date.now()+5000});
     const game=games.at(-1);
+    assert.equal(new URL(game.url).searchParams.get('roomInstance'),'room_owned');
     game.open();
     const spectators = [{clientId:'new-viewer',name:'V'}];
     game.message({...state,room:{...state.room,spectators}});
@@ -1711,6 +1731,9 @@ test('live relay admission in flight cannot put a departing viewer back into the
     assert.equal(launches().length, 1);
     assert.equal(launches()[0][1].runtimeOptions.netplaySpectator, true);
     assert.equal(launches()[0][1].snapshot.startSerial, 1);
+    const game = new URL(launches()[0][1].runtimeOptions.netplayUrl);
+    assert.ok(host.service.getSnapshot().room.roomInstance);
+    assert.equal(game.searchParams.get('roomInstance'), host.service.getSnapshot().room.roomInstance);
     for (const player of [host, guest]) await player.service.restoreRoomOwner(1, true);
     await wait(() => guest.service.getSnapshot().room.phase === 'lobby', 'both players returned');
     await guest.service.standUp();
@@ -1719,6 +1742,44 @@ test('live relay admission in flight cannot put a departing viewer back into the
     await wait(() => host.service.getSnapshot().room.seats[1]?.clientId === 'viewer_9035', 'viewer seated');
     assert.equal(host.service.getSnapshot().room.spectators.length, 0);
   }, {EAGLER_NETPLAY_TH09_SPECTATOR_TIMELINE: '1'});
+});
+
+for (const destination of ['th08mp', 'th10mp']) test('a saved participant cannot take a seat in a replacement room (' + destination + ')', {timeout: 15000}, async () => {
+  await withLocalRelay(async ({fixture, sockets, wait}) => {
+    const product = 'th08mp', code = '8036';
+    const host = fixture(), guest = fixture({memberId: () => 'private_8036'});
+    guest.identity.retainLobbyClientId(product, 'guest_8036');
+    host.service.enterRoom(product, code, true);
+    await wait(() => host.service.getSnapshot().seat === 0 && host.service.getSnapshot().room?.synced, 'host seated');
+    guest.service.enterRoom(product, code, false);
+    await wait(() => guest.service.getSnapshot().room?.synced, 'guest connected');
+    await guest.service.takeSeat(1);
+    await wait(() => guest.service.getSnapshot().seat === 1, 'participant seated');
+    const saved = guest.session.getItem(owner.multiplayerRoomSessionStorageKey(product));
+    // Close both sockets, preserving the last document snapshot.
+    guest.service.dispose();
+    await wait(() => host.service.getSnapshot().room?.seats?.[1] === null, 'participant left');
+    host.service.leave();
+    await wait(() => sockets.every(s => s.readyState === WebSocket.CLOSED), 'first room closed');
+    const fresh = fixture({memberId: () => 'replacement_8036'});
+    fresh.identity.retainLobbyClientId(destination, 'new_host_8036');
+    fresh.service.enterRoom(destination, code, true);
+    await wait(() => fresh.service.getSnapshot().room?.seats?.[0], 'new host seated');
+
+    const resumed = fixture({sessions: guest.sessions, identity: guest.identity, memberId: guest.ports.memberId});
+    guest.session.setItem(owner.multiplayerRoomSessionStorageKey(product), saved);
+    const redirects = [];
+    resumed.ports.routes.switchProduct = request => redirects.push(request);
+    const url = 'https://launcher.invalid/?j=' + owner.encodeRoomInvite({g: product, r: code, f: true});
+    assert.equal(resumed.service.restoreInvite(url), true);
+    await wait(() => redirects.length || !resumed.service.getSnapshot().room || resumed.service.getSnapshot().room.synced, 'reload resolved');
+    assert.equal(redirects.length, 0, 'stale membership cannot follow a reused code to another game');
+    assert.equal(resumed.service.getSnapshot().seat, null);
+    assert.equal(resumed.service.getSnapshot().room, null);
+    assert.equal(resumed.events.find(([type]) => type === 'leave')[1].message, 'lobby.gone');
+    assert.equal(fresh.service.getSnapshot().room.seats[1], null);
+    assert.equal(resumed.events.some(([type]) => type === 'prepare' || type === 'launch'), false);
+  });
 });
 
 test('live relay rejects a saved seat in an expired room without recreating it', { timeout: 15000 }, async () => {

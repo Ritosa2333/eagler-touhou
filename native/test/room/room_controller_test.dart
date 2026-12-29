@@ -181,6 +181,89 @@ void main() {
     },
   );
 
+  const instance = 'a8f32c37-93fe-4a1f-87a8-66197e8912db';
+  test('a redirected invitation keeps the room instance through launch and handback', () async {
+    final (:controller, :repository) = _make();
+    final first = await _open(controller, repository);
+    expect(repository.addresses.single.queryParameters, isNot(contains('roomInstance')));
+    first.incoming.add({
+      'type': 'room-product',
+      'product': 'th10mp',
+      'code': '4157',
+      'roomInstance': instance,
+    });
+    await _settle();
+    expect(repository.addresses.last.queryParameters['roomInstance'], instance);
+    final channel = repository.channels.last;
+    final generation = 'ab' * 32;
+    final room = {
+      ..._room(seats: [_me, 'fixture-peer-id'], phase: 'starting'),
+      'startSerial': 1,
+      'runtimeGeneration': generation,
+      'roomInstance': instance,
+    };
+    channel.incoming.add({'type': 'state', 'room': room, 'roomHandoff': 1});
+    channel.incoming.add({'type': 'start', 'room': room, 'serial': 1});
+    await _settle();
+    final launch = controller.nativeGameStart(generation)!;
+    for (final key in ['signal', 'gameplay']) {
+      final query = Uri.parse(launch[key] as String).queryParameters;
+      expect(query['roomInstance'], instance);
+      expect(query['room'], 'th10mp-4157');
+    }
+    controller.bindNativeGame(1);
+    NativeRoomPort.receiveFrame('{"type":"room-game-ready","serial":1}');
+    await channel.drop(code: 4008, reason: 'room handed off');
+    NativeRoomPort.receiveFrame(
+      '{"type":"room-handoff-result","owner":"game","serial":1,"ok":true}',
+    );
+    NativeRoomPort.receiveFrame(jsonEncode({
+      'type': 'room-handoff-ready',
+      'owner': 'lobby',
+      'serial': 1,
+      'ticket': 'a' * 43,
+    }));
+    await _settle();
+    expect(repository.addresses.last.queryParameters['roomInstance'], instance);
+    expect(repository.addresses.last.queryParameters['intent'], 'handoff');
+    await repository.channels.last.drop();
+  });
+
+  for (final replacement in ['same product', 'redirect', 'missing instance']) {
+    test('recovery never follows a reused code ($replacement)', () async {
+      final (:controller, :repository) = _make(
+        request: const RoomRequest(game: _game, code: '4157', watch: true),
+      );
+      final first = await _open(controller, repository);
+      _state(first, {..._room(spectators: [_me]), 'roomInstance': instance});
+      await _settle();
+      await first.drop();
+      controller.reconnect();
+      await _settle();
+      expect(repository.addresses.last.queryParameters['roomInstance'], instance);
+      final channel = repository.channels.last;
+      const otherInstance = '3ef73b98-3a6e-467a-b5c9-4e0309c390ec';
+      if (replacement == 'redirect') {
+        channel.incoming.add({
+          'type': 'room-product',
+          'product': 'th10mp',
+          'code': '4157',
+          'roomInstance': otherInstance,
+        });
+      } else {
+        _state(channel, {
+          ..._room(),
+          if (replacement != 'missing instance') 'roomInstance': otherInstance,
+        });
+      }
+      await _settle();
+      expect(controller.connection, RoomConnection.closed);
+      expect(controller.notice, RoomProblem.unavailable);
+      expect(repository.channels, hasLength(2));
+      expect(channel.sent, isEmpty);
+    });
+  }
+
   test('product redirect cycles still fail before admission', () async {
     final (:controller, :repository) = _make();
     await _open(controller, repository);
@@ -260,6 +343,82 @@ void main() {
       expect(controller.notice, RoomProblem.connectionLimit);
     },
   );
+
+  for (final finish in [false, true]) {
+    test('game socket loss restores the same room (exiting: $finish)', () async {
+      final (:controller, :repository) = _make();
+      final channel = await _open(controller, repository);
+      final room = {
+        ..._room(seats: [_me, 'fixture-peer-id'], phase: 'running'),
+        'startSerial': 5,
+        'roomInstance': instance,
+      };
+      final current = {
+        'type': 'state',
+        'room': room,
+        'roomHandoff': 1,
+        'roomDirectory': {'runReturn': true},
+      };
+      channel.incoming.add(current);
+      await _settle();
+      controller.bindNativeGame(5);
+      void fromGame(Map<String, Object> frame) =>
+          NativeRoomPort.receiveFrame(jsonEncode(frame));
+      fromGame({'type': 'room-game-ready', 'serial': 5});
+      await channel.drop(code: 4008, reason: 'room handed off');
+      fromGame({
+        'type': 'room-handoff-result',
+        'owner': 'game',
+        'serial': 5,
+        'ok': true,
+      });
+      fromGame({'type': 'room-game-disconnected', 'serial': 4});
+      expect(controller.connected, isTrue);
+      fromGame({'type': 'room-game-disconnected', 'serial': 5});
+      expect(controller.connection, RoomConnection.reconnecting);
+      expect(controller.chat.phrase('wait', 5), isFalse);
+      if (finish) controller.unbindNativeGame(5, returned: true);
+      await Future<void>.delayed(const Duration(milliseconds: 1100));
+      expect(repository.channels, hasLength(2));
+      final retry = repository.channels.last;
+      final query = repository.addresses.last.queryParameters;
+      expect(query['roomInstance'], instance);
+      expect(query['intent'], 'join');
+      expect(query['lobby'], _me);
+      retry.incoming.add(current);
+      retry.incoming.add(current);
+      await _settle();
+      expect(controller.localSeat, 0);
+      expect(retry.of('run-returned'), hasLength(finish ? 1 : 0));
+      expect(retry.of('prepare-room-handoff'), hasLength(finish ? 0 : 1));
+      expect(retry.of('start'), isEmpty);
+      if (finish) return;
+      final toGame = <dynamic>[];
+      NativeRoomPort.desktopSend = (payload) async {
+        toGame.add(jsonDecode(payload));
+        return true;
+      };
+      addTearDown(() => NativeRoomPort.desktopSend = null);
+      final offer = {
+        'type': 'room-handoff-ready',
+        'owner': 'game',
+        'serial': 5,
+        'ticket': 'b' * 43,
+      };
+      retry.incoming.add(offer);
+      await _settle();
+      expect(toGame.single, offer);
+      await retry.drop(code: 4008, reason: 'room handed off');
+      fromGame({
+        'type': 'room-handoff-result',
+        'owner': 'game',
+        'serial': 5,
+        'ok': true,
+      });
+      expect(controller.chat.phrase('wait', 5), isTrue);
+      expect(toGame.last['type'], 'quick-chat');
+    });
+  }
 
   test('identity refresh waits for the game to return its room', () async {
     final (:controller, :repository) = _make();
@@ -567,6 +726,39 @@ void main() {
     });
   }
 
+  test('late snapshots cannot reopen a finished run or replace its successor', () async {
+    final (:controller, :repository) = _make();
+    final channel = await _open(controller, repository);
+    final generation = 'ab' * 32;
+    final first = {
+      ..._room(seats: [_me, 'fixture-peer-id'], phase: 'starting'),
+      'startSerial': 1,
+      'runtimeGeneration': generation,
+    };
+    channel.incoming.add({'type': 'start', 'serial': 1, 'room': first});
+    await _settle();
+    expect(controller.nativeGameStart(generation)?['run'], 1);
+
+    final lobby = {...first, 'phase': 'lobby'};
+    _state(channel, lobby);
+    await _settle();
+    for (final type in ['state', 'start', 'spectator-start']) {
+      channel.incoming.add({'type': type, 'serial': 1, 'room': first});
+      await _settle();
+      expect(controller.snapshot?.waiting, isTrue, reason: type);
+      expect(controller.nativeGameStart(generation), isNull);
+    }
+
+    channel.incoming.add({
+      'type': 'start',
+      'serial': 2,
+      'room': {...first, 'startSerial': 2},
+    });
+    _state(channel, lobby);
+    await _settle();
+    expect(controller.nativeGameStart(generation)?['run'], 2);
+  });
+
   test('old start and waiting notices cannot replace a newer run', () async {
     final (:controller, :repository) = _make();
     final channel = await _open(controller, repository);
@@ -671,6 +863,28 @@ void main() {
     channel.incoming.add({'type': 'spectator-start', 'serial': 1, 'room': watching});
     await _settle();
     expect(controller.nativeGameStart(generation)?['spectator'], isTrue);
+  });
+
+  test('a retired room cannot detach the next room with the same serial', () async {
+    final previous = _make();
+    final current = _make();
+    for (final session in [previous, current]) {
+      final channel = await _open(session.controller, session.repository);
+      channel.incoming.add({
+        'type': 'state',
+        'roomHandoff': 1,
+        'room': {
+          ..._room(seats: [_me, 'fixture-peer-id'], phase: 'running'),
+          'startSerial': 1,
+        },
+      });
+      await _settle();
+      session.controller.bindNativeGame(1);
+    }
+    previous.controller.unbindNativeGame(1, returned: true);
+    NativeRoomPort.receiveFrame('{"type":"room-game-ready","serial":1}');
+    expect(previous.repository.channels.single.of('prepare-room-handoff'), isEmpty);
+    expect(current.repository.channels.single.of('prepare-room-handoff'), hasLength(1));
   });
 
   test('a late game exit cannot rejoin a room that has expired', () async {

@@ -1,18 +1,17 @@
 #!/usr/bin/env node
 import {spawnSync} from 'node:child_process';
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
-import {dirname,resolve} from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {resolve} from 'node:path';
+import {root as web,output,fixtures} from '../../../../tests/th09/web/target.mjs';
 
-const here=dirname(fileURLToPath(import.meta.url)),repo=resolve(here,'../..'),web=resolve(repo,'web');
 const caseIndex=process.argv.indexOf('--case'),selected=caseIndex<0?null:Number(process.argv[caseIndex+1]);
 if(selected!==null&&![0,1,2].includes(selected))throw Error('--case must be 0, 1, or 2');
 const env={...process.env,TH09_REPLAY_VERIFIER_LIGHT:'1',...(selected===null?{}:{TH09_DEMO_CASE:String(selected)})};
-for(const test of ['tests/cpp/replay-session.test.mjs','tests/cpp/session-replays.test.mjs']){
- const run=spawnSync(process.execPath,['--test',test],{cwd:web,env,stdio:'inherit',windowsHide:true});
+for(const test of ['cpp/replay-session.test.mjs','cpp/session-replays.test.mjs']){
+ const run=spawnSync(process.execPath,['--test',resolve(fixtures,test)],{cwd:web,env,stdio:'inherit',windowsHide:true});
  if(run.error)throw run.error;if(run.status!==0)process.exit(run.status??1);
 }
-const report=JSON.parse(readFileSync(resolve(web,'artifacts/cpp/verification/session-replays.json'),'utf8'));
+const report=JSON.parse(readFileSync(resolve(output,'verification/session-replays.json'),'utf8'));
 const verifier=report.verifier;
 const expectedCount=selected===null?3:1;
 if(!verifier?.passed||!Array.isArray(verifier.results)||verifier.results.length!==expectedCount)throw Error('TH09 common Replay verifier report is incomplete');

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {webcrypto} from 'node:crypto';
-import {configureMultiplayer,validateMultiplayerOptions,updateNetworkDiagnostics,networkError} from '../../../ports/th08-mp/web/sdl-runtime/multiplayer-host.mjs';
+import {multiplayerRuntimeIdentity,configureMultiplayer,validateMultiplayerOptions,updateNetworkDiagnostics,networkError} from '../../../ports/th08-mp/web/sdl-runtime/multiplayer-host.mjs';
 
 const base={netplayMode:'lan',netplayUrl:'wss://relay.test/peer?room=th08mp-demo&run=1&player=0',
  netplayPlayerCount:2,netplayPlayer:0,netplaySeed:1234,netplayDifficulty:1,
@@ -19,6 +19,21 @@ function fake(){
    c.observers.push({url:read(p),id:read(id)});return 1;}};
  return c;
 }
+test('TH08 frozen and loose Web packages handshake with the native execution digest',async()=>{
+ const generation='f'.repeat(64),sha256='112233445566778899aabbccddeeff00'+'a'.repeat(32);
+ const frozen='https://site.test/runtime/th08/multiplayer/'+generation+'/th08.html?hosted=1';
+ for(const [href,expected] of [[frozen,generation],[frozen.replace(generation+'/',''),sha256]]){
+  const identity=multiplayerRuntimeIdentity({execution:{sha256}},href);
+  assert.equal(identity.generation,expected);
+  assert.equal(identity.sha256,sha256);
+  const c=fake();
+  await configureMultiplayer(c,42,base,{crypto:webcrypto,runtimeBuildWords:identity.buildWords});
+  assert.deepEqual(c.words.slice(7,11),runtimeBuildWords);
+ }
+ for(const bad of [undefined,{},'f'.repeat(63),'x'.repeat(64),'0'.repeat(32)+'a'.repeat(32)])
+  assert.throws(()=>multiplayerRuntimeIdentity({execution:{sha256:bad}},frozen),/Runtime build identity/);
+});
+
 test('host maps TH08 twelve loadouts and room identity without controlling frames',async()=>{
  const c=fake();assert.equal(await configureMultiplayer(c,42,base,deps),true);
  assert.deepEqual(c.words.slice(0,5),[4,2,0,1,1234]);assert.deepEqual(c.words.slice(7,11),runtimeBuildWords);

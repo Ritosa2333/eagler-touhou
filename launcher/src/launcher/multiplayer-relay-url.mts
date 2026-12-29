@@ -1,6 +1,7 @@
 const relayRoleParams = Object.freeze([
   "room",
   "run",
+  "roomInstance",
   "replayScope",
   "lobby",
   "player",
@@ -68,12 +69,13 @@ export function multiplayerTransportRoomId(product: string, roomCode: string): s
 
 export function buildMultiplayerLobbyRelayUrl(
   baseUrl: string,
-  { product, roomCode, clientId, memberId, intent, visibility, disableCheatMovement, unrated, disableLocalChargePriority, reworkPoFV, disableFocus, rapidFire, showHitboxes, ballCount, initialSpares, initialBombs, challengeMode, challengeKeepBullets, chapterThreshold, th19Rules, prankMode, playerCount, difficulty }: { product: string; roomCode: string; clientId: string; memberId?: string; intent?: string; visibility?: "public" | "private"; disableCheatMovement?: boolean; unrated?: boolean; disableLocalChargePriority?: boolean; reworkPoFV?: boolean; disableFocus?:boolean; rapidFire?:boolean; showHitboxes?:boolean; ballCount?:number; initialSpares?:number; initialBombs?:number; challengeMode?:boolean; challengeKeepBullets?:boolean; chapterThreshold?:number; th19Rules?:number[]; prankMode?:boolean; playerCount?: number; difficulty?: number },
+  { product, roomCode, roomInstance, clientId, memberId, intent, visibility, disableCheatMovement, unrated, disableLocalChargePriority, reworkPoFV, disableFocus, rapidFire, showHitboxes, ballCount, initialSpares, initialBombs, challengeMode, challengeKeepBullets, chapterThreshold, th19Rules, prankMode, playerCount, difficulty }: { product: string; roomCode: string; roomInstance?: string; clientId: string; memberId?: string; intent?: string; visibility?: "public" | "private"; disableCheatMovement?: boolean; unrated?: boolean; disableLocalChargePriority?: boolean; reworkPoFV?: boolean; disableFocus?:boolean; rapidFire?:boolean; showHitboxes?:boolean; ballCount?:number; initialSpares?:number; initialBombs?:number; challengeMode?:boolean; challengeKeepBullets?:boolean; chapterThreshold?:number; th19Rules?:number[]; prankMode?:boolean; playerCount?: number; difficulty?: number },
 ): MultiplayerLobbyRelayUrl {
   const url = relayUrl(baseUrl);
   clearRelayRole(url);
   const roomId = multiplayerTransportRoomId(product, roomCode);
   url.searchParams.set("room", roomId);
+  if (roomInstance) url.searchParams.set("roomInstance", roomInstance);
   url.searchParams.set("lobby", clientId);
   if (memberId) url.searchParams.set("member", memberId);
   if (intent === "join" || intent === "create") url.searchParams.set("intent", intent);
@@ -113,6 +115,7 @@ export function buildMultiplayerGameplayRelayUrl(
   {
     product,
     roomCode,
+    roomInstance,
     runId,
     replayScope,
     role,
@@ -123,6 +126,7 @@ export function buildMultiplayerGameplayRelayUrl(
   }: {
     product: string;
     roomCode: string;
+    roomInstance?: string;
     runId: number;
     replayScope?: string;
     role: MultiplayerGameplayRelayRole;
@@ -135,6 +139,7 @@ export function buildMultiplayerGameplayRelayUrl(
   const url = relayUrl(baseUrl);
   clearRelayRole(url);
   url.searchParams.set("room", multiplayerTransportRoomId(product, roomCode));
+  if (roomInstance) url.searchParams.set("roomInstance", roomInstance);
   url.searchParams.set("run", String(Math.max(0, Math.trunc(Number(runId) || 0))));
   if (memberId) url.searchParams.set("member", memberId);
   if (replayScope) url.searchParams.set("replayScope", replayScope);

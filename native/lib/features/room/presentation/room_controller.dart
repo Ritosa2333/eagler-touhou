@@ -52,6 +52,7 @@ class RoomController extends ChangeNotifier {
   // The Relay has admitted this client to the room (a state frame or a
   // room-product redirect arrived); creation options are only sent before.
   bool _admitted = false;
+  String? _roomInstance;
   // A connection attempt is in flight.
   bool _connecting = false;
   bool _wantWatch;
@@ -75,6 +76,8 @@ class RoomController extends ChangeNotifier {
   final _gamePort = NativeRoomPort();
   int? _gameSerial;
   bool _supportsHandoff = false;
+  int? _gameSeat;
+  bool _gameReady = false;
   bool _takingGameRoom = false;
   bool _gameOwnsRoom = false;
   bool _identityRefreshPending = false;
@@ -159,12 +162,14 @@ class RoomController extends ChangeNotifier {
 
   void bindNativeGame(int serial) {
     _gameSerial = serial;
+    _gameSeat = localSeat;
     _gamePort.observe(_receiveGameFrame);
   }
 
   void unbindNativeGame(int serial, {required bool returned}) {
     if (_gameSerial != serial) return;
     _gameSerial = null;
+    _gameReady = false;
     _takingGameRoom = false;
     _gameOwnsRoom = false;
     _handoffChat = null;
@@ -212,6 +217,7 @@ class RoomController extends ChangeNotifier {
       ..removeWhere(
         (key, _) => const [
           'room',
+          'roomInstance',
           'lobby',
           'member',
           'intent',
@@ -229,6 +235,7 @@ class RoomController extends ChangeNotifier {
       queryParameters: {
         ...query,
         'room': _roomId,
+        'roomInstance': ?_roomInstance,
         'lobby': _clientId,
         'member': _relay.member,
         'intent': options == null ? 'join' : 'create',

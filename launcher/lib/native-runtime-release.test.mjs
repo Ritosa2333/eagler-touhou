@@ -159,13 +159,20 @@ test('declared native gameplay identity survives binary and transport changes on
   const both = await packageNativeRuntimes({...recipe, packages}, output);
   assert(both.every(item => item.runtimeGeneration === udp.runtimeGeneration));
   await receipt(host, recipe.product, 2);
-  const [fifthPress] = await packageNativeRuntimes(recipe, output);
-  assert.equal(fifthPress.runtimeGeneration, 'e5e03c8c0ba2d9cc26bb97137c183b568c540f0fde65b03b4f2fee714036d34c');
-  assert.notDeepEqual(fifthPress.buildWords, udp.buildWords);
-  await assert.rejects(packageNativeRuntimes({...recipe,
-    compatibility:{kind:'native', root:both[0].root, target:both[0].target}}, join(root, 'old-rules')), /conflicts/);
   await assert.rejects(packageNativeRuntimes({...recipe, packages}, output), /Mixed native/);
-  for (const revision of [0, Number.MAX_SAFE_INTEGER, '1', null]) {
+  await assert.rejects(packageNativeRuntimes({...recipe,
+    compatibility:{kind:'native', root:both[0].root, target:both[0].target}}, output), /conflicts/);
+  const [fifthPress] = await packageNativeRuntimes(recipe, output);
+  assert.notDeepEqual(fifthPress.buildWords, udp.buildWords);
+  await receipt(other, recipe.product, 2);
+  const updated = await packageNativeRuntimes({...recipe, packages}, output);
+  for (const item of updated) {
+    assert.equal(item.runtimeGeneration, fifthPress.runtimeGeneration);
+    assert.equal(item.runtimeGeneration, 'e5e03c8c0ba2d9cc26bb97137c183b568c540f0fde65b03b4f2fee714036d34c');
+    assert.deepEqual(item.buildWords, [0xe5e03c8c, 0x0ba2d9cc, 0x26bb9713, 0x7c183b56]);
+  }
+  for (const item of both) assert.deepEqual(await prepareNativeRuntime(item.root, item), item);
+  for (const revision of [0, 3, Number.MAX_SAFE_INTEGER, '1', null]) {
     await receipt(host, recipe.product, revision);
     await assert.rejects(packageNativeRuntimes(recipe, output), /Unknown native/);
   }
@@ -221,6 +228,37 @@ test('frozen Web agreement survives native dependency updates and added targets'
   const frozen = join(site,'runtime/th11/multiplayer',generation.generation,'th11.wasm');
   await writeFile(frozen,Buffer.from([0,97,115,109,1,0,0,1]));
   await assert.rejects(packageNativeRuntimes(recipe,output), /file mismatch/);
+});
+
+test('th09 native compatibility checks the shared Web binary before accepting its handshake', async t => {
+  const {writeSyntheticRuntimeRelease} = await import('../tests/support/runtime-release-fixture.mjs');
+  const {writeRuntimeGeneration} = await import('./runtime-generations.mjs');
+  const {wasmFixture, programFunctions} = await import('../../tests/runtime/sdl-program-fixture.mjs');
+  const root = await mkdtemp(join(tmpdir(), 'native-th09-web-'));
+  t.after(() => rm(root, {recursive: true, force: true}));
+  const {packages, receipt} = await installedFixtures(root, ['linux-x64']);
+  await receipt(packages[0], 'th09mp');
+  const site = join(root, 'site'), source = join(root, 'web');
+  const {games} = await writeSyntheticRuntimeRelease(site, {requiredGames:['th09']});
+  const sample = games.th09.runtime;
+  const pack = generation => packageNativeRuntimes({
+    product:'th09mp', packages, sources:{fixture:{revision:'contract-only'}}, compatibility:{kind:'web', site, generation},
+  }, join(root, 'output'));
+  const [current] = await pack(sample.generation);
+  const build = current.buildWords.slice(0, 3).map(word => word.toString(16).padStart(8, '0')).join('');
+  assert.equal(build, sample.files['th09.wasm'].sha256.slice(0, 24));
+  const names = Object.keys(sample.files);
+  for (const name of names) {
+    await mkdir(dirname(join(source, name)), {recursive:true});
+    await writeFile(join(source, name), await readFile(join(site, sample.root, name)));
+  }
+  const wrong = wasmFixture(programFunctions('th10', 'normal'));
+  await writeFile(join(source, 'th09.wasm'), wrong);
+  await writeFile(join(source, 'version.json'), JSON.stringify({game:'th09',
+    build:createHash('sha256').update(wrong).digest('hex').slice(0, 24)}));
+  const swapped = await writeRuntimeGeneration({site, source, root:'runtime/th09/', entry:'th09.html', names});
+  await assert.rejects(pack(swapped.generation), /Missing game function th09_game_open/);
+  assert.deepEqual(await pack(sample.generation), [current]);
 });
 
 for (const game of ['th08', 'th10']) {

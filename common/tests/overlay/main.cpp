@@ -47,10 +47,10 @@ void matchSamples() {
 void roomRecreation(const char* font) {
     using namespace eagler::overlay;
     unsigned sent=0;
+    bool connected=true;
     std::int64_t selected=-1;
-    bool available=true;
     AttachRoomChat({
-        [&](RoomChatView& view) { view.round=17; view.canSendFreeChat=true; return available; },
+        [&](RoomChatView& view) { view.round=17; view.canSendFreeChat=true; return connected; },
         [&](unsigned round, RoomChatAction action, std::string_view text) {
             check(round==17 && action==RoomChatAction::Quick && !text.empty(),"quick message");
             ++sent;
@@ -127,12 +127,12 @@ void roomRecreation(const char* font) {
     // The last menu direction must be released even without a chat overlay.
     check(key(old,SDL_EVENT_KEY_UP,SDL_SCANCODE_LALT),"open before room disconnect");
     check(step(0)==0 && step(2)==0 && RoomMenuOpen(),"hold chat direction");
-    available=false;
+    connected=false;
     DrawRoomHud(window,160,30,640,480);
     check(!RoomMenuOpen(),"room disconnect closes chat");
     check(step(2|8)==8 && step(2)==0,"held chat direction leaked on disconnect");
     check(step(0)==0 && step(2)==2,"release during room disconnect");
-    available=true;
+    connected=true;
     check(step(2)==2 && step(0)==0,"restored chat blocked gameplay");
 
     check(key(old,SDL_EVENT_KEY_UP,SDL_SCANCODE_LALT),"reopen chat");
@@ -143,6 +143,38 @@ void roomRecreation(const char* font) {
     const auto current=SDL_GetWindowID(window);
     check(!key(old,SDL_EVENT_KEY_DOWN,SDL_SCANCODE_1) && sent==1,"retired chat window");
     check(key(current,SDL_EVENT_KEY_DOWN,SDL_SCANCODE_1) && sent==2,"send after recreation");
+    connected=false;
+    SetRoomMatchStats({});
+    SetWaitingForPeer(true);
+    step(16);
+    step(16);
+    check(!TakeRoomReturnRequest(),"held confirm left the game");
+    check(!key(current,SDL_EVENT_KEY_UP,SDL_SCANCODE_LALT) &&
+        !key(current,SDL_EVENT_KEY_DOWN,SDL_SCANCODE_TAB) &&
+        !RoomMenuOpen(),"offline wait reopened chat");
+    auto touch=[&](SDL_EventType type) {
+        SDL_Event event{};
+        event.type=type;
+        event.tfinger.windowID=current;
+        event.tfinger.touchID=1;
+        event.tfinger.fingerID=2;
+        event.tfinger.x=614.f/960;
+        event.tfinger.y=79.f/540;
+        const auto handled=HandleRoomChatEvent(event);
+        step(0);
+        return handled;
+    };
+    check(touch(SDL_EVENT_FINGER_DOWN) && touch(SDL_EVENT_FINGER_CANCELED) &&
+        !TakeRoomReturnRequest(),"cancelled wait tap");
+    check(touch(SDL_EVENT_FINGER_DOWN),"capture tap while waiting");
+    SetWaitingForPeer(false);
+    check(touch(SDL_EVENT_FINGER_UP) && !TakeRoomReturnRequest(),"late release after recovery");
+    check(!touch(SDL_EVENT_FINGER_DOWN),"stale leave target");
+    SetWaitingForPeer(true);
+    step(0);
+    step(0);
+    check(touch(SDL_EVENT_FINGER_DOWN) && touch(SDL_EVENT_FINGER_UP) &&
+        TakeRoomReturnRequest() && !TakeRoomReturnRequest(),"leave once while lobby is offline");
     DetachRoomChat();
     check(!key(current,SDL_EVENT_KEY_DOWN,SDL_SCANCODE_1) && sent==2,"send after detach");
 }

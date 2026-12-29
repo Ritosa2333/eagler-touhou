@@ -11,7 +11,7 @@
 
 using namespace std::chrono_literals;
 
-void verifyRoomHandoff() {
+void verifyRoomHandoff(bool scoped) {
     using Lobby = Netplay::NativeLobby;
     using Json = nlohmann::json;
     const std::string ticket(43,'x');
@@ -19,6 +19,7 @@ void verifyRoomHandoff() {
         std::mutex mutex;
         std::vector<std::shared_ptr<rtc::WebSocket>> clients;
         std::atomic_bool ticketReceived{false};
+        std::atomic_bool instanceReceived{false};
         std::atomic_uint directories{0};
     };
     auto connections = std::make_shared<Connections>();
@@ -53,7 +54,10 @@ void verifyRoomHandoff() {
                 const auto path = socket->path().value_or("");
                 if (path.find("intent=handoff") == std::string::npos || path.find(ticket) != std::string::npos)
                     return;
-                if (auto state = owner.lock()) state->ticketReceived = true;
+                if (auto state = owner.lock()) {
+                    state->ticketReceived = true;
+                    state->instanceReceived = path.find("roomInstance=fixture-room-1") != std::string::npos;
+                }
                 socket->send(Json{{"type","state"},{"room",{{"phase","running"},{"startSerial",7}}}}.dump());
                 socket->send(Json{{"type","room-handoff-result"},{"ok",true},{"owner","game"},{"serial",7}}.dump());
                 socket->send(Json{{"type","chat-status"},{"registered",true}}.dump());
@@ -84,8 +88,12 @@ void verifyRoomHandoff() {
         if (offer->code != "345671" || offer->serial != 7 || offer->owner != Lobby::RoomOwner::Game)
             throw std::runtime_error("unexpected room handoff offer");
         wait([&] { return connections->directories == 1; },"standalone directory missing");
+        std::atomic_uint closed{0};
         auto game = Lobby::AdoptGameRoom(config.product,config.relay + "/?room=" + config.product +
-            "-" + offer->code + "&member=" + config.member,config.client,std::move(offer->ticket));
+            "-" + offer->code + "&member=" + config.member + (scoped ? "&roomInstance=fixture-room-1" : ""),
+            config.client,std::move(offer->ticket),[&](const Json& frame) {
+                if (frame.is_null()) ++closed;
+            });
         wait([&] {
             const auto view = game->TakeSnapshot();
             return view.is_object() && view.value("registered",false) &&
@@ -95,7 +103,14 @@ void verifyRoomHandoff() {
             throw std::runtime_error("game duplicated launcher login or discovery");
         game->Send({{"type","directory"}});
         wait([&] { return connections->directories == 2; },"standalone directory did not resume on demand");
+        if (connections->instanceReceived != scoped) throw std::runtime_error("wrong handoff instance");
         if (!connections->ticketReceived) throw std::runtime_error("handoff ticket did not travel in a text message");
+        {
+            std::lock_guard lock(connections->mutex);
+            for (const auto& socket : connections->clients)
+                if (socket->path().value_or("").find("intent=handoff") != std::string::npos) socket->close();
+        }
+        wait([&] { return closed == 1; },"game did not learn its room connection closed");
     }
     server.stop();
 }
@@ -108,7 +123,8 @@ struct Collector {
 
 int main() {
     try {
-        verifyRoomHandoff();
+        verifyRoomHandoff(false);
+        verifyRoomHandoff(true);
         auto collector = std::make_shared<Collector>();
         rtc::WebSocketServer::Configuration config;
         config.port = 0;

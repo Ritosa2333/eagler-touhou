@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "cpp:analyze": "node scripts/cpp/analyze.mjs",
-    "cpp:build": "node scripts/cpp/build.mjs",
-    "test": "node --test tests/cpp/*.test.mjs",
-    "test:archive-oracle": "node --test tests/oracle/archive.test.mjs",
+    "cpp:build": "node ../../../tests/runtime/wasi-comparison.mjs th09",
+    "test": "node ../../../tools/ports/required-tests.mjs ../../../tests/th09/web/cpp",
+    "test:archive-oracle": "node --test ../../../tests/th09/web/oracle/archive.test.mjs",
     "web:build": "node scripts/build-sdl.mjs --release",
     "web:eagler": "node scripts/build-eagler.mjs",
     "test:spectator-timeline": "node ../../../tools/ports/required-tests.mjs ../../../tests/th09/server/spectator-timeline.test.mjs ../../../tests/th09/server/spectator-rewind.test.mjs",
@@ -18,7 +18,7 @@
     "test:local-charge": "node tests/multiplayer/local-charge-browser.mjs",
     "test:rollback-output-history": "node tests/multiplayer/output-history-browser.mjs",
     "test:web": "node tests/browser/release-check.mjs",
-    "test:versus-rules": "node tests/multiplayer/versus-rules.mjs"
+    "test:versus-rules": "node ../../../tests/th09/web/multiplayer/versus-rules.mjs"
   },
   "dependencies": {
     "ws": "8.21.3"

@@ -7,8 +7,7 @@ export const presentationCases = Object.freeze({
     "../../tests/th08/presentation-timing.test.mjs",
   ]) }),
   th10: Object.freeze({practiceClock: true, kind: "runtime", scripts: Object.freeze([
-    "portable/check-high-refresh-contract.mjs",
-    "portable/check-presentation-purity.mjs",
+    "../../tests/th10/presentation-timing.test.mjs",
   ]) }),
   th09: {kind:'native-clock', source:'web/cpp/sdl/Application.cpp'},
   th075: {kind:'native-clock', source:'web/cpp/sdl/BrowserRuntime.cpp'},

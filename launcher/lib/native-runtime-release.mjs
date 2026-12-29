@@ -3,6 +3,7 @@ import {copyFile, mkdir, readFile, realpath, rename, rm, stat, writeFile} from '
 import {dirname, isAbsolute, relative, resolve} from 'node:path';
 import {isDeepStrictEqual} from 'node:util';
 import {gameIdForProduct, HOST_PROTOCOL, isMultiplayerProductId, isProductId, PRODUCT_GAMES, sdlProgramFiles} from '../../common/contracts/product-catalog.mjs';
+import {hasSdlRuntimeContract} from '../../common/contracts/sdl-runtime-identity.mjs';
 import {PC98_EXECUTABLES} from '../../common/families/pc98/runtime-execution.mjs';
 import {multiplayerProgram} from '../../common/families/pc98/runtime-program.mjs';
 import {createFileIdentityReader} from './file-identity.mjs';
@@ -109,11 +110,7 @@ async function readWebCompatibility(input, product, output, identify, observed) 
   const manifest = JSON.parse(await readFile(resolve(directory, 'manifest.json'), 'utf8'));
   if (manifest.game !== game || manifest.protocol !== HOST_PROTOCOL) throw new Error('Web Runtime product or protocol mismatch');
   const execution = webExecution(program, game);
-  if (game === 'th09') {
-    const version = JSON.parse(await readFile(resolve(directory, 'version.json'), 'utf8'));
-    if (version.game !== game || version.build !== execution.sha256.slice(0, 24))
-      throw new Error('Web Runtime game build does not match its execution');
-  } else if (Object.hasOwn(PC98_EXECUTABLES, game)) {
+  if (Object.hasOwn(PC98_EXECUTABLES, game)) {
     // One directory serves both modes. In particular, a rollback helper
     // cannot stand in for the gameplay core even with a valid file digest.
     const files = Object.fromEntries(program.files.filter(file => file.path !== 'manifest.json')
@@ -121,7 +118,7 @@ async function readWebCompatibility(input, product, output, identify, observed) 
     if (!isDeepStrictEqual(files, manifest.files) ||
         !isDeepStrictEqual(manifest.multiplayer, multiplayerProgram(game, files)))
       throw new Error('Web Runtime PC-98 multiplayer program mismatch');
-  } else if (PRODUCT_GAMES[game].sdlProgram) {
+  } else if (hasSdlRuntimeContract(game)) {
     const {runtimeFileNames, verifyRuntimeProgram} = await import('./runtime-release.mjs');
     const files = Object.fromEntries(program.files.map(file => [file.path, file]));
     runtimeFileNames(game, files, 'multiplayer', {published: true});

@@ -21,6 +21,7 @@ extension _RoomMessages on RoomController {
           );
         }
       case 'room-product':
+        if (!_acceptInstance(epoch, raw['roomInstance'])) return;
         final product = raw['product'];
         final next = _relay.products[product];
         if (raw['code'] != code ||
@@ -99,18 +100,43 @@ extension _RoomMessages on RoomController {
     );
   }
 
+  // Legacy Relays omit this field. Once a room has supplied it, a reused
+  // code or a response without the binding cannot resume this session.
+  bool _acceptInstance(int epoch, Object? value) {
+    if (value == _roomInstance) return true;
+    if (_roomInstance == null &&
+        value is String &&
+        RegExp(r'^[a-zA-Z0-9_-]{1,64}$').hasMatch(value)) {
+      _roomInstance = value;
+      return true;
+    }
+    _interrupted(
+      epoch,
+      RoomProblem.unavailable,
+      terminal: RoomProblem.unavailable,
+    );
+    return false;
+  }
+
   void _receiveSnapshot(int epoch, Map<String, dynamic> raw) {
-    final updated = RoomSnapshot.parse(raw['room'], game);
-    if (updated == null) return;
+    final room = raw['room'];
+    if (room is! Map<String, dynamic>) return;
+    final updated = RoomSnapshot.parse(room, game);
+    if (updated == null || !_acceptInstance(epoch, room['roomInstance'])) return;
     final previous = snapshot;
     final spectatorNotice =
         raw['type'] == 'spectator-start' || raw['type'] == 'spectator-waiting';
-    // Validate the notification before it can replace the current roster,
-    // pending commands or launch parameters with a snapshot from another run.
+    // Relay keeps the last serial in the lobby and increments it at start.
+    // Neither socket can reopen a finished run or rewind a newer roster.
+    if (previous != null &&
+        (updated.serial < previous.serial ||
+            updated.serial == previous.serial &&
+                previous.waiting &&
+                !updated.waiting)) {
+      return;
+    }
     if (raw['type'] != 'state' &&
-        (raw['serial'] != updated.serial ||
-            updated.serial < 1 ||
-            updated.serial < (previous?.serial ?? 0))) {
+        (raw['serial'] != updated.serial || updated.serial < 1)) {
       return;
     }
     if (spectatorNotice &&
@@ -170,7 +196,7 @@ extension _RoomMessages on RoomController {
       final spectatorStart =
           raw['type'] == 'spectator-start' && nextRole is RoomSpectating;
       if (missedStart || playerStart || spectatorStart) {
-        _gameStart = raw['room'] as Map<String, dynamic>;
+        _gameStart = room;
         watchReady = spectatorStart;
       }
     }
@@ -202,11 +228,12 @@ extension _RoomMessages on RoomController {
     _attempt = 0;
     _deadline?.cancel();
 
+    Future<void>? registration;
     if (localSeat != null) _watchCancelled = false;
     if (first) {
       if (raw['accountChallenge'] case final String challenge
           when challenge.length <= 128 && identityTicket != null) {
-        unawaited(_registerIdentity(epoch, challenge));
+        registration = _registerIdentity(epoch, challenge);
       }
       if (_seatOnAdmission case final int seat) {
         _seatOnAdmission = null;
@@ -232,6 +259,15 @@ extension _RoomMessages on RoomController {
     }
     _recheckTransport();
     _reportGameReturn();
+    if (_gameReady && (first || watching && !wasWatching)) {
+      if (registration == null) {
+        _requestGameHandoff();
+      } else {
+        unawaited(registration.then((_) {
+          if (_current(epoch)) _requestGameHandoff();
+        }));
+      }
+    }
     _roomChanged();
     if (!wasRestricted && restrictsLocalMovement && updated.waiting) {
       onMovementRestricted?.call();

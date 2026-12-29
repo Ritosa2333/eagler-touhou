@@ -1,6 +1,7 @@
 const requiredFunctions = {
   th075: ['th075_initialize', 'th075_key', 'th075_keys_clear', 'th075_tick'],
   th08: ['sdl_game_initialize'],
+  th09: ['th09_game_open', 'th09_peer_url_buffer', 'th09_peer_connect', 'th09_peer_state', 'th09_network_room_begin'],
   th10: ['graphics_allocate', 'application_original_options'],
 };
 
@@ -9,7 +10,9 @@ export function hasSdlRuntimeContract(game) {
 }
 
 export function inspectSdlRuntime(bytes, game, profile, features, labExports = []) {
-  if (!hasSdlRuntimeContract(game) || !['sdl3', 'multiplayer', 'multiplayer-fixtures', 'presentation-lab'].includes(profile)) {
+  const validProfile = game === 'th09' ? profile === 'shared'
+    : ['sdl3', 'multiplayer', 'multiplayer-fixtures', 'presentation-lab'].includes(profile);
+  if (!hasSdlRuntimeContract(game) || !validProfile) {
     throw Error('Unknown SDL runtime: ' + game + '/' + profile);
   }
   const wasm = new WebAssembly.Module(bytes);
@@ -29,7 +32,7 @@ export function inspectSdlRuntime(bytes, game, profile, features, labExports = [
     }
   } else {
     const diagnostic = names.find(name => name.startsWith('presentation_lab_') || name.startsWith('audit_') ||
-      name.startsWith('th075_probe_'));
+      name.startsWith('th075_probe_') || name.startsWith('th09_probe_') || name === 'th09_title_open');
     if (diagnostic) throw Error(context + 'Production build contains diagnostic export ' + diagnostic);
   }
   if (profile === 'multiplayer' || profile === 'multiplayer-fixtures') {
@@ -41,13 +44,13 @@ export function inspectSdlRuntime(bytes, game, profile, features, labExports = [
     for (const name of entries) {
       if (!functions.has(name)) throw Error(context + 'Missing multiplayer function ' + name);
     }
-  } else if (multiplayer.length || names.some(name => name.startsWith('eagler_room_hud_'))) {
+  } else if (multiplayer.length || (profile !== 'shared' && names.some(name => name.startsWith('eagler_room_hud_')))) {
     throw Error(context + 'Unexpected multiplayer exports');
   }
   for (const entry of requiredFunctions[game]) {
     if (!functions.has(entry)) throw Error(context + 'Missing game function ' + entry);
   }
-  if (game === 'th10' && functions.has('practice_enable') !== (features?.thprac === true)) {
+  if (functions.has('practice_enable') !== (features?.thprac === true)) {
     throw Error(context + 'THPrac declaration does not match the native capability');
   }
   return {wasm, names, multiplayer, fixtures};

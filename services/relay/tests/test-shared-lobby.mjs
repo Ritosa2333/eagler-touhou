@@ -98,6 +98,15 @@ try {
   const redirected = await nextMessage(wrongGame, message => message.type === 'room-product', 'resolve room across titles');
   assert.equal(redirected.product,'th08mp');
   assert.equal(redirected.code,'19283746');
+  const instance = ordinary.initial.room.roomInstance;
+  assert.ok(instance);
+  assert.equal(redirected.roomInstance, instance);
+  assert.equal(oldChannel.initial.room.roomInstance, instance);
+  // No stale connection may reach a replacement match or create an old one.
+  for (const target of [room, 'th08mp-81927364']) {
+    const stale = attempt(port, `room=${target}&roomInstance=old-room&run=1&players=2&player=0`);
+    assert.deepEqual((await once(stale,'close')).map(String), ['1008','room unavailable']);
+  }
 
   const guestReady = nextMessage(oldChannel.socket, message => message.room?.seats[1]?.ready, 'guest still in original room');
   oldChannel.socket.send(JSON.stringify({type:'switch-product',product:'th09mp'}));
@@ -110,11 +119,13 @@ try {
   for (const message of await Promise.all(switched)) {
     assert.equal(message.product,'th09mp');
     assert.equal(message.code,'19283746');
+    assert.equal(message.roomInstance, instance);
   }
-  const hostMoved = await connect(port, `room=${otherRoom}&lobby=${ordinaryClient}&member=ordinary_member_01&intent=join`);
+  const hostMoved = await connect(port, `room=${otherRoom}&lobby=${ordinaryClient}&member=ordinary_member_01&intent=join&roomInstance=${instance}`);
   const guestMoved = await connect(port, `room=${otherRoom}&lobby=${oldChannelClient}&member=old_beta_member_01&intent=join`);
   assert.deepEqual(guestMoved.initial.room.seats.slice(0,2).map(seat=>[seat.clientId,seat.ready,seat.loadout]),
     [[ordinaryClient,false,0],[oldChannelClient,false,0]]);
+  assert.equal(hostMoved.initial.room.roomInstance, instance);
   assert.equal(hostMoved.initial.room.seats[0].offline,false);
   assert.equal(hostMoved.initial.room.visibility,'private');
   const oldLink = attempt(port, `room=${room}&lobby=old_link_client&member=old_link_member&intent=join`);
@@ -123,7 +134,9 @@ try {
   assert.equal((await once(oldRun,'close'))[0],1008);
   const back = nextMessage(hostMoved.socket, message=>message.type==='room-product','switch back using the same room code');
   hostMoved.socket.send(JSON.stringify({type:'switch-product',product:'th08mp'}));
-  assert.equal((await back).product,'th08mp');
+  const returned = await back;
+  assert.equal(returned.product,'th08mp');
+  assert.equal(returned.roomInstance, instance);
   console.log('Relay: shared room codes, host-only title change, preserved seats and old invites PASS');
 } finally {
   for (const socket of sockets) if (socket.readyState < WebSocket.CLOSING) socket.terminate();

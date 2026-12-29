@@ -1,4 +1,6 @@
 // node tests/th10/native-room.mjs /path/to/installed/bin/th10-mp /path/to/th10.dat
+import assert from 'node:assert/strict';
+import {readFileSync,statSync} from 'node:fs';
 import {join} from 'node:path';
 import {nativeRoom} from '../runtime/native-coop-room.mjs';
 
@@ -8,9 +10,25 @@ function confirmedFrame(line) {
         return Math.min(Number(match[1]),Number(match[2]));
 }
 
+const started = new Map();
 await nativeRoom({
     game: 'th10', runtime: 'th10mp',
-    setup: save => ({args: ['--frame-times',join(save,'gameplay.csv')]}),
+    // SDL offscreen can report a synchronized swap without ever waiting.
+    // Use the desktop software pacer so idle callbacks cannot flood the trace.
+    gameArgs: ['--limit-presentation-to-60','--no-vsync'],
+    setup(save) {
+        started.set(save,performance.now());
+        return {args: ['--frame-times',join(save,'gameplay.csv')]};
+    },
+    checkSave(save) {
+        const csv = join(save,'gameplay.csv');
+        const maxRows = 1 + Math.ceil((performance.now()-started.get(save))*60/1000);
+        // Bound the read first. A busy loop used to produce hundreds of MB.
+        assert.ok(statSync(csv).size <= (maxRows+1)*64, 'Unpaced frame-time trace');
+        const rows = readFileSync(csv,'utf8').trimEnd().split('\n').slice(1);
+        assert.ok(rows.length <= maxRows, rows.length+' callbacks exceeded the 60 Hz limit of '+maxRows);
+        assert.ok(rows.some(row=>row.split(',')[3]==='1'), 'Expected active gameplay');
+    },
     progress: confirmedFrame,
     spectatorProgress: confirmedFrame,
 });

@@ -4584,6 +4584,8 @@ test('room start binds the run to its native preload without a second navigation
 for (const role of ['choose', 'player', 'spectator']) test(`a redirected room invitation preserves the visitor's choice (${role})`, async () => {
   const host = subsetHost(['th06', 'th07']);
   host.shared.netplayRelay = 'wss://relay.invalid/socket';
+  // Include a legacy response as well as a resolved lifetime for both roles.
+  const roomInstance = role === 'choose' ? undefined : 'invite_room';
   const initial = role === 'choose' ? '/?game=th06mp&mpRoom=4079&fromLobby=1' :
     '/?j=' + api.encodeRoomInvite({g: 'th06mp', r: '4079', f: true, a: 'join', s: role === 'spectator'});
   const f = await mountBrowser({initial, host, socketBoundary: true});
@@ -4593,21 +4595,23 @@ for (const role of ['choose', 'player', 'spectator']) test(`a redirected room in
   assert.equal(session.room.service.getSnapshot().preparation, null);
   await React.act(async () => {
     old.open();
-    old.message({type: 'room-product', code: '4079', product: 'th07mp', spectator: false});
+    old.message({type: 'room-product', code: '4079', product: 'th07mp', roomInstance, spectator: false});
     old.close(4007, 'room product changed');
   });
   await until(() => f.sockets.length === 2, 'current game');
   const next = f.sockets[1];
   assert.equal(new URL(next.url).searchParams.get('room'), 'th07mp-4079');
+  assert.equal(new URL(next.url).searchParams.get('roomInstance'), roomInstance ?? null);
   await React.act(async () => {
     next.open();
-    next.message({type: 'state', room: {playerCount: 9, startSerial: 77}});
+    next.message({type: 'state', room: {roomInstance, playerCount: 9, startSerial: 77}});
   });
+  assert.equal(next.sent.some(row => ['take-seat', 'spectate'].includes(row.type)), false);
   assert.equal(session.room.service.getSnapshot().preparation, null);
   assert.equal(session.room.service.getSnapshot().startSerial, 0);
   assert.equal(node('#mpRoomConnection').textContent, api.translate(session.getSnapshot().locale, 'multiplayer.syncingMembers'));
   await React.act(async () => {
-    next.message({type: 'state', room: {code: '4079', playerCount: 2, difficulty: 1, phase: 'lobby',
+    next.message({type: 'state', room: {code: '4079', roomInstance, playerCount: 2, difficulty: 1, phase: 'lobby',
       seats: [{clientId: 'room_owner', name: 'A', loadout: 0}, null], spectators: []}});
   });
   await until(() => !!session.getSnapshot().installationJob, 'confirmed game installation');
@@ -4625,7 +4629,7 @@ for (const localSeat of [0,1]) test(`room title switch reuses the room code and 
   const local={clientId,name:'Local',loadout:1,ready:false};
   const peer={clientId:'room_switch_peer',name:'Peer',loadout:0,ready:false};
   const seats=localSeat===0?[local,peer]:[peer,local];
-  const room={code:'1234',playerCount:2,difficulty:1,phase:'lobby',startSerial:0,seats,spectators:[]};
+  const room={code:'1234',roomInstance:'switched_room',playerCount:2,difficulty:1,phase:'lobby',startSerial:0,seats,spectators:[]};
   await React.act(async()=>{socket.open();socket.message({type:'state',roomDirectory:{version:1,globalRoomCodes:true},room});});
   await until(()=>session.room.service.getSnapshot().seat===localSeat,'original player seat');
   if(localSeat===0){
@@ -4639,11 +4643,12 @@ for (const localSeat of [0,1]) test(`room title switch reuses the room code and 
     await click('[data-product-choice="th07mp"]');
     assert.deepEqual(socket.sent.at(-1),{type:'switch-product',product:'th07mp'});
   }else assert.equal(env.document.querySelector('#roomProductSelect'),null);
-  await React.act(async()=>socket.message({type:'room-product',product:'th07mp',code:'1234',spectator:false}));
+  await React.act(async()=>socket.message({type:'room-product',product:'th07mp',code:'1234',roomInstance:room.roomInstance,spectator:false}));
   await until(()=>f.sockets.length>1,'replacement room socket');
   const moved=f.sockets.at(-1),url=new URL(moved.url);
   assert.equal(url.searchParams.get('room'),'th07mp-1234');
   assert.equal(url.searchParams.get('lobby'),clientId);
+  assert.equal(url.searchParams.get('roomInstance'),room.roomInstance);
   await React.act(async()=>{moved.open();moved.message({type:'state',roomDirectory:{version:1,globalRoomCodes:true},room});});
   assert.equal(session.room.service.getSnapshot().product,'th07mp');
   assert.equal(session.room.service.getSnapshot().room.code,'1234');

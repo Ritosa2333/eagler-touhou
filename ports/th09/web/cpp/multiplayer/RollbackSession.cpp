@@ -1,5 +1,4 @@
 #include "RollbackSession.hpp"
-#include <eagler/netplay/InputRepairBudget.hpp>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -48,11 +47,7 @@ bool RollbackSession::Configure(const Netplay::SessionConfig& session,std::uint6
     // Actual moves, releases and metadata changes still use full input
     // comparison and undo; no device displacement is consumed again.
     config.directTouchIsAbsolute = mode != Netplay::AdonisMode::Delay;
-    Netplay::SessionChannelConfig policy;
-    policy.repairIntervalMs = Netplay::InputRepairBudget::StalledMs;
-    policy.adonisPhase = mode != Netplay::AdonisMode::Rollback;
-    policy.adonisPredictionFrames=predictionReserve;
-    if (policy.adonisPhase) policy.inputResendMs = 16;
+    const auto policy = Netplay::SessionChannelConfig::ForRoom(mode, predictionReserve);
     if (!core_.Reset(config) || !gate_.Reset(negotiated) || !channel_.BeginSession(negotiated, now, policy))
         return Fail("TH09 rollback bootstrap failed");
     configured_ = true;

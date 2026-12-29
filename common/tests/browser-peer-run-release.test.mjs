@@ -10,11 +10,11 @@ const end=source.indexOf('\n});',begin);
 assert(start>=0&&end>begin);
 
 function fixture({route='rtc',stageHistory=1}={}){
-  const sockets=[];
+  const sockets=[],sent=[];
   class Socket {
     static OPEN=1;static CONNECTING=0;static CLOSING=2;
     constructor(url){this.url=url;this.readyState=1;this.closes=[];sockets.push(this);}
-    send(){}
+    send(value){if(typeof value==='string')sent.push(JSON.parse(value));}
     close(code,reason){this.readyState=3;this.closes.push([code,reason]);this.onclose?.({code,reason});}
   }
   const heap=new Uint8Array(256),global={};
@@ -35,7 +35,7 @@ function fixture({route='rtc',stageHistory=1}={}){
   const peer={pc,primary:{pc},controlOpen:true,inputOpen:true,inputDc:dc('input'),controlDc:dc('control')};
   state.peers.set(1,peer);
   state.setRoute(route);
-  return {state,peer,pc,sockets,timers,Socket};
+  return {state,peer,pc,sockets,timers,Socket,global,sent};
 }
 
 test('seat 0 keeps its relay lane open for spectator history until the run is released',()=>{
@@ -135,4 +135,39 @@ test('close() after release stays idempotent',()=>{
   f.state.close();
   assert.equal(f.state.closed,true);
   assert.equal(f.state.peers.size,0);
+});
+
+test('an explicit departure signals the current RTC run once without closing it',()=>{
+  const {state,sent,peer}=fixture();
+  state.notifyRunDeparture();
+  state.notifyRunDeparture();
+  assert.equal(peer.inputDc.readyState,'open');
+  assert.equal(state.disconnected,false);
+  state.fail('channel closed during return');
+  state.close();
+  assert.deepEqual(sent,[{type:'peer-disconnected'}]);
+});
+
+test('closing or replacing a transport does not imply a player left',()=>{
+  for (const prepare of [
+    ({state})=>state.close(),
+    ({state})=>state.releaseRelayPresence(),
+    ({global})=>{global.__eaglerPeerTransport={};},
+    ({state})=>state.signal.close(1006,'interrupted'),
+    ({state})=>{state.rtcReplacing=true;},
+    ({peer})=>{peer.recoveryPending=true;},
+    ({state})=>state.signal.onmessage({data:JSON.stringify({type:'peer-disconnected',from:1})}),
+  ]) {
+    const f=fixture();
+    prepare(f);
+    const count=f.sockets.length;
+    f.state.notifyRunDeparture();
+    f.state.close();
+    assert.deepEqual(f.sent,[]);
+    assert.equal(f.sockets.length,count);
+  }
+  const relay=fixture({route:'relay'});
+  relay.state.notifyRunDeparture();
+  relay.state.close();
+  assert.deepEqual(relay.sent,[]);
 });

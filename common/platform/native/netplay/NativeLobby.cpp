@@ -95,7 +95,7 @@ bool validQueryIdentity(std::string_view value, size_t minSize, size_t maxSize) 
         value.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") == std::string_view::npos;
 }
 
-std::string_view queryValue(std::string_view query, std::string_view key) {
+std::optional<std::string_view> queryValue(std::string_view query, std::string_view key) {
     while (!query.empty()) {
         const auto next = query.find('&');
         const auto pair = query.substr(0,next);
@@ -207,8 +207,9 @@ struct NativeLobby::State {
             view["code"] = code;
             view["status"] = "正在接手房间…";
             view.erase("roomHandoffResult");
-            const auto query = "room=" + config.product + "-" + code + "&lobby=" + config.client +
+            auto query = "room=" + config.product + "-" + code + "&lobby=" + config.client +
                 "&member=" + config.member + "&intent=handoff";
+            if (!config.adoptedInstance.empty()) query += "&roomInstance=" + config.adoptedInstance;
             room = std::make_unique<NativeRoomSocket>(withQuery(config.relay,query));
         } else if (type == "create" || type == "join") {
             if (config.relay.empty()) throw std::runtime_error("尚未配置联机服务器");
@@ -376,6 +377,7 @@ struct NativeLobby::State {
             read(room, true);
             if (room->IsClosed()) {
                 clearRoom();
+                if (config.roomFrame) config.roomFrame(nullptr);
                 if (view["status"].get<std::string>().empty()) view["status"] = "已离开房间";
                 publish();
             } else if (room->IsOpen()) pollRoomIdentity(now);
@@ -480,14 +482,18 @@ std::unique_ptr<NativeLobby> NativeLobby::AdoptGameRoom(std::string_view product
         !validQueryIdentity(product,3,32) || !validQueryIdentity(client,8,64) || !validQueryIdentity(ticket,43,43))
         throw std::runtime_error("房间交接参数无效");
     const auto parameters = gameplayUrl.substr(query + 1);
-    const auto member = queryValue(parameters,"member");
-    const auto room = queryValue(parameters,"room");
+    const auto member = queryValue(parameters,"member").value_or("");
+    const auto room = queryValue(parameters,"room").value_or("");
     const auto prefix = std::string(product) + "-";
     if (room.rfind(prefix,0) || !validQueryIdentity(member,8,64) || member == client)
         throw std::runtime_error("房间交接身份无效");
     const auto code = std::string(room.substr(prefix.size()));
     if (!validCode(code)) throw std::runtime_error("房间交接编号无效");
     Config config;
+    if (const auto instance = queryValue(parameters,"roomInstance")) {
+        if (!validQueryIdentity(*instance,1,64)) throw std::runtime_error("房间实例无效");
+        config.adoptedInstance = *instance;
+    }
     config.relay = relay;
     config.product = product;
     config.client = std::move(client);

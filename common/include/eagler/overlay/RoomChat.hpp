@@ -13,6 +13,8 @@ namespace eagler::overlay {
 enum class RoomChatLayout { Cooperative, Versus };
 void AttachNativeRoomChat(netplay::RoomHost& host, std::string font, RoomChatLayout layout,
                           Netplay::NativeRoomTransport* routes = nullptr);
+// Updated from the active player session, independent of lobby availability.
+void SetWaitingForPeer(bool waiting);
 void SetRoomMatchStats(std::optional<MatchStats> stats);
 void ClearRoomPeerLinks();
 void SetRoomPeerLink(unsigned remoteSeat, PeerHudStatus status, std::optional<unsigned> lossPermille);

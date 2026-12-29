@@ -134,7 +134,8 @@ export async function prepareRuntimeLaunch(runtime: string, {
   }, 0, 'no-cache').catch(() => null);
   const workerTask = Promise.resolve(worker === undefined ? runtimeProgramWorker(base.href) : worker);
   const target = await bounded(workerTask, 5000, null);
-  const requestedRoot = parseRuntimeGenerationPath(path)?.root || path.slice(0, path.lastIndexOf('/') + 1);
+  const immutable = parseRuntimeGenerationPath(path);
+  const requestedRoot = immutable?.root || path.slice(0, path.lastIndexOf('/') + 1);
   const reportProgress: LaunchOptions['onProgress'] = onProgress ? progress => {
     if (progress.path === RUNTIME_MANIFEST_FILE || parseRuntimeGenerationPath(progress.path)?.root === requestedRoot) onProgress(progress);
   } : undefined;
@@ -142,9 +143,10 @@ export async function prepareRuntimeLaunch(runtime: string, {
     if (!result?.ok || result.protocol !== RUNTIME_CACHE_PROTOCOL || typeof result.entry !== 'string' || typeof result.generation !== 'string') return null;
     const selected = new URL(result.entry, base);
     const identity = parseRuntimeGenerationPath(selected.pathname.slice(base.pathname.length));
-    const requestedRoot = parseRuntimeGenerationPath(path)?.root || (manifest && findRuntimeGroup(manifest, path)?.root) || path.slice(0, path.lastIndexOf('/') + 1);
+    const root = (manifest && findRuntimeGroup(manifest, path)?.root) || requestedRoot;
+    const entry = immutable?.file ?? path.slice(root.length);
     if (selected.origin !== base.origin || !selected.pathname.startsWith(base.pathname) ||
-        !identity || identity.generation !== result.generation || identity.root !== requestedRoot ||
+        !identity || identity.generation !== result.generation || identity.root !== root || identity.file !== entry ||
         !identity.file.endsWith('.html') || exclude.includes(result.generation)) throw new Error('Invalid Runtime preparation response');
     selected.search = requested.search;selected.searchParams.delete('v');selected.hash = requested.hash;
     return {url:selected.href, generation:result.generation, cached:result.cached === true};

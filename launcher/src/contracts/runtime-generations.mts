@@ -97,7 +97,7 @@ export function parseRuntimeGenerationPath(path: string): { root: string; genera
 }
 export function findRuntimeGroup(manifest: RuntimeManifest, path: string): RuntimeGroup | undefined {
   const immutable = parseRuntimeGenerationPath(path);
-  return immutable ? manifest.groups.find(group => group.root === immutable.root)
+  return immutable ? manifest.groups.find(group => group.root === immutable.root && group.current.entry === immutable.file)
     : manifest.groups.find(group => path === group.root + group.current.entry);
 }
 

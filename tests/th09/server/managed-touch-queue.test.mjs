@@ -66,13 +66,13 @@ function eventTarget() {
 }
 
 function openRuntime({epoch = 73, variant = 'multiplayer', holdModule = false, holdData = false, holdConnect = false,
-  hasFocus = true, observeInitialization = true} = {}) {
+  autoPresent = true, hasFocus = true, observeInitialization = true} = {}) {
   const trace = [], replies = new Map(), emitted = [], jobs = [], gates = new Map();
   const window = eventTarget(), document = eventTarget(), body = eventTarget();
   const moduleGate = deferred(), dataGate = deferred(), connectGate = deferred(), syncGates = [];
   const frame = {isConnected: true, contentWindow: window, contentDocument: document};
   window.document = document;window.frameElement = frame;document.defaultView = window;
-  let clock = 0, messageSerial = 0, jobSerial = 0, bridge, moduleCallbacks, transport;
+  let clock = 0, messageSerial = 0, jobSerial = 0, bridge, moduleCallbacks, transport, hudReturn;
   let initializedDone = false, initializationError, nextSyncGate = null, initializationObserved = false;
   document.hidden = false;document.hasFocus = () => hasFocus;
   dataGate.started = false;connectGate.started = false;
@@ -108,7 +108,9 @@ function openRuntime({epoch = 73, variant = 'multiplayer', holdModule = false, h
     unlink(path) {files.delete(path);},
   };
   const memory = new ArrayBuffer(4096);
-  const core = {FS, IDBFS: {}, HEAPU8: new Uint8Array(memory), HEAP32: new Int32Array(memory), SDL3: {},
+  const core = {FS, IDBFS: {}, HEAPU8: new Uint8Array(memory), HEAP32: new Int32Array(memory), HEAPU32: new Uint32Array(memory), SDL3: {},
+    _th09_game_metrics: () => 128,
+    _th09_room_return: () => {native('room-return', []);return 1;},
     _eagler_room_hud_buffer: () => 0,
     _th09_title_status: () => 0, _th09_session_status: () => 32, _th09_touch_state: () => 64,
     _th09_error: () => 512, _th09_storage_revision: () => 0,
@@ -127,6 +129,14 @@ function openRuntime({epoch = 73, variant = 'multiplayer', holdModule = false, h
     ['loop_pause', 'loop-pause'], ['loop_stop', 'loop-stop'],
   ]) core['_th09_' + name] = (...args) => native(op, args);
 
+  function frameTick(presented) {
+    if (presented) core.HEAPU32[128 / 4 + 9]++;
+    moduleCallbacks.onGameFrame(1, 0);
+  }
+  if (autoPresent) core._th09_loop_start = () => {
+    native('loop-start', []);
+    schedule(() => frameTick(true), 1000 / 60, 'raf');
+  };
   const parent = {
     postMessage(message, origin) {
       assert.equal(origin, ORIGIN);
@@ -174,7 +184,9 @@ function openRuntime({epoch = 73, variant = 'multiplayer', holdModule = false, h
     requestAnimationFrame: callback => schedule(callback, 1000 / 60, 'raf'),
     setTimeout: (callback, delay) => schedule(callback, delay),
     clearTimeout: id => {const index = jobs.findIndex(job => job.id === id);if (index >= 0) jobs.splice(index, 1);},
-    createRoomHudBridge, createBrowserKeyboard, exportReplayName, importReplayName, createAutoReplay, scanCodes: {KeyZ: 44},
+    __eaglerPeerTransport: {notifyRunDeparture: () => note('departure')},
+    createRoomHudBridge(options) {hudReturn = options.onReturn;return createRoomHudBridge(options);},
+    createBrowserKeyboard, exportReplayName, importReplayName, createAutoReplay, scanCodes: {KeyZ: 44},
     createModule: async callbacks => {moduleCallbacks = callbacks;await moduleGate.promise;return core;},
     installStartupBranding: async () => {},
     SharedNetplay: class {
@@ -277,13 +289,15 @@ function openRuntime({epoch = 73, variant = 'multiplayer', holdModule = false, h
       assert.equal(nextSyncGate, null);const gate = deferred();gate.started = false;
       nextSyncGate = gate;syncGates.push(gate);return gate;
     },
+    hudReturn: () => hudReturn(), finish: () => {transport.active = false;transport.finished = true;},
+    frameTick, closeCallback: () => transport.callbacks.onClose,
     remoteClose(reason = '') {
       assert.ok(transport);note('transport-onClose', {reason});
       transport.active = false;transport.disconnected = true;transport.callbacks.onClose(reason);
     },
     nativeExitFrame() {
       assert.equal(typeof moduleCallbacks?.onGameFrame, 'function');
-      core.HEAP32[7] = 0;moduleCallbacks.onGameFrame(1, 0);
+      core.HEAP32[7] = 0;frameTick(true);
     },
     replaceDocument() {frame.contentDocument = {...eventTarget(), defaultView: window};note('document-replaced');},
     detachFrame() {frame.isConnected = false;note('frame-detached');},
@@ -344,6 +358,107 @@ function report(t, name, runtime, start, observed, goals) {
     sourcePaths, sourceIdentity, observed, goals, nativeCalls}));
   if (requireGoals) for (const [name, passed] of Object.entries(goals)) assert.equal(passed, true, 'candidate goal: ' + name);
 }
+
+test('preview, launch and returning to the menu require distinct presentations', async t => {
+  const runtime = openRuntime({autoPresent: false});
+  t.after(() => runtime.close());
+  await runtime.ready();
+  const frames = () => runtime.emitted.filter(m => m.event === 'first-frame').map(m => m.launchSerial);
+  const waitLoop = count => runtime.pumpUntil(() => rows(runtime).filter(row => row.op === 'loop-start').length === count,
+    {runTasks:true, label:'title loop start'});
+  const preview = runtime.send('prepare-room');
+  await waitLoop(1);
+  runtime.frameTick(false);
+  await runtime.checkpoint();
+  assert.equal(runtime.replies.has(preview), false);
+  runtime.frameTick(true);
+  await runtime.idle({runTasks:true});
+  assert.equal(runtime.replies.get(preview).presented, true);
+  assert.deepEqual(frames(), []);
+
+  const launch = async launchSerial => {
+    const configure = runtime.send('configure', {music:'none', options:{netplayMode:'lan'}});
+    const request = runtime.send('launch', {launchSerial});
+    await runtime.idle({runTasks:true});
+    runtime.ok(configure);runtime.ok(request);
+  };
+  await launch(10);
+  runtime.frameTick(false);
+  assert.deepEqual(frames(), []);
+  runtime.frameTick(true);runtime.frameTick(true);
+  assert.deepEqual(frames(), [10]);
+  const oldClose = runtime.closeCallback();
+  const returned = runtime.send('return-room');
+  await waitLoop(3);
+  runtime.frameTick(false);
+  await runtime.checkpoint();
+  assert.equal(runtime.replies.has(returned), false);
+  runtime.frameTick(true);
+  await runtime.idle({runTasks:true});
+  assert.equal(runtime.replies.get(returned).presented, true);
+  assert.deepEqual(frames(), [10]);
+  await launch(11);
+  oldClose('old peer left');
+  await runtime.checkpoint();
+  runtime.frameTick(true);
+  assert.equal(runtime.state().launched,true);
+  assert.deepEqual(frames(), [10,11]);
+  runtime.noFatal();
+});
+
+test('remote close and a concurrent return share the pending save and title presentation', async t => {
+  const runtime = openRuntime();
+  t.after(() => runtime.close());
+  await runtime.ready();
+  const prepared = runtime.send('prepare-room');
+  await runtime.idle({runTasks:true});runtime.ok(prepared);
+  await runtime.launch('touch', {netplayMode:'lan'});
+  const save = runtime.blockNextSync();
+  runtime.remoteClose();
+  await runtime.pumpUntil(() => save.started);
+  const returned = runtime.send('return-room');
+  await runtime.checkpoint();
+  assert.equal(rows(runtime).some(row => row.op === 'room-return'), false);
+  assert.equal(runtime.replies.has(returned), false);
+  save.release();
+  await runtime.idle({runTasks:true});runtime.ok(returned);
+  await runtime.pumpUntil(() => runtime.emitted.some(m => m.event === 'room-menu'), {runTasks:true});
+  assert.equal(rows(runtime).filter(row => row.op === 'room-return').length, 1);
+  assert.equal(runtime.emitted.filter(m => m.event === 'room-menu').length, 1);
+  assert.equal(runtime.state().launched, false);
+  runtime.noFatal();
+});
+
+test('only the current player can announce a deliberate departure before closing transport', async t => {
+  for (const action of ['button', 'hud', 'spectator', 'result', 'remote', 'passive']) {
+    const runtime = openRuntime();
+    t.after(() => runtime.close());
+    await runtime.ready();
+    const prepared = runtime.send('prepare-room');
+    await runtime.idle({runTasks:true});runtime.ok(prepared);
+    const options = {netplayMode:'lan', netplaySpectator:action === 'spectator'};
+    const configured = runtime.send('configure',{music:'none',options});
+    const launch = runtime.send('launch',{launchSerial:11});
+    await runtime.idle({runTasks:true});runtime.ok(configured);runtime.ok(launch);
+    for (const launchSerial of [undefined,10,'11']) {
+      const stale = runtime.send('return-room',{leaveRun:true,launchSerial});
+      await runtime.idle({runTasks:true});
+      assert.equal(runtime.replies.get(stale)?.ok,false);
+      assert.equal(runtime.state().launched,true);
+    }
+    if (action === 'result') runtime.finish();
+    if (action === 'remote') runtime.remoteClose();
+    else if (action === 'hud') {runtime.hudReturn();runtime.hudReturn();}
+    else {
+      const request = runtime.send('return-room', action === 'passive' ? {} : {launchSerial:11,leaveRun:true});
+      await runtime.idle({runTasks:true});runtime.ok(request);
+    }
+    await runtime.pumpUntil(() => !runtime.state().launched,{runTasks:true});
+    const events = runtime.trace.map(row=>row.kind).filter(op=>['departure','transport-close'].includes(op));
+    assert.deepEqual(events, action==='button'||action==='hud' ? ['departure','transport-close'] : ['transport-close'], action);
+    runtime.noFatal();
+  }
+});
 
 test('normal rejects multiplayer configuration before connecting', async t => {
   const runtime = openRuntime({variant: 'normal'});t.after(() => runtime.close());await runtime.ready();

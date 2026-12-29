@@ -342,14 +342,24 @@ export function validateSiteManifest(value: unknown): SiteManifest {
     throw new Error("invalid Site Manifest Runtime pointer");
   }
   if (value.shared.runtimeManifest === RUNTIME_MANIFEST_FILE) {
-    for (const game of Object.values(value.games)) {
-      if (!isRecord(game)) throw new Error("invalid Site Manifest game");
-      for (const field of ["runtime", "multiplayerRuntime"]) {
+    for (const [id, game] of Object.entries(value.games)) {
+      if (!isGameId(id) || !isRecord(game)) throw new Error("invalid Site Manifest game");
+      const product = PRODUCT_GAMES[id];
+      for (const field of ["runtime", "multiplayerRuntime"] as const) {
         if (game[field] == null) continue;
         if (typeof game[field] !== "string") throw new Error("invalid Host Runtime URL");
         const url = new URL(game[field], "https://runtime.invalid/");
-        if (url.origin !== "https://runtime.invalid" || !parseRuntimeGenerationPath(url.pathname.slice(1)) || url.searchParams.has("v")) {
+        const path = parseRuntimeGenerationPath(url.pathname.slice(1));
+        if (url.origin !== "https://runtime.invalid" || !path || url.searchParams.has("v")) {
           throw new Error("Host Runtime URL must name an immutable generation");
+        }
+        const expected = field === "runtime" ? product.runtime
+          : "multiplayerRuntime" in product ? product.multiplayerRuntime : undefined;
+        // TH09 used separate directories before both modes shared one program.
+        const split = field === "multiplayerRuntime" && expected === product.runtime &&
+          path.root === `runtime/${id}/multiplayer/` && path.file === `${id}.html`;
+        if (!split && "./" + path.root + path.file !== expected) {
+          throw new Error(`${id} ${field}: Runtime entry does not match the product`);
         }
       }
     }

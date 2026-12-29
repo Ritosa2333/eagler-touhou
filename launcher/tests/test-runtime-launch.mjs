@@ -172,3 +172,24 @@ try {
 
 console.log("Launcher offline-first, verified background updates, strict MP versions, whole-generation fallback, bounded downloads and DATA identity separation: PASS");
 });
+
+test('an immutable launch cannot select a different HTML entry in the same Runtime root', async () => {
+  const baseUrl = 'https://example.test/mount/', root = 'runtime/th10/';
+  const entry = 'th16.html', bytes = new TextEncoder().encode('other game');
+  const sha = value => createHash('sha256').update(value).digest('hex');
+  const files = [{path: entry, bytes: bytes.length, sha256: sha(bytes)}];
+  const generation = sha(canonicalRuntimePayload(entry, files));
+  const catalog = {schema: RUNTIME_MANIFEST_SCHEMA, protocol: RUNTIME_PROTOCOL,
+    groups: [{root, current: {generation, entry, files}, previous: []}]};
+  const fetchImpl = async input => input.endsWith('runtime-manifest.json') ? Response.json(catalog) : new Response(bytes);
+  const worker = {postMessage(data, [port]) {
+    port.postMessage(data.type === RUNTIME_CAPABILITIES
+      ? {ok: true, protocol: RUNTIME_CACHE_PROTOCOL, localOnly: true}
+      : {ok: true, protocol: RUNTIME_CACHE_PROTOCOL, cached: true, generation, entry: root + generation + '/' + entry});
+  }};
+  const wanted = root + generation + '/th10.html';
+  await assert.rejects(prepareRuntimeLaunch(wanted, {baseUrl, fetchImpl, worker: null}), /unavailable/);
+  for (const path of [wanted, root + 'th10.html']) {
+    await assert.rejects(prepareRuntimeLaunch(path, {baseUrl, fetchImpl, worker}), /preparation response/);
+  }
+});

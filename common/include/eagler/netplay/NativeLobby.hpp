@@ -13,6 +13,8 @@ namespace Netplay {
 
 class NativeLobby {
 public:
+    // The worker delivers JSON objects in order. A null value marks EOF
+    // on the room socket only, independent of the gameplay connection.
     using RoomFrame = std::function<void(const nlohmann::json&)>;
     // Invoked only by the lobby worker. Refresh receives a trusted account
     // origin and must not block the room socket while waiting for HTTP.
@@ -34,6 +36,8 @@ public:
         std::shared_ptr<Extension> extension;
         // The launcher owns discovery while the game holds a single room.
         bool openDirectory = true;
+        // Scope only the handoff URL. Discovery and later manual joins are independent.
+        std::string adoptedInstance;
     };
 
     enum class RoomOwner { Lobby, Game };

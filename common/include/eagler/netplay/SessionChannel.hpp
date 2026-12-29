@@ -25,6 +25,11 @@ struct SessionChannelConfig
     std::size_t receiveBudget = 256;
     bool adonisPhase = false;
     unsigned adonisPredictionFrames = 0;
+    bool waitOnConfirmedTimeout = false;
+
+    // Interactive rooms retain the current epoch and repair its captured
+    // inputs until progress resumes or a participant explicitly leaves.
+    static SessionChannelConfig ForRoom(AdonisMode mode, unsigned prediction = 0);
 };
 
 // Network-only protocol lifecycle. All clock, queue, sequence and liveness
@@ -77,6 +82,10 @@ public:
 
     Failure Error() const { return failure_; }
     bool Active() const { return active_; }
+    bool WaitingForConfirmedInput() const
+    {
+        return active_ && failure_ == Failure::None && waitingForConfirmedInput_;
+    }
     bool Retiring() const { return previousSession_ != 0; }
     std::uint32_t LatestCapture() const { return latestCapture_; }
     std::uint32_t PacketsSent() const { return sent_; }
@@ -107,6 +116,7 @@ private:
     bool active_ = false, observedClock_ = false, helloSent_ = false;
     bool forceControl_ = false, forceInputs_ = false;
     bool deferredInput_ = false;
+    bool waitingForConfirmedInput_ = false;
     Failure failure_ = Failure::None;
     std::uint64_t lastClock_ = 0, beginTime_ = 0, nextControl_ = 0, nextInput_ = 0;
     std::uint64_t nextRetirementFence_ = 0;
