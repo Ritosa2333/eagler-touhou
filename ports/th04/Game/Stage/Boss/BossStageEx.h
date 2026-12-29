@@ -23,8 +23,6 @@ class CBossStageEx : public CBoss
 	int m_waveAmplitude=0,m_waveAngle=0,m_waveDrawAngle=0;
 	float m_targetX=0,m_shotX=0,m_shotY=0;
 	std::array<float,16> m_columns{};
-	C2DImage* m_backdrop=nullptr;
-	CBBFile* m_gengetsuBB=nullptr;
 
 	void LoadBackdrop(bool gengetsu);
 	void StartGengetsu();
@@ -60,7 +58,6 @@ public:
 	void DrawPostLaserForeground() override;
 	void DrawSpecialBullet() override;
 	CBossStageEx();
-	~CBossStageEx() override;
 };
 
 }

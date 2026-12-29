@@ -20,9 +20,6 @@
 #include <fstream>
 #include <filesystem>
 #include <iterator>
-#ifdef __EMSCRIPTEN__
-#include <unistd.h>
-#endif
 #ifndef __EMSCRIPTEN__
 #include <iostream>
 #endif
@@ -163,12 +160,14 @@ EMSCRIPTEN_KEEPALIVE int th04_present_view(int seat) {
 	return 1;
 }
 #ifdef __EMSCRIPTEN__
-// Called only between ticks, when there is no live game stack.
-EMSCRIPTEN_KEEPALIVE unsigned th04_heap_end(){
- return reinterpret_cast<unsigned>(sbrk(0));
-}
 EMSCRIPTEN_KEEPALIVE int th04_can_predict(){
- return game->m_curSchemeID==4 && !static_cast<th5w::CStage*>(game->m_pCurScheme)->SwitchingScheme();
+ return game->m_curSchemeID==4 && static_cast<th5w::CStage*>(game->m_pCurScheme)->CanPredict();
+}
+EMSCRIPTEN_KEEPALIVE void th04_coop_save(unsigned frame){
+ static_cast<th5w::CStage*>(game->m_pCurScheme)->SaveCoop(frame);
+}
+EMSCRIPTEN_KEEPALIVE int th04_coop_restore(unsigned frame){
+ return game->m_curSchemeID==4 && static_cast<th5w::CStage*>(game->m_pCurScheme)->RestoreCoop(frame);
 }
 EMSCRIPTEN_KEEPALIVE void th04_track_remote(int seat,float x,float y,int image) {
 	static_cast<th5w::CStage*>(game->m_pCurScheme)->Player(seat)->TrackRemote(x,y,image);
@@ -225,25 +224,31 @@ EMSCRIPTEN_KEEPALIVE int th04_local_state(int seat, int field) {
 	}
 }
 EMSCRIPTEN_KEEPALIVE int th05_initialize(){if(game)return 0;failed=false;return Guard([]{game=std::make_unique<th5w::CGame>();game->Run();if(!game->m_pCurScheme)throw std::runtime_error("TH04 initialization failed");});}
-EMSCRIPTEN_KEEPALIVE int th05_tick(int render) {
+static void DrawCurrentFrame() {
+    using namespace th5w;
+    const auto* stage=game->m_curSchemeID==4 ? static_cast<CStage*>(game->m_pCurScheme) : nullptr;
+    web::graphics::BeginMotion(stage && !lastStep && (CStage::splitViews ||
+        (CGame::GVar().m_options.smoothMotion && !practice::AdvancedOpen() && stage->MotionAllowed())));
+    game->m_pCurScheme->Draw();
+    practice::DrawStatus();
+    practice::EndFrame();
+    web::graphics::Flush();
+    web::graphics::EndMotion();
+    ++renderVersion;
+}
+static int TickGame(int render,int roomKeys) {
  if (!game || failed || !game->m_pCurScheme) return 0;
- return Guard([render] {
+ return Guard([render,roomKeys] {
     using namespace th5w;
     using Clock = std::chrono::steady_clock;
     const auto begin = Clock::now();
     if (render) { web::graphics::BeginFrame(); practice::BeginFrame(); }
     original::BeginTimingFrame();
-    lastStep = practice::AdvancedOpen() ? 0 : game->m_pCurScheme->Step();
+    if (roomKeys>=0 && game->m_curSchemeID==4)
+        lastStep=static_cast<CStage*>(game->m_pCurScheme)->StepFrame(roomKeys);
+    else lastStep = practice::AdvancedOpen() ? 0 : game->m_pCurScheme->Step();
     if (render) {
-        const auto* stage=game->m_curSchemeID==4 ? static_cast<CStage*>(game->m_pCurScheme) : nullptr;
-        web::graphics::BeginMotion(stage && !lastStep && (CStage::splitViews ||
-            (CGame::GVar().m_options.smoothMotion && !practice::AdvancedOpen() && stage->MotionAllowed())));
-        game->m_pCurScheme->Draw();
-        practice::DrawStatus();
-        practice::EndFrame();
-        web::graphics::Flush();
-        web::graphics::EndMotion();
-        ++renderVersion;
+        DrawCurrentFrame();
     } else {
         // Headless trace playback has no swap callback.
         game->m_pCurScheme->PostPresent();
@@ -263,6 +268,19 @@ EMSCRIPTEN_KEEPALIVE int th05_tick(int render) {
     }
  });
 }
+EMSCRIPTEN_KEEPALIVE int th05_tick(int render){return TickGame(render,-1);}
+#ifdef __EMSCRIPTEN__
+EMSCRIPTEN_KEEPALIVE int th04_coop_step(int keys){
+    return TickGame(0,keys);
+}
+EMSCRIPTEN_KEEPALIVE int th04_coop_draw(){
+    return Guard([]{
+        th5w::web::graphics::BeginFrame();
+        th5w::practice::BeginFrame();
+        DrawCurrentFrame();
+    });
+}
+#endif
 EMSCRIPTEN_KEEPALIVE void th05_post_present(){if(game&&!failed&&game->m_pCurScheme)game->m_pCurScheme->PostPresent();}
 EMSCRIPTEN_KEEPALIVE int th05_motion(double fraction,int redraw){
  const bool rendered=th5w::web::graphics::MotionPhase(int(std::clamp(fraction,0.,1.)*256+.5),redraw!=0);

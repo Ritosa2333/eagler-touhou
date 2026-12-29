@@ -5,7 +5,7 @@ import {Pc98RollbackCore} from '../../../common/pc98/rollback-client.mjs';
 import {packTouch} from '../../../common/browser/pc98-native/touch-input.js';
 import {ConfirmedRoomClock,createConfirmedPeerRun} from '../../../common/browser/pc98-native/native-coop-peers.mjs';
 
-function pair({delay=3,identity=['same','same'],hash=[42,42],flushHello=true,wire,wireCheck,module,input}={}){
+function pair({delay=3,identity=['same','same'],hash=[42,42],flushHello=true,wire,wireCheck,module,input,canPredict}={}){
     const pending=[[],[]], channels=[{},{}], frames=[[],[]], errors=[[],[]], checks=[[],[]];
     const samples=[0,0],tapes=[[],[]];
     const runs=channels.map((channel,seat)=>{
@@ -20,6 +20,7 @@ function pair({delay=3,identity=['same','same'],hash=[42,42],flushHello=true,wir
             transport:{channelFor:()=>channel,connect:()=>channel.onopen(),close(){}},
             rollback:module?{limit:6,core:new Pc98RollbackCore(module,{players:2,slot:seat,limit:6,held:0x41f,directions:15,directionFrames:2})}:null,
             world:{
+                canPredict:canPredict&&(()=>canPredict(frames[seat])),
                 step(frame,masks){assert.equal(frame,frames[seat].length);frames[seat].push(masks);return false;},
                 restore(frame){frames[seat].length=frame;},
                 confirm(frame){assert.equal(frame,tapes[seat].length);},
@@ -88,6 +89,31 @@ test('D0 uses current local input on the first frame and immediately after a net
         run.close();
     }
     assert.deepEqual(p.errors,[[],[]]);
+});
+
+test('a corrected dialogue boundary waits for final rows without stalling or resampling',async()=>{
+    const module=await WebAssembly.compile(await readFile(new URL('../../../common/pc98/rollback-core.wasm',import.meta.url)));
+    const p=pair({module,delay:0,input:(seat,f)=>seat?32:f%4,
+        canPredict:frames=>!frames[0]?.[1]||frames.length>=16});
+    const clocks=p.runs.map(()=>new ConfirmedRoomClock(10));
+    const tick=now=>p.runs.forEach((run,i)=>clocks[i].frame(now,run));
+    for(let t=0;t<40;t+=10)tick(t);
+    p.deliver(0);
+    p.runs[0].reconcile();
+    assert.equal(p.runs[0].frame,1);
+    for(let t=40;t<=240;t+=10){
+        if(t%40===0)p.flush();
+        tick(t);
+    }
+    p.flush();
+    for(const run of p.runs)run.reconcile();
+    assert.deepEqual(p.errors,[[],[]]);
+    for(const [seat,run] of p.runs.entries()){
+        assert(run.confirmedFrame>=16);
+        assert.equal(p.samples[seat],run.captured);
+        assert.deepEqual(p.tapes[seat],Array.from({length:run.confirmedFrame},(_,i)=>[i%4,32,0]));
+        run.close();
+    }
 });
 
 test('the relay may deliver an input before the hello without advancing the world',()=>{

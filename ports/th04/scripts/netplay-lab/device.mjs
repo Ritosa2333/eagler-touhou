@@ -64,7 +64,7 @@ async function start(config){
         audio.bank(effectBank);
     }
     const options={netplayPlayerCount:3,netplayPlayer:seat,netplaySeed:17904,netplayDifficulty:1,
-        netplayAdonisMode:0,netplayPredictionLimit:12,
+        netplayAdonisMode:0,netplayPredictionLimit:6,
         netplayLoadouts:[{character:0,shot:0},{character:1,shot:0},{character:0,shot:1}],
         netplayUrl:'ws://'+location.host+'/?room=th04mp-lab&run='+run+'&member=p'+seat+'&runtimeGeneration=1'};
     room=await joinRoom({m,options,input,fail,exit(){stopped=true;send('end');}});

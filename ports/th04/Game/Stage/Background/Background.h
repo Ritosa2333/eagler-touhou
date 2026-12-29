@@ -6,22 +6,8 @@ namespace th5w{
 class CStage;
 class C2DImage;
 
-class CBackground
+struct ScrollState
 {
-friend class CStage;
-friend struct PracticeTests;
-
-protected:
-	CStage *m_pStage;
-#ifdef __EMSCRIPTEN__
-	C2DImage* m_tileAtlas=nullptr;
-	int m_tileAtlasCount=-1;
-	unsigned char m_tileAtlasPalette[48]{};
-	void RefreshTileAtlas();
-#endif
-
-protected:
-	unsigned short *m_mapTileIdxArray;
 	int m_curPos;
 	// Position displayed for the current body, before its end-of-frame scroll.
 	int m_renderPos;
@@ -53,13 +39,30 @@ protected:
 	int m_stage4CarpetPageScroll[2];
 	int m_stage4CarpetPreviousDelta;
 	bool m_stage4CarpetStepped;
+	int m_stage5StarY[3];
+};
+
+class CBackground : public ScrollState
+{
+friend class CStage;
+friend struct PracticeTests;
+
+protected:
+	CStage *m_pStage;
+#ifdef __EMSCRIPTEN__
+	C2DImage* m_tileAtlas=nullptr;
+	int m_tileAtlasCount=-1;
+	unsigned char m_tileAtlasPalette[48]{};
+	void RefreshTileAtlas();
+#endif
+
+protected:
+	unsigned short *m_mapTileIdxArray;
 	void ResetStage4Carpet();
 	void UpdateStage4CarpetLighting();
 	void RenderStage4CarpetFrame(int frame, int pos, int scroll);
 	void ScrollStage4Carpet(int oldPos, int newPos, int scroll, int delta);
 	void DrawStage4Carpet();
-	// stage5_render()'s Q12.4 centers, advanced once per simulation frame.
-	int m_stage5StarY[3];
 	C2DImage* m_stage5StarComposite=nullptr;
 	// UploadToTexture consumes its CPU buffer, so retain a separate tightly
 	// packed 384x368 buffer for subsequent glTexSubImage2D updates.

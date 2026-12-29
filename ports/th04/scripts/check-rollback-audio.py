@@ -25,7 +25,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
         const {installAssets,decodeContent}=await import('./data.mjs');
         const {start,roomTick,predictedWorld}=await import('./managed-room.mjs');
         const assets=await decodeContent(await (await fetch('../content/th04.data')).arrayBuffer());
-        async function run(rollback,seat=0){
+        async function run(rollback,seat=0,longRun=false){
             const events=[];
             let at=-1;
             const audio={measure:()=>-1,akyuAvailable:false};
@@ -42,7 +42,32 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
             if(!m._th05_initialize())throw Error('init');
             start(m,[3,1,2,3,0,17904,0,2,1],seat);
             events.length=0;
-            const world=predictedWorld(m,12,3,seat,()=>1);
+            const world=predictedWorld(m,3,seat);
+            if(longRun){
+                // Force wrong full-window predictions across midboss creation,
+                // defeat, dialogue and the transition to the next stage.
+                const hashes=[];
+                let restores=0;
+                const row=f=>[32|512|(f%127<60?4:8)|(f%860===280?16:0),
+                    32|(f%700===256?16:0),32|(f%989===12?16:0)];
+                for(at=0;at<15500;){
+                    let end=at;
+                    if(rollback&&world.canPredict()){
+                        while(end<Math.min(at+6,15500)&&world.canPredict())
+                            world.step(end++,[0,0,0],true);
+                        world.restore(at);
+                        ++restores;
+                    }else end++;
+                    for(;at<end;at++){
+                        if(world.step(at,row(at),false))throw Error('early exit at '+at);
+                        if(at%120===0)hashes.push(world.hash());
+                        if(at%200===0)world.draw(1);
+                    }
+                }
+                const stage=m._th04_stage_index(),hash=world.hash();
+                m._th05_shutdown();
+                return {stage,hash,hashes,restores};
+            }
             if(seat){
                 // P1 bombs while the guest repeatedly corrects the last five
                 // ticks. Both palette changes must survive headless replay.
@@ -50,9 +75,10 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
                 for(at=0;at<500;at++){
                     if(rollback && at>=175){
                         world.restore(at-5);
-                        for(let i=at-5;i<at;i++)world.step(i,row(i),false,false);
+                        for(let i=at-5;i<at;i++)world.step(i,row(i),true);
                     }
-                    world.step(at,row(at),true,true);
+                    world.step(at,row(at),rollback);
+                    world.draw(1);
                     if(at>=5)world.confirm(at-5);
                 }
                 m._th05_present();
@@ -65,21 +91,21 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
                 return {lit,hash,bombs};
             }
             const row=i=>[32,i===257?16:0,0];
-            for(let base=0;base<440;base+=10){
+            for(let base=0;base<440;base+=5){
                 if(!rollback){
-                    for(at=base;at<base+10;at++)roomTick(m,row(at),false);
+                    for(at=base;at<base+5;at++)roomTick(m,row(at),false);
                     continue;
                 }
                 const before=events.length;
-                for(let i=base;i<base+10;i++)
-                    world.step(i,i===197?[32,16,0]:i===257?[32,0,0]:row(i),true,i%2===0);
+                for(let i=base;i<base+5;i++)
+                    world.step(i,i===197?[32,16,0]:i===257?[32,0,0]:row(i),true);
                 if(events.length!==before)throw Error('speculative audio');
-                for(at=base;at<base+7;at++)world.confirm(at);
+                for(at=base;at<base+2;at++)world.confirm(at);
                 const prefix=events.length;
-                world.restore(base+7);
-                for(let i=base+7;i<base+10;i++)world.step(i,row(i),false,false);
+                world.restore(base+2);
+                for(let i=base+2;i<base+5;i++)world.step(i,row(i),true);
                 if(events.length!==prefix)throw Error('audio during restore');
-                for(;at<base+10;at++)world.confirm(at);
+                for(;at<base+5;at++)world.confirm(at);
             }
             const bombs=m._th04_local_state(1,3);
             m._th05_shutdown();
@@ -98,7 +124,11 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
             if(guest.bombs!==2||guest.hash!==reference.hash||guest.lit<reference.lit*.95)
                 throw Error(JSON.stringify({seat,reference,guest}));
         }
-        return {frames:440,restores:44,bombs:exact.bombs,events:exact.events.length,
+        const baseline=await run(false,1,true),late=await run(true,2,true);
+        const mismatch=baseline.hashes.findIndex((h,i)=>h!==late.hashes[i]);
+        if(mismatch>=0||baseline.hash!==late.hash||late.stage<1||baseline.stage!==late.stage)
+            throw Error(JSON.stringify({mismatch,stage:late.stage,hash:late.hash,expected:baseline.hash}));
+        return {longRunRestores:late.restores,frames:440,restores:88,bombs:exact.bombs,events:exact.events.length,
             types:[...new Set(exact.events.map(e=>e[1]))]};
     }""")
     print(result)

@@ -46,6 +46,10 @@
 #include "../../gameLib/Graphic/Th5ExtFont.h"
 #include "../../gameLib/Graphic/PC98Font.h"
 
+#ifdef __EMSCRIPTEN__
+#include "CoopSnapshot.inc"
+#endif
+
 #define SAFE_DELETE(x) {if (x) delete x;x=NULL;}
 
 namespace th5w{
@@ -1305,7 +1309,8 @@ int CStage::StepFrame(unsigned short liveInput)
 
 	if (CGame::GVar().m_bReplayMode==false&&!original::DemoActive()&&!original::TraceReplayActive()){
   m_curGameKeyState=practice::FilterGameplayInput(m_curGameKeyState,false);
-		CGame::GVar().m_replay.PutNextdata(m_curGameKeyState);
+		// Co-op records the confirmed multi-seat rows in the room, not the solo tape.
+		if (m_playerCount==1) CGame::GVar().m_replay.PutNextdata(m_curGameKeyState);
  }
 
 	if (CGame::GVar().m_bReplayMode)

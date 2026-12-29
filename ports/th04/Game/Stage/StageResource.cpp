@@ -115,6 +115,9 @@ CStageResource::~CStageResource(void)
 
 	for (auto*& mask:m_pCharaBombBB) { SAFE_DELETE(mask); }
 	SAFE_DELETE(m_pStageBB);
+	SAFE_DESTROY(m_backdropIndexZero);
+	SAFE_DESTROY(m_extraBackdrop);
+	SAFE_DELETE(m_gengetsuBB);
 	ReleaseDialoguePatterns();
 	SAFE_DESTROY(m_emptyImage);
 }
@@ -547,6 +550,7 @@ void CStageResource::RefreshSeatImages(unsigned changed)
 
 void CStageResource::RefreshPatternColors()
 {
+	if (m_tileColorsChanged) RefreshTileColors();
 	const auto* palette=DisplayPalette();
 	unsigned changed=0;
 	for (int c=0;c<16;++c)
@@ -639,12 +643,16 @@ void CStageResource::LoadBossFaces(int extraSet)
 	LoadSpriteBank(stage==3 ? (Marisa()?"KAO2.CD2":"KAO3.CD2") : face,8,12);
 }
 
-void CStageResource::ReloadBombBackdrop(bool marisa)
+void CStageResource::ReloadBombBackdrop(bool marisa,const unsigned char* colors)
 {
+	if (colors && m_backdropCharacter==marisa && !memcmp(colors,m_backdropPalette,48)) return;
+	if (!colors) colors=m_palette;
+	m_backdropCharacter=marisa;
+	memcpy(m_backdropPalette,colors,48);
 	// ReC98 libs/master.lib/palette_show.asm:93-113 discards low nibbles
 	// for every entry, not just the temporary pink in slot 14.
 	unsigned char palette[48];
-	for (int c=0;c<48;c++) palette[c]=Palette4To8(m_palette[c]>>4);
+	for (int c=0;c<48;c++) palette[c]=Palette4To8(colors[c]>>4);
 	m_spriteArray.SetImage(0,LoadSprite(marisa?"BB1.CDG":"BB0.CDG",0,true,palette));
 #ifdef __EMSCRIPTEN__
 	RefreshSpriteAtlas();
@@ -1241,6 +1249,12 @@ void CStageResource::SetGlobalPalette0(unsigned char r,unsigned char g,unsigned 
 	m_palette[0]=r;
 	m_palette[1]=g;
 	m_palette[2]=b;
+	m_tileColorsChanged=true;
+}
+
+void CStageResource::RefreshTileColors()
+{
+	m_tileColorsChanged=false;
 	const int nTiles=m_mpnArray.NImage();
 	if (nTiles<=0 || int(m_stage5TileIndices.size())<nTiles*256) return;
 	unsigned char rgba[16*16*4];
