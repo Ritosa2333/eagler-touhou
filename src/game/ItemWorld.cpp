@@ -79,11 +79,13 @@ void tickItems(bool focus) {
     using K = item_system::EventKind;
     switch (event.kind) {
     case K::CollectOrdinary: {
+      // The targeted life and rank were credited on the fifth Focus press.
+      // Power gifts and ordinary shared drops still settle on collection.
+      if (event.entity.gift && event.entity.kind() == item_system::Kind::Life) break;
       const auto before = pilot().resources;
       if(event.entity.type==4||event.entity.type==5)multiplayer::collectSharedPiece(event.entity.type);
       else if(multiplayer::active&&!event.entity.gift&&(event.entity.type==6||event.entity.type==7)) {
         // Natural stock drops are single world entities with a reward per seat.
-        // A donated life remains addressed to its one recipient.
         for(unsigned s=0;s<multiplayer::options.count;++s) {
           if(event.entity.type==7&&multiplayer::options.challenge)continue;
           item_system::collectOrdinary(multiplayer::pilots[s].resources,event.entity,itemFrame.player,smallPowerAmount);
