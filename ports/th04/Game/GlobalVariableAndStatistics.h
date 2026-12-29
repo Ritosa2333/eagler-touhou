@@ -113,7 +113,7 @@ public:
 		int misses=0;
 		bool halfPower=false;
 		unsigned short lastDirection=0;
-		unsigned char hitCounter=0,tailUsed=0;
+		unsigned char hitCounter=0,tailUsed=0,burstIndex=0,bombFrame=0;
 	};
 	CoopStock coopStock[3]{};
 	int m_nCurBomb;
@@ -157,6 +157,7 @@ public:
 public:
 	void Initialize();
 	int m_pendingStage = -1;
+	unsigned char m_pendingBulletSpecial = 0;
 	CReplay::StageCarryState m_pendingCarry;
 	void RestoreReplayStageStart();
 	void OnBeginGame();

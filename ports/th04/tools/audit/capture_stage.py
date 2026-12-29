@@ -46,13 +46,13 @@ def replay(path, stage):
     while pos<len(b):
         tag,version=struct.unpack_from('<4sI',b,pos)
         pos+=8
-        if tag==b'TSH5' and 1<=version<=4:
+        if tag==b'TSH5' and 1<=version<=5:
             if version>=3:
                 pos+=7
         elif tag in (b'TST4',b'TSP5') and version==1:
             result['shot' if tag==b'TST4' else 'turbo'],=struct.unpack_from('<I',b,pos)
             pos+=4
-        elif tag==b'TCR4' and version==1:
+        elif tag==b'TCR4' and 1<=version<=3:
             pos+=7*40
         else:
             raise ValueError(f'Unsupported RPY extension {tag!r}/{version}')

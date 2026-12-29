@@ -35,7 +35,7 @@ bool CReplay::Reset()
 	m_playShotType=0;
 	m_bPracticeMode=false;
  m_turboMode=true;
- m_combatRevision=original::OriginalBombAndRage;
+ m_combatRevision=original::OriginalStageRules;
  m_practiceVersion=practice::Config::ReplayVersion;
  m_practiceConfig=practice::Config();
 	memset(m_stageFlag,0,sizeof(m_stageFlag));
@@ -199,6 +199,7 @@ bool CReplay::SaveFile(const char *fileName)
  if(hasCarry){
   unsigned int version=1;
   for (const auto& carry:m_stageCarry) if (carry.NeedsV2()) version=2;
+  for (const auto& carry:m_stageCarry) if (carry.NeedsV3()) version=3;
   FAIL_CLOSE_RETURN(fwrite("TCR4",1,4,fp)!=4)
   FAIL_CLOSE_RETURN(fwrite(&version,4,1,fp)!=1)
   for(int i=0;i<7;i++){
@@ -214,9 +215,11 @@ bool CReplay::SaveFile(const char *fileName)
    FAIL_CLOSE_RETURN(fwrite(&c.sparkRingOffset,2,1,fp)!=1)
    FAIL_CLOSE_RETURN(fwrite(&c.misses,1,1,fp)!=1)
    FAIL_CLOSE_RETURN(fwrite(&c.bombs,1,1,fp)!=1)
-   FAIL_CLOSE_RETURN(fwrite(&c.itemMissRankProgress,2,1,fp)!=1)
+   FAIL_CLOSE_RETURN(fwrite(&c.itemMissRankProgress,1,1,fp)!=1)
+   FAIL_CLOSE_RETURN(fwrite(&c.burstIndex,1,1,fp)!=1)
    FAIL_CLOSE_RETURN(fwrite(&c.pendingLow,2,1,fp)!=1)
-   FAIL_CLOSE_RETURN(fwrite(&c.extendsGained,2,1,fp)!=1)
+   FAIL_CLOSE_RETURN(fwrite(&c.extendsGained,1,1,fp)!=1)
+   FAIL_CLOSE_RETURN(fwrite(&c.bombFrame,1,1,fp)!=1)
    FAIL_CLOSE_RETURN(fwrite(&c.pendingHigh,2,1,fp)!=1)
    FAIL_CLOSE_RETURN(fwrite(&c.homingX,4,1,fp)!=1)
    FAIL_CLOSE_RETURN(fwrite(&c.homingY,4,1,fp)!=1)
@@ -320,14 +323,14 @@ bool CReplay::LoadFile(const char *fileName, bool verifyRuntime)
   FAIL_CLOSE_RETURN(fread(sig+1,1,3,fp)!=3||fread(&version,4,1,fp)!=1)
   if(!memcmp(sig,"TSH5",4)){
    FAIL_CLOSE_RETURN(m_combatRevision!=original::LegacyCombat||seenSpeed||seenTouch||seenShot||seenCarry||
-     version<original::OriginalPlayerShots||version>original::OriginalBombAndRage)
+     version<original::OriginalPlayerShots||version>original::OriginalStageRules)
    m_combatRevision=version;
    if(version>=original::OriginalMotion){
     FAIL_CLOSE_RETURN(fread(m_itemRankProgress,1,7,fp)!=7)
     for(const auto progress:m_itemRankProgress)FAIL_CLOSE_RETURN(progress>=32)
    }
   }
-  else if(version!=1 && !(version==2 && !memcmp(sig,"TCR4",4))){FAIL_CLOSE_RETURN(true)}
+  else if(version!=1 && !((version==2 || version==3) && !memcmp(sig,"TCR4",4))){FAIL_CLOSE_RETURN(true)}
   else if(!memcmp(sig,"TSP5",4)){unsigned int mode=0;FAIL_CLOSE_RETURN(seenSpeed||seenTouch||seenShot||seenCarry||fread(&mode,4,1,fp)!=1||mode>1) m_turboMode=mode!=0;seenSpeed=true;}
   else if(!memcmp(sig,"TCH5",4)){FAIL_CLOSE_RETURN(seenTouch||seenShot||seenCarry)seenTouch=true;
    for(int stage=0;stage<7;stage++){unsigned int count=0;FAIL_CLOSE_RETURN(fread(&count,4,1,fp)!=1||count>m_keyState[stage].size())
@@ -345,8 +348,8 @@ bool CReplay::LoadFile(const char *fileName, bool verifyRuntime)
                       fread(&c.liveSeed,4,1,fp)!=1||fread(&c.shotHitCounter,1,1,fp)!=1||
                       fread(&c.movement,1,1,fp)!=1||fread(&c.scoreStep,2,1,fp)!=1||
                       fread(&c.sparkRingOffset,2,1,fp)!=1||fread(&c.misses,1,1,fp)!=1||fread(&c.bombs,1,1,fp)!=1||
-                      fread(&c.itemMissRankProgress,2,1,fp)!=1||fread(&c.pendingLow,2,1,fp)!=1||
-                      fread(&c.extendsGained,2,1,fp)!=1||fread(&c.pendingHigh,2,1,fp)!=1||fread(&c.homingX,4,1,fp)!=1||
+                      fread(&c.itemMissRankProgress,1,1,fp)!=1||fread(&c.burstIndex,1,1,fp)!=1||fread(&c.pendingLow,2,1,fp)!=1||
+                      fread(&c.extendsGained,1,1,fp)!=1||fread(&c.bombFrame,1,1,fp)!=1||fread(&c.pendingHigh,2,1,fp)!=1||fread(&c.homingX,4,1,fp)!=1||
                       fread(&c.homingY,4,1,fp)!=1||fread(&c.optionX,4,1,fp)!=1||fread(&c.optionY,4,1,fp)!=1)
     FAIL_CLOSE_RETURN(!c.ValidScore(version,m_curScore[stage])||c.valid>1||!c.ValidCounters()||!std::isfinite(c.homingX)||!std::isfinite(c.homingY)||!std::isfinite(c.optionX)||!std::isfinite(c.optionY))
    }

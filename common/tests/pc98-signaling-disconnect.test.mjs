@@ -1,6 +1,19 @@
 import {createManagedTransport} from '../browser/managed-transport.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+test('TH04 reports the Relay route failure reason on either socket',()=>{
+ for(const source of [0,1]){
+  const sockets=[],errors=[];
+  class Socket {constructor(){sockets.push(this);}close(){}}
+  const transport=createManagedTransport({netplayPlayer:1,netplayPlayerCount:3,netplayUrl:'ws://example.test/?member=member&run=1'},
+   ['host','guest','guest2'],error=>errors.push(error.message),'TH04',{WebSocket:Socket});
+  transport.connect();
+  const reason='WebRTC connection timed out';
+  sockets[source].onmessage({data:JSON.stringify({type:'route',mode:'failed',reason})});
+  assert.deepEqual(errors,[reason]);
+  assert.equal(transport.status.disconnected,true);
+ }
+});
 test(`th04 keeps an established direct game running if signaling disconnects`,async(t)=>{
  t.mock.timers.enable({apis:['setTimeout']});
  const sockets=[];class Socket {constructor(url){this.url=url;this.readyState=1;this.sent=[];sockets.push(this);}send(value){this.sent.push(value);}close(){this.readyState=3;this.onclose?.({code:1006,reason:''});}}

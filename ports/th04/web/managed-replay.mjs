@@ -1,5 +1,5 @@
 import {createLocalReplay} from './local-replay.mjs';
-import {validateHeader,validateRow,start,roomTick,tick} from './managed-room.mjs';
+import {validateHeader,validateRow,playbackRules,start,roomTick,tick} from './managed-room.mjs';
 
 const label=id=>id===6?'Extra':'Stage '+(id+1);
 const invalid=()=>{throw Error('TH04 录像无效');};
@@ -35,7 +35,7 @@ export function decode(bytes){
     for(let i=0;i<frames;i++)validateRow(row(i),header);
     const stages=starts.map((v,i)=>({id:first+i,label:label(first+i),score:null,frames:(starts[i+1]??frames)-v}));
     const loadout=rules.slice(6,6+players).map(v=>['霊A','霊B','魔A','魔B'][v]).join(' | ');
-    return {rules,frames,starts,first,row,hash,description:{name:players+'P',timestamp,character:rules[6]>>1,difficulty:rules[1],loadout,stages}};
+    return {rules:playbackRules(header),frames,starts,first,row,hash,description:{name:players+'P',timestamp,character:rules[6]>>1,difficulty:rules[1],loadout,stages}};
 }
 export async function saveRoom(store,header,rows,starts,hash,existing){
     const bytes=encode(header,rows,starts,hash);

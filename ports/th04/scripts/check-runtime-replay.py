@@ -122,6 +122,18 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Site,directory=root)) as server
         const after=play(),normal=play();
         console.log('demo '+JSON.stringify([after,normal]));
         expect(JSON.stringify(after)===JSON.stringify(normal)&&after[1][0]===4&&after[0][1]===250&&after[1][1]===550,'demo takeover');
+        const revision=bytes=>new TextDecoder('latin1').decode(bytes).indexOf('TSH5')+4;
+        const old=m.FS.readFile(path),offset=revision(old);
+        expect(offset>3&&old[offset]===5,'new combat revision');
+        old[offset]=4;
+        m.FS.writeFile(path,old);
+        play();
+        const {start}=await import('./managed-room.mjs');
+        start(m,[1,1,2,2,0,318,3,0,0],0);
+        tick(120);
+        expect(file('save',path),'save after replay');
+        const saved=m.FS.readFile(path);
+        expect(saved[revision(saved)]===5,'legacy combat leaked into new run');
     }""",data)
     page.close()
     for standalone in (False,True):
@@ -150,7 +162,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Site,directory=root)) as server
             expect(cfg.at(-2)===1,'unlock '+standalone);
             await tap('Escape',27);await tap('KeyR',82);steps(60);
             expect(m._th05_scene()===6,'R scene '+m._th05_scene());
-            expect(m._th04_launch_room(1,318,0,0,0),'start');
+            expect(m._th04_launch_room(1,318,0,0,0,0),'start');
             for(let i=0;i<300&&m._th04_local_state(0,12)<0;i++)tick(1);
             const masks=[];
             for(const [code,key] of [['Space',32],['Numpad7',103],['ControlLeft',17],['KeyJ',74],['KeyK',75]]){
@@ -168,7 +180,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Site,directory=root)) as server
     page.evaluate("""async()=>{
         await rpc('launch');
         const {start,roomTick,validateHeader,validateRow}=await import('./managed-room.mjs');
-        const {viewer,encode}=await import('./managed-replay.mjs');
+        const {viewer,encode,decode}=await import('./managed-replay.mjs');
         const {createLocalSpectator}=await import('./pc98-local-spectator.mjs');
         const header={game:'04',version:3,players:2,tickMs:1000/56,spectatorInputOnly:true,rules:[2,1,2,2,0,318,0,0,0]};
         const rows=Array.from({length:179},(_,i)=>[i>=90?8:0,0,0]);
@@ -228,6 +240,30 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Site,directory=root)) as server
             expect(last[0]===frame&&last[1]===160+4*(frame-90)&&last[2]===reference[frame],'watch frame');
         }
         watch.stop();
+        const team={...header,players:3,rules:[3,1,5,2,0,17904,0,0,0]};
+        const tape=[];
+        start(m,team.rules,-1);
+        for(let i=0;i<54000;i++){
+            const row=[0,1,2].map(seat=>{
+                const state=field=>m._th04_local_state(seat,field),x=state(0);
+                const move=x<191?8:x>193?4:0;
+                return 32|512|move|(state(5)>32&&state(3)>0?16:0);
+            });
+            roomTick(m,row,false);
+            tape.push(row);
+        }
+        const live=m._th04_coop_hash();
+        for(const [version,stage5] of [[3,53134],[4,53100]]){
+            const rec=decode(encode({...team,version},tape,[0,9889,20764,33862,stage5]));
+            start(m,rec.rules,-1);
+            const starts=[0];
+            for(let i=0;i<rec.frames;i++){
+                roomTick(m,rec.row(i),false);
+                if(m._th04_stage_index()===starts.length)starts.push(i+1);
+            }
+            expect(starts.join()===rec.starts.join(),'room v'+version+' stages '+starts);
+            if(version===4)expect(m._th04_coop_hash()===live,'new recording diverged');
+        }
     }""")
     page.close()
     browser.close()
