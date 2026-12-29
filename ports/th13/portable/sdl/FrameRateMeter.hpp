@@ -8,7 +8,6 @@ struct FrameRateMeter {
     unsigned frames = 0;
     float fps = 60;
     bool open = false;
-    static double fraction(double credit) { return std::fmod(std::max(0., credit), FrameCadence::interval); }
     void reset() { *this = FrameRateMeter{}; }
     void restart() {
         window = 0;
@@ -21,8 +20,10 @@ struct FrameRateMeter {
     void frame(unsigned count = 1) {
         if (open) frames += count;
     }
+    // A single-tick display may carry more than one interval through jitter.
+    // Keep that phase when discounting the unconsumed part of the window.
     float sample(double credit) {
-        const double now = fraction(credit);
+        const double now = std::max(0., credit);
         if (!open) {
             open = true;
             window = 0;

@@ -55,7 +55,10 @@ ${exercise}`, {includes: [workspacePath(game, 'web/cpp/game'), workspacePath('la
       if (game === 'th09') {
         await runNativeCpp(await readFile(workspacePath(game,'web/tests/multiplayer/frame-schedule.cpp'),'utf8'),
           {includes:[workspacePath(game,'web/tests/multiplayer')]});
-      } else if (game === 'th075' || game === 'th13') {
+      } else if (game === 'th13') {
+        await runNativeCpp(await readFile(new URL('../../tests/th13/ui/frame_rate_meter_test.cpp', import.meta.url), 'utf8'),
+          {includes: [workspacePath(game, 'tests'), workspacePath(game, 'portable/sdl'), workspacePath('launcher', '../common/include')]});
+      } else if (game === 'th075') {
         await runNativeCpp(`#include "FrameCadence.hpp"
 #include <cassert>
 #include <initializer_list>
