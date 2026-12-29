@@ -40,6 +40,9 @@ try {
 
 for (const loadouts of [[0,0],[0,1,2]]) await nativeRoom({
     game:'th15', runtime:'th15mp', loadouts,
+    // NATIVE_ROOM_STALL=1 adds waiting, recovery and an explicit exit to the two-seat run.
+    // The RTC stall check uses Xvfb, xdotool and ImageMagick import.
+    inputStall:loadouts.length===2 && process.env.NATIVE_ROOM_STALL==='1', stallRoute:'rtc',
     setup:save=>({args:['--render-scale','1','--frame-times',join(save,'gameplay.csv')]}),
     progress(line) {
         const row = /^TH15_ROOM_FRAME (\d+) (\d+) /.exec(line);
