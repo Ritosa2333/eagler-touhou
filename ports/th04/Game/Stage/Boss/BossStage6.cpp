@@ -97,7 +97,6 @@ void CBossStage6::Shoot(float x, float y, int pat, int group, int count, int spe
 bool CBossStage6::Hit()
 {
 	// TH04 boss_hittest_shots advances the timer, not the main loop.
-	// ReC98 th04_main.asm:8208: hit flash parity is consumed in DrawBoss().
 	++m_curPhaseFrame;
 	return GetDmgOnAndCrashChara() != 0;
 }
@@ -754,6 +753,11 @@ void CBossStage6::Step()
 		DeathSequence(70);
 		break;
 	}
+	// MAIN:8205-8328 flashes on the first visible hit, then every other hit.
+	if (m_curPhase < 0xfe && m_curImage) {
+		if (m_bHitThisFrame) m_hitParity = !m_hitParity;
+		if (m_clone == 2 && m_cloneHit) m_cloneHitParity = !m_cloneHitParity;
+	}
 	// ReC98 th04_main.asm:22979-23011: on the frame phase 17 transitions to 0xfe,
 	// crosses and safety circle still update once before boss_defeat_update takes over next frame.
 	// th04_main.asm:22979-23011 jumps to the normal update tail once.
@@ -923,21 +927,10 @@ void CBossStage6::DrawBoss()
 					res.DrawStageObjectImagePlaneOR(img, left + (img->m_width / 2 - 32) * P, top + (img->m_height / 2 - 16) * P, 0x02);
 			}
 		};
-		// ReC98 th04_main.asm:8208: consume hit state and flip parity on render.
-		const bool mainFlash = m_bHitThisFrame && !m_hitParity;
-		if (m_bHitThisFrame) {
-			m_hitParity = !m_hitParity;
-			m_bHitThisFrame = false;
-		}
-		draw(pixel(m_curX), pixel(m_curY), mainFlash);
+		draw(pixel(m_curX), pixel(m_curY), m_bHitThisFrame && m_hitParity);
 		if (m_clone == 2) {
-			const bool cloneFlash = m_cloneHit && !m_cloneHitParity;
-			if (m_cloneHit) {
-				m_cloneHitParity = !m_cloneHitParity;
-				m_cloneHit = false;
-			}
 			web::graphics::Motion clone(&m_cloneX,m_cloneX,m_cloneY);
-			draw(pixel(m_cloneX), pixel(m_cloneY), cloneFlash);
+			draw(pixel(m_cloneX), pixel(m_cloneY), m_cloneHit && m_cloneHitParity);
 		}
 	}
 	// MAIN:loc_11D86 draws both explosion rings before the thick lasers.

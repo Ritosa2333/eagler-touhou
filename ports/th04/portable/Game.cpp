@@ -434,6 +434,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE int th04_launch_room(int difficulty,unsigned see
   g.m_playChara=one/2;g.m_playShotType=one%2;
   g.coopStyle[1]=two;g.coopStyle[2]=three;
   g.m_titleRandSeed=seed;
+  original::TramVSync()=original::TramFirstVisibleScan;
   g.OnBeginGame();
   if(legacyCombat)g.m_replay.m_combatRevision=original::OriginalBombAndRage;
   g.m_randomSeed[g.m_playStage]=seed;

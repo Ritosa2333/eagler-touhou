@@ -37,7 +37,7 @@ void PausedFrame(){++stats.frames;++stats.slowFrames;stats.pendingFrame=false;}
 // elapsed VSyncs reached slowdown_factor BEFORE waiting, not merely because factor>1.
 // TX_BLINK is a property of the master GDC. An untimed simulation
 // starts on the first visible scan, preserving the old deterministic phase.
-static unsigned tramVSync=32;
+static unsigned tramVSync=TramFirstVisibleScan;
 unsigned& TramVSync(){return tramVSync;}
 void SampleDisplayTime(double elapsedMs){
     // 24 kHz PC-98 timing: DOSBox-X vga.cpp:1311-1313, vga_draw.cpp:6488.
@@ -50,12 +50,17 @@ bool TramBlinkVisible(int stageFrame){
     // them. A stage trace can start at any point in the 128-scan cycle.
     if (stageFrame>=0 && TraceReplayActive()) {
         const auto& scans=Trace().displayScans;
-        if (size_t(stageFrame)<scans.size()) return (scans[stageFrame]&127u)>=32u;
+        if (size_t(stageFrame)<scans.size()) return (scans[stageFrame]&127u)>=TramFirstVisibleScan;
     }
-    return (tramVSync&127u)>=32u;
+    return (tramVSync&127u)>=TramFirstVisibleScan;
 }
 void RenderTiming(bool slow){
-    tramVSync+=static_cast<unsigned>(FrameDelay());
+#ifdef __EMSCRIPTEN__
+    const auto& g=CGame::GVar();
+    const bool replayInputDrivesTram=g.m_bReplayMode && g.m_replay.ReadStage()>=0;
+    if (!replayInputDrivesTram)
+#endif
+        tramVSync+=static_cast<unsigned>(FrameDelay());
     if(stats.pendingFrame&&slow)++stats.slowFrames;
     stats.pendingFrame=false;
 }

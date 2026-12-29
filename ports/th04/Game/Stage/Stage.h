@@ -312,6 +312,9 @@ protected:
 	CDialogue *m_pDialogue;
 	CLaser *m_pLaser;
 	CSummary *m_pSummary;
+#ifdef __EMSCRIPTEN__
+	int m_replayFrameDelay=0;
+#endif
 
 	// Display-only snapshot, refreshed on simulation steps (not paused redraws).
 	struct CollisionOverlay {

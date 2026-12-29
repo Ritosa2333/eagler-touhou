@@ -23,6 +23,7 @@ struct Verdict {
  Verdict():skill(0),maximum(0),row(25),comment(0),valid(true),fractions{}{}
 };
 RunStats& Stats();Verdict Evaluate(const RunStats&);
+constexpr unsigned TramFirstVisibleScan=32;
 unsigned& TramVSync();
 // One simulation tick may consume two native VSync intervals in Slow mode.
 void SampleDisplayTime(double elapsedMs);

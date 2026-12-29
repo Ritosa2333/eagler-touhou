@@ -241,7 +241,7 @@ export async function joinRoom({m,options,input,emit,fail,exit,saveReplay}){
 
 export function watchRoom({m,options,canvas,emit,fail}){
     const run='pc98_04_'+new URL(options.netplayUrl).searchParams.get('run');
-    let revision=0;
+    let revision=0,pendingPresentation;
     const viewer=createLocalSpectator({game:'04',options,smoothPresentation:true,stable:JSON.stringify,
         validateHeader,validateRow,onError:fail,
         channelFactory(){
@@ -255,7 +255,16 @@ export function watchRoom({m,options,canvas,emit,fail}){
             return {get frame(){return frame;},advance(row){
                 roomTick(m,row);
                 ++frame;
-            },present(){m._th05_present();onFrame(canvas);},stop(){}};
+                pendingPresentation=this;
+            },present(){
+                if(frame===0){
+                    if(!viewer.following&&viewer.target>0){pendingPresentation=this;return;}
+                    m._th05_draw();
+                }
+                pendingPresentation=null;
+                m._th05_present();
+                onFrame(canvas);
+            },stop(){pendingPresentation=null;}};
         }
     });
     function report(){
@@ -268,6 +277,7 @@ export function watchRoom({m,options,canvas,emit,fail}){
         if(action==='live')viewer.live();
         else if(action==='seek')viewer.seek(frame);
         else viewer.pause(action==='pause');
+        if(!viewer.seeking||viewer.target===viewer.frame)pendingPresentation?.present();
         report();
     },stop(){clearInterval(timer);viewer.stop();delete globalThis.__th04PeerTransport;}};
 }

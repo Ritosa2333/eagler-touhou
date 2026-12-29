@@ -1127,7 +1127,19 @@ void CStage::CheckBoss(int stageFrame)
 bool CStage::BrowserDialogue() const {return m_pDialogue&&m_pDialogue->IsRunning();}
 int CStage::Step()
 {
-	return StepFrame(CCommonFunctionInput::GetAllKeyState());
+#ifdef __EMSCRIPTEN__
+	const auto& g=CGame::GVar();
+	const int frame=g.m_replay.ReadFrame();
+#endif
+	const int result=StepFrame(CCommonFunctionInput::GetAllKeyState());
+#ifdef __EMSCRIPTEN__
+	if (g.m_bReplayMode && g.m_replay.ReadFrame()!=frame) {
+		if (frame==0) original::TramVSync()=original::TramFirstVisibleScan;
+		else original::TramVSync()+=m_replayFrameDelay;
+		m_replayFrameDelay=original::FrameDelay();
+	}
+#endif
+	return result;
 }
 
 bool CStage::ExitsToMaine() const
