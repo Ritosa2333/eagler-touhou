@@ -9,6 +9,12 @@ const {python, compiler} = emscripten(root);
 export {python};
 const common = join(root, '../../common');
 
+// ANM callbacks in the multiplayer scene restore the active pilot's seat.
+export const animationSources = [
+  'src/game/AnmLogic.cpp', 'src/game/AnmScene.cpp',
+  ...(multiplayer ? ['src/game/Multiplayer.cpp'] : []),
+];
+
 // The multiplayer core also links browser peer transport and the input journal.
 export function runtimeSources() {
   const files = sources(root);

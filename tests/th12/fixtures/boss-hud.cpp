@@ -1,9 +1,7 @@
-#include "game/GameState.hpp"
+#include "first-player.hpp"
 #include <sstream>
 #include <iomanip>
 namespace th12 {
-anm_logic::Scene animationScene;
-int px=0,py=0,dialogue=0,stageNumber=1;
 Enemy fixtureBoss;
 bool present=true;
 uint64_t serial=0;

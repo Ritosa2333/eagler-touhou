@@ -5,7 +5,9 @@ import {mkdtempSync, readFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {resolve} from 'node:path';
 import {discoverNodeTests} from '../../tools/testing/discovery.mjs';
-import {nodeChecks} from '../../tools/ports/required-tests.mjs';
+import {nodeChecks, runPortTests} from '../../tools/ports/required-tests.mjs';
+import {targets} from '../../tools/ports/inputs.mjs';
+import * as th12 from '../th12/inputs.mjs';
 import {checkout, webTarget} from './web-target.mjs';
 
 const comparisons = {
@@ -28,8 +30,25 @@ const comparisons = {
   ],
 };
 
+const standalone = {
+  ...Object.fromEntries(Object.entries(th12.standalone).map(([file, names]) => ['th12/' + file, names])),
+  'gameplay/th128/bullets/cancellation-effects.test.mjs': [
+    'Scene cancellation rejects unknown behaviors', 'one shared primary tail', 'a later primary animation',
+    'Scene cancellation catches callback throws',
+  ],
+  'gameplay/th128/ecl/ecl-runtime.test.mjs': ['C++ ECL API with an exception-disabled'],
+  'gameplay/th128/enemy/boss-wait.test.mjs': ['real412-driven boss wait'],
+  'gameplay/th128/enemy/enemy-clamp.test.mjs': ['authored404 clamps after real movement'],
+  'gameplay/th128/enemy/enemy-rules.test.mjs': ['bounded enemy C++ rules satisfy synthetic'],
+  'gameplay/th128/freeze/freeze-rules.test.mjs': ['portable C++ freeze scalar fixture'],
+  'render/th128/enemy-visuals.test.mjs': [
+    'enemy ANM sidecar validates synthetic', 'enemy ANM RNG callback throws',
+  ],
+};
+
 // Files mixing archive comparisons and independent TH16 cases stay in the source run.
 const retail = new Set([
+  ...[...th12.original].map(file => 'th12/' + file),
   ...[
     'anm-draw', 'anm-vm', 'archive', 'bomb', 'bullet', 'demo-replay', 'draw-long', 'draw', 'ending',
     'enemy', 'game-over', 'item', 'laser', 'menu', 'music', 'player', 'restart', 'runtime-regressions',
@@ -60,10 +79,10 @@ export function sourcePlan(files) {
     if (retail.has(file) ||
         (game === 'gameplay' && web === 'th128' && !standaloneGameplay.has(file)) ||
         (game === 'netplay' && web === 'th11' && suite === 'audio') ||
-        (game === 'th12' && ['browser', 'logic', 'mp'].includes(web)) ||
         (game === 'th15' && web === 'web' && suite === 'native') ||
         (Object.hasOwn(comparisons, game) && web === 'web' && suite === 'cpp')) original.push(file);
     else if (file === 'netplay/th15/web/module-test.mjs' || file === 'runtime/th128/runtime-publication.test.mjs' ||
+        (game === 'th12' && th12.packaged.has(file.slice('th12/'.length))) ||
         (game === 'th13' && web === 'browser') ||
         file === 'th09/web/server/managed-storage.test.mjs' || file === 'th09/web/server/release.test.mjs' ||
         file === 'th17/web/adapter-browser.test.mjs' ||
@@ -72,6 +91,31 @@ export function sourcePlan(files) {
     else source.push(file);
   }
   return {source, original, packaged};
+}
+
+// Top-level TH12 tests already cover both checkouts. The nested tests load
+// exactly one source tree and its matching artifacts through th12/port.mjs.
+export function sourceRuns(files, original = []) {
+  const root = [], perCheckout = [];
+  for (const file of files) {
+    const group = /^th12\/(browser|logic|mp)\//.test(file) ? perCheckout : root;
+    group.push('tests/' + file);
+  }
+  const runs = root.length ? [{files: root}] : [];
+  const nested = perCheckout.length ? [{files: perCheckout}] : [];
+  for (const file of original) {
+    if (!Object.hasOwn(standalone, file)) continue;
+    const batch = {files: ['tests/' + file], names: standalone[file]};
+    if (file.startsWith('th12/')) nested.push(batch);
+    else runs.push(batch);
+  }
+  if (nested.length) for (const target of targets({game: 'th12'})) {
+    for (const batch of nested) {
+      const selected = batch.files.filter(file => target.variant === 'multiplayer' || !file.startsWith('tests/th12/mp/'));
+      if (selected.length) runs.push({...batch, target, files: selected});
+    }
+  }
+  return runs;
 }
 
 function check(files, names, env = process.env) {
@@ -107,6 +151,9 @@ if (import.meta.main) {
     const files = await discoverNodeTests(resolve(checkout, 'tests'));
     const {source, original, packaged} = sourcePlan(files);
     console.log('Source files:', source.length, 'Original comparisons:', original.length, 'Installed runtimes:', packaged.length);
-    check(source.map(file => 'tests/' + file));
+    for (const {target, files, names = []} of sourceRuns(source, original)) {
+      if (target) runPortTests(target, files, ...names);
+      else check(files, names);
+    }
   }
 }

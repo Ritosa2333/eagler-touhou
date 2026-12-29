@@ -207,7 +207,7 @@ void syntheticCases() {
     check(fault.tickAll(error) && error.empty(), "removing failed root clears its stop");
 
     EnemyVisuals random;
-    const auto randomSprite = synthetic({{87, 0, {1}}, {102, 0, {0, 2}}, {63, 0, {}}});
+    const auto randomSprite = synthetic({{86, 0, {1}}, {102, 0, {0, 2}}, {63, 0, {}}});
     loaded(random, 1, randomSprite);
     int gameCalls = 0, displayCalls = 0;
     random.setRandomSources([&] { ++gameCalls; return 1u; }, [&] { ++displayCalls; return 0u; });
@@ -219,7 +219,7 @@ void syntheticCases() {
         random.spriteInfo(1, 0);
     }
     check(gameCalls == 1 && displayCalls == 0, "reads must not execute VM or RNG");
-    const auto displayRandom = synthetic({{87, 0, {1}}, {40, 0, {10000, 2}, 1},
+    const auto displayRandom = synthetic({{86, 0, {1}}, {40, 0, {10000, 2}, 1},
                                           {3, 0, {10000}, 1}, {63, 0, {}}});
     loaded(random, 2, displayRandom);
     random.setRandomSources([&] { ++gameCalls; return 0u; }, {});
@@ -231,8 +231,11 @@ void syntheticCases() {
           "masked variables use explicit display RNG, without sprite remapping");
 
     EnemyVisuals ownedRandom;
-    loaded(ownedRandom, 1, synthetic({{40, 0, {10000, 100}, 1}, {3, 0, {0}}, {4, 1, {0, 0}}}));
-    loaded(ownedRandom, 2, synthetic({{87, 0, {1}}, {40, 0, {10000, 100}, 1},
+    // World selects display RNG with 86. Setting only the native selector
+    // bit (87) must leave this host on the game stream.
+    loaded(ownedRandom, 1, synthetic({{87, 0, {1}}, {40, 0, {10000, 100}, 1},
+                                     {3, 0, {0}}, {4, 1, {0, 0}}}));
+    loaded(ownedRandom, 2, synthetic({{86, 0, {1}}, {40, 0, {10000, 100}, 1},
                                      {3, 0, {0}}, {4, 1, {0, 0}}}));
     ownedRandom.setRandomSources([value = 0u]() mutable { return value++; },
                                  [value = 10u]() mutable { return value++; });
@@ -301,7 +304,7 @@ void exceptionCases() {
     check(visuals.snapshots().empty() && !visuals.tickAll(error) && error == failure,
           "callback throw is hidden and latched until owner removal");
     check(visuals.removeOwner(1) && visuals.tickAll(error), "failed tick must release the reentry guard");
-    loaded(visuals, 2, synthetic({{87, 0, {1}}, {40, 0, {10000, 100}, 1}, {63, 0, {}}}));
+    loaded(visuals, 2, synthetic({{86, 0, {1}}, {40, 0, {10000, 100}, 1}, {63, 0, {}}}));
     visuals.setRandomSources({}, []() -> uint32_t { throw std::runtime_error("display source failed"); });
     check(!visuals.create(2, 0, 2, 0, 7, error) && error.find("display RNG callback threw") != std::string::npos,
           "display callback exceptions fail closed independently of game RNG");

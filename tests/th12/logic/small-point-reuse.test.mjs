@@ -8,7 +8,7 @@ import {pathToFileURL} from 'node:url';
 const dir=artifact('small-point-reuse-tests');
 fs.mkdirSync(dir,{recursive:true});const temp=path.join(dir,'tmp');fs.mkdirSync(temp,{recursive:true});
 const output=path.join(dir,'core.mjs');
-const built=compile([testFile('fixtures/small-point-reuse.cpp'),'src/game/Items.cpp',
+const built=compile([testFile('fixtures/small-point-reuse.cpp'),'src/game/Items.cpp','src/game/Practice.cpp',
  '-std=c++20','-O0','-o',output,'-sMODULARIZE=1','-sEXPORT_ES6=1','-sENVIRONMENT=node',
  '-sEXPORTED_FUNCTIONS=["_small_point_setup","_small_point_tick","_small_point_state"]',
  '-sEXPORTED_RUNTIME_METHODS=["HEAPF32"]']);

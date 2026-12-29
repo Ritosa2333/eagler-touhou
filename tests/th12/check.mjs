@@ -1,5 +1,7 @@
 import {spawnSync} from 'node:child_process';
 import {readdirSync} from 'node:fs';
+import {nodeChecks} from '../../tools/ports/required-tests.mjs';
+import {fixtures} from './inputs.mjs';
 import {multiplayer, root, testFile} from './port.mjs';
 
 const suite = process.argv[2] ?? 'all';
@@ -9,6 +11,7 @@ const browser = names => names.split(' ').map(name => testFile('browser/' + name
 const host = [...matches('.', /^sdl.*\.test\.mjs$/), testFile('managed-adapter.test.mjs'),
   testFile('legacy-browser.test.mjs'), ...(multiplayer ? [testFile('room.test.mjs')] : [])];
 const suites = {
+  fixtures: () => Object.values(fixtures).flat().map(testFile),
   sdl: () => [...host, ...matches('browser', /^sdl-.*\.test\.mjs$/),
     ...(multiplayer ? matches('mp', /^(sdl-|multiplayer-(restart-safety|replay-stage|timing)\.)/) : [])],
   renderer: () => browser('renderer-batching renderer-layering stage-surface-pipeline native-quad camera-presentation draw-scheduler ascii-presentation spell-presentation ufo-presentation presentation-binary presentation-continuity presentation-cadence settled-animation transition-performance'),
@@ -18,7 +21,7 @@ const suites = {
   ],
   all: () => [...host, ...matches('browser'), ...matches('logic'), ...(multiplayer ? matches('mp') : [])],
 };
-if (!Object.hasOwn(suites, suite)) throw Error('Choose sdl, renderer, portable, or all');
+if (!Object.hasOwn(suites, suite)) throw Error('Choose sdl, renderer, portable, fixtures, or all');
 function run(args) {
   const result = spawnSync(process.execPath, args, {cwd: root, stdio: 'inherit'});
   if (result.error) throw result.error;
@@ -26,4 +29,7 @@ function run(args) {
 }
 if (suite === 'portable' || suite === 'all') run([testFile('build/active-player.mjs')]);
 if (suite === 'all') for (const file of matches('build', /^build-.*\.mjs$/)) run([file]);
-run(['--test', '--test-concurrency=1', ...suites[suite]()]);
+if (suite === 'fixtures') {
+  for (const build of Object.keys(fixtures)) run([testFile(build)]);
+  run(nodeChecks(suites.fixtures()).args);
+} else run(['--test', '--test-concurrency=1', ...suites[suite]()]);
