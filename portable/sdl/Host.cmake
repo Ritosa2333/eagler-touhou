@@ -186,3 +186,6 @@ if(TH12_BUILD_HOST_STATE_TEST AND NOT EMSCRIPTEN AND NOT NINTENDO_SWITCH)
     target_link_libraries(th12_language_pack_test PRIVATE shell32)
   endif()
 endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/../prepared/Host.cmake")
+th12_enable_prepared(th12_sdl_host)
