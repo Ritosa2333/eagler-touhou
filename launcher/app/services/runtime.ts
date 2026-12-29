@@ -5,8 +5,7 @@ import {isCompetition} from '../../../common/contracts/competition.mjs';
 // behavioral authority; first-frame and localized fallback policy are restored
 // below. No candidate UI, core replacement or test oracle is imported.
 import type {Translate} from '../i18n';
-import {multiplayerSaveKey, reserveSaveWriter, RoomSaveBusyError, supportsTemporarySave, type SaveHost} from './multiplayer-save';
-import type {ProductLock} from './save-lock';
+import {multiplayerSaveKey, reserveSaveWriter, RoomSaveBusyError, supportsTemporarySave, type RoomSaveWriter, type SaveHost} from './multiplayer-save';
 import {directPreloadRuntimeUrl} from './direct-preload-runtime';
 import {liveRuntimeEntryAuthorized, requireTh128MultiplayerPreview, requireTh128PreviewRoomGeneration} from './runtime-entry-authority';
 import {errorText} from './error-text';
@@ -107,7 +106,7 @@ export interface RuntimeHost extends SaveHost {
   location: { href: string; origin: string };
   addEventListener(type: 'message', listener: (event: MessageEvent) => void): void;
   removeEventListener(type: 'message', listener: (event: MessageEvent) => void): void;
-  __eaglerRoomSaveSignalV1?: (game: string, epoch: number) => AbortSignal | null;
+  __eaglerRoomSaveSignalV1?: (game: string, epoch: number, guard?: 'reconcile') => AbortSignal | null;
   __eaglerPrepareManagedRuntimeDataV1?: (request: ManagedDataRequest) => Promise<ManagedDataReceipt>;
   __eaglerReadRuntimeMusicV1?: (request: ManagedMusicRequest) => Promise<ArrayBuffer>;
   __eaglerUploadTh09ReplayV1?: typeof uploadTh09Replay;
@@ -194,6 +193,7 @@ export interface RuntimeSnapshot {
   /** Current token's authored plan role; presentation only, never an RPC bypass. */
   readonly fileOnly: boolean;
   readonly temporarySave?: boolean;
+  readonly legacySaveRisk?: boolean;
   readonly game: GameId | null;
   readonly runtimeVariant?: RuntimePlan['runtimeVariant'];
   readonly epoch: number | null;
@@ -292,7 +292,8 @@ export class RuntimeSessionSupersededError extends Error {
 export class RuntimeOperationError extends Error { errno?: number }
 class LocalOggBytesError extends Error {}
 const initialSnapshot = (): RuntimeSnapshot => Object.freeze({
-  phase: 'idle', fileOperationBusy: false, fileOnly: false, temporarySave: false, game: null, epoch: null, generationId: null, codeGeneration: null, source: null,
+  phase: 'idle', fileOperationBusy: false, fileOnly: false, temporarySave: false, legacySaveRisk: false,
+  game: null, epoch: null, generationId: null, codeGeneration: null, source: null,
   ready: false, launched: false, nativeTouch: false, firstFrame: false, firstFrameTimedOut: false, spectator: false, error: null, saveError: null,
   saveUnavailable: false, closeError: null,
   saveRoot: null, scoreFile: null, configFiles: Object.freeze([]), runtimeInfo: Object.freeze({}),
@@ -444,12 +445,15 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     waiters.clear();
   }
   let resourceLease: {id: string; timer: Timer} | null = null;
-  let saveWriter: ProductLock | null = null;
+  let saveWriter: RoomSaveWriter | null = null;
+  const guardedSaves = new WeakSet<RuntimeSessionToken>();
   let retiringWriter: ReturnType<typeof observeBlankFrame> | null = null;
-  function roomSaveSignal(game: string, epoch: number) {
+  function roomSaveSignal(game: string, epoch: number, guard?: 'reconcile') {
     const token = sessions.current();
-    return token && token.game === game && token.id === epoch && token.runtimeVariant === 'multiplayer' &&
-      saveWriter?.assert() ? saveWriter.signal : null;
+    if (!token || token.game !== game || token.id !== epoch || token.runtimeVariant !== 'multiplayer' ||
+        !saveWriter?.assert()) return null;
+    if (guard === 'reconcile') guardedSaves.add(token);
+    return saveWriter.signal;
   }
   function retireSaveWriter() {
     if (frame.isConnected === false) retiringWriter?.finish();
@@ -750,7 +754,11 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
         try { audioMix.attach(runtime, token.game); }
         catch (error) { audioMix.detach(); warn(error); }
       }
-      update({ ready: true, roomPreviewSupported: message.roomPreview === true, roomReturnSupported: message.roomReturn === true }); settle('ready');
+      // A retained program may not check the lease at the end of its IDBFS
+      // scan. Keep the first writer usable and warn before play in that case.
+      const legacySaveRisk = !!saveWriter && !saveWriter.nativeLock && !snapshot.fileOnly && !guardedSaves.has(token);
+      update({ ready: true, legacySaveRisk, roomPreviewSupported: message.roomPreview === true,
+        roomReturnSupported: message.roomReturn === true }); settle('ready');
     } else if (message.event === 'first-frame' && launchRequested &&
         (!snapshot.roomReturnSupported || message.launchSerial === roomLaunchSerial)) {
       const preview = th128PreviewPrograms.has(token);
@@ -1163,7 +1171,10 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
               writer?.signal.addEventListener('abort', () => {
                 // Closing a writer normally detaches it first. An unexpected
                 // database close invalidates even an already-mounted backend.
-                if (saveWriter === writer) update({temporarySave: true, saveError: options.translate('room.saveInUse')});
+                // An unguarded legacy mount can still write. Do not tell that
+                // player the page has switched to a temporary copy.
+                if (saveWriter === writer && !snapshot.legacySaveRisk)
+                  update({temporarySave: true, saveError: options.translate('room.saveInUse')});
               }, {once: true});
             }
             if (saveWriter && !saveWriter.assert()) throw new RoomSaveBusyError(options.translate('room.saveInUse'));
@@ -1837,7 +1848,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     preflightEpoch = null;
     // Do not post input/sync or navigate a frame which its DOM owner destroyed.
     update({ phase: hadSession ? 'error' : snapshot.phase, ready: false, launched: false,
-      epoch: null, source: null, firstFrame: false, th128RoomPath: undefined, progress: null, temporarySave: false,
+      epoch: null, source: null, firstFrame: false, th128RoomPath: undefined, progress: null, temporarySave: false, legacySaveRisk: false,
       saveUnavailable: hadSession || snapshot.saveUnavailable,
       error: snapshot.error ?? (hadSession ? failure.message : null),
       saveError: mayHaveUnsavedProgress ? failure.message : snapshot.saveError });

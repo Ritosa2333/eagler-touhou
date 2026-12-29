@@ -37,7 +37,9 @@ export function createSaveSync(getModule){
 // a later game's permission, even during pagehide or a direct FS.syncfs call.
 export function roomSaveBackend(idbfs,host,game,epoch){
  if(typeof host.__eaglerRoomSaveSignalV1!=='function')return idbfs;
- const signal=host.__eaglerRoomSaveSignalV1(game,epoch);
+ // A legacy caller checked only when starting a sync. Let the parent
+ // distinguish that case before the player enters a room.
+ const signal=host.__eaglerRoomSaveSignalV1(game,epoch,'reconcile');
  const lost=()=>new DOMException('Room save writer was released','AbortError');
  if(!signal||signal.aborted)throw lost();
  return Object.assign(Object.create(idbfs),{

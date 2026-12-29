@@ -951,6 +951,7 @@ for (const [game, database] of [['th08','/savesth08-multiplayer'], ['th09','/sav
     const {page, held, requests} = roomWriterFixture(), a = page(), b = page();
     const plan = mpPlan(game);
     await a.prepare(plan);
+    assert.equal(a.service.getSnapshot().legacySaveRisk, false, 'Web Locks protect a legacy writer');
     assert.deepEqual([...held], ['eagler:multiplayer-save:' + database]);
     assert.equal(a.programs.length, 0);
     assert.equal(new URL(a.runtime.location.href).searchParams.has('temporarySave'), false);
@@ -959,6 +960,7 @@ for (const [game, database] of [['th08','/savesth08-multiplayer'], ['th09','/sav
     spectator.configure.options.netplaySpectator = true;
     await b.prepare(spectator, temporarySave);
     assert.equal(b.service.getSnapshot().temporarySave, true);
+    assert.equal(b.service.getSnapshot().legacySaveRisk, false);
     assert.equal(b.programs[0].href, new URL('shell.mjs', b.runtime.location.href).href);
     assert.equal(new URL(b.runtime.location.href).searchParams.get('temporarySave'), '1');
     assert.equal(requests.length, 2);
@@ -976,6 +978,72 @@ for (const [game, database] of [['th08','/savesth08-multiplayer'], ['th09','/sav
     assert.equal(held.size, 0);
   });
 }
+
+test('runtime: an unguarded writer without Web Locks stays writable and warns only for its own room', async () => {
+  const {page} = roomWriterFixture(), a = page(), b = page(), factory = new IDBFactory();
+  let db;
+  a.host.navigator = {};
+  b.host.navigator = {};
+  b.host.indexedDB = factory;
+  a.host.indexedDB = {open(...args) {
+    const request = factory.open(...args);
+    request.addEventListener('success', () => {db = request.result;});
+    return request;
+  }};
+  const preparing = a.service.prepare(mpPlan());
+  await vi.waitFor(() => assert.ok(a.navigations.length));
+  const epoch = a.service.getSnapshot().epoch;
+  const signal = a.host.__eaglerRoomSaveSignalV1;
+  assert.equal(signal('th09', epoch, 'reconcile'), null);
+  assert.equal(signal('th10', epoch + 1, 'reconcile'), null);
+  assert.ok(signal('th10', epoch), 'a legacy caller may only guard the start of a sync');
+  a.event('ready'); await flush(); a.ack('configure'); await preparing;
+  assert.equal(a.service.getSnapshot().legacySaveRisk, true);
+  assert.equal(a.service.getSnapshot().temporarySave, false);
+  assert.equal(new URL(a.runtime.location.href).searchParams.has('temporarySave'), false);
+  const write = a.service.send('write', {path:'scoreth10.dat', bytes:[1]});
+  await flush(); a.ack('write'); await write;
+  const second = b.service.prepare(mpPlan());
+  await vi.waitFor(() => assert.ok(b.navigations.length));
+  b.event('ready', temporarySave); await flush(); b.ack('configure'); await second;
+  assert.equal(b.service.getSnapshot().temporarySave, true);
+  assert.equal(b.service.getSnapshot().legacySaveRisk, false);
+  forceCloseDatabase(db);
+  await vi.waitFor(() => assert.equal(signal('th10', epoch), null));
+  assert.equal(a.service.getSnapshot().legacySaveRisk, true);
+  assert.equal(a.service.getSnapshot().temporarySave, false, 'an old shell does not switch to an in-memory mount');
+  a.service.cancel(); b.service.cancel();
+  await flush();
+  assert.equal(a.service.getSnapshot().legacySaveRisk, false);
+  await a.prepare(managedPlan('th10'));
+  assert.equal(a.service.getSnapshot().legacySaveRisk, false);
+  a.service.cancel(); await flush();
+  const before = a.navigations.length;
+  const files = a.service.prepare({...mpPlan(), fileOnly:true});
+  await vi.waitFor(() => assert.ok(a.navigations.length > before));
+  a.event('ready'); await files;
+  assert.equal(a.service.getSnapshot().legacySaveRisk, false, 'file access does not label a room');
+});
+
+test('runtime: an in-flight guard protects only the matching writer without Web Locks', async () => {
+  const {page} = roomWriterFixture(), a = page();
+  a.host.navigator = {};
+  a.host.indexedDB = new IDBFactory();
+  let previous;
+  for (const guarded of [true, false]) {
+    const before = a.navigations.length;
+    const preparing = a.service.prepare(mpPlan('th08'));
+    await vi.waitFor(() => assert.ok(a.navigations.length > before));
+    const epoch = a.service.getSnapshot().epoch;
+    if (guarded) assert.ok(a.host.__eaglerRoomSaveSignalV1('th08', epoch, 'reconcile'));
+    else assert.equal(a.host.__eaglerRoomSaveSignalV1('th08', previous, 'reconcile'), null);
+    a.event('ready'); await flush(); a.ack('configure'); await preparing;
+    assert.equal(a.service.getSnapshot().legacySaveRisk, !guarded);
+    assert.equal(a.service.getSnapshot().temporarySave, false);
+    previous = epoch;
+    a.service.cancel(); await flush();
+  }
+});
 
 test('runtime: never mount an old writable shell or file manager on a busy database', async () => {
   const {page, requests} = roomWriterFixture(), a = page(), b = page('// old shell');
