@@ -543,6 +543,11 @@ void update_room_stats(){
  if(mp_started&&!mp_local_results&&!network.ReadOnly()&&app->scene())
   stats=eagler::overlay::MatchStats{hud_rollback_depth,network.RollbackEnabled()?network.MaxRollbackFrames:0,network.Setup().input_delay,{}};
  eagler::overlay::SetRoomMatchStats(stats);
+ const bool waiting=mp_started&&!mp_local_results&&network.WaitingForPeer();
+ eagler::overlay::SetWaitingForPeer(waiting);
+ // The HUD draws on swap. Keep it interactive without advancing the world
+ // when neither the game nor the FPS counter requested a new picture.
+ if(waiting&&!app->graphics.backend.presentation_pending())app->graphics.present();
  hud_rollback_depth=0;
 }
 #endif

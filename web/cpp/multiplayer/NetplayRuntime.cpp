@@ -17,9 +17,6 @@ std::uint64_t clock_us(){
     return std::uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
 #endif
 }
-Netplay::SessionChannelConfig channel_policy(unsigned mode,unsigned reserve=0){
-    Netplay::SessionChannelConfig p;p.adonisPhase=mode!=0;p.adonisPredictionFrames=mode==2?reserve:0;p.inputResendMs=16;return p;
-}
 }
 bool NetplayRuntime::Fail(const char* reason){if(error_.empty())error_=reason;return false;}
 const char* NetplayRuntime::Error()const{
@@ -61,7 +58,7 @@ bool NetplayRuntime::Connect(const char* url){
     if(!transport_.Connect(url,std::uint8_t(setup_.local_player),std::uint8_t(setup_.player_count),true))return Fail("TH15 transport could not connect");
     transport_.BeginSpectatorSession(setup_.session_id,setup_.seed);
     now_ms_=clock_us()/1000;network_=true;
-    if(setup_.mode==0){timing_ready_=true;return channel_.BeginSession(gate_.Config(),now_ms_,channel_policy(0))||Fail("TH15 rollback channel rejected setup");}
+    if(setup_.mode==0){timing_ready_=true;return channel_.BeginSession(gate_.Config(),now_ms_,Netplay::SessionChannelConfig::ForRoom(Netplay::AdonisMode::Rollback))||Fail("TH15 rollback channel rejected setup");}
     calibration_.Prepare(gate_.Config(),Netplay::AdonisMode(setup_.mode),setup_.automatic,setup_.requested_delay,setup_.prediction_reserve);return true;
 }
 bool NetplayRuntime::ConnectSpectator(const char* url,const char* id){
@@ -109,7 +106,7 @@ bool NetplayRuntime::Pump(bool ready){
         const auto choice=calibration_.Startup().Selected();
         if((setup_.mode==1&&choice.prediction)||choice.prediction>2||choice.delay>9||NextFrame()!=0)return Fail("TH15 received a non-lockstep calibration result");
         auto setup=setup_;setup.input_delay=choice.delay;
-        if(!Configure(setup,choice.delay)||!channel_.BeginSession(gate_.Config(),now_ms_,channel_policy(setup_.mode,choice.prediction)))return Fail("TH15 calibration commit failed");
+        if(!Configure(setup,choice.delay)||!channel_.BeginSession(gate_.Config(),now_ms_,Netplay::SessionChannelConfig::ForRoom(Netplay::AdonisMode(setup_.mode),choice.prediction)))return Fail("TH15 calibration commit failed");
         calibration_.Applied();timing_ready_=true;
     }
     if(calibration_.Waiting())return true;
@@ -323,7 +320,7 @@ bool NetplayRuntime::BeginNextRun(std::uint32_t seed){
     if(!Configure(setup,setup.input_delay))return false;++generation_;phase_debt_ms_=0;initial_wait_=0;timing_ready_=timing_sent_=false;publish_frame_=0;
     stage_publisher_={};stage_publication_=false;stage_recorded_=Netplay::INVALID_FRAME;publish_failed_=false;publish_tail_.clear();publish_deadline_=0;
     transport_.BeginSpectatorSession(setup_.session_id,setup_.seed);
-    if(network_){if(setup.mode==0){calibration_.Clear();timing_ready_=true;if(!channel_.BeginSession(gate_.Config(),now_ms_,channel_policy(0)))return Fail("TH15 rollback generation rejected setup");}else calibration_.Prepare(gate_.Config(),Netplay::AdonisMode(setup.mode),setup.automatic,setup.requested_delay,setup.prediction_reserve,&previous);}return true;
+    if(network_){if(setup.mode==0){calibration_.Clear();timing_ready_=true;if(!channel_.BeginSession(gate_.Config(),now_ms_,Netplay::SessionChannelConfig::ForRoom(Netplay::AdonisMode::Rollback)))return Fail("TH15 rollback generation rejected setup");}else calibration_.Prepare(gate_.Config(),Netplay::AdonisMode(setup.mode),setup.automatic,setup.requested_delay,setup.prediction_reserve,&previous);}return true;
 }
 double NetplayRuntime::PacedElapsed(double elapsed){
     if(!std::isfinite(elapsed)||elapsed<0)return 0;if(!network_||ReadOnly())return elapsed;

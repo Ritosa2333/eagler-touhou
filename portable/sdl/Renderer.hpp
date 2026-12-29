@@ -38,6 +38,7 @@ public:
     Statistics stats{};State state{};bool defer=false,flip_present_y=false;
     Renderer(int version,Resolve,void*);~Renderer();
     bool initialize();void flush();void discard();bool commit();
+    bool presentation_pending()const{return pending!=0;}
 #if TH_ENABLE_THPRAC
     void render_imgui(const struct ::ImDrawData*,u32);
     u32 create_imgui_texture(u32 width,u32 height,const u8* rgba);
