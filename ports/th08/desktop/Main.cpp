@@ -123,6 +123,16 @@ bool pump_android_lifecycle(){
     }
     return !stopping;
 }
+
+// Loading can outlast an Android surface. Let SDL bind the foreground window
+// before uploading more resources or initializing the first scene.
+bool resume_android_loading(){
+    while(pump_android_lifecycle()){
+        if(!android_lifecycle.IsPaused())return true;
+        SDL_Delay(10);
+    }
+    return false;
+}
 #endif
 
 bool graphics_ok(){
@@ -547,6 +557,7 @@ int run_room(BrowserRuntime& runtime,const Room& room){
         auto& network=runtime.network_driver()->Network();
         const bool trace=SDL_getenv("TH08_TEST_ROOM_TRACE")!=nullptr;
         u32 traced=0;
+        bool traced_results=false;
         std::vector<u8> replay;
         std::vector<FrameMeasurement> times;
         Uint64 previous=0;
@@ -583,6 +594,10 @@ int run_room(BrowserRuntime& runtime,const Room& room){
             if(room.host){
                 started=started||net.CanStart();
                 room.host->Pump(net.CanStart());
+                // Finishing the shared simulation still leaves each player
+                // their own score, name and replay menus. Once this player
+                // reaches Title, give the room back to the launcher.
+                if(net.Retired()&&!net.Spectator()&&runtime.app.supervisor.state.active==i32(Scene::Title))break;
                 if(eagler::overlay::TakeRoomReturnRequest()){room_return=true;break;}
             }
             if(!net.Spectator()&&network.CalibrationStatus()[1]==unsigned(Netplay::AdonisStartup::Stage::Unavailable)+1){
@@ -594,6 +609,11 @@ int run_room(BrowserRuntime& runtime,const Room& room){
             if(profile&&last_tick_timing().submitted)
                 record_frame(times,previous,before,work,runtime.app,position,
                     active_gameplay(runtime.app)&&(!net.Spectator()||!network.StagePlayback().Paused()));
+            if(trace&&!traced_results&&!net.Spectator()&&net.Retired()&&
+               runtime.app.supervisor.state.active==i32(Scene::GameResults)){
+                SDL_Log("TH08_ROOM_RESULTS %u",position);
+                traced_results=true;
+            }
             if(trace&&position!=Netplay::INVALID_FRAME&&position>=traced+60){
                 traced=position;
                 SDL_Log("TH08_ROOM_FRAME %u %u",position,net.Spectator());
@@ -760,7 +780,23 @@ int main(int argc,char** argv){
     }
     const auto total=sdl_prepare_total();
     th08::u32 prepared=0;
-    for(;prepared<total;++prepared)if(sdl_prepare_next()<0)break;
+#ifdef __ANDROID__
+    Uint64 next_event_pump=0;
+#endif
+    for(;prepared<total;++prepared){
+#ifdef __ANDROID__
+        if(SDL_GetTicks()>=next_event_pump){
+            if(!resume_android_loading())break;
+            next_event_pump=SDL_GetTicks()+16;
+        }
+#endif
+        if(sdl_prepare_next()<0)break;
+    }
+#ifdef __ANDROID__
+    if(stopping||!resume_android_loading()){
+        result=exit_code;
+    }else
+#endif
     if(prepared!=total||!sdl_game_initialize()){
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot prepare th08 (%u/%u): %s",prepared,total,SDL_GetError());
     }else if(!options.replay.empty()){

@@ -1,8 +1,28 @@
 // node tests/th08/native-room.mjs /path/to/installed/bin/th08-mp /path/to/th08.dat
+// ROOM_RUNTIME_SETTLEMENT=1 additionally uses private Xvfb displays and xdotool.
+import assert from 'node:assert/strict';
+import {existsSync,statSync} from 'node:fs';
+import {join} from 'node:path';
 import {nativeRoom} from '../runtime/native-coop-room.mjs';
 
+const settlement=process.env.ROOM_RUNTIME_SETTLEMENT==='1' ? {
+    difficulty:3,
+    async finish({seat,save,tap,delay,returned}) {
+        // Ranking, statistics, replay prompt, slot, name. The guest saves
+        // slot one, while the host declines after the guest has returned.
+        for (let press=0;press<8 && !returned();++press) {
+            await tap(seat===1 || press<2 ? 'z' : 'x');
+            await delay(press===0 ? 4000 : 2000);
+        }
+        const replay=join(save,'replay','th8_01.rpyx');
+        if (seat===1) assert.ok(statSync(replay).size>0,'guest replay was not saved');
+        else assert.ok(!existsSync(replay),'host chose not to save');
+    },
+} : undefined;
+
 await nativeRoom({
-    game: 'th08', runtime: 'th08mp',
+    game: 'th08', runtime: 'th08mp', settlement,
+    loadouts:settlement ? [0,1] : [0,0],
     setup: () => ({env: {TH08_TEST_ROOM_TRACE:'1'}}),
     progress(line) {
         const match = /TH08_ROOM_FRAME (\d+) 0/.exec(line);

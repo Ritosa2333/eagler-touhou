@@ -25,7 +25,7 @@ export interface RoomPreparationOptions {
   };
 }
 
-/** Package-only install followed by current Multiplayer program preparation.
+/** Package-only install followed by current or agreed Multiplayer program preparation.
  * This adapter never starts a game, changes options, selects optional
  * music/language, or creates another Package Store. Room owner holds the task. */
 export function createRoomPreparation(options: RoomPreparationOptions) {
@@ -91,13 +91,20 @@ export function createRoomPreparation(options: RoomPreparationOptions) {
       if (!host) throw new Error(t('multiplayer.runtimeCheckFailed'));
       const runtime = host?.games[game]?.multiplayerRuntime;
       if (!runtime) throw new Error(t('multiplayer.runtimeCheckFailed'));
+      const agreed = context.agreedGeneration;
+      if (agreed !== undefined && !host.shared.runtimeManifest) throw new Error(t('multiplayer.runtimeCheckFailed'));
       let agreement: {runtimeGeneration: string} | undefined;
       if (typeof runtime === 'string' && host.shared.runtimeManifest) {
         let worker: RuntimeWorker | null = null;
         try {worker = await options.activeWorker();} catch {}
         if (!context.isCurrent()) return;
-        const prepared = await prepareRuntime(runtime, {worker: worker ?? undefined, baseUrl: options.baseUrl, fetchImpl: acquisition.fetchImpl, requireCurrent: true, onProgress: programProgress});
+        const prepared = await prepareRuntime(runtime, {
+          worker: worker ?? undefined, baseUrl: options.baseUrl, fetchImpl: acquisition.fetchImpl,
+          requireCurrent: true, onProgress: programProgress,
+          ...(agreed !== undefined ? {expectedGeneration: agreed, agreedRoom: true} : {}),
+        });
         if (!context.isCurrent()) return;
+        if (agreed !== undefined && prepared.generation !== agreed) throw new Error(t('multiplayer.runtimeVersionMismatch'));
         agreement = {runtimeGeneration: prepared.generation};
       }
       return {agreement, reinstalled};

@@ -603,6 +603,7 @@ function getRun(room, runId) {
       signalClients: new Map(),
       rtcReady: new Set(),
       rtcReplacementClients: new Set(),
+      rtcWaitClients: new Set(),
       rtcGeneration: 0,
       rtcReplacement: null,
       rtcReplacementRequested: false,
@@ -664,6 +665,7 @@ function maybeDeleteRun(room, runId, run) {
   clearTimeout(run.rtcReplacement?.timer);
   clearTimeout(run.signalReconnectTimer);
   run.rtcReplacement?.nat4?.close();
+  run.rtcReplacement = null;
   if (run.competitionFinals) {
     // The lobby and gameplay sockets close independently. Keep only the
     // settlement evidence needed to complete a report already in flight.
@@ -941,6 +943,7 @@ function maybeDeleteRoom(roomId, room) {
     if (room.runs.size) return;
     lobbyBroadcaster.clear(room);
     listenTogether?.close(room);
+    cancelProgramCheck(room);
     rooms.delete(roomId);
     const code = numericRoomCode(roomId);
     if (roomCodes.get(code) === roomId) roomCodes.delete(code);
@@ -1190,6 +1193,12 @@ function acceptTh09PlayerReport(room, run, runId, player, message) {
     broadcastLobby(room);
 }
 
+function recordRtcReplacementSupport(run, player, message) {
+  if (!run.rtcReplacementAllowed || message.rtcReplace !== true || run.route) return;
+  run.rtcReplacementClients.add(player);
+  if (message.rtcWait === true) run.rtcWaitClients.add(player);
+}
+
 function failRtcReplacement(run, reason) {
   const replacement = run.rtcReplacement;
   if (!replacement) return;
@@ -1202,28 +1211,59 @@ function failRtcReplacement(run, reason) {
   for (const socket of run.signalClients.values()) socket.close(1013, 'RTC replacement failed');
 }
 
-async function replaceRtcTransport(run) {
-  const generation = ++run.rtcGeneration;
-  const replacement = {ready:new Set(), started:false, nat4:null, timer:null};
-  run.rtcReplacement = replacement;
-  replacement.timer = setTimeout(() => failRtcReplacement(run, 'timeout'), 15000);
+// A lost data path does not end a running interactive game. Wait only
+// while both original seats keep signaling and both negotiated that policy.
+// Keep the failed generation fenced off until the next pair is announced.
+function retryRtcReplacement(roomId, runId, run, reason) {
+  const replacement = run.rtcReplacement;
+  if (!replacement || replacement.retrying) return;
+  if (!replacement.wait || run.ended || run.disconnectedPlayers?.size || run.releasedPlayers?.size)
+    return failRtcReplacement(run, reason);
+  clearTimeout(replacement.timer);
+  replacement.nat4?.close();
+  replacement.nat4 = null;
+  replacement.retrying = true;
+  replacement.started = false;
+  const delay = run.rtcRetryDelay = Math.min((run.rtcRetryDelay || 500) * 2, 8000);
+  console.log(`RTC REPLACE RETRY generation=${run.rtcGeneration} reason=${reason} delay=${delay}`);
+  replacement.timer = setTimeout(() => {
+    if (run.rtcReplacement !== replacement) return;
+    run.rtcReplacement = null;
+    run.rtcReplacementRequested = true;
+    maybeReplaceRtcTransport(roomId, runId, run);
+  }, delay);
   replacement.timer.unref();
-  broadcastSignal(run, {type:'rtc-replacing', generation});
+}
+
+async function replaceRtcTransport(roomId, runId, run) {
+  const generation = ++run.rtcGeneration;
+  const wait = run.rtcWaitClients.size === 2;
+  const replacement = {ready:new Set(), started:false, nat4:null, timer:null, wait, retrying:false};
+  run.rtcReplacement = replacement;
+  replacement.timer = setTimeout(() => {
+    if (run.rtcReplacement === replacement) retryRtcReplacement(roomId, runId, run, 'timeout');
+  }, 15000);
+  replacement.timer.unref();
+  broadcastSignal(run, {type:'rtc-replacing', generation, ...(wait && {rtcWait:true})});
   let grant;
   if (run.swarmDirectPlayer != null) {
     run.swarmGrant = allocateDesktopSwarm(run);
     grant = await run.swarmGrant;
   }
-  if (run.rtcReplacement !== replacement || run.ended) return;
+  if (run.rtcReplacement !== replacement || replacement.retrying || run.ended) return;
   const addresses = [0, 1].map(seat => run.signalClients.get(seat)?.relayAddress);
   replacement.nat4 = nat4ExchangeFor(run, addresses, (from, signal) => {
+      if (run.rtcReplacement !== replacement || replacement.retrying) return;
       const target = run.signalClients.get(1 - from);
       if (target) sendSignal(target, {type:'signal', from, generation, ...signal});
   });
   replacement.started = true;
-  for (const [seat, socket] of run.signalClients)
+  for (const [seat, socket] of run.signalClients) {
+    const seatGrant = seat === run.swarmDirectPlayer ? grant : undefined;
     sendSignal(socket, {type:'rtc-replace', generation,
-      ...(seat === run.swarmDirectPlayer && grant ? {swarmGrant:grant} : {})});
+      ...(wait && {rtcWait:true, ...peerIceSettings(roomId, runId, run, seat, socket, seatGrant)}),
+      ...(seatGrant && {swarmGrant:seatGrant})});
+  }
 }
 
 function maybeReplaceRtcTransport(roomId, runId, run) {
@@ -1237,7 +1277,11 @@ function maybeReplaceRtcTransport(roomId, runId, run) {
   run.swarmSurvey?.close();
   run.swarmSurvey = null;
   console.log(`RTC REPLACE room=${roomId} run=${runId} generation=${run.rtcGeneration + 1}`);
-  void replaceRtcTransport(run).catch(() => failRtcReplacement(run, 'setup'));
+  const attempt = replaceRtcTransport(roomId, runId, run);
+  const replacement = run.rtcReplacement;
+  void attempt.catch(() => {
+    if (run.rtcReplacement === replacement) failRtcReplacement(run, 'setup');
+  });
 }
 
 function allocateDesktopSwarm(run) {
@@ -1431,6 +1475,25 @@ function startNativeUdp(roomId, runId, room, run) {
   state.timer.unref();
 }
 
+function peerIceSettings(roomId, runId, run, seat, target, grant) {
+  const relayOnly = run.initialIceRoute === 'swarm' || run.initialIceRoute === 'turn';
+  const observeStun = !relayOnly && run.rtcReplacementAllowed && nat4Observers.length > 0 && !nat4PortSteps.has(target.relayAddress);
+  const stun = relayOnly ? [] : observeStun ? nat4Observers : stunUrls;
+  const unavailableSwarm = run.initialIceRoute === 'swarm' && !swarmAvailable;
+  const directPrimary = run.onDemandTurn && !run.turnMode;
+  const iceServers = grant || directPrimary || run.initialIceRoute === 'direct' || unavailableSwarm
+    ? (stun.length ? [{urls:stun}] : [])
+    : iceServersFor(roomId, runId, seat, run.swarm, run.swarmWorkers?.[seat], stun);
+  return {
+    iceServers,
+    ...(directPrimary ? {turnMode:'direct'} : run.turnMode ? {turnMode:run.turnMode} : {}),
+    ...(run.onDemandTurn ? {onDemandTurn:true} : {}),
+    ...(relayOnly ? {initialIceRelayOnly:true} : {}),
+    ...(run.initialIceRoute || run.swarm ? {fallbackIceServers:iceServersFor(roomId, runId + '-backup', seat)} : {}),
+    ...(observeStun ? {nat4Observers} : {}),
+  };
+}
+
 async function handleSignalConnection(socket, roomId, runId, player, playerCount) {
   const room = getRoom(roomId, socket);
   if (!room) return;
@@ -1517,7 +1580,7 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
         return;
       }
       if (message.type === 'rtc-startup-selected') {
-        if (message.rtcReplace === true && run.rtcReplacementAllowed) run.rtcReplacementClients.add(player);
+        recordRtcReplacementSupport(run, player, message);
         if (message.rtcRouteSurvey === true && canSurveyRoutes(run)) {
           run.rtcSurveyClients ??= new Set();
           run.rtcSurveyClients.add(player);
@@ -1598,7 +1661,7 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
       if (message.observer != null && (!signal.candidate || signal.description || !nat4Observers.includes(message.observer)))
         return;
       if (run.rtcGeneration) {
-        if (run.ended || message.generation !== run.rtcGeneration) return;
+        if (run.ended || run.rtcReplacement?.retrying || message.generation !== run.rtcGeneration) return;
         const exchange = run.rtcReplacement?.nat4;
         if (exchange) exchange.send(player, observation);
         else if (message.observer == null) sendSignal(target, {type:'signal', from:player, generation:run.rtcGeneration, ...signal});
@@ -1625,11 +1688,12 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
           clearTimeout(replacement.timer);
           replacement.nat4?.close();
           run.rtcReplacement = null;
+          run.rtcRetryDelay = 0;
           broadcastSignal(run, {type:'rtc-replaced', generation:run.rtcGeneration});
         }
         return;
       }
-      if (message.rtcReplace === true && run.rtcReplacementAllowed) run.rtcReplacementClients.add(player);
+      recordRtcReplacementSupport(run, player, message);
       if (message.rtcRouteSurvey === true && canSurveyRoutes(run)) {
         run.rtcSurveyClients ??= new Set();
         run.rtcSurveyClients.add(player);
@@ -1650,7 +1714,7 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
     }
     if (message.type === 'rtc-replace-failed' && run.signalClients.get(player) === socket &&
         message.generation === run.rtcGeneration) {
-      failRtcReplacement(run, `player-${player}`);
+      retryRtcReplacement(roomId, runId, run, `player-${player}`);
       return;
     }
     if (message.type === 'ice-restart-request' && run.route === 'rtc') {
@@ -1745,29 +1809,16 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
         if (seat !== player) announced.push(target);
         continue;
       }
-      const relayOnly = run.initialIceRoute === 'swarm' || run.initialIceRoute === 'turn';
-      const observeStun = !relayOnly && run.rtcReplacementAllowed && nat4Observers.length > 0 && !nat4PortSteps.has(target.relayAddress);
-      const stun = relayOnly ? [] : observeStun ? nat4Observers : stunUrls;
       const grant = run.swarm ? target.initialSwarmGrant : undefined;
-      const unavailableSwarm = run.initialIceRoute === 'swarm' && !swarmAvailable;
-      const directPrimary = run.onDemandTurn && !run.turnMode;
-      const iceServers = grant || directPrimary || run.initialIceRoute === 'direct' || unavailableSwarm
-        ? (stun.length ? [{urls:stun}] : [])
-        : iceServersFor(roomId, runId, seat, run.swarm, run.swarmWorkers?.[seat], stun);
       target.peersAnnounced = true;
       sendSignal(target, {
         type: 'peers',
         peers: [...run.signalClients.keys()].filter(peer => peer !== seat),
         route: run.route,
-        iceServers,
-        ...(directPrimary ? {turnMode:'direct'} : run.turnMode ? {turnMode:run.turnMode} : {}),
-        ...(run.onDemandTurn ? {onDemandTurn:true} : {}),
-        ...(relayOnly ? {initialIceRelayOnly:true} : {}),
-        ...(run.initialIceRoute || run.swarm ? {fallbackIceServers:iceServersFor(roomId, runId + '-backup', seat)} : {}),
+        ...peerIceSettings(roomId, runId, run, seat, target, grant),
         ...(canSurveyRoutes(run) ? {adaptiveSwarm:true, initialSwarmWorker:run.swarmWorkers?.[seat],
           ...(run.surveyInitialSwarm && {surveyInitialSwarm:true})} : {}),
         ...(grant ? {swarmGrant:grant} : {}),
-        ...(observeStun ? {nat4Observers} : {}),
         ...(run.rtcReplacementClients.size === 2 ? {rtcReplace:true} : {}),
         ...(roomId.startsWith('th09mp-') && run.memberIds ? {th09MatchReport:true, th09ReplayUpload:!!competitionRounds} : {}),
       });
@@ -1801,6 +1852,53 @@ function startupRoutes() {
 
 function swarmProbeWorkers(room) {
   return room.lobby.playerCount === 2 && swarmAvailable ? swarmWorkers.current().slice(0, 24) : [];
+}
+
+// A site's current publication may change after both players clicked Ready.
+// Keep the run unallocated until each capable player can still open the
+// agreed program. A check belongs to one set of seats and connections.
+function cancelProgramCheck(room) {
+  if (!room.programCheck) return;
+  clearTimeout(room.programCheck.timer);
+  delete room.programCheck;
+}
+
+function checkLobbyProgram(room, seats, runtimeGeneration, start) {
+  if (room.programCheck) return;
+  const pending = new Set(seats.filter(seat => seat.programCheck).map(seat => seat.clientId));
+  if (!runtimeGeneration || !pending.size) return start();
+  const sockets = seats.map(seat => room.lobbyClients.get(seat.clientId));
+  const {settingsVersion, startSerial} = room.lobby;
+  const id = randomUUID();
+  const current = () => rooms.get(room.id) === room && room.lobby.phase === 'lobby' &&
+    room.lobby.settingsVersion === settingsVersion && room.lobby.startSerial === startSerial &&
+    room.lobby.playerCount === seats.length && seats.every((seat, i) =>
+      room.lobby.seats[i] === seat && seat.ready && seat.readyVersion === settingsVersion &&
+      seat.runtimeGeneration === runtimeGeneration && (!seat.resource || seat.resource.status === 'ready') &&
+      room.lobbyClients.get(seat.clientId) === sockets[i] && sockets[i].readyState === WebSocket.OPEN);
+  function finish(ok) {
+    if (room.programCheck?.id !== id) return;
+    cancelProgramCheck(room);
+    if (!current()) return;
+    if (ok) return start();
+    invalidateLobbyReady(room);
+    broadcastLobby(room);
+    for (const socket of sockets) sendLobby(socket, {type:'error', code:'runtime-version',
+      error:'无法核实本局已确认的游戏运行包，请重新准备。'});
+  }
+  const timer = setTimeout(() => finish(false), 60000);
+  timer.unref();
+  room.programCheck = {
+    timer, id, current,
+    respond(clientId, message) {
+      if (message.id !== id || !pending.delete(clientId)) return;
+      if (message.ok !== true || !pending.size) finish(message.ok === true);
+    },
+  };
+  for (const clientId of pending) sendLobby(room.lobbyClients.get(clientId), {
+    type:'verify-program', id, roomInstance:room.roomInstance,
+    settingsVersion, serial:startSerial + 1, runtimeGeneration,
+  });
 }
 
 function startLobbyRun(room, activeSeats, runtimeGeneration, restartFrom) {
@@ -2068,6 +2166,7 @@ function sendRoomMessage(room, message) {
 }
 
 function broadcastLobby(room, payload = null) {
+  if (room.programCheck && !room.programCheck.current()) cancelProgramCheck(room);
   reconcileDuel(room);
   lobbyBroadcaster.publish(room, payload);
 }
@@ -2189,6 +2288,7 @@ function switchLobbyProduct(room, product) {
   if (!code || typeof product !== 'string' || !multiplayerConfigForProduct(product)) return false;
   const targetId = `${product}-${code}`;
   if (rooms.has(targetId) || !abuseGuard.moveRoom(room.id, targetId)) return false;
+  cancelProgramCheck(room);
   const next = newRoom(targetId, room);
   const previous = room.lobby;
   next.lobby.visibility = previous.visibility;
@@ -2416,7 +2516,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
   sendLobby(socket, {
     type: 'state',
     room: lobbySnapshot(room),
-    roomDirectory: { version: 1, controlModes: true, runtimeVersions: true, runReturn: true, restartVote: true, globalRoomCodes: !!code },
+    roomDirectory: { version: 1, controlModes: true, runtimeVersions: true, programCheck: true, runReturn: true, restartVote: true, globalRoomCodes: !!code },
     roomActions: 1,
     roomHandoff: 1,
     roomNames: !!nicknameService,
@@ -2840,6 +2940,10 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       });
       return;
     }
+    if (message.type === 'program-checked') {
+      room.programCheck?.respond(clientId, message);
+      return;
+    }
     if (message.type === 'resources-changed' && (seat >= 0 || room.lobby.spectators.has(clientId))) {
       if (room.lobby.phase === 'lobby') {
         invalidateLobbyReady(room);
@@ -3041,6 +3145,13 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       return;
     }
     if (message.type === 'set-ready') {
+      // Acknowledge the current state without applying an older click, even
+      // when the owner restored the previous rules. Older clients omit it.
+      if (message.ready && message.settingsVersion !== undefined &&
+          message.settingsVersion !== room.lobby.settingsVersion) {
+        sendLobby(socket, {type: 'state', room: lobbySnapshot(room)});
+        return;
+      }
       // runtimeGeneration identifies gameplay compatibility across verified builds.
       // Once declared, every ready player must supply the same protocol identity.
       const generation = message.runtimeGeneration;
@@ -3082,6 +3193,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
         occupant.preferSwarm = swarmAvailable && message.preferSwarm;
       const wasReady = occupant.ready && occupant.readyVersion === room.lobby.settingsVersion;
       occupant.ready = !!message.ready;
+      occupant.programCheck = occupant.ready && !!generation && message.programCheck === true;
       if (message.ready) occupant.runtimeGeneration = generation;
       occupant.readyVersion = occupant.ready ? room.lobby.settingsVersion : 0;
       broadcastLobby(room);
@@ -3334,15 +3446,17 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
         sendLobby(socket, { type: 'error', error: 'invalid input timing' });
         return;
       }
-      const rollback = !!room.multiplayer && timingPolicy.rollback && adonisMode !== 1;
-      room.lobby.inputDelay = rollback ? 0 : inputDelay;
-      room.lobby.adonisMode = rollback ? 0 : adonisMode;
-      room.lobby.inputDelayAuto = rollback ? false : inputDelayAuto;
-      room.lobby.predictionReserve = predictionReserve;
-      room.lobby.timing = null;
-      if (room.multiplayer?.inputTiming?.fixedStartPrediction) room.lobby.predictionLimit = rollback ? timingPolicy.predictionLimit : 0;
-      else if (configurablePredictionLimit != null) room.lobby.predictionLimit = predictionLimit;
-      startLobbyRun(room, activeSeats, runtimeGeneration);
+      checkLobbyProgram(room, activeSeats, runtimeGeneration, () => {
+        const rollback = !!room.multiplayer && timingPolicy.rollback && adonisMode !== 1;
+        room.lobby.inputDelay = rollback ? 0 : inputDelay;
+        room.lobby.adonisMode = rollback ? 0 : adonisMode;
+        room.lobby.inputDelayAuto = rollback ? false : inputDelayAuto;
+        room.lobby.predictionReserve = predictionReserve;
+        room.lobby.timing = null;
+        if (room.multiplayer?.inputTiming?.fixedStartPrediction) room.lobby.predictionLimit = rollback ? timingPolicy.predictionLimit : 0;
+        else if (configurablePredictionLimit != null) room.lobby.predictionLimit = predictionLimit;
+        startLobbyRun(room, activeSeats, runtimeGeneration);
+      });
       return;
     }
     sendLobby(socket, { type: 'error', error: 'unknown lobby message' });
@@ -3351,6 +3465,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
   socket.on('close', (code, reason) => {
     if (room.lobbyClients.get(clientId) === socket) {
       room.lobbyClients.delete(clientId);
+      if (lobbySeatOf(room, clientId) >= 0) cancelProgramCheck(room);
       if (lobbySeatOf(room, clientId) >= 0)
         finishRestartVote(room, room.runs.get(String(room.lobby.startSerial)), 'cancelled');
       listenTogether?.disconnect(room, clientId);

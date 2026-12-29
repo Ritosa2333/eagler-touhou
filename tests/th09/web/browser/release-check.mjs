@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {releaseServer} from '../scripts/release-server.mjs';
+import {legacySite,releaseServer} from '../scripts/release-server.mjs';
 import {launchBrowser} from '../../../../tools/browser/launch.mjs';
-const output=fileURLToPath(new URL('../../../../ports/th09/web/artifacts/sdl-release/verification/',import.meta.url));mkdirSync(output,{recursive:true});
-const run=await releaseServer({root:fileURLToPath(new URL('../../../../ports/th09/web/artifacts/sdl-release/site',import.meta.url)),port:0}),browser=await launchBrowser({args:['--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']}),context=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true,deviceScaleFactor:2}),page=await context.newPage(),errors=[],states=[];
+const site=legacySite();
+const output=process.env.TH09_TEST_OUTPUT?process.env.TH09_TEST_OUTPUT+'/':fileURLToPath(new URL('../../../../ports/th09/web/artifacts/sdl-release/verification/',import.meta.url));mkdirSync(output,{recursive:true});
+const run=await releaseServer({root:site,port:0}),browser=await launchBrowser({args:['--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']}),context=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true,deviceScaleFactor:2}),page=await context.newPage(),errors=[],states=[];
 page.on('pageerror',e=>errors.push(e.stack));page.on('console',e=>{if(e.type()==='error')errors.push(e.text());});
 const launch=async()=>{await page.goto(run.url+'/app/th09.html');await page.locator('#start').tap();await page.waitForFunction(()=>window.__th09Runtime,null,{timeout:120000});await page.waitForFunction(()=>__th09Runtime.status().title[0]>30);};
 try{

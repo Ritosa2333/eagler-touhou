@@ -81,6 +81,7 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
     std::string initialRelayRoute;
     bool adaptiveActive = false;
     bool replacementRequested = false;
+    bool waitForRetry = false, failureReported = false;
     unsigned generation = 0;
     IceTraffic outgoingIce, incomingIce;
     Clock::time_point iceStarted{}, firstRemoteSdp{}, firstLocalSdp{};
@@ -97,6 +98,22 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
     void requestReplacement()
     {
         if (socket->IsOpen()) send({{"type", "rtc-replace-request"}, {"generation", generation}});
+    }
+
+    void replacementFailed()
+    {
+        if (!failureReported && socket->IsOpen()) {
+            failureReported = true;
+            send({{"type", "rtc-replace-failed"}, {"generation", generation}});
+        }
+        // Only the relay can authorize another attempt for both seats.
+        // A closed signaling socket still ends an in-progress replacement.
+        if (!waitForRetry || !socket->IsOpen()) {
+            error = "WebRTC transport replacement failed";
+            return;
+        }
+        ready = false;
+        if (transport) retireTransport(std::move(transport), std::move(adaptive));
     }
 
     void createTransport(const Json &message, const std::atomic_bool* cancelled)
@@ -158,6 +175,18 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
     }
 
     void receiveRoute(const Json &message, const std::string &type, const std::atomic_bool *cancelled) override
+    {
+        try {
+            receiveRtc(message, type, cancelled);
+        } catch (const std::exception &) {
+            // A failed ICE setup or SDP exchange belongs to this attempt.
+            // Protocol and service errors outside the replacement still end the run.
+            if (!replacing || !waitForRetry || (type != "rtc-replace" && type != "signal")) throw;
+            replacementFailed();
+        }
+    }
+
+    void receiveRtc(const Json &message, const std::string &type, const std::atomic_bool *cancelled)
     {
         if (type == "peers") {
             if (route && message.value("route", Json(nullptr)) != "rtc") {
@@ -224,8 +253,10 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
                 }
             }
             startupTurnIce = Json::array();
-            send({{"type", "rtc-startup-selected"}, {"serial", serial}, {"rtcReplace", true},
-                {"rtcRouteSurvey", adaptiveSwarm}});
+            Json selected{{"type", "rtc-startup-selected"}, {"serial", serial}, {"rtcReplace", true},
+                {"rtcRouteSurvey", adaptiveSwarm}};
+            if (waitOnInputLoss) selected["rtcWait"] = true;
+            send(selected);
         } else if ((type == "rtc-standby" || type == "rtc-standby-signal") && adaptive &&
                    (startupActive || (adaptiveSwarm && route)) && !preferTurn &&
                    !replacing && message.value("generation", 0u) == generation) {
@@ -249,16 +280,21 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
         } else if (type == "rtc-replacing" && route && replaceCapable && message.value("generation", 0u) == generation + 1) {
             ++generation;
             replacing = true;
-            replacementRequested = false;
+            replacementRequested = failureReported = false;
+            waitForRetry = waitOnInputLoss && count == 2 && message.value("rtcWait", false);
             ready = false;
             deadline = Clock::now() + std::chrono::seconds(17);
             std::fprintf(stderr, "Replacing WebRTC transport (generation %u)\n", generation);
             retireTransport(std::move(transport), std::move(adaptive));
         } else if (type == "rtc-replace" && replacing && !transport && message.value("generation", 0u) == generation) {
+            if (replacementRequested || failureReported) return;
+            waitForRetry |= waitOnInputLoss && count == 2 && message.value("rtcWait", false);
+            if (message.contains("iceServers")) iceServers = message.at("iceServers");
+            if (message.contains("fallbackIceServers")) fallbackIceServers = message.at("fallbackIceServers");
             createTransport(message, cancelled);
             if (transport) transport->AddPeer(1 - player);
         } else if (type == "rtc-replaced" && replacing && ready && message.value("generation", 0u) == generation) {
-            replacing = false;
+            replacing = waitForRetry = false;
             std::fprintf(stderr, "WebRTC transport restored (generation %u)\n", generation);
         } else if (type == "rtc-replace-failed" && replacing && message.value("generation", 0u) == generation) {
             error = "WebRTC transport replacement failed";
@@ -319,6 +355,7 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
                 if (state.generation) ready["generation"] = state.generation;
                 else {
                     ready["rtcReplace"] = state.count == 2;
+                    if (state.count == 2 && state.waitOnInputLoss) ready["rtcWait"] = true;
                     if (state.adaptiveSwarm && state.adaptive && !state.preferTurn) ready["rtcRouteSurvey"] = true;
                 }
                 if (state.localSwarm) {
@@ -331,8 +368,10 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
                 state.ready = true;
             }
         }
+        // Recovery temporarily closes the game's start gate. Keep probing
+        // the current and standby paths until one answers or recovery expires.
         if ((state.route || state.startupActive) && state.adaptive && !state.replacing)
-            state.adaptive->Pump(state.adaptiveActive);
+            state.adaptive->Pump(state.adaptiveActive || (state.waitOnInputLoss && state.adaptive->Recovering()));
         const auto *active = state.Active();
         const bool adaptiveFailed = state.adaptive && state.adaptive->Failed();
         const bool silentStall = state.adaptive && state.adaptive->Stalled();
@@ -345,10 +384,9 @@ struct NativeRoomTransport::Impl::Rtc final : Impl
                 state.startupPrimaryFailed = true;
             }
         } else if (state.replacing) {
-            if ((!state.replacementRequested && (state.socket->IsClosed() || unhealthy)) || Clock::now() >= state.deadline) {
-                if (state.socket->IsOpen()) state.send({{"type", "rtc-replace-failed"}, {"generation", state.generation}});
-                state.error = "WebRTC transport replacement failed";
-            }
+            if ((!state.replacementRequested && state.socket->IsClosed()) ||
+                (!state.failureReported && ((!state.replacementRequested && unhealthy) || Clock::now() >= state.deadline)))
+                state.replacementFailed();
         } else if (state.route && unhealthy && state.adaptive && state.adaptive->Recover()) {
             state.departureDeadline = {};
             return;

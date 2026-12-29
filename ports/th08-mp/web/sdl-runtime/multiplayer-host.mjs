@@ -113,4 +113,5 @@ export function updateNetworkDiagnostics(core,app,target=globalThis) {
   if(s[2])target.__eaglerNetplayLanActive=false;
  }
  if(driver[2]){target.__eaglerNetplayFailed=true;target.__eaglerNetplayError=networkError(core,app);}
+ return state[11]===1&&!driver[2];
 }

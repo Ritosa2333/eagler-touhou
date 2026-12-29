@@ -190,21 +190,26 @@ function validateCases(result,legacyMode){
 try{
     receipt.compiler=checkedCommand('compiler-version',['--version']).trim();
     // Require that this negative control isolates exactly the allocation
-    // barrier against its real pre-change files; normalize line endings only
-    // for this textual diff, while all inventories/pins retain raw byte hashes.
+    // barrier against its real pre-change files. The port now wraps the same
+    // trap in the shared compiler header. Build the expected source from the
+    // pinned bytes with that exact spelling. Compile the original unmodified.
     const hookDeclaration = "#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY\n    // MP allocation barrier, before any new callback payload is cleared.\n    // The owner latches journal failure; this is not a nullable allocation.\n    virtual void preserve_callback_entry(UpdateChainEntry*){}\n#endif\n";
     const allocationReplacement = "    auto* entry=static_cast<UpdateChainEntry*>(rollback_entries.allocate(sizeof(UpdateChainEntry)));\n    if(!entry)return nullptr; // Preserve the existing exhausted-pool result.\n    // Metadata was captured at BeginFrame. An initially dormant slot still\n    // needs its complete preimage before calloc semantics clear the payload.\n    // A journal failure is sticky and rejects EndFrame; as with ANM first\n    // writes, allocation itself remains non-null and may finish initialization.\n    receiver.preserve_callback_entry(entry);\n    std::memset(entry,0,sizeof(UpdateChainEntry));\n    return entry;";
     const header=normalized(readFileSync(resolve(platform,'Callbacks.hpp'),'utf8'));
     const source=normalized(readFileSync(resolve(platform,'Callbacks.cpp'),'utf8'));
-    requireCondition(replaceOnce(header,hookDeclaration,'','header hook')===normalized(LEGACY_HEADER),
+    const intrinsics='#include <eagler/compiler/Intrinsics.hpp>\n';
+    const withTraps=text=>normalized(text).replaceAll('__builtin_trap()', 'eagler::compiler::Trap()');
+    const expectedHeader=replaceOnce(withTraps(LEGACY_HEADER),'#pragma once\n','#pragma once\n'+intrinsics,'trap include');
+    const expectedSource=intrinsics+withTraps(LEGACY_SOURCE);
+    requireCondition(replaceOnce(header,hookDeclaration,'','header hook')===expectedHeader,
         'Current Callbacks.hpp has changes beyond the pinned allocation barrier');
     const restoredInclude=replaceOnce(source,'#include <cstring>\n','','cstring include');
     const restored=replaceOnce(restoredInclude,allocationReplacement,
         '    return static_cast<UpdateChainEntry*>(rollback_entries.allocate(sizeof(UpdateChainEntry),true));',
         'allocator barrier');
-    requireCondition(restored===normalized(LEGACY_SOURCE),
+    requireCondition(restored===expectedSource,
         'Current Callbacks.cpp has changes beyond the pinned allocation barrier');
-    receipt.sourceDiffScope='Only MP receiver hook, explicit cstring include and allocate-before-preserve-before-original-clear; exact pre-change text after reversing those edits (line endings normalized solely for this comparison).';
+    receipt.sourceDiffScope='Only shared compiler trap wrapper, MP receiver hook, explicit cstring include and allocate-before-preserve-before-original-clear; exact pre-change text after reversing those edits (line endings normalized solely for this comparison).';
     for(const unit of units)
         checkedCommand('discover-'+unit.name,[...unit.flags,'-MM','-MF',unit.discovery,'-MT','source',unit.source]);
     const before=inventory(dependencyPaths(units.map(unit=>unit.discovery)));

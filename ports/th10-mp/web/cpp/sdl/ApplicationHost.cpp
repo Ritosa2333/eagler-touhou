@@ -338,6 +338,15 @@ bool frame(double timestamp,void* epoch){
         const double deadline=host_clock_ms()+2.;
         do{application->world->advance_loading_step();}while(application->world->loading&&host_clock_ms()<deadline);
         application->sync_views();
+#ifdef __ANDROID__
+        // A single loading owner can outlast Android's surface teardown.
+        // Let SDL release or restore the EGL context before the next draw.
+        SDL_PumpEvents();
+        if(!SDL_GL_GetCurrentContext()||SDL_HasEvent(SDL_EVENT_RENDER_DEVICE_RESET)){
+            timing.finish(0,CallbackTimingExit::Loading);
+            return true; // The outer lifecycle pump owns suspension and reset.
+        }
+#endif
         timing.add(CallbackTiming::LoadingWork,loading_started);
         if(application->world->loading){
             const double present_started=timing.start();
@@ -474,18 +483,16 @@ bool frame(double timestamp,void* epoch){
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     if(rollback_clock&&!unfinished_accounted&&completed<offered)
         network_schedule.defer(offered-completed);
-    // Spectator backlog is confirmed history, separate from live recovery.
-    if(!rollback_clock&&tick_due){
-        for(th10::u32 i=1;!result&&application->multiplayer_spectator_catchup_budget()>1&&
-            Netplay::FrameBudget::CanStartTick(i,std::uint64_t(std::max(0.,host_clock_ms()-callback_begin)*1.e6));++i){
-            const auto before=runtime.LastSimulatedFrame();
-            const double step_started=timing.start();
-            work_timing::InputRegion work_input;
-            result=application->step(true,callback_begin);
-            timing.step(step_started,step_started,true);
-            work_input.Close();
-            if(runtime.LastSimulatedFrame()!=before+1u)break;
-        }
+    // The stage player consumes up to four confirmed packets per step and
+    // yields after 4 ms. Allow one extra batch within the host's 8 ms start
+    // budget. Its position is independent of the rollback core's last frame.
+    if(!rollback_clock&&tick_due&&!result&&application->multiplayer_spectator_catchup_budget()>1&&
+       Netplay::FrameBudget::CanStartTick(1,std::uint64_t(std::max(0.,host_clock_ms()-callback_begin)*1.e6))){
+        const double step_started=timing.start();
+        work_timing::InputRegion work_input;
+        result=application->step(true,callback_begin);
+        timing.step(step_started,step_started,true);
+        work_input.Close();
     }
 #endif
     const double present_started=timing.start();

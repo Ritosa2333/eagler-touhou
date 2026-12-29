@@ -19,7 +19,7 @@ int main(int argc, char **argv) try {
     // each exchange and waits for the peer to consume the final control.
     const bool initiator = udp && local == 0;
     Room room;
-    room.Connect(argv[1], "th09", local, 2, false, {}, {true, false});
+    room.Connect(argv[1], "th09", local, 2, false, {}, Netplay::RoomCapabilities::InteractiveUdp(false));
     unsigned expected = 1;
     bool started = false;
     const auto send = [&](unsigned sequence) {

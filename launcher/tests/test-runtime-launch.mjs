@@ -130,6 +130,44 @@ assert.equal(currentMp.generation,B.descriptor.generation,'stale worker result i
 assert.equal(currentMp.checkForUpdate,undefined);
 assert.equal(messages.some(value=>value.localOnly),false,'MP has no offline-first shortcut');
 await assert.rejects(prepareRuntimeLaunch(root+'game.html',{baseUrl,fetchImpl,worker,requireCurrent:true,expectedGeneration:A.descriptor.generation}),/双方重新准备/);
+// A synchronized room may keep its agreed program after publication advances.
+// Never tell the worker to promote an older set for the next ordinary launch.
+const agreed={baseUrl,fetchImpl,worker:null,requireCurrent:true,expectedGeneration:A.descriptor.generation,agreedRoom:true};
+const hostEntry=root+B.descriptor.generation+'/game.html?hosted=1';
+requests.length=0;
+const pinned=await prepareRuntimeLaunch(hostEntry,agreed);
+assert.equal(pinned.generation,A.descriptor.generation);
+assert.equal(pinned.url,new URL(root+A.descriptor.generation+'/game.html?hosted=1',baseUrl).href);
+assert.deepEqual(requests.slice(1).map(r=>new URL(r.url).pathname.split('/').at(-1)),Object.keys(A.bodies));
+assert.equal(requests.some(r=>r.url.includes(B.descriptor.generation)),false);
+await assert.rejects(prepareRuntimeLaunch(hostEntry,{...agreed,expectedGeneration:undefined}),/Invalid agreed/);
+await assert.rejects(prepareRuntimeLaunch(hostEntry,{...agreed,exclude:[A.descriptor.generation]}));
+await assert.rejects(prepareRuntimeLaunch(hostEntry,{...agreed,expectedGeneration:hash('unpublished')}),/更新/);
+await assert.rejects(prepareRuntimeLaunch(hostEntry,{...agreed,fetchImpl:(url,options)=>
+  url.endsWith('/game.wasm')?new Response('wasm b'):fetchImpl(url,options)}),/integrity mismatch/);
+requests.length=0;
+const exactWorker={postMessage(data,[port]){
+  if(data.type===RUNTIME_CAPABILITIES){port.postMessage({ok:true,protocol:RUNTIME_CACHE_PROTOCOL,localOnly:true});return;}
+  assert.equal(data.type,RUNTIME_PREPARE);
+  assert.equal(data.localOnly,true);
+  assert.deepEqual(data.exclude,[B.descriptor.generation]);
+  port.postMessage({ok:true,protocol:RUNTIME_CACHE_PROTOCOL,cached:true,generation:A.descriptor.generation,entry:root+A.descriptor.generation+'/game.html'});
+}};
+assert.equal((await prepareRuntimeLaunch(hostEntry,{...agreed,worker:exactWorker})).cached,true);
+assert.equal(requests.length,1,'a complete old snapshot still requires the online manifest');
+const inconsistent=structuredClone(manifest);
+inconsistent.groups[0].previous[0].files[0].sha256=hash('stale');
+await assert.rejects(prepareRuntimeLaunch(hostEntry,{...agreed,worker:exactWorker,
+  fetchImpl:async()=>new Response(JSON.stringify(inconsistent))}),/identity mismatch/);
+const promotions=[];
+const newerWorker={postMessage(data,[port]){
+  if(data.type===RUNTIME_CAPABILITIES){port.postMessage({ok:true,protocol:RUNTIME_CACHE_PROTOCOL,localOnly:true,importFiles:true});return;}
+  if(!data.localOnly)promotions.push(data.type);
+  port.postMessage({ok:true,protocol:RUNTIME_CACHE_PROTOCOL,cached:true,generation:B.descriptor.generation,entry:root+B.descriptor.generation+'/game.html'});
+}};
+assert.equal((await prepareRuntimeLaunch(hostEntry,{...agreed,worker:newerWorker})).generation,A.descriptor.generation);
+assert.deepEqual(promotions,[]);
+assert.equal((await prepareRuntimeLaunch(hostEntry,{baseUrl,fetchImpl,worker:newerWorker})).generation,B.descriptor.generation);
 offline=true;messages.length=0;
 await assert.rejects(prepareRuntimeLaunch(root+'game.html',{baseUrl,fetchImpl,worker,requireCurrent:true}),/版本检查失败/);
 assert.equal(messages.some(value=>value.type===RUNTIME_PREPARE),false,'offline MP must not open a cached older program');

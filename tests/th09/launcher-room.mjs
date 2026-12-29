@@ -27,6 +27,7 @@ mkdirSync(work);
 const children=[], sockets=[];
 const linux=process.platform==='linux', displays=[];
 const stallGuest=process.argv.includes('--stall-guest');
+const playToResult=process.argv.includes('--settlement');
 if (stallGuest) assert.ok(linux, '--stall-guest requires a Linux guest process');
 function profile(save) {
     return linux ? {HOME:save,XDG_CONFIG_HOME:join(save,'config'),XDG_DATA_HOME:join(save,'data'),
@@ -93,7 +94,7 @@ async function post(ref,message,key=0,lparam=0) {
             return;
         }
         const action = [0x104,0x100].includes(message) ? 'keydown' : 'keyup';
-        const keys = {18:'Alt_L',49:'1',90:'z'};
+        const keys = {16:'Shift_L',18:'Alt_L',37:'Left',49:'1',90:'z'};
         const event=spawn('xdotool',['search','--onlyvisible','--pid',String(ref.process.pid),'windowfocus',action,keys[key]],{
             env:{...process.env,DISPLAY:ref.display}});
         const [status]=await once(event,'exit');
@@ -190,6 +191,26 @@ try {
     for(const ref of children) if(ref.process.exitCode===null) ref.process.kill();
 }
 
+// Observe a completed match through the spectator's lobby socket. The
+// watcher and both players still run the released host without test hooks.
+async function settleMatch(host) {
+    const totals = () => state(peers[2]).seats.slice(0,2).map(({stats}) => stats);
+    assert.ok(totals().every(stats=>stats.wins===0 && stats.losses===0));
+    const deadline = Date.now()+540000;
+    while (!totals().some(stats=>stats.wins)) {
+        assert.ok(Date.now()<deadline, 'No match result reached the spectator');
+        await post(host,0x100,90,0x002c0001);
+        await sleep(1200);
+        await post(host,0x101,90,0xc02c0001);
+        await sleep(150);
+    }
+    const score = totals();
+    assert.equal(score[0].wins+score[1].wins,1);
+    assert.equal(score[0].wins,score[1].losses);
+    assert.equal(score[1].wins,score[0].losses);
+    return score;
+}
+
 async function play(base,run) {
     const [host,guest]=peers;
     await until(()=>state(host)?.seats.slice(0,2).every(Boolean),'seats assigned');
@@ -237,6 +258,15 @@ async function play(base,run) {
     assert.ok(received(),'guest receives the in-game HUD shortcut');
     await toggleChat();
     const guestHandoffMs=await takeRoom(1);
+    const settle=playToResult && run===1;
+    if (settle) {
+        // Hold Shift + Left during selection to lower the guest's health.
+        await post(clients[1],0x100,16,0x002a0001);
+        await post(clients[1],0x100,37,0x014b0001);
+        await sleep(2800);
+        await post(clients[1],0x101,37,0xc14b0001);
+        await post(clients[1],0x101,16,0xc02a0001);
+    }
     for(let tap=0;tap<8&&!clients.every(c=>c.log.includes('th09 confirmed'));tap++){
         for(const player of clients) await post(player,0x100,90,0x002c0001);
         await sleep(170);
@@ -278,6 +308,7 @@ async function play(base,run) {
         }
     },'spectator playback past match start',45000);
     clients.push(watcher);
+    const score=settle ? await settleMatch(clients[0]) : undefined;
     for(const target of clients)target.expectedExit=true;
     const hostLeavesFirst = process.argv.includes('--host-leaves-first');
     if (hostLeavesFirst) {
@@ -331,7 +362,7 @@ async function play(base,run) {
     for (const {frame,host,guest} of playerFrameHashes) assert.equal(host,guest,'Frame '+frame);
     if (stall) assert.ok(playerFrameHashes.some(({frame})=>frame>Math.max(...stall.frozen)),
         'no matching confirmed state after recovery');
-    const report={product,hostLeavesFirst,stall,playerFrameHashes,generation,realNativeProcesses:3,
+    const report={product,hostLeavesFirst,stall,score,playerFrameHashes,generation,realNativeProcesses:3,
         spectator,spectatorFrameCount:watcher.log.match(/th09 spectator frame (\d+)/g)?.at(-1),gameplayReady:true,serial:initial.serial,handoffMs,
         oldSocketClose,seatContinuous:true,handbackMs,guestHandoffMs,guestHandbackMs,
         frontendChatForwarded:true,hudShortcut:firstPhrase,returnedFromMatch:true,normalExitCodes:exits,

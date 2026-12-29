@@ -13,6 +13,7 @@
 #include <algorithm>
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 #include "../multiplayer/RecoveryBudget.hpp"
+#include <eagler/netplay/FrameBudget.hpp>
 #include "../multiplayer/LiveMotionObservation.hpp"
 #include "../multiplayer/CallbackWorkTiming.hpp"
 #include "../multiplayer/SpectatorStageState.hpp"
@@ -261,7 +262,16 @@ u32 Application::multiplayer_spectator_catchup_budget()const{
     if(!multiplayer_active()||!state.netplay_runtime.Spectator()||!world||world->loading)return 1;
     const auto& playback=state.netplay_runtime.StagePlaybackController();
     if(!state.netplay_runtime.StagePlaybackReady())return 1;
-    return playback.FastForwarding()?4:1;
+    if(playback.FastForwarding())return 4;
+    // Live seeks latch their target at click time. Input can keep arriving
+    // during the seek or in a burst after an upload stall. Once following,
+    // drain only the confirmed backlog, never accelerate manual playback.
+    if(!playback.Following()||playback.Seeking()||playback.Paused()||
+       playback.History().Ended()||playback.History().Waiting())return 1;
+    const auto position=playback.Position(),edge=playback.Edge();
+    // Leave normal jitter and its effects on the ordinary one-tick path.
+    // Start a batch only once a full catch-up window is outstanding.
+    return edge>position&&edge-position>=Netplay::FrameBudget::MaxCatchupTicks?4:1;
 }
 
 i32 Application::multiplayer_update(){
@@ -481,11 +491,13 @@ i32 Application::multiplayer_update(){
             return true;
         };
         const bool fast_forwarding=playback.FastForwarding();
+        const auto budget=multiplayer_spectator_catchup_budget();
         const auto tick=[&](const Netplay::SpectatorFramePacket& packet,bool){
             // The shared controller restores a new checkpoint before its first
             // input, including during uninterrupted live following.
             if(!world||world->loading||state.pending_screen!=value.screen)return false;
-            world->suppress_spectator_audio(fast_forwarding);
+            // Historical batches use the same effect gate as manual seeks.
+            world->suppress_spectator_audio(fast_forwarding||budget>1);
             if(!world->begin_netplay_frame(packet.frame)){
                 world->suppress_spectator_audio(false);return false;
             }
@@ -509,7 +521,7 @@ i32 Application::multiplayer_update(){
         const double catchupStarted=multiplayer_work_now();
         const bool stepped=playback.Step(restore,tick,[&]{
             return state.pending_screen!=value.screen||multiplayer_work_now()-catchupStarted>=4.0;
-        },multiplayer_spectator_catchup_budget());
+        },budget);
         if(error)return -1;
         if(world->error||world->backgrounds.error){
             multiplayer_fail("Advance restored spectator stage");return -1;
@@ -760,12 +772,19 @@ i32 Application::step(bool scheduled_tick,double callback_started){
     // subtraction in native double precision: the game's x87 single mode can
     // round a microsecond away after 32 seconds and accidentally skip a tick.
     if(scheduled_tick)clock.next_frame_time=time().to_double()-0.000001;
-    const i32 result=clock.step(loop);sync_views();
+    i32 result=clock.step(loop);sync_views();
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     if(multiplayer_replay_scope&&value.screen==4&&(!world||!world->actors.session))multiplayer_finish_replay();
     if(!multiplayer_replay_scope&&value.screen==4&&(!world||!world->actors.session)&&
-       state.multiplayer_session.started&&startup&&startup->scores)
+       state.multiplayer_session.started&&startup&&startup->scores){
         startup->scores->end_multiplayer();
+        // A player owns the results and replay menus after the final input.
+        // Return control to the room only once that player has left for the
+        // title. Startup, Retry, replay playback and spectators stay local.
+        const auto& runtime=state.netplay_runtime;
+        if(!result&&runtime.NetworkEnabled()&&runtime.Retired()&&!runtime.ReadOnly())
+            result=1;
+    }
     // Retail attract replays use the single-seat format. This also applies
     // after a live match returns to its local title with its setup retained.
     state.inactive_frames=0;

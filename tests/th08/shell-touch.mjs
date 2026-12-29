@@ -1,4 +1,4 @@
-import {multiplayerRuntimeIdentity} from '../../ports/th08-mp/web/sdl-runtime/multiplayer-host.mjs';
+import {multiplayerRuntimeIdentity,updateNetworkDiagnostics} from '../../ports/th08-mp/web/sdl-runtime/multiplayer-host.mjs';
 import test from 'node:test';
 import {checkKeyboardOwnership, controls, count, direct, events, gate, inputDuringWait, settle, shellPaths} from '../runtime/live-input.mjs';
 import assert from 'node:assert/strict';
@@ -56,7 +56,7 @@ async function harness({multiplayer=true,holdInitialization=false}={}){
     sdl_room_preview:()=>1,sdl_room_preview_ready:()=>1,
     sdl_room_return(){calls.push(['return']);return 1;},
     sdl_game_status:()=>64,sdl_stats:()=>128,sdl_audio_stats:()=>192,
-    multiplayer_netplay_status:()=>320,multiplayer_replay_status:()=>256,multiplayer_replay_request:()=>0,
+    multiplayer_netplay_status:()=>320,multiplayer_driver_status:()=>384,multiplayer_replay_status:()=>256,multiplayer_replay_request:()=>0,
     multiplayer_replay_viewer:()=>1,multiplayer_replay_reopen(){++native.reopens;heap[256/4+9]=0;begin();return 512;},
     multiplayer_local_player_visibility(){},
   };
@@ -94,7 +94,7 @@ async function harness({multiplayer=true,holdInitialization=false}={}){
       namespace:'/saves',root:()=>'/saves',relativeSave:path=>path};},migrateLegacySaves:async()=>{}},
     './multiplayer-host.mjs':{multiplayerRuntimeIdentity,validateMultiplayerOptions:options=>options.netplayMode==='lan'?
       {seed:1234,adonisMode:0,spectator:!!options.netplaySpectator}:null,
-      configureMultiplayer:async()=>{},updateNetworkDiagnostics(){},networkError:()=>''},
+      configureMultiplayer:async()=>{},updateNetworkDiagnostics:(core,app)=>updateNetworkDiagnostics(core,app,window),networkError:()=>''},
     './adonis-calibration.mjs':{createAdonisCalibration:()=>({stop(){},start(){},pump(){}})},
     './room-hud-bridge.mjs':{createRoomHudBridge:()=>null},
     './startup-branding.mjs':{installStartupBranding:async()=>{}},
@@ -240,6 +240,39 @@ test('real shell: letterbox pointers share lifecycle eligibility and cannot revi
   h.document.hidden=false;h.document.dispatchEvent({type:'visibilitychange'});await settle();
   pointer('pointermove',90);assert.equal(count(h,'touch'),2);
   pointer('pointerdown',60);assert.equal(count(h,'touch'),3);
+});
+
+test('TH08 returns to the lobby only after leaving the local results and replay menus',async()=>{
+  const h=await harness();
+  await h.ready();
+  await h.request({command:'configure',music:'none',options:{}});
+  await h.request({command:'prepare-room'});
+  const words=new Uint32Array(h.core.memory.buffer);
+  const finish=(scene,retired)=>{
+    words[h.core.sdl_game_status()/4]=scene;
+    words[h.core.multiplayer_netplay_status()/4+11]=Number(retired);
+    h.Module.runtimeFinish(0,1);
+  };
+  const start=async(launchSerial,spectator=false)=>{
+    await h.request({command:'configure',music:'none',options:{netplayMode:'lan',netplaySpectator:spectator}});
+    await h.request({command:'launch',launchSerial});
+    h.context.__eaglerPeerTransport={notifyRunDeparture(){h.calls.push(['depart']);}};
+  };
+  const returns=()=>h.notifications.filter(m=>m.event==='room-menu').map(m=>m.launchSerial);
+  await start(1);
+  finish(1,false);
+  for(const scene of [2,9,6,5])finish(scene,true);
+  await settle();
+  assert.deepEqual(returns(),[]);
+  finish(1,true);finish(1,true);
+  await until(()=>returns().length,'settled game returned to its room');
+  assert.deepEqual(returns(),[1]);
+  await start(2,true);
+  finish(1,true);
+  await settle();
+  assert.deepEqual(returns(),[1]);
+  assert.equal(count(h,'return'),1);
+  assert.equal(count(h,'depart'),0);
 });
 
 test('only an explicit departure from the active TH08 launch notifies its peer', async()=>{

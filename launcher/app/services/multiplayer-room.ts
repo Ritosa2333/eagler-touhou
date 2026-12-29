@@ -107,6 +107,8 @@ export interface RoomOwnerSnapshot {
 }
 type RoomNameStatus = 'reviewing' | 'saved' | 'approved' | 'rejected' | 'invalid' | 'unavailable' | 'rate-limited';
 export interface RoomOperationContext {
+  /** Only a confirmed run can select a previously published program. */
+  agreedGeneration?: string;
   product: MultiplayerProductId;
   roomCode: string;
   epoch: number;
@@ -270,6 +272,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   let readyCancelled = false, resetReadyOnAdmission = false;
   let preparedRuntimeGeneration: string | undefined;
   let runtimeVersionsSupported = false;
+  let programCheckSupported = false;
+  let programCheck: {id: string; controller: AbortController; current(): boolean} | null = null;
   let runReturnSupported = false;
   let handoff: ReturnType<typeof roomHandoffSocket> | null = null;
   let gameOwner: {serial: number; open: (url: string) => RoomSocket} | null = null;
@@ -360,13 +364,14 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     });
   }
   function publish() {
+    if (programCheck && !programCheck.current()) cancelProgramCheck();
     if (!state.connected || state.seat == null) resetReadyIntent();
     if (!state.connected || !ownerLocal() || room?.phase !== 'lobby') hostEdits = {};
     const view = room ? { ...room, ...hostEdits } : null;
     if (readyCancelled && state.seat != null && view?.seats?.[state.seat]?.ready)
       view.seats = view.seats.map((seat, index) => index === state.seat && seat ? {...seat, ready: false} : seat);
     const canStart =
-      !pendingLoadout &&
+      !programCheck && !pendingLoadout &&
       ownerLocal() &&
       state.connected &&
       state.ready &&
@@ -454,6 +459,42 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     }
     publish();
   }
+  function cancelProgramCheck() {
+    const previous = programCheck;
+    programCheck = null;
+    previous?.controller.abort();
+  }
+  async function checkAgreedProgram(message: Record<string, unknown>) {
+    const {id, roomInstance, settingsVersion, serial, runtimeGeneration} = message;
+    if (!programCheckSupported || typeof id !== 'string' || !id || programCheck?.id === id ||
+        !roomInstance || !room || !preparedRuntimeGeneration || runtimeGeneration !== preparedRuntimeGeneration) return;
+    const connection = socket, seat = state.seat;
+    const current = () => state.connected && socket === connection && state.seat === seat && seat != null &&
+      state.ready && room?.phase === 'lobby' && room.roomInstance === roomInstance &&
+      room.settingsVersion === settingsVersion && state.startSerial + 1 === serial &&
+      preparedRuntimeGeneration === runtimeGeneration;
+    if (!current()) return;
+    cancelProgramCheck();
+    const controller = new AbortController();
+    programCheck = {id, controller, current};
+    const owned = {...context(controller.signal, current), agreedGeneration: runtimeGeneration};
+    publish();
+    // This is a local read of the program already agreed by the room. Never
+    // report its progress as a new installation or revoke another ready vote.
+    let ok = false;
+    try {
+      const result = await ports.prepareResources(owned, () => {});
+      ok = result?.runtimeGeneration === runtimeGeneration;
+    } catch (error) {
+      if (owned.isCurrent() && !isAbortError(error)) ports.preparationFailed(error, owned);
+    } finally {
+      if (owned.isCurrent()) send({type: 'program-checked', id, ok});
+      if (programCheck?.controller === controller) {
+        programCheck = null;
+        publish();
+      }
+    }
+  }
   let settingsReloadPending = false;
   function prepareResources(refresh = false): Promise<void> {
     if (!room || !product || disposed || stopped || settingsReloadPending) return Promise.resolve();
@@ -463,7 +504,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     const controller = new AbortController();
     const taskOwner = {epoch, controller, task: Promise.resolve(), rechecking};
     preparation = taskOwner;
-    const owned = context(controller.signal, () => preparation === taskOwner);
+    const owned = {...context(controller.signal, () => preparation === taskOwner),
+      ...(room.runtimeGeneration ? {agreedGeneration: room.runtimeGeneration} : {})};
     if (!rechecking) {
       preparedRuntimeGeneration = undefined;
       reportedResourceKey = '';
@@ -473,14 +515,20 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       .then(() =>
         ports.prepareResources(owned, (progress, action) => {
           if (!owned.isCurrent()) return;
-          if (action === 'reload') taskOwner.rechecking = false;
+          // After a rejected start the first Ready click can load the new
+          // publication. Its progress must not cancel that same click. Once
+          // the version is known, revoke only votes for a different program.
+          if (action === 'reload' && !(programCheckSupported && preparedRuntimeGeneration))
+            taskOwner.rechecking = false;
           reportProgress(progress);
         }),
       )
       .then((result) => {
         if (owned.isCurrent()) {
           if (result && !/^[a-f0-9]{64}$/.test(result.runtimeGeneration)) throw new Error(ports.translate('multiplayer.runtimeCheckFailed'));
-          if (taskOwner.rechecking && preparedRuntimeGeneration !== result?.runtimeGeneration && state.seat != null) {
+          if (taskOwner.rechecking && !owned.agreedGeneration && preparedRuntimeGeneration !== result?.runtimeGeneration &&
+              state.seat != null && (!programCheckSupported || room?.seats?.some(seat =>
+                seat?.ready && seat.runtimeGeneration !== result?.runtimeGeneration))) {
             reportedResourceKey = '';
             send({type: 'resources-changed'});
           }
@@ -502,6 +550,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     return taskOwner.task;
   }
   function disconnect(reason: 'leave room' | 'page hidden') {
+    cancelProgramCheck();
     resetReadyIntent();
     state.ready = false;
     resetReadyOnAdmission = reason === 'page hidden' && state.seat != null;
@@ -573,6 +622,9 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       initialStock: config.initialStock,
     });
     if (!normalized || !config.versusRules&&normalized.th19Rules!==undefined || !config.randomPalette&&normalized.randomCirnoPalette!==undefined || !config.freezeMotivation&&normalized.freezeMotivationMultiplier!==undefined) return false;
+    if (source.settingsVersion !== undefined && (typeof source.settingsVersion !== 'number' ||
+        !Number.isSafeInteger(source.settingsVersion) || source.settingsVersion < 1)) return false;
+    if (room.settingsVersion !== undefined && normalized.settingsVersion < room.settingsVersion) return false;
     if (config.gameplay !== 'cooperative') {
       normalized.restartAvailable = false;
       normalized.restartVote = null;
@@ -592,7 +644,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     }
     onState?.();
     state.startSerial = serial;
-    if (state.seat !== normalized.localSeat || normalized.phase !== 'lobby') resetReadyIntent();
+    if (state.seat !== normalized.localSeat || normalized.phase !== 'lobby' ||
+        room.settingsVersion !== normalized.settingsVersion) resetReadyIntent();
     const movementChanged = !room.disableCheatMovement && normalized.disableCheatMovement;
     if (normalized.timingChoice !== undefined) {
       state.timingChoice = normalized.timingChoice;
@@ -725,6 +778,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     state.controlModesSupported = false;
     state.globalRoomCodes = false;
     runtimeVersionsSupported = false;
+    programCheckSupported = false;
     runReturnSupported = false;
     ports.network.reset(reconnecting);
     registeredName = false;
@@ -890,6 +944,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
           if (record(message.roomDirectory)?.controlModes === true)
             state.controlModesSupported = true;
           if (record(message.roomDirectory)?.runtimeVersions === true) runtimeVersionsSupported = true;
+          if (record(message.roomDirectory)?.programCheck === true) programCheckSupported = true;
           if (record(message.roomDirectory)?.runReturn === true) runReturnSupported = true;
           if (record(message.roomDirectory)?.restartVote === true) restartVoteSupported = true;
           if (awaitingRoom) resumeRole();
@@ -935,6 +990,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         if (!['reviewing','saved','approved','rejected','invalid','unavailable','rate-limited'].includes(status)) return;
         state.roomNameStatus = status;
         publish();
+      } else if (message.type === 'verify-program') {
+        if (!awaitingRoom) void checkAgreedProgram(message);
       } else if (message.type === 'start') {
         const serial = message.serial;
         if (typeof serial !== 'number' || !applySnapshot(message.room, serial)) return;
@@ -1379,6 +1436,9 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       return;
     }
     if (readyCheck || roleChange || settingsReloadPending) return;
+    // Keep the version observed at the click, even across resource checks.
+    // A rule changed and then restored is still a new decision.
+    const settingsVersion = room.settingsVersion;
     const request: ReadyCheck = {phase: 'movement'};
     readyCheck = request;
     try {
@@ -1391,7 +1451,9 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         ports.notify(ports.translate('multiplayer.runtimeRelayUpgrade'));
         return;
       }
-      if (send({type: 'set-ready', ready: true, ...input(), ...(preparedRuntimeGeneration ? {runtimeGeneration: preparedRuntimeGeneration} : {})})) {
+      if (send({type: 'set-ready', ready: true, settingsVersion, ...input(),
+          ...(preparedRuntimeGeneration ? {runtimeGeneration: preparedRuntimeGeneration,
+            ...(programCheckSupported ? {programCheck: true} : {})} : {})})) {
         readyCancelled = false;
         state.ready = true;
         publish();
@@ -1686,7 +1748,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     const controller = new AbortController(), roomSignal = ownerController.signal;
     const cancel = () => controller.abort();
     roomSignal.addEventListener('abort',cancel,{once:true});
-    const owned = context(controller.signal, valid);
+    const owned = {...context(controller.signal, valid),
+      ...(room.runtimeGeneration ? {agreedGeneration: room.runtimeGeneration} : {})};
     launching = {controller, current: owned.isCurrent};
     state.launchBusy = true;
     publish();

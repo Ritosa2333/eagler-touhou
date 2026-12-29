@@ -37,7 +37,9 @@ try {
     assert.equal(code,1008);assert.equal(String(reason),'runtime version mismatch');
   }
   const host=connect({lobby:'runtime_host_123',member:'host_member_123'}),guest=connect({lobby:'runtime_guest_123',member:'guest_member_123'});
-  assert.equal((await host.wait(m=>m.type==='state')).roomDirectory.runtimeVersions,true);
+  const capabilities = (await host.wait(m=>m.type==='state')).roomDirectory;
+  assert.equal(capabilities.runtimeVersions, true);
+  assert.equal(capabilities.programCheck, true);
   await guest.wait(m=>m.type==='state');
   await send(host,{type:'take-seat',seat:0,loadout:0},m=>m.room?.seats[0]);
   await send(guest,{type:'take-seat',seat:1,loadout:1},m=>m.room?.seats[1]);
@@ -54,8 +56,43 @@ try {
   }
   await send(host,{type:'start'},m=>m.code==='runtime-version');
   assert.equal(host.messages.some(m=>m.type==='start'),false);
-  await send(guest,{type:'set-ready',ready:true,runtimeGeneration:A},m=>m.room?.seats.slice(0,2).every(s=>s?.ready));
-  const started=await send(host,{type:'start'},m=>m.type==='start');
+  const ready = {type:'set-ready', ready:true, runtimeGeneration:A, programCheck:true};
+  await send(host,ready,m=>m.room?.seats[0]?.ready);
+  await send(guest,ready,m=>m.room?.seats.slice(0,2).every(s=>s?.ready));
+  const viewer = connect({lobby:'runtime_viewer_123', member:'viewer_member_123'});
+  await viewer.wait(m=>m.type==='state');
+  await send(viewer,{type:'spectate'},m=>m.room?.spectators?.length);
+  const firstCheck = await send(host,{type:'start'},m=>m.type==='verify-program');
+  assert.equal(firstCheck.runtimeGeneration,A);
+  assert.equal(firstCheck.serial,1);
+  assert.equal(firstCheck.roomInstance,first.room.roomInstance);
+  assert.equal(firstCheck.settingsVersion,first.room.settingsVersion);
+  await guest.wait(m=>m.type==='verify-program' && m.id===firstCheck.id);
+  const confirm = id => ({type:'program-checked', id, ok:true});
+  // Cancel the start without changing the rules. The next attempt will have
+  // the same game, serial, generation, roles and rule version, but a new id.
+  host.socket.send(JSON.stringify(confirm(firstCheck.id)));
+  await send(guest,{type:'set-ready', ready:false},m=>m.room?.seats[1]?.ready===false);
+  await send(guest,ready,m=>m.room?.seats[1]?.ready);
+  const next = await send(host,{type:'start'},m=>m.type==='verify-program');
+  assert.notEqual(firstCheck.id,next.id);
+  assert.equal(next.settingsVersion,firstCheck.settingsVersion);
+  assert.equal(next.serial,firstCheck.serial);
+  await guest.wait(m=>m.type==='verify-program' && m.id===next.id);
+  assert.ok(!viewer.messages.some(m=>m.type==='verify-program'));
+  host.socket.send(JSON.stringify({type:'start'}));
+  host.socket.send(JSON.stringify(confirm(next.id)));
+  host.socket.send(JSON.stringify(confirm(next.id)));
+  viewer.socket.send(JSON.stringify(confirm(next.id)));
+  guest.socket.send(JSON.stringify(confirm(firstCheck.id)));
+  // The privacy edit is also a round-trip after the duplicate messages.
+  const pending = await send(host,{type:'settings',playerCount:first.room.playerCount,difficulty:first.room.difficulty,visibility:'private'},m=>m.room?.visibility==='private');
+  assert.equal(pending.room.phase,'lobby');
+  assert.equal(pending.room.startSerial,0);
+  assert.ok(pending.room.seats.slice(0,2).every(seat=>seat.ready));
+  assert.equal(guest.messages.filter(m=>m.type==='verify-program').length,1);
+  const started=await send(guest,confirm(next.id),m=>m.type==='start');
+  assert.equal(started.serial,1);
   assert.equal(started.room.runtimeGeneration,A);
   const params={run:String(started.serial),players:'2',player:'0',member:'host_member_123'};
   for(const signal of ['0','1'])for(const generation of [undefined,B])await reject({...params,signal,...(generation?{runtimeGeneration:generation}:{})});

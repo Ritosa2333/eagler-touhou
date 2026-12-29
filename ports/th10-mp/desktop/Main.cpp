@@ -488,6 +488,17 @@ void frame_finished(int result,double milliseconds){
     const auto frame=viewer?playback.Position():runtime.LastSimulatedFrame();
     const bool gameplay=active_gameplay(*activeApp)&&(!viewer||(!playback.Paused()&&!playback.Seeking()));
     if(!options.timing.empty()){
+        // Frame progress stops before the local post-game menus. Report each
+        // transition once so a stalled network cannot look like Game Over.
+        static int lastResult=-1;
+        const auto* menu=runtime.NetworkEnabled()&&runtime.Retired()&&!runtime.ReadOnly()&&activeApp->world
+            ?activeApp->world->actors.results:nullptr;
+        const int state=menu?menu->state:-1;
+        if(state!=lastResult){
+            if(state==6)std::printf("TH10_ROOM_RESULTS %u\n",frame);
+            if(state==8)std::printf("TH10_ROOM_EXIT_MENU %u %d\n",frame,int(menu->menu.selected));
+            lastResult=state;
+        }
         const auto previous=samples.empty()?Netplay::INVALID_FRAME:samples.back().frame;
         const bool advanced=previous!=frame;
         samples.push_back({activeApp->value.screen,frame,milliseconds,gameplay&&advanced});

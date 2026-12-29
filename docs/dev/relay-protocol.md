@@ -24,12 +24,14 @@
 
 `state.room` 是当前快照。根据 `seats`、`spectators`、`phase` 和 `startSerial` 判断身份与所处阶段。成员状态与房间设置会改变准备资格，不要凭上一次请求成功自行推算。
 
+玩家点准备时记下 `state.room.settingsVersion`。确认资源或输入设置期间，若版本已变，取消这次准备。准备消息在路上时若版本已变，Relay 只回当前快照，不把旧点击记到新规则上。难度等玩法设置改回原值也要重新点准备。只改公开或私密不增加版本，保留准备。旧客户端可省略版本，Relay 无法替它判断点击时看到的设置。
+
 | 操作 | 字段和结果 |
 | --- | --- |
 | `take-seat`、`stand-up`、`spectate`、`leave-spectator` | 入座、起立、加入和离开观众席。选机使用 `set-loadout` |
 | `settings` | 传 `playerCount`、`difficulty` 及适用的规则。变化时核对 `settingsVersion` 与各席准备状态 |
 | `resource-progress` | 准备进度，可带 `nativeRuntime` 标记 |
-| `set-ready` | `ready`、`runtimeGeneration`、`movementMode`、`touchEnabled`、`mobileDevice`。原生席另报 `nativeRuntime` 和可用的 `swarmDirect` |
+| `set-ready` | `ready`、准备时看到的 `settingsVersion`、`runtimeGeneration`、`movementMode`、`touchEnabled`、`mobileDevice`。原生席另报 `nativeRuntime` 和可用的 `swarmDirect` |
 | `relay-preference` | `swarm` 控制下一局偏好。可用 `worker` 指定节点，`automatic: true` 表示自动测速结果 |
 | `start` | 协商 `inputDelay`、`adonisMode`、`inputDelayAuto`、`predictionReserve` 与可选 `predictionLimit` |
 | `quick-chat` | `serial` 和 `phrase` 对应当前局次和短语 |
@@ -37,7 +39,15 @@
 
 - `controlMode` 用 `normal` 表示八向移动，`touch` 表示不限向，`cheat` 表示不限速。
 - 版本化的 `runtimeGeneration` 是 64 位小写十六进制字符串。准备时版本冲突会收到 `error`，其中 `code` 为 `runtime-version`。进入已有对局时版本不符则关闭连接，状态码为 1008。见[版本兼容测试](../../services/relay/tests/test-relay-runtime-version.mjs)。
+- 准备时带上玩家点击时的 `settingsVersion`。改动玩法后即使改回原值，旧确认也无效。只改公开性不影响准备。旧版客户端未携带版号时，无法区分迟到的确认。
 - 房间的具体选项由[产品声明](../../common/contracts/product-catalog.mjs)和服务端校验共同决定。例如 th15 的 `chapterThreshold` 只适用于相应挑战规则。th09 默认 `disableLocalChargePriority=true`。创建时传 `0` 开启本地优先蓄力。等待室中由 P1 用布尔值修改，开局后固定。
+
+### 开局前核实程序
+
+`state.roomDirectory.programCheck` 为真时，支持复核的席位在 `set-ready` 中同时发送 `programCheck: true` 和 `runtimeGeneration`。P1 点开始后，服务端给这些玩家发 `verify-program`，包含本次请求的 `id`、`roomInstance`、`settingsVersion`、预定的下一局 `serial` 和已确认的 `runtimeGeneration`。玩家回复 `program-checked`，带回 `id` 和布尔值 `ok`。一席只能回答一次。旁观者无需确认。未声明此能力的旧客户端仍走原来的版本校验。
+
+- 网页按在线清单核对当前或仍保留的那一代。已确认 A 后发布 B，只要 A 仍可核实，本局就用 A。单机的默认版本不随之回退。原生端从启动器复查本机运行包。
+- 核实期间保留原房和席位。全部通过才分配局次并发出 `start`。一方失败或 60 秒内未收齐确认，双方留在准备室，重新点击准备。改动玩法、取消准备、换席或断开会取消当前请求。晚到的回复不能启动下一局。
 
 ### 推把投票
 
@@ -63,7 +73,8 @@ WebSocket 对战回退只适用于 WebRTC 建连失败且未指定初始 ICE 路
 - 配置 Swarm TURN 时，房间可公布 `swarmAvailable` 和 `swarmSelected`。`peers.turnMode = "swarm"` 表示使用 Swarm TURN。两人局启用本地 Swarm 时，Relay 可为一个原生席申请端口并单独下发 `swarmGrant`。
 - `EAGLER_NETPLAY_NAT4_PORT_STEPS` 记录实测的 `IPv4=步长`，逗号分隔。固定端口的步长是 0。可用 `EAGLER_NETPLAY_NAT4_OBSERVERS` 配置三个不同的 STUN 地址。收到 `peers.nat4Observers` 后，客户端用 `signal.observer` 标明同一 ICE socket 的映射观测。常规候选直接转发。
 - 双人 WebRTC 且至少一席为原生端时，双方可在 `rtc-ready` 或 `rtc-startup-selected` 中声明 `rtcReplace: true`。信令短暂中断时，已有游戏通道可继续传输。
-- 需要换连接时，支持重建的一方发送带当前 `generation` 的 `rtc-replace-request`。双方信令到齐后，按 `rtc-replace` 中的新代号重新交换 SDP 和 ICE 候选。双方以相同代号上报 `rtc-ready` 后收到 `rtc-replaced`，沿用当前局的输入历史。重建计时上限为 15 秒，失败信号为 `rtc-replace-failed`。信令代号、对局序号和运行版本各自独立。
+- 需要换连接时，支持重建的一方发送带当前 `generation` 的 `rtc-replace-request`。双方信令到齐后，按 `rtc-replace` 中的新代号重新交换 SDP 和 ICE 候选。双方以相同代号上报 `rtc-ready` 后收到 `rtc-replaced`，沿用当前局的输入历史。每次重建等待 15 秒，失败信号为 `rtc-replace-failed`。信令代号、对局序号和运行版本各自独立。
+- 双方在原连接建立时均随 `rtcReplace` 声明 `rtcWait: true`，且仍在本局且信令在线时，服务端在 `rtc-replacing` 和 `rtc-replace` 回传 `rtcWait: true`，在后者更新 ICE 配置。客户端每代最多上报一次重建失败。超时或收到失败后，服务端依次等 1、2、4、8 秒，以后每次等 8 秒，换新代号再试。成功后清除退避。玩家仍可主动退出。旧客户端未协商、重建中信令关闭或席位已退出时不再重试。
 
 ## 合作作品旁观
 

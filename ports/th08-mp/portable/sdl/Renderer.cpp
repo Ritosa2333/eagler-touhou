@@ -1,4 +1,7 @@
 #include <eagler/presentation/SdlGameViewport.hpp>
+#ifdef __ANDROID__
+#include <eagler/presentation/AndroidSurface.hpp>
+#endif
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
 #endif
@@ -402,6 +405,9 @@ bool Renderer::commit(){
 #endif
  drawState=DrawStateCache{};
  if(!SDL_GL_SwapWindow(window)){
+#ifdef __ANDROID__
+  if(eagler::presentation::RecoverAndroidSurface())return true;
+#endif
   failure=SDL_GetError();
   return false;
  }
