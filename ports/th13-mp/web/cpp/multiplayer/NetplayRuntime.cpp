@@ -2,6 +2,7 @@
 
 #include "SpectatorJournal.hpp"
 
+#include <algorithm>
 #include <cstring>
 
 namespace th13::multiplayer {
@@ -90,8 +91,7 @@ void NetplayRuntime::Clear() {
     configured_ = false;
     local_simulation_ = false;
     next_capture_ = 0;
-    next_frame_ = 0;
-    correction_end_ = Netplay::INVALID_FRAME;
+    timeline_ = {};
     digest_slots_ = {};
     mismatch_digests_ = {};
     digest_mismatch_ = false;
@@ -194,10 +194,12 @@ bool NetplayRuntime::PublishSpectator(std::uint32_t confirmed,
         return true;
     }
     Netplay::SpectatorStagePublisher::PublishFailure failure{};
+    const auto through = OutputLimit();
+    if (through == Netplay::INVALID_FRAME || confirmed == Netplay::INVALID_FRAME) return true;
     const bool published = stage_publisher_.Publish(
-        confirmed, simulated,
+        std::min(confirmed, through), simulated,
         [&](std::uint32_t frame, std::array<Netplay::FrameInput, 3>& out) {
-            return core_.ConfirmedInputs(frame, &out);
+            return ConfirmedInputs(frame, out);
         },
         [&](const std::vector<std::uint8_t>& wire) { return transport_.SendSpectator(wire.data(), wire.size()); },
         &failure);
@@ -305,9 +307,7 @@ bool NetplayRuntime::DrainSpectator(std::uint64_t now_ms) {
 
 bool NetplayRuntime::InputHistoryComplete() const {
     const auto simulated = core_.LastSimulatedFrame();
-    const auto confirmed = core_.ConfirmedThroughAllRemotes();
-    return simulated != Netplay::INVALID_FRAME && confirmed != Netplay::INVALID_FRAME && confirmed >= simulated &&
-           !core_.HasRollbackRequest();
+    return simulated != Netplay::INVALID_FRAME && OutputLimit() == simulated;
 }
 
 void NetplayRuntime::NoteInputStarved() {
@@ -405,30 +405,17 @@ bool NetplayRuntime::Capture(std::uint32_t capture_frame, const Netplay::FrameIn
 }
 
 bool NetplayRuntime::BeginCorrection(std::uint32_t first) {
-    if (!configured_ || !(CanStart() || local_simulation_) || Correcting() ||
-        first != core_.RollbackFrame() || first >= next_frame_ ||
-        next_frame_ - first > setup_.prediction_limit)
-        return false;
-    const auto end = next_frame_;
-    if (!core_.RewindSimulationTo(first)) return false;
-    correction_end_ = end;
-    next_frame_ = first;
-    return true;
+    return configured_ && (CanStart() || local_simulation_) && !Correcting() &&
+           timeline_.Rewind(core_, first, 1);
 }
 
 bool NetplayRuntime::RestartCorrection(std::uint32_t first) {
-    if (!configured_ || !(CanStart() || local_simulation_) || !Correcting() || first != core_.RollbackFrame() ||
-        first >= next_frame_ || next_frame_ > correction_end_ || correction_end_ - first > setup_.prediction_limit)
-        return false;
-    if (!core_.RewindSimulationTo(first)) return false;
-    next_frame_ = first;
-    return true;
+    return configured_ && (CanStart() || local_simulation_) && Correcting() &&
+           timeline_.Rewind(core_, first, 1);
 }
 
 bool NetplayRuntime::EndCorrection() {
-    if (!Correcting() || core_.HasRollbackRequest() || next_frame_ != correction_end_) return false;
-    correction_end_ = Netplay::INVALID_FRAME;
-    return true;
+    return timeline_.FinishCorrection(core_);
 }
 
 bool NetplayRuntime::SendDigestControl(std::uint32_t frame,

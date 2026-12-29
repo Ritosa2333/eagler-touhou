@@ -29,6 +29,9 @@ public:
             return Replaying() ? lastReplay_ + 1 : Next(core);
         }
         std::uint32_t ReplayEnd() const { return Replaying() ? lastReplay_ + 1 : INVALID_FRAME; }
+        // Per-frame journals can retire completed records inside a replay
+        // slice. Other consumers wait for the entire correction to close.
+        std::uint32_t ConfirmedPrefix(const RollbackCore &core) const;
         std::uint32_t Confirmed(const RollbackCore &core) const;
         FrameDecision Prepare(const RollbackCore &core, std::uint32_t frame,
                               bool confirmedOnly = false) const;

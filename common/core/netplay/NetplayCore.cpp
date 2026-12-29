@@ -838,7 +838,12 @@ bool RollbackCore::ApplyInputPacket(const InputPacket &packet, RemoteInputResult
 // consumers. Only the synchronous adapter requires the outer update loop.
 std::uint32_t FrameDriver::Timeline::Confirmed(const RollbackCore &core) const
 {
-    if (Replaying() || core.HasRollbackRequest())
+    return Replaying() ? INVALID_FRAME : ConfirmedPrefix(core);
+}
+
+std::uint32_t FrameDriver::Timeline::ConfirmedPrefix(const RollbackCore &core) const
+{
+    if (core.HasRollbackRequest())
         return INVALID_FRAME;
     const auto remote = core.ConfirmedThroughAllRemotes();
     const auto local = core.ConfirmedThrough(core.Configuration().localPlayer);
