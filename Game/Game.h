@@ -15,7 +15,6 @@ namespace th5w{
 
 class CGame
 {
-friend struct PracticeTests;
 public:
 	static CGame *s_pCurGame;
 	__forceinline static CGlobalVariableAndStatistics& GVar() {return s_pCurGame->m_globalVar;}
