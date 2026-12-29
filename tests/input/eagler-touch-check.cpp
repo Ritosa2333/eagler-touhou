@@ -56,6 +56,34 @@ int main(){
         menu.pointer(2,1,.1f,.6f,100,tuning,false);
         assert(!menu.sample(tuning,101,false,false).keys[90]);++checks;
     }
+#if TH_GAME == 20
+    {
+        // TH20 reports dialogue without a movable player. A held movement
+        // finger must survive the transition without advancing the script.
+        TouchState dialogue=state;dialogue.context=2;dialogue.ready=false;
+        TouchController drag;drag.fire=true;
+        drag.pointer(0,1,.5f,.5f,0,state,false);
+        drag.pointer(1,1,.52f,.5f,10,state,false);
+        const auto initial=drag.sample(state,12,false,false);
+        assert(initial.motion&&initial.keys[90]);
+        const auto blocked=drag.sample(dialogue,16,false,false);
+        assert(drag.active()&&!blocked.motion&&!blocked.keys[90]&&!blocked.keys[17]);
+        drag.pointer(1,1,.55f,.5f,20,dialogue,false);
+        drag.pointer(0,2,.4f,.4f,30,dialogue,false);
+        drag.pointer(2,2,.4f,.4f,50,dialogue,false);
+        assert(drag.sample(dialogue,52,false,false).keys[90]);
+        assert(drag.sample(state,58,false,false).motion);
+        drag.pointer(1,1,.56f,.5f,61,state,false);
+        const auto resumed=drag.sample(state,66,false,false);
+        assert(resumed.motion&&resumed.x>initial.x&&resumed.keys[90]);++checks;
+
+        TouchController loop;
+        loop.pointer(0,3,.3f,.3f,10,dialogue,false);
+        loop.pointer(1,3,.55f,.3f,35,dialogue,false);
+        loop.pointer(2,3,.3f,.3f,40,dialogue,false);
+        assert(!loop.sample(dialogue,42,false,false).keys[90]);++checks;
+    }
+#endif
     touch.begin_session(); touch.set_mode(1); touch.controls(true,true,0,0,0,0);
     touch.pointer(0,1,.5f,.5f,100,state,false);
     auto sample=touch.sample(state,101,false,false);

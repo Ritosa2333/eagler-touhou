@@ -37,7 +37,7 @@ sources.push(...readdirSync(resolve(root,'cpp/sdl')).filter(n=>n.endsWith('.cpp'
 sources.push(...['imgui.cpp','imgui_draw.cpp','imgui_widgets.cpp','imgui_tables.cpp','imgui_freetype.cpp'].map(name=>resolve(imgui,name)));
 const shared=resolve(workspace,'portable/sdl'),numeric=resolve(workspace,'portable/numeric'),input=resolve(workspace,'portable/input'),renderer=resolve(shared,'Renderer.cpp');
 common.push('-I'+commonInclude);
-const commonHeaders=['audio/WebSfx.hpp','audio/SdlPlayback.hpp'].map(name=>resolve(commonInclude,'eagler',name));
+const commonHeaders=['audio/WebSfx.hpp','audio/SdlPlayback.hpp','input/TouchController.hpp','input/DialogueGesture.hpp'].map(name=>resolve(commonInclude,'eagler',name));
 function headers(dir){return readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?headers(resolve(dir,e.name)):/\.(h|hpp|inc)$/.test(e.name)?[resolve(dir,e.name)]:[]);}
 const observedInputs=new Map();
 function observed(path){const bytes=readFileSync(path),digest=createHash('sha256').update(bytes).digest('hex');if(observedInputs.has(path)&&observedInputs.get(path)!==digest)throw Error('Source changed during build: '+path);observedInputs.set(path,digest);return bytes;}
