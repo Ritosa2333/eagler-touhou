@@ -42,7 +42,9 @@ export async function initializeSaveStorage({game,runtimeVariant='normal',setCom
  filesystem.mkdirTree(namespace);
  if(loadTemporary){
   if(!multiplayerRuntime)throw Error('Temporary saves require multiplayer');
-  await loadTemporary({filesystem,idbfs,namespace});
+  // Both language roots use the Japanese core's scoreth10.dat. Leave the
+  // legacy Chinese file on disk without reading its potentially damaged bytes.
+  await loadTemporary({filesystem,idbfs,namespace,include:path=>!/^(?:jp|chs)\/scoreth10c\.dat$/i.test(path)});
  }else{
   filesystem.mount(idbfs,{},namespace);
   await sync(true);
