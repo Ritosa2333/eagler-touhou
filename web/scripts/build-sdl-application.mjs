@@ -53,7 +53,9 @@ const run=args=>{
  return new Promise((resolveRun,reject)=>{const p=spawn(process.env.TH_PYTHON??process.env.PYTHON??'python',[emcc,...(response?['@'+response]:args)],{cwd:root,env,windowsHide:true,stdio:['ignore','pipe','pipe']});let log='';for(const s of [p.stdout,p.stderr])s.on('data',b=>{log+=b;process.stdout.write(b);});p.on('error',reject);p.on('exit',code=>code?reject(Error('TH15 SDL build failed '+code+'\n'+log)):resolveRun());}).finally(()=>{if(response)unlinkSync(response);});
 };
 const files=dir=>readdirSync(resolve(root,dir),{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(dir+'/'+e.name):e.name.endsWith('.cpp')?[resolve(root,dir,e.name)]:[]);
-const source=[...files('cpp/game'),...files('cpp/sdl'),...(release?[]:[resolve(root,'tests/sdl/application-exports.cpp')]),resolve(workspace,'portable/sdl/Renderer.cpp')];
+if (!release) common.push('-I'+root);
+if (!release && multiplayer) common.push('-I'+resolve(root, '../../../tests/th15/web/sdl'));
+const source=[...files('cpp/game'),...files('cpp/sdl'),...(release?[]:[resolve(root,'../../../tests/th15/web/sdl/application-exports.cpp')]),resolve(workspace,'portable/sdl/Renderer.cpp')];
 if(multiplayer)source.push(...hud.sources,...files('cpp/multiplayer'),
  resolve(netplayCommon,'platform/web/netplay/BrowserPeerTransport.cpp'),...['InputReplay','NetplayCore','NetplayProtocol','NetplaySession',
   'RollbackJournal','SessionChannel'].map(name=>resolve(netplayCommon,'core/netplay',name+'.cpp')));
@@ -61,7 +63,7 @@ if(thprac||multiplayer)source.push(...['imgui.cpp','imgui_draw.cpp','imgui_table
 const headerFiles=dir=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?headerFiles(resolve(dir,e.name)):/\.(h|hpp|inc)$/.test(e.name)?[resolve(dir,e.name)]:[]);
 const headers=[...headerFiles(resolve(root,'cpp')),...headerInputs(imgui),...headerFiles(resolve(workspace,'portable/sdl')),...headerFiles(resolve(workspace,'portable/input')),...commonThpracHeaders,resolve(commonInclude,'eagler/input/DialogueGesture.hpp'),resolve(commonInclude,'eagler/audio/WebSfx.hpp'),resolve(commonInclude,'eagler/audio/MusicFile.hpp'),resolve(commonInclude,'eagler/audio/SdlStreamLock.hpp'),resolve(commonInclude,'eagler/text/Cp932Table.hpp'),resolve(commonInclude,'eagler/text/RuntimeFontRaster.hpp'),resolve(commonInclude,'eagler/io/SdlReadFile.hpp')].sort();
 if(multiplayer)headers.push(...hud.inputs,...headerFiles(hud.overlay),...headerFiles(resolve(netplayCommon,'include')));
-const diagnosticHeaders=multiplayer&&!release?[resolve(root,'tests/sdl/rollback-performance.inc'),resolve(workspace,'portable/rollback/battle-fingerprint.hpp')]:[];
+const diagnosticHeaders=multiplayer&&!release?[resolve(root,'../../../tests/th15/web/sdl/rollback-performance.inc'),resolve(workspace,'portable/rollback/battle-fingerprint.hpp')]:[];
 headers.push(...diagnosticHeaders);
 const embedded=embeddedInputs(source,root);
 await printRuntimeInputs({workspace,root,sources:source,headers,flags:common});
