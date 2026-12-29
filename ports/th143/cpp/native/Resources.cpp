@@ -4,6 +4,8 @@
 #include <quickjs.h>
 #include <stdexcept>
 #include <cstring>
+#include <cstdio>
+#include <filesystem>
 
 namespace th143 {
 
@@ -135,6 +137,24 @@ Resources::Resources(const Bytes& codepages) : engine(std::make_unique<Engine>()
     engine->init(codepages);
 }
 Resources::~Resources() = default;
+
+static std::string previewPath(const std::string& folder,int day,int scene) {
+    if(unsigned(day)>=10||unsigned(scene)>=10) throw std::runtime_error("Invalid TH143 scene");
+    char name[32];
+    std::snprintf(name,sizeof(name),"sc%02d_%02d.dat",day+1,scene+1);
+    return folder+name;
+}
+
+Bytes Resources::loadPreview(const std::string& folder,int day,int scene) {
+    auto path=previewPath(folder,day,scene);
+    if(!std::filesystem::exists(std::filesystem::u8path(path))) return {};
+    return binary("preview",{{"day",day},{"scene",scene}},readFile(path,1024*1024));
+}
+
+void Resources::savePreview(const std::string& folder,int day,int scene,const Bytes& pixels) {
+    auto packed=binary("encodePreview",{{"day",day},{"scene",scene}},pixels);
+    writeFile(previewPath(folder,day,scene),packed);
+}
 
 Json Resources::metadata(const char* op, const Json& args, const Bytes& data) {
     return Json::parse(engine->request(op,args,data).text());

@@ -9,7 +9,6 @@
 #include "Save.hpp"
 #include <algorithm>
 #include <ctime>
-#include <filesystem>
 
 namespace th143 {
 namespace {
@@ -158,17 +157,16 @@ struct Session {
         if(selection==key&&selectionRevision==boot_preview_revision()) return;
         selection=key;
         selectionRevision=boot_preview_revision();
+        if(!save.hasCleared(day,scene)) {
+            boot_preview_available(day,scene,0);
+            return;
+        }
         auto it=previews.find(key);
         if(it==previews.end()) {
-            char name[32];
-            std::snprintf(name,sizeof(name),"sc%02d_%02d.dat",day+1,scene+1);
-            auto path=callbackLaunch.save+name;
-            if(std::filesystem::exists(std::filesystem::u8path(path))) {
-                try {
-                    auto image=resources.binary("preview",{{"day",day},{"scene",scene}},readFile(path,1024*1024));
-                    it=previews.emplace(key,std::move(image)).first;
-                } catch(const std::exception& e) { SDL_Log("TH143 preview skipped: %s",e.what()); }
-            }
+            try {
+                auto image=resources.loadPreview(callbackLaunch.save,day,scene);
+                if(!image.empty()) it=previews.emplace(key,std::move(image)).first;
+            } catch(const std::exception& e) { SDL_Log("TH143 preview skipped: %s",e.what()); }
         }
         if(it!=previews.end()) renderer.upload(1002,288,336,it->second.data());
         boot_preview_available(day,scene,it!=previews.end());
@@ -243,7 +241,13 @@ struct Session {
         if(snapshot[0]!=preview) {
             preview=snapshot[0];
             auto image=renderer.previewPixels();
-            if(!image.empty()) previews[snapshot[1]*10+snapshot[2]]=std::move(image);
+            // recordClear advances this serial only after ECL 1004 on a live run.
+            if(!image.empty()) {
+                const int day=snapshot[1],scene=snapshot[2];
+                try { resources.savePreview(callbackLaunch.save,day,scene,image); }
+                catch(const std::exception& e) { SDL_Log("TH143 preview save failed: %s",e.what()); }
+                previews[day*10+scene]=std::move(image);
+            }
             selection=-1;
         }
         eagler::touch::Render(window);

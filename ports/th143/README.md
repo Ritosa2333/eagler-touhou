@@ -34,11 +34,11 @@ node ports/th143/tools/convert-music.mjs "path/to/th143.dat" "path/to/thbgm.dat"
 
 ## SDL 原生宿主
 
-Windows 和 Android 与 Web 一起使用 `cpp/core/BootRuntime.cpp`。SDL 宿主接收 `--archive`、`--content`、`--save`，可选传入 `--music-dir`、`--no-music`、`--touch-config`、`--always-hitbox`、`--no-vsync` 和 `--limit-presentation-to-60`。原生版可从场景选择界面读取已有的预览，新的通关预览暂存到本次会话结束。原生版未接入 Web 的练习菜单和独立录像播放器。
+Windows 和 Android 与 Web 一起使用 `cpp/core/BootRuntime.cpp`。SDL 宿主接收 `--archive`、`--content`、`--save`，可选传入 `--music-dir`、`--no-music`、`--touch-config`、`--always-hitbox`、`--no-vsync` 和 `--limit-presentation-to-60`。Web 和原生版在通关后把该局脚本捕获的预览写入存档目录下的 `scXX_YY.dat`，重新进入场景选择时按已通关记录读回。播放录像不会覆盖预览。原生版未接入 Web 的练习菜单和独立录像播放器。
 
 构建时会嵌入本作已有的资源、场景、录像、存档和文字模块。QuickJS-NG 仅运行这些固定模块。离线构建可向 CMake 传入 `-DFETCHCONTENT_SOURCE_DIR_TH143_QJS=/path/to/quickjs-0.12.1`。内核版本、源包摘要见 [CMakeLists.txt](CMakeLists.txt)，许可随运行时安装。Android 使用[公共入口](../../common/android/)选择 `th143`。
 
-桌面需要 CMake 3.27、SDL3、SDL3_image、SDL3_ttf、FreeType 和 GLES 3。在仓库根目录运行以下命令可编译宿主并独立验证解码和拍照。测试用几何色块检查旋转、跨边界取样、叠加界面、预览和重试清理，并由 Web 读回合成成绩和触控录像。测试无需原作数据，覆盖范围不包括零售关卡。
+桌面需要 CMake 3.27、SDL3、SDL3_image、SDL3_ttf、FreeType 和 GLES 3。在仓库根目录运行以下命令可编译宿主并独立验证解码和拍照。测试用几何色块检查旋转、跨边界取样、叠加界面、预览和重试清理，并由 Web 读回合成成绩、通关预览和触控录像。测试无需原作数据，覆盖范围不包括零售关卡或原版程序对新存档的读取。
 
 ```sh
 cmake -S ports/th143 -B artifacts/th143-native -G Ninja
@@ -46,6 +46,7 @@ cmake --build artifacts/th143-native --target th143
 cmake --install artifacts/th143-native --prefix artifacts/th143-install --component NativeRuntime
 cmake -S tests/th143 -B artifacts/th143-check -G Ninja
 cmake --build artifacts/th143-check --target th143-native-test
+node --test tests/th143/scene-preview.test.mjs
 node tests/th143/native-check.mjs artifacts/th143-check/th143-native-test artifacts/th143-install
 ```
 
@@ -56,9 +57,10 @@ node tests/th143/native-check.mjs artifacts/th143-check/th143-native-test artifa
 ```sh
 npm ci --prefix ports/th143
 node launcher/scripts/build-runtime.mjs --game=th143 --variant=normal --emsdk=/path/to/emsdk --python=python3
+node tests/th143/web-preview.mjs ports/th143/web
 node launcher/scripts/package-runtime-release.mjs --games=th143 --th143-build=ports/th143/web --output=artifacts/th143-runtime-release
 ```
 
-Windows 可将 `--python` 指向 Python 可执行文件。构建器使用共享入口传入的工具链、Python 与公共库路径；生成运行文件校验清单，交给标准 Runtime Release 打包。启动器依赖和前端构建按[参与开发](../../CONTRIBUTING.md)准备。
+浏览器检查通过正式页面验证 WebGL 拍照、预览文件读回和错误数据拒绝。可用 `EAGLER_CHROME_PATH` 指定本机 Chromium。Windows 可将 `--python` 指向 Python 可执行文件。构建器使用共享入口传入的工具链、Python 与公共库路径；生成运行文件校验清单，交给标准 Runtime Release 打包。启动器依赖和前端构建按[参与开发](../../CONTRIBUTING.md)准备。
 
 来源和验证范围见 [移植登记](../../docs/migration/th143.md)。

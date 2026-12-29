@@ -10,7 +10,7 @@ import {decodeReplay, decodeReplayBody, encodeReplay, replayUserBlock} from './r
 import {replayRows} from './replay-store.mjs';
 
 import {encodeMotionReplay, readMotion} from './host-motion.mjs';
-import {decodeScenePreview} from './scene-preview-store.mjs';
+import {decodeScenePreview,encodeScenePreview} from './scene-preview-store.mjs';
 
 import {drawSpellName} from './native-text.mjs';
 import {drawStoryText} from './story-text.mjs';
@@ -86,6 +86,8 @@ globalThis.th143Resource = async (op, params, buffer) => {
         return bytes(arg.length ? encodeMotionReplay(body,new Map(arg)) :
             encodeReplay({...decodeReplayBody(body),users:[replayUserBlock(0,'TH143 Replay\r\nVersion 1.00a\r\n')]}));
     }
+    case 'encodePreview':
+        return bytes(encodeScenePreview({width:288,height:336,rgba:new Uint8Array(buffer)},arg.day,arg.scene));
     case 'preview': return bytes(decodeScenePreview(new Uint8Array(buffer),arg.day,arg.scene).rgba);
     default: throw Error('Unknown TH143 resource request');
     }

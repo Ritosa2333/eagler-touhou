@@ -55,7 +55,7 @@ static bool pixel(int x,int y,int channel) {
     return rgba[channel]>240&&rgba[(channel+1)%3]<15&&rgba[(channel+2)%3]<15;
 }
 
-static void camera() {
+static void camera(const char* codepages,const char* output) {
     th143::Renderer renderer;
     state.primaryId=1;
     stage::bossSlots[0]=-1;
@@ -78,11 +78,42 @@ static void camera() {
     const Command ui{-606,5,0,1,0,0,0,640,480,0,1,0,1,0,1,24};
     const Command sample{16000,320,0,120,160,30,20,120,160,0,1,1,1,1,0,29};
     Command frame[]{red,blue,ui,capture};
+    const stage_data::EclIns bestShot{0,0,1004};
+    stage_data::subs={{&bestShot,1}};
+    stage::Thread script;
+    script.alive=true;
+    stage::run(script);
+    stage_data::subs.clear();
+    check(stage_preview_state()[3]==1&&stage_preview_state()[0]==0,"ECL 1004 requests capture before clear");
     renderer.requestPreview();
     renderer.draw(frame,4,640,480,true);
     const auto preview=renderer.previewPixels();
     check(preview.size()==288*336*4&&preview[4*32]==255&&preview[4*255+2]==255,
           "world preview before overlay");
+    replay::mode=replay::Mode::Playback;
+    stage::recordClear();
+    check(stage_preview_state()[0]==0,"playback cannot replace a saved clear");
+    replay::mode=replay::Mode::Record;
+    state.page=state.scene=0;stage::attempts=1;
+    stage::recordClear();
+    stage::recordClear();
+    const auto* clear=stage_preview_state();
+    check(clear[0]==1&&clear[1]==0&&clear[2]==0,"only one clear per attempt");
+    if(output) {
+        const auto folder=std::string(output)+".previews/";
+        check(SDL_CreateDirectory(folder.c_str()),"create preview directory");
+        {
+            th143::Resources first(th143::readFile(codepages));
+            first.savePreview(folder,clear[1],clear[2],preview);
+            bool rejected=false;
+            try { first.savePreview(folder,0,0,th143::Bytes(8)); }
+            catch(const std::exception&) { rejected=true; }
+            check(rejected,"incomplete capture must not overwrite the last clear");
+        }
+        th143::Resources reopened(th143::readFile(codepages));
+        check(reopened.loadPreview(folder,0,0)==preview,"reopen clear preview from disk");
+        check(reopened.loadPreview(folder,0,1).empty(),"missing preview belongs to no other scene");
+    }
     check(pixel(30,40,1),"foreground layer");
     renderer.draw(&sample,1,640,480,false);
     check(pixel(80,45,0)&&pixel(80,150,2),"photo orientation, crop and layer ordering");
@@ -113,7 +144,7 @@ int main(int argc,char** argv) {
         if(!w) throw std::runtime_error(SDL_GetError());
         auto context=SDL_GL_CreateContext(w);
         if(!context) throw std::runtime_error(SDL_GetError());
-        camera();
+        camera(argv[1],argv[2]);
         SDL_GL_DestroyContext(context);
         SDL_DestroyWindow(w);
         SDL_Quit();

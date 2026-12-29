@@ -27,9 +27,15 @@ let recordStorage;try{recordStorage=localStorage;}catch{const memory=new Map();r
 let scoreStore,records,progress,replacingSave=false,saveReady=false,scoreBusy=false;
 let runtime=null,practice=null,menus=null,pending=0,running=false,accumulator=0,last=0,loaded=0,total=0,lastMessageAt=0,lastRequest=0,held=0,gamepadHeld=0,touchHeld=0,stageLoading=false,loadedScene='',stageBackground=null;
 let replayReady=false,replaySaveSerial=0,replaySaving=false;
-  const previews=new ScenePreviewStore(async name=>{await files.open();return files.rows.has(name)?files.read(name):null;});let previewRequest='',previewGeneration=0,previewSerial=0,previewCaptureSerial=0,previewRunSerial=0;
+  const previews=new ScenePreviewStore(files,resources);let previewRequest='',previewGeneration=0,previewSerial=0,previewCaptureSerial=0,previewRunSerial=0;
 function updateScenePreviewCapture(){const p=runtime._stage_preview_state()/4,run=runtime.HEAP32[p+4],capture=runtime.HEAP32[p+3];if(run!==previewRunSerial){previewRunSerial=run;renderer.resetScenePreview();}if(capture===previewCaptureSerial)return false;previewCaptureSerial=capture;renderer.requestScenePreview();return true;}
 function saveScenePreview(){const p=runtime._stage_preview_state()/4,serial=runtime.HEAP32[p];if(serial===previewSerial)return;previewSerial=serial;const day=runtime.HEAP32[p+1],scene=runtime.HEAP32[p+2],image=renderer.snapshotScenePreview();if(!image)return;previews.save(day,scene,image).catch(e=>showMessage('关卡预览保存失败：'+e.message));previewRequest='';}
+async function refreshPreview(path){
+ const name=savePath(path);
+ if(!/^sc\d\d_\d\d\.dat$/.test(name))return;
+ ++previewGeneration;previewRequest='';
+ await previews.invalidate(name);
+}
 function selectScenePreview(s){const key=s[0]===9&&s[2]>0?s[10]+'-'+(s[2]-1)+':'+runtime._boot_preview_revision():'';if(key===previewRequest)return;previewRequest=key;const generation=++previewGeneration;if(!key)return;const day=s[10],scene=s[2]-1,saved=records.records[String(day+1).padStart(2,'0')+'-'+String(scene+1).padStart(2,'0')];
  const apply=image=>{if(generation!==previewGeneration)return;if(image){renderer.drop(1002);textures.set(1002,image);}runtime._boot_preview_available(day,scene,image?1:0);};
  if(!saved||saved[1]<1){apply(null);return;}const cached=previews.peek(day,scene);if(cached!==undefined){apply(cached);return;}
@@ -184,6 +190,7 @@ async function boot(dataUrl){
 
 let booting=null,saveQueue=Promise.resolve(),lastExport='';
 async function flushSave(){
+ await previews.sync();
  if(!runtime||!scoreStore||!saveReady||hostOptions.replayViewer)return;
  const snapshot=saveSnapshot(),value=scoreStore.value;
  const payload={native:value.native,...snapshot,details:structuredClone(value.details)},identity=JSON.stringify(payload);
@@ -210,9 +217,9 @@ export const game={
  key,clearInput,
  async sync(){await flushSave();await saveQueue;},
  async list(){await files.open();await flushSave();return files.list();},
- async read(path){await files.open();if(savePath(path)==='scoreth143.dat')await flushSave();return files.read(path);},
- async write(path,bytes){await files.open();if(hostLaunched&&savePath(path)==='scoreth143.dat')throw Error('请退出游戏后导入存档');await files.write(path,bytes);},
- async remove(path){await files.open();if(hostLaunched&&savePath(path)==='scoreth143.dat')throw Error('请退出游戏后删除存档');await files.remove(path);if(savePath(path)==='scoreth143.dat'){new ScoreStore(recordStorage).reset();}},
+ async read(path){await files.open();await previews.sync();if(savePath(path)==='scoreth143.dat')await flushSave();return files.read(path);},
+ async write(path,bytes){await files.open();if(hostLaunched&&savePath(path)==='scoreth143.dat')throw Error('请退出游戏后导入存档');await previews.sync();await files.write(path,bytes);await refreshPreview(path);},
+ async remove(path){await files.open();if(hostLaunched&&savePath(path)==='scoreth143.dat')throw Error('请退出游戏后删除存档');await previews.sync();await files.remove(path);await refreshPreview(path);if(savePath(path)==='scoreth143.dat'){new ScoreStore(recordStorage).reset();}},
  inspectReplay(path){return description(decodeReplay(files.read(path)));},
  stopLoop(){running=false;clearInput();},
  async openReplay(path){

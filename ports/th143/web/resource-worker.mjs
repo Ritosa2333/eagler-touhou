@@ -3,6 +3,7 @@ import {ThArchive,anmTextures,textDescriptors} from './archive.mjs';
 import {uiConstants} from './original-code.mjs';
 import {loadOriginalSoundWaves} from './sound-effects.mjs';
 import {createScore,decodeScore,encodeScore} from './score-codec.mjs';
+import {encodeScenePreview} from './scene-preview-store.mjs';
 let archive;
 self.postMessage({phase:'worker-ready'});
 self.onmessage=async({data:{id,type,name}})=>{
@@ -25,6 +26,8 @@ self.onmessage=async({data:{id,type,name}})=>{
    result=decodeReplay(name);transfer=[result.body.buffer,result.metadata.buffer,result.stage.buffer,result.records.buffer,result.fps.buffer,...result.users.map(u=>u.buffer)];
   }else if(type==='replay-encode'){
    const r=decodeReplayBody(name);result=encodeReplay({...r,users:[replayUserBlock(0,`TH143 Replay\r\nVersion 1.00a\r\nName ${r.name}\r\nDay ${r.day+1}\r\nScene ${r.scene+1}\r\nScore ${r.score}\r\nSlow Rate ${r.slowRate.toFixed(2)}\r\n`)]});transfer=[result.buffer];
+  }else if(type==='preview-encode'){
+   result=encodeScenePreview(name.image,name.day,name.scene);transfer=[result.buffer];
   }else if(type==='score-encode'){
    const source=name.native?decodeScore(Uint8Array.from(atob(name.native),c=>c.charCodeAt(0))):createScore();
    result=encodeScore(source,{records:name.records,progress:name.progress,details:name.details});transfer=[result.buffer];

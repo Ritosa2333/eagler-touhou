@@ -22,6 +22,9 @@ class Save {
 public:
     Save(Resources& source,const std::string& path):resources(source),folder(path){}
     void open();
+    bool hasCleared(int d,int s) const {
+        return unsigned(d)<10&&unsigned(s)<10&&records[d][s][1]>0;
+    }
     void select(int d,int s);
     void suspend();
     void restoreReplay(int slot,int& d,int& s);
