@@ -10,8 +10,9 @@ const relay = spawn(process.execPath, ['src/netplay-relay.mjs'], {
   windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
   env: {...process.env, EAGLER_NETPLAY_RELAY_HOST: '127.0.0.1', EAGLER_NETPLAY_RELAY_PORT: '0',
     EAGLER_NETPLAY_STUN_URLS: '', EAGLER_NETPLAY_GAMEPLAY_RELAY_FALLBACK: '1',
-    EAGLER_NETPLAY_SPECTATOR_CONNECT_GRACE_MS: '100',
-    EAGLER_NETPLAY_LOBBY_RECONNECT_GRACE_MS: String(grace)},
+    EAGLER_NETPLAY_SPECTATOR_CONNECT_GRACE_MS: '100', EAGLER_NETPLAY_RTC_TIMEOUT_MS: '4500',
+    // Two simultaneous starts can overlap the previous test's reconnect grace.
+    EAGLER_NETPLAY_MAX_ROOMS_PER_IP: '3', EAGLER_NETPLAY_LOBBY_RECONNECT_GRACE_MS: String(grace)},
 });
 let log = '';
 for (const stream of [relay.stdout, relay.stderr]) stream.on('data', data => {log += data;});
@@ -21,8 +22,8 @@ after(async () => {
   relay.kill();
   await exited;
 });
-async function until(read, context) {
-  const deadline = Date.now() + 5000;
+async function until(read, context, timeout = 5000) {
+  const deadline = Date.now() + timeout;
   do {
     const found = read();
     if (found) return found;
@@ -33,15 +34,15 @@ async function until(read, context) {
 
 async function startLobby(t, room) {
   const port = (await until(() => /listening ws:\/\/127\.0\.0\.1:(\d+)/.exec(log), 'relay startup'))[1];
-  const players = ['test_host', 'test_guest'];
-  const members = ['test_host_member', 'test_guest_member'];
+  const players = ['test_host', 'test_guest'].map(id => id + '_' + room.slice(-4));
+  const members = players.map(id => id + '_member');
   function connect(query) {
     const ws = new WebSocket(`ws://127.0.0.1:${port}/?${new URLSearchParams({room, ...query})}`);
     t.after(() => ws.terminate());
     const messages = [];
     ws.on('message', (data, binary) => {if (!binary) messages.push(JSON.parse(String(data)));});
     return {ws, messages, send: value => ws.send(JSON.stringify(value)),
-      wait: (check, context) => until(() => messages.find(check), context)};
+      wait: (check, context, timeout) => until(() => messages.find(check), context, timeout)};
   }
   const lobby = player => connect({lobby: players[player], member: members[player]});
   const host = lobby(0);
@@ -157,4 +158,28 @@ for (const exit of ['leave', 'timeout', 'returned']) test(`a pending start is re
   const current = host.messages.findLast(m => m.type === 'state').room;
   assert.equal(current.phase, 'lobby');
   assert.equal(current.settingsVersion, state.settingsVersion);
+});
+
+test('a slow runtime can still join RTC while an actual signaling stall falls back', async t => {
+  const slow = await startLobby(t, 'th08mp-7144');
+  const stalled = await startLobby(t, 'th08mp-7145');
+  function transport(run, player, signal) {
+    return run.connect({run: String(run.serial), players: '2', player: String(player),
+      member: run.members[player], ...(signal ? {signal: '1'} : {})});
+  }
+  const host = transport(slow, 0, true);
+  await host.wait(m => m.type === 'peers', 'first player signaling');
+  const fallback = [0, 1].map(player => transport(stalled, player, false));
+  const signal = transport(stalled, 0, true);
+  await signal.wait(m => m.type === 'peers', 'stalled pair signaling');
+  // Both rooms cross the same signaling deadline. Only the second room
+  // already has both runtimes connected through the gameplay relay.
+  await Promise.all(fallback.map(client =>
+    client.wait(m => m.type === 'route' && m.mode === 'relay', 'missing signal fallback', 25000)));
+  assert.equal((await snapshot(slow.host)).phase, 'starting');
+  const guest = transport(slow, 1, true);
+  await guest.wait(m => m.type === 'peers', 'second player signaling');
+  for (const client of [host, guest]) client.send({type: 'rtc-ready'});
+  await Promise.all([host, guest].map(client =>
+    client.wait(m => m.type === 'route' && m.mode === 'rtc', 'late player RTC route')));
 });
