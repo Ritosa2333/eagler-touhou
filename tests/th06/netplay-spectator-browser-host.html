@@ -10,6 +10,7 @@
   const game = "th06";
   const epoch = 1;
   const params = new URLSearchParams(location.search);
+  const managed = params.get("managedData") === "1";
   const spectator = params.get("spectator") === "1";
   const requestedRuntimeBuild = String(params.get("runtimeBuild") || "build-web-netplay-th06");
   const runtimeBuildParts = requestedRuntimeBuild.split("/");
@@ -62,12 +63,31 @@
     }
     if (message.event !== "ready") return;
     try {
+      if (managed) {
+        const {legacySlots} = await import("/tests/legacy-preload-slots.mjs");
+        const response = await fetch("/assets/th06.data");
+        if (!response.ok) throw Error("TH06 preload container missing");
+        const data = await response.blob();
+        let offset = 0;
+        const resources = legacySlots.th06.map(([path, bytes]) => {
+          const part = data.slice(offset, offset + bytes);
+          offset += bytes;
+          return {path, url: URL.createObjectURL(part)};
+        });
+        try {
+          if (data.size !== offset) throw Error("TH06 preload size mismatch");
+          await send("resources", {resources});
+        } finally {
+          for (const resource of resources) URL.revokeObjectURL(resource.url);
+        }
+      }
       await send("configure", {
         music: "none",
         resources: [],
         sharedResources: [{ url: "/assets/msgothic.ttc", path: "/msgothic.ttc" }],
         thpracCatalog: [],
         options: {
+          debugHarness: "netplay-lan-stage1",
           netplayMode: "lan",
           netplayUrl: relay,
           netplayPlayer: player,
@@ -102,6 +122,6 @@
     }
   });
 
-  iframe.src = `/${runtimeBuild}/th06.html?hosted=1&runtimeVariant=multiplayer&runtimeEpoch=${epoch}`;
+  iframe.src = `/${runtimeBuild}/th06.html?hosted=1&managedData=${managed ? 1 : 0}&runtimeVariant=multiplayer&runtimeEpoch=${epoch}`;
 })();
 </script>
