@@ -11,7 +11,7 @@ const builtAt = new Date().toISOString();
 const workspace=resolve(fileURLToPath(new URL('../',import.meta.url))),game='th10',root=resolve(workspace,'web'),presentationLab=process.argv.includes('--presentation-lab'),profile=presentationLab?'presentation-lab':'sdl3',out=resolve(root,process.env.TH10_OUTPUT??('artifacts/'+profile));if(!printingRuntimeInputs)mkdirSync(out,{recursive:true});
 const sdk=process.env.EMSDK??(existsSync(resolve(workspace,'tools/emsdk'))?resolve(workspace,'tools/emsdk'):resolve(workspace,'../toolchains/emsdk'));
 const emcc=[resolve(sdk,'install/emscripten/emcc.py'),resolve(sdk,'upstream/emscripten/emcc.py')].find(existsSync);
-if(!emcc&&!printingRuntimeInputs)throw Error('Set EMSDK to an installed Emscripten SDK; see docs/adaptation/build.md.');
+if(!emcc&&!printingRuntimeInputs)throw Error('Set EMSDK to an installed Emscripten SDK; see docs/design/delivery.md.');
 const env={...process.env,EM_CONFIG:process.env.EM_CONFIG??resolve(sdk,'.emscripten'),EMSDK:sdk,EMCC_CORES:process.env.EMCC_CORES??'4'};
 const python=process.env.TH_PYTHON??'python';
 const thcrap=process.env.TH_ENABLE_THCRAP!=='0';
