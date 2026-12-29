@@ -298,9 +298,13 @@ function SessionLaunchActions({session}: {session: BrowserSession}) {
   }, shallowEqual);
   const checking = useStoreSelector(session, value => value.soloResourceCheck === settings?.gameId);
   const [installCheck, setInstallCheck] = useState<typeof job>(null);
+  const checkingJob = useRef<typeof job>(null);
   const installed = settings && metadata.installed.get(settings.gameId);
-  const ready = settings && (preview ? task.simulated : settings.gameVersion === 'beauty' ? metadata.beautyInstalled.has(settings.gameId)
-    : (!!installed && descriptorGameVersion(installed.descriptor) === 'original' && installedGamePlayable(installed, metadata.siteManifest)) || hasBundledGameData(metadata, settings.gameId));
+  // The selected generation can arrive before the optional visual-pack hint.
+  const selectedInstalled = installed && descriptorGameVersion(installed.descriptor) === settings?.gameVersion &&
+    installedGamePlayable(installed, metadata.siteManifest);
+  const ready = settings && (preview ? task.simulated : selectedInstalled ||
+    (settings.gameVersion === 'beauty' ? metadata.beautyInstalled.has(settings.gameId) : hasBundledGameData(metadata, settings.gameId)));
   const unavailable = !settings || !metadata.products.includes(settings.context.productId);
   const stillSelected = installCheck && settings && !unavailable && !settings.multiplayer && navigation.context !== 'lobby' &&
     navigation.hasSelection && navigation.productId === settings.context.productId &&
@@ -335,8 +339,12 @@ function SessionLaunchActions({session}: {session: BrowserSession}) {
       } else if (!metadata.installedChecked.has(job.game)) {
         // A click can beat the local scan. Resolve just this game before
         // opening the sheet. An existing package still needs an explicit Start.
+        // This render's handler can fire again before the button is disabled.
+        if (checkingJob.current === job) return;
+        checkingJob.current = job;
         setInstallCheck(job);
         void session.metadata.refreshInstalled(job.game).then(() => {
+          if (checkingJob.current === job) checkingJob.current = null;
           // A newer scan can supersede this read and batch its empty hint.
           // Leave the button retryable without waiting for the other games.
           if (!session.metadata.getSnapshot().installedChecked.has(job.game))

@@ -4326,28 +4326,50 @@ test('actual BrowserLauncher: direct timeout refreshes dismissed recovery reason
   } finally {timers.restore();}
 });
 
-for (const result of ['installed', 'empty', 'failed', 'changed selection', 'superseded']) test(`actual BrowserLauncher: first local package check is independent of other games (${result})`, async () => {
-  let releaseSelected, releaseOther, reads = 0;
+for (const result of ['installed', 'empty', 'failed', 'changed selection', 'superseded', 'beauty', 'repeated activation']) test(`actual BrowserLauncher: first local package check is independent of other games (${result})`, async () => {
+  const beauty = result === 'beauty', installed = beauty || result === 'installed';
+  const selectedVersion = beauty ? 'beauty' : 'original', jobs = new Set();
+  let releaseSelected, releaseOther, reads = 0, unsubscribe;
   const selected = new Promise(resolve => {releaseSelected = resolve;});
   const other = new Promise(resolve => {releaseOther = resolve;});
   api.setMetadataReadGate((game, version) => {
     // Deferred maintenance can publish a second installed hint independently.
     if (version === undefined && game === 'th06') return selected;
-    if (version !== 'original') return;
-    if (game === 'th07') return other;
-    if (game === 'th06') {
+    if (version === 'original' && (game === 'th07' || beauty && game === 'th06')) return other;
+    if (game === 'th06' && version === selectedVersion) {
       reads++;
       return selected.then(() => {if (result === 'failed') throw Error('Package store unavailable');});
     }
   });
   try {
-    const f = await mountBrowser({initial:'/en.html?game=th06', host:installedHost(['th06', 'th07']), seedPackages:result === 'installed' ? ['th06'] : []});
+    const f = await mountBrowser({initial:'/en.html?game=th06', host:installedHost(['th06', 'th07']),
+      strictMode: result === 'repeated activation',
+      seedPackages: installed ? [importPackageFile('th06', selectedVersion)] : [],
+      seedStorage(storage) {if (beauty) storage.setItem('touhou.th06.gameVersion', 'beauty');}});
     const session = api.getTestSession(), metadata = () => session.metadata.getSnapshot();
+    assert.equal(session.settings.getSnapshot().gameVersion, selectedVersion);
+    unsubscribe = session.subscribe(() => {
+      const job = session.getSnapshot().installationJob;
+      if (job) jobs.add(job);
+    });
     assert.equal(metadata().phase, 'ready');
     assert.equal(metadata().installedChecked.has('th06'), false);
     assert.equal(metadata().installed.has('th06'), false);
     const initialReads = reads;
-    await click('#launch');
+    if (result === 'repeated activation') {
+      const activate = () => React.act(async () => {
+        const button = node('#launch');
+        button.focus(); button.click(); button.click();
+        // Synthetic DOM needs the default button activation for each key.
+        for (const key of ['Enter', ' ']) {
+          const send = type => button.dispatchEvent(new env.window.KeyboardEvent(type, {key, bubbles:true, cancelable:true}));
+          const down = send('keydown');
+          if (down && key === 'Enter') button.click();
+          if (send('keyup') && down && key === ' ') button.click();
+        }
+      });
+      await activate(); await activate();
+    } else await click('#launch');
     assert.ok(!env.document.querySelector('.game-install-dialog'), 'remote metadata alone cannot confirm a missing package');
     assert.equal(node('#launch').disabled, true);
     assert.equal(reads, initialReads + 1, 'only one targeted check per activation');
@@ -4374,15 +4396,24 @@ for (const result of ['installed', 'empty', 'failed', 'changed selection', 'supe
     await React.act(async () => {releaseSelected();});
     await until(() => !node('#launch').disabled, 'only the selected package check gates the first action');
     assert.equal(metadata().installedChecked.has('th07'), false);
-    assert.equal(node('#launchText').textContent, api.translate('zh-CN', result === 'installed' ? 'action.start' : 'downloadTasks.acquire'));
+    assert.equal(node('#launchText').textContent, api.translate('zh-CN', installed ? 'action.start' : 'downloadTasks.acquire'));
     assert.equal(playerOpen(), false);
     assert.equal(node('#decisionDialog').open, false);
-    if (result === 'installed') {
+    if (installed) {
+      assert.equal(jobs.size, 0, 'no transient install even before the optional beauty hint');
+      assert.equal(metadata().installed.get('th06').descriptor.gameVersion, selectedVersion);
       assert.ok(!env.document.querySelector('.game-install-dialog'));
+      if (beauty) {
+        await React.act(async () => {session.settings.setGameVersion('original');});
+        assert.equal(session.settings.getSnapshot().gameVersion, 'original');
+        assert.equal(metadata().installed.get('th06').descriptor.gameVersion, 'beauty', 'the original read is still pending');
+        assert.equal(node('#launchText').textContent, api.translate('zh-CN', 'downloadTasks.acquire'), 'the visual pack cannot stand in for the original');
+      }
     } else {
       await until(() => !!env.document.querySelector('.game-install-dialog'), 'installation stays available after an empty or failed read');
+      assert.equal(jobs.size, 1, 'only one installation request');
     }
-  } finally {await React.act(async () => {releaseSelected(); releaseOther();});}
+  } finally {unsubscribe?.(); await React.act(async () => {releaseSelected(); releaseOther();});}
 });
 
 for (const scenario of ['managed timeout', 'native error', 'native timeout prose', 'closed timeout']) test(`actual BrowserLauncher: ${scenario} cannot unlock unrelated direct import recovery`, async () => {
