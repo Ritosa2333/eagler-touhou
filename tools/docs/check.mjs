@@ -42,7 +42,7 @@ export function isDocumentationPath(path) {
   const extension = extname(name).toLowerCase();
   if (DOCUMENT_EXTENSIONS.has(extension) || (path.startsWith('docs/play/') && extension === '.html')) return true;
   // A notice controller or a generated notice page is code/output, not prose.
-  if (!['', '.txt', '.license', '.licence', '.eagler-common'].includes(extension)) return false;
+  if (!['', '.txt', '.license', '.licence', '.copying', '.eagler-common'].includes(extension)) return false;
   if (isLicense(path)) return true;
   if (extension !== '.txt' || NUMERIC_DUMP_NAME.test(name)) return false;
   return INSTRUCTION_TEXT_NAMES.test(name) || path.startsWith('docs/');

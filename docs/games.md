@@ -53,7 +53,7 @@
 
 ## th08
 
-永夜抄的两版都启用练习和翻译。桌面资源目录包含 `game/th08.dat`、`fonts/` 下的 `cp932.bin`、`blend.bin`、`msgothic.ttc`，以及根目录的 `unifont.otf`。原生音乐选 `--music ogg`、`midi` 或 `none`。OGG 放在 `bgm-ogg/`，MIDI 需要 RtMidi 与可用输出端口。[回放基准](../ports/th08/tools/replay-verifier/golden/manifest.json)中的 Extra 从 `--stage 8` 开始。
+永夜抄的两版都启用练习和翻译。桌面资源目录包含 `game/th08.dat`、`fonts/` 下的 `cp932.bin`、`blend.bin`、`msgothic.ttc`，以及根目录的 `unifont.otf`。原生音乐选 `--music ogg`、`midi` 或 `none`。OGG 放在 `bgm-ogg/`，MIDI 需要 RtMidi 与可用输出端口。[回放基准](../tests/th08/replay-verifier/golden/manifest.json)中的 Extra 从 `--stage 8` 开始。
 
 [跨关时的 Bomb 奖励](../ports/th08-mp/web/cpp/multiplayer/CooperativeResources.hpp)逐席结算。幽冥组、单妖梦或单幽幽子进入下一关时，库存不足三枚就补一枚。[关卡入口](../ports/th08-mp/web/cpp/game/GameplayScene.cpp)保留旧录像的行为。回归时用一席两枚、另一席三枚的组合，再播放修复前的录像。结局与保存菜单由各端自行推进，不能把菜单按键追加到最后一帧对局输入。
 
