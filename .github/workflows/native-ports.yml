@@ -248,6 +248,7 @@ jobs:
             common
             launcher/lib
             tools/ports
+            tests/runtime
             ports/${{ matrix.port }}
       - &game-tests
         name: Check out test inputs for the selected games
