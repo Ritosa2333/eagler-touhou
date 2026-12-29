@@ -296,15 +296,12 @@ class RoomController extends ChangeNotifier {
     }
   }
 
-  // Each handback installs a new lobby socket. Its next transfer closes
-  // exactly like the initial socket, possibly before the game forwards its ACK.
   void _socketEnded(int epoch, RoomChannel channel) {
     if (!_current(epoch) || _channel != channel) return;
     if (channel.closeCode == 4008 && channel.closeReason == 'room handed off') {
       _channel = null;
-      // Relay only closes the old socket this way after transferring ownership.
-      // Native may still be catching up on a spectator stream. A normal join
-      // would now evict the game. Keep waiting for its own ACK or failure.
+      // Relay has transferred this socket. Rejoining before the native ACK
+      // would evict a game still catching up on the spectator stream.
       if (_takingGameRoom) {
         _handoffDeadline?.cancel();
       } else if (!_gameOwnsRoom) {
