@@ -1,4 +1,5 @@
 #include "PlayerShotTickRules.hpp"
+#include "GeometryPrecision.hpp"
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -54,22 +55,13 @@ void clearRequest(ShotTickPlan& result, ShotTickContinuation continuation) noexc
     result.required = {};
 }
 
-long double extended(long double value) noexcept {
-    if(value==0)return value;
-    int exponent=0;const auto fraction=std::frexp(value,&exponent);
-    return std::ldexp(std::nearbyint(std::ldexp(fraction,64)),exponent-64);
-}
-
 std::optional<float> rotatedCoordinate(float first, float firstBasis, float second,
                                        float secondBasis, float center) noexcept {
-    static_assert(std::numeric_limits<long double>::digits>=64);
-    const long double firstProduct = static_cast<long double>(first) * firstBasis;
-    const long double secondProduct = static_cast<long double>(second) * secondBasis;
-    const long double difference = extended(firstProduct-secondProduct);
-    const long double result = extended(difference+center);
-    if (!std::isfinite(result) || std::abs(result) > 4194304.)
-        return std::nullopt;
-    return float(result);
+    using geometry::Extended;
+    const auto difference = Extended(first) * Extended(firstBasis) - Extended(second) * Extended(secondBasis);
+    const auto result = difference + Extended(center);
+    if (Extended(4194304.f).smallerMagnitude(result)) return std::nullopt;
+    return result.stored();
 }
 
 }
