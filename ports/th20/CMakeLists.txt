@@ -15,7 +15,10 @@ set(notices "${CMAKE_CURRENT_SOURCE_DIR}/portable/sdl/third_party/miniaudio.LICE
 if(ANDROID)
     add_library(th20 SHARED portable/native/Main.cpp)
     set_target_properties(th20 PROPERTIES EAGLER_ANDROID_LICENSES "${notices}")
-    target_link_libraries(th20 PRIVATE EGL freetype)
+    # Android's SDL_ttf publishes FreeType for all games. Linking its
+    # static dependency here would duplicate both FreeType and HarfBuzz.
+    target_include_directories(th20 PRIVATE "$<TARGET_PROPERTY:Freetype::Freetype,INTERFACE_INCLUDE_DIRECTORIES>")
+    target_link_libraries(th20 PRIVATE EGL SDL3_ttf::SDL3_ttf)
 else()
     add_executable(th20 portable/native/Main.cpp)
 endif()
