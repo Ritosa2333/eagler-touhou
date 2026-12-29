@@ -1,13 +1,13 @@
-import {sdlProgramFiles} from '../../../../common/contracts/product-catalog.mjs';
+import {sdlProgramFiles} from '../../../common/contracts/product-catalog.mjs';
 // Reproducible SP regression gate: a fresh title-owned Demo capture against
 // immutable original-JIT golden, with bounded child lifetimes and saved logs.
-import {fork,spawn,execFileSync} from 'node:child_process';
+import {spawn,execFileSync} from 'node:child_process';
 import {createServer} from 'node:net';
 import {createHash,randomUUID} from 'node:crypto';
 import {existsSync,mkdirSync,readFileSync,writeFileSync,createWriteStream} from 'node:fs';
 import {resolve} from 'node:path';
 
-const root=resolve(import.meta.dirname,'../..');
+import {root,startLab} from './lab.mjs';
 const id=process.argv.find(value=>value.startsWith('--run-id='))?.slice(9)||randomUUID();
 if(!/^[A-Za-z0-9_-]{1,80}$/.test(id))throw Error('Invalid quick run identifier');
 const out=resolve(root,'artifacts/replay-verifier/quick-'+id);
@@ -18,7 +18,7 @@ const runtime=resolve(root,'artifacts/presentation-lab/runtime');
 const {files} = JSON.parse(readFileSync(resolve(runtime, 'runtime-files.json')));
 const {wasm} = sdlProgramFiles('th10', name => Object.hasOwn(files, name));
 const build=JSON.parse(readFileSync(resolve(root,'web/artifacts/presentation-lab/build.json')));
-const golden=resolve(root,'tools/replay-verifier/golden/manifest.json');
+const golden=resolve(import.meta.dirname,'golden/manifest.json');
 const report={schema:'th10/replay-quick-run/v1',id,passed:false,phase:'starting',pid:process.pid,
   wasm:build.sha256,sourceDigest:build.sourceDigest,runtimeInventory:hash(resolve(runtime,'runtime-files.json')),
   goldenManifest:hash(golden),tests:[]};
@@ -57,19 +57,12 @@ try{
     if(hash(golden)!==report.goldenManifest)throw Error('Golden manifest changed during quick suite');
   };
   verifySource();
-  await run('verify-golden',process.execPath,['tools/replay-verifier/verify-golden.mjs'],120000);
-  const workspace=process.env.EAGLER_WORKSPACE||[resolve(root,'..'),resolve(root,'../..')]
-    .find(path=>existsSync(resolve(path,'toolchains/emsdk')));
-  if(!workspace)throw Error('Set EAGLER_WORKSPACE to the local workspace root');
+  await run('verify-golden',process.execPath,[resolve(import.meta.dirname,'verify-golden.mjs')],120000);
   const port=await new Promise((done,reject)=>{
     const probe=createServer();probe.once('error',reject);
     probe.listen(0,'127.0.0.1',()=>{const value=probe.address().port;probe.close(error=>error?reject(error):done(value));});
   });
-  server=fork(resolve(root,'portable/presentation-lab/serve.mjs'),[],{cwd:root,
-    env:{...process.env,PORT:String(port),
-      TH10_LAB_FONT:process.env.TH10_LAB_FONT||resolve(workspace,'th06-eagler/assets/msgothic.ttc'),
-      TH10_LAB_DATA:process.env.TH10_LAB_DATA||resolve(workspace,'games/web-content/th10/th10.data')},
-    stdio:['ignore','pipe','pipe','ipc']});
+  server=startLab(port);
   server.stdout.on('data',bytes=>process.stdout.write(bytes));server.stderr.on('data',bytes=>process.stderr.write(bytes));
   await new Promise((done,reject)=>{
     const timeout=setTimeout(()=>reject(Error('Quick server startup timed out')),15000);
@@ -81,13 +74,13 @@ try{
   });
   const capture=resolve(out,'capture');
   await run('capture',process.env.TH_PYTHON||'python',[
-    '-u','tools/replay-verifier/capture-current-demos.py','--url','http://127.0.0.1:'+port+'/',
+    '-u',resolve(import.meta.dirname,'capture-current-demos.py'),'--url','http://127.0.0.1:'+port+'/',
     '--output',capture],20*60*1000);
   const evidence=JSON.parse(readFileSync(resolve(capture,'suite.json')));
   if(!evidence.complete||evidence.build?.wasm!==build.sha256||
      evidence.build?.runtimeInventory!==report.runtimeInventory)throw Error('Quick capture identity/completion mismatch');
-  await run('compare',process.execPath,['tools/replay-verifier/run-demo-gate.mjs',
-    '--candidate',resolve(capture,'suite.json'),'--common-root','../../common',
+  await run('compare',process.execPath,[resolve(import.meta.dirname,'run-demo-gate.mjs'),
+    '--candidate',resolve(capture,'suite.json'),'--common-root',resolve(root,'../../common'),
     '--report',resolve(out,'quick-result.json')],120000);
   if(!JSON.parse(readFileSync(resolve(out,'quick-result.json'))).passed)throw Error('Quick comparison did not pass');
   verifySource();report.passed=true;report.phase='completed';

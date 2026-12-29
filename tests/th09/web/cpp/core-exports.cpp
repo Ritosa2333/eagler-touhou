@@ -414,7 +414,7 @@ API(player_hazards_delete) void player_hazards_delete(PlayerHazards* p){delete p
 API(player_hazards_entries) PlayerHazard* player_hazards_entries(PlayerHazards* p){return p->entries.data();}
 API(player_hazards_count) u32 player_hazards_count(PlayerHazards* p){return p->count;}
 API(player_hazards_clear) void player_hazards_clear(PlayerHazards* p){p->clear();}
-#include "cpp/game/HazardTrace.hpp"
+#include "replay-trace.hpp"
 API(hazard_trace_enable) void hazard_trace_enable(u32 enabled){hazard_trace.enabled=enabled!=0;if(!enabled){hazard_trace.count=0;hazard_trace.next=0;}}
 API(hazard_trace_ptr) void* hazard_trace_ptr(){return &hazard_trace;}
 API(cpu_decisions_ptr) void* cpu_decisions_ptr(){return cpu_decisions.data();}

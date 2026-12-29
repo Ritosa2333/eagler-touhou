@@ -4,6 +4,9 @@
 #include <eagler/netplay/CooperativeMenuInput.hpp>
 #endif
 #include "GameplayScene.hpp"
+#ifdef TH_MULTIPLAYER_FIXTURES
+#include <CommittedInputFixture.hpp>
+#endif
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 #include "../multiplayer/PlayerPresentation.hpp"
 #endif
@@ -102,30 +105,7 @@ bool GameplayScene::commit_frame_inputs(const Netplay::FrameInput* inputs,u32 co
     }
     for(u32 seat=count;seat<3;++seat)committed_buttons[seat]=0;
 #ifdef TH_MULTIPLAYER_FIXTURES
-    // Diagnostic-only lethal hit. InputButton::D is otherwise unused by the
-    // recovered gameplay path. Because commit_frame_inputs runs after
-    // WorldJournal/Audio BeginFrame, this exercises the same rollback/output
-    // ownership as a real bullet collision while allowing one endpoint to
-    // predict "no hit" until the delayed authoritative frame arrives.
-    constexpr u16 fixture_death_button=8192;
-    for(u32 seat=0;seat<count;++seat)if(committed_buttons[seat]&fixture_death_button){
-        committed_buttons[seat]&=~fixture_death_button;
-        auto& simulation=pilot(seat);auto& state=simulation.status();
-        if(state.life.state==0){
-            auto* created=projectile_pool.next_slot;if(!created)return false;
-            for(i32 checked=0;checked<1536&&created->state;++checked)
-                if((++created)->state==6)created=projectile_pool.bullets;
-            if(created->state)return false;
-            BulletEmission shot;shot.sprite=0;shot.color=0;shot.position=state.motion.movement.position;
-            shot.angle=0;shot.speed=0;shot.ending_speed=0;shot.count=1;shot.layers=1;shot.pattern=0;
-            bullets.emit(shot);if(bullets.invalid()||!created->state)return false;
-            // The normal BulletSystem update later in this same game frame
-            // performs the lethal collision. Keep the projectile stationary
-            // and old enough to execute graze/hit checks immediately.
-            created->state=1;created->position=state.motion.movement.position;
-            created->velocity={};created->active_time.set(20);
-        }
-    }
+    if(!multiplayer::fixture::apply_committed_input(*this,count))return false;
 #endif
     return true;
 }

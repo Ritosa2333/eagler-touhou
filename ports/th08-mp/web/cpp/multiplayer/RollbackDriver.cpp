@@ -13,6 +13,7 @@ namespace th08::multiplayer {
 #ifdef TH_MULTIPLAYER_FIXTURES
 extern "C" const u32* multiplayer_replay_gameplay_state(BrowserRuntime* runtime);
 void SnapshotCanonicalPlayerRegions();
+void fixture_performance_input(BrowserRuntime&,u32 frame,Netplay::FrameInput&);
 u32 CanonicalPlayerField(u32 offset);
 u32 CanonicalPlayerFieldByteOffset(u32 offset);
 u32 CanonicalResourceTraceLocation(u32 offset,u32* out);
@@ -430,6 +431,9 @@ bool RollbackDriver::CaptureLocalInput(){
             if(!net.CaptureLeadInBootstrap(RouteBootstrap({},route)))return false;
         }else sample=RouteBootstrap(sample,route);
     }
+#ifdef TH_MULTIPLAYER_FIXTURES
+    fixture_performance_input(runtime,frame,sample);
+#endif
     return net.CaptureLocal(frame,sample);
 }
 bool RollbackDriver::RunSpectatorInput(const Netplay::SpectatorFramePacket& packet,bool historical){

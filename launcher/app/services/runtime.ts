@@ -387,7 +387,9 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
   let runtimeDocument: object | null = null;
   let preparedPlan: RuntimePlan | null = null;
   let roomMenuConfigure: RuntimePlan['configure'] | null = null;
-  let roomReturnPending: {epoch: number; promise: Promise<void>} | null = null;
+  type RoomReturnTask = {epoch: number; serial: number; promise: Promise<void>};
+  let roomReturnPending: RoomReturnTask | null = null;
+  let roomExitPending: RoomReturnTask | null = null;
   let roomLaunchSerial = 0;
   let roomReturnContext: RuntimeRoomReturnContext | null = null;
   let codeUpdate: {epoch:number; check:NonNullable<Awaited<ReturnType<typeof prepareRuntimeLaunch>>['checkForUpdate']>} | null = null;
@@ -523,7 +525,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     finishProgramTransfers(); sessions.clear(); generations.clear(); releaseLease();
     rejectPending(new RuntimeSessionSupersededError());
     audioMix.detach();
-    runtimeDocument = null; preparedPlan = null; roomMenuConfigure = null; roomReturnPending = null; roomReturnContext = null; roomLaunchSerial = 0; launchRequested = false;codeUpdate = null;
+    runtimeDocument = null; preparedPlan = null; roomMenuConfigure = null; roomReturnPending = roomExitPending = null; roomReturnContext = null; roomLaunchSerial = 0; launchRequested = false;codeUpdate = null;
     if (!hasTerminalSaveLoss) preflightEpoch = null;
     if (!hasTerminalSaveLoss) terminalLossEpoch = null;
     snapshot = initialSnapshot(); update({ phase, error, exit, saveError,
@@ -702,7 +704,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       return;
     }
     if (message.event === 'thprac-session') return;
-    if (message.event === 'room-menu' && (!snapshot.roomReturnSupported || message.launchSerial !== roomLaunchSerial)) return;
+    if (message.event === 'room-menu' && (!launchRequested || !snapshot.roomReturnSupported || message.launchSerial !== roomLaunchSerial)) return;
     if (message.event === 'first-frame' && snapshot.roomReturnSupported && message.launchSerial !== roomLaunchSerial) return;
     const eventContext = Object.freeze({epoch: token.id, fileOnly: snapshot.fileOnly});
     if (message.event === 'ready' && !snapshot.ready) {
@@ -1269,7 +1271,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     } catch (error) {assertCurrent(token); reset('error', errorText(error)); throw error;}
   }
   function completeRoomReturn(token: RuntimeSessionToken): Promise<void> {
-    if (roomReturnPending?.epoch === token.id) return roomReturnPending.promise;
+    if (roomReturnPending?.epoch === token.id && roomReturnPending.serial === roomLaunchSerial) return roomReturnPending.promise;
     if (!launchRequested && snapshot.roomPreview) return Promise.resolve();
     const returned = roomReturnContext;
     const promise = restoreRoomMenu(token).then(() => {
@@ -1277,7 +1279,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       if (!returned || roomReturnContext !== returned || returned.launchSerial !== roomLaunchSerial) return;
       roomReturnContext = null;
       for (const listener of roomReturnListeners) listener(returned);
-    }), pending = {epoch: token.id, promise};
+    }), pending = {epoch: token.id, serial: roomLaunchSerial, promise};
     roomReturnPending = pending;
     void promise.then(() => {if (roomReturnPending === pending) roomReturnPending = null;},
       () => {if (roomReturnPending === pending) roomReturnPending = null;});
@@ -1307,9 +1309,19 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
   }
   async function returnToRoom({leaveRun = false}: {leaveRun?: boolean} = {}): Promise<void> {
     const token = sessions.current(), plan = preparedPlan;
+    if (token && roomExitPending?.epoch === token.id && roomExitPending.serial === roomLaunchSerial)
+      return roomExitPending.promise;
     if (!token || !plan || plan.fileOnly || plan.runtimeVariant !== 'multiplayer' || !snapshot.ready ||
         !snapshot.launched || !snapshot.roomReturnSupported || closing || fileSession || fileClosing)
       throw new Error(options.translate('runtime.roomReturnUnavailable'));
+    // Player controls and navigation can request the same exit concurrently.
+    // The first request owns the save, departure intent and menu transition.
+    const pending = {epoch: token.id, serial: roomLaunchSerial, promise: exitRoomRun(token, leaveRun)};
+    roomExitPending = pending;
+    try {await pending.promise;}
+    finally {if (roomExitPending === pending) roomExitPending = null;}
+  }
+  async function exitRoomRun(token: RuntimeSessionToken, leaveRun: boolean): Promise<void> {
     // An engine can return on its own and launch again during either await.
     // The document epoch alone cannot distinguish these launches.
     const serial = roomLaunchSerial, run = roomReturnContext;

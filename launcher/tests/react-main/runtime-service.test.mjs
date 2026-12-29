@@ -241,7 +241,11 @@ for (const native of [false,true]) test(`successful ${native?'native':'requested
   ])f.event('room-menu',extra,envelope);
   assert.equal(f.service.getSnapshot().launched,true);assert.equal(returns.length,0);
   let returning;
-  if(native){f.event('room-menu',{launchSerial:launched.launchSerial});await flush();}
+  if (native) {
+    f.event('room-menu',{launchSerial:launched.launchSerial});
+    f.event('room-menu',{launchSerial:launched.launchSerial});
+    await flush();
+  }
   else{returning=f.service.returnToRoom();await flush();f.ack('sync');await flush();f.ack('return-room',{presented:true});await flush();}
   assert.equal(returns.length,0,'native terminal receipt alone does not report an unfinished local menu');
   f.ack('configure');if(returning)await returning;await flush();
@@ -249,6 +253,8 @@ for (const native of [false,true]) test(`successful ${native?'native':'requested
   assert.equal(f.service.getLauncherControlContext().options.netplayUrl,undefined,'payload survives restoring mutable menu options');
   const sends=f.outbound.length;f.event('room-menu',{launchSerial:launched.launchSerial});await flush();
   assert.equal(returns.length,1);assert.equal(f.outbound.length,sends,'duplicate return cannot reconfigure a prepared menu');
+  assert.equal(f.eventContexts.filter(e => e.message.event === 'room-menu').length, native ? 1 : 0,
+    'only the native return that actually started restoring the menu may navigate');
   unsubscribe();
 });
 
@@ -266,6 +272,43 @@ for (const [label, spectator, leaveRun] of [
   assert.equal(command.leaveRun,leaveRun && !spectator ? true : undefined);
   if (command.leaveRun) assert.equal(command.launchSerial,launched.launchSerial);
   await flush();f.ack('configure');await returning;
+});
+
+for (const failSync of [false, true]) test(`overlapping room exits share one departure and permit retry after save failure (fail=${failSync})`, async () => {
+  const f = fixture(), plan = managedPlan('th08', {netplayMode:'lan', netplayUrl:'wss://relay.invalid/?run=7', netplayPlayer:0});
+  plan.runtimeVariant = 'multiplayer';
+  await f.prepare(plan, {roomReturn:true});
+  const launching = f.service.launch();
+  await flush();
+  const {launchSerial} = f.ack('launch');
+  await launching;
+  const commands = command => f.outbound.filter(m => m.command === command);
+  const exit = () => f.service.returnToRoom({leaveRun:true});
+  const first = exit(), second = exit();
+  await flush();
+  assert.equal(commands('sync').length, 1);
+  if (failSync) {
+    const rejected = Promise.all([first, second].map(p => assert.rejects(p, /save failed/)));
+    f.ack('sync', {ok:false, error:'save failed'});
+    await rejected;
+    assert.equal(commands('return-room').length, 0);
+    assert.equal(f.service.getSnapshot().launched, true);
+  }
+  const active = failSync ? [exit()] : [first, second];
+  await flush();
+  f.ack('sync');
+  await flush();
+  active.push(exit());
+  await flush();
+  assert.equal(commands('sync').length, failSync ? 2 : 1);
+  assert.equal(commands('return-room').length, 1);
+  const command = f.ack('return-room', {presented:true});
+  assert.equal(command.launchSerial, launchSerial);
+  assert.equal(command.leaveRun, true);
+  await flush();
+  f.ack('configure');
+  await Promise.all(active);
+  assert.equal(f.service.getSnapshot().roomPreview, true);
 });
 
 for(const pending of ['sync','return-room'])test('a late ' + pending + ' from a room exit cannot close the next launch in the same engine',async()=>{

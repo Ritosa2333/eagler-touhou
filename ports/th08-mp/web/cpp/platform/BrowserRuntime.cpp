@@ -395,51 +395,5 @@ void BrowserRuntime::process_sounds(){audio->process_sounds();}
 void BrowserRuntime::update_audio_fades(){audio->update_audio_fades();}
 void BrowserRuntime::apply_volume(const GameConfiguration& c){audio->apply_volume(c);}
 bool BrowserRuntime::audio_tick(u32 now){return spectator_silent(*this)||audio->audio_tick(now);}
-#ifdef TH_MULTIPLAYER_FIXTURES
-bool BrowserRuntime::diagnostic_audio_clock_independent(){
-    if(!audio||!app.session.multiplayer_session.configured)return false;
-    const auto saved=multiplayer_logic_frame;
-    multiplayer_logic_frame+=36000; // Move only the logical clock by ten minutes.
-    const auto logical=milliseconds(),before=file_device().milliseconds();
-    const auto measured=audio->diagnostic_milliseconds(),after=file_device().milliseconds();
-    multiplayer_logic_frame=saved;
-    return u32(measured-before)<=u32(after-before)&&measured!=logical;
-}
-bool BrowserRuntime::diagnostic_audio_routing(){
-    if(!audio||!app.in_game()||app.session.netplay.Configured())return false;
-    multiplayer::AudioEvents events;events.Reset();if(!bind_audio_events(&events))return false;
-    struct Restore {BrowserRuntime& runtime;GameConfiguration config;PlayRecord statistics;
-        ~Restore(){runtime.bind_audio_events(nullptr);runtime.app.session.display_config=config;runtime.app.session.statistics=statistics;}
-    } restore{*this,app.session.display_config,app.session.statistics};
-    const auto device_before=audio->diagnostic_device_fingerprint();
-    auto& config=app.session.display_config;auto& records=app.session.statistics;
-    records.music_unlocked[3]=records.music_unlocked[5]=0;
-    if(!events.BeginFrame(0))return false;
-    config.music=1;config.options&=~8192u;
-    sound(5,0,192,true);load_music(1,"stage2.mid");play_music(1,3);fade_music(1.25f);
-    menu_music(MenuMusic::Pause,0);menu_music(MenuMusic::Resume,0);menu_music(MenuMusic::FadeIn,2);
-    process_sounds();update_audio_fades();
-    if(!records.music_unlocked[3]||!events.EndFrame()||!events.BeginFrame(1))return false;
-    config.music=2;load_music(2,"stage3.mid");play_music(2,5);fade_music(1);
-    midi_reset();stop_audio();process_sounds();update_audio_fades();apply_volume(config);
-    if(!records.music_unlocked[5]||!events.EndFrame()||events.Failed()||
-       audio->diagnostic_device_fingerprint()!=device_before)return false;
-    struct Trace:multiplayer::AudioEventOutput {std::vector<multiplayer::AudioEvent> events;
-        bool apply_audio_event(const multiplayer::AudioEvent& value)override{events.push_back(value);return true;}
-    } trace;
-    if(!events.CommitThrough(1,1,trace))return false;
-    using Kind=multiplayer::AudioEventKind;
-    const Kind expected[]{Kind::Sound,Kind::WaveCommand,Kind::WaveCommand,Kind::WaveCommand,Kind::WaveCommand,
-        Kind::WaveCommand,Kind::Fade,Kind::Process,Kind::TickFades,Kind::MidiLoad,Kind::MidiStop,Kind::MidiPlay,
-        Kind::MidiStart,Kind::MidiFade,Kind::MidiReset,Kind::MidiStop,Kind::Process,Kind::TickFades,Kind::Volumes};
-    if(trace.events.size()!=std::size(expected))return false;
-    for(std::size_t i=0;i<std::size(expected);++i)if(trace.events[i].kind!=expected[i])return false;
-    return trace.events[1].first==1&&trace.events[1].second==1&&!std::strcmp(trace.events[1].text,"stage2.wav")&&
-        trace.events[2].first==2&&trace.events[2].second==1&&trace.events[3].first==5&&trace.events[3].second==1&&
-        trace.events[4].first==6&&trace.events[5].first==7&&trace.events[6].first==2&&trace.events[6].value==2&&
-        trace.events[9].first==2&&!std::strcmp(trace.events[9].text,"stage3.mid")&&trace.events[11].first==2&&
-        trace.events[13].first==1000;
-}
-#endif
 void BrowserRuntime::replay_error(){file_device().replay_error();}
 }

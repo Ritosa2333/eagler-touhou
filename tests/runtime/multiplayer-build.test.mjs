@@ -10,10 +10,13 @@ function plan(target, ...flags) {
   return JSON.parse(execFileSync(process.execPath, args, {cwd, encoding: 'utf8', windowsHide: true}));
 }
 
-function comparableFlags({flags, outputDirectory}) {
+function comparableFlags({flags, outputDirectory}, game, diagnostic) {
+  const fixtureInclude = '-I' + resolve(root, 'tests', game, 'multiplayer');
+  assert.equal(flags.filter(flag => flag === fixtureInclude).length, Number(diagnostic && game === 'th08'),
+    'Only the TH08 fixture build uses its private headers, once');
   const header = '-I' + outputDirectory;
   assert.ok(flags.includes(header), 'Use the quick-chat header generated for this build');
-  return flags.filter(flag => flag !== header && flag !== '-DTH_MULTIPLAYER_FIXTURES=1');
+  return flags.filter(flag => flag !== header && flag !== fixtureInclude && flag !== '-DTH_MULTIPLAYER_FIXTURES=1');
 }
 
 for (const game of ['th08', 'th10']) {
@@ -48,7 +51,7 @@ for (const game of ['th08', 'th10']) {
     assert.notEqual(production.outputDirectory, fixture.outputDirectory);
     assert.ok(production.linkFlags.includes('-lwebsocket'));
     assert.deepEqual(fixture.linkFlags, production.linkFlags);
-    assert.deepEqual(comparableFlags(fixture), comparableFlags(production));
+    assert.deepEqual(comparableFlags(fixture, game, true), comparableFlags(production, game, false));
     const extra = `../../../tests/${game}/multiplayer/FixtureExports.cpp`;
     assert.equal(fixture.sources.filter(path => path === extra).length, 1);
     assert.deepEqual(fixture.sources.filter(path => path !== extra), production.sources);

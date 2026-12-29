@@ -29,7 +29,7 @@ await buildComparison(import.meta.filename, {
     if (game !== 'th09') return {compile};
     const sysroot = resolve(bin, '../share/wasi-sysroot');
     return {
-      compile: [...compile, '-DTH09_REPLAY_DIAGNOSTICS=1', '-isystem', resolve(sysroot, 'include/wasm32-wasip1/noeh/c++/v1')],
+      compile: [...compile, '-include', resolve(fixtures, 'cpp/replay-observers.hpp'), '-isystem', resolve(sysroot, 'include/wasm32-wasip1/noeh/c++/v1')],
       link: ['-L' + resolve(sysroot, 'lib/wasm32-wasip1/noeh')],
     };
   },

@@ -2,7 +2,7 @@
 // Test instrumentation only; never loaded by the shipped Runtime shell.
 const perfWorld=window.multiplayerSmoke;
 const perfFixture=typeof core.mp_fixture_performance_mode==='function';
-let perfState=null,perfLastCapture=-1,perfPhase=0;
+let perfState=null,perfPhase=0;
 let perfWallTouch=false,perfTouchEpoch=0,perfTargetFilter=true,perfBroadphase=true,perfBarrierCache=true,perfIdleInput=false;
 let perfTouchHz=0,perfTouchTimer=null;
 const perfStopGesture=()=>{
@@ -77,6 +77,9 @@ window.th08Performance={
   },
   start(end,measureStart,seat,plannedAt=null){
     perfStopGesture();
+    // Native sampling owns the physical capture frontier, including warmup.
+    // Keep the launcher, idle and wall-clock input paths entirely on SDL.
+    if(perfFixture)core.mp_fixture_performance_input(app,+(!hostTiming&&!perfIdleInput&&!perfWallTouch&&end>180));
     perfState={end,measureStart,seat,phase:++perfPhase,plannedAt,startedAt:Date.now(),rows:[],issues:[],before:null,after:null,done:false,
       lastReceive:performance.now(),lastReceived:-1,lastConfirm:performance.now(),lastConfirmed:-1,
       touch:{events:0,pathPixels:0,minX:Infinity,maxX:-Infinity,source:perfTouchHz?'page-timer':'raf',
@@ -131,20 +134,6 @@ window.th08Performance={
           if(n[3]===end&&n[5]>=end-1&&!perfProgress()?.[2]){perfState.done=true;perfState.after=perfRead();perfStopGesture();}
           return 0;
         }
-        // Direct CaptureLocal injection also needs the diagnostic channel
-        // announcement below. Formal runs leave capture AND send to the real
-        // SDL/Driver device path; pre-capturing here would prevent that send.
-        if(perfFixture&&!hostTiming&&perfWorld.netStatus()[2]&&frame>perfLastCapture&&!(perfWallTouch&&frame>=180)){
-          // Constant tick workload across policies; no frame-rate-dependent
-          // input and no duplicate sample while admission is waiting.
-          const moving=!perfIdleInput&&frame>=180;
-          const x=moving?Math.sin(frame/31+seat)*0.19:0;
-          const ok=frame===0&&seat===0?perfWorld.captureInput(frame,0,2,8188,-8192,0):
-            perfWorld.captureInput(frame,moving?1:0,2,x,0,moving?2:0);
-          if(!ok)throw Error('Capture rejected '+frame);
-          if(perfFixture&&!core.mp_fixture_network_capture(app,frame))throw Error('Captured input announcement rejected '+frame);
-          perfLastCapture=frame;
-        }
         return 1;
       }catch(error){perfState.issues.push(String(error));perfStopGesture();core.sdl_loop_stop();return 0;}
     };
@@ -159,7 +148,11 @@ window.th08Performance={
     };
     core.sdl_loop_start();
   },
-  stop(){core.sdl_loop_stop();perfStopGesture();if(perfWallTouch)perfWorld.touchCancel();},
+  stop(){
+    core.sdl_loop_stop();perfStopGesture();
+    if(perfFixture)core.mp_fixture_performance_input(app,0);
+    if(perfWallTouch)perfWorld.touchCancel();
+  },
   status(){return {phase:perfState?.phase,end:perfState?.end,done:perfState?.done,issues:perfState?.issues,net:perfWorld.netStatus()};},
   report(){return {...perfState,canonical:perfWorld.canonical(),state:perfWorld.status(),
     mainBlocks:perfMainBlocks(),

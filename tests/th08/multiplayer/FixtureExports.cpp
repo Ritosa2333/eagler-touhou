@@ -1,9 +1,12 @@
 // Diagnostic setup only. Production multiplayer and ordinary builds never link
 // this file; the following ticks still use native TH08 Player/Item/Menu owners.
 #include "../../../ports/th08-mp/web/cpp/platform/BrowserRuntime.hpp"
+#include "../../../ports/th08-mp/web/cpp/platform/GameAudioManager.hpp"
+#include "../../../ports/th08-mp/web/cpp/platform/PlatformDevices.hpp"
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <cmath>
 #include <vector>
 #include <emscripten.h>
 #include "enemy-journal-fixture.hpp"
@@ -19,13 +22,6 @@
 #include "../../../ports/th08-mp/web/cpp/multiplayer/RollbackDriver.hpp"
 #include "../../../ports/th08-mp/web/cpp/multiplayer/SpectatorReplayStart.hpp"
 
-extern "C" __attribute__((export_name("mp_fixture_network_capture")))
-th08::u32 mp_fixture_network_capture(th08::BrowserRuntime* r,th08::u32 frame){
-    if(!r||!r->network_driver()||r->app.session.netplay.ReadOnly())return 0;
-    // The diagnostic producer captures before Step. Announce those immutable
-    // bytes to the same production channel that owns resend and repair.
-    return const_cast<th08::multiplayer::NetworkConnection&>(r->network_driver()->Network()).Captured(frame);
-}
 #include "../../../ports/th08-mp/web/cpp/game/Chain.hpp"
 #include "../../../ports/th08-mp/web/cpp/game/PlayerCollision.hpp"
 #include "../../../ports/th08-mp/web/cpp/game/BackgroundObjects.hpp"
@@ -40,6 +36,97 @@ namespace th08 {
 void fixture_projectile_miss(bool)noexcept;void fixture_interior_view(bool)noexcept;void fixture_native_clip(bool)noexcept;
 bool fixture_interior_view_probe();bool fixture_native_clip_probe();
 }
+
+namespace th08 {
+bool BrowserRuntime::diagnostic_audio_clock_independent(){
+    if(!audio||!app.session.multiplayer_session.configured)return false;
+    const auto saved=multiplayer_logic_frame;
+    multiplayer_logic_frame+=36000; // Move only the logical clock by ten minutes.
+    const auto logical=milliseconds(),before=file_device().milliseconds();
+    const auto measured=audio->diagnostic_milliseconds(),after=file_device().milliseconds();
+    multiplayer_logic_frame=saved;
+    return u32(measured-before)<=u32(after-before)&&measured!=logical;
+}
+bool BrowserRuntime::diagnostic_audio_routing(){
+    if(!audio||!app.in_game()||app.session.netplay.Configured())return false;
+    multiplayer::AudioEvents events;events.Reset();if(!bind_audio_events(&events))return false;
+    struct Restore {BrowserRuntime& runtime;GameConfiguration config;PlayRecord statistics;
+        ~Restore(){runtime.bind_audio_events(nullptr);runtime.app.session.display_config=config;runtime.app.session.statistics=statistics;}
+    } restore{*this,app.session.display_config,app.session.statistics};
+    const auto device_before=audio->diagnostic_device_fingerprint();
+    auto& config=app.session.display_config;auto& records=app.session.statistics;
+    records.music_unlocked[3]=records.music_unlocked[5]=0;
+    if(!events.BeginFrame(0))return false;
+    config.music=1;config.options&=~8192u;
+    sound(5,0,192,true);load_music(1,"stage2.mid");play_music(1,3);fade_music(1.25f);
+    menu_music(MenuMusic::Pause,0);menu_music(MenuMusic::Resume,0);menu_music(MenuMusic::FadeIn,2);
+    process_sounds();update_audio_fades();
+    if(!records.music_unlocked[3]||!events.EndFrame()||!events.BeginFrame(1))return false;
+    config.music=2;load_music(2,"stage3.mid");play_music(2,5);fade_music(1);
+    midi_reset();stop_audio();process_sounds();update_audio_fades();apply_volume(config);
+    if(!records.music_unlocked[5]||!events.EndFrame()||events.Failed()||
+       audio->diagnostic_device_fingerprint()!=device_before)return false;
+    struct Trace:multiplayer::AudioEventOutput {std::vector<multiplayer::AudioEvent> events;
+        bool apply_audio_event(const multiplayer::AudioEvent& value)override{events.push_back(value);return true;}
+    } trace;
+    if(!events.CommitThrough(1,1,trace))return false;
+    using Kind=multiplayer::AudioEventKind;
+    const Kind expected[]{Kind::Sound,Kind::WaveCommand,Kind::WaveCommand,Kind::WaveCommand,Kind::WaveCommand,
+        Kind::WaveCommand,Kind::Fade,Kind::Process,Kind::TickFades,Kind::MidiLoad,Kind::MidiStop,Kind::MidiPlay,
+        Kind::MidiStart,Kind::MidiFade,Kind::MidiReset,Kind::MidiStop,Kind::Process,Kind::TickFades,Kind::Volumes};
+    if(trace.events.size()!=std::size(expected))return false;
+    for(std::size_t i=0;i<std::size(expected);++i)if(trace.events[i].kind!=expected[i])return false;
+    return trace.events[1].first==1&&trace.events[1].second==1&&!std::strcmp(trace.events[1].text,"stage2.wav")&&
+        trace.events[2].first==2&&trace.events[2].second==1&&trace.events[3].first==5&&trace.events[3].second==1&&
+        trace.events[4].first==6&&trace.events[5].first==7&&trace.events[6].first==2&&trace.events[6].value==2&&
+        trace.events[9].first==2&&!std::strcmp(trace.events[9].text,"stage3.mid")&&trace.events[11].first==2&&
+        trace.events[13].first==1000;
+}
+}
+
+namespace th08::multiplayer {
+// The capture clock can run ahead of the visible frame. Substitute the legacy
+// benchmark stimulus at the native sampling point, before the driver records
+// and announces the sample. Never enqueue a second capture from an rAF.
+namespace { BrowserRuntime* movement_benchmark=nullptr; }
+extern "C" __attribute__((export_name("mp_fixture_performance_input")))
+void mp_fixture_performance_input(BrowserRuntime* runtime,u32 enabled){
+    movement_benchmark=enabled?runtime:nullptr;
+}
+void fixture_performance_input(BrowserRuntime& runtime,u32 frame,Netplay::FrameInput& sample){
+    if(&runtime!=movement_benchmark||frame<180)return;
+    const auto seat=runtime.app.session.netplay.Setup().local_player;
+    sample=Netplay::FrameInput{1};
+    sample.analogMode=Netplay::AnalogMode::DirectTouch;
+    sample.x=float(std::sin(double(frame)/31+seat)*0.19);
+    sample.touchUsed=true;
+}
+}
+
+namespace th08::multiplayer {
+bool WorldJournal::DiagnosticInputSampler(){
+    if(!runtime||HasHistory())return false;
+    auto& sampler=runtime->input;const auto before=sampler.focus_conflict;
+    if(!BeginFrame(0))return false;
+    ControllerSnapshot pad;pad.available=true;pad.buttons[0]=128;
+    auto config=app->session.display_config;config.shot_slow=1;config.controller[0]=0;
+    sampler.controller(0,pad,config);const auto sampled=sampler.focus_conflict;
+    return sampled!=before&&EndFrame()&&UndoTo(0)&&sampler.focus_conflict==sampled;
+}
+bool WorldJournal::DiagnosticPracticeMonitor(){
+    if(!app||HasHistory())return false;
+    auto& monitor=app->session.practice.key_monitor;
+    const auto before=monitor;
+    if(!BeginFrame(0))return false;
+    monitor.g_recorded_aps.push_back(17);monitor.g_recorded_keys.push_back(3);
+    monitor.keys_per_sec.push_back(7);monitor.g_aps_cur+=11;
+    if(!EndFrame()||!UndoTo(0))return false;
+    return monitor.g_recorded_aps==before.g_recorded_aps&&
+        monitor.g_recorded_keys==before.g_recorded_keys&&
+        monitor.keys_per_sec==before.keys_per_sec&&monitor.g_aps_cur==before.g_aps_cur;
+}
+}
+
 using namespace th08;
 extern "C" {
 __attribute__((export_name("mp_fixture_steady_mode")))

@@ -231,7 +231,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     const account = ports.competitionAccountRevision?.();
     return account === null ? undefined : [epoch, account ?? 0, duel ?? ''].join('.');
   }
-  let pendingRestartSerial = 0;
+  let launching: {controller: AbortController; current: () => boolean} | null = null;
+  let queuedLaunch: {current: () => boolean; start?: number; restarting: boolean} | null = null;
   let retryAfterResult: {id: string; serial: number; seat: number; socket: RoomSocket | null} | null = null;
   let spectatorRetryTimer: ReturnType<typeof setTimeout> | null = null;
   function cancelSpectatorRetry() {
@@ -545,9 +546,24 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         Math.floor((ports.random?.() ?? Math.random()) * 250),
     );
   }
-  function applySnapshot(value: unknown, serial = 0, onAdmission?: () => void): boolean {
-    const config = policy();
-    if (!room || !config) return false;
+  function applySnapshot(value: unknown, start?: number, onState?: () => void): boolean {
+    const config = policy(), source = record(value);
+    if (!room || !config || !source) return false;
+    const {roomInstance, phase} = source;
+    if (roomInstance !== undefined && !validRoomInstance(roomInstance) ||
+        room.roomInstance && roomInstance !== room.roomInstance) return false;
+    // Relay keeps the finished serial in the lobby. The next run always
+    // advances it, even after a reconnect or handoff between sockets.
+    const identified = roomInstance !== undefined;
+    const serial = source.startSerial === undefined && !identified ? start ?? 0 : source.startSerial;
+    if (typeof serial !== 'number' || !Number.isSafeInteger(serial) || serial < state.startSerial) return false;
+    if (start !== undefined && (serial !== start || serial < 1 || phase === 'lobby')) return false;
+    const active = phase === 'starting' || phase === 'running';
+    if (identified && phase !== 'lobby' && (!active || !serial)) return false;
+    if (serial > 0 && serial === state.startSerial) {
+      if (room.phase === 'lobby' && active) return false;
+      if (room.phase === 'running' && phase === 'starting') return false;
+    }
     const normalized = normalizeMultiplayerLobbySnapshot(value, {
       localClientId: clientId,
       playerCounts: config.playerCounts,
@@ -557,9 +573,6 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       initialStock: config.initialStock,
     });
     if (!normalized || !config.versusRules&&normalized.th19Rules!==undefined || !config.randomPalette&&normalized.randomCirnoPalette!==undefined || !config.freezeMotivation&&normalized.freezeMotivationMultiplier!==undefined) return false;
-    const roomInstance = record(value)?.roomInstance;
-    if (roomInstance !== undefined && !validRoomInstance(roomInstance) ||
-        room.roomInstance && roomInstance !== room.roomInstance) return false;
     if (config.gameplay !== 'cooperative') {
       normalized.restartAvailable = false;
       normalized.restartVote = null;
@@ -570,15 +583,15 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       duelId = id;
     }
     if (roomInstance) room.roomInstance = roomInstance;
-    if (onAdmission && resetReadyOnAdmission) {
+    if (onState && resetReadyOnAdmission) {
       // Reuse only the seat still reserved for this client. Storage can lag
       // the selected loadout, or the seat may have expired while away.
       state.seat = normalized.localSeat;
       if (state.seat != null)
         state.preferredLoadout = normalized.seats[state.seat]?.loadout ?? state.preferredLoadout;
     }
-    onAdmission?.();
-    state.startSerial = Math.max(state.startSerial, serial);
+    onState?.();
+    state.startSerial = serial;
     if (state.seat !== normalized.localSeat || normalized.phase !== 'lobby') resetReadyIntent();
     const movementChanged = !room.disableCheatMovement && normalized.disableCheatMovement;
     if (normalized.timingChoice !== undefined) {
@@ -634,6 +647,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       reportedResourceKey = '';
     }
     resetReadyOnAdmission = false;
+    if (launching && !launching.current()) launching.controller.abort();
+    if (queuedLaunch && !queuedLaunch.current()) queuedLaunch = null;
     publish();
     if (state.preparation) reportProgress(state.preparation);
     else void prepareResources();
@@ -862,22 +877,23 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         return;
       }
       if (message.type === 'state') {
-        if (typeof message.roomNames === 'boolean') state.roomNames = message.roomNames;
-        if (!accountIdentityRequested && typeof message.accountChallenge === 'string') {
-          accountIdentityRequested = true;
-          requestAccountIdentity(message.accountChallenge);
-        }
-        if (message.listenTogether === 2) state.listenTogetherSupported = true;
-        if (message.roomActions === 1) state.roomActionsSupported = true;
-        if (record(message.roomDirectory)?.version === 1) state.directorySupported = true;
-        if (record(message.roomDirectory)?.globalRoomCodes === true) state.globalRoomCodes = true;
-        if (record(message.roomDirectory)?.controlModes === true)
-          state.controlModesSupported = true;
-        if (record(message.roomDirectory)?.runtimeVersions === true) runtimeVersionsSupported = true;
-        if (record(message.roomDirectory)?.runReturn === true) runReturnSupported = true;
-        if (record(message.roomDirectory)?.restartVote === true) restartVoteSupported = true;
-        if (!applySnapshot(message.room, Number(record(message.room)?.startSerial) || 0,
-            awaitingRoom ? resumeRole : undefined)) return;
+        if (!applySnapshot(message.room, undefined, () => {
+          if (typeof message.roomNames === 'boolean') state.roomNames = message.roomNames;
+          if (!accountIdentityRequested && typeof message.accountChallenge === 'string') {
+            accountIdentityRequested = true;
+            requestAccountIdentity(message.accountChallenge);
+          }
+          if (message.listenTogether === 2) state.listenTogetherSupported = true;
+          if (message.roomActions === 1) state.roomActionsSupported = true;
+          if (record(message.roomDirectory)?.version === 1) state.directorySupported = true;
+          if (record(message.roomDirectory)?.globalRoomCodes === true) state.globalRoomCodes = true;
+          if (record(message.roomDirectory)?.controlModes === true)
+            state.controlModesSupported = true;
+          if (record(message.roomDirectory)?.runtimeVersions === true) runtimeVersionsSupported = true;
+          if (record(message.roomDirectory)?.runReturn === true) runReturnSupported = true;
+          if (record(message.roomDirectory)?.restartVote === true) restartVoteSupported = true;
+          if (awaitingRoom) resumeRole();
+        })) return;
         intent = 'join';
         ports.routes.settleInvite();
         const probe = record(message.roomProbe);
@@ -920,15 +936,13 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         state.roomNameStatus = status;
         publish();
       } else if (message.type === 'start') {
-        const serial = Number(message.serial) || 0;
-        if (Number.isInteger(serial) && serial > 0 && serial >= state.startSerial) {
-          if (!applySnapshot(message.room, serial)) return;
-          // TH075 starts its confirmed input stream after calibration. Observers
-          // enter when the Relay publishes the stream and explicitly admits them.
-          if (state.seat != null || (state.spectatorRequested && product !== 'th075mp')) {
-            if (room?.restartFrom) queueRestart(serial);
-            else void launch(serial);
-          }
+        const serial = message.serial;
+        if (typeof serial !== 'number' || !applySnapshot(message.room, serial)) return;
+        // TH075 starts its confirmed input stream after calibration. Observers
+        // enter when the Relay publishes the stream and explicitly admits them.
+        if (state.seat != null || (state.spectatorRequested && product !== 'th075mp')) {
+          if (room?.restartFrom) queueRestart(serial);
+          else void launch(serial);
         }
       } else if (message.type === 'spectator-start' || message.type === 'spectator-waiting') {
         const serial = message.serial;
@@ -1041,7 +1055,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     state.spectatorRequested = false;
     state.roomSettingsOpen = false;
     state.startSerial = 0;
-    pendingRestartSerial = 0;
+    launching = queuedLaunch = null;
     retryAfterResult = null;
     restartVoteSupported = false;
     appliedStartSerial = 0;
@@ -1231,7 +1245,6 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       });
     return request.movement;
   }
-  let launchController: AbortController | null = null;
   async function changeRole(commit: () => void, available?: () => boolean) {
     if (roleChange) return;
     const sameRole = captureRole();
@@ -1239,7 +1252,9 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     const owned: RoomOperationContext = context(ownerController.signal, () => roleChange === owned && valid());
     roleChange = owned;
     try {
-      launchController?.abort();launchController = null;state.launchBusy = false;
+      launching?.controller.abort();
+      launching = queuedLaunch = null;
+      state.launchBusy = false;
       if (ports.beforeRoleChange && !await ports.beforeRoleChange(owned)) return;
       if (owned.isCurrent()) commit();
     } finally {
@@ -1636,15 +1651,12 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     if (room?.restartFrom !== serial - 1 || serial <= appliedStartSerial ||
         state.seat == null && !state.spectatorRequested) return;
     if (state.spectatorRequested && launchedSpectatorSerial === serial) return;
-    pendingRestartSerial = serial;
-    launchQueuedRestart();
+    void launch(serial, true);
   }
-  function launchQueuedRestart() {
-    if (!pendingRestartSerial || state.launchBusy) return;
-    const serial = pendingRestartSerial;
-    pendingRestartSerial = 0;
-    if (room?.restartFrom === serial - 1 && state.startSerial === serial &&
-        (state.seat != null || state.spectatorRequested)) void launch(serial, true);
+  function drainQueuedLaunch() {
+    const next = queuedLaunch;
+    queuedLaunch = null;
+    if (next?.current()) void launch(next.start, next.restarting);
   }
   function requestRestart(accept?: boolean, runtimeSerial = state.startSerial, voteId?: string) {
     if (policy()?.gameplay !== 'cooperative' || !room?.restartAvailable || !state.connected || state.seat == null ||
@@ -1658,27 +1670,29 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       send({type: 'restart-vote', serial, id: vote.id, accept});
   }
   async function launch(startSerial?: number, restarting = false) {
-    if (
-      !room ||
-      !product ||
-      roleChange ||
-      state.launchBusy ||
-      (startSerial !== undefined && (startSerial <= appliedStartSerial || startSerial !== state.startSerial)) ||
-      (!restarting && ports.isLaunched() && !ports.canReuseRuntime?.())
-    )
+    if (!room || !product || roleChange ||
+        startSerial !== undefined && (startSerial <= appliedStartSerial || startSerial !== state.startSerial)) return;
+    const serial = state.startSerial, sameRole = captureRole();
+    const valid = () => state.startSerial === serial && sameRole() && (!restarting || room?.restartFrom === serial - 1);
+    if (state.launchBusy) {
+      // A slow preload or runtime handoff can outlive a run. Never launch
+      // twice into the same iframe or drop the next one-shot start.
+      if (!launching?.current()) queuedLaunch = {current: valid, start: startSerial, restarting};
       return;
+    }
+    if (!restarting && ports.isLaunched() && !ports.canReuseRuntime?.()) return;
     const previousStart = appliedStartSerial;
     if (startSerial !== undefined) appliedStartSerial = startSerial;
     const controller = new AbortController(), roomSignal = ownerController.signal;
     const cancel = () => controller.abort();
     roomSignal.addEventListener('abort',cancel,{once:true});
-    launchController = controller;
-    const owned = context(controller.signal), sameRole = captureRole();
+    const owned = context(controller.signal, valid);
+    launching = {controller, current: owned.isCurrent};
     state.launchBusy = true;
     publish();
     try {
       await prepareResources();
-      if (!owned.isCurrent() || !sameRole()) return;
+      if (!owned.isCurrent()) return;
       if (state.preparation?.status !== 'ready') {
         // Remember only a real launch that was stopped by missing resources.
         // Room state alone does not authorize starting a spectator Runtime.
@@ -1689,11 +1703,11 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       resourceRetrySpectatorSerial = 0;
       const movementSocket = socket;
       if (state.seat != null && !(await ensureMovementAllowed())) {
-        if (startSerial !== undefined && owned.isCurrent() && sameRole() && (!state.connected || socket !== movementSocket))
+        if (startSerial !== undefined && owned.isCurrent() && (!state.connected || socket !== movementSocket))
           appliedStartSerial = previousStart;
         return;
       }
-      if (!owned.isCurrent() || !sameRole()) return;
+      if (!owned.isCurrent()) return;
       const options = runtimeOptions();
       clearRoomReturn();
       const runtime = ports.runtime?.(), runtimeEpoch = runtime?.getSnapshot().epoch;
@@ -1716,11 +1730,11 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       if (owned.isCurrent()) await ports.operationFailed(error, 'launch', owned);
     } finally {
       roomSignal.removeEventListener('abort',cancel);
-      if (launchController === controller) {
-        launchController = null;
+      if (launching?.controller === controller) {
+        launching = null;
         state.launchBusy = false;
         publish();
-        launchQueuedRestart();
+        drainQueuedLaunch();
       }
     }
   }
@@ -1762,6 +1776,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         state.checkBusy = false;
         state.launchBusy = false;
         publish();
+        drainQueuedLaunch();
       }
     }
   }

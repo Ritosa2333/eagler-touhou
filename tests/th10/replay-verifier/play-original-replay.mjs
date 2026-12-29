@@ -9,7 +9,8 @@ const option = name => {
   return index < 0 ? undefined : process.argv[index + 1];
 };
 const replayPath = resolve(option('--replay') ?? '');
-const oracleRoot = resolve(option('--oracle-root') ?? 'D:/workspace/东方测试.zip/TouhouDev/web');
+if (!option('--oracle-root')) throw Error('Set --oracle-root to a local original runtime');
+const oracleRoot = resolve(option('--oracle-root'));
 const output = resolve(option('--output') ?? 'artifacts/replay-verifier/original-replay/result.json');
 const rowsPath = resolve(option('--rows') ?? output.replace(/\.json$/i, '.rows.jsonl'));
 const maxFrames = Number(option('--max-frames') ?? 180000);

@@ -13,7 +13,7 @@
 #include "Shaders.hpp"
 #include "ResampleShader.hpp"
 #ifdef TH_MULTIPLAYER_FIXTURES
-#include "../../web/cpp/multiplayer/MotionCadenceProbe.hpp"
+#include <MotionCadenceProbe.hpp>
 #endif
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>

@@ -1,15 +1,15 @@
 #!/usr/bin/env node
+import {fixtureRoot} from './fixture-root.mjs';
 import {createHash} from 'node:crypto';
 import {existsSync} from 'node:fs';
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
-import {dirname, join, resolve} from 'node:path';
+import {basename, dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const root = resolve(here, '..', '..');
 const corpus = JSON.parse(await readFile(join(here, 'corpus.json'), 'utf8'));
 for (const fixture of corpus.cases.filter(entry => entry.sourceUrl && entry.replaySha256)) {
-  const destination = resolve(root, fixture.source);
+  const destination = resolve(fixtureRoot, basename(fixture.source));
   if (existsSync(destination)) {
     const present = createHash('sha256').update(await readFile(destination)).digest('hex');
     if (present === fixture.replaySha256) {

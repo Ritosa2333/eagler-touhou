@@ -57,12 +57,7 @@ void CpuPlayer::update(GameInput& input,CpuContext& c,ShotControlState& shot,con
     if(shot.available<s.charge_goal){if(s.charging){input.released|=1;s.charging=0;}}else s.charging=1;
     const auto p=c.player.position;
     const i32 region=(p.x<-96?0:p.x<0?1:p.x<96?2:3)+(p.y<288?4:0)+(p.y<192?4:0);
-#if TH09_REPLAY_DIAGNOSTICS
-    CpuDecision* trace_out=&cpu_decisions[u32(std::clamp(c.side,0,2))];*trace_out=CpuDecision{};
-#else
-    // Unobserved local stores are eliminated in the optimized game build.
-    CpuDecision unused_trace;CpuDecision* trace_out=&unused_trace;
-#endif
+    CpuDecision decision;auto* trace_out=&decision_slot(c.side,decision);
     trace_out->side=c.side;trace_out->frame=u32(s.frame.current);trace_out->flags=i32(s.flags);trace_out->hold=s.hold_direction;trace_out->hazard_count=hazards.count;trace_out->px=p.x;trace_out->py=p.y;trace_out->region=region;
     const Vec3 extents[3]={{28,28,0},{10,10,0},c.player.half_extent};const float radii[3]={48,16,0};
     bool focus=c.spirit_count>3;if(focus)input.held|=4;
