@@ -371,6 +371,11 @@ async function click(selector) {await React.act(async () => {
     element.dispatchEvent(new env.window.KeyboardEvent('keydown', {key: element.getAttribute('role') === 'tab' ? 'Enter' : 'ArrowDown', bubbles:true}));
   } else element.click();
 }); await tick();}
+function assertPreviewCover(game, preview) {
+  const cover = node('.book-game-link[data-game="' + game + '"] .book-art img').getAttribute('src');
+  assert.ok(cover, 'the selected game has a library cover');
+  assert.ok(preview === 'url(' + JSON.stringify(cover) + ')', 'editor uses the selected game cover');
+}
 async function openGameSettingsGroup(id) {
   const trigger = '#' + id + ' .options-group-head';
   if (node(trigger).getAttribute('aria-expanded') !== 'true') await click(trigger);
@@ -390,27 +395,36 @@ async function requestRuntimeStart() {
   await React.act(async () => {void session.launch(session.settings.getSnapshot().context.productId).catch(session.reportError);});
   await tick();
 }
+async function downloadInstallation() {
+  const download = '.game-install-dialog [data-install-action=download]';
+  await until(() => env.document.querySelector(download)?.disabled === false, 'installation offers a download');
+  await click(download);
+}
+async function pressStart() {
+  const session = api.getTestSession();
+  const game = session.settings.getSnapshot().gameId;
+  await until(() => session.metadata.getSnapshot().installedChecked.has(game) && !node('#launch').disabled,
+    'the selected game action reflects local storage');
+  const label = key => api.translate(session.getSnapshot().locale, key);
+  if (node('#launchText').textContent === label('downloadTasks.acquire')) {
+    await click('#launch');
+    await until(() => env.document.querySelector('.install-resource-required li'), 'the installation plan is ready');
+    if (env.document.querySelector('.game-install-dialog [data-install-action=download]')) {
+      await downloadInstallation();
+    } else {
+      await selectImport(importPackageFile(game));
+      await until(() => [...env.document.querySelectorAll('.install-resource-required li')].every(row => row.dataset.ready === 'true'),
+        'the local package supplies required resources');
+      if (env.document.querySelector('.game-install-dialog')) await click('.game-install-dialog .ui-kit-dialog-close');
+    }
+    await until(() => node('#launchText').textContent === label('action.start') && !node('#launch').disabled,
+      'the explicit installation commits before the separate Start action', 5000);
+  }
+  await click('#launch');
+}
 async function start({install = true} = {}) {
   if (install) {
-    await until(() => !node('#launch').disabled, 'the selected game action is ready');
-    const label = key => api.translate(api.getTestSession().getSnapshot().locale, key);
-    if (node('#launchText').textContent === label('downloadTasks.acquire')) {
-      await click('#launch');
-      const download = '.game-install-dialog [data-install-action=download]';
-      await until(() => env.document.querySelector('.install-resource-required li'), 'the installation plan is ready');
-      if (env.document.querySelector(download)) {
-        await click(download);
-      } else {
-        const game = api.getTestSession().settings.getSnapshot().context.productId;
-        await selectImport(importPackageFile(game));
-        await until(() => [...env.document.querySelectorAll('.install-resource-required li')].every(row => row.dataset.ready === 'true'),
-          'the local package supplies required resources');
-        if (env.document.querySelector('.game-install-dialog')) await click('.game-install-dialog .ui-kit-dialog-close');
-      }
-      await until(() => node('#launchText').textContent === label('action.start') && !node('#launch').disabled,
-        'the explicit installation commits before the separate Start action', 5000);
-    }
-    await click('#launch');
+    await pressStart();
   } else {
     // Acquisition races enter the existing runtime owner independently of the install queue UI.
     await requestRuntimeStart();
@@ -514,7 +528,7 @@ const touchStartupDevices = [
   {name: 'touchscreen desktop coarse pointer', touchDevice: true, coarse: true, mobileDevice: false},
   {name: 'mobile without touch input', touchDevice: false, coarse: false, mobileDevice: true},
   {name: 'Android phone', touchDevice: true, coarse: true, mobileDevice: false, agent: 'Mozilla/5.0 (Linux; Android 14) Mobile', reminder: true},
-  {name: 'iPad desktop agent', touchDevice: true, coarse: true, mobileDevice: false, agent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) AppleWebKit/605.1.15', reminder: true},
+  {name: 'iPad desktop agent', touchDevice: true, coarse: true, mobileDevice: false, agent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) AppleWebKit/605.1.15', reminder: true, unfilteredPicker: true},
 ];
 for (const device of touchStartupDevices) test(`touch startup: device classification ${device.name}`, async t => {
   const agent = Object.getOwnPropertyDescriptor(env.window.navigator, 'userAgent'), media = env.window.matchMedia;
@@ -525,7 +539,13 @@ for (const device of touchStartupDevices) test(`touch startup: device classifica
   Object.defineProperty(env.window.navigator, 'userAgent', {configurable: true, value: device.agent ?? 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'});
   env.window.matchMedia = query => ({...media(query), ...(query === '(pointer: coarse)' ? {matches: device.coarse} : {})});
   const f = await mountBrowser({initial: '/en.html?game=th06', touchDevice: device.touchDevice, mobileDevice: device.mobileDevice});
-  await click('#launch');
+  if (device.unfilteredPicker) {
+    await click('#launch');
+    await until(() => env.document.querySelector('.install-resource-required li'), 'iPad installer is ready');
+    assert.equal(node('.game-install-dialog input[type=file]').accept, '', 'iPad Files must not grey out game archives');
+    await click('.game-install-dialog .ui-kit-dialog-close');
+  }
+  await pressStart();
   if (device.reminder) {
     assert.equal(node('#decisionTitle').textContent, 'Touch controls are disabled');
     assert.equal(commands().includes('launch'), false);
@@ -565,7 +585,7 @@ for (const locale of ['zh-CN', 'en']) test(`touch startup: ${locale} enable-and-
   const f = await mountBrowser({touchDevice: true, mobileDevice: true, seedStorage(storage) {storage.values.set('eagler-touhou-ui-locale-v1', locale);}});
   const session = api.getTestSession();
   await React.act(async () => {session.setLocale(locale);});
-  await click('#launch');
+  await pressStart();
   assert.equal(session.getPlayerMode(), 'singleplayer');
   assert.equal(node('#decisionTitle').textContent, locale === 'zh-CN' ? '未启用触控' : 'Touch controls are disabled');
   if (locale === 'zh-CN') {
@@ -588,7 +608,7 @@ for (const locale of ['zh-CN', 'en']) test(`touch startup: ${locale} enable-and-
 test('touch startup: external input is remembered across document reload and a different game', async () => {
   const f = await mountBrowser({touchDevice: true, mobileDevice: true});
   await React.act(async () => {api.getTestSession().setLocale('en');});
-  await click('#launch'); await click('#decisionSecondary');
+  await pressStart(); await click('#decisionSecondary');
   assert.equal(api.getTestSession().settings.getSnapshot().options.touchEnabled, false);
   assert.equal(f.storage.getItem('eagler-external-input-confirmed-v1'), '1');
   await click('#decisionConfirm');
@@ -600,20 +620,20 @@ test('touch startup: external input is remembered across document reload and a d
     storage.values.set(api.gamePreferenceStorageKey('th07'), JSON.stringify({music: 'none', options: {touchEnabled: false}}));
   }});
   await React.act(async () => {api.getTestSession().setLocale('en');});
-  await click('#launch');
+  await pressStart();
   assert.match(node('#decisionMessage').textContent, /without music/i, 'the remembered external device skips the touch prompt across games');
 });
 
 test('touch startup: dismissing the reminder cancels this launch and never acknowledges external input', async () => {
   const f = await mountBrowser({touchDevice: true, mobileDevice: true});
   await React.act(async () => {api.getTestSession().setLocale('en');});
-  await click('#launch');
+  await pressStart();
   await React.act(async () => {node('#decisionDialog').dispatchEvent(new env.window.Event('cancel', {cancelable: true}));});
   await until(() => !node('#decisionDialog').open, 'dismissal stops the launch');
   assert.equal(f.order.includes('fullscreen-enter'), false);
   assert.equal(commands().includes('launch'), false);
   assert.equal(f.storage.getItem('eagler-external-input-confirmed-v1'), null);
-  await click('#launch'); assert.equal(node('#decisionTitle').textContent, 'Touch controls are disabled');
+  await pressStart(); assert.equal(node('#decisionTitle').textContent, 'Touch controls are disabled');
 });
 
 test('touch startup: mobile defaults to touch with an existing preference that has no touch choice', async () => {
@@ -632,7 +652,7 @@ test('touch startup: enabled controls skip the reminder', async () => {
     storage.values.set(api.gamePreferenceStorageKey('th06'), JSON.stringify({music: 'none', options: {touchEnabled: true}}));
   }});
   await React.act(async () => {api.getTestSession().setLocale('en');});
-  await click('#launch'); assert.match(node('#decisionMessage').textContent, /without music/i);
+  await pressStart(); assert.match(node('#decisionMessage').textContent, /without music/i);
 });
 
 for (const choice of ['confirm', 'secondary']) test(`touch startup: room player ${choice} settles input before readiness`, async () => {
@@ -665,8 +685,8 @@ for (const choice of ['confirm', 'secondary']) test(`touch startup: room player 
 test('touch startup: unavailable storage still remembers external input for the document lifetime', async () => {
   await mountBrowser({touchDevice: true, mobileDevice: true, blockStorage: true});
   await React.act(async () => {api.getTestSession().setLocale('en');});
-  await click('#launch'); await click('#decisionSecondary');
-  await click('#decisionCancel'); await click('#launch');
+  await pressStart(); await click('#decisionSecondary');
+  await click('#decisionCancel'); await pressStart();
   assert.match(node('#decisionMessage').textContent, /without music/i);
 });
 
@@ -1054,7 +1074,7 @@ test('actual BrowserLauncher: an account change during fullscreen leaves local S
 });
 
 test('actual BrowserLauncher: warning cancel has no fullscreen/native side effect, repeated Start owns one launch', async () => {
-  const f = await mountBrowser(); await click('#launch'); await click('#decisionCancel');
+  const f = await mountBrowser(); await pressStart(); await click('#decisionCancel');
   assert.equal(playerOpen(), false); assert.equal(f.navigations.length, 0); assert.equal(f.order.includes('fullscreen-enter'), false);
   assert.equal(node('#launch').disabled, false);
   await React.act(async () => {node('#launch').click(); node('#launch').click();}); await tick();
@@ -1104,9 +1124,11 @@ test('actual BrowserLauncher: same-card reopen preserves session-only settings a
   const f = await mountBrowser({blockStorage: true});
   await openGameSettingsGroup('displayOptions');
   assert.equal(node('#focusHitboxToggle').getAttribute('aria-checked'), 'false');
+  const disclosure = () => node('#mobileOptionsToggle').getAttribute('aria-expanded');
+  const toggled = disclosure() === 'true' ? 'false' : 'true';
   await click('#focusHitboxToggle'); await click('#mobileOptionsToggle');
   assert.equal(node('#focusHitboxToggle').getAttribute('aria-checked'), 'true');
-  assert.equal(node('#mobileOptionsToggle').getAttribute('aria-expanded'), 'true');
+  assert.equal(disclosure(), toggled);
   await click('[data-book-category="all"]'); await until(() => !visibleOptions(), 'options close');
   await click('.book-game-link[data-game="th06"]');
   await until(() => !!visibleOptions(), 'same selected product reopens');
@@ -1114,7 +1136,7 @@ test('actual BrowserLauncher: same-card reopen preserves session-only settings a
   assert.equal(node('#toast').classList.contains('show'), false, 'status-only selection must not open an empty toast');
   assert.equal(node('#toastText').textContent, '');
   assert.equal(node('#focusHitboxToggle').getAttribute('aria-checked'), 'true', 'main same-product lifetime never rereads stale blocked storage');
-  assert.equal(node('#mobileOptionsToggle').getAttribute('aria-expanded'), 'true');
+  assert.equal(disclosure(), toggled);
   assert.equal(JSON.parse(f.storage.getItem(api.gamePreferenceStorageKey('th06'))).options.focusHitboxEnabled, undefined);
 });
 
@@ -1618,7 +1640,8 @@ test('actual BrowserLauncher: downloads and add-ons lists local visual packs and
 async function selectImport(file) {
   await until(() => env.document.querySelector('.game-install-dialog input[type=file]'), 'shared installer is open');
   await click('.game-install-dialog [data-install-action=import]');
-  const input = node('.game-install-dialog input[type=file]'); assert.match(input.accept, /\.zip/); assert.match(input.accept, /\.dat/);
+  const input = node('.game-install-dialog input[type=file]');
+  assert.equal(input.multiple, true);
   Object.defineProperty(input, 'files', {configurable: true, value: [file]});
   await React.act(async () => {input.dispatchEvent(new env.window.Event('change', {bubbles: true}));});
   await until(() => !env.document.querySelector('.game-install-dialog') || !env.document.querySelector('.game-install-dialog [data-install-action=import]')?.disabled, 'shared import settles');
@@ -1626,7 +1649,7 @@ async function selectImport(file) {
 
 test('actual BrowserLauncher: a published package is acquired before an explicit Start', async () => {
   const game = 'hsob';
-  const {descriptor} = await api.parsePackageZip(importPackageFile(game));
+  const {descriptor, files} = await api.parsePackageZip(importPackageFile(game));
   const host = subsetHost([game], {multiplayer: false});
   host.shared.testBuild = true;
   host.games[game].gameData.path = PRODUCT_GAMES[game].package.dataTarget.slice(1);
@@ -1638,15 +1661,18 @@ test('actual BrowserLauncher: a published package is acquired before an explicit
   }, fetchBoundary(url) {
     if (url.pathname.endsWith('/release-catalog.json')) return Response.json(catalog);
     if (url.pathname.endsWith('/hsob.package.json')) return Response.json(descriptor);
-    if (Object.values(descriptor.files).some(file => url.pathname === '/' + file.source)) return new Response(new Uint8Array([1, 2, 3]));
+    for (const [id, file] of Object.entries(descriptor.files)) {
+      if (decodeURIComponent(url.pathname) === '/' + file.source) return new Response(files.get(id).blob);
+    }
   }});
   await until(() => node('#launchText').textContent === 'Install game' && !node('#launch').disabled, 'published resources enable Install game');
   await click('#launch');
+  await downloadInstallation();
   await until(() => node('#launchText').textContent === 'Start game', 'installed resources enable Start');
   assert.equal(playerOpen(), false, 'acquiring resources does not open the player');
   await start();
   await until(() => commands().includes('launch'), 'published data launches without a manual import');
-  assert.equal(!env.document.querySelector('.game-install-dialog'), true);
+  assert.equal(env.document.querySelector('.game-install-dialog'), null);
   assert.ok(f.fetches.some(({url}) => url.endsWith('/hsob.package.json')));
   assert.deepEqual(f.dataReads, [[1, 2, 3]]);
 });
@@ -1754,8 +1780,7 @@ test('actual BrowserLauncher: failed installation explains the server error and 
   }});
   await until(() => node('#launchText').textContent === 'Install game' && !node('#launch').disabled, 'installation is available');
   await click('#launch');
-  await until(()=>env.document.querySelector('.game-install-dialog [data-install-action=download]')?.disabled===false,'installation plan is ready');
-  await click('.game-install-dialog [data-install-action=download]');
+  await downloadInstallation();
   await until(() => api.getTestSession().downloads.getSnapshot().failed.length === 1, 'the failure is recorded');
   assert.match(node('.game-install-shortcut').textContent, /Failed/i);
   await click('.game-install-shortcut');
@@ -1768,6 +1793,9 @@ test('actual BrowserLauncher: import-only installation → invalid file → vali
   await until(() => node('#launchText').textContent === 'Install game' && !node('#launch').disabled, 'import-only installation is ready');
   await click('#launch'); await until(() => !!env.document.querySelector('.game-install-dialog'), 'main import-required window opens');
   assert.equal(node('#decisionDialog').open, false); assert.equal(playerOpen(), false); assert.equal(f.navigations.length, 0);
+  const input = node('.game-install-dialog input[type=file]');
+  assert.match(input.accept, /\.zip/);
+  assert.match(input.accept, /\.dat/);
   await selectImport(new NativeFile([], 'empty.zip'));
   assert.equal(!env.document.querySelector('.game-install-dialog'), false); assert.equal(String(node('.game-install-dialog input[type=file]').disabled), 'false');
   await React.act(async () => {assert.equal((await api.readCurrentPackageGeneration('th06')).generation, null, 'invalid input cannot install a partial current generation');});
@@ -1782,7 +1810,7 @@ test('actual BrowserLauncher: import-only installation → invalid file → vali
   let current; await React.act(async () => {current = await api.readCurrentPackageGeneration('th06');});
   assert.equal(current.generation.descriptor.revision, 'synthetic-import-r1');
   assert.deepEqual(f.dataReads, [[1, 2, 3]], 'actual managed DATA callback reads the installed canonical object');
-  assert.deepEqual(f.nativeWrites.map(item => item.path).sort(), ['/msgothic.ttc', '/unifont.otf']);
+  assert.deepEqual(f.nativeWrites.map(item => item.path).sort(), ['/msgothic.ttc', '/unifont.otf', api.PRODUCT_GAMES.th06.package.dataTarget].sort());
   assert.equal(commands().filter(command => command === 'launch').length, 1);
   await back(); await until(() => !playerOpen(), 'imported session closes through actual save boundary');
 });
@@ -1908,7 +1936,8 @@ test('mobile book opens full-page progress and settings with file management and
   assert.equal(node('.game-library').hasAttribute('inert'), false);
   node(`.book-view-covers ${card}`);
   await click(card);
-  await click(`${actions} #launch`);
+  assert.equal(node(`${actions} #launch`), node('#launch'));
+  await pressStart();
   await until(() => node('#decisionDialog').open, 'mobile detail starts the existing touch confirmation flow');
   assert.equal(node('#decisionTitle').textContent,api.translate(api.getTestSession().getSnapshot().locale,'touch.disabledInputTitle'));
 });
@@ -1960,13 +1989,14 @@ test('resource management Back unwinds subpages and confirmations before closing
 test('an import-only installation leads with import and closes without leaving the game', async () => {
   const f=await mountBrowser({initial:'/?game=th07',host:subsetHost(['th07'])});
   const session=api.getTestSession();
+  await React.act(async () => session.setLocale('zh-CN'));
   session.installation.plan=async()=>({required:[{id:'data',title:'Game data',ready:false,downloadable:false}],music:{id:'music',title:'Music',ready:false,downloadable:false},languages:[],dataReady:false});
   const detailKey=f.router.state.location.key;
   for(const close of ['back','button']) {
     await React.act(async()=>session.requestInstallation({game:'th07',version:'original'}));
-    await until(()=>env.document.querySelector('.game-install-dialog'),'installation request opens');
+    await until(()=>env.document.querySelector('.install-resource-required li'),'installation plan is ready');
     assert.equal(node('.install-resource-actions button[data-ui-variant="primary"]').textContent.trim(),'导入');
-    assert.deepEqual([...env.document.querySelectorAll('.install-resource-actions button')].map(button=>button.textContent.trim()),['导入']);
+    assert.deepEqual([...env.document.querySelectorAll('.install-resource-actions button[data-install-action]')].map(button=>button.textContent.trim()),['导入']);
     assert.ok(node('.install-import-hint').textContent.includes('导入'));
     if(close==='back')await back();else await click('.game-install-dialog .ui-kit-dialog-close');
     await until(()=>!session.getSnapshot().installationJob,'request is dismissed');
@@ -2157,7 +2187,7 @@ for (const editing of [false, true]) test(`actual BrowserLauncher: late Host fal
   await openGameSettingsGroup('displayOptions');
   let editor, image, bombStyle, fullscreen;
   if (editing) {
-    await click('#mobileOptionsToggle'); await click('#touchLayoutEdit');
+    await openGameSettingsGroup('mobileOptions'); await click('#touchLayoutEdit');
     await until(() => env.document.querySelector('#touchLayoutSave')?.disabled === false, 'actual editor draft initialized before Host');
     editor = node('#touchLayoutEditor'); image = node('#player').style.getPropertyValue('--touch-preview-image');
     const bomb = node('#touchBomb');
@@ -2167,7 +2197,7 @@ for (const editing of [false, true]) test(`actual BrowserLauncher: late Host fal
       env.document.dispatchEvent(new env.window.PointerEvent('pointerup', {bubbles: true, pointerId: 7, pointerType: 'mouse', clientX: 207, clientY: 241}));
     });
     bombStyle = bomb.getAttribute('style'); fullscreen = f.fullscreen;
-    assert.equal(fullscreen, node('#player')); assert.match(image, /th06-card\.webp/);
+    assert.equal(fullscreen, node('#player')); assertPreviewCover('th06', image);
   }
   const locationKey = f.router.state.location.key, routes = f.routeEvents.length;
   await acceptHeldHost(f);
@@ -2260,7 +2290,7 @@ test('actual BrowserLauncher: canonical installed hint preserves session-only la
 
 for (const close of ['Exit', 'Back']) test(`actual BrowserLauncher: original touch-settings144–151 hidden retained editor opens from home and ${close} returns home`, async () => {
   const f = await mountBrowser({host: subsetHost(['th06', 'th07'])}), frame = node('#gameFrame');
-  await click('#mobileOptionsToggle'); await click('#touchLayoutEdit');
+  await openGameSettingsGroup('mobileOptions'); await click('#touchLayoutEdit');
   await until(() => env.document.querySelector('#touchLayoutSave')?.disabled === false, 'first retained-product editor initialized');
   await click('#touchLayoutExit');
   if (node('#decisionDialog').open) await click('#decisionConfirm');
@@ -2273,13 +2303,13 @@ for (const close of ['Exit', 'Back']) test(`actual BrowserLauncher: original tou
   const home = currentUrl(), homeKey = f.router.state.location.key, retainedButton = node('#touchLayoutEdit');
   assert.equal(visibleOptions(), null); assert.equal(currentUrl(), home);
   assert.equal(node('#gameId').dataset.game, 'th06', 'the original sequence still owns the previously selected TH06 settings');
-  if (!node('#mobileOptions').classList.contains('open')) await click('#mobileOptionsToggle');
+  await openGameSettingsGroup('mobileOptions');
   assert.equal(node('#mobileOptions').classList.contains('open'), true);
   await React.act(async () => {node('#touchLayoutEdit').click();});
   await until(() => env.document.querySelector('#touchLayoutSave')?.disabled === false, 'original programmatic hidden-button click opens its retained editor');
   assert.equal(node('#touchLayoutEditor').hidden, false, 'original test-touch-settings-browser.py151 assertion');
   assert.equal(node('#touchLayoutEdit'), retainedButton); assert.equal(node('#gameId').dataset.game, 'th06');
-  assert.match(node('#player').style.getPropertyValue('--touch-preview-image'), /th06-card\.webp/);
+  assertPreviewCover('th06', node('#player').style.getPropertyValue('--touch-preview-image'));
   assert.equal(visibleOptions(), null, 'home-parent editor does not invent an open options surface behind itself');
   assert.equal(currentUrl(), home); assert.notEqual(f.router.state.location.key, homeKey);
   assert.equal(node('#gameFrame'), frame); assert.deepEqual(f.navigations, []);
@@ -2599,8 +2629,8 @@ for (const timing of ['together', 'after-directory']) test(`actual BrowserLaunch
   await click('[data-lobby-icon="th06mp"]');
   assert.equal(node('#lobbyOptionsDialog').open, false, 'viewing another game does not open settings');
   assert.equal(node('[data-lobby-toggle="th06mp"]').getAttribute('aria-checked'), 'true');
-  await click('#mastheadMenuToggle');
-  const guide = node('#mastheadMenuPanel a[href*="/docs/multiplayer"]');
+  await click('#mastheadHelpToggle');
+  const guide = node('#mastheadHelpPanel a[href*="/docs/multiplayer"]');
   assert.equal(new URL(guide.href).pathname, '/docs/multiplayer');
   assert.equal(env.document.querySelector('#mpGuideDialog'), null);
 });
@@ -3420,7 +3450,7 @@ test('runtime reports do not rebuild unchanged launcher settings', async () => {
 
 test('touch coordinate changes do not rebuild unchanged launcher settings', async () => {
   await mountBrowser();
-  await click('#mobileOptionsToggle'); await click('#touchLayoutEdit');
+  await openGameSettingsGroup('mobileOptions'); await click('#touchLayoutEdit');
   const model = api.getTestSession().touchLayout;
   await until(() => model.getSnapshot().isEditing, 'the editor owns its measured draft');
   await React.act(() => model.updateControl('bomb', {x:.3}));
