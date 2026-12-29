@@ -45,7 +45,8 @@ for (const [name, sources, flags = []] of [
   ['netplay-pacing', [resolve(root,'tests/netplay-pacing-test.cpp'),
     resolve(common,'core/netplay/NetplayCore.cpp'),resolve(common,'core/netplay/NetplayProtocol.cpp')]],
   ['common-session-pacing', [resolve(common,'tests/session-pacing-test.cpp')]],
-  ['cooperative-rules', [resolve(root, 'tests/cooperative-rules-test.cpp')]],
+  ['cooperative-rules', [resolve(root, '../../tests/th10/cooperative-rules-test.cpp'),
+    resolve(common, 'core/netplay/RollbackJournal.cpp')], ['-I' + resolve(root, 'web/cpp/multiplayer')]],
   ['hitbox-ownership', [resolve(root,'tests/hitbox-ownership-test.cpp'),
     resolve(common,'core/netplay/RollbackJournal.cpp')]],
   ['multiplayer-balance', [
@@ -231,7 +232,7 @@ for (const [name, sources, flags = []] of [
       'web/cpp/game/ItemFrame.cpp','web/cpp/game/Arithmetic.cpp'].map(path=>resolve(root,path)),softfloat,
   ], ['-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1']],
   ['item-native-resources', [
-    ...['tests/item-native-resources-test.cpp','web/cpp/game/ItemFrame.cpp',
+    ...['../../tests/th10/item-native-resources-test.cpp','web/cpp/game/ItemFrame.cpp',
       'web/cpp/game/GameEconomy.cpp','web/cpp/game/Timer.cpp',
       'web/cpp/game/GameMath.cpp','web/cpp/game/Arithmetic.cpp'].map(path=>resolve(root,path)),softfloat,
   ], ['-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1']],

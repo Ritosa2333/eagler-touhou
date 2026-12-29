@@ -10,6 +10,7 @@ int main(){
     assert(first.playerCount==3&&first.loadouts[1].shot==2);
     const auto contract=GameplayContract(first);
     assert(contract!=LegacyGameplayContractV4(first));
+    assert(contract!=historical_contract(first,0x1000000fu));
     assert(contract!=historical_contract(first,0x10000005u));
     assert(contract!=historical_contract(first,0x10000009u));
     assert(contract!=historical_contract(first,0x1000000bu));

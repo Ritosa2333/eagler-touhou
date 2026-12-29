@@ -97,6 +97,7 @@ struct World final:HudActions,CallbackReceiver {
     i32 start_bomb(multiplayer::Pilot&);i32 bomb_damage(multiplayer::Pilot&,const Vec3&);
     void update_cooperation();
     bool spawn_life_transfer(u32 donor,u32 recipient);
+    void award_life_transfer(u32 recipient,i32 expected);
     bool spawn_power_transfer(u32 donor,u32 recipient);
     i32 spawn_single_item(const Vec3&,i32,u32,float,float,bool death_drop=false);
     bool spawn_directed_power(u32 donor,u32 recipient,i32 amount);
