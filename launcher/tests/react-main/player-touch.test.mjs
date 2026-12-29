@@ -37,7 +37,7 @@ function fixture({game = 'th06', ios = false, movement = 'touch', focus = 'hold-
   const touch = createPlayerTouch({runtime: {getInputContext: () => context, getSnapshot: () => context,
     getMidiEventContext: () => native, subscribe(fn) {listeners.add(fn); return () => listeners.delete(fn);}},
     getSettings: () => settings, fireState, editing: () => editing, playerOpen: () => true, iosWebKitTouch: ios,
-    refocus() {refocused++;}, elements, zoom: zoomPort ?? {isActive: () => zoomActive, beginPointer(e) {zoomCalls.push(['down', e.pointerId]);}, movePointer(e) {zoomCalls.push(['move', e.pointerId]);}, endPointer(e) {zoomCalls.push(['up', e.pointerId]);}},
+    refocus() {refocused++;}, elements, zoom: zoomPort ?? {isActive: () => zoomActive, beginPointer(e) {zoomCalls.push(['down', e.pointerId]);}, movePointer(e) {zoomCalls.push(['move', e.pointerId]);}, endPointer(e) {zoomCalls.push(['up', e.pointerId]);}, cancelGesture() {}},
     document: env.document, window: env.window});
   const f = {touch, elements, sent, settings, native, zoomCalls, measures: () => measures, refocused: () => refocused,
     edit(value) {editing = value; touch.sync();}, zoom(value) {zoomActive = value;},
@@ -213,6 +213,20 @@ test.each([false, true])('direct moves use the final zoom geometry of the event 
   }
   const moves = f.sent.filter(m => m.type === 'move');
   assert.deepEqual(moves.map(m => left + m.x * 400), ios ? [100, 200] : [100]);
+});
+test('cancelling direct touch retires the pinch before the next fingers arrive', () => {
+  const active = new Set();
+  const f = fixture({zoomPort: {
+    isActive: () => true, beginPointer(e) {active.add(e.pointerId);}, movePointer() {},
+    endPointer(e) {active.delete(e.pointerId);}, cancelGesture() {active.clear();},
+  }});
+  const down = pointerId => f.pointer('directSurface', 'pointerdown', {pointerId});
+  down(1); down(2);
+  assert.deepEqual([...active], [1, 2]);
+  f.touch.cancelPointers();
+  assert.equal(active.size, 0);
+  down(3); down(4);
+  assert.deepEqual([...active], [3, 4]);
 });
 test('TH09 held fire never also enables automatic pulse stream and releases on lost capture', () => {
   const f = fixture({game: 'th09'}); f.pointer('fire', 'pointerdown'); f.touch.syncControls(); f.pointer('fire', 'lostpointercapture');

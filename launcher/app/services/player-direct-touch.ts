@@ -5,6 +5,7 @@ export interface TouchZoomPort {
   beginPointer(input: GameZoomPointerInput): unknown;
   movePointer(input: GameZoomPointerInput): unknown;
   endPointer(input: GameZoomPointerInput): unknown;
+  cancelGesture(): void;
 }
 export function bindPlayerDirectTouch({surface, frame, ios, zoom, context, allowed}: {
   surface: HTMLElement; frame: HTMLElement; ios: boolean; zoom: TouchZoomPort;
@@ -112,6 +113,10 @@ export function bindPlayerDirectTouch({surface, frame, ios, zoom, context, allow
     if (!points.size) invalidate();
   };
   on('touchend', releaseIos, {passive: false}); on('touchcancel', releaseIos, {passive: false});
-  function cancel(notify = true) {if (!points.size) return; points.clear(); invalidate(); if (notify) postTouchCancel(context());}
+  function cancel(notify = true) {
+    if (!points.size) return;
+    points.clear(); invalidate(); zoom.cancelGesture();
+    if (notify) postTouchCancel(context());
+  }
   return {cancel, invalidate, hasPointers: () => points.size > 0, dispose() {cancel(); for (const off of cleanup) off();}};
 }
