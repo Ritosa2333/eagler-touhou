@@ -482,7 +482,9 @@ export class Netplay {
   if(!this.connected)return;
   this.finishRecording(true);
   this.connected=false;this.active=false;clearInterval(this.timer);this.timer=null;
-  this.socket?.close();this.clear();
+  if(this.socket instanceof PeerSocket)this.socket.close(!reason);
+  else this.socket?.close();
+  this.clear();
   this.rollback?.close();this.rollback=null;this.driver=null;
   if(this.prepared||this.selectionStarted)this.core._th19_network_end();
   globalThis.__eaglerNetplayLanActive=false;

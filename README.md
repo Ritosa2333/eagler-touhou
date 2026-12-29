@@ -38,3 +38,5 @@ node --test tests/th19/*.test.mjs
 ```
 
 `--package-only` 会对照 `th19-frames-build.json` 校验帧模块的输入以及这次构建的游戏加载器、游戏模块和帧模块。缺件或不一致时重新编译，再打包。浏览器测试入口为 [双席选角与录像](../../tests/th19/network-selection-browser.mjs)、[结算后回放](../../tests/th19/replay-after-result-browser.mjs) 和 [暂停、结算与对话](../../tests/th19/netplay-ui-browser.mjs)。这些测试需要本机原版数据、`TH19_BROWSER` 指向浏览器、`TH19_TEST_URL` 指向已启动的本地 `tests/harness.html`。
+
+复验原生与浏览器混合房间时，先安装 Relay 依赖和 Playwright Chromium，在本机为 `ports/th19-mp` 启用测试和 WebRTC。运行 `cmake --build <构建目录> --target th19_rtc_room`。测试使用本机回环地址，核对有序输入、双方各自先退时的正常离场通知，以及数据通道意外中断时的错误。此项无需原版数据。
