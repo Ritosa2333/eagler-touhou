@@ -194,9 +194,8 @@ bool NetworkConnection::RecordSpectatorStage(u32 frame,u32 stage,u32 schema,cons
 void NetworkConnection::PublishConfirmedSpectatorFrames(){
     if(!enabled||net.Spectator()||publication_retired||net.Setup().local_player!=0||!spectator_publisher_started||
        spectator_publish_failed)return;
-    const auto last=net.LastFrame(),confirmed=net.ConfirmedThrough();
-    if(last==Netplay::INVALID_FRAME||confirmed==Netplay::INVALID_FRAME)return;
-    const auto through=std::min(last,confirmed);
+    const auto last=net.LastFrame(),through=net.ConfirmedFrame();
+    if(through==Netplay::INVALID_FRAME)return;
     if(transport.SpectatorState()<0){spectator_publish_failed=true;transport.StopSpectators();return;}
     if(net.PreparingWorld()&&!spectator_timing_sent){
         auto bytes=Netplay::MakeAdonisSpectatorTiming(calibration.Startup(),net.Config(),net.Setup().input_delay_auto).Encode();
@@ -248,7 +247,7 @@ bool NetworkConnection::Retire(bool ending){
         if(net.PreparingWorld()&&!spectator_timing_sent)
             timing=Netplay::MakeAdonisSpectatorTiming(calibration.Startup(),net.Config(),net.Setup().input_delay_auto).Encode();
         if((net.PreparingWorld()&&!spectator_timing_sent&&timing.empty())||!publication_tail.Freeze(
-            spectator_publisher,net.ConfirmedThrough(),net.LastFrame(),
+            spectator_publisher,net.ConfirmedFrame(),net.LastFrame(),
             [&](u32 frame,auto& inputs){return net.ConfirmedInputs(frame,inputs);},Now(),timing,ending)){
             std::fprintf(stderr,"th08 spectator stopped: retirement-tail frame=%u\n",spectator_publisher.Published());
             spectator_publish_failed=true;transport.StopSpectators();

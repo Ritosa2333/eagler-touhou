@@ -51,7 +51,7 @@ if(WIN32)
 endif()
 set_property(SOURCE web/cpp/third_party/softfloat.c APPEND PROPERTY COMPILE_DEFINITIONS SOFTFLOAT_FAST_INT64 INLINE_LEVEL=5)
 target_include_directories(${th08_core} PUBLIC web/cpp/game web/cpp/multiplayer PRIVATE portable/sdl)
-target_link_libraries(${th08_core} PUBLIC eagler::netplay_headers)
+target_link_libraries(${th08_core} PUBLIC eagler::netplay_core)
 eagler_configure_native_compiler(${th08_core})
 
 if(EAGLER_BUILD_SDL_HOST)
