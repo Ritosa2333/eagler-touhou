@@ -4,7 +4,7 @@ import {PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
 import {builds, inspectInputs, layout, root, slash, targets} from '../../tools/ports/inputs.mjs';
 import {selectedPaths} from '../../tools/workspace.mjs';
 import {runtimeTestTargets, roomRuntimeTargets, buildRuntimeTestTargets, selectRuntimeInputs, resultCoverage, runtimeTargetKey, identifyRuntimeInputs} from '../../tools/ports/runtime-targets.mjs';
-import {assertLateSpectator, assertRecoverySource} from '../../tools/ports/mp-browser.mjs';
+import {assertLateSpectator, assertRecoverySource, closeRoomContexts} from '../../tools/ports/mp-browser.mjs';
 import {runBrowserReport} from '../../tools/ports/browser-report.mjs';
 import {createHash} from 'node:crypto';
 import {mkdtemp, writeFile, readFile, rm} from 'node:fs/promises';
@@ -146,6 +146,25 @@ test('missing, repeated, failed and unexpected cases never form a passing run', 
   for (const rows of [[], [{id: 'normal', passed: true}], [{id: 'normal', passed: true}, {id: 'normal', passed: true}],
     [{id: 'normal', passed: true}, {id: 'challenge', passed: false}], [...expected, 'extra'].map(id => ({id, passed: true}))])
     assert.equal(resultCoverage(expected, rows).complete, false);
+});
+
+test('live spectators finish closing before a player can end their stream', async () => {
+  const events = [];
+  const endpoint = (name, spectator) => ({spectator, context: {
+    async close() {
+      events.push('closing ' + name);
+      await new Promise(resolve => setImmediate(resolve));
+      events.push('closed ' + name);
+    }
+  }});
+  await closeRoomContexts([endpoint('p1', false), endpoint('first', true),
+    endpoint('p2', false), endpoint('late', true)]);
+  assert.equal(events.length, 8);
+  for (const player of ['p1', 'p2']) {
+    for (const viewer of ['first', 'late']) {
+      assert.ok(events.indexOf('closed ' + viewer) < events.indexOf('closing ' + player));
+    }
+  }
 });
 
 test('disconnect recovery needs a live source even with buffered playback remaining', () => {

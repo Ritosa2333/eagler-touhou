@@ -24,6 +24,15 @@ export function assertLateSpectator(current, late) {
   else assert.ok(late.menu || current.menu, 'completed spectators own their local result menu');
 }
 
+export async function closeRoomContexts(contexts) {
+  // Closing a player first ends the live stream and reports a spurious
+  // disconnect to any spectator pages still observing it.
+  for (const spectator of [true, false]) {
+    const group = contexts.filter(endpoint => endpoint.spectator === spectator);
+    await Promise.all(group.map(({context}) => context.close().catch(() => {})));
+  }
+}
+
 if (import.meta.main) {
 const arg=(name,fallback)=>process.argv.find(v=>v.startsWith(`--${name}=`))?.slice(name.length+3)??fallback;
 assert.ok(arg('output'),'Required: --manifest=private-runtime-inputs.json --output=results');
@@ -186,7 +195,7 @@ try{
     loadouts:Array.from({length:players},(_,i)=>{const l=PRODUCT_GAMES[t.game].multiplayer.loadouts[i%PRODUCT_GAMES[t.game].multiplayer.loadouts.length];return {character:l.character,shot:l.shot};}),
     ...timing,spectatorCount:1,spectatorTimeline:true,challengeMode:challenge,iceServers:[]};
    const add=async(member,spectator=false,launchNow=true)=>{
-    const context=await browser.newContext({viewport:{width:1000,height:760}});contexts.push(context);
+    const context=await browser.newContext({viewport:{width:1000,height:760}});contexts.push({context,spectator});
     if(route==='relay')await context.addInitScript(()=>Object.defineProperty(window,'RTCPeerConnection',{configurable:true,value:undefined}));
     const page=await context.newPage(),endpoint={page,member,spectator,seat:spectator?null:member.seat};endpoints.push(endpoint);
     page.on('pageerror',error=>row.errors.push(String(error)));page.on('response',r=>{if(r.status()>=400)row.httpErrors.push({url:r.url(),status:r.status()});});
@@ -405,7 +414,7 @@ try{
    }
    assert.deepEqual(row.errors,[]);assert.deepEqual(row.consoleErrors,[]);assert.deepEqual(row.httpErrors,[]);row.passed=true;
   }catch(error){row.passed=false;row.error=String(error.stack||error);row.failure=[];for(const [i,e]of endpoints.entries())try{row.failure.push(await inspect(e));await e.page.screenshot({path:resolve(output,`${id}-failure-${i}.png`)});}catch{}
-  }finally{for(const c of contexts)await c.close().catch(()=>{});await browser?.close();for(const s of sockets)s.close();
+  }finally{await closeRoomContexts(contexts);await browser?.close();for(const s of sockets)s.close();
    await until(()=>sockets.every(s=>s.readyState===WebSocket.CLOSED),'lobby cleanup',10000);relay?.kill();if(row.errors.length||row.consoleErrors.length||row.httpErrors.length)row.passed=false;await save();console.log(`${id} ${row.passed?'PASS':'FAIL'} ${row.stage} ${row.error?.split('\n')[0]??''}`);}
  }
 }finally{server.close();relay?.kill();await writeFile(resolve(output,'relay.log'),relayLog);}
