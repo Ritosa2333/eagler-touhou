@@ -88,18 +88,36 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
                 // P1 bombs while the guest repeatedly corrects the last five
                 // ticks. Both palette changes must survive headless replay.
                 const row=i=>[32|(i===257?16:0)|(i>=175?(Math.floor(i/30)%2?4:8):0),0,0];
+                const gl=canvas.getContext('webgl');
+                const readPlayfield=()=>{
+                    const pixels=new Uint8Array(384*368*4);
+                    gl.readPixels(32,16,384,368,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+                    if(gl.getError())throw Error('playfield readback');
+                    return pixels;
+                };
+                const firstRollback=190;
                 for(at=0;at<500;at++){
-                    if(rollback && at>=175){
+                    if(rollback && at>firstRollback){
                         world.restore(at-5);
                         for(let i=at-5;i<at;i++)world.step(i,row(i),true);
                     }
                     world.step(at,row(at),rollback);
-                    world.draw(1);
+                    const redraw=rollback&&at===firstRollback;
+                    world.draw(redraw?0.25:1);
+                    if(redraw){
+                        const x=m._th04_local_state(0,19);
+                        if(x<0||x===16*m._th04_local_state(0,0))throw Error('expected remote smoothing');
+                        const first=readPlayfield();
+                        world.restore(at-5);
+                        for(let i=at-5;i<=at;i++)world.step(i,row(i),true);
+                        world.draw(0.25,true);
+                        if(m._th04_local_state(0,19)!==x)throw Error('remote moved on same-frame redraw');
+                        if(readPlayfield().some((v,i)=>first[i]!==v))throw Error('motion advanced on same-frame redraw');
+                    }
                     if(at>=5)world.confirm(at-5);
                 }
                 m._th05_present();
-                const gl=canvas.getContext('webgl'),pixels=new Uint8Array(384*368*4);
-                gl.readPixels(32,16,384,368,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+                const pixels=readPlayfield();
                 let lit=0;
                 for(let i=0;i<pixels.length;i+=4)if(pixels[i]|pixels[i+1]|pixels[i+2])++lit;
                 const hash=world.hash(),bombs=m._th04_local_state(0,3);
