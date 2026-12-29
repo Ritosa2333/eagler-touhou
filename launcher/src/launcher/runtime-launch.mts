@@ -24,6 +24,8 @@ interface LaunchOptions {
   /** Online multiplayer must verify the current publication before navigation. */
   requireCurrent?: boolean;
   expectedGeneration?: string;
+  /** Only the synchronized room owner can authorize a retained published generation. */
+  agreedRoom?: boolean;
   onProgress?: (progress: RuntimeDownloadProgress) => void;
 }
 async function digest(bytes: ArrayBuffer): Promise<string> {
@@ -83,13 +85,15 @@ export async function runtimeProgramWorker(base: string): Promise<WorkerLike | n
 /** Ordinary local programs are selected without a network barrier. A deferred
  * check may stage a different complete generation; it never redirects this
  * launch or reports an update whose bytes failed verification. Online MP uses
- * requireCurrent and optionally a room agreement, with no old-program fallback. */
+ * requireCurrent. A room agreement selects exactly one published set. */
 export async function prepareRuntimeLaunch(runtime: string, {
   baseUrl = new URL("./", globalThis.location.href).href,
   fetchImpl = globalThis.fetch.bind(globalThis), worker, exclude = [], timeoutMs = 8000,
-  requireCurrent = false, expectedGeneration, onProgress,
+  requireCurrent = false, expectedGeneration, agreedRoom = false, onProgress,
 }: LaunchOptions = {}): Promise<PreparedRuntime> {
-  if (expectedGeneration !== undefined && !/^[a-f0-9]{64}$/.test(expectedGeneration)) throw new Error('Invalid agreed Runtime generation');
+  if ((agreedRoom || expectedGeneration !== undefined) &&
+      (typeof expectedGeneration !== 'string' || !/^[a-f0-9]{64}$/.test(expectedGeneration)))
+    throw new Error('Invalid agreed Runtime generation');
   requireCurrent ||= expectedGeneration !== undefined;
   const base = new URL("./", baseUrl);
   const requested = new URL(runtime, base);
@@ -152,12 +156,13 @@ export async function prepareRuntimeLaunch(runtime: string, {
     return {url:selected.href, generation:result.generation, cached:result.cached === true};
   }
   let capable = false;
-  let importCapable = false;
+  let importCapable = false, localCapable = false;
   if (target) {
     const capability = await message(target, { type: RUNTIME_CAPABILITIES }, 2000);
     capable = capability?.ok === true && capability.protocol === RUNTIME_CACHE_PROTOCOL;
     importCapable = capable && capability?.importFiles === true;
-    if (!requireCurrent && capable && capability?.localOnly === true) {
+    localCapable = capable && capability?.localOnly === true;
+    if (!requireCurrent && localCapable) {
       const local = prepared(await message(target, {type:RUNTIME_PREPARE,entry:path,localOnly:true,exclude:[...exclude]}, 120000, reportProgress), null);
       if (local) {
         let checking: Promise<RuntimeUpdate | null> | undefined;
@@ -173,13 +178,23 @@ export async function prepareRuntimeLaunch(runtime: string, {
   }
   const manifest = await latest();
   const group = manifest && findRuntimeGroup(manifest, path);
-  if (requireCurrent && (!group || exclude.includes(group.current.generation))) {
+  const retained = agreedRoom === true ? group?.previous.find(item => item.generation === expectedGeneration) : undefined;
+  if (requireCurrent && (!group || exclude.includes(retained?.generation ?? group.current.generation))) {
     throw new Error('联机程序版本检查失败，请联网并重试准备资源。');
   }
-  if (expectedGeneration && group?.current.generation !== expectedGeneration) {
+  if (expectedGeneration && !retained && group?.current.generation !== expectedGeneration) {
     throw new Error('联机程序已有更新，请返回房间，双方重新准备资源后再开始。');
   }
-  if (target && capable) {
+  // A catalog prepare or cache import promotes its generation for future solo
+  // launches. For a retained agreement only read a complete local snapshot or
+  // verify the immutable HTTP files below without changing that preference.
+  if (retained && group && target && localCapable) {
+    if (await digest(new TextEncoder().encode(canonicalRuntimePayload(retained.entry, retained.files)).buffer) !== retained.generation)
+      throw new Error("Runtime generation identity mismatch");
+    const local = prepared(await message(target, {type:RUNTIME_PREPARE,entry:path,localOnly:true,
+      exclude:[group.current.generation]},120000,reportProgress),manifest);
+    if (local?.cached && local.generation === retained.generation) return local;
+  } else if (!retained && target && capable) {
     const result = prepared(await message(target, {type:RUNTIME_PREPARE,entry:path,
       ...(manifest ? {catalog:manifest} : {}),exclude:[...exclude]},120000,reportProgress),manifest);
     if (result && (!requireCurrent || result.generation === group!.current.generation)) return result;
@@ -187,7 +202,7 @@ export async function prepareRuntimeLaunch(runtime: string, {
   }
   if (!group) throw new Error("Runtime is unavailable online and no complete offline copy was prepared");
   let lastError: unknown;
-  for (const descriptor of requireCurrent ? [group.current] : [group.current, ...group.previous]) {
+  for (const descriptor of requireCurrent ? [retained ?? group.current] : [group.current, ...group.previous]) {
     if (exclude.includes(descriptor.generation)) continue;
     try {
       const actual = await digest(new TextEncoder().encode(canonicalRuntimePayload(descriptor.entry, descriptor.files)).buffer);
@@ -234,7 +249,7 @@ export async function prepareRuntimeLaunch(runtime: string, {
         const capability = await message(lateWorker, {type: RUNTIME_CAPABILITIES}, 2000);
         canImport = capability?.ok === true && capability.protocol === RUNTIME_CACHE_PROTOCOL && capability.importFiles === true;
       }
-      if (lateWorker && canImport) {
+      if (!retained && lateWorker && canImport) {
         try {
           const imported = prepared(await message(lateWorker, {type:RUNTIME_IMPORT,root:group.root,descriptor,files:verified},120000,
             undefined,verified.map(file=>file.buffer)),manifest);
