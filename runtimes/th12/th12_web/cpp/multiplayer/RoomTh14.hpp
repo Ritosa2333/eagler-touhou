@@ -10,6 +10,7 @@
 #include <eagler/netplay/BrowserPeerTransport.hpp>
 #endif
 #include <eagler/netplay/ConfirmedInputClock.hpp>
+#include <eagler/netplay/FrameDriver.hpp>
 #include <eagler/netplay/InputReplay.hpp>
 #include <eagler/netplay/SessionChannel.hpp>
 #include <eagler/netplay/SpectatorStagePublisher.hpp>
@@ -51,6 +52,7 @@ public:
 #endif
     Netplay::SessionGate gate;
     Netplay::RollbackCore inputs;
+    Netplay::FrameDriver::Timeline timeline;
     Netplay::ConfirmedInputClock capture_clock;
     Netplay::SessionChannel channel{transport};
     Netplay::InputReplay replay;
@@ -60,7 +62,7 @@ public:
     Netplay::SpectatorStagePlayback viewer{Netplay::SpectatorStagePlayback::RestoreMode::Stage,
         Netplay::SpectatorStageHistory::FullRunMaxFrames};
     Netplay::SpectatorStageView view;
-    u32 frame=0,captured=0,confirmed=0,replay_until=0;
+    u32 playback_frame=0,captured=0,confirmed=0;
     u32 corrections=0,resimulated=0,combat_corrections=0,blocked=Netplay::INVALID_FRAME;
     u32 restored_checkpoint=Netplay::INVALID_FRAME;
     u32 memory_wait_frames=0;
@@ -82,7 +84,20 @@ public:
     bool begin(const char*,const char*,u64);
     bool poll(u64);
     bool capture(u64 now_us,unsigned lead,const Netplay::FrameInput&);
-    bool record(u32 number,const Netplay::InputReplay::Frame&,const Frame&);
+    u32 position()const{
+        return spectator?viewer.Position():playback?playback_frame:timeline.Next(inputs);
+    }
+    u32 live_frame()const{
+        return spectator||playback?position():timeline.LiveFrame(inputs);
+    }
+    Netplay::FrameDecision prepare(bool predictable,bool& speculative);
+    bool complete(u32 number,const Netplay::FrameDecision& decision);
+    bool restore();
+    bool has_confirmed_frame()const{
+        const auto through=timeline.ConfirmedPrefix(inputs);
+        return through!=Netplay::INVALID_FRAME&&confirmed<=through;
+    }
+    bool record_confirmed();
     void publish_confirmed();
     bool finish_publication(u64 now);
     bool receive();
