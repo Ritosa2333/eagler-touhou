@@ -6,6 +6,7 @@ if(EMSCRIPTEN)
 endif()
 
 include("../../common/cmake/NativeCompiler.cmake")
+option(BUILD_TESTING "Build the game tests" OFF)
 include(CTest)
 option(EAGLER_BUILD_SDL_HOST "Build the native SDL desktop application" ON)
 

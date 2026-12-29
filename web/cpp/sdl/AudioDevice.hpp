@@ -9,8 +9,10 @@
 
 namespace th13::sdl {
 class AudioDevice {
+private:
     struct Impl;
     std::unique_ptr<Impl> impl;
+    bool load_effects(const std::string& root);
 
 public:
     struct RequestObservation {
@@ -50,10 +52,6 @@ public:
     bool observe_voice_pan(i32 id, float pan);
     void apply_voice_pan(i32 id, float pan);
     bool apply_request(const RequestObservation& request);
-#ifdef TH13_AUDIO_MIXER_ONLY
-    bool initialize_effects_for_test(const std::string& asset_root);
-    bool initialize_for_test(const std::string& asset_root, const std::string& music_path = "");
-#endif
     bool queue_music(i32 code, i32 value, const std::string& text = "");
     bool trance_music(bool active);
     bool music_requests_pending() const noexcept;
