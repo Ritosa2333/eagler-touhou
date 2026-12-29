@@ -25,7 +25,12 @@ void sample(unsigned hz, bool limit, bool replay, unsigned gap) {
 void runCases();
 
 int main() {
-    configureSwap();
+#ifdef EAGLER_CALLBACK_HOST
+    eagler::io::callbackLaunch.noVsync = true;
+    ConfigurePresentationSwap();
+    eagler::io::callbackLaunch.noVsync = false;
+#endif
+    ConfigurePresentationSwap();
     for (int value : intervals) std::printf("%d ", value);
     std::puts("");
 #ifdef TEST_WEB

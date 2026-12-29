@@ -28,10 +28,7 @@ async function verifyGameWindow(game, web) {
 
   const window = source('src/GameWindow.cpp');
   const graphics = source('src/graphics/Gles.cpp');
-  const swap = graphics.indexOf('SDL_GL_SetSwapInterval(');
-  const start = graphics.lastIndexOf('#ifdef __EMSCRIPTEN__', swap);
-  const end = graphics.indexOf('#endif', swap);
-  assert.ok(start >= 0 && end > swap, game + ' swap options missing');
+  const swap = definition(graphics, 'static void ConfigurePresentationSwap()');
   const entry = web ? definition(source('src/Supervisor.cpp'), 'i32 Supervisor::DrawStartupLogo()')
                     : definition(window, 'static f64 GetNativePresentationHz()');
   const cases = [];
@@ -43,17 +40,17 @@ async function verifyGameWindow(game, web) {
     }
   }
   const output = await runNativeCpp([
-    web ? '#define TEST_WEB' : '',
+    web ? '#define TEST_WEB' : '#define EAGLER_CALLBACK_HOST',
     '#include "window-devices.hpp"',
     entry,
-    'void configureSwap() {', graphics.slice(start, end + '#endif'.length), '}',
+    swap,
     definition(window, 'RenderResult GameWindow::Render()'),
     '#include "window-cadence.hpp"',
     'void runCases() {', ...cases.map(args => 'sample(' + args.join(',') + ');'), '}',
   ].join('\n'), {includes: [resolve(root, 'common/include'), resolve(root, 'tests/runtime')]});
 
   const rows = output.trim().split(/\r?\n/).map(line => line.trim().split(/\s+/).map(Number));
-  assert.deepEqual(rows.shift(), web ? [-1, 1] : [1], 'swap intervals when adaptive VSync fails');
+  assert.deepEqual(rows.shift(), web ? [-1, 1] : [0, 1], 'web fallback and native VSync choice');
   assert.deepEqual(rows.pop(), web ? [1, 1] : [0, 0], 'first web frame acknowledged once after the swap');
   assert.equal(rows.length, cases.length);
   for (const [i, [hz, limit, replay, gap]] of cases.entries()) {

@@ -49,7 +49,8 @@ void SDL_WaitEventTimeout(void*, int) {}
 double emscripten_get_now() { return now * 1000. / frequency; }
 u64 SDL_GetTicks() { return now * 1000 / frequency; }
 u64 SDL_GetTicksNS() { return now * 1000000 / (frequency / 1000); }
-bool SDL_GL_SetSwapInterval(int interval) { intervals.push_back(interval); return interval == 1; }
+namespace eagler::io { struct { bool noVsync; } callbackLaunch; }
+bool SDL_GL_SetSwapInterval(int interval) { intervals.push_back(interval); return interval >= 0; }
 void SDL_GL_GetSwapInterval(int* interval) { *interval = intervals.back(); }
 const char* SDL_GetError() { return ""; }
 #define SDL_LogError(...) std::abort()
