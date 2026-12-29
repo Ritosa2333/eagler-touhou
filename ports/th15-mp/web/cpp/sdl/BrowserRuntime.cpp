@@ -170,6 +170,10 @@ bool mp_apply_confirmed(const Netplay::SpectatorFramePacket& packet,bool histori
  if(!app->step(mp_menu.held,mp_menu.pressed,mp_menu.repeated,60,false)){last_error=app->failure;return false;}
  return true;
 }
+bool mp_results_pending(){
+ return !network.ReadOnly()&&(app->title||app->ending||app->pending_destination==15||
+    (app->pause&&(app->pause->state.screen==PauseScreen::GameOver||app->pause->state.screen==PauseScreen::Results)));
+}
 bool mp_tick(u32 held,bool physical=true,bool forward=true){
  if(mp_local_results){
   if(!network.Pump(false)){last_error=network.Error();return false;}
@@ -279,22 +283,28 @@ bool mp_tick(u32 held,bool physical=true,bool forward=true){
   journal.valid=true;
   if(!network.MarkSimulated(frame,decision)){last_error=network.Error();return false;}
   mp_boundary.completed(frame);
+  const bool terminal=app->exiting||mp_results_pending();
   if(replaying){
    ++mp_replayed_frames;
-   if(network.NextFrame()==network.CorrectionEnd()&&!network.EndCorrection()){
+   // The corrected exit may precede the old prediction frontier. Only a
+   // fully confirmed step may discard the remaining predicted tail.
+   const bool corrected_exit=terminal&&!tentative;
+   if((corrected_exit||network.NextFrame()==network.CorrectionEnd())&&!network.EndCorrection(corrected_exit)){
     last_error="TH15 replay did not reach the live frame";return false;
    }
   }
   if(!mp_commit_frames())return false;
   // Test whether this was a recovery tick before advancing it. Finishing the
   // final replay must still allow the new frame that follows it.
-  if(!replaying||app->exiting||app->pending_load)break;
+  if(!replaying||terminal||app->pending_load)break;
  }
 
  // Rankings and stored names belong to each browser, after the common ending fence.
- if(!network.ReadOnly()&&(app->title||app->ending||app->pending_destination==15||
-    (app->pause&&(app->pause->state.screen==PauseScreen::GameOver||app->pause->state.screen==PauseScreen::Results)))){
-  if(!network.Finish(false,true)&&*network.Error()){last_error=network.Error();return false;}
+ if(mp_results_pending()){
+  if(!network.Finish(false,true)){
+   if(*network.Error()){last_error=network.Error();return false;}
+   return true;
+  }
   if(!mp_finish_recording())return false;
  }
  if(app->exiting)return mp_finish_run();return true;
