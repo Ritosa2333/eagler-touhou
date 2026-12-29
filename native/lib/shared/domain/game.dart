@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -37,6 +38,11 @@ typedef NativeRoomBuild = ({String generation, bool? webRtc});
 
 typedef GameData = ({String name, int bytes, String sha256});
 typedef PreparedGameData = ({GameData file, String layout});
+typedef Pc98GameData = ({
+  List<String> disks,
+  GameData? base,
+  String? manifestSha256,
+});
 
 GameData _gameData(Map<String, dynamic> row) => (
   name: row['name'] as String,
@@ -116,6 +122,7 @@ class NativeLaunchProfile {
     required this.product,
     required this.target,
     required this.flags,
+    this.supportsReplay = true,
     this.replayTiming,
   });
 
@@ -124,16 +131,22 @@ class NativeLaunchProfile {
         product: data['product'] as String,
         target: data['target'] as String,
         flags: Set<String>.from(data['flags'] as List),
+        supportsReplay: data['supportsReplay'] as bool? ?? true,
         replayTiming: data['replayTiming'] as String?,
       );
 
   final String product;
   final String target;
   final Set<String> flags;
+  final bool supportsReplay;
   final String? replayTiming;
 }
 
 class GameSettingsCatalog {
+  static bool get _desktop =>
+      defaultTargetPlatform == TargetPlatform.windows ||
+      defaultTargetPlatform == TargetPlatform.linux;
+
   const GameSettingsCatalog({
     this.highRefresh = false,
     this.features = const [],
@@ -148,10 +161,14 @@ class GameSettingsCatalog {
         highRefresh: data['highRefresh'] as bool,
         features: List<String>.from(data['features'] as List),
         nativeLaunch: {
-          for (final entry in (data['nativeLaunch'] as Map? ?? {}).entries)
-            entry.key as String: NativeLaunchProfile.fromJson(
-              entry.value as Map<String, dynamic>,
-            ),
+          for (final profiles in [
+            data['nativeLaunch'],
+            if (_desktop) data['desktopLaunch'],
+          ])
+            for (final entry in (profiles as Map? ?? {}).entries)
+              entry.key as String: NativeLaunchProfile.fromJson(
+                entry.value as Map<String, dynamic>,
+              ),
         },
         languages: [
           for (final row in data['languages'] as List)
@@ -168,8 +185,11 @@ class GameSettingsCatalog {
   final bool highRefresh;
   final List<String> features;
   final Map<String, NativeLaunchProfile> nativeLaunch;
-  NativeLaunchProfile? runtime(bool multiplayer) =>
-      nativeLaunch[multiplayer ? 'multiplayer' : 'single'];
+  NativeLaunchProfile? runtime(bool multiplayer, {bool replay = false}) {
+    final profile = nativeLaunch[multiplayer ? 'multiplayer' : 'single'];
+    return replay && profile?.supportsReplay == false ? null : profile;
+  }
+
   final List<GameLanguage> languages;
   final List<int> renderScales;
   final List<String> music;
@@ -238,6 +258,7 @@ class Game {
     this.multiplayerRules,
     this.data,
     this.preparedData,
+    this.pc98,
     this.dataAliases = const [],
     this.packageMaxBytes = 256 * 1024 * 1024,
     this.files,
@@ -262,6 +283,16 @@ class Game {
         : null,
     artwork: row['artwork'] as String?,
     data: _gameData((row['data'] as Map).cast<String, dynamic>()),
+    pc98: switch (row['data']['pc98']) {
+      final Map disks => (
+        disks: List<String>.from(disks['disks'] as List),
+        base: disks['base'] == null
+            ? null
+            : _gameData(disks['base'] as Map<String, dynamic>),
+        manifestSha256: disks['manifestSha256'] as String?,
+      ),
+      _ => null,
+    },
     preparedData: switch (row['data']['prepared']) {
       final Map prepared => (
         file: _gameData(prepared.cast<String, dynamic>()),
@@ -291,6 +322,7 @@ class Game {
   String get multiplayerProduct => multiplayerRules?.product ?? '${id}mp';
   final GameData? data;
   final PreparedGameData? preparedData;
+  final Pc98GameData? pc98;
   final List<String> dataAliases;
   final int packageMaxBytes;
   final GameFilesCatalog? files;

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:path_provider/path_provider.dart';
@@ -13,7 +14,11 @@ import 'package:touhouonline/features/lobby/data/site_manifest.dart';
 
 export 'game_resource_zip.dart' show DataImportError, GameDataImportException;
 
-typedef NativeGameResources = ({String? music, String? language});
+typedef NativeGameResources = ({
+  String? music,
+  String? language,
+  String? content,
+});
 
 enum DataImportPhase { copying, extracting, verifying }
 
@@ -93,6 +98,21 @@ class GameResources {
   // original DAT intact and prefer the most recently imported valid file.
   Future<File?> installedGame(Game game) async {
     final data = game.data;
+    final disks = game.pc98;
+    if (disks != null) {
+      final full = await installed(data);
+      if (full != null &&
+          (disks.base != null || await _embeddedDisks(full, game))) {
+        return full;
+      }
+      final base = disks.base == null ? full : await installed(disks.base);
+      if (base == null) return null;
+      final mount = await nativeMounts(base, '', disks: true);
+      return mount.content != null &&
+              await _installedDisks(Directory(mount.content!), disks.disks)
+          ? base
+          : null;
+    }
     final prepared = game.preparedData?.file;
     if (data == null || prepared == null) return installed(data);
     final original = await _destination(data);
@@ -111,19 +131,24 @@ class GameResources {
 
   static Future<NativeGameResources> nativeMounts(
     File data,
-    String language,
-  ) async {
+    String language, {
+    bool disks = false,
+  }) async {
     final entries = await _resourceIndex(data.parent);
     String? locate(String key) {
       final path = entries[key];
       if (path is! String) return null;
-      final component = key == 'music' ? 'music' : '$key/thcrap';
+      final component = key == 'music' || key == 'pc98' ? key : '$key/thcrap';
       if (_resourcePath.firstMatch(path)?.group(1) != component) return null;
       final dir = Directory.fromUri(data.parent.uri.resolve('resources/$path'));
       return dir.existsSync() ? dir.path : null;
     }
 
-    return (music: locate('music'), language: locate(language));
+    return (
+      music: disks ? null : locate('music'),
+      language: disks ? null : locate(language),
+      content: disks ? locate('pc98') : null,
+    );
   }
 
   Future<File> importData(
@@ -212,9 +237,15 @@ class GameResources {
           !await verifyFileDigest(draft.path, selected.sha256)) {
         throw const GameDataImportException(DataImportError.checksum);
       }
+      if (game.pc98 != null &&
+          !imported.components.containsKey('pc98') &&
+          !await _embeddedDisks(draft, game)) {
+        throw const GameDataImportException(DataImportError.archive);
+      }
+      final owner = game.pc98 == null ? original : null;
       final destination = selected == null
           ? target
-          : await _destination(selected, owner: original);
+          : await _destination(selected, owner: owner);
       if (imported.components.isEmpty) {
         return await draft.rename(destination.path);
       }
@@ -252,19 +283,28 @@ class GameResources {
         throw const GameDataImportException(DataImportError.archive);
       }
       final index = await _resourceIndex(target.parent);
+      final transaction = draft.parent.uri;
       final components = Directory.fromUri(
         target.parent.uri.resolve('resources/'),
       );
       await components.create(recursive: true);
       final destination = Directory.fromUri(components.uri.resolve(generation));
+      if (imported.components.containsKey('pc98') &&
+          await destination.exists() &&
+          !await _installedDisks(
+            Directory.fromUri(destination.uri.resolve('pc98/')),
+            game.pc98!.disks,
+          )) {
+        // Move the damaged copy into this import's temporary directory only
+        // after the replacement has passed every block and image check.
+        await destination.rename(transaction.resolve('damaged').toFilePath());
+      }
       if (!await destination.exists()) await staging.rename(destination.path);
       if (imported.data != null) await draft.rename(target.path);
       for (final entry in imported.components.entries) {
         index[entry.key] = '$generation/${entry.value}';
       }
-      final indexDraft = File.fromUri(
-        draft.parent.uri.resolve('resources.json'),
-      );
+      final indexDraft = File.fromUri(transaction.resolve('resources.json'));
       await indexDraft.writeAsString(jsonEncode(index), flush: true);
       await indexDraft.rename(_resourceIndexFile(target.parent).path);
       return active;
@@ -277,7 +317,64 @@ class GameResources {
   }
 }
 
-final _resourcePath = RegExp(r'^[a-f0-9]{64}/(music|lang_[a-z0-9-]+/thcrap)$');
+final _resourcePath = RegExp(
+  r'^[a-f0-9]{64}/(music|pc98|lang_[a-z0-9-]+/thcrap)$',
+);
+
+// Older catalogs describe either a complete DATA or just the shared files.
+// Inspect the already verified DATA index before accepting a bare import.
+Future<bool> _embeddedDisks(File data, Game game) async {
+  final input = await data.open();
+  try {
+    final header = await input.read(12);
+    if (header.length != 12 ||
+        ascii.decode(header.sublist(0, 8)) != 'EPC98PK1') {
+      return false;
+    }
+    final size = ByteData.sublistView(header).getUint32(8, Endian.little);
+    if (size < 2 || size > 4 * 1024 * 1024) return false;
+    final index = jsonDecode(utf8.decode(await input.read(size)));
+    if (index is! Map ||
+        index['game'] != game.id ||
+        index['schema'] != 'eagler-touhou/pc98-content/1' ||
+        index['files'] is! List) {
+      return false;
+    }
+    final paths = {
+      for (final file in index['files'] as List)
+        if (file is Map) file['path'],
+    };
+    return game.pc98!.disks.every(
+      (name) => paths.contains(name) || paths.contains('disks/$name'),
+    );
+  } on FormatException {
+    return false;
+  } finally {
+    await input.close();
+  }
+}
+
+Future<bool> _installedDisks(Directory directory, List<String> disks) async {
+  try {
+    final checks = jsonDecode(
+      await File.fromUri(directory.uri.resolve('checksums.json'))
+          .readAsString(),
+    );
+    if (checks is! Map) return false;
+    for (final name in disks) {
+      final file = File.fromUri(directory.uri.resolve(name));
+      if ((await sha256.bind(file.openRead()).first).toString() !=
+          checks[name]) {
+        return false;
+      }
+    }
+    return true;
+  } on FileSystemException {
+    return false;
+  } on FormatException {
+    return false;
+  }
+}
 
 File _resourceIndexFile(Directory data) =>
     File.fromUri(data.uri.resolve('resources.json'));
@@ -285,9 +382,12 @@ File _resourceIndexFile(Directory data) =>
 Future<Map<String, Object?>> _resourceIndex(Directory data) async {
   final file = _resourceIndexFile(data);
   if (!await file.exists()) return {};
-  return Map<String, Object?>.from(
-    jsonDecode(await file.readAsString()) as Map,
-  );
+  try {
+    final index = jsonDecode(await file.readAsString());
+    return index is Map<String, dynamic> ? index : {};
+  } on FormatException {
+    return {};
+  }
 }
 
 Future<bool> verifyFileDigest(String path, String expected) =>

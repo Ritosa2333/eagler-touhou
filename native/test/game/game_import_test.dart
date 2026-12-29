@@ -83,6 +83,59 @@ void main() {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
   });
+  test('native replay support is checked before requesting DATA', () async {
+    final game = Game(
+      id: 'desktop',
+      number: '01',
+      title: 'desktop',
+      subtitle: '',
+      category: BookCategory.windows,
+      nameOrder: 0,
+      multiplayer: false,
+      data: th06.data,
+      settings: const GameSettingsCatalog(
+        nativeLaunch: {
+          'single': NativeLaunchProfile(
+            product: 'desktop',
+            target: 'solo',
+            flags: {},
+            supportsReplay: false,
+          ),
+        },
+      ),
+    );
+    final resources = _ObservedResources();
+    var prompts = 0;
+    Future<GameLaunchStatus?> start(GameLauncher runtime) =>
+        GameLaunchService(
+          runtime,
+          GamePreferenceStore(KeyValueStore()),
+          resources,
+          GameUserFiles(),
+        ).start(
+          game,
+          multiplayer: false,
+          isActive: () => true,
+          replayFile: File('saved.rpy'),
+          requestData: () async {
+            prompts++;
+            resources._stored = File('desktop.dat');
+            return true;
+          },
+        );
+    expect(
+      await start(const NativeGameRuntime()),
+      GameLaunchStatus.nativeRuntimeUnavailable,
+    );
+    expect(prompts, 0);
+    final custom = launcher.RecordingGameLauncher(
+      status: GameLaunchStatus.started,
+      onReplay: (path) async => expect(path, 'saved.rpy'),
+    );
+    expect(await start(custom), GameLaunchStatus.started);
+    expect(prompts, 1);
+    expect(custom.data, 'desktop.dat');
+  });
   test(
     'first launch reads the imported archive and the next skips import',
     () async {

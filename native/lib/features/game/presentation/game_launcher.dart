@@ -87,6 +87,11 @@ class GameLaunchService {
     Map<String, Object>? roomStart,
     Future<TouchOptions?> Function(TouchOptions)? prepareTouch,
   }) async {
+    if (runtime is NativeGameRuntime &&
+        game.settings.runtime(multiplayer, replay: replayFile != null) ==
+            null) {
+      return isActive() ? GameLaunchStatus.nativeRuntimeUnavailable : null;
+    }
     final options = await preferences.load(game, multiplayer: multiplayer);
     final workspace = files.workspace(
       game,
@@ -157,6 +162,7 @@ class NativeGameRuntime implements GameLauncher {
       (defaultTargetPlatform == TargetPlatform.linux && Platform.isLinux);
 
   Future<NativeRoomBuild?> roomBuild(Game game) async {
+    if (game.settings.runtime(true) == null) return null;
     if (_isDesktop) {
       return (desktop ?? DesktopGameSession()).roomBuild(game);
     }
@@ -182,7 +188,12 @@ class NativeGameRuntime implements GameLauncher {
     Map<String, Object>? roomStart,
     GameVolumeSession? volumeSession,
   }) async {
-    if (dataPath == null ||
+    final profile = game.settings.runtime(
+      multiplayer,
+      replay: replayPath != null,
+    );
+    if (profile == null ||
+        dataPath == null ||
         userDataPath == null ||
         (roomStart != null && (!multiplayer || replayPath != null)) ||
         (multiplayer && roomStart == null && replayPath == null)) {
@@ -193,16 +204,14 @@ class NativeGameRuntime implements GameLauncher {
     final keyboard = nativeKeyboardBindings(keyboardAliases, localDuel);
     final pads = nativeGamepadBindings(gamepadMappings, localDuel);
     final nativeResources =
-        game.settings
-                .runtime(multiplayer)
-                ?.flags
-                .contains('resourceComponents') !=
-            true
-        ? null
-        : await GameResources.nativeMounts(
+        profile.flags.contains('resourceComponents') ||
+            profile.flags.contains('pc98Disks')
+        ? await GameResources.nativeMounts(
             File(dataPath),
             preferences.values['language'] as String,
-          );
+            disks: profile.flags.contains('pc98Disks'),
+          )
+        : null;
     if (_isDesktop) {
       final started = await (desktop ?? DesktopGameSession()).launch(
         game: game,
@@ -237,6 +246,7 @@ class NativeGameRuntime implements GameLauncher {
       languageScoped: game.files?.languageScoped == true,
       replayPath: replayPath,
       roomStart: roomStart,
+      contentPath: nativeResources?.content,
       musicPath: nativeResources?.music,
       languagePath: nativeResources?.language,
       preferences: preferences.values,

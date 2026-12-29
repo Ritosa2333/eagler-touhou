@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:archive/archive_io.dart';
 import 'package:crypto/crypto.dart';
@@ -8,6 +9,8 @@ import 'package:touhouonline/features/game/data/game_file_archive.dart'
     show isGameFilePath;
 import 'package:touhouonline/features/game/data/game_language_pack.dart';
 import 'package:touhouonline/shared/domain/game.dart';
+
+part 'game_resource_disks.dart';
 
 enum DataImportError { filename, size, checksum, archive, wrongGame }
 
@@ -35,9 +38,8 @@ Future<ImportedGameResources> extractGameResources(
   Game game,
 ) async {
   var data = game.data!;
-  final supportsComponents =
-      game.settings.runtime(false)?.flags.contains('resourceComponents') ??
-      false;
+  final flags = game.settings.runtime(false)?.flags;
+  final supportsComponents = flags?.contains('resourceComponents') ?? false;
   final languages = game.settings.languages
       .map((language) => language.id)
       .toSet();
@@ -99,6 +101,8 @@ Future<ImportedGameResources> extractGameResources(
         !zip.files.containsKey(dataSource)) {
       throw _invalidArchive;
     }
+    final base = game.pc98?.base;
+    if (base != null && declaration['sha256'] == base.sha256) data = base;
     if (declaration['bytes'] != data.bytes ||
         zip.files[dataSource]!.uncompressedSize != data.bytes) {
       throw const GameDataImportException(DataImportError.size);
@@ -110,22 +114,29 @@ Future<ImportedGameResources> extractGameResources(
       throw _checksum;
     }
     zip.extract(dataSource, target, data.bytes);
-    final components = <String, String>{};
-    if (supportsComponents &&
-        descriptors != null &&
-        manifest['components'] != null) {
-      budget.consume(data.bytes);
-      components.addAll(
-        await _extractComponents(
-          zip,
-          manifest['components'],
-          descriptors,
-          game,
-          languages,
-          staging,
-          budget,
-        ),
-      );
+    final parts = manifest['components'];
+    final extras = supportsComponents && parts != null;
+    final disks =
+        game.pc98 != null && parts is Map && parts.containsKey('pc98-manifest');
+    if (descriptors == null || (!extras && !disks)) {
+      return (data: data, components: <String, String>{});
+    }
+    if (parts is! Map) throw _invalidArchive;
+    budget.consume(data.bytes);
+    final components = extras
+        ? await _extractComponents(
+            zip,
+            parts,
+            descriptors,
+            game,
+            languages,
+            staging,
+            budget,
+          )
+        : <String, String>{};
+    if (disks) {
+      await _extractDisks(zip, parts, descriptors, game, staging, budget);
+      components['pc98'] = 'pc98';
     }
     return (data: data, components: components);
   } on ArchiveException {
@@ -139,15 +150,13 @@ Future<ImportedGameResources> extractGameResources(
 
 Future<Map<String, String>> _extractComponents(
   _GameZip zip,
-  Object? components,
+  Map components,
   Map descriptors,
   Game game,
   Set<String> languages,
   String staging,
   _ExtractionBudget budget,
 ) async {
-  if (components == null) return {};
-  if (components is! Map) throw _invalidArchive;
   final installed = <String, String>{};
   final music = components['ogg'];
   if (music != null) {

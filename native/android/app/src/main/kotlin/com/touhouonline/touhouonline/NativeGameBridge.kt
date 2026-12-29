@@ -133,9 +133,12 @@ class NativeGameBridge(
                 stateFile = null
                 val root = File(activity.filesDir, "native-runtime/shared")
                 prepareFonts(root)
-                val content = if (runtime.launch().optBoolean("resourceComponents")) {
-                    prepareGameContent(root, runtime, launch)
-                } else root
+                val content = when {
+                    runtime.launch().optBoolean("pc98Disks") && !launch.isNull("contentPath") ->
+                        privateFile(launch.getString("contentPath")).also { require(it.isDirectory) }
+                    runtime.launch().optBoolean("resourceComponents") -> prepareGameContent(root, runtime, launch)
+                    else -> root
+                }
                 launch.put("content", content.path)
                 if (launch.optJSONObject("roomStart")?.let {
                     it.optString("signal").startsWith("wss://") || it.optString("gameplay").startsWith("wss://")

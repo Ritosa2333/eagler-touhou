@@ -3,7 +3,8 @@ import {spawnSync} from 'node:child_process';
 import {existsSync} from 'node:fs';
 import {cp, readFile, writeFile} from 'node:fs/promises';
 import {join, relative, resolve} from 'node:path';
-import {PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
+import {gameIdForProduct, PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
+import {nativeLaunchProfiles} from '../../common/contracts/native-launch.mjs';
 import {TH19_VERSUS_RULES} from '../../common/contracts/th19-versus-rules.mjs';
 import {nativeRuntimeGeneration, packageNativeRuntimes} from '../../launcher/lib/native-runtime-release.mjs';
 
@@ -29,14 +30,18 @@ const unavailableDriver = 'native-entry-not-a-driver';
 Object.assign(env, {SDL_VIDEO_DRIVER:unavailableDriver, SDL_VIDEODRIVER:unavailableDriver,
   SDL_AUDIO_DRIVER:'dummy', SDL_AUDIODRIVER:'dummy'});
 // Current hosts take the launcher arguments. Older standalone runners use directory flags.
-const catalog = new URL('../../common/android/assets/android-runtimes.json', import.meta.url);
-const {runtimes} = JSON.parse(await readFile(catalog, 'utf8'));
-const runtime = Object.values(runtimes).find(row => row.target === port && row.room === 'required');
-const rules = PRODUCT_GAMES[runtime?.game]?.multiplayer;
+const game = gameIdForProduct(product);
+const {nativeLaunch, desktopLaunch} = nativeLaunchProfiles(game, true);
+const runtime = desktopLaunch?.multiplayer ?? nativeLaunch?.multiplayer;
+if (runtime) {
+  assert.equal(runtime.product, product);
+  assert.equal(runtime.target, port);
+}
+const rules = runtime && PRODUCT_GAMES[game].multiplayer;
 const cooperative = rules?.gameplay === 'cooperative';
 const versus = rules?.gameplay === 'versus';
-const th19 = versus && runtime.game === 'th19';
-const pc98 = ['th01','th02','th03','th04'].includes(runtime?.game);
+const th19 = versus && game === 'th19';
+const pc98 = ['th01','th02','th03','th04'].includes(game);
 const legacyDirectories = !runtime && ['th13-mp', 'th14-mp', 'th17-mp'].includes(port);
 const callback = ['th06-mp', 'th07-mp'].includes(port);
 const [contentFlag, saveFlag] = legacyDirectories ? ['--data-dir', '--save-dir'] : ['--content', '--save'];
@@ -63,9 +68,9 @@ const videoFailure = /native-entry-not-a-driver|SDL_Init|Cannot (?:open|initiali
 if (cooperative || versus) {
   // Callback hosts validate the room and archive before initializing SDL.
   const reachedDevice = new RegExp(videoFailure.source + '|Cannot open ' + port + ': .*missing-content' +
-    '|Cannot open ' + runtime.game + ' content or video:', 'i');
+    '|Cannot open ' + game + ' content or video:', 'i');
   const accepted = th19 ? /Invalid TH19 archive: .*missing-content/i :
-    callback ? new RegExp('Cannot prepare ' + runtime.game + ' launch:') : reachedDevice;
+    callback ? new RegExp('Cannot prepare ' + game + ' launch:') : reachedDevice;
   assert.match(valid, th19 ? /TH19 expects a valid launcher room/ : callback ? /Missing launcher room/ : reachedDevice);
   const generation = invoke(prepared.entry, ['--room-generation'], undefined, 0).stdout.trim();
   assert.equal(generation, prepared.runtimeGeneration);
@@ -92,7 +97,7 @@ if (cooperative || versus) {
       for (const th19Rules of [TH19_VERSUS_RULES.slice(1), [1, ...TH19_VERSUS_RULES.slice(1)]])
         assert.match(run(prepared.entry, {...launch, room:{...launch.room, th19Rules}}, true),
           /Invalid TH19 (?:versus )?rules/);
-    } else if (runtime.game === 'th03') {
+    } else if (game === 'th03') {
       assert.match(run(prepared.entry, {...launch, room:{...launch.room, seats:[...launch.room.seats, {}]}}, true),
         /TH03 requires two players/);
     }
@@ -127,5 +132,6 @@ assert.match(rejected, /entry does not identify the running program/);
 await writeFile(join(output, 'result.json'), JSON.stringify({port, target:build.target,
   entry:relative(output, prepared.entry), validPackageReachedSdl:videoFailure.test(valid),
   validRoomReachedArchive:callback || th19,
-  cooperativeLaunchChecked:cooperative, versusLaunchChecked:versus, differentFileEntryRejected:true}, null, 2) + '\n');
+  cooperativeLaunchChecked:cooperative, versusLaunchChecked:versus,
+  differentFileEntryRejected:true}, null, 2) + '\n');
 console.log(`${port} | ${build.target} | prepared entry and different-file rejection passed`);

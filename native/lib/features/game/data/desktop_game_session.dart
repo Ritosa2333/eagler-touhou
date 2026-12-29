@@ -107,7 +107,10 @@ class DesktopGameSession {
     _running = true;
     Directory? touchDirectory;
     try {
-      final profile = game.settings.runtime(multiplayer);
+      final profile = game.settings.runtime(
+        multiplayer,
+        replay: replayPath != null,
+      );
       if (profile == null) return false;
       final runtime = await DesktopRuntime.installed(root, profile);
       if (runtime == null) return false;
@@ -171,7 +174,7 @@ class DesktopGameSession {
           archive: dataPath,
           save: saves.path,
           languageScoped: game.files?.languageScoped == true,
-          content: entry.parent.path,
+          content: resources?.content ?? entry.parent.path,
           replay: replayPath,
           musicDirectory: resources?.music,
           languagePack: resources?.language == null
@@ -326,6 +329,10 @@ List<String> desktopGameArguments(
     if (language != null) ...['--save-language', language],
     '--content',
     _nativePath(content),
+    if (has('pc98Disks')) ...[
+      '--language',
+      settings['language'] == 'lang_zh-hans' ? 'zh-CN' : 'ja',
+    ],
     if (languagePack != null) ...['--language-pack', _nativePath(languagePack)],
     if (musicDirectory != null && settings['music'] != 'none') ...[
       '--music-dir',

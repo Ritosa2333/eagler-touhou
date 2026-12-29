@@ -1,3 +1,10 @@
+// DATA export, Package publication and native installation must agree on the
+// complete set, including disks for the other language and room mode.
+export const pc98DiskPaths = Object.freeze({
+  th03: Object.freeze(['disks/3-cn.hdi.gz', 'disks/3-jp.hdi.gz']),
+  th04: Object.freeze(['th04-coop-jp.hdi.gz', 'th04-coop.hdi.gz', 'th04-solo-jp.hdi.gz', 'th04-solo.hdi.gz']),
+});
+
 const digest = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)),
   byte => byte.toString(16).padStart(2, '0')).join('');
 

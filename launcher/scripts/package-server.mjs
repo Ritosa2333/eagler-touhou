@@ -755,6 +755,8 @@ for (const game of gameIds.filter(id => PRODUCT_GAMES[id].runtimeFileLayout === 
       descriptorFile, packageFiles, components});
     const identity = await fileIdentity(resolve(staging, target));
     entry.gameData = { path: dataPath, ...identity, version: `sha256-${identity.sha256}`, layout: PRODUCT_CONTENT[game].dataLayout };
+    const disks = packageFiles['pc98-disk-manifest'];
+    if (disks) entry.gameData.pc98 = {archive: inputIdentity, manifestSha256: disks.sha256};
     packageFiles[dataFileId] = await descriptorFile(target, dataTarget);
     const baseFiles = [dataFileId];
     if (game === 'th075') {

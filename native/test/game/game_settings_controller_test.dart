@@ -62,7 +62,9 @@ void main() {
 
   tearDown(() => controller.dispose());
 
-  test('Native launch profiles match each registered runtime', () {
+  test('Android launch profiles match each registered library', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final catalog = jsonDecode(
       File('../common/android/assets/android-runtimes.json').readAsStringSync(),
     ) as Map<String, dynamic>;

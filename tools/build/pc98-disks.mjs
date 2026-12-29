@@ -3,15 +3,12 @@ import {mkdir, writeFile} from 'node:fs/promises';
 import {dirname, resolve} from 'node:path';
 import {gzipSync, gunzipSync} from 'node:zlib';
 
-const DISKS = Object.freeze({
-  th03: ['disks/3-cn.hdi.gz', 'disks/3-jp.hdi.gz'],
-  th04: ['th04-coop-jp.hdi.gz', 'th04-coop.hdi.gz', 'th04-solo-jp.hdi.gz', 'th04-solo.hdi.gz'],
-});
+import {pc98DiskPaths} from '../../launcher/lib/pc98-disk-blocks.mjs';
 
 // Publish each disk with its own identity while the existing DATA consumer is
 // retained. Paths are a closed list, never taken unchecked from a manifest.
 export async function exportPC98Disks({game, output, entries, payload}) {
-  const expected = DISKS[game];
+  const expected = pc98DiskPaths[game];
   if (!expected || entries.length !== payload.length) throw Error('Invalid PC-98 disk export');
   const files = [];
   const blocks = new Map();
