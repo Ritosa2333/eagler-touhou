@@ -378,7 +378,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     if (current) network.update(id, {phase: progress.phase, loaded: progress.loaded, total: progress.total});
   }
   const sessions = createRuntimeSessionOwner();
-  const audioMix = createRuntimeAudioMix();
+  const audioMix = createRuntimeAudioMix(options.onWarning);
   const generations = createManagedRuntimeGenerationLease();
   const listeners = new Set<() => void>();
   const eventListeners = new Set<(message: RuntimeEventMessage) => void>();
@@ -581,7 +581,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     operation++;
     finishProgramTransfers(); sessions.clear(); generations.clear(); releaseLease();
     rejectPending(new RuntimeSessionSupersededError());
-    audioMix.detach();
+    audioMix.retire();
     runtimeDocument = null; preparedPlan = null; roomMenuConfigure = null; roomReturnPending = roomExitPending = null; roomReturnContext = null; roomLaunchSerial = 0; launchRequested = false;codeUpdate = null;
     if (!hasTerminalSaveLoss) preflightEpoch = null;
     if (!hasTerminalSaveLoss) terminalLossEpoch = null;
@@ -1142,6 +1142,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     }
     function discardDocument(owner: RuntimeSessionToken, reason: unknown) {
       replaceFrameLocation('about:blank', owner);
+      audioMix.retire();
       finishProgramTransfers(owner.id); sessions.clear(); generations.clear(); releaseLease(); rejectPending(reason);
       runtimeDocument = null;
     }

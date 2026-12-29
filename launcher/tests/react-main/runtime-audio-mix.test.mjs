@@ -145,3 +145,114 @@ test('Options owns both curves while temporary room mute affects only the music 
   expect(volumes.mock.calls).toEqual([[42, 31], [65, 27]]);
   mix.detach();
 });
+
+function openSuspendedDevice(runtime, resume) {
+  const context = new runtime.AudioContext();
+  context.state = 'suspended';
+  const sdl = runtime.Module.SDL3 = {audioContext: context, audio_playback: {}};
+  context.resume = resume;
+  sdl.audio_playback.scriptProcessorNode = context.createScriptProcessor();
+  sdl.audio_playback.silenceTimer = 0;
+  return context;
+}
+
+test('SDL silence ticks share one pending resume and retiring the frame leaves the next device independent', async () => {
+  const warn = vi.fn(), mix = createRuntimeAudioMix(warn);
+  const runtime = {AudioContext: Context, Module: {}, document: {}, clearInterval: vi.fn()};
+  mix.attach(runtime, 'th10');
+  const pending = Promise.withResolvers();
+  const resume = vi.fn(() => pending.promise);
+  const old = openSuspendedDevice(runtime, resume);
+  for (let tick = 0; tick < 73; tick++) old.resume();
+  expect(resume).toHaveBeenCalledTimes(1);
+  mix.retire();
+  expect(runtime.clearInterval.mock.calls).toEqual([[0]]);
+  expect(old.resume).toBe(resume);
+
+  mix.attach(runtime, 'th10');
+  const running = vi.fn(async () => {next.state = 'running';});
+  const next = openSuspendedDevice(runtime, running);
+  await next.resume();
+  pending.reject(new DOMException('Navigated away from page', 'InvalidStateError'));
+  await Promise.resolve();
+  expect(warn).not.toHaveBeenCalled();
+  expect(next.state).toBe('running');
+  expect(running).toHaveBeenCalledTimes(1);
+  mix.detach();
+  expect(runtime.clearInterval).toHaveBeenCalledTimes(1);
+});
+
+test('a live SDL resume failure stays observable and a fresh input can retry a blocked request', async () => {
+  const warn = vi.fn(), mix = createRuntimeAudioMix(warn);
+  const userActivation = {isActive: false};
+  const runtime = {AudioContext: Context, Module: {}, navigator: {userActivation}};
+  const pending = Promise.withResolvers();
+  const failure = new DOMException('Device disappeared', 'InvalidStateError');
+  const resume = vi.fn().mockReturnValueOnce(pending.promise).mockRejectedValueOnce(failure).mockResolvedValue(undefined);
+  const context = openSuspendedDevice(runtime, resume);
+  mix.attach(runtime, 'th11');
+  const waiting = context.resume();
+  expect(context.resume()).toBe(waiting);
+  userActivation.isActive = true;
+  await expect(context.resume()).rejects.toBe(failure);
+  expect(warn).toHaveBeenCalledWith(failure);
+  await context.resume();
+  pending.resolve();
+  await waiting;
+  expect(resume).toHaveBeenCalledTimes(3);
+  mix.detach();
+  expect(context.resume).toBe(resume);
+});
+
+test('only SDL startup retries are shared, preserving subsequent suspend/resume and unrelated contexts', async () => {
+  const mix = createRuntimeAudioMix();
+  const runtime = {AudioContext: Context, Module: {}};
+  mix.attach(runtime, 'th17');
+  const other = new runtime.AudioContext();
+  other.resume = vi.fn(async () => {});
+  const original = other.resume;
+  other.createScriptProcessor();
+  const resume = vi.fn(async () => {});
+  const sdl = openSuspendedDevice(runtime, resume);
+  runtime.Module.SDL3.audio_playback.silenceTimer = undefined;
+  await Promise.all([sdl.resume(), sdl.resume()]);
+  expect(resume).toHaveBeenCalledTimes(2);
+  expect(other.resume).toBe(original);
+  mix.detach();
+});
+
+test('a replacement SDL device in the same document owns its own resume and diagnostics', async () => {
+  const warn = vi.fn(), mix = createRuntimeAudioMix(warn);
+  const runtime = {AudioContext: Context, Module: {}};
+  mix.attach(runtime, 'th10');
+  const retired = Promise.withResolvers();
+  const old = openSuspendedDevice(runtime, () => retired.promise);
+  old.resume();
+  const failure = new DOMException('Current device closed', 'InvalidStateError');
+  const next = openSuspendedDevice(runtime, async () => {next.state = 'closed'; throw failure;});
+  retired.reject(new DOMException('Previous device closed', 'InvalidStateError'));
+  await expect(next.resume()).rejects.toBe(failure);
+  expect(warn.mock.calls).toEqual([[failure]]);
+  mix.detach();
+});
+
+test('a late non-navigation error remains diagnostic without warning the next game', async () => {
+  const warn = vi.fn(), mix = createRuntimeAudioMix(warn);
+  const runtime = {AudioContext: Context, Module: {}};
+  const diagnostic = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    mix.attach(runtime, 'th10');
+    const pending = Promise.withResolvers();
+    openSuspendedDevice(runtime, () => pending.promise).resume();
+    mix.retire();
+    mix.attach(runtime, 'th11');
+    const failure = new DOMException('Device unavailable', 'NotSupportedError');
+    pending.reject(failure);
+    await Promise.resolve();
+    expect(warn).not.toHaveBeenCalled();
+    expect(diagnostic).toHaveBeenCalledWith(failure);
+  } finally {
+    mix.detach();
+    diagnostic.mockRestore();
+  }
+});

@@ -4,10 +4,13 @@ type AudioFactory = 'createScriptProcessor' | 'createChannelMerger' | 'createBuf
 type AudioOutputs = Record<AudioChannel, GainNode> & { separated: boolean };
 
 export interface RuntimeAudioWindow {
+  readonly document?: object;
+  clearInterval?(timer: number): void;
+  navigator?: Pick<Navigator, 'userActivation'>;
   AudioContext?: typeof AudioContext;
   webkitAudioContext?: typeof AudioContext;
   Module?: {
-    SDL3?: { audioContext?: AudioContext; audio_playback?: { scriptProcessorNode?: AudioNode } };
+    SDL3?: { audioContext?: AudioContext; audio_playback?: { scriptProcessorNode?: AudioNode; silenceTimer?: number } };
     eaglerSfxOutput?: { context: AudioContext; voices: Map<unknown, { merge: AudioNode }> };
     eaglerAudio?: { action(command: number, value: number): void };
     eaglerSetGameVolumes?: (music: number, effects: number) => void;
@@ -20,11 +23,12 @@ const clampGain = (value: number) => Number.isFinite(value) ? Math.min(1, Math.m
 
 /** A local output mix for the authenticated game document. Runtime track
  * timing, in-game fades and effect playback remain owned by the game. */
-export function createRuntimeAudioMix() {
+export function createRuntimeAudioMix(onWarning: (error: unknown) => void = console.warn) {
   let levels: AudioLevels = { music: 1, effects: 1, muted: false };
   let binding: ReturnType<typeof bind> | null = null;
 
   function bind(runtime: RuntimeAudioWindow, game: string) {
+    const owner = runtime.document;
     const th05 = game === 'th05';
     // A title with an Options mixer receives percentages. Room music only
     // silences its output and must never persist as a zero in the game cfg.
@@ -64,6 +68,49 @@ export function createRuntimeAudioMix() {
       }
     }
 
+    function replace(context: AudioContext, key: AudioFactory | 'resume', method: (...args: unknown[]) => AudioNode | Promise<void>) {
+      const descriptor = Object.getOwnPropertyDescriptor(context, key);
+      Object.defineProperty(context, key, { configurable: true, writable: true, value: method });
+      cleanup.push(() => {
+        if (context[key] !== method) return;
+        if (descriptor) Object.defineProperty(context, key, descriptor);
+        else Reflect.deleteProperty(context, key);
+      });
+    }
+
+    // SDL's Emscripten silence timer pumps PCM while Web Audio is suspended.
+    // It retries resume() each tick without observing the returned Promise.
+    const observed = new WeakSet<AudioContext>();
+    function observeSdlResume(context: AudioContext) {
+      if (observed.has(context) || runtime.Module?.SDL3?.audioContext !== context || typeof context.resume !== 'function') return;
+      observed.add(context);
+      const resume = context.resume;
+      let pending: { playback: object; request: Promise<void>; activated: boolean } | undefined;
+      replace(context, 'resume', () => {
+        const sdl = runtime.Module?.SDL3;
+        const playback = sdl?.audio_playback;
+        if (sdl?.audioContext !== context || playback?.silenceTimer === undefined) return resume.call(context);
+        // A fresh user activation can unlock a request blocked by autoplay.
+        const activated = runtime.navigator?.userActivation?.isActive === true;
+        if (pending?.playback === playback && (!activated || pending.activated)) {
+          pending.activated = activated;
+          return pending.request;
+        }
+        const request = resume.call(context);
+        pending = { playback, request, activated };
+        const clear = () => { if (pending?.request === request) pending = undefined; };
+        void request.then(clear, error => {
+          clear();
+          const current = active && runtime.document === owner ? runtime.Module?.SDL3 : undefined;
+          if (current?.audioContext === context && current.audio_playback === playback) onWarning(error);
+          // Firefox rejects unsettled requests when the iframe navigates away.
+          // Other late failures remain diagnostic, outside the new game's UI.
+          else if (error?.name !== 'InvalidStateError') console.warn(error);
+        });
+        return request;
+      });
+    }
+
     function contextOutputs(context: AudioContext) {
       const existing = outputs.get(context);
       if (existing) return existing;
@@ -77,19 +124,14 @@ export function createRuntimeAudioMix() {
       function wrap(factory: AudioFactory, channel: AudioChannel) {
         const original = context[factory];
         if (typeof original !== 'function') return;
-        const descriptor = Object.getOwnPropertyDescriptor(context, factory);
         const create = (...args: unknown[]) => {
           const node = Reflect.apply(original, context, args) as AudioNode;
           route(node, gains[channel]);
+          if (factory === 'createScriptProcessor') observeSdlResume(context);
           if (factory === 'createChannelMerger' && !gains.separated) queueMicrotask(refresh);
           return node;
         };
-        Object.defineProperty(context, factory, { configurable: true, writable: true, value: create });
-        cleanup.push(() => {
-          if (context[factory] !== create) return;
-          if (descriptor) Object.defineProperty(context, factory, descriptor);
-          else Reflect.deleteProperty(context, factory);
-        });
+        replace(context, factory, create);
       }
       // SDL streams supply PCM music. WebSfx merges its own stereo voices
       // before output. th05 supplies its own BGM gain and connects SE directly.
@@ -148,6 +190,7 @@ export function createRuntimeAudioMix() {
       const context = sdl?.audioContext;
       if (!context || context.state === 'closed') return;
       const gains = contextOutputs(context);
+      observeSdlResume(context);
       const music = sdl.audio_playback?.scriptProcessorNode;
       if (music) route(music, gains.music, true);
       const pool = module?.eaglerSfxOutput;
@@ -174,6 +217,13 @@ export function createRuntimeAudioMix() {
         if (previous.music !== levels.music || previous.muted !== levels.muted) setTh05Music?.(musicGain());
         if (runtime.Module?.eaglerSetAudioLevels || runtime.Module?.eaglerSetGameVolumes) refresh();
       },
+      stopSilenceTimer() {
+        // location.replace may still expose the retiring document for a few
+        // ticks. A committed replacement can already reuse the same timer ID.
+        if (!owner || runtime.document !== owner) return;
+        const timer = runtime.Module?.SDL3?.audio_playback?.silenceTimer;
+        if (timer !== undefined) runtime.clearInterval?.(timer);
+      },
       dispose() {
         active = false;
         for (const undo of cleanup.reverse()) undo();
@@ -182,6 +232,8 @@ export function createRuntimeAudioMix() {
       },
     };
   }
+
+  function detach() { binding?.dispose(); binding = null; }
 
   return {
     attach(runtime: RuntimeAudioWindow, game: string) {
@@ -197,6 +249,7 @@ export function createRuntimeAudioMix() {
       levels = next;
       binding?.apply(previous);
     },
-    detach() { binding?.dispose(); binding = null; },
+    detach,
+    retire() { binding?.stopSilenceTimer(); detach(); },
   };
 }

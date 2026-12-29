@@ -534,6 +534,8 @@ test('runtime: Player retirement waits for the blank child document to commit be
   const starting = f.service.launch(); f.ack('launch'); await starting;
   const originalReplace = f.runtime.location.replace;
   const oldDocument = f.runtime.document;
+  f.runtime.Module = {SDL3: {audio_playback: {silenceTimer: 17}}};
+  f.runtime.clearInterval = vi.fn();
   Object.assign(oldDocument, {URL: f.runtime.location.href, readyState: 'complete'});
   f.runtime.location.replace = url => {
     originalReplace(url);
@@ -543,9 +545,11 @@ test('runtime: Player retirement waits for the blank child document to commit be
   const closing = f.service.close({beforeReset: async () => {}}).then(result => {closed = true; return result;});
   await flush(); f.ack('sync'); await flush();
   assert.equal(f.runtime.location.href, 'about:blank'); assert.equal(closed, false, 'requested navigation still exposes the previous game document');
+  const stopped = [...f.runtime.clearInterval.mock.calls];
   f.runtime.document = {URL: 'about:blank', readyState: 'complete'};
   for (const listener of [...f.loadListeners]) listener({type: 'load'});
   assert.equal(await closing, true);
+  assert.deepEqual(stopped, [[17]], 'the retiring document cannot retry audio before pagehide');
 });
 
 test('runtime: optional first-frame wait remains pending after ACK; 14-second failure keeps acknowledged runtime alive', async () => {
@@ -1147,13 +1151,17 @@ test('runtime: a blocked room navigation keeps its writer until a successful clo
   const {page, held} = roomWriterFixture(), a = page(), b = page();
   await a.prepare(mpPlan());
   const replace = a.runtime.location.replace;
+  a.runtime.Module = {SDL3: {audio_playback: {silenceTimer: 23}}};
+  a.runtime.clearInterval = vi.fn();
   a.runtime.location.replace = () => { throw new Error('blocked'); };
   assert.equal(await a.service.close({discardUnsaved:true}), false);
   assert.equal(held.size, 1);
   await b.prepare(mpPlan(), temporarySave);
   assert.equal(b.service.getSnapshot().temporarySave, true);
+  assert.equal(a.runtime.clearInterval.mock.calls.length, 0, 'blocked navigation keeps audio live');
   a.runtime.location.replace = replace;
   assert.equal(await a.service.close({discardUnsaved:true}), true);
+  assert.equal(a.runtime.clearInterval.mock.calls.length, 0, 'a committed replacement already owns its timers');
   await flush();
   assert.equal(held.size, 0);
 });
