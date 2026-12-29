@@ -9,6 +9,9 @@ export async function printPC98Inputs({port, disks = false, pmd = false}) {
   // Fingerprint files present in this checkout. A precompiled core is required.
   const resources = new Set(baseline.resources.map(name => 'web/' + name));
   const inputs = ['source-import.json'];
+  if (baseline.game === 'th01') inputs.push(
+    'src/Menus.hpp', 'src/SoloWeb.cpp', 'src/multiplayer/State.hpp',
+    'src/multiplayer/RoomWeb.cpp', 'src/multiplayer/RoomWeb.mjs');
   async function visit(directory, prefix) {
     let entries;
     try { entries = await readdir(directory, {withFileTypes:true}); }

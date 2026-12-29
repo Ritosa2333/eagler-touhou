@@ -59,3 +59,9 @@ node ports/th01/scripts/patch-player-view.cjs <重置版.wasm> <输出.wasm>
 ```
 
 四位调色板与渐变时间步使用 [PC-98 浏览器框架](../../common/browser/pc98-palette.mjs)；GRP 导入使用 [Pi 像素流解码器](../../common/families/pc98/pi-image.mjs)。TH01 自己定义原盘文件位置、过场编排与原生暂停／关卡／球规则。WASM 补丁绑定到对应的 TH01 核心。
+
+## 主项目输入控制
+
+主项目在构建目录中编译单人与房间各自的输入控制模块。使用带有 wasm-ld 的 clang++，通过 `TH01_WASM_CXX` 指向编译器或先启用 Emscripten 环境。复用预构建的 `solo-controls.wasm` 和 `room-controls.wasm` 时，以 `TH01_CONTROLS_BUILD` 指向它们所在的目录。独立调试页保留原有输入实现，供主项目做逐帧对照。
+
+将 `TH01_TEST_RUNTIME` 指向新生成的 `build-eagler` 后，运行 `node --test tests/th01/*.test.mjs`，可核对两人和三人输入、单人结果等待、浏览器 Worker 回滚与副作用发布。
