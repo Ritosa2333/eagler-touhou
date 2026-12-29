@@ -166,7 +166,13 @@ const localReplay=createNativeLocalReplay({
  deferPresentation:false,
  async openReplay(value,stage){
   if(!roomRuntime)throw Error('请使用多人录像运行包');
-  core._th17_loop_stop();core._th17_room_close();initializeGame();
+  core._th17_loop_stop();core._th17_room_close();
+  // Reinitializing frees the old SDL device. A queued audioprocess event
+  // can still reach its disconnected node after the replacement opens.
+  const previous=core.SDL3?.audio_playback?.scriptProcessorNode;
+  try{initializeGame();}finally{
+   if(previous&&previous!==core.SDL3?.audio_playback?.scriptProcessorNode)previous.onaudioprocess=null;
+  }
   const manifest=await(await fetch('./manifest.json')).json(),build=manifest.execution?.sha256;
   if(!/^[a-f\d]{64}$/i.test(build??''))throw Error('多人录像运行包身份无效');
   const bytes=core.FS.readFile(saveRoot+'/'+path(value));
