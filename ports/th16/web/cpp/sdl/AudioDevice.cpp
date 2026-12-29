@@ -809,6 +809,10 @@ void AudioDevice::apply_music_volume(i32 base) {
 
 void AudioDevice::set_music_enabled(bool on) {
     impl->music_on = on;
+    refresh_music_volume();
+}
+
+void AudioDevice::refresh_music_volume() {
     apply_music_volume(impl->music_base);
 }
 

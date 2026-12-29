@@ -4,6 +4,12 @@
 #include "../game/ScancodeMap.hpp"
 #include "../game/TitleScene.hpp"
 #include <eagler/input/BrowserGamepad.hpp>
+#include <eagler/io/SdlReadFile.hpp>
+#ifndef __EMSCRIPTEN__
+#include <eagler/audio/LauncherVolume.hpp>
+#include <eagler/input/LauncherGamepad.hpp>
+#include <eagler/input/LauncherKeyboard.hpp>
+#endif
 
 #include <chrono>
 #include <cmath>
@@ -22,18 +28,6 @@
 namespace th16::sdl {
 
 namespace {
-bool read_file(const char* path, std::vector<u8>& out) {
-    FILE* f = std::fopen(path, "rb");
-    if (!f) return false;
-    std::fseek(f, 0, SEEK_END);
-    const long size = std::ftell(f);
-    std::fseek(f, 0, SEEK_SET);
-    out.resize(size_t(size));
-    const size_t got = std::fread(out.data(), 1, out.size(), f);
-    std::fclose(f);
-    return got == out.size();
-}
-
 std::uint64_t touch_time_ms() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -59,6 +53,13 @@ bool user_replay_name(const std::string& name) {
 }  // namespace
 
 Application::~Application() {
+#ifndef __EMSCRIPTEN__
+    if (gamepad) SDL_CloseGamepad(gamepad);
+    eagler::input::CloseGamepads();
+#ifdef EAGLER_NATIVE_TOUCH
+    eagler::touch::Shutdown();
+#endif
+#endif
 #if TH_ENABLE_THPRAC
     practice.shutdown();
 #endif
@@ -76,22 +77,42 @@ void Application::sample_input() {
 #ifndef __EMSCRIPTEN__
     // Browser keys have one owner: the DOM/launcher bridge. SDL may retain a
     // pre-launch keydown whose keyup the bridge consumes, masking later edges.
-    int n = 0;
-    if (const bool* physical = SDL_GetKeyboardState(&n)) {
-        for (int i = 0; i < n && i < SDL_SCANCODE_COUNT; ++i) {
+#ifdef EAGLER_NATIVE_TOUCH
+    if (eagler::touch::SetGameState(session.game.mode == 1, false, false)) touch_controls.cancel();
+    // While the settings panel owns input, a temporarily disabled firing
+    // toggle must not become a Z edge on the title or in dialogue.
+    if (eagler::touch::CapturesInput()) {
+        touch_controls.cancel();
+        eagler::input::Keyboard().Clear();
+        eagler::input::Gamepads().Sample(0, false);
+        std::memset(session.keyboard_state, 0, sizeof(session.keyboard_state));
+        session.host_input = session.pad_buttons = 0;
+        session.host_touch = {};
+        return;
+    }
+    eagler::touch::SyncControls(touch_controls);
+    if (eagler::touch::KeyDown('C')) keys[0x2e] = 0x80;
+    if (eagler::touch::KeyDown('R')) keys[0x13] = 0x80;
+#endif
+    if (const bool* physical = eagler::input::GameplayKeys(false)) {
+        for (int i = 0; i < SDL_SCANCODE_COUNT; ++i) {
             if (!physical[i]) continue;
             const i16 di = sdl_to_di(SDL_Scancode(i));
             if (di >= 0) keys[di] = 0x80;
         }
     }
 #endif
-    if (gamepad == nullptr) {
+    if (gamepad == nullptr
+#ifndef __EMSCRIPTEN__
+        && !eagler::input::Gamepads().Enabled()
+#endif
+    ) {
         int count = 0;
         if (SDL_JoystickID* ids = SDL_GetGamepads(&count)) {
             if (count > 0) gamepad = SDL_OpenGamepad(ids[0]);
             SDL_free(ids);
         }
-    } else if (!SDL_GamepadConnected(gamepad)) {
+    } else if (gamepad && !SDL_GamepadConnected(gamepad)) {
         SDL_CloseGamepad(gamepad);
         gamepad = nullptr;
     }
@@ -101,7 +122,11 @@ void Application::sample_input() {
 #else
         true;
 #endif
+#ifdef __EMSCRIPTEN__
     const int mapped_pad = accepts_gamepad ? eagler::input::BrowserGamepadState() : -1;
+#else
+    const int mapped_pad = eagler::input::GameplayPad(-1);
+#endif
     if (mapped_pad >= 0) {
         eagler::input::ApplyGamepadScanKeys(keys, mapped_pad);
     } else if (accepts_gamepad && gamepad != nullptr) {
@@ -233,15 +258,15 @@ void Application::touch_pointer(unsigned type, int id, float x, float y) {
     touch_controls.pointer(type, id, x, y, touch_time_ms(), touch_state(), slow);
 }
 
-bool Application::initialize(const char* archive_path, u32 render_scale, const char* replay) {
+bool Application::initialize(const char* archive_path, u32 render_scale, const char* replay, unsigned replay_stage) {
     if (initialized) return true;
 #ifndef __EMSCRIPTEN__
     // 原生：语言包随数据目录，成绩 / 配置 / 回放写存档目录，OGG 乐曲取 --music-dir 或数据目录的 music/
-    session.localization.root = paths::asset("thcrap/th16") + "/";
+    session.localization.root = (paths::language.empty() ? paths::asset("thcrap/th16") : paths::language) + "/";
     session.save_directory = paths::saves;
     if (music_directory.empty()) music_directory = paths::music_directory();
 #endif
-    if (!read_file(archive_path, archive_bytes)) { failure = std::string("cannot read ") + archive_path; return false; }
+    if (!eagler::io::ReadSdlFile(archive_path, archive_bytes, UINT32_MAX)) { failure = std::string("cannot read ") + archive_path; return false; }
     if (!session.open(archive_bytes.data(), u32(archive_bytes.size()))) { failure = session.failure; return false; }
     session.localization.load();
     session.measure_dialogue = [this](std::string_view text, i32 font, i32 width, i32 height) {
@@ -259,6 +284,11 @@ bool Application::initialize(const char* archive_path, u32 render_scale, const c
     session.score_path = session.replay_directory() + "/scoreth16.dat";
     session.config_path = session.replay_directory() + "/th16.cfg";
     session.load_config();
+#ifndef __EMSCRIPTEN__
+    eagler::audio::launcherVolume.Load(session.globals.bgm_volume, session.globals.se_volume);
+    session.music.volume = session.globals.bgm_volume;
+    session.sound.master_volume = session.globals.se_volume;
+#endif
     graphics.animations = &session.animations;
     if (!graphics.initialize(render_scale)) { failure = graphics.error; return false; }
 #if TH_ENABLE_THPRAC
@@ -294,7 +324,7 @@ bool Application::initialize(const char* archive_path, u32 render_scale, const c
     if (replay != nullptr) {
         // 回放验收：不进启动幕与标题，按录像开局关卡直接进场景 7
         replay_benchmark = true;
-        if (!session.start_replay_file(replay)) { failure = std::string("cannot start replay ") + replay + ": " + session.failure; return false; }
+        if (!session.start_replay_file(replay, replay_stage)) { failure = std::string("cannot start replay ") + replay + ": " + session.failure; return false; }
         initialized = true;
         return true;
     }
@@ -393,7 +423,6 @@ bool Application::handle_event(const SDL_Event& event) {
         break;
     case SDL_EVENT_DROP_FILE:
         if (event.drop.data != nullptr) import_replay(event.drop.data);
-        SDL_free(const_cast<char*>(event.drop.data));
         break;
     default:
         break;

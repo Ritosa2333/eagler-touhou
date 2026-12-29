@@ -112,9 +112,14 @@ bool GameSession::load_replay_file(const char* path) {
     return bind_loaded_replay_();
 }
 
-bool GameSession::start_replay_file(const char* path) {
+bool GameSession::start_replay_file(const char* path, unsigned stage) {
     if (!load_replay_file(path)) return false;
-    apply_replay_start(-1);
+    if (stage && std::none_of(replay_file_.stages.begin(), replay_file_.stages.end(),
+                               [stage](const auto& segment) { return segment.stage == i32(stage); })) {
+        failure = "Requested stage is missing from replay";
+        return false;
+    }
+    apply_replay_start(i32(stage) - 1);
     return start_game_direct(1);
 }
 

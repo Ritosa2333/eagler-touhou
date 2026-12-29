@@ -1,4 +1,5 @@
 #include "FontPainter.hpp"
+#include <eagler/text/Cp932Table.hpp>
 
 #include "GraphicsDevice.hpp"
 #include "RuntimePaths.hpp"
@@ -139,14 +140,23 @@ struct FontPainter::Faces final : TextGlyphSource {
         }
         encoding.assign(65536, 0x30fb);
         for (u32 c = 0; c < 0x80; ++c) encoding[c] = u16(c);
-        size_t size = 0;
-        if (void* bytes = SDL_LoadFile(paths::code_page_map().c_str(), &size)) {
-            if (size == 131072) {
+        const auto load = [&](const std::string& path, size_t expected) {
+            size_t size = 0;
+            void* bytes = SDL_LoadFile(path.c_str(), &size);
+            if (!bytes) return false;
+            if (size == expected) {
                 const u8* b = static_cast<const u8*>(bytes);
-                for (size_t i = 0; i < 65536; ++i) encoding[i] = u16(b[i * 2] | (b[i * 2 + 1] << 8));
+                for (size_t i = 0; i < encoding.size(); ++i) encoding[i] = u16(b[i * 2] | (b[i * 2 + 1] << 8));
             }
             SDL_free(bytes);
-        }
+            return size == expected;
+        };
+#ifndef __EMSCRIPTEN__
+        if (paths::mapping.empty() && eagler::text::ReadCp932Table([&](const char* name, size_t expected) {
+                return load(paths::assets + name, expected);
+            })) return true;
+#endif
+        load(paths::code_page_map(), eagler::text::cp932Bytes);
         return true;
     }
 

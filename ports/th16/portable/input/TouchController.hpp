@@ -35,6 +35,7 @@ public:
     // A new session clears the toggle too. Serial values stay synchronized so
     // replaying the last control snapshot cannot manufacture an action pulse.
     void reset(){cancel();fire=false;context=-1;}
+    bool set_mode(int value){if(mode==value)return false;mode=value;cancel();return true;}
     void controls(bool shoot, bool slow, std::uint32_t bomb, std::uint32_t escape, float x, float y) {
         if ((context == 0 || context == 2) && fire != shoot) confirm_ticks = 3;
         fire = shoot;

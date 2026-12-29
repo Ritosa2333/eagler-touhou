@@ -53,6 +53,7 @@ public:
     u32 take_min_queued_frames();
     // 启动器“音乐关闭”：串流器仍按原版推进，只把增益压为 0（不影响逻辑 / 命令队列）
     void set_music_enabled(bool on);
+    void refresh_music_volume();
     void set_music_tuning(float speed, float pitch);
     bool music_enabled() const;
 #ifdef TH16_DEVICE_AUDIO
