@@ -20,7 +20,9 @@ struct SessionSetup {
     bool challenge = false, keep_bullets_on_miss = false;
 
     bool valid() const;
+    static constexpr std::uint32_t GameplayVersion = 3;
     std::uint32_t gameplay_abi() const;
+    std::uint32_t replay_abi(std::uint32_t version) const;
 };
 
 // The stage owns all mutable gameplay state and frame-scoped effects. Its
