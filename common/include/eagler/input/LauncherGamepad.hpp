@@ -53,6 +53,16 @@ class LauncherGamepads {
         std::uint64_t lastPanel = 0;
 #endif
 
+        bool Accept(bool active, bool allowed) {
+#ifdef EAGLER_NATIVE_TOUCH
+            if (touch::PanelOpenedSince(lastPanel)) blocked = true;
+            allowed = allowed && !touch::CapturesInput();
+#endif
+            if (!allowed) blocked = true;
+            else if (!active) blocked = false;
+            return !blocked;
+        }
+
         void Read(const char* config) {
             if (!config || !*config) return;
             std::istringstream in(config);
@@ -99,6 +109,7 @@ class LauncherGamepads {
 
     std::array<Seat,2> seats_{};
     bool enabled_;
+    SDL_JoystickID joystick_ = 0;
 
 public:
     LauncherGamepads(const char* first, const char* second)
@@ -121,27 +132,35 @@ public:
     }
 
     void Close() {
+        joystick_ = 0;
         for (auto& seat : seats_) seat.Remove(0);
     }
 
     void Handle(const SDL_Event& event) {
+        if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST || event.type == SDL_EVENT_WILL_ENTER_BACKGROUND)
+            for (auto& seat : seats_) seat.blocked = true;
         if (!enabled_) return;
         if (event.type == SDL_EVENT_GAMEPAD_ADDED) Add(event.gdevice.which);
-        for (auto& seat : seats_) {
-            if (event.type == SDL_EVENT_GAMEPAD_REMOVED) seat.Remove(event.gdevice.which);
-            if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST || event.type == SDL_EVENT_WILL_ENTER_BACKGROUND)
-                seat.blocked = true;
+        if (event.type == SDL_EVENT_GAMEPAD_REMOVED)
+            for (auto& seat : seats_) seat.Remove(event.gdevice.which);
+    }
+
+    // A title using its own joystick bindings owns the first seat instead
+    // of the launcher. Keep its dead zones and require the same neutral sample.
+    bool AcceptJoystick(SDL_JoystickID id, bool active, bool allowed) {
+        if (enabled_ || !id) return false;
+        auto& seat = seats_[0];
+        if (joystick_ != id) {
+            joystick_ = id;
+            seat.blocked = true;
         }
+        return seat.Accept(active, allowed);
     }
 
     int Sample(unsigned index, bool allowed) {
         if (!enabled_) return -1;
         if (index >= seats_.size()) return 0;
         auto& seat = seats_[index];
-#ifdef EAGLER_NATIVE_TOUCH
-        if (touch::PanelOpenedSince(seat.lastPanel)) seat.blocked = true;
-        allowed = allowed && !touch::CapturesInput();
-#endif
         if (!allowed || !seat.device || !SDL_GamepadConnected(seat.device)) {
             seat.blocked = true;
             return 0;
@@ -149,14 +168,17 @@ public:
         int bits = 0;
         for (const auto& control : seat.controls)
             if (control.Active(seat.device,seat.threshold)) bits |= 1 << control.action;
-        if (!bits) seat.blocked = false;
-        return seat.blocked ? 0 : bits;
+        return seat.Accept(bits != 0, allowed) ? bits : 0;
     }
 };
 
 inline LauncherGamepads& Gamepads() {
     static LauncherGamepads pads(std::getenv("EAGLER_PAD_0"),std::getenv("EAGLER_PAD_1"));
     return pads;
+}
+
+inline bool JoystickAllowed(SDL_Joystick* device, bool active) {
+    return Gamepads().AcceptJoystick(SDL_GetJoystickID(device),active,SDL_GetKeyboardFocus() != nullptr);
 }
 #endif
 

@@ -45,11 +45,18 @@ void gamepad() {
     desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
     desc.name = "Test controller";
     LauncherGamepads pads("0 0 0 16000 2 4 0 0 1 0 -1 Test controller", nullptr);
+    LauncherGamepads direct(nullptr, nullptr);
     for (int run = 0; run < 2; ++run) {
         auto id = SDL_AttachVirtualJoystick(&desc);
         assert(id && pads.Add(id));
         auto* device = SDL_OpenJoystick(id);
         assert(device);
+        // With launch mappings disabled, the title supplies the active bits
+        // after applying its own joystick bindings and axis thresholds.
+        assert(direct.Sample(0, true) == -1 && !direct.Add(id));
+        assert(!direct.AcceptJoystick(id, true, true));
+        assert(direct.AcceptJoystick(id, false, true));
+        assert(direct.AcceptJoystick(id, true, true));
         auto sample = [&](bool held) {
             assert(SDL_SetJoystickVirtualButton(device, SDL_GAMEPAD_BUTTON_SOUTH, held));
             assert(SDL_SetJoystickVirtualAxis(device, SDL_GAMEPAD_AXIS_LEFTX, held ? -20000 : 0));
@@ -61,6 +68,12 @@ void gamepad() {
         SDL_Event event{};
         event.type = SDL_EVENT_WINDOW_FOCUS_LOST;
         pads.Handle(event);
+        direct.Handle(event);
+        assert(!direct.AcceptJoystick(id, true, true)); // regained focus between samples
+        assert(!direct.AcceptJoystick(id, false, false));
+        assert(!direct.AcceptJoystick(id, true, true));
+        assert(direct.AcceptJoystick(id, false, true));
+        assert(direct.AcceptJoystick(id, true, true));
         assert(sample(true) == 0);
         assert(sample(false) == 0 && sample(true) == 18);
         SDL_CloseJoystick(device);
