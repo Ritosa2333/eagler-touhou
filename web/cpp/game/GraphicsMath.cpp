@@ -86,9 +86,6 @@ bool translation_key(TranslationKey& key,const Matrix4& projection,const Matrix4
 struct TranslationCache {TranslationKey key;float rows[3][4]{};bool valid=false;};
 static_assert(sizeof(TranslationCache)<=256,"Translation projection cache must remain bounded value storage.");
 TranslationCache translation_cache;
-#ifdef TH_PROJECTION_FASTPATH_TEST
-ProjectionFastpathStats test_projection_stats;
-#endif
 void multiply_row(float* output,const float* first,const Matrix4& second) {
     // Keep multiply's dispatch-specific grouping and float store boundary.
     // In particular, this is not a dot product with (view * projection).
@@ -135,9 +132,6 @@ bool compose_translation(Matrix4& output,const Vec3& position,const Matrix4& pro
         translation_cache.valid=true;
     }
     output=transform;
-#ifdef TH_PROJECTION_FASTPATH_TEST
-    if(hit)++test_projection_stats.translation_hits;else ++test_projection_stats.translation_computations;
-#endif
     return true;
 }
 bool exact_viewport_integer(u32 value,float& output) noexcept {
@@ -168,13 +162,6 @@ bool viewport_compound(Vec3& output,const Vec3& input,const Viewport& viewport) 
 }
 }
 
-#ifdef TH_PROJECTION_FASTPATH_TEST
-ProjectionFastpathStats GraphicsMath::projection_fastpath_stats() noexcept {return test_projection_stats;}
-void GraphicsMath::reset_projection_fastpath_test() noexcept {translation_cache={};test_projection_stats={};}
-bool GraphicsMath::translation_transform_for_test(Matrix4& output,const Vec3& position,const Matrix4& projection,const Matrix4& view) {
-    return compose_translation(output,position,projection,view);
-}
-#endif
 
 void GraphicsMath::arithmetic(GraphicsArithmetic path) { arithmetic_path=path; }
 GraphicsArithmetic GraphicsMath::arithmetic() noexcept { return arithmetic_path; }
@@ -306,14 +293,8 @@ void GraphicsMath::project_composed(Vec3& output,const Vec3& input,const Viewpor
         Vec3 mapped;
         if(viewport_compound(mapped,output,v)){
             output=mapped;
-#ifdef TH_PROJECTION_FASTPATH_TEST
-            ++test_projection_stats.viewport_hits;
-#endif
             return;
         }
-#ifdef TH_PROJECTION_FASTPATH_TEST
-        ++test_projection_stats.viewport_fallbacks;
-#endif
         output.x=((number(output.x)+number(1))*Extended::from_int64(v.width)*number(.5f)+Extended::from_int64(v.x)).to_float();
         output.y=((number(1)-number(output.y))*Extended::from_int64(v.height)*number(.5f)+Extended::from_int64(v.y)).to_float();
         output.z=((number(v.max_z)-number(v.min_z))*number(output.z)+number(v.min_z)).to_float();
@@ -332,9 +313,6 @@ void GraphicsMath::project_translation(Vec3& output,const Vec3& input,const Vec3
         project_composed(output,input,viewport,transform);
         return;
     }
-#ifdef TH_PROJECTION_FASTPATH_TEST
-    ++test_projection_stats.translation_fallbacks;
-#endif
     Matrix4 world;world.identity();
     world.m[3][0]=position.x;world.m[3][1]=position.y;world.m[3][2]=position.z;
     project(output,input,viewport,&projection,&view,&world);
