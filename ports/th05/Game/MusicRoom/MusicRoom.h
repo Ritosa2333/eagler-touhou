@@ -14,13 +14,11 @@ class CMusicRoom : public CScheme {
  int m_game,m_selection,m_playing,m_top,m_age,m_repeat,m_fade,m_commentAge;
  bool m_quit,m_ready,m_playFailed;
  unsigned short m_lastKey;
- std::array<std::string,10> m_comment;
  struct Polygon {float x,y,vx,vy;int angle,turn;};
  std::array<Polygon,14> m_polygons;
  void Input(unsigned short held);
  bool Play(int track);
  std::string Line(int game,int track,int line) const;
- void Text(std::string text,int x,int y,int color,float alpha=1);
  void DrawPianos();
  void DrawPolygons();
  public:

@@ -25,14 +25,19 @@ def generate(check=False):
     for name in ('StoryText', 'EndingText', 'MenuText', 'MusicText'):
         entries = json.loads((root/'portable'/f'{name}.json').read_text(encoding='utf-8'))
         for key, row in entries.items():
+            if name == 'MusicText' and (len(row) != 4 or not all(row)):
+                raise ValueError(f'Incomplete music room translation: {key}')
             if key in seen or not all(row[:3]):
                 raise ValueError(f'Invalid translation {key}')
             seen.add(key)
             en, zh, tw, ja, glyphs = (row+[None, 0])[:5] if len(row)==3 else (row+[0])[:5]
-            width, height = {'D': (40,3), 'E': (60,4), 'M': (38,9), 'T': (32,1), 'S': (44,1)}.get(key[0], (76,1))
+            width, height = {'D': (40,3), 'E': (60,4), 'G': (44,1), 'M': (38,9), 'T': (29,1), 'S': (44,1)}.get(key[0], (76,1))
             values = [key, en, zh, tw, ja]
-            for text in filter(None, values[1:]):
-                if len(text.splitlines())>height or any(sum(1 if ord(c)<128 else 2 for c in line)>width for line in text.splitlines()):
+            for language, text in enumerate(values[1:]):
+                if not text:
+                    continue
+                cells = 38 if key.startswith('T') and language == 3 else width
+                if len(text.splitlines())>height or any(sum(1 if ord(c)<128 else 2 for c in line)>cells for line in text.splitlines()):
                     raise ValueError(f'Text too long: {key} {text}')
             fields = ['u8'+json.dumps(value) if value else 'nullptr' for value in values]
             lines.append('{'+','.join(fields+[str(glyphs)])+'},')

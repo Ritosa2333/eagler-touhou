@@ -104,7 +104,7 @@ std::string Reveal(const std::string& text,int visible,int total){
  return text;
 }
 
-int Pixels(const std::string& s){
+int Pixels(const std::string& s,int fontSize){
  int pixels=0;
  for(size_t pos=0;pos<s.size();){
   unsigned c=static_cast<unsigned char>(s[pos++]);
@@ -115,7 +115,7 @@ int Pixels(const std::string& s){
   }
   pixels+=web::CellWidth(c);
  }
- return pixels;
+ return pixels*fontSize/16;
 }
 
 static C2DImage* Cached(const std::string& bytes,int width,int cp,int weight,int fontSize=16){
@@ -150,12 +150,12 @@ static C2DImage* Cached(const std::string& bytes,int width,int cp,int weight,int
  return image;
 }
 
-void Print(const std::string& text,int x,int y,float r,float g,float b,int weight,float alpha){
+void Print(const std::string& text,int x,int y,float r,float g,float b,int weight,float alpha,int fontSize){
  std::istringstream lines(text);
  std::string line;
  while(std::getline(lines,line)){
   if(!line.empty()){
-   auto* image=Cached(line,Pixels(line),65001,weight);
+   auto* image=Cached(line,Pixels(line,fontSize),65001,weight,fontSize);
    GLint w,h;
    glBindTexture(GL_TEXTURE_2D,image->GetTexID());
    glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_WIDTH,&w);

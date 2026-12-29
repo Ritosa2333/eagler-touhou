@@ -42,9 +42,11 @@ try{
     press(90);step(90);
     if(m._th05_scene()!==8)throw Error('Music Room did not open');
     const gl=m.canvas.getContext('webgl')||m.canvas.getContext('webgl2');
-    m._th05_present();
     const pixels=new Uint8Array(640*400*4);
-    gl.readPixels(0,0,640,400,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+    const capture=()=>{
+     m._th05_present();
+     gl.readPixels(0,0,640,400,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+    };
     const ink=(left,right,top)=>{
      const columns=[];
      for(let x=left;x<right;x++)for(let y=top;y<top+16;y++){
@@ -58,17 +60,24 @@ try{
      return (title[0]+title.at(-1)+1)/2;
     };
     const end=english?568:608;
-    return {
+    capture();
+    const first={
      dreamExpressCenter:center(112),
      judasKissCenter:center(256),
      edition:ink(english?204:252,english?228:284,32).length>8,
      closingMarks:[end-16,end-8].every(x=>ink(x,x+8,32).length>=3),
      commentRows:Array.from({length:9},(_,i)=>180+i*16).filter(y=>ink(320,624,y).length>40)
     };
+    for(let i=0;i<3;i++)press(40);
+    press(90);step(16);capture();
+    return {...first,fourthHeading:ink(360,624,32)[0]};
    },language==='en-US');
    console.log('Music Room',language,room);
    assert.ok(Math.abs(room.dreamExpressCenter-184)<=2,'Dream Express must be centered on the original character grid');
-   if(language==='ja-JP')assert.ok(Math.abs(room.judasKissCenter-176)<=2,'The Japanese list uses the original title offsets');
+   if(language==='ja-JP'){
+    assert.ok(Math.abs(room.judasKissCenter-176)<=2,'The Japanese list uses the original title offsets');
+    assert.ok(Math.abs(room.fourthHeading-424)<=2,'The playing title uses the original Japanese spacing');
+   }
    assert.ok(room.edition&&room.closingMarks,'Both title panels must display their full headings');
    assert.deepEqual(room.commentRows,language.startsWith('zh')?[212,228,244]:[212,228,244,260]);
   }
