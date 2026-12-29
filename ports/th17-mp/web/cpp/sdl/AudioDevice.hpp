@@ -18,6 +18,7 @@ public:
  bool queue_music_track(i32 slot,const std::string& stem);void clear_current_wave();
  bool restore_stage_music(const StageConfiguration&);
  void refresh_volume();void update();void pump();void suspend(bool);bool mix(float*,u32 frames);
+ void set_volumes(i32 music,i32 sound){music_volume=music;effects.master_volume=sound;refresh_volume();}
  bool sound_available(u32)const override;bool sound_playing(u32)override;
  void sound_stop(u32)override;void sound_position(u32,u32)override;void sound_pan(u32,i32)override;void sound_volume(u32,i32)override;void sound_play(u32,u32)override;
  void sound_restart(u32,i32,i32,u32)override;

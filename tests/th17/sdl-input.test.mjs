@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import {resolve} from 'node:path';
 import {runNativeCpp} from '../../launcher/tests/support/native-cpp.mjs';
 
-test('th17 repeated launcher snapshots preserve a drag and changing movement mode releases it', async () => {
+for (const port of ['th17','th17-mp']) test(port + ' repeated launcher snapshots preserve a drag and changing movement mode releases it', async () => {
   await runNativeCpp(`
     #include "TouchController.hpp"
     #include <cassert>
@@ -44,5 +44,5 @@ test('th17 repeated launcher snapshots preserve a drag and changing movement mod
       ++menu.instance;
       assert(!controls.sample(menu, 10, false, false).keys['Z']);
     }
-  `, {includes: ['../../ports/th17/portable/input', '../../common/include'].map(path => resolve(import.meta.dirname, path))});
+  `, {includes: ['../../ports/' + port + '/portable/input', '../../common/include'].map(path => resolve(import.meta.dirname, path))});
 });
