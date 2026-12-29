@@ -8,6 +8,12 @@ else()
 endif()
 
 if(TARGET SDL3::SDL3 AND NOT EMSCRIPTEN)
+    add_executable(eagler_common_android_surface_test android-surface-test.cpp)
+    target_compile_features(eagler_common_android_surface_test PRIVATE cxx_std_17)
+    target_include_directories(eagler_common_android_surface_test PRIVATE ../include)
+    target_link_libraries(eagler_common_android_surface_test PRIVATE SDL3::SDL3)
+    add_test(NAME eagler-common.android-surface COMMAND eagler_common_android_surface_test)
+
     add_executable(eagler_common_launcher_keyboard_test launcher-keyboard-test.cpp)
     target_compile_features(eagler_common_launcher_keyboard_test PRIVATE cxx_std_17)
     target_include_directories(eagler_common_launcher_keyboard_test PRIVATE ../include)
