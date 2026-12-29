@@ -83,7 +83,9 @@ test('a mounted save refuses to flush after losing its writer, even if another r
   const owner = new AbortController(), calls = [];
   const original = {
     ...idbfs,
-    syncfs(mount, populate, done) {calls.push([mount, populate]); done(null);},
+    getLocalSet(mount, done) {done(null, mount);},
+    getRemoteSet(mount, done) {done(null, 'disk');},
+    reconcile(source, target, done) {calls.push([source, target]); done(null);},
   };
   const host = {__eaglerRoomSaveSignalV1(game, epoch) {
     return game === 'th10' && epoch === 7 ? owner.signal : null;
@@ -99,5 +101,27 @@ test('a mounted save refuses to flush after losing its writer, even if another r
   owner.abort();
   host.__eaglerRoomSaveSignalV1 = () => new AbortController().signal;
   await assert.rejects(sync(false), {name:'AbortError'});
-  assert.deepEqual(calls, [['slot', true], ['slot', false]]);
+  assert.deepEqual(calls, [['disk', 'slot'], ['slot', 'disk']]);
+});
+
+test('a pending IDBFS key scan cannot start reconciliation after its writer is lost', async () => {
+  const owner = new AbortController(), writes = [];
+  let finishScan;
+  const original = {
+    getLocalSet(mount, done) {done(null, 'stale files');},
+    getRemoteSet(mount, done) {finishScan = done;},
+    reconcile(source, target, done) {writes.push([source, target]); done(null);},
+    syncfs(mount, populate, done) {
+      this.getRemoteSet(mount, (_, remote) => this.reconcile('stale files', remote, done));
+    },
+  };
+  const host = {__eaglerRoomSaveSignalV1: () => owner.signal};
+  const backend = roomSaveBackend(original, host, 'th10', 7);
+  const pending = new Promise((resolve, reject) =>
+    backend.syncfs('slot', false, error => error ? reject(error) : resolve()));
+  owner.abort();
+  host.__eaglerRoomSaveSignalV1 = () => new AbortController().signal;
+  finishScan(null, 'new files');
+  await assert.rejects(pending, {name:'AbortError'});
+  assert.deepEqual(writes, []);
 });

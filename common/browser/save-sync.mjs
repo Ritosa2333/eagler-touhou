@@ -43,7 +43,17 @@ export function roomSaveBackend(idbfs,host,game,epoch){
  return Object.assign(Object.create(idbfs),{
   syncfs(mount,populate,done){
    if(signal.aborted)return done(lost());
-   return idbfs.syncfs(mount,populate,done);
+   // IDBFS.syncfs scans keys asynchronously, then reconcile opens a
+   // readwrite transaction synchronously. Check ownership at that boundary
+   // without changing the SDK object used by other mounts.
+   return idbfs.getLocalSet(mount,(error,local)=>{
+    if(error)return done(error);
+    idbfs.getRemoteSet(mount,(error,remote)=>{
+     if(signal.aborted)return done(lost());
+     if(error)return done(error);
+     idbfs.reconcile(populate?remote:local,populate?local:remote,done);
+    });
+   });
   },
  });
 }
