@@ -48,8 +48,18 @@ test("TH128 preserves named user Replays independently of numbered slots", () =>
   assert.equal(allocateReplayName(prefix, slots, "renamed.rpy"), "th128_ud0000.rpy");
 });
 
+test("th02 restores native REP names on a case-sensitive filesystem", () => {
+  assert.equal(isValidReplayName("th02", "slot-00.rep"), true);
+  assert.equal(isValidReplayName("th02", "th02mp_01.rpy"), false);
+  assert.equal(allocateReplayName("th02", [], "SLOT-00.REP"), "slot-00.rep");
+  assert.equal(allocateReplayName("th02", [], "MyRun.REP"), "MyRun.rep");
+  assert.deepEqual(planReplayArchiveImport("th02", ["SLOT-03.REP"], []), {
+    ok: true, entries: [{sourcePath: "SLOT-03.REP", targetPath: "replay/slot-03.rep", kind: "replay"}],
+  });
+});
+
 test("replay files", async () => {
-assert.equal(replayImportAccept, ".zip,.rpy,.rpyx,.th01r,.th03r,.trpy,.rep");
+assert.equal(replayImportAccept, ".zip,.rpy,.rpyx,.th01r,.rep,.th03r,.trpy");
 assert.equal(isReplayFilePath("replay/replay000.rep"), true);
 assert.equal(isValidReplayName("th075", "replay000.rep"), true);
 assert.equal(isValidReplayName("th075", "../replay000.rep"), false);

@@ -1107,6 +1107,40 @@ test('actual BrowserLauncher: same-card reopen preserves session-only settings a
   assert.equal(JSON.parse(f.storage.getItem(api.gamePreferenceStorageKey('th06'))).options.focusHitboxEnabled, undefined);
 });
 
+test('th02 downloads a saved solo REP from Settings without launching a player', async () => {
+  const host = subsetHost(['th02']);
+  host.shared.testBuild = true;
+  const f = await mountBrowser({initial: '/?game=th02&test', host});
+  await React.act(() => new Promise((resolve, reject) => {
+    const request = env.window.indexedDB.open('/soew/rep', 21);
+    request.onupgradeneeded = () => request.result.createObjectStore('FILE_DATA').put(
+      {mode: 0o100666, timestamp: 1, contents: Uint8Array.of(128, 0, 255)}, '/soew/rep/slot-00.rep');
+    request.onsuccess = () => {request.result.close(); resolve();};
+    request.onerror = () => reject(request.error);
+  }));
+  await openGameSettingsGroup('fileOptions');
+  await click('[data-action="manage-replay"]');
+  await until(() => !!env.document.querySelector('[data-replay-file="replay/slot-00.rep"]'), 'native slot is listed');
+  assert.equal(env.document.querySelector('[data-replay-watch]'), null);
+  await click('.replay-workspace-file [aria-haspopup="menu"]');
+  await click('.replay-file-menu [role="menuitem"]');
+  await until(() => f.downloads.length === 1, 'REP download starts');
+  assert.equal(f.downloads[0].name, 'slot-00.rep');
+  assert.equal(commands().includes('launch'), false);
+  await click('.replay-workspace-header .replay-back');
+  await until(() => !env.document.querySelector('.replay-file-browser'), 'Replay manager closes');
+});
+
+test('th02 replay import finishes the file-only progress panel before returning to the list', async () => {
+  const host = subsetHost(['th02']);
+  host.shared.testBuild = true;
+  await mountBrowser({initial: '/?game=th02&test', host, seedPackages: ['th02']});
+  const session = api.getTestSession();
+  await React.act(async () => {await session.importFile('replay', new NativeFile([new Uint8Array([3, 7, 9])], 'slot-00.rep'), 'th02');});
+  assert.ok(commands().includes('write'));
+  assert.equal(session.transfer.getSnapshot().hidden, true, 'file preparation does not wait for a gameplay frame');
+});
+
 test('actual BrowserLauncher: cold save export owns file-only preparation and retires its temporary native writer', async () => {
   const f = await mountBrowser(), frame = node('#gameFrame'), previous = currentUrl();
   await openGameSettingsGroup('fileOptions');
@@ -1125,7 +1159,7 @@ test('actual BrowserLauncher: cold save export owns file-only preparation and re
 const storageImportCases = [
   {kind: 'save', game: 'th06', name: 'import.dat', path: 'score.dat', accept: '.dat'},
   {kind: 'hint', game: 'th10', name: 'import.txt', path: 'hint/hint_user.txt', accept: '.txt'},
-  {kind: 'replay', game: 'th06', name: 'th6_01.rpy', path: 'replay/th6_01.rpy', accept: '.zip,.rpy,.rpyx,.th01r,.th03r,.trpy,.rep'},
+  {kind: 'replay', game: 'th06', name: 'th6_01.rpy', path: 'replay/th6_01.rpy', accept: '.zip,.rpy,.rpyx,.th01r,.rep,.th03r,.trpy'},
 ];
 async function runningStorageImport({kind, game}) {
   const f = await mountBrowser({initial: `/?game=${game}&keep=a%20b&lang=en`, host: subsetHost([game], {multiplayer: false}), seedPackages: game === 'th10' ? [game] : [], seedStorage(storage) {
