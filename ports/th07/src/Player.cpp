@@ -462,15 +462,12 @@ void UpdatePowerTransfer(Player *giver)
     g_SoundPlayer.PlaySoundByIdx(SOUND_POWERUP, 0);
 }
 
-Player *SelectLifeTransferReceiver(const Player *giver)
+void FindLifeRecipients(const Player *giver, eagler::cooperative::LifeRecipient &best)
 {
-    if (!giver || !IsPlayerSlotActive(giver->initParam))
-        return nullptr;
-
-    eagler::cooperative::LifeRecipient best;
     for (u8 playerId = 0; playerId < TH07_MULTI_MAX_PLAYERS; ++playerId)
     {
-        if (playerId == giver->initParam || !IsPlayerSlotActive(playerId))
+        if (playerId == giver->initParam || !IsPlayerSlotActive(playerId) ||
+            MultiplayerGameplay::IsPlayerTemporarilyAbsent(playerId))
             continue;
         Player *candidate = &g_Players[playerId];
         const bool isSpirit = candidate->playerState == PLAYER_STATE_SPIRIT;
@@ -481,10 +478,20 @@ Player *SelectLifeTransferReceiver(const Player *giver)
             continue;
         const f32 dx = giver->pos.x - candidate->pos.x;
         const f32 dy = giver->pos.y - candidate->pos.y;
-        if (dx * dx + dy * dy > 400.0f)
-            continue;
-        best.consider(playerId, isSpirit, lives);
+        const f32 distance = dx * dx + dy * dy;
+        if (distance <= 400.0f)
+            best.consider(playerId, isSpirit, lives, distance);
     }
+}
+
+// Preview only. No recipient is reserved while the donor taps Focus.
+Player *SelectLifeTransferReceiver(const Player *giver)
+{
+    if (!giver || !IsPlayerSlotActive(giver->initParam))
+        return nullptr;
+
+    eagler::cooperative::LifeRecipient best;
+    FindLifeRecipients(giver, best);
     return best.seat < 0 ? nullptr : &g_Players[best.seat];
 }
 
@@ -536,69 +543,54 @@ void UpdateLifeTransfer(Player *giver)
     if (WAS_PRESSED_PLAYER(giver, TH_BUTTON_FOCUS) &&
         !IS_PRESSED_PLAYER(giver, TH_BUTTON_SHOOT)) { g_powerGiveTaps[giver->initParam] = g_powerGiveWindow[giver->initParam] = 0; }
 
-    Player *receiver = SelectLifeTransferReceiver(giver);
-    if (!receiver)
-    {
-        giver->lifeGiveTimer = 0;
-        giver->lifeGiveTargetToken = 0;
-        return;
-    }
-    if (giver->lifeGiveTargetToken != receiver->initParam + 1)
-    {
-        giver->lifeGiveTimer = 0;
-        giver->lifeGiveTargetToken = receiver->initParam + 1;
-    }
-
-    if (!eagler::cooperative::AdvanceLifeTransfer(
-            giver->lifeGiveTimer, WAS_PRESSED_PLAYER(giver, TH_BUTTON_FOCUS),
-            !IS_PRESSED_PLAYER(giver, TH_BUTTON_SHOOT) &&
-            GetPlayerLives(giver->initParam) > 0))
-        return;
-
-    if (receiver->playerState == PLAYER_STATE_SPIRIT)
-    {
-        AddPlayerLives(giver->initParam, -1);
-        receiver->playerState = PLAYER_STATE_INVULNERABLE;
-        receiver->optionState = OPTION_UNFOCUSED;
-        receiver->invulnerabilityTimer = 240;
-        receiver->respawnTimer = receiver->shooterData->initialRespawnTimer;
-        receiver->bulletGracePeriod = 0;
-        SetPlayerBombs(receiver->initParam, GetPlayerInitialBombs(receiver->initParam));
-        SetPlayerPower(receiver->initParam, 64);
-        g_Gui.bombDisplayUpdateFrames = g_Gui.powerDisplayUpdateFrames = 2;
-        receiver->playerSprite.color.color = 0xffffffff;
-        g_Gui.lifeDisplayUpdateFrames = 2;
-        giver->lifeGiveTimer = 0;
+    const bool sent = eagler::cooperative::TryLifeTransfer(
+        giver->lifeGiveTimer, WAS_PRESSED_PLAYER(giver, TH_BUTTON_FOCUS),
+        !IS_PRESSED_PLAYER(giver, TH_BUTTON_SHOOT) && GetPlayerLives(giver->initParam) > 0,
+        [giver](auto &best) { FindLifeRecipients(giver, best); },
+        [giver](const eagler::cooperative::LifeRecipient &best) {
+            Player *receiver = &g_Players[best.seat];
+            if (best.revive)
+            {
+                if (!receiver->shooterData)
+                    return false;
+                receiver->playerState = PLAYER_STATE_INVULNERABLE;
+                receiver->optionState = OPTION_UNFOCUSED;
+                receiver->invulnerabilityTimer = 240;
+                receiver->respawnTimer = receiver->shooterData->initialRespawnTimer;
+                receiver->bulletGracePeriod = 0;
+                SetPlayerBombs(receiver->initParam, GetPlayerInitialBombs(receiver->initParam));
+                SetPlayerPower(receiver->initParam, 64);
+                g_Gui.bombDisplayUpdateFrames = g_Gui.powerDisplayUpdateFrames = 2;
+                receiver->playerSprite.color.color = 0xffffffff;
+            }
+            else
+            {
+                Item *lifeItem = g_ItemManager.SpawnItem(&giver->pos, ITEM_LIFE,
+                                                        GetLifeTransferSpawnState(receiver->initParam));
+                if (lifeItem == &g_ItemManager.items[MAX_ITEMS])
+                    return false;
+                AddPlayerLives(receiver->initParam, 1);
+                g_SoundPlayer.PlaySoundByIdx(SOUND_DIR_CHANGING, 0);
+            }
+            AddPlayerLives(giver->initParam, -1);
+            g_Gui.lifeDisplayUpdateFrames = 2;
+            return true;
+        });
+    if (sent)
         giver->lifeGiveTargetToken = LIFE_GIVE_WAIT_RELEASE_TOKEN;
-        return;
-    }
-
-    giver->lifeGiveTimer = 0;
-    giver->lifeGiveTargetToken = 0;
-    Item *lifeItem = g_ItemManager.SpawnItem(
-        &giver->pos, ITEM_LIFE,
-        GetLifeTransferSpawnState(receiver->initParam));
-    if (lifeItem != &g_ItemManager.items[1100])
-    {
-        AddPlayerLives(giver->initParam, -1);
-        g_Gui.lifeDisplayUpdateFrames = 2;
-        giver->lifeGiveTargetToken = LIFE_GIVE_WAIT_RELEASE_TOKEN;
-        g_SoundPlayer.PlaySoundByIdx(SOUND_DIR_CHANGING, 0);
-    }
 }
 
 bool IsPlayerActivelyBeingRevived(const Player *receiver)
 {
     if (!receiver || receiver->playerState != PLAYER_STATE_SPIRIT)
         return false;
-    const i32 token = receiver->initParam + 1;
     for (u8 playerId = 0; playerId < TH07_MULTI_MAX_PLAYERS; ++playerId)
     {
         const Player *giver = &g_Players[playerId];
         if (giver == receiver || !IsPlayerActiveForLifeTransfer(giver) ||
             GetPlayerLives(playerId) <= 0)
             continue;
-        if (giver->lifeGiveTargetToken == token && giver->lifeGiveTimer > 0)
+        if (giver->lifeGiveTimer > 0 && SelectLifeTransferReceiver(giver) == receiver)
             return true;
     }
     return false;

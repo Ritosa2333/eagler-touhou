@@ -104,6 +104,7 @@ void ItemManager::SpawnItem(const ZunVec3 *position, ItemType itemType, i32 stat
         item->state = state;
         item->timer.InitializeForPopup();
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+        item->settledLifeTransfer = itemType == ITEM_LIFE && IsMultiplayerTransferState(state);
         if (state == 9)
         {
             item->startPosition.x = g_Rng.GetRandomF32InRange(1.0f) - 0.5f;
@@ -537,6 +538,13 @@ void ItemManager::OnUpdate()
 #endif
             targetPlayer->CalcItemBoxCollision(&curItem->currentPosition, &g_ItemSize))
         {
+#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+            if (curItem->settledLifeTransfer)
+            {
+                curItem->isInUse = 0;
+                continue;
+            }
+#endif
             switch (curItem->itemType)
             {
             case ITEM_POWER_SMALL:

@@ -31,6 +31,10 @@ struct Item
     i8 isInUse;
     i8 unk_142;
     i8 state;
+#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+    // Homing can change state or target after the gift has already settled.
+    bool settledLifeTransfer;
+#endif
 };
 
 struct ItemManager

@@ -367,13 +367,16 @@ bool IsLivingTransferPlayer(const Player *player)
             player->playerState == PLAYER_STATE_INVULNERABLE);
 }
 
-bool InTransferRange(const Player *giver, const Player *receiver)
+f32 TransferDistanceSquared(const Player *giver, const Player *receiver)
 {
-    if (!giver || !receiver)
-        return false;
     const f32 dx = giver->positionCenter.x - receiver->positionCenter.x;
     const f32 dy = giver->positionCenter.y - receiver->positionCenter.y;
-    return dx * dx + dy * dy <= RESOURCE_TRANSFER_DISTANCE_SQ;
+    return dx * dx + dy * dy;
+}
+
+bool InTransferRange(const Player *giver, const Player *receiver)
+{
+    return giver && receiver && TransferDistanceSquared(giver, receiver) <= RESOURCE_TRANSFER_DISTANCE_SQ;
 }
 
 Player *SelectPowerTransferReceiver(const Player *giver)
@@ -396,11 +399,8 @@ Player *SelectPowerTransferReceiver(const Player *giver)
     return best.seat < 0 ? nullptr : &g_Players[best.seat];
 }
 
-Player *SelectLifeTransferReceiver(const Player *giver)
+void FindLifeRecipients(const Player *giver, eagler::cooperative::LifeRecipient &best)
 {
-    if (!giver || !IsLivingTransferPlayer(giver))
-        return nullptr;
-    eagler::cooperative::LifeRecipient best;
     for (u8 playerId = 0; playerId < TH06_MULTI_MAX_PLAYERS; ++playerId)
     {
         if (playerId == giver->initParam || !IsPlayerGameplayActive(playerId))
@@ -409,10 +409,21 @@ Player *SelectLifeTransferReceiver(const Player *giver)
         const bool revivable = candidate->playerState == PLAYER_STATE_REVIVABLE;
         const bool living = IsLivingTransferPlayer(candidate);
         const i32 lives = GetPlayerLives(playerId);
-        if ((!revivable && (!living || lives >= 8)) || !InTransferRange(giver, candidate))
+        if (!revivable && (!living || lives >= 8))
             continue;
-        best.consider(playerId, revivable, lives);
+        const f32 distance = TransferDistanceSquared(giver, candidate);
+        if (distance <= RESOURCE_TRANSFER_DISTANCE_SQ)
+            best.consider(playerId, revivable, lives, distance);
     }
+}
+
+// Preview only. No recipient is reserved while the donor taps Focus.
+Player *SelectLifeTransferReceiver(const Player *giver)
+{
+    if (!giver || !IsLivingTransferPlayer(giver))
+        return nullptr;
+    eagler::cooperative::LifeRecipient best;
+    FindLifeRecipients(giver, best);
     return best.seat < 0 ? nullptr : &g_Players[best.seat];
 }
 
@@ -420,14 +431,13 @@ bool IsPlayerActivelyBeingRevived(const Player *receiver)
 {
     if (!receiver || receiver->playerState != PLAYER_STATE_REVIVABLE)
         return false;
-    const i32 token = receiver->initParam + 1;
     for (u8 playerId = 0; playerId < TH06_MULTI_MAX_PLAYERS; ++playerId)
     {
         const Player *giver = &g_Players[playerId];
         if (giver == receiver || !IsLivingTransferPlayer(giver) ||
             GetPlayerLives(playerId) <= 0)
             continue;
-        if (giver->lifeGiveTargetToken == token && giver->lifeGiveTimer > 0)
+        if (giver->lifeGiveTimer > 0 && SelectLifeTransferReceiver(giver) == receiver)
             return true;
     }
     return false;
@@ -644,48 +654,33 @@ void UpdateLifeTransfer(Player *giver)
     if (WAS_PRESSED_PLAYER(giver, TH_BUTTON_FOCUS) &&
         !IS_PRESSED_PLAYER(giver, TH_BUTTON_SHOOT)) { giver->powerGiveTaps = giver->powerGiveWindow = 0; }
 
-    Player *receiver = SelectLifeTransferReceiver(giver);
-    if (!receiver)
-    {
-        giver->lifeGiveTimer = 0;
-        giver->lifeGiveTargetToken = 0;
-        return;
-    }
-    const i32 targetToken = receiver->initParam + 1;
-    if (giver->lifeGiveTargetToken != targetToken)
-    {
-        giver->lifeGiveTimer = 0;
-        giver->lifeGiveTargetToken = targetToken;
-    }
-    if (!eagler::cooperative::AdvanceLifeTransfer(
-            giver->lifeGiveTimer, WAS_PRESSED_PLAYER(giver, TH_BUTTON_FOCUS),
-            !IS_PRESSED_PLAYER(giver, TH_BUTTON_SHOOT) &&
-            GetPlayerLives(giver->initParam) > 0))
-        return;
-
-    if (receiver->playerState == PLAYER_STATE_REVIVABLE)
-    {
-        AddPlayerLives(giver->initParam, -1);
-        SetPlayerBombs(receiver->initParam, 2);
-        SetPlayerPower(receiver->initParam, 64);
-        RevivePlayerFromTeammate(receiver);
-        g_Gui.flags.flag1 = 2;
-        g_Gui.flags.flag0 = 2;
-        giver->lifeGiveTimer = 0;
+    const bool sent = eagler::cooperative::TryLifeTransfer(
+        giver->lifeGiveTimer, WAS_PRESSED_PLAYER(giver, TH_BUTTON_FOCUS),
+        !IS_PRESSED_PLAYER(giver, TH_BUTTON_SHOOT) && GetPlayerLives(giver->initParam) > 0,
+        [giver](auto &best) { FindLifeRecipients(giver, best); },
+        [giver](const eagler::cooperative::LifeRecipient &best) {
+            Player *receiver = &g_Players[best.seat];
+            if (best.revive)
+            {
+                SetPlayerBombs(receiver->initParam, 2);
+                SetPlayerPower(receiver->initParam, 64);
+                RevivePlayerFromTeammate(receiver);
+                g_Gui.flags.flag1 = 2;
+            }
+            else
+            {
+                if (!g_ItemManager.CanSpawnItems(1))
+                    return false;
+                g_ItemManager.SpawnItem(&giver->positionCenter, ITEM_LIFE,
+                                        GetItemTransferStateForPlayer(receiver->initParam));
+                AddPlayerLives(receiver->initParam, 1);
+            }
+            AddPlayerLives(giver->initParam, -1);
+            g_Gui.flags.flag0 = 2;
+            return true;
+        });
+    if (sent)
         giver->lifeGiveTargetToken = LIFE_GIVE_WAIT_RELEASE_TOKEN;
-        return;
-    }
-
-    giver->lifeGiveTimer = 0;
-    giver->lifeGiveTargetToken = 0;
-    if (!g_ItemManager.CanSpawnItems(1))
-        return;
-    AddPlayerLives(giver->initParam, -1);
-    g_ItemManager.SpawnItem(
-        &giver->positionCenter, ITEM_LIFE,
-        GetItemTransferStateForPlayer(receiver->initParam));
-    g_Gui.flags.flag0 = 2;
-    giver->lifeGiveTargetToken = LIFE_GIVE_WAIT_RELEASE_TOKEN;
 }
 
 void DrawPowerTransferPrompt(const Player *giver)

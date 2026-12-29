@@ -407,6 +407,7 @@ Item *ItemManager::SpawnItem(ZunVec3 *heading, i32 itemType, i32 state)
         item->state = (u8)state;
         item->timer = 0;
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+        item->settledLifeTransfer = itemType == ITEM_LIFE && IsMultiplayerTransferState(state);
         if (state == 9)
         {
             item->velocity.x = g_Rng.GetRandomFloatInRange(1.0f) - 0.5f;
@@ -658,6 +659,13 @@ void ItemManager::OnUpdate()
 #endif
             targetPlayer->CalcItemBoxCollision(&item->pos, &local_20))
         {
+#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+            if (item->settledLifeTransfer)
+            {
+                item->isInUse = 0;
+                continue;
+            }
+#endif
             ReplayManager::RecordEventFlags(0x40);
             switch (item->itemType)
             {

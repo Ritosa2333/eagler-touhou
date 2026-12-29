@@ -11,5 +11,6 @@ constexpr int TH06_MULTI_MAX_GUESTS = TH06_MULTI_MAX_PLAYERS - 1;
 // Bump only when multiplayer gameplay semantics/state ownership changes in a
 // way that can affect deterministic netplay or Replay evolution. Netplay and
 // EAGX Replay must share this owner so their compatibility labels cannot drift.
-constexpr unsigned int TH06_MULTI_GAMEPLAY_ABI = 20;
+// Fifth-press recipient selection and same-tick life settlement.
+constexpr unsigned int TH06_MULTI_GAMEPLAY_ABI = 21;
 // ABI 16 preserves lives banked before a teammate rescue.
