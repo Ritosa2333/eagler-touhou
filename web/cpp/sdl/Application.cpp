@@ -155,7 +155,7 @@ struct Application:StageResourceEffects {
     u32 multiplayer_replay_index=0,multiplayer_replay_stage=1;
     GameInput multiplayer_viewer_input;
     bool multiplayer_build_matches(const multiplayer::ReplayArchive& replay)const {
-        return std::any_of(multiplayer_build.begin(),multiplayer_build.end(),[](u32 word){return word!=0;})&&replay.Setup().build==multiplayer_build;
+        return replay.CompatibleBuild(multiplayer_build);
     }
     bool multiplayer_completed()const {
         return session.state.phase==GameSessionPhase::ending||(session.title&&session.title->multiplayer_result)||
@@ -198,7 +198,7 @@ struct Application:StageResourceEffects {
     bool multiplayer_load_replay(const u8* bytes,u32 size,u32 stage=0){
         multiplayer::ReplayArchive replay;
         if(!replay.Load(bytes,size)){error="Invalid TH11 multiplayer Replay";return false;}
-        if(!multiplayer_build_matches(replay)){error="TH11 multiplayer Replay requires the same Runtime build";return false;}
+        if(!multiplayer_build_matches(replay)){error="TH11 multiplayer Replay requires its recorded Runtime build";return false;}
         if(!stage)stage=replay.Setup().initial_stage();
         u32 target=0;bool found=false;const auto& info=replay.Info();
         for(u32 i=0;i<info.chapterCount;++i)if(info.chapters[i].label==stage){target=info.chapters[i].firstFrame;found=true;break;}
@@ -808,7 +808,7 @@ struct Application:StageResourceEffects {
         if(session.title)session.title->clear_replays();else session.pause_menu->replay_files.fill(nullptr);
         auto load=[&](u32 slot,const std::string& path){
             std::vector<u8> bytes;if(!read_file(path.c_str(),bytes,16*1024*1024))return;
-            multiplayer::ReplayArchive replay;if(!replay.Load(bytes.data(),bytes.size())||!multiplayer_build_matches(replay))return;
+            multiplayer::ReplayArchive replay;if(!replay.Load(bytes.data(),bytes.size()))return;
             auto entry=std::make_shared<ReplayMenuEntry>();entry->path=path;multiplayer_preview(*entry,replay);
             if(session.title)session.title->replay_files[slot]=std::move(entry);else if(slot<25)session.pause_menu->replay_files[slot]=std::move(entry);
         };

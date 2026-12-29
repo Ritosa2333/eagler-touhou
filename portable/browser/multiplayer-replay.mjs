@@ -15,7 +15,7 @@ export function inspectMultiplayerReplay(value,{validate,buildWords}={}) {
   throw Error('这不是 TH11 多人录像');
  const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),u32=offset=>view.getUint32(offset,true);
  const gameplayVersion=u32(48);
- if(u32(8)!==1||u32(12)!==11||u32(24)!==128||u32(40)!==0x4d313154||u32(44)!==1||![5,6].includes(gameplayVersion))
+ if(u32(8)!==1||u32(12)!==11||u32(24)!==128||u32(40)!==0x4d313154||u32(44)!==1||![5,6,7].includes(gameplayVersion))
   throw Error('不支持的 TH11 多人录像版本');
  const playerCount=bytes[20],recordedPlayer=bytes[21],chapterCount=u32(28),frameCount=u32(32);
  if(![2,3].includes(playerCount)||recordedPlayer>=playerCount||chapterCount<1||chapterCount>7||!frameCount||frameCount>MULTIPLAYER_REPLAY_MAX_FRAMES||
@@ -27,7 +27,7 @@ export function inspectMultiplayerReplay(value,{validate,buildWords}={}) {
     (setup[0]===5?setup[14]!==1:![0,1,2].includes(setup[14]))||
     challengeFlags>3||challengeFlags===2||((gameplayVersion===5||setup[0]===5)&&challengeFlags>1))
   throw Error('多人录像配置不匹配');
- if(buildWords&&(!Array.isArray(buildWords)||buildWords.length!==4||buildWords.some((n,i)=>(n>>>0)!==setup[17+i])))
+ if(buildWords&&(gameplayVersion!==7||!Array.isArray(buildWords)||buildWords.length!==4||buildWords.some((n,i)=>(n>>>0)!==setup[17+i])))
   throw Error('该多人录像使用了不同的 Runtime 版本，请用录制时的版本播放');
  if(typeof validate!=='function'||validate(bytes)!==true)throw Error('多人录像校验失败');
  const chapters=Array.from({length:chapterCount},(_,i)=>({stage:u32(168+i*8),frame:u32(172+i*8)}));
