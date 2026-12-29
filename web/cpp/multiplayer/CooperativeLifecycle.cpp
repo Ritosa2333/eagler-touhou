@@ -13,15 +13,16 @@ bool nearby(const CooperativeSeatInput& a,const CooperativeSeatInput& b) noexcep
     if(x< -2000||x>2000||y< -2000||y>2000)return false;
     return x*x+y*y<=rescue_radius_squared;
 }
-std::int8_t recipient(const CooperativeState& state,const CooperativeFrameInput& input,std::uint8_t giver) noexcept {
-    eagler::cooperative::LifeRecipient best;
+void candidates(eagler::cooperative::LifeRecipient& best,const CooperativeState& state,
+                const CooperativeFrameInput& input,std::uint8_t giver,bool legacy) noexcept {
     for(std::uint8_t seat=0;seat<state.count;++seat){
         if(seat==giver||!nearby(input.seats[giver],input.seats[seat]))continue;
         const bool spirit=state.seats[seat].spirit;
         if(!spirit&&(!input.seats[seat].available||!input.seats[seat].can_receive||input.seats[seat].lives>=8))continue;
-        best.consider(seat,spirit,input.seats[seat].lives);
+        const auto dx=std::int64_t(input.seats[giver].x)-input.seats[seat].x;
+        const auto dy=std::int64_t(input.seats[giver].y)-input.seats[seat].y;
+        best.consider(seat,spirit,input.seats[seat].lives,legacy?0:dx*dx+dy*dy);
     }
-    return std::int8_t(best.seat);
 }
 std::int8_t power_recipient(const CooperativeState& state,const CooperativeFrameInput& input,std::uint8_t giver) noexcept {
     eagler::cooperative::PowerRecipient best;
@@ -64,7 +65,8 @@ void revive(CooperativeState& state,std::uint8_t seat) noexcept {
     clear_progress(current);clear_power(current);state.wipe_progress=0;state.retry_pending=false;
 }
 CooperativeTick advance(CooperativeState& state,const CooperativeFrameInput& input,
-                        LifeItemAllocator allocate_life,PowerItemAllocator allocate_power,void* context) noexcept {
+                        LifeItemAllocator allocate_life,PowerItemAllocator allocate_power,void* context,bool legacy_life_items) noexcept {
+    auto live=input;
     CooperativeTick result{};if(state.count<2||state.count>3)return result;
     for(std::uint8_t giver=0;giver<state.count;++giver){
         auto& source=state.seats[giver];const auto& controls=input.seats[giver];
@@ -87,22 +89,41 @@ CooperativeTick advance(CooperativeState& state,const CooperativeFrameInput& inp
         if(controls.focus_pressed&&!controls.shoot)clear_power(source);
         if(source.waiting_for_focus_release){clear_progress(source);if(!controls.focus)source.waiting_for_focus_release=false;continue;}
         if(source.spirit||!controls.available||!controls.can_give){clear_progress(source);continue;}
-        const auto target=recipient(state,input,giver);
-        if(target<0){clear_progress(source);continue;}
-        if(source.target!=target){source.target=target;source.progress=0;}
-        if(controls.shoot||controls.lives<=0){clear_progress(source);continue;}
-        if(!eagler::cooperative::AdvanceLifeTransfer(source.progress,controls.focus_pressed,
-                !controls.shoot&&controls.lives>0))continue;
-        auto& receiver=state.seats[std::uint8_t(target)];
-        if(receiver.spirit){
-            revive(state,std::uint8_t(target));source.waiting_for_focus_release=true;clear_progress(source);
-            emit(result,CooperativeEventKind::Revive,giver,target);
-        }else{
-            clear_progress(source);
-            if(allocate_life&&allocate_life(context,giver,std::uint8_t(target))){
-                source.waiting_for_focus_release=true;
+        const auto select=[&](eagler::cooperative::LifeRecipient& best){
+            candidates(best,state,live,giver,legacy_life_items);
+        };
+        const auto commit=[&](const eagler::cooperative::LifeRecipient& best){
+            const auto target=std::uint8_t(best.seat);
+            auto& receiver=live.seats[target];
+            if(best.revive){
+                revive(state,target);
+                // A rescued player keeps any banked stock. Later donors now
+                // see a living recipient, even before the roster is redrawn.
+                if(!legacy_life_items)receiver.available=receiver.can_receive=true;
+                emit(result,CooperativeEventKind::Revive,giver,target);
+            }else{
+                if(!allocate_life||!allocate_life(context,giver,target))return false;
+                if(!legacy_life_items){++receiver.lives;++result.life_change[target];}
                 emit(result,CooperativeEventKind::LifeItem,giver,target);
             }
+            --result.life_change[giver];
+            if(!legacy_life_items)--live.seats[giver].lives;
+            source.waiting_for_focus_release=true;
+            return true;
+        };
+        const bool ready=!controls.shoot&&live.seats[giver].lives>0;
+        if(legacy_life_items){
+            // Read-only compatibility for recordings made before revision 19.
+            eagler::cooperative::LifeRecipient old;
+            select(old);
+            if(!ready||old.seat<0){clear_progress(source);continue;}
+            if(source.target!=old.seat){source.target=std::int8_t(old.seat);source.progress=0;}
+            if(eagler::cooperative::AdvanceLifeTransfer(source.progress,controls.focus_pressed,true)){
+                clear_progress(source);
+                commit(old);
+            }
+        }else{
+            eagler::cooperative::TryLifeTransfer(source.progress,controls.focus_pressed,ready,select,commit);
         }
     }
     bool wiped=true;for(std::uint8_t seat=0;seat<state.count;++seat)if(!state.seats[seat].spirit){wiped=false;break;}

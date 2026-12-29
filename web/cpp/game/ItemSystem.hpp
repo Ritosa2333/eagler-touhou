@@ -95,7 +95,8 @@ public:
     void set_player_available(u32 seat,bool available);
     void award_team_extend();
     void convert_power_items(ItemState& collected);
-    bool spawn_for_player(const Vec3& position,i32 type,i32 mode,u32 seat);
+    bool spawn_life_gift(const Vec3& position,u32 seat,bool legacy);
+    void announce_extend();
     bool spawn_power_gift(const Vec3& position,u32 seat);
     u32 assigned_gifts(u32 seat)const noexcept{
         if(seat>=3)return 0;u32 count=0;
