@@ -52,7 +52,7 @@ void locate_data(int argc,char** argv){
         else if(arg=="--language-pack"&&i+1<argc)paths().language=argv[++i];
         else if((arg=="--touch-config"||arg=="--thprac-locale")&&i+1<argc)++i;
 #ifdef TH12_NATIVE_ROOM
-        else if((arg=="--room"||arg=="--replay"||arg=="--frame-times")&&i+1<argc)++i;
+        else if((arg=="--room"||arg=="--room-json"||arg=="--render-scale"||arg=="--replay"||arg=="--frame-times")&&i+1<argc)++i;
 #endif
         else if(!arg.empty()&&arg[0]!='-')candidates.push_back(arg);
     }
