@@ -37,6 +37,7 @@ const source=[...files('cpp/game'),...files('cpp/sdl'),...(release?[]:[resolve(r
 const headerFiles=dir=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?headerFiles(resolve(dir,e.name)):/\.(h|hpp|inc)$/.test(e.name)?[resolve(dir,e.name)]:[]);
 const headers=[...headerFiles(resolve(root,'cpp')),...headerFiles(resolve(workspace,'portable/sdl')),...headerFiles(resolve(workspace,'portable/input')),...headerInputs(resolve(commonRoot,'include/eagler/input'),resolve(commonRoot,'include/eagler/audio'),resolve(commonRoot,'browser'),resolve(commonRoot,'include/eagler/text'),resolve(commonRoot,'include/eagler/thprac')),...(thprac?headerFiles(imguiRoot):[])].sort();
 headers.push(resolve(commonRoot,'include/eagler/io/SdlReadFile.hpp'),resolve(commonRoot,'include/eagler/presentation/SdlGameViewport.hpp'));
+headers.push(resolve(commonRoot,'include/eagler/wasm/Export.hpp'));
 await printRuntimeInputs({workspace,root,sources:source,headers,flags:common});
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const headerHash=sha(headers.map(p=>p+sha(readFileSync(p))).join('\n'));
