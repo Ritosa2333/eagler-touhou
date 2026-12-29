@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, resolve } from 'node:path';
-import { HOST_PROTOCOL, sdlProgramFiles } from '../../common/contracts/product-catalog.mjs';
+import { HOST_PROTOCOL, PRODUCT_GAMES, sdlProgramFiles } from '../../common/contracts/product-catalog.mjs';
 import { verifyRuntimeRelease } from '../../launcher/lib/runtime-release.mjs';
 import { verifyRuntimeDelivery } from '../../tools/browser/verified-runtime.mjs';
 
@@ -18,7 +18,8 @@ const contentTypes = {
 
 export async function serveSdlRelease({ game, root, data, fonts, mapper }) {
   const { games } = await verifyRuntimeRelease(root, { requiredGames: [game] });
-  const samples = { normal: games[game].runtime, multiplayer: games[game].multiplayerRuntime };
+  const samples = { normal: games[game].runtime };
+  if (PRODUCT_GAMES[game].multiplayerRuntime) samples.multiplayer = games[game].multiplayerRuntime;
   const html = `<!doctype html><meta charset="utf-8">
 <style>body{margin:0;background:#222}iframe{width:640px;height:480px;border:0}</style>
 <input id="launcher-editor"><iframe id="runtime"></iframe>
@@ -77,6 +78,7 @@ addEventListener('message', event => {
     close: () => new Promise((done) => server.close(done)),
     async open(page, variant) {
       const sample = samples[variant];
+      assert(sample, game + ' has no ' + variant + ' release');
       const { loader, wasm } = sdlProgramFiles(game, (name) => Object.hasOwn(sample.files, name));
       const base = origin + '/' + sample.root + '/';
       const delivery = await verifyRuntimeDelivery(page, {

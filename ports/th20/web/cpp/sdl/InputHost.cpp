@@ -21,6 +21,7 @@ namespace th20::source::gameplay { class GameController; extern GameController* 
 #include <SDL3/SDL.h>
 #include <emscripten.h>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 
@@ -33,6 +34,7 @@ EM_JS(void, th20_reset_browser_keyboard, (), { Module['resetBrowserKeyboard']?.(
 #endif
 
 namespace th20::source::input {
+IDirectInputDevice8W* host_pad(unsigned index);
 namespace {
 struct Key {const char* code;const char* sdl;std::uint32_t scan,vk;bool hosted=false;SDL_Scancode native=SDL_SCANCODE_UNKNOWN;};
 #include "../../../portable/input/KeyboardMap.inc"
@@ -50,19 +52,29 @@ std::uint32_t launcher_escape_serial=0;
 int playback_escape_ticks=0;
 
 SDL_Gamepad* pads[4]{};
+std::array<bool, 4> wait_for_neutral{};
 constexpr SDL_GamepadButton pad_slots[]={SDL_GAMEPAD_BUTTON_SOUTH,SDL_GAMEPAD_BUTTON_EAST,SDL_GAMEPAD_BUTTON_WEST,
     SDL_GAMEPAD_BUTTON_NORTH,SDL_GAMEPAD_BUTTON_LEFT_SHOULDER,SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER,
     SDL_GAMEPAD_BUTTON_BACK,SDL_GAMEPAD_BUTTON_START,SDL_GAMEPAD_BUTTON_LEFT_STICK,SDL_GAMEPAD_BUTTON_RIGHT_STICK,
     SDL_GAMEPAD_BUTTON_GUIDE};
-constexpr SDL_GamepadAxis pad_axes[]={SDL_GAMEPAD_AXIS_LEFTX,SDL_GAMEPAD_AXIS_LEFTY,SDL_GAMEPAD_AXIS_RIGHTX,
-    SDL_GAMEPAD_AXIS_RIGHTY,SDL_GAMEPAD_AXIS_LEFT_TRIGGER,SDL_GAMEPAD_AXIS_RIGHT_TRIGGER};
 
 int pad_index(IDirectInputDevice8W* device) {
     return static_cast<int>(reinterpret_cast<std::uintptr_t>(device)) - 1;
 }
 void add_pad(SDL_JoystickID id) {
-    for (const auto* p : pads) if (p && SDL_GetGamepadID(const_cast<SDL_Gamepad*>(p)) == id) return;
-    for (auto*& p : pads) if (!p) { p = SDL_OpenGamepad(id); return; }
+    for (auto* p : pads) if (p && SDL_GetGamepadID(p) == id) return;
+    for (unsigned i = 0; i < 4; ++i) if (!pads[i]) {
+        pads[i] = SDL_OpenGamepad(id);
+        wait_for_neutral[i] = true;
+        // The game enumerates once at startup. Append a newly occupied slot
+        // without rebuilding the other devices or changing the menu selection.
+        if (pads[i] && controller && !controller->gamepads[i]) {
+            controller->gamepads[i] = host_pad(i);
+            controller->initialize_direct_input_device(i, controller->device_count);
+            ++controller->device_count;
+        }
+        return;
+    }
 }
 void remove_pad(SDL_JoystickID id) {
     for (auto*& p : pads) if (p && SDL_GetGamepadID(p) == id) { SDL_CloseGamepad(p); p = nullptr; }
@@ -138,27 +150,50 @@ struct SdlHost : Host {
     HRESULT poll(IDirectInputDevice8W*) override { return S_OK; }
     HRESULT acquire(IDirectInputDevice8W*) override { return S_OK; }
     HRESULT device_state(IDirectInputDevice8W* device, DIJOYSTATE2* output) override {
-        if(launcher_gamepad>=0)return DIERR_INPUTLOST;
         const int index = pad_index(device);
-        if (index < 0 || index >= 4 || !pads[index] || !SDL_GamepadConnected(pads[index])) return DIERR_INPUTLOST;
+        if (index < 0 || index >= 4) return DIERR_INPUTLOST;
+        // poll_device preserves the previous buttons on DIERR_INPUTLOST.
+        // A disconnected or launcher-owned slot instead reports a release.
+        *output = {};
+        for (auto& pov : output->rgdwPOV) pov = ~0u;
         auto* pad = pads[index];
-        std::memset(output, 0, sizeof *output);
-        LONG* axes = &output->lX;
-        for (int n = 0; n < 6; ++n) {
-            const int value = SDL_GetGamepadAxis(pad, pad_axes[n]);
-            const double unit = value < 0 ? value / 32768. : value / 32767.;
-            axes[n] = LONG(std::floor((unit + 1) * 32767.5 + .5));
+        if (launcher_gamepad >= 0 || !pad || !SDL_GamepadConnected(pad)) {
+            wait_for_neutral[index] = true;
+            return S_OK;
         }
+        // Match set_axis_range in the original DirectInput adapter. Both
+        // signed dead zones are relative to zero, including the D-pad.
+        const auto axis = [pad](SDL_GamepadAxis name) {
+            const int value = SDL_GetGamepadAxis(pad, name);
+            return LONG(std::lround(value * 1000. / (value < 0 ? 32768 : 32767)));
+        };
+        output->lX = axis(SDL_GAMEPAD_AXIS_LEFTX);
+        output->lY = axis(SDL_GAMEPAD_AXIS_LEFTY);
+        output->lZ = axis(SDL_GAMEPAD_AXIS_RIGHTX);
+        output->lRx = axis(SDL_GAMEPAD_AXIS_RIGHTY);
+        output->lRy = axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
+        output->lRz = axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
         for (std::uint32_t n = 0; n < sizeof(pad_slots) / sizeof(*pad_slots); ++n)
             if (SDL_GetGamepadButton(pad, pad_slots[n])) output->rgbButtons[n] = 0x80;
         const int x = int(SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT)) - int(SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_LEFT));
         const int y = int(SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_DOWN)) - int(SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_UP));
-        if (x) { output->lX = x > 0 ? 65535 : 0; }
-        if (y) { output->lY = y > 0 ? 65535 : 0; }
+        if (x) output->lX = x * 1000;
+        if (y) output->lY = y * 1000;
+        if (wait_for_neutral[index]) {
+            const auto& config = program_entry::graphics_state.configuration;
+            wait_for_neutral[index] = std::abs(output->lX) > config.value_70 ||
+                std::abs(output->lY) > config.value_72 ||
+                std::any_of(std::begin(output->rgbButtons), std::end(output->rgbButtons),
+                            [](auto button) { return button != 0; });
+            if (wait_for_neutral[index]) {
+                *output = {};
+                for (auto& pov : output->rgdwPOV) pov = ~0u;
+                return S_OK;
+            }
+        }
         output->rgdwPOV[0] = (x || y)
             ? std::uint32_t((int(std::round(std::atan2(double(x), double(-y)) * 180 / 3.141592653589793)) + 360) % 360) * 100
             : ~0u;
-        for (int n = 1; n < 4; ++n) output->rgdwPOV[n] = ~0u;
         return S_OK;
     }
 };
@@ -322,6 +357,7 @@ __attribute__((export_name("sdl_keys_clear"))) void sdl_keys_clear() {
     th20_reset_browser_keyboard();
 #endif
     SDL_ResetKeyboard();
+    th20::source::input::wait_for_neutral.fill(true);
     for (auto& k : th20::source::input::keyboard_map) k.hosted = false;
     std::memset(th20::source::input::synthetic_keys, 0, sizeof(th20::source::input::synthetic_keys));
     th20::source::input::gestures.reset();
