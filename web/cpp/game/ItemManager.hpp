@@ -162,6 +162,7 @@ public:
 
     bool challenge = false;
     bool legacy_pickup_rewards = false;
+    bool legacy_life_transfers = false;
     bool collect_power_small(i32 amount = 1);
     bool collect_power_big(i32 amount);
     void collect_life_piece(i32 amount = 1);

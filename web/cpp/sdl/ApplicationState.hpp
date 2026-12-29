@@ -375,6 +375,7 @@ struct ApplicationState final : TitleScenePlatform, RunSceneServices, RunPausePl
     bool mp_legacy_stage_positions = false;
     bool mp_legacy_boss_mitigation = false;
     bool mp_legacy_pickup_rewards = false;
+    bool mp_legacy_life_transfers = false;
     bool mp_legacy_ecl_targeting = false;
     std::array<GameInput, 3> mp_seat_inputs{};
     u32 mp_transition_handle_ = 0;
@@ -395,6 +396,7 @@ struct ApplicationState final : TitleScenePlatform, RunSceneServices, RunPausePl
         mp_legacy_stage_positions = false;
         mp_legacy_boss_mitigation = false;
         mp_legacy_pickup_rewards = false;
+        mp_legacy_life_transfers = false;
         mp_legacy_ecl_targeting = false;
         return true;
     }
