@@ -9,11 +9,25 @@ import {dirname, join, resolve} from 'node:path';
 import {createInterface} from 'node:readline';
 import {setTimeout as delay} from 'node:timers/promises';
 
+function clickWaitingExit(display,pid) {
+    const mouse=(...args)=>execFileSync('xdotool',args,{env:{...process.env,DISPLAY:display},
+        timeout:3000,encoding:'utf8'}).trim();
+    const id=mouse('search','--onlyvisible','--pid',String(pid));
+    assert.match(id,/^\d+$/);
+    const size=mouse('getwindowgeometry','--shell',id);
+    const width=Number(/WIDTH=(\d+)/.exec(size)[1]), height=Number(/HEIGHT=(\d+)/.exec(size)[1]);
+    // The shared HUD places the button center at (454,49) on a 640x480 canvas.
+    const scale=Math.min(width/640,height/480);
+    const x=Math.round((width-640*scale)/2+454*scale), y=Math.round((height-480*scale)/2+49*scale);
+    mouse('windowfocus',id,'mousemove','--window',id,String(x),String(y),'sleep','0.2',
+        'mousedown','1','sleep','0.2','mouseup','1');
+}
+
 // Uses a private relay, separate save folders and the installed game's real
 // room generation. Each title supplies only its progress signal.
 export async function nativeRoom({
     game, runtime, progress, setup=()=>({}), loadouts=[0,0], checkSave,
-    spectatorProgress, gameArgs=['--limit-presentation-to-60'], gameplayTimeout=30000, exitSeat=1, restartProgress, webSeat,
+    spectatorProgress, gameArgs=['--limit-presentation-to-60'], gameplayTimeout=30000, exitSeat=1, restartProgress, webSeat, inputStall=false,
 }) {
     assert.equal(process.platform,'linux');
     assert.equal(process.argv.length,4,'Expected installed '+game+' executable and '+game+'.dat');
@@ -25,6 +39,7 @@ export async function nativeRoom({
     const players = loadouts.length;
     assert.ok(players===2 || players===3);
     assert.ok(Number.isInteger(exitSeat) && exitSeat>=0 && exitSeat<players, 'Invalid departing seat');
+    if (inputStall) assert.ok(players===2 && !webSeat,'Expected two native players');
     const work = mkdtempSync(join(tmpdir(),game+'-room-'));
     const peers = loadouts.map((loadout,seat)=>({loadout,seat,client:'fixture-player-'+seat,member:'fixture-member-'+seat,frame:0}));
     const nativePeers=peers.filter(p=>p.seat!==webSeat?.seat);
@@ -32,7 +47,7 @@ export async function nativeRoom({
         assert.equal(webSeat.seat,exitSeat,'The browser seat must leave first');
         assert.ok(!restartProgress,'This fixture votes through the native launcher pipe');
     }
-    let error, endpoint, serial, web;
+    let error, endpoint, serial, web, display, udpRun;
     function fail(reason) { error ??= reason; }
     async function wait(read, description, timeout=10000) {
         const end = Date.now()+timeout;
@@ -76,6 +91,8 @@ export async function nativeRoom({
         const save = peer.save = join(work,spectator?'spectator':'seat-'+seat);
         mkdirSync(save);
         const {args=[], env: extra={}}=setup(save,seat,spectator);
+        if (display && !spectator && seat===exitSeat)
+            env={...env,SDL_VIDEODRIVER:'x11',DISPLAY:display};
         const proc = peer.proc = start(entry,['--archive',archive,'--save',save,'--content',dirname(entry),
             '--no-music',...gameArgs,...args,'--launcher-room'],{...env,HOME:save,...extra});
         peer.send = frame=>proc.stdin.write(JSON.stringify(frame)+'\n');
@@ -110,6 +127,33 @@ export async function nativeRoom({
             room:{runtimeGeneration:generation,difficulty:initial.difficulty,adonisMode:initial.adonisMode,
                 chapterThreshold:initial.chapterThreshold,
                 seats:initial.seats.slice(0,players).map(s=>({loadout:s.loadout}))}});
+    }
+    // Stop one established UDP peer without closing its sockets. A second
+    // interruption must still allow the active player to leave via the HUD.
+    async function interrupt(leave) {
+        const paused=peers[1-exitSeat], active=peers[exitSeat];
+        assert.ok(paused.proc.kill('SIGSTOP'));
+        let frames;
+        try {
+            await delay(2000); // let queued inputs and progress reports drain
+            frames=peers.map(p=>p.frame);
+            await delay(15500);
+            assert.ok(peers.every(p=>!p.done && p.owner==='game'),'A stalled game returned to the lobby');
+            assert.deepEqual(peers.map(p=>p.frame),frames,'Gameplay advanced without peer input');
+            console.log(game,'waiting for input, frames',...frames);
+            if (leave) {
+                clickWaitingExit(display,active.proc.pid);
+                await wait(()=>active.done,'HUD exit while the other game is stopped');
+                returned(active);
+                console.log(game,'left via waiting HUD before peer resumed');
+            }
+        } finally {
+            paused.proc.kill('SIGCONT');
+        }
+        if (!leave) {
+            await wait(()=>peers.every((p,i)=>p.frame>=frames[i]+120),'same run resuming after pause',gameplayTimeout);
+            console.log(game,'resumed run',serial,'frames',...peers.map(p=>p.frame));
+        }
     }
     async function handoff(group) {
         await wait(()=>group.every(p=>p.lobby['room-handoff-ready']),'handoff offers',60000);
@@ -153,6 +197,13 @@ export async function nativeRoom({
     try {
         const env = {PATH:process.env.PATH,HOME:work,XDG_RUNTIME_DIR:work,SDL_VIDEODRIVER:'offscreen',
             SDL_AUDIODRIVER:'dummy',LP_NUM_THREADS:'2'};
+        if (inputStall) {
+            const server=start('Xvfb',['-displayfd','1','-nolisten','tcp','-screen','0','1024x768x24','-noreset'],env);
+            server.stderr.pipe(process.stderr,{end:false});
+            const output=createInterface({input:server.stdout});
+            output.once('line',line=>{if (/^\d+$/.test(line)) display=':'+line;});
+            await wait(()=>display,'private display');
+        }
         const generation = execFileSync(entry,['--room-generation'],{cwd:work,env,encoding:'utf8'}).trim();
         assert.match(generation,/^[a-f0-9]{64}$/);
         const udp = createSocket('udp4');
@@ -167,6 +218,7 @@ export async function nativeRoom({
             EAGLER_NETPLAY_STUN_URLS:'',EAGLER_NETPLAY_TURN_URLS:'',EAGLER_NETPLAY_SWARM_CONTROL_URL:'ws://127.0.0.1:1/'});
         relay.stderr.pipe(process.stderr,{end:false});
         createInterface({input:relay.stdout}).on('line',line=>{
+            if (inputStall && line.startsWith('ROUTE room='+room+' run='+serial+' mode=native-udp')) udpRun=serial;
             endpoint ??= /listening (ws:\/\/127\.0\.0\.1:\d+)/.exec(line)?.[1];
         });
         await wait(()=>endpoint,'local relay');
@@ -191,6 +243,10 @@ export async function nativeRoom({
         }
         await handoff(nativePeers);
         await wait(()=>peers.every(p=>p.frame>=(webSeat?.minimumFrames??120)),'active gameplay',gameplayTimeout);
+        if (inputStall) {
+            assert.equal(udpRun,serial,'Expected a native UDP route for the current run');
+            await interrupt(false);
+        }
         if (spectatorProgress) await visit(generation,env);
         if (webSeat?.watch) await visit(generation,env,webSeat.watch);
 
@@ -218,7 +274,8 @@ export async function nativeRoom({
             p.done=true;
             p.back=p.lobby;
             p.back.send({type:'run-returned',serial});
-        } else assert.ok(peers[exitSeat].proc.kill('SIGTERM'));
+        } else if (inputStall) await interrupt(true);
+        else assert.ok(peers[exitSeat].proc.kill('SIGTERM'));
         await wait(()=>peers.every(p=>p.done),'normal exit after '+departing+' departure',15000);
         for (const p of nativePeers) {
             returned(p);
