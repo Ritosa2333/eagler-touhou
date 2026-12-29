@@ -1,4 +1,5 @@
 import {mountGameFps} from './pc98-game-fps.mjs';
+import {installRuntimeFonts} from './runtime-fonts.mjs';
 import {ManagedContent} from './managed-data.mjs';
 import {managedInput} from './managed-input.mjs';
 import {openUserFiles,userPath} from './managed-storage.mjs';
@@ -17,6 +18,17 @@ addEventListener('keydown',()=>{if(launched)api?.unlock?.();},true);
 const inputActive=()=>launched||preview?.active===true;
 const input=managedInput({game,epoch,active:inputActive,options:()=>options});
 globalThis.__eaglerPC98Input=input;globalThis.__eaglerPC98Emit=emit;globalThis.__eaglerPC98Options=()=>options;
+const fonts=new Map();
+async function installFonts(resources=[]){
+ if(!Array.isArray(resources))throw Error('字体资源无效');
+ for(const item of resources){
+  if(!['/msgothic.ttc','/unifont.otf'].includes(item.path)||!item.url?.startsWith('blob:'))throw Error('字体资源无效');
+  const response=await fetch(item.url);
+  if(!response.ok)throw Error('字体资源读取失败');
+  fonts.set(item.path,await response.blob());
+ }
+ await installRuntimeFonts(fonts);
+}
 function live(message){
   if(launched&&((message.command==='keyboard'&&message.down)||(message.command==='touch-controls')||(message.command==='direct-touch'&&message.type==='down')))api?.unlock?.();
   switch(message.command){
@@ -55,7 +67,8 @@ async function command(message){
       if(launched)throw Error('请先结束本局');
       if(!['ogg','none'].includes(message.music))throw Error('此版本支持独立音乐或静音');
       if(message.language&&!(multiplayer?storyLanguages.some(item=>item.id===message.language):installedLanguage(message.language)))throw Error('游戏语言未安装');
-      for(const key of ['resources','runtimeResources','sharedResources'])if(message[key]!==undefined&&(!Array.isArray(message[key])||message[key].length))throw Error('此安装包已包含运行所需的资源');
+      for(const key of ['resources','runtimeResources'])if(message[key]!==undefined&&(!Array.isArray(message[key])||message[key].length))throw Error('此安装包已包含运行所需的资源');
+      await installFonts(message.sharedResources);
       if(message.runtimePack)throw Error('此入口使用已打包的 PC-98 语言资源');
       if(message.options!==undefined&&(!message.options||typeof message.options!=='object'||Array.isArray(message.options)))throw Error('运行配置无效');
       const next={...message.options};

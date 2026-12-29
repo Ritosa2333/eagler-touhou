@@ -22,7 +22,24 @@ async function save(){if(!engine)return;const fs=engine.FS;for(const name of nam
 function play(){const n=engine._th03_classic_audio_frames();if(!audio||audio.state!=='running'||!n)return;const p=engine._th03_classic_audio()>>>2,src=engine.HEAP32.subarray(p,p+n*2),buf=audio.createBuffer(2,n,48000),volume=engine._th03_classic_master_volume()/100;for(let i=0;i<n;i++){buf.getChannelData(0)[i]=src[i*2]/2147483648*volume;buf.getChannelData(1)[i]=src[i*2+1]/2147483648*volume;}if(audioTime<audio.currentTime||audioTime>audio.currentTime+.3)audioTime=audio.currentTime+.04;const node=audio.createBufferSource();node.buffer=buf;node.connect(audio.destination);node.start(audioTime);audioTime+=n/48000;}
 function soloStep(row){const [bits,system,charge,packed,focus]=row,t=unpackTouch(packed);localFocus=!!focus;engine._th03_classic_assist(focus);engine._th03_classic_touch(0,t.active,!!t.begin,t.unlimited,t.x,t.y);const result=engine._th03_classic_step(bits,system,charge);if(result!==0)throw Error('游戏结束或运行失败：'+result);}
 function archive(){const serial=engine._th03_classic_replay_serial();if(serial<=replaySerial)return;replaySerial=serial;if(recordRows.length>=216000)return;const ptr=engine._th03_classic_replay_data(),size=engine._th03_classic_replay_size(),native=engine.HEAPU8.slice(ptr,ptr+size),rows=recordRows.slice(),files=recordFiles;void (async()=>{const bytes=await encodeReplay(rows,rows.some(row=>row[4]),native,{mode:'solo',files});let path;do{path='replay/native-'+Date.now()+'-'+crypto.getRandomValues(new Uint32Array(1))[0].toString(16)+'.th03r';}while(__eaglerPC98Files.memory.has(path));await __eaglerPC98Files.write(path,bytes);})().catch(report);}
-function tick(){if(stopped)return;try{const input=__eaglerPC98Input,playing=engine._th03_classic_scene()===9,options=engine._th03_classic_options();if(playing!==lastPlaying){input.discardMotion();fire.reset();lastPlaying=playing;}const sampled=input.sample({play:playing}),charge=!!(sampled&32),focus=playing&&!!(options&2)&&!!(sampled&64),shot=fire.sample(!!(sampled&512),charge,ticks*1000/60,playing&&!!(options&1)),bits=(sampled&31)|(shot?32:0),motion=playing?input.motion():{};const system=bits|((sampled&128)?0x1000:0)|((sampled&256)?0x2000:0);const row=[bits,system,charge?1:0,packTouch(0,motion),focus?1:0];soloStep(row);applyMusic();if(recordRows.length<216000)recordRows.push(row);archive();ticks++;play();if(performance.now()-lastSave>5000){lastSave=performance.now();void save().catch(report);}}catch(error){report(error);}}
+function sampleRow(){
+ const input=__eaglerPC98Input,scene=engine._th03_classic_scene(),playing=scene===9,options=engine._th03_classic_options();
+ const sampled=input.sample({play:playing}),focus=playing&&!!(options&2)&&!!(sampled&64);
+ let bits,system,charge;
+ if(engine._th03_classic_prepare_solo){
+  const at=engine._th03_classic_prepare_solo(sampled,scene,options)>>>2;
+  [bits,system,charge]=engine.HEAP32.subarray(at,at+3);
+  if(engine.HEAP32[at+3])input.discardMotion();
+ }else{
+  if(playing!==lastPlaying){input.discardMotion();fire.reset();lastPlaying=playing;}
+  charge=sampled&32?1:0;
+  const shot=fire.sample(!!(sampled&512),!!charge,ticks*1000/60,playing&&!!(options&1));
+  bits=(sampled&31)|(shot?32:0);
+  system=bits|((sampled&128)?0x1000:0)|((sampled&256)?0x2000:0);
+ }
+ return [bits,system,charge,packTouch(0,playing?input.motion():{}),focus?1:0];
+}
+function tick(){if(stopped)return;try{const row=sampleRow();soloStep(row);applyMusic();if(recordRows.length<216000)recordRows.push(row);archive();ticks++;play();if(performance.now()-lastSave>5000){lastSave=performance.now();void save().catch(report);}}catch(error){report(error);}}
 function report(error){if(!stopped){stop();__eaglerPC98Emit({event:'error',message:String(error?.message||error)});}}
 function draw(){
  if(stopped)return;

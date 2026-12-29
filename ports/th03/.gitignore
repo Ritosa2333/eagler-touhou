@@ -181,3 +181,5 @@ Desktop.ini
 /content/th03.data
 /content/th03.data.br
 /web/bgm/akyu/*.opus
+!/src/
+!/CMakeLists.txt

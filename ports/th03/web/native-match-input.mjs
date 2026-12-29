@@ -17,8 +17,38 @@ export function applyMatchControls(engine, options, inputs) {
 // Advance once per simulated frame, including re-simulation. Keep the room
 // frame number as the rapid-fire clock even across menu pauses.
 export function createMatchInput(engine, options) {
-  const fire = [new FireControl(), new FireControl()];
   const pause = createVersusPause(options);
+  if (engine._th03_classic_prepare_pair) {
+    const readMenu = () => {
+      const at = engine._th03_classic_menu() >>> 2;
+      const [owner, choice, allowed] = engine.HEAP32.subarray(at, at + 3);
+      pause.restore({owner: owner < 0 ? null : owner, choice, allowed: !!allowed, previous: [0, 0]});
+    };
+    return {
+      pause,
+      capture() { return null; }, // Captured in th03_classic_capture.
+      restore: readMenu,
+      prepare(pair, frame) {
+        const at = engine._th03_classic_prepare_pair(pair[0], pair[1], frame,
+          engine._th03_classic_scene(), engine._th03_classic_surrender_allowed(), !!options.restartVote) >>> 2;
+        const native = Array.from(engine.HEAP32.subarray(at, at + 4));
+        const [seat, result, restart] = engine.HEAP32.subarray(at + 4, at + 7);
+        readMenu();
+        if (pause.state.owner !== null) {
+          const menu = restart ? {paused: true, restartRequested: true, seat} : {paused: true};
+          return {menu, native: null, focus: [false, false]};
+        }
+        const menu = result ? {paused: false, resumed: true, seat, result} : {paused: false};
+        const surrender = result > 1 ? [seat, result === 3] : undefined;
+        if (surrender) engine._th03_classic_surrender(...surrender);
+        const appliedInputs = result ? [0, 0] : [...pair];
+        const focus = applyMatchControls(engine, options, appliedInputs);
+        return {menu, native, appliedInputs, focus, surrender};
+      },
+    };
+  }
+  // Standalone pages can still supply a pre-migration classic.js.
+  const fire = [new FireControl(), new FireControl()];
   return {
     pause,
     capture() {

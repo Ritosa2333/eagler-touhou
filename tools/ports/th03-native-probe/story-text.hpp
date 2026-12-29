@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <filesystem>
 #include <fstream>
 #include <optional>
 #include <span>
@@ -50,7 +51,7 @@ inline std::uint64_t little(std::span<const std::uint8_t> bytes) {
 	return value;
 }
 
-inline std::optional<Pack> read_pack(const char *path, std::uint8_t locale) {
+inline std::optional<Pack> read_pack(const std::filesystem::path &path, std::uint8_t locale) {
 	std::ifstream stream(path, std::ios::binary | std::ios::ate);
 	const auto size = stream.tellg();
 	if(size < static_cast<std::streamoff>(header_bytes) || size > 2 * 1024 * 1024) return {};
@@ -77,12 +78,12 @@ inline std::optional<Pack> read_pack(const char *path, std::uint8_t locale) {
 	return pack;
 }
 
-inline void prepare(bool solo) {
+inline void prepare(bool solo, const std::filesystem::path &content = "/content") {
 	active = nullptr;
 	packs = {};
 	if(solo) {
-		packs[0] = read_pack("/content/story/zh-CN.t3sb", 1);
-		packs[1] = read_pack("/content/story/zh-TW.t3sb", 2);
+		packs[0] = read_pack(content / "story/zh-CN.t3sb", 1);
+		packs[1] = read_pack(content / "story/zh-TW.t3sb", 2);
 	}
 }
 

@@ -7,11 +7,18 @@
 #include <span>
 #include <utility>
 #include <vector>
+#include "Classic.hpp"
+#ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
+#else
+#define EMSCRIPTEN_KEEPALIVE
+#endif
+#include <chrono>
 
 #include "th03/app/classic/classic_audio_session.hpp"
 #include "th03/app/classic/classic_runner.hpp"
 #include "th03/eagler_story_text.hpp"
+#include "th03/eagler_runtime_font.hpp"
 #include "th03/eagler_match_ui.hpp"
 #include "th03/eagler_options.hpp"
 #include "th03/eagler_visual.hpp"
@@ -29,7 +36,40 @@ extern "C" { int th03_semantic_capture(int); int th03_semantic_restore(int, cons
 extern "C" { extern int th03_charge_enabled, th03_charge_mode[2], th03_charge_input[2][4], th03_charge_output[2][4], th03_charge_reset[2], th03_charge_overflow; }
 extern "C" { extern int th03_capture_shot_owner, th03_shot_owner; }
 
+#ifdef __EMSCRIPTEN__
+EM_JS(int, has_browser_text, (), {
+    return typeof OffscreenCanvas === 'function' || typeof document === 'object';
+});
+EM_JS(void, browser_cell, (unsigned code, bool unicode, std::uint8_t* cell), {
+    if (!Module.th03Text) {
+        const canvas = typeof OffscreenCanvas === 'function'
+            ? new OffscreenCanvas(16, 16) : document.createElement('canvas');
+        canvas.width = canvas.height = 16;
+        const ctx = canvas.getContext('2d', {willReadFrequently: true});
+        ctx.font = '16px "MS Gothic", "Eagler Unicode", monospace';
+        Module.th03Text = {ctx, decoder: new TextDecoder('shift_jis')};
+    }
+    const {ctx, decoder} = Module.th03Text;
+    const bytes = code < 256 ? [code] : [code >> 8, code & 255];
+    ctx.clearRect(0, 0, 16, 16);
+    ctx.fillText(unicode ? String.fromCodePoint(code) : decoder.decode(new Uint8Array(bytes)), 0, 14);
+    const rgba = ctx.getImageData(0, 0, 16, 16).data;
+    for (let y = 0; y < 16; ++y) {
+        for (let x = 0; x < (unicode ? 16 : bytes.length * 8); ++x) {
+            if (rgba[(y * 16 + x) * 4 + 3] >= 96)
+                HEAPU8[cell + (x >> 3) * 16 + y] |= 128 >> (x & 7);
+        }
+    }
+});
+#endif
+
 namespace {
+std::filesystem::path content_root = "/content";
+std::filesystem::path save_root = "/user";
+double now_ms() {
+    using namespace std::chrono;
+    return duration<double, std::milli>(steady_clock::now().time_since_epoch()).count();
+}
 std::unique_ptr<th03::app::ClassicRunner> runner;
 std::unique_ptr<th03::app::ClassicAudioSession> audio;
 std::vector<th03::present::ComposedPixel> pixels(th03::present::graphics_page_pixels);
@@ -47,12 +87,18 @@ bool silent_audio = false;
 int music_external = 0;
 int story_language = 0;
 unsigned master_volume = 100, music_volume = 100, effect_volume = 100;
+// ClassicRunner validates a strictly increasing host sample index, including
+// replayed samples. Gameplay uses the restored process and room frame instead.
 std::uint64_t tick = 0;
 double visual_time = 0;
 bool replaying_visual = false;
 unsigned point_age = 99;
 int scene = 0;
+th03::host::SoloControls solo;
+th03::host::MatchControls match;
 struct HostSnapshot {
+    th03::host::MatchControls controls;
+    int scene, paused;
 	int focus[2],x[2],y[2],touch_active[2],touch_unlimited[2],touch_x[2],touch_y[2];
 	int surrender_request,surrender_allowed;unsigned seen,age;
 	th03::eagler_visual::Checkpoint compositor;
@@ -103,7 +149,38 @@ int drain() {
 	return 0;
 }
 }
+th03::host::SoloControls& th03::host::Solo() { return solo; }
+th03::host::MatchControls& th03::host::Match() { return match; }
+void th03::host::SetPaths(const std::filesystem::path& content, const std::filesystem::path& save) {
+    content_root = content;
+    save_root = save;
+}
 extern "C" {
+#ifdef __EMSCRIPTEN__
+// Only the converted arguments cross back to JS. The controller history
+// belongs to the same checkpoint as the native game and compositor.
+EMSCRIPTEN_KEEPALIVE const int* th03_classic_prepare_solo(unsigned bits, int currentScene, unsigned options) {
+    static std::array<int, 4> values;
+    const bool transition = solo.playing != (currentScene == 9);
+    const auto input = solo.Prepare(bits, currentScene, options);
+    values = {input.first, input.system, input.charge, transition};
+    return values.data();
+}
+EMSCRIPTEN_KEEPALIVE const int* th03_classic_menu() {
+    static std::array<int, 3> values;
+    values = {match.pause.owner, static_cast<int>(match.pause.choice), match.pause.allowed};
+    return values.data();
+}
+EMSCRIPTEN_KEEPALIVE const int* th03_classic_prepare_pair(
+    unsigned first, unsigned second, unsigned frame, int currentScene, int canSurrender, int restartVote
+) {
+    static std::array<int, 7> values;
+    const auto [input, menu] = match.Prepare({first, second}, frame, currentScene, canSurrender, restartVote);
+    values = {input.first, input.second, input.system, input.charge, menu.seat,
+              static_cast<int>(menu.action), menu.restartRequested};
+    return values.data();
+}
+#endif
 EMSCRIPTEN_KEEPALIVE void th03_classic_reduced_flash(int enabled) {
     th03::eagler_options::reduced_flash = enabled != 0;
     if(runner) runner->set_reduced_flash(enabled != 0);
@@ -118,7 +195,7 @@ EMSCRIPTEN_KEEPALIVE unsigned th03_classic_music_source() {
 EMSCRIPTEN_KEEPALIVE int th03_classic_present_phase() {
 	if(scene != 9 || !th03::eagler_options::smooth_motion || th03_netplay_paused) return 256;
 	constexpr double tick_ms = 1000.0 * 9328.0 / 526315.0;
-	return static_cast<int>(std::clamp((emscripten_get_now() - visual_time) / tick_ms, 0.0, 1.0) * 256);
+	return static_cast<int>(std::clamp((now_ms() - visual_time) / tick_ms, 0.0, 1.0) * 256);
 }
 unsigned th03_classic_master_volume() { return master_volume; }
 unsigned th03_classic_music_volume() { return music_volume; }
@@ -126,38 +203,48 @@ void th03_classic_external_music(int enabled) { music_external = enabled != 0; }
 void th03_classic_story_language(int language) { story_language = language; }
 EMSCRIPTEN_KEEPALIVE void th03_classic_room_preview(int enabled) { th03::eagler_options::room_preview = enabled != 0; }
 int th03_classic_create_mode(bool versus,const th03::GameInit* checkpoint=nullptr) {
-	if(versus) th03::eagler_options::room_preview = false;
+	#ifdef __EMSCRIPTEN__
+    th03::runtime_font::Install(has_browser_text() ? browser_cell : nullptr);
+#endif
+    if(versus) th03::eagler_options::room_preview = false;
 	th03::peer_poses::select(-1);
 	hosts = {};
+	solo = {};
+	match = {};
 	th03::eagler_visual::reset();
 	replaying_visual = false;
 	silent_audio = false;
 	th03_capture_shot_owner = 0;
 	shot_samples.clear();
 	th03_room_replay = versus;
-	runner.reset(); audio.reset(); if(!versus) th03_room_rank = -1; master_volume = music_volume = effect_volume = 100; th03_charge_enabled = 0; th03_charge_mode[0] = th03_charge_mode[1] = 0; th03_match_winner = -1; th03_match_serial = 0; tick = 0; samples.clear(); replay_bytes.clear(); replay_serial = 0; deferred_audio = false; frame_command_count = 0; point_age = 99; scene = 0; th03_netplay_paused = 0; th03_assist_focus = 0; th03_assist_x = -1; th03_assist_y = -1;
+	runner.reset(); audio.reset(); if(!versus) th03_room_rank = -1; master_volume = music_volume = effect_volume = 100; th03_charge_enabled = 0; th03_charge_mode[0] = th03_charge_mode[1] = 0; th03_match_winner = -1; th03_match_serial = 0; tick = 0; samples.clear(); replay_bytes.clear(); replay_serial = 0; deferred_audio = false; frame_command_count = 0; point_age = 99; scene = 0; th03_netplay_paused = 0; th03_assist_focus = th03_assist_focus_p2 = 0; th03_assist_x = th03_assist_x2 = -1; th03_assist_y = th03_assist_y2 = -1;
 	for(int seat = 0; seat < 2; ++seat) th03_touch_active[seat] = th03_touch_unlimited[seat] = th03_touch_x[seat] = th03_touch_y[seat] = 0;
 	th03_surrender_request = th03_surrender_allowed = 0;
 	th03::app::ClassicRunnerRequest request{};
 	request.th03_direct_versus = versus;
     if(checkpoint)request.th03_initial_match=*checkpoint;
 	if(versus) request.seed = th03_room_seed;
-	request.content.data_root = "/content";
-	request.content.main_executable = "/content/MAIN.EXE";
-	request.content.mainl_executable = "/content/MAINL.EXE";
-	request.content.op_executable = "/content/OP.EXE";
-	request.content.font_rom = "/content/FONT.ROM";
-	if(std::filesystem::exists("/content/TH3EN.DAT")) {
-		request.content.language_overlay = "/content/TH3EN.DAT";
+	request.content.data_root = content_root;
+	request.content.main_executable = content_root / "MAIN.EXE";
+	request.content.mainl_executable = content_root / "MAINL.EXE";
+	request.content.op_executable = content_root / "OP.EXE";
+	request.content.font_rom = content_root / "FONT.ROM";
+	if(std::filesystem::exists(content_root / "TH3EN.DAT")) {
+		request.content.language_overlay = content_root / "TH3EN.DAT";
 	}
-	th03::eagler_story::prepare(!versus || story_language == 3 || story_language == 4);
-	request.content.new_classic_menu_assets = "/content/PODDUI";
-	request.content.replay_root = "/user/REPLAY";
-	request.content.config = "/user/YUME.CFG";
-	request.content.new_classic_settings = "/user/PODD.CFG";
-	request.content.score = "/user/YUME.NEM";
+	th03::eagler_story::prepare(!versus || story_language == 3 || story_language == 4, content_root);
+	request.content.new_classic_menu_assets = content_root / "PODDUI";
+	request.content.replay_root = save_root / "REPLAY";
+	request.content.config = save_root / "YUME.CFG";
+	request.content.new_classic_settings = save_root / "PODD.CFG";
+	request.content.score = save_root / "YUME.NEM";
 	request.fm_available = true;
-	request.experience = th03::app::ExperienceProfile::new_classic;
+	// Packages without the New Classic font and selection bundle use the
+    // upstream Classic profile. Never retry a rejected asset as a different version.
+    const bool classic = !std::filesystem::exists(request.content.font_rom) &&
+        !std::filesystem::exists(request.content.new_classic_menu_assets / "T3UFN001.BIN");
+    request.experience = classic ? th03::app::ExperienceProfile::classic :
+        th03::app::ExperienceProfile::new_classic;
 	auto defaults = th03::app::new_classic_settings_defaults();
 	defaults.options.reduced_flash = true;
 	using th03::app::ClassicLanguage;
@@ -179,15 +266,21 @@ int th03_classic_create_mode(bool versus,const th03::GameInit* checkpoint=nullpt
 	);
 	if(!saved_settings) return -300 - static_cast<int>(saved_settings.error().code);
 	th03::eagler_options::apply(saved_settings->settings.options);
-	request.reduced_flash = saved_settings->settings.options.reduced_flash;
+	request.reduced_flash = !classic && saved_settings->settings.options.reduced_flash;
 	master_volume = saved_settings->settings.master_volume_percent;
 	music_volume = saved_settings->settings.music_volume_percent;
 	effect_volume = saved_settings->settings.effect_volume_percent;
 	auto created = th03::app::ClassicRunner::load(std::move(request));
-	if(!created) return -1000 - static_cast<int>(created.error().code)*100 - static_cast<int>(created.error().detail_code);
+	if(!created) {
+        const auto& error = created.error();
+        const auto detail = error.replay_patch_assets_error
+            ? static_cast<int>(error.replay_patch_assets_error->code) : static_cast<int>(error.detail_code);
+        return -1000 - static_cast<int>(error.code) * 100 - detail;
+    }
 	runner = std::move(*created);
+    if(classic) runner->set_reduced_flash(saved_settings->settings.options.reduced_flash);
     if(checkpoint)scene=9;
-	auto sound = th03::app::ClassicAudioSession::create({.data_root = "/content", .tick_rate = th03::app::pc98_24khz_nominal_tick_rate, .effects_follow_bgm = false, .music_volume_percent = static_cast<std::uint8_t>(music_external ? 0 : 100)});
+	auto sound = th03::app::ClassicAudioSession::create({.data_root = content_root, .tick_rate = th03::app::pc98_24khz_nominal_tick_rate, .effects_follow_bgm = false, .music_volume_percent = static_cast<std::uint8_t>(music_external ? 0 : 100)});
 	if(!sound) { runner.reset(); return -200 - static_cast<int>(sound.error().code); }
 	audio = std::move(*sound);
 	if(music_external && !audio->set_user_volumes(0,static_cast<std::uint8_t>(effect_volume))) return -30;
@@ -220,7 +313,7 @@ int th03_classic_step_pair(std::uint16_t input, std::uint16_t second, std::uint1
 	if(!replaying_visual && previous_publication != th03::eagler_visual::publication &&
 		(!th03_semantic_speculative || (result->status == th03::app::ClassicRunnerStatus::running &&
 			!th03_semantic_boundary && scene == 9 && !th03_netplay_paused)))
-		visual_time = emscripten_get_now();
+		visual_time = now_ms();
 	if(auto volume = runner->take_new_classic_master_volume_update()) master_volume = *volume;
 	if(!th03_semantic_speculative) if(auto replay = runner->take_completed_replay()) {
 		auto encoded = th03::formats::write_v14_replay(*replay);
@@ -293,7 +386,7 @@ void th03_classic_defer_audio() { deferred_audio = true; }
 EMSCRIPTEN_KEEPALIVE void th03_classic_silent_audio(int value) { silent_audio = value != 0; }
 EMSCRIPTEN_KEEPALIVE int th03_classic_prepare_shot() {
 	using namespace th03::app;
-	auto preview = ClassicAudioSession::create({.data_root = "/content",
+	auto preview = ClassicAudioSession::create({.data_root = content_root,
 		.tick_rate = pc98_24khz_nominal_tick_rate, .bgm_active = false, .effects_follow_bgm = false,
 		.music_volume_percent = 0, .effect_volume_percent = static_cast<std::uint8_t>(effect_volume)});
 	if(!preview) return 0;
@@ -330,6 +423,7 @@ int th03_classic_capture(int slot) {
 	if(slot<0||slot>=16||!th03_semantic_capture(slot))return 0;
 	auto &s=hosts[static_cast<std::size_t>(slot)];
 	th03::eagler_visual::capture(s.compositor);
+	s.controls = match; s.scene = scene; s.paused = th03_netplay_paused;
 	s.focus[0]=th03_assist_focus;s.focus[1]=th03_assist_focus_p2;s.x[0]=th03_assist_x;s.y[0]=th03_assist_y;s.x[1]=th03_assist_x2;s.y[1]=th03_assist_y2;
 	for(int i=0;i<2;i++){s.touch_active[i]=th03_touch_active[i];s.touch_unlimited[i]=th03_touch_unlimited[i];s.touch_x[i]=th03_touch_x[i];s.touch_y[i]=th03_touch_y[i];}
 	s.surrender_request=th03_surrender_request;s.surrender_allowed=th03_surrender_allowed;s.seen=th03_assist_seen;s.age=point_age;return 1;
@@ -338,6 +432,7 @@ int th03_classic_restore(int slot) {
 	if(slot<0||slot>=16)return 0;
 	const auto &s=hosts[static_cast<std::size_t>(slot)];
 	if(!th03_semantic_restore(slot, &s.compositor))return 0;
+	match = s.controls; scene = s.scene; th03_netplay_paused = s.paused;
 	th03_assist_focus=s.focus[0];th03_assist_focus_p2=s.focus[1];th03_assist_x=s.x[0];th03_assist_y=s.y[0];th03_assist_x2=s.x[1];th03_assist_y2=s.y[1];
 	for(int i=0;i<2;i++){th03_touch_active[i]=s.touch_active[i];th03_touch_unlimited[i]=s.touch_unlimited[i];th03_touch_x[i]=s.touch_x[i];th03_touch_y[i]=s.touch_y[i];}
 	th03_surrender_request=s.surrender_request;th03_surrender_allowed=s.surrender_allowed;th03_assist_seen=s.seen;point_age=s.age;return 1;
