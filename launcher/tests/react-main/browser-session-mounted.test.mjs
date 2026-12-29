@@ -5791,7 +5791,7 @@ test(`actual BrowserLauncher: ${game} ${recovery ? recovery + ' reconnecting ' :
    await React.act(async () => session.getGameplayNetwork().refresh());
   }
   const button = node('#netplayConnectionReturn');
-  assert.equal(button.textContent,'返回房间');
+  assert.equal(button.textContent,api.translate(session.getSnapshot().locale,'netplay.return'));
   f.syncMode = 'hold';
   await React.act(async () => {button.click(); button.click();});
   await until(() => f.pendingSync.length === 1,'a double click starts a single save while reconnecting');
