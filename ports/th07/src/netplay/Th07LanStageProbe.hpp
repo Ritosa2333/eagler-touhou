@@ -1,4 +1,7 @@
 #pragma once
+#ifdef EAGLER_CALLBACK_HOST
+#include <SDL3/SDL_init.h>
+#endif
 
 namespace Netplay::Th07LanStageProbe
 {
@@ -12,6 +15,9 @@ bool SpectatorViewing();
 // Production RTC negotiation starts while the title/loading chain is still
 // presenting. Stage 1 must not be dispatched until this becomes true.
 bool TransportReady();
+#ifdef EAGLER_CALLBACK_HOST
+SDL_AppResult PumpRoom();
+#endif
 bool LastTickAdvanced();
 void ReturnToRoom();
 void BeginRoomRun();

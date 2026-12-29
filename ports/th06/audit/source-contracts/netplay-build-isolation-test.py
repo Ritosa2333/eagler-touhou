@@ -23,10 +23,12 @@ for shared_source in (
 assert 'eagler_common_link_netplay_base(${TH_EXEC_NAME})' in cmake
 assert 'eagler_common_link_browser_peer_transport(${TH_EXEC_NAME})' in cmake
 assert 'eagler_common_link_netplay_input(${TH_EXEC_NAME})' in cmake
-assert 'eagler_common_link_netplay_headers(${TH_EXEC_NAME})' in cmake
+# The ordinary game needs no netplay target, including interface targets.
+assert 'eagler_common_link_netplay_headers(${TH_EXEC_NAME})' not in cmake
+assert 'target_include_directories(${TH_EXEC_NAME} PRIVATE "${EAGLER_COMMON_ROOT}/include")' in cmake
 assert 'eagler_common_append_netplay_base_sources(TH06_SOURCES)' not in cmake
 assert 'eagler_common_add_include_path(${TH_EXEC_NAME})' not in cmake
-common = root / 'third_party' / 'eagler-common'
+common = root.parents[1] / 'common'
 for source in (
     'core/netplay/NetplayCore.cpp',
     'core/netplay/NetplayProtocol.cpp',
@@ -80,13 +82,13 @@ send_path = driver[send_start:send_end]
 assert '#include <eagler/netplay/InputRepairBudget.hpp>' in driver
 assert 'g_InputRepairBudgets[peer].ShouldRepair(' in send_path
 assert 'packet.firstInputFrame, packet.inputCount != 0, SDL_GetTicks()' in send_path
-assert 'g_BrowserPeerTransport.SendRepairTo(peer, wire.data(), wire.size())' in send_path
+assert 'g_StageTransport.SendRepairTo(peer, wire.data(), wire.size())' in send_path
 assert send_path.index('TransportSendTo(peer, wire.data(), wire.size())') < send_path.index('SendRepairTo(peer, wire.data(), wire.size())')
 assert 'netplayReliableInputRepair: options.netplayReliableInputRepair ??' in shell
 assert 'options.netplayMode === "lan" && !options.netplaySpectator && !options.replayViewer' in shell
 assert not (root / 'src/netplay/InputRepairBudget.hpp').exists()
 assert not (root / 'tests/rtc-input-impairment.cjs').exists()
-assert (root / 'third_party/eagler-common/testkit/rtc-input-impairment.cjs').is_file()
+assert (common / 'testkit/rtc-input-impairment.cjs').is_file()
 assert '"netplayReliableInputRepair"' in shell
 assert 'target_compile_definitions(${TH_EXEC_NAME} PRIVATE TH_ENABLE_NETPLAY)' in cmake
 assert 'target_link_options(th06 PRIVATE -lwebsocket)' in cmake

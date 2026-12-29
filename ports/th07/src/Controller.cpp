@@ -1,5 +1,8 @@
 #ifdef EAGLER_CALLBACK_HOST
 #include <eagler/input/SdlCallbackInput.hpp>
+#ifdef TH_ENABLE_NETPLAY
+#include <eagler/overlay/RoomChat.hpp>
+#endif
 #endif
 #include "EaglerOptions.hpp"
 #include "browser-gamepad-input.hpp"
@@ -248,6 +251,11 @@ u16 Controller::GetInput()
             buttons |= TH_BUTTON_UP;
     }
     buttons |= Touch::GetButtonBits();
+#if defined(EAGLER_CALLBACK_HOST) && defined(TH_ENABLE_NETPLAY)
+    if (eagler::overlay::RoomChatCapturesKeyboard()) buttons = 0;
+    buttons = eagler::overlay::FilterRoomMenuInput(buttons, {TH_BUTTON_UP, TH_BUTTON_DOWN,
+        TH_BUTTON_LEFT, TH_BUTTON_RIGHT, TH_BUTTON_SHOOT | TH_BUTTON_ENTER, TH_BUTTON_BOMB | TH_BUTTON_MENU});
+#endif
     buttons = PracticeRuntime::FilterGameplayInput(buttons);
 #ifdef TH_ENABLE_NETPLAY
     return Netplay::Input::ResolveLocal(buttons);

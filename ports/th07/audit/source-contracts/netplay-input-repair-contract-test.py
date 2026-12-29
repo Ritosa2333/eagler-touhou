@@ -16,7 +16,7 @@ assert '#include <eagler/netplay/InputRepairBudget.hpp>' in DRIVER
 assert "std::array<InputRepairBudget, MAX_PLAYERS> g_InputRepairBudgets" in DRIVER
 fast_send = DRIVER.index("!TransportSendTo(peer, wire.data(), wire.size())")
 budget = DRIVER.index("g_InputRepairBudgets[peer].ShouldRepair(", fast_send)
-repair = DRIVER.index("g_BrowserPeerTransport.SendRepairTo(peer, wire.data(), wire.size())", budget)
+repair = DRIVER.index("g_StageTransport.SendRepairTo(peer, wire.data(), wire.size())", budget)
 assert fast_send < budget < repair
 assert "packet.firstInputFrame, packet.inputCount != 0, SDL_GetTicks()" in DRIVER
 assert "inputRepairSent" in PEER

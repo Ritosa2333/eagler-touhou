@@ -1,5 +1,8 @@
 #ifdef EAGLER_CALLBACK_HOST
 #include <eagler/input/NativeTouch.hpp>
+#ifdef TH_ENABLE_NETPLAY
+#include <eagler/overlay/RoomChat.hpp>
+#endif
 #include <eagler/io/SdlCallbackLaunch.hpp>
 #include <eagler/presentation/SdlGameViewport.hpp>
 #endif
@@ -1416,6 +1419,9 @@ void GlesGraphics::SwapBuffers()
 #endif
 #ifdef EAGLER_CALLBACK_HOST
     eagler::touch::Render(g_GameWindow.window);
+#ifdef TH_ENABLE_NETPLAY
+    eagler::overlay::DrawRoomHud(g_GameWindow.window, view.x, view.y, view.width, view.height);
+#endif
 #endif
     SDL_GL_SwapWindow(g_GameWindow.window);
     GLES_PERF_INC(swapCalls);

@@ -1,0 +1,44 @@
+// node tests/runtime/callback-room.mjs /path/to/installed/bin/th07-mp /path/to/th07.dat
+import assert from 'node:assert/strict';
+import {execFileSync, spawnSync} from 'node:child_process';
+import {existsSync, mkdtempSync, rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {basename, dirname, join, resolve} from 'node:path';
+import {nativeRoom} from './native-coop-room.mjs';
+
+const [entry, archive] = process.argv.slice(2).map(path => resolve(path));
+const game = /^(th0[67])-mp$/.exec(basename(entry))?.[1];
+if (!game || !archive) throw Error('Expected a th06-mp or th07-mp executable and game archive');
+const work = mkdtempSync(join(tmpdir(), game + '-reject-'));
+try {
+    const generation = execFileSync(entry, ['--room-generation'], {cwd: work, encoding: 'utf8', stdio: 'pipe'}).trim();
+    const save = join(work, 'save');
+    const launch = {code: '8034', run: 7, seat: 1, client: 'fixture-player-1',
+        gameplay: 'ws://127.0.0.1:1/?room=' + game + 'mp-8034&run=7&player=1',
+        room: {runtimeGeneration: generation, seats: [{loadout: 0}, {loadout: 1}]}};
+    function reject(overrides, message) {
+        const result = spawnSync(entry, ['--archive', archive, '--save', save, '--content', dirname(entry),
+            '--no-music', '--launcher-room'], {cwd: work, encoding: 'utf8', timeout: 15000,
+            input: JSON.stringify({...launch, ...overrides}) + '\n'});
+        assert.ifError(result.error);
+        assert.equal(result.status, 1, result.stderr);
+        assert.match(result.stderr, message);
+        assert.equal(existsSync(save), false, 'Rejected room touched game saves');
+    }
+    reject({room: {...launch.room, runtimeGeneration: 'stale'}}, /Room generation/);
+    reject({seat: 2}, /Invalid cooperative room parameter/);
+    reject({room: {...launch.room, difficulty: game === 'th07' ? 6 : 5}}, /Invalid cooperative room parameter/);
+    reject({room: {...launch.room, seats: [{loadout: 0}, {loadout: game === 'th07' ? 6 : 4}]}}, /Invalid room loadout/);
+} finally {
+    rmSync(work, {recursive: true, force: true});
+}
+
+await nativeRoom({
+    game, runtime: game + 'mp',
+    setup: () => ({env: {EAGLER_CALLBACK_ROOM_TRACE: '1'}}),
+    progress(line) {
+        const match = /^CALLBACK_ROOM_FRAME (\d+) (\d+)$/.exec(line);
+        if (match && Number(match[2]) !== 0xffffffff)
+            return Math.min(Number(match[1]), Number(match[2]));
+    },
+});

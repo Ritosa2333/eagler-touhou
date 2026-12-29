@@ -301,7 +301,9 @@ RenderResult GameWindow::Render()
             lastSimulationTickAdvanced = true;
         }
         Netplay::Th07DeterminismProbe::AfterSimulationTick(chainRes);
+#ifndef EAGLER_CALLBACK_HOST
         Netplay::Th07LanCoreProbe::OnSimulationTick();
+#endif
 #else
         chainRes = g_Chain.RunCalcChain();
 #endif

@@ -121,11 +121,13 @@ if(TH_ENABLE_NETPLAY)
         src/netplay/NetplaySideEffects.cpp
         src/netplay/Th07CanonicalHash.cpp
         src/netplay/Th07DeterminismProbe.cpp
-        src/netplay/Th07LanCoreProbe.cpp
         src/netplay/Th07LanStageProbe.cpp
         src/netplay/Th07RollbackProbe.cpp
         src/netplay/Th07RollbackState.cpp
     )
+    if(NOT EAGLER_BUILD_SDL_HOST OR EMSCRIPTEN)
+        list(APPEND SOURCES src/netplay/Th07LanCoreProbe.cpp)
+    endif()
 endif()
 
 if(EMSCRIPTEN)
@@ -191,8 +193,10 @@ if(TH_ENABLE_NETPLAY OR TH_ENABLE_MULTIPLAYER_GAMEPLAY)
 endif()
 if(TH_ENABLE_NETPLAY)
     eagler_common_link_netplay_base(${TH_EXEC_NAME})
-    eagler_common_link_browser_peer_transport(${TH_EXEC_NAME})
-    target_link_libraries(${TH_EXEC_NAME} PRIVATE eagler::websocket_transport)
+    if(NOT EAGLER_BUILD_SDL_HOST OR EMSCRIPTEN)
+        eagler_common_link_browser_peer_transport(${TH_EXEC_NAME})
+        target_link_libraries(${TH_EXEC_NAME} PRIVATE eagler::websocket_transport)
+    endif()
 endif()
 if(TH_ENABLE_NETPLAY OR TH_ENABLE_MULTIPLAYER_GAMEPLAY)
     eagler_common_link_netplay_input(${TH_EXEC_NAME})
