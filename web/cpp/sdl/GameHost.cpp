@@ -160,7 +160,7 @@ EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
         if(eagler::touch::Configured()&&(event.type==SDL_EVENT_FINGER_DOWN||event.type==SDL_EVENT_FINGER_MOTION||event.type==SDL_EVENT_FINGER_UP))continue;
 #endif
 #ifndef __EMSCRIPTEN__
-        desktop::handle_event(event);
+        if(desktop::handle_event(event))continue;
         if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)SDL_ResetKeyboard();
         eagler::input::Keyboard().Handle(event);
         eagler::input::Gamepads().Handle(event);
