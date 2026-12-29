@@ -400,6 +400,9 @@ bool HandleRoomChatEvent(const SDL_Event& event) {
         const auto key = event.key.scancode;
         if (nav.keys.confirm && BoundToGame(key)) return false;
         if (event.type == SDL_EVENT_KEY_UP && (key == SDL_SCANCODE_LALT || key == SDL_SCANCODE_RALT)) {
+#ifndef __EMSCRIPTEN__
+            if (eagler::input::Keyboard().FullscreenShortcut(event)) return true;
+#endif
             selecting.reset();
             expanded = !expanded;
             if (!expanded) CancelInput();

@@ -1,6 +1,7 @@
 // Isolated submission timing with a sentinel context and GL window recreation.
 #include "Scenario.hpp"
 #ifndef PROBE_BASELINE
+#include <eagler/input/LauncherKeyboard.hpp>
 #include <eagler/overlay/RoomChat.hpp>
 #include <eagler/overlay/RoomChatTransport.hpp>
 #endif
@@ -90,6 +91,19 @@ void roomRecreation(const char* font) {
     check(selected==20 && !RoomMenuOpen(),"confirm route");
     check(step(16)==0 && step(0)==0 && step(16)==16,"release after confirmation");
     step(0);
+    // The room sees raw events before the desktop handles fullscreen.
+    for (auto enter : {SDL_SCANCODE_RETURN,SDL_SCANCODE_KP_ENTER}) {
+        SDL_Event chord{};
+        chord.key.windowID=old;
+        chord.key.scancode=enter;
+        chord.key.mod=SDL_KMOD_LALT;
+        for (auto type : {SDL_EVENT_KEY_DOWN,SDL_EVENT_KEY_UP}) {
+            chord.type=type;
+            check(!HandleRoomChatEvent(chord) && eagler::input::Keyboard().FullscreenShortcut(chord),
+                  "fullscreen shortcut did not reach the desktop");
+        }
+        check(key(old,SDL_EVENT_KEY_UP,SDL_SCANCODE_LALT) && !RoomMenuOpen(),"fullscreen opened chat");
+    }
     check(key(old,SDL_EVENT_KEY_UP,SDL_SCANCODE_LALT),"expand chat");
     step(0);
     step(0);
