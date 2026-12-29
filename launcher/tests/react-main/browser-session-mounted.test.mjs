@@ -1338,7 +1338,8 @@ for (const {launchedGame, phase} of [{launchedGame: 'th06', phase: 'running'}, {
     await until(() => held, 'first queued import waits at the real acquisition storage read');
     assert.equal(session.getRuntime().getSnapshot().epoch, null); assert.equal(commands().includes('write'), false);
     if (phase === 'loading') f.autoReady = false;
-    await start({install:false}); await until(() => session.getRuntime().getSnapshot().phase === phase, 'newer accepted Start acquires its Runtime while old file preparation is outside native ownership');
+    await start({install:false});
+    await until(() => runtimeFrameAttached(session, {phase}), 'newer Start owns its native document before the old file operation resumes');
     const running = session.getRuntime().getSnapshot(), beforeRelease = [...f.order], previous = currentUrl(), transfer = session.transfer.getSnapshot();
     assert.equal(running.launched, phase === 'running'); assert.equal(playerOpen(), true);
     f.autoReady = true; // Only subsequent navigations auto-ready; the held document still waits.
@@ -1373,9 +1374,10 @@ function developmentAcquisitionHost(ids) {
   }
   return host;
 }
-function fileCarrierListening(session) {
+function runtimeFrameAttached(session, {phase = 'loading', fileOnly = false} = {}) {
   const runtime = session.getRuntime().getSnapshot();
-  return runtime.fileOnly && runtime.phase === 'loading' && runtime.source && mounted.native.envelope?.epoch === runtime.epoch;
+  // 'loading' is published before retention and code preparation can navigate the iframe.
+  return runtime.fileOnly === fileOnly && runtime.phase === phase && !!runtime.source && mounted.native.envelope?.epoch === runtime.epoch;
 }
 function heldPackageFetch(games = []) {
   // A shared digest would let an installed game satisfy a different game's held download.
@@ -1463,7 +1465,7 @@ for (const oldResult of ['success', 'failure', 'native-error']) test(`actual Bro
     f.autoReady = false;
     await React.act(async () => {if (oldResult === 'failure') rejectRead(new Error('Held old acquisition failure')); else releaseRead();});
     if (oldResult !== 'failure') {
-      await until(() => fileCarrierListening(session), 'old task acquires only its file-only Runtime');
+      await until(() => runtimeFrameAttached(session, {fileOnly: true}), 'old task acquires only its file-only Runtime');
       assert.equal(session.getRuntime().getSnapshot().fileOnly, true);
       await React.act(async () => {f.native.emit('transfer', {kind: 'game', mode: 'base', loaded: 1, total: 3});});
       assert.equal(session.getRuntime().getSnapshot().progress.loaded, 1, 'genuine native file progress still reaches the canonical Runtime owner');
@@ -1536,7 +1538,7 @@ test('actual BrowserLauncher: queued import captured before held fullscreen cann
     const recovery = session.gameData.getSnapshot(), transfer = session.transfer.getSnapshot(), previous = currentUrl();
     assert.equal(recovery.importOpen, true); assert.equal(!env.document.querySelector('.game-install-dialog'), false);
     f.autoReady = false; await React.act(async () => {secondRead();});
-    await until(() => fileCarrierListening(session), 'second import still acquires its own file Runtime');
+    await until(() => runtimeFrameAttached(session, {fileOnly: true}), 'second import still acquires its own file Runtime');
     assert.deepEqual(session.gameData.getSnapshot(), recovery, 'old onRuntimePlan cannot replace newer recovery with a direct-download attempt');
     await React.act(async () => {f.native.emit('ready'); assert.equal(await second, undefined);}); await tick();
     assert.equal(commands().filter(command => command === 'write').length, 2, 'both original queued imports retain their successful native writes');
@@ -1564,7 +1566,7 @@ for (const newerStart of [false, true]) test(`actual BrowserLauncher: authentica
     assert.equal(playerOpen(), true);
     const transfer = session.transfer.getSnapshot();
     await React.act(async () => {releaseRead();});
-    await until(() => fileCarrierListening(session), 'file-only carrier begins');
+    await until(() => runtimeFrameAttached(session, {fileOnly: true}), 'file-only carrier begins');
     assert.equal(session.getRuntime().getSnapshot().fileOnly, true);
     const epoch = session.getRuntime().getSnapshot().epoch, delivered = [];
     const unsubscribe = session.getRuntime().subscribeEvents(message => delivered.push(message));
@@ -3043,7 +3045,7 @@ for (const locale of ['zh-CN', 'en']) test(`actual BrowserLauncher: typed direct
   const timers = capturePreparationTimers();
   try {
     const f = await mountDirectPreload(locale), session = api.getTestSession();
-    await until(() => timers.live(120_000).length === 1 && session.getRuntime().getSnapshot().phase === 'loading', 'real direct Runtime waits the unchanged 120s ready deadline');
+    await until(() => timers.live(120_000).length === 1 && runtimeFrameAttached(session), 'real direct Runtime waits the unchanged 120s ready deadline');
     await React.act(async () => {f.native.emit('transfer', {kind: 'game', mode: 'runtime', loaded: 100, total: 100});});
     const attempt = session.gameData.getSnapshot().attempt;
     assert.equal(attempt.firstByte, true); assert.equal(attempt.downloadComplete, true); assert.equal(attempt.unlocked, false);
@@ -3782,7 +3784,7 @@ async function openReplayFromOptions({autoReady}) {
   await click('#testReplayOpen');
   await until(() => !!env.document.querySelector('.replay-file-browser'), 'Replay manager opens from Options');
   if (autoReady) await until(() => session.getRuntime().getSnapshot().launched, 'Replay viewer preload completes');
-  else await until(() => session.getRuntime().getSnapshot().phase === 'loading', 'Replay viewer preload enters native loading');
+  else await until(() => runtimeFrameAttached(session), 'Replay viewer preload navigates its native document');
   return {f, session, parentKey};
 }
 
