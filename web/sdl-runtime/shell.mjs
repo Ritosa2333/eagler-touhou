@@ -261,13 +261,17 @@ function closeAudio(){
 // A peer departure may arrive during a host-initiated return. Join both
 // requests so a pending save cannot close the transport of the next match.
 let returning=null;
-function returnRoom(notify){
+function returnRoom(notify,leaveRun=false,serial){
+ if(leaveRun&&(!launched||!Number.isSafeInteger(launchSerial)||launchSerial<1||serial!==launchSerial))
+  throw Error('Expired TH15 room launch');
  roomOwned=true;
  if(returning)return returning;
  if(roomPreview&&!launched)return {presented:true};
  returning=Promise.resolve().then(async()=>{
   if(!runtimeBuild.multiplayer||!core._th15_room_return)throw Error('Room menu return is unavailable');
   if(notify)await save();
+  if(leaveRun&&options.netplayMode==='lan'&&!options.netplaySpectator&&!options.replayViewer)
+   globalThis.__eaglerPeerTransport?.notifyRunDeparture?.();
   roomHud?.close();spectatorPlayback.stop();clearKeyboard();core._th15_loop_stop();multiplayerBridge.close();
   if(!core._th15_room_return()||!core._th15_room_preview())throw Error(err()||'Native room return rejected');
   roomPreview=true;launched=false;first=false;core._th15_loop_start();
@@ -277,11 +281,11 @@ function returnRoom(notify){
  }).finally(()=>{returning=null;});
  return returning;
 }
-async function stop(){
+async function stop(leaveRun=false){
  if(stopping)return;
  stopping=true;
  try{
-  if(roomOwned&&!options.replayViewer){await returnRoom(true);return;}
+  if(roomOwned&&!options.replayViewer){await returnRoom(true,leaveRun,launchSerial);return;}
   roomHud?.close();localReplay.close();spectatorPlayback.stop();
   core._th15_loop_stop();await save();multiplayerBridge?.close();closeAudio();launched=false;
   emit('exit',{code:0,status:'success'});
@@ -347,9 +351,9 @@ case 'direct-touch':{if(m.type==='cancel'){core._th15_touch_cancel();return {};}
 case 'touch-controls':{const t=m.controls||m;core.eaglerControls=t;if(Number.isFinite(t.touchSensitivity)&&t.touchSensitivity>=100&&t.touchSensitivity<=300&&t.touchSensitivity!==options.touchSensitivity){options.touchSensitivity=t.touchSensitivity;apply();}core._th15_touch_controls(+!!options.touchEnabled,+!!t.fireEnabled,+!!t.focusEnabled,t.bombSerial>>>0,t.escapeSerial>>>0);core._th15_touch_stick(Number(t.joystickX)||0,Number(t.joystickY)||0);return {};}
 case 'thprac-mouse':{if(!options.thpracEnabled||!['down','move','up'].includes(m.type)||![m.x,m.y].every(Number.isFinite))return {};const r=canvas.getBoundingClientRect(),scale=Math.min(r.width/640,r.height/480);if(scale>0)core._th15_thprac_mouse(m.type==='down'?1:m.type==='up'?2:0,(m.x-r.left-(r.width-640*scale)/2)/scale,(m.y-r.top-(r.height-480*scale)/2)/scale);return {};}
 case 'spectator-playback':return spectatorPlayback.command(m);
-case 'return-room':return returnRoom(false);
+case 'return-room':return returnRoom(false,m.leaveRun===true,m.launchSerial);
 case 'playback':if(!launched||options.replayViewer!==true)throw Error('请先打开录像管理器');return localReplay.command(m);
-case 'launch':launchSerial=Number(m.launchSerial)||0;if(!launched){if(roomPreview)core._th15_loop_stop();else await initializeTitle();launched=true;roomPreview=false;apply();first=false;$('#loading').textContent='';if(!runtimeBuild.multiplayer||await multiplayerBridge.launch())core._th15_loop_start();if(runtimeBuild.multiplayer&&options.replayViewer){first=true;emit('first-frame');}if(options.netplaySpectator)spectatorPlayback.start();emit('runtime-info',{renderer:'SDL3 / WebGL2 / C++',architecture:protocol,...runtimeBuild});}return {};
+case 'launch':if(!launched){launchSerial=Number(m.launchSerial)||0;if(roomPreview)core._th15_loop_stop();else await initializeTitle();launched=true;roomPreview=false;apply();first=false;$('#loading').textContent='';if(!runtimeBuild.multiplayer||await multiplayerBridge.launch())core._th15_loop_start();if(runtimeBuild.multiplayer&&options.replayViewer){first=true;emit('first-frame');}if(options.netplaySpectator)spectatorPlayback.start();emit('runtime-info',{renderer:'SDL3 / WebGL2 / C++',architecture:protocol,...runtimeBuild});}return {};
 case 'sync':await save();return {};
 case 'list':return {files:listLocalReplayFiles(core.FS,saveRoot,path)};
 case 'read':return {bytes:Array.from(core.FS.readFile(saveRoot+'/'+path(m.path)))};
@@ -379,9 +383,9 @@ window.addEventListener('pagehide',()=>{clearKeyboard();core?._th15_touch_cancel
 setInterval(()=>{if(launched&&!document.hidden)try{void save().catch(fatal);}catch(e){fatal(e);}},30000);
 const initialized=(async()=>{
  let last=performance.now(),ticks=0,presents=0,maxFrameMs=0;
- core=await createModule({canvas,printErr:console.error,onAbort:reason=>globalThis.__eaglerCrashReporterV1?.fatal(new Error(String(reason)),{source:'wasm-abort'}),onGameFrame(ok,ms,count){if(!ok){fatal(Error(err()));return;}ticks+=count;presents++;maxFrameMs=Math.max(maxFrameMs,ms);roomHud?.frame();multiplayerBridge?.frame();if(!first){first=true;last=performance.now();ticks=0;presents=0;maxFrameMs=0;emit('first-frame');}const now=performance.now();if(now-last>=1000){const p=core._th15_audio_statistics();if(p){const a=Array.from(core.HEAPU32.subarray(p>>>2,(p>>>2)+11));emit('audio-health',{ready:!!a[0],callbacks:a[1],renderedFrames:a[2],errorCode:a[3],queuedFrames:a[4],queuedMs:a[4]*1000/44100,backend:'SDL3',track:a[5],cursor:a[9],musicEnabled:music});}emit('frame-health',{fps:presents*1000/(now-last),simulationFps:ticks*1000/(now-last),maxGapMs:maxFrameMs});last=now;ticks=0;presents=0;maxFrameMs=0;}if(core._th15_phase()===4)void stop().catch(fatal);}});
+ core=await createModule({canvas,printErr:console.error,onAbort:reason=>globalThis.__eaglerCrashReporterV1?.fatal(new Error(String(reason)),{source:'wasm-abort'}),onGameFrame(ok,ms,count){if(!ok){fatal(Error(err()));return;}ticks+=count;presents++;maxFrameMs=Math.max(maxFrameMs,ms);roomHud?.frame();multiplayerBridge?.frame();if(launched&&!first){first=true;last=performance.now();ticks=0;presents=0;maxFrameMs=0;emit('first-frame');}const now=performance.now();if(now-last>=1000){const p=core._th15_audio_statistics();if(p){const a=Array.from(core.HEAPU32.subarray(p>>>2,(p>>>2)+11));emit('audio-health',{ready:!!a[0],callbacks:a[1],renderedFrames:a[2],errorCode:a[3],queuedFrames:a[4],queuedMs:a[4]*1000/44100,backend:'SDL3',track:a[5],cursor:a[9],musicEnabled:music});}emit('frame-health',{fps:presents*1000/(now-last),simulationFps:ticks*1000/(now-last),maxGapMs:maxFrameMs});last=now;ticks=0;presents=0;maxFrameMs=0;}if(core._th15_phase()===4)void stop().catch(fatal);}});
  core.SDL3=core.SDL3||{};if(parent!==window&&parent.__touhouAudioContext)core.SDL3.audioContext=parent.__touhouAudioContext;
- roomHud=createRoomHud?.({module:core,clearKeys:clearKeyboard,onReturn:()=>void stop().catch(fatal)});
+ roomHud=createRoomHud?.({module:core,clearKeys:clearKeyboard,onReturn:()=>void stop(true).catch(fatal)});
  if(roomHud)window.__eaglerRoomHud=roomHud;
  window.Module=core;window.FS=core.FS;globalThis.__eaglerCrashReporterV1?.bindCore(core,{build:runtimeBuild,context:()=>({options})});core.resetBrowserKeyboard=()=>keyboard.clear();
  core.FS.mkdirTree(saveRoot);core.FS.mount(core.IDBFS,{},saveRoot);await sync(true);core.FS.mkdirTree(saveRoot+'/replay');core.FS.mkdirTree(saveRoot+'/autosave');core.FS.symlink(saveRoot,'/save');
