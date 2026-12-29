@@ -1456,8 +1456,9 @@ test('runtime: a solo player keeps the file mount exclusive without Web Locks', 
 // A legacy Runtime registers its package before its iframe can populate
 // IDBFS. Its initial migration can flush files before any product lock.
 function migrationPage() {
-  const indexedDB = new IDBFactory(), storage = new Map(), decisions = [];
+  const indexedDB = new IDBFactory(), storage = new Map(), decisions = [], retirements = [];
   const f = fixture({serviceOptions: {
+    onFrameRetired() {retirements.push(f.runtime.location.href);},
     confirmLegacyMigration(game, signal) {
       return new Promise(resolve => {
         decisions.push({game, signal, resolve});
@@ -1485,7 +1486,7 @@ function migrationPage() {
     });
   }
   const navigated = () => f.navigations.filter(url => url !== 'about:blank');
-  return {...f, legacy, markMigrated, decisions, navigated};
+  return {...f, legacy, markMigrated, decisions, navigated, retirements};
 }
 
 for (const game of ['th08','th10']) {
@@ -1531,6 +1532,7 @@ for (const game of ['th08','th10']) {
     f.event('ready');
     await waitForConfiguration(f);
     f.ack('configure'); await pending;
+    assert.deepEqual(f.retirements,['about:blank'],'Back must not be able to resurrect the first mount');
     assert.equal(f.decisions.length,1);
     assert.equal(f.service.getSnapshot().phase,'prepared');
   });

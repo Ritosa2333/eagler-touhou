@@ -1291,6 +1291,9 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
         await waitForBlankFrame();
         assertOperation();
         if (signal?.aborted) throw new RuntimeSessionSupersededError();
+        // Retire the child history as on normal exit. Otherwise Back can
+        // navigate to the pre-migration document while the new one is saving.
+        options.onFrameRetired?.();
       }
       if (!token) throw new Error('Runtime session is unavailable');
       if (plan.fileOnly) {
