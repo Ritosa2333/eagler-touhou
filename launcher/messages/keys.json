@@ -2517,6 +2517,18 @@
     "id": "room_saveInUse",
     "params": []
   },
+  "room.legacySaveRisk": {
+    "id": "room_legacySaveRisk",
+    "params": []
+  },
+  "room.legacySaveRiskBadge": {
+    "id": "room_legacySaveRiskBadge",
+    "params": []
+  },
+  "room.legacySaveRiskLabel": {
+    "id": "room_legacySaveRiskLabel",
+    "params": []
+  },
   "room.temporarySave": {
     "id": "room_temporarySave",
     "params": []

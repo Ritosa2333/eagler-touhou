@@ -188,4 +188,67 @@ stalledMixed.peers.set(0, {
 await stalledMixed.schedulePeerRecovery(0, false, true);
 assert.equal(timers.shift().delay, 1000, 'a sustained mixed-client stall uses the shorter recovery grace');
 stalledMixed.close();
+
+for (const [flags, replacement, delay] of [[0, false, 2500], [4, true, 1000]]) {
+    timers.length = 0;
+    assert.equal(connect(0, 100, 1, 2, flags), 1);
+    const room = globalThis.__eaglerPeerTransport;
+    room.setRoute('rtc');
+    room.rtcReplaceCapable = replacement;
+    room.peers.set(0, {
+        pc: {connectionState:'connected', iceConnectionState:'connected', close() {}},
+        inputDc: {readyState:'open', bufferedAmount:0}, controlDc: {readyState:'open', bufferedAmount:0},
+        lastInputSentAt: Date.now(), lastReceivedAt: Date.now() - 45_000,
+    });
+    globalThis.__eaglerNetplayLanActive = true;
+    try {
+        await room.schedulePeerRecovery(0, false, true);
+        assert.equal(timers.shift().delay, delay, 'legacy and replacement-capable rooms retain their probes');
+    } finally {
+        room.close();
+        delete globalThis.__eaglerNetplayLanActive;
+    }
+}
+
+// A browser can park a background tab's game loop while its data channels
+// keep draining. The foreground seat must still be able to wait or leave.
+for (const count of [2, 3]) for (const local of [0, 1]) {
+    timers.length = 0;
+    assert.equal(connect(0, 100, local, count, 4), 1);
+    const room = globalThis.__eaglerPeerTransport;
+    const other = 1 - local;
+    const quiet = {
+        pc: {connectionState:'connected', iceConnectionState:'completed', close() {}},
+        inputDc: {readyState:'open', bufferedAmount:0}, controlDc: {readyState:'open', bufferedAmount:0},
+        inputOpen:true, controlOpen:true, lastInputSentAt: Date.now(), lastReceivedAt: Date.now() - 45_000,
+        restartAttempts:0,
+    };
+    room.peers.set(other, quiet);
+    if (count === 3) room.peers.set(2, {pc:{close() {}}, inputOpen:true, controlOpen:true});
+    room.maybeReportRtcReady();
+    assert.equal(room.signal.sent.at(-1).rtcWait, count === 2 ? true : undefined);
+    room.setRoute('rtc');
+    globalThis.__eaglerNetplayLanActive = true;
+    try {
+        await room.schedulePeerRecovery(other, false, true);
+        assert.equal(room.isRecovering(), false, 'a paused peer with draining RTC channels is not a broken route');
+        assert.equal(timers.length, 0);
+        assert.equal(room.disconnected, false);
+        quiet.inputDc.bufferedAmount = 32768;
+        await room.schedulePeerRecovery(other, false, true);
+        assert.equal(timers.length, 1, 'real backpressure still triggers recovery');
+        quiet.inputDc.bufferedAmount = 0;
+        await timers.shift().fn();
+        assert.equal(quiet.restartAttempts, 0, 'the lane drained during the grace period');
+        assert.equal(room.isRecovering(), false);
+        quiet.pc.connectionState = 'disconnected';
+        await room.schedulePeerRecovery(other, false, true);
+        assert.equal(timers.length, 1, 'an actual disconnect still triggers recovery');
+        room.notifyRunDeparture();
+        assert.equal(room.signal.sent.at(-1).type, 'peer-disconnected');
+    } finally {
+        room.close();
+        delete globalThis.__eaglerNetplayLanActive;
+    }
+}
 console.log('browser peer silent recovery: PASS');

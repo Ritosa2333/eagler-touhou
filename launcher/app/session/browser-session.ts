@@ -75,6 +75,7 @@ import {errorText} from '../services/error-text';
 import {launcherBaseUrl, LOBBY_PATH} from '../navigation/addresses';
 import {launcherHomeLocale} from '../navigation/initial-ui-locale';
 import {testFeaturesEnabled} from '../../src/launcher/test-features.mts';
+import type {RoomSaveNotice} from '../components/room/types';
 import type {SettingsActions} from '../components/settings/types';
 import type {InformationDialogId, HostSelection, SurfaceContext, Surface} from '../navigation/surface-navigation';
 
@@ -112,7 +113,7 @@ export interface BrowserNavigationPorts {
 export interface BrowserSessionSnapshot {
   locale: UiLocale;
   runtime: RuntimeSnapshot | null;
-  roomTemporarySave?: boolean;
+  roomSaveNotice?: RoomSaveNotice;
   playerOpen: boolean;
   roomPlayerExpanded?: boolean;
   touchHelpOpen: boolean;
@@ -220,9 +221,10 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       mountedRoomEpoch = room?.room && room.product && current?.epoch != null && current.game === gameIdForProduct(room.product)
         ? room.epoch : undefined;
     }
-    next.roomTemporarySave = current?.temporarySave === true &&
-      current.runtimeVariant === 'multiplayer' && !current.fileOnly && !next.replayViewer &&
+    const roomDocument = current?.runtimeVariant === 'multiplayer' && !current.fileOnly && !next.replayViewer &&
       mountedRoomEpoch !== undefined && mountedRoomEpoch === roomSession?.service.getSnapshot().epoch;
+    next.roomSaveNotice = !roomDocument ? undefined : current.temporarySave ? 'temporarySave'
+      : current.legacySaveRisk ? 'legacySaveRisk' : undefined;
     snapshot = Object.freeze(next);
     syncPlaybackWakeLock();
     for (const listener of listeners) listener(); appShell?.notifyActivityChanged(); gameUpdates?.flush();

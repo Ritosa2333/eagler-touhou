@@ -14,6 +14,7 @@ import { readReactFrontendArtifact } from '../../lib/react-frontend-artifact.mjs
 import { writeRuntimeGeneration } from '../../lib/runtime-generations.mjs';
 import { verifyRuntimeRelease } from '../../lib/runtime-release.mjs';
 import { writeSyntheticRuntimeRelease } from '../support/runtime-release-fixture.mjs';
+import { programFunctions, wasmFixture } from '../../../tests/runtime/sdl-program-fixture.mjs';
 
 const project = fileURLToPath(new URL('../../', import.meta.url));
 const execute = promisify(execFile);
@@ -285,7 +286,14 @@ describe('external conversion preserves the verified source frontend rather than
       entry = manifest.games.th08.runtime;
     const original = resolve(different, entry.root),
       wasm = Object.keys(entry.files).find((name) => name.endsWith('.wasm'));
-    await writeFile(resolve(original, wasm), 'different but hash-verified Runtime fixture');
+    // The alternate program must pass the same executable checks as the
+    // original before the two valid generations can be compared.
+    const alternate = wasmFixture(programFunctions('th08', 'normal'), 'second normal build');
+    const program = await json(resolve(original, 'manifest.json'));
+    program.execution.sha256 = createHash('sha256').update(alternate).digest('hex');
+    assert.notEqual(program.execution.sha256, entry.files[wasm].sha256);
+    await writeFile(resolve(original, wasm), alternate);
+    await writeFile(resolve(original, 'manifest.json'), JSON.stringify(program));
     const generation = await writeRuntimeGeneration({
       site: different,
       root: 'runtime/th08/',
@@ -293,6 +301,7 @@ describe('external conversion preserves the verified source frontend rather than
       entry: 'th08.html',
       names: Object.keys(entry.files),
     });
+    assert.notEqual(generation.generation, entry.generation);
     await rm(original, { recursive: true });
     manifest.games.th08.runtime = {
       root: `runtime/th08/${generation.generation}`,

@@ -8,6 +8,7 @@ export interface SaveHost {
 }
 
 export class RoomSaveBusyError extends Error {}
+export type RoomSaveWriter = ProductLock & {readonly nativeLock: boolean};
 
 // Emscripten reconciles an entire mount, even when the two rooms only
 // changed different languages or files. Lock the database, not a room,
@@ -60,7 +61,7 @@ function claimWriterConnection(factory: IDBFactory, key: string): Promise<IDBDat
   });
 }
 
-export async function reserveSaveWriter(host: SaveHost, key: string): Promise<ProductLock | null> {
+export async function reserveSaveWriter(host: SaveHost, key: string): Promise<RoomSaveWriter | null> {
   let fast: ProductLock | null = null;
   try {
     // Web Locks reject busy requests without queuing. Tabs with different
@@ -71,12 +72,13 @@ export async function reserveSaveWriter(host: SaveHost, key: string): Promise<Pr
       if (!fast) return null;
     }
     const factory = host.indexedDB;
-    if (!factory) return fast;
+    if (!factory) return fast && {...fast, nativeLock: true};
     const db = await claimWriterConnection(factory, key);
     if (!db) {fast?.release(); return null;}
     const controller = new AbortController();
     db.onclose = () => controller.abort();
     return {
+      nativeLock: !!fast,
       signal: controller.signal,
       assert: () => !controller.signal.aborted && (!fast || fast.assert()),
       release() {

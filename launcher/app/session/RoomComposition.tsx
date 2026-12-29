@@ -94,7 +94,7 @@ export function RoomComposition({
         transfer,
         launched: state.runtime?.launched === true,
         previewReady: state.runtime?.roomPreview === true,
-        temporarySave: state.roomTemporarySave,
+        saveNotice: state.roomSaveNotice,
         th09NetworkOverlayOpen: state.th09NetworkOverlayOpen,
         launchStage: state.roomLaunchStage === 'runtime' ? 'preparing' : state.roomLaunchStage,
         checking: room.checkBusy && !(state.runtime?.launched && state.runtime.firstFrame) && !state.runtime?.error,

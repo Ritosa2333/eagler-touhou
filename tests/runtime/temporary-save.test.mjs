@@ -87,7 +87,8 @@ test('a mounted save refuses to flush after losing its writer, even if another r
     getRemoteSet(mount, done) {done(null, 'disk');},
     reconcile(source, target, done) {calls.push([source, target]); done(null);},
   };
-  const host = {__eaglerRoomSaveSignalV1(game, epoch) {
+  const host = {__eaglerRoomSaveSignalV1(game, epoch, guard) {
+    assert.equal(guard, 'reconcile');
     return game === 'th10' && epoch === 7 ? owner.signal : null;
   }};
   const backend = roomSaveBackend(original, host, 'th10', 7);

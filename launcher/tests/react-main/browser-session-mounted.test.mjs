@@ -1735,8 +1735,11 @@ test('actual BrowserLauncher: TH10 old c score alone does not block offline loca
   await until(() => session.getRuntime().getSnapshot().launched,'local game opens with no account');
   assert.match(node('#toastText').textContent,/scoreth10c\.dat/);
   assert.equal(f.outbound.some(m => m.command === 'write' || m.command === 'remove' || m.path === 'scoreth10c.dat'),false);
-  const [legacy] = await api.readLocalManagedFiles('th10','lang_zh-hans',env.window.indexedDB,'scoreth10c.dat');
-  assert.deepEqual([...legacy.bytes],[7,8,9]);
+  // Player controls can still update while IndexedDB completes the read.
+  await React.act(async () => {
+    const [legacy] = await api.readLocalManagedFiles('th10','lang_zh-hans',env.window.indexedDB,'scoreth10c.dat');
+    assert.deepEqual([...legacy.bytes],[7,8,9]);
+  });
 });
 
 test('actual BrowserLauncher: TH10 old c score alone cannot authorize replacing its previous cloud copy', async () => {
@@ -1833,17 +1836,23 @@ for (const choice of ['retry', 'japanese', 'cancel', 'skip']) test('actual Brows
       assert.deepEqual(requests, ['v1/me/cloud-saves','v1/me/cloud-saves/th10/preview']);
     }
     assert.equal(commands().some(cmd => ['write','remove'].includes(cmd)), false);
-    for (const [language, root] of [['ja','jp'], ['lang_zh-hans','chs']]) {
-      const files = await api.readLocalSaveFiles('th10', localNames, language, env.window.indexedDB);
-      assert.deepEqual(await Promise.all(files.map(async file => [file.name, [...new Uint8Array(await file.arrayBuffer())]])),
-        localNames.map(name => [name, originals[root + '/' + name]]));
-    }
-    const [legacy] = await api.readLocalManagedFiles('th10', 'lang_zh-hans', env.window.indexedDB, 'scoreth10c.dat');
-    assert.deepEqual([...legacy.bytes], originals['chs/scoreth10c.dat']);
+    await React.act(async () => {
+      for (const [language, root] of [['ja','jp'], ['lang_zh-hans','chs']]) {
+        const files = await api.readLocalSaveFiles('th10', localNames, language, env.window.indexedDB);
+        assert.deepEqual(await Promise.all(files.map(async file => [file.name, [...new Uint8Array(await file.arrayBuffer())]])),
+          localNames.map(name => [name, originals[root + '/' + name]]));
+      }
+      const [legacy] = await api.readLocalManagedFiles('th10', 'lang_zh-hans', env.window.indexedDB, 'scoreth10c.dat');
+      assert.deepEqual([...legacy.bytes], originals['chs/scoreth10c.dat']);
+    });
   } finally {globalThis.FormData = env.window.FormData;}
 });
 
-test('actual BrowserLauncher: temporary multiplayer saves stay visible without blocking room or gameplay controls', async t => {
+for (const [description, notice, selector, badge] of [
+  ['temporary multiplayer saves', 'temporarySave', '.room-temporary-save', '.temporary-save-badge'],
+  ['legacy multiplayer save warnings', 'legacySaveRisk', '.room-legacy-save-risk', '.legacy-save-risk-badge'],
+]) test(`actual BrowserLauncher: ${description} stay visible without blocking room or gameplay controls`, async t => {
+  const temporary = notice === 'temporarySave';
   const game = 'th10', product = 'th10mp', storageLock = 'eagler:multiplayer-save:/savesth10-multiplayer';
   const navigator = env.window.navigator, previous = Object.getOwnPropertyDescriptor(navigator, 'locks');
   let busy = true, denied = 0, checked = 0;
@@ -1851,7 +1860,7 @@ test('actual BrowserLauncher: temporary multiplayer saves stay visible without b
     if (previous) Object.defineProperty(navigator, 'locks', previous);
     else delete navigator.locks;
   });
-  Object.defineProperty(navigator, 'locks', {configurable: true, value: {
+  Object.defineProperty(navigator, 'locks', {configurable: true, value: temporary ? {
     async request(name, options, run) {
       if (typeof options === 'function') return options({name});
       if (name !== storageLock || !busy) return run({name});
@@ -1860,7 +1869,7 @@ test('actual BrowserLauncher: temporary multiplayer saves stay visible without b
       denied++;
       return run(null);
     },
-  }});
+  } : undefined});
   const f = await mountBrowser({
     ...mountedRoomFixture(game), initial: '/en.html?game=th10mp&mpRoom=1234', socketBoundary: true, autoReady: false,
     fetchBoundary(url) {
@@ -1880,48 +1889,58 @@ test('actual BrowserLauncher: temporary multiplayer saves stay visible without b
     spectators: [], inputDelay: 0, predictionLimit: 8};
   await React.act(async () => {socket.open(); socket.message({type: 'state', room});});
   await until(() => f.native?.envelope, 'room preview started', 15000);
-  assert.equal(denied, 1);
-  assert.equal(checked, 1);
-  await React.act(async () => f.native.emit('ready', {roomPreview: true, temporarySave: true, temporarySaveVersion: 1}));
+  assert.equal(denied, temporary ? 1 : 0);
+  assert.equal(checked, temporary ? 1 : 0);
+  if (!temporary) assert.equal(session.getSnapshot().roomSaveNotice, undefined, 'wait for the mounted program to declare its save behavior');
+  await React.act(async () => f.native.emit('ready', {roomPreview: true,
+    ...(temporary ? {temporarySave: true, temporarySaveVersion: 1} : {})}));
   await until(() => node('#decisionDialog').open || session.room.service.getSnapshot().preparation?.status === 'ready', 'room consent');
   if (node('#decisionDialog').open) await click('#decisionConfirm');
-  await until(() => runtime.getSnapshot().roomPreview, 'temporary preview');
+  await until(() => runtime.getSnapshot().roomPreview, 'room preview');
   const epoch = runtime.getSnapshot().epoch;
-  assert.equal(runtime.getSnapshot().temporarySave, true);
+  assert.equal(runtime.getSnapshot().temporarySave, temporary);
+  assert.equal(runtime.getSnapshot().legacySaveRisk === true, !temporary);
+  assert.equal(session.getSnapshot().roomSaveNotice, notice);
+  assert.equal(env.document.querySelectorAll('.room-temporary-save, .room-legacy-save-risk').length, 1);
   for (const locale of ['zh-CN', 'ja', 'en']) {
     await React.act(async () => session.setLocale(locale));
-    assert.equal(node('.room-temporary-save').textContent, api.translate(locale, 'room.temporarySave'));
-    assert.equal(node('.room-temporary-save').closest('#gameViewport'), null);
+    assert.equal(node(selector).textContent, api.translate(locale, 'room.' + notice));
+    assert.equal(node(selector).closest('#gameViewport'), null);
   }
   assert.equal(node('#mpLeaveRoom').disabled, false);
   assert.equal(node('#mpReady').disabled, false);
   await click('#mpReady');
-  await until(() => socket.sent.some(message => message.type === 'set-ready' && message.ready), 'temporary copy can ready');
+  await until(() => socket.sent.some(message => message.type === 'set-ready' && message.ready), 'save notice does not block ready');
   await React.act(async () => socket.message({type: 'start', serial: 1, room: {...room, phase: 'starting', startSerial: 1,
     seats: room.seats.map(seat => ({...seat, ready: true}))}}));
-  await until(() => runtime.getSnapshot().launched, 'temporary copy can play');
+  await until(() => runtime.getSnapshot().launched, 'save notice does not block launch');
   await React.act(async () => f.native.emit('first-frame'));
   assert.equal(runtime.getSnapshot().epoch, epoch);
-  assert.equal(node('#fullscreenToggle .temporary-save-badge').textContent, api.translate('en', 'room.temporarySaveBadge'));
-  assert.equal(node('#fullscreenToggle').getAttribute('aria-description'), api.translate('en', 'room.temporarySave'));
+  assert.equal(node('#fullscreenToggle ' + badge).textContent, api.translate('en', 'room.' + notice + 'Badge'));
+  assert.equal(node('#fullscreenToggle').getAttribute('aria-description'), api.translate('en', 'room.' + notice));
   await click('.touch-utility-row .game-settings-toggle');
-  assert.equal(node('.game-settings-popover [role="status"]').textContent, api.translate('en', 'room.temporarySave'));
+  assert.equal(node('.game-settings-popover [role="status"]').textContent, api.translate('en', 'room.' + notice));
   await click('.game-settings-exit');
-  await until(() => !runtime.getSnapshot().launched && env.document.querySelector('.room-temporary-save'), 'retained preview is still temporary');
+  await until(() => !runtime.getSnapshot().launched && env.document.querySelector(selector), 'retained preview keeps its save notice');
   assert.equal(runtime.getSnapshot().epoch, epoch);
   await React.act(async () => socket.message({type: 'state', room: {...room, startSerial: 1}}));
   busy = false;
   await React.act(async () => session.room.service.resourcesChanged());
   await until(() => f.native?.envelope?.epoch !== epoch, 'new mount');
+  if (!temporary) {
+    const {game, epoch} = f.native.envelope;
+    assert.ok(env.window.__eaglerRoomSaveSignalV1(game, epoch, 'reconcile'));
+  }
   await React.act(async () => f.native.emit('ready', {roomPreview: true}));
   await until(() => node('#decisionDialog').open || runtime.getSnapshot().roomPreview, 'new preview consent');
   if (node('#decisionDialog').open) await click('#decisionConfirm');
   await until(() => runtime.getSnapshot().roomPreview, 'writable preview');
   await React.act(async () => f.native.emit('ready', {epoch, roomPreview: true, temporarySave: true, temporarySaveVersion: 1}));
-  assert.equal(env.document.querySelector('.room-temporary-save, .temporary-save-badge'), null);
+  assert.equal(session.getSnapshot().roomSaveNotice, undefined);
+  assert.equal(env.document.querySelector('.room-temporary-save, .temporary-save-badge, .room-legacy-save-risk, .legacy-save-risk-badge'), null);
   await click('#mpLeaveRoom');
   await until(() => !session.room.service.getSnapshot().room, 'leave room');
-  assert.equal(session.getSnapshot().roomTemporarySave, false);
+  assert.equal(session.getSnapshot().roomSaveNotice, undefined);
 });
 
 for (const next of ['lang_zh-hans', 'ja']) test('actual BrowserLauncher: TH10 room retries with ' + next + ' before becoming ready', async () => {
@@ -4888,6 +4907,108 @@ test('room start binds the run to its native preload without a second navigation
   assert.equal(socket.closes.length, 0);
 });
 
+for (const nextCode of [null, '8937', '7654']) {
+  test(`TH10 Leave beats the pending return to the old room (${nextCode ?? 'stay in lobby'})`, async t => {
+    const game = 'th10', product = 'th10mp', fixture = mountedRoomFixture(game);
+    const invite = api.encodeRoomInvite({g: product, r: '8937', f: true});
+    const f = await mountSyncedRoom({initial: '/?j=' + invite, ...fixture, actualHistory: true, directoryTransport: true,
+      seedStorage(storage) {
+        storage.values.set(api.gamePreferenceStorageKey(product), JSON.stringify({music: 'none', options: {thpracEnabled: false}}));
+      }});
+    const session = api.getTestSession(), service = session.room.service;
+    await until(() => service.getSnapshot().preparation?.status === 'ready', 'prepared room', 15_000);
+    const lobby = f.sockets[0], localId = new URL(lobby.url).searchParams.get('lobby');
+    const room = {code: '8937', roomInstance: 'instance_8937', playerCount: 2, difficulty: 1, phase: 'running',
+      inputDelay: 0, predictionLimit: 8, startSerial: 2,
+      seats: [{clientId: localId, name: 'A', loadout: 0, ready: true}, {clientId: 'peer', name: 'B', loadout: 1, ready: true}], spectators: []};
+    const state = {type: 'state', roomHandoff: 1, room};
+    const offer = owner => ({type: 'room-handoff-ready', owner, serial: 2, ticket: 'a'.repeat(43), expiresAt: Date.now() + 5000});
+    const accept = owner => ({type: 'room-handoff-result', owner, serial: 2, ok: true});
+    await React.act(async () => {
+      lobby.message(state);
+      lobby.message({type: 'start', serial: 2, room});
+    });
+    await until(() => node('#decisionDialog').open || session.getRuntime().getSnapshot().launched, 'music');
+    if (node('#decisionDialog').open) await click('#decisionConfirm');
+    await until(() => session.getRuntime().getSnapshot().launched, 'started', 15_000);
+    f.native.WebSocket = env.window.WebSocket;
+    const {firstFrame} = connectRoomRuntime(f.native, game, fixture, 'player');
+    await React.act(async () => f.native.emit('first-frame', firstFrame));
+    await until(() => lobby.sent.some(m => m.type === 'prepare-room-handoff'), 'requested game ownership');
+    let engine;
+    await React.act(async () => {
+      lobby.message(offer('game'));
+      engine = f.sockets.at(-1);
+      engine.open();
+      engine.message(state);
+      engine.message(accept('game'));
+      lobby.close(4008, 'room handed off');
+    });
+    if (f.fullscreen) await React.act(async () => env.document.exitFullscreen());
+    else if (session.getSnapshot().roomPlayerExpanded) await React.act(async () => session.togglePlayerFullscreen());
+    await until(() => node('#player').classList.contains('room-workspace'), 'the game stays embedded');
+    if (!nextCode) {
+      const syncs = () => f.outbound.filter(message => message.command === 'sync').length;
+      const before = syncs();
+      f.syncMode = 'fail';
+      await click('.game-settings-toggle');
+      await click('.game-settings-exit');
+      assert.equal(syncs(), before + 1);
+      assert.equal(session.getRuntime().getSnapshot().launched, true, 'a failed save retains the running game');
+      assert.equal(service.getSnapshot().room.roomInstance, room.roomInstance);
+      assert.equal(engine.closes.length, 0);
+      f.syncMode = 'auto';
+    }
+    await click('.game-settings-toggle');
+    await click('.game-settings-exit');
+    await until(() => engine.sent.some(m => m.type === 'prepare-room-handoff'), 'requested lobby ownership');
+    const returned = {...state, room: {...room, phase: 'lobby', seats: room.seats.map(seat => ({...seat, ready: false}))}};
+    await React.act(async () => {
+      engine.message(returned);
+      engine.message(offer('lobby'));
+    });
+    // Depart once before the new connection opens and once after Relay
+    // retires the old one, while the new acknowledgement is still pending.
+    const candidate = f.sockets.at(-1);
+    assert.notEqual(candidate, engine);
+    if (nextCode) await React.act(async () => {
+      candidate.open();
+      engine.close(4008, 'room handed off');
+    });
+    // Follow another invitation as soon as the real Router commits the lobby,
+    // before the pending player exit can normalize the previous room URL.
+    let departed = false, nextLocation;
+    t.onTestFinished(f.router.subscribe(({location}) => {
+      if (departed || location.pathname !== '/lobby.html') return;
+      departed = true;
+      if (nextCode) queueMicrotask(() => {
+        service.enterRoom(product, nextCode, false);
+        nextLocation = f.router.state.location;
+        const next = f.sockets.at(-1);
+        next.open();
+        next.message({...returned, room: {...returned.room, code: nextCode, roomInstance: 'new_instance', startSerial: 0}});
+      });
+    }));
+    await click('#mpLeaveRoom');
+    assert.ok(departed);
+    assert.ok(candidate.closes.some(close => close.reason === 'leave room'));
+    await React.act(async () => {
+      candidate.message(returned);
+      candidate.message(accept('lobby'));
+    });
+    await tick();
+    if (nextCode) {
+      assert.equal(service.getSnapshot().room?.code, nextCode);
+      assert.equal(service.getSnapshot().room?.roomInstance, 'new_instance');
+      assert.equal(f.router.state.location.key, nextLocation.key, 'the prior close cannot rewrite even a same-code invite');
+    } else {
+      assert.equal(service.getSnapshot().room, null);
+      assert.ok(currentUrl().startsWith('/lobby.html'));
+      assert.equal(f.sockets.filter(s => new URL(s.url).searchParams.has('lobby')).length, 3);
+    }
+  });
+}
+
 test('TH08 room buttons use the last choice before and after sending a seat change', async () => {
   const f = await mountSyncedRoom({initial: '/?game=th08mp&mpRoom=1234', ...mountedRoomFixture('th08'), nativeRoomPreview: true});
   const service = api.getTestSession().room.service, socket = f.sockets[0];
@@ -5799,7 +5920,8 @@ for(const failure of ['first frame','gameplay path'])test(`actual BrowserLaunche
  }finally{timers.restore();}
 });
 
-for(const game of multiplayerGames) test(`actual BrowserLauncher: ${game} Return to room restores its native menu and reuses the engine for the next start`,async()=>{
+for (const [game, recovery] of [...multiplayerGames.map(game => [game]), ['th08', 'embedded'], ['th08', 'fullscreen']])
+test(`actual BrowserLauncher: ${game} ${recovery ? recovery + ' reconnecting ' : ''}Return to room restores its native menu and reuses the engine for the next start`,async()=>{
  const product=game+'mp',fixture=mountedRoomFixture(game);
  const f=await mountSyncedRoom({initial:`/?game=${product}&mpRoom=1234`,...fixture,seedStorage(storage){
   storage.values.set(api.gamePreferenceStorageKey(product),JSON.stringify({music:'none',options:{touchEnabled:true,thpracEnabled:false}}));
@@ -5822,7 +5944,34 @@ for(const game of multiplayerGames) test(`actual BrowserLauncher: ${game} Return
  await React.act(async () => f.native.emit('first-frame', firstFrame));
  await until(()=>session.getSnapshot().roomLaunchStage===null,'gameplay path settled');
  assert.equal(session.getSnapshot().roomPlayerExpanded,true,'Start already expands the game for player input');
- if (peer) {
+ if (recovery) {
+  peer.isRecovering = () => true;
+  await until(() => session.getGameplayNetwork().getSnapshot().connection?.reconnecting, 'peer is reconnecting');
+  if (recovery === 'embedded') {
+   await click('#fullscreenToggle');
+   assert.equal(f.fullscreen,null);
+   assert.equal(session.getRuntime().getSnapshot().launched,true,'leaving fullscreen alone keeps the game running');
+   assert.equal(f.outbound.some(message => message.command === 'return-room'),false);
+   const stale = node('#netplayConnectionReturn');
+   await React.act(async () => {
+    peer.isRecovering = () => false;
+    session.getGameplayNetwork().refresh();
+    stale.click();
+   });
+   assert.equal(session.getRuntime().getSnapshot().launched,true,'a stale button cannot exit an already recovered game');
+   peer.isRecovering = () => true;
+   await React.act(async () => session.getGameplayNetwork().refresh());
+  }
+  const button = node('#netplayConnectionReturn');
+  assert.equal(button.textContent,api.translate(session.getSnapshot().locale,'netplay.return'));
+  f.syncMode = 'hold';
+  await React.act(async () => {button.click(); button.click();});
+  await until(() => f.pendingSync.length === 1,'a double click starts a single save while reconnecting');
+  assert.equal(f.outbound.some(message => message.command === 'return-room'),false,'return waits for the save');
+  peer.isRecovering = () => false;
+  f.syncMode = 'auto';
+  await React.act(async () => f.native.respond(f.pendingSync.shift()));
+ } else if (peer) {
   peer.disconnected=true;
   await until(()=>session.getGameplayNetwork().getSnapshot().returnToRoom,'ended connection offers Return to room');
   await click('#netplayConnectionReturn');
@@ -5834,6 +5983,13 @@ for(const game of multiplayerGames) test(`actual BrowserLauncher: ${game} Return
  assert.equal(session.getRuntime().getSnapshot().roomPreview,true);
  assert.equal(session.getRuntime().getSnapshot().epoch,epoch);assert.equal(node('#gameFrame'),frame);
  assert.equal(f.outbound.filter(m=>m.command==='return-room').length,1,'Return ends the failed run even when presentation is already collapsed');
+ if (recovery) {
+  const departure = f.outbound.findLast(message => message.command === 'return-room');
+  assert.equal(departure.leaveRun,true);
+  assert.equal(departure.launchSerial,f.outbound.findLast(message => message.command === 'launch').launchSerial);
+  assert.equal(session.room.service.getSnapshot().seat,0);
+  assert.equal(socket.closes.length,0,'the player stays in the room');
+ }
  assert.equal(f.navigations.length,navigations);assert.equal(f.dataReads.length,reads);
  if (peer) peer.disconnected=false;
  await React.act(async()=>socket.message({type:'state',room:{...room,phase:'lobby',seats:room.seats.map(seat=>({...seat,ready:false}))}}));

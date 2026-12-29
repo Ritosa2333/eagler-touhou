@@ -14,8 +14,6 @@ import {
 } from "../.cache/build/browser/assets/launcher/i18n.mjs";
 
 test("i18n", async () => {
-const index = await readFile(resolveFrontendPackageSource("index.html"), "utf8");
-
 assert.deepEqual(UI_LOCALES, ["zh-CN", "en", "ja"]);
 assert.equal(resolveUiLocale("zh-CN"), "zh-CN");
 assert.equal(resolveUiLocale("zh-TW"), "zh-CN");
@@ -63,14 +61,16 @@ applyStaticTranslations({
 assert.equal(translatedMeta.content, t("site.description"),
   "metadata content must follow the active UI locale");
 
-// These are integration selectors consumed by the i18n owner, not styling locks.
-assert.match(index, /data-ui-app/);
-assert.match(index, /<title[^>]*>东方Project 原作 STG ~ EAGLER TOUHOU<\/title>/);
-assert.match(index, /<meta name="description"/);
+// Check the document a player opens before the client updates its locale.
+for (const [entry, locale] of [["index.html", "zh-CN"], ["en.html", "en"], ["ja.html", "ja"]]) {
+  assert.ok(FRONTEND_PACKAGE_FILES.includes(entry), entry);
+  const html = await readFile(resolveFrontendPackageSource(entry), "utf8");
+  assert.match(html, /data-ui-app/);
+  assert.equal(html.match(/<html\b[^>]*\slang="([^"]+)"/)?.[1], locale, entry);
+  assert.equal(html.match(/<title\b[^>]*>([^<]+)<\/title>/)?.[1], UI_MESSAGES[locale]["site.documentTitle"], entry);
+  assert.match(html, /<meta name="description"/);
+}
 assert.ok(FRONTEND_PACKAGE_FILES.some(path=>path.startsWith('assets/')&&path.endsWith('.js')));
-assert.ok(FRONTEND_PACKAGE_FILES.includes("en.html"),
-  "the English UI must have an independently crawlable document");
-assert.ok(FRONTEND_PACKAGE_FILES.includes('ja.html'), 'Japanese has an independently crawlable document');
 
 console.log(JSON.stringify({ locales: UI_LOCALES, keys: keys.length, catalogs: "PASS", launcherControl: "PASS" }));
 });
