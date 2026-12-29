@@ -152,7 +152,17 @@ with sync_playwright() as p:
               queue.push({due:f+(f>=180&&(!o.asymmetric||target!==0)?o.delay:0),target,wire:worlds[source].inputPacket(target,f,f+1)});
             const due=queue.filter(p=>p.due<=f);queue=queue.filter(p=>p.due>f);
             for(const p of due.reverse())apply(p.target,p.wire);
-            for(const w of worlds)w.ticks(1);
+            for(const w of worlds){
+              w.ticks(1);
+              // A correction can span several host callbacks. Finish its replay
+              // before submitting the next physical input or comparing endpoints.
+              const deadline=performance.now()+30000;
+              while(w.progress()[2]){
+                if(performance.now()>deadline)throw Error('Correction stalled at '+f);
+                w.ticks(1);
+              }
+              if(w.netStatus()[3]!==f+1)throw Error('Forward tick missing at '+f+': '+w.netStatus());
+            }
             }
             if(!pocReady&&f<180&&worlds.every(w=>w.fixtureStatus()[0]===1)){
               if(o.pocCrossing!==null){

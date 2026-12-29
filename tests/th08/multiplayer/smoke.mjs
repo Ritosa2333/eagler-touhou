@@ -152,6 +152,7 @@ window.multiplayerSmoke={
     const ptr=core.mp_fixture_update_optimizations(app,mode);return Array.from(new Uint32Array(core.memory.buffer,ptr,64));},
   worldJournalProbe(mode=0){if(!core.mp_fixture_world_journal||!app)throw Error('Gameplay diagnostic fixture required');
     const ptr=core.mp_fixture_world_journal(app,mode);return Array.from(new Uint32Array(core.memory.buffer,ptr,64));},
+  progress(){return Array.from(new Uint32Array(core.memory.buffer,core.multiplayer_progress(app),6));},
   netStatus(){return Array.from(new Uint32Array(core.memory.buffer,core.multiplayer_netplay_status(app),15));},
   timingStatus(){const net=this.netStatus(),pointer=core.multiplayer_calibration_status?.(app);
     return {host:hostTiming,native:{mode:net[14],delay:net[12]},calibration:pointer?Array.from(new Uint32Array(core.memory.buffer,pointer,32)):null};},
