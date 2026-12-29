@@ -1,7 +1,6 @@
-#include "Versus.hpp"
+#include "BattleInputs.hpp"
 #include <nlohmann/json.hpp>
 #include <algorithm>
-#include <cmath>
 #include <cstring>
 #include <deque>
 #include <map>
@@ -37,8 +36,7 @@ void require(bool ok, const char *error) {
         throw std::runtime_error(error);
 }
 void validate(const Input &input) {
-    require(input.keys <= 2047 && input.direct <= 1 && std::abs(input.x) <= 512 && std::abs(input.y) <= 512,
-            "Invalid TH19 input");
+    require(BattleInputs::valid(input), "Invalid TH19 input");
 }
 void validate(const Match &match) {
     require(match.build.size() == 64 &&
@@ -140,15 +138,12 @@ struct Versus::Impl {
     std::string hello;
     Phase phase = Phase::Hello;
     bool started = false, peerReady = false;
-    Word frame = 0, next = 0, confirmed = 0, remoteEnd = 0, repairs = 0, helloTicks = 0;
+    Word frame = 0, next = 0, confirmed = 0, repairs = 0, helloTicks = 0;
     std::optional<Choice> selected, other;
     std::map<Word, Input> local, remote;
     std::map<Word, Word> hashes, peerHashes, snapshots;
     std::map<Word, Record> records;
-    Input prediction;
-    Word directions = 0, directionStart = 0;
-    std::deque<Word> taps;
-    std::optional<Word> release;
+    BattleInputs battle;
 
     Impl(Match m, Word seat, Send output, Send observer)
         : match(std::move(m)), side(seat), send(std::move(output)), publish(std::move(observer)),
@@ -193,13 +188,11 @@ struct Versus::Impl {
         phase = Phase::Ready;
         frame = 0;
         next = match.delay;
-        remoteEnd = match.delay;
+        require(battle.reset(match, side), "TH19 input history unavailable");
         local.clear();
         remote.clear();
-        for (Word i = 0; i < next; ++i) {
-            local[i] = {};
+        for (Word i = 0; i < next; ++i)
             remote[i] = {};
-        }
         send(packet(2));
         activate();
     }
@@ -229,38 +222,6 @@ struct Versus::Impl {
         p.insert(p.end(), selected->begin(), selected->end());
         send(p);
         finishSelection();
-    }
-    // A direct movement, bomb or pause belongs to one sampled frame only.
-    // Mirror the tap horizon of the browser's RollbackSession.
-    void observe(const Input &input, Word tick) {
-        const Word word = input.direct ? 0 : input.keys & 240;
-        if (input.direct)
-            taps.clear();
-        else if (directions && word != directions) {
-            if (tick - directionStart <= 3) {
-                taps.push_back(directionStart);
-                if (taps.size() > 3)
-                    taps.pop_front();
-            } else
-                taps.clear();
-        }
-        if (word != directions) {
-            directions = word;
-            directionStart = tick;
-        }
-        prediction = {input.keys & ~(4u | 1024u)};
-        release.reset();
-        if (directions && tick - directionStart < 3 && taps.size() == 3 && tick - taps.front() < 32)
-            release = directionStart + 3;
-    }
-    Input predicted(Word tick) const {
-        const auto it = remote.find(tick);
-        if (it != remote.end())
-            return it->second;
-        Input input = prediction;
-        if (release && tick >= *release)
-            input.keys &= ~240u;
-        return input;
     }
     void compare(Word tick) {
         if (!hashes.count(tick) || !peerHashes.count(tick))
@@ -317,11 +278,12 @@ struct Versus::Impl {
             require(tick <= frame + 300, "TH19 input too far ahead");
             if (tick < confirmed)
                 break;
-            require(remote.emplace(tick, input).first->second == input, "Conflicting TH19 input");
-            while (remote.count(remoteEnd)) {
-                observe(remote.at(remoteEnd), remoteEnd);
-                ++remoteEnd;
-            }
+            // T19N can deliver 300 frames ahead, beyond the common history
+            // ring. Keep future samples here until the simulation reaches them.
+            const auto [it, added] = remote.emplace(tick, input);
+            require(it->second == input, "Conflicting TH19 input");
+            if (added && tick < frame)
+                require(battle.receive(tick, input), "Invalid TH19 correction");
             break;
         }
         case 4: {
@@ -353,12 +315,15 @@ struct Versus::Impl {
         }
     }
     bool execute(bool present) {
-        const bool tentative = frame >= remoteEnd;
-        if (tentative && (!match.rollback || frame - confirmed >= 8))
-            return false;
+        const auto received = remote.find(frame);
+        if (received != remote.end() && !battle.core.InputPresent(1 - side, frame))
+            require(battle.receive(frame, received->second), "TH19 input history conflict");
         Record r;
-        r.inputs[side] = local.at(frame);
-        r.inputs[1 - side] = predicted(frame);
+        bool tentative;
+        if (!battle.prepare(frame, r.inputs, tentative)) {
+            require(!battle.timeline.Replaying(), "Missing TH19 replay input");
+            return false;
+        }
         const auto &a = r.inputs[0];
         const auto &b = r.inputs[1];
         const bool safe = match.rollback && th19_rollback_can_predict(a.keys | b.keys);
@@ -382,27 +347,29 @@ struct Versus::Impl {
         r.played = th19_played_frames() != 0;
         if ((frame + 1) % 120 == 0)
             r.hash = th19_network_hash();
+        require(battle.timeline.Finish(battle.core, frame, battle.decision), "TH19 input changed during step");
         records.emplace(frame++, std::move(r));
         return true;
     }
     void reconcile() {
-        // Compare the entire bounded speculative suffix. Several receipts can
-        // change the final predicted hold before the next host iteration.
-        for (Word i = confirmed; i < frame; ++i) {
-            if (records.at(i).inputs[1 - side] == predicted(i))
-                continue;
-            require(snapshots.count(i) && th19_checkpoint_load(snapshots.at(i)), "Expired TH19 checkpoint");
-            for (auto it = snapshots.lower_bound(i); it != snapshots.end(); it = snapshots.erase(it))
+        const auto first = battle.core.RollbackFrame();
+        if (first != Netplay::INVALID_FRAME) {
+            require(snapshots.count(first) && th19_checkpoint_load(snapshots.at(first)), "Expired TH19 checkpoint");
+            require(battle.timeline.Rewind(battle.core, first, 1), "TH19 correction escaped history");
+            for (auto it = snapshots.lower_bound(first); it != snapshots.end(); it = snapshots.erase(it))
                 th19_checkpoint_release(it->second);
-            records.erase(records.lower_bound(i), records.end());
-            const Word end = frame;
-            frame = i;
-            while (frame < end && execute(false)) {
+            records.erase(records.lower_bound(first), records.end());
+            frame = first;
+            while (frame < battle.timeline.ReplayEnd() && execute(false)) {
             }
+            // Corrected input can lead to a resource or pause boundary that
+            // cannot be simulated speculatively. Discard that unplayed tail.
+            const bool stopped = frame < battle.timeline.ReplayEnd();
+            require(battle.timeline.FinishCorrection(battle.core, stopped), "TH19 correction incomplete");
             ++repairs;
-            break;
         }
-        while (confirmed < std::min(frame, remoteEnd)) {
+        const auto through = battle.timeline.Confirmed(battle.core);
+        while (through != Netplay::INVALID_FRAME && confirmed <= through) {
             const auto &r = records.at(confirmed);
             for (const auto sound : r.sounds)
                 th19_rollback_effect_commit(sound);
@@ -414,7 +381,6 @@ struct Versus::Impl {
             const bool done = r.result == 2;
             const auto hash = r.hash;
             records.erase(confirmed);
-            local.erase(confirmed);
             remote.erase(confirmed++);
             if (confirmed % 120 == 0) {
                 hashes[confirmed] = hash;
@@ -458,10 +424,11 @@ struct Versus::Impl {
             auto p = packet(3, 21);
             put(p, 6, next);
             encode(p, 10, input, 3);
-            local[next++] = input;
+            require(battle.capture(next, input), "Invalid TH19 local input");
+            ++next;
             send(p);
         }
-        if (local.count(frame) && execute(present))
+        if (execute(present))
             reconcile();
     }
 };
