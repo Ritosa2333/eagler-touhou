@@ -112,6 +112,8 @@ jobs:
         tests/react-main/shell-links.test.mjs
         tests/react-main/static-entrypoints.test.mjs
         tests/react-main/game-data-picker.test.mjs
+        tests/react-main/game-preparation.test.mjs
+        tests/react-main/runtime-service.test.mjs
         tests/react-main/book-library.test.mjs
     - name: Prepare th04 from a standalone frontend bundle
       run: bun --bun run vitest run --project build tests/react-main/app-shell-build.test.mjs
@@ -119,10 +121,17 @@ jobs:
       run: >-
         bun --bun run vitest run --project unit tests/react-main/metadata-service.test.mjs
         -t 'th16 restores the built-in practice option'
-    - name: Verify installation, replay handoff and th09 spectator admission
-      run: >-
-        bun --bun run vitest run --project unit tests/react-main/browser-session-mounted.test.mjs
-        -t 'first room acknowledgement|importing after directory Create|room installation keeps visible|joining a room with no game|room settings reload overlay|iPhone game import|th02 downloads a saved solo REP|th02 replay import|TH09 native title room start|original warning, fullscreen, ready/configure/ACK launch and native success Exit|TH13 desktop tool rail'
+    - name: Verify launcher startup, storage, rooms and replay handoff
+      shell: bash
+      run: |
+        cases='first room acknowledgement|room installation keeps visible|joining a room with no game|room settings reload overlay'
+        cases+='|importing after directory Create|iPhone game import|th02 downloads a saved solo REP|th02 replay import'
+        cases+='|TH09 native title room start|original warning, fullscreen, ready/configure/ACK launch and native success Exit|TH13 desktop tool rail'
+        cases+='|touch startup:|touch coordinate|offline-first update|warning cancel|same-card reopen'
+        cases+='|cold save export|acquisition-delayed|held package fetch|old file preparation|queued import captured|authenticated file-only'
+        cases+='|published package|import-only installation|mobile book opens|book details read only|Host fallback|original touch-settings|masthead guide'
+        cases+='|direct preload|direct timeout|direct fallback|th075 |room loading'
+        bun --bun run vitest run --project unit tests/react-main/browser-session-mounted.test.mjs -t "$cases"
     - name: Verify installation policy and metadata revalidation
       run: >-
         bun --bun run vitest run --project repository --maxWorkers=1
