@@ -22,7 +22,7 @@ if(ANDROID)
 else()
     add_executable(th20 portable/native/Main.cpp)
 endif()
-target_sources(th20 PRIVATE portable/native/Devices.cpp portable/native/Graphics.cpp
+target_sources(th20 PRIVATE portable/native/Trap.c portable/native/Devices.cpp portable/native/Graphics.cpp
     portable/native/Files.cpp portable/native/System.cpp web/cpp/sdl/FontHost.cpp)
 target_link_libraries(th20 PRIVATE th20_core SDL3::SDL3)
 target_include_directories(th20 PRIVATE "${EAGLER_COMMON_ROOT}/include" portable/native "${WASM_RT_SOURCE}")

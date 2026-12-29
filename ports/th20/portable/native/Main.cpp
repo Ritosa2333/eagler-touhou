@@ -8,8 +8,9 @@
 #include <eagler/presentation/FrameDeadline.hpp>
 #include <eagler/presentation/SdlAndroidLifecycle.hpp>
 #include <eagler/presentation/SdlFullscreen.hpp>
-#include <wasm-rt-impl.h>
 #include <atomic>
+
+extern "C" int th20_run_guarded(w2c_env* host, int (*run)(w2c_env*));
 
 namespace {
 using namespace eagler;
@@ -134,13 +135,9 @@ int play(w2c_env& h) {
     return 0;
 }
 
-int run(w2c_env& host) {
+int run(w2c_env* environment) {
+    auto& host = *environment;
     auto* game = &host.game;
-    const auto trap = wasm_rt_impl_try();
-    if (trap != WASM_RT_TRAP_NONE) {
-        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "TH20 core: %s", wasm_rt_strerror(wasm_rt_trap_t(trap)));
-        return 1;
-    }
     wasm2c_th20_instantiate(game, &host, &host.wasi);
     w2c_th20_0x5Finitialize(game);
     host.error = host.allocate(w2c_env::errorSize);
@@ -176,7 +173,7 @@ int main(int argc, char** argv) {
     wasm_rt_init();
     int result = 1;
     try {
-        result = run(host);
+        result = th20_run_guarded(&host, run);
         if (result) SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "TH20 stopped: %s", SDL_GetError());
     } catch (const std::exception& error) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "TH20 host: %s", error.what());
