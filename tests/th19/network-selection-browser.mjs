@@ -18,12 +18,18 @@ await p.evaluate(async()=>{await second.contentWindow.__TH19_HARNESS.command('la
  for(let i=0;i<42;i++){for(const n of peers)n.pumpSelection(n.selectionTick+17);await Promise.resolve();}
  if(timelines.length)throw Error('selection was recorded');
  });await p.screenshot({path:out+'/selection.png'});
-const result=await p.evaluate(async()=>{
+await p.evaluate(async()=>{
  for(let i=0;i<150;i++){for(let side=0;side<2;side++){const n=peers[side];n.testKeys=(i===2?(side?64:128):0)|(i===15&&side===0?1:0)|(i===25&&side===0?2:0)|(i===40||i===70?1:0);if(n.selecting)n.pumpSelection(n.selectionTick+17);}await Promise.resolve();if(peers.every(n=>n.active))break;}
  if(!peers.every(n=>n.active))throw Error('selection did not finish '+JSON.stringify(peers.map(n=>({frame:n.selectionFrame,own:n.selectionOwn,peer:n.selectionPeer,info:Array.from(n.core.HEAP32.subarray(n.core._th19_network_select_info()/4,n.core._th19_network_select_info()/4+5))}))));
  if(timelines.some(t=>t.length))throw Error('selection input entered replay');
  for(const n of peers)n.testKeys=0;
- for(let i=0;i<180;i++){for(const n of peers)n.pumpRollback(n.lastTick+17);await Promise.resolve();}
+});
+// Each seat renders through SwiftShader. Keep long matches from exhausting
+// a single DevTools evaluation while preserving the same input cadence.
+for(let batch=0;batch<6;batch++)await p.evaluate(async()=>{
+ for(let i=0;i<30;i++){for(const n of peers)n.pumpRollback(n.lastTick+17);await Promise.resolve();}
+});
+const result=await p.evaluate(async()=>{
  const {VersusReplayRunner}=await import('/runtime/replay-session.mjs');
  const report={characters:timelines.map(t=>t.config.characters),selectionFrames:peers.map(n=>n.selectionFrame),recorded:timelines.map(t=>t.length)};
  if(timelines.length!==2||timelines[0].length<120||timelines[0].length!==timelines[1].length)throw Error('Missing confirmed input');
