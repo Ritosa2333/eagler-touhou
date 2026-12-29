@@ -97,9 +97,6 @@ public:
     }
     i32 displayed_gauge(const AsciiContext& context)const{return display_gauge?*display_gauge:context.gauge;}
 #endif
-#if defined(TH_PRESENTATION_AUDIT)
-    const float* audit_presentation_sample(uintptr_t object)const;
-#endif
 private:
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     const i16* display_gauge=nullptr;
@@ -112,9 +109,6 @@ private:
         i32 gauge=0;float blindness_radius=0;u32 blindness_color=0;bool valid=false;
     } presentation_state;
     PopupPresentation score_popup_previous[723]{};
-#if defined(TH_PRESENTATION_AUDIT)
-    u32 score_popup_generation[723]{},time_popup_generation[128]{};
-#endif
     presentation::SnapshotMarker presentation_marker,popup_marker;
     AnmExecutor& executor;
     AnmRenderer& renderer;

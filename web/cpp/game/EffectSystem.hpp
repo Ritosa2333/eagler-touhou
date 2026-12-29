@@ -95,9 +95,6 @@ public:
     EffectState* group(i32 slot){return slot>=0&&slot<effect_pool_layout::shared_fixed_count?&state.objects[effect_pool_layout::fixed_pool_begin+slot]:nullptr;}
     void shift_glows(const Vec3& offset);
     JobResult update();JobResult draw();JobResult draw_alternative();JobResult draw_background();
-#if defined(TH_PRESENTATION_AUDIT)
-    const float* audit_presentation_sample(uintptr_t object)const;
-#endif
 private:
 #if defined(TH_ENABLE_MULTIPLAYER_GAMEPLAY)
     struct PlayerOwner {const Vec3* position=nullptr;DamageRegions* damage=nullptr;bool bound=false;};

@@ -1,6 +1,5 @@
 #include "ItemPool.hpp"
 #include "Presentation.hpp"
-#include "PresentationAudit.hpp"
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 #include "../multiplayer/JournalTouch.hpp"
 #endif
@@ -48,7 +47,6 @@ void point_item_extend_threshold(GameGlobals& values,i32 difficulty)noexcept{
 void ItemPool::snapshot(){if(!presentation_marker.capture())return;for(size_t i=0;i<previous.size();++i){const auto& item=state.items[i];auto& p=previous[i];p.active=item.active!=0;if(p.active){p.position=item.position;p.age=item.timer.current;p.type=item.type;p.visual.capture(item.animation);}}}
 void ItemPool::draw(const Vec2& offset){
     for(auto* p=state.head.next;p;p=p->next){auto& source=p->animation;
-        TH08_AUDIT_SCOPE(Item,p,source.currentTimeInScript.current,u32(p->type));
         if(!presentation::render_only){if(p->position.y<-8){if(p->onscreen){actions.sprite(source,wrapping_add(p->type,182));p->onscreen=0;source.zWriteDisabled=true;}}else if(!p->onscreen){actions.sprite(source,wrapping_add(p->type,172));p->onscreen=1;source.color1.d3dColor=-1;source.zWriteDisabled=true;}}
         if(!presentation::render_only){source.pos={Scalar::add(offset.x,p->position.x),Scalar::add(offset.y,p->position.y),.15f};if(p->position.y<-8){source.pos.y=Scalar::add(8,offset.y);i32 alpha=wrapping_sub(255,((number(8)-number(p->position.y))*number(255)/number(128)).truncate_int());if(alpha<64)alpha=64;source.color1.d3dColor=signed_bits((u32(source.color1.d3dColor)&0xffffffu)|(u32(alpha)<<24));}}
         Vec3 draw_position=p->position;if(presentation::active){const size_t index=size_t(p-state.items);const auto& before=previous[index];const float dx=p->position.x-before.position.x,dy=p->position.y-before.position.y;if(before.active&&before.type==p->type&&p->timer.current>=before.age&&dx*dx+dy*dy<16384.0f)draw_position={presentation::lerp_world(before.position.x,p->position.x),presentation::lerp_world(before.position.y,p->position.y),presentation::lerp_world(before.position.z,p->position.z)};}

@@ -1,6 +1,5 @@
 #include "PlayerShots.hpp"
 #include "Presentation.hpp"
-#include "PresentationAudit.hpp"
 #include "GameMath.hpp"
 namespace th08 {
 namespace {
@@ -26,7 +25,6 @@ void PlayerShots::draw(bool impact,const Vec2& offset,u8 proximity_alpha){
         if(!presentation::render_only)drawn={source.animation.color1,source.timer.current,source.state,source.kind,source.animation.scriptIndex,true};
         PlayerShot copy;PlayerShot* shot=&source;
         if(presentation::render_only){copy=source;shot=&copy;if(drawn.valid&&drawn.state==source.state&&drawn.kind==source.kind&&drawn.script==source.animation.scriptIndex&&drawn.age==source.timer.current)copy.animation.color1=drawn.color;}
-        TH08_AUDIT_SCOPE(PlayerShot,&source,source.timer.current,u32(source.state));
         if(presentation::active){const auto& before=presentation_previous[i];const float dx=source.position.x-before.position.x,dy=source.position.y-before.position.y;if(before.active&&before.state==source.state&&before.kind==source.kind&&source.timer.current>=before.age&&dx*dx+dy*dy<16384.0f){shot->position=lerp_position(before.position,source.position);shot->angle=lerp_angle(before.angle,source.angle);before.visual.apply(shot->animation,shot->animation,presentation::world_alpha);
             if(presentation::render_only&&source.draw==ShotDraw::Laser)for(u32 n=0;n<32;++n)
                 if(before.history[n].x>=-900&&source.history[n].x>=-900&&presentation::VisualSample::close_position(before.history[n],source.history[n]))shot->history[n]=lerp_position(before.history[n],source.history[n]);
