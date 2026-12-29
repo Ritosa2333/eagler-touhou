@@ -11,6 +11,11 @@ struct RuntimePaths {
     std::string assets = "/assets";
     std::string saves;
     std::string font;
+#ifdef TH13_PREPARED_CONTENT
+    std::string language;
+#else
+    std::string language = "/thcrap/th13";
+#endif
 
     std::string asset(const std::string& name) const { return assets + "/" + name; }
     std::string save(const std::string& name) const { return saves.empty() ? name : saves + "/" + name; }
