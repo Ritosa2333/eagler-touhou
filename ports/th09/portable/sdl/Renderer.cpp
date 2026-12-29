@@ -3,6 +3,9 @@
 #endif
 #include "Renderer.hpp"
 #include <eagler/presentation/SdlGameViewport.hpp>
+#ifdef __ANDROID__
+#include <eagler/presentation/AndroidSurface.hpp>
+#endif
 #ifdef EAGLER_NATIVE_TOUCH
 #include <eagler/input/NativeTouch.hpp>
 #endif
@@ -524,6 +527,12 @@ bool Renderer::commit(){if(!pending)return false;TH09_PERF_SCOPE(commit_cost,Gpu
  SDL_GL_SwapWindow(window);
 #else
  if(!SDL_GL_SwapWindow(window)){
+#ifdef __ANDROID__
+  // Pause/resume can replace the window between drawing and swapping. The
+  // main loop pumps lifecycle events before drawing again. Skip this frame
+  // without counting it as presented.
+  if(eagler::presentation::RecoverAndroidSurface())return true;
+#endif
   failure=SDL_GetError();
   return false;
  }
