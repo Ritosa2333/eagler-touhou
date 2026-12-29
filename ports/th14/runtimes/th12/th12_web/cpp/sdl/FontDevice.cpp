@@ -1,4 +1,6 @@
 #include "FontDevice.hpp"
+#include <eagler/io/SdlReadFile.hpp>
+#include <eagler/text/Cp932Table.hpp>
 #include "RuntimePaths.hpp"
 #include "../game/AnmManager.hpp"
 #include "../game/Localization.hpp"
@@ -69,13 +71,12 @@ bool FontDevice::initialize(const FontBitmapTh14* bitmap){
     if(ready)return true;
 #if PORT_TITLE == 14
     if(!bitmap||bitmap->format!=26){error="TH14 text texture format unavailable";return false;}
-    size_t length=0;
-    void* codes=SDL_LoadFile(runtime::asset_path("fonts/cp932.bin").c_str(),&length);
-    if(!codes||length!=65536*2){SDL_free(codes);error="Missing TH14 CP932 decoding table";return false;}
-    const auto* bytes=static_cast<const u8*>(codes);
+    std::vector<u8> bytes;
+    if(!eagler::text::ReadCp932Table([&](const char* path,size_t expected){
+        return eagler::io::ReadSdlFile(runtime::asset_path(path+1).c_str(),bytes,expected)&&bytes.size()==expected;
+    })){error="Missing TH14 CP932 decoding table";return false;}
     cp932.resize(65536);
     for(size_t i=0;i<cp932.size();++i)cp932[i]=u16(bytes[i*2])|(u16(bytes[i*2+1])<<8);
-    SDL_free(codes);
     if(!TTF_Init()){error="Unable to initialize TH14 fonts";return false;}
     const bool translation=Localization::Enabled();
     // Match TH15's localized spell-title font and measured Japanese size.
