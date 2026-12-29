@@ -94,7 +94,7 @@ const sharedHeaders=['audio/WebSfx.hpp','audio/SdlPlayback.hpp','audio/SdlStream
   .map(name=>resolve(netplayRoot,'include/eagler',name));
 sharedHeaders.push(...['LauncherKeyboard.hpp','LauncherGamepad.hpp','SdlWindowInput.hpp']
   .map(name=>resolve(netplayRoot,'include/eagler/input',name)));
-sharedHeaders.push(...touch.inputs);
+sharedHeaders.push(resolve(netplayRoot,'browser/browser-gamepad-input.hpp'),...touch.inputs);
 const headerFiles = dir => readdirSync(dir, {withFileTypes: true}).flatMap(entry =>
   entry.isDirectory() ? ((!multiplayer && (entry.name === 'multiplayer' || entry.name === 'netplay')) ? [] :
     headerFiles(resolve(dir, entry.name))) :
