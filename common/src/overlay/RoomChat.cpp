@@ -39,7 +39,10 @@ float scale = 1;
 bool ready = false, chatAvailable = false, expanded = false, returnRequested = false;
 
 std::optional<unsigned> selecting;
-HudRect routeMenu{};
+HudRect routeMenu{}, leaveButton{};
+bool waitingForPeer = false;
+constexpr char waitText[] = "等待其他玩家输入，恢复后自动继续";
+constexpr char leaveText[] = "退出本局";
 constexpr unsigned pageSize = 6;
 unsigned firstRoute = 0;
 
@@ -150,7 +153,7 @@ bool OpenRouteAt(float x, float y) {
 }
 
 bool HitsChat(float x, float y) {
-    return hits.toggle.Contains(x,y) || hits.history.Contains(x,y) || hits.picker.Contains(x,y) ||
+    return leaveButton.Contains(x,y) || hits.toggle.Contains(x,y) || hits.history.Contains(x,y) || hits.picker.Contains(x,y) ||
            (selecting && routeMenu.Contains(x,y));
 }
 
@@ -188,6 +191,28 @@ void Picker(float width, float density) {
     if (!action.text.empty()) Send(RoomChatAction::Free,action.text);
 }
 
+// Waiting is the default. A held shot or confirm must never activate a
+// newly appeared exit button. Keyboard and pad users keep the room menu.
+void DrawPeerWait() {
+    constexpr auto flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+        ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing;
+    const float center = (canvas.min.x + canvas.max.x) * .5f;
+    ImGui::SetNextWindowPos({center,canvas.min.y + 24 * scale},ImGuiCond_Always,{.5f,0});
+    ImGui::SetNextWindowSize({380 * scale,50 * scale});
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,{10 * scale,6 * scale});
+    ImGui::PushStyleColor(ImGuiCol_WindowBg,ImVec4(.07f,.08f,.10f,.94f));
+    ImGui::Begin("##hud-wait",nullptr,flags);
+    ImGui::SetWindowFontScale(.8f * scale);
+    ImGui::SetCursorPosY(17 * scale);
+    ImGui::TextUnformatted(waitText);
+    ImGui::SetCursorPos({278 * scale,6 * scale});
+    if (ImGui::Button(leaveText,{92 * scale,38 * scale})) returnRequested = true;
+    leaveButton = {ImGui::GetItemRectMin(),ImGui::GetItemRectMax()};
+    ImGui::End();
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar();
+}
+
 void Draw() {
     for (auto& peer : peers) if (peer) peer->hit = {};
     if (auto stats = matchStats.Take()) {
@@ -215,6 +240,7 @@ void Draw() {
         DrawMatchStats(draw,{left,canvas.min.y + scale},scale,*stats,overlay.BoldFont());
         draw.PopClipRect();
     }
+    if (waitingForPeer) DrawPeerWait();
     if (!chatAvailable) return;
     if (selecting) {
         const auto& peer = peers[*selecting];
@@ -242,9 +268,15 @@ void Draw() {
 }
 
 void AttachRoomChat(RoomChatTransport source, std::string path, RoomChatLayout placement) {
+    SetWaitingForPeer(false);
     transport = std::move(source);
     font = std::move(path);
     layout = placement;
+}
+
+void SetWaitingForPeer(bool waiting) {
+    waitingForPeer = waiting;
+    if (!waiting) leaveButton = {};
 }
 
 void SetRoomMatchStats(std::optional<MatchStats> stats) {
@@ -277,6 +309,7 @@ void DetachRoomChat() {
     composer = {};
     view = {};
     matchStats.Update({});
+    SetWaitingForPeer(false);
     ClearRoomPeerLinks();
     ready = chatAvailable = expanded = returnRequested = false;
     chat.ResetScroll();
@@ -293,7 +326,7 @@ void DrawRoomHud(SDL_Window* owner, int x, int y, int width, int height) {
     chatAvailable = available;
     // A live match can precede the room handoff. Wait for the font path before
     // binding the window, since a failed atlas is not retried on the same host.
-    if (font.empty() || (!chatAvailable && !matchStats)) return;
+    if (font.empty() || (!chatAvailable && !matchStats && !waitingForPeer)) return;
     // Retry once on each new window or GL context. The room can stay
     // attached across recreation, but its old pointer captures cannot.
     if (host.Window() != owner || !host.Current()) {
@@ -301,6 +334,8 @@ void DrawRoomHud(SDL_Window* owner, int x, int y, int width, int height) {
         CancelInput();
         hits = {};
         std::string glyphs = "观战回房输入消息发送常用全部登录后可自由发言选择线路直连抖动丢包切换失败继续使用系统当前已至请稍后再试…→";
+        glyphs += waitText;
+        glyphs += leaveText;
         for (const auto& phrase : quickPhrases) glyphs += phrase.text;
         ready = overlay.Open(owner,font,glyphs,true);
     }
@@ -348,7 +383,7 @@ std::uint16_t FilterRoomMenuInput(std::uint16_t held, RoomMenuBindings bindings)
 
 bool HandleRoomChatEvent(const SDL_Event& event) {
     auto* window = host.Window();
-    if (!ready || !window || !chatAvailable) return false;
+    if (!ready || !window || (!chatAvailable && !waitingForPeer && !finger && !mouse)) return false;
     const auto id = SDL_GetWindowID(window);
     if ((event.type == SDL_EVENT_WINDOW_FOCUS_LOST && event.window.windowID == id) ||
         event.type == SDL_EVENT_WILL_ENTER_BACKGROUND) {
@@ -362,14 +397,14 @@ bool HandleRoomChatEvent(const SDL_Event& event) {
     if (nav.keys.confirm && !composer.editing &&
         (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) &&
         BoundToGame(event.key.scancode)) return false;
-    if (event.type == SDL_EVENT_KEY_UP &&
+    if (chatAvailable && event.type == SDL_EVENT_KEY_UP &&
         (event.key.scancode == SDL_SCANCODE_LALT || event.key.scancode == SDL_SCANCODE_RALT)) {
         selecting.reset();
         expanded = !expanded;
         if (!expanded) CancelInput();
         return true;
     }
-    if (!composer.editing && (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP)) {
+    if (chatAvailable && !composer.editing && (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP)) {
         const auto key = event.key.scancode;
         const bool press = event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat;
         if (key == SDL_SCANCODE_TAB && !(event.key.mod & (SDL_KMOD_ALT | SDL_KMOD_CTRL | SDL_KMOD_GUI))) {
@@ -437,8 +472,9 @@ bool HandleRoomChatEvent(const SDL_Event& event) {
             pointer.type = event.type == SDL_EVENT_FINGER_DOWN ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
             pointer.button.windowID = id;
             pointer.button.button = SDL_BUTTON_LEFT;
-            pointer.button.x = x;
-            pointer.button.y = y;
+            // A cancelled touch must not click the button under the finger.
+            pointer.button.x = event.type == SDL_EVENT_FINGER_CANCELED ? -1.f : x;
+            pointer.button.y = event.type == SDL_EVENT_FINGER_CANCELED ? -1.f : y;
             if (pointer.type == SDL_EVENT_MOUSE_BUTTON_UP) finger.reset();
         }
         return overlay.HandleEvent(pointer);
@@ -477,7 +513,7 @@ constexpr SDL_TouchID browserForwardedTouch = static_cast<SDL_TouchID>(-3);
 
 bool HandleBrowserRoomTouch(unsigned type, int id, float x, float y) {
     auto* window = host.Window();
-    if (!ready || !window || !chatAvailable || type > 2) return false;
+    if (!ready || !window || (!chatAvailable && !waitingForPeer && !finger) || type > 2) return false;
     constexpr SDL_EventType events[]{SDL_EVENT_FINGER_DOWN,SDL_EVENT_FINGER_MOTION,SDL_EVENT_FINGER_UP};
     SDL_Event event{};
     event.tfinger.type = events[type];
