@@ -1,4 +1,4 @@
-import {gamePreferenceStorageKey, languagePreferenceStorageKey, sharedTouchPreferenceStorageKey,
+import {gamePreferencesForLocalProfile, gamePreferenceStorageKey, languagePreferenceStorageKey, sharedTouchPreferenceStorageKey,
   type GamePreferenceStorage} from '../../src/launcher/game-preferences.mts';
 import {keyboardStorageKeys} from '../../src/launcher/keyboard-preferences.mts';
 import {gamepadStorageKey} from '../../src/launcher/gamepad-mapping.mts';
@@ -29,9 +29,9 @@ export function selectProfile(storage: GamePreferenceStorage, game: string, useG
     if (!legacy) storage.setItem(key, copying);
     const family = game === 'th075' || game === 'th19' ? game : undefined;
     const suffix = inputSuffix(game, false);
-    const copy = (from: string, to: string) => {
+    const copy = (from: string, to: string, snapshot?: (value: string) => string) => {
       const value = storage.getItem(from);
-      if (value !== null) storage.setItem(to, value);
+      if (value !== null) storage.setItem(to, snapshot ? snapshot(value) : value);
       else storage.removeItem?.(to);
     };
     for (const source of [
@@ -44,7 +44,7 @@ export function selectProfile(storage: GamePreferenceStorage, game: string, useG
     const language = languagePreferenceStorageKey(game);
     const replay = multiplayerReplayAutoSaveStorageKey(game + 'mp');
     if (!legacy) {
-      copy(gamePreferenceStorageKey(globalProfile), local);
+      copy(gamePreferenceStorageKey(globalProfile), local, raw => gamePreferencesForLocalProfile(raw, game));
       copy(languagePreferenceStorageKey(globalProfile), language);
       if (game === 'th09' || game === 'th19') copy(multiplayerReplayAutoSaveStorageKey(globalProfile), replay);
     }

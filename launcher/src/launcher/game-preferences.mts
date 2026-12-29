@@ -183,6 +183,25 @@ function record(value: unknown): StoredRecord | null {
     : null;
 }
 
+// A shared profile used to store one scale for every game. Keep it as the
+// fallback for untouched titles. An explicit null restores that game's default.
+function renderScaleForGame(options: StoredRecord | null, game?: string): GameOptions["renderScale"] {
+  const scales = record(options?.renderScaleByGame);
+  const value = game && scales && Object.hasOwn(scales, game) ? scales[game] : options?.renderScale;
+  return value === 1 || value === 2 ? value : null;
+}
+
+export function gamePreferencesForLocalProfile(raw: string, game: string): string {
+  let saved: StoredRecord | null;
+  try { saved = record(JSON.parse(raw)); } catch { return raw; }
+  const options = record(saved?.options);
+  const scales = record(options?.renderScaleByGame);
+  if (!options || !scales) return raw;
+  if (Object.hasOwn(scales, game)) options.renderScale = renderScaleForGame(options, game);
+  delete options.renderScaleByGame;
+  return JSON.stringify(saved);
+}
+
 function booleanOption(source: StoredRecord | null, name: keyof GameOptions, fallback: boolean): boolean {
   const value = source?.[name];
   return typeof value === "boolean" ? value : fallback;
@@ -201,6 +220,7 @@ function normalizeMusicMode(value: unknown): MusicMode {
 }
 
 export interface NormalizeGamePreferencesContext {
+  renderScaleGame?: string;
   uiLocale?: string;
   touchEnabledByDefault?: boolean;
   thpracAvailable: boolean;
@@ -282,7 +302,7 @@ export function normalizeStoredGamePreferences(
     th03RapidFire: booleanOption(rawOptions, "th03RapidFire", DEFAULT_GAME_OPTIONS.th03RapidFire),
     th03FocusPointEnabled: booleanOption(rawOptions, "th03FocusPointEnabled", DEFAULT_GAME_OPTIONS.th03FocusPointEnabled),
     th03ReducedFlash: booleanOption(rawOptions, "th03ReducedFlash", DEFAULT_GAME_OPTIONS.th03ReducedFlash),
-    renderScale: rawOptions?.renderScale === 1 || rawOptions?.renderScale === 2 ? rawOptions.renderScale : null,
+    renderScale: renderScaleForGame(rawOptions, context.renderScaleGame),
     thpracEnabled: context.thpracAvailable && booleanOption(rawOptions, "thpracEnabled", /^zh(?:-|$)/i.test(context.uiLocale || "") || DEFAULT_GAME_OPTIONS.thpracEnabled),
     thpracTouchControlsEnabled: booleanOption(rawOptions, "thpracTouchControlsEnabled", DEFAULT_GAME_OPTIONS.thpracTouchControlsEnabled),
     magnifierEnabled: booleanOption(rawOptions, "magnifierEnabled", DEFAULT_GAME_OPTIONS.magnifierEnabled),
@@ -382,12 +402,14 @@ export function loadStoredLanguagePreference({
 export function persistStoredGamePreferences({
   storage,
   preferenceId,
+  renderScaleGame,
   preferences,
   language,
   edited,
 }: {
   storage: GamePreferenceStorage | null;
   preferenceId: string;
+  renderScaleGame?: string;
   preferences: Pick<NormalizedGamePreferences, 'options' | 'music' | 'musicPreference' | 'musicPreferenceExplicit'>;
   language: string;
   edited: ReadonlySet<keyof GameOptions | "music" | "language">;
@@ -402,7 +424,9 @@ export function persistStoredGamePreferences({
     const previous = record(readStoredJson(storage, key));
     const options = {...record(previous?.options)};
     for (const name of edited) {
-      if (name !== 'music' && name !== 'language') options[name] = preferences.options[name];
+      if (name === 'renderScale' && renderScaleGame) {
+        options.renderScaleByGame = {...record(options.renderScaleByGame), [renderScaleGame]: preferences.options.renderScale};
+      } else if (name !== 'music' && name !== 'language') options[name] = preferences.options[name];
     }
     const music = edited.has('music') ? {
       music: preferences.musicPreferenceExplicit ? preferences.musicPreference : preferences.music,
