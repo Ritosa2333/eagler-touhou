@@ -427,6 +427,64 @@ void main() {
   );
 
   test(
+    'a prepared desktop install cannot lose its identity or swap a library',
+    () async {
+      final root = await Directory.systemTemp.createTemp('desktop-library-');
+      addTearDown(() => root.delete(recursive: true));
+      final profile = game('th09').settings.runtime(false)!;
+      final folder = Directory(
+        '${root.path}/native-runtime/${profile.product}',
+      );
+      final path = 'bin/${profile.target}${Platform.isWindows ? '.exe' : ''}';
+      final program = File('${folder.path}/$path');
+      await program.create(recursive: true);
+      await program.writeAsBytes([1]);
+      final target = Abi.current().toString().replaceAll('_', '-');
+      Future<DesktopRuntime?> read() => DesktopRuntime.installed(root, profile);
+
+      // Older local builds have neither a release nor a runtime manifest.
+      expect(await read(), isNotNull);
+      await File('${folder.path}/release-manifest.json').writeAsString('{}');
+      expect(await read(), isNull);
+
+      final library = Platform.isWindows ? 'bin/SDL3.dll' : 'bin/libSDL3.so.0';
+      final dependency = File('${folder.path}/$library');
+      final runtime = File('${folder.path}/native-runtime.json');
+      final payloads = {
+        path: [1],
+        library: [2, 3],
+      };
+      await runtime.writeAsString(
+        jsonEncode({
+          'schema': 'eagler-touhou/native-runtime/1',
+          'product': profile.product,
+          'generation': 'ab' * 32,
+          'variants': [
+            {
+              'target': target,
+              'entry': path,
+              'files': [
+                for (final entry in payloads.entries)
+                  {
+                    'path': entry.key,
+                    'bytes': entry.value.length,
+                    'sha256': sha256.convert(entry.value).toString(),
+                  },
+              ],
+            },
+          ],
+        }),
+      );
+      expect(await read(), isNull);
+      await dependency.writeAsBytes([3, 2]);
+      expect(await read(), isNull);
+      await dependency.writeAsBytes(payloads[library]!);
+      expect(await read(), isNotNull);
+    },
+    skip: !Platform.isLinux && !Platform.isWindows,
+  );
+
+  test(
     'Missing or mismatched installs fail before starting the executable',
     () async {
       final root = await Directory.systemTemp.createTemp('native-session-');

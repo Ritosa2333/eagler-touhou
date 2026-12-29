@@ -25,6 +25,13 @@ class DesktopRuntime {
       (words.length == 3 || words.length == 4) &&
       words.every((word) => word is int && word >= 0 && word <= 0xffffffff);
 
+  // Dynamic dependencies next to the executable can load before the host
+  // checks its complete inventory. DATA stays with the resource installer.
+  static final _library = RegExp(
+    r'^bin/[a-z0-9][a-z0-9._+ -]*\.(?:dll|so(?:\.[0-9]+)*)$',
+    caseSensitive: false,
+  );
+
   static String? get _target => switch (Abi.current()) {
     Abi.windowsX64 => 'windows-x64',
     Abi.windowsArm64 => 'windows-arm64',
@@ -105,18 +112,35 @@ class DesktopRuntime {
         // from a previous installation as a capability of this generation.
         const room = 'bin/native-room.json';
         for (final item in variant['files'] as List) {
-          if (item is! Map || item['path'] != room) continue;
+          if (item is! Map || item['path'] is! String) return null;
+          final name = item['path'] as String;
+          if (_library.hasMatch(name)) {
+            final library = File.fromUri(folder.resolve(name));
+            final hash = item['sha256'];
+            if (hash is! String ||
+                item['bytes'] != await library.length() ||
+                !await verifyFileDigest(library.path, hash)) {
+              return null;
+            }
+          }
+          if (name != room) continue;
           if (webRtc != null) return null;
           final profileFile = File.fromUri(folder.resolve(room));
           final size = await profileFile.length();
           if (size > 1024 || item['bytes'] != size) return null;
           final contents = await profileFile.readAsBytes();
-          if (sha256.convert(contents).toString() != item['sha256'])
+          if (sha256.convert(contents).toString() != item['sha256']) {
             return null;
+          }
           final value = jsonDecode(utf8.decode(contents));
           if (value is! Map || value['webRtc'] is! bool) return null;
           webRtc = value['webRtc'] as bool;
         }
+      } else if (await File.fromUri(folder.resolve('release-manifest.json'))
+              .exists() ||
+          await File.fromUri(folder.resolve('deployment.json')).exists()) {
+        // A partially installed release still needs its runtime manifest.
+        return null;
       }
       if (digest != null && !await verifyFileDigest(entry.path, digest)) {
         return null;
