@@ -301,11 +301,11 @@ class _RoomPageState extends State<RoomPage> {
       return;
     }
     _launchedRun = room.snapshot?.serial;
-    unawaited(_launch(room));
+    unawaited(_launch(room, startedRun: _launchedRun));
   }
 
-  Future<void> _launch(RoomSession session) async {
-    if (_launching || _leaving) return;
+  Future<void> _launch(RoomSession session, {int? startedRun}) async {
+    if (_launching || _leaving || session.actOnPreparedSeat()) return;
     setState(() => _launching = true);
     final game = session.game;
     final seat = session.localSeat;
@@ -383,6 +383,15 @@ class _RoomPageState extends State<RoomPage> {
       if (mounted && !_leaving) _notice(context.strings.roomPrepareError);
     } finally {
       if (run != null) session.unbindNativeGame(run, returned: returned);
+      // The runtime or DATA can disappear between verification and launch.
+      // The peer has already received start, even if we never bound the game.
+      if (!returned &&
+          startedRun != null &&
+          !_leaving &&
+          identical(session.game, game) &&
+          session.localSeat == seat) {
+        session.gameReturned(startedRun);
+      }
       if (mounted) {
         setState(() => _launching = false);
         _onRoomStart();

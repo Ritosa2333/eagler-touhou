@@ -213,6 +213,34 @@ void main() {
       expect(controller.canStart, isTrue);
     });
 
+    test('a ready host can request a check after losing the local build', () async {
+      final (:channel, :controller) = await ready((_) async => null);
+      expect(controller.actOnPreparedSeat(), isTrue);
+      expect(channel.of('start'), hasLength(1));
+      channel.incoming.add(challenge('after-removal'));
+      await _settle();
+      expect(channel.of('program-checked').single['ok'], isFalse);
+      _state(channel, room(ready: false, version: 5));
+      await _settle();
+      expect(controller.actOnPreparedSeat(), isFalse);
+      expect(channel.of('start'), hasLength(1));
+    });
+
+    test('withdrawing readiness does not need a working native build', () async {
+      final (:channel, :controller) = await ready((_) async => null);
+      _state(channel, {
+        ...room(),
+        'seats': [
+          {..._participant(_me), 'ready': true},
+          null,
+        ],
+      });
+      await _settle();
+      expect(controller.actOnPreparedSeat(), isTrue);
+      expect(channel.of('set-ready').last['ready'], isFalse);
+      expect(channel.of('start'), isEmpty);
+    });
+
     for (final result in ['match', 'changed', 'missing', 'exception']) {
       test('reports $result only for this ready seat', () async {
         final (:channel, :controller) = await ready((game) async {

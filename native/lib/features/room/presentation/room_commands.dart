@@ -78,6 +78,29 @@ extension RoomCommands on RoomController {
           ) ==
           true;
 
+  // Once ready, the Relay asks both players to verify the agreed program.
+  // Do not require a new local build just to cancel readiness or request that check.
+  bool actOnPreparedSeat() {
+    if (!_supportsProgramCheck || _preparedGeneration == null) return false;
+    return _actOnReadySeat();
+  }
+
+  bool _actOnReadySeat() {
+    final seat = localSeat;
+    if (!connected ||
+        seat == null ||
+        snapshot?.waiting != true ||
+        snapshot?.seats[seat]?.ready != true) {
+      return false;
+    }
+    if (canStart) {
+      _startNativeGame();
+    } else {
+      _send({'type': 'set-ready', 'ready': false, 'nativeRuntime': true});
+    }
+    return true;
+  }
+
   Future<void> prepareNativeGame(NativeRoomBuild build) async {
     final epoch = _epoch;
     final seat = localSeat;
@@ -85,14 +108,7 @@ extension RoomCommands on RoomController {
     final settingsVersion = snapshot?.settingsVersion;
     if (!connected || snapshot?.waiting != true || seat == null) return;
     if (!checkNativeBuild(build)) return;
-    if (snapshot?.seats[seat]?.ready == true) {
-      if (canStart) {
-        _startNativeGame();
-      } else {
-        _send({'type': 'set-ready', 'ready': false, 'nativeRuntime': true});
-      }
-      return;
-    }
+    if (_actOnReadySeat()) return;
     final input = await readInput(
       game,
       restrictMovement: restrictsLocalMovement,

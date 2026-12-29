@@ -59,6 +59,7 @@ class RoomSession extends ChangeNotifier {
   void setStartupRoute(String route) => controller.setStartupRoute(route);
   bool get canStart => controller.canStart;
 
+  bool actOnPreparedSeat() => controller.actOnPreparedSeat();
   bool checkNativeBuild(NativeRoomBuild build) =>
       controller.checkNativeBuild(build);
   Future<void> prepareNativeGame(NativeRoomBuild build) =>
