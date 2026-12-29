@@ -1,0 +1,5 @@
+libdatachannel.patch
+libjuice.patch
+websocket-only.patch
+
+以上补丁按对应上游项目的 MPL-2.0 许可提供。

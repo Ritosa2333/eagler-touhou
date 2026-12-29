@@ -35,7 +35,7 @@ External 发布验证器按语言声明识别 th075 的站点语言 ZIP，逐项
 
 日本 TLS 桥接 PID 29801、香港 CF TURN 代理 PID 1868 保持运行，TURN 服务沿原生命周期工作。正式进程加载 Best 与 1145 的 STUN 声明，上海节点已退出当前候选配置。正式服务切换使用独立的 systemd 覆盖文件，原服务源文件与配置保留为回退资料。
 
-WS 与 RTC 生命周期见[联机架构](../../docs/architecture/netplay.md)。信令断线保留已建立的 RTC 对局；大厅、席位和旁观属于房间进程。TURN 选择发布链和上海节点移除见 [TURN 选择同步](../turn-fallback-20261028/README.md)。
+WS 与 RTC 生命周期见[联机架构](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/docs/architecture/netplay.md)。信令断线保留已建立的 RTC 对局；大厅、席位和旁观属于房间进程。TURN 选择发布链和上海节点移除见 [TURN 选择同步](../turn-fallback-20261028/README.md)。
 
 ## 证据
 

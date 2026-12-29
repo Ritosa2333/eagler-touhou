@@ -70,7 +70,7 @@ const entries = [
   ['runtime-program-sw.js', false],
   // Bounded read-only compatibility for previously published game packs and
   // storage. These remain network-addressable until the retirement conditions
-  // in compat/README.md are met, but they are not part of the App Shell.
+  // in docs/dev/web.md#兼容入口 are met, but they are not part of the App Shell.
   ['legacy/legacy-game-pack.mjs', false],
   ['legacy/legacy-import-storage.mjs', false],
   ['legacy/legacy-package-adapter.mjs', false],

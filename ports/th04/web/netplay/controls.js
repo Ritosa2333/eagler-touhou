@@ -10,7 +10,7 @@ export let gamepadStatus='手柄：连接后按一下按钮';
 export function gamepadBits(){
   if(document.hidden||!document.hasFocus())return 0;
   if(!window.isSecureContext||!navigator.getGamepads){
-    gamepadStatus='手柄不可用：浏览器需要安全上下文；局域网 HTTP 的设置方法见 LAN-试玩说明。键盘仍可使用。';return 0;
+    gamepadStatus='手柄不可用：浏览器需要安全上下文；局域网 HTTP 的设置方法见 README-UPSTREAM.md 的「LAN 试玩说明」。键盘仍可使用。';return 0;
   }
   let pads;
   try{pads=Array.from(navigator.getGamepads()).filter(p=>p?.connected);}

@@ -1,8 +1,8 @@
 # 原生平台架构与验证记录 | 2026 年 12 月 14 日
 
-本页保留[当时的架构审查](https://github.com/Ritosa2333/eagler-touhou/blob/bed7e99a75b07d6419fccf79e1ef78e644eb80ab/docs/architecture/native-platforms-details.md)。表内的优先级、待办、设备范围和“三端”均按当时的原生版本理解。后续开发见[多平台宿主与交付](../../docs/architecture/native-platforms.md)。
+本页保留[当时的架构审查](https://github.com/Ritosa2333/eagler-touhou/blob/bed7e99a75b07d6419fccf79e1ef78e644eb80ab/docs/architecture/native-platforms-details.md)。表内的优先级、待办、设备范围和“三端”均按当时的原生版本理解。后续开发见[多平台宿主与交付](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/docs/architecture/native-platforms.md)。
 
-[各作共用约定](../../docs/architecture/native-platforms.md) | [结构图](#结构与依赖) | [工程取舍](#工程选择与代价) | [逐项进度](#当前问题与进度) | [验证记录](README.md)
+[各作共用约定](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/docs/architecture/native-platforms.md) | [结构图](#结构与依赖) | [工程取舍](#工程选择与代价) | [逐项进度](#当前问题与进度) | [验证记录](README.md)
 
 ## 审查范围
 
@@ -42,7 +42,7 @@ flowchart TD
 | 原生服务 | [NativeRoomTransport](../../common/include/eagler/netplay/NativeRoomTransport.hpp)、[NativeRoomSocket](../../common/include/eagler/netplay/NativeRoomSocket.hpp)、[NativeLobby](../../common/include/eagler/netplay/NativeLobby.hpp)、[NativeRuntime](../../common/include/eagler/io/NativeRuntime.hpp) | 封装 SDK、工作线程、房间和制品读取。大厅与观战服务可独立构建，大厅接口公开依赖 JSON，传输接口使用标准 C++ 类型。 |
 | 构建与安装 | [common CMake](../../common/CMakeLists.txt)、[编译策略](../../common/cmake/NativeCompiler.cmake)、[安装](../../common/cmake/NativeRuntime.cmake) | 按目标工具链组装依赖、程序与许可文件，记录实际入口及目标架构。 |
 
-th08、th10、th12、th13、th14、th15、th17 两版、th16 及 th09 已有独立游戏库目标，th12 另有 `th12_sdl_host`。th08、th09、th10、th14、th15 的本地化与资源读取通过宿主接口接入。SDL 宿主默认开启，关闭选项用于独立编译核心、检查目标工具链和依赖边界。[核心编译](../../docs/adaptation/build.md#独立核心检查) | [th08 目标](../../ports/th08/CMakeLists.txt) | [th09 目标](../../ports/th09/CMakeLists.txt) | [th10 目标](../../ports/th10/CMakeLists.txt) | [th15 目标](../../ports/th15/CMakeLists.txt)
+th08、th10、th12、th13、th14、th15、th17 两版、th16 及 th09 已有独立游戏库目标，th12 另有 `th12_sdl_host`。th08、th09、th10、th14、th15 的本地化与资源读取通过宿主接口接入。SDL 宿主默认开启，关闭选项用于独立编译核心、检查目标工具链和依赖边界。[核心编译](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/docs/adaptation/build.md#独立核心检查) | [th08 目标](../../ports/th08/CMakeLists.txt) | [th09 目标](../../ports/th09/CMakeLists.txt) | [th10 目标](../../ports/th10/CMakeLists.txt) | [th15 目标](../../ports/th15/CMakeLists.txt)
 
 宿主导出使用共用 `EAGLER_WASM_EXPORT`，按 Wasm 目标启用属性，兼容 Emscripten 与 WASI。原生编译使用普通 C++ 声明。th08、th10 两版的 Web 构建将共用头纳入缓存指纹与输入清单。[导出边界与回归](README.md#宿主导出与编译器边界)
 
@@ -91,7 +91,7 @@ Relay 维护房间成员、座位、准备、开局、观战和结算状态。We
 - 前端和局内都将动作交给当前持有者。Relay 继承发言身份与权限，两端收到成功回执后切换转发对象。凭据无效或旧连接仍有发言请求在途时，原连接继续服务。
 - Web 作品通过产品目录声明房间连接归游戏。游戏文档建立候选连接，前端和局内聊天共用房间会话。游戏文档异常退出后，前端按原成员身份重新进入并报告本局已退出。每作先以实际资源验收对局与回房，再开启交接。
 - Flutter 房间会话处理回房回执。Android 用 Binder 转发房间动作和更新，合并同次启动的进程死亡通知与 Activity 结果。Windows 和 Linux 确认运行包的兼容身份后，通过子进程管道交换开局参数与房间消息。旧连接先关闭时，启动器最多暂存本局一条尚未发送的聊天，接管成功后转交。
-- Android 同包分别加载 th10 单人、多人运行库，复用同一份 DATA、SDL、ImGui 和触控。th09 与 th10mp 共用房间宿主、聊天、TLS 和网络依赖。各作适配自己的开局参数、就绪信号和聊天位置。[Android 构建](../../common/android/README.md)
+- Android 同包分别加载 th10 单人、多人运行库，复用同一份 DATA、SDL、ImGui 和触控。th09 与 th10mp 共用房间宿主、聊天、TLS 和网络依赖。各作适配自己的开局参数、就绪信号和聊天位置。[Android 构建](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/common/android/README.md)
 - 桌面启动服务创建存档目录，按音乐设置传参。Windows th09 已验证仅有 DATA、另有 19 首 OGG 都能启动，损坏的 OGG 仍会报错。测试使用虚拟音频设备。
 
 Windows x64 本地两席通过 Flutter 启动服务和测试 Relay 验过 th09、th10mp 的开局、交接前后发言、正常退出及单端进程终止后回原座发言。此轮仅用本机 UDP，直连失败时测试服务没有 Swarm 配额，跨网结果单列。
@@ -114,13 +114,13 @@ th10mp 桌面联机可在启动器的触控设置中开启浮层，开局后点�
 
 原生游戏沿用启动器的手柄分席与映射。未启用自定义配置时走 SDL 默认路径。自定义配置按设备标识和同型号序号分席，失焦或断开后先回中再接受输入。th09 本地双人使用一个键盘和一个自定义手柄时，各自只控制所选席位，换席后随配置重新加载。
 
-Web 首次打开邀请时，按路由已确认的地址恢复房间，避开补齐浏览器返回历史时的临时地址。结算或换局时清掉旧暂停浮层。th128 的本地合作版已验过双人开局、重开、观战中途加入、回放和原房间返回，观众和玩家保存的录像一致。[验证入口](../../ports/th128-mp/README.md#测试入口)
+Web 首次打开邀请时，按路由已确认的地址恢复房间，避开补齐浏览器返回历史时的临时地址。结算或换局时清掉旧暂停浮层。th128 的本地合作版已验过双人开局、重开、观战中途加入、回放和原房间返回，观众和玩家保存的录像一致。[验证入口](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/ports/th128-mp/README.md#测试入口)
 
 th06、th07、th075、th08、th11、th12、th13、th14、th15、th17 已接入同一套 Web 交接。十作均验过实战、游戏接手连接、正常退出及文档中断后的原座位恢复。th06、th075、th12、th13 通过 ZIP 导入，其余使用 DATA。th075 用正式大厅生成的六位房号开局，正常退出与文档中断后均能在原房间继续发言。th13 在测试版入口验收，主动回房关闭正在运行的对局，正常结算沿既有末尾状态发布路径。th12、th15 的网页构建显式选择共用房间协议和浏览器传输。
 
 已接入统一原生准备的入口采用这条链路：选择本机包 → 校验产品、架构、入口和文件 → 取得本机兼容身份 → Ready/Start 与游戏握手 → 加载资源 → 帧零准入 → 实战。接入范围见[进度表](#当前问题与进度)。Web 沿现有 Runtime 清单、托管配置和单线程 Wasm 启动。[准备职责](#运行包身份与兼容版本)
 
-实战输入在游戏采样点进入本作录像与联机会话。各作推进或恢复世界，确认后的声音、观战输入和录像沿各自输出前沿提交。渲染使用当前状态，固定逻辑步进与显示节拍分别计时。全速回放消费同一录制输入，实战帧时包含宿主实际工作。[联机时钟](../../docs/architecture/netplay.md) | [呈现契约](../../docs/adaptation/presentation.md)
+实战输入在游戏采样点进入本作录像与联机会话。各作推进或恢复世界，确认后的声音、观战输入和录像沿各自输出前沿提交。渲染使用当前状态，固定逻辑步进与显示节拍分别计时。全速回放消费同一录制输入，实战帧时包含宿主实际工作。[联机时钟](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/docs/architecture/netplay.md) | [呈现契约](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/docs/adaptation/presentation.md)
 
 th08、th10 和 th10mp 的桌面录像入口默认从首个有效关卡播放，显式选关沿用本作编号，关卡不存在时报告错误。th10 两版沿用 Web 的标题就绪条件。读取前以 60 Hz 推进标题，进入录像后按所选速度播放。Windows 后台复验中，普通版 Extra 播完 39,112 帧，末分 864,641,590。多人录像播完 2,499 帧，2,500 行游标、画面状态和玩法哈希与 Linux 基线一致。后台全速回放的实战工作时长 P99 分别为 7.02 ms 和 0.82 ms，分别有 65 和 1 个采样达到 16.67 ms。显示器呈现节拍待验。
 
@@ -139,7 +139,7 @@ th08、th10 和 th10mp 的桌面录像入口默认从首个有效关卡播放，
 
 Android 接入采用[现有 Flutter 启动器](https://github.com/Ritosa2333/eagler-touhou/tree/native/flutter/native)，在同一 App 内用独立游戏进程运行各作 SDL 宿主。进程组织属于 Android 宿主，游戏核心继续供各平台复用。
 
-运行库目录由 Gradle、CMake 和安装后的宿主共用，Flutter 从中生成可用设置。房间模式使用统一参数，th10 触控回执沿用旧目录。[目录和接入](../../common/android/README.md)
+运行库目录由 Gradle、CMake 和安装后的宿主共用，Flutter 从中生成可用设置。房间模式使用统一参数，th10 触控回执沿用旧目录。[目录和接入](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/common/android/README.md)
 
 五库 APK 在 arm64、x64 均通过运行库、设置和调试符号校验。arm64 包加入 th11 后增加约 1.66 MiB。th08、th11 优先读取原生包合并码表的 CP932 部分，独立目录也支持单表。Web 沿用单表。
 
@@ -147,17 +147,17 @@ Android 11 的 TYH212U 用五库测试包导入 th11 DATA，进入 Normal 一面
 
 四库 arm64 APK 已通过安装验证。Android 11 上，th08 锁 60 Hz 在一面切出后恢复，th09 锁 60 Hz 与 th10 请求 90 Hz 在标题熄屏后恢复。三作均重建 Surface，在原进程恢复绘制并正常返回启动器。多人局中恢复、系统回收及实际显示间隔仍需独立验收。
 
-Android 按作品合包，游戏和 ImGui 共用 `libSDL3_ttf.so` 内的 SDL_ttf、FreeType 与 HarfBuzz。FreeType 的导出表随固定版 SDL_ttf 维护，HarfBuzz 只供库内使用。th08、th09、th10、th10mp 在 arm64 和 x64 均已按 APK 的 Build ID 核对未剥离符号，两款联机运行库共用一份 OpenSSL。字体合并使 arm64 四库包从 83,426,045 字节降至 74,511,167 字节。x64 仍待设备验收。[构建与检查](../../common/android/README.md)
+Android 按作品合包，游戏和 ImGui 共用 `libSDL3_ttf.so` 内的 SDL_ttf、FreeType 与 HarfBuzz。FreeType 的导出表随固定版 SDL_ttf 维护，HarfBuzz 只供库内使用。th08、th09、th10、th10mp 在 arm64 和 x64 均已按 APK 的 Build ID 核对未剥离符号，两款联机运行库共用一份 OpenSSL。字体合并使 arm64 四库包从 83,426,045 字节降至 74,511,167 字节。x64 仍待设备验收。[构建与检查](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/common/android/README.md)
 
 作品专用许可随构建目标登记。单独构建 th08 时，构建图与许可目录均不依赖 th10。[Android 构建入口](../../common/android/CMakeLists.txt)
 
-刷新率声明归 Android 宿主，交付按实际扫描时间验收。正式默认采用 SDL3、GLES3、交换间隔 1，由同步交换负责节拍，宿主跳过软件限帧。Windows 使用交换间隔 0，Web 沿浏览器呈现。共用入口核验请求值，GLX 无控制扩展的离屏环境使用软件节拍。[呈现约定](../../docs/adaptation/presentation.md#原生画面提交) | [宿主约定](../../common/android/README.md)
+刷新率声明归 Android 宿主，交付按实际扫描时间验收。正式默认采用 SDL3、GLES3、交换间隔 1，由同步交换负责节拍，宿主跳过软件限帧。Windows 使用交换间隔 0，Web 沿浏览器呈现。共用入口核验请求值，GLX 无控制扩展的离屏环境使用软件节拍。[呈现约定](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/docs/adaptation/presentation.md#原生画面提交) | [宿主约定](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/common/android/README.md)
 
-Android 关闭同步时，th08、th10、th10mp 和 th11 共用合成期限调度。th09 沿用回滚时钟的相位校正，避免重复等待。高刷新率和取消垂直同步分别设置。[启动与呈现](../../common/android/README.md)
+Android 关闭同步时，th08、th10、th10mp 和 th11 共用合成期限调度。th09 沿用回滚时钟的相位校正，避免重复等待。高刷新率和取消垂直同步分别设置。[启动与呈现](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/common/android/README.md)
 
 TYH212U 上，th10 在 60、90 Hz 均测得低于同机 osu! 对照的输入延迟，60 Hz 跨次启动仍可能多等一个刷新周期。该机已验证短时连续拖动和三次后台恢复，恢复后仍偶见长帧。其他作品和机型待实测。[旧机触控与恢复记录](../android-input-latency-20261210/tyh-sampling/README.md) | [同机输入对照](../android-input-latency-20261210/osu-comparison/README.md) | [输入测量与候选代价](../android-input-latency-20261210/README.md) | [非同步实验与 Swappy 归档](../android-unsynchronized-20261208/README.md)
 
-th10 Android 的帧时间浮层复用触控 ImGui，显示实际扫描间隔及最近 3 秒的峰值、长间隔次数。采样归渲染线程，后台恢复重置历史，文件诊断结束不关闭窗口仍在使用的时间戳。平台不提供实际显示时间时明确标记。[开关与采样约定](../../common/android/README.md)
+th10 Android 的帧时间浮层复用触控 ImGui，显示实际扫描间隔及最近 3 秒的峰值、长间隔次数。采样归渲染线程，后台恢复重置历史，文件诊断结束不关闭窗口仍在使用的时间戳。平台不提供实际显示时间时明确标记。[开关与采样约定](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/common/android/README.md)
 
 资源导入、设置、存档管理与大厅沿启动器现有入口。游戏进程持有模拟、绘制、音频与对局传输。共用生命周期接收 SDL 前后台和设备重置通知，由游戏线程清输入、重置节拍并暂停或恢复音频。设备重置后退出本次运行。保存、系统回收与联机恢复按入口实测。[共用生命周期](../../common/include/eagler/presentation/SdlAndroidLifecycle.hpp)
 
@@ -201,7 +201,7 @@ Android 统一使用全屏、高像素密度窗口，布局预览和游戏都按
 
 设置面板所消费的按键持有到松开，避免同帧再次触发游戏暂停。鼠标与触摸分别标识，鼠标沿同一视口换算后交给原有练习器。
 
-帧时记录覆盖录像和普通游戏。`work_ns` 是主线程一轮墙钟工作耗时，包含逻辑、绘制提交、触控、音频及交换阻塞；宿主主动限帧另计，当前直接 SDL 交换的历史兼容列 `pacing_wait_ns` 为 0。同步交换阻塞需结合逐帧交换起止时间分析。它不代表异步 GPU 完成时间，其他 GL 调用也可能等待缓冲，不能仅扣除交换调用就认定得到实际执行耗时。纹理上传、读回、绘制批次与编译计数逐帧记录，提交次数、玩家位置、缩放和平移、低速键状态用于对应实际操作。Android 可选诊断另采集回调起点、逐帧 EGL 完成、合成锁存和显示时间，缺失值单独标记，Android 11 已实测。进入后台结束本段采集，避免跨表面恢复混算；回调到显示的差值不能代替触摸到发光延迟。Android 私有启动快照的 `diagnostics` 可启用 `frameTimes`、`unpacedReplay`，并以 `replayStage` 显式传入现有 `--stage`。Web 由共用回放层检查元数据、确定关卡，再调用底层；游戏层默认行为不变。[设备验收入口](../../common/android/README.md)
+帧时记录覆盖录像和普通游戏。`work_ns` 是主线程一轮墙钟工作耗时，包含逻辑、绘制提交、触控、音频及交换阻塞；宿主主动限帧另计，当前直接 SDL 交换的历史兼容列 `pacing_wait_ns` 为 0。同步交换阻塞需结合逐帧交换起止时间分析。它不代表异步 GPU 完成时间，其他 GL 调用也可能等待缓冲，不能仅扣除交换调用就认定得到实际执行耗时。纹理上传、读回、绘制批次与编译计数逐帧记录，提交次数、玩家位置、缩放和平移、低速键状态用于对应实际操作。Android 可选诊断另采集回调起点、逐帧 EGL 完成、合成锁存和显示时间，缺失值单独标记，Android 11 已实测。进入后台结束本段采集，避免跨表面恢复混算；回调到显示的差值不能代替触摸到发光延迟。Android 私有启动快照的 `diagnostics` 可启用 `frameTimes`、`unpacedReplay`，并以 `replayStage` 显式传入现有 `--stage`。Web 由共用回放层检查元数据、确定关卡，再调用底层；游戏层默认行为不变。[设备验收入口](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/common/android/README.md)
 
 双指缩放与触点换算沿 Web 行为，灵敏度按玩家的屏幕位移核对。同样的滑动在缩放前后应产生基本一致的屏幕位移，游戏坐标随倍率换算。移动距离与触控至显示的延迟分别测量，并比较持续游玩前后的响应。实测输入与结果见[Web 缩放对照](../touch-controls-20261206/web-zoom-response.json)。
 
@@ -261,7 +261,7 @@ Web 使用单线程，原生优先多线程。垂直同步在 Windows 默认关�
 ## 新平台接入路径
 
 1. 选择一个已能对照的作品和模式，先检查游戏库与宿主实际依赖。th10、th12、th15、th17 提供现有构建边界，th06、th07 提供移动平台入口参照。
-2. 用目标 x64 或 arm64 工具链准备 SDL、图形、音频与联网依赖，复用公共编译和安装目标。固定宽度格式与宿主布局分开验证。[构建入口](../../docs/adaptation/build.md#原生目标与数据布局)
+2. 用目标 x64 或 arm64 工具链准备 SDL、图形、音频与联网依赖，复用公共编译和安装目标。固定宽度格式与宿主布局分开验证。[构建入口](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/docs/adaptation/build.md#原生目标与数据布局)
 3. 在本作宿主接入文件、字体、存档、输入、画面和音频，补目标平台的前后台、内存与资源恢复事件。原生任务按上述所有权交接。
 4. 通过现有发布清单和原生准备绑定本机制品。核对真实依赖与应用布局，再选择已经行为验证的兼容参照。[运行包](#运行包身份与兼容版本)
 5. 全速播完真实录像并核对现有状态，单独测正常节拍实战帧时；实际房间覆盖开局、观战、结算、断线、保存和退出。受影响的 Web 继续验单线程路径。[完成条件](#推进与验收)
@@ -274,7 +274,7 @@ ReallyPortable th07 的参考版本固定为已登记提交。它在同一组游
 
 工具链随配套 SDK 选择，验收登记实际编译器、CRT 和运行库，复用 CMake 缓存时核对工具链路径。当前 Windows 完整宿主以已验收的 MinGW-w64 SDK 为基线，Visual Studio 预设检查 MSVC 核心可移植性，用于发现游戏核心中的编译器专用操作。完整程序分别验收依赖和设备运行。[SDK 与线程退出](README.md#工具链线程局部对象) | [当前构建](README.md#th14-共用修复与来源历史)
 
-本地 th09 的 Windows 构建补充工具链、运行库、输入及房间退出方面的经验。复用这些约定时核对目标架构、依赖版本及实际行为。[th09 开发指南](../../ports/th09/docs/DEVELOPMENT.md#windows-原生构建) | [回放与房间记录](../th09-windows-native-20261128/README.md)
+本地 th09 的 Windows 构建补充工具链、运行库、输入及房间退出方面的经验。复用这些约定时核对目标架构、依赖版本及实际行为。[th09 开发指南](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/ports/th09/docs/DEVELOPMENT.md#windows-原生构建) | [回放与房间记录](../th09-windows-native-20261128/README.md)
 
 ### 共享边界与线程
 
@@ -302,7 +302,7 @@ Web 构建明确选择浏览器可用的共用网络单元，桌面辅助器由�
 
 Web 以浏览器兼容性和稳定性为准选择单线程 wasm32 与非共享内存，构建和组装只提供一套核心。原生采用 x64、arm64，不继承 Web 的线程数和地址宽度约束。Web 的启动、资源解码与恢复任务在同一运行线程中按现有异步队列执行。Windows、Linux、Android、Apple 等原生平台默认采用多线程，资源读取与解码、音频准备和网络发送按任务与设备边界安排。游戏状态、窗口与 GPU 资源沿现有所有权访问，工作线程在明确的加载或消息交接点提交结果。th14 的单人录像、双人 RTC、实战回滚、迟加入观战与保存录像在两种跨源隔离环境均通过，Wasm 堆均为 ArrayBuffer，Worker 创建数为 0。[当前构建与运行](README.md#web-单线程接入) | [历史实验范围](README.md#web-线程能力)
 
-原生画面提交统一采用[按平台选择同步与节拍的约定](../../docs/adaptation/presentation.md#原生画面提交)。
+原生画面提交统一采用[按平台选择同步与节拍的约定](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/docs/adaptation/presentation.md#原生画面提交)。
 
 th10 两版的图形缓冲上传复用 Web 已使用的逐批 `glBufferData`，移除原生专属的连续子区间更新与对应状态。该选择与单机、联机模式无关，绘制顺序和顶点数据不变。原生线程及生命周期继续由宿主管理。
 
@@ -312,7 +312,7 @@ SDL 文件路径、设备回调及直接链接 GLES 的接入按 Emscripten 与�
 
 SDL、RtMidi、libdatachannel 与 ENet 按各自接口接入。th08、th10、th11、th14、th15、th17 的十二个音频宿主在第三方头文件边界保存并恢复内联宏，应用已移除 `mincore` 链接，th10、th11 也移除了多余的 `winmm` 链接。ENet 的 Windows 后端使用 WinMM 计时，进程内存预算等系统接口由对应平台实现接入。[系统库与运行验证](README.md#原生系统库依赖)
 
-本地 TURN 辅助进程使用 SDL 3.2，录像上传与 th09 本机账户接口共用 libcurl。HTTP 组件可独立构建，Windows 系统代理选择留在平台接入中。应用组装完成后统一安装，运行库沿链接关系收集；ENet 等附带文件由所属组件声明。辅助器制品、实际转发及各平台 SDK 继续分别验收。[辅助进程](README.md#原生辅助进程依赖) | [依赖文件约定](../../common/README.md#cmake-组件)
+本地 TURN 辅助进程使用 SDL 3.2，录像上传与 th09 本机账户接口共用 libcurl。HTTP 组件可独立构建，Windows 系统代理选择留在平台接入中。应用组装完成后统一安装，运行库沿链接关系收集；ENet 等附带文件由所属组件声明。辅助器制品、实际转发及各平台 SDK 继续分别验收。[辅助进程](README.md#原生辅助进程依赖) | [依赖文件约定](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/common/README.md#cmake-组件)
 
 ### 音频设备的线程与生命周期
 
@@ -332,17 +332,17 @@ th17 的旧宿主在游戏线程等待 250 ms 时停止补给。Windows 和 Linu
 
 ### 网络协议与实现
 
-原生房间的公开接口使用标准 C++ 类型。大厅与观战归独立的 `eagler::native_room_services`，玩家房间自动接入，作品调用不变。`NativeRoomSocket` 收发文本、二进制消息并在析构时释放未读队列。SDK 的配置、候选、描述、证书及关闭逻辑留在原生实现内，libdatachannel 是组件的私有依赖。直接使用 SDK 的测试单独链接它，游戏负责协议打包。[组件与依赖](../../common/README.md#cmake-组件) | [分层与验收范围](README.md#独立大厅与观战服务)
+原生房间的公开接口使用标准 C++ 类型。大厅与观战归独立的 `eagler::native_room_services`，玩家房间自动接入，作品调用不变。`NativeRoomSocket` 收发文本、二进制消息并在析构时释放未读队列。SDK 的配置、候选、描述、证书及关闭逻辑留在原生实现内，libdatachannel 是组件的私有依赖。直接使用 SDK 的测试单独链接它，游戏负责协议打包。[组件与依赖](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/common/README.md#cmake-组件) | [分层与验收范围](README.md#独立大厅与观战服务)
 
 观战输入、游标和检查点的格式由游戏与共用协议负责。当前原生观战流和房间信令使用 libdatachannel 的 WebSocket，浏览器使用 WebSocket 接口，两端交付相同的应用消息，传输经过 TCP、可选 TLS 与 WebSocket，未使用 ICE。libdatachannel 不定义观战消息格式，替换原生 WebSocket 实现时沿用这些消息及顺序、反压、取消和关闭约定。[th09 观战流](../../ports/th09/desktop/SpectatorStream.cpp) | [共用观战传输](../../common/platform/native/netplay/NativeStagePeerTransport.cpp) | [浏览器观战传输](../../common/platform/web/netplay/BrowserPeerTransport.cpp)
 
-TLS 证书链与主机名由 SDK 校验，Windows 宿主提供系统根证书，证书不可用时拒绝连接。Windows 房间构建要求包含校验补丁的 SDK，已有运行包需随 SDK 重建并按候选验收。[依赖接入](../../common/third_party/libdatachannel/README.md) | [证书与关闭验收](README.md#原生-websocket-证书校验)
+TLS 证书链与主机名由 SDK 校验，Windows 宿主提供系统根证书，证书不可用时拒绝连接。Windows 房间构建要求包含校验补丁的 SDK，已有运行包需随 SDK 重建并按候选验收。[依赖接入](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/common/third_party/libdatachannel/README.md) | [证书与关闭验收](README.md#原生-websocket-证书校验)
 
 th09 的 [MatchServices](../../ports/th09/desktop/MatchReplayUpload.cpp) 配对授权和文件，复用 HTTP 服务处理地址与重试。[RoomService](../../common/include/eagler/netplay/RoomService.hpp) 通过原连接交付回执。上传函数可能从连接或游戏线程调用，任务拥有数据，后台完成时只提交回执。默认连接入口关闭此能力。[房间接口](../../common/include/eagler/netplay/NativeRoomTransport.hpp) | [行为与构建验收](README.md#th09-宿主录像上传)
 
 玩家的 WebRTC DataChannel 需要兼容浏览器的 SCTP、DTLS 与 ICE 协议栈。libdatachannel 提供这一实现，其他兼容实现也可承载相同的应用消息。其 ICE 后端可选择 libjuice 或 libnice。libnice 本身负责 ICE，并引入 GLib 依赖，单独使用时还需接入 DTLS、SCTP 与 DataChannel 协商才能连接浏览器。后端选择按目标网络能力与交付成本验收，现有 libnice 混合平台结果见下表。[DataChannel 标准](https://www.rfc-editor.org/rfc/rfc8831.html) | [后端选项](https://github.com/paullouisageneau/libdatachannel/blob/master/BUILDING.md) | [libnice](https://libnice.freedesktop.org/)
 
-待开局记录由大厅中的原玩家席位持有，临时断网沿用已有重连宽限期。观战接入期限与玩家加载期限分别管理，玩家离房或双方返回后及时释放记录。[共用中继约定](../../services/relay/docs/protocol.md#等待室消息) | [Web 与原生慢启动验收](README.md#th14-慢启动与中继清理)
+待开局记录由大厅中的原玩家席位持有，临时断网沿用已有重连宽限期。观战接入期限与玩家加载期限分别管理，玩家离房或双方返回后及时释放记录。[共用中继约定](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/services/relay/docs/protocol.md#等待室消息) | [Web 与原生慢启动验收](README.md#th14-慢启动与中继清理)
 
 th14 的纯延迟房间通过模式关闭回滚。Start 请求中的 `predictionLimit` 按游戏能力校验，原生运行描述中的预测窗口按所选模式设为 0。接入时分别处理启动参数校验与实际运行配置。[现有启动校验](../../services/relay/src/netplay-relay.mjs) | [实际房间范围](README.md#th14-原生输入与-linux-设备回调)
 
@@ -364,7 +364,7 @@ th10 的实战断线先完成既有连接恢复，再由原生入口返回房间
 
 本机先校验制品，再用行为协议身份完成准备、开局与信令校验。传输能力按实际席位另行检查。全原生房允许支持和关闭 WebRTC 的构建通过原生通道互联，混合房须具备所需的浏览器互通能力。原生宿主用同一准备结果核对房间与录像，游戏层继续执行已有 ABI 和回放检查。宿主采用的协议身份应来自已准备制品，不能由收到的房间或录像反向决定。
 
-原生准备核对 CMake 安装回执中的编译目标和最终入口，C++ 宿主再核对 Windows/Linux 文件及实际模块。每个目标有各自 `releaseId`，原生制品集合使用 `generation`。发布配方可显式选择已准备的原生包或冻结的网页程序作为兼容参照，房间使用另行确定的 `runtimeGeneration` 与游戏构建字。工具复用现有文件校验，并将参照绑定到新制品集合；未选择参照的包按精确集合准入。原生参照的准备与运行均可独立于网页构建。[准备流程](../../docs/adaptation/build.md#原生运行包准备) | [参照与实际房间](README.md#th09-兼容版本分离)
+原生准备核对 CMake 安装回执中的编译目标和最终入口，C++ 宿主再核对 Windows/Linux 文件及实际模块。每个目标有各自 `releaseId`，原生制品集合使用 `generation`。发布配方可显式选择已准备的原生包或冻结的网页程序作为兼容参照，房间使用另行确定的 `runtimeGeneration` 与游戏构建字。工具复用现有文件校验，并将参照绑定到新制品集合；未选择参照的包按精确集合准入。原生参照的准备与运行均可独立于网页构建。[准备流程](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/docs/adaptation/build.md#原生运行包准备) | [参照与实际房间](README.md#th09-兼容版本分离)
 
 Linux 校验期间持有运行程序的文件句柄，避免模拟器路径别名混入宿主文件属性。th08、th10 多人版的 Linux CI 从已准备目录进入初始化，同时检查不同文件入口的拒绝行为。[实现](../../common/src/io/NativeRuntime.cpp) | [入口检查](../../tools/ports/check-native-entry.mjs)
 
@@ -388,7 +388,7 @@ th08、th10、th11、th15 多人入口核对房间外层 `runtimeGeneration`，t
 | --- | --- | --- | --- |
 | 先处理 | 工具链的线程局部对象析构错误 | 旧 UCRT64 SDK 已独立复现，新 x64 SDK 通过实际回归 | GCC 15.2 与 CRT 13 的组合在线程退出时读到已释放对象。GCC 16.2、CRT 14 及配套标准库重建 th14 与 C++ 网络依赖后，通过调试堆下的 RTC 上传、40 项 HTTP 回归、录像和三端退出。旧 SDK 产物及其他架构继续迁移，头文件搜索目录也按选定 SDK 隔离。[对照与覆盖范围](README.md#工具链线程局部对象) |
 | 先处理 | 原生平台的交换间隔与启动校验 | 已接入 17 个候选入口，th11、th12 两端已验证；th13、th14、th16、th17 的 Linux x64 与 arm64 入口各通过四项检查 | 原生入口共用 SDL 交换间隔检查，当前 Windows 请求 0，其他原生平台请求 1。下列离屏结果来自原交换间隔 0 的构建，非 Windows 实体显示需按新默认复验。th11、th12 的 Windows 与 Linux 离屏运行读回 0，Windows EGL 窗口最小间隔为 0。其余作品及真实显示器后端按各自构建复验。th13、th14、th16、th17 的离屏运行读回 0，预载库在第 300 次呈现注入失败时均以非零退出码结束，别名、数据目录缺失与参数错误三项同样通过；GLX 没有交换间隔扩展时照常启动。[共用检查](../../common/include/eagler/presentation/SdlSwapInterval.hpp) \| [复测记录](README.md#原生-sdl-复测) \| [四项检查](../native-group-th13-th14-th16-th17-20261204/README.md#宿主运行包身份与入口门禁) |
-| 先处理 | 提交失败的错误传递 | 17 个候选已接入检查，13 个 Windows 候选通过故障对照 | th08、th09、th10、th11、th13、th14、th15 的 13 个候选在第 300 次提交失败时均报告原因、返回 1，成功提交数为 299。宿主同时覆盖实时循环与独立录像入口，干净包另通过真实录像和房间回归。th12 已有 Linux 故障证据，th12、th17 的 Windows 窗口故障继续验收。[提交约定](../../docs/adaptation/presentation.md#原生画面提交) \| [前后对照](README.md#呈现错误与长帧复核) \| [th14 故障复验](README.md#原生系统库依赖) |
+| 先处理 | 提交失败的错误传递 | 17 个候选已接入检查，13 个 Windows 候选通过故障对照 | th08、th09、th10、th11、th13、th14、th15 的 13 个候选在第 300 次提交失败时均报告原因、返回 1，成功提交数为 299。宿主同时覆盖实时循环与独立录像入口，干净包另通过真实录像和房间回归。th12 已有 Linux 故障证据，th12、th17 的 Windows 窗口故障继续验收。[提交约定](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/docs/adaptation/presentation.md#原生画面提交) \| [前后对照](README.md#呈现错误与长帧复核) \| [th14 故障复验](README.md#原生系统库依赖) |
 | 先处理 | 计时输出能够覆盖输入录像 | 16 个目标重建及别名入口检查通过 | 复用共用平台文件标识，解析参数和写入前均检查，写入检查包含最终关闭结果。16 个目标的同路径、硬链接共 32 项入口检查通过。Windows th12、th14 各 7 项场景及 Linux th12 的 4 项别名场景通过，录像哈希未变。Linux th12、th09 和 th10 多人版在完整回放后写满输出均返回 1，输入录像未变。其余入口的写入故障继续验收。[共用校验](../../common/include/eagler/io/OutputPath.hpp) \| [复测证据](README.md#录像输出路径) \| [写入故障](README.md#录像输出写入故障) |
 | 持续验证 | 观战后台发送与末尾消费 | 共用发送器与 th09 两端续局、积压重试已有回归 | `NativeSpectatorSender` 统一有界队列与线程销毁，各作负责打包与终局消费。Stage 结算覆盖有序状态包、2 MiB 录像及关闭、释放、取消，Windows x64 th14、th09 已有自然结算和退房证据。th09 的计时优先、输入及尾包在 Windows/Linux 逐字节一致，单局自然结算时两种观战均完整消费第 11,122 帧末尾并正常退房。实时续局和同帧暂停重试中，原生与网页均播完旧输入才切场，暂停、积压和续局迟加入已有实际房间证据。th13-mp、th14-mp、th17-mp 的迟加入观战在本机房间消费到自然结算末尾，暂停、回看与直播逐项断言，观战窗口抓屏留档。各作按平台与实际场景验收。[末尾交付](README.md#原生房间复测) \| [th09 自然结算](README.md#th09-自然结算与末尾观战) \| [续局边界](README.md#th09-续局末尾消费) \| [两端重试](README.md#th09-两端重试接入) \| [th13–th17 多人版房间](../native-group-th13-th14-th16-th17-20261204/README.md#房间开局迟加入观战自然结算断线退出录像回放) |
 | 先处理 | RTC 未读队列阻塞连接销毁 | 共用原生层已修复，Windows 与 Linux 回归通过 | 结果菜单停止消费后，SDK 收包线程可能阻塞在满队列上，销毁线程继续等待回调锁。关闭时先停止数据通道并消费遗留消息，再释放连接。独立双端测试在修复前超时，修复后通过 Windows 30 轮及 Linux 5 轮。实际 x64 房间停留结果菜单 110 秒后，三端约 0.4 秒正常退出。[源码与复验](native-peer-close-validation.json) |
@@ -406,10 +406,10 @@ th08、th10、th11、th15 多人入口核对房间外层 `runtimeGeneration`，t
 | 接入下一平台时 | 回滚内存预算依赖宿主统计口径 | Windows 与 GNU Linux 已分别接线，设备预算待校准 | th14 原生沿用 1,280 MiB 保护线与 144 MiB 检查点预算。Windows 读取进程私有提交量，GNU Linux 读取分配器统计，两者覆盖范围不同。按实际设备与检查点峰值核对预算，验证内存不足时的回收和等待。Linux 离线录像未覆盖预测检查点。[实现与范围](native-th14-linux-validation.json) |
 | 接入下一平台时 | 图形后端选择分散 | 15 个 Windows 入口统一选择已链接 GLES，th08、th09 复用到 Linux | 直接链接 GLES 函数的入口曾在 SDL 默认 WGL ES 上下文中启动失败。现于 SDL 初始化前选择对应驱动，15 个目标重建通过，th13、th14 四个运行包已实播。th08 两版已移除手工查找 EGL.dll 的接线，在 SDL 初始化前使用相同的共用驱动选择。th12 通过 SDL 动态解析函数，沿用已有 GLES 与桌面 GL 尝试。继续核对目标驱动的着色器、扩展与批次上传，回读实际画面并测提交时间。[驱动选择与复验](README.md#windows-运行包) \| [th12 后端选择](../../ports/th12/portable/sdl/Application.cpp) \| [th17 批次回归](../th17-windows-native-20261128/README.md#windows-贴图) |
 | 接入下一平台时 | 应用生命周期缺少共同接入约定 | 源码确认接线差异，待设备验证 | Windows 候选主要处理窗口失焦，所查 th12、th14、th17 入口未接完整的移动端前后台、低内存及设备重建流程。参考仓库 th07 的 SDL 应用事件，覆盖清输入、暂停音频、停止提交、恢复节拍和资源恢复。[th07 事件](../../ports/th07/src/main.cpp) \| [SDL Android 生命周期](https://wiki.libsdl.org/SDL3/README-android) |
-| 持续整理 | 相同平台实现沿普通版与联机版复制 | th11、th13、th14、th15 来源已接收 | 按实际调用方收敛平台边界。四作经双父合并保留来源历史，普通版独有提交数均为 0。th13 本轮 Windows/Linux 完整回放、各自 RTC 房间及 Web 普通页面、双人和三人 RTC 已验收。[th13 来源与范围](README.md#th13-来源历史) \| [目录同步](../../docs/adaptation/port-sync.md) |
+| 持续整理 | 相同平台实现沿普通版与联机版复制 | th11、th13、th14、th15 来源已接收 | 按实际调用方收敛平台边界。四作经双父合并保留来源历史，普通版独有提交数均为 0。th13 本轮 Windows/Linux 完整回放、各自 RTC 房间及 Web 普通页面、双人和三人 RTC 已验收。[th13 来源与范围](README.md#th13-来源历史) \| [目录同步](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/docs/adaptation/port-sync.md) |
 | 待处理 | th12、th14 目录历史投影 | 当前分支在旧合并缺少目录来源锚点 | 投影工具在 `67522639a5c` 报未锚定目录历史，相关引用未改写。由对应组核对导入记录与目录归属。[投影工具](../../tools/ports/project-history.py) \| [th12 来源](../../docs/migration/th12-eagler-20261020.json) \| [th14 来源](../../docs/migration/th14-eagler-20261113.json) |
 | 待处理 | th15 普通 Web 回放的完成状态 | stage=0 可打开录像，末帧完成标志未发布 | 正式普通构建以 demo2 运行 12,000 步，游标停在 6,268、声明总量 6,269，结束标志为 0。普通源与合并前 MP 的宿主判定相同。沿已有回放结束与暂停接口核对完成状态，游戏末帧行为按原有规则处理。[输入与复现](README.md#th15-来源历史) |
-| 持续整理 | 原生资源入口和功能选择分散 | th11 文件读取、th09 字体加载已修复，其余按入口核对 | th11 两版共用限额 SDL 读取，资源调用先解析虚拟路径，命令行直接使用本机路径。th11 原生多人构建关闭练习，网页普通构建可单独启用；th17 原生构建关闭练习适配。来源合并按实际构建选择功能，平台资源、存档产品名、字体与导入入口逐项核对。[共用读取](../../common/include/eagler/io/SdlReadFile.hpp) \| [th11 构建选择](../../ports/th11-mp/docs/DEVELOPMENT.md#普通版修改同步) \| [th17 构建](../../ports/th17/CMakeLists.txt) \| [th09 字体](README.md#th09-字体读取与生命周期) |
+| 持续整理 | 原生资源入口和功能选择分散 | th11 文件读取、th09 字体加载已修复，其余按入口核对 | th11 两版共用限额 SDL 读取，资源调用先解析虚拟路径，命令行直接使用本机路径。th11 原生多人构建关闭练习，网页普通构建可单独启用；th17 原生构建关闭练习适配。来源合并按实际构建选择功能，平台资源、存档产品名、字体与导入入口逐项核对。[共用读取](../../common/include/eagler/io/SdlReadFile.hpp) \| [th11 构建选择](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/ports/th11-mp/docs/DEVELOPMENT.md#普通版修改同步) \| [th17 构建](../../ports/th17/CMakeLists.txt) \| [th09 字体](README.md#th09-字体读取与生命周期) |
 | 待验证 | 发送线程取消与销毁的时间上界 | Windows TLS 反压与双向满队列已验收，跨平台上界继续验证 | 先结束观战发送线程，再退役玩家传输与关闭观战连接。反向顺序的对照程序复现堆损坏，当前顺序 30 轮未出现。完整补发、取消、断线及 15 秒期限退出均通过，TLS 计时另包含 Stage 析构和连接线程等待。接收队列满且发送受阻时仍正常退出。各平台 SDK 上界和实际游戏房间分别验收。[传输生命周期与范围](README.md#原生房间复测) \| [TLS 结果](native-spectator-backpressure-validation.json) |
 | 待验证 | th09 游戏内偶发长帧 | 主线合并包通过两份原版 demo 和一轮 60 帧对照 | 全速逐帧结果与 Linux x64 基线一致。demo0 在隔离桌面按正常节拍回放，7,995 个实战采样的工作耗时 P99 为 3.88 ms，最大 9.97 ms。可见窗口与实际显示间隔继续验收。[主线对齐复测](README.md#2026-12-12-主线对齐后的-th09-复测) \| [历史分段](README.md#th09-原生长帧分段) |
 | 持续验收 | th10 完整宿主帧时 | 当前 Windows x64 MP 包完成后台全速及正常节拍回放 | 2,499 帧录像在两种节拍的 2,498 个实战游标及既有哈希均匹配参考。后台正常节拍 P99 为 5.23 ms，两个孤立超限位于游标 1、4，最大 95.33 ms，原因未确认。普通版新候选的完整 Extra、实体显示及音频另验。Linux 两份普通录像及多人录像已有有序状态对照，交换间隔为 0。[当前后台记录](README.md#windows-后台回放与房间) \| [定位与 Linux 记录](README.md#th10-原生定位音效) |
@@ -426,7 +426,7 @@ th08、th10、th11、th15 多人入口核对房间外层 `runtimeGeneration`，t
 
 优先完成表中的直接正确性问题。后续平台沿 th12 已在 Windows 与 Linux 运行的游戏库和 SDL 宿主边界接入。平台选择以可获得的工具链与设备为依据，同时参考 th06、th07 的现有工程。th14 用来验证 64 位布局、后台发送和长帧，公共化以实际调用方的运行结果检查效果。[th12 SDL 宿主](../../ports/th12/portable/sdl/Host.cmake)
 
-验收复用现有流程。真实录像全速播完，核对输入哈希、逻辑帧、分数和退出码。正常节拍下统计实战工作耗时，目标基本稳定低于 16.67 ms，并记录超限帧数、最长连续段、P95 和 P99。软件等待、更新、绘制、提交及音频分别解释，正常加载、对话、暂停、转场和结算按已有口径记录。[原生验收](../../docs/adaptation/validation.md#windows-原生验收)
+验收复用现有流程。真实录像全速播完，核对输入哈希、逻辑帧、分数和退出码。正常节拍下统计实战工作耗时，目标基本稳定低于 16.67 ms，并记录超限帧数、最长连续段、P95 和 P99。软件等待、更新、绘制、提交及音频分别解释，正常加载、对话、暂停、转场和结算按已有口径记录。[原生验收](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/docs/adaptation/validation.md#windows-原生验收)
 
 跨架构行为、完整呈现与设备性能分别验收。QEMU 加软件渲染用于行为对照，耗时另记。后台 Windows 验收可沿隔离桌面使用正常图形后端，记录资源上限、音频后端及显示范围。[后台验收范围](README.md#windows-后台回放与房间)
 
@@ -442,7 +442,7 @@ th09 的 Windows 原生双端、原生与网页 Runtime 混合双端，在同机
 
 th10 的内置 demo 按标题轮播与原版逐帧轨迹验收。demo2 在 Windows 与 Web 的普通录像入口均消费 7,032 帧，末分为 5,827,130，比文件记录少 30；冻结 Linux arm64 候选的 7,055 个有序状态也与 x64 参考一致。该入口差异与用户录像的运行结果分别登记。[输入、游标及原版参考](README.md#th10-脚本引用) | [arm64 对照](README.md#原生数值链接)
 
-联机通过实际入口覆盖开局、持续实战、自然结算、主动退出、客人断开及关窗，同时检查观战加入、回看、追帧和末尾消费。核对各端游戏状态、录像与进程退出。受影响的普通版、多人版和 Web 执行路径按构建身份复验。[房间验收](../../docs/adaptation/multiplayer.md#记录)
+联机通过实际入口覆盖开局、持续实战、自然结算、主动退出、客人断开及关窗，同时检查观战加入、回看、追帧和末尾消费。核对各端游戏状态、录像与进程退出。受影响的普通版、多人版和 Web 执行路径按构建身份复验。[房间验收](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/docs/adaptation/multiplayer.md#记录)
 
 ### th09 双原生房间
 

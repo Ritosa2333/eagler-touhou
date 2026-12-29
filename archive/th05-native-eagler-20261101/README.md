@@ -15,10 +15,10 @@ uth05win 的 C++ 游戏逻辑直接编译为 Wasm／GLES2，使用当前启动�
 | 外部打包与 Runtime 身份检查 8 项 | [打包检查](external-packaging.log) |
 | 原仓库祖先、子树连接及当前候选目录导出树一致 | [来源历史](source-history.json) |
 
-原生矩阵验证关卡初始化和短步进，完整通关与原版逐帧基准按[适配表](../../ports/th05/ADAPTATION.md)继续维护。音频检查核对实际文件、解码和浏览器播放状态。
+原生矩阵验证关卡初始化和短步进，完整通关与原版逐帧基准按[适配表](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/ports/th05/ADAPTATION.md)继续维护。音频检查核对实际文件、解码和浏览器播放状态。
 
 工作区完整套件初次运行 1588 项，其中 1579 项通过。外部打包项随后定向重测通过；7 个返回房间用例仍报告 `.room-workspace-fullscreen` 缺失。TH06 的同一错误在改动前 `4dff5b2fd` 复现，见[基线检查](baseline-room.log)。
 
 ![游戏画面](gameplay.png)
 
-[标题画面](title.png) · [启动器练习／专辑模式](launcher-practice-akyu.png) · [启动器原版模式](launcher-vanilla-original.png) · [开发指南](../../ports/th05/docs/DEVELOPMENT.md)
+[标题画面](title.png) · [启动器练习／专辑模式](launcher-practice-akyu.png) · [启动器原版模式](launcher-vanilla-original.png) · [开发指南](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/ports/th05/docs/DEVELOPMENT.md)

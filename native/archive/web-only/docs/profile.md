@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | HOME-01 | 游客与账号行 | 游客看到登录和注册。登录后显示共用头像、昵称、账号、地区和进入个人主页的箭头。窄屏文字留在头像与动作之间。 |
 | HOME-02 | 关系计数 | 关注、粉丝、好友等宽排列。触发时打开相应列表，返回回到主页。账号退出后收起个人资料和计数。 |
-| HOME-03 | 设置组 | 启动器、主题和账户在同一卡片内折叠。语言和减少动画归启动器，明暗外观归主题。账户组随登录出现，可进入资料、安全与云存档。背景入口打开与顶栏共用的[背景设置](../../../docs/appearance.md)。 [窄屏语言](../../../docs/evidence/flutter/mobile-narrow-home-language.png) |
+| HOME-03 | 设置组 | 启动器、主题和账户在同一卡片内折叠。语言和减少动画归启动器，明暗外观归主题。账户组随登录出现，可进入资料、安全与云存档。背景入口打开与顶栏共用的[背景设置](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/native/docs/appearance.md)。 [窄屏语言](../../../docs/evidence/flutter/mobile-narrow-home-language.png) |
 | PROFILE-01 | 封面、头像和身份 | 远端媒体读取同源版本地址。手机封面通栏高 150 px，64 px 头像叠入封面 24 px，正文边距 16 px。普通手机宽度下身份与关注操作同行。返回和刷新位于封面内，随封面滚动。头像加载失败时用共用占位。 |
 | PROFILE-01.2 | 窄宽身份与动作 | 固定版网页在 365 px 及以下把动作组移到身份下方，Flutter 使用相同断点。放大字号后按标题的有效宽度判断，昵称允许完整换行，动作不挤占其文字列。桌面的本人动作在所分配宽度内自然换行。 |
 | PROFILE-01.1 | 桌面顶栏与资料列 | 44 px 共用顶栏位于页面转场之外。封面紧接顶栏，可见高 160 px，两者共占 204 px。容器最大宽 1016 px，头像 96 px 叠入封面 26 px，身份间隔 14 px。左资料列宽 200 px，与正文相隔 32 px。返回和刷新在封面顶部。 |
@@ -22,7 +22,7 @@
 | PROFILE-06 | 单机生涯 | 读取公开存档统计，等待时在游戏数据区使用共用加载面板。作品列优先保留宽度，难度列均分剩余空间。紧凑视图缩写难度，完整标签可通过提示读取。通关表纵向滚动，单作明细返回外层原位置。 |
 | PROFILE-07 | 累计游玩 | 显示服务端公开总时长，按作品降序绘制相对时长。缺失或不可见的时长从列表省略。 |
 | PROFILE-07.1 | 游玩条排版 | 平面细边框、10 px 圆角与 12 px 内容边距。普通字号时，桌面作品列 120 px、时长列至少 94 px；紧凑内容分别为 104 px 和至少 76 px，色条占余宽。封面 25 px、3 px 小圆角，文字使用正文色。色条高 12 px，依次沿用原稿的粉、绿、紫、红。大字号下作品列随字号增加，时长列按实际文字测量，色条不足 28 px 时移到该行下方。 |
-| PROFILE-08 | 花映塚 | [评分、机体和逐局录像规格](../../../docs/th09-ratings.md) |
+| PROFILE-08 | 花映塚 | [评分、机体和逐局录像规格](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/native/docs/th09-ratings.md) |
 | PROFILE-09 | 账户专属操作 | 资料编辑、可见性设置和云存档使用同一账号身份。公开访问隐藏私有操作。 |
 | PROFILE-09.1 | 资料编辑入口 | 桌面账户菜单、手机主页账户设置和个人主页的本人操作可进入。私有草稿首次读取使用共用静态加载面板，不再叠加顶栏进度。失败重试沿正文左边线排列。退出登录或会话失效后隐藏草稿。 |
 | PROFILE-09.2 | 头像与封面 | 紧凑预览区放在桌面左列和手机表单上方，使用 40 px 共用头像，呈现当前私有草稿。两张图分别选取、裁剪和移除，手机的两组上传动作同行。头像输出正方形及联机用缩略图。封面选取 3:1 的中心区域，保存为适配宽屏的 6:1 图像。支持 PNG、JPEG、WebP，输入上限 20 MiB，输出上限 150,000 B。 |
@@ -72,12 +72,12 @@
 
 - 320 px 与 1440 px 用延迟资料样例核对封面、头像坐标，骨架和真实资料到达时位置相同。 [手机加载中](../../../docs/evidence/flutter/profile-loading-320.png) | [手机已加载](../../../docs/evidence/flutter/profile-loaded-320.png) | [桌面加载中](../../../docs/evidence/flutter/profile-loading-1440.png) | [桌面已加载](../../../docs/evidence/flutter/profile-loaded-1440.png) | [Skeletonizer](https://pub.dev/packages/skeletonizer)
 
-- 真实 @ritosa 资料验证了头像、封面、简介、粉丝列表、单机统计和花映塚对局。证据包含 1440、390 和 320 px 的网页和 Flutter。 [截图对照](../../../docs/comparison.md)
+- 真实 @ritosa 资料验证了头像、封面、简介、粉丝列表、单机统计和花映塚对局。证据包含 1440、390 和 320 px 的网页和 Flutter。 [截图对照](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/native/docs/comparison.md)
 - 320 px 控件回归走过主页、粉丝列表、另一玩家的私密关系列表、关注和返回。桌面从账户菜单直接进入个人主页，单作打开和关闭前后的通关标题位置一致。三个宽度均验证了从全部作品切换到较短的对局区时外层滚动不跳变，且首次打开通关表从表头开始。
-- 个人主页的单作明细复用详情页通关表，按作品目录显示角色名、分支和玩法。成绩公开时提供同一最高分提示，记录私密时隐藏分数。[共享通关表](../../../docs/game.md#通关与符卡)。
+- 个人主页的单作明细复用详情页通关表，按作品目录显示角色名、分支和玩法。成绩公开时提供同一最高分提示，记录私密时隐藏分数。[共享通关表](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/native/docs/game.md#通关与符卡)。
 - 桌面从账户菜单进入，以 th06 的公开记录样例点击灵梦 A 的 Normal。提示显示一命通关及最高分 1,111，关闭后回到全部作品原位置。[入口实拍](../../../docs/evidence/flutter/desktop-profile-work-score.png)。
 - 网页和 Flutter 使用同一隔离账号样例验证编辑布局，覆盖桌面、手机及 320 px 窄屏。320 px 回归通过系统返回、继续编辑、打开公开主页、地址校验、可见性保存和审核状态更新。桌面验证放弃草稿后回书架。测试服务器校验读写请求的会话与提交字段。
-- 正式账号资料写入、系统文件选择器和 Android 真机待验。云存档及账户安全见[云存档](../../../docs/cloud-saves.md)与[账户安全](account.md#账户安全)。
+- 正式账号资料写入、系统文件选择器和 Android 真机待验。云存档及账户安全见[云存档](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/native/docs/cloud-saves.md)与[账户安全](account.md#账户安全)。
 - 地区名沿用与网页相同的英文地区名来源，地区图标使用 Flutter 组件。 [Country Flags](https://pub.dev/packages/country_flags)
 
 ## 裁切预览
@@ -127,4 +127,3 @@
 | 桌面首次读取 | [截图](../../../docs/evidence/flutter/desktop-dark-editor-loading-zh-CN-before.png) | [截图](../../../docs/evidence/flutter/desktop-dark-editor-loading-zh-CN-after.png) |
 | 320 px 英文提交 | [截图](../../../docs/evidence/flutter/mobile-narrow-dark-editor-saving-en-before.png) | [截图](../../../docs/evidence/flutter/mobile-narrow-dark-editor-saving-en-after.png) |
 | 390 px 日文关系列表读取 | [截图](../../../docs/evidence/flutter/mobile-light-social-loading-ja-before.png) | [截图](../../../docs/evidence/flutter/mobile-light-social-loading-ja-after.png) |
-

@@ -7,7 +7,6 @@
       "excludeGames": ["th01", "th02", "th03", "th04", "thsss"],
       "level": "module",
       "complete": false,
-      "checks": ["TOUCH-09"],
       "files": ["tools/ports/touch-continuity.test.mjs"]
     },
     {
@@ -16,7 +15,6 @@
       "excludeGames": ["th01", "th02", "th03", "th04", "thsss"],
       "level": "source-contract",
       "complete": false,
-      "checks": ["AUDIO-07"],
       "files": ["tools/ports/sfx-routing.test.mjs"]
     },
     {
@@ -25,7 +23,6 @@
       "level": "module",
       "runner": "vitest",
       "project": "repository",
-      "checks": ["PACKAGE-01", "PACKAGE-02", "PACKAGE-03", "PACKAGE-04", "PACKAGE-06"],
       "files": ["launcher/tests/test-package-store-contract.mjs", "launcher/tests/test-package-generation-conditions.mjs", "launcher/tests/test-runtime-preparation.mjs"]
     },
     {
@@ -34,7 +31,6 @@
       "level": "module",
       "runner": "vitest",
       "project": "unit",
-      "checks": ["INPUT-02", "INPUT-03", "INPUT-05"],
       "files": ["launcher/tests/react-main/player-keyboard.test.mjs", "launcher/tests/react-main/keyboard-mapping.test.mjs", "launcher/tests/react-main/gamepad-mapping.test.mjs", "launcher/tests/react-main/gamepad-matrix.test.mjs"]
     },
     {
@@ -43,7 +39,6 @@
       "level": "module",
       "runner": "vitest",
       "project": "unit",
-      "checks": ["TOUCH-17", "TOUCH-18", "TOUCH-19"],
       "files": ["launcher/tests/react-main/player-touch.test.mjs", "launcher/tests/react-main/touch-native.test.mjs", "launcher/tests/react-main/touch-editor-selects.test.mjs"]
     },
     {
@@ -54,7 +49,6 @@
       "runner": "vitest",
       "project": "workspace",
       "variants": ["normal"],
-      "checks": ["DISPLAY-01", "DISPLAY-02", "DISPLAY-03"],
       "files": ["launcher/tests/test-presentation-contract-coverage.mjs"]
     },
     {
@@ -64,7 +58,6 @@
       "runner": "vitest",
       "project": "workspace",
       "games": ["th06", "th07"],
-      "checks": [],
       "files": ["launcher/tests/test-shell-protocol.mjs"]
     },
     {
@@ -74,7 +67,6 @@
       "runner": "vitest",
       "project": "workspace",
       "games": ["th06", "th07"],
-      "checks": [],
       "files": ["tests/runtime/sdl-playback.vitest.mjs"]
     },
     {
@@ -84,7 +76,6 @@
       "runner": "vitest",
       "project": "workspace",
       "games": ["th06", "th07"],
-      "checks": ["REPLAY-04", "REPLAY-05", "SAVE-01", "SAVE-02", "SAVE-03", "SAVE-06"],
       "files": ["launcher/tests/test-replay-extension-contract.mjs", "launcher/tests/test-runtime-storage-contract.mjs"]
     },
     {
@@ -93,7 +84,6 @@
       "level": "module",
       "games": ["th05"],
       "variants": ["normal"],
-      "checks": ["DISPLAY-01", "DISPLAY-02", "DISPLAY-03"],
       "files": ["ports/th05/tests/presentation.mjs"]
     }
   ]

@@ -13,4 +13,4 @@
 
 原生 th03 验证使用固定上游提交 `0139181441e9eb895a311da66aa08463ba98ac54` 与已有游戏资源，浏览器从实际 Runtime 配置和启动入口进入。公共播放测试覆盖切局缓冲、暂停排队、尾帧、结束后等待和已播放历史释放。
 
-当前行为和入口见[旁观协议](../../docs/architecture/spectator.md)。
+当前行为和入口见[旁观协议](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/docs/architecture/spectator.md)。

@@ -1,0 +1,179 @@
+# 验证共享能力和游戏接入
+
+从要证明的结果选择检查。比如修了旁观录像，库测试能证明输入没有漏记，浏览器还要播到切关并核对实际加载的程序。两项结果分别记录。缺原作资源或设备时，明确写出未验范围。
+
+以下命令从仓库根目录运行。首次检出见[贡献指南](../../CONTRIBUTING.md)。产品选择、真实开局和验包步骤见[交付指南](../design/delivery.md)。
+
+## 检查源码与选作
+
+准备 Git 检出、Node.js 和[启动器指定版本的 Bun](../../launcher/.bun-version)，按[贡献指南](../../CONTRIBUTING.md)安装启动器依赖。原生时钟检查需要 C++17，其他测试可能需要更新的标准。用 `CXX` 指定编译器。
+
+以 th10 为例，稀疏检出时先运行 `node tools/workspace.mjs select th10 --variant=both`，再检查两种模式。
+
+```sh
+npm run ports:check -- --game=th10 --variant=both --output=RESULTS
+```
+
+命令在 `RESULTS/report.json` 记录构建输入、执行范围和失败。检查对象是声明源码构建的目标。只接入预制运行包的作品，直接验实际包。扩到所有源码目标用 `--all` 替换作品和模式参数。新增检查时从[共用检查定义](../../tools/ports/shared-checks.json)核对适用范围。
+
+在 `launcher/` 执行 `bun run test:runtime-protocol`，可单查与 `ports:check` 共用的协议和触控行为。默认需检出所有适用的源码。普通版和多人版有独立目录时分别检查。th01 至 th04 每作两种模式共用源码，也分别执行启动流程。仅查 th03 多人版时，先把环境变量 `EAGLER_PORT_CHECK_GAMES` 设为 `["th03"]`，`EAGLER_PORT_CHECK_VARIANT` 设为 `multiplayer`，测后清除。
+
+### 指定必跑用例
+
+从仓库根目录运行以下示例。前两条只在稀疏检出时需要。[练习用例](../../tests/practice/cpu-choices.test.mjs)需要 th08 两版，[合作掉落用例](../../tests/th128/enemy-drops.test.mjs)需要 th128 两版和支持 C++20 的编译器。
+
+```sh
+node tools/workspace.mjs select th08 --variant=both
+node tools/workspace.mjs select th128 --variant=both
+node tools/ports/required-tests.mjs tests/practice tests/th128
+```
+
+[目录发现](../../tools/testing/discovery.mjs)递归查找 Node 测试。每个目录要能找到文件，每个文件至少有一个实际通过的用例。其余用例即使跳过，命令仍可能成功。确保指定用例执行时，只传一个文件，按完整用例名中的片段加 `-t`。匹配项被跳过或没有通过项会失败。[根 CI](../../.github/workflows/ci.yml) 的 `tests/*/*.test.mjs` 只匹配一级子目录。更深的用例要接到实际运行的检查入口。
+
+### PC-98 启动与输入
+
+准备 th01 至 th04 源码和启动器依赖。前两条分别检查全部模式和 th03 多人协议，最后一条单查 th01 与 th04 的帧率控制。
+
+```sh
+node tools/ports/required-tests.mjs tests/pc98/managed-adapter.test.mjs
+node tools/ports/required-tests.mjs tests/pc98/managed-adapter.test.mjs -t "th03/multiplayer pc98 protocol:"
+node --test tests/pc98/presentation.test.mjs
+```
+
+适配测试通过真实网页入口和输入模块检查启动、操作、存档同步及退出。测试替身提供引擎、浏览器和存储，真实设备输入另验。
+
+### 同步与来源
+
+单作同步、合并预览和历史投影见[同步与来源历史](port-sync.md)。用 `python tools/ports/check-history.py --subtree ports/th12` 检查一个目录导出的内容和父链。
+
+## 编译共享库
+
+使用 CMake 3.20 以上版本和 C++17 编译器。确保 CMake 能找到 Node.js，才会登记对应的 JavaScript 测试。单独导出 `common` 的仓库将下列 `-S common` 改为 `-S .`。
+
+```sh
+cmake -S common -B build/common -DEAGLER_COMMON_BUILD_TESTS=ON
+cmake --build build/common --config Release
+ctest --test-dir build/common -C Release --output-on-failure
+```
+
+默认检查独立库。在完整仓库验证接入时，配置阶段可按以下范围选择。
+
+| 范围 | 额外参数与检查 |
+| --- | --- |
+| 一作两种模式 | `-DEAGLER_COMMON_TEST_GAME=th10`。只检出一种时加 `-DEAGLER_COMMON_TEST_VARIANT=normal` 或 `multiplayer` |
+| 所有作品 | `-DEAGLER_COMMON_TEST_GAME=all`。再运行 `node --test "tools/ports/common/*.test.mjs"` 核对跨作使用点，需要作品和 Relay 源码 |
+| PC-98 网络暂停 | 全仓模式下找到 Python 和 NASM 才添加[补丁对照](../../common/tests/test_pc98_pause_overlays.py)。可指定 `EAGLER_COMMON_NASM`。客机测试还需要 Unicorn |
+
+### 回滚与公共规则
+
+检查迟到输入和跨关重演时，按[跨作回滚验证](../design/netplay.md#跨作回滚验证)运行实际消费者。检查 [PC-98 派发后的更正](common.md#派发输入和完成模拟)用 `node --test tests/pc98/frame-driver.test.mjs`，直接执行仓库中的 WebAssembly。th128 的独立测试默认只调用模型，按[合作复验](../games/th128.md#复验观战和回放)指定真实联机模块。
+
+验证改一处公共规则是否影响所有接入者，在完整检出中用支持 C++20 的编译器运行 `node tests/runtime/frame-policy.mjs`。无需零售资源或房间服务。[脚本](../../tests/runtime/frame-policy.mjs)先观察允许预测时能否推进，再在临时副本改为等待远端确认，最后撤回。各作都应输出 `advance wait advance`。改规则后旧判据必须失败、新判据通过，撤回后反过来。th06、th07 使用各自协议和同步推进接口，其他作品通过相应会话或运行时接入。
+
+对比 th06 和 th07 的回滚存储开销，运行 `python tools/ports/benchmark-rollback-journal.py --before-ref REVISION --toolchain native`。将 `REVISION` 换成历史提交。工具用同一编译器轮换执行[同一负载](../../common/testkit/rollback-journal-benchmark.cpp)。测试 Wasm 时改用 `wasm` 并设置 `EMSDK`。这里测的是存储开销，不能推算完整一局的延迟。
+
+## 浏览器交付
+
+运行[合作旁观](../../tools/ports/mp-browser.mjs)的 `ports:mp` 前，稀疏检出还需 `git sparse-checkout add services/relay`。从仓库根目录运行 `npm ci --prefix services/relay` 安装 Relay 及测试使用的 `ws`，准备浏览器和[多人运行包清单](../design/delivery.md#验证与交付)。
+
+[浏览器入口](../../tools/browser/launch.mjs)使用本机 JavaScript 或 Python Playwright。Python 依赖见[安装清单](../../launcher/tests/requirements-browser.txt)。用 `PLAYWRIGHT_CHROMIUM_EXECUTABLE` 指定浏览器。默认使用软件渲染，`NATIVE_GPU=1` 或 `PIXEL_GPU=1` 可选本机 GPU。
+
+让[交付检查](../../tools/browser/verified-runtime.mjs)跟踪浏览器收到的脚本和 Wasm 响应，关页前执行 `await delivery.assertComplete()`。用 `node --test tools/browser/verified-runtime.test.mjs` 检查跨域重定向。只有候选脚本与 Wasm 都收到、字节都匹配才算通过。脚本被替换、Wasm 被替换和缺少 Wasm 都要报错。
+
+## 原生设备
+
+[设备测试](../../tests/runtime/devices/CMakeLists.txt)需要 SDL 3.2 以上版本。Windows 下让 `PATH` 包含 SDL3.dll 所在目录。
+
+```sh
+cmake -S tests/runtime/devices -B build/devices
+cmake --build build/devices --config Release
+ctest --test-dir build/devices -C Release --output-on-failure
+```
+
+输入用虚拟手柄检查插拔、失焦和重按。音频用 SDL 的 dummy 驱动和内存 PCM 样本检查回调供数，Windows 另验 th20 的队列补充。听感与实体设备延迟仍需实机确认。
+
+- Linux 下可把 `TOUHOU_TEST_VOLUME_HOST` 设为 `build/devices/launcher-volume` 的绝对路径。在 `native/` 运行 `flutter test test/game/game_volume_session_test.dart`，检查退出后保存的音量。
+- 有 GLES 3 显示环境时，配置加 `-DCHECK_TOUCH_DISPLAY=ON`。需要 FreeType、GLESv2 和项目的 JSON 依赖。重建窗口后比较横竖屏布局、像素、双指操作和失焦状态。
+
+### Windows 安装包
+
+SDL 3.4.12 反复初始化设备通知时可能泄漏句柄。使用 SDL 提交 `f87239e71e42da91ca317a12eefb82cfbf3393eb`，在独立 SDK 目录应用[热插拔补丁](../../common/third_party/sdl3/windows-hotplug.patch)并重建共享库。复用构建目录时显式更新 `SDL3_DIR`，避免继续用缓存中的旧 SDK。
+
+用 CMake 3.27 以上版本运行[安装样本](../../common/tests/windows-runtime/CMakeLists.txt)。将 `SDK` 换成安装前缀。样本放入同名旧 DLL，核对最终装入的库与链接目标一致，再检查反复初始化和退出。
+
+```sh
+cmake -S common/tests/windows-runtime -B build/runtime-test -DCMAKE_PREFIX_PATH=SDK -DCMAKE_BUILD_TYPE=Release
+cmake --build build/runtime-test --config Release
+ctest --test-dir build/runtime-test -C Release --output-on-failure
+```
+
+### Android 真机
+
+先按[Android 游戏宿主](common.md#android-游戏宿主)选库。以下示例检查仅含 th10 的 arm64 包。替换 APK、工具与构建目录，合包时为每个实际运行库重复传入 `--runtime`。
+
+```sh
+python common/android/check-apk.py APK --readelf LLVM_READELF --abi arm64-v8a --runtime th10 --cmake-build BUILD_DIR
+```
+
+Gradle 构建时，`BUILD_DIR` 要指向该 ABI 含 `CMakeCache.txt` 的目录。[验包工具](../../common/android/check-apk.py)根据其中的 `CMAKE_LIBRARY_OUTPUT_DIRECTORY` 定位未剥离的库，再比对启动参数、Build ID、符号、动态依赖及 `android-licenses.tsv` 对应原件。只有 APK 时，可用 `--require-shared-fonts` 代替 `--cmake-build`。此时无法核对未剥离符号与许可原件，`licenseSources` 为 `null`。
+
+各目标通过 `EAGLER_ANDROID_LICENSES` 声明许可文件。同名且字节相同的原件共用一份。只有 LF 和 CRLF 换行不同时，额外原件加 SHA-256 后缀，分别核对。正文不同会导致配置失败。显式空串仅表示目标没有单独打包的声明，不能据此认定全部依赖已经审清。
+
+运行库 ELF 的 `SONAME` 必须匹配 APK 中的文件名，且库须导出宿主实际调用的 `SDL_main`。使用 SDL_image 的作品共享 `libSDL3_image.so`，检查器按 `IMG_Load_IO` 核对解码入口归属。
+
+在 `native/android` 运行 `gradlew assembleReleaseAndroidTest -Ptarget-platform=android-arm64`。在专用设备上分别安装正式包和验收包，用 SDK 的 `adb server-status` 核对常驻服务。向 `com.touhouonline.touhouonline.test/com.touhouonline.touhouonline.NativeGameDiagnostics` 传入以下参数。
+
+- `game` 选择支持帧时采集的作品，默认为 th10。`sessions` 至少为 1。核对实际启动作品、本局触控与回执，退出后检查本局帧时文件有新样本。收到 `exit` 后再开始下一局。
+- th10 普通游戏可用 `inputLatency` 选择 `stable`、`adaptive` 或 `front`。该参数只覆盖本次启动快照，测录像时必须省略。
+- 录像先经启动器导入，再传入库后的 `replayName`、`stage` 和 `unpacedReplay`。要覆盖本次限帧设置时传 `limit60`。
+
+检查退出回执时，连续启动两局 th10。第一局从齿轮菜单退出，第二局按一次系统返回。两次都应先看到 `Game main returned 0`，再回到作品详情。逐局核对独立的帧记录与音量会话编号。输入法可见时先由输入法处理返回。[宿主](../../native/android/app/src/main/java/com/touhouonline/touhouonline/GameActivity.java)收到返回后向 SDL 请求退出，游戏线程 5 秒内未结束则关闭页面并保留失败回执。
+
+先区分逻辑步进、请求的刷新率和实际显示间隔。锁 60 帧的游戏在 90 Hz 设备上可能交替显示 11.11 和 22.22 毫秒。后者会超过 20.83 毫秒的浮层阈值，不能单凭计数判定卡顿。th10 开启 `--frame-times FILE` 后查看 `FILE.present.csv`，核对交换、GPU 完成、合成和扫描时间。缺少时间戳、查询失败和真实长帧要分开。回调到显示的差值不等于触摸到发光的延迟。见[显示采样记录](../../archive/android-cadence-20261207/README.md)。
+
+## 录像轨迹比较
+
+[录像比较工具](../../common/testkit/replay-verifier/)按逻辑帧比较两份 JSONL 轨迹。运行方法见[重建原版行为](../design/delivery.md#重建原版行为)。轨迹应有 `run-start`、分段生命周期、逐帧状态和完整的 `run-end`。先查身份、字段版本、记录缺口和结束位置，再找第一个状态分歧。
+
+```sh
+node --test common/testkit/replay-verifier/replay-verifier.test.mjs common/testkit/replay-verifier/capture-file.test.mjs
+```
+
+### 原版录像状态采集
+
+th06 和 th07 的 [Windows 观察器](../../common/testkit/replay-verifier/windows-present-observer/)在 D3D8 的 Present 边界记录录像状态。需要 Visual Studio C++ x86 构建工具和隔离的 32 位零售版副本。以下以 th06 为例。用第一条命令构建后，将生成的 `d3d8.dll` 放在该副本旁，设为有效窗口模式，再运行第二条命令。
+
+```powershell
+.\common\testkit\replay-verifier\windows-present-observer\build.ps1 -Game 6 -OutputDirectory C:\eagler\observer
+python common/testkit/replay-verifier/windows-present-capture.py --game 6 --executable C:\oracle\th06.exe --working-directory C:\oracle --demo-count 1 --output C:\eagler\th06-present.json
+```
+
+th07 将两处游戏参数改成 7，并换用对应路径。确认 `replay-verifier-present.bin` 长度是 64 字节的整数倍，记录有效且递增。保留标识 Demo 边界的非活动行，转为约定的 JSONL 后再比较。该工具读出录像状态，画面像素仍须另验。
+
+## 画面检查
+
+[Presentation Lab](../../common/testkit/presentation-lab/contracts.d.ts)比较同一逻辑帧的重复绘制。外部测试驱动通过 `RuntimeDriverV1` 冻结、单步和恢复，`ObservationAdapterV1` 解码观察记录。生产包不含工作台。首次接入先核对以下行为。
+
+- `freeze` 返回当前会话令牌。`resume` 校验令牌并丢弃冻结期间的墙钟时间。`advanceOneTick` 只在完整逻辑步结束后报告成功。
+- `drawOnly` 走真实绘制路径。不得采集输入或推进录像、随机数、音频队列和模拟计数。插值范围为 0 到 1，开启外推能力后可用 1 到 2 观察从当前帧向前一帧的预测。
+- 用实际逻辑帧号、绘制序号、对象地址与代次对齐原始样本。缺失、格式错误或未覆盖的状态标为 `unknown`。
+
+```sh
+node --test common/testkit/presentation-lab/controller-core.test.mjs common/testkit/presentation-lab/release-contract.test.mjs
+```
+
+### th11 帧间位移巡检
+
+设置 `EMSDK`、含 `cp932.bin` 的 `EAGLER_FONT_ROOT`、Gothic 字体 `TH11_LAB_FONT` 和自备数据 `TH11_LAB_DATA`。启动服务后另开终端执行最后一条命令。
+
+```sh
+node ports/th11/portable/build.mjs --presentation-lab
+node ports/th11/portable/presentation-lab/serve.mjs
+node ports/th11/portable/presentation-lab/campaign.mjs --demo 0 --ticks 300 --stride 30
+```
+
+先核对 `build` 中的版本和 Wasm 摘要。`complete` 只说明跑完，还要看 `checked` 与 `flagged`。按对象代次、脚本和图层定位跳变。单独传入 `--presentation-lab` 时，即使从 th11 多人目录执行也会选普通版。联机等待和回滚后的画面要另验多人构建。
+
+## 发布来源
+
+发布审计读取[有效资产清单](../../launcher/config/reviewed-source-assets.json)，逐项核对文件和来源证据的 SHA-256。历史记录保留原始字节。[th08 打包快照](../../tools/ci/fixtures/th08-packaging-source.txt)取自提交 `991e7cdf9060252e022eba25431254c6a0ce73e9` 的 `ports/th08-mp/portable/package-architecture.mjs`，原脚本 SHA-256 为 `219578162ce4f2622358f71d39895ef9ec80f5ac9f09c3f40121a0ca2d2e270f`。它记录了音频依赖和许可的来源。

@@ -18,8 +18,8 @@
 | [thsss-eagler-20261122.json](thsss-eagler-20261122.json) | thsss 导入身份与子树基点 |
 | [thsss-subtree-20261122.md](thsss-subtree-20261122.md) | thsss 子树继承与独立导出 |
 
-搬迁当时的验收原文见[旧文档去向表](../history/INDEX.md)。继续开发使用[工作区说明](../../WORKSPACE.md)与各组件开发指南。
+搬迁当时的验收原文见[历史记录](../history/README.md#查找旧结论)。继续开发使用[工作区说明](../../WORKSPACE.md)与各组件开发指南。
 
-`Source history` 核对原仓库提交、子树连接点和新作品的来源登记，新增或更新连接时导出对应目录。运行 `python tools/ports/check-history.py --base <目标分支>` 可完整复核所有登记子树。单作校验和回推命令见[各作源码检查](../../tools/ports/README.md)。
+`Source history` 核对原仓库提交、子树连接点和新作品的来源登记，新增或更新连接时导出对应目录。运行 `python tools/ports/check-history.py --base <目标分支>` 可完整复核所有登记子树。单作校验和回推命令见[th12 导出示例](th12-subtree-20261024.md)。
 
 没有 Git 元数据的开发交付使用 `source-snapshot/1` 登记，原交付 `FILE-SHA256.json` 与自身 SHA-256 固定来源。来源检查核对每个导入项的原始校验值、当前源码／归档归属及登记保留；后续适配沿 monorepo 的本作目录历史维护。

@@ -70,13 +70,12 @@ Windows 用隔离账号连续启动三次进程，验证从本机安全存储恢
 
 [桌面调整前](../../../docs/evidence/flutter/desktop-security-flat-before.png) | [调整后](../../../docs/evidence/flutter/desktop-security-flat-after.png) | [390 px](../../../docs/evidence/flutter/mobile-security-flat-after.png) | [320 px 英文](../../../docs/evidence/flutter/mobile-narrow-security-flat-after.png)。同一隔离账号用三语在 1440、390 和 320 px 核对位置。跨桌面、手机排布后，密码草稿与焦点保持同一实例；发码倒计时不改变验证码输入框及按钮宽度。
 
-网页和 Flutter 的安全页使用同一隔离会话。回归验证了验证码取消、错误、地址变更、倒计时、密码失败与成功、会话更新和返回。请求测试核对服务器接收的数据和会话轮换。Pencil 有手机账户组截图，安全页详细表单待补。正式账户改密、真实邮箱收码和 Android 真机待验。 [截图对照](../../../docs/comparison.md) | [Better Auth 邮件验证码](https://better-auth.com/docs/plugins/email-otp) | [Better Auth 密码变更](https://better-auth.com/docs/authentication/email-password)
+网页和 Flutter 的安全页使用同一隔离会话。回归验证了验证码取消、错误、地址变更、倒计时、密码失败与成功、会话更新和返回。请求测试核对服务器接收的数据和会话轮换。Pencil 有手机账户组截图，安全页详细表单待补。正式账户改密、真实邮箱收码和 Android 真机待验。 [截图对照](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/native/docs/comparison.md) | [Better Auth 邮件验证码](https://better-auth.com/docs/plugins/email-otp) | [Better Auth 密码变更](https://better-auth.com/docs/authentication/email-password)
 
 ## 公告与私信
 
-入口、未读、正文、发布权限、会话与头像统一按[消息中心规格](../../../docs/inbox.md)验收。
+入口、未读、正文、发布权限、会话与头像统一按[消息中心规格](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/native/docs/inbox.md)验收。
 
 ## 联调证据
 
-正式网页的游客公告与作者头像已通过真实接口复测。侧栏和个人主页的网页证据使用模拟会话及真实公开资料。Flutter 的注册与找回使用隔离账户样例验证条款取消和确认、用户名冲突、60 秒重发、验证码过期、错误验证码、密码重置以及返回。320 px 在真实入口读取并渲染正式站滑块响应，关闭后回到找回密码的邮箱表单。正式账号手动拼图、邮件收取及 Android 真机待验。 [对照图](../../../docs/comparison.md)
-
+正式网页的游客公告与作者头像已通过真实接口复测。侧栏和个人主页的网页证据使用模拟会话及真实公开资料。Flutter 的注册与找回使用隔离账户样例验证条款取消和确认、用户名冲突、60 秒重发、验证码过期、错误验证码、密码重置以及返回。320 px 在真实入口读取并渲染正式站滑块响应，关闭后回到找回密码的邮箱表单。正式账号手动拼图、邮件收取及 Android 真机待验。 [对照图](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/native/docs/comparison.md)

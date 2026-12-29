@@ -327,12 +327,12 @@ html{overscroll-behavior-x:none}
 @media(prefers-reduced-motion:reduce){.replay-row.replay-row-enter{animation:none!important}}
 
 body.mp-room-active #mpRoomSettings{max-height:360px;overflow:auto}
-/* Repository-authored multiplayer guide, rendered from content/MULTIPLAYER.md. */
+/* Repository-authored multiplayer guide, rendered from docs/play/multiplayer.md. */
 .mp-network-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;max-width:100%}.mp-network-check,.mp-network-guide-open{min-height:38px;display:inline-flex;align-items:center;gap:8px;padding:0 8px;border:0;background:transparent;color:#bcaeb2;box-shadow:none;font:700 10px/1 var(--ui-font);letter-spacing:.04em;cursor:pointer;transition:color .15s ease,transform .1s ease}.mp-network-check svg,.mp-network-guide-open svg{width:19px;height:19px;fill:currentColor;color:#c64b57;flex:0 0 auto}.mp-network-check:hover,.mp-network-check:focus-visible,.mp-network-check.running,.mp-network-guide-open:hover,.mp-network-guide-open:focus-visible{background:transparent;color:#fff;box-shadow:none}.tools .mp-network-check:focus-visible,.tools .mp-network-guide-open:focus-visible{outline:none;text-decoration:underline;text-underline-offset:3px}.mp-network-check:active,.mp-network-guide-open:active{transform:scale(.97)}.mp-network-check.running svg{color:#e15b66}
 @media(max-width:340px){.mp-network-actions{gap:2px}.mp-network-check,.mp-network-guide-open{gap:5px;padding-inline:5px;font-size:9px}.mp-network-check svg,.mp-network-guide-open svg{width:17px;height:17px}}
 
 /* Multiplayer rules are grouped at runtime so the repository-authored prose in
-   content/MULTIPLAYER.md stays intact. The outer tabs choose the title; inside
+   docs/play/multiplayer.md stays intact. The outer tabs choose the title; inside
    each title, native details/summary disclosures keep shared and title-specific
    rules independently collapsible without changing the site's visual language. */
 

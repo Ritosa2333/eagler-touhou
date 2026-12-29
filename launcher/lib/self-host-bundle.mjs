@@ -1,3 +1,4 @@
+import { selfHostDocuments } from "./help-sources.mjs";
 import { FRONTEND_PACKAGE_FILES, REACT_FRONTEND_ARTIFACT, resolveFrontendPackageSource } from "./frontend-manifest.mjs";
 import { localModuleClosure } from "./browser-module-graph.mjs";
 import { isMappedBrowserPublicationPath, resolveBrowserPublicationSource } from "./client-services-build.mjs";
@@ -141,9 +142,6 @@ const mappedFiles = [
   ["host/bundle/package-lock.json", "package-lock.json"],
   ["host/bundle/bun.lock", "bun.lock"],
   [".bun-version", ".bun-version"],
-  ["docs/SELF_HOSTING.md", "SELF-HOSTING.md"],
-  ["docs/SELF_HOSTING_REFERENCE.md", "SELF-HOSTING-REFERENCE.md"],
-  ["docs/EXTERNAL_RESOURCE_MODE.md", "EXTERNAL_RESOURCE_MODE.md"],
 ];
 
 function copyRule(source, target = source) {
@@ -172,6 +170,7 @@ export const SELF_HOST_BUNDLE_COPY_RULES = Object.freeze([
     source.target,
   )),
   ...mappedFiles.map(([source, target]) => copyRule(source, target)),
+  ...selfHostDocuments.map(({source, target}) => copyRule(source, target)),
 ]);
 
 export const SELF_HOST_BUNDLE_NODE_DEPENDENCIES = Object.freeze([

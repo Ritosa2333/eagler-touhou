@@ -6,16 +6,18 @@ import { marked, Renderer } from "marked";
 import { writeFileAtomic } from "../lib/atomic-file.mjs";
 import {localizeCompatibilityHtml, loadCompatibilityTranslations, compatibilityThemeHtml} from '../lib/localized-compatibility.mjs';
 import {acquireBuildLock} from '../lib/build-lock.mjs';
+import {helpSources} from '../lib/help-sources.mjs';
 import {parseFragment, serialize} from 'parse5';
 
 const defaultProject = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
 export async function buildContentPages({project = defaultProject, check = false, quiet = false} = {}) {
   project = resolve(project);
-  const faqSourcePath = resolve(project, "docs", "FAQ.md");
-  const firstUseNoticeSourcePath = resolve(project, "content", "FIRST_USE_NOTICE.md");
+  const chinese = helpSources["zh-CN"];
+  const faqSourcePath = resolve(project, chinese.faq);
+  const firstUseNoticeSourcePath = resolve(project, chinese.firstUse);
   const firstUseNoticeOutputPath = resolve(project, "public", "content", "FIRST_USE_NOTICE.html");
-  const multiplayerSourcePath = resolve(project, "content", "MULTIPLAYER.md");
+  const multiplayerSourcePath = resolve(project, chinese.multiplayer);
   const multiplayerOutputPath = resolve(project, "public", "content", "MULTIPLAYER.html");
 
   function escapeAttribute(value) {
@@ -118,18 +120,18 @@ export async function buildContentPages({project = defaultProject, check = false
   const faqMarkdown = normalizeMarkdown(await readFile(faqSourcePath, "utf8"));
   const content = marked.parse(faqMarkdown, { async: false, gfm: true, renderer });
   if (typeof content !== "string" || !content.includes("<h1>常见问题</h1>")) {
-    throw new Error("docs/FAQ.md must contain the level-one heading '常见问题'");
+    throw new Error("docs/play/faq.md must contain the level-one heading '常见问题'");
   }
   const emphasisStack = [];
   for (const match of content.matchAll(/<(\/)?(strong|em)>/gi)) {
     const tag = match[2].toLowerCase();
     if (!match[1]) {
       if (emphasisStack.includes(tag)) {
-        throw new Error(`docs/FAQ.md produced nested <${tag}> markup; add spacing around adjacent emphasis`);
+        throw new Error(`docs/play/faq.md produced nested <${tag}> markup; add spacing around adjacent emphasis`);
       }
       emphasisStack.push(tag);
     } else if (emphasisStack.pop() !== tag) {
-      throw new Error("docs/FAQ.md produced mismatched emphasis markup");
+      throw new Error("docs/play/faq.md produced mismatched emphasis markup");
     }
   }
 
@@ -154,22 +156,17 @@ export async function buildContentPages({project = defaultProject, check = false
   await emit(multiplayerOutputPath, multiplayerHtml, "public/content/MULTIPLAYER.html is stale; run npm run build:content");
   // Authored documents supply the in-app messages used by the pages and dialogs.
   const keys = JSON.parse(await readFile(resolve(project, 'messages/keys.json'), 'utf8'));
-  const aboutBody = parseFragment(await readFile(resolve(project, 'content/ABOUT.html'), 'utf8'));
+  const aboutBody = parseFragment(await readFile(resolve(project, chinese.about), 'utf8'));
   const chineseDocuments = {'content.faq': content, 'content.firstUse': firstUseNoticeHtml, 'content.multiplayer': multiplayerHtml, 'content.about': serialize(aboutBody)};
-  const policies = [
-    {key: 'content.terms', file: 'TERMS_OF_SERVICE', originalLocale: 'en'},
-    {key: 'content.privacy', file: 'PRIVACY_POLICY', originalLocale: 'zh-CN'},
-  ];
-  for (const locale of ['zh-CN', 'en', 'ja']) {
+  for (const [locale, sources] of Object.entries(helpSources)) {
     const catalogPath = resolve(project, `messages/${locale}.json`);
     const catalog = JSON.parse(await readFile(catalogPath, 'utf8'));
     if (locale === 'zh-CN') {
       for (const [key, html] of Object.entries(chineseDocuments)) catalog[keys[key].id] = html.trim();
     }
-    for (const {key, file, originalLocale} of policies) {
-      const suffix = locale === originalLocale ? '' : `.${locale}`;
-      const source = await readFile(resolve(project, 'content', `${file}${suffix}.md`), 'utf8');
-      catalog[keys[key].id] = renderDocumentFragment(source).trim();
+    for (const id of ['terms', 'privacy']) {
+      const source = await readFile(resolve(project, sources[id]), 'utf8');
+      catalog[keys['content.' + id].id] = renderDocumentFragment(source).trim();
     }
     await emit(catalogPath, JSON.stringify(catalog, null, 2) + '\n', `${locale} document messages are stale; run bun run build:content`);
   }

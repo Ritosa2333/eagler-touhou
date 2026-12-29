@@ -28,4 +28,4 @@ node ports/th143/tools/verify-core.mjs --data=/path/to/th143.dat --score=/path/t
 
 ## 验收范围
 
-迁入包含键盘、共享触控、手柄映射、导入安装、存档与录像接口。桌面浏览器已完成游戏与录像人工验收；手机实机、全套共享适配场景和跨浏览器验收按 [适配检查](../../ports/th143/ADAPTATION.md)继续记录。
+迁入包含键盘、共享触控、手柄映射、导入安装、存档与录像接口。桌面浏览器已完成游戏与录像人工验收；手机实机、全套共享适配场景和跨浏览器验收按 [适配检查](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/ports/th143/ADAPTATION.md)继续记录。

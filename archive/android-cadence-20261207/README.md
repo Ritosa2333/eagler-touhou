@@ -36,7 +36,7 @@ deadline 不再把每次唤醒误差累加到下一期限，长停顿跳过过�
 
 [baseline.patch](baseline.patch) | [deadline.patch](deadline.patch) | [display-callbacks.patch](display-callbacks.patch)
 
-三份补丁以本目录所属提交的正式源码为基线，分别应用，构建前用 `git apply --check` 核对。Android 构建入口与依赖见[宿主说明](../../common/android/README.md)。APK 身份、各库哈希及构建结果见[制品清单](apk-manifest.json)。
+三份补丁以本目录所属提交的正式源码为基线，分别应用，构建前用 `git apply --check` 核对。Android 构建入口与依赖见[宿主说明](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/common/android/README.md)。APK 身份、各库哈希及构建结果见[制品清单](apk-manifest.json)。
 
 离线检查直接调用实际代码。[cadence-probe.cpp](cadence-probe.cpp) 包含 `FrameCadence.hpp`；[pacer-probe.cpp](pacer-probe.cpp) 包含 `SdlPresentationPacer.hpp`，分别在正式源码与 deadline 补丁下编译，并检查长停顿后跳过过期期限及刷新率变化。[trace-probe.cpp](trace-probe.cpp) 用假 EGL/SDL 检查生产采集器的帧号 0、数据归属、空回调、停止采集、扩展缺失和查询失败。编译使用 C++17、仓库公共头与同版 SDL 头；trace 探针还需 NDK 的 EGL/KHR 头与线程支持。假时钟和假 EGL 结果属于接口检查。
 

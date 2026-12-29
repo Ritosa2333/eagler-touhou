@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { APP_SHELL_FILES, resolveFrontendPackageSource } from "../lib/frontend-manifest.mjs";
+import { helpSources } from "../lib/help-sources.mjs";
 import { PUBLIC_SOURCE_ROOT } from "../lib/public-source.mjs";
 
 const project = resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -13,8 +14,8 @@ const font = resolve(workspace, "dependencies", "unifont-15.1.05", "unifont-15.1
 const output = resolve(PUBLIC_SOURCE_ROOT, "assets", "fonts", "unifont-site.woff2");
 const sources = [
   ...APP_SHELL_FILES.filter(path => !path.startsWith("vendor/") && /\.(?:html|css|js|mjs)$/.test(path)),
-  "content/FIRST_USE_NOTICE.md",
-  "content/MULTIPLAYER.md",
+  helpSources["zh-CN"].firstUse,
+  helpSources["zh-CN"].multiplayer,
   "product-catalog.mjs",
   "lib/development-content.mjs",
   "integrations/thcrap.mjs",

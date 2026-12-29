@@ -20,10 +20,10 @@
 
 - 同步对登记：`docs/adaptation/port-sync.json` 的 `th13` 条目。
   当前基线与专项接收记录随来源合并推进。SP→MP 接收流程与命令见
-  [port-sync.md](../adaptation/port-sync.md)；MP 专属实现沿自身历史保留。
+  [port-sync.md](../dev/port-sync.md)；MP 专属实现沿自身历史保留。
 - 通用修复先落 SP 再 sync 进 MP；`portable/sdl` 共享后端与 th15 的漂移红线
   同样适用于本目录。
-- [当时的合作规则](../../archive/th13-coop-20261226/RULES.md)和[阶段工单](../../archive/th13-coop-20261226/MP-DEVELOPMENT.md)保留原编号，供核对旧版机制和验收条件。当前验证见[多人开发指南](../../ports/th13-mp/docs/DEVELOPMENT.md#多人验证)。
+- [当时的合作规则](../../archive/th13-coop-20261226/RULES.md)和[阶段工单](../../archive/th13-coop-20261226/MP-DEVELOPMENT.md)保留原编号，供核对旧版机制和验收条件。当前验证见[多人开发指南](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/ports/th13-mp/docs/DEVELOPMENT.md#多人验证)。
 - 2026-10-28 登记中「本次不建立 MP 目录」的边界自此由本登记更新：MP 目录为
   仓内派生，SP 目录继续独立维护。
 

@@ -1,6 +1,6 @@
 # Android 非同步实验归档
 
-Android 默认改用同步交换，本目录及下列实验暂停。Windows 继续关闭同步，Web 沿浏览器呈现。当前策略见[呈现约定](../../docs/adaptation/presentation.md#原生画面提交)。
+Android 默认改用同步交换，本目录及下列实验暂停。Windows 继续关闭同步，Web 沿浏览器呈现。当前策略见[呈现约定](https://github.com/Ritosa2333/eagler-touhou/blob/e7d6cccfecd37ae332c7a7571edce54feb0b2ba5/docs/adaptation/presentation.md#原生画面提交)。
 
 | 记录 | 保存内容 |
 | --- | --- |

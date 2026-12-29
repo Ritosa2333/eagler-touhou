@@ -1,6 +1,6 @@
 # 第三方软件与资源致谢
 
-本文列出 Launcher 和 Host 使用的第三方代码、字体、图标与格式。资源附带的许可证保留在资源旁；根目录 [`LICENSE`](LICENSE) 按原样保留。
+本文列出 Launcher 和 Host 使用的第三方代码、字体、图标与格式。资源附带的许可证保留在资源旁；根目录 [`LICENSE`](https://github.com/Ritosa2333/eagler-touhou/blob/25341aa6d8862736b70a4a50e9b06ea09e33b597/launcher/LICENSE) 按原样保留。
 
 ## 浏览器与构建依赖
 

@@ -1,0 +1,82 @@
+# Relay 客户端协议
+
+[房间服务](../../services/relay/src/netplay-relay.mjs)用 WebSocket 管理目录、成员、等待室和信令。控制消息是带 `type` 的 JSON 对象。对局输入和旁观记录另有数据通道。先区分[房间和本局](../design/netplay.md#房间与本局)，再用本页查当前服务接受的字段。[服务配置](services.md#relay)和[客户端时序](../design/netplay-protocol.md#输入时序)分开维护。
+
+## 连接入口
+
+| 用途 | 查询参数 |
+| --- | --- |
+| 房间目录 | `directory=1`、`member` |
+| 等待室 | `room`、`lobby`、`member`，创建时可带 `intent`、`visibility`、`players`、`difficulty` 与作品选项 |
+| 玩家连接 | `room`、`run`、`player`、`players`、`member`，信令连接加 `signal=1` |
+| 旁观连接 | `room`、`run`、`spectator`、`players`、`member` |
+| 网络诊断 | `diagnostic=1` |
+
+`lobby` 标识等待室客户端，`member` 供服务端核对成员资格。玩家编号从 0 开始。昵称或网页来源不能证明成员身份。进入已开局的房间要使用服务端下发的局次，不能从房号推算。运行版本已确定时，玩家和旁观连接还需带上该局的 `runtimeGeneration`。
+
+## 等待室消息
+
+`state.room` 是当前快照。根据 `seats`、`spectators`、`phase` 和 `startSerial` 判断身份与所处阶段。成员状态与房间设置会改变准备资格，不要凭上一次请求成功自行推算。
+
+| 操作 | 字段和结果 |
+| --- | --- |
+| `take-seat`、`stand-up`、`spectate`、`leave-spectator` | 入座、起立、加入和离开观众席。选机使用 `set-loadout` |
+| `settings` | 传 `playerCount`、`difficulty` 及适用的规则。变化时核对 `settingsVersion` 与各席准备状态 |
+| `resource-progress` | 准备进度，可带 `nativeRuntime` 标记 |
+| `set-ready` | `ready`、`runtimeGeneration`、`movementMode`、`touchEnabled`、`mobileDevice`。原生席另报 `nativeRuntime` 和可用的 `swarmDirect` |
+| `relay-preference` | `swarm` 控制下一局偏好。可用 `worker` 指定节点，`automatic: true` 表示自动测速结果 |
+| `start` | 协商 `inputDelay`、`adonisMode`、`inputDelayAuto`、`predictionReserve` 与可选 `predictionLimit` |
+| `quick-chat` | `serial` 和 `phrase` 对应当前局次和短语 |
+| `run-returned` | 通知服务器已交回本局。不能用观众准入是否关闭推断玩家已经交回 |
+
+- `controlMode` 用 `normal` 表示八向移动，`touch` 表示不限向，`cheat` 表示不限速。
+- 版本化的 `runtimeGeneration` 是 64 位小写十六进制字符串。准备时版本冲突会收到 `error`，其中 `code` 为 `runtime-version`。进入已有对局时版本不符则关闭连接，状态码为 1008。见[版本兼容测试](../../services/relay/tests/test-relay-runtime-version.mjs)。
+- 房间的具体选项由[产品声明](../../common/contracts/product-catalog.mjs)和服务端校验共同决定。例如 th15 的 `chapterThreshold` 只适用于相应挑战规则。th09 默认 `disableLocalChargePriority=true`。创建时传 `0` 开启本地优先蓄力。等待室中由 P1 用布尔值修改，开局后固定。
+
+### 推把投票
+
+`roomDirectory.restartVote` 声明支持投票，运行连接用 `restartVote=1` 加入。`room.restartAvailable` 表示当前席位和连接满足重开条件。
+
+1. 入座玩家可在等待室发 `restart-request`，携带当前 `serial`。对局中也可由本席信令或游戏 WebSocket 发起，服务端从连接识别对局。
+2. 投票开放 20 秒。各席发送 `restart-vote`，携带 `serial`、投票 `id` 和布尔值 `accept`。读取 `room.restartVote` 的 `status`、`accepted` 和 `remainingMs`。
+3. 全票同意后倒计时 3 秒，服务端重新核对成员和连接。拒绝、超时、离开或交回时取消重开。成功则沿用席位和设置，分配新 `serial`，用 `room.restartFrom` 标记上一局。旁观者按新局重新准入。
+
+## 玩家输入通道
+
+Relay 按开局时的实际玩家席位和作品能力选路。旁观者不占玩家席。
+
+| 条件 | 信令与失败行为 |
+| --- | --- |
+| 双人、两席都报 `nativeRuntime`，且作品启用 `nativeUdp` | 两端信令都需 `nativeUdp=1`。先尝试 UDP 直连，协调端不可用或直连失败时申请 Swarm UDP 中继。缺少能力或中继失败就报告失败。两端都报 `udpSwitch=1` 才支持局中选路 |
+| 其余房间，包括原生与网页混合、三人局 | 使用 WebRTC。ICE 直连与 TURN 都属于 `mode: "rtc"`。无法建连又不能回退时返回 `{"type":"route","mode":"failed"}` |
+
+WebSocket 对战回退只适用于 WebRTC 建连失败且未指定初始 ICE 路径的情况。服务端要求部署开关 `EAGLER_NETPLAY_GAMEPLAY_RELAY_FALLBACK=1` 或作品许可 `allowRelayFallback`，并等玩家数据连接到齐才发布 `mode: "relay"`。大厅的 `gameplayRelayFallback` 只表示部署开关。[公共浏览器桥](../../common/platform/web/netplay/peer-signaling.mjs)还检查 `allowWebsocketFallback`，而 [th05 连接器](../../ports/th05-mp/web/managed-transport.mjs)直接接受服务端选择。接入时要验证两端真的能收到首帧。
+
+### 候选与重连
+
+- 配置 Swarm TURN 时，房间可公布 `swarmAvailable` 和 `swarmSelected`。`peers.turnMode = "swarm"` 表示使用 Swarm TURN。两人局启用本地 Swarm 时，Relay 可为一个原生席申请端口并单独下发 `swarmGrant`。
+- `EAGLER_NETPLAY_NAT4_PORT_STEPS` 记录实测的 `IPv4=步长`，逗号分隔。固定端口的步长是 0。可用 `EAGLER_NETPLAY_NAT4_OBSERVERS` 配置三个不同的 STUN 地址。收到 `peers.nat4Observers` 后，客户端用 `signal.observer` 标明同一 ICE socket 的映射观测。常规候选直接转发。
+- 双人 WebRTC 且至少一席为原生端时，双方可在 `rtc-ready` 或 `rtc-startup-selected` 中声明 `rtcReplace: true`。信令短暂中断时，已有游戏通道可继续传输。
+- 需要换连接时，支持重建的一方发送带当前 `generation` 的 `rtc-replace-request`。双方信令到齐后，按 `rtc-replace` 中的新代号重新交换 SDP 和 ICE 候选。双方以相同代号上报 `rtc-ready` 后收到 `rtc-replaced`，沿用当前局的输入历史。重建计时上限为 15 秒，失败信号为 `rtc-replace-failed`。信令代号、对局序号和运行版本各自独立。
+
+## 合作作品旁观
+
+Relay 校验作品、人数、会话、格式版本和帧连续性。第一份关卡记录确定 `E?SV/1` 或 `E?SV/2`，同局不能切换。前者允许 60 KiB 状态，后者使用 4 KiB 以内的原生录像关卡头。[旁观报文](../design/netplay-protocol.md#旁观报文)说明分关恢复、整局历史与 th075 的 `EPTM` 时序。[th09 旁观](../design/netplay-protocol.md#th09-旁观)另有时间线与缓冲规则。
+
+完整录像由 P1 提交，与逐帧旁观分开。[分片格式](../../common/contracts/spectator-replay.mjs)的 20 字节小端头依次为 `0xe9`、版本 1、扩展录像标志、保留零字节、64 位会话、32 位总长度和 32 位偏移。每片最多 32768 字节，全文件不超过 8 MiB。Relay 只接受本局 P1 的连续分片，收齐后交给观众。重连观众可取同一份录像。发送窗口为 15 秒。
+
+## 一起听
+
+设置 `EAGLER_NETPLAY_LISTEN_TOGETHER=1` 后，等待室会声明 `listenTogether: 2`。所有消息使用 `type: "listen-together"`。音乐会话有自己的 `session`，与房间局次无关。Relay 传递曲目和播放状态，播放端自行解析音频。
+
+| `action` | 客户端需要提供的内容 |
+| --- | --- |
+| `invite` | 入座玩家创建会话，提供 `track`，可附带队列、进度、时长、暂停状态和循环设置 |
+| `join`、`leave`、`sync` | 用 `session` 加入或退出。同步请求可直接取当前快照。观众可加入，控制权仅限已加入的入座玩家 |
+| `select`、`enqueue`、`remove` | `session`、`revision` 及曲目或队列索引。切歌可附新队列。已满返回 `queue-full` |
+| `pause`、`resume`、`seek`、`previous`、`next`、`mode` | `session`、`revision`。跳转附 `positionMs`。模式附 `repeat`、`shuffle` |
+| `duration`、`ended` | `session`、`playback` 与 `durationMs`。已知时长时 Relay 定时续播，否则接受本轮有效的结束报告 |
+
+用 `joined` 判断自己是否在听，`participants` 只列已加入的玩家席。未加入者仅收到当前曲目。离开不销毁房间里的队列。版本冲突后以新快照为准。暂停时用 `pausedAt`，播放时用 `serverTime`，减去 `startedAt` 得到毫秒进度。异步解析完成时重新核对会话、轮次和参与资格，防止离开后恢复旧曲目。
+
+[服务实现](../../services/relay/src/listen-together.mjs)每连接每秒处理至多 10 条，超额返回 `rate-limited`。退出独立处理。队列按平台和 ID 去重，最多 100 首。`platform` 为 `netease` 或 `qq`，ID 为 1 至 64 位字母、数字、下划线或连字符。队列与循环规则见[共用播放逻辑](../../common/contracts/music-playback.mjs)和[消息测试](../../services/relay/tests/test-listen-together.mjs)。
