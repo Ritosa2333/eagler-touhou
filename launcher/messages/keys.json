@@ -10116,6 +10116,18 @@
     "id": "cloudSave_sameBrowserActive",
     "params": []
   },
+  "cloudSave.legacyMigrationTitle": {
+    "id": "cloudSave_legacyMigrationTitle",
+    "params": []
+  },
+  "cloudSave.legacyMigrationWarning": {
+    "id": "cloudSave_legacyMigrationWarning",
+    "params": []
+  },
+  "cloudSave.legacyMigrationContinue": {
+    "id": "cloudSave_legacyMigrationContinue",
+    "params": []
+  },
   "cloudSave.review": {
     "id": "cloudSave_review",
     "params": []

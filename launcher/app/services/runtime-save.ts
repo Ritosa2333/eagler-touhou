@@ -1,10 +1,13 @@
 import {multiplayerProductIdForGame, type GameId} from '../../src/contracts/product-catalog.mts';
 import {replayStorageLocation} from '../../src/launcher/replay-storage-policy.mts';
 import {acquireSaveLock, type ProductLock} from './save-lock';
+import {readPackageLeaseIds} from '../../package/package-store.mjs';
+import {openIdbfsDatabase} from './idbfs';
 
 export interface SaveHost {
   readonly navigator?: Pick<Navigator, 'locks'>;
   readonly indexedDB?: IDBFactory;
+  readonly localStorage?: Storage;
 }
 
 export class RuntimeSaveBusyError extends Error {}
@@ -12,6 +15,52 @@ export type RuntimeSaveWriter = ProductLock & {readonly nativeLock: boolean};
 
 export function coordinatesLocalSave(game: GameId): boolean {
   return game === 'th08' || game === 'th09' || game === 'th10';
+}
+
+// Old launchers retain the package before opening a document, but may only
+// acquire the product lock AFTER that document has flushed its first migration.
+// Identify our own leases (including rooms) without treating that historical
+// hint as proof that a writer is still alive.
+export function runtimeLeaseId(game: string, variant: string, epoch: number): string {
+  const mode = game === 'th08' || game === 'th10' ? variant + '-' : '';
+  return `runtime-${game}-${mode}${epoch}-${Math.random().toString(36).slice(2)}`;
+}
+
+async function hasMigrated(factory: IDBFactory, name: string): Promise<boolean> {
+  const db = await openIdbfsDatabase(factory, name);
+  if (!db) return false;
+  try {
+    return await new Promise<boolean>((resolve, reject) => {
+      const tx = db.transaction('FILE_DATA', 'readonly');
+      const request = tx.objectStore('FILE_DATA').getKey(name + '/.migration-v3');
+      tx.oncomplete = () => resolve(request.result !== undefined);
+      tx.onabort = () => reject(tx.error);
+    });
+  } finally {db.close();}
+}
+
+export async function firstSaveMigration(host: SaveHost, game: GameId) {
+  if (game !== 'th08' && game !== 'th10') return null;
+  const factory = host.indexedDB;
+  if (!factory) return null;
+  const name = replayStorageLocation(game).database;
+  // A ready document may already have written the marker when the player
+  // cancels a late warning. Keep the check pending across retries/reloads.
+  const key = 'eagler:pending-migration:' + name;
+  let pending = false;
+  try {pending = host.localStorage?.getItem(key) === '1';} catch {}
+  if (!pending && await hasMigrated(factory, name)) return null;
+  const confirmed = new Set<string>();
+  const legacy = new RegExp('^runtime-' + game + '-[0-9]+-');
+  return {
+    begin() {try {host.localStorage?.setItem(key, '1');} catch {}},
+    async conflicts() {
+      const leases = await readPackageLeaseIds(game, {indexedDBFactory: factory});
+      return leases.filter(id => legacy.test(id) && !confirmed.has(id));
+    },
+    confirm(ids: readonly string[]) {for (const id of ids) confirmed.add(id);},
+    finish() {try {host.localStorage?.removeItem(key);} catch {}},
+  };
 }
 
 // Emscripten reconciles the entire mount, including files not touched by

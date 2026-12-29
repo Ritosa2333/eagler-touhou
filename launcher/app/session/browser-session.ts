@@ -817,6 +817,17 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     let nativeFailure: {epoch:number; reason:string}|null=null;
     unbindPixelPerfectDisplay = bindPixelPerfectDisplay(element, () => activeSettings?.options.pixelPerfectEnabled === true);
     runtime = createRuntimeService({frame: element, hostWindow: window, baseUrl, translate: t, network, worker: appShellDeployment ? appShell!.activeWorker() : undefined, onLocalResourceProgress: transfer.localProgress, onWarning: reportError,
+      async confirmLegacyMigration(game, signal) {
+        const attempt = singleLaunch;
+        const confirmed = await decisions.askConfirmation({
+          title: t('cloudSave.legacyMigrationTitle'), message: t('cloudSave.legacyMigrationWarning'),
+          confirmText: t('cloudSave.legacyMigrationContinue'), cancelText: t('action.cancel'),
+          confirmOnEnter: false,
+        }, signal);
+        if (!confirmed && !signal.aborted && attempt?.product === game && attempt === singleLaunch)
+          attempt.controller.abort(new RuntimeSessionSupersededError());
+        return confirmed;
+      },
       configureDisplay: (target, controls, current) => {
         if (activeSettings?.gameId !== controls.game) return false;
         // The full canvas owns sampling even when controls are off.

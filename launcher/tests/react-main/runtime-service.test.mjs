@@ -6,6 +6,7 @@ import {authoredSourcesPlugin} from './authored-sources.mjs';
 import {test, vi, beforeAll as before, afterAll as after, afterEach} from 'vitest';
 import assert from 'node:assert/strict';
 import {IDBFactory, forceCloseDatabase} from 'fake-indexeddb';
+import {retainPackageGeneration} from '../../package/package-store.mjs';
 import {mkdir, mkdtemp, rm} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
@@ -924,6 +925,11 @@ test('replay capture belongs to the current seated player after a reused room fr
 });
 
 const temporarySave = {temporarySave: true, temporarySaveVersion: 1};
+async function waitForConfiguration(page) {
+  await vi.waitFor(() => assert.ok(page.outbound.some(message =>
+    message.command === 'configure' && message.epoch === page.service.getSnapshot().epoch)));
+}
+
 function roomWriterFixture() {
   const held = new Set(), requests = [];
   const locks = {async request(key, options, run) {
@@ -1018,7 +1024,7 @@ test('runtime: an unguarded writer without Web Locks stays writable and warns on
   const afterRoom = a.navigations.length;
   const solo = a.service.prepare(managedPlan('th10'));
   await vi.waitFor(() => assert.ok(a.navigations.length > afterRoom));
-  a.event('ready'); await flush(); a.ack('configure'); await solo;
+  a.event('ready'); await waitForConfiguration(a); a.ack('configure'); await solo;
   assert.equal(a.service.getSnapshot().legacySaveRisk, false);
   a.service.cancel(); await flush();
   const before = a.navigations.length;
@@ -1368,7 +1374,8 @@ for (const [game, stage] of [['th08','ready'], ['th09','configure'], ['th10','pr
   test('runtime: ' + game + ' solo writer loss at ' + stage + ' cannot start a game', async () => {
     const f = await soloWriter(game);
     if (stage === 'ready') await f.loseWriter();
-    f.event('ready'); await flush();
+    f.event('ready');
+    if (stage !== 'ready') await waitForConfiguration(f);
     if (stage === 'configure') await f.loseWriter();
     if (f.outbound.some(m => m.command === 'configure')) f.ack('configure');
     let result = await f.prepared;
@@ -1404,7 +1411,7 @@ test('runtime: a ready continuation cannot configure after its solo writer was l
 
 test('runtime: losing the solo writer after launch ACK keeps the current game and its save warning', async () => {
   const f = await soloWriter('th10');
-  f.event('ready'); await flush(); f.ack('configure'); await f.prepared;
+  f.event('ready'); await waitForConfiguration(f); f.ack('configure'); await f.prepared;
   const running = f.service.launch({awaitFirstFrame:true});
   f.ack('launch'); await flush();
   await f.loseWriter();
@@ -1444,4 +1451,153 @@ test('runtime: a solo player keeps the file mount exclusive without Web Locks', 
   await vi.waitFor(() => assert.ok(b.navigations.length));
   b.event('ready'); await flush(); b.ack('configure'); await next;
   assert.equal(b.host.__eaglerSoloSaveSignalV1('th09', b.service.getSnapshot().epoch).aborted, false);
+});
+
+// A legacy Runtime registers its package before its iframe can populate
+// IDBFS. Its initial migration can flush files before any product lock.
+function migrationPage() {
+  const indexedDB = new IDBFactory(), storage = new Map(), decisions = [];
+  const f = fixture({serviceOptions: {
+    confirmLegacyMigration(game, signal) {
+      return new Promise(resolve => {
+        decisions.push({game, signal, resolve});
+        signal.addEventListener('abort', () => resolve(false), {once:true});
+      });
+    },
+  }});
+  f.host.navigator = {};
+  f.host.indexedDB = indexedDB;
+  f.host.localStorage = {getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k)};
+  const legacy = (game, suffix = '1-older') => retainPackageGeneration(game, 'old-generation',
+    {leaseId:'runtime-' + game + '-' + suffix, indexedDBFactory:indexedDB});
+  async function markMigrated(game) {
+    const name = '/saves' + game;
+    await new Promise((resolve, reject) => {
+      const opening = indexedDB.open(name,21);
+      opening.onupgradeneeded = () => opening.result.createObjectStore('FILE_DATA');
+      opening.onerror = () => reject(opening.error);
+      opening.onsuccess = () => {
+        const db = opening.result, tx = db.transaction('FILE_DATA','readwrite');
+        tx.oncomplete = () => {db.close(); resolve();};
+        tx.onabort = () => reject(tx.error);
+        tx.objectStore('FILE_DATA').put({mode:33188, contents:Uint8Array.of(1)}, name + '/.migration-v3');
+      };
+    });
+  }
+  const navigated = () => f.navigations.filter(url => url !== 'about:blank');
+  return {...f, legacy, markMigrated, decisions, navigated};
+}
+
+for (const game of ['th08','th10']) {
+  test('runtime: '+game+' first migration stops before an older tab can race the initial mount', async () => {
+    const f = migrationPage(), plan = managedPlan(game);
+    await f.legacy(game);
+    const pending = f.service.prepare(plan).catch(e => e);
+    await vi.waitFor(() => assert.equal(f.decisions.length,1));
+    assert.equal(f.decisions[0].game,game);
+    assert.equal(f.navigated().length,0);
+    assert.equal(f.outbound.length,0);
+    f.decisions[0].resolve(false);
+    assert.equal((await pending).name,'AbortError');
+    assert.equal(f.navigated().length,0);
+    assert.equal(f.codeCalls.length,1,'a declined migration must not try another program');
+    const next = f.service.prepare(plan);
+    await vi.waitFor(() => assert.equal(f.decisions.length,2));
+    f.decisions[1].resolve(true);
+    await vi.waitFor(() => assert.equal(f.navigated().length,1));
+    await f.markMigrated(game);
+    f.event('ready');
+    await waitForConfiguration(f);
+    f.ack('configure'); await next;
+    assert.equal(f.decisions.length,2);
+  });
+
+  test('runtime: '+game+' reloads files when an old tab appears during the first migration', async () => {
+    const f = migrationPage(), plan = managedPlan(game);
+    const pending = f.service.prepare(plan);
+    await vi.waitFor(() => assert.equal(f.navigated().length,1));
+    const first = f.service.getSnapshot().epoch;
+    await f.legacy(game);
+    await f.markMigrated(game);
+    f.event('ready');
+    await vi.waitFor(() => assert.equal(f.decisions.length,1));
+    assert.ok(!f.outbound.some(m => m.command === 'configure'));
+    f.decisions[0].resolve(true);
+    await vi.waitFor(() => assert.equal(f.navigated().length,2));
+    assert.ok(f.navigations.includes('about:blank'));
+    assert.notEqual(first, f.service.getSnapshot().epoch);
+    assert.equal(f.host.__eaglerSoloSaveSignalV1(game,first), null);
+    assert.deepEqual(f.codeCalls.map(c=>c.options.exclude?.length),[0,0]);
+    f.event('ready');
+    await waitForConfiguration(f);
+    f.ack('configure'); await pending;
+    assert.equal(f.decisions.length,1);
+    assert.equal(f.service.getSnapshot().phase,'prepared');
+  });
+}
+
+test('runtime: cancelling a late migration check cannot turn a new marker into a silent retry', async () => {
+  const f = migrationPage(), plan = managedPlan('th10');
+  const pending = f.service.prepare(plan).catch(e => e);
+  await vi.waitFor(() => assert.equal(f.navigated().length,1));
+  await f.legacy('th10');
+  await f.markMigrated('th10');
+  f.event('ready');
+  await vi.waitFor(() => assert.equal(f.decisions.length,1));
+  f.decisions[0].resolve(false);
+  assert.equal((await pending).name,'AbortError');
+  const retry = f.service.prepare(plan).catch(e => e);
+  await vi.waitFor(() => assert.equal(f.decisions.length,2));
+  assert.equal(f.navigated().length,1);
+  f.service.cancel();
+  assert.equal((await retry).name,'AbortError');
+  assert.equal(f.decisions[1].signal.aborted,true);
+  assert.ok(!f.outbound.some(m => m.command === 'configure'));
+});
+
+test('runtime: existing markers, modern leases, other games and multiplayer skip the first migration decision', async () => {
+  for (const kind of ['completed','modern','another-game','th09','multiplayer']) {
+    const f = migrationPage(), game = kind === 'th09' ? 'th09' : 'th10';
+    if (kind === 'completed') await f.markMigrated(game);
+    await f.legacy(kind === 'another-game' ? 'th08' : game, kind === 'modern' ? 'multiplayer-1-newer' : '1-older');
+    const pending = f.service.prepare(kind === 'multiplayer' ? mpPlan(game) : managedPlan(game));
+    await vi.waitFor(() => assert.equal(f.navigated().length,1));
+    f.event('ready');
+    await waitForConfiguration(f);
+    f.ack('configure'); await pending;
+    assert.deepEqual(f.decisions,[],kind);
+    f.service.cancel();
+  }
+});
+
+test('runtime: failing to read the migration marker cannot silently boot a fallback program', async () => {
+  const f = migrationPage(), db = f.host.indexedDB;
+  await f.legacy('th10');
+  f.host.indexedDB = {open(name, ...args) {
+    if (name === '/savesth10') throw new Error('test marker read failed');
+    return db.open(name, ...args);
+  }};
+  await assert.rejects(f.service.prepare(managedPlan('th10')), /test marker read failed/);
+  assert.equal(f.navigated().length,0);
+  assert.equal(f.codeCalls.length,1);
+  assert.equal(f.decisions.length,0);
+  assert.equal(f.released.length,1);
+});
+
+test('runtime: a late response to a cancelled migration cannot configure a newer document', async () => {
+  const f = migrationPage(), plan = managedPlan('th08'), controller = new AbortController();
+  await f.legacy('th08');
+  const initial = f.service.prepare(plan,controller.signal).catch(e => e);
+  await vi.waitFor(() => assert.equal(f.decisions.length,1));
+  controller.abort();
+  assert.equal((await initial).name,'AbortError');
+  const retry = f.service.prepare(plan).catch(e => e);
+  await vi.waitFor(() => assert.equal(f.decisions.length,2));
+  f.decisions[0].resolve(true);
+  await flush();
+  assert.equal(f.navigated().length,0);
+  assert.equal(f.decisions[1].signal.aborted,false);
+  f.decisions[1].resolve(false);
+  assert.equal((await retry).name,'AbortError');
+  assert.equal(f.navigated().length,0);
 });
