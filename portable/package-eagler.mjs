@@ -76,6 +76,7 @@ export function packageEagler({
     .replace('<head>', '<head><meta name="eagler-data-provider" content="retail-memory">');
   const shellFiles = Object.fromEntries(runtimeNames.map(name => [name, readFileSync(resolve(shellRoot, name))]));
   shellFiles['runtime-inbox.mjs'] = readFileSync(resolve(commonRoot, 'browser/runtime-inbox.mjs'));
+  shellFiles['save-sync.mjs']=readFileSync(resolve(commonRoot,'browser/save-sync.mjs'));
   shellFiles['adonis-calibration.mjs']=readFileSync(resolve(commonRoot,'browser/adonis-calibration.mjs'));
   shellFiles['shell.mjs']=Buffer.from(shellFiles['shell.mjs'].toString('utf8')
     .replace('/*TH08_ROOM_HUD*/null',multiplayer ? "(await import('./room-hud-bridge.mjs')).createRoomHudBridge" : 'null'));
