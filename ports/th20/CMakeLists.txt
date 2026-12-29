@@ -26,7 +26,7 @@ target_sources(th20 PRIVATE portable/native/Trap.c portable/native/Devices.cpp p
     portable/native/Files.cpp portable/native/System.cpp web/cpp/sdl/FontHost.cpp)
 target_link_libraries(th20 PRIVATE th20_core SDL3::SDL3)
 target_include_directories(th20 PRIVATE "${EAGLER_COMMON_ROOT}/include" portable/native "${WASM_RT_SOURCE}")
-target_compile_features(th20 PRIVATE cxx_std_20)
+set_target_properties(th20 PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 target_compile_definitions(th20 PRIVATE TH20_NATIVE_HOST=1)
 eagler_link_native_gles(th20 TH20_GLES)
 eagler_add_native_overlay(th20)
