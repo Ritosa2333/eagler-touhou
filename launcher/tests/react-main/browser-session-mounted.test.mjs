@@ -1733,8 +1733,11 @@ test('actual BrowserLauncher: TH10 old c score alone does not block offline loca
   await until(() => session.getRuntime().getSnapshot().launched,'local game opens with no account');
   assert.match(node('#toastText').textContent,/scoreth10c\.dat/);
   assert.equal(f.outbound.some(m => m.command === 'write' || m.command === 'remove' || m.path === 'scoreth10c.dat'),false);
-  const [legacy] = await api.readLocalManagedFiles('th10','lang_zh-hans',env.window.indexedDB,'scoreth10c.dat');
-  assert.deepEqual([...legacy.bytes],[7,8,9]);
+  // Player controls can still update while IndexedDB completes the read.
+  await React.act(async () => {
+    const [legacy] = await api.readLocalManagedFiles('th10','lang_zh-hans',env.window.indexedDB,'scoreth10c.dat');
+    assert.deepEqual([...legacy.bytes],[7,8,9]);
+  });
 });
 
 test('actual BrowserLauncher: TH10 old c score alone cannot authorize replacing its previous cloud copy', async () => {
@@ -1831,13 +1834,15 @@ for (const choice of ['retry', 'japanese', 'cancel', 'skip']) test('actual Brows
       assert.deepEqual(requests, ['v1/me/cloud-saves','v1/me/cloud-saves/th10/preview']);
     }
     assert.equal(commands().some(cmd => ['write','remove'].includes(cmd)), false);
-    for (const [language, root] of [['ja','jp'], ['lang_zh-hans','chs']]) {
-      const files = await api.readLocalSaveFiles('th10', localNames, language, env.window.indexedDB);
-      assert.deepEqual(await Promise.all(files.map(async file => [file.name, [...new Uint8Array(await file.arrayBuffer())]])),
-        localNames.map(name => [name, originals[root + '/' + name]]));
-    }
-    const [legacy] = await api.readLocalManagedFiles('th10', 'lang_zh-hans', env.window.indexedDB, 'scoreth10c.dat');
-    assert.deepEqual([...legacy.bytes], originals['chs/scoreth10c.dat']);
+    await React.act(async () => {
+      for (const [language, root] of [['ja','jp'], ['lang_zh-hans','chs']]) {
+        const files = await api.readLocalSaveFiles('th10', localNames, language, env.window.indexedDB);
+        assert.deepEqual(await Promise.all(files.map(async file => [file.name, [...new Uint8Array(await file.arrayBuffer())]])),
+          localNames.map(name => [name, originals[root + '/' + name]]));
+      }
+      const [legacy] = await api.readLocalManagedFiles('th10', 'lang_zh-hans', env.window.indexedDB, 'scoreth10c.dat');
+      assert.deepEqual([...legacy.bytes], originals['chs/scoreth10c.dat']);
+    });
   } finally {globalThis.FormData = env.window.FormData;}
 });
 
