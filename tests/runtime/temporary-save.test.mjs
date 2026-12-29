@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import test from 'node:test';
-import {loadTemporarySave, roomSaveBackend} from '../../common/browser/save-sync.mjs';
+import {loadTemporarySave, roomSaveBackend, soloSaveBackend} from '../../common/browser/save-sync.mjs';
 
 const {IDBFactory} = createRequire(new URL('../../launcher/package.json', import.meta.url))('fake-indexeddb');
 const idbfs = {DB_STORE_NAME:'FILE_DATA'};
@@ -105,7 +105,10 @@ test('a mounted save refuses to flush after losing its writer, even if another r
   assert.deepEqual(calls, [['disk', 'slot'], ['slot', 'disk']]);
 });
 
-test('a pending IDBFS key scan cannot start reconciliation after its writer is lost', async () => {
+for (const [mode, mountBackend, callback] of [
+  ['room', roomSaveBackend, '__eaglerRoomSaveSignalV1'],
+  ['solo', soloSaveBackend, '__eaglerSoloSaveSignalV1'],
+]) test(mode + ': a pending IDBFS key scan cannot start reconciliation after its writer is lost', async () => {
   const owner = new AbortController(), writes = [];
   let finishScan;
   const original = {
@@ -116,13 +119,27 @@ test('a pending IDBFS key scan cannot start reconciliation after its writer is l
       this.getRemoteSet(mount, (_, remote) => this.reconcile('stale files', remote, done));
     },
   };
-  const host = {__eaglerRoomSaveSignalV1: () => owner.signal};
-  const backend = roomSaveBackend(original, host, 'th10', 7);
+  const host = {[callback]: () => owner.signal};
+  const backend = mountBackend(original, host, 'th10', 7);
   const pending = new Promise((resolve, reject) =>
     backend.syncfs('slot', false, error => error ? reject(error) : resolve()));
   owner.abort();
-  host.__eaglerRoomSaveSignalV1 = () => new AbortController().signal;
+  host[callback] = () => new AbortController().signal;
   finishScan(null, 'new files');
   await assert.rejects(pending, {name:'AbortError'});
   assert.deepEqual(writes, []);
+});
+
+test('solo migration uses only the current solo writer and supports a room-only launcher', () => {
+  const original = {...idbfs}, owner = new AbortController();
+  const host = {__eaglerRoomSaveSignalV1: () => assert.fail('a room cannot grant access to solo saves')};
+  assert.equal(soloSaveBackend(original, host, 'th08', 10), original);
+  host.__eaglerSoloSaveSignalV1 = (game, epoch) => game === 'th08' && epoch === 10 ? owner.signal : null;
+  assert.throws(() => soloSaveBackend(original, host, 'th08', 9), {name:'AbortError'});
+  assert.throws(() => soloSaveBackend(original, host, 'th09', 10), {name:'AbortError'});
+  const backend = soloSaveBackend(original, host, 'th08', 10);
+  assert.notEqual(backend, original);
+  owner.abort();
+  assert.throws(() => soloSaveBackend(original, host, 'th08', 10), {name:'AbortError'});
+  backend.syncfs('slot', false, error => assert.equal(error.name, 'AbortError'));
 });

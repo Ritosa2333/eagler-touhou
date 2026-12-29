@@ -39,8 +39,18 @@ export function roomSaveBackend(idbfs,host,game,epoch){
  if(typeof host.__eaglerRoomSaveSignalV1!=='function')return idbfs;
  // A legacy caller checked only when starting a sync. Let the parent
  // distinguish that case before the player enters a room.
- const signal=host.__eaglerRoomSaveSignalV1(game,epoch,'reconcile');
- const lost=()=>new DOMException('Room save writer was released','AbortError');
+ return guardedBackend(idbfs,host.__eaglerRoomSaveSignalV1(game,epoch,'reconcile'));
+}
+
+// Older launchers expose a room-only callback even for a solo document.
+// An explicitly refused claim must not fall back to that callback or IDBFS.
+export function soloSaveBackend(idbfs,host,game,epoch){
+ if(typeof host.__eaglerSoloSaveSignalV1!=='function')return idbfs;
+ return guardedBackend(idbfs,host.__eaglerSoloSaveSignalV1(game,epoch));
+}
+
+function guardedBackend(idbfs,signal){
+ const lost=()=>new DOMException('Save writer was released','AbortError');
  if(!signal||signal.aborted)throw lost();
  return Object.assign(Object.create(idbfs),{
   syncfs(mount,populate,done){
