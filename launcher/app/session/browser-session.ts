@@ -220,7 +220,7 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
       mountedRoomEpoch = room?.room && room.product && current?.epoch != null && current.game === gameIdForProduct(room.product)
         ? room.epoch : undefined;
     }
-    next.roomTemporarySave = current != null && 'temporarySave' in current && current.temporarySave === true &&
+    next.roomTemporarySave = current?.temporarySave === true &&
       current.runtimeVariant === 'multiplayer' && !current.fileOnly && !next.replayViewer &&
       mountedRoomEpoch !== undefined && mountedRoomEpoch === roomSession?.service.getSnapshot().epoch;
     snapshot = Object.freeze(next);
