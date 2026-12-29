@@ -14,6 +14,7 @@ namespace web_sfx = eagler::audio::web_sfx;
 #include <array>
 #include <climits>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <new>
 #include <vector>
