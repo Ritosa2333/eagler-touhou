@@ -297,19 +297,31 @@ function SessionLaunchActions({session}: {session: BrowserSession}) {
       simulated: !!(job && preview?.installed(job))};
   }, shallowEqual);
   const checking = useStoreSelector(session, value => value.soloResourceCheck === settings?.gameId);
+  const [installCheck, setInstallCheck] = useState<typeof job>(null);
+  const installed = settings && metadata.installed.get(settings.gameId);
+  const ready = settings && (preview ? task.simulated : settings.gameVersion === 'beauty' ? metadata.beautyInstalled.has(settings.gameId)
+    : (!!installed && descriptorGameVersion(installed.descriptor) === 'original' && installedGamePlayable(installed, metadata.siteManifest)) || hasBundledGameData(metadata, settings.gameId));
+  const unavailable = !settings || !metadata.products.includes(settings.context.productId);
+  const stillSelected = installCheck && settings && !unavailable && !settings.multiplayer && navigation.context !== 'lobby' &&
+    navigation.hasSelection && navigation.productId === settings.context.productId &&
+    settings.gameId === installCheck.game && settings.gameVersion === installCheck.version;
+  useEffect(() => {
+    if (!installCheck) return;
+    if (stillSelected && !ready && !task.state) {
+      if (!metadata.installedChecked.has(installCheck.game)) return;
+      session.requestInstallation(installCheck);
+    }
+    setInstallCheck(null);
+  }, [session, installCheck, stillSelected, ready, task.state, metadata.installedChecked]);
   if (!job || settings.multiplayer || navigation.context === 'lobby') return null;
-  const installed = metadata.installed.get(settings.gameId);
-  const ready = preview ? task.simulated : settings.gameVersion === 'beauty' ? metadata.beautyInstalled.has(settings.gameId)
-    : (!!installed && descriptorGameVersion(installed.descriptor) === 'original' && installedGamePlayable(installed, metadata.siteManifest)) || hasBundledGameData(metadata, settings.gameId);
   const labels = {
     active: t('downloadTasks.downloading'), queued: t('downloadTasks.queued'),
     start: t('action.start'), install: t('downloadTasks.acquire'),
   };
-  const unavailable = !metadata.products.includes(settings.context.productId);
   const taskState = unavailable || (!preview && ready) ? null : task.state;
   const label = unavailable ? t('runtime.hostManifestMissingGame', {game: settings.gameId}) : labels[taskState ?? (ready ? 'start' : 'install')];
   return <LaunchActions primaryStateLabels={[...Object.values(labels), `${labels.active} 100%`]}
-    loading={(checking||launching) && <LoadingActivity assetUrl={path => new URL(path, session.baseUrl).href}
+    loading={(checking||launching||installCheck) && <LoadingActivity assetUrl={path => new URL(path, session.baseUrl).href}
       status={t('player.loading')} context="solo" wordmarkOnly/>} primary={{id: 'launch', textId: 'launchText',
     label: !taskState||task.percent === null ? label : `${label} ${task.percent}%`,
     icon: taskState === 'queued' ? 'clock' : !unavailable && (!ready || taskState) ? 'download' : undefined,
@@ -320,6 +332,16 @@ function SessionLaunchActions({session}: {session: BrowserSession}) {
       else if (ready) {
         const product=navigation.productId;
         if(product){setLaunching(true);void(async()=>{await session.downloads.releaseForLaunch(job.game,job.version);await session.metadata.refreshInstalled(job.game);await session.launch(product);})().catch(session.reportError).finally(()=>setLaunching(false));}
+      } else if (!metadata.installedChecked.has(job.game)) {
+        // A click can beat the local scan. Resolve just this game before
+        // opening the sheet. An existing package still needs an explicit Start.
+        setInstallCheck(job);
+        void session.metadata.refreshInstalled(job.game).then(() => {
+          // A newer scan can supersede this read and batch its empty hint.
+          // Leave the button retryable without waiting for the other games.
+          if (!session.metadata.getSnapshot().installedChecked.has(job.game))
+            setInstallCheck(current => current === job ? null : current);
+        });
       } else session.requestInstallation(job);
     }}}
     secondary={preview && ready ? {id: 'installPreviewAgain', label: t('downloadTasks.previewAgain'), icon: 'repeat', onClick: () => session.downloads.enqueue(job)}

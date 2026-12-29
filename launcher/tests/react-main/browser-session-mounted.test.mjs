@@ -70,6 +70,7 @@ before(async () => {
     export {getSettingsRenderCount} from 'captured-settings-render';
     export {getAcquisitionOptions} from 'captured-acquisition';
     export {setPackageReadGate} from 'gated-package-read';
+    export {setPackageReadGate as setMetadataReadGate} from 'gated-metadata-read';
     export {setCloudSavesEnabled} from 'cloud-sync-release-features';
     export {setAccountSessionResult, setAccountRequest, setBookStatisticsEnabled} from 'captured-account-client';
     export {accountSession as testAccountSession} from './app/services/account-session.ts';
@@ -97,7 +98,7 @@ before(async () => {
     plugins: [{name: 'native-acquisition-scheduling', setup(ctx) {
       // Test-only references and a storage-read scheduling edge. Both wrappers
       // delegate to the authored owners; no preparation/queue policy is replaced.
-      ctx.onResolve({filter: /^(captured-browser-session|gated-package-read|captured-acquisition|captured-account-client|cloud-sync-release-features|book-statistics-release-features)$/}, args => ({path: args.path, namespace: 'session-edge'}));
+      ctx.onResolve({filter: /^(captured-browser-session|gated-package-read|gated-metadata-read|captured-acquisition|captured-account-client|cloud-sync-release-features|book-statistics-release-features)$/}, args => ({path: args.path, namespace: 'session-edge'}));
       ctx.onResolve({filter: /release-features$/}, args => {
         const importer = args.importer.replaceAll('\\', '/');
         const path = importer.endsWith('/app/session/browser-session.ts') ? 'cloud-sync-release-features'
@@ -107,6 +108,7 @@ before(async () => {
       ctx.onResolve({filter: /account-client$/}, args => /\/(account-session\.ts|cloud-save-sync\.ts|cloud-saves\.ts|browser-session\.ts|CompetitionReplayArchive\.tsx|DuelReplayGroup\.tsx)$/.test(args.importer.replaceAll('\\', '/')) ? {path:'captured-account-client',namespace:'session-edge'} : undefined);
       ctx.onResolve({filter: /session\/browser-session$/}, args => args.importer.replaceAll('\\', '/').endsWith('/app/BrowserLauncher.tsx') ? {path: 'captured-browser-session', namespace: 'session-edge'} : undefined);
       ctx.onResolve({filter: /package-store\.mjs$/}, args => args.importer.replaceAll('\\', '/').endsWith('/app/services/package-acquisition.ts') ? {path: 'gated-package-read', namespace: 'session-edge'} : undefined);
+      ctx.onResolve({filter: /package-store\.mjs$/}, args => /\/app\/services\/(metadata|local-package-maintenance)\.ts$/.test(args.importer.replaceAll('\\', '/')) ? {path: 'gated-metadata-read', namespace: 'session-edge'} : undefined);
       ctx.onResolve({filter: /services\/app-shell$/}, args => args.importer.endsWith('browser-session.ts') ? {path:'captured-site-reload', namespace:'session-edge'} : undefined);
       ctx.onResolve({filter: /services\/package-acquisition$/}, args => args.importer.replaceAll('\\', '/').endsWith('/app/session/browser-session.ts') ? {path:'captured-acquisition', namespace:'session-edge'} : undefined);
       ctx.onLoad({filter: /.*/, namespace: 'session-edge'}, args => ({loader: 'ts', resolveDir: project, contents: args.path === 'captured-browser-session' ? `
@@ -150,7 +152,7 @@ before(async () => {
           export {packageObjectMatches, reuseVerifiedPackageObjects, garbageCollectPackageStore} from './package/package-store.mjs';
         let gate; export function setPackageReadGate(value) {gate = value;}
         export function readCurrentPackageGeneration(...args) {
-          const wait = gate?.(args[0]);
+          const wait = gate?.(args[0], args[1]?.gameVersion);
           return wait ? Promise.resolve(wait).then(() => readCurrent(...args)) : readCurrent(...args);
         }
       `}));
@@ -171,6 +173,7 @@ before(async () => {
 });
 afterEach(async () => {
   api?.setPackageReadGate(null);
+  api?.setMetadataReadGate(null);
   api?.setCloudSavesEnabled(false);
   api?.setBookStatisticsEnabled(false);
   api?.setAccountRequest(undefined);
@@ -4321,6 +4324,65 @@ test('actual BrowserLauncher: direct timeout refreshes dismissed recovery reason
     assert.match(api.getTestSession().gameData.getSnapshot().reason, /^游戏运行组件加载已超时。/);
     assert.equal(session.startupError.getSnapshot().open, true);
   } finally {timers.restore();}
+});
+
+for (const result of ['installed', 'empty', 'failed', 'changed selection', 'superseded']) test(`actual BrowserLauncher: first local package check is independent of other games (${result})`, async () => {
+  let releaseSelected, releaseOther, reads = 0;
+  const selected = new Promise(resolve => {releaseSelected = resolve;});
+  const other = new Promise(resolve => {releaseOther = resolve;});
+  api.setMetadataReadGate((game, version) => {
+    // Deferred maintenance can publish a second installed hint independently.
+    if (version === undefined && game === 'th06') return selected;
+    if (version !== 'original') return;
+    if (game === 'th07') return other;
+    if (game === 'th06') {
+      reads++;
+      return selected.then(() => {if (result === 'failed') throw Error('Package store unavailable');});
+    }
+  });
+  try {
+    const f = await mountBrowser({initial:'/en.html?game=th06', host:installedHost(['th06', 'th07']), seedPackages:result === 'installed' ? ['th06'] : []});
+    const session = api.getTestSession(), metadata = () => session.metadata.getSnapshot();
+    assert.equal(metadata().phase, 'ready');
+    assert.equal(metadata().installedChecked.has('th06'), false);
+    assert.equal(metadata().installed.has('th06'), false);
+    const initialReads = reads;
+    await click('#launch');
+    assert.ok(!env.document.querySelector('.game-install-dialog'), 'remote metadata alone cannot confirm a missing package');
+    assert.equal(node('#launch').disabled, true);
+    assert.equal(reads, initialReads + 1, 'only one targeted check per activation');
+    const pendingReads = reads;
+    await React.act(async () => {session.setLocale('zh-CN');});
+    assert.equal(node('#launchText').textContent, api.translate('zh-CN', 'downloadTasks.acquire'));
+    assert.equal(reads, pendingReads, 'rerendering must not restart the pending check');
+    if (result === 'superseded') {
+      await React.act(async () => {await session.metadata.initialize();});
+      await React.act(async () => {releaseSelected();});
+      await until(() => !node('#launch').disabled, 'a newer metadata scan leaves the action retryable');
+      assert.ok(!env.document.querySelector('.game-install-dialog'));
+      await click('#launch');
+    }
+    if (result === 'changed selection') {
+      await React.act(async () => {await f.router.navigate('/?game=th07');});
+      await until(() => session.settings.getSnapshot().gameId === 'th07', 'another game is selected');
+      await React.act(async () => {releaseSelected();});
+      await until(() => metadata().installedChecked.has('th06'), 'the old check completed');
+      assert.ok(!env.document.querySelector('.game-install-dialog'));
+      assert.equal(node('#launch').disabled, false);
+      return;
+    }
+    await React.act(async () => {releaseSelected();});
+    await until(() => !node('#launch').disabled, 'only the selected package check gates the first action');
+    assert.equal(metadata().installedChecked.has('th07'), false);
+    assert.equal(node('#launchText').textContent, api.translate('zh-CN', result === 'installed' ? 'action.start' : 'downloadTasks.acquire'));
+    assert.equal(playerOpen(), false);
+    assert.equal(node('#decisionDialog').open, false);
+    if (result === 'installed') {
+      assert.ok(!env.document.querySelector('.game-install-dialog'));
+    } else {
+      await until(() => !!env.document.querySelector('.game-install-dialog'), 'installation stays available after an empty or failed read');
+    }
+  } finally {await React.act(async () => {releaseSelected(); releaseOther();});}
 });
 
 for (const scenario of ['managed timeout', 'native error', 'native timeout prose', 'closed timeout']) test(`actual BrowserLauncher: ${scenario} cannot unlock unrelated direct import recovery`, async () => {
