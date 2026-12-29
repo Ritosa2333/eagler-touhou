@@ -2,10 +2,9 @@
 #include "AnmOverlay.hpp"
 #include <algorithm>
 #include <cmath>
-#if TH15_DEVELOPMENT_HARNESS
-#include <emscripten.h>
-namespace {std::array<unsigned,32> render_modes{};}
-extern "C" EMSCRIPTEN_KEEPALIVE const unsigned* th15_probe_render_modes(){return render_modes.data();}
+#if TH15_PROFILE_TIMINGS
+namespace th15::profiling {std::array<unsigned,32> render_modes{};}
+using th15::profiling::render_modes;
 #endif
 namespace th15 {
 using namespace touhou::graphics;
@@ -104,7 +103,7 @@ int AnmRenderer::trail(AnmVm& vm){
     flush();if(!material(vm,false))return -2;graphics.set_depth_mask(false);auto& state=graphics.pipeline();state.color.operation=state.alpha.operation=ColorOperation::First;state.color.first=state.alpha.first={ArgumentSource::Diffuse};shapes.clear();for(i32 i=0;i<count;i++)shapes.push_back({{float(center.x+data.points[u32(i)].x),float(center.y+data.points[u32(i)].y),0},1,data.colors[u32(i)]});graphics.set_layout(VertexLayout::ScreenColor);submit(vm,Topology::LineStrip,u32(count-1),shapes.data(),sizeof(ColorVertex));return 0;
 }
 int AnmRenderer::draw(AnmVm& vm){
-#if TH15_DEVELOPMENT_HARNESS
+#if TH15_PROFILE_TIMINGS
  ++render_modes[vm.visual.draw_mode()&31];
 #endif
     if(vm.geometry.overlay)return overlay(vm);

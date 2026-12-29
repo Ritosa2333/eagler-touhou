@@ -35,9 +35,9 @@ static bool touhou_clip_control() { return eagler::presentation::UseZeroToOneCli
 namespace touhou::sdl {
 namespace {
 Renderer* active=nullptr;
-#if TH15_DEVELOPMENT_HARNESS
-bool testCaptureCopies=false;
-unsigned testGpuFlags=0;
+#if TH15_GPU_DIAGNOSTICS
+bool captureCopiesEnabled=false;
+unsigned gpuFlags=0;
 #endif
 // One SDL GL context is active per Wasm module. Cache only states owned here;
 // clear() also updates the write masks so a later draw restores them correctly.
@@ -226,11 +226,9 @@ void Renderer::draw(Topology primitive,u32 count,const void* data,u32 stride,con
 }
 void Renderer::flush(){if(!batching)return;batching=false;if(instancing)issue(batchState,Topology::Strip,2,quad.data(),quad.size(),nullptr,IndexType::UInt16,worlds.size()>instanceStride?worlds.data():nullptr,worlds.size()>instanceStride?worlds.size():0);else issue(batchState,batchTopology,batchCount,batchBytes.data(),batchBytes.size(),nullptr,IndexType::UInt16,nullptr,0);batchBytes.clear();worlds.clear();batchCount=0;instancing=false;}
 void Renderer::discard(){batching=instancing=false;batchBytes.clear();worlds.clear();batchCount=0;}
-#if TH15_DEVELOPMENT_HARNESS
+#if TH15_GPU_DIAGNOSTICS
 bool Renderer::copy_capture(const State& d,Topology primitive,u32 count,const void* data,u32 size){
-#if TH15_DEVELOPMENT_HARNESS
- if(!testCaptureCopies)return false;
-#endif
+ if(!captureCopiesEnabled)return false;
  // Only an exact, unmodulated ONE/ZERO screen copy can bypass rasterization.
  // Keep authored feedback, fades, masks, transformed/scaled captures and depth
  // comparisons on the normal path. PresentationFrame records the original draw,
@@ -260,15 +258,13 @@ bool Renderer::copy_capture(const State& d,Topology primitive,u32 count,const vo
  glBlitFramebuffer(box[4]*scale,box[5]*scale,box[6]*scale,box[7]*scale,box[0]*scale,box[1]*scale,box[2]*scale,box[3]*scale,GL_COLOR_BUFFER_BIT,GL_NEAREST);
  // This is a GPU-only write, not a CPU texture revision (unlike copy_surface).
  b.rendered=true;++stats.captureCopies;
-#if TH15_DEVELOPMENT_HARNESS
- if(testGpuFlags&1)glFlush();
-#endif
+ if(gpuFlags&1)glFlush();
  return true;
 }
 #endif
 void Renderer::issue(const State& d,Topology primitive,u32 count,const void* data,u32 size,const void* index,IndexType indexFormat,const void* instance,u32 instanceSize){
-#if TH15_DEVELOPMENT_HARNESS
- if(testGpuFlags&2)drawState=DrawStateCache{};
+#if TH15_GPU_DIAGNOSTICS
+ if(gpuFlags&2)drawState=DrawStateCache{};
  if(!index&&!instance&&copy_capture(d,primitive,count,data,size))return;
 #endif
  stats.batches++;const auto& p=d.pipeline;auto& cached=drawState.pipeline;const bool all=!drawState.valid;
@@ -415,9 +411,9 @@ void Renderer::release_imgui_texture(u32 value){flush();GLuint texture=value;if(
 #endif
 }
 extern "C" {
-#if TH15_DEVELOPMENT_HARNESS
-EMSCRIPTEN_KEEPALIVE void sdl_test_capture_copies(int enabled){touhou::sdl::testCaptureCopies=enabled!=0;}
-EMSCRIPTEN_KEEPALIVE void sdl_test_gpu_flags(unsigned flags){if(auto* r=touhou::sdl::current())r->flush();touhou::sdl::testGpuFlags=flags&3;}
+#if TH15_GPU_DIAGNOSTICS
+EMSCRIPTEN_KEEPALIVE void sdl_capture_copies(int enabled){touhou::sdl::captureCopiesEnabled=enabled!=0;}
+EMSCRIPTEN_KEEPALIVE void sdl_gpu_flags(unsigned flags){if(auto* r=touhou::sdl::current())r->flush();touhou::sdl::gpuFlags=flags&3;}
 #endif
 const touhou::sdl::Statistics* sdl_stats(){static touhou::sdl::Statistics zero{};return touhou::sdl::current()?&touhou::sdl::current()->stats:&zero;}
 void sdl_defer(int enabled){if(auto* r=touhou::sdl::current())r->defer=enabled;}
