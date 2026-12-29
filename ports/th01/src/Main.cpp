@@ -153,6 +153,9 @@ class Player final : public pc98::Game
         outputs_[frame.frame%16]={end>cursor?game.Sound(end-1):0,session_.Paused()};
         return true;
     }
+    unsigned Checksum() override {
+        return session_.State().Checksum(session_.Game().Checksum(),room_->Rules().players);
+    }
     void Publish(const pc98::RoomFrame& frame,bool audible) override {
         const auto output=outputs_[frame.frame%16];
         paused_=output.paused;

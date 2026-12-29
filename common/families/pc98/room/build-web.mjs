@@ -16,11 +16,12 @@ export const reactorInputs=[
     resolve(common,'include/eagler/io/Sha256.hpp'),resolve(common,'platform/web/netplay/BrowserPeerTransport.cpp'),
 ];
 export const webRoomInputs=[...reactorInputs,resolve(here,'WebRoom.mjs')];
+export const webObserverInputs=[...webRoomInputs,resolve(here,'WebObserver.mjs')];
 
 // Generate plain ES functions for exactly the imports linked into the reactor.
 // The source of the transport stays in the shared Emscripten bridge. Do not
 // evaluate strings at runtime, and reacquire the heap if Wasm memory grew.
-export async function installWebRoom(output,runtime) {
+export async function installWebRoom(output,runtime,{observer=false}={}) {
     const module=await WebAssembly.compile(await readFile(resolve(output,'rollback-core.wasm')));
     const code=(await readFile(source,'utf8')).replaceAll('\r\n','\n');
     const functions=[];
@@ -40,4 +41,8 @@ export async function installWebRoom(output,runtime) {
         'export function browserBindings(Module,memory){return {\n'+functions.join(',\n')+'\n};}\n');
     await copyFile(resolve(here,'WebRoom.mjs'),resolve(output,'pc98-web-room.mjs'));
     runtime.push('pc98-browser-bindings.mjs','pc98-web-room.mjs');
+    if (observer) {
+        await copyFile(resolve(here,'WebObserver.mjs'),resolve(output,'pc98-web-observer.mjs'));
+        runtime.push('pc98-web-observer.mjs');
+    }
 }

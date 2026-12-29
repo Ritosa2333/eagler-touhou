@@ -66,6 +66,8 @@ const {adaptRuntime}=await import('./adapt-runtime.mjs');
 await adaptRuntime({patch,replaceOnce,output,port,web,runtime,repo,files,readInput});
 const {adaptControls}=await import('./adapt-controls.mjs');
 await adaptControls({patch,replaceOnce,output,port,runtime});
+const {installWebRoom}=await import('../../../common/families/pc98/room/build-web.mjs');
+await installWebRoom(output,runtime,{observer:true});
 await patch('bgm/akyu/manifest.json',text=>text.replace(/\.opus/g,'.ogg'));
 // Adapted sources have their own verified identity; keep upstream asset checks active.
 for(const manifestPath of ['netplay/runtime.json','lockstep-runtime.json']) {

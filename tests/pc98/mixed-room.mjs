@@ -73,9 +73,9 @@ async function start({archive,room,generation,url,progress,fail,spectator}) {
     endpoint.searchParams.set('pc98Native','1');
     const options={netplayMode:'lan',netplayUrl:endpoint.href,netplayPlayer:seat,
         netplayPlayerCount:2,netplayDifficulty:room.difficulty,netplayAdonisMode:room.adonisMode,
-        netplayPredictionLimit:6,netplaySeed:8034,netplayLoadouts:room.seats.slice(0,2).map(s=>({character:0,shot:s.loadout}))};
+        netplayPredictionLimit:({th01:8,th02:6,th03:16})[game],netplaySeed:8034,netplayLoadouts:room.seats.slice(0,2).map(s=>({character:0,shot:s.loadout}))};
     if(spectator)Object.assign(options,{netplaySpectator:true,netplaySpectatorId:spectator});
-    await command('configure',{options,sharedResources,music:'none',language:'ja'});
+    await command('configure',{options,sharedResources:game==='th01'?[]:sharedResources,music:'none',language:'ja'});
     await command('launch',{launchSerial:1});
     let closed=false;
     async function watch(){
@@ -89,11 +89,11 @@ async function start({archive,room,generation,url,progress,fail,spectator}) {
             if(error)throw Error(error);
             if(spectator)progress(position??0);
             else if(timing){
-                if(!pressed&&timing.confirmed>=12){
+                if(!pressed&&timing.confirmed>=91){
                     await command('keyboard',{code:'ArrowLeft',down:true});
                     pressed=true;
                 }
-                if(!released&&timing.confirmed>=46){
+                if(!released&&timing.confirmed>=149){
                     await command('keyboard',{code:'ArrowLeft',down:false});
                     released=true;
                 }
