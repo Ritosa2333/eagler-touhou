@@ -14,14 +14,14 @@
 
 普通版与多人版共享对象回收：失效敌机和灵体在更新末尾注销；每侧 BulletInf 容量为 2000，新弹在容量已满时跳过，已有活弹继续更新。跳过生成仍消耗原定随机数，保持确认输入的确定性。ECL 发弹和反射弹到达均使用这一容量。
 
-开发验证入口：
+从总仓库根目录运行开发验证。
 
 ```text
-node --test tests/*.test.mjs
-node tests/world-limits.mjs
-node tests/recording-browser-smoke.mjs --url=http://127.0.0.1:<port>/
-node tests/pressure-browser-smoke.mjs --url=http://127.0.0.1:<port>/
-node tests/spectator-browser-smoke.mjs --url=http://127.0.0.1:<port>/
+node tools/ports/required-tests.mjs tests/th19/source
+node tools/ports/required-tests.mjs tests/th19/source/game.test.mjs -t world-limits
+node tests/th19/browser/recording-browser-smoke.mjs --url=http://127.0.0.1:<port>/
+node tests/th19/browser/pressure-browser-smoke.mjs --url=http://127.0.0.1:<port>/
+node tests/th19/browser/spectator-browser-smoke.mjs --url=http://127.0.0.1:<port>/
 ```
 
 原生测试通过 `CXX` 指定 C++17 编译器；浏览器测试通过 `TH19_BROWSER` 指定 Chrome 或 Edge。完整旁观测试使用 monorepo 内的 Relay。

@@ -44,7 +44,7 @@ Runtime 使用 `eagler-touhou/1`，按 `protocol`、`game`、`epoch` 和同源�
 
 ## 验证入口
 
-`npm test` 验证回滚纠正、确认输出和连接屏障。真实浏览器验收通过 `tests/browser-smoke.mjs` 执行，参数与输入见该脚本的帮助。源码接入检查从总仓库运行 `npm run ports:check -- --game=th19 --variant=both`；逐项行为记录在 `ADAPTATION.md`。
+`npm test` 验证回滚纠正、确认输出和连接屏障。真实浏览器验收通过 `npm run test:browser` 执行，参数与输入见该脚本的帮助。源码接入检查从总仓库运行 `npm run ports:check -- --game=th19 --variant=both`；逐项行为记录在 `ADAPTATION.md`。
 
 ## 浏览器验收
 
