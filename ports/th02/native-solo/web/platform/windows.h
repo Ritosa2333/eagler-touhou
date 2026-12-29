@@ -3,7 +3,11 @@
 #include <cstdint>
 #include <cwchar>
 #include <string_view>
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#else
+#define EMSCRIPTEN_KEEPALIVE
+#endif
 
 using BOOL=int; using BYTE=unsigned char; using WORD=std::uint16_t;
 using DWORD=std::uint32_t; using ULONG=std::uint32_t; using UINT=unsigned;

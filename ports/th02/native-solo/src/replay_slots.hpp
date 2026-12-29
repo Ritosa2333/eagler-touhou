@@ -1,6 +1,9 @@
 #pragma once
 #include "native_replay.hpp"
-#if defined(_WIN32) || defined(__EMSCRIPTEN__)
+#ifdef SOEW_SDL_HOST
+#include "Portable.hpp"
+#endif
+#if defined(_WIN32) || defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
 #include <bcrypt.h>
 #endif
 #include <memory>
@@ -61,18 +64,20 @@ inline bool is_v1(const native_replay_detail::Bytes &bytes){
 }
 class WriteLock {
 #ifdef _WIN32
-    HANDLE handle_=INVALID_HANDLE_VALUE;
+    HANDLE handle_=nullptr;
 #elif !defined(__EMSCRIPTEN__)
     int handle_=-1;
 #endif
 public:
     explicit WriteLock(const fs::path &dir){
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(SOEW_SDL_HOST)
         const auto path=dir/".soew-replay-write.lock";
         handle_=CreateFileW(path.c_str(),GENERIC_WRITE|DELETE,0,nullptr,CREATE_NEW,
             FILE_ATTRIBUTE_TEMPORARY|FILE_FLAG_DELETE_ON_CLOSE|FILE_FLAG_OPEN_REPARSE_POINT,nullptr);
         if(handle_==INVALID_HANDLE_VALUE)throw fs::filesystem_error("Cannot lock SoEW replay directory",path,
             std::error_code(static_cast<int>(GetLastError()),std::system_category()));
+#elif defined(_WIN32)
+        handle_=soew::portable::LockReplays(dir/".soew-replay-write.lock");
 #elif !defined(__EMSCRIPTEN__)
         handle_=open(dir.c_str(),O_RDONLY|O_DIRECTORY|O_CLOEXEC);
         if(handle_<0)throw fs::filesystem_error("Cannot open SoEW replay directory lock",dir,
@@ -84,8 +89,10 @@ public:
 #endif
     }
     ~WriteLock(){
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(SOEW_SDL_HOST)
         CloseHandle(handle_);
+#elif defined(_WIN32)
+        soew::portable::UnlockReplays(handle_);
 #elif !defined(__EMSCRIPTEN__)
         close(handle_);
 #endif
@@ -94,7 +101,7 @@ public:
     WriteLock& operator=(const WriteLock&)=delete;
 };
 inline void replace(const fs::path &temp,const fs::path &destination){
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(SOEW_SDL_HOST)
     if(!MoveFileExW(temp.c_str(),destination.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))
         throw fs::filesystem_error("Cannot replace replay slot",temp,destination,
             std::error_code(static_cast<int>(GetLastError()),std::system_category()));
@@ -133,7 +140,7 @@ private:
 
 using ReplayDigest=std::array<std::uint8_t,32>;
 inline std::optional<ReplayDigest> replay_digest(std::span<const std::uint8_t> bytes){
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
     if(bytes.size()>native_replay_detail::max_file_size)return {};
     ReplayDigest digest{};
     if(BCryptHash(nullptr,nullptr,0,const_cast<PUCHAR>(bytes.data()),bytes.size(),digest.data(),digest.size())<0)return {};

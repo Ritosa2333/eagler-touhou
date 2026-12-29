@@ -2,7 +2,6 @@
 #include "bcrypt.h"
 #include "sha256.hpp"
 #include "mmsystem.h"
-#include <emscripten.h>
 #include <algorithm>
 #include <array>
 #include <deque>
@@ -10,6 +9,7 @@
 #include <tuple>
 #include <vector>
 
+#ifdef __EMSCRIPTEN__
 EM_JS(void, host_present,(const std::uint32_t *p,int w,int h),{Module.host.present(p,w,h);});
 EM_JS(void, host_text,(std::uint32_t *p,int w,int h,int x,int y,int l,int t,int r,int b,
                       const wchar_t *s,int n,const wchar_t *face,int size,int bold,
@@ -30,10 +30,15 @@ EM_JS(void, host_audio_pause,(int paused),{Module.host.audioPause(paused);});
 EM_JS(void, host_audio_reset,(unsigned bus),{Module.host.audioReset(bus);});
 EM_JS(void, host_akyu_track,(int track),{Module.host.akyuTrack(track);});
 EM_JS(void, host_akyu_gain,(float gain),{Module.host.akyuGain(gain);});
-void soew_web_akyu_track(int track){host_akyu_track(track);}
-void soew_web_akyu_gain(float gain){host_akyu_gain(gain);}
 EM_JS(double, soew_web_touch_motion,(),{return Module.host.touchMotion();});
 EM_JS(int, soew_web_dialogue_fast_forward,(),{return Module.host.dialogueFastForward();});
+
+void soew_web_akyu_track(int track){host_akyu_track(track);}
+void soew_web_akyu_gain(float gain){host_akyu_gain(gain);}
+#else
+#include "Portable.hpp"
+extern "C" void soew_host_audio_done(void *raw){static_cast<WAVEHDR*>(raw)->dwFlags=WHDR_DONE;}
+#endif
 
 struct WebGdi {
     enum Kind {Bitmap, Font, Brush} kind;

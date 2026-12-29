@@ -46,6 +46,9 @@ if(NOT FETCHCONTENT_SOURCE_DIR_ZLIB)
     endblock()
 endif()
 if(NOT SOEW_ZLIB_TARGET)
+    if(SOEW_BUILD_SDL_HOST AND NOT FETCHCONTENT_SOURCE_DIR_ZLIB)
+        message(FATAL_ERROR "Provide zlib 1.4 using FETCHCONTENT_SOURCE_DIR_ZLIB or an installed static library")
+    endif()
     include(FetchContent)
     FetchContent_Declare(zlib
         URL https://zlib.net/fossils/zlib-1.4.tar.gz
@@ -80,18 +83,26 @@ if(EMSCRIPTEN OR SOEW_BUILD_DEV_TOOLS)
     target_compile_options(${soew_portable_target} PRIVATE -ffp-contract=off)
 endif()
 
-if(EMSCRIPTEN)
-    target_compile_options(soew-web PRIVATE -fwasm-exceptions)
-    target_link_options(soew-web PRIVATE --no-entry -fwasm-exceptions
-        -sMODULARIZE=1 -sEXPORT_ES6=1 -sENVIRONMENT=web -sALLOW_MEMORY_GROWTH=1
-        -sSTACK_SIZE=8388608 -sFILESYSTEM=1
-        "-sEXPORTED_RUNTIME_METHODS=FS,HEAPU8,HEAPU32,UTF8ToString")
-    set_target_properties(soew-web PROPERTIES SUFFIX ".mjs")
-    foreach(file index.html shell.mjs input.mjs clock.mjs)
-        configure_file("web/${file}" "${file}" COPYONLY)
-    endforeach()
+if(EMSCRIPTEN OR SOEW_BUILD_SDL_HOST)
+    if(EMSCRIPTEN)
+        target_compile_options(soew-web PRIVATE -fwasm-exceptions)
+        target_link_options(soew-web PRIVATE --no-entry -fwasm-exceptions
+            -sMODULARIZE=1 -sEXPORT_ES6=1 -sENVIRONMENT=web -sALLOW_MEMORY_GROWTH=1
+            -sSTACK_SIZE=8388608 -sFILESYSTEM=1
+            "-sEXPORTED_RUNTIME_METHODS=FS,HEAPU8,HEAPU32,UTF8ToString")
+        set_target_properties(soew-web PROPERTIES SUFFIX ".mjs")
+        foreach(file index.html shell.mjs input.mjs clock.mjs)
+            configure_file("web/${file}" "${file}" COPYONLY)
+        endforeach()
+        add_executable(soew-full)
+    else()
+        add_library(soew-full STATIC)
+        target_compile_definitions(soew-full PRIVATE SOEW_SDL_HOST=1)
+        target_include_directories(soew-full PRIVATE ../src)
+        set_property(TARGET soew-full PROPERTY POSITION_INDEPENDENT_CODE ON)
+    endif()
     set(th98 "${TH98PORT_DIR}")
-    add_executable(soew-full
+    target_sources(soew-full PRIVATE
         src/main.cpp src/audio_preview.cpp src/mmd_preview_engine.cpp web/platform/platform.cpp
         "${th98}/src/assets/pi.cpp" "${th98}/src/assets/rgb.cpp" "${th98}/src/assets/bfnt.cpp"
         "${th98}/src/audio/pmd_opna.cpp" "${th98}/src/audio/pmd_shim.c" "${th98}/src/audio/fixed_resampler.cpp"
@@ -104,8 +115,16 @@ if(EMSCRIPTEN)
         "${th98}/include" "${th98}/src/audio" "${th98}/third_party/98fmplayer"
         "${th98}/third_party/ymfm/src" "${th98}/third_party/TinySoundFont")
     target_compile_features(soew-full PRIVATE cxx_std_23 c_std_11)
-    target_compile_options(soew-full PRIVATE -fwasm-exceptions -ffp-contract=off)
     target_link_libraries(soew-full PRIVATE ${SOEW_ZLIB_TARGET})
+    if(SOEW_BUILD_SDL_HOST)
+        if(MSVC)
+            target_compile_options(soew-full PRIVATE /fp:strict /utf-8)
+        else()
+            target_compile_options(soew-full PRIVATE -ffp-contract=off)
+        endif()
+        return()
+    endif()
+    target_compile_options(soew-full PRIVATE -fwasm-exceptions -ffp-contract=off)
     target_link_options(soew-full PRIVATE --no-entry -fwasm-exceptions
         -sMODULARIZE=1 -sEXPORT_ES6=1 -sENVIRONMENT=web -sALLOW_MEMORY_GROWTH=1
         -sSTACK_SIZE=8388608 -sFILESYSTEM=1 -lidbfs.js

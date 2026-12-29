@@ -36,6 +36,8 @@ public:
     virtual void Pointer(int type, int id, float x, float y) = 0;
     virtual void Cancel() = 0;
     virtual void Focus(bool) {}
+    virtual void Mouse(SDL_Window*, const SDL_Event&) {}
+    virtual void Fullscreen(bool) {}
     virtual void SetVolumes(int music, int effects) = 0;
     // Only Advance may poll logical input or publish audio. A wakeup,
     // resize or device restore can only request the current pixels again.

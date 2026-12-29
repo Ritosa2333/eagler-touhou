@@ -17,7 +17,7 @@
 #include <utility>
 #include <vector>
 #include <zlib.h>
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(SOEW_SDL_HOST)
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -381,7 +381,7 @@ inline NativeReplay decode(const Bytes &bytes,bool include_events=true,std::uint
 }
 inline void publish(const std::filesystem::path &temp,const std::filesystem::path &final){
     // The complete replay is published without replacing an existing file.
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(SOEW_SDL_HOST)
     if(!MoveFileExW(temp.c_str(),final.c_str(),MOVEFILE_WRITE_THROUGH))
         throw std::filesystem::filesystem_error("Cannot publish native replay",temp,final,
             std::error_code(static_cast<int>(GetLastError()),std::system_category()));

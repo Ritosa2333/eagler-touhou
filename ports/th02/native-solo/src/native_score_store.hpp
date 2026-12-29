@@ -168,7 +168,7 @@ private:
     }
 
     // Serialize cooperating writers before reading and publishing a new snapshot.
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
     // Each browser game owns its own in-memory filesystem and dispatches writes on one thread.
     struct File { bool ok() const { return true; } };
     File open_writer_lock() const { return {}; }
@@ -251,7 +251,7 @@ private:
     }
 
     Status read_file(Data& out) const {
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
         std::error_code error;
         const auto size=std::filesystem::file_size(path_,error);
         if(error)return error==std::errc::no_such_file_or_directory?Status::Missing:Status::IoError;
@@ -334,7 +334,7 @@ private:
             }
         }
         set_u32(bytes.data() + offset, crc32(bytes, offset));
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(SOEW_SDL_HOST)
         auto temp=path_;
         temp+=".tmp";
         std::ofstream file(temp,std::ios::binary|std::ios::trunc);

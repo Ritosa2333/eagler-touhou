@@ -7,7 +7,7 @@ import {ManagedContent} from '../../ports/th02/web/managed-data.mjs';
 const build = process.env.TH02_TEST_BUILD, data = process.env.TH02_TEST_DATA;
 test('TH02 native effects survive correction and publish only once in frame order', {
   skip: !(build && data) && 'Set TH02_TEST_BUILD and TH02_TEST_DATA',
-}, async () => {
+}, async t => {
   const {launchBrowser} = await import('../../tools/browser/launch.mjs');
   const game = await ManagedContent.open(await readFile(data));
   const browser = await launchBrowser();
@@ -73,6 +73,7 @@ test('TH02 native effects survive correction and publish only once in frame orde
       return result;
     },{seat,correct});
     const direct = await run(0,false);
+    t.diagnostic(JSON.stringify(direct));
     assert.deepEqual(direct.output.map(row=>row[1]), [false,false,true,true,false,false]);
     assert.ok(direct.output.at(-1)[0]>0);
     assert.deepEqual(await run(1,true), direct);
