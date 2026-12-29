@@ -74,17 +74,17 @@ void th04_wait(unsigned ms,bool required) {
     runner.now=wake;
 }
 
-void th04_engine_start(bool cooperative) {
-    runner.mailbox.Select(cooperative);
+void th04_engine_start(unsigned players) {
+    runner.mailbox.Select(players);
     runner.worker=std::thread([]{runner.Run();});
 }
-int th04_engine_step(unsigned keys,unsigned second,Th04Frame* frame) {
+int th04_engine_step(unsigned keys,unsigned second,unsigned third,Th04Frame* frame) {
     std::unique_lock lock(runner.mutex);
     const auto ready=[]{return runner.done || runner.waiting;};
     runner.changed.wait(lock,ready);
     if (!runner.done) {
         runner.keys=keys;
-        runner.mailbox.Write(MemBase,second);
+        runner.mailbox.Write(MemBase,second,third);
         runner.audio.clear();
         runner.deadline=++runner.number*tick;
         runner.waiting=false;
@@ -92,10 +92,12 @@ int th04_engine_step(unsigned keys,unsigned second,Th04Frame* frame) {
         runner.changed.wait(lock,ready);
     }
     if (runner.done) return runner.result?-1:0;
-    int secondX=0;
+    int secondX=0,thirdX=0;
+    unsigned state=0;
     *frame={runner.pixels.data(),runner.audio.data(),int(runner.audio.size()),runner.rate,
             runner.displays,server_get_running_program(),
-            runner.mailbox.Update(MemBase && MEM_TotalPages()>=160?MemBase:nullptr,runner.number%15==0,secondX),secondX};
+            runner.mailbox.Update(MemBase && MEM_TotalPages()>=160?MemBase:nullptr,runner.number%15==0,secondX,thirdX,state),
+            secondX,thirdX,state};
     return 1;
 }
 void th04_engine_stop() {

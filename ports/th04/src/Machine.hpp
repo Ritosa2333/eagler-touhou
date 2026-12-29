@@ -27,7 +27,7 @@ class Machine {
     static constexpr auto stop_=th04_engine_stop;
 #endif
 public:
-    explicit Machine(bool cooperative) {
+    explicit Machine(unsigned players) {
 #ifdef TH04_ENGINE_LIBRARY
 #ifdef __ANDROID__
         library_.reset(SDL_LoadObject(TH04_ENGINE_LIBRARY));
@@ -41,11 +41,11 @@ public:
         step_=Resolve<decltype(step_)>("th04_engine_step");
         stop_=Resolve<decltype(stop_)>("th04_engine_stop");
 #endif
-        start_(cooperative);
+        start_(players);
     }
     Machine(const Machine&)=delete;
     Machine& operator=(const Machine&)=delete;
     ~Machine() { stop_(); }
-    int Advance(unsigned first,unsigned second,Th04Frame& frame) { return step_(first,second,&frame); }
+    int Advance(unsigned first,unsigned second,unsigned third,Th04Frame& frame) { return step_(first,second,third,&frame); }
 };
 }

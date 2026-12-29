@@ -1,5 +1,6 @@
 #include "Disk.hpp"
 #include "DiskIdentities.hpp"
+#include "LaunchLayout.hpp"
 #include <eagler/io/Sha256.hpp>
 #include <zlib.h>
 #include <algorithm>
@@ -137,10 +138,27 @@ public:
     }
 };
 
+void Configure(Bytes& bytes,const LaunchLayout& layout,const Setup& setup) {
+    if ((setup.players!=2 && setup.players!=3) || setup.difficulty>4 || setup.spares>5 || setup.bombs>2 ||
+        std::any_of(setup.loadouts.begin(),setup.loadouts.end(),[](unsigned shot) { return shot>3; }))
+        throw std::runtime_error("Invalid TH04 room settings");
+    const auto& shots=setup.loadouts;
+    const std::array values{2u,setup.difficulty,setup.spares+1,setup.bombs,shots[0]>>1,shots[0]&1,
+                            shots[1]>>1,shots[1]&1,shots[2]>>1,shots[2]&1,setup.players};
+    std::set<unsigned> checked;
+    for (const auto& row:layout.target) {
+        for (unsigned i=0;i<values.size();++i)
+            if (!checked.insert(row[i]).second || bytes.at(row[i])!=layout.defaults[i])
+                throw std::runtime_error("TH04 launch configuration version mismatch");
+    }
+    for (const auto& row:layout.target)
+        for (unsigned i=0;i<values.size();++i) bytes[row[i]]=std::uint8_t(values[i]);
+}
+
 constexpr std::array saves{"MIKO.CFG","GENSOU.SCR"};
 }
 
-Disk::Disk(const fs::path& archive,const fs::path& content,const fs::path& save,bool japanese,bool coop)
+Disk::Disk(const fs::path& archive,const fs::path& content,const fs::path& save,bool japanese,bool coop,const Setup& setup)
     : original_(fs::current_path()),working_(machine_.Workspace()),save_(fs::absolute(save)),solo_(!coop) {
     if (!archive.empty() && !fs::is_directory(archive) && !fs::is_regular_file(archive))
         throw std::runtime_error("TH04 --archive path does not exist");
@@ -154,7 +172,8 @@ Disk::Disk(const fs::path& archive,const fs::path& content,const fs::path& save,
             if (selected.empty() && fs::is_regular_file(candidate)) selected=candidate;
     }
     if (selected.empty()) throw std::runtime_error("Missing TH04 disk "+std::string(image.name)+" under --content or --content/disks");
-    const auto bytes=Inflate(selected,image);
+    auto bytes=Inflate(selected,image);
+    if (coop) Configure(bytes,launches[japanese],setup);
     const auto game=working_/"game",gensou=game/"GENSO";
     Fat12(bytes).Mount(game);
     if (fs::exists(dir/Utf8Path("東方幻想.郷")) || fs::exists(dir/Utf8Path("幻想郷ED.DAT"))) {

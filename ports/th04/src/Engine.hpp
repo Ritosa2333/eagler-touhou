@@ -21,10 +21,11 @@ struct Th04Frame {
     unsigned displays;
     const char* program;
     unsigned gameTicks;
-    int secondX;
+    int secondX, thirdX;
+    unsigned state;
 };
 extern "C" {
-TH04_API void th04_engine_start(bool cooperative);
-TH04_API int th04_engine_step(unsigned keys,unsigned second,Th04Frame* frame);
+TH04_API void th04_engine_start(unsigned players);
+TH04_API int th04_engine_step(unsigned keys,unsigned second,unsigned third,Th04Frame* frame);
 TH04_API void th04_engine_stop();
 }
