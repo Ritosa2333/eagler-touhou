@@ -11,7 +11,10 @@ import {setTimeout as delay} from 'node:timers/promises';
 
 // Uses a private relay, separate save folders and the installed game's real
 // room generation. Each title supplies only its progress signal.
-export async function nativeRoom({game, runtime, progress, setup=()=>({}), loadouts=[0,0], checkSave}) {
+export async function nativeRoom({
+    game, runtime, progress, setup=()=>({}), loadouts=[0,0], checkSave,
+    spectatorProgress, gameArgs=['--limit-presentation-to-60'], gameplayTimeout=30000,
+}) {
     assert.equal(process.platform,'linux');
     assert.equal(process.argv.length,4,'Expected installed '+game+' executable and '+game+'.dat');
     const [entry,archive] = process.argv.slice(2).map(path=>resolve(path));
@@ -59,26 +62,28 @@ export async function nativeRoom({game, runtime, progress, setup=()=>({}), loado
         return channel;
     }
     function launch(peer,initial,generation,env) {
-        const {client,seat,member} = peer;
-        const query = new URLSearchParams({room,member,player:seat,run:serial,players,runtimeGeneration:generation});
+        const {client,seat,member,spectator=false} = peer;
+        const role = spectator ? {spectator:client} : {player:seat};
+        const frameOf = spectator ? spectatorProgress : progress;
+        const query = new URLSearchParams({room,member,...role,run:serial,players,runtimeGeneration:generation});
         const gameplay = endpoint+'/?'+query;
-        const save = peer.save = join(work,'seat-'+seat);
+        const save = peer.save = join(work,spectator?'spectator':'seat-'+seat);
         mkdirSync(save);
-        const {args=[], env: extra={}}=setup(save);
+        const {args=[], env: extra={}}=setup(save,seat,spectator);
         const proc = peer.proc = start(entry,['--archive',archive,'--save',save,'--content',dirname(entry),
-            '--no-music','--limit-presentation-to-60',...args,'--launcher-room'],{...env,HOME:save,...extra});
+            '--no-music',...gameArgs,...args,'--launcher-room'],{...env,HOME:save,...extra});
         peer.send = frame=>proc.stdin.write(JSON.stringify(frame)+'\n');
         proc.on('close',(code,signal)=>{
-            if (code!==0) fail(Error('Seat '+seat+' exited with '+(code??signal)));
+            if (code!==0) fail(Error((spectator?'Spectator':'Seat '+seat)+' exited with '+(code??signal)));
             peer.done=true;
         });
         createInterface({input:proc.stderr}).on('line',line=>{
-            peer.frame=progress(line)??peer.frame;
+            peer.frame=frameOf(line)??peer.frame;
             if (line.includes('ERROR:') || process.env.EAGLER_ROOM_VERBOSE) console.error(line);
         });
         createInterface({input:proc.stdout}).on('line',line=>{
             if (!line.startsWith('EAGLER_ROOM ')) {
-                peer.frame=progress(line)??peer.frame;
+                peer.frame=frameOf(line)??peer.frame;
                 return;
             }
             const row = JSON.parse(line.slice('EAGLER_ROOM '.length));
@@ -87,10 +92,38 @@ export async function nativeRoom({game, runtime, progress, setup=()=>({}), loado
             if (row.type==='room-handoff-result' && row.ok) peer.owner=row.owner;
             if (row.type==='room-handoff-ready' && row.owner==='lobby') peer.back=connect(peer,'handoff',row.ticket);
         });
-        peer.send({code:'8034',run:serial,seat,client,gameplay,signal:gameplay+'&signal=1',spectator:false,
+        peer.send({code:'8034',run:serial,seat,client,gameplay,signal:spectator?gameplay:gameplay+'&signal=1',spectator,
             room:{runtimeGeneration:generation,difficulty:initial.difficulty,adonisMode:initial.adonisMode,
                 chapterThreshold:initial.chapterThreshold,
                 seats:initial.seats.slice(0,players).map(s=>({loadout:s.loadout}))}});
+    }
+    async function handoff(group) {
+        await wait(()=>group.every(p=>p.lobby['room-handoff-ready']),'handoff offers',60000);
+        for (const p of group) p.send(p.lobby['room-handoff-ready']);
+        await wait(()=>group.every(p=>p.owner==='game' && p.lobby.closed===4008),'game ownership');
+    }
+    function returned(p) {
+        assert.equal(p.owner,'lobby');
+        assert.deepEqual(p.back['room-handoff-result'],{type:'room-handoff-result',owner:'lobby',serial,ok:true});
+    }
+    async function visit(generation,env) {
+        const viewer={client:'fixture-viewer',member:'fixture-member-viewer',seat:0,spectator:true,frame:0};
+        viewer.lobby=connect(viewer,'join');
+        await wait(()=>viewer.lobby.state,'spectator lobby');
+        viewer.lobby.send({type:'spectate'});
+        const start=await wait(()=>viewer.lobby['spectator-start'],'late spectator admission',gameplayTimeout);
+        assert.equal(start.serial,serial);
+        launch(viewer,start.room,generation,env);
+        await handoff([viewer]);
+        await wait(()=>viewer.frame>=60,'spectator playback',gameplayTimeout);
+        assert.ok(!viewer.done && viewer.proc.kill('SIGTERM'));
+        await wait(()=>viewer.done,'spectator return',15000);
+        returned(viewer);
+        viewer.back.send({type:'leave-spectator'});
+        await wait(()=>viewer.back.state?.room.spectators.every(s=>s.clientId!==viewer.client),'spectator left');
+        const before=peers.map(p=>p.frame);
+        await wait(()=>peers.every((p,i)=>p.frame>before[i]),'continued gameplay after spectator exit',gameplayTimeout);
+        console.log(game,'spectator playback',viewer.frame,'returned and left while players continued');
     }
     try {
         const env = {PATH:process.env.PATH,HOME:work,XDG_RUNTIME_DIR:work,SDL_VIDEODRIVER:'offscreen',
@@ -125,18 +158,16 @@ export async function nativeRoom({game, runtime, progress, setup=()=>({}), loado
         await wait(()=>peers.every(p=>p.lobby.start),'start');
         serial=host.lobby.start.serial;
         for (const p of peers) launch(p,p.lobby.start.room,generation,env);
-        await wait(()=>peers.every(p=>p.lobby['room-handoff-ready']),'handoff offers',60000);
-        for (const p of peers) p.send(p.lobby['room-handoff-ready']);
-        await wait(()=>peers.every(p=>p.owner==='game' && p.lobby.closed===4008),'game ownership');
-        await wait(()=>peers.every(p=>p.frame>=120),'active gameplay',30000);
+        await handoff(peers);
+        await wait(()=>peers.every(p=>p.frame>=120),'active gameplay',gameplayTimeout);
+        if (spectatorProgress) await visit(generation,env);
 
         // SDL handles SIGTERM as a quit request. The host must return without a signal.
         assert.ok(peers.every(p=>!p.done));
         assert.ok(guest.proc.kill('SIGTERM'));
         await wait(()=>peers.every(p=>p.done),'normal exit after guest departure',15000);
         for (const p of peers) {
-            assert.equal(p.owner,'lobby');
-            assert.deepEqual(p.back['room-handoff-result'],{type:'room-handoff-result',owner:'lobby',serial,ok:true});
+            returned(p);
             p.back.send({type:'run-returned',serial});
         }
         await wait(()=>peers.every(p=>p.back.state.room.phase==='lobby' &&
