@@ -14,9 +14,6 @@
 #include "Host.hpp"
 #include "../web/cpp/platform/Application.hpp"
 #include "../web/cpp/sdl/HostPaths.hpp"
-#if TH10_MP_ROOM_TEST
-#include "../../../common/tests/NativeRoomHandoffAutomation.hpp"
-#endif
 #include <eagler/netplay/RoomHost.hpp>
 #include <eagler/overlay/RoomChat.hpp>
 #include <array>
@@ -401,12 +398,6 @@ int run_live(Application* app,Room* room,const eagler::io::NativeRuntime& instal
             }
         }
         if(room&&room->roomHost)room->roomHost->Pump(app->state.netplay_runtime.CanStart());
-#if TH10_MP_ROOM_TEST
-        if (room && room->lobby) {
-            static const auto* automation = SDL_getenv("TH10_MP_ROOM_AUTOMATION");
-            if (automation && *automation) Netplay::testing::PumpRoomHandoff(*room->lobby,automation);
-        }
-#endif
     }
     if(room&&room->roomHost)room->roomHost->Finish();
     if(app->error){
