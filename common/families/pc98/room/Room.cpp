@@ -200,8 +200,11 @@ struct Room::Impl {
         Publish(game);
         for (unsigned budget=0;budget<5;++budget) {
             const auto frame=session.Next();
+            // A full rollback window owns every slot. Even a waiting prepare
+            // resets its output, so keep drafts out of the confirmed history.
+            if (frame-confirmed>=maxSlots) break;
             const auto slot=frame%maxSlots;
-            auto& row=rows[slot];
+            RoomFrame row{};
             const auto action=session.Prepare(row);
             if (action==Session::Action::Wait) break;
             if (action==Session::Action::Invalid) throw std::runtime_error("Invalid PC-98 input");
@@ -220,6 +223,7 @@ struct Room::Impl {
             }
             if (trace && !((frame+1)%30)) checksums[slot]=game.Checksum();
             if (!session.Finish(frame)) throw std::runtime_error("PC-98 frame commit failed");
+            rows[slot]=row;
             Publish(game);
             if (!replay) break;
         }
