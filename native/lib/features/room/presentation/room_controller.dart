@@ -74,6 +74,7 @@ class RoomController extends ChangeNotifier {
   bool _supportsHandoff = false;
   bool _takingGameRoom = false;
   bool _gameOwnsRoom = false;
+  bool _identityRefreshPending = false;
   Map<String, Object>? _handoffChat;
   Timer? _handoffDeadline;
 
@@ -130,7 +131,14 @@ class RoomController extends ChangeNotifier {
   }
 
   void refreshIdentity() {
-    if (!_closed && connected) unawaited(_connect());
+    if (_closed || !connected) return;
+    // A normal join would retire the pending handoff or compete with the
+    // game's live socket. Refresh once the launcher has the room back.
+    if (_gameSerial != null) {
+      _identityRefreshPending = true;
+      return;
+    }
+    unawaited(_connect());
   }
 
   void gameReturned(int serial) {
@@ -159,9 +167,14 @@ class RoomController extends ChangeNotifier {
     _handoffChat = null;
     _handoffDeadline?.cancel();
     _gamePort.observe(null);
+    final refresh = _identityRefreshPending;
+    _identityRefreshPending = false;
     if (returned) gameReturned(serial);
     if (!_closed && _channel == null && connected) {
+      // The ordinary reconnect already requests a fresh identity.
       _interrupted(_epoch, RoomProblem.disconnected);
+    } else if (refresh) {
+      refreshIdentity();
     }
   }
 

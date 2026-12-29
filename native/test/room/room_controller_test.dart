@@ -261,6 +261,64 @@ void main() {
     },
   );
 
+  test('identity refresh waits for the game to return its room', () async {
+    final (:controller, :repository) = _make();
+    final first = await _open(controller, repository);
+    final room = {
+      ..._room(seats: [_me, 'fixture-peer-id'], phase: 'running'),
+      'startSerial': 5,
+    };
+    first.incoming.add({
+      'type': 'state',
+      'room': room,
+      'roomHandoff': 1,
+      'roomDirectory': {'runReturn': true},
+    });
+    await _settle();
+    controller.bindNativeGame(5);
+    NativeRoomPort.receiveFrame('{"type":"room-game-ready","serial":5}');
+    controller.refreshIdentity();
+    await _settle();
+    expect(first.closed, isFalse, reason: 'handoff is still pending');
+    await first.drop(code: 4008, reason: 'room handed off');
+    NativeRoomPort.receiveFrame(
+      '{"type":"room-handoff-result","owner":"game","serial":5,"ok":true}',
+    );
+    controller.refreshIdentity();
+    await _settle();
+    expect(repository.channels, hasLength(1));
+    expect(controller.ownsRoom, isTrue);
+    NativeRoomPort.receiveFrame(
+      jsonEncode({
+        'type': 'room-handoff-ready',
+        'owner': 'lobby',
+        'serial': 5,
+        'ticket': 'a' * 43,
+      }),
+    );
+    await _settle();
+    final returned = repository.channels.last;
+    expect(repository.addresses.last.queryParameters['intent'], 'handoff');
+    _state(returned, room);
+    returned.incoming.add({
+      'type': 'room-handoff-result',
+      'owner': 'lobby',
+      'serial': 5,
+      'ok': true,
+    });
+    await _settle();
+    controller.unbindNativeGame(5, returned: true);
+    await _settle();
+    expect(returned.of('run-returned').single['serial'], 5);
+    expect(returned.closed, isTrue);
+    expect(repository.channels, hasLength(3), reason: 'one identity refresh');
+    expect(repository.addresses.last.queryParameters['intent'], 'join');
+    _state(repository.channels.last, {...room, 'phase': 'lobby'});
+    await _settle();
+    expect(controller.ownsRoom, isTrue);
+    expect(repository.channels.last.of('run-returned'), isEmpty);
+  });
+
   test('a delayed account reply stays with its original lobby socket', () async {
     final ticket = Completer<String?>();
     final (:controller, :repository) = _make(

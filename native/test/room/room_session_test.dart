@@ -186,6 +186,10 @@ Future<void> _playTwoRuns(
       socket.send({'type': 'complete-room-handoff', 'ticket': ticket});
       await gameConnected.future.timeout(const Duration(seconds: 3));
       if (run == 2) {
+        // Account changes must not take the room away from the game.
+        host.refreshIdentity();
+        await Future<void>.delayed(Duration.zero);
+        expect(host.connected, isTrue);
         host.gameReturned(1);
         expect(host.chat.phrase('wait', run), isTrue);
         await _until(
@@ -214,7 +218,11 @@ Future<void> _playTwoRuns(
       game.close();
     }
     guest.gameReturned(run);
-    await _until(host, () => host.snapshot!.waiting, '第 $run 局房主回房');
+    await _until(
+      host,
+      () => host.connected && host.snapshot!.waiting,
+      '第 $run 局房主回房',
+    );
     await _until(guest, () => guest.snapshot!.waiting, '第 $run 局客人回房');
     expect(host.ownsRoom, isTrue);
     expect(guest.localSeat, 1);
