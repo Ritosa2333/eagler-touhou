@@ -6,7 +6,7 @@
 #include "ThpracUi.hpp"
 #include "../game/PracticeConfig.hpp"
 #include <SDL3/SDL.h>
-#if defined(TH_NATIVE_PLATFORM) || defined(EAGLER_WEB_ROOM_HUD)
+#if defined(TH_ENABLE_MULTIPLAYER_GAMEPLAY) && (defined(EAGLER_WEB_ROOM_HUD) || defined(TH_NATIVE_PLATFORM))
 #include <eagler/overlay/RoomChat.hpp>
 #endif
 #include <eagler/input/LauncherKeyboard.hpp>
@@ -147,7 +147,7 @@ EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
 #endif
     SDL_Event event;while(SDL_PollEvent(&event)){
         if(!eagler::input::IsGameWindowEvent(event))continue;
-#if defined(TH_NATIVE_PLATFORM) || defined(EAGLER_WEB_ROOM_HUD)
+#if defined(TH_ENABLE_MULTIPLAYER_GAMEPLAY) && (defined(EAGLER_WEB_ROOM_HUD) || defined(TH_NATIVE_PLATFORM))
 #ifdef EAGLER_NATIVE_TOUCH
         const bool routeChat=!eagler::touch::CapturesInput()||eagler::input::CancelsPointerInput(event);
 #else
@@ -179,7 +179,7 @@ EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
     if(app->title)app->title->room_preview=app->room_preview;
 #endif
     bool chatTyping = false;
-#if defined(TH_NATIVE_PLATFORM) || defined(EAGLER_WEB_ROOM_HUD)
+#if defined(TH_ENABLE_MULTIPLAYER_GAMEPLAY) && (defined(EAGLER_WEB_ROOM_HUD) || defined(TH_NATIVE_PLATFORM))
     chatTyping = eagler::overlay::RoomChatCapturesKeyboard();
 #endif
     const bool* physical=eagler::input::GameplayKeys(chatTyping || th10_browser_keyboard());
