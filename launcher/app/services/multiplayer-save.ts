@@ -4,7 +4,7 @@ import {acquireSaveLock, type ProductLock} from './save-lock';
 
 export interface SaveHost {
   readonly navigator?: Pick<Navigator, 'locks'>;
-  readonly localStorage?: Storage;
+  readonly indexedDB?: IDBFactory;
 }
 
 export class RoomSaveBusyError extends Error {}
@@ -19,12 +19,74 @@ export function multiplayerSaveKey(game: GameId, variant: string): string | null
   return 'eagler:multiplayer-save:' + replayStorageLocation(product).database;
 }
 
+// A frozen tab can miss any localStorage heartbeat and later flush stale
+// files. An open connection excludes version upgrades until its owner leaves.
+// This empty coordination database never opens or upgrades the IDBFS store.
+function claimWriterConnection(factory: IDBFactory, key: string): Promise<IDBDatabase | null> {
+  return new Promise(resolve => {
+    let settled = false;
+    const finish = (db: IDBDatabase | null) => {
+      if (settled) {db?.close(); return;}
+      settled = true;
+      clearTimeout(timeout);
+      resolve(db);
+    };
+    // A frozen holder may not even receive versionchange. Bound both the
+    // initial probe and any upgrade queued behind a previous contender.
+    const timeout = setTimeout(() => finish(null), 1500);
+    function open(version?: number) {
+      let request: IDBOpenDBRequest;
+      try {request = factory.open(key, version);}
+      catch {finish(null); return;}
+      let upgraded = false;
+      request.onerror = event => {event.preventDefault(); finish(null);};
+      request.onblocked = () => finish(null);
+      request.onupgradeneeded = () => {
+        if (settled) request.transaction!.abort();
+        else upgraded = true;
+      };
+      request.onsuccess = () => {
+        const db = request.result;
+        if (upgraded) {finish(db); return;}
+        db.close();
+        if (settled) return;
+        // An existing database needs one upgrade. A peer that got the same
+        // version first is the only writer, even if our open also succeeded.
+        if (version === undefined) open(db.version + 1);
+        else finish(null);
+      };
+    }
+    open();
+  });
+}
+
 export async function reserveSaveWriter(host: SaveHost, key: string): Promise<ProductLock | null> {
+  let fast: ProductLock | null = null;
   try {
+    // Web Locks reject busy requests without queuing. Tabs with different
+    // API availability must still contend for the same database connection.
     const locks = host.navigator?.locks;
-    return await acquireSaveLock(key, locks, locks ? undefined : host.localStorage);
+    if (locks) {
+      fast = await acquireSaveLock(key, locks, undefined);
+      if (!fast) return null;
+    }
+    const factory = host.indexedDB;
+    if (!factory) return fast;
+    const db = await claimWriterConnection(factory, key);
+    if (!db) {fast?.release(); return null;}
+    const controller = new AbortController();
+    db.onclose = () => controller.abort();
+    return {
+      signal: controller.signal,
+      assert: () => !controller.signal.aborted && (!fast || fast.assert()),
+      release() {
+        db.close();
+        fast?.release();
+        controller.abort();
+      },
+    };
   } catch {
-    // A blocked storage API does not grant permission to write a second mirror.
+    fast?.release();
     return null;
   }
 }

@@ -5,6 +5,7 @@ import {authoredSourcesPlugin} from './authored-sources.mjs';
  */
 import {test, vi, beforeAll as before, afterAll as after, afterEach} from 'vitest';
 import assert from 'node:assert/strict';
+import {IDBFactory} from 'fake-indexeddb';
 import {mkdir, mkdtemp, rm} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
@@ -17,6 +18,7 @@ before(async () => {
   await mkdir(resolve(project, '.cache'), {recursive: true}); work = await mkdtemp(resolve(project, '.cache/react-main-runtime-'));
   const outfile = resolve(work, 'actual-service.mjs');
   await build({absWorkingDir: project, stdin: {resolveDir: project, loader: 'ts', contents: `
+    export {reserveSaveWriter} from './app/services/multiplayer-save.ts';
     export {createRuntimeService, RuntimeWaitTimeoutError} from './app/services/runtime.ts';
     export {prepareGame} from './app/services/game-preparation.ts';
     export {readManagedRuntimeData} from './src/launcher/runtime-preparation.mts';
@@ -1109,4 +1111,83 @@ test('runtime: retry a cancelled blank navigation without handing over the write
   assert.equal(await a.service.close({discardUnsaved:true}), true);
   assert.equal(a.navigations.at(-1), 'about:blank');
   assert.equal(held.size, 0);
+});
+
+const roomKey = 'eagler:multiplayer-save:/savesth10-multiplayer';
+test('runtime: a frozen room without Web Locks retains its writer and never opens the game database', async () => {
+  const indexedDB = new IDBFactory(), storage = new Map();
+  const host = {navigator:{}, indexedDB, localStorage:{
+    getItem:key => storage.get(key), setItem:(key,value) => storage.set(key,value), removeItem:key => storage.delete(key),
+  }};
+  const first = await owners.reserveSaveWriter(host, roomKey);
+  assert.ok(first);
+  const now = Date.now(), clock = vi.spyOn(Date, 'now').mockReturnValue(now + 60_000);
+  let next;
+  try {
+    next = await owners.reserveSaveWriter(host, roomKey);
+    assert.equal(next, null);
+    assert.equal(first.assert(), true);
+    assert.deepEqual((await indexedDB.databases()).map(db => db.name), [roomKey]);
+  } finally {
+    clock.mockRestore();
+    first.release();
+    next?.release();
+  }
+  const reopened = await owners.reserveSaveWriter(host, roomKey);
+  assert.ok(reopened);
+  reopened.release();
+});
+
+test('runtime: only one simultaneous claimant may own a new or existing room database', async () => {
+  const host = {navigator:{}, indexedDB:new IDBFactory()};
+  for (let i = 0; i < 2; i++) {
+    const claims = await Promise.all(Array.from({length:3}, () => owners.reserveSaveWriter(host, roomKey)));
+    const writers = claims.filter(Boolean);
+    try {assert.equal(writers.length, 1);}
+    finally {for (const writer of writers) writer.release();}
+  }
+});
+
+test('runtime: Web Locks and legacy tabs must still share a single writer', async () => {
+  const {page, held} = roomWriterFixture(), indexedDB = new IDBFactory();
+  const modern = {navigator:page().host.navigator, indexedDB}, legacy = {navigator:{}, indexedDB};
+  for (const [a,b] of [[modern,legacy],[legacy,modern]]) {
+    const first = await owners.reserveSaveWriter(a, roomKey);
+    assert.ok(first);
+    const next = await owners.reserveSaveWriter(b, roomKey);
+    try {assert.equal(next, null);}
+    finally {first.release(); next?.release();}
+    await flush();
+    assert.equal(held.size, 0);
+  }
+});
+
+for (const late of ['probe', 'upgrade']) test('runtime: a late database ' + late + ' cannot keep a writer after timeout', async () => {
+  const requests = [], host = {navigator:{}, indexedDB:{open(key, version) {
+    const request = {key, version};
+    requests.push(request);
+    return request;
+  }}};
+  vi.useFakeTimers({toFake:['setTimeout','clearTimeout']});
+  try {
+    let closed = 0, aborted = 0;
+    const pending = owners.reserveSaveWriter(host, roomKey);
+    const probe = requests[0];
+    probe.result = {version:2, close() {closed++;}};
+    if (late === 'upgrade') {
+      probe.onsuccess();
+      assert.equal(requests[1].version, 3);
+    }
+    vi.advanceTimersByTime(10_000);
+    assert.equal(await pending, null);
+    if (late === 'probe') {
+      probe.onsuccess();
+      assert.equal(requests.length, 1);
+    } else {
+      requests[1].transaction = {abort() {aborted++;}};
+      requests[1].onupgradeneeded();
+      assert.equal(aborted, 1);
+    }
+    assert.equal(closed, 1);
+  } finally {vi.useRealTimers();}
 });
