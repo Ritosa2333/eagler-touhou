@@ -410,14 +410,13 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   }
   publish();
   function send(message: Record<string, unknown>): boolean {
-    if (!state.connected || socket?.readyState !== 1) return false;
+    if (!state.connected || !socket || handoff?.socket !== socket) return false;
     // Full spelling is submitted only after the server advertises moderation.
     const payload =
       typeof message.name === 'string'
         ? { ...message, name: state.nickname ? normalizePublicNickname(message.name) : multiplayerDisplayInitial(message.name, '') }
         : message;
-    socket.send(JSON.stringify(payload));
-    return true;
+    return handoff.sendControl(payload);
   }
   function input() {
     const settings = ports.settings();
@@ -766,7 +765,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       } catch {}
     }
     handoff = roomHandoffSocket(ports.createSocket(relay.url), relay.url, ports.createSocket,
-      () => ownedRoom.roomInstance);
+      () => ownedRoom.roomInstance, clientId);
     let awaitingRoom = !!ownedRoom.roomInstance;
     const next = handoff.socket;
     // Reclaim only a previously accepted run, once per replacement socket.

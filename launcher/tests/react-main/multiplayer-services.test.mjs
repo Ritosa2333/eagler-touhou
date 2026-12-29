@@ -819,6 +819,88 @@ test('a reconnect cannot take an expired seat or reuse its old loadout', async (
   }
 });
 
+for (const outcome of [
+  'game', 'lobby', 'busy', 'rejected', 'closed', 'expired', 'expired-before-open', 'replaced',
+  'next-run', 'finished', 'reseated', 'wrong-room', 'wrong-owner', 'no-roster', 'bounds', 'timeout',
+]) {
+  test(`room handoff sends controls only to the confirmed participant (${outcome})`, async () => {
+    const f = await joinedRoom({isLaunched: () => true});
+    const id = f.identity.lobbyClientId('th06mp'), lobby = f.sockets[0];
+    const state = {type: 'state', roomHandoff: 1, room: roomState(id, {
+      phase: 'running', startSerial: 7, roomInstance: 'room_owned',
+    })};
+    const offer = owner => ({type: 'room-handoff-ready', owner, serial: 7, ticket: 'a'.repeat(43), expiresAt: Date.now() + 5000});
+    const accept = owner => ({type: 'room-handoff-result', ok: true, owner, serial: 7});
+    const send = phrase => f.service.sendControl({type: 'quick-chat', phrase, serial: 7});
+    const chats = socket => socket.sent.filter(frame => frame.type === 'quick-chat').map(frame => frame.phrase);
+    try {
+      lobby.message(state);
+      const moving = f.service.transferRoomToGame(7, f.ports.createSocket);
+      lobby.message({...offer('game'), expiresAt: Date.now() + (outcome === 'timeout' ? 20000 : 5000)});
+      const game = f.sockets[1];
+      assert.equal(send('1'), true);
+      assert.deepEqual(chats(lobby), ['1'], 'the old owner remains usable before redemption');
+      if (outcome === 'expired-before-open') {
+        vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 6000);
+        game.open();
+        assert.equal(await moving, false);
+        assert.deepEqual(game.sent, []);
+        return;
+      }
+      game.open();
+      assert.equal(send('2'), true);
+      assert.equal(f.service.sendControl({type: 'quick-chat', phrase: 'old', serial: 6}), false);
+      assert.equal(f.service.sendControl({type: 'room-probe', to: 'other-player', lane: 'relay'}), true);
+      assert.equal(lobby.sent.at(-1).type, 'room-probe');
+      assert.deepEqual(chats(lobby), ['1']);
+      assert.deepEqual(chats(game), []);
+      if (outcome === 'bounds') {
+        const chat = text => f.service.sendControl({type: 'free-chat', text, serial: 7});
+        assert.equal(chat('字'.repeat(12000)), true);
+        assert.equal(chat('字'.repeat(12000)), false, 'UTF-8 bytes across buffered controls');
+        for (let i = 0; i < 30; ++i) assert.equal(send('3'), true);
+        assert.equal(send('4'), false, 'full buffer');
+      }
+      if (outcome === 'expired' || outcome === 'timeout') vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 6000);
+      if (outcome === 'closed') game.close(1006);
+      if (outcome === 'busy' || outcome === 'rejected') {
+        game.message({type: 'room-handoff-result', ok: false, code: outcome === 'busy' ? 'busy' : 'unavailable'});
+      }
+      if (outcome === 'replaced') game.message({...state, room: {...state.room, seats: [{clientId:'other-player'}, null]}});
+      else if (outcome === 'next-run') game.message({...state, room: {...state.room, startSerial: 8}});
+      else if (outcome === 'finished') lobby.message({...state, room: {...state.room, phase: 'lobby'}});
+      else if (outcome === 'wrong-room') game.message({...state, room: {...state.room, roomInstance: 'another_room'}});
+      else if (outcome === 'reseated') {
+        lobby.message({...state, room: {...state.room, seats: [null, {clientId: id}]}});
+        lobby.message(state);
+        game.message(state);
+      } else if (outcome !== 'no-roster') game.message(state);
+      if (['expired', 'timeout', 'finished', 'wrong-room', 'replaced', 'next-run', 'reseated'].includes(outcome)) assert.equal(send('3'), false);
+      game.message(accept(outcome === 'wrong-owner' ? 'lobby' : 'game'));
+      await moving;
+      assert.deepEqual(chats(lobby), outcome === 'busy' ? ['1', '2'] : ['1']);
+      const expected = outcome === 'bounds' ? ['2', ...Array(30).fill('3')] : ['game', 'lobby'].includes(outcome) ? ['2'] : [];
+      assert.deepEqual(chats(game), expected);
+      if (outcome === 'lobby') {
+        const returning = f.service.restoreRoomOwner(7, true);
+        game.message(offer('lobby'));
+        const back = f.sockets[2];
+        back.open();
+        assert.equal(send('3'), true);
+        assert.equal(send('4'), true);
+        assert.deepEqual(chats(game), ['2']);
+        back.message(state);
+        back.message(accept('lobby'));
+        await returning;
+        assert.deepEqual(chats(back), ['3', '4']);
+      }
+    } finally {
+      vi.restoreAllMocks();
+      f.service.dispose();
+    }
+  });
+}
+
 test('a replacement room socket restores the same game once and cannot reclaim it after return',async()=>{
   const f=await joinedRoom({isLaunched:()=>true}), id=f.identity.lobbyClientId('th06mp');
   const state={type:'state',roomHandoff:1,room:roomState(id,{phase:'running',startSerial:7,roomInstance:'room_owned'})};
@@ -2255,11 +2337,21 @@ test('live relay restores a private room without publishing stale host settings'
   });
 });
 
-for (const stage of ['before', 'redeemed', 'old-closed', 'after']) for (const action of ['leave', 'pageHide']) {
-  test(`live relay preserves the disconnect reason across handoff (${stage}, ${action})`, {timeout: 15000}, async () => {
+for (const stage of ['before', 'redeemed', 'old-closed', 'after']) for (const action of ['leave', 'pageHide', 'continue']) {
+  test(`live relay controls and departures across handoff (${stage}, ${action})`, {timeout: 15000}, async () => {
     await withLocalRelay(async ({fixture, sockets, wait}) => {
+      let returning;
+      function openLobby(address) {
+        const socket = new WebSocket(address);
+        sockets.push(socket);
+        if (new URL(address).searchParams.get('intent') === 'handoff') {
+          returning = socket;
+          socket.addEventListener('open', () => socket.pause());
+        }
+        return socket;
+      }
       const join = async (id, created = false) => {
-        const f = fixture({memberId: () => 'member_' + id});
+        const f = fixture({memberId: () => 'member_' + id, createSocket: openLobby});
         f.identity.retainLobbyClientId('th09mp', id);
         f.service.enterRoom('th09mp', '9046', created);
         await wait(() => f.service.getSnapshot().room?.synced, id + ' joined');
@@ -2281,7 +2373,7 @@ for (const stage of ['before', 'redeemed', 'old-closed', 'after']) for (const ac
         sockets.push(candidate);
         candidate.addEventListener('open', () => {
           if (stage === 'redeemed') previous.pause();
-          if (stage !== 'after') candidate.pause();
+          if (stage === 'redeemed' || stage === 'old-closed') candidate.pause();
         });
         return candidate;
       });
@@ -2295,12 +2387,33 @@ for (const stage of ['before', 'redeemed', 'old-closed', 'after']) for (const ac
         if (stage === 'old-closed') await wait(() => previous.readyState === WebSocket.CLOSED, 'old socket closed');
         if (stage === 'after') assert.equal(await transfer, true);
       }
-      host.service[action]();
+      assert.equal(host.service.sendControl({type: 'quick-chat', phrase: '1', serial: 1}), true);
+      if (action !== 'continue') host.service[action]();
       previous.resume();
       candidate?.resume();
+      const chats = () => guest.events.filter(([kind]) => kind === 'quick-chat');
+      if (action === 'continue') {
+        assert.equal(await transfer, true);
+        assert.equal(host.service.sendControl({type: 'set-name', name: 'Z'}), true);
+        await wait(() => hostSeat()?.name === 'Z', 'message after transfer');
+        assert.equal(chats().length, 1);
+        if (stage === 'after') {
+          const restore = host.service.restoreRoomOwner(1, true);
+          await wait(() => returning?.readyState === WebSocket.OPEN, 'return socket');
+          returning.send(JSON.stringify({type: 'set-name', name: 'R'}));
+          await wait(() => hostSeat()?.name === 'R', 'peer sees lobby owner again');
+          assert.equal(host.service.sendControl({type: 'set-name', name: 'S'}), true);
+          returning.resume();
+          await restore;
+          await wait(() => hostSeat()?.name === 'S', 'command issued during lobby handoff');
+          assert.equal(chats().length, 1);
+        }
+        return;
+      }
       assert.equal(await transfer, stage === 'after');
       await wait(() => !hostSeat() || hostSeat().offline, 'host left or reserved');
       assert.equal(!!hostSeat(), action === 'pageHide');
+      if (stage === 'redeemed' || stage === 'old-closed') assert.equal(chats().length, 0);
     });
   });
 }
