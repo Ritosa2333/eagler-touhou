@@ -34,7 +34,7 @@ function(th13_tests runtime)
         find_program(TH13_NODE node)
         if(TH13_NODE)
             add_test(NAME "${product}-launcher" COMMAND "${TH13_NODE}" "${cases}/launcher/check.mjs"
-                "$<TARGET_FILE:${product}-launcher-check>" "${product}")
+                "$<TARGET_FILE:${product}-launcher-check>" "${product}" ${CMAKE_CROSSCOMPILING_EMULATOR})
             set_tests_properties("${product}-launcher" PROPERTIES LABELS launcher)
         endif()
     endif()

@@ -15,6 +15,7 @@ on:
       - 'common/tests/**'
       - 'common/third_party/libdatachannel/**'
       - 'launcher/lib/native-runtime-release.mjs'
+      - 'launcher/lib/th13-content-layout.mjs'
       - 'launcher/lib/release-manifest.mjs'
       - 'launcher/lib/file-identity.mjs'
       - 'tools/ports/check-native-entry.mjs'
@@ -179,12 +180,13 @@ jobs:
             ports/th08/desktop
             ports/th10/tests
             ports/th13/desktop
+            ports/th13/web/sdl-runtime
             ports/th14/tests/native
             ports/${{ matrix.port }}
             ports/th17/tests/native
             tests
       - uses: actions/setup-node@v7
-        if: endsWith(matrix.port, '-mp') || matrix.port == 'th09'
+        if: endsWith(matrix.port, '-mp') || matrix.port == 'th09' || matrix.port == 'th13'
         with:
           node-version: '24.13.0'
           package-manager-cache: false
