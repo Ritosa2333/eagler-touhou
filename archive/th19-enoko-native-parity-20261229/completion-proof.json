@@ -1,0 +1,37 @@
+{
+  "accepted": true,
+  "character": 15,
+  "name": "三头慧之子",
+  "wasmSha256": "361d0e4a93570f65cd48912de30dd0a60fff5139e1f2f43a675f6d3487b3cc89",
+  "defaultFrames": 36000,
+  "historicalRegressionPassed": 10,
+  "freshFirstAttemptPassed": 5,
+  "framesPerSeed": 36000,
+  "sourceAndHarnessFrozen": true,
+  "bulletTolerance": 0.021,
+  "rngWaveInputStateOverride": false,
+  "freshSeeds": [
+    [
+      1440765750,
+      2029468962
+    ],
+    [
+      848660090,
+      1958512225
+    ],
+    [
+      1080007357,
+      204123203
+    ],
+    [
+      416310543,
+      719143945
+    ],
+    [
+      1837165581,
+      1265248263
+    ]
+  ],
+  "images": 19,
+  "verifiedAt": "2026-12-29T15:03:09.426547+00:00"
+}

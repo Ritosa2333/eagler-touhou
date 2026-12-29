@@ -1,0 +1,215 @@
+{
+  "nativePath": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\enoko-r40-b02-fresh-five-20261229\\native-322174677\\present-7qkttelw\\native-present.jsonl",
+  "nativeExe": "804107d9033601f69c251a5e6e449bd88d9add36591129db394765295893bac6",
+  "nativeTraceSha256": "93d70e47f60f28c3743ceb2954b7b2ae2d14d723fb5808a12af9dc492b963cd3",
+  "wasmPath": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\enoko-r45-b02-regression-20261229\\runtime\\th19.wasm",
+  "wasmSha256": "361d0e4a93570f65cd48912de30dd0a60fff5139e1f2f43a675f6d3487b3cc89",
+  "diagnosticBulletWindow": null,
+  "incompleteNativeTail": false,
+  "fixture": {
+    "difficulty": 3,
+    "characters": [
+      15,
+      15
+    ],
+    "roundTarget": 3,
+    "cardMode": 0,
+    "cards": [
+      0,
+      0
+    ],
+    "lives": 2,
+    "timeRule": 4
+  },
+  "continuous": true,
+  "diagnosticRoundWaveSeed": null,
+  "nativeRoundLoadingTicks": {
+    "2": 4,
+    "3": 10
+  },
+  "nativeRoundStageDelays": {
+    "2": 0,
+    "3": 0
+  },
+  "initialAnimationRng": [
+    322174677,
+    1133469706
+  ],
+  "browserReleasedBeforeComparison": true,
+  "requestedThrough": 36000,
+  "stopOnPrimaryRngDifference": true,
+  "capturedThrough": 36000,
+  "stoppedOnRngDifference": false,
+  "bulletPositionCoverage": {
+    "frames": 35998,
+    "first": 1,
+    "last": 36000,
+    "nonemptyFrames": 34251,
+    "originalBulletSamples": 3656553,
+    "webBulletSamples": 3656553,
+    "missingFrames": [
+      0,
+      14604,
+      30115
+    ]
+  },
+  "differentBulletPositionFrames": 0,
+  "firstDifferentBulletPosition": null,
+  "firstDifferentBulletCount": null,
+  "firstDifferentRoundClock": null,
+  "playerPositionCoverage": 35998,
+  "firstDifferentPlayerPosition": null,
+  "playerControlCoverage": 35998,
+  "firstDifferentPlayerControls": null,
+  "firstDifferentRngSample": {
+    "frame": 11785,
+    "homingContacts": [],
+    "playedFrames": 11680,
+    "round": 1,
+    "lives": [
+      2,
+      1
+    ],
+    "controls": [
+      107,
+      65
+    ],
+    "enemies": [
+      59,
+      64
+    ],
+    "bullets": [
+      15,
+      105
+    ],
+    "cards": [
+      0,
+      0
+    ],
+    "positionBits": [
+      1108574208,
+      1131160576,
+      3258116096,
+      1138229248
+    ],
+    "animationRng": [
+      1160196326,
+      875832563
+    ],
+    "world": 10,
+    "strips": 0,
+    "stripFrame": 0,
+    "side": 0,
+    "waves": [
+      9,
+      3
+    ],
+    "waveFinalState": 1948011161,
+    "shotClock": [
+      3,
+      7
+    ],
+    "shots": [
+      4,
+      33
+    ],
+    "elapsed": 11785,
+    "remaining": 24215,
+    "announcement": false,
+    "originalRng": [
+      1160196326,
+      1461931185
+    ],
+    "originalPositionBits": [
+      1108574208,
+      1131160576,
+      3258116096,
+      1138229248
+    ],
+    "originalControls": [
+      107,
+      65
+    ],
+    "originalRound": 1,
+    "originalRoundFrame": 11785,
+    "seconds": 404
+  },
+  "firstDifferentRngByStream": {
+    "primary": null,
+    "animation": {
+      "frame": 11785,
+      "web": 875832563,
+      "original": 1461931185
+    }
+  },
+  "nativeFramesWithMultipleRngStates": [
+    886,
+    1400,
+    1503,
+    1612,
+    1618,
+    1802,
+    1848,
+    2302,
+    2531,
+    3371,
+    3872,
+    4526,
+    4751,
+    6067,
+    6716,
+    8948,
+    9270,
+    9718,
+    10559,
+    11676,
+    11694,
+    11774,
+    12127,
+    12207,
+    12355,
+    12377,
+    13188,
+    13480,
+    13506,
+    14076,
+    14087,
+    14604,
+    18027,
+    18080,
+    19557,
+    19795,
+    20849,
+    21022,
+    21793,
+    22472,
+    22521,
+    23172,
+    24138,
+    24795,
+    25106,
+    26763,
+    26791,
+    27496,
+    27599,
+    27639,
+    28793,
+    28865,
+    28877,
+    28999,
+    29057,
+    29463,
+    29496,
+    29501,
+    29504,
+    30115,
+    31382,
+    31780,
+    32025,
+    32181,
+    34695
+  ],
+  "missingNativeOpeningFrames": [],
+  "firstConsecutiveMatchingFrames": 11785,
+  "browserErrors": []
+}

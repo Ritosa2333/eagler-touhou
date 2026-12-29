@@ -1,0 +1,212 @@
+{
+  "nativePath": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\enoko-r32-b01-fresh-five-20261229\\native-2121171351\\present-c8sikv51\\native-present.jsonl",
+  "nativeExe": "804107d9033601f69c251a5e6e449bd88d9add36591129db394765295893bac6",
+  "nativeTraceSha256": "b2973bc72f8baaed605af6e9ea48171a688f7e9984c6975d59bb890d8155bbdf",
+  "wasmPath": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\enoko-r45-b01-regression-20261229\\runtime\\th19.wasm",
+  "wasmSha256": "361d0e4a93570f65cd48912de30dd0a60fff5139e1f2f43a675f6d3487b3cc89",
+  "diagnosticBulletWindow": null,
+  "incompleteNativeTail": false,
+  "fixture": {
+    "difficulty": 3,
+    "characters": [
+      15,
+      15
+    ],
+    "roundTarget": 3,
+    "cardMode": 0,
+    "cards": [
+      0,
+      0
+    ],
+    "lives": 2,
+    "timeRule": 4
+  },
+  "continuous": true,
+  "diagnosticRoundWaveSeed": null,
+  "nativeRoundLoadingTicks": {
+    "2": 15,
+    "3": 9
+  },
+  "nativeRoundStageDelays": {
+    "2": 0,
+    "3": 0
+  },
+  "initialAnimationRng": [
+    2121171351,
+    196587478
+  ],
+  "browserReleasedBeforeComparison": true,
+  "requestedThrough": 36000,
+  "stopOnPrimaryRngDifference": true,
+  "capturedThrough": 36000,
+  "stoppedOnRngDifference": false,
+  "bulletPositionCoverage": {
+    "frames": 35998,
+    "first": 1,
+    "last": 36000,
+    "nonemptyFrames": 34544,
+    "originalBulletSamples": 3810473,
+    "webBulletSamples": 3810473,
+    "missingFrames": [
+      0,
+      14085,
+      28662
+    ]
+  },
+  "differentBulletPositionFrames": 0,
+  "firstDifferentBulletPosition": null,
+  "firstDifferentBulletCount": null,
+  "firstDifferentRoundClock": null,
+  "playerPositionCoverage": 35998,
+  "firstDifferentPlayerPosition": null,
+  "playerControlCoverage": 35998,
+  "firstDifferentPlayerControls": null,
+  "firstDifferentRngSample": {
+    "frame": 12004,
+    "homingContacts": [],
+    "playedFrames": 11899,
+    "round": 1,
+    "lives": [
+      1,
+      1
+    ],
+    "controls": [
+      9,
+      161
+    ],
+    "enemies": [
+      10,
+      151
+    ],
+    "bullets": [
+      2,
+      221
+    ],
+    "cards": [
+      0,
+      0
+    ],
+    "positionBits": [
+      1105797120,
+      1137040384,
+      3266697216,
+      1138229248
+    ],
+    "animationRng": [
+      726223784,
+      1945793921
+    ],
+    "world": 10,
+    "strips": 0,
+    "stripFrame": 0,
+    "side": 0,
+    "waves": [
+      13,
+      13
+    ],
+    "waveFinalState": 717382356,
+    "shotClock": [
+      14,
+      9
+    ],
+    "shots": [
+      6,
+      21
+    ],
+    "elapsed": 12004,
+    "remaining": 23996,
+    "announcement": false,
+    "originalRng": [
+      726223784,
+      517330711
+    ],
+    "originalPositionBits": [
+      1105797120,
+      1137040384,
+      3266697216,
+      1138229248
+    ],
+    "originalControls": [
+      9,
+      161
+    ],
+    "originalRound": 1,
+    "originalRoundFrame": 12004,
+    "seconds": 400
+  },
+  "firstDifferentRngByStream": {
+    "primary": null,
+    "animation": {
+      "frame": 12004,
+      "web": 1945793921,
+      "original": 517330711
+    }
+  },
+  "nativeFramesWithMultipleRngStates": [
+    2387,
+    2566,
+    4131,
+    4928,
+    5368,
+    6025,
+    6335,
+    8038,
+    8093,
+    8247,
+    9248,
+    9780,
+    10697,
+    11213,
+    11810,
+    11859,
+    11939,
+    12005,
+    12053,
+    12606,
+    12635,
+    12639,
+    12943,
+    13136,
+    13205,
+    13214,
+    13493,
+    14085,
+    15462,
+    16071,
+    16749,
+    17770,
+    18447,
+    19382,
+    20140,
+    20246,
+    20307,
+    20347,
+    20487,
+    20634,
+    20658,
+    21155,
+    21177,
+    22057,
+    23105,
+    23814,
+    24611,
+    25136,
+    26112,
+    27667,
+    28324,
+    28662,
+    29529,
+    29837,
+    30288,
+    30499,
+    31741,
+    32126,
+    33353,
+    33402,
+    35139,
+    35729
+  ],
+  "missingNativeOpeningFrames": [],
+  "firstConsecutiveMatchingFrames": 12004,
+  "browserErrors": []
+}

@@ -128,6 +128,8 @@ i32 EclVm::var_int(i32 addr) const {
     if(world_&&addr==-9896)return world_->boss_escape_result;
     // 0x4fd99d -> 0x40e510: current game difficulty used by Seiran EX counts.
     if(world_&&addr==-9885)return world_->difficulty;
+    // 4fe155 returns EnemyInf+68dc, not a random value or a local.
+    if(world_&&addr==-9882)return world_->field_side;
     if(world_&&addr==-9887)return world_->story_boss_phase;
     if(world_&&addr==-9886)return world_->story_final_boss;
     if(world_&&addr>=-9926&&addr<=-9923)return world_->field_ints[addr+9926];

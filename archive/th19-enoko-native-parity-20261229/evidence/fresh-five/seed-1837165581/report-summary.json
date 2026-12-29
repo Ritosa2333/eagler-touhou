@@ -1,0 +1,198 @@
+{
+  "nativePath": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\enoko-r45-b03-fresh-five-20261229\\native-1837165581\\present-iz4h1w73\\native-present.jsonl",
+  "nativeExe": "804107d9033601f69c251a5e6e449bd88d9add36591129db394765295893bac6",
+  "nativeTraceSha256": "c1be872586ebe9fee250dd7659c7ec617e2e96f1b2042a6198b0bd4c5dccdd63",
+  "wasmPath": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\enoko-r45-b03-fresh-five-20261229\\runtime\\th19.wasm",
+  "wasmSha256": "361d0e4a93570f65cd48912de30dd0a60fff5139e1f2f43a675f6d3487b3cc89",
+  "diagnosticBulletWindow": null,
+  "incompleteNativeTail": false,
+  "fixture": {
+    "difficulty": 3,
+    "characters": [
+      15,
+      15
+    ],
+    "roundTarget": 3,
+    "cardMode": 0,
+    "cards": [
+      0,
+      0
+    ],
+    "lives": 2,
+    "timeRule": 4
+  },
+  "continuous": true,
+  "diagnosticRoundWaveSeed": null,
+  "nativeRoundLoadingTicks": {
+    "2": 10,
+    "3": 9,
+    "4": 10
+  },
+  "nativeRoundStageDelays": {
+    "2": 0,
+    "3": 0,
+    "4": 0
+  },
+  "initialAnimationRng": [
+    1837165581,
+    1265248263
+  ],
+  "browserReleasedBeforeComparison": true,
+  "requestedThrough": 36000,
+  "stopOnPrimaryRngDifference": false,
+  "capturedThrough": 36000,
+  "stoppedOnRngDifference": false,
+  "bulletPositionCoverage": {
+    "frames": 35997,
+    "first": 1,
+    "last": 36000,
+    "nonemptyFrames": 33929,
+    "originalBulletSamples": 3079552,
+    "webBulletSamples": 3079552,
+    "missingFrames": [
+      0,
+      11171,
+      25485,
+      34180
+    ]
+  },
+  "differentBulletPositionFrames": 0,
+  "firstDifferentBulletPosition": null,
+  "firstDifferentBulletCount": null,
+  "firstDifferentRoundClock": null,
+  "playerPositionCoverage": 35997,
+  "firstDifferentPlayerPosition": null,
+  "playerControlCoverage": 35997,
+  "firstDifferentPlayerControls": null,
+  "firstDifferentRngSample": {
+    "frame": 18825,
+    "homingContacts": [],
+    "playedFrames": 18614,
+    "round": 2,
+    "lives": [
+      2,
+      2
+    ],
+    "controls": [
+      89,
+      4
+    ],
+    "enemies": [
+      28,
+      38
+    ],
+    "bullets": [
+      142,
+      101
+    ],
+    "cards": [
+      0,
+      0
+    ],
+    "positionBits": [
+      1070989312,
+      1137849600,
+      1123372032,
+      1136770560
+    ],
+    "animationRng": [
+      1922529252,
+      1953260177
+    ],
+    "world": 10,
+    "strips": 0,
+    "stripFrame": 0,
+    "side": 1,
+    "waves": [
+      2,
+      2
+    ],
+    "waveFinalState": 407277706,
+    "shotClock": [
+      4,
+      4294967295
+    ],
+    "shots": [
+      24,
+      1
+    ],
+    "elapsed": 7654,
+    "remaining": 28346,
+    "announcement": false,
+    "originalRng": [
+      1922529252,
+      728094843
+    ],
+    "originalPositionBits": [
+      1070989312,
+      1137849600,
+      1123372032,
+      1136770560
+    ],
+    "originalControls": [
+      89,
+      4
+    ],
+    "originalRound": 2,
+    "originalRoundFrame": 7654,
+    "seconds": 473
+  },
+  "firstDifferentRngByStream": {
+    "primary": null,
+    "animation": {
+      "frame": 18825,
+      "web": 1953260177,
+      "original": 728094843
+    }
+  },
+  "nativeFramesWithMultipleRngStates": [
+    1017,
+    2365,
+    2583,
+    3355,
+    4069,
+    4212,
+    5740,
+    7031,
+    8119,
+    8919,
+    10174,
+    10275,
+    10542,
+    11171,
+    13753,
+    13906,
+    15355,
+    15477,
+    16711,
+    16826,
+    18451,
+    18611,
+    19445,
+    19736,
+    19828,
+    20354,
+    20459,
+    21516,
+    23016,
+    23353,
+    24007,
+    24625,
+    24989,
+    25485,
+    27389,
+    28038,
+    29092,
+    29194,
+    29939,
+    30833,
+    31886,
+    32088,
+    32335,
+    32698,
+    34180
+  ],
+  "missingNativeOpeningFrames": [],
+  "firstConsecutiveMatchingFrames": 18825,
+  "browserErrors": []
+}

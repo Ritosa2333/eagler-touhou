@@ -27,7 +27,7 @@ struct ChargeRegion {
     void tick(int ch,bool down,float px,float py,float strength=100,
               float horizontal_motion=std::numeric_limits<float>::quiet_NaN()){
         // Orin, Tsukasa and Mamizou sample attempted movement, including a clamped field edge.
-        const float dx=(ch==7||ch==8||ch==9||ch==10||ch==11)&&std::isfinite(horizontal_motion)?horizontal_motion:character==ch?px-last_px:0;
+        const float dx=(ch==7||ch==8||ch==9||ch==10||ch==11||ch==15)&&std::isfinite(horizontal_motion)?horizontal_motion:character==ch?px-last_px:0;
         last_px=px;
         if(character!=ch){held=false;age=0;angle=0;}
         character=ch;down=down&&supported(ch);bool begin=down&&!held;
@@ -37,8 +37,13 @@ struct ChargeRegion {
         if(down){
             ++age;float power=std::clamp(strength,0.f,200.f)/100,start=ch==12?16.f:1.f;
             radius=start+(targets[ch]*power-start)*nativeEase(modes[ch],float(age)/durations[ch]);minor=radius;
-            float tilt=(dx<-.1f?-1:dx>.1f?1:0)*(ch==17?14:ch==18?16:ch==15&&!begin?20:7)*3.141592654f/180;
-            if(begin)angle=tilt;else if(ch!=7)angle+=(tilt-angle)*.1f;
+            float tilt=(dx<-.1f?-1:dx>.1f?1:0)*(ch==17?14:ch==18?16:ch==15?20:7)*3.141592654f/180;
+            if(ch==15){
+                // 429b04 initializes the visual heading to seven degrees;
+                // 429c50 also runs this birth tick and eases toward twenty.
+                if(begin)angle=(dx<-.1f?-1:dx>.1f?1:0)*7.f*3.141592654f/180.f;
+                angle+=(tilt-angle)*.1f;
+            }else if(begin)angle=tilt;else if(ch!=7)angle+=(tilt-angle)*.1f;
             if(ch!=5&&ch!=7){x=px;y=ch==1?0:ch==6?py-160:py;}
             if(ch==5&&age<=2){x=px;y=py;}
             if(ch==7){if(begin||y<-60){x=px;y=py;speed=1;age=1;radius=1.f+(targets[ch]*power-1.f)*nativeEase(modes[ch],1.f/durations[ch]);minor=radius;angle=(dx<-.1f?-6:dx>.1f?6:0)*3.141592654f/180;}// 0x41c929 -> 4d4dc0/4d4a00: native x87 direction, then centi-grid motion.
@@ -78,7 +83,14 @@ struct ChargeRegion {
             if(ch==9){centers[0]=rotated(0,-96,px,py);centers[1]=rotated(64,-64,px,py);centers[2]=rotated(-64,-64,px,py);}
             // Enoko 0x429c50: the leading circle is 128 units ahead, not on
             // the player; all three centers rotate with her movement tilt.
-            if(ch==15){centers[0]=rotated(0,-128,px,py);x=centers[0].x;y=centers[0].y;centers[1]=rotated(96,-40,px,py);centers[2]=rotated(-96,-40,px,py);}
+            if(ch==15){
+                const float sn=float(std::sin(double(angle))),cs=float(std::cos(double(angle)));
+                auto circle=[&](float dx,float dy){return Point{px+dx*cs-dy*sn,py+dx*sn+dy*cs};};
+                centers[0]=circle(0,-128);
+                // Only the leading motion object visits 4d4a00.
+                centers[0].x=std::floor(centers[0].x*100.f)/100.f;centers[0].y=std::floor(centers[0].y*100.f)/100.f;
+                x=centers[0].x;y=centers[0].y;centers[1]=circle(96,-40);centers[2]=circle(-96,-40);
+            }
         }else if(ch==7){
             // 0x41ca9e queries the retained rectangle independently of held input.
             // Releasing stops its motion; +0x9c keeps the last published radius.

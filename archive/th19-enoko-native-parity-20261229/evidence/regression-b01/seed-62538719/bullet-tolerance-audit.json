@@ -1,0 +1,27 @@
+{
+  "framesCompared": 35998,
+  "strictDifferentFrames": 1,
+  "overToleranceFrames": 1,
+  "firstOverTolerance": {
+    "frame": 29836,
+    "side": 1,
+    "native": [
+      1,
+      9,
+      31.94416618347168,
+      373.2491455078125
+    ],
+    "web": [
+      1,
+      9,
+      31.72493553161621,
+      372.330810546875
+    ],
+    "delta": 0.9183349609375
+  },
+  "tolerance": 0.021,
+  "maxCoordinateDelta": 0.9183349609375,
+  "overToleranceFrameNumbers": [
+    29836
+  ]
+}

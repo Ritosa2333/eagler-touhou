@@ -1,0 +1,271 @@
+{
+  "nativePath": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\enoko-r32-b01-fresh-five-20261229\\native-1669905587\\present-nd1xcg17\\native-present.jsonl",
+  "nativeExe": "804107d9033601f69c251a5e6e449bd88d9add36591129db394765295893bac6",
+  "nativeTraceSha256": "6df703513de8e2cebee16030ec262f20b546f4dafce442eb1e058ec0721171ad",
+  "wasmPath": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\enoko-r45-b01-regression-20261229\\runtime\\th19.wasm",
+  "wasmSha256": "361d0e4a93570f65cd48912de30dd0a60fff5139e1f2f43a675f6d3487b3cc89",
+  "diagnosticBulletWindow": null,
+  "incompleteNativeTail": false,
+  "fixture": {
+    "difficulty": 3,
+    "characters": [
+      15,
+      15
+    ],
+    "roundTarget": 3,
+    "cardMode": 0,
+    "cards": [
+      0,
+      0
+    ],
+    "lives": 2,
+    "timeRule": 4
+  },
+  "continuous": true,
+  "diagnosticRoundWaveSeed": null,
+  "nativeRoundLoadingTicks": {
+    "2": 10,
+    "3": 10
+  },
+  "nativeRoundStageDelays": {
+    "2": 1,
+    "3": 0
+  },
+  "initialAnimationRng": [
+    1669905587,
+    1809547956
+  ],
+  "browserReleasedBeforeComparison": true,
+  "requestedThrough": 36000,
+  "stopOnPrimaryRngDifference": true,
+  "capturedThrough": 36000,
+  "stoppedOnRngDifference": false,
+  "bulletPositionCoverage": {
+    "frames": 35998,
+    "first": 1,
+    "last": 36000,
+    "nonemptyFrames": 34474,
+    "originalBulletSamples": 3677875,
+    "webBulletSamples": 3677875,
+    "missingFrames": [
+      0,
+      15547,
+      30873
+    ]
+  },
+  "differentBulletPositionFrames": 0,
+  "firstDifferentBulletPosition": null,
+  "firstDifferentBulletCount": null,
+  "firstDifferentRoundClock": null,
+  "playerPositionCoverage": 35998,
+  "firstDifferentPlayerPosition": null,
+  "playerControlCoverage": 35998,
+  "firstDifferentPlayerControls": null,
+  "firstDifferentRngSample": {
+    "frame": 7030,
+    "homingContacts": [],
+    "playedFrames": 6925,
+    "round": 1,
+    "lives": [
+      2,
+      2
+    ],
+    "controls": [
+      131,
+      161
+    ],
+    "enemies": [
+      23,
+      67
+    ],
+    "bullets": [
+      0,
+      133
+    ],
+    "cards": [
+      0,
+      0
+    ],
+    "positionBits": [
+      3269921792,
+      1134582272,
+      3270514688,
+      1138229248
+    ],
+    "animationRng": [
+      1332056745,
+      420572012
+    ],
+    "world": 10,
+    "strips": 0,
+    "stripFrame": 0,
+    "side": 0,
+    "waves": [
+      18,
+      18
+    ],
+    "waveFinalState": 1071373074,
+    "shotClock": [
+      7,
+      7
+    ],
+    "shots": [
+      0,
+      30
+    ],
+    "elapsed": 7030,
+    "remaining": 28970,
+    "announcement": false,
+    "originalRng": [
+      1332056745,
+      1074045678
+    ],
+    "originalPositionBits": [
+      3269921792,
+      1134582272,
+      3270514688,
+      1138229248
+    ],
+    "originalControls": [
+      131,
+      161
+    ],
+    "originalRound": 1,
+    "originalRoundFrame": 7030,
+    "seconds": 483
+  },
+  "firstDifferentRngByStream": {
+    "primary": null,
+    "animation": {
+      "frame": 7030,
+      "web": 420572012,
+      "original": 1074045678
+    }
+  },
+  "nativeFramesWithMultipleRngStates": [
+    3068,
+    3407,
+    4543,
+    4741,
+    5547,
+    5814,
+    6496,
+    6515,
+    6646,
+    6781,
+    6933,
+    7058,
+    7153,
+    8246,
+    8312,
+    9805,
+    10531,
+    12707,
+    13152,
+    13212,
+    13985,
+    14244,
+    14365,
+    14516,
+    14527,
+    14671,
+    14701,
+    14746,
+    14916,
+    14958,
+    14965,
+    15084,
+    15547,
+    18819,
+    19038,
+    20360,
+    20417,
+    20436,
+    20884,
+    21411,
+    22305,
+    22991,
+    24244,
+    24607,
+    25655,
+    26021,
+    27101,
+    27103,
+    28266,
+    28331,
+    28705,
+    28750,
+    28756,
+    29125,
+    29157,
+    29163,
+    29239,
+    29610,
+    29715,
+    29784,
+    29814,
+    29907,
+    30033,
+    30080,
+    30087,
+    30546,
+    30873,
+    33900,
+    34176,
+    35506,
+    35581
+  ],
+  "missingNativeOpeningFrames": [],
+  "firstConsecutiveMatchingFrames": 7030,
+  "homingContactSamples": [
+    {
+      "frame": 120,
+      "native": [
+        {
+          "side": 1,
+          "x": -0.25,
+          "y": -8
+        },
+        {
+          "side": 0,
+          "x": -0.25,
+          "y": -8
+        }
+      ],
+      "web": []
+    },
+    {
+      "frame": 123,
+      "native": [
+        {
+          "side": 1,
+          "x": -120.55999755859375,
+          "y": 61.119998931884766
+        },
+        {
+          "side": 0,
+          "x": -120.55999755859375,
+          "y": 61.119998931884766
+        }
+      ],
+      "web": []
+    },
+    {
+      "frame": 124,
+      "native": [
+        {
+          "side": 1,
+          "x": -120.55999755859375,
+          "y": 61.119998931884766
+        },
+        {
+          "side": 0,
+          "x": -120.55999755859375,
+          "y": 61.119998931884766
+        }
+      ],
+      "web": []
+    }
+  ],
+  "browserErrors": []
+}

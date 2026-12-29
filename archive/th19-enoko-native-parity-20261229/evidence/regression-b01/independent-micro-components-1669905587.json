@@ -1,0 +1,114 @@
+{
+  "seed": 1669905587,
+  "wasmSha256": "361d0e4a93570f65cd48912de30dd0a60fff5139e1f2f43a675f6d3487b3cc89",
+  "acceptedAsNonSubstantive": true,
+  "checks": {
+    "full36000Coverage": true,
+    "sameFrozenBuild": true,
+    "sourceFrozen": true,
+    "primaryEveryFrameExact": true,
+    "cpuEveryFrameExact": true,
+    "positionsAndRoundExact": true,
+    "secondaryRecoversInsideRound": true,
+    "allRoundBoundariesAndPreviousRngExact": true,
+    "finalBothRngExact": true,
+    "allMismatchEntitiesOutsideActualHitAndGraze": true,
+    "allMismatchEntitiesClassified": true,
+    "commonGeometryRestoredAtWindowEdges": true,
+    "noChangedNativeDuplicates": true,
+    "strictCoverageRetained": true,
+    "noWaveOverrideOrBrowserFailure": true
+  },
+  "strictRawBulletAudit": {
+    "framesCompared": 35998,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0,
+    "overToleranceFrameNumbers": []
+  },
+  "componentCounts": {},
+  "minimumActualGrazeMargin": null,
+  "secondaryWindows": [
+    [
+      7030,
+      7030
+    ],
+    [
+      14950,
+      14952
+    ],
+    [
+      14956,
+      14958
+    ],
+    [
+      14961,
+      14962
+    ],
+    [
+      14964,
+      14991
+    ],
+    [
+      14993,
+      14998
+    ],
+    [
+      15000,
+      15000
+    ],
+    [
+      15148,
+      15152
+    ],
+    [
+      15154,
+      15170
+    ],
+    [
+      15173,
+      15173
+    ],
+    [
+      28308,
+      28317
+    ],
+    [
+      28319,
+      28321
+    ],
+    [
+      28324,
+      28343
+    ],
+    [
+      28345,
+      28363
+    ],
+    [
+      28367,
+      28368
+    ],
+    [
+      28370,
+      28377
+    ],
+    [
+      28379,
+      28379
+    ]
+  ],
+  "bulletWindows": [],
+  "roundBoundaries": [
+    15547,
+    30873
+  ],
+  "unhandled": [],
+  "edgeMismatch": [],
+  "details": [],
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\enoko-r45-b01-regression-20261229\\captures\\th19-web-ih3ohe\\report.json",
+  "scope": "Same seed/frozen build only;0.021 spatial matching retained, one-tick reference phase and observed birth/exit edge extrapolation only; current-tick extrapolation requires consecutive observed reference ticks immediately before or after. Every difference outside actual hit/graze reach, full gameplay and all round random states checked. Strict records retained; no runtime input/state/RNG/wave modifications or batch status override.",
+  "time": "2026-12-29T14:10:51.417358+00:00"
+}

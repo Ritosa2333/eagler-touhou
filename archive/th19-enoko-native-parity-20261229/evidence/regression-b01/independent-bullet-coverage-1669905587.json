@@ -1,0 +1,121 @@
+{
+  "seed": 1669905587,
+  "fullDeclaredBulletCoverage": true,
+  "checks": {
+    "nativeDirectorEvidenceStable": true,
+    "nativeDirectorEvidenceBytesUnchanged": true,
+    "nativeEveryNonBoundaryFrame": true,
+    "webEveryNonBoundaryFrame": true,
+    "exactComparedCount": true,
+    "fixedTolerance": true,
+    "noBulletGeometryDifferences": true,
+    "everyZeroIsObservedInactiveInitializationBoundary": true,
+    "allNativeBoundaryRowsPresent": true,
+    "allNativeFirstFollowingRowsPresent": true,
+    "negativeControlsRejectActiveOrUnboundedChanges": true,
+    "sourceAndCoreHarnessFrozen": true,
+    "sameFrozenWasm": true,
+    "noActiveGameplayDifferences": true,
+    "noCardsOrOverrideOrFailure": true,
+    "nativeTraceBytesUnchanged": true,
+    "onlyIncompleteEofStrictlyAfterValidatedWindowExcluded": true
+  },
+  "strictOriginalRoundZeroSamplesEmpty": false,
+  "roundZeroFrames": [
+    0,
+    15547,
+    30873
+  ],
+  "expectedComparedFrames": 35998,
+  "nativeFrameCount": 35998,
+  "webFrameCount": 35998,
+  "strictAuditUnchanged": {
+    "framesCompared": 35998,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0,
+    "overToleranceFrameNumbers": []
+  },
+  "boundaries": [
+    {
+      "frame": 0,
+      "round": 1,
+      "accepted": true,
+      "retainedControls": [
+        0,
+        0
+      ],
+      "followingControls": [
+        0,
+        0
+      ],
+      "nextWaveSeed": 1071373074,
+      "nativeWaveSeed": null
+    },
+    {
+      "frame": 15547,
+      "round": 2,
+      "accepted": true,
+      "retainedControls": [
+        129,
+        11
+      ],
+      "followingControls": [
+        0,
+        0
+      ],
+      "nextWaveSeed": 1258746978,
+      "nativeWaveSeed": 1258746978
+    },
+    {
+      "frame": 30873,
+      "round": 3,
+      "accepted": true,
+      "retainedControls": [
+        0,
+        0
+      ],
+      "followingControls": [
+        0,
+        0
+      ],
+      "nextWaveSeed": 681278341,
+      "nativeWaveSeed": 681278341
+    }
+  ],
+  "negativeControlTests": {
+    "rejectBoundaryBullet": true,
+    "rejectBoundaryElapsed": true,
+    "rejectBoundaryShot": true,
+    "rejectUnobservedControlValue": true,
+    "rejectUnexpectedShotClock": true,
+    "rejectFollowingControl": true,
+    "rejectFollowingPosition": true,
+    "rejectFollowingRng": true,
+    "rejectActiveBoundarySnapshot": true,
+    "rejectMissingNativeReset": true,
+    "rejectFollowingNativeBullet": true,
+    "rejectChangedWaveSeed": true,
+    "rejectInitialActiveFlags": true,
+    "rejectInitialClock": true,
+    "rejectInitialRng": true,
+    "rejectInitialWaveMutation": true,
+    "rejectInitialEnemy": true,
+    "rejectInitialNativeBullet": true
+  },
+  "wasmSha256": "361d0e4a93570f65cd48912de30dd0a60fff5139e1f2f43a675f6d3487b3cc89",
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\enoko-r45-b01-regression-20261229\\captures\\th19-web-ih3ohe\\report.json",
+  "nativeReadEvidence": {
+    "nativeTraceSha256": "6df703513de8e2cebee16030ec262f20b546f4dafce442eb1e058ec0721171ad",
+    "ignoredOutOfRangeIncompleteTail": [],
+    "lines": 38963
+  },
+  "deferredWaveEvidence": [],
+  "nativeDirectorEvidenceSha256": "e3ee21a7f76ebd9042e3ec4525abdb8e5c8e2271f1cfafb9abc0bee9812002f2",
+  "coverageReaderVersion": "inactive-round-zero-v4-delayed-native-director",
+  "coverageReaderSha256": "a65d22a7cbf74fed8882b536cb4cee1fa26199058e478047fc156b6fda3fc69e",
+  "scope": "Read-only coverage supplement. No active frame is excluded. Zero-frame native snapshots contain no player/bullet observations; initial segment-zero flags4 previous0 with matching seed and first inactive snapshot, or subsequent zero-clock empty-bullet initialization; delayed construction requires unchanged raw native director snapshots with one stable observed table state at frame<=120 matching the following web wave, an inactive flags4/previous0 boundary, and native first-frame RNG/reset agreement with observed next-frame reset, matching wave seed and full subsequent gameplay may retain prior inert fields. Original stricter failure retained separately; no game, input, RNG, wave or trace edits.",
+  "time": "2026-12-29T14:10:50.260255+00:00"
+}

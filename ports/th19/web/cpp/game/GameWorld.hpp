@@ -401,6 +401,8 @@ struct EnemyDeath {
 
 class GameWorld {
 public:
+    // Native EnemyInf+68dc selects the owning VS field.
+    int field_side=0;
     unsigned opponent_controls=0;
 
     void attach_program(const EclProgram& p){programs_.push_back(&p);}

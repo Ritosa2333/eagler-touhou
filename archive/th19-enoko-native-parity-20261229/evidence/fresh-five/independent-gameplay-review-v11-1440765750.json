@@ -1,0 +1,15 @@
+{
+  "seed": 1440765750,
+  "acceptedAsGameplay": true,
+  "reviewStage": "independent-micro-accepted",
+  "sourceAndHarnessFrozen": true,
+  "wasmSha256": "361d0e4a93570f65cd48912de30dd0a60fff5139e1f2f43a675f6d3487b3cc89",
+  "proofs": [
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\enoko-r45-b03-fresh-five-20261229\\independent-bullet-coverage-1440765750.json",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\enoko-r45-b03-fresh-five-20261229\\independent-micro-components-1440765750.json"
+  ],
+  "reviewerSha256": "a988415ad1d5d39157b17267614ed127edf21b9d218711cfe1ca3f1a17fe9fb1",
+  "strictRawRecordsPreserved": true,
+  "scope": "Full declared36000 gameplay and observation coverage;0.021 unchanged; user-authorized isolated self-recovering one-frame census only when outside hit/graze and all gameplay/RNG/boundary checks exact. No game state/RNG/wave/trace modification.",
+  "reviewedAt": "2026-12-29T14:20:52.706358+00:00"
+}

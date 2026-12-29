@@ -33,9 +33,9 @@ struct PlayerBomb {
   if(ch==1)y=back_y=0; // 53dc50 explicitly clears BombMarisaInf+34.
   if(ch==6)y-=160.f; // Seiran 0x541b10 fixes the clearing centre above the launch point.
   last_px=px;
-  // Ran and Aunn scale the single-precision gauge fraction before truncating.
+  // Ran, Aunn and Enoko scale the single-precision gauge fraction before truncating.
   // For 1325 energy this gives 158 ticks for the clearing area.
-  const int scaled_duration=(ch==3||ch==4)?int((initial_energy/2500.f)*coefficients[ch]):
+  const int scaled_duration=(ch==3||ch==4||ch==15)?int((initial_energy/2500.f)*coefficients[ch]):
       coefficients[ch]*initial_energy/2500;
   duration=std::max(minimums[ch],scaled_duration);
   area_script=areas[ch];back_script=backs[ch];
@@ -60,7 +60,12 @@ struct PlayerBomb {
   }
   if(ch==13){target_radius=96+48*e;target_width=30;count=3;}
   if(ch==14){target_radius=320+48*e;target_width=30;}
-  if(ch==15){target_radius=128+48*e;target_width=30;count=3;}
+  if(ch==15){
+   // BombEnoko retains the launch movement's seven-degree tilt before its
+   // first callback eases toward this update's horizontal displacement.
+   tilt=initial_dx<-.1f?-.122173048f:initial_dx>.1f?.122173048f:0.f;
+   target_radius=128+48*e;target_width=30;count=3;
+  }
   if(ch==16){target_radius=144+48*e;target_width=30;}
   if(ch==17){target_radius=192+256*e;target_width=30;}
   if(ch==18){target_radius=192+256*e;target_width=96+128*e;angle=-1.570796327f;}
@@ -78,10 +83,10 @@ struct PlayerBomb {
   if(frame<0)return;
   if(active()){
    const int ch=character;
-   // A rescued player resumes normal movement after the first BombSaki visit.
-   // 422e29 still reads the pending-hit displacement on that activation tick.
-   const float dx=ch==11&&frame==0&&std::isfinite(rescued_start_motion)?rescued_start_motion:
-       ch==11&&std::isfinite(horizontal_motion)?horizontal_motion:px-last_px;last_px=px;
+   // Rescued Saki and Enoko read the retained pending-hit displacement on
+   // their activation callback; normal Enoko activation still eases normally.
+   const float dx=(ch==11||ch==15)&&frame==0&&std::isfinite(rescued_start_motion)?rescued_start_motion:
+       (ch==11||ch==15)&&std::isfinite(horizontal_motion)?horizontal_motion:px-last_px;last_px=px;
    if(ch==11||ch==15||ch==16||ch==17||ch==18)tilt+=( (dx<-.1f?-.122173048f:dx>.1f?.122173048f:0)-tilt)*.1f;
    if(ch==0||ch==4||ch==12||ch>=13){x=px;y=py;}
    // 42489b -> 4d4a00 snaps BombYuuma before clear and damage registration.

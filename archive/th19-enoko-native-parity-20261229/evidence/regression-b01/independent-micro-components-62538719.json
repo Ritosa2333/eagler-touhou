@@ -1,0 +1,178 @@
+{
+  "seed": 62538719,
+  "wasmSha256": "361d0e4a93570f65cd48912de30dd0a60fff5139e1f2f43a675f6d3487b3cc89",
+  "acceptedAsNonSubstantive": true,
+  "checks": {
+    "full36000Coverage": true,
+    "sameFrozenBuild": true,
+    "sourceFrozen": true,
+    "primaryEveryFrameExact": true,
+    "cpuEveryFrameExact": true,
+    "positionsAndRoundExact": true,
+    "secondaryRecoversInsideRound": true,
+    "allRoundBoundariesAndPreviousRngExact": true,
+    "finalBothRngExact": true,
+    "allMismatchEntitiesOutsideActualHitAndGraze": true,
+    "allMismatchEntitiesClassified": true,
+    "commonGeometryRestoredAtWindowEdges": true,
+    "noChangedNativeDuplicates": true,
+    "strictCoverageRetained": true,
+    "noWaveOverrideOrBrowserFailure": true
+  },
+  "strictRawBulletAudit": {
+    "framesCompared": 35998,
+    "strictDifferentFrames": 1,
+    "overToleranceFrames": 1,
+    "firstOverTolerance": {
+      "frame": 29836,
+      "side": 1,
+      "native": [
+        1,
+        9,
+        31.94416618347168,
+        373.2491455078125
+      ],
+      "web": [
+        1,
+        9,
+        31.72493553161621,
+        372.330810546875
+      ],
+      "delta": 0.9183349609375
+    },
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.9183349609375,
+    "overToleranceFrameNumbers": [
+      29836
+    ]
+  },
+  "componentCounts": {
+    "birth-exit-phase-boundary": 2
+  },
+  "minimumActualGrazeMargin": 32.82460692367882,
+  "secondaryWindows": [
+    [
+      14251,
+      14252
+    ],
+    [
+      14254,
+      14258
+    ],
+    [
+      14261,
+      14263
+    ],
+    [
+      14266,
+      14266
+    ],
+    [
+      14268,
+      14270
+    ],
+    [
+      14274,
+      14282
+    ],
+    [
+      14286,
+      14286
+    ],
+    [
+      14290,
+      14290
+    ],
+    [
+      14294,
+      14304
+    ],
+    [
+      14306,
+      14309
+    ],
+    [
+      29835,
+      29835
+    ]
+  ],
+  "bulletWindows": [
+    [
+      29836,
+      29836
+    ]
+  ],
+  "roundBoundaries": [
+    18044,
+    30889
+  ],
+  "unhandled": [],
+  "edgeMismatch": [],
+  "details": [
+    {
+      "frame": 29836,
+      "side": 1,
+      "stream": "native",
+      "kind": 1,
+      "color": 9,
+      "position": [
+        31.94416618347168,
+        373.2491455078125
+      ],
+      "actualGrazeMargin": 32.82460692367882,
+      "reference": {
+        "predictedReferenceFrameShift": 0,
+        "observedFrameShifts": [
+          -2,
+          -1
+        ],
+        "observedPositions": [
+          [
+            31.067243576049805,
+            369.57574462890625
+          ],
+          [
+            31.505704879760742,
+            371.4124450683594
+          ]
+        ],
+        "maximumCoordinateError": 0.0
+      },
+      "category": "birth-exit-phase-boundary"
+    },
+    {
+      "frame": 29836,
+      "side": 1,
+      "stream": "web",
+      "kind": 1,
+      "color": 9,
+      "position": [
+        31.72493553161621,
+        372.330810546875
+      ],
+      "actualGrazeMargin": 33.6754082939029,
+      "reference": {
+        "predictedReferenceFrameShift": -1,
+        "observedFrameShifts": [
+          0,
+          1
+        ],
+        "observedPositions": [
+          [
+            31.94416618347168,
+            373.2491455078125
+          ],
+          [
+            32.163394927978516,
+            374.1675109863281
+          ]
+        ],
+        "maximumCoordinateError": 3.0517578125e-05
+      },
+      "category": "birth-exit-phase-boundary"
+    }
+  ],
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\enoko-r45-b01-regression-20261229\\captures\\th19-web-31BRzT\\report.json",
+  "scope": "Same seed/frozen build only;0.021 spatial matching retained, one-tick reference phase and observed birth/exit edge extrapolation only; current-tick extrapolation requires consecutive observed reference ticks immediately before or after. Every difference outside actual hit/graze reach, full gameplay and all round random states checked. Strict records retained; no runtime input/state/RNG/wave modifications or batch status override.",
+  "time": "2026-12-29T14:15:37.906507+00:00"
+}

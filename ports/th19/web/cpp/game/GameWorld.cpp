@@ -169,6 +169,11 @@ void GameWorld::initialize_pending_charge_attacks(bool automatic_only){
         const u32 id=entry.id;
         auto it=std::find_if(enemies.begin(),enemies.end(),[id](const Enemy& e){return e.id==id;});
         if(it==enemies.end()||!it->vm)continue;
+        // A result can arrive between the request and native registration.
+        // This pre-result allocation never enters the enemy list or its ECL.
+        if(reward_mode==2&&result_pause_id&&id<=result_pause_id){
+            it->active=false;it->vm.reset();continue;
+        }
         // Registration occurs now, after flights that arrived while this attack was pending.
         // Later newest-first visits must see the charge controller before those arrivals.
         std::rotate(it,it+1,enemies.end());
@@ -250,7 +255,7 @@ bool GameWorld::queue_extra_attack(int character,float x,float y,int variant,con
         f.duration=(AnmVm::random_checkpoint(true)&65535u)%60u+70u;
         f.tangent_start=AnmVm::rand_signed_unit(100.f,true);
         f.tangent_end=AnmVm::rand_signed_unit(100.f,true);
-    }else if(reward_mode==2&&(character==10||character==11||character==12||character==13)){
+    }else if(reward_mode==2&&(character==10||character==11||character==12||character==13||character==15)){
         // Saki 423a40 also samples low-word70..129, then two primary tangents.
         // 0x421ae0 low-word duration, then 421c30/421ca6 primary tangents.
         // Suika 426750/4268a0/426916 uses the same primary duration/tangents.
@@ -387,6 +392,13 @@ int GameWorld::send_native_extra_credit(GameWorld& target,const std::vector<cons
                 ++native_extra_sequence;++sent;continue;
             }
             if(!target.queue_extra_attack(character,tx,ty,0,source))break;
+        }else if(reward_mode==2&&character==15){
+            // 42a4cf/42a537: destination draws use the shared primary stream,
+            // relative to the receiving player before the ExtraInf constructor.
+            const float tx=std::clamp(target.player_x+AnmVm::rand_signed_unit(128.f,true),-150.f,150.f);
+            const float ty=std::clamp(target.player_y-AnmVm::rand_unit(true)*128.f,0.f,448.f);
+            if(result_phase){++native_extra_sequence;++sent;continue;}
+            if(!target.queue_extra_attack(character,tx,ty,0,source))break;
         }else{
             int variant=0;
             float tx=target.extra_rng.signedUnit()*((character==11||character==13)?128:120),ty=(target.extra_rng.signedUnit()+1)*.5f*((character==11||character==13)?32:character==6?180:210)+((character==11||character==13)?0:character==6?120:130);
@@ -428,7 +440,7 @@ int GameWorld::send_native_extra_credit(GameWorld& target,const std::vector<cons
         }
         if(character==14)target.sound_events.push_back(44);
         auto&flight=target.extra_flights.back();flight.credit_birth=true;flight.source_x=attack_credit_x;flight.source_y=attack_credit_y;
-        if(character!=0&&character!=1&&character!=8&&character!=9&&!(reward_mode==2&&(character==2||character==3||character==4||character==11||character==12||character==13)))native_extra_reservations.push_back(flight.duration+240);
+        if(character!=0&&character!=1&&character!=8&&character!=9&&!(reward_mode==2&&(character==2||character==3||character==4||character==11||character==12||character==13||character==15)))native_extra_reservations.push_back(flight.duration+240);
         ++native_extra_sequence;++sent;
     }
     for(auto&t:native_extra_reservations)if(t>0&&--t==0)--native_extra_reserved_count;
@@ -450,7 +462,8 @@ bool GameWorld::receive_spirit(const SpiritArrival&a,float x,float y,bool curren
         const size_t index=enemies.size()-1;
         step_enemy_script(e);
         auto& arrived=enemies[index];
-        if((arrived.status_flags&0x700000u)==0x200000u&&!(arrived.status_flags&0x80000u)&&
+        if(((arrived.status_flags&0x700000u)==0x200000u||
+            (charge_region.character==15&&(arrived.status_flags&0x700000u)==0x300000u))&&!(arrived.status_flags&0x80000u)&&
            ((current_aura_held&&charge_region.contains(arrived.x,arrived.y,arrived.hitbox_w*.5f))||
             charge_region.skill_contains(arrived.x,arrived.y,arrived.hitbox_w*.5f)))
             // The native registration guard delays Aura conversion, not the
@@ -964,10 +977,9 @@ int GameWorld::cancel_bullets_rect(float x,float y,float width,float height,floa
 }
 // Retail 0x54aae0 -> 0x4ee0d0 and 0x5303f0. No bullet-style whitelist.
 void GameWorld::cancel_enoko_trap(float x,float y,float angle){
-    cancel_bullets_shape([=](float px,float py,float radius){
-        return nativeEnemyRectangleContact(px,py-224,0,296,448,radius) &&
-               nativeEnemyRectangleContact(px-x,py-y,angle,24,56,radius);
-    });
+    // 54ac6b calls 4ee0d0: full contact radius, physical slot order,
+    // and the retained cancellation state rather than immediate retirement.
+    cancel_bullets_rect(x,y,24,56,angle);
     cancel_lasers_rect(x,y,24,56,angle);
 }
 int GameWorld::cancel_lasers_rect(float x,float y,float width,float height,float angle,u32 laser_id){
@@ -2048,6 +2060,33 @@ void GameWorld::advance_guarded_enemy_scripts(bool first_async_only,const Charge
                 continue;
             }
         }
+        // Enoko's receiving otter keeps its birth ANM266/98 callback.
+        // Retail 1404 registers it; the held pre-CPU visit at 1405 binds269/108.
+        if(activeRegion.character==15&&enemy.arrival_motion==Enemy::ArrivalMotion::Hold&&
+           (enemy.status_flags&0x780000u)==0x300000u&&enemy.vm&&
+           !enemy.callbacks[0].empty()&&insideArrivalAura){
+            if(enemy.vm->start(enemy.callbacks[0].c_str())){
+                enemy.status_flags|=0x80000u;enemy.spirit_aura_exit=true;
+                step_enemy_script(enemy);
+                auto& arrival=enemies[i-1];
+                // 50920a -> 50a470 integrates the converted otter before the
+                // receiving guard holds its next visit. Keep the same separate
+                // absolute and combined grid writes as ordinary VS motion.
+                arrival.previous_x=arrival.x;arrival.previous_y=arrival.y;
+                arrival.turn.advance(arrival.angle);arrival.accelerate.advance(arrival.speed);
+                arrival.angle=nativeMovementAngle(arrival.angle);
+                arrival.vx=float(std::cos(double(arrival.angle))*double(arrival.speed));
+                arrival.vy=float(std::sin(double(arrival.angle))*double(arrival.speed));
+                const float rate=arrival.arrival_slow_motion?.5f:1.f;
+                arrival.set_absolute_position(snapEnemyCoordinate(arrival.absolute_x()+arrival.vx*rate),
+                                              snapEnemyCoordinate(arrival.absolute_y()+arrival.vy*rate));
+                arrival.x=snapEnemyCoordinate(arrival.x);arrival.y=snapEnemyCoordinate(arrival.y);
+                arrival.combined_dx=arrival.x-arrival.previous_x;
+                arrival.combined_dy=arrival.y-arrival.previous_y;
+                arrival.script_advanced_before_cpu=true;
+                continue;
+            }
+        }
         // Guarded eagle arrivals enter the Aura callback before the held update.
         if(enemy.arrival_motion==Enemy::ArrivalMotion::Hold&&
            (enemy.status_flags&0x700000u)==0x400000u&&enemy.vm&&
@@ -2375,7 +2414,7 @@ void GameWorld::resolve_marisa_extra_arrivals(u32 newer_than,bool result_phase,G
     for(auto it=extra_flights.rbegin();it!=extra_flights.rend();++it){
         auto& flight=*it;
         if(traceOpeningRng&&battle_frame>=28510&&battle_frame<=28530)std::printf("ENEMYDBG {\"event\":\"extra-arrival-pending-input\",\"frame\":%d,\"flight\":%u,\"character\":%d,\"age\":%d,\"duration\":%d,\"registered\":%d,\"newerThan\":%u,\"position\":[%.9g,%.9g],\"source\":[%.9g,%.9g]}\n",battle_frame,flight.id,flight.character,flight.age,flight.duration,int(flight.arrival_registered),newer_than,flight.x,flight.y,flight.source_x,flight.source_y);
-        if((flight.character!=0&&flight.character!=1&&flight.character!=2&&flight.character!=3&&flight.character!=4&&flight.character!=5&&flight.character!=6&&flight.character!=7&&flight.character!=8&&flight.character!=9&&flight.character!=10&&flight.character!=11&&flight.character!=12&&flight.character!=13)||flight.age<flight.duration||flight.id<=newer_than)continue;
+        if((flight.character!=0&&flight.character!=1&&flight.character!=2&&flight.character!=3&&flight.character!=4&&flight.character!=5&&flight.character!=6&&flight.character!=7&&flight.character!=8&&flight.character!=9&&flight.character!=10&&flight.character!=11&&flight.character!=12&&flight.character!=13&&flight.character!=15)||flight.age<flight.duration||flight.id<=newer_than)continue;
         extern bool traceOpeningRng;
         if(traceOpeningRng)std::printf("ENEMYDBG {\"frame\":%d,\"event\":\"extra-flight-arrival\",\"flight\":%u,\"age\":%d,\"duration\":%d,\"script\":%d,\"source\":[%.9g,%.9g],\"target\":[%.9g,%.9g]}\n",battle_frame,flight.id,flight.age,flight.duration,flight.script,flight.source_x,flight.source_y,flight.x,flight.y);
         if(!result_phase&&!flight.arrival_registered){
@@ -2406,7 +2445,7 @@ void GameWorld::resolve_marisa_extra_arrivals(u32 newer_than,bool result_phase,G
                 enemies[actorIndex].attack_entry=Enemy::AttackEntry::StepScript;
             }
 
-            if(flight.character==11||flight.character==12||flight.character==13){
+            if(flight.character==11||flight.character==12||flight.character==13||flight.character==15){
                 auto& actor=enemies[actorIndex];
                 actor.absolute_base_x=snapEnemyCoordinate(flight.x);
                 actor.absolute_base_y=snapEnemyCoordinate(flight.y);
@@ -2546,13 +2585,13 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
     ++battle_frame;
     for(auto&f:extra_flights){
         // 0x53d177 checks Marisa's flight age before 0x53d270 advances it.
-        if(reward_mode==2&&(f.character==0||f.character==1||f.character==2||f.character==3||f.character==4||f.character==5||f.character==6||f.character==7||f.character==8||f.character==9||f.character==10||f.character==11||f.character==12||f.character==13)){
+        if(reward_mode==2&&(f.character==0||f.character==1||f.character==2||f.character==3||f.character==4||f.character==5||f.character==6||f.character==7||f.character==8||f.character==9||f.character==10||f.character==11||f.character==12||f.character==13||f.character==15)){
             extern bool traceOpeningRng;
             if(traceOpeningRng&&f.character==3)std::printf("ENEMYDBG {\"frame\":%d,\"event\":\"flight-clock\",\"id\":%u,\"age\":%d,\"duration\":%d,\"target\":[%.9g,%.9g]}\n",battle_frame,f.id,f.age,f.duration,f.x,f.y);
             // Ran/Orin/Yachie ECL arrivals register after this frame's native flight pass.
             // 0x419e4f attack-credit flights register before it and tick at birth.
             // Keep these phases distinct even when the target world ticks later.
-            if((f.character!=3&&f.character!=7&&f.character!=8&&f.character!=9&&f.character!=10&&f.character!=11&&f.character!=12&&f.character!=13)||f.credit_birth||f.birth_frame!=extra_frame)++f.age;
+            if((f.character!=3&&f.character!=7&&f.character!=8&&f.character!=9&&f.character!=10&&f.character!=11&&f.character!=12&&f.character!=13&&f.character!=15)||f.credit_birth||f.birth_frame!=extra_frame)++f.age;
             continue;
         }
         // Orin 0x41cf3a checks the flight timer before 0x41d00c advances it.
@@ -2767,6 +2806,8 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
         // 0x50903f skips Aura conversion while the arrival guard is set.
         // Saki's birth visit integrates the constructor's motion but the
         // Aura replacement belongs to the following guarded pre-CPU visit.
+        // Only the registered held Aura defers an otter's arrival conversion.
+        // A released Aura converts before its Enable velocity is integrated.
         if(!hold_motion&&!(charge_region.character==7&&spirit.extra_birth_motion)&&!(reward_mode==2&&charge_region.character==10&&spirit.age==1&&(spirit.status_flags&0x700000u)==0x500000u)&&!(first_arrival_update&&spirit.arrival_aura_registered)&&
            !(reward_mode==2&&charge_region.character==11&&spirit.age==0&&
              (spirit.status_flags&0x700000u)==0x500000u)&&
@@ -2830,7 +2871,8 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
             }
             // The conversion callback precedes the guarded manager visit.
             // Its normal ECL step still runs while displacement and HP hold.
-            if(script_updated&&!guarded_script_updated&&converted_wolf)
+            if(script_updated&&!guarded_script_updated&&(converted_wolf||
+               (charge_region.character==15&&(enemies[i].status_flags&0x780000u)==0x380000u)))
                 step_enemy_script(enemies[i]);
             // The held arrival still visits Tsukasa's installed update callback.
             // Only motion and damage are guarded; nearby bullets can strengthen
