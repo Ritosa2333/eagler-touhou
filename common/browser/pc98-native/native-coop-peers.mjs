@@ -48,7 +48,12 @@ export function createConfirmedPeerRun({count,seat,delay,identity,transport,worl
         if(old!==undefined)return;
         if(core){
             const touch=unpackTouch(mask);
-            core.submit(owner,at,{buttons:mask%4096,mode:touch.active?(touch.begin?4:3):0,
+            // Predicted rows have zero input age. TH04 uses the age above
+            // MAX_INPUT for deathbomb timing, so mark any nonzero age with
+            // a non-predictable bit outside the 12 wire buttons. Simulation
+            // always takes the exact age from the original confirmed row.
+            const buttons=mask%4096|(mask>MAX_INPUT?0x1000:0);
+            core.submit(owner,at,{buttons,mode:touch.active?(touch.begin?4:3):0,
                 x:touch.x,y:touch.y,flags:(touch.unlimited?1:0)|(touch.radial?2:0)});
         }
         rows[owner].set(at,mask);

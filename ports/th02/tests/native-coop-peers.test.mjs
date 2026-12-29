@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFile} from 'node:fs/promises';
 import {Pc98RollbackCore} from '../../../common/pc98/rollback-client.mjs';
-import {packTouch} from '../../../common/browser/pc98-native/touch-input.js';
+import {MAX_INPUT,packTouch} from '../../../common/browser/pc98-native/touch-input.js';
 import {ConfirmedRoomClock,createConfirmedPeerRun} from '../../../common/browser/pc98-native/native-coop-peers.mjs';
 
-function pair({delay=3,identity=['same','same'],hash=[42,42],flushHello=true,wire,wireCheck,module,input,canPredict}={}){
+function pair({delay=3,identity=['same','same'],hash=[42,42],flushHello=true,wire,wireCheck,module,input,canPredict,validateInput}={}){
     const pending=[[],[]], channels=[{},{}], frames=[[],[]], errors=[[],[]], checks=[[],[]];
     const samples=[0,0],tapes=[[],[]];
     const runs=channels.map((channel,seat)=>{
@@ -27,7 +27,8 @@ function pair({delay=3,identity=['same','same'],hash=[42,42],flushHello=true,wir
                 hash:()=>hash[seat],
             },
             confirmed(frame,masks){assert.equal(frame,tapes[seat].length);tapes[seat].push(masks);},
-            sample:()=>input?input(seat,samples[seat]++):++samples[seat]&(seat?7:3),
+            validateInput,
+            sample:age=>input?input(seat,samples[seat]++,age):++samples[seat]&(seat?7:3),
             checkpoint:(at,value)=>checks[seat].push([at,value]),
             fail:error=>errors[seat].push(error.message),
         });
@@ -112,6 +113,26 @@ test('a corrected dialogue boundary waits for final rows without stalling or res
         assert(run.confirmedFrame>=16);
         assert.equal(p.samples[seat],run.captured);
         assert.deepEqual(p.tapes[seat],Array.from({length:run.confirmedFrame},(_,i)=>[i%4,32,0]));
+        run.close();
+    }
+});
+
+test('TH04 corrects input age after dialogue even when the remote buttons stay neutral',async()=>{
+    const module=await WebAssembly.compile(await readFile(new URL('../../../common/pc98/rollback-core.wasm',import.meta.url)));
+    const ageUnit=MAX_INPUT+1;
+    const p=pair({module,delay:0,canPredict:frames=>frames.length>=16,
+        input:(_seat,_frame,age)=>age*ageUnit,validateInput:mask=>mask%ageUnit===0});
+    const clocks=p.runs.map(()=>new ConfirmedRoomClock(10));
+    for(let tick=0;tick<30;++tick){
+        if(tick>=3)for(let seat=0;seat<2;++seat)p.deliver(seat);
+        p.runs.forEach((run,i)=>clocks[i].frame(tick*10,run));
+    }
+    p.flush();
+    for(const [seat,run] of p.runs.entries()){
+        run.reconcile();
+        assert.deepEqual(p.errors[seat],[]);
+        assert.deepEqual(p.tapes[seat][16],[3*ageUnit,3*ageUnit,0]);
+        assert.deepEqual(p.frames[seat],p.tapes[seat]);
         run.close();
     }
 });
