@@ -47,8 +47,9 @@ bool prepare(w2c_env& host, int argc, char** argv) {
         std::unique_ptr<char, decltype(&SDL_free)> save(SDL_GetPrefPath("eagler-touhou", "th20"), SDL_free);
         if (!save) return false;
         launch.save = save.get();
-    } else if (!launch.Parse(argc, argv) || launch.generation || launch.launcherRoom || launch.roomJson) {
-        return SDL_SetError("TH20 expects --archive FILE --content DIR --save DIR");
+    } else if (!launch.Parse(argc, argv, io::SdlCallbackLaunch::SaveScope::Language) ||
+               launch.generation || launch.launcherRoom || launch.roomJson) {
+        return SDL_SetError("TH20 expects --archive FILE --content DIR --save DIR [--save-language jp|chs]");
     }
     SDL_PathInfo info{};
     if (!SDL_GetPathInfo(launch.archive.c_str(), &info) || info.type != SDL_PATHTYPE_FILE ||
