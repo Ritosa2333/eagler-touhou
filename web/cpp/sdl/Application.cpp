@@ -457,7 +457,14 @@ u32 sample_controller(){
     const auto axis=[&](int index){const int value=index<SDL_GetNumJoystickAxes(controller)?SDL_GetJoystickAxis(controller,index):0;return i32(std::floor((value<0?value/32768.:value/32767.)*1000+.5));};
     i32 x=axis(0),y=axis(1);const auto hat=SDL_GetNumJoystickHats(controller)?SDL_GetJoystickHat(controller,0):0;
     if(hat&SDL_HAT_LEFT)x=-1000;if(hat&SDL_HAT_RIGHT)x=1000;if(hat&SDL_HAT_UP)y=-1000;if(hat&SDL_HAT_DOWN)y=1000;
-    return controller_keys(0,buttons.data(),u32(buttons.size()),x,y,app.session.config.bytes.data());
+    const u32 keys=controller_keys(0,buttons.data(),u32(buttons.size()),x,y,app.session.config.bytes.data());
+#ifndef __EMSCRIPTEN__
+    if(!eagler::input::JoystickAllowed(controller,keys||(app.session.title&&app.session.title->controller_buttons))){
+        if(app.session.title)app.session.title->controller_buttons=0;
+        return 0;
+    }
+#endif
+    return keys;
 }
 touhou::input::TouchState touch_state(){
     touhou::input::TouchState s;auto& session=app.session;
