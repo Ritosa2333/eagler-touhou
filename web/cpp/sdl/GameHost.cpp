@@ -320,6 +320,7 @@ bool frame(double now,void* epoch
     const unsigned practice_ticks=custom_speed?practice_cadence.advance(delta):0;
     const bool tick_due=custom_speed?practice_ticks!=0:cadence.advance(delta)!=0;
     const bool high=display_cadence.high_refresh&&interpolation_ready()&&!custom_speed;bool presented=false;
+    bool repaint=high;
     bool due=tick_due;unsigned completed=0;bool completed_after_correction=false;
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     // Observer Seek/Live batching belongs to StagePlayback. Buffered observer
@@ -334,6 +335,12 @@ bool frame(double now,void* epoch
         stats=eagler::overlay::MatchStats{runtime->network_driver()->TakeRollbackDepth(),setup.prediction_limit,setup.input_delay,{}};
     }
     eagler::overlay::SetRoomMatchStats(stats);
+    const bool waiting=catchup&&runtime->network_driver()&&
+        runtime->network_driver()->Network().Channel().WaitingForConfirmedInput();
+    eagler::overlay::SetWaitingForPeer(waiting);
+    // With no completed tick to commit at 60 Hz, redraw the held endpoint
+    // and HUD through the existing presentation-only path.
+    repaint=high||waiting;
 #endif
     const double network_scale=catchup&&runtime->network_driver()?runtime->network_driver()->Network().IntervalScale():1.;
     const bool live_rollback=catchup&&!runtime->app.session.netplay.ReadOnly()&&
@@ -523,7 +530,7 @@ bool frame(double now,void* epoch
 #endif
     const bool interpolate=presentation_gate.advance(high,completed_after_correction);
     float presentation_alpha=1.0f;
-    if(!result&&runtime&&high
+    if(!result&&runtime&&repaint
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
        &&!correction_pending&&!committed_endpoint
 #endif
