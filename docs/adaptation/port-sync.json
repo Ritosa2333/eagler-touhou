@@ -1562,7 +1562,7 @@
             "desktop/Host.hpp",
             "web/cpp/sdl/GameHost.cpp"
           ],
-          "base": "dcb0aefb1463ea13770c89ab60c4256ea6041da0",
+          "base": "c1f95167e0c4ffe08d2158529b524b8dad92786d",
           "history": [
             {
               "kind": "manual",
@@ -1575,6 +1575,41 @@
                 "ports/th10-mp/web/cpp/sdl/GameHost.cpp"
               ],
               "note": "多人桌面入口接入普通版的全屏启动与 Alt+Enter，主回车与小键盘回车均按启动器映射处理。实战和录像共用窗口处理，房间聊天先接收文本，观战原有跳转、暂停和追直播操作保持不变。复用多人版的垂直同步设置。"
+            },
+            {
+              "kind": "manual",
+              "base": "dcb0aefb1463ea13770c89ab60c4256ea6041da0",
+              "source": "c1f95167e0c4ffe08d2158529b524b8dad92786d",
+              "targetHead": "c1f95167e0c4ffe08d2158529b524b8dad92786d",
+              "paths": [
+                "ports/th10-mp/desktop/Main.cpp",
+                "ports/th10-mp/web/cpp/sdl/GameHost.cpp"
+              ],
+              "note": "桌面触控与全屏共用事件泵。多人版保留原有窗口切换和房间聊天优先级，触控取样在事件处理后执行，布局由桌面共享入口传入。"
+            }
+          ]
+        },
+        "desktop-touch": {
+          "paths": [
+            "CMakeLists.txt",
+            "desktop/Main.cpp",
+            "portable/sdl/Renderer.cpp",
+            "web/cpp/sdl/GameHost.cpp"
+          ],
+          "base": "c1f95167e0c4ffe08d2158529b524b8dad92786d",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "93854a45d3b7d6ff8d2c1dfbbf1e1f366e65165d",
+              "source": "c1f95167e0c4ffe08d2158529b524b8dad92786d",
+              "targetHead": "c1f95167e0c4ffe08d2158529b524b8dad92786d",
+              "paths": [
+                "ports/th10-mp/CMakeLists.txt",
+                "ports/th10-mp/desktop/Main.cpp",
+                "ports/th10-mp/portable/sdl/Renderer.cpp",
+                "ports/th10-mp/web/cpp/sdl/GameHost.cpp"
+              ],
+              "note": "多人入口已用共享触控组件、音量回执和视口绘制，保留房间 HUD 与录像路径。同步普通版触控采样和失败返回，事件处理后读取当帧摇杆，在清键或换座时先释放旧触点。已采集帧的重试仍沿用原样本。"
             }
           ]
         }

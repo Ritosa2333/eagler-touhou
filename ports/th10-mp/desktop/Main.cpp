@@ -93,6 +93,9 @@ bool pump_android_lifecycle(){
 #endif
 
 bool graphics_ok(){
+#ifdef EAGLER_NATIVE_TOUCH
+    if(!eagler::touch::Healthy())return false;
+#endif
     if(const char* error=sdl_error();*error){
         std::fprintf(stderr,"%s\n",error);
         return false;
