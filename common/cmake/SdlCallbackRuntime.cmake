@@ -36,6 +36,8 @@ function(eagler_add_callback_runtime game result)
             target_link_libraries(${target} PRIVATE eagler::native_peer_transport)
         endif()
         if(WIN32)
+            # Older ANGLE headers expose GLES entry points only with this switch.
+            target_compile_definitions(${target} PRIVATE GL_GLEXT_PROTOTYPES=1)
             target_link_libraries(${target} PRIVATE winmm)
         endif()
     endif()
