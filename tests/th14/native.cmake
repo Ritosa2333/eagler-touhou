@@ -26,6 +26,28 @@ endif()
 add_test(NAME th14.script-references COMMAND th14-script-references)
 
 if(EAGLER_BUILD_SDL_HOST)
+    set(th14_desktop "${CMAKE_CURRENT_LIST_DIR}/../../ports/th14/desktop")
+    add_executable(th14-desktop-launch "${CMAKE_CURRENT_LIST_DIR}/desktop-launch-test.cpp"
+        "${th14_desktop}/Launch.cpp")
+    target_include_directories(th14-desktop-launch PRIVATE "${th14_desktop}" "../../common/include")
+    target_link_libraries(th14-desktop-launch PRIVATE SDL3::SDL3)
+    eagler_link_file_identity(th14-desktop-launch)
+    eagler_configure_native_compiler(th14-desktop-launch)
+    add_test(NAME th14.desktop-launch COMMAND th14-desktop-launch)
+
+    if(TARGET th14mp_runtime)
+        add_executable(th14-launcher-room "${CMAKE_CURRENT_LIST_DIR}/launcher-room-test.cpp")
+        target_include_directories(th14-launcher-room PRIVATE desktop)
+        target_link_libraries(th14-launcher-room PRIVATE th14mp_runtime eagler::native_runtime
+            nlohmann_json::nlohmann_json)
+        eagler_configure_native_compiler(th14-launcher-room)
+        add_test(NAME th14.launcher-room COMMAND th14-launcher-room)
+        if(WIN32)
+            set_property(TEST th14.launcher-room APPEND PROPERTY ENVIRONMENT_MODIFICATION
+                "PATH=path_list_prepend:$<TARGET_FILE_DIR:SDL3::SDL3>")
+        endif()
+    endif()
+
     add_executable(th14-music-prepare "${CMAKE_CURRENT_LIST_DIR}/music-prepare-test.cpp")
     target_include_directories(th14-music-prepare PRIVATE "${cpp}" "${runtime}/portable/sdl")
     target_compile_definitions(th14-music-prepare PRIVATE PORT_TITLE=14 TH_NATIVE_PLATFORM=1)
@@ -34,7 +56,7 @@ if(EAGLER_BUILD_SDL_HOST)
     add_test(NAME th14.music-prepare COMMAND th14-music-prepare)
     set_tests_properties(th14.music-prepare PROPERTIES TIMEOUT 30)
     if(WIN32)
-        set_property(TEST th14.music-prepare APPEND PROPERTY ENVIRONMENT_MODIFICATION
+        set_property(TEST th14.music-prepare th14.desktop-launch APPEND PROPERTY ENVIRONMENT_MODIFICATION
             "PATH=path_list_prepend:$<TARGET_FILE_DIR:SDL3::SDL3>")
     endif()
 endif()

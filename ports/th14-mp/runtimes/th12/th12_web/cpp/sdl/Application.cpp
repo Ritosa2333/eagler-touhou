@@ -3494,7 +3494,7 @@ RoomFrame room_status(){
         !battle->transitioning&&!battle->dialogue_waiting()&&!battle->completion.state.ending_active&&
         !(room.spectator&&(room.viewer.Paused()||room.viewer.Seeking()));
     return {th14_room_frame(),room.confirmed,room.corrections,room.resimulated,session.state.stage,
-        true,active,room.spectator,th14_room_finished()!=0,room.transport.HasPendingSpectatorReplay()};
+        true,active,room.spectator,th14_room_finished()!=0,room.transport.HasPendingSpectatorReplay(),room.transport.IsOpen()};
 }
 bool save_room(){
     auto& app=sdl::app;

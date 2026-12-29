@@ -1,19 +1,20 @@
 #include <eagler/io/NativeRuntime.hpp>
-#include <eagler/io/OutputPath.hpp>
+#include <eagler/netplay/RoomHost.hpp>
 #include "Host.hpp"
+#include "LauncherRoom.hpp"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include <nlohmann/json.hpp>
 
 #include <array>
-#include <charconv>
 #include <cstdio>
 #include <deque>
 #include <filesystem>
 #include <fstream>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <stdexcept>
 #include <string_view>
 #include <vector>
@@ -101,49 +102,6 @@ void service_tasks() {
     }
 }
 
-struct Options {
-    std::string replay, room, frame_times;
-    bool uncapped = false;
-    unsigned stage = 0;
-};
-
-bool parse(Options& options, int argc, char** argv) {
-    if (const auto* base = SDL_GetBasePath()) paths.assets = std::string(base) + "assets";
-    std::unique_ptr<char, decltype(&SDL_free)> pref(SDL_GetPrefPath("EaglerTouhou", "th14-mp"), SDL_free);
-    if (pref) paths.saves = pref.get();
-    if (const char* windows = SDL_getenv("WINDIR"))
-        paths.font = std::string(windows) + "/Fonts/msgothic.ttc";
-    for (int i = 1; i < argc; ++i) {
-        const std::string_view arg(argv[i]);
-        if (arg == "--uncapped") {
-            options.uncapped = true;
-            continue;
-        }
-        if (++i == argc) return false;
-        if (arg == "--data-dir") paths.assets = argv[i];
-        else if (arg == "--save-dir") paths.saves = argv[i];
-        else if (arg == "--font") paths.font = argv[i];
-        else if (arg == "--replay") options.replay = argv[i];
-        else if (arg == "--room") options.room = argv[i];
-        else if (arg == "--frame-times") options.frame_times = argv[i];
-        else if (arg == "--stage") {
-            const std::string_view value(argv[i]);
-            const auto end = value.data() + value.size();
-            const auto result = std::from_chars(value.data(), end, options.stage);
-            if (result.ec != std::errc{} || result.ptr != end || options.stage < 1 || options.stage > 7)
-                return false;
-        } else return false;
-    }
-    if(eagler::io::OutputAliasesInput(std::filesystem::u8path(options.frame_times),
-                                    {std::filesystem::u8path(options.replay), std::filesystem::u8path(options.room)})){
-        std::fputs("Frame-time output refers to an input file\n",stderr);
-        return false;
-    }
-    return !paths.assets.empty() && !paths.saves.empty() && SDL_CreateDirectory(paths.saves.c_str()) &&
-        (options.room.empty() || !options.stage) &&
-        (!options.replay.empty() || (!options.uncapped && !options.stage));
-}
-
 struct WorkSample {
     unsigned stage, cursor;
     std::uint64_t score, elapsed, work;
@@ -154,8 +112,7 @@ struct WorkSample {
 
 bool write_samples(const Options& options, const std::vector<WorkSample>& samples) {
     const auto& path=options.frame_times;
-    if(eagler::io::OutputAliasesInput(std::filesystem::u8path(path),
-                                    {std::filesystem::u8path(options.replay),std::filesystem::u8path(options.room)}))return false;
+    if (!options.valid_output()) return false;
     if (path.empty()) return true;
     std::ofstream file(std::filesystem::u8path(path));
     file << "stage,cursor,score,elapsed_ns,work_ns,active_gameplay,update_draw_ns,present_ns,audio_ns,room_frame,confirmed,corrections,resimulated\n";
@@ -169,6 +126,16 @@ bool write_samples(const Options& options, const std::vector<WorkSample>& sample
 }
 
 int run(const Options& options) {
+    using eagler::netplay::RoomHost;
+    std::optional<LauncherRoom> launch;
+    std::unique_ptr<RoomHost> host;
+    if (options.launcher_room) {
+        launch.emplace(Json::parse(RoomHost::ReadLaunch()), runtime);
+        if (!paths.prepare_save(true)) throw std::runtime_error("Cannot prepare th14 save directory");
+        const auto& room = launch->room;
+        host = std::make_unique<RoomHost>("th14mp", room.relay, room.client, room.run);
+    }
+    if (options.no_music) th11_music_enabled(0);
     if (!th11_initialize()) {
         std::fprintf(stderr, "%s\n", th11_error());
         return 1;
@@ -179,7 +146,7 @@ int run(const Options& options) {
     const bool benchmark = !options.replay.empty();
     const bool room_replay = benchmark && !options.room.empty();
     std::string pending_room = benchmark ? std::string{} : options.room;
-    if (!pending_room.empty()) th14_room_preview();
+    if (launch || !pending_room.empty()) th14_room_preview();
 
     constexpr std::uint64_t interval = 1'000'000'000 / 60;
     const auto start = SDL_GetTicksNS();
@@ -196,6 +163,10 @@ int run(const Options& options) {
 
     for (;;) {
         auto room = room_status();
+        if (host) {
+            host->Pump(room.connected);
+            if (!launch && !room.open && !closing) close_requested = true;
+        }
         if (close_requested) {
             if (room.open && !room.spectator && !room_replay) save_room();
             if (room.open && !leave_room()) break;
@@ -206,7 +177,15 @@ int run(const Options& options) {
         }
         const auto state = status();
         if (state.finished && !room.open) break;
-        if (!closing && !room.open && !benchmark) {
+        if (!closing && launch && th14_room_preview_ready()) {
+            if (!th14_room_open(launch->words.data(), unsigned(launch->words.size()),
+                                launch->room.relay.c_str(), launch->viewer())) {
+                std::fputs("Room connection rejected\n", stderr);
+                break;
+            }
+            launch.reset();
+        }
+        if (!closing && !room.open && !benchmark && !host) {
             if (command == SDL_SCANCODE_F8) {
                 static constexpr SDL_DialogFileFilter filter{"Room setup", "json"};
                 SDL_ShowOpenFileDialog(room_selected, nullptr, SDL_GL_GetCurrentWindow(), &filter, 1, nullptr, false);
@@ -343,6 +322,7 @@ int run(const Options& options) {
             }
         }
     }
+    if (host) host->Finish();
     const bool finished = status().finished;
     const bool saved = !finished || th11_save_scores();
     th11_audio_close();
@@ -382,13 +362,19 @@ bool event(const SDL_Event& event) {
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     Options options;
-    if (!parse(options, argc, argv)) {
-        std::fputs("th14-mp [--data-dir DIR] [--save-dir DIR] [--font TTC] [--room JSON]\n"
+    const bool generation = argc == 2 && std::string_view(argv[1]) == "--room-generation";
+    if (!generation && !options.parse(argc, argv, true)) {
+        std::fputs("th14-mp [--archive FILE] [--content DIR | --data-dir DIR] [--save DIR | --save-dir DIR]\n"
+                   "     [--font TTC] [--music-dir DIR] [--no-music] [--language-pack DIR] [--room JSON | --launcher-room]\n"
                    "        [--replay FILE [--stage N] [--uncapped]] [--frame-times CSV]\n", stderr);
         return 2;
     }
     try {
         runtime = eagler::io::ReadDesktopNativeRuntime("th14mp", EAGLER_NATIVE_TARGET);
+        if (generation) {
+            std::puts(runtime.runtimeGeneration.c_str());
+            return 0;
+        }
         if (runtime.OutputAliases(std::filesystem::u8path(options.frame_times)))
             throw std::runtime_error("Frame-time output refers to a Runtime input");
         return run(options);
