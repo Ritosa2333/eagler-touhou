@@ -49,7 +49,6 @@
 #include <emscripten.h>
 #include <emscripten/html5.h>
 #else
-#include <eagler/io/OutputPath.hpp>
 #include "Host.hpp"
 #include <eagler/netplay/RoomHost.hpp>
 #include <eagler/input/LauncherTouch.hpp>
@@ -2008,7 +2007,7 @@ int run(const Room* launch){
     eagler::touch::Shutdown();
     th11_audio_close();
     if(!config.frame_times.empty()){
-        if(eagler::io::OutputAliasesInput(config.frame_times,{config.replay,config.room,config.archive,config.touch_config}))return 1;
+        if(!config.valid_output())return 1;
         std::ofstream file(config.frame_times);
         file<<"stage,frame,work_ms,active_gameplay\n";
         for(const auto& row:samples)file<<row.stage<<','<<row.frame<<','<<row.work_ms<<','<<row.active<<'\n';
