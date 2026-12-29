@@ -2,7 +2,7 @@ import {createMultiplayerQuickChatModel} from './multiplayer-quick-chat-model.mt
 
 /** Carry room snapshots and user actions across the Wasm boundary. */
 export function createRoomHudBridge({module, versus = false, onReturn, clearKeys, heap = () => module.HEAPU8}) {
-  let active = false, expanded = false, editor = null;
+  let attachment = null, active = false, expanded = false, editor = null;
   let release, chat, roomSocket, round, nextSample = 0;
   const samples = new Map();
   const encode = new TextEncoder();
@@ -117,7 +117,17 @@ export function createRoomHudBridge({module, versus = false, onReturn, clearKeys
     updateLink(transport, seat, peer, summary);
   }
 
-  function close() {
+  // The local wait prompt belongs to the running game. Chat additionally
+  // needs an acknowledged handoff and can disappear while gameplay survives.
+  function attach() {
+    if (!attachment && module.FS.analyzePath('/unifont.otf').exists) {
+      module._eagler_room_hud_open(Number(versus));
+      attachment = {};
+    }
+    return attachment;
+  }
+
+  function disconnect() {
     release?.();
     roomSocket = release = null;
     if (!active) return;
@@ -126,9 +136,17 @@ export function createRoomHudBridge({module, versus = false, onReturn, clearKeys
     chat = null;
     samples.clear();
     nextSample = 0;
-    module._eagler_room_hud_close();
+    module._eagler_room_hud_begin(0,0);
+    module._eagler_room_hud_commit();
     delete module.sendRoomHudChat;
     endEditing();
+  }
+
+  function close() {
+    disconnect();
+    if (!attachment) return;
+    attachment = null;
+    module._eagler_room_hud_close();
   }
 
   // Listen from construction: Relay sends state before confirming the handoff.
@@ -136,6 +154,7 @@ export function createRoomHudBridge({module, versus = false, onReturn, clearKeys
   function openRoomSocket(url, serial) {
     close();
     const socket = roomSocket = new WebSocket(url);
+    attach();
     const params = new URL(url).searchParams;
     const room = params.get('room'), localClientId = params.get('lobby');
     let state;
@@ -160,7 +179,7 @@ export function createRoomHudBridge({module, versus = false, onReturn, clearKeys
       } else if (row?.type === 'room-handoff-result' && row.ok) {
         if (row.owner !== 'game' || row.serial !== serial) return close();
         const initial = context();
-        if (active || !initial || !module.FS.analyzePath('/unifont.otf').exists) return;
+        if (active || !initial || !attach()) return;
         round = serial;
         chat = createMultiplayerQuickChatModel({
           timers:globalThis,
@@ -174,7 +193,6 @@ export function createRoomHudBridge({module, versus = false, onReturn, clearKeys
           if (action === 0) chat.sendPhrase(text);
           if (action === 1) chat.sendText(text);
         };
-        module._eagler_room_hud_open(Number(versus));
         active = true;
         chat.subscribe(publish);
         chat.update(initial);
@@ -183,10 +201,10 @@ export function createRoomHudBridge({module, versus = false, onReturn, clearKeys
       }
     }
     socket.addEventListener('message',receive);
-    socket.addEventListener('close',close);
+    socket.addEventListener('close',disconnect);
     release = () => {
       socket.removeEventListener('message',receive);
-      socket.removeEventListener('close',close);
+      socket.removeEventListener('close',disconnect);
     };
     return socket;
   }
@@ -200,6 +218,10 @@ export function createRoomHudBridge({module, versus = false, onReturn, clearKeys
         expanded && /^(Digit[1-9]|ArrowLeft|ArrowRight|Escape)$/.test(event.code));
     },
     frame() {
+      const owner = attachment;
+      if (owner && module._eagler_room_hud_return_requested()) {
+        queueMicrotask(() => { if (attachment === owner) onReturn(); });
+      }
       if (!active) return;
       const transport = globalThis.__eaglerPeerTransport;
       if (transport && !transport.closed && performance.now() >= nextSample) {
@@ -213,7 +235,6 @@ export function createRoomHudBridge({module, versus = false, onReturn, clearKeys
       const typing = input === 2;
       if (typing && !editor) beginEditing();
       if (!typing && editor) endEditing();
-      if (module._eagler_room_hud_return_requested()) queueMicrotask(onReturn);
     },
   });
 }
