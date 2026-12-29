@@ -1052,6 +1052,24 @@
               "note": "多人版接入普通版的 LauncherVolume，首次载入启动值，菜单确认回写两路音量，触控预览沿用临时配置。回滚的音频事件和观战静音继续交由多人版处理。"
             }
           ]
+        },
+        "launcher-input": {
+          "paths": [
+            "web/cpp/sdl/GameHost.cpp"
+          ],
+          "base": "14f6158bf5d521c993f2f48e9d52ef44f855eaad",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "9ef4b2db2842af9f22fc32f513cad910d5eefe1f",
+              "source": "14f6158bf5d521c993f2f48e9d52ef44f855eaad",
+              "targetHead": "a213b73177d2ce8f7186332d8bf130f9bc960115",
+              "paths": [
+                "ports/th08-mp/web/cpp/sdl/GameHost.cpp"
+              ],
+              "note": "两版共用启动器键盘映射、手柄分席和窗口事件过滤，失焦与切后台释放输入。多人版沿用桌面触控与音量回调，聊天和观战快捷键先于游戏按键处理。普通版画面测量留在实验构建，多人回滚保留自己的时序。"
+            }
+          ]
         }
       }
     },

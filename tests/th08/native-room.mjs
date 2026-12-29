@@ -8,10 +8,11 @@ import {nativeRoom} from '../runtime/native-coop-room.mjs';
 const settlement=process.env.ROOM_RUNTIME_SETTLEMENT==='1' ? {
     difficulty:3,
     async finish({seat,save,tap,delay,returned}) {
-        // Ranking, statistics, replay prompt, slot, name. The guest saves
-        // slot one, while the host declines after the guest has returned.
+        // The guest confirms with the launcher alias A → Z through the
+        // ranking, statistics, replay prompt, slot and name. The host
+        // keeps the default bindings and declines after the guest returns.
         for (let press=0;press<8 && !returned();++press) {
-            await tap(seat===1 || press<2 ? 'z' : 'x');
+            await tap(seat===1 ? 'a' : press<2 ? 'z' : 'x');
             await delay(press===0 ? 4000 : 2000);
         }
         const replay=join(save,'replay','th8_01.rpyx');
@@ -23,7 +24,11 @@ const settlement=process.env.ROOM_RUNTIME_SETTLEMENT==='1' ? {
 await nativeRoom({
     game: 'th08', runtime: 'th08mp', settlement,
     loadouts:settlement ? [0,1] : [0,0],
-    setup: () => ({env: {TH08_TEST_ROOM_TRACE:'1'}}),
+    setup(_save,seat,spectator) {
+        const env={TH08_TEST_ROOM_TRACE:'1'};
+        if (settlement && seat===1 && !spectator) env.EAGLER_KEYBOARD='0 1 4 29 0 0';
+        return {env};
+    },
     progress(line) {
         const match = /TH08_ROOM_FRAME (\d+) 0/.exec(line);
         if (match) return Number(match[1]);
