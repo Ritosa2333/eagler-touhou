@@ -1456,9 +1456,15 @@ test('runtime: a solo player keeps the file mount exclusive without Web Locks', 
 // A legacy Runtime registers its package before its iframe can populate
 // IDBFS. Its initial migration can flush files before any product lock.
 function migrationPage() {
-  const indexedDB = new IDBFactory(), decisions = [], retirements = [], exits = [];
+  const indexedDB = new IDBFactory(), decisions = [], retirements = [], exits = [], quits = [];
   const f = fixture({serviceOptions: {
     onFrameRetired() {retirements.push(f.runtime.location.href);},
+    confirmLegacyQuit(game, signal) {
+      return new Promise(resolve => {
+        quits.push({game, signal, resolve});
+        signal.addEventListener('abort', () => resolve(false), {once:true});
+      });
+    },
     confirmLegacyExit(game, signal) {
       return new Promise(resolve => {
         exits.push({game, signal, resolve});
@@ -1491,7 +1497,7 @@ function migrationPage() {
     });
   }
   const navigated = () => f.navigations.filter(url => url !== 'about:blank');
-  return {...f, legacy, markMigrated, decisions, navigated, retirements, exits};
+  return {...f, legacy, markMigrated, decisions, navigated, retirements, exits, quits};
 }
 
 for (const game of ['th08','th10']) {
@@ -1574,6 +1580,23 @@ test('runtime: existing markers, modern leases, other games and multiplayer skip
     f.ack('configure'); await pending;
     assert.deepEqual(f.decisions,[],kind);
     f.service.cancel();
+  }
+});
+
+test('runtime: package leases mark the save mode only for games checking older tabs', async () => {
+  for (const game of ['th08','th09','th10','th06']) for (const mode of ['normal','multiplayer']) {
+    const f = fixture(), plan = managedPlan(game);
+    plan.runtimeVariant = mode;
+    await f.prepare(plan);
+    const {epoch} = f.service.getSnapshot();
+    const {leaseId} = f.retained[0].options;
+    const scope = game === 'th06' ? '' : mode + '-';
+    assert.ok(leaseId.startsWith(`runtime-${game}-${scope}${epoch}-`),leaseId);
+    f.timers.advance(301_000);
+    await flush();
+    assert.equal(f.retained[1].options.leaseId,leaseId);
+    f.service.cancel();
+    assert.deepEqual(f.released,[leaseId]);
   }
 });
 
@@ -1670,8 +1693,7 @@ for (const stage of ['marker','leases','ready']) for (const action of ['return',
   });
 }
 
-async function runningSoloWithFiles(game) {
-  const f = migrationPage();
+async function runningSoloWithFiles(game, f = migrationPage()) {
   await f.markMigrated(game);
   const preparing = f.service.prepare(managedPlan(game));
   await vi.waitFor(() => assert.equal(f.navigated().length,1));
@@ -1776,6 +1798,107 @@ for (const failure of ['unavailable', 'timeout']) for (const stage of ['before',
     }
   });
 }
+
+for (const stage of ['title','dialog','sync','declined']) {
+  test('runtime: title Quit holds the solo writer without saving a stopped engine again ('+stage+')', async () => {
+    const f = await runningSoloWithFiles('th10');
+    const epoch = f.service.getSnapshot().epoch;
+    const write = f.host.__eaglerSoloSaveSignalV1('th10',epoch);
+    let closing;
+    if (stage === 'sync') {
+      closing = f.service.close();
+      await vi.waitFor(() => assert.equal(f.syncs(),1));
+    }
+    await f.legacy('th10');
+    if (stage === 'dialog') {
+      closing = f.service.close();
+      await vi.waitFor(() => assert.equal(f.exits.length,1));
+    }
+    f.event('exit',{status:'success',code:0});
+    const closed = f.service.close({discardUnsaved:true});
+    if (closing) assert.equal(closed, closing);
+    await vi.waitFor(() => assert.ok(f.quits.length || write.aborted));
+    assert.equal(f.quits.length,1);
+    assert.equal(f.quits[0].game,'th10');
+    assert.equal(write.aborted,false);
+    assert.equal(f.service.getSnapshot().launched,false);
+    assert.equal(f.service.getSnapshot().ready,false);
+    assert.equal(f.service.getSnapshot().phase,'exited');
+    if (stage === 'dialog') assert.equal(f.exits[0].signal.aborted,true);
+    f.event('ready');
+    f.event('exit',{status:'success'});
+    assert.equal(f.service.getSnapshot().ready,false);
+    assert.equal(f.service.close(),closed);
+    assert.equal(f.quits.length,1);
+    f.quits[0].resolve(stage !== 'declined');
+    assert.equal(await closed,stage !== 'declined');
+    if (stage === 'declined') {
+      assert.equal(write.aborted,false);
+      const retry = f.service.close();
+      await vi.waitFor(() => assert.equal(f.quits.length,2));
+      f.quits[1].resolve(true);
+      assert.equal(await retry,true);
+    }
+    assert.equal(write.aborted,true);
+    assert.equal(f.syncs(), Number(stage === 'sync'));
+    assert.equal(f.navigated().length,1);
+    assert.equal(f.retirements.length,1);
+  });
+}
+
+test('runtime: losing the coordination database cannot acknowledge a finished game', async () => {
+  const f = migrationPage(), factory = f.host.indexedDB;
+  const open = factory.open.bind(factory);
+  let coordination;
+  factory.open = (name, ...args) => {
+    const request = open(name,...args);
+    if (name === 'eagler:solo-save:/savesth09')
+      request.addEventListener('success', () => {coordination = request.result;});
+    return request;
+  };
+  await runningSoloWithFiles('th09', f);
+  await f.legacy('th09');
+  const signal = f.host.__eaglerSoloSaveSignalV1('th09',f.service.getSnapshot().epoch);
+  f.event('exit',{status:'success'});
+  const closing = f.service.close({discardUnsaved:true});
+  await vi.waitFor(() => assert.equal(f.quits.length,1));
+  forceCloseDatabase(coordination);
+  await vi.waitFor(() => assert.equal(signal.aborted,true));
+  const acknowledgedByLoss = f.quits[0].signal.aborted || f.retirements.length > 0;
+  f.quits[0].resolve(true);
+  assert.equal(await closing,true);
+  assert.equal(acknowledgedByLoss,false);
+  assert.equal(f.retirements.length,1);
+});
+
+test('runtime: a second old document during the title Quit warning requires its own confirmation', async () => {
+  const f = await runningSoloWithFiles('th08');
+  await f.legacy('th08');
+  f.event('exit',{status:'success'});
+  const closing = f.service.close({discardUnsaved:true});
+  await vi.waitFor(() => assert.equal(f.quits.length,1));
+  await f.legacy('th08','1-another');
+  f.quits[0].resolve(true);
+  await vi.waitFor(() => assert.equal(f.quits.length,2));
+  assert.equal(f.retirements.length,0);
+  f.quits[1].resolve(true);
+  assert.equal(await closing,true);
+  assert.equal(f.syncs(),0);
+});
+
+test('runtime: frame teardown cancels the title Quit warning without an acknowledgement', async () => {
+  const f = await runningSoloWithFiles('th10');
+  await f.legacy('th10');
+  f.event('exit',{status:'success'});
+  const closing = f.service.close({discardUnsaved:true});
+  await vi.waitFor(() => assert.equal(f.quits.length,1));
+  f.frame.isConnected = false;
+  f.service.disposeDetachedFrame();
+  assert.equal(await closing,false);
+  assert.equal(f.quits[0].signal.aborted,true);
+  assert.equal(f.retirements.length,0);
+  assert.equal(f.syncs(),0);
+});
 
 test('runtime: modern room or file leases cannot hold up a normal exit', async () => {
   const f = await runningSoloWithFiles('th08');

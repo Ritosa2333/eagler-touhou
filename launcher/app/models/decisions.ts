@@ -44,6 +44,7 @@ export interface DecisionStore {
   getSnapshot(): DecisionRequest | null;
   askDecision(options?: DecisionOptions, signal?: AbortSignal): Promise<DecisionChoice>;
   askConfirmation(options?: DecisionOptions, signal?: AbortSignal): Promise<boolean>;
+  acknowledge(options: DecisionOptions, signal: AbortSignal): Promise<boolean>;
   askText(options: DecisionOptions & {input: DecisionInput}): Promise<string | null>;
   resolve(choice: DecisionChoice, value?: string): void;
   /** Reserves the one native decision surface for Router's dirty-close prompt. */
@@ -57,6 +58,10 @@ export function createDecisionStore(): DecisionStore {
   let navigationDecisionOpen = false;
   let disposed = false;
   const listeners = new Set<() => void>();
+  const waiting = new Set<() => void>();
+  function notifyAvailable() {
+    if (disposed || (!pending && !navigationDecisionOpen)) for (const resume of waiting) resume();
+  }
   const emit = () => {for (const listener of listeners) listener();};
   const cancel = () => settle('cancel');
   function request(options: DecisionOptions, resolve: Resolver, signal?: AbortSignal) {
@@ -69,28 +74,50 @@ export function createDecisionStore(): DecisionStore {
   function askDecision(options: DecisionOptions = {}, signal?: AbortSignal): Promise<DecisionChoice> {
     return new Promise(resolve => request(options, resolve, signal));
   }
+  // A finished game has no live session to return to. Wait for any earlier
+  // dialog, and never treat a dismissal as permission to release its save.
+  async function acknowledge(options: DecisionOptions, signal: AbortSignal) {
+    while (!disposed && !signal.aborted) {
+      if (pending || navigationDecisionOpen) {
+        await new Promise<void>(resolve => {
+          function resume() {
+            waiting.delete(resume);
+            signal.removeEventListener('abort', resume);
+            resolve();
+          }
+          waiting.add(resume);
+          signal.addEventListener('abort', resume, {once: true});
+        });
+      } else if (await askDecision({...options, hideCancel: true, confirmOnEnter: false}, signal) === 'confirm') {
+        return true;
+      }
+    }
+    return false;
+  }
   function settle(choice: DecisionChoice, value?: string) {
     if (!pending) return;
     const {resolve, signal} = pending;
     signal?.removeEventListener('abort', cancel);
     pending = null;
     emit();
+    notifyAvailable();
     resolve(choice, value);
   }
   return {
     subscribe(listener) {listeners.add(listener); return () => {listeners.delete(listener);};},
     getSnapshot: () => pending?.snapshot ?? null,
     askDecision,
+    acknowledge,
     askConfirmation: (options, signal) => askDecision(options, signal).then(choice => choice === 'confirm'),
     askText: options => new Promise(resolve => request(options, (choice, value) => resolve(choice === 'confirm' ? value ?? options.input.defaultValue : null))),
     resolve: settle,
-    setNavigationDecisionOpen(open) {navigationDecisionOpen = open;},
+    setNavigationDecisionOpen(open) {navigationDecisionOpen = open; notifyAvailable();},
     dispose() {
       if (disposed) return;
       // Mark teardown before notifying subscribers: their async/reentrant
       // requests must cancel rather than reopen an owner with no mounted view.
       disposed = true;
-      settle('cancel'); navigationDecisionOpen = false; listeners.clear();
+      settle('cancel'); navigationDecisionOpen = false; notifyAvailable(); listeners.clear();
     },
   };
 }

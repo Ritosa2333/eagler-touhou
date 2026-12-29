@@ -20,6 +20,42 @@ test('confirmation resolves true only for the original confirm choice', async ()
     assert.equal(await result, choice === 'confirm');
   }
 });
+test('a finished game waits for an explicit acknowledgement on the existing decision surface', async () => {
+  const store = createDecisionStore(), controller = new AbortController();
+  const first = store.askDecision({message: 'First'});
+  const acknowledged = store.acknowledge({message: 'Game saved'}, controller.signal);
+  assert.equal(store.getSnapshot().message, 'First');
+  store.resolve('secondary');
+  assert.equal(await first, 'secondary');
+  const prompt = store.getSnapshot();
+  assert.equal(prompt.message, 'Game saved');
+  assert.equal(prompt.hideCancel, true);
+  store.resolve('cancel');
+  await Promise.resolve();
+  assert.equal(store.getSnapshot().message, 'Game saved');
+  assert.notEqual(store.getSnapshot().requestId, prompt.requestId);
+  store.resolve('confirm');
+  assert.equal(await acknowledged, true);
+  assert.equal(store.getSnapshot(), null);
+});
+test('a queued acknowledgement is bound to its writer, including during navigation or teardown', async () => {
+  for (const action of ['abort','dispose','answer']) {
+    const store = createDecisionStore(), controller = new AbortController();
+    store.setNavigationDecisionOpen(true);
+    const result = store.acknowledge({message: 'Quit'}, controller.signal);
+    assert.equal(store.getSnapshot(), null);
+    if (action === 'abort') controller.abort();
+    if (action === 'dispose') store.dispose();
+    store.setNavigationDecisionOpen(false);
+    await Promise.resolve();
+    if (action === 'answer') {
+      assert.equal(store.getSnapshot().message, 'Quit');
+      store.resolve('confirm');
+    }
+    assert.equal(await result, action === 'answer');
+    assert.equal(store.getSnapshot(), null);
+  }
+});
 test('only the accepted request can cancel its own confirmation', async () => {
   const store = createDecisionStore();
   const first = new AbortController(), refused = new AbortController();

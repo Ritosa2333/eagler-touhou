@@ -9,7 +9,7 @@ export function acquireProductSaveLock(
   manager: LockManager | undefined,
   storage: Storage | undefined,
 ): Promise<ProductLock | null> {
-  return acquireSaveLock(saveSyncPrefix + 'product:' + product, manager, storage, saveSyncPrefix + 'lock:' + product);
+  return acquireSaveLock(`${saveSyncPrefix}product:${product}`, manager, storage, `${saveSyncPrefix}lock:${product}`);
 }
 
 // Acquire without queuing behind another player. Older hosts share the

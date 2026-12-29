@@ -260,6 +260,7 @@ export interface RuntimeLocalResourceProgress {
 export interface RuntimeServiceOptions {
   confirmLegacyMigration?(game: GameId, signal: AbortSignal): Promise<boolean>;
   confirmLegacyExit?(game: GameId, signal: AbortSignal): Promise<boolean>;
+  confirmLegacyQuit?(game: GameId, signal: AbortSignal): Promise<boolean>;
   configureDisplay?(runtime: RuntimeWindow, controls: RuntimeLauncherControlContext,
     current: () => boolean): boolean;
   translate: Translate;
@@ -410,6 +411,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
   let preflight: PreflightOwner | null = null;
   let preflightEpoch: number | null = null;
   let closing: Promise<boolean> | null = null;
+  let closeStep: AbortController | null = null;
   let fileClosing: Promise<boolean> | null = null;
   interface FileSessionOwner { token: RuntimeSessionToken; promise: Promise<unknown>; invalidated: boolean; restarting: boolean; invalidate(): void }
   let fileSession: FileSessionOwner | null = null;
@@ -456,10 +458,10 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
   let retiringWriter: ReturnType<typeof observeBlankFrame> | null = null;
   // An IndexedDB request queued behind a frozen page may never get even a
   // blocked event. Bound the storage operation, never the player's decision.
-  async function saveQuery<T>(task: Promise<T>, signal?: AbortSignal) {
+  async function saveQuery<T>(task: Promise<T>, signal?: AbortSignal, timeoutKey: 'error.storageTimeout' | 'cloudSave.migrationCheckTimeout' = 'error.storageTimeout') {
     const timeout = new AbortController();
     const linked = linkAbortSignals(timeout.signal, saveWriter?.signal, signal);
-    const timer = timers.setTimeout(() => timeout.abort(new Error(options.translate('cloudSave.migrationCheckTimeout'))),
+    const timer = timers.setTimeout(() => timeout.abort(new Error(options.translate(timeoutKey))),
       options.timeouts?.command ?? 15_000);
     try {return await waitWithAbort(task, linked.signal);}
     finally {timers.clearTimeout(timer); linked.dispose();}
@@ -482,6 +484,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     return saveWriter.signal;
   }
   function retireSaveWriter() {
+    closeStep?.abort();
     if (frame.isConnected === false) retiringWriter?.finish();
     const writer = saveWriter;
     if (!writer) return;
@@ -834,7 +837,17 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       // not become a successful close merely because the frame was removed.
       const success = message.status === 'success' && (message.code === undefined || message.code === 0);
       const saveRisk = !success && snapshot.ready ? 'Runtime exited abnormally; unsaved progress may be lost' : null;
-      reset(success ? 'exited' : 'error', success ? null : 'Runtime exited abnormally', Object.freeze({ ...message }), saveRisk);
+      const exit = Object.freeze({...message});
+      if (success && snapshot.launched && !snapshot.fileOnly && saveWriter?.olderTabs && options.confirmLegacyQuit) {
+        // Title Quit saves and stops the engine before notifying the parent.
+        // Retain the document solely for close(), with both locks still held.
+        invalidateFileSession();
+        rejectPending(new RuntimeSessionSupersededError());
+        update({phase: 'exited', exit, ready: false, launched: false, saveUnavailable: true});
+        closeStep?.abort();
+      } else {
+        reset(success ? 'exited' : 'error', success ? null : 'Runtime exited abnormally', exit, saveRisk);
+      }
     }
     options.onEvent?.(message, eventContext);
     // Consumers only see messages already authenticated against the current
@@ -1126,7 +1139,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     let temporarySave: boolean | undefined;
     let migration: FirstSaveMigration | null = null;
     async function migrationQuery<T>(task: Promise<T>) {
-      try {return await saveQuery(task, signal);}
+      try {return await saveQuery(task, signal, 'cloudSave.migrationCheckTimeout');}
       finally {assertOperation();}
     }
     function discardDocument(owner: RuntimeSessionToken, reason: unknown) {
@@ -1777,7 +1790,12 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     update({fileOperationBusy: true});
     return session.promise as Promise<T>;
   }
-  async function saveBeforeExit(token: RuntimeSessionToken, save: () => Promise<boolean>) {
+  async function runCloseStep(step: (signal: AbortSignal) => Promise<boolean>) {
+    closeStep = new AbortController();
+    try {return await step(closeStep.signal);}
+    finally {closeStep = null;}
+  }
+  async function saveBeforeExit(token: RuntimeSessionToken, save: () => Promise<boolean>, signal: AbortSignal) {
     const writer = saveWriter, tabs = writer?.olderTabs, game = snapshot.game;
     if (!snapshot.launched || snapshot.fileOnly || !game || !writer || !tabs || !options.confirmLegacyExit)
       return save();
@@ -1787,8 +1805,9 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     let saved = false;
     for (;;) {
       let ids: string[] | null;
-      try {ids = await saveQuery(tabs.conflicts());}
+      try {ids = await saveQuery(tabs.conflicts(), signal);}
       catch (error) {
+        if (signal.aborted) return false;
         if (writer.assert()) warn(error);
         ids = null;
       }
@@ -1797,7 +1816,10 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       if (ids?.length === 0) {
         if (saved) return true;
       } else {
-        if (!await options.confirmLegacyExit(game, writer.signal) || !sessions.isCurrent(token)) return false;
+        const linked = linkAbortSignals(writer.signal, signal);
+        try {
+          if (!await options.confirmLegacyExit(game, linked.signal) || !sessions.isCurrent(token) || !snapshot.ready) return false;
+        } finally {linked.dispose();}
         // An unavailable lease store cannot prevent an explicit save and exit.
         if (!ids) return save();
         tabs.confirm(ids);
@@ -1808,9 +1830,27 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       saved = true;
     }
   }
+  async function confirmFinishedGame(token: RuntimeSessionToken, signal: AbortSignal) {
+    const writer = saveWriter, tabs = writer?.olderTabs, game = snapshot.game;
+    if (!writer || !tabs || !game || !options.confirmLegacyQuit) return true;
+    // No further sync is possible. A failed read still warrants a warning.
+    for (;;) {
+      let ids: string[] | null;
+      try {ids = writer.assert() ? await saveQuery(tabs.conflicts(), signal) : null;}
+      catch (error) {if (writer.assert()) warn(error); ids = null;}
+      if (signal.aborted || !sessions.isCurrent(token)) return false;
+      if (ids?.length === 0) return true;
+      // Losing the coordination connection is not consent to drop the
+      // product lock. Only retiring the session can cancel this prompt.
+      const confirmed = await options.confirmLegacyQuit(game, signal);
+      if (!confirmed || signal.aborted || !sessions.isCurrent(token)) return false;
+      if (!ids || !writer.assert()) return true;
+      tabs.confirm(ids);
+    }
+  }
   function close({ discardUnsaved = false, decide, beforeReset }: {
     discardUnsaved?: boolean;
-    decide?: (error: unknown) => Promise<RuntimeCloseDecision>;
+    decide?: (error: unknown, signal: AbortSignal) => Promise<RuntimeCloseDecision>;
     /** After save consent, retire native presentation before navigating the iframe. */
     beforeReset?: () => Promise<void>;
   } = {}): Promise<boolean> {
@@ -1831,23 +1871,27 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     const task = (async () => {
       if (!discardUnsaved && !dryRun && token && snapshot.ready) {
         update({ phase: 'saving', saveError: null, closeError: null });
-        const leave = await saveBeforeExit(token, () => confirmRuntimeClose({
+        const leave = await runCloseStep(signal => saveBeforeExit(token, () => confirmRuntimeClose({
           runtimeReady: () => sessions.isCurrent(token) && snapshot.ready,
           sync,
           decide: async error => {
             if (sessions.isCurrent(token)) update({ saveError: errorText(error) });
-            return decide ? decide(error) : 'stay';
+            return decide ? decide(error, signal) : 'stay';
           },
-        }));
+        }), signal));
         if (terminalLossEpoch === token.id) return false;
         if (!sessions.isCurrent(token)) return !detachedFrameLost;
         // An explicit Stay resolves the pending close decision, including a
         // preparation waiting behind it. A default/no-UI failure stays visible.
-        if (!leave) { update({ phase: previousPhase, ...(decide ? {saveError: null} : {}) }); return false; }
+        if (!leave && !snapshot.exit) { update({ phase: previousPhase, ...(decide ? {saveError: null} : {}) }); return false; }
       }
       if (!token || sessions.isCurrent(token)) {
         if (beforeReset) await beforeReset();
         if (token && !sessions.isCurrent(token)) return !detachedFrameLost && terminalLossEpoch === null;
+        if (token && snapshot.phase === 'exited') {
+          const confirmed = await runCloseStep(signal => confirmFinishedGame(token, signal));
+          if (!confirmed || !sessions.isCurrent(token)) return false;
+        }
         const cleared = reset();
         if (cleared && (retiringWriter || beforeReset || options.onFrameRetired)) await waitForBlankFrame();
         if (cleared) options.onFrameRetired?.();
@@ -1857,7 +1901,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     })().catch(error => {
       // A dismissed/rejected UI decision is not consent to leave and must not
       // strand the service in its transient saving state.
-      if (token && sessions.isCurrent(token)) update({ phase: previousPhase, saveError: errorText(error) });
+      if (token && sessions.isCurrent(token)) update({ phase: snapshot.exit ? snapshot.phase : previousPhase, saveError: errorText(error) });
       throw error;
     }).finally(() => { if (closing === task) closing = null; });
     closing = task; return task;

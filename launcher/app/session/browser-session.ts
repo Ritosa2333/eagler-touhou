@@ -569,9 +569,9 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
     if (expectedEpoch === undefined || current.epoch !== expectedEpoch || current.game !== gameIdForProduct(product) || current.launched) return;
     if (await owner.close({decide: closeDecision})) temporaryFiles.delete(product);
   }
-  async function closeDecision(error: unknown): Promise<'retry' | 'leave' | 'stay'> {
+  async function closeDecision(error: unknown, signal?: AbortSignal): Promise<'retry' | 'leave' | 'stay'> {
     const choice = await decisions.askDecision({message: t('dialog.saveSyncFailed', {reason: errorText(error, t)}),
-      confirmText: t('action.retrySave'), secondaryText: t('action.leaveAnyway'), cancelText: t('action.stayInGame'), tone: 'danger'});
+      confirmText: t('action.retrySave'), secondaryText: t('action.leaveAnyway'), cancelText: t('action.stayInGame'), tone: 'danger'}, signal);
     return choice === 'confirm' ? 'retry' : choice === 'secondary' ? 'leave' : 'stay';
   }
   type PlayerExit = {nativeExit: boolean; handoff: boolean};
@@ -840,6 +840,12 @@ export function createBrowserSession({document, window, entryPath, appShellDeplo
           title: t('cloudSave.legacyExitTitle'), message: t('cloudSave.legacyExitWarning'),
           confirmText: t('cloudSave.legacyExitContinue'), cancelText: t('action.stayInGame'),
           confirmOnEnter: false,
+        }, signal);
+      },
+      confirmLegacyQuit(_game, signal) {
+        return decisions.acknowledge({
+          title: t('cloudSave.legacyQuitTitle'), message: t('cloudSave.legacyQuitWarning'),
+          confirmText: t('cloudSave.legacyQuitContinue'),
         }, signal);
       },
       configureDisplay: (target, controls, current) => {

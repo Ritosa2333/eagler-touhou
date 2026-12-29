@@ -10144,6 +10144,18 @@
     "id": "cloudSave_legacyExitContinue",
     "params": []
   },
+  "cloudSave.legacyQuitTitle": {
+    "id": "cloudSave_legacyQuitTitle",
+    "params": []
+  },
+  "cloudSave.legacyQuitWarning": {
+    "id": "cloudSave_legacyQuitWarning",
+    "params": []
+  },
+  "cloudSave.legacyQuitContinue": {
+    "id": "cloudSave_legacyQuitContinue",
+    "params": []
+  },
   "cloudSave.review": {
     "id": "cloudSave_review",
     "params": []
