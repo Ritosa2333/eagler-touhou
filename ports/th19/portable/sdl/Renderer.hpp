@@ -63,11 +63,17 @@ private:
 Renderer* current();void set_current(Renderer*);
 }
 
+#ifdef __EMSCRIPTEN__
+#define TH19_SDL_EXPORT(name) __attribute__((export_name(name)))
+#else
+#define TH19_SDL_EXPORT(name)
+#endif
 extern "C" {
-__attribute__((export_name("sdl_stats"))) const touhou::sdl::Statistics* sdl_stats();
-__attribute__((export_name("sdl_defer"))) void sdl_defer(int);
-__attribute__((export_name("sdl_commit"))) int sdl_commit();
-__attribute__((export_name("sdl_error"))) const char* sdl_error();
-__attribute__((export_name("sdl_version"))) int sdl_version();
-__attribute__((export_name("sdl_ticks"))) double sdl_ticks();
+TH19_SDL_EXPORT("sdl_stats") const touhou::sdl::Statistics* sdl_stats();
+TH19_SDL_EXPORT("sdl_defer") void sdl_defer(int);
+TH19_SDL_EXPORT("sdl_commit") int sdl_commit();
+TH19_SDL_EXPORT("sdl_error") const char* sdl_error();
+TH19_SDL_EXPORT("sdl_version") int sdl_version();
+TH19_SDL_EXPORT("sdl_ticks") double sdl_ticks();
 }
+#undef TH19_SDL_EXPORT
