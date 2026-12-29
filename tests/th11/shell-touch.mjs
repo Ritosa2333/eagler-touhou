@@ -320,7 +320,56 @@ test('a stale room departure cannot stop the next game in the retained document'
   assert.equal(h.window.__th11Runtime.app,1);
   assert.equal(count(h,'stop'),0);
   assert.equal(h.native.starts,1);
-  const valid=await h.request({command:'return-room',leaveRun:true,launchSerial:2});
+  const returning=h.request({command:'return-room',leaveRun:true,launchSerial:2});
+  await until(()=>h.native.starts===2,'title loop restart');
+  h.Module.onGameFrame(true,1,1);
+  const valid=await returning;
   assert.equal(valid.presented,true);
   assert.equal(h.window.__th11Runtime.app,0);
+});
+
+test('TH11 preview and return acknowledge the title picture separately from the run',async()=>{
+  const h=await harness();
+  await h.ready();
+  await h.request({command:'configure',music:'none',options:{}});
+  const preview=h.send({command:'prepare-room'});
+  await until(()=>h.native.starts===1,'room title loop');
+  await settle();
+  assert.equal(h.ack(preview),undefined);
+  h.Module.onGameFrame(true,1,0);
+  await settle();
+  assert.equal(h.ack(preview),undefined);
+  h.Module.onGameFrame(true,1,1);
+  await until(()=>h.ack(preview),'presented room title');
+  assert.equal(h.ack(preview).presented,true);
+  const serials=()=>h.notifications.filter(m=>m.event==='first-frame').map(m=>m.launchSerial);
+  assert.deepEqual(serials(),[]);
+  await h.request({command:'configure',music:'none',options:{netplayMode:'lan'}});
+  await h.request({command:'launch',launchSerial:5});
+  h.Module.onGameFrame(true,1,1);
+  assert.deepEqual(serials(),[5]);
+  const returning=h.send({command:'return-room'});
+  await until(()=>h.native.starts===3,'room return loop');
+  await settle();
+  assert.equal(h.ack(returning),undefined);
+  h.Module.onGameFrame(true,1,1);
+  await until(()=>h.ack(returning),'presented return title');
+  assert.equal(h.ack(returning).presented,true);
+  assert.deepEqual(serials(),[5]);
+});
+
+test('a failed TH11 title presentation rejects the preview instead of announcing a game',async()=>{
+  const h=await harness();
+  await h.ready();
+  const preview=h.send({command:'prepare-room'});
+  await until(()=>h.native.starts===1,'title before failed swap');
+  h.Module.onGameFrame(false,1,1);
+  await until(()=>h.ack(preview),'preview failure');
+  assert.equal(h.ack(preview).ok,false);
+  assert.equal(h.notifications.some(m=>m.event==='first-frame'),false);
+  for (const command of ['prepare-room','return-room']) {
+    const retry=h.send({command});
+    await until(()=>h.ack(retry),'retired preview');
+    assert.equal(h.ack(retry).ok,false);
+  }
 });

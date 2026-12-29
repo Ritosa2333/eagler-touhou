@@ -241,7 +241,7 @@ const protocol='eagler-touhou/1',game='th11',query=new URLSearchParams(location.
 const epoch=Number(query.get('runtimeEpoch'));
 const validEpoch=Number.isSafeInteger(epoch)&&epoch>0;
 const runtimeDocument=document,hosted=parent!==window,ownerFrame=hosted?window.frameElement:null;
-let launchSerial=0,roomOwned=false;
+let launchSerial=0,roomOwned=false,previewFrame=null;
 const emit=(event,fields={})=>parent.postMessage({protocol,game,epoch,event,...((event==='first-frame'||event==='room-menu')?{launchSerial}:{}),...fields},location.origin);
 const spectatorPlayback=createSpectatorPlaybackBridge({
  active:()=>multiplayerRuntime&&launched&&options.netplaySpectator===true&&!stopping,memory:()=>new Uint8Array(core.memory.buffer),
@@ -288,6 +288,10 @@ function cancelTouchInput(){
 }
 function invalidateTouches(terminal=false){
  ++touchLifetime;launchSettled=false;if(terminal)touchRetired=true;cancelTouchInput();
+ if(terminal&&previewFrame){
+  previewFrame.reject(new SupersededTouchCommand('Room preview was superseded'));
+  previewFrame=null;
+ }
 }
 function acceptsTouch(){
  if(!ownsTouchDocument()){if(!touchRetired)invalidateTouches(true);return false;}
@@ -390,6 +394,16 @@ async function initializeTitle(receivedTouchLifetime=touchLifetime){
  if(!multiplayerRuntime&&core.th11_phase()===4&&!core.th11_return_title())throw Error(coreError());
  titleInitialized=true;
 }
+// The first rAF initializes the clock with zero elapsed time. Only the
+// native title callback follows a submitted frame.
+function presentRoomTitle(){
+ roomPreview=true;
+ const frame={};
+ frame.presented=new Promise((resolve,reject)=>{frame.resolve=resolve;frame.reject=reject;});
+ previewFrame=frame;
+ core.th11_loop_start();
+ return frame.presented;
+}
 async function launch(receivedTouchLifetime=touchLifetime){
  assertTouchLifetime(receivedTouchLifetime);
  if(launched){if(!launchSettled)throw Error('Runtime launch did not complete');return;}
@@ -432,15 +446,17 @@ async function command(m,receivedTouchLifetime=touchLifetime){
  case 'playback':if(!launched||options.replayViewer!==true)throw Error('请先打开录像管理器');return localReplay.command(m);
  case 'prepare-room':roomOwned=true;
   if(!multiplayerRuntime||launched)throw Error('Invalid room preview owner');
+  if(roomPreview){assertTouchLifetime(receivedTouchLifetime);return previewFrame?.presented??{presented:true};}
   await initializeTitle(receivedTouchLifetime);
   if(!core.th11_room_preview())throw Error(coreError()||'Room preview rejected');
-  roomPreview=true;core.th11_loop_start();$('#loading').textContent='';await new Promise(requestAnimationFrame);return {presented:true};
+  $('#loading').textContent='';return presentRoomTitle();
  case 'return-room':
   if(!multiplayerRuntime)throw Error('Room menu return is unavailable');
   if(m.leaveRun===true&&(!launched||!Number.isSafeInteger(launchSerial)||launchSerial<1||
      m.launchSerial!==launchSerial||touchRetired||!ownsTouchDocument()))
    throw Error('Expired TH11 room launch');
   roomOwned=true;
+  if(roomPreview){assertTouchLifetime(receivedTouchLifetime);return previewFrame?.presented??{presented:true};}
   if(m.leaveRun===true&&options.netplayMode==='lan'&&!options.netplaySpectator&&!options.replayViewer)
    globalThis.__eaglerPeerTransport?.notifyRunDeparture?.();
   roomHud?.close();spectatorPlayback.stop();clearKeyboard();core.th11_loop_stop();multiplayer.stop();
@@ -448,7 +464,7 @@ async function command(m,receivedTouchLifetime=touchLifetime){
   delete Module.onTouchPreferences;
   delete Module.onTouchPanel;
   if(!core.th11_return_title()||!core.th11_room_preview())throw Error(coreError()||'Native room return rejected');
-  roomPreview=true;launched=false;launchSettled=false;core.th11_loop_start();await new Promise(requestAnimationFrame);return {presented:true};
+  launched=false;launchSettled=false;return presentRoomTitle();
  case 'launch':if(!launched)launchSerial=Number(m.launchSerial)||0;await launch(receivedTouchLifetime);return {};
  case 'sync':await save();return {};
  case 'list':return {files:listLocalReplayFiles(Module.FS,saveRoot,path)};
@@ -517,6 +533,15 @@ const initialized=(async()=>{
  await mountData();
  if(multiplayerRuntime)multiplayer=createMultiplayerRuntime({Module,core,getOptions:()=>options,getLanguage:()=>language,manifest:runtimeManifest,emit,onError:error,onExit:stop,sync,canvas});
  Module.onGameFrame=(ok,ms,count)=>{
+  if(roomPreview){
+   if(!ok){
+    const reason=Error(coreError());
+    previewFrame?.reject(reason);previewFrame=null;
+    error(reason);return;
+   }
+   if(count>0&&previewFrame){previewFrame.resolve({presented:true});previewFrame=null;}
+   return;
+  }
   if(!ok){if(multiplayerRuntime)multiplayer.fail(Error(coreError()));else error(Error(coreError()));return;}try{roomHud?.frame();multiplayer?.frame();}catch(reason){multiplayer.fail(reason);return;}
   if(!first&&(!multiplayerRuntime||count>0)){first=true;emit('first-frame');}
   reportHealth(ms,count);

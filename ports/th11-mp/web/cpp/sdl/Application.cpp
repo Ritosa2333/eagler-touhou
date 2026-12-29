@@ -1433,7 +1433,13 @@ static bool display_frame(double time){
         if(suspended){cadence.reset();presentation.reset();presentation_gate.reset();return true;}
         const auto ticks=cadence.advance(delta);bool ok=true;app.graphics.backend.defer=true;
         for(unsigned n=0;n<ticks&&ok;++n)ok=sample_and_tick();
-        app.graphics.backend.commit();app.graphics.backend.defer=false;app.audio.pump();
+        const bool presented=app.graphics.backend.commit();
+        app.graphics.backend.defer=false;app.audio.pump();
+        if(ticks&&ok&&!presented){
+            const auto* error=app.graphics.backend.error();
+            app.error=*error?error:"TH11 room title was not presented";
+            ok=false;
+        }
         if(ticks)th11_browser_frame(ok?1:0,platform_now_ms()-begin,ticks);
         if(!ok)running=false;return running;
     }
