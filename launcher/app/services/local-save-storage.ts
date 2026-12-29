@@ -109,7 +109,8 @@ export async function readLocalSaveFiles(product:ProductId,names:readonly string
     const files = await readThsssFiles(factory, path => isManagedPath(path) && names.includes(path));
     let total = 0;
     return localSaveFiles(files.map(({path, bytes}) => {
-      validateLocalSaveFile(bytes, total += bytes.length);
+      total += bytes.length;
+      validateLocalSaveFile(bytes, total);
       return {name: path, bytes};
     }));
   }
