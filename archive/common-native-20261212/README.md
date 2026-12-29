@@ -56,7 +56,7 @@ C04、C12 在 Windows 仅导出 common，以 MinGW 15.2、Release 和 Node.js 24
 
 [房间证据](rooms.json)包含 Windows 运行库身份、程序哈希、导入库、符号计数、双方采样和 Android 依赖。用 MinGW 构建 th09 时设置 `EAGLER_COMMON_NATIVE_WEBRTC=OFF`。最终程序有 ENet、WebSocket、TLS，未匹配 PeerConnection、DataChannel、ICE、DTLS、SCTP、libjuice 入口与自适应路由。TLS 和信令仍是房间依赖。
 
-从仓库根运行 [Windows 夹具](../../ports/th09/desktop/tests/launcher-room.mjs)，依次提供打包命令生成的清单、含本地 th09.dat 与字体的内容目录、尚未创建的输出目录。追加 `--host-leaves-first` 可验证房主先退。夹具使用本地 Relay、标准输入输出和独立存档，测试按键只投递给它启动的进程。回房时核对原 clientId 和离线标志。
+从仓库根运行 [Windows 夹具](../../tests/th09/launcher-room.mjs)，依次提供打包命令生成的清单、含本地 th09.dat 与字体的内容目录、尚未创建的输出目录。追加 `--host-leaves-first` 可验证房主先退。夹具使用本地 Relay、标准输入输出和独立存档，测试按键只投递给它启动的进程。回房时核对原 clientId 和离线标志。
 
 | 两端交接 | 房主接管 / 回交 ms | 客机接管 / 回交 ms | 观战末次采样帧 | 相同采样数 | 进程退出码 |
 | --- | --- | --- | --- | --- | --- |
