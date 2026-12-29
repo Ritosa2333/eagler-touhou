@@ -5,7 +5,7 @@ import {resolve,basename} from 'node:path';
 import {core,memory,root,report,sha} from '../cpp/helpers.mjs';
 import {launchBrowser} from '../../../../../tools/browser/launch.mjs';
 import {applicationServer,applicationPage,inspectApplication} from './application-fixture.mjs';
-import {expectedReplay} from './replay-playback-fixture.mjs';
+import {expectedReplay} from '../../../../../tests/th17/web/sdl/replay-playback-fixture.mjs';
 
 test('User supplied long replays preserve every stage through the complete browser application',{timeout:3600000},async()=>{
  const paths=(process.env.TH17_USER_REPLAYS??[
