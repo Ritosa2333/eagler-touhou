@@ -93,11 +93,6 @@ if(BUILD_TESTING AND NOT EMSCRIPTEN)
   add_executable(th12_multiplayer_menu_safety tests/native/multiplayer-menu-safety.cpp)
   target_link_libraries(th12_multiplayer_menu_safety PRIVATE th12_runtime)
   add_test(NAME th12_multiplayer_menu_safety COMMAND th12_multiplayer_menu_safety)
-  add_executable(th12_multiplayer_assets tests/native/multiplayer-assets.cpp)
-  target_link_libraries(th12_multiplayer_assets PRIVATE th12_runtime)
-  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../th12/site/assets/default.ecl")
-    add_test(NAME th12_multiplayer_assets COMMAND th12_multiplayer_assets "${CMAKE_CURRENT_SOURCE_DIR}/../th12/site/assets")
-  endif()
 endif()
 
 # Native hosts can link the same logical core. The browser build uses

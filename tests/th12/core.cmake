@@ -18,3 +18,17 @@ if(TH12_ENABLE_THPRAC)
   target_link_libraries(th12_practice_ui_smoke PRIVATE th12_runtime)
   add_test(NAME th12_practice_ui_smoke COMMAND th12_practice_ui_smoke)
 endif()
+
+if(TH12_MULTIPLAYER)
+  add_executable(th12_multiplayer_assets "${CMAKE_CURRENT_LIST_DIR}/multiplayer-assets.cpp")
+  target_link_libraries(th12_multiplayer_assets PRIVATE th12_runtime)
+  set(TH12_TEST_DATA "" CACHE FILEPATH "Local th12.data for multiplayer rollback and stage transitions")
+  if(TH12_TEST_DATA)
+    find_program(TH12_TEST_NODE NAMES node REQUIRED)
+    add_test(NAME th12_multiplayer_assets COMMAND "${TH12_TEST_NODE}"
+      "${CMAKE_CURRENT_LIST_DIR}/multiplayer-data.mjs" "${TH12_TEST_DATA}"
+      ${CMAKE_CROSSCOMPILING_EMULATOR} "$<TARGET_FILE:th12_multiplayer_assets>")
+  elseif(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../th12/site/assets/default.ecl")
+    add_test(NAME th12_multiplayer_assets COMMAND th12_multiplayer_assets "${CMAKE_CURRENT_SOURCE_DIR}/../th12/site/assets")
+  endif()
+endif()
