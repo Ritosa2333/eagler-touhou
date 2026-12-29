@@ -27,7 +27,7 @@ struct LifeRecipient {
     int lives = 0;
     double distanceSquared = 0;
 
-    void consider(int id, bool needsRevival, int stock, double distance = 0) noexcept {
+    void consider(int id, bool needsRevival, int stock, double distance) noexcept {
         const bool nearer = distance < distanceSquared || (distance == distanceSquared && id < seat);
         if (seat < 0 || (needsRevival && !revive) ||
             (needsRevival == revive && (stock < lives || (stock == lives && nearer))))
