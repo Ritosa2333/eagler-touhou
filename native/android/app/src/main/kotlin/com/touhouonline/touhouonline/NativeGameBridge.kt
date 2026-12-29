@@ -255,10 +255,13 @@ class NativeGameBridge(
         if (!hasRuntime(runtime)) return null
         val manifest = try {
             activity.assets.open("${runtime}-room-runtime.json").bufferedReader().use { JSONObject(it.readText()) }
-        } catch (_: java.io.FileNotFoundException) {
+        } catch (_: java.io.IOException) {
+            return null
+        } catch (_: org.json.JSONException) {
             return null
         }
-        return manifest.getString("runtimeGeneration").takeIf { Regex("[0-9a-f]{64}").matches(it) }
+        val generation = manifest.opt("runtimeGeneration") as? String ?: return null
+        return generation.takeIf { Regex("[0-9a-f]{64}").matches(it) }
     }
     private fun read(file:File):JSONObject = try {
         AtomicFile(file).openRead().use { JSONObject(String(it.readBytes(),Charsets.UTF_8)) }
