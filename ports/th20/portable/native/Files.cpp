@@ -42,8 +42,14 @@ std::string w2c_env::path(std::string_view name, bool writing) const {
 
 void w2c_env_th20_make_parents(w2c_env* h, u32 pointer) {
     const auto file = h->path(h->text(pointer), true);
-    if (file.empty()) throw std::runtime_error("Invalid TH20 save directory");
-    const auto directory = file.substr(0, file.find_last_of('/'));
+    // SDL_GetPrefPath uses backslashes on Windows. Explicit --save paths and
+    // the core's replay/ and snapshot/ directory requests use forward slashes.
+    const auto separator = file.find_last_of("/\\");
+    if (separator == file.npos) throw std::runtime_error("Invalid TH20 save directory");
+    SDL_PathInfo info{};
+    if (separator + 1 < file.size() && SDL_GetPathInfo(file.c_str(), &info) && info.type == SDL_PATHTYPE_DIRECTORY)
+        throw std::runtime_error("TH20 save file path is a directory: " + file);
+    const auto directory = file.substr(0, separator);
     if (!SDL_CreateDirectory(directory.c_str())) throw std::runtime_error(SDL_GetError());
 }
 
