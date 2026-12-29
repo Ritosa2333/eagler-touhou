@@ -47,7 +47,7 @@ export function inspectSdlRuntime(bytes, game, profile, features, labExports = [
   for (const entry of requiredFunctions[game]) {
     if (!functions.has(entry)) throw Error(context + 'Missing game function ' + entry);
   }
-  if (game === 'th10' && functions.has('practice_enable') !== (features?.thprac === true)) {
+  if ((game === 'th08' || game === 'th10') && functions.has('practice_enable') !== (features?.thprac === true)) {
     throw Error(context + 'THPrac declaration does not match the native capability');
   }
   return {wasm, names, multiplayer, fixtures};

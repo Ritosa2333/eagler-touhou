@@ -53,7 +53,7 @@ function makeFixture() {
     {variant: 'normal', profile: 'presentation-lab', diagnostic: true, exports: TH08_PRESENTATION_LAB_EXPORTS},
   ]) {
     const buildRoot = resolve(root, 'web/artifacts', profile);
-    const compiled = [...new Set([...programFunctions('th08', variant), ...exports])];
+    const compiled = [...new Set([...programFunctions('th08', variant), 'practice_enable', ...exports])];
     const wasm = wasmFixture(compiled);
     const loader = Buffer.from('loader:' + profile);
     write(resolve(buildRoot, 'th08.wasm'), wasm);

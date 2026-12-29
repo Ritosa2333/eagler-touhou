@@ -54,6 +54,7 @@ for (const game of ['th08', 'th10']) {
       ['multiplayer', programFunctions(game, 'normal'), /missing the room HUD/],
       ['multiplayer', [...programFunctions(game, 'multiplayer'), 'mp_fixture_prepare'], /Fixture mutation export/],
       ['normal', [...programFunctions(game, 'normal'), 'audit_enable'], /diagnostic export/],
+      ['normal', [...programFunctions(game, 'normal'), 'practice_enable'], /THPrac/],
       ['normal', programFunctions(game === 'th08' ? 'th10' : 'th08', 'normal'), /Missing game function/],
       ['normal', ['sdl_game_open', 'graphics_allocate', 'application_save'], /Missing game function/],
     ]) {
@@ -98,6 +99,8 @@ for (const game of ['th08', 'th10']) {
       await verify();
       write('manifest.json', JSON.stringify({...manifest, product: variant === 'normal' ? game + 'mp' : game}));
       await assert.rejects(verify, /Wrong runtime manifest/);
+      write('manifest.json', JSON.stringify({...manifest, features: {...manifest.features, thprac: true}}));
+      await assert.rejects(verify, /THPrac/);
       if (game === 'th10' && variant === 'multiplayer') {
         write('manifest.json', JSON.stringify({...manifest, buildIdentity: '0'.repeat(64)}));
         await assert.rejects(verify, /build identity/);
