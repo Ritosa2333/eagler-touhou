@@ -1841,6 +1841,87 @@ for (const choice of ['retry', 'japanese', 'cancel', 'skip']) test('actual Brows
   } finally {globalThis.FormData = env.window.FormData;}
 });
 
+test('actual BrowserLauncher: temporary multiplayer saves stay visible without blocking room or gameplay controls', async t => {
+  const game = 'th10', product = 'th10mp', storageLock = 'eagler:multiplayer-save:/savesth10-multiplayer';
+  const navigator = env.window.navigator, previous = Object.getOwnPropertyDescriptor(navigator, 'locks');
+  let busy = true, denied = 0, checked = 0;
+  t.onTestFinished(() => {
+    if (previous) Object.defineProperty(navigator, 'locks', previous);
+    else delete navigator.locks;
+  });
+  Object.defineProperty(navigator, 'locks', {configurable: true, value: {
+    async request(name, options, run) {
+      if (typeof options === 'function') return options({name});
+      if (name !== storageLock || !busy) return run({name});
+      assert.equal(options.mode, 'exclusive');
+      assert.equal(options.ifAvailable, true);
+      denied++;
+      return run(null);
+    },
+  }});
+  const f = await mountBrowser({
+    ...mountedRoomFixture(game), initial: '/en.html?game=th10mp&mpRoom=1234', socketBoundary: true, autoReady: false,
+    fetchBoundary(url) {
+      if (url.pathname.endsWith('/shell.mjs')) {
+        checked++;
+        return new Response('export const temporarySaveVersion=1;\n');
+      }
+    },
+    seedStorage(storage) {
+      storage.values.set(api.gamePreferenceStorageKey(product), JSON.stringify({music: 'none', options: {thpracEnabled: false}}));
+    },
+  });
+  const session = api.getTestSession(), runtime = session.getRuntime(), socket = f.sockets[0];
+  const id = new URL(socket.url).searchParams.get('lobby');
+  const room = {code: '1234', playerCount: 2, difficulty: 1, phase: 'lobby', startSerial: 0,
+    seats: [{clientId: id, name: 'A', loadout: 0, ready: false}, {clientId: 'peer12345', name: 'B', loadout: 1, ready: false}],
+    spectators: [], inputDelay: 0, predictionLimit: 8};
+  await React.act(async () => {socket.open(); socket.message({type: 'state', room});});
+  await until(() => f.native?.envelope, 'room preview started', 15000);
+  assert.equal(denied, 1);
+  assert.equal(checked, 1);
+  await React.act(async () => f.native.emit('ready', {roomPreview: true, temporarySave: true, temporarySaveVersion: 1}));
+  await until(() => node('#decisionDialog').open || session.room.service.getSnapshot().preparation?.status === 'ready', 'room consent');
+  if (node('#decisionDialog').open) await click('#decisionConfirm');
+  await until(() => runtime.getSnapshot().roomPreview, 'temporary preview');
+  const epoch = runtime.getSnapshot().epoch;
+  assert.equal(runtime.getSnapshot().temporarySave, true);
+  for (const locale of ['zh-CN', 'ja', 'en']) {
+    await React.act(async () => session.setLocale(locale));
+    assert.equal(node('.room-temporary-save').textContent, api.translate(locale, 'room.temporarySave'));
+    assert.equal(node('.room-temporary-save').closest('#gameViewport'), null);
+  }
+  assert.equal(node('#mpLeaveRoom').disabled, false);
+  assert.equal(node('#mpReady').disabled, false);
+  await click('#mpReady');
+  await until(() => socket.sent.some(message => message.type === 'set-ready' && message.ready), 'temporary copy can ready');
+  await React.act(async () => socket.message({type: 'start', serial: 1, room: {...room, phase: 'starting', startSerial: 1,
+    seats: room.seats.map(seat => ({...seat, ready: true}))}}));
+  await until(() => runtime.getSnapshot().launched, 'temporary copy can play');
+  await React.act(async () => f.native.emit('first-frame'));
+  assert.equal(runtime.getSnapshot().epoch, epoch);
+  assert.equal(node('#fullscreenToggle .temporary-save-badge').textContent, api.translate('en', 'room.temporarySaveBadge'));
+  assert.equal(node('#fullscreenToggle').getAttribute('aria-description'), api.translate('en', 'room.temporarySave'));
+  await click('.touch-utility-row .game-settings-toggle');
+  assert.equal(node('.game-settings-popover [role="status"]').textContent, api.translate('en', 'room.temporarySave'));
+  await click('.game-settings-exit');
+  await until(() => !runtime.getSnapshot().launched && env.document.querySelector('.room-temporary-save'), 'retained preview is still temporary');
+  assert.equal(runtime.getSnapshot().epoch, epoch);
+  await React.act(async () => socket.message({type: 'state', room: {...room, startSerial: 1}}));
+  busy = false;
+  await React.act(async () => session.room.service.resourcesChanged());
+  await until(() => f.native?.envelope?.epoch !== epoch, 'new mount');
+  await React.act(async () => f.native.emit('ready', {roomPreview: true}));
+  await until(() => node('#decisionDialog').open || runtime.getSnapshot().roomPreview, 'new preview consent');
+  if (node('#decisionDialog').open) await click('#decisionConfirm');
+  await until(() => runtime.getSnapshot().roomPreview, 'writable preview');
+  await React.act(async () => f.native.emit('ready', {epoch, roomPreview: true, temporarySave: true, temporarySaveVersion: 1}));
+  assert.equal(env.document.querySelector('.room-temporary-save, .temporary-save-badge'), null);
+  await click('#mpLeaveRoom');
+  await until(() => !session.room.service.getSnapshot().room, 'leave room');
+  assert.equal(session.getSnapshot().roomTemporarySave, false);
+});
+
 for (const next of ['lang_zh-hans', 'ja']) test('actual BrowserLauncher: TH10 room retries with ' + next + ' before becoming ready', async () => {
   const fixture = th10SaveFixture('th10mp');
   const f = await mountSyncedRoom({initial:'/en.html?game=th10mp&mpRoom=1234', ...fixture.options});
